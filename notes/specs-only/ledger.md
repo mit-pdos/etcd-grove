@@ -29947,3 +29947,34 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
 - **Decision:** (a) approved by the coordinator via the H7 lead 2026-12-09; (a′) then (a‴) approved by the H7 lead as
   subsets of (a); the take conjuncts' `∃ js` (CORE `BootRestartG` ×2, proving-2 `bootRevTake`, B4-R `specRestartAtM`, the
   same three-token edit, word for word) approved by the coordinator 2026-12-09, in M′'s owners' notice.
+
+### 2026-12-09 #92 H7-lend: the take mark pins the lent file's directory (`g.γtk` at `Option (Nat × Ino) × Nat`)
+
+- **Spec:** robust-scaffold's own definitions in `robust/DataRep.lean`: `dataTakeFree`, `dataTakeMark` (the payload of
+  `g.γtk`), and through them `dataFloorT`, `dataFloorT_open`, `dataFloorT_mark`, `dataRmG` (M′'s take mark).
+- **Defect:** after (a‴) the revival's take hands code `snapHeldQ … c1 js F R'` at the directory `js` of the store's
+  lent claim (`J_s`, the snapshot directory the store's `snapHandle` names). The store keeps its share `s1` of that claim
+  at `J_s` in the floor's lend record, and at the commit (`dataRen_step`, given `js = J`) it joins that share onto code's
+  fraction at `J`. A crash between the take and the commit runs in `snapDir_crashRaw_at`'s `ko` revival, which must name
+  the lent claim's directory from the mark alone (the mark is the only persistent witness of the take that
+  `dataRmG`/`dataBodyCrashAt` see; the record lives in the floor). Today the mark records `j` only, so the crash arm cannot
+  tie the record to the directory that `keptJ` gives the crash `J`.
+- **Evidence:** M′ design (B), C3's `snapDir_crashRaw_at` `ko` revival and the DataCrash arms (`crashLeaves_ren_pair`);
+  H7-lend's plan 2026-12-09.
+- **Change:** `g.γtk`'s payload goes from `Option Nat × Nat` to `Option (Nat × Fs.Ino) × Nat`. `dataTakeFree g x0` sits at
+  `(none, x0)` as before, and `dataTakeMark g j J_s` is `∃ x0, dghostVar g.γtk DFrac.discard (some (uint.nat j, J_s), x0)`
+  (two marks agree on `J_s`). `dataFloorT_mark` takes `J_s`. `dataRmG`'s new disjunct is `∃ J_s, dataTakeMark g i J_s`.
+  The users take the extra binder: DataRestart, DataCrash, DataRestartOpen's `dataSnapTake`, and BootRestartComp's
+  `dataTakeFree g cn` arguments, whose text is unchanged. All of these are robust-scaffold's own modules, and none is a
+  CORE copy or a trust-base definition. No axiom and no premise. The payload type stays `Pos.Countable` (`Fs.Ino` is
+  `Nat`), so `AllG` and the ghost registry are unchanged.
+- **The lend record's pin** (`dataLend c cl g j Js`): the record is the store's own snapshot directory's, so its path is
+  `config.snapDirOf c.dd` of the store's `DataN` (`osPathS R (snapDirOf c.dd) discard Js`), not an arbitrary
+  directory `γd`.
+- **`dataFloorT` gains `cl`** (its own line: `dataFloorT` is in clusterStartDCC's cone): design (B) puts the lend record
+  (`dataLend`, which needs the image's `cl`) in `dataFloorT`'s slot, so `dataFloorT c g x` becomes `dataFloorT c cl g x`
+  and moves to the HeapGS section. The users are listed in the commit. Any axiom fingerprint it moves goes into the
+  M′+lend per-axiom table for E.
+- **TCB:** none of these names is in A/DCC/R's TCB (theorem-loc --list-tcb, measured at e7488e4c3f).
+- **Decision:** approved by the H7 lead 2026-12-09: the γtk pin ("Go ahead: ledger first …, then the specs, the copies
+  and DataRep's γtk pin"), its payload type, the record's pin at `c.dd`, and `dataFloorT`'s `cl` (within design (B)).
