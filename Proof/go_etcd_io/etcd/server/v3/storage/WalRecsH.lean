@@ -166,6 +166,21 @@ theorem walHistH_disk (h : WalH GF) (Hs : WalHist) (sized : Bool) :
   iframe Hd Hn
   ipureintro; exact hf
 
+/-- (4(b) A3, run 15) **`walHistH`'s durable facts, the history kept** (`walHistH_disk` without giving the history
+up): a durable state whose server view is the history, unpurged, at the handle's metadata. -/
+theorem walHistH_facts (h : WalH GF) (Hs : WalHist) (sized : Bool) :
+    walHistH (GF := GF) h Hs sized ⊢ walHistH h Hs sized ∗
+      ⌜∃ d : WalDur, d.metadata = h.md ∧ d.sized = true ∧ (sized = true → walEntsSized d.H) ∧
+        walSrvHist d.H = Hs ∧ d.cut = 0 ∧ d.pur = 0⌝ := by
+  letI := h.W
+  unfold walHistH
+  iintro ⟨%d, Hd, Ha, #Hn, %hf⟩
+  isplitl [Hd Ha]
+  · iexists d
+    iframe Hd Ha Hn
+    ipureintro; exact hf
+  · ipureintro; exact ⟨d, hf⟩
+
 /-- **`Close`'s read of the history** (`walRecs_closeAU` with the history named, item 2): committing with
 what makes the WAL's files at the history `Hs` (`walFilesAt`) once the history is synced and the lock and
 call permission are back. -/
