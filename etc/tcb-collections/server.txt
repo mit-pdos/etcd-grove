@@ -24,7 +24,7 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/server/v3/etcdserver/(Link|Results)\.lean$
-axiom EtcdServer.leaseTimeToLive.wp_proof 16592182339936820293
+axiom EtcdServer.leaseTimeToLive.wp_proof 13263088856547570774
 axiom EtcdServer.monitorClusterVersions.wp_proof 5980630524145789137
 axiom EtcdServer.monitorStorageVersion.wp_proof 6094872181033301645
 axiom EtcdServer.rangeStream.wp_proof 138483500272023547
