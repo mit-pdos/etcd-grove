@@ -46,7 +46,7 @@ theorem os.WriteFile.wp_proofTruncS (wp_Close : os.File.Close.spec (GF := GF) (h
     wp_auto
     wp_apply os.File.Write.wp_empty f fd (child d b) (DFrac.own 1) sl dqs (W64 0) hfd
       $$ [Hf Ho Hsl] as %n %e ⟨-, Hf, Ho, Hsl, #He⟩
-    · iframe
+    · iframe; try iassumption
     wp_apply wp_Close f fd (child d b) _ $$ [Hf Hfd] as %e1 ⟨-, -, #He1⟩
     · iframe; isplitr; iassumption; iapply lockToks_unlocked <;> rfl
     cases e1 <;> cases e <;> wp_auto <;>

@@ -192,6 +192,34 @@ func TestEmptyWrite(t *testing.T) {
 	}
 }
 
+// model_os_removeall_eof.go: RemoveAll of a quiescent tree removes it and returns nil, whatever
+// its directories' sizes relative to Go's chunks of 1024 names (a pass per full chunk; the passes
+// stop only after a read reached the end).
+func TestRemoveAllEOFQuiescent(t *testing.T) {
+	base := extDir(t)
+	for _, n := range []int{0, 1, 1023, 1024, 1025, 2048, 3000} {
+		d := fmt.Sprintf("%s/n%d", base, n)
+		if err := os.MkdirAll(d+"/sub/deep", 0o700); err != nil {
+			t.Fatal(err)
+		}
+		for _, sd := range []string{d, d + "/sub", d + "/sub/deep"} {
+			for i := 0; i < n; i++ {
+				f, err := os.OpenFile(fmt.Sprintf("%s/f%d", sd, i), os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o600)
+				if err != nil {
+					t.Fatal(err)
+				}
+				f.Close()
+			}
+		}
+		if err := os.RemoveAll(d); err != nil {
+			t.Fatalf("n=%d: RemoveAll: %v", n, err)
+		}
+		if _, err := os.Lstat(d); !os.IsNotExist(err) {
+			t.Fatalf("n=%d: %s still there (%v)", n, d, err)
+		}
+	}
+}
+
 // model_os_stat.go: Stat's mode of a directory and of a file: the type, and the permission
 // bits (Mkdir's and OpenFile's perm under the umask).
 func TestStatMode(t *testing.T) {

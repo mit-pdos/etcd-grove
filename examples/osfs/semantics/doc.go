@@ -157,7 +157,12 @@
 //	model_os_filestat_name.go     fileStat.Name: base of the path    os.lean: fileStat, model.base; os.toml
 //	model_os_removeall.go         RemoveAll over dir-fd calls        model.go: RemoveAll, modelRemoveAllFrom;
 //	                              (2026-12-06), rename-free          Unlinkat, Rmdirat, Openat
-//	model_os_writefile.go         WriteFile; an empty Write          os.lean: File.Write.impl; WriteFile
+//	model_os_removeall_eof.go     RemoveAll's passes stop only after model.go: modelRemoveAllFrom;
+//	                              a read reached the end (2026-12-10, DirReadNext (done)
+//	                              pending review)
+//	model_os_writefile.go         WriteFile; an empty Write: (0, nil) os.lean: File.Write.impl, fsFdWritable;
+//	                              on a writable fd (2026-12-10,      Impl.lean: FdWritable; WriteFile
+//	                              pending review)
 //	model_os_write_error.go       a failed Write: the landed count,  os.lean: File.Write.impl
 //	                              the offset moved past it
 //	model_os_dir_offset.go        a directory's offset: not modelled models/os/model.go: Readdirnames, Seek

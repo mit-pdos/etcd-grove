@@ -753,7 +753,7 @@ theorem wal.tailWriter (Mr : WalMarshal) (R : Roots) (jr : Ino)
     ihave #Hos0 : osInv (GF := GF) $$ []
     · unfold walAreaOk; icases Harea with ⟨-, #Hx, -⟩; iexact Hx
     wp_apply os.File.Write.wp_empty f fd name _ p dqp _ hfd0 $$ [Hf Ho Hp] as %n %err ⟨%hn, Hf, Ho, Hp, #Hek⟩
-    · iframe
+    · iframe; try iassumption
     iapply HΦ
     iframe Hp
     rcases err with ei | _
