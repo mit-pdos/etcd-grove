@@ -54,7 +54,7 @@ theorem v3rpc.newLogUnaryInterceptor.wp_proof
     ipureintro; rfl
   iintro !> %Q
   unfold srvInterceptorOk
-  iintro !> %ci %cd %req %info %h %Ψ HR #Hctx #Hrc #Hinfo #HQ Hk
+  iintro !> %ci %cd %req %info %h %Ψ HR #Hctx #Hrc #Hinfo #- #HQ Hk
   iunfold srvInterceptorCall
   wp_auto
   wp_apply wp_with_defer as %defer defer
