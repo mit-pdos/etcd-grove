@@ -29966,6 +29966,72 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   fault, not reachable Go behavior absent one: this note, no `nonissues/` entry. Decision: per the H7 lead's conditions
   (2026-12-09).
 
+- **2026-12-09, H7-discard2 task 3 (the Torn steps over `walWh`; sketch approved by H7).**
+  - *`walWh` (BtFWalOps; our instantiation of `BtFWal.Wh`, no law text changes).* Defect: `walWh` held code's
+    probed witness at any `w` (`.none` or blank `.made`) and no torn record. `wp_tornLentG` needs both the files at
+    the incarnation and `walTornI`, so no Torn step could be proved over it. Evidence: U1 (`wal.Unsaved.spec`, VSE
+    series `daa654d02d`) gives `(false, nil)` on a view with nothing saved only at a torn incarnation. `walExistOut`'s
+    probed arm gives `ic.1 = 1 ∨ w = .made md [] 0`, and `Wh` has `ic.1 ≠ 1`.
+    Change: `walWh` becomes `∃ md i ic, ⌜ic.1 ≠ 1⌝ ∗ walRWP … (.made md [] 0) i true ic ∗ walTornI a.dir i`, beside
+    the same area and store pieces. The old text stays as `walWe` (`Unsaved`'s error arm: U1 says nothing there).
+    `walFreshUnsaved` (WalFreshOps) carries U1's disjunct in its post. For that, `walUnsQ`'s view fact holds also
+    at a blank `.made` (`walPhC_viewU`, `walRestAtN_viewH`).
+    Decision: approved by H7 (sketch S1).
+  - *`walTornDataBridge.law` (BtFWalOps; new open law, the data side's; never an axiom).* Defect: `walTornF.law`
+    joins the WAL side's frames to the data side's, and the data side's `Fxh`/`Fxh2` are not ours.
+    `bootstrapWALFromSnapshot.wp_tornLentG` needs the backend's record and consistent index from the data frame.
+    Change: (i) `S.Fxh … bkl ⊢ S.Fxh2 … bkl` (the data frame across `IsDirWriteable`), and (ii)
+    `S.Fxh2 … bkl ⊢ walTornBk cfg bkl` (`wp_tornLentG`'s backend part, at the first start's empty contents).
+    Owned by the data side (the dataRemoveF successor). Decision: approved by H7 (sketch S4, (b)).
+
+- **2026-12-09, the data side's `Fxh`/`Fxh2` as `btfTornFx L`; `walTornDataBridge.law` proved (H7-data2).** Spec:
+  `btfTornFx`, `walTornDataBridge_holds` (`robust/BtFDataDefs.lean`); no existing text changes. Observation: `S.Fxh`
+  and `S.Fxh2` are used only by `walTornF.law` and `walHaveErrF.law`, whose paths end in `Fatal`. So the data side's
+  frame need hold nothing past the probe but `wp_tornLentG`'s backend part. Change: the data side takes `Fxh = Fxh2 =
+  btfTornFx L := walTornBk cfg bkl ∗ L …` (the probe touches no data). `walTornDataBridge.law` then holds for every
+  `L`. The obligation left is the data side's backend step (`walTornF_holds`' `hHB`): `bootstrapBackend(cfg, true)` from
+  `Fx0` gives `walTornBk`, including the commit view `≤ walFresh`'s commit `0` (a backend at a first start holds no
+  applied entry). Decision: per the H7 lead's task 3 (2026-12-09).
+
+- **2026-12-09, `bootstrapWALFromSnapshot.wp_filesLentG`'s View bound guarded by `Pt`; `walTornBk` without it
+  (H7-data2; option (i), approved by the coordinator through the H7 lead).** Spec: `bootstrapWALFromSnapshot.wp_filesLentG`,
+  `wp_tornLentG` (`robust/WalRestartBoot.lean`), `walTornBk` (`robust/WalFreshTorn.lean`). Defect: `walTornBk` (the data
+  side's frame on the torn `haveWAL` path) demanded the backend's durable consistent index `≤ walFresh`'s commit `0`,
+  which is false in a reachable run. raft's first `Ready` hands the bootstrap ConfChanges to apply while still unstable
+  (`rawnode.go:443`, `applyUnstableEntries = !asyncStorageWrites`); etcd sends `applyc` before `storage.Save`
+  (`raft.go:252` vs `:276`), and `applyAll` applies before `<-notifyc` (`server.go:994-1004`). So the backend's batch
+  commit can durably record CI = n > 0 before the WAL's first `Save` is synced. A crash then leaves a torn
+  `.made md [] 0` beside it, and the restart takes `walWh`'s path. The bound is used only by `catchUpWithBackend`,
+  after a successful `ReadAll`, i.e. where `Pt` holds; on the torn path (`Pt := False`) it is never used. Change: the
+  pre's `□ (|={⊤,E}=> ∃ m, View m ∗ ⌜m.1 ≤ σ.hs.Commit⌝ ∗ …)` becomes `□ (⌜Pt⌝ -∗ |={⊤,E}=> …)`. The proof gets `Pt`
+  from `openWALFromSnapshot.wp_filesLentG`'s `hstep`, through `Post w ∗ ⌜Pt⌝`. `wp_tornLentG` drops the bound from its
+  pre, and `walTornBk` drops the conjunct. The caller at `Pt = True` (`wp_storeR`) keeps its statement and passes the
+  old fact. Reach: `etcdBootCOff_holds`, `clusterStartDCC` and `member_crash_boot_R` import neither `WalRestartBoot`
+  nor `WalFreshTorn` (`etc/importers.py`: 12 importers, leaves `BootRestartComp`, `BtFDataDefs`, `BtFWalDirty`).
+  Decision: option (i), the coordinator via the H7 lead (2026-12-09).
+
+- **2026-12-09, `walTornBk` shrunk to what precedes the Fatal; `wp_tornLentG`'s pre weakened in place; `walTornF.law`/
+  `walHaveErrF.law` gain `cfg.UnsafeNoFsync' = false`; `btfTornOpen.law` (H7-data2; option (2) and (a), the H7 lead's
+  rulings, (a) posted to proving-2 on #92 as applied by H7).** Spec: `walTornBk` (`robust/WalFreshTorn.lean`),
+  `bootstrapWALFromSnapshot.wp_tornLentG` (`robust/WalRestartBoot.lean`), `walTornF.law`, `walHaveErrF.law`
+  (`robust/BootFirstComp.lean`), `btfTornOpen.law` (new, `robust/BtFDataDefs.lean`). Defect: the torn-capable backend
+  spec (`bootstrapBackend.specRestartAtM`, nt=false) has a success arm for torn files that gives only `bkl ↦ bk` and a
+  snapshot, not `isMetaBackend`/`RT`/`isCI`/`ciRaftTerm`/the P-mono law. `walTornBk` demanded them, though on the torn
+  path `bootstrapWALFromSnapshot` reaches `openWALFromSnapshot`'s `Fatal` (bootstrap.go:866) before `catchUpWithBackend`
+  and `SetRaftTerm`, their only users. Its flags conjunct made any law producing it from the data side false for a `cfg`
+  with `UnsafeNoFsync = true`, since nothing in that pre constrains `cfg`. Change: `walTornBk cfg bp := ∃ bdq bb sdq so,
+  bp ↦{bdq} bb ∗ snapOptCC bb.snapshot' sdq so`. `wp_tornLentG`'s pre is that, the WAL files and the lens; its proof is
+  `wp_filesLentG`'s prefix up to `openWALFromSnapshot.wp_filesLentG` at `Pt := False` (no copy of the open loop). The
+  unused callee hypotheses and backend parameters are dropped. The one config fact the prefix needs,
+  `cfg.UnsafeNoFsync' = false` (`openWALFromSnapshot`'s `SetUnsafeNoFsync` between `Open` and `ReadAll`; `ForceNewCluster`
+  is read only after `catchUp`), becomes a premise of `walTornF.law` and `walHaveErrF.law`. `bootFirstS_holds`
+  discharges it from `Hcok` (`bootCfgOk`'s last conjunct). `btfTornOpen.law R0 L` is the data half of `walTornF.law`'s
+  first conjunct (`hHB`): `walWh ∗ btfFx0 R0` through `bootstrapBackend(cfg, true)` gives an error or `walWh ∗
+  btfTornFx L`. Unproved, not known false: both success arms of `specRestartAtM` produce the shrunk `walTornBk`. It
+  stands for the `.first` open lend (a store arm lending the whole `db` claim and a crash-mode open; DataRestartOpen's
+  D7/D8-style gaps) and `specRestartAtM`'s other premises (`bootCfgOk` beyond the flag, the budget, `dbOpensOk`, the
+  snap directory's torn input and revival take). Reach: theorem A imports none of these modules. Decision: H7's
+  rulings (2026-12-09).
 - **2026-12-09, `dataKBStep.law` is refutable; `dataOpenIn`'s payload laws over `dataKB` cannot be produced (H7-dataB, F1;
   the coordinator asked for this entry before any edit).** Spec: `dataKBStep.law`, `dataOpenIn` (`robust/DataRestartOpen.lean`);
   through `dataFx`/`dataKp`, the pre of `bootRestartS.kept`/`.recover` (`robust/BootRestartComp.lean`). Defect: `dataKB g cl Dl
@@ -30704,6 +30770,31 @@ pass at fork `ffcd2bf`).
   retired outright (spec deleted); the contracts' pure premise gains the rest model's own image (with `clusterVerLogOk`),
   which `NewServerR` proves (`restart_clusterImageOk`); the restart branch transfers it to the image
   (`image_clusterImageOk`). See the axiom-review note's last section.
+### 2026-12-10 #92 hServe kvnr G1a (il half; im half with G1d), G1b (il), G1c: the log interceptor refuses nothing
+- **Spec:** `Serve_dist.kvNR.law` (`Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/ServeOffLaws.lean`),
+  `v3rpc.Server.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/Server.lean`) and
+  `v3rpc.newLogUnaryInterceptor.spec` (same directory), with `etcdstart.grpcUpMAt` (`examples/lib/etcdstart/Defs.lean`),
+  which carries `Server.spec`'s post to `servesOff_law_holds`.
+- **Defect:** the law gives `il` and `im` only `srvInterceptorOk`, under which an interceptor may answer an error of
+  its own (any `srvErrOk`), so the law's `grpcRunNRMd` through `[il, im, iu]` cannot be proved. The log interceptor
+  has no error of its own, and its spec did not say so.
+- **Evidence:** etcd `server/etcdserver/api/v3rpc/interceptor.go:79-89` (`newLogUnaryInterceptor`: `resp, err :=
+  handler(ctx, req); …; return resp, err`); `srvInterceptorOk`/`srvInterceptorNR`, `Proof/google_golang_org/grpc/InvGrpcBase.lean:850,870`.
+  Classification: a spec gap, not an etcd bug.
+- **Proposed change:** `newLogUnaryInterceptor.spec`'s post gains `□ ∀ Q, srvInterceptorNR ic (srvLgReader s) Q` (G1c,
+  proved: the closure always calls the handler); `Server.spec`'s post and `grpcUpMAt` gain `□ ∀ Q, srvInterceptorNR il
+  (srvLgReader s) Q` (G1b, il half); the law's premises gain `srvInterceptorNR il (srvLgReader s) v3rpc.learnerReqOk`
+  (G1a, il half). `im`'s (`grpc_prometheus.ServerMetrics.UnaryServerInterceptor`, an axiom: G1d) waits for a fresh
+  non-author axiom review; its premise is added to the law with it (kvnr PROPOSAL-1, G1d).
+- **TCB:** no axiom or `sorry` added; the law gains one premise (a law: proved by `kvNR_law_holds` once it is,
+  discharged in `servesOff_law_holds` from `grpcUpMAt`). Axioms whose fingerprint reaches the changed declarations:
+  none. `etc/fpwalk.py` over a fresh `tcb.json` of the branch merged with `lean` 41a9722426 (`etc/tcb-report.py --json`
+  on the VM, 2026-12-10) on `Serve_dist.kvNR.law`, `v3rpc.Server.spec`, `v3rpc.newLogUnaryInterceptor.spec`,
+  `etcdstart.grpcUpMAt` finds none of them in an axiom's deep-fingerprint graph, so it reaches 0 axioms (`Server.spec` and
+  `newLogUnaryInterceptor.spec` are in the json as definitions that roots' statements use; `kvNR.law` and `grpcUpMAt` are not
+  in it at all). The trust base is unchanged: `etc/tcb-report.py --check`: 311 axioms, 2 `sorry`s, 62 opaques, as `etc/tcb-baseline.txt`.
+- **Decision:** approved, coordinator-E #92 7587749982 (G1a–c); the il-only split of G1a/G1b agreed with the hServe lead
+  (2026-12-10), a strict subset of the approved text.
 
 ## 2026-12-10 — hServe narrowed to theorem A's use: `Serve_dist.specCanonOffNone`, auth off, `lm = .none`, `wl = none`, `grpcRepliesFit` premised (branch `robust-hserve/2026-12-10`; coordinator-E #92 7587361108)
 
@@ -30771,3 +30862,115 @@ pass at fork `ffcd2bf`).
   `etcdserverpb.InternalRaftStringer.String.wp_proof` (the two axioms' stringer conjunct, word for word, as its own triple; reviewed,
   `notes/axiom-review/irrstringer-string.md`: survives).
 - **Decision:** the axiom move approved, coordinator-E #92 7591084506 (with a review, done); the `isNil` strengthening is proof-internal.
+### 2026-12-10 #92 item 8: `bootstrapBackend.spec`'s first start drops `syncBackendDir`'s commit bound (branch `robust-bbcommit/2026-12-10`)
+
+- **Spec:** `bootstrapBackend.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapBackend.lean`), its first-start
+  (`haveWAL = false`) arm.
+- **Defect:** since fsdir (2026-12-09, fork `ffcd2bf`), `bootstrapBackend` fsyncs `member/snap` after `OpenBackend` creates
+  the file (`if !beExist { syncBackendDir(cfg) }`). The proof synced at `osLogLb 0` and dropped the result
+  (`wp_syncBackendDir_out`), and once `ocDur` was removed nothing else says that `db`'s create entry committed. So no caller
+  could get the durable name that `.opened → .moved` (`dataDbName`) and `srvKeepFirst_flipE`'s `nameCrash` need.
+- **Evidence / classification:** a spec gap, not an etcd bug. Go makes the name durable before anything is committed to the
+  file: `bootstrap.go:332-340` at the fork's `ffcd2bf` runs `syncBackendDir` (`:289-299`, `OpenDir` of
+  `filepath.Dir(cfg.BackendPath())`, `Fsync`, `Close`) after `OpenBackend` (`:326`) and before `CreateMetaBucket` (`:342`).
+  fsync(2): "an explicit fsync() on a file descriptor for the directory is also needed". `syncBackendDir.spec` already
+  gives `osLogLb n → osCommitLb n`.
+- **Change (before → after):** a new parameter `Qs0` (the open's output frame once the directory is synced). The first-start
+  pre gains `bootSyncLaw mf Qo0 Qs0` (`BootKB.lean`): in crash mode, `∀ x, Qo0 x ={⊤}=∗ ∃ n, osLogLb n ∗ (osCommitLb n -∗
+  Qs0 x)`; `emp` in plain mode or without the file extension. The post's path row frame `Qo0` becomes `bootQoS
+  bk.beExist' Qo0 Qs0` (`Qo0` if the file existed, `Qs0` if the open created it). The caller picks `n`: with the claim
+  on `db` in its frame (`nameAtFQJ`), at the claim's `next` (one past the create entry), and `nameAtFQJ_syncLaw`
+  (`RenStep.lean`) gives `nameAtFQJD` (the claim with `nameCrash … (durNamed i0)`). `bootSyncLaw_self`/`bootQoS_self`: the
+  trivial law (`Qs0 := Qo0`, at `0`), which the E tree's step 10 and robust `BootFirstComp` use for now (no change for them).
+  `bootstrap.wp_firstG` (robust, generic) passes the law and `Qs0` through. The restart arms keep dropping the bound
+  (asked of the DataRep owner, #92 7589356110). No axiom involved.
+- **Decision:** approved, coordinator-E #84 7589907798 (wiring the real law at `BootFirstComp` is proving-2's choice).
+### 2026-12-10 #92 liveinst: D12′ per open; the retired payload; `DataPh.live` (thm-A review finding 10; coordinator-E #92 7589517631)
+- **Spec/def:** `robust/DataRep.lean`: `DataO` (new: an open's payload names `γdb`, `γdt`, and its retirement one-shot
+  `γrt`), `DataG` (+`γrt`; `DataG.o`, the generation's first open's names), `dataKBTie`/`dataKB` (over `DataO`; `dataKB`
+  gains the retired arm), `dataRetired`/`dataLive` (new, `dataRetired` exported), `dataICw`/`dataOutw` (new: the crash
+  mode's certificate and output with the retired arm), the pins `γpk` at `(γt, i0, o)` and `γpr` at `(i0, D, γo, o)`
+  (`bkHandle`, `recHandle`), `dataBodyAt`'s open arms (`run`, `ropen`: the current open's names existential), `DataPh`
+  (+`live j dur`), the retired pool (`γret`) in the born arms; `robust/DataRestartOpen.lean`: `dataMd`, `dataOpenIn`,
+  `dataKBStep.law`, `kbIcLaw_dataKB` over `DataO` and the wrapped certificate/output. No theorem-A statement, premise or
+  axiom moves.
+- **Defect:** finding 10 (#92 7581315399, row 10): `applySnapshot`'s live install has no data phase. The old backend keeps
+  committing after the rename (its batch timer, its unawaited `Close`, `server.go:1151-1158`); after
+  `consistIndex.SetBackend(newbe)` (`server.go:1092`) its commits put the new index on old contents (not images), on the
+  inode the rename and `syncDir` unnamed (`storage/backend.go:71-75`). (G1) `dataKB`'s client payload has no case for
+  them. (G2) D12′'s one pair `γdb` per generation: the old open's payload holds `γdb` whole inside a running
+  `cmtInvKc` (its take, `cmtKc_take`, needs `recClosed`), while the new open needs a pair. (G3) Several retired opens
+  coexist (`Close` blocks on readers). (G4) From the rename's commit to `syncDir`'s return the old commits are images
+  and a crash may keep them in `db` (rename lost).
+- **Change:** (T2) payload names per open (`DataO`), the current open's in the open arms and the pins; the bootstrap opens
+  keep the generation's (`g.o`). (T3) `dataKB o cl Dl Dc := ghostVar o.γdb 1 (Dl, Dc) ∗ (dataRetired o ∨ cl.KBc Dl Dc ∗
+  dataKBTie o cl Dl Dc)`, the mode's certificate `dataICw o IC := dataRetired o ∨ IC` and output `dataOutw o Out :=
+  dataRetired o ∨ Out`; the step law takes a retired certificate to the retired arm (dropping `KBc`); a current open's
+  reader refutes the retired arm by `dataLive o` (the one-shot `γrt` at `false`, whole in the body's open arm until the
+  retirement discards it at `true`). Claims less for a retired open, the same for a current one. (T1) `DataPh.live j dur`
+  (rename committed; `dur`: `syncDir` returned, the old open retired into the pool) and the retired pool
+  (`[∗ set] γt ∈ T, dataRetEntry`), dropped by a crash. (T4) exports: `dataRetired`, the updates `dataLive_ren`,
+  `dataLive_dur`, `dataLive_open`. The take-back at the old `Close` is dropped (E).
+- **Evidence:** Go tests `notes/liveinst-test/live_install_retired_test.go` (pass at the fork `94728676f`):
+  `TestLiveInstallRetiredBackendMissesDB` (G1, G4), `TestLiveInstallTwoRetiredOverlap` (G3). Go is right in every case
+  (spec/proof gaps, no bug); design `/shared/tmp/ps2/m6/finding10-design-d4.md`.
+- **Decision:** coordinator-E #92 7589517631: T1-T4 approved, per-open names (G3), take-back dropped.
+### 2026-12-10 #92 tornwin-md: the unnamed WAL's metadata pinned at the `(2,0)` probe (data2-torn's (A1), option 1)
+
+- **Spec:** `walUnnP`/`walUnnAt` (robust `WalRestart.lean`): the fresh WAL store's content at the `(2,0)` tag, the
+  unnamed WAL at `.none` (tornwin stage 2). Store-internal. No law, spec, slot or `I_comp_laws` text changes.
+- **Defect:**
+  - `walUnnAt a i := ∃ d, walDiskAtI a.dir i d ∗ ⌜walNoSaveD d ∧ d.named = false⌝` fixes neither `d.metadata` nor
+    anything the store's key records.
+  - data2-torn's lent forms (`wp_tornLentG`, `tornLawF.law`, at fixed `id cid`) reopen the store at every step, so they
+    need the same metadata each time. Area D gets it from `.made md [] 0` and `walFilesKN`'s `md = walMetaEnc id cid`;
+    the unnamed arm has no such anchor (zeldovich-proving-2, #92 7590153961).
+- **Evidence.** (B), whether the `(2,0)` WAL can answer `Unsaved = (false, nil)`, would avoid the lent forms there.
+  - It holds in Go (fork `ffcd2bf`): between the `Unsaved` that answered `(true, nil)` and the crash in `Discard`'s
+    window, nothing writes or syncs a segment. `bootstrap.go:76-99` runs `Exist`, `Unsaved`, `removeBackendDurably`
+    (`:302-320`, backend only), then `Discard`; `unsaved.go:105-121` is `RemoveAll(dir.tmp)`, `Rename`, `syncDir(parent)`.
+  - So the next boot reads the same bytes, unless a kill left dirty pages and a power loss then drops them.
+  - Even then, `(false, nil)` on a WAL with nothing saved needs a record a tear cannot add (`unsaved.go:78-85`), or a
+    Type-byte tear after entry records (`:71-73`). Configuration C excludes that tear (`examples/osfs/semantics/doc.go`,
+    "walcrash: wt1"); the per-byte model's W1 Type exemption (2026-12-01) allows it.
+  - In Lean, (B) would need a "not torn" fact from `Unsaved`'s `(true, nil)` (a change to `wal.Unsaved.spec`'s U1)
+    and a crash lemma carrying it to the new incarnation (`walUnn_crash_none` keeps the WAL at incarnation 0). That is
+    large, and ends on the W1 exemption.
+  - Go test: `TestBootstrapDiscardWindowSecondTear` (`notes/keepguard-optD/cindex2/bootstrap_discard_window_test.go.txt`)
+    checks every one-sector, two-sector and suffix loss after `Create`'s records: never `(false, nil)`. PASS at `ffcd2bf`.
+  - (A1) therefore carries an arm Go never uses (coordinator-E #92 7590385723).
+- **Proposed change (A1, option 1, #92 7590348098):**
+  - At the `(2,0)` probe the key's op slot records the WAL's ids: the key is `(i, [.drop ⟨id, cid, 0⟩], true, (2,0))`,
+    and the content is `walUnnP a i id cid w := ⌜w = .none⌝ ∗ walUnnAt a i id cid`, with `walUnnAt` pinning
+    `d.metadata = walMetaEnc id cid`.
+  - Elsewhere the op slot is still code's operation.
+  - Code's `walRWP` holds a quarter of the key, so ghost-var agreement gives the ids at every reopening, from the
+    reprobe (`walStoreF_reprobe`, before `Unsaved`) on.
+  - The checked `(2,0)` pin and the unpinned third disjunct keep the ids existential.
+  - The probe from the unpinned arm (`walStoreF_probe`) chooses the op from the content. Code's op there was any `t`,
+    so the probe's witness `walRWP` stays existential in `t`.
+- **Decision:** approved by coordinator-E (#92 7590385723, on 7590348098 and proving-2's 7590361090), on condition
+  that the convention is documented in `walStoreF_reprobe`'s and `walUnnP`'s docstrings and that (B)'s Go analysis is
+  kept here.
+### 2026-12-10 #84 F12 (A2) (zeldovich-proving-2): the rest model has no form for a restart inside the bootstrap batch (branch `robust-f12-a2/2026-12-10`)
+- **Spec:** the rest model `restModel c0 bootLog L` (`Proof/.../etcdserver/InvRest.lean`) and the crash contract's kept
+  case built on it (`InvCrashImage.lean`, AR-11's `γ.cl.bootLen ≤ uint.nat i`); `image_clusterImageOk`
+  (`BootClusterImage.lean`). SpecPlan: none.
+- **Defect:** `restModel` starts from `restBoot bootLog`, whose in-memory members are every boot member (`memBoot
+  bootLog`). Go's restart from an image at `i < bootLen` loads only the `members` bucket, the first `i` boot entries'
+  members (`Finalize`'s `cl.Recover`), so no contract can state a restart inside the bootstrap batch (AR-11 excludes
+  it by premise). `image_clusterImageOk` is stated at `restModel`'s own members though its proof never uses them.
+- **Evidence:** design `/shared/tmp/ps2/f12/item4/A-texts.md` §1, §4 (F-1, F-2 there); Go: the two nonissues
+  `nonissues/etcd-restart-from-interior-boot-data.md` and the index-0 one.
+- **Change (before → after):** new definitions only, beside the unchanged `restBootBk`/`memBoot`/`restBoot`/`restEntry`/
+  `restModel` (which reach axiom rows): `restBootAt bootLog k` (the first start's buckets, the first `k` boot members)
+  and `restModelAt c0 bootLog k L` (its fold), with `restModelAt_eq_take` (`= restModel c0 (bootLog.take k) L`,
+  definitional), `restModelAt_full` (`= restModel` at `bootLog.length ≤ k`), `restModelAt_bk_conf` (the buckets
+  `restModel`'s over a log of conf entries; no unconditional form: `restUpdateAttrs` reads the members),
+  `restModelAt_window` (after the first `n` boot entries the members are the first `max k n` boot members'),
+  `restModelAt_catch` (once the log holds the boot log, `restModel`, under the boot facts `srvBootLogOk`, `Nodup`,
+  `bootURLsOk`, `ccAddOk`), `srvBootLogOk_take`, `bootURLsOk_take`; `image_clusterImageOk` generalized to any members
+  (the old statement its instance; no caller changes). `k0` stays a predicate parameter for (A5) (F-2: no `ReadNames`
+  field). No statement, contract, axiom or fingerprinted definition changes; (A1)/(A3)/(A4')/(A5)-(A7) wait for F-1.
+- **Decision:** approved, coordinator-E #84 7579347796 (design) and 7584761922 ("(A2) and image_clusterImageOk can land
+  early").

@@ -584,9 +584,9 @@ theorem dataBodyAt_spine (L : GooseLocalGS GF) (c : Perennial.EtcdGrove.Robust.D
       iexact Hsp
   | run o =>
     unfold dataBodyAt
-    iintro ⟨%jd, %J, %i0, %Dl, %Dc, %x, %hp, Hb, Hx, #Hsp, Hr⟩
+    iintro ⟨%jd, %J, %i0, %Dl, %Dc, %x, %no, %hp, Hb, Hx, #Hsp, Hr⟩
     isplitl [Hb Hx Hr]
-    · iexists jd, J, i0, Dl, Dc, x
+    · iexists jd, J, i0, Dl, Dc, x, no
       isplitr; · ipureintro; exact hp
       isplitl [Hb]; · iexact Hb
       isplitl [Hx]; · iexact Hx
