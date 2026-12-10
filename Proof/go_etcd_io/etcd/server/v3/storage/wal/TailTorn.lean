@@ -168,6 +168,47 @@ theorem tailZeros_not_tailTorn (C : WalCodec) (Mr : WalMarshal) {d : WalDur} {la
     (h : TailZeros lay) : ¬ TailTorn C Mr d lay :=
   fun ⟨_, ht⟩ => tailZeros_not_tornAt C h _ ht
 
+/-- **The reader of the last segment, after the history's frames, ends at a hard stop** (an error `Decode` returns
+that is not `io.ErrUnexpectedEOF`) **or meets a `Type`-0 record** (F12 (D1), 2026-12-10; ledger, "the WAL reader's
+soft-stop hole"): nothing appended this generation (`z0` is the end of the segments' streams), and from `z0` at the
+chain's CRC the reader of the crash bytes `lay.old` accepts a type-0 record (`TornAt`) or stops other than at the end
+with a stop `errors.Is` does not take for `io.ErrUnexpectedEOF`. A function of the generation's crash bytes, fixed until
+it writes the last segment (as `TailTorn`). -/
+def TailHard (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (lay : WalLay) : Prop :=
+  lay.z0 = (segStream C Mr d lay.cuts lay.cuts.length).length ∧
+  let c0 := chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))
+  (TornAt C lay.old lay.z0 c0 ∨
+   ((walDecodeFrom C true lay.old lay.z0 c0).stop ≠ .eof ∧
+    (walDecodeFrom C true lay.old lay.z0 c0).stop.unexpectedEOF = false))
+
+theorem TailTorn.toHard {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay}
+    (h : TailTorn C Mr d lay) : TailHard C Mr d lay :=
+  ⟨h.1, Or.inl h.2⟩
+
+/-- **A zeroed tail is not hard** (F-Z: past `z0` the reader meets zeros, the end or a short length word, a soft
+stop). -/
+theorem tailZeros_not_tailHard (C : WalCodec) (Mr : WalMarshal) {d : WalDur} {lay : WalLay}
+    (h : TailZeros lay) : ¬ TailHard C Mr d lay := by
+  rintro ⟨-, ht | ⟨hs, hu⟩⟩
+  · exact tailZeros_not_tornAt C h _ ht
+  · have hbs : lay.old.drop lay.z0 = List.replicate (lay.old.length - lay.z0) (0#8) := by
+      apply List.ext_getElem (by simp)
+      intro n h1 h2
+      have := h (lay.z0 + n) (by omega) (by simp at h1; omega)
+      simp only [List.getElem_drop, List.getElem_replicate]
+      simpa [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (show lay.z0 + n < lay.old.length by simp at h1; omega)] using this
+    generalize hz : lay.old.length - lay.z0 = z at hbs
+    by_cases hz' : z = 0 ∨ 8 ≤ z
+    · rw [walDecodeFrom_zeros C hz' hbs] at hs
+      exact hs rfl
+    · have hst : decStep C true lay.old lay.z0
+          (chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))) = .stop .shortLen := by
+        unfold decStep
+        simp only [hbs, List.length_replicate]
+        rw [ite_eq_right (by omega), ite_eq_left (by omega)]
+      rw [walDecodeFrom_unfold, hst] at hu
+      simp [WalStop.unexpectedEOF] at hu
+
 /-- **No record of the history has type 0** (design Q5: a torn type is never among the history's
 frames). -/
 theorem histRec_typ_ne_zero (C : WalCodec) (Mr : WalMarshal) (md : List w8) (Ss : List WalHist) :

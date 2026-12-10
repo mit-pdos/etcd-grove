@@ -321,7 +321,7 @@ theorem errIsYes_errorString_self [ErrorStringLeaf] (x : Loc) :
   iintro #Hi
   obtain ⟨hp, hleaf, hIs⟩ := EtcdGrove.errorString_leaf x
   unfold errIsYes
-  iintro !> %Φ - HΦ
+  iintro !> %Φ !> - HΦ
   wp_apply +noauto (_root_.Perennial.errors.wp_Is_leaf _
     (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x) hleaf hIs
     (fun tii h => by cases h; exact hp) (_root_.Perennial.errors.treeTyped_pointer _ _ hp)) $$ [$Hi]
@@ -378,7 +378,7 @@ theorem errIsYes_wrapsTo [ErrorStringLeaf] (w : GoInterfaceOk) (x : Loc) :
     (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x)
     (fun tii h => by cases h; exact hp) htyped
   unfold errIsYes
-  iintro !> %Φ - HΦ
+  iintro !> %Φ !> - HΦ
   wp_apply +noauto _root_.Perennial.errors.wp_Is _
     (fun (_ : GoInterfaceOk) (b : Bool) => b = false)
     (fun (ii : GoInterfaceOk) (cs : List GoError) =>
@@ -395,10 +395,11 @@ theorem errIsYes_wrapsTo [ErrorStringLeaf] (w : GoInterfaceOk) (x : Loc) :
         unfold _root_.Perennial.errors.errorWalkNode
         simp only [hIsW, hUW, reduceCtorEq, ↓reduceIte]
         isplitr
-        · ipureintro; rfl
+        · ipureintro; trivial
         iintro !> %Ψ - HΨ
         wp_apply wp_wrapError_Unwrap l _ $$ [Hc]
         · iexact Hc
+        iintro -
         iapply HΨ
         ipureintro
         exact ⟨Or.inr rfl, fun _ => rfl, fun h => absurd rfl h⟩
@@ -406,8 +407,8 @@ theorem errIsYes_wrapsTo [ErrorStringLeaf] (w : GoInterfaceOk) (x : Loc) :
         unfold _root_.Perennial.errors.errorWalkNode
         simp only [hIs, hU1, hU2, ↓reduceIte]
         isplitr
-        · ipureintro; rfl
-        · ipureintro; exact ⟨fun h => absurd h.symm hWT, fun _ => rfl⟩
+        · ipureintro; trivial
+        · ipureintro; exact ⟨fun h => absurd h.symm hWT, fun _ => trivial⟩
     · ipureintro; exact Or.inl rfl
   have hW := HW (by simp [interface.mkOk]) (by simp [interface.mkOk])
   have key : ∀ b', _root_.Perennial.errors.IsWalkL true (fun (_ : GoInterfaceOk) (b : Bool) => b = false)
