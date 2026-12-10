@@ -134,7 +134,8 @@ theorem dataDbName_share (L : GooseLocalGS GF) (c : DataN) (jd J i0 : Ino) (hjd 
 `dataCarry … true d`, which carries the client's payload at the backend's data `D`, D1), the generation's shared
 invariant (the carry's `dbLive D`, D7, 2026-12-09: until then a premise `D ≠ ∅`; it refutes `dataBkLeft`'s torn-`init`
 arm), allocate the
-data store of a new generation `g` at `run false` (the backend closed; `g` holds the payload pair `γdb` and the shot `γk`, D2), its
+data store of a new generation `g` at `run false` (the backend closed; `g` holds the payload pair `γdb` and the shot `γk`, D2;
+the open's constants `γdt` at `(x, D)`, D10), its
 crash-side token `γt` (the caller's crash handler's), and code's halves of the open's and record's pins. Exported
 beside it: `dataBorn`, the floor's lower bound at most `D`'s index, and the received images' saved indices. The
 generation's birth mark `walBornG γbn` (the WAL store's, `walBootR.law`'s post; (a′), H7-d11 2026-12-09) names `g.γbn`:
@@ -224,8 +225,10 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
       · iapply BigSepM.bigSepM_empty.2; iempintro
   icases HS with ⟨%S, HS, %hS, #Hsaved⟩
   -- fresh names
+  -- (D10) the payload pair `γdb`, whole in the payload; the open's constants `γdt` at `(x, D)`, in halves
   imod ghostVar_alloc (GF := GF) (D, D) with ⟨%γdb, Hdb⟩
-  icases ghostVar_split_half γdb (1 : Qp) (D, D) $$ Hdb with ⟨Hdb1, Hdb2⟩
+  imod ghostVar_alloc (GF := GF) ((x, D) : Nat × backend.Data) with ⟨%γdt, Hdt⟩
+  icases ghostVar_split_half γdt (1 : Qp) ((x, D) : Nat × backend.Data) $$ Hdt with ⟨Hdt1, Hdt2⟩
   imod dghostVar_alloc (GF := GF) (some i0 : Option Ino) with ⟨%γk', Hk⟩
   imod dghostVar_persist γk' 1 (some i0 : Option Ino) $$ Hk with #Hk
   imod dghostVar_alloc (GF := GF) (some γk : Option GName) with ⟨%γps, Hps⟩
@@ -252,9 +255,7 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
   imod token_alloc (GF := GF) with ⟨%γfo, -⟩
   imod token_alloc (GF := GF) with ⟨%γfic, -⟩
   imod token_alloc (GF := GF) with ⟨%γfout, -⟩
-  imod token_alloc (GF := GF) with ⟨%γtic, -⟩
-  imod token_alloc (GF := GF) with ⟨%γtout, -⟩
-  let g : DataG := ⟨γps, γpr, γpk, γk', γdb, γa, γv, γdr, γbn, γpn, γwt, γtk, γfo, γfic, γfout, γtic, γtout⟩
+  let g : DataG := ⟨γps, γpr, γpk, γk', γdb, γa, γv, γdr, γbn, γpn, γwt, γtk, γfo, γfic, γfout, γdt⟩
   -- the born arm's floor (`dataFloorT`) from the carry's strict one
   icases dataFloorA_T c g x x (Nat.le_refl x) $$ [Hx Htb] with Hx
   · iframe Hx; iunfold dataTakeFree; iexact Htb
@@ -279,7 +280,7 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
       iapply BigSepM.bigSepM_empty.2; iempintro
   -- the store
   imod inv_alloc dataN E iprop(dataRep c cl g ∨ (crashed (hC := (atCtxD L).goose_crashGS) ∗ token γt))
-    $$ [Hx Hsp Hdn Hv1 Hf HKB Hdb1 Hdb2 Htk HS Ha1] with #Hst
+    $$ [Hx Hsp Hdn Hv1 Hf HKB Hdb Hdt1 Hdt2 Htk HS Ha1] with #Hst
   · inext
     ileft
     iunfold dataRep
@@ -297,15 +298,15 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
       iframe Hdn
       iunfold dataView
       iexact Hv1
-    isplitl [Hf HKB Hdb1]
+    isplitl [Hf HKB Hdb Hdt2]
     · simp only [dataBkRun, Bool.false_eq_true, ↓reduceIte]
       isplitr; · ipureintro; trivial
       iunfold dataBkClosed
       iframe Hf
-      iunfold dataKB
-      iframe Hdb1 HKB
-    isplitl [Hdb2]
-    · iexact Hdb2
+      iapply dataKB_intro g cl x D hxD
+      iframe Hdb HKB Hdt2
+    isplitl [Hdt1]
+    · iexact Hdt1
     simp only [dataSnapsB, ↓reduceIte]
     iexists γk
     isplitr; · iunfold dataPin; iexact Hps

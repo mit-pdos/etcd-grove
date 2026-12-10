@@ -370,16 +370,67 @@ theorem dataBody_ropen_run (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs
 
 /-! ## The laws -/
 
-/-- **Gap (`dataKBStep.law`)**: the payload's step and sync laws over `dataKB`, from the client's over `cl.KBc`. Not
-provable today: `dataKB` holds half of `γdb` at the pair, the body the other half (`dataDbTie`), and `kbStepI` is a
-basic update, which cannot open the store to step the body's half. Stated for the lead to decide (request D9: drop the
-`γdb` tie from `dataKB`, or step it at the store's commit). -/
+/-- **`dataKBStep.law`**: the payload's step and sync laws over `dataKB`, from the client's over `cl.KBc`. (D10,
+H7-D10e 2026-12-09, ledger "D10") A theorem, `dataKBStep_holds`: `dataKB` holds `γdb` whole (the body none while an
+open is current), and its tie to the open's constants (`dataKBTie`) is re-proved at the new pair from the client's
+order `cl.KBord`. Was a gap (D9) while the body held half of `γdb`. -/
 abbrev dataKBStep.law (g : DataG) (cl : DataCl GF) (IC : backend.Data → backend.Data → IProp GF)
     (Out : backend.Data → IProp GF) : Prop :=
   kbStepI (GF := GF) cl.KBc IC ∗ kbSyncI cl.KBc Out ⊢ kbStepI (dataKB g cl) IC ∗ kbSyncI (dataKB g cl) Out
 
+/-- (D10) **`dataKBStep.law` holds**: the client's step gives `cl.KBc` at the new pair, `γdb` follows it, and the tie's
+floor and liveness carry over to the new pair through `cl.KBord` (the new pair's left is one of the old pair). -/
+theorem dataKBStep_holds (g : DataG) (cl : DataCl GF) (IC : backend.Data → backend.Data → IProp GF)
+    (Out : backend.Data → IProp GF) : dataKBStep.law g cl IC Out := by
+  iintro ⟨#Hs, #Hy⟩
+  isplitl []
+  · iunfold kbStepI at Hs
+    iunfold kbStepI
+    iintro !> %Dl %Dn %S HK #Hic
+    iunfold dataKB at HK
+    icases HK with ⟨Hg, HK, HT⟩
+    iunfold dataKBTie at HT
+    icases HT with ⟨%w, Hw, %hw⟩
+    imod Hs $$ %Dl %Dn %S HK Hic with HK
+    icases dataCl_KBord cl _ _ $$ HK with ⟨%ho, HK⟩
+    imod ghostVar_update ((if S = Dn then Dl else Dn), S) g.γdb (Dl, Dn) $$ Hg with Hg
+    imodintro
+    iunfold dataKB
+    iframe Hg HK
+    iunfold dataKBTie
+    iexists w
+    isplitl [Hw]; · iexact Hw
+    ipureintro
+    obtain ⟨h1, h2, h3⟩ := hw
+    obtain ⟨o1, o2⟩ := ho
+    by_cases hS : S = Dn
+    · rw [if_pos hS] at o1 o2 ⊢
+      rw [hS]
+      exact ⟨h1, h2, h3⟩
+    · rw [if_neg hS] at o1 o2 ⊢
+      exact ⟨h2, Nat.le_trans h2 o1, fun h => ⟨(h3 h).2, o2 (h3 h).2⟩⟩
+  · iunfold kbSyncI at Hy
+    iunfold kbSyncI
+    iintro !> %Dl %Dn HK
+    iunfold dataKB at HK
+    icases HK with ⟨Hg, HK, HT⟩
+    iunfold dataKBTie at HT
+    icases HT with ⟨%w, Hw, %hw⟩
+    imod Hy $$ %Dl %Dn HK with ⟨HK, #Ho⟩
+    imod ghostVar_update (Dn, Dn) g.γdb (Dl, Dn) $$ Hg with Hg
+    imodintro
+    isplitl [Hg HK Hw]
+    · iunfold dataKB
+      iframe Hg HK
+      iunfold dataKBTie
+      iexists w
+      isplitl [Hw]; · iexact Hw
+      ipureintro
+      exact ⟨hw.2.1, hw.2.1, fun h => ⟨(hw.2.2 h).2, (hw.2.2 h).2⟩⟩
+    · iexact Ho
+
 /-- **The client's certificate law lifts to the store's payload** (`kbIcLaw` at `cl.KBc` gives it at `dataKB g cl`:
-the `γdb` half is framed). -/
+`γdb` and the tie `dataKBTie` are framed). -/
 theorem kbIcLaw_dataKB (γ : BNames) (P : BParams) (W Pk : IProp GF) (g : DataG) (cl : DataCl GF)
     (IC : backend.Data → backend.Data → IProp GF) :
     kbIcLaw (GF := GF) γ P W Pk cl.KBc IC ⊢ kbIcLaw γ P W Pk (dataKB g cl) IC := by
@@ -388,12 +439,12 @@ theorem kbIcLaw_dataKB (γ : BNames) (P : BParams) (W Pk : IProp GF) (g : DataG)
   iunfold kbIcLaw
   iintro !> %Dl %Dn %S %X HK Ho
   iunfold dataKB at HK
-  icases HK with ⟨Hg, HK⟩
+  icases HK with ⟨Hg, HK, HT⟩
   imod Hl $$ %Dl %Dn %S %X HK Ho with ⟨HK, Ho, #Hic⟩
   imodintro
   iframe Ho Hic
   iunfold dataKB
-  iframe Hg HK
+  iframe Hg HK HT
 
 /-- **The opens' certificate laws** (`specRestartAtM`'s `□ ∀ i, bootIcLaw … (md0.at i)`, and at `bmJ`): from the
 client's law at its payload `cl.KBc` (the `bootIcLaw` at the crash mode over `cl.KBc`, any inode and token). -/
@@ -958,7 +1009,8 @@ theorem osAUnc_preStep {A : Type} (α : IProp GF) (β Q : A → IProp GF) (M : C
 durable (code's promise `durNamed is` on `db`'s history, `OpenSnapshotBackend`'s `fileAtID`), the store at `ren j` moves
 to `run false` at the recovered state `dataRecD d Ds` over the renamed file `is` at `Ds`: the body's half of the claim
 takes code's promise (the same history: code's share agrees), the old file is dropped, the payload read at `Ds`
-(`cl.KBat`) and `γdb` split at `(Ds, Ds)` between the body and `dataBkClosed`'s payload. -/
+(`cl.KBat`) and `γdb` whole at `(Ds, Ds)` in `dataBkClosed`'s payload, the open's constants `γdt` at `(x, Ds)` split
+between the body and the payload's tie (D10). -/
 theorem dataRen_done (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) (J is : Fs.Ino) (j : w64)
     (Ds : backend.Data) (q : Qp) (h : Fs.NamesH) (E : CoPset) (hE : (↑dataN : CoPset) ⊆ E) :
     ⊢ isDataStore c cl g γt -∗ ghostVar g.γa (1 : Qp).half (dataRenPend d Ds) -∗ dataView g (.ren j, J, is) -∗
@@ -1001,11 +1053,15 @@ theorem dataRen_done (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d :
   subst hh
   imod ghostVar_update_halves (dataRecD d Ds') g.γa _ _ $$ Ha Hw with ⟨Ha, Hw⟩
   imod dataView_update g _ _ (DataPh.run false, J, is) $$ Hv Hv2 with ⟨Hv, Hv2⟩
+  icases Hdb with ⟨Hdb, %w, Hdt⟩
   imod ghostVar_update (Ds', Ds') g.γdb (Ka, Kb) $$ Hdb with Hdb
-  icases (ghostVar_split_half g.γdb (1 : Qp) (Ds', Ds')).1 $$ Hdb with ⟨Hd1, Hd2⟩
+  imod ghostVar_update (x, Ds') g.γdt w $$ Hdt with Hdt
+  icases (ghostVar_split_half g.γdt (1 : Qp) (x, Ds')).1 $$ Hdt with ⟨Hd1, Hd2⟩
   ihave HK := cl.KBat Ka Kb Ds' hka $$ HK
+  ihave HK := dataKB_intro g cl x Ds' hx2 $$ [Hdb HK Hd2]
+  · iframe Hdb HK Hd2
   ihave Hfs := bbolt.fileHoldsMDurC_S $$ Hfs
-  imod Hclose $$ [Hw Hx Hsp Hn0 Hv2 Hfs HK Hd1 Hd2 Hsn] with -
+  imod Hclose $$ [Hw Hx Hsp Hn0 Hv2 Hfs HK Hd1 Hsn] with -
   · inext; ileft; iunfold dataRep; iexists (dataRecD d Ds'); iframe Hw; iexists (DataPh.run false)
     isimp only [dataBodyAt]
     iexists jd, J, is, Ds', Ds', x
@@ -1018,11 +1074,11 @@ theorem dataRen_done (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d :
       iframe Hv2
       isplitr; · ipureintro; exact hfs'
       iexists h0; iframe Hn0 Hcr
-    isplitl [Hfs HK Hd2]
+    isplitl [Hfs HK]
     · isimp only [dataBkRun, Bool.false_eq_true, ↓reduceIte]
       isplitr; · ipureintro; trivial
-      iunfold dataBkClosed; iunfold dataKB
-      iframe Hfs Hd2 HK
+      iunfold dataBkClosed
+      iframe Hfs HK
     iframe Hd1
     rw [dataSnapsB_snaps c g (dataRecD d Ds') (dataRenPend d Ds') (by simp [dataRecD_eq, dataRenPend])]
     iexact Hsn
