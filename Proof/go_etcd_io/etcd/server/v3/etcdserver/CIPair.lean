@@ -54,6 +54,39 @@ instance srvRtCert_persistent (cl : Cluster) (k rt : w64) :
     Persistent (srvRtCert (GF := GF) cl k rt) := by
   unfold srvRtCert; infer_instance
 
+/-- (keepfix (c) step 2, 2026-12-10) **A raft term covering a log length** (persistent): raft had committed the log
+through some `c ≥ n` at a term `≤ rt` (`committedAtTerm`). What a batch's raft term gives the entries it carries
+(`rnRtOk`), and the apply thread's mirror of the raft term the entries it applies: `srvRtCert` of each of them
+(`srvRtCert_of_cov`). -/
+def srvRtCov (cl : Cluster) (rt : w64) (n : Nat) : IProp GF :=
+  iprop(∃ c : w64, committedAtTerm cl srvClusterN rt c ∗ ⌜(n : Int) ≤ uint.Z c⌝)
+
+instance srvRtCov_persistent (cl : Cluster) (rt : w64) (n : Nat) :
+    Persistent (srvRtCov (GF := GF) cl rt n) := by
+  unfold srvRtCov; infer_instance
+
+/-- (keepfix (c) step 2) **A raft term's own certificate, or 0** (persistent): what a batch's raft term carries
+(`rnRtOk`: 0, or a term that committed the log through some index) and the apply thread's mirror keeps; the term
+budget a certificate needs to move up to it (`srvRtCert_rtMax`). -/
+def srvRtWit (cl : Cluster) (r : w64) : IProp GF :=
+  iprop(⌜r = W64 0⌝ ∨ ∃ c : w64, committedAtTerm cl srvClusterN r c)
+
+instance srvRtWit_persistent (cl : Cluster) (r : w64) : Persistent (srvRtWit (GF := GF) cl r) := by
+  unfold srvRtWit; infer_instance
+
+/-- (keepfix (c) step 2, T5/T6, approved coordinator-E #84 7582099257) **The certificate of a stored raft-term key**
+`r` (the backend meta key `consistentIndexRaftTerm`, `metaRaftTermOf`): a key `(i, rt)` holds a non-zero raft term
+(its only writer skips raft term 0, schema/cindex.go:83-86 at `94728676f`) certified for its index. -/
+def rkCert (cl : Cluster) : Option (w64 × w64) → IProp GF
+  | some (i, rt) => iprop(⌜rt ≠ W64 0⌝ ∗ srvRtCert cl i rt)
+  | none => iprop(True)
+
+instance rkCert_persistent (cl : Cluster) (r : Option (w64 × w64)) :
+    Persistent (rkCert (GF := GF) cl r) := by
+  cases r with
+  | none => unfold rkCert; infer_instance
+  | some p => obtain ⟨i, rt⟩ := p; unfold rkCert; infer_instance
+
 /-- **The server's consistent-index triple predicate** (keepfix (c)): `(k, t)` is a committed entry
 (`srvCIPair`); `rt`, the member's raft term when it applied `k`, which the boot step raises the hard state's term
 to, is not 0 and is certified for `k`. Held of the cindex's fields whenever the index is not 0 (`ciPairInv`). -/
@@ -96,21 +129,104 @@ with (`metaTMR_after_saveP`). Until then `srvCITriple0 cl` (`rt ≠ 0` only), wh
 loads a non-zero index at raft term 0 could supply. At booted states `srvCITriple0` stands as before
 (`srvCIP_of_triple0`). -/
 def srvCIP (cl : Cluster) (greg gdn : GName) (k t rt : w64) : IProp GF :=
-  iprop(srvCIPair cl k t ∗ (⌜rt ≠ W64 0⌝ ∨ bootIdx greg gdn k))
+  iprop(srvCIPair cl k t ∗ ((⌜rt ≠ W64 0⌝ ∗ srvRtCert cl k rt) ∨ bootIdx greg gdn k))
 
 instance srvCIP_persistent (cl : Cluster) (greg gdn : GName) (k t rt : w64) :
     Persistent (srvCIP (GF := GF) cl greg gdn k t rt) := by
   unfold srvCIP; infer_instance
 
-/-- (S4-A) The certificate-free triple is the pair predicate's booted case. -/
-theorem srvCIP_of_triple0 (cl : Cluster) (greg gdn : GName) (k t rt : w64) :
-    srvCITriple0 (GF := GF) cl k t rt ⊢ srvCIP cl greg gdn k t rt := by
-  unfold srvCITriple0 srvCIP
-  iintro ⟨#Hp, %Hrt⟩
+/-- (S4-A; keepfix (c) step 2: the certified triple) The triple is the pair predicate's booted case. -/
+theorem srvCIP_of_triple (cl : Cluster) (greg gdn : GName) (k t rt : w64) :
+    srvCITriple (GF := GF) cl k t rt ⊢ srvCIP cl greg gdn k t rt := by
+  unfold srvCITriple srvCIP
+  iintro ⟨#Hp, %Hrt, #Hc⟩
   iframe Hp
-  ileft; ipureintro; exact Hrt
+  ileft; iframe Hc; ipureintro; exact Hrt
 
 end defs
+
+section certs
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+
+/-- (keepfix (c) step 2) A cover certifies every index within it. -/
+theorem srvRtCert_of_cov (cl : Cluster) (rt k : w64) (n : Nat) (h : uint.Z k ≤ (n : Int)) :
+    srvRtCov (GF := GF) cl rt n ⊢ srvRtCert cl k rt := by
+  unfold srvRtCov srvRtCert
+  iintro ⟨%c, #Hc, %Hn⟩
+  iexists c; iframe Hc; ipureintro; omega
+
+/-- (keepfix (c) step 2) A cover covers less. -/
+theorem srvRtCov_le (cl : Cluster) (rt : w64) (m n : Nat) (h : m ≤ n) :
+    srvRtCov (GF := GF) cl rt n ⊢ srvRtCov cl rt m := by
+  unfold srvRtCov
+  iintro ⟨%c, #Hc, %Hn⟩
+  iexists c; iframe Hc; ipureintro; omega
+
+/-- (keepfix (c) step 2) **A cover moves up to a later term** that has a certificate of its own (its term budget,
+`committedAtTerm_mono_term`). -/
+theorem srvRtCov_mono_term (cl : Cluster) (old t c' : w64) (n : Nat) (h : uint.Z old ≤ uint.Z t) :
+    srvRtCov (GF := GF) cl old n ⊢ committedAtTerm cl srvClusterN t c' -∗ srvRtCov cl t n := by
+  unfold srvRtCov
+  iintro ⟨%c, #Hc, %Hn⟩ #Ht
+  iexists c
+  isplitl []
+  · iapply committedAtTerm_mono_term (GF := GF) cl srvClusterN old t c c' h $$ Hc Ht
+  ipureintro; exact Hn
+
+/-- (keepfix (c) step 2) A certificate moves up to a later term that has a certificate of its own. -/
+theorem srvRtCert_mono_term (cl : Cluster) (k old t c' : w64) (h : uint.Z old ≤ uint.Z t) :
+    srvRtCert (GF := GF) cl k old ⊢ committedAtTerm cl srvClusterN t c' -∗ srvRtCert cl k t := by
+  unfold srvRtCert
+  iintro ⟨%c, #Hc, %Hn⟩ #Ht
+  iexists c
+  isplitl []
+  · iapply committedAtTerm_mono_term (GF := GF) cl srvClusterN old t c c' h $$ Hc Ht
+  ipureintro; exact Hn
+
+/-- (keepfix (c) step 2) A certificate survives the mirror's raise to `rtMax rt r` (`SetRaftTerm`). -/
+theorem srvRtCert_rtMax (cl : Cluster) (k rt r : w64) :
+    srvRtCert (GF := GF) cl k rt ⊢ srvRtWit cl r -∗ srvRtCert cl k (rtMax rt r) := by
+  iintro #Hc #Hw
+  unfold rtMax
+  by_cases h : uint.Z rt < uint.Z r
+  · rw [if_pos h]
+    unfold srvRtWit
+    icases Hw with (%h0 | ⟨%c', #Hw⟩)
+    · subst h0; exfalso; revert h; word
+    iapply srvRtCert_mono_term cl k rt r c' (by omega) $$ Hc Hw
+  · rw [if_neg h]; iexact Hc
+
+/-- (keepfix (c) step 2) A cover survives the mirror's raise to `rtMax rt r`. -/
+theorem srvRtCov_rtMax (cl : Cluster) (rt r : w64) (n : Nat) :
+    srvRtCov (GF := GF) cl rt n ⊢ srvRtWit cl r -∗ srvRtCov cl (rtMax rt r) n := by
+  iintro #Hc #Hw
+  unfold rtMax
+  by_cases h : uint.Z rt < uint.Z r
+  · rw [if_pos h]
+    unfold srvRtWit
+    icases Hw with (%h0 | ⟨%c', #Hw⟩)
+    · subst h0; exfalso; revert h; word
+    iapply srvRtCov_mono_term cl rt r c' n (by omega) $$ Hc Hw
+  · rw [if_neg h]; iexact Hc
+
+/-- (keepfix (c) step 2, law 3's bridge, #92 7581997322) **The pair and its raft-term certificate are raft's boot
+law's premises** (a pure unfold): a committed log `l` holding the entry `e` of term `t` at `ci`, and raft's
+certificate at `rt` of a commit through `c ≥ ci`. Stated over any heap instance (the crash proof applies it in the
+crashed generation's). -/
+theorem srvCIPair_rtCert_bridge (cl : Cluster) (ci t rt : w64) :
+    srvCIPair (GF := GF) cl ci t ∗ srvRtCert cl ci rt ⊢
+      ∃ (l : List LogEntry) (e : LogEntry) (c : w64), isCommittedLogLb cl l ∗
+        committedAtTerm cl srvClusterN rt c ∗
+        ⌜0 < uint.nat ci ∧ l[uint.nat ci - 1]? = some e ∧ e.term = t ∧ uint.Z ci ≤ uint.Z c⌝ := by
+  unfold srvCIPair srvRtCert
+  iintro ⟨⟨%l, %e, #Hl, %Hp⟩, ⟨%c, #Hc, %Hle⟩⟩
+  iexists l, e, c
+  iframe Hl Hc
+  ipureintro; exact ⟨Hp.1, Hp.2.1, Hp.2.2, Hle⟩
+
+end certs
 
 section law
 variable [GooseExts] [GooseSemantics] [GooseInterp]

@@ -465,25 +465,30 @@ theorem rtMax_ne0 {rt r : w64} (h : rt ≠ W64 0 ∨ r ≠ W64 0) : rtMax rt r �
 
 /-- (keepfix (c) step 1) `applyAll`'s `s.consistIndex.SetRaftTerm(r)` (`server.go:991-993`), at the server's
 triple predicate: the mirror goes to `rtMax rt r`; the predicate survives, since its raft term only has to be
-non-zero (S4-A: or the index is a boot index, `srvCIP`, whatever the raft term). -/
+non-zero (S4-A: or the index is a boot index, `srvCIP`, whatever the raft term). (keepfix (c) step 2) and certified:
+the batch's term `r` is 0 or certified itself (`srvRtWit`), which moves the stored index's certificate up to it
+(`srvRtCert_rtMax`). -/
 theorem wp_ci_setRaftTerm (hR : consistentIndex.SetRaftTerm.spec (GF := GF) (hG := hG))
     (cl : Cluster) (γ : ApplyNames) (ci : Loc) (rt r : w64) :
     ⊢ ∀ Φ : val → IProp GF,
       (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
-      isCI ci γ.ci (srvCIP cl γ.reg γ.dn) ∗ ciRaftTerm γ.ci rt) -∗
+      isCI ci γ.ci (srvCIP cl γ.reg γ.dn) ∗ ciRaftTerm γ.ci rt ∗ srvRtWit cl r) -∗
       ▷ (ciRaftTerm γ.ci (rtMax rt r) -∗ Φ #()) -∗
       WP (App (Val (ci @!! go.GoType.PointerType consistentIndex.ty @!! go!"SetRaftTerm"))
         (Val #r)) {{ Φ }} := by
-  iintro %Φ ⟨#Hpkg, #Hci, Hrt⟩ HΦ
+  iintro %Φ ⟨#Hpkg, #Hci, Hrt, #Hw⟩ HΦ
   iapply (hR ci γ.ci (srvCIP cl γ.reg γ.dn) rt r) $$ [Hrt] HΦ
   iframe Hpkg Hci Hrt
   imodintro
   iintro %k %t #Hp
   iunfold srvCIP at Hp
-  icases Hp with ⟨#Hp, (%Hne | #Hbi)⟩
+  icases Hp with ⟨#Hp, (⟨%Hne, #Hc⟩ | #Hbi)⟩
   · iunfold srvCIP
     iframe Hp
-    ileft; ipureintro; exact rtMax_ne0 (Or.inl Hne)
+    ileft
+    isplitr
+    · ipureintro; exact rtMax_ne0 (Or.inl Hne)
+    iapply srvRtCert_rtMax cl k rt r $$ Hc Hw
   iunfold srvCIP
   iframe Hp
   iright; iexact Hbi
@@ -513,8 +518,8 @@ def hookSpec (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp 
           -- (keepfix) the state loaded: the hook's `UnsafeConsistentIndex` loads only a 0 index
           stLoaded γ st = st⌝ ∗
         -- (keepfix) the predicate of the triple the hook stores: the applying pair at the current raft term
-        -- (step 1: certificate-free, `srvCITriple0`; step 2: `srvCITriple`)
-        □ srvCITriple0 cl i t rt }}
+        -- (step 1: certificate-free, `srvCITriple0`; step 2, 2026-12-10: `srvCITriple`, certified)
+        □ srvCITriple cl i t rt }}
       (App (Val f) (Val #()))
     {{ RET #(); hookDone γ TM ∗ applyThread γ { st with k := i, pending := true } ∗
         ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf γw false }})
