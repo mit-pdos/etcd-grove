@@ -47,6 +47,13 @@ failed so the locks stayed open, or `OpenDir` failed after a committed rename) o
 4. *committed, an error* (`OpenDir` failed, the rename failed after taking effect, or the retry's
    `Open`/`ReadAll` failed): `UH`, `SpR`, half the call permission, the lock file open or closed.
 
+Both error arms carry the failure witness `¬ FsNoErr` (#85 A6.1, 2026-12-10: `Create` fails only when
+the file system can). Under the premise both are in fact unreachable: `RemoveAll(w.dir)` of the absent
+`nm` returns `nil` where the file system does not fail on `r/nm` (`os.RemoveAll.specAbsentN`), the rename's
+error is excluded by `os.Rename.specDirSnc`'s witness, and `OpenDir(w.dir)` returns `nil` there too
+(`fileutil.OpenDir.specNE`); `newFilePipeline` returns no error. No `¬ PathFits` disjunct: the pre fits
+both paths the call builds (`r/nm.tmp`, `r/nm`).
+
 The two spines to `dir` are not returned (one stays with the pipeline, which `renameWAL` starts and an
 error leaves running): their fractions of the area's spine are the invariant's lend
 (`walInv_areaPath`, `Create`'s `createSp`), not the caller's.
@@ -127,10 +134,10 @@ def renameWALPost (P : WalPbIn GF) (Mr : WalMarshal) (R : Roots) (jr J : Ino) (r
         structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"dirFile" w ↦ df ∗
         os.ownFile df dfd dir (DFrac.own 1) ∗ osDirFdS dfd J .idle ∗ osPathS R dir dq J ∗
         osCallPerm (callKey R r) (1 : Qp).half.half ∗ osCallPerm (callKey R r) (1 : Qp).half) ∨
-     (⌜err ≠ interface.nil⌝ ∗ U none ∗ osNames jr N (DFrac.own (1 : Qp).half) h ∗ osCallPerm (callKey R r) 1 ∗
+     (⌜err ≠ interface.nil ∧ ¬ FsNoErr⌝ ∗ U none ∗ osNames jr N (DFrac.own (1 : Qp).half) h ∗ osCallPerm (callKey R r) 1 ∗
         Sp ∗ walTmpsRes J ∗ (walPreIn w lg dir mds md e lt f snapi enti ∨ emp) ∗
         walLockLeft f fd fname d) ∨
-     (⌜err ≠ interface.nil⌝ ∗ ∃ x : Nat × Nat, UH x ∗ SpR x ∗ osCallPerm (callKey R r) (1 : Qp).half ∗
+     (⌜err ≠ interface.nil ∧ ¬ FsNoErr⌝ ∗ ∃ x : Nat × Nat, UH x ∗ SpR x ∗ osCallPerm (callKey R r) (1 : Qp).half ∗
         walLockLeft f fd fname d)))
 
 end defs
