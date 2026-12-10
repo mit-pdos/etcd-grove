@@ -4030,13 +4030,13 @@ theorem bootstrappedServer.wp_Close :
     bootstrappedServer.Close.spec (GF := GF) (hG := hG) :=
   bootstrappedServer.Close.wp_proof bootstrappedStorage.wp_Close
 
-theorem bootstrappedWAL.wp_catchUpWithBackend :
-    bootstrappedWAL.catchUpWithBackend.spec (GF := GF) (hG := hG) :=
-  bootstrappedWAL.catchUpWithBackend.wp_proof schema.wp_ReadConsistentIndex schema.wp_ReadConsistentIndexRaftTerm raftpb.HardState.wp_GetCommit config.ServerConfig.wp_BackendPath fmt.wp_Errorf
-
 theorem wp_buildConfStateFromV3store [HasExt reflectExt] :
     buildConfStateFromV3store.spec (GF := GF) (hG := hG) :=
   buildConfStateFromV3store.wp_proof schema.wp_NewMembershipBackend schema.membershipBackend.wp_MustReadMembersFromBackend
+
+theorem bootstrappedWAL.wp_catchUpWithBackend [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    bootstrappedWAL.catchUpWithBackend.spec (GF := GF) (hG := hG) :=
+  bootstrappedWAL.catchUpWithBackend.wp_proof schema.wp_ReadConsistentIndex schema.wp_ReadConsistentIndexRaftTerm raftpb.HardState.wp_GetCommit config.ServerConfig.wp_BackendPath fmt.wp_Errorf raftpb.SnapshotMetadata.wp_GetIndexCC raftpb.Entry.wp_GetIndex raftpb.Entry.wp_GetTerm raftpb.HardState.wp_GetTerm raftpb.HardState.wp_GetVote zap.Logger.wp_Info zap.wp_Uint64 zap.wp_Int' zap.wp_Bool srvWalSave_linked srvWalSync_linked srvWalSaveSnapshot_linked srvWalClose_linked wp_buildConfStateFromV3store
 
 theorem clockwork.realClock.wp_Now [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     clockwork.realClock.Now.spec (GF := GF) (hG := hG) :=
@@ -4206,7 +4206,7 @@ theorem wp_openWALFromSnapshot [ExtSemantics clockExt] [ClockSemOk] [HasExt cloc
     openWALFromSnapshot.spec (GF := GF) (hG := hG) :=
   openWALFromSnapshot.wp_proof config.ServerConfig.wp_WALDir zap.Logger.wp_Fatal zap.Logger.wp_Info zap.wp_Error raftpb.SnapshotMetadata.wp_GetIndexCC raftpb.SnapshotMetadata.wp_GetTermCC srvWalOpen_linked srvWalReadAll_linked srvWalClose_linked srvWalRepair_linked srvWalRepairHeld_linked srvWalDrop_linked wp_unmarshalWALMetadata
 
-theorem wp_bootstrapWALFromSnapshot [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+theorem wp_bootstrapWALFromSnapshot [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     bootstrapWALFromSnapshot.spec (GF := GF) (hG := hG) :=
   bootstrapWALFromSnapshot.wp_proof wp_openWALFromSnapshot bootstrappedWAL.wp_catchUpWithBackend types.ID.wp_String_ptr zap.wp_String zap.wp_Uint64 zap.Logger.wp_Info raftpb.HardState.wp_GetCommit raftpb.HardState.wp_GetTerm consistentIndex.wp_SetRaftTerm
 
