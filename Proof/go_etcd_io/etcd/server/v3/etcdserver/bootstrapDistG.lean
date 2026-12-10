@@ -674,10 +674,11 @@ theorem bootstrap.wp_proof_distG2 [π : Net.NetProtoGS] [go.BasicIntoValInj]
     (hC : bootFs.fsCtx.law (GF := GF))
     (hTM : bootLeft.touchMS.law (GF := GF) (hG := hG))
     (hSn : bootLeft.snapS.law (GF := GF) (hG := hG))
-    (hDb : bootLeft.dbInit.law (GF := GF) (hG := hG)) :
+    (hDb : bootLeft.dbInit.law (GF := GF) (hG := hG))
+    (hW : bootLeft.haveWALD.law (GF := GF) (hG := hG)) :
     bootstrap.specDist (GF := GF) (hG := hG) :=
   bootstrap.wp_proof_distG hClus hStor hFin hRaft hClose hMemberDir hWALDir hPDT hNRT hBytes hWarn hErr hInfo hUint
-    hStr hInt hWrap (bootLeft.fs_law_holds hT hE hUn hDis hRm hB hExH hC hTM hSn hDb)
+    hStr hInt hWrap (bootLeft.fs_law_holds hT hE hUn hDis hRm hB hExH hC hTM hSn hDb hW)
 
 /-- **`bootstrap.specDist` with `bootLeft.touchMS.law` discharged** (`bootstrap.wp_proof_distG2` with
 `bootLeft.touchMS_law_holds`; see the file header). -/
@@ -712,10 +713,11 @@ theorem bootstrap.wp_proof_distG3 [π : Net.NetProtoGS] [go.BasicIntoValInj]
     (hExH : bootstrapBackend.existHolds.law (GF := GF) (hG := hG))
     (hC : bootFs.fsCtx.law (GF := GF))
     (hSn : bootLeft.snapS.law (GF := GF) (hG := hG))
-    (hDb : bootLeft.dbInit.law (GF := GF) (hG := hG)) :
+    (hDb : bootLeft.dbInit.law (GF := GF) (hG := hG))
+    (hW : bootLeft.haveWALD.law (GF := GF) (hG := hG)) :
     bootstrap.specDist (GF := GF) (hG := hG) :=
   bootstrap.wp_proof_distG2 hClus hStor hFin hRaft hClose hMemberDir hWALDir hPDT hNRT hBytes hWarn hErr hInfo hUint
-    hStr hInt hWrap hT hE hUn hDis hRm hB hExH hC (bootLeft.touchMS_law_holds hT) hSn hDb
+    hStr hInt hWrap hT hE hUn hDis hRm hB hExH hC (bootLeft.touchMS_law_holds hT) hSn hDb hW
 
 /-- **`bootstrap.specDist` with `bootLeft.snapS.law` discharged** (`bootstrap.wp_proof_distG3` with
 `bootLeft.snapS_law_holds`; see the file header): the callees' specs, `bootFs.fsCtx.law` and `bootLeft.dbInit.law`. -/
@@ -750,13 +752,17 @@ theorem bootstrap.wp_proof_distG4 [π : Net.NetProtoGS] [go.BasicIntoValInj]
     (hExH : bootstrapBackend.existHolds.law (GF := GF) (hG := hG))
     (hSnap : bootstrapSnapshot.spec (GF := GF) (hG := hG))
     (hC : bootFs.fsCtx.law (GF := GF))
-    (hDb : bootLeft.dbInit.law (GF := GF) (hG := hG)) :
+    (hDb : bootLeft.dbInit.law (GF := GF) (hG := hG))
+    (hW : bootLeft.haveWALD.law (GF := GF) (hG := hG)) :
     bootstrap.specDist (GF := GF) (hG := hG) :=
   bootstrap.wp_proof_distG3 hClus hStor hFin hRaft hClose hMemberDir hWALDir hPDT hNRT hBytes hWarn hErr hInfo hUint
-    hStr hInt hWrap hT hE hUn hDis hRm hB hExH hC (bootLeft.snapS_law_holds hSnap) hDb
+    hStr hInt hWrap hT hE hUn hDis hRm hB hExH hC (bootLeft.snapS_law_holds hSnap) hDb hW
 
-/-- **`bootstrap.specDist` over callee specs and the environment's `bootFs.fsCtx.law` alone** (#85 route A): `distG4` with
-`bootLeft.dbInit.law` discharged (`bootLeft.dbInit_law_holds`, bdD2, A4 R2). -/
+/-- **`bootstrap.specDist` over callee specs, the environment's `bootFs.fsCtx.law` and case (D)'s open
+`bootLeft.haveWALD.law`** (#85 route A): `distG4` with `bootLeft.dbInit.law` discharged (`bootLeft.dbInit_law_holds`,
+bdD2, A4 R2). (F12 (D1), 2026-12-10, bdD3) `memberAreasLeft`'s case (D) (`walAreaTornA`) goes through
+`BootLeftTornD.lean`; its `haveWAL` path is the hypothesis `hW` (`bootLeft.haveWALD.law`'s docstring: not provable at
+(D)'s current data side). -/
 theorem bootstrap.wp_proof_distG5 [π : Net.NetProtoGS] [go.BasicIntoValInj]
     (hClus : bootstrapCluster.spec (GF := GF) (hG := hG) true)
     (hStor : bootstrapStorage.spec (GF := GF) (hG := hG))
@@ -788,10 +794,11 @@ theorem bootstrap.wp_proof_distG5 [π : Net.NetProtoGS] [go.BasicIntoValInj]
     (hExH : bootstrapBackend.existHolds.law (GF := GF) (hG := hG))
     (hSnap : bootstrapSnapshot.spec (GF := GF) (hG := hG))
     (hC : bootFs.fsCtx.law (GF := GF))
-    (hExN : bootstrapBackend.existNamed.law (GF := GF) (hG := hG)) :
+    (hExN : bootstrapBackend.existNamed.law (GF := GF) (hG := hG))
+    (hW : bootLeft.haveWALD.law (GF := GF) (hG := hG)) :
     bootstrap.specDist (GF := GF) (hG := hG) :=
   bootstrap.wp_proof_distG4 hClus hStor hFin hRaft hClose hMemberDir hWALDir hPDT hNRT hBytes hWarn hErr hInfo hUint
-    hStr hInt hWrap hT hE hUn hDis hRm hB hExH hSnap hC (bootLeft.dbInit_law_holds hB hExN)
+    hStr hInt hWrap hT hE hUn hDis hRm hB hExH hSnap hC (bootLeft.dbInit_law_holds hB hExN) hW
 
 end proof
 

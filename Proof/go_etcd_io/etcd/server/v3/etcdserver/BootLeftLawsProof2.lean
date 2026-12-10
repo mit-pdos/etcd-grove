@@ -224,12 +224,14 @@ theorem bootLeft.walSide_unnamed (a : WalA GF) (dir : GoString) :
   iframe Hdisk Hcl
   ipureintro; exact ⟨bootLeft.hist_nil hf.1.1, hf.2.1, hf.2.2⟩
 
-/-- **`bootLeft.walExist.law` at the states** (see the file header). -/
+/-- **`bootLeft.walExist.law` at the states** (see the file header), in cases (A), (B), (C); case (D)'s is
+`bootLeft.walExistL_holds` (`BootLeftTornD.lean`), at its own `true` state. -/
 theorem bootLeft.walExist_holds
     (hE : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF],
       wal.Exist.spec (GF := GF) walCodec walSrvMr)
     (hC : bootFs.fsCtx.law (GF := GF))
-    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hd : Fs.DirFits cfg.DataDir') (p : bootLeft.Ix GF) :
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hd : Fs.DirFits cfg.DataDir') (p : bootLeft.Ix GF)
+    (hc : p.2 ≠ .tornD) :
     bootLeft.walExist.law cfg (bootLeft.sFw cfg p) (bootLeft.sFx0 cfg p) (bootLeft.sFx cfg) (bootLeft.sFt cfg p) := by
   obtain ⟨a, c⟩ := p
   iintro %Φ ⟨#Hpkg, Hw, Hx⟩ HΦ
@@ -343,6 +345,7 @@ theorem bootLeft.walExist_holds
     iexists i, { d with named := true }
     iframe Hdi Hcl
     ipureintro; exact hdf
+  | tornD => exact (hc rfl).elim
 
 end laws
 

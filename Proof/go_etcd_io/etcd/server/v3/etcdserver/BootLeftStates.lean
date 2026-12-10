@@ -41,15 +41,18 @@ namespace EtcdGrove
 open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver
 
 /-- **Which of `memberAreasLeft`'s cases the leftovers are**: (A) the WAL area fresh, (B) a blank WAL, (C) a blank WAL
-whose name may not be durable. -/
+whose name may not be durable, (D) (F12 (D1), 2026-12-10) a named blank WAL whose files may hold a torn first `Save`
+(`walAreaTornA`). -/
 inductive bootLeft.LCase
   | fresh
   | blank
   | unnamed
+  | tornD
 
-/-- The data side's `blank` flag of a case (`dataAreaLeftA`'s: only (B) has any backend data). -/
+/-- The data side's `blank` flag of a case (`dataAreaLeftA`'s: only (B) and (D) have any backend data). -/
 def bootLeft.LCase.isBlank : bootLeft.LCase → Bool
   | .blank => true
+  | .tornD => true
   | _ => false
 
 section defs
@@ -68,6 +71,7 @@ def bootLeft.walSideC (c : bootLeft.LCase) (a : WalA GF) (dir : GoString) : IPro
   | .fresh => walAreaFreshA a dir
   | .blank => walAreaBlankA a dir
   | .unnamed => walAreaUnnamedA a dir
+  | .tornD => walAreaTornA a dir
 
 /-- **A blank WAL clean at its incarnation**: the view of the WAL directory at incarnation `i`, a WAL with the empty
 history, nothing cut or purged, and the incarnation's clean token (what `wal.Unsaved.spec`'s `(true, nil)` arm takes). -/
@@ -149,6 +153,40 @@ def bootLeft.sFv (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (p : boot
   iprop(bootLeft.walRest cfg p.1 ∗ bootLeft.walBlankV p.1 ∗
     (letI := p.1.ext; letI := p.1.semOk; letI := p.1.has; backend.fileFreeF (config.backendPathOf cfg.DataDir')))
 
+/-- (F12 (D1), case (D)) **The WAL side of case (D) through the blank-WAL branch**: the configuration's pure facts
+and the area holding the named blank WAL whose files may be torn (`walAreaTornA`), kept whole: `wal.Exist` answers
+`true` on it and gives it back, `wal.Unsaved`'s `(true, nil)` arm gives it back (`wal.Unsaved.wp_tornA2`), and
+`removeBackendDurably` leaves it alone. -/
+def bootLeft.walTornR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF) : IProp GF :=
+  iprop(⌜cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝ ∗ ⌜∃ jd, (cfg.DataDir', jd) ∈ a.R ∧ cfg.DataDir' ≠ a.r⌝ ∗
+    walAreaTornA a (srvWalDirOf cfg.DataDir'))
+
+/-- (case (D)) **After `wal.Exist`'s `true`, and after `Unsaved`'s `(true, nil)`**: the torn area and the backend
+file's side. -/
+def bootLeft.sFtD (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF) : IProp GF :=
+  iprop(bootLeft.walTornR cfg a ∗ bootLeft.sFx0 cfg (a, .tornD))
+
+/-- (case (D)) **After `removeBackendDurably`**: the torn area, the backend's name free. -/
+def bootLeft.sFvD (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF) : IProp GF :=
+  iprop(bootLeft.walTornR cfg a ∗
+    (letI := a.ext; letI := a.semOk; letI := a.has; backend.fileFreeF (config.backendPathOf cfg.DataDir')))
+
+/-- **After `wal.Exist`'s `true`, in every case**: `bootLeft.sFt` (a clean blank WAL) in (A), (B), (C), `sFtD` in (D). -/
+def bootLeft.sFtL (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (p : bootLeft.Ix GF) : IProp GF :=
+  match p.2 with
+  | .fresh => bootLeft.sFt cfg p
+  | .blank => bootLeft.sFt cfg p
+  | .unnamed => bootLeft.sFt cfg p
+  | .tornD => bootLeft.sFtD cfg p.1
+
+/-- **After `removeBackendDurably`, in every case**: `bootLeft.sFv` in (A), (B), (C), `sFvD` in (D). -/
+def bootLeft.sFvL (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (p : bootLeft.Ix GF) : IProp GF :=
+  match p.2 with
+  | .fresh => bootLeft.sFv cfg p
+  | .blank => bootLeft.sFv cfg p
+  | .unnamed => bootLeft.sFv cfg p
+  | .tornD => bootLeft.sFvD cfg p.1
+
 /-- **The open's input** (`bootstrapBackend(cfg, false)`'s): a first start's pre-image `D` at the backend's name
 (`some D`), or an interrupted bbolt `init`'s leftover (`none`, `bootLeft.dbInitAt`: A4's law). -/
 def bootLeft.sFx (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Option backend.Data → IProp GF
@@ -204,7 +242,7 @@ theorem memberAreasLeft_split (d : GoString) :
       ∃ (a : WalA GF) (c : bootLeft.LCase), bootLeft.walSideC c a (srvWalDirOf d) ∗ dataAreaLeftA a d c.isBlank := by
   unfold memberAreasLeft
   iintro ⟨%a, H⟩
-  icases H with (H | H | H)
+  icases H with (H | H | H | H)
   · iexists a, bootLeft.LCase.fresh
     simp only [bootLeft.walSideC, bootLeft.LCase.isBlank]
     iexact H
@@ -212,6 +250,9 @@ theorem memberAreasLeft_split (d : GoString) :
     simp only [bootLeft.walSideC, bootLeft.LCase.isBlank]
     iexact H
   · iexists a, bootLeft.LCase.unnamed
+    simp only [bootLeft.walSideC, bootLeft.LCase.isBlank]
+    iexact H
+  · iexists a, bootLeft.LCase.tornD
     simp only [bootLeft.walSideC, bootLeft.LCase.isBlank]
     iexact H
 
@@ -222,7 +263,8 @@ theorem memberAreasLeft_join (a : WalA GF) (c : bootLeft.LCase) (d : GoString) :
   cases c <;> simp only [bootLeft.walSideC, bootLeft.LCase.isBlank] <;> iintro H <;> iexists a
   · ileft; iexact H
   · iright; ileft; iexact H
-  · iright; iright; iexact H
+  · iright; iright; ileft; iexact H
+  · iright; iright; iright; iexact H
 
 end split
 
