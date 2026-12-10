@@ -30,7 +30,9 @@ One entry per defect, newest first, in this format:
   impossible by (1)). Design: `/shared/tmp/etcd-grove-d4/i85/bdD/PROGRESS.md`, route R2.
 - **SpecPlan.** `SpecPlan/Spec/go_etcd_io/bbolt/DB__needsInit.lean` and `Api.lean` name `needsInit`: compared when the edit
   lands (the plan's post should carry the same re-init conjunct).
-- **Decision.** Lead's call, pending the reach check (no axiom's trust base may mention `backend.newFileM`, `bbolt.openHold`,
+- **Decision.** Gate: 0 axioms mention the changed defs; 2 axioms (`bootstrap.wp_proofRestart`, `Serve_dist.wp_proof`)
+  mention the unchanged `nameHolds`/`fileHolds`/`fileHoldsF`; lead approves, #85. (`nameHolds`, `fileHolds`, `fileHoldsF`
+  are not changed in any way.) Before the ruling: lead's call, pending the reach check (no axiom's trust base may mention `backend.newFileM`, `bbolt.openHold`,
   `bbolt.openedF`, `bbolt.DB.needsInit.spec`, `bbolt.nameHolds`, `backend.fileHolds`: `etc/tcb-report.py`'s `nomention`
   over all roots); #85 7588598932.
 - **Reach check (2026-12-10, full build of `bf46dd2a24`, `etc/tcb-report.py`, all 10333 roots).** No axiom mentions
