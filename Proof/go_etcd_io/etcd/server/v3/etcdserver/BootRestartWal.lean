@@ -31,13 +31,6 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver go_etcd_io
 section pure
 variable [GooseExts]
 
-/-- Raising the raft term from `0` gives the new term. -/
-theorem rtMax_zero_left (t : w64) : rtMax (W64 0) t = t := by
-  unfold rtMax
-  split
-  · rfl
-  · rename_i h; word
-
 end pure
 
 section defs

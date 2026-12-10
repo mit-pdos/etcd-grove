@@ -127,9 +127,13 @@ earlier backend of which is dead (`bootIdx` over the apply protocol's registry `
 saves its own backend's opened index (`regd_bootIdx`), whose raft-term key is the one it was opened
 with (`metaTMR_after_saveP`). Until then `srvCITriple0 cl` (`rt ≠ 0` only), which no restart that
 loads a non-zero index at raft term 0 could supply. At booted states `srvCITriple0` stands as before
-(`srvCIP_of_triple0`). -/
+(`srvCIP_of_triple0`). (keepfix (c) step 2, 2026-12-10, T1′: coordinator-E #84 7582099257, 7582484398) The
+non-zero raft term certifies `k` (`srvRtCert`: raft committed through `k` at a term `≤ rt`), and the boot case
+is only at raft term 0: `SetRaftTerm` moves a boot index to a certified term (`k ≤ γ.m0.1`, `cur_bootIdx_le`,
+covered by the restart's hard state or the batch's term), so every save at a non-zero term tags the raft-term key
+certified (`metaTMR`). -/
 def srvCIP (cl : Cluster) (greg gdn : GName) (k t rt : w64) : IProp GF :=
-  iprop(srvCIPair cl k t ∗ ((⌜rt ≠ W64 0⌝ ∗ srvRtCert cl k rt) ∨ bootIdx greg gdn k))
+  iprop(srvCIPair cl k t ∗ ((⌜rt ≠ W64 0⌝ ∗ srvRtCert cl k rt) ∨ (⌜rt = W64 0⌝ ∗ bootIdx greg gdn k)))
 
 instance srvCIP_persistent (cl : Cluster) (greg gdn : GName) (k t rt : w64) :
     Persistent (srvCIP (GF := GF) cl greg gdn k t rt) := by

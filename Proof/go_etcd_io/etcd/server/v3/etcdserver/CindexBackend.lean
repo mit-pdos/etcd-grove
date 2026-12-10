@@ -884,7 +884,7 @@ theorem hook_pairP (γA : ApplyNames) (mm : MetaCI) (k tm rtm : w64)
     · ileft; ipureintro; exact Or.inl h0
     ipureintro; intro h; exact absurd h0 h
   iunfold srvCIP at HP
-  icases HP with ⟨#Hpair, (⟨%Hrt, #Hc⟩ | #Hbi)⟩
+  icases HP with ⟨#Hpair, (⟨%Hrt, #Hc⟩ | ⟨%hr0, #Hbi⟩)⟩
   · imodintro
     iframe Hmt
     isplitr
@@ -893,11 +893,6 @@ theorem hook_pairP (γA : ApplyNames) (mm : MetaCI) (k tm rtm : w64)
     · iright; iexact Hc
     ipureintro; intro _ h; exact absurd h Hrt
   imod regd_bootIdx (Lk := Lk) γA _ k $$ Hinv Hreg Hmt Hbi with ⟨Hmt, %Hle⟩
-  by_cases hr0 : rtm = W64 0
-  rotate_left
-  · -- cindex2 GAP-1 (WIP, not for landing): T1's boot arm at a non-zero raft term carries no certificate, so a
-    -- hook's save of a boot index after the restart's `SetRaftTerm(st.Term)` cannot tag the key certified (T3).
-    sorry
   imodintro
   iframe Hmt
   isplitr
@@ -971,10 +966,10 @@ theorem ci_hook_backend_run (hSave : consistentIndex.UnsafeSave.spec (GF := GF) 
   iintro %tm %rtm #HP HTM
   unfold hookTM
   icases HTM with ⟨%st', %ui, %ut, %ur, Hl, Hhk, -, -, -, %Hm'⟩
-  imod (hook_pairP (Lk := Lk) cl γA mm k tm rtm Hge Hmono) $$ Hinv Hreg Hmt HP with ⟨Hmt, #HP', %Hb⟩
+  imod (hook_pairP (Lk := Lk) cl γA mm k tm rtm Hge Hmono) $$ Hinv Hreg Hmt HP with ⟨Hmt, #HP', #HC', %Hb⟩
   imod (metaTMR_after_save (Ir := Ir) (Q := Q) (hQ := hQ) cl γA.ph γ P mm k tm rtm st'.S (metaRaftTermOf st.S) Hm'.1
       Hm'.2.1 Hb Hmono) $$
-    Htp Hhk Hrk HP' HIr with HTMR
+    Htp Hhk Hrk HP' HC' HIr with HTMR
   imodintro
   iapply HΦ
   iexists st', ui, ut, ur
@@ -1202,10 +1197,10 @@ theorem ci_hook_freeze_run (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (
   iintro %tm %rtm #HP HTM
   unfold hookTM
   icases HTM with ⟨%st', %ui, %ut, %ur, Hl, Hhk, -, -, -, %Hm'⟩
-  imod (hook_pairP (Rw := Rw) cl γA mm k tm rtm Hge Hmono Lk) $$ Hinv Hrg Hmt HP with ⟨Hmt, #HP', %Hb⟩
+  imod (hook_pairP (Rw := Rw) cl γA mm k tm rtm Hge Hmono Lk) $$ Hinv Hrg Hmt HP with ⟨Hmt, #HP', #HC', %Hb⟩
   imod (metaTMR_after_save (Q := Q) (hQ := hQ) cl γA.ph γ P mm k tm rtm st'.S (metaRaftTermOf st.S) Hm'.1
       Hm'.2.1 Hb Hmono) $$
-    Htp Hhk Hrk HP' HIr with HTMR
+    Htp Hhk Hrk HP' HC' HIr with HTMR
   imodintro
   iapply HΦ
   iexists st', ui, ut, ur

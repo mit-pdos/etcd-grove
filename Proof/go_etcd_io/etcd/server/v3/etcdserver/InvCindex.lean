@@ -114,6 +114,13 @@ end addrs
 /-- (keepfix (c)) The raft term after `SetRaftTerm(r)` on `rt`: the larger (`if r > rt { rt = r }`). -/
 def rtMax (rt r : w64) : w64 := if uint.Z rt < uint.Z r then r else rt
 
+/-- Raising the raft term from `0` gives the new term. (Moved from `BootRestartWal`, 2026-12-10.) -/
+theorem rtMax_zero_left (t : w64) : rtMax (W64 0) t = t := by
+  unfold rtMax
+  split
+  · rfl
+  · rename_i h; word
+
 /-- The consistent index's invariant's namespace. -/
 abbrev ciN : Namespace := nroot.@"cindex"
 

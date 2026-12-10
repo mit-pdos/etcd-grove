@@ -463,41 +463,76 @@ theorem rtMax_ne0 {rt r : w64} (h : rt ≠ W64 0 ∨ r ≠ W64 0) : rtMax rt r �
   split <;> rename_i hl <;> intro h0 <;> subst h0 <;> rcases h with h | h <;>
     first | exact h rfl | (apply h; word) | (exfalso; word)
 
+end derived
+
+end metaRd
+
+end defs
+
+section setRT
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.cindex.Assumptions]
+
 /-- (keepfix (c) step 1) `applyAll`'s `s.consistIndex.SetRaftTerm(r)` (`server.go:991-993`), at the server's
 triple predicate: the mirror goes to `rtMax rt r`; the predicate survives, since its raft term only has to be
 non-zero (S4-A: or the index is a boot index, `srvCIP`, whatever the raft term). (keepfix (c) step 2) and certified:
 the batch's term `r` is 0 or certified itself (`srvRtWit`), which moves the stored index's certificate up to it
 (`srvRtCert_rtMax`). -/
 theorem wp_ci_setRaftTerm (hR : consistentIndex.SetRaftTerm.spec (GF := GF) (hG := hG))
-    (cl : Cluster) (γ : ApplyNames) (ci : Loc) (rt r : w64) :
+    (cl : Cluster) (γ : ApplyNames) (ci : Loc) (rt r : w64) {Rw : TRow GF} (Lk : TLink GF := TLink.triv) :
     ⊢ ∀ Φ : val → IProp GF,
       (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
-      isCI ci γ.ci (srvCIP cl γ.reg γ.dn) ∗ ciRaftTerm γ.ci rt ∗ srvRtWit cl r) -∗
-      ▷ (ciRaftTerm γ.ci (rtMax rt r) -∗ Φ #()) -∗
+      isCI ci γ.ci (srvCIP cl γ.reg γ.dn) ∗ ciRaftTerm γ.ci rt ∗ srvRtWit cl r ∗
+      inv applyN (consInv γ Rw Lk) ∗ curOwn γ ∗
+      (⌜rt ≠ W64 0 ∨ r = W64 0⌝ ∨ srvRtCov cl r (uint.nat γ.m0.1))) -∗
+      ▷ (ciRaftTerm γ.ci (rtMax rt r) -∗ curOwn γ -∗ Φ #()) -∗
       WP (App (Val (ci @!! go.GoType.PointerType consistentIndex.ty @!! go!"SetRaftTerm"))
         (Val #r)) {{ Φ }} := by
-  iintro %Φ ⟨#Hpkg, #Hci, Hrt, #Hw⟩ HΦ
-  iapply (hR ci γ.ci (srvCIP cl γ.reg γ.dn) rt r) $$ [Hrt] HΦ
-  iframe Hpkg Hci Hrt
-  imodintro
-  iintro %k %t #Hp
-  iunfold srvCIP at Hp
-  icases Hp with ⟨#Hp, (⟨%Hne, #Hc⟩ | #Hbi)⟩
-  · iunfold srvCIP
+  iintro %Φ ⟨#Hpkg, #Hci, Hrt, #Hw, #Hinv, Hcu, #Hcov⟩ HΦ
+  iapply (hR ci γ.ci (srvCIP cl γ.reg γ.dn) rt r (curOwn γ)) $$ [Hrt Hcu]
+  · iframe Hpkg Hci Hrt
+    iintro %k %t HP
+    icases HP with (%h0 | #HP)
+    · iframe Hcu; ileft; ipureintro; exact h0
+    iunfold srvCIP at HP
+    icases HP with ⟨#Hp, (⟨%Hne, #Hc⟩ | ⟨%h0, #Hbi⟩)⟩
+    · iframe Hcu
+      iright; imodintro
+      iunfold srvCIP
+      iframe Hp
+      ileft
+      isplitr
+      · ipureintro; exact rtMax_ne0 (Or.inl Hne)
+      iapply srvRtCert_rtMax cl k rt r $$ Hc Hw
+    -- the boot case (raft term 0): to `r` certified, `k ≤ γ.m0.1` (`cur_bootIdx_le`) under the cover
+    subst h0
+    imod (cur_bootIdx_le (Lk := Lk) γ k) $$ Hinv Hcu Hbi with ⟨Hcu, %Hle⟩
+    iframe Hcu
+    iright; imodintro
+    iunfold srvCIP
     iframe Hp
+    by_cases hr : r = W64 0
+    · subst hr
+      iright
+      isplitr
+      · ipureintro; unfold rtMax; split <;> rfl
+      iexact Hbi
+    rw [rtMax_zero_left]
     ileft
     isplitr
-    · ipureintro; exact rtMax_ne0 (Or.inl Hne)
-    iapply srvRtCert_rtMax cl k rt r $$ Hc Hw
-  iunfold srvCIP
-  iframe Hp
-  iright; iexact Hbi
+    · ipureintro; exact hr
+    icases Hcov with (%Hx | #Hcov)
+    · exfalso; rcases Hx with Hx | Hx
+      · exact Hx rfl
+      · exact hr Hx
+    iapply srvRtCert_of_cov cl r k (uint.nat γ.m0.1) (by word) $$ Hcov
+  iintro !> ⟨Hrt, Hcu⟩
+  iapply HΦ $$ Hrt Hcu
 
-end derived
-
-end metaRd
-
-end defs
+end setRT
 
 section hook
 variable [GooseExts] [GooseSemantics] [GooseInterp]

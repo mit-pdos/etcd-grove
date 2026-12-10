@@ -2432,6 +2432,55 @@ theorem regd_bootIdx (γ : ApplyNames) (x k : w64) (Lk : TLink GF := TLink.triv)
   rw [← Hk]
   exact hge
 
+/-- (keepfix (c) step 2, T1′, coordinator-E #84 7582484398) **A boot index is not above the current backend's
+opened index**: the holder of the current names (`curOwn`, the apply thread's or the booting thread's) bounds
+any `bootIdx` by `γ.m0.1`. A boot index is the opened index of a registry entry among the first `nd + 1`
+(`bootRest`'s dead count `nd`, at most the retired count), so of the current one or a retired one, and the
+registry is sorted by opened index. What moves `srvCIP`'s boot arm to a certified raft term (`SetRaftTerm`). -/
+theorem cur_bootIdx_le (γ : ApplyNames) (k : w64) (Lk : TLink GF := TLink.triv) :
+    inv applyN (consInv γ Rw Lk) ⊢ curOwn γ -∗ bootIdx γ.reg γ.dn k ={⊤}=∗
+      curOwn γ ∗ ⌜uint.Z k ≤ uint.Z γ.m0.1⌝ := by
+  iintro #Hinv Hcu #Hbi
+  iunfold bootIdx at Hbi
+  icases Hbi with ⟨%L, %π', #HlbR, #HlbN, %Hk⟩
+  iinv Hinv with Hi Hclose
+  imod Hi with Hi
+  iunfold consInv at Hi
+  icases Hi with ⟨%π, %l, %s, %mi, %w, Hc', Hi, Hr, #Hir, HL⟩
+  iunfold curOwn at Hcu
+  icombine Hcu Hc' gives %Heq
+  obtain ⟨-, rfl⟩ := Heq
+  iunfold consRest at Hr
+  icases Hr with ⟨Ha, Hret, Hfut, Hbr⟩
+  iunfold bootRest at Hbr
+  icases Hbr with ⟨%Hsort, %nd, Hdn, %Hnd, Hdead, Hflag⟩
+  icases reg_lb γ.reg (l ++ [γ.ph]) (L ++ [π']) $$ [$Ha $HlbR] with ⟨%Hpre, Ha, -⟩
+  icases dn_lb γ.dn nd L.length $$ [$Hdn $HlbN] with ⟨%HnL, Hdn, -⟩
+  have Hli : (l ++ [γ.ph])[l.length]? = some γ.ph := by simp
+  have hle : uint.Z π'.m0.1 ≤ uint.Z γ.ph.m0.1 := by
+    rcases boot_pos Hpre Hli Hsort with hlt | hge
+    · exfalso; omega
+    · exact hge
+  imod Hclose $$ [HL Hc' Hi Ha Hret Hfut Hdn Hdead Hflag] with -
+  · inext
+    iunfold consInv
+    iexists γ.ph, l, s, mi, w
+    iframe Hc' Hi Hir HL
+    iunfold consRest
+    iframe Ha Hret Hfut
+    iunfold bootRest
+    isplitr
+    · ipureintro; exact Hsort
+    iexists nd
+    iframe Hdn Hdead Hflag
+    ipureintro; exact Hnd
+  imodintro
+  iunfold curOwn
+  iframe Hcu
+  ipureintro
+  rw [← Hk]
+  exact hle
+
 /-- **The boot's index minted** (S4-A): while booting, the current names' opened index is a
 `bootIdx` (every retired entry is dead). -/
 theorem boot_mint (γ : ApplyNames) (Lk : TLink GF := TLink.triv) :
