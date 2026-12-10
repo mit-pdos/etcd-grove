@@ -60,9 +60,16 @@ abbrev dataBkPath (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : GoStri
 store's payload `dataKB g cl` (`γdb` whole, the client's `KBc` and the tie to the open's constants, D10), the client's certificate `IC` saved at `gic`, its
 sync output `Out` at `gout`, the open's token `γo` (a token per open: the body's `ropen` holds it, `recHandle` at
 `(i0, D, γo)`, then `run true`'s `dataBkOpen` at `(γo, i0)`). -/
-def dataMd (g : DataG) (cl : DataCl GF) (IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF)
+def dataMdO (o : DataO) (cl : DataCl GF) (IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF)
     (gic gout γo : GName) : BModeF HasLC.hasLC GF :=
-  .crash (dataKB g cl) IC Out gic gout γo rfl (fun Dl Dc => dataKB_timeless g cl Dl Dc)
+  .crash (dataKB o cl) (dataICw o IC) (dataOutw o Out) gic gout γo rfl (fun Dl Dc => dataKB_timeless o cl Dl Dc)
+
+/-- (liveinst T2/T3, 2026-12-10, ledger "D12′ per open") **The mode at the generation's first open's names** (a
+restart's opens, a first start's): `dataMdO` at `g.o`. The payload `dataKB g.o cl` and the certificate and output with
+the retired arm (`dataICw`, `dataOutw`). -/
+abbrev dataMd (g : DataG) (cl : DataCl GF) (IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF)
+    (gic gout γo : GName) : BModeF HasLC.hasLC GF :=
+  dataMdO g.o cl IC Out gic gout γo
 
 theorem dataMd_tagOf (g : DataG) (cl : DataCl GF) (IC : backend.Data → backend.Data → IProp GF)
     (Out : backend.Data → IProp GF) (gic gout γo : GName) (i : Fs.Ino) :
@@ -84,9 +91,9 @@ def dataClientR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataN
 sync laws (the client's give them, `dataKBStep_holds`, D10) and the saved certificate and output predicates. -/
 def dataOpenIn (g : DataG) (cl : DataCl GF) (IC : backend.Data → backend.Data → IProp GF)
     (Out : backend.Data → IProp GF) (gic gout γo : GName) : IProp GF :=
-  iprop(token γo ∗ £ 3 ∗ kbStepI (dataKB g cl) IC ∗ kbSyncI (dataKB g cl) Out ∗
-    savedPredOwn gic DFrac.discard (fun p : backend.Data × backend.Data => IC p.1 p.2) ∗
-    savedPredOwn gout DFrac.discard Out)
+  iprop(token γo ∗ £ 3 ∗ kbStepI (dataKB g.o cl) (dataICw g.o IC) ∗ kbSyncI (dataKB g.o cl) (dataOutw g.o Out) ∗
+    savedPredOwn gic DFrac.discard (fun p : backend.Data × backend.Data => dataICw g.o IC p.1 p.2) ∗
+    savedPredOwn gout DFrac.discard (dataOutw g.o Out))
 
 /-- **`specRestartAtM`'s `Fx` at the store** (`srvOpen0Law`'s `Wt ⟨w, .settled⟩ ∗ nameAtFQJ …`). -/
 def dataFx (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataN) (cl : DataCl GF) (g : DataG)
@@ -99,7 +106,7 @@ def dataFx (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataN) (cl
 def dataROpenW (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) (J i0 : Fs.Ino) (D : backend.Data)
     (γo : GName) : IProp GF :=
   iprop(isDataStore c cl g γt ∗ dataBorn c.γf ∗ ghostVar g.γa (1 : Qp).half d ∗ dataView g (.ropen γo, J, i0) ∗
-    dataPinK g.γpr (i0, D, γo) ∗ ⌜d.pend = none ∨ d.pend = d.db⌝)
+    dataPinK g.γpr (i0, D, γo, g.o) ∗ ⌜d.pend = none ∨ d.pend = d.db⌝)
 
 /-- **The first open's update output** (`specRestartAtM`'s `Qu0`; `srvCodeQc`'s analogue): the witness and a quarter of
 the claim on `db` of `J`. -/
@@ -162,14 +169,14 @@ Code's half of the claim is in the record's path row (`bootPathRow`'s `bPathQ �
 def dataRunC (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) (J i0 : Fs.Ino) (γo : GName) :
     IProp GF :=
   iprop(isDataStore c cl g γt ∗ dataBorn c.γf ∗ ghostVar g.γa (1 : Qp).half d ∗ dataView g (.run true, J, i0) ∗
-    dataPinK g.γpk (γo, i0))
+    dataPinK g.γpk (γo, i0, g.o))
 
 /-- **What the path law leaves beside the path row, the kept open** (CORE's `bootPathLaw`'s `Qk` at the first open):
 the witness of the open in flight and the open's commit invariant as the registry's handle (`bkHandle`, from
 `openOutM`'s `cmtInvKc`, persistent), for the post's step to `run true`. -/
 def dataKeptK (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) (J i0 : Fs.Ino) (D : backend.Data)
     (γo : GName) : IProp GF :=
-  iprop(dataROpenW c cl g γt d J i0 D γo ∗ bkHandle c cl g (γo, i0))
+  iprop(dataROpenW c cl g γt d J i0 D γo ∗ bkHandle c cl g (γo, i0, g.o))
 
 /-- **`dataKeptK` for the recovered open** (`Qk` at the snapshot open: fixed before the renamed inode `i1` is known, so
 `i1` and the image's data are bound). -/
@@ -384,30 +391,47 @@ theorem dataBody_ropen_run (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs
 H7-D10e 2026-12-09, ledger "D10") A theorem, `dataKBStep_holds`: `dataKB` holds `γdb` whole (the body none while an
 open is current), and its tie to the open's constants (`dataKBTie`) is re-proved at the new pair from the client's
 order `cl.KBord`. Was a gap (D9) while the body held half of `γdb`. -/
-abbrev dataKBStep.law (g : DataG) (cl : DataCl GF) (IC : backend.Data → backend.Data → IProp GF)
+abbrev dataKBStep.law (o : DataO) (cl : DataCl GF) (IC : backend.Data → backend.Data → IProp GF)
     (Out : backend.Data → IProp GF) : Prop :=
-  kbStepI (GF := GF) cl.KBc IC ∗ kbSyncI cl.KBc Out ⊢ kbStepI (dataKB g cl) IC ∗ kbSyncI (dataKB g cl) Out
+  kbStepI (GF := GF) cl.KBc IC ∗ kbSyncI cl.KBc Out ⊢
+    kbStepI (dataKB o cl) (dataICw o IC) ∗ kbSyncI (dataKB o cl) (dataOutw o Out)
 
 open Classical in
 /-- (D10) **`dataKBStep.law` holds**: the client's step gives `cl.KBc` at the new pair, `γdb` follows it, and the tie's
-floor and liveness carry over to the new pair through `cl.KBord` (the new pair's left is one of the old pair). -/
-theorem dataKBStep_holds (g : DataG) (cl : DataCl GF) (IC : backend.Data → backend.Data → IProp GF)
-    (Out : backend.Data → IProp GF) : dataKBStep.law g cl IC Out := by
+floor and liveness carry over to the new pair through `cl.KBord` (the new pair's left is one of the old pair).
+(liveinst T3, 2026-12-10) A retired payload stays retired; a retired certificate (`dataICw`'s left arm) retires the
+payload, dropping the client's `KBc` and the tie: the commits of an open whose file a live install unnamed need no
+image. A retired payload's sync outputs the retired witness (`dataOutw`'s left arm). -/
+theorem dataKBStep_holds (o : DataO) (cl : DataCl GF) (IC : backend.Data → backend.Data → IProp GF)
+    (Out : backend.Data → IProp GF) : dataKBStep.law o cl IC Out := by
   iintro ⟨#Hs, #Hy⟩
   isplitl []
   · iunfold kbStepI at Hs
     iunfold kbStepI
     iintro !> %Dl %Dn %S HK #Hic
     iunfold dataKB at HK
-    icases HK with ⟨Hg, HK, HT⟩
+    icases HK with ⟨Hg, HK⟩
+    imod ghostVar_update ((if S = Dn then Dl else Dn), S) o.γdb (Dl, Dn) $$ Hg with Hg
+    icases HK with (#Hr | ⟨HK, HT⟩)
+    · imodintro
+      iunfold dataKB
+      iframe Hg
+      ileft; iexact Hr
+    iunfold dataICw at Hic
+    icases Hic with (#Hr | #Hic)
+    · imodintro
+      iunfold dataKB
+      iframe Hg
+      ileft; iexact Hr
     iunfold dataKBTie at HT
     icases HT with ⟨%w, Hw, %hw⟩
     imod Hs $$ %Dl %Dn %S HK Hic with HK
     icases dataCl_KBord cl _ _ $$ HK with ⟨%ho, HK⟩
-    imod ghostVar_update ((if S = Dn then Dl else Dn), S) g.γdb (Dl, Dn) $$ Hg with Hg
     imodintro
     iunfold dataKB
-    iframe Hg HK
+    iframe Hg
+    iright
+    iframe HK
     iunfold dataKBTie
     iexists w
     isplitl [Hw]; · iexact Hw
@@ -424,38 +448,82 @@ theorem dataKBStep_holds (g : DataG) (cl : DataCl GF) (IC : backend.Data → bac
     iunfold kbSyncI
     iintro !> %Dl %Dn HK
     iunfold dataKB at HK
-    icases HK with ⟨Hg, HK, HT⟩
+    icases HK with ⟨Hg, HK⟩
+    imod ghostVar_update (Dn, Dn) o.γdb (Dl, Dn) $$ Hg with Hg
+    icases HK with (#Hr | ⟨HK, HT⟩)
+    · imodintro
+      isplitl [Hg]
+      · iunfold dataKB
+        iframe Hg
+        ileft; iexact Hr
+      · iunfold dataOutw
+        imodintro
+        ileft; iexact Hr
     iunfold dataKBTie at HT
     icases HT with ⟨%w, Hw, %hw⟩
     imod Hy $$ %Dl %Dn HK with ⟨HK, #Ho⟩
-    imod ghostVar_update (Dn, Dn) g.γdb (Dl, Dn) $$ Hg with Hg
     imodintro
     isplitl [Hg HK Hw]
     · iunfold dataKB
-      iframe Hg HK
+      iframe Hg
+      iright
+      iframe HK
       iunfold dataKBTie
       iexists w
       isplitl [Hw]; · iexact Hw
       ipureintro
       exact ⟨hw.2.1, hw.2.1, fun h => ⟨(hw.2.2 h).2, (hw.2.2 h).2⟩⟩
-    · iexact Ho
+    · iunfold dataOutw
+      imodintro
+      iright; iexact Ho
 
-/-- **The client's certificate law lifts to the store's payload** (`kbIcLaw` at `cl.KBc` gives it at `dataKB g cl`:
-`γdb` and the tie `dataKBTie` are framed). -/
-theorem kbIcLaw_dataKB (γ : BNames) (P : BParams) (W Pk : IProp GF) (g : DataG) (cl : DataCl GF)
+/-- (liveinst T3) **The client's certificate law lifts to the store's payload, at the retirable certificate**
+(`kbIcLaw` at `cl.KBc` and `dataICw o IC` gives it at `dataKB o cl`): a retired payload certifies itself retired; a
+current one by the client's law, `γdb` and the tie framed. The form a live install's server side discharges (its old
+backend's commits after `SetBackend`, with `dataRetired o` in hand). -/
+theorem kbIcLaw_dataKBw (γ : BNames) (P : BParams) (W Pk : IProp GF) (o : DataO) (cl : DataCl GF)
     (IC : backend.Data → backend.Data → IProp GF) :
-    kbIcLaw (GF := GF) γ P W Pk cl.KBc IC ⊢ kbIcLaw γ P W Pk (dataKB g cl) IC := by
+    kbIcLaw (GF := GF) γ P W Pk cl.KBc (dataICw o IC) ⊢ kbIcLaw γ P W Pk (dataKB o cl) (dataICw o IC) := by
   iintro #Hl
   iunfold kbIcLaw at Hl
   iunfold kbIcLaw
   iintro !> %Dl %Dn %S %X HK Ho
   iunfold dataKB at HK
-  icases HK with ⟨Hg, HK, HT⟩
+  icases HK with ⟨Hg, (#Hr | ⟨HK, HT⟩)⟩
+  · imodintro
+    iframe Ho
+    isplitl [Hg]
+    · iunfold dataKB
+      iframe Hg
+      ileft; iexact Hr
+    · iunfold dataICw
+      imodintro
+      ileft; iexact Hr
   imod Hl $$ %Dl %Dn %S %X HK Ho with ⟨HK, Ho, #Hic⟩
   imodintro
   iframe Ho Hic
   iunfold dataKB
-  iframe Hg HK HT
+  iframe Hg
+  iright
+  iframe HK HT
+
+/-- **The client's certificate law lifts to the store's payload** (`kbIcLaw` at `cl.KBc` gives it at `dataKB o cl`, at
+the retirable certificate `dataICw o IC`: `γdb` and the tie `dataKBTie` are framed). -/
+theorem kbIcLaw_dataKB (γ : BNames) (P : BParams) (W Pk : IProp GF) (o : DataO) (cl : DataCl GF)
+    (IC : backend.Data → backend.Data → IProp GF) :
+    kbIcLaw (GF := GF) γ P W Pk cl.KBc IC ⊢ kbIcLaw γ P W Pk (dataKB o cl) (dataICw o IC) := by
+  iintro #Hl
+  iapply kbIcLaw_dataKBw
+  iunfold kbIcLaw at Hl
+  iunfold kbIcLaw
+  iintro !> %Dl %Dn %S %X HK Ho
+  imod Hl $$ %Dl %Dn %S %X HK Ho with ⟨HK, Ho, #Hic⟩
+  imodintro
+  iframe HK Ho
+  iunfold dataICw
+  imodintro
+  iright
+  iexact Hic
 
 /-- **The opens' certificate laws** (`specRestartAtM`'s `□ ∀ i, bootIcLaw … (md0.at i)`, and at `bmJ`): from the
 client's law at its payload `cl.KBc` (the `bootIcLaw` at the crash mode over `cl.KBc`, any inode and token). -/
@@ -471,7 +539,7 @@ theorem dataIcLaw (clr : Cluster) (P : BParams) (g : DataG) (cl : DataCl GF)
   iintro !> %γA %π %γB %gx %Ir'
   ihave #H := Hi $$ %γA %π %γB %gx %Ir'
   isimp only [kbIcM] at H
-  simp only [dataMd, BModeF.at, kbIcM]
+  simp only [dataMd, dataMdO, BModeF.at, kbIcM]
   iapply kbIcLaw_dataKB
   iexact H
 

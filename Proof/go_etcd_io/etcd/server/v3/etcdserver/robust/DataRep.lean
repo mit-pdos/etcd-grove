@@ -607,12 +607,12 @@ theorem dataKB_live (o : DataO) (cl : DataCl GF) (Dl Dc : backend.Data) :
   · iframe Hl Hg HK HT
 
 /-- (liveinst T3) **The mode's certificate**: retired, or the client's. -/
-def dataICw (o : DataO) (IC : backend.Data → backend.Data → IProp GF) : backend.Data → backend.Data → IProp GF :=
-  fun Dn S => iprop(dataRetired o ∨ IC Dn S)
+def dataICw (o : DataO) (IC : backend.Data → backend.Data → IProp GF) (Dn S : backend.Data) : IProp GF :=
+  iprop(dataRetired o ∨ IC Dn S)
 
 /-- (liveinst T3) **The mode's sync output**: retired, or the client's. -/
-def dataOutw (o : DataO) (Out : backend.Data → IProp GF) : backend.Data → IProp GF :=
-  fun D => iprop(dataRetired o ∨ Out D)
+def dataOutw (o : DataO) (Out : backend.Data → IProp GF) (D : backend.Data) : IProp GF :=
+  iprop(dataRetired o ∨ Out D)
 
 /-- (D10) **The tie read against the body's half** `(x, D0)`: the payload's pair is above the body's floor `x`, and live
 if `D0` is. -/
