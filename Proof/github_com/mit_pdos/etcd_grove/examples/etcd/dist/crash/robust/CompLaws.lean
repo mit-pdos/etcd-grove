@@ -136,18 +136,27 @@ every term the member externalized: raising past it with no vote drops no vote t
 `VoteHistOkD` records only entered votes, all at most `S.term`). -/
 def compArmII [HeapGS .hasLC etcdDistGF] (C : MemberCl) (id : w64) (n : CompRN etcdDistGF) (S : RaftState) :
     IProp etcdDistGF :=
-  iprop((∃ h : WalH etcdDistGF, ⌜h.toWalA = n.a⌝ ∗ Perennial.EtcdGrove.Robust.walHdlS n.γhw h ∗ srvWalKeep h ∗
+  -- opened, at the current handle (the first open's, or catch-up's reopen's, `γhw2`)
+  iprop((∃ h : WalH etcdDistGF, ⌜h.toWalA = n.a⌝ ∗ Perennial.EtcdGrove.Robust.walHdlCur n.γhw n.γhw2 h ∗
+      srvWalKeep h ∗
       ∃ (Hs : WalHist) (m0 : Nat), walHistH h Hs true ∗
         (letI := h.ext; letI := h.semOk; letI := h.has; WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc m0) ∗
         ⌜Perennial.EtcdGrove.Robust.walOkFrom m0 Hs⌝ ∗
         (∀ j : Nat, ⌜m0 ≤ j ∧ j ≤ Hs.length⌝ -∗
           ∃ σ0 : StorContents, ⌜walRead (Hs.take j) = some σ0⌝ ∗
             (wal.crashImageR C.γ.cl S σ0 ∨ bootFixOf C.γ.cl S σ0))) ∨
+    -- (4(b), the Close-to-reopen window, bootstrap.go:812-817) catch-up's case (B) closed the first handle `h` after
+    -- its `Sync`: the whole history `Hs` is synced and kept (the store's open arm at `h`, `walRep h` at its closed
+    -- disjunct), the tie at `Hs`, the second one-shot unshot (the slot's quarter)
+    (∃ (h : WalH etcdDistGF) (Hs : WalHist), ⌜h.toWalA = n.a⌝ ∗ Perennial.EtcdGrove.Robust.walHdlS n.γhw h ∗
+      Perennial.EtcdGrove.Robust.walHdlQ n.γhw2 ∗ srvWalKeep h ∗ walClosedAt h Hs ∗
+      ∃ σ0 : StorContents, ⌜walRead Hs = some σ0⌝ ∗ (wal.crashImageR C.γ.cl S σ0 ∨ bootFixOf C.γ.cl S σ0)) ∨
+    -- not opened (unchanged, with the second one-shot's quarter)
     (⌜∀ σ0 : StorContents, walRead n.o.Hs = some σ0 → StorageHoldsHF S σ0⌝ ∗
       -- (F12 T6 (c), #84 7579284874) the WAL's crash image at the boot's history (the slot writes it at a restart from
       -- `compRestI`), for `compCrashPreRaft.law`
       (∃ σ0 : StorContents, ⌜walRead n.o.Hs = some σ0⌝ ∗ wal.crashImageR C.γ.cl S σ0) ∗
-      Perennial.EtcdGrove.Robust.walHdlQ n.γhw))
+      Perennial.EtcdGrove.Robust.walHdlQ n.γhw ∗ Perennial.EtcdGrove.Robust.walHdlQ n.γhw2))
 
 /-- (T6 premise, coordinator-E #84 7583160309, text OK'd 7583283154) **The data rows before `newRaftNode`**: while raft has no node (the run's
 slot at arm (ii): raft's state `S` outside raft's invariant, the WAL's side `compArmII`, exclusive with arm (i) by the
