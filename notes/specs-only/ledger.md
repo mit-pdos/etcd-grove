@@ -31176,6 +31176,15 @@ pass at fork `ffcd2bf`).
     server's `Link.lean`).
 - **Decision:** approved, coordinator-E #84 7590592943 ("`metaReadTx`'s `RLock` post gaining `□ metaRangeSpecR rt E ViewR
   Tok`", same shape as `ReadConsistentIndex.spec`).
+- **Correction (2026-12-10, coordinator-E #84 7599535008, item 1):** "its text is unchanged" was wrong. Not the same
+  text: the `RLock` post gains `□ metaRangeSpecR`, a promise about `UnsafeRange` on the raft-term key that the pre-m5
+  text does not make, even at the default view. The one-way lemmas are `metaReadTx_preM5` and `isMetaBackend_preM5`
+  (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvCindexPreM5.lean`): the current form at `fun _ => True` ⊢ the
+  pre-m5 text, kept there as `metaReadTx0`/`isMetaBackend0`. The converse fails: a reader whose `UnsafeRange` panics on
+  `consistentIndexRaftTerm`, or returns two values for it, meets the pre-m5 text but not the new one. The rows of the
+  four `bootstrap.wp_proof*` axioms (`wp_proofOne`, `wp_proofRestart`, `wp_proofUnserved`, `wp_proof_dist`, which
+  reach `isMetaBackend` through `applyMetaAt`) go to Frans with cindex2's. Polarity: post only in all four (claims more). It is in `bootOkK`/`bootOkRK`'s
+  `HmetaB` and `#HmetaSnap`, as the conclusion of their wands; no premise reaches it.
 
 ### 2026-12-10 — correction of the entry above: `metaRangeSpecR`'s read is callee-chosen; `bootstrapBackend.metaSnap.law` reads the raft-term key at `rkBootView`
 
