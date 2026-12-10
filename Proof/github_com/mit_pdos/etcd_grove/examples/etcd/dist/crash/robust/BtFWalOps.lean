@@ -213,8 +213,13 @@ theorem walUnsavedF_holds
     iunfold walRWP at Hr
     icases Hr with ⟨Hg, Hhp, %hfr, %t, Hk⟩
     -- the `(2, 0)` probe's op records the unnamed WAL's ids (tornwin's (A1) option 1)
-    imod walStoreF_unnOp a X (token γtw) γw γk γhw γnm i t ic $$ [Hs Hk] with ⟨Hk, %hop⟩
-    · iframe Hs Hk
+    iapply (wp_notCrashed_acc _ _ rfl)
+    iintro Hnc
+    imod walStoreF_unnOp a X (token γtw) γw γk γhw γnm w i t ic hfr $$ [Hs Hg Hhp Hk Hnc]
+      with ⟨Hnc, Hg, Hhp, Hk, %hop⟩
+    · iframe Hs Hg Hhp Hk Hnc
+    imodintro
+    iframe Hnc
     wp_apply (walFreshUnsaved hUn a X γw γk γhw γnm γtw w (i, [t], true, ic) cfg.Logger' (srvWalDirOf cfg.DataDir')
         hfr rfl (by simp) hne) $$ [Hak Hg Hhp Hk] as %b %err ⟨Hak, Hg, Hhp, Hk, %hbt, #Hu1⟩
     · iframe Hak Hg Hhp Hk Hs Hlg

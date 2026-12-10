@@ -1640,7 +1640,7 @@ theorem walPhC_viewU (a : WalA GF) (v : Nat × WalHist × Bool × (w64 × w64)) 
     · -- (#92 tornwin stage 2) the `(2, 0)` probe: the unnamed WAL, at `.none`
       rw [if_pos h2']
       iintro Hc
-      icases walUnnP_view a i w $$ Hc with ⟨%hw, %d, Hd, %hd, Hback⟩
+      icases walUnnP_view a i t w $$ Hc with ⟨%hw, %d, Hd, %hd, Hback⟩
       iexists some d
       iframe Hd
       isplitr

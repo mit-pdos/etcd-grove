@@ -94,33 +94,41 @@ theorem walTIds_enc {w : WalAbs} {t : WalOp} {id cid id' cid' : w64} (h : walTId
 abbrev walTKeep (d d' : WalDur) : Prop :=
   d'.named = d.named ∧ d'.H = d.H ∧ d'.metadata = d.metadata ∧ d'.sized = d.sized
 
-/-! #### STAND-IN for tornwin's (A1) option 1 (d4 #92 7590348098): **replaced by d4's branch**
-
-The unnamed WAL at the `(2, 0)` probe, pinned to the ids the probe's op records. These two declarations stand for d4's
-definitions and lemma; they are `sorry` here, on the scratch branch only, and go when d4's branch is merged. -/
-
-/-- STAND-IN (replaced by d4's branch): `walUnnP a i id cid w`. -/
-def walUnnPM (a : WalA GF) (i : Nat) (id cid : w64) (w : WalAbs) : IProp GF :=
-  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-  iprop(⌜w = .none⌝ ∗ ∃ d : WalDur, WalFs.walDiskAtI a.dir i d ∗
-    ⌜walNoSaveD d ∧ d.named = false ∧ d.metadata = walMetaEnc id cid⌝)
-
-/-- STAND-IN (replaced by d4's branch): the `(2, 0)` probe's content at the op `.drop ⟨id, cid, 0⟩` is the pinned
-unnamed WAL. -/
-theorem walPhC_unnPM (a : WalA GF) (i : Nat) (id cid : w64) (w : WalAbs) :
-    walPhC a (i, [.drop ⟨id, cid, W64 0⟩], true, (W64 2, W64 0)) w = walUnnPM a i id cid w := by
-  sorry
-
-/-- STAND-IN (replaced by d4's branch): at the `(2, 0)` probe the key's op records the unnamed WAL's ids (the
-reprobe and the probe set it; the store's invariant keeps it). -/
+/-- **At the `(2, 0)` probe the key's op records the unnamed WAL's ids** (tornwin's (A1) option 1, d4 #92
+7590348098: the store's content there is `walUnnPT a i t w`, which says so), read with code's witness, the store
+closed again unchanged. -/
 theorem walStoreF_unnOp (a : WalA GF) (Q : WalAbs → IProp GF) [∀ w, Timeless (Q w)] (tok : IProp GF) [Timeless tok]
-    (γw γk γhw γnm : GName) (i : Nat) (t : WalOp) (ic : w64 × w64) :
+    (γw γk γhw γnm : GName) (w : WalAbs) (i : Nat) (t : WalOp) (ic : w64 × w64)
+    (hfr : ∃ k : WalFresh, w.fresh? = some k) :
     walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm w ∗ Q w)) tok ∗
-      ghostVar γk (1 : Qp).half.half (i, [t], true, ic) ⊢ |={⊤}=>
+      ghostVar γw (1 : Qp).half w ∗ walHdlP γhw ∗ ghostVar γk (1 : Qp).half.half (i, [t], true, ic) ∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) ⊢ |={⊤}=>
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ ghostVar γw (1 : Qp).half w ∗ walHdlP γhw ∗
       ghostVar γk (1 : Qp).half.half (i, [t], true, ic) ∗
       ⌜ic = (W64 2, W64 0) → ∃ id cid : w64, t = .drop ⟨id, cid, W64 0⟩⌝ := by
-  sorry
-
+  iintro ⟨#Hs, Hg, Hp, Hk, Hnc⟩
+  imod walStoreF_acc a Q tok γw γk γhw γnm w (i, [t], true, ic) ⊤ (fun _ _ => CoPset.mem_full) hfr (by simp)
+    $$ [Hs Hg Hp Hk Hnc] with ⟨Hnc, Hg, Hp, Hk, Hc, Hclose⟩
+  · iframe Hs Hg Hp Hk Hnc
+  by_cases h : ic = (W64 2, W64 0)
+  · subst h
+    simp only [walPhC]
+    rw [walProbeC_true20]
+    iunfold walUnnPT at Hc
+    icases Hc with ⟨%id, %cid, %ht, Hc⟩
+    imod Hclose $$ [Hc] with -
+    · iunfold walUnnPT
+      iexists id, cid
+      isplitr
+      · ipureintro; exact ht
+      iexact Hc
+    imodintro
+    iframe Hnc Hg Hp Hk
+    ipureintro; intro _; exact ⟨id, cid, ht⟩
+  · imod Hclose $$ Hc with -
+    imodintro
+    iframe Hnc Hg Hp Hk
+    ipureintro; intro h'; exact absurd h' h
 
 /-- **A probed content at a torn incarnation is area D's files** (`ic.1 ≠ 1`): `walRestDN`'s files, or
 `walRestAtN`'s area-D arm, its clean arm refuted by the torn record; and the content back from any such files. -/
@@ -135,8 +143,8 @@ theorem walPhC_tornView (a : WalA GF) (md : WalMeta) (i : Nat) (t : WalOp) (ic :
   by_cases h2' : ic.1 = W64 2
   · -- (#92 tornwin stage 2) the `(2, 0)` probe holds `.none`, not this `.made` state
     rw [if_pos h2']
-    simp only [walUnnP]
-    iintro ⟨⟨%hw, -⟩, -⟩
+    simp only [walUnnPT, walUnnP]
+    iintro ⟨⟨%id, %cid, -, %hw, -⟩, -⟩
     cases hw
   rw [if_neg h2']
   by_cases h2 : ic.2 = W64 2
@@ -221,10 +229,16 @@ theorem walTRows_view (a : WalA GF) (γnm : GName) (w : WalAbs) (i : Nat) (t : W
     · iexact Hm
     iexact Ht
   · unfold walTRows
-    rw [walPhC_unnPM]
+    simp only [walPhC]
+    rw [walProbeC_true20]
     iintro ⟨Hc, Hm, #Ht⟩
-    iunfold walUnnPM at Hc
-    icases Hc with ⟨%hw, %d, Hd, %hd⟩
+    iunfold walUnnPT at Hc
+    icases Hc with ⟨%id1, %cid1, %ht1, Hc⟩
+    cases ht1
+    iunfold walUnnP at Hc
+    icases Hc with ⟨%hw, Hc⟩
+    iunfold walUnnAt at Hc
+    icases Hc with ⟨%d, Hd, %hd⟩
     obtain ⟨hnd, hnm, hmd⟩ := hd
     obtain ⟨id', cid', hfc, hc, hp⟩ := walFilesFactsC_noSave hnd
     have hfc0 : walFilesFactsC id0 cid0 EtcdGrove.walFresh [] d :=
@@ -237,9 +251,14 @@ theorem walTRows_view (a : WalA GF) (γnm : GName) (w : WalAbs) (i : Nat) (t : W
     iintro %d' Hd' %hf'
     obtain ⟨-, hc', hp', hn', hH', hm', hs'⟩ := hf'
     isplitl [Hd']
-    · iunfold walUnnPM
+    · iunfold walUnnPT
+      iexists id0, cid0
+      isplitr
+      · ipureintro; rfl
+      iunfold walUnnP
       isplitr
       · ipureintro; exact hw
+      iunfold walUnnAt
       iexists d'
       iframe Hd'
       ipureintro
