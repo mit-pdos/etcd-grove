@@ -46,13 +46,14 @@ variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 
 /-- **The member's persistent fact at the WAL store's payload `X`** (T1 (a), H7-d11 2026-12-09; `S.Pm`): `X` is the
 store's lifecycle half (`compWalLife`) at the data store's names `g.γbn`, `g.γpn` and some member lifecycle name
-`γwf`, and the member invariant over the components' exports at `dc`, `g`. Persistent (an `∃` over an `inv`). -/
-def memberInvX (X : WalAbs → IProp GF) (C : CoupleCtx) (dc : DataN) (g : DataG) : IProp GF :=
+`γwf`, and the member invariant over the components' exports at `dc`, `g` (F12 T6: and the WAL store's names `γnm`,
+`γhw`, `γds`, for the unsaved WAL's tie). Persistent (an `∃` over an `inv`). -/
+def memberInvX (X : WalAbs → IProp GF) (C : CoupleCtx) (dc : DataN) (g : DataG) (γnm γhw γds : GName) : IProp GF :=
   iprop(∃ (Cm : MemberCl) (id : w64) (γwf γt : GName),
-    ⌜X = compWalLife γwf g.γbn g.γpn g.γwt⌝ ∗ memberInvR (compX Cm id dc g) C γwf dc.γf γt)
+    ⌜X = compWalLife γwf g.γbn g.γpn g.γwt⌝ ∗ memberInvR (compX Cm id dc g) C γwf dc.γf γt γnm γhw γds)
 
-instance memberInvX_persistent (X : WalAbs → IProp GF) (C : CoupleCtx) (dc : DataN) (g : DataG) :
-    Persistent (memberInvX (GF := GF) X C dc g) := by
+instance memberInvX_persistent (X : WalAbs → IProp GF) (C : CoupleCtx) (dc : DataN) (g : DataG) (γnm γhw γds : GName) :
+    Persistent (memberInvX (GF := GF) X C dc g γnm γhw γds) := by
   unfold memberInvX memberInvR; infer_instance
 
 /-- **The open's data** (`S.D0`): the abstract backend, `none` read as `∅` (the database the open creates). -/
@@ -186,17 +187,17 @@ theorem hNoWal_none [go_etcd_io.etcd.server.v3.storage.wal.Assumptions] (S : BtF
     (hFx0 : ∀ cfg dc cl g γt d, S.Fx0 cfg dc cl g γt d = btfFx0 R0 dc cl g γt d)
     (hFx : ∀ cfg dc cl g γt d, S.Fx cfg dc cl g γt d = btfFx R dc cl g γt d)
     (hK : btfKeep.law R0 R) :
-    ∀ cfg dc cl g γt (a : WalA GF) (X : WalAbs → IProp GF) (γw γk γhw γnm γtw : GName) (d : DataAbs) (w' : WalAbs)
+    ∀ cfg dc cl g γt (a : WalA GF) (X : WalAbs → IProp GF) (γw γk γhw γnm γds γtw : GName) (d : DataAbs) (w' : WalAbs)
       (i : Nat) (ic : w64 × w64), dc.dd = cfg.DataDir' → a.dir = srvWalDirOf cfg.DataDir' →
       (w' = .none ∨ ∃ md, w' = .made md [] 0) →
       ic.2 = W64 0 →
-    walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm w ∗ X w)) (token γtw) ∗
-      S.Pm X cl.C dc g ∗
+    walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm γds w ∗ X w)) (token γtw) ∗
+      S.Pm X cl.C dc g γnm γhw γds ∗
       (⌜d.db = none ∨ ∃ D, d.db = some D ∧ bkImage.bkPreImage D⌝ ∨
         iprop(∃ i : Nat, Perennial.EtcdGrove.Robust.walNamedMark γnm i)) ∗
       bootFs.walPartK cfg a ∗ walRWF γw γk γhw w' (some (i, true, ic)) ∗ S.Fx0 cfg dc cl g γt d ⊢
       |NC={⊤}=> (bootFs.walPartK cfg a ∗ walRWF γw γk γhw w' (some (i, true, ic)) ∗ S.Fx cfg dc cl g γt d) := by
-  intro cfg dc cl g γt a X γw γk γhw γnm γtw d w' i ic hdd hdir hw' hic
+  intro cfg dc cl g γt a X γw γk γhw γnm γds γtw d w' i ic hdd hdir hw' hic
   rw [hFx0, hFx]
   unfold btfFx0 btfFx ncfupd
   iintro ⟨Hws, -, Htie, Hpart, Hrw, Hds, %x, Hcx, %hp, HR0⟩ Hnc
@@ -216,7 +217,7 @@ theorem hNoWal_none [go_etcd_io.etcd.server.v3.storage.wal.Assumptions] (S : BtF
     · ipureintro; exact ⟨hp.1, ht⟩
     iapply hK; iexact HR0
   · ihave Hf : iprop(|={⊤}=> False) $$ [Hws Hrw Hmk Hnc]
-    · iapply (walCheckedF_noMark a X (token γtw) γw γk γhw γnm w' i ic j ⊤ CoPset.subseteq_top hic)
+    · iapply (walCheckedF_noMark a X (token γtw) γw γk γhw γnm γds w' i ic j ⊤ CoPset.subseteq_top hic)
       iframe Hws Hrw Hmk Hnc
     imod Hf
     iexfalso
@@ -275,9 +276,9 @@ data rep's stage, which is `absent` (`dataBody_absent`), where `phaseOk .none .a
 (`walUnbornG`, `compPendK`'s halves) do not move (`.none` and `.unsaved` are both not pending). Only the timeless parts
 of the member invariant's content are taken out of their later (no credit). -/
 theorem dataDiscardUpd (X : WalAbs → IProp GF) (C : CoupleCtx) (dc : DataN) (cl : DataCl GF) (g : DataG)
-    (γt : GName) (d : DataAbs) (E : CoPset) (hmE : ↑memberN ⊆ E) (hdE : ↑dataN ⊆ E)
+    (γt γnm γhw γds : GName) (d : DataAbs) (E : CoPset) (hmE : ↑memberN ⊆ E) (hdE : ↑dataN ⊆ E)
     (hmd : ↑memberN ## (↑dataN : CoPset)) (hdb : d.db = none) (hp : d.pend = none) (md : WalMeta) :
-    memberInvX X C dc g ⊢ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ isDataStore dc cl g γt -∗
+    memberInvX X C dc g γnm γhw γds ⊢ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ isDataStore dc cl g γt -∗
       ghostVar g.γa (1 : Qp).half d -∗ X (.made md [] 0) ={E}=∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ ghostVar g.γa (1 : Qp).half d ∗ X .none := by
   unfold memberInvX memberInvR compX
@@ -297,7 +298,7 @@ theorem dataDiscardUpd (X : WalAbs → IProp GF) (C : CoupleCtx) (dc : DataN) (c
       icases ghostVar_agree g.γa _ _ _ _ $$ Hγ Hγ0 with %hd
       subst hd
       iinv Hmi with Hm Hcm
-      icases Hm with (⟨%k', %b, Hwm, Hdm, Hrest⟩ | ⟨%md2, Hs, -⟩ | ⟨Hcr, -⟩)
+      icases Hm with (⟨%k', %b, %s, Hwm, Hdm, Hrest⟩ | ⟨%md2, Hs, -⟩ | ⟨Hcr, -⟩)
       · imod Hwm
         imod Hdm
         icases dataBody_absent_keep dc cl g d ph b hdb hp $$ [Hb Hdm] with ⟨⟨Hb, Hdm⟩, %hab⟩
@@ -311,15 +312,19 @@ theorem dataDiscardUpd (X : WalAbs → IProp GF) (C : CoupleCtx) (dc : DataN) (c
           · iexact Hwm
         imod Hcm $$ [Hwm Hdm Hrest] with -
         · inext
-          icases Hrest with ⟨-, -, Hu⟩
+          icases Hrest with ⟨-, Hrs, -, -, Hu⟩
           ileft
-          iexists WalFresh.none, DbFresh.absent
+          iexists WalFresh.none, DbFresh.absent, s
           isplitl [Hwm]
           · iexact Hwm
           isplitl [Hdm]
           · iexact Hdm
-          isplitr [Hu]
+          isplitr [Hrs Hu]
           · ipureintro; simp [phaseOk]
+          isplitl [Hrs]
+          · iexact Hrs
+          isplitr [Hu]
+          · simp only [unsavedTie]; iempintro
           isplitr [Hu]
           · simp only [pendingCerts]; iempintro
           · iexact Hu
@@ -360,13 +365,13 @@ theorem dataDiscardUpd (X : WalAbs → IProp GF) (C : CoupleCtx) (dc : DataN) (c
 /-- **`dataDiscardUpd` at `wal.Discard`'s commit mask** (B): `walAuMask \ ↑walStoreN`, given the member's and the
 data store's namespaces inside it. -/
 theorem dataDiscardUpd_disc (X : WalAbs → IProp GF) (C : CoupleCtx) (dc : DataN) (cl : DataCl GF) (g : DataG)
-    (γt : GName) (d : DataAbs) (hmE : ↑memberN ⊆ WalFs.walAuMask \ ↑walStoreN)
+    (γt γnm γhw γds : GName) (d : DataAbs) (hmE : ↑memberN ⊆ WalFs.walAuMask \ ↑walStoreN)
     (hdE : ↑dataN ⊆ WalFs.walAuMask \ ↑walStoreN)
     (hmd : ↑memberN ## (↑dataN : CoPset)) (hdb : d.db = none) (hp : d.pend = none) (md : WalMeta) :
-    memberInvX X C dc g ⊢ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ isDataStore dc cl g γt -∗
+    memberInvX X C dc g γnm γhw γds ⊢ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ isDataStore dc cl g γt -∗
       ghostVar g.γa (1 : Qp).half d -∗ X (.made md [] 0) ={WalFs.walAuMask \ ↑walStoreN}=∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ ghostVar g.γa (1 : Qp).half d ∗ X .none :=
-  dataDiscardUpd X C dc cl g γt d _ hmE hdE hmd hdb hp md
+  dataDiscardUpd X C dc cl g γt γnm γhw γds d _ hmE hdE hmd hdb hp md
 
 
 open Iris.Std Fs WalFs in
@@ -398,22 +403,22 @@ theorem memberN_disj_dataN : (↑memberN : CoPset) ## (↑dataN : CoPset) := ndo
 
 /-- **`dataDiscardUpd` at `wal.Discard`'s commit mask**, its side conditions discharged. -/
 theorem dataDiscardUpd_disc' (X : WalAbs → IProp GF) (C : CoupleCtx) (dc : DataN) (cl : DataCl GF) (g : DataG)
-    (γt : GName) (d : DataAbs) (hdb : d.db = none) (hp : d.pend = none) (md : WalMeta) :
-    memberInvX X C dc g ⊢ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ isDataStore dc cl g γt -∗
+    (γt γnm γhw γds : GName) (d : DataAbs) (hdb : d.db = none) (hp : d.pend = none) (md : WalMeta) :
+    memberInvX X C dc g γnm γhw γds ⊢ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ isDataStore dc cl g γt -∗
       ghostVar g.γa (1 : Qp).half d -∗ X (.made md [] 0) ={WalFs.walAuMask \ ↑walStoreN}=∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ ghostVar g.γa (1 : Qp).half d ∗ X .none :=
-  dataDiscardUpd X C dc cl g γt d _ memberN_sub_disc dataN_sub_disc memberN_disj_dataN hdb hp md
+  dataDiscardUpd X C dc cl g γt γnm γhw γds d _ memberN_sub_disc dataN_sub_disc memberN_disj_dataN hdb hp md
 
 /-- **`dataDiscardUpdF.law`** (MR10's text) for any data side whose `Pm` is `memberInvX` and whose `Fx` is `btfFx R`. -/
 theorem dataDiscardUpdF_holds (S : BtFData GF) (R : DataN → DataAbs → IProp GF)
-    (hPm : ∀ X C dc g, S.Pm X C dc g = memberInvX X C dc g)
+    (hPm : ∀ X C dc g γnm γhw γds, S.Pm X C dc g γnm γhw γds = memberInvX X C dc g γnm γhw γds)
     (hFx : ∀ cfg dc cl g γt d, S.Fx cfg dc cl g γt d = btfFx R dc cl g γt d) :
     dataDiscardUpdF.law S := by
-  intro cfg X dc cl g γt d _ hdb
+  intro cfg X dc cl g γt γnm γhw γds d _ hdb
   simp only [hPm, hFx, btfDiscUpd]
   unfold btfFx dataCodeFo
   iintro #Hm %md Hnc ⟨#Hds, ⟨Hγ, Hrest⟩, %hpd, HR⟩ HX
-  imod dataDiscardUpd_disc' X cl.C dc cl g γt d hdb hpd.1 md $$ Hm Hnc Hds Hγ HX with ⟨Hnc, Hγ, HX⟩
+  imod dataDiscardUpd_disc' X cl.C dc cl g γt γnm γhw γds d hdb hpd.1 md $$ Hm Hnc Hds Hγ HX with ⟨Hnc, Hγ, HX⟩
   imodintro
   isplitl [Hnc]
   · iexact Hnc
@@ -874,12 +879,12 @@ stores opened inside (`osAuMask`), the body's half lent (`dataFirst_rmLend`); at
 the state at `rmWin d` and `γdr` at the outcome. -/
 theorem dataRmAU [go.BasicIntoValInj] (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs)
     (x : Ino × DirCl × DataSub × backend.Data) (jm : Ino) (cm : DirCl) (J J0 i0 : Ino) (h : NamesH) (i : Ino)
-    (a : WalA GF) (γwf γw γk γhw γnm γtw : GName) (w : WalAbs) (k : WalFresh)
+    (a : WalA GF) (γwf γw γk γhw γnm γds γtw : GName) (w : WalAbs) (k : WalFresh)
     (hx : x.2.2.1 = some (jm, cm, some (J, h))) (hp : d.pend = none)
     (hk : w.fresh? = some k) (hnp : ∀ md, k ≠ .pending md) :
     ⊢ isDataStore c cl g γt -∗
       walStore (L := hG.goose_localGS) walStoreN γw
-        (fun w => iprop(walRepR a γk γhw γnm w ∗ compWalLife γwf g.γbn g.γpn g.γwt w)) (token γtw) -∗
+        (fun w => iprop(walRepR a γk γhw γnm γds w ∗ compWalLife γwf g.γbn g.γpn g.γwt w)) (token γtw) -∗
       ghostVar g.γa (1 : Qp).half d -∗ dataView g (.first, J0, i0) -∗ ghostVar g.γdr (1 : Qp).half x -∗
       ghostVar γw (1 : Qp).half w -∗
       osAUnc (L := hG.goose_localGS) (osNames J (.only [go!"db"]) (DFrac.own (1 : Qp).half) h)
@@ -1236,17 +1241,18 @@ updated), the member's lifecycle half at `absent` (`phaseOk` at the not-pending 
 WAL store's pending half back; code's `γdr` at `∅`. -/
 theorem dataCloseRm (X : WalAbs → IProp GF) (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d1 : DataAbs)
     (x1 : Ino × DirCl × DataSub × backend.Data) (jm : Ino) (cm : DirCl) (J J0 i0 : Ino) (h1 : NamesH) (N : Nat)
-    (a : WalA GF) (γw γk γhw γnm γtw : GName) (w : WalAbs) (k : WalFresh)
+    (a : WalA GF) (γw γk γhw γnm γds γtw : GName) (w : WalAbs) (k : WalFresh)
     (hx : x1.2.2.1 = some (jm, cm, some (J, h1))) (hk : w.fresh? = some k) (hnp : ∀ md, k ≠ .pending md)
     (hnone : ∀ K : Nat → Prop, (∀ y e E, (y, e, E) ∈ h1.ents → y < N → K y) → h1.valAfter J K go!"db" = none) :
-    memberInvX X cl.C c g ⊢ isDataStore c cl g γt -∗
-      walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm w ∗ X w)) (token γtw) -∗
+    memberInvX X cl.C c g γnm γhw γds ⊢ isDataStore c cl g γt -∗
+      walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm γds w ∗ X w)) (token γtw) -∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ ghostVar g.γa (1 : Qp).half d1 -∗
       dataView g (.first, J0, i0) -∗ ghostVar g.γdr (1 : Qp).half x1 -∗ osCommitLb N -∗
       ghostVar γw (1 : Qp).half w ={⊤}=∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
         ghostVar g.γa (1 : Qp).half { d1 with db := none, pend := none } ∗ dataView g (.first, J0, i0) ∗
-        ghostVar g.γdr (1 : Qp).half (x1.1, x1.2.1, x1.2.2.1, (∅ : backend.Data)) ∗ ghostVar γw (1 : Qp).half w := by
+        ghostVar g.γdr (1 : Qp).half (x1.1, x1.2.1, x1.2.2.1, (∅ : backend.Data)) ∗ ghostVar γw (1 : Qp).half w ∗
+        walRmShot γds := by
   unfold memberInvX memberInvR compX
   dsimp only
   iintro ⟨%Cm, %id, %γwf, %γt', %hX, #Hmi⟩ #Hds #Hws Hnc Ha Hv Hx #HN Hw
@@ -1283,7 +1289,7 @@ theorem dataCloseRm (X : WalAbs → IProp GF) (c : DataN) (cl : DataCl GF) (g : 
   have hkk : k' = k := by rw [hk] at hk'; exact (Option.some.inj hk').symm
   subst k'
   imod inv_acc closeMemberN_sub $$ Hmi with ⟨Hm, Hmcl⟩
-  icases Hm with (⟨%km, %bm, Hwm, Hdm, Hrest⟩ | ⟨%md2, Hs, -⟩ | ⟨Hcr, -⟩)
+  icases Hm with (⟨%km, %bm, %s, Hwm, Hdm, Hrest⟩ | ⟨%md2, Hs, -⟩ | ⟨Hcr, -⟩)
   rotate_left
   · imod Hs
     iexfalso
@@ -1307,17 +1313,26 @@ theorem dataCloseRm (X : WalAbs → IProp GF) (c : DataN) (cl : DataCl GF) (g : 
     · iexact Hdm
     · iexact Hpk
   imod ghostVar_update_halves { d1 with db := none, pend := none } g.γa _ _ $$ Ha Ha0 with ⟨Ha, Ha0⟩
-  imod Hmcl $$ [Hwm Hdm Hrest] with -
+  -- (F12 T6, F2) the backend removed: the generation's flag shot, the unsaved WAL's tie at `phaseOk .none .absent`
+  icases Hrest with ⟨-, Hrs, -, Hpc, Hu⟩
+  imod Hrs
+  imod Perennial.EtcdGrove.Robust.walRmB_shoot γds s $$ Hrs with ⟨Hrs, #Hshot⟩
+  imod Hmcl $$ [Hwm Hdm Hrs Hpc Hu] with -
   · inext
-    icases Hrest with ⟨-, Hpc, Hu⟩
     ileft
-    iexists k, DbFresh.absent
+    iexists k, DbFresh.absent, true
     isplitl [Hwm]
     · iexact Hwm
     isplitl [Hdm]
     · iexact Hdm
-    isplitr [Hpc Hu]
+    isplitr [Hrs Hpc Hu]
     · ipureintro; exact phaseOk_absent_notPend cl.C k hnp
+    isplitl [Hrs]
+    · iexact Hrs
+    isplitr [Hpc Hu]
+    · cases k with
+      | unsaved md => simp only [unsavedTie]; iright; iright; ipureintro; simp [phaseOk]
+      | _ => simp only [unsavedTie]; iempintro
     isplitl [Hpc]
     · iexact Hpc
     · iexact Hu
@@ -1359,7 +1374,9 @@ theorem dataCloseRm (X : WalAbs → IProp GF) (c : DataN) (cl : DataCl GF) (g : 
   · iexact Hv
   isplitl [Hx]
   · iexact Hx
+  isplitl [Hw]
   · iexact Hw
+  · iexact Hshot
 
 
 /-! ### The assembly (H7-data2, 2026-12-09; `dataRemoveF.law`'s step 3) -/
@@ -1439,13 +1456,13 @@ no unlink, the close at the bound `0` (code's claim writes no `db`, `dataJsTouch
 `osAUnc` (`dataRmAU`), then the close at the sync's bound (`dataCloseRm`); the open's input at `{d with db := none}`. -/
 theorem dataRemoveF_holds [go.BasicIntoValInj] (S : BtFData GF) (T : BtFWal GF)
     (R0 : DataN → Ino × DirCl × DataSub × backend.Data → DataAbs → IProp GF) (R : DataN → DataAbs → IProp GF)
-    (hPm : ∀ X C dc g, S.Pm X C dc g = memberInvX X C dc g)
+    (hPm : ∀ X C dc g γnm γhw γds, S.Pm X C dc g γnm γhw γds = memberInvX X C dc g γnm γhw γds)
     (hFx0 : ∀ cfg dc cl g γt d, S.Fx0 cfg dc cl g γt d = btfFx0 R0 dc cl g γt d)
     (hFx : ∀ cfg dc cl g γt d, S.Fx cfg dc cl g γt d = btfFx R dc cl g γt d)
     (hRm : btfRmRows.law R0 R) (hL : walUnsavedLensF.law T)
     (hspec : removeBackendDurably.spec (GF := GF) (hG := hG)) (hne : FsNoErr) :
     dataRemoveF.law S T := by
-  intro cfg a X hXt γw γk γhw γnm γtw dc cl g γt d hadir hwd hdd
+  intro cfg a X hXt γw γk γhw γnm γds γtw dc cl g γt d hadir hwd hdd
   simp only [hPm, hFx0, hFx]
   iintro %Φ ⟨#Hpkg, #Hz, #Hws, #Hpm, Hwu, Hfx0⟩ HΦ
   ihave Hxe : iprop(⌜∃ γwf, X = compWalLife γwf g.γbn g.γpn g.γwt⌝) $$ []
@@ -1462,7 +1479,7 @@ theorem dataRemoveF_holds [go.BasicIntoValInj] (S : BtFData GF) (T : BtFWal GF)
   obtain ⟨hfit, hdbf⟩ := hf
   iunfold dataCodeFx at Hcx
   icases Hcx with ⟨Ha, %jd, %J0, %i0, Hv, HpD, HcD, Hγk, %hxj, Hx, -⟩
-  icases hL cfg a (compWalLife γwf g.γbn g.γpn g.γwt) γw γk γhw γnm γtw hadir hwd $$ Hwu
+  icases hL cfg a (compWalLife γwf g.γbn g.γpn g.γwt) γw γk γhw γnm γds γtw hadir hwd $$ Hwu
     with ⟨%w, Hw, %hwk, HwBack⟩
   obtain ⟨k, hk, hnp⟩ : ∃ k : WalFresh, w.fresh? = some k ∧ ∀ md, k ≠ .pending md := by
     rcases hwk with hw | ⟨md, hw⟩
@@ -1492,8 +1509,8 @@ theorem dataRemoveF_holds [go.BasicIntoValInj] (S : BtFData GF) (T : BtFWal GF)
       rw [valAfter_congr_writesO h J K (fun _ => True) go!"db"
         (fun xe hxe hw => (hxj.1 jm cm J h hx xe hxe go!"db" (by decide) hw).elim),
         hcoh.2 _ (fun _ _ => trivial) _ hmem, hdb]
-    imod dataCloseRm (compWalLife γwf g.γbn g.γpn g.γwt) dc cl g γt d x jm cm J J0 i0 h 0 a γw γk γhw γnm γtw w k
-      hx hk hnp hnone $$ Hpm Hds Hws Hnc Ha Hv Hx H0 Hw with ⟨Hnc, Ha, Hv, Hx, Hw⟩
+    imod dataCloseRm (compWalLife γwf g.γbn g.γpn g.γwt) dc cl g γt d x jm cm J J0 i0 h 0 a γw γk γhw γnm γds γtw w k
+      hx hk hnp hnone $$ Hpm Hds Hws Hnc Ha Hv Hx H0 Hw with ⟨Hnc, Ha, Hv, Hx, Hw, #Hshot⟩
     rw [noRm_eq hpn]
     ihave HR := Hback $$ %h %hdb HpJ Hperm Hn
     imodintro
@@ -1505,6 +1522,8 @@ theorem dataRemoveF_holds [go.BasicIntoValInj] (S : BtFData GF) (T : BtFWal GF)
     · ipureintro; exact he
     isplitl [HwBack Hw]
     · iapply HwBack; iexact Hw
+    isplitr
+    · iexact Hshot
     iapply btfFx_close R dc cl g γt d jd J0 i0 (x.1, x.2.1, x.2.2.1, (∅ : backend.Data)) hpn hxj.2
     isplitr
     · iexact Hds
@@ -1522,7 +1541,7 @@ theorem dataRemoveF_holds [go.BasicIntoValInj] (S : BtFData GF) (T : BtFWal GF)
     · iexact Hx
     · iexact HR
   · -- `db` names the file `i`: the lent unlink, then the close at the sync's bound
-    ihave Hau := dataRmAU dc cl g γt d x jm cm J J0 i0 h i a γwf γw γk γhw γnm γtw w k hx hpn hk hnp
+    ihave Hau := dataRmAU dc cl g γt d x jm cm J J0 i0 h i a γwf γw γk γhw γnm γds γtw w k hx hpn hk hnp
       $$ Hds Hws Ha Hv Hx Hw
     wp_apply (hS _ hmem (Qp.half_add_half 1) hfit) $$ [HpJ Hperm Hn Hau]
       as %err ⟨Hz', HpJ, Hperm, %herr, Hpost⟩
@@ -1544,8 +1563,8 @@ theorem dataRemoveF_holds [go.BasicIntoValInj] (S : BtFData GF) (T : BtFWal GF)
     iintro Hnc
     imod dataCloseRm (compWalLife γwf g.γbn g.γpn g.γwt) dc cl g γt (rmWin d)
       (x.1, x.2.1, (some (jm, cm, some (J, rmOutHo J i h (some (y, s)))) : DataSub), x.2.2.2) jm cm J J0 i0
-      (rmOutHo J i h (some (y, s))) n a γw γk γhw γnm γtw w k rfl hk hnp (rmOutHo_gone J i h y s n hy)
-      $$ Hpm Hds Hws Hnc Ha Hv Hx Hn' Hw with ⟨Hnc, Ha, Hv, Hx, Hw⟩
+      (rmOutHo J i h (some (y, s))) n a γw γk γhw γnm γds γtw w k rfl hk hnp (rmOutHo_gone J i h y s n hy)
+      $$ Hpm Hds Hws Hnc Ha Hv Hx Hn' Hw with ⟨Hnc, Ha, Hv, Hx, Hw, #Hshot⟩
     rw [rmClose_eq hpn]
     ihave HR := Hback $$ %(rmOutHo J i h (some (y, s))) %hcur HpJ Hperm Hn
     imodintro
@@ -1557,6 +1576,8 @@ theorem dataRemoveF_holds [go.BasicIntoValInj] (S : BtFData GF) (T : BtFWal GF)
     · ipureintro; exact he
     isplitl [HwBack Hw]
     · iapply HwBack; iexact Hw
+    isplitr
+    · iexact Hshot
     iapply btfFx_close R dc cl g γt d jd J0 i0
       (x.1, x.2.1, (some (jm, cm, some (J, rmOutHo J i h (some (y, s)))) : DataSub), (∅ : backend.Data)) hpn hxj.2
     isplitr
@@ -1581,7 +1602,7 @@ open Fs in
 premise `bootFirstS_holds'` already takes (`hnf`, `etcdFsNoErr`), as its `hfe` is derived: no new premise up the chain. -/
 theorem dataRemoveF_holds_nf [go.BasicIntoValInj] (S : BtFData GF) (T : BtFWal GF)
     (R0 : DataN → Ino × DirCl × DataSub × backend.Data → DataAbs → IProp GF) (R : DataN → DataAbs → IProp GF)
-    (hPm : ∀ X C dc g, S.Pm X C dc g = memberInvX X C dc g)
+    (hPm : ∀ X C dc g γnm γhw γds, S.Pm X C dc g γnm γhw γds = memberInvX X C dc g γnm γhw γds)
     (hFx0 : ∀ cfg dc cl g γt d, S.Fx0 cfg dc cl g γt d = btfFx0 R0 dc cl g γt d)
     (hFx : ∀ cfg dc cl g γt d, S.Fx cfg dc cl g γt d = btfFx R dc cl g γt d)
     (hRm : btfRmRows.law R0 R) (hL : walUnsavedLensF.law T)
@@ -1600,7 +1621,7 @@ theorem bootFirstS_holds_btf [go.BasicIntoValInj] (S : BtFData GF) (T : BtFWal G
     (R0 : DataN → Ino × DirCl × DataSub × backend.Data → DataAbs → IProp GF) (R : DataN → DataAbs → IProp GF)
     (hC : ∀ [MemStorReg GF], bootFirstG.callees (GF := GF) (hG := hG))
     (hS : BtFData.ok (GF := GF) S)
-    (hPm : ∀ X C dc g, S.Pm X C dc g = memberInvX X C dc g)
+    (hPm : ∀ X C dc g γnm γhw γds, S.Pm X C dc g γnm γhw γds = memberInvX X C dc g γnm γhw γds)
     (hFx0 : ∀ cfg dc cl g γt d, S.Fx0 cfg dc cl g γt d = btfFx0 R0 dc cl g γt d)
     (hFx : ∀ cfg dc cl g γt d, S.Fx cfg dc cl g γt d = btfFx R dc cl g γt d)
     (hRmRows : btfRmRows.law R0 R) (hL : walUnsavedLensF.law T)

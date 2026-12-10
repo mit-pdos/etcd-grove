@@ -164,12 +164,13 @@ mints the store's named mark (`walBootF`), the tie `hNoWal` reads; otherwise the
 theorem compWalStore_first (C : CoupleCtx) (b : DbFresh) (a : WalA GF) (γwf γwt : GName) (E : CoPset) (w : WalAbs)
     (k : WalFresh) (hk : w.fresh? = some k) (hnp : ∀ md, k ≠ .pending md) :
     walRepCF C b a w ∗ WalFs.walCrashTok (W := a.W) ∗ Perennial.EtcdGrove.Robust.walFresh γwf (1 : Qp).half k ⊢ |={E}=>
-      ∃ (γbn γpn γtw γw γk γhw γnm : GName),
+      ∃ (γbn γpn γtw γw γk γhw γnm γds : GName),
         walStore (L := hG.goose_localGS) walStoreN γw
-          (fun w => iprop(walRepR a γk γhw γnm w ∗ compWalLife γwf γbn γpn γwt w)) (token (GF := GF) γtw) ∗
+          (fun w => iprop(walRepR a γk γhw γnm γds w ∗ compWalLife γwf γbn γpn γwt w)) (token (GF := GF) γtw) ∗
         token (GF := GF) γtw ∗ Perennial.EtcdGrove.Robust.walRWF γw γk γhw w none ∗
         (⌜(∃ md, w = .made md [] 0) → phaseOk C .none b⌝ ∨
-          ∃ i : Nat, Perennial.EtcdGrove.Robust.walNamedMark γnm i) := by
+          ∃ i : Nat, Perennial.EtcdGrove.Robust.walNamedMark γnm i) ∗
+        Perennial.EtcdGrove.Robust.walRmNot γds := by
   iintro ⟨Hc, Htk, Hf⟩
   ihave Hc := walRepCF_boot C b a w $$ Hc
   imod walUnbornG_alloc (GF := GF) with ⟨%γbn, Hbn⟩
@@ -177,7 +178,7 @@ theorem compWalStore_first (C : CoupleCtx) (b : DbFresh) (a : WalA GF) (γwf γw
   imod token_alloc (GF := GF) with ⟨%γtw, Htw⟩
   imod walBootF a (compWalLife γwf γbn γpn γwt) (token (GF := GF) γtw) E w k hk
     ((∃ md, w = .made md [] 0) → phaseOk C .none b) $$ [Hc Htk Hf Hbn Hpn]
-    with ⟨%γw, %γk, %γhw, %γnm, Hs, Hrw, Htie⟩
+    with ⟨%γw, %γk, %γhw, %γnm, %γds, Hs, Hrw, Htie, Hrn⟩
   · iframe Hc Htk
     unfold compWalLife
     ileft
@@ -187,8 +188,8 @@ theorem compWalStore_first (C : CoupleCtx) (b : DbFresh) (a : WalA GF) (γwf γw
     iframe Hf Hbn
     iapply compPendK_noPend γpn γwt k hnp $$ Hpn
   imodintro
-  iexists γbn, γpn, γtw, γw, γk, γhw, γnm
-  iframe Hs Htw Hrw Htie
+  iexists γbn, γpn, γtw, γw, γk, γhw, γnm, γds
+  iframe Hs Htw Hrw Htie Hrn
 
 end wal
 
@@ -198,22 +199,25 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 
 /-- **boot's `.fresh` arm, the member invariant** (H7-first): the member's two lifecycle halves at a `phaseOk` phase
-not pending and the not-born protocol state allocate `memberInvR` at its not-born arm, with its crash token. -/
-theorem compMemberInv_first (X : CompExports GF) (C : Perennial.EtcdGrove.Robust.CoupleCtx) (γw γd : GName) (E : CoPset) (k : WalFresh)
-    (b : DbFresh) (hph : phaseOk C k b) (hnp : ∀ md, k ≠ .pending md) :
-    X.walFresh γw (1 : Qp).half k ∗ X.dataFresh γd (1 : Qp).half b ∗ X.unborn ⊢ |={E}=>
-      ∃ γt : GName, memberInvR X C γw γd γt ∗ token (GF := GF) γt := by
-  iintro ⟨Hw, Hd, Hu⟩
+not pending and the not-born protocol state allocate `memberInvR` at its not-born arm, with its crash token. (F12 T6,
+F2) With the generation's backend-removed flag unshot (`walBootF`'s `walRmNot`) and the unsaved WAL's tie at it
+(`compTie_first` builds it from `compWalStore_first`'s). -/
+theorem compMemberInv_first (X : CompExports GF) (C : Perennial.EtcdGrove.Robust.CoupleCtx) (γw γd γnm γhw γds : GName)
+    (E : CoPset) (k : WalFresh) (b : DbFresh) (hph : phaseOk C k b) (hnp : ∀ md, k ≠ .pending md) :
+    X.walFresh γw (1 : Qp).half k ∗ X.dataFresh γd (1 : Qp).half b ∗ X.unborn ∗ X.walRmSt γds false ∗
+      unsavedTie X C γnm γhw false k b ⊢ |={E}=>
+      ∃ γt : GName, memberInvR X C γw γd γt γnm γhw γds ∗ token (GF := GF) γt := by
+  iintro ⟨Hw, Hd, Hu, Hrs, Hti⟩
   imod token_alloc (GF := GF) with ⟨%γt, Ht⟩
   unfold memberInvR
   imod inv_alloc memberN E iprop(
-    (∃ (k : WalFresh) (b : DbFresh), X.walFresh γw (1 : Qp).half k ∗ X.dataFresh γd (1 : Qp).half b ∗
-        ⌜phaseOk C k b⌝ ∗ pendingCerts X γw γd k ∗ X.unborn) ∨
+    (∃ (k : WalFresh) (b : DbFresh) (s : Bool), X.walFresh γw (1 : Qp).half k ∗ X.dataFresh γd (1 : Qp).half b ∗
+        ⌜phaseOk C k b⌝ ∗ X.walRmSt γds s ∗ unsavedTie X C γnm γhw s k b ∗ pendingCerts X γw γd k ∗ X.unborn) ∨
     (∃ md, X.walSaved γw md ∗ X.dataBorn γd) ∨
-    (crashed ∗ token (GF := GF) γt)) $$ [Hw Hd Hu] with Hinv
+    (crashed ∗ token (GF := GF) γt)) $$ [Hw Hd Hu Hrs Hti] with Hinv
   · inext; ileft
-    iexists k, b
-    iframe Hw Hd Hu
+    iexists k, b, false
+    iframe Hw Hd Hu Hrs Hti
     isplitr; · ipureintro; exact hph
     cases k with
     | pending md => exact absurd rfl (hnp md)
@@ -221,6 +225,26 @@ theorem compMemberInv_first (X : CompExports GF) (C : Perennial.EtcdGrove.Robust
   imodintro
   iexists γt
   iframe Hinv Ht
+
+/-- (F12 T6, F2) **The unsaved WAL's tie at the boot** (`compMemberInv_first`'s premise, the flag unshot), from
+`compWalStore_first`'s: the backend at a phase `.none` admits, or the store's named mark minted at this boot. -/
+theorem compTie_first (C : MemberCl) (id : w64) (c : DataN) (g : Perennial.EtcdGrove.Robust.DataG)
+    (Cc : Perennial.EtcdGrove.Robust.CoupleCtx) (γnm γhw : GName) (w : WalAbs) (k : WalFresh) (b : DbFresh)
+    (hk0 : ∀ md, k = .unsaved md → w = .made md [] 0) :
+    (⌜(∃ md, w = .made md [] 0) → phaseOk Cc .none b⌝ ∨
+        iprop(∃ i : Nat, Perennial.EtcdGrove.Robust.walNamedMark (GF := GF) γnm i)) ⊢
+      unsavedTie (compX C id c g) Cc γnm γhw false k b := by
+  iintro Ht
+  cases k with
+  | unsaved md =>
+    simp only [unsavedTie, compX]
+    icases Ht with (%h | ⟨%i, #Hm⟩)
+    · iright; iright; ipureintro; exact h ⟨md, hk0 md rfl⟩
+    · ileft
+      isplitr
+      · iexists i; iexact Hm
+      · ipureintro; rfl
+  | _ => iclear Ht; simp only [unsavedTie]; iempintro
 
 end minv
 

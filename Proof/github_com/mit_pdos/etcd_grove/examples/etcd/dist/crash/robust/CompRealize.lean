@@ -84,7 +84,9 @@ structure CompRN (GF : BundledGFunctors) where
   γw : GName
   γk : GName
   γhw : GName
+  /-- (F12 T6) the store's named mark (`walBootF`) and the backend-removed flag (`walRmNot`/`walRmShot`) -/
   γnm : GName
+  γds : GName
   o : Perennial.EtcdGrove.Robust.WalRPh
   g : DataG
   γs : GName
@@ -205,7 +207,8 @@ name), and raft's initial durable state for a member not born with its (empty) s
 crash of a member not born gives `slotProtoF`'s map back from here): at rest the map's authority, whole and empty; while
 the generation `g`'s snapshot directory holds it (from its `Mkdir` on, the directory's invariant), the receipt of the
 directory's pin (`dataPin g.γps γk`, persistent), with which the body's crash gives the authority back
-(`dataUnbornOut`, (a′) H7-d11 2026-12-09). -/
+(`dataUnbornOut`, (a′) H7-d11 2026-12-09). (F12 T6, F2) The unsaved WAL's tie's vocabulary: the store's named mark
+minted at the boot, the handle's one-shot shot (`Create` ended), the backend-removed flag. -/
 def compX (C : MemberCl) (id : w64) (c : DataN) (g : Perennial.EtcdGrove.Robust.DataG) : CompExports GF where
   walFresh γ q k := Perennial.EtcdGrove.Robust.walFresh γ q k
   walSaved γ md := walSaved γ md
@@ -215,6 +218,9 @@ def compX (C : MemberCl) (id : w64) (c : DataN) (g : Perennial.EtcdGrove.Robust.
   unborn := iprop(raftState C.γ.cl id RaftState.init ∗
     ∃ γd : GName, ⌜C.γ.snapLoc id = some γd⌝ ∗
       (ghostMapAuth γd 1 (∅ : GMap w64 Unit) ∨ ∃ γk : GName, Perennial.EtcdGrove.Robust.dataPin g.γps γk))
+  walBootNamed γ := iprop(∃ i : Nat, Perennial.EtcdGrove.Robust.walNamedMark γ i)
+  walCreated γ := iprop(∃ h : WalH GF, Perennial.EtcdGrove.Robust.walHdlS γ h)
+  walRmSt γ s := Perennial.EtcdGrove.Robust.walRmB γ s
 
 /-- (item (5), H7-d11 2026-12-09; SCAFFOLD's witness table) **One authority on the member's snapshot map**: the
 not-born arm's resource `compX.unborn` and the data body's images before `member/snap` is made (`dataSnapsB … false`)
@@ -629,9 +635,9 @@ def compKeep (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
     ∃ (N : CompN) (n : CompRN GF) (γt γtw γtm : GName),
       ⌜N.c.dd = cfg.DataDir' ∧ P.walA L n.a ∧ N.c.R = n.a.R ∧ compGeo N.c n.a ∧ n.g.γbn = n.γbn ∧ n.g.γpn = n.γpn⌝ ∗
       isDataStore N.c P.cl n.g γt ∗ token (GF := GF) γt ∗
-      walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(walRepR n.a n.γk n.γhw n.γnm w ∗ compWalLife N.γwf n.γbn n.γpn n.g.γwt w))
+      walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(walRepR n.a n.γk n.γhw n.γnm n.γds w ∗ compWalLife N.γwf n.γbn n.γpn n.g.γwt w))
         (token (GF := GF) γtw) ∗ Perennial.EtcdGrove.Robust.walAreaInv n.a ∗ compIdsK C id N.c.γd n.γbn L ∗ token (GF := GF) γtw ∗
-      memberInvR (compX C id N.c n.g) P.cl.C N.γwf N.c.γf γtm ∗ token (GF := GF) γtm ∗
+      memberInvR (compX C id N.c n.g) P.cl.C N.γwf N.c.γf γtm n.γnm n.γhw n.γds ∗ token (GF := GF) γtm ∗
       P.srvK L N n.γs ∗ token (GF := GF) n.γs)
 
 /-- **The boot program's side** (`slotCode`'s shape at the component handles): the two stores, the data directory's
@@ -644,7 +650,7 @@ def compCode (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
     ⌜N.c.dd = cfg.DataDir' ∧ slotDirOf C.ctxs ds dsd ∧ memberNmOk C.γk ρ ∧ srvModeOk dsd ρ.rd.kv ∧
       ρ.rd.raft = ⟨{ C.γ with reg := r }, [], W64 0⟩ ∧ ρ.rd.kv.au = false⌝ ∗
     isDataStore N.c P.cl n.g γt ∗
-    walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(walRepR n.a n.γk n.γhw n.γnm w ∗ compWalLife N.γwf n.γbn n.γpn n.g.γwt w))
+    walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(walRepR n.a n.γk n.γhw n.γnm n.γds w ∗ compWalLife N.γwf n.γbn n.γpn n.g.γwt w))
       (token (GF := GF) γtw) ∗ Perennial.EtcdGrove.Robust.walAreaInv n.a ∗
     P.dirC L N n ρ dsd ∗
     srvRaftLogInv ρ.rd.raft ∗ srvReqIds ρ E₀ id ∗ MemberDir.kvMember ρ E₀)

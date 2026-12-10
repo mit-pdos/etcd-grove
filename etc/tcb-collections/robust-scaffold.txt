@@ -6,7 +6,11 @@
 # Undischarged laws, tracked like the `sorry`s they replaced (coordinator-E #84 7577997767): `newServerF.law`
 # (was `I_comp_newServer_fresh`'s `sorry`) and `newServerR.law`, hypotheses of `I_comp_laws` until M5
 # instantiates `P := compPK` (`newServerF_of_specCaseComp`/`newServerR_of_specCaseComp`, RestartGlue). They
-# must never reach a top-level statement as a premise. (`I_comp_first` is proved.) See
+# must never reach a top-level statement as a premise. Also (F12 T6, coordinator-E #84 7579284874):
+# `compCrashPreRaft.law` (was `I_comp_crash`'s `hB2` `sorry`: a born member's crash before `newRaftNode`), a
+# hypothesis of `I_comp_laws`, with its (2a) case (a member born in this run is not at slot arm (ii)) deferred
+# to M5's comp slot; Go witness in SCAFFOLD.md's open obligations. Same rule: never a top-level premise.
+# (`I_comp_first` is proved.) See
 # Proof/go_etcd_io/etcd/server/v3/etcdserver/robust/SCAFFOLD.md. The roots are restated in the scaffold's
 # Results.lean so that the `sorry`s are named here, not hidden.
 #

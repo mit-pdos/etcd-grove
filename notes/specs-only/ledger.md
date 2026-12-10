@@ -29979,3 +29979,26 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   (`tcbjson` of robust-scaffold/robust-bootfresh): no axiom's deep fingerprint reaches `confRowW`.
 - **Decision:** approved as posted, coordinator-E, #84 7579148389 (option (a): with (A)'s restart below `bootLen`, same
   batch).
+### 2026-12-10 #84 F12 T6 (zeldovich-proving-2): the unsaved WAL's tie, and `compCrashPreRaft.law`
+- **Spec:** `memberInvR`'s not-born arm (`dist/crash/robust/MemberInv.lean`), `compCrash_unbornF`'s `hUns`
+  (CompCrashUnborn), `I_comp_crash`'s parked haves `hUnsNamed`/`hB2` (CompLaws); the approved T6 (a)/(b) text
+  (`walNamedX` + `hUnsKB`, #84 7578369718).
+- **Defect:** a persistent `walNamedX` goes stale when one generation `Discard`s the named WAL and `Create`s a new
+  one (g1: `Create` completes, the backend commits, crash before the first `Save`; g2: `removeBackendDurably`,
+  `Discard`, `CreateMetaBucket`, `Create`'s rename, crash before `Fsync(pdir)`): the store's rename pin gives
+  `compRowU`'s `blank = false`, so `k' = .none` is possible while `walNamedX` holds; `hUnsKB` would have parked a
+  false obligation. F1 (only `Create` ended) cannot allocate the invariant at g2's boot; F3 (`KBnone`) fails since
+  `CompP.cl` spans generations (`KBpre` makes `KBnone` false at g2's boot).
+- **Evidence (Go, fork 9472867):** `bootstrap.go:93` (`removeBackendDurably`) precedes `:96` (`wal.Discard`), which
+  precedes the new `wal.Create` (its rename `wal.go:227`, the parent fsync `:269`).
+- **Change (F2):** a per-generation backend-removed flag (`walRmNot` whole in the member arm, `walRmShot` persistent,
+  `WalRestart.lean`), shot by `dataCloseRm` (the removal's commit), returned by `dataRemoveF.law`, required by
+  `walDiscardF.law`/`walDiscDirtyF.law` and kept by the store's pins (`walNmC`'s `[]` case: `(⌜b = false ∨ ic.2 = 1⌝ ∗
+  walRmShot) ∨ walNoNamedG`); `CompExports` gains `walBootNamed`/`walCreated`/`walRmSt`, `memberInvR` the flag and
+  `unsavedTie` (`(walBootNamed ∗ ⌜s = false⌝) ∨ walCreated ∨ ⌜phaseOk C .none b⌝` at `.unsaved`); `hUns` becomes the
+  tie (`walFreshK_row_named`, `compUnbornRowN_crash`, `walFreshK_hdlS`), and `hUnsNamed`'s `sorry` goes. (c): arm
+  (ii) of `compSrvCrash.law`/`compSrvBorn.law` gains `∃ σ0, ⌜walRead n.o.Hs = some σ0⌝ ∗ wal.crashImageR C.γ.cl S σ0`,
+  and `hB2`'s `sorry` becomes the named law `compCrashPreRaft.law` (f12-draft §2's text, with the key), a hypothesis
+  of `I_comp_crash`/`I_comp_laws`; (2a) deferred to M5, tracked in SCAFFOLD.md and the robust-scaffold collection.
+  No axiom; theorem A's statement does not move.
+- **Decision:** approved, coordinator-E, #84 7579284874 (F2 as written; (c) lands with the law; (2a) tracked).

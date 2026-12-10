@@ -132,9 +132,9 @@ theorem compCrash_walLentCode (h : WalH GF) (W' : WalFs.WalGS GF) (md : WalMeta)
 /-- **The WAL store's open arm at a born state** (the run's handle `h` shot, arms (i)/(ii)): the history lent to raft
 (`walLentAt`), or the files held by the store (`walFilesK`, the closed form under an open handle), which raft's
 durability invariant refutes at the crash (`compCrash_filesK_dur`). -/
-theorem compCrash_walBornArm (a : WalA GF) (γk γhw γnm : GName) (h : WalH GF) (ha : h.toWalA = a) (md : WalMeta)
+theorem compCrash_walBornArm (a : WalA GF) (γk γhw γnm γds : GName) (h : WalH GF) (ha : h.toWalA = a) (md : WalMeta)
     (c : StorContents) (H : List StorContents) (m : Nat) :
-    Perennial.EtcdGrove.Robust.walHdlS γhw h ∗ walRepR a γk γhw γnm (.made md (c :: H) m) ⊢
+    Perennial.EtcdGrove.Robust.walHdlS γhw h ∗ walRepR a γk γhw γnm γds (.made md (c :: H) m) ⊢
       Perennial.EtcdGrove.Robust.walLentAt h md m ∨
       (∃ (i : Nat) (σ : StorContents) (id cid : w64) (Hs : WalHist),
         walFilesK h.toWalA id cid i σ Hs false) := by
@@ -148,7 +148,7 @@ theorem compCrash_walBornArm (a : WalA GF) (γk γhw γnm : GName) (h : WalH GF)
     · iexact Hs
   rotate_left
   · iexfalso
-    iapply Perennial.EtcdGrove.Robust.walFreshK_shot a γk γhw γnm _ h
+    iapply Perennial.EtcdGrove.Robust.walFreshK_shot a γk γhw γnm γds _ h
     isplitr
     · iexact Hs
     · iexact Hf
@@ -338,7 +338,7 @@ theorem compCrash_born (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Se
       Fs.osInv (L := atCtx L') -∗
       Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) [] false V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := atCtx L)) (gooseIdIssueGS (L := atCtx L')) -∗ £ 4 -∗
-      walRepR (hG := ⟨G, atCtx L⟩) n.a n.γk n.γhw n.γnm w -∗ walSaved (GF := GF) N.γwf md -∗
+      walRepR (hG := ⟨G, atCtx L⟩) n.a n.γk n.γhw n.γnm n.γds w -∗ walSaved (GF := GF) N.γwf md -∗
       dataBorn (GF := GF) N.c.γf -∗ Perennial.EtcdGrove.Robust.walAreaInv (hG := ⟨G, atCtx L⟩) n.a -∗
       Perennial.EtcdGrove.Robust.dataBodyAt (hG := ⟨G, atCtx L⟩) N.c P.cl n.g d ph -∗
       Perennial.EtcdGrove.Robust.dataH (hG := ⟨G, atCtx L⟩) N.c P.cl n.g -∗
@@ -404,7 +404,7 @@ theorem compCrash_born (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Se
   icases Hai' with ⟨-, -, #Hdd⟩
   icases WalFs.dirDurable_crash_keep (W := h.W) (W' := W') h.r $$ Hcw Hdd with ⟨Hcw, #Hdd'⟩
   -- the WAL store's born open arm
-  icases compCrash_walBornArm n.a n.γk n.γhw n.γnm h ha wm c0 H0 (m0 + 1) $$ [Hhs Hwr] with (Hl | ⟨%i, %σ0, %id0, %cid, %Hs0, Hfk⟩)
+  icases compCrash_walBornArm n.a n.γk n.γhw n.γnm n.γds h ha wm c0 H0 (m0 + 1) $$ [Hhs Hwr] with (Hl | ⟨%i, %σ0, %id0, %cid, %Hs0, Hfk⟩)
   · isplitr; · iexact Hhs
     iexact Hwr
   rotate_left
