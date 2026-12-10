@@ -388,6 +388,14 @@ def walOkFrom (m : Nat) (Hs : WalHist) : Prop :=
   ∀ j, m ≤ j → j ≤ Hs.length → (walRead (Hs.take j)).isSome ∧ walCommitLe (Hs.take j) ∧
     walCommitMono (Hs.take j) ∧ walIdxLe (2 ^ 61 - 1) (Hs.take j)
 
+/-- (#92 d4 M′, thm-A review finding 8, 2026-12-10, ledger "#92 d4 M′: `hB2`'s read-stability") **The prefixes from the
+synced mark `m` on read `σ`**: what a crash keeping a prefix `m ≤ j ≤ |Hs|` reads is the store's read `σ` (`walOkFrom`
+says each such prefix reads, not what). Between `Open` and `newRaftNode` the WAL's only write is `RecordSnapshotDrop`
+(`bootstrap.go:854`, a drop record: the read unchanged, `walRead_restartHist`), so it holds there at `σ = walRead o.Hs`
+(`walReadFrom_restart`); at `Create`, from `0` at the empty history (`walReadFrom_nil`). -/
+def walReadFrom (m : Nat) (Hs : WalHist) (σ : Option StorContents) : Prop :=
+  ∀ j, m ≤ j → j ≤ Hs.length → walRead (Hs.take j) = σ
+
 end okFrom
 
 section rep

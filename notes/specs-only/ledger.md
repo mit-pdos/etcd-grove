@@ -30149,3 +30149,25 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   become satisfiable (S0's gate checks one `P` meets them all, X/S0Witness.lean).
 - **Decision:** approved, coordinator-E #84 7581368028 (with 12, R3, R9's slot side and finding 1's lazy tie, which
   follow in this batch).
+
+### 2026-12-10 #92 d4 M′: `hB2`'s read-stability (thm-A review finding 8, confirmed by proving-2's verdicts)
+
+- **Spec:** robust-scaffold's slot, `compSrvCrash.law`'s arm (ii)-open (and its copies: `CompLaws.lean` `compSrvCrash.law`,
+  the born variant, `walCreatedF` in `WalCreateOps.lean`), consumed by `I_comp_crash`'s `hB2` (`CompLaws.lean`, the crash
+  image rows at a kept prefix `j ≥ m0`). Not a `Spec/` text, not in the trust base.
+- **Defect:** arm (ii)-open carries `⌜walOkFrom m0 Hs⌝`: each prefix from `m0` on reads, not what it reads. `hB2` needs
+  `StorageHoldsHF S (walRead (Hs.take j))` from the slot's `∀ σ0, walRead n.o.Hs = some σ0 → StorageHoldsHF S σ0`: unprovable
+  as stated.
+- **Evidence:** a proof gap, not an etcd bug. Go (fork `94728676f`, `server/etcdserver/bootstrap.go`): between `wal.Open`/
+  `ReadAll` and `newRaftNode` the WAL's writes are `Repair` (:845, truncates an unreadable tail: the read unchanged) and
+  `RecordSnapshotDrop` (:854, `wal.go:973-988`, appends a drop record: the read unchanged, `walRead_restartHist`), except
+  `catchUpWithBackend`'s `Save`/`SaveSnapshot` (:759-819, finding 1, proving-2's: the tie moves there instead).
+- **Change (proposed to the slot's owner; the slot is under E's S0 gate):** arm (ii)-open gets
+  `⌜walReadFrom m0 Hs (walRead n.o.Hs)⌝` (`WalStore.lean`: `∀ j, m0 ≤ j → j ≤ Hs.length → walRead (Hs.take j) = σ`), beside
+  `walOkFrom m0 Hs`. Established at `Create` by `walReadFrom_nil` (`m0 = 0`, `Hs = []`, `n.o.Hs = []`) and at the restart's open
+  by `walReadFrom_restart o.Hs dr` (`m0 = |o.Hs|`, the opened history `if dr then walRestartHist o.Hs else o.Hs`). Consumed by
+  `hB2`: at the crash's kept prefix `j ≥ m0`, `walRead (Hs.take j) = walRead n.o.Hs`, so `hS0` gives the image's `StorageHoldsHF`.
+  The component lemmas (`walReadFrom`, `walReadFrom_nil`, `walReadFrom_restart`) are in M′'s branch now; the slot edit waits
+  for proving-2's reshape.
+- **TCB:** none (robust-scaffold defs, below `I_comp`'s sorry-bearing laws). No axiom, no law, no premise added.
+- **Decision:** routed to M′ by proving-2's verdicts on findings 4-11 (#92); the slot text to proving-2's reshape, cc E.
