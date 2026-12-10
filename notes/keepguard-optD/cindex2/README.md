@@ -14,3 +14,11 @@ Go tests kept as text (they use the fork's internal packages, so they run inside
   (the WAL lacks `ci`, B1, or holds another term there, B2) is reached from a real raft v3.7.0 `RawNode` Ready at every
   crash point of bootstrap's own writes, and handled correctly. The Go witness for the `ahead` restart case's
   satisfiability (#92 7581794199, `/shared/tmp/etcd-grove-d4/caseb/VERDICT.md`). PASS at `94728676f` (2026-12-10).
+
+## Lesson: reach checks walk what the implementation touches (coordinator-E, #84 7587625146)
+
+GAP-B's (a1) (a persistent result in `backend.Snapshot`'s observation) was approved on a reach check of the two spec
+names only (`backend.backend.Snapshot.spec`, `mvcc.api.mvccImage_snapshot.law`: no axiom). Its implementation had to
+change the backend's commit invariant (`obsWand`, `regTok`, `regEntry`, inside `isBackend`), which 28 axioms reach (per-group walk by
+declaration name). It was dropped for (a2). Before proposing a change as internal, walk every definition the
+implementation will touch (the invariants a spec's proof stores its parameters in), not just the spec names.
