@@ -231,28 +231,29 @@ theorem walHistH_ownAU (h : WalH GF) (Hc : WalHist) (sized : Bool) (op : WalOp) 
 /-- (4(b) steps 5-6, A3, run 7) **One of catch-up's records, with the caller's hook** (R6-2's form): from code's
 history `Hc` and the caller's state `Qa Hc`, the record `op`'s update over the history, whose commit fires the hook
 (one later credit, the raft term's certificate) and leaves the history and `Qa` at `Hc ++ [op]` (the commit's history
-named: `walHistH_saveAU`'s `COMM Q (walSrvHist d.H)` then says `walSrvHist d.H = Hc`). -/
+named: `walHistH_saveAU`'s `COMM Q (walSrvHist d.H)` then says `walSrvHist d.H = Hc`). (run 12) The frame `R`
+(the store instance's other resources) is carried into the commit. -/
 theorem catchUp_recordAU (h : WalH GF) (cl : Cluster) (σ : StorContents) (i t : w64) (D : backend.Data)
     (Qa : WalHist → IProp GF) (Hc : WalHist) (op : WalOp) (σ0 : StorContents) (rt : w64) (cs : ConfStateM)
-    (al : Bool)
+    (al : Bool) (R : IProp GF)
     (hpre : σ.commit < uint.nat i ∧ rt ≠ W64 0 ∧ v3ConfStateIs D cs ∧
       (op = WalOpG.snap (catchUpMeta cs i t) al ∨ op = WalOpG.save (catchUpHS σ.hs i t rt) []) ∧
       walRead (Hc ++ [op]) = some σ0) :
-    walHistH h Hc true ∗ Qa Hc ∗ catchUpHook cl σ i t D Qa ∗ □ srvRtCert cl i rt ∗ £ 1 ⊢
+    walHistH h Hc true ∗ Qa Hc ∗ catchUpHook cl σ i t D Qa ∗ □ srvRtCert cl i rt ∗ £ 1 ∗ R ⊢
       AU <{ ∃∃ Hs : WalHist, walHistH h Hs true }> @ WalFs.walAuMask, ∅
         <{ walHistH h (Hs ++ [op]) true,
-          COMM (fun H => iprop(⌜H = Hc⌝ ∗ walHistH h (H ++ [op]) true ∗ Qa (H ++ [op]))) Hs }> := by
-  iintro ⟨Hh, HQ, #Hk, #Hrc, Hlc⟩
-  iapply walHistH_ownAU h Hc true op iprop(Qa Hc ∗ £ 1)
-    (fun H => iprop(⌜H = Hc⌝ ∗ walHistH h (H ++ [op]) true ∗ Qa (H ++ [op])))
-  iframe Hh HQ Hlc
-  iintro ⟨HQ, Hlc⟩ Hh
+          COMM (fun H => iprop(⌜H = Hc⌝ ∗ walHistH h (H ++ [op]) true ∗ Qa (H ++ [op]) ∗ R)) Hs }> := by
+  iintro ⟨Hh, HQ, #Hk, #Hrc, Hlc, HR⟩
+  iapply walHistH_ownAU h Hc true op iprop(Qa Hc ∗ £ 1 ∗ R)
+    (fun H => iprop(⌜H = Hc⌝ ∗ walHistH h (H ++ [op]) true ∗ Qa (H ++ [op]) ∗ R))
+  iframe Hh HQ Hlc HR
+  iintro ⟨HQ, Hlc, HR⟩ Hh
   iunfold catchUpHook at Hk
   ihave Hu := Hk $$ %Hc %op %σ0 %rt %cs %al %hpre Hrc Hlc HQ
   ihave Hu2 := fupd_mask_mono (E2 := WalFs.walAuMask) Std.LawfulSet.diff_subset_left $$ Hu
   imod Hu2 with HQ
   imodintro
-  iframe Hh HQ
+  iframe Hh HQ HR
   ipureintro; rfl
 
 /-- (4(b) steps 5-6, A3, run 7) **Catch-up's `Save(st, nil)` update, in `catchUpKit`'s form** (case (A)'s, and case
@@ -260,23 +261,23 @@ theorem catchUp_recordAU (h : WalH GF) (cl : Cluster) (σ : StorContents) (i t :
 area `a` of the handle `h`, the share's names `h.γ`. Its commit names the history the record was appended to. -/
 theorem catchUp_saveKitAU (h : WalH GF) (a : WalA GF) (ha : h.toWalA = a) (cl : Cluster) (σ : StorContents)
     (i t : w64) (D : backend.Data) (Qa : WalHist → IProp GF) (Hc : WalHist) (σ0 : StorContents) (rt : w64)
-    (cs : ConfStateM)
+    (cs : ConfStateM) (R : IProp GF)
     (hpre : σ.commit < uint.nat i ∧ rt ≠ W64 0 ∧ v3ConfStateIs D cs ∧
       walRead (Hc ++ [WalOpG.save (catchUpHS σ.hs i t rt) []]) = some σ0) :
-    walHistH h Hc true ∗ Qa Hc ∗ catchUpHook cl σ i t D Qa ∗ □ srvRtCert cl i rt ∗ £ 1 ⊢
+    walHistH h Hc true ∗ Qa Hc ∗ catchUpHook cl σ i t D Qa ∗ □ srvRtCert cl i rt ∗ £ 1 ∗ R ⊢
       (letI := a.W
       iprop(AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI a.dir h.γ.inc d ∗ ⌜d.sized = true⌝ }> @ WalFs.walAuMask, ∅
         <{ WalFs.walDiskAtI a.dir h.γ.inc
             { d with H := d.H ++ [(WalOpG.save (catchUpHS σ.hs i t rt) ([] : List EntryM)).toRaw] },
           COMM (fun H => iprop(⌜H = Hc⌝ ∗ walHistH h (H ++ [WalOpG.save (catchUpHS σ.hs i t rt) []]) true ∗
-            Qa (H ++ [WalOpG.save (catchUpHS σ.hs i t rt) []]))) (walSrvHist d.H) }>)) := by
+            Qa (H ++ [WalOpG.save (catchUpHS σ.hs i t rt) []]) ∗ R)) (walSrvHist d.H) }>)) := by
   subst ha
   iintro H
-  ihave HAU := catchUp_recordAU h cl σ i t D Qa Hc (WalOpG.save (catchUpHS σ.hs i t rt) []) σ0 rt cs false
+  ihave HAU := catchUp_recordAU h cl σ i t D Qa Hc (WalOpG.save (catchUpHS σ.hs i t rt) []) σ0 rt cs false R
     ⟨hpre.1, hpre.2.1, hpre.2.2.1, .inr rfl, hpre.2.2.2⟩ $$ H
   have e := walHistH_saveAU h true (catchUpHS σ.hs i t rt) ([] : List EntryC)
     (fun H => iprop(⌜H = Hc⌝ ∗ walHistH h (H ++ [WalOpG.save (catchUpHS σ.hs i t rt) []]) true ∗
-      Qa (H ++ [WalOpG.save (catchUpHS σ.hs i t rt) []]))) (fun _ hc => absurd hc List.not_mem_nil)
+      Qa (H ++ [WalOpG.save (catchUpHS σ.hs i t rt) []]) ∗ R)) (fun _ hc => absurd hc List.not_mem_nil)
   simp only [List.map_nil] at e
   iapply e
   iexact HAU
@@ -285,24 +286,154 @@ theorem catchUp_saveKitAU (h : WalH GF) (a : WalA GF) (ha : h.toWalA = a) (cl : 
 record): `catchUp_recordAU` at the snapshot record, through `walHistH_saveSnapAU`. -/
 theorem catchUp_snapKitAU (h : WalH GF) (a : WalA GF) (ha : h.toWalA = a) (cl : Cluster) (σ : StorContents)
     (i t : w64) (D : backend.Data) (Qa : WalHist → IProp GF) (Hc : WalHist) (σ0 : StorContents) (rt : w64)
-    (cs : ConfStateM) (al : Bool)
+    (cs : ConfStateM) (al : Bool) (R : IProp GF)
     (hpre : σ.commit < uint.nat i ∧ rt ≠ W64 0 ∧ v3ConfStateIs D cs ∧
       walRead (Hc ++ [WalOpG.snap (catchUpMeta cs i t) al]) = some σ0) :
-    walHistH h Hc true ∗ Qa Hc ∗ catchUpHook cl σ i t D Qa ∗ □ srvRtCert cl i rt ∗ £ 1 ⊢
+    walHistH h Hc true ∗ Qa Hc ∗ catchUpHook cl σ i t D Qa ∗ □ srvRtCert cl i rt ∗ £ 1 ∗ R ⊢
       (letI := a.W
       iprop(AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI a.dir h.γ.inc d ∗ ⌜d.sized = true⌝ }> @ WalFs.walAuMask, ∅
         <{ WalFs.walDiskAtI a.dir h.γ.inc { d with H := d.H ++ [WalOpG.snap (catchUpMeta cs i t) al] },
           COMM (fun H => iprop(⌜H = Hc⌝ ∗ walHistH h (H ++ [WalOpG.snap (catchUpMeta cs i t) al]) true ∗
-            Qa (H ++ [WalOpG.snap (catchUpMeta cs i t) al]))) (walSrvHist d.H) ∗
+            Qa (H ++ [WalOpG.snap (catchUpMeta cs i t) al]) ∗ R)) (walSrvHist d.H) ∗
             monoListLbOwn h.γh (d.H ++ [WalOpG.snap (catchUpMeta cs i t) al]) }>)) := by
   subst ha
   iintro H
-  ihave HAU := catchUp_recordAU h cl σ i t D Qa Hc (WalOpG.snap (catchUpMeta cs i t) al) σ0 rt cs al
+  ihave HAU := catchUp_recordAU h cl σ i t D Qa Hc (WalOpG.snap (catchUpMeta cs i t) al) σ0 rt cs al R
     ⟨hpre.1, hpre.2.1, hpre.2.2.1, .inl rfl, hpre.2.2.2⟩ $$ H
   iapply (walHistH_saveSnapAU h true (catchUpMeta cs i t) al
     (fun H => iprop(⌜H = Hc⌝ ∗ walHistH h (H ++ [WalOpG.snap (catchUpMeta cs i t) al]) true ∗
-      Qa (H ++ [WalOpG.snap (catchUpMeta cs i t) al]))))
+      Qa (H ++ [WalOpG.snap (catchUpMeta cs i t) al]) ∗ R)))
   iexact HAU
+
+/-- (4(b) A3, run 12) **The identity update of code's own history** (`walHistH_ownAU` appending no record): what
+`walHistH_closeAUK` takes, for `Close(.shared)` on catch-up's error (`lensA.hclose`) and in case (B). -/
+theorem walHistH_ownAU0 (h : WalH GF) (Hc : WalHist) (sized : Bool) (P Q : IProp GF) :
+    walHistH h Hc sized ∗ P ∗ (P -∗ walHistH h Hc sized ={WalFs.walAuMask}=∗ Q) ⊢
+      AU <{ ∃∃ (Hs : WalHist) (s : Bool), walHistH h Hs s }> @ WalFs.walAuMask, ∅
+        <{ walHistH h Hs s, COMM Q }> := by
+  refine (BI.and_intro BI.true_intro .rfl).trans (aupd_intro ?_)
+  iintro ⟨-, Hall⟩
+  unfold atomic_acc
+  iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
+  iintro Hclose
+  icases Hall with ⟨Hh, HP, Hw⟩
+  isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+  iexists Hc, sized
+  iframe Hh
+  isplit
+  · iintro Hh
+    imod Hclose
+    imodintro
+    iframe Hh HP Hw
+  · iintro Hh
+    imod Hclose
+    iapply Hw $$ HP Hh
+
+/-- (4(b) A3, run 12; `lensA.hclose`'s store instance, P10-1, coordinator-E #84 7601674536) **What `Close(.shared)`
+takes on catch-up's error**, from the first open's result: `wal.restartOkL_share` gives the handle's whole share and
+purge right, and code's history (`walRestartPostR`'s `walHistH`) the close update (`walHistH_closeAUK` over the
+identity update). The rest is dropped: the restart fails. -/
+theorem catchUpStore_close [inj : go.BasicIntoValInj] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (a : WalA GF) (X : WalAbs → IProp GF) (γw γk γhw γhw2 γnm γds : GName) (tok : IProp GF) (o : WalRPh)
+    (σ : StorContents) (md : WalMeta) (Kr : IProp GF) (w : Loc) (γs : WalFs.WalShN) :
+    (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+    iprop((∃ h : WalH GF, ⌜h.toWalA = a ∧ h.γ = γs⌝ ∗ wal.restartOkL cfg o.ic.1 o.ic.2 w h σ o.Hs ∗
+        walRestartPostR a X γw γk γhw γhw2 γnm γds tok o md h) ∗ Kr) ⊢
+      |={⊤}=> WalFs.walOpenWS a.Sio walSrvP walSrvMr w a.dir γs 1 ∗ WalFs.walPurgeW w a.dir ∗
+        WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r ∗
+        AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI a.dir γs.inc d }> @ WalFs.walAuMask, ∅
+          <{ WalFs.walDiskAtI a.dir γs.inc d, COMM True }>) := by
+  iintro ⟨⟨%h, %hh, Hok, HR⟩, -⟩
+  obtain ⟨ha, hγ⟩ := hh
+  subst ha hγ
+  ihave Hs := (wal.restartOkL_share cfg o.ic.1 o.ic.2 w h σ o.Hs).1 $$ Hok
+  icases Hs with ⟨Ho, Hp, %hw, -⟩
+  subst hw
+  iunfold walRestartPostR at HR
+  icases HR with ⟨-, -, -, -, -, -, HH, -⟩
+  iunfold storage.walOpen at Ho
+  icases Ho with ⟨Hws, #Hao, -⟩
+  iunfold walPurgeRight at Hp
+  imodintro
+  iframe Hws Hp Hao
+  iapply walHistH_closeAUK h iprop(True)
+  iapply walHistH_ownAU0 h (walRestartHist o.Hs) true iprop(True) iprop(True)
+  iframe HH
+  isplitr
+  · itrivial
+  iintro - -
+  imodintro; itrivial
+
+/-- (4(b) A3, run 12; P8's store instance, coordinator-E #84 7600881143) **The backend's part of catch-up's kit**
+(`lensA`'s `KrB be` in the store's instance): the backend `be` that `buildConfStateFromV3store` reads in case (B),
+holding a member, its members bucket `D`'s, with the resources `catchUpKit`'s case (B) takes and its `reopenK` gives
+back (`bkRPool`, `threadTok`, `rbOwnIn`; `isBackend` and `rbNoClaim` persistent). -/
+def catchUpBk (D : backend.Data) (be : GoInterface) : IProp GF :=
+  iprop(∃ (kb : mvcc.KBReal) (Wb Pk : IProp GF) (bk : GMap GoString backend.BktData),
+    ⌜be = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #kb.be ∧
+      membership.membersDecode bk ∧ (membership.membersOfBk bk).1 ≠ ∅ ∧ kb.P.has mvcc.membersBI ∧
+      kb.P.has mvcc.membersRemovedBI ∧ (D.lookup go!"members").getD ∅ = (bk.lookup go!"members").getD ∅⌝ ∗
+    backend.isBackend kb.γB kb.P Wb Pk kb.be ∗ backend.bkRPool kb.γB kb.P kb.be ∗ threadTok ∗
+    backend.rbNoClaim kb.γB kb.P membership.memberBkts ∗ backend.rbOwnIn kb.γB membership.memberBkts bk)
+
+/-- (4(b) A3, run 12; P8 R8-1) **The first open's result at the share's names `γs`** (`lensA.PostWg` in the store's
+instance): `bootWalPostG`'s handle with its names. -/
+def catchUpPostWg (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF) (X : WalAbs → IProp GF)
+    (γw γk γhw γhw2 γnm γds : GName) (tok : IProp GF) (o : WalRPh) (σ : StorContents) (md : WalMeta) (w : Loc)
+    (γs : WalFs.WalShN) : IProp GF :=
+  iprop(∃ h : WalH GF, ⌜h.toWalA = a ∧ h.γ = γs⌝ ∗ wal.restartOkL cfg o.ic.1 o.ic.2 w h σ o.Hs ∗
+    walRestartPostR a X γw γk γhw γhw2 γnm γds tok o md h)
+
+/-- (4(b) A3, run 12) **The WAL's result at catch-up's continuation point** (`lensA.PostWA` in the store's instance):
+not ahead or on the read's own path (`hsame`), the first open's result at `(σ, o.Hs)` with the caller's state and the
+slot's quarter of `γhw2` back; ahead, `catchUpRes` at a nonzero raft term `rt` (certified, `□ srvRtCert cl i rt`) and a
+conf state of `D`, the caller's state at the new history, and either case (A)'s handle (no reopen, `walRestartPostRA`
+at the new history, the slot's quarter to settle it) or case (B)'s reopen (`walOpenPost2` at the closed phase of the
+new history). What A4's `hPostWA` reads. -/
+def catchUpPostWA (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF) (X : WalAbs → IProp GF)
+    (γw γk γhw γhw2 γnm γds : GName) (tok : IProp GF) (o : WalRPh) (σ : StorContents) (md : WalMeta)
+    (cl : Cluster) (i t : w64) (D : backend.Data) (Qa : WalHist → IProp GF) (w : Loc) (σ' : StorContents)
+    (Hs' : WalHist) : IProp GF :=
+  iprop((⌜σ' = σ ∧ Hs' = o.Hs⌝ ∗
+      bootWalPostG cfg a o.ic.1 o.ic.2 σ o.Hs (walRestartPostR a X γw γk γhw γhw2 γnm γds tok o md) w ∗
+      Qa (walRestartHist o.Hs) ∗ walHdlQ γhw2) ∨
+    (∃ (rt : w64) (cs : ConfStateM) (al : Bool),
+      ⌜rt ≠ W64 0 ∧ v3ConfStateIs D cs ∧ (σ', Hs') = catchUpRes σ o.Hs i t rt cs al⌝ ∗ □ srvRtCert cl i rt ∗
+      Qa Hs' ∗
+      ((bootWalPostG cfg a o.ic.1 o.ic.2 σ' Hs' (walRestartPostRA a X γw γk γhw γhw2 γnm γds tok o Hs' md) w ∗
+          walHdlQ γhw2) ∨
+        (∃ (c2 : StorContents) (H2 : List StorContents), ⌜c2 :: H2 = walReadsOf Hs'⌝ ∗
+          walOpenPost2 cfg a X γw γhw γhw2 tok (o.closedAt md Hs' c2 H2) md w))))
+
+/-- (4(b) A3, run 12) `lensA.hγ` in the store's instance. -/
+theorem catchUpStore_hγ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF) (X : WalAbs → IProp GF)
+    (γw γk γhw γhw2 γnm γds : GName) (tok : IProp GF) (o : WalRPh) (σ : StorContents) (md : WalMeta) (w : Loc) :
+    bootWalPostG cfg a o.ic.1 o.ic.2 σ o.Hs (walRestartPostR a X γw γk γhw γhw2 γnm γds tok o md) w ⊢
+      ∃ γs, catchUpPostWg cfg a X γw γk γhw γhw2 γnm γds tok o σ md w γs := by
+  unfold bootWalPostG catchUpPostWg
+  iintro ⟨%h, %ha, Hok, HP⟩
+  iexists h.γ, h
+  iframe Hok HP
+  ipureintro; exact ⟨ha, rfl⟩
+
+/-- (4(b) A3, run 12; R9-2) `lensA.hsame` in the store's instance, at `Kr := Qa (walRestartHist o.Hs) ∗ hook ∗
+walHdlQ γhw2`: the first disjunct of `catchUpPostWA`. -/
+theorem catchUpStore_hsame (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF)
+    (X : WalAbs → IProp GF) (γw γk γhw γhw2 γnm γds : GName) (tok : IProp GF) (o : WalRPh) (σ : StorContents)
+    (md : WalMeta) (cl : Cluster) (i t : w64) (D : backend.Data) (Qa : WalHist → IProp GF) (w : Loc)
+    (γs : WalFs.WalShN) :
+    catchUpPostWg cfg a X γw γk γhw γhw2 γnm γds tok o σ md w γs ∗
+      iprop(Qa (walRestartHist o.Hs) ∗ catchUpHook cl σ i t D Qa ∗ walHdlQ γhw2) ⊢
+      catchUpPostWA cfg a X γw γk γhw γhw2 γnm γds tok o σ md cl i t D Qa w σ o.Hs := by
+  unfold catchUpPostWg catchUpPostWA bootWalPostG
+  iintro ⟨⟨%h, %hh, Hok, HP⟩, HQ, -, Hq2⟩
+  ileft
+  iframe HQ Hq2
+  isplitr
+  · ipureintro; exact ⟨rfl, rfl⟩
+  iexists h
+  iframe Hok HP
+  ipureintro; exact hh.1
 
 /-- **The restart store's instance of `bootRestartG.lens`** at the undropped closed phase `o` (`o.w` a saved WAL,
 `o.dr = false`), its history's read `σ` with a positive commit (`0 < σ.commit`, the restart contract's
