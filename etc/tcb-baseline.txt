@@ -67,7 +67,6 @@ axiom appslisters.wp_Errorf_labelArgs 8259369602264945894
 axiom appsv1.DaemonSet.DeepCopyObject.wp_proof 1893846937192904466
 axiom appsv1.Resource.wp_proof 17189500558582636730
 axiom audit.GetAuditIDTruncated.wp_proof 1331520467008134565
-axiom auth.NewAuthStore.wp_proof 13924001061173305661
 axiom auth.authStore.AuthInfoFromTLS.wp_proof 1249759941698737011
 axiom auth.newTokenProviderJWT.wp_proof 16202854919708015676
 axiom auth.redactToken.wp_proof 17203438285176876250

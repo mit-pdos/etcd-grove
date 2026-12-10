@@ -896,7 +896,6 @@ auth_newTokenProviderJWT:
 auth_newTokenProviderNop:
 auth_NewTokenProvider: auth_decomposeOpts auth_newTokenProviderSimple auth_newTokenProviderJWT auth_newTokenProviderNop zap_Logger__Warn zap_String zap_Error
 auth_NewTokenProvider+At: auth_decomposeOpts auth_newTokenProviderSimple+At auth_newTokenProviderJWT auth_newTokenProviderNop zap_Logger__Warn zap_String zap_Error
-auth_NewAuthStore:
 # (the spec-first pilot, phase 1, 2026-10-27: notes/compactor-pilot-plan.md) the auto-compactor with
 # its bodies, specified; `New`, `newPeriodic`, `newRevision` and the getters are phase 1's glue
 # (`sorry` until written), `Run` phase 3's and the rest phase 4's. The clock: clockwork's real clock over

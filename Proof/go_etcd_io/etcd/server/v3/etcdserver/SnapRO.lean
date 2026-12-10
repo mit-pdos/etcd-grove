@@ -113,7 +113,7 @@ def authApplyOkM (M : auth.AuthMode) (stl : Loc) (RD : IProp GF) : IProp GF :=
     apply.isAuthStore (auth.authIface stl) (fun _ => Pk) f (srvBkTie d) RD M RW)
 
 /-- **The auth store `stl`'s apply contract on whichever backend it is on** (persistent; S7c;
-`auth.NewAuthStore.spec`'s, the trust boundary), with the reader resource `RD`: as
+`auth.NewAuthStore.spec`'s, the trust boundary, until that dead axiom's deletion, 2026-12-10), with the reader resource `RD`: as
 `alarmApplyOk`, its writes pinned to the backend by the user's half of `st.be` (`authBeOn`); its
 admin clauses vacuous (`apply.adminAdmitted`, #89 step 1d.0, 2026-12-05). -/
 def authApplyOk (stl : Loc) (RD : IProp GF) : IProp GF :=
@@ -315,7 +315,7 @@ instance authApplyOk_persistent (stl : Loc) (RD : IProp GF) :
 
 /-- **The auth store `ast`'s `Recover` on a new backend** (persistent; D22 J1a, 2026-10-26: the
 body of S8d's named premise `srvAuthRecoverOk`, moved beside the stores' apply contracts and given by
-`auth.NewAuthStore.spec`, the trust boundary, in its mode `off`): for any later backend `dn` with its
+`auth.NewAuthStore.spec`, the trust boundary, in its mode `off`, until its deletion, 2026-12-10): for any later backend `dn` with its
 contract, an open share, a pooled reader's resource and the caller's thread token
 (`backend.bkRPool`, `threadTok`), and **the idle part of its auth buckets** at `authBoot`/empty
 (`rbOwnIn dn.γB auth.authBkts r`, what `Recover`'s read transaction sees: the Go basis),
@@ -363,7 +363,7 @@ instance authCloser_persistent (ast : Loc) (K : IProp GF) :
   unfold authCloser; infer_instance
 
 /-- **The disabled auth store `ast`'s `Close`** (persistent; R2b-3d stage 5b, 2026-11-05, the user's
-decision; `auth.NewAuthStore.spec`'s, the trust boundary): a closer at no resource
+decision; `auth.NewAuthStore.spec`'s, the trust boundary, until its deletion, 2026-12-10): a closer at no resource
 (`authCloser ast True`). -/
 def authCloseOk (ast : Loc) : IProp GF := authCloser ast iprop(True)
 

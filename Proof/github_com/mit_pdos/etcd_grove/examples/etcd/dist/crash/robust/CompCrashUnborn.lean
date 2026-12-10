@@ -108,7 +108,7 @@ theorem dataBodyAt_unbornPh [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsEx
   | run o =>
     iexfalso
     simp only [Perennial.EtcdGrove.Robust.dataBodyAt]
-    icases Hbody with ⟨%jd, %J, %i0, %Dl, %Dc, %x, -, Hb, -⟩
+    icases Hbody with ⟨%jd, %J, %i0, %Dl, %Dc, %x, %no, -, Hb, -⟩
     iapply dataBorn_fresh c.γf q b $$ [Hb Hf]
     iframe Hb Hf
   | ropen γo =>
@@ -232,7 +232,7 @@ theorem walRepC_row (h : WalH GF) (w : WalAbs) (k : WalFresh) (hk : w.fresh? = s
 
 /-- **The WAL store's fresh arm at the crash** (`walFreshK_rest`, keeping the minted mark's `walNamed`): the area's crash
 token, and the row `compRowU` (a minted blank WAL at `blank = true`, named at its incarnation), or `Discard`'s window on
-a torn WAL (`walUnnTornAt`, tornstore task (i)) or the unnamed WAL at `.none` (`walUnnP`, unpinned, pinned or probed at
+a torn WAL (`walUnnTornAt`, tornstore task (i)) or the unnamed WAL at `.none` (`walUnnPE`, unpinned, pinned or probed at
 `(2, _)`: #92 tornwin stage 2), as `walNoneU` with the area root's durability (#92 tornwin). -/
 theorem walFreshK_row (h : WalH GF) (γk γhw γnm : GName) (w : WalAbs)
     (hnp : ∀ k, w.fresh? = some k → ∀ md, k ≠ .pending md) :
@@ -292,7 +292,7 @@ theorem walFreshK_row (h : WalH GF) (γk γhw γnm : GName) (w : WalAbs)
       iapply Perennial.EtcdGrove.Robust.walUnnP_U h.toWalA i w
       iexact Hc
   · iframe Ht
-    icases Perennial.EtcdGrove.Robust.walProbeC_restU h.toWalA i b ic w $$ Hc with (Hc | Hc)
+    icases Perennial.EtcdGrove.Robust.walProbeC_restU h.toWalA i b ic t w $$ Hc with (Hc | Hc)
     · ihave Hc := (Perennial.EtcdGrove.Robust.walRepC_restAt h.toWalA w k hk).2 $$ [Hc]
       · iexists i; iexact Hc
       ileft
@@ -301,6 +301,7 @@ theorem walFreshK_row (h : WalH GF) (γk γhw γnm : GName) (w : WalAbs)
     · iright
       iframe Hd0
       iapply Perennial.EtcdGrove.Robust.walUnnP_U h.toWalA i w
+      iapply Perennial.EtcdGrove.Robust.walUnnPT_E
       iexact Hc
 
 end small
