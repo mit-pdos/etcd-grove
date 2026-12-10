@@ -120,7 +120,7 @@ theorem dataBodyAt_unbornPh [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsEx
   | ren j =>
     iexfalso
     simp only [Perennial.EtcdGrove.Robust.dataBodyAt]
-    icases Hbody with ⟨%jd, %J, %i0, %is, %Ka, %Kb, %Dn, %Ds, %x, -, Hb, -⟩
+    icases Hbody with ⟨%jd, %J, %i0, %is, %Ka, %Kb, %Dn, %Ds, %x, %xr, %er, -, Hb, -⟩
     iapply dataBorn_fresh c.γf q b $$ [Hb Hf]
     iframe Hb Hf
 
@@ -552,7 +552,7 @@ crash token give the next generation's `compDiskF` and `slotProtoF` at a fresh r
   from the row's leftovers and `compDdRow`.
 - **The protocol state**: `compX.unborn`'s `raftState init` and the snapshot map (or its pin, through
   `dataUnbornOut`'s wand), `nodeCrash` with the arm's token, a fresh registry.
-`hWA` is `compWalA_crash.law`'s instance; `hgap` the data store's crash premise (gap (L)). -/
+`hWA` is `compWalA_crash.law`'s instance. -/
 theorem compCrash_unbornF (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
     (P : CompP etcdDistGF) (L L' : GooseLocalGS etcdDistGF)
     (hWA : ∀ (a : WalA etcdDistGF) (W' : WalFs.WalGS etcdDistGF), P.walA L a → W'.roots = a.R →
@@ -563,7 +563,6 @@ theorem compCrash_unbornF (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
     (hN : N.c.dd = cfg.DataDir' ∧ P.walA L n.a ∧ N.c.R = n.a.R ∧ compGeo N.c n.a ∧ n.g.γbn = n.γbn ∧
       n.g.γpn = n.γpn)
     (hk : w.fresh? = some k) (hnp : ∀ md, k ≠ .pending md) (hph : Perennial.EtcdGrove.Robust.phaseOk P.cl.C k b)
-    (hgap : Perennial.EtcdGrove.Robust.gapL_revLost (GF := etcdDistGF) N.c n.g)
     (hUns : ∀ md, k = .unsaved md → Perennial.EtcdGrove.Robust.phaseOk P.cl.C .none b)
     (hTorn : ∀ W' : WalFs.WalGS etcdDistGF, letI := h.ext; letI := h.semOk; letI := h.has;
       ⊢ WalFs.walCrashWal h.W W' -∗ WalFs.walUnlockedTok (W := W') -∗ WalFs.walCrashTok (W := W') -∗
@@ -687,13 +686,13 @@ theorem compCrash_unbornF (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
       $$ [Hk Hrow Hrest Hc1 Hc2 Hc3 Hbody Hui]
   · rcases hph3 with rfl | rfl | rfl
     · iapply compCrash_dataLeftF L L' h hext etcdCQ (fun _ _ h => h.2) (fun _ _ h => h.1) V' N.c P.cl n.g d .first
-        rfl hgap hR' hne hr hia hsd hfit hfs hrb walSrvMr_encState_lt _ _ hW
+        rfl hR' hne hr hia hsd hfit hfs hrb walSrvMr_encState_lt _ _ hW
         $$ Hk Hrow Hcr Hos Hrest Hc1 Hc2 Hc3 HH Hbody Hui
     · iapply compCrash_dataLeftF L L' h hext etcdCQ (fun _ _ h => h.2) (fun _ _ h => h.1) V' N.c P.cl n.g d .opened
-        rfl hgap hR' hne hr hia hsd hfit hfs hrb walSrvMr_encState_lt _ _ hW
+        rfl hR' hne hr hia hsd hfit hfs hrb walSrvMr_encState_lt _ _ hW
         $$ Hk Hrow Hcr Hos Hrest Hc1 Hc2 Hc3 HH Hbody Hui
     · iapply compCrash_dataLeftM L L' h hext etcdCQ (fun _ _ h => h.2) (fun _ _ h => h.1) V' N.c P.cl n.g d .moved
-        ⟨(fun e => by cases e), (fun e => by cases e)⟩ hgap hR' hne hr hia hsd hfit hfs hrb walSrvMr_encState_lt _ _ hW
+        ⟨(fun e => by cases e), (fun e => by cases e)⟩ hR' hne hr hia hsd hfit hfs hrb walSrvMr_encState_lt _ _ hW
         $$ Hk Hrow Hcr Hos Hrest Hc1 Hc2 Hc3 HH Hbody Hui
   imod Hres with ⟨%W', %d', %born, %D2, %hWR, Hout, %hdc, Huo, Hidle, Hcar, Hddr, #Hsh', Hrest⟩
   cases born with
