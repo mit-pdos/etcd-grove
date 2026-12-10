@@ -61,6 +61,6 @@ abbrev EtcdServer.AuthInfoFromCtx.spec : Prop :=
 
 `M` is the caller's mode (the server's `E.authMode`). Off (`M := .off`) the pre's gated row and the
 post's gated row are trivial: `spec` today. On: `boundSpec` today. Why gated: with auth off the
-server's store comes from `NewAuthStore`'s axiom (`authStoreKit_off`), which gives `isReqAuth` only;
+server's store came from `NewAuthStore`'s axiom (`authStoreKit_off`; both deleted 2026-12-10), which gave `isReqAuth` only;
 the binding is true of the code in every mode (`isReqAuthBound_of_authInv` holds at any `M`), but
 stating it off needs that axiom strengthened (candidate U).

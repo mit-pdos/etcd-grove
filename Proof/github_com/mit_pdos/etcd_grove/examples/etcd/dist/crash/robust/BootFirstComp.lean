@@ -262,6 +262,8 @@ abbrev walTornF.law (S : BtFData GF) (T : BtFWal GF) : Prop :=
     [∀ w, Timeless (X w)] (γw γk γhw γnm γtw : GName) (dc : DataN) (cl : DataCl GF) (g : DataG) (γt : GName)
     (d : DataAbs),
     a.dir = srvWalDirOf cfg.DataDir' → cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' → dc.dd = cfg.DataDir' →
+    -- (#92, H7 2026-12-09, applied by H7) the torn path's one config fact (openWALFromSnapshot's SetUnsafeNoFsync)
+    cfg.UnsafeNoFsync' = false →
     bootFirstG.haveBackend.law cfg iprop(T.Wh cfg a X γw γk γhw γnm γtw ∗ S.Fx0 cfg dc cl g γt d)
       (fun bkl => iprop(T.Wh1 cfg a X γw γk γhw γnm γtw bkl ∗ S.Fxh cfg dc cl g γt d bkl)) ∧
     bootFirstG.haveDirW.law cfg (fun bkl => iprop(T.Wh1 cfg a X γw γk γhw γnm γtw bkl ∗ S.Fxh cfg dc cl g γt d bkl))
@@ -278,6 +280,8 @@ abbrev walHaveErrF.law (S : BtFData GF) (T : BtFWal GF) : Prop :=
     [∀ w, Timeless (X w)] (γw γk γhw γnm γtw : GName) (dc : DataN) (cl : DataCl GF) (g : DataG) (γt : GName)
     (d : DataAbs),
     a.dir = srvWalDirOf cfg.DataDir' → cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' → dc.dd = cfg.DataDir' →
+    -- (#92, H7 2026-12-09, applied by H7) the torn path's one config fact (openWALFromSnapshot's SetUnsafeNoFsync)
+    cfg.UnsafeNoFsync' = false →
     bootFirstG.haveBackend.law cfg iprop(T.We cfg a X γw γk γhw γnm γtw ∗ S.Fx0 cfg dc cl g γt d)
       (fun bkl => iprop(T.We1 cfg a X γw γk γhw γnm γtw bkl ∗ S.Fxh cfg dc cl g γt d bkl)) ∧
     bootFirstG.haveDirW.law cfg (fun bkl => iprop(T.We1 cfg a X γw γk γhw γnm γtw bkl ∗ S.Fxh cfg dc cl g γt d bkl))
@@ -525,8 +529,8 @@ theorem bootFirstS_holds (S : BtFData GF) (T : BtFWal GF)
   have hTM := bootFirstG.touchM.frame cfg _ _ _ iprop(walRWF γw γk γhw w none ∗ btfKit S a X γw γk γhw γnm γtw dc cl g d)
     (hS.hTM cfg dc cl g γt a d hdd)
   have hSS := hS.hSS cfg dc cl g γt d hdd
-  have hTo := hTorn cfg a X γw γk γhw γnm γtw dc cl g γt d Hadir Hwd hdd
-  have hEr := hHErr cfg a X γw γk γhw γnm γtw dc cl g γt d Hadir Hwd hdd
+  have hTo := hTorn cfg a X γw γk γhw γnm γtw dc cl g γt d Hadir Hwd hdd hnf
+  have hEr := hHErr cfg a X γw γk γhw γnm γtw dc cl g γt d Hadir Hwd hdd hnf
   have hHB := bootFirstG.haveBackend.or cfg _ _ _ _ hTo.1 hEr.1
   have hDW := bootFirstG.haveDirW.or cfg _ _ _ _ hTo.2.1 hEr.2.1
   have hHT := bootFirstG.haveTorn.or cfg _ _ hTo.2.2 hEr.2.2
@@ -611,20 +615,32 @@ theorem bootFirstS_holds (S : BtFData GF) (T : BtFWal GF)
       · iexists d'; iexact Hx
   have hcore := bootstrap.wp_firstG (κ := DataAbs) hC cfg U γ N TLink.triv (fun _ => iprop(True))
     _ _ _ _ _ _ _ _ _ _ _ _ hTD hTM hSS a _ _ hEx' _ hUn' hHB hDW hHT hRm' hDis'
-    (S.mf cfg dc cl g γt) (S.D0 cfg dc cl g γt) (S.Qc0 cfg dc cl g γt) (S.Qo0 cfg dc cl g γt) (S.xb cfg dc cl g γt)
+    (S.mf cfg dc cl g γt) (S.D0 cfg dc cl g γt) (S.Qc0 cfg dc cl g γt) (S.Qo0 cfg dc cl g γt)
+    (S.Qo0 cfg dc cl g γt) (S.xb cfg dc cl g γt)
     (S.Qk cfg dc cl g γt) (fun d' => hS.hBEx cfg dc cl g γt d' hdd) (fun d' => hS.hPre cfg dc cl g γt d' hdd)
     (hS.hmd cfg dc cl g γt)
     hnf Hidr Hune HU Hfips HiOk Hvs Hlog Hmem Hwd
   iapply wp_fupd
   imod (hS.hFd cfg dc cl g γt a γnm d hdd hpend) $$ Htie Hds Hdc with Hd
   ihave #Hic := hS.hIc cfg dc cl g γt γ.cl
-  ihave #Hpl := hS.hPath cfg dc cl g γt hdd
+  ihave #Hpl0 := hS.hPath cfg dc cl g γt hdd
+  -- (#92 item 8) no synced frame here yet: the trivial sync law, the path law at `bootQoS _ Qo Qo = Qo`
+  ihave #Hpl : iprop(∀ (d' : DataAbs) (be : Bool) (i0 : Fs.Ino),
+      bootPathLaw cfg (bootQoS be (S.Qo0 cfg dc cl g γt d') (S.Qo0 cfg dc cl g γt d')) i0 (S.mf cfg dc cl g γt)
+        (S.Qk cfg dc cl g γt d' i0)) $$ []
+  · iintro %d' %be %i0
+    rw [bootQoS_self]
+    iapply Hpl0
+  ihave Hsl : iprop(∀ d' : DataAbs, bootSyncLaw (S.mf cfg dc cl g γt) (S.Qo0 cfg dc cl g γt d')
+      (S.Qo0 cfg dc cl g γt d')) $$ []
+  · iintro %d'
+    iapply bootSyncLaw_self
   ihave Hop := hS.hOpen cfg dc cl g γt hdd
   ihave HK : btfKit S a X γw γk γhw γnm γtw dc cl g d $$ [Hu]
   · unfold btfKit
     iframe Hu Hs Hai Hpm Htie
-  wp_apply hcore $$ [Hzap Hfg Hvoff Hro Hreg Hl Hw HK Hd Hop Hnet] as %b %err Hb
-  · iframe Hzap Hfg Hvoff Hro Hreg Hop Hic Hpl Htp Hnet; try iframe Hpkg
+  wp_apply hcore $$ [Hzap Hfg Hvoff Hro Hreg Hl Hw HK Hd Hop Hsl Hnet] as %b %err Hb
+  · iframe Hzap Hfg Hvoff Hro Hreg Hop Hic Hsl Hpl Htp Hnet; try iframe Hpkg
     isplitr
     · ipureintro; exact ⟨Hcok, Hfresh, Hwb, Hdb⟩
     isplitl [Hl Hw HK Hd]

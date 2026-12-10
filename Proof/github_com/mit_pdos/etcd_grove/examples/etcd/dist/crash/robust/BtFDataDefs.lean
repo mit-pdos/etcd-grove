@@ -19,6 +19,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalFreshOps
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.DataRestartOpen
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvKeepDbOff
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.removeBackendDurably
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.BtFWalOps
 @[expose] public section
 
 set_option linter.unusedSectionVars false
@@ -1605,6 +1606,84 @@ theorem dataRemoveF_holds_nf [go.BasicIntoValInj] (S : BtFData GF) (T : BtFWal G
   dataRemoveF_holds S T R0 R hPm hFx0 hFx hRm hL hspec
     (by obtain ⟨Sio, h1, h2, h3, h4⟩ := hnf.ok; exact ⟨Sio, h1, h3, h4, h2⟩)
 
+
+/-! ### The Torn steps' data frame (H7-data2, 2026-12-09; `walTornDataBridge.law`) -/
+
+/-- (H7-data2 2026-12-09) **The data side's frame on the `haveWAL` paths** (`S.Fxh` and `S.Fxh2`, one frame: the
+directory probe touches no data): `wp_tornLentG`'s backend part at the record `bkl` (`walTornBk`) and the leftovers
+`L`. Both paths that use it (`walTornF.law`, `walHaveErrF.law`) end in `Fatal`, so nothing after the probe needs more
+than `walTornBk`; the leftovers are dropped there. -/
+def btfTornFx (L : go_etcd_io.etcd.server.v3.config.ServerConfig → DataN → DataCl GF → DataG → GName → DataAbs →
+    Loc → IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (dc : DataN) (cl : DataCl GF) (g : DataG)
+    (γt : GName) (d : DataAbs) (bkl : Loc) : IProp GF :=
+  iprop(walTornBk cfg bkl ∗ L cfg dc cl g γt d bkl)
+
+/-- (H7-data2 2026-12-09) **`walTornDataBridge.law`** at a data side whose `Fxh` and `Fxh2` are both `btfTornFx L`:
+(i) is the identity, (ii) drops the leftovers. What remains of the data side's Torn steps is the backend step
+(`walTornF.law`'s first conjunct, `walTornF_holds`' `hHB`): `bootstrapBackend(cfg, true)` from `Fx0` gives
+`btfTornFx L`, `walTornBk` at the first start's commit bound (`walFresh`'s commit `0`). -/
+theorem walTornDataBridge_holds (S : BtFData GF)
+    (L : go_etcd_io.etcd.server.v3.config.ServerConfig → DataN → DataCl GF → DataG → GName → DataAbs → Loc → IProp GF)
+    (hFxh : ∀ cfg dc cl g γt d bkl, S.Fxh cfg dc cl g γt d bkl = btfTornFx L cfg dc cl g γt d bkl)
+    (hFxh2 : ∀ cfg dc cl g γt d bkl, S.Fxh2 cfg dc cl g γt d bkl = btfTornFx L cfg dc cl g γt d bkl) :
+    walTornDataBridge.law S := by
+  intro cfg dc cl g γt d bkl _
+  rw [hFxh, hFxh2]
+  unfold btfTornFx
+  refine ⟨?_, ?_⟩
+  · iintro H
+    iexact H
+  · iintro ⟨H, -⟩
+    iexact H
+
+
+open Fs in
+/-- (H7-data2 2026-12-09; H7's ruling, option (2); ledger "`walTornBk` shrunk to what precedes the Fatal") **The data
+side's backend step on the torn `haveWAL` path** (OPEN named law: a hypothesis, never an axiom; **unproved, not known
+false**). `walTornF.law`'s first conjunct (`hHB`) at the data side `Fx0 = btfFx0 R0`, `Fxh = btfTornFx L`, the WAL side
+`Wh = Wh1 = walWh` passed through (the open's `ValidSnapshotEntries` and `recoverSnapshot` read the WAL files, lent and
+returned): `bootstrapBackend(cfg, true)` errs, or gives the record and its snapshot (`walTornBk`) and the leftovers.
+True in real runs: both success arms of `bootstrapBackend.specRestartAtM` (nt = false) give `bkl ↦ bk` and an
+`ownSnapCC` of `bk.snapshot'` (at the files' base pair, or at a pair `s` above it for torn files), which is
+`walTornBk`. It stands for: the `.first` open lend (a store arm lending the whole `db` claim to a crash-mode open, the
+D7/D8-style gaps DataRestartOpen lists, scheduled with them); `specRestartAtM`'s other premises (`bootCfgOk` beyond
+the flag, the write-back budget, `dbOpensOk`, `D ≠ ∅`, which a torn WAL's pending phase gives through `dbLive`,
+`snapOpensOk`, the snap directory's torn input and revival take). (data2-torn × tornwin stage 2, (A); E #92 7590120115) `walWh` also
+holds the unnamed WAL at tornwin's `(2, 0)` probe; the law stays satisfiable there: that WAL reads as nothing saved
+(`walNoSaveD`), as area D's named blank does, and the backend step passes `walWh` through without reading its arm. -/
+abbrev btfTornOpen.law [go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
+    (R0 : DataN → Ino × DirCl × DataSub × backend.Data → DataAbs → IProp GF)
+    (L : go_etcd_io.etcd.server.v3.config.ServerConfig → DataN → DataCl GF → DataG → GName → DataAbs → Loc → IProp GF) :
+    Prop :=
+  ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF) (X : WalAbs → IProp GF)
+    [∀ w, Timeless (X w)] (γw γk γhw γnm γtw : GName) (dc : DataN) (cl : DataCl GF) (g : DataG) (γt : GName)
+    (d : DataAbs),
+    a.dir = srvWalDirOf cfg.DataDir' → cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' → dc.dd = cfg.DataDir' →
+    cfg.UnsafeNoFsync' = false →
+    bootFirstG.haveBackend.law cfg iprop(walWh cfg a X γw γk γhw γnm γtw ∗ btfFx0 R0 dc cl g γt d)
+      (fun bkl => iprop(walWh cfg a X γw γk γhw γnm γtw ∗ btfTornFx L cfg dc cl g γt d bkl))
+
+open Fs in
+/-- (H7-data2 2026-12-09) **`hHB` from `btfTornOpen.law`** at a data side whose `Fx0` is `btfFx0 R0` and `Fxh`
+`btfTornFx L`, and a WAL side whose `Wh`, `Wh1` are `walWh`: `walTornF_holds`' backend step. -/
+theorem walTornHB_of_open [go_etcd_io.etcd.server.v3.storage.wal.Assumptions] (S : BtFData GF) (T : BtFWal GF)
+    (R0 : DataN → Ino × DirCl × DataSub × backend.Data → DataAbs → IProp GF)
+    (L : go_etcd_io.etcd.server.v3.config.ServerConfig → DataN → DataCl GF → DataG → GName → DataAbs → Loc → IProp GF)
+    (hWh : ∀ cfg a X γw γk γhw γnm γtw, T.Wh cfg a X γw γk γhw γnm γtw = walWh cfg a X γw γk γhw γnm γtw)
+    (hWh1 : ∀ cfg a X γw γk γhw γnm γtw bkl, T.Wh1 cfg a X γw γk γhw γnm γtw bkl = walWh cfg a X γw γk γhw γnm γtw)
+    (hFx0 : ∀ cfg dc cl g γt d, S.Fx0 cfg dc cl g γt d = btfFx0 R0 dc cl g γt d)
+    (hFxh : ∀ cfg dc cl g γt d bkl, S.Fxh cfg dc cl g γt d bkl = btfTornFx L cfg dc cl g γt d bkl)
+    (hO : btfTornOpen.law R0 L) :
+    ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF) (X : WalAbs → IProp GF)
+      [∀ w, Timeless (X w)] (γw γk γhw γnm γtw : GName) (dc : DataN) (cl : DataCl GF) (g : DataG) (γt : GName)
+      (d : DataAbs),
+      a.dir = srvWalDirOf cfg.DataDir' → cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' → dc.dd = cfg.DataDir' →
+      cfg.UnsafeNoFsync' = false →
+      bootFirstG.haveBackend.law cfg iprop(T.Wh cfg a X γw γk γhw γnm γtw ∗ S.Fx0 cfg dc cl g γt d)
+        (fun bkl => iprop(T.Wh1 cfg a X γw γk γhw γnm γtw bkl ∗ S.Fxh cfg dc cl g γt d bkl)) := by
+  intro cfg a X _ γw γk γhw γnm γtw dc cl g γt d had hwd hdd hU
+  simp only [hWh, hWh1, hFx0, hFxh]
+  exact hO cfg a X γw γk γhw γnm γtw dc cl g γt d had hwd hdd hU
 
 open Fs in
 /-- (H7-data2 2026-12-09) **`bootFirstS_holds` at the data side `btfFx0 R0`/`btfFx R`/`memberInvX`**: `hRm` is no

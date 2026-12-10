@@ -143,8 +143,8 @@ theorem principalClient.wp_proof
     (try wp_auto)
     iapply HΦ
     iframe Hlt
-    icases Hcl with (⟨%Herr, #Hnc, #Hnp, #Hcfg⟩ | %Hfail)
-    · ihave ⟨%cfg, #Hu, %hP⟩ := anonCli_of_new cl a V $$ [Hnc Hnp Hcfg]
+    icases Hcl with (⟨%Herr, #Hnc, #Htk, #Hnp, #Hcfg⟩ | %Hfail)
+    · ihave ⟨%cfg, #Hu, %hP⟩ := anonCli_of_new cl a V Γ $$ [Hnc Htk Hnp Hcfg]
       · iframe #
       ileft
       isplitr; · ipureintro; exact Herr
@@ -173,8 +173,8 @@ theorem principalClient.wp_proof
   (try wp_auto)
   iapply HΦ
   iframe Hlt
-  icases Hcl with (⟨%Herr, #Hnc, #Hnp, #Hcfg⟩ | %Hfail)
-  · ihave ⟨%cfg, #Hu, %hP⟩ := anonCli_of_new cl a V $$ [Hnc Hnp Hcfg]
+  icases Hcl with (⟨%Herr, #Hnc, #Htk, #Hnp, #Hcfg⟩ | %Hfail)
+  · ihave ⟨%cfg, #Hu, %hP⟩ := anonCli_of_new cl a V Γ $$ [Hnc Htk Hnp Hcfg]
     · iframe #
     ileft
     isplitr; · ipureintro; exact Herr
