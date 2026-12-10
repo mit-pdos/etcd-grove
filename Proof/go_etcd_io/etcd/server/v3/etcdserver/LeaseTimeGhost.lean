@@ -19,6 +19,10 @@ nothing an existing spec reaches names anything here, so no fingerprint moves un
 - **The close's construction** (`closeOkK_of_seal`: §4's three cases, the lessor's facts as hypotheses).
 - **The commit**: `promiseClaim.law` (an `abbrev … .law : Prop`, CLAUDE.md "a proof takes a linked lemma as a law")
   and `expiryEvKP_of_commit`, over `validUntilKP`/`expiryEvKP`, the forms `validUntilK`/`expiryEvK` take in step 4.
+  (#90 s23) Every promise carries its witness (W), `promiseWitK` (a committed prefix of the promise's claim where the
+  lease is live, its grant ids distinct), in `promiseOkK` and `validUntilUnderK`, so the law holds by definition
+  (`promiseClaim_law_holds`, `Ok` the grant ids' `Nodup`); `srvWp`/`srvWg` carry the epoch's owner (`eo`) and the
+  `Nodup`, and `closeOkK_of_seal`'s no-older-promise arm is stated over the witness.
 -/
 module
 
@@ -115,11 +119,23 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-! ### The client-facing promise vocabulary -/
 
+/-- **(W), a promise's witness** (#90 s23, `tmp/s23-plan.md` §3; r28-srv (4)'s `Ok` fixed): a committed prefix `P` (a
+lower bound of the requested log) whose latest claim is `c`, at which the lease `id` is live, and whose revocable-mode
+grant ids are distinct (`kv_grantIds_nodup`'s fact, which the minter takes from the KV invariant). Every promise
+carries it (`promiseOkK`, `validUntilUnderK`), so `promiseClaim.law` holds by definition (`promiseClaim_law_holds`). -/
+def promiseWitK (γk : KVNames) (id c : w64) : IProp GF :=
+  iprop(∃ P : List EntryModel, monoListLbOwn γk.rlog P ∗
+    ⌜kvClaim γk P = c ∧ id ∈ (kvLeases γk P).ids ∧ (logRevGrantIds γk.lm P).Nodup⌝)
+
+instance promiseWitK_persistent (γk : KVNames) (id c : w64) : Persistent (promiseWitK (GF := GF) γk id c) := by
+  unfold promiseWitK; infer_instance
+
 /-- **Lease `id` is promised valid until real time `X`, under the claim `c`** (persistent; the ledger of 2026-12-08,
 "the expiry evidence is made in two halves"): the lease's promise list, named at `id` in `γk.lp`, has a lower bound
-holding the promise, with no promise above a close it is under (`pevOk`). -/
+holding the promise, with no promise above a close it is under (`pevOk`); (#90 s23) and the promise's witness (W). -/
 def validUntilUnderK (γk : KVNames) (id c : w64) (X : Rat) : IProp GF :=
-  iprop(∃ (γp : GName) (ps : List PEv), id ↪[γk.lp]□ γp ∗ monoListLbOwn γp ps ∗ ⌜(false, c, X) ∈ ps ∧ pevOk ps⌝)
+  iprop((∃ (γp : GName) (ps : List PEv), id ↪[γk.lp]□ γp ∗ monoListLbOwn γp ps ∗ ⌜(false, c, X) ∈ ps ∧ pevOk ps⌝) ∗
+    promiseWitK γk id c)
 
 instance validUntilUnderK_persistent (γk : KVNames) (id c : w64) (X : Rat) :
     Persistent (validUntilUnderK (GF := GF) γk id c X) := by
@@ -180,7 +196,7 @@ theorem promisesPastUpTo_of_closed (γk : KVNames) (id c : w64) (τn : Rat) :
   iunfold closedK at Hc
   icases Hc with ⟨#Ht, %γp, %ps, #He, #Hl, %hps⟩
   iunfold validUntilUnderK at Hv
-  icases Hv with ⟨%γp', %ps', #He', #Hl', %hps'⟩
+  icases Hv with ⟨⟨%γp', %ps', #He', #Hl', %hps'⟩, -⟩
   ihave %Hγ := ghostMapElem_agree id γk.lp DFrac.discard DFrac.discard γp γp' $$ He He'
   subst Hγ
   ihave %Hpre := mono_list_lb_valid γp ps ps' $$ Hl Hl'
@@ -201,6 +217,16 @@ abbrev promiseClaim.law (γk : KVNames) (Ok : List EntryModel → Prop) : Prop :
   ⊢ (□ ∀ (id c : w64) (X : Rat), validUntilUnderK (GF := GF) γk id c X -∗
       ∃ P : List EntryModel, monoListLbOwn γk.rlog P ∗
         ⌜kvClaim γk P = c ∧ id ∈ (kvLeases γk P).ids ∧ Ok P⌝ : IProp GF)
+
+/-- **§10's recording law holds** (#90 s23): every promise carries its witness (`promiseWitK`), with `Ok` the prefix's
+distinct grant ids. -/
+theorem promiseClaim_law_holds (γk : KVNames) :
+    promiseClaim.law (GF := GF) γk (fun P => (logRevGrantIds γk.lm P).Nodup) := by
+  iintro !> %id %c %X #Hv
+  iunfold validUntilUnderK at Hv
+  icases Hv with ⟨-, #Hw⟩
+  iunfold promiseWitK at Hw
+  iexact Hw
 
 /-- **The claim-aware commit finishes the expiry evidence** (the ledger of 2026-12-08): the revocation `e` of `id`
 commits after the prefix `L₀` at its claim `c` (`kvClaim γk L₀ = c`, the step not skipped). A promise under a claim
@@ -312,11 +338,11 @@ def ttlK (Γ : LeaseTimeK) (id t : w64) : IProp GF :=
 instance ttlK_persistent (Γ : LeaseTimeK) (id t : w64) : Persistent (ttlK (GF := GF) Γ id t) := by
   unfold ttlK; infer_instance
 
-/-- **What a promise `(c, X)` of lease `id` is below** (§1.3, persistent): (F) a registered time's floor, validated
-for `c`, at the lease's TTL; (S) a refresh's token of the epoch `c` on `c`'s lessor (by `eo`), or the grant promise
-with its stamp. -/
+/-- **What a promise `(c, X)` of lease `id` is below** (§1.3, persistent): (#90 s23) its witness (W), `promiseWitK`;
+(F) a registered time's floor, validated for `c`, at the lease's TTL; (S) a refresh's token of the epoch `c` on `c`'s
+lessor (by `eo`), or the grant promise with its stamp. -/
 def promiseOkK (Γ : LeaseTimeK) (id c : w64) (X : Rat) : IProp GF :=
-  iprop((∃ (τ : Rat) (t : w64), stampOkK Γ c τ ∗ ttlK Γ id t ∗
+  iprop(promiseWitK Γ.kv id c ∗ (∃ (τ : Rat) (t : w64), stampOkK Γ c τ ∗ ttlK Γ id t ∗
       ⌜X ≤ τ + ((Γ.D + sint.Z t * 1000000000 : Int) : Rat) / (1 + Clock.rho)⌝) ∗
     ((∃ (γl : GName) (n : Nat) (x : lease.XEntry), uint.nat c ↪[Γ.lt.eo]□ (some γl : Option GName) ∗
         lease.renewTok γl id (uint.nat c) n x ∗ ⌜X ≤ x.E⌝) ∨
@@ -483,10 +509,15 @@ theorem promiseK_mint (Γ : LeaseTimeK) (id c : w64) (X : Rat) :
     ⊢ inv promiseN (promiseInvK (GF := GF) Γ) -∗ £ 1 -∗ promiseOkK Γ id c X -∗
       |={⊤}=> validUntilUnderK Γ.kv id c X := by
   iintro #Hinv Hlc #Hp
+  ihave #Hw : promiseWitK (GF := GF) Γ.kv id c $$ [Hp]
+  · iunfold promiseOkK at Hp
+    icases Hp with ⟨#Hw, -⟩
+    iexact Hw
   rw [← pevOkK_promise]
   imod (pev_append Γ id (false, c, X)) $$ Hinv Hlc Hp with ⟨%γp, %ps, #He, #Hlb, %hps⟩
   imodintro
   iunfold validUntilUnderK
+  iframe Hw
   iexists γp, ps
   iframe He Hlb
   ipureintro
@@ -548,20 +579,24 @@ def lastIsClaim (γk : KVNames) (P : List EntryModel) (ε : Nat) : Prop :=
   uint.nat (kvClaim γk P) = ε ∧ ∃ (P' : List EntryModel) (e : EntryModel), P = P' ++ [e] ∧
     uint.nat (kvClaim γk P') + 1 = ε
 
-/-- **`id` was live when the epoch `ε` began** (`Wp`, §1.3). -/
-def srvWp (Γ : LeaseTimeK) (_γl : GName) (id : w64) (ε : Nat) : IProp GF :=
-  iprop(∃ P : List EntryModel, monoListLbOwn Γ.kv.rlog P ∗ ⌜lastIsClaim Γ.kv P ε ∧ id ∈ (kvLeases Γ.kv P).ids⌝)
+/-- **`id` was live when the epoch `ε` began** (`Wp`, §1.3); (#90 s23, `tmp/s23-plan.md` §4) with `ε`'s owner, so that
+`Expired`'s payload names the sealed epoch's lessor (`closeOkK_of_seal`'s `eo`), and the prefix's grant ids distinct
+(`hinc`, the grant-once argument). -/
+def srvWp (Γ : LeaseTimeK) (γl : GName) (id : w64) (ε : Nat) : IProp GF :=
+  iprop(ε ↪[Γ.lt.eo]□ (some γl : Option GName) ∗ ∃ P : List EntryModel, monoListLbOwn Γ.kv.rlog P ∗
+    ⌜lastIsClaim Γ.kv P ε ∧ id ∈ (kvLeases Γ.kv P).ids ∧ (logRevGrantIds Γ.kv.lm P).Nodup⌝)
 
 instance srvWp_persistent (Γ : LeaseTimeK) (γl : GName) (id : w64) (ε : Nat) :
     Persistent (srvWp (GF := GF) Γ γl id ε) := by
   unfold srvWp; infer_instance
 
 /-- **`id` was granted after the epoch `ε` began** (`Wg`, §1.3): not live at the prefix ending with `ε`'s claim,
-live at a later prefix of the same claim, with its grant stamp. -/
-def srvWg (Γ : LeaseTimeK) (_γl : GName) (id : w64) (ε : Nat) : IProp GF :=
-  iprop((∃ (P Pc : List EntryModel), monoListLbOwn Γ.kv.rlog P ∗
+live at a later prefix of the same claim, with its grant stamp; (#90 s23) with `ε`'s owner and the prefix's grant ids
+distinct, as `srvWp`. -/
+def srvWg (Γ : LeaseTimeK) (γl : GName) (id : w64) (ε : Nat) : IProp GF :=
+  iprop(ε ↪[Γ.lt.eo]□ (some γl : Option GName) ∗ (∃ (P Pc : List EntryModel), monoListLbOwn Γ.kv.rlog P ∗
       ⌜uint.nat (kvClaim Γ.kv P) = ε ∧ Pc <+: P ∧ lastIsClaim Γ.kv Pc ε ∧ id ∉ (kvLeases Γ.kv Pc).ids ∧
-        id ∈ (kvLeases Γ.kv P).ids⌝) ∗
+        id ∈ (kvLeases Γ.kv P).ids ∧ (logRevGrantIds Γ.kv.lm P).Nodup⌝) ∗
     ∃ τ0 : Rat, id ↪[Γ.lt.gs]□ τ0)
 
 instance srvWg_persistent (Γ : LeaseTimeK) (γl : GName) (id : w64) (ε : Nat) :
@@ -583,10 +618,12 @@ theorem promiseOkK_renew (Γ : LeaseTimeK) (γl : GName) (id ε claim : w64) (n 
     (t : w64)
     (hcl : uint.Z claim ≤ uint.Z ε) (hx : promiseUntilK τ0 t ≤ x.E)
     (hack : τ0 ≤ τc + (Γ.D : Rat) / (1 + Clock.rho)) :
-    ⊢ uint.nat ε ↪[Γ.lt.eo]□ (some γl : Option GName) -∗ lease.renewTok (GF := GF) γl id (uint.nat ε) n x -∗
+    ⊢ promiseWitK Γ.kv id ε -∗ uint.nat ε ↪[Γ.lt.eo]□ (some γl : Option GName) -∗
+      lease.renewTok (GF := GF) γl id (uint.nat ε) n x -∗
       stampOkK Γ claim τc -∗ ttlK Γ id t -∗ promiseOkK Γ id ε (promiseUntilK τ0 t) := by
-  iintro #He #Htok #Hs #Ht
+  iintro #Hw #He #Htok #Hs #Ht
   iunfold promiseOkK
+  iframe Hw
   isplitl
   · iexists τc, t
     ihave #Hs' := stampOkK_mono Γ τc hcl $$ Hs
@@ -608,9 +645,11 @@ theorem promiseOkK_renew (Γ : LeaseTimeK) (γl : GName) (id ε claim : w64) (n 
 validated for `c` (`stampOkK`, made at the commit): the grant promise is justified (its (F) at `τ := τ0` with `D ≥ 0`,
 its (S) the stamp arm). -/
 theorem promiseOkK_grant (Γ : LeaseTimeK) (id c : w64) (τ0 : Rat) (t : w64) (hD : 0 ≤ Γ.D) :
-    ⊢ id ↪[Γ.lt.gs]□ τ0 -∗ stampOkK (GF := GF) Γ c τ0 -∗ ttlK Γ id t -∗ promiseOkK Γ id c (promiseUntilK τ0 t) := by
-  iintro #Hg #Hs #Ht
+    ⊢ promiseWitK Γ.kv id c -∗ id ↪[Γ.lt.gs]□ τ0 -∗ stampOkK (GF := GF) Γ c τ0 -∗ ttlK Γ id t -∗
+      promiseOkK Γ id c (promiseUntilK τ0 t) := by
+  iintro #Hw #Hg #Hs #Ht
   iunfold promiseOkK
+  iframe Hw
   isplitl
   · iexists τ0, t
     iframe Hs Ht
@@ -637,7 +676,7 @@ the epoch `ε ≥ c` is sealed at `xs`, with `xs.E ≤ τn`. A promise `(c', X)`
 - `c' = ε`, the grant promise: at most the seal (`hgr`, the segment's `.grant` entry, Grant's post, and `(mono)`);
 - `c' < ε`: (iii), the segment promoted (`ε`'s record at `τs` after the promise's registration, `stampOkK_rec`;
   L1 at the seal, `late_le_floor`, the lease's TTL the promise's, `httl`), or granted in `ε`, where no older promise
-  exists (`hno`, `Wg` against the promise's witness).
+  exists (`hno`, `Wg` against the promise's witness (W), `promiseWitK`: #90 s23).
 The lessor facts are hypotheses (r28-srv (3)); step 4 discharges them from `Expired`'s post and `lessorTimeInv`.
 (#90 r29) The seal is of the segment `n`; `hseg` is the lessor's `lease.renewTok_le_seal` (tokens of the segment `n`),
 and `hinc` (no token of the epoch in another segment: a re-grant of the id in the epoch, or a grant of an id live at
@@ -652,14 +691,14 @@ theorem closeOkK_of_seal (Γ : LeaseTimeK) (γl : GName) (id c : w64) (ε n : Na
         |={(⊤ : CoPset) \ ↑promiseN}=> ⌜promiseUntilK τ0 t ≤ xs.E⌝) -∗
       ((∃ (cε : w64) (τs : Rat) (γl' : GName), ⌜uint.nat cε = ε ∧ lease.floorOk τs Γ.D xs⌝ ∗
           promoRecK Γ cε τs γl' ∗ □ (∀ t : w64, ttlK Γ id t -∗ ⌜xs.t = sint.Z t⌝)) ∨
-        (□ ∀ (c' : w64) (τ : Rat) (t : w64), ⌜uint.nat c' < ε⌝ -∗ stampOkK Γ c' τ -∗ ttlK Γ id t -∗ False)) -∗
+        (□ ∀ c' : w64, ⌜uint.nat c' < ε⌝ -∗ promiseWitK Γ.kv id c' -∗ False)) -∗
       closeOkK Γ id c τn := by
   iintro #Hpr #He #Hseg #Hinc #Hgr #Hold
   iunfold closeOkK
   imodintro
   iintro %c' %X %hc' #Hp
   iunfold promiseOkK at Hp
-  icases Hp with ⟨⟨%τ, %t, #Hs, #Ht, %hF⟩, #HS⟩
+  icases Hp with ⟨#Hw, ⟨%τ, %t, #Hs, #Ht, %hF⟩, #HS⟩
   have hc'c : uint.nat c' ≤ uint.nat c := by simp only [uint.Z, uint.nat] at hc' ⊢; omega
   by_cases hεc : uint.nat c' = ε
   · -- the same epoch: (S)
@@ -693,7 +732,7 @@ theorem closeOkK_of_seal (Γ : LeaseTimeK) (γl : GName) (id c : w64) (ε n : Na
       ipureintro
       have hx : X ≤ τ + ((Γ.D + xs.t * 1000000000 : Int) : Rat) / (1 + Clock.rho) := by rw [ht]; exact hF
       exact Rat.le_trans (lease.late_le_floor hx hτ hcε'.2) hE
-    · ihave %hf := Hno $$ %c' %τ %t %hlt Hs Ht
+    · ihave %hf := Hno $$ %c' %hlt Hw
       exact hf.elim
 
 end srv
