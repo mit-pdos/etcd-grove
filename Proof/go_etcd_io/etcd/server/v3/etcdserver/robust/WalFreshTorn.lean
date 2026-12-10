@@ -26,6 +26,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalRestartBoot
 public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.TouchLend
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RestartWalProbeLent
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WalNoSaveCrash
 
 @[expose] public section
 
@@ -50,18 +51,76 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 
 /-- **Code's witness at the torn probe** (the lent rows' `Wt`; the phase unused). -/
-def walTWt (γw γk γhw : GName) (md : WalMeta) (i : Nat) (t : WalOp) (ic : w64 × w64) (_o : WalPh) : IProp GF :=
-  iprop(ghostVar γw (1 : Qp).half (WalAbs.made md [] 0) ∗ walHdlP γhw ∗
+def walTWt (γw γk γhw : GName) (w : WalAbs) (i : Nat) (t : WalOp) (ic : w64 × w64) (_o : WalPh) : IProp GF :=
+  iprop(ghostVar γw (1 : Qp).half w ∗ walHdlP γhw ∗
     ghostVar γk (1 : Qp).half.half (i, [t], true, ic))
 
 /-- **The torn probe's rows**: the store's content and name part at the probed value, and the torn record. -/
-def walTRows (a : WalA GF) (γnm : GName) (md : WalMeta) (i : Nat) (t : WalOp) (ic : w64 × w64) (_o : WalPh) :
+def walTRows (a : WalA GF) (γnm : GName) (w : WalAbs) (i : Nat) (t : WalOp) (ic : w64 × w64) (_o : WalPh) :
     IProp GF :=
-  iprop(walPhC a (i, [t], true, ic) (WalAbs.made md [] 0) ∗ walNmC a γnm (i, [t], true, ic) (WalAbs.made md [] 0) ∗
+  iprop(walPhC a (i, [t], true, ic) w ∗ walNmC a γnm (i, [t], true, ic) w ∗
     WalFs.walTornI (W := a.W) a.dir i)
 
 /-- **The torn probe's persistent rows**: none. -/
 def walTRowsP (_o : WalPh) : IProp GF := iprop(⌜True⌝)
+
+/-- (data2-torn × tornwin stage 2, (A); E #92 7590120115) **The torn probe's two arms**, at `ic.1 ≠ 1`: area D's blank
+`.made md [] 0`, or the unnamed WAL at `.none` that tornwin's `(2, 0)` probe holds, its ids in the probe's op
+(`.drop ⟨id, cid, 0⟩`, tornwin's (A1) option 1, d4 #92 7590348098). -/
+abbrev walTArm (w : WalAbs) (t : WalOp) (ic : w64 × w64) : Prop :=
+  ic.1 ≠ W64 1 ∧ ((∃ md, w = .made md [] 0) ∨
+    (w = .none ∧ ic = (W64 2, W64 0) ∧ ∃ id cid : w64, t = .drop ⟨id, cid, W64 0⟩))
+
+/-- **The ids the torn probe's WAL is pinned at**: area D's metadata (`md = walMetaEnc id cid`), or the `(2, 0)`
+probe's op. -/
+abbrev walTIds (w : WalAbs) (t : WalOp) (id cid : w64) : Prop :=
+  (∃ md, w = .made md [] 0 ∧ md = walMetaEnc id cid) ∨ (w = .none ∧ t = .drop ⟨id, cid, W64 0⟩)
+
+/-- **Two pins of the same arm encode the same metadata.** -/
+theorem walTIds_enc {w : WalAbs} {t : WalOp} {id cid id' cid' : w64} (h : walTIds w t id cid)
+    (h' : walTIds w t id' cid') : walMetaEnc id' cid' = walMetaEnc id cid := by
+  rcases h with ⟨md, hw, hm⟩ | ⟨hw, ht⟩ <;> rcases h' with ⟨md', hw', hm'⟩ | ⟨hw', ht'⟩
+  · rw [hw] at hw'
+    cases hw'
+    exact hm'.symm.trans hm
+  · rw [hw] at hw'; cases hw'
+  · rw [hw] at hw'; cases hw'
+  · rw [ht] at ht'
+    cases ht'
+    rfl
+
+/-- **What the take-back keeps of the files**: the fields `walNoSaveD` and the name read (only `unl` may move:
+`walRowUnl`, or nothing: `walRowDrop`). -/
+abbrev walTKeep (d d' : WalDur) : Prop :=
+  d'.named = d.named ∧ d'.H = d.H ∧ d'.metadata = d.metadata ∧ d'.sized = d.sized
+
+/-! #### STAND-IN for tornwin's (A1) option 1 (d4 #92 7590348098): **replaced by d4's branch**
+
+The unnamed WAL at the `(2, 0)` probe, pinned to the ids the probe's op records. These two declarations stand for d4's
+definitions and lemma; they are `sorry` here, on the scratch branch only, and go when d4's branch is merged. -/
+
+/-- STAND-IN (replaced by d4's branch): `walUnnP a i id cid w`. -/
+def walUnnPM (a : WalA GF) (i : Nat) (id cid : w64) (w : WalAbs) : IProp GF :=
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iprop(⌜w = .none⌝ ∗ ∃ d : WalDur, WalFs.walDiskAtI a.dir i d ∗
+    ⌜walNoSaveD d ∧ d.named = false ∧ d.metadata = walMetaEnc id cid⌝)
+
+/-- STAND-IN (replaced by d4's branch): the `(2, 0)` probe's content at the op `.drop ⟨id, cid, 0⟩` is the pinned
+unnamed WAL. -/
+theorem walPhC_unnPM (a : WalA GF) (i : Nat) (id cid : w64) (w : WalAbs) :
+    walPhC a (i, [.drop ⟨id, cid, W64 0⟩], true, (W64 2, W64 0)) w = walUnnPM a i id cid w := by
+  sorry
+
+/-- STAND-IN (replaced by d4's branch): at the `(2, 0)` probe the key's op records the unnamed WAL's ids (the
+reprobe and the probe set it; the store's invariant keeps it). -/
+theorem walStoreF_unnOp (a : WalA GF) (Q : WalAbs → IProp GF) [∀ w, Timeless (Q w)] (tok : IProp GF) [Timeless tok]
+    (γw γk γhw γnm : GName) (i : Nat) (t : WalOp) (ic : w64 × w64) :
+    walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm w ∗ Q w)) tok ∗
+      ghostVar γk (1 : Qp).half.half (i, [t], true, ic) ⊢ |={⊤}=>
+      ghostVar γk (1 : Qp).half.half (i, [t], true, ic) ∗
+      ⌜ic = (W64 2, W64 0) → ∃ id cid : w64, t = .drop ⟨id, cid, W64 0⟩⌝ := by
+  sorry
+
 
 /-- **A probed content at a torn incarnation is area D's files** (`ic.1 ≠ 1`): `walRestDN`'s files, or
 `walRestAtN`'s area-D arm, its clean arm refuted by the torn record; and the content back from any such files. -/
@@ -117,40 +176,73 @@ theorem walPhC_tornView (a : WalA GF) (md : WalMeta) (i : Nat) (t : WalOp) (ic :
       · iexact Hk
       ipureintro; exact hmd'
 
-/-- **The torn probe's rows hold area D's WAL** at `i`: its durable state, the files' facts (nothing in the server's
-history, nothing cut or purged, named) and the metadata's ids; and the rows back at any state with those facts. -/
-theorem walTRows_view (a : WalA GF) (γnm : GName) (md : WalMeta) (i : Nat) (t : WalOp) (ic : w64 × w64) (o : WalPh)
-    (hic : ic.1 ≠ W64 1) :
-    walTRows a γnm md i t ic o ⊢ ∃ (id cid : w64) (σ : StorContents) (d : WalDur),
+/-- **The torn probe's rows hold its WAL** at `i`: its durable state, the files' facts (nothing in the server's
+history, nothing cut or purged) at the ids the arm pins (`walTIds`); and the rows back at any state with those facts
+that keeps what the take-back keeps (`walTKeep`). Area D's files (named), or (`(2, 0)`) the unnamed WAL with nothing
+saved, of the metadata the probe's op records. -/
+theorem walTRows_view (a : WalA GF) (γnm : GName) (w : WalAbs) (i : Nat) (t : WalOp) (ic : w64 × w64) (o : WalPh)
+    (harm : walTArm w t ic) :
+    walTRows a γnm w i t ic o ⊢ ∃ (id cid : w64) (σ : StorContents) (d : WalDur),
       (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
        iprop(WalFs.walDiskAtI a.dir i d ∗
-        ⌜walFilesFactsC id cid σ [] d ∧ d.cut = 0 ∧ d.pur = 0 ∧ d.named = true ∧ md = walMetaEnc id cid⌝ ∗
+        ⌜walFilesFactsC id cid σ [] d ∧ d.cut = 0 ∧ d.pur = 0 ∧ walTIds w t id cid⌝ ∗
         (∀ d' : WalDur, WalFs.walDiskAtI a.dir i d' -∗
-          ⌜walFilesFactsC id cid σ [] d' ∧ d'.cut = 0 ∧ d'.pur = 0 ∧ d'.named = true⌝ -∗
-          walTRows a γnm md i t ic o))) := by
+          ⌜walFilesFactsC id cid σ [] d' ∧ d'.cut = 0 ∧ d'.pur = 0 ∧ walTKeep d d'⌝ -∗
+          walTRows a γnm w i t ic o))) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-  unfold walTRows
-  iintro ⟨Hc, Hm, #Ht⟩
-  icases walPhC_tornView a md i t ic hic $$ [Hc] with ⟨%σ, %id, %cid, Hk, %hmd, Hback⟩
-  · isplitl [Hc]
-    · iexact Hc
+  obtain ⟨hic, ⟨md, rfl⟩ | ⟨rfl, rfl, id0, cid0, rfl⟩⟩ := harm
+  · unfold walTRows
+    iintro ⟨Hc, Hm, #Ht⟩
+    icases walPhC_tornView a md i t ic hic $$ [Hc] with ⟨%σ, %id, %cid, Hk, %hmd, Hback⟩
+    · isplitl [Hc]
+      · iexact Hc
+      iexact Ht
+    unfold walFilesKN
+    icases Hk with ⟨%d, Hd, #Hn, #Hsy, %hf⟩
+    iexists id, cid, σ, d
+    isplitl [Hd]
+    · iexact Hd
+    isplitr
+    · ipureintro; exact ⟨hf.1, hf.2.1, hf.2.2.1, Or.inl ⟨md, rfl, hmd⟩⟩
+    iintro %d' Hd' %hf'
+    isplitl [Hd' Hback]
+    · iapply Hback $$ %σ %id %cid [Hd'] %hmd
+      iexists d'
+      iframe Hd' Hn Hsy
+      ipureintro; exact ⟨hf'.1, hf'.2.1, hf'.2.2.1, hf'.2.2.2.1.trans hf.2.2.2⟩
+    isplitl [Hm]
+    · iexact Hm
     iexact Ht
-  unfold walFilesKN
-  icases Hk with ⟨%d, Hd, #Hn, #Hsy, %hf⟩
-  iexists id, cid, σ, d
-  isplitl [Hd]
-  · iexact Hd
-  isplitr
-  · ipureintro; exact ⟨hf.1, hf.2.1, hf.2.2.1, hf.2.2.2, hmd⟩
-  iintro %d' Hd' %hf'
-  isplitl [Hd' Hback]
-  · iapply Hback $$ %σ %id %cid [Hd'] %hmd
-    iexists d'
-    iframe Hd' Hn Hsy
-    ipureintro; exact hf'
-  isplitl [Hm]
-  · iexact Hm
-  iexact Ht
+  · unfold walTRows
+    rw [walPhC_unnPM]
+    iintro ⟨Hc, Hm, #Ht⟩
+    iunfold walUnnPM at Hc
+    icases Hc with ⟨%hw, %d, Hd, %hd⟩
+    obtain ⟨hnd, hnm, hmd⟩ := hd
+    obtain ⟨id', cid', hfc, hc, hp⟩ := walFilesFactsC_noSave hnd
+    have hfc0 : walFilesFactsC id0 cid0 EtcdGrove.walFresh [] d :=
+      walFilesFactsC_reid hfc (hfc.2.2.2.2.2.1.symm.trans hmd)
+    iexists id0, cid0, EtcdGrove.walFresh, d
+    isplitl [Hd]
+    · iexact Hd
+    isplitr
+    · ipureintro; exact ⟨hfc0, hc, hp, Or.inr ⟨rfl, rfl⟩⟩
+    iintro %d' Hd' %hf'
+    obtain ⟨-, hc', hp', hn', hH', hm', hs'⟩ := hf'
+    isplitl [Hd']
+    · iunfold walUnnPM
+      isplitr
+      · ipureintro; exact hw
+      iexists d'
+      iframe Hd'
+      ipureintro
+      refine ⟨⟨?_, hc', ?_, ?_, hp'⟩, hn'.trans hnm, hm'.trans hmd⟩
+      · rw [hH']; exact hnd.1
+      · rw [hm']; exact hnd.2.2.1
+      · rw [hs']; exact hnd.2.2.2.1
+    isplitl [Hm]
+    · iexact Hm
+    iexact Ht
 
 /-- **The files' facts at other ids of the same metadata, at the empty history's contents.** -/
 theorem walFilesFactsC_reid {id cid id' cid' : w64} {σ : StorContents} {d : WalDur}
@@ -174,32 +266,32 @@ theorem walRowUnl_mono {Ph : Type} (RowsT : Ph → IProp GF) (a : WalA GF) (iw :
   iexact Hback
 
 /-- **The torn probe's rows read no `unl`** (`walRowUnl`, the lens `wp_tornLentG` and `tornLawF` take), at the ids
-`md` encodes and the empty history's contents. -/
-theorem walTRows_unl (a : WalA GF) (γnm : GName) (md : WalMeta) (i : Nat) (t : WalOp) (ic : w64 × w64) (o : WalPh)
-    (id cid : w64) (hic : ic.1 ≠ W64 1) (hmd : md = walMetaEnc id cid) :
-    walRowUnl (walTRows a γnm md i t ic) a i
+the arm pins (`walTIds`) and the empty history's contents. -/
+theorem walTRows_unl (a : WalA GF) (γnm : GName) (w : WalAbs) (i : Nat) (t : WalOp) (ic : w64 × w64) (o : WalPh)
+    (id cid : w64) (harm : walTArm w t ic) (hids : walTIds w t id cid) :
+    walRowUnl (walTRows a γnm w i t ic) a i
       (fun d => walFilesFactsC id cid EtcdGrove.walFresh [] d ∧ d.cut = 0 ∧ d.pur = 0) o := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   unfold walRowUnl
   iintro HT
-  icases walTRows_view a γnm md i t ic o hic $$ HT with ⟨%id', %cid', %σ, %d, Hd, %hf, Hback⟩
-  obtain ⟨hfc, hc, hp, hn, hmd'⟩ := hf
+  icases walTRows_view a γnm w i t ic o harm $$ HT with ⟨%id', %cid', %σ, %d, Hd, %hf, Hback⟩
+  obtain ⟨hfc, hc, hp, hids'⟩ := hf
   iexists d
   isplitl [Hd]
   · iexact Hd
   isplitr
-  · ipureintro; exact ⟨walFilesFactsC_reid hfc (hmd'.symm.trans hmd), hc, hp⟩
+  · ipureintro; exact ⟨walFilesFactsC_reid hfc (walTIds_enc hids hids'), hc, hp⟩
   iintro %u Hd
   have hf' : walFilesFactsC id' cid' σ [] { d with unl := u } ∧ ({ d with unl := u } : WalDur).cut = 0 ∧
-      ({ d with unl := u } : WalDur).pur = 0 ∧ ({ d with unl := u } : WalDur).named = true :=
-    ⟨hfc, hc, hp, hn⟩
+      ({ d with unl := u } : WalDur).pur = 0 ∧ walTKeep d { d with unl := u } :=
+    ⟨hfc, hc, hp, rfl, rfl, rfl, rfl⟩
   iapply Hback $$ %({ d with unl := u } : WalDur) Hd %hf'
 
 /-- **The torn probe's rows hold its WAL sized and empty in the server's history, and take it back** (`walRowDrop` at
 the empty history: no drop is pending, so the commit puts back the same state). -/
-theorem walTRows_drop (a : WalA GF) (γnm : GName) (md : WalMeta) (i : Nat) (t : WalOp) (ic : w64 × w64) (o : WalPh)
-    (hic : ic.1 ≠ W64 1) :
-    walRowDrop (walTRows a γnm md i t ic) a i [] o o := by
+theorem walTRows_drop (a : WalA GF) (γnm : GName) (w : WalAbs) (i : Nat) (t : WalOp) (ic : w64 × w64) (o : WalPh)
+    (harm : walTArm w t ic) :
+    walRowDrop (walTRows a γnm w i t ic) a i [] o o := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   have hX : walDropOps (walPendDrop ([] : WalHist)) = [] := by
     first
@@ -210,9 +302,9 @@ theorem walTRows_drop (a : WalA GF) (γnm : GName) (md : WalMeta) (i : Nat) (t :
   rw [hX]
   simp only [List.append_nil]
   iintro HT
-  icases walTRows_view a γnm md i t ic o hic $$ HT with ⟨%id', %cid', %σ, %d, Hd, %hf, Hback⟩
-  obtain ⟨hfc, hc, hp, hn, -⟩ := hf
-  have hf' : walFilesFactsC id' cid' σ [] d ∧ d.cut = 0 ∧ d.pur = 0 ∧ d.named = true := ⟨hfc, hc, hp, hn⟩
+  icases walTRows_view a γnm w i t ic o harm $$ HT with ⟨%id', %cid', %σ, %d, Hd, %hf, Hback⟩
+  obtain ⟨hfc, hc, hp, -⟩ := hf
+  have hf' : walFilesFactsC id' cid' σ [] d ∧ d.cut = 0 ∧ d.pur = 0 ∧ walTKeep d d := ⟨hfc, hc, hp, rfl, rfl, rfl, rfl⟩
   iexists d
   isplitl [Hd]
   · iexact Hd
@@ -227,17 +319,17 @@ theorem walTRows_drop (a : WalA GF) (γnm : GName) (md : WalMeta) (i : Nat) (t :
 /-- **The store lends the torn probe's rows** at `walStoreN` (`srvFilesLent`): opening it at code's witness gives the
 content and name part (`walStoreF_accW`), with the torn record beside; the take-back closes it at the same value. -/
 theorem walStoreLentF (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (γw γk γhw γnm γtw : GName)
-    (md : WalMeta) (i : Nat) (t : WalOp) (ic : w64 × w64)
-    (hfr : ∃ k : WalFresh, (WalAbs.made md [] 0).fresh? = some k) :
+    (w : WalAbs) (i : Nat) (t : WalOp) (ic : w64 × w64)
+    (hfr : ∃ k : WalFresh, w.fresh? = some k) :
     walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm w ∗ X w)) (token γtw) ⊢
       WalFs.walTornI (W := a.W) a.dir i -∗
-      srvFilesLent walStoreN (walTWt γw γk γhw md i t ic) (walTRows a γnm md i t ic) walTRowsP := by
+      srvFilesLent walStoreN (walTWt γw γk γhw w i t ic) (walTRows a γnm w i t ic) walTRowsP := by
   iintro #Hs #Ht
   unfold srvFilesLent
   iintro !> %E %o %hE Hw Hnc
   iunfold walTWt at Hw
   icases Hw with ⟨Hg, Hp, Hk⟩
-  imod walStoreF_accW a X (token γtw) γw γk γhw γnm (WalAbs.made md [] 0) (i, [t], true, ic) E hE hfr (by simp)
+  imod walStoreF_accW a X (token γtw) γw γk γhw γnm w (i, [t], true, ic) E hE hfr (by simp)
     $$ [Hs Hg Hp Hk Hnc] with ⟨Hnc, Hc, Hm, HX, Hcl⟩
   · iframe Hs Hg Hp Hk Hnc
   imodintro
@@ -258,7 +350,7 @@ theorem walStoreLentF (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (
   iintro %o' %ho HT -
   iunfold walTRows at HT
   icases HT with ⟨Hc, Hm, -⟩
-  imod Hcl $$ %(i, [t], true, ic) %(WalAbs.made md [] 0) %hfr Hc Hm HX with ⟨Hg, Hp, Hk⟩
+  imod Hcl $$ %(i, [t], true, ic) %w %hfr Hc Hm HX with ⟨Hg, Hp, Hk⟩
   imodintro
   iunfold walTWt
   isplitl [Hg]
@@ -271,33 +363,33 @@ theorem walStoreLentF (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (
 witness, reads area D's WAL at `i` and puts the content back unchanged; its commit says a WAL is there and gives the
 witness back. -/
 theorem walTornAU (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (γw γk γhw γnm γtw : GName)
-    (md : WalMeta) (i : Nat) (t : WalOp) (ic : w64 × w64) (o : WalPh) (hic : ic.1 ≠ W64 1)
-    (hfr : ∃ k : WalFresh, (WalAbs.made md [] 0).fresh? = some k) :
+    (w : WalAbs) (i : Nat) (t : WalOp) (ic : w64 × w64) (o : WalPh) (harm : walTArm w t ic)
+    (hfr : ∃ k : WalFresh, w.fresh? = some k) :
     (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
     walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm w ∗ X w)) (token γtw) ⊢
-      WalFs.walTornI a.dir i -∗ walTWt γw γk γhw md i t ic o -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+      WalFs.walTornI a.dir i -∗ walTWt γw γk γhw w i t ic o -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
       AU <{ ∃∃ x : Option WalDur, WalFs.walDirIsI a.dir i x }> @ WalFs.walAuMask, ∅
         <{ WalFs.walDirIsI a.dir i x, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ ⌜x ≠ none⌝ ∗
-          walTWt γw γk γhw md i t ic o }>) := by
+          walTWt γw γk γhw w i t ic o }>) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro #Hs #Ht Hw Hnc
   iauintro
   unfold atomic_acc
   iunfold walTWt at Hw
   icases Hw with ⟨Hg, Hp, Hk⟩
-  imod walStoreF_accW a X (token γtw) γw γk γhw γnm (WalAbs.made md [] 0) (i, [t], true, ic) WalFs.walAuMask
+  imod walStoreF_accW a X (token γtw) γw γk γhw γnm w (i, [t], true, ic) WalFs.walAuMask
     walStoreN_sub_walAuMask hfr (by simp) $$ [Hs Hg Hp Hk Hnc] with ⟨Hnc, Hc, Hm, HX, Hcl⟩
   · iframe Hs Hg Hp Hk Hnc
-  ihave HT : walTRows a γnm md i t ic o $$ [Hc Hm]
+  ihave HT : walTRows a γnm w i t ic o $$ [Hc Hm]
   · iunfold walTRows
     isplitl [Hc]
     · iexact Hc
     isplitl [Hm]
     · iexact Hm
     iexact Ht
-  icases walTRows_view a γnm md i t ic o hic $$ HT with ⟨%id, %cid, %σ, %d, Hd, %hf, Hback⟩
-  have hf' : walFilesFactsC id cid σ [] d ∧ d.cut = 0 ∧ d.pur = 0 ∧ d.named = true :=
-    ⟨hf.1, hf.2.1, hf.2.2.1, hf.2.2.2.1⟩
+  icases walTRows_view a γnm w i t ic o harm $$ HT with ⟨%id, %cid, %σ, %d, Hd, %hf, Hback⟩
+  have hf' : walFilesFactsC id cid σ [] d ∧ d.cut = 0 ∧ d.pur = 0 ∧ walTKeep d d :=
+    ⟨hf.1, hf.2.1, hf.2.2.1, rfl, rfl, rfl, rfl⟩
   iapply fupd_mask_intro Iris.Std.LawfulSet.empty_subset
   iintro Hclose
   isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
@@ -311,7 +403,7 @@ theorem walTornAU (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X w)
     · iunfold WalFs.walDiskAtI; iexact Hd
     iunfold walTRows at HT
     icases HT with ⟨Hc, Hm, -⟩
-    imod Hcl $$ %(i, [t], true, ic) %(WalAbs.made md [] 0) %hfr Hc Hm HX with ⟨Hg, Hp, Hk⟩
+    imod Hcl $$ %(i, [t], true, ic) %w %hfr Hc Hm HX with ⟨Hg, Hp, Hk⟩
     imodintro
     iframe Hnc
     iunfold walTWt
@@ -322,7 +414,7 @@ theorem walTornAU (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X w)
     · iunfold WalFs.walDiskAtI; iexact Hd
     iunfold walTRows at HT
     icases HT with ⟨Hc, Hm, -⟩
-    imod Hcl $$ %(i, [t], true, ic) %(WalAbs.made md [] 0) %hfr Hc Hm HX with ⟨Hg, Hp, Hk⟩
+    imod Hcl $$ %(i, [t], true, ic) %w %hfr Hc Hm HX with ⟨Hg, Hp, Hk⟩
     imodintro
     iframe Hnc
     isplitr
@@ -380,35 +472,38 @@ theorem walDirWritableAU
   iframe Hao Hpath Hres Hcp
   ipureintro; exact ⟨hia, hca, hfit⟩
 
-/-- **The metadata's ids, read off the store's content** at the torn probe (the content is area D's files, of
-metadata `walMetaEnc id cid`), the store closed again at the same value. -/
+/-- **The ids, read off the store's content** at the torn probe (area D's files, of metadata `walMetaEnc id cid`, or
+the `(2, 0)` probe's op), the store closed again at the same value. -/
 theorem walTornIds (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (γw γk γhw γnm γtw : GName)
-    (md : WalMeta) (i : Nat) (t : WalOp) (ic : w64 × w64) (o : WalPh) (hic : ic.1 ≠ W64 1)
-    (hfr : ∃ k : WalFresh, (WalAbs.made md [] 0).fresh? = some k) :
+    (w : WalAbs) (i : Nat) (t : WalOp) (ic : w64 × w64) (o : WalPh) (harm : walTArm w t ic)
+    (hfr : ∃ k : WalFresh, w.fresh? = some k) :
     walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm w ∗ X w)) (token γtw) ∗
-      WalFs.walTornI (W := a.W) a.dir i ∗ walTWt γw γk γhw md i t ic o ∗
+      WalFs.walTornI (W := a.W) a.dir i ∗ walTWt γw γk γhw w i t ic o ∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ⊢
-      |={⊤}=> notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ walTWt γw γk γhw md i t ic o ∗
-        ⌜∃ id cid : w64, md = walMetaEnc id cid⌝ := by
+      |={⊤}=> notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ walTWt γw γk γhw w i t ic o ∗
+        ⌜∃ id cid : w64, walTIds w t id cid⌝ := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro ⟨#Hs, #Ht, Hw, Hnc⟩
   iunfold walTWt at Hw
   icases Hw with ⟨Hg, Hp, Hk⟩
-  imod walStoreF_accW a X (token γtw) γw γk γhw γnm (WalAbs.made md [] 0) (i, [t], true, ic) ⊤
+  imod walStoreF_accW a X (token γtw) γw γk γhw γnm w (i, [t], true, ic) ⊤
     (fun _ _ => CoPset.mem_full) hfr (by simp) $$ [Hs Hg Hp Hk Hnc] with ⟨Hnc, Hc, Hm, HX, Hcl⟩
   · iframe Hs Hg Hp Hk Hnc
-  icases walPhC_tornView a md i t ic hic $$ [Hc] with ⟨%σ, %id, %cid, Hf, %hmd, Hback⟩
-  · isplitl [Hc]
-    · iexact Hc
-    iexact Ht
-  ihave Hc := Hback $$ %σ %id %cid Hf %hmd
-  imod Hcl $$ %(i, [t], true, ic) %(WalAbs.made md [] 0) %hfr Hc Hm HX with ⟨Hg, Hp, Hk⟩
+  icases walTRows_view a γnm w i t ic o harm $$ [Hc Hm] with ⟨%id, %cid, %σ, %d, Hd, %hf, Hback⟩
+  · iunfold walTRows
+    iframe Hc Hm Ht
+  have hk : walFilesFactsC id cid σ [] d ∧ d.cut = 0 ∧ d.pur = 0 ∧ walTKeep d d :=
+    ⟨hf.1, hf.2.1, hf.2.2.1, rfl, rfl, rfl, rfl⟩
+  ihave HT := Hback $$ %d Hd %hk
+  iunfold walTRows at HT
+  icases HT with ⟨Hc, Hm, -⟩
+  imod Hcl $$ %(i, [t], true, ic) %w %hfr Hc Hm HX with ⟨Hg, Hp, Hk⟩
   imodintro
   iframe Hnc
   isplitl [Hg Hp Hk]
   · iunfold walTWt
     iframe Hg Hp Hk
-  ipureintro; exact ⟨id, cid, hmd⟩
+  ipureintro; exact ⟨id, cid, hf.2.2.2⟩
 
 /-- **The fresh area's pieces as the lent forms' `walFilesH ∗ walAreaHeld a 1`** (the root's whole call permission
 split into its half and the WAL directory's half, one key: `walArea_permJoin`'s), and back. -/

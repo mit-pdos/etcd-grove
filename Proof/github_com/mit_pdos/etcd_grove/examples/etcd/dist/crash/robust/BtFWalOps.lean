@@ -118,14 +118,17 @@ theorem walExistF_holds
 
 /-- **The WAL side after `Unsaved`'s `(false, nil)`** (`BtFWal.Wh`; H7-discard2 task 3, ledger "H7-discard2 task 3"): as
 `walWt`, code's witness probed at an `ic` with `ic.1 ≠ 1` at a blank `.made` WAL (only area D's: every other phase
-answers `(true, nil)`), at an incarnation recorded torn (`walTornI`, `wal.Unsaved.spec`'s U1). -/
+answers `(true, nil)`), at an incarnation recorded torn (`walTornI`, `wal.Unsaved.spec`'s U1). (data2-torn × tornwin
+stage 2, (A); E #92 7590120115) Also the unnamed WAL at `.none` that tornwin's `(2, 0)` probe holds, its ids in the
+probe's op (`walTArm`). -/
 def walWh (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF) (X : WalAbs → IProp GF)
     (γw γk γhw γnm γtw : GName) : IProp GF :=
   iprop(⌜@Fs.FsNoErr a.ext ∧ a.dir = srvWalDirOf cfg.DataDir' ∧ cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝ ∗
     walAreaFreshAK a (srvWalDirOf cfg.DataDir') ∗
     walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm w ∗ X w)) (token γtw) ∗
-    walAreaInv a ∗ ∃ (md : WalMeta) (i : Nat) (ic : w64 × w64),
-      ⌜ic.1 ≠ W64 1⌝ ∗ walRWP γw γk γhw (WalAbs.made md [] 0) i true ic ∗ WalFs.walTornI (W := a.W) a.dir i)
+    walAreaInv a ∗ ∃ (w : WalAbs) (i : Nat) (ic : w64 × w64) (t : WalOp),
+      ⌜walTArm w t ic ∧ ∃ k : WalFresh, w.fresh? = some k⌝ ∗ walTWt γw γk γhw w i t ic WalPh.handle ∗
+      WalFs.walTornI (W := a.W) a.dir i)
 
 /-- **The WAL side after `Unsaved`'s error** (`BtFWal.We`): as `walWt`, code's witness probed at an `ic` with
 `ic.1 ≠ 1` (only area D's: every other phase answers `(true, nil)`). `walWh`'s text before task 3. -/
@@ -209,6 +212,9 @@ theorem walUnsavedF_holds
   · -- probed
     iunfold walRWP at Hr
     icases Hr with ⟨Hg, Hhp, %hfr, %t, Hk⟩
+    -- the `(2, 0)` probe's op records the unnamed WAL's ids (tornwin's (A1) option 1)
+    imod walStoreF_unnOp a X (token γtw) γw γk γhw γnm i t ic $$ [Hs Hk] with ⟨Hk, %hop⟩
+    · iframe Hs Hk
     wp_apply (walFreshUnsaved hUn a X γw γk γhw γnm γtw w (i, [t], true, ic) cfg.Logger' (srvWalDirOf cfg.DataDir')
         hfr rfl (by simp) hne) $$ [Hak Hg Hhp Hk] as %b %err ⟨Hak, Hg, Hhp, Hk, %hbt, #Hu1⟩
     · iframe Hak Hg Hhp Hk Hs Hlg
@@ -241,24 +247,28 @@ theorem walUnsavedF_holds
         ileft
         isplitr
         · ipureintro; exact ⟨hbf, he⟩
-        obtain ⟨md, rfl⟩ := hic1.resolve_left hic1'
         icases Hu1 with (%hu | #Ht)
-        · exfalso; exact hu hbf he ⟨md, rfl⟩
+        · exfalso
+          rcases hic1.resolve_left hic1' with ⟨md, rfl⟩ | rfl
+          · exact hu hbf he (Or.inl ⟨md, rfl⟩)
+          · rcases hw with rfl | ⟨md, rfl⟩
+            · exact hu hbf he (Or.inr ⟨rfl, rfl, rfl⟩)
+            · exact hu hbf he (Or.inl ⟨md, rfl⟩)
         iunfold walWh
         iframe Hak Hs Hai
         isplitr
         · ipureintro; exact ⟨hne, had', hdd'⟩
-        iexists md, i, ic
+        iexists w, i, ic, t
         isplitr
-        · ipureintro; exact hic1'
-        isplitl [Hg Hhp Hk]
-        · iunfold walRWP
-          iframe Hg Hhp
-          isplitr
-          · ipureintro; exact hfr
-          iexists t
-          iexact Hk
-        iexact Ht
+        · ipureintro
+          refine ⟨⟨hic1', ?_⟩, hfr⟩
+          rcases hic1.resolve_left hic1' with ⟨md, hm⟩ | hic2
+          · exact Or.inl ⟨md, hm⟩
+          · rcases hw with h0 | ⟨md, hm⟩
+            · exact Or.inr ⟨h0, hic2, hop hic2⟩
+            · exact Or.inl ⟨md, hm⟩
+        iunfold walTWt
+        iframe Hg Hhp Hk Ht
       · iright
         isplitr
         · ipureintro; exact he
@@ -472,50 +482,37 @@ theorem walWh_vse (hT : wal.ValidSnapshotEntries.tornLawF.law (GF := GF)) [go.Ba
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro %Φ ⟨#Hpkg, #Hlg, Hwh⟩ HΦ
   iunfold walWh at Hwh
-  icases Hwh with ⟨%hp, Hak, #Hs, #Hai, %md, %i, %ic, %hic, Hr, #Ht⟩
+  icases Hwh with ⟨%hp, Hak, #Hs, #Hai, %w, %i, %ic, %t, %hah, Hw, #Ht⟩
   obtain ⟨hne, had, hdd⟩ := hp
-  iunfold walRWP at Hr
-  icases Hr with ⟨Hg, Hhp, %hfr, %t, Hk⟩
-  ihave Hw : walTWt γw γk γhw md i t ic .handle $$ [Hg Hhp Hk]
-  · iunfold walTWt
-    iframe Hg Hhp Hk
+  obtain ⟨harm, hfr⟩ := hah
   iapply (wp_notCrashed_acc _ _ rfl)
   iintro Hnc
-  imod walTornIds a X γw γk γhw γnm γtw md i t ic .handle hic hfr $$ [Hw Hnc] with ⟨Hnc, Hw, %hids⟩
+  imod walTornIds a X γw γk γhw γnm γtw w i t ic .handle harm hfr $$ [Hw Hnc] with ⟨Hnc, Hw, %hids⟩
   · iframe Hs Ht Hw Hnc
   imodintro
   iframe Hnc
-  obtain ⟨id, cid, hmd⟩ := hids
+  obtain ⟨id, cid, hids⟩ := hids
   icases walAreaFreshAK_split a _ $$ Hak with ⟨Hfh, Hheld, Hakb⟩
   icases walAreaHeld_facts a 1 $$ Hheld with ⟨Hheld, %hfa⟩
   obtain ⟨hia, hca, hP⟩ := hfa
-  ihave #Hlent := walStoreLentF a X γw γk γhw γnm γtw md i t ic hfr $$ Hs Ht
-  wp_apply (hT walStoreN (walTWt γw γk γhw md i t ic) (walTRows a γnm md i t ic) walTRowsP .handle lg a i id cid
+  ihave #Hlent := walStoreLentF a X γw γk γhw γnm γtw w i t ic hfr $$ Hs Ht
+  wp_apply (hT walStoreN (walTWt γw γk γhw w i t ic) (walTRows a γnm w i t ic) walTRowsP .handle lg a i id cid
       EtcdGrove.walFresh 1 cfg.DataDir' had hia hca hP walStoreN_sub_walAuMask
-      (walRowUnl_mono (walTRows a γnm md i t ic) a i _ _ .handle (fun d h => h.1)
-        (walTRows_unl a γnm md i t ic .handle id cid hic hmd)))
+      (walRowUnl_mono (walTRows a γnm w i t ic) a i _ _ .handle (fun d h => h.1)
+        (walTRows_unl a γnm w i t ic .handle id cid harm hids)))
     $$ [Hfh Hw Hheld] as %sl %err ⟨Hheld, Hfh, Hw, Hres⟩
   · iframe; iframe #
   iapply HΦ
   isplitr [Hres]
   · ihave Hak := Hakb $$ Hfh Hheld
-    iunfold walTWt at Hw
-    icases Hw with ⟨Hg, Hhp, Hk⟩
     iunfold walWh
     iframe Hak Hs Hai
     isplitr
     · ipureintro; exact ⟨hne, had, hdd⟩
-    iexists md, i, ic
+    iexists w, i, ic, t
     isplitr
-    · ipureintro; exact hic
-    isplitl [Hg Hhp Hk]
-    · iunfold walRWP
-      iframe Hg Hhp
-      isplitr
-      · ipureintro; exact hfr
-      iexists t
-      iexact Hk
-    iexact Ht
+    · ipureintro; exact ⟨harm, hfr⟩
+    iframe Hw Ht
   iexact Hres
 
 /-- **`fileutil.IsDirWriteable(cfg.WALDir())` on the WAL side after `(false, nil)`** (`walTornF.law`'s second
@@ -533,40 +530,27 @@ theorem walHaveDirW
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro %Φ ⟨#Hpkg, Hwh, HF⟩ HΦ
   iunfold walWh at Hwh
-  icases Hwh with ⟨%hp, Hak, #Hs, #Hai, %md, %i, %ic, %hic, Hr, #Ht⟩
+  icases Hwh with ⟨%hp, Hak, #Hs, #Hai, %w, %i, %ic, %t, %hah, Hw, #Ht⟩
   obtain ⟨hne, had, hdd⟩ := hp
-  iunfold walRWP at Hr
-  icases Hr with ⟨Hg, Hhp, %hfr, %t, Hk⟩
-  ihave Hw : walTWt γw γk γhw md i t ic .handle $$ [Hg Hhp Hk]
-  · iunfold walTWt
-    iframe Hg Hhp Hk
+  obtain ⟨harm, hfr⟩ := hah
   icases walAreaFreshAK_split a _ $$ Hak with ⟨Hfh, Hheld, Hakb⟩
-  ihave Hau := walTornAU a X γw γk γhw γnm γtw md i t ic .handle hic hfr $$ Hs Ht Hw
+  ihave Hau := walTornAU a X γw γk γhw γnm γtw w i t ic .handle harm hfr $$ Hs Ht Hw
   have hdir : cfg.DedicatedWALDir' = a.dir := by rw [hdd, had]
   rw [hdir]
-  wp_apply (walDirWritableAU hW a i 1 (walTWt γw γk γhw md i t ic .handle)) $$ [Hau Hfh Hheld]
+  wp_apply (walDirWritableAU hW a i 1 (walTWt γw γk γhw w i t ic .handle)) $$ [Hau Hfh Hheld]
     as %err ⟨#He, Hw, Hfh, Hheld⟩
   · iframe Hau Hfh Hheld
   iapply HΦ
   iframe He HF
   ihave Hak := Hakb $$ Hfh Hheld
-  iunfold walTWt at Hw
-  icases Hw with ⟨Hg, Hhp, Hk⟩
   iunfold walWh
   iframe Hak Hs Hai
   isplitr
   · ipureintro; exact ⟨hne, had, hdd⟩
-  iexists md, i, ic
+  iexists w, i, ic, t
   isplitr
-  · ipureintro; exact hic
-  isplitl [Hg Hhp Hk]
-  · iunfold walRWP
-    iframe Hg Hhp
-    isplitr
-    · ipureintro; exact hfr
-    iexists t
-    iexact Hk
-  iexact Ht
+  · ipureintro; exact ⟨harm, hfr⟩
+  iframe Hw Ht
 
 open go_etcd_io.etcd.server.v3.etcdserver.cindex in
 /-- **On the WAL side after `(false, nil)` `bootstrapWALFromSnapshot` does not return** (`walTornF.law`'s third
@@ -605,24 +589,20 @@ theorem walHaveTornW
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro %Φ ⟨#Hpkg, #Hlg, Hwh, Hbk⟩ HΦ
   iunfold walWh at Hwh
-  icases Hwh with ⟨%hp, Hak, #Hs, #Hai, %md, %i, %ic, %hic, Hr, #Ht⟩
+  icases Hwh with ⟨%hp, Hak, #Hs, #Hai, %w, %i, %ic, %t, %hah, Hw, #Ht⟩
   obtain ⟨hne, had, hdd⟩ := hp
-  iunfold walRWP at Hr
-  icases Hr with ⟨Hg, Hhp, %hfr, %t, Hk⟩
-  ihave Hw : walTWt γw γk γhw md i t ic .handle $$ [Hg Hhp Hk]
-  · iunfold walTWt
-    iframe Hg Hhp Hk
+  obtain ⟨harm, hfr⟩ := hah
   iapply (wp_notCrashed_acc _ _ rfl)
   iintro Hnc
-  imod walTornIds a X γw γk γhw γnm γtw md i t ic .handle hic hfr $$ [Hw Hnc] with ⟨Hnc, Hw, %hids⟩
+  imod walTornIds a X γw γk γhw γnm γtw w i t ic .handle harm hfr $$ [Hw Hnc] with ⟨Hnc, Hw, %hids⟩
   · iframe Hs Ht Hw Hnc
   imodintro
   iframe Hnc
-  obtain ⟨id, cid, hmd⟩ := hids
+  obtain ⟨id, cid, hids⟩ := hids
   icases walAreaFreshAK_split a _ $$ Hak with ⟨Hfh, Hheld, -⟩
   icases walAreaHeld_facts a 1 $$ Hheld with ⟨Hheld, %hfa⟩
   obtain ⟨hia, hca, hP⟩ := hfa
-  ihave #Hlent := walStoreLentF a X γw γk γhw γnm γtw md i t ic hfr $$ Hs Ht
+  ihave #Hlent := walStoreLentF a X γw γk γhw γnm γtw w i t ic hfr $$ Hs Ht
   iunfold walTornBk at Hbk
   icases Hbk with ⟨%bdq, %bb, %sdq, %so, Hbp, Hsnap⟩
   have hD : a.dir = cfg.DedicatedWALDir' := by rw [had, hdd]
@@ -635,14 +615,14 @@ theorem walHaveTornW
       | (have := congrArg List.length h; simp at this)
   wp_apply (EtcdGrove.bootstrapWALFromSnapshot.wp_tornLentG hWALDir hFatal hInfo hErr hGI hGT hOpen hReadAll hClose
       hRepair hRepairH hDrop hUnm
-      walStoreN (walTWt γw γk γhw md i t ic) (walTRows a γnm md i t ic) walTRowsP
-      iprop(srvFilesLent walStoreN (walTWt γw γk γhw md i t ic) (walTRows a γnm md i t ic) walTRowsP ∗
+      walStoreN (walTWt γw γk γhw w i t ic) (walTRows a γnm w i t ic) walTRowsP
+      iprop(srvFilesLent walStoreN (walTWt γw γk γhw w i t ic) (walTRows a γnm w i t ic) walTRowsP ∗
         WalFs.walTornI (W := a.W) a.dir i)
       a id cid i EtcdGrove.walFresh [] .handle .handle
       (by iintro ⟨#H, -⟩; iexact H)
-      (walTRows_unl a γnm md i t ic .handle id cid hic hmd)
+      (walTRows_unl a γnm w i t ic .handle id cid harm hids)
       (Std.IsPreorder.le_refl _)
-      (walTRows_drop a γnm md i t ic .handle hic)
+      (walTRows_drop a γnm w i t ic .handle harm)
       (by iintro H; iexact H)
       (by iintro ⟨-, #H⟩; iexact H)
       cfg bp bdq bb sdq so 1 walStoreN_sub_walAuMask hU hD hN hia hca hP)

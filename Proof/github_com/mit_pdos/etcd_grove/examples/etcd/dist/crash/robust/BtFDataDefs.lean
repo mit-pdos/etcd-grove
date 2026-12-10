@@ -1648,7 +1648,9 @@ True in real runs: both success arms of `bootstrapBackend.specRestartAtM` (nt = 
 `walTornBk`. It stands for: the `.first` open lend (a store arm lending the whole `db` claim to a crash-mode open, the
 D7/D8-style gaps DataRestartOpen lists, scheduled with them); `specRestartAtM`'s other premises (`bootCfgOk` beyond
 the flag, the write-back budget, `dbOpensOk`, `D ≠ ∅`, which a torn WAL's pending phase gives through `dbLive`,
-`snapOpensOk`, the snap directory's torn input and revival take). -/
+`snapOpensOk`, the snap directory's torn input and revival take). (data2-torn × tornwin stage 2, (A); E #92 7590120115) `walWh` also
+holds the unnamed WAL at tornwin's `(2, 0)` probe; the law stays satisfiable there: that WAL reads as nothing saved
+(`walNoSaveD`), as area D's named blank does, and the backend step passes `walWh` through without reading its arm. -/
 abbrev btfTornOpen.law [go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
     (R0 : DataN → Ino × DirCl × DataSub × backend.Data → DataAbs → IProp GF)
     (L : go_etcd_io.etcd.server.v3.config.ServerConfig → DataN → DataCl GF → DataG → GName → DataAbs → Loc → IProp GF) :

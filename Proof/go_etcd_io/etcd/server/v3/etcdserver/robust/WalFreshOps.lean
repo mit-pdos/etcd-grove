@@ -1578,7 +1578,7 @@ holds a WAL with nothing saved at `ic.1 = 1` (as `walPhC_view`) and also at any 
 theorem walPhC_viewU (a : WalA GF) (v : Nat × WalHist × Bool × (w64 × w64)) (w : WalAbs) (hb : v.2.2.1 = true) :
     walPhC a v w ⊢ ∃ o : Option WalDur, (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
       iprop(WalFs.walDirIsI a.dir v.1 o ∗
-        ⌜(v.2.2.2.1 = W64 1 ∨ ∃ md, w = .made md [] 0) →
+        ⌜(v.2.2.2.1 = W64 1 ∨ (∃ md, w = .made md [] 0) ∨ (v.2.1.length = 1 ∧ w = .none ∧ v.2.2.2.1 = W64 2)) →
           ∃ d : WalDur, o = some d ∧ d.H = [] ∧ d.cut = 0 ∧ d.pur = 0⌝ ∗
         (WalFs.walDirIsI a.dir v.1 o -∗ walPhC a v w))) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
@@ -1602,8 +1602,10 @@ theorem walPhC_viewU (a : WalA GF) (v : Nat × WalHist × Bool × (w64 × w64)) 
     · iexact Hd
     isplitr
     · ipureintro
-      rintro (h | ⟨md, hm⟩)
+      rintro (h | ⟨md, hm⟩ | ⟨hl, -, -⟩)
       · exact absurd h h1
+      rotate_right
+      · simp at hl
       · obtain ⟨hcw, -, hns, -⟩ := ho
         rcases hcw with h | ⟨md', d, -, rfl, -⟩
         · rw [h] at hm; cases hm
@@ -1618,14 +1620,13 @@ theorem walPhC_viewU (a : WalA GF) (v : Nat × WalHist × Bool × (w64 × w64)) 
     · -- (#92 tornwin stage 2) the `(2, 0)` probe: the unnamed WAL, at `.none`
       rw [if_pos h2']
       iintro Hc
-      icases walUnnP_view a i w $$ Hc with ⟨%hw, %d, Hd, -, Hback⟩
+      icases walUnnP_view a i w $$ Hc with ⟨%hw, %d, Hd, %hd, Hback⟩
       iexists some d
       iframe Hd
       isplitr
       · ipureintro
-        rintro (h | ⟨md, hm⟩)
-        · exact absurd h h1
-        · rw [hw] at hm; cases hm
+        intro _
+        exact ⟨d, rfl, hd.1.1, hd.1.2.1, hd.1.2.2.2.2⟩
       iexact Hback
     rw [if_neg h2']
     by_cases h2 : ic.2 = W64 2
@@ -1649,9 +1650,10 @@ theorem walPhC_viewU (a : WalA GF) (v : Nat × WalHist × Bool × (w64 × w64)) 
     · iexact Hd
     isplitr
     · ipureintro
-      rintro (h | h)
+      rintro (h | h | ⟨-, -, h⟩)
       · exact absurd h h1
       · exact hm h
+      · exact absurd h h2'
     iexact Hback
   · simp only [walPhC]; iintro H; iexfalso; iexact H
 
@@ -1709,7 +1711,7 @@ theorem walPhC_clean (a : WalA GF) (v : Nat × WalHist × Bool × (w64 × w64)) 
 def walUnsQ (γw γk γhw : GName) (w : WalAbs) (v : Nat × WalHist × Bool × (w64 × w64)) (o : Option WalDur) :
     IProp GF :=
   iprop(ghostVar γw (1 : Qp).half w ∗ walHdlP γhw ∗ ghostVar γk (1 : Qp).half.half v ∗
-    ⌜(v.2.2.2.1 = W64 1 ∨ ∃ md, w = .made md [] 0) →
+    ⌜(v.2.2.2.1 = W64 1 ∨ (∃ md, w = .made md [] 0) ∨ (v.2.1.length = 1 ∧ w = .none ∧ v.2.2.2.1 = W64 2)) →
       ∃ d : WalDur, o = some d ∧ d.H = [] ∧ d.cut = 0 ∧ d.pur = 0⌝)
 
 /-- **`wal.Unsaved(lg, dir)` on the fresh store** at code's checked or probed value `v` (`bootstrap.go:85`): the
@@ -1730,7 +1732,9 @@ theorem walFreshUnsaved
         ghostVar γw (1 : Qp).half w ∗ walHdlP γhw ∗ ghostVar γk (1 : Qp).half.half v ∗
         ⌜v.2.2.2.1 = W64 1 → b = true ∧ err = GoInterface.nil⌝ ∗
         -- (U1, H7-discard2 task 3) `(false, nil)` at a blank `.made` only at an incarnation recorded torn
-        (⌜b = false → err = GoInterface.nil → (∃ md, w = .made md [] 0) → False⌝ ∨
+        -- (data2-torn × tornwin stage 2) and at the probe's unnamed WAL (`(2, 0)`, `.none`, nothing saved)
+        (⌜b = false → err = GoInterface.nil →
+            ((∃ md, w = .made md [] 0) ∨ (v.2.1.length = 1 ∧ w = .none ∧ v.2.2.2.1 = W64 2)) → False⌝ ∨
           WalFs.walTornI (W := a.W) a.dir v.1) }} := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro %Φ ⟨#Hpkg, #Hlg, Hak, Hg, Hhp, Hk, #Hs⟩ HΦ
