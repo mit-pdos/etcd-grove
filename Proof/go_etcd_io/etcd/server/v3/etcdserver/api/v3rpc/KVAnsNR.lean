@@ -620,12 +620,18 @@ theorem raftKV_of_serverNR [_root_.Perennial.context.Assumptions]
   isplitr
   · iapply kvRangeOk_of_serverNR hRange s E ρ γr wl c F d n tok hau; iframe #; ipureintro; exact Hany
   isplitr
-  · first | iexact HPut | (simp only [srvKVAnsNR]; iexact HPut)
+  · (have h : kvPutOk s (srvKVAnsNR ρ.kv.au s E ρ γr wl c F d n tok) =
+        kvPutOk s (srvKVAnsM ρ.kv.au s E ρ γr wl c F d n tok) := rfl
+      rw [h]; iexact HPut)
   isplitr
-  · first | iexact HDel | (simp only [srvKVAnsNR]; iexact HDel)
+  · (have h : kvDeleteOk s (srvKVAnsNR ρ.kv.au s E ρ γr wl c F d n tok) =
+        kvDeleteOk s (srvKVAnsM ρ.kv.au s E ρ γr wl c F d n tok) := rfl
+      rw [h]; iexact HDel)
   isplitr
   · iapply kvTxnOk_of_serverNR hTxn s E ρ γr wl c F d n tok hau; iframe #; ipureintro; exact Hany
-  first | iexact HGet | (simp only [srvKVAnsNR]; iexact HGet)
+  (have h : kvGetOk s (srvKVAnsNR ρ.kv.au s E ρ γr wl c F d n tok) =
+        kvGetOk s (srvKVAnsM ρ.kv.au s E ρ γr wl c F d n tok) := rfl
+      rw [h]; iexact HGet)
 
 end proofs
 
