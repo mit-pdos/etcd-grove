@@ -80,7 +80,7 @@ abbrev bootLeft.touchData.law : Prop :=
 /-- **`TouchDirAll(lg, cfg.MemberDir())` from `F0`** (`bootFs.touchMember.law`'s twin): an error, or, at some index
 `p` of the intermediate states (the WAL area and its case, `BootLeftStates.lean`), the WAL side `Fw p` and the
 snapshot's input `Fsn p`. -/
-abbrev bootLeft.touchM.law {ρ : Type} (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (F0 : IProp GF)
+abbrev bootLeft.touchM.law {ρ : Type _} (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (F0 : IProp GF)
     (Fw Fsn : ρ → IProp GF) : Prop :=
   ∀ (lg : Loc),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ zapLoggerOk lg ∗ F0 }}
@@ -230,7 +230,7 @@ abbrev bootLeft.fs.law : Prop :=
     (Ir : backend.BNames → IProp GF),
   cfg.UnsafeNoFsync' = false → cfg.DataDir'.length < 2 ^ 60 → Fs.DirFits cfg.DataDir' →
   bootCfgOk cfg → N + 7 + bootWB ≤ backend.wbInit → storage.dbOpensOk →
-  ∃ (ρ κ : Type) (Fw Fsn Fx0 Ft Fu Fv Fh Fe : ρ → IProp GF) (Fx : κ → IProp GF) (Fh1 Fh2 : ρ → Loc → IProp GF),
+  ∃ (ρ : Type 1) (κ : Type) (Fw Fsn Fx0 Ft Fu Fv Fh Fe : ρ → IProp GF) (Fx : κ → IProp GF) (Fh1 Fh2 : ρ → Loc → IProp GF),
     bootLeft.touchD.law cfg (wal.bootResLeftD (GF := GF) cfg) ∧
     bootLeft.touchM.law cfg (wal.bootResLeftD (GF := GF) cfg) Fw Fsn ∧
     (∀ p : ρ,
