@@ -34,11 +34,15 @@ One entry per defect, newest first, in this format:
 - **Decision.** proving-2 (H7 owner), #92 7575762587: gap 1 as proposed, gap 2 with the guarded premise, gap 3 (3a). Gap 3's
   hypothesis and gap 2's parked obligation of `I_comp_crash` change law text on `I_comp_laws`: to coordinator-E on #84
   before landing.
-- **Amendment (2026-12-10, gap 2 (b), proving-2 #92 7576141867).** `compCrash_unbornF` takes the wand
-  `(⌜k = .none ∨ ∃ md, k = .unsaved md⌝ -∗ P.cl.KBnone)`, in place of the `k = .none`-only form (7576014048 (a)) and of the
-  proposed `hUns` conjunct (dropped; `hUns` itself unchanged). Reason: the normalization's guard reads the carry's `d'`,
-  which a premise on the pre-crash `d` reaches only through `hdc` (D10 keeps it unconsumed; at `.opened`/`.moved` `d'.db` is
-  free). Parked at `I_comp_crash` as `hKBnone` (SCAFFOLD, beside `hUnsNamed`, same scope; F12 point 5).
+- **Amendment (2026-12-10, gap 2, E's ruling on #84 7576504844, superseding proving-2 #92 7576141867).**
+  `compCrash_unbornF` takes the wand `(⌜k = .none⌝ -∗ P.cl.KBnone)` (true at `compPK`: `γc` unshot), parked at
+  `I_comp_crash` as `hKBnone`. The `.unsaved` disjunct is not taken (E: false once `Create` has named the WAL; no false
+  obligation parked, even under a `sorry`). The strengthened `hUns` (a conjunct over the pre-crash `d`) is not added: the
+  normalization's guard reads the carry's `d'`, which `d` reaches only through `hdc` (D10 keeps it unconsumed; at
+  `.opened`/`.moved` `d'.db` is free), so the conjunct would be unused. The case (`k = .unsaved`, the crash losing the
+  unnamed WAL, `k' = .none`) is the OPEN `hUnsCarry` (`sorry` inside `compCrash_unbornF`; true in Go); fix: the WAL's
+  unnamed-ness in the statement: `hUnsKB : (∀ md, ⌜k = .unsaved md⌝ -∗ P.cl.KBnone ∨ walNamedX …) -∗` once F12
+  part 2 lands `walNamedX` (proving-2's text; E #84 7578081731).
 - **Amendment (2026-12-10, gap 5, bookkeeping, proving-2 allowed the inequality in 7576080640).** `compDiskF` states
   `N.c.dd ≠ N.c.rw`, not the tie `N.c.rw = a.r`: `compCrash_unbornF` cannot produce the tie (`compKeep` does not carry
   `N.c.rw`), and reads the inequality off the body's `dataDirs` (all three pre-birth phases).
