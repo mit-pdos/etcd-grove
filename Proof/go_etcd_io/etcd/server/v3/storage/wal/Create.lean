@@ -342,7 +342,7 @@ macro "create_named_cont" w:term:max tf:term:max "(" fA:tacticSeq ")" "(" fB:tac
     icases Hod with (⟨%pfd, %hperr, Hpf, Hpfd⟩ | ⟨%hperr, #Hpe, -, %hpdW⟩)
     rotate_left
     · -- `OpenDir` failed: logged, then the deferred `cleanupWAL`
-      have hW2 : free = true → ¬ FsNoErr := fun _ => hpdW.elim id (fun h => absurd hFr.2 h)
+      have hW2 : free = true → ¬ FsNoErr := fun _ => hpdW.elim id (fun h => absurd hFrA.2 h)
       ihave Hperm := osCallPerm_congr _ (hkcR nm).symm $$ Hperm
       ihave Hperm := walPerm_toW hWRc (child r nm) _ $$ Hperm
       ihave Hw := Hw $$ Hperm
@@ -702,6 +702,7 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
     ⟨hnoerr.1.mono (fun p hp => .inr (.inl (by rw [hp, tmp_path]))), by rw [← tmp_path]; exact hnoerr.2.1⟩
   have hFr : FsNoErrAt r :=
     ⟨hnoerr.1.mono (fun p hp => .inr (.inr hp)), pathFits_area hnoerr.2.2⟩
+  have hFrA : FsNoErrAt r := hFr
   ihave Ht : tmpAny jr (tmpName nm) (h.restrict jr (N.inter [tmpName nm])) $$ [HT Hts]
   · unfold tmpAny; rw [hTt]; iframe
   wp_apply wp_existTmpNE wp_FExist r (tmpName nm) R jr qp _ 1 (tmpName_nameOk hnmO) $$ [Hp Ht Hperm]

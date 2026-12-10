@@ -1968,36 +1968,6 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_syncPreL [ExtSemantics cloc
     _root_.Perennial.EtcdGrove.walfs.zap.Logger.wp_Warn
 
 omit W in
-theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_syncPre [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
-    _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specPre (GF := GF) :=
-  _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofPre
-    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_tail
-    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.encoder.wp_flushPNE
-    _root_.Perennial.time.wp_Now _root_.Perennial.time.wp_Since
-    _root_.Perennial.EtcdGrove.walfs.time.Duration.wp_Seconds_ptr
-    _root_.Perennial.EtcdGrove.walfs.zap.wp_Duration
-    _root_.Perennial.EtcdGrove.walfs.zap.Logger.wp_Warn
-
-omit W in
-theorem go_etcd_io.etcd.server.v3.storage.wal.encoder.wp_encode [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
-    _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.wp_proof
-    _root_.Perennial.sync.Mutex.wp_Lock _root_.Perennial.sync.Mutex.wp_Unlock
-    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.pkg.v3.crc.digest.wp_Write
-    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.pkg.v3.crc.digest.wp_Sum32
-    _root_.Perennial.EtcdGrove.walfs.proto.wp_SizePb
-    _root_.Perennial.EtcdGrove.walfs.proto.wp_MarshalPb
-    _root_.Perennial.EtcdGrove.walfs.proto.wp_MarshalAppendCachedRecord
-    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.wp_prepareDataWithPadding
-    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.wp_writeNE
-    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.wp_PbModelSize
-    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.wp_PbModelAppend
-    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.wp_PbModelIsInit
-    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.wp_PbModelIsNil
-    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.wp_PbModelUnmarshal
-    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.wp_PbModelClone
-
-omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.walpb.wp_ValidateSnapshotForWrite :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.ValidateSnapshotForWrite.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.walpb.ValidateSnapshotForWrite.wp_proof
@@ -2054,7 +2024,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_renameWAL
     _root_.Perennial.EtcdGrove.walfs.os.wp_RemoveAllAbsentN
     _root_.Perennial.EtcdGrove.walfs.os.wp_RenameDirSnc
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.wp_newFilePipeline
-    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_OpenDir
+    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_OpenDirNE
 
 omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_saveCrc [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
@@ -2074,6 +2044,17 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_syncIn [ExtSemantics clockE
     _root_.Perennial.EtcdGrove.walfs.zap.Logger.wp_Warn
 
 omit W in
+theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_syncPre [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specPre (GF := GF) :=
+  _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofPre
+    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_tail
+    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.encoder.wp_flushPNE
+    _root_.Perennial.time.wp_Now _root_.Perennial.time.wp_Since
+    _root_.Perennial.EtcdGrove.walfs.time.Duration.wp_Seconds_ptr
+    _root_.Perennial.EtcdGrove.walfs.zap.wp_Duration
+    _root_.Perennial.EtcdGrove.walfs.zap.Logger.wp_Warn
+
+omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.wp_createNewWALFile :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.createNewWALFile.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.createNewWALFile.wp_proof
@@ -2083,6 +2064,25 @@ omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.wp_createNewWALFileFile :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.createNewWALFile.specFile (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.createNewWALFile.wp_proofFile
+
+omit W in
+theorem go_etcd_io.etcd.server.v3.storage.wal.encoder.wp_encode [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.wp_proof
+    _root_.Perennial.sync.Mutex.wp_Lock _root_.Perennial.sync.Mutex.wp_Unlock
+    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.pkg.v3.crc.digest.wp_Write
+    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.pkg.v3.crc.digest.wp_Sum32
+    _root_.Perennial.EtcdGrove.walfs.proto.wp_SizePb
+    _root_.Perennial.EtcdGrove.walfs.proto.wp_MarshalPb
+    _root_.Perennial.EtcdGrove.walfs.proto.wp_MarshalAppendCachedRecord
+    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.wp_prepareDataWithPadding
+    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.wp_writeNE
+    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.wp_PbModelSize
+    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.wp_PbModelAppend
+    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.wp_PbModelIsInit
+    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.wp_PbModelIsNil
+    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.wp_PbModelUnmarshal
+    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.wp_PbModelClone
 
 omit W in
 theorem go_etcd_io.etcd.server.v3.storage.wal.encoder.wp_flush :
@@ -2518,11 +2518,12 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_SaveSnapshot [ExtSemantics 
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_proof P
     Mr (_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_sync P Mr)
     (_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_syncNoErr P Mr)
-    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_syncPre
+    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_syncPreL
     (_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.encoder.wp_encodeTail
     Mr)
     (_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.encoder.wp_encodeTailNoErr
-    Mr) _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.encoder.wp_encode
+    Mr)
+    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.encoder.wp_encodeGNE
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.walpb.wp_ValidateSnapshotForWrite
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.wp_GetIndex
     (_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.pkg.v3.pbutil.wp_MustMarshalMessageWalSnap
@@ -2577,8 +2578,8 @@ theorem wal.wp_Create [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     _root_.Perennial.EtcdGrove.walfs.os.File.wp_CloseClosed
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_Preallocate
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.wp_newFileEncoder
-    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_saveCrc
-    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.encoder.wp_encodeG
+    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_saveCrcNE
+    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.encoder.wp_encodeGNE
     (_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_SaveSnapshot P
     Mr h_WalPbIn_IsEmptyLaw h_WalPbIn_MarshalHsLaw)
     _root_.Perennial.EtcdGrove.walfs.os.File.wp_WriteAtLong

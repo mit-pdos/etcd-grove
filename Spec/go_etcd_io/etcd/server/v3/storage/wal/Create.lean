@@ -112,7 +112,15 @@ fsynced, so a crash may bring it back: no later state can be promised). The hand
 of the permission (the handle's quarter and the pipeline's, perhaps still in flight) are lost. Plan §5 Q4's option (a) (a second,
 cleanup update to `walAbsent dir` committed at the cleanup's rename) is not provable: that rename is
 never made durable, and a crash keeping `nm` would contradict the committed absence; see the W4
-implementation log. -/
+implementation log.
+
+*Two instances* (#85 A6.1, `free`): `free = false` is the text above, the name in any state
+(`walAreaRes`). `free = true` is the caller that knows the name is free (`walAreaResFree`, what
+`Exist(dir)`'s `false` leaves: bootstrap's `bootstrapNewWAL`): the same triple, and every error now
+carries why it happened, `¬ FsNoErr` (a filesystem error the model lets happen) or, for the two calls
+whose model does not yet say so (the leftover `RemoveAll` at S/wal.go:139 and `CreateDirAll` at :143,
+`models/os/model.go:782-859` and `:340-346`), the failure of the named open law `wal.Create.rmTmpLaw` /
+`wal.Create.cdaLaw` (`Proof/.../wal/CreateOpen.lean`). -/
 abbrev wal.Create.spec (P : WalPbIn GF) (Mr : WalMarshal) : Prop :=
   ∀ (free : Bool), match free with
   -- the name in any state (`walAreaRes`)
