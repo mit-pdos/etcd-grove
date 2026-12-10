@@ -151,9 +151,10 @@ theorem openWALFromSnapshot.wp_storeR
     iprop(walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm γds w ∗ X w)) tok ∗
       (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
        iprop(walAreaInv a)))
-    a o.ic.1 o.ic.2 o.iw σ o.Hs o o.drop (walOpenPost cfg a X γw γhw tok o md)
-    (by iintro ⟨#Hst, -⟩; iapply walStoreR_lentQ a X γw γk γhw γnm γds tok $$ Hst)
-    (walClosedRowsX_unlF a X o σ hdr hσ) trivial (walClosedRowsX_drop a X hX o hdr) (by iintro H; iexact H) hstep
+    a o.ic.1 o.ic.2 o.iw σ o.Hs o o.drop (walOpenPost cfg a X γw γhw tok o md) True
+    (by iintro ⟨#Hst, -⟩; iapply walStoreR_lentQ a X γw γk γhw γnm γds tok $$ Hst) (walTornTrue_of _ a o.iw)
+    (walClosedRowsX_unlF a X o σ hdr hσ) trivial (walClosedRowsX_drop a X hX o hdr) (by iintro H; iexact H)
+    (fun w qp _ => hstep w qp)
     cfg sp dq so qp walStoreN_sub_walAuMask hnf hdir hdne hia hca hpf
 
 open go_etcd_io.etcd.server.v3.etcdserver.cindex in
@@ -234,9 +235,10 @@ theorem bootstrapWALFromSnapshot.wp_storeR
     iprop(walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm γds w ∗ X w)) tok ∗
       (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
        iprop(walAreaInv a)))
-    a o.ic.1 o.ic.2 o.iw σ o.Hs o o.drop (walOpenPost cfg a X γw γhw tok o md)
-    (by iintro ⟨#Hst, -⟩; iapply walStoreR_lentQ a X γw γk γhw γnm γds tok $$ Hst)
-    (walClosedRowsX_unlF a X o σ hdr hσ) trivial (walClosedRowsX_drop a X hX o hdr) (by iintro H; iexact H) hstep
+    a o.ic.1 o.ic.2 o.iw σ o.Hs o o.drop (walOpenPost cfg a X γw γhw tok o md) True
+    (by iintro ⟨#Hst, -⟩; iapply walStoreR_lentQ a X γw γk γhw γnm γds tok $$ Hst) (walTornTrue_of _ a o.iw)
+    (walClosedRowsX_unlF a X o σ hdr hσ) trivial (walClosedRowsX_drop a X hX o hdr) (by iintro H; iexact H)
+    (fun w qp _ => hstep w qp)
     cfg bp bdq bb sdq so qp E View RT BL ci γ P rt walStoreN_sub_walAuMask hF hU hD hN hA hC hP hci
 
 end lent

@@ -651,11 +651,11 @@ theorem wp_osFsync2 (fd : w64) (dq : DFrac) (d : OsFd) (m : OsMeta) (lo : Nat) (
       rw [file_setFile]; split
       · subst_vars; rw [hf]; simp [f', synced_contents]
       · rfl) rfl
-  -- the step also commits the file's creation (`commitCreated`), which leaves the files alone
-  have hcc := filesSame_commitCreated (st.setFile d.ino (f.synced (InflightAt st d.ino ·))) d.ino
-  have hwfS : OsWf ((st.setFile d.ino (f.synced (InflightAt st d.ino ·))).commitCreated d.ino) :=
+  -- the synced state, as `FilesSame` of itself (the shape the lemmas below take)
+  have hcc := filesSame_refl (st.setFile d.ino (f.synced (InflightAt st d.ino ·)))
+  have hwfS : OsWf (st.setFile d.ino (f.synced (InflightAt st d.ino ·))) :=
     osWf_filesSame hcc hwfS0
-  have hcvS : cellView ((st.setFile d.ino (f.synced (InflightAt st d.ino ·))).commitCreated d.ino) =
+  have hcvS : cellView (st.setFile d.ino (f.synced (InflightAt st d.ino ·))) =
       cellView st :=
     (cellView_filesSame hcc hwfS0).trans hcvS0
   imodintro
@@ -918,11 +918,11 @@ theorem wp_osFsyncB (fd : w64) (dq : DFrac) (d : OsFd) (m : OsMeta) (hE : ↑osN
       rw [file_setFile]; split
       · subst_vars; rw [hf]; simp [f', synced_contents]
       · rfl) rfl
-  -- the step also commits the file's creation (`commitCreated`), which leaves the files alone
-  have hcc := filesSame_commitCreated (st.setFile d.ino (f.synced (InflightAt st d.ino ·))) d.ino
-  have hwfS : OsWf ((st.setFile d.ino (f.synced (InflightAt st d.ino ·))).commitCreated d.ino) :=
+  -- the synced state, as `FilesSame` of itself (the shape the lemmas below take)
+  have hcc := filesSame_refl (st.setFile d.ino (f.synced (InflightAt st d.ino ·)))
+  have hwfS : OsWf (st.setFile d.ino (f.synced (InflightAt st d.ino ·))) :=
     osWf_filesSame hcc hwfS0
-  have hcvS : cellView ((st.setFile d.ino (f.synced (InflightAt st d.ino ·))).commitCreated d.ino) =
+  have hcvS : cellView (st.setFile d.ino (f.synced (InflightAt st d.ino ·))) =
       cellView st :=
     (cellView_filesSame hcc hwfS0).trans hcvS0
   imodintro
