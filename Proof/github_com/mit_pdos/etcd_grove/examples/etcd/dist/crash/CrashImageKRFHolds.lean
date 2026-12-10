@@ -622,6 +622,9 @@ theorem srvKeepRF_crash_law_holds (Q : OsState → OsState → Prop) : srvKeepRF
   isplitr; · ipureintro; exact hr2
   isplitl [Hmv]; · iexact Hmv
   isplitr; · iexact Hpair
+  -- cindex2 TODO (GAP-B, keepfix (c) step 2, T6): the crashed backend's raft-term key certified (no source: see
+  -- `crashImage_ofR`)
+  isplitr; · sorry
   isplitr; · iexact Hconf2
   isplitl [Hcw2]; · iexact Hcw2
   isplitl [HcI]

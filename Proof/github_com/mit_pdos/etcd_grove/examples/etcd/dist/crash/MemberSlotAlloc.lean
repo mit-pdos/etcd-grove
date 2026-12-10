@@ -611,7 +611,7 @@ theorem srvCrashImage_splitK (γ : SrvRaft) (ρo : ReqNames) (id : w64) (dd : Go
         snapDirKeep (config.snapDirOf dd) γd' (srvImageM γ) (fun j => monoNatLbOwn γm (uint.nat j + 1)) := by
   iintro Him
   iunfold srvCrashImageAt at Him
-  icases Him with ⟨Hv, Hrs, %hρ, Hlog, %hi, Hmv, Hci, Hconf, Hcw, Hwi, Hreg, Hfl, Hsn⟩
+  icases Him with ⟨Hv, Hrs, %hρ, Hlog, %hi, Hmv, Hci, Hrk, Hconf, Hcw, Hwi, Hreg, Hfl, Hsn⟩
   icases Hsn with ⟨%γd', %γm, %c, %hsl, Hb2, Hsk, Hpre, Hmn⟩
   imod nodeVacant_arm γ.cl id E $$ Hv with ⟨%x, Hva, Hct⟩
   imodintro
@@ -620,7 +620,7 @@ theorem srvCrashImage_splitK (γ : SrvRaft) (ρo : ReqNames) (id : w64) (dd : Go
   · ipureintro; exact hsl
   iframe Hva Hrs Hct Hsk
   iunfold srvCrashImageRest
-  iframe Hlog Hmv Hci Hconf Hcw Hwi Hreg Hfl
+  iframe Hlog Hmv Hci Hrk Hconf Hcw Hwi Hreg Hfl
   isplitr
   · ipureintro; exact hρ
   isplitr

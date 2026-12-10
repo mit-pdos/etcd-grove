@@ -170,6 +170,8 @@ def bootRestartS.kept (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.Ser
       ⌜γk.c0 = W64 0 ∧ imageRestAt γk γ.boot i L D ∧ imageStOk (kvModel γk A) (crevOf γk A)⌝ ∗
       mvcc.api.mvccImage D (kvModel γk A) (crevOf γk A) u) -∗
     (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) -∗
+    -- (keepfix (c) step 2, T5/T6) the files' hard state's term certifies its commit, the raft-term key its index
+    (⌜σ.hs.Commit' = W64 0⌝ ∨ □ srvRtCert γ.cl σ.hs.Commit' σ.hs.Term') -∗ rkCert γ.cl (metaRaftTermOf D) -∗
     {{ zapLoggerOk cfg.Logger' ∗
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗
@@ -240,6 +242,8 @@ def bootRestartS.recover (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.
       -- the client at the member's names (the revival's take reads its image and removal facts)
       dataClAt cl γ γm⌝ -∗
     (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) -∗
+    -- (keepfix (c) step 2, T5/T6) the files' hard state's term certifies its commit, the raft-term key its index
+    (⌜σ.hs.Commit' = W64 0⌝ ∨ □ srvRtCert γ.cl σ.hs.Commit' σ.hs.Term') -∗ rkCert γ.cl (metaRaftTermOf D) -∗
     (∃ (γk : KVNames) (A : List EntryModel) (u : Bool),
       ⌜γk.c0 = W64 0 ∧ imageRestAt γk γ.boot j Ls Ds ∧ imageStOk (kvModel γk A) (crevOf γk A)⌝ ∗
       mvcc.api.mvccImage Ds (kvModel γk A) (crevOf γk A) u) -∗
@@ -446,7 +450,7 @@ theorem bootRestartS.kept_holds
   iintro #Hpkg
   unfold bootRestartS.kept
   iintro !> %σ %i %L %D %M %γd %γm %cn %a %X %γw %γk %γhw %γnm %γtw %o %md %c0 %H %m %dc %cl %g %γt %d %J %i0 %IC0
-    %Out0 %gic0 %gout0 %γo %IC1 %Out1 %gic1 %gout1 %γo1 %Hp Himg Hpair
+    %Out0 %gic0 %gout0 %γo %IC1 %Out1 %gic1 %gout1 %γo1 %Hp Himg Hpair HrtC HrkC
   obtain ⟨Hbi, Hic, Hrf, Hbc, Hb0, Hbi', Hbl, Hbeq, Hcok, Hfnc, Hwd, Hdb, Hso, Hwb, Hst, Hvot, Hcv, Hit, HM, Hbnd,
     Hrb, Hvsb, Hpsne, Hpsnd, Hps0, Hidps, Hlog, Hid, HidOk, Hdir, ho, hdr, hσ, hoid, Hadir, hXt, hX, hdb, hcl⟩ := Hp
   -- the backend's stored index is `i` (the image's meta keys): the revival's index bound
@@ -483,7 +487,7 @@ theorem bootRestartS.kept_holds
     rfl Hvsb Hpsne Hpsnd Hps0 Hidps Hlog Hbl Hbeq Hid HidOk Hdir
     ⟨Hbi, Hic, Hrf, Hbc, Hb0, Hbi', Hcok, Hfnc, Hwd, Hdb, Hwb, Hst, Hvot, Hcv, Hit, Hbnd, Hadir⟩
     (fun _ => Hso)
-  ihave Hc := hcore $$ Hpkg [Hmv] Hpair
+  ihave Hc := hcore $$ Hpkg [Hmv] Hpair HrtC HrkC
   · iexists γkk, A, u
     iframe Hmv
     ipureintro; exact hIm
@@ -561,7 +565,7 @@ theorem bootRestartS.recover_holds
   iintro #Hpkg
   unfold bootRestartS.recover
   iintro !> %σ %i %D %j %Ls %Ds %M %R' %γd %γm %cn %a %X %γw %γk %γhw %γnm %γtw %o %md %c0 %H %m %dc %cl %g %γt %d %J %i0
-    %IC0 %IC1 %Out0 %Out1 %gic0 %gout0 %γo %gic1 %gout1 %γo1 %Hp HpairD Himg Hpair
+    %IC0 %IC1 %Out0 %Out1 %gic0 %gout0 %γo %gic1 %gout1 %γo1 %Hp HpairD HrtC HrkC Himg Hpair
   obtain ⟨Hij, Hjb, Hmeta, Hrf, Hbc, Hbl, Hbeq, Hbb, Hb0, Hcok, Hfnc, Hwd, Hdb, Hso, Hwb, Hst, Hvot, Hcv, Hit,
     HDne, HM, Hbnd, Hrb, Hvsb, Hpsne, Hpsnd, Hps0, Hidps, Hlog, Hid, HidOk, Hdir, ho, hdr, hσ, hoid, Hadir, hXt, hX, hdb,
     hDs, -, hcl⟩ := Hp
@@ -599,7 +603,7 @@ theorem bootRestartS.recover_holds
     (dataFx_exist hEx cfg dc cl g γt d J i0 IC0 Out0 gic0 gout0 γo D)
     rfl Hvsb Hpsne Hpsnd Hps0 Hidps Hlog Hid HidOk Hdir Hmeta Hbeq
     ⟨Hij, Hjb, Hrf, Hbc, Hbb, Hb0, Hcok, Hfnc, Hwd, Hdb, Hso, Hwb, Hst, Hvot, Hcv, Hit, HDne, Hbnd, Hadir⟩
-  ihave Hc := hcore $$ Hpkg HpairD Himg Hpair
+  ihave Hc := hcore $$ Hpkg HpairD HrtC HrkC Himg Hpair
   iintro %Φ
   ihave Hc2 := Hc $$ %Φ
   icases Hc2 with #Hc2

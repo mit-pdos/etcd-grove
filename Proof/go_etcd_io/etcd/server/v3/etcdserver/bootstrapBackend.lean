@@ -376,7 +376,10 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
     · iright; imodintro
       iunfold srvCIP
       iframe h
-      iright; iexact Hbi
+      iright
+      isplitr
+      · ipureintro; rfl
+      iexact Hbi
   -- the boot backend's payment rights, back from the futures
   iunfold futStash at Hfs
   icases Hfs with ⟨Hnwb, Hnop⟩
@@ -598,7 +601,10 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
         · iright; imodintro
           iunfold srvCIP
           iframe h
-          iright; iexact Hb
+          iright
+          isplitr
+          · ipureintro; rfl
+          iexact Hb
       iunfold recSnapPreM
       iunfold rsbRecPreM
       rw [hmd]
@@ -685,7 +691,10 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
       · iright; imodintro
         iunfold srvCIP
         iframe h
-        iright; iexact Hb
+        iright
+        isplitr
+        · ipureintro; rfl
+        iexact Hb
     iunfold recSnapPreM
     iunfold rsbRecPreM
     rw [hmdI]

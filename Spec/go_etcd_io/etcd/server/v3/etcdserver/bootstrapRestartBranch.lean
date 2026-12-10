@@ -87,6 +87,8 @@ abbrev bootstrap.specRestartBranchAt (nt : Bool) (Fw : WalA GF → w64 → w64 �
       ⌜γk.c0 = W64 0 ∧ imageRestAt γk γ.boot i L D ∧ imageStOk (kvModel γk A) (crevOf γk A)⌝ ∗
       mvcc.api.mvccImage D (kvModel γk A) (crevOf γk A) u) -∗
     (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) -∗
+    -- (keepfix (c) step 2, T5) the files' hard state's term certifies its commit, the raft-term key its index
+    (⌜σ.hs.Commit' = W64 0⌝ ∨ □ srvRtCert γ.cl σ.hs.Commit' σ.hs.Term') -∗ rkCert γ.cl (metaRaftTermOf D) -∗
     {{ zapLoggerOk cfg.Logger' ∗
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗
@@ -174,6 +176,8 @@ abbrev bootstrap.specRestartRecoverAt (nt : Bool) (Fw : WalA GF → w64 → w64 
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ⊢
     -- (G14) the old backend's stored pair
     (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) -∗
+    -- (keepfix (c) step 2, T5) the files' hard state's term certifies its commit, the raft-term key its index
+    (⌜σ.hs.Commit' = W64 0⌝ ∨ □ srvRtCert γ.cl σ.hs.Commit' σ.hs.Term') -∗ rkCert γ.cl (metaRaftTermOf D) -∗
     (∃ (γk : KVNames) (A : List EntryModel) (u : Bool),
       ⌜γk.c0 = W64 0 ∧ imageRestAt γk γ.boot j Ls Ds ∧ imageStOk (kvModel γk A) (crevOf γk A)⌝ ∗
       mvcc.api.mvccImage Ds (kvModel γk A) (crevOf γk A) u) -∗
@@ -261,8 +265,8 @@ theorem bootstrapCrashContract.kept_of_core [ReceiptBoundLe GF (2 ^ 60)]
   unfold srvFilesRTA
   -- (S6, P5(b)/(d)) the contract's handle (at the images and the removal counter) gives the core's, its torn law's
   -- input, and the revival's take (`srvSnapTake`); `snapOpensOk` the core's premise
-  iintro Himg Hpair %Φ
-  ihave Hc2 := Hc $$ Himg Hpair %Φ
+  iintro Himg Hpair HrtC HrkC %Φ
+  ihave Hc2 := Hc $$ Himg Hpair HrtC HrkC %Φ
   icases Hc2 with #Hc2
   iintro !> ⟨Hzap, Hfg, Hvoff, Hro, Hreg, Hfiles, Harea, Htp, Hdirs, ⟨%hsd, Hpre, Hγm⟩, Htok⟩ HΦ
   -- (F1 option 2, 2026-12-04) the prefix's handle for `bootstrapSnapshot`, its bare one for the torn law and the take
@@ -329,8 +333,8 @@ theorem bootstrapCrashContract.recover_of_core [ReceiptBoundLe GF (2 ^ 60)]
   -- (S6, F2) the contract's handle (at the images and the removal counter, the counter at most `σ.b + 1` in both
   -- of `snapRowB2`'s second case's disjuncts) gives the core's, its torn law's input, and the revival's take
   -- (`srvSnapTake` at the WAL's base index, below every pair the revival takes)
-  iintro HpairD Himg Hpair %Φ
-  ihave Hc2 := Hc $$ HpairD Himg Hpair %Φ
+  iintro HpairD HrtC HrkC Himg Hpair %Φ
+  ihave Hc2 := Hc $$ HpairD HrtC HrkC Himg Hpair %Φ
   icases Hc2 with #Hc2
   iintro !> ⟨Hzap, Hfg, Hvoff, Hro, Hreg, Hfiles, Harea, Htp, Hsh, Hdirs, ⟨%hsd, Hpre, Hγm⟩, Htok⟩ HΦ
   -- (F1 option 2, 2026-12-04) the prefix's handle for `bootstrapSnapshot`, its bare one for the torn law and the take
@@ -441,6 +445,8 @@ theorem bootstrapRestartContract.kept_of_core [ReceiptBoundLe GF (2 ^ 60)]
       ⌜γk.c0 = W64 0 ∧ imageRestAt γk γ.boot i L D ∧ imageStOk (kvModel γk A) (crevOf γk A)⌝ ∗
       mvcc.api.mvccImage D (kvModel γk A) (crevOf γk A) u) -∗
     (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) -∗
+    -- (keepfix (c) step 2, T5) the files' hard state's term certifies its commit, the raft-term key its index
+    (⌜σ.hs.Commit' = W64 0⌝ ∨ □ srvRtCert γ.cl σ.hs.Commit' σ.hs.Term') -∗ rkCert γ.cl (metaRaftTermOf D) -∗
     {{ zapLoggerOk cfg.Logger' ∗
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗
@@ -469,8 +475,8 @@ theorem bootstrapRestartContract.kept_of_core [ReceiptBoundLe GF (2 ^ 60)]
     (fun _ => hso)
   ihave Hc := hc $$ Hpkg
   unfold srvFilesRTA
-  iintro Himg Hpair %Φ
-  ihave Hc2 := Hc $$ Himg Hpair %Φ
+  iintro Himg Hpair HrtC HrkC %Φ
+  ihave Hc2 := Hc $$ Himg Hpair HrtC HrkC %Φ
   icases Hc2 with #Hc2
   iintro !> ⟨Hzap, Hfg, Hvoff, Hro, Hreg, HMc, Hfiles, Harea, Htp, Hdirs, ⟨%hsd, Hpre, Hγm⟩, Htok, HLB, HIr⟩ HΦ
   -- (F1 option 2, 2026-12-04) the handle (the prefix's or the open one) for `bootstrapSnapshot`, its bare one for the
@@ -525,6 +531,8 @@ theorem bootstrapRestartContract.recover_of_core [ReceiptBoundLe GF (2 ^ 60)]
       threadBound GF ≤ backend.rdPoolN) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ⊢
     (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) -∗
+    -- (keepfix (c) step 2, T5) the files' hard state's term certifies its commit, the raft-term key its index
+    (⌜σ.hs.Commit' = W64 0⌝ ∨ □ srvRtCert γ.cl σ.hs.Commit' σ.hs.Term') -∗ rkCert γ.cl (metaRaftTermOf D) -∗
     (∃ (γk : KVNames) (A : List EntryModel) (u : Bool),
       ⌜γk.c0 = W64 0 ∧ imageRestAt γk γ.boot j Ls Ds ∧ imageStOk (kvModel γk A) (crevOf γk A)⌝ ∗
       mvcc.api.mvccImage Ds (kvModel γk A) (crevOf γk A) u) -∗
@@ -558,8 +566,8 @@ theorem bootstrapRestartContract.recover_of_core [ReceiptBoundLe GF (2 ^ 60)]
     ⟨h1, h2, hmeta.1, h4, h5, hbb, h6, h7, h8, h9, h10, h11, h12, h13, hvot, h14, h15, h16, h18⟩
   ihave Hc := hc $$ Hpkg
   unfold srvFilesRTA
-  iintro HpairD Himg Hpair %Φ
-  ihave Hc2 := Hc $$ HpairD Himg Hpair %Φ
+  iintro HpairD HrtC HrkC Himg Hpair %Φ
+  ihave Hc2 := Hc $$ HpairD HrtC HrkC Himg Hpair %Φ
   icases Hc2 with #Hc2
   iintro !> ⟨Hzap, Hfg, Hvoff, Hro, Hreg, HMc, Hfiles, Harea, Htp, Hsh, Hdirs, ⟨%hsd, Hpre, Hγm⟩, Htok, HLB, HIr⟩ HΦ
   -- (F1 option 2, 2026-12-04) the handle (the prefix's or the open one) for `bootstrapSnapshot`, its bare one for the

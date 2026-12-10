@@ -97,6 +97,8 @@ def srvCrashImageRest (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) 
       imageStOk (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A)⌝ ∗
     (∃ u : Bool, mvcc.api.mvccImage D (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A) u) ∗
     (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) ∗
+    -- (keepfix (c) step 2, T6) as `srvCrashImageAt`'s
+    rkCert γ.cl (metaRaftTermOf D) ∗
     confAt γ.cl (uint.nat i) m ∗ confRowW γ.cl i D m ∗
     wal.crashImageR γ.cl S σ ∗
     (letI : MemStorReg GF := ⟨γ.reg⟩; memStorRegAuth M) ∗

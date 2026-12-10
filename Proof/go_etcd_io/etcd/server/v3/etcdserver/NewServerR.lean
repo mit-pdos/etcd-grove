@@ -126,6 +126,29 @@ private theorem rep_cast (P : IProp GF) (a b : Nat) :
   subst h
   iexact H
 
+/-- (keepfix (c) step 2, T4/T5) **The files' hard state certifies its commit at its term** (the restart contracts'
+`HrtC` premise): the records' hard state is raft's durable state's term (`StorageHoldsHF`) and its commit at most
+the durable commit, which raft committed at that term (`raftState_committedAtTerm`). -/
+private theorem srvHrtC_of_raftState [StorageModel GF] (cl : Cluster) (id : w64) (S : RaftState) (σ : StorContents)
+    (h : StorageHoldsHF S σ) (E : CoPset) (hE : (↑srvClusterN : CoPset) ⊆ E) :
+    isCluster (GF := GF) cl srvClusterN ∗ raftState cl id S ⊢ |={E}=>
+      raftState cl id S ∗ (⌜σ.hs.Commit' = W64 0⌝ ∨ □ srvRtCert cl σ.hs.Commit' σ.hs.Term') := by
+  iintro ⟨#Hc, Hs⟩
+  imod raftState_committedAtTerm cl id S srvClusterN E hE $$ [Hs] with ⟨Hs, #Hcat⟩
+  · iframe Hs; iexact Hc
+  imodintro
+  iframe Hs
+  iright
+  iintro !>
+  unfold srvRtCert
+  obtain ⟨-, -, -, hT, -, -, hc, -⟩ := h
+  rw [hT]
+  iexists S.commit
+  iframe Hcat
+  ipureintro
+  unfold StorContents.commit at hc
+  word
+
 set_option linter.unusedVariables false in
 set_option maxRecDepth 100000 in
 set_option pp.maxSteps 200000 in
@@ -370,6 +393,14 @@ theorem NewServer.wp_proofRG
   · iframe HisC HrS
   have HB4 : σ.b = 0 → σ.base.term' = W64 0 := baseTerm0_of_full Hfp.1 Hsw.1
   clear Hfp
+  -- (keepfix (c) step 2, T5) the stored raft-term key certified: cindex2 TODO (GAP-B). The graceful image
+  -- (`srvDiskImageAt`, `srvDiskImage`) is reached by the Serve/NewPeerHandler axioms and must not change (cindex2
+  -- lead, 2026-12-10), and nothing else carries the stopped backend's certificate (`metaTMR`'s opened case has none).
+  ihave #HrkC : rkCert (GF := GF) γ.cl (metaRaftTermOf D₀) $$ []
+  · sorry
+  -- (keepfix (c) step 2, T5) the files' hard state's term certifies its commit (raft's durable state's)
+  imod srvHrtC_of_raftState γ.cl id S σ Hsw.1 ⊤ (fun _ _ => CoPset.mem_full) $$ [HisC HrS] with ⟨HrS, #HrtC⟩
+  · iframe HisC HrS
   -- `bootstrap`'s restart contract at the image (D6 T4: its instance, `bootstrapAtR`)
   ihave #Hboot' := HbootR
   iunfold bootstrapAtR at Hboot'
@@ -420,7 +451,7 @@ theorem NewServer.wp_proofRG
       imod restart_voters ρ.rd.raft ρ.rd.kv A₀ (by rw [HρRaft]) $$ HkvI Hsrl [] with %Hvot
       · rw [HρRaft]; iexact HA0
       rw [HρRaft] at Hvot
-      ihave Hc1 := Hboot1 $$ %Hs %aw %γd %γt %ct₀ %(srvLink γ ρ.lw) %(fun _ => iprop(True)) [] [] []
+      ihave Hc1 := Hboot1 $$ %Hs %aw %γd %γt %ct₀ %(srvLink γ ρ.lw) %(fun _ => iprop(True)) [] [] [] HrtC HrkC
       · ipureintro
         exact ⟨Hsb, Hsw.2, Hwrf, Nat.le_trans Hbl Hsw.2, HB4, Hbl, Hbp', HbLen', Hbco, Hfnc, Hdwd, Hdisk.1, Hdisk.2,
           Hbwb, Hpurl, Hvot, Hcvl, Hterm i₀ Hsw.2, Hbnd⟩
@@ -552,7 +583,7 @@ theorem NewServer.wp_proofRG
       rw [HρRaft] at HvotJ
       have Hjc : uint.nat j ≤ σ.commit := by rw [Hj.1]; exact Hwrf.2.2.1
       ihave Hc2 := Hboot2 $$ %Hs %j %A' %Ds %(iprop(True) : IProp GF) %aw %γd %γt %(uint.nat j + 1) %(srvLink γ ρ.lw)
-        %(fun _ => iprop(True)) [] [] [] []
+        %(fun _ => iprop(True)) [] [] HrtC HrkC [] []
       · ipureintro
         exact ⟨Hj.2, Hj.1, imageRestAt_metaIs Himg, Hwrf, by omega, HbLen', by have := Hj.2; omega, HB4, Hbco, Hfnc,
           Hdwd, Hdisk.1, Hdisk.2, Hbwb, HpurlJ, HvotJ, HcvlJ, Hterm j Hjc, imageRestAt_ne_empty Himg, Hbnd⟩

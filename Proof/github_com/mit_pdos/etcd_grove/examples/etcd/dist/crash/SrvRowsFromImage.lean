@@ -83,7 +83,7 @@ theorem srvRowsInit_ofImage (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoSt
         snapDirPre (config.snapDirOf dd) γd (srvImageM γ) (fun j => monoNatLbOwn B.γm (uint.nat j + 1)) := by
   iintro ⟨Hlc, Him⟩
   iunfold srvCrashImageAtK at Him
-  icases Him with ⟨Hv, Hrs, %hρ, #Hlog, %hi, #Hmv, #Hci, #Hconf, #Hcw, Hwi, Hreg, Hfl, Hsn⟩
+  icases Him with ⟨Hv, Hrs, %hρ, #Hlog, %hi, #Hmv, #Hci, #Hrk, #Hconf, #Hcw, Hwi, Hreg, Hfl, Hsn⟩
   icases Hfl with ⟨%Hs, %a, %J, %i0, %cid, %iw, %hdir, Hwr, Hwh, Hheld, Hdg, Hbk, Hnd⟩
   icases Hsn with ⟨%γd, %γm, %c, ⟨%hsl, %hcb⟩, Hb2, Hsk, Hpre, Hmn⟩
   -- (D3, 2026-12-07) the stored index is `i` in both cases of the image (the alarm bucket is not the meta one)
