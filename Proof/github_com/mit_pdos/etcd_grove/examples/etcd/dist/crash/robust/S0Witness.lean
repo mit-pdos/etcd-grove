@@ -78,7 +78,7 @@ def s0Arms (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF → WalA et
       (∃ (S : RaftState) (x : CrashNames), raftState C.γ.cl id S ∗ nodeCrashTok C.γ.cl id x ∗
         compArmII C id n S ∗ ghostVar n.γrl (1 : Qp) false) ∨
       (∃ x : CrashNames, nodeCrashTok C.γ.cl id x ∗ Perennial.EtcdGrove.Robust.walHdlQ n.γhw ∗
-        Perennial.EtcdGrove.Robust.walUnbornH n.γbn ∗ ghostVar n.γrl (1 : Qp) false) ∨
+        Perennial.EtcdGrove.Robust.walHdlQ n.γhw2 ∗ Perennial.EtcdGrove.Robust.walUnbornH n.γbn ∗ ghostVar n.γrl (1 : Qp) false) ∨
       (∃ (x : CrashNames) (h : WalH etcdDistGF), nodeCrashTok C.γ.cl id x ∗ compArmCreated n h ∗
         Perennial.EtcdGrove.Robust.walUnbornH n.γbn ∗ ghostVar n.γrl (1 : Qp) false))
 
@@ -185,12 +185,12 @@ half of the not-born mark and (finding 9 (a)) the receipt, whole and unlent). -/
 theorem s0_compSWAlloc (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop) :
     compSWAlloc.law C id (s0SrvK C id walA) (s0SW C id walA) := by
   intro L N n x
-  iintro Htk Hub Hhq Hrl Hlc
+  iintro Htk Hub Hhq Hhq2 Hrl Hlc
   iapply s0_alloc C id walA L N n $$ Hlc
   unfold s0Arms
   iright; iright; ileft
   iexists x
-  iframe Htk Hhq Hub Hrl
+  iframe Htk Hhq Hhq2 Hub Hrl
 
 /-- **`compSrvCrash.law` at S0a's `P`**: the slot opened at the crash. -/
 theorem s0_compSrvCrash (C : MemberCl) (id : w64) (cl : DataCl etcdDistGF)
@@ -224,7 +224,7 @@ theorem s0_compSrvBorn (C : MemberCl) (id : w64) (cl : DataCl etcdDistGF)
   iintro HQ Hk Htk Hcr
   imod s0_open_crash C id walA L N n $$ Hk Htk Hcr with Ha
   unfold s0Arms
-  icases Ha with (Ha | Ha | ⟨%x, -, -, Hsl, -⟩ | ⟨%x, %h, -, -, Hsl, -⟩)
+  icases Ha with (Ha | Ha | ⟨%x, -, -, -, Hsl, -⟩ | ⟨%x, %h, -, -, Hsl, -⟩)
   · imodintro; iframe HQ; ileft; iexact Ha
   · imodintro; iframe HQ; iright; iexact Ha
   · iexfalso; iapply hQ; iframe HQ Hsl

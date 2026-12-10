@@ -425,15 +425,16 @@ fragment (`walNoSaveF0I h false`) and the closed form of `made md [] 0` (`walNoS
 opened WAL's history (`walHistH_dirIsI_excl`); the two forms left, lent (`walLentAt h md 0`) and opened
 (`walNoSaveF1 h true`, the store holding a history of its own, which is dropped), give the metadata. A pending `w`
 (`k = .pending`) is excluded by `hnp`. -/
-theorem compCreated_row (a : WalA GF) (γk γhw γnm γds : GName) (h : WalH GF) (ha : h.toWalA = a) (w : WalAbs)
+theorem compCreated_row (a : WalA GF) (γk γhw γhw2 γnm γds : GName) (h : WalH GF) (ha : h.toWalA = a) (w : WalAbs)
     (k : WalFresh) (hk : w.fresh? = some k) (hnp : ∀ md, k ≠ .pending md) :
-    Perennial.EtcdGrove.Robust.walRepR a γk γhw γnm γds w ∗ Perennial.EtcdGrove.Robust.walHdlS γhw h ∗
-      walHistH h [] true ⊢
-      ⌜(∃ md, k = .unsaved md) ∧ ∃ id cid : w64, h.md = walMetaEnc id cid⌝ ∗ walHistH h [] true := by
+    Perennial.EtcdGrove.Robust.walRepR a γk γhw γhw2 γnm γds w ∗ Perennial.EtcdGrove.Robust.walHdlS γhw h ∗
+      walHistH h [] true ∗ Perennial.EtcdGrove.Robust.walHdlQ γhw2 ⊢
+      ⌜(∃ md, k = .unsaved md) ∧ ∃ id cid : w64, h.md = walMetaEnc id cid⌝ ∗ walHistH h [] true ∗
+        Perennial.EtcdGrove.Robust.walHdlQ γhw2 := by
   letI := h.ext; letI := h.semOk; letI := h.has
-  iintro ⟨Hr, #Hs, HH⟩
+  iintro ⟨Hr, #Hs, HH, Hq2⟩
   iunfold Perennial.EtcdGrove.Robust.walRepR at Hr
-  icases Hr with (⟨%iw, %Hs', %dr, %ic, -, -, Hq⟩ | ⟨%h', #Hs', %ha', Hrep⟩ | Hf)
+  icases Hr with (⟨%iw, %Hs', %dr, %ic, -, -, Hq, -⟩ | ⟨%h', Hcur, %ha', Hrep⟩ | ⟨Hf, -⟩)
   · iexfalso
     iapply Perennial.EtcdGrove.Robust.walHdl_QS γhw h
     iframe Hq Hs
@@ -441,9 +442,17 @@ theorem compCreated_row (a : WalA GF) (γk γhw γnm γds : GName) (h : WalH GF)
   · iexfalso
     iapply Perennial.EtcdGrove.Robust.walFreshK_hdlS a γk γhw γnm γds w h
     iframe Hf Hs
+  iunfold Perennial.EtcdGrove.Robust.walHdlCur at Hcur
+  icases Hcur with (⟨#Hs', -⟩ | ⟨%h0, -, #Hs2⟩)
+  rotate_left
+  · iexfalso
+    iapply Perennial.EtcdGrove.Robust.walHdl_QS γhw2 h' $$ [Hq2 Hs2]
+    iframe Hq2 Hs2
   ihave %he := Perennial.EtcdGrove.Robust.walHdl_SS γhw h h' (ha.trans ha'.symm) $$ [Hs Hs']
   · iframe Hs Hs'
   subst he
+  ihave Hrep := Perennial.EtcdGrove.Robust.walRepK_rep γk γhw2 h w $$ Hrep
+  iframe Hq2
   rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
   · -- `.none`: the directory's fragment against the opened WAL's history
     iexfalso
@@ -894,7 +903,7 @@ true` give the metadata): `compCreated_row`. The crash keeps the empty history, 
 wal.go:268, before the shot: `walHistH`'s `walNamed`), so the next generation's row is `.unsaved` only
 (`compCreatedRow_crash`). -/
 theorem compCrash_walCreated (L L' : GooseLocalGS GF) (C : Perennial.EtcdGrove.Robust.CoupleCtx) (a : WalA GF)
-    (γk γhw γnm γds : GName) (h : WalH GF) (w : WalAbs) (k : WalFresh) (hk : w.fresh? = some k)
+    (γk γhw γhw2 γnm γds : GName) (h : WalH GF) (w : WalAbs) (k : WalFresh) (hk : w.fresh? = some k)
     (hnp : ∀ md, k ≠ .pending md) (dd : GoString)
     (hpa : h.dir = srvWalDirOf dd ∧ WalFs.InArea h.r h.dir go!"wal" ∧ cleanAbsPath h.r ∧ h.Sio.path h.dir)
     (hr : (h.r, h.jr) ∈ h.R) (W' : WalFs.WalGS GF) :
@@ -903,16 +912,17 @@ theorem compCrash_walCreated (L L' : GooseLocalGS GF) (C : Perennial.EtcdGrove.R
       WalFs.walAreaOk (L := atCtx L') (W := W') walCodec walSrvMr h.R h.jr h.r -∗
       WalFs.walAreaRes (L := atCtx L') (W := W') h.jr -∗ Fs.osPathS (L := atCtx L') h.R h.r (DFrac.own 1) h.jr -∗
       Fs.osCallPerm (L := atCtx L') (Fs.callKey h.R h.r) 1 -∗
-      Perennial.EtcdGrove.Robust.walRepR (hG := ⟨G, atCtx L⟩) a γk γhw γnm γds w -∗
-      Perennial.EtcdGrove.Robust.walHdlS (hG := ⟨G, atCtx L⟩) γhw h -∗ ⌜h.toWalA = a⌝ -∗
+      Perennial.EtcdGrove.Robust.walRepR (hG := ⟨G, atCtx L⟩) a γk γhw γhw2 γnm γds w -∗
+      Perennial.EtcdGrove.Robust.walHdlS (hG := ⟨G, atCtx L⟩) γhw h -∗
+      Perennial.EtcdGrove.Robust.walHdlQ (hG := ⟨G, atCtx L⟩) γhw2 -∗ ⌜h.toWalA = a⌝ -∗
       Perennial.EtcdGrove.Robust.walAreaInv (hG := ⟨G, atCtx L⟩) a -∗
       walHistH (hG := ⟨G, atCtx L⟩) h [] true ={⊤}=∗
       ⌜∃ md, k = .unsaved md⌝ ∗ compRowOutP (hG := ⟨G, atCtx L'⟩) C { h.toWalA with W := W' } dd False := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   letI := h.ext; letI := h.semOk; letI := h.has
-  iintro Hcw Hu Hct #Hok Hres Hp Hcp Hr #Hs %ha #Hai HH
-  icases compCreated_row a γk γhw γnm γds h ha w k hk hnp $$ [Hr HH] with ⟨%hc, HH⟩
-  · iframe Hr Hs HH
+  iintro Hcw Hu Hct #Hok Hres Hp Hcp Hr #Hs Hq2 %ha #Hai HH
+  icases compCreated_row a γk γhw γhw2 γnm γds h ha w k hk hnp $$ [Hr HH Hq2] with ⟨%hc, HH, -⟩
+  · iframe Hr Hs HH Hq2
   subst ha
   iunfold Perennial.EtcdGrove.Robust.walAreaInv at Hai
   icases Hai with ⟨-, -, #Hd0⟩

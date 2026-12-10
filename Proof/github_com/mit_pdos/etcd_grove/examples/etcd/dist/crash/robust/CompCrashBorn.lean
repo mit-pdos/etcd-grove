@@ -135,31 +135,28 @@ theorem compCrash_walLentCode (h : WalH GF) (W' : WalFs.WalGS GF) (md : WalMeta)
 /-- **The WAL store's open arm at a born state** (the run's handle `h` shot, arms (i)/(ii)): the history lent to raft
 (`walLentAt`), or the files held by the store (`walFilesK`, the closed form under an open handle), which raft's
 durability invariant refutes at the crash (`compCrash_filesK_dur`). -/
-theorem compCrash_walBornArm (a : WalA GF) (γk γhw γnm γds : GName) (h : WalH GF) (ha : h.toWalA = a) (md : WalMeta)
+theorem compCrash_walBornArm (a : WalA GF) (γk γhw γhw2 γnm γds : GName) (h : WalH GF) (ha : h.toWalA = a) (md : WalMeta)
     (c : StorContents) (H : List StorContents) (m : Nat) :
-    Perennial.EtcdGrove.Robust.walHdlS γhw h ∗ walRepR a γk γhw γnm γds (.made md (c :: H) m) ⊢
+    Perennial.EtcdGrove.Robust.walHdlCur γhw γhw2 h ∗ walRepR a γk γhw γhw2 γnm γds (.made md (c :: H) m) ⊢
       Perennial.EtcdGrove.Robust.walLentAt h md m ∨
       (∃ (i : Nat) (σ : StorContents) (id cid : w64) (Hs : WalHist),
         walFilesK h.toWalA id cid i σ Hs false) := by
-  iintro ⟨#Hs, Hr⟩
+  iintro ⟨Hcur, Hr⟩
   iunfold walRepR at Hr
-  icases Hr with (⟨%iw, %Hs', %dr, %ic, -, -, Hp⟩ | ⟨%h', #Hs', %ha', Hrep⟩ | Hf)
+  icases Hr with (⟨%iw, %Hs', %dr, %ic, -, -, Hp, -⟩ | ⟨%h', Hcur', %ha', Hrep⟩ | ⟨Hf, -⟩)
   · iexfalso
-    iapply Perennial.EtcdGrove.Robust.walHdl_QS γhw h
-    isplitl [Hp]
-    · iexact Hp
-    · iexact Hs
+    iapply Perennial.EtcdGrove.Robust.walHdlCur_Q γhw γhw2 h $$ [Hp Hcur]
+    iframe Hp Hcur
   rotate_left
   · iexfalso
-    iapply Perennial.EtcdGrove.Robust.walFreshK_shot a γk γhw γnm γds _ h
-    isplitr
-    · iexact Hs
-    · iexact Hf
-  · ihave %he := Perennial.EtcdGrove.Robust.walHdl_SS γhw h h' (ha.trans ha'.symm) $$ [Hs Hs']
-    · isplitr
-      · iexact Hs
-      · iexact Hs'
+    iunfold Perennial.EtcdGrove.Robust.walHdlCur at Hcur
+    icases Hcur with (⟨#Hs, -⟩ | ⟨%h0, #Hs, -⟩)
+    · iapply Perennial.EtcdGrove.Robust.walFreshK_shot a γk γhw γnm γds _ h $$ [Hs Hf]; iframe Hs Hf
+    · iapply Perennial.EtcdGrove.Robust.walFreshK_shot a γk γhw γnm γds _ h0 $$ [Hs Hf]; iframe Hs Hf
+  · ihave %he := Perennial.EtcdGrove.Robust.walHdlCur_SS γhw γhw2 h h' (ha.trans ha'.symm) $$ [Hcur Hcur']
+    · iframe Hcur Hcur'
     subst he
+    ihave Hrep := Perennial.EtcdGrove.Robust.walRepK_rep γk γhw2 h _ $$ Hrep
     simp only [walRep]
     icases Hrep with (Hl | ⟨%i, %σ, %id, %cid, %Hs2, Hf, -⟩)
     · ileft; iexact Hl
@@ -340,12 +337,12 @@ theorem compCrash_born (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Se
       Fs.osInv (L := atCtx L') -∗
       Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) [] false V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := atCtx L)) (gooseIdIssueGS (L := atCtx L')) -∗ £ 4 -∗
-      walRepR (hG := ⟨G, atCtx L⟩) n.a n.γk n.γhw n.γnm n.γds w -∗ walSaved (GF := GF) N.γwf md -∗
+      walRepR (hG := ⟨G, atCtx L⟩) n.a n.γk n.γhw n.γhw2 n.γnm n.γds w -∗ walSaved (GF := GF) N.γwf md -∗
       dataBorn (GF := GF) N.c.γf -∗ Perennial.EtcdGrove.Robust.walAreaInv (hG := ⟨G, atCtx L⟩) n.a -∗
       Perennial.EtcdGrove.Robust.dataBodyAt (hG := ⟨G, atCtx L⟩) N.c P.cl n.g d ph -∗
       Perennial.EtcdGrove.Robust.dataH (hG := ⟨G, atCtx L⟩) N.c P.cl n.g -∗
       Perennial.EtcdGrove.Robust.dataUnbornIn (hG := ⟨G, atCtx L⟩) n.g ph -∗
-      Perennial.EtcdGrove.Robust.walHdlS (hG := ⟨G, atCtx L⟩) n.γhw h -∗
+      Perennial.EtcdGrove.Robust.walHdlCur (hG := ⟨G, atCtx L⟩) n.γhw n.γhw2 h -∗
       srvDurKeep (hG := ⟨G, atCtx L⟩) γn id νk h -∗ srvWalKeep (hG := ⟨G, atCtx L⟩) h ={⊤}=∗
       ∃ (γm' : GName) (ws : Perennial.EtcdGrove.Robust.DiskImage), compDiskI C cfg id P γm' L' ws ∗
         slotProtoI (hG := ⟨G, atCtx L'⟩) C id γm' ws.S := by
@@ -406,7 +403,7 @@ theorem compCrash_born (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Se
   icases Hai' with ⟨-, -, #Hdd⟩
   icases WalFs.dirDurable_crash_keep (W := h.W) (W' := W') h.r $$ Hcw Hdd with ⟨Hcw, #Hdd'⟩
   -- the WAL store's born open arm
-  icases compCrash_walBornArm n.a n.γk n.γhw n.γnm n.γds h ha wm c0 H0 (m0 + 1) $$ [Hhs Hwr] with (Hl | ⟨%i, %σ0, %id0, %cid, %Hs0, Hfk⟩)
+  icases compCrash_walBornArm n.a n.γk n.γhw n.γhw2 n.γnm n.γds h ha wm c0 H0 (m0 + 1) $$ [Hhs Hwr] with (Hl | ⟨%i, %σ0, %id0, %cid, %Hs0, Hfk⟩)
   · isplitr; · iexact Hhs
     iexact Hwr
   rotate_left

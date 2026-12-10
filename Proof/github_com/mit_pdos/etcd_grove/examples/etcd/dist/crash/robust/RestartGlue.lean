@@ -764,7 +764,7 @@ longer hypotheses: `newServerR.law` (`newServerR_of_specCaseComp`, from `hSC`, `
 deployment's facts the glues need are theorem A's own, as `I_slot_laws` takes them: `Hd`, `Hcls` (whose first
 conjunct is `I_comp_laws`' `Hauth`), `Henv` (A's `Hp`), `Hfips`, `hb` (`I_comp_laws`' `Hrb`); `memberClOk`, raft's
 boot names and `BootFacts` from `hok`. The other laws stay hypotheses, now at `compPK` (owners in `SCAFFOLD.md`). -/
-theorem I_comp_lawsPK (Wc : WalA etcdDistGF → GName → GName → GName → Perennial.EtcdGrove.Robust.WalRPh → WalAbs → IProp etcdDistGF)
+theorem I_comp_lawsPK (Wc : WalA etcdDistGF → GName → GName → GName → GName → Perennial.EtcdGrove.Robust.WalRPh → WalAbs → IProp etcdDistGF)
     (Dc : DataN → DataG → GName → DataAbs → IProp etcdDistGF)
     (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat)
     (cl : DataCl etcdDistGF) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)

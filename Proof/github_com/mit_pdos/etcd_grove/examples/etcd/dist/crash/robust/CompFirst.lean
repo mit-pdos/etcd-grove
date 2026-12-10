@@ -183,17 +183,19 @@ theorem compWalStore_first (C : CoupleCtx) (b : DbFresh) (a : WalA GF) (γwf γw
         (∃ i : Nat, (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; WalFs.walNamed a.dir i) ∗
           Perennial.EtcdGrove.Robust.walRestAt a i w ∗ ⌜∃ md, w = .made md [] 0⌝)) ∨
         (⌜w = .none⌝ ∗ Perennial.EtcdGrove.Robust.walNoneU a)) ∗ WalFs.walCrashTok (W := a.W) ∗ Perennial.EtcdGrove.Robust.walFresh γwf (1 : Qp).half k ⊢ |={E}=>
-      ∃ (γbn γpn γtw γw γk γhw γnm γds : GName),
+      ∃ (γbn γpn γtw γw γk γhw γhw2 γnm γds : GName),
         walStore (L := hG.goose_localGS) walStoreN γw
-          (fun w => iprop(walRepR a γk γhw γnm γds w ∗ compWalLife γwf γbn γpn γwt w)) (token (GF := GF) γtw) ∗
-        token (GF := GF) γtw ∗ Perennial.EtcdGrove.Robust.walRWF γw γk γhw w none ∗
+          (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ compWalLife γwf γbn γpn γwt w)) (token (GF := GF) γtw) ∗
+        token (GF := GF) γtw ∗ Perennial.EtcdGrove.Robust.walRWF γw γk γhw γhw2 w none ∗
         (⌜(∃ md, w = .made md [] 0) → phaseOk C .none b⌝ ∨
           ∃ i : Nat, Perennial.EtcdGrove.Robust.walNamedMark γnm i) ∗
         Perennial.EtcdGrove.Robust.walRmNot γds ∗
         -- (S0 finding 12) the run's keep slot's half of the not-born mark (`compSWAlloc.law` takes it)
         Perennial.EtcdGrove.Robust.walUnbornH γbn ∗
         -- (S0 reshape R3) the run's keep slot's quarter of the handle's one-shot (`walBootF`'s)
-        Perennial.EtcdGrove.Robust.walHdlQ γhw := by
+        Perennial.EtcdGrove.Robust.walHdlQ γhw ∗
+        -- (4(b), H1) and of the second one-shot (unshot forever at a first start)
+        Perennial.EtcdGrove.Robust.walHdlQ γhw2 := by
   iintro ⟨Hc, Htk, Hf⟩
   imod walUnbornG_alloc (GF := GF) with ⟨%γbn, Hbn⟩
   icases compUnbornK_alloc γbn k hnp $$ Hbn with ⟨Hbn, Hsl⟩
@@ -201,7 +203,7 @@ theorem compWalStore_first (C : CoupleCtx) (b : DbFresh) (a : WalA GF) (γwf γw
   imod token_alloc (GF := GF) with ⟨%γtw, Htw⟩
   imod walBootF a (compWalLife γwf γbn γpn γwt) (token (GF := GF) γtw) E w k hk
     ((∃ md, w = .made md [] 0) → phaseOk C .none b) $$ [Hc Htk Hf Hbn Hpn]
-    with ⟨%γw, %γk, %γhw, %γnm, %γds, Hs, Hrw, Htie, Hrn, Hq⟩
+    with ⟨%γw, %γk, %γhw, %γhw2, %γnm, %γds, Hs, Hrw, Htie, Hrn, Hq, Hq2⟩
   · iframe Htk
     isplitl [Hc]
     · icases Hc with ((Hc | Hc) | ⟨%hw0, Hc⟩)
@@ -219,8 +221,8 @@ theorem compWalStore_first (C : CoupleCtx) (b : DbFresh) (a : WalA GF) (γwf γw
     iframe Hf Hbn
     iapply compPendK_noPend γpn γwt k hnp $$ Hpn
   imodintro
-  iexists γbn, γpn, γtw, γw, γk, γhw, γnm, γds
-  iframe Hs Htw Hrw Htie Hrn Hsl Hq
+  iexists γbn, γpn, γtw, γw, γk, γhw, γhw2, γnm, γds
+  iframe Hs Htw Hrw Htie Hrn Hsl Hq Hq2
 
 end wal
 

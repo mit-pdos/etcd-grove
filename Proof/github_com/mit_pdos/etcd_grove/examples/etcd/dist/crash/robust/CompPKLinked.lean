@@ -86,7 +86,7 @@ theorem compWalA_crash_holds (cl : DataCl etcdDistGF) (id : w64) (dd : GoString)
 `compWalA_crash.law`, raft's crash law (`rnDurK_crash_law_holds`) and the boot log's marshalling (the linked
 `proto.wp_MarshalBootConfChange` with `StartOk`'s wire facts) discharged. Every other hypothesis is
 `I_comp_lawsPK`'s. -/
-theorem I_comp_lawsPK1 (Wc : WalA etcdDistGF → GName → GName → GName → Perennial.EtcdGrove.Robust.WalRPh → WalAbs →
+theorem I_comp_lawsPK1 (Wc : WalA etcdDistGF → GName → GName → GName → GName → Perennial.EtcdGrove.Robust.WalRPh → WalAbs →
     IProp etcdDistGF)
     (Dc : DataN → DataG → GName → DataAbs → IProp etcdDistGF)
     (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat)
