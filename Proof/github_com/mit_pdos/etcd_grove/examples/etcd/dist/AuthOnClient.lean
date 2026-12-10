@@ -272,6 +272,10 @@ theorem isGrpcRpcsMd_on_any [π : NetProtoGS] {Req Rep : ProtoMsg GF} (name : Go
     (Ψ := fun _ x => isGrpcRpcMd x.1 name (S x.2)) (l := ms)
     (fun _ => isGrpcRpcMd_on_of_addr _ name Γ _ hauth (S _) nr (h _))) $$ H
 
+instance servedBy_persistent [π : NetProtoGS] (eps : List GoString) (Γ : DistView) (mid : w64) :
+    Persistent (servedBy (GF := GF) eps Γ mid) := by
+  unfold servedBy; infer_instance
+
 /-- A member of the endpoints' list serves at one of them. -/
 theorem servedBy_of_mem [π : NetProtoGS] (Γ : DistView) (ms : List (GoString × w64)) (x : GoString × w64)
     (hx : x ∈ ms) :
