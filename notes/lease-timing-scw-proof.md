@@ -718,3 +718,33 @@ invariant", "The lessor's epochs are numbered by claim"; perennial-changes (the 
 **Next.** (1) Apply `tmp/s15-leasetiming.patch`, fix `clockTieInv_lb` as above, build the leasetiming cone
 (`tmp/s15-lt2.sh`), commit. (2) Then NodeMain's kind-11 arm at `Node.specSvc`: `ltNodeShare` to carry `clockTieInv Γ.kv`,
 the dist start through `clusterAllocN_tie`; S3's source and `commitLeased.law` still need the coordinator (Session 14).
+
+**Session 16 (2026-12-10): the cache side of the mirror, built.** Commit `8dd19441ff` (branch
+`lease-s4lease-swap2-wip/2026-12-09`). Session 15's patch applied, and its `clockTieInv_lb` fixed:
+- **The fix.** Two causes, neither the `letI` alone. (1) `realTimeLbK` and `realTimeAuthK_lb` are stated at a `HeapGS`
+  (their sections') and Perennial's `realTimeLb_valid`/`realTimeLb_persistent` take a `GooseLocalGS` too (instance
+  section variables are included), so a lemma over `Gg : GooseGlobalGS` alone cannot use them: `clockTieInv_lb` moved to
+  the `defs` section (`hG : HeapGS`, at `ownRealTime (G := hG.goose_globalGS)`). (2) The mirror's `Timeless`: local
+  instances at `Gg` alone, `clockLbG_persistent`/`clockLbG_timeless` (under `letI := (gooseClockGlobalGS (G := Gg)).allG`)
+  and `clockAuthG_timeless` (`letI := Gg.gooseAllG`), then `clockMirror_timeless` is `unfold clockMirror; infer_instance`.
+  `realTimeAuthK_lb` is applied through `show realTimeAuth ⟨hG.goose_globalGS.gooseAllG, γk.clk⟩ n ∗ … from …`
+  (`iexact` does not unfold `realTimeAuthK`).
+- **Built** (VM, `tmp/s16-b2.log`, `tmp/s15-lt2.sh`): `ClockTie`, `ClusterAllocTie`, the five specs, `CacheRead`,
+  `CacheOp`, `NodeSvc`, `cache__get/put/renew`; nothing else imports them. Only the known WIP errors remain.
+- **Spec deltas** (ledger 2026-12-10, completed): `cache.get.spec`/`cache.put.spec`: premise `clockTie Γ.kv →` gone,
+  pre `∗ clockTieInv Γ.kv`; `cache.renew.spec`: premise gone; `CacheOp.spec`: premise gone, `… ∗ N Γ ∗ clockTieInv Γ.kv
+  ⊢`; `Node.specSvc`: `(∀ Γ, N Γ ⊢ ⌜clockTie Γ.kv⌝)` → `(∀ Γ, N Γ ⊢ clockTieInv Γ.kv)`. `leasePromote`'s docstring:
+  the epoch moves to the claim number `uint.nat index`.
+- **Not done (step 2 of Session 15's Next), and why.** `ltNodeShare γ Γ` carrying `clockTieInv Γ.kv` (which would
+  discharge `Node.specSvc`'s new premise) is not local: `clockTieInv` needs `[HasExt clockExt] [ExtSemantics clockExt]
+  [ClockSemOk]`, which the sections instantiating `ltNodeShare` lack (`client/Shares.lean:224-228`, `:284`, `:372`;
+  `Start.lean:156-161`, `:942-1000`), and `NodeInv.lean` is below `ClockTie.lean` (the mirror's definitions would move
+  to a module of their own that `NodeInv` imports). The start gets `c.γk` from `server/ClusterStartD.lean:531`'s
+  `clusterAllocN`, shared with every dist example (putget's has no clock extension), so the start through
+  `clusterAllocN_tie` needs a clock variant of that allocation, not a change to it. Proposed order: (a) a module
+  `ClockMirror.lean` (`clockTieN`, `clockMirror`, `clockTieInv`, the instances, `clockMirror_alloc`) imported by
+  `ClockTie` and `NodeInv`; (b) `ltNodeShare γ Γ := (∃ γn, inv …) ∗ clockTieInv Γ.kv`, `ltNodeShare_alloc` taking
+  `clockTieInv γk`, the unfoldings in `CacheOp`, `WriterOp`, `NodeRight`, `cache__get:431` adjusted; (c) the clock
+  instances in `Shares`' and `Start`'s sections (what their callers in the `*Linked`/`Link` files supply); (d)
+  `ClusterStartD`'s allocation at a clock name, returning the mirror. NodeMain's kind-11 arm and `Node.spec`'s `sorry`
+  still wait for S3's ruling.
