@@ -1,7 +1,7 @@
 # This repository's part of the proofs' trust base (etc/tcb-report.py --check --update).
 axiom Client.Close.wp_proof 18181775933652848737
 axiom DescribeConfChange.wp_proof 2594649078510371886
-axiom EtcdServer.leaseTimeToLive.wp_proof 1744165067860738947
+axiom EtcdServer.leaseTimeToLive.wp_proof 10700980289088772694
 axiom EtcdServer.monitorClusterVersions.wp_proof 1761873226372993813
 axiom EtcdServer.monitorStorageVersion.wp_proof 15210982010905472305
 axiom EtcdServer.rangeStream.wp_proof 17524490188899057807

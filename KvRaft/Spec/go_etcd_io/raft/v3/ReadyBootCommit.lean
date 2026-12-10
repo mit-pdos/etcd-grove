@@ -7,7 +7,11 @@ The raft fact under the server's `walSavesBoot bootLen` (proving-2's S0b, #84 75
 direction (T-b), #84 reply to 7592242521): at a node of a bootstrap voter, every `Ready` whose
 `HardState` is non-empty has `Commit ≥ bootLen`. Go: `StartNode` commits the bootstrap log
 (`RawNode.Bootstrap`, raft `bootstrap.go:77`, `committed = len(ents)`), `RestartNode` restores a
-commit past it (its premise `γ.bootLen ≤ σ.rcommit`), and the commit only grows (`raftLog.commitTo`).
+commit past it (its premise `γ.bootLen ≤ σ.rcommit`, for every node it restarts: E's ruling (3),
+#84, restricts the server's crash contracts, not `RestartNode.spec`), and the commit only grows
+(`raftLog.commitTo`). The proof (`ReadyBootCommitFacts.lean`) carries it from `run` (`RunNodeOk`: the
+`RawNode`'s commit lower bound) through `readyCut` into `readyEnterAt`; it holds at every node of the
+node API, so the boot voters' premise is unused.
 Stated over the batch `readyEnterAt` (sealed), which only the node API (`StartNode`, `RestartNode`)
 hands out: `RawNode`'s starts (`NewRawNode.restartSpec`, #33 parity B1, which may start a boot member
 at commit `0`) never make one. In `readyGot`, `st' = st.afterReady ce es h L ss`, whose hard state is
