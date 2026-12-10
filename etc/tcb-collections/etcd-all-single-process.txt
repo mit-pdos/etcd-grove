@@ -34,7 +34,7 @@ axiom bcrypt.CompareHashAndPassword.wp_proof 13242314595407377901
 axiom bcrypt.GenerateFromPassword.wp_proof 12530634971599229037
 axiom binary.WriteUint8.wp_proof 13110954387036021724
 axiom bootstrap.wp_proofOne 6255968194000093029
-axiom bootstrap.wp_proofRestart 13335564045858745036
+axiom bootstrap.wp_proofRestart 14234441134109235096
 axiom bootstrap.wp_proofUnserved 3142267940779486698
 axiom context.WithValue.wp_proof 13744561784143388721
 axiom dataDirAbsent 9693417785279362440

@@ -2185,6 +2185,26 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
   changed otherwise; `time.Now.atomicSpec` and `time.Until.atomicSpec` are now proved (from S2's `wp_clockNowAU`
   and the drift law), where stage A assumed them.
 - **Decision.** Applied (S2 swap, `notes/lease-timing-s5.md` §12).
+## 2026-12-10: #92 item 7: `fileutil.TouchDirAll.spec`'s `.dir` arm exports the parent's commit bound, and `bootstrapSnapshot.spec`'s `.lent` post drops amendment A1 (text posted to coordinator-E, #84 7575693099; approved, #84 7578014135)
+
+- **Specs.** `Spec/go_etcd_io/etcd/client/pkg/v3/fileutil/TouchDirAll.lean`: `TouchAt.dir (J : Ino) (nl : Nat)`; the
+  `.dir` pre gains `osLogLb nl`; the `.dir` post gains `(⌜err = interface.nil ∧ FsNoErrAt d ∧ ∀ j, (d, j) ∉ R⌝ -∗
+  osCommitLb nl)`. `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapSnapshot.lean`, `.lent` post: BEFORE
+  `(sn = none → hm'.next ≤ n) ∧ (∀ p, sn = some p → hm' = hm)`; AFTER `hm'.next ≤ n ∧ (∀ p, sn = some p → hm' = hm)`.
+- **Defect.** Too weak: A1 (2026-12-09, entry "N2 B2-lent") dropped the member claim's bound at a found snapshot
+  directory because `TouchDirAll`'s `.dir` post exported none, though the Go code (`client/pkg/fileutil/fileutil.go:61`
+  at the pin `94728676f`) does `syncDir` the parent of an existing directory.
+- **Evidence.** The bound is provable only with two premises: `FsNoErrAt d` (otherwise the first `Stat` may fail and
+  the loop's succeed, `created = []`, no `syncDir`, a `nil` return: `fileutil.go:64-86`,
+  `nonissues/etcd-fork-touchdirall-stat-error-no-parent-sync.md`, the entry of 2026-11-14 below) and `d` not a root
+  (otherwise the parent is above the roots: `syncDir.specAboveRoot`). `bootstrapSnapshot`'s proof has both:
+  `backend.onFs`'s `FsNoErrAll`, and `member/snap` is a child of a spined directory (`bootSnap.osPathS_child_notRoot`).
+- **Change.** As above; the `.dir` callers `BootRestartFs.lean`, `BootFsLaws.lean` pass `nl := 0` and drop the new
+  conjunct; `bootstrapSnapshot`'s found-directory arm passes `nl := hm.next` (`osNames_next` of the member claim).
+  Theorems only, no axiom: `.dir` pre needs a persistent log bound (`osLogLb_0` gives one), posts claim more.
+- **SpecPlan.** No `SpecPlan/` spec of `TouchDirAll` states a commit bound; nothing to converge with.
+- **Decision.** Approved by coordinator-E (#84 7578014135): "proved specs, generalized in place, conditional on `tcb --check`
+  showing no row move"; the VM round at c631ca161f moved no row (rows identical to l2 5898e06371's).
 ## 2026-12-09: hNS H7 snap-lend hTM: `mkNew` (`os.Mkdir.specS`/`specSnc`, `os.MkdirAll`'s step) also gives the new directory's crash value, absent (`∀ K, K x → ∀ b, hJ.valAfter J K b = none`)
 
 - **Spec.** `Spec/os/Mkdir.lean` `mkNew` (the new directory's claim after the outcome, in `os.Mkdir.specS`/`specSnc`
@@ -34597,3 +34617,25 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
 - **Decision:** coordinator-E, #84 7585141191 (landing route (1) + (2b)). S9 restores the evidence (and kind 11, the
   workload's proofs and `Node`) on `lease-promise-ghost/2026-12-10`. Rows for M6's packet: the three definitions above,
   before and after.
+### 2026-12-10 #84 F12 (zeldovich-proving-2): `bootClusterImageR.spec` ties no log to the boot log (false at `L = []`)
+- **Spec:** `bootClusterImageR.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootClusterImageR.lean`), a `?` law
+  of the server `Link` (`h_etcdserver_bootClusterImageR`) and a field of `robust/BootRestartG.lean`'s
+  `bootRestartG.callees`; used by `bootstrapRestartBranch` (both crash-contract cases) for `Finalize`'s restart arm.
+- **Defect:** nothing relates `L` (or `i`) to the boot log. At `L = []`, `i = boot.length` every premise holds
+  (`restModel 0 boot []` is `restBoot boot`, so the peer-URL premise is trivial), and the conclusion claims
+  `clusterImageOk` of `memBoot boot` (every boot member) over `restBootBk`'s empty `members` bucket. `clusterBuiltR` is
+  satisfiable, so the law is false and every result taking it rests on a false premise. Also: `P.has` (the table)
+  does not make the buckets tracked (`P.RB`), and `rbData` drops untracked ones: false at any `P` with `RB "members" = false`.
+  `notes/axiom-review/bootclusterimager-log-tie.md`. Found proving (A4) (#84 7579347796).
+- **Evidence:** `InvImage.lean:216` (`imageRestAt`: no length or prefix tie), `InvRest.lean:360-397` (`memBoot`,
+  `restBoot`, `restModel`), `InvRest.lean:843` (`memBucketsOk`'s first clause). The same defect
+  `clusterImageOk_restModel.spec` had until crk-noax (2026-12-05), fixed there by `srvRaftLogInv`/`srvRLogLb`.
+- **Proposed change:** the same fix: premises `γr.pre = []`, `γr.raft.boot = boot`, `uint.nat i = L.length`,
+  `srvRaftLogInv γr`, `srvRLogLb γr L`; the conclusion under `|={⊤}=>`; then PROVED (`restModel_clusterImageOk` after
+  `srvRLogLb_prefix`, `srv_committed_ccBoot`, the image's bucket equation, as `restart_imageConf`), the hypothesis
+  retired. The crash contract's two cases gain the same premises for their `L`/`Ls`, supplied by the restart's callers
+  from `srvCrashImageAt`'s `srvRLogLb` and `uint.Z i = ai0 + |A|`.
+- **Decision:** approved, coordinator-E #84 7579604207 (independent sub-batch, before F12). As done: the hypothesis is
+  retired outright (spec deleted); the contracts' pure premise gains the rest model's own image (with `clusterVerLogOk`),
+  which `NewServerR` proves (`restart_clusterImageOk`); the restart branch transfers it to the image
+  (`image_clusterImageOk`). See the axiom-review note's last section.

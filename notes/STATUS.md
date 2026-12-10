@@ -6602,6 +6602,37 @@ own), so that the server's rebuild waits for the build or vice versa; or have `l
 a running `lake build` in the worktree and refuse (or only elaborate against the `.olean`s as
 they are, reporting the stale imports instead of rebuilding them).
 
+## Build performance (2026-12-10, branch `perf/2026-12-10`)
+
+Off lean `a4ef4f3437`. Where the CPU goes: profiler categories of 160 main-tree proof modules sampled by CPU
+(`lean -Dprofiler=true`, 2230s): tactics 29%, the kernel 17%, Iris proof-mode instance search 16%, other instance
+search 8%, `simp` 7%, imports 5%, linting 4%. Within the tactics, `omega` and `word` calls over large contexts were
+the one pattern found that a mechanical change removes:
+
+- A timing wrapper around `omega` (and one around `word`), compiled into scratch copies of the 800 main-tree proof
+  modules of most CPU (not committed), logged every call over 0.1s with the hypotheses its proof uses, then cleared
+  hypotheses greedily while the call still succeeded. `omega` over 0.1s: 125s in the first 200 modules, 12s in the
+  next 600; `word` over 0.2s: about 190s.
+- `os`'s long-write proofs (`OffLong`, `WriteLong`, `WriteLongStep`, `WriteChunks`, `File__WriteAtExt`) and
+  `bboltfs.DB.init`: 32 `omega` calls are `omega_only [...]` over the facts each needs (one took 8s with 114
+  hypotheses; with `hA'd` alone, 8ms).
+- New `clear_props_except [h₁, …]` in `OmegaOnly.lean` (`omega_only`'s clearing step alone): 85 slow `word` calls
+  in 18 files are `(clear_props_except [...]; word)` (base64 `Encoding.Decode`/`Encode`, `WatchResponse` and
+  `MemberAddResponse.PbModelAppend`, `net/url.escape`, `sort.symMerge`, `io.ReadAllScratch`, bbolt `Allocate` and
+  `Mergepgids`, cache `Cache.Get`, k8s `store.GetList`, ...).
+
+Paired single-file runs on the VM (`lean -j4`, base and branch side by side, two rounds, user CPU): the 24 modules
+510s -> 357s. Cold timed builds on the VM (`etc/timed-build.py`, 40 jobs, artifact cache off, root and every
+package cleaned), base then branch (before the merge of `origin/lean`): wall 35m08s -> 34m25s, CPU 20h02m -> 19h46m;
+the modules this branch does not touch took 1.1% less CPU in the second build, so the totals mostly measure the VM;
+the 25 touched files 622s -> 430s. Fingerprint identical (322 axioms, 138386 definitions, 8859 roots).
+
+Profiled, not changed: `bbolt_etcdapi.oneShot` (38s; two `simp_all` 8.7s), raft tracecheck's `CheckTrace` (a `word`
+site run in two contexts with different names), `stream__receive`, `State__OnDisk`, `NewTraceWith` (their slow
+`word` calls use shadowed hypotheses), `raftNode.start` (21s of 70s in Iris proof-mode instance search). Open: the
+16% of CPU in Iris proof-mode instance search is the largest category left (Perennial's tactics, not this
+repository's proofs); `DeleteRangeResponse__PbModelSize`'s `wp_join` after `Deleted` (yesterday's) still open.
+
 ## Build performance (2026-12-09, branch `perf/2026-12-09`)
 
 Off lean `de0fbcadab`. Three proofs of bbolt's commit path and `os`, none touched by an active branch:

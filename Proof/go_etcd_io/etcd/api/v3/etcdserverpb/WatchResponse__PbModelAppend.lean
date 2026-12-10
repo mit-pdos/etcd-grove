@@ -22,6 +22,7 @@ public import Net.Proof.models_lab.pbcodec.WireDefs
 public import Spec.go_etcd_io.etcd.api.v3.mvccpb.Event__PbModelSize
 public import Spec.go_etcd_io.etcd.api.v3.mvccpb.Event__PbModelAppend
 public import Proof.go_etcd_io.raft.v3.PbEncLoop
+public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 
 @[expose] public section
 
@@ -776,7 +777,7 @@ theorem WatchResponse.PbModelAppend.wp_proof
       rw [watchResp_uint_nat_of_sint _ _ hkw]
       wp_if_destruct
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hb2l, Hb3l, Hif, Hkw]; word))
         | skip
       try wp_auto
       wp_for_post
@@ -1388,7 +1389,7 @@ theorem WatchResponse.PbModelAppend.wp_proofFail
       rw [watchResp_uint_nat_of_sint _ _ hkw]
       wp_if_destruct
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [Hb2l, Hb3l, Hif, Hkw]; word))
         | skip
       try wp_auto
       wp_for_post

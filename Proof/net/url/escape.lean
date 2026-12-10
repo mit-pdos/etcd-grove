@@ -6,6 +6,7 @@ module
 public import Spec.net.url.escape
 public import Spec.net.url.shouldEscape
 public import Perennial.Proof.github_com.mit_pdos.perennial.goose.model.strings.Base
+public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 
 @[expose] public section
 
@@ -455,7 +456,7 @@ theorem escape.wp_proof (wp_shouldEscape : shouldEscape.spec (GF := GF) (hG := h
         iintro Hrs3
         wp_auto
         ihave %HtL := ownSlice_len $$ Ht
-        have hk1 : sint.nat (k + W64 1) = sint.nat k + 1 := by word
+        have hk1 : sint.nat (k + W64 1) = sint.nat k + 1 := by (clear_props_except [Hk, hlen]; word)
         have htk := take_succ_of s _ x hx
         have hER := escapeF_take_drop s (sint.nat k + 1) mode
         rw [htk, escapeF_append] at hER
@@ -465,7 +466,7 @@ theorem escape.wp_proof (wp_shouldEscape : shouldEscape.spec (GF := GF) (hG := h
             escapeF (s.take (sint.nat k)) mode ++ escapeF [x] mode := by
           rw [hk1, htk, escapeF_append]
         generalize escapeF (List.take (sint.nat k) s) mode = E at HtL hRl hEt ⊢
-        have hEz : sint.Z (W64 (E.length : Int)) = (E.length : Int) := by word
+        have hEz : sint.Z (W64 (E.length : Int)) = (E.length : Int) := by (clear_props_except [hRl, hlen, hsb]; word)
         have hTl : sint.nat tsl.len = s.length + 2 * escHex mode s := by
           rw [← HtL.1]; simp; omega
         by_cases hsp : escSp mode x = true
@@ -552,7 +553,7 @@ theorem escape.wp_proof (wp_shouldEscape : shouldEscape.spec (GF := GF) (hG := h
             have hE1 : W64 (E.length : Int) + W64 1 = W64 ((E ++ [W8 37]).length : Int) := by
               rw [List.length_append, List.length_singleton]; word
             have hE1z : sint.Z (W64 ((E ++ [W8 37]).length : Int)) = ((E ++ [W8 37]).length : Int) := by
-              rw [List.length_append, List.length_singleton]; word
+              rw [List.length_append, List.length_singleton]; (clear_props_except [hRl, hlen, hsb]; word)
             rw [hE1, ite_eq_left_of_eq_true _ _ (eq_true ⟨by rw [hE1z]; omega,
               by rw [hE1z, hTz]; simp only [List.length_append, List.length_singleton]; omega⟩)]
             wp_apply wp_store_slice_index tsl _ _ (hexDigit (x >>> W64 4)) $$ [Ht] as Ht
@@ -571,7 +572,7 @@ theorem escape.wp_proof (wp_shouldEscape : shouldEscape.spec (GF := GF) (hG := h
               simp only [List.length_append, List.length_singleton]; word
             have hE2z : sint.Z (W64 ((E ++ [W8 37] ++ [hexDigit (x >>> W64 4)]).length : Int)) =
                 ((E ++ [W8 37] ++ [hexDigit (x >>> W64 4)]).length : Int) := by
-              simp only [List.length_append, List.length_singleton]; word
+              simp only [List.length_append, List.length_singleton]; (clear_props_except [hRl, hlen, hsb]; word)
             rw [hE2, ite_eq_left_of_eq_true _ _ (eq_true ⟨by rw [hE2z]; omega,
               by rw [hE2z, hTz]; simp only [List.length_append, List.length_singleton]; omega⟩)]
             wp_apply wp_store_slice_index tsl _ _ (hexDigit (x &&& W8 15)) $$ [Ht] as Ht
