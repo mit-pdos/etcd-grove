@@ -9,7 +9,7 @@ per-generation replacement, `rnDurInvK`, as kvnet's `kdFileInvK` does for its on
 (`KvNet/.../kvnet/Defs.lean`), and what the raft loop and the apply thread do to it (statements, as
 `abbrev <name>.law : Prop`, `notes/decisions.md`, "Import tiers: a proof takes a linked lemma as a law").
 
-**What a crash can leave.** By the WAL fork fix (`walSaveAtomic.law`, `storage/WalRecsH.lean`), the
+**What a crash can leave.** By the WAL fork fix (the WAL's crash view leaves a whole-operation prefix, `walImgS`: `walHistH_crash`, `storage/WalRecsH.lean`), the
 restart reads a *complete* prefix `Hs.take j` of the WAL's history, at or past the synced mark. Every
 `Save` that must sync (`walMustSync`: entries, or a new term or vote) syncs before it returns; a
 commit-only `Save` does not, and a `SaveSnap` always syncs. So at any instant the prefixes `j` with
@@ -108,7 +108,7 @@ def crashOk (vk : WalViewK) (j : Nat) (σ : StorContents) : Prop :=
   | some (v0, _, pos) => if j ≤ pos then ImgOk v0.S v0.l σ else ImgOk vk.1.S vk.1.l σ
 
 /-- **Every complete prefix a crash can leave reads as records `P` accepts**: the prefixes `j` of
-the history `Hs` from the synced lower bound `n` on (`walSaveAtomic.law`), each read (`walRead`) some
+the history `Hs` from the synced lower bound `n` on (`walImgS`, `walHistH_crash`), each read (`walRead`) some
 records, accepted by `P`. (A restart reads from a purge position `k`, `walReadCut`; that it reads the
 same records is the WAL's: `walReadCut_eq`, task T5.) -/
 def CrashReadsHold (Hs : WalHist) (n : Nat) (P : Nat → StorContents → Prop) : Prop :=
@@ -761,7 +761,7 @@ abbrev rnRestartAllocK.law : Prop :=
 /-- **The crash** (the deliverable for T7, `notes/etcd-dist-d6.md` §10): after the crash of the
 generation (`crashed`), with the invariant's crash token and raft's crash token of the arm `νk.x`,
 the WAL's crash `Φ` runs with the history borrowed (`walHistH` at the history `Hs`, the synced lower
-bound `n`: T5's lemma with `walSaveAtomic.law`, which turns the image into a complete prefix `j`, `n ≤
+bound `n`: T5's lemma `walHistH_crash`, whose crash view gives a complete prefix `j`, `n ≤
 j ≤ |Hs|`, read as `σ`); then raft's durable state is one that `σ` holds (the pending batch entered
 by `readyCrashEnter` or dropped by `nodeCrash`), with the id's vacancy, the image's snapshot
 certificate and a committed log the state agrees with, within which the image's base lies

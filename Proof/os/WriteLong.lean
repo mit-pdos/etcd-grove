@@ -16,6 +16,7 @@ public import Proof.os.WriteLongStep
 public import Proof.os.File__WriteAt
 public import Perennial.Golang.Theory.IfJoin
 public import Proof.os.ForLoeb
+public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 
 @[expose] public section
 
@@ -204,7 +205,7 @@ theorem os.File.WriteAt.wp_proof_long : os.File.WriteAt.specLong (GF := GF) (hG 
     wp_apply wp_osPWriteStart fd (off + nnv) ((data.drop nnv.toNat).take (A' - nnv.toNat)) dq d mj
       ((ys.drop nnv.toNat).take (A' - nnv.toNat))
       CoPset.subseteq_top hwr hoffv' (by rw [hoffv, hmsz]; exact hS) hdne
-      (by rw [hoffv, hdl, hy2, hyl, hmsz]; omega)
+      (by rw [hoffv, hdl, hy2, hyl, hmsz]; omega_only [hA'l])
       $$ Hinv Hosfd Hm [Hbs2] [Hc2] as %t %nst %- Hosfd Ht
     · rw [hoffv]; iexact Hbs2
     · rw [hoffv, hdl, hmaps, hend]
@@ -263,8 +264,8 @@ theorem os.File.WriteAt.wp_proof_long : os.File.WriteAt.specLong (GF := GF) (hG 
           os.pwPostE m off.toNat A' (max j (nnv.toNat + k)) (if k = A' - nnv.toNat then A' else E)) :=
       .inr ⟨by omega, rfl⟩
     have hnn1 : nnv.toNat ≤ max j (nnv.toNat + k) := by omega
-    have hAn1 : A' ≤ nnv.toNat + 0x40000000 := by omega
-    have hsln := wl_len_eq sl data.length hslz (by omega)
+    have hAn1 : A' ≤ nnv.toNat + 0x40000000 := by omega_only [hA'd]
+    have hsln := wl_len_eq sl data.length hslz (by omega_only [hbig])
     by_cases he4 : e = W64 4
     · rw [decide_eq_true he4]
       try wp_auto
@@ -295,7 +296,7 @@ theorem os.File.WriteAt.wp_proof_long : os.File.WriteAt.specLong (GF := GF) (hG 
           · (repeat' isplitl []) <;> iassumption
           · ipureintro
             exact ⟨hj', hA'l, fun h => absurd h (by omega), hEj', hjA', hys', hcj',
-              .inl ⟨by omega, hsln, rfl⟩⟩
+              .inl ⟨by omega_only [hA'l, hj', hfk], hsln, rfl⟩⟩
         · rw [decide_eq_false he0]
           try wp_auto
           simp only [decide_eq_false he0, Bool.not_false]

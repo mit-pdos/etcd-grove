@@ -2,10 +2,18 @@
 **What a restart reads from a WAL's history** (WAL W4a, 2026-11-11; the approved W4 Draft's §1.3,
 `notes/decisions.md`, "WAL W4"). Lean-first. Trusted meaning: `walRead`, `walReadFrom` and `readEnt`
 are bootstrap's restart read (`ValidSnapshotEntries`, `newestSnapshotEntry`, `Open`, `ReadAll`,
-`Repair` once: S/etcdserver/bootstrap.go:449-506, 668-707; S/storage/wal/wal.go:478-623, 645-732 at
-the pin `b18c2d500`) as a pure function of the decoded records. The text is the Go reference of the
-WAL tester (`ref.go`), validated by W0's differential runs (23k images, 0 differential) and W3's
-targeted runs (`walReadFrom`: 0 violations relaxed).
+`Repair` once) as a pure function of the decoded records, at the etcd pin `94728676f`
+(`server/storage/wal/wal.go`, `server/etcdserver/bootstrap.go`). Its agreement with the code is proved, not
+assumed: `WAL.ReadAll.wp_proof` (`Proof/go_etcd_io/etcd/server/v3/storage/wal/WAL__ReadAll.lean`, its post
+`walReadAllOk`, the `walReadAt` fold) with `walReadAllOk_walRead` (`WalReadAllPost.lean`). (The text began as the
+WAL tester's Go reference, `ref.go`, checked by W0's differential runs at the earlier pin `b18c2d500`.)
+
+A history holds only complete `Save`s: the WAL's crash leaves a prefix of whole operations (`walImgS`,
+`WalNorm.lean`; the crash view `walCrashWal`), and a `Save` a crash interrupted between its entry records and its
+state record is no operation of it (`ReadAll` drops entry records no record follows, wal.go:557-621). So `readEnt`
+keeps the entries of every `Save` it folds, a `.save h es` with `h` empty included: a complete `Save` of entries with
+the empty hard state wrote the last state after them, and `ReadAll` returns them
+(`notes/axiom-review/wal-torn-save-read.md`, Go `examples/axiomcx/walreadtorn/`).
 
 The history is over `EntryM` (`WalOp`); the extension (`GooseLang/Ext/AbsDisk/Impl.lean`) stores it
 over raw entries (`WalEnt`), which `WalEnt.toM`/`EntryM.toRaw` translate (a bijection).
