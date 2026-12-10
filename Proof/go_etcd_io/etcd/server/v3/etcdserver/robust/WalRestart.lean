@@ -1860,6 +1860,94 @@ theorem walStoreR_closeMove (a : WalA GF) (X : WalAbs → IProp GF) [hX : ∀ w,
   unfold walRWQ2
   iframe Hw Hk HS Hp2 Hq2
 
+/-- (4(b) A3, run 14) **No drop pending, no drop record**: a history the restart's drop leaves alone has none
+pending. -/
+theorem walPendDrop_none_of_restartHist {Hs : WalHist} (hnd : walRestartHist Hs = Hs) : walPendDrop Hs = none := by
+  unfold walRestartHist at hnd; unfold walPendDrop
+  split
+  · next hb =>
+    simp only [hb, ↓reduceIte] at hnd
+    have := congrArg List.length hnd
+    simp at this
+  · rfl
+
+/-- (4(b) A3, run 14; catch-up's reopen, `lensA_storeR`'s `reopenK`) **The reopen's rows hold the WAL**
+(`walRowUnl`, the twin of `walClosedRows_unlF`): at a closed undropped phase `o`, the open arm's body at `h`
+pinned closed (`walRepPin`'s second disjunct, `walStoreR_closeMove`) holds the files `Close` left, with their facts
+at `o`'s read. -/
+theorem walClosedRowsH_unlF (h : WalH GF) (X : WalAbs → IProp GF) (a : WalA GF) (ha : h.toWalA = a) (o : WalRPh)
+    (md : WalMeta) (c : StorContents) (H : List StorContents) (m : Nat) (ho : o.w = .made md (c :: H) m)
+    (σ : StorContents) (hdr : o.dr = false) (hσ : walRead o.Hs = some σ) :
+    walRowUnl (walClosedRowsH h X) a o.iw
+      (fun d => walFilesFactsC o.ic.1 o.ic.2 σ o.Hs d ∧ d.cut = 0 ∧ d.pur = 0) o := by
+  subst ha
+  letI := h.ext; letI := h.semOk; letI := h.has; letI := h.W
+  unfold walRowUnl walClosedRowsH
+  rcases o with ⟨w, iw, Hs, dr, ic⟩
+  simp only at ho hdr hσ ⊢
+  subst ho hdr
+  simp only [walRepPin]
+  iintro ⟨(⟨%hdt, -⟩ | ⟨%σ', %-, HK, %hp⟩), HX⟩
+  · exact absurd hdt Bool.false_ne_true
+  unfold walFilesK
+  icases HK with ⟨%d, Hd, #Hn, #Hsy, %hf⟩
+  simp only [Bool.false_eq_true, ↓reduceIte] at hf
+  have he : σ' = σ := Option.some.inj (hf.1.2.1.symm.trans hσ)
+  subst he
+  iexists d
+  iframe Hd
+  isplitr
+  · ipureintro; exact hf
+  iintro %u Hd
+  iframe HX
+  iright
+  iexists σ'
+  isplitr
+  · ipureintro; trivial
+  isplitl [Hd]
+  · iexists { d with unl := u }
+    iframe Hd Hn Hsy
+    ipureintro; exact hf
+  ipureintro; exact hp
+
+/-- (4(b) A3, run 14; catch-up's reopen) **The reopen's drop writes nothing** (`walRowDrop` from `o` to itself): the
+history `Close` left has no drop pending (`walRestartHist o.Hs = o.Hs`, `catchUpRes_restartHist`), so the drop
+record's commit puts the files back unchanged. -/
+theorem walClosedRowsH_drop0 (h : WalH GF) (X : WalAbs → IProp GF) (a : WalA GF) (ha : h.toWalA = a) (o : WalRPh)
+    (md : WalMeta) (c : StorContents) (H : List StorContents) (m : Nat) (ho : o.w = .made md (c :: H) m)
+    (hdr : o.dr = false) (hnd : walRestartHist o.Hs = o.Hs) :
+    walRowDrop (walClosedRowsH h X) a o.iw o.Hs o o := by
+  subst ha
+  letI := h.ext; letI := h.semOk; letI := h.has; letI := h.W
+  have hpd := walPendDrop_none_of_restartHist hnd
+  unfold walRowDrop walClosedRowsH
+  rcases o with ⟨w, iw, Hs, dr, ic⟩
+  simp only at ho hdr hpd ⊢
+  subst ho hdr
+  rw [hpd]
+  simp only [walRepPin, walDropOps, List.append_nil]
+  iintro ⟨(⟨%hdt, -⟩ | ⟨%σ', %-, HK, %hp⟩), HX⟩
+  · exact absurd hdt Bool.false_ne_true
+  unfold walFilesK
+  icases HK with ⟨%d, Hd, #Hn, #Hsy, %hf⟩
+  simp only [Bool.false_eq_true, ↓reduceIte] at hf
+  iexists d
+  iframe Hd
+  isplitr
+  · ipureintro; exact ⟨hf.1.2.2.2.2.2.2.1, hf.1.1⟩
+  isplit <;>
+  · iintro Hd
+    iframe HX
+    iright
+    iexists σ'
+    isplitr
+    · ipureintro; trivial
+    isplitl [Hd]
+    · iexists d
+      iframe Hd Hn Hsy
+      ipureintro; exact hf
+    ipureintro; exact hp
+
 end rep
 
 end Robust

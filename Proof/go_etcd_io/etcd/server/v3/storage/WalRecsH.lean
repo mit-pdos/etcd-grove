@@ -490,6 +490,46 @@ theorem walHistH_closeAUK (h : WalH GF) (Q : IProp GF) :
     iframe Hd Ha Hn
     ipureintro; exact hf
 
+/-- (4(b) A3, run 14) **`walHistH_closeAUK` with the commit's history named**: an identity update over the history
+whose commit is at the history `Hs` it read, turned into `Close`'s, whose commit names the durable records' history
+`walSrvHist d.H` (the twin of `walHistH_saveAU`'s `COMM Q (walSrvHist d.H)`). What catch-up's case (B) `Close` needs:
+the reopen's synced mark is at `d.H.length`, which the history's length then gives. -/
+theorem walHistH_closeAUKH (h : WalH GF) (Q : WalHist → IProp GF) :
+    (AU <{ ∃∃ (Hs : WalHist) (s : Bool), walHistH h Hs s }> @ WalFs.walAuMask, ∅
+      <{ walHistH h Hs s, COMM Q Hs }>) ⊢
+      AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI (W := h.W) h.dir h.γ.inc d }> @ WalFs.walAuMask, ∅
+        <{ WalFs.walDiskAtI (W := h.W) h.dir h.γ.inc d, COMM Q (walSrvHist d.H) }> := by
+  iintro Hau
+  iauintro
+  unfold atomic_acc
+  ihave Hacc := aupd_aacc $$ Hau
+  unfold atomic_acc
+  imod Hacc with Hacc
+  isimp only [texist_cons, texist_nil, Std.Tele.app, ULift.down] at Hacc
+  icases Hacc with ⟨%Hs, %s, Hr, Hcl⟩
+  unfold walHistH
+  icases Hr with ⟨%d, Hd, Ha, #Hn, %hf⟩
+  obtain ⟨hf2, hf3, hf4, hH, hcut⟩ := hf
+  subst hH
+  imodintro
+  isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+  iexists d
+  iframe Hd
+  isplit
+  · iintro Hd
+    icases Hcl with ⟨Habort, -⟩
+    iapply Habort
+    iexists d
+    iframe Hd Ha Hn
+    ipureintro; exact ⟨hf2, hf3, hf4, rfl, hcut⟩
+  · iintro Hd
+    icases Hcl with ⟨-, Hcommit⟩
+    isimp only [tforall_nil, Std.Tele.app] at Hcommit
+    iapply Hcommit
+    iexists d
+    iframe Hd Ha Hn
+    ipureintro; exact ⟨hf2, hf3, hf4, rfl, hcut⟩
+
 /-- The server's history has the raw history's length. -/
 theorem walSrvHist_length (H : List (WalOpG WalEnt)) : (walSrvHist H).length = H.length := by
   unfold walSrvHist; simp
