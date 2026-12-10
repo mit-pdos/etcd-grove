@@ -320,6 +320,191 @@ theorem etcd_rangeHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
       iintro %Hnil
       exact absurd Hnil Herr.2
 
+
+/-- `v3rpc.quotaKV_promotedHandlerOkMd`'s, at `grpcHandlerNRMd`. -/
+theorem quotaKV_promotedHandlerNRMd {Req Rep : ProtoMsg GF} (Spec : GrpcSpecMd Req Rep)
+    (q s : Loc) (kv : GoInterfaceOk) (S : IProp GF) (mn : GoString)
+    (hm : MethodUnfold (go.GoType.PointerType v3rpc.quotaKVServer.ty) mn (LamV "$r"
+      (App (Val (GoInstruction (MethodResolve etcdserverpb.KVServer.ty mn)))
+        (App (Val (GoInstruction (GoLoad etcdserverpb.KVServer.ty)))
+          (App (Val (GoInstruction (StructFieldRef v3rpc.quotaKVServer.ty go!"KVServer")))
+            (Var "$r")))))) :
+    v3rpc.quotaKVServerAt (GF := GF) q kv s ∗ grpcHandlerNRMd #(methods kv.ty mn kv.v) S Spec ⊢
+      grpcHandlerNRMd (q @!! go.GoType.PointerType v3rpc.quotaKVServer.ty @!! mn) S Spec := by
+  iintro ⟨#Hq, #Hh⟩
+  iunfold v3rpc.quotaKVServerAt at Hq
+  icases Hq with ⟨%Hqn, #Hkv, -⟩
+  unfold grpcHandlerNRMd
+  iintro %m %Φ %Ψe %ci %cd %r !> %Ψ Hpre HΨ
+  rw [hm.method_unfold]
+  wp_pures
+  wp_auto
+  iapply Hh $$ %m %Φ %Ψe %ci %cd %r Hpre
+  inext
+  iexact HΨ
+
+/-- `etcd_quotaHandler_lent`'s, at `grpcHandlerNRMd`. -/
+theorem etcd_quotaHandlerNR_lent {Req Rep : ProtoMsg GF} (h : val) (K : IProp GF) (s : Loc)
+    (Spec : GrpcSpecMd Req Rep) :
+    grpcHandlerNRMd h iprop(K ∗ v3rpc.quotaRd s) Spec ⊢
+      grpcHandlerNRMd h iprop((K ∗ srvBemuReader s) ∗ [∗list] R ∈ etcdIcRs s, R) Spec :=
+  grpcHandlerNRMd_slot h iprop(K ∗ v3rpc.quotaRd s)
+    iprop((K ∗ srvBemuReader s) ∗ [∗list] R ∈ etcdIcRs s, R) (levelTok 0) Spec
+    (by iintro H
+        icases (quotaRd_lent K s).2 $$ H with ⟨⟨HK, H0⟩, Hq⟩
+        iframe)
+    (by iintro ⟨⟨HK, Hq⟩, H0⟩; iapply (quotaRd_lent K s).1; iframe)
+
+/-- **`Range`, as grpc runs it, returns no refusal** (`etcd_rangeMethodMd`'s: the generated handler
+through `wp_unaryHandlerNRMd`, with interceptors that refuse nothing). -/
+theorem etcd_rangeMethodNRMd (q : Loc) (S : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF))
+    (Spec : GrpcSpecMd (GF := GF) pbRangeRequest pbRangeResponse) :
+    grpcHandlerNRMd (q @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty @!! go!"Range")
+        iprop(S ∗ [∗list] R ∈ Rs, R) Spec ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
+        srvInterceptorsNR v3rpc.learnerReqOk ics Rs ⊢
+      grpcMethodNRMd (@! etcdserverpb._KV_Range_Handler)
+        (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q)
+        ics iprop(S ∗ [∗list] R ∈ Rs, R) Spec := by
+  iintro ⟨#Hh, #Ppb, #Hics⟩
+  unfold grpcMethodNRMd
+  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, #Hdec, #Hch, HSpec⟩ HΨ
+  ihave #Hbl : iprop(□ ∀ l : Loc, l ↦ (zero_val etcdserverpb.RangeRequest) -∗
+      (pbRangeRequest (GF := GF)).blank l) $$ []
+  · iintro !> %l Hl; simp only [pbRangeRequest]; iexact Hl
+  ihave #HQr : iprop(□ ∀ l : Loc, (pbRangeRequest (GF := GF)).recv l m -∗
+      v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.RangeRequest.ty) #l)) $$ []
+  · iintro !> %l #Hr
+    rw [show (pbRangeRequest (GF := GF)).recv l m = txn.rangeRequestIs l m from rfl]
+    iapply (v3rpc.learnerReqOk_range l m)
+    iexact Hr
+  iapply (wp_unaryHandlerNRMd (V := etcdserverpb.RangeRequest)
+    (pkg := pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb) etcdserverpb._KV_Range_Handler
+    etcdserverpb.KVServer.ty etcdserverpb.RangeRequest.ty etcdserverpb.RangeResponse.ty go!"Range"
+    go!"/etcdserverpb.KV/Range" pbRangeRequest pbRangeResponse Spec
+    ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty, #q⟩
+    S ics Rs v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl v3rpc.QuotaKVServerIsKVServer.is_kv)
+    $$ [HS HRs HSpec]
+  · iframe; iframe #
+  inext
+  iintro %resp %err ⟨HS, HRs, Hres, Hed⟩
+  iapply HΨ
+  iframe
+
+/-- `srvRunOk_of_pools`'s, for `grpcMethodNRMd` and `grpcRunNRMd`. -/
+theorem srvRunNR_of_pools {Req Rep : ProtoMsg GF} (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
+    (mh : val) (srv : GoInterface) (ics : List GoFunc) (Spec : GrpcSpecMd Req Rep)
+    (HL : srvLevels (GF := GF)) :
+    □ grpcMethodNRMd mh srv ics (srvRunBundle s E γr) Spec ∗ srvRevokeBuilt s E ∗
+      srvRunPool s E γr ⊢
+    grpcRunNRMd mh srv ics Spec := by
+  iintro ⟨#Hm, #Hb, #Hr⟩
+  ihave ⟨%γ₁, %γ₂, #H1, #H2⟩ := srvRevokeBuilt_runPools s E $$ Hb
+  iunfold srvRunPool at Hr
+  icases Hr with ⟨%γ₃, #H3⟩
+  iapply (grpcRunNRMd_of_pools mh srv ics Spec _ _ _ raftPoolN srvRevokeInnerN srvRunN γ₁ γ₂ γ₃
+    (by have := HL; unfold srvLevels srvLevelK srvRevokeK at this; omega))
+  unfold srvRunBundle
+  iframe #
+
+/-- `etcd_runOk_of_slot`'s, for `grpcMethodNRMd` and `grpcRunNRMd`. -/
+theorem etcd_runNR_of_slot {Req Rep : ProtoMsg GF} (mh : val) (srv : GoInterface)
+    (ics : List GoFunc) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (Spec : GrpcSpecMd Req Rep)
+    (HL : srvLevels (GF := GF)) :
+    □ grpcMethodNRMd mh srv ics (etcdGrpcSlot s E γr) Spec ∗ srvRevokeBuilt s E ∗
+      srvRunPool s E γr ⊢
+    grpcRunNRMd mh srv ics Spec := by
+  iintro ⟨#Hm, #Hb, #Hr⟩
+  ihave #Hm' := grpcMethodNRMd_slot mh srv ics (etcdGrpcSlot s E γr) (srvRunBundle s E γr)
+    iprop(True) Spec
+    (by iintro H; isplitl [H]
+        · iapply (etcdGrpcSlot_bundle s E γr).1; iexact H
+        itrivial)
+    (by iintro ⟨H, -⟩; iapply (etcdGrpcSlot_bundle s E γr).2; iexact H) $$ Hm
+  iapply (srvRunNR_of_pools s E γr mh srv ics Spec HL)
+  iframe #
+
+/-- **etcd's `Range`, as grpc runs it through `[il, im, iu]`, returns no refusal, in the server's
+mode** (`etcd_kvRunOksM`'s `Range` conjunct, at `grpcRunNRMd`): at an auth-off member with its TLS
+fallback off, with interceptors that refuse nothing. -/
+theorem etcd_rangeRunNRM [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+    (p q s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl)
+    (cid mid n : w64) (il im iu : GoFunc) (hau : ρ.kv.au = false) (HL : srvLevels (GF := GF)) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
+        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+        ⌜E.authMode ≠ .any⌝ ∗ isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗
+        srvAuthLb s E ∗
+        v3rpc.kvServerAt p s (v3rpc.srvKVAnsM ρ.kv.au s E ρ γr wl (W64 0) [] .none 0 none) cid mid n ∗
+        □ (|==> idCred ρ.ids 1) ∗
+        v3rpc.quotaKVServerAt q ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩ s ∗
+        srvInterceptorNR il (srvLgReader s) v3rpc.learnerReqOk ∗
+        srvInterceptorNR im iprop(True) v3rpc.learnerReqOk ∗
+        srvInterceptorNR iu (levelTok 0) v3rpc.learnerReqOk ∗
+        srvRevokeBuilt s E ∗ srvRunPool s E γr ∗
+        kvWlIsM ρ.kv.au ρ.kv wl ∗
+        (srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false : IProp GF) ⊢
+      □ grpcRunNRMd (Req := pbRangeRequest) (Rep := pbRangeResponse) (@! etcdserverpb._KV_Range_Handler)
+          (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q)
+          [il, im, iu] (etcdRangeSpecM ρ.kv.au (srvTLSId s) E γr cid mid) := by
+  iintro ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, #HNR, #Hq, #Hil, #Him, #Hiu, #Hb, #Hrp, #Hpin, #Hcca⟩
+  ihave #Hr := etcd_rangeHandlerNR p s E ρ γr wl cid mid n hau $$ []
+  · iframe #; ipureintro; exact Hany
+  ihave #Hr1 := grpcHandlerNRMd_slot _ _ iprop(etcdKVSlot s E γr ∗ v3rpc.quotaRd s)
+    (srvBemuReader s) _
+    (by unfold v3rpc.quotaRd; iintro ⟨HK, Hl, Hb⟩; iframe Hb
+        iapply (etcdRunSlot_split s E γr).2; iframe)
+    (by unfold v3rpc.quotaRd; iintro ⟨H, Hb⟩
+        ihave ⟨HK, Hl⟩ := (etcdRunSlot_split s E γr).1 $$ H; iframe) $$ Hr
+  ihave #Hqr := quotaKV_promotedHandlerNRMd (etcdRangeSpecM ρ.kv.au (srvTLSId s) E γr cid mid) q s
+    ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩
+    iprop(etcdKVSlot s E γr ∗ v3rpc.quotaRd s) go!"Range" inferInstance $$ [Hq Hr1]
+  · iframe #
+  ihave #Hqr' := etcd_quotaHandlerNR_lent _ (etcdKVSlot s E γr) s _ $$ Hqr
+  ihave #Hics : srvInterceptorsNR (GF := GF) v3rpc.learnerReqOk [il, im, iu] (etcdIcRs s) $$ []
+  · unfold etcdIcRs srvInterceptorsNR srvInterceptorsNR srvInterceptorsNR srvInterceptorsNR
+    iframe #
+  ihave #Ppb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb $$ []
+  · iPkgInit
+  ihave #Hmr := etcd_rangeMethodNRMd q _ _ _ (etcdRangeSpecM ρ.kv.au (srvTLSId s) E γr cid mid)
+    $$ [Hqr' Ppb Hics]
+  · iframe #
+  ihave #Hmr' := etcd_runNR_of_slot (@! etcdserverpb._KV_Range_Handler)
+    (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q)
+    _ s E γr _ HL $$ [Hmr]
+  · unfold etcdGrpcSlot; iframe #
+  imodintro
+  iexact Hmr'
+
+/-- **`etcd_rangeRunNRM` at the view spec** (`etcd_kvRunOksV`'s `Range` conjunct, at
+`grpcRunNRMd`): at KV names `γk` of the same KV as the member's read names, the receipts bounded. -/
+theorem etcd_rangeRunNRV [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+    (p q s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl)
+    (cid mid n : w64) (il im iu : GoFunc) (γk : KVNames) (hau : ρ.kv.au = false)
+    (hk : kvSame γr.kv γk) (hrb : receiptBound GF ≤ 2 ^ 62) (HL : srvLevels (GF := GF)) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
+        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+        ⌜E.authMode ≠ .any⌝ ∗ isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗
+        srvAuthLb s E ∗
+        v3rpc.kvServerAt p s (v3rpc.srvKVAnsM ρ.kv.au s E ρ γr wl (W64 0) [] .none 0 none) cid mid n ∗
+        □ (|==> idCred ρ.ids 1) ∗
+        v3rpc.quotaKVServerAt q ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩ s ∗
+        srvInterceptorNR il (srvLgReader s) v3rpc.learnerReqOk ∗
+        srvInterceptorNR im iprop(True) v3rpc.learnerReqOk ∗
+        srvInterceptorNR iu (levelTok 0) v3rpc.learnerReqOk ∗
+        srvRevokeBuilt s E ∗ srvRunPool s E γr ∗
+        kvWlIsM ρ.kv.au ρ.kv wl ∗
+        (srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false : IProp GF) ⊢
+      □ grpcRunNRMd (Req := pbRangeRequest) (Rep := pbRangeResponse) (@! etcdserverpb._KV_Range_Handler)
+          (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q)
+          [il, im, iu] (etcdRangeSpecV (GF := GF) γk) := by
+  have hR : ∀ md o Φ Ψe, etcdRangeSpecV (GF := GF) γk md o Φ Ψe ⊢
+      |==> etcdRangeSpecM ρ.kv.au (srvTLSId s) E γr cid mid md o Φ Ψe := by
+    exact etcdRangeSpecV_M ρ.kv.au (srvTLSId s) E γr cid mid γk hk hrb
+  iintro H
+  ihave #Hm := etcd_rangeRunNRM p q s E ρ γr wl cid mid n il im iu hau HL $$ H
+  imodintro
+  iapply (grpcRunNRMd_mono_upd (Req := pbRangeRequest) (Rep := pbRangeResponse) _ _ _ _ _ hR)
+  iexact Hm
+
 end proofs
 
 end client
