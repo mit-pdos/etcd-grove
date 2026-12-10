@@ -131,16 +131,16 @@ theorem bidi_methodOk (wp_M : server.Bidi.spec (GF := GF) (hG := hG)) (s : Loc) 
 /-- **The generated `ServerStream` handler on the server `s` meets its specification as a run** (no stream
 interceptors). -/
 theorem serverStream_runOk (wp_M : server.ServerStream.spec (GF := GF) (hG := hG))
-    (wp_H : svc._Driver_ServerStream_Handler.spec (GF := GF) (hG := hG)) (s : Loc) :
+    (wp_H : svc._Driver_ServerStream_Handler.spec (GF := GF) (hG := hG)) (s : Loc) (name : GoString) :
     isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver ∗
         isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.svc ⊢
-      grpcStreamRunOk (Req := strmMsg (GF := GF)) (Rep := strmMsg (GF := GF))
+      grpcStreamRunOk (Req := strmMsg (GF := GF)) (Rep := strmMsg (GF := GF)) name
         #(functions svc._Driver_ServerStream_Handler []) (interface.mkOk (go.GoType.PointerType server.ty) #s)
         [] ssUp (drvStrmSpec ssDn) := by
   iintro ⟨#Hpkg, #Hsvc⟩
   ihave Hm := serverStream_methodOk wp_M s (threadTokBelowTop (GF := GF)) $$ Hpkg
   unfold grpcStreamRunOk
-  iintro !> %γ %Dn %ci %cd %st %info HSpec HT Hlc Hraw HRt HSt HAux Hinfo
+  iintro !> %γ %Dn %ci %cd %st %info HSpec HT Hlc Hraw HRt HSt HAux Hinfo -
   simp only [srvStreamChainWP]
   iintro -
   ihave HrawW := srvRawStreamIsW_of_raw _ _ _ _ _ _ _ _ $$ Hraw
@@ -159,16 +159,16 @@ theorem serverStream_runOk (wp_M : server.ServerStream.spec (GF := GF) (hG := hG
 /-- **The generated `ClientStream` handler on the server `s` meets its specification as a run** (no stream
 interceptors). -/
 theorem clientStream_runOk (wp_M : server.ClientStream.spec (GF := GF) (hG := hG))
-    (wp_H : svc._Driver_ClientStream_Handler.spec (GF := GF) (hG := hG)) (s : Loc) :
+    (wp_H : svc._Driver_ClientStream_Handler.spec (GF := GF) (hG := hG)) (s : Loc) (name : GoString) :
     isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver ∗
         isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.svc ⊢
-      grpcStreamRunOk (Req := strmMsg (GF := GF)) (Rep := strmMsg (GF := GF))
+      grpcStreamRunOk (Req := strmMsg (GF := GF)) (Rep := strmMsg (GF := GF)) name
         #(functions svc._Driver_ClientStream_Handler []) (interface.mkOk (go.GoType.PointerType server.ty) #s)
         [] csUp (drvStrmSpec csDn) := by
   iintro ⟨#Hpkg, #Hsvc⟩
   ihave Hm := clientStream_methodOk wp_M s (threadTokBelowTop (GF := GF)) $$ Hpkg
   unfold grpcStreamRunOk
-  iintro !> %γ %Dn %ci %cd %st %info HSpec HT Hlc Hraw HRt HSt HAux Hinfo
+  iintro !> %γ %Dn %ci %cd %st %info HSpec HT Hlc Hraw HRt HSt HAux Hinfo -
   simp only [srvStreamChainWP]
   iintro -
   ihave HrawW := srvRawStreamIsW_of_raw _ _ _ _ _ _ _ _ $$ Hraw
@@ -187,16 +187,16 @@ theorem clientStream_runOk (wp_M : server.ClientStream.spec (GF := GF) (hG := hG
 /-- **The generated `Bidi` handler on the server `s` meets its specification as a run** (no stream
 interceptors). -/
 theorem bidi_runOk (wp_M : server.Bidi.spec (GF := GF) (hG := hG))
-    (wp_H : svc._Driver_Bidi_Handler.spec (GF := GF) (hG := hG)) (s : Loc) :
+    (wp_H : svc._Driver_Bidi_Handler.spec (GF := GF) (hG := hG)) (s : Loc) (name : GoString) :
     isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver ∗
         isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.svc ⊢
-      grpcStreamRunOk (Req := strmMsg (GF := GF)) (Rep := strmMsg (GF := GF))
+      grpcStreamRunOk (Req := strmMsg (GF := GF)) (Rep := strmMsg (GF := GF)) name
         #(functions svc._Driver_Bidi_Handler []) (interface.mkOk (go.GoType.PointerType server.ty) #s)
         [] biUp (drvStrmSpec biDn) := by
   iintro ⟨#Hpkg, #Hsvc⟩
   ihave Hm := bidi_methodOk wp_M s (threadTokBelowTop (GF := GF)) $$ Hpkg
   unfold grpcStreamRunOk
-  iintro !> %γ %Dn %ci %cd %st %info HSpec HT Hlc Hraw HRt HSt HAux Hinfo
+  iintro !> %γ %Dn %ci %cd %st %info HSpec HT Hlc Hraw HRt HSt HAux Hinfo -
   simp only [srvStreamChainWP]
   iintro -
   ihave HrawW := srvRawStreamIsW_of_raw _ _ _ _ _ _ _ _ $$ Hraw
@@ -248,9 +248,9 @@ theorem serverStream_servesEnt (wp_M : server.ServerStream.spec (GF := GF) (hG :
   have hr : iprop(isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver ∗
       isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.svc) ⊢
       grpcStreamRunOk (Req := (pbStringValueST (GF := GF)).toStreamMsg)
-        (Rep := (pbStringValueST (GF := GF)).toStreamMsg)
+        (Rep := (pbStringValueST (GF := GF)).toStreamMsg) serverStreamName
         #(functions svc._Driver_ServerStream_Handler []) (interface.mkOk (go.GoType.PointerType server.ty) #s)
-        [] ssUp (drvStrmSpec ssDn) := serverStream_runOk wp_M wp_H s
+        [] ssUp (drvStrmSpec ssDn) := serverStream_runOk wp_M wp_H s serverStreamName
   iapply hr
   iframe #
 
@@ -290,9 +290,9 @@ theorem clientStream_servesEnt (wp_M : server.ClientStream.spec (GF := GF) (hG :
   have hr : iprop(isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver ∗
       isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.svc) ⊢
       grpcStreamRunOk (Req := (pbStringValueST (GF := GF)).toStreamMsg)
-        (Rep := (pbStringValueST (GF := GF)).toStreamMsg)
+        (Rep := (pbStringValueST (GF := GF)).toStreamMsg) clientStreamName
         #(functions svc._Driver_ClientStream_Handler []) (interface.mkOk (go.GoType.PointerType server.ty) #s)
-        [] csUp (drvStrmSpec csDn) := clientStream_runOk wp_M wp_H s
+        [] csUp (drvStrmSpec csDn) := clientStream_runOk wp_M wp_H s clientStreamName
   iapply hr
   iframe #
 
@@ -332,9 +332,9 @@ theorem bidi_servesEnt (wp_M : server.Bidi.spec (GF := GF) (hG := hG))
   have hr : iprop(isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver ∗
       isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.svc) ⊢
       grpcStreamRunOk (Req := (pbStringValueST (GF := GF)).toStreamMsg)
-        (Rep := (pbStringValueST (GF := GF)).toStreamMsg)
+        (Rep := (pbStringValueST (GF := GF)).toStreamMsg) bidiName
         #(functions svc._Driver_Bidi_Handler []) (interface.mkOk (go.GoType.PointerType server.ty) #s)
-        [] biUp (drvStrmSpec biDn) := bidi_runOk wp_M wp_H s
+        [] biUp (drvStrmSpec biDn) := bidi_runOk wp_M wp_H s bidiName
   iapply hr
   iframe #
 

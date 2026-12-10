@@ -90,7 +90,7 @@ theorem ak_served_kv [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
         srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
         grpcSrvNew gs [il, im, iu] [ims, is] svcs regs sregs ∗ netListenerAt lis addr ∗ netAddrLeft addr ∗
         srvRevokeBuilt s E ∗ srvRunPool s E ρ.rd ∗
-        (□ [∗list] m ∈ sms, grpcStreamRunOk #m.handler m.srv [ims, is] m.Up m.spec ∗
+        (□ [∗list] m ∈ sms, grpcStreamRunOk m.name #m.handler m.srv [ims, is] m.Up m.spec ∗
           □ ∀ md γ, m.spec md γ (m.dn md γ)) ⊢
       |={⊤}=> grpcServeTok gs lis addr (grpcStartSvc [il, im, iu] regs etcdTys sms) ∗
         ([∗list] m ∈ sms, isGrpcStreamMd addr m.name m.Up m.spec) ∗

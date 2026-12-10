@@ -3968,7 +3968,7 @@ theorem grpcStartAtLis (gs : Loc) (lis : GoInterface) (addr : GoString) (ics sic
     (hfit : grpcRepliesFit) (hnd : ((regs ++ sregs).map Prod.fst).Nodup) :
     ((grpcSrvNew (GF := GF) gs ics sics svcs regs sregs ∗ netListenerAt lis addr) ∨
         grpcSrvAtLis gs lis addr ics sics svcs regs sregs) ∗ netAddrLeft addr ∗
-      □ ([∗list] m ∈ sms, grpcStreamRunOk #m.handler m.srv sics m.Up m.spec ∗
+      □ ([∗list] m ∈ sms, grpcStreamRunOk m.name #m.handler m.srv sics m.Up m.spec ∗
           □ ∀ md γ, m.spec md γ (m.dn md γ)) ⊢
     |={⊤}=> grpcServerAt addr ics regs tys sms ∗
       ([∗list] m ∈ sms, isGrpcStreamMd addr m.name m.Up m.spec) ∗
@@ -3989,7 +3989,7 @@ theorem grpcServerAt_streams (a : GoString) (ics sics : List GoFunc)
     (sms : List (GrpcStreamMethod GF)) (hsms : ∀ m ∈ sms, (m.name, m.handler, m.srv) ∈ sregs)
     (hsnd : (sms.map (·.name)).Nodup) (hnd : ((regs ++ sregs).map Prod.fst).Nodup) :
     grpcServerAt (GF := GF) a ics regs tys sms ∗
-      □ ([∗list] m ∈ sms, grpcStreamRunOk #m.handler m.srv sics m.Up m.spec ∗
+      □ ([∗list] m ∈ sms, grpcStreamRunOk m.name #m.handler m.srv sics m.Up m.spec ∗
           □ ∀ md γ, m.spec md γ (m.dn md γ)) ⊢
     [∗list] m ∈ sms, isGrpcStreamMd a m.name m.Up m.spec := by
   iintro ⟨#Hs, #Hms⟩
@@ -3997,7 +3997,7 @@ theorem grpcServerAt_streams (a : GoString) (ics sics : List GoFunc)
   icases Hs with ⟨%hX, %π, %σ, #Ha⟩
   have Hm : iprop(□ grpcAddrAt (Gg := hG.goose_globalGS) (π := π) (σ := σ) a
       (grpcStartSvc ics regs tys sms)) ⊢
-      [∗list] m ∈ sms, ((grpcStreamRunOk #m.handler m.srv sics m.Up m.spec ∗
+      [∗list] m ∈ sms, ((grpcStreamRunOk m.name #m.handler m.srv sics m.Up m.spec ∗
         □ ∀ md γ, m.spec md γ (m.dn md γ)) -∗ isGrpcStreamMd a m.name m.Up m.spec) :=
     BigSepL.bigSepL_intro (fun _ m hk => by
       have hm : m ∈ sms := List.mem_of_getElem? hk
@@ -4041,7 +4041,7 @@ theorem etcd_kv_started_with [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
           grpcSrvAtLis gs lis addr [il, im, iu] [ims, is] svcs regs sregs) ∗ netAddrLeft addr ∗
         srvRevokeBuilt s E ∗ srvRunPool s E γr ∗
         (□ [∗list] m ∈ ms, grpcRunOkMd #m.handler m.srv [il, im, iu] m.spec) ∗
-        (□ [∗list] m ∈ sms, grpcStreamRunOk #m.handler m.srv [ims, is] m.Up m.spec ∗
+        (□ [∗list] m ∈ sms, grpcStreamRunOk m.name #m.handler m.srv [ims, is] m.Up m.spec ∗
           □ ∀ md γ, m.spec md γ (m.dn md γ)) ∗
         kvWlIsM ρ.kv.au ρ.kv wl ⊢
       |={⊤}=> grpcServeTok gs lis addr (grpcStartSvc [il, im, iu] regs etcdTys sms) ∗
@@ -4127,7 +4127,7 @@ theorem etcd_kv_started [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [
         ((grpcSrvNew gs [il, im, iu] [ims, is] svcs regs sregs ∗ netListenerAt lis addr) ∨
           grpcSrvAtLis gs lis addr [il, im, iu] [ims, is] svcs regs sregs) ∗ netAddrLeft addr ∗
         srvRevokeBuilt s E ∗ srvRunPool s E γr ∗
-        (□ [∗list] m ∈ sms, grpcStreamRunOk #m.handler m.srv [ims, is] m.Up m.spec ∗
+        (□ [∗list] m ∈ sms, grpcStreamRunOk m.name #m.handler m.srv [ims, is] m.Up m.spec ∗
           □ ∀ md γ, m.spec md γ (m.dn md γ)) ∗
         kvWlIsM ρ.kv.au ρ.kv wl ⊢
       |={⊤}=> grpcServeTok gs lis addr (grpcStartSvc [il, im, iu] regs etcdTys sms) ∗

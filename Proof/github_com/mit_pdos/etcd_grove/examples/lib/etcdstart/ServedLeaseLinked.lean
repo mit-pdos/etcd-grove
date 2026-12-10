@@ -75,7 +75,7 @@ private theorem kv_lease_served_core [ExtSemantics clockExt] [ClockSemOk] [HasEx
   ihave #Ppb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb $$ []
   · iPkgInit
   ihave #Hwr : iprop(□ [∗list] x ∈ Wo.toList.map (fun W => v3rpc.watchMethod pw R W),
-      grpcStreamRunOk #x.handler x.srv [ims, is] x.Up x.spec ∗ □ ∀ md γ, x.spec md γ (x.dn md γ))
+      grpcStreamRunOk x.name #x.handler x.srv [ims, is] x.Up x.spec ∗ □ ∀ md γ, x.spec md γ (x.dn md γ))
     $$ [HWo]
   · cases Wo with
     | none =>

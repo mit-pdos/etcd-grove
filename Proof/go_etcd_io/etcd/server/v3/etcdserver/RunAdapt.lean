@@ -165,16 +165,16 @@ theorem srvRunOk_of_pools {Req Rep : ProtoMsg GF} (s : Loc) (E : apply.AEnv GF) 
 /-- **A stream handler proved at the bundle meets grpc's stream run contract** (r5 §3.4), as
 `srvRunOk_of_pools`. -/
 theorem srvStreamRunOk_of_pools {Req Rep : StreamMsg GF} (s : Loc) (E : apply.AEnv GF)
-    (γr : ReadNames) (mh : val) (srv : GoInterface) (sics : List GoFunc)
+    (γr : ReadNames) (name : GoString) (mh : val) (srv : GoInterface) (sics : List GoFunc)
     (Up : Nat → Req.M → IProp GF) (Spec : GrpcMd → StreamSpec Rep) (HL : srvLevels (GF := GF)) :
-    □ grpcStreamMethodOk mh srv sics (srvStreamBundle s E γr) Up Spec ∗ srvRevokeBuilt s E ∗
+    □ grpcStreamMethodOk name mh srv sics (srvStreamBundle s E γr) Up Spec ∗ srvRevokeBuilt s E ∗
       srvRunPool s E γr ⊢
-    grpcStreamRunOk mh srv sics Up Spec := by
+    grpcStreamRunOk name mh srv sics Up Spec := by
   iintro ⟨#Hm, #Hb, #Hr⟩
   ihave ⟨%γ₁, %γ₂, #H1, #H2⟩ := srvRevokeBuilt_runPools s E $$ Hb
   iunfold srvRunPool at Hr
   icases Hr with ⟨%γ₃, #H3⟩
-  iapply (grpcStreamRunOk_of_pools mh srv sics Up Spec _ _ _ raftPoolN srvRevokeInnerN srvRunN
+  iapply (grpcStreamRunOk_of_pools name mh srv sics Up Spec _ _ _ raftPoolN srvRevokeInnerN srvRunN
     γ₁ γ₂ γ₃ (by have := HL; unfold srvLevels srvLevelK srvRevokeK at this; omega))
   unfold srvStreamBundle
   iframe #

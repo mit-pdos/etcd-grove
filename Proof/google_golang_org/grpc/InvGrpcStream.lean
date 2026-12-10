@@ -1060,6 +1060,28 @@ def srvStreamInfoIs (info : Loc) : IProp GF :=
 instance srvStreamInfoIs_persistent (info : Loc) : Persistent (srvStreamInfoIs (GF := GF) info) := by
   unfold srvStreamInfoIs; infer_instance
 
+/-- **The stream `info`'s method name is valid UTF-8** (persistent; 2026-12-10, the stream half of
+`srvInfoUtf8`): grpc-prometheus's stream interceptor turns `FullMethod` into the label values of a
+`CounterVec`, whose `WithLabelValues` panics on one that is not valid UTF-8 (client_golang v1.24.1,
+`notes/axiom-review/prom-utf8-fullmethod.md`). The run gets it from grpc's contract, which gives it
+`FullMethod ↦□ name` for the registered name `name` (`grpcStreamRunOk`), by `decide` on the name. -/
+def srvStreamInfoUtf8 (info : Loc) : IProp GF :=
+  iprop(∃ fm : GoString,
+    structFieldRef google_golang_org.grpc.StreamServerInfo go!"FullMethod" info ↦□ fm ∗ ⌜utf8Valid fm⌝)
+
+instance srvStreamInfoUtf8_persistent (info : Loc) : Persistent (srvStreamInfoUtf8 (GF := GF) info) := by
+  unfold srvStreamInfoUtf8; infer_instance
+
+/-- `srvStreamInfoUtf8` from grpc's `FullMethod ↦□ name` and `name`'s validity. -/
+theorem srvStreamInfoUtf8_of (info : Loc) (name : GoString) (h : utf8Valid name) :
+    structFieldRef google_golang_org.grpc.StreamServerInfo go!"FullMethod" info ↦□ name ⊢
+      srvStreamInfoUtf8 (GF := GF) info := by
+  iintro #H
+  unfold srvStreamInfoUtf8
+  iexists name
+  iframe H
+  ipureintro; exact h
+
 /-- A stream handler's call `h(srv, stream)` (`grpc.StreamHandler`, a `StreamDesc.Handler`). -/
 abbrev streamHandlerCall (h : val) (srv st : val) : Expr :=
   App (App (Val h) (Val srv)) (Val st)
@@ -1103,6 +1125,7 @@ def srvStreamInterceptorOk (ic : GoFunc) (R : IProp GF) : IProp GF :=
       (γ : StreamNames) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
       (srv st : GoInterface) (info : Loc) (h : GoFunc) (Ψ : val → IProp GF),
     R -∗ srvRawStreamIs st γ Req.toStreamMsg Rep.toStreamMsg Up Dn ci cd -∗ srvStreamInfoIs info -∗
+    srvStreamInfoUtf8 info -∗
     ((∀ (st' : GoInterface) (cd' : context.ContextDesc (IProp GF)),
         srvRawStreamIs st' γ Req.toStreamMsg Rep.toStreamMsg Up Dn ci cd' -∗
         WP (streamHandlerCall #h #srv #st')
@@ -1144,7 +1167,7 @@ theorem srvStreamChainWP_of_ok (Rc : IProp GF) (ics : List GoFunc) (Rs : List (I
     (info : Loc) (h : val) (Ψ : val → IProp GF) :
     srvStreamInterceptorsOk ics Rs ∗ ([∗list] R ∈ Rs, R) ∗
       srvRawStreamIs st γ Req.toStreamMsg Rep.toStreamMsg Up Dn ci cd ∗
-      srvStreamInfoIs info ∗
+      srvStreamInfoIs info ∗ srvStreamInfoUtf8 info ∗
       ((∀ (st' : GoInterface) (cd' : context.ContextDesc (IProp GF)),
           srvRawStreamIs st' γ Req.toStreamMsg Rep.toStreamMsg Up Dn ci cd' -∗
           WP (streamHandlerCall h #srv #st')
@@ -1160,7 +1183,7 @@ theorem srvStreamChainWP_of_ok (Rc : IProp GF) (ics : List GoFunc) (Rs : List (I
       rw [show srvStreamInterceptorsOk (GF := GF) [] (R :: Rs) = iprop(⌜False⌝) from rfl]
       iintro ⟨%H, -⟩; exact H.elim
     | nil =>
-      iintro ⟨-, -, #Hst, -, H⟩
+      iintro ⟨-, -, #Hst, -, -, H⟩
       unfold srvStreamChainWP
       iintro HRc
       icases H with ⟨H, -⟩
@@ -1181,14 +1204,14 @@ theorem srvStreamChainWP_of_ok (Rc : IProp GF) (ics : List GoFunc) (Rs : List (I
     | cons R Rs =>
       rw [show srvStreamInterceptorsOk (GF := GF) (ic :: ics) (R :: Rs) =
         iprop(srvStreamInterceptorOk ic R ∗ srvStreamInterceptorsOk ics Rs) from rfl]
-      iintro ⟨⟨#Hic, #Hoks⟩, HRs, #Hst, #Hinfo, H⟩
+      iintro ⟨⟨#Hic, #Hoks⟩, HRs, #Hst, #Hinfo, #Hu, H⟩
       ihave ⟨HR, HRs⟩ := (BigSepL.bigSepL_cons (PROP := IProp GF) (Φ := fun _ R => R) (x := R)
         (xs := Rs)).1 $$ HRs
       unfold srvStreamChainWP
       iintro %h' #Hh' HRc
       iunfold srvStreamInterceptorOk at Hic
       iapply Hic $$ %Req %Rep %hreq %hrep %Up %Dn %γ %ci %cd %srv %st %info %h'
-        %(fun v => iprop(Rc ∗ Ψ v)) HR Hst Hinfo
+        %(fun v => iprop(Rc ∗ Ψ v)) HR Hst Hinfo Hu
       isplit
       · iintro %st' %cd' #Hst'
         iapply wp_wand_r
@@ -1265,6 +1288,7 @@ def srvStreamInterceptorWOk (ic : GoFunc) (R : IProp GF) : IProp GF :=
       (γ : StreamNames) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
       (srv st : GoInterface) (info : Loc) (h : GoFunc) (Ψ : val → IProp GF),
     R -∗ srvRawStreamIs st γ Req.toStreamMsg Rep.toStreamMsg Up Dn ci cd -∗ srvStreamInfoIs info -∗
+    srvStreamInfoUtf8 info -∗
     ((∀ (st' : GoInterface) (ci' : GoInterfaceOk) (cd' : context.ContextDesc (IProp GF)),
         □ (∀ md : GrpcMd, metadata.ctxInMD ci md -∗ metadata.ctxInMD ci' md) -∗
         srvRawStreamIsW st' γ Req.toStreamMsg Rep.toStreamMsg Up Dn ci' cd' -∗
@@ -1294,7 +1318,7 @@ theorem srvStreamChainWP_of_okW (Rc : IProp GF) (ics : List GoFunc) (Rs : List (
     srvStreamInterceptorsOk ics Rs ∗ srvStreamInterceptorWOk icW RW ∗
       ([∗list] R ∈ Rs ++ [RW], R) ∗
       srvRawStreamIs st γ Req.toStreamMsg Rep.toStreamMsg Up Dn ci cd ∗
-      srvStreamInfoIs info ∗
+      srvStreamInfoIs info ∗ srvStreamInfoUtf8 info ∗
       ((∀ (st' : GoInterface) (ci' : GoInterfaceOk) (cd' : context.ContextDesc (IProp GF)),
           □ (∀ md : GrpcMd, metadata.ctxInMD ci md -∗ metadata.ctxInMD ci' md) -∗
           srvRawStreamIsW st' γ Req.toStreamMsg Rep.toStreamMsg Up Dn ci' cd' -∗
@@ -1312,14 +1336,14 @@ theorem srvStreamChainWP_of_okW (Rc : IProp GF) (ics : List GoFunc) (Rs : List (
       iintro ⟨%H, -⟩; exact H.elim
     | nil =>
       simp only [List.nil_append]
-      iintro ⟨-, #HicW, HRs, #Hst, #Hinfo, H⟩
+      iintro ⟨-, #HicW, HRs, #Hst, #Hinfo, #Hu, H⟩
       ihave ⟨HR, -⟩ := (BigSepL.bigSepL_cons (PROP := IProp GF) (Φ := fun _ R => R) (x := RW)
         (xs := [])).1 $$ HRs
       unfold srvStreamChainWP
       iintro %h' #Hh' HRc
       iunfold srvStreamInterceptorWOk at HicW
       iapply HicW $$ %Req %Rep %hreq %hrep %Up %Dn %γ %ci %cd %srv %st %info %h'
-        %(fun v => iprop(Rc ∗ Ψ v)) HR Hst Hinfo
+        %(fun v => iprop(Rc ∗ Ψ v)) HR Hst Hinfo Hu
       isplit
       · iintro %st' %ci' %cd' #Heq #Hst'
         iapply wp_wand_r
@@ -1368,14 +1392,14 @@ theorem srvStreamChainWP_of_okW (Rc : IProp GF) (ics : List GoFunc) (Rs : List (
       rw [show srvStreamInterceptorsOk (GF := GF) (ic :: ics) (R :: Rs) =
         iprop(srvStreamInterceptorOk ic R ∗ srvStreamInterceptorsOk ics Rs) from rfl]
       simp only [List.cons_append]
-      iintro ⟨⟨#Hic, #Hoks⟩, #HicW, HRs, #Hst, #Hinfo, H⟩
+      iintro ⟨⟨#Hic, #Hoks⟩, #HicW, HRs, #Hst, #Hinfo, #Hu, H⟩
       ihave ⟨HR, HRs⟩ := (BigSepL.bigSepL_cons (PROP := IProp GF) (Φ := fun _ R => R) (x := R)
         (xs := Rs ++ [RW])).1 $$ HRs
       unfold srvStreamChainWP
       iintro %h' #Hh' HRc
       iunfold srvStreamInterceptorOk at Hic
       iapply Hic $$ %Req %Rep %hreq %hrep %Up %Dn %γ %ci %cd %srv %st %info %h'
-        %(fun v => iprop(Rc ∗ Ψ v)) HR Hst Hinfo
+        %(fun v => iprop(Rc ∗ Ψ v)) HR Hst Hinfo Hu
       isplit
       · iintro %st' %cd' #Hst'
         iapply wp_wand_r
@@ -1448,7 +1472,7 @@ a fresh raw server end of the stream (`srvRawStreamIs`, both tokens at `[]`) and
 through the chain, terminates or not, returning an error grpc's `status` takes (`srvErrOk`:
 `processStreamingRPC` calls `status.FromError` on it; premise fixes 7) and `S` (per-type stage B,
 B1b: the stream adapter `grpcStreamRunOk_of_pools` gives the run's loans back with it). -/
-def grpcStreamMethodOk {Req Rep : StreamMsg GF} (mh : val) (srv : GoInterface) (ics : List GoFunc)
+def grpcStreamMethodOk {Req Rep : StreamMsg GF} (name : GoString) (mh : val) (srv : GoInterface) (ics : List GoFunc)
     (S : IProp GF) (Up : Nat → Req.M → IProp GF) (Spec : GrpcMd → StreamSpec Rep) : IProp GF :=
   iprop((□ ∀ md, streamSpecOk (Spec md)) ∗
     □ ∀ (γ : StreamNames) (Dn : Nat → Rep.M → IProp GF) (ci : GoInterfaceOk)
@@ -1456,12 +1480,13 @@ def grpcStreamMethodOk {Req Rep : StreamMsg GF} (mh : val) (srv : GoInterface) (
       grpcStreamSpecAt Spec ci γ Dn -∗ S -∗ srvRawStreamIs st γ Req Rep Up Dn ci cd -∗
       srvRecvTok (Req := Req) γ [] -∗ srvSendTok (Rep := Rep) γ [] -∗ streamAuxTok γ -∗
       srvStreamInfoIs info -∗
+      structFieldRef google_golang_org.grpc.StreamServerInfo go!"FullMethod" info ↦□ name -∗
       srvStreamChainWP iprop(True) #info ics mh #srv #st
         (fun v => iprop(∃ err : GoInterface, ⌜v = #err⌝ ∗ go_etcd_io.etcd.cache.v3.srvErrOk err ∗ S)))
 
-instance grpcStreamMethodOk_persistent {Req Rep : StreamMsg GF} (mh : val) (srv : GoInterface)
+instance grpcStreamMethodOk_persistent {Req Rep : StreamMsg GF} (name : GoString) (mh : val) (srv : GoInterface)
     (ics : List GoFunc) (S : IProp GF) (Up : Nat → Req.M → IProp GF) (Spec : GrpcMd → StreamSpec Rep) :
-    Persistent (grpcStreamMethodOk mh srv ics S Up Spec) := by
+    Persistent (grpcStreamMethodOk name mh srv ics S Up Spec) := by
   unfold grpcStreamMethodOk; infer_instance
 
 /-- **A streaming method a server registers**: its full name (`"/etcdserverpb.Watch/Watch"`),
@@ -1507,8 +1532,17 @@ tokens at `[]`) and grpc's `info`, through the chain, terminates or not, returni
 `status` takes and the token. The chain is at the trivial resource (`srvStreamChainWP iprop(True)`,
 since 2026-11-23, #24's S2 signatures): the run holds its `threadTokBelowTop` throughout (grpc-go v1.84
 calls the composed stream interceptor and the handler synchronously on the stream's goroutine) and
-lends what it needs along the chain through the interceptors' own resources. -/
-def grpcStreamRunOk {Req Rep : StreamMsg GF} (mh : val) (srv : GoInterface) (sics : List GoFunc)
+lends what it needs along the chain through the interceptors' own resources.
+
+grpc's `info.FullMethod` is `name`, the full name the stream is registered under (2026-12-10,
+`notes/axiom-review/prom-utf8-fullmethod.md`): `handleStream` dispatches a stream only after splitting
+`stream.Method()`, after its leading `/`, at its last `/` and finding that service and method among
+`s.services` (`models/grpc/server.go`:1298-1330), so `stream.Method()`, which `processStreamingRPC` stores
+in `FullMethod` (:1268-1272), is `"/" ++ service ++ "/" ++ method`, the registration's `grpcFullName`; with
+no stream interceptor grpc allocates no `info`, and the chain (`srvStreamChainWP []`) never reads it. The
+model's `UnknownServiceHandler` path (`unknownStreamDesc`, arbitrary `stream.Method()`) is excluded:
+nothing sets that option; a use of it must revisit this premise. -/
+def grpcStreamRunOk {Req Rep : StreamMsg GF} (name : GoString) (mh : val) (srv : GoInterface) (sics : List GoFunc)
     (Up : Nat → Req.M → IProp GF) (Spec : GrpcMd → StreamSpec Rep) : IProp GF :=
   iprop(□ ∀ (γ : StreamNames) (Dn : Nat → Rep.M → IProp GF) (ci : GoInterfaceOk)
       (cd : context.ContextDesc (IProp GF)) (st : GoInterface) (info : Loc),
@@ -1516,13 +1550,14 @@ def grpcStreamRunOk {Req Rep : StreamMsg GF} (mh : val) (srv : GoInterface) (sic
       srvRawStreamIs st γ Req Rep Up Dn ci cd -∗
       srvRecvTok (Req := Req) γ [] -∗ srvSendTok (Rep := Rep) γ [] -∗ streamAuxTok γ -∗
       srvStreamInfoIs info -∗
+      structFieldRef google_golang_org.grpc.StreamServerInfo go!"FullMethod" info ↦□ name -∗
       srvStreamChainWP iprop(True) #info sics mh #srv #st
         (fun v => iprop(∃ err : GoInterface, ⌜v = #err⌝ ∗ go_etcd_io.etcd.cache.v3.srvErrOk err ∗
           threadTokBelowTop)))
 
-instance grpcStreamRunOk_persistent {Req Rep : StreamMsg GF} (mh : val) (srv : GoInterface)
+instance grpcStreamRunOk_persistent {Req Rep : StreamMsg GF} (name : GoString) (mh : val) (srv : GoInterface)
     (sics : List GoFunc) (Up : Nat → Req.M → IProp GF) (Spec : GrpcMd → StreamSpec Rep) :
-    Persistent (grpcStreamRunOk mh srv sics Up Spec) := by
+    Persistent (grpcStreamRunOk name mh srv sics Up Spec) := by
   unfold grpcStreamRunOk; infer_instance
 
 end run

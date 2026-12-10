@@ -171,7 +171,7 @@ def grpcServesEnt (ics sics : List GoFunc) (regs sregs : List (GoString × GoFun
           e = ⟨Req.wire, Rep.wire, up₀, dn₀, spec₀⟩⌝ ∗
         (□ ∀ i m, up₀ i m -∗ Up i m) ∗ (□ ∀ md γ, Spec md γ (Dns md γ)) ∗
         (□ ∀ md γ j m, Dns md γ j m -∗ dn₀ md γ j m) ∗
-        grpcStreamRunOk #mh srv sics Up Spec)
+        grpcStreamRunOk name #mh srv sics Up Spec)
 
 /-- **`gs` serves the table `Svc` with Go's chains `ics`, `sics`, methods `regs` and streams `sregs`**
 (persistent; a clause per entry kind, `grpcServesEnt`). -/
@@ -384,7 +384,7 @@ theorem grpcServes_start (ics sics : List GoFunc) (regs sregs : List (GoString �
       grpcReqModelOf GF Req.ty = some Req ∧ grpcRepModelOf GF Rep.ty = some Rep)
     (sms : List (GrpcStreamMethod GF)) (hsms : ∀ m ∈ sms, (m.name, m.handler, m.srv) ∈ sregs)
     (hnd : ((regs ++ sregs).map Prod.fst).Nodup) :
-    □ ([∗list] m ∈ sms, grpcStreamRunOk #m.handler m.srv sics m.Up m.spec ∗
+    □ ([∗list] m ∈ sms, grpcStreamRunOk m.name #m.handler m.srv sics m.Up m.spec ∗
         □ ∀ md γ, m.spec md γ (m.dn md γ)) ⊢
     grpcServes (grpcStartSvc ics regs tys sms) ics sics regs sregs := by
   iintro #Hms
@@ -416,7 +416,7 @@ theorem grpcServes_start (ics sics : List GoFunc) (regs sregs : List (GoString �
     obtain ⟨rfl, rfl⟩ := grpc_sregs_unique regs sregs m.name m.handler mh m.srv srv hnd (hsms m hm) hin
     obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp hm
     ihave #Hm := BigSepL.bigSepL_lookup (Φ := fun _ (m : GrpcStreamMethod GF) =>
-      iprop(grpcStreamRunOk #m.handler m.srv sics m.Up m.spec ∗ □ ∀ md γ, m.spec md γ (m.dn md γ)))
+      iprop(grpcStreamRunOk m.name #m.handler m.srv sics m.Up m.spec ∗ □ ∀ md γ, m.spec md γ (m.dn md γ)))
       hi $$ Hms
     icases Hm with ⟨#Hrun, #Hsp⟩
     iexists m.Req, m.Rep, m.Up, m.dn, m.spec, m.Up, m.spec, m.dn
@@ -509,7 +509,7 @@ theorem grpc.startCore (gs : Loc) (lis : GoInterface) (addr : GoString) (ics sic
     (hfit : grpcRepliesFit) (hnd : ((regs ++ sregs).map Prod.fst).Nodup) :
     ((grpcSrvNew (GF := GF) gs ics sics svcs regs sregs ∗ netListenerOpen lis addr) ∨
         grpcSrvAtLis gs lis addr ics sics svcs regs sregs) ∗ netAddrLeft addr ∗
-      □ ([∗list] m ∈ sms, grpcStreamRunOk #m.handler m.srv sics m.Up m.spec ∗
+      □ ([∗list] m ∈ sms, grpcStreamRunOk m.name #m.handler m.srv sics m.Up m.spec ∗
           □ ∀ md γ, m.spec md γ (m.dn md γ)) ⊢
     |={⊤}=> grpcServerAt addr ics regs tys sms ∗
       ([∗list] m ∈ sms, isGrpcStreamMd addr m.name m.Up m.spec) ∗
@@ -530,7 +530,7 @@ theorem grpc.startCore (gs : Loc) (lis : GoInterface) (addr : GoString) (ics sic
   isplitr [Hn]
   · have Hm : iprop(□ grpcAddrAt (Gg := hG.goose_globalGS) (π := π) (σ := σ) addr
         (grpcStartSvc ics regs tys sms)) ⊢
-        [∗list] m ∈ sms, ((grpcStreamRunOk #m.handler m.srv sics m.Up m.spec ∗
+        [∗list] m ∈ sms, ((grpcStreamRunOk m.name #m.handler m.srv sics m.Up m.spec ∗
           □ ∀ md γ, m.spec md γ (m.dn md γ)) -∗ isGrpcStreamMd addr m.name m.Up m.spec) :=
       BigSepL.bigSepL_intro (fun _ m hk => by
         have hm : m ∈ sms := List.mem_of_getElem? hk
@@ -573,7 +573,7 @@ theorem grpc.start' (gs : Loc) (lis : GoInterface) (addr : GoString) (ics sics :
     (hsnd : (sms.map (·.name)).Nodup)
     (hfit : grpcRepliesFit) (hnd : ((regs ++ sregs).map Prod.fst).Nodup) :
     grpcSrvNew (GF := GF) gs ics sics svcs regs sregs ∗ netListenerAt lis addr ∗ netAddrLeft addr ∗
-      □ ([∗list] m ∈ sms, grpcStreamRunOk #m.handler m.srv sics m.Up m.spec ∗
+      □ ([∗list] m ∈ sms, grpcStreamRunOk m.name #m.handler m.srv sics m.Up m.spec ∗
           □ ∀ md γ, m.spec md γ (m.dn md γ)) ⊢
     |={⊤}=> grpcServerAt addr ics regs tys sms ∗
       ([∗list] m ∈ sms, isGrpcStreamMd addr m.name m.Up m.spec) ∗
@@ -597,7 +597,7 @@ theorem grpc.startBound (gs : Loc) (lis : GoInterface) (addr : GoString) (ics si
     (hsnd : (sms.map (·.name)).Nodup)
     (hfit : grpcRepliesFit) (hnd : ((regs ++ sregs).map Prod.fst).Nodup) :
     grpcSrvAtLis (GF := GF) gs lis addr ics sics svcs regs sregs ∗ netAddrLeft addr ∗
-      □ ([∗list] m ∈ sms, grpcStreamRunOk #m.handler m.srv sics m.Up m.spec ∗
+      □ ([∗list] m ∈ sms, grpcStreamRunOk m.name #m.handler m.srv sics m.Up m.spec ∗
           □ ∀ md γ, m.spec md γ (m.dn md γ)) ⊢
     |={⊤}=> grpcServerAt addr ics regs tys sms ∗
       ([∗list] m ∈ sms, isGrpcStreamMd addr m.name m.Up m.spec) ∗
@@ -742,18 +742,18 @@ and three leveled pools, levels 1, 2, 3), which it returns, meets the stream run
 borrows each pool with its token's level, strips the joined later with the run's one credit, runs
 the chain, and gives the loans back, at `6 ≤ T` (the run's levels 0-4 lie below the top level, F4).
 Generic in the pools, as `grpcRunOkMd_of_pools`. -/
-theorem grpcStreamRunOk_of_pools {Req Rep : StreamMsg GF} (mh : val) (srv : GoInterface)
+theorem grpcStreamRunOk_of_pools {Req Rep : StreamMsg GF} (name : GoString) (mh : val) (srv : GoInterface)
     (sics : List GoFunc) (Up : Nat → Req.M → IProp GF) (Spec : GrpcMd → StreamSpec Rep)
     (R₁ R₂ R₃ : IProp GF) (N₁ N₂ N₃ : Namespace) (γ₁ γ₂ γ₃ : GName) (HT : 6 ≤ threadBound GF) :
-    □ grpcStreamMethodOk mh srv sics iprop(levelTok 0 ∗ levelTok 4 ∗ R₁ ∗ R₂ ∗ R₃) Up Spec ∗
+    □ grpcStreamMethodOk name mh srv sics iprop(levelTok 0 ∗ levelTok 4 ∗ R₁ ∗ R₂ ∗ R₃) Up Spec ∗
       threadPool.isThreadPoolL N₁ 1 γ₁ R₁ ∗ threadPool.isThreadPoolL N₂ 2 γ₂ R₂ ∗
       threadPool.isThreadPoolL N₃ 3 γ₃ R₃ ⊢
-    grpcStreamRunOk mh srv sics Up Spec := by
+    grpcStreamRunOk name mh srv sics Up Spec := by
   iintro ⟨#Hm, #Hp1, #Hp2, #Hp3⟩
   iunfold grpcStreamMethodOk at Hm
   icases Hm with ⟨-, #Hr⟩
   unfold grpcStreamRunOk
-  iintro !> %γ %Dn %ci %cd %st %info HSp Htok Hlc Hraw HR HT' Ha Hi
+  iintro !> %γ %Dn %ci %cd %st %info HSp Htok Hlc Hraw HR HT' Ha Hi Hn
   iapply srvStreamChainWP_fupd
   icases (threadTokBelowTop_levels01234 (GF := GF) HT).1 $$ Htok with ⟨H0, H1, H2, H3, H4, H5⟩
   imod threadPool.borrowL N₁ 1 γ₁ R₁ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hp1 H1] with ⟨HR1, Hl1⟩
@@ -769,8 +769,8 @@ theorem grpcStreamRunOk_of_pools {Req Rep : StreamMsg GF} (mh : val) (srv : GoIn
   iapply srvStreamChainWP_wand
   ihave HRs : iprop(levelTok 0 ∗ levelTok 4 ∗ R₁ ∗ R₂ ∗ R₃) $$ [H0 H4 HRs]
   · iframe
-  isplitl [HSp HRs Hraw HR HT' Ha Hi]
-  · iapply Hr $$ HSp HRs Hraw HR HT' Ha Hi
+  isplitl [HSp HRs Hraw HR HT' Ha Hi Hn]
+  · iapply Hr $$ HSp HRs Hraw HR HT' Ha Hi Hn
   iintro %v ⟨%err, %Hv, #Hse, ⟨H0, H4, HB1, HB2, HB3⟩⟩
   imod threadPool.giveBackL N₁ 1 γ₁ R₁ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hp1 Hl1 HB1] with H1
   · iframe; iframe #
@@ -861,7 +861,7 @@ theorem grpcRunNRMdC_old {Req Rep : ProtoMsg GF} (mh : val) (srv : GoInterface)
   iframe
 
 /-- `grpcStreamRunOk`'s text before F4: the run is given, and returns, the whole `threadTok`. -/
-def grpcStreamRunOkWhole {Req Rep : StreamMsg GF} (mh : val) (srv : GoInterface) (sics : List GoFunc)
+def grpcStreamRunOkWhole {Req Rep : StreamMsg GF} (name : GoString) (mh : val) (srv : GoInterface) (sics : List GoFunc)
     (Up : Nat → Req.M → IProp GF) (Spec : GrpcMd → StreamSpec Rep) : IProp GF :=
   iprop(□ ∀ (γ : StreamNames) (Dn : Nat → Rep.M → IProp GF) (ci : GoInterfaceOk)
       (cd : context.ContextDesc (IProp GF)) (st : GoInterface) (info : Loc),
@@ -869,23 +869,24 @@ def grpcStreamRunOkWhole {Req Rep : StreamMsg GF} (mh : val) (srv : GoInterface)
       srvRawStreamIs st γ Req Rep Up Dn ci cd -∗
       srvRecvTok (Req := Req) γ [] -∗ srvSendTok (Rep := Rep) γ [] -∗ streamAuxTok γ -∗
       srvStreamInfoIs info -∗
+      structFieldRef google_golang_org.grpc.StreamServerInfo go!"FullMethod" info ↦□ name -∗
       srvStreamChainWP iprop(True) #info sics mh #srv #st
         (fun v => iprop(∃ err : GoInterface, ⌜v = #err⌝ ∗ go_etcd_io.etcd.cache.v3.srvErrOk err ∗
           threadTok)))
 
 /-- **The stream run contract implies its text before F4** (`grpcStreamRunOkWhole`), as
 `grpcRunOkMdC_old`. -/
-theorem grpcStreamRunOkC_old {Req Rep : StreamMsg GF} (mh : val) (srv : GoInterface)
+theorem grpcStreamRunOkC_old {Req Rep : StreamMsg GF} (name : GoString) (mh : val) (srv : GoInterface)
     (sics : List GoFunc) (Up : Nat → Req.M → IProp GF) (Spec : GrpcMd → StreamSpec Rep) :
-    grpcStreamRunOk mh srv sics Up Spec ⊢ grpcStreamRunOkWhole mh srv sics Up Spec := by
+    grpcStreamRunOk name mh srv sics Up Spec ⊢ grpcStreamRunOkWhole name mh srv sics Up Spec := by
   iintro #Hm
   iunfold grpcStreamRunOk at Hm
   unfold grpcStreamRunOkWhole
-  iintro !> %γ %Dn %ci %cd %st %info HSp Htok Hlc Hraw HR HT' Ha Hi
+  iintro !> %γ %Dn %ci %cd %st %info HSp Htok Hlc Hraw HR HT' Ha Hi Hn
   icases (threadTok_top (GF := GF)).1 $$ Htok with ⟨HB, Htop⟩
   iapply srvStreamChainWP_wand
-  isplitl [HSp HB Hlc Hraw HR HT' Ha Hi]
-  · iapply Hm $$ HSp HB Hlc Hraw HR HT' Ha Hi
+  isplitl [HSp HB Hlc Hraw HR HT' Ha Hi Hn]
+  · iapply Hm $$ HSp HB Hlc Hraw HR HT' Ha Hi Hn
   iintro %v ⟨%err, %Hv, #Hse, HB⟩
   imodintro
   iexists err

@@ -1767,7 +1767,8 @@ theorem etcd_watchMethodOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
       srvStreamInterceptorWOk icW RW ∗
       threadPool.isThreadPoolL N₂ 2 γ₂ iprop(F₂ ∗ R.E.RD) ∗
       threadPool.isThreadPoolL N₃ 3 γ₃ iprop(mvcc.api.mvccReaders W.γm 1 ∗ F₃) ⊢
-    grpcStreamMethodOk (Req := pbWatchRequest) (@! etcdserverpb._Watch_Watch_Handler)
+    grpcStreamMethodOk (Req := pbWatchRequest) go!"/etcdserverpb.Watch/Watch"
+      (@! etcdserverpb._Watch_Watch_Handler)
       (interface.mkOk (go.GoType.PointerType
         go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.watchServer.ty) #p) (ics ++ [icW])
       S (watchUp R) (fun md => watchSpec R W (auth.mdTokenOf md)) := by
@@ -1779,7 +1780,8 @@ theorem etcd_watchMethodOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   isplitr
   · iintro !> %md
     iapply streamSpecOk_watchSpec R W
-  iintro !> %γs %Dn %ci %cd %st %info HSpec HS #Hraw HRt HSt HAux #Hinfo
+  iintro !> %γs %Dn %ci %cd %st %info HSpec HS #Hraw HRt HSt HAux #Hinfo #Hn
+  ihave #Hu := srvStreamInfoUtf8_of (GF := GF) info go!"/etcdserverpb.Watch/Watch" (by decide) $$ Hn
   icases h1 $$ HS with ⟨⟨Hrd, HRs⟩, HF⟩
   iapply (srvStreamChainWP_of_okW iprop(True) ics Rs icW RW pbWatchRequestT pbWatchResponseT pbWatchRequestT_reg
     pbWatchResponseT_reg (watchUp R) Dn γs ci cd
@@ -1875,7 +1877,7 @@ theorem etcd_watch_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       isWatchServer p R ∗ srvWOk W R.wsl wsN ∗ srvStreamInterceptorsOk ics Rs ∗
       srvStreamInterceptorWOk icW RW ∗ srvRevokeBuilt R.s R.E ∗ srvRunPool R.s R.E γr ⊢
-    □ [∗list] m ∈ [watchMethod p R W], grpcStreamRunOk #m.handler m.srv (ics ++ [icW]) m.Up m.spec ∗
+    □ [∗list] m ∈ [watchMethod p R W], grpcStreamRunOk m.name #m.handler m.srv (ics ++ [icW]) m.Up m.spec ∗
       □ ∀ md γs, m.spec md γs (m.dn md γs) := by
   have := srvWOk_persistent (mvcc.api.mvccApi_persistent_law_holds (GF := GF)) W R.wsl wsN
   have HT : 5 ≤ threadBound GF := by
@@ -1891,7 +1893,7 @@ theorem etcd_watch_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     hset $$ [Hpb Hinit Hws HW Hics HicW Hp2 Hp3]
   · iframe #
   ihave #Hrun := srvStreamRunOk_of_pools (Req := pbWatchRequest) (Rep := pbWatchResponse)
-    R.s R.E γr (@! etcdserverpb._Watch_Watch_Handler)
+    R.s R.E γr go!"/etcdserverpb.Watch/Watch" (@! etcdserverpb._Watch_Watch_Handler)
     (interface.mkOk (go.GoType.PointerType
       go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.watchServer.ty) #p) (ics ++ [icW])
     (watchUp R) (fun md => watchSpec R W (auth.mdTokenOf md)) HL $$ [Hok Hb Hrp]
@@ -1955,7 +1957,7 @@ theorem etcd_watch_served_chain [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
       isWatchServer p R ∗ srvWOk W R.wsl wsN ∗ srvStreamInterceptorOk im iprop(True) ∗
       srvStreamInterceptorWOk is (levelTok 0) ∗
       srvRevokeBuilt R.s R.E ∗ srvRunPool R.s R.E γr ⊢
-    □ [∗list] m ∈ [watchMethod p R W], grpcStreamRunOk #m.handler m.srv [im, is] m.Up m.spec ∗
+    □ [∗list] m ∈ [watchMethod p R W], grpcStreamRunOk m.name #m.handler m.srv [im, is] m.Up m.spec ∗
       □ ∀ md γs, m.spec md γs (m.dn md γs) := by
   have := srvWOk_persistent (mvcc.api.mvccApi_persistent_law_holds (GF := GF)) W R.wsl wsN
   have hb := srvStreamBundle_watchSlot (GF := GF) R.s R.E γr
@@ -2006,7 +2008,7 @@ theorem etcd_watch_served_etcd_chain [ExtSemantics clockExt] [ClockSemOk] [HasEx
         (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
           isWatchServer p R ∗ srvWOk W R.wsl wsN ∗ srvStreamInterceptorOk im iprop(True) ∗
           srvRevokeBuilt R.s R.E ∗ srvRunPool R.s R.E γr -∗
-          □ [∗list] m ∈ [watchMethod p R W], grpcStreamRunOk #m.handler m.srv [im, is] m.Up m.spec ∗
+          □ [∗list] m ∈ [watchMethod p R W], grpcStreamRunOk m.name #m.handler m.srv [im, is] m.Up m.spec ∗
             □ ∀ md γs, m.spec md γs (m.dn md γs)) }} := by
   iintro %Φ ⟨#Hpkg, -, Hpre⟩ HΦ
   wp_apply (new_stream_interceptor s c ch mid tm et) $$ [Hpre] as %is ⟨#His, Hgr, Hlg⟩
