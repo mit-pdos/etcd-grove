@@ -29907,3 +29907,43 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
     update's file predicate `True`), the WAL-snapshot recover case does not (code holds `snapHeld` whole, `s1 = none`);
     without the lend the durable step raises nothing (the untaken arm's `x ≤ x0` must survive).
   - Evidence: as above (`gapL_revLost` false). Decision: the H7 lead and the coordinator approved the plan 2026-12-09.
+
+### 2026-12-09 #92 H7-lend: `renStep`'s source directory is the destination's ("J1 for the source")
+
+- **Spec:** `backend.renStep` (Proof/go_etcd_io/etcd/server/v3/storage/backend/RenStep.lean), the caller's update at
+  `os.Rename`'s commit (`os.Rename.spec`'s, and through it `OpenSnapshotBackend.spec`'s, `RecoverSnapshotBackend.spec`'s,
+  `recoverSnapshot.specAtM`'s and `bootstrapBackend.specRestartAtM`'s).
+- **Defect:** the update quantifies the source's directory (`∀ … j …`, the claim `osNames j (.only [bs]) l1 h`); only
+  the destination's is named (`j'`, (J1) 2026-12-05). A caller whose row keeps a share of the SOURCE claim (M′'s lend:
+  the data store keeps `s1` of `<j>.snap.db`'s claim at the snapshot directory `J`) must join it onto code's lent
+  fraction (`fracPlus l1 s1`), which needs `j = J`; nothing the update receives gives it (no path of code's claim; the
+  file predicate pins the inode only; the shared invariant has no single-naming fact). The same gap (J1) closed for the
+  destination.
+- **Evidence:** M′'s `dataRen_step` (robust/DataRestartOpen.lean) with `s1 = some _`; H7-lend's report 2026-12-09.
+- **Change (a′, the smallest form of (a)):** `os.Rename.spec` already requires both names in one directory
+  (`parentOf src = parentOf dst`, wal-link option B1, 2026-11-19), so the source's directory IS the destination's `j'`:
+  `renStep`'s binder `j` is dropped and the source claim is `osNames j' (.only [bs]) …`. `os.Rename.wp_proof` proves it
+  (code's two paths name one directory: `osPathS_agree` on the common parent, after `wp_osSharedAgree`). The text of
+  `os.Rename.spec`, of the four M′ specs, of `snapHeldQ` and of every plain caller is unchanged (`renStep_plain` keeps its
+  statement); `renStep`'s callers that prove an update (`renStep_plain`, `dataRen_step`, InvCrashImage, KBStep) get one
+  binder fewer. No axiom, no change to the Fs extension's `Impl`.
+  (If (a′) is refused: (a) as approved, a source-directory parameter `js` of `renStep`, `os.Rename.spec`'s source claim
+  at `js`, `snapHeldQ p c1 js F R'` with `snapHeldQ_one` existential over `js`, a corollary keeping today's plain
+  statement.)
+- **(a‴): the source directory at the OSB level.** (a′) alone leaves the store's lent share at the directory `J_s` its
+  take named and code's at `J`; `J_s = J` is a live roots agreement (`wp_osSharedAgree`, a WP step), which the store,
+  running only in fupds (the take, the update), cannot make. OSB's proof (WP) can: it holds the source claim's path (to
+  `js`) and `bPathQ`'s (to `J`) on one parent. So `snapHeldQ p c1 js F R'` names its directory (sealed; `snapHeldQ_one`
+  existential over `js`), the four M′ specs take `snapHeldQ … js …` and the update as `(⌜js = J⌝ -∗ renStep … J F Qr)`,
+  discharged by OSB's proof (`wp_osSharedAgree`, `osPathS_agree`); `bkRecPartsQ`/`rsbRecPreMQ` thread `js`; the take
+  conjuncts (CORE `BootRestartG` ×2, proving-2 `bootRevTake`, B4-R `specRestartAtM`) gain `∃ js` (approved).
+  `os.Rename.spec`'s text unchanged.
+- **SpecPlan convergence:** SpecPlan has no claim-level `os.Rename` (only the abstract `Snap.dbFile_rename`, whose
+  snapshotter model has no directories): nothing to converge; its source and destination are in the snapshotter's one
+  directory, as here.
+- **TCB:** measured at ac4f3dac9d (theorem-loc --list-tcb, identical to tloc-mp6): of these names only `nameAtFQJ`
+  (RenStep.lean:105-110) and `bPathQ` (134-138) are in DCC's TCB, both unchanged; `renStep`, `os.Rename.spec`,
+  `fileAtQ`, `nameAtFQ`, `snapHeldQ`, the M′ specs in none of A/DCC/R; no axiom statement names them.
+- **Decision:** (a) approved by the coordinator via the H7 lead 2026-12-09; (a′) then (a‴) approved by the H7 lead as
+  subsets of (a); the take conjuncts' `∃ js` (CORE `BootRestartG` ×2, proving-2 `bootRevTake`, B4-R `specRestartAtM`, the
+  same three-token edit, word for word) approved by the coordinator 2026-12-09, in M′'s owners' notice.
