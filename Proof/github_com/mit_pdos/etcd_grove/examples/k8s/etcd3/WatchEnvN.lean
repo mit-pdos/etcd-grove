@@ -195,7 +195,7 @@ theorem clientWatchOk_of_regs [_root_.Perennial.errors.Assumptions] [_root_.Pere
           (⟨svs[i].γr.kv.st, svs[i].γr, svs[i].γr.kv.st⟩ : ReqNames).rd false := by
       rw [hRi, hR.2]
       simp only [client.WEnv.atIdx, etcdstart.watchEnvL]; rw [hg]
-    iapply (cluster3.memberWatch_facts _ γrc ws[i].1 svs[i].E ⟨svs[i].γr.kv.st, svs[i].γr, svs[i].γr.kv.st⟩ rfl rfl
+    iapply (cluster3.memberWatch_facts _ γrc ws[i].1 svs[i].E ⟨svs[i].γr.kv.st, svs[i].γr, svs[i].γr.kv.st⟩
       (kvSame_refl _) hW hlog hrb)
     rw [hRi]
     iexact Hmw

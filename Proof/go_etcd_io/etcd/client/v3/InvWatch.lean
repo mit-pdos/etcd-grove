@@ -534,12 +534,12 @@ theorem watchLaws_srv (V : WEnv GF) (on : Bool) (γr : ReadNames)
 
 /-- **A member's facts** (persistent; W3b; strict M1): its server's watch facts' laws
 (`srvWLaws`), the watch condition (`v3rpc.srvOnce`, the client's premise: in place of
-`mvcc.watchNoDup`, the store's fact for watches across a compaction), its watched logs as the
-contract's model sees them (`watchLaws`), its KV facts (`srvKVFacts`). The watch-token pool, the
+`mvcc.watchNoDup`, the store's fact for watches across a compaction), its KV facts (`srvKVFacts`).
+(Its watched logs as the contract's model sees them, `watchLaws`, are gone: nothing opened them.) The watch-token pool, the
 logs' smallness (`srvLogsSmall`: `srvWLaws`') and the store-names link (`R.γ.st = R.E.γ`) are gone:
 the API's `Watch` takes no token, and `WSrv` has no store names. -/
 def watchMemberFacts (V : WEnv GF) : IProp GF :=
-  iprop(srvWLaws V.W ∗ v3rpc.srvOnce V.W ∗ watchLaws V ∗ srvKVFacts V)
+  iprop(srvWLaws V.W ∗ v3rpc.srvOnce V.W ∗ srvKVFacts V)
 
 instance watchMemberFacts_persistent (V : WEnv GF) : Persistent (watchMemberFacts V) := by
   unfold watchMemberFacts v3rpc.srvOnce; infer_instance
@@ -564,7 +564,7 @@ theorem watchMemberFacts_laws (V : WEnv GF) : watchMemberFacts V ⊢ srvWLaws V.
 theorem watchMemberFacts_kv (V : WEnv GF) : watchMemberFacts V ⊢ srvKVFacts V := by
   iintro #H
   iunfold watchMemberFacts at H
-  icases H with ⟨-, -, -, #Hk⟩
+  icases H with ⟨-, -, #Hk⟩
   iexact Hk
 
 /-- **A create request's content** (G2: the create's bound at the member's mode; strict M1: no

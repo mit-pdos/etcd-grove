@@ -22,7 +22,8 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthSrv
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__BcryptCost
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.authwork.WorkEnv
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.authwork.SetUp
-public import Proof.go_etcd_io.etcd.client.v3.WatchLawsHist
+public import Proof.go_etcd_io.etcd.client.v3.InvWatch
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.HistoryModel
 public import Proof.go_etcd_io.etcd.client.v3.ServeFromStart
 
 @[expose] public section
