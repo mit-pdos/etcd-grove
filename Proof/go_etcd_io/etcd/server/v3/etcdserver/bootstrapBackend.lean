@@ -1492,10 +1492,10 @@ theorem bkPreImage_metaIs {D : backend.Data} (h : bkImage.bkPreImage D) : metaIs
 theorem bkPreImage_rk {D : backend.Data} (h : bkImage.bkPreImage D) : metaRaftTermOf D = none := by
   unfold metaRaftTermOf; rw [bkPreImage_dget h]
 
+set_option maxRecDepth 100000 in
 /-- (i85 A1 part 2, 2026-12-10) **`bootstrapBackend`'s first start at its generic instance**
 (`bootstrapBackend.specFirstGen`: the spec's `haveWAL = false` arm), over the first start's callees only (not
 `recoverSnapshot`'s, `existFree`/`existHolds`): the first arm of `wp_proof`, moved here. -/
-set_option maxRecDepth 100000 in
 theorem bootstrapBackend.wp_proofFirstGen
     (hBP : config.ServerConfig.BackendPath.spec (GF := GF) (hG := hG))
     (hNCI : NewConsistentIndex.spec (GF := GF) (hG := hG))
