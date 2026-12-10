@@ -331,13 +331,14 @@ theorem I_comp_crash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) 
   obtain ⟨fl', lc', nh', gs', th', cr'⟩ := L'
   simp only at hL hL'
   subst lc lc'
+  letI hG : HeapGS .hasLC etcdDistGF := ⟨G, ⟨fl, lctx, nh, gs, th, cr⟩⟩
   have hrb : ReceiptBoundLe etcdDistGF (2 ^ 62) := ⟨hRB⟩
   have hfs : ∃ cx, backend.theFs etcdDistGF = some cx := ⟨_, backend.theFs_eq etcdDistGF (ne := etcdFsNoErr)⟩
   iintro Hk Hlc #Hcr Hrest Hic #Hos
   icases (lc_split (n := 1) (m := 4)).1 $$ Hlc with ⟨Hl1, Hl4⟩
   imod compCrash_open (memberClD c d boot) (memberCfgD d i) (memberIdD d i) P γm ⟨fl, lctx, nh, gs, th, cr⟩
       $$ Hk Hl1 Hcr
-    with ⟨#Hcf, %N, %n, %hN, HM, ⟨%w, Hwr, Hlife⟩, #Hai, #Hids, ⟨%d, %ph, Hbody⟩, #HH, Hsk, Hst⟩
+    with ⟨#Hcf, %N, %n, %hN, HM, ⟨%w, Hwr, Hlife⟩, #Hai, #Hids, ⟨%da, %ph, Hbody⟩, #HH, Hsk, Hst⟩
   -- (gap (L), H7-restcrash 2026-12-09, ruled (ii′) by the coordinator) `gapL_revLost` (`robust/DataRep.lean`), the
   -- premise the data store's crash law (`dataBodyCrashAt`) takes for a crash between a revival's take and its durable
   -- rename: FALSE in reachable runs, a placeholder for (M′) (a crash-aware `OpenSnapshotBackend.spec`). Never
@@ -384,7 +385,7 @@ theorem I_comp_crash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) 
           $$ Hcl HrS Hrs with %hF
         exact hF.elim
     -- born: the body past the move, so the data crash borrows nothing
-    icases dataBodyAt_bornPh (GF := etcdDistGF) N.c P.cl n.g d ph $$ Hborn Hbody with ⟨%hph, Hbody⟩
+    icases dataBodyAt_bornPh (GF := etcdDistGF) N.c P.cl n.g da ph $$ Hborn Hbody with ⟨%hph, Hbody⟩
     ihave Hdu : Perennial.EtcdGrove.Robust.dataUnbornIn (hG := ⟨G, atCtx ⟨fl, lctx, nh, gs, th, cr⟩⟩) n.g ph $$ []
     · obtain ⟨h1, h2, h3⟩ := hph
       cases ph with
@@ -398,7 +399,7 @@ theorem I_comp_crash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) 
     · -- (B-i) raft's durability keep: `compCrash_born`
       imod compCrash_born (memberClD c d boot) (memberCfgD d i) (memberIdD d i) P ⟨fl, lctx, nh, gs, th, cr⟩
           ⟨fl', lctx, nh', gs', th', cr'⟩ (hR _) (hKB _) (hWA _ _) srvClusterN_rnDurKN etcdCQ (fun _ _ h => h.2)
-          (fun _ _ h => h.1) V' hfs hrb walSrvMr_encState_lt N n γn νk h w md d ph
+          (fun _ _ h => h.1) V' hfs hrb walSrvMr_encState_lt N n γn νk h w md da ph
           ⟨hN.1, hN.2.1, hN.2.2.1, hN.2.2.2.1⟩ hsl hγ ha hb hgap
           $$ Hcf Hcr Hos Hrest Hic [Hl1 Hl3] Hwr Hsv Hborn Hai Hbody HH Hdu Hhs Hdk Hwk
         with ⟨%γm', %ws, Hd, Hp⟩
@@ -424,7 +425,7 @@ theorem I_comp_crash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) 
           walRepR (hG := ⟨G, atCtx ⟨fl, lctx, nh, gs, th, cr⟩⟩) n.a n.γk n.γhw n.γnm w -∗
           walSaved (GF := etcdDistGF) N.γwf md -∗ dataBorn (GF := etcdDistGF) N.c.γf -∗
           Perennial.EtcdGrove.Robust.walAreaInv (hG := ⟨G, atCtx ⟨fl, lctx, nh, gs, th, cr⟩⟩) n.a -∗
-          Perennial.EtcdGrove.Robust.dataBodyAt (hG := ⟨G, atCtx ⟨fl, lctx, nh, gs, th, cr⟩⟩) N.c P.cl n.g d ph -∗
+          Perennial.EtcdGrove.Robust.dataBodyAt (hG := ⟨G, atCtx ⟨fl, lctx, nh, gs, th, cr⟩⟩) N.c P.cl n.g da ph -∗
           Perennial.EtcdGrove.Robust.dataH (hG := ⟨G, atCtx ⟨fl, lctx, nh, gs, th, cr⟩⟩) N.c P.cl n.g -∗
           raftState (memberClD c d boot).γ.cl (memberIdD d i) S -∗
           nodeCrashTok (memberClD c d boot).γ.cl (memberIdD d i) x -∗
@@ -506,7 +507,7 @@ theorem I_comp_crash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) 
           compRowOut (hG := ⟨G, atCtx ⟨fl', lctx, nh', gs', th', cr'⟩⟩) P.cl.C { h.toWalA with W := W' } N.c.dd := by
       sorry
     imod compCrash_unbornF (memberClD c d boot) (memberCfgD d i) (memberIdD d i) P ⟨fl, lctx, nh, gs, th, cr⟩
-        ⟨fl', lctx, nh', gs', th', cr'⟩ (hWA _ _) hRB V' N n h rfl w k b d ph x hN hk hnp hph hgap hUnsNamed hTornWin
+        ⟨fl', lctx, nh', gs', th', cr'⟩ (hWA _ _) hRB V' N n h rfl w k b da ph x hN hk hnp hph hgap hUnsNamed hTornWin
         $$ Hcf Hcr Hos Hrest Hic Hl3 Hfk Hai Hf1 Hf2 Hdf Hun Hunb Hids Hbody HH Htk
       with ⟨%γm', Hd, Hp⟩
     imodintro
