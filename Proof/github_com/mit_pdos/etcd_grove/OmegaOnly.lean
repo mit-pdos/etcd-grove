@@ -11,7 +11,10 @@ needs two of them: `os.File.WriteAt`'s chunk bounds took 1318s (`Proof/os/File__
 `omega_only [h₁, …]` first clears every hypothesis that is a proposition, other than the listed
 ones and those something left depends on, then runs `omega`. Clearing hypotheses only removes what
 a proof may use, so the proof `omega` then finds is checked as any other. The list documents what
-the step rests on; a missing fact makes it fail (then add it). -/
+the step rests on; a missing fact makes it fail (then add it).
+
+`clear_props_except [h₁, …]` is the clearing step alone, for `word` (2026-12-10):
+`(clear_props_except [h₁, h₂]; word)`. -/
 module
 
 public import Lean
@@ -55,6 +58,25 @@ syntax (name := omegaOnly) "omega_only" " [" term,* "]" : tactic
     g.tryClearMany drop
   replaceMainGoal [g]
   evalTactic (← `(tactic| omega))
+
+/-- `clear_props_except [h₁, …, hₙ]`: clear every propositional hypothesis but the `hᵢ` (and those
+something left depends on), for a decision procedure that reads the whole context (`word`, whose
+preprocessing turns every hypothesis about machine words into integer facts before its `omega`):
+`(clear_props_except [h₁, h₂]; word)`. Only hypotheses by name. -/
+syntax (name := clearPropsExcept) "clear_props_except" " [" ident,* "]" : tactic
+
+@[tactic clearPropsExcept] meta def evalClearPropsExcept : Tactic := fun stx => do
+  let g ← getMainGoal
+  let g ← g.withContext do
+    let mut keep : Array FVarId := #[]
+    for h in stx[2].getSepArgs do
+      keep := keep.push (← getFVarId h)
+    let mut drop : Array FVarId := #[]
+    for d in ← getLCtx do
+      if d.isImplementationDetail || keep.contains d.fvarId then continue
+      if ← isProp d.type then drop := drop.push d.fvarId
+    g.tryClearMany drop
+  replaceMainGoal [g]
 
 end OmegaOnly
 end EtcdGrove
