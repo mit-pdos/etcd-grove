@@ -102,24 +102,25 @@ def dataFx (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataN) (cl
   iprop(dataClientR cfg c cl g γt d J i0 ∗ dataOpenIn g cl IC Out gic gout γo)
 
 /-- **The client's witness of an open in flight**: the store, the abstract state's half, the view's half at
-`(.ropen γo g.o, J, i0)` (D9, D9b), the open's record pinned at `(i0, D, γo)`. -/
+`(.ropen γo n, J, i0)` (D9, D9b), the open's record pinned at `(i0, D, γo, n)`. (liveinst T1) At the open's names `n`:
+a restart's opens at the generation's `g.o`, a live install's at its new open's. -/
 def dataROpenW (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) (J i0 : Fs.Ino) (D : backend.Data)
-    (γo : GName) : IProp GF :=
-  iprop(isDataStore c cl g γt ∗ dataBorn c.γf ∗ ghostVar g.γa (1 : Qp).half d ∗ dataView g (.ropen γo g.o, J, i0) ∗
-    dataPinK g.γpr (i0, D, γo, g.o) ∗ ⌜d.pend = none ∨ d.pend = d.db⌝)
+    (γo : GName) (n : DataO) : IProp GF :=
+  iprop(isDataStore c cl g γt ∗ dataBorn c.γf ∗ ghostVar g.γa (1 : Qp).half d ∗ dataView g (.ropen γo n, J, i0) ∗
+    dataPinK g.γpr (i0, D, γo, n) ∗ ⌜d.pend = none ∨ d.pend = d.db⌝)
 
 /-- **The first open's update output** (`specRestartAtM`'s `Qu0`; `srvCodeQc`'s analogue): the witness and a quarter of
 the claim on `db` of `J`. -/
 def dataQu0 (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) (J i0 : Fs.Ino) (D : backend.Data)
     (γo : GName) : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF :=
-  fun _ => iprop(dataROpenW c cl g γt d J i0 D γo ∗
+  fun _ => iprop(dataROpenW c cl g γt d J i0 D γo g.o ∗
     onFs iprop(∃ hh : Fs.NamesH, Fs.osNames J (.only [go!"db"]) (DFrac.own Qp.quarter) hh))
 
 /-- **The first open's frame** (`specRestartAtM`'s `Qc0`; `srvOpen0Law`'s closing frame): the witness and code's half of
 the claim back. -/
 def dataQc0 (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataN) (cl : DataCl GF) (g : DataG)
     (γt : GName) (d : DataAbs) (J i0 : Fs.Ino) (D : backend.Data) (γo : GName) : IProp GF :=
-  iprop(dataROpenW c cl g γt d J i0 D γo ∗ onFs (nameAtFQJ (dataBkPath cfg) srvRowShare i0 J))
+  iprop(dataROpenW c cl g γt d J i0 D γo g.o ∗ onFs (nameAtFQJ (dataBkPath cfg) srvRowShare i0 J))
 
 /-- **The recovery's caller resource** (`specRestartAtM`'s `Kp`): the second open's inputs (its token `γo1`, credits,
 laws, saved predicates), and two credits for the rename's step into `ren j`. -/
@@ -152,7 +153,7 @@ def dataQrJ (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs)
 `x.2`, a quarter of the claim. -/
 def dataQuJ (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) (J : Fs.Ino) (γo1 : GName)
     (j : w64) : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF :=
-  fun x => iprop(∃ Ds : backend.Data, dataROpenW c cl g γt (dataRecD d Ds) J x.2 Ds γo1 ∗
+  fun x => iprop(∃ Ds : backend.Data, dataROpenW c cl g γt (dataRecD d Ds) J x.2 Ds γo1 g.o ∗
     onFs iprop(∃ hh : Fs.NamesH, Fs.osNames J (.only [go!"db"]) (DFrac.own Qp.quarter) hh))
 
 /-- **The second open's frame** (`QcJ j`): the witness at the recovered state, code's half of the claim at the renamed
@@ -160,7 +161,7 @@ inode. -/
 def dataQcJ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataN) (cl : DataCl GF) (g : DataG)
     (γt : GName) (d : DataAbs) (J : Fs.Ino) (γo1 : GName) (j : w64) :
     Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF :=
-  fun x => iprop(∃ Ds : backend.Data, dataROpenW c cl g γt (dataRecD d Ds) J x.2 Ds γo1 ∗
+  fun x => iprop(∃ Ds : backend.Data, dataROpenW c cl g γt (dataRecD d Ds) J x.2 Ds γo1 g.o ∗
     onFs (nameAtFQJ (dataBkPath cfg) srvRowShare x.2 J))
 
 /-- **The client's side once the backend runs** (the posts' target; `compK`'s `run` for the data store): the store at
@@ -176,7 +177,7 @@ the witness of the open in flight and the open's commit invariant as the registr
 `openOutM`'s `cmtInvKc`, persistent), for the post's step to `run true`. -/
 def dataKeptK (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) (J i0 : Fs.Ino) (D : backend.Data)
     (γo : GName) : IProp GF :=
-  iprop(dataROpenW c cl g γt d J i0 D γo ∗ bkHandle c cl g (γo, i0, g.o))
+  iprop(dataROpenW c cl g γt d J i0 D γo g.o ∗ bkHandle c cl g (γo, i0, g.o))
 
 /-- **`dataKeptK` for the recovered open** (`Qk` at the snapshot open: fixed before the renamed inode `i1` is known, so
 `i1` and the image's data are bound). -/
@@ -316,31 +317,31 @@ theorem dataBody_view (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (ph
     iframe H1 H2 H3 H5 H6 H7 H8 H9
     iunfold dataRenNameV
     iframe Hdn Hv
-  | live j dur =>
+  | live j dur m =>
     cases dur
     · simp only [dataBodyAt]
-      iintro ⟨%jd, %J, %i0, %is, %Dl, %Dc, %Ds, %x, %xs, %xr, %er, %nn, %m, %h, H1, H2, H3, Hdn, H5, H6, H7, H8, H9,
+      iintro ⟨%jd, %J, %i0, %is, %Dl, %Dc, %Ds, %x, %xs, %xr, %er, %nn, %h, H1, H2, H3, Hdn, H5, H6, H7, H8, H9,
         H10, H11, H12, H13⟩
       iunfold dataLiveNameV at Hdn
       icases Hdn with ⟨Hdn, Hv⟩
-      iexists (DataPh.live j false, J, is)
+      iexists (DataPh.live j false m, J, is)
       iframe Hv
       isplitr; · ipureintro; rfl
       iintro Hv
-      iexists jd, J, i0, is, Dl, Dc, Ds, x, xs, xr, er, nn, m
+      iexists jd, J, i0, is, Dl, Dc, Ds, x, xs, xr, er, nn
       isplitr; · ipureintro; exact h
       iframe H1 H2 H3 H5 H6 H7 H8 H9 H10 H11 H12 H13
       iunfold dataLiveNameV
       iframe Hdn Hv
     · simp only [dataBodyAt]
-      iintro ⟨%jd, %J, %is, %Ds, %x, %m, %h, H1, H2, H3, Hdn, H5, H6, H7, H8, H9⟩
+      iintro ⟨%jd, %J, %is, %Ds, %x, %h, H1, H2, H3, Hdn, H5, H6, H7, H8, H9⟩
       iunfold dataDbNameV at Hdn
       icases Hdn with ⟨Hdn, Hv⟩
-      iexists (DataPh.live j true, J, is)
+      iexists (DataPh.live j true m, J, is)
       iframe Hv
       isplitr; · ipureintro; rfl
       iintro Hv
-      iexists jd, J, is, Ds, x, m
+      iexists jd, J, is, Ds, x
       isplitr; · ipureintro; exact h
       iframe H1 H2 H3 H5 H6 H7 H8 H9
       iunfold dataDbNameV
@@ -618,10 +619,10 @@ def dataOpenUpd (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataN
     (Out : backend.Data → IProp GF) (gic gout γo : GName) : IProp GF :=
   dataOpenUpdG (dataBkPath cfg) J i0 D (dataKB g.o cl) (dataICw g.o IC) (dataOutw g.o Out) gic gout γo (dataQu0 c cl g γt d J i0 D γo)
 
-private theorem threeQuarters_half' : Qp.threeQuarters = (1 : Qp).half + Qp.quarter :=
+theorem threeQuarters_half' : Qp.threeQuarters = (1 : Qp).half + Qp.quarter :=
   Subtype.ext (by simp only [Qp.val_half, Qp.val_one, Qp.val_add, Qp.val_quarter, Qp.val_threeQuarters]; grind)
 
-private theorem dataN_sub_openMask (p : GoString) :
+theorem dataN_sub_openMask (p : GoString) :
     (↑dataN : CoPset) ⊆ (((⊤ : CoPset) \ ↑(dbNs p)) \ ↑Fs.osN) \ ↑Fs.osShN := by
   have h0 : (↑dataN : CoPset) ## ↑(dbNs p) := by
     unfold dataN dbNs; exact ndot_preserve_disjoint_r _ (ndot_ne_disjoint nroot (by decide))
@@ -632,7 +633,7 @@ private theorem dataN_sub_openMask (p : GoString) :
     ⟨Iris.Std.LawfulSet.mem_diff.2 ⟨CoPset.mem_full, fun hn => h0 q ⟨hq, hn⟩⟩, fun hn => h1 q ⟨hq, hn⟩⟩,
     fun hn => h2 q ⟨hq, hn⟩⟩
 
-private theorem dataHN_sub_openMask (p : GoString) :
+theorem dataHN_sub_openMask (p : GoString) :
     (↑dataHN : CoPset) ⊆ ((((⊤ : CoPset) \ ↑(dbNs p)) \ ↑Fs.osN) \ ↑Fs.osShN) \ ↑dataN := by
   have h0 : (↑dataHN : CoPset) ## ↑(dbNs p) := by
     unfold dataHN dbNs; exact ndot_preserve_disjoint_r _ (ndot_ne_disjoint nroot (by decide))
@@ -750,7 +751,7 @@ theorem dataOpen0_of (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : 
         (fun x => iprop(⌜x.2 = i0⌝ ∗ dataQc0 cfg c cl g γt d J i0 D γo)) P W Pk (dataMd g cl IC Out gic gout γo) :=
   by
   iintro ⟨Hn, Hst, Hsy, Hsv, Hso, Hupd⟩
-  iapply dataOpen0G cfg g cl J i0 D IC Out gic gout γo dsn hnf hdst (dataROpenW c cl g γt d J i0 D γo) _ _
+  iapply dataOpen0G cfg g cl J i0 D IC Out gic gout γo dsn hnf hdst (dataROpenW c cl g γt d J i0 D γo g.o) _ _
     (fun _ _ => by unfold dataQu0; exact .rfl)
     (fun x hx => by
       unfold dataQc0
@@ -1239,7 +1240,7 @@ theorem dataRen_step (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : 
     (gic0 gout0 : GName) (j : w64) (Ds : backend.Data) (dsn src : GoString)
     (hdst : dataBkPath cfg = child dsn go!"db") (hdb : d.db = some D)
     (hDs : dbLive Ds) :
-    dataROpenW c cl g γt d J i0 D γo ∗ cmtInvKc γB P0 W0 Pk0 i0 (dataKB g.o cl) (dataICw g.o IC0) (dataOutw g.o Out0) gic0 gout0 γo ∗
+    dataROpenW c cl g γt d J i0 D γo g.o ∗ cmtInvKc γB P0 W0 Pk0 i0 (dataKB g.o cl) (dataICw g.o IC0) (dataOutw g.o Out0) gic0 gout0 γo ∗
       recClosed γB ∗ dataKBRen cl Ds ∗ dataRegAt c j Ds ⊢
     renStep src (dataBkPath cfg) γB.db none (some srvRowShare) J (fun i => onFs (bbolt.fileHoldsMDurS i Ds))
       (dataQrJ c cl g γt d J j Ds) := by
@@ -1470,7 +1471,7 @@ theorem dataRen_stepL (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
     (gic0 gout0 : GName) (j : w64) (Ds : backend.Data) (dsn : GoString) (F : Fs.Ino → IProp GF)
     (hdst : dataBkPath cfg = child dsn go!"db") (hdb : d.db = some D)
     (hDs : dbLive Ds) (hjD : uint.nat j ≤ cl.idx Ds) (hDj : cl.idx D < uint.nat j) :
-    dataROpenW c cl g γt d J i0 D γo ∗ cmtInvKc γB P0 W0 Pk0 i0 (dataKB g.o cl) (dataICw g.o IC0) (dataOutw g.o Out0) gic0 gout0 γo ∗
+    dataROpenW c cl g γt d J i0 D γo g.o ∗ cmtInvKc γB P0 W0 Pk0 i0 (dataKB g.o cl) (dataICw g.o IC0) (dataOutw g.o Out0) gic0 gout0 γo ∗
       recClosed γB ∗ dataKBRen cl Ds ∗ dataRegAt c j Ds ∗ dataTakeMark g j J ⊢
     renStep (snap.snapDBPath (config.snapDirOf c.dd) j) (dataBkPath cfg) γB.db (some (1 : Qp).half)
       (some srvRowShare) J F (dataQrJ c cl g γt d J j Ds) := by
@@ -1775,7 +1776,7 @@ theorem dataRecOpen (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : D
     rwa [Fs.baseOf_child' _ _ hp.2.1, Fs.baseOf_child' _ _ hdbn] at h1
   subst hbdb
   iapply dataOpen0G cfg g cl J is Ds IC1 Out1 gic1 gout1 γo1 dsn hnf hdst
-    iprop(∃ Ds' : backend.Data, dataROpenW c cl g γt (dataRecD d Ds') J is Ds' γo1) _ _
+    iprop(∃ Ds' : backend.Data, dataROpenW c cl g γt (dataRecD d Ds') J is Ds' γo1 g.o) _ _
     (fun x hx => by
       rcases x with ⟨o, i⟩
       simp only at hx
@@ -2168,23 +2169,23 @@ theorem dataBody_floor (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (p
     isplitr; · ipureintro; exact h
     iframe H1 Hx
     iexact Hrest
-  | live j dur =>
+  | live j dur m =>
     cases dur
     · simp only [dataBodyAt]
-      iintro ⟨-, ⟨%jd, %J, %i0, %is, %Dl, %Dc, %Ds, %x, %xs, %xr, %er, %nn, %m, %h, H1, Hx, Hrest⟩⟩
+      iintro ⟨-, ⟨%jd, %J, %i0, %is, %Dl, %Dc, %Ds, %x, %xs, %xr, %er, %nn, %h, H1, Hx, Hrest⟩⟩
       iexists x, noRec
       iframe Hx
       iintro Hx
-      iexists jd, J, i0, is, Dl, Dc, Ds, x, xs, xr, er, nn, m
+      iexists jd, J, i0, is, Dl, Dc, Ds, x, xs, xr, er, nn
       isplitr; · ipureintro; exact h
       iframe H1 Hx
       iexact Hrest
     · simp only [dataBodyAt]
-      iintro ⟨-, ⟨%jd, %J, %is, %Ds, %x, %m, %h, H1, Hx, Hrest⟩⟩
+      iintro ⟨-, ⟨%jd, %J, %is, %Ds, %x, %h, H1, Hx, Hrest⟩⟩
       iexists x, noRec
       iframe Hx
       iintro Hx
-      iexists jd, J, is, Ds, x, m
+      iexists jd, J, is, Ds, x
       isplitr; · ipureintro; exact h
       iframe H1 Hx
       iexact Hrest
@@ -2247,20 +2248,20 @@ theorem dataBody_spine (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (p
     iexists jd, J, i0, is, Ka, Kb, Dn, Ds, x, xr, er
     isplitr; · ipureintro; exact h
     iframe H1 Hx Hsp Hrest
-  | live j dur =>
+  | live j dur m =>
     cases dur
     · simp only [dataBodyAt]
-      iintro ⟨-, ⟨%jd, %J, %i0, %is, %Dl, %Dc, %Ds, %x, %xs, %xr, %er, %nn, %m, %h, H1, Hx, #Hsp, Hrest⟩⟩
+      iintro ⟨-, ⟨%jd, %J, %i0, %is, %Dl, %Dc, %Ds, %x, %xs, %xr, %er, %nn, %h, H1, Hx, #Hsp, Hrest⟩⟩
       isplitr
       · iintro !>; iexists jd, J; iframe Hsp; ipureintro; exact h.2.2.1
-      iexists jd, J, i0, is, Dl, Dc, Ds, x, xs, xr, er, nn, m
+      iexists jd, J, i0, is, Dl, Dc, Ds, x, xs, xr, er, nn
       isplitr; · ipureintro; exact h
       iframe H1 Hx Hsp Hrest
     · simp only [dataBodyAt]
-      iintro ⟨-, ⟨%jd, %J, %is, %Ds, %x, %m, %h, H1, Hx, #Hsp, Hrest⟩⟩
+      iintro ⟨-, ⟨%jd, %J, %is, %Ds, %x, %h, H1, Hx, #Hsp, Hrest⟩⟩
       isplitr
       · iintro !>; iexists jd, J; iframe Hsp; ipureintro; exact h.2.2.1
-      iexists jd, J, is, Ds, x, m
+      iexists jd, J, is, Ds, x
       isplitr; · ipureintro; exact h
       iframe H1 Hx Hsp Hrest
 

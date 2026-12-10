@@ -2872,15 +2872,15 @@ theorem dataBody_crash_ren (j : w64) : dataBodyCrashAt (GF := GF) (G := G) (.ren
   simp only [List.append_assoc, List.singleton_append]; iexact Hr
 
 /-- (liveinst T1, D-T1.2) `live j true`: as `run false`'s, a closed, settled file (the image `is`, named here `i0`) at
-the new open's names `m` (named here `no`), its payload read with `dataKB_live`. -/
-theorem dataBody_crash_live_dur (j : w64) : dataBodyCrashAt (GF := GF) (G := G) (.live j true) := by
+the new open's names `m`, its payload read with `dataKB_live`. -/
+theorem dataBody_crash_live_dur (j : w64) (m : DataO) : dataBodyCrashAt (GF := GF) (G := G) (.live j true m) := by
   intro Q L L' D tt V' Js c cl g d hQ hfs hV2 hw hJs hlk hsd hfit hD
   obtain ⟨⟨Sc, okc, hasc, nec⟩, -⟩ := id hfs
   have hSc : Sf = Sc := Hf.sem_eq.symm.trans hasc.sem_eq
   subst hSc
   simp only [dataBodyAt, dataUnbornIn, dataUnbornOut, dataCarryAt]
   iintro Hr #Hcr #Hsi' Hc1 Hc2 Hc3 HJs Hkept Hsn #HH Hb -
-  icases Hb with ⟨%jd, %J, %i0, %Dl, %x, %no, %htie, Hborn, Hix, Hsp, Hdn, Hf, HK, Hγ, Hlive, Hsnaps⟩
+  icases Hb with ⟨%jd, %J, %i0, %Dl, %x, %htie, Hborn, Hix, Hsp, Hdn, Hf, HK, Hγ, Hlive, Hsnaps⟩
   obtain ⟨hdb0, -, hrd, hx1, hlvl⟩ := htie
   icases dataH_sh (hG := ⟨G, atCtxD L⟩) c cl g $$ HH with #Hsi
   -- the spine `member/snap`, durable
@@ -2901,7 +2901,7 @@ theorem dataBody_crash_live_dur (j : w64) : dataBodyCrashAt (GF := GF) (G := G) 
   ihave Hfile : iprop(|={⊤}=> dataBkLeft L' i0 Dl ∗ cl.KBc Dl Dl ∗
       crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) (i0 :: D) tt V') $$ [Hf HK Hγ Hlive Hr Hc1]
   · iclear Hγ Hc1
-    ihave ⟨-, -, HK, -⟩ := dataKB_live (hG := ⟨G, atCtxD L⟩) no cl Dl Dl $$ [Hlive HK]
+    ihave ⟨-, -, HK, -⟩ := dataKB_live (hG := ⟨G, atCtxD L⟩) m cl Dl Dl $$ [Hlive HK]
     · iframe Hlive HK
     ihave Hf := bbolt.fileHoldsMDurS_dur (hG := ⟨G, atCtxD L⟩) i0 Dl $$ Hf
     icases fileHoldsMDurS_crash Q (atCtxD L) (atCtxD L') D tt V' i0 hi0 ⟨J, go!"db", hdb⟩ Dl $$ Hr Hf
@@ -2971,14 +2971,15 @@ theorem dataBody_crash_live_dur (j : w64) : dataBodyCrashAt (GF := GF) (G := G) 
 
 /-- (liveinst T1, D-T1.2) `live j false`: the old open's commit invariant's crash with the rename's pair promise, the
 image revived from the live lend when the rename is lost. -/
-theorem dataBody_crash_live_ren (j : w64) : dataBodyCrashAt (GF := GF) (G := G) (.live j false) := by
+theorem dataBody_crash_live_ren (j : w64) (m : DataO) : dataBodyCrashAt (GF := GF) (G := G) (.live j false m) := by
   sorry -- liveinst T1: waits on the live-take design
 
 /-- (liveinst T1, D-T1.2) **The crash law at a live install**, by `dur`. -/
-theorem dataBody_crash_live (j : w64) (dur : Bool) : dataBodyCrashAt (GF := GF) (G := G) (.live j dur) := by
+theorem dataBody_crash_live (j : w64) (dur : Bool) (m : DataO) :
+    dataBodyCrashAt (GF := GF) (G := G) (.live j dur m) := by
   cases dur
-  · exact dataBody_crash_live_ren j
-  · exact dataBody_crash_live_dur j
+  · exact dataBody_crash_live_ren j m
+  · exact dataBody_crash_live_dur j m
 
 /-- **The body's crash law** (`dataStore_crash`'s core, private), by sub-state. -/
 theorem dataBody_crash (ph : DataPh) : dataBodyCrashAt (GF := GF) (G := G) ph := by
@@ -2989,7 +2990,7 @@ theorem dataBody_crash (ph : DataPh) : dataBodyCrashAt (GF := GF) (G := G) ph :=
   | run o => exact dataBody_crash_run o
   | ropen γo n => exact dataBody_crash_ropen γo n
   | ren j => exact dataBody_crash_ren j
-  | live j dur => exact dataBody_crash_live j dur
+  | live j dur m => exact dataBody_crash_live j dur m
 
 /-! ### A crash that leaves a pending birth born (D1b, `dataBirthCrash`) -/
 

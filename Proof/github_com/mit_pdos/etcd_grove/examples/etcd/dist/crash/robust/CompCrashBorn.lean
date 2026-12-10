@@ -80,7 +80,7 @@ theorem dataBodyAt_bornPh [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
   | run o => iframe Hbody; ipureintro; simp
   | ropen γo n => iframe Hbody; ipureintro; simp
   | ren j => iframe Hbody; ipureintro; simp
-  | live j dur => iframe Hbody; ipureintro; simp
+  | live j dur m => iframe Hbody; ipureintro; simp
 
 /-- `walRestartHist` of the empty history. -/
 theorem walRestartHist_nil : walRestartHist ([] : WalHist) = [] := by

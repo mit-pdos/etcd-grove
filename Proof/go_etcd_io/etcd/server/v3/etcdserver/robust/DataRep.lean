@@ -394,8 +394,10 @@ inductive DataPh
   | ren (j : w64)
   /-- (liveinst T1, D-T1.2, 2026-12-10) born, a live install of the received image `j` (`applySnapshot`'s
   `OpenSnapshotBackend`): the rename of `<j>.snap.db` onto `db` committed, the old open still running and current;
-  `dur = false` before the rename's `syncDir`, `dur = true` after it (the old open retired, the new backend closed). -/
-  | live (j : w64) (dur : Bool)
+  `dur = false` before the rename's `syncDir`, `dur = true` after it (the old open retired, the new backend closed).
+  At the new open's names `m` (`DataO`), which the view carries (as `ropen`'s), so a client step at the live install
+  knows the new backend's payload names (the mode `dataMdO m …` of `dataLive_open`). -/
+  | live (j : w64) (dur : Bool) (m : DataO)
 
 /-- (H7-d11, 2026-12-09) **Before the backend's move** (`first`, `opened`): no durable spine `member/snap` in the body,
 no image received (the body's `d.snaps = ∅`); their crash cases take no `snapDirKept` (`dataBodyCrashAt`). -/
@@ -406,7 +408,7 @@ def DataPh.preMove : DataPh → Bool
   | .run _ => false
   | .ropen _ _ => false
   | .ren _ => false
-  | .live _ _ => false
+  | .live _ _ _ => false
 
 /-- (D10, H7-D10e 2026-12-09) **The open arms**: an open current (its payload outside the body; the arm's pair and
 abstract state are the ones at the open). -/
@@ -415,7 +417,7 @@ def DataPh.openArm : DataPh → Bool
   | .moved => true
   | .run _ => true
   | .ropen _ _ => true
-  | .live _ false => true
+  | .live _ false _ => true
   | _ => false
 
 /-- (D10, H7-D10e 2026-12-09, ledger "D10"; coordinator-approved) **The crash relation at a sub-state**: a crash outcome
@@ -440,13 +442,13 @@ def DataPh.code : DataPh → Nat × w64 × GName × DataO
   | .run true => (4, 0, 0, .dummy)
   | .ropen γo n => (5, 0, γo, n)
   | .ren j => (6, j, 0, .dummy)
-  | .live j false => (7, j, 0, .dummy)
-  | .live j true => (8, j, 0, .dummy)
+  | .live j false m => (7, j, 0, m)
+  | .live j true m => (8, j, 0, m)
 
 theorem DataPh.code_inj : Function.Injective DataPh.code := by
   intro a b h
-  rcases a with _ | _ | _ | ⟨_ | _⟩ | ⟨ga, na⟩ | ja | ⟨ja, _ | _⟩ <;>
-    rcases b with _ | _ | _ | ⟨_ | _⟩ | ⟨gb, nb⟩ | jb | ⟨jb, _ | _⟩ <;>
+  rcases a with _ | _ | _ | ⟨_ | _⟩ | ⟨ga, na⟩ | ja | ⟨ja, _ | _, ma⟩ <;>
+    rcases b with _ | _ | _ | ⟨_ | _⟩ | ⟨gb, nb⟩ | jb | ⟨jb, _ | _, mb⟩ <;>
     simp_all [DataPh.code]
 
 noncomputable instance DataPh.countable : Pos.Countable DataPh :=
@@ -718,8 +720,8 @@ def dataRenNameV (g : DataG) (j : w64) (J i0 is : Ino) (xr : Nat) (er : Fs.LogEn
 
 /-- (liveinst T1, D-T1.2) The body's name `db` during a live install of the image `j`, before the rename's `syncDir`:
 the rename's claim and pair promise, and the view at the renamed inode `is`. -/
-def dataLiveNameV (g : DataG) (j : w64) (J i0 is : Ino) (xr : Nat) (er : Fs.LogEntry) : IProp GF :=
-  iprop(dataRenName J i0 is xr er ∗ dataView g (.live j false, J, is))
+def dataLiveNameV (g : DataG) (j : w64) (m : DataO) (J i0 is : Ino) (xr : Nat) (er : Fs.LogEntry) : IProp GF :=
+  iprop(dataRenName J i0 is xr er ∗ dataView g (.live j false m, J, is))
 
 /-! ### The snapshot directory's claim in a fresh row (route (A)) -/
 
@@ -1707,17 +1709,17 @@ def dataBodyAt (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) : DataPh �
       osSpineDur jd [go!"member", go!"snap"] J ∗ dataRenNameV g j J i0 is xr er ∗ bbolt.fileHoldsMDurC i0 Dn ∗ bbolt.fileHoldsMDurC is Ds ∗
       cl.KBc Ka Kb ∗ dataSnapsB c g true d ∗
       (ghostVar g.γdb 1 (Ka, Kb) ∗ ∃ w : Nat × backend.Data, ghostVar g.γdt 1 w ∗ dataLive g.o))
-  | .live j false => iprop(∃ (jd J i0 is : Ino) (Dl Dc Ds : backend.Data) (x xs xr : Nat) (er : Fs.LogEntry) (n m : DataO),
+  | .live j false m => iprop(∃ (jd J i0 is : Ino) (Dl Dc Ds : backend.Data) (x xs xr : Nat) (er : Fs.LogEntry) (n : DataO),
       ⌜d.db = some Dl ∧ d.pend = some Ds ∧ (c.dd, jd) ∈ c.R ∧ x ≤ cl.idx Dl ∧ x ≤ cl.idx Dc ∧ xs ≤ cl.idx Ds ∧
         dbLive Dl ∧ dbLive Dc ∧ dbLive Ds⌝ ∗ dataBorn c.γf ∗
       dataFloorT c cl g x noRec ∗ osSpineDur jd [go!"member", go!"snap"] J ∗
-      dataLiveNameV g j J i0 is xr er ∗
+      dataLiveNameV g j m J i0 is xr er ∗
       dataBkOpen g n i0 ∗ ghostVar n.γdt (1 : Qp).half (x, Dl) ∗ dataLive n ∗
       bbolt.fileHoldsMDurC is Ds ∗ dataKB m cl Ds Ds ∗ ghostVar m.γdt (1 : Qp).half (xs, Ds) ∗ dataLive m ∗
       dataLiveLend c cl g j ∗ dataSnapsB c g true d)
-  | .live j true => iprop(∃ (jd J is : Ino) (Ds : backend.Data) (x : Nat) (m : DataO),
+  | .live j true m => iprop(∃ (jd J is : Ino) (Ds : backend.Data) (x : Nat),
       ⌜d.db = some Ds ∧ d.pend = none ∧ (c.dd, jd) ∈ c.R ∧ x ≤ cl.idx Ds ∧ dbLive Ds⌝ ∗ dataBorn c.γf ∗
-      dataFloorT c cl g x noRec ∗ osSpineDur jd [go!"member", go!"snap"] J ∗ dataDbNameV g (.live j true) J is ∗
+      dataFloorT c cl g x noRec ∗ osSpineDur jd [go!"member", go!"snap"] J ∗ dataDbNameV g (.live j true m) J is ∗
       fileHoldsMDurS is Ds ∗ dataKB m cl Ds Ds ∗ ghostVar m.γdt (1 : Qp).half (x, Ds) ∗ dataLive m ∗
       dataSnapsB c g true d)
 
@@ -2109,13 +2111,13 @@ theorem dataBody_absent (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (
     simp only [dataBodyAt]
     iintro ⟨⟨%jd, %J, %i0, %is, %Ka, %Kb, %Dn, %Ds, %x, %xr, %er, %htie, -⟩, -⟩
     ipureintro; exfalso; have := htie.1; rw [hdb] at this; cases this
-  | live j dur =>
+  | live j dur m =>
     cases dur
     · simp only [dataBodyAt]
-      iintro ⟨⟨%jd, %J, %i0, %is, %Dl, %Dc, %Ds, %x, %xs, %xr, %er, %n, %m, %htie, -⟩, -⟩
+      iintro ⟨⟨%jd, %J, %i0, %is, %Dl, %Dc, %Ds, %x, %xs, %xr, %er, %n, %htie, -⟩, -⟩
       ipureintro; exfalso; have := htie.1; rw [hdb] at this; cases this
     · simp only [dataBodyAt]
-      iintro ⟨⟨%jd, %J, %is, %Ds, %x, %m, %htie, -⟩, -⟩
+      iintro ⟨⟨%jd, %J, %is, %Ds, %x, %htie, -⟩, -⟩
       ipureintro; exfalso; have := htie.1; rw [hdb] at this; cases this
 
 end timeless
