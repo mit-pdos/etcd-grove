@@ -29901,3 +29901,28 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   success post gain `txn.txnReadonly t = false → txn.PathsLeaseOk σ.kvs σ.leases.ids (t.branch m.succeeded)` (in the spec,
   `t := txnWireOf b.model`). Strictly stronger post, generalized in place (no new variant).
 - **Decision:** approved, coordinator-E #84 7554780481.
+### 2026-12-10 #92/#84 F12 (zeldovich-proving-2): a first start's birth moves to the first synced, non-blank `Save` (theorem A's `hNSC` was unsatisfiable)
+- **Spec:** theorem A's keep and slot vocabulary (A's statement text unchanged; what `hF0e`, `hR`, `hNSF`, `hNSC` mean
+  changes, as they are stated at `KeepB`/`KeepBc`): `bkImage.srvKBF` (`dist/crash/BackendKeep.lean`, with M5kb's
+  `kbOrd` folded in), `srvFirstPend` and `srvKeepAt`'s `.first true true true` arm (`etcdserver/SrvKeep.lean`),
+  `rnDurBodyK`'s fresh flag (`etcdserver/InvWalCrash.lean`), `memberFirstCrashFTP.law`'s discharge
+  (`MemberKeepSlot`/`MemberFirstFT`), robust `WalAbs.born` (`robust/Abs.lean`); F12 part 2: `CompExports.walNamedX`,
+  `memberInvR`'s `unsavedTie` (`robust/MemberInv.lean`), `compCrashPreRaft.law` and `compSrvBorn.law`'s arm (ii)
+  (`robust/CompLaws.lean`), `compCrash_unbornF`'s `hUnsKB`.
+- **Defect:** `hNSC` (`NewServer.arm.law … (.crashed w)`) has no satisfying execution: the backend's keep forces the
+  `γi` shot at a commit of index >= 1 (`srvKBF`'s pending arm admits only index-0 data), and the WAL's fresh flag flips at
+  the first `Save`'s write; Go's backend commits the bootstrap conf entries before the first `Save` is synced, so a crash
+  there is `.crashed w` at `σ.commit = 0`, where `hNSC` demands a restart and Go boots fresh (#84 7562627096; ruled by
+  coordinator-E, 7578014135: theorem A on `lean` is true but vacuous).
+- **Evidence:** `nonissues/etcd-first-start-backend-ahead-of-unsaved-wal.md` (`TestUnsavedWALTickerCommittedBackend`,
+  passing at fork `94728676f`: the batch timer commits index 1 with the WAL `Unsaved`; the reboot removes the backend,
+  discards the WAL and starts fresh). Fingerprint walk (#92 7578188007): no axiom's deep fingerprint reaches any
+  definition changed here (`WalNamesK`, `walDanglingValid`, which are, stay unchanged).
+- **Change:** see the texts posted to coordinator-E on #84 (linked below). Summary: (1) `srvKBF`'s arms no longer tie
+  the backend's content to `γi`: both the born arm and the pending arm's post-`Create` case carry `srvKBB` (each data an
+  image or index-0 boot data, ordered by `kbOrd`, with the counters); (2) `srvFirstPend` holds the loop's half at any
+  view with the fresh flag `true`, and `rnDurBodyK`'s flag means "the synced prefix reads as fresh" (flipped at the sync,
+  not the write); the shot of `γi` moves to that sync; (3) a crash at `γi` pending splits on the kept prefix: blank goes
+  to `memberFirstL`, non-blank to `memberRestart`; (4) `WalAbs.born` excludes a blank synced prefix; (5) part 2 as
+  #84 7571353418 with E's conditions (7578014135).
+- **Decision:** pending (texts to coordinator-E on #84; condition 3, d4's audit, posts before landing).
