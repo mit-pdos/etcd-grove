@@ -51,3 +51,6 @@ So the spec claims safety for unbounded `name` and `s`, which the model cannot p
 - No real Go program reaches that panic, because two strings in memory cannot add up to `2^61` bytes.
 - So the axiom is not refuted by a Go program. But it claims more than the model proves, and it is unprovable as stated.
 - Retirement needs a statement change: the options are on #85.
+- **Lesson (E #85 7597205354).** Argue each of a review's attacks from the spec's own quantifiers, not from the callers. Here the
+  arguments `"raft"`/`"bbolt"` are what etcd passes. They are not what the spec admits: it is quantified over every `s`, and over
+  every `zapLoggerOk` logger, whatever its name.
