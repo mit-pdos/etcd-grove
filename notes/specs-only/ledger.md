@@ -31333,3 +31333,29 @@ pass at fork `ffcd2bf`).
   the same `γ`. `reopenK` is unchanged (`Close`'s post at `γ.inc`). The graceful callers are unaffected (branch 1,
   `spec_le`).
 - **Decision:** approved, coordinator-E #84 7594322270 (with the `WalApi` law `wal.restartOkL_share`, for the later step 4).
+
+### 2026-12-10 — the restart store's second handle one-shot `γhw2` (4(b), H1: catch-up's reopen)
+
+- **Spec:** the robust restart store and the S0 slot (defs tier, proved statements, no axiom):
+  `robust/WalRestart.lean`'s `walRW`, `walRWF`, `walRWQ`, `walRepR`, `walStoreR_alloc` and the new `walHdlCur`,
+  `walStoreR_lentRe`; `robust/WalRestartLens.lean`'s new `walRestartPostH2`; `robust/WalRestartBootOps.lean`'s new
+  `walStoreR_reopenStep`/`walOpenPost2`; `examples/etcd/dist/crash/robust/CompRealize.lean`'s `CompRN` (field `γhw2`),
+  `CompLaws.lean`'s `compArmII` (and the S0 arms that move the slot's quarter: `s0Arms`, `compSWAlloc.law`,
+  `compSrvCrash.law`, `compCrashPreRaft.law`, `memBootR.law`'s slot half), `RestartComp.lean`'s compK (`.crashed` `dir`,
+  `.fresh`, `run`). Recorded before the edit.
+- **Defect:** `catchUpWithBackend`'s case (B) closes the WAL and opens it again (`bootstrap.go:812-817`: `Close`, then
+  `openWALFromSnapshot`, a second `wal.Open`/`ReadAll`/`RecordSnapshotDrop`): a new handle. The restart's handle name
+  `walHdlS γhw h` is a discarded ghost variable, shot once at the first open, so it cannot be re-pointed; the store's open
+  arm, `walOpenPost`/`walRestartPostH`, `compArmII` and compK's `run` all pin it.
+- **Evidence:** design `/shared/tmp/ps2/s0/4b-design.md` §2.6, §3.3 (H1); texts `/shared/tmp/ps2/s0/4b-texts.md` (c1)-(c10).
+- **Change (before → after), as approved (4b-texts.md (c)):** a second one-shot `γhw2`, allocated with `γhw` and split the
+  same way (code's half in `walRW`/`walRWF`, the store's quarter in every arm of `walRepR` while unshot, the slot's quarter
+  out of `walStoreR_alloc`); `walHdlCur γhw γhw2 h := (walHdlS γhw h ∗ walHdlQ γhw2) ∨ (∃ h0, walHdlS γhw h0 ∗ walHdlS γhw2
+  h)`, "the current handle", in `walRepR`'s open arm, `compArmII`'s opened arm and compK's `run`; `walRestartPostH2` is
+  `walRestartPostH` at the current handle (`walRestartPostH_2` its instance with `γhw2` unshot); `walStoreR_lentRe` lends
+  the open handle's closed files (after `Close(.shared)`) to the reopen, `walStoreR_reopenStep` shoots `γhw2`
+  (`bootstrap.walHandleStepK.law` reused unchanged); `compArmII` gains the Close-to-reopen window arm (`walHdlS n.γhw h ∗
+  walHdlQ n.γhw2 ∗ srvWalKeep h ∗ walClosedAt h Hs ∗` the tie at `Hs`) and its not-opened arm `walHdlQ n.γhw2`. A first
+  start leaves `γhw2` unshot forever. `s0_gate` re-run (a slot-shape change).
+- **Decision:** approved, coordinator-E #84 7594968835 (Q2: H1) and 7595595651 (the texts (c) as written; re-run
+  `s0_gate` after the slot-arm changes).
