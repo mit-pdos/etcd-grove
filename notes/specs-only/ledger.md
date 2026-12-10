@@ -30960,6 +30960,45 @@ pass at fork `ffcd2bf`).
   `bootstrap.wp_proofRestart`, `bootstrap.wp_proof_dist`, `Serve_dist.wp_proof`); `walFilesRTI` is added beside it
   with `walFilesRT a id cid σ Hs ⊣⊢ ∃ i, walFilesRTI a i id cid σ Hs`. Rows: none.
 - **Decision:** approved, coordinator-E #84 7592991592 (with `walFilesRT` kept).
+### 2026-12-10 #84 F12 (D1) dfix (a) (zeldovich-proving-2, branch `robust-f12-d1m/2026-12-10`): (D)'s data side becomes `bootLeft.dataAreaLeftAD a d cl` (a well-formed `db`)
+- **Spec:** `memberAreasLeft`'s case (D) and `wal.bootResLeftD` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/BootLeft.lean`),
+  the precondition of the AXIOM `bootstrap.wp_proof_dist` (`bootstrap.specDist`, `Spec/.../etcdserver/bootstrapDist.lean`).
+- **Defect (etcd-grove-d4 #84 7593676072):** (D)'s data side was `dataAreaLeftA a d true`, whose `db` (`dbLeft i true`)
+  admits any database. Go's `haveWAL` path at (D) runs `bootstrapBackend(cfg, true)` (`bootstrap.go:308`), which reads
+  the meta keys (`ci.ConsistentIndex()`, `schema/cindex.go:39-51`): a `consistent_index` (or `term`) shorter than 8 bytes
+  panics in `binary.BigEndian.Uint64`. The trusted pre admitted a state on which Go panics.
+- **Evidence (Go, fork `94728676f`, `/shared/tmp/ps2/f12/dfix/etcd/server/etcdserver/dfix_meta_test.go`):**
+  `TestDfixMalformedCIPanics` (PASS: a 3-byte `consistent_index` -> `bootstrapBackend(cfg, true)` panics "index out of
+  range [7] with length 3", the defect); `TestDfixFirstSaveWindowBackendMeta` (PASS: crash images taken while the first
+  `Save` is held show only both keys absent, pair `(0,0)`, or 8-byte keys at a committed pair, `(1,1)`; on each,
+  `Unsaved` is `(true, nil)` and `bootstrapBackend(cfg, true)` returns). Design: `/shared/tmp/ps2/f12/dfix/DESIGN.md`.
+- **Change:** (D) is `walAreaTornA a (srvWalDirOf d) ∗ bootLeft.dataAreaLeftAD a d cl` (d4's text, `i85-bootdist-d` @
+  `1fcef41835` `BootLeftDWF.lean`, names kept): `dataAreaLeftA a d true` with `dbLeft i true` replaced by
+  `bootLeft.dbLeftD cl i` (`∃ D, bbolt.fileHoldsMDur i D ∗ bootLeft.dbWF cl D`; `dbWF`: `metaIs D (i, metaTermOf D)` and
+  `i = 0 ∨ srvCIPair cl i (metaTermOf D)`), with d4's `snapLeftP` (it also carries #85's two `snapLeft` facts: names
+  outside `snapDirNames` at most 255 bytes, every `snapDBName i` free). `memberAreasLeft` and `wal.bootResLeftD` take
+  `cl`; `bootstrap.specDist` passes `γ.cl`. **An absent `db` stays** (`snapLeftP`'s `db = none` arm; `dbWF_empty`):
+  item 5's window (E #84 7593617885), a process exit between `OpenBackend` and `syncBackendDir`, a restart that skips the
+  sync and reaches the first `Save`, then a power loss that loses `db`'s name; Go is safe on it (bbolt inits a new
+  database, `ci = 0`). No `fileInitC` arm: the start that reached (D) finished `bbolt.Open`'s `init`, and the window
+  loses the name, not the init. `bootLeft.dataAreaLeftAD_left` forgets back to `dataAreaLeftA a d true`. Polarity: (D)
+  narrows (A)-(C) untouched; against lean, the pre still gains a case, the well-formed (D): claims more only by it. Rows:
+  `bootstrap.wp_proof_dist` (pre).
+- **Decision:** approved, coordinator-E #84 7594476060 (on the F12 lead's 7594417262; d4 agrees, 7594428542).
+
+### 2026-12-10 #84 F12 (D1) dfix (b) (zeldovich-proving-2, branch `robust-f12-d1m/2026-12-10`): `bkBootData D := metaIs D (0,0)`
+- **Spec:** `bkBootData` (`Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/BackendKeep.lean:189`), the
+  boot-data arm of the member's `srvKBF` (the robust model's `KBc`, the producer of (D)'s data side).
+- **Defect:** `bkBootData D := metaIdxOf D = 0`, and `metaIdxOf` decodes `v.take 8` of a present value, so it admits a
+  malformed `consistent_index` (shorter than 8 bytes, or 8 zero bytes beside any `term`) and says nothing of `term`: the
+  robust model's boot-data arm admits the state on which Go panics (dfix (a)).
+- **Evidence (Go):** from `wal.Create` to the first image no commit writes either key: `unsafeUpdateConsistentIndex` and
+  `UnsafeUpdateConsistentIndexRaftTerm` return at index 0 (`schema/cindex.go:73-110`); `TestDfixFirstSaveWindowBackendMeta`
+  (the images before the first apply have both keys absent).
+- **Change:** `bkBootData D := metaIs D (W64 0, W64 0)` (both keys absent). `metaIdxOf D = 0` follows, so
+  `srvKBF_KBord` and the sync lemma keep their proofs. No producer of the arm exists yet (SCAFFOLD "No kbStepI for the
+  boot-window arms yet"), so nothing re-proves.
+- **Decision:** approved, coordinator-E #84 7594476060.
 ## 2026-12-10 — hServe narrowed to theorem A's use: `Serve_dist.specCanonOffNone`, auth off, `lm = .none`, `wl = none`, `grpcRepliesFit` premised (branch `robust-hserve/2026-12-10`; coordinator-E #92 7587361108)
 
 - **Spec:** theorem A's hypothesis `hServe` (`crash/robust/ThmA.lean`'s `member_crash_boot_R`/`etcdBootCOff_R`, and
