@@ -6,8 +6,9 @@
 
 The shapes are `robust/BootFirstG.lean`'s (the crash first start's generic laws) at the **plain** mode (`bootOk`, i.e.
 `bootOkK … none`): every piece of the file system between two calls is a generic resource, the start is
-`wal.bootResLeftD cfg`, and the WAL side after `wal.Exist`'s `false` (or after `Discard`) is the plain
-`bootFs.walPart cfg` (what `bootstrapStorage.spec_fresh` takes), the snapshot's outputs the plain rows `bootOk` needs
+`wal.bootResLeftD cfg`, and the WAL side after `wal.Exist`'s `false` (or after `Discard`) is
+`bootLeft.walPartU cfg` (`BootLeftWalU.lean`: the plain `bootFs.walPart cfg` with the WAL directory's view one `Exist`
+may answer `false` on, which `bootstrapStorage.spec_freshU` takes), the snapshot's outputs the plain rows `bootOk` needs
 (`snapFreeAll`, `snap.snapDirOwn`, `srvRestartDirs`, as `bootstrapSnapshot.spec_fresh` gives them). Go at the etcd fork
 pin (`server/etcdserver/bootstrap.go:53-130`):
 
@@ -31,13 +32,16 @@ pin (`server/etcdserver/bootstrap.go:53-130`):
   bbolt's `Open`/`init` code, `Open/InitRedo.lean`; Go: bbolt `db.go:823-866`'s `needsInit`, `TestOpen_InterruptedInit`,
   `issues/bbolt-init-not-crash-safe.md`).
 
-`bootLeft.fs.law` bundles them: from the leftovers, some intermediate resources at which every law holds.
+`bootLeft.fs.law` bundles them: from the leftovers, some intermediate resources at which every law holds, indexed (from `TouchDirAll(MemberDir())` on) by
+what the leftovers were (the WAL area and its case: `BootLeftStates.lean`), so that the WAL side and the data side
+agree on it.
 -/
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootLeft
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapSnapshot
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackend
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootLeftWalU
 
 @[expose] public section
 
@@ -73,15 +77,17 @@ every other name as it was. -/
 abbrev bootLeft.touchData.law : Prop :=
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig), bootLeft.touchD.law cfg (wal.bootResLeftD (GF := GF) cfg)
 
-/-- **`TouchDirAll(lg, cfg.MemberDir())` from `F0`** (`bootFs.touchMember.law`'s twin): an error, or the WAL side `Fw` and
-the snapshot's input `Fsn` (which holds what is left of the data directory, `bootFs.dataLeft` in the plain law). -/
-abbrev bootLeft.touchM.law (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (F0 Fw Fsn : IProp GF) : Prop :=
+/-- **`TouchDirAll(lg, cfg.MemberDir())` from `F0`** (`bootFs.touchMember.law`'s twin): an error, or, at some index
+`p` of the intermediate states (the WAL area and its case, `BootLeftStates.lean`), the WAL side `Fw p` and the
+snapshot's input `Fsn p`. -/
+abbrev bootLeft.touchM.law {ρ : Type} (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (F0 : IProp GF)
+    (Fw Fsn : ρ → IProp GF) : Prop :=
   ∀ (lg : Loc),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ zapLoggerOk lg ∗ F0 }}
     (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll)) (Val #lg))
       (Val #(path.joinModel [cfg.DataDir', go!"member"])))
   {{ (err : GoInterface), RET #err;
-      ⌜err ≠ interface.nil⌝ ∗ fmtErrorOk err ∨ ⌜err = interface.nil⌝ ∗ Fw ∗ Fsn }}
+      ⌜err ≠ interface.nil⌝ ∗ fmtErrorOk err ∨ ⌜err = interface.nil⌝ ∗ ∃ p : ρ, Fw p ∗ Fsn p }}
 
 /-- **`bootstrapSnapshot(cfg)` on `Fsn`** (`bootstrapSnapshot.spec_fresh`'s post at a found snapshot directory): the
 snapshotter, every snapshot index's name free, the snapshot directory's right, the two directories' restart rows, and
@@ -96,15 +102,15 @@ abbrev bootLeft.snap.law (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (
       srvRestartDirs cfg.DataDir' ∗ Fx0 }}
 
 /-- **`wal.Exist(cfg.WALDir())` on `Fw`** (`bootFs.walExist.law`'s twin, with the backend file's side `Fx0`): `false`
-(no WAL, or a blank one whose name is not durable and is not at `dir`), giving the plain WAL part `bootFs.walPart cfg`
-(`bootstrapStorage.spec_fresh`'s input) and the backend open's input `Fx k`; or `true` (a blank WAL an earlier attempt
+(no WAL, or a blank one whose name is not durable and is not at `dir`), giving the WAL part `bootLeft.walPartU cfg`
+(`bootstrapStorage.spec_freshU`'s input) and the backend open's input `Fx k`; or `true` (a blank WAL an earlier attempt
 left), `Ft`. -/
 abbrev bootLeft.walExist.law {κ : Type} (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (Fw Fx0 : IProp GF) (Fx : κ → IProp GF) (Ft : IProp GF) : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ Fw ∗ Fx0 }}
     (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Exist)) (Val #cfg.DedicatedWALDir'))
   {{ (b : Bool), RET #b;
-      ⌜b = false⌝ ∗ bootFs.walPart cfg ∗ (∃ k, Fx k) ∨ ⌜b = true⌝ ∗ Ft }}
+      ⌜b = false⌝ ∗ bootLeft.walPartU cfg ∗ (∃ k, Fx k) ∨ ⌜b = true⌝ ∗ Ft }}
 
 /-- **`wal.Unsaved(cfg.Logger, cfg.WALDir())` on `Ft`** (`bootFirstG.unsaved.law`'s shape): `(true, nil)` and `Fu`; or
 `(false, nil)` and `Fh`; or an error and `Fe`. Over a blank WAL (`walFilesRC`, its incarnation clean) Go answers
@@ -157,7 +163,7 @@ abbrev bootLeft.discard.law {κ : Type} (cfg : go_etcd_io.etcd.server.v3.config.
     (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Discard)) (Val #cfg.Logger'))
       (Val #cfg.DedicatedWALDir'))
   {{ (err : GoInterface), RET #err;
-      ⌜err ≠ interface.nil⌝ ∗ fmtErrorOk err ∨ ⌜err = interface.nil⌝ ∗ bootFs.walPart cfg ∗ (∃ k, Fx k) }}
+      ⌜err ≠ interface.nil⌝ ∗ fmtErrorOk err ∨ ⌜err = interface.nil⌝ ∗ bootLeft.walPartU cfg ∗ (∃ k, Fx k) }}
 
 /-- **`bootstrapBackend(cfg, false)` on the open's input `Fx`** (`bootstrapBackend.spec_fresh`'s post, with the error
 arm): an error, or the record `bk` with `bootOk`'s backend rows, the constructor's post over the data `D` it leaves
@@ -224,16 +230,17 @@ abbrev bootLeft.fs.law : Prop :=
     (Ir : backend.BNames → IProp GF),
   cfg.UnsafeNoFsync' = false → cfg.DataDir'.length < 2 ^ 60 → Fs.DirFits cfg.DataDir' →
   bootCfgOk cfg → N + 7 + bootWB ≤ backend.wbInit → storage.dbOpensOk →
-  ∃ (κ : Type) (Fw Fsn Fx0 : IProp GF) (Fx : κ → IProp GF) (Ft Fu Fv Fh Fe : IProp GF) (Fh1 Fh2 : Loc → IProp GF),
+  ∃ (ρ κ : Type) (Fw Fsn Fx0 Ft Fu Fv Fh Fe : ρ → IProp GF) (Fx : κ → IProp GF) (Fh1 Fh2 : ρ → Loc → IProp GF),
     bootLeft.touchD.law cfg (wal.bootResLeftD (GF := GF) cfg) ∧
     bootLeft.touchM.law cfg (wal.bootResLeftD (GF := GF) cfg) Fw Fsn ∧
-    bootLeft.snap.law cfg Fsn Fx0 ∧
-    bootLeft.walExist.law cfg Fw Fx0 Fx Ft ∧
-    bootLeft.unsaved.law cfg Ft Fu Fh Fe ∧
-    bootLeft.haveBackend.law cfg iprop(Fh ∨ Fe) Fh1 ∧ bootLeft.haveDirW.law cfg Fh1 Fh2 ∧
-    bootLeft.haveTorn.law cfg Fh2 ∧
-    bootLeft.rmBackend.law cfg Fu Fv ∧
-    bootLeft.discard.law cfg Fv Fx ∧
+    (∀ p : ρ,
+      bootLeft.snap.law cfg (Fsn p) (Fx0 p) ∧
+      bootLeft.walExist.law cfg (Fw p) (Fx0 p) Fx (Ft p) ∧
+      bootLeft.unsaved.law cfg (Ft p) (Fu p) (Fh p) (Fe p) ∧
+      bootLeft.haveBackend.law cfg iprop(Fh p ∨ Fe p) (Fh1 p) ∧ bootLeft.haveDirW.law cfg (Fh1 p) (Fh2 p) ∧
+      bootLeft.haveTorn.law cfg (Fh2 p) ∧
+      bootLeft.rmBackend.law cfg (Fu p) (Fv p) ∧
+      bootLeft.discard.law cfg (Fv p) Fx) ∧
     (∀ k, bootLeft.backend.law cfg N cl Lk Ir (Fx k))
 
 end laws

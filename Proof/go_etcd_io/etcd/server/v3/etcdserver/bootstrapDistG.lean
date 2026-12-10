@@ -81,7 +81,7 @@ theorem bootstrap.wp_proof_distG [π : Net.NetProtoGS]
     (hFs : bootLeft.fs.law (GF := GF) (hG := hG)) :
     bootstrap.specDist (GF := GF) (hG := hG) := by
   have hClus := bootstrapCluster.spec_fresh hClus
-  have hStor := bootstrapStorage.spec_fresh hStor
+  have hStor := bootstrapStorage.spec_freshU hStor
   have hFin := bootstrappedCluster.Finalize.spec_fresh hFin
   have hRaft := bootstrapRaft.spec_fresh hRaft
   intro _ _ cfg U γ N Lk Ir _ _ _ _ Hnf Hidr Hune HU Hfips HiOk Hvs Hlog Hmem
@@ -91,8 +91,8 @@ theorem bootstrap.wp_proof_distG [π : Net.NetProtoGS]
   have Hfits : Fs.DirFits cfg.DataDir' := Hfresh.2.2.2
   have Hlen : cfg.DataDir'.length < 2 ^ 60 := by have := Hfits.1; omega
   -- the leftovers' laws, at some intermediate resources
-  obtain ⟨κ, Fw, Fsn, Fx0, Fx, Ft, Fu, Fv, Fh, Fe, Fh1, Fh2, hTD, hTM, hSS, hEx, hUn, hHB, hDW, hTorn, hRm, hDis,
-    hBk⟩ := hFs cfg N γ.cl Lk Ir Hnf Hlen Hfits Hcok Hwb Hdb
+  obtain ⟨ρ, κ, Fw, Fsn, Fx0, Ft, Fu, Fv, Fh, Fe, Fx, Fh1, Fh2, hTD, hTM, hP, hBk⟩ :=
+    hFs cfg N γ.cl Lk Ir Hnf Hlen Hfits Hcok Hwb Hdb
   -- the WAL directory the member's (`wal.bootResLeftD`'s pure part)
   iunfold wal.bootResLeftD at Hres
   icases Hres with ⟨%Hwd, Hres⟩
@@ -162,7 +162,7 @@ theorem bootstrap.wp_proof_distG [π : Net.NetProtoGS]
   · iframe DataDirF
   wp_apply (hTM cfg.Logger') $$ [Hres] as %terr Ht
   · iframe Hres; try iframe #
-  icases Ht with (⟨%Hne, #Hte⟩ | ⟨%Heq, HFw, HFsn⟩)
+  icases Ht with (⟨%Hne, #Hte⟩ | ⟨%Heq, %p, HFw, HFsn⟩)
   · obtain ⟨ti, rfl⟩ : ∃ ti, terr = GoInterface.ok ti := by
       cases terr with
       | nil => exact absurd rfl Hne
@@ -180,6 +180,7 @@ theorem bootstrap.wp_proof_distG [π : Net.NetProtoGS]
     iapply HΦ
     ileft; ipureintro; exact fun h => nomatch h
   subst Heq
+  obtain ⟨hSS, hEx, hUn, hHB, hDW, hTorn, hRm, hDis⟩ := hP p
   wp_auto
 
   -- `bootstrapSnapshot(cfg)`
@@ -218,7 +219,7 @@ theorem bootstrap.wp_proof_distG [π : Net.NetProtoGS]
     rotate_right
     · -- WT-1 (`(false, nil)`) or an error (#92 7563477428): Go keeps the WAL, the `haveWAL` path, which does not
       -- return
-      ihave Hhe : iprop(⌜ub = false ∨ uerr ≠ GoInterface.nil⌝ ∗ (Fh ∨ Fe)) $$ [Hhe]
+      ihave Hhe : iprop(⌜ub = false ∨ uerr ≠ GoInterface.nil⌝ ∗ (Fh p ∨ Fe p)) $$ [Hhe]
       · icases Hhe with (⟨%Hub, HFh⟩ | ⟨%Hub, HFe⟩)
         · isplitr
           · ipureintro; exact Or.inl Hub.1
