@@ -50,12 +50,13 @@ table entries `d.P.has mvcc.membersBI`, `d.P.has mvcc.membersRemovedBI`, which t
   in-memory members at `mem` (`clusterMem`), with B6′ (`mem'`'s members `mem`'s by id and peer URLs, and
   its named limit) and (#84 (ii), 2026-12-05) `mem'`'s members voters (`allVoters mem'`): it returns, the in-memory members `mem'`, everything else
   given back. Why: `Recover.spec`'s docstring.
-* **owned** (not shared yet), (B9, 2026-12-04) the local id `lid` among `mem'`'s ids and `mem'` of at most
-  `2^62` members: the mutex free (the zero value), the local id `lid`, the cluster id and the
+* **owned** (not shared yet), (B9, 2026-12-04) `mem'` of at most `2^62` members (until F12 F-1,
+  2026-12-10, ledger, also the local id `lid` among `mem'`'s ids: a restart inside the bootstrap batch loads only
+  the first boot members, the local one possibly not among them): the mutex free (the zero value), the local id `lid`, the cluster id and the
   logger read-only, any members map `ms` (at `mem`), removed map, version and downgrade record, a reader's
   token of the backend (`rdTok`, with an open share): it returns, `c` not nil, the mutex free again,
-  `c.members` a fresh map `ms'` at `mem'` (owned, every member whole) holding the local member and at most
-  `2^62` entries, `c.removed` a fresh empty map, `c.version` nil or a read-only version whose rendering
+  `c.members` a fresh map `ms'` at `mem'` (owned, every member whole) of at most
+  `2^62` entries (until F12 F-1 also holding the local member), `c.removed` a fresh empty map, `c.version` nil or a read-only version whose rendering
   parses, `c.downgradeInfo` nil, the token and open share given back; the old maps and records dropped.
 
   Why it is true of the Go code (`cluster.go:256-302`, `schema/membership.go` at the etcd pin): as
@@ -67,12 +68,13 @@ table entries `d.P.has mvcc.membersBI`, `d.P.has mvcc.membersRemovedBI`, which t
   `clusterVersion` key, else `semver.MustParse` of the stored string, a fresh version whose rendering
   parses), `c.members, c.removed = MustReadMembersFromBackend()` (fresh maps of fresh `*Member`s; it
   panics on a key or JSON value it cannot decode: excluded by `clusterImageOk`, which also says the
-  members are `mem'` and none is removed; `c.localID = lid` among them and the size by B9's premise:
+  members are `mem'` and none is removed; the size by B9's premise:
   until 2026-12-04 from the opaque `memBucketsOk` of `c`),
   `c.downgradeInfo = DowngradeInfoFromBackend()` (`schema/membership.go:210-218`: nil when the `cluster`
   bucket holds no downgrade key, which `clusterImageOk` says). Then `buildMembershipMetric` and the logs
   read the members; `MustDetectDowngrade` accepts the version (`clusterImageOk`); `onSet =
-  api.UpdateCapability` takes its own global mutex and never panics; the local member's learner metric;
+  api.UpdateCapability` takes its own global mutex and never panics; the local member's learner metric
+  (`IsLocalMemberLearner`: at the fork `false` for a local member not among the loaded ones, F12 F-1);
   `c.version`'s metric. -/
 abbrev membership.RaftCluster.Recover.specFolded : Prop :=
   ∀ (shared : Bool) (c : Loc) (d : mvcc.KBReal) (W Pk : IProp GF) (r : GMap GoString backend.BktData)
@@ -80,12 +82,12 @@ abbrev membership.RaftCluster.Recover.specFolded : Prop :=
     (rp : Loc) (rm : GMap w64 Bool) (vp dp : Loc),
   membership.clusterImageOk r mem' →
   -- (B6′ shared, B9 owned; 2026-12-04, coordinator-E #50 7402647883) the image's members the in-memory
-  -- ones by id and peer URLs (`Recover.spec`'s named limit); the local id among them, at most `2^62`
+  -- ones by id and peer URLs (`Recover.spec`'s named limit); (owned) at most `2^62` (F12 F-1: no longer the local id among them)
   -- (#84 (ii), 2026-12-05) shared, the image's members voters too (`Recover.spec`'s premise)
   (if shared then
     (∀ k, (mem' !! k).map apply.MemberM.peerURLs = (mem !! k).map apply.MemberM.peerURLs) ∧
       membership.allVoters mem'
-  else (mem' !! lid).isSome ∧ GMap.size mem' ≤ 2 ^ 62) →
+  else GMap.size mem' ≤ 2 ^ 62) →
   -- (B8, recover-b5 2026-12-04) the `cluster` bucket in the backend's table
   d.P.has mvcc.clusterBI →
   -- (mrm-noax, 2026-12-05) the members buckets in the table, for `MustReadMembersFromBackend`
@@ -124,7 +126,7 @@ abbrev membership.RaftCluster.Recover.specFolded : Prop :=
         ⌜c ≠ null⌝ ∗ membership.rcMutexAddr c ↦ (zero_val _root_.Perennial.sync.Mutex) ∗
         backend.rdTok d.γB d.P d.be ∗ backend.bOpen d.γB qo ∗
         ∃ (ms' : GMap w64 Loc) (rp' vp' : Loc),
-          membership.memAt c 1 ms' mem' ∗ ⌜ms' !! lid ≠ none ∧ GMap.size ms' ≤ 2 ^ 62⌝ ∗
+          membership.memAt c 1 ms' mem' ∗ ⌜GMap.size ms' ≤ 2 ^ 62⌝ ∗
           membership.rcRemovedAddr c ↦ rp' ∗ rp' ↦$ (∅ : GMap w64 Bool) ∗
           membership.rcVersionAddr c ↦ vp' ∗
           (⌜vp' = null⌝ ∨ ∃ x : github_com.Masterminds.semver.v3.Version,
