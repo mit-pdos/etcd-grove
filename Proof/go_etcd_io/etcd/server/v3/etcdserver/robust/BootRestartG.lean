@@ -242,7 +242,8 @@ write kit: the kit's posts `Qsv Qsn Qcl KB` are fields, indexed by the handle `w
 the area frame's fraction `qp` (fixed before the call, as `catchUpWithBackend.spec` fixes them); `hkit` gives the kit
 from `PostWg w γs`, `Kr`, the backend's resources `KrB be`, the read's fact `CIf (ci, ciTerm)`, the raft-term read
 `ViewR (some (ci, rt))`, two later credits (one per record's hook) and what the first open left (the logger, the old
-snapshot, the entries, the area's frame); `hA` (spec branch 3A, `Save(st, nil)`'s post) and `hB` (branch 3B, the
+snapshot, the entries, the area's frame); `hA` (spec branch 3A, `Save(st, nil)`'s post, with the read's fact `CIf`,
+P12-1, E #84 7602249422) and `hB` (branch 3B, the
 reopen's `KB`) map the kit's results back to `PostWA` at `catchUpRes`, with `KrB be` and the frame at the same `qp`,
 `hB` with the reopened snapshot owned but for its frozen conf state (`snapCCcs`, P10-2); `hclose` (P10-1, E #84
 7601674536) gives what `Close(.shared γs)` takes on catch-up's error (Go closes the WAL, `bootstrap.go:706-708`). -/
@@ -280,7 +281,8 @@ structure bootRestartG.lensA {Ph : Type} [LE Ph] [Std.IsPreorder Ph] (Nk : Names
     bw.w' = w → uint.nat σ.hs.Commit' < uint.nat ci → ciTerm ≠ W64 0 →
     snapPairOf (so.map SnapC.model) = basePair σ → ents.map walEntUnwrap = σ.ents → catchUpInLog so ents ci ciTerm →
     (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; letI := inj
-    Qsv w γs be qp (catchUpHS σ.hs ci ciTerm rt) d ∗ catchUpShare bw.w' a inj γs ∗
+    -- P12-1 (coordinator-E #84 7602249422): the read's fact, which A1 has from post 3, as `hB` returns it
+    □ CIf (ci, ciTerm) ∗ Qsv w γs be qp (catchUpHS σ.hs ci ciTerm rt) d ∗ catchUpShare bw.w' a inj γs ∗
       WalFs.walLenLb bw.w' a.dir γs.inc (d.H.length + 1) ∗ WalFs.walSyncedLb a.dir γs.inc (d.H.length + 1) ⊢
     |={⊤}=> ∃ (σ' : StorContents) (Hs' : WalHist),
       ⌜(∃ (cs : ConfStateM) (al : Bool), (σ', Hs') = catchUpRes σ Hs ci ciTerm rt cs al) ∧

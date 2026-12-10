@@ -31570,6 +31570,14 @@ pass at fork `ffcd2bf`).
     `openWALFromSnapshot.wp_filesLentGcs` (R/WalRestartBoot.lean): `openWALFromSnapshot.wp_filesLentG` with the
     snapshot argument `snapCCcs sp m` (lent and returned) in place of `snapOptCC sp dq so`; its index and term read by
     the getters' code over `smPtsCCcs` directly. Raft's shared `csOptCC` is unchanged.
+  - (run 13, P12-1, coordinator-E #84 7602249422) `bootRestartG.lensA.hA`'s premise gains `□ CIf (ci, ciTerm) ∗`
+    (first conjunct), as `hB` already returns it: `catchUpKit` uses one `Qsv` for case (A)'s `Save` and case (B)'s
+    second `Save`, and `catchUpHS` loses `ciTerm`, so without the read's fact `hA` cannot refute the store's (B) arm
+    (`¬ catchUpInLogσ σ i t` vs `catchUpInLogσ σ i ciTerm`, consistent when the WAL's entry at `i` has another
+    term). A1 has it from `catchUpWithBackend.spec`'s post 3. Internal lens shape only. Evidence:
+    `/shared/tmp/ps2/s0/4b-round12.md` R12-1. (R12-2, same ack: `lensA_storeR` takes the original files'
+    `walCommitLe`/`walCommitMono`/`walIdxLe` of `o.Hs` as a pure hypothesis, discharged in A6 from the store's
+    closed arm, `walRepR` → `walClosedK`'s `walFilesFactsC`.)
 - **Evidence:** `/shared/tmp/ps2/s0/4b-steps56.md` §3; open points R6-1/R6-2/R6-3 in `/shared/tmp/ps2/s0/4b-round6.md`.
 - **Decision:** steps 5-6 design approved, coordinator-E #84 7599535008 (item 2); internal additions, ledgered as made.
 
