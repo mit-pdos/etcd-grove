@@ -7,7 +7,8 @@ unshot `γc` refutes `srvKBF`'s two `γc`-shot branches, leaving its pre-image b
 `MemberBackendF0I.lean`). (D10 R1, H7-D10e 2026-12-09) The witness of the generalized payload move `dataKBRen` (form B,
 `kbRenB`, `DataRestartOpen.lean`) at the member's payload `srvKB k`, from an image certificate of the renamed data
 (`srvKB_kbRenB`). (M5kb, 2026-12-10) `DataCl.KBord` at the member's payload `srvKBF k` with `idx := uint.nat ∘
-metaIdxOf` (`srvKBF_KBordCl`, from `srvKBF`'s ordered arms, `BackendKeep.lean`). Defs tier.
+metaIdxOf` (`srvKBF_KBordCl`, from `srvKBF`'s ordered arms, `BackendKeep.lean`). (H7-lend2 2026-12-09, ledger
+"`DataCl.hImgT`") `DataCl.hImgT` at `srvImageM` (`srvImageM_timelessW`). Defs tier.
 -/
 module
 
@@ -54,6 +55,15 @@ theorem srvKBF_KBordCl (k : SrvKN GF) (Dl Dc : Data) :
     srvKBF k Dl Dc ⊢ ⌜(fun D => uint.nat (metaIdxOf D)) Dl ≤ (fun D => uint.nat (metaIdxOf D)) Dc ∧
       (Robust.dbLive Dl → Robust.dbLive Dc)⌝ :=
   srvKBF_KBord k Dl Dc
+
+/-- (H7-lend2 2026-12-09, ledger "`DataCl.hImgT`") **`DataCl.hImgT` at the member's image certificate**: `srvImageM γ`
+is timeless, by unfolding to its pieces and the instances they already have: pure facts, `srvRLogLb`
+(`srvRLogLb_timeless`), `mvcc.api.mvccImage` (`mvccImage_timeless`) and `isCommittedLogLb` (raft's API). -/
+theorem srvImageM_timelessW [raftAsm : go_etcd_io.raft.v3.Assumptions] (γ : SrvRaft) :
+    ∀ (i : w64) (D : Data), Timeless (srvImageM (GF := GF) γ i D) := by
+  intro i D
+  unfold srvImageM srvImageOn dbImageOn srvCIPair
+  infer_instance
 
 open Classical in
 /-- (D10 R1) **`dataKBRen`'s form B at the member's payload** (`kbRenB (srvKB k) metaIdxOf Ds`): from the image

@@ -91,24 +91,32 @@ theorem compWalNone_of_freshA (a : WalA GF) (dir : GoString) :
 
 /-- (#92 H7-gnm, 2026-12-09) **`walRepCF` in `walBootF`'s form**: a blank WAL named durably (`walRepCF`'s clean arm
 at `walNamed`, or area D's files, which hold `walNamed`) is the minted arm (`walRestAt` with its `walNamed`); every other
-form is `walRepC`, with the backend at a phase `.none` admits when the WAL is blank. -/
+form is `walRepC`, with the backend at a phase `.none` admits when the WAL is blank. (#92 tornwin, 2026-12-10;
+ledger "#92 tornwin") At `.none`, also the unnamed WAL a crash in `wal.Discard`'s window leaves (`walNoneU`), which
+`walBootF` does not take: the boot over it is `I_comp_boot_fresh`'s (stage 2). -/
 theorem walRepCF_boot (C : CoupleCtx) (b : DbFresh) (a : WalA GF) (w : WalAbs) :
     walRepCF C b a w ⊢
-      (walRepC a w ∗ ⌜(∃ md, w = .made md [] 0) → phaseOk C .none b⌝) ∨
+      ((walRepC a w ∗ ⌜(∃ md, w = .made md [] 0) → phaseOk C .none b⌝) ∨
         (∃ i : Nat, (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; WalFs.walNamed a.dir i) ∗
-          Perennial.EtcdGrove.Robust.walRestAt a i w ∗ ⌜∃ md, w = .made md [] 0⌝) := by
+          Perennial.EtcdGrove.Robust.walRestAt a i w ∗ ⌜∃ md, w = .made md [] 0⌝)) ∨
+        (⌜w = .none⌝ ∗ Perennial.EtcdGrove.Robust.walNoneU a) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
   · simp only [walRepCF]
     iintro Hc
-    ileft
-    iframe Hc
-    ipureintro
-    rintro ⟨md, h⟩
-    cases h
+    icases Perennial.EtcdGrove.Robust.walNoneT_split a $$ Hc with (Hc | Hc)
+    · ileft
+      ileft
+      iframe Hc
+      ipureintro
+      rintro ⟨md, h⟩
+      cases h
+    · iright
+      iframe Hc
   · simp only [walRepCF]
     iintro ⟨%hm, (⟨%i, %d, Hd, #Hcl, %hd, (#Hn | %hp)⟩ | ⟨%i, %σ, %id, %cid, Hk, %hmd⟩)⟩
-    · iright
+    · ileft
+      iright
       iexists i
       iframe Hn
       isplitl [Hd]
@@ -121,6 +129,7 @@ theorem walRepCF_boot (C : CoupleCtx) (b : DbFresh) (a : WalA GF) (w : WalAbs) :
         ipureintro; exact hd
       ipureintro; subst hm; exact ⟨md, rfl⟩
     · ileft
+      ileft
       isplitl [Hd]
       · simp only [walRepC]
         isplitr
@@ -130,7 +139,8 @@ theorem walRepCF_boot (C : CoupleCtx) (b : DbFresh) (a : WalA GF) (w : WalAbs) :
         iframe Hd Hcl
         ipureintro; exact hd
       ipureintro; intro _; exact hp
-    · iright
+    · ileft
+      iright
       iexists i
       ihave #Hn : iprop(WalFs.walNamed a.dir i) $$ [Hk]
       · unfold walFilesK
@@ -149,6 +159,7 @@ theorem walRepCF_boot (C : CoupleCtx) (b : DbFresh) (a : WalA GF) (w : WalAbs) :
   · simp only [walRepCF]
     iintro Hc
     ileft
+    ileft
     iframe Hc
     ipureintro
     rintro ⟨md', h⟩
@@ -160,10 +171,16 @@ the generation's not-born mark `walUnbornG` and its no-pending mark `walNoPendG`
 code's WAL witness `walRWF … w none` (its half of the abstract state and of the handle's one-shot). The area's crash
 token goes into the store's fresh arm (P-C6 point 1). (W1 rev.) At the data store's window token name `γwt` (`g.γwt`,
 `dataBootF`'s). (#92 H7-gnm, 2026-12-09) From `compDiskF`'s `walRepCF` (`walRepCF_boot`): a blank WAL named durably
-mints the store's named mark (`walBootF`), the tie `hNoWal` reads; otherwise the backend is at a phase `.none` admits. -/
+mints the store's named mark (`walBootF`), the tie `hNoWal` reads; otherwise the backend is at a phase `.none` admits.
+(#92 tornwin stage 2, 2026-12-10) It takes `walRepCF_boot`'s three disjuncts: its third (`walNoneU`, the unnamed WAL a
+crash in `wal.Discard`'s window leaves) is `walRepC .none` (no WAL) or `walBootF`'s third input (`walUnnPE`, unpinned in
+the store's third unpinned disjunct), `walNoneU_split`. -/
 theorem compWalStore_first (C : CoupleCtx) (b : DbFresh) (a : WalA GF) (γwf γwt : GName) (E : CoPset) (w : WalAbs)
     (k : WalFresh) (hk : w.fresh? = some k) (hnp : ∀ md, k ≠ .pending md) :
-    walRepCF C b a w ∗ WalFs.walCrashTok (W := a.W) ∗ Perennial.EtcdGrove.Robust.walFresh γwf (1 : Qp).half k ⊢ |={E}=>
+    (((walRepC a w ∗ ⌜(∃ md, w = .made md [] 0) → phaseOk C .none b⌝) ∨
+        (∃ i : Nat, (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; WalFs.walNamed a.dir i) ∗
+          Perennial.EtcdGrove.Robust.walRestAt a i w ∗ ⌜∃ md, w = .made md [] 0⌝)) ∨
+        (⌜w = .none⌝ ∗ Perennial.EtcdGrove.Robust.walNoneU a)) ∗ WalFs.walCrashTok (W := a.W) ∗ Perennial.EtcdGrove.Robust.walFresh γwf (1 : Qp).half k ⊢ |={E}=>
       ∃ (γbn γpn γtw γw γk γhw γnm : GName),
         walStore (L := hG.goose_localGS) walStoreN γw
           (fun w => iprop(walRepR a γk γhw γnm w ∗ compWalLife γwf γbn γpn γwt w)) (token (GF := GF) γtw) ∗
@@ -171,14 +188,21 @@ theorem compWalStore_first (C : CoupleCtx) (b : DbFresh) (a : WalA GF) (γwf γw
         (⌜(∃ md, w = .made md [] 0) → phaseOk C .none b⌝ ∨
           ∃ i : Nat, Perennial.EtcdGrove.Robust.walNamedMark γnm i) := by
   iintro ⟨Hc, Htk, Hf⟩
-  ihave Hc := walRepCF_boot C b a w $$ Hc
   imod walUnbornG_alloc (GF := GF) with ⟨%γbn, Hbn⟩
   imod walNoPendG_alloc (GF := GF) with ⟨%γpn, Hpn⟩
   imod token_alloc (GF := GF) with ⟨%γtw, Htw⟩
   imod walBootF a (compWalLife γwf γbn γpn γwt) (token (GF := GF) γtw) E w k hk
     ((∃ md, w = .made md [] 0) → phaseOk C .none b) $$ [Hc Htk Hf Hbn Hpn]
     with ⟨%γw, %γk, %γhw, %γnm, Hs, Hrw, Htie⟩
-  · iframe Hc Htk
+  · iframe Htk
+    isplitl [Hc]
+    · icases Hc with ((Hc | Hc) | ⟨%hw0, Hc⟩)
+      · ileft; iexact Hc
+      · iright; ileft; iexact Hc
+      · subst hw0
+        icases Perennial.EtcdGrove.Robust.walNoneU_split a $$ Hc with (Hc | ⟨%i, Hc⟩)
+        · ileft; iframe Hc; ipureintro; rintro ⟨md, h⟩; cases h
+        · iright; iright; iframe Hc; ipureintro; rintro ⟨md, h⟩; cases h
     unfold compWalLife
     ileft
     unfold compWalLifeU
@@ -516,7 +540,7 @@ theorem I_comp_first_X (c : ClusterNames) (d : Deployment) (boot : List LogEntry
   -- the lifecycles
   imod (compLife_alloc (atCtx ⟨fl, lctx, nh, gs, th, cr⟩) P.cl a.R a.r (memberDataDir m.name) γd)
     with ⟨%N, %hN, Hw1, Hw2, Hdf, Hdc⟩
-  obtain ⟨hNR, -, hNdd, -⟩ := hN
+  obtain ⟨hNR, hNrw, hNdd, hNγd⟩ := hN
   ihave Hdi := compDataIdle_fresh (atCtx ⟨fl, lctx, nh, gs, th, cr⟩) N.c P.cl jd hn (by rw [hNR, hNdd]; exact hdR) hs
     he $$ Hnm
   imodintro
@@ -531,17 +555,22 @@ theorem I_comp_first_X (c : ClusterNames) (d : Deployment) (boot : List LogEntry
         iexists N, a, WalAbs.none, DataAbs.empty, WalFresh.none, DbFresh.absent
         isplitr
         · ipureintro
-          refine And.intro ?_ (And.intro ?_ (And.intro ?_ (And.intro ?_ (And.intro ?_ (And.intro ?_
-            (And.intro ?_ ?_))))))
+          refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
           · rw [hNdd, hdd]
           · exact hWA _ a hrR (by rw [hdd]; exact hdir)
           · exact hNR
           · exact compGeo_intro N.c a (by rw [hNdd]; exact hrne) hrR hin (by rw [hNdd]; exact hca)
               (by rw [hNdd]; exact dirFits_memberDataDir m.name hnl) ⟨by rw [hNdd]; exact hdir, hrcl, hsio⟩
+          · -- (#92 item 4, gap 1) the snapshot map's name
+            rw [hNγd]; exact hγd
+          · -- (gap 5) the data directory is not its WAL root (the area's)
+            rw [hNrw, hNdd]; exact hrne
           · rfl
           · rfl
           · intro md h; cases h
           · simp [phaseOk]
+          · -- (gap 2) nothing at rest, the stage absent
+            exact ⟨rfl, rfl⟩
         ihave Hrc := walRepCF_none P.cl.C DbFresh.absent a $$ Hrc
         iframe Hrc Hai Hw1 Hw2 Hdi Hdc Hdf
         isplitl [Hp Hkf Hw Hst Hcok Hrev Ht]
@@ -582,7 +611,11 @@ theorem compCodeRows_first (C : MemberCl) (id : w64) (Hcok : memberClOk C) (γmv
       ∃ (ρ : ReqNames) (E₀ : apply.AEnv etcdDistGF),
         ⌜memberNmOk C.γk ρ ∧ ρ.rd.raft = ⟨{ C.γ with reg := γm }, [], W64 0⟩ ∧ ρ.rd.kv.au = false⌝ ∗
         srvRaftLogInv ρ.rd.raft ∗ srvReqIds ρ E₀ id ∗ MemberDir.kvMember ρ E₀ ∗
-        nodeBoot C.γ.cl srvClusterN C.γ.vs C.ctxs id ∗ slotProtoF C id γm) := by
+        nodeBoot C.γ.cl srvClusterN C.γ.vs C.ctxs id ∗ slotProtoF C id γm ∗
+        -- (#92 item 4) the keep's ids row `compIdsK`'s not-born arm: the prefix's facts and the node's boot fact
+        ⌜idPfxOk (idPfxOf (W16 (uint.Z id)))⌝ ∗ idPfxInv C.gen (idPfxOf (W16 (uint.Z id))) ∗
+        nodeBootG C.γ.cl srvClusterN C.ps C.ctxs id C.bl) := by
+  have Hcok0 := Hcok
   have ⟨hiss, hwn, hfs, hgen, hc0, hch, hlog, hvs, hklg, hpo, hns, hcau⟩ := Hcok
   letI hG : HeapGS HasLC.hasLC etcdDistGF := ⟨G, atCtx L⟩
   iintro #Hm #Hcf Hr Hp
@@ -601,6 +634,8 @@ theorem compCodeRows_first (C : MemberCl) (id : w64) (Hcok : memberClOk C) (γmv
   icases Hmb with ⟨%Hρb, %-, ⟨Hnb, Hrs, Hv⟩, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
     Hids, Hwtok, Hidx, Hcokm, Hrev, Hnk, Hlw, #Hkvinv, Hreg, %γd, %Hsloc, Hsdir⟩
   obtain ⟨hraft, hc0', hch', hlog', hpfx, -, hNx, -, hrau⟩ := Hρb
+  imod (idKeyFact_pfxOk _ _ _ _ _ _ _ _ (⊤ \ ↑memberRobustN) idClusterN_sub_robustMask)
+    $$ Hidc Hidk with %Hpok
   imodintro
   iexists ρ, env₀ γmv γs rev (srvApi.kvNx ρ.rd)
   isplitr
@@ -640,13 +675,21 @@ theorem compCodeRows_first (C : MemberCl) (id : w64) (Hcok : memberClOk C) (γmv
     iexact Hlw
   isplitl [Hnb]
   · iexact Hnb
-  iunfold slotProtoF
-  iframe Hrs Hv
-  isplitl [Hsdir]
-  · iexists γd
-    iframe Hsdir
-    ipureintro; exact Hsloc
-  iExactEq Hreg; rfl
+  isplitl [Hrs Hv Hsdir Hreg]
+  · iunfold slotProtoF
+    iframe Hrs Hv
+    isplitl [Hsdir]
+    · iexists γd
+      iframe Hsdir
+      ipureintro; exact Hsloc
+    iExactEq Hreg; rfl
+  isplitr
+  · ipureintro
+    rw [← hpfx]; exact Hpok
+  isplitr
+  · rw [show C.gen = ρ.ids.gen from (Hkc.2.trans Hcok0.2.2.2.1).symm, ← hpfx]
+    iexact Hpfxi
+  iexact Hnbg
 
 end first
 

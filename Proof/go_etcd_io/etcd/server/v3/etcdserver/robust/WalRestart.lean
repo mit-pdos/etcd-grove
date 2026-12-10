@@ -544,29 +544,132 @@ theorem walRestDN_rest (a : WalA GF) (i : Nat) (w : WalAbs) : walRestDN a i w �
     iframe Hk; ipureintro; exact h
   · simp only [walRestDN]; iintro H; iexfalso; iexact H
 
+/-- (#92 tornwin stage 2, 2026-12-10; ledger "#92 tornwin stage 2") **The unnamed WAL at the incarnation `i`**, with
+nothing saved, not known clean: what a crash in `wal.Discard`'s window (`unsaved.go:114-117`) leaves at the WAL's path
+(`walNoneU`'s WAL, at a fixed incarnation). (#92 tornwin-md, 2026-12-10; ledger "#92 tornwin-md") Of the metadata
+`walMetaEnc id cid` (pinned, for data2-torn's lent forms at fixed ids). -/
+def walUnnAt (a : WalA GF) (i : Nat) (id cid : w64) : IProp GF :=
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iprop(∃ d : WalDur, WalFs.walDiskAtI a.dir i d ∗
+    ⌜walNoSaveD d ∧ d.named = false ∧ d.metadata = walMetaEnc id cid⌝)
+
+instance walUnnAt_timeless (a : WalA GF) (i : Nat) (id cid : w64) : Timeless (walUnnAt a i id cid) := by
+  letI := a.ext; letI := a.semOk; letI := a.has
+  unfold walUnnAt; infer_instance
+
+/-- (#92 tornwin stage 2; tornwin-md) **The unnamed WAL at the state `.none`**, of the metadata `walMetaEnc id cid`
+(`walUnnAt`). At the `(2, 0)` probe the ids are the ones the store's key records in its op slot (`walUnnPT`): **at
+`(2, 0)` the op slot records the ids; elsewhere it is the operation** (coordinator-E #92 7590385723). -/
+def walUnnP (a : WalA GF) (i : Nat) (id cid : w64) (w : WalAbs) : IProp GF :=
+  iprop(⌜w = .none⌝ ∗ walUnnAt a i id cid)
+
+instance walUnnP_timeless (a : WalA GF) (i : Nat) (id cid : w64) (w : WalAbs) :
+    Timeless (walUnnP a i id cid w) := by
+  unfold walUnnP; infer_instance
+
+/-- (#92 tornwin-md) **The unnamed WAL at `.none`, of some ids** (the unpinned arm's third disjunct, the pins at
+`ic.1 = 2`, the crash rows: where no key records the ids). -/
+def walUnnPE (a : WalA GF) (i : Nat) (w : WalAbs) : IProp GF :=
+  iprop(∃ id cid : w64, walUnnP a i id cid w)
+
+instance walUnnPE_timeless (a : WalA GF) (i : Nat) (w : WalAbs) : Timeless (walUnnPE a i w) := by
+  unfold walUnnPE; infer_instance
+
+/-- (#92 tornwin-md, 2026-12-10; ledger "#92 tornwin-md", coordinator-E #92 7590385723) **The `(2, 0)` probe's content**:
+the unnamed WAL at `.none` of the ids the probe's op `t` records, `t = .drop ⟨id, cid, 0⟩` (at `(2, 0)` the op slot
+records the ids; elsewhere it is the operation). Code's probe witness (`walRWP`) holds a quarter of the key, so the ids
+agree at every reopening. -/
+def walUnnPT (a : WalA GF) (i : Nat) (t : WalOp) (w : WalAbs) : IProp GF :=
+  iprop(∃ id cid : w64, ⌜t = .drop ⟨id, cid, W64 0⟩⌝ ∗ walUnnP a i id cid w)
+
+instance walUnnPT_timeless (a : WalA GF) (i : Nat) (t : WalOp) (w : WalAbs) : Timeless (walUnnPT a i t w) := by
+  unfold walUnnPT; infer_instance
+
+theorem walUnnPT_E (a : WalA GF) (i : Nat) (t : WalOp) (w : WalAbs) : walUnnPT a i t w ⊢ walUnnPE a i w := by
+  unfold walUnnPT walUnnPE
+  iintro ⟨%id, %cid, -, H⟩
+  iexists id, cid; iexact H
+
+/-- (#92 tornwin-md) **The unnamed WAL's ids**: a WAL with nothing saved is of a server's metadata (`walNoSaveD`), so
+the unnamed WAL of some view `d` is `walUnnAt` at its ids. -/
+theorem walUnnAt_of (a : WalA GF) (i : Nat) (d : WalDur) (hd : walNoSaveD d) (hn : d.named = false) :
+    (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; WalFs.walDiskAtI a.dir i d) ⊢
+      ∃ id cid : w64, walUnnAt a i id cid := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  obtain ⟨id, cid, hm⟩ := hd.2.2.1
+  iintro Hd
+  iexists id, cid
+  unfold walUnnAt
+  iexists d
+  iframe Hd
+  ipureintro; exact ⟨hd, hn, hm⟩
+
+/-- (#92 tornwin stage 2) **The unnamed WAL is a `walNoneU`** (for the crash's row, `walFreshK_row`). -/
+theorem walUnnP_U (a : WalA GF) (i : Nat) (w : WalAbs) : walUnnPE a i w ⊢ walNoneU a := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  unfold walUnnPE walUnnP walUnnAt walNoneU
+  iintro ⟨%id, %cid, -, %d, Hd, %hd⟩
+  iexists i, some d
+  isplitl [Hd]
+  · iunfold WalFs.walDiskAtI at Hd; iexact Hd
+  ipureintro; intro d' h; cases h; exact ⟨hd.1, hd.2.1⟩
+
+/-- (#92 tornwin stage 2) **`walNoneU` is `walRepC .none` or the unnamed WAL** (`walUnnPE`): no WAL, or an unnamed one
+with nothing saved. The boot's split of `walRepCF_boot`'s third case (`compWalStore_first`). -/
+theorem walNoneU_split (a : WalA GF) : walNoneU a ⊢ walRepC a .none ∨ ∃ i, walUnnPE a i .none := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  unfold walNoneU
+  iintro ⟨%i, %o, Hd, %ho⟩
+  cases o with
+  | none =>
+    ileft; simp only [walRepC]
+    iexists i, none
+    iframe Hd
+    isplitr
+    · ipureintro; intro d hd; cases hd
+    ileft; ipureintro; rfl
+  | some d =>
+    iright; iexists i
+    obtain ⟨hd, hn⟩ := ho d rfl
+    ihave Hd : WalFs.walDiskAtI a.dir i d $$ [Hd]
+    · iunfold WalFs.walDiskAtI; iexact Hd
+    icases walUnnAt_of a i d hd hn $$ Hd with ⟨%id, %cid, Hu⟩
+    unfold walUnnPE walUnnP
+    iexists id, cid
+    iframe Hu
+    ipureintro; rfl
+
 /-- **The probed phase's content** (ledger "the fresh arm's probed phase", 2026-12-09): `b = true`, the WAL at rest at
 the incarnation `i` with area D's view raised to named (`walRestAtN`), or, at `ic.1 = 1` (after `Exist`'s update on a view
 it cannot answer `false` on, not area D, or the probe of a minted store's clean WAL), named and clean (`walRestNC`), or,
 at `ic.2 = 2` (#92 H7-gnm: the probe of a minted store's area-D WAL), area D's files alone (`walRestDN`); `b = false`,
 **torn**: the area D files (`walRepC`'s `[]` arm 2) at `(i, ic)` and the
-abstract state `made (walMetaEnc ic) [] 0` (WT-1, `nonissues/etcd-wal-torn-type-byte-unbootable.md`). -/
-def walProbeC (a : WalA GF) (i : Nat) (b : Bool) (ic : w64 × w64) (w : WalAbs) : IProp GF :=
+abstract state `made (walMetaEnc ic) [] 0` (WT-1, `nonissues/etcd-wal-torn-type-byte-unbootable.md`).
+(#92 tornwin stage 2, 2026-12-10) At `b = true` and `ic.1 = 2` (the probe at `(2, 0)`): the unnamed WAL with nothing
+saved, not known clean, at `w = .none` (`walUnnPT`), that a crash in `wal.Discard`'s window leaves; not the WAL at rest
+(`walProbeC_restU`), so the restart-side lemmas over `walRestAt` do not see it. (#92 tornwin-md) The probe's op `t` (the
+key's) records that WAL's ids there; elsewhere `t` is not read. -/
+def walProbeC (a : WalA GF) (i : Nat) (b : Bool) (ic : w64 × w64) (t : WalOp) (w : WalAbs) : IProp GF :=
   match b with
-  | true => if ic.1 = W64 1 then walRestNC a i w else if ic.2 = W64 2 then walRestDN a i w else walRestAtN a i w
+  | true => if ic.1 = W64 1 then walRestNC a i w else if ic.1 = W64 2 then walUnnPT a i t w
+      else if ic.2 = W64 2 then walRestDN a i w else walRestAtN a i w
   | false => iprop(⌜w = .made (walMetaEnc ic.1 ic.2) [] 0⌝ ∗ ∃ σ : StorContents, walFilesK a ic.1 ic.2 i σ [] false)
 
-instance walProbeC_timeless (a : WalA GF) (i : Nat) (b : Bool) (ic : w64 × w64) (w : WalAbs) :
-    Timeless (walProbeC a i b ic w) := by
+instance walProbeC_timeless (a : WalA GF) (i : Nat) (b : Bool) (ic : w64 × w64) (t : WalOp) (w : WalAbs) :
+    Timeless (walProbeC a i b ic t w) := by
   letI := a.ext; letI := a.semOk; letI := a.has
   cases b
   · simp only [walProbeC]; infer_instance
   · simp only [walProbeC]; split
     · infer_instance
-    · split <;> infer_instance
+    · split
+      · infer_instance
+      · split <;> infer_instance
 
-/-- **The probed content is the WAL at rest at `i`** (`walRestAt`). -/
-theorem walProbeC_rest (a : WalA GF) (i : Nat) (b : Bool) (ic : w64 × w64) (w : WalAbs) :
-    walProbeC a i b ic w ⊢ walRestAt a i w := by
+/-- **The probed content is the WAL at rest at `i`** (`walRestAt`), off the `(2, 0)` probe (`walProbeC_restU`). -/
+theorem walProbeC_rest (a : WalA GF) (i : Nat) (b : Bool) (ic : w64 × w64) (t : WalOp) (w : WalAbs)
+    (h2 : b = true → ic.1 ≠ W64 2) :
+    walProbeC a i b ic t w ⊢ walRestAt a i w := by
   cases b
   · simp only [walProbeC]
     iintro ⟨%hw, %σ, Hk⟩
@@ -575,11 +678,25 @@ theorem walProbeC_rest (a : WalA GF) (i : Nat) (b : Bool) (ic : w64 × w64) (w :
     isplitr; · ipureintro; simp
     iright; iexists σ, ic.1, ic.2; iframe Hk; ipureintro; rfl
   · simp only [walProbeC]
+    rw [if_neg (h2 rfl)]
     split
     · exact (walRestNC_rest a i w).trans (walRestAtN_rest a i w)
     · split
       · exact (walRestDN_rest a i w).trans (walRestAtN_rest a i w)
       · exact walRestAtN_rest a i w
+
+/-- (#92 tornwin stage 2) **The probed content is the WAL at rest at `i`, or the unnamed WAL at `.none`** (the probe
+at `ic.1 = 2`, `walUnnPT`). -/
+theorem walProbeC_restU (a : WalA GF) (i : Nat) (b : Bool) (ic : w64 × w64) (t : WalOp) (w : WalAbs) :
+    walProbeC a i b ic t w ⊢ walRestAt a i w ∨ walUnnPT a i t w := by
+  by_cases h : b = true ∧ ic.1 = W64 2
+  · obtain ⟨rfl, h2⟩ := h
+    simp only [walProbeC]
+    rw [if_neg (by rw [h2]; decide), if_pos h2]
+    iintro H; iright; iexact H
+  · iintro H
+    ileft
+    iapply walProbeC_rest a i b ic t w (fun hb h2 => h ⟨hb, h2⟩) $$ H
 
 /-- (Gap 4, ruling (b)) **The abstract states a checked pin admits, with the view `o`**: no WAL, or an unsaved one whose
 view is a WAL of its metadata (the unnamed WAL `Exist` answered `false` on). -/
@@ -590,15 +707,18 @@ def walCheckedW (w : WalAbs) (o : Option WalDur) : Prop :=
 and an unnamed WAL. The checked pin at this tag is `wal.Discard`'s window on area D's torn WAL (after `AU₁`'s rename),
 the one checked content that is not clean; no other step pins `(2, 1)` (`Exist`'s pins are at `ic.1 ∈ {0, 1}`,
 `walPinIc`); `ic.2 = 1` marks a pin made by `Discard` (the γnm fix (A), 2026-12-09: the WAL `Discard` renames may be
-durably named, so the store's checked arm need not hold `walNoNamedG` there). Its crash is `walNoneT`, not `walRepC` (`walFreshPin_win_crash`). -/
+durably named, so the store's checked arm need not hold `walNoNamedG` there). Its crash is `walNoneT`, not `walRepC` (`walFreshPin_win_crash`).
+(#92 tornwin stage 2, 2026-12-10) Any `ic.1 = 2`, at `.none` too: `Discard`'s window from the `.none` state (the unnamed
+WAL a crash in the window left, `(2, 1)`), and `Exist`'s pin on it (`(2, 0)`). -/
 def walWinTag (ic : w64 × w64) (w : WalAbs) (o : Option WalDur) : Prop :=
-  ic = (W64 2, W64 1) ∧ (∃ md, w = .made md [] 0) ∧ ∃ d, o = some d ∧ d.named = false
+  ic.1 = W64 2 ∧ (w = .none ∨ ∃ md, w = .made md [] 0) ∧ ∃ d, o = some d ∧ d.named = false
 
 /-- **The fresh arm's pinned content** (walarm, `wal.Create`'s store step, 2026-12-09) at the incarnation `i`:
 - `b = true`, **checked**, at `w = .none`, or (gap 4, ruling (b), ledger 2026-12-09) at `w = .made md [] 0` with the
   view the unnamed WAL of metadata `md`: the directory's fragment at `i` holds no WAL or `Exist`'s `false` view
   (`wal.ExistFalseOk`), nothing saved, clean if any: `Create`'s rename may run; at `ic.1 = 1` there is a WAL (`o ≠ none`:
-  `Exist`'s update pins so when its view is a WAL, which `Exist` may still answer `true` on);
+  `Exist`'s update pins so when its view is a WAL, which `Exist` may still answer `true` on; #92 tornwin stage 2: at
+  every `ic.1 ≠ 0`, so that the window's tags `ic.1 = 2` hold a WAL);
 - `b = false`, **renamed**, at `w = .made (walMetaEnc ic.1 ic.2) [] 0`: `Create`'s rename committed, the fresh WAL
   `walDurFresh` at `i`, clean: `Create`'s end update may run.
 (H7-tornstore, 2026-12-09) At `b = true` the WAL may also be unnamed and not clean at the window's tag (`walWinTag`):
@@ -607,7 +727,7 @@ def walFreshPin (a : WalA GF) (i : Nat) (b : Bool) (ic : w64 × w64) (w : WalAbs
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   match b with
   | true => iprop(∃ o : Option WalDur, WalFs.walDirIsI a.dir i o ∗
-      ⌜walCheckedW w o ∧ wal.ExistFalseOk o ∧ (∀ d, o = some d → walNoSaveD d) ∧ (ic.1 = W64 1 → o ≠ none)⌝ ∗
+      ⌜walCheckedW w o ∧ wal.ExistFalseOk o ∧ (∀ d, o = some d → walNoSaveD d) ∧ (ic.1 ≠ W64 0 → o ≠ none)⌝ ∗
       (⌜o = none⌝ ∨ WalFs.walCleanI a.dir i ∨ ⌜walWinTag ic w o⌝))
   | false => iprop(⌜w = .made (walMetaEnc ic.1 ic.2) [] 0⌝ ∗
       WalFs.walDiskAtI a.dir i (walDurFresh (walMetaEnc ic.1 ic.2)) ∗ WalFs.walCleanI a.dir i)
@@ -654,10 +774,12 @@ theorem walNmC_pin1 (a : WalA GF) (γnm : GName) (i : Nat) (b : Bool) (ic : w64 
   ileft; ipureintro; exact h
 
 /-- **The fresh arm's unpinned content** (#92 H7-gnm): the WAL at rest with the mark unminted, or, minted at `walBootF`
-on a durably named blank WAL, the mark and the WAL at rest at its incarnation. -/
+on a durably named blank WAL, the mark and the WAL at rest at its incarnation; (#92 tornwin stage 2) or, unminted, at
+`.none`, the unnamed WAL a crash in `wal.Discard`'s window left (`walUnnP`). -/
 def walUnpinC (a : WalA GF) (γnm : GName) (w : WalAbs) : IProp GF :=
   iprop((walNoNamedG γnm ∗ walRepC a w) ∨
-    (∃ i : Nat, walMintedAt a γnm i ∗ walRestAt a i w ∗ ⌜∃ md, w = .made md [] 0⌝))
+    (∃ i : Nat, walMintedAt a γnm i ∗ walRestAt a i w ∗ ⌜∃ md, w = .made md [] 0⌝) ∨
+    (walNoNamedG γnm ∗ ∃ i : Nat, walUnnPE a i w))
 
 instance walFilesH_timeless' (a : WalA GF) : Timeless (walFilesH a) := by
   letI := a.ext; letI := a.semOk; letI := a.has
@@ -671,12 +793,14 @@ instance walUnpinC_timeless (a : WalA GF) (γnm : GName) (w : WalAbs) : Timeless
   unfold walUnpinC; infer_instance
 
 theorem walUnpinC_rest (a : WalA GF) (γnm : GName) (w : WalAbs) (k : WalFresh) (hk : w.fresh? = some k) :
-    walUnpinC a γnm w ⊢ walRepC a w := by
+    walUnpinC a γnm w ⊢ walRepC a w ∨ ∃ i : Nat, walUnnPE a i w := by
   unfold walUnpinC
-  iintro (⟨-, Hc⟩ | ⟨%i, -, Hc, -⟩)
-  · iexact Hc
-  · iapply (walRepC_restAt a w k hk).2
+  iintro (⟨-, Hc⟩ | ⟨%i, -, Hc, -⟩ | ⟨-, Hc⟩)
+  · ileft; iexact Hc
+  · ileft
+    iapply (walRepC_restAt a w k hk).2
     iexists i; iexact Hc
+  · iright; iexact Hc
 
 /-- **The WAL fresh and not opened** (walBootF, 2026-12-09): at a fresh phase (`w.fresh? = some k`: no WAL, a WAL with
 nothing saved, a pending birth), the store's half of the handle's one-shot unshot (`compSrvCrash.law`'s "not opened";
@@ -693,7 +817,7 @@ of two phases, matching code's witness `walRWF` (walarm, approved by H7 2026-12-
   the WAL at rest too (`walFreshPin_rest`), so a crash in either phase returns `walRepC a w` (`walFreshK_rest`);
 - **probed** (ledger "the fresh arm's probed phase", 2026-12-09; code's probe witness, `walExistF`'s first step to
   `wal.Discard`): three quarters of `γk` at `(i, [t], b, ic)`, the one-op history `[t]` a tag no `walRWF` names
-  (its pins are at `[]`), and `walProbeC a i b ic w`: at `b = true` the WAL at rest at the incarnation `i`
+  (its pins are at `[]`), and `walProbeC a i b ic t w`: at `b = true` the WAL at rest at the incarnation `i`
   (`walRestAt`), which code's `Exist`, `Unsaved` and `Discard` read at `i`; at `b = false` (**torn**, after `Unsaved`'s
   `false`/error, WT-1) the area D files at `(i, ic)`. `Create`'s rename (code's checked quarter at `[]`) and a restart
   witness are refuted. -/
@@ -704,7 +828,7 @@ def walFreshK (a : WalA GF) (γk γhw γnm : GName) (w : WalAbs) : IProp GF :=
        ghostVar γk (1 : Qp).half.half (i, ([] : WalHist), b, ic) ∗ walFreshPin a i b ic w ∗
        walNmC a γnm (i, ([] : WalHist), b, ic) w) ∨
      (∃ (i : Nat) (ic : w64 × w64) (b : Bool) (t : WalOp), ghostVar γk (1 : Qp).half (i, [t], b, ic) ∗
-       ghostVar γk (1 : Qp).half.half (i, [t], b, ic) ∗ walProbeC a i b ic w ∗ walNmC a γnm (i, [t], b, ic) w)))
+       ghostVar γk (1 : Qp).half.half (i, [t], b, ic) ∗ walProbeC a i b ic t w ∗ walNmC a γnm (i, [t], b, ic) w)))
 
 instance walFreshK_timeless (a : WalA GF) (γk γhw γnm : GName) (w : WalAbs) :
     Timeless (walFreshK a γk γhw γnm w) := by
@@ -762,7 +886,7 @@ theorem walFreshK_shot (a : WalA GF) (γk γhw γnm : GName) (w : WalAbs) (h : W
 /-- **The pinned content is the WAL at rest**: checked, `walRepC a .none`; renamed, `walRepC`'s closed disjunct at
 `made md [] 0` (`walDurFresh` has nothing saved). -/
 theorem walFreshPin_rest (a : WalA GF) (i : Nat) (b : Bool) (ic : w64 × w64) (w : WalAbs)
-    (h2 : b = true → ic ≠ (W64 2, W64 1)) :
+    (h2 : b = true → ic.1 ≠ W64 2) :
     walFreshPin (GF := GF) a i b ic w ⊢ walRepC a w := by
   letI := a.ext; letI := a.semOk; letI := a.has
   cases b
@@ -791,8 +915,7 @@ theorem walFreshPin_rest (a : WalA GF) (i : Nat) (b : Bool) (ic : w64 × w64) (w
       icases Hcl with (%hn | #Hcl | %ht)
       · ileft; ipureintro; exact hn
       · iright; iexact Hcl
-      · obtain ⟨-, ⟨md, hmd⟩, -⟩ := ht
-        cases hmd
+      · exact absurd ht.1 (h2 rfl)
     · unfold walRepC
       dsimp only
       isplitr
@@ -809,11 +932,12 @@ theorem walFreshPin_rest (a : WalA GF) (i : Nat) (b : Bool) (ic : w64 × w64) (w
       ipureintro; exact ⟨hns d rfl, hmd⟩
 
 /-- (H7-tornstore, 2026-12-09; ledger "#92 H7-tornstore") **The pinned content is the WAL at rest, or `Discard`'s window**
-(`walFreshPin_rest` without its premise): at the window's tag (`walWinTag`) the unnamed WAL with nothing saved at the
-pin's incarnation (`walUnnTornAt`), whose crash is `walNoneT` (`walUnnTornAt_crash`), not `walRepC`. -/
+(`walFreshPin_rest` without its premise): at the window's tags (`walWinTag`) the unnamed WAL with nothing saved at the
+pin's incarnation, at a `.made` state (`walUnnTornAt`) or (#92 tornwin stage 2) at `.none` (`walUnnP`), whose crash is
+`walNoneT` (`walUnnTornAt_crash`, `walNoneU_crash`), not `walRepC`. -/
 theorem walFreshPin_restW (a : WalA GF) (i : Nat) (b : Bool) (ic : w64 × w64) (w : WalAbs) :
     walFreshPin (GF := GF) a i b ic w ⊢
-      walRepC a w ∨ ∃ md : WalMeta, ⌜w = .made md [] 0⌝ ∗ walUnnTornAt a i md := by
+      walRepC a w ∨ (∃ md : WalMeta, ⌜w = .made md [] 0⌝ ∗ walUnnTornAt a i md) ∨ walUnnPE a i w := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   cases b
   · iintro H
@@ -823,18 +947,33 @@ theorem walFreshPin_restW (a : WalA GF) (i : Nat) (b : Bool) (ic : w64 × w64) (
     iintro ⟨%o, Hd, %ho, Hcl⟩
     obtain ⟨hw, -, hns, -⟩ := ho
     rcases hw with rfl | ⟨md, d, rfl, rfl, hmd⟩
-    · ileft
-      unfold walRepC
-      dsimp only
-      iexists i, o
-      iframe Hd
-      isplitr
-      · ipureintro; exact hns
-      icases Hcl with (%hn | #Hcl | %ht)
-      · ileft; ipureintro; exact hn
-      · iright; iexact Hcl
-      · obtain ⟨-, ⟨md, hmd⟩, -⟩ := ht
-        cases hmd
+    · icases Hcl with (%hn | #Hcl | %ht)
+      · ileft
+        unfold walRepC
+        dsimp only
+        iexists i, o
+        iframe Hd
+        isplitr
+        · ipureintro; exact hns
+        ileft; ipureintro; exact hn
+      · ileft
+        unfold walRepC
+        dsimp only
+        iexists i, o
+        iframe Hd
+        isplitr
+        · ipureintro; exact hns
+        iright; iexact Hcl
+      · iright; iright
+        obtain ⟨-, -, d', hd', hn⟩ := ht
+        subst hd'
+        ihave Hd : WalFs.walDiskAtI a.dir i d' $$ [Hd]
+        · iunfold WalFs.walDiskAtI; iexact Hd
+        icases walUnnAt_of a i d' (hns d' rfl) hn $$ Hd with ⟨%id, %cid, Hu⟩
+        unfold walUnnPE walUnnP
+        iexists id, cid
+        iframe Hu
+        ipureintro; rfl
     · icases Hcl with (%hn | #Hcl | %ht)
       · cases hn
       · ileft
@@ -848,7 +987,7 @@ theorem walFreshPin_restW (a : WalA GF) (i : Nat) (b : Bool) (ic : w64 × w64) (
         isplitl [Hd]
         · iunfold WalFs.walDiskAtI; iexact Hd
         ipureintro; exact ⟨hns d rfl, hmd⟩
-      · iright
+      · iright; ileft
         iexists md
         isplitr
         · ipureintro; rfl
@@ -862,11 +1001,13 @@ theorem walFreshPin_restW (a : WalA GF) (i : Nat) (b : Bool) (ic : w64 × w64) (
 
 /-- **The fresh arm's WAL at rest** (its crash is `walRepC`'s at rest): `walRepC a w` at a fresh phase, and the area's
 crash token (P-C6 point 1), in either phase; (H7-tornstore) or, at the checked pin's window tag, `Discard`'s window on a
-torn WAL (`walUnnTornAt`, crash `walUnnTornAt_crash`). -/
+torn WAL (`walUnnTornAt`, crash `walUnnTornAt_crash`); (#92 tornwin stage 2) or, at `.none`, the unnamed WAL a crash in
+the window left (`walUnnPE`: the unpinned arm's third disjunct, the probe and the pins at `ic.1 = 2`). -/
 theorem walFreshK_rest (a : WalA GF) (γk γhw γnm : GName) (w : WalAbs) :
     walFreshK (GF := GF) a γk γhw γnm w ⊢
       ∃ k : WalFresh, ⌜w.fresh? = some k⌝ ∗
-        (walRepC a w ∨ ∃ (i : Nat) (md : WalMeta), ⌜w = .made md [] 0⌝ ∗ walUnnTornAt a i md) ∗
+        (walRepC a w ∨ (∃ (i : Nat) (md : WalMeta), ⌜w = .made md [] 0⌝ ∗ walUnnTornAt a i md) ∨
+          ∃ i : Nat, walUnnPE a i w) ∗
         WalFs.walCrashTok (W := a.W) := by
   unfold walFreshK
   iintro ⟨%k, %hk, -, Ht, (⟨Hc, -, -⟩ | ⟨%i, %b, %ic, -, -, Hc, -⟩ | ⟨%i, %ic, %b, %t, -, -, Hc, -⟩)⟩
@@ -874,21 +1015,26 @@ theorem walFreshK_rest (a : WalA GF) (γk γhw γnm : GName) (w : WalAbs) :
     iframe Ht
     isplitr
     · ipureintro; exact hk
-    ileft; iapply walUnpinC_rest a γnm w k hk $$ Hc
-  · iexists k
-    iframe Ht
-    isplitr
-    · ipureintro; exact hk
-    icases walFreshPin_restW a i b ic w $$ Hc with (Hc | ⟨%md, Hc⟩)
+    icases walUnpinC_rest a γnm w k hk $$ Hc with (Hc | Hc)
     · ileft; iexact Hc
-    · iright; iexists i, md; iexact Hc
+    · iright; iright; iexact Hc
   · iexists k
     iframe Ht
     isplitr
     · ipureintro; exact hk
-    ileft
-    iapply (walRepC_restAt a w k hk).2
-    iexists i; iapply walProbeC_rest a i b ic w $$ Hc
+    icases walFreshPin_restW a i b ic w $$ Hc with (Hc | ⟨%md, Hc⟩ | Hc)
+    · ileft; iexact Hc
+    · iright; ileft; iexists i, md; iexact Hc
+    · iright; iright; iexists i; iexact Hc
+  · iexists k
+    iframe Ht
+    isplitr
+    · ipureintro; exact hk
+    icases walProbeC_restU a i b ic t w $$ Hc with (Hc | Hc)
+    · ileft
+      iapply (walRepC_restAt a w k hk).2
+      iexists i; iexact Hc
+    · iright; iright; iexists i; iapply walUnnPT_E; iexact Hc
 
 /-- **The restart's phase**: the abstract state and the pins (any two phases are ordered: the lens's own updates
 say what moves). -/
@@ -970,19 +1116,25 @@ arm and the tie: the first disjunct's fact `P`, or, on a durably named blank WAL
 theorem walUnpinC_mint (a : WalA GF) (γnm : GName) (w : WalAbs) (P : Prop) (E : CoPset) :
     ((walRepC a w ∗ ⌜P⌝) ∨
       (∃ i : Nat, (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; WalFs.walNamed a.dir i) ∗
-        walRestAt a i w ∗ ⌜∃ md, w = .made md [] 0⌝)) ∗ walNoNamedG γnm ⊢
+        walRestAt a i w ∗ ⌜∃ md, w = .made md [] 0⌝) ∨
+      ((∃ i : Nat, walUnnPE a i w) ∗ ⌜P⌝)) ∗ walNoNamedG γnm ⊢
       |={E}=> walUnpinC a γnm w ∗ (⌜P⌝ ∨ ∃ i : Nat, walNamedMark γnm i) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro ⟨Hc, Hnn⟩
-  icases Hc with (⟨Hc, %hP⟩ | ⟨%i, #Hn, Hc, %hm⟩)
+  icases Hc with (⟨Hc, %hP⟩ | ⟨%i, #Hn, Hc, %hm⟩ | ⟨Hc, %hP⟩)
   · imodintro
     isplitl [Hc Hnn]
     · unfold walUnpinC; ileft; iframe Hnn Hc
     · ileft; ipureintro; exact hP
+  rotate_right
+  · imodintro
+    isplitl [Hc Hnn]
+    · unfold walUnpinC; iright; iright; iframe Hnn Hc
+    · ileft; ipureintro; exact hP
   · imod walNoNamedG_mint γnm i $$ Hnn with #Hm
     imodintro
     isplitl [Hc]
-    · unfold walUnpinC; iright; iexists i
+    · unfold walUnpinC; iright; ileft; iexists i
       isplitr
       · unfold walMintedAt; iframe Hm Hn
       iframe Hc; ipureintro; exact hm
@@ -994,12 +1146,14 @@ half of the abstract state, and code's half of the handle's one-shot (which `wal
 witness `walRWF … w none`, the unpinned phase. (P-C6 point 1) The area's crash token goes into the fresh arm.
 (#92 H7-gnm, 2026-12-09, fix (A)) It allocates the store's named mark `γnm` and, on a durably named blank WAL (the
 input's second disjunct: `walRepCF`'s named arm or area D's files), mints it; the output's tie is the first disjunct's
-fact `P` or the mark. -/
+fact `P` or the mark. (#92 tornwin stage 2) The input's third disjunct, the unnamed WAL at `.none` a crash in
+`wal.Discard`'s window left (`walUnnP`), goes to the unpinned arm's third disjunct, unminted. -/
 theorem walBootF (a : WalA GF) (Q : WalAbs → IProp GF) (tok : IProp GF) (E : CoPset) (w : WalAbs) (k : WalFresh)
     (hk : w.fresh? = some k) (P : Prop) :
     ((walRepC a w ∗ ⌜P⌝) ∨
       (∃ i : Nat, (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; WalFs.walNamed a.dir i) ∗
-        walRestAt a i w ∗ ⌜∃ md, w = .made md [] 0⌝)) ∗
+        walRestAt a i w ∗ ⌜∃ md, w = .made md [] 0⌝) ∨
+      ((∃ i : Nat, walUnnPE a i w) ∗ ⌜P⌝)) ∗
       WalFs.walCrashTok (W := a.W) ∗ Q w ⊢ |={E}=> ∃ (γw γk γhw γnm : GName),
       walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm w ∗ Q w)) tok ∗
       walRWF γw γk γhw w none ∗ (⌜P⌝ ∨ ∃ i : Nat, walNamedMark γnm i) := by

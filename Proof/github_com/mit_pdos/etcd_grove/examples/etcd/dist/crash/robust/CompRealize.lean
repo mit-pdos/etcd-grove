@@ -58,7 +58,7 @@ open Iris Iris.BI Net go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
 open Perennial.EtcdGrove.Robust (walRepR MemberDur DiskImage WalAbs DataAbs WalFresh DbFresh CoupleCtx phaseOk absOf
   WalMeta
   DataN DataCl DataG walRepC walRep walStore walStoreN walSaved dataFresh dataBorn dataBornCertsAt
-  dataIdle dataCarry isDataStore)
+  dataIdle dataCarry isDataStore freshTie)
 
 /-! ## The components' names and the member's parameters -/
 
@@ -423,9 +423,13 @@ only after `Create` returns, bootstrap.go:102/:308-319). The files' form (`walFi
 phases: `walRepC` unchanged. The files' arm mirrors `walRepC`'s (the Discard helper's `walFilesK` form).
 (Gap 4, ruling (b), ledger 2026-12-09) With the WAL unnamed at `k = .unsaved`, `phaseOk` gives nothing, so the "backend
 blank or meta-only" fact comes only from arm 1's `walNamed ∨ phaseOk C .none b` (gap 5's ruling (b)), and `hNoWal`
-reads it from there. Arm 1 must not be simplified away. -/
+reads it from there. Arm 1 must not be simplified away.
+(#92 tornwin, 2026-12-10, coordinator-E #92 7581036089; ledger "#92 tornwin") At `.none`, `walNoneT`: `walRepC .none`
+or an unnamed WAL with nothing saved, not known clean (`walNoneU`), what a crash in `wal.Discard`'s window on a torn WAL
+leaves (`unsaved.go:114-117` at etcd `ffcd2bf`: the rename visible after a kill, which a later power loss may revert,
+`AbsDisk/Impl.lean`'s `walCrash`). -/
 def walRepCF (C : CoupleCtx) (b : DbFresh) (a : WalA GF) : WalAbs → IProp GF
-  | .none => walRepC a .none
+  | .none => Perennial.EtcdGrove.Robust.walNoneT a
   | .made md [] m => letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
       iprop(⌜m = 0⌝ ∗ ((∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI a.dir i d ∗ WalFs.walCleanI a.dir i ∗
           ⌜walNoSaveD d ∧ d.metadata = md⌝ ∗ (WalFs.walNamed a.dir i ∨ ⌜phaseOk C .none b⌝)) ∨
@@ -447,25 +451,10 @@ theorem walRepCF_torn_crash (C : CoupleCtx) (b' : DbFresh) (a : WalA GF) (W' : W
   iright
   iexact H
 
-/-- `walRepCF` forgets to `walRepC`. -/
-theorem walRepCF_C (C : CoupleCtx) (b : DbFresh) (a : WalA GF) (w : WalAbs) :
-    walRepCF C b a w ⊢ walRepC a w := by
-  letI := a.ext; letI := a.semOk; letI := a.has
-  rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
-  · exact .rfl
-  · simp only [walRepCF, walRepC]
-    iintro ⟨%hm, (⟨%i, %d, Hd, #Hcl, %hf, -⟩ | H2)⟩
-    · isplitr
-      · ipureintro; exact hm
-      ileft; iexists i, d; iframe Hd Hcl; ipureintro; exact hf
-    · isplitr
-      · ipureintro; exact hm
-      iright; iexact H2
-  · exact .rfl
-
-/-- At a WAL that is not an unsaved one, `walRepCF` is `walRepC`; at `.none`, definitionally. -/
+/-- `walRepC .none` is a `walRepCF … .none` (`walNoneT`'s first two disjuncts). -/
 theorem walRepCF_none (C : CoupleCtx) (b : DbFresh) (a : WalA GF) :
-    walRepC a .none ⊢ walRepCF C b a .none := .rfl
+    walRepC a .none ⊢ walRepCF C b a .none :=
+  Perennial.EtcdGrove.Robust.walRepC_noneT a
 
 /-- **(P) The pending mark refutes a not-born phase before the first `Save`'s write** (`walPendG`'s exclusivity at
 `compWalLifeU`): the phase is `.pending`. -/
@@ -563,8 +552,11 @@ def compDiskF (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
     (L : GooseLocalGS GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   iprop(∃ (N : CompN) (a : WalA GF) (w : WalAbs) (d : DataAbs) (k : WalFresh) (b : DbFresh),
-    ⌜N.c.dd = cfg.DataDir' ∧ P.walA L a ∧ N.c.R = a.R ∧ compGeo N.c a ∧ absOf RaftState.init w d = .fresh ∧ w.fresh? = some k ∧
-      (∀ md, k ≠ .pending md) ∧ phaseOk P.cl.C k b⌝ ∗
+    -- (#92 item 4, gaps 1 and 2, proving-2's ruling 7575762587; ledger 2026-12-10) the snapshot map's name, and the
+    -- member's stage tied to the data at rest; (gap 5) the data directory is not its WAL root (`dataDirs`' conjunct)
+    ⌜N.c.dd = cfg.DataDir' ∧ P.walA L a ∧ N.c.R = a.R ∧ compGeo N.c a ∧ C.γ.snapLoc id = some N.c.γd ∧ N.c.dd ≠ N.c.rw ∧
+      absOf RaftState.init w d = .fresh ∧ w.fresh? = some k ∧
+      (∀ md, k ≠ .pending md) ∧ phaseOk P.cl.C k b ∧ freshTie P.cl.C d b⌝ ∗
     walRepCF P.cl.C b a w ∗ Perennial.EtcdGrove.Robust.walAreaInv a ∗
       Perennial.EtcdGrove.Robust.walFresh N.γwf (1 : Qp).half k ∗
       Perennial.EtcdGrove.Robust.walFresh N.γwf (1 : Qp).half k ∗
@@ -588,6 +580,19 @@ def compDiskI (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
     dataIdle L N.c P.cl true d ∗ dataCarry L N.c P.cl true d ∗
     walSaved N.γwf md ∗ dataBorn N.c.γf ∗
     compRestI C id γm ws.σ ws.D ws.S)
+
+/-- (#92 H7-lend2 2026-12-09, ledger "bootRestartS.kept/.recover tie the data store") **An image's disk ties its data
+store to the member**: the premise `dc.dd = cfg.DataDir' ∧ γ.snapLoc id = some dc.γd` of `bootRestartS.kept` and
+`bootRestartS.recover` (BootRestartComp.lean), at the disk's store `dc := N.c` and the member's raft names `γ := C.γ`.
+(A witness: `bootRestartS` has no users yet.) -/
+theorem compRestartTie (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64) (P : CompP GF)
+    (γm : GName) (L : GooseLocalGS GF) (ws : DiskImage) :
+    compDiskI C cfg id P γm L ws ⊢ ∃ N : CompN, ⌜N.c.dd = cfg.DataDir' ∧ C.γ.snapLoc id = some N.c.γd⌝ := by
+  unfold compDiskI
+  iintro ⟨%N, %a, %w, %d, %md, %h, -⟩
+  iexists N
+  ipureintro
+  exact ⟨h.1, h.2.2.2.2.2⟩
 
 /-- The disk, by the abstract state's case. -/
 def compDisk (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64) (P : CompP GF)

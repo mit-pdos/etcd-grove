@@ -151,7 +151,7 @@ crash (P4-1's gap 2). Over named hypotheses only:
 * `hNSF`, `hNSC`: `NewServer`'s gated law `NewServer.arm.law` at the slot, its `fresh` and `crashed` cases (hNS H1; until
   then `hNS`, every case; until M3 the crash-aware `NewServer` law `NewServer.crashAware_dist.law`, CS-8; discharged by the crash-aware
   canonical proof (A)) at the member's slot keeps;
-* `hServe`: the canonical dist `Serve` (`Serve_dist.specCanon`, the lessor name a binder: lessor option (3), at a
+* `hServe`: the canonical dist `Serve` at auth off, `.none`, no workload (`Serve_dist.specCanonOffNone`, `specCanon`'s instance; the lessor name a binder: lessor option (3), at a
   fresh `γl` from `lease.lessorSlot_alloc`);
 * `hCrashC` (P4-33): `bootstrap`'s crash contract at a restart, `bootstrap.specCrashContract` (until M-1 the interim law `bootstrapCrashContract.law`)
   (C-I2), which S5 proved (`bootstrap`'s proof over the restart branch).
@@ -200,7 +200,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
         (.gen ⟨inferInstance, inferInstance, inferInstance⟩ L γph γt kr
           (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc))
         (.crashed w))
-    (hServe : ∀ L : GooseLocalGS etcdDistGF, Serve_dist.specCanon (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
+    (hServe : ∀ L : GooseLocalGS etcdDistGF, Serve_dist.specCanonOffNone (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     (wp_MarshalBoot : ∀ L : GooseLocalGS etcdDistGF,
       proto.MarshalBootConfChange.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     -- (hNS H3, 2026-12-07) `bootstrap`'s first-start crash-mode contract at the dist shape, for the first start's
@@ -314,22 +314,20 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
       · rw [hγn]
         iapply (peerFactAt c.net c.γ d (memberIdD d i) m.peer Hdir)
         iexact Hpaf
-      -- the `Serve` step from `Serve_dist.specCanon` at `K = true` and every lessor name `γl` (P4-33: the
+      -- the `Serve` step from `Serve_dist.specCanonOffNone` (`specCanon`'s instance) at `K = true` and every lessor name `γl` (P4-33: the
       -- `NewServer` step chooses it: fresh at a first start, the recovered lessor's at a restart)
       have hServeC : ∀ γl : GName, True → server.MainLogger.serveStepC (GF := etcdDistGF) (hG := hG) true γl lg m
           (memberIdD d i) .none (c.view false) := by
         intro γl _ s ρ' E₀' γn' Hcg'
         wp_start_folded as ⟨#Hz, Hup, #Hpin, #Ha⟩
-        wp_apply ((hServe ⟨fl, lctx, nh, gs, th, cr⟩) s m.client ρ' E₀' lg γn' (memberIdD d i) (c.view false) none γl
-            true (fun h => False.elim (h.elim (fun h' => Bool.false_ne_true h') (fun h' => h' Hlm)))
-            (fun h => absurd h Bool.false_ne_true)) $$ [Hup] as %serr -
+        wp_apply ((hServe ⟨fl, lctx, nh, gs, th, cr⟩) s m.client ρ' E₀' lg γn' (memberIdD d i) (c.view false) γl
+            true rfl Hlm Henv.leasePeers) $$ [Hup] as %serr -
         · isplitr
           · iexact Hz
           isplitr
-          · ipureintro; exact ⟨inferInstance, Henv.underQuota, fun _ => Henv.repliesFit, HLv, Hcg', Or.inl rfl⟩
+          · ipureintro; exact ⟨inferInstance, Henv.underQuota, Henv.repliesFit, HLv, Hcg'⟩
           isplitl [Hup]
-          · simp only [ClusterNames.view, Bool.false_eq_true, ↓reduceIte]
-            rw [show c.γk.lm = .none from Hlm]
+          · rw [Hlm]
             iexact Hup
           isplitr
           · iapply kvWlIsM_none; iexact Hpin
