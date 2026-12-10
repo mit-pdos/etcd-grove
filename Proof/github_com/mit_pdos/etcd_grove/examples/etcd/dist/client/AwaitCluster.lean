@@ -65,7 +65,7 @@ theorem AwaitCluster.wp_proof
   (try wp_auto)
   wp_apply (wp_newClient eps epsL (Classical.choice hne) Htb Hpe) $$ [$Hlt] as %cl %cerr ⟨Hlt, Hc⟩
   · iframe #
-  icases Hc with (⟨%Hcerr, #Hnc, #Hnp, -⟩ | %Hcfail)
+  icases Hc with (⟨%Hcerr, #Hnc, -, #Hnp, -⟩ | %Hcfail)
   rotate_left
   · obtain ⟨Hcerr, -⟩ := Hcfail
     cases cerr with

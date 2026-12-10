@@ -57,7 +57,7 @@ def compWalAOf (dd : GoString) : GooseLocalGS etcdDistGF → WalA etcdDistGF →
   fun _ a => (a.r, a.jr) ∈ a.R ∧ a.dir = srvWalDirOf dd
 
 /-- `compWalA_first.law` at `compWalAOf` (its premises are the area's membership, word for word). -/
-theorem compWalA_first_holds (cl : DataCl etcdDistGF) (id : w64) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+theorem compWalA_first_holds (cl : DataClF etcdDistGF) (id : w64) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (rows : GooseLocalGS etcdDistGF → ImgRowsK etcdDistGF)
     (Bt : GooseLocalGS etcdDistGF → IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs →
       SrvRaft → w64 → Nat → (w64 → List GoString) → DirImage → IProp etcdDistGF)
@@ -71,7 +71,7 @@ theorem compWalA_first_holds (cl : DataCl etcdDistGF) (id : w64) (cfg : go_etcd_
 
 /-- `compWalA_crash.law` at `compWalAOf`: the crash's new WAL names change only the area's `W`; its roots, root and
 directory are kept. -/
-theorem compWalA_crash_holds (cl : DataCl etcdDistGF) (id : w64) (dd : GoString)
+theorem compWalA_crash_holds (cl : DataClF etcdDistGF) (id : w64) (dd : GoString)
     (rows : GooseLocalGS etcdDistGF → ImgRowsK etcdDistGF)
     (Bt : GooseLocalGS etcdDistGF → IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs →
       SrvRaft → w64 → Nat → (w64 → List GoString) → DirImage → IProp etcdDistGF)
@@ -90,7 +90,7 @@ theorem I_comp_lawsPK1 (Wc : WalA etcdDistGF → GName → GName → GName → P
     IProp etcdDistGF)
     (Dc : DataN → DataG → GName → DataAbs → IProp etcdDistGF)
     (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat)
-    (cl : DataCl etcdDistGF)
+    (cl : DataClF etcdDistGF)
     (rows : GooseLocalGS etcdDistGF → ImgRowsK etcdDistGF)
     (Bt : GooseLocalGS etcdDistGF → IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs →
       SrvRaft → w64 → Nat → (w64 → List GoString) → DirImage → IProp etcdDistGF)
@@ -137,6 +137,9 @@ theorem I_comp_lawsPK1 (Wc : WalA etcdDistGF → GName → GName → GName → P
     (hKP : compKBRowsPre.law (memberClD c d boot) (memberIdD d i)
       (compPK cl (compWalAOf (memberCfgD d i).DataDir') (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK
         SW SW'))
+    -- (S0 lazy tie, coordinator-E #84 7587415329) raft's boot law, crash form (owner d4 law3 lead: `raftBootFixC_law`)
+    (hBF : ∀ L0 : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L0⟩;
+      letI : CrashGS etcdDistGF := (atCtx L0).goose_crashGS; raftBootFixC.law (GF := etcdDistGF))
     -- (finding 9 (a), coordinator-E #84 7584437000) a not-born member's crash after `newRaftNode` (owner F12 lead, M5)
     (hCL : compCrashLent.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i)
       (compPK cl (compWalAOf (memberCfgD d i).DataDir') (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK
@@ -153,7 +156,7 @@ theorem I_comp_lawsPK1 (Wc : WalA etcdDistGF → GName → GName → GName → P
     (compWalA_first_holds cl (memberIdD d i) (memberCfgD d i) rows Bt BtF srvK SW SW')
     (fun L => bootMarshal_of_spec (hG := ⟨G, atCtx L⟩)
       (proto.wp_MarshalBootConfChange (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) _ _ _ hok.2.2.wire)
-    hPC mvcc.api.mvccApi_names_nonempty_law_holds hKP hCL
+    hPC mvcc.api.mvccApi_names_nonempty_law_holds hKP hBF hCL
 
 end compPK1
 

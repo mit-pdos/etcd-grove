@@ -43,7 +43,7 @@ attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNe
 structure CompPKArgs where
   Wc : WalA etcdDistGF → GName → GName → GName → Perennial.EtcdGrove.Robust.WalRPh → WalAbs → IProp etcdDistGF
   Dc : DataN → DataG → GName → DataAbs → IProp etcdDistGF
-  cl : DataCl etcdDistGF
+  cl : DataClF etcdDistGF
   rows : GooseLocalGS etcdDistGF → ImgRowsK etcdDistGF
   Bt : GooseLocalGS etcdDistGF → IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs →
     SrvRaft → w64 → Nat → (w64 → List GoString) → DirImage → IProp etcdDistGF
@@ -92,6 +92,10 @@ structure CompPKLaws (A : CompPKArgs) (c : ClusterNames) (d : Deployment) (boot 
   hPC : compPreCreate.law (A.P d i)
   /-- (T6 premise, coordinator-E #84 7583160309) the data rows before `newRaftNode` (owner M5). -/
   hKP : compKBRowsPre.law (memberClD c d boot) (memberIdD d i) (A.P d i)
+  /-- (S0 lazy tie, coordinator-E #84 7587415329) raft's boot law, crash form (owner d4 law3 lead: `raftBootFixC_law`,
+  `Proof/go_etcd_io/raft/v3/BootFixFacts.lean`). -/
+  hBF : ∀ L0 : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L0⟩;
+    letI : CrashGS etcdDistGF := (atCtx L0).goose_crashGS; raftBootFixC.law (GF := etcdDistGF)
   /-- (finding 9 (a), coordinator-E #84 7584437000) a not-born member's crash after `newRaftNode` (owner F12 lead,
   M5). -/
   hCL : compCrashLent.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i) (A.P d i)
@@ -104,7 +108,7 @@ theorem I_comp_lawsPK2 (A : CompPKArgs) (c : ClusterNames) (d : Deployment) (boo
     (hb : receiptBound etcdDistGF ≤ etcdSteps) :
     MemberDiskI.Laws (I_compD c d boot i (A.P d i)) c d boot i :=
   I_comp_lawsPK1 A.Wc A.Dc c d boot i A.cl A.rows A.Bt A.BtF A.srvK A.SW A.SW' hL.hW hL.hD hL.hM hL.hSC hL.hSCF
-    hL.hBt hL.hBtF hL.hSWA hL.hS hL.hKB hL.hSB hL.hPR hok Hd Hcls Henv Hfips hb hL.hPC hL.hKP hL.hCL
+    hL.hBt hL.hBtF hL.hSWA hL.hS hL.hKB hL.hSB hL.hPR hok Hd Hcls Henv Hfips hb hL.hPC hL.hKP hL.hBF hL.hCL
 
 end compA
 

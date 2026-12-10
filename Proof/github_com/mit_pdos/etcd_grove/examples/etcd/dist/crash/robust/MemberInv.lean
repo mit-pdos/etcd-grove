@@ -67,18 +67,21 @@ unshot: from the removal on, `Discard` and the new `Create` follow, bootstrap.go
 ended (its parent fsync done, wal.go:269), or the backend at a phase `.none` admits (`Create`'s rename done, its
 parent fsync not; `NewServer` commits the backend only after `Create` returns, bootstrap.go). Its use:
 `compCrash_unbornF`'s `.none` outcome at an unsaved WAL. -/
-def unsavedTie (X : CompExports GF) (C : CoupleCtx) (γnm γhw : GName) (s : Bool) : WalFresh → DbFresh → IProp GF
-  | .unsaved _, b => iprop((X.walBootNamed γnm ∗ ⌜s = false⌝) ∨ X.walCreated γhw ∨ ⌜phaseOk C .none b⌝)
-  | _, _ => iprop(emp)
+def phaseTie (X : CompExports GF) (C : CoupleCtx) (KBn KBs : IProp GF) (γnm γhw : GName) (s : Bool) :
+    WalFresh → DbFresh → IProp GF
+  | .none, _ => KBn
+  | .unsaved _, b => iprop((X.walBootNamed γnm ∗ ⌜s = false⌝ ∗ KBs) ∨ (X.walCreated γhw ∗ KBs) ∨
+      (⌜phaseOk C .none b⌝ ∗ KBn))
+  | .pending _, _ => iprop(emp)
 
 /-- **The member invariant** (§4.1, with the pending birth): not born (the two lifecycle halves at a `phaseOk`
 phase, (F12 T6) the backend-removed flag and the unsaved WAL's tie, the pending birth's certificates, the protocol
 state of a fresh member), or born (persistent facts only: nothing opens the invariant again), or crashed (its token).
 (F12 T6) `γnm`, `γhw`, `γds`: the generation's WAL store's mark, handle and backend-removed flag names. -/
-def memberInvR (X : CompExports GF) (C : CoupleCtx) (γw γd γt γnm γhw γds : GName) : IProp GF :=
+def memberInvR (X : CompExports GF) (C : CoupleCtx) (KBn KBs : IProp GF) (γw γd γt γnm γhw γds : GName) : IProp GF :=
   inv memberN iprop(
     (∃ (k : WalFresh) (b : DbFresh) (s : Bool), X.walFresh γw (1 : Qp).half k ∗ X.dataFresh γd (1 : Qp).half b ∗
-        ⌜phaseOk C k b⌝ ∗ X.walRmSt γds s ∗ unsavedTie X C γnm γhw s k b ∗ pendingCerts X γw γd k ∗ X.unborn) ∨
+        ⌜phaseOk C k b⌝ ∗ X.walRmSt γds s ∗ phaseTie X C KBn KBs γnm γhw s k b ∗ pendingCerts X γw γd k ∗ X.unborn) ∨
     (∃ md, X.walSaved γw md ∗ X.dataBorn γd) ∨
     (crashed ∗ token (GF := GF) γt))
 
