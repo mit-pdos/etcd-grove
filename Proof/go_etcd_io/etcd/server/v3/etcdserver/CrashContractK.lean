@@ -175,12 +175,14 @@ def bootstrapCrashContractK.kept (cfg : go_etcd_io.etcd.server.v3.config.ServerC
       storage.dbOpensOk ∧
       storage.snapOpensOk ∧
       N + 7 + bootWB ≤ backend.wbInit ∧
-      (∀ f, ((restModel (W64 0) γ.boot L).mem.lookup f).map apply.MemberM.peerURLs =
-        ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
-      membership.allVoters (restModel (W64 0) γ.boot L).mem ∧
+      (∀ f, ((restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) L).mem.lookup f).map
+          apply.MemberM.peerURLs =
+        ((memBoot (γ.boot.take (min (uint.nat i) γ.boot.length))).lookup f).map apply.MemberM.peerURLs) ∧
+      membership.allVoters (restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) L).mem ∧
       (clusterVerLogOk L ∧
         -- (F12, 2026-12-10, #84 7579604207) the rest model's buckets at the log an image of its members
-        membership.clusterImageOk (restModel (W64 0) γ.boot L).bk (restModel (W64 0) γ.boot L).mem) ∧
+        membership.clusterImageOk (restModel (W64 0) γ.boot L).bk
+          (restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) L).mem) ∧
       (uint.nat i = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
       M = ∅ ∧
       threadBound GF ≤ backend.rdPoolN ∧

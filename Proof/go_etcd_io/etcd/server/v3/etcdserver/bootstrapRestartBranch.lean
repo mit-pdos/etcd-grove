@@ -494,17 +494,25 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
   -- (G12b) the bootstrap log applied: AR-11's `bootLen ≤ i`, through G12c's equation
   -- (F12, 2026-12-10, #84 7579604207) the image's tracked membership buckets are the rest model's, which are an image
   -- of its members (the contract's premise, beside the cluster version's)
+  -- (F12 (A1), 2026-12-10) at the applied boot prefix's members (`restModelAt`, `k = min i bootLen`)
   have Himgok : membership.clusterImageOk (schema.withMemBkts (backend.rbData d.P D))
-      (restModel (W64 0) γ.boot L).mem := by
-    have h := image_clusterImageOk d.P HI (schema.kb_RB d _ (by decide)) (schema.kb_RB d _ (by decide))
-      (schema.kb_RB d _ (by decide)) (by rw [Hk0]; exact Hcv.2)
-    rw [Hk0] at h; exact h
+      (restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) L).mem := by
+    have h := image_clusterImageOk_mem d.P HI (schema.kb_RB d _ (by decide)) (schema.kb_RB d _ (by decide))
+      (schema.kb_RB d _ (by decide)) (ms := (restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) L).mem)
+      (by rw [Hk0]; exact Hcv.2)
+    exact h
+  -- (F12 (A1)) the local member among the applied prefix's: past the boot log, the prefix is all of it
+  have Hidk : id ∈ ps.take (min (uint.nat i) γ.boot.length) := by
+    rw [take_min_full ps _ _ (by rw [← Hlog.1]) (by omega)]; exact Hidps
+  have Hlsz := restModel_local_size (ps.take (min (uint.nat i) γ.boot.length))
+    (γ.boot.take (min (uint.nat i) γ.boot.length)) L id Hst
+    (srvBootLogOk_take ps γ.boot _ Hlog) Hidk
   iunfold bootBackendNew at Hnew
   have hFinT := hFin cfg U c sl bc (bootstrappedStorage.mk bkl bwl) bk
       (bootstrappedWAL.mk cfg.Logger' true w hp esl bk.snapshot' mp) d (fun _ => mvcc.api.mvccW d.gx)
       (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) N D (DFrac.own 1) (DFrac.own 1) (DFrac.own 1)
-      (DFrac.own 1) id cid (restModel (W64 0) γ.boot L).mem none (fun h => nomatch h) (fun _ => ⟨HbeT, Himgok, (restModel_local_size ps γ.boot L id Hst Hlog Hidps).1,
-        (restModel_local_size ps γ.boot L id Hst Hlog Hidps).2, Hvot⟩)
+      (DFrac.own 1) id cid (restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) L).mem none
+      (fun h => nomatch h) (fun _ => ⟨HbeT, Himgok, Hlsz.1, Hlsz.2, Hvot⟩)
       Hbe1 HbeM HbeR HbeC
   simp only [↓reduceIte, ← backend.newPostK_eq] at hFinT
   wp_apply hFinT $$ [Hc Hs Hbk Hbw Hnew Hwbt Hcb] as %ferr ⟨Hc, Hs, Hbk, Hbw, Hnew, #HnNC, Hfin⟩
@@ -614,8 +622,7 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
     refine ⟨Hrf.1, by have := Hrf.2.1; omega, Hb0⟩
   -- the record, and `bootOkR` from its parts
   have hpe : ps = bootGo.ps U cfg.InitialClusterToken' := Hvs.symm.trans Hvsb
-  have hsort : membership.idsSorted (restModel (W64 0) γ.boot L).mem ps :=
-    restMem_idsSorted γ.boot L ps Hst Hlog Hpsnd (by
+  have hsort := restMemAt_idsSorted γ.boot L ps (min (uint.nat i) γ.boot.length) Hst Hlog Hpsnd (by
       rw [hpe]; exact bootGo.ps_lt U _ (by rw [← hpe]; exact Hpsnd))
   have hcs : v3ConfStateIs D cc.model := by
     rw [Hccm.1]
@@ -631,7 +638,8 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
   · iunfold srvRestartDirs; iframe HrDd HrDm
   ihave Hok := bootRestart.okR hReo hRows cfg γ id N dir σ Hs i L D M _ _ (bootstrappedStorage.mk bkl bwl) bk
     (bootstrappedWAL.mk cfg.Logger' true w hp esl bk.snapshot' mp) bc bv γA cil d cid cc.model ps a (basePair σ) σr
-    qp Hadir' Hrf Hia Hca hM ⟨Hpsne, Hpsnd, Hps0, Hidps, Hvs, Hlog⟩ hsort (restMem_dir γ.boot L ps dir Hst Hdir) Hbcid Hbcrm
+    qp Hadir' Hrf Hia Hca hM ⟨Hpsne, Hpsnd, Hps0, Hidps, Hvs, Hlog⟩ hsort
+    (restMemAt_dir γ.boot L ps _ dir Hst Hlog Hpsnd Hdir) Hbcid Hbcrm
     hcs HbD (by rw [Hm0eq]) Lk Ir $$ [«$r0» Hs Hbk Hbw Hc Hr Hreo Harea Hraft Hrauth Hdone Hrows Hnew HrDirs]
   · iframe «$r0» Hs Hbk Hbw Hc Hr Hreo Harea Hraft Hrauth Hdone Hrows Hnew HrDirs; iframe Hss
     iexact HprtOk
@@ -1122,9 +1130,25 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
   · iframe Hmprobe Hab2
   ihave HrDirs : srvRestartDirs (GF := GF) cfg.DataDir' $$ [HrDd HrDm]
   · iunfold srvRestartDirs; iframe HrDd HrDm
+  -- (F12 (A3), 2026-12-10) past the boot log (G12b), the applied prefix is the whole boot log (`restModelAt_min_full`)
+  have Hbfull : γ.boot.length ≤ uint.nat σ.base.index' := by
+    have := Hbb; unfold StorContents.b at this; omega
+  have Hmfull := restModelAt_min_full (W64 0) γ.boot (uint.nat σ.base.index') Ls Hbfull
+  have Hpfull := take_min_full ps (uint.nat σ.base.index') γ.boot.length Hlog.1.symm Hbfull
+  have hsort' : membership.idsSorted
+      (restModelAt (W64 0) γ.boot (min (uint.nat σ.base.index') γ.boot.length) Ls).mem
+      (ps.take (min (uint.nat σ.base.index') γ.boot.length)) := by
+    rw [Hmfull, Hpfull]; exact hsort
+  have hdir' : ∀ f ∈ ps.take (min (uint.nat σ.base.index') γ.boot.length),
+      ((restModelAt (W64 0) γ.boot (min (uint.nat σ.base.index') γ.boot.length) Ls).mem.lookup f).map
+        apply.MemberM.peerURLs = some (dir f) := by
+    rw [Hmfull, Hpfull]; exact restMem_dir γ.boot Ls ps dir Hst Hdir
+  ihave Hdone : bootClusterDoneR (GF := GF) bc.cl' d.be cid
+      (restModelAt (W64 0) γ.boot (min (uint.nat σ.base.index') γ.boot.length) Ls).mem $$ [Hdone]
+  · rw [Hmfull]; iexact Hdone
   ihave Hok := bootRestart.okR hReo hRows cfg γ id N dir σ Hs σ.base.index' Ls Ds M _ _ (bootstrappedStorage.mk bkl bwl) bk
     (bootstrappedWAL.mk cfg.Logger' true w hp esl bk.snapshot' mp) bc bv γA cil d cid cc.model ps a (basePair σ) σr
-    qp Hadir' Hrf Hia Hca hM ⟨Hpsne, Hpsnd, Hps0, Hidps, Hvs, Hlog⟩ hsort (restMem_dir γ.boot Ls ps dir Hst Hdir) Hbcid Hbcrm
+    qp Hadir' Hrf Hia Hca hM ⟨Hpsne, Hpsnd, Hps0, Hidps, Hvs, Hlog⟩ hsort' hdir' Hbcid Hbcrm
     hcs HbD (by rw [Hm0eq]) Lk Ir $$ [«$r0» Hs Hbk Hbw Hc Hr Hreo Harea Hraft Hrauth Hdone Hrows Hnew HrDirs]
   · iframe «$r0» Hs Hbk Hbw Hc Hr Hreo Harea Hraft Hrauth Hdone Hrows Hnew HrDirs; iframe Hss
     iexact HprtOk

@@ -9,6 +9,7 @@ inside the reopened WAL (`walReopened_ents`, for `bootstrapRaft`'s sized entries
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootRestartR
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ClusterImageRest
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WalReopenLaw
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvApRes
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootClusterRowsR
@@ -117,6 +118,60 @@ theorem memUrls_dir_of_sorted (mem : GMap w64 apply.MemberM) (ps : List w64) (di
 
 end pure
 
+section prefixLemmas
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+/-- (F12 (A3), 2026-12-10) **The first `k` boot entries' members are the boot log's at the first `k` boot ids**
+(the ids distinct: each id's only boot entry is among the first `k`). -/
+theorem memBoot_take_lookup (ps : List w64) (b : List EntryM) (k : Nat) (hps : srvBootLogOk ps b)
+    (hnd : ps.Nodup) (f : w64) (hf : f ∈ ps.take k) :
+    (memBoot (b.take k)).lookup f = (memBoot b).lookup f := by
+  have hndS : ((bootSaved b).map (·.id)).Nodup := by rw [bootSaved_ids ps b hps]; exact hnd
+  obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hf
+  have hlen := hps.1
+  rw [List.length_take] at hj
+  have hjk : j < k := by omega
+  have hjb : j < b.length := by omega
+  obtain ⟨-, -, -, m, hm, -, hp⟩ := hps.2.2 j b[j] (List.getElem?_eq_getElem hjb)
+  have hfe : (ps.take k)[j]'(by rw [List.length_take]; omega) = m.nodeId := by
+    rw [List.getElem_take]
+    exact Option.some.inj ((List.getElem?_eq_getElem (by omega)).symm.trans hp)
+  have hmem : b[j] ∈ b.take k := by
+    rw [List.mem_iff_getElem]
+    exact ⟨j, by rw [List.length_take]; omega, by rw [List.getElem_take]⟩
+  rw [hfe, memBoot_lookup b hndS b[j] (List.getElem_mem hjb) m hm,
+    memBoot_lookup (b.take k) (bootSaved_take_nodup b k hndS) b[j] hmem m hm]
+
+/-- (F12 (A3)) **`restMem_idsSorted` at the applied boot prefix** (`restModelAt … k`, the first `k` boot ids). -/
+theorem restMemAt_idsSorted (bootLog : List EntryM) (L : List EntryModel) (ps : List w64) (k : Nat)
+    (hst : ∀ f, ((restModelAt (W64 0) bootLog k L).mem.lookup f).map apply.MemberM.peerURLs =
+      ((memBoot (bootLog.take k)).lookup f).map apply.MemberM.peerURLs)
+    (hlog : srvBootLogOk ps bootLog) (hnd : ps.Nodup)
+    (hlt : ps.Pairwise (fun a b => uint.Z a < uint.Z b)) :
+    membership.idsSorted (restModelAt (W64 0) bootLog k L).mem (ps.take k) :=
+  restMem_idsSorted (bootLog.take k) L (ps.take k) hst (srvBootLogOk_take ps bootLog k hlog)
+    (hnd.sublist (List.take_sublist _ _)) (hlt.sublist (List.take_sublist _ _))
+
+/-- (F12 (A3)) **`restMem_dir` at the applied boot prefix.** -/
+theorem restMemAt_dir (bootLog : List EntryM) (L : List EntryModel) (ps : List w64) (k : Nat)
+    (dir : w64 → List GoString)
+    (hst : ∀ f, ((restModelAt (W64 0) bootLog k L).mem.lookup f).map apply.MemberM.peerURLs =
+      ((memBoot (bootLog.take k)).lookup f).map apply.MemberM.peerURLs)
+    (hlog : srvBootLogOk ps bootLog) (hnd : ps.Nodup)
+    (hdir : ∀ f ∈ ps, ((memBoot bootLog).lookup f).map apply.MemberM.peerURLs = some (dir f)) :
+    ∀ f ∈ ps.take k, ((restModelAt (W64 0) bootLog k L).mem.lookup f).map apply.MemberM.peerURLs =
+      some (dir f) := by
+  intro f hf
+  rw [hst f, memBoot_take_lookup ps bootLog k hlog hnd f hf]
+  exact hdir f (List.mem_of_mem_take hf)
+
+end prefixLemmas
+
+
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -186,8 +241,12 @@ theorem bootRestart.okR [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumpt
     (hia : WalFs.InArea a.r a.dir go!"wal") (hca : cleanAbsPath a.r)
     (hM : M.lookup bv.storage' = none)
     (hps : ps ≠ [] ∧ ps.Nodup ∧ W64 0 ∉ ps ∧ id ∈ ps ∧ γ.vs = ps ∧ srvBootLogOk ps γ.boot)
-    (hsort : membership.idsSorted (restModel (W64 0) γ.boot L).mem ps)
-    (hdir : ∀ f ∈ ps, ((restModel (W64 0) γ.boot L).mem.lookup f).map apply.MemberM.peerURLs = some (dir f))
+    -- (F12 (A3), 2026-12-10) at the applied boot prefix (`k = min i bootLen`)
+    (hsort : membership.idsSorted (restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) L).mem
+      (ps.take (min (uint.nat i) γ.boot.length)))
+    (hdir : ∀ f ∈ ps.take (min (uint.nat i) γ.boot.length),
+      ((restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) L).mem.lookup f).map apply.MemberM.peerURLs =
+        some (dir f))
     (hid : bc.nodeID' = id) (hrm : bc.remotes' = slice.nil) (hcs : v3ConfStateIs D cs)
     (hD : bootBackendDataR γA D) (hi : γA.m0.1 = i) (Lk : TLink GF := TLink.triv)
     (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) :
@@ -199,7 +258,7 @@ theorem bootRestart.okR [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumpt
        iprop(Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗ WalFs.walAreaRes a.jr)) ∗
       snap.isSnapshotter bs.ss' (config.snapDirOf cfg.DataDir') ∗
       bootRaftBuiltR cfg id σ cs bv ∗ memStorRegAuth M ∗
-      bootClusterDoneR bc.cl' d.be cid (restModel (W64 0) γ.boot L).mem ∗
+      bootClusterDoneR bc.cl' d.be cid (restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) L).mem ∗
       bootBackendRowsRAt cfg bk γA cil d γ.cl σ.hs.Term' Lk ∗
       bootNewPool d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
         (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) (bootLeft N) d.be D ∗
@@ -212,7 +271,7 @@ theorem bootRestart.okR [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumpt
   imod Hwal
   iunfold bootClusterDoneR at Hcl
   iNamed Hcl
-  ihave ⟨Hmem, #Hmembers, %Hclnn⟩ := hRows bc.cl' cid _ ps dir hsort hdir $$ [Hmem]
+  ihave ⟨Hmem, #Hmembers, %Hclnn⟩ := hRows bc.cl' cid _ _ dir hsort hdir $$ [Hmem]
   · iframe Hmem; iframe #
   -- (lease 7(b), 2026-12-09) the members' peer URLs the directory's
   ihave #Hrcd : srvClusterDir (GF := GF) bc.cl' dir $$ []
@@ -220,7 +279,7 @@ theorem bootRestart.okR [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumpt
     iexists _
     iframe Hrcu
     ipureintro
-    exact memUrls_dir_of_sorted _ ps dir hsort hdir
+    exact memUrls_dir_of_sorted _ _ dir hsort hdir
   ihave Hok := bootOkR_of_parts cfg γ id N dir σ Hs i L D M b bs sto bk bw bc bv γA cil d cid cs ps hM hps hid
     hrm hcs hD hi Lk Ir $$ [Hb Hsto Hbk Hbw Hbc Hbv Hwal Hr Hrauth Hvcn HclBe Hmem Hbe Hnew Hdirs]
   · iframe Hb Hsto Hbk Hbw Hbc Hbv Hwal Hr Hrauth Hbe Hnew Hdirs; iframe #

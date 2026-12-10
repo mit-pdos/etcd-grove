@@ -423,9 +423,11 @@ theorem NewServer.wp_proofRG
       rw [HρRaft] at Hvot
       -- (F12, 2026-12-10, #84 7579604207) the rest model's buckets at `A₀` an image of its members
       -- (`restart_clusterImageOk`: `A₀` is the committed log from the start, past the boot log)
-      imod restart_clusterImageOk ⟨γ, [], W64 0⟩ A₀ rfl
-          (by show γ.boot.length ≤ A₀.length; rw [← HiA, ← HbLen']; exact Hbl) Hcvl $$ [HsrlG HA0] with %Hcio
+      imod restart_clusterImageOk ⟨γ, [], W64 0⟩ A₀ rfl Hcvl $$ [HsrlG HA0] with %Hcio
       · iframe HsrlG HA0
+      have HbA0 : γ.boot.length ≤ A₀.length := by rw [← HiA, ← HbLen']; exact Hbl
+      simp only at Hcio
+      rw [Nat.min_eq_right HbA0, restModelAt_full _ _ _ _ (Nat.le_refl _)] at Hcio
       ihave Hc1 := Hboot1 $$ %Hs %aw %γd %γt %ct₀ %(srvLink γ ρ.lw) %(fun _ => iprop(True)) [] [] []
       · ipureintro
         exact ⟨Hsb, Hsw.2, Hwrf, Nat.le_trans Hbl Hsw.2, HB4, Hbl, Hbp', HbLen', Hbco, Hfnc, Hdwd, Hdisk.1, Hdisk.2,
@@ -557,8 +559,10 @@ theorem NewServer.wp_proofRG
       · rw [HρRaft]; iexact HA'
       rw [HρRaft] at HvotJ
       -- (F12, 2026-12-10) the rest model's buckets at `A'` an image of its members
-      imod restart_clusterImageOk ⟨γ, [], W64 0⟩ A' rfl Hboot0 HcvlJ $$ [Hsrl0 HA'] with %HcioJ
+      imod restart_clusterImageOk ⟨γ, [], W64 0⟩ A' rfl HcvlJ $$ [Hsrl0 HA'] with %HcioJ
       · iframe Hsrl0 HA'
+      simp only at HcioJ Hboot0
+      rw [Nat.min_eq_right Hboot0, restModelAt_full _ _ _ _ (Nat.le_refl _)] at HcioJ
       have Hjc : uint.nat j ≤ σ.commit := by rw [Hj.1]; exact Hwrf.2.2.1
       ihave Hc2 := Hboot2 $$ %Hs %j %A' %Ds %(iprop(True) : IProp GF) %aw %γd %γt %(uint.nat j + 1) %(srvLink γ ρ.lw)
         %(fun _ => iprop(True)) [] [] [] []
@@ -593,6 +597,7 @@ theorem NewServer.wp_proofRG
       iframe HA' HmviS HpairS HconfJ Hγt HMc Hb Hsdo
       ipureintro
       exact ⟨by omega, Hjc, by omega, HjA', HimgJ, HstJ, HcsJ, Nat.le_refl _, HpurlJ, Or.inr HAA⟩
+  have HbLenA : γ.cl.bootLen = γ.boot.length := HbLen'
   clear HB4 HbLen' HbLenG Hbp'
   -- the restarted image, at its witnesses (`i A D mb ct u`; the image's are `i₀ A₀ D₀ mb₀ ct₀ u₀`): what the rest reads
   wp_apply Hbc $$ [Htok HlwB] as %b %err ⟨Htok, Hb⟩
@@ -622,6 +627,10 @@ theorem NewServer.wp_proofRG
   obtain ⟨Hsb, Hsw2, Hbl, HiA, Himg, Hist, Hcsm, Hct, Hpurl, Hrel⟩ := Hpk
   have Hsw : _ ∧ uint.nat i ≤ σ.commit := And.intro Hsw.1 Hsw2
   iNamed Hb
+  -- (F12 (A3), 2026-12-10) past the boot log (`bootLen ≤ i`), the recovered members and `Members()`' ids are the boot
+  -- log's (`restModelAt_min_full`, `take_min_full`)
+  have HbLi : γ.boot.length ≤ uint.nat i := by rw [← HbLenA]; exact Hbl
+  rw [restModelAt_min_full _ _ _ _ HbLi, take_min_full _ _ _ Hraft.2.2.2.2.2.2.2.2.2.1.symm HbLi]
   -- (prove-ps2-bootstage1, 2026-11-23, #34 stage 1) the cluster's contracts `bootOk` held as trusted
   -- rows until then, proved of its lock (`Hrc`, with the version slot) and its id (`Hcid`)
   ihave #Hpmem0 : isPkgInit (PROP := IProp GF)

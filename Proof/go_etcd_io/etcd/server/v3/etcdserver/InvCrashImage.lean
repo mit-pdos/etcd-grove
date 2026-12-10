@@ -1163,13 +1163,18 @@ def bootstrapCrashContract.kept (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
       -- database's close succeed: a torn restart may recover from a `.snap.db` (the revival), in case 1 too
       storage.snapOpensOk ∧
       N + 7 + bootWB ≤ backend.wbInit ∧
-      (∀ f, ((restModel (W64 0) γ.boot L).mem.lookup f).map apply.MemberM.peerURLs =
-        ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
+      -- (F12 (A1), 2026-12-10, #84 7579347796) the peer URLs, voters and image over the APPLIED prefix: the in-memory
+      -- members `Recover` loads are the first `min i bootLen` boot members' (`restModelAt`; the rest model's at
+      -- `bootLen ≤ i`, `restModelAt_min_full`), the image's buckets the rest model's
+      (∀ f, ((restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) L).mem.lookup f).map
+          apply.MemberM.peerURLs =
+        ((memBoot (γ.boot.take (min (uint.nat i) γ.boot.length))).lookup f).map apply.MemberM.peerURLs) ∧
       -- (#84 (ii), 2026-12-05) and voters (`committed_voters`: the lock invariant's `allVoters` at `Finalize`)
-      membership.allVoters (restModel (W64 0) γ.boot L).mem ∧
+      membership.allVoters (restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) L).mem ∧
       (clusterVerLogOk L ∧
         -- (F12, 2026-12-10, #84 7579604207) the rest model's buckets at the log an image of its members
-        membership.clusterImageOk (restModel (W64 0) γ.boot L).bk (restModel (W64 0) γ.boot L).mem) ∧
+        membership.clusterImageOk (restModel (W64 0) γ.boot L).bk
+          (restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) L).mem) ∧
       -- (A-1, 2026-11-28) as `bootstrapRestartContract`'s: `bootOkR` asserts it
       (uint.nat i = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
       -- (AR-10, S5, 2026-12-03) a fresh storage registry: after a crash the heap is new, so an old
