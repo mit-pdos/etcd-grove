@@ -194,6 +194,21 @@ ruled on its texts: the branch is how the M0 texts are produced (E's "texts befo
 - **M5 item: the first `Save` establishes phaseOk's pending `D ≠ ∅`.** n2os's 2′, pending only. This is the
   server-side proof's obligation, from mvcc.New's and NewAuthStore's `ForceCommit` before raft.go:276, beside
   `compKBRows.law`. The other producer is `I_comp_first`'s boot path.
+- **M5 known blocker: finding 9's second half, "not born × slot arm (i)"** (coordinator-E #84 7582834083; it blocks
+  M5's code proof). `I_comp_crash` refutes the state through `srvDurKeep_unborn`, because `compX.unborn`'s
+  `raftState init` and the one inside `srvDurKeep`'s `rnDurInvK` are exclusive. But Go reaches it: a first start's
+  `newRaftNode` (`bootstrap.go:647`) runs before raft's first `Save` (`raft.go:276`). So `newRaftNode`'s slot write,
+  (iii′) → (i), cannot be proved while the member invariant keeps `raftState init`. **The fix** (text to E first: the
+  member invariant's arm and raft's crash law are API changes):
+  - (a) The lendable `unborn`: `memberInvR`'s not-born arm holds `raftState init ∨ unbornLent γrl` (a receipt).
+    `newRaftNode`'s slot write takes `raftState init` into `rnDurK_alloc_fresh`, and arm (i)'s not-born form keeps
+    the receipt's other half.
+  - (b) At a crash in that state, raft's durable state comes back as `init` ("nothing sent, nothing durable ⇒
+    init"). The pieces: `rnDurK_crash.law` gives `raftState S` with `StorageHoldsHF S σ`; the kept prefix reads
+    `walRead [] = walFresh` (the store not born and not pending: `walRepR_born_crash`, `walRead_nil`);
+    `raftState_commitLe` gives `S.commit ≤ last = 0`. So `S = RaftState.init` is returned to `memberInvR` in place of
+    the receipt, and the restart is `.fresh`.
+  - Then `srvDurKeep_unborn` goes, and `I_comp_crash`'s not-born case at arm (i) becomes a real case.
 - **F10, approved by the coordinator and ratified by E (#84, 2026-12-09): (3) crash's pre gives `£ crashCredits` = 5,
   was `£ 1`.**
   - The demand is 5, the born case's: `dataBody_crash` 3, `rnDurK_crash.law` 1, and opening `memberInvR` 1. `k` is
