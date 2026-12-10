@@ -29714,3 +29714,17 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `member_crash_boot_R` names none of `compGeo`/`compKeep`/`compDiskF`/`I_comp`/`walAreaInv` (660/28,860/27,331), rerun
   identical after the edit.
 - **Decision:** the coordinator, via the H7 lead, approved 2026-12-09.
+
+### 2026-12-09 #92 H7-restcrash: `newServerF.law`, `NewServer`'s first-start arm at the component custody
+- **Spec:** `I_comp_laws` / `I_comp_newServer` / `I_comp_newServer_fresh` (CompLaws.lean); new law `newServerF.law`
+  (RestartComp.lean, beside `newServerR.law`).
+- **Defect:** `I_comp_newServer_fresh` was a `sorry`, and cannot be proved in CompLaws at all: at `.fresh`, `code` is
+  `compCode` with the opaque `P.dirC L N n ρ (.fresh cs)` (`P : CompP` abstract), as the `.image` arm is, which takes
+  `newServerR.law`.
+- **Change:** `newServerF.law c d boot i P` := `newServerR.law` with `(.image w)` ↦ `.fresh` and `compCodeX RP` ↦
+  `compCode` (no `RP`, no `w`). `I_comp_newServer_fresh := hNSF …`; `I_comp_newServer`, `I_comp_laws` gain `hNSF`.
+  Discharge: `newServerF_of_specCaseComp` (RestartGlue.lean), `newServerF.law` at `compPK` from `specCaseComp (compK …)
+  (.fresh cs)` and `bootFirstK.law`, the image glue's twin. It passes `compK`'s `.fresh` `dir` whole to `K.dir` (no
+  DataRep/`dataKB`/`dataCarry`/`recHandle` unfolding: no overlap with D10). Outside A/DCC/R's TCBs (theorem-loc
+  660/28,860/27,331 before and after).
+- **Decision:** the coordinator, via the H7 lead, approved 2026-12-09 (steps law, wiring, discharge together).
