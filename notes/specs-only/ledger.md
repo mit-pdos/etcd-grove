@@ -8,6 +8,39 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-10: #85 route A (bdG): `snapLeft` (inside `wal.bootResLeftD`, `bootstrap.wp_proof_dist`'s pre) gains the name-length fact `snap.snapDirOwn` asks (coordinator-E #85 7589083034)
+
+- **Text** (`Proof/go_etcd_io/etcd/server/v3/etcdserver/BootLeft.lean`, `snapLeft`; defs tier, inside the precondition
+  of the axiom `bootstrap.wp_proof_dist`). BEFORE: `snapLeft`'s pure part ends with the no-directory conjunct. AFTER:
+  beside it, `⌜∀ (b : GoString) (K : Nat → Prop), (Fs.NameSet.except snap.snapDirNames).Mem b → hs.valAfter js K b ≠ none
+  → b.length ≤ 255⌝`.
+- **Polarity.** The precondition narrows: `bootstrap.wp_proof_dist` claims less.
+- **Defect.** `bootLeft.snapS.law` at a found snapshot directory (`sn = some (js, hs)`: case (B) always, (A)/(C) when a
+  crash left `member/snap`) must give `snap.snapDirOwn`, whose `snapDirOwnAt` asks that no name outside
+  `snap.snapDirNames` holding something in a crash keeping the committed entries is longer than 255 bytes;
+  `bootstrapSnapshot.spec`'s commit bound is only past the member claim's entries, so a crash may keep none of `js`'s,
+  and `snapLeft` said nothing of the names' lengths (bdA3's report, #85 7589068964).
+- **Evidence (Go, etcd fork pin).** A first start names only `.touch` (`client/pkg/fileutil/fileutil.go:36-45`) and
+  `db` (`bootstrap.go:308`) in `member/snap` before `NewServer` returns; `snap/db.go:39-45`'s `tmp*` and index files
+  only after (`rafthttp/http.go:279`, a received snapshot). ext4 refuses a component over 255 bytes
+  (`TestNoIoErrNameTooLong`, `examples/osfs/semantics/assumption_no_io_err_test.go:624`). A spec/proof gap, not an etcd bug.
+- **Producers (discharge).** Every producer of `wal.bootResLeftD` goes through the settled `wal.bootResLeftD0`
+  (`wal.bootResLeftD0_D`: `memberLeft0` carries `namesSettled js hs ∧ hs.ents = []`) or the fresh areas
+  (`memberAreasFresh_left`: no `member/snap`). `snapLeft_len_of_settled` (`BootLeftS.lean`): a settled claim's crash
+  states are its current names, `.touch` and `db` (6 and 2 bytes). `snapLeft0_left` takes `namesSettled js hs`;
+  `memberLeft0_left` passes it. `snapLeft0` (the crash slot's, `MemberSlotAlloc.lean`) is unchanged.
+- **Fingerprints.** Expected to move: `axiom bootstrap.wp_proof_dist` only (baseline `3472636103742709540`; no other
+  axiom's statement reaches `snapLeft`: `snapLeft0`/`wal.bootResLeftD0` are unchanged); the new value from the lead's
+  full build (`etc/tcb-report.py --check`).
+- **SpecPlan.** No spec of `SpecPlan/` names `snapLeft`: nothing to converge with.
+- **Decision.** coordinator-E #85 7589083034 (condition: discharge first; done above).
+- **Open (bdG, not applied, needs approval).** `bootLeft.snapS.law` needs a second fact at a found directory:
+  `snapFreeAll` asks every index name `snap.snapDBName i` free in every crash keeping the committed entries
+  (`nameCrash … (· = none)`), and `snapLeft` says nothing of the entries of `hs` writing those names. Proposed, beside
+  the two: `⌜∀ (i : w64) (K : Nat → Prop), hs.valAfter js K (snap.snapDBName i) = none⌝` (same discharge:
+  `namesSettled` and `namesIn`, `snap.snapDBName i` is 24 bytes, neither `.touch` nor `db`; Go: as above, index files
+  only from `SaveDBFrom`, `snap/db.go:39`, after `NewServer`).
+
 ## 2026-12-10: #92 item 4 (`I_comp_boot_fresh`): `compDiskF` gains the snapshot map's name and the lifecycle's tie; `compPreCreate.law` (gaps 1-3, proving-2's ruling #92 7575762587)
 
 - **Definitions** (`Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/robust/CompRealize.lean`, `compDiskF`; defs

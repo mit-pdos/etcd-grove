@@ -122,6 +122,22 @@ theorem snapLeft_len_of_settled (js : Fs.Ino) (hs : Fs.NamesH) (hn : namesIn hs 
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
   rcases hb with rfl | rfl <;> decide
 
+/-- (#85 bdG, 2026-12-10; PROPOSED conjunct of `snapLeft`, not applied) **Every snapshot index's name is free in every
+crash state of a settled claim** whose current names are `.touch` and `db`: the discharge of the fact
+`bootLeft.snapS.law` needs at a found snapshot directory (`snapFreeAll`'s `nameCrash … (· = none)`). -/
+theorem snapLeft_idx_of_settled (js : Fs.Ino) (hs : Fs.NamesH) (hn : namesIn hs [go!".touch", go!"db"])
+    (hset : namesSettled js hs) :
+    ∀ (i : w64) (K : Nat → Prop), hs.valAfter js K (snap.snapDBName i) = none := by
+  intro i K
+  rw [hset K]
+  cases hc : hs.cur !! snap.snapDBName i with
+  | none => rfl
+  | some v =>
+    have hb := hn _ (by rw [hc]; rfl)
+    have hl : (snap.snapDBName i).length = 24 := by simp [snap.snapDBName, WalFs.hex16]
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
+    rcases hb with h | h <;> rw [h] at hl <;> exact absurd hl (by decide)
+
 theorem snapLeft0_left (js : Fs.Ino) (hs : Fs.NamesH) (blank : Bool) (hset : namesSettled js hs) :
     snapLeft0 (GF := GF) js hs blank ⊢ snapLeft js hs blank := by
   unfold snapLeft0 snapLeft
