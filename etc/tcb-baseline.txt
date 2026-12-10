@@ -123,7 +123,7 @@ axiom grpcSrvAtLis 1169965414712807519
 axiom grpc_prometheus.NewServerMetrics.wp_proof 17260699855752669009
 axiom grpc_prometheus.ServerMetrics.InitializeMetrics.wp_proof 10272004084398321547
 axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.wp_proof 8101295707899582949
-axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.wp_proof 17568955327517541579
+axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.wp_proof 3998849410041701351
 axiom http.ClientGet_ok 10380192916506486572
 axiom http.CloseIdleConnections_ok 3226673492870286488
 axiom http.Error_ok 16650707382168229268
