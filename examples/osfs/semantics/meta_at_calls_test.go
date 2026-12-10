@@ -261,6 +261,12 @@ func TestAtRemoveAllModel(t *testing.T) {
 // directory (models/os/model.go, modelRemoveAllFrom; notes/axiom-review/fs-r2-pathfits.md, F1),
 // and which it excluded under NoIoErr when a pass read the whole directory. The test counts the
 // trials of each outcome and requires at least one of that run.
+//
+// Each trial names its files with its own prefix (t<tr>.f<i>, t<tr>.x): ext4 returns a directory's
+// names in the order of their hashes under the filesystem's hash seed, so with the same names in
+// every trial, whether f0 falls in the first chunk was decided once per filesystem (all trials or
+// none: measured on C, 2026-12-10, notes/axiom-review/fs-osmodel-i85/). With names of their own, the
+// trials are independent draws, each about 1/2.
 func TestAtRemoveAllChunks(t *testing.T) {
 	dir, err := filepath.Abs(extDir(t))
 	if err != nil {
@@ -270,11 +276,14 @@ func TestAtRemoveAllChunks(t *testing.T) {
 	var before, after, xLeft, late int
 	for tr := 0; tr < trials; tr++ {
 		d := fmt.Sprintf("%s/t%d", dir, tr)
+		f0 := fmt.Sprintf("%s/t%d.f0", d, tr)
+		x := fmt.Sprintf("%s/t%d.x", d, tr)
+		name := func(i int) string { return fmt.Sprintf("%s/t%d.f%d", d, tr, i) }
 		if err := os.Mkdir(d, 0o700); err != nil {
 			t.Fatal(err)
 		}
 		for i := 0; i < n; i++ {
-			f, err := os.OpenFile(fmt.Sprintf("%s/f%d", d, i), os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o600)
+			f, err := os.OpenFile(name(i), os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o600)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -283,7 +292,7 @@ func TestAtRemoveAllChunks(t *testing.T) {
 		done := make(chan error, 1)
 		go func() { done <- os.RemoveAll(d) }()
 		for { // wait for f0 to go
-			_, err := os.Lstat(d + "/f0")
+			_, err := os.Lstat(f0)
 			if err == nil {
 				continue
 			}
@@ -292,7 +301,7 @@ func TestAtRemoveAllChunks(t *testing.T) {
 			}
 			break
 		}
-		if err := os.WriteFile(d+"/x", nil, 0o600); err != nil {
+		if err := os.WriteFile(x, nil, 0o600); err != nil {
 			if !os.IsNotExist(err) {
 				t.Fatal(err)
 			}
@@ -303,7 +312,7 @@ func TestAtRemoveAllChunks(t *testing.T) {
 		var rerr error
 		ended := false
 		for { // wait for x to go, or RemoveAll to end with it there
-			_, err := os.Lstat(d + "/x")
+			_, err := os.Lstat(x)
 			if os.IsNotExist(err) {
 				break
 			}
@@ -320,7 +329,7 @@ func TestAtRemoveAllChunks(t *testing.T) {
 			}
 		}
 		if ended {
-			if _, err := os.Lstat(d + "/x"); err == nil {
+			if _, err := os.Lstat(x); err == nil {
 				xLeft++ // x created after the last pass's read: rmdir failed, x left
 				t.Logf("trial %d: x created after the last read; RemoveAll: %v", tr, rerr)
 				if err := os.RemoveAll(d); err != nil {
@@ -331,7 +340,7 @@ func TestAtRemoveAllChunks(t *testing.T) {
 		}
 		left := 0 // old names there now, with x gone: removed after x
 		for i := 0; i < n; i++ {
-			if _, err := os.Lstat(fmt.Sprintf("%s/f%d", d, i)); err == nil {
+			if _, err := os.Lstat(name(i)); err == nil {
 				left++
 			}
 		}
