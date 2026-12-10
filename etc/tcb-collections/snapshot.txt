@@ -21,7 +21,7 @@ roots ^EtcdServer\.wp_createMergedSnapshotMessage$
 roots ^wp_newSnapshotReaderCloser$
 roots ^EtcdServer\.wp_sendMergedSnap$
 axiom DescribeConfChange.wp_proof 2594649078510371886
-axiom backend.newBoltLoggerZap.wp_proof 3618102420440249651
+axiom backend.newBoltLoggerZap.wp_proof 5374120538201924906
 axiom binary.WriteUint8.wp_proof 13110954387036021724
 axiom context.WithValue.wp_proof 13744561784143388721
 axiom go_humanize.Bytes.wp_proof 14568878074299951299
@@ -57,7 +57,7 @@ axiom rafthttp.addPeerToProber.wp_proof 8174854361947035223
 axiom reflect.DeepEqual.wp_proof_pgidSet 3133743626654489589
 axiom semver.NewVersion.wp_proof 5021943431836690282
 axiom snap.NewMessage.wp_proof 15935143826326100231
-axiom snap.Snapshotter.DBFilePath.wp_proof 11956444886159615555
+axiom snap.Snapshotter.DBFilePath.wp_proof 2998384523719003123
 axiom sort.SliceIsSorted.wp_proof 13181045195787828696
 axiom storage.NewBackendQuota.wp_proof 5756648702955237909
 axiom strings.ToLower.wp_proof 16457426576493060671

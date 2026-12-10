@@ -48,7 +48,12 @@ Until M0, theorem A still takes these named laws as hypotheses. None is an axiom
     `TouchDirAll.spec`) and step lemmas 5-10, all proved, with the trust base unchanged against `lean` apart from its
     37 approved fingerprint moves. It is not landed as `hBK`; its lemmas are M1/M2 material.
 - `hR` (`memberCrash.memberFirstCrashR.law`): M4 (the restart). B4-R's remaining keep-form steps are paused.
-- `hServe` (`Serve_dist.specCanon`): the Serve one-spec work, independent of the plan.
+- `hServe` (`Serve_dist.specCanonOffNone`, `specCanon`'s instance at auth off, `.none`, no workload; 2026-12-10): proved
+  over `Serve_dist.kvNR.law` (`Serve_dist.specCanonOffNone_of_kvNR`); `kvNR.law` is the hServe lead's H4 (#92). Its
+  `il` half is carried (G1a-c: `srvInterceptorNR il` from `Server.spec`, 2026-12-10), and `Serve_dist.kvNRim_law_of`
+  (`ServeKvNRLinked.lean`) proves `kvNRim.law` (`kvNR.law` with `srvInterceptorNR im`) with `Range` and read-only `Txn`
+  proved, over the named gaps `v3rpc.txnWriteNR.law` and `Serve_dist.kvNR_put/delete/compact.gap` (G2/G3/G4, after
+  lease-s4lease); `im`'s premise waits on G1d (its axiom review).
 (`hCrashC` is proved: the server Link's `wp_bootstrapCrashContract`.)
 
 ## No-mode N3 m5a: one KV invariant, the auth setting a deployment fact (2026-12-06, branch `nomode-n3-5a-req/2026-12-06`)

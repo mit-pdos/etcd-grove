@@ -802,7 +802,11 @@ theorem I_comp_lawsPK (Wc : WalA etcdDistGF → GName → GName → GName → Wa
     (hb : receiptBound etcdDistGF ≤ etcdSteps)
     (hWAF : compWalA_first.law (memberCfgD d i)
       (compPK cl walA (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK SW SW'))
-    (hm : compBootMarshal.law (memberClD c d boot)) :
+    (hm : compBootMarshal.law (memberClD c d boot))
+    -- (#92 item 4, E's OK #84 7576504844) `I_comp_laws`' two hypotheses for the first start's boot: `cl`'s pre-birth
+    -- class (M5 instantiates `cl.C.preCreate := bkPreImage`) and mvcc's names law (linked: `mvccApi_names_nonempty_law_holds`)
+    (hPC : compPreCreate.law (compPK cl walA (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK SW SW'))
+    (hnn : mvcc.api.names_nonempty.law) :
     MemberDiskI.Laws
       (I_compD c d boot i (compPK cl walA (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK SW SW'))
       c d boot i :=
@@ -813,7 +817,7 @@ theorem I_comp_lawsPK (Wc : WalA etcdDistGF → GName → GName → GName → Wa
       hb hSCF hBtF)
     hS hKB hR hSB hWA hok Hd Hcls.1 hb hWAF hm
     (memBootFK_compPK (memberClD c d boot) (memberCfgD d i) (memberIdD d i) cl walA (memberCfgD d i).DataDir' rows
-      Bt BtF srvK SW SW' hSWA)
+      Bt BtF srvK SW SW' hSWA) hPC hnn
 
 end nsK
 

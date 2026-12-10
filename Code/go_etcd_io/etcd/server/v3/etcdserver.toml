@@ -135,6 +135,9 @@ translate = ["!*",
   "bootstrapWALFromSnapshot", "openWALFromSnapshot", "bootstrappedWAL.catchUpWithBackend", "bootstrapClusterWithWAL",
   "bootstrapRaftFromWAL", "recoverSnapshot", "newestSnapshotEntry", "buildConfStateFromV3store",
   "bootstrappedCluster.databaseFileMissing", "removeBackendDurably", "maybeDefragBackend",
+  # (fsdir, 2026-12-09, the fork's ffcd2bf) the backend directory's fsync on a first boot, which makes the
+  # name `db` durable (a file's fsync commits no directory entry, fsync(2))
+  "syncBackendDir",
   # (2026-12-01, #50 7294142029) the WAL metadata record's codec (walmetadata.go, the fork's d60ae0595), which
   # `bootstrapNewWAL` calls in place of `pbutil.MustMarshalMessage` (and the restart's `openWALFromSnapshot`
   # in place of `MustUnmarshalMessage`)

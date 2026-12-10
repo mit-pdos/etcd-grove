@@ -13,6 +13,7 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.BootFirstComp
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalFreshOps
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalFreshDiscard
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalFreshTorn
 
 @[expose] public section
 
@@ -115,9 +116,23 @@ theorem walExistF_holds
     · ipureintro; rfl
     iexact Hr
 
-/-- **The WAL side after `Unsaved`'s `(false, nil)` or error** (`BtFWal.Wh`, `BtFWal.We`): as `walWt`, code's witness
-probed at an `ic` with `ic.1 ≠ 1` (only area D's: every other phase answers `(true, nil)`). -/
+/-- **The WAL side after `Unsaved`'s `(false, nil)`** (`BtFWal.Wh`; H7-discard2 task 3, ledger "H7-discard2 task 3"): as
+`walWt`, code's witness probed at an `ic` with `ic.1 ≠ 1` at a blank `.made` WAL (only area D's: every other phase
+answers `(true, nil)`), at an incarnation recorded torn (`walTornI`, `wal.Unsaved.spec`'s U1). (data2-torn × tornwin
+stage 2, (A); E #92 7590120115) Also the unnamed WAL at `.none` that tornwin's `(2, 0)` probe holds, its ids in the
+probe's op (`walTArm`). -/
 def walWh (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF) (X : WalAbs → IProp GF)
+    (γw γk γhw γnm γtw : GName) : IProp GF :=
+  iprop(⌜@Fs.FsNoErr a.ext ∧ a.dir = srvWalDirOf cfg.DataDir' ∧ cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝ ∗
+    walAreaFreshAK a (srvWalDirOf cfg.DataDir') ∗
+    walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm w ∗ X w)) (token γtw) ∗
+    walAreaInv a ∗ ∃ (w : WalAbs) (i : Nat) (ic : w64 × w64) (t : WalOp),
+      ⌜walTArm w t ic ∧ ∃ k : WalFresh, w.fresh? = some k⌝ ∗ walTWt γw γk γhw w i t ic WalPh.handle ∗
+      WalFs.walTornI (W := a.W) a.dir i)
+
+/-- **The WAL side after `Unsaved`'s error** (`BtFWal.We`): as `walWt`, code's witness probed at an `ic` with
+`ic.1 ≠ 1` (only area D's: every other phase answers `(true, nil)`). `walWh`'s text before task 3. -/
+def walWe (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF) (X : WalAbs → IProp GF)
     (γw γk γhw γnm γtw : GName) : IProp GF :=
   iprop(⌜@Fs.FsNoErr a.ext ∧ a.dir = srvWalDirOf cfg.DataDir' ∧ cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝ ∗
     walAreaFreshAK a (srvWalDirOf cfg.DataDir') ∗
@@ -127,18 +142,19 @@ def walWh (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF) (X
 
 /-- **The WAL side after `Unsaved`'s `(true, nil)`** (`BtFWal.Wu`; H7-discard2 2026-12-09, for `Discard`): as `walWt`,
 with code's witness as `Unsaved` found it, not unpinned, so that `Discard` names the incarnation `i` the store's
-content holds: probed (`walRWP … w i true ic`, at `ic.1 = 1` a named clean WAL, else area D's `.made` files), or the
-checked pin at `(1, 0)` (a WAL `Exist` answered `true` on); a fresh phase with nothing saved. -/
+content holds: probed (`walRWP … w i true ic`, at `ic.1 = 1` a named clean WAL, else area D's `.made` files, or, #92
+tornwin stage 2, at `(2, 0)` the unnamed WAL at `.none` a crash in `Discard`'s window left), or the checked pin at `(1, 0)`
+(a WAL `Exist` answered `true` on); a fresh phase with nothing saved. -/
 def walWu (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF) (X : WalAbs → IProp GF)
     (γw γk γhw γnm γtw : GName) : IProp GF :=
   iprop(⌜@Fs.FsNoErr a.ext ∧ a.dir = srvWalDirOf cfg.DataDir' ∧ cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝ ∗
     walAreaFreshAK a (srvWalDirOf cfg.DataDir') ∗
     walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm w ∗ X w)) (token γtw) ∗
     walAreaInv a ∗ ∃ (w : WalAbs) (i : Nat) (ic : w64 × w64),
-      ⌜(w = .none ∨ ∃ md, w = .made md [] 0) ∧ (ic.1 = W64 1 ∨ ∃ md, w = .made md [] 0)⌝ ∗
+      ⌜(w = .none ∨ ∃ md, w = .made md [] 0) ∧ (ic.1 = W64 1 ∨ (∃ md, w = .made md [] 0) ∨ ic = (W64 2, W64 0))⌝ ∗
       (walRWP γw γk γhw w i true ic ∨ (⌜ic = (W64 1, W64 0)⌝ ∗ walRWF γw γk γhw w (some (i, true, ic)))))
 
-/-- **`walUnsavedF.law`** at a WAL side whose `Wt`, `Wu`, `Wh`, `We` are `walWt`, `walWu`, `walWh`, `walWh`, from
+/-- **`walUnsavedF.law`** at a WAL side whose `Wt`, `Wu`, `Wh`, `We` are `walWt`, `walWu`, `walWh`, `walWe`, from
 `wal.Unsaved.spec` (through `walFreshUnsaved`): code's witness kept as it was. -/
 theorem walUnsavedF_holds
     (hUn : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
@@ -147,7 +163,7 @@ theorem walUnsavedF_holds
     (hWt : ∀ cfg a X γw γk γhw γnm γtw, T.Wt cfg a X γw γk γhw γnm γtw = walWt cfg a X γw γk γhw γnm γtw)
     (hWu : ∀ cfg a X γw γk γhw γnm γtw, T.Wu cfg a X γw γk γhw γnm γtw = walWu cfg a X γw γk γhw γnm γtw)
     (hWh : ∀ cfg a X γw γk γhw γnm γtw, T.Wh cfg a X γw γk γhw γnm γtw = walWh cfg a X γw γk γhw γnm γtw)
-    (hWe : ∀ cfg a X γw γk γhw γnm γtw, T.We cfg a X γw γk γhw γnm γtw = walWh cfg a X γw γk γhw γnm γtw) :
+    (hWe : ∀ cfg a X γw γk γhw γnm γtw, T.We cfg a X γw γk γhw γnm γtw = walWe cfg a X γw γk γhw γnm γtw) :
     walUnsavedF.law T := by
   intro cfg a X _ γw γk γhw γnm γtw had hdd
   rw [hWt, hWu, hWh, hWe]
@@ -160,12 +176,52 @@ theorem walUnsavedF_holds
   iunfold walExistOut at Hout
   icases Hout with ⟨%hw, %i, %ic, (⟨%hf, -⟩ | ⟨-, Hr⟩)⟩
   · cases hf
+  -- (#92 tornwin stage 2) `Exist`'s pin at `(2, 0)` (the unnamed WAL at `.none`) back to its probe (`walStoreF_reprobe`)
+  iapply (wp_notCrashed_acc _ _ rfl)
+  iintro Hnc
+  ihave Hr2 : iprop(|={⊤}=> notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
+      ((⌜ic.1 = W64 1 ∨ (∃ md, w = .made md [] 0) ∨ ic = (W64 2, W64 0)⌝ ∗ walRWP γw γk γhw w i true ic) ∨
+        (⌜ic = (W64 1, W64 0)⌝ ∗ walRWF γw γk γhw w (some (i, true, ic))))) $$ [Hr Hnc]
+  · icases Hr with (⟨%hic1, Hr⟩ | ⟨%hic, Hr⟩)
+    · imodintro
+      iframe Hnc
+      ileft
+      iframe Hr
+      ipureintro
+      rcases hic1 with h | h
+      · exact Or.inl h
+      · exact Or.inr (Or.inl h)
+    · rcases hic with rfl | ⟨rfl, hw0⟩
+      · imodintro
+        iframe Hnc
+        iright
+        iframe Hr
+        ipureintro; rfl
+      · imod walStoreF_reprobe a X (token γtw) γw γk γhw γnm w i ⊤ (fun _ _ => CoPset.mem_full) hw0
+          $$ [Hs Hr Hnc] with ⟨Hnc, Hr⟩
+        · iframe Hs Hr Hnc
+        imodintro
+        iframe Hnc
+        ileft
+        iframe Hr
+        ipureintro; exact Or.inr (Or.inr rfl)
+  imod Hr2 with ⟨Hnc, Hr⟩
+  imodintro
+  iframe Hnc
   icases Hr with (⟨%hic1, Hr⟩ | ⟨%hic, Hr⟩)
   · -- probed
     iunfold walRWP at Hr
     icases Hr with ⟨Hg, Hhp, %hfr, %t, Hk⟩
+    -- the `(2, 0)` probe's op records the unnamed WAL's ids (tornwin's (A1) option 1)
+    iapply (wp_notCrashed_acc _ _ rfl)
+    iintro Hnc
+    imod walStoreF_unnOp a X (token γtw) γw γk γhw γnm w i t ic hfr $$ [Hs Hg Hhp Hk Hnc]
+      with ⟨Hnc, Hg, Hhp, Hk, %hop⟩
+    · iframe Hs Hg Hhp Hk Hnc
+    imodintro
+    iframe Hnc
     wp_apply (walFreshUnsaved hUn a X γw γk γhw γnm γtw w (i, [t], true, ic) cfg.Logger' (srvWalDirOf cfg.DataDir')
-        hfr rfl (by simp) hne) $$ [Hak Hg Hhp Hk] as %b %err ⟨Hak, Hg, Hhp, Hk, %hbt⟩
+        hfr rfl (by simp) hne) $$ [Hak Hg Hhp Hk] as %b %err ⟨Hak, Hg, Hhp, Hk, %hbt, #Hu1⟩
     · iframe Hak Hg Hhp Hk Hs Hlg
     iapply HΦ
     by_cases hb : b = true ∧ err = GoInterface.nil
@@ -189,26 +245,39 @@ theorem walUnsavedF_holds
     · iright
       have hic1' : ic.1 ≠ W64 1 := fun h => hb (hbt h)
       by_cases he : err = GoInterface.nil
-      · ileft
+      · have hbf : b = false := by
+          cases b with
+          | false => rfl
+          | true => exact absurd ⟨rfl, he⟩ hb
+        ileft
         isplitr
-        · ipureintro; exact ⟨by cases b <;> simp_all, he⟩
+        · ipureintro; exact ⟨hbf, he⟩
+        icases Hu1 with (%hu | #Ht)
+        · exfalso
+          rcases hic1.resolve_left hic1' with ⟨md, rfl⟩ | rfl
+          · exact hu hbf he (Or.inl ⟨md, rfl⟩)
+          · rcases hw with rfl | ⟨md, rfl⟩
+            · exact hu hbf he (Or.inr ⟨rfl, rfl, rfl⟩)
+            · exact hu hbf he (Or.inl ⟨md, rfl⟩)
         iunfold walWh
         iframe Hak Hs Hai
         isplitr
         · ipureintro; exact ⟨hne, had', hdd'⟩
-        iexists w, i, ic
+        iexists w, i, ic, t
         isplitr
-        · ipureintro; exact ⟨hw, hic1'⟩
-        iunfold walRWP
-        iframe Hg Hhp
-        isplitr
-        · ipureintro; exact hfr
-        iexists t
-        iexact Hk
+        · ipureintro
+          refine ⟨⟨hic1', ?_⟩, hfr⟩
+          rcases hic1.resolve_left hic1' with ⟨md, hm⟩ | hic2
+          · exact Or.inl ⟨md, hm⟩
+          · rcases hw with h0 | ⟨md, hm⟩
+            · exact Or.inr ⟨h0, hic2, hop hic2⟩
+            · exact Or.inl ⟨md, hm⟩
+        iunfold walTWt
+        iframe Hg Hhp Hk Ht
       · iright
         isplitr
         · ipureintro; exact he
-        iunfold walWh
+        iunfold walWe
         iframe Hak Hs Hai
         isplitr
         · ipureintro; exact ⟨hne, had', hdd'⟩
@@ -226,7 +295,7 @@ theorem walUnsavedF_holds
     iunfold walRWF at Hr
     icases Hr with ⟨Hg, Hhp, %hfr, Hk⟩
     wp_apply (walFreshUnsaved hUn a X γw γk γhw γnm γtw w (i, [], true, (W64 1, W64 0)) cfg.Logger'
-        (srvWalDirOf cfg.DataDir') hfr rfl (by simp) hne) $$ [Hak Hg Hhp Hk] as %b %err ⟨Hak, Hg, Hhp, Hk, %hbt⟩
+        (srvWalDirOf cfg.DataDir') hfr rfl (by simp) hne) $$ [Hak Hg Hhp Hk] as %b %err ⟨Hak, Hg, Hhp, Hk, %hbt, -⟩
     · iframe Hak Hg Hhp Hk Hs Hlg
     have hb : b = true ∧ err = GoInterface.nil := hbt rfl
     iapply HΦ
@@ -299,16 +368,19 @@ theorem walUnsavedLensF_holds (T : BtFWal GF)
 /-- **`Discard`'s two updates at a content that is not clean** (OPEN, a hypothesis, never an axiom; H7-discard2
 2026-12-09, the coordinator's ruling (b); ledger "#92 H7-discard2: `walDiscardF'.law` and `walDiscDirtyF.law`"; to be
 discharged by the store state for an unnamed torn WAL, ruling (a), a separate helper): at `walWu`'s probed arm at
-`ic.1 ≠ 1` (a `.made` WAL: area D's torn files, or a clean one), code's witness, the frame `Fd` and the payload's
+`ic.1 ≠ 1` (a `.made` WAL: area D's torn files, or a clean one; or, #92 tornwin stage 2, ledger "#92 tornwin stage 2",
+coordinator-E #92 7582769145, at `.none` the `(2, 0)` probe, the unnamed WAL a crash in `Discard`'s window left), code's
+witness, the frame `Fd` and the payload's
 update give `wal.Discard.spec`'s `AU₁` at `i` (the store re-closed, at its commit, at a phase `Q₁ d` holds) and `AU₂`
 from `Q₁ d` (the store opened there at `walDiskAtI dir (i+1) d'`, re-closed at `.none` checked at `i+2`), as
 `walDiscAUs` gives at a clean content. -/
 abbrev walDiscDirtyF.law : Prop :=
   ∀ (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (γw γk γhw γnm γtw : GName) (Fd : IProp GF)
-    (md : WalMeta) (i : Nat) (t : WalOp) (ic : w64 × w64), ic.1 ≠ W64 1 →
+    (w : WalAbs) (i : Nat) (t : WalOp) (ic : w64 × w64), ic.1 ≠ W64 1 →
+    ((∃ md, w = .made md [] 0) ∨ (w = .none ∧ ic = (W64 2, W64 0))) →
     walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm w ∗ X w)) (token γtw) ∗
       walAreaInv a ⊢
-      ghostVar γw (1 : Qp).half (WalAbs.made md [] 0) ∗ walHdlP γhw ∗ ghostVar γk (1 : Qp).half.half (i, [t], true, ic) -∗
+      ghostVar γw (1 : Qp).half w ∗ walHdlP γhw ∗ ghostVar γk (1 : Qp).half.half (i, [t], true, ic) -∗
       Fd -∗ btfDiscUpd X Fd -∗
       ∃ Q₁ : WalDur → IProp GF,
         (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
@@ -356,8 +428,13 @@ theorem walDiscardF_holds
       · iexists (fun _ => walRWF γw γk γhw w (some (i + 1, true, (W64 1, W64 1))))
         iapply walDiscAUs a X γw γk γhw γnm γtw w (i, [t], true, ic) hfr (by simp) rfl h1 Fd hw0 $$ Hs [Hg Hp Hk] HFd Hu
         iframe Hg Hp Hk
-      · obtain ⟨md, rfl⟩ := hw1.resolve_left h1
-        iapply hD a X γw γk γhw γnm γtw Fd md i t ic h1 $$ [] [Hg Hp Hk] HFd Hu
+      · have hw' : (∃ md, w = .made md [] 0) ∨ (w = .none ∧ ic = (W64 2, W64 0)) := by
+          rcases hw1.resolve_left h1 with h | h
+          · exact Or.inl h
+          · rcases hw0 with h0 | h0
+            · exact Or.inr ⟨h0, h⟩
+            · exact Or.inl h0
+        iapply hD a X γw γk γhw γnm γtw Fd w i t ic h1 hw' $$ [] [Hg Hp Hk] HFd Hu
         · iframe Hs Hai
         · iframe Hg Hp Hk
     · subst hic
@@ -383,6 +460,256 @@ theorem walDiscardF_holds
     · iunfold bootFs.walPartK; iframe Hak; ipureintro; exact ⟨hdd', hgap⟩
     iexists i + 2, (W64 0, W64 1)
     iexact Hr
+
+/-! ### The Torn steps (`walTornF.law`; H7-discard2 task 3, 2026-12-09)
+
+WT-1's `haveWAL` path at `walWh`: the backend step's WAL fact (`walWh_vse`, over `tornLawF`), the directory probe
+(`walHaveDirW`) and `bootstrapWALFromSnapshot` not returning (`walHaveTornW`, `wp_tornLentG` over the store's lent
+rows, `WalFreshTorn.lean`); `walTornF_holds` joins them with the data side's laws. -/
+
+variable [os_sem : os.Assumptions] [ioutil_sem : go_etcd_io.etcd.pkg.v3.ioutil.Assumptions]
+variable [walpb_sem : go_etcd_io.etcd.server.v3.storage.wal.walpb.Assumptions]
+variable [raftpb_sem : go_etcd_io.raft.v3.raftpb.Assumptions]
+
+/-- **`ValidSnapshotEntries` on the WAL side after `(false, nil)`** (the WAL fact the data side's backend step takes,
+`walTornF.law`'s first conjunct): `tornLawF.law` at the store's lent rows (`walStoreLentF`), at the ids the content's
+metadata encodes (`walTornIds`); `walWh` back. -/
+theorem walWh_vse (hT : wal.ValidSnapshotEntries.tornLawF.law (GF := GF)) [go.BasicIntoValInj]
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF) (X : WalAbs → IProp GF)
+    [∀ w, Timeless (X w)] (γw γk γhw γnm γtw : GName) (lg : Loc) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
+        walWh cfg a X γw γk γhw γnm γtw }}
+      (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.ValidSnapshotEntries)) (Val #lg)) (Val #(a.dir)))
+    {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err); walWh cfg a X γw γk γhw γnm γtw ∗
+        (⌜err ≠ GoInterface.nil⌝ ∨
+         ∃ (ps : List Loc) (snaps : List (w64 × w64)), sl ↦*□ ps ∗ walSnapsAt ps snaps ∗
+           ⌜snaps ≠ [] ∧ ∀ s ∈ snaps, s.1 = W64 0⌝) }} := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iintro %Φ ⟨#Hpkg, #Hlg, Hwh⟩ HΦ
+  iunfold walWh at Hwh
+  icases Hwh with ⟨%hp, Hak, #Hs, #Hai, %w, %i, %ic, %t, %hah, Hw, #Ht⟩
+  obtain ⟨hne, had, hdd⟩ := hp
+  obtain ⟨harm, hfr⟩ := hah
+  iapply (wp_notCrashed_acc _ _ rfl)
+  iintro Hnc
+  imod walTornIds a X γw γk γhw γnm γtw w i t ic .handle harm hfr $$ [Hw Hnc] with ⟨Hnc, Hw, %hids⟩
+  · iframe Hs Ht Hw Hnc
+  imodintro
+  iframe Hnc
+  obtain ⟨id, cid, hids⟩ := hids
+  icases walAreaFreshAK_split a _ $$ Hak with ⟨Hfh, Hheld, Hakb⟩
+  icases walAreaHeld_facts a 1 $$ Hheld with ⟨Hheld, %hfa⟩
+  obtain ⟨hia, hca, hP⟩ := hfa
+  ihave #Hlent := walStoreLentF a X γw γk γhw γnm γtw w i t ic hfr $$ Hs Ht
+  wp_apply (hT walStoreN (walTWt γw γk γhw w i t ic) (walTRows a γnm w i t ic) walTRowsP .handle lg a i id cid
+      EtcdGrove.walFresh 1 cfg.DataDir' had hia hca hP walStoreN_sub_walAuMask
+      (walRowUnl_mono (walTRows a γnm w i t ic) a i _ _ .handle (fun d h => h.1)
+        (walTRows_unl a γnm w i t ic .handle id cid harm hids)))
+    $$ [Hfh Hw Hheld] as %sl %err ⟨Hheld, Hfh, Hw, Hres⟩
+  · iframe; iframe #
+  iapply HΦ
+  isplitr [Hres]
+  · ihave Hak := Hakb $$ Hfh Hheld
+    iunfold walWh
+    iframe Hak Hs Hai
+    isplitr
+    · ipureintro; exact ⟨hne, had, hdd⟩
+    iexists w, i, ic, t
+    isplitr
+    · ipureintro; exact ⟨harm, hfr⟩
+    iframe Hw Ht
+  iexact Hres
+
+/-- **`fileutil.IsDirWriteable(cfg.WALDir())` on the WAL side after `(false, nil)`** (`walTornF.law`'s second
+conjunct's WAL part, any frame `F`): the probe's pin over the store's update at the torn probe (`walTornAU`,
+`walDirWritableAU`); `walWh` back. -/
+theorem walHaveDirW
+    (hW : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
+      go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.spec (GF := GF) (hG := hG))
+    [go.BasicIntoValInj] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF)
+    (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (γw γk γhw γnm γtw : GName) (F : IProp GF) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗
+        walWh cfg a X γw γk γhw γnm γtw ∗ F }}
+      (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable)) (Val #cfg.DedicatedWALDir'))
+    {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗ walWh cfg a X γw γk γhw γnm γtw ∗ F }} := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iintro %Φ ⟨#Hpkg, Hwh, HF⟩ HΦ
+  iunfold walWh at Hwh
+  icases Hwh with ⟨%hp, Hak, #Hs, #Hai, %w, %i, %ic, %t, %hah, Hw, #Ht⟩
+  obtain ⟨hne, had, hdd⟩ := hp
+  obtain ⟨harm, hfr⟩ := hah
+  icases walAreaFreshAK_split a _ $$ Hak with ⟨Hfh, Hheld, Hakb⟩
+  ihave Hau := walTornAU a X γw γk γhw γnm γtw w i t ic .handle harm hfr $$ Hs Ht Hw
+  have hdir : cfg.DedicatedWALDir' = a.dir := by rw [hdd, had]
+  rw [hdir]
+  wp_apply (walDirWritableAU hW a i 1 (walTWt γw γk γhw w i t ic .handle)) $$ [Hau Hfh Hheld]
+    as %err ⟨#He, Hw, Hfh, Hheld⟩
+  · iframe Hau Hfh Hheld
+  iapply HΦ
+  iframe He HF
+  ihave Hak := Hakb $$ Hfh Hheld
+  iunfold walWh
+  iframe Hak Hs Hai
+  isplitr
+  · ipureintro; exact ⟨hne, had, hdd⟩
+  iexists w, i, ic, t
+  isplitr
+  · ipureintro; exact ⟨harm, hfr⟩
+  iframe Hw Ht
+
+open go_etcd_io.etcd.server.v3.etcdserver.cindex in
+/-- **On the WAL side after `(false, nil)` `bootstrapWALFromSnapshot` does not return** (`walTornF.law`'s third
+conjunct, given the backend part `walTornBk`): `wp_tornLentG` at the store's lent rows (`walStoreLentF`), the torn
+record giving `htorn`, the files' lens facts at the empty history (`walTRows_unl`, `walTRows_drop`). -/
+theorem walHaveTornW
+    (hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
+    (hFatal : zap.Logger.Fatal.spec (GF := GF) (hG := hG))
+    (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
+    (hErr : zap.Error.spec (GF := GF) (hG := hG))
+    (hGI : raftpb.SnapshotMetadata.GetIndex.specCC (GF := GF) (hG := hG))
+    (hGT : raftpb.SnapshotMetadata.GetTerm.specCC (GF := GF) (hG := hG))
+    (hOpen : ∀ [S : ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [W : WalFs.WalGS GF]
+      [go.BasicIntoValInj], go_etcd_io.etcd.server.v3.storage.wal.Open.spec (GF := GF) walSrvMr)
+    (hReadAll : ∀ [S : ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [W : WalFs.WalGS GF]
+      [go.BasicIntoValInj],
+      go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.spec (GF := GF) walSrvP walSrvMr)
+    (hClose : ∀ [S : ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [W : WalFs.WalGS GF]
+      [go.BasicIntoValInj] (Sio : Fs.IoSet) [Fs.FsStepSat (Fs.NoIoErr Sio)],
+      go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.spec (GF := GF) (Sio := Sio) walSrvP walSrvMr)
+    (hRepair : ∀ [S : ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [W : WalFs.WalGS GF]
+      [go.BasicIntoValInj], wal.Repair.spec (GF := GF) walSrvMr)
+    (hRepairH : ∀ [S : ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [W : WalFs.WalGS GF]
+      [go.BasicIntoValInj], wal.Repair.specHeld (GF := GF))
+    (hDrop : ∀ [S : ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [W : WalFs.WalGS GF]
+      [go.BasicIntoValInj],
+      go_etcd_io.etcd.server.v3.storage.wal.WAL.RecordSnapshotDrop.spec (GF := GF) walSrvP walSrvMr)
+    (hUnm : unmarshalWALMetadata.spec (GF := GF) (hG := hG))
+    [inj : go.BasicIntoValInj] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF)
+    (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (γw γk γhw γnm γtw : GName) (bp : Loc)
+    (hU : cfg.UnsafeNoFsync' = false) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
+        walWh cfg a X γw γk γhw γnm γtw ∗ walTornBk cfg bp }}
+      (App (App (Val (@! bootstrapWALFromSnapshot)) (Val #cfg)) (Val #bp))
+    {{ (bw : Loc) (err : GoInterface), RET (PairV #bw #err); False }} := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iintro %Φ ⟨#Hpkg, #Hlg, Hwh, Hbk⟩ HΦ
+  iunfold walWh at Hwh
+  icases Hwh with ⟨%hp, Hak, #Hs, #Hai, %w, %i, %ic, %t, %hah, Hw, #Ht⟩
+  obtain ⟨hne, had, hdd⟩ := hp
+  obtain ⟨harm, hfr⟩ := hah
+  iapply (wp_notCrashed_acc _ _ rfl)
+  iintro Hnc
+  imod walTornIds a X γw γk γhw γnm γtw w i t ic .handle harm hfr $$ [Hw Hnc] with ⟨Hnc, Hw, %hids⟩
+  · iframe Hs Ht Hw Hnc
+  imodintro
+  iframe Hnc
+  obtain ⟨id, cid, hids⟩ := hids
+  icases walAreaFreshAK_split a _ $$ Hak with ⟨Hfh, Hheld, -⟩
+  icases walAreaHeld_facts a 1 $$ Hheld with ⟨Hheld, %hfa⟩
+  obtain ⟨hia, hca, hP⟩ := hfa
+  ihave #Hlent := walStoreLentF a X γw γk γhw γnm γtw w i t ic hfr $$ Hs Ht
+  iunfold walTornBk at Hbk
+  icases Hbk with ⟨%bdq, %bb, %sdq, %so, Hbp, Hsnap⟩
+  have hD : a.dir = cfg.DedicatedWALDir' := by rw [had, hdd]
+  have hN : a.dir ≠ [] := by
+    obtain ⟨-, hd⟩ := hia
+    intro h
+    rw [hd] at h
+    first
+      | simp at h
+      | (have := congrArg List.length h; simp at this)
+  wp_apply (EtcdGrove.bootstrapWALFromSnapshot.wp_tornLentG hWALDir hFatal hInfo hErr hGI hGT hOpen hReadAll hClose
+      hRepair hRepairH hDrop hUnm
+      walStoreN (walTWt γw γk γhw w i t ic) (walTRows a γnm w i t ic) walTRowsP
+      iprop(srvFilesLent walStoreN (walTWt γw γk γhw w i t ic) (walTRows a γnm w i t ic) walTRowsP ∗
+        WalFs.walTornI (W := a.W) a.dir i)
+      a id cid i EtcdGrove.walFresh [] .handle .handle
+      (by iintro ⟨#H, -⟩; iexact H)
+      (walTRows_unl a γnm w i t ic .handle id cid harm hids)
+      (Std.IsPreorder.le_refl _)
+      (walTRows_drop a γnm w i t ic .handle harm)
+      (by iintro H; iexact H)
+      (by iintro ⟨-, #H⟩; iexact H)
+      cfg bp bdq bb sdq so 1 walStoreN_sub_walAuMask hU hD hN hia hca hP)
+    $$ [Hbp Hsnap Hfh Hw Hheld] as %bw %err Hf
+  · iframe; iframe #
+    try (iintro !>; iright; iexact Ht)
+  iexfalso
+  iexact Hf
+
+/-- **The data side's part of the Torn steps** (OPEN law: a hypothesis, never an axiom; the data side's, the dataRemoveF
+successor's; H7-discard2 task 3, ledger "H7-discard2 task 3"; SCAFFOLD's open-law table): (i) the data frame after
+`bootstrapBackend` (`Fxh`) is the one after the directory probe (`Fxh2`), the probe touching no data; (ii) after the
+probe it holds `wp_tornLentG`'s backend part at the record (`walTornBk`): the backend record `bootstrapBackend`
+returned, its metadata backend at the first start's empty contents, the consistent index. -/
+abbrev walTornDataBridge.law (S : BtFData GF) : Prop :=
+  ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (dc : DataN) (cl : DataCl GF) (g : DataG) (γt : GName)
+    (d : DataAbs) (bkl : Loc), dc.dd = cfg.DataDir' →
+    (S.Fxh cfg dc cl g γt d bkl ⊢ S.Fxh2 cfg dc cl g γt d bkl) ∧ (S.Fxh2 cfg dc cl g γt d bkl ⊢ walTornBk cfg bkl)
+
+/-- **`walTornF.law`** at a WAL side whose `Wh`, `Wh1`, `Wh2` are `walWh`: the backend step from the data side
+(`hHB`, over `walWh_vse`), the directory probe (`walHaveDirW`) and `bootstrapWALFromSnapshot` (`walHaveTornW`) with
+the data side's `walTornDataBridge.law`. -/
+theorem walTornF_holds
+    (hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
+    (hFatal : zap.Logger.Fatal.spec (GF := GF) (hG := hG))
+    (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
+    (hErr : zap.Error.spec (GF := GF) (hG := hG))
+    (hGI : raftpb.SnapshotMetadata.GetIndex.specCC (GF := GF) (hG := hG))
+    (hGT : raftpb.SnapshotMetadata.GetTerm.specCC (GF := GF) (hG := hG))
+    (hOpen : ∀ [S : ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [W : WalFs.WalGS GF]
+      [go.BasicIntoValInj], go_etcd_io.etcd.server.v3.storage.wal.Open.spec (GF := GF) walSrvMr)
+    (hReadAll : ∀ [S : ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [W : WalFs.WalGS GF]
+      [go.BasicIntoValInj],
+      go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.spec (GF := GF) walSrvP walSrvMr)
+    (hClose : ∀ [S : ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [W : WalFs.WalGS GF]
+      [go.BasicIntoValInj] (Sio : Fs.IoSet) [Fs.FsStepSat (Fs.NoIoErr Sio)],
+      go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.spec (GF := GF) (Sio := Sio) walSrvP walSrvMr)
+    (hRepair : ∀ [S : ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [W : WalFs.WalGS GF]
+      [go.BasicIntoValInj], wal.Repair.spec (GF := GF) walSrvMr)
+    (hRepairH : ∀ [S : ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [W : WalFs.WalGS GF]
+      [go.BasicIntoValInj], wal.Repair.specHeld (GF := GF))
+    (hDrop : ∀ [S : ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [W : WalFs.WalGS GF]
+      [go.BasicIntoValInj],
+      go_etcd_io.etcd.server.v3.storage.wal.WAL.RecordSnapshotDrop.spec (GF := GF) walSrvP walSrvMr)
+    (hUnm : unmarshalWALMetadata.spec (GF := GF) (hG := hG))
+    (hW : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
+      go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.spec (GF := GF) (hG := hG))
+    [inj : go.BasicIntoValInj] (S : BtFData GF) (T : BtFWal GF)
+    (hWh : ∀ cfg a X γw γk γhw γnm γtw, T.Wh cfg a X γw γk γhw γnm γtw = walWh cfg a X γw γk γhw γnm γtw)
+    (hWh1 : ∀ cfg a X γw γk γhw γnm γtw bkl, T.Wh1 cfg a X γw γk γhw γnm γtw bkl = walWh cfg a X γw γk γhw γnm γtw)
+    (hWh2 : ∀ cfg a X γw γk γhw γnm γtw bkl, T.Wh2 cfg a X γw γk γhw γnm γtw bkl = walWh cfg a X γw γk γhw γnm γtw)
+    (hHB : ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF) (X : WalAbs → IProp GF)
+      [∀ w, Timeless (X w)] (γw γk γhw γnm γtw : GName) (dc : DataN) (cl : DataCl GF) (g : DataG) (γt : GName)
+      (d : DataAbs),
+      a.dir = srvWalDirOf cfg.DataDir' → cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' → dc.dd = cfg.DataDir' →
+      cfg.UnsafeNoFsync' = false →
+      bootFirstG.haveBackend.law cfg iprop(T.Wh cfg a X γw γk γhw γnm γtw ∗ S.Fx0 cfg dc cl g γt d)
+        (fun bkl => iprop(T.Wh1 cfg a X γw γk γhw γnm γtw bkl ∗ S.Fxh cfg dc cl g γt d bkl)))
+    (hBr : walTornDataBridge.law S) :
+    walTornF.law S T := by
+  intro cfg a X _ γw γk γhw γnm γtw dc cl g γt d had hdd hdc hU
+  refine ⟨hHB cfg a X γw γk γhw γnm γtw dc cl g γt d had hdd hdc hU, ?_, ?_⟩
+  · intro bkl
+    simp only [hWh1, hWh2]
+    iintro %Φ ⟨#Hpkg, Hw, HF⟩ HΦ
+    ihave HF := (hBr cfg dc cl g γt d bkl hdc).1 $$ HF
+    wp_apply (walHaveDirW hW cfg a X γw γk γhw γnm γtw (S.Fxh2 cfg dc cl g γt d bkl)) $$ [Hw HF]
+      as %err ⟨#He, Hw, HF⟩
+    · iframe Hw HF
+    iapply HΦ
+    iframe He Hw HF
+  · intro bkl
+    simp only [hWh2]
+    iintro %Φ ⟨#Hpkg, #Hlg, Hw, HF⟩ HΦ
+    ihave HF := (hBr cfg dc cl g γt d bkl hdc).2 $$ HF
+    wp_apply (walHaveTornW hWALDir hFatal hInfo hErr hGI hGT hOpen hReadAll hClose hRepair hRepairH hDrop hUnm
+        cfg a X γw γk γhw γnm γtw bkl hU) $$ [Hw HF] as %bw %err Hf
+    · iframe Hw HF
+      iexact Hlg
+    iexfalso
+    iexact Hf
+
 
 end exist
 

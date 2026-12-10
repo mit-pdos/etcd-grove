@@ -455,12 +455,6 @@ theorem newPostK_hvV (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) 
     newPostK (GF := GF) γ P W Pk K b D ⊢ newPostK γ P W Pk K b D ∗ hvV γ (hvWInit P D) :=
   newPostKM_hvV γ P W Pk K b D none
 
-/-- (hNS H7, N4 (b1)) **The create an open's outcome reports, committed** (`bbolt.openDur` at the holder `inv`):
-`osCommitted y` when the open created the file in the operation numbered `y`, nothing when it found the file. -/
-def ocDur [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] : Option (Nat × Nat × Fs.Ino) → IProp GF
-  | some (y, _, _) => Fs.osCommitted y
-  | none => emp
-
 /-- (G1 (β), 2026-11-29) **The file a constructor in the mode `md` takes**, at the path `path`:
 - plain: the file at `path` holding `D` (`fileHolds`);
 - crash mode (`crash i0 KB …`): the database syncing (`noFsync = false`, bbolt's crash-mode `Open` needs it); the
@@ -494,9 +488,9 @@ def newFileM (path : GoString) (noFsync : Bool) (D : Data)
             bkRecAt x.2 D KB IC Out gic gout γt P W Pk ∗ crOut j N b h (DFrac.own r) x.1))
           Qc ((((⊤ : CoPset) \ ↑(dbNs path)) \ ↑Fs.osN) \ ↑Fs.osShN) ∗
         -- (hNS H7, N4 rev. 2, (b1)) after the open: `Open`'s outcome `oc` (tied to the commit's by the inode), the
-        -- caller's part of the claim as it left it, and the create committed, to `Qo`
-        (∀ x oc, ⌜crIno b h oc x.2⌝ -∗ Qc x -∗ osCrOutO j N b h qo oc -∗
-          ocDur oc -∗ Qo (oc, x.2))) ∗
+        -- caller's part of the claim as it left it, to `Qo` (until 2026-12-09 also the create committed, `ocDur`:
+        -- a file's fsync commits no name, fsync(2); the name's durability is `syncBackendDir`'s, after the open)
+        (∀ x oc, ⌜crIno b h oc x.2⌝ -∗ Qc x -∗ osCrOutO j N b h qo oc -∗ Qo (oc, x.2))) ∗
       -- (K-15) the payload's step law and the certificate predicate saved at the mode's name `gic`
       kbStepI KB IC ∗ kbSyncI KB Out ∗ savedPredOwn gic DFrac.discard (fun p : Data × Data => IC p.1 p.2) ∗
         savedPredOwn gout DFrac.discard Out)
