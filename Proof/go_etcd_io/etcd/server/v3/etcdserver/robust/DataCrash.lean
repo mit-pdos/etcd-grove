@@ -2871,11 +2871,114 @@ theorem dataBody_crash_ren (j : w64) : dataBodyCrashAt (GF := GF) (G := G) (.ren
   · unfold dataSnapIdleTie; iright; ileft; ipureintro; rfl
   simp only [List.append_assoc, List.singleton_append]; iexact Hr
 
-/-- (liveinst T1, D-T1.2) **The crash law at a live install** (`live j false`: the old open's commit invariant's crash
-with the rename's pair promise, the image revived from the live lend when the rename is lost; `live j true`: as
-`run false`'s, a closed, settled file at the new open's names). -/
+/-- (liveinst T1, D-T1.2) `live j true`: as `run false`'s, a closed, settled file (the image `is`, named here `i0`) at
+the new open's names `m` (named here `no`), its payload read with `dataKB_live`. -/
+theorem dataBody_crash_live_dur (j : w64) : dataBodyCrashAt (GF := GF) (G := G) (.live j true) := by
+  intro Q L L' D tt V' Js c cl g d hQ hfs hV2 hw hJs hlk hsd hfit hD
+  obtain ⟨⟨Sc, okc, hasc, nec⟩, -⟩ := id hfs
+  have hSc : Sf = Sc := Hf.sem_eq.symm.trans hasc.sem_eq
+  subst hSc
+  simp only [dataBodyAt, dataUnbornIn, dataUnbornOut, dataCarryAt]
+  iintro Hr #Hcr #Hsi' Hc1 Hc2 Hc3 HJs Hkept Hsn #HH Hb -
+  icases Hb with ⟨%jd, %J, %i0, %Dl, %x, %no, %htie, Hborn, Hix, Hsp, Hdn, Hf, HK, Hγ, Hlive, Hsnaps⟩
+  obtain ⟨-, -, hrd, hx1, hlvl⟩ := htie
+  icases dataH_sh (hG := ⟨G, atCtxD L⟩) c cl g $$ HH with #Hsi
+  -- the spine `member/snap`, durable
+  imod memberCrash.osSpineDur_crash Q (atCtxD L) (atCtxD L') D tt V' c.R ⊤ (by simp) [go!"member", go!"snap"] jd J
+    $$ Hsi Hr Hsp with ⟨%hwk, Hr⟩
+  obtain ⟨jm, h1, h2⟩ := walk_two hwk
+  have tDm : WalFs.TDesc V'.now jd jm := .step jd _ jm .refl h1
+  have tDJ : WalFs.TDesc V'.now jd J := .step jm _ J tDm h2
+  -- the name `db` and the backend file
+  iunfold dataDbNameV at Hdn
+  icases Hdn with ⟨Hdn, -⟩
+  iunfold dataDbName at Hdn
+  icases Hdn with ⟨-, %h, Hn, #Hnc⟩
+  imod nameCrash_crash Q (atCtxD L) (atCtxD L') D tt V' c.R J go!"db" (DFrac.own (1 : Qp).half) h (durNamed i0) ⊤ (by simp)
+    $$ Hsi Hr Hn Hnc with ⟨%hdb, Hr, -⟩
+  unfold durNamed at hdb
+  have hi0 : i0 ∉ D := fun hm => hD jd hrd i0 hm J _ tDJ hdb
+  ihave Hfile : iprop(|={⊤}=> ∃ D' : backend.Data, ⌜x ≤ cl.idx D' ∧ dbLive D'⌝ ∗ dataBkLeft L' i0 D' ∗ cl.KBc D' D' ∗
+      crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) (i0 :: D) tt V') $$ [Hf HK Hγ Hlive Hr Hc1]
+  · iclear Hγ Hc1
+    ihave ⟨-, -, HK, -⟩ := dataKB_live (hG := ⟨G, atCtxD L⟩) no cl Dl Dl $$ [Hlive HK]
+    · iframe Hlive HK
+    ihave Hf := bbolt.fileHoldsMDurS_dur (hG := ⟨G, atCtxD L⟩) i0 Dl $$ Hf
+    icases fileHoldsMDurS_crash Q (atCtxD L) (atCtxD L') D tt V' i0 hi0 ⟨J, go!"db", hdb⟩ Dl $$ Hr Hf
+      with ⟨Hf, Hr⟩
+    imodintro
+    iexists Dl
+    isplitr; · ipureintro; exact ⟨hx1, hlvl⟩
+    iframe Hr HK
+    unfold dataBkLeft; ileft; iexact Hf
+  imod Hfile with ⟨%D', %hD', Hfile, HKc, Hr⟩
+  -- (D10) the outcome at the payload's backend
+  obtain ⟨d', hdd, hp', hsn⟩ : ∃ d' : DataAbs, d'.db = some D' ∧ d'.pend = none ∧ d'.snaps = d.snaps :=
+    ⟨{ d with db := some D', pend := none }, rfl, rfl, rfl⟩
+  -- the snapshot directory
+  have hlkJ := hlk jd jm J hrd h1 h2
+  iunfold dataSnapNew at Hsn
+  icases Hsn with (%hno | ⟨%J', %hJ', Hio, HJn⟩)
+  · iexfalso; ipureintro; exact hno J hlkJ
+  rw [hlkJ] at hJ'
+  simp only [Option.some.injEq, Node.dir.injEq] at hJ'
+  subst hJ'
+  obtain ⟨hjd, hJm⟩ := hJs jd hrd
+  have hjm' : jm ≠ jd := named_ne_root hw hrd h1
+  icases bigSepL_take hjd $$ HJs with ⟨Hjd, HJs⟩
+  icases bigSepL_take ((List.mem_erase_of_ne hjm').2 (hJm jm h1)) $$ HJs with ⟨Hjm, -⟩
+  imod dataSnapOpen L' c V' hV2 jd jm J hrd h1 h2 hsd hfit nec $$ Hsi' Hjd Hjm Hio HJn
+    with ⟨-, -, #Hsp', Hraw, Hslots, HdbN, Hcall⟩
+  have hDs : ∀ x ∈ i0 :: D, ∀ i, V'.now.entry J (snap.snapDBName i) ≠ some (.file x) := by
+    intro x hx i
+    rcases List.mem_cons.1 hx with rfl | h
+    · exact file_ne_of_ne hw hdb (.inr (snapDBName_ne_db i).symm)
+    · exact hD jd hrd x h J _ tDJ
+  have hDt : ∀ x ∈ i0 :: D, V'.now.entry J go!".touch" ≠ some (.file x) := by
+    intro x hx
+    rcases List.mem_cons.1 hx with rfl | h
+    · exact file_ne_of_ne hw hdb (.inr (by decide))
+    · exact hD jd hrd x h J _ tDJ
+  isimp only [DataPh.preMove, Bool.false_eq_true, ↓reduceIte] at Hkept
+  ihave Hkept := dataKeptW_of_kept L c V' nec $$ Hkept
+  -- (#92 d4 M′ C3) what the take left: a revival kit and the removal facts' weakening (no committed record here)
+  imod dataFloor_crashK Q L L' (i0 :: D) tt V' c cl g x noRec $$ Hsi Hr Hix with ⟨Hr, Hix, Hfl⟩
+  icases Hfl with (⟨%ko, Hkit, HW⟩ | ⟨%j', %Js', -, Hrc⟩)
+  rotate_left
+  · unfold noRec; iexfalso; iexact Hrc
+  imod dataSnap_crash Q L L' (i0 :: D) tt V' c cl g d J ko nec hV2 hlkJ hDs hDt
+    $$ Hc2 Hc3 Hcr Hkept HH Hsnaps Hraw Hslots Hr Hkit HW with ⟨%D4, Hkeep', HsC, Hr⟩
+  -- the new generation's name `db`
+  imod dataDbNameFresh L' V' hV2 J i0 hdb hfs $$ HdbN with Hdn'
+  imodintro
+  iexists d', true, D4 ++ [i0]
+  isplitr; · ipureintro; exact .inr ⟨rfl, hsn, hp'⟩
+  isplitl []; · iempintro
+  isplitl [Hsp' Hdn' Hcall Hfile Hkeep']
+  · unfold dataIdle dataIdleBorn
+    simp only [↓reduceIte]
+    isplitr; · ipureintro; exact hp'
+    iexists jd, J, i0, D'
+    isplitr; · ipureintro; exact ⟨hrd, hdd⟩
+    iframe Hsp' Hdn' Hcall Hfile Hkeep'
+  isplitl [Hborn HKc Hix HsC]
+  · iapply dataCarry_born L L' c cl hsn hdd hD'.2 x (fun D h => by rw [hdd] at h; cases h; exact hD'.1)
+    iframe Hborn HKc Hix HsC
+  isplitr
+  · unfold dataSnapIdleTie; iright; ileft; ipureintro; rfl
+  simp only [List.append_assoc, List.singleton_append]; iexact Hr
+
+
+/-- (liveinst T1, D-T1.2) `live j false`: the old open's commit invariant's crash with the rename's pair promise, the
+image revived from the live lend when the rename is lost. -/
+theorem dataBody_crash_live_ren (j : w64) : dataBodyCrashAt (GF := GF) (G := G) (.live j false) := by
+  sorry -- liveinst T1: waits on the live-take design
+
+/-- (liveinst T1, D-T1.2) **The crash law at a live install**, by `dur`. -/
 theorem dataBody_crash_live (j : w64) (dur : Bool) : dataBodyCrashAt (GF := GF) (G := G) (.live j dur) := by
-  sorry -- liveinst T1: helper D proves it
+  cases dur
+  · exact dataBody_crash_live_ren j
+  · exact dataBody_crash_live_dur j
 
 /-- **The body's crash law** (`dataStore_crash`'s core, private), by sub-state. -/
 theorem dataBody_crash (ph : DataPh) : dataBodyCrashAt (GF := GF) (G := G) ph := by
