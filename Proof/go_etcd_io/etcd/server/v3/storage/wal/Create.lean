@@ -1084,7 +1084,7 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
       rotate_left
       · exact absurd rfl he3
       ihave Hff : (os.ownFile f fd (child (child r (tmpName nm)) (walFileName 0 0)) (DFrac.own 1) ∗ osFd fd (DFrac.own 1) (⟨i, false, true, lo, lk⟩ : OsFd)) $$ [HBW]
-      · icases HBW with (⟨%a3, %b3, HB⟩ | ⟨%o3, HW⟩)
+      · icases HBW with (⟨%a3, %b3, HB⟩ | ⟨%o3, -, HW⟩)
         · iunfold os.fileBI at HB
           icases HB with ⟨HB, -⟩
           iunfold os.fileB at HB

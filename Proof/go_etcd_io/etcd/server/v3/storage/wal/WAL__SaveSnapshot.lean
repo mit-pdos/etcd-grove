@@ -512,7 +512,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_pre
           S (out ++ pend ++ snapFrame Mr c sm al)) ∨
        (⌜err ≠ GoInterface.nil⌝ ∗ ∃ (c' : w32) (pend' : List w8),
           ownEncoder e (wal.fileWi f) c' pend' ∗
-          ((∃ a b : List w8, B a b) ∨ (∃ o : List w8, W o)))) }} := by
+          ((∃ a b : List w8, B a b) ∨ (∃ o : List w8, ⌜¬ Fs.FsNoErrIno⌝ ∗ W o)))) }} := by
   wp_start as ⟨%hcs, %hlim, %hlim47, %hsync, %hseek, #Hw, #Hseg, Hfp, Hdrop, #Henv, #Hzap, #Hpb, Hpre, He, Hout, #Hs⟩
   ihave #Hs0 := Hs
   iunfold walSnapAt at Hs
@@ -678,9 +678,9 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_pre
       · ipureintro; exact H0
       iexists _, _
       iframe He
-      icases Hbad with (Hb | ⟨-, Hw'⟩)
+      icases Hbad with (Hb | ⟨%Hni, Hw'⟩)
       · ileft; iexists _, _; iexact Hb
-      · iright; iexists _; iexact Hw'))
+      · iright; iexists _; iframe Hw'; ipureintro; exact Hni))
 
 end pre
 
