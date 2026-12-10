@@ -31049,7 +31049,7 @@ pass at fork `ffcd2bf`).
   - B9 `(mem' !! id).isSome` → `U id ≠ none`, over a restart URL map `U` passed as a parameter (with
     `memUrlsOk U mem'`), discharged by the callers from `id ∈ ps`; `bootClusterDoneR`'s `isRaftClusterU c (memUrls
     mem)` → `isRaftClusterU c U` (the (A7) statement, owned here).
-  - `specFolded`'s owned case drops `ms' !! lid ≠ none`.
+  - `specFolded`'s owned case drops the premise `(mem' !! lid).isSome` and the post's `ms' !! lid ≠ none`.
   - The `IsMemberExist.spec_static` posts carry the new disjunction (no caller uses that part).
 - **Rejected:** E3 (`rcLocalIn` with no presence fact at all: B9 and the premise drop cleanly) gives up the witness,
   so a pre-side row would also cover a local member gone for good. Pure existentials (`∃ boot list vs, k, dom ms =
@@ -31058,4 +31058,5 @@ pass at fork `ffcd2bf`).
   supplied to `Finalize`) needs a new raft fact. `Finalize` sees nothing of raft, so dropping B9 outright and keeping a
   witness are incompatible; E1′ keeps B9 as the weaker `U id ≠ none`.
 - **Decision:** Upamanyu #84 7593617885 item 4 (the 13 top-level theorems), Frans #84 7586921824 (the axiom rows),
-  coordinator-E #84 7593848300 (E1′).
+  coordinator-E #84 7593848300 (E1′); `specFolded`'s owned-case premise `(mem' !! lid).isSome` dropped as well as
+  its post `ms' !! lid ≠ none` (that hypothesis assumes more there), coordinator-E #84 7594080808.
