@@ -129,7 +129,7 @@ private theorem rep_cast (P : IProp GF) (a b : Nat) :
 /-- (keepfix (c) step 2, T4/T5) **The files' hard state certifies its commit at its term** (the restart contracts'
 `HrtC` premise): the records' hard state is raft's durable state's term (`StorageHoldsHF`) and its commit at most
 the durable commit, which raft committed at that term (`raftState_committedAtTerm`). -/
-private theorem srvHrtC_of_raftState {Sm : StorageModel GF} (cl : Cluster) (id : w64) (S : RaftState) (σ : StorContents)
+private theorem srvHrtC_of_raftState [StorageModel GF] (cl : Cluster) (id : w64) (S : RaftState) (σ : StorContents)
     (h : StorageHoldsHF S σ) (E : CoPset) (hE : (↑srvClusterN : CoPset) ⊆ E) :
     isCluster (GF := GF) cl srvClusterN ∗ raftState cl id S ⊢ |={E}=>
       raftState cl id S ∗ (⌜σ.hs.Commit' = W64 0⌝ ∨ □ srvRtCert cl σ.hs.Commit' σ.hs.Term') := by
@@ -394,7 +394,7 @@ theorem NewServer.wp_proofRG
   have HB4 : σ.b = 0 → σ.base.term' = W64 0 := baseTerm0_of_full Hfp.1 Hsw.1
   clear Hfp
   -- (keepfix (c) step 2, T5) the files' hard state's term certifies its commit (raft's durable state's)
-  imod srvHrtC_of_raftState γ.cl _ S σ Hsw.1 ⊤ (fun _ _ => CoPset.mem_full) $$ [HisC HrS] with ⟨HrS, #HrtC⟩
+  imod srvHrtC_of_raftState γ.cl id S σ Hsw.1 ⊤ (fun _ _ => CoPset.mem_full) $$ [HisC HrS] with ⟨HrS, #HrtC⟩
   · iframe HisC HrS
   -- `bootstrap`'s restart contract at the image (D6 T4: its instance, `bootstrapAtR`)
   ihave #Hboot' := HbootR
