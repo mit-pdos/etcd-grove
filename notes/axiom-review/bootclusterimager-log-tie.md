@@ -28,6 +28,14 @@ The conclusion is false: `restModel 0 boot []`'s members are `memBoot boot` (one
 the entailment is false, not vacuous: every result taking the hypothesis rests on a false premise. G12b's analysis
 assumed `L` was the log's first `i` entries; the statement never said so.
 
+## A second hole: the tracked buckets
+
+The premises `P.has membersBI` (and the two others) say only that the buckets are in the table (`P.BT`), not that they
+are tracked (`P.RB`). `rbData P D` keeps only `P.RB` buckets, so at a `P` with `P.RB "members" = false`,
+`withMemBkts` makes `members` empty and the conclusion fails at every non-empty membership, legitimate `L` included.
+The caller passes `d.P` of a `KBReal`, where `schema.kb_RB` gives `RB` of every rest bucket. Fix: premises
+`P.RB n = true` for the three (or `P = d.P`).
+
 ## The fix (proposed, #84)
 
 What `clusterImageOk_restModel.spec` took at crk-noax: the server's raft log invariant and a committed-log lower bound,

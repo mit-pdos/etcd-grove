@@ -29986,7 +29986,8 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
 - **Defect:** nothing relates `L` (or `i`) to the boot log. At `L = []`, `i = boot.length` every premise holds
   (`restModel 0 boot []` is `restBoot boot`, so the peer-URL premise is trivial), and the conclusion claims
   `clusterImageOk` of `memBoot boot` (every boot member) over `restBootBk`'s empty `members` bucket. `clusterBuiltR` is
-  satisfiable, so the law is false and every result taking it rests on a false premise.
+  satisfiable, so the law is false and every result taking it rests on a false premise. Also: `P.has` (the table)
+  does not make the buckets tracked (`P.RB`), and `rbData` drops untracked ones: false at any `P` with `RB "members" = false`.
   `notes/axiom-review/bootclusterimager-log-tie.md`. Found proving (A4) (#84 7579347796).
 - **Evidence:** `InvImage.lean:216` (`imageRestAt`: no length or prefix tie), `InvRest.lean:360-397` (`memBoot`,
   `restBoot`, `restModel`), `InvRest.lean:843` (`memBucketsOk`'s first clause). The same defect
