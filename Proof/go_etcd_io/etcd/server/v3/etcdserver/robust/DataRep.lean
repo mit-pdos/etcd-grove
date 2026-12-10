@@ -31,6 +31,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirCrash
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirRaw
 public import Proof.os.SharedAuX
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalStore
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CindexBackend
 
 @[expose] public section
 

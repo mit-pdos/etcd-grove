@@ -33,8 +33,8 @@ The pre is the custody's resources (code's WAL witness, `walFilesH`, the area's 
 (`compK`'s `Bt` does not take them). The posts leave the data store at the open in flight (`dataKeptK`/`dataRecK`),
 which the caller steps to `run true` (`dataPostRun`/`dataPostRec`, an update with two credits).
 
-No `sorry`, no `axiom` here; (D10 R1) `dataRecLaw` reaches `dataRen_step`'s open `hTie` (`DataRestartOpen.lean`), so
-the recover case and `bootRestartS_holds` rest on that `sorry`. Defs tier.
+No `sorry`, no `axiom` here (T+B1, H7-D10e 2026-12-09: `dataRen_step`'s `hTie` discharged, from `Close`'s record, the
+recovery's comparison and `dataRecLaw`'s `hidx`, here the image's index key). Defs tier.
 -/
 module
 
@@ -146,9 +146,12 @@ def bootRestartS.kept (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.Ser
       (IC0 : backend.Data → backend.Data → IProp GF) (Out0 : backend.Data → IProp GF) (gic0 gout0 γo : GName)
       -- the revival's recovery open (a torn WAL may reach it, `nt = false`)
       (IC1 : backend.Data → backend.Data → IProp GF) (Out1 : backend.Data → IProp GF) (gic1 gout1 γo1 : GName),
-    ⌜σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit ∧ walReadFacts σ ∧ γ.cl.bootLen ≤ σ.commit ∧
+    ⌜σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit ∧ walReadFacts σ ∧
+      -- (#84 7592074441 item 3 (b), 7592429692, 2026-12-10) the bootstrap-log bounds for a boot member (`id ∈ γ.vs`):
+      -- a member added later may save `Commit: 0` before it catches up (ledger 2026-12-10 "crash restart bounds")
+      (id ∈ γ.vs → γ.cl.bootLen ≤ σ.commit) ∧
       (σ.b = 0 → σ.base.term' = W64 0) ∧
-      γ.cl.bootLen ≤ uint.nat i ∧ 0 < γ.cl.bootLen ∧ γ.cl.bootLen = γ.boot.length ∧
+      (id ∈ γ.vs → γ.cl.bootLen ≤ uint.nat i) ∧ 0 < γ.cl.bootLen ∧ γ.cl.bootLen = γ.boot.length ∧
       bootCfgOk cfg ∧ cfg.ForceNewCluster' = false ∧ cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' ∧
       storage.dbOpensOk ∧ storage.snapOpensOk ∧ N + 7 + bootWB ≤ backend.wbInit ∧
       (∀ f, ((restModel (W64 0) γ.boot L).mem.lookup f).map apply.MemberM.peerURLs =
@@ -224,9 +227,12 @@ def bootRestartS.recover (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.
       (gic0 gout0 γo gic1 gout1 γo1 : GName),
     ⌜uint.nat i < σ.b ∧ uint.nat j = σ.b ∧
       metaIs D (i, metaTermOf D) ∧
-      walReadFacts σ ∧ γ.cl.bootLen ≤ σ.commit ∧ 0 < γ.cl.bootLen ∧
+      walReadFacts σ ∧
+      -- (#84 7592074441 item 3 (b), 7592429692, 2026-12-10) the bootstrap-log bounds for a boot member (`id ∈ γ.vs`):
+      -- a member added later may save `Commit: 0` before it catches up (ledger 2026-12-10 "crash restart bounds")
+      (id ∈ γ.vs → γ.cl.bootLen ≤ σ.commit) ∧ 0 < γ.cl.bootLen ∧
       γ.cl.bootLen = γ.boot.length ∧
-      γ.cl.bootLen ≤ σ.b ∧
+      (id ∈ γ.vs → γ.cl.bootLen ≤ σ.b) ∧
       (σ.b = 0 → σ.base.term' = W64 0) ∧
       bootCfgOk cfg ∧ cfg.ForceNewCluster' = false ∧ cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' ∧
       storage.dbOpensOk ∧ storage.snapOpensOk ∧ N + 7 + bootWB ≤ backend.wbInit ∧
@@ -458,7 +464,7 @@ theorem dataRevTake (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : 
   -- (D10 R1) no `idx D ≤ idx Dj` for the move any more: its bound is at the payload's current data (`hTie`)
   ihave #Hrec := dataRecLawL cfg dc cl g γt d J i0 D IC0 IC1 Out0 Out1 gic0 gout0 γo gic1 gout1 γo1 j Dj
     (config.snapDirOf cfg.DataDir') js (fun i' => iprop(⌜i' = ii⌝)) hnf (backendPath_child cfg) hdd.symm hdb hrec.1
-    hjD hDj $$ [$Hmv $Hreg $Hmk]
+    hjD hDj (fun D' m hm => by rw [hx D', bkImage.metaIdxOf_encMeta hm.1]) $$ [$Hmv $Hreg $Hmk]
   imodintro
   iframe Hnc
   iexists Dj, iprop(True), (1 : Qp).half, some (1 : Qp).half, js, (fun i' => iprop(⌜i' = ii⌝))
@@ -491,6 +497,9 @@ theorem bootRestartS.kept_holds
     %Out0 %gic0 %gout0 %γo %IC1 %Out1 %gic1 %gout1 %γo1 %Hp Himg Hpair
   obtain ⟨Hbi, Hic, Hrf, Hbc, Hb0, Hbi', Hbl, Hbeq, Hcok, Hfnc, Hwd, Hdb, Hso, Hwb, Hst, Hvot, Hcv, Hit, HM, Hbnd,
     Hrb, Hvsb, Hpsne, Hpsnd, Hps0, Hidps, Hlog, Hid, HidOk, Hdir, ho, hdr, hσ, hoid, Hadir, hXt, hX, hdd, hsl, hdb, hcl⟩ := Hp
+  -- (#84 item 3 (b)) the bootstrap-log bounds at this boot member (`id ∈ γ.vs`, the guard's)
+  replace Hbc := Hbc Hidps
+  replace Hbi' := Hbi' Hidps
   -- the backend's stored index is `i` (the image's meta keys): the revival's index bound
   icases Himg with ⟨%γkk, %A, %u, %hIm, Hmv⟩
   have hD : cl.idx D ≤ uint.nat i := by
@@ -609,6 +618,9 @@ theorem bootRestartS.recover_holds
   obtain ⟨Hij, Hjb, Hmeta, Hrf, Hbc, Hbl, Hbeq, Hbb, Hb0, Hcok, Hfnc, Hwd, Hdb, Hso, Hwb, Hst, Hvot, Hcv, Hit,
     HDne, HM, Hbnd, Hrb, Hvsb, Hpsne, Hpsnd, Hps0, Hidps, Hlog, Hid, HidOk, Hdir, ho, hdr, hσ, hoid, Hadir, hXt, hX, hdb,
     hDs, -, hdd, hsl, hcl⟩ := Hp
+  -- (#84 item 3 (b)) the bootstrap-log bounds at this boot member (`id ∈ γ.vs`, the guard's)
+  replace Hbc := Hbc Hidps
+  replace Hbb := Hbb Hidps
   -- the backend's stored index is `i` (its meta keys): the revival's index bound
   have hD : cl.idx D ≤ uint.nat i := by
     rw [hcl.2 D, bkImage.metaIdxOf_encMeta (i := i) Hmeta.1]; exact Nat.le_refl _
@@ -643,7 +655,15 @@ theorem bootRestartS.recover_holds
     (dataFx_exist hEx cfg dc cl g γt d J i0 IC0 Out0 gic0 gout0 γo D)
     rfl Hvsb Hpsne Hpsnd Hps0 Hidps Hlog Hid HidOk Hdir Hmeta Hbeq
     ⟨Hij, Hjb, Hrf, Hbc, Hbb, Hb0, Hcok, Hfnc, Hwd, Hdb, Hso, Hwb, Hst, Hvot, Hcv, Hit, HDne, Hbnd, Hadir⟩
-  ihave Hc := hcore $$ Hpkg HpairD Himg Hpair
+  -- (T+B1) the image's index is `j` (`dataRecLaw`'s `hidx`): its stored index key (`imageRestAt`) read by the client's
+  -- index reader (`dataClAt`)
+  icases Himg with ⟨%γkI, %AI, %uI, %hImg, HmI⟩
+  have hidx : cl.idx Ds = uint.nat j := by
+    rw [hcl.2 Ds, bkImage.metaIdxOf_encMeta (i := j) hImg.2.1.1]
+  ihave Hc := hcore $$ Hpkg HpairD [HmI] Hpair
+  · iexists γkI, AI, uI
+    iframe HmI
+    ipureintro; exact hImg
   iintro %Φ
   ihave Hc2 := Hc $$ %Φ
   icases Hc2 with #Hc2
@@ -661,7 +681,8 @@ theorem bootRestartS.recover_holds
   ihave #HI1 := dataIcLaw γ.cl (bootP (storage.openLimit cfg)) g cl IC1 Out1 gic1 gout1 γo1 $$ Hl1
   ihave #Hstop := dataStop cfg dc cl g γt d J i0 D γo
   ihave #Hrec := dataRecLaw cfg dc cl g γt d J i0 D IC0 IC1 Out0 Out1 gic0 gout0 γo gic1 gout1 γo1 j Ds
-    (config.snapDirOf cfg.DataDir') hnf (backendPath_child cfg) hdb hDs $$ [$HKB $HrgJ]
+    (config.snapDirOf cfg.DataDir') hnf (backendPath_child cfg) hdb hDs hidx
+    (fun D' m hm => by rw [hcl.2 D', bkImage.metaIdxOf_encMeta hm.1]) $$ [$HKB $HrgJ]
   iapply Hc2 $$ [Hzap Hfg Hvoff Hro Hreg HMc Hw Hfh Harea Hsh Hcl Hin HKp Hdirs Hpre Hγm Htake Htok]
   · iframe Hzap Hfg Hvoff Hro Hreg HMc Hw Hfh Harea Htp Hsh HKp Hdirs Htok Hγm
     isplitr
@@ -712,9 +733,7 @@ theorem bootRestartS.recover_holds
 
 include wal_sem os_sem ioutil_sem walpb_sem raftpb_sem inj in
 /-- **`bootRestartK.law` at the stores' contract** (`compK`'s `Bt := bootRestartS`), from the callee specs.
-**OPEN: `hTie` (R1/B1)** (D10, H7-D10e 2026-12-09): the recover case reaches `dataRen_step`'s open `hTie` (the current
-data's tie to the image, `DataRestartOpen.lean`); do not wire this instance into a closed result before it is
-discharged. (Until D10 it was vacuous: `bootRestartS`'s pre holds `dataOpenIn`, whose `kbStepI`/`kbSyncI` over `dataKB`
+(T+B1, H7-D10e 2026-12-09: `dataRen_step`'s `hTie`, open since D10 R1, is discharged.) (Until D10 it was vacuous: `bootRestartS`'s pre holds `dataOpenIn`, whose `kbStepI`/`kbSyncI` over `dataKB`
 no resource satisfied, ledger "`dataKBStep.law` is refutable"; they are the client's since D10, `dataKBStep_holds`.) -/
 theorem bootRestartS_holds
     (hC : ∀ [MemStorReg GF], bootRestartG.callees (GF := GF) (hG := hG))

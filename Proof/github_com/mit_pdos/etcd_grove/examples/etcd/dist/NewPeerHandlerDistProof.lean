@@ -183,12 +183,12 @@ theorem NewPeerHandler_dist.wp_proofG
   ihave #Hrco : etcdhttp.rcClusterOk (GF := GF) (interface.mkOk
       (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.ty) #v.cluster) $$ []
   · iunfold etcdhttp.rcClusterOk
-    iexists v.cluster, membership.rcStatic, v.cid
+    ihave ⟨%Uc, #HrcG⟩ := membership.isRaftCluster_staticG v.cluster $$ Hrc
+    iexists v.cluster, membership.rcStatic Uc, v.cid
     isplitr
     · ipureintro; rfl
     iframe Hcid
-    iapply (membership.isRaftCluster_static v.cluster).1
-    iexact Hrc
+    iexact HrcG
   ihave #Hvst : etcdhttp.verStoreOk (GF := GF) s E.γ $$ []
   · iunfold etcdhttp.verStoreOk
     iexists rv.kv
