@@ -41,7 +41,7 @@ theorem membership.RaftCluster.SetDowngradeInfo.wp_proof :
   wp_call
   wp_apply sync.Mutex.wp_Lock $$ [$Hrc] as ⟨Hlocked, Hinv⟩
   iunfold membership.rcLockInvG at Hinv
-  icases Hinv with ⟨%ms, %mem, Hmem, %Hsz, %lid, %rp, %rm, #Hlid, Hrf, Hrm, HRMi, Hver, Hdg⟩
+  icases Hinv with ⟨%ms, %mem, Hmem, %Hsz, %lid, %rp, %rm, #Hlid, Hrf, Hrm, HRMi, Hver, Hdg, #Hex⟩
   iunfold membership.rcDgSlot at Hdg
   icases Hdg with ⟨%dp, Hdgf, -⟩
   (try wp_auto)
@@ -58,7 +58,7 @@ theorem membership.RaftCluster.SetDowngradeInfo.wp_proof :
       isplitr
       · ipureintro; exact Hsz
       iexists _, rp, rm
-      iframe Hrf Hrm Hver HRMi
+      iframe Hrf Hrm Hver HRMi Hex
       iframe #
       iunfold membership.rcDgSlot
       iexists d
@@ -87,7 +87,7 @@ theorem membership.RaftCluster.SetDowngradeInfo.wp_proof :
       isplitr
       · ipureintro; exact Hsz
       iexists _, rp, rm
-      iframe Hrf Hrm Hver HRMi
+      iframe Hrf Hrm Hver HRMi Hex
       iframe #
       iunfold membership.rcDgSlot
       iexists d

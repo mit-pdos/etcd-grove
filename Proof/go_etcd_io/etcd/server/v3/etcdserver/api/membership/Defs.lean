@@ -301,6 +301,13 @@ theorem membership.memExactStatic_insert {U : w64 → Option (List GoString)} {m
     membership.memExactStatic U (GMap.insert i mm mem) rm :=
   fun h0 => membership.memExact_insert i mm hid (h h0)
 
+/-- The guard after a member is rewritten in place, its id unchanged (`UpdateAttributes`, `PromoteMember`). -/
+theorem membership.memExactStatic_set {U : w64 → Option (List GoString)} {mem : GMap w64 apply.MemberM}
+    {rm : GMap w64 Bool} (i : w64) (mm mm' : apply.MemberM) (hlk : mem !! i = some mm) (hid : mm'.id = mm.id)
+    (h : membership.memExactStatic U mem rm) :
+    membership.memExactStatic U (GMap.insert i mm' mem) rm :=
+  fun h0 => membership.memExact_insert i mm' (hid.trans ((h h0).1 i mm hlk)) (h h0)
+
 /-- The guard after a removal: vacuous (the removed map is not empty). -/
 theorem membership.memExactStatic_delete (U : w64 → Option (List GoString)) (mem : GMap w64 apply.MemberM)
     (rm : GMap w64 Bool) (id : w64) (b : Bool) :
@@ -310,13 +317,12 @@ theorem membership.memExactStatic_delete (U : w64 → Option (List GoString)) (m
   rw [GMap.lookup_insert, GMap.lookup_empty] at h1
   cases h1
 
-/-- **A list of members exactly `U`'s** (`Members()`' answer, #85 A9): the (clone, value) pairs `l`, their ids
-distinct and increasing (`MembersByID`), each with `U`'s peer URLs, every id of `U` among them or removed (`rm`). -/
-def membership.membersExactOk (U : w64 → Option (List GoString)) (rm : GMap w64 Bool)
-    (l : List (Loc × apply.MemberM)) : Prop :=
+/-- **A list of members exactly `U`'s** (`Members()`' answer on a cluster with no member removed, #85 A9): the
+(clone, value) pairs `l`, their ids distinct and increasing (`MembersByID`), each with `U`'s peer URLs, and every id
+of `U` among them. -/
+def membership.membersExactOk (U : w64 → Option (List GoString)) (l : List (Loc × apply.MemberM)) : Prop :=
   (l.map (·.2.id)).Nodup ∧ (l.map (·.2.id)).Pairwise (fun a b => a.toNat < b.toNat) ∧
-    (∀ p ∈ l, U p.2.id = some p.2.peerURLs) ∧
-    ∀ k, (U k).isSome → k ∈ l.map (·.2.id) ∨ (rm !! k).isSome
+    (∀ p ∈ l, U p.2.id = some p.2.peerURLs) ∧ ∀ k, (U k).isSome → k ∈ l.map (·.2.id)
 
 /-- **Every member a voter** (#84 (ii), 2026-12-05): no member of `mem` is a learner. Of the static
 cluster's members (`rcLockInv`, `rcStatic`): a new cluster's members are voters (`bootGo.memberOf`),

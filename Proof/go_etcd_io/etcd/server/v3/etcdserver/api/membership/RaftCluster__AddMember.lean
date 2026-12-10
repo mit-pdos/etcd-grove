@@ -91,7 +91,7 @@ theorem membership.RaftCluster.AddMember.wp_proof
   wp_call
   wp_apply sync.Mutex.wp_Lock $$ [$Hrc] as ⟨Hlocked, Hinv⟩
   iunfold membership.rcLockInvG at Hinv
-  icases Hinv with ⟨%ms, %mem', Hmem, %Hsz, %lid, %rp, %rm, #Hlid, Hrf, Hrm, HRMi, Hver, Hdg⟩
+  icases Hinv with ⟨%ms, %mem', Hmem, %Hsz, %lid, %rp, %rm, #Hlid, Hrf, Hrm, HRMi, Hver, Hdg, %Hex⟩
   open_member
   (try wp_auto)
   -- the learner metric of the local member
@@ -179,7 +179,9 @@ theorem membership.RaftCluster.AddMember.wp_proof
         iexists _, rp, rm
         iframe Hrf Hrm Hver Hdg
         iframe #
-        iapply HRM $$ HRMi
+        isplitl [HRMi]
+        · iapply HRM $$ HRMi
+        ipureintro; exact membership.memExactStatic_insert mm.id mm rfl Hex
       (try wp_auto)
       iapply HΦ
       iframe Hbe

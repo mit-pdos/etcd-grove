@@ -140,7 +140,10 @@ local macro "finish" : tactic => `(tactic| (
     iframe Hrf Hrm'
     isplitl [Hvf Hslotw]
     · iapply Hslotw $$ Hvf
+    isplitl [Hdgf]
     · iunfold membership.rcDgSlot; iexists null; iframe Hdgf; ileft; ipureintro; rfl
+    -- (#85 A9, I5) the image's members under their own ids (`memBucketsOk`), with the in-memory keys (B6′)
+    ipureintro; exact membership.memExact_of_map Hex hkeys (fun k mm h => (Himg.1 k mm h).1)
   (try wp_auto)
   iapply HΦ
   isplitl [HclBe Happ]
@@ -218,7 +221,7 @@ theorem membership.RaftCluster.Recover.wp_proof
   wp_call
   wp_apply sync.Mutex.wp_Lock $$ [$HrcM] as ⟨Hlocked, Hinv⟩
   iunfold membership.rcLockInv at Hinv
-  icases Hinv with ⟨%ms0, %mem0, Hmem0, %Hsz, -, #Hloc, %rp, Hrf, -, Hslot, Hdg⟩
+  icases Hinv with ⟨%ms0, %mem0, Hmem0, %Hsz, -, #Hloc, %rp, Hrf, -, Hslot, Hdg, %Hex⟩
   iunfold membership.rcVerSlot at Hslot
   icases Hslot with ⟨%vp, %b', Hvp, Ha, -⟩
   iunfold membership.rcDgSlot at Hdg
