@@ -92,7 +92,7 @@ theorem crashRest_region' (Q : OsState → OsState → Prop) (L L' : GooseLocalG
   icases Hcc with ⟨Has, %hsh, Hcm⟩
   obtain ⟨hwf0, hst, S, hSlt, hcl, hSc, hslot⟩ := hsh
   unfold commitRes
-  icases Hcm with ⟨%c, %C, %hc, %hC, Hc, HC, HCs⟩
+  icases Hcm with ⟨%c, %hc, Hc⟩
   unfold osCommitLb
   icases gCommitLb_valid _ c n $$ Hc Hlb with %hn
   unfold osSharedInv
@@ -120,58 +120,9 @@ theorem crashRest_region' (Q : OsState → OsState → Prop) (L L' : GooseLocalG
   · ipureintro; exact hrel
   isplitr
   · ipureintro; exact ⟨hwf0, hst, S, hSlt, hcl, hSc, hslot⟩
-  iexists c, C
-  iframe Hc HC HCs
-  ipureintro; exact ⟨hc, hC⟩
-
-/-- `crashRest_region'` with entries `X` committed one by one (`osCommitted`) kept too
-(`RegionCrashedX`). -/
-theorem crashRest_regionX' (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (D : List Ino)
-    (tt : Bool) (V' : Hist) (R : Roots) (cl : List (Claim × DFrac)) (n : Nat) (X : List Nat) (E : CoPset)
-    (hE : ↑osShN ⊆ E) :
-    ⊢ osSharedInv (L := L) R -∗ crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) D tt V' -∗
-      osClaims L cl -∗ osCommitLb (L := L) n -∗ ([∗list] x ∈ X, osCommitted (L := L) x) ={E}=∗
-      ⌜RegionCrashedX (cl.map (·.1)) n X V'.now⌝ ∗
-      crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) D tt V' ∗ osClaims L cl := by
-  iintro #Hsi Hr Hcl #Hlb HX
-  unfold crashRest
-  icases Hr with ⟨%Γb, %Γm, %F, %st, %st', %Γf, %Γt, %hrel, Hab, Ham, Hfs, HAt, Htok, Htl, Hcc⟩
-  unfold crashShared
-  icases Hcc with ⟨Has, %hsh, Hcm⟩
-  obtain ⟨hwf0, hst, S, hSlt, hcl, hSc, hslot⟩ := hsh
-  unfold commitRes
-  icases Hcm with ⟨%c, %C, %hc, %hC, Hc, HC, HCs⟩
-  unfold osCommitLb
-  icases gCommitLb_valid _ c n $$ Hc Hlb with %hn
-  icases commitSet_lookups (L := L) C X $$ HC HX with %hX
-  unfold osSharedInv
-  imod inv_acc hE $$ Hsi with ⟨Hi, Hclose⟩
-  icases Hi with >Hi
-  icases Hi with ⟨%Vs, %Γn, Hs, HAn, %hcoh, Halen, HAlog⟩
-  icases gAuth_lookup _ _ _ _ _ _ $$ Has Hs with %hVs
-  simp only [histMap, GMap.lookup_singleton_eq, Option.some.injEq, Prod.mk.injEq] at hVs
-  obtain ⟨hR, rfl⟩ := hVs
-  icases claims_lookup L hcoh.2 cl $$ HAn Hcl with ⟨%hlk, HAn, Hcl⟩
-  imod Hclose $$ [Hs HAn Halen HAlog] with -
-  · inext; iexists _, Γn; iframe; ipureintro; exact hcoh
-  imodintro
-  iframe Hcl
-  isplitr
-  · ipureintro
-    refine regionCrashedX_of_cut (V := (st.fs.treeDur, st.fs.metaLog)) hst hcl
-      (fun y hy => hSc y (hy.elim (hc y) (fun h => hC y () (hX y h)))) hn hslot _ ?_
-    intro cc hcc
-    obtain ⟨c0, hc0, rfl⟩ := List.mem_map.1 hcc
-    exact hlk c0 hc0
-  iexists Γb, Γm, F, st, st', Γf, Γt
-  iframe Hab Ham Hfs HAt Htok Htl Has
-  isplitr
-  · ipureintro; exact hrel
-  isplitr
-  · ipureintro; exact ⟨hwf0, hst, S, hSlt, hcl, hSc, hslot⟩
-  iexists c, C
-  iframe Hc HC HCs
-  ipureintro; exact ⟨hc, hC⟩
+  iexists c
+  iframe Hc
+  ipureintro; exact hc
 
 /-- The new generation's tree is well formed over the shared invariant's roots (`closed_cut`, which
 `crashShared` keeps). -/

@@ -47,6 +47,12 @@ system failed on `dir` or below it: its one segment `0-0` holds `Create`'s three
 the reader reads to `io.EOF` (or `io.ErrUnexpectedEOF`, fewer zeros than a length word). Callers that have
 no token pass `cl := false`.
 
+*U1* (ledger 2026-12-09, "hNS H7 vse-wo"; the fork's `200aead`, `nonissues/etcd-fork-unsaved-crc-after-entries.md`):
+without the token, on such a WAL `(false, nil)` comes only from a torn tail, which the incarnation records
+(`walTornI dir ic`, persistent): there the reader reads `Create`'s records and a pending run of entry records, so
+none of `false`'s arms (a state or drop record, a snapshot above index 0, a record the reader accepts after an
+entry record) can occur. An error (`err ≠ nil`) is not covered.
+
 As `ValidSnapshotEntries.spec`: the caller holds the lock token (`walUnlockedTok`, framed), so no
 handle is open and the segments do not change while they are read; logically atomic, committed
 unchanged at the pin (no step changes the state). -/
@@ -68,7 +74,11 @@ abbrev wal.Unsaved.spec (Mr : WalMarshal) : Prop :=
       -- (hNS H7 N1, option 1) a WAL `Create` wrote and no `Save` touched, at a clean incarnation: `(true, nil)`,
       -- unless the file system failed on the directory
       ⌜cl = true → (∃ d : WalDur, o = some d ∧ d.H = [] ∧ d.cut = 0 ∧ d.pur = 0) →
-        (b = true ∧ err = GoInterface.nil) ∨ ¬ FsNoErrOn (fun p => p = dir ∨ IsUnder dir p)⌝ }}
+        (b = true ∧ err = GoInterface.nil) ∨ ¬ FsNoErrOn (fun p => p = dir ∨ IsUnder dir p)⌝ ∗
+      -- (U1, ledger 2026-12-09 "hNS H7 vse-wo") `(false, nil)` on a WAL `Create` wrote and no `Save` touched only
+      -- at an incarnation recorded torn
+      (⌜b = false → err = GoInterface.nil → (∃ d : WalDur, o = some d ∧ d.H = [] ∧ d.cut = 0 ∧ d.pur = 0) →
+        False⌝ ∨ WalFs.walTornI dir ic) }}
 
 end spec
 

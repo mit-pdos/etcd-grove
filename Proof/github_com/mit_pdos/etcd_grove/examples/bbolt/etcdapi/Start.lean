@@ -256,10 +256,8 @@ theorem srvGen0_alloc (L : GooseLocalGS GF) [_semL : @go.Semantics _ L.goose_go_
     · unfold dbClaim; iexact Hdb1
     isplitr
     · unfold dbNameCrash
-      iexists 0, []
+      iexists 0
       iframe Hlb0
-      isplitr
-      · iapply BigSepL.bigSepL_nil.2; iempintro
       ipureintro
       intro K _
       rw [srv_namesOf_nil_valAfter V hV2, srv_namesOf_cur]
