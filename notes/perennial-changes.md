@@ -5942,3 +5942,18 @@ fix**, to be proposed to Perennial separately: `addSec.spec`'s post stating the 
 read, note `lease-stage-b.md` r20 (3)). (#90 r23) A second local post now: `addSec_strong` gives `59453308800 + 2^33 ≤ ext'` for a
 result `addSec` stripped (the seconds field left `[0, 2^33 − 1]`), and `Add.monoSpec` the same when `t.ext + d` did not
 wrap; the general fix above would subsume both.
+
+## The extensions' ghost state from the program's one `AllG` (2026-12-10, #90 P3, the clock tie)
+
+**Needed by** the lease-timing cache's clock tie: the server's real-time bounds (`realTimeLbK`) are at the program's
+`AllG`, the clock extension's (`ownRealTime`, `realTimeLb`) at `gooseClockGlobalGS.allG`, which `goose_init`
+(`GooseLang/Adequacy.lean`) allocates from `Exts.global_init exts _ hPre.goosePreGExts`, a field of `GooseGpreS`
+separate from `goosePreGAllG`; `Hwp` learns only `gooseInvGS = Hinv`, so `gooseClockGlobalGS = ⟨inferInstance, γ⟩` is
+not provable (two `AllG GF` can differ in `ElemG`'s slot). **Workaround here**: a mirror invariant
+(`Proof/.../leasetiming/ClockTie.lean`, `clockTieInv`: an authority over the KV names' clock at `n` with the extension's
+`realTimeLb n`), allocated at the start (`clusterAllocN_tie`); coordinator-E's option (a), #84 7577991271. **The general
+fix**, to be proposed to Perennial separately: `goose_init` allocates the extensions' global (and local) ghost state from
+the one `AllG` (as Perennial's "one `AllG`" decision did for the receipts and threads): for an extension whose `PreG` is
+`AllG GF`, `goose_init` passes `goosePreGAllG` and tells `Hwp` that its `GlobalGS`'s `allG` is the program's (or the
+clock's `ClockGlobalGS` drops its own `allG` and uses `gooseAllG`). Then a clock's `realTimeLb` is directly an
+`AllG`-level `monoNatLbOwn timeName` and the mirror can go. Status: recorded, not started.

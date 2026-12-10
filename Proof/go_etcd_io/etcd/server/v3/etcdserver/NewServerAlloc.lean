@@ -216,15 +216,18 @@ theorem srvClusterBoot_allocGW (ps : List w64) (ctxs : List (List w8)) (boot : L
     -- (auth-lease S4, D-k) raft's no-snapshot mode, the caller's choice (`cluster_alloc_ns`'s)
     (ns : Bool := false)
     -- (FIT (A) step 2, #81) the cluster's KV workload, pinned (`kvWlIs`)
-    (wl : Option KVWl := none) :
+    (wl : Option KVWl := none)
+    -- (#90, the clock tie's mirror, coordinator-E #84 7577991271) the KV names' clock name, the caller's
+    -- (`leasetiming.clusterAllocN_tie` allocates it with the mirror invariant `clockTieInv`)
+    (clk : GName := 0) :
     ⊢ |={⊤}=> ∃ (γ : SrvRaft) (issued cnt wn fs gen : GName) (γk : KVNames),
         kvWlIs γk wl ∗
         ⌜γ.vs = ps ∧ γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧ γ.boot = LogEntry.toEntries boot 0 ∧ γ.reg = reg ∧
           γk.c0 = W64 0 ∧ γk.ch0 = apply.alarmChain true false false ∧ γk.log0 = [[], []] ∧
           γk.ids.issued = issued ∧ γk.ids.cnt = cnt ∧ γk.ids.wn = wn ∧ γk.ids.fs = fs ∧ γk.ids.gen = gen ∧
           γk.cret = cret ∧ γk.lm = lm ∧ γk.ids.pfx = gp ∧ γk.gps = gps ∧
-          -- (no-mode N3 m5a) the deployment's auth setting off
-          γk.au = false⌝ ∗
+          -- (no-mode N3 m5a) the deployment's auth setting off; (#90) the clock name the caller's
+          γk.au = false ∧ γk.clk = clk⌝ ∗
         -- (auth-lease S4, D-k) in raft's no-snapshot mode exactly when `ns` (`cluster_alloc_ns`'s;
         -- until then `¬ clusterNoSnap γ.cl`, the `ns = false` instance)
         ⌜clusterNoSnap γ.cl ↔ ns = true⌝ ∗
@@ -346,7 +349,7 @@ theorem srvClusterBoot_allocGW (ps : List w64) (ctxs : List (List w8)) (boot : L
   -- and the deployment's auth setting `au = false`, `kvInvOn_alloc_boot`; until then `kvInvOff`)
   imod (mono_list_own_alloc (GF := GF) [srvAuthSt0]) with ⟨%γh, Hh, -⟩
   let γk00 : KVNames := ⟨0, W64 0, apply.alarmChain true false false, [[], []], 0, 0,
-    ⟨issued, cnt, 0, gp, wn, 0, fs, 0, gen⟩, γh, γ.log, cret, lm, gps, 0, false, 0, 0, 0, 0⟩
+    ⟨issued, cnt, 0, gp, wn, 0, fs, 0, gen⟩, γh, γ.log, cret, lm, gps, 0, false, 0, 0, clk, 0⟩
   -- (FIT (A) step 2) the cluster's workload pin
   imod (kvWlIs_alloc (GF := GF) γk00 wl) with ⟨%gw, #Hpin⟩
   let γk0 : KVNames := { γk00 with wlg := gw }
@@ -391,7 +394,7 @@ theorem srvClusterBoot_allocGW (ps : List w64) (ctxs : List (List w8)) (boot : L
   iframe Hsrl Hkv Hetcd Hcl H0 Hpm Hrc Hpin
   isplitr
   · ipureintro
-    exact ⟨hvs, hrule, hbt, hreg, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+    exact ⟨hvs, hrule, hbt, hreg, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
   isplitr
   · ipureintro; rw [hcl]; exact Hns
   isplitl [Hps Hfs Hsd Hboots Hslots]
@@ -471,9 +474,14 @@ theorem srvClusterBoot_allocG (ps : List w64) (ctxs : List (List w8)) (boot : Li
         -- (etcd-dist D7) each member's prefix's names, for its machine's `idPfxInv`
         [∗list] id ∈ ps, idPfxTok gen (idPfxOf (W16 (uint.Z id))) := by
   imod (srvClusterBoot_allocGW (GF := GF) ps ctxs boot xs reg Hrb Hrb2 Hbc Hnd Hne Hnz cret lm gp gps
-      hgps ns none) with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, -, H⟩
+      hgps ns none) with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, -, %Hγ, H⟩
   imodintro
   iexists γ, issued, cnt, wn, fs, gen, γk
+  isplitr
+  · ipureintro; exact ⟨Hγ.1, Hγ.2.1, Hγ.2.2.1, Hγ.2.2.2.1, Hγ.2.2.2.2.1, Hγ.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.1,
+      Hγ.2.2.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.2.2.1,
+      Hγ.2.2.2.2.2.2.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.2.2.2.2.2.1,
+      Hγ.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1⟩
   iexact H
 
 end allocG2
@@ -556,7 +564,10 @@ theorem srvClusterBoot_alloc (ps : List w64) (ctxs : List (List w8)) (boot : Lis
   iexists γ, issued, cnt, wn, fs, gen, γk
   iframe Hsrl Hkv Hpin Hetcd Hcl H0 Hpm Hrc Hwns Hpis
   isplitr
-  · ipureintro; exact Hγ
+  · ipureintro; exact ⟨Hγ.1, Hγ.2.1, Hγ.2.2.1, Hγ.2.2.2.1, Hγ.2.2.2.2.1, Hγ.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.1,
+      Hγ.2.2.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.2.2.1,
+      Hγ.2.2.2.2.2.2.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.2.2.2.2.2.1,
+      Hγ.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1⟩
   isplitr
   · ipureintro; exact Hns
   iapply BigSepL.bigSepL_impl $$ Hms

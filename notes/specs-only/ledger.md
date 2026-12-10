@@ -31222,3 +31222,34 @@ exclusion, not a lease codec in `Proof/net/http`), `raftProto`'s `req` gains the
 - **Axioms.** None. **Decision.** Within coordinator-E's kind-11 permission (#90 7544910426 item 2) and rulings
   7551496298 / 7552010811; no `TopLevelRobustness` statement or axiom touched (`Node.specSvc` is not linked: `Node.spec`
   stays the interim `sorry`).
+
+## 2026-12-10: the clock tie is a mirror invariant: `cache.get`/`put`, `CacheOp.spec` and `Node.specSvc` take `clockTieInv Γ.kv`; `renew` drops the tie (lease-timing, #90, P3; coordinator-E #84 7577991271, option (a); branch `lease-s4lease-swap2-wip/2026-12-09`)
+
+- **Spec.** `Spec/.../dist/leasetiming/cache__get.lean`, `cache__put.lean`, `cache__renew.lean`, `CacheOp.lean`,
+  `NodeSvc.lean` (`Node.specSvc`); the vocabulary `Proof/.../leasetiming/ClockTie.lean`.
+- **Defect.** The pure premise `clockTie Γ.kv` (ledger 2026-12-09, "the cache's specs take the clock tie and S3"), the
+  structure equation `gooseClockGlobalGS = ⟨inferInstance, Γ.kv.clk⟩`, can never be discharged: Perennial's
+  `goose_init` (`GooseLang/Adequacy.lean`) allocates the extensions' global ghost state from `goosePreGExts`, apart from
+  `goosePreGAllG`, and the adequacy proof's `Hwp` learns only `gooseInvGS`; two `AllG GF` can differ, so the clock's
+  `allG` is not provably the program's (scw note, "Session 14").
+- **Evidence.** `clusterAllocN` could choose `γk.clk := timeName` but not the `allG` half (scw note, Session 14).
+- **Proposed change (the allocation applied; the cache side not yet, see Decision).** The mirror (`ClockTie.lean`): `clockMirror c := ∃ n, realTimeAuth ⟨inferInstance, c⟩ n
+  ∗ realTimeLb n`, `clockTieInv γk := inv clockTieN (clockMirror γk.clk)` (persistent), with `clockTieInv_lb` (a
+  `realTimeLbK γk X` is below `ownRealTime τ`, at any mask holding `clockTieN`) and `clockMirror_alloc`. Statement
+  deltas: `cache.get.spec`, `cache.put.spec`: the premise `clockTie Γ.kv →` gone, the pre gains `∗ clockTieInv Γ.kv`;
+  `cache.renew.spec`: the premise gone (its proof never used it: `grantEnded` is at the extension's real time);
+  `CacheOp.spec`: the premise gone, the left of `⊢` gains `∗ clockTieInv Γ.kv`; `Node.specSvc`: `(∀ Γ, N Γ ⊢
+  ⌜clockTie Γ.kv⌝)` → `(∀ Γ, N Γ ⊢ clockTieInv Γ.kv)`. `ltNode_cachedRead` moved from `OwnOps.lean` to `ClockTie.lean`,
+  over `ownRealTime` and the mirror (the mirror opened inside the nodes' invariant: `clockTieN_ltNodeN`);
+  `ownRealTime_K`/`realTimeLbK_lb` deleted. The allocation: `srvClusterBoot_allocGW`/`srvClusterBootOn_allocG` take the
+  clock name `clk` (default `0`, post `γk.clk = clk`), `etcdstart.clusterAllocNC` passes it (post `⌜γk.clk = clk⌝`),
+  `clusterAllocN` is it at `0` (statement unchanged), and `leasetiming.clusterAllocN_tie` (`ClusterAllocTie.lean`)
+  allocates the mirror first and returns `clockTieInv γk` beside `clusterAllocN`'s post. `clusterFacts` unchanged (its
+  section has no clock extension).
+- **Axioms.** None. **Decision.** Accepted (coordinator-E, #84 7577991271): option (a), superseding the structure
+  equation. Applied 2026-12-10 (session 15): the allocation's `clk` (`srvClusterBoot_allocGW`, `srvClusterBootOn_allocG`,
+  `clusterAllocNC`; built). NOT yet applied: the cache side (`ClockTie.lean`'s mirror, the five specs' deltas,
+  `ClusterAllocTie.lean`), whose draft is the patch `tmp/s15-leasetiming.patch` (its `clockTieInv_lb` did not build:
+  the `Timeless` instance of `clockMirror` and the `persistent_entails_left` calls inside the opened invariant; scw
+  note, "Session 15"); until then the specs keep `clockTie`. The structure equation (#84 7551496298; `notes/decisions.md`, "The clock tie is a mirror invariant"). No `TopLevelRobustness`
+  statement names `clusterFacts` or the tie (checked).

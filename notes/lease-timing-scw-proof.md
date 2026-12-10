@@ -666,3 +666,55 @@ axiom, no new `sorry`; `Node.spec`'s `sorry` stays, NodeMain's kind-11 arm still
 **Next:** once the coordinator rules on the tie (option 1 or 2) and S3's route: NodeMain's kind-11 arm at
 `Node.specSvc` (`gen-link.py` for the dist client's link), the tie from `ltNodeShare`, S3 from the statement, and
 `Node.spec`'s `sorry` deleted once `commitLeased.law` is a consequence of `txn.Commit.spec` (03's `txn-leaseok`, #91).
+
+**Session 15 (2026-12-10): the clock tie as a mirror, the allocation done, the cache side a draft.** Coordinator-E's
+ruling (#84 7577991271, option (a)): a mirror invariant `∃ n, monoNatAuth γk.clk n ∗ realTimeLb n`, superseding the
+structure equation. Ledger 2026-12-10 ("the clock tie is a mirror invariant"); decisions "The clock tie is a mirror
+invariant", "The lessor's epochs are numbered by claim"; perennial-changes (the extensions' ghost state from one `AllG`).
+- **Done, built (VM, `tmp/s15-b1.log`).** `srvClusterBoot_allocGW` and `srvClusterBootOn_allocG` take `clk : GName := 0`
+  (the KV names' clock name; post's last conjunct `γk.au = … ∧ γk.clk = clk`; `srvClusterBoot_allocG`/`_alloc` project
+  it away, statements unchanged); `etcdstart.clusterAllocNC` (`AllocN.lean`) takes `clk` and returns `⌜γk.clk = clk⌝`
+  first; `clusterAllocN` is it at `0`, statement unchanged (ClusterStart, ClusterStartD, putget build unchanged).
+- **Draft, NOT committed: `tmp/s15-leasetiming.patch`** (apply with `git apply` in the worktree). `ClockTie.lean`
+  rewritten: `clockTieN` (`clockTieN_ltNodeN`), a `glob` section over `Gg : GooseGlobalGS` with `clockMirror c := ∃ n,
+  realTimeAuth ⟨inferInstance, c⟩ n ∗ realTimeLb n`, `clockTieInv γk := inv clockTieN (clockMirror γk.clk)`,
+  `clockTieInv_lb` (`realTimeLbK γk X` below `ownRealTime τ`, mask ⊇ `clockTieN`), `clockMirror_alloc`; and
+  `ltNode_cachedRead` moved from `OwnOps.lean`, over `ownRealTime` and `clockTieInv` (expiry branch: the mirror opened at
+  `⊤ \ ltNodeN`). Specs: `cache.get/put` pre `∗ clockTieInv Γ.kv` (premise `clockTie` gone), `cache.renew` drops it
+  (unused), `CacheOp.spec` `… ∗ N Γ ∗ clockTieInv Γ.kv ⊢`, `Node.specSvc` `(∀ Γ, N Γ ⊢ clockTieInv Γ.kv)`; proofs
+  adjusted (`CacheRead`, `cache__get/put/renew`, `CacheOp`, `NodeSvc`); `ClusterAllocTie.lean`: `clusterAllocN_tie`
+  (mirror, then `clusterAllocNC … c`, returns `clockTieInv γk`).
+- **What failed** (`tmp/s15-b2.log`): `clockTieInv_lb` only (the rest of the leasetiming cone was not reached).
+  `iinv Hi with Hm Hclose` gives `▷ clockMirror …`, not strippable by `imod`; with `>Hm`, the `clockMirror_timeless`
+  instance (`unfold clockMirror realTimeLb realTimeAuth realTimeLbG; infer_instance`) fails to synthesize (`ClockTie.lean`
+  :73), and then `persistent_entails_left (realTimeAuthK_lb …)`/`(realTimeLb_valid …)` fail to synthesize (`:85`, `:87`).
+  Likely the `letI := hG.allG` in `realTimeAuth`/`realTimeLbG` blocking `Timeless`/`Persistent` search after unfolding:
+  state the instance with `letI := (gooseClockGlobalGS (G := Gg)).allG` around the lb part (as Perennial's
+  `realTimeLb_persistent` does), or prove timelessness of each conjunct separately (`monoNatAuthOwn`/`monoNatLbOwn` at
+  their `AllG`), and replace `persistent_entails_left` by plain `ihave %h := realTimeAuthK_lb γk n X $$ [$Ha $Hl]` after
+  splitting `Ha` (`realTimeAuth` is not persistent, so keep it by `iframe` before).
+- Pre-existing WIP errors on the branch, untouched: `SnapApplyWalk:801`, `NewServerR:1009` (r48), `lessor__Promote:887`.
+
+**Checks.**
+1. `clusterFacts`/`clockTie` appear in no `TopLevelRobustness` statement: none of the 49 `Spec/**/TopLevelRobustness.lean`
+   nor any `TopLevelDefs`/`TopLevelRobustness` file of any part names `clusterFacts`, `clockTie`, `realTimeLbK`,
+   `realTimeAuthK` or `ClockTie`; `clusterAllocN` is named only in proofs (`Proof/.../putget/TopLevelRobustness.lean:178`,
+   docs in `putgetk`'s); their imports reach no `AllocN`/leasetiming module.
+2. Claim numbering: one definition, the applied `LeasePrimary` count plus one. `claimStep` (`KVAuthModelDefs.lean:520`,
+   `c + W64 1` at `:523`; `claimAfter` `:559`); `ApplyLeasePrimary` (`Spec/.../EtcdServer__ApplyLeasePrimary.lean:44-45`,
+   post `:68-71` at `c + W64 1`; proof writes `u64Be (prev + W64 1)` `:248`, calls `leasePromote` at `prev + W64 1`
+   `:371`); `leasePromote.spec` post `lessorEpoch l γl (uint.nat index)` (`Spec/.../EtcdServer__leasePromote.lean:41-45`;
+   its docstring line 35 still says "moves to `ε + 1`", stale); `srvLessorEpoch` `ε ≤ uint.nat c`
+   (`InvApplier.lean:889-891`); `promiseOkK` keys `Γ.lt.eo` and `renewTok γl id (uint.nat c)` at the claim
+   (`LeaseTimeGhost.lean:318-323`). No raft index anywhere.
+3. `mt ≤ ttl` on recovered records: `recTTLsFrom` stores `grantTTL mt x.2.1` (`LessorRecover.lean:33-34`), the record's
+   field `lsF "ttl" l ↦ grantTTL mt x.2.1` (`:124`); `grantTTL mt ttl := if sint.Z ttl < sint.Z mt then mt else ttl`
+   (`LeaseRecord.lean:89`), so `sint.Z mt ≤ sint.Z (grantTTL mt ttl)` by cases (no named lemma; `grantTTL_ge` `:93` is
+   the other bound).
+4. No interim `Link` hypothesis: no `Link.lean`/`Results.lean` theorem takes one; the "interim" hits are documented
+   interim axioms elsewhere (net/http's context axioms, `AddMonoInterim`, `ReqContextInterim`); `leasetiming/Link.lean`
+   does not link `Node` (its `sorry`, `:7`).
+
+**Next.** (1) Apply `tmp/s15-leasetiming.patch`, fix `clockTieInv_lb` as above, build the leasetiming cone
+(`tmp/s15-lt2.sh`), commit. (2) Then NodeMain's kind-11 arm at `Node.specSvc`: `ltNodeShare` to carry `clockTieInv Γ.kv`,
+the dist start through `clusterAllocN_tie`; S3's source and `commitLeased.law` still need the coordinator (Session 14).
