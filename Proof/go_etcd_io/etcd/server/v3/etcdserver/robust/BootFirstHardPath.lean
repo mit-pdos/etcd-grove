@@ -391,7 +391,7 @@ theorem wal.Unsaved.wp_blankRH
   ihave Hau := au_frameComm _ _ _ (notCrashed (hC := hG.goose_localGS.goose_crashGS)) _ $$ Hau
   wp_apply (hUn lg a.R a.jr a.r a.dir go!"wal" qp
       (fun o => iprop(⌜o = some d⌝ ∗ WalFs.walDirIsI a.dir i (some d))) i false hia hnm hca a.fits)
-    $$ [Hpath Hres Hcp Htok Hau] as %b %err ⟨Hpath, Hres, Hcp, Htok, %o, ⟨%ho, Hdisk⟩, -, -, Hd12⟩
+    $$ [Hpath Hres Hcp Htok Hau] as %b %err ⟨Hpath, Hres, Hcp, Htok, %o, ⟨%ho, Hdisk⟩, -, -, Hd12, -⟩
   · iframe; iframe #
     simp only [Bool.false_eq_true, ↓reduceIte]; iempintro
   ihave ⟨Hcp1, Hcp2⟩ := hs.1 $$ Hcp
