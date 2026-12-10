@@ -27956,6 +27956,80 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   history's last state is empty, and `vseOut_tornE` (`W/VseTorn.lean`) drops the state operations (the reader's last
   state is then empty too, or the last non-empty one). `notes/torn-wal.md`, "TORN-6".
 
+## 2026-12-07: `EtcdServer.applyEntryNormal.spec`'s v3 precondition bounds the consistent index only above (`ciEff < m.index`), so an `Authenticate`'s token may be minted at index 0 (#84 part 2, authnPos, P1)
+
+- **Spec.** `EtcdServer.applyEntryNormal.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__applyEntryNormal.lean:101-104`),
+  the v3 arm's pure conjunct `⌜m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧ uint.Z (ciEff γ st.k) < uint.Z m.index ∧
+  stLoaded γ st = st⌝`.
+- **Defect.** An `Authenticate` apply mints the token's right at `ciEff γ st.k` (`srvTokRights E (ciEff γ st.k)`;
+  `EtcdServer__applyEntryNormal.lean:1953-1990`), and nothing bounds it below. So the member's `Authenticate` reply cannot
+  say its token is at a positive index (`tokIdxPos`), which `Serve_dist.authnPos.law` needs. It is also M1's gap
+  (`notes/p2-AO.md`, "M1"): the model lets two members give one entry's token two indices.
+- **Evidence.** In Go the consistent index an entry's apply reads is the previous entry's (`applyEntryNormal`'s deferred
+  `SetConsistentIndex`, `server.go:1984-1992`, the hook `server.go:2491-2497`, `apply/backend.go:158`; measured,
+  `examples/axiomcx/tokidx`). A cluster's entries `1..n` are its bootstrap conf changes (`raft/bootstrap.go:32-66`), so a normal
+  entry is at index ≥ 2. In the proofs, `apply`'s loop invariant gives `ciEff = max(ciEff₀, m.index − 1)` after a batch's first
+  entry (`Proof/.../EtcdServer__apply.lean:389-393`); the first entry needs P2's premise; the bootstrap log's conf changes are in
+  `srvRaftLogInv` (`SrvRaftLog.lean:174-178`, `1013-1018`). Survey: `notes/p2-AO.md` "authnPos" (to be added).
+- **Proposed change.** The v3 arm gains one pure conjunct after that one,
+  `⌜uint.Z (ciEff γ st.k) + 1 = uint.Z m.index ∧ 1 ≤ uint.Z (ciEff γ st.k)⌝` (M1 at the apply thread, and positivity); the
+  existing `ciEff < m.index` stays (now implied), so the proof's internal restatements of the conjunct
+  (`EtcdServer__applyEntryNormal.lean`, ~20) are untouched. The same in `EtcdServer.applyEntryNormal.specOn`
+  (`ModeSpecs.lean:91`, its auth-on copy). The precondition is stronger, so the spec claims less; its one caller, `apply`, proves
+  it (P2 plus the boot log). No axiom states it.
+- **Decision.** Approved by coordinator-E (#84 7477486340), the text as written. To check while proving: a member that joins a running cluster with an empty log (its first entries are the cluster's index 1 onward), and a boot log that starts at a snapshot install, where `1 ≤ ciEff` must come from the snapshot's index.
+
+## 2026-12-07: `EtcdServer.apply.specAt` and `EtcdServer.applyEntries.specBatchAt` do not bound the consistent index below at the batch's start (#84 part 2, authnPos, P2)
+
+- **Spec.** `EtcdServer.apply.specAt` (`Spec/.../EtcdServer__apply.lean:91-102`: premise `loopOk γ st (f0 - 1)`) and
+  `EtcdServer.applyEntries.specBatchAt` (`Spec/.../EtcdServer__applyEntries.lean:75-79`: premise `loopOk γ st ai`).
+- **Defect.** `loopOk` allows `ciEff γ st.k < f0 - 1` (`InvApplier.lean:111-112`), so at a batch's first entry P1's
+  `ciEff + 1 = m.index` is not derivable.
+- **Evidence.** The callers have the bound: the run's invariant `applyRes` holds `uint.Z ai ≤ uint.Z (ciEff B.γ st.k)`
+  (`InvRunRes.lean:283-286`); `applyAll.specBatch` takes `g ≤ ciEff ∧ ciEff ≤ g` (`Spec/.../EtcdServer__applyAll.lean:76-77`), keeps it
+  (`:157`), and a snapshot install sets `ciEff` to the snapshot's index (`:308`). In Go, the consistent index never lags the applied
+  index at a batch's start (it is stored with each entry's apply, and with a snapshot's).
+- **Proposed change.** `apply.specAt` gains the premise `uint.Z (f0 - 1) ≤ uint.Z (ciEff γ st.k)`, after `loopOk γ st (f0 - 1)`;
+  `applyEntries.specBatchAt` gains `uint.Z ai ≤ uint.Z (ciEff γ st.k)`, after `loopOk γ st ai`. Premises added: both claim less;
+  every caller is a proof (`applyEntries` → `apply`, `applyAll`/`SDRun` → `applyEntries`), which passes the bound down. To check
+  while proving: that every caller of `applyEntries` has it (the survey checked `applyAll`'s only).
+- **Decision.** Approved by coordinator-E (#84 7477486340), the text as written. Every caller of `applyEntries` is checked while proving, and any found beyond `applyAll`'s is added here.
+
+## 2026-12-07: `EtcdServer.Authenticate.spec`'s post gives the token only `auth.tokIssued`, which allows index 0 (#84 part 2, authnPos, A′)
+
+- **Spec.** `EtcdServer.Authenticate.spec` (`Spec/.../EtcdServer__Authenticate.lean:76-77`), the success arm's
+  `∃ c : EtcdPb.AuthenticateRespC, EtcdPb.authenticateRespRoC resp c ∗ ⌜c.uf = []⌝ ∗ auth.tokIssued γa c.token name`.
+- **Defect.** `tokIssued`'s shape admits index 0 (`auth/Tokens.lean:80`), `WithRoot`'s internal root token. So the member cannot meet
+  the strengthened spec `authon.etcdAuthenticateSpecLMd` (reply token at a positive index), and `Serve_dist.authnPos.law` stays a
+  named hypothesis.
+- **Evidence.** P1 gives `1 ≤ ciEff` at the mint. In Go an `Authenticate` reply's token is `<prefix>.<index>` at the entry's index − 1
+  ≥ 1 (`auth/simple_token.go`'s `assign`; P1's evidence). coordinator-E chose A′ (#84 7476936973): carry the fact beside
+  `tokIssued`, whose meaning stays (N3's milestone 4 needs `WithRoot`'s index-0 root token to pass `info`).
+- **Proposed change.** The conjunct becomes `auth.tokIssued γa c.token name ∗ ⌜auth.tokIdxPos c.token⌝`. `tokIdxPos`
+  (`etcdserver/TokLog.lean:52`, pure, over `auth.simpleTok`/`auth.tokPrefixOk`) moves to `auth/Tokens.lean` as `auth.tokIdxPos`,
+  text unchanged (its users: `TokLog`, `SvcOnDefs`' `R1At`, the dist bridges, renamed). The post claims more. Below it, in proofs and
+  defs only: `authnCtx` (`InvAuth.lean:925`) gains `⌜1 ≤ uint.Z idx⌝`, and the token provider's `assign` post
+  (`tokenProviderOkA/F/Ok`, `InvAuth.lean:975-981`, `1005-1011`, `1039-1045`) says the token is `simpleTok pre idx` at the context's
+  index. That contract is inside `authInv`, which axioms reach, so: `nomention` with polarity (`authnCtx`, `tokenProviderOk*`,
+  `authInv`) and a fresh non-author review. The `auth/` edits stay local to `assign`'s contract and `authnCtx`, so M2's design
+  merges with them (#84 7476936973). Then `Serve_dist.authnPos.law` is proved in a linking module (`grpcHandlerOwnOkMd_spec_mono`).
+- **Decision.** Approved by coordinator-E (#84 7477486340), the text as written. The `tokIdxPos` move renames trusted text (`R1At`): the land request names the old and new paths in its trust diff. Before landing: `nomention` with polarity on `authnCtx`, `tokenProviderOk*` and `authInv`, and a fresh non-author review. P1 and P2 go first (cleared: n3 #84 7500528425, coordinator-E for keepfix 7501739453); A′ goes after P without waiting for M2 (coordinator-E 7501739453). **M2's design** (#84 7474029048, keepfix) **touches the same two definitions** (the token provider's `assign` contract and `authnCtx`) and **has not been written**: whoever picks M2 up builds on A′'s text as it is on lean then. **As built** (2026-12-08, branch `p2-authnpos/2026-12-08`):
+  - **The provider's `assign` contract.** In its three copies (`tokenProviderOkA/F/Ok`), the success post gains `⌜tokIdxPos t⌝`: the token is of the simple shape at a positive index. It does not say the index is the context's own, so it claims less than the entry's text, and authnPos needs no more. `authnCtx` gains `⌜1 ≤ uint.Z idx⌝`, and the simple provider's `assign` proves the post from it (`tokenSimple_assign`).
+  - **The index's source.** Its one producer, `applierV3backend.Authenticate.wp_specX`, takes `1 ≤ uint.Z x` as a new premise of `Authenticate.specX`. That premise comes from `AdminReq.extraPre .authenticate`, which gains `⌜1 ≤ uint.Z x⌝`, and `apply.adminExtra_authenticate` gains it as a hypothesis. `applyEntryNormal` supplies it from P1's conjunct.
+  - **The reply.** The fact rides beside `tokIssued` up to the post:
+    - the store's `auth.authenticated`;
+    - `apply.authnOut`, `authnAnsM`, `appliedOkM_authn` and `authnRaft_on`;
+    - `EtcdServer.Authenticate.spec`'s post, the entry's text;
+    - the handler's `authnAns`.
+  - **The handler.** `client.etcd_authenticateHandlerOkMdP` is the handler at `client.etcdAuthenticateSpecPMd`, whose continuation is also given `⌜auth.tokIdxPos t⌝`; it has the same text as `authon.etcdAuthenticateSpecLMd`. `etcd_authenticateHandlerOkMd` is now derived from it (`etcdAuthenticateSpecWMd_P`).
+  - **The law.** `Serve_dist.authnPos_law_holds` (`AuthOnKVLawsLinked.lean`) proves `Serve_dist.authnPos.law`.
+  - **The rename.** `tokIdxPos` moved from `Proof/go_etcd_io/etcd/server/v3/etcdserver/TokLog.lean` to `Proof/go_etcd_io/etcd/server/v3/auth/Tokens.lean`, with its text unchanged. Its users name it `auth.tokIdxPos`, including the trusted table `SvcOnDefs.lean` (three sites).
+  - **Open: `WithRoot`** (review `notes/axiom-review/authnpos.md` F1, 2026-12-08). `authnCtx`'s `1 ≤ idx` puts the
+    provider's `assign` contract out of reach for `authStore.WithRoot`, which calls `assign` at index 0
+    (`store.go:1188`). Nothing breaks today, because `WithRoot` is proved only in its auth-off branch. N3's milestone 4
+    and M2 will need it. The review's proposed fix: `authnCtx` takes its index as a parameter without the bound, and
+    `assign`'s success post becomes `⌜1 ≤ idx → tokIdxPos t⌝`. Nothing above `Authenticate.specX` changes, since it
+    already carries `1 ≤ x`. That decision is M2's or N3's.
 ## 2026-12-08 — d6 a5: the image law's `Hk` is owned and minted at each commit, and the server's link keeps identity rows for skipped entries (branch `d6-a5/2026-12-08`; route `/shared/tmp/coord-03/d6-owned-hk.md`, plan `d6-2b-3b4-plan.md` §3 a5)
 
 - **Spec.** Untrusted, server-internal: the link `srvLink`'s live part `ixLinkAt` (`etcdserver/SrvLink.lean`). Before:
