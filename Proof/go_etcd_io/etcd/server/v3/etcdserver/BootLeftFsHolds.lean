@@ -12,13 +12,12 @@ and its case; `κ := Option backend.Data`, the open's input), each call's law pr
   `bootstrapBackend.existHolds.law`; on an interrupted `init`'s leftover, `bootLeft.dbInit.law`.
 
 (F12 (D1), 2026-12-10) Case (D) (`walAreaTornA`): its states and laws are `BootLeftTornD.lean`'s (`sFtL`, `sFvL`,
-`sFhL`, `FhL`), its data side the draft's (`BootLeftDWF.lean`, through the bridge `bootLeft.dWF.law`; the pipeline
+`sFhL`, `FhL`), its data side D1m's `bootLeft.dataAreaLeftAD` (`BootLeft.lean`; the pipeline `BootLeftDWF.lean`,
 `BootLeftDWFPipe.lean`), its `haveWAL` path `bootLeft.haveWALD_holds`.
 
 What is left open, taken as hypotheses (none is an axiom): `bootFs.fsCtx.law` (the program's file-extension instances
-exist: an environment premise), `bootLeft.dbInit.law` (bbolt's open of an interrupted `init`), and case (D)'s
-`bootLeft.dWF.law` (the bridge to the draft) and `bootLeft.tornSnap.law` (the torn path's snapshot-directory pieces);
-`bootLeft.haveWALHard.law` and `haveWALTorn.law` are linked results (the Link passes them). Defs tier.
+exist: an environment premise) and `bootLeft.dbInit.law` (bbolt's open of an interrupted `init`); case (D)'s
+`bootLeft.haveWALHard.law` and `haveWALTorn0.law` are linked results (`BootLeftTornDLinked.lean`). Defs tier.
 -/
 module
 
@@ -75,9 +74,8 @@ theorem bootLeft.backendS_holds (hB : bootstrapBackend.specFirstGen (GF := GF) (
       exact (hP hp).elim
 
 /-- **`bootLeft.fs.law`**, from the callees' specs, the environment premise `bootFs.fsCtx.law`, the open law
-`bootLeft.dbInit.law`, and case (D)'s: the bridge to the draft data side `bootLeft.dWF.law` (`BootLeftDWF.lean`), the
-linked hard and torn paths (`bootLeft.haveWALHard.law`, `bootLeft.haveWALTorn.law`, the Link's) and the torn path's
-open `bootLeft.tornSnap.law` (see the file header). -/
+`bootLeft.dbInit.law`, and case (D)'s linked hard and torn paths (`bootLeft.haveWALHard.law`,
+`bootLeft.haveWALTorn0.law`, `BootLeftTornDLinked.lean`; see the file header). -/
 theorem bootLeft.fs_law_holds
     (hT : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
       fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
@@ -93,13 +91,11 @@ theorem bootLeft.fs_law_holds
     (hSnap : bootstrapSnapshot.spec (GF := GF) (hG := hG))
     (hC : bootFs.fsCtx.law (GF := GF))
     (hDb : bootLeft.dbInit.law (GF := GF) (hG := hG))
-    (hBr : bootLeft.dWF.law (GF := GF))
     (hH : bootLeft.haveWALHard.law (GF := GF) (hG := hG))
-    (hTn : bootLeft.haveWALTorn.law (GF := GF) (hG := hG))
-    (hS : bootLeft.tornSnap.law (GF := GF)) :
+    (hTn : bootLeft.haveWALTorn0.law (GF := GF) (hG := hG)) :
     bootLeft.fs.law (GF := GF) (hG := hG) := by
   intro _ _ cfg N cl Lk Ir hnf h1 hd h2 h3 h4
-  have hF := fun a => bootLeft.haveWALD_holds hH hTn hS hC cfg N cl Lk Ir hnf h1 hd h2 h3 h4 a
+  have hF := fun a => bootLeft.haveWALD_holds hH hTn hC cfg N cl Lk Ir hnf h1 hd h2 h3 h4 a
   have hFl : ∀ p : bootLeft.Ix GF, bootLeft.sFhL cfg cl p =
       match p.2 with | .tornD => bootLeft.sFhD cfg cl p.1 | _ => iprop(False) := by
     intro ⟨_, c⟩; cases c <;> rfl
@@ -108,7 +104,7 @@ theorem bootLeft.fs_law_holds
   exact ⟨bootLeft.Ix GF, Option backend.Data, bootLeft.sFw cfg, bootLeft.sFsnL cfg cl, bootLeft.sFx0L cfg cl,
     bootLeft.sFtL cfg cl, bootLeft.sFtL cfg cl, bootLeft.sFvL cfg, bootLeft.sFhL cfg cl, bootLeft.sFhL cfg cl,
     bootLeft.sFx cfg, bootLeft.FhL (bootLeft.hvD1 cfg), bootLeft.FhL (bootLeft.hvD1 cfg),
-    bootLeft.touchData_law_holds hT cfg, bootLeft.touchMSL_law_holds hT hBr cfg cl,
+    bootLeft.touchData_law_holds hT cfg cl, bootLeft.touchMSL_law_holds hT cfg cl,
     fun p => ⟨bootLeft.snapL_holds hSnap hC cfg cl h1 hd p, bootLeft.walExistL_holds hE hC cfg cl hd p,
       bootLeft.unsavedL_holds hUn hC cfg cl p, (hL p).1, (hL p).2.1, (hL p).2.2,
       bootLeft.rmBackendL_holds hRm hC cfg cl hd p, bootLeft.discardL_holds hDis hC cfg p⟩,

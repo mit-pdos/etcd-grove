@@ -239,11 +239,11 @@ theorem bootLeft.touchMS_law_holds
     (hT : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
       fileutil.TouchDirAll.spec (GF := GF) (hG := hG)) :
     bootLeft.touchMS.law (GF := GF) (hG := hG) := by
-  intro _ cfg lg
+  intro _ cfg cl lg
   iintro %Φ ⟨#Hpkg, #Hlg, Hb⟩ HΦ
   iunfold wal.bootResLeftD at Hb
   icases Hb with ⟨%hw, Hma⟩
-  icases (memberAreasLeft_split cfg.DataDir') $$ Hma with ⟨%a, %c, Hw, Hd⟩
+  icases (memberAreasLeft_split cl cfg.DataDir') $$ Hma with ⟨%a, %c, Hw, Hd⟩
   wp_apply (bootLeft.touchMember_area hT cfg lg a c.isBlank) $$ [Hd] as %err Hr
   · iframe Hd; iframe #
   iapply HΦ

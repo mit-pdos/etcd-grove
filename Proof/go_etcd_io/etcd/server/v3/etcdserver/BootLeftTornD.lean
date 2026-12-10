@@ -15,10 +15,11 @@
   clean token, so the torn area is discarded as a blank one (the WAL renamed aside, its parent synced), giving the
   same state as `Exist`'s `false`;
 * its other arms run the `haveWAL` path (`bootstrapBackend(cfg, true)`, `IsDirWriteable`, `bootstrapWALFromSnapshot`),
-  over the draft data side (`BootLeftDWF.lean`) and `bootstrapBackend`'s caller resources (`bootLeft.haveRes`):
-  `bootLeft.haveWALD_holds`, at a hard stop through `bootFirstG.haveWAL_hard_linked` and at torn files through
-  `bootFirstG.haveWAL_tornA_linked` (as the laws `bootLeft.haveWALHard.law`, `haveWALTorn.law`: linking modules), the
-  latter with the open `bootLeft.tornSnap.law` (what `tornFh` owes that a first start has not).
+  over (D)'s data side (D1m's `bootLeft.dataAreaLeftAD`, `BootLeft.lean`) and `bootstrapBackend`'s caller resources
+  (`bootLeft.haveRes`): `bootLeft.haveWALD_holds`, at a hard stop through `bootFirstG.haveWAL_hard_linked` and at torn
+  files through `bootFirstG.haveWAL_tornA0_linked` (as the laws `bootLeft.haveWALHard.law`, `haveWALTorn0.law`,
+  discharged in the linking module `BootLeftTornDLinked.lean`), the latter lent `bootstrapSnapshot`'s `snapFreeAll`
+  as `snapNoDbs`.
 
 The states of all four cases together (`bootLeft.sFtL`, `sFvL`, `sFhL`, `bootLeft.FhL`) and each law at them
 (`bootLeft.walExistL_holds`, `unsavedL_holds`, `haveL_holds`, `rmBackendL_holds`, `discardL_holds`), for
@@ -51,7 +52,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- (case (D)) **After `Unsaved`'s other arms** (`(false, nil)` or an error): the configuration's pure facts, the WAL
 directory the member's (in its area), the area's whole share, the root's durability and the crash token, the files
 with the pin's witness (`walFilesRH`, a hard stop; `walFilesTorn`, a crash-recorded tear), and the backend file's side
-over the draft (`bootLeft.sFx0D`: a well-formed database or no file, `BootLeftDWF.lean`). -/
+over (D)'s data side (`bootLeft.sFx0D`: a well-formed database or no file, `BootLeftDWF.lean`). -/
 def bootLeft.sFhD (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (cl : Cluster) (a : WalA GF) : IProp GF :=
   iprop(⌜cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝ ∗ ⌜∃ jd, (cfg.DataDir', jd) ∈ a.R ∧ cfg.DataDir' ≠ a.r⌝ ∗
     ⌜a.dir = srvWalDirOf cfg.DataDir' ∧ WalFs.InArea a.r a.dir go!"wal" ∧ cleanAbsPath a.r⌝ ∗ walAreaHeld a 1 ∗
@@ -97,51 +98,24 @@ abbrev bootLeft.haveWALHard.law : Prop :=
         (bootFirstG.hardFh1 a id cid σ Hs qp) ∧
       bootFirstG.haveTorn.law (GF := GF) (hG := hG) cfg (bootFirstG.hardFh1 a id cid σ Hs qp)
 
-/-- **The torn path's linked laws** (the statement of proving-2's `bootFirstG.haveWAL_tornA_linked`,
-`robust/BootFirstHardPathLinked.lean`, a linking module: passed by the Link as
-`fun cfg N cl a id cid σ Hs qp D m0 Ds ms R' Lk Ir γd img Rm Rk h1 h2 h3 h4 hDne hWd hso hU hD hN hA hC hP =>
-bootFirstG.haveWAL_tornA_linked h_ConfState__String h_etcdserver_bootstrapBackendMetaSnap h_tornLaw cfg N cl a id cid
-σ Hs qp D m0 Ds ms R' Lk Ir γd img Rm Rk h1 h2 h3 h4 hDne hWd hso hU hD hN hA hC hP`). -/
-abbrev bootLeft.haveWALTorn.law : Prop :=
+/-- **The torn path's linked laws** (bdT0, 2026-12-10: the statement of proving-2's
+`bootFirstG.haveWAL_tornA0_linked`, `robust/BootFirstHardPathLinked.lean`, a linking module; at a first start's torn
+WAL, `Create`'s contents `walFresh` and the empty history: no snapshot directory, no `D ≠ ∅`, the `.snap.db` names'
+claims lent as `snapNoDbs`). Discharged by `bootLeft.haveWALTorn0_law_holds` (`BootLeftTornDLinked.lean`) from the
+server `Link`'s pending `h_ConfState__String`, `h_etcdserver_bootstrapBackendMetaSnap` and the `?` law
+`h_tornFreshLaw : wal.ValidSnapshotEntries.tornFreshLaw` (`ValidSnapshotEntriesTornFresh.lean`). -/
+abbrev bootLeft.haveWALTorn0.law : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (N : Nat) (cl : Cluster) (a : WalA GF) (id cid : w64)
-    (σ : StorContents) (Hs : WalHist) (qp : Qp) (D : backend.Data) (m0 : MetaCI) (Ds : backend.Data) (ms : MetaCI)
-    (R' : IProp GF) (Lk : TLink GF) (Ir : backend.BNames → IProp GF)
-    (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF) (Rk : IProp GF),
+    (qp : Qp) (D : backend.Data) (m0 : MetaCI) (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
     cfg.DataDir'.length < 2 ^ 60 → bootCfgOk cfg → N + 7 + bootWB ≤ backend.wbInit → storage.dbOpensOk →
-    D ≠ ∅ → cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' → storage.snapOpensOk →
     cfg.UnsafeNoFsync' = false → a.dir = cfg.DedicatedWALDir' → a.dir ≠ [] →
     WalFs.InArea a.r a.dir go!"wal" → cleanAbsPath a.r → Fs.PathFits a.dir →
     bootFirstG.haveBackend.law (GF := GF) (hG := hG) cfg
-        (bootFirstG.tornFh cfg cl a id cid σ Hs qp D m0 Ds ms R' Lk Ir γd img Rm Rk)
-        (bootFirstG.tornFh1 a id cid σ Hs qp) ∧
-      bootFirstG.haveDirW.law (GF := GF) (hG := hG) cfg (bootFirstG.tornFh1 a id cid σ Hs qp)
-        (bootFirstG.tornFh1 a id cid σ Hs qp) ∧
-      bootFirstG.haveTorn.law (GF := GF) (hG := hG) cfg (bootFirstG.tornFh1 a id cid σ Hs qp)
-
-/-- **OPEN LAW (case (D)'s torn path: what `bootFirstG.tornFh` owes beyond the draft)**: at torn files, the backend's
-name holding a well-formed database `D` (stored index `i`) gives `D ≠ ∅`, `storage.snapOpensOk` (the revival's open
-of a `.snap.db`) and the snapshot directory's invariant `snapDirInvB` at some `γd` with the revival's take (for every
-`j` above the backend's index and the files' base `0`, `snapSaved γd j` and `Rk` give `.snap.db` `j` held with its
-meta keys and its pair committed). `bootstrap.specDist`'s pre gives none of them: a first start has no snapshot
-directory invariant (a restart's, `srvCrashImageAt`'s `snapDirKeep`), and `dataAreaLeftA … true`'s `db` may be empty
-(`D = ∅`). Go (fork `94728676f`) at a torn (D) with an empty or absent `db`: `bootstrapBackend(cfg, true)`
-(`bootstrap.go:255`) opens it (`OpenBackend`, bbolt initializes an empty file), `CreateMetaBucket`, `ci = 0`;
-`recoverSnapshot` (`:449`) takes `wal.ValidSnapshotEntries`'s newest record, `Create`'s `(0, 0)` (a torn tail adds no
-CRC-valid record, W1), and `serverstorage.RecoverSnapshotBackend` (`storage/backend.go:106-114`) skips at
-`0 ≤ consistentIndex = 0`: no `.snap.db` is opened, the old backend kept (`bootstrap.go:488-494`: `kvindex < 0` is
-false). So Go needs neither `D ≠ ∅` nor a snapshot at (D); the premises are the restart spec's
-(`bootstrapBackend.specRestartAt false`), made for a restart's crash image. -/
-abbrev bootLeft.tornSnap.law : Prop :=
-  ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (cl : Cluster) (D : backend.Data) (i : w64),
-    backend.fileHolds (GF := GF) (config.backendPathOf cfg.DataDir') D ⊢
-      |={⊤}=> backend.fileHolds (config.backendPathOf cfg.DataDir') D ∗ ⌜D ≠ ∅ ∧ storage.snapOpensOk⌝ ∗
-        ∃ (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF) (Rk : IProp GF),
-          □ snapDirInvB (config.snapDirOf cfg.DataDir') γd img Rm ∗ Rk ∗
-          (∀ j : w64, ⌜uint.Z i < uint.Z j ∧ uint.Z walFresh.base.index' < uint.Z j⌝ -∗ snapSaved γd j -∗ Rk -∗
-            £ 1 -∗ |NC={⊤}=> ∃ (Dj : backend.Data) (Rj : IProp GF),
-              storage.snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Dj Rj ∗
-              ⌜metaIs Dj (j, metaTermOf Dj)⌝ ∗ (⌜j = W64 0⌝ ∨ □ srvCIPair cl j (metaTermOf Dj)))
+        (bootFirstG.tornFh0 cfg cl a id cid qp D m0 Lk Ir) (bootFirstG.tornFh1 a id cid walFresh [] qp) ∧
+      bootFirstG.haveDirW.law (GF := GF) (hG := hG) cfg (bootFirstG.tornFh1 a id cid walFresh [] qp)
+        (bootFirstG.tornFh1 a id cid walFresh [] qp) ∧
+      bootFirstG.haveTorn.law (GF := GF) (hG := hG) cfg (bootFirstG.tornFh1 a id cid walFresh [] qp)
 
 end states
 
@@ -615,7 +589,7 @@ theorem bootLeft.discardL_holds
   | unnamed => exact bootLeft.discard_holds hDis hC cfg (a, .unnamed)
   | tornD => exact bootLeft.discard_tornD hDis hC cfg a
 
-/-- **(D)'s backend file's side over the draft is a database name holding well-formed data** (`bootLeft.sFx_of_dbSide`'s
+/-- **(D)'s backend file's side is a database name holding well-formed data** (`bootLeft.sFx_of_dbSide`'s
 proof: no file is the empty database). -/
 theorem bootLeft.sFx0D_holds (hC : bootFs.fsCtx.law (GF := GF))
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (cl : Cluster) (a : WalA GF) (hd : Fs.DirFits cfg.DataDir') :
@@ -659,13 +633,14 @@ def bootLeft.hvD1 (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : Wal
   iprop(⌜a.dir = cfg.DedicatedWALDir' ∧ a.dir ≠ [] ∧ WalFs.InArea a.r a.dir go!"wal" ∧ cleanAbsPath a.r ∧
       cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝ ∗
     ((∃ id cid : w64, bootFirstG.hardFh1 a id cid walFresh [] 1 bkl) ∨
-     (⌜storage.snapOpensOk ∧ ∃ D : backend.Data, D ≠ ∅⌝ ∗ ∃ id cid : w64, bootFirstG.tornFh1 a id cid walFresh [] 1 bkl)))
+     (∃ id cid : w64, bootFirstG.tornFh1 a id cid walFresh [] 1 bkl)))
 
 /-- **Case (D)'s `haveWAL` path** (`bootstrapBackend(cfg, true)`, `IsDirWriteable`, `bootstrapWALFromSnapshot`):
 at a hard stop through `bootFirstG.haveWAL_hard_linked` (`hH`), at torn files through proving-2's
-`bootFirstG.haveWAL_tornA_linked` (`hT`) and the open `bootLeft.tornSnap.law` (`hS`), from the draft's data side. -/
+`bootFirstG.haveWAL_tornA0_linked` (`hT`), from (D)'s data side (`bootLeft.sFx0D_holds`) and the caller's resources
+(`bootLeft.haveRes`, whose `snapFreeAll` the torn path lends as `snapNoDbs`). -/
 theorem bootLeft.haveWALD_holds (hH : bootLeft.haveWALHard.law (GF := GF) (hG := hG))
-    (hT : bootLeft.haveWALTorn.law (GF := GF) (hG := hG)) (hS : bootLeft.tornSnap.law (GF := GF))
+    (hT : bootLeft.haveWALTorn0.law (GF := GF) (hG := hG))
     (hC : bootFs.fsCtx.law (GF := GF))
     [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (N : Nat) (cl : Cluster) (Lk : TLink GF)
@@ -691,7 +666,7 @@ theorem bootLeft.haveWALD_holds (hH : bootLeft.haveWALHard.law (GF := GF) (hG :=
     iunfold bootLeft.dbWF at Hwf
     icases Hwf with ⟨%i, %hmi, Hpr⟩
     iunfold bootLeft.haveRes at Hr
-    icases Hr with ⟨Hfg, Hvoff, #Htp, HLB, HIr⟩
+    icases Hr with ⟨Hfg, Hvoff, #Htp, HLB, HIr, Hsf⟩
     icases Hfiles with (Hfiles | Hfiles)
     · -- a hard stop
       have hl := (hH cfg N cl a id cid walFresh [] 1 D (i, metaTermOf D) ∅ (W64 0, W64 0) iprop(True) Lk Ir
@@ -719,24 +694,23 @@ theorem bootLeft.haveWALD_holds (hH : bootLeft.haveWALHard.law (GF := GF) (hG :=
       isplitr
       · ipureintro; exact ⟨hD, hN, hA, hCl, hw⟩
       ileft; iexists id, cid; iexact H
-    · -- torn files
-      imod hS cfg cl D i $$ Hfile with ⟨Hfile, %hsn, %γd, %img, %Rm, %Rk, #Hinv, HRk, Htake⟩
-      obtain ⟨hDne, hso⟩ := hsn
-      have hl := (hT cfg N cl a id cid walFresh [] 1 D (i, metaTermOf D) ∅ (W64 0, W64 0) iprop(True) Lk Ir
-        γd img Rm Rk h1 h2 h3 h4 hDne hw hso hnf hD hN hA hCl hP).1
-      wp_apply hl $$ [Hfg Hvoff Hfile Hpr Hfiles Harea HLB HIr HRk Htake] as %bkl %err Hres
-      · iunfold bootFirstG.tornFh
-        iframe Hfg Hvoff Hfile Hfiles Harea HLB HIr HRk Htake; iframe #
+    · -- torn files: `Create`'s contents, the `.snap.db` names' claims lent as `snapNoDbs`
+      ihave Hno : snapNoDbs a $$ [Hsf]
+      · iunfold snapNoDbs
+        iexists cfg.DataDir', (1 : Qp)
         isplitr
-        · ipureintro
-          exact ⟨hD, hN, hA, hCl, hP, fun h => (hb0 _ h).elim, hmi, rfl, fun h => (hb0 _ h).elim⟩
-        isplitl [Hpr]
-        · icases Hpr with (%h0 | #Hp)
-          · ileft; ipureintro; exact h0
-          · iright; imodintro; iexact Hp
+        · ipureintro; exact hdir
+        rw [← snapFreeAll_Q]
+        iexact Hsf
+      have hl := (hT cfg N cl a id cid 1 D (i, metaTermOf D) Lk Ir h1 h2 h3 h4 hnf hD hN hA hCl hP).1
+      wp_apply hl $$ [Hfg Hvoff Hfile Hpr Hfiles Hno Harea HLB HIr] as %bkl %err Hres
+      · iunfold bootFirstG.tornFh0
+        iframe Hfg Hvoff Hfile Hfiles Hno Harea HLB HIr; iframe #
         isplitr
-        · iintro %h; exact (hb0 _ h).elim
-        iintro !> %h; exact (hb0 _ h).elim
+        · ipureintro; exact ⟨hD, hN, hA, hCl, hP, hmi⟩
+        icases Hpr with (%h0 | #Hp)
+        · ileft; ipureintro; exact h0
+        · iright; imodintro; iexact Hp
       iapply HΦ
       icases Hres with (%he | ⟨%he, H⟩)
       · ileft; ipureintro; exact he
@@ -747,15 +721,13 @@ theorem bootLeft.haveWALD_holds (hH : bootLeft.haveWALHard.law (GF := GF) (hG :=
       isplitr
       · ipureintro; exact ⟨hD, hN, hA, hCl, hw⟩
       iright
-      isplitr
-      · ipureintro; exact ⟨hso, D, hDne⟩
       iexists id, cid; iexact H
   · intro bkl
     iintro %Φ ⟨#Hpkg, H⟩ HΦ
     iunfold bootLeft.hvD1 at H
     icases H with ⟨%hf, H⟩
     obtain ⟨hD, hN, hA, hCl, hw⟩ := hf
-    icases H with (⟨%id, %cid, H⟩ | ⟨%ht, %id, %cid, H⟩)
+    icases H with (⟨%id, %cid, H⟩ | ⟨%id, %cid, H⟩)
     · have hl := (hH cfg N cl a id cid walFresh [] 1 ∅ (W64 0, W64 0) ∅ (W64 0, W64 0) iprop(True) Lk Ir
         h1 h2 h3 h4 hnf hD hN hA hCl hP).2.1 bkl
       wp_apply hl $$ [H] as %err Hres
@@ -767,10 +739,7 @@ theorem bootLeft.haveWALD_holds (hH : bootLeft.haveWALHard.law (GF := GF) (hG :=
       isplitr
       · ipureintro; exact ⟨hD, hN, hA, hCl, hw⟩
       ileft; iexists id, cid; iexact H
-    · obtain ⟨hso, D, hDne⟩ := ht
-      have hl := (hT cfg N cl a id cid walFresh [] 1 D (W64 0, W64 0) ∅ (W64 0, W64 0) iprop(True) Lk Ir
-        0 (fun _ _ => iprop(True)) (fun _ => iprop(True)) iprop(True)
-        h1 h2 h3 h4 hDne hw hso hnf hD hN hA hCl hP).2.1 bkl
+    · have hl := (hT cfg N cl a id cid 1 ∅ (W64 0, W64 0) Lk Ir h1 h2 h3 h4 hnf hD hN hA hCl hP).2.1 bkl
       wp_apply hl $$ [H] as %err Hres
       · iframe H; try iframe #
       icases Hres with ⟨#He, H⟩
@@ -780,24 +749,19 @@ theorem bootLeft.haveWALD_holds (hH : bootLeft.haveWALHard.law (GF := GF) (hG :=
       isplitr
       · ipureintro; exact ⟨hD, hN, hA, hCl, hw⟩
       iright
-      isplitr
-      · ipureintro; exact ⟨hso, D, hDne⟩
       iexists id, cid; iexact H
   · intro bkl
     iintro %Φ ⟨#Hpkg, #Hlg, H⟩ HΦ
     iunfold bootLeft.hvD1 at H
     icases H with ⟨%hf, H⟩
     obtain ⟨hD, hN, hA, hCl, hw⟩ := hf
-    icases H with (⟨%id, %cid, H⟩ | ⟨%ht, %id, %cid, H⟩)
+    icases H with (⟨%id, %cid, H⟩ | ⟨%id, %cid, H⟩)
     · have hl := (hH cfg N cl a id cid walFresh [] 1 ∅ (W64 0, W64 0) ∅ (W64 0, W64 0) iprop(True) Lk Ir
         h1 h2 h3 h4 hnf hD hN hA hCl hP).2.2 bkl
       wp_apply hl $$ [H] as %bw %err Hf
       · iframe H; try iframe #
       iapply HΦ; iexact Hf
-    · obtain ⟨hso, D, hDne⟩ := ht
-      have hl := (hT cfg N cl a id cid walFresh [] 1 D (W64 0, W64 0) ∅ (W64 0, W64 0) iprop(True) Lk Ir
-        0 (fun _ _ => iprop(True)) (fun _ => iprop(True)) iprop(True)
-        h1 h2 h3 h4 hDne hw hso hnf hD hN hA hCl hP).2.2 bkl
+    · have hl := (hT cfg N cl a id cid 1 ∅ (W64 0, W64 0) Lk Ir h1 h2 h3 h4 hnf hD hN hA hCl hP).2.2 bkl
       wp_apply hl $$ [H] as %bw %err Hf
       · iframe H; try iframe #
       iapply HΦ; iexact Hf

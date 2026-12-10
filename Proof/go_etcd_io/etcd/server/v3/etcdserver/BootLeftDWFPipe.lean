@@ -1,8 +1,7 @@
 /- Lean-first (no Rocq counterpart).
 
-**Case (D)'s data pipeline over the draft** (#85, F12 (D1), bdD3, 2026-12-10; `BootLeftDWF.lean`):
-`TouchDirAll(cfg.MemberDir())` and `bootstrapSnapshot(cfg)` on (D)'s data side as the draft gives it
-(`bootLeft.dataAreaLeftAD`, through the bridge `bootLeft.dWF.law`), carrying `db`'s file (any `P`, here
+**Case (D)'s data pipeline** (#85, F12 (D1), bdD3, 2026-12-10; bdT0: over D1m's text, `BootLeft.lean`):
+`TouchDirAll(cfg.MemberDir())` and `bootstrapSnapshot(cfg)` on (D)'s data side (`bootLeft.dataAreaLeftAD`), carrying `db`'s file (any `P`, here
 `bootLeft.dbLeftD cl`) to the backend file's side (`bootLeft.sFx0D`). The proofs are `bootLeft.touchMember_area`'s
 (`BootLeftTouchMS.lean`) and `bootLeft.snapS_law_holds`'s (`BootLeftSnapS.lean`) at their found-directory arms (at
 (D) `member` and `member/snap` exist: `dataAreaLeftA … true`'s absent arms are `False`), with `dbLeft … true` replaced
@@ -134,26 +133,21 @@ theorem bootLeft.touchMember_areaP
     rw [hcur go!"snap" (by decide)]
     iexact Hsnap
 
-/-- **`bootLeft.touchM.law` in every case, (D) over the draft** (`bootLeft.touchMS_law_holds` with (D)'s data side
-through the bridge `bootLeft.dWF.law`). -/
+/-- **`bootLeft.touchM.law` in every case** (`bootLeft.touchMS_law_holds`, (D)'s data side
+`bootLeft.dataAreaLeftAD` through `bootLeft.touchMember_areaP`). -/
 theorem bootLeft.touchMSL_law_holds
     (hT : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
       fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
-    (hB : bootLeft.dWF.law (GF := GF)) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (cl : Cluster) :
-    bootLeft.touchM.law cfg (wal.bootResLeftD (GF := GF) cfg) (bootLeft.sFw cfg) (bootLeft.sFsnL cfg cl) := by
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (cl : Cluster) :
+    bootLeft.touchM.law cfg (wal.bootResLeftD (GF := GF) cfg cl) (bootLeft.sFw cfg) (bootLeft.sFsnL cfg cl) := by
   intro lg
   iintro %Φ ⟨#Hpkg, #Hlg, Hb⟩ HΦ
   iunfold wal.bootResLeftD at Hb
   icases Hb with ⟨%hw, Hma⟩
-  icases (memberAreasLeft_split cfg.DataDir') $$ Hma with ⟨%a, %c, Hw, Hd⟩
+  icases (memberAreasLeft_splitD cl cfg.DataDir') $$ Hma with ⟨%a, %c, Hw, Hd⟩
   by_cases hc : c = .tornD
   · subst hc
-    simp only [bootLeft.walSideC, bootLeft.LCase.isBlank]
-    ihave H := hB cl a cfg.DataDir' $$ [Hw Hd]
-    · isplitl [Hw]
-      · iexact Hw
-      · iexact Hd
-    icases H with ⟨Hw, Hd⟩
+    simp only [bootLeft.walSideC, bootLeft.dataSideC]
     iunfold bootLeft.dataAreaLeftAD at Hd
     wp_apply (bootLeft.touchMember_areaP hT cfg lg a
         (letI := a.ext; letI := a.semOk; letI := a.has; bootLeft.dbLeftD cl)) $$ [Hd] as %err Hr
@@ -175,6 +169,7 @@ theorem bootLeft.touchMSL_law_holds
     iexact Hd
   · have e : bootLeft.sFsnL cfg cl (a, c) = bootLeft.sFsn cfg (a, c) := by
       cases c <;> first | rfl | exact absurd rfl hc
+    ihave Hd := bootLeft.dataSideC_left cl c a cfg.DataDir' $$ Hd
     wp_apply (bootLeft.touchMember_area hT cfg lg a _) $$ [Hd] as %err Hr
     · iframe Hd; iframe #
     iapply HΦ
@@ -347,7 +342,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- **`bootLeft.snap.law` at (D) over the draft** (`bootLeft.snapS_law_holds`'s found-directory arm, `db`'s file
+/-- **`bootLeft.snap.law` at (D)** (`bootLeft.snapS_law_holds`'s found-directory arm, `db`'s file
 `bootLeft.dbLeftD cl`). -/
 theorem bootLeft.snapSD_holds (hS : bootstrapSnapshot.spec (GF := GF) (hG := hG))
     (hC : bootFs.fsCtx.law (GF := GF)) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (cl : Cluster)
@@ -489,7 +484,7 @@ theorem bootLeft.snapSD_holds (hS : bootstrapSnapshot.spec (GF := GF) (hG := hG)
   iframe Hss Hfree Hown Hdbs HpM2 Hperm2
   -- the two directories' restart rows
 
-/-- **`bootLeft.snap.law` in every case, (D) over the draft**. -/
+/-- **`bootLeft.snap.law` in every case, (D) over its data side**. -/
 theorem bootLeft.snapL_holds (hS : bootstrapSnapshot.spec (GF := GF) (hG := hG))
     (hC : bootFs.fsCtx.law (GF := GF)) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (cl : Cluster)
     (hlen0 : cfg.DataDir'.length < 2 ^ 60) (hfits : Fs.DirFits cfg.DataDir') (p : bootLeft.Ix GF) :

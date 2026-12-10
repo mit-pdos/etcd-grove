@@ -75,7 +75,8 @@ leftovers again. True of Go: the data directory is a root (it exists), so `Touch
 `WriteFile` of `.touch`, which truncates a leftover probe, then `Remove`): `dataLeft`'s `.touch` is gone after it,
 every other name as it was. -/
 abbrev bootLeft.touchData.law : Prop :=
-  ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig), bootLeft.touchD.law cfg (wal.bootResLeftD (GF := GF) cfg)
+  ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (cl : Cluster),
+    bootLeft.touchD.law cfg (wal.bootResLeftD (GF := GF) cfg cl)
 
 /-- **`TouchDirAll(lg, cfg.MemberDir())` from `F0`** (`bootFs.touchMember.law`'s twin): an error, or, at some index
 `p` of the intermediate states (the WAL area and its case, `BootLeftStates.lean`), the WAL side `Fw p` and the
@@ -186,11 +187,15 @@ abbrev bootLeft.backend.law [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 
 /-- (#85, F12 (D1), bdD3, 2026-12-10) **`bootstrapBackend`'s caller resources** (`bootLeft.backend.law`'s pre less
 the open's input): the feature gate, `ETCD_VERIFY` off, the term fact, the caller's link and row. `bootstrap.specDist`'s
 pre has them once; the first-start open (`bootLeft.backend.law`) and the `haveWAL` path's `bootstrapBackend(cfg, true)`
-(`bootLeft.fs.law`'s `haveBackend` item, case (D)) are exclusive arms, so each is given them whole. -/
+(`bootLeft.fs.law`'s `haveBackend` item, case (D)) are exclusive arms, so each is given them whole. (bdT0, 2026-12-10)
+Also the claims on every index's `.snap.db` name, free (`snapFreeAll`, `bootstrapSnapshot`'s post): the `haveWAL` path,
+which never returns, lends them to `bootstrapBackend(cfg, true)`'s `ValidSnapshotEntries` as `snapNoDbs`
+(`walFilesTornF`, `ValidSnapshotEntriesTornFresh.lean`). -/
 def bootLeft.haveRes (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (cl : Cluster) (Lk : TLink GF)
     (Ir : backend.BNames → IProp GF) : IProp GF :=
   iprop((⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
-    ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos cl ∗ Lk.B ∗ (∀ γB : backend.BNames, Ir γB))
+    ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos cl ∗ Lk.B ∗ (∀ γB : backend.BNames, Ir γB) ∗
+    snapFreeAll (snap.snapDBPath (config.snapDirOf cfg.DataDir')))
 
 section inst
 variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
@@ -240,8 +245,8 @@ abbrev bootLeft.fs.law : Prop :=
   cfg.UnsafeNoFsync' = false → cfg.DataDir'.length < 2 ^ 60 → Fs.DirFits cfg.DataDir' →
   bootCfgOk cfg → N + 7 + bootWB ≤ backend.wbInit → storage.dbOpensOk →
   ∃ (ρ : Type 1) (κ : Type) (Fw Fsn Fx0 Ft Fu Fv Fh Fe : ρ → IProp GF) (Fx : κ → IProp GF) (Fh1 Fh2 : ρ → Loc → IProp GF),
-    bootLeft.touchD.law cfg (wal.bootResLeftD (GF := GF) cfg) ∧
-    bootLeft.touchM.law cfg (wal.bootResLeftD (GF := GF) cfg) Fw Fsn ∧
+    bootLeft.touchD.law cfg (wal.bootResLeftD (GF := GF) cfg cl) ∧
+    bootLeft.touchM.law cfg (wal.bootResLeftD (GF := GF) cfg cl) Fw Fsn ∧
     (∀ p : ρ,
       bootLeft.snap.law cfg (Fsn p) (Fx0 p) ∧
       bootLeft.walExist.law cfg (Fw p) (Fx0 p) Fx (Ft p) ∧

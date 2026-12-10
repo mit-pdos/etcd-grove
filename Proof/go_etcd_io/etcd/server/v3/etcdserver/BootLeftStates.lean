@@ -197,8 +197,8 @@ WAL area is untouched. To be proved from `fileutil.TouchDirAll.spec`: its `.abse
 `bootFs.touchMember_law_holds` (`BootFsMemberLaws.lean`), its `.dir` arm as `bootLeft.touchData_area`
 (`BootLeftLawsProof.lean`), at `member` in place of the data directory. -/
 abbrev bootLeft.touchMS.law : Prop :=
-  bootFs.fsCtx.law (GF := GF) → ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig),
-  bootLeft.touchM.law cfg (wal.bootResLeftD (GF := GF) cfg) (bootLeft.sFw cfg) (bootLeft.sFsn cfg)
+  bootFs.fsCtx.law (GF := GF) → ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (cl : Cluster),
+  bootLeft.touchM.law cfg (wal.bootResLeftD (GF := GF) cfg cl) (bootLeft.sFw cfg) (bootLeft.sFsn cfg)
 
 /-- **OPEN LAW: `bootstrapSnapshot(cfg)` on the data directory with its member directory** (`bootLeft.snap.law` at
 the states above), given the program's file-extension instances: the plain rows `bootOk` needs and the backend's
@@ -222,32 +222,61 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
+/-- **The data side of a case** (`memberAreasLeft`'s data conjunct): `dataAreaLeftA a d c.isBlank` in (A), (B), (C);
+in (D) (F12 (D1) dfix) `bootLeft.dataAreaLeftAD a d cl`, `db` absent or a well-formed database at the cluster `cl`. -/
+def bootLeft.dataSideC (cl : Cluster) (c : bootLeft.LCase) (a : WalA GF) (d : GoString) : IProp GF :=
+  match c with
+  | .fresh => dataAreaLeftA a d false
+  | .blank => dataAreaLeftA a d true
+  | .unnamed => dataAreaLeftA a d false
+  | .tornD => bootLeft.dataAreaLeftAD a d cl
+
+/-- A case's data side is `dataAreaLeftA` at its `blank` flag (in (D), `dataAreaLeftAD_left`). -/
+theorem bootLeft.dataSideC_left (cl : Cluster) (c : bootLeft.LCase) (a : WalA GF) (d : GoString) :
+    bootLeft.dataSideC (GF := GF) cl c a d ⊢ dataAreaLeftA a d c.isBlank := by
+  cases c
+  · exact .rfl
+  · exact .rfl
+  · exact .rfl
+  · exact bootLeft.dataAreaLeftAD_left a d cl
+
 /-- **`memberAreasLeft` at one area and case** (the case split the leftover laws go through, so that a new case of
-`memberAreasLeft` changes `bootLeft.LCase`, `walSideC` and these two lemmas only; #84 7590751740, F12 D1's (D)). -/
-theorem memberAreasLeft_split (d : GoString) :
-    memberAreasLeft (GF := GF) d ⊢
-      ∃ (a : WalA GF) (c : bootLeft.LCase), bootLeft.walSideC c a (srvWalDirOf d) ∗ dataAreaLeftA a d c.isBlank := by
+`memberAreasLeft` changes `bootLeft.LCase`, `walSideC`, `dataSideC` and these lemmas only; #84 7590751740, F12 D1's
+(D)). -/
+theorem memberAreasLeft_splitD (cl : Cluster) (d : GoString) :
+    memberAreasLeft (GF := GF) cl d ⊢
+      ∃ (a : WalA GF) (c : bootLeft.LCase), bootLeft.walSideC c a (srvWalDirOf d) ∗ bootLeft.dataSideC cl c a d := by
   unfold memberAreasLeft
   iintro ⟨%a, H⟩
   icases H with (H | H | H | H)
   · iexists a, bootLeft.LCase.fresh
-    simp only [bootLeft.walSideC, bootLeft.LCase.isBlank]
+    simp only [bootLeft.walSideC, bootLeft.dataSideC]
     iexact H
   · iexists a, bootLeft.LCase.blank
-    simp only [bootLeft.walSideC, bootLeft.LCase.isBlank]
+    simp only [bootLeft.walSideC, bootLeft.dataSideC]
     iexact H
   · iexists a, bootLeft.LCase.unnamed
-    simp only [bootLeft.walSideC, bootLeft.LCase.isBlank]
+    simp only [bootLeft.walSideC, bootLeft.dataSideC]
     iexact H
   · iexists a, bootLeft.LCase.tornD
-    simp only [bootLeft.walSideC, bootLeft.LCase.isBlank]
+    simp only [bootLeft.walSideC, bootLeft.dataSideC]
     iexact H
 
-/-- The converse of `memberAreasLeft_split`, at one area and case. -/
-theorem memberAreasLeft_join (a : WalA GF) (c : bootLeft.LCase) (d : GoString) :
-    bootLeft.walSideC c a (srvWalDirOf d) ∗ dataAreaLeftA a d c.isBlank ⊢ memberAreasLeft (GF := GF) d := by
+/-- `memberAreasLeft_splitD` with the data side as `dataAreaLeftA` (in (D), less `dbWF`). -/
+theorem memberAreasLeft_split (cl : Cluster) (d : GoString) :
+    memberAreasLeft (GF := GF) cl d ⊢
+      ∃ (a : WalA GF) (c : bootLeft.LCase), bootLeft.walSideC c a (srvWalDirOf d) ∗ dataAreaLeftA a d c.isBlank := by
+  refine (memberAreasLeft_splitD cl d).trans ?_
+  iintro ⟨%a, %c, Hw, Hd⟩
+  iexists a, c
+  iframe Hw
+  iapply bootLeft.dataSideC_left $$ Hd
+
+/-- The converse of `memberAreasLeft_splitD`, at one area and case. -/
+theorem memberAreasLeft_join (cl : Cluster) (a : WalA GF) (c : bootLeft.LCase) (d : GoString) :
+    bootLeft.walSideC c a (srvWalDirOf d) ∗ bootLeft.dataSideC cl c a d ⊢ memberAreasLeft (GF := GF) cl d := by
   unfold memberAreasLeft
-  cases c <;> simp only [bootLeft.walSideC, bootLeft.LCase.isBlank] <;> iintro H <;> iexists a
+  cases c <;> simp only [bootLeft.walSideC, bootLeft.dataSideC] <;> iintro H <;> iexists a
   · ileft; iexact H
   · iright; ileft; iexact H
   · iright; iright; ileft; iexact H

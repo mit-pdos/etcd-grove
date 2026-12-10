@@ -19,9 +19,8 @@ netExt`, `HasExt reflectExt`, `MemStorReg GF`), nothing more.
 `bootstrap.wp_proof_distG2`: the same over the callees' specs, `bootLeft.fs.law` discharged
 (`bootLeft.fs_law_holds`, `BootLeftFsHolds.lean`: `TouchDirAll(MemberDir())` and `bootstrapSnapshot` proved,
 `bootLeft.touchMSL_law_holds`, `bootLeft.snapL_holds`) but for the environment premise `bootFs.fsCtx.law`, the open
-law `bootLeft.dbInit.law` and case (D)'s laws: the bridge `bootLeft.dWF.law` to the draft data side
-(`BootLeftDWF.lean`), the linked hard and torn `haveWAL` paths (`bootLeft.haveWALHard.law`, `haveWALTorn.law`, for the
-Link) and the torn path's open `bootLeft.tornSnap.law`. `bootstrap.wp_proof_distG5`: `distG2` with
+law `bootLeft.dbInit.law` and case (D)'s linked hard and torn `haveWAL` paths (`bootLeft.haveWALHard.law`,
+`haveWALTorn0.law`, discharged in `BootLeftTornDLinked.lean`). `bootstrap.wp_proof_distG5`: `distG2` with
 `bootLeft.dbInit.law` discharged. (bdD3, 2026-12-10: the former `distG3`/`distG4` folded into `distG2`.)
 -/
 module
@@ -109,7 +108,7 @@ theorem bootstrap.wp_proof_distG [π : Net.NetProtoGS]
   -- the WAL directory the member's (`wal.bootResLeftD`'s pure part)
   iunfold wal.bootResLeftD at Hres
   icases Hres with ⟨%Hwd, Hres⟩
-  ihave Hres : wal.bootResLeftD (GF := GF) cfg $$ [Hres]
+  ihave Hres : wal.bootResLeftD (GF := GF) cfg γ.cl $$ [Hres]
   · iunfold wal.bootResLeftD; iframe Hres; ipureintro; exact Hwd
   wp_auto
   ipersist cfg
@@ -262,9 +261,9 @@ theorem bootstrap.wp_proof_distG [π : Net.NetProtoGS]
           wp_apply hWarn
           · iexact Hzlg
           wp_join_done
-      wp_apply hHB $$ [HFh Hfg Hvoff HLB HIr] as %bkl %berr Hb
+      wp_apply hHB $$ [HFh Hfg Hvoff HLB HIr Hsfree] as %bkl %berr Hb
       · iunfold bootLeft.haveRes
-        iframe HFh Hfg Hvoff HLB HIr; iframe #
+        iframe HFh Hfg Hvoff HLB HIr Hsfree; iframe #
       icases Hb with (%Hne | ⟨%Heq, HFh1⟩)
       · obtain ⟨bi, rfl⟩ : ∃ bi, berr = GoInterface.ok bi := by
           cases berr with
@@ -670,20 +669,18 @@ theorem bootstrap.wp_proof_distG2 [π : Net.NetProtoGS] [go.BasicIntoValInj]
     (hSnap : bootstrapSnapshot.spec (GF := GF) (hG := hG))
     (hC : bootFs.fsCtx.law (GF := GF))
     (hDb : bootLeft.dbInit.law (GF := GF) (hG := hG))
-    (hBr : bootLeft.dWF.law (GF := GF))
     (hH : bootLeft.haveWALHard.law (GF := GF) (hG := hG))
-    (hTn : bootLeft.haveWALTorn.law (GF := GF) (hG := hG))
-    (hS : bootLeft.tornSnap.law (GF := GF)) :
+    (hTn : bootLeft.haveWALTorn0.law (GF := GF) (hG := hG)) :
     bootstrap.specDist (GF := GF) (hG := hG) :=
   bootstrap.wp_proof_distG hClus hStor hFin hRaft hClose hMemberDir hWALDir hPDT hNRT hBytes hWarn hErr hInfo hUint
-    hStr hInt hWrap (bootLeft.fs_law_holds hT hE hUn hDis hRm hB hExH hSnap hC hDb hBr hH hTn hS)
+    hStr hInt hWrap (bootLeft.fs_law_holds hT hE hUn hDis hRm hB hExH hSnap hC hDb hH hTn)
 
 /-- **`bootstrap.specDist` over callee specs, the environment's `bootFs.fsCtx.law` and case (D)'s laws** (#85 route
 A): `distG2` with `bootLeft.dbInit.law` discharged (`bootLeft.dbInit_law_holds`, bdD2, A4 R2). (F12 (D1), bdD3,
-2026-12-10) `memberAreasLeft`'s case (D) (`walAreaTornA`) goes through `BootLeftTornD.lean` over the draft data side
-(`BootLeftDWF.lean`): its hypotheses are the bridge `hBr` (`bootLeft.dWF.law`, open: false at (D)'s current text), the
-linked hard and torn paths `hH`, `hTn` (for the Link: `bootFirstG.haveWAL_hard_linked`, `haveWAL_tornA_linked`) and
-the torn path's open `hS` (`bootLeft.tornSnap.law`). -/
+2026-12-10) `memberAreasLeft`'s case (D) (`walAreaTornA`, its data side D1m's `bootLeft.dataAreaLeftAD`) goes through
+`BootLeftTornD.lean`: its hypotheses are the linked hard and torn paths `hH`, `hTn` (`bootLeft.haveWALHard_law_holds`,
+`haveWALTorn0_law_holds`, `BootLeftTornDLinked.lean`: `bootFirstG.haveWAL_hard_linked`, `haveWAL_tornA0_linked`, the
+latter over the `?` law `wal.ValidSnapshotEntries.tornFreshLaw`). -/
 theorem bootstrap.wp_proof_distG5 [π : Net.NetProtoGS] [go.BasicIntoValInj]
     (hClus : bootstrapCluster.spec (GF := GF) (hG := hG) true)
     (hStor : bootstrapStorage.spec (GF := GF) (hG := hG))
@@ -716,13 +713,11 @@ theorem bootstrap.wp_proof_distG5 [π : Net.NetProtoGS] [go.BasicIntoValInj]
     (hSnap : bootstrapSnapshot.spec (GF := GF) (hG := hG))
     (hC : bootFs.fsCtx.law (GF := GF))
     (hExN : bootstrapBackend.existNamed.law (GF := GF) (hG := hG))
-    (hBr : bootLeft.dWF.law (GF := GF))
     (hH : bootLeft.haveWALHard.law (GF := GF) (hG := hG))
-    (hTn : bootLeft.haveWALTorn.law (GF := GF) (hG := hG))
-    (hS : bootLeft.tornSnap.law (GF := GF)) :
+    (hTn : bootLeft.haveWALTorn0.law (GF := GF) (hG := hG)) :
     bootstrap.specDist (GF := GF) (hG := hG) :=
   bootstrap.wp_proof_distG2 hClus hStor hFin hRaft hClose hMemberDir hWALDir hPDT hNRT hBytes hWarn hErr hInfo hUint
-    hStr hInt hWrap hT hE hUn hDis hRm hB hExH hSnap hC (bootLeft.dbInit_law_holds hB hExN) hBr hH hTn hS
+    hStr hInt hWrap hT hE hUn hDis hRm hB hExH hSnap hC (bootLeft.dbInit_law_holds hB hExN) hH hTn
 
 end proof
 
