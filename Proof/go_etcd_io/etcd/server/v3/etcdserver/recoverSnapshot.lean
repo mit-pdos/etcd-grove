@@ -469,7 +469,7 @@ theorem recoverSnapshot.wp_proofAtM (nt : Bool)
       isplitl [Hf]
       · ileft
         isplitr
-        · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+        · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
         iexact Hf
       isplitl [HRh]
       · iexact HRh
@@ -494,7 +494,7 @@ theorem recoverSnapshot.wp_proofAtM (nt : Bool)
         isplitl [Hf]
         · iright
           isplitr
-          · ipureintro; exact ⟨hp.1, hp.2, fun h => absurd h (by omega), rfl, rfl, rfl, rfl, rfl⟩
+          · ipureintro; exact ⟨hp.1, hp.2, fun h => absurd h (by omega), rfl, rfl, rfl, rfl, rfl, rfl⟩
           iexact Hf
         isplitr
         · itrivial
@@ -510,7 +510,7 @@ theorem recoverSnapshot.wp_proofAtM (nt : Bool)
         isplitl [Hf]
         · iright
           isplitr
-          · ipureintro; exact ⟨hp.1, hp.2, fun _ => rfl, rfl, rfl, rfl, rfl, rfl⟩
+          · ipureintro; exact ⟨hp.1, hp.2, fun _ => rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
           iexact Hf
         isplitl [HRh]
         · iexact HRh
@@ -584,7 +584,7 @@ theorem recoverSnapshot.wp_proofAtM (nt : Bool)
       icases Hfs with (⟨%heq, Hfiles⟩ | ⟨%hnt, -⟩)
       rotate_left
       · cases (hntb hnt.1).1
-      obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := heq
+      obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := heq
       iapply HΦ
       iframe Harea Htok
       iright; ileft
@@ -635,7 +635,7 @@ theorem recoverSnapshot.wp_proofAtM (nt : Bool)
         simp only [bytesCC]
         ipureintro; exact Hds'
       icases Hfs with (⟨%heq, Hfiles⟩ | ⟨%hnt, Hft⟩)
-      · obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := heq
+      · obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := heq
         iapply HΦ
         iframe Harea Htok
         iright; ileft
@@ -744,7 +744,7 @@ theorem recoverSnapshot.wp_proofAtM (nt : Bool)
       icases Hfs with (⟨%heq, Hfiles⟩ | ⟨%hnt, -⟩)
       rotate_left
       · cases (hntb hnt.1).1
-      obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := heq
+      obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := heq
       simp only [Bool.false_eq_true, ↓reduceIte]
       iapply HΦ
       iframe Harea Htok
@@ -829,7 +829,7 @@ theorem recoverSnapshot.wp_proofAtM (nt : Bool)
       ihave Hnop1 := (backend.bOpen_one_pool γB).2 $$ [Hoh Hop Hos]
       · iframe Hoh Hop Hos
       icases Hfs with (⟨%heq, Hfiles⟩ | ⟨%hnt, Hft⟩)
-      · obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := heq
+      · obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := heq
         iapply HΦ
         iframe Harea Htok
         iright; ileft
@@ -866,7 +866,7 @@ theorem recoverSnapshot.wp_proofAtM (nt : Bool)
           · ipureintro; exact Hbq
           iexact Hmeta
         iexact HnCk
-      · obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := hnt.2.2.2
+      · obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩ := hnt.2.2.2
         iapply HΦ
         iframe Harea Htok
         iright; iright

@@ -517,7 +517,7 @@ theorem bootFirstS_holds (S : BtFData GF) (T : BtFWal GF)
   haveI : ThreadBoundLe GF (2 ^ 29) := ⟨Htb⟩
   haveI : ReceiptBoundLe GF (2 ^ 60) := ⟨Hrb⟩
   subst hid hcs hdir
-  have hnf : cfg.UnsafeNoFsync' = false := Hcok.2.2.2.2.2.2
+  have hnf : cfg.UnsafeNoFsync' = false := Hcok.2.2.2.2.2.2.1
   iintro %Φ !> ⟨Hzap, Hfg, Hvoff, Hro, Hreg, Hl, Hw, #Hs, #Hai, Hu, #Hpm, Hdc, Hds, #Htp, Hnet, Htok⟩ HΦ
   icases Hdc with ⟨%d, %hpend, #Htie, Hdc⟩
   have hTD := bootFirstG.touchD.frame cfg _ iprop(walRWF γw γk γhw w none ∗ btfKit S a X γw γk γhw γnm γtw dc cl g d)

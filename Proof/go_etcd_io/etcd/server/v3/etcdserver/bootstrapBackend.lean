@@ -288,7 +288,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
     by_cases h : uint.Z m0.1 < uint.Z σ.base.index'
     · rw [hQN h]; exact hQm
     · rw [hQNt h]; exact bootQMono_true
-  ihave #HicQ0 : bootIcLaw cl (bootP (storage.openLimit cfg)) md0 Q0 $$ []
+  ihave #HicQ0 : iprop(□ ∀ i : Fs.Ino, bootIcLaw cl (bootP (storage.openLimit cfg)) (md0.at i) Q0) $$ []
   · rw [hQ0d]; iexact HicL0
   ihave ⟨HQ0, HQN⟩ : iprop((∀ γB : backend.BNames, Q0 γB m0.1) ∗ (∀ γB : backend.BNames, QN γB ms.1)) $$ [HQ]
   · by_cases h : uint.Z m0.1 < uint.Z σ.base.index'
@@ -631,9 +631,13 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
         iframe Hfg HhooksN Hvoff Hzlg
         isplitr
         · ipureintro; exact ⟨hdbo, hcfg.1, hWf, rfl, hdd⟩
-        ihave #HicN0 := HicLJ $$ %σ.base.index' %Ds %is
-        ihave #HicN := bootIcLaw_eqQ (Q := if σ.base.index' = σ.base.index' then Q else fun _ _ => iprop(True))
-          (Q' := QN) (by rw [ite_eq_left rfl, hQN hlt']) $$ HicN0
+        ihave #HicN : iprop(□ ∀ i : Fs.Ino,
+            bootIcLaw cl (bootP (storage.openLimit cfg)) ((bmJ σ.base.index' Ds is).at i) QN) $$ []
+        · iintro !> %i
+          ihave #HicN0 := HicLJ $$ %σ.base.index' %Ds %is %i
+          iapply (bootIcLaw_eqQ (Q := if σ.base.index' = σ.base.index' then Q else fun _ _ => iprop(True))
+            (Q' := QN) (by rw [ite_eq_left rfl, hQN hlt']))
+          iexact HicN0
         iapply (bootIcLaw_fresh cl (bootP (storage.openLimit cfg)) (bmJ σ.base.index' Ds is) Ds γA πN gx2 IrN
           (snapOpenK cl γA πN (bootP (storage.openLimit cfg)) Ds IrN QN) QN) $$ HicN HcreateN
       -- the stopped open's output and `Kp` give the recovery's bundle (the caller's law)
@@ -732,10 +736,13 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
       iframe Hfg HhooksJ Hvoff Hzlg
       isplitr
       · ipureintro; exact ⟨hdbo, hcfg.1, hWf, rfl, hdd⟩
-      ihave #HicJ0 := HicLJ $$ %p.1 %Dj %is
       have hne : p.1 ≠ σ.base.index' := fun h => by rw [h] at hltb; exact Int.lt_irrefl _ hltb
-      ihave #HicJ := bootIcLaw_eqQ (Q := if p.1 = σ.base.index' then Q else fun _ _ => iprop(True))
-        (Q' := fun _ _ => iprop(True)) (ite_eq_right hne) $$ HicJ0
+      ihave #HicJ : iprop(□ ∀ i : Fs.Ino, bootIcLaw cl (bootP (storage.openLimit cfg)) ((bmJ p.1 Dj is).at i)) $$ []
+      · iintro !> %i
+        ihave #HicJ0 := HicLJ $$ %p.1 %Dj %is %i
+        iapply (bootIcLaw_eqQ (Q := if p.1 = σ.base.index' then Q else fun _ _ => iprop(True))
+          (Q' := fun _ _ => iprop(True)) (ite_eq_right hne))
+        iexact HicJ0
       iapply (bootIcLaw_fresh cl (bootP (storage.openLimit cfg)) (bmJ p.1 Dj is) Dj γA πJ gx3 (fun _ => iprop(True))
         (snapOpenK cl γA πJ (bootP (storage.openLimit cfg)) Dj)) $$ HicJ HcreateJ
     ihave #Hsp : iprop(□ (bootIdx (GF := GF) γA.reg γA.dn πJ.m0.1 -∗
@@ -1686,7 +1693,7 @@ theorem bootstrapBackend.wp_proof
       isplitr
       · ipureintro; exact ⟨hdbo, hcfg.1, hWf, rfl, hdd⟩
       iapply (bootIcLaw_fresh cl (bootP (storage.openLimit cfg)) mf D0 γ0 π0 gx Ir
-        (snapOpenK cl γ0 π0 (bootP (storage.openLimit cfg)) Ir)) $$ HicL0 Hcreate
+        (snapOpenK cl γ0 π0 (bootP (storage.openLimit cfg)) D0 Ir Q) Q) $$ HicL0 Hcreate
     (try wp_auto)
     iunfold backend.newPostKM at Hnew
     icases Hnew with ⟨#HnB, #HnSC, HnK, HnV, HnH, HnRB, HnRd, HnDl, HnFk, HnSr, HnTok, HnOk⟩
