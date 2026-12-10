@@ -16,6 +16,9 @@ then, if that returned `nil`, `Mkdir(d/b)` (`os.Mkdir.specS`), and after a faile
   `Lstat` failed or did not see a directory). The spine to `d` is held at a fraction `DFrac.own qd`
   (statement change from `os.Mkdir.specS`'s any `dq`: the `Lstat` of `d/b` needs a spine to it,
   made of fractions of the spine and of the caller's claim).
+  The error is non-nil only when the file system can fail or the path does not fit (`¬ FsNoErr ∨
+  ¬ PathFits (child d b)`, as `os.Mkdir.specS`; i85 A6.1, 2026-12-10): `MkdirAll(d)` of the existing
+  directory fails only when its `Stat` does (`os.MkdirAll.wp_spineSW`), and `Mkdir` as its spec says.
 
 Proved in `Proof/os/MkdirAll.lean`. Lean-first (no Rocq counterpart).
 -/
@@ -51,7 +54,8 @@ abbrev os.MkdirAll.specS : Prop :=
       osAUnc (osNames j (.only [b]) (DFrac.own r) h)
         (fun o => iprop(mkOutN j (.only [b]) b h (DFrac.own r) o ∗ mkNew o)) Q }}
     (App (App (Val (@! os.MkdirAll)) (Val #(child d b))) (Val #perm))
-  {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗ osPathS R d (DFrac.own qd) j ∗
+  {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗
+      ⌜err ≠ interface.nil → ¬ FsNoErr ∨ ¬ PathFits (child d b)⌝ ∗ osPathS R d (DFrac.own qd) j ∗
       osCallPerm (callKey R d) 1 ∗
       ∃ o, ⌜err = interface.nil → o.isSome⌝ ∗ Q o ∗ mkOutN j (.only [b]) b h (DFrac.own q) o }}
 

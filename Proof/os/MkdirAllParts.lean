@@ -446,7 +446,7 @@ theorem os.MkdirAll.wp_spineSW (r : GoString) (j0 : Ino) (perm : w32) (R : Roots
       try wp_auto
       ihave Hs := (os.osPathS_joinPath R r j0 _ dq J hR hm hcs).1 $$ Hp
       icases Fs.osSpine_unsnoc _ c j0 dq J $$ Hs with ⟨%j, %h, Hs, Hn, %hJ⟩
-      wp_apply (ih' j) $$ [Hs Hperm] as %e ⟨Hs, Hperm, #He⟩
+      wp_apply (ih' j) $$ [Hs Hperm] as %e ⟨-, Hs, Hperm, #He⟩
       · iframe; iframe #
       cases e with
       | ok ie =>
@@ -505,8 +505,9 @@ theorem os.MkdirAll.wp_spineS (r : GoString) (j0 : Ino) (perm : w32) (R : Roots)
       (App (App (Val (@! os.MkdirAll)) (Val #(joinPath r cs))) (Val #perm))
     {{ (err : GoInterface), RET #err; osSpine j0 cs dq J ∗ osCallPerm (callKey R r) qc ∗
         fmtErrorOkOrNil err }} := by
-  wp_start as Hpre
-  wp_apply os.MkdirAll.wp_spineSW r j0 perm R dq qc hR hm cs J hcs hmo $$ Hpre as %err ⟨-, Hs, Hperm, He⟩
+  iintro %Φ Hpre HΦ
+  iapply os.MkdirAll.wp_spineSW r j0 perm R dq qc hR hm cs J hcs hmo $$ Hpre
+  iintro !> %err ⟨-, Hs, Hperm, He⟩
   iapply HΦ
   iframe
 

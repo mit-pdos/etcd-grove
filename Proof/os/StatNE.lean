@@ -142,8 +142,9 @@ theorem os.model.wp_stat_dirSW (op p : GoString) (R : Roots) (J : Ino) (dq : DFr
             fi = interface.mkOk (go.GoType.PointerType os.fileStat.ty) #fs⌝ ∗
             os.ownFileStat fs sz) ∨
          ⌜err ≠ interface.nil ∧ ¬ FsNoErrAt p⌝) }} := by
-  wp_start as Hpre
-  wp_apply os.model.wp_stat_dirSWD $$ Hpre as %fi %err ⟨Hp, Hperm, Hres⟩
+  iintro %Φ Hpre HΦ
+  iapply os.model.wp_stat_dirSWD $$ Hpre
+  iintro !> %fi %err ⟨Hp, Hperm, Hres⟩
   iapply HΦ
   iframe
   icases Hres with (⟨%fs, %sz, %hfe, Hfs⟩ | %herr)

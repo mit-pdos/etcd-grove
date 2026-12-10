@@ -60,8 +60,6 @@ theorem os.ownFileStatDir_ownFileStat (fs : Loc) (sz : w64) :
   unfold os.ownFileStatDir os.ownFileStat
   iintro ⟨Hsz, ⟨%mode, Hm, -⟩, Hn⟩
   iframe
-  iexists mode
-  iexact Hm
 
 end proof
 

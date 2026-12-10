@@ -11,6 +11,7 @@ module
 public import Spec.os.MkdirAll
 public import Proof.os.Mkdir
 public import Proof.os.MkdirAllParts
+public import GooseLang.Ext.Fs.NoErrSpecsOpenDir
 
 @[expose] public section
 
@@ -72,6 +73,19 @@ theorem os.osPathS_unfold (R : Roots) (p : GoString) (dq : DFrac) (j : Ino) :
     osPathS (GF := GF) R p dq j ⊣⊢ ∃ (r : GoString) (j0 : Ino) (cs : List GoString),
       ⌜RootsOk R ∧ (r, j0) ∈ R ∧ (∀ c ∈ cs, NameOk c) ∧ p = joinPath r cs⌝ ∗ osSpine j0 cs dq j := by
   unfold osPathS; exact .rfl
+
+/-- The file system does not fail on `d` when it does not fail anywhere and `d/b` fits. -/
+theorem os.fsNoErrAt_of_child {d b : GoString} (hF : FsNoErr) (hf : PathFits (child d b)) :
+    FsNoErrAt d :=
+  ⟨hF.on, pathFits_of_child hf⟩
+
+set_option hygiene false in
+/-- `MkdirAll.specS`'s witness, after its `fmtErrorOkOrNil`: of a nil error, trivially; else `Mkdir`'s
+(`hmw`) or the parent's `MkdirAll`'s (`hspw`). -/
+local macro "mk_wit" : tactic => `(tactic| (
+  isplitr
+  · ipureintro
+    first | (intro hc; exact absurd rfl hc) | exact hmw | (intro _; exact hspw)))
 
 set_option hygiene false in
 /-- `IsDir` through the `FileInfo` of a `*fileStat` (`os.ownFileStat` in `H`): some boolean. -/
@@ -147,13 +161,18 @@ theorem os.MkdirAll.wp_proofS : os.MkdirAll.specS (GF := GF) (hG := hG) := by
         sint.Z (W64 ((joinPath r0 cs).length : Int)) by simp only [List.length_nil]; word)]
     try wp_auto
     ihave Hs := (os.osPathS_joinPath R r0 j0 cs _ j hR hm hcs).1 $$ Hp
-    wp_apply os.MkdirAll.wp_spineS r0 j0 perm R _ 1 hR hm cs j hcs hmo $$ [Hs Hperm] as %e ⟨Hs, Hperm, #He⟩
+    wp_apply os.MkdirAll.wp_spineSW r0 j0 perm R _ 1 hR hm cs j hcs hmo $$ [Hs Hperm] as %e ⟨%hsw, Hs, Hperm, #He⟩
     · (try rw [hkr]); (try rw [hkb]); iframe; iframe #
     (try rw [hkr]); (try rw [hkb])
     ihave Hp := (os.osPathS_joinPath R r0 j0 cs _ j hR hm hcs).2 $$ Hs
     cases e with
     | ok ie2 =>
       -- the parent's `MkdirAll` failed: no `Mkdir`, the update commits with `none`
+      have hspw : ¬ FsNoErr ∨ ¬ PathFits (child (joinPath r0 cs) b) := by
+        have hnd := hsw (by intro hc; cases hc)
+        by_cases hF : FsNoErr
+        · exact .inr (fun hf => hnd (os.fsNoErrAt_of_child hF hf))
+        · exact .inl hF
       iapply (wp_ncfupd _ _ (by rfl))
       iintro Hnc
       imod os.osAUnc_commit_none _ _ Q (by dsimp only [mkOutN, mkNew]; iintro H; iframe H) $$ Hnc Hau
@@ -164,6 +183,7 @@ theorem os.MkdirAll.wp_proofS : os.MkdirAll.specS (GF := GF) (hG := hG) := by
       iapply HΦ
       isplitr
       · first | iapply fmtErrorOkOrNil_nil | iexact He | iexact Hfe
+      mk_wit
       iframe
       dsimp only [mkOutN]
       iframe
@@ -172,7 +192,7 @@ theorem os.MkdirAll.wp_proofS : os.MkdirAll.specS (GF := GF) (hG := hG) := by
     try wp_auto
     try rw [show (go!"os.Mkdir" : GoString) = os.Mkdir from rfl]
     wp_apply os.Mkdir.wp_proofSnc (joinPath r0 cs) b perm R j (.only [b]) (DFrac.own qd) h q r Q hb hbN hn hq
-      hmo $$ [Hp Hperm Hn Hau] as %e ⟨#Hfe, Hp, Hperm, %o, %ho, HQ, Hout⟩
+      hmo $$ [Hp Hperm Hn Hau] as %e ⟨#Hfe, %hmw, Hp, Hperm, %o, %ho, HQ, Hout⟩
     · (try rw [hkr]); (try rw [hkb]); iframe; iframe #
     (try rw [hkr]); (try rw [hkb])
     cases e with
@@ -181,6 +201,7 @@ theorem os.MkdirAll.wp_proofS : os.MkdirAll.specS (GF := GF) (hG := hG) := by
       iapply HΦ
       isplitr
       · first | iapply fmtErrorOkOrNil_nil | iexact He | iexact Hfe
+      mk_wit
       iframe
       ipureintro; exact ho
     | ok ie3 =>
@@ -201,6 +222,7 @@ theorem os.MkdirAll.wp_proofS : os.MkdirAll.specS (GF := GF) (hG := hG) := by
       iapply HΦ
       isplitr
       · first | iapply fmtErrorOkOrNil_nil | iexact He | iexact Hfe
+      mk_wit
       iframe
       dsimp only [mkOutN]
       iframe
@@ -239,6 +261,7 @@ theorem os.MkdirAll.wp_proofS : os.MkdirAll.specS (GF := GF) (hG := hG) := by
         iapply HΦ
         isplitr
         · first | iapply fmtErrorOkOrNil_nil | iexact He | iexact Hfe
+        mk_wit
         iframe
         isimp only [mkOutN]
         iframe
@@ -251,6 +274,7 @@ theorem os.MkdirAll.wp_proofS : os.MkdirAll.specS (GF := GF) (hG := hG) := by
       iapply HΦ
       isplitr
       · first | iapply fmtErrorOkOrNil_nil | iexact He | iexact Hfe
+      mk_wit
       iframe
       isimp only [mkOutN]
       iframe
