@@ -31576,6 +31576,30 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   generated initializer proof. Reach: 13 axioms, all taking `isPkgInit storage` in their pre (claim less); none produces it.
   `/shared/tmp/etcd-grove-d4/i89/STEP9-INIT.md`.
 - **Decision:** approved, coordinator-E #89 7594903130 (land on its own, before step 9).
+### 2026-12-10 #89 step 5: `EtcdServer.Alarm` specified over `raftRequest`'s contract `authRaftOk`, not SpecPlan's vocabulary; an unknown action panics the handler, which SpecPlan's contract already excludes (branch `i89d4-alarmrpc/2026-12-10`)
+- **Spec:** new `Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__Alarm.lean` (proved, `Proof/.../EtcdServer__Alarm.lean`;
+  vocabulary `AlarmEntry.lean`'s `irrAlarm`); SpecPlan's `SpecPlan/Spec/.../etcdserver/EtcdServer__Alarm.lean` and
+  `SpecPlan/Spec/.../api/v3rpc/maintenanceServer__Alarm.lean`.
+- **Divergence (real spec vs plan):** the plan's spec is over the cluster model (`isServer`, `srvGate`, `alarmReqOwn r dq ir`,
+  `irrUpd`; post fired / unfired / indefinite). The main tree has none of that vocabulary for the server's request path yet, and
+  `raftRequest.spec`'s `reqPropOkM` has no alarm request (`rqOk .alarm` is `False`, `apply/Chain.lean`; #89 step 3). So the real
+  spec is the auth entry points' shape (`AuthEnable`, `UserDelete`): the pre `apply.alarmRequestIs r am` (read-only, any action)
+  and `ufRoIs`, the contract `authRaftOk s ctx (irrAlarm am) AlarmResponse.ty P Q`; the post `applyErrIs err ∗ authEntryOut Q
+  resp err`. It converges on the plan when step 3 gives `reqPropOkM` an alarm arm: then the contract becomes `raftRequest.spec`'s
+  instance, as for the auth requests (the plan's S4).
+- **The unknown action (no plan defect):** for an action outside GET/ACTIVATE/DEACTIVATE Go's applier answers `nil, nil`
+  (`apply/backend.go:132-133` at the pin), `EtcdServer.Alarm` returns a nil `*AlarmResponse` with a nil error, and
+  `maintenanceServer.Alarm` panics on `resp.Header` (`v3rpc/maintenance.go:263`): an etcd bug,
+  `issues/etcd-alarm-unknown-action-nil-response-panic.md` (test fails at the fork pin `ffcd2bf6e` and upstream `79f496b3b`).
+  The plan's `maintenanceServer.Alarm.spec` is NOT false: its `HandlerTriple` takes the method's contract `etcdUnary γ ep m`,
+  whose `reqModels m c rq` holds of an `AlarmRequest` only through `alarmReqHolds c ir` for `.alarmList`/`.alarmDisarm`/
+  `.alarmActivate` (`SpecPlan/Spec/go_etcd_io/etcd/api/v3/etcdserverpb/Api.lean:686-735`): an unknown action models no
+  request, so the action premise is already there (the caller's, through the contract). What the bug costs is outside every
+  spec: a client that sends no contract (a raw gRPC client) crashes the member. The real spec is true of it (`authEntryOut`
+  allows a null response on success).
+- **Decision:** approved, coordinator-E #89 7599252529 (the real spec's text; its 12 fingerprint rows "same"). E's "the plan's
+  handler spec gains the action premise": it has it already (`etcdUnary`'s `reqModels`, above), so the plan's text is unchanged;
+  reported back on #89.
 ### 2026-12-10 — `hKBnone`: the data client as a family over a lineage (`DataClF`), the member invariant's phase tie
 
 - **Spec:** `I_comp_crash`'s parked `hKBnone : ⊢ ⌜k = .none⌝ -∗ P.cl.KBnone` (`CompLaws.lean`); `CompP.cl : DataCl`;

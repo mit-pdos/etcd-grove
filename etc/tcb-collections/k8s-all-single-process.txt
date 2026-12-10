@@ -14,7 +14,7 @@
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/k8s/all/(Results|MainLinked)\.lean$
 axiom Client.Close.wp_proof 18181775933652848737
 axiom EtcdServer.monitorClusterVersions.wp_proof 2054768024078170670
-axiom EtcdServer.monitorStorageVersion.wp_proof 10992102227693150996
+axiom EtcdServer.monitorStorageVersion.wp_proof 1153935314342745994
 axiom NewLoggableTxnRequest.wp_proof 5808058595387938442
 axiom NewRaftLoggerZap.wp_proof 9701124783287118379
 axiom Perennial.go_etcd_io.etcd.client.v3.initFuncsOk 17050912225716068501
