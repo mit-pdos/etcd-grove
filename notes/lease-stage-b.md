@@ -3575,3 +3575,25 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   **S8a next** (`notes/lease-promise-ghost-s78.md` §5, pg37's ruling 3): `lease.xAnchorAt` and its addition to
   `confPtrOk`'s conjunct and `leaseFreshRead.spec`'s post.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` in the tree.
+
+## pg45 (2026-12-11, promise ghost session 45: S7c green and on `lease-promise-ghost/2026-12-10`; S8a stopped at `xAnchorAt`'s text)
+
+- **S7c finished:** `lease.reachedBy_readAU` keeps `ownRealTime τ'` through `persistent_entails_left
+  (realTimeLb_valid τ' n) $$ [Ho]` (as `ClockTie.lean`), `6775cb7677`. VM, with the temporary `sorry` at the r42 gap's
+  `fail` (off in the tree; `tmp/pg44/b.sh` toggles it by text): `lessor__Promote` and `EtcdServer__ApplyLeasePrimary`
+  green (`tmp/pg44/pg45-b1.log`), then the cone of the changes since `3b41facbe1` (`etc/importers.py --git
+  3b41facbe1 --leaves`, 100 leaves, `tmp/pg45/cone.sh`, `tmp/pg44/pg45-cone1.log`) green; `etc/tier-check.py --check`
+  ok. `lease-promise-ghost/2026-12-10` fast-forwarded to it and pushed; the WIP branch
+  `lease-promise-ghost-s7c-wip/2026-12-11` deleted (local and remote).
+- **S8a stopped (no Lean edited):** `lease.xAnchorAt` is approved in its two placements (`confPtrOk`'s conjunct,
+  `leaseFreshRead.spec`'s post; #84 7597332174, pg37's ruling 3), its definition only as prose. The Lean text needs
+  choices the prose does not make (the `Rat`/`Nat` cast, `startNano` and the `hasMono` implication, the `xS3` facts S8b's
+  `time.Since(conf.at)` needs, the home): ledger "2026-12-11 pg45 (S8a)", proposal (A) exact, decision pending.
+- **¬leasesNoExpiry consumers** (for E's statement packet): still none. pg45 adds none (S7c's producers and
+  pass-throughs as pg44: `promote_finishQ`, `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`,
+  `ApplyLeasePrimary` drops it). The first consumer stays S9's (the read path comparing a registration with the
+  epoch's start).
+- **Next:** on E's ruling, S8a: `xAnchorAt` in `InvLessor.lean` after `xS3`, `leaseFreshRead`'s proof keeping
+  `time.Now`'s `hasMono` facts and `s0` (`EtcdServer__leaseFreshRead.lean:109-111`), `confirmLeaseClaim` storing it,
+  `confPtrOk`'s conjunct (cone of `InvLeasePrimary`, ~3000 modules). Then §5's S8a proper (the `validUntilK` swap), S8b.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` in the tree.

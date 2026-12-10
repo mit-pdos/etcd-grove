@@ -35536,3 +35536,47 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
 - **Status:** stopped (pg42) before any Lean edit of the Promote part (the temporary `sorry` at `lessor__Promote.lean:895`
   not used).
 - **Decision:** (A), coordinator-E #84 7603320159: the epoch record under `⌜xS3 ∧ ¬ leasesNoExpiry⌝ -∗` in the posts of `Promote.spec`, `lessorOk` and `leasePromote.spec`, `promoRecK` outside the guard. E asks for the list of the places where a consumer needs `¬ leasesNoExpiry` from the case split, for the statement's packet (pg43 onward: "¬leasesNoExpiry consumers" in `notes/lease-stage-b.md`).
+
+## 2026-12-11 pg45 (S8a): `lease.xAnchorAt` has no approved definition text (stopped)
+
+- **Spec:** S8a, pg37's ruling 3 (coordinator-E #84 7601674157): `lease.xAnchorAt` is defined and added at S8, to
+  `confPtrOk γk`'s conjunct (`… → ∃ τc, stampOkK γk c.claim' τc ∗ lease.xAnchorAt c.at' τc`) and to
+  `EtcdServer.leaseFreshRead.spec`'s post (`monoListIdxOwn γr.kv.lt.rg i (τc, S) ∗ lease.xAnchorAt t τc ∗ …`), the
+  placements approved in #84 7597332174 (design `notes/lease-promise-ghost-s78.md` §1.1 (d), §1.2). `confPtrOk` is
+  reached by the 4 axioms of `isServerReadM` (premise side); `leaseFreshRead.spec` by none. Not a `TopLevelRobustness`
+  statement, `Link` hypothesis or axiom text. SpecPlan: no counterpart.
+- **Defect:** the placements are approved as exact, the definition only as prose (§1.1 (d): "the confirmation's `at` is
+  a reading of this boot at real time `τ` (`xAnchor (mono of t, τ)` with `t`'s monotonic field, as `leaseAnchor`'s)").
+  Turning it into Lean needs four choices the prose does not make: (1) `xAnchor` takes `(mono, n) : w64 × Nat`, the
+  posts' `τc` is a `Rat` (`register_mint`'s), so the cast `τc = (n : Rat)`; (2) "mono of `t`" is `t.ext' + startNano`
+  only when `t.hasMono` (`time.Now.atomicSpec`'s `t.hasMono = true → t.ext' = mono - s`), so the `startNano` points-to
+  and that implication; (3) S8b's consumer (`waitLeaseAckWindow`: `time.Since(conf.at) <= delta`,
+  `lease_primary.go:235`) needs `conf.at`'s monotonic reading to exist and its arithmetic not to wrap, facts
+  `time.Now`'s post gives only at the reading (under `ClockStepSat ReadingCond`), so they must be stored: under `xS3`
+  (S8b's posts are conditional on it); (4) the home: `InvLessor.lean` after `xS3` (lease package, namespace `lease`,
+  beside `xAnchor`, `reachedBy`).
+- **Evidence:** pg45's read of `InvLessor.lean` (`xAnchor` :1009, `xS3` :1233, `leaseAnchor`), `Spec/time/NowAtomic.lean`,
+  `EtcdServer__leaseFreshRead.lean` (proof: the reading's `Clock.bootReading (mono, τ')`, `realTimeLb τ'` and `s0` are
+  in hand at `:109-111`, the `hasMono` facts dropped there), `LeaseRealTime.lean`'s `realExpiry` (the same
+  `hasMono`/`startNano` reading of a `Time`), `InvLeasePrimary.lean:170` (`confPtrOk`).
+- **Proposed change (for E):** (A, recommended) in `InvLessor.lean`, after `xS3`:
+  ```lean
+  /-- (#90 pg45, S8a; pg37 ruling 3) **The time `t` is a reading of this boot at real time `τ`** (persistent;
+  instance-free, as `xAnchor`): `time.Now`'s result for a reading `mono` at real time `n = τ`, with `startNano` `s`:
+  its monotonic field, when it has one, is `mono − s`; in S3 (`xS3`) it has one and `mono` is in `(0, 2^62)`. -/
+  def xAnchorAt (t : _root_.Perennial.time.Time) (τ : Rat) : IProp GF :=
+    iprop(∃ (mono s : w64) (n : Nat), ⌜τ = (n : Rat)⌝ ∗ xAnchor (mono, n) ∗
+      globalAddr _root_.Perennial.time.startNano ↦□ s ∗
+      ⌜(t.hasMono = true → t.ext' = mono - s) ∧
+        (xS3 → t.hasMono = true ∧ 0 < sint.Z mono ∧ sint.Z mono < 2 ^ 62)⌝)
+  ```
+  with its `Persistent` instance; the two posts as approved. Producer: `leaseFreshRead`'s proof keeps `time.Now`'s
+  `hasMono` facts and `s0`, `xAnchor (mono, τ')` from the reading's `bootReading`/`realTimeLb` (packing the instances),
+  the `xS3` clause from the post's `ClockStepSat ReadingCond →` conjunct (its `wallMonoWindow` and `mono ≠ 0` give
+  `hasMono`) at the program's semantics; `confirmLeaseClaim` stores it with the stamp (`c.at' = t`, `lease_primary.go:
+  213`); `start`'s claim-`0` confirmation vacuous. Polarity: both posts claim more (ghost facts of the reading Go made);
+  `confPtrOk` holds more, so the 4 axioms rely on more, true of Go. (B) without the `xS3` clause (the prose read
+  literally): S8b would then need a text of its own to get `conf.at`'s monotonic reading. (C) `τ : Nat` in the
+  definition and `xAnchorAt t τc` only through a cast at the use sites: changes the approved placements' text.
+- **Status:** stopped (pg45) before any Lean edit of S8a.
+- **Decision:** pending (coordinator-E).
