@@ -30577,6 +30577,30 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
 - **Withdrawn (2026-12-10):** E ruled on #84 (finding 1's design: the lazy tie per crash-reachable prefix, `tieS ∨ bootFixOf`,
   over the arm's current `Hs`) that it also closes finding 8. No slot conjunct, no `walReadFrom`: the lemmas were removed
   from M′'s branch.
+- **(a2), 2026-12-10, coordinator-E #84 7587625146:** the snapshot send's `mergedImgM` row closed (the first `sorry`
+  above). The stored index's mirror `γ.mt` carries the stored raft-term key: its value is `(index, key)`; the batch
+  lock's half is split, a quarter in `batchLockInv` and a quarter in `metaTMR` (at its data's key), so whoever holds
+  another share pins the key. `UnsafeSave`'s linearization point lends the caller the pair mutex's half of the raft
+  term field's mirror (`ciRaftTerm`, given back); the apply thread lends its half to the stored-index window
+  (`consFrozen` holds a quarter, `freezeY` the other), so every save in the window writes the frozen key; the window's
+  opening save gives `freezeYC` (`freezeY` at the key and `□ rkCert` of it, from `metaTMR`'s rows), and the snapshot's
+  pure observation finds `metaRaftTermOf D` to be that key (`snapObsA`). Go: `SetRaftTerm`'s only runtime caller is the
+  apply thread (server.go:992), which is inside `createMergedSnapshotMessage`'s commit/snapshot window; the save's
+  triple is read under `pairMu` (cindex.go:134-149). Defs changed (reach on robust-scaffold.json, 2026-12-10 02:02, by
+  `fpname.py`): `consInvAt`, `consFrozen` (gains the quarter of `γ.ci.rt` and the key relation), `retiredInv`,
+  `deadInv`, `batchLockInv` (quarter), `metaTMR` (gains the mirror quarter) — reached only by the four
+  `bootstrap.wp_proof{One,Unserved,_dist,Restart}`; `freezeY` (gains the key and `rtc`), `hookDone` (quarter),
+  `applyResStopR` (gains `∃ rtm, ciRaftTerm`), `recSnapPre`/`recSnapPreM` and `recoverSnapshot.specAt`/`specAtM`
+  (the mirror at `(π0.m0.1, π0.rk0)`, `x` of pair type), `consistentIndex.UnsafeSave.spec` (the point lends
+  `ciRaftTerm`) — reached by no axiom; new `freezeYC`, `metaTMR_mt_rkCert`, `mt_quarters_join`, `ciRaftTerm_agree`,
+  `rtAfterSave_frozen`/`_rel`. Internal statements changed (no axiom names them): `commit_save_auR`/`_au` and
+  `commit_freeze_au` (AU closing step `∀ rt, ciIdx -∗ ciRaftTerm rt ={∅,⊤∖ciN}=∗ ciRaftTerm rt ∗ Ψ k rt`, the mirror
+  at `rtAfterSave`), `unfreeze` (gives `ciRaftTerm` back), `ci_announce`, `ci_swap_au{G,R,RL}`, `ci_swap_bootR`,
+  `ci_swap_au`, `consInv_allocR`/`consInv_alloc`, `consCore_mt_ge`, `regd_mt_ge`, `regd_bootIdx`,
+  `ghostVar_three_halves`, `metaTMR_unfold`, `metaTMR_agree`, `metaTMR_after_save`, `hook_pairP`,
+  `ci_hook_freeze_run`/`ci_saveFreeze`/`commitReq_freeze`/`commitReqD_freeze` (request `applyThread ∗ ciRaftTerm ⇒
+  freezeYC`), `snapObsAR`/`snapObsA` (the key fact), `stop_obs`, `snap_create`/`boot_create`, `wp_ci_swap{R,BootR,,Boot}`,
+  `mergedCreate_window{,_replay}` (borrow and return `ciRaftTerm γ.ci rtc`).
 ### 2026-12-10 #84 F12 (zeldovich-proving-2): `bootClusterImageR.spec` ties no log to the boot log (false at `L = []`)
 - **Spec:** `bootClusterImageR.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootClusterImageR.lean`), a `?` law
   of the server `Link` (`h_etcdserver_bootClusterImageR`) and a field of `robust/BootRestartG.lean`'s

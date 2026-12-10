@@ -63,7 +63,9 @@ theorem consistentIndex.UnsafeSave.wp_proof
   obtain ⟨_, rfl⟩ := Heq
   icombine Hpk0 Hpk gives %Heq'
   obtain ⟨_, rfl⟩ := Heq'
-  imod HΦ $$ Hk with ⟨%Hmono, HΦ⟩
+  imod HΦ $$ %rtl Hk [Hrtg] with ⟨Hrtg, %Hmono, HΦ⟩
+  · iunfold ciRaftTerm; iexact Hrtg
+  iunfold ciRaftTerm at Hrtg
   imod Hclose $$ [Hidx Hg Hpk0] with -
   · inext; iexists k; iframe
   imodintro
@@ -99,7 +101,7 @@ theorem consistentIndex.UnsafeSave.wp_proof
   inext
   iintro HTM
   (try wp_auto)
-  iapply HΦ $$ %tl %rtl HP HTM
+  iapply HΦ $$ %tl HP HTM
 
 end proof
 

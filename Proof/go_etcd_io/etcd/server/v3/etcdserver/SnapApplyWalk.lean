@@ -50,7 +50,7 @@ theorem wp_ci_swapRL {CP : w64 → w64 → w64 → IProp GF} (hSB : consistentIn
       (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
         isCI ci γ.ci CP ∗ inv applyN (consInv γ TRow.triv Lk) ∗ bootEnded γ ∗ applyThread γ s ∗
         ciOwner ci b ∗ ciRaftTerm γ.ci rt ∗
-        ghostVar π'.mt (1 : Qp).half π'.m0.1 ∗ dghostVar π'.wr (DFrac.own 1) false ∗ token γc ∗
+        ghostVar π'.mt (1 : Qp).half (π'.m0.1, π'.rk0) ∗ dghostVar π'.wr (DFrac.own 1) false ∗ token γc ∗
         monoListIdxOwn γ.fut j (π', γc) ∗ (consLk γ Lk s ==∗ consLk γ Lk s' ∗ X)) -∗
       (applyThread (γ.withPh π') s' ∗ applyRegd (γ.withPh π') ∗ futStash π' ∗ ciOwner ci be ∗ ciRaftTerm γ.ci rt ∗ X -∗
         Φ #()) -∗
@@ -426,7 +426,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   -- names announced (`snap_create`), the store's late registration slot fresh
   -- (strict M1) the store's registration and the write invariant the backend is opened at
   imod hWA with ⟨%gx', HwReg, HlateW⟩
-  imod (ghostVar_alloc (GF := GF) sv.Metadata'.Index') with ⟨%γmt0, Hmt0⟩
+  imod (ghostVar_alloc (GF := GF) (sv.Metadata'.Index', metaRaftTermOf D)) with ⟨%γmt0, Hmt0⟩
   icases ghostVar_halves γmt0 _ $$ Hmt0 with ⟨Hmt0a, Hmt0b⟩
   imod (dghostVar_alloc (GF := GF) false) with ⟨%γwr0, Hwr0⟩
   imod (token_alloc (GF := GF)) with ⟨%γpd0, Hpd0⟩
