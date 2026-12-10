@@ -34959,3 +34959,49 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   The alternative, the premise `lm ≠ .revocable`, would drop the revocable mode the spec now covers.
 - **Status:** made, built (pg26, in the cone of `LeaseTimeInv.lean`), on `lease-promise-ghost-s7a-wip/2026-12-10`.
 - **Decision:** approved (option (i), the guarded existential mirror), coordinator-E, #84 7598177133 (2026-12-10).
+
+## 2026-12-11 pg28 (S7b): the confirmation's stamp needs three facts the approved texts do not give
+
+- **Spec:** S7b's approved texts (coordinator-E, #84 7597332174): `EtcdServer.leaseFreshRead.spec`'s post registers
+  `(τc, dom R)` inside `time.Now`'s atomic update; `confPtrOk γk`/`srvLeaseConfInv γk` store `stampOkK γk claim τc`,
+  which `confirmLeaseClaim` establishes from `LeaseClaimCurrent` (`notes/lease-promise-ghost-s78.md` §1.1 (d), §1.2).
+  Not a `TopLevelRobustness` statement, `Link` hypothesis or axiom text. SpecPlan: no counterpart.
+- **Defect:** `confirmLeaseClaim` cannot prove `stampOkK γk claim τc` (every claim `c` listed at the registration has
+  `c ≤ claim`) from what its callees say. In Go it holds because a record of a claim `c` is made after `c`'s entry is
+  committed (the spend, on the member that applied it), the registration is before the read's request
+  (`lease_primary.go:213-218`), the linearizable read applies through every entry committed before the request, and
+  `LeaseClaimCurrent(claim)` true means `claim` is the latest applied claim, at least every applied entry's claim. Three
+  links of that chain have no text:
+  1. `promoInvK`'s records say only `monoListLbOwn γk.rlog P` (the **requested** log, `KVNames.rlog = γ.raft.log`): `P`
+     need not be committed, so no read index can cover it. `KVNames` names no committed log.
+  2. `leaseFreshRead`'s read is at the committed index `0` with `Q := True`; the design's `appliedPrefixLb γr P` (§1.2,
+     "name to fix at S7b") has no definition: the read's `readIndexOk γr i` gives `appliedAtLeast γr ai` (an index),
+     and nothing relates an index to an rlog prefix's claim.
+  3. `LeaseClaimCurrent.spec` with `h = none` (`confirmLeaseClaim`'s) says nothing of `b` (`claimAnsOk _ _ none =
+     True`), and `srvLeaseClaimInv s γcl` ties the latest claim to no log: the approval's "from `LeaseClaimCurrent`"
+     has nothing to read.
+- **Evidence:** pg28's read of `register_mint` (`LeaseTimeGhost.lean:258`), `promoInvK` (`LeaseTimeInv.lean:75`),
+  `isReadNotify` (`InvRequest.lean:3908`), `readIndexOk`/`committedAtLeast` (`InvRequest.lean:2427, 2556`),
+  `LeaseClaimCurrent.spec`, `srvLeaseClaimInv` (`InvLeasePrimary.lean:130`).
+- **Proposed change (texts for E; none applied):**
+  - T1, `promoInvK`'s record (`LeaseTimeInv.lean:78-79`, and `register_mint`'s post with it):
+    `∃ P, monoListLbOwn γk.rlog P ∗ ⌜kvClaim γk P = c⌝` →
+    `∃ P, monoListLbOwn γk.rlog P ∗ isCommittedLogLb γk.lt.cl (P.map EntryModel.toLE) ∗ ⌜kvClaim γk P = c⌝`, with a new
+    `LeaseTimeNames.cl : GName := 0` and the allocations' tie `γk.lt.cl = γ.raft.cl` (as `γk.rlog = γ.raft.log`). Its
+    producer is S7c's spend (the apply thread holds `srvRLogLb` of the applied entries, the claim's included).
+  - T2, the name the design left open (`InvRead.lean`):
+    `def appliedPrefixLb (γr : ReadNames) (P : List EntryModel) : IProp GF :=
+      iprop(∃ i : w64, appliedAtLeast γr i ∗ ⌜P.length ≤ γr.raft.pre.length + (uint.nat i - uint.nat γr.raft.ai0)⌝)`
+    (the index form to check against `srvLE`/`srvIdxOkW`); `leaseFreshRead`'s read at the ghost index of the longest
+    listed `P` (committed lower bounds of one log are prefixes of each other), via `committedAtLeast`'s `srvRLogLb` arm.
+  - T3, `EtcdServer.LeaseClaimCurrent.spec` (`h = none`) and `srvLeaseClaimInv` take `γr`; the invariant holds, with the
+    latest claim `c`, `□ ∀ P, appliedPrefixLb γr P -∗ ⌜uint.Z (kvClaim γr.kv P) ≤ uint.Z c⌝`; the post gains
+    `⌜b = true⌝ -∗ ⌜claim ≠ W64 0⌝ -∗ ∀ P, appliedPrefixLb γr P -∗ ⌜uint.Z (kvClaim γr.kv P) ≤ uint.Z claim⌝`. Its
+    producers are the apply thread's claim moves (`ApplyLeasePrimary`, `loadLeaseClaim`) and the applied index's raise
+    (`setAppliedIndex`: the entries it covers are applied, so their claims are at most the latest).
+  - Size: T1 ~100 lines (a field, a tie, S7c's producer), T2 ~100, T3 300-600 (the apply side; `srvLeaseClaimInv`'s
+    ripple through `srvFieldsAt`/`srvReadFieldsAt` and `NewUberApplier`). Beyond S7b's 300-500.
+- **Status:** stopped (pg28) before any Lean edit: the `γk` threading of `confPtrOk`/`srvLeaseConfInv` (45 sites, and
+  `srvGoResLp`'s ripple into the `apply`/`applyEntries`/`applyEntryNormal` specs) only serves the stamp, and T3 may
+  make `γr` the parameter to thread instead; held until E decides.
+- **Decision:** open (coordinator-E).

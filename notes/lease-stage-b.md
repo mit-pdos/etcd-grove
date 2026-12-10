@@ -3140,3 +3140,21 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   a committed index covering the listed claims' prefixes to give `appliedPrefixLb`, where today it reads at `0` with
   `Q := True`: name and form to fix from `isReadNotify`'s spec), `confirmLeaseClaim` storing `stampOkK`. Then S7c.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom, no `sorry`.
+
+## pg28 (2026-12-11, promise ghost session 28: S7b stopped, the confirmation's stamp unprovable from the approved texts)
+
+- **Stopped before any Lean edit** (the task's "a spec text beyond the approved design"): `confirmLeaseClaim` cannot
+  establish `stampOkK γk claim τc` (every claim listed at the registration `≤ claim`) from its callees. Three links of
+  Go's argument (record after commit; registration before the read's request; the read applies every entry committed
+  before it; `LeaseClaimCurrent` true means `claim` is the latest applied claim) have no text:
+  1. `promoInvK`'s records carry only an `rlog` (requested-log) lower bound, not a committed one; `KVNames` names no
+     committed log;
+  2. `appliedPrefixLb` (design §1.2, "name to fix") has no definition: the read gives an applied index only;
+  3. `LeaseClaimCurrent.spec` at `h = none` says nothing of `b`, and `srvLeaseClaimInv` ties the latest claim to no log.
+- **Proposed texts T1-T3** (a committed lower bound in the records with a new `LeaseTimeNames.cl`; `appliedPrefixLb`;
+  `srvLeaseClaimInv`/`LeaseClaimCurrent` with `γr` and the claim floor over applied prefixes): ledger "2026-12-11 pg28
+  (S7b)", open for coordinator-E. T3 is apply-side work (300-600 lines) beyond S7b's estimate.
+- **Not done, held:** the `γk` threading of `confPtrOk`/`srvLeaseConfInv` (45 sites plus `srvGoResLp`'s ripple into
+  the `apply`/`applyEntries`/`applyEntryNormal` specs): it only serves the stamp, and T3 may make `γr` the parameter.
+  The registration in `leaseFreshRead` (time.Now's atomic update with `register_mint`) waits for T2's read index.
+- No Lean changed; no axiom, no `sorry`; no `TopLevelRobustness` statement, `Link` hypothesis or axiom text.
