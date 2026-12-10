@@ -6,6 +6,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.lease.InvLessor
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorTime
+public import Proof.go_etcd_io.etcd.server.v3.lease.LessorTimeTie
 
 @[expose] public section
 
@@ -70,15 +71,21 @@ with `receiptBound GF ≤ 2 ^ 48` (the server's; until then `2 ^ 62`), and (thro
 the server passes its claim number, so that the lessor's epochs are the claims (`notes/lease-stage-b.md` §1.2).
 (S5 step 5b of the promise ghost, #90, approved by coordinator-E #84 7584980576, ledger 2026-12-10 pg7) `Wp` only of
 the live leases: a share of the owner's live set `L` (`leaseLiveList`, given back), against which every lease in the
-lessor's map is in `L`, and `Wp` of each id of `L`; until then `Wp` of every id (`∀ id`), which no real `Wp` gives. -/
+lessor's map is in `L`, and `Wp` of each id of `L`; until then `Wp` of every id (`∀ id`), which no real `Wp` gives.
+(S7c of the promise ghost, #90, design `notes/lease-promise-ghost-s78.md` §1.2, coordinator-E #84 7597332174, rulings
+#84 7602833783 (1) and 7603320159; ledger 2026-12-11 pg41, pg42) A bound `X` real time has reached at the call
+(`reachedBy X`) or a non-positive one, and the new epoch's start recorded at or after it (`epochRec`, `X ≤ τs`), under
+the class the lessor's floor facts are proved in (`xS3 ∧ ¬ leasesNoExpiry`): the start is a reading made after the
+call began. Until then the post gave no record. -/
 abbrev lease.lessor.Promote.spec : Prop :=
-  ∀ (lp : Loc) (γl : GName) (d : _root_.Perennial.time.Duration) (ε n : Nat) (q : Qp) (L : List w64),
+  ∀ (lp : Loc) (γl : GName) (d : _root_.Perennial.time.Duration) (ε n : Nat) (q : Qp) (L : List w64) (X : Rat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗ lessorInv lp γl ∗
       lessorCfg lp ∗ levelTok lessorLvl ∗ epochHalf γl ε ∗ ⌜ε < n⌝ ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗
       ⌜receiptBound GF ≤ 2 ^ 48⌝ ∗ ⌜0 ≤ sint.Z d⌝ ∗ ⌜sint.Z d ≤ promoteDMax⌝ ∗ leaseLiveList γl q L ∗
-      ([∗list] id ∈ L, □ lessorWp γl id n) }}
+      ([∗list] id ∈ L, □ lessorWp γl id n) ∗ (reachedBy X ∨ ⌜X ≤ 0⌝) }}
     (App (Val (lp @!! go.GoType.PointerType lessor.ty @!! go!"Promote")) (Val #d))
-  {{ RET #(); levelTok lessorLvl ∗ epochHalf γl n ∗ leaseLiveList γl q L }}
+  {{ RET #(); levelTok lessorLvl ∗ epochHalf γl n ∗ leaseLiveList γl q L ∗
+      (⌜xS3 ∧ ¬ leasesNoExpiry⌝ -∗ ∃ (τs : Rat) (ms D : Int), epochRec γl n τs ms D ∗ ⌜X ≤ τs⌝) }}
 
 end spec
 

@@ -3540,3 +3540,38 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   `k = index` by `uint.nat k = uint.nat index` (`word`); otherwise `X := 0`. The cone with the temporary `sorry` at
   `lessor__Promote.lean:895` (`tmp/pg43/full.sh LOG REV`).
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom, no `sorry`.
+
+## pg44 (2026-12-11, promise ghost session 44: S7c's posts and the Promote proof written; WIP, red at one line)
+
+- **Applied (rulings pg41 (1) and pg42 (A)):** `Promote.spec` (binder `X : Rat` after `L`; pre `… ∗ (reachedBy X ∨
+  ⌜X ≤ 0⌝)`; post `… ∗ (⌜xS3 ∧ ¬ leasesNoExpiry⌝ -∗ ∃ τs ms D, epochRec γl n τs ms D ∗ ⌜X ≤ τs⌝)`; the spec now imports
+  `LessorTimeTie`, a defs module, for `epochRec`); `lessorOk`'s `Promote` triple (`InvApplier.lean`) the same, with the
+  `lease.` prefixes; `lessorOk_of_lessorInv` (`LessorOk.lean`) passes `X` and the record. `leasePromote.spec`'s guarded
+  arm `… ∗ ∃ τp, promoRecK γk index τp γl ∗ (⌜lease.xS3 ∧ ¬ lease.leasesNoExpiry⌝ -∗ ∃ τs ms D, lease.epochRec γl
+  (uint.nat index) τs ms D ∗ ⌜τp ≤ τs⌝)`; its proof: in the revocable arm the spend's record (`k = index` by `word`,
+  `subst k`), `reachedBy_of_lbK` at `⊤` gives `X := τp`, else `X := 0`; the record goes into the guarded arm.
+  `ApplyLeasePrimary` drops it (`⟨Hr, -⟩`, unchanged text).
+- **The Promote proof** (`lessor__Promote.lean`): `lease.reachedBy_readAU` (new: `(reachedBy X ∨ ⌜X ≤ 0⌝) ⊢
+  Clock.readAU r (fun τ' _ => ⌜X ≤ τ'⌝)`, the instances eliminated as `xAnchor_realTime`); the first loop's refresh
+  takes that `Q` (`%HXa`); the loop invariant's started arm, `Hst` and the rebuilt `Htm` carry `⌜X ≤ (sa.2 : Rat)⌝`
+  (`%HXs`); `promote_finishQ` takes `X`, `hX : X ≤ sa.2` and returns the guarded record (`epochStart_rec` in the class
+  arm, the other arm refuted); `promote_finish0` takes `(τs, ms, D)` and returns `epochRec` (caller: `(X, 0, sint.Z d)`);
+  both ends pass `Hrec` to `HΦ`. The second loop's reading is unchanged (its `sa` is fixed before it).
+- **Built (VM, `tmp/pg44/b1.log`, with the temporary `sorry` in place of the r42 gap's `fail`, now at line 943, off in
+  the tree; `tmp/pg44/b.sh` toggles it by its text, `tmp/pg44/toggle.py`):** `LessorOk`, `EtcdServer__leasePromote` and
+  the specs green. **One error:** `lessor__Promote.lean:196:4` in `lease.reachedBy_readAU`: `ihave %hle :=
+  realTimeLb_valid … $$ [Ho Hn]` opened the lemma's premise as a goal instead of consuming the two hypotheses (the
+  `imodintro` then ran on it). Fix to try first: `$$ [$Ho $Hn]` (the pure conclusion keeps `Ho`, as `readAU_reading`'s
+  `ownRealTime_lb τ' $$ Ho`), or `icombine Ho Hn gives %hle`-style. No other error in the file: the main proof
+  elaborated past its uses. Not built: `ApplyLeasePrimary` and the cone (`etc/importers.py --git 3b41facbe1 --leaves`,
+  with `tmp/pg44/b.sh`; do not use `tmp/pg43/full.sh`, whose `git checkout` of the file would revert the proof).
+  `etc/tier-check.py --check`: not run.
+- **¬leasesNoExpiry consumers** (for E's statement packet): still none. pg44 writes only producers and pass-throughs of
+  the guarded record: `promote_finishQ` (the class arm of `lessorTimeMuP_finish`), `Promote.spec`, `lessorOk`,
+  `lessorOk_of_lessorInv`, `leasePromote.spec` (pass-through), `ApplyLeasePrimary` (drops it). The first consumer stays
+  S9's (the read path comparing a registration with the epoch's start).
+- **Left (S7c):** the one-line fix above, then `ApplyLeasePrimary` and the cone, `etc/tier-check.py --check`, and the
+  fast-forward of `lease-promise-ghost/2026-12-10` (WIP branch `lease-promise-ghost-s7c-wip/2026-12-11` then deleted).
+  **S8a next** (`notes/lease-promise-ghost-s78.md` §5, pg37's ruling 3): `lease.xAnchorAt` and its addition to
+  `confPtrOk`'s conjunct and `leaseFreshRead.spec`'s post.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` in the tree.

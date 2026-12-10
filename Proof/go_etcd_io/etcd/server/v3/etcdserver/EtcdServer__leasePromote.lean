@@ -44,8 +44,11 @@ theorem EtcdServer.leasePromote.wp_proof
   -- (S5 step 5d, ledger 2026-12-10 pg23) and the server's `Wp` of each live id at the claim (`srvWlp`): the spend's `eo`
   -- record with the evidence's prefix through the claim's entry (`lastIsClaim`, the grant ids distinct, the live list in
   -- its lease table)
-  ihave Hsp : iprop(|={⊤}=> (⌜γk.lm = .revocable⌝ -∗ spRow (GF := GF) γk mid γa (uint.nat index) ∗
-      uint.nat index ↪[γk.lt.eo]□ (some γl : Option GName)) ∗
+  -- (S7c, ruling #84 7602833783 (1)) and `Promote`'s bound `X`: the record's time `τp`, which real time has reached
+  -- (`reachedBy_of_lbK`), in a revocable deployment; `0` otherwise
+  ihave Hsp : iprop(|={⊤}=> ∃ X : Rat, (lease.reachedBy (GF := GF) X ∨ ⌜X ≤ 0⌝) ∗
+      (⌜γk.lm = .revocable⌝ -∗ spRow (GF := GF) γk mid γa (uint.nat index) ∗
+        uint.nat index ↪[γk.lt.eo]□ (some γl : Option GName) ∗ promoRecK γk index X γl) ∗
       □ (∀ id : w64, ⌜id ∈ L⌝ -∗ srvWlp (GF := GF) γk γl id (uint.nat index))) $$ [Hrow]
   · by_cases hlm : γk.lm = .revocable
     · ihave ⟨-, Hr, %hf⟩ := Hrow $$ %hlm
@@ -53,11 +56,17 @@ theorem EtcdServer.leasePromote.wp_proof
       rw [if_pos hlm]
       icases Hev with ⟨-, #Hcs, %Pc, #HPc, %HP⟩
       iunfold claimSpend at Hcs
-      imod Hcs $$ %γa %γl %f %hf Hr with ⟨Hr, #He, -⟩
+      imod Hcs $$ %γa %γl %f %hf Hr with ⟨Hr, #He, %k, %τp, %hk, #Hpr, #Hlb, #Htie⟩
+      have hki : k = index := by word
+      subst k
+      imod (reachedBy_of_lbK γk ⊤ (fun _ _ => CoPset.mem_full) τp) $$ Htie Hlb with #Hrb
       imodintro
+      iexists τp
+      isplitr
+      · ileft; iexact Hrb
       isplitl [Hr]
       · iintro -
-        iframe Hr He
+        iframe Hr He Hpr
       imodintro
       iintro %id %hid
       iunfold srvWlp
@@ -69,6 +78,9 @@ theorem EtcdServer.leasePromote.wp_proof
       ipureintro
       exact ⟨HP.1, HP.2.2 id hid, HP.2.1⟩
     · imodintro
+      iexists 0
+      isplitr
+      · iright; ipureintro; exact Rat.le_refl
       isplitl []
       · iintro %h
         exact absurd h hlm
@@ -77,7 +89,7 @@ theorem EtcdServer.leasePromote.wp_proof
       iunfold srvWlp
       rw [if_neg hlm]
       ipureintro; trivial
-  imod Hsp with ⟨Hsp, #HWl⟩
+  imod Hsp with ⟨%X, #HX, Hsp, #HWl⟩
   -- (5d) `Promote`'s payload: `Wp` of each live id at the claim, through the server's pins (`lessorEpoch`'s)
   iunfold lessorEpoch at Hep
   icases Hep with ⟨%lp0, %Hlp0, #Hinv0, Heh0, #Hpins0⟩
@@ -110,9 +122,9 @@ theorem EtcdServer.leasePromote.wp_proof
   wp_apply (hD _ x)
   · iframe #
   (try wp_auto)
-  ihave #HP := HPromote $$ %(config.leaseD x) %γl %ε %(uint.nat index) %q %L
-  wp_apply HP $$ [$Htk $Hep $HLL] as ⟨Htk, Hep, HLL⟩
-  · iframe HWp
+  ihave #HP := HPromote $$ %(config.leaseD x) %γl %ε %(uint.nat index) %q %L %X
+  wp_apply HP $$ [$Htk $Hep $HLL] as ⟨Htk, Hep, HLL, Hrec⟩
+  · iframe HWp HX
     isplitr
     · ipureintro; exact Hn.1
     ipureintro; exact config.leaseD_range x Hxok
@@ -136,11 +148,18 @@ theorem EtcdServer.leasePromote.wp_proof
   · iframe #
   (try wp_auto)
   iapply HΦ
-  iframe Htk HLL Hsp
-  iunfold lessorEpoch
-  iexists lp
-  iframe Hinv Heh Hpins
-  ipureintro; exact Hlp
+  iframe Htk HLL
+  isplitl [Heh]
+  · iunfold lessorEpoch
+    iexists lp
+    iframe Hinv Heh Hpins
+    ipureintro; exact Hlp
+  iintro %hlm
+  ihave ⟨Hr, #He, #Hpr⟩ := Hsp $$ %hlm
+  iframe Hr He
+  iexists X
+  iframe Hpr
+  iexact Hrec
 
 end proof
 

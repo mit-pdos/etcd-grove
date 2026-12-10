@@ -798,14 +798,20 @@ and then that epoch ended (`lease.lessor.Demote.spec`'s `epochEnded`): what `app
 (S5 step 5b of the promise ghost, ledger 2026-12-10 pg7) `Promote` borrows a share of the lessor owner's live set
 (`lease.leaseLiveList`, `lease.lessor.Promote.spec`'s). (S5 step 5d, ruling (a), ledger 2026-12-10 pg23; §3.3) And
 `Wp` of each id of that share at the new epoch (`lease.lessorWp`, persistent), which the caller makes from the
-server's pins (`srvWPins_wpL`). -/
+server's pins (`srvWPins_wpL`). (S7c of the promise ghost, rulings #84 7602833783 (1) and 7603320159; ledger
+2026-12-11 pg41, pg42) `Promote`'s reading check and record (`lease.lessor.Promote.spec`'s): a bound `X` real time has
+reached (`lease.reachedBy X`) or a non-positive one, and, in the class `xS3 ∧ ¬ leasesNoExpiry`, the new epoch's start
+recorded at or after it (`lease.epochRec`). -/
 def lessorOk (γk : KVNames) (lg on : Bool) (l : GoInterface) : IProp GF :=
   iprop(∃ li : GoInterfaceOk, ⌜l = GoInterface.ok li⌝ ∗
-    □ (∀ (d : w64) (γl : GName) (ε n : Nat) (q : Qp) (L : List w64),
+    □ (∀ (d : w64) (γl : GName) (ε n : Nat) (q : Qp) (L : List w64) (X : Rat),
       {{ threadTok ∗ lessorEpoch γk l γl ε ∗ ⌜ε < n⌝ ∗ ⌜0 ≤ sint.Z d ∧ sint.Z d ≤ config.leaseDMax⌝ ∗
-          lease.leaseLiveList γl q L ∗ ([∗list] id ∈ L, □ lease.lessorWp γl id n) }}
+          lease.leaseLiveList γl q L ∗ ([∗list] id ∈ L, □ lease.lessorWp γl id n) ∗
+          (lease.reachedBy X ∨ ⌜X ≤ 0⌝) }}
         (App (Val #(methods li.ty go!"Promote" li.v)) (Val #d))
-      {{ RET #(); threadTok ∗ lessorEpoch γk l γl n ∗ lease.leaseLiveList γl q L }}) ∗
+      {{ RET #(); threadTok ∗ lessorEpoch γk l γl n ∗ lease.leaseLiveList γl q L ∗
+          (⌜lease.xS3 ∧ ¬ lease.leasesNoExpiry⌝ -∗
+            ∃ (τs : Rat) (ms D : Int), lease.epochRec γl n τs ms D ∗ ⌜X ≤ τs⌝) }}) ∗
     □ (∀ oγ : Option (GName × Nat), {{ lessorEpochO γk l oγ }} (App (Val #(methods li.ty go!"Demote" li.v)) (Val #()))
       {{ RET #(); lessorEpochO γk l oγ ∗ ∀ (γl : GName) (ε : Nat), ⌜oγ = some (γl, ε)⌝ -∗ lease.epochEnded γl ε }}) ∗
     □ ({{ True }} (App (Val #(methods li.ty go!"ExpiredLeasesC" li.v)) (Val #()))
