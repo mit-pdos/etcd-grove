@@ -97,7 +97,7 @@ theorem EtcdServer.applyAll.wp_proofBatch
   intro s γ ci TM C E ρ γr b ep ap es ents ms f0 rac nc st ai at0 a t cs x sa A mst γs γp dv γnc w nk
     q γn rt n rp g rtm hrtP
   simp only [srvRunH_applyAll_specBatch]
-  wp_start as ⟨Hrtm, %hP, #HsrvC, #Hsa, #Hbw, #Hes, #Hrac, #Hracc, #Hsn, #Hnc, #Hncb, Hnrc, #Hesl, #Hentsat, Hai, Hat, Hcs, #Hcv,
+  wp_start as ⟨Hrtm, #HrtM, %hP, #HsrvC, #Hsa, #Hbw, #Hes, #Hrac, #Hracc, #Hsn, #Hnc, #Hncb, Hnrc, #Hesl, #Hentsat, Hai, Hat, Hcs, #Hcv,
     Hss, Hst, Hbe, Happ, Hlr, Hgr, Hmr, Hbr, HKV, Hao, #Hlog, #Hbc, #HW, #HWA, Hka, HRS, #Hkb, Hdv, #Hdvr, HAR, Hrun, #Hsd, #Hkv, #Hmsi, HwalT, #Hrtf, #HreplayField, #Hrt, #Hmerge, Hcursor, HbootField, Hso, HtokR, #Hsup⟩
   iunfold epReplayCfg at HbootField
   icases HbootField with ⟨%boot, HbootField, #HbootCfg⟩
@@ -143,11 +143,34 @@ theorem EtcdServer.applyAll.wp_proofBatch
   · iPkgInit
   ihave #HsciR := Hsci
   iunfold isServerCI at HsciR
-  icases HsciR with ⟨#HcifR, #HisCIR, -, -⟩
+  icases HsciR with ⟨#HcifR, #HisCIR, #HinvR, -⟩
   ihave %HeslR := ownSlice_len _ _ _ $$ Hesl
   ihave #HentsR := Hentsat
   iunfold entriesAt at HentsR
   icases HentsR with ⟨%HelR, -⟩
+  -- (keepfix (c) step 2) the batch's term against the mirror (`srvRtMirror_step`): the batch's cover
+  -- (`rnRtOk`: through some `c` at least the log `n` and the restart's log `a0`) reaches the opened index
+  -- (`γ.m0.1 ≤ ciEff ≤ g`, the ghost log at most `max n |a0|`)
+  imod (applyThread_m0_le (Rw := TRow.triv) (Lk := srvLink γr.raft.raft ρ.lw) γ st) $$ HinvR Hst
+    with ⟨Hst, %Hm0le⟩
+  ihave #HrtO := Hrt
+  iunfold rnRtOk at HrtO
+  icases HrtO with ⟨-, #HrtB, #HrtZ⟩
+  ihave #HrN : (⌜rt = W64 0⌝ ∨ srvRtCov γr.raft.raft.cl rt (max n γn.a0.length)) $$ []
+  · icases HrtB with (%h | ⟨%c, #Hc, %Hnc, %Hac, -⟩)
+    · ileft; ipureintro; exact h
+    · iright; iunfold srvRtCov; iexists c; rw [← hγn]; iframe Hc; ipureintro; omega
+  ihave #HtZ : (⌜rt ≠ W64 0 ∨ n = 0⌝ ∨ srvRtCov γr.raft.raft.cl γn.t0 n) $$ []
+  · icases HrtZ with (%h | ⟨%c, #Hc, %Hnc⟩)
+    · ileft; ipureintro; exact h
+    · iright; iunfold srvRtCov; iexists c; rw [← hγn]; iframe Hc; ipureintro; exact Hnc
+  have hkN : uint.Z γ.m0.1 ≤ ((max n γn.a0.length : Nat) : Int) := by
+    have h1 := hGl A
+    have h2 := hnA
+    rw [List.length_append] at h2
+    rw [hbootLog]; omega
+  ihave ⟨#HwR, #HcovB, #HrtM', #HcovL⟩ := srvRtMirror_step γr.raft.raft.cl γ.m0.1 γn.t0 rtm rt
+    (max n γn.a0.length) n hkN (Nat.le_max_left _ _) $$ HrtM HrN HtZ
   wp_apply (wp_IsEmptySnap_nil hIES) $$ [$Hrpkg]
   (try wp_auto)
   wp_if_destruct
@@ -159,8 +182,13 @@ theorem EtcdServer.applyAll.wp_proofBatch
       simp only [List.length_nil] at HelR
       rw [HelR] at HeslR
       first | (exfalso; word) | (exfalso; omega) | (apply Hif; word)
-    wp_apply (wp_ci_setRaftTerm hSRT γr.raft.raft.cl γ ci rtm rt) $$ [Hrtm] as Hrtm
-    · iframe Hrtm; iframe #
+    iunfold applyThread at Hst
+    icases Hst with ⟨Hst, Hcu⟩
+    wp_apply (wp_ci_setRaftTerm (Rw := TRow.triv) (Lk := srvLink γr.raft.raft ρ.lw) hSRT γr.raft.raft.cl γ ci
+        rtm rt) $$ [Hrtm Hcu] as Hrtm Hcu
+    · iframe Hrtm Hcu; iframe #
+    ihave Hst : applyThread γ st $$ [Hst Hcu]
+    · iunfold applyThread; iframe Hst Hcu
     (try wp_auto)
     ihave Hrtm : ciRaftTerm γ.ci (if ms.isEmpty then rtm else rtMax rtm rt) $$ [Hrtm]
     · rw [hmsE]; simp only [Bool.false_eq_true, ↓reduceIte]; iexact Hrtm
@@ -180,6 +208,35 @@ theorem EtcdServer.applyAll.wp_proofBatch
       by_cases hms : ms.isEmpty
       · left; rw [List.isEmpty_iff.mp hms]; simp [unapplied]
       · rw [if_neg hms]; exact hrtP
+    -- (keepfix (c) step 2) the mirror's facts after the batch, and its cover of the entries applied
+    ihave #HrtMR : srvRtMirror γr.raft.raft.cl γ.m0.1 γn.t0 (if ms.isEmpty then rtm else rtMax rtm rt) $$ []
+    · by_cases hms : ms.isEmpty
+      · rw [if_pos hms]; iexact HrtM
+      · rw [if_neg hms]; iexact HrtM'
+    ihave #HcovE : (⌜unapplied ai ms = []⌝ ∨ □ (srvRtCov γr.raft.raft.cl (if ms.isEmpty then rtm else rtMax rtm rt)
+        (uint.nat ai + (unapplied ai ms).length) ∗
+        srvRtCert γr.raft.raft.cl γ.m0.1 (if ms.isEmpty then rtm else rtMax rtm rt))) $$ []
+    · by_cases hun : unapplied ai ms = []
+      · ileft; ipureintro; exact hun
+      have hms : ms.isEmpty = false := by
+        cases h : ms.isEmpty
+        · rfl
+        · exfalso; apply hun; rw [List.isEmpty_iff.mp h]; simp [unapplied]
+      rw [hms]; simp only [Bool.false_eq_true, ↓reduceIte]
+      have hR : rtMax rtm rt ≠ W64 0 := hrtP.resolve_left hun
+      have hlen := hnA
+      rw [List.length_append] at hlen
+      have hai : ((uint.nat ai : Nat) : Int) = uint.Z ai := by simp [uint.nat, uint.Z]
+      iright; imodintro
+      isplitl
+      · icases HcovL with (%h0 | #Hc)
+        · exfalso; apply hun; apply List.eq_nil_of_length_eq_zero; omega
+        · have hN : uint.nat ai + (unapplied ai ms).length = n := by omega
+          rw [hN]; iexact Hc
+      · iunfold srvRtMirror at HrtM'
+        icases HrtM' with ⟨-, -, (%h | #Hc)⟩
+        · exact absurd h hR
+        · iexact Hc
     -- `s.applySnapshot(ep, apply)`: no snapshot
     wp_apply hASnap.1 s ep ap $$ []
     · iframe #
@@ -303,7 +360,7 @@ theorem EtcdServer.applyAll.wp_proofBatch
           icases HbootCfg with (%h | #H)
           · ileft; ipureintro; simp only [List.length_append]; omega
           · iright; iexact H
-        iframe Hcursor HbootOut Hrtm
+        iframe Hcursor HbootOut Hrtm HrtMR
         iframe HsrvC
         isplitr
         · ipureintro; exact beSucc_refl γ E
@@ -409,6 +466,8 @@ theorem EtcdServer.applyAll.wp_proofBatch
     -- the apply thread's tokens (`apply.applyTok`: its reader token of the store)
     ihave Htt : apply.applyTok (GF := GF) E $$ [Hmr]
     · iunfold apply.applyTok; iexact Hmr
+    -- (keepfix (c) step 2) the mirror's certificate of the opened index (`snapshot`'s load)
+    ihave #HmCR := srvRtMirror_cert _ _ _ _ $$ HrtMR
     wp_apply hS1 hok'
         hciL0 Hdisk.2 hsz hγn hpre
         (fun hm => by
@@ -444,7 +503,7 @@ theorem EtcdServer.applyAll.wp_proofBatch
         icases HbootCfg with (%h | #H)
         · ileft; ipureintro; simp only [List.length_append]; omega
         · iright; iexact H
-      iframe Hcursor HbootOut Hrtm
+      iframe Hcursor HbootOut Hrtm HrtMR
       iframe HsrvC
       isplitr
       · ipureintro; exact beSucc_refl γ E
