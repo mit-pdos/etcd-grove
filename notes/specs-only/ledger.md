@@ -30139,3 +30139,27 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   retired. The crash contract's two cases gain the same premises for their `L`/`Ls`, supplied by the restart's callers
   from `srvCrashImageAt`'s `srvRLogLb` and `uint.Z i = ai0 + |A|`.
 - **Decision:** posted to coordinator-E, #84 (pending).
+### 2026-12-10 #84 F12 (D1) (zeldovich-proving-2): the WAL reader's soft-stop hole (`errors.Is(_, io.ErrUnexpectedEOF)` unanswered)
+- **Spec:** `wal.Unsaved.spec`, `WAL.ReadAll.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/wal/`), the decoder's
+  `decPost`/`decUe` (`Proof/.../storage/wal/DecDefs.lean`), `proto.UnmarshalWalRecord.spec`
+  (`Spec/google_golang_org/protobuf/proto/UnmarshalWalRecord.lean`).
+- **Defect:** `decUe` gives `errors.Is(err, io.ErrUnexpectedEOF)` only termination on `Decode`'s own errors (ledger
+  2026-11-14, written before fmtmodel). So the model's `Unsaved` may answer `(false, err)` at a *soft* stop (a torn
+  frame: `shortLen`, `shortData`, `badRec true`, `tooLarge`, `crcErr true`) where Go answers `(true, nil)`; the model
+  then keeps the WAL, reaches `ReadAll` at the same stop, may take its error for `io.ErrUnexpectedEOF`, `Repair`s
+  ("history unchanged") and restarts at commit 0 over the leftover backend. And `ReadAll`'s error at a hard stop (a
+  `proto` error, a CRC mismatch, the CRC record) or a `Type`-0 record ("unexpected block type 0") is not shown to be
+  other than `io.ErrUnexpectedEOF`, which is what makes `openWALFromSnapshot` `Fatal` instead of `Repair`.
+- **Evidence (Go):** `nonissues/etcd-wal-torn-tail-mid-sector.md` (TestTornFirstSaveMidSector: a mid-sector cut of the
+  first `Save`), `nonissues/etcd-wal-torn-type-byte-unbootable.md` (WT-1: a `Type`-0 record, `Unsaved` `(false, nil)`,
+  `ReadAll` "unexpected block type 0", `Fatal`); decoder.go:88-158 (which stops wrap `io.ErrUnexpectedEOF`).
+- **Change (all added post facts: claim more):** `decUe err` becomes `decUeS s err` per stop: `s.unexpectedEOF = true`
+  -> `errors.Is(err, ueof)` answers true; a hard stop -> `errTreeNot err ueof` (`decEnv` gains `errTreeNot
+  ErrCRCMismatch ueof`, discharged where its `io.EOF` twin is); `decUeS` implies `decUe`. `proto.UnmarshalWalRecord`'s
+  error arm gains `errTreeNot err ueof`. The witness `walDecStopI dir i` (the torn map's third value, tied to
+  `TailHard`) and: `Unsaved`'s post `⌜¬ ((b = false ∨ err ≠ nil) ∧ ∃ d, o = some d ∧ d.H = [] ∧ d.cut = 0 ∧ d.pur =
+  0)⌝ ∨ walTornI dir ic ∨ walDecStopI dir ic ∨ ¬ FsNoErrOn (dir and below)`; `ReadAll`'s error arm `walDecStopI dir i -∗
+  errTreeNot err ueof`, its success arm `walDecStopI dir i -∗ False` (`ueof` bound in the pre).
+- **Decision:** approved, coordinator-E #84 7583426840/7583458782 (text in #84 7583426840); WAL owner (03, #15)
+  7583242372 (the witness a function of the crash bytes only, dropped once the incarnation writes; W1 alone covers
+  the CRC mix; no new premise).
