@@ -386,7 +386,8 @@ theorem I_comp_boot_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
   imod token_alloc (GF := etcdDistGF) with ⟨%γwt, Hwt⟩
   imod compWalStore_first P.cl.C b a N.γwf γwt (⊤ \ ↑memberRobustN) w k hk hnp $$ [Hrep Htk Hf1]
     with ⟨%γbn, %γpn, %γtw, %γw, %γk, %γhw, %γnm, #Hws, Htw, Hrw, Htie⟩
-  · iframe Hrep Htk Hf1
+  · iframe Htk Hf1
+    iapply walRepCF_boot P.cl.C b a w $$ Hrep
   -- (4) the data store
   ihave #Hsi := walAreaInv_shared L a hext $$ Hai
   imod (Perennial.EtcdGrove.Robust.dataBootF_rows L N.c P.cl d b (⊤ \ ↑memberRobustN) γbn γpn γwt

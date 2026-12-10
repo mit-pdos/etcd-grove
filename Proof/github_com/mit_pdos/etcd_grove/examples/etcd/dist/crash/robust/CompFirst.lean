@@ -172,13 +172,15 @@ code's WAL witness `walRWF … w none` (its half of the abstract state and of th
 token goes into the store's fresh arm (P-C6 point 1). (W1 rev.) At the data store's window token name `γwt` (`g.γwt`,
 `dataBootF`'s). (#92 H7-gnm, 2026-12-09) From `compDiskF`'s `walRepCF` (`walRepCF_boot`): a blank WAL named durably
 mints the store's named mark (`walBootF`), the tie `hNoWal` reads; otherwise the backend is at a phase `.none` admits.
-(#92 tornwin, 2026-12-10) It takes `walRepCF_boot`'s first two disjuncts: its third (`walNoneU`, the unnamed WAL a crash in
-`wal.Discard`'s window leaves) is not a `walBootF` input, and the boot over it is `I_comp_boot_fresh`'s (stage 2). -/
+(#92 tornwin stage 2, 2026-12-10) It takes `walRepCF_boot`'s three disjuncts: its third (`walNoneU`, the unnamed WAL a
+crash in `wal.Discard`'s window leaves) is `walRepC .none` (no WAL) or `walBootF`'s third input (`walUnnP`, unpinned in
+the store's third unpinned disjunct), `walNoneU_split`. -/
 theorem compWalStore_first (C : CoupleCtx) (b : DbFresh) (a : WalA GF) (γwf γwt : GName) (E : CoPset) (w : WalAbs)
     (k : WalFresh) (hk : w.fresh? = some k) (hnp : ∀ md, k ≠ .pending md) :
-    ((walRepC a w ∗ ⌜(∃ md, w = .made md [] 0) → phaseOk C .none b⌝) ∨
+    (((walRepC a w ∗ ⌜(∃ md, w = .made md [] 0) → phaseOk C .none b⌝) ∨
         (∃ i : Nat, (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; WalFs.walNamed a.dir i) ∗
-          Perennial.EtcdGrove.Robust.walRestAt a i w ∗ ⌜∃ md, w = .made md [] 0⌝)) ∗ WalFs.walCrashTok (W := a.W) ∗ Perennial.EtcdGrove.Robust.walFresh γwf (1 : Qp).half k ⊢ |={E}=>
+          Perennial.EtcdGrove.Robust.walRestAt a i w ∗ ⌜∃ md, w = .made md [] 0⌝)) ∨
+        (⌜w = .none⌝ ∗ Perennial.EtcdGrove.Robust.walNoneU a)) ∗ WalFs.walCrashTok (W := a.W) ∗ Perennial.EtcdGrove.Robust.walFresh γwf (1 : Qp).half k ⊢ |={E}=>
       ∃ (γbn γpn γtw γw γk γhw γnm : GName),
         walStore (L := hG.goose_localGS) walStoreN γw
           (fun w => iprop(walRepR a γk γhw γnm w ∗ compWalLife γwf γbn γpn γwt w)) (token (GF := GF) γtw) ∗
@@ -192,7 +194,15 @@ theorem compWalStore_first (C : CoupleCtx) (b : DbFresh) (a : WalA GF) (γwf γw
   imod walBootF a (compWalLife γwf γbn γpn γwt) (token (GF := GF) γtw) E w k hk
     ((∃ md, w = .made md [] 0) → phaseOk C .none b) $$ [Hc Htk Hf Hbn Hpn]
     with ⟨%γw, %γk, %γhw, %γnm, Hs, Hrw, Htie⟩
-  · iframe Hc Htk
+  · iframe Htk
+    isplitl [Hc]
+    · icases Hc with ((Hc | Hc) | ⟨%hw0, Hc⟩)
+      · ileft; iexact Hc
+      · iright; ileft; iexact Hc
+      · subst hw0
+        icases Perennial.EtcdGrove.Robust.walNoneU_split a $$ Hc with (Hc | ⟨%i, Hc⟩)
+        · ileft; iframe Hc; ipureintro; rintro ⟨md, h⟩; cases h
+        · iright; iright; iframe Hc; ipureintro; rintro ⟨md, h⟩; cases h
     unfold compWalLife
     ileft
     unfold compWalLifeU

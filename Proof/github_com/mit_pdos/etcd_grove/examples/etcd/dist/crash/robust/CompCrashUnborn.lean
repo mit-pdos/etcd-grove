@@ -232,7 +232,8 @@ theorem walRepC_row (h : WalH GF) (w : WalAbs) (k : WalFresh) (hk : w.fresh? = s
 
 /-- **The WAL store's fresh arm at the crash** (`walFreshK_rest`, keeping the minted mark's `walNamed`): the area's crash
 token, and the row `compRowU` (a minted blank WAL at `blank = true`, named at its incarnation), or `Discard`'s window on
-a torn WAL (`walUnnTornAt`, tornstore task (i)), as `walNoneU` with the area root's durability (#92 tornwin). -/
+a torn WAL (`walUnnTornAt`, tornstore task (i)) or the unnamed WAL at `.none` (`walUnnP`, unpinned, pinned or probed at
+`(2, _)`: #92 tornwin stage 2), as `walNoneU` with the area root's durability (#92 tornwin). -/
 theorem walFreshK_row (h : WalH GF) (γk γhw γnm : GName) (w : WalAbs)
     (hnp : ∀ k, w.fresh? = some k → ∀ md, k ≠ .pending md) :
     (letI := h.ext; letI := h.semOk; letI := h.has; WalFs.dirDurable (W := h.W) h.r) ∗
@@ -245,7 +246,13 @@ theorem walFreshK_row (h : WalH GF) (γk γhw γnm : GName) (w : WalAbs)
   icases Hf with ⟨%k, %hk, -, Ht, (⟨Hc, -, -⟩ | ⟨%i, %b, %ic, -, -, Hc, -⟩ | ⟨%i, %ic, %b, %t, -, -, Hc, -⟩)⟩
   · iframe Ht
     iunfold Perennial.EtcdGrove.Robust.walUnpinC at Hc
-    icases Hc with (⟨-, Hc⟩ | ⟨%i, Hm, Hc, %hw⟩)
+    icases Hc with (⟨-, Hc⟩ | ⟨%i, Hm, Hc, %hw⟩ | ⟨-, %i, Hc⟩)
+    rotate_right
+    · -- (#92 tornwin stage 2) the unnamed WAL at `.none`, unpinned
+      iright
+      iframe Hd0
+      iapply Perennial.EtcdGrove.Robust.walUnnP_U h.toWalA i w
+      iexact Hc
     · ileft
       iapply walRepC_row h w k hk (hnp k hk)
       iframe Hd0 Hc
@@ -272,7 +279,7 @@ theorem walFreshK_row (h : WalH GF) (γk γhw γnm : GName) (w : WalAbs)
         iexists i, σ, id, cid
         iframe Hf; ipureintro; exact hmd
   · iframe Ht
-    icases Perennial.EtcdGrove.Robust.walFreshPin_restW h.toWalA i b ic w $$ Hc with (Hc | ⟨%md, %hw, Hc⟩)
+    icases Perennial.EtcdGrove.Robust.walFreshPin_restW h.toWalA i b ic w $$ Hc with (Hc | ⟨%md, %hw, Hc⟩ | Hc)
     · ileft
       iapply walRepC_row h w k hk (hnp k hk)
       iframe Hd0 Hc
@@ -280,13 +287,21 @@ theorem walFreshK_row (h : WalH GF) (γk γhw γnm : GName) (w : WalAbs)
       iframe Hd0
       iapply Perennial.EtcdGrove.Robust.walUnnTornAt_U h.toWalA i md
       iexact Hc
+    · iright
+      iframe Hd0
+      iapply Perennial.EtcdGrove.Robust.walUnnP_U h.toWalA i w
+      iexact Hc
   · iframe Ht
-    ihave Hc := Perennial.EtcdGrove.Robust.walProbeC_rest h.toWalA i b ic w $$ Hc
-    ihave Hc := (Perennial.EtcdGrove.Robust.walRepC_restAt h.toWalA w k hk).2 $$ [Hc]
-    · iexists i; iexact Hc
-    ileft
-    iapply walRepC_row h w k hk (hnp k hk)
-    iframe Hd0 Hc
+    icases Perennial.EtcdGrove.Robust.walProbeC_restU h.toWalA i b ic w $$ Hc with (Hc | Hc)
+    · ihave Hc := (Perennial.EtcdGrove.Robust.walRepC_restAt h.toWalA w k hk).2 $$ [Hc]
+      · iexists i; iexact Hc
+      ileft
+      iapply walRepC_row h w k hk (hnp k hk)
+      iframe Hd0 Hc
+    · iright
+      iframe Hd0
+      iapply Perennial.EtcdGrove.Robust.walUnnP_U h.toWalA i w
+      iexact Hc
 
 end small
 
