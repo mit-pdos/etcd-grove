@@ -132,6 +132,10 @@ ruled on its texts: the branch is how the M0 texts are produced (E's "texts befo
     Lean files (25 without SpecPlan) and the Link list, one box each.
   - restartN, leaseN, putgetN, txnlinfaultsN and the k8s starts reach `NewServer` only through `etcdstart`'s
     `newServerMode`, so porting that file moves them all.
+  - **The two composition laws fold into it** (F12 (d), E #84 7578014135, 7578369718): `newServerR.law` (RestartComp)
+    and `newServerF.law` (its `.fresh` twin, `I_comp_newServer_fresh`'s hypothesis), both undischarged hypotheses of
+    `I_comp_laws`, become cases of the one `NewServer` spec (`specCaseComp` at `compK`), not separate laws. With F12's
+    `hNSF` post (#84 7578604630, pending): at `(gen, fresh)` the run's phase is `.first true true true` (`srvRunPh`).
   - **Forms that cannot move as stated:**
     - `specGAtA`, `specGAt`, `specG`, `specG_dist`: their post is the first start's `srvBuiltG ∗ srvBuildGap` at
       `at₀ = 0` with `lease.srvInv`, while `specCase` gives `srvBuiltS` (`at₀` existential) with `srvInvAt`; the
