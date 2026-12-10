@@ -24,7 +24,9 @@ the field.
 no: the handler's proof (`Proof/go_etcd_io/etcd/server/v3/lease/leasehttp/leaseHandler__ServeHTTP.lean`,
 #85) cannot reach the dereference's panic either way: Perennial computes a field's address through a
 nil pointer without panicking (its `structFieldRef_step`, a FIXME in `Perennial/Golang/Defn/PostLang.lean`),
-so the load after it is stuck, not a panic. The proof needs the protocol to say that a member's
+so the load after it is stuck, not a panic. Fixing that (Perennial's P2, deferred: `notes/perennial-changes.md`) would not help: the dereference
+would then be a Go runtime panic, and Perennial's runtime panics are stuck (`wp_PanicOp`), not a panic value
+the handler's spec admits. The proof needs the protocol to say that a member's
 `/leases/internal` request carries the field (as the raft protocol says of a member's `X-PeerURLs`,
 `etcd-rafthttp-addremote-bad-peerurls-panic.md`); until then that case is a `sorry`.
 
@@ -54,3 +56,11 @@ Found by code reading (2026-12-04); no test. A test would POST an empty body to 
 memory address or nil pointer dereference` and the client's `EOF`. The fix would be to answer `400` when
 `lreq.LeaseTimeToLiveRequest == nil`. Upstream search 2026-12-04: not done (agents do not report
 upstream; the user decides).
+
+**Resolved in the proof (2026-12-09, lease 7(b) Phase A, branch `lease-7b/2026-12-09`).** The `sorry` is gone:
+`http.namesOnlyReq` admits a names-only `POST /leases/internal` only with a time-to-live request in its body
+(`leaseTTLReqOk`, `Proof/net/http/LeaseIntBody.lean`), `raftProto.req` asks it (`raftLeaseReqOk`), `RenewHTTP` and
+`promoteMemberHTTP` are sent only to plain peer URLs (paths `/leases`, `/members/promote/<id>`), and
+`MaxBytesReader_spec`'s `EOF` clause gives the handler that the bytes it decoded are the request's body
+(`notes/axiom-review/http-maxbytes-eof.md`). The Go behavior above is unchanged: a program that is not an etcd
+member can still send such a body; the proof's theorems assume the deployment's senders.

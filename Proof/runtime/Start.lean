@@ -180,7 +180,10 @@ leasehttp's forwarded `POST /leases` and `POST /leases/internal` (a follower's `
 `TimeToLiveHTTP` to the leader, `v3_server.go:553,682`), at the pinned etcd. The names-only requests may
 reach any handler at any path (their specs take no protocol fact of the host), so every address's HTTP
 protocol (`http.httpProtoAtG`; until 2026-12-04 what `http.reserve` registered) admits them at any path with
-no premise and streams none of them (`http.Proto.namesOnlyOk`, renewhttp-fix, 2026-12-03;
+no premise and streams none of them, but for a `POST` to `/leases/internal`, which is names-only only with a
+body whose `LeaseTimeToLiveRequest` is set (`leaseTTLReqOk`: `TimeToLiveHTTP`'s always is; `RenewHTTP` posts to
+`/leases` only, lease 7(b) Phase A, 2026-12-09, coordinator-E #84 7554378994) (`http.Proto.namesOnlyOk`,
+renewhttp-fix, 2026-12-03;
 `notes/axiom-review/renewhttp-anyurl.md`, Go: `examples/axiomcx/renewhttpanyurl/`); the raft protocol does
 because its premises are only of requests carrying `X-Etcd-Cluster-ID`, which none of these sets
 (`raftProto_namesOnlyOk`). (Until #84 S3 this paragraph also claimed that those requests reach no handler

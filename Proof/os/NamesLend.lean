@@ -61,10 +61,13 @@ def mkHalf (LdJ : Ino → NamesH → IProp GF) : Option (Nat × Nat × Ino) → 
 
 /-- (hNS H7, N2) **The `mkdir` of `b` in `j`, lent**: the fraction `r` of `(j, N)` given at the step and taken back at
 the outcome, with the new directory's whole claim (`mkNew`); the lender keeps half of it and gives code the other
-half with its state `LdJ`; and a lender of every directory's other half for the probe (`touchOk`). -/
+half with its state `LdJ`; and a lender of every directory's other half for the probe (`touchOk`). (snap-lend hTM,
+2026-12-09, coordinator-approved; ledger "`osNamesLendMk`'s mkdir step takes `⌜h.cur !! b = none⌝`") The step is lent
+only at a history where `b` is absent (`Mkdir.specS`'s premise), so that a lender whose state is pure once `b` is made
+(a store moving its token into `LdJ`) is never asked for a second `mkdir`. -/
 def osNamesLendMk (j : Ino) (N : NameSet) (r : Qp) (b : GoString) (Ld : NamesH → IProp GF)
     (LdJ : Ino → NamesH → IProp GF) : IProp GF :=
-  iprop((□ ∀ h : NamesH, Ld h -∗
+  iprop((□ ∀ h : NamesH, ⌜h.cur !! b = none⌝ -∗ Ld h -∗
       osAUnc (osNames j N (DFrac.own r) h) (fun o => iprop(mkOutN j N b h (DFrac.own r) o ∗ mkNew o))
         (fun o => iprop(Ld (mkNames j b h o) ∗ mkHalf LdJ o))) ∗
     □ ∀ J : Ino, osNamesLend J (.except []) (1 : Qp).half (touchOk J) (LdJ J))
@@ -129,7 +132,7 @@ theorem osNamesLendMk_own (j : Ino) (N : NameSet) (r : Qp) (b : GoString) (hb : 
         (fun J hJ => osNames J (.except []) (DFrac.own (1 : Qp).half) hJ) := by
   unfold osNamesLendMk
   isplitl []
-  · iintro !> %h ⟨H, %hc⟩
+  · iintro !> %h %_ ⟨H, %hc⟩
     iapply osAUnc_coiter _ _ _ (osNames (GF := GF) j N (DFrac.own r) h) osAuMask $$ [] H
     iintro !> H
     unfold osAUncPre
@@ -160,7 +163,7 @@ theorem osNamesLendMk_own (j : Ino) (N : NameSet) (r : Qp) (b : GoString) (hb : 
         iexists hJ
         icases (osNames_join J (.except []) _ _ hJ (Qp.half_add_half 1)).2 $$ HJ with ⟨H1, H2⟩
         iframe H1 H2
-        ipureintro; exact hJc
+        ipureintro; exact ⟨hJc.1, hJc.2.1⟩
   · iintro !> %J
     iapply osNamesLend_own
 

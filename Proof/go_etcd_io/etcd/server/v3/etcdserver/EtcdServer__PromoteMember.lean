@@ -293,7 +293,7 @@ theorem EtcdServer.PromoteMember.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
     wp_apply (hWl s E ρ γr cctx _) $$ [] as %ldr %lerr Hl
     · iframe #; iapply v3rpc.ctxDoneErr_of_isContext; iexact Hcctx
     (try wp_auto)
-    icases Hl with (⟨%Hln, %mv, %urls, #Hm, #Hurls⟩ | ⟨%Hln, #Hle⟩)
+    icases Hl with (⟨%Hln, %mv, %urls, #Hm, #Hurls, %Hplain⟩ | ⟨%Hln, #Hle⟩)
     rotate_left
     · obtain ⟨rfl, Hne⟩ := Hln
       rcases lerr with lei | _
@@ -349,6 +349,8 @@ theorem EtcdServer.PromoteMember.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
       (try wp_auto)
       -- `resp, err := promoteMemberHTTP(cctx, url, id, s.peerRt)`
       wp_apply Hfw' $$ %cctx %u %rt as %hsl %herr ⟨HQf, #Hhe⟩
+      -- (lease 7(b)) the leader's peer URL, plain (`waitLeader`)
+      · ipureintro; exact Hplain u (List.mem_of_getElem? Hu)
       (try wp_auto)
       rcases herr with hei | _
       rotate_left
