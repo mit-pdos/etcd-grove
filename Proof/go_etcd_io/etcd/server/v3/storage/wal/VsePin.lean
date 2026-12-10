@@ -64,11 +64,12 @@ theorem walInvBody_pinAllC (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : In
         ∃ (lay : WalLay) (X : List GoString) (hj : NamesH),
         ⌜VsePinOk C Mr jr d lay X hj⌝ ∗ walPinAllRes (L := L) (W := W) dir lay X hj ∗
         (⌜¬ TailTorn C Mr d lay⌝ ∨ walTornI (W := W) dir (incOf I0 dir)) ∗
+        (⌜¬ TailHard C Mr d lay ∨ TailTorn C Mr d lay⌝ ∨ walDecStopI (W := W) dir (incOf I0 dir)) ∗
         (∃ H0, walPreH (W := W) dir H0 ∗ ⌜oldTgt lay ≠ [] → H0 = lay.pre⌝) ∗
         ⌜cln = true → ic = incOf I0 dir → TailZeros lay⌝ := by
   iintro Hb Hu HI0 Hcln
   imod walInvBody_pinIdleC C Mr R jr r s dir d hd (fun _ => 0) cln ic $$ Hb Hu Hcln with
-    ⟨%lay, %X, %hj, %I, %hp, Hkey, Hb, Hl, Htf, Hnf, Ho, HS, Hj, Htorn, Hpre, %hzc⟩
+    ⟨%lay, %X, %hj, %I, %hp, Hkey, Hb, Hl, Htf, Hnf, Ho, HS, Hj, Htorn, Hhard, Hpre, %hzc⟩
   icases walLockedTokI_incQ_agree (W := W) I I0 $$ Hl HI0 with ⟨Hl, HI0, %e⟩
   subst e
   obtain ⟨-, h1, h2, h3, h4, h5, h6, h7⟩ := hp
@@ -78,7 +79,7 @@ theorem walInvBody_pinAllC (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : In
   iexists lay, X, hj
   isplitr
   · ipureintro; exact ⟨h1, h2, h3, h4, h5, h6, h7⟩
-  iframe Htorn Hpre
+  iframe Htorn Hhard Hpre
   isplitl [Hkey Hl Htf Hnf Ho HS Hj]
   · unfold walPinAllRes
     iexists I
@@ -98,7 +99,7 @@ theorem walInvBody_pinAll (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino
         (∃ H0, walPreH (W := W) dir H0 ∗ ⌜oldTgt lay ≠ [] → H0 = lay.pre⌝) := by
   iintro Hb Hu HI0
   imod walInvBody_pinAllC C Mr R jr r s dir d hd I0 false 0 $$ Hb Hu HI0 [] with
-    ⟨Hb, HI0, %lay, %X, %hj, %hp, Hp, Htorn, Hpre, -⟩
+    ⟨Hb, HI0, %lay, %X, %hj, %hp, Hp, Htorn, -, Hpre, -⟩
   · simp only [Bool.false_eq_true, ↓reduceIte]; iempintro
   imodintro
   iframe Hb HI0
@@ -142,6 +143,7 @@ theorem walInv_openAllC (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) 
            ⌜walOptLe o (some d) ∧ VsePinOk C Mr jr d lay X hj⌝ ∗
            walPinAllRes (L := L) (W := W) dir lay X hj ∗ ⧖ d.H.length ∗
            (⌜¬ TailTorn C Mr d lay⌝ ∨ walTornI (W := W) dir ic) ∗
+           (⌜¬ TailHard C Mr d lay ∨ TailTorn C Mr d lay⌝ ∨ walDecStopI (W := W) dir ic) ∗
            (∃ H0, walPreH (W := W) dir H0 ∗ ⌜oldTgt lay ≠ [] → H0 = lay.pre⌝) ∗
            ⌜cln = true → TailZeros lay⌝)) := by
   iintro #Hinv #Hsi Hnc Hu Hau Hn Hsf Hcln
@@ -184,7 +186,7 @@ theorem walInv_openAllC (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) 
       exact (walOptLe_some_iff _ _).1 h1
     icases walInvBody_stepsAt C Mr R jr r s dir ds hsd $$ Hb with ⟨Hb, #Hst⟩
     imod walInvBody_pinAllC C Mr R jr r s dir ds hsd I cln ic $$ Hb Hu HI Hcln with
-      ⟨Hb, HI, %lay, %X, %hj, %hp, Hp, Htorn, Hpre, %hzc⟩
+      ⟨Hb, HI, %lay, %X, %hj, %hp, Hp, Htorn, Hhard, Hpre, %hzc⟩
     rw [hic]
     imod Hcommit $$ [HM HI] with ⟨Hnc, HQ⟩
     · iexists M, I; iframe HM HI; ipureintro; exact ⟨HMd, hic⟩
@@ -196,7 +198,7 @@ theorem walInv_openAllC (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) 
     iframe HQ
     iright
     iexists ds, lay, X, hj
-    iframe Hp Hst Htorn Hpre
+    iframe Hp Hst Htorn Hhard Hpre
     isplitr
     · ipureintro; exact ⟨walDurLe_trans hle0 hle1, hp⟩
     · ipureintro; intro hc; exact hzc hc hic.symm
@@ -230,7 +232,7 @@ theorem walInv_openAll (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (
   iframe Hnc Hn Hsf
   iexists o
   iframe HQ
-  icases Hcase with (Hl | ⟨%d, %lay, %X, %hj, Hp, Hpin, Hst, Htorn, Hpre, -⟩)
+  icases Hcase with (Hl | ⟨%d, %lay, %X, %hj, Hp, Hpin, Hst, Htorn, -, Hpre, -⟩)
   · ileft; iexact Hl
   · iright
     iexists d, lay, X, hj

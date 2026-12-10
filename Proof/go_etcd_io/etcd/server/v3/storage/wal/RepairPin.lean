@@ -119,6 +119,7 @@ theorem walInvBody_pinIdleC (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : I
         ([∗list] g ∈ lay.segs.drop (k lay), segRes (L := L) g) ∗
         osNames (L := L) lay.j (.except X) (DFrac.own (1 : Qp).half) hj ∗
         (⌜¬ TailTorn C Mr d lay⌝ ∨ walTornI (W := W) dir (incOf I dir)) ∗
+        (⌜¬ TailHard C Mr d lay ∨ TailTorn C Mr d lay⌝ ∨ walDecStopI (W := W) dir (incOf I dir)) ∗
         (∃ H0, walPreH (W := W) dir H0 ∗ ⌜oldTgt lay ≠ [] → H0 = lay.pre⌝) ∗
         ⌜cln = true → ic = incOf I dir → TailZeros lay⌝ := by
   iintro Hb Hu Hcln
@@ -138,6 +139,8 @@ theorem walInvBody_pinIdleC (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : I
   icases walTailsRes_idle C Mr s Ls F $$ Htl Htf with ⟨%hidle, Htl, Htf⟩
   imod walTailsRes_tornIns C Mr s Ls F dir d lay I hd hl habs (hidle dir d lay hd hl) $$ Htl Htf HI with
     ⟨Htl, Htf, HI, Htorn⟩
+  imod walTailsRes_hardIns C Mr s Ls F dir d lay I hd hl habs (hidle dir d lay hd hl) $$ Htl Htf HI with
+    ⟨Htl, Htf, HI, Hhard⟩
   imod walTailsRes_preGet C Mr s Ls F dir lay hl $$ Htl with ⟨Htl, Hpre⟩
   ihave Hl := Hl $$ HI
   have hF0 : F = ∅ := (GMap.lookup_empty_iff F).1 hF
@@ -169,7 +172,7 @@ theorem walInvBody_pinIdleC (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : I
       segsAll_nodup_segs HW.2.2.1 hl, (HNm dir lay hl).1 hj ⟨X, hX, hcX, hcoh⟩⟩
   imodintro
   iexists lay, X, hj, I
-  iframe HS Hnm Hl Htf Hnf Hkey Htorn Hpre
+  iframe HS Hnm Hl Htf Hnf Hkey Htorn Hhard Hpre
   isplitr
   · ipureintro; exact hpure
   isplitl [Hg Hcl Hn Hlays HCR Htl Hpk HKa Hca Hnms]
@@ -202,7 +205,7 @@ theorem walInvBody_pinIdle (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : In
         (∃ H0, walPreH (W := W) dir H0 ∗ ⌜oldTgt lay ≠ [] → H0 = lay.pre⌝) := by
   iintro Hb Hu
   imod walInvBody_pinIdleC C Mr R jr r s dir d hd k false 0 $$ Hb Hu [] with
-    ⟨%lay, %X, %hj, %I, %hp, Hkey, Hb, Hl, Htf, Hnf, Ho, HS, Hj, Htorn, Hpre, -⟩
+    ⟨%lay, %X, %hj, %I, %hp, Hkey, Hb, Hl, Htf, Hnf, Ho, HS, Hj, Htorn, -, Hpre, -⟩
   · simp only [Bool.false_eq_true, ↓reduceIte]; iempintro
   imodintro
   iexists lay, X, hj, I
