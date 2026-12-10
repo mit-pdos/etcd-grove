@@ -84,6 +84,9 @@ structure CompRN (GF : BundledGFunctors) where
   γw : GName
   γk : GName
   γhw : GName
+  /-- (4(b), H1, coordinator-E #84 7594968835) the handle's second one-shot: catch-up's reopen
+  (`bootstrap.go:812-817`, case (B)); unshot forever at a first start -/
+  γhw2 : GName
   /-- (F12 T6) the store's named mark (`walBootF`) and the backend-removed flag (`walRmNot`/`walRmShot`) -/
   γnm : GName
   γds : GName
@@ -730,7 +733,7 @@ def compKeep (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
     ∃ (N : CompN) (n : CompRN GF) (γt γtw γtm : GName),
       ⌜N.c.dd = cfg.DataDir' ∧ P.walA L n.a ∧ N.c.R = n.a.R ∧ compGeo N.c n.a ∧ n.g.γbn = n.γbn ∧ n.g.γpn = n.γpn⌝ ∗
       isDataStore N.c P.cl n.g γt ∗ token (GF := GF) γt ∗
-      walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(walRepR n.a n.γk n.γhw n.γnm n.γds w ∗ compWalLife N.γwf n.γbn n.γpn n.g.γwt w))
+      walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(walRepR n.a n.γk n.γhw n.γhw2 n.γnm n.γds w ∗ compWalLife N.γwf n.γbn n.γpn n.g.γwt w))
         (token (GF := GF) γtw) ∗ Perennial.EtcdGrove.Robust.walAreaInv n.a ∗ compIdsK C id N.c.γd n.γbn L ∗ token (GF := GF) γtw ∗
       memberInvR (compX C id N.c n.g n.γrl) P.cl.C N.γwf N.c.γf γtm n.γnm n.γhw n.γds ∗ token (GF := GF) γtm ∗
       P.srvK L N n ∗ token (GF := GF) n.γs)
@@ -745,7 +748,7 @@ def compCode (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
     ⌜N.c.dd = cfg.DataDir' ∧ slotDirOf C.ctxs ds dsd ∧ memberNmOk C.γk ρ ∧ srvModeOk dsd ρ.rd.kv ∧
       ρ.rd.raft = ⟨{ C.γ with reg := r }, [], W64 0⟩ ∧ ρ.rd.kv.au = false⌝ ∗
     isDataStore N.c P.cl n.g γt ∗
-    walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(walRepR n.a n.γk n.γhw n.γnm n.γds w ∗ compWalLife N.γwf n.γbn n.γpn n.g.γwt w))
+    walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(walRepR n.a n.γk n.γhw n.γhw2 n.γnm n.γds w ∗ compWalLife N.γwf n.γbn n.γpn n.g.γwt w))
       (token (GF := GF) γtw) ∗ Perennial.EtcdGrove.Robust.walAreaInv n.a ∗
     P.dirC L N n ρ dsd ∗
     srvRaftLogInv ρ.rd.raft ∗ srvReqIds ρ E₀ id ∗ MemberDir.kvMember ρ E₀)

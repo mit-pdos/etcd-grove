@@ -31383,3 +31383,18 @@ pass at fork `ffcd2bf`).
   proof, where it keeps what it needs (in `Qsv`/`Qsn`/`Qcl`/`KB`). Current callers (all through `spec_le`, branch 1) are
   unaffected.
 - **Decision:** approved, coordinator-E #84 7595595651 (option (b)).
+
+### 2026-12-10 — `wal.restartOkL_share` (4(b) step 3, the case (A) re-index; approved API text)
+
+- **Spec:** `Proof/go_etcd_io/etcd/server/v3/etcdserver/WalApi.lean`, new law `wal.restartOkL_share` beside the sealed
+  `wal.restartOkL` (defs tier, proved inside the seal, no axiom). Recorded before the edit.
+- **Defect:** catch-up's case (A) (`catchUpWithBackend`, `bootstrap.go:791-799`) keeps the handle and writes a `Save`
+  through it, moving the history and the read: the restart's `wal.restartOkL … h σ Hs` must give its shared handle and
+  purge right to the kit (`catchUpShare`) and be rebuilt at `(σ', Hs')`; the seal exported only an intro.
+- **Evidence:** 4b-design.md §3.2; 4b-texts.md (e) (the text as approved, with `restartOkL_intro` at `(σ', Hs')` for the
+  re-index, so no `restartOkL_reindexA`).
+- **Change:** `wal.restartOkL cfg id cid w h σ Hs ⊣⊢ storage.walOpen h 1 ∗ walPurgeRight h ∗ (⌜h.w = w⌝ ∗ ⌜walRead Hs =
+  some σ⌝ ∗ walMetaIs h id cid ∗ ⌜h.dir = cfg.DedicatedWALDir'⌝ ∗ walSyncedLb h.dir h.γ.inc (walRestartHist Hs).length ∗
+  ⌜walReadFacts σ⌝)`. Exposes what the seal holds (its body, reordered); adds nothing.
+- **Decision:** approved, coordinator-E #84 7594322270 (Round 9); written here at the lead's request (the bootfix-m5 helper
+  skipped it).

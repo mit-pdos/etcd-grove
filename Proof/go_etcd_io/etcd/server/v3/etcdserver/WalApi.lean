@@ -972,6 +972,23 @@ theorem wal.restartOkL_bundle (cfg : go_etcd_io.etcd.server.v3.config.ServerConf
     iexists qp; iexact Ha
   · ipureintro; exact Hf
 
+/-- (Round 9, coordinator-E #84 7594322270) **`wal.restartOkL`'s share**: the seal opened to the shared handle at
+share `1` and the purge right, with the rest of its body (persistent and pure). Exposes what the seal holds. -/
+theorem wal.restartOkL_share (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id cid : w64)
+    (w : Loc) (h : WalH GF) (σ : StorContents) (Hs : WalHist) :
+    wal.restartOkL (GF := GF) cfg id cid w h σ Hs ⊣⊢
+      storage.walOpen h 1 ∗ walPurgeRight h ∗
+      (⌜h.w = w⌝ ∗ ⌜walRead Hs = some σ⌝ ∗ walMetaIs h id cid ∗ ⌜h.dir = cfg.DedicatedWALDir'⌝ ∗
+        (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc (walRestartHist Hs).length) ∗ ⌜walReadFacts σ⌝) := by
+  unfold wal.restartOkL
+  constructor
+  · iintro ⟨%Hw, Ho, %Hrd, Hm, %Hd, Hp, Hsy, %Hf⟩
+    iframe Ho Hp Hm Hsy
+    ipureintro; exact ⟨Hw, Hrd, Hd, Hf⟩
+  · iintro ⟨Ho, Hp, %Hw, %Hrd, Hm, %Hd, Hsy, %Hf⟩
+    iframe Ho Hp Hm Hsy
+    ipureintro; exact ⟨Hw, Hrd, Hd, Hf⟩
+
 /-- (hNS H3, 2026-12-07) **What a first start's crash-mode `bootstrap` gives the WAL, its rows lent** (`bootOkK`'s
 crash-mode `Hwal`): `wal.bootOk` at the created WAL `h` (a parameter) without its history handle `walHistH h [] true`
 (in the keep slot's `walNoSaveF`, its second arm), the area's crash token (in `srvWalKeep`) and the area's share (beside
