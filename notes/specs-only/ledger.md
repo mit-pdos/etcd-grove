@@ -8,6 +8,51 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-10: #92 watchdist R1 and option C: `Watch_dist`/`RequestProgress_dist` at the table's environment (`tableWEnv`), and `watcher.Watch.spec`'s `tbl` binder (a client of the service table holds no fire capability)
+
+- **Spec.** `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/WatchDist.lean` (`Watch_dist.spec`,
+  `RequestProgress_dist.spec`, both now theorems); `Spec/go_etcd_io/etcd/client/v3/watcher__Watch.lean` (`watcher.Watch.spec`,
+  first binder `tbl : Bool`); the five internal specs `watcher__{newWatcherGRPCStream,closeStream,Close,RequestProgress}`,
+  `watchGRPCStream__run` (pre: `isClientWatcherR`); `Spec/.../etcd/compactwatch/checkCompactRev.lean` (R1's consequence).
+  Vocabulary: `tableWEnv` (`Proof/.../etcd/dist/WatchClientDist.lean:71`), `isClientWatcherR`/`fireCap`/`isClientWatcher :=
+  isClientWatcherR ∗ fireCap` (`Proof/go_etcd_io/etcd/client/v3/InvWatch.lean`), `WatchTable.lean`. SpecPlan: none.
+- **Defect.** (R1) `Watch_dist`/`RequestProgress_dist` quantified over every `V`, but at `V.addrs = eps` the client's guard
+  asks for `isWGS V G` at `V`'s member values while the stream's responses are the table's at `Γ`, and no law relates the
+  two (an in-process registration at a table address is not the table's entry: the obvious law is false of the models).
+  (Option C) `isClientWatcher` carried `fireCap V`, the firing capability of an in-process server's read updates; a client of
+  the service table has none (the deployment hands none out), so the real `Watch` could not be applied at the table.
+- **Change.** (R1) Both specs are stated at `tableWEnv Γ eps t V0`, with `auth.modeTag t .off` and `⌜eps ≠ []⌝` as premises:
+  **claims less**. `checkCompactRev.spec` follows (its client is at the table's environment); its callers (`RunCompact`,
+  k8s `CompactorArms`/`CompactorNode`) discharge it. (Option C) `watcher.Watch.spec` at `tbl = false` is the old triple
+  verbatim; at `tbl = true` its pre is `isClientWatcherR` (no `fireCap`) and its channel's element is `watchStateElemPD`
+  (G2's entry). The five internal specs take `isClientWatcherR` (they never fire): **claims less**. No axiom's text names
+  them; `isClientWatcher(R)`, `fireCap`, `tableWEnv` reach no axiom (`etc/fpwalk.py`, VM, `849813a736`).
+- **Evidence.** Go: a `clientv3` watcher of a remote member reads that member's watch responses over one gRPC stream
+  (`client/v3/watch.go`, `watchGRPCStream.run`); it fires nothing on the server. Retiring `Watch_dist` and
+  `RequestProgress_dist` (both theorems at `849813a736`) is the check.
+- **Decision:** approved by coordinator-E: R1 #92 7591008972; option C with the `tbl` binder in place of a separate spec,
+  #92 7595403842; the internal specs and `checkCompactRev` as R1's consequence, the rule #8 table #92 7598132078.
+
+## 2026-12-10: #92 watchdist R2 and G1b: the table's watch entry (`watchSrvAtV`, `watchSrvAtVOn`) gains the stream's certified-log laws, with `txn.NoDupKeysPerRev`; `kvWork`/`kvNx`/`kvNxOn` gain `NoDupKeysPerRev`
+
+- **Spec.** `etcd_dist.watchSrvAtV` (`Proof/.../etcd/dist/S2Interim.lean`), `authon.watchSrvAtVOn` (`SvcOnDefs.lean`), `v3rpc.SrvW`
+  (new field `nlog`, `WatchApi.lean`), `v3rpc.auxOf` (publishes `r.W.nlog`); `kvWork` (`KVAuthModel.lean`), `kvNx`
+  (`KVStoreApi.lean`), `kvNxOn` (`KVApplyOn.lean`). The axiom whose meaning changes: `etcd_dist.Serve_dist.wp_proof`
+  (**claims more**: the member must serve the stronger entry). Others: the server rows reaching `kvWork` claim less,
+  the authd client rows the same (table #92 7598132078, `pol/POLARITY-kvwork.md` on #92 7595058952).
+- **Defect.** The client compares certified logs across the responses of one stream (`WatchCompl`'s `cLog_cmp`,
+  `cur2Ok`); the entry's per-response `∃ R W` gave no law relating them. And the client's `srvOnce` (each key written at most
+  once per revision) needs a no-duplicate law of the log, which the server did not export.
+- **Change.** Four conjuncts after the entry's persistence law (prefix-closure of `W.histLb`, its pure well-formedness
+  now with `txn.NoDupKeysPerRev L`, persistence of `W.crevOk`, `W.histLb L -∗ monoListLbOwn W.nlog L`); the stream
+  publishes `W.nlog`. Proved for every real member (`ServeOffWatch.srvWOf_entryLaws`, `srvApi.histLb_noDup` from
+  `KVNoDup.lean`); `kvWork` carries `NoDupKeysPerRev γk.log0` (`noDupKeysPerRev_boot` at the boot log).
+- **Evidence.** Go: one gRPC stream is one `serverWatchStream` of one member with one store whose notified log only
+  grows (`server/etcdserver/api/v3rpc/watch.go`). No duplicate key per revision holds at the fork's `checkIntervals` fix
+  `a86c6b486` (`issues/etcd-txn-check-intervals-sibling.md`; `notes/axiom-review/n3-watch-dist.md`).
+- **Decision:** approved by coordinator-E: R2 with its two narrowings #92 7592074899, G1b #92 7593130566; fresh
+  non-author review #92 7592217545. Frans (`Serve_dist` claims more): pending, packet via etcd-grove-03 (#92 7595058952).
+
 ## 2026-12-10: #92 watchdist S1: `watchAddrFacts` gains `⌜V.tbl = false ∧ V.W.nlog = V.R.E.γs.nlog⌝` (the one-way watcher facts of a client of one in-process server)
 
 - **Spec.** `client.watchAddrFacts` (`Proof/go_etcd_io/etcd/client/v3/InvClientNewResult.lean`, a defs module; no `Spec/`
