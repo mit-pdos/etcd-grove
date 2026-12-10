@@ -30907,6 +30907,27 @@ pass at fork `ffcd2bf`).
   `Serve_dist.specCanon_inst` takes `leasePeersOk` (`Serve_dist.spec`, the axiom's text, lacks it; `spec_of_split` takes
   it too); the target of (b)'s axiom swap is `specCanon` with this premise (`robust/SCAFFOLD.md`).
 
+## 2026-12-10 — C1 entered (the 2026-12-05 entry "`New_user_dist`'s post drops the client's token binding"), and `New_user_dist`'s unread Authenticate-outcome conjunct dropped (S2) (branch `robust-authd/2026-12-10`; coordinator-E #92 7591008498)
+
+- **Specs.**
+  * S1 (C1, decided 2026-12-05, E #84 7439488860, 7439829191, correction 7440330124; review `notes/axiom-review/p2-AO-C1.md`
+    SURVIVES): the text of `notes/p2-AO-C1.md` §2 (corrected `userTokAt`) and §3, word for word: `userTokAt` in
+    `AuthViewDist.lean`; `userClientAt`, `authClientAt`, `leaseUserAt` gain it; `watchUserAt` (new) in `WatchOn_dist.spec`'s
+    pre; `newClient.spec`'s post regains `clientTokAt cl addrs (fun _ => False)`; `userCli` gains `Γ` and `userTokAt`
+    (`newUserClient.spec`'s post names it). E (7591008498) confirmed it still stands.
+  * S2: `New_user_dist.spec`'s post drops `∃ (mid rev : w64), servedBy eps Γ mid ∗ (auth.passwordChecked (.on (Γ.au mid))
+    cfg.Username' rev GoInterface.nil ∨ auth.enabledVerdict (.on (Γ.au mid)) false)`, and gains `userTokAt cl eps Γ cfg`
+    (S1). SpecPlan: none.
+- **Defect (S2).** `clientv3.New.spec`'s post (`Spec/go_etcd_io/etcd/client/v3/New.lean`) is `isNewClient ∗ clientTokAt cl eps P
+  ∗ cfg`: nothing of how `getToken`'s `Authenticate` came out, so `New_user_dist`'s post is not derivable over it. No consumer
+  reads the conjunct (`newUserClient.spec`, its only user via `PrincipalsLinked`, drops it).
+- **Evidence.** Classification: a spec gap, not an etcd bug. Go handles both outcomes correctly: `client/v3/client.go`
+  `getToken` (:285-307), called from `newClient` (:469): success installs `resp.Token`; `ErrAuthNotEnabled` installs no
+  token and returns nil; any other error fails `New`.
+- **Change.** S1 as above; S2 the drop (claims less). Alternative rejected by E: strengthen `clientv3.New.spec` with the
+  outcome (a proved spec claiming more, for no consumer).
+- **Decision.** Approved, coordinator-E #92 7591008498 (S1 confirmed, S2 approved). S1 lands with stage A (the G1/G2
+  retirements); the G3/G4 readers keep the stronger premise until their stage.
 ### 2026-12-10 (zeldovich proving session 2): `auth.NewAuthStore.wp_proof` deleted (dead mode-off axiom)
 - **Spec:** `auth.NewAuthStore.spec` (`Spec/go_etcd_io/etcd/server/v3/auth/NewAuthStore.lean`), the trust-boundary
   axiom `auth.NewAuthStore.wp_proof` (`Proof/go_etcd_io/etcd/server/v3/auth/NewAuthStore.lean`): the auth store's
@@ -30974,6 +30995,18 @@ pass at fork `ffcd2bf`).
   `TestLiveInstallRetiredBackendMissesDB` (G1, G4), `TestLiveInstallTwoRetiredOverlap` (G3). Go is right in every case
   (spec/proof gaps, no bug); design `/shared/tmp/ps2/m6/finding10-design-d4.md`.
 - **Decision:** coordinator-E #92 7589517631: T1-T4 approved, per-open names (G3), take-back dropped.
+
+## 2026-12-10 — `KV_GetOn_dist`, `Txn_CommitOn_dist`, `New_user_dist`: the unused premise `∀ a b, Γ.au a = Γ.au b → a = b` dropped
+
+- **Specs:** `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/{KVGetOnDist,TxnCommitOnDist,NewUserDist}.lean`.
+- **Defect:** the three were interim axioms until #92 authd stage A (branch `robust-authd/2026-12-10`) and took the
+  injectivity of the members' auth names as a premise. Their proofs over the client's generic specs do not use it: the
+  Range and Txn entries' `_Datt` directions name the serving member's `Γ.au mid` only through `servedBy`, and
+  `New_user_dist` registers one plain `Authenticate` spec (`authnLogSpec`) at every endpoint, with no `Γ.au mid`.
+- **Change:** the premise is dropped from the three statements; their callers stop passing it. Claims more (a premise
+  dropped from a theorem), no axiom involved.
+- **Evidence:** the proofs `Proof/.../dist/{KVGetOnDist,TxnCommitOnDist,NewUserDist}.lean` at `b8265720b0` (`_hinj` unused).
+- **Decision:** coordinator-E #92 7593396436 ("Drop the unused premise ... dropping it only strengthens them").
 ### 2026-12-10 #92 tornwin-md: the unnamed WAL's metadata pinned at the `(2,0)` probe (data2-torn's (A1), option 1)
 
 - **Spec:** `walUnnP`/`walUnnAt` (robust `WalRestart.lean`): the fresh WAL store's content at the `(2,0)` tag, the
@@ -31011,6 +31044,25 @@ pass at fork `ffcd2bf`).
 - **Decision:** approved by coordinator-E (#92 7590385723, on 7590348098 and proving-2's 7590361090), on condition
   that the convention is documented in `walStoreF_reprobe`'s and `walUnnP`'s docstrings and that (B)'s Go analysis is
   kept here.
+
+### 2026-12-10 #92 liveinst T1: `DataPh.live j dur m`, the live take, and the three updates (implements the entry "D12′ per open" above, T1/T4)
+
+- **Spec/def** (component-private, `robust/Data*`):
+  - `DataPh.ropen γo n` and `DataPh.live j dur m`: the phase carries the open's names. A restart uses `g.o`; a live install uses fresh names `m`, allocated at the rename.
+  - The take token `g.γtk`'s value (`DataTk`) gains a live component: `dataTakeLive g x0 j` is code's ticket, and its live marks `dataLMark` are registered in `g.γlt` (`dataLiveReg`, held in the floor).
+  - `dataRmG` gains `dataLMark g i`, and `dataFloorT` gains a lent-live disjunct. `dataFloorLR` is `live j false`'s floor, with the rename's record.
+  - New in `DataLive.lean`: `dataLiveTake`, `dataLive_ren` (`run true` → `live j false m`, taking the caller's `cl.KBc Ds Ds`), `dataLive_dur` (→ `live j true m`: floor to `j`, `γrm` to `j + 1`, returns `dataTakeFree g j` and the old open's `dataRetired n`), `dataLive_open` (→ `ropen γo m`).
+  - Crash cases at both live phases.
+- **Defect** (finding 10): the data store had no run-time live-install phase. The design and its approval are in the entry above.
+- **Changes from the approved T1 text, all proof-internal:**
+  - **No retired pool.** A retired open's state is its own commit invariant, and a crash drops it; this claims nothing more.
+  - **The live take reuses the generation's token** (`/shared/tmp/etcd-grove-d4/liveinst/T1-TAKE-DESIGN.md`), so a crash still revives at most one image.
+  - **The phase carries `m`** (as `ropen γo n` does), so the client can build the new open's mode.
+- **Evidence:** Go order at fork 94728676f: server.go:1033-1158; storage/backend.go:71-78. `ReleaseSnapDBs` runs only on the apply goroutine (server.go:1123, 2164). raft's `restore` rejects a snapshot at or below `committed` (raft.go:1877).
+- **Interface with M6, agreed with proving-2 on #92:**
+  - `cl.KBc Ds Ds` is caller-supplied (7591515822, 7591872419).
+  - The caller carries code's `dataTakeFree g x0` and supplies `x0 < j`. The bound is `x0 ≤ σ.commit` via `restore`'s guard, proposed in 7593284628, since `x0 ≤ σ.b` is false at the restart's kept case.
+- **Decision:** within E's approval of T1–T4 (#92 7589517631). No theorem-A, `I_comp_laws`, Spec or trusted text changed. No axiom or `sorry` added.
 ### 2026-12-10 #84 F12 (A2) (zeldovich-proving-2): the rest model has no form for a restart inside the bootstrap batch (branch `robust-f12-a2/2026-12-10`)
 - **Spec:** the rest model `restModel c0 bootLog L` (`Proof/.../etcdserver/InvRest.lean`) and the crash contract's kept
   case built on it (`InvCrashImage.lean`, AR-11's `γ.cl.bootLen ≤ uint.nat i`); `image_clusterImageOk`

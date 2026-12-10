@@ -10,10 +10,11 @@ The data side does nothing in Go at the birth: it is a ghost step of the member'
 member's `dataFresh` half at `.stage D` with `dbLive D`, and closes it at the born arm with `walSaved md ∗ dataBorn`;
 `dataStore_birth` is its data part. Before it the backend is open since `NewServer`'s bootstrap (`.moved`).
 
-The first generation's take token `γtk` ((β′)): the pre-birth arms hold it whole at `(none, 0)` (`dataTakeFree g 0`,
-both halves; the `.first` allocator allocates it, `dataTakeFirst_alloc`); the birth puts one half in the born floor
-`dataFloorT c cl g 0` (`dataFloorA_T`, `x = x0 = 0`) and hands the other to code, unused (a first start takes no revival
-snapshot).
+The first generation's take token `γtk` ((β′)): the pre-birth arms hold it whole at `(none, 0, none)` (`dataTakeFree g
+0`, both halves; the `.first` allocator allocates it, `dataTakeFirst_alloc`), with the empty live-take registry
+(`dataLiveReg g 0 none`, liveinst T1); the birth puts one half and the registry in the born floor `dataFloorT c cl g 0`
+(`dataFloorA_T`, `x = x0 = 0`) and hands the other to code: a first start takes no revival snapshot, but the half is
+code's ceiling for a live take (liveinst T1, D-T1.4′).
 -/
 module
 
@@ -39,15 +40,15 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 
 /-- **The first generation's take token** (the `.first` allocator's piece, `I_comp_boot_fresh`): a fresh `γtk` at
-`(none, 0)` in two halves, i.e. `dataTakeFree g 0 ∗ dataTakeFree g 0` at any `g` with `g.γtk = γtk`. -/
+`(none, 0, none)` in two halves, i.e. `dataTakeFree g 0 ∗ dataTakeFree g 0` at any `g` with `g.γtk = γtk`. -/
 theorem dataTakeFirst_alloc :
     ⊢ |==> ∃ γtk : GName,
-      dghostVar (GF := GF) γtk (DFrac.own (1 : Qp).half) (((none : Option (Nat × Ino)), 0) : Option (Nat × Ino) × Nat) ∗
-      dghostVar γtk (DFrac.own (1 : Qp).half) (((none : Option (Nat × Ino)), 0) : Option (Nat × Ino) × Nat) := by
-  imod dghostVar_alloc (GF := GF) (((none : Option (Nat × Ino)), 0) : Option (Nat × Ino) × Nat) with ⟨%γtk, Ht⟩
+      dghostVar (GF := GF) γtk (DFrac.own (1 : Qp).half) ((none, 0, none) : DataTk) ∗
+      dghostVar γtk (DFrac.own (1 : Qp).half) ((none, 0, none) : DataTk) := by
+  imod dghostVar_alloc (GF := GF) ((none, 0, none) : DataTk) with ⟨%γtk, Ht⟩
   imodintro
   iexists γtk
-  iapply dghostVar_split γtk (((none : Option (Nat × Ino)), 0) : Option (Nat × Ino) × Nat) (DFrac.own (1 : Qp).half)
+  iapply dghostVar_split γtk ((none, 0, none) : DataTk) (DFrac.own (1 : Qp).half)
     (DFrac.own (1 : Qp).half)
   rw [DFrac.op_own, Qp.half_add_half]
   iexact Ht
@@ -56,7 +57,8 @@ theorem dataTakeFirst_alloc :
 `dbLive D` (`phaseOk`'s pending arm), the two halves of `c.γf` agree, the tie gives `dbLive` of both data, and they are
 discarded at `none` (`dataBorn`); the floor `0` with one half of the take token is the born floor (`dataFloorA_T`); the
 backend's keep, open, is `dataBkRun … true`; the first start's directory rows and the file's one-shot are dropped. The
-body's view is lent and taken back at `(.run true, J, i0)`. Out: `dataBorn`, code's (unused) half of the take token, and
+body's view is lent and taken back at `(.run true, J, i0)`. Out: `dataBorn`, code's half of the take token (its live
+take's ceiling), and
 the commit invariant's pin (for the client's `dataRunC`). -/
 theorem dataBody_moved_run (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (J i0 : Ino) (bm : DbFresh)
     (hbm : ∃ D, bm = .stage D ∧ dbLive D) :
@@ -65,7 +67,7 @@ theorem dataBody_moved_run (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs
         dataBodyAt c cl g d (DataPh.run true, J, i0).1 ∗
           iprop(dataBorn c.γf ∗ dataTakeFree g 0 ∗ ∃ γo : GName, dataPinK g.γpk (γo, i0, g.o))) := by
   simp only [dataBodyAt]
-  iintro ⟨⟨%blank, %jd, %cd, %ms, %n, %Dd, %J', %i1, %Dl, %Dc, %b, %x, %htie, Hfr, ⟨Hfl, Ht1, Ht2⟩, Hdirs, Hsp,
+  iintro ⟨⟨%blank, %jd, %cd, %ms, %n, %Dd, %J', %i1, %Dl, %Dc, %b, %x, %htie, Hfr, ⟨Hfl, Ht1, Ht2, Hreg⟩, Hdirs, Hsp,
     Hdn, Hbo, -, Hγ, Hsn, Hlv⟩, Hfm⟩
   obtain ⟨hdbt, hfrt, hx1, hx2, hx0⟩ := htie
   subst hx0
@@ -92,8 +94,8 @@ theorem dataBody_moved_run (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs
   imod dghostVar_update_halves (none : Option DbFresh) c.γf _ _ $$ Hfr Hfm with ⟨H1, -⟩
   imod dghostVar_persist $$ H1 with #Hborn
   -- the born floor at `0`, with the body's half of the take token
-  icases dataFloorA_T c cl g 0 0 noRec (Nat.le_refl 0) $$ [Hfl Ht1] with Hfl
-  · iframe Hfl; iexact Ht1
+  icases dataFloorA_T c cl g 0 0 noRec (Nat.le_refl 0) $$ [Hfl Ht1 Hreg] with Hfl
+  · iframe Hfl Ht1; iexact Hreg
   -- the backend's keep, open: its pin for the client
   iunfold dataBkOpen at Hbo
   icases Hbo with ⟨%γo, #Hpin, Ht, Hlc⟩
@@ -153,7 +155,7 @@ theorem dataStore_viewStepU (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GNam
 synced non-blank `Save`): the client's view at `moved`, its half of the abstract state and the member's half of the
 lifecycle at a live stage (`phaseOk (.pending md) bm`'s) give `dataBorn` (for the member invariant's born arm), the
 client's run-side form (`dataRunC`, as a restart's after its open), and code's half of the first generation's take
-token (unused). -/
+token (its live take's ceiling, liveinst T1). -/
 theorem dataStore_birth (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) (J i0 : Ino)
     (bm : DbFresh) (hbm : ∃ D, bm = .stage D ∧ dbLive D) (E : CoPset) (hE : ↑dataN ⊆ E) :
     ⊢ isDataStore c cl g γt -∗ dataView g (DataPh.moved, J, i0) -∗ ghostVar g.γa (1 : Qp).half d -∗
