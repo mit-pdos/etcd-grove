@@ -48,7 +48,7 @@ section pure
 variable [GooseExts]
 
 private theorem w64_lt_128p10 (x : w64) : uint.nat x < 128 ^ 10 :=
-  lt_of_lt_of_le x.isLt (by norm_num)
+  Nat.lt_of_lt_of_le x.isLt (by decide)
 
 /-- The server's WAL metadata is shorter than `2 ^ 41` (`Create`'s premise): two tags and two 64-bit varints. -/
 theorem walMetaEnc_length_lt (id cid : w64) : (walMetaEnc id cid).length < 2 ^ 41 := by
@@ -71,7 +71,7 @@ WAL directory `r/wal` of an area whose directory fits (`WalA.fits`) is shorter t
 fit. -/
 theorem createSrv_paths {r dir : GoString} (hin : WalFs.InArea r dir go!"wal") (hf : Fs.DirFits dir) :
     dir.length < 2 ^ 59 ∧ Fs.PathFits (dir ++ go!".tmp") ∧ Fs.PathFits dir ∧
-      Fs.PathFits (Fs.child (dir ++ go!".tmp") (walFileName 0 0)) ∧
+      Fs.PathFits (Fs.child (dir ++ go!".tmp") (WalFs.walFileName 0 0)) ∧
       Fs.PathFits (Fs.child (dir ++ go!".tmp") go!".touch") := by
   have e1 : dir = Fs.child r go!"wal" := by rw [hin.2]; simp [Fs.child]; rfl
   have e2 : dir ++ go!".tmp" = Fs.child r (go!"wal" ++ go!".tmp") := by rw [e1]; simp [Fs.child]
@@ -87,7 +87,7 @@ theorem createSrv_paths {r dir : GoString} (hin : WalFs.InArea r dir go!"wal") (
     rw [e2]
     exact Fs.pathFits_child hw (by omega) (by omega)
   have hlt : (dir ++ go!".tmp").length = dir.length + 4 := by simp only [List.length_append]; rfl
-  have hfn : (walFileName 0 0).length = 37 := walFileName_length 0 0
+  have hfn : (WalFs.walFileName 0 0).length = 37 := WalFs.walFileName_length 0 0
   have hto : (go!".touch").length = 6 := by rfl
   refine ⟨by omega, htmp, ⟨by omega, hf.2⟩, ?_, ?_⟩
   · exact Fs.pathFits_child htmp.2 (by omega) (by omega)
@@ -105,7 +105,7 @@ variable [os_sem : os.Assumptions] [ioutil_sem : go_etcd_io.etcd.pkg.v3.ioutil.A
 
 /-- **Sharing a handle at names allocated beforehand** (`WalFs.walOpenWS_alloc` with the token `γt` and the lock state
 `γl` given): what lets a client name the open WAL before the handle exists (`Create`'s end update). -/
-theorem walOpenWS_alloc_at (Sio : Fs.IoSet) (P : WalPbIn GF) (Mr : WalMarshal) (w : Loc) (dir : GoString)
+theorem walOpenWS_alloc_at (Sio : Fs.IoSet) (P : WalFs.WalPbIn GF) (Mr : WalEnc.WalMarshal) (w : Loc) (dir : GoString)
     (E : CoPset) (i : Nat) (γt γl : GName) :
     ghostVar (GF := GF) γt 1 true ∗ ghostVar (GF := GF) γl 1 (none : Option Qp) ∗
         WalFs.walHdl (W := W) Sio P Mr w dir i ⊢
@@ -165,7 +165,7 @@ theorem wal.Create.specSrv_holds
   obtain ⟨hdir, hin, hca, -⟩ := hp
   subst hdir
   obtain ⟨hlen, htmp, hdirf, hfile, htouch⟩ := createSrv_paths hin a.fits
-  have hnm : Fs.NameOk go!"wal" := by unfold Fs.NameOk; decide
+  have hnm : NameOk go!"wal" := by unfold NameOk; decide
   ihave %hmpl := ownSlice_len $$ Hmp
   have hmp : mp ≠ slice.nil := by
     intro h; subst h
@@ -175,13 +175,14 @@ theorem wal.Create.specSrv_holds
   imod ghostVar_alloc (GF := GF) true with ⟨%γt, Ht⟩
   imod ghostVar_alloc (GF := GF) (none : Option Qp) with ⟨%γl, Hl⟩
   imod mono_list_own_alloc (GF := GF) (walDurFresh (walMetaEnc id cid)).H with ⟨%γh, Ha, -⟩
+  iapply wp_fupd
   wp_apply (hCreate true lg a.R a.jr a.r a.dir go!"wal" mp (walMetaEnc id cid) 1
       (walCreateX a.dir (walMetaEnc id cid) wal.ExistFalseOk Q1) Q1
       (fun i w => Q2 (walCreateSrvH a w γt γl i (walMetaEnc id cid) γh)) wal.ExistFalseOk
       hin hnm hlen hca hmp (walMetaEnc_length_lt id cid) (walMetaEnc_ne_nil id cid) walSrvMr_createOk
       ⟨hF.on, htmp, hdirf⟩ hfile htouch) $$ [Hpath Hfree Hperm Htok HX HE Ha]
     as %w %err ⟨Hpath, Hres, Hout⟩
-  · iframe Hpkg Hzap Hmp Hao Hdur Hpath Hfree Hperm Htok HX
+  · iframe Hzap Hmp Hao Hdur Hpath Hfree Hperm Htok HX
     isplitr [HE Ha]
     · iintro !> HU
       iapply walCreateX_U
@@ -199,15 +200,19 @@ theorem wal.Create.specSrv_holds
     imod Hacc with Hacc
     isimp only [texist_nil] at Hacc
     icases Hacc with ⟨Hd, Hcl⟩
+    irevert Hd
+    dsimp only [Std.Tele.app]
+    iintro Hd
     imodintro
     isplitr
-    · iemp_intro
+    · iempintro
     isplit
     · iintro -
       icases Hcl with ⟨Hab, -⟩
       imod Hab $$ Hd with Hau
       imodintro
-      iframe Hau Ha Hlen Hsyn
+      iframe Ha Hlen Hsyn
+      iexact Hau
     · iintro -
       icases Hcl with ⟨-, Hco⟩
       isimp only [tforall_nil, Std.Tele.app, ULift.down] at Hco
@@ -235,6 +240,7 @@ theorem wal.Create.specSrv_holds
     iright
     iframe Hwf
     ipureintro; exact a.satM
+  imodintro
   iapply HΦ
   isplitr
   · ipureintro; exact he
