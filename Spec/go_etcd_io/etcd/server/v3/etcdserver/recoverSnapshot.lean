@@ -108,7 +108,7 @@ def recSnapNew (γ' : ApplyNames) (γB : BNames) (Pn : BParams) (W Pk : BNames �
 /-- (B4-R R4 task 4, 2026-12-05, ledger "`recoverSnapshot.specAtM`") **The recovery's resources, in any mode**:
 `recSnapPre`'s, with `RecoverSnapshotBackend`'s bundle in the mode family `bm` (`rsbRecPreM`: the backend path's claim
 at code's fraction `c2` with the rows' share `s2`, the caller's update at the rename's commit, the open's file input at
-the renamed inode's mode). (M′, #92 H7-restcrash 2026-12-09, ledger "M′") With `rsbRecPreM`: the snapshot file's token
+the renamed inode's mode). (M′, #92 H7-restcrash 2026-12-09, ledger "M′") At `rsbRecPreMQ`: the snapshot file's token
 at code's fraction `c1` with what the caller lends of the file (`c1 s1 F`). -/
 def recSnapPreM (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Loc) (md : SnapshotMetadataM)
     (γo : BNames) (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
@@ -117,7 +117,7 @@ def recSnapPreM (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : L
     (c1 : Qp) (s1 : Option Qp) (F : Fs.Ino → IProp GF)
     (c2 : Qp) (s2 : Option Qp) (bm : Fs.Ino → BModeF HasLC.hasLC GF) (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
     (Qr : Fs.Ino → IProp GF) (Ir : BNames → IProp GF := fun _ => iprop(True)) : IProp GF :=
-  iprop(rsbRecPreM cfg bo hk md γo P0 W0 Pk0 X Y t Pn D W
+  iprop(rsbRecPreMQ cfg bo hk md γo P0 W0 Pk0 X Y t Pn D W
       (fun γB => batchLockInv (γA.withPh (futPhys π0 γB)) (metaTMR cl (futPhys π0 γB) γB Pn (Ir γB)))
       (snapOpenK cl γA π0 Pn Ir) γd R' c1 s1 F c2 s2 bm Qc Qo Qr ∗
     ghostVar π0.mt (1 : Qp).half π0.m0.1 ∗ dghostVar π0.wr (DFrac.own 1) false ∗

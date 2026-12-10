@@ -924,6 +924,7 @@ theorem recSnapPre_M (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo h
   unfold recSnapPre recSnapPreM
   iintro ⟨Hp, Hmt, Hwr, #Hsp, HKr⟩
   iframe Hmt Hwr Hsp HKr
+  iapply rsbRecPreM_Q
   iapply rsbRecPre_M $$ Hp
 
 /-- (B4-R R4 task 4) **Back from the mode form at the plain modes**: the backend path's claim whole (`bPath_bPathQ`),
@@ -937,7 +938,7 @@ theorem recSnapPreM_plain (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
         1 none (fun i => onFs (bbolt.fileHoldsMDurS i D)) 1 none (fun _ => .plain)
         Qc Qo Qr Ir ⊢
       recSnapPre cfg bo hk md γo P0 W0 Pk0 X Y t cl γA π0 Pn D W γd R' CP rt Kr Ir := by
-  unfold recSnapPre recSnapPreM rsbRecPre rsbRecPreM
+  unfold recSnapPre recSnapPreM rsbRecPre rsbRecPreMQ
   iintro ⟨⟨#HB, HSC, Hopen, HX, Hreq, Hheld, Hopre, %J, Hpath, -, -⟩, Hmt, Hwr, #Hsp, HKr⟩
   ihave Hheld := (snapHeldQ_one _ _ _).1 $$ Hheld
   iframe HB HSC Hopen HX Hreq Hheld Hmt Hwr Hsp HKr

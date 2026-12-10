@@ -75,6 +75,7 @@ theorem storage.RecoverSnapshotBackend.spec_plain
   · iintro %hlt HRT HRh
     icases Hw $$ %hlt HRT HRh with ⟨Hp, HKr⟩
     iframe HKr
+    iapply rsbRecPreM_Q
     iapply rsbRecPre_M $$ Hp
   inext
   iintro %be %err ⟨Hmdp, Hsm, Hr⟩

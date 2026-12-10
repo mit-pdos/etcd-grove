@@ -1452,7 +1452,7 @@ theorem dataRecLaw (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : Da
           (fun _ => dataMd g cl IC1 Out1 gic1 gout1 γo1) (dataQuJ c cl g γt d J γo1 j) (dataQcJ cfg c cl g γt d J γo1 j)
           (dataQrJ c cl g γt d J j Ds) P W Pk) := by
   iintro ⟨#Hmv, #Hreg⟩ !> %γB %P0 %W0 %Pk0 %P %W %Pk Hkp #Htag Ho
-  simp only [dataMd, BModeF.at, BMode.tagOf, openOutM, bkRecParts, recClosedM]
+  simp only [dataMd, BModeF.at, BMode.tagOf, openOutM, bkRecParts, bkRecPartsQ, recClosedM]
   icases Ho with ⟨#Hci, ⟨%oc, Hq⟩, -⟩
   iunfold dataQc0 at Hq
   icases Hq with ⟨HW, Hn⟩

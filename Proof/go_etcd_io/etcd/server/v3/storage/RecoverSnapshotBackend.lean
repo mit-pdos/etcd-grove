@@ -163,7 +163,7 @@ theorem storage.RecoverSnapshotBackend.wp_proof
     try wp_auto
     ispecialize Hwand $$ %hlt HRTo HRh
     icases Hwand with ⟨Hpre, HKr⟩
-    iunfold rsbRecPreM at Hpre
+    iunfold rsbRecPreMQ at Hpre
     icases Hpre with ⟨#HB, HSC, Hopen, HX, Hreq, Hheld, Hopre, %J, Hpath, Hst, Hkn⟩
     wp_apply hClose γo P0 W0 Pk0 bo X Y t $$ [HSC Hopen HX Hreq] as %cerr ⟨HY, Hstop⟩
     · iframe HSC Hopen HX Hreq; iframe #

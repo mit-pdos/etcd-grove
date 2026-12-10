@@ -197,10 +197,10 @@ def openFrameM (md : BModeF HasLC.hasLC GF) (Qc : IProp GF) : IProp GF :=
 index `j` over the data `Dj`, the old backend `γo` opened at the tag `t`: the backend path's claim at code's
 fraction `c2` in a directory `J`, the update at the rename's commit (after `Close`'s witness), and the continuation
 giving the new open's file input in the mode `bm is` of the renamed inode, for the new backend's `P W Pk`. (M′, #92
-H7-restcrash 2026-12-09, ledger "M′") The update adds the caller's share `s1` of the snapshot file's name claim and
-receives what the caller lent of the file, `F` (`OpenSnapshotBackend.spec`'s); the plain point is `none` and the
-settled durable file. -/
-def bkRecParts (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (j : w64) (Dj : Data) (γo : BNames)
+H7-restcrash 2026-12-09, ledger "M′") `bkRecPartsQ`: the update adds the caller's share `s1` of the snapshot file's
+name claim and receives what the caller lent of the file, `F` (`OpenSnapshotBackend.spec`'s); `bkRecParts` (its text
+unchanged) is it at `none` and the settled durable file. -/
+def bkRecPartsQ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (j : w64) (Dj : Data) (γo : BNames)
     (t : Option Fs.Ino) (s1 : Option Qp) (F : Fs.Ino → IProp GF) (c2 : Qp) (s2 : Option Qp) (bm : Fs.Ino → BModeF HasLC.hasLC GF)
     (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (Qr : Fs.Ino → IProp GF) (P : BParams) (W Pk : BNames → IProp GF) : IProp GF :=
   iprop(∃ J : Fs.Ino, bPathQ γo.db (config.backendPathOf cfg.DataDir') c2 J ∗
@@ -210,6 +210,13 @@ def bkRecParts (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (j : w64) (
     (∀ is : Fs.Ino, fileAtID (config.backendPathOf cfg.DataDir') c2 is J Qr -∗
       renamedDur (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) (config.backendPathOf cfg.DataDir') -∗
       newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' Dj Qc Qo P W Pk (bm is)))
+
+/-- **The mode-specific part of `RecoverSnapshotBackend`'s bundle, the snapshot file taken whole** (M′: `bkRecPartsQ`
+at no caller share and the settled durable file, the take's). -/
+abbrev bkRecParts (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (j : w64) (Dj : Data) (γo : BNames)
+    (t : Option Fs.Ino) (c2 : Qp) (s2 : Option Qp) (bm : Fs.Ino → BModeF HasLC.hasLC GF)
+    (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (Qr : Fs.Ino → IProp GF) (P : BParams) (W Pk : BNames → IProp GF) : IProp GF :=
+  bkRecPartsQ cfg j Dj γo t none (fun i => onFs (bbolt.fileHoldsMDurS i Dj)) c2 s2 bm Qc Qo Qr P W Pk
 
 /-- (B4-R R4, 2026-12-06, ledger "`bootstrapBackend.specRestartAtM`") **`bootstrapBackend`'s restart arm with the
 backend's opens in any mode**: `specRestartAt`'s with
@@ -237,7 +244,7 @@ backend's opens in any mode**: `specRestartAt`'s with
 `s2 = none`, `Fw := fun _ => Fw`, `FwT := walFilesTorn`). Proved: `bootstrapBackend.wp_proofRestartAtM`, linked
 through `wp_proofRestartAt` (R6). (M′, #92 H7-restcrash 2026-12-09, ledger "M′") The snapshot file's tokens at code's
 fraction (`OpenSnapshotBackend.spec`'s `snapHeldQ … c1 F`): the recovery's at the binders `c1 s1 F` (`fracRest c1
-s1`; its law's `bkRecParts … s1 F …`, the error post's token), the revival's chosen by its take (`∃ c1R s1R FR`, with
+s1`; its law's `bkRecPartsQ … s1 F …`, the error post's token), the revival's chosen by its take (`∃ c1R s1R FR`, with
 its bundle); the plain instance at `1 none` and the settled durable file (`snapHeldQ_one`). -/
 abbrev bootstrapBackend.specRestartAtM (nt : Bool)
     (Fw : IProp GF → WalA GF → w64 → w64 → StorContents → WalHist → IProp GF)
@@ -284,7 +291,7 @@ abbrev bootstrapBackend.specRestartAtM (nt : Bool)
       □ (∀ (γo : BNames) (P0 : BParams) (W0 Pk0 : BNames → IProp GF) (P : BParams) (W Pk : BNames → IProp GF),
           ⌜uint.Z m0.1 < uint.Z σ.base.index'⌝ -∗ Kp -∗ tagIno γo.db (md0.at i0).tagOf -∗
           openOutM (config.backendPathOf cfg.DataDir') γo P0 W0 Pk0 cfg.UnsafeNoFsync' (fun _ => Qs) i0 md0 -∗
-          bkRecParts cfg σ.base.index' Ds γo (md0.at i0).tagOf s1 F c2 s2 (bmJ σ.base.index' Ds) (QuJ σ.base.index')
+          bkRecPartsQ cfg σ.base.index' Ds γo (md0.at i0).tagOf s1 F c2 s2 (bmJ σ.base.index' Ds) (QuJ σ.base.index')
             (QcJ σ.base.index') (QrJ σ.base.index' Ds) P W Pk) ∗
       (⌜m0.1 = W64 0⌝ ∨ □ srvCIPair cl m0.1 m0.2) ∗
       -- (R14, G-R13a) the files at the first open's frame, and at the stopped one
@@ -303,7 +310,7 @@ abbrev bootstrapBackend.specRestartAtM (nt : Bool)
           (∀ (γo : BNames) (P0 : BParams) (W0 Pk0 : BNames → IProp GF) (P : BParams) (W Pk : BNames → IProp GF),
             Kp -∗ tagIno γo.db (md0.at i0).tagOf -∗
               openOutM (config.backendPathOf cfg.DataDir') γo P0 W0 Pk0 cfg.UnsafeNoFsync' (fun _ => Qs) i0 md0 -∗
-            bkRecParts cfg j Dj γo (md0.at i0).tagOf s1R FR c2 s2 (bmJ j Dj) (QuJ j) (QcJ j) (QrJ j Dj) P W Pk)) ∗
+            bkRecPartsQ cfg j Dj γo (md0.at i0).tagOf s1R FR c2 s2 (bmJ j Dj) (QuJ j) (QcJ j) (QrJ j Dj) P W Pk)) ∗
       Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
     (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #true))
   {{ (bkl : Loc) (err : GoInterface), RET (PairV #bkl #err);
@@ -343,11 +350,10 @@ fraction, no rows' share, the plain mode, update and continuation (`rsbRecPre_M`
 theorem bkRecParts_plain (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (j : w64) (Dj : Data)
     (γo : BNames) (P : BParams) (W Pk : BNames → IProp GF) :
     bPath (GF := GF) γo.db (config.backendPathOf cfg.DataDir') ⊢
-      bkRecParts cfg j Dj γo none none (fun i => onFs (bbolt.fileHoldsMDurS i Dj)) 1 none (fun _ => .plain)
-        (fun _ => iprop(True)) (fun _ => iprop(True))
+      bkRecParts cfg j Dj γo none 1 none (fun _ => .plain) (fun _ => iprop(True)) (fun _ => iprop(True))
         (fun i => onFs (bbolt.fileHoldsMDurS i Dj)) P W Pk := by
   iintro Hpath
-  unfold bkRecParts
+  unfold bkRecParts bkRecPartsQ
   icases (bPath_bPathQ _ _).1 $$ Hpath with ⟨%J, Hpath⟩
   iexists J
   iframe Hpath
@@ -360,6 +366,40 @@ theorem bkRecParts_plain (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (
     iapply fileAtI_durS_fileAt
     iapply fileAtID_fileAtI $$ Hf
 
+
+/-- (M′) **A take that gives the snapshot file whole is `specRestartAtM`'s**, at the whole token (`snapHeldQ_one`),
+no caller share and the settled durable file (`bkRecParts`). -/
+theorem bkTakeQ_of_whole (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (cl : Cluster) (lo b : w64)
+    (Tk : w64 → IProp GF) (Rk Kp Qs : IProp GF) (md0 : BModeF HasLC.hasLC GF) (i0 : Fs.Ino) (c2 : Qp) (s2 : Option Qp)
+    (bmJ : w64 → Data → Fs.Ino → BModeF HasLC.hasLC GF) (QuJ QcJ : w64 → Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
+    (QrJ : w64 → Data → Fs.Ino → IProp GF) :
+    (∀ j : w64, ⌜uint.Z lo < uint.Z j ∧ uint.Z b < uint.Z j⌝ -∗ Tk j -∗ Rk -∗ £ 1 -∗
+        |NC={⊤}=> ∃ (Dj : backend.Data) (Rj : IProp GF),
+          storage.snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Dj Rj ∗
+          ⌜metaIs Dj (j, metaTermOf Dj)⌝ ∗ (⌜j = W64 0⌝ ∨ □ srvCIPair cl j (metaTermOf Dj)) ∗
+          (∀ (γo : BNames) (P0 : BParams) (W0 Pk0 : BNames → IProp GF) (P : BParams) (W Pk : BNames → IProp GF),
+            Kp -∗ tagIno γo.db (md0.at i0).tagOf -∗
+              openOutM (config.backendPathOf cfg.DataDir') γo P0 W0 Pk0 cfg.UnsafeNoFsync' (fun _ => Qs) i0 md0 -∗
+            bkRecParts cfg j Dj γo (md0.at i0).tagOf c2 s2 (bmJ j Dj) (QuJ j) (QcJ j) (QrJ j Dj) P W Pk)) ⊢
+    (∀ j : w64, ⌜uint.Z lo < uint.Z j ∧ uint.Z b < uint.Z j⌝ -∗ Tk j -∗ Rk -∗ £ 1 -∗
+        |NC={⊤}=> ∃ (Dj : backend.Data) (Rj : IProp GF) (c1R : Qp) (s1R : Option Qp) (FR : Fs.Ino → IProp GF),
+          ⌜fracRest c1R s1R⌝ ∗ snapHeldQ (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) c1R FR Rj ∗
+          ⌜metaIs Dj (j, metaTermOf Dj)⌝ ∗ (⌜j = W64 0⌝ ∨ □ srvCIPair cl j (metaTermOf Dj)) ∗
+          (∀ (γo : BNames) (P0 : BParams) (W0 Pk0 : BNames → IProp GF) (P : BParams) (W Pk : BNames → IProp GF),
+            Kp -∗ tagIno γo.db (md0.at i0).tagOf -∗
+              openOutM (config.backendPathOf cfg.DataDir') γo P0 W0 Pk0 cfg.UnsafeNoFsync' (fun _ => Qs) i0 md0 -∗
+            bkRecPartsQ cfg j Dj γo (md0.at i0).tagOf s1R FR c2 s2 (bmJ j Dj) (QuJ j) (QcJ j) (QrJ j Dj) P W Pk)) := by
+  iintro Htw %j %hj Htk HRk Hlc Hnc
+  ihave Htk := Htw $$ %j %hj Htk HRk Hlc Hnc
+  imod Htk with ⟨Hnc, %Dj, %Rj, Hheld, Hrest⟩
+  ihave Hheld := (snapHeldQ_one _ _ _).2 $$ Hheld
+  imodintro
+  iframe Hnc
+  iexists Dj, Rj, 1, none, (fun i => onFs (bbolt.fileHoldsMDurS i Dj))
+  isplitr
+  · ipureintro; rfl
+  iframe Hheld
+  iexact Hrest
 
 /-- `bootBackendRowsRX` is monotone in its path row. -/
 theorem bootBackendRowsRX_mono (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bk : bootstrappedBackend)

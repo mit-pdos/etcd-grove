@@ -921,8 +921,9 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
   ihave HFw : bootFwL Wt Sl o0 a id cid σ Hs (openFrameM (BModeF.crash KB0 IC0 Out0 gic0 gout0 γt0 hlc0 hKB0) Qc0) a id cid σ Hs $$ [Hw Hfh]
   · iunfold bootFwL; iframe Hw Hfh HSl; try (ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl⟩)
   wp_apply (hBack x cfg N γ.cl a id cid σ Hs qp D (i, metaTermOf D) D (σ.base.index', W64 0) iprop(True) Rk Lk Ir
-      Fx (BModeF.crash KB0 IC0 Out0 gic0 gout0 γt0 hlc0 hKB0) i0 Qu0 Qc0 Qs Kp c2 s2 bmJ QuJ QcJ QrJ
-      Hlen Hcok Hwb Hdb (fun h => ⟨imageRestAt_ne_empty HI, Hwd, Hsot h⟩) hfr hExFx)
+      Fx (BModeF.crash KB0 IC0 Out0 gic0 gout0 γt0 hlc0 hKB0) i0 Qu0 Qc0 Qs Kp
+      1 none (fun i => onFs (bbolt.fileHoldsMDurS i D)) c2 s2 bmJ QuJ QcJ QrJ
+      Hlen Hcok Hwb Hdb (fun h => ⟨imageRestAt_ne_empty HI, Hwd, Hsot h⟩) rfl hfr hExFx)
       $$ [Hfg Hvoff HFx HnewF HKp HFw Harea HRk Htake HLB HIr] as %bkl %berr Hb
   · iframe Hfg Hvoff HFx HnewF HKp HFw Harea HLB HIr; iframe #
     isplitr
@@ -945,8 +946,8 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
     isplitr
     · imodintro; iintro %h; iexfalso; ipureintro; simp only at h; word
     first
-      | (isplitr; (· iintro !>; iexact Hph); isplitl [HRk]; (· iexact HRk); iexact Htake)
-      | (isplitl [HRk]; (· iexact HRk); iexact Htake)
+      | (isplitr; (· iintro !>; iexact Hph); isplitl [HRk]; (· iexact HRk); iapply bkTakeQ_of_whole $$ Htake)
+      | (isplitl [HRk]; (· iexact HRk); iapply bkTakeQ_of_whole $$ Htake)
   icases Hb with (%Hne | Hb | Hto)
   rotate_right
   · -- the files torn: the torn tail on the lent files (`hTT`)
@@ -1542,8 +1543,8 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
   ihave HFw : bootFwL Wt Sl o0 a id cid σ Hs (openFrameM md0 Qc0) a id cid σ Hs $$ [Hw Hfh]
   · iunfold bootFwL; iframe Hw Hfh HSl; try (ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl⟩)
   wp_apply (hBack x cfg N γ.cl a id cid σ Hs qp D (i, metaTermOf D) Ds (σ.base.index', metaTermOf Ds) R' Rk Lk Ir
-      Fx md0 i0 Qu0 Qc0 Qs Kp c2 s2 bmJ QuJ QcJ QrJ
-      Hlen Hcok Hwb Hdb (fun _ => ⟨HDne, Hwd, Hso⟩) hfr hExFx)
+      Fx md0 i0 Qu0 Qc0 Qs Kp 1 none (fun i => onFs (bbolt.fileHoldsMDurS i Ds)) c2 s2 bmJ QuJ QcJ QrJ
+      Hlen Hcok Hwb Hdb (fun _ => ⟨HDne, Hwd, Hso⟩) rfl hfr hExFx)
       $$ [Hfg Hvoff HFx HnewF HKp HFw Harea Hsh HRk Htake HLB HIr] as %bkl %berr Hb
   · iframe Hfg Hvoff HFx HnewF HKp HFw Harea HLB HIr; iframe #
     isplitr
@@ -1561,15 +1562,15 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
     isplitr
     · iintro !> H; iunfold bootFwL at H; iunfold bootFwL; iexact H
     isplitl [Hsh]
-    · iintro %_; iexact Hsh
+    · iintro %_; iapply (snapHeldQ_one _ _ _).2; iexact Hsh
     isplitr
     · imodintro; iintro %_
       icases Hpair with (%H0 | #Hp)
       · ileft; ipureintro; exact H0
       · iright; iexact Hp
     first
-      | (isplitr; (· iintro !>; iexact Hph); isplitl [HRk]; (· iexact HRk); iexact Htake)
-      | (isplitl [HRk]; (· iexact HRk); iexact Htake)
+      | (isplitr; (· iintro !>; iexact Hph); isplitl [HRk]; (· iexact HRk); iapply bkTakeQ_of_whole $$ Htake)
+      | (isplitl [HRk]; (· iexact HRk); iapply bkTakeQ_of_whole $$ Htake)
   icases Hb with (%Hne | Hb | Hto)
   rotate_right
   · -- the files torn: the torn tail on the lent files (`hTT`)
