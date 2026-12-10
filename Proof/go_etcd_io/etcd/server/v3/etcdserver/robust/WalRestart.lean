@@ -1603,10 +1603,10 @@ theorem walStoreR_lentRe (a : WalA GF) (X : WalAbs → IProp GF) [hX : ∀ w, Ti
     iright; ileft
     iexists h
     isplitl [Hq2s]
-    · unfold walHdlCur; ileft; iframe HS Hq2s
+    · ileft; iframe HS Hq2s
     isplitr
     · ipureintro; exact ha
-    iapply walRepK_pin γk γhw2 h o'.w _ $$ [Hk' Hr]
+    iright; iexists (o'.iw, o'.Hs, o'.dr, o'.ic)
     iframe Hk' Hr
   imodintro
   unfold walRWQ2
