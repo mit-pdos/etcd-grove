@@ -77,7 +77,7 @@ theorem snapDBName_ne_db (i : w64) : snap.snapDBName i ≠ go!"db" := by
   simp at this
 
 private theorem valAfter_log_skip (h : NamesH) (j : Ino) (K : Nat → Prop) (b : GoString) (x : Nat)
-    (e : LogEntry) (c : Ents) (hx : ¬ K x) : (h.log x e c).valAfter j K b = h.valAfter j K b := by
+    (e : Fs.LogEntry) (c : Ents) (hx : ¬ K x) : (h.log x e c).valAfter j K b = h.valAfter j K b := by
   classical
   unfold NamesH.valAfter NamesH.log
   simp only [List.filter_append, List.filter_cons, List.filter_nil]
@@ -85,7 +85,7 @@ private theorem valAfter_log_skip (h : NamesH) (j : Ino) (K : Nat → Prop) (b :
   simp
 
 private theorem valAfter_log_take (h : NamesH) (j : Ino) (K : Nat → Prop) (b : GoString) (x : Nat)
-    (e : LogEntry) (c : Ents) (hK : K x) (hw : e.op.Writes j b) :
+    (e : Fs.LogEntry) (c : Ents) (hK : K x) (hw : e.op.Writes j b) :
     (h.log x e c).valAfter j K b = c !! b := by
   classical
   unfold NamesH.valAfter NamesH.log
@@ -100,7 +100,7 @@ moved inode `is`). A crash keeping both claims' entries below `n` (`RegionCrashe
 either drops `x` (the source still `is`, the target still `i0`) or keeps it (the source gone, the target `is`): the
 rename is kept or lost whole. From `RegionCrashed`'s definition only. -/
 theorem crashLeaves_ren_pair {hs hd : NamesH} {js jd : Ino} {bs bd : GoString} {is i0 : Ino} {n x : Nat}
-    {e : LogEntry} {cs cd : Ents} {m' : Tree}
+    {e : Fs.LogEntry} {cs cd : Ents} {m' : Tree}
     (hs1 : CrashLeaves hs js bs (durNamed is) n) (hd1 : CrashLeaves hd jd bd (durNamed i0) n)
     (hws : e.op.Writes js bs) (hwd : e.op.Writes jd bd)
     (hcs : cs !! bs = none) (hcd : cd !! bd = some (.file is))
