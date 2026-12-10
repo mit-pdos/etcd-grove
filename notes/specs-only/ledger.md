@@ -31115,6 +31115,23 @@ pass at fork `ffcd2bf`).
   defs-tier lemma `bootFirstG.haveTorn_hard` (`robust/BootFirstHard.lean`): `bootFirstG.haveTorn.law` at the files
   with the witness. Polarity: `false` unchanged, `hard = true` a proved added case (claims more).
 - **Decision:** approved, coordinator-E #84 7589517042 (text: `/shared/tmp/ps2/f12/d1b/openwal-text.txt`).
+### 2026-12-10 #84 F12 (D1) follow-up (zeldovich-proving-2, branch `robust-f12-d1e/2026-12-10`): the torn arm at (D)
+- **Spec:** `walFilesSnapTH` (`Proof/.../etcdserver/OpenWalDefs.lean`, `openWALFromSnapshot.spec`'s pre at `hard`);
+  `wal.ValidSnapshotEntries.tornLaw` (`Spec/.../etcdserver/ValidSnapshotEntriesTorn.lean`, the server Link's pending
+  `h_tornLaw`); new def `walFilesRTI` (OpenWalDefs.lean).
+- **Defect:** at (D)'s torn arm (`walFilesTorn`, a crash-recorded `Type`-0 record) `bootFirstG.haveTorn.law` (post
+  `False`) is true of Go but not derivable: `openWALFromSnapshot.spec` at `hard` needs `walDecStopI` (refuted by
+  `walTornI`), at `false` its success post keeps the `walTornI` disjunct; and `tornLaw`'s base arm returns `walFilesRT`
+  with the incarnation hidden, so the caller's `walTornI a.dir i` no longer names the returned files.
+- **Evidence:** `/shared/tmp/ps2/f12/d1e/law-text.md`; WT-1 (`nonissues/etcd-wal-torn-type-byte-unbootable.md`); Go:
+  `ReadAll` fails at a `Type`-0 record (S/wal.go:756, "unexpected block type"), not `io.ErrUnexpectedEOF` -> `Fatal`.
+- **Change:** T1: `walFilesSnapTH`'s `hard` clause accepts `walTornI` (`walDecStopI a.dir i ∨ walTornI a.dir i`): a
+  weaker pre of `openWALFromSnapshot.spec` at `hard`, post unchanged (proof: `ReadAll`/`Repair` at `hard = false` with
+  `Pt := False`, R1). T2: `tornLaw` gains `(i : Nat)` and reads `walFilesRTI a i …` in its pre, error arm and base arm
+  (torn arm unchanged): a stronger pending law. `walFilesRT`'s text is kept as it is (it reaches 3 axioms:
+  `bootstrap.wp_proofRestart`, `bootstrap.wp_proof_dist`, `Serve_dist.wp_proof`); `walFilesRTI` is added beside it
+  with `walFilesRT a id cid σ Hs ⊣⊢ ∃ i, walFilesRTI a i id cid σ Hs`. Rows: none.
+- **Decision:** approved, coordinator-E #84 7592991592 (with `walFilesRT` kept).
 ## 2026-12-10 — hServe narrowed to theorem A's use: `Serve_dist.specCanonOffNone`, auth off, `lm = .none`, `wl = none`, `grpcRepliesFit` premised (branch `robust-hserve/2026-12-10`; coordinator-E #92 7587361108)
 
 - **Spec:** theorem A's hypothesis `hServe` (`crash/robust/ThmA.lean`'s `member_crash_boot_R`/`etcdBootCOff_R`, and
