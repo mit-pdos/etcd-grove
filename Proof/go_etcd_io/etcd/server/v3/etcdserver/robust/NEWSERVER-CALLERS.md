@@ -52,7 +52,7 @@ two glues), `CompPKLinked`/`CompThmALinked` (`specCaseComp (compK …)` at `.cra
 ## Checklist
 
 One box per file. **Class**: *S0* (waits for S0's shapes), *LPG* (waits for lease-promise-ghost), *E* (needs a
-ruling on #84 first, questions Q1-Q3 below), *M5-crux* (moves with theorem A's custody, proving-2's), *free* (no
+ruling on #84, now given: "Rulings" below), *M5-crux* (moves with theorem A's custody, proving-2's), *free* (no
 gate but the two branches). Every row but four (`NewServerArm`, `NewServerOneLinked`, etcdstart `Link`, `AdequacyMember`, which only follow the others) is LPG or S0 today.
 
 ### Server's own
@@ -147,34 +147,41 @@ gate but the two branches). Every row but four (`NewServerArm`, `NewServerOneLin
 - **`specCaseComp`: not a corollary as it stands.** `NewServer.spec := ∀ K ds, specCaseComp K ds` would be false
   (`CompCustody` is a structure of arbitrary rows). Q1.
 
-## Questions for E (#84)
+## Rulings (coordinator-E #84 7587430168; ledger "#92 nsspec")
 
-- **Q1 (the canonical text).** How `NewServer.spec` quantifies over the component custody. Proposal: a constructor
-  `SrvCustody.comp` carrying `compK`'s parameters (`DataN`, `CompRN`, `rows`, `Bt`, `BtF`, `SW`, `SW'`), with
-  `srvMemberDir`/`bootContract`/`srvDirRun`/`srvDirErr`/`keeps` at `.comp` being `compK`'s rows. Then
-  `NewServer.spec := ∀ κ ds, specCase κ ds` keeps its text, `specCaseComp (compK …) ds` is `specCase (.comp …) ds`
-  (`Iff.rfl`), `specCaseComp` and `ofSrv` go, and `.gen` goes once theorem A is off it. Exact text after S0 lands.
-- **Q2 (core lemmas).** May `specGAtA`/`specRAt` stay as the proof's internal lemmas (unexported, named as lemmas
-  of `NewServerOneProof`'s cone, not `.spec` forms, out of `Results` and the Link list), or must their proofs be
-  restated as the proofs of `specCase`'s two solo cases?
-- **Q3 (first-start callers: etcdstart, auth).** (a) Strengthen the canonical `.fresh` post (at `.fresh`:
-  `srvBuiltG ∗ srvBuildGap` at `at₀ = 0` and `lease.srvInv`, which imply today's rows), so `specG`/`specGAt`/`specGAtA`
-  are corollaries and no etcdstart spec changes; this adds to the component case's `.fresh` proof (M5 crux, `hSCF`).
-  Or (b) keep the post and move etcdstart's `memberBuilt`/`memberBuiltL` to `isServerBuiltC` (as dist's
-  `memberBuiltLK`), restating 8 etcdstart/restart/restartN Spec posts and their `Start` consumers.
+- **Q1: the `.comp` constructor.** `SrvCustody.comp` carrying `compK`'s parameters (`DataN`, `CompRN`, `rows`, `Bt`,
+  `BtF`, `SW`, `SW'`), with `srvMemberDir`/`bootContract`/`srvDirRun`/`srvDirErr`/`keeps` at `.comp` being `compK`'s rows.
+  `NewServer.spec := ∀ κ ds, specCase κ ds` keeps its text; `specCaseComp (compK …) ds` is `specCase (.comp …) ds`
+  (`Iff.rfl`); `specCaseComp`, `CompCustody.ofSrv` and `specCase_iff_specCaseComp` retire; `.gen` goes once theorem A is
+  off it. The exact text goes to E after S0 lands (S0 changes `srvDirRun`'s and `CompCustody.run`'s arity).
+- **Q2: (i).** `specGAtA`'s and `specRAt`'s proved forms stay as internal lemmas of `NewServerOneProof`'s cone, not
+  `.spec` forms, out of `Results` and the Link list, renamed so they do not read as specs (`…_core`/`wp_*_lemma`).
+- **Q3: (b).** etcdstart's `memberBuilt`/`memberBuiltL` move to `isServerBuiltC` (as dist's `memberBuiltLK`); the 8
+  Spec files' posts claim less. **E's check, done:** no axiom's deep fingerprint reaches `memberBuilt`, `memberBuiltL`
+  or the 8 files' first-start specs (fixed fpwalk over the full trust-base json of 2026-12-10 02:02Z); the only roots whose
+  statement names one are etcdstart `Link`'s 9 linked results (proved intermediate specs); no `TopLevelRobustness`/
+  `TopLevelDefs`/`*Main*`/`Results` text names them. So no top-level statement changes: ledgered, go
+  (`/shared/tmp/etcd-grove-d4/nsspec/q3walk.py`, `q3walk.out`).
+- **The no-ruling items** (delete `specC`; `specR` as a corollary; `specG_dist` gone with MainLogger's callee changed):
+  fine, after the gates.
+- **Gate timing (lease-timing #84 7587417367):** `lease-promise-ghost`'s part that touches these files is cut as
+  "Landing 1, the names" (`KVNames.lt`, `kvCongr`, `memberLtOk`/`kvLtOk`, `lease.minTTLCfg` in the `NewServer` specs and
+  `cfgOk`, Perennial pin `4905c17aa`). It lands after `lease-s4lease`, which waits on Upamanyu. After Landing 1 the
+  `NewServer` text is this track's; lease-timing checks this branch before S5-S9's later `NewServer` edits.
 
 ## Migration order
 
-0. Wait for lease-promise-ghost and S0 to land; merge `lean`.
+0. Wait for lease-promise-ghost's Landing 1 and S0 to land; merge `lean`.
 1. Delete `specC` (free after the gates).
 2. `specR` as a corollary of `specCase .solo (.stopped w)`; `newServerMode.specRestart`'s proof and the Link list
    take `wp_NewServerSoloStopped`; `specR` deleted or kept as the derived corollary.
 3. dist: MainLogger takes `specCase .solo (.fresh _)` into `memberBuiltLK false`; AdequacyMember links
    `wp_NewServerSoloFresh`; `specG_dist` and `NewServer_dist.wp_proof` deleted.
-4. Q2's answer: GAtA/RAt made internal (Results, Link list).
-5. Q3's answer: etcdstart (`newServerMode` ×3, `StartMemberAuth`), auth, auth3; then `specG`/`specGAt`/`specGAtA`
-   deleted or corollaries. Alloc* checked through `newServerMode`.
-6. Q1's answer, after S0: `SrvCustody.comp`, `specCaseComp` retired, RestartGlue/CompPK/CompThmA over `specCase
-   (.comp …)`.
+4. Q2 (i): GAtA/RAt renamed as internal lemmas (`…_core`), out of Results and the Link list.
+5. Q3 (b): etcdstart's `memberBuilt`/`memberBuiltL` to `isServerBuiltC`, the 8 Spec posts and their `Start` consumers;
+   `newServerMode` ×3, `StartMemberAuth`, auth, auth3 onto `specCase .solo (.fresh _)`; `specG`/`specGAt`/`specGAtA`
+   deleted. Alloc* checked through `newServerMode`.
+6. Q1: after S0, the exact `SrvCustody.comp` text to E; then `specCaseComp`/`ofSrv`/`specCase_iff_specCaseComp` retired,
+   RestartGlue/CompPK/CompThmA over `specCase (.comp …)`.
 7. M5 crux (proving-2): theorem A off `.gen`; EtcdBootCOff, ClusterStartCC, MemberCrashBoot, SlotRealize,
    SlotNewServerC/F, BootOnlyRobust; `.gen` and `arm.law` retire.

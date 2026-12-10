@@ -30064,3 +30064,34 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   retired outright (spec deleted); the contracts' pure premise gains the rest model's own image (with `clusterVerLogOk`),
   which `NewServerR` proves (`restart_clusterImageOk`); the restart branch transfers it to the image
   (`image_clusterImageOk`). See the axiom-review note's last section.
+### 2026-12-10 #92 nsspec (etcd-grove-d4): one canonical `NewServer.spec` (M5 exit), the custody, the core lemmas, the first-start posts
+- **Spec:** `NewServer.spec`/`specCase` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/NewServer.lean`), `NewServer.specCaseComp`/
+  `CompCustody` (`robust/RestartComp.lean`), `specG`/`specGAt`/`specGAtA`/`specR`/`specC`/`specG_dist` and `specRAt`
+  (`NewServerRAt.lean`); etcdstart's `memberBuilt` (`etcdstart/Defs.lean:407`) and `memberBuiltL` (`dist/MemberLessor.lean:222`)
+  and the 8 Spec files whose posts name them (etcdstart `newServerMode`, `newServer`, `BuildServer`, `NewMember`; restart and
+  restartN `build`, `newMember`).
+- **Defect:** nine forms of one function (M5 exit criterion, `notes/etcd-robust-plan.md` §4). (1) `∀ K ds, specCaseComp K ds`
+  would be false (`CompCustody` is a structure of arbitrary rows), so `specCaseComp` cannot be the canonical spec's case form as
+  stated. (2) `specGAtA`/`specRAt` are not corollaries of the canonical spec (`specRAt`'s pre, `bootstrapAtR` only, is weaker;
+  `specGAtA`'s post is stronger). (3) The first-start forms' post (`srvBuiltG ∗ srvBuildGap` at `at₀ = 0`, `lease.srvInv`) is
+  stronger than `specCase .solo (.fresh _)`'s (`srvBuiltS`, `at₀` existential, `srvInvAt`); the conversions go one way.
+- **Evidence:** `robust/NEWSERVER-CALLERS.md` (the checklist, lean `6d8dab1e6d`); `srvBuiltG_S`, `isServerBuiltM_RC`
+  (`NewServerOneProof.lean:251`, `:227`), `lease.srvInv_srvInvAt` (`LeaseApiFirst.lean:34`); dist already consumes the `Start`
+  form (`memberBuiltLK`, `MemberBuiltK.lean:50`; `slotNS_fresh`).
+- **Proposed change:** (Q1) a constructor `SrvCustody.comp` with `compK`'s parameters, its `srvMemberDir`/`bootContract`/
+  `srvDirRun`/`srvDirErr`/`keeps` arms `compK`'s rows; `NewServer.spec := ∀ κ ds, specCase κ ds` keeps its text;
+  `specCaseComp`, `CompCustody.ofSrv`, `specCase_iff_specCaseComp` retire. (Q2 (i)) `specGAtA`'s and `specRAt`'s proved forms
+  become internal lemmas of `NewServerOneProof`'s cone, renamed (`…_core`/`wp_*_lemma`), out of `Results` and the Link list.
+  (Q3 (b)) etcdstart's `memberBuilt`/`memberBuiltL` move to `isServerBuiltC` (as dist's `memberBuiltLK`): the 8 Spec files'
+  posts claim less. No-ruling items: delete `specC`; `specR` a corollary of `specCase .solo (.stopped w)`; `specG_dist` deleted
+  with MainLogger's callee changed to `specCase .solo (.fresh _)`.
+- **Q3's check (E's condition):** fixed fpwalk (per-group) over the full trust-base json `/shared/tmp/ps2/f12/tcbjson/robust-bootfresh.json`
+  (2026-12-10 02:02Z, all roots, 436 axioms; `Defs.lean`/`MemberLessor.lean` unchanged since), targets `memberBuilt`,
+  `memberBuiltL` and the 8 files' first-start specs: **no axiom's deep fingerprint reaches any of them**; the roots whose
+  statement names one are only etcdstart `Link`'s 9 linked results (`wp_BuildServer`, `wp_BuildServerF`, `wp_NewMember`,
+  `wp_newServer`/`At`/`F`, `wp_newServerMode`/`At`/`F`), all proved intermediate specs; restart/restartN's `build`/`newMember`
+  specs are in no root's statement. Text grep of every `TopLevelRobustness`/`TopLevelDefs`/`*Main*`/`Results` file: none names
+  them (MainLogger only in its proof). So no top-level statement's text changes: ledgered and go, per E. Script:
+  `/shared/tmp/etcd-grove-d4/nsspec/q3walk.py`.
+- **Decision:** approved, coordinator-E #84 7587430168 (Q1 yes, Q2 (i), Q3 (b) after the check above). Edits wait until
+  `lease-promise-ghost`'s Landing 1 (the `NewServer`/`cfgOk`/`Alloc*` text, lease-timing #84 7587417367) and S0 land.
