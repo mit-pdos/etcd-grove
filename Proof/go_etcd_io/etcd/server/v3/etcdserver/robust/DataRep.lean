@@ -1123,7 +1123,7 @@ def DataSub.snapMade : DataSub → Bool
 
 /-- **The backend in a run**: open (`dataBkOpen`) or closed at rest (`dataBkClosed`). -/
 def dataBkRun (c : DataN) (cl : DataCl GF) (g : DataG) (o : Bool) (n : DataO) (i0 : Ino) (Dl Dc : backend.Data) : IProp GF :=
-  if o then dataBkOpen g n i0 else iprop(⌜Dc = Dl⌝ ∗ dataBkClosed n cl i0 Dl)
+  if o then dataBkOpen g n i0 else iprop(⌜Dc = Dl ∧ n = g.o⌝ ∗ dataBkClosed n cl i0 Dl)
 
 /-! ### The handles (P4) -/
 
@@ -1657,17 +1657,17 @@ def dataBodyAt (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) : DataPh �
       dataFloorT c cl g x noRec ∗
       osSpineDur jd [go!"member", go!"snap"] J ∗ dataDbNameV g (.run o) J i0 ∗
       dataBkRun c cl g o n i0 Dl Dc ∗ ghostVar n.γdt (1 : Qp).half (x, Dl) ∗ dataSnapsB c g true d ∗ dataLive n)
-  | .ropen γo => iprop(∃ (jd J i0 : Ino) (Dl Dc : backend.Data) (x : Nat) (n : DataO),
+  | .ropen γo => iprop(∃ (jd J i0 : Ino) (Dl Dc : backend.Data) (x : Nat),
       ⌜dataDbTie d Dl Dc ∧ (c.dd, jd) ∈ c.R ∧ x ≤ cl.idx Dl ∧ x ≤ cl.idx Dc ∧ dbLive Dl ∧ dbLive Dc⌝ ∗ dataBorn c.γf ∗
       dataFloorT c cl g x noRec ∗
-      osSpineDur jd [go!"member", go!"snap"] J ∗ dataDbNameV g (.ropen γo) J i0 ∗ dataBkROpen g n i0 γo ∗ ghostVar n.γdt (1 : Qp).half (x, Dl) ∗ dataSnapsB c g true d ∗ dataLive n)
-  | .ren j => iprop(∃ (jd J i0 is : Ino) (Ka Kb Dn Ds : backend.Data) (x xr : Nat) (er : Fs.LogEntry) (n : DataO),
+      osSpineDur jd [go!"member", go!"snap"] J ∗ dataDbNameV g (.ropen γo) J i0 ∗ dataBkROpen g g.o i0 γo ∗ ghostVar g.γdt (1 : Qp).half (x, Dl) ∗ dataSnapsB c g true d ∗ dataLive g.o)
+  | .ren j => iprop(∃ (jd J i0 is : Ino) (Ka Kb Dn Ds : backend.Data) (x xr : Nat) (er : Fs.LogEntry),
       ⌜d.db = some Dn ∧ d.pend = some Ds ∧ (c.dd, jd) ∈ c.R ∧ x ≤ cl.idx Dn ∧ x ≤ cl.idx Ds ∧
         (Dn = Ka ∨ Dn = Kb) ∧ (Ds = Ka ∨ Ds = Kb) ∧ dbLive Dn ∧ dbLive Ds⌝ ∗ dataBorn c.γf ∗
       dataFloorT c cl g x (dataRenRec c cl g j is Ds xr er) ∗
       osSpineDur jd [go!"member", go!"snap"] J ∗ dataRenNameV g j J i0 is xr er ∗ bbolt.fileHoldsMDurC i0 Dn ∗ bbolt.fileHoldsMDurC is Ds ∗
       cl.KBc Ka Kb ∗ dataSnapsB c g true d ∗
-      (ghostVar n.γdb 1 (Ka, Kb) ∗ ∃ w : Nat × backend.Data, ghostVar n.γdt 1 w ∗ dataLive n))
+      (ghostVar g.γdb 1 (Ka, Kb) ∗ ∃ w : Nat × backend.Data, ghostVar g.γdt 1 w ∗ dataLive g.o))
 
 /-- **The component's representation** (private): the abstract state's authoritative half (D6: the client holds the
 other, `walStore`'s shape) and the body at that state, at some sub-state. -/
@@ -2039,11 +2039,11 @@ theorem dataBody_absent (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (
     ipureintro; exfalso; have := htie.1.1; rw [hdb] at this; cases this
   | ropen γo =>
     simp only [dataBodyAt]
-    iintro ⟨⟨%jd, %J, %i0, %Dl, %Dc, %x, %no, %htie, -⟩, -⟩
+    iintro ⟨⟨%jd, %J, %i0, %Dl, %Dc, %x, %htie, -⟩, -⟩
     ipureintro; exfalso; have := htie.1.1; rw [hdb] at this; cases this
   | ren j =>
     simp only [dataBodyAt]
-    iintro ⟨⟨%jd, %J, %i0, %is, %Ka, %Kb, %Dn, %Ds, %x, %xr, %er, %no, %htie, -⟩, -⟩
+    iintro ⟨⟨%jd, %J, %i0, %is, %Ka, %Kb, %Dn, %Ds, %x, %xr, %er, %htie, -⟩, -⟩
     ipureintro; exfalso; have := htie.1; rw [hdb] at this; cases this
 
 end timeless
