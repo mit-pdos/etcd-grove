@@ -525,7 +525,7 @@ theorem recoverSnapshot.wp_proofAtM (nt : Bool)
       γo P0 W0 Pk0 X Y t Pn D1 W1
       (fun γB => batchLockInv (γA.withPh (futPhys π1 γB)) (metaTMR cl (futPhys π1 γB) γB Pn (Ir1 γB)))
       (snapOpenK cl γA π1 Pn Ir1) γd1 R1
-      iprop((ghostVar π1.mt (1 : Qp).half π1.m0.1 ∗ dghostVar π1.wr (DFrac.own 1) false ∗
+      iprop((ghostVar π1.mt (1 : Qp).half (π1.m0.1, π1.rk0) ∗ dghostVar π1.wr (DFrac.own 1) false ∗
           □ (bootIdx γA.reg γA.dn π1.m0.1 -∗ ⌜π1.m0.1 = W64 0⌝ ∨ □ CP π1.m0.1 π1.m0.2 rt) ∗ K1) ∗
         (if beExist then applyThread γA s else iprop(True))) Rh1 c2 s2 bm1 Qc1 Qo1 Qr1 hdd rfl hc2)
     $$ [sMeta Hsm HRpre HRh1 Hwand1] as %be' %err' ⟨sMeta, Hsm, Hr⟩

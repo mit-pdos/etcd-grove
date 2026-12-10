@@ -200,9 +200,10 @@ def applyBackend (γ : ApplyNames) (ci : Loc) (b : GoInterface) : IProp GF :=
   iprop(ciOwner ci b ∗ applyMeta γ b)
 
 /-- The batch lock's resources but its token: what the post-lock hook leaves, the entry's
-writes in flight. -/
+writes in flight. (cindex2 (a2), 2026-12-10) The lock's quarter of the stored index's mirror, at some raft-term key
+(`batchLockInv`'s). -/
 def hookDone (γ : ApplyNames) (TM : MetaCI → IProp GF) : IProp GF :=
-  iprop(∃ mm : MetaCI, ghostVar γ.mt (1 : Qp).half mm.1 ∗ TM mm ∗ applyRegdF γ ∗
+  iprop(∃ mm : MetaCI, (∃ r : Option (w64 × w64), ghostVar γ.mt (1 : Qp).half.half (mm.1, r)) ∗ TM mm ∗ applyRegdF γ ∗
     (⌜mm.2 = γ.m0.2⌝ ∨ wrDone γ))
 
 /-- The protocol's state after reading `ci` (`ConsistentIndex`/`UnsafeConsistentIndex`):
