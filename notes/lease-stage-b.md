@@ -2226,3 +2226,39 @@ lease-order, recursive groups: all ok; reader-slot ok on the VM), its Lean check
   `Serve_dist`, `NewPeerHandler_dist`: `∃ Φ : lease.WArg → …`; `ReqContext_isContext_interim`: `∃ cd`).
 
 Open: `:887` (S3), the axiom-tok entry and pairs (approval), tcb/collections `--update` (approval).
+
+## pg1 (2026-12-10, promise ghost session 1, branch `lease-promise-ghost/2026-12-10`: S3's first half, `KVNames.lt`)
+
+Done (S3a): `LeaseTimeNames` moved from `LeaseTimeGhost.lean` to `InvRequest.lean` (before `KVNames`) and gains the
+two constants of ruling R1, `D : Int := 1000000000` and `mt : w64 := W64 2` (every deployment's values; the names
+default to `0` until S4 allocates them). `KVNames.lt : LeaseTimeNames := {}` (after `dep`). `LeaseTimeK` dropped:
+everything in `LeaseTimeGhost.lean` takes `γk : KVNames` (`Γ.kv` → `γk`, `Γ.lt` → `γk.lt`, `Γ.D` → `γk.lt.D`,
+`Γ.mt` → `γk.lt.mt`). Positional `KVNames` literals gain `lt` (`NewServerAlloc`, `NewServerAllocOn`: `{}` at the
+cluster's allocation, `γk.lt` at the members'; `etcdstart/Restart.restartReqNames`: `ρ.rd.kv.lt`); `SrvLink`'s
+`Pos.Countable` gains `leaseTimeNames_countable`. Ledger: 2026-12-10 "pg1 (S3 of the promise ghost)".
+`kvCongr` NOT extended yet (nothing reads `lt`; S4 adds `γk.lt = γk'.lt` when `kvInvOff` reads it: 287 uses,
+many `⟨rfl, …⟩` tuples, so add it as one more conjunct and fix the tuples, or fold it into the `clk` conjunct as a
+pair equality `(γk.clk, γk.lt) = (γk'.clk, γk'.lt)`, which the `rfl` tuples still prove).
+
+NOT done (S3b, R1's member side): the configuration's equality with `γk.lt.D`/`γk.lt.mt`. Design found:
+- `bootCfgOk cfg` has no KV names and sits in the bootstrap specs (`bootstrapRaft`, `bootstrapBackend`, ...), so the
+  tie goes with the lessor's condition, `lease.minTTLCfg`, which sits beside `ρ.rd.kv` in every `NewServer` spec and
+  `MemberDir.cfgOk`: `lease.minTTLCfg (D : Int) (mt : w64) cfg := <today's range> ∧ lease.minTTLSecsOf cfg = mt ∧
+  sint.Z (config.leaseD cfg.LeasePromoteExtension') = D` (`LeaseCfgApi.lean` stays light: it takes the two
+  constants, not `LeaseTimeNames`), the specs pass `ρ.rd.kv.lt.D ρ.rd.kv.lt.mt`.
+- **Risk (mt):** `lease.minTTLSecsOf cfg` would be the exact ceiling `(minTTLOf + 999999999) / 10^9`; Go computes
+  `int64(math.Ceil(minTTL.Seconds()))` in floating point, and the specs `NewServer` has today (`Seconds`'s bounds,
+  `ieee754.float64Trunc_ceil_seconds`) give only `tdiv ≤ k ≤ ceil`, so NewServer's proof cannot show that the
+  lessor's minimum is `mt` (S9 needs it for `ttlK`) without an exact `Duration.Seconds` spec (exact for the
+  deployments' 1.5 s; for large `sec` Go's sum rounds the nanoseconds away and the float ceiling is `tdiv`). Decide
+  before S3b: an exact `Seconds` spec at small durations (Perennial), or a premise in the form Go computes.
+- Threading: the 13 `lease.minTTLCfg_of _ rfl rfl` sites (`etcdstart/newServerMode` ×4, `StartMemberAuth`,
+  `auth/startServer`, `auth3/startMember`, `dist/server/MainLogger` ×2, `dist/crash/MemberCrashBoot` ×2,
+  `crash/robust/RestartGlue` ×2, `SlotNewServerC`, `SlotNewServerF`) need `ρ.rd.kv.lt.D = 1000000000 ∧ ρ.rd.kv.lt.mt
+  = W64 2`: through `kvCongr` (above) from the allocation's post (`srvClusterBoot_allocGW`/`…On_allocG` gain a
+  `lt` parameter, post `γk.lt = lt`, as `clk`), and `memberBoot` (and the dist/crash member-boot forms, ~30 files)
+  gaining that pure conjunct.
+
+Build: full VM build green (`tmp/pg/s3a-b2.log`, 75695 jobs) with `lessor__Promote:887` a temporary, uncommitted `sorry`.
+Next: S3b (after the `mt` decision), then S4 (`leaseTimeInvK` in `kvInvOff`, allocated at the starts; R2's mirror in
+the lease-mode dist start), S5 (the pins at `NewLessor`; `Promote`'s `Wp` live-list, approved with a ledger entry).

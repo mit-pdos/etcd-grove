@@ -174,6 +174,27 @@ theorem attrEntryOk_conf (S : GSet w64) (e : EntryModel) (ht : e.typ ≠ W32 0) 
 
 end attrReq
 
+/-- **The lease timing's server-level ghost names and constants** (#90, `notes/lease-stage-b.md` §1.3; S3 of the
+promise ghost, 2026-12-10, ruling R1, coordinator-E #84 7584980576: moved here from `LeaseTimeGhost.lean`, with the
+two constants the justifications read): one for the cluster, `KVNames.lt`. The names default to `0` until their
+allocation (S4); the constants default to every deployment's values (`D`: `LeasePromoteExtension` unset,
+`config.leaseD 0`, one second; `mt`: the clock `TickMs = 100`, `ElectionTicks = 10`, a minimum of 1.5 s, two
+seconds once ceiled), which each member's configuration states equal to its own (`lease.minTTLCfg`). -/
+structure LeaseTimeNames where
+  /-- the promotion records, a ghost map `c ↦ (τ, γl)` (claim to the first reading's real time and the lessor). -/
+  pr : GName := 0
+  /-- the registrations, a mono-list of `(τ, S)`: a real time and the claims recorded at the time. -/
+  rg : GName := 0
+  /-- the epoch owners, a ghost map `ε ↦ Option GName` (owned `none`: the promote token; persistent `some γl`). -/
+  eo : GName := 0
+  /-- the grant stamps, a ghost map `id ↦ τ0`, persistent. -/
+  gs : GName := 0
+  /-- the handover bound `D` (nanoseconds): the lessor's `LeasePromoteExtensionOrDefault()`, equal on every member
+  (§6, point 3). -/
+  D : Int := 1000000000
+  /-- the cluster's minimum lease TTL (seconds): the lessor's `MinLeaseTTL`, equal on every member (§6, point 3). -/
+  mt : w64 := W64 2
+
 section kvGhost
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -254,6 +275,9 @@ structure KVNames where
   whose deposited revocation the deposits' invariant holds (`kvDepInv`), half there and half in the KV invariant at the
   live revocable lease ids (`kvGrantDep`). One for the cluster, as `cret`; allocated with the KV invariant. -/
   dep : GName := 0
+  /-- (#90, the promise ghost's S3, 2026-12-10, ruling R1) **The lease timing's names and constants**
+  (`LeaseTimeNames`): one for the cluster, as `cret`. -/
+  lt : LeaseTimeNames := {}
 
 
 /-- **Whether the cluster's requests may grant leases** (the lease-expiry plan's X7 option (iii),

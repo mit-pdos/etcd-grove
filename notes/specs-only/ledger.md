@@ -34574,3 +34574,22 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   ∧ ¬ xWallT e)⌝` → `⌜¬ xS3⌝` (stronger post). `Promote`'s piled refresh with a negative extension (`lessor__Promote`
   line 887, r42) is still the one writer that does not keep `xWallOk`.
 - **Decision:** within the brief (#90 r52 (5): "`Expired`'s escape `¬ xS3` only").
+
+## 2026-12-10 pg1 (S3 of the promise ghost): `KVNames.lt`, the lease timing's names and constants
+
+- **Spec:** `KVNames` (`Proof/.../etcdserver/InvRequest.lean`), which every server spec reaches; the defs of
+  `LeaseTimeGhost.lean` (no users). SpecPlan: no counterpart (the clock is stage B's).
+- **Defect:** the server's lease-timing ghost (`LeaseTimeGhost.lean`, r28-srv (0)) took a bundle `LeaseTimeK` (the
+  KV names, `LeaseTimeNames`, the handover bound `D`, the minimum TTL `mt`) beside the KV names, so nothing tied its
+  names or constants to the cluster's: the KV invariant (S4) cannot name an invariant over names the KV names do not
+  carry, and `D`/`mt` (which the justifications read, `floorOk`, `ttlK`) were free.
+- **Evidence:** `notes/lease-stage-b.md` §1.3, §6 points 1 and 3; `tmp/s23-plan.md` §1 and S3; ruling R1 (coordinator-E,
+  #84 7584980576: `KVNames.lt` gains `D` and `mt`, each member's configuration condition states equality with them).
+- **Change (before → after):** `LeaseTimeNames` moves from `LeaseTimeGhost.lean` to `InvRequest.lean` and gains
+  `D : Int := 1000000000` and `mt : w64 := W64 2` (every deployment's values: `config.leaseD 0`, and the ceiling of
+  the examples' 1.5 s minimum); its names default to `0` until S4 allocates them. `KVNames` gains `lt : LeaseTimeNames
+  := {}` (after `dep`). `LeaseTimeK` is dropped: every definition and lemma of `LeaseTimeGhost.lean` takes the KV names
+  `γk` (`Γ.kv` → `γk`, `Γ.lt` → `γk.lt`, `Γ.D` → `γk.lt.D`, `Γ.mt` → `γk.lt.mt`). No statement's text changes but
+  through `KVNames`; every fingerprint that reaches `KVNames` moves (as r50's already do).
+- **Decision:** ruling R1. The member's side of R1 (the configuration's equality with `γk.lt.D`/`γk.lt.mt`) is a
+  separate entry when it lands.

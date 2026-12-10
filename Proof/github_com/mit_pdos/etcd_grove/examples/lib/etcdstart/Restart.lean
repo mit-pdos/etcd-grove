@@ -213,7 +213,7 @@ def restartReqNames (ρ : ReqNames) (lw cursor applied committed notifier logs p
   let ids : IdNames := ⟨ρ.ids.issued, ρ.ids.cnt, slot, ρ.ids.pfx, ρ.ids.wn, inc, ρ.ids.fs, ipend, ρ.ids.gen⟩
   let kv : KVNames := ⟨ρ.rd.kv.st, ρ.rd.kv.c0, ρ.rd.kv.ch0, ρ.rd.kv.log0, cok, hi, ids, ρ.rd.kv.hist,
     ρ.rd.kv.rlog, ρ.rd.kv.cret, ρ.rd.kv.lm, ρ.rd.kv.gps, ρ.rd.kv.wlg, ρ.rd.kv.au,
-    ρ.rd.kv.lp, ρ.rd.kv.rt, ρ.rd.kv.clk, ρ.rd.kv.dep⟩
+    ρ.rd.kv.lp, ρ.rd.kv.rt, ρ.rd.kv.clk, ρ.rd.kv.dep, ρ.rd.kv.lt⟩
   ⟨ρ.wait, ⟨cursor, applied, committed, notifier, logs, pend, ρ.rd.raft, kv⟩, lw⟩
 
 theorem restartReqNames_restartNames (ρ : ReqNames)
