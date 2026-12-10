@@ -31312,3 +31312,24 @@ pass at fork `ffcd2bf`).
   `nonissues/etcd-concurrent-remove-last-voter.md`), raft's `ApplyConfChange` panics before `cluster.RemoveMember` writes
   the backend (`server.go:2043-2064`). So no execution empties the backend's members bucket.
 - **Decision:** approved, coordinator-E #84 7594239544 (the Go argument: S0 lead #84 7594311495).
+
+### 2026-12-10 — `catchUpWithBackend.spec`: the kit's handle is the whole share, not the raw pieces (M5 bootfix step 3, Round 9)
+
+- **Spec:** `bootstrappedWAL.catchUpWithBackend.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrappedWAL__catchUpWithBackend.lean`)
+  and its vocabulary `catchUpPieces`/`catchUpKit` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/CatchUpDefs.lean`). Corrects
+  the handle form of the entry "`catchUpWithBackend.spec` restated" above (Round 6). Recorded before the edit.
+- **Defect:** the raw pieces (`walOpenWFI` at incarnation `i`, `walLenLb`/`walSyncedLb` at `n`) do not fit the robust
+  caller: at the catch-up it holds the **shared** handle of its open WAL `h` (`storage.walOpen h 1 ∗ walPurgeRight h`,
+  inside `wal.restartOkL`, pinned on `h.γ` by its other facts), and reclaiming it and sharing it again gives fresh names.
+- **Evidence:** the step-4 attempt on the robust caller (`/shared/tmp/ps2/s0/m5-step4-stop.md`), `robust/WalRestartBoot.lean`,
+  `WalRecs.lean` (`storage.walOpen`); the callees' specs: `WAL.Save.spec`, `WAL.Sync.spec`, `WAL.SaveSnapshot.spec`
+  (`.shared`) take `walOpenWS … γ q` with `walAreaOk`, `WAL.Close.spec`'s `.shared γ` arm exactly `walOpenWS … γ 1 ∗
+  walPurgeW ∗ AU`.
+- **Change (before → after):** `catchUpPieces wl a inj i n` is replaced by
+  `catchUpShare wl a inj γ := walOpenWS a.Sio walSrvP walSrvMr wl a.dir γ 1 ∗ walPurgeW wl a.dir ∗
+  walAreaOk walCodec walSrvMr a.R a.jr a.r ∗ osCallPerm (callKey a.R a.r) (1 : Qp).half`; the spec's (and the kit's)
+  parameter `i : Nat` becomes `γ : WalShN` (the updates at `a.dir γ.inc`), `n` is dropped; post branch 3(A) gives back
+  `catchUpShare bw.w' a inj γ ∗ walLenLb bw.w' a.dir γ.inc (d.H.length + 1) ∗ walSyncedLb a.dir γ.inc (d.H.length + 1)`,
+  the same `γ`. `reopenK` is unchanged (`Close`'s post at `γ.inc`). The graceful callers are unaffected (branch 1,
+  `spec_le`).
+- **Decision:** approved, coordinator-E #84 7594322270 (with the `WalApi` law `wal.restartOkL_share`, for the later step 4).
