@@ -74,6 +74,7 @@ importable Spec.go_etcd_io.raft.v3.RaftBootFix
 importable Proof.go_etcd_io.raft.v3.BootFixFacts
 # (bootcommit, 2026-12-10, E #84 (T-b)) a boot member's Ready hard states cover the bootstrap log
 importable Spec.go_etcd_io.raft.v3.ReadyBootCommit
+importable Proof.go_etcd_io.raft.v3.ReadyBootCommitFacts
 importable Spec.go_etcd_io.raft.v3.node__Advance
 importable Spec.go_etcd_io.raft.v3.node__ApplyConfChange
 # (2026-10-29, stage U9a) `node__ForgetLeader` over the node API (until then over raft's internals,
