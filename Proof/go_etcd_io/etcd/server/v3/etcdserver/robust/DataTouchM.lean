@@ -145,10 +145,10 @@ end pure
 section pure2
 variable [GooseExts]
 
-theorem DirCl.same_refl (j : Ino) (n : Nat) (c : DirCl) : DirCl.Same j n c c :=
+theorem _root_.Perennial.EtcdGrove.DirCl.same_refl (j : Ino) (n : Nat) (c : DirCl) : DirCl.Same j n c c :=
   ⟨fun _ _ => rfl, fun _ hK => hK⟩
 
-theorem DirCl.same_trans {j : Ino} {n : Nat} {a b c : DirCl} (h1 : DirCl.Same j n a b)
+theorem _root_.Perennial.EtcdGrove.DirCl.same_trans {j : Ino} {n : Nat} {a b c : DirCl} (h1 : DirCl.Same j n a b)
     (h2 : DirCl.Same j n b c) : DirCl.Same j n a c :=
   ⟨fun K x => (h2.1 K x).trans (h1.1 K x), fun K hK => h1.2 K (h2.2 K hK)⟩
 
@@ -207,21 +207,21 @@ theorem dataMsTie_cd {jd : Ino} {n : Nat} {cd cd' : DirCl} {ms : DataSub}
 
 /-- **The claim of a directory's `DirCl` that holds `.touch`**: its names (`.except []` of a whole claim; at a split,
 the side of `.touch`). -/
-def DirCl.touchN : DirCl → NameSet
+def _root_.Perennial.EtcdGrove.DirCl.touchN : DirCl → NameSet
   | .whole _ => .except []
   | .split y _ _ => if y = go!".touch" then .only [y] else .except [y]
 
 /-- That claim's history. -/
-def DirCl.touchH : DirCl → NamesH
+def _root_.Perennial.EtcdGrove.DirCl.touchH : DirCl → NamesH
   | .whole h => h
   | .split y h1 h2 => if y = go!".touch" then h1 else h2
 
 /-- The `DirCl` with that claim's history set to `h`. -/
-def DirCl.setTouch : DirCl → NamesH → DirCl
+def _root_.Perennial.EtcdGrove.DirCl.setTouch : DirCl → NamesH → DirCl
   | .whole _, h => .whole h
   | .split y h1 h2, h => if y = go!".touch" then .split y h h2 else .split y h1 h
 
-theorem DirCl.touchN_mem (cm : DirCl) : cm.touchN.Mem go!".touch" := by
+theorem _root_.Perennial.EtcdGrove.DirCl.touchN_mem (cm : DirCl) : cm.touchN.Mem go!".touch" := by
   cases cm with
   | whole h => simp [DirCl.touchN, NameSet.Mem]
   | split y h1 h2 =>
@@ -231,7 +231,7 @@ theorem DirCl.touchN_mem (cm : DirCl) : cm.touchN.Mem go!".touch" := by
     · simp only [DirCl.touchN, hy, ↓reduceIte, NameSet.Mem, List.mem_singleton]
       exact fun h => hy h.symm
 
-theorem DirCl.setTouch_touchH (cm : DirCl) : cm.setTouch cm.touchH = cm := by
+theorem _root_.Perennial.EtcdGrove.DirCl.setTouch_touchH (cm : DirCl) : cm.setTouch cm.touchH = cm := by
   cases cm with
   | whole h => rfl
   | split y h1 h2 =>
@@ -240,7 +240,7 @@ theorem DirCl.setTouch_touchH (cm : DirCl) : cm.setTouch cm.touchH = cm := by
       simp only [DirCl.setTouch, DirCl.touchH, eq_self_iff_true, ↓reduceIte]
     · simp only [DirCl.setTouch, DirCl.touchH, hy, ↓reduceIte]
 
-theorem DirCl.setTouch_val_touch (j : Ino) (K : Nat → Prop) (cm : DirCl) (h : NamesH) :
+theorem _root_.Perennial.EtcdGrove.DirCl.setTouch_val_touch (j : Ino) (K : Nat → Prop) (cm : DirCl) (h : NamesH) :
     (cm.setTouch h).val j K go!".touch" = h.valAfter j K go!".touch" := by
   cases cm with
   | whole _ => rfl
@@ -251,13 +251,13 @@ theorem DirCl.setTouch_val_touch (j : Ino) (K : Nat → Prop) (cm : DirCl) (h : 
     · have hy' : ¬ go!".touch" = y := fun e => hy e.symm
       simp only [DirCl.setTouch, DirCl.val, hy, hy', ↓reduceIte]
 
-theorem DirCl.val_touch (j : Ino) (K : Nat → Prop) (cm : DirCl) :
+theorem _root_.Perennial.EtcdGrove.DirCl.val_touch (j : Ino) (K : Nat → Prop) (cm : DirCl) :
     cm.val j K go!".touch" = cm.touchH.valAfter j K go!".touch" := by
   have h := DirCl.setTouch_val_touch j K cm cm.touchH
   rw [DirCl.setTouch_touchH] at h
   exact h
 
-theorem DirCl.setTouch_val_ne (j : Ino) (K : Nat → Prop) (cm : DirCl) (h h' : NamesH) (b : GoString)
+theorem _root_.Perennial.EtcdGrove.DirCl.setTouch_val_ne (j : Ino) (K : Nat → Prop) (cm : DirCl) (h h' : NamesH) (b : GoString)
     (hb : b ≠ go!".touch") (hv : h'.valAfter j K b = h.valAfter j K b) :
     (cm.setTouch h').val j K b = (cm.setTouch h).val j K b := by
   cases cm with
@@ -271,7 +271,7 @@ theorem DirCl.setTouch_val_ne (j : Ino) (K : Nat → Prop) (cm : DirCl) (h h' : 
       · simp [DirCl.setTouch, DirCl.val, hy, hby, hv]
 
 /-- The claims of `setTouch h` are covered by those of `setTouch h'` when `h'` extends `h`. -/
-theorem DirCl.setTouch_hs_sub (cm : DirCl) (h h' : NamesH)
+theorem _root_.Perennial.EtcdGrove.DirCl.setTouch_hs_sub (cm : DirCl) (h h' : NamesH)
     (hsub : ∀ y, y ∈ h.ents → y ∈ h'.ents) :
     ∀ hh ∈ (cm.setTouch h).hs, ∃ hh' ∈ (cm.setTouch h').hs, ∀ y, y ∈ hh.ents → y ∈ hh'.ents := by
   intro hh hm
@@ -476,7 +476,7 @@ theorem osPathS_cleanAbsT (R : Roots) (d : GoString) (dq : DFrac) (j : Ino) :
   · iexists r, j0, cs; iframe; ipureintro; exact ⟨hR, hr, hcs, rfl⟩
   · ipureintro; exact WalFs.cleanAbs_joinPath hR hr hcs
 
-theorem DirCl.own_splitT (j : Ino) (q : Qp) (x : GoString) (h1 h2 : NamesH) :
+theorem _root_.Perennial.EtcdGrove.DirCl.own_splitT (j : Ino) (q : Qp) (x : GoString) (h1 h2 : NamesH) :
     DirCl.own (GF := GF) j q (.split x h1 h2) ⊣⊢
       osNames j (.only [x]) (DFrac.own q) h1 ∗ osNames j (.except [x]) (DFrac.own q) h2 := by
   unfold DirCl.own DirCl.claims
@@ -495,12 +495,12 @@ theorem DirCl.own_splitT (j : Ino) (q : Qp) (x : GoString) (h1 h2 : NamesH) :
       iexact H2
 
 /-- The claims of `cm` other than the one holding `.touch`. -/
-def DirCl.touchRest (j : Ino) (q : Qp) : DirCl → IProp GF
+def _root_.Perennial.EtcdGrove.DirCl.touchRest (j : Ino) (q : Qp) : DirCl → IProp GF
   | .whole _ => iprop(emp)
   | .split y h1 h2 => if y = go!".touch" then osNames j (.except [y]) (DFrac.own q) h2
       else osNames j (.only [y]) (DFrac.own q) h1
 
-theorem DirCl.own_setTouch (j : Ino) (q : Qp) (cm : DirCl) (h : NamesH) :
+theorem _root_.Perennial.EtcdGrove.DirCl.own_setTouch (j : Ino) (q : Qp) (cm : DirCl) (h : NamesH) :
     (cm.setTouch h).own (GF := GF) j q ⊣⊢ osNames j cm.touchN (DFrac.own q) h ∗ cm.touchRest j q := by
   cases cm with
   | whole h0 =>
@@ -522,13 +522,13 @@ theorem DirCl.own_setTouch (j : Ino) (q : Qp) (cm : DirCl) (h : NamesH) :
     · simp only [DirCl.setTouch, DirCl.touchN, DirCl.touchRest, hy, ↓reduceIte]
       exact (DirCl.own_splitT j q y h1 h).trans sep_comm
 
-theorem DirCl.own_touch (j : Ino) (q : Qp) (cm : DirCl) :
+theorem _root_.Perennial.EtcdGrove.DirCl.own_touch (j : Ino) (q : Qp) (cm : DirCl) :
     cm.own (GF := GF) j q ⊣⊢ osNames j cm.touchN (DFrac.own q) cm.touchH ∗ cm.touchRest j q := by
   have h := DirCl.own_setTouch (GF := GF) j q cm cm.touchH
   rw [DirCl.setTouch_touchH] at h
   exact h
 
-theorem DirCl.touchRest_setTouch (j : Ino) (q : Qp) (cm : DirCl) (h : NamesH) :
+theorem _root_.Perennial.EtcdGrove.DirCl.touchRest_setTouch (j : Ino) (q : Qp) (cm : DirCl) (h : NamesH) :
     (cm.setTouch h).touchRest (GF := GF) j q = cm.touchRest j q := by
   cases cm with
   | whole _ => rfl
@@ -846,6 +846,7 @@ theorem dataProbeLend (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (jd
     ihave Hbody := Hback $$ %cd0 %(some (jm, cm0.setTouch h, ss)) %hp' Hcdb Hsr Hdr2 Hdbf Hsnaps
     imod Hcl $$ Hbody with -
     imodintro
+    try dsimp only
     iframe Hdr Hvw
   · -- commit: the row at the step's history
     iintro %o Hβ
@@ -923,6 +924,7 @@ theorem dataMkLendM (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (jd :
       ihave Hbody := Hback $$ %(DirCl.split go!"member" h h2) %none %hp0 Hcdb Hsr Hdr2 Hdbf Hsnaps
       imod Hcl $$ Hbody with -
       imodintro
+      try dsimp only
       iframe Hdr Hvw
     · iintro %o ⟨Ho, Hn⟩
       rcases o with _ | ⟨x, s, J⟩
@@ -1047,6 +1049,7 @@ theorem osPathS_qq (R : Roots) (d : GoString) (j : Ino) :
     osPathS (GF := GF) R d (DFrac.own ((1 : Qp).half.half + (1 : Qp).half.half)) j ⊣⊢
       osPathS R d (DFrac.own (1 : Qp).half) j := by
   rw [Qp.half_add_half]
+  exact .rfl
 
 theorem osNames_quarters (j : Ino) (N : NameSet) (h : NamesH) :
     osNames (GF := GF) j N (DFrac.own (1 : Qp).half) h ⊣⊢
