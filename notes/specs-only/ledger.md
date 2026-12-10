@@ -31205,3 +31205,63 @@ pass at fork `ffcd2bf`).
     Consumers that need the raft-term fact (`catchUpWithBackend`) take `bootMetaAtR`.
 - **Decision:** approved, coordinator-E #84 7592216389 (on 7592192215). E's earlier (1)/(2) (7591998467) are withdrawn
   as they stood, and this text carries them. The `spec` skill's PRINCIPLES.md gained the lesson (695c74ea90).
+
+### 2026-12-10 — `bootstrappedWAL.catchUpWithBackend.spec` restated: the raw handle pieces, per-record AUs, `reopenK` (M5 bootfix step 3)
+
+- **Spec:** `bootstrappedWAL.catchUpWithBackend.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrappedWAL__catchUpWithBackend.lean`),
+  with its vocabulary in a new defs module `Proof/go_etcd_io/etcd/server/v3/etcdserver/CatchUpDefs.lean`
+  (`catchUpHS`, `catchUpInLog`, `catchUpPieces`, `catchUpKit`). Recorded before the edit.
+- **Defect:** the entry above (2026-12-10, write path, E 7590270399/7590316133) fixed the shape (three branches, per-record
+  client updates) but not the handle's form: the graceful callers hold `walReopened` (which owns `walDiskAtI`), the
+  robust caller its `Post w` built from the raw pieces, with `walDiskAtI` in the WAL store's invariant
+  (`m5-bootfix-design.md`, Round 6).
+- **Evidence:** etcd fork `server/etcdserver/bootstrap.go:782-841` (`catchUpWithBackend`); callers
+  `bootstrapWALFromSnapshot.lean`, `RestartWalBootLent.lean`, `robust/WalRestartBoot.lean`.
+- **Change (before → after):**
+  - Before: `{{ w ↦{dq} bw ∗ hsOpt bw.st' hs ∗ isMetaBackend be E View RT BL ∗ RT ∗ □ (|={⊤,E}=> ∃ m, View m ∗
+    ⌜m.1 ≤ hs.Commit⌝ ∗ …) }} … {{ RET nil; w ↦{dq} bw ∗ hsOpt bw.st' hs ∗ RT }}`.
+  - After (the text as committed; `st := catchUpHS hs ci ciTerm rt`, Go's `HardState{Term, Vote, Commit: ci}` with the
+    term raised to `max(ciTerm, rt)` and the vote cleared when it is above `hs.Term`):
+    - Parameters: also `ViewR` (the raft-term read's fact, `isMetaBackend … ViewR`), `CIf : MetaCI → IProp` (the
+      caller's fact of the pair read), the WAL's area `a`, incarnation `i`, history length `n`, the old snapshot
+      (`sdq`, `so`) and entries (`esL`, `ents`), the caller's frame `Kr`, the per-record commit predicates
+      `Qsv : HardStateM → WalDur → IProp` (`Save`), `Qsn : SnapshotMetadataM → WalDur → IProp` (`SaveSnapshot`),
+      `Qcl : WalDur → IProp` (`Close`), and `KB`, the reopen's post. `w ↦ bw` at `1` (Go writes `wal.st`, `wal.w`, …).
+    - Pre: `w ↦ bw ∗ hsOpt bw.st' hs ∗ isMetaBackend be E View RT BL ViewR ∗ RT ∗ □ readCIAU E View (fun m => □ CIf m) ∗
+      Kr ∗ (Kr -∗ ∀ ci ciTerm rt, □ CIf (ci, ciTerm) -∗ ViewR (some (ci, rt)) -∗ ⌜hs.Commit < ci ∧ ciTerm ≠ 0⌝ ={⊤}=∗
+      catchUpKit …)`. The write kit is demanded only on the write path (after both reads and both refusals), so a
+      caller that excludes it (the graceful callers: `CIf m := ⌜m.1 ≤ hs.Commit⌝`) keeps everything (`Kr := True`,
+      the kit by contradiction).
+    - `catchUpKit` (given at the read values): the logger, the old snapshot lent (`snapOptCC bw.snapshot' sdq so`),
+      the old entries (`bw.ents' ↦*□ esL ∗ walEntsIn walSrvP esL ents`, contiguous above the snapshot's index: Go's
+      `wal.ents[ci-snapi-1]` is in range), the raw handle pieces `catchUpPieces bw.w' a i n` (`walOpenWFI` at `i`,
+      `walPurgeW`, `walLenLb`/`walSyncedLb` at `n`, `walAreaOk`, the call permission's client half), and the `∧` of:
+      - case (A) (`⌜catchUpInLog so ents ci ciTerm⌝`): `Save(st, nil)`'s update `AU <{ ∃∃ d, walDiskAtI a.dir i d ∗
+        ⌜d.sized = sz⌝ }> <{ … ++ [save st []], COMM Qsv st d }>`;
+      - case (B) (`¬`): `ci < 2^64 - 1`, the backend for `buildConfStateFromV3store` (`mvcc.KBReal` with its
+        `buildConfStateFromV3store.spec` premises), and, for the members' keys it returns (`md`: their voters and
+        learners, `ci`, `ciTerm`), the snapshot record's bound (`encSnap md al < 2^40`), its update (`COMM Qsn md d`),
+        the save's update fed by `Qsn md d1`, `Close`'s read-only update fed by `Qsv st d2`, and **`reopenK`**: from
+        `Qcl d3`, `Close`'s post (`walSyncedLb`, `walUnlockedTok`, the handle's call-permission half), the client's
+        half, `walAreaOk`, the backend's read resources and the fresh snapshot `sn` (`snapOptCC sp dq (some sc)`,
+        `sc.model = ⟨[], md⟩`), `WP openWALFromSnapshot(cfg, sp) {{ ∃ w' hp esl sp' mp, RET (…); KB w' hp esl sp' mp }}`.
+      The updates are chained (each fed by the previous commit) so that a caller owning `walDiskAtI` can make each
+      one with `au_own`.
+    - Post (`RT` back in every branch):
+      1. `nil`, `ci ≤ hs.Commit`: `w ↦ bw ∗ hsOpt bw.st' hs ∗ Kr ∗ □ CIf m`;
+      2. refused (`ciTerm = 0`, or `!ok ∨ rtIndex ≠ ci`), before any write: `err ≠ nil`, the same and `hs.Commit < m.1`;
+      3. `nil`, written: `□ CIf (ci, ciTerm) ∗ ViewR (some (ci, rt)) ∗ ⌜hs.Commit < ci ∧ ciTerm ≠ 0⌝ ∗ snapOptCC
+         bw.snapshot' sdq so` and either (A) `inLog`, `w ↦ {bw with st' := hp} ∗ hsOpt hp st ∗ Qsv st d ∗
+         catchUpPieces bw.w' a i (d.H.length + 1)`, or (B) `¬ inLog`, `w ↦ {bw with w', st', ents', snapshot', meta'
+         := the reopen's} ∗ KB …`.
+    - No write error branch: the pieces are at the area's `a.Sio`, which covers every inode (`a.cov`), so `Save`,
+      `SaveSnapshot`, `Sync` and `Close` cannot fail there.
+  - The premises inherited from `WAL.Save.spec`/`WAL.SaveSnapshot.spec` (`ci < 2^64-1`, the record's `2^40` bound),
+    and the entries' contiguity, are kit obligations, demanded only on the write path.
+- **Decision:** approved, coordinator-E #84 7593263548: (1) `bootMetaAtR` OK; (2) the spec over the raw handle pieces with
+  caller-supplied per-record AUs in `Save`/`SaveSnapshot`'s form, pieces given back in branches 2 and 3 (graceful
+  callers instantiate with `au_own`, the robust caller with its store's updates); (3) option (i), case B's reopen as a
+  continuation hypothesis `reopenK` of the caller's kind, one spec. "Ledger the restated spec's text with this
+  decision." Details fixed here, not in E's text (to be confirmed by E with this entry): the generic pair fact `CIf`
+  (in place of the dropped premise; the graceful callers' instance is the old premise), the kit's guard (the pieces
+  demanded only past the refusals), the chaining of the updates, and the backend's resources routed through `reopenK`.
