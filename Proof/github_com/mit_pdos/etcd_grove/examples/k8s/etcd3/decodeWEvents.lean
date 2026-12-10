@@ -4,6 +4,7 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.decodeWEven
 public import Spec.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.parseRV
 public import Spec.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.decodeObj
 public import Perennial.Proof.github_com.mit_pdos.perennial.goose.model.strings.Base
+public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 
 @[expose] public section
 
@@ -104,7 +105,7 @@ theorem decodeWEvents.wp_proof
   have hj1 : sint.nat (j + W64 1) = sint.nat j + 1 := by word
   have hj2 : sint.nat (j + W64 2) = sint.nat j + 2 := by word
   have hj10 : sint.nat (j + W64 10) = sint.nat j + 10 := by word
-  have hj18 : sint.nat (j + W64 18) = sint.nat j + 18 := by word
+  have hj18 : sint.nat (j + W64 18) = sint.nat j + 18 := by (clear_props_except [Hif, Hj, Hlen]; word)
   have hg0 : s[sint.nat j]? = some (s.getD (sint.nat j) (W8 0)) := by
     rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega)]; rfl
   have hg1 : s[sint.nat (j + W64 1)]? = some (s.getD (sint.nat j + 1) (W8 0)) := by

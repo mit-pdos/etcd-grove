@@ -22,6 +22,7 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.settle
 public import Spec.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.cfgSet__add
 public import Spec.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.storeEqual
 public import Spec.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.pendEqual
+public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 
 @[expose] public section
 
@@ -473,7 +474,7 @@ theorem Seeded.SharedModel.wp_proof (wp_histOf : histOf.spec (GF := GF) (hG := h
               word
             refine ⟨by word, by word, fun e' => ?_⟩
             rw [Hp.2.2, List.take_of_length_le Hpl, Hm.2.2,
-              show sint.nat (m + W64 1) = sint.nat m + 1 by word, List.take_add_one, Hdg_lookup, Ht2']
+              show sint.nat (m + W64 1) = sint.nat m + 1 by (clear_props_except [Hif3, Hm]; word), List.take_add_one, Hdg_lookup, Ht2']
             simp [or_assoc, or_and_right, exists_or]
         · (try simp only [decide_eq_false Hif3, Bool.false_eq_true, ↓reduceIte])
           (try wp_auto)

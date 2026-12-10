@@ -83,6 +83,25 @@ theorem bootSnap.osPathS_cleanAbs_k (R : Fs.Roots) (d : GoString) (dq : DFrac) (
   · iexists r, j0, cs; iframe; ipureintro; exact ⟨hR, hr, hcs, rfl⟩
   · ipureintro; exact WalFs.cleanAbs_joinPath hR hr hcs
 
+/-- (#92 item 7) **A child of a directory with a spine is not a root**: it lies strictly below the spine's root, and
+roots do not nest (`RootsOk`). What `TouchDirAll`'s `.dir` commit bound asks of `member/snap`. -/
+theorem bootSnap.osPathS_child_notRoot (R : Fs.Roots) (d b : GoString) (dq : DFrac) (j : Fs.Ino) :
+    Fs.osPathS (GF := GF) R d dq j ⊢ Fs.osPathS R d dq j ∗ ⌜∀ j', (Fs.child d b, j') ∉ R⌝ := by
+  unfold Fs.osPathS
+  iintro ⟨%r, %j0, %cs, %h, Hs⟩
+  obtain ⟨hR, hr, hcs, rfl⟩ := h
+  isplitl [Hs]
+  · iexists r, j0, cs; iframe; ipureintro; exact ⟨hR, hr, hcs, rfl⟩
+  · ipureintro
+    intro j' hj'
+    have hne : r ≠ Fs.child (joinPath r cs) b := by
+      intro he
+      have := congrArg List.length he
+      simp [Fs.child, joinPath] at this
+    have hu : IsUnder r (Fs.child (joinPath r cs) b) := by
+      rw [← Fs.joinPath_snoc]; exact Fs.isUnder_joinPath _ _
+    exact ((hR.2.2 _ hr).2 _ hj' hne) hu
+
 end lentAux
 
 open Fs in
@@ -503,7 +522,7 @@ theorem bootSnap.lentArm
     iexists _, J, hJ, n
     iframe Hinv Hsh Hab Hp Hc Hm HLd HJ HLdJ Hcm
     ipureintro
-    refine ⟨hJ'', (fun _ hp => nomatch hp), (fun _ => hn'), (fun _ hp => nomatch hp), (fun _ => hJ4), hJn _,
+    refine ⟨hJ'', (fun _ hp => nomatch hp), hn', (fun _ hp => nomatch hp), (fun _ => hJ4), hJn _,
       (fun b hb => ?_), hJn _⟩
     rw [hJn b] at hb; simp at hb
   · -- a found snapshot directory: `TouchDirAll`'s `.dir` arm, the probe lent by `LdJ`
@@ -528,6 +547,16 @@ theorem bootSnap.lentArm
       have := (config.snapDirOf_fits Hfits').2; have := Hfits'.1; omega
     icases bootSnap.osPathS_cleanAbs_k R _ _ jm $$ Hp with ⟨Hp, %hcl⟩
     have hsd := bootSnap.snapDirOf_child' hcl
+    -- (#92 item 7) the member claim's log bound, which `TouchDirAll`'s parent `syncDir` commits; `member/snap` is not
+    -- a root, and the file system cannot fail on it (`theFs`'s `FsNoErrAll`)
+    imod Fs.osNames_next R jm _ _ hm CoPset.subseteq_top $$ Hsh Hm with ⟨Hm, #Hlbm⟩
+    icases bootSnap.osPathS_child_notRoot R _ go!"snap" _ jm $$ Hp with ⟨Hp, %hnr⟩
+    rw [← hsd] at hnr
+    have hfne : Fs.FsNoErrAt (config.snapDirOf cfg.DataDir') := by
+      obtain ⟨Sio, hino, hpS, hs1, hs2⟩ := nex.ok
+      refine ⟨⟨Sio, hino, hs1, hs2, fun p _ => hpS p⟩, ?_⟩
+      have := (config.snapDirOf_fits Hfits').2; have := Hfits'.1
+      exact ⟨by omega, (config.snapDirOf_fits Hfits').1⟩
     obtain ⟨c, hcq, hcm⟩ := bootSnap.qp_below2 q qm
     obtain ⟨q2, hq2⟩ := Qp_split_lt c q hcq
     obtain ⟨qm2, hqm2⟩ := Qp_split_lt c qm hcm
@@ -545,11 +574,11 @@ theorem bootSnap.lentArm
     -- `TouchDirAll(cfg.Logger, cfg.SnapDir())`
     wp_apply (hSnapDir cfg_ptr DFrac.discard cfg.DataDir' Hlen) as #HDD
     · iframe DataDirF
-    have hT1 := hTouch cfg.Logger' R (config.snapDirOf cfg.DataDir') (.dir js0) (DFrac.own c) 1 (.except [])
+    have hT1 := hTouch cfg.Logger' R (config.snapDirOf cfg.DataDir') (.dir js0 hm.next) (DFrac.own c) 1 (.except [])
       (1 : Qp).half (1 : Qp).half hs0 (LdJ js0) (fun _ _ => iprop(True)) Hslen (Qp.half_add_half 1)
       (by simp [Fs.NameSet.Mem])
     simp only [TouchAt.ino, TouchAt.base] at hT1
-    wp_apply hT1 $$ [HpJ Hc HJ0 HLdJ0 Htmp] as %terr ⟨-, HpJ, Hc, %h', HJ, HLdJ, -, %hpost⟩
+    wp_apply hT1 $$ [HpJ Hc HJ0 HLdJ0 Htmp] as %terr ⟨-, HpJ, Hc, %h', HJ, HLdJ, -, %hpost, Hcw⟩
     · iframe HpJ Hc HJ0 HLdJ0 Htmp; iframe #
     obtain ⟨hok, hrest⟩ := hpost
     cases terr with
@@ -699,9 +728,10 @@ theorem bootSnap.lentArm
       · iframe #
       wp_join_done
       try (ipureintro; trivial)
-    -- (amendment A1) no commit bound at a found directory: the trivial one
-    ihave Hcm := Fs.osCommitLb_zero (L := hG.goose_localGS)
-    imod Hcm with #Hcm
+    -- (#92 item 7) the member claim's entries committed by `TouchDirAll`'s `syncDir` of the member directory
+    have hpre : (GoInterface.nil : GoInterface) = interface.nil ∧ Fs.FsNoErrAt (config.snapDirOf cfg.DataDir') ∧
+        ∀ j, (config.snapDirOf cfg.DataDir', j) ∉ R := ⟨rfl, hfne, hnr⟩
+    ihave #Hcm := Hcw $$ %hpre
     -- `snap.New(cfg.Logger, cfg.SnapDir())`
     wp_apply (hSnapDir cfg_ptr DFrac.discard cfg.DataDir' Hlen) as #HDDn
     · iframe DataDirF
@@ -722,10 +752,10 @@ theorem bootSnap.lentArm
     ihave Hm := (Fs.osNames_frac (GF := GF) jm (.only [go!"snap"]) c q2 _).2 $$ [Hmc Hm2]
     · iframe
     rw [hq2, hqm2]
-    iexists _, js0, h', 0
+    iexists _, js0, h', _
     iframe Hinv Hsh Hab Hp Hc Hm HLd HJ HLdJ Hcm
     ipureintro
-    refine ⟨hJ'', (fun p hp => by cases hp; rfl), (fun hp => nomatch hp), (fun _ _ => rfl), (fun hp => nomatch hp),
+    refine ⟨hJ'', (fun p hp => by cases hp; rfl), Nat.le_refl _, (fun _ _ => rfl), (fun hp => nomatch hp),
       htouch, (fun b hb => ?_), hrest go!"db" (by decide)⟩
     by_cases ht : b = go!".touch"
     · rw [ht] at hb; rw [htouch] at hb; simp at hb
