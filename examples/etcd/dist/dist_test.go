@@ -13,6 +13,7 @@ import (
 	"github.com/mit-pdos/etcd-grove/examples/etcd/dist/deployment"
 	"github.com/mit-pdos/etcd-grove/examples/etcd/dist/server"
 	"github.com/mit-pdos/etcd-grove/examples/lib/authwork"
+	"github.com/mit-pdos/etcd-grove/examples/lib/etcdstart"
 	"github.com/mit-pdos/etcd-grove/examples/lib/robust"
 	"go.etcd.io/etcd/client/pkg/v3/types"
 	"go.etcd.io/etcd/server/v3/etcdserver/api/membership"
@@ -336,6 +337,97 @@ func TestWellFormedMaxMembers(t *testing.T) {
 		t.Fatalf("the cluster has %d member ids, not %d", n, deployment.MaxMembers)
 	}
 	t.Logf("%d members, initial cluster %d bytes", len(d.Members), len(s))
+}
+
+// bootOnlyReached runs server.MainBootOnly(d, i) for every member i of d and says, per member, whether it
+// reached etcd's NewServer: whether the member's data directory and WAL exist afterwards (NewServer creates
+// them; every check before it returns without touching the disk). The directories are removed.
+func bootOnlyReached(t *testing.T, d Deployment) []bool {
+	var got []bool
+	for i, m := range d.Members {
+		dir := etcdstart.DataBase + "/" + m.Name + ".etcd"
+		wal := etcdstart.WALBase + "/" + m.Name + ".etcd"
+		os.RemoveAll(dir)
+		os.RemoveAll(wal)
+		server.MainBootOnly(d, i)
+		_, errD := os.Stat(dir)
+		_, errW := os.Stat(wal + "/wal")
+		got = append(got, errD == nil && errW == nil)
+		os.RemoveAll(dir)
+		os.RemoveAll(wal)
+	}
+	return got
+}
+
+// TestMainBootOnly: the boot-only program's checks (non-vacuity of etcd_bootonly_robust, which has no premise
+// on the deployment). A well-formed deployment of the boot-only class (auth off, Retention 0, no workload that
+// grants leases: here a KV workload, and no workload) passes them and every member reaches NewServer; a
+// well-formed deployment outside the class (auth on, an auto-compactor, a lease-granting workload) and a
+// malformed one return before it.
+func TestMainBootOnly(t *testing.T) {
+	addr := func(i int) (string, string) {
+		return fmt.Sprintf("10.77.%d.1:2380", i+1), fmt.Sprintf("10.77.%d.1:2379", i+1)
+	}
+	tag := "bootonly" + strconv.FormatInt(time.Now().UnixNano()%1000000, 10)
+	mk := func(t *testing.T, sfx string, ws []Workload, cfg ServerCfg) Deployment {
+		d, err := RandomDeployment(tag+sfx, 3, addr, ws, testNodes(ws))
+		d.Cfg = cfg
+		if err = WellFormed(d); err != nil {
+			t.Fatalf("not well formed: %v: %v", d, err)
+		}
+		return d
+	}
+	all := func(bs []bool, want bool) bool {
+		for _, b := range bs {
+			if b != want {
+				return false
+			}
+		}
+		return len(bs) > 0
+	}
+	in := ServerCfg{SnapCount: 100, CatchUp: 5}
+	for _, c := range []struct {
+		name string
+		ws   []Workload
+	}{
+		{"kv", []Workload{{Kind: deployment.KV, Clients: 2, Ops: 3}}},
+		{"none", nil},
+		{"putget+leaseRead", []Workload{{Kind: deployment.PutGet}, {Kind: deployment.LeaseRead}}},
+	} {
+		t.Run("in/"+c.name, func(t *testing.T) {
+			d := mk(t, "i"+strconv.Itoa(len(c.ws)), c.ws, in)
+			if got := bootOnlyReached(t, d); !all(got, true) {
+				t.Fatalf("a deployment of the class did not reach NewServer at every member: %v", got)
+			}
+		})
+	}
+	out := []struct {
+		name string
+		ws   []Workload
+		cfg  ServerCfg
+	}{
+		{"auth", []Workload{{Kind: deployment.Auth}}, ServerCfg{SnapCount: 100, CatchUp: 5, Auth: true}},
+		{"authLease", []Workload{{Kind: deployment.AuthLease}}, ServerCfg{SnapCount: 100, CatchUp: 5, Auth: true}},
+		{"retention", []Workload{{Kind: deployment.KV, Clients: 2, Ops: 3}},
+			ServerCfg{CompactorMode: deployment.CompactorRevision, Retention: 10, SnapCount: 100, CatchUp: 5}},
+		{"leaseCatchup", []Workload{{Kind: deployment.LeaseCatchup}}, in},
+		{"leaseExpiry", []Workload{{Kind: deployment.LeaseExpiry}}, in},
+	}
+	for k, c := range out {
+		t.Run("out/"+c.name, func(t *testing.T) {
+			d := mk(t, "o"+strconv.Itoa(k), c.ws, c.cfg)
+			if got := bootOnlyReached(t, d); !all(got, false) {
+				t.Fatalf("a deployment outside the class reached NewServer: %v", got)
+			}
+		})
+	}
+	t.Run("malformed", func(t *testing.T) {
+		d := mk(t, "m", nil, in)
+		d.Cfg.SnapCount = 0
+		if got := bootOnlyReached(t, d); !all(got, false) {
+			t.Fatalf("a malformed deployment reached NewServer: %v", got)
+		}
+	})
 }
 
 // TestNodeCount checks that the auth workload's client machines are its principals.

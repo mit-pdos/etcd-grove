@@ -140,7 +140,7 @@ theorem srvChainWP_of_nr (R : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF
     (cd : context.ContextDesc (IProp GF)) (req : GoInterface) (info : Loc) (h : GoFunc)
     (Ψ : val → IProp GF) (Q : GoInterface → IProp GF) :
     srvInterceptorsNR Q ics Rs ∗ ([∗list] R ∈ Rs, R) ∗ context.isContext ci cd ∗ grpcRunCtx ci ∗
-      srvInfoIs info ∗ □ Q req ∗
+      srvInfoIs info ∗ srvInfoUtf8 info ∗ □ Q req ∗
       ((([∗list] R ∈ Rs, R) -∗ WP (srvHandlerCall h #(GoInterface.ok ci) #req)
           {{ v, ∃ resp err : GoInterface, ⌜v = PairV #resp #err⌝ ∗ go_etcd_io.etcd.cache.v3.srvErrOk err ∗
             ([∗list] R ∈ Rs, R) ∗ (([∗list] R ∈ Rs, R) -∗ Ψ v) }}) ∧
@@ -157,7 +157,7 @@ theorem srvChainWP_of_nr (R : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF
       rw [show srvInterceptorsNR (GF := GF) Q [] (R0 :: Rs) = iprop(⌜False⌝) from rfl]
       iintro ⟨%H, -⟩; exact H.elim
     | nil =>
-      iintro ⟨-, HRs, -, -, -, -, H⟩
+      iintro ⟨-, HRs, -, -, -, -, -, H⟩
       unfold srvChainWP
       iintro HR
       icases H with ⟨H, -⟩
@@ -176,13 +176,13 @@ theorem srvChainWP_of_nr (R : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF
     | cons R0 Rs =>
       rw [show srvInterceptorsNR (GF := GF) Q (ic :: ics) (R0 :: Rs) =
         iprop(srvInterceptorNR ic R0 Q ∗ srvInterceptorsNR Q ics Rs) from rfl]
-      iintro ⟨⟨#Hic, #Hoks⟩, HRs, #Hctx, #Hrc, #Hinfo, #HQ, H⟩
+      iintro ⟨⟨#Hic, #Hoks⟩, HRs, #Hctx, #Hrc, #Hinfo, #Hu, #HQ, H⟩
       ihave ⟨HR0, HRs⟩ := (BigSepL.bigSepL_cons (PROP := IProp GF) (Φ := fun _ R => R) (x := R0)
         (xs := Rs)).1 $$ HRs
       unfold srvChainWP
       iintro %h' #Hh' HR
       iunfold srvInterceptorNR at Hic
-      iapply Hic $$ HR0 Hctx Hrc Hinfo HQ
+      iapply Hic $$ HR0 Hctx Hrc Hinfo Hu HQ
       isplit
       · iintro HR0'
         iapply wp_wand_r
@@ -316,7 +316,8 @@ theorem wp_unaryHandlerNRMd (h : GoString) (srvTy reqTy repTy : go.GoType) (meth
     {elems : List go.InterfaceElem} [go.UnderlyingDirectedEq srvTy (go.InterfaceType elems)]
     {V : Type} [ZeroVal V] [TypedPointsto (GF := GF) V] [IntoValTyped (GF := GF) V reqTy]
     [FuncUnfold h [] (unaryHandlerImpl srvTy reqTy repTy meth fullMethod)]
-    {pkg : GoString} [IsPkgInit (IProp GF) pkg] :
+    {pkg : GoString} [IsPkgInit (IProp GF) pkg]
+    (hfm : utf8Valid fullMethod) :
   ∀ (Req Rep : ProtoMsg GF) (Spec : GrpcSpecMd Req Rep) (srv : GoInterfaceOk) (S : IProp GF)
     (ics : List GoFunc) (Rs : List (IProp GF)) (Q : GoInterface → IProp GF) (m : Req.M)
     (Φ : Rep.M → IProp GF) (Ψe : GoString → IProp GF)
@@ -388,6 +389,11 @@ theorem wp_unaryHandlerNRMd (h : GoString) (srvTy reqTy repTy : go.GoType) (meth
         · iunfold srvInfoIs
           iexists _
           iexact FullMethod
+        ihave #Hu : srvInfoUtf8 (GF := GF) «$r0_ptr» $$ []
+        · iunfold srvInfoUtf8
+          iexists _
+          iframe FullMethod
+          ipureintro; exact hfm
         wp_bind (App (App (App (App (Val #ui) _) _) _) _)
         iapply wp_true_sep
         iapply Hchain $$ [-] []

@@ -30849,6 +30849,48 @@ pass at fork `ffcd2bf`).
   retired outright (spec deleted); the contracts' pure premise gains the rest model's own image (with `clusterVerLogOk`),
   which `NewServerR` proves (`restart_clusterImageOk`); the restart branch transfers it to the image
   (`image_clusterImageOk`). See the axiom-review note's last section.
+## 2026-12-10 — #89 `backendUnderQuota` rung 1 (etcd-grove-d4, branch `i89d4-quota/2026-12-10`; plan #89 7587701790, refresh `/shared/tmp/etcd-grove-d4/i89/QUOTA-REFRESH.md`)
+Route approved by Upamanyu (#89 7420568193, answer 1) and assigned by coordinator-E (#89 7587360743): prove etcd's NOSPACE
+path, so `storage.NewBackendQuota.wp_proof` becomes a theorem and the opaque premise goes with nothing in its place. Steps
+(the premise stays until 9): 1 the quota's functions proved; 3 alarms in the server's KV model; 4 alarm store/boot over
+a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`NoSpaceDead*` deleted); 7
+`quotaAlarmer.check`'s NOSPACE branch; 8 `chainStep`'s quota arm; 9 retirement. Each step's texts go to coordinator-E first.
+### 2026-12-10 #89 step 1 (done, branch `i89d4-quota/2026-12-10`; approved coordinator-E #89 7587750370)
+- Translated with bodies (`storage.toml`): `NewBackendQuota`, `BackendQuota.Available`, `passthroughQuota.{Available,Cost}`,
+  `quotaLogOnce` (gen-init allocates the zero `Once`; storage's fact stays `True`).
+- `backend.backend.Size.spec`: pre `metricsInv b` (was `isBackend γ P W Pk b`; γ P W Pk dropped), post unchanged;
+  `backend.metricsInv_of_isBackend` (`InvBackend.lean`) for its callers (`bootstrapBackend`, `BackendBridge.bk_size`,
+  `apply.quotaBackend_of_isBackend`).
+- New proved specs: `storage.BackendQuota.Available.spec` (post `True`; stated at `HeapGS HasLC.hasLC`, as
+  `apply.quotaBackend` is), `storage.passthroughQuota.Available.spec` (post `b = true`), `storage.passthroughQuota.Cost.spec`
+  (post `True`). Not linked (gen-link `--check` does not need it); linking them is three lines of
+  `etc/link-lean-first-apply.txt`.
+- Found for step 9: `NewBackendQuota`'s proof needs storage's init fact to keep `quotaBackendBytes`'s `gaugeSetSpec`,
+  `DefaultQuotaSize`/`maxQuotaSize`'s `↦□` and `isOnce quotaLogOnce True True` (a gen-init fact change: `isPkgInit storage`
+  claims more). Draft: `/shared/tmp/etcd-grove-d4/i89/NewBackendQuota-draft.lean`.
+### 2026-12-10 #89 Q-G1: `chainStep`'s quota arm excludes "applied, then `ErrNoSpace`"
+- **Spec:** `apply.chainStep`'s `.quota c` arm (`Proof/go_etcd_io/etcd/server/v3/etcdserver/apply/Chain.lean:194-198`):
+  `| .quota c, rq, log, o => chainStep B c rq log o`.
+- **Defect:** true only under `backendUnderQuota`. Go's `quotaApplierV3.{Put,Txn,LeaseGrant}` (`server/etcdserver/apply/quota.go`)
+  apply the write first, then return `ErrNoSpace` if `Available` was false (`nonissues/etcd-apply-quota-nospace-after-write.md`),
+  i.e. `Outcome.applied l true`; the arm excludes it. `quotaApplierV3.Put.spec`'s docstring already describes the
+  `applied log' true` outcome, so the two disagree.
+- **Proposed change (step 8):** `| .quota c, rq, log, o => chainStep B c rq log o ∨ (quotaChecks (dispatchKind rq) = true ∧
+  ∃ l, chainStep B c rq log (.applied l false) ∧ o = .applied l true)`. Claims less of the appliers; its consumers (`closeOk`,
+  `chainClass`, `kvOutLT`, `ReqOn`, `EtcdServer.Txn`, `InvProposer`) handle the extra outcome (same `logAfter`).
+- **Decision:** pending (step 8's texts go to coordinator-E before the edit).
+### 2026-12-10 #89 Q-G2/G3: the capped layer's txn (follow-up of the 2026-12-08 capped-txn entry)
+- The capped layer's model passes a txn with a put (`KVModelDefs.lean:411-427`), Go refuses it (`capped.go:37-41`, `Cost > 0`).
+  Deciding it deterministically needs `Cost(r) > 0 ⇔ r has a put` (`storage/quota.go:149-174`: `int` sums with a signed max,
+  which an absurd request could overflow), i.e. a request-size bound in `BackendQuota.Cost.spec`; otherwise `chainStep`'s
+  capped txn arm stays nondeterministic. Class: undecided (no realistic Go issue). **Decision:** at step 3.
+### 2026-12-10 #89 Q-G4: SpecPlan's `applyEntryNormal` says the NOSPACE answer changes nothing
+- **Spec:** `SpecPlan/Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__applyEntryNormal.lean:23` ("the refusal
+  `.err .noSpace` is a `Step` with no change").
+- **Defect:** the quota applier applies the write before answering `ErrNoSpace` (nonissue above); SpecPlan's own `resMatch`
+  (`SpecPlan/Spec/go_etcd_io/etcd/server/v3/etcdserver/apply/Api.lean:648-651`) says so.
+- **Proposed change:** the docstring reads "the answer `.err .noSpace` follows the applied write (`resMatch`)"; a docstring fix.
+- **Decision:** approved, coordinator-E #89 7587750370 (docstring).
 ### 2026-12-10 #92 hServe kvnr G1a (il half; im half with G1d), G1b (il), G1c: the log interceptor refuses nothing
 - **Spec:** `Serve_dist.kvNR.law` (`Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/ServeOffLaws.lean`),
   `v3rpc.Server.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/Server.lean`) and
@@ -30947,6 +30989,41 @@ pass at fork `ffcd2bf`).
   `etc/link-lean-first-server.txt`; Link regenerated) deleted, with the axiom's `etc/axiom-tok-allow.txt` entries and
   `trunc`; docstrings that named them now say they are deleted.
 - **Decision:** approved, coordinator-E #92 7591800611.
+## 2026-12-10 — grpc-prometheus's `UnaryServerInterceptor`: the call's `FullMethod` valid UTF-8 (a false trust-boundary axiom; branch `prom-utf8/2026-12-10`; coordinator-E #92 7589434175)
+
+- **Spec:** `grpc_prometheus.ServerMetrics.UnaryServerInterceptor.spec`
+  (`Spec/github_com/grpc_ecosystem/go_grpc_middleware/providers/prometheus/ServerMetrics__UnaryServerInterceptor.lean`),
+  asserted by the axiom `grpc_prometheus.ServerMetrics.UnaryServerInterceptor.wp_proof`; its post is
+  `□ ∀ Q, srvInterceptorOk ic True Q` (`Proof/google_golang_org/grpc/InvGrpcBase.lean`), the server interceptor
+  contract, which `srvInterceptorNR` (etcd's own `newUnaryInterceptor`, `v3rpc.Server.spec`'s post) repeats.
+  SpecPlan: no spec of grpc-prometheus; its interceptor vocabulary (`v3rpc/Api.lean`'s `icEtcdOk`, `FullMethod ↦□ m`)
+  has the same gap if a grpc-prometheus spec is ever stated over it.
+- **Defect:** the axiom is false. `srvInterceptorOk` lets the interceptor be called with any `info` that `srvInfoIs`
+  admits, i.e. any `FullMethod` string, and claims it then never panics. grpc-prometheus's interceptor splits
+  `FullMethod` into the service and method label values and calls `CounterVec.WithLabelValues` in `ServerReporter`,
+  before the handler; client_golang v1.24.1's `WithLabelValues` panics on a label value that is not valid UTF-8
+  (`counter.go:283-288`, `validateLabelValues` `labels.go:166-184`). A program calling the interceptor with its own
+  `&grpc.UnaryServerInfo{FullMethod: "/svc/\xff"}` panics where the axiom says it does not. Not an etcd bug: etcd's
+  `info`s are allocated by the generated handlers with constant, ASCII method names (`_KV_Put_Handler`, ...).
+- **Evidence:** `examples/axiomcx/promutf8` (`TestInvalidUTF8FullMethod`: three invalid names panic before the handler;
+  `TestTransparent`, `TestValidNonASCIIFullMethod`, `TestInvalidUTF8NoSlash` pass; go1.27.3, providers/prometheus
+  v1.1.0, go-grpc-middleware/v2 v2.3.4, client_golang v1.24.1, grpc v1.84.0, as etcd's server pins). Review:
+  `notes/axiom-review/prom-utf8-fullmethod.md` (found by the G1d review, `/shared/tmp/etcd-grove-d4/hserve/g1d/REVIEW.md`).
+- **Change (before → after):** the server interceptor contracts take one more premise, `srvInfoUtf8 info` (new,
+  `InvGrpcBase.lean`: `∃ fm, FullMethod ↦□ fm ∗ ⌜utf8Valid fm⌝`, `utf8Valid` of `Proof/unicode/utf8/Valid.lean`, Go's
+  `utf8.ValidString`), beside `srvInfoIs info`, in `srvInterceptorOk` and `srvInterceptorNR`; `srvInfoIs` is unchanged.
+  So the axiom's text is unchanged and claims less: no panic only for a call whose method name is valid UTF-8. The
+  proved interceptors (`newLogUnaryInterceptor`, `newUnaryInterceptor`) ignore the premise. The callers discharge it
+  where the `info` is allocated: `srvChainWP_of_ok` takes `srvInfoUtf8 info`, and the generic generated-handler lemmas
+  (`etcdserverpb/UnaryHandlerLemmas.lean`'s four `wp_unaryHandler*`, QuePaxa's copy in `Replica/UnaryHandler.lean`)
+  take `utf8Valid fullMethod`, which each generated handler's proof gives by `decide` on its constant name (after
+  merging `lean` `0b4b1757a0`: also `srvChainWP_of_nr`, `wp_unaryHandlerNRMd` and its two callers, `KvNRRangeLinked`,
+  `KvNRTxnLinked`). No new
+  axiom, `sorry` or `native_decide`. Expected trust-base move: this axiom's fingerprint only, claims less.
+- **Decision:** approved, coordinator-E #92 7589434175 ("the axiom-only premise ... `FullMethod` is valid UTF-8 ... The
+  generated handlers discharge it by `decide` on their constant names"; polarity claims less, E's to approve).
+  Placement in the shared interceptor contract (`srvInfoUtf8` in `srvInterceptorOk`/`srvInterceptorNR`) instead of the
+  axiom's text: approved, coordinator-E #92 7592510109 (the stream interceptor's same gap: its own branch, next).
 ### 2026-12-10 #92 item 8: `bootstrapBackend.spec`'s first start drops `syncBackendDir`'s commit bound (branch `robust-bbcommit/2026-12-10`)
 
 - **Spec:** `bootstrapBackend.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapBackend.lean`), its first-start
