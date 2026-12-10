@@ -997,8 +997,8 @@ theorem srv_valAfter_last (h : Fs.NamesH) (j : Fs.Ino) (K : Nat → Prop) (b : G
 theorem dbNameCrash_mono (j : Fs.Ino) (h : Fs.NamesH) (P P' : Option Fs.Node → Prop)
     (hP : ∀ v, P v → P' v) : dbNameCrash (GF := GF) j h P ⊢ dbNameCrash j h P' := by
   unfold dbNameCrash
-  iintro ⟨%n, %X, #Hlb, #HX, %hp⟩
-  iexists n, X; iframe Hlb HX
+  iintro ⟨%n, #Hlb, %hp⟩
+  iexists n; iframe Hlb
   ipureintro; exact fun K hK => hP _ (hp K hK)
 
 /-- **The crash promise after the create** of the file `i` at an absent `db`: every crash leaves `db` naming
@@ -1009,8 +1009,8 @@ theorem dbNameCrash_create (j : Fs.Ino) (h : Fs.NamesH) (x s : Nat) (i : Fs.Ino)
       dbNameCrash j (h.log x (crEnt j dbName i s) (<[dbName := Fs.Node.file i]> h.cur))
         (fun v => v = some (Fs.Node.file i) ∨ (v = none ∧ D = ∅)) := by
   unfold dbNameCrash
-  iintro ⟨%n, %X, #Hlb, #HX, %hp⟩
-  iexists n, X; iframe Hlb HX
+  iintro ⟨%n, #Hlb, %hp⟩
+  iexists n; iframe Hlb
   ipureintro
   intro K hK
   by_cases hKx : K x
@@ -1021,25 +1021,6 @@ theorem dbNameCrash_create (j : Fs.Ino) (h : Fs.NamesH) (x s : Nat) (i : Fs.Ino)
     rw [srv_valAfter_skip _ _ _ _ _ _ _ hKx]
     refine ⟨?_, hD⟩
     rw [hp K (fun xe hxe hlt => hK xe (by simp [Fs.NamesH.log, hxe]) hlt), hn]
-
-/-- **The crash promise after the create, the create committed** (#88 ask 2, `Open`'s sync): with the
-create's entry `x` committed (`osCommitted`, kept by every crash), every crash leaves `db` naming the file. -/
-theorem dbNameCrash_created (j : Fs.Ino) (h : Fs.NamesH) (x s : Nat) (i : Fs.Ino) :
-    dbNameCrash (GF := GF) j h (· = h.cur !! dbName) ∗ Fs.osCommitted x ⊢
-      dbNameCrash j (h.log x (crEnt j dbName i s) (<[dbName := Fs.Node.file i]> h.cur))
-        (· = some (Fs.Node.file i)) := by
-  unfold dbNameCrash
-  iintro ⟨⟨%n, %X, #Hlb, #HX, -⟩, #Hx⟩
-  iexists n, x :: X
-  iframe Hlb
-  isplitr
-  · iapply BigSepL.bigSepL_cons.2; iframe Hx HX
-  ipureintro
-  intro K hK
-  have hKx : K x := hK (x, crEnt j dbName i s, <[dbName := Fs.Node.file i]> h.cur)
-    (by simp [Fs.NamesH.log]) (.inr List.mem_cons_self)
-  rw [srv_valAfter_last _ _ _ _ _ _ _ hKx (.inl (by simp [crEnt, Fs.MetaOp.slots]))]
-  exact GMap.lookup_insert _ _ _
 
 /-- What `openFileC` knows at an absent name. -/
 theorem openFileC_none (h : Fs.NamesH) (b : GoString) (D : Data) :
@@ -1282,8 +1263,8 @@ theorem dbNameCrash_rename (j : Fs.Ino) (h : Fs.NamesH) (x s : Nat) (i' : Fs.Ino
       dbNameCrash j (h.log x (renFileEnt j tmpName j dbName i' h s) (<[dbName := Fs.Node.file i']> h.cur))
         (fun v => ∃ i ∈ I ++ [i'], v = some (.file i)) := by
   unfold dbNameCrash
-  iintro ⟨%n, %X, #Hlb, #HX, %hp⟩
-  iexists n, X; iframe Hlb HX
+  iintro ⟨%n, #Hlb, %hp⟩
+  iexists n; iframe Hlb
   ipureintro
   intro K hK
   by_cases hKx : K x
@@ -1300,13 +1281,11 @@ theorem dbNameCrash_logged (j : Fs.Ino) (h : Fs.NamesH) (x : Nat) (e : Fs.LogEnt
     Fs.osCommitLb n ⊢ dbNameCrash (GF := GF) j (h.log x e c) (· = c !! dbName) := by
   unfold dbNameCrash
   iintro #Hlb
-  iexists n, []
+  iexists n
   iframe Hlb
-  isplitr
-  · iapply BigSepL.bigSepL_nil.2; iempintro
   ipureintro
   intro K hK
-  have hKx : K x := hK (x, e, c) (by simp [Fs.NamesH.log]) (.inl hx)
+  have hKx : K x := hK (x, e, c) (by simp [Fs.NamesH.log]) hx
   exact srv_valAfter_last _ _ _ _ _ _ _ hKx hw
 
 /-- `claimOut` at `db` after the rename is the claim at `renDbH`. -/
@@ -1803,10 +1782,10 @@ theorem dbName_crash (Q : Fs.OsState → Fs.OsState → Prop) (L L' : GooseLocal
         Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) D tt V' := by
   iintro #Hsh Hr Hcl Hnc
   unfold dbNameCrash
-  icases Hnc with ⟨%n, %X, #Hlb, HX, %hP⟩
+  icases Hnc with ⟨%n, #Hlb, %hP⟩
   ihave Hcls : Fs.osClaims L [((j, Fs.NameSet.only [dbName], h), DFrac.own (1 : Qp).half)] $$ [Hcl]
   · unfold Fs.osClaims dbClaim; iapply BigSepL.bigSepL_singleton.2; iexact Hcl
-  imod Fs.crashRest_regionX' Q L L' D tt V' R _ n X ⊤ CoPset.subseteq_top $$ Hsh Hr Hcls Hlb HX
+  imod Fs.crashRest_region' Q L L' D tt V' R _ n ⊤ CoPset.subseteq_top $$ Hsh Hr Hcls Hlb
     with ⟨%hreg, Hr, -⟩
   imodintro
   iframe Hr
@@ -2170,10 +2149,8 @@ theorem srvCrash_law_holds : srvCrash.law (GF := GF) := by
     · unfold dbClaim; iexact Hdb1
     isplitr
     · unfold dbNameCrash
-      iexists 0, []
+      iexists 0
       iframe Hlb0
-      isplitr
-      · iapply BigSepL.bigSepL_nil.2; iempintro
       ipureintro
       intro K _
       rw [srv_namesOf_nil_valAfter V' hV2, srv_namesOf_cur]

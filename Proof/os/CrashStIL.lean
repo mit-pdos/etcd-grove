@@ -27,7 +27,6 @@ module
 
 public import Proof.os.CrashStIOps
 public import Proof.os.FsyncMask
-public import GooseLang.Ext.Fs.FsyncCommit
 public import GooseLang.Ext.Fs.FsNoErr
 public import GooseLang.Ext.Fs.NoErrSpecsOpen
 public import GooseLang.Ext.Fs.NoIoErrResize
@@ -1001,42 +1000,6 @@ theorem wp_osFsync_L (fd : w64) (dq : DFrac) (d : OsFd) (N : Namespace)
     · iapply (csOwnL_intro Tok d.ino _ m rfl Hl)
       iframe
     iexact HF2
-
-/-- **`wp_osFsync_L` committing the file's create entry** (#88 ask 2): with `osCreatedAtO d.ino xo`,
-on success also `osCommittedO xo` (`wp_fsyncCommitW`, `GooseLang/Ext/Fs/FsyncCommit.lean`, around
-`wp_osFsync_L` itself). -/
-theorem wp_osFsync_LC (fd : w64) (dq : DFrac) (d : OsFd) (N : Namespace)
-    (I : IProp GF) [Persistent I] (Tok : CSt → IProp GF) (Ok : CSt → Prop)
-    (hacc : CsAcc (L := L) N I Tok Ok d.ino) (m : OsMeta) (bs : List ByteG) (c : Nat → Bool)
-    (hN : ↑osN ⊆ (⊤ : CoPset) \ ↑N)
-    (hcov : ∀ b, b < m.size → m.dlo ≤ b → b < m.dhi →
-      c b = true ∨ ∃ x, bs[b]? = some x ∧ x = durB x.1)
-    (hok : Ok (csSynced m [] [] bs 0 0)) (xo : Option Nat) (Φ : val → IProp GF) :
-    ⊢ osInv (L := L) -∗ I -∗ osCreatedAtO (L := L) d.ino xo -∗ osFd (L := L) fd dq d -∗
-      csOwnL (L := L) Tok d.ino ⟨m, bs, 0, 0, .idle⟩ -∗
-      cBytes (L := L) d.ino (fun _ => DFrac.own (1 : Qp).half) c 0 bs -∗
-      (∀ e : w64,
-        ((⌜e = 0⌝ ∗ csOwnL (L := L) Tok d.ino (csSynced m [] [] bs 0 0) ∗
-            cBytes (L := L) d.ino (fun _ => DFrac.own (1 : Qp).half) c 0 (bs.map (fun x => durB x.1)) ∗
-            osCommittedO (L := L) xo) ∨
-         (⌜e ≠ 0 ∧ e ≠ EINTR ∧ ¬ FsNoErr⌝ ∗ csOwnL (L := L) Tok d.ino ⟨m, bs, 0, 0, .idle⟩ ∗
-            cBytes (L := L) d.ino (fun _ => DFrac.own (1 : Qp).half) c 0 bs)) -∗
-        osFd (L := L) fd dq d -∗ Φ (#e)) -∗
-      WP (ExternalOp fsExt.name "Fsync" (Val (#fd))) {{ Φ }} := by
-  iintro #Hos #Hinv #Hcr Hfd Hown Hc HΦ
-  iapply wp_fsyncCommitW fd dq d xo Φ CoPset.subseteq_top $$ Hcr Hfd
-  iintro Hfd
-  iapply wp_osFsync_L fd dq d N I Tok Ok hacc m bs c hN hcov hok _ $$ Hos Hinv Hfd Hown Hc
-  iintro %e Hr Hfd HC
-  iapply HΦ $$ %e [Hr HC] Hfd
-  icases Hr with (⟨%he, Hown, Hb⟩ | Hr)
-  · ileft
-    iframe Hown Hb
-    isplitr
-    · ipureintro; exact he
-    iapply HC
-    ipureintro; rw [he]
-  · iright; iexact Hr
 
 end ops
 
