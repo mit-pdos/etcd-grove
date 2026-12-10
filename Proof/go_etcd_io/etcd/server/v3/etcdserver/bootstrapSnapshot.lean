@@ -85,8 +85,8 @@ theorem bootSnap.osPathS_cleanAbs_k (R : Fs.Roots) (d : GoString) (dq : DFrac) (
 
 end lentAux
 
-/-- The snapshot directory is `snap` of the member directory (the member directory's path clean). -/
 open Fs in
+/-- The snapshot directory is `snap` of the member directory (the member directory's path clean). -/
 theorem bootSnap.snapDirOf_child' {dd : GoString} (hm : filepath.CleanAbs (path.joinModel [dd, go!"member"])) :
     config.snapDirOf dd = child (path.joinModel [dd, go!"member"]) go!"snap" := by
   unfold config.snapDirOf
@@ -102,6 +102,7 @@ theorem bootSnap.qp_below2 (q qm : Qp) : ∃ c : Qp, c < q ∧ c < qm := by
     (by_cases hle : q.val ≤ qm.val <;>
       simp only [QpMin, hle, ↓reduceIte, Qp.lt_iff, Qp.val_half] <;> grind)
 
+set_option maxHeartbeats 1000000 in
 theorem bootstrapSnapshot.wp_proof
     (hSnapDir : config.ServerConfig.SnapDir.spec (GF := GF) (hG := hG))
     (hTouch : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
@@ -485,8 +486,8 @@ theorem bootstrapSnapshot.wp_proof
     iexists _, J, hJ, n
     iframe Hinv Hsh Hab Hp Hc Hm HLd HJ HLdJ Hcm
     ipureintro
-    refine ⟨hJ'', fun p hp => by cases hp, fun _ => hn', fun p hp => by cases hp, fun _ => hJ4, hJn _,
-      fun b hb => ?_, hJn _⟩
+    refine ⟨hJ'', (fun _ hp => nomatch hp), (fun _ => hn'), (fun _ hp => nomatch hp), (fun _ => hJ4), hJn _,
+      (fun b hb => ?_), hJn _⟩
     rw [hJn b] at hb; simp at hb
   · -- a found snapshot directory: `TouchDirAll`'s `.dir` arm, the probe lent by `LdJ`
     wp_start as ⟨#Hzlg, %hqr, #Hinv, #Hsh, #Hab, Hp, Hc, Hm, HLd, #HLm, Hpre⟩
@@ -558,10 +559,10 @@ theorem bootstrapSnapshot.wp_proof
       · left
         rw [hrest s ht] at hs
         have h1 := honly s hs
-        simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at h1
+        simp only [List.mem_cons, List.not_mem_nil, _root_.or_false] at h1
         rcases h1 with h1 | h1
         · exact absurd h1 ht
-        · subst h1; simp [snap.snapDirNames]
+        · rw [h1]; first | decide | simp [snap.snapDirNames]
     wp_auto
     -- `RemoveMatchFile(cfg.Logger, cfg.SnapDir(), tmp)`
     wp_apply (hSnapDir cfg_ptr DFrac.discard cfg.DataDir' Hlen) as #HDDr
@@ -707,8 +708,8 @@ theorem bootstrapSnapshot.wp_proof
     iexists _, js0, h', 0
     iframe Hinv Hsh Hab Hp Hc Hm HLd HJ HLdJ Hcm
     ipureintro
-    refine ⟨hJ'', fun p hp => by cases hp; rfl, fun hp => by cases hp, fun _ _ => rfl, fun hp => by cases hp,
-      htouch, fun b hb => ?_, hrest go!"db" (by decide)⟩
+    refine ⟨hJ'', (fun p hp => by first | (cases hp; rfl) | (simp only [Option.some.injEq] at hp; rw [← hp])), (fun hp => nomatch hp), (fun _ _ => rfl), (fun hp => nomatch hp),
+      htouch, (fun b hb => ?_), hrest go!"db" (by decide)⟩
     by_cases ht : b = go!".touch"
     · rw [ht] at hb; rw [htouch] at hb; simp at hb
     · rw [hrest b ht] at hb

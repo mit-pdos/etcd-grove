@@ -86,7 +86,8 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.RemoveMatchFile.wp_proof
   · obtain ⟨rfl, -, hnm, -, hout⟩ := hrd
     obtain ⟨srt, hperm, -, hrs⟩ := hout
     simp only [fileutil.optsExt, List.foldl_nil, ↓reduceIte] at hrs
-    subst hrs
+    have hrs' : srt = rs := by first | exact hrs | exact hrs.symm
+    subst hrs'
     -- (2026-12-09, G-S7c item 2) every listed name is present, so `matchFunc` rejects it
     have hsome : ∀ v ∈ srt, (h.cur !! v).isSome := fun v hv => by
       have hmem : v ∈ names := by

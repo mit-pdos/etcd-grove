@@ -48,11 +48,11 @@ theorem bootstrapSnapshot.spec_fresh (hS : bootstrapSnapshot.spec (GF := GF) (hG
         srvRestartDirs cfg.DataDir' }} := by
   rcases hfs : backend.theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
   · simp only [bootFs.dirFresh, backend.onFs_none hfs]
-    wp_start as ⟨-, H, -⟩
+    iintro %Φ ⟨-, -, H, -⟩ -
     iexfalso; iexact H
   simp only [bootFs.dirFresh, bootFs.dataLeft, snapFreeAll, backend.fileFree, backend.fileFreeDur, snap.snapDirOwn,
     snap.snapDirOwnAt, srvRestartDirs, bootFs.restartDir, backend.onFs_some hfs]
-  wp_start as ⟨#Hzlg, Hdf, Hdl⟩
+  iintro %Φ ⟨#Hpkg, #Hzlg, Hdf, Hdl⟩ HΦ
   icases Hdf with ⟨%R, %j, %h, ⟨%hclean, %hmlen, %hcur⟩, #Hinv, #Hsh, #Hab, Hp, Hc, Hn⟩
   -- (AR-10 graceful rows, 2026-12-03) the data directory's leftover (`bootFs.dataLeft`)
   icases Hdl with ⟨%R', %Jd, %dqd, %hJd, ⟨%hdclean, %hdlen, %hdn⟩, #Hsh', Hpd, Hnd⟩
