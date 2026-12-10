@@ -215,13 +215,14 @@ private theorem csRoC_csPtsCC (p : Loc) (c : CSC) : csRoC (GF := GF) p c ⊢ csP
   simp
 
 /-- **The reopen's snapshot** (`bootstrap.go:832-837`): `&raftpb.Snapshot{Metadata: &raftpb.SnapshotMetadata{Index:
-new(ci), Term: new(t), ConfState: pc}}`, `pc` a frozen conf state: frozen at its content. -/
-private theorem snapLit_snapOptCC (sp pm pc pi pt : Loc) (vs : raftpb.Snapshot) (vm : raftpb.SnapshotMetadata)
+new(ci), Term: new(t), ConfState: pc}}`, `pc` a frozen conf state: owned at `1` but for the frozen conf state
+(`snapCCcs`, run 11, P10-2). -/
+private theorem snapLit_snapCCcs (sp pm pc pi pt : Loc) (vs : raftpb.Snapshot) (vm : raftpb.SnapshotMetadata)
     (c : CSC) (ci t : w64) (E : CoPset)
     (hsD : vs.Data' = slice.nil) (hsM : vs.Metadata' = pm) (hsU : vs.unknownFields' = slice.nil)
     (hmC : vm.ConfState' = pc) (hmI : vm.Index' = pi) (hmT : vm.Term' = pt) (hmU : vm.unknownFields' = slice.nil) :
     (sp ↦ vs ∗ pm ↦ vm ∗ pi ↦ ci ∗ pt ↦ t ∗ csRoC pc c : IProp GF) ⊢
-      |={E}=> snapOptCC sp DFrac.discard (some ⟨none, some ⟨some c, some ci, some t, []⟩, []⟩) := by
+      |={E}=> snapCCcs sp ⟨some c, some ci, some t, []⟩ := by
   iintro ⟨Hs, Hm, Hi, Ht, #Hc⟩
   ihave %Hsn := typedPointsto_not_null $$ Hs
   ihave %Hmn := typedPointsto_not_null $$ Hm
@@ -243,22 +244,13 @@ private theorem snapLit_snapOptCC (sp pm pc pi pt : Loc) (vs : raftpb.Snapshot) 
   imod pbMsg_alloc raftpb.SnapshotMetadata pm vm.state' vm.sizeCache' slice.nil [] E (ufWire_nil _) $$
     [mstate mSC mUF Hnil2] with #Hpbm
   · iframe
-  imod (typedPointsto_dfractional (GF := GF) _ slice.nil).dfractional_persist _ $$ sData with #sData
-  imod (typedPointsto_dfractional (GF := GF) _ pm).dfractional_persist _ $$ sMeta with #sMeta
-  imod (typedPointsto_dfractional (GF := GF) _ pc).dfractional_persist _ $$ mCS with #mCS
-  imod (typedPointsto_dfractional (GF := GF) _ pi).dfractional_persist _ $$ mI with #mI
-  imod (typedPointsto_dfractional (GF := GF) _ pt).dfractional_persist _ $$ mT with #mT
   imodintro
-  simp only [snapOptCC]
-  iunfold ownSnapCC
-  iexists slice.nil, pm
+  iunfold snapCCcs
+  iexists pm
   isplitr
   · ipureintro; exact Hsn
   iframe sData sMeta Hpbs
-  isplitr
-  · iunfold bytesCC; ipureintro; rfl
-  simp only [smOptCC]
-  iunfold smPtsCC
+  iunfold smPtsCCcs
   iexists pc, pi, pt
   isplitr
   · ipureintro; exact Hmn
@@ -803,16 +795,16 @@ theorem bootstrappedWAL.catchUpWithBackend.wp_proof
       -- `sn := &raftpb.Snapshot{Metadata: &raftpb.SnapshotMetadata{Index: &ci, Term: &ciTerm, ConfState: &cs}}`
       rename_i pIdx
       irename : (pIdx ↦ c0) => HIdx
-      imod (snapLit_snapOptCC «$r0_ptr» «$v0_ptr» cs_ptr pIdx «$v1_ptr»
+      imod (snapLit_snapCCcs «$r0_ptr» «$v0_ptr» cs_ptr pIdx «$v1_ptr»
         (raftpb.Snapshot.mk zeroValDef slice.nil «$v0_ptr» slice.nil 0)
         (raftpb.SnapshotMetadata.mk zeroValDef cs_ptr pIdx «$v1_ptr» slice.nil 0)
         ⟨keys.filter (fun k => !(membership.learnerOfBk bk k)), keys.filter (membership.learnerOfBk bk), [], [], none,
           []⟩ c0 t0 ⊤ rfl rfl rfl rfl rfl rfl rfl) $$ [«$r0» «$v0» HIdx «$v1»] with HSn
       · iframe; iexact Hcs
       -- the reopen (the caller's `reopenK`)
-      ihave Hwp := Hreopen $$ %«$r0_ptr» %DFrac.discard
-        %(⟨none, some ⟨some ⟨keys.filter (fun k => !(membership.learnerOfBk bk k)),
-          keys.filter (membership.learnerOfBk bk), [], [], none, []⟩, some c0, some t0, []⟩, []⟩ : SnapC)
+      ihave Hwp := Hreopen $$ %«$r0_ptr»
+        %(⟨keys.filter (fun k => !(membership.learnerOfBk bk k)), keys.filter (membership.learnerOfBk bk), [], [],
+          none, []⟩ : CSC)
         %d3 %rfl HSn HQ3 Hsyn3 Hunl Hcpd Hcp Harea Hpool Htok Hown
       wp_bind (App (App (Val #(functions openWALFromSnapshot [])) _) _)
       iapply (wp_wand (Φ := fun v => iprop(∃ (wN hpN : Loc) (eslN : GoSlice) (spN mpN : Loc),

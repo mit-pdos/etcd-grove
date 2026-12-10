@@ -243,7 +243,9 @@ the area frame's fraction `qp` (fixed before the call, as `catchUpWithBackend.sp
 from `PostWg w γs`, `Kr`, the backend's resources `KrB be`, the read's fact `CIf (ci, ciTerm)`, the raft-term read
 `ViewR (some (ci, rt))`, two later credits (one per record's hook) and what the first open left (the logger, the old
 snapshot, the entries, the area's frame); `hA` (spec branch 3A, `Save(st, nil)`'s post) and `hB` (branch 3B, the
-reopen's `KB`) map the kit's results back to `PostWA` at `catchUpRes`, with `KrB be` and the frame at the same `qp`. -/
+reopen's `KB`) map the kit's results back to `PostWA` at `catchUpRes`, with `KrB be` and the frame at the same `qp`,
+`hB` with the reopened snapshot owned but for its frozen conf state (`snapCCcs`, P10-2); `hclose` (P10-1, E #84
+7601674536) gives what `Close(.shared γs)` takes on catch-up's error (Go closes the WAL, `bootstrap.go:706-708`). -/
 structure bootRestartG.lensA {Ph : Type} [LE Ph] [Std.IsPreorder Ph] (Nk : Namespace) (Wt RowsT RowsP : Ph → IProp GF)
     (Sl : IProp GF) (a : WalA GF) (id cid : w64) (iw : Nat) (σ : StorContents) (Hs : WalHist) (o0 o1 : Ph)
     (PostW : Loc → IProp GF) (Kr : IProp GF) (KrB : GoInterface → IProp GF) (ViewR : Option (w64 × w64) → IProp GF)
@@ -294,13 +296,22 @@ structure bootRestartG.lensA {Ph : Type} [LE Ph] [Std.IsPreorder Ph] (Nk : Names
       ⌜uint.nat σ.hs.Commit' < uint.nat ci ∧ ciTerm ≠ W64 0 ∧
         (∃ (cs : ConfStateM) (al : Bool), (σ', Hs') = catchUpRes σ Hs ci ciTerm rt cs al) ∧
         ∃ d' : WalDur, walFilesFactsC id cid σ' Hs' d' ∧ d'.cut = 0 ∧ d'.pur = 0⌝ ∗
-      □ CIf (ci, ciTerm) ∗ PostWA w' σ' Hs' ∗ KrB be ∗ (∃ sc : SnapC, snapOptCC sp' (DFrac.own 1) (some sc)) ∗
+      □ CIf (ci, ciTerm) ∗ PostWA w' σ' Hs' ∗ KrB be ∗
+      (∃ co' : Option CSC, snapCCcs sp' ⟨co', some σ'.base.index', some σ'.base.term', []⟩) ∗
       (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
        iprop(Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half ∗ Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗
         WalFs.walAreaRes a.jr)) ∗
       mp ↦ snapshotMetadata.mk id cid ∗
       ∃ (σr : StorContents) (esL' : List Loc), walSrvP.hsIn hp σr.hs ∗ esl ↦*□ esL' ∗
         WalFs.walEntsIn walSrvP esL' σr.ents ∗ ⌜σr.hs = σ'.hs ∧ σr.ents.map walEntUnwrap = σ'.ents⌝
+  -- R10-1 (P10-1, coordinator-E #84 7601674536): catch-up's error (spec branch 2): Go closes the WAL
+  -- (`bwal.w.Close()`, bootstrap.go:706-708)
+  hclose : ∀ (inj : go.BasicIntoValInj) (w : Loc) (γs : WalFs.WalShN),
+    (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; letI := inj
+    PostWg w γs ∗ Kr ⊢ |={⊤}=> WalFs.walOpenWS a.Sio walSrvP walSrvMr w a.dir γs 1 ∗ WalFs.walPurgeW w a.dir ∗
+      WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r ∗
+      AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI a.dir γs.inc d }> @ WalFs.walAuMask, ∅
+        <{ WalFs.walDiskAtI a.dir γs.inc d, COMM True }>)
 
 /-- **The torn tail on the lent files** (open; the torn arm of `specRestartAtM` at `FwT`): after `bootstrapBackend`
 returned a backend whose snapshot is above the files' base pair (the files torn), `bootstrapWALFromSnapshot` does not
@@ -754,7 +765,7 @@ def bootRestartG.walMid (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c
           (co' : Option CSC),
         ⌜Rel σ' Hs' ∧ walReadFacts σ' ∧ (σ'.b = 0 → σ'.base.term' = W64 0)⌝ ∗
         bwl ↦ bootstrappedWAL.mk cfg.Logger' true w hp esl sp mp ∗ bkl ↦ bk ∗
-        ownSnapCC sp (DFrac.own 1) ⟨none, some ⟨co', some σ'.base.index', some σ'.base.term', []⟩, []⟩ ∗
+        snapCCcs sp ⟨co', some σ'.base.index', some σ'.base.term', []⟩ ∗
         bootBackendRowsRAtX cfg bk γA cil d cl σ'.hs.Term' (bootPathRow cfg d.γB.db (some i0)) Lk ∗
         bootBackendNewM cl N γA d D (some i0) Ir ∗
         (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
@@ -784,6 +795,7 @@ theorem bootRestartG.walMid_le (hC : bootRestartG.callees (GF := GF) (hG := hG))
   intro bkl bk co qp γA cil d hm0 hbD
   iintro %Φ ⟨#Hpkg, #Hzlg, #HrtC, Hbk, Hsnap, Hw, #HSl, Hfh, Harea, Hrows, -, Hnew, Htok⟩ HΦ
   have hle : uint.nat γA.m0.1 ≤ uint.nat σ.hs.Commit' := by rw [hm0]; exact hic
+  iapply wp_fupd
   wp_apply (bootRestartG.walFromSnap_wp hC Nk Wt RowsT RowsP Sl a id cid iw σ Hs o0 o1 PostW hL cfg bkl bk co qp
       γA cil d cl N D (some i0) (bootPathRow cfg d.γB.db (some i0)) hf hns hdir hdne hle Lk Ir)
     $$ [Hbk Hsnap Hw Hfh Harea Hrows Hnew]
@@ -794,6 +806,7 @@ theorem bootRestartG.walMid_le (hC : bootRestartG.callees (GF := GF) (hG := hG))
   ihave Hez := entsPtsZ_of_walEntsIn esl esL dw.H dw.cut (basePair σ) σr σ hfc.2.2.2.2.2.2.2 hrd Hσr.2 $$ [Hesl Hents]
   · iframe Hents; iexact Hesl
   ihave HPW := hPostW w $$ HPW
+  imod ownSnapCC_snapCCcs bk.snapshot' _ $$ Hsnap with Hsnap
   iapply HΦ
   iframe Htok
   iright
@@ -1339,7 +1352,7 @@ theorem bootstrap.wp_restartKeptCore (hC : bootRestartG.callees (GF := GF) (hG :
   subst Heq
   try wp_auto
   -- (22-25) the snapshot's conf state from the backend's members
-  icases snapCC_meta_open sp _ $$ Hsnap with ⟨%pm, %Hsnn, Hsmeta, Hsm, Hsclose⟩
+  icases snapCCcs_meta_open sp _ $$ Hsnap with ⟨%pm, %Hsnn, Hsmeta, Hsm, Hsclose⟩
   rw [show decide (sp = null) = false from decide_eq_false Hsnn]
   try wp_auto
   rw [Hbe1]
@@ -1349,7 +1362,7 @@ theorem bootstrap.wp_restartKeptCore (hC : bootRestartG.callees (GF := GF) (hG :
     $$ [Htok Hnew] as %csv ⟨Htok, Hnew, %keys, ⟨%Hkeys, %Hknd, %Hcsv⟩, Hvs, Hls⟩
   · iframe Htok Hnew; try iframe #
     ipureintro; exact Hlgnn
-  icases smCC_setCS pm _ $$ Hsm with ⟨%pc, %Hpmnn, Hpc, Hset⟩
+  icases smCCcs_setCS pm _ $$ Hsm with ⟨%pc, %Hpmnn, Hpc, Hset⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Hs with ⟨Hs, %Hslnn⟩
   iStructNamedSuffix Hbw "W"
   iStructNamedSuffix Hs "S"
