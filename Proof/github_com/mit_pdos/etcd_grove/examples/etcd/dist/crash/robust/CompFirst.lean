@@ -341,13 +341,14 @@ theorem compDataIdle_fresh (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (j
 halves (the member invariant's and the WAL store's), the data's `dataFresh` at `.absent` (the member's half; the
 component's half in the carry), and the carry `dataCarry … false` at the empty abstract state (the index floor at `0`,
 no received image), at fresh names for the given roots, data directory and remaining data name (`γd`). -/
-theorem compLife_alloc (L : GooseLocalGS GF) (cl : DataCl GF) (R : Fs.Roots) (rw dd : GoString) (γd : GName) :
+theorem compLife_alloc (L : GooseLocalGS GF) (cl : DataCl GF) (R : Fs.Roots) (rw dd : GoString) (γd γkb : GName) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
-    ⊢ |==> ∃ N : CompN, ⌜N.c.R = R ∧ N.c.rw = rw ∧ N.c.dd = dd ∧ N.c.γd = γd⌝ ∗
+    ⊢ cl.KBown -∗ |==> ∃ N : CompN, ⌜N.c.R = R ∧ N.c.rw = rw ∧ N.c.dd = dd ∧ N.c.γd = γd ∧ N.γkb = γkb⌝ ∗
       Perennial.EtcdGrove.Robust.walFresh N.γwf (1 : Qp).half WalFresh.none ∗
       Perennial.EtcdGrove.Robust.walFresh N.γwf (1 : Qp).half WalFresh.none ∗
       dataFresh N.c.γf (1 : Qp).half DbFresh.absent ∗ dataCarry L N.c cl false DataAbs.empty := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
+  iintro Ho
   imod Perennial.EtcdGrove.Robust.walFresh_alloc (GF := GF) WalFresh.none with ⟨%γwf, Hw1, Hw2⟩
   imod dghostVar_alloc (GF := GF) (some DbFresh.absent : Option DbFresh) with ⟨%γf, Hf⟩
   icases dghostVar_split γf (some DbFresh.absent : Option DbFresh) (DFrac.own (1 : Qp).half)
@@ -357,22 +358,22 @@ theorem compLife_alloc (L : GooseLocalGS GF) (cl : DataCl GF) (R : Fs.Roots) (rw
   imod mono_nat_own_alloc (GF := GF) 0 with ⟨%γrm, Hrm, -⟩
   imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := backend.Data) with ⟨%γs, Hs⟩
   imodintro
-  iexists ⟨⟨R, rw, dd, γs, γd, γf, γix, γrm⟩, γwf⟩
+  iexists ⟨⟨R, rw, dd, γs, γd, γf, γix, γrm⟩, γwf, γkb⟩
   isplitr
-  · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
+  · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl⟩
   iframe Hw1 Hw2
   isplitl [Hf1]
   · unfold dataFresh; iexact Hf1
   unfold dataCarry
   simp only [Bool.false_eq_true, ↓reduceIte]
-  isplitl [Hf2]
+  isplitl [Hf2 Ho]
   · isplitl [Hf2]
     · iexists DbFresh.absent
       isplitl [Hf2]
       · unfold dataFresh; iexact Hf2
       ipureintro
       exact ⟨DbFresh.absent, ⟨rfl, rfl⟩, fun _ h _ => h⟩ -- (D10 carry guard, applied by H7)
-    iapply Perennial.EtcdGrove.Robust.dataKBLeft_gone cl (d := DataAbs.empty) rfl
+    iapply Perennial.EtcdGrove.Robust.dataKBLeft_gone cl (d := DataAbs.empty) rfl $$ Ho
   isplitl [Hix Hrm]
   · iexists 0
     isplitl [Hix Hrm]
@@ -571,10 +572,13 @@ theorem I_comp_first_X (c : ClusterNames) (d : Deployment) (boot : List LogEntry
   iunfold etcdstart.memberSlice at Hslice
   icases Hslice with ⟨⟨Hp, Hkf, ⟨#Hnbg, Hrs, Hv⟩, %γd, %hγd, Hsd⟩, Hw, ⟨Hst, Hcok, Hrev, Hreg⟩, Ht⟩
   -- the lifecycles
-  imod (compLife_alloc (atCtx ⟨fl, lctx, nh, gs, th, cr⟩) P.cl a.R a.r (memberDataDir m.name) γd)
+  -- (hKBnone (C′)) the data client's lineage, allocated once, with its unshot `wal.Create` witness
+  imod P.cl.KBalloc with ⟨%γkb, Hkn, Hko⟩
+  imod (compLife_alloc (atCtx ⟨fl, lctx, nh, gs, th, cr⟩) (P.cl.at γkb) a.R a.r (memberDataDir m.name) γd γkb) $$ Hko
     with ⟨%N, %hN, Hw1, Hw2, Hdf, Hdc⟩
-  obtain ⟨hNR, hNrw, hNdd, hNγd⟩ := hN
-  ihave Hdi := compDataIdle_fresh (atCtx ⟨fl, lctx, nh, gs, th, cr⟩) N.c P.cl jd hn (by rw [hNR, hNdd]; exact hdR) hs
+  obtain ⟨hNR, hNrw, hNdd, hNγd, hNkb⟩ := hN
+  subst hNkb
+  ihave Hdi := compDataIdle_fresh (atCtx ⟨fl, lctx, nh, gs, th, cr⟩) N.c (P.cl.at N.γkb) jd hn (by rw [hNR, hNdd]; exact hdR) hs
     he $$ Hnm
   imodintro
   isplitr []

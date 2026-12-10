@@ -71,6 +71,10 @@ store's pins `DataG`, the crash tokens) are the boot's. -/
 structure CompN where
   c : DataN
   γwf : GName
+  /-- (hKBnone (C′), coordinator-E #84 7590316133) the data client's lineage: the index of the client family's payload
+  and `wal.Create` witnesses (`DataClF.at`), allocated once at the member's first start (`DataClF.KBalloc`) and kept
+  through every boot and crash; `wal.Discard` resets the witness inside it (`DataClF.KBreset`). -/
+  γkb : GName
 
 /-- **The stores' names of a generation** (P-C2, coordinator-approved 2026-12-09; was `RestartComp.lean`'s): the WAL
 area `a`, the WAL store's abstract-state name `γw`, the restart store's pins `γk` and the handle's one-shot `γhw`
@@ -98,6 +102,53 @@ structure CompRN (GF : BundledGFunctors) where
   one half in `compX.unborn` in place of the state, the other in arm (i)'s not-born form. -/
   γrl : GName
 
+/-- (hKBnone (C′), coordinator-E #84 7589932522, 7589978449, 7590109487, 7590119775, 7590302125, 7590316133; ledger
+"hKBnone") **The data client as a family over a lineage name `γ`**: `DataCl`'s fields, the payload `KBc` and the
+`wal.Create` witness `KBnone` indexed by `γ` (`at γ` is the component's `DataCl`), with the witness's shot side `KBshot`
+(what `Create`'s end leaves; carried by the member invariant's named unsaved arms), the owner's side `KBown` (code's, for
+the next run's payload), the reset `KBreset` (`removeBackendDurably` then `wal.Discard`, etcd `bootstrap.go:93-96`: the
+owner's half the removed backend's store keeps (`KBdrop`, `dataKBLeft`) and the shot side re-point the lineage to an
+unshot witness; E #84 7590866513) and the allocation
+`KBalloc` (a member's first start). Witness: `kbRunClF` (`KBnoneWitness.lean`). -/
+structure DataClF (GF : BundledGFunctors) where
+  KBc : GName → backend.Data → backend.Data → IProp GF
+  imgC : w64 → backend.Data → IProp GF
+  idx : backend.Data → Nat
+  hKBt : ∀ γ Dl Dc, Timeless (KBc γ Dl Dc)
+  hImgT : ∀ i D, Timeless (imgC i D)
+  KBat : ∀ γ (Dl Dc D : backend.Data), D = Dl ∨ D = Dc → KBc γ Dl Dc ⊢ KBc γ D D
+  C : CoupleCtx
+  IC : backend.Data → backend.Data → IProp GF
+  Out : backend.Data → IProp GF
+  KBord : ∀ γ Dl Dc, KBc γ Dl Dc ⊢ ⌜idx Dl ≤ idx Dc ∧ (Perennial.EtcdGrove.Robust.dbLive Dl →
+    Perennial.EtcdGrove.Robust.dbLive Dc)⌝
+  KBnone : GName → IProp GF
+  KBpre : ∀ γ D, KBc γ D D ∗ KBnone γ ⊢ ⌜C.preCreate D⌝
+  KBshot : GName → IProp GF
+  KBown : GName → IProp GF
+  hKOt : ∀ γ, Timeless (KBown γ)
+  KBdrop : ∀ γ Dl Dc, KBc γ Dl Dc ⊢ KBown γ
+  KBreset : ∀ γ, KBown γ ∗ KBshot γ ⊢ |==> (KBnone γ ∗ KBown γ)
+  KBalloc : ⊢ |==> ∃ γ, KBnone γ ∗ KBown γ
+
+/-- **The component's client at the lineage `γ`.** -/
+abbrev DataClF.at {GF : BundledGFunctors} (F : DataClF GF) (γ : GName) : DataCl GF where
+  KBc := F.KBc γ
+  imgC := F.imgC
+  idx := F.idx
+  hKBt := F.hKBt γ
+  hImgT := F.hImgT
+  KBat := F.KBat γ
+  C := F.C
+  IC := F.IC
+  Out := F.Out
+  KBord := F.KBord γ
+  KBnone := F.KBnone γ
+  KBpre := F.KBpre γ
+  KBown := F.KBown γ
+  hKOt := F.hKOt γ
+  KBdrop := F.KBdrop γ
+
 /-- **The member's parameters of the components**: the data component's client (`cl`), the WAL area of a generation
 (`walA`), the data directory's custody over the stores at their names `n` that `NewServer` takes (`dirC`, P-C2), and
 (I_comp_crash, lead-approved 2026-12-09) **the run's keep slot** `srvK`: what the custody leaves for a crash of the
@@ -106,7 +157,7 @@ allocated inside `NewServer` (`newRaftNode`, `wal.Open`), after (2) fixed `keep`
 slot (at the name `n.γs`, with its token in `keep`), as `I_slot`'s `srvKeepInv` does; its crash law is `compSrvCrash.law` (`CompLaws.lean`), discharged by whoever
 instantiates the custody (proving-2's `CompRN`/`compK`). -/
 structure CompP (GF : BundledGFunctors) where
-  cl : DataCl GF
+  cl : DataClF GF
   walA : GooseLocalGS GF → WalA GF → Prop
   dirC : GooseLocalGS GF → CompN → CompRN GF → ReqNames → DirState → IProp GF
   srvK : GooseLocalGS GF → CompN → CompRN GF → IProp GF
@@ -656,7 +707,7 @@ def compDiskF (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
     walRepCF P.cl.C b a w ∗ Perennial.EtcdGrove.Robust.walAreaInv a ∗
       Perennial.EtcdGrove.Robust.walFresh N.γwf (1 : Qp).half k ∗
       Perennial.EtcdGrove.Robust.walFresh N.γwf (1 : Qp).half k ∗
-    dataIdle L N.c P.cl false d ∗ dataCarry L N.c P.cl false d ∗ dataFresh N.c.γf (1 : Qp).half b ∗
+    dataIdle L N.c (P.cl.at N.γkb) false d ∗ dataCarry L N.c (P.cl.at N.γkb) false d ∗ dataFresh N.c.γf (1 : Qp).half b ∗
     compRestF C id ∗ (compFirstRows a N.c.dd ∨ compLeftRows a N.c.dd))
 
 /-- **The disk at an image `ws`**: the components at rest with `absOf ws.S … = .image ws` (the WAL's saved arm, the
@@ -673,7 +724,7 @@ def compDiskI (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
       C.γ.snapLoc id = some N.c.γd⌝ ∗
     walRepC a w ∗ (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashTok (W := a.W)) ∗
       Perennial.EtcdGrove.Robust.walAreaInv a ∗
-    dataIdle L N.c P.cl true d ∗ dataCarry L N.c P.cl true d ∗
+    dataIdle L N.c (P.cl.at N.γkb) true d ∗ dataCarry L N.c (P.cl.at N.γkb) true d ∗
     walSaved N.γwf md ∗ dataBorn N.c.γf ∗
     compRestI C id γm ws.σ ws.D ws.S)
 
@@ -729,7 +780,7 @@ def compKeep (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
   iprop(memberCrash.memberClusterFacts C ∗
     ∃ (N : CompN) (n : CompRN GF) (γt γtw γtm : GName),
       ⌜N.c.dd = cfg.DataDir' ∧ P.walA L n.a ∧ N.c.R = n.a.R ∧ compGeo N.c n.a ∧ n.g.γbn = n.γbn ∧ n.g.γpn = n.γpn⌝ ∗
-      isDataStore N.c P.cl n.g γt ∗ token (GF := GF) γt ∗
+      isDataStore N.c (P.cl.at N.γkb) n.g γt ∗ token (GF := GF) γt ∗
       walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(walRepR n.a n.γk n.γhw n.γnm n.γds w ∗ compWalLife N.γwf n.γbn n.γpn n.g.γwt w))
         (token (GF := GF) γtw) ∗ Perennial.EtcdGrove.Robust.walAreaInv n.a ∗ compIdsK C id N.c.γd n.γbn L ∗ token (GF := GF) γtw ∗
       memberInvR (compX C id N.c n.g n.γrl) P.cl.C N.γwf N.c.γf γtm n.γnm n.γhw n.γds ∗ token (GF := GF) γtm ∗
@@ -744,7 +795,7 @@ def compCode (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
   iprop(∃ (N : CompN) (n : CompRN GF) (γt γtw r : GName) (dsd : DirState) (ρ : ReqNames) (E₀ : apply.AEnv GF),
     ⌜N.c.dd = cfg.DataDir' ∧ slotDirOf C.ctxs ds dsd ∧ memberNmOk C.γk ρ ∧ srvModeOk dsd ρ.rd.kv ∧
       ρ.rd.raft = ⟨{ C.γ with reg := r }, [], W64 0⟩ ∧ ρ.rd.kv.au = false⌝ ∗
-    isDataStore N.c P.cl n.g γt ∗
+    isDataStore N.c (P.cl.at N.γkb) n.g γt ∗
     walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(walRepR n.a n.γk n.γhw n.γnm n.γds w ∗ compWalLife N.γwf n.γbn n.γpn n.g.γwt w))
       (token (GF := GF) γtw) ∗ Perennial.EtcdGrove.Robust.walAreaInv n.a ∗
     P.dirC L N n ρ dsd ∗

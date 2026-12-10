@@ -15,6 +15,7 @@ reset (`kbRun_reset`: at a durably removed backend, `removeBackendDurably` then 
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.DataClWitness
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.CompRealize
 
 @[expose] public section
 
@@ -132,8 +133,75 @@ theorem kbRun_reset (γrun : GName) :
     iframe Hp1 Hc
   · iframe Hp2
 
-end kbrun
+/-- **The owner's side** (`DataClF.KBown`): the pin's other half at the current run's `γc`, for the next run's payload
+(`kbRunC_intro`). -/
+def kbRunOwn (γrun : GName) : IProp GF := iprop(∃ γc : GName, ghostVar γrun (1 : Qp).half γc)
 
+/-- (local: `crashK.bkImgAny_timeless` is not imported here) -/
+instance kbRun_bkImgAny_timeless (γ : SrvRaft) (ρ : ReqNames) (D : Data) : Timeless (bkImgAny (GF := GF) γ ρ D) := by
+  unfold bkImgAny bkImg confRowW; infer_instance
+
+instance kbRunC_timeless (γrun : GName) (Dl Dc : Data) : Timeless (kbRunC (GF := GF) γrun Dl Dc) := by
+  unfold kbRunC srvKBF srvKB bkPayload; infer_instance
+
+/-- **The reset from the owner's half** (`DataClF.KBreset`; E #84 7590866513): the owner's half and the shot side re-point
+the pin to a fresh unshot `γc`, the owner's half kept at it. -/
+theorem kbRun_resetO (γrun : GName) :
+    ⊢ kbRunOwn (GF := GF) γrun ∗ kbRunShot γrun -∗ |==> (kbRunNone γrun ∗ kbRunOwn γrun) := by
+  unfold kbRunShot kbRunNone kbRunOwn
+  iintro ⟨⟨%γc0, Hp1⟩, ⟨%γc, %key, Hp2, -⟩⟩
+  imod (dghostVar_alloc (GF := GF) (none : Option SrvOpenKeyT)) with ⟨%γc', Hc⟩
+  imod (ghostVar_update_halves (GF := GF) γc' γrun γc0 γc) $$ Hp1 Hp2 with ⟨Hp1, Hp2⟩
+  imodintro
+  isplitl [Hp1 Hc]
+  · iexists γc'
+    iframe Hp1 Hc
+  · iexists γc'
+    iframe Hp2
+
+/-- **The payload dropped keeps the owner's half** (`DataCl.KBdrop`). -/
+theorem kbRun_drop (γrun : GName) (Dl Dc : Data) : kbRunC (GF := GF) γrun Dl Dc ⊢ kbRunOwn γrun := by
+  unfold kbRunC kbRunOwn
+  iintro ⟨%k, Hp, -⟩
+  iexists k.γc
+  iexact Hp
+
+/-- `kbRun_alloc` at `DataClF.KBalloc`'s form. -/
+theorem kbRun_allocO : ⊢ |==> ∃ γrun : GName, kbRunNone (GF := GF) γrun ∗ kbRunOwn γrun := by
+  imod (kbRun_alloc (GF := GF)) with ⟨%γrun, %γc, Hn, Ho⟩
+  imodintro
+  iexists γrun
+  iframe Hn
+  unfold kbRunOwn
+  iexists γc
+  iexact Ho
+
+/-- **The member's data client family** (`DataClF`, hKBnone (C′)): the payload `kbRunC` and the witnesses `kbRunNone`,
+`kbRunShot`, `kbRunOwn` at a lineage `γrun`, the index `metaIdxOf`, the pre-`wal.Create` class `bkPreImage`; the image
+certificate and the open's certificate and output are the caller's. Every field proved: S0's satisfiability witness of
+the family's laws (`KBpre`, `KBreset`, `KBalloc`). -/
+def kbRunClF (imgC : w64 → Data → IProp GF) (hImgT : ∀ i D, Timeless (imgC i D)) (IC : Data → Data → IProp GF)
+    (Out : Data → IProp GF) : etcd_dist.Robust.DataClF GF where
+  KBc := kbRunC
+  imgC := imgC
+  idx := fun D => uint.nat (metaIdxOf D)
+  hKBt := fun γ Dl Dc => kbRunC_timeless γ Dl Dc
+  hImgT := hImgT
+  KBat := fun γ Dl Dc D hD => kbRunC_at γ Dl Dc D hD
+  C := ⟨bkPreImage⟩
+  IC := IC
+  Out := Out
+  KBord := fun γ Dl Dc => kbRunC_KBord γ Dl Dc
+  KBnone := kbRunNone
+  KBpre := fun γ D => kbRun_KBpre γ D
+  KBshot := kbRunShot
+  KBown := kbRunOwn
+  hKOt := fun γ => by unfold kbRunOwn; infer_instance
+  KBdrop := fun γ Dl Dc => kbRun_drop γ Dl Dc
+  KBreset := fun γ => Iris.BI.wand_entails (kbRun_resetO γ)
+  KBalloc := kbRun_allocO
+
+end kbrun
 
 end bkImage
 end EtcdGrove

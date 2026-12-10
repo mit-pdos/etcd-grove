@@ -352,6 +352,12 @@ structure DataCl (GF : BundledGFunctors) where
   `meta`, and a defrag of them: `C.preCreate` (`bkPreImage`). Witnessed at the member's `srvKBF` with `γc` unshot
   (`srvKBF_KBpre`, `robust/DataClWitness.lean`). -/
   KBpre : ∀ D, KBc D D ∗ KBnone ⊢ ⌜C.preCreate D⌝
+  /-- (hKBnone, coordinator-E #84 7590828870, 7590866513; ledger "`hKBnone`") **What the client keeps of a dropped
+  payload**: the store holds it where no backend is left (`dataKBLeft`'s empty arm), so that the member can reset its
+  `wal.Create` witness at `wal.Discard` (`DataClF.KBreset`). At the member: the lineage pin's half, `kbRunOwn`. -/
+  KBown : IProp GF
+  hKOt : Timeless KBown
+  KBdrop : ∀ Dl Dc, KBc Dl Dc ⊢ KBown
 
 /-- **The component's private sub-states** (see the file header). -/
 inductive DataPh
@@ -466,14 +472,22 @@ variable [GooseExts] {GF : BundledGFunctors}
 `∅` (none yet, or `init`'s empty database), else the payload at it (what a crash leaving the member born carries to
 `dataCarry`'s born arm, `dataBirthCrash`). -/
 def dataKBLeft (cl : DataCl GF) (d : DataAbs) : IProp GF :=
-  iprop(⌜d.db.getD ∅ = ∅⌝ ∨ ∃ D, ⌜d.db = some D⌝ ∗ cl.KBc D D)
+  iprop((⌜d.db.getD ∅ = ∅⌝ ∗ cl.KBown) ∨ ∃ D, ⌜d.db = some D⌝ ∗ cl.KBc D D)
 
 instance dataKBLeft_timeless (cl : DataCl GF) (d : DataAbs) : Timeless (dataKBLeft (GF := GF) cl d) := by
   haveI := cl.hKBt
+  haveI := cl.hKOt
   unfold dataKBLeft; infer_instance
 
-theorem dataKBLeft_gone (cl : DataCl GF) {d : DataAbs} (h : d.db.getD ∅ = ∅) : ⊢ dataKBLeft (GF := GF) cl d := by
-  unfold dataKBLeft; ileft; ipureintro; exact h
+/-- (hKBnone) **The owner's side of what is left**: the empty arm's, or the payload's (`KBdrop`). -/
+theorem dataKBLeft_own (cl : DataCl GF) (d : DataAbs) : dataKBLeft (GF := GF) cl d ⊢ cl.KBown := by
+  unfold dataKBLeft
+  iintro (⟨-, H⟩ | ⟨%D, -, H⟩)
+  · iexact H
+  · iapply cl.KBdrop D D $$ H
+
+theorem dataKBLeft_gone (cl : DataCl GF) {d : DataAbs} (h : d.db.getD ∅ = ∅) : cl.KBown ⊢ dataKBLeft (GF := GF) cl d := by
+  unfold dataKBLeft; iintro H; ileft; iframe H; ipureintro; exact h
 
 theorem dataKBLeft_some (cl : DataCl GF) {d : DataAbs} {D : backend.Data} (h : d.db = some D) :
     cl.KBc D D ⊢ dataKBLeft (GF := GF) cl d := by
@@ -483,7 +497,7 @@ theorem dataKBLeft_out (cl : DataCl GF) {d d' : DataAbs} (h : d'.db = d.db ∨ d
     dataKBLeft (GF := GF) cl d ⊢ dataKBLeft cl d' := by
   rcases h with h | h
   · unfold dataKBLeft; rw [h]
-  · iintro -; iapply dataKBLeft_gone cl h
+  · iintro H; iapply dataKBLeft_gone cl h; iapply dataKBLeft_own cl d $$ H
 
 /-- (D10, H7-D10e 2026-12-09, ledger "D10") **The `.none` phase's obligation, the client's**: at the `db` a crash left,
 the client's payload there (`dataKBLeft`) and its witness that `wal.Create` has not run give a pre-`wal.Create` stage
@@ -502,7 +516,7 @@ theorem dataPreNone_holds (cl : DataCl GF) (d' : DataAbs) : ⊢ dataPreNone (GF 
 theorem dataKBLeft_preNone (cl : DataCl GF) (d' : DataAbs) :
     dataKBLeft (GF := GF) cl d' ∗ cl.KBnone ⊢ ⌜∀ D, d'.db = some D → D ≠ ∅ → cl.C.preCreate D⌝ := by
   unfold dataKBLeft
-  iintro ⟨(%h | ⟨%D, %hD, HK⟩), Hn⟩
+  iintro ⟨(⟨%h, -⟩ | ⟨%D, %hD, HK⟩), Hn⟩
   · ipureintro
     intro D hD hne
     rw [hD, Option.getD_some] at h; exact absurd h hne
@@ -1166,7 +1180,7 @@ theorem dataFirstLife_close (cl : DataCl GF) (g : DataG) (γf : GName) (d : Data
       dataFirstLife cl g { d with pend := none } .absent ∗ dataFresh γf (1 : Qp).half .absent ∗
         dataFresh γf (1 : Qp).half .absent ∗ walNoPendH g.γpn := by
   unfold dataFirstLife
-  iintro ⟨(⟨%hf, -⟩ | ⟨%D', %hw', -, Hh⟩), Hf1, Hf2, Ht⟩
+  iintro ⟨(⟨%hf, -⟩ | ⟨%D', %hw', HKL, Hh⟩), Hf1, Hf2, Ht⟩
   · exfalso
     obtain ⟨h1, h2, -⟩ := hw
     cases b with
@@ -1180,7 +1194,7 @@ theorem dataFirstLife_close (cl : DataCl GF) (g : DataG) (γf : GName) (d : Data
     isplitr
     · ipureintro; exact ⟨hw'.1, rfl⟩
     isplitr [Ht]
-    · iapply dataKBLeft_gone cl (by simp [hw'.1])
+    · iapply dataKBLeft_gone cl (by simp [hw'.1]); iapply dataKBLeft_own cl _ $$ HKL
     · iexact Ht
 
 /-- (W1) At a not-pending phase the window's stage moves to `absent`: `phaseOk` holds there. -/

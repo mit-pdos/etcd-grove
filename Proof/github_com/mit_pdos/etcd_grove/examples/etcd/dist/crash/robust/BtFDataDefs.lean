@@ -502,7 +502,7 @@ theorem dataFirstLife_closeK (cl : DataCl GF) (g : DataG) (γf : GName) (d : Dat
         dataFresh γf (1 : Qp).half .absent ∗ compPendK g.γpn g.γwt k := by
   iintro ⟨Hl, Hf1, Hf2, Hk⟩
   iunfold dataFirstLife at Hl
-  icases Hl with (⟨%hf, -, -⟩ | ⟨%D', %hw', -, Hh⟩)
+  icases Hl with (⟨%hf, -, -⟩ | ⟨%D', %hw', HKL, Hh⟩)
   · iexfalso; ipureintro
     obtain ⟨h1, h2, -⟩ := hw
     cases b with
@@ -515,13 +515,13 @@ theorem dataFirstLife_closeK (cl : DataCl GF) (g : DataG) (γf : GName) (d : Dat
     unfold dataFresh
     imod dghostVar_update_halves (some DbFresh.absent : Option DbFresh) γf _ _ $$ Hf1 Hf2 with ⟨Hf1, Hf2⟩
     imodintro
-    isplitl [Ht]
+    isplitl [Ht HKL]
     · iunfold dataFirstLife
       ileft
       isplitr
       · ipureintro; exact ⟨hw'.1, rfl⟩
       isplitr [Ht]
-      · iapply dataKBLeft_gone cl (by simp [hw'.1])
+      · iapply dataKBLeft_gone cl (by simp [hw'.1]); iapply dataKBLeft_own cl _ $$ HKL
       · iexact Ht
     isplitl [Hf1]
     · iexact Hf1
@@ -1092,27 +1092,28 @@ theorem dataFirstLife_closeAll (cl : DataCl GF) (g : DataG) (γf : GName) (d1 : 
       dataFirstLife cl g { d1 with db := none, pend := none } .absent ∗ compPendK g.γpn g.γwt k ∗
         dataFresh γf (1 : Qp).half .absent ∗ dataFresh γf (1 : Qp).half .absent := by
   iintro ⟨Hl, Hk, Hfr, Hm⟩
-  ihave Hkt : iprop(compPendK g.γpn g.γwt k ∗ token g.γwt) $$ [Hl Hk]
+  ihave Hkt : iprop(compPendK g.γpn g.γwt k ∗ token g.γwt ∗ cl.KBown) $$ [Hl Hk]
   · iunfold dataFirstLife at Hl
-    icases Hl with (⟨-, -, Ht⟩ | ⟨%D', -, -, Hh⟩)
-    · isplitl [Hk]
-      · iexact Hk
-      · iexact Ht
-    · iapply compPendK_return g.γpn g.γwt k hnp
-      isplitl [Hk]
-      · iexact Hk
-      · iexact Hh
-  icases Hkt with ⟨Hk, Ht⟩
+    icases Hl with (⟨-, HKL, Ht⟩ | ⟨%D', -, HKL, Hh⟩)
+    · iframe Hk Ht
+      iapply dataKBLeft_own cl _ $$ HKL
+    · ihave ⟨Hk, Ht⟩ := compPendK_return g.γpn g.γwt k hnp $$ [Hk Hh]
+      · isplitl [Hk]
+        · iexact Hk
+        · iexact Hh
+      iframe Hk Ht
+      iapply dataKBLeft_own cl _ $$ HKL
+  icases Hkt with ⟨Hk, Ht, Ho⟩
   unfold dataFresh
   imod dghostVar_update_halves (some DbFresh.absent : Option DbFresh) γf _ _ $$ Hfr Hm with ⟨Hfr, Hm⟩
   imodintro
-  isplitl [Ht]
+  isplitl [Ht Ho]
   · iunfold dataFirstLife
     ileft
     isplitr
     · ipureintro; exact ⟨rfl, rfl⟩
     isplitr [Ht]
-    · iapply dataKBLeft_gone cl rfl
+    · iapply dataKBLeft_gone cl rfl $$ Ho
     · iexact Ht
   isplitl [Hk]
   · iexact Hk

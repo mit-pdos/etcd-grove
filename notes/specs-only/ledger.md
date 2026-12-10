@@ -30990,3 +30990,28 @@ pass at fork `ffcd2bf`).
   `LeaseTimeToLive` forwards in every auth setting and lease mode). A defs draft no axiom asserts: no trust impact.
   `Serve_dist.specCanon_inst` takes `leasePeersOk` (`Serve_dist.spec`, the axiom's text, lacks it; `spec_of_split` takes
   it too); the target of (b)'s axiom swap is `specCanon` with this premise (`robust/SCAFFOLD.md`).
+
+### 2026-12-10 — `hKBnone`: the data client as a family over a lineage (`DataClF`), the member invariant's phase tie
+
+- **Spec:** `I_comp_crash`'s parked `hKBnone : ⊢ ⌜k = .none⌝ -∗ P.cl.KBnone` (`CompLaws.lean`); `CompP.cl : DataCl`;
+  `unsavedTie`/`memberInvR` (`MemberInv.lean`); `compCrashLent.law`'s wand premise; `DataCl` and `dataKBLeft`
+  (`DataRep.lean`).
+- **Defect:** `hKBnone` is a closed entailment to an exclusive resource: false at the intended witness (`wal.Create`'s
+  one-shot `dghostVar γc (own 1) none`), and no hypothesis of `I_comp_crash` carries `KBnone`. A witness fixed in `P`
+  cannot be allocated at the first start nor reset at `wal.Discard`; re-allocating it at each fresh boot breaks
+  `I_comp_boot_fresh` (the carry's payload is at the old name). The reset needs the payload's pin half, which the data
+  component drops wherever no backend is left (`dataKBLeft`'s empty disjunct holds nothing).
+- **Evidence:** etcd fork `ffcd2bf` (= `94728676f` + vse-final) `bootstrap.go`: while no WAL exists the backend's only
+  commits are `CreateMetaBucket` (:342/:319) and its defrag (:344/:321), before `wal.Create` (:894/:871); `Create` shoots
+  only at its end, after `Fsync(pdir)` (`wal.go:269`); an unsaved WAL is discarded only after `removeBackendDurably`
+  (:93-96). Go test `examples/premisefix/bootfresh_meta` (`TestBootFreshMetaOnlyBackend`). Design and the two stops:
+  `/shared/tmp/ps2/s0/kbnone-design.md` (Addendum, Addendum 2).
+- **Change (before → after):** (C′) `CompP.cl : DataCl` → `DataClF` (`KBc`, `KBnone`, `KBshot`, `KBown` indexed by a
+  lineage `γ`; `KBreset : KBown γ ∗ KBshot γ ==∗ KBnone γ ∗ KBown γ`; `KBalloc`; `.at γ : DataCl`), the lineage
+  `CompN.γkb` allocated once at the first start; `unsavedTie` → `phaseTie` (`.none ↦ KBnone γ`; the named `.unsaved`
+  disjuncts with `KBshot γ`, the unnamed one with `KBnone γ`); `compCrashLent.law` and `compCrashCreated_holds` drop
+  their `KBnone` wands; `compDiskF` carries the tie's KB side. `DataCl` gains `KBown` and `KBdrop : KBc Dl Dc ⊢ KBown`;
+  `dataKBLeft`'s empty disjunct holds `KBown`; the reset is done inside `dataCloseRm`. Concrete witness `kbRunClF`
+  (`KBnoneWitness.lean`, every field proved). No axiom.
+- **Decision:** approved, coordinator-E #84 7589932522, 7589978449, 7590109487, 7590119775, 7590302125, 7590316133
+  ((C′)), 7590828870 and 7590866513 (`KBown`, `KBdrop`, `dataKBLeft`, `KBreset` restated).
