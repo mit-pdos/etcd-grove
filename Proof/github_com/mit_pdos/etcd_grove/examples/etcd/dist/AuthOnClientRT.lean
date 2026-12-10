@@ -219,6 +219,32 @@ theorem etcdTxnSpecVOn_Datt [NetProtoGS] (eps : List GoString) (Γ : DistView) (
     iapply (writeCheckedD_of_GL eps Γ γR hr P _ L₀ σ mid)
     iframe Hs Hg
 
+/-- `Txn_CommitOn_dist`'s update premise, as stated, is `etcdTxnSpecVOn_Datt`'s (persistently). -/
+theorem txnOnAu_datt (γk : KVNames) (P : Option GoString) (t : TxnModel) (L₀ : List EntryModel)
+    (Q : KVState → IProp GF) :
+    ((⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗
+        □ AU <{ ∃∃ (σ : KVState), etcdKV γk σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
+          <{ etcdKV γk σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) ∨
+      (⌜txn.txnReadonly t = false ∧ (txn.txnPlain t ∨ (γk.lm = .revocable ∧ txnPlainL t)) ∧
+          txnNoZeroEnd t ∧ txnNestOk t⌝ ∗
+        writeAuD γk P (.txn t) L₀ Q) : IProp GF) ⊢
+      □ ((⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗ kvReadAu γk Q) ∨
+        (⌜txn.txnReadonly t = false ∧ (txn.txnPlain t ∨ (γk.lm = .revocable ∧ txnPlainL t)) ∧
+            txnNoZeroEnd t ∧ txnNestOk t⌝ ∗
+          writeAuD γk P (.txn t) L₀ Q)) := by
+  iintro (⟨%h, #H⟩ | ⟨%h, #H⟩)
+  · imodintro
+    ileft
+    isplitr
+    · ipureintro; exact h
+    unfold kvReadAu kvAu
+    iexact H
+  · imodintro
+    iright
+    isplitr
+    · ipureintro; exact h
+    iexact H
+
 end client
 
 end authon

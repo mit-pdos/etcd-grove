@@ -97,7 +97,8 @@ theorem KV_GetOn_dist.wp_proof (wp_GetG : kv.Get.specG (GF := GF) (hG := hG)) :
         iexact Hw
       iexact Hmids
     ipureintro; exact Hsz
-  imod (rangeCallOut_persist _ resp err) $$ Hout with Hout
+  ihave Hout := rangeCallOut_persist _ resp err $$ Hout
+  imod Hout with Hout
   iunfold rangeCallOutP at Hout
   icases Hout with (⟨%Herr, %m, #Hm, Hq⟩ | ⟨%Herr, -⟩)
   · imod Hq with ⟨%σ, #HQ, %Hs, #Hc⟩
