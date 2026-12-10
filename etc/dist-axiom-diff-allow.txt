@@ -51,11 +51,9 @@ dev WatchOn_dist.wp_proof <<<  ||| , >>> the binder list's end before the pure p
 dev WatchOn_dist.wp_proof <<< n ||| ∀ a b >>> binders: no auth bound `n` (the floors replace it, below); the distinct auth names premise (F7's, every contract reading `Γ.au`; it makes `etcdSvc Γ mid` per member, the docstring's "which member")
 dev WatchOn_dist.wp_proof <<< Nat ||| w64 , Γ.au a = Γ.au b → a = b >>> the rest of the distinct auth names premise
 dev WatchOn_dist.wp_proof <<< , ||| → Γ.auth = true → γR.raft.log = Γ.kv.rlog → outTokOkS ( principalOf cfg ) om → >>> an auth-on view; `γR`'s log the view's (as `KV_GetOn_dist`); no context of the watch's stream key sends an issued token (`outTokOkS`: F7's `outTokOk` over every metadata of `om`'s stream key, since the watcher shares a stream among them and the key collides)
-dev WatchOn_dist.wp_proof <<< isClientWatcher ||| watchClientAt cl w eps >>> `isClientWatcher V w` replaced by `watchClientAt cl w eps V Γ` (as `Watch_dist`'s)
-dev WatchOn_dist.wp_proof <<< w ||| Γ ∗ clientF cl go!"cfg" ↦□ cfg >>> the rest of that replacement, and the client's `cfg` field, read-only (as `userClientAt`'s)
-dev WatchOn_dist.wp_proof <<< V.kst ||| cfg.Token' >>> `⌜V.kst = γ.st⌝` (goes with `isClientWatcher`, as `Watch_dist`'s) replaced by `⌜cfg.Token' = []⌝` (no preset token, as `userClientAt`'s)
-dev WatchOn_dist.wp_proof <<< γ.st ||| [ ] >>> the rest of that replacement
-dev WatchOn_dist.wp_proof <<<  ||| ∗ watchFloorsD eps Γ γR L₀ >>> the floors: every endpoint's member has a published auth index whose floor is above `L₀` (`authFloorD`), in place of member 0's `authPubLbM` at `n` (below)
+dev WatchOn_dist.wp_proof <<< isClientWatcher ||| watchUserAt cl w eps >>> `isClientWatcher V w` replaced by `watchUserAt cl w eps V Γ cfg`: `watchClientAt cl w eps V Γ` (as `Watch_dist`'s), the client's `cfg` field read-only, no preset token (`⌜cfg.Token' = []⌝`) and C1's token binding `userTokAt` (as `userClientAt`'s; #92 authd S1, coordinator-E 7591008498: more premise, a weaker axiom)
+dev WatchOn_dist.wp_proof <<< w ||| Γ cfg >>> the rest of that replacement (`watchUserAt`'s arguments)
+dev WatchOn_dist.wp_proof <<< ⌜ V.kst = γ.st ⌝ ||| watchFloorsD eps Γ γR L₀ >>> `⌜V.kst = γ.st⌝` (goes with `isClientWatcher`, as `Watch_dist`'s; its `cfg` facts are now in `watchUserAt`) replaced by the floors: every endpoint's member has a published auth index whose floor is above `L₀` (`authFloorD`), in place of member 0's `authPubLbM` at `n` (below)
 dev WatchOn_dist.wp_proof <<< ⌜ V.nm = 1 ∧ 0 < n ⌝ → auth.authPubLbM ( V.mem 0 ) .2.E.authMode n ) ∗ □ ( |||  >>> the one-member bound's premise replaced by the floors at every endpoint (above): no gate on the number of members
 dev WatchOn_dist.wp_proof <<< γ ||| Γ.kv >>> the KV names: the view's, `Γ.kv` (`γ := Γ.kv`)
 dev WatchOn_dist.wp_proof <<< V.kv ||| Γ.kv >>> the elements' KV names: the view's `Γ.kv` (as `Watch_dist`'s)
