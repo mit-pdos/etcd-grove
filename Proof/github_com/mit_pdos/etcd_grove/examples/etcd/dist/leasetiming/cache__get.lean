@@ -78,7 +78,7 @@ macro_rules
       imod machineClockLb_min with #Hmclk
       (try wp_auto)
       wp_apply (wp_Now clockMinReading (fun τ' mono => iprop(True ∗ Clock.bootReading (mono, τ') ∗ realTimeLb τ')))
-        as %t0 ⟨%mono0, %s', %τ0, ⟨-, #Hbr0, #Hrt0⟩, #Hmlb0, -, #Hs', %Hext0, %sec0, %Hwin0, %Hwall0, %HS0⟩
+        as %t0 ⟨%mono0, %s', %τ0, ⟨-, #Hbr0, #Hrt0⟩, #Hmlb0, -, #Hs', %Hext0, %sec0, %Hwin0, %Hwall0, %HS0, %-⟩
       · iframe #
         iapply Clock.readAU_reading
         iapply (Clock.readAU_true (GF := GF))
@@ -461,7 +461,7 @@ theorem cache.get.wp_proof
     wp_apply (wp_Now a.mono (fun _ mono => iprop(v.lease' ↪[γn.o]
         (some (x.Key', v.val') : Option (GoString × GoString)) ∗
         (⌜sint.Z mono < sint.Z v.deadline'.ext' + sint.Z a.s⌝ -∗ Ψ (cachedOut v.val'))))) $$ [OHau]
-      as %t ⟨%mono, %s, %τ', ⟨OHel, OHΨ⟩, -, %Hr, #OHs, %Hext, %sec, %Hwin, -, %HS⟩
+      as %t ⟨%mono, %s, %τ', ⟨OHel, OHΨ⟩, -, %Hr, #OHs, %Hext, %sec, %Hwin, -, %HS, %-⟩
     · iframe #
       try dsimp only
       iexact OHau

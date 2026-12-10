@@ -47,11 +47,12 @@ theorem lessor.Expired.seal (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q : 
         ⌜ClockStepSat Clock.ReadingCond → ∀ E, realExpiry e oa = some E → E ≤ (τn : Rat)⌝ ∗
         ∃ s mono : w64, globalAddr _root_.Perennial.time.startNano ↦□ s ∗ machineClockLb mono ∗
           ⌜xS3 → e.hasMono = true → sint.Z e.ext' + sint.Z s ≤ sint.Z mono ∧ sint.Z mono < 2 ^ 62⌝ ∗
+          ⌜xS3 → e.hasMono = false → ¬ xWallT e⌝ ∗
           (⌜e.hasMono = false⌝ ∨ ∃ τm : Nat, realTimeLb τm ∗ Clock.bootReading (GF := GF) (mono, τm))) ⊢
       |={⊤}=> lessorTimeMuT γl M dc q ∗ xexpFrag γl id q (xv e) ∗
         (⌜ex = false⌝ ∨ ∃ τn : Nat, realTimeLb τn ∗
           ⌜ClockStepSat Clock.ReadingCond → ∀ E, realExpiry e oa = some E → E ≤ (τn : Rat)⌝ ∗
-          (⌜¬ xS3 ∨ e.hasMono = false⌝ ∨
+          (⌜¬ xS3 ∨ (e.hasMono = false ∧ ¬ xWallT e)⌝ ∨
             ∃ (ε : Nat) (x : XEntry) (h : List XEntry), ⌜c ≤ ε⌝ ∗ sealed γl id ε (segIdx h ε) x ∗
               xhistLb γl id h ∗ ⌜lastInEpoch h ε = some x⌝ ∗ ⌜x.E ≤ (τn : Rat)⌝ ∗
               (∃ s0 : w64, globalAddr _root_.Perennial.time.startNano ↦□ s0 ∗
@@ -62,7 +63,7 @@ theorem lessor.Expired.seal (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q : 
                     □ lessorWp γl id ε ∗ epochStart γl ε τs ms D) ∨
                   (⌜x0.kind = .grant⌝ ∗ □ lessorWg γl id ε)))) := by
   iintro ⟨#Hri, Hlc, Hmu, Hx, #Hc, Hreal⟩
-  icases Hreal with (⟨%Hf, -⟩ | ⟨%τn, #Hτ, %Hτn, %s, %mono, #Hs, #Hm, %Hmn, Hrd⟩)
+  icases Hreal with (⟨%Hf, -⟩ | ⟨%τn, #Hτ, %Hτn, %s, %mono, #Hs, #Hm, %Hmn, %Hnw, Hrd⟩)
   · imodintro; iframe Hmu Hx; ileft; ipureintro; exact Hf
   cases ex
   · imodintro; iframe Hmu Hx; ileft; ipureintro; rfl
@@ -77,7 +78,7 @@ theorem lessor.Expired.seal (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q : 
   · imodintro; iframe Hmu Hx; iright; iexists τn; iframe Hτ
     isplitr
     · ipureintro; exact Hτn
-    ileft; ipureintro; exact Or.inr hm0
+    ileft; ipureintro; exact Or.inr ⟨hm0, Hnw hS hm0⟩
   have hm : e.hasMono = true := by simpa using hm0
   obtain ⟨h1, h2⟩ := Hmn hS hm
   icases Hrd with (%hnm | ⟨%τm, #Hτm, #Hbm⟩)

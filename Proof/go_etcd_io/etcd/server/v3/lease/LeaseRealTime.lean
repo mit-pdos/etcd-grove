@@ -143,6 +143,18 @@ theorem until_exact {ext mono s : w64} (hs : 0 ≤ sint.Z s) (hlt : sint.Z s < s
 
 end pure
 
+section wallT
+variable [GooseExts]
+
+/-- (#90 r51, ledger 2026-12-10 r51) **A wall clock at or past 2125**: nanoseconds below a second and seconds since
+year 1 at least `wallLimitSec`'s (2125-01-01, `+ unixToInternal`). Under S3 every `Now()` is before it, so
+`time.Until` of a time without a monotonic reading that has it is positive (`time.Until.atomicSpec`). The invariant's
+`xWall` (past Go's window, 2157) gives its seconds. -/
+def xWallT (e : _root_.Perennial.time.Time) : Prop :=
+  sint.Z e.nsecOf < 1000000000 ∧ wallLimitSec + 62135596800 ≤ sint.Z e.secOf
+
+end wallT
+
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -209,13 +221,15 @@ caller's bound `r`), with `time`'s `startNano` `s`, and under S3 (`xS3`) a monot
 ns before the reading). (#90 r17) Under S3 a monotonic expiry's reading is in `(0, 2^62)` (the clock read's
 `ReadingCond` bounds; `Promote`'s second loop needs it for `pileInv_pile`). (#90 r45, H1) For a monotonic expiry,
 the reading is a reading of this boot at a real time `τ` real time has reached (`Clock.bootReading (mono, τ)`,
-`realTimeLb τ`): `Expired`'s seal bounds the sealed entry's `E` with it (`entry_reach_le`). -/
+`realTimeLb τ`): `Expired`'s seal bounds the sealed entry's `E` with it (`entry_reach_le`). (#90 r51) Under S3 an
+expiry without a monotonic reading at or past 2125 (`xWallT`) has a positive result (`time.Until`'s wall branch). -/
 def remainingAt [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (e : _root_.Perennial.time.Time)
     (r d : w64) : IProp GF :=
   iprop(⌜leasesNoExpiry⌝ ∨ ∃ s mono : w64, globalAddr _root_.Perennial.time.startNano ↦□ s ∗
     machineClockLb mono ∗ ⌜sint.Z r ≤ sint.Z mono⌝ ∗
     ⌜xS3 → e.hasMono = true → 0 < sint.Z mono ∧ sint.Z mono < 2 ^ 62⌝ ∗
     ⌜xS3 → e.hasMono = true → sint.Z d = max (sint.Z e.ext' + sint.Z s - sint.Z mono) minI64⌝ ∗
+    ⌜xS3 → e.hasMono = false → xWallT e → 0 < sint.Z d⌝ ∗
     (⌜e.hasMono = false⌝ ∨ ∃ τ : Nat, realTimeLb τ ∗ Clock.bootReading (GF := GF) (mono, τ)))
 
 instance remainingAt_persistent [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]

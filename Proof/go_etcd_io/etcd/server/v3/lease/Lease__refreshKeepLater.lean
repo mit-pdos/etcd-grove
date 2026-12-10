@@ -84,7 +84,7 @@ theorem lease.Lease.refreshKeepLater.wp_proof
   -- the clock read: the caller's update, and the reading noted
   wp_apply (hNow mono0
       (fun τ' mono => iprop(Q τ' mono ∗ Clock.bootReading (mono, τ') ∗ realTimeLb τ')))
-      $$ [$Htime $Hlb0 HAU] as %now ⟨%mono, %s, %τ', ⟨HQ, #Hb, #Hτ⟩, #Hlb, %Hrm, #Hs, %Hmono, %sec, %Hwin, %Hws, %HSn⟩
+      $$ [$Htime $Hlb0 HAU] as %now ⟨%mono, %s, %τ', ⟨HQ, #Hb, #Hτ⟩, #Hlb, %Hrm, #Hs, %Hmono, %sec, %Hwin, %Hws, %HSn, %-⟩
   · iapply Clock.readAU_reading
     iapply refreshKeepLater.readAU_from_min
     iexact HAU

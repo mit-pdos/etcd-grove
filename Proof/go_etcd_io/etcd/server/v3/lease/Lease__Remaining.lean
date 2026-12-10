@@ -92,6 +92,8 @@ theorem lease.Lease.Remaining.wp_proof
     · ipureintro; intro _ hm; rw [hnm] at hm; cases hm
     isplitr
     · ipureintro; intro _ hm; rw [hnm] at hm; cases hm
+    isplitr
+    · ipureintro; intro _ _ _; decide
     ileft; ipureintro; exact hnm
   · -- the expiry set: the time until it, a clock read
     by_cases hNE : leasesNoExpiry
@@ -130,7 +132,7 @@ theorem lease.Lease.Remaining.wp_proof
         · iexists rm1; iframe Hlb1; ipureintro; omega
       wp_apply (hUntil rm e
           (fun τ' mono => iprop(True ∗ Clock.bootReading (mono, τ') ∗ realTimeLb τ')))
-          $$ [$Htime $Hlb] as %d ⟨%mono, %s, %τ', ⟨-, #Hb, #Hτ⟩, #Hlbm, %Hr, #Hs, %Hd⟩
+          $$ [$Htime $Hlb] as %d ⟨%mono, %s, %τ', ⟨-, #Hb, #Hτ⟩, #Hlbm, %Hr, #Hs, %Hd, %Hdw⟩
       · iapply Clock.readAU_reading
         iapply Clock.readAU_true
       -- the read, within the drift bound of the anchor under the clock's restriction (S3's `ReadingCond`):
@@ -177,6 +179,10 @@ theorem lease.Lease.Remaining.wp_proof
           obtain ⟨hp, -⟩ := HS3 (show ClockStepSat Clock.ReadingCond from hS _)
           obtain ⟨hs, hlt⟩ := startNano_lt_nanoOf Hs0eq (show sint.Z mono0 ≤ sint.Z mono by omega)
           rw [Hd hm, until_exact hs hlt, Clock.nanoOf_pos hp]
+        isplitr
+        · ipureintro
+          intro hS hm hw
+          exact Hdw hm (show ClockStepSat Clock.ReadingCond from hS _) hw.1 hw.2
         iright; iexists τ'; iframe Hτ Hb
       iapply wp_fupd
       wp_apply (sync.RWMutex.wp_RUnlock (lsF go!"expiryMu" l) (leaseExpiry l)) $$ [$Hlk He] as Hslot

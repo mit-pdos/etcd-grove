@@ -34493,3 +34493,27 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   success post gain `txn.txnReadonly t = false → txn.PathsLeaseOk σ.kvs σ.leases.ids (t.branch m.succeeded)` (in the spec,
   `t := txnWireOf b.model`). Strictly stronger post, generalized in place (no new variant).
 - **Decision:** approved, coordinator-E #84 7554780481.
+
+## 2026-12-10 r51: a no-mono expiry past 2125 is never expired under S3 (gap 2 of the §10 `sorry`, over Perennial's `Time.Sub` wall branch)
+
+- **Spec:** `time.Now.atomicSpec` (`Spec/time/NowAtomic.lean`), `time.Until.atomicSpec` (`Spec/time/UntilAtomic.lean`),
+  `lease.remainingAt` (`Proof/.../lease/LeaseRealTime.lean`, part of `Lease.Remaining.spec`'s post), `lease.Lease.expired.spec`,
+  `lease.lessor.Expired.spec` (`Spec/go_etcd_io/etcd/server/v3/lease/`). New vocabulary: `lease.xWallT e` (`LeaseRealTime.lean`:
+  nanoseconds below a second and `wallLimitSec + 62135596800 ≤ sint.Z e.secOf`, a wall clock at or past 2125).
+  SpecPlan: no counterpart (the clock is stage B's).
+- **Defect:** `Until.atomicSpec` said nothing of a `t` without a monotonic reading (Perennial's `Time.Sub.spec` had no wall
+  branch); so `Lease.expired` could be true for a no-mono record under S3 whatever its wall clock, and `lessor.Expired`'s
+  true arm escapes with `⌜¬ xS3 ∨ e.hasMono = false⌝` (no seal) for every no-mono record (note r44 gap (b), r45 (5)).
+- **Evidence:** Perennial `bca675385` (on `lean`, pinned here r51): `Time.Sub.spec`'s wall branch, `d = subWallOf t u` when
+  not both carry a reading and both have nanoseconds below a second; `subWallOf_pos`, `wallDiff_pos_of_secOf`. Go: `Until(t)`
+  is `t.Sub(Now())` for a no-mono `t`; `Now()` under S3 has a reading, seconds `sec + unixToInternal` with `sec <
+  wallLimitSec` (`Now.atomicSpec`'s S3 conjunct), nanoseconds `runtimeNow`'s `nsec < 1e9` (`runtimeNow.atomicSpec`).
+- **Change (before → after):** `Now.atomicSpec` post `+ ⌜sint.Z t.nsecOf < 1000000000⌝` (last). `Until.atomicSpec` post `+
+  ⌜t.hasMono = false → ClockStepSat ReadingCond → sint.Z t.nsecOf < 1000000000 → wallLimitSec + 62135596800 ≤ sint.Z
+  t.secOf → 0 < sint.Z d⌝`. `remainingAt`'s clock arm `+ ⌜xS3 → e.hasMono = false → xWallT e → 0 < sint.Z d⌝` (before its
+  last disjunct). `Lease.expired.spec`'s true arm `+ ⌜xS3 → e.hasMono = false → ¬ xWallT e⌝` (before its last disjunct).
+  `lessor.Expired.spec`'s escape `⌜¬ xS3 ∨ e.hasMono = false⌝` → `⌜¬ xS3 ∨ (e.hasMono = false ∧ ¬ xWallT e)⌝` (strictly
+  stronger post). What is left of gap 2: every no-mono record of a live lease has `xWallT` under S3 (the invariant's
+  `xWall` gives the seconds, `59453308800 + 2^33 > wallLimitSec + 62135596800`; the nanoseconds are not yet kept, and
+  `xWall` is not kept for every record: non-primary, and the piled `hwall` of r42/r43, which waits on S3's wall floor).
+- **Decision:** within the brief (#90 r51: "use `Sub`'s new wall post for gap 2"); strengthened posts only.

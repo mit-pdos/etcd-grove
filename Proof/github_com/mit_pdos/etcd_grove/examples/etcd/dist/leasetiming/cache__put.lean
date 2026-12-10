@@ -328,7 +328,7 @@ theorem cache.put.wp_proof
         wp_auto
         wp_apply (wp_Now a.mono (fun τ' mono => iprop((⌜X ≤ (τ' : Rat)⌝ ∗ ⌜a.τ ≤ τ'⌝) ∗
             Clock.bootReading (mono, τ') ∗ realTimeLb τ')))
-          as %t ⟨%mono, %s, %τ', ⟨⟨%hX, %hτ⟩, #Hbr, -⟩, -, %Hr, #Hs, %Hext, %sec, %Hwin, -, %HS⟩
+          as %t ⟨%mono, %s, %τ', ⟨⟨%hX, %hτ⟩, #Hbr, -⟩, -, %Hr, #Hs, %Hext, %sec, %Hwin, -, %HS, %-⟩
         · iframe #
           iapply Clock.readAU_reading
           iunfold Clock.readAU

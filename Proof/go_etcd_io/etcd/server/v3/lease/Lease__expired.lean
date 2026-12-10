@@ -78,7 +78,7 @@ theorem lease.Lease.expired.wp_proof
       · ipureintro; exact fun h => HE (xS3.intro h)
       -- (#90 r44) the reading: `remainingAt` at a result `≤ 0`
       iunfold remainingAt at Hat
-      icases Hat with (%hN | ⟨%s, %mono, #Hs, #Hm, -, %H62, %Hd, #Hrd⟩)
+      icases Hat with (%hN | ⟨%s, %mono, #Hs, #Hm, -, %H62, %Hd, %Hw, #Hrd⟩)
       · exact absurd hN hNE
       iexists s, mono
       isplitr
@@ -92,6 +92,11 @@ theorem lease.Lease.expired.wp_proof
         have h2 := (H62 hS hm).2
         have h3 := Int.le_max_left (sint.Z e.ext' + sint.Z s - sint.Z mono) minI64
         exact ⟨by omega, h2⟩
+      isplitr
+      · ipureintro
+        intro hS hm hw
+        have := Hw hS hm hw
+        omega
       iexact Hrd
 
 end proof

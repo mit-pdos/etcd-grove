@@ -82,6 +82,50 @@ theorem now_wall_sec (sec : w64) (hx : (sec + (W64 62135596800 - W64 59453308800
   have hl := sec.isLt
   split <;> omega
 
+/-- (#90 r51) `Now`'s small `wall` (no monotonic reading: the nanoseconds alone) keeps them. -/
+theorem now_nsec_small_mask (n : w32) (h0 : 0 ≤ sint.Z n) (h1 : sint.Z n < 2 ^ 30) :
+    (W64 (sint.Z n) : w64) &&& W64 1073741823 = W64 (sint.Z n) := by
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  simp only [BitVec.getLsbD_and, _root_.Perennial.time.getLsbD_nsecMask]
+  by_cases h30 : i < 30
+  · simp [h30]
+  · have hy : (W64 (sint.Z n) : w64).getLsbD i = false := by
+      have hp : (2 : Nat) ^ 30 ≤ 2 ^ i := Nat.pow_le_pow_right (by decide) (by omega)
+      simp only [BitVec.getLsbD, W64, BitVec.toNat_ofInt]
+      apply Nat.testBit_lt_two_pow
+      omega
+    simp [h30, hy]
+
+/-- (#90 r51) `Now`'s monotonic `wall` (the flag, the seconds field, the nanoseconds) keeps the nanoseconds. -/
+theorem now_nsec_mono_mask (x : w64) (n : w32) (h0 : 0 ≤ sint.Z n) (h1 : sint.Z n < 2 ^ 30) :
+    (W64 9223372036854775808 ||| x <<< W64 30 ||| W64 (sint.Z n)) &&& W64 1073741823 = W64 (sint.Z n) := by
+  have e30 : (W64 30 : w64).toNat = 30 := by decide
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  simp only [BitVec.getLsbD_and, BitVec.getLsbD_or, BitVec.shiftLeft_eq', BitVec.getLsbD_shiftLeft,
+    _root_.Perennial.time.getLsbD_nsecMask, _root_.Perennial.time.getLsbD_hasMonotonic, e30]
+  by_cases h30 : i < 30
+  · simp [h30, show i ≠ 63 by omega]
+  · have hy : (W64 (sint.Z n) : w64).getLsbD i = false := by
+      have hp : (2 : Nat) ^ 30 ≤ 2 ^ i := Nat.pow_le_pow_right (by decide) (by omega)
+      simp only [BitVec.getLsbD, W64, BitVec.toNat_ofInt]
+      apply Nat.testBit_lt_two_pow
+      omega
+    simp [h30, hy]
+
+/-- (#90 r51) The nanoseconds `nsec` of a `wall` whose low bits are `nsec` (below a second). -/
+theorem now_nsecOf_of_mask [GooseExts] (w : w64) (n : w32) (h0 : 0 ≤ sint.Z n) (h1 : sint.Z n < 1000000000)
+    (hw : w &&& W64 1073741823 = W64 (sint.Z n)) (e : w64) (l : Loc) :
+    sint.Z (_root_.Perennial.time.Time.nsecOf { wall' := w, ext' := e, loc' := l }) < 1000000000 := by
+  unfold _root_.Perennial.time.Time.nsecOf
+  simp only
+  rw [hw]
+  have hu : uint.Z (W64 (sint.Z n) : w64) = sint.Z n := by word
+  rw [hu]
+  have hn : (W32 (sint.Z n) : w32) = n := by word
+  rw [hn]
+  exact h1
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -113,7 +157,8 @@ theorem time.Now.atomic_wp_proof
     · ipureintro; intro h; rw [hnm] at h; cases h
     iexists sec
     ipureintro
-    refine ⟨fun h => absurd rfl h, fun h => ?_, HS3⟩
+    refine ⟨fun h => absurd rfl h, fun h => ?_, HS3,
+      now_nsecOf_of_mask _ nsec Hn.1 Hn.2 (now_nsec_small_mask nsec Hn.1 (by omega)) _ _⟩
     rw [hnm] at h; cases h
   · iexists mono, sn, τ'
     iframe Hlb' Hsn HQ
@@ -124,7 +169,8 @@ theorem time.Now.atomic_wp_proof
     iexists sec
     ipureintro
     have hx : (sec + (W64 62135596800 - W64 59453308800)) >>> W64 33 = W64 0 := Hif
-    refine ⟨fun _ _ => _root_.Perennial.time.Time.hasMono_or_flag _ _ _ _, fun _ => ?_, HS3⟩
+    refine ⟨fun _ _ => _root_.Perennial.time.Time.hasMono_or_flag _ _ _ _, fun _ => ?_, HS3,
+      now_nsecOf_of_mask _ nsec Hn.1 Hn.2 (now_nsec_mono_mask _ nsec Hn.1 (by omega)) _ _⟩
     unfold _root_.Perennial.time.Time.wallSec
     simp only
     rw [now_wall_bits _ nsec Hn.1 (by omega) hx]
@@ -137,7 +183,8 @@ theorem time.Now.atomic_wp_proof
     · ipureintro; intro h; rw [hnm] at h; cases h
     iexists sec
     ipureintro
-    refine ⟨fun _ hw => absurd (_root_.Perennial.time.wallMonoWindow_shift hw) Hif, fun h => ?_, HS3⟩
+    refine ⟨fun _ hw => absurd (_root_.Perennial.time.wallMonoWindow_shift hw) Hif, fun h => ?_, HS3,
+      now_nsecOf_of_mask _ nsec Hn.1 Hn.2 (now_nsec_small_mask nsec Hn.1 (by omega)) _ _⟩
     rw [hnm] at h; cases h
 
 end proof

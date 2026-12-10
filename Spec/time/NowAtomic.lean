@@ -35,7 +35,8 @@ keeps `Q τ' mono`; the result carries `mono − startNano` if it carries a mono
 ledger) With the reading's wall clock `sec` (seconds since the Unix epoch): the result carries a monotonic reading
 when `mono ≠ 0` and `sec` is in Go's window (Perennial's `time.Now.spec`), and then `wall`'s seconds field is `sec`'s
 seconds since 1885 (`sec + unixToInternal − wallToInternal`); under S3's restriction of the clock (`ClockStepSat
-ReadingCond`), `sec` is in the window and before 2125 (`wallLimitSec`), and `mono` in `(0, 2^62)`. -/
+ReadingCond`), `sec` is in the window and before 2125 (`wallLimitSec`), and `mono` in `(0, 2^62)`. (#90 r51, ledger 2026-12-10 r51)
+Its nanoseconds are below a second (`runtimeNow`'s `nsec`), as `Time.Sub.spec`'s wall branch asks. -/
 abbrev time.Now.atomicSpec : Prop :=
   ∀ (r : w64) (Q : Nat → w64 → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.time ∗ machineClockLb r ∗ readAU r Q }}
@@ -47,7 +48,8 @@ abbrev time.Now.atomicSpec : Prop :=
         ∃ sec : w64, ⌜mono ≠ W64 0 → time.wallMonoWindow sec → t.hasMono = true⌝ ∗
           ⌜t.hasMono = true → uint.Z t.wallSec = sint.Z sec + 2682288000⌝ ∗
           ⌜ClockStepSat ReadingCond → time.wallMonoWindow sec ∧ sint.Z sec < wallLimitSec ∧
-            0 < sint.Z mono ∧ sint.Z mono < 2 ^ 62⌝ }}
+            0 < sint.Z mono ∧ sint.Z mono < 2 ^ 62⌝ ∗
+          ⌜sint.Z t.nsecOf < 1000000000⌝ }}
 
 end spec
 

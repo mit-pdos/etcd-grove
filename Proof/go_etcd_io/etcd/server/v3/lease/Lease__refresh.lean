@@ -84,7 +84,7 @@ theorem lease.Lease.refresh.wp_proof
   wp_tick Hm
   wp_apply +noauto (hNow rm
       (fun τ' mono => iprop(Q τ' mono ∗ Clock.bootReading (mono, τ') ∗ realTimeLb τ')))
-      $$ [$Htime $Hlbm0 HAU] as %now ⟨%mono, %s, %τ', ⟨HQ, #Hb, #Hτ⟩, #Hlb, %Hrm, #Hs, %Hmono, %sec, %Hwin, %Hws, %HSn⟩
+      $$ [$Htime $Hlbm0 HAU] as %now ⟨%mono, %s, %τ', ⟨HQ, #Hb, #Hτ⟩, #Hlb, %Hrm, #Hs, %Hmono, %sec, %Hwin, %Hws, %HSn, %-⟩
   · iapply Clock.readAU_reading
     iapply readAU_from_min
     iexact HAU

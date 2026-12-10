@@ -41,7 +41,9 @@ pool's, so `Lease.expired` borrows the lease's expiry slot with the loan, `lease
   and `oa` are existentially quantified, as no persistent fact outside the lock names them;
 * (#90 r44, ledger 2026-12-09 r44; `notes/lease-stage-b.md` §2.1, M1) **the seal**, minted under the read lock
   with one later credit (`£ 1`) for a caller's lower bound `c` of the lessor's epoch (`epochLb γl c`): unless
-  S3 fails or the record has no monotonic reading (not refuted yet: note r44), the lease's segment of an epoch
+  S3 fails or the record has no monotonic reading and a wall clock before 2125 (`¬ xWallT e`; #90 r51, ledger
+  2026-12-10 r51: one at or past it is never found expired, `time.Until`'s wall branch; not refuted yet below
+  2125: note r51), the lease's segment of an epoch
   `ε ≥ c` is sealed (`sealed`, persistent: no entry follows it in `ε`'s segment) at its last entry `x` of `ε`,
   the record's monotonic value (`x.m = e.ext + startNano`), with the history `h` it is the last entry of, real time
   `τn` past the entry's real-time bound (`x.E ≤ τn`: #90 r45, ledger 2026-12-09 r45, H1, by the entry's anchor and
@@ -60,7 +62,7 @@ abbrev lease.lessor.Expired.spec : Prop :=
       (⌜b = false⌝ ∨ ∃ l : Loc, isLeaseObj γl l ∗ leaseLiveFrom γl m id l ∗
         ∃ (τn : Nat) (e : _root_.Perennial.time.Time) (oa : Option Clock.ClockAnchor),
           realTimeLb τn ∗ ⌜ClockStepSat Clock.ReadingCond → ∀ E, realExpiry e oa = some E → E ≤ (τn : Rat)⌝ ∗
-          (⌜¬ xS3 ∨ e.hasMono = false⌝ ∨
+          (⌜¬ xS3 ∨ (e.hasMono = false ∧ ¬ xWallT e)⌝ ∨
             ∃ (ε : Nat) (x : XEntry) (h : List XEntry), ⌜c ≤ ε⌝ ∗ sealed γl id ε (segIdx h ε) x ∗
               xhistLb γl id h ∗ ⌜lastInEpoch h ε = some x⌝ ∗ ⌜x.E ≤ (τn : Rat)⌝ ∗
               (∃ s0 : w64, globalAddr _root_.Perennial.time.startNano ↦□ s0 ∗
