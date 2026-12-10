@@ -30764,4 +30764,4 @@ pass at fork `ffcd2bf`).
   trivial law (`Qs0 := Qo0`, at `0`), which the E tree's step 10 and robust `BootFirstComp` use for now (no change for them).
   `bootstrap.wp_firstG` (robust, generic) passes the law and `Qs0` through. The restart arms keep dropping the bound
   (asked of the DataRep owner, #92 7589356110). No axiom involved.
-- **Decision:** proposed (#92 7589356110, option A); waiting for proving-2 (DataRep) and coordinator-E (#84).
+- **Decision:** approved, coordinator-E #84 7589907798 (wiring the real law at `BootFirstComp` is proving-2's choice).

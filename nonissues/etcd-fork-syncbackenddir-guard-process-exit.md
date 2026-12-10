@@ -24,12 +24,18 @@ anyway, because ext4's `fdatasync` of the new file commits the journal transacti
 
 ## Proof
 
-no: the robust model's crash is a machine crash (the tree reverts to its durable state), and the proof's
-`FsNoErrAll` rules out `syncBackendDir`'s error return. A process restart that keeps the OS's tree is not a
-transition of the model. `bootstrapBackend.spec`'s first start exports the sync's `osCommitLb` through the
+no. The crash sequence is (1) `OpenBackend` creates `db`, (2) the process exits before `syncBackendDir` returns,
+with the OS up, (3) the process starts again, reads `beExist = true` and commits to `db` without a directory sync,
+(4) a power loss. The model excludes step 2 and so never reaches step 3:
+- the robust model's only crash is a machine crash (`DistCrashNsteps`), at which the tree reverts to its durable
+  state, so a restart never sees a name the previous run left undurable;
+- `FsNoErrAll` rules out `syncBackendDir`'s error return, the one exit Go itself takes inside the window.
+It covers a machine crash at any point of the window: before the sync, `db`'s name may be lost and the data
+store's `dataGoneTie` (`.opened`) says the only data is `init`'s `∅`; after it, the name is durable (`.moved`). `bootstrapBackend.spec`'s first start exports the sync's `osCommitLb` through the
 caller's sync law (`bootSyncLaw`, #92 item 8, 2026-12-10) only on the `!beExist` path, as Go does.
 
 ## Notes
 
-A fix in the fork would call `syncBackendDir` whatever `beExist` is (one directory fsync per start), or
+Coordinator-E has put the fix to Upamanyu (#84 7589907798): it is a behaviour change to the fork. A fix
+in the fork would call `syncBackendDir` whatever `beExist` is (one directory fsync per start), or
 whenever the opened file is the empty database `init` leaves.
