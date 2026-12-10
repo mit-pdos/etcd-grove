@@ -5,7 +5,7 @@ approved 7582099257): raft's boot law, proved: `raftBootFix_law : raftBootFix.la
 `Protocol/BootFix.lean`. -/
 module
 public import RaftNoAx.Proof.go_etcd_io.raft.v3.InvNodeRule
-public import RaftNoAx.Proof.go_etcd_io.raft.v3.Protocol.BootFix
+import RaftNoAx.Proof.go_etcd_io.raft.v3.Protocol.BootFix
 public import RaftNoAx.Spec.go_etcd_io.raft.v3.RaftBootFix
 import RaftNoAx.Proof.go_etcd_io.raft.v3.Protocol.Enter
 import RaftNoAx.Proof.go_etcd_io.raft.v3.InvNodeChan
