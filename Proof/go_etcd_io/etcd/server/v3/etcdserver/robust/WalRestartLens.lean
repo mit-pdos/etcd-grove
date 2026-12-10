@@ -355,6 +355,39 @@ theorem walHistH_ownAU0 (h : WalH GF) (Hc : WalHist) (sized : Bool) (P Q : IProp
     imod Hclose
     iapply Hw $$ HP Hh
 
+/-- (4(b) A3, run 14) **Catch-up's case (B) `Close`, in `catchUpKit`'s form**: from code's history `Hc` and a frame
+`R`, `Close`'s update over the WAL's durable state (`walHistH_closeAUKH` over the identity update), whose commit names
+the durable records' history (`= Hc`) and gives the history back with the frame. What the store's `Qcl` is built
+from: the reopen's synced mark `d3.H.length` is then the history's length. -/
+theorem catchUp_closeKitAU (h : WalH GF) (a : WalA GF) (ha : h.toWalA = a) (Hc : WalHist) (R : IProp GF) :
+    walHistH h Hc true ∗ R ⊢
+      (letI := a.W
+      iprop(AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI a.dir h.γ.inc d }> @ WalFs.walAuMask, ∅
+        <{ WalFs.walDiskAtI a.dir h.γ.inc d,
+          COMM (fun H => iprop(⌜H = Hc⌝ ∗ walHistH h H true ∗ R)) (walSrvHist d.H) }>)) := by
+  subst ha
+  iintro ⟨Hh, HR⟩
+  iapply walHistH_closeAUKH h (fun H => iprop(⌜H = Hc⌝ ∗ walHistH h H true ∗ R))
+  refine (BI.and_intro BI.true_intro .rfl).trans (aupd_intro ?_)
+  iintro ⟨-, Hall⟩
+  unfold atomic_acc
+  iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
+  iintro Hclose
+  icases Hall with ⟨Hh, HR⟩
+  isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+  iexists Hc, true
+  iframe Hh
+  isplit
+  · iintro Hh
+    imod Hclose
+    imodintro
+    iframe Hh HR
+  · iintro Hh
+    imod Hclose
+    imodintro
+    iframe Hh HR
+    ipureintro; rfl
+
 /-- (4(b) A3, run 12; `lensA.hclose`'s store instance, P10-1, coordinator-E #84 7601674536) **What `Close(.shared)`
 takes on catch-up's error**, from the first open's result: `wal.restartOkL_share` gives the handle's whole share and
 purge right, and code's history (`walRestartPostR`'s `walHistH`) the close update (`walHistH_closeAUK` over the
@@ -443,16 +476,18 @@ theorem catchUpStore_hγ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (
   ipureintro; exact ⟨ha, rfl⟩
 
 /-- (4(b) A3, run 12; R9-2) `lensA.hsame` in the store's instance, at `Kr := Qa (walRestartHist o.Hs) ∗ hook ∗
-walHdlQ γhw2`: the first disjunct of `catchUpPostWA`. -/
+walHdlQ γhw2 ∗ isPkgInit ∗ walAreaInv a` (run 14: the last two, persistent, for case (B)'s `reopenK`, whose WP of
+`openWALFromSnapshot` takes them; dropped here): the first disjunct of `catchUpPostWA`. -/
 theorem catchUpStore_hsame (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF)
     (X : WalAbs → IProp GF) (γw γk γhw γhw2 γnm γds : GName) (tok : IProp GF) (o : WalRPh) (σ : StorContents)
     (md : WalMeta) (cl : Cluster) (i t : w64) (D : backend.Data) (Qa : WalHist → IProp GF) (w : Loc)
     (γs : WalFs.WalShN) :
     catchUpPostWg cfg a X γw γk γhw γhw2 γnm γds tok o σ md w γs ∗
-      iprop(Qa (walRestartHist o.Hs) ∗ catchUpHook cl σ i t D Qa ∗ walHdlQ γhw2) ⊢
+      iprop(Qa (walRestartHist o.Hs) ∗ catchUpHook cl σ i t D Qa ∗ walHdlQ γhw2 ∗
+        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ walAreaInv a) ⊢
       catchUpPostWA cfg a X γw γk γhw γhw2 γnm γds tok o σ md cl i t D Qa w σ o.Hs := by
   unfold catchUpPostWg catchUpPostWA bootWalPostG
-  iintro ⟨⟨%h, %hh, Hok, HP⟩, HQ, -, Hq2⟩
+  iintro ⟨⟨%h, %hh, Hok, HP⟩, HQ, -, Hq2, -, -⟩
   ileft
   iframe HQ Hq2
   isplitr
