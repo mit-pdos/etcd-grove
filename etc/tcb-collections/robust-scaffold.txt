@@ -1,9 +1,12 @@
 # The robust scaffold (#92): theorem A over the facade (`etcdBootCOff_R`), its realization through today's
 # slot (`etcdBootCOff_viaSlot`, theorem A word for word), M3's boot-only theorems (`etcdBootOnly_R`,
 # `etcdBootOnly_viaSlot`), `I_slot_laws`, and the component realization's laws `I_comp_laws`, which rest on
-# CompLaws.lean's four named `sorry`s (`I_comp_first`, `I_comp_boot_fresh`, `I_comp_crash`,
-# `I_comp_newServer_fresh`; M5 obligations, with the named laws `compKBRows.law`,
-# `compSrvCrash.law`, `compSrvBorn.law`, `compWalA_crash.law`, `rnDurK_crash.law`):
+# CompLaws.lean's two named `sorry`s (`I_comp_boot_fresh`, `I_comp_crash`; M5 obligations, with the named
+# laws `compKBRows.law`, `compSrvCrash.law`, `compSrvBorn.law`, `compWalA_crash.law`, `rnDurK_crash.law`).
+# Undischarged laws, tracked like the `sorry`s they replaced (coordinator-E #84 7577997767): `newServerF.law`
+# (was `I_comp_newServer_fresh`'s `sorry`) and `newServerR.law`, hypotheses of `I_comp_laws` until M5
+# instantiates `P := compPK` (`newServerF_of_specCaseComp`/`newServerR_of_specCaseComp`, RestartGlue). They
+# must never reach a top-level statement as a premise. (`I_comp_first` is proved.) See
 # Proof/go_etcd_io/etcd/server/v3/etcdserver/robust/SCAFFOLD.md. The roots are restated in the scaffold's
 # Results.lean so that the `sorry`s are named here, not hidden.
 #
@@ -30,23 +33,23 @@ axiom backend.newBoltLoggerZap.wp_proof 3618102420440249651
 axiom binary.WriteUint8.wp_proof 13110954387036021724
 axiom context.WithValue.wp_proof 13744561784143388721
 axiom etcd_dist.NewPeerHandler_dist.wp_proof 14573701986697816273
-axiom etcd_dist.RequestProgress_dist.wp_proof 10334103701111872302
-axiom etcd_dist.Watch_dist.wp_proof 8376021521970383724
-axiom etcd_dist.authd.Auth_AuthEnable_dist.wp_proof 17728735580568025442
-axiom etcd_dist.authd.Auth_RoleAdd_dist.wp_proof 12200988788638007603
-axiom etcd_dist.authd.Auth_RoleGrantPermission_dist.wp_proof 5986498142653739136
-axiom etcd_dist.authd.Auth_UserAdd_dist.wp_proof 15915801482379865997
-axiom etcd_dist.authd.Auth_UserGrantRole_dist.wp_proof 6973869506458601010
-axiom etcd_dist.authd.KV_DeleteOn_dist.wp_proof 17766350262344316846
-axiom etcd_dist.authd.KV_GetOn_dist.wp_proof 15435281946213815878
-axiom etcd_dist.authd.KV_PutOn_dist.wp_proof 16167418793121717763
-axiom etcd_dist.authd.Lease_GrantOn_dist.wp_proof 17337004635511973832
-axiom etcd_dist.authd.Lease_LeasesOn_dist.wp_proof 2945945795292351898
-axiom etcd_dist.authd.Lease_RevokeOn_dist.wp_proof 13277658457810126781
-axiom etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof 14454377088240720848
-axiom etcd_dist.authd.New_user_dist.wp_proof 3267830821552983948
-axiom etcd_dist.authd.Txn_CommitOn_dist.wp_proof 15859449076289769447
-axiom etcd_dist.authd.WatchOn_dist.wp_proof 89510920607932336
+axiom etcd_dist.RequestProgress_dist.wp_proof 14031775202976364628
+axiom etcd_dist.Watch_dist.wp_proof 8957564061782596214
+axiom etcd_dist.authd.Auth_AuthEnable_dist.wp_proof 3412804733373375336
+axiom etcd_dist.authd.Auth_RoleAdd_dist.wp_proof 18092181313726673825
+axiom etcd_dist.authd.Auth_RoleGrantPermission_dist.wp_proof 8207934457744165882
+axiom etcd_dist.authd.Auth_UserAdd_dist.wp_proof 7926675079763785447
+axiom etcd_dist.authd.Auth_UserGrantRole_dist.wp_proof 2804938466880314264
+axiom etcd_dist.authd.KV_DeleteOn_dist.wp_proof 6392323625948066228
+axiom etcd_dist.authd.KV_GetOn_dist.wp_proof 18386235543014056092
+axiom etcd_dist.authd.KV_PutOn_dist.wp_proof 966478498781627529
+axiom etcd_dist.authd.Lease_GrantOn_dist.wp_proof 15870172519535546338
+axiom etcd_dist.authd.Lease_LeasesOn_dist.wp_proof 10268090083684871168
+axiom etcd_dist.authd.Lease_RevokeOn_dist.wp_proof 5548642267484269583
+axiom etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof 7186872803708440474
+axiom etcd_dist.authd.New_user_dist.wp_proof 17308109150187240806
+axiom etcd_dist.authd.Txn_CommitOn_dist.wp_proof 8443110263097024373
+axiom etcd_dist.authd.WatchOn_dist.wp_proof 15256210513188557538
 axiom fmt.ErrorfStrs.wp_proof 17440813791844089820
 axiom go_humanize.Bytes.wp_proof 14568878074299951299
 axiom grpc.ClientConn.Invoke.wp_proof 16850812393244008285
@@ -156,5 +159,3 @@ opaque streamReqModelOf
 opaque trace.otelSpan
 sorry etcd_dist.Robust.I_comp_boot_fresh
 sorry etcd_dist.Robust.I_comp_crash
-sorry etcd_dist.Robust.I_comp_first
-sorry etcd_dist.Robust.I_comp_newServer_fresh
