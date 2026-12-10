@@ -27,6 +27,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robu
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.CompRestCrash
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.DataCrash
 public import Proof.go_etcd_io.raft.v3.RaftStateExcl
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvWalCrashSteps
 
 @[expose] public section
 
