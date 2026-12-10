@@ -397,7 +397,7 @@ rows as the idle has them, the images unset, the row state `γdr` whole) and cod
 7577585910 (proving-2), after snap-lend R2 (the permission's reassembly from existential shares) was found infeasible
 (#92 7577386498). No step from the spine arm is proved yet (`bootFirstG.touchM.law`'s and `bootFirstG.snap.law`'s spine
 cases, SCAFFOLD). Classification: a spec/proof gap, not an etcd bug (#92 7575986650: `TouchDirAll` accepts the existing
-directory, `bootstrap.go:63-69/:243`; the Go test `TestBootFreshMetaOnlyBackend` boots from it; what the directory can
+directory, `bootstrap.go:63-69/:243`; what the directory can
 hold before the birth: `nonissues/etcd-snapdir-prebirth-leftovers.md`). -/
 theorem dataBootF_snapLeft (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : DataAbs) (b : DbFresh) (E : CoPset)
     (γbn γpn γwt : GName) (hE : ↑osShN ⊆ E)

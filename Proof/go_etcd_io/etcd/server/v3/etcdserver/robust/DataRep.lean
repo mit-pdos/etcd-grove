@@ -358,6 +358,9 @@ structure DataCl (GF : BundledGFunctors) where
   KBown : IProp GF
   hKOt : Timeless KBown
   KBdrop : ∀ Dl Dc, KBc Dl Dc ⊢ KBown
+  /-- (hKBnone) the `wal.Create` witness is timeless: the member invariant's tie holds it, and the removal re-arms it
+  without a later credit (`dataCloseRm`). -/
+  hKNt : Timeless KBnone
 
 /-- **The component's private sub-states** (see the file header). -/
 inductive DataPh
@@ -1992,6 +1995,72 @@ theorem dataBody_absent (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (
     simp only [dataBodyAt]
     iintro ⟨⟨%jd, %J, %i0, %is, %Ka, %Kb, %Dn, %Ds, %x, %xr, %er, %htie, -⟩, -⟩
     ipureintro; exfalso; have := htie.1; rw [hdb] at this; cases this
+
+/-- (hKBnone, E #84 7591413896) **At no backend and nothing pending, the client's owner side lent**: the lifecycle's
+`dataKBLeft` at rest holds `cl.KBown` (its empty arm); an update that borrows it and gives it back runs on the body (the
+member invariant's tie re-armed at `wal.Discard`, `dataDiscardUpd`). -/
+theorem dataFirstLife_own (cl : DataCl GF) (g : DataG) (d : DataAbs) (b : DbFresh) (Q : IProp GF)
+    (hdb : d.db = none) (hp : d.pend = none) :
+    dataFirstLife cl g d b ∗ (cl.KBown -∗ |==> (Q ∗ cl.KBown)) ⊢ |==> (dataFirstLife cl g d b ∗ Q) := by
+  unfold dataFirstLife
+  iintro ⟨(⟨%hf, HKL, Ht⟩ | ⟨%D, %hw, -, -⟩), Hu⟩
+  · unfold dataKBLeft
+    icases HKL with (⟨%h0, Ho⟩ | ⟨%D, %hD, -⟩)
+    · imod Hu $$ Ho with ⟨HQ, Ho⟩
+      imodintro
+      iframe HQ
+      ileft
+      iframe Ht
+      isplitr; · ipureintro; exact hf
+      ileft; iframe Ho; ipureintro; exact h0
+    · iexfalso; ipureintro; rw [hdb] at hD; cases hD
+  · iexfalso; ipureintro; rw [hw.2.1] at hp; cases hp
+
+theorem dataBody_absent_own (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (ph : DataPh) (Q : IProp GF)
+    (hdb : d.db = none) (hp : d.pend = none) :
+    dataBodyAt c cl g d ph ∗ (cl.KBown -∗ |==> (Q ∗ cl.KBown)) ⊢ |==> (dataBodyAt c cl g d ph ∗ Q) := by
+  cases ph with
+  | first =>
+    simp only [dataBodyAt]
+    iintro ⟨(⟨%blank, %jd, %cd, %ms, %n, %Dd, %b0, %htie, Hfr, Hl, Hr⟩ | HL), Hu⟩
+    · imod dataFirstLife_own cl g d b0 Q hdb hp $$ [Hl Hu] with ⟨Hl, HQ⟩
+      · iframe Hl Hu
+      imodintro
+      iframe HQ
+      ileft
+      iexists blank, jd, cd, ms, n, Dd, b0
+      isplitr; · ipureintro; exact htie
+      iframe Hfr Hl Hr
+    · unfold dataFirstLeft
+      icases HL with ⟨%blank, %jd, %js, %hs, %b0, %hpu, Hfr, Hl, Hr⟩
+      imod dataFirstLife_own cl g d b0 Q hdb hp $$ [Hl Hu] with ⟨Hl, HQ⟩
+      · iframe Hl Hu
+      imodintro
+      iframe HQ
+      iright
+      iexists blank, jd, js, hs, b0
+      isplitr; · ipureintro; exact hpu
+      iframe Hfr Hl Hr
+  | opened =>
+    simp only [dataBodyAt]
+    iintro ⟨⟨%blank, %jd, %cd, %ms, %n, %Dd, %i0, %Dl, %Dc, %b0, %x, %htie, -⟩, -⟩
+    iexfalso; ipureintro; have := htie.1.1; rw [hdb] at this; cases this
+  | moved =>
+    simp only [dataBodyAt]
+    iintro ⟨⟨%blank, %jd, %cd, %ms, %n, %Dd, %J, %i0, %Dl, %Dc, %b0, %x, %htie, -⟩, -⟩
+    iexfalso; ipureintro; have := htie.1.1; rw [hdb] at this; cases this
+  | run o =>
+    simp only [dataBodyAt]
+    iintro ⟨⟨%jd, %J, %i0, %Dl, %Dc, %x, %htie, -⟩, -⟩
+    iexfalso; ipureintro; have := htie.1.1; rw [hdb] at this; cases this
+  | ropen γo =>
+    simp only [dataBodyAt]
+    iintro ⟨⟨%jd, %J, %i0, %Dl, %Dc, %x, %htie, -⟩, -⟩
+    iexfalso; ipureintro; have := htie.1.1; rw [hdb] at this; cases this
+  | ren j =>
+    simp only [dataBodyAt]
+    iintro ⟨⟨%jd, %J, %i0, %is, %Ka, %Kb, %Dn, %Ds, %x, %xr, %er, %htie, -⟩, -⟩
+    iexfalso; ipureintro; have := htie.1; rw [hdb] at this; cases this
 
 end timeless
 

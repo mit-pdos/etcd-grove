@@ -197,6 +197,8 @@ def kbRunClF (imgC : w64 → Data → IProp GF) (hImgT : ∀ i D, Timeless (imgC
   KBshot := kbRunShot
   KBown := kbRunOwn
   hKOt := fun γ => by unfold kbRunOwn; infer_instance
+  hKNt := fun γ => by unfold kbRunNone; infer_instance
+  hKSt := fun γ => by unfold kbRunShot; infer_instance
   KBdrop := fun γ Dl Dc => kbRun_drop γ Dl Dc
   KBreset := fun γ => Iris.BI.wand_entails (kbRun_resetO γ)
   KBalloc := kbRun_allocO

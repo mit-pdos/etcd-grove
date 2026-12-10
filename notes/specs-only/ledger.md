@@ -31015,3 +31015,13 @@ pass at fork `ffcd2bf`).
   (`KBnoneWitness.lean`, every field proved). No axiom.
 - **Decision:** approved, coordinator-E #84 7589932522, 7589978449, 7590109487, 7590119775, 7590302125, 7590316133
   ((C′)), 7590828870 and 7590866513 (`KBown`, `KBdrop`, `dataKBLeft`, `KBreset` restated).
+- **Amendment (2026-12-10, coordinator-E #84 7591347067, approved 7591413896):** `BtFData.Pm` (`BootFirstComp.lean`)
+  takes the client `DataCl GF` in place of its `CoupleCtx`; `memberInvX X cl …` carries the member invariant's shot
+  side `KBs` existentially, with the pure reset premise `cl.KBown ∗ KBs ⊢ |==> (cl.KBnone ∗ cl.KBown)` (at `I_comp`:
+  `P.cl.KBshot N.γkb`, `P.cl.KBreset N.γkb`), so that the removal (`dataCloseRm`) and `wal.Discard`
+  (`dataDiscardUpd`) re-arm the tie's `KBnone`. `DataCl.hKOt : Timeless KBown` (what `dataKBLeft`'s timeless
+  instance needs) accepted with it.
+- **Second amendment (2026-12-10, coordinator-E #84 7591523574, approved 7591553803):** the tie's KB side timeless,
+  beside `hKOt`: `DataCl.hKNt : Timeless KBnone`, `DataClF.hKNt`/`hKSt` (`KBnone γ`, `KBshot γ`), and `⌜Timeless KBs⌝`
+  in `memberInvX`'s existential. The removal and `wal.Discard` open the member invariant without a later credit and now
+  use the tie's `KBnone`/`KBs` (the reset), not only carry it back. Concrete: `kbRunNone`, `kbRunShot` (ghost vars).
