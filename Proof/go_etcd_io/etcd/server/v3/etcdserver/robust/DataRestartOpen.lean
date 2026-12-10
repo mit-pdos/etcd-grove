@@ -20,8 +20,8 @@ The instance (`dataRestartModes` packages it):
 
 Gaps (named `….law`s or listed in SCAFFOLD.md "M4 Bt-DATA"): the store's rep holds the whole claim on `db`
 (`dataDbName`), where `Exist`, `bkRecParts`' `bPathQ` and `fileAtID` need code to hold a share (request D7); the client
-cannot observe the body's sub-state (request D8); `kbStepI`/`kbSyncI` over `dataKB` are not provable from the client's
-laws (the `γdb` half in `dataKB` steps only with the body's, `dataKBStep.law`).
+cannot observe the body's sub-state (request D8). (D10, H7-D10e 2026-12-09) `kbStepI`/`kbSyncI` over `dataKB` are the
+client's (`dataKBStep_holds`): the payload holds `γdb` whole.
 -/
 module
 
@@ -55,7 +55,7 @@ abbrev dataBkPath (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : GoStri
 /-! ## The modes -/
 
 /-- **The store's crash mode** (`specRestartAtM`'s `md0` and `bmJ`; `srvBootMd0`/`srvBootMd1`'s analogue): the
-store's payload `dataKB g cl` (the `γdb` half and the client's `KBc`), the client's certificate `IC` saved at `gic`, its
+store's payload `dataKB g cl` (`γdb` whole, the client's `KBc` and the tie to the open's constants, D10), the client's certificate `IC` saved at `gic`, its
 sync output `Out` at `gout`, the open's token `γo` (a token per open: the body's `ropen` holds it, `recHandle` at
 `(i0, D, γo)`, then `run true`'s `dataBkOpen` at `(γo, i0)`). -/
 def dataMd (g : DataG) (cl : DataCl GF) (IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF)
@@ -79,7 +79,7 @@ def dataClientR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataN
 
 /-- **The open's inputs beyond the client's side** for the mode `dataMd … γo`: the open's token, three later credits
 (two for `ropen`'s record crash law, one to register the record's pin in `dataHB`'s registry), the payload's step and
-sync laws (`dataKBStep.law`'s gap) and the saved certificate and output predicates. -/
+sync laws (the client's give them, `dataKBStep_holds`, D10) and the saved certificate and output predicates. -/
 def dataOpenIn (g : DataG) (cl : DataCl GF) (IC : backend.Data → backend.Data → IProp GF)
     (Out : backend.Data → IProp GF) (gic gout γo : GName) : IProp GF :=
   iprop(token γo ∗ £ 3 ∗ kbStepI (dataKB g cl) IC ∗ kbSyncI (dataKB g cl) Out ∗
