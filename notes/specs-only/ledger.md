@@ -8,6 +8,64 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-09: hNS H7 G-S7c item 2: `fileutil.RemoveMatchFile.spec` generalized to a directory whose present names `mf` rejects (the coordinator's (a′), relayed by the H7 lead, 2026-12-09)
+
+- **Spec.** `Spec/go_etcd_io/etcd/client/pkg/v3/fileutil/RemoveMatchFile.lean`. BEFORE: the claim `(j, .except [])` at
+  `h` holding nothing, `∀ b, h.cur !! b = none` (so `ReadDir` reads no name and `matchFunc` is never called). AFTER: no
+  pure premise; the pre adds `□ (∀ s, ⌜(h.cur !! s).isSome⌝ -∗ {{ True }} mf #s {{ (b : Bool), RET #b; ⌜b = false⌝ }})`:
+  every present name is one `matchFunc` rejects, so nothing is removed and the claim comes back at `h` unchanged. The
+  post is unchanged.
+- **Defect it fixes.** G-S7c OPEN item 2: `bootstrapSnapshot.spec`'s `.lent` arm at `sn = some (js, hs)` (a `member/snap`
+  left by a crashed first start) runs the three `RemoveMatchFile`s on a directory whose `db` may be a file
+  (`bootSnapPre`); the old pre refuses it. One canonical spec, weakened (no variant).
+- **Form chosen, and why not the general one.** The general form ("removes exactly the names `mf` accepts, the others
+  unchanged") needs `os.Remove` of each accepted name under the claim (an `osAUnc` step per name, the removal's
+  history and crash outcome in the post, the error collection), well past the ~250 lines the coordinator set; no
+  caller needs it today. The restricted form keeps the old proof's shape plus a loop that calls `mf` on each listed
+  name and takes its `false`.
+- **SpecPlan.** `SpecPlan/Spec/` has no `RemoveMatchFile` spec: nothing to converge with.
+- **Callers** (`etc/importers.py --uses RemoveMatchFile`): only `bootstrapSnapshot.wp_proof` (rewritten for `.lent` in the
+  same series); at an empty claim the new premise is vacuous (`⌜(h.cur !! s).isSome⌝` false), so no new premise reaches
+  a caller's statement. Importer cone: 168 modules.
+- **Reach.** `RemoveMatchFile` is in no `--list-tcb` of `etcdBootCOff_holds`, `clusterStartDCC`, `member_crash_boot_R`
+  (before the change; after: rerun with the series).
+- **Decision.** Approved: the coordinator's (a′), relayed by the H7 lead, 2026-12-09 (restricted form, by the 250-line
+  condition).
+
+## 2026-12-09: hNS H7 N2 B2-lent: `bootstrapSnapshot.spec`'s `.lent` mode lands (approved text with C1 (a); the coordinator's Q1 ruling (a), relayed by the H7 lead, 2026-12-09)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapSnapshot.lean`: `BootSnapMode` (`.restart γd img Rm` |
+  `.lent R jm qm hm sn q r Ld LdJ`), `bootSnapPre`, `bootSnapDb` and `bootstrapSnapshot.spec` over the mode, verbatim
+  from `logs/h7/n2os/bs-approved.lean` with amendment C1 (a) (`logs/h7/n2os/C1a.txt`: at `sn = none`, every non-`.touch`
+  writer of `hs` below `n`). The `fresh : Bool` argument, the `.fresh` arm's `bootFs.dirFresh`/`bootFs.dataLeft` pre and
+  its `snapFreeAll`/`fileFree`/`snapDirOwn`/`srvRestartDirs` post are gone: the `.fresh` arm becomes a corollary of
+  `.lent` at the self-lend (`osNamesLendMk_own`), proved where its callers are, the rebuild being
+  `bootSnap.snapDir_carve` (`logs/h7/n2os/carve-sketch.md`).
+- **Defect it fixes.** The `.fresh` arm takes the member and data directories whole, so a caller whose claims are lent
+  by a store (the robust data store's `.first` body, #92) cannot call it: the snapshot step `bootFirstG.snap.law` (hSS)
+  has no instance.
+- **Approval.** The texts: notes commits 594e1e3e4c (H7's callee spec texts, N2, for coordinator-E's review),
+  e00f329c98 (rev. 2 after coordinator-E #84 7503842210: "bootstrapSnapshot exact Lean (.restart | .lent; .fresh a
+  corollary)") and 9010ed6ca5 (rev. 3 after coordinator-E #84 7504372591: `.lent` with `js` at ½, the member spine at
+  own); entries "hNS H7 N2" and "N2 rev. 3" below. C1 (a): approved with G-S7c (coordinator-E #84 7551321537). Landing:
+  the coordinator's ruling Q1 (a), 2026-12-09, relayed by the H7 lead (conditions: separate commits for the spec, its
+  proof and the callers; the whole importer cone in one VM round; `tcb --check` before l2 takes it).
+- **Reach.** No definition of it is in the `--list-tcb` of `etcdBootCOff_holds`, `clusterStartDCC` or
+  `member_crash_boot_R`. Its importer cone (`etc/importers.py --count`): 170 modules, including the TopLevelRobustness
+  proofs (proofs only).
+- **Open.** `.lent`'s `sn = some` arm (a leftover `member/snap`) needs `RemoveMatchFile` on a directory whose `db` may be
+  a file: ledger G-S7c OPEN item 2 (a `RemoveMatchFile` variant); decision pending with the H7 lead.
+- **Amendment A1 (2026-12-09, approved by the coordinator, relayed by the H7 lead) to the approved `.lent` text**
+  (594e1e3e4c, e00f329c98, 9010ed6ca5, whose revisions coordinator-E reviewed, #84 7503842210 and 7504372591; to be
+  mentioned to coordinator-E when l2 goes to E). In the post's pure conjunct, BEFORE `hm'.next ≤ n`; AFTER
+  `(sn = none → hm'.next ≤ n) ∧ (∀ p, sn = some p → hm' = hm)`; `Fs.osCommitLb n` stays in both arms. Why: at
+  `sn = some` the call is `TouchDirAll`'s `.dir js0` arm, whose post exports no commit bound and holds no claim of the
+  member directory (Go's `syncDir` of the parent is not in the spec, and the file system's documented semantics give no
+  other source), so `hm'.next ≤ n` with `osCommitLb n` had no proof; the `.dir` call never touches the member claim, so
+  the caller gets it back at `hm` unchanged. A caller at `sn = some` (the robust store's `dataDirs`) keeps its own
+  commit bound on the member claim.
+- **Decision.** Approved (see Approval).
+
 ## 2026-12-09: hNS H7 N2 B1: the lent `fileutil.TouchDirAll.spec` lands, `specExisting` folded in and deleted (approved text; H7 lead relaying coordinator-E's ruling of 2026-12-09)
 
 - **Spec.** `Spec/go_etcd_io/etcd/client/pkg/v3/fileutil/TouchDirAll.lean`: `TouchAt` (`.absent jp parent name` |

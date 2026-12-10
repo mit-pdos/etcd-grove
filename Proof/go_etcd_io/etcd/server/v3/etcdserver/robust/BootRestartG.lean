@@ -858,8 +858,8 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
   subst Heq
   wp_auto
   -- (4) `bootstrapSnapshot(cfg)`, its restart arm
-  have hSnapT := hC.hSnap cfg false γd img Rm (fun h => nomatch h) Hlen
-  simp only [Bool.false_eq_true, ↓reduceIte] at hSnapT
+  have hSnapT := hC.hSnap cfg (.restart γd img Rm) Hlen trivial
+  try simp only at hSnapT
   wp_apply hSnapT $$ [Hsd Hab1] as %ss ⟨#Hss, #Hsdo⟩
   · iframe Hsd Hab1; try iframe #
   -- (5) `rafthttp.NewRoundTripper(cfg.PeerTLSInfo, cfg.PeerDialTimeout())`
@@ -1483,8 +1483,8 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
   subst Heq
   wp_auto
   -- (4) `bootstrapSnapshot(cfg)`, its restart arm
-  have hSnapT := hC.hSnap cfg false γd img Rm (fun h => nomatch h) Hlen
-  simp only [Bool.false_eq_true, ↓reduceIte] at hSnapT
+  have hSnapT := hC.hSnap cfg (.restart γd img Rm) Hlen trivial
+  try simp only at hSnapT
   wp_apply hSnapT $$ [Hsd Hab1] as %ss ⟨#Hss, #Hsdo⟩
   · iframe Hsd Hab1; try iframe #
   -- (5) `rafthttp.NewRoundTripper(cfg.PeerTLSInfo, cfg.PeerDialTimeout())`
