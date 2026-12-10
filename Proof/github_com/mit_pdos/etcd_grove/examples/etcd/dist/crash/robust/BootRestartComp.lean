@@ -461,7 +461,7 @@ theorem bootRestartS.kept_holds
   letI : MemStorReg GF := ⟨γ.reg⟩
   iintro #Hpkg
   unfold bootRestartS.kept
-  iintro !> %σ %i %L %D %M %γd %γm %cn %a %X %γw %γk %γhw %γnm %γtw %o %md %c0 %H %m %dc %cl %g %γt %d %J %i0 %IC0
+  iintro !> %σ %i %L %D %M %γd %γm %cn %a %X %γw %γk %γhw %γnm %γds %γtw %o %md %c0 %H %m %dc %cl %g %γt %d %J %i0 %IC0
     %Out0 %gic0 %gout0 %γo %IC1 %Out1 %gic1 %gout1 %γo1 %Hp Himg Hpair
   obtain ⟨Hbi, Hic, Hrf, Hbc, Hb0, Hbi', Hbl, Hbeq, Hcok, Hfnc, Hwd, Hdb, Hso, Hwb, Hst, Hvot, Hcv, Hit, HM, Hbnd,
     Hrb, Hvsb, Hpsne, Hpsnd, Hps0, Hidps, Hlog, Hid, HidOk, Hdir, ho, hdr, hσ, hoid, Hadir, hXt, hX, hdb, hcl⟩ := Hp
@@ -576,7 +576,7 @@ theorem bootRestartS.recover_holds
   letI : MemStorReg GF := ⟨γ.reg⟩
   iintro #Hpkg
   unfold bootRestartS.recover
-  iintro !> %σ %i %D %j %Ls %Ds %M %R' %γd %γm %cn %a %X %γw %γk %γhw %γnm %γtw %o %md %c0 %H %m %dc %cl %g %γt %d %J %i0
+  iintro !> %σ %i %D %j %Ls %Ds %M %R' %γd %γm %cn %a %X %γw %γk %γhw %γnm %γds %γtw %o %md %c0 %H %m %dc %cl %g %γt %d %J %i0
     %IC0 %IC1 %Out0 %Out1 %gic0 %gout0 %γo %gic1 %gout1 %γo1 %Hp HpairD Himg Hpair
   obtain ⟨Hij, Hjb, Hmeta, Hrf, Hbc, Hbl, Hbeq, Hbb, Hb0, Hcok, Hfnc, Hwd, Hdb, Hso, Hwb, Hst, Hvot, Hcv, Hit,
     HDne, HM, Hbnd, Hrb, Hvsb, Hpsne, Hpsnd, Hps0, Hidps, Hlog, Hid, HidOk, Hdir, ho, hdr, hσ, hoid, Hadir, hXt, hX, hdb,
