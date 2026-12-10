@@ -31,8 +31,8 @@ The pre is the custody's resources (code's WAL witness, `walFilesH`, the area's 
 (`compK`'s `Bt` does not take them). The posts leave the data store at the open in flight (`dataKeptK`/`dataRecK`),
 which the caller steps to `run true` (`dataPostRun`/`dataPostRec`, an update with two credits).
 
-No `sorry`, no `axiom` here; (D10 R1) `dataRecLaw` reaches `dataRen_step`'s open `hTie` (`DataRestartOpen.lean`), so
-the recover case and `bootRestartS_holds` rest on that `sorry`. Defs tier.
+No `sorry`, no `axiom` here (T+B1, H7-D10e 2026-12-09: `dataRen_step`'s `hTie` discharged, from `Close`'s record, the
+recovery's comparison and `dataRecLaw`'s `hidx`, here the image's index key). Defs tier.
 -/
 module
 
@@ -419,7 +419,7 @@ theorem dataRevTake (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : 
   -- (D10 R1) no `idx D ≤ idx Dj` for `dataRecLaw` any more (`_hD` with `hrec.2` gave it): the move's bound is at the
   -- payload's current data, `dataRen_step`'s open `hTie`
   ihave #Hrec := dataRecLaw cfg dc cl g γt d J i0 D IC0 IC1 Out0 Out1 gic0 gout0 γo gic1 gout1 γo1 j Dj
-    (config.snapDirOf cfg.DataDir') hnf (backendPath_child cfg) hdb hrec.1 $$ [$Hmv $Hreg]
+    (config.snapDirOf cfg.DataDir') hnf (backendPath_child cfg) hdb hrec.1 hrec.2 $$ [$Hmv $Hreg]
   imodintro
   iframe Hnc
   iexists Dj, iprop(True)
@@ -599,7 +599,15 @@ theorem bootRestartS.recover_holds
     (dataFx_exist hEx cfg dc cl g γt d J i0 IC0 Out0 gic0 gout0 γo D)
     rfl Hvsb Hpsne Hpsnd Hps0 Hidps Hlog Hid HidOk Hdir Hmeta Hbeq
     ⟨Hij, Hjb, Hrf, Hbc, Hbb, Hb0, Hcok, Hfnc, Hwd, Hdb, Hso, Hwb, Hst, Hvot, Hcv, Hit, HDne, Hbnd, Hadir⟩
-  ihave Hc := hcore $$ Hpkg HpairD Himg Hpair
+  -- (T+B1) the image's index is `j` (`dataRecLaw`'s `hidx`): its stored index key (`imageRestAt`) read by the client's
+  -- index reader (`dataClAt`)
+  icases Himg with ⟨%γkI, %AI, %uI, %hImg, HmI⟩
+  have hidx : cl.idx Ds = uint.nat j := by
+    rw [hcl.2 Ds, bkImage.metaIdxOf_encMeta (i := j) hImg.2.1.1]
+  ihave Hc := hcore $$ Hpkg HpairD [HmI] Hpair
+  · iexists γkI, AI, uI
+    iframe HmI
+    ipureintro; exact hImg
   iintro %Φ
   ihave Hc2 := Hc $$ %Φ
   icases Hc2 with #Hc2
@@ -615,7 +623,7 @@ theorem bootRestartS.recover_holds
   ihave #HI1 := dataIcLaw γ.cl (bootP (storage.openLimit cfg)) g cl IC1 Out1 gic1 gout1 γo1 $$ Hl1
   ihave #Hstop := dataStop cfg dc cl g γt d J i0 D γo
   ihave #Hrec := dataRecLaw cfg dc cl g γt d J i0 D IC0 IC1 Out0 Out1 gic0 gout0 γo gic1 gout1 γo1 j Ds
-    (config.snapDirOf cfg.DataDir') hnf (backendPath_child cfg) hdb hDs $$ [$HKB $HrgJ]
+    (config.snapDirOf cfg.DataDir') hnf (backendPath_child cfg) hdb hDs hidx $$ [$HKB $HrgJ]
   iapply Hc2 $$ [Hzap Hfg Hvoff Hro Hreg HMc Hw Hfh Harea Hsh Hcl Hin HKp Hdirs Hpre Hγm Htake Htok]
   · iframe Hzap Hfg Hvoff Hro Hreg HMc Hw Hfh Harea Htp Hsh HKp Hdirs Htok Hγm
     isplitr
@@ -666,9 +674,7 @@ theorem bootRestartS.recover_holds
 
 include wal_sem os_sem ioutil_sem walpb_sem raftpb_sem inj in
 /-- **`bootRestartK.law` at the stores' contract** (`compK`'s `Bt := bootRestartS`), from the callee specs.
-**OPEN: `hTie` (R1/B1)** (D10, H7-D10e 2026-12-09): the recover case reaches `dataRen_step`'s open `hTie` (the current
-data's tie to the image, `DataRestartOpen.lean`); do not wire this instance into a closed result before it is
-discharged. (Until D10 it was vacuous: `bootRestartS`'s pre holds `dataOpenIn`, whose `kbStepI`/`kbSyncI` over `dataKB`
+(T+B1, H7-D10e 2026-12-09: `dataRen_step`'s `hTie`, open since D10 R1, is discharged.) (Until D10 it was vacuous: `bootRestartS`'s pre holds `dataOpenIn`, whose `kbStepI`/`kbSyncI` over `dataKB`
 no resource satisfied, ledger "`dataKBStep.law` is refutable"; they are the client's since D10, `dataKBStep_holds`.) -/
 theorem bootRestartS_holds
     (hC : ∀ [MemStorReg GF], bootRestartG.callees (GF := GF) (hG := hG))
