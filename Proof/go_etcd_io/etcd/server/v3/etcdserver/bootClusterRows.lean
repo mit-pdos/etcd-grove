@@ -9,6 +9,7 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootClusterRows
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__Members
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Build
 
 @[expose] public section
 
@@ -91,8 +92,9 @@ theorem srvMembersDir_of_exact (hM : membership.RaftCluster.Members.spec (GF := 
   · rw [BigSepL.bigSepL_map]
     iapply (BigSepL.bigSepL_mono (fun {k x} hx => memberDirIs_of_ownV dir x.1 x.2
       (hpd x (List.mem_of_getElem? hx)))) $$ Hl
-  rw [← hfst]
-  iapply HΦ $$ %sl %(l.map (fun p => (p.1, p.2.id))) %hsnd Hsl Hl'
+  ihave Hsl' : iprop(sl ↦* (l.map (fun p => (p.1, p.2.id))).map Prod.fst) $$ [Hsl]
+  · rw [hfst]; iexact Hsl
+  iapply HΦ $$ %sl %(l.map (fun p => (p.1, p.2.id))) %hsnd Hsl' Hl'
 
 theorem bootClusterRows.wp_proof (hM : membership.RaftCluster.Members.spec (GF := GF) (hG := hG)) :
     bootClusterRows.spec (GF := GF) (hG := hG) := by
