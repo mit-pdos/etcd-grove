@@ -23,6 +23,14 @@ now models ext4 (a file's `fsync` commits its own creation, `OsState.commitCreat
 `examples/osfs/semantics/meta_file_fsync.go`, pending review), so no program change. The text below
 is the plan as of 2026-12-03.
 
+**F2 superseded 2026-12-09 (PI: no fs promise that fsync(2) disclaims).** The file extension no longer lets a
+file's `fsync` commit its creation (`OsState.commitCreated` deleted; `meta_file_fsync.go` rewritten; ledger
+2026-12-09), so (b) is withdrawn and the program is fixed instead, a variant of (a): netscw's `Server` calls
+`syncDir(d.Dir)` (`os.Open`, `Sync`, `Close`, as etcdapi's) right after a successful `bolt.Open` and returns on
+its error, before it serves; `bolt.Open` keeps creating the file. The proof of `Server` then gets the name's
+durability from the directory's `Sync` (`osLogLb` past the create entry to `osCommitLb`), as etcdapi's `Server`
+does (branch `fsdir-fix/2026-12-09`). Q2 below is answered by this.
+
 **F1: a reader can see a commit that a power loss then undoes** (`issues/bbolt-reader-sees-unsynced-commit.md`,
 `blocks-proof: yes`; reproduced 2026-12-04, below). `Tx.writeMeta` releases `metalock` after the meta page's `writeAt` and before its `fdatasync`. A
 `View` that begins in that window reads the new commit and its answer reaches the checker. A power loss before the

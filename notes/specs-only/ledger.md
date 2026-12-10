@@ -8,6 +8,94 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-09: hNS H7 vse-wo: `WAL.ReadAll.spec` sees the torn incarnation (R1, `Pt`), and `bootstrapWALFromSnapshot` does not return on one (`wp_tornLentG`, `haveTorn`'s `(false, nil)` half); U1 on `wal.Unsaved.spec` (after the fork's `Unsaved` fix of a CRC-record gap, option (a)); the general write-order strengthening of VSE's torn arm retracted (H7 lead relaying coordinator-E's ruling of 2026-12-09)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/wal/Unsaved.lean` (`wal.Unsaved.spec`, post) and
+  `Spec/go_etcd_io/etcd/server/v3/storage/wal/WAL__ReadAll.lean` (`WAL.ReadAll.spec`, success arm). Both proved over the
+  code (`W/Unsaved.lean`, `W/WAL__ReadAll.lean`; `W/` = `Proof/go_etcd_io/etcd/server/v3/storage/wal/`). Prepares the
+  discharge of the open law `bootFirstG.haveTorn.law` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/robust/BootFirstG.lean`, a
+  hypothesis of `bootFirstS_holds`). SpecPlan: none.
+- **Defect.** On WT-1's disk (a WAL `Create` wrote, the first `Save` torn: its entry records then a record whose
+  `Type` byte is 0, `nonissues/etcd-wal-torn-type-byte-unbootable.md`) the model lets `Unsaved` answer `(false, nil)`
+  and then `ReadAll` succeed at `d.H = []`, `cut 0`, pair `(0,0)`. `Unsaved`'s `false` arm says nothing, and `ReadAll`'s
+  success arm (`:84-95`) is not excluded at a torn incarnation. Go excludes it: both read the same bytes with the same
+  decoder. `Unsaved` returns `(false, nil)` at a non-entry record after entry records (`unsaved.go`) and errs at type 0
+  otherwise (`default`); `ReadAll` errs at any type-0 record (`wal.go:756-758`, `default`, not `ErrUnexpectedEOF`), so
+  `openWALFromSnapshot` `Fatal`s. `bootstrapWALFromSnapshot.specTorn` does not cover it (it needs a pair other than
+  the base).
+- **Evidence.** Go at the fork pin `94728676f`: `server/storage/wal/unsaved.go`, `wal.go:756-758`. Scope:
+  `/shared/tmp/zeldovich-coordinator/nomode-n3/logs/h7/vse-wo/scope.md` (b) "haveTorn"; walarm's
+  `logs/h7/discard/haveTorn-spec.md`, whose new token `walTypeZeroI` is not needed because `walTornI` (`W/Ghost.lean`)
+  already means "incarnation met a torn `Type` byte", `TornOk` ties it to `TailTorn`, and `Unsaved`'s pin
+  (`walInv_openAll`, as `ValidSnapshotEntries`', `W/VsePin.lean`) already yields `⌜¬ TailTorn⌝ ∨ walTornI dir ic`.
+- **Change.**
+  - R1 (landed with this entry): `WAL.ReadAll.spec` gains a binder `Pt : Prop`, the precondition
+    `(⌜Pt⌝ ∨ WalFs.walTornI dir i)` and `⌜Pt⌝` in its success arm. A client holding `walTornI dir i` takes
+    `Pt := False`, and success is then impossible; a client with nothing takes `Pt := True`. The proof threads `Pt`
+    through `walInv_readCommitReg` (`W/ReadAllRegCommit.lean`: the update's disjunct and `Pt`'s are combined before
+    `walInvBody_readReg`'s look at `TornOk`) to `readAll_pre_of_ne0`. Not the first proposal's
+    `□ (walTornI dir i -∗ False)`: that persistent wand claims the incarnation is never recorded torn later
+    (`walTornAuth` grows at `ValidSnapshotEntries`' pin), which the invariant does not give; `Pt` asks only what the
+    read shows.
+  - haveTorn's `(false, nil)` half (landed): `bootstrapWALFromSnapshot.wp_tornLentG`
+    (`Proof/go_etcd_io/etcd/server/v3/etcdserver/robust/WalRestartBoot.lean`): under the lent pre of
+    `bootstrapWALFromSnapshot.wp_filesLentG` with `Sl ⊢ walTornI a.dir iw`, `bootstrapWALFromSnapshot` does not
+    return (post `False`, `bootFirstG.haveTorn.law`'s). For it, `openWALFromSnapshot.wp_filesLentG` and
+    `bootstrapWALFromSnapshot.wp_filesLentG` take `Pt` and `htor : Sl ⊢ □ (⌜Pt⌝ ∨ walTornI a.dir iw)`, and their
+    handle step `hstep` takes `Pt` (callers: `Pt := True`, `walTornTrue_of`); `wal.WAL.ReadAll.wp_filesLentT`
+    (`RestartWalOpenLent.lean`) is the lent `ReadAll` with `Pt`. `BootFirstG`/`BootFirstComp` are not touched
+    (proving-2's MR8 splits `unsaved.law` and discharges `haveTorn.law` with it).
+  - U1 (narrow; landed after "U1's gap", option (a)): `wal.Unsaved.spec`'s post gains, last (so the callers'
+    patterns, ending in `-`, are unchanged), `(⌜b = false → err = GoInterface.nil → (∃ d, o = some d ∧ d.H = [] ∧
+    d.cut = 0 ∧ d.pur = 0) → False⌝ ∨ WalFs.walTornI dir ic)`. On an untouched WAL at a tail not torn the reader
+    reads `Create`'s records and a pending entry run (`untouched_recs`, `W/UnsavedUntouched.lean`, from
+    `readFiles_typ'` and `walReadFiles_running_end_no0`), so the state/drop/snapshot-above-0 arms and a record the
+    reader accepts after an entry record (`untRecs_after_ent`) contradict it; the `walTornI` arm is the pin's
+    (`walInv_openAllC`'s `¬ TailTorn ∨ walTornI`). The proof (`W/Unsaved.lean`) follows the fork's new order: the CRC
+    check, then `entries && type != EntryType`, then the switch; the loop invariant gains
+    `ent = true → ∃ x ∈ acc, x.typ = entryType`.
+  - Unsaved's error arm (`err ≠ nil`) is not torn and U1 says nothing of it: open law `haveErr` at M5 (H7 lead's
+    ruling 2026-12-09; reachability: scope.md (f)).
+- **U1's gap.** One `(false, nil)` return is not covered: a CRC-type record right after the entry records whose CRC
+  does not match the chain. Go's decoder returns CRC records unchecked (decoder.go:133), and `Unsaved` checks
+  `entries && rec.GetType() != EntryType` before its `CrcType` arm validates (`unsaved.go`), so it returns
+  `(false, nil)`. The model's reader stops there (`.crcRec`), the record is no `TailTorn`, and neither `Typ89`
+  (byte 9 is not 4) nor the codec excludes it: `dec_typ_set` lets a later `Type` field set the type, and a per-byte
+  tear of a state frame's data-length varint exposes data bytes as fields. Go is safe (`ReadAll` then fails with
+  `ErrCRCMismatch` and `openWALFromSnapshot` `Fatal`s), but no ghost fact records it: the same class as `haveErr`.
+  Options: (a) the fork's `Unsaved` validates a CRC record before the `entries` check (the function is the fork's own,
+  not upstream's), so the case errs (`haveErr`'s arm) and U1 is provable; (b) route this case to `haveErr` by the
+  law split's condition rather than by `(b, err)`; (c) a codec or `Typ89` strengthening at the stop frame.
+  **Taken: (a)** (coordinator-E, 2026-12-09, relayed by the H7 lead): the fork's `200aead` (branch
+  `goose-lean-unsaved-crc/2026-12-09`, with `TestUnsavedCRCRecordAfterEntries`, which fails before it);
+  `nonissues/etcd-fork-unsaved-crc-after-entries.md`. The pin moves with the fsdir fix's `ffcd2bf` on the same branch,
+  one pin commit.
+- **Retraction (the general write-order form).** The scope's first proposal was to retire `wal.ValidSnapshotEntries.tornLaw`,
+  `tornLawL.law` and `tornLawF.law` by a WAL write-order strengthening of VSE's torn arm ("a state record written after
+  a snapshot record finds it durable, so VSE's torn arm returns only snapshots of the durable part", or "no `os`
+  snapshot is validated"). That is **false of Go**, and it is withdrawn.
+  - Counterexample: the apply thread snapshots only after `<-apply.notifyc` (`server.go:1004`), i.e. after the raft
+    loop's `Save` of the Ready whose commit covers `appliedi` (`raft.go:252-276`). So the validating state record is
+    written *before* the snapshot record, and it is unsynced when the change is commit-only (`MustSync` false).
+  - Run: commit-only `Save(c1)`, commit-only `Save(c2 ≥ i)`, then `SaveSnapshot(i)`. It encodes, and the crash comes
+    before `sync`/`cut`'s fdatasync (`wal.go:1562-1590`). The crash tears `c1`'s `Type` byte and keeps `c2` and the
+    snapshot frame. The durable history ends before `c1`; the reader skips the type-0 record, reads `c2` and snapshot
+    `i`, and VSE returns `i`, which is not durable.
+  - (`tornLaw` itself still holds there: `KV().Commit()` synced the backend at `≥ i` before `SaveSnap`, its backend
+    alternative.)
+  - The write-order fact that *is* true (W-SYNC: an unsynced snapshot record is the history's last non-zero op,
+    `SaveSnapshot` holding `w.mu` through `sync`/`cut`) does not alone retire the laws. Their route is decided at M5
+    (`notes/etcd-robust-plan.md`, M5: W-SYNC or the certified form, with S-APPLY/S-PRE).
+- **Reach.** R1: `WAL.ReadAll.spec`'s direct callers pass `Pt := True` (`openWALFromSnapshot.lean`,
+  `RestartWalOpenLent.lean`'s `wp_filesLent`, WalTester's `restartRead`); the generalized lent forms' callers
+  (`robust/WalRestartBootOps`, `robust/BootRestartG`) pass `True`, `walTornTrue_of` and `fun w qp _ => hstep w qp`.
+  U1: the conjunct is last, so `wal.Unsaved.spec`'s destructuring callers (`RestartWalProbe`, `RestartWalProbeLent`)
+  are unchanged; the others pass the spec along. No axiom,
+  `sorry` or trusted text. No change to the WAL invariant, so no axiom fingerprint is expected to move (to confirm by
+  `etc/tcb-report.py --check` after a full build; any move stops the change). Theorem A's statement unchanged (both
+  specs are in its import cone: rebuild only).
+- **Decision.** U1 + R1 + `haveTorn`: coordinator-E's ruling of 2026-12-09 (relayed by the H7 lead). The retraction:
+  the same ruling (the certified route dropped; M5 decides between W-SYNC and the certified form for all three laws).
 ## 2026-12-10: #92 item 4 (`I_comp_boot_fresh`): `compDiskF` gains the snapshot map's name and the lifecycle's tie; `compPreCreate.law` (gaps 1-3, proving-2's ruling #92 7575762587)
 
 - **Definitions** (`Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/robust/CompRealize.lean`, `compDiskF`; defs
@@ -30099,6 +30187,37 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   `t := txnWireOf b.model`). Strictly stronger post, generalized in place (no new variant).
 - **Decision:** approved, coordinator-E #84 7554780481.
 
+## 2026-12-09 — the Linux file extension's `Fsync` of a file no longer commits the file's creation (`commitCreated` dropped); bbolt's `openDur`, the fdatasync/`os.File.Sync` commit riders and etcdapi's `dbNameCrash_created` go with it (branch `fsdir-fix/2026-12-09`; the PI's ruling, 2026-12-09)
+
+- **Spec:** the trusted `Fsync` step of `GooseLang/Ext/Fs/Impl.lean` (`OsState.commitCreated`, `CreatesFile`;
+  `examples/osfs/semantics/meta_file_fsync.go`); built on it: `FsyncCommit.lean` (`osCreatedAt(O)`, `osCommittedO`,
+  `wp_fsyncCommitW`), `TreeCommit.osCommitted`, `TreeSharedCrash.crashRest_regionX'`, `Ghost`'s `γcs`;
+  `syscall.Fdatasync.spec`, `syscall.Fdatasync.specCrashILARC` (`Spec/os/CrashStILR.lean`), bbolt's `fdatasync.spec` and
+  `Open.spec`'s `openDur` (`Spec/go_etcd_io/bbolt/ApiOpen.lean`); etcdapi's `dbNameCrash` (`SrvInv.lean`) and
+  `dbNameCrash_created` (`SrvLaws.lean`). SpecPlan: bbolt's `BoltSt.named` already says a new file's name is not durable
+  until the caller syncs the directory; no change there.
+- **Defect:** the trusted semantics promise more than the documented interface: fsync(2), "Calling fsync() does not
+  necessarily ensure that the entry in the directory containing the file has also reached disk. For that an explicit
+  fsync() on a file descriptor for the directory is also needed." The promise was justified by measurement on
+  configuration C (`notes/axiom-review/fs-newname/results.md`), which the PI ruled insufficient: "if fsync explicitly says
+  that's not guaranteed, then our specs should not guarantee it. you should treat it as a bug and fix it."
+- **Evidence:** the fsync(2) man page (Linux man-pages, NOTES/DESCRIPTION); scope `/shared/tmp/zeldovich-proving-3/fsdir/scope.md`.
+  Users of the promise: bbolt `Open` (never syncs the directory: library, the caller's job), the examples etcdapi and netscw
+  (`Server` opens `dir/db` and never syncs `dir`: a bug in our examples, fixed by a `syncDir` after `bolt.Open`). etcd's
+  first boot relied on it too (no fsync of `member/snap` after `OpenBackend` creates `db`; `wal.Create`'s `Fsync(pdir)`
+  is of `member/`): fixed in the goosed fork, `ffcd2bf` (`bootstrapBackend` syncs `member/snap` after `OpenBackend`
+  creates the file, `syncBackendDir`, where the name's durability comes from), on the coordinator's call; its proofs
+  follow the pin bump.
+- **Change (before → after):** `Fsync` success: `(st.setFile …).commitCreated d.ino` → `st.setFile …` (data and size only).
+  `FsyncCommit.lean`, `osCommitted`, `γcs`, `crashRest_regionX'` deleted. `syscall.Fdatasync.spec`,
+  `Fdatasync.specCrashILARC`, `fdatasync.spec`: the `osCreatedAtO i xo` pre and `osCommittedO xo` post dropped (weaker post).
+  `bbolt.Open.spec`: `openDur` dropped (weaker post). etcdapi: `dbNameCrash` loses its `X` list; `Server`'s `syncDir(d.Dir)`
+  after `bolt.Open` gives the name's durability (`osCommitLb`). etcdapi's `syncDir.spec`: the premise `PathFits p` dropped
+  and the post widened to `RET err`, `nil ∗ osCommitLb n` or `err ≠ nil ∧ ¬ PathFits p` (`Server` cannot discharge the
+  premise for an arbitrary `d.Dir`: `Open.spec` at `.inv` gives no `PathFits`; `server.defrag` refutes the error arm with
+  its `PathFits (dir/db.tmp)`, `Server` returns on it). Strictly a weaker premise; callers adjusted in place.
+- **Decision:** the PI, 2026-12-09 (relayed by the coordinator); scope of the fix "only disclaimed" (`DirSync` commit-all
+  and journal order stay).
 ## 2026-12-10 — `OpenSnapshotBackend.spec` crash-aware at the source (M′ step 1: `snapHeldQ`, `renStep`'s one directory), adopted in place (#92 OSB in place; coordinator-E #84 7578428121)
 
 - **Spec:** `storage.OpenSnapshotBackend.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/OpenSnapshotBackend.lean`),
@@ -30484,6 +30603,85 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
 - **Withdrawn (2026-12-10):** E ruled on #84 (finding 1's design: the lazy tie per crash-reachable prefix, `tieS ∨ bootFixOf`,
   over the arm's current `Hs`) that it also closes finding 8. No slot conjunct, no `walReadFrom`: the lemmas were removed
   from M′'s branch.
+### 2026-12-10 #92 tornwin: `walRepCF .none` admits the unnamed, not-clean WAL (`hTornWin`, tornstore task (i))
+- **Spec:** `walRepCF` (CompRealize.lean) at `.none`, the fresh disk's WAL row inside `compDiskF`/`compRowOut`. `walRepC`
+  is unchanged.
+- **Defect:** `hTornWin` (the `have` in `I_comp_crash`, CompLaws.lean) is unprovable as stated:
+  - `wal.Discard`'s window on a torn WAL (`walUnnTornAt`) crosses a crash to `walNoneT` (`walUnnTornAt_crash`).
+  - `walNoneT`'s third outcome is the WAL kept at incarnation 0, unnamed and not known clean.
+  - That outcome fits no `walRepCF` arm:
+    - `.none` wants absent or clean;
+    - `.made md [] 0` wants clean or `walFilesK`, which holds `walNamed`.
+- **Evidence (Go, fork `ffcd2bf`):** the window is `os.Rename(dir, dir.tmp)` (`unsaved.go:114`) up to the parent's fsync
+  (`:117`), after `removeBackendDurably` (`bootstrap.go:93`, `:302-320`). After a crash there:
+  - **The rename is visible:** `Exist` is false, the member bootstraps fresh, and `Create` removes `dir.tmp`
+    (`wal.go:141-147`).
+  - **The rename is reverted:** `Unsaved` is `(true, nil)` again and `Discard` runs again (`bootstrap.go:86-88`).
+  - **After a kill, a later power loss can still revert it:** the trusted `walCrash` keeps `named` for this
+    (`GooseLang/Ext/AbsDisk/Impl.lean:212-214`). If the bytes then differ, the result is the liveness-only error or
+    `Fatal` already in `nonissues/` (mid-sector, type-byte).
+  - `TestBootstrapDiscardWindowCrash` passes at `ffcd2bf` (go1.27.3) with the rename both lost and kept:
+    `notes/keepguard-optD/cindex2/bootstrap_discard_window_test.go.txt`.
+  - So this is a spec/proof gap, not an etcd bug.
+- **Change (before → after):**
+  - `walRepCF C b a .none := walRepC a .none` → `walNoneT a`, which is `walRepC .none`'s body with a third disjunct: the
+    WAL present, unnamed.
+  - `walRepCF_none` (`walRepC .none ⊢ walRepCF .none`) still holds; it is no longer `rfl`.
+  - `walRepCF_C` (no users) is deleted.
+  - `walRepCF_boot` (CompFirst) gains a third disjunct, `w = .none` with the unnamed WAL (`walNoneU`).
+    `compWalStore_first` (proved, no users) now takes `walRepCF_boot`'s first two disjuncts, not `walRepCF`.
+  - The boot over the third disjunct is the boot cascade (stage 2: `Exist`/`Unsaved`/the dirty `Discard` and
+    `Create`'s pin at `.none`). It is `I_comp_boot_fresh`'s, which is already a `sorry`, and is a separate item.
+  - `I_comp_restCrash_fresh`'s `.none` arm crosses the third disjunct through `memberWal_crashUnnT`, so it stays
+    sorry-free.
+  - `hTornWin` is proved by `compTornWinRow_crash` (CompCrashUnborn). `compCrash_unbornF` no longer takes it as a
+    hypothesis, and `walFreshK_row`'s window disjunct carries `dirDurable`. Both are proof-internal.
+  - No spec, axiom or law text changes (`I_comp_laws`'s hypotheses and the slot are untouched), so no axiom moves.
+- **Open, not this entry:** the window's phase step (`k = unsaved md` to `k' = .none`) still goes through `hUnsNamed`,
+  which the theorem-A review found false (#92 7580989515, finding 6; F12's to fix).
+- **Decision:** coordinator-E, #92 7581036089 ("`hTornWin` can only loosen `.none`, per the review. Take that into the
+  design you started"), on the design #92 7580605866. This supersedes the H7 lead's narrowed ruling in "#92
+  H7-tornstore" for `walRepCF .none` only.
+
+### 2026-12-10 #92 tornwin stage 2: the fresh WAL store's boot over the unnamed, not-clean WAL at `.none`
+
+**Spec.** None. The definitions of the fresh WAL store (`WalRestart.lean`, `WalFreshOps.lean`, `BtFWalOps.lean`), and
+one defs-tier law, `walDiscDirtyF.law`.
+
+**Defect.** Stage 1 (the entry above) lets the fresh disk's WAL row at `.none` hold the unnamed, not-clean WAL that a
+crash in `wal.Discard`'s window leaves (`walNoneU`). `I_comp_boot_fresh` builds the fresh store from that row
+(`compWalStore_first`), and the store has no state for it:
+- the unpinned arm (`walUnpinC`) is `walRepC`;
+- the probed contents (`walProbeC`) and the checked pin (`walFreshPin`) admit a WAL that is not clean only at `.made`
+  (`walWinTag`, area D's files).
+
+**Evidence.** `notes/keepguard-optD/cindex2/bootstrap_discard_window_test.go.txt` (`TestBootstrapDiscardWindowCrash`, both subtests
+pass at fork `ffcd2bf`).
+- With the rename lost: `Exist` is true, `Unsaved` is `(true, nil)`, `Discard` runs again, and the member boots fresh.
+- With the rename kept: `Exist` is false and `Create` boots fresh.
+- The WAL specs already admit the view: `ExistFalseOk` covers an unnamed `H = []` WAL, `Unsaved` runs with `cl :=
+  false`, `Discard.spec` has its not-clean disjunct, and `Create` takes any `Pv`.
+
+**Change (definitions and proofs; no spec, axiom, `I_comp_laws` or slot text).**
+- `walUnpinC` gains a third disjunct: the mark unminted and, at `w = .none`, the unnamed WAL with nothing saved
+  (`walUnnAt`).
+- The new tag `ic = (2, 0)` holds the same content in two places:
+  - the probed phase (`walProbeC a i true (2, 0)`);
+  - the checked pin (`walFreshPin`'s third conjunct).
+  `walProbeC_rest`, `walFreshPin_rest` and the restart-side iff lemmas (`walRestAt`, `walRepC_restAt`) do not see it.
+  Their crash goes to `walNoneU` (`walFreshK_rest`).
+- The probe from the unpinned arm goes to `(2, 0)`. `Exist`'s commit on that content pins at `(2, 0)` (the view is
+  always `Exist`'s `false` view). On `true`, the store goes back to the probe at `(2, 0)`, which `Unsaved` reads.
+  - `walExistOut`'s probed `true` and `walWu` admit `ic = (2, 0)`.
+  - `walWh` (`Unsaved`'s `false` or error: Go keeps the WAL) already admits it.
+- `walWinTag` admits `w = .none` (`Discard`'s window from the `.none` source).
+- **`walDiscDirtyF.law` gains the `.none` source state.** Its source is code's half `ghostVar γw ½ w` with `w = .none ∨
+  w = .made md [] 0`, where it was `.made md [] 0` only. At `.none` the payload's update is not fired (`X .none` stays).
+  It is a hypothesis of `walDiscardF_holds` only, proved by `walDiscDirtyF_holds`.
+- `Create`'s rename from the checked pin at `(2, 0)`.
+
+**Decision.** coordinator-E, #92 7582769145 (scope approved, including the `walDiscDirtyF.law` change), on the plan
+#92 7582737708.
 ### 2026-12-10 #84 F12 (zeldovich-proving-2): `bootClusterImageR.spec` ties no log to the boot log (false at `L = []`)
 - **Spec:** `bootClusterImageR.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootClusterImageR.lean`), a `?` law
   of the server `Link` (`h_etcdserver_bootClusterImageR`) and a field of `robust/BootRestartG.lean`'s
@@ -30506,3 +30704,40 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   retired outright (spec deleted); the contracts' pure premise gains the rest model's own image (with `clusterVerLogOk`),
   which `NewServerR` proves (`restart_clusterImageOk`); the restart branch transfers it to the image
   (`image_clusterImageOk`). See the axiom-review note's last section.
+
+## 2026-12-10 — hServe narrowed to theorem A's use: `Serve_dist.specCanonOffNone`, auth off, `lm = .none`, `wl = none`, `grpcRepliesFit` premised (branch `robust-hserve/2026-12-10`; coordinator-E #92 7587361108)
+
+- **Spec:** theorem A's hypothesis `hServe` (`crash/robust/ThmA.lean`'s `member_crash_boot_R`/`etcdBootCOff_R`, and
+  `member_crash_boot`, `clusterStartDCC`, `etcdBootCOff_holds`, `etcdBootCOff_viaSlot`, `CompThmALinked`), today
+  `∀ L, Serve_dist.specCanon` (`Spec/.../examples/etcd/dist/ServeDistCanonical.lean`, a defs-tier draft no axiom asserts).
+  SpecPlan: none.
+- **Defect:** `specCanon` is stronger than what theorem A uses and than what the proof can give today. Theorem A applies it
+  at one point only (`ThmA.lean` `hServeC`, `MemberCrashBoot.lean` the same): `Γ = c.view false` (auth off),
+  `Γ.kv.lm = .none` (`memberClOk`), `wl = none`, `K = true`, `γl` free. At auth off `specCanon` has no
+  `grpcRepliesFit` premise, which the proved auth-off route (`Serve_dist.wp_proofOff`) needs for `grpcServeTokAt`
+  (its alternative `grpcRepliesBounded (etcdSvcW Γ wl mid)` waits on #81's W8 and FIT steps 5-6), and its auth-on case
+  and `lm ≠ .none` cases are unused by theorem A (the latter would need `leasePeersOk`, which `specCanon` lacks).
+- **Evidence:** the uses above; `ServeDistOff.lean` (`ileft; ipureintro; exact Hfit` at `grpcServeTokAt`);
+  `ServeOffLinked.lean` (`leaseEnts_served` takes `leasePeersOk`); theorem A has `Henv.repliesFit` (`EtcdEnv`), which it
+  already passes to `specCanon`'s auth-on guard. F12 audit: `specCanon` satisfiable (#92 7578516482). Classification:
+  spec/proof gap, not an etcd bug (the auth-off replies are bounded in Go by the backend quota, `MaxTxnOps` = 128 and flat
+  transactions, `examples/etcd/dist/server/server.go` `serverConfig`; KC-9/AR-5).
+- **Change (before → after):** `hServe : ∀ L, Serve_dist.specCanon` → `hServe : ∀ L, Serve_dist.specCanonOffNone`, a new
+  abbrev beside `specCanon`: `specCanon`'s text at `Γ.auth = false`, `Γ.kv.lm = .none`, `wl = none` (premises, not
+  substitutions), with `grpcRepliesFit` in the pure precondition unconditionally, `K` and `γl` still binders. Proved
+  corollary `Serve_dist.specCanon_instOffNone : specCanon → specCanonOffNone`, so `specCanon` stays the one canonical spec
+  and this is its instance. Theorem A's hypothesis gets weaker, so the theorem gets stronger; no axiom, no top-level
+  statement changes (`grpcRepliesFit` comes from `EtcdEnv.repliesFit`, already on the top-level statements). Later (E's (i)):
+  `grpcRepliesFit` leaves this precondition once `grpcRepliesBounded` is proved for the auth-off table.
+- **Decision:** approved, coordinator-E #92 7587361108 (rulings 2 and 3).
+- **Amendment (2026-12-10, #92 7587456267; approved, coordinator-E #92 7587499593):** `specCanonOffNone` also premises
+  `leasePeersOk`. Evidence: at `.none` the table keeps `LeaseTimeToLive` (`etcdLeaseSvc γl .none`, `S2Interim.lean`), whose
+  member run contract goes through `raftLeaseRead_server … hP` in every mode; in Go a follower's `leaseTimeToLive` forwards
+  to the leader's peer URLs whatever the lessor (`server/etcdserver/v3_server.go:637-697` at fork `94728676f`,
+  `leasehttp.TimeToLiveHTTP` `:683`; `issues/etcd-leasehttp-timetolive-nil-response-panic.md`). Theorem A passes
+  `Henv.leasePeers`.
+- **Second amendment (2026-12-10, coordinator-E #92 7587499593):** `Serve_dist.specCanon` itself premises `leasePeersOk`
+  (beside the auth-on names' premise): by the same Go evidence it is false of Go without it (a follower's
+  `LeaseTimeToLive` forwards in every auth setting and lease mode). A defs draft no axiom asserts: no trust impact.
+  `Serve_dist.specCanon_inst` takes `leasePeersOk` (`Serve_dist.spec`, the axiom's text, lacks it; `spec_of_split` takes
+  it too); the target of (b)'s axiom swap is `specCanon` with this premise (`robust/SCAFFOLD.md`).

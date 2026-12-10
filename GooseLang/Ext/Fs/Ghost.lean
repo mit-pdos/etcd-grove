@@ -640,10 +640,6 @@ structure OsGS (GF : BundledGFunctors) where
   /-- The exclusive locks (`LockKind × Ino ↦ w64`: the fd holding an exclusive lock of the kind on
   the file), each held whole by its owner (`osLock`; `lockCtx`). -/
   γlk : GName
-  /-- The committed entries of the tree's log, one by one (`Nat ↦ Unit`, every entry discarded:
-  `osCommitted`, `commitRes`): a file's `fsync` commits the entry that created it
-  (`OsState.commitCreated`), which no prefix bound (`γcm`) can say. -/
-  γcs : GName
   /-- The environment the program was launched with (`OsState.env`, which no step changes and a
   crash keeps): the extension's interpretation says it is the state's (`osLocalCtx`), the start
   resources that it is the initial state's (`osLocalStart`), and a crash's that it is the previous
@@ -1084,17 +1080,15 @@ instance gCommit_timeless (hL : OsGS GF) (n : Nat) : Timeless (gCommit hL n) := 
 authoritative lower bound `c` on them, every entry below `c` committed (`DirSync` raises it; a step
 never uncommits an entry, `fsStep_commitGrows`). -/
 def commitRes (hL : OsGS GF) (st : OsState) : IProp GF :=
-  iprop(∃ (c : Nat) (C : GMap Nat Unit), ⌜∀ y, y < c → st.fs.committed y⌝ ∗
-    ⌜∀ y u, C !! y = some u → st.fs.committed y⌝ ∗ gCommit hL c ∗ gAuth hL hL.γcs C ∗
-    [∗map] y ↦ u ∈ C, gElem hL hL.γcs y DFrac.discard u)
+  iprop(∃ c : Nat, ⌜∀ y, y < c → st.fs.committed y⌝ ∗ gCommit hL c)
 
 theorem commitRes_grow (hL : OsGS GF) {st st' : OsState} (h : CommitGrows st st') :
     commitRes hL st ⊢ commitRes hL st' := by
   unfold commitRes
-  iintro ⟨%c, %C, %hc, %hC, H, HC, HCs⟩
-  iexists c, C
-  iframe H HC HCs
-  ipureintro; exact ⟨fun y hy => h y (hc y hy), fun y u hy => h y (hC y u hy)⟩
+  iintro ⟨%c, %hc, H⟩
+  iexists c
+  iframe H
+  ipureintro; exact fun y hy => h y (hc y hy)
 
 /-- The lower bound held, with the authoritative one: below it. -/
 theorem gCommitLb_valid (hL : OsGS GF) (c n : Nat) :
@@ -1620,19 +1614,18 @@ theorem os_local_init {GF : BundledGFunctors} (hPre : OsGpreS GF) (st : OsState)
   imod ghost_map_alloc (GF := GF) (∅ : GMap Nat CallV) with ⟨%γg, Hag, -⟩
   imod ghost_map_alloc (GF := GF) (∅ : GMap w64 Unit) with ⟨%γo, Hao, -⟩
   imod ghost_map_alloc (GF := GF) (∅ : GMap (LockKind × Ino) w64) with ⟨%γlk, Halk, -⟩
-  imod ghost_map_alloc (GF := GF) (∅ : GMap Nat Unit) with ⟨%γcs, Hacs', -⟩
   let V : Hist := (st.fs.treeDur, [])
   ihave Han : gAuth (⟨hPre.osPreAllG, γb, γm, γf, γt, γv, γcm, γs, γdfS, γcS, γperm, γn, γlen,
-    γlog, γg, γo, γlk, γcs, st.env, st.fs.roots⟩ : OsGS GF) γn (∅ : GMap (Ino × NameSet) NamesH) $$ [Han]
+    γlog, γg, γo, γlk, st.env, st.fs.roots⟩ : OsGS GF) γn (∅ : GMap (Ino × NameSet) NamesH) $$ [Han]
   · unfold gAuth; iexact Han
   imod claims_alloc (⟨hPre.osPreAllG, γb, γm, γf, γt, γv, γcm, γs, γdfS, γcS, γperm, γn, γlen,
-    γlog, γg, γo, γlk, γcs, st.env, st.fs.roots⟩ : OsGS GF) V (dirsOf V) (GMap.toList_keys_nodup _) $$ Han with ⟨Han, Hcl⟩
+    γlog, γg, γo, γlk, st.env, st.fs.roots⟩ : OsGS GF) V (dirsOf V) (GMap.toList_keys_nodup _) $$ Han with ⟨Han, Hcl⟩
   imodintro
   iexists (⟨hPre.osPreAllG, γb, γm, γf, γt, γv, γcm, γs, γdfS, γcS, γperm, γn, γlen,
-    γlog, γg, γo, γlk, γcs, st.env, st.fs.roots⟩ : OsGS GF)
+    γlog, γg, γo, γlk, st.env, st.fs.roots⟩ : OsGS GF)
   isplitl []
   · ipureintro; rfl
-  isplitl [Hab Ham Haf Hat Hv1 Hcm Has Hadfs Hacs Hag Hao Halk Hacs']
+  isplitl [Hab Ham Haf Hat Hv1 Hcm Has Hadfs Hacs Hag Hao Halk]
   · unfold osCtx osCtxF treeCtx tokRes gAuth gVar commitRes gCommit ofdCtx lockCtx callResS
     isplitl [Hab Ham Haf Hat Hv1]
     · iexists (bytesMap st), (metaMap st), ∅, ∅
@@ -1642,7 +1635,7 @@ theorem os_local_init {GF : BundledGFunctors} (hPre : OsGpreS GF) (st : OsState)
       isplitr
       · ipureintro; exact ⟨hwf, hcoh⟩
       · iapply BigSepM.bigSepM_empty.2; itrivial
-    · isplitl [Has Hadfs Hacs Hag Hcm Hacs']
+    · isplitl [Has Hadfs Hacs Hag Hcm]
       · iexists ∅, ∅, ∅
         rw [hlog]
         iframe Has Hadfs Hacs Hag
@@ -1652,16 +1645,9 @@ theorem os_local_init {GF : BundledGFunctors} (hPre : OsGpreS GF) (st : OsState)
         · iapply BigSepM.bigSepM_empty.2; itrivial
         isplitl []
         · iapply BigSepM.bigSepM_empty.2; itrivial
-        iexists 0, ∅
-        isplitr
-        · ipureintro; intro y hy; exact absurd hy (Nat.not_lt_zero _)
-        isplitr
-        · ipureintro; intro y u hy; simp at hy
-        isplitl [Hcm]
-        · iexact Hcm
-        isplitl [Hacs']
-        · unfold gAuth; iexact Hacs'
-        iapply BigSepM.bigSepM_empty.2; itrivial
+        iexists 0
+        iframe Hcm
+        ipureintro; intro y hy; exact absurd hy (Nat.not_lt_zero _)
       rw [show st.proc.ofds = ∅ by rw [hproc]; rfl]
       unfold gAuth
       iframe Hao
