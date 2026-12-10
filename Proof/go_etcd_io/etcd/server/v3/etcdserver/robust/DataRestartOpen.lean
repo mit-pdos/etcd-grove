@@ -1125,7 +1125,7 @@ at the pair and `γdt` whole, the abstract state to the rename in flight from th
 (`dataRenPend { d with db := some Dn' } Ds`), and the body to `ren j` at the image's file `is` (`dbLive Ds`, `hDs`);
 code gets `dataQrJ` (the client's view at `(.ren j, J, is)`). (T+B1, H7-D10e 2026-12-09) `idx Dn' ≤ idx Ds`, the
 current data's tie to the image (`hTie`): `Close` recorded the data `D0` (`recClosedAt`, agreeing with the take's
-`Dn'`), whose stored index is below `j` (`hD0`, `RecoverSnapshotBackend`'s comparison at `backend.go:116-118`), and the
+`Dn'`), whose stored index is below `j` (`hD0`, `RecoverSnapshotBackend`'s comparison at `backend.go:111`), and the
 image's index is `j` (`hidx`); `cl.idxMeta` reads the index. -/
 theorem dataRen_step (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataN) (cl : DataCl GF) (g : DataG)
     (γt : GName) (d : DataAbs) (J i0 : Fs.Ino) (D : backend.Data) (γo : GName) (γB : BNames) (P0 : BParams)

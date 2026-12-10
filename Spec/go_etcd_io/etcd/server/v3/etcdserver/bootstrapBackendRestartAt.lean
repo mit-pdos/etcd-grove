@@ -202,8 +202,8 @@ name claim and receives what the caller lent of the file, `F` (`OpenSnapshotBack
 unchanged) is it at `none` and the settled durable file. (T+B1, #92 H7-D10e 2026-12-09, ledger "T") The update
 receives the data `D0` the old backend closed with (`Close`'s witness at it, `recClosedAtM γo t D0`) and that its
 stored consistent index is below the snapshot's `j` (`metaIs D0 m`, `m.1 < j`): `RecoverSnapshotBackend` recovers
-only when the snapshot index is above the index it read (`backend.go:116-118`), and nothing writes the index between
-the read and `Close` (`:123`). -/
+only when the snapshot index is above the index it read (`backend.go:109-111`), and nothing writes the index between
+the read and `Close` (`:116`). -/
 def bkRecPartsQ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (j : w64) (Dj : Data) (γo : BNames)
     (t : Option Fs.Ino) (s1 : Option Qp) (F : Fs.Ino → IProp GF) (c2 : Qp) (s2 : Option Qp) (bm : Fs.Ino → BModeF HasLC.hasLC GF)
     (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (Qr : Fs.Ino → IProp GF) (P : BParams) (W Pk : BNames → IProp GF) : IProp GF :=

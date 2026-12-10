@@ -110,8 +110,8 @@ of the file `F`, and the update adding the caller's share `s1` (`renStep … s1 
 unchanged) gives it at `1 none` and the settled durable file (`rsbRecPreM_Q`). (T+B1, #92 H7-D10e 2026-12-09, ledger
 "T") The update also receives the data `D0` the old backend closed with (`recClosedAtM γo t D0`, `Close`'s witness at
 it) and the caller's tie `Tie D0` (the spec's tie law, at the stopped view): `RecoverSnapshotBackend` compared the index
-of `D0` (`backend.go:116-123`: the read, the comparison, `Close`, no index write between). `rsbRecPreM`'s update
-ignores both (`rsbRecPreM_Q`, at every `Tie`). -/
+of `D0` (`backend.go`: the read at `:109`, the comparison at `:111`, `Close` at `:116`, no index write between).
+`rsbRecPreM`'s update ignores both (`rsbRecPreM_Q`, at every `Tie`). -/
 def rsbRecPreMQ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Loc) (md : SnapshotMetadataM)
     (γo : BNames) (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
     (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : DBNames) (R' : IProp GF)
@@ -209,7 +209,7 @@ coordinator-E #50 7447471832, ledger) With `OpenSnapshotBackend.spec`: the mode 
 #92 H7-restcrash 2026-12-09, ledger "M′") With `OpenSnapshotBackend.spec`: the snapshot file's token at code's `c1`
 (`fracRest c1 s1`, `rsbRecPreMQ`'s `c1 s1 F`), the error post's `snapHeldQ … c1 F R'`. (T+B1, #92 H7-D10e 2026-12-09,
 ledger "T") **A caller-chosen tie on the closed data**: the caller's persistent law gives `Tie D0` at the stopped view
-of any data `D0`, on the recovery branch (`c < md.Index`, the code's comparison, `backend.go:118`), with its frame `Kr`
+of any data `D0`, on the recovery branch (`c < md.Index`, the code's comparison, `backend.go:111`), with its frame `Kr`
 lent and given back; the update receives it (`rsbRecPreMQ`'s `Tie`). A caller with no tie takes `Tie := fun _ => True`. -/
 abbrev storage.RecoverSnapshotBackend.spec : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]

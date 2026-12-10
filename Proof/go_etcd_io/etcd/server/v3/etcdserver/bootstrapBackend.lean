@@ -1286,7 +1286,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
             icases Hsup2 with ⟨%hk, #Hls⟩
             isplitr
             · ipureintro; exact hk
-            first | iexact Hls | (iExactEq Hls; simp)
+            iexact Hls
           isplitr
           · iintro Hsl
             iapply (applyMeta_of_at γA2 γB2 (bootP (storage.openLimit cfg)) b2 _ rfl rfl)
