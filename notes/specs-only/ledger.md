@@ -30022,3 +30022,37 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   success post gain `txn.txnReadonly t = false → txn.PathsLeaseOk σ.kvs σ.leases.ids (t.branch m.succeeded)` (in the spec,
   `t := txnWireOf b.model`). Strictly stronger post, generalized in place (no new variant).
 - **Decision:** approved, coordinator-E #84 7554780481.
+## 2026-12-10 — cindex step 2 (keepfix (c) step 2): the raft term saved with the consistent index is certified (`srvRtCert`) (branch `robust-cindex2/2026-12-10`; coordinator-E #84 7582099257)
+
+- **Spec:** the server's consistent-index predicate `srvCIP` (`Proof/.../etcdserver/CIPair.lean`, `ciPairInv`'s, in `isCI`
+  of `bootOk`/`bootOkRK`/`isServerCI`), the post-lock hook's contract `hookSpec` (`InvServer.lean`), the backend
+  meta-keys resource `metaTMR`/`metaRkOk` (`CindexBackend.lean`), the restart's `bootOkRK` `Hrt` row and
+  `bootstrapRestartContract`'s pre (`InvRestart.lean`), the crash image's pair row (`InvCrashImage.lean`), and the apply
+  chain's internal specs that carry the raft-term mirror (`applyAll`, `applyEntries`, `apply`, `applyEntryNormal`;
+  `rnRtOk`). SpecPlan: no counterpart (keepfix (c) is a fork change).
+- **Defect:** step 1 (`0550bdde55`) kept the raft term saved with each consistent index certificate-free (`rt ≠ 0`
+  only). The boot step's catch-up (fork `catchUpWithBackend`, bootstrap.go:759-819 at `94728676f`) raises the hard
+  state's term to the stored raft term `rt`; finding 1's `ahead` restart case (#84 7581349799) and raft's boot law need
+  `rt` to certify `ci`: raft committed the log through some `c ≥ ci` at a term `≤ rt` (`committedAtTerm rt c`).
+  Without the raise the stale-ack panic is reachable (`notes/keepguard-optD/stale-ack-panic.md`).
+- **Evidence:** Go at `94728676f`: `SetRaftTerm` monotone, `UnsafeSave` one triple under `pairMu`, both keys in one bolt
+  tx (cindex.go:134-149); `apply.raftTerm` the Ready's `HardState.Term`, set before Save (raft.go:226), commit raised
+  only at the current term; the raft-term key's only writer skips raft term 0 (schema/cindex.go:83-86), so it never
+  holds 0 (test `server/etcdserver/cindex/cindex_rtzero_test.go`, kept in `notes/keepguard-optD/cindex2/`); the
+  restart seed `SetRaftTerm(st.Term)` (bootstrap.go:724) with the WAL's hard state, which raft certifies
+  (`raftState_committedAtTerm`). Raft side: `nodeDriver_hardStateCommitted`, `committedAtTerm_mono_term`.
+- **Change (before → after), approved texts T1-T6 (#84 7582078361):**
+  - T1 `srvCIP cl greg gdn k t rt := srvCIPair cl k t ∗ (⌜rt ≠ 0⌝ ∨ bootIdx greg gdn k)` →
+    `… ∗ ((⌜rt ≠ 0⌝ ∗ srvRtCert cl k rt) ∨ bootIdx greg gdn k)` (the boot arm stays certificate-free).
+  - T2 `hookSpec`'s `□ srvCITriple0 cl i t rt` → `□ srvCITriple cl i t rt`.
+  - T3 `metaTMR`/`metaRkOk`'s tagged case `∃ rt, ⌜metaRaftTermOf S = some (m.1, rt) ∧ rt ≠ 0⌝` →
+    `∃ rt, ⌜… ∧ rt ≠ 0⌝ ∗ □ srvRtCert cl m.1 rt`.
+  - T4 `bootOkRK`'s `Hrt` row gains `(⌜σ.hs.Commit' = 0⌝ ∨ □ srvRtCert γ.cl σ.hs.Commit' σ.hs.Term')`.
+  - T5 `bootstrapRestartContract`'s pre gains T4's row and `rkCert γ.cl (metaRaftTermOf D)`
+    (`rkCert cl : Option (w64 × w64) → IProp`, `some (i, rt) => ⌜rt ≠ 0⌝ ∗ srvRtCert cl i rt`, `none => True`).
+  - T6 the crash image's pair row gains `rkCert γ.cl (metaRaftTermOf D)`.
+  - Untrusted: the apply chain's mirror premise `rt ≠ 0` gains the batch's cover `□ srvRtCov cl rt n`; `rnRtOk`'s zero
+    case gains the restart term's cover. The bridge lemma `srvCIPair ∗ srvRtCert ⊢ ∃ l e c, …` (raft's boot law's
+    premises, law 3, proving-2's) beside `CIPair.lean`.
+- **Decision:** approved, coordinator-E #84 7582099257 (law 3 both forms, T1-T6, the polarity rows; the claims-more rows
+  of the four `bootstrap.wp_proof*` go to Frans with a fresh non-author axiom review on the implemented branch).
