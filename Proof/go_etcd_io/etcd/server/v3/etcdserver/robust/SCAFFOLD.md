@@ -1615,6 +1615,18 @@ consumed by nobody: `compCrash_*`'s `hdc` unread).
     `dbLive Dl → dbLive Dn` since the only step from a live pre-image is a defrag of it (`bootstrap.go:321`). The pair
     `(meta, ∅)` is unreachable in Go (the coordinator's condition for P1: a fallback to an empty file is a different
     file: defrag's temp file, snapshot recovery, a recreated file, each a new open).
+- **M5kb (zeldovich-proving-2, branch `robust-m5kb/2026-12-10`, ledger "M5kb"; E #84 7575631211 pending): (a)-(c)
+  done, no `sorry`.** `srvKBF`'s arms carry `kbOrd Dl Dn` (image) and `dbLive Dl → dbLive Dn` (pre-image, boot data;
+  both indices 0), so `srvKBF_KBord`/`srvKBF_KBordCl` (`DataClWitness.lean`) prove `KBord` at the member
+  (`idx := uint.nat ∘ metaIdxOf`). The image arm's commit step is `srvKBF_step_img` (`γi` shot ⊢ `kbStepI (srvKBF k)
+  (srvICKF k)`, `srvICKF := srvICK ∗ ⌜dbLive Dn → dbLive S⌝`), for M5 item 3's `kbStepI (srvKBF k) IC`. The Go
+  monotonicity is proved in the main tree as specs: `UnsafeUpdateConsistentIndex.spec`'s premise `index ≠ 0 → m.1 ≤
+  index`, discharged through `UnsafeSave`'s AU by `commit_save_auR` (InvApply; current and retired backends, the
+  snapshot restore's old `Close` the retired case, the restored backend a new phase); `monoNatAuth_hQ` (KBStep) moves
+  `Q := monoNatAuthOwn γq 1 ∘ idx` with it, and `kbIcLaw_floor` turns that into `srvICK`'s order half. **Still open
+  (believable, owners M5):** 4a′ (the server's opens hand the batch lock `γq`'s authority: Spec text) and the
+  certificate's liveness half at index 0 (the boot window's commits, `mvcc.NewStore`'s `meta`); at a non-zero index it
+  is free (`srvICKF_of_ne0`). No `kbStepI` for the boot-window arms yet (no producer today).
 - **Law `DataCl.KBpre`** (with `KBnone`): `KBc D D ∗ KBnone ⊢ ⌜C.preCreate D⌝` (Go: `bootstrap.go` 319/321 before
   `wal.Create` at 871). Witness row: at the member's `srvKBF k` with `KBnone := dghostVar k.γc (own 1) none` (`γc`
   unshot), proved: `srvKBF_KBpre` (`dist/crash/robust/DataClWitness.lean`).
