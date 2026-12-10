@@ -748,3 +748,40 @@ the dist start through `clusterAllocN_tie`; S3's source and `commitLeased.law` s
   instances in `Shares`' and `Start`'s sections (what their callers in the `*Linked`/`Link` files supply); (d)
   `ClusterStartD`'s allocation at a clock name, returning the mirror. NodeMain's kind-11 arm and `Node.spec`'s `sorry`
   still wait for S3's ruling.
+
+**Session 17 (2026-12-10): the node's share carries the mirror; the start allocates it.** Commit `2e3b7a7492` (branch
+`lease-s4lease-swap2-wip/2026-12-09`), Session 16's plan (a)-(d). Ledger 2026-12-10, "the client machine's share
+carries the clock instances".
+- **(a)** `leasetiming/ClockMirror.lean` (new, imports only `InvRequest`): `clockTieN`, `clockMirror`, `clockTieInv`,
+  their `Persistent`/`Timeless` instances, `clockMirror_alloc`, moved out of `ClockTie.lean` (which keeps
+  `clockTieN_ltNodeN`, `clockTieInv_lb`, `ltNode_cachedRead`). `NodeInv` imports it.
+- **(b)** `ltNodeShare γ Γ := (∃ γn, inv ltNodeN (ltNodeBody γ γn Γ)) ∗ clockTieInv Γ.kv`, in a section of its own
+  with `[ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]`; `ltNodeShare_tie : ltNodeShare γ Γ ⊢ clockTieInv
+  Γ.kv` is what discharges `Node.specSvc`'s `∀ Γ, N Γ ⊢ clockTieInv Γ.kv` at `N := ltNodeShare γ`;
+  `ltNodeShare_alloc` takes `clockTieInv γk` first. `kvLeaseRight_of_ltNode` now takes the nodes' invariant
+  (`inv ltNodeN (ltNodeBody γ γn Γ)`), so `NodeRight` needs no clock instance (`cache__get` passes `Hinv`);
+  `CacheOp`/`WriterOp` destructure the share's two parts (`WriterOp.wp_proof` takes the clock instances; nothing
+  links it yet).
+- **(c)** The clock instances only where the share is named: `wlNodeShare`, its six arm laws, `nodeShareF`,
+  `nodeShareF_eq` (`variable … in`; `wlShare`, `orchShareF` and the orchestrator side unchanged); `Start.lean`'s shares
+  section and its start section from `nodes_of_sole` on (`distribute`, `bootSt_facts`, …, which k8s's start uses, stay
+  clock-free); `StartAuth`'s start section; `NodeMain.spec`/`NodeDeployment.spec` and their proofs (`variable … in`).
+  At the deployment: `etcdNetExts` holds `clockExt` (`etcdNetExts_hasClock`, local in `AdequacyClient`,
+  `TopLevelRobustness`, `EtcdBootCOff`; `ExtSemantics`/`ClockSemOk` are Perennial's global `clock_semantics`/
+  `clock_semantics_ok`), and `wp_NodeDeploymentFull` (`DispatchLinked`) already took the three instances. No
+  `TopLevelRobustness` statement changes.
+- **(d)** `server/ClusterStartD.lean`: `clusterStartDCK … (clk : GName)` (the old proof through `clusterAllocNC … clk`,
+  post `⌜c.γk.clk = clk⌝` first); `clusterStartDC` is it at `0`, statement unchanged; `clusterAllocN` untouched.
+  `leasetiming.clusterStartDC_tie` (`ClusterAllocTie.lean`, now importing `ClockMirror` and `ClusterStartD`; replaces
+  session 15's unused `clusterAllocN_tie`): `clockMirror_alloc`, then `clusterStartDCK` at its name, post `clockTieInv
+  c.γk ∗` `clusterStartDC`'s. `etcd_start` calls it; `etcd_start_stable` (shared with the crash start) takes
+  `⌜lmOf d = .revocable⌝ -∗ clockTieInv c.γk`, used in class T's arm (`hlmT`); `EtcdBootCOff` (lease mode `.none`)
+  gives it by contradiction.
+- **Built** (VM, `tmp/s17-b3.log`, script `tmp/s17-b.sh`): the leasetiming cone, `ClusterStartD`, `Shares`, `Start`,
+  `StartAuth`, `NodeMain`, `NodeDeployment` (Proof and Spec), `MembersStart`, k8s/dist `Start`. Only the known WIP
+  errors (`SnapApplyWalk:801`, `NewServerR:1009`/`:1031`/`:1034`, `lessor__Promote:887`). **Not checked**, being behind
+  those errors: `client/DispatchLinked`, `AdequacyClient`, dist `TopLevelRobustness`, `crash/EtcdBootCOff` (its new
+  bullet: `iintro %h; exfalso; rw [hlm] at h; cases h`), `crash/ClusterStartCC`, putget's `TopLevelRobustness`. Their
+  instance resolution (the three clock instances at `etcdNetExts`) is the thing to watch once the WIP errors close.
+- **Not done** (as instructed): NodeMain's kind-11 arm at `Node.specSvc` (with `ltNodeShare_tie`), `Node.spec`'s
+  `sorry`: S3's source awaits Upamanyu's ruling (Session 14); `commitLeased.law` likewise.
