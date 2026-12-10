@@ -131,6 +131,49 @@ theorem walRestartPostR_settle (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, T
   · iright; iexists h; iframe HS HS2
   ipureintro; exact hp
 
+/-- (4(b) steps 5-6, A3, ledger 2026-12-10 "4(b) run 6") **What catch-up's case (A) leaves of the first open's
+result** (`Save(st, nil)` on the open handle, no reopen): `walRestartPostR` with code's history at `Hh` (the caught-up
+history) in place of `walRestartHist o.Hs`; the store, its abstract state and the pins untouched (the open arm stays
+lent at the first open's synced mark, stale-tolerant). `walRestartPostR` is its instance at `walRestartHist o.Hs`
+(`walRestartPostR_RA`). -/
+def walRestartPostRA (a : WalA GF) (X : WalAbs → IProp GF) (γw γk γhw γhw2 γnm γds : GName) (tok : IProp GF)
+    (o : WalRPh) (Hh : WalHist) (md : WalMeta) (h : WalH GF) : IProp GF :=
+  iprop(walHdlS γhw h ∗ ⌜h.γ.inc = o.iw ∧ h.md = md ∧ md = walMetaEnc o.ic.1 o.ic.2⌝ ∗
+    walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w)) tok ∗
+    ghostVar γw (1 : Qp).half o.drop.w ∗ walHdlP γhw2 ∗ ghostVar γk (1 : Qp).half (o.iw, o.Hs, true, o.ic) ∗
+    walHistH h Hh true ∗ srvWalKeep h)
+
+theorem walRestartPostR_RA (a : WalA GF) (X : WalAbs → IProp GF) (γw γk γhw γhw2 γnm γds : GName) (tok : IProp GF)
+    (o : WalRPh) (md : WalMeta) (h : WalH GF) :
+    walRestartPostR a X γw γk γhw γhw2 γnm γds tok o md h ⊣⊢
+      walRestartPostRA a X γw γk γhw γhw2 γnm γds tok o (walRestartHist o.Hs) md h := by
+  unfold walRestartPostR walRestartPostRA; exact .rfl
+
+/-- (4(b) steps 5-6, A3) **Case (A)'s result settled** (`walRestartPostR_settle`'s twin): the second one-shot shot at
+the same handle, the post at any phase `o'` with the store's abstract state, the incarnation and ids of `o` and the
+caught-up history `Hh` as its restart history. -/
+theorem walRestartPostRA_settle (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X w)]
+    (γw γk γhw γhw2 γnm γds : GName) (tok : IProp GF) [Timeless tok] (o o' : WalRPh) (Hh : WalHist) (md : WalMeta)
+    (h : WalH GF) (ha : h.toWalA = a)
+    (ho' : o'.drop.w = o.drop.w ∧ o'.iw = o.iw ∧ o'.ic = o.ic ∧ walRestartHist o'.Hs = Hh)
+    (E : CoPset) (hE : (↑walStoreN : CoPset) ⊆ E) :
+    walRestartPostRA a X γw γk γhw γhw2 γnm γds tok o Hh md h ∗ walHdlQ γhw2 ∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) ⊢
+      |={E}=> notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ walRestartPostH2 X γw γhw γhw2 tok o' md h := by
+  obtain ⟨hw, hi, hic, hH⟩ := ho'
+  unfold walRestartPostRA
+  iintro ⟨⟨#HS, %hp, Hst, Hg, Hp2, -, HH, Hk⟩, Hq2, Hnc⟩
+  imod walStoreR_settle a X γw γk γhw γhw2 γnm γds tok h ha E hE $$ [Hst HS Hp2 Hq2 Hnc] with ⟨Hnc, #HS2, Hst⟩
+  · iframe Hst HS Hp2 Hq2 Hnc
+  imodintro
+  iframe Hnc
+  unfold walRestartPostH2
+  rw [hw, hH]
+  iframe Hst Hg HH Hk
+  isplitr
+  · iright; iexists h; iframe HS HS2
+  ipureintro; rw [hi, hic]; exact hp
+
 /-- (4(b), coordinator-E #84 7594968835 Q4, 7595595651 N2) **The caller's per-record update during catch-up** (the 4(a)
 per-record pattern lifted): for each of catch-up's records `op` appended to the history `H` (its snapshot record at the
 backend's `(i, t)` and members' conf state, or its hard state `catchUpHS σ.hs i t rt`), the caller's state `Qa` moves

@@ -31515,5 +31515,10 @@ pass at fork `ffcd2bf`).
     open arm's lent body at the dropped phase moves to its closed pinned disjunct at the history `Hs2` `Close` left
     (`walFilesK … false`), code's witness becomes `walRWQ2`; the store's extra body by a hypothesis `hX2`. What d3's
     "case (B) `Close(.shared)` → `walRep h` closed" needs before `walStoreR_lentRe`.
+  - `walRestartPostRA` (+ `walRestartPostR_RA`, `walRestartPostRA_settle`, R/WalRestartLens.lean): case (A)'s result,
+    `walRestartPostR` with code's history at the caught-up `Hh`, the store and pins untouched; settled (second
+    one-shot at the same handle) to `walRestartPostH2 … o'` at a phase `o'` with `o`'s abstract state, incarnation
+    and ids and `walRestartHist o'.Hs = Hh` (for `Hs' := catchUpRes …`, `o' := ⟨o.drop.w, o.iw, Hs', _, o.ic⟩`,
+    by `catchUpRes_restartHist`).
 - **Evidence:** `/shared/tmp/ps2/s0/4b-steps56.md` §3; open points R6-1/R6-2/R6-3 in `/shared/tmp/ps2/s0/4b-round6.md`.
 - **Decision:** steps 5-6 design approved, coordinator-E #84 7599535008 (item 2); internal additions, ledgered as made.
