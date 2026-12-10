@@ -53,6 +53,12 @@ One entry per defect, newest first, in this format:
   (`nonissues/etcd-snapdir-prebirth-leftovers.md`, two passing tests at `94728676f`), so it is a proof gap of the carved raw form.
   Not yet applied: the `.first` body cannot hold arm 3 (its `.only [member]`/`.only [snap]` claims are discarded into the durable
   spine, so no `DirCl` row; #92, this lead's follow-up).
+- **Amendment (2026-12-10, gap 4 applied, proving-2 #92 7577585910 approving 7577528196).** `dataBodyAt .first` is
+  `dataDirs`' body or `dataFirstLeft` (arm 3's rows as the idle has them, images unset, `γdr` whole); `dataCodeF` is
+  `∃ x, dataCodeFx` (the whole call permission, every `.first` step's arm) or `dataCodeFS` (the path, the spine, some share
+  of the permission). Definitions only, no statement changed; `dataFirst_open` and the unused `dataFirst_unlinkAbs` take
+  code's `γdr` half (which refutes the leftover), the unused `dataCodeF_o` is gone. `dataBootF_snapLeft` proved; the spine
+  arm's steps are SCAFFOLD's open rows (hTM's and hSS's spine cases, "record only `.touch`/`db` in the raw form").
 
 ## 2026-12-09: hNS H7 snap-lend hTM: `mkNew` (`os.Mkdir.specS`/`specSnc`, `os.MkdirAll`'s step) also gives the new directory's crash value, absent (`∀ K, K x → ∀ b, hJ.valAfter J K b = none`)
 

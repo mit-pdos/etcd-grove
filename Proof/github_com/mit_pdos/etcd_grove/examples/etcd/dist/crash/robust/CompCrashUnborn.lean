@@ -133,10 +133,13 @@ theorem dataBodyAt_unbornRw [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsEx
     Perennial.EtcdGrove.Robust.dataBodyAt c cl g d ph ⊢ ⌜c.dd ≠ c.rw⌝ := by
   rcases hph with rfl | rfl | rfl
   · simp only [Perennial.EtcdGrove.Robust.dataBodyAt]
-    iintro ⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, -, -, -, -, Hd, -⟩
-    iunfold Perennial.EtcdGrove.Robust.dataDirs at Hd
-    icases Hd with ⟨%h, -⟩
-    ipureintro; exact h.2.1
+    iintro (⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, -, -, -, -, Hd, -⟩ | HL)
+    · iunfold Perennial.EtcdGrove.Robust.dataDirs at Hd
+      icases Hd with ⟨%h, -⟩
+      ipureintro; exact h.2.1
+    · iunfold Perennial.EtcdGrove.Robust.dataFirstLeft at HL
+      icases HL with ⟨%blank, %jd, %js, %hs, %b, %hp, -⟩
+      ipureintro; exact hp.2.2.2.1
   · simp only [Perennial.EtcdGrove.Robust.dataBodyAt]
     iintro ⟨%blank, %jd, %cd, %ms, %n, %Dd, %i0, %Dl, %Dc, %b, %x, -, -, -, Hd, -⟩
     iunfold Perennial.EtcdGrove.Robust.dataDirs at Hd
