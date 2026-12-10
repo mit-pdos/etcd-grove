@@ -108,6 +108,82 @@ which comes after the replay, so etcd does not reach it. The fork's `c00a2dc06` 
 `issues/etcd-unary-interceptor-learner-removed.md`, upstream #22188) removes the panic. The fork run above
 depends on it.
 
+## Peer requests in the window (2026-12-10)
+(Test `bootstrap_boot_locallast_peer_test.go` (package `etcdserver_test`, on
+`RunLocalLastRestart`), beside the other window tests. For #84's axiom row R9,
+`etcd_dist.NewPeerHandler_dist.wp_proof`, which until now rested on code reading only.)
+
+The question (coordinator-E, #84 7586921824): in the same window (the local member last in the boot
+entries, image at consistent index 1, restart held before entry 2's apply, `Members()` = `{ids[0]}`,
+local absent), the member's peer listener is already serving: `embed.servePeers` installs
+`etcdhttp.NewPeerHandler(lg, s)` right after `Start`, before readiness. Does any request a remote peer
+can send panic or misbehave there?
+
+**Why not an issue:** no peer request panics because of the window, and every answer is one the same
+handler gives whenever its member has no leader and its apply lags the commit index. The test serves
+`etcdhttp.NewPeerHandler(s.Logger(), s)` over `httptest` (an `ErrorLog` that collects `net/http`'s
+recovered panics, which `embed` discards), sends each request with rafthttp's peer headers
+(`X-Server-From`, `X-Server-Version`, `X-Min-Cluster-Version`, `X-Etcd-Cluster-ID`, `X-PeerURLs`,
+`X-Raft-To`), then releases the apply. Same results 5 of 5 at the fork (`upamanyus/etcd@94728676f`) and
+5 of 5 at upstream (etcd-io/etcd@f061acd09), go1.27.1; no zap ERROR/PANIC line in either run. The
+results:
+
+- `GET /members`: 200, `[ids[0]]`, the applied prefix (as the serializable `MemberList`). A peer that
+  reads it (`getClusterFromRemotePeers`, at the peer's own bootstrap or join) sees a past applied
+  membership, as it would from any member whose apply lags.
+- `GET /version`: 200, cluster version `not_decided`. `GET /members/hashkv` (`{"revision":0}`): 200, the
+  hash at revision 1. `GET /raft/probing`: 200.
+- `GET /downgrade/enabled`: 500 `failed linearized read` after `ReqTimeout` (5.2 s): no leader.
+- `POST /members/promote/<id>` for `ids[0]`, for `ids[1]` (a boot member not applied yet), for the local
+  id and for an unknown id: 500 after 1 s, `waitAppliedIndex`'s `ErrTimeoutWaitAppliedIndex` (the apply
+  is held), before any membership lookup; no 404 for the unknown id because that check comes later.
+- `POST /leases` (`LeaseKeepAliveRequest{ID: 1}`) and `/leases/internal` (`LeaseInternalRequest` with a
+  `LeaseTimeToLiveRequest{ID: 1}`): 408 after 1 s (`ApplyWaitCommit`: applied < committed).
+- `GET /raft/stream/{message,msgapp}/<ids[0]>`: 200, the stream attached (`ids[0]` has a transport peer
+  from `NewServer`); closed by `HardStop`. `GET /raft/stream/message/<ids[1]>` and `/<0x1234>`: 404 `error
+  sender not found` (no transport peer yet; with `X-PeerURLs` the handler adds a remote), the answer for
+  any member the local member has not applied yet. After the release the replay adds `ids[1]`'s peer as
+  usual (`starting remote peer 94d3dc45bd47415c`).
+- `POST /raft` (pipeline): `MsgHeartbeat` at term 2 from `ids[0]`, from `ids[1]` (not yet a member) and
+  from `0x1234` (never a member), `MsgPreVote`/`MsgVote` from `ids[1]`: 204 each. Raft steps them
+  (`became follower at term 2`, leader `ids[0]`, then `ids[1]`, then `0x1234` at term 3; the votes ignored,
+  `lease is not expired`); raft accepts messages from any id, members or not, at any time. Raft's
+  configuration in the window is `voters=(ids[0])` (the replay configuration), so nothing it does is
+  wrong for the window. `EtcdServer.Term()`/`Leader()` show the change only after the release (the raft
+  loop is waiting on the held apply).
+- `POST /raft/snapshot` with a non-snapshot message: 400 `wrong raft message type`.
+- After the release: `Members()` = all three, consistent index 3, `members(3)`, as without the requests.
+
+**The one panic is not the window's.** A pipeline message addressed to another member (`To` = `ids[0]`)
+gets `500 error processing raft message`, then the handler panics (`cannot process message to mismatch
+member`, `rafthttp.(*pipelineHandler).ServeHTTP` http.go:162) and `net/http` recovers it. That is
+`issues/etcd-rafthttp-pipeline-process-error-panic.md` (`HTTPError.WriteTo` returns an error, so it does not
+implement rafthttp's `writerToResponse`, and every error from `EtcdServer.Process` takes the deliberate
+`panic(err)` branch), at any time, window or not; the test sends it to confirm the handler's behavior in
+the window is the same and expects exactly that panic.
+
+```
+$ go test ./etcdserver -run '^TestRestartLocalLastWindowPeer$' -count=5 -v
+    window: applied index 1, members [50c26bb873c44534], local present false
+    window: PEER members (GET /members): 200 "[{\"id\":5819332108476499252,...\"name\":\"node2\"}]\n"
+    window: PEER promote unknown (POST /members/promote/4660): 500 "{\"message\":\"Internal Server Error\"}" (1.001s)
+    window: PEER leases keepalive (POST /leases): 408 "waiting for node to catch up its applied index has timed out\n" (1.001s)
+    window: PEER stream message from ids[1] (boot, not applied) (GET /raft/stream/message/94d3dc45bd47415c): 404 "error sender not found\n"
+    window: PEER raft MsgHeartbeat from ids[1] (boot, not applied) (POST /raft): 204 ""
+    window: PEER raft MsgHeartbeat to wrong id (POST /raft): 500 "error processing raft message\n"
+    window: PEER raft MsgHeartbeat to wrong id: PANIC recovered by net/http: http: panic serving ...: cannot process message to mismatch member
+    members after replay: [50c26bb873c44534 94d3dc45bd47415c f833ca1c72a31f89]
+--- PASS: TestRestartLocalLastWindowPeer (12.40s)   (5 of 5; upstream f061acd09: the same, 5 of 5)
+```
+
+## Proof (this section)
+
+No change for the window: no peer handler reads the local member's own membership entry (none calls
+`IsLearner`/`IsLocalMemberLearner`, unlike `/readyz` upstream), and every other answer is the one the
+handler gives with no leader and a lagging apply. R9's axiom must already allow the pipeline handler's
+panic on a rejected message (or carry the premise that `Process` never errors), which is the existing
+issue above, not this window.
+
 ## Proof (this section)
 
 No change: the window's `Members()` is the applied prefix, as (A) models (`restModelAt … (min i
