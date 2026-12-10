@@ -163,7 +163,7 @@ theorem osNamesLendMk_own (j : Ino) (N : NameSet) (r : Qp) (b : GoString) (hb : 
         iexists hJ
         icases (osNames_join J (.except []) _ _ hJ (Qp.half_add_half 1)).2 $$ HJ with ⟨H1, H2⟩
         iframe H1 H2
-        ipureintro; exact hJc
+        ipureintro; exact ⟨hJc.1, hJc.2.1⟩
   · iintro !> %J
     iapply osNamesLend_own
 
