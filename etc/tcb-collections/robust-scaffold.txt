@@ -10,8 +10,11 @@
 # (`newServerF_of_specCaseComp`/`newServerR_of_specCaseComp`) from `hSC`/`hSCF`/`hBt`/`hBtF`, which stay its
 # hypotheses; (M5 W1) `I_comp_lawsPK1` (CompPKLinked.lean) fixes the member's WAL area and discharges
 # `compWalA_first.law`, `compWalA_crash.law`, `rnDurK_crash.law` and `compBootMarshal.law`; (M5 W5)
-# `etcdBootCOff_comp` (CompThmALinked.lean): theorem A at `I_compD … (compPK …)` over the remaining laws (`CompPKLaws`). None of them may reach a
-# top-level statement as a premise. (`I_comp_first` is proved.) See
+# `etcdBootCOff_comp` (CompThmALinked.lean): theorem A at `I_compD … (compPK …)` over the remaining laws (`CompPKLaws`).
+# Also (F12 T6, coordinator-E #84 7579284874): `compCrashPreRaft.law` (was `I_comp_crash`'s `hB2`
+# `sorry`: a born member's crash before `newRaftNode`), a hypothesis of `I_comp_laws`, with its (2a) case deferred
+# to M5's comp slot; (S0 R9) `compCrashCreated.law` is proved (`compCrashCreated_holds`). None of them may reach a top-level statement as a premise.
+# (`I_comp_first` is proved.) See
 # Proof/go_etcd_io/etcd/server/v3/etcdserver/robust/SCAFFOLD.md. The roots are restated in the scaffold's
 # Results.lean so that the `sorry`s are named here, not hidden.
 #
