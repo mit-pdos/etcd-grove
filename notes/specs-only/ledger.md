@@ -117,12 +117,12 @@ One entry per defect, newest first, in this format:
   - **Retirement:** `zap.nopLogger` gains the 3 fields, with the polarity walk over the axioms that mention `zapLoggerOk`.
   - **Decision:** coordinator-E #85 7589287168 (ii). Goes in the next Frans packet.
 - **SpecPlan:** to compare at landing (`SpecPlan/Spec/go_etcd_io/etcd/server/v3/config/`, `SpecPlan/Spec/go_uber_org/zap/`).
-## 2026-12-10: #85 route A (bdG): `snapLeft` (inside `wal.bootResLeftD`, `bootstrap.wp_proof_dist`'s pre) gains the name-length fact `snap.snapDirOwn` asks (coordinator-E #85 7589083034)
+## 2026-12-10: #85 route A (bdG): `snapLeft` (inside `wal.bootResLeftD`, `bootstrap.wp_proof_dist`'s pre) gains the name-length fact `snap.snapDirOwn` asks and the index names' freedom `snapFreeAll` asks (coordinator-E #85 7589083034, 7590110267 (1))
 
 - **Text** (`Proof/go_etcd_io/etcd/server/v3/etcdserver/BootLeft.lean`, `snapLeft`; defs tier, inside the precondition
   of the axiom `bootstrap.wp_proof_dist`). BEFORE: `snapLeft`'s pure part ends with the no-directory conjunct. AFTER:
   beside it, `⌜∀ (b : GoString) (K : Nat → Prop), (Fs.NameSet.except snap.snapDirNames).Mem b → hs.valAfter js K b ≠ none
-  → b.length ≤ 255⌝`.
+  → b.length ≤ 255⌝` and `⌜∀ (i : w64) (K : Nat → Prop), hs.valAfter js K (snap.snapDBName i) = none⌝`.
 - **Polarity.** The precondition narrows: `bootstrap.wp_proof_dist` claims less.
 - **Defect.** `bootLeft.snapS.law` at a found snapshot directory (`sn = some (js, hs)`: case (B) always, (A)/(C) when a
   crash left `member/snap`) must give `snap.snapDirOwn`, whose `snapDirOwnAt` asks that no name outside
@@ -142,11 +142,11 @@ One entry per defect, newest first, in this format:
   axiom's statement reaches `snapLeft`: `snapLeft0`/`wal.bootResLeftD0` are unchanged); the new value from the lead's
   full build (`etc/tcb-report.py --check`).
 - **SpecPlan.** No spec of `SpecPlan/` names `snapLeft`: nothing to converge with.
-- **Decision.** coordinator-E #85 7589083034 (condition: discharge first; done above).
-- **Open (bdG, not applied, needs approval).** `bootLeft.snapS.law` needs a second fact at a found directory:
+- **Decision.** coordinator-E #85 7589083034 (condition: discharge first; done above); the second conjunct #85 7590110267 (1).
+- **Second conjunct (applied, coordinator-E #85 7590110267 (1)).** `bootLeft.snapS.law` needs a second fact at a found directory:
   `snapFreeAll` asks every index name `snap.snapDBName i` free in every crash keeping the committed entries
-  (`nameCrash … (· = none)`), and `snapLeft` says nothing of the entries of `hs` writing those names. Proposed, beside
-  the two: `⌜∀ (i : w64) (K : Nat → Prop), hs.valAfter js K (snap.snapDBName i) = none⌝` (same discharge:
+  (`nameCrash … (· = none)`), and `snapLeft` says nothing of the entries of `hs` writing those names. Added, beside
+  the two: `⌜∀ (i : w64) (K : Nat → Prop), hs.valAfter js K (snap.snapDBName i) = none⌝` (discharge `snapLeft_idx_of_settled`:
   `namesSettled` and `namesIn`, `snap.snapDBName i` is 24 bytes, neither `.touch` nor `db`; Go: as above, index files
   only from `SaveDBFrom`, `snap/db.go:39`, after `NewServer`).
 
