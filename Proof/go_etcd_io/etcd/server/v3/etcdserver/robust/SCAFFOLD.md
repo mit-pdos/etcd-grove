@@ -293,6 +293,13 @@ from the statement: the realization of (2)/(4) discharges what they did (NewServ
 `srvReqIds`, `memberSliceK`, the lessor's and auth's allocation, `bootMarshal`). `member_crash_boot_R` and
 `clusterStartDCC_R` are the restated per-member and cluster compositions; theorem A on `lean` is untouched.
 
+**`hServe` (2026-12-10, hServe lead; coordinator-E #92 7587361108, 7587499593):** theorem A's `hServe` is
+`Serve_dist.specCanonOffNone`, `Serve_dist.specCanon`'s instance at auth off, lease mode `.none` and no workload, with
+`grpcRepliesFit` and `leasePeersOk` premised (theorem A passes `Henv.repliesFit`/`Henv.leasePeers`). It is proved over
+`Serve_dist.kvNR.law` (`Serve_dist.specCanonOffNone_of_kvNR`, `dist/ServeDistOffLinked.lean`); `kvNR.law` is the hServe
+lead's H4 (G1-G4 texts approved, edits after `lease-s4lease` lands). `specCanon` premises `leasePeersOk` (false of Go
+without it): **it, not today's `Serve_dist.spec`, is what (b)'s axiom swap targets** (`notes/p2-serve.md` §8).
+
 - Law (4) `newServer`: `I.code γm L ds` (with the run's persistent start facts) gives `MainLogger.nsStepC`, the
   NewServer step obligation `member_crash_boot` discharges.
 - Facade changes found by the composition: (2) `boot` takes `£ 4` (of the run's 6: one strips the slot's later at the

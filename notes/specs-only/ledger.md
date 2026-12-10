@@ -30532,9 +30532,14 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   statement changes (`grpcRepliesFit` comes from `EtcdEnv.repliesFit`, already on the top-level statements). Later (E's (i)):
   `grpcRepliesFit` leaves this precondition once `grpcRepliesBounded` is proved for the auth-off table.
 - **Decision:** approved, coordinator-E #92 7587361108 (rulings 2 and 3).
-- **Amendment (proposed 2026-12-10, #92 7587456267; pending coordinator-E):** `specCanonOffNone` also premises
+- **Amendment (2026-12-10, #92 7587456267; approved, coordinator-E #92 7587499593):** `specCanonOffNone` also premises
   `leasePeersOk`. Evidence: at `.none` the table keeps `LeaseTimeToLive` (`etcdLeaseSvc γl .none`, `S2Interim.lean`), whose
   member run contract goes through `raftLeaseRead_server … hP` in every mode; in Go a follower's `leaseTimeToLive` forwards
   to the leader's peer URLs whatever the lessor (`server/etcdserver/v3_server.go:637-697` at fork `94728676f`,
   `leasehttp.TimeToLiveHTTP` `:683`; `issues/etcd-leasehttp-timetolive-nil-response-panic.md`). Theorem A passes
   `Henv.leasePeers`.
+- **Second amendment (2026-12-10, coordinator-E #92 7587499593):** `Serve_dist.specCanon` itself premises `leasePeersOk`
+  (beside the auth-on names' premise): by the same Go evidence it is false of Go without it (a follower's
+  `LeaseTimeToLive` forwards in every auth setting and lease mode). A defs draft no axiom asserts: no trust impact.
+  `Serve_dist.specCanon_inst` takes `leasePeersOk` (`Serve_dist.spec`, the axiom's text, lacks it; `spec_of_split` takes
+  it too); the target of (b)'s axiom swap is `specCanon` with this premise (`robust/SCAFFOLD.md`).
