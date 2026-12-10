@@ -176,6 +176,13 @@ theorem walPhC_tornView (a : WalA GF) (md : WalMeta) (i : Nat) (t : WalOp) (ic :
       · iexact Hk
       ipureintro; exact hmd'
 
+/-- **The files' facts at other ids of the same metadata, at the empty history's contents.** -/
+theorem walFilesFactsC_reid {id cid id' cid' : w64} {σ : StorContents} {d : WalDur}
+    (h : walFilesFactsC id' cid' σ [] d) (he : walMetaEnc id' cid' = walMetaEnc id cid) :
+    walFilesFactsC id cid EtcdGrove.walFresh [] d := by
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := h
+  exact ⟨h1, walRead_nil, h3, h4, h5, h6.trans he, h7, h8⟩
+
 /-- **The torn probe's rows hold its WAL** at `i`: its durable state, the files' facts (nothing in the server's
 history, nothing cut or purged) at the ids the arm pins (`walTIds`); and the rows back at any state with those facts
 that keeps what the take-back keeps (`walTKeep`). Area D's files (named), or (`(2, 0)`) the unnamed WAL with nothing
@@ -243,13 +250,6 @@ theorem walTRows_view (a : WalA GF) (γnm : GName) (w : WalAbs) (i : Nat) (t : W
     isplitl [Hm]
     · iexact Hm
     iexact Ht
-
-/-- **The files' facts at other ids of the same metadata, at the empty history's contents.** -/
-theorem walFilesFactsC_reid {id cid id' cid' : w64} {σ : StorContents} {d : WalDur}
-    (h : walFilesFactsC id' cid' σ [] d) (he : walMetaEnc id' cid' = walMetaEnc id cid) :
-    walFilesFactsC id cid EtcdGrove.walFresh [] d := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := h
-  exact ⟨h1, walRead_nil, h3, h4, h5, h6.trans he, h7, h8⟩
 
 /-- **The lens `walRowUnl` at a weaker fact.** -/
 theorem walRowUnl_mono {Ph : Type} (RowsT : Ph → IProp GF) (a : WalA GF) (iw : Nat) (P P' : WalDur → Prop) (o : Ph)
