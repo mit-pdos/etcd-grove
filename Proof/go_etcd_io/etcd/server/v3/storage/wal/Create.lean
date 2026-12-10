@@ -1071,6 +1071,8 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
       icases HB1 with ⟨%o', %mb, %ysb, -, Hf, Hfd, -⟩
       try wp_auto
       have hWio : ¬ FsNoErrIno := hWio1
+      have hW : free = true → ¬ FsNoErr ∨ ¬ wal.Create.rmTmpLaw (GF := GF) (hG := hG) ∨
+          ¬ wal.Create.cdaLaw (GF := GF) (hG := hG) := fun _ => .inl (fun hF => hWio hF.on)
       create_seg_exit
     subst he1
     try wp_auto
@@ -1118,6 +1120,8 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
       icases HB2 with ⟨%o', %mb, %ysb, -, Hf, Hfd, -⟩
       try wp_auto
       have hWio : ¬ FsNoErrIno := hWio2
+      have hW : free = true → ¬ FsNoErr ∨ ¬ wal.Create.rmTmpLaw (GF := GF) (hG := hG) ∨
+          ¬ wal.Create.cdaLaw (GF := GF) (hG := hG) := fun _ => .inl (fun hF => hWio hF.on)
       create_seg_exit
     subst he2
     try wp_auto
@@ -1189,6 +1193,8 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
       icases Hff with ⟨Hf, Hfd, %hWio3⟩
       try wp_auto
       have hWio : ¬ FsNoErrIno := hWio3
+      have hW : free = true → ¬ FsNoErr ∨ ¬ wal.Create.rmTmpLaw (GF := GF) (hG := hG) ∨
+          ¬ wal.Create.cdaLaw (GF := GF) (hG := hG) := fun _ => .inl (fun hF => hWio hF.on)
       create_seg_exit
     subst he3
     try wp_auto
