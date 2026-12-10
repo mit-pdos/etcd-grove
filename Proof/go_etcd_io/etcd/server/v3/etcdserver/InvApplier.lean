@@ -372,15 +372,21 @@ theorem ciLoadSup_k (cl : Cluster) (γ : ApplyNames) (st st' : ApplyState) (h : 
     · rw [if_neg hk]
   · iright; iexact Hs
 
-/-- **A load's supply** (`ci_get_au`'s, at the pair predicate `srvCIP cl γ.reg γ.dn`, at any raft
-term `rt`): from `ciLoadSup`. -/
+/-- **A load's supply** (`ci_get_au`'s, at the pair predicate `srvCIP cl γ.reg γ.dn`, at the raft
+term `rt`): from `ciLoadSup`. (keepfix (c) step 2, T1′) At a non-zero raft term the load also takes the term's
+certificate of the opened index (the boot case of `srvCIP` is only at raft term 0). -/
 theorem ciLoadSup_get (cl : Cluster) (γ : ApplyNames) (st : ApplyState) (rt : w64) :
-    ciLoadSup (GF := GF) cl γ st ⊢
+    ciLoadSup (GF := GF) cl γ st ⊢ (⌜rt = W64 0⌝ ∨ □ srvRtCert cl γ.m0.1 rt) -∗
       ⌜st.k = W64 0 → γ.m0.1 = W64 0⌝ ∨ □ srvCIP cl γ.reg γ.dn γ.m0.1 γ.m0.2 rt := by
   iunfold ciLoadSup
-  iintro (%hl | ⟨#Hp, #Hb⟩)
+  iintro (%hl | ⟨#Hp, #Hb⟩) #Hc
   · ileft; ipureintro; exact stLoaded_self_k0 γ st hl
-  · iright; imodintro; iunfold srvCIP; iframe Hp; iright; iexact Hb
+  · iright; imodintro; iunfold srvCIP; iframe Hp
+    icases Hc with (%h0 | #Hc)
+    · iright; iframe Hb; ipureintro; exact h0
+    by_cases h0 : rt = W64 0
+    · iright; iframe Hb; ipureintro; exact h0
+    ileft; iframe Hc; ipureintro; exact h0
 
 -- The server's wait: `waitInv` (`InvRequest.lean`, the registry's contract, in `srvFieldsAt`);
 -- the apply thread's reader of it, `waitOk` (`apply/Wait.lean`, in `srvApplyKV`).

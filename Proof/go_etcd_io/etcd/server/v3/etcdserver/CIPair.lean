@@ -161,6 +161,20 @@ theorem srvRtCert_of_cov (cl : Cluster) (rt k : w64) (n : Nat) (h : uint.Z k ≤
   iintro ⟨%c, #Hc, %Hn⟩
   iexists c; iframe Hc; ipureintro; omega
 
+/-- (keepfix (c) step 2) A certificate certifies every index below it. -/
+theorem srvRtCert_le (cl : Cluster) (j k rt : w64) (h : uint.Z j ≤ uint.Z k) :
+    srvRtCert (GF := GF) cl k rt ⊢ srvRtCert cl j rt := by
+  unfold srvRtCert
+  iintro ⟨%c, #Hc, %Hn⟩
+  iexists c; iframe Hc; ipureintro; omega
+
+/-- (keepfix (c) step 2) A committed pair's index is not 0. -/
+theorem srvCIPair_pos (cl : Cluster) (k t : w64) :
+    srvCIPair (GF := GF) cl k t ⊢ ⌜0 < uint.Z k⌝ := by
+  unfold srvCIPair
+  iintro ⟨%l, %e, -, %Hp⟩
+  ipureintro; have := Hp.1; word
+
 /-- (keepfix (c) step 2) A cover covers less. -/
 theorem srvRtCov_le (cl : Cluster) (rt : w64) (m n : Nat) (h : m ≤ n) :
     srvRtCov (GF := GF) cl rt n ⊢ srvRtCov cl rt m := by

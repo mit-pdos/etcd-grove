@@ -616,7 +616,7 @@ theorem bootstrapWALFromSnapshot.wp_filesLent
     (KT KP : IProp GF) (KB : GName → backend.Data → backend.Data → IProp GF) (dd : GoString) (b : BkPh)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bp : Loc) (bdq : DFrac)
     (bb : bootstrappedBackend) (sdq : DFrac) (so : Option SnapC) (qp : Qp) (E : CoPset) (View : MetaCI → IProp GF)
-    (RT BL : IProp GF) (ci : Loc) (γ : CINames) (P : w64 → w64 → w64 → IProp GF) (rt : w64)
+    (RT BL : IProp GF) (ci : Loc) (γ : CINames) (P : w64 → w64 → w64 → IProp GF) (rt : w64) (R : IProp GF)
     (hNk : (↑Nk : CoPset) ⊆ WalFs.walAuMask)
     (hF : cfg.ForceNewCluster' = false) (hU : cfg.UnsafeNoFsync' = false) (hD : B.a.dir = cfg.DedicatedWALDir')
     (hN : B.a.dir ≠ []) (hA : WalFs.InArea B.a.r B.a.dir go!"wal") (hC : cleanAbsPath B.a.r)
@@ -633,11 +633,12 @@ theorem bootstrapWALFromSnapshot.wp_filesLent
         walAreaHeld B.a qp ∗ isMetaBackend bb.be' E View RT BL ∗ RT ∗
         □ (|={⊤,E}=> ∃ m : MetaCI, View m ∗ ⌜uint.nat m.1 ≤ uint.nat B.σ.hs.Commit'⌝ ∗ (View m ={E,⊤}=∗ True)) ∗
         isCI ci γ P ∗ ciRaftTerm γ rt ∗
-        □ (∀ k : w64, ∀ t : w64, P k t rt -∗ P k t (rtMax rt B.σ.hs.Term')) }}
+        (∀ k : w64, ∀ t : w64, RT -∗ (⌜k = W64 0⌝ ∨ □ P k t rt) -∗
+          |={⊤}=> ((⌜k = W64 0⌝ ∨ □ P k t (rtMax rt B.σ.hs.Term')) ∗ RT ∗ R)) }}
       (App (App (Val (@! bootstrapWALFromSnapshot)) (Val #cfg)) (Val #bp))
     {{ (bw w hp : Loc) (esl : GoSlice) (mp : Loc), RET (PairV #bw #(GoInterface.nil));
         bw ↦ bootstrappedWAL.mk cfg.Logger' true w hp esl bb.snapshot' mp ∗ bp ↦{bdq} bb ∗
-        snapOptCC bb.snapshot' sdq so ∗ RT ∗ ciRaftTerm γ (rtMax rt B.σ.hs.Term') ∗
+        snapOptCC bb.snapshot' sdq so ∗ RT ∗ ciRaftTerm γ (rtMax rt B.σ.hs.Term') ∗ R ∗
         (letI := B.a.ext; letI := B.a.semOk; letI := B.a.has; letI := B.a.W
          iprop(Fs.osCallPerm (Fs.callKey B.a.R B.a.r) (1 : Qp).half ∗ Fs.osPathS B.a.R B.a.r (DFrac.own qp) B.a.jr ∗
          WalFs.walAreaRes B.a.jr)) ∗
@@ -650,7 +651,7 @@ theorem bootstrapWALFromSnapshot.wp_filesLent
           Wt ⟨.handle, b⟩ ∗
           ∃ h : WalH GF, srvHdlShot B.γhw h ∗ ⌜h.toWalA = B.a ∧ h.γ.inc = B.iw ∧ h.md = walMetaEnc id B.cid⌝ ∗
             wal.restartOkL cfg id B.cid w h B.σ B.Hs }} := by
-  wp_start as ⟨#Hlg, Hbp, Hsnap, Hfh, #Hor, Hw, #Hlent, Hheld, #Hbe, HRT, #Hacc, #HisCI, Hrt, #HPm⟩
+  wp_start as ⟨#Hlg, Hbp, Hsnap, Hfh, #Hor, Hw, #Hlent, Hheld, #Hbe, HRT, #Hacc, #HisCI, Hrt, HPm⟩
   ihave #Hrpb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb $$ []
   · iPkgInit
   ihave #Hzpkg : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
@@ -720,8 +721,12 @@ theorem bootstrapWALFromSnapshot.wp_filesLent
   try wp_auto
   rw [hci]
   try wp_auto
-  wp_apply (hSRT ci γ P rt B.σ.hs.Term') $$ [Hrt] as Hrt
-  · iframe HisCI Hrt HPm
+  wp_apply (hSRT ci γ P rt B.σ.hs.Term' iprop(RT ∗ R)) $$ [Hrt HPm HRT] as ⟨Hrt, HRT, HR⟩
+  · iframe HisCI Hrt
+    iintro %k %t HP
+    imod HPm $$ %k %t HRT HP with ⟨HP', HRT, HR⟩
+    imodintro
+    iframe HP' HRT HR
   try wp_auto
   -- the records back
   ihave Hbw : («$r0_ptr» ↦ bootstrappedWAL.mk cfg.Logger' true w hp esl bb.snapshot' mp : IProp GF)
@@ -738,7 +743,7 @@ theorem bootstrapWALFromSnapshot.wp_filesLent
     simp only [TypedPointsto.typedPointstoDef, hci]
     iframe
   iapply HΦ
-  iframe Hbw Hbp Hsnap HRT Hrt Harea Hmp Hst
+  iframe Hbw Hbp Hsnap HRT Hrt HR Harea Hmp Hst
   iexists σr, esL
   iframe Hesl Hents Hw Hh
   simp only [walSrvP]
