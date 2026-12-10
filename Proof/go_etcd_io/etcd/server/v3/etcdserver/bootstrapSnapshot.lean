@@ -102,8 +102,219 @@ theorem bootSnap.qp_below2 (q qm : Qp) : ∃ c : Qp, c < q ∧ c < qm := by
     (by_cases hle : q.val ≤ qm.val <;>
       simp only [QpMin, hle, ↓reduceIte, Qp.lt_iff, Qp.val_half] <;> grind)
 
-set_option maxHeartbeats 1000000 in
-theorem bootstrapSnapshot.wp_proof
+/-- **`bootstrapSnapshot(cfg)` at a restart** (`.restart`): `bootstrapSnapshot.specAt` at that mode. -/
+theorem bootSnap.restartArm
+    (hSnapDir : config.ServerConfig.SnapDir.spec (GF := GF) (hG := hG))
+    (hNew : snap.New.spec (GF := GF) (hG := hG))
+    (hFatal : zap.Logger.Fatal.spec (GF := GF) (hG := hG))
+    (hError : zap.Logger.Error.spec (GF := GF) (hG := hG))
+    (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
+    (hStr : zap.String.spec (GF := GF) (hG := hG))
+    (hErr : zap.Error.spec (GF := GF) (hG := hG))
+    (hClean : bootstrapSnapDirClean.spec (GF := GF) (hG := hG))
+    (hCleanO : bootstrapSnapDirCleanOpen.spec (GF := GF) (hG := hG))
+    (hLower : strings.ToLower.spec (GF := GF) (hG := hG))
+    (hPre : _root_.Perennial.strings.HasPrefix.spec (GF := GF) (hG := hG))
+    (hSuf : _root_.Perennial.strings.HasSuffix.spec (GF := GF) (hG := hG))
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γd : GName) (img : w64 → backend.Data → IProp GF)
+    (Rm : w64 → IProp GF) :
+    bootstrapSnapshot.specAt (GF := GF) (hG := hG) cfg (.restart γd img Rm) := by
+  intro Hlen0 _Hfits
+  -- a restart: the snapshot directory's prefix by `bootstrapSnapDirClean.spec`, then `snap.New`
+  try dsimp only
+  wp_start as ⟨#Hzlg, Hsd0, Hab⟩
+  -- (F1 option 2, 2026-12-04) the handle, the prefix's (`b`, a crash image's) or the open one (a graceful stop's),
+  -- and the prefix's two triples over it: `bootstrapSnapDirClean.spec` or the graceful route's named `?` law
+  -- (2026-12-04) the prefix's handle carries the snapshot directory's length bound (`bootstrapSnapDirClean.spec`)
+  have hsdl : (config.snapDirOf cfg.DataDir').length + 2 ^ 9 ≤ _root_.Perennial.strings.joinMax := by
+    have hl := path.joinModel_triple_length cfg.DataDir' go!"member" go!"snap" (by decide) (by decide)
+    have hl0 : cfg.DataDir'.length < 2 ^ 60 := Hlen0
+    unfold config.snapDirOf
+    simp [_root_.Perennial.strings.joinMax] at hl ⊢; omega
+  ihave Hsd : iprop(∃ b : Bool, cond b (iprop(snapDirPre (config.snapDirOf cfg.DataDir') γd img Rm ∗
+        ⌜(config.snapDirOf cfg.DataDir').length + 2 ^ 9 ≤ _root_.Perennial.strings.joinMax⌝))
+      (snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm)) $$ [Hsd0]
+  · icases Hsd0 with (Hsd0 | Hsd0)
+    · iexists true; simp only [cond_true]; iframe Hsd0; ipureintro; exact hsdl
+    · iexists false; simp only [cond_false]; iexact Hsd0
+  icases Hsd with ⟨%b, Hsd⟩
+  have hC : bootstrapSnapDirClean.specAt (GF := GF) (hG := hG)
+      (fun sd γd img Rm => cond b (iprop(snapDirPre sd γd img Rm ∗
+        ⌜sd.length + 2 ^ 9 ≤ _root_.Perennial.strings.joinMax⌝)) (snapDirInvH sd γd img Rm)) := by
+    cases b
+    · exact hCleanO
+    · exact hClean
+  wp_auto
+  ipersist cfg
+  ihave #Hcf := cfg
+  iStructNamedSuffix Hcf "F"
+  ihave #Hfpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil $$ []
+  · iPkgInit
+  ihave #Hzpkg : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
+  · iPkgInit
+  ihave #Hspkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.snap $$ []
+  · iPkgInit
+  ihave #Hstpkg : isPkgInit (PROP := IProp GF) pkg_id.strings $$ []
+  · iPkgInit
+  have Hlen : cfg.DataDir'.length < 2 ^ 60 := Hlen0
+  -- `TouchDirAll(cfg.Logger, cfg.SnapDir())`
+  wp_apply (hSnapDir cfg_ptr DFrac.discard cfg.DataDir' Hlen) as #HDD
+  · iframe DataDirF
+  wp_apply (hC.1 cfg.Logger' (config.snapDirOf cfg.DataDir') γd img Rm) $$ [Hab Hsd] as %terr Hsd
+  · iframe Hab Hsd; iframe #
+  cases terr with
+  | ok ti =>
+    wp_auto
+    wp_apply (hSnapDir cfg_ptr DFrac.discard cfg.DataDir' Hlen) as #HDD2
+    · iframe DataDirF
+    wp_apply hStr as %f0 -
+    wp_apply hErr as %f1 -
+    wp_apply wp_slice_literal
+    isplitr
+    · ipureintro; rfl
+    iintro %fsl -
+    wp_auto
+    wp_apply hFatal as %r Hf
+    · iframe #
+    iexfalso; iexact Hf
+  | nil =>
+  wp_auto
+  -- `RemoveMatchFile(cfg.Logger, cfg.SnapDir(), tmp)`
+  wp_apply (hSnapDir cfg_ptr DFrac.discard cfg.DataDir' Hlen) as #HDDr
+  · iframe DataDirF
+  wp_apply (hC.2 cfg.Logger' (config.snapDirOf cfg.DataDir') γd img Rm _) $$ [Hsd] as %rerr Hsd
+  · iframe Hsd; iframe #
+    iintro !> %s %Φ'
+    iintro !> - HΦ'
+    wp_auto
+    wp_apply hPre
+    (try wp_auto)
+    iapply HΦ'
+    ipureintro
+    intro hd
+    refine ⟨fun hs => bootSnap.snapDirNames_not_tmp hs (of_decide_eq_true hd), ?_⟩
+    rintro rfl
+    exact absurd (of_decide_eq_true hd) (by decide)
+  (try wp_auto)
+  wp_join (iprop(True) : IProp GF) with [err] as -
+  all_goals try (ipureintro; trivial)
+  · wp_apply (hSnapDir cfg_ptr DFrac.discard cfg.DataDir' Hlen) as #HDDe
+    · iframe DataDirF
+    wp_apply hStr as %f0 -
+    wp_apply hErr as %f1 -
+    wp_apply wp_slice_literal
+    isplitr
+    · ipureintro; rfl
+    iintro %fsl -
+    wp_auto
+    wp_apply hError
+    · iframe #
+    wp_join_done
+    try (ipureintro; trivial)
+  -- `RemoveMatchFile(cfg.Logger, cfg.SnapDir(), db.tmp)`
+  wp_apply (hSnapDir cfg_ptr DFrac.discard cfg.DataDir' Hlen) as #HDDr
+  · iframe DataDirF
+  wp_apply (hC.2 cfg.Logger' (config.snapDirOf cfg.DataDir') γd img Rm _) $$ [Hsd] as %rerr Hsd
+  · iframe Hsd; iframe #
+    iintro !> %s %Φ'
+    iintro !> - HΦ'
+    wp_auto
+    wp_apply hLower as %r %hr
+    (try wp_auto)
+    wp_apply hPre
+    (try wp_auto)
+    iapply HΦ'
+    ipureintro
+    intro hd
+    refine ⟨fun hs => ?_, ?_⟩
+    · have hl := bootSnap.snapDirNames_lower hs
+      have hrs := (hr s hl).2 (bootSnap.lowersTo_self s hl)
+      subst hrs
+      exact bootSnap.snapDirNames_not_dbtmp hs (of_decide_eq_true hd)
+    · rintro rfl
+      have hl : strings.lowerWord go!".touch" := by decide
+      have hrs := (hr _ hl).2 (bootSnap.lowersTo_self _ hl)
+      subst hrs
+      exact absurd (of_decide_eq_true hd) (by decide)
+  (try wp_auto)
+  wp_join (iprop(True) : IProp GF) with [err] as -
+  all_goals try (ipureintro; trivial)
+  · wp_apply (hSnapDir cfg_ptr DFrac.discard cfg.DataDir' Hlen) as #HDDe
+    · iframe DataDirF
+    wp_apply hStr as %f0 -
+    wp_apply hErr as %f1 -
+    wp_apply wp_slice_literal
+    isplitr
+    · ipureintro; rfl
+    iintro %fsl -
+    wp_auto
+    wp_apply hError
+    · iframe #
+    wp_join_done
+    try (ipureintro; trivial)
+  -- `RemoveMatchFile(cfg.Logger, cfg.SnapDir(), .snap)`
+  wp_apply (hSnapDir cfg_ptr DFrac.discard cfg.DataDir' Hlen) as #HDDr
+  · iframe DataDirF
+  wp_apply (hC.2 cfg.Logger' (config.snapDirOf cfg.DataDir') γd img Rm _) $$ [Hsd] as %rerr Hsd
+  · iframe Hsd; iframe #
+    iintro !> %s %Φ'
+    iintro !> - HΦ'
+    wp_auto
+    wp_apply hLower as %r %hr
+    (try wp_auto)
+    wp_apply hSuf
+    (try wp_auto)
+    iapply HΦ'
+    ipureintro
+    intro hd
+    refine ⟨fun hs => ?_, ?_⟩
+    · have hl := bootSnap.snapDirNames_lower hs
+      have hrs := (hr s hl).2 (bootSnap.lowersTo_self s hl)
+      subst hrs
+      exact bootSnap.snapDirNames_not_snap hs (of_decide_eq_true hd)
+    · rintro rfl
+      have hl : strings.lowerWord go!".touch" := by decide
+      have hrs := (hr _ hl).2 (bootSnap.lowersTo_self _ hl)
+      subst hrs
+      exact absurd (of_decide_eq_true hd) (by decide)
+  (try wp_auto)
+  wp_join (iprop(True) : IProp GF) with [err] as -
+  · wp_apply hInfo
+    · iframe #
+    wp_join_done
+    try (ipureintro; trivial)
+  · wp_apply (hSnapDir cfg_ptr DFrac.discard cfg.DataDir' Hlen) as #HDDe
+    · iframe DataDirF
+    wp_apply hStr as %f0 -
+    wp_apply hErr as %f1 -
+    wp_apply wp_slice_literal
+    isplitr
+    · ipureintro; rfl
+    iintro %fsl -
+    wp_auto
+    wp_apply hError
+    · iframe #
+    wp_join_done
+    try (ipureintro; trivial)
+  -- `snap.New(cfg.Logger, cfg.SnapDir())`
+  wp_apply (hSnapDir cfg_ptr DFrac.discard cfg.DataDir' Hlen) as #HDDn
+  · iframe DataDirF
+  -- (F1 option 2) the prefix's end (`snapDirPre_open`), or the open handle kept
+  ihave Hsdo : iprop(|={⊤}=> snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm) $$ [Hsd]
+  · irevert Hsd
+    cases b <;> simp only [cond_true, cond_false]
+    · iintro Hsd; imodintro; iexact Hsd
+    · iintro ⟨Hsd, -⟩; iapply (snapDirPre_open _ _ _ _ ⊤ CoPset.subseteq_top); iexact Hsd
+  imod Hsdo with #Hsdo
+  wp_apply (hNew cfg.Logger' (config.snapDirOf cfg.DataDir') ⟨cfg.DataDir', rfl⟩) as %ss #Hss
+  · iframe #
+    iapply zapLoggerOk_orNil; iexact Hzlg
+  (try wp_auto)
+  iapply HΦ
+  iframe Hss Hsdo
+
+/-- **`bootstrapSnapshot(cfg)` at a first start** (`.lent`): `bootstrapSnapshot.specAt` at that mode. -/
+theorem bootSnap.lentArm
     (hSnapDir : config.ServerConfig.SnapDir.spec (GF := GF) (hG := hG))
     (hTouch : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
       fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
@@ -115,208 +326,14 @@ theorem bootstrapSnapshot.wp_proof
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (hStr : zap.String.spec (GF := GF) (hG := hG))
     (hErr : zap.Error.spec (GF := GF) (hG := hG))
-    (hClean : bootstrapSnapDirClean.spec (GF := GF) (hG := hG))
-    (hCleanO : bootstrapSnapDirCleanOpen.spec (GF := GF) (hG := hG))
     (hLower : strings.ToLower.spec (GF := GF) (hG := hG))
     (hPre : _root_.Perennial.strings.HasPrefix.spec (GF := GF) (hG := hG))
-    (hSuf : _root_.Perennial.strings.HasSuffix.spec (GF := GF) (hG := hG)) :
-    bootstrapSnapshot.spec (GF := GF) (hG := hG) := by
-  intro cfg m Hlen0 Hfits
-  cases m with
-  | restart γd img Rm =>
-    -- a restart: the snapshot directory's prefix by `bootstrapSnapDirClean.spec`, then `snap.New`
-    try dsimp only
-    wp_start as ⟨#Hzlg, Hsd0, Hab⟩
-    -- (F1 option 2, 2026-12-04) the handle, the prefix's (`b`, a crash image's) or the open one (a graceful stop's),
-    -- and the prefix's two triples over it: `bootstrapSnapDirClean.spec` or the graceful route's named `?` law
-    -- (2026-12-04) the prefix's handle carries the snapshot directory's length bound (`bootstrapSnapDirClean.spec`)
-    have hsdl : (config.snapDirOf cfg.DataDir').length + 2 ^ 9 ≤ _root_.Perennial.strings.joinMax := by
-      have hl := path.joinModel_triple_length cfg.DataDir' go!"member" go!"snap" (by decide) (by decide)
-      have hl0 : cfg.DataDir'.length < 2 ^ 60 := Hlen0
-      unfold config.snapDirOf
-      simp [_root_.Perennial.strings.joinMax] at hl ⊢; omega
-    ihave Hsd : iprop(∃ b : Bool, cond b (iprop(snapDirPre (config.snapDirOf cfg.DataDir') γd img Rm ∗
-          ⌜(config.snapDirOf cfg.DataDir').length + 2 ^ 9 ≤ _root_.Perennial.strings.joinMax⌝))
-        (snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm)) $$ [Hsd0]
-    · icases Hsd0 with (Hsd0 | Hsd0)
-      · iexists true; simp only [cond_true]; iframe Hsd0; ipureintro; exact hsdl
-      · iexists false; simp only [cond_false]; iexact Hsd0
-    icases Hsd with ⟨%b, Hsd⟩
-    have hC : bootstrapSnapDirClean.specAt (GF := GF) (hG := hG)
-        (fun sd γd img Rm => cond b (iprop(snapDirPre sd γd img Rm ∗
-          ⌜sd.length + 2 ^ 9 ≤ _root_.Perennial.strings.joinMax⌝)) (snapDirInvH sd γd img Rm)) := by
-      cases b
-      · exact hCleanO
-      · exact hClean
-    wp_auto
-    ipersist cfg
-    ihave #Hcf := cfg
-    iStructNamedSuffix Hcf "F"
-    ihave #Hfpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil $$ []
-    · iPkgInit
-    ihave #Hzpkg : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
-    · iPkgInit
-    ihave #Hspkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.snap $$ []
-    · iPkgInit
-    ihave #Hstpkg : isPkgInit (PROP := IProp GF) pkg_id.strings $$ []
-    · iPkgInit
-    have Hlen : cfg.DataDir'.length < 2 ^ 60 := Hlen0
-    -- `TouchDirAll(cfg.Logger, cfg.SnapDir())`
-    wp_apply (hSnapDir cfg_ptr DFrac.discard cfg.DataDir' Hlen) as #HDD
-    · iframe DataDirF
-    wp_apply (hC.1 cfg.Logger' (config.snapDirOf cfg.DataDir') γd img Rm) $$ [Hab Hsd] as %terr Hsd
-    · iframe Hab Hsd; iframe #
-    cases terr with
-    | ok ti =>
-      wp_auto
-      wp_apply (hSnapDir cfg_ptr DFrac.discard cfg.DataDir' Hlen) as #HDD2
-      · iframe DataDirF
-      wp_apply hStr as %f0 -
-      wp_apply hErr as %f1 -
-      wp_apply wp_slice_literal
-      isplitr
-      · ipureintro; rfl
-      iintro %fsl -
-      wp_auto
-      wp_apply hFatal as %r Hf
-      · iframe #
-      iexfalso; iexact Hf
-    | nil =>
-    wp_auto
-    -- `RemoveMatchFile(cfg.Logger, cfg.SnapDir(), tmp)`
-    wp_apply (hSnapDir cfg_ptr DFrac.discard cfg.DataDir' Hlen) as #HDDr
-    · iframe DataDirF
-    wp_apply (hC.2 cfg.Logger' (config.snapDirOf cfg.DataDir') γd img Rm _) $$ [Hsd] as %rerr Hsd
-    · iframe Hsd; iframe #
-      iintro !> %s %Φ'
-      iintro !> - HΦ'
-      wp_auto
-      wp_apply hPre
-      (try wp_auto)
-      iapply HΦ'
-      ipureintro
-      intro hd
-      refine ⟨fun hs => bootSnap.snapDirNames_not_tmp hs (of_decide_eq_true hd), ?_⟩
-      rintro rfl
-      exact absurd (of_decide_eq_true hd) (by decide)
-    (try wp_auto)
-    wp_join (iprop(True) : IProp GF) with [err] as -
-    all_goals try (ipureintro; trivial)
-    · wp_apply (hSnapDir cfg_ptr DFrac.discard cfg.DataDir' Hlen) as #HDDe
-      · iframe DataDirF
-      wp_apply hStr as %f0 -
-      wp_apply hErr as %f1 -
-      wp_apply wp_slice_literal
-      isplitr
-      · ipureintro; rfl
-      iintro %fsl -
-      wp_auto
-      wp_apply hError
-      · iframe #
-      wp_join_done
-      try (ipureintro; trivial)
-    -- `RemoveMatchFile(cfg.Logger, cfg.SnapDir(), db.tmp)`
-    wp_apply (hSnapDir cfg_ptr DFrac.discard cfg.DataDir' Hlen) as #HDDr
-    · iframe DataDirF
-    wp_apply (hC.2 cfg.Logger' (config.snapDirOf cfg.DataDir') γd img Rm _) $$ [Hsd] as %rerr Hsd
-    · iframe Hsd; iframe #
-      iintro !> %s %Φ'
-      iintro !> - HΦ'
-      wp_auto
-      wp_apply hLower as %r %hr
-      (try wp_auto)
-      wp_apply hPre
-      (try wp_auto)
-      iapply HΦ'
-      ipureintro
-      intro hd
-      refine ⟨fun hs => ?_, ?_⟩
-      · have hl := bootSnap.snapDirNames_lower hs
-        have hrs := (hr s hl).2 (bootSnap.lowersTo_self s hl)
-        subst hrs
-        exact bootSnap.snapDirNames_not_dbtmp hs (of_decide_eq_true hd)
-      · rintro rfl
-        have hl : strings.lowerWord go!".touch" := by decide
-        have hrs := (hr _ hl).2 (bootSnap.lowersTo_self _ hl)
-        subst hrs
-        exact absurd (of_decide_eq_true hd) (by decide)
-    (try wp_auto)
-    wp_join (iprop(True) : IProp GF) with [err] as -
-    all_goals try (ipureintro; trivial)
-    · wp_apply (hSnapDir cfg_ptr DFrac.discard cfg.DataDir' Hlen) as #HDDe
-      · iframe DataDirF
-      wp_apply hStr as %f0 -
-      wp_apply hErr as %f1 -
-      wp_apply wp_slice_literal
-      isplitr
-      · ipureintro; rfl
-      iintro %fsl -
-      wp_auto
-      wp_apply hError
-      · iframe #
-      wp_join_done
-      try (ipureintro; trivial)
-    -- `RemoveMatchFile(cfg.Logger, cfg.SnapDir(), .snap)`
-    wp_apply (hSnapDir cfg_ptr DFrac.discard cfg.DataDir' Hlen) as #HDDr
-    · iframe DataDirF
-    wp_apply (hC.2 cfg.Logger' (config.snapDirOf cfg.DataDir') γd img Rm _) $$ [Hsd] as %rerr Hsd
-    · iframe Hsd; iframe #
-      iintro !> %s %Φ'
-      iintro !> - HΦ'
-      wp_auto
-      wp_apply hLower as %r %hr
-      (try wp_auto)
-      wp_apply hSuf
-      (try wp_auto)
-      iapply HΦ'
-      ipureintro
-      intro hd
-      refine ⟨fun hs => ?_, ?_⟩
-      · have hl := bootSnap.snapDirNames_lower hs
-        have hrs := (hr s hl).2 (bootSnap.lowersTo_self s hl)
-        subst hrs
-        exact bootSnap.snapDirNames_not_snap hs (of_decide_eq_true hd)
-      · rintro rfl
-        have hl : strings.lowerWord go!".touch" := by decide
-        have hrs := (hr _ hl).2 (bootSnap.lowersTo_self _ hl)
-        subst hrs
-        exact absurd (of_decide_eq_true hd) (by decide)
-    (try wp_auto)
-    wp_join (iprop(True) : IProp GF) with [err] as -
-    · wp_apply hInfo
-      · iframe #
-      wp_join_done
-      try (ipureintro; trivial)
-    · wp_apply (hSnapDir cfg_ptr DFrac.discard cfg.DataDir' Hlen) as #HDDe
-      · iframe DataDirF
-      wp_apply hStr as %f0 -
-      wp_apply hErr as %f1 -
-      wp_apply wp_slice_literal
-      isplitr
-      · ipureintro; rfl
-      iintro %fsl -
-      wp_auto
-      wp_apply hError
-      · iframe #
-      wp_join_done
-      try (ipureintro; trivial)
-    -- `snap.New(cfg.Logger, cfg.SnapDir())`
-    wp_apply (hSnapDir cfg_ptr DFrac.discard cfg.DataDir' Hlen) as #HDDn
-    · iframe DataDirF
-    -- (F1 option 2) the prefix's end (`snapDirPre_open`), or the open handle kept
-    ihave Hsdo : iprop(|={⊤}=> snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm) $$ [Hsd]
-    · irevert Hsd
-      cases b <;> simp only [cond_true, cond_false]
-      · iintro Hsd; imodintro; iexact Hsd
-      · iintro ⟨Hsd, -⟩; iapply (snapDirPre_open _ _ _ _ ⊤ CoPset.subseteq_top); iexact Hsd
-    imod Hsdo with #Hsdo
-    wp_apply (hNew cfg.Logger' (config.snapDirOf cfg.DataDir') ⟨cfg.DataDir', rfl⟩) as %ss #Hss
-    · iframe #
-      iapply zapLoggerOk_orNil; iexact Hzlg
-    (try wp_auto)
-    iapply HΦ
-    iframe Hss Hsdo
-  | lent R jm qm hm sn q r Ld LdJ =>
+    (hSuf : _root_.Perennial.strings.HasSuffix.spec (GF := GF) (hG := hG))
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (R : Fs.Roots) (jm : Fs.Ino) (qm : Qp) (hm : Fs.NamesH)
+    (sn : Option (Fs.Ino × Fs.NamesH)) (q r : Qp) (Ld : Fs.NamesH → IProp GF)
+    (LdJ : Fs.Ino → Fs.NamesH → IProp GF) :
+    bootstrapSnapshot.specAt (GF := GF) (hG := hG) cfg (.lent R jm qm hm sn q r Ld LdJ) := by
+  intro Hlen0 Hfits
   have Hfits' : Fs.DirFits cfg.DataDir' := Hfits
   rcases hfs : backend.theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
   · simp only [backend.onFs_none hfs]
@@ -714,6 +731,33 @@ theorem bootstrapSnapshot.wp_proof
     · rw [ht] at hb; rw [htouch] at hb; simp at hb
     · rw [hrest b ht] at hb
       exact honly b hb
+
+theorem bootstrapSnapshot.wp_proof
+    (hSnapDir : config.ServerConfig.SnapDir.spec (GF := GF) (hG := hG))
+    (hTouch : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
+      fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
+    (hRemove : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
+      go_etcd_io.etcd.client.pkg.v3.fileutil.RemoveMatchFile.spec (GF := GF) (hG := hG))
+    (hNew : snap.New.spec (GF := GF) (hG := hG))
+    (hFatal : zap.Logger.Fatal.spec (GF := GF) (hG := hG))
+    (hError : zap.Logger.Error.spec (GF := GF) (hG := hG))
+    (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
+    (hStr : zap.String.spec (GF := GF) (hG := hG))
+    (hErr : zap.Error.spec (GF := GF) (hG := hG))
+    (hClean : bootstrapSnapDirClean.spec (GF := GF) (hG := hG))
+    (hCleanO : bootstrapSnapDirCleanOpen.spec (GF := GF) (hG := hG))
+    (hLower : strings.ToLower.spec (GF := GF) (hG := hG))
+    (hPre : _root_.Perennial.strings.HasPrefix.spec (GF := GF) (hG := hG))
+    (hSuf : _root_.Perennial.strings.HasSuffix.spec (GF := GF) (hG := hG)) :
+    bootstrapSnapshot.spec (GF := GF) (hG := hG) := by
+  intro cfg m
+  cases m with
+  | restart γd img Rm =>
+    exact bootSnap.restartArm hSnapDir hNew hFatal hError hInfo hStr hErr hClean hCleanO hLower hPre hSuf cfg γd img Rm
+  | lent R jm qm hm sn q r Ld LdJ =>
+    exact bootSnap.lentArm hSnapDir hTouch hRemove hNew hFatal hError hInfo hStr hErr hLower hPre hSuf cfg R jm qm hm
+      sn q r Ld LdJ
+
 end proof
 
 end EtcdGrove

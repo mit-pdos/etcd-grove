@@ -424,7 +424,7 @@ private theorem touchAbsent
       · rw [hkn]; iframe; iframe #; ipureintro; exact hP0
       rw [hkn]
       iintro %err ⟨#Hfe, Hpc, Hperm, %hT, HJ, ⟨HLJ, %hPT⟩, Ht, %hpost⟩
-      icases os.osPathS_unchild R _ name jp J ε a' hname $$ [Hpc Hpa] with ⟨%h'', Hp, Hne, %-⟩
+      icases Fs.osPathS_unchild R _ name jp J ε a' hname $$ [Hpc Hpa] with ⟨%h'', Hp, Hne, %-⟩
       · iframe
       icases osNames_agree jp (.only [name]) _ _ h'' h1 $$ Hne Hnb with %he
       subst he
@@ -826,7 +826,7 @@ theorem fileutil.CreateDirAll.wp_proof (hT : fileutil.TouchDirAll.spec (GF := GF
     iapply BigSepL.bigSepL_nil.2
     iempintro
   iintro %r %e ⟨Hpc, Hperm, HJ, -, Hres⟩
-  icases os.osPathS_unchild R _ name jp J ε a' hname $$ [Hpc Hpa] with ⟨%h'', Hp, Hne, %-⟩
+  icases Fs.osPathS_unchild R _ name jp J ε a' hname $$ [Hpc Hpa] with ⟨%h'', Hp, Hne, %-⟩
   · iframe
   icases osCallPerm_unchild R parent name _ jp 1 $$ Hp Hperm with ⟨Hp, Hperm⟩
   icases osNames_agree jp (.only [name]) _ _ h'' h' $$ Hne Hnb with %he
