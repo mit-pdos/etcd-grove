@@ -102,10 +102,13 @@ theorem storage.OpenSnapshotBackend.wp_proof
   · iPkgInit
   ihave #Hfmt : isPkgInit (PROP := IProp GF) pkg_id.fmt $$ []
   · iPkgInit
+  -- (smallax, 2026-12-10) `DBFilePath` takes `snap`'s initialization, which `storage`'s gives
+  ihave #Hsnap : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.snap $$ []
+  · iPkgInit
   wp_auto
   wp_apply wp_GetIndex $$ [$Hraftpb $Hsm] as Hsm
   rw [hmo]
-  wp_apply (wp_DBFilePath _ _ _ c1 js bn hn iN) $$ [$Hss $Hnm] as %p %err ⟨Hnm, Hp⟩
+  wp_apply (wp_DBFilePath _ _ _ c1 js bn hn iN) $$ [$Hsnap $Hss $Hnm] as %p %err ⟨Hnm, Hp⟩
   ihave Hf := Hback $$ Hnm
   icases Hp with (%Hp | ⟨%Herr, Hok⟩)
   · obtain ⟨rfl, rfl⟩ := Hp

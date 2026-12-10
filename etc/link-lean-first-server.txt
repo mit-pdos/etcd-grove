@@ -1306,7 +1306,9 @@ etcdserver_bootstrap+RestartContract: etcdserver_bootstrap+RestartBranchT etcdse
 # until then the trust boundary), the snapshotter's `DBFilePath`, `os.Rename` and the
 # configuration's `BackendPath`; raft's metadata getter and `fmt.Errorf` are linked elsewhere (`@`).
 fmt_Errorf: @
-snap_Snapshotter__DBFilePath:
+# (smallax, 2026-12-10, #92) `DBFilePath` proved over `snap/db.go`'s body: `fileutil.ReadDir` and `Exist` (the WAL
+# Link's, at the file extension's instances) and `filepath.Join`
+snap_Snapshotter__DBFilePath: =_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_ReadDir =_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_Exist filepath_Join
 # (claim #34, 2026-11-23) the snapshotter's constructor, proved (`snapshotterRO` defined, the
 # `fsyncDir` field: axiom review in notes/axiom-review/)
 snap_New: zap_NewNop

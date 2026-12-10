@@ -22,6 +22,7 @@ public import Spec.path.filepath.Join
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.snap.DBFilePathLemmas
 public import Proof.os.StatNE
 public import Proof.runtime.RootClaim
+public import GooseLang.Ext.Fs.NoErrSpecsOpenDir
 
 @[expose] public section
 
@@ -57,7 +58,7 @@ theorem snap.Snapshotter.DBFilePath.wp_proof
   letI := Sx; haveI := okx; haveI := hasx; haveI := nex
   simp only [backend.onFs_some hfs, backend.nameAtFQH]
   wp_start as ⟨#Hss, %R, %d, %dq, %qc, ⟨%hp, %hb, %hi, %hfit⟩, #Hinv, #Hsi, Hpath, Hperm, Hn⟩
-  unfold isSnapshotter at Hss
+  iunfold isSnapshotter at Hss
   icases Hss with ⟨#Hro, #Hdir, %hdd, %lg, #Hlg, #Hlgok⟩
   obtain ⟨dd, rfl⟩ := hdd
   -- the claim's directory and name are the snapshot directory and the index's name
@@ -77,7 +78,7 @@ theorem snap.Snapshotter.DBFilePath.wp_proof
   · iPkgInit
   ihave #Hfmt : isPkgInit (PROP := IProp GF) pkg_id.fmt $$ []
   · iPkgInit
-  wp_auto
+  (try wp_auto)
   -- `fileutil.ReadDir(s.dir)`: it succeeds
   ihave Hsl0 : slice.nil ↦*{DFrac.own 1} ([] : List GoFunc) $$ []
   · iapply ownSlice_nil
@@ -92,45 +93,46 @@ theorem snap.Snapshotter.DBFilePath.wp_proof
     obtain ⟨Sio, hino, hpath, h1, h2⟩ := nex.ok
     exact ⟨⟨Sio, hino, h1, h2, fun p _ => hpath p⟩, hdfit, ⟨Sio, hino, h1, h2, fun _ h => h.elim⟩⟩
   subst herr
-  wp_auto
+  (try wp_auto)
   -- `s.dbFilePath(id)`
   wp_method_call
   wp_call
-  wp_auto
+  (try wp_auto)
   wp_apply wp_slice_literal (V := GoAny) [interface.mkOk go.uint64 #id]
   isplitr
   · ipureintro; rfl
   iintro %asl ⟨Hasl, -⟩
-  wp_apply snap.wp_Sprintf_snapDBName id asl (DFrac.own 1) $$ [$Hasl] as %nm ⟨-, %hnm⟩
+  wp_apply snap.wp_Sprintf_snapDBName id _ (DFrac.own 1) $$ [$Hasl] as %nm ⟨-, %hnm⟩
   subst hnm
-  wp_auto
+  (try wp_auto)
   wp_apply wp_slice_literal (V := GoString) [config.snapDirOf dd, snapDBName id]
   isplitr
   · ipureintro; rfl
   iintro %jsl ⟨Hjsl, -⟩
-  wp_auto
+  (try wp_auto)
   have hlen : ([config.snapDirOf dd, snapDBName id].map List.length).sum + 2 ≤
       _root_.Perennial.strings.joinMax := by
     have := hfit.1
     simp only [snapDBPath, Fs.child, List.length_append, List.length_cons] at this
     unfold _root_.Perennial.strings.joinMax
     simp; omega
-  wp_apply wp_Join jsl [config.snapDirOf dd, snapDBName id] (DFrac.own 1) (by simpa using hlen)
+  wp_apply wp_Join _ [config.snapDirOf dd, snapDBName id] (DFrac.own 1) (by simpa using hlen)
     $$ [$Hjsl] as %fn ⟨%hfn, -⟩
   rw [joinModel_snapDBPath] at hfn
   subst hfn
-  wp_auto
+  (try wp_auto)
   -- `fileutil.Exist(fn)`: true
   have hne : FsNoErrAt (child (config.snapDirOf dd) (snapDBName id)) := fsNoErrAt_of_all hfit
   have hStat :
       {{ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R (config.snapDirOf dd) dq j ∗
           osNames j (.only [snapDBName id]) (DFrac.own q) h ∗
           osCallPerm (callKey R (config.snapDirOf dd)) qc }}
-        (App (Val (@! os.Stat)) (Val #(child (config.snapDirOf dd) (snapDBName id))))
+        (App (Val (@! os.Stat)) (Val #(snapDBPath (config.snapDirOf dd) id)))
       {{ (fi : GoInterface) (err : GoInterface), RET (PairV #fi #err);
           osPathS R (config.snapDirOf dd) dq j ∗ osNames j (.only [snapDBName id]) (DFrac.own q) h ∗
           osCallPerm (callKey R (config.snapDirOf dd)) qc ∗ ⌜err = interface.nil⌝ }} := by
     iintro %Ψ Hpre HΨ
+    rw [show snapDBPath (config.snapDirOf dd) id = child (config.snapDirOf dd) (snapDBName id) from rfl]
     wp_apply os.Stat.wp_fileAnySW (config.snapDirOf dd) (snapDBName id) R j i (.only [snapDBName id])
       dq (DFrac.own q) h qc hb (by simp [NameSet.Mem]) hi $$ Hpre as %fi %err ⟨Hp, Hn, Hperm, Hor⟩
     iapply HΨ
@@ -138,11 +140,11 @@ theorem snap.Snapshotter.DBFilePath.wp_proof
     icases Hor with (⟨%fs, %sz, %he, -⟩ | %he)
     · ipureintro; exact he.1
     · ipureintro; exact (he.2 hne).elim
-  wp_apply (hEx (child (config.snapDirOf dd) (snapDBName id)) _ _ hStat) $$ [Hpath Hperm Hn]
+  wp_apply (hEx (snapDBPath (config.snapDirOf dd) id) _ _ hStat) $$ [Hpath Hperm Hn]
     as %x ⟨%err, %hx, Hpath, Hn, Hperm, %herr⟩
   · iframe Hpath Hperm Hn; iframe #
   rw [hx, decide_eq_true herr]
-  wp_auto
+  (try wp_auto)
   iapply HΦ
   isplitl
   · iexists R, config.snapDirOf dd, dq, qc

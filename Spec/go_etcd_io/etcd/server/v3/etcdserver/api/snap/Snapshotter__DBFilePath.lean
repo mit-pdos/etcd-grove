@@ -8,6 +8,7 @@ counterpart); the vocabulary is `Proof/.../snap/Defs.lean`.
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Defs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Base
 public import Spec.fmt.ErrorOk
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.api.snap
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvSnapshot

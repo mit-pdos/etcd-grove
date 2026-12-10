@@ -1509,14 +1509,6 @@ theorem raftpb.SnapshotMetadata.wp_GetIndexCC :
     raftpb.SnapshotMetadata.GetIndex.specCC (GF := GF) (hG := hG) :=
   raftpb.SnapshotMetadata.GetIndex.wp_proofCC
 
-theorem snap.Snapshotter.wp_DBFilePath :
-    snap.Snapshotter.DBFilePath.spec (GF := GF) (hG := hG) :=
-  snap.Snapshotter.DBFilePath.wp_proof
-
-theorem os.wp_Rename :
-    os.Rename.spec (GF := GF) (hG := hG) :=
-  os.Rename.wp_proof
-
 theorem filepathlite.lazybuf.wp_index :
     filepathlite.lazybuf.index.spec (GF := GF) (hG := hG) :=
   filepathlite.lazybuf.index.wp_proof
@@ -1560,6 +1552,10 @@ theorem filepath.wp_join :
 theorem filepath.wp_Join :
     filepath.Join.spec (GF := GF) (hG := hG) :=
   filepath.Join.wp_proof filepath.wp_join
+
+theorem os.wp_Rename :
+    os.Rename.spec (GF := GF) (hG := hG) :=
+  os.Rename.wp_proof
 
 theorem datadir.wp_ToMemberDir :
     datadir.ToMemberDir.spec (GF := GF) (hG := hG) :=
@@ -3247,6 +3243,10 @@ theorem schema.wp_MustUnsafeSaveConfStateToBackend [HasExt reflectExt] :
 theorem storage.BackendHooks.wp_OnPreCommitUnsafe [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     storage.BackendHooks.OnPreCommitUnsafe.spec (GF := GF) (hG := hG) :=
   storage.BackendHooks.OnPreCommitUnsafe.wp_proof schema.wp_MustUnsafeSaveConfStateToBackend backend.batchTxBuffered.wp_UnsafePut schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
+
+theorem snap.Snapshotter.wp_DBFilePath [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    snap.Snapshotter.DBFilePath.spec (GF := GF) (hG := hG) :=
+  snap.Snapshotter.DBFilePath.wp_proof _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_ReadDir _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_Exist filepath.wp_Join
 
 theorem storage.wp_newBackend [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     storage.newBackend.spec (GF := GF) (hG := hG) :=
