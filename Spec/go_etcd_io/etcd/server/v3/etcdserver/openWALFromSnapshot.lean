@@ -57,7 +57,10 @@ bridges it needs (the shared handle's fresh room; the read as `walRead Hs`).
 does not return: `ReadAll` fails at the hard stop or the `Type`-0 record (`WAL.ReadAll.spec` at `hard`); then
 `errors.Is(err, io.ErrUnexpectedEOF)` is false and the code `Fatal`s, or it is true, `Repair` runs and the next
 `ReadAll` fails again, and the code `Fatal`s as already repaired (bootstrap.go:840-860;
-`TestTornFirstSaveMidSector`, WT-1). At `hard = false` this is the text before (`walFilesSnapTH false ⊣⊢
+`TestTornFirstSaveMidSector`, WT-1). (F12 (D1e), coordinator-E #84 7592991592) The witness at `hard` may instead be
+`walTornI` (a crash-recorded `Type`-0 record): `ReadAll` fails there ("unexpected block type", S/wal.go:756;
+`WAL.ReadAll.spec`'s R1, `Pt := False`), `errors.Is(err, io.ErrUnexpectedEOF)` is false and the code `Fatal`s; were it
+true, `Repair` keeps the incarnation and the next `ReadAll` fails the same way. At `hard = false` this is the text before (`walFilesSnapTH false ⊣⊢
 walFilesSnapT`). -/
 abbrev openWALFromSnapshot.spec : Prop :=
   ∀ (hard : Bool) [inj : go.BasicIntoValInj] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (sp : Loc) (dq : DFrac)
