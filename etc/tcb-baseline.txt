@@ -1,7 +1,7 @@
 # This repository's part of the proofs' trust base (etc/tcb-report.py --check --update).
 axiom Client.Close.wp_proof 18181775933652848737
 axiom DescribeConfChange.wp_proof 2594649078510371886
-axiom EtcdServer.leaseTimeToLive.wp_proof 15527502887591717211
+axiom EtcdServer.leaseTimeToLive.wp_proof 1744165067860738947
 axiom EtcdServer.monitorClusterVersions.wp_proof 1761873226372993813
 axiom EtcdServer.monitorStorageVersion.wp_proof 15210982010905472305
 axiom EtcdServer.rangeStream.wp_proof 17524490188899057807
@@ -100,7 +100,7 @@ axiom dataDirsApart 3467063195919918155
 axiom encoding.json.Marshal.wp_proof 8220924598357446967
 axiom etcd_dist.NewPeerHandler_dist.wp_proof 17493166691269654097
 axiom etcd_dist.RequestProgress_dist.wp_proof 7248188733162022482
-axiom etcd_dist.Serve_dist.wp_proof 9350486485587052686
+axiom etcd_dist.Serve_dist.wp_proof 17584100384419039045
 axiom etcd_dist.Watch_dist.wp_proof 10884614735867877404
 axiom etcd_dist.authd.Auth_AuthEnable_dist.wp_proof 15764044746915755002
 axiom etcd_dist.authd.Auth_RoleAdd_dist.wp_proof 15042809326266431219
