@@ -90,9 +90,9 @@ theorem os.Rename.wp_proof [os.Assumptions] :
     subst hR
     icases Fs.osPathS_sameRoot R d bs bt _ j $$ Hp with ⟨Hp, %hsr⟩
     -- ((a′), #92 H7-lend 2026-12-09) the two claims' directories are one: their paths name the common parent `d`
-    imod (Fs.osPathS_persist (L := hG.goose_localGS) R d dq j) $$ Hp with #Hpd
-    imod (Fs.osPathS_persist (L := hG.goose_localGS) R d dq' J) $$ Hp' with #Hpd'
-    ihave %hjJ := Fs.osPathS_agree (L := hG.goose_localGS) R d DFrac.discard DFrac.discard j J $$ Hpd Hpd'
+    imod (Fs.osPathS_persist R d dq j) $$ Hp with #Hpd
+    imod (Fs.osPathS_persist R d dq' J) $$ Hp' with #Hpd'
+    ihave %hjJ := Fs.osPathS_agree R d DFrac.discard DFrac.discard j J $$ Hpd Hpd'
     subst J
     -- code's fractions split in halves: one half lent to the caller's update, which adds its shares
     have hh1 : c1.half + c1.half = c1 := Qp.half_add_half c1

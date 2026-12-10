@@ -138,9 +138,9 @@ theorem storage.OpenSnapshotBackend.wp_proof
       rw [hp1.1, Fs.parentOf_child' _ _ hp1.2.1, hp2.1, Fs.parentOf_child' _ _ hp2.2.1] at hq
       exact Option.some.inj hq
     subst hd12
-    imod (Fs.osPathS_persist (L := hG.goose_localGS) R1 d1 dq1 js) $$ Hp1 with #Hpd1
-    imod (Fs.osPathS_persist (L := hG.goose_localGS) R1 d1 dq2 J) $$ Hp2 with #Hpd2
-    ihave %hjs := Fs.osPathS_agree (L := hG.goose_localGS) R1 d1 DFrac.discard DFrac.discard js J $$ Hpd1 Hpd2
+    imod (Fs.osPathS_persist R1 d1 dq1 js) $$ Hp1 with #Hpd1
+    imod (Fs.osPathS_persist R1 d1 dq2 J) $$ Hp2 with #Hpd2
+    ihave %hjs := Fs.osPathS_agree R1 d1 DFrac.discard DFrac.discard js J $$ Hpd1 Hpd2
     ihave Hst := Hst $$ %hjs
     ihave Hf : backend.fileAtQ (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') c1 F $$ [Hcp1 Hn1 HF1]
     · simp only [backend.fileAtQ, onFs_some hfs]
