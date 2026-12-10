@@ -205,11 +205,12 @@ theorem commitReqD_freeze
       iexists st.S
       iframe Hk Hmq Hr
       ipureintro; exact Hm
-    iunfold freezeYC
-    iexists rY
-    iframe HcY
-    iunfold freezeY
-    iframe Hst Hmt4 Hrq Hfzt Hcur
+    isplitl [Hst Hmt4 Hrq Hfzt Hcur]
+    · iunfold freezeYC
+      iexists rY
+      iframe HcY
+      iunfold freezeY
+      iframe Hst Hmt4 Hrq Hfzt Hcur
     ipureintro
     refine ⟨mm.2, ?_⟩
     rw [← hmm]

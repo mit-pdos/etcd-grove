@@ -292,7 +292,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
   -- backend's physical names `π0` at the image's meta keys `m0`, announced at the open (`snap_create`),
   -- made current by `ci.SetBackend` (a boot swap)
   imod (ghostVar_alloc (GF := GF) (W64 0)) with ⟨%γmt0, Hmt0⟩
-  imod (ghostVar_alloc (GF := GF) m0.1) with ⟨%γmtB, HmtB⟩
+  imod (ghostVar_alloc (GF := GF) (m0.1, metaRaftTermOf D)) with ⟨%γmtB, HmtB⟩
   icases ghostVar_halves γmtB _ $$ HmtB with ⟨HmtBa, HmtBb⟩
   imod (dghostVar_alloc (GF := GF) false) with ⟨%γwr0, Hwr0⟩
   imod (token_alloc (GF := GF)) with ⟨%γpd0, Hpd0⟩
@@ -353,7 +353,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
     simp only [ciEff, ↓reduceIte, hγm0]; word
   wp_apply (wp_ci_swapBoot hSB γ0 cil ⟨W64 0, W64 0, W64 0, false⟩ ⟨W64 0, m0.1, W64 0, false⟩ π' jf γcf
       GoInterface.nil (interface.mkOk (go.GoType.PointerType
-        go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b) (W64 0) (W64 0, W64 0).1 rfl rfl hok hle (Lk := Lk))
+        go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b) (W64 0) ((W64 0, W64 0).1, none) rfl rfl hok hle (Lk := Lk))
     $$ [Hst Hown Hrt0 HmtBb Hwr0 Htcf Hbtok HmtP] as ⟨Hst, #Hreg', Hfs, Hbtok, Hown, Hrt0⟩
   · iframe HisCI0 Hinv Hst Hown Hrt0 Hwr0 Htcf Hidxf Hbtok HmtP
     iexact HmtBb
@@ -441,7 +441,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
   -- `if haveWAL`: taken
   -- the recovery's physical names for the snapshot's backend, at its meta keys `ms`, and its store's
   -- registration
-  imod (ghostVar_alloc (GF := GF) ms.1) with ⟨%γmtN, HmtN⟩
+  imod (ghostVar_alloc (GF := GF) (ms.1, metaRaftTermOf Ds)) with ⟨%γmtN, HmtN⟩
   icases ghostVar_halves γmtN _ $$ HmtN with ⟨HmtNa, HmtNb⟩
   imod (dghostVar_alloc (GF := GF) false) with ⟨%γwrN, HwrN⟩
   imod (token_alloc (GF := GF)) with ⟨%γpdN, HpdN⟩
@@ -535,8 +535,12 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
     iframe HRS Hoh HoR Hpath HKp HmtNa HmtNb HwrN HpdN HlateW2 HslN HIrN HRk
     isplitr
     · iintro !> Hbl
+      -- (cindex2 (a2)) the lock's quarter and its meta-keys resource's make the half
       iunfold batchLockInv at Hbl
-      icases Hbl with ⟨%mm, Hm, -⟩
+      icases Hbl with ⟨%mm, ⟨%r0, Hm⟩, HTM, -⟩
+      iunfold metaTMR at HTM
+      icases HTM with ⟨⟨%S, -, -, Hmq, -⟩, -⟩
+      icases mt_quarters_join _ mm.1 r0 (metaRaftTermOf S) $$ Hm Hmq with ⟨-, Hm⟩
       iexists _; iexact Hm
     isplitr
     · iexact Hsup
@@ -631,7 +635,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
     ihave Hpath := openOutM_toQs hQx1 hQx2 $$ Hstop Hpath
     ihave Hpath := Hpath $$ Hnc
     imod Hpath with ⟨Hnc, Hpath⟩
-    imod (ghostVar_alloc (GF := GF) p.1) with ⟨%γmtJ, HmtJ⟩
+    imod (ghostVar_alloc (GF := GF) (p.1, metaRaftTermOf Dj)) with ⟨%γmtJ, HmtJ⟩
     icases ghostVar_halves γmtJ _ $$ HmtJ with ⟨HmtJa, HmtJb⟩
     imod (dghostVar_alloc (GF := GF) false) with ⟨%γwrJ, HwrJ⟩
     imod (token_alloc (GF := GF)) with ⟨%γpdJ, HpdJ⟩
@@ -1569,7 +1573,7 @@ theorem bootstrapBackend.wp_proof
     -- the apply protocol's names: a placeholder current backend (never opened), and the boot
     -- backend's physical names `π0`, announced at the open (`snap_create`), made current by
     -- `ci.SetBackend` (`wp_ci_swap`)
-    imod (ghostVar_alloc (GF := GF) (W64 0)) with ⟨%γmt0, Hmt0⟩
+    imod (ghostVar_alloc (GF := GF) (W64 0, (none : Option (w64 × w64)))) with ⟨%γmt0, Hmt0⟩
     icases ghostVar_halves γmt0 _ $$ Hmt0 with ⟨Hmt0a, Hmt0b⟩
     imod (dghostVar_alloc (GF := GF) false) with ⟨%γwr0, Hwr0⟩
     imod (token_alloc (GF := GF)) with ⟨%γpd0, Hpd0⟩
@@ -1630,7 +1634,7 @@ theorem bootstrapBackend.wp_proof
     -- makes it dead
     wp_apply (wp_ci_swapBoot hSB γ0 cil ⟨W64 0, W64 0, W64 0, false⟩ ⟨W64 0, W64 0, W64 0, false⟩ π' jf γcf
         GoInterface.nil (interface.mkOk (go.GoType.PointerType
-          go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b) (W64 0) (W64 0, W64 0).1 rfl rfl
+          go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b) (W64 0) ((W64 0, W64 0).1, none) rfl rfl
         ⟨by simp [ciEff, π', π0], by simp [ciEff, π', π0]⟩ (by simp [ciEff, hγm0, π', π0]) (Lk := Lk))
       $$ [Hst Hown Hrt0 Hmt0b Hwr0 Htcf Hbtok HmtP] as ⟨Hst, #Hreg', Hfs, Hbtok, Hown, Hrt0⟩
     · iframe HisCI0 Hinv Hst Hown Hrt0 Hwr0 Htcf Hidxf Hbtok HmtP
