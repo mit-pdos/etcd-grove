@@ -27,7 +27,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedCluster__Fin
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapRaft
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedBackend__Close
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapWalDirWriteable
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootClusterImageR
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootClusterImage
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RestPeers
 public import Spec.go_etcd_io.etcd.server.v3.config.ServerConfig__MemberDir
 public import Spec.go_etcd_io.etcd.server.v3.config.ServerConfig__WALDir
@@ -163,7 +163,6 @@ structure bootRestartG.callees : Prop where
     go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.spec (GF := GF) (hG := hG)
   hClus : bootstrapCluster.spec (GF := GF) (hG := hG)
   hStor : bootstrapStorage.spec (GF := GF) (hG := hG)
-  hImg : bootClusterImageR.spec (GF := GF) (hG := hG)
   hFin : bootstrappedCluster.Finalize.spec (GF := GF) (hG := hG)
   hBCS : buildConfStateFromV3store.spec (GF := GF) (hG := hG)
   hGI : raftpb.SnapshotMetadata.GetIndex.specCC (GF := GF) (hG := hG)
@@ -701,7 +700,9 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
       (∀ f, ((restModel (W64 0) γ.boot L).mem.lookup f).map apply.MemberM.peerURLs =
         ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
       membership.allVoters (restModel (W64 0) γ.boot L).mem ∧
-      clusterVerLogOk L ∧ (uint.nat i = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
+      (clusterVerLogOk L ∧
+        -- (F12, 2026-12-10, #84 7579604207) the rest model's buckets at the log an image of its members
+        membership.clusterImageOk (restModel (W64 0) γ.boot L).bk (restModel (W64 0) γ.boot L).mem) ∧ (uint.nat i = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
       threadBound GF ≤ backend.rdPoolN ∧ a.dir = srvWalDirOf cfg.DataDir')
     (Hsot : nt = false → storage.snapOpensOk) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ⊢
@@ -1118,9 +1119,13 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
   wp_apply hStorT as %sl Hs
   · iframe #
   -- (20) `cluster.Finalize(cfg, s)`, its restart arm, at the open's tag
-  icases hC.hImg bc.cl' cfg id cid γk γ.boot i L D d.P ps Hk0 HI (by rw [← Hbeq]; exact Hbi') Hst Hlog Hidps Hcv HbeM
-    HbeR HbeC $$ Hcb
-    with ⟨Hcb, %Himgok⟩
+  -- (F12, 2026-12-10, #84 7579604207) the image's tracked membership buckets are the rest model's, which are an image
+  -- of its members (the contract's premise, beside the cluster version's)
+  have Himgok : membership.clusterImageOk (schema.withMemBkts (backend.rbData d.P D))
+      (restModel (W64 0) γ.boot L).mem := by
+    have h := image_clusterImageOk d.P HI (schema.kb_RB d _ (by decide)) (schema.kb_RB d _ (by decide))
+      (schema.kb_RB d _ (by decide)) (by rw [Hk0]; exact Hcv.2)
+    rw [Hk0] at h; exact h
   iunfold bootBackendNewM at Hnew
   have hFinT := hC.hFin cfg U c sl bc (bootstrappedStorage.mk bkl bwl) bk
       (bootstrappedWAL.mk cfg.Logger' true w hp esl bk.snapshot' mp) d (fun _ => mvcc.api.mvccW d.gx)
@@ -1317,7 +1322,9 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
       (∀ f, ((restModel (W64 0) γ.boot Ls).mem.lookup f).map apply.MemberM.peerURLs =
         ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
       membership.allVoters (restModel (W64 0) γ.boot Ls).mem ∧
-      clusterVerLogOk Ls ∧ (uint.nat j = 0 ∨ σ.hs.Term' ≠ W64 0) ∧ D ≠ ∅ ∧
+      (clusterVerLogOk Ls ∧
+        -- (F12, 2026-12-10, #84 7579604207) the rest model's buckets at the log an image of its members
+        membership.clusterImageOk (restModel (W64 0) γ.boot Ls).bk (restModel (W64 0) γ.boot Ls).mem) ∧ (uint.nat j = 0 ∨ σ.hs.Term' ≠ W64 0) ∧ D ≠ ∅ ∧
       threadBound GF ≤ backend.rdPoolN ∧ a.dir = srvWalDirOf cfg.DataDir') :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ⊢
     (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) -∗
@@ -1742,9 +1749,13 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
   wp_apply hStorT as %sl Hs
   · iframe #
   -- (20) `cluster.Finalize(cfg, s)`, its restart arm, at the open's tag
-  icases hC.hImg bc.cl' cfg id cid γk γ.boot σ.base.index' Ls Ds d.P ps Hk0 HI (by rw [← Hbeq]; exact Hbb) Hst Hlog Hidps Hcv HbeM
-    HbeR HbeC $$ Hcb
-    with ⟨Hcb, %Himgok⟩
+  -- (F12, 2026-12-10, #84 7579604207) the image's tracked membership buckets are the rest model's, which are an image
+  -- of its members (the contract's premise, beside the cluster version's)
+  have Himgok : membership.clusterImageOk (schema.withMemBkts (backend.rbData d.P Ds))
+      (restModel (W64 0) γ.boot Ls).mem := by
+    have h := image_clusterImageOk d.P HI (schema.kb_RB d _ (by decide)) (schema.kb_RB d _ (by decide))
+      (schema.kb_RB d _ (by decide)) (by rw [Hk0]; exact Hcv.2)
+    rw [Hk0] at h; exact h
   iunfold bootBackendNewM at Hnew
   have hFinT := hC.hFin cfg U c sl bc (bootstrappedStorage.mk bkl bwl) bk
       (bootstrappedWAL.mk cfg.Logger' true w hp esl bk.snapshot' mp) d (fun _ => mvcc.api.mvccW d.gx)
