@@ -29533,3 +29533,25 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   comes after the take); the crash carries hold `dataFloorA` only, so each generation's `γtk` is fresh. First start:
   its born arms need the body's half at `(none, 0)` from the (unproved) birth `moved → run` (an M5 item).
 - **Decision:** the H7 lead, (β′) approved 2026-12-09 at its level (coordinator informed); (α) and (β) refused.
+
+### 2026-12-09 #92 H7-birth: the first generation's take token in the pre-birth arms; the data birth `moved → run true` (`DataBirth.lean`)
+- **Spec:** `dataBodyAt`'s pre-birth arms `.first`, `.opened`, `.moved` (DataRep, H7-dataB's file; edit sequenced with
+  dataB); new defs module `robust/DataBirth.lean` (`dataTakeFirst_alloc`, `dataBody_moved_run`, `dataStore_viewStepU`,
+  `dataStore_birth`); DataCrash's `dataBody_crash_first/_opened/_moved` (pattern only). No law text changes.
+- **Defect:** the (β′) entry above left the first generation's `γtk` unallocated: the born arms' `dataFloorT` needs the
+  body's half at `(none, x0)`, `x ≤ x0`, and no pre-birth arm held any half, so no birth `moved → run` could be proved
+  (none was). The first generation's `DataG` comes from the first boot (`I_comp_boot_fresh`, `sorry`), not from
+  `dataBoot_born`.
+- **Change:** each pre-birth arm's floor conjunct `dataFloorA c x` becomes `(dataFloorA c x ∗ dataTakeFree g 0 ∗
+  dataTakeFree g 0)` (the token whole at `(none, 0)`; inside the floor conjunct so the arms keep their conjunct count).
+  A pre-birth crash drops it (the carry is per `DataN`; the next generation allocates its own). The birth
+  `dataBody_moved_run` puts one half in `dataFloorT c g 0` (`dataFloorA_T`, `x = x0 = 0`) and returns code's half,
+  unused (a first start takes no revival snapshot). Obligation on the `.first` allocator (`I_comp_boot_fresh`'s
+  `sorry`): allocate `γtk` at `(none, 0)` whole (`dataTakeFirst_alloc`) into the `.first` body; SCAFFOLD M5/first-start
+  row. **Birth point**: the member's birth at the first synced non-blank `Save` (raftNode.start's first
+  `r.storage.Save`, WAL `sync`, where `walFresh_birth` fires), i.e. F12's proposal to E (#92 7562627096): the data
+  birth fires inside that step, with the member's `dataFresh` half at `phaseOk (.pending md) b` (`b = .stage D`,
+  `dbLive D`); the two stay tied: if F12's birth point moves, this step moves with it. The crash route (pending → born
+  by the crash) stays `dataBirthCrash`.
+- **Decision:** coordinator, approved as sketched 2026-12-09 (conditions: order with dataB on DataRep; this tie to F12;
+  ledger first).
