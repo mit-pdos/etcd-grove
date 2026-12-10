@@ -32,7 +32,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **`s.leasePromote(index)`**, at the server's lease-primary fields and its lessor (`lessorOk`, whose
 `Promote` borrows the caller's thread token): it returns the token. (Lease stage B, #90 ruling 1, ledger 2026-12-08)
-With the apply thread's half of the lessor's epoch at `ε` (`lessorEpoch`), which the promotion moves to `ε + 1`.
+With the apply thread's half of the lessor's epoch at `ε` (`lessorEpoch`), below the claim `index`, which the promotion
+moves to the claim number `uint.nat index` (the post; epochs are numbered by claim, `notes/decisions.md`).
 (#90 r46, the coordinator's option (i), ledger 2026-12-09 r46) To a ghost `n > ε` at least the claim `index`
 (`Promote(n)`), with the lessor's reader pool: the stored claim is then tied to the lessor's epoch (`claimMineTie`).
 (#90 r47, ledger 2026-12-09 r47) The ghost is the claim itself, `n = uint.nat index` (the caller keeps its epoch at most

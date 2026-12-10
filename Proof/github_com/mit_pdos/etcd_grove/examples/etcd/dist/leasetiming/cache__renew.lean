@@ -62,7 +62,7 @@ theorem cache.renew.wp_proof
     (wp_After : EtcdGrove.time.Time.After.spec (GF := GF) (hG := hG))
     (wp_KeepAliveOnce : keepAliveOnce.law (GF := GF) (hG := hG)) :
     cache.renew.spec (GF := GF) (hG := hG) := by
-  intro π γ c Γ x hvok htie hS3
+  intro π γ c Γ x hvok hS3
   obtain ⟨hauth, hlm, hinj, hAs⟩ := hvok
   wp_start as ⟨Hlt, Hc⟩
   iunfold cacheRes at Hc

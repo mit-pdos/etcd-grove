@@ -13,8 +13,10 @@ How the proof goes (`notes/lease-timing-scw-proof.md`, Phase 5, "Session 8"):
   state, so the server's expiry evidence puts real time at the cache's promise `X`; the `time.Now()` after it then
   reads past the deadline (`deadlineOk` and S3's drift), so `Before` is false and the panic is not taken.
 
-Premises: the client laws' view (`ltViewOk`), the clock tie `clockTie Γ.kv` and S3 (`ClockStepSat ReadingCond`)
-(ledger 2026-12-09, "the cache's specs take the clock tie and S3"; coordinator-E #84 7551496298).
+Premises: the client laws' view (`ltViewOk`) and S3 (`ClockStepSat ReadingCond`) (ledger 2026-12-09, "the cache's
+specs take the clock tie and S3"); the precondition holds the clock tie's mirror `clockTieInv Γ.kv` (persistent; ledger
+2026-12-10, "the clock tie is a mirror invariant", coordinator-E #84 7577991271), which puts the server's expiry
+evidence (at the KV names' clock) below the extension's real time at the `time.Now()` read.
 -/
 module
 
@@ -47,11 +49,10 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 abbrev cache.put.spec : Prop :=
   ∀ [π : NetProtoGS] (γ : LtNames) (c : Loc) (Γ : DistView) (i : Input) (Φ : Output → IProp GF),
   ltViewOk Γ →
-  clockTie (hG := hG) Γ.kv →
   ClockStepSat ReadingCond →
   i.Kind' = W64 1 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming ∗
-      levelTok 0 ∗ cacheRes γ Γ c ∗ ltUpd γ ltEop i Φ }}
+      levelTok 0 ∗ cacheRes γ Γ c ∗ ltUpd γ ltEop i Φ ∗ clockTieInv Γ.kv }}
     (App (Val (c @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.cache.ty
       @!! go!"put")) (Val #i))
   {{ (o : Output), RET #o; levelTok 0 ∗ cacheRes γ Γ c ∗ (Φ o ∨ ⌜o = unkOutput⌝) }}

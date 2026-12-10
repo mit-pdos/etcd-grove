@@ -9,8 +9,8 @@ time's authority. `cachedRead_readAU` is that update for an owned entry (R2's el
 promise `validUntilK Γ.kv L X`, the anchor `a` with `deadlineOk a d X`): at a reading `mono` before the deadline
 (`mono < d.ext + a.s`, what `Before` true says once `t.ext = mono − a.s`), S3's drift bound from the anchor
 (`Clock.readingDrift`, the reading's `bootReading`) puts the read's real time below `X` (`deadlineOk_reach`), so
-`ltNode_cachedRead` fires the Get's slot update at the cached value (under the clock tie, the extension's authority
-is the KV names', `ownRealTime_K`). The element is kept either way.
+`ltNode_cachedRead` fires the Get's slot update at the cached value (under the clock tie's mirror, `clockTieInv`). The
+element is kept either way.
 
 Defs tier.
 -/
@@ -49,13 +49,13 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 /-- **The cached read's clock update** (see the file header). -/
 theorem cachedRead_readAU (γ : LtNames) (γn : LtNodeNames) (Γ : DistView) (i : Input) (hk0 : i.Kind' = W64 0)
     (hin : ltInOk i) (L : w64) (v : GoString) (X : Rat) (a : ClockAnchor) (d : time.Time)
-    (htie : clockTie (hG := hG) Γ.kv) (hS3 : ClockStepSat ReadingCond) (hd : deadlineOk a d X)
+    (hS3 : ClockStepSat ReadingCond) (hd : deadlineOk a d X)
     (Ψ : Output → IProp GF) :
-    inv ltNodeN (ltNodeBody (GF := GF) γ γn Γ) ⊢ □ ltLin γ ltEop i Ψ -∗
+    inv ltNodeN (ltNodeBody (GF := GF) γ γn Γ) ⊢ clockTieInv Γ.kv -∗ □ ltLin γ ltEop i Ψ -∗
       L ↪[γn.o] (some (i.Key', v) : Option (GoString × GoString)) -∗ validUntilK Γ.kv L X -∗ cacheAnchor a -∗
       Clock.readAU a.mono (fun _ mono => iprop(L ↪[γn.o] (some (i.Key', v) : Option (GoString × GoString)) ∗
         (⌜sint.Z mono < sint.Z d.ext' + sint.Z a.s⌝ -∗ Ψ (cachedOut v)))) := by
-  iintro #Hinv #HL Hel #Hv #Hanc
+  iintro #Hinv #Htie #HL Hel #Hv #Hanc
   unfold Clock.readAU
   iintro %sec %nsec %mono %τ' %prev %hist %Hr %Hp %HR %Hh %Hc #Hmh Ho
   ihave #Hbr := Clock.bootReading_intro hist sec nsec mono τ' Hc $$ Hmh
@@ -68,9 +68,7 @@ theorem cachedRead_readAU (γ : LtNames) (γn : LtNodeNames) (Γ : DistView) (i 
   by_cases hc : sint.Z mono < sint.Z d.ext' + sint.Z a.s
   · have hdr : driftOk (a.mono, a.τ) (mono, τ') := driftOk_of_pair hτ (Hpair hS3)
     have hX := deadlineOk_reach hd hdr hc
-    ihave Ht := (ownRealTime_K Γ.kv htie τ').1 $$ Ho
-    imod ltNode_cachedRead γ γn Γ i hk0 hin L v X τ' hX Ψ $$ Hinv HL Hel Hv Ht with ⟨Ht, Hel, HΨ⟩
-    ihave Ho := (ownRealTime_K Γ.kv htie τ').2 $$ Ht
+    imod ltNode_cachedRead γ γn Γ i hk0 hin L v X τ' hX Ψ $$ Hinv Htie HL Hel Hv Ho with ⟨Ho, Hel, HΨ⟩
     imodintro
     dsimp only
     iframe Ho Hel

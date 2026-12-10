@@ -105,8 +105,8 @@ theorem Node.wp_proofSvc (upd : LtUpd GF) (N : DistView → IProp GF)
   ipersist cli
   wp_if_destruct
   · -- a cache machine
-    ihave ⟨HN, %htie⟩ := persistent_entails_left (hNtie Γ) $$ HN
-    imod (hCache Γ addr _ _ cl hvok htie hS3) $$ [HN] with ⟨%tok, #Hop, Hnew⟩
+    ihave ⟨HN, #Htie⟩ := persistent_entails_left (hNtie Γ) $$ HN
+    imod (hCache Γ addr _ _ cl hvok hS3) $$ [HN] with ⟨%tok, #Hop, Hnew⟩
     · iframe #; iexact HN
     (try wp_auto)
     wp_apply (wp_Codec (upd Γ)) as %cd #Hcd

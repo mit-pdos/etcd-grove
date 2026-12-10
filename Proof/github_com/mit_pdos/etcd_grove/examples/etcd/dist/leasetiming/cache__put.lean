@@ -10,7 +10,7 @@ unknown. Applied, the entry's value is the new one and its element follows. Refu
 `ownLost` says `k/own` is absent or at another lease (`oTxn_else`), R2's entry of `L` was in its expiry branch at the
 transaction's state (`ltNode_ownPutAu`'s refusal fact), so real time had reached the entry's promise `X`
 (`expiryEvK`, `validUntil`); the `time.Now()` after it reads at a real time past `X` (the read's update, under the
-clock tie: `realTimeLbK_lb`), and within S3's drift bound of the entry's anchor (`Clock.readingDrift`), so its
+clock tie's mirror: `clockTieInv_lb`), and within S3's drift bound of the entry's anchor (`Clock.readingDrift`), so its
 monotonic reading is not before the deadline (`deadlineOk_reach`): `Before` is false and the panic is not reached.
 -/
 module
@@ -84,9 +84,9 @@ theorem cache.put.wp_proof
     (wp_Now : time.Now.atomicSpec (GF := GF) (hG := hG))
     (wp_Before : time.Time.Before.spec (GF := GF) (hG := hG)) :
     cache.put.spec (GF := GF) (hG := hG) := by
-  intro π γ c Γ x Ψ hvok htie hS3 hk1
+  intro π γ c Γ x Ψ hvok hS3 hk1
   obtain ⟨hauth, -, -, hAs⟩ := hvok
-  wp_start as ⟨Hlt, Hc, Hupd⟩
+  wp_start as ⟨Hlt, Hc, Hupd, #Htie⟩
   iunfold cacheRes at Hc
   icases Hc with ⟨%γn, %cli, %mref, %ents, %lp, %eps, %V, #Hinv, #Hcli, #Hents, Hm, Hall, #Hlc, #Hcl⟩
   iunfold ltUpd at Hupd
@@ -333,8 +333,7 @@ theorem cache.put.wp_proof
           iapply Clock.readAU_reading
           iunfold Clock.readAU
           iintro %sec %nsec %mono %τ' %prev %hist %Hr %Hp %HR %Hh %Hc #Hmh Ho
-          ihave ⟨⟨Ho, -⟩, %h1⟩ := persistent_entails_left (realTimeLbK_lb Γ.kv htie τ' X) $$ [Ho]
-          · iframe Ho HX
+          imod (clockTieInv_lb Γ.kv ⊤ (fun _ _ => CoPset.mem_full) τ' X) $$ Htie Ho HX with ⟨Ho, %h1⟩
           ihave ⟨⟨Ho, -⟩, %h2⟩ := persistent_entails_left (realTimeLb_valid τ' a.τ) $$ [Ho]
           · iframe Ho Hrta
           imodintro

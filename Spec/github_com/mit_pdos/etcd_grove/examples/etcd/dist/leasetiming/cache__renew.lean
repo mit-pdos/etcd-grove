@@ -16,8 +16,9 @@ after it reads at `τ' ≥ X`, and the pairwise drift from the entry's anchor wi
 so `Before` is false. On TTL `> 0`, the new promise `validUntil Γ L g' (promiseUntil τ0 t)`, which is the entry's
 grant's (`validUntil` is per id, `validUntil_eq_K`), with `guaranteed`'s deadline and the anchor `t0`
 (`deadlineOk_grant`); `After` decides whether the entry keeps it or its own. (2026-12-09) The
-panic's refutation compares the expiry with the cache's clock read: the spec takes the clock tie `clockTie Γ.kv` and S3
-(`ClockStepSat ReadingCond`) as premises (ledger 2026-12-09, "the cache's specs take the clock tie and S3").
+panic's refutation compares the expiry with the cache's clock read: the spec takes S3 (`ClockStepSat ReadingCond`) as a
+premise (ledger 2026-12-09, "the cache's specs take the clock tie and S3"). Not the clock tie: `grantEnded` is at the
+extension's real time already (ledger 2026-12-10, "the clock tie is a mirror invariant": the premise, unused, dropped).
 -/
 module
 
@@ -50,7 +51,6 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 abbrev cache.renew.spec : Prop :=
   ∀ [π : NetProtoGS] (γ : LtNames) (c : Loc) (Γ : DistView) (x : Input),
   ltViewOk Γ →
-  clockTie (hG := hG) Γ.kv →
   ClockStepSat ReadingCond →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming ∗
       levelTok 0 ∗ cacheRes γ Γ c }}

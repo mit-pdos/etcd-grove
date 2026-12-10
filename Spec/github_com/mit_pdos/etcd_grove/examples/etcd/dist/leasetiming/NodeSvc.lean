@@ -11,8 +11,8 @@ the share `N`, parameters (class T's: `ltUpd γ ltEop` and `ltNodeShare γ`, `cl
 The strengthened form of the interim `Node.spec` (`Node.lean`), under its own name: `NodeMain`'s kind-11 arm calls
 `Node.spec` (interim, `sorry`) until `CacheOp`/`WriterOp` are proved. Two premises (ledger 2026-12-09, "the cache's
 `renew`/`release` answer an empty value; `CacheOp.spec` and `Node.specSvc` take the clock tie and S3"): the share's
-view's clock is the clock extension's (`N Γ ⊢ ⌜clockTie Γ.kv⌝`, for the share's own view, existential in
-`ltNodePre`), and the clock meets S3 (`ClockStepSat ReadingCond`), which `CacheOp.spec` takes. Proved in `Proof/.../NodeSvc.lean` from
+view's clock mirrors the clock extension's (`N Γ ⊢ clockTieInv Γ.kv`, for the share's own view, existential in
+`ltNodePre`; ledger 2026-12-10, "the clock tie is a mirror invariant"), and the clock meets S3 (`ClockStepSat ReadingCond`), which `CacheOp.spec` takes. Proved in `Proof/.../NodeSvc.lean` from
 `CacheOp.spec upd` and `WriterOp.spec upd`, so what is unproved is the operations' specs.
 -/
 module
@@ -46,7 +46,7 @@ variable [π : NetProtoGS] [ρ : RemoteGS]
 
 /-- See the file header. -/
 abbrev Node.specSvc (upd : LtUpd GF) (N : DistView → IProp GF) : Prop :=
-  (∀ Γ : DistView, N Γ ⊢ ⌜clockTie (hG := hG) Γ.kv⌝) →
+  (∀ Γ : DistView, N Γ ⊢ clockTieInv Γ.kv) →
   ClockStepSat ReadingCond →
   ∀ (c caches : w64) (addr : GoString) (eps : GoSlice) (epsL : List GoString) (maxTTL : w64),
   0 ≤ sint.Z c → sint.Z c + epsL.length ≤ 2 ^ 63 →

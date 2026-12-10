@@ -69,8 +69,8 @@ theorem CacheOp.wp_proof (γ : LtNames)
     (wp_release : cache.release.spec (GF := GF) (hG := hG))
     (wp_idle : idle.spec (GF := GF) (hG := hG)) :
     CacheOp.spec (GF := GF) (hG := hG) (fun _ => ltUpd γ ltEop) (ltNodeShare γ) := by
-  intro Γ a eps V cl hvok htie hS3
-  iintro ⟨#Hpkg, #Hcl, HN⟩
+  intro Γ a eps V cl hvok hS3
+  iintro ⟨#Hpkg, #Hcl, HN, #Htie⟩
   iunfold ltNodeShare at HN
   icases HN with ⟨%γn, #Hinv⟩
   ihave #Hcl' := Hcl
@@ -123,7 +123,7 @@ theorem CacheOp.wp_proof (γ : LtNames)
   · ----------------------------------------------------------------------------------------------
     -- Get
     have hk0 : i.Kind' = W64 0 := Hif
-    wp_apply (wp_get γ c Γ i Φ hvok htie hS3 hk0) $$ [Hlt Hc Hupd] as %o ⟨Hlt, Hc, Ho⟩
+    wp_apply (wp_get γ c Γ i Φ hvok hS3 hk0) $$ [Hlt Hc Hupd Htie] as %o ⟨Hlt, Hc, Ho⟩
     · iframe Hlt Hc Hupd
       try iframe #
     (try wp_auto)
@@ -147,7 +147,7 @@ theorem CacheOp.wp_proof (γ : LtNames)
   · ----------------------------------------------------------------------------------------------
     -- Put
     have hk1 : i.Kind' = W64 1 := Hif
-    wp_apply (wp_put γ c Γ i Φ hvok htie hS3 hk1) $$ [Hlt Hc Hupd] as %o ⟨Hlt, Hc, Ho⟩
+    wp_apply (wp_put γ c Γ i Φ hvok hS3 hk1) $$ [Hlt Hc Hupd Htie] as %o ⟨Hlt, Hc, Ho⟩
     · iframe Hlt Hc Hupd
       try iframe #
     (try wp_auto)
@@ -176,7 +176,7 @@ theorem CacheOp.wp_proof (γ : LtNames)
   · ----------------------------------------------------------------------------------------------
     -- Renew: the call, then the slot update fired at its output
     iapply wp_fupd
-    wp_apply (wp_renew γ c Γ i hvok htie hS3) $$ [Hlt Hc] as %o ⟨Hlt, Hc, %Hov⟩
+    wp_apply (wp_renew γ c Γ i hvok hS3) $$ [Hlt Hc] as %o ⟨Hlt, Hc, %Hov⟩
     · iframe Hlt Hc
       try iframe #
     imod ltNode_fireKeep γ γn Γ i o Φ (fun st => baseStep_other_empty st i o hk0' hk1' Hov) $$ Hinv Hupd

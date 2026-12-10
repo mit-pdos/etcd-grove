@@ -31248,8 +31248,9 @@ exclusion, not a lease codec in `Proof/net/http`), `raftProto`'s `req` gains the
   section has no clock extension).
 - **Axioms.** None. **Decision.** Accepted (coordinator-E, #84 7577991271): option (a), superseding the structure
   equation. Applied 2026-12-10 (session 15): the allocation's `clk` (`srvClusterBoot_allocGW`, `srvClusterBootOn_allocG`,
-  `clusterAllocNC`; built). NOT yet applied: the cache side (`ClockTie.lean`'s mirror, the five specs' deltas,
-  `ClusterAllocTie.lean`), whose draft is the patch `tmp/s15-leasetiming.patch` (its `clockTieInv_lb` did not build:
-  the `Timeless` instance of `clockMirror` and the `persistent_entails_left` calls inside the opened invariant; scw
-  note, "Session 15"); until then the specs keep `clockTie`. The structure equation (#84 7551496298; `notes/decisions.md`, "The clock tie is a mirror invariant"). No `TopLevelRobustness`
+  `clusterAllocNC`; built). The cache side applied 2026-12-10 (session 16): `ClockTie.lean`'s mirror, the five specs'
+  deltas above and `ClusterAllocTie.lean`, built (VM, the leasetiming cone, `tmp/s16-b2.log`; the branch's known WIP errors
+  only). `clockTieInv_lb` is stated at the program's `HeapGS` (`realTimeLbK`'s section), the mirror's instances at
+  `Gg` alone (`realTimeLb`'s `Persistent`/`Timeless` under the clock's `allG`). Not yet: `ltNodeShare` carrying
+  `clockTieInv`, the dist start through `clusterAllocN_tie`. The structure equation (#84 7551496298; `notes/decisions.md`, "The clock tie is a mirror invariant"). No `TopLevelRobustness`
   statement names `clusterFacts` or the tie (checked).

@@ -394,9 +394,9 @@ theorem cache.get.wp_proof
     (wp_Grant : grantPromise.law (GF := GF) (hG := hG))
     (wp_Commit : commitLeased.law (GF := GF) (hG := hG)) :
     cache.get.spec (GF := GF) (hG := hG) := by
-  intro π γ c Γ x Ψ hvok htie hS3 hk0
+  intro π γ c Γ x Ψ hvok hS3 hk0
   obtain ⟨hauth, hlm, hinj, hAs⟩ := hvok
-  wp_start as ⟨Hlt, Hc, Hupd⟩
+  wp_start as ⟨Hlt, Hc, Hupd, #Htie⟩
   iunfold cacheRes at Hc
   icases Hc with ⟨%γn, %cli, %mref, %ents, %lp, %eps, %V, #Hinv, #Hcli, #Hents, Hm, Hall, #Hlc, #Hcl⟩
   iunfold ltUpd at Hupd
@@ -458,8 +458,8 @@ theorem cache.get.wp_proof
     ihave #OHvuK : validUntilK Γ.kv v.lease' X $$ [OHvu]
     · iunfold validUntil at OHvu
       iexact OHvu
-    ihave OHau := cachedRead_readAU γ γn Γ x hk0 hin v.lease' v.val' X a v.deadline' htie hS3 Hdl Ψ
-      $$ Hinv HL OHel OHvuK OHanc
+    ihave OHau := cachedRead_readAU γ γn Γ x hk0 hin v.lease' v.val' X a v.deadline' hS3 Hdl Ψ
+      $$ Hinv Htie HL OHel OHvuK OHanc
     wp_auto
     wp_apply (wp_Now a.mono (fun _ mono => iprop(v.lease' ↪[γn.o]
         (some (x.Key', v.val') : Option (GoString × GoString)) ∗

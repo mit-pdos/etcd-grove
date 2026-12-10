@@ -7,10 +7,11 @@ view `Γ` meeting the client laws' premises (`ltViewOk`) and a client `cl` of it
 resource `tok` of the cache's system (`cacheRes`'s, with the node's invariant's fragments: to be defined with the
 proof) such that `CacheOp` is the service's operation over `tok`, and `Node`'s fresh cache with the level token is
 `tok` of the boxed cache. Proved (`Proof/.../leasetiming/CacheOp.lean`) at class T's `ltUpd γ ltEop` and
-`ltNodeShare γ`; `Node`'s proof takes it as a callee spec (`NodeSvc.lean`). The view's clock is the clock
-extension's (`clockTie Γ.kv`) and the clock meets S3 (`ClockStepSat ReadingCond`): the cache's `get`, `put` and
-`renew` take both (ledger 2026-12-09, "the cache's `renew`/`release` answer an empty value; `CacheOp.spec` and
-`Node.specSvc` take the clock tie and S3").
+`ltNodeShare γ`; `Node`'s proof takes it as a callee spec (`NodeSvc.lean`). The view's clock
+mirrors the clock extension's (`clockTieInv Γ.kv`, persistent, beside the share: ledger 2026-12-10, "the clock tie is a
+mirror invariant") and the clock meets S3 (`ClockStepSat ReadingCond`): the cache's `get` and `put` take both, `renew`
+S3 (ledger 2026-12-09, "the cache's `renew`/`release` answer an empty value; `CacheOp.spec` and `Node.specSvc` take
+the clock tie and S3").
 -/
 module
 
@@ -45,10 +46,9 @@ variable [π : NetProtoGS] [ρ : RemoteGS]
 abbrev CacheOp.spec (upd : LtUpd GF) (N : DistView → IProp GF) : Prop :=
   ∀ (Γ : DistView) (a : GoString) (eps : List GoString) (V : WEnv GF) (cl : Loc),
   ltViewOk Γ →
-  clockTie (hG := hG) Γ.kv →
   ClockStepSat ReadingCond →
   isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming ∗
-      ltClient Γ eps V cl ∗ N Γ ⊢
+      ltClient Γ eps V cl ∗ N Γ ∗ clockTieInv Γ.kv ⊢
     |={⊤}=> ∃ tok : GoInterface → IProp GF,
       svcOp (ltSvc (upd Γ)).toRSvc a tok
         (functions github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.CacheOp []) ∗
