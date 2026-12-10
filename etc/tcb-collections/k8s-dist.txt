@@ -12,7 +12,7 @@
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/k8s/dist/TopLevelRobustness\.lean$
 axiom Client.Close.wp_proof 18181775933652848737
 axiom EtcdServer.monitorClusterVersions.wp_proof 2054768024078170670
-axiom EtcdServer.monitorStorageVersion.wp_proof 1153935314342745994
+axiom EtcdServer.monitorStorageVersion.wp_proof 10992102227693150996
 axiom NewRaftLoggerZap.wp_proof 9701124783287118379
 axiom Perennial.go_etcd_io.etcd.client.v3.initFuncsOk 17050912225716068501
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.initFuncsOk 9560925219918067075
@@ -36,13 +36,13 @@ axiom backend.newBoltLoggerZap.wp_proof 5374120538201924906
 axiom bcrypt.CompareHashAndPassword.wp_proof 13242314595407377901
 axiom bcrypt.GenerateFromPassword.wp_proof 12530634971599229037
 axiom binary.WriteUint8.wp_proof 13110954387036021724
-axiom bootstrap.wp_proof_dist 14385320835227352694
+axiom bootstrap.wp_proof_dist 2601539305072698900
 axiom context.WithValue.wp_proof 13744561784143388721
 axiom conversion.EnforcePtr.wp_proof 14268421783568413215
 axiom encoding.json.Marshal.wp_proof 8220924598357446967
-axiom etcd_dist.NewPeerHandler_dist.wp_proof 2194225081168244387
-axiom etcd_dist.Serve_dist.wp_proof 6893450899661014938
-axiom etcd_dist.Watch_dist.wp_proof 9677036317912263448
+axiom etcd_dist.NewPeerHandler_dist.wp_proof 10997053275187587305
+axiom etcd_dist.Serve_dist.wp_proof 16127115430868258656
+axiom etcd_dist.Watch_dist.wp_proof 14643837505222823382
 axiom fmt.ErrorfStrs.wp_proof 17440813791844089820
 axiom fmt.SscanfWalName.wp_proof 5762560274492784988
 axiom go_humanize.Bytes.wp_proof 14568878074299951299
