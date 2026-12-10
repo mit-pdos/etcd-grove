@@ -519,7 +519,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
         iprop(openOutM (config.backendPathOf cfg.DataDir') γB (bootP (storage.openLimit cfg)) (fun _ => mvcc.api.mvccW gx)
           (fun γB => batchLockInv (γ0.withPh (futPhys π0 γB))
             (metaTMR cl (futPhys π0 γB) γB (bootP (storage.openLimit cfg)) (Ir0 γB))) cfg.UnsafeNoFsync' (fun _ => Qx) ik md0 ∗ Kp) ∗
-        ghostVar γmtN (1 : Qp).half ms.1 ∗ ghostVar γmtN (1 : Qp).half ms.1 ∗
+        ghostVar γmtN (1 : Qp).half (ms.1, metaRaftTermOf Ds) ∗ ghostVar γmtN (1 : Qp).half (ms.1, metaRaftTermOf Ds) ∗
         dghostVar γwrN (DFrac.own 1) false ∗ token γpdN ∗ mvcc.api.mvccW gx2 ∗
         (if beE then iprop(True) else metaSlot (GF := GF) γB (bootP (storage.openLimit cfg)) b) ∗
         (∀ γB' : backend.BNames, IrN γB') ∗ Rk) (Lk := Lk) (Ir := IrN)

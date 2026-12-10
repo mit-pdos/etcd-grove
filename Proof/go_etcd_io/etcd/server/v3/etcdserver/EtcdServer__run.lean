@@ -931,9 +931,9 @@ theorem stop_split (K : AuthC) (C : ApplyCtx GF) (rp : RestartPt) (A : List Entr
   isplitl [Hap]
   · iapply srvApRes_trStop $$ Hap
   iexists B, st, ai, at', a, t, cs, x, sa, g
-  iframe H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 Hrdk H13 H14 H15 H16 H17 Hlb H18 H19 H20 H21
-  isplitl [Hrtm]
+  ihave Hrtm : iprop(∃ rtm : w64, ciRaftTerm B.γ.ci rtm) $$ [Hrtm]
   · iexists rtm; iexact Hrtm
+  iframe H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 Hrdk H13 H14 H15 H16 H17 Hlb H18 H19 H20 H21 Hrtm
   ipureintro; exact ⟨hB, hp⟩
 
 end stop
