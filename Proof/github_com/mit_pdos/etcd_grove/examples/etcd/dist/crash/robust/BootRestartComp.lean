@@ -146,9 +146,12 @@ def bootRestartS.kept (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.Ser
       (IC0 : backend.Data → backend.Data → IProp GF) (Out0 : backend.Data → IProp GF) (gic0 gout0 γo : GName)
       -- the revival's recovery open (a torn WAL may reach it, `nt = false`)
       (IC1 : backend.Data → backend.Data → IProp GF) (Out1 : backend.Data → IProp GF) (gic1 gout1 γo1 : GName),
-    ⌜σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit ∧ walReadFacts σ ∧ γ.cl.bootLen ≤ σ.commit ∧
+    ⌜σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit ∧ walReadFacts σ ∧
+      -- (#84 7592074441 item 3 (b), 7592429692, 2026-12-10) the bootstrap-log bounds for a boot member (`id ∈ γ.vs`):
+      -- a member added later may save `Commit: 0` before it catches up (ledger 2026-12-10 "crash restart bounds")
+      (id ∈ γ.vs → γ.cl.bootLen ≤ σ.commit) ∧
       (σ.b = 0 → σ.base.term' = W64 0) ∧
-      γ.cl.bootLen ≤ uint.nat i ∧ 0 < γ.cl.bootLen ∧ γ.cl.bootLen = γ.boot.length ∧
+      (id ∈ γ.vs → γ.cl.bootLen ≤ uint.nat i) ∧ 0 < γ.cl.bootLen ∧ γ.cl.bootLen = γ.boot.length ∧
       bootCfgOk cfg ∧ cfg.ForceNewCluster' = false ∧ cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' ∧
       storage.dbOpensOk ∧ storage.snapOpensOk ∧ N + 7 + bootWB ≤ backend.wbInit ∧
       (∀ f, ((restModel (W64 0) γ.boot L).mem.lookup f).map apply.MemberM.peerURLs =
@@ -224,9 +227,12 @@ def bootRestartS.recover (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.
       (gic0 gout0 γo gic1 gout1 γo1 : GName),
     ⌜uint.nat i < σ.b ∧ uint.nat j = σ.b ∧
       metaIs D (i, metaTermOf D) ∧
-      walReadFacts σ ∧ γ.cl.bootLen ≤ σ.commit ∧ 0 < γ.cl.bootLen ∧
+      walReadFacts σ ∧
+      -- (#84 7592074441 item 3 (b), 7592429692, 2026-12-10) the bootstrap-log bounds for a boot member (`id ∈ γ.vs`):
+      -- a member added later may save `Commit: 0` before it catches up (ledger 2026-12-10 "crash restart bounds")
+      (id ∈ γ.vs → γ.cl.bootLen ≤ σ.commit) ∧ 0 < γ.cl.bootLen ∧
       γ.cl.bootLen = γ.boot.length ∧
-      γ.cl.bootLen ≤ σ.b ∧
+      (id ∈ γ.vs → γ.cl.bootLen ≤ σ.b) ∧
       (σ.b = 0 → σ.base.term' = W64 0) ∧
       bootCfgOk cfg ∧ cfg.ForceNewCluster' = false ∧ cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' ∧
       storage.dbOpensOk ∧ storage.snapOpensOk ∧ N + 7 + bootWB ≤ backend.wbInit ∧
@@ -491,6 +497,9 @@ theorem bootRestartS.kept_holds
     %Out0 %gic0 %gout0 %γo %IC1 %Out1 %gic1 %gout1 %γo1 %Hp Himg Hpair
   obtain ⟨Hbi, Hic, Hrf, Hbc, Hb0, Hbi', Hbl, Hbeq, Hcok, Hfnc, Hwd, Hdb, Hso, Hwb, Hst, Hvot, Hcv, Hit, HM, Hbnd,
     Hrb, Hvsb, Hpsne, Hpsnd, Hps0, Hidps, Hlog, Hid, HidOk, Hdir, ho, hdr, hσ, hoid, Hadir, hXt, hX, hdd, hsl, hdb, hcl⟩ := Hp
+  -- (#84 item 3 (b)) the bootstrap-log bounds at this boot member (`id ∈ γ.vs`, the guard's)
+  replace Hbc := Hbc Hidps
+  replace Hbi' := Hbi' Hidps
   -- the backend's stored index is `i` (the image's meta keys): the revival's index bound
   icases Himg with ⟨%γkk, %A, %u, %hIm, Hmv⟩
   have hD : cl.idx D ≤ uint.nat i := by
@@ -609,6 +618,9 @@ theorem bootRestartS.recover_holds
   obtain ⟨Hij, Hjb, Hmeta, Hrf, Hbc, Hbl, Hbeq, Hbb, Hb0, Hcok, Hfnc, Hwd, Hdb, Hso, Hwb, Hst, Hvot, Hcv, Hit,
     HDne, HM, Hbnd, Hrb, Hvsb, Hpsne, Hpsnd, Hps0, Hidps, Hlog, Hid, HidOk, Hdir, ho, hdr, hσ, hoid, Hadir, hXt, hX, hdb,
     hDs, -, hdd, hsl, hcl⟩ := Hp
+  -- (#84 item 3 (b)) the bootstrap-log bounds at this boot member (`id ∈ γ.vs`, the guard's)
+  replace Hbc := Hbc Hidps
+  replace Hbb := Hbb Hidps
   -- the backend's stored index is `i` (its meta keys): the revival's index bound
   have hD : cl.idx D ≤ uint.nat i := by
     rw [hcl.2 D, bkImage.metaIdxOf_encMeta (i := i) Hmeta.1]; exact Nat.le_refl _
