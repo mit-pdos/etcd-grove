@@ -164,9 +164,8 @@ local macro "compact_ok_tail" : tactic => `(tactic| (
   -- update from the readers' first floor (two revisions: the client's `kv.Compact`, 2026-11-01)
   ihave %Hsh := hshL.1 v.kv E.γ $$ Hkv
   obtain ⟨kty, kvv, Hkveq, -, -, hRevC, -⟩ := Hsh
-  -- (M6b-1) `KV.Rev`/`FirstRev` at a reader token (`revRd_false`)
-  replace hRevC := fun γ' Q => hRevC γ' false Q
-  simp only [mvcc.api.revRd_false] at hRevC
+  -- (M6b-1) `KV.Rev` at the caller's `Rev` resource (`revRd E.γ rtk`), passed through
+  replace hRevC := fun γ' Q => hRevC γ' rtk Q
   rw [Hkveq]
   ihave HAU := srvApi.au_read (Nx := E.Nx) (Cp := E.Cp) Hp Hr E.kv E.γ E.γs logS $$ HkS Hc0
   ihave #Hkv' : mvcc.api.isMvcc (interface.mkOk kty kvv) E.γ $$ []
@@ -238,7 +237,7 @@ theorem EtcdServer.Compact.wp_proof
     (hshL : mvcc.api.shapes.law (GF := GF))
     (hAddField : traceutil.Trace.AddField.spec (GF := GF) (hG := hG)) :
     EtcdServer.Compact.spec (GF := GF) (hG := hG) := by
-  intro s E ρ ctx cd p r Hr1
+  intro s E ρ ctx cd p r rtk Hr1
   haveI := Hp.1
   wp_start as ⟨#Hsrv, #Hsrd, Hlt, Hlr, Hrd, Hmr, #Hcred, #Hctx, #Hlib, #Hspc, #Htrc, #Hlb, Hreq⟩
   imod machineClockLb_min with #Hmclk

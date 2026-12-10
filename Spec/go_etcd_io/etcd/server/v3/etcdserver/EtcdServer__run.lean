@@ -37,7 +37,7 @@ The write budget is the receipt-backed `srvWTPool E` (D19b), from which `apply` 
 entry. Its exit `errorc` is never taken in the runs covered (D19m: nothing is sent on it,
 `srvRunFieldsAt`'s bag with predicate `False`). On `stop` it receives stop requests (`srvStopReq`,
 what `HardStop` sends: the evidence that the bootstrap log was applied, `srvBootApplied`; the stop's
-scope, `srvStop.scope`; the data directory `dd`, `srvDataDir`; the store's readers of the serving
+scope, `srvStop.scope`, auth off at any compaction retention since M6b-1; the data directory `dd`, `srvDataDir`; the store's readers of the serving
 stocks); on one it returns and its deferred shutdown runs: `close(stopping)`, `cancel()`,
 `sched.Stop()` (the pending `applyAll` jobs run, the last one's post `applyRes` at the log handed to
 the apply thread), `s.wg.Wait()`, `s.r.stop()` (`raftNode.stop.spec`, with the stop's slot that

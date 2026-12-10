@@ -31,7 +31,8 @@ in the server's `Link.lean`, but used by no closed theorem: S7/S8 link it throug
 earlier incarnation left at a graceful stop (`HardStop.spec`'s `srvDiskImage`, at its witnesses: the
 stopped incarnation's request names `ρo`, the durable raft state `S`, the WAL's records `σ`, the
 consistent index `i`, the applied log `A`, the backend file's data `D`, the membership `mb` at `i`,
-the storage registry `M`), in the stop's scope: auth off, no compaction mode (`srvStop.scope`).
+the storage registry `M`), in the stop's scope: auth off (`srvStop.scope`; at any compaction retention since M6b-1, 2026-12-10,
+though this spec still takes the retention 0, below).
 `NewServer.specG false false` with these changes:
 * binders: `ρo` and the image's witnesses; no `ctxs` (a restart has no peers, `RestartNode`) and no
   `γd` (the snapshot directory's invariant is the first start's, in the image);

@@ -66,13 +66,15 @@ theorem errTreeOk_of_compactOutIs (E : apply.AEnv GF) (resp : Loc) (err : GoInte
   · iapply errTreeOk_of_applyErrIs; iexact Herr
 
 /-- **What a compactor's `Compact` call borrows and gives back** on the server `s`: the caller's
-reader slots (the lead-time and logger mutexes', the auth store's, `E.RD`) and a reader token of
-the store (`KV.Rev.contract`'s; the `lean` merge, R6, 2026-11-07: until then the store's
-compaction-aware reader `mvcc.storeReaderC`). (R8, 2026-11-07: the call's thread token is not here
+reader slots (the lead-time and logger mutexes', the auth store's, `E.RD`) and the store's `Rev`
+right (`mvccRevTok`, persistent: with the compactor goroutine's thread token, `KV.Rev.contract`'s
+`revRd E.γ true`; M6b-1, 2026-12-10, so that the stop's census takes every reader token at any
+retention: until then a reader token of the store, `mvccReaders E.γ 1`, and the `lean` merge, R6,
+2026-11-07: until then the store's compaction-aware reader `mvcc.storeReaderC`). (R8, 2026-11-07: the call's thread token is not here
 but the compactor goroutine's own, the one its `go` statement gives, which `v3compactor`'s
 `revGetterOk`/`compactableOk` lend beside this; R6 had put one here, which no one could supply.) -/
 def srvCompactR (s : Loc) (E : apply.AEnv GF) : IProp GF :=
-  iprop(srvLeadTimeReader s ∗ srvLgReader s ∗ E.RD ∗ mvcc.api.mvccReaders E.γ 1)
+  iprop(srvLeadTimeReader s ∗ srvLgReader s ∗ E.RD ∗ mvcc.api.mvccRevTok E.γ)
 
 /-- **A floor of the store's committed log is short** (`mvccState_reachable.law`'s bound at the
 store invariant's state, which the floor is a prefix of). -/
@@ -189,14 +191,20 @@ theorem compactableOk_server_of (hC : EtcdServer.Compact.spec (GF := GF) (hG := 
       (by omega)
     iunfold kvRevLb at Hrev; iexact Hrev
   -- (M2, the storage side, item 35) the permit's revision is past `0`: the scope premise
-  iapply (hC s E ρ ctx cd p r (by omega)) $$ [Hlt Hlr Hrd Hmr Hp Hvu]
-  · iframe Hlt Hlr Hrd Hmr; iframe #
+  -- (M6b-1) `Compact` at the `Rev` right with the goroutine's thread token (`revRd E.γ true`)
+  ihave Hrr : mvcc.api.revRd E.γ true $$ [Hmr Htt]
+  · rw [show mvcc.api.revRd (GF := GF) E.γ true = iprop(mvcc.api.mvccRevTok E.γ ∗ threadTok) from rfl]
+    iframe Hmr Htt
+  iapply (hC s E ρ ctx cd p r true (by omega)) $$ [Hlt Hlr Hrd Hrr Hp Hvu]
+  · iframe Hlt Hlr Hrd Hrr; iframe #
     iunfold compactReqIs
     iexists v
     iframe Hp Hvu
     ipureintro; exact Hv
   inext
-  iintro %resp %err ⟨Hlt, Hlr, Hrd, Hmr, Hout⟩
+  iintro %resp %err ⟨Hlt, Hlr, Hrd, Hrr, Hout⟩
+  rw [show mvcc.api.revRd (GF := GF) E.γ true = iprop(mvcc.api.mvccRevTok E.γ ∗ threadTok) from rfl]
+  icases Hrr with ⟨Hmr, Htt⟩
   iapply HΦ
   iunfold srvCompactR
   iframe Hlt Hlr Hrd Hmr Htt
@@ -267,7 +275,7 @@ theorem compactableOk_server_mode (hC : EtcdServer.Compact.spec (GF := GF) (hG :
 (`KV.Rev.contract` at the handle's dynamic type, at the store invariant's read update from the
 bound's floor; the `lean` merge, R6, 2026-11-07: until then mvcc's internal `store.Rev`) reaches a
 revision past every lower bound `srvRevLb` gave, and gives its own; it borrows `srvCompactR` (a
-thread token and a reader token of the store). -/
+thread token and the store's `Rev` right, `mvccRevTok`: `KV.Rev.contract` at `rt = true`, M6b-1). -/
 theorem revGetterOk_server (Hp : mvcc.api.persistent.law (GF := GF))
     (Hr : mvcc.api.mvccState_reachable.law (GF := GF)) (hsh : mvcc.api.shapes.law (GF := GF))
     (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (kv : GoInterface) :
@@ -290,9 +298,10 @@ theorem revGetterOk_server (Hp : mvcc.api.persistent.law (GF := GF))
   subst Hkveq1
   ihave %Hsh := hsh.1 v.kv E.γ $$ Hkv
   obtain ⟨kty, kvv, Hkveq, -, -, hRevC, -⟩ := Hsh
-  -- (M6b-1) `KV.Rev`/`FirstRev` at a reader token (`revRd_false`)
-  replace hRevC := fun γ' Q => hRevC γ' false Q
-  simp only [mvcc.api.revRd_false] at hRevC
+  -- (M6b-1) `KV.Rev` at the `Rev` right with the goroutine's thread token (`revRd E.γ true`)
+  replace hRevC := fun γ' Q => hRevC γ' true Q
+  simp only [show ∀ γ' : mvcc.api.MvccName, mvcc.api.revRd (GF := GF) γ' true =
+    iprop(mvcc.api.mvccRevTok γ' ∗ threadTok) from fun _ => rfl] at hRevC
   ihave #Hkv' : mvcc.api.isMvcc (interface.mkOk kty kvv) E.γ $$ []
   · rw [← Hkveq]; iexact Hkv
   iunfold v3compactor.revGetterOk
@@ -307,9 +316,9 @@ theorem revGetterOk_server (Hp : mvcc.api.persistent.law (GF := GF))
   iunfold srvRevLb at Hlb
   icases Hlb with ⟨%log₀, #Hc0, -, %Hn⟩
   ihave HAU := srvApi.au_read (Nx := E.Nx) (Cp := E.Cp) Hp Hr E.kv E.γ E.γs log₀ $$ HkS Hc0
-  wp_apply (hRevC E.γ (srvApi.kvReadAtG E.Nx E.Cp E.γs log₀)) $$ [Hmr HAU]
-    as %rev ⟨Hmr, %σ, Hrdq, %Hrev⟩
-  · iframe #; iframe Hmr
+  wp_apply (hRevC E.γ (srvApi.kvReadAtG E.Nx E.Cp E.γs log₀)) $$ [Hmr Htt HAU]
+    as %rev ⟨⟨Hmr, Htt⟩, %σ, Hrdq, %Hrev⟩
+  · iframe #; iframe Hmr Htt
     iunfold srvApi.auRead at HAU
     iexact HAU
   iunfold srvApi.kvReadAtG at Hrdq

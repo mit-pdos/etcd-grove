@@ -57,17 +57,6 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 -- (copied from `NewServer.lean`: private there)
-/-- (R2c-2) The compactor's disjunct, its pure part read without consuming it. -/
-private theorem newServer_cmp_peek {a b : Prop} {Q : IProp GF} :
-    iprop(⌜a⌝ ∨ ⌜b⌝ ∗ Q) ⊢ iprop(⌜a ∨ b⌝ ∗ (⌜a⌝ ∨ ⌜b⌝ ∗ Q)) := by
-  iintro (%h | ⟨%h, HQ⟩)
-  · isplitr
-    · ipureintro; exact Or.inl h
-    ileft; ipureintro; exact h
-  · isplitr
-    · ipureintro; exact Or.inr h
-    iright; iframe HQ; ipureintro; exact h
-
 /-- (AR-10 graceful, 2026-12-04) **(B4) a WAL base at index 0 has term 0**: raft's durable log view puts the
 durable state's base at the end of a full log (`FullOk`), so at index 0 it is `base0`, and the records' base, at
 or above the durable base, has the durable log's term there (`StorageHoldsHF`). -/
@@ -2379,20 +2368,10 @@ theorem NewServer.wp_proofRG
   -- stop claim, the registry's authority, the lessor's stop right, the WAL's directory
   -- (2026-11-05, R2b-3d gap 4) the apply thread's reader of the store (`apply.kvOwn`'s, below), and
   -- the rest of the store's readers kept for the stop (until then dropped)
-  -- the compactor's reader token: kept for the stop when there is no compactor, else the
-  -- compactor's (R2c-2: a compactor only in compaction mode)
-  icases newServer_cmp_peek $$ Hcpt with ⟨%Hcpc, Hcpt⟩
-  ihave ⟨HcpK, HwrC⟩ : iprop(((⌜cpv = GoInterface.nil⌝ ∗ mvcc.api.mvccReaders γm 1) ∨
-      ⌜cpv ≠ GoInterface.nil ∧ cfg.AutoCompactionRetention' ≠ W64 0⌝) ∗ (⌜cpv = GoInterface.nil⌝ ∨ mvcc.api.mvccReaders γm 1))
-      $$ [HrdC]
-  · by_cases hc : cpv = GoInterface.nil
-    · isplitl [HrdC]
-      · ileft; iframe HrdC; ipureintro; exact hc
-      · ileft; ipureintro; exact hc
-    · isplitr
-      · iright; ipureintro
-        exact absurd (Hcpc.resolve_left hc) (by simp)
-      · iright; iexact HrdC
+  -- the compactor's reader token, kept for the stop at any retention (M6b-1, 2026-12-10: a compactor
+  -- holds the store's `Rev` right instead, `mvccRevTok`; until then kept only when there was no compactor)
+  ihave HrdKeep : mvcc.api.mvccReaders γm (srvKeepRdN + 1) $$ [HrdKeep HrdC]
+  · iapply (hRS γm _ _).2; iframe HrdKeep HrdC
   -- (no-mode N3 m5a) the store's cost field and its `Authenticate` side, as a first start's
   ihave #HBF : iprop(□ srvAuthStoreOn s M RD) $$ []
   · iintro !>
@@ -2403,7 +2382,7 @@ theorem NewServer.wp_proofRG
     iframe authStore Hc Hau
   ihave HStopK : srvStop.keep (GF := GF) s cfg
       (({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd, Pk := fun _ => batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnH M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be), RW := srvRestRWH d.γB (srvObjsOn alst astl lp bc.cl' d.be), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpOk ρ.rd.kv, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half.half, NxT := srvNxT γ ρ.lw } : apply.AEnv GF) : apply.AEnv GF)
-      γrn γk $$ [Hrsc Hrauth HMc Hmsmeta Hlstop HrdKeep HcpK Hwarea HrDirs]
+      γrn γk $$ [Hrsc Hrauth HMc Hmsmeta Hlstop HrdKeep Hwarea HrDirs]
   · iapply srvStop.keep_intro
     iframe Hrsc
     isplitr
@@ -2430,9 +2409,9 @@ theorem NewServer.wp_proofRG
     -- (the `cmp` removal's Stage A) the configuration's retention, for the stop's scope
     isplitr
     · iexact AutoCompactionRetentionS
-    isplitl [HcpK]
+    isplitr
     · iexists cpv
-      iframe compactor HcpK
+      iframe compactor
     isplitl [Hrauth HMc Hmsmeta]
     · rw [show γrn.node.reg = MemStorReg.memStorRegName (GF := GF) by rw [Hrn1]; rfl]
       iexists _

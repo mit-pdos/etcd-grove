@@ -1664,7 +1664,7 @@ theorem EtcdServer.run.wp_proofG [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
     iunfold srvStopReq at HSP
     icases HSP with ⟨#HSP, #Hsc, #Hdd, Hrds⟩
     iunfold srvStop.scope at Hsc
-    icases Hsc with ⟨%hoff, #Hret0⟩
+    icases Hsc with %hoff
     (try wp_auto)
     wp_for_post
     -- the deferred shutdown: `wgMu.Lock(); close(s.stopping); wgMu.Unlock()`
@@ -1748,7 +1748,7 @@ theorem EtcdServer.run.wp_proofG [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
     wp_apply hCl C
         (⟨s, ep_ptr, γ, ci, b, E, γr, ai₀, c₀, x₀, ρ.wait, γn.ms, γn.γs, γp, ρ, γn⟩ : ApplyCtx GF)
         ⟨P.length, A₀⟩ A Er γg γcx v _ TM cfg dd hM hoff ⟨HEC, HEγr, Hc0a⟩ Hdisk
-      $$ [$Hpkg $Hsrv $Hrn $HmidN $Hrf $Hres $Hclp $Hcsp $Himp $Hdd $Hret0 $Hrds $HSP $Hvac $Hrst $HWB $Hsa
+      $$ [$Hpkg $Hsrv $Hrn $HmidN $Hrf $Hres $Hclp $Hcsp $Himp $Hdd $Hrds $HSP $Hvac $Hrst $HWB $Hsa
         Hlc2 Hlc3 $HWreg $Hgw] as Himg
     · iapply (lc_split (n := 1) (m := 1)).2; iframe Hlc2 Hlc3
     -- `close(s.done)`, the image escrowed (`srvDoneInv`)
