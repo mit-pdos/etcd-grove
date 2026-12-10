@@ -30741,3 +30741,35 @@ pass at fork `ffcd2bf`).
   `LeaseTimeToLive` forwards in every auth setting and lease mode). A defs draft no axiom asserts: no trust impact.
   `Serve_dist.specCanon_inst` takes `leasePeersOk` (`Serve_dist.spec`, the axiom's text, lacks it; `spec_of_split` takes
   it too); the target of (b)'s axiom swap is `specCanon` with this premise (`robust/SCAFFOLD.md`).
+
+## 2026-12-10 — grpc-prometheus's `UnaryServerInterceptor`: the call's `FullMethod` valid UTF-8 (a false trust-boundary axiom; branch `prom-utf8/2026-12-10`; coordinator-E #92 7589434175)
+
+- **Spec:** `grpc_prometheus.ServerMetrics.UnaryServerInterceptor.spec`
+  (`Spec/github_com/grpc_ecosystem/go_grpc_middleware/providers/prometheus/ServerMetrics__UnaryServerInterceptor.lean`),
+  asserted by the axiom `grpc_prometheus.ServerMetrics.UnaryServerInterceptor.wp_proof`; its post is
+  `□ ∀ Q, srvInterceptorOk ic True Q` (`Proof/google_golang_org/grpc/InvGrpcBase.lean`), the server interceptor
+  contract, which `srvInterceptorNR` (etcd's own `newUnaryInterceptor`, `v3rpc.Server.spec`'s post) repeats.
+  SpecPlan: no spec of grpc-prometheus; its interceptor vocabulary (`v3rpc/Api.lean`'s `icEtcdOk`, `FullMethod ↦□ m`)
+  has the same gap if a grpc-prometheus spec is ever stated over it.
+- **Defect:** the axiom is false. `srvInterceptorOk` lets the interceptor be called with any `info` that `srvInfoIs`
+  admits, i.e. any `FullMethod` string, and claims it then never panics. grpc-prometheus's interceptor splits
+  `FullMethod` into the service and method label values and calls `CounterVec.WithLabelValues` in `ServerReporter`,
+  before the handler; client_golang v1.24.1's `WithLabelValues` panics on a label value that is not valid UTF-8
+  (`counter.go:283-288`, `validateLabelValues` `labels.go:166-184`). A program calling the interceptor with its own
+  `&grpc.UnaryServerInfo{FullMethod: "/svc/\xff"}` panics where the axiom says it does not. Not an etcd bug: etcd's
+  `info`s are allocated by the generated handlers with constant, ASCII method names (`_KV_Put_Handler`, ...).
+- **Evidence:** `examples/axiomcx/promutf8` (`TestInvalidUTF8FullMethod`: three invalid names panic before the handler;
+  `TestTransparent`, `TestValidNonASCIIFullMethod`, `TestInvalidUTF8NoSlash` pass; go1.27.3, providers/prometheus
+  v1.1.0, go-grpc-middleware/v2 v2.3.4, client_golang v1.24.1, grpc v1.84.0, as etcd's server pins). Review:
+  `notes/axiom-review/prom-utf8-fullmethod.md` (found by the G1d review, `/shared/tmp/etcd-grove-d4/hserve/g1d/REVIEW.md`).
+- **Change (before → after):** the server interceptor contracts take one more premise, `srvInfoUtf8 info` (new,
+  `InvGrpcBase.lean`: `∃ fm, FullMethod ↦□ fm ∗ ⌜utf8Valid fm⌝`, `utf8Valid` of `Proof/unicode/utf8/Valid.lean`, Go's
+  `utf8.ValidString`), beside `srvInfoIs info`, in `srvInterceptorOk` and `srvInterceptorNR`; `srvInfoIs` is unchanged.
+  So the axiom's text is unchanged and claims less: no panic only for a call whose method name is valid UTF-8. The
+  proved interceptors (`newLogUnaryInterceptor`, `newUnaryInterceptor`) ignore the premise. The callers discharge it
+  where the `info` is allocated: `srvChainWP_of_ok` takes `srvInfoUtf8 info`, and the generic generated-handler lemmas
+  (`etcdserverpb/UnaryHandlerLemmas.lean`'s four `wp_unaryHandler*`, QuePaxa's copy in `Replica/UnaryHandler.lean`)
+  take `utf8Valid fullMethod`, which each generated handler's proof gives by `decide` on its constant name. No new
+  axiom, `sorry` or `native_decide`. Expected trust-base move: this axiom's fingerprint only, claims less.
+- **Decision:** approved, coordinator-E #92 7589434175 ("the axiom-only premise ... `FullMethod` is valid UTF-8 ... The
+  generated handlers discharge it by `decide` on their constant names"; polarity claims less, E's to approve).
