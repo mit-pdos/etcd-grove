@@ -565,7 +565,7 @@ def compDiskF (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
   iprop(∃ (N : CompN) (a : WalA GF) (w : WalAbs) (d : DataAbs) (k : WalFresh) (b : DbFresh),
     -- (#92 item 4, gaps 1 and 2, proving-2's ruling 7575762587; ledger 2026-12-10) the snapshot map's name, and the
     -- member's stage tied to the data at rest
-    ⌜N.c.dd = cfg.DataDir' ∧ P.walA L a ∧ N.c.R = a.R ∧ compGeo N.c a ∧ C.γ.snapLoc id = some N.c.γd ∧ N.c.dd ≠ N.c.rw ∧
+    ⌜N.c.dd = cfg.DataDir' ∧ P.walA L a ∧ N.c.R = a.R ∧ compGeo N.c a ∧ C.γ.snapLoc id = some N.c.γd ∧ N.c.rw = a.r ∧
       absOf RaftState.init w d = .fresh ∧ w.fresh? = some k ∧
       (∀ md, k ≠ .pending md) ∧ phaseOk P.cl.C k b ∧ freshTie P.cl.C d b⌝ ∗
     walRepCF P.cl.C b a w ∗ Perennial.EtcdGrove.Robust.walAreaInv a ∗

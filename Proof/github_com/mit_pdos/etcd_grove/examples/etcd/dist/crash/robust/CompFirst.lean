@@ -539,8 +539,8 @@ theorem I_comp_first_X (c : ClusterNames) (d : Deployment) (boot : List LogEntry
               (by rw [hNdd]; exact dirFits_memberDataDir m.name hnl) ⟨by rw [hNdd]; exact hdir, hrcl, hsio⟩
           · -- (#92 item 4, gap 1) the snapshot map's name
             rw [hNγd]; exact hγd
-          · -- (gap 5) the data directory is not the WAL root
-            rw [hNdd, hNrw]; exact hrne
+          · -- (gap 5) the data directory's WAL root is the area's
+            exact hNrw
           · rfl
           · rfl
           · intro md h; cases h
