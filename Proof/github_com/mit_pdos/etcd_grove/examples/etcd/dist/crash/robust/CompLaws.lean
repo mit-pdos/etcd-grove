@@ -408,7 +408,7 @@ theorem I_comp_crash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) 
         · iexact Hl3
       imodintro
       iexists γm', MemberDur.image ws
-      simp only [I_comp, compDisk, slotProto]
+      simp only [compDisk, slotProto]
       isplitl [Hd]
       · iexact Hd
       · iexact Hp
@@ -511,7 +511,7 @@ theorem I_comp_crash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) 
       with ⟨%γm', Hd, Hp⟩
     imodintro
     iexists γm', MemberDur.fresh
-    simp only [I_comp, compDisk, slotProto]
+    simp only [compDisk, slotProto]
     isplitl [Hd]
     · iexact Hd
     · iexact Hp
