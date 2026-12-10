@@ -9,6 +9,7 @@ proof over the auth-on interim contracts; NodeMain's auth arm (`wp_NodeMainAuth`
 -/
 module
 
+public import Proof.go_etcd_io.etcd.client.v3.LinkMembers
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.principalCodec
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.remotePrincipals
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.reportAll
@@ -109,7 +110,7 @@ theorem wp_Work_dist [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
     etcd_auth.v3.wp_OpTxn etcd_auth.v3.wp_Compare etcd_auth.v3.wp_Value etcd_auth.v3.wp_WithRange
     etcd_auth.v3.wp_WithPrefix etcd_auth.v3.wp_WithRev client.v3.txn.wp_If client.v3.txn.wp_Then
     client.v3.txn.wp_Else (etcd_txnlin.client_Txn_dist_law_holds client.v3.kv.wp_Txn)
-    etcd_dist.authd.KV_PutOn_dist.wp_proof etcd_dist.authd.KV_DeleteOn_dist.wp_proof
+    (etcd_dist.authd.KV_PutOn_dist.wp_proof Perennial.EtcdGrove.client.v3.kv.wp_PutG) etcd_dist.authd.KV_DeleteOn_dist.wp_proof
     etcd_dist.authd.KV_GetOn_dist.wp_proof etcd_dist.authd.Txn_CommitOn_dist.wp_proof
     etcd_dist.authd.WatchOn_dist.wp_proof
 

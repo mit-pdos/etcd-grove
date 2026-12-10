@@ -54,7 +54,8 @@ theorem aupd_post_stash_upd {PROP : Type _} [BI PROP] [BIAffine PROP] [BIFUpdate
     unfold atomic_update_pre
     ihave Hacc := aupd_aacc $$ H
     unfold atomic_acc
-    imod (h0 $$ HPre') with #HP
+    ihave HP0 := h0 $$ HPre'
+    imod HP0 with #HP
     imod Hacc with ⟨%x, Hα, Hclose⟩
     imodintro
     iexists x
@@ -129,10 +130,21 @@ theorem tokAttV_of_attempt (conn : Loc) (γl : GName) (P : Option GoString) (om 
     attemptTokOk conn (userTokP (GF := GF) γl P) ∗ clientAttemptMd conn om md ⊢
       |={E}=> tokAttV γl P om (auth.mdTokenOf md) := by
   iintro ⟨#Ht, #Hmd⟩
-  imod (attemptTokOk_elim conn (userTokP γl P) E hE om md $$ Ht Hmd) with Hc
+  ihave Hc0 := attemptTokOk_elim conn (userTokP γl P) E hE om md $$ Ht Hmd
+  imod Hc0 with Hc
   imodintro
   unfold tokAttV
   iexact Hc
+
+instance userClientAt_persistent [π : NetProtoGS] (cl api : Loc) (eps : List GoString) (V : WEnv GF)
+    (Γ : DistView) (cfg : go_etcd_io.etcd.client.v3.Config) :
+    Persistent (userClientAt (GF := GF) cl api eps V Γ cfg) := by
+  unfold userClientAt; infer_instance
+
+instance authClientAt_persistent [π : NetProtoGS] (cl ap : Loc) (eps : List GoString) (V : WEnv GF)
+    (Γ : DistView) (cfg : go_etcd_io.etcd.client.v3.Config) :
+    Persistent (authClientAt (GF := GF) cl ap eps V Γ cfg) := by
+  unfold authClientAt; infer_instance
 
 /-- **An auth-on KV client's stub is over a connection whose attempts carry the principal's tokens** (C1). -/
 theorem userClientAt_conn [π : NetProtoGS] (cl api : Loc) (eps : List GoString) (V : WEnv GF) (Γ : DistView)
@@ -154,7 +166,11 @@ theorem userClientAt_conn [π : NetProtoGS] (cl api : Loc) (eps : List GoString)
     exact (go.intoVal_inj h).symm
   subst hapi
   iexists conn
-  iframe #
+  isplit
+  · iexact Hobj
+  isplit
+  · iexact Hat
+  iexact Hms
 
 /-- **An auth-on admin client's stub is over a connection whose attempts carry the principal's tokens** (C1). -/
 theorem authClientAt_conn [π : NetProtoGS] (cl ap : Loc) (eps : List GoString) (V : WEnv GF) (Γ : DistView)
@@ -174,7 +190,11 @@ theorem authClientAt_conn [π : NetProtoGS] (cl ap : Loc) (eps : List GoString) 
     exact (go.intoVal_inj h).symm
   subst hap
   iexists conn
-  iframe #
+  isplit
+  · iexact Hobj
+  isplit
+  · iexact Hat
+  iexact Hms
 
 /-! ## The registrations -/
 
@@ -200,25 +220,13 @@ theorem isGrpcRpcMd_on_of_addr [π : NetProtoGS] {Req Rep : ProtoMsg GF} (a name
 (`KV/Put`, `KV/DeleteRange`, the `Auth` admin methods). -/
 theorem isGrpcRpcsMd_on_of_members [π : NetProtoGS] {Req Rep : ProtoMsg GF} (name : GoString) (Γ : DistView)
     (hauth : Γ.auth = true) (Spec : GrpcSpecMd Req Rep) (nr : Bool)
-    (h : ∀ mid, etcdSvcOn (GF := GF) Γ mid name = some (.unary ⟨Req.wire, Rep.wire, Spec, nr⟩)) :
-    ∀ eps : List GoString, membersAt (Gg := hG.goose_globalGS) eps Γ ⊢ isGrpcRpcsMd eps name Spec
-  | [] => by iintro -; unfold isGrpcRpcsMd; itrivial
-  | [a] => by
-    iintro #H
-    iunfold membersAt at H
-    icases BigSepL.bigSepL_cons.1 $$ H with ⟨⟨%mid, #Ha⟩, -⟩
-    unfold isGrpcRpcsMd
-    iapply (isGrpcRpcMd_on_of_addr a name Γ mid hauth Spec nr (h mid)) $$ Ha
-  | a :: b :: rest => by
-    iintro #H
-    iunfold membersAt at H
-    icases BigSepL.bigSepL_cons.1 $$ H with ⟨⟨%mid, #Ha⟩, #Hr⟩
-    unfold isGrpcRpcsMd
-    isplitl []
-    · iapply (isGrpcRpcMd_on_of_addr a name Γ mid hauth Spec nr (h mid)) $$ Ha
-    · iapply (isGrpcRpcsMd_on_of_members name Γ hauth Spec nr h (b :: rest))
-      iunfold membersAt
-      iexact Hr
+    (h : ∀ mid, etcdSvcOn (GF := GF) Γ mid name = some (.unary ⟨Req.wire, Rep.wire, Spec, nr⟩))
+    (eps : List GoString) : membersAt (Gg := hG.goose_globalGS) eps Γ ⊢ isGrpcRpcsMd eps name Spec := by
+  unfold membersAt
+  refine isGrpcRpcsMd_of_each name Spec
+    (fun a => iprop(∃ mid : w64, etcdAddrAt (Gg := hG.goose_globalGS) a Γ mid)) (fun a => ?_) eps
+  iintro ⟨%mid, #Ha⟩
+  iapply (isGrpcRpcMd_on_of_addr a name Γ mid hauth Spec nr (h mid)) $$ Ha
 
 /-- **The endpoints' members** (persistent): each endpoint of `membersAt` names its member. -/
 theorem membersAt_mids [π : NetProtoGS] (Γ : DistView) :
@@ -268,6 +276,163 @@ theorem servedBy_of_mem [π : NetProtoGS] (Γ : DistView) (ms : List (GoString �
   iframe Ha
   ipureintro
   exact List.mem_map.2 ⟨x, hx, rfl⟩
+
+/-! ## The writes' entries at an attempt, the token fact taken in the update -/
+
+/-- An attempt of a connection whose attempts carry the principal's tokens (persistent): `tokAttV`'s source. -/
+def attTokV (conn : Loc) (γl : GName) (P : Option GoString) (om md : GrpcMd) : IProp GF :=
+  iprop(attemptTokOk conn (userTokP (GF := GF) γl P) ∗ clientAttemptMd conn om md)
+
+instance attTokV_persistent (conn : Loc) (γl : GName) (P : Option GoString) (om md : GrpcMd) :
+    Persistent (attTokV (GF := GF) conn γl P om md) := by
+  unfold attTokV; infer_instance
+
+/-- **`kvAu1G_of_D` at an attempt** (`kvAu1G_stash_upd`: the token fact taken each time the update is opened). -/
+theorem kvAu1G_of_Datt (Γ : DistView) (P : Option GoString) (om : GrpcMd) (ho : outTokOk P om)
+    (conn : Loc) (md : GrpcMd) (f : KVState → KVState) (rq : apply.IRRModel) (L₀ : List EntryModel)
+    (Q : KVState → IProp GF) :
+    attTokV (GF := GF) conn Γ.kv.rlog P om md ∗
+        kvAu1G Γ.kv f (writeGrantG Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) rq L₀) Q ⊢
+      kvAu1G Γ.kv f (writeGrantG Γ.kv (hdrBindV Γ.kv.rlog (auth.mdTokenOf md)) rq L₀)
+        (fun σ => iprop(Q σ ∗ writeGrantG Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) rq L₀ σ)) :=
+  kvAu1G_stash_upd Γ.kv f _ _ Q _ _ (tokAttV Γ.kv.rlog P om (auth.mdTokenOf md))
+    (by unfold attTokV; exact tokAttV_of_attempt conn Γ.kv.rlog P om md _ grpcConnN_kvAuM)
+    (fun σ => grantD_of_V Γ P om ho (auth.mdTokenOf md) rq L₀ σ)
+
+/-- **`etcdPutSpecVOn_D` at an attempt**: the token fact from the attempt (`attTokV`), not given. -/
+theorem etcdPutSpecVOn_Datt [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : ServerRaftNames)
+    (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (om : GrpcMd) (ho : outTokOk P om) (conn : Loc)
+    (md : GrpcMd) (o : OpFull) (L₀ : List EntryModel) (Q : KVState → IProp GF) (Ψe : GoString → IProp GF)
+    (hl : o.leaseID = W64 0 ∨ Γ.kv.lm = .revocable) :
+    (□ ∀ d, Ψe d) ∗ attTokV conn Γ.kv.rlog P om md ∗ srvReqLogLb γR L₀ ∗
+        writeAuD Γ.kv P (.put o) L₀ Q ⊢
+      etcdPutSpecVOn Γ md o (fun m => writePostD eps Γ γR P (irrPut o) L₀ Q
+        (fun σ => m.hdr.revision = W64 ((σ.rev + 1 : Nat) : Int) ∧ kvRevFits (σ.rev + 1) ∧ kvLogOk σ)) Ψe := by
+  unfold etcdPutSpecVOn writeAuD
+  iintro ⟨#HΨe, #Ha, #HL0, #Hau⟩
+  isplitr
+  · iexact HΨe
+  iexists (fun σ => iprop(Q σ ∗
+    writeGrantG Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) (irrPut o) L₀ σ))
+  isplitr
+  · ipureintro; exact hl
+  isplitl []
+  · iexists L₀
+    isplitr
+    · rw [← hr]; iunfold srvReqLogLb at HL0; iexact HL0
+    iapply (kvAu1G_of_Datt Γ P om ho conn md _ _ L₀ Q)
+    iframe Ha
+    simp only [opGrantD]
+    iexact Hau
+  iintro %m Hm -
+  unfold writePostD putStOkVOn
+  iintro %mid Hs
+  icases Hm with ⟨%σ, ⟨HQ, #Hg⟩, %Hp⟩
+  iexists σ
+  iframe HQ
+  isplitr
+  · ipureintro; exact ⟨Hp.1, Hp.2.2.1, Hp.2.2.2.1⟩
+  iapply (writeCheckedD_of_GL eps Γ γR hr P _ L₀ σ mid)
+  iframe Hs Hg
+
+/-- **`etcdDeleteSpecVOn_D` at an attempt** (as `etcdPutSpecVOn_Datt`). -/
+theorem etcdDeleteSpecVOn_Datt [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : ServerRaftNames)
+    (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (om : GrpcMd) (ho : outTokOk P om) (conn : Loc)
+    (md : GrpcMd) (o : OpFull) (L₀ : List EntryModel) (Q : KVState → IProp GF) (Ψe : GoString → IProp GF) :
+    (□ ∀ d, Ψe d) ∗ attTokV conn Γ.kv.rlog P om md ∗ srvReqLogLb γR L₀ ∗
+        writeAuD Γ.kv P (.deleteRange o) L₀ Q ⊢
+      etcdDeleteSpecVOn Γ md o (fun m => writePostD eps Γ γR P (irrDeleteRange o) L₀ Q
+        (fun σ => m.deleted = W64 ((rangeIn σ.kvs o).length : Int) ∧
+          m.prevs = (if o.base.prevKV then rangeIn σ.kvs o else []) ∧
+          m.hdr.revision = W64 ((kvOpStep (.deleteRange o) σ).rev : Int) ∧ kvRevFits (σ.rev + 1) ∧
+          kvLogOk σ ∧ kvLogOk (kvOpStep (.deleteRange o) σ))) Ψe := by
+  unfold etcdDeleteSpecVOn writeAuD
+  iintro ⟨#HΨe, #Ha, #HL0, #Hau⟩
+  isplitr
+  · iexact HΨe
+  iexists (fun σ => iprop(Q σ ∗
+    writeGrantG Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) (irrDeleteRange o) L₀ σ))
+  isplitl []
+  · iexists L₀
+    isplitr
+    · rw [← hr]; iunfold srvReqLogLb at HL0; iexact HL0
+    iapply (kvAu1G_of_Datt Γ P om ho conn md _ _ L₀ Q)
+    iframe Ha
+    simp only [opGrantD]
+    iexact Hau
+  iintro %m Hm -
+  unfold writePostD delStOkV
+  iintro %mid Hs
+  icases Hm with ⟨%σ, ⟨HQ, #Hg⟩, %Hp⟩
+  iexists σ
+  iframe HQ
+  isplitr
+  · ipureintro; exact Hp
+  iapply (writeCheckedD_of_GL eps Γ γR hr P _ L₀ σ mid)
+  iframe Hs Hg
+
+/-! ## A call's precondition at every member, its reply told the member -/
+
+/-- **A spec monotone in its reply's continuation** (persistently: the conjuncts of `anySpecMd` share it). -/
+def postMonoMd {Req Rep : ProtoMsg GF} (S : GrpcSpecMd Req Rep) : Prop :=
+  ∀ md m (Φ Φ' : Rep.M → IProp GF) Ψe, S md m Φ Ψe ∗ □ (∀ r, Φ r -∗ Φ' r) ⊢ S md m Φ' Ψe
+
+/-- **The precondition of a call to the endpoints of `ms`, at every attempt** (`attemptPre` at the members'
+conjunction `anySpecMd`): each member's entry from `R` and the attempt (`hpre`, its reply `Φm mid`), and the reply
+with the member that served it (`servedBy`) the caller's `Φ` (`hpost`). -/
+theorem attemptPre_any [π : NetProtoGS] {Req Rep : ProtoMsg GF} (Γ : DistView) (conn : Loc) (om : GrpcMd)
+    (ms : List (GoString × w64)) (S : w64 → GrpcSpecMd Req Rep) (hS : ∀ mid, postMonoMd (S mid)) (m : Req.M)
+    (Φ : Rep.M → IProp GF) (Ψe : GoString → IProp GF) (Φm : w64 → Rep.M → IProp GF) (R : IProp GF)
+    [Persistent R]
+    (hpre : ∀ mid md, R ∗ clientAttemptMd conn om md ⊢ S mid md m (Φm mid) Ψe)
+    (hpost : ∀ mid r, servedBy (ms.map Prod.fst) Γ mid ∗ Φm mid r ⊢ Φ r) :
+    R ∗ ([∗list] x ∈ ms, etcdAddrAt (Gg := hG.goose_globalGS) x.1 Γ x.2) ⊢
+      attemptPre conn om (anySpecMd ms (fun x => S x.2)) m Φ Ψe := by
+  have key : ∀ md k (x : GoString × w64), ms[k]? = some x →
+      R ∗ ([∗list] x ∈ ms, etcdAddrAt (Gg := hG.goose_globalGS) x.1 Γ x.2) ∗ clientAttemptMd conn om md ⊢
+        S x.2 md m Φ Ψe := by
+    intro md k x hk
+    iintro ⟨#HR, #Hms, #Hmd⟩
+    ihave #Ha := BigSepL.bigSepL_lookup (Φ := fun _ x => etcdAddrAt (Gg := hG.goose_globalGS) x.1 Γ x.2) hk $$ Hms
+    ihave #Hs := servedBy_of_mem Γ ms x (List.mem_of_getElem? hk) $$ Ha
+    iapply (hS x.2 md m (Φm x.2) Φ Ψe)
+    isplitl []
+    · iapply (hpre x.2 md)
+      iframe HR Hmd
+    · imodintro
+      iintro %r Hr
+      iapply (hpost x.2 r)
+      iframe Hs Hr
+  unfold attemptPre anySpecMd
+  iintro ⟨#HR, #Hms⟩ %md #Hmd
+  iapply (BigAndL.bigAndL_intro (key md))
+  iframe HR Hms Hmd
+
+/-- `Put`'s entry is monotone in its reply. -/
+theorem etcdPutSpecVOn_mono (Γ : DistView) : postMonoMd (etcdPutSpecVOn (GF := GF) Γ) := by
+  intro md o Φ Φ' Ψe
+  unfold etcdPutSpecVOn
+  iintro ⟨⟨#HΨ, %Q, Hl, HL, Hk⟩, #Hw⟩
+  isplitr
+  · iexact HΨ
+  iexists Q
+  iframe Hl HL
+  iintro %r H1 H2
+  iapply Hw
+  iapply Hk $$ H1 H2
+
+/-- `DeleteRange`'s entry is monotone in its reply. -/
+theorem etcdDeleteSpecVOn_mono (Γ : DistView) : postMonoMd (etcdDeleteSpecVOn (GF := GF) Γ) := by
+  intro md o Φ Φ' Ψe
+  unfold etcdDeleteSpecVOn
+  iintro ⟨⟨#HΨ, %Q, HL, Hk⟩, #Hw⟩
+  isplitr
+  · iexact HΨ
+  iexists Q
+  iframe HL
+  iintro %r H1 H2
+  iapply Hw
+  iapply Hk $$ H1 H2
 
 end client
 
