@@ -22,7 +22,9 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.Assumptions]
 
-/-- `q.Available(v)` (`func (*passthroughQuota) Available(any) bool { return true }`, `quota.go:50`): `true`, for any receiver and argument (the quota of a negative `--quota-backend-bytes`, which `NewBackendQuota` disables). -/
+/-- `q.Available(v)` (`func (*passthroughQuota) Available(any) bool { return true }`, `quota.go:50`):
+`true`, for any receiver and argument (the quota `NewBackendQuota` returns for a negative
+`--quota-backend-bytes`: quotas disabled). -/
 abbrev storage.passthroughQuota.Available.spec : Prop :=
   ∀ (q : Loc) (v : GoInterface),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage }}

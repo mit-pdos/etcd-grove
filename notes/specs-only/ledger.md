@@ -30512,6 +30512,19 @@ path, so `storage.NewBackendQuota.wp_proof` becomes a theorem and the opaque pre
 (the premise stays until 9): 1 the quota's functions proved; 3 alarms in the server's KV model; 4 alarm store/boot over
 a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`NoSpaceDead*` deleted); 7
 `quotaAlarmer.check`'s NOSPACE branch; 8 `chainStep`'s quota arm; 9 retirement. Each step's texts go to coordinator-E first.
+### 2026-12-10 #89 step 1 (done, branch `i89d4-quota/2026-12-10`; approved coordinator-E #89 7587750370)
+- Translated with bodies (`storage.toml`): `NewBackendQuota`, `BackendQuota.Available`, `passthroughQuota.{Available,Cost}`,
+  `quotaLogOnce` (gen-init allocates the zero `Once`; storage's fact stays `True`).
+- `backend.backend.Size.spec`: pre `metricsInv b` (was `isBackend γ P W Pk b`; γ P W Pk dropped), post unchanged;
+  `backend.metricsInv_of_isBackend` (`InvBackend.lean`) for its callers (`bootstrapBackend`, `BackendBridge.bk_size`,
+  `apply.quotaBackend_of_isBackend`).
+- New proved specs: `storage.BackendQuota.Available.spec` (post `True`; stated at `HeapGS HasLC.hasLC`, as
+  `apply.quotaBackend` is), `storage.passthroughQuota.Available.spec` (post `b = true`), `storage.passthroughQuota.Cost.spec`
+  (post `True`). Not linked (gen-link `--check` does not need it); linking them is three lines of
+  `etc/link-lean-first-apply.txt`.
+- Found for step 9: `NewBackendQuota`'s proof needs storage's init fact to keep `quotaBackendBytes`'s `gaugeSetSpec`,
+  `DefaultQuotaSize`/`maxQuotaSize`'s `↦□` and `isOnce quotaLogOnce True True` (a gen-init fact change: `isPkgInit storage`
+  claims more). Draft: `/shared/tmp/etcd-grove-d4/i89/NewBackendQuota-draft.lean`.
 ### 2026-12-10 #89 Q-G1: `chainStep`'s quota arm excludes "applied, then `ErrNoSpace`"
 - **Spec:** `apply.chainStep`'s `.quota c` arm (`Proof/go_etcd_io/etcd/server/v3/etcdserver/apply/Chain.lean:194-198`):
   `| .quota c, rq, log, o => chainStep B c rq log o`.
