@@ -314,7 +314,7 @@ theorem compLife_alloc (L : GooseLocalGS GF) (cl : DataCl GF) (R : Fs.Roots) (rw
       isplitl [Hf2]
       · unfold dataFresh; iexact Hf2
       ipureintro
-      exact ⟨DbFresh.absent, ⟨rfl, rfl⟩, fun _ h => h⟩
+      exact ⟨DbFresh.absent, ⟨rfl, rfl⟩, fun _ h _ => h⟩ -- (D10 carry guard, applied by H7)
     iapply Perennial.EtcdGrove.Robust.dataKBLeft_gone cl (d := DataAbs.empty) rfl
   isplitl [Hix Hrm]
   · iexists 0

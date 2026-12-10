@@ -152,13 +152,24 @@ theorem tie_out {idx : backend.Data → Nat} {x : Nat} {D0 Dl Dc D' : backend.Da
   · exact ⟨hw.1, fun h => (hw.2.2 h).1⟩
   · exact ⟨hw.2.1, fun h => (hw.2.2 h).2⟩
 
+open Classical in
+/-- (D10) **The abstract `db` at a backend's data**: none for an empty one (a crash outcome at the payload's data). -/
+noncomputable def dbAt (D : backend.Data) : Option backend.Data := if D = ∅ then none else some D
+
+theorem dbAt_empty : dbAt ∅ = none := by unfold dbAt; simp
+
+theorem dbAt_of_ne {D : backend.Data} (h : D ≠ ∅) : dbAt D = some D := by unfold dbAt; simp [h]
+
+theorem dbAt_getD (D : backend.Data) : (dbAt D).getD ∅ = D := by
+  unfold dbAt; by_cases hz : D = ∅ <;> simp [hz]
+
 /-- (D10) **A pre-birth crash at the payload's backend** `D'` (an open arm, `d` the state at the open, `dataDbTie` at its
 pair): the outcome at rest at `D'` (`none` for an empty one) keeps the lifecycle's tie and every phase, `.none` behind
 its guard (the payload left a pre-`wal.Create` stage, the client's `KBpre`); a pending phase's live stage is the open's
 `Dl`, whose liveness the payload kept (`dataKBTie`). -/
 theorem freshTie_pay {C : CoupleCtx} {d d' : DataAbs} {b : DbFresh} {Dl Dc D' : backend.Data}
     (hdbt : dataDbTie d Dl Dc) (hft : freshTie C d b) (hl : dbLive Dl → dbLive D')
-    (hdb : d'.db = if D' = ∅ then none else some D') (hp : d'.pend = none) :
+    (hdb : d'.db = dbAt D') (hp : d'.pend = none) :
     ∃ b', freshTie C d' b' ∧
       ∀ k, phaseOk C k b → (k ≠ .none ∨ ∀ D, d'.db = some D → D ≠ ∅ → C.preCreate D) → phaseOk C k b' := by
   have hpend : ∀ md, phaseOk C (.pending md) b → dbLive D' := by
@@ -167,12 +178,12 @@ theorem freshTie_pay {C : CoupleCtx} {d d' : DataAbs} {b : DbFresh} {Dl Dc D' : 
     obtain ⟨-, -, -, hlv⟩ := hft
     exact hl (hlv hD1 Dl (.inl hdbt.1))
   by_cases hz : D' = ∅
-  · refine ⟨.absent, ⟨by simp [hdb, hz], hp⟩, fun k hk _ => ?_⟩
+  · refine ⟨.absent, ⟨by simp [hdb, hz, dbAt_empty], hp⟩, fun k hk _ => ?_⟩
     cases k with
     | none => trivial
     | unsaved _ => trivial
     | pending md => exact absurd (hpend md hk) (by rw [hz]; exact fun h => dbLive_ne h rfl)
-  · have hdb' : d'.db = some D' := by simp [hdb, hz]
+  · have hdb' : d'.db = some D' := by rw [hdb, dbAt_of_ne hz]
     refine ⟨.stage D', ⟨by simp [hdb'], .inl hdb', fun h X hX => ?_, fun h X hX => ?_⟩, fun k hk hg => ?_⟩
     · rcases hX with hX | hX
       · rw [hdb'] at hX; cases hX; exact h
@@ -1686,7 +1697,8 @@ theorem dataBody_crash_opened : dataBodyCrashAt (GF := GF) (G := G) .opened := b
       obtain ⟨d', hc, hp', hz', hsn⟩ := out_gone hz
       imodintro
       iexists [], d'
-      isplitr; · ipureintro
+      isplitr
+      · ipureintro
         exact ⟨.inl hc, hp', hsn, fun y hy => by cases hy, hcl hc, tie_floor hdbt hx hc,
           fun h => absurd h (tie_none hdbt hc)⟩
       isplitr
@@ -1699,20 +1711,20 @@ theorem dataBody_crash_opened : dataBodyCrashAt (GF := GF) (G := G) .opened := b
       imod dataRec_crash Q L L' (D2 ++ (D1 ++ D)) tt V' c cl g i0 js Dd x Dl γo hQ nec hent hi0
         $$ Hc1 Hl1 Hl2 Hcr HH Hpin Htok Hγ Hr with ⟨%D', %hD', Hfile, HKc, Hr⟩
       -- (D10) the outcome at the payload's backend (`none` for an empty one)
-      obtain ⟨d', hdb', hp', hsn⟩ : ∃ d' : DataAbs, d'.db = (if D' = ∅ then none else some D') ∧
+      obtain ⟨d', hdb', hp', hsn⟩ : ∃ d' : DataAbs, d'.db = dbAt D' ∧
           d'.pend = none ∧ d'.snaps = d.snaps :=
-        ⟨{ d with db := if D' = ∅ then none else some D', pend := none }, rfl, rfl, rfl⟩
+        ⟨{ d with db := dbAt D', pend := none }, rfl, rfl, rfl⟩
       imodintro
       iexists [i0], d'
-      isplitr; · ipureintro
+      isplitr
+      · ipureintro
         exact ⟨.inr ⟨rfl, hsn, hp'⟩, hp', hsn, fun y hy => by rw [List.mem_singleton.1 hy]; exact hent,
           freshTie_pay hdbt hfrt hD'.2 hdb' hp', fun _ _ => by rw [hxz]; exact Nat.zero_le _,
           fun _ => by rw [hxz]; exact Nat.zero_le _⟩
       isplitl [Hfile]
       · unfold dataSnapDbIdle; iright; iexists i0
         isplitr; · ipureintro; rw [namesOf_cur_mem V' js _ _ (by simp [NameSet.Mem])]; exact hent
-        have hgd : ((if D' = ∅ then none else some D' : Option backend.Data)).getD ∅ = D' := by
-          by_cases hz : D' = ∅ <;> simp [hz]
+        have hgd : (dbAt D').getD ∅ = D' := dbAt_getD D'
         rw [hdb', hgd]
         unfold bbolt.fileHoldsMDurCI
         icases Hfile with (Hf | ⟨%h0, Hf⟩)
@@ -1722,8 +1734,8 @@ theorem dataBody_crash_opened : dataBodyCrashAt (GF := GF) (G := G) .opened := b
         · ileft; iframe Hf; ipureintro; exact h0
       isplitl [HKc]
       · by_cases hz : D' = ∅
-        · iclear HKc; iapply dataKBLeft_gone cl (by rw [hdb']; simp [hz])
-        · iapply dataKBLeft_some cl (by rw [hdb']; simp [hz]) $$ HKc
+        · iclear HKc; iapply dataKBLeft_gone cl (by rw [hdb', dbAt_getD]; exact hz)
+        · iapply dataKBLeft_some cl (by rw [hdb', dbAt_of_ne hz]) $$ HKc
       rw [List.singleton_append]; iexact Hr
   imod Hdbs with ⟨%D3, %d', %hd', Hsdb, HKL, Hr⟩
   obtain ⟨hc, hp', hsn, hD3, hcl', hxf1, hxf0⟩ := hd'
@@ -1882,9 +1894,9 @@ theorem dataBody_crash_moved : dataBodyCrashAt (GF := GF) (G := G) .moved := by
   imod dataBk_crash Q L L' (D2 ++ (D1 ++ D)) tt V' c cl g i0 J x Dl hQ nec hdb hi0 $$ Hc1 Hcr HH Hbo Hγ Hr
     with ⟨%D', %hD', Hfile, HKc, Hr⟩
   -- (D10) the outcome at the payload's backend (`none` for an empty one)
-  obtain ⟨d', hdb', hp', hsn⟩ : ∃ d' : DataAbs, d'.db = (if D' = ∅ then none else some D') ∧
+  obtain ⟨d', hdb', hp', hsn⟩ : ∃ d' : DataAbs, d'.db = dbAt D' ∧
       d'.pend = none ∧ d'.snaps = d.snaps :=
-    ⟨{ d with db := if D' = ∅ then none else some D', pend := none }, rfl, rfl, rfl⟩
+    ⟨{ d with db := dbAt D', pend := none }, rfl, rfl, rfl⟩
   -- the snapshot directory
   have hlkJ := hlk jd jm J hrd h1' h2
   iunfold dataSnapNew at Hsn
@@ -1942,8 +1954,7 @@ theorem dataBody_crash_moved : dataBodyCrashAt (GF := GF) (G := G) .moved := by
     unfold dataSnapDbIdle
     iright; iexists i0
     isplitr; · ipureintro; rw [namesOf_cur_mem V' J _ _ (by simp [NameSet.Mem])]; exact hdb
-    have hgd : ((if D' = ∅ then none else some D' : Option backend.Data)).getD ∅ = D' := by
-      by_cases hz : D' = ∅ <;> simp [hz]
+    have hgd : (dbAt D').getD ∅ = D' := dbAt_getD D'
     rw [hdb', hgd]
     unfold bbolt.fileHoldsMDurCI
     icases Hfile with (Hf | ⟨%h0, Hf⟩)
@@ -1956,8 +1967,8 @@ theorem dataBody_crash_moved : dataBodyCrashAt (GF := GF) (G := G) .moved := by
       (fun _ _ => by rw [hxz]; exact Nat.zero_le _) (fun _ => by rw [hxz]; exact Nat.zero_le _) hxz
     isplitl [HKc]
     · by_cases hz : D' = ∅
-      · iclear HKc; iapply dataKBLeft_gone cl (by rw [hdb']; simp [hz])
-      · iapply dataKBLeft_some cl (by rw [hdb']; simp [hz]) $$ HKc
+      · iclear HKc; iapply dataKBLeft_gone cl (by rw [hdb', dbAt_getD]; exact hz)
+      · iapply dataKBLeft_some cl (by rw [hdb', dbAt_of_ne hz]) $$ HKc
     iframe Hfr Hix HsC
   isplitr
   · unfold dataSnapIdleTie; iright; iright; iexists jd, J
