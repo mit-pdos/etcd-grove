@@ -58,7 +58,7 @@ variable [raft_sem : go_etcd_io.raft.v3.Assumptions]
 /-- **compact's `checkCompactRev`, linked.** -/
 theorem wp_checkCompactRev [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : checkCompactRev.spec (GF := GF) (hG := hG) :=
   checkCompactRev.wp_proof context.wp_Background context.WithTimeoutBackground.wp_proof
-    context.WithTimeoutBackgroundMd.wp_proof context.wp_ErrAny WithRev.wp_proof Watch_dist.wp_proof
+    context.WithTimeoutBackgroundMd.wp_proof context.wp_ErrAny WithRev.wp_proof (Watch_dist.wp_proof client.v3.watcher.wp_Watch context.wp_ErrAny)
     etcdstart.wp_CompactRev client.v3.kv.wp_Get
 
 /-- **compact's orchestrator, linked.** -/
@@ -68,7 +68,7 @@ theorem wp_RunCompact [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
     context.wp_Background context.WithTimeoutBackground.wp_proof context.wp_ErrAny
     EtcdGrove.Client.Close.wp_proof WithRev.wp_proof _root_.Perennial.time.wp_AfterFunc
     _root_.Perennial.time.Timer.wp_Stop etcdstart.wp_Collect client.v3.kv.wp_Put client.v3.kv.wp_Get
-    client.v3.kv.wp_Compact Watch_dist.wp_proof
+    client.v3.kv.wp_Compact (Watch_dist.wp_proof client.v3.watcher.wp_Watch context.wp_ErrAny)
 
 end linked
 

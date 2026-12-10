@@ -98,6 +98,8 @@ theorem CompactorNode.wp_proof
   iunfold cN at HcN
   icases HcN with ⟨%π, %ρ, %Γ, %γr, %Hpp, #Haddr, #Hms, #HkvI, #Hw, #Hcs, #Hep⟩
   obtain ⟨hauth, hcret, hpl, htb, hlen⟩ := Hpp
+  -- the table clients' watcher environment's stand-in tag, at mode `off` (`etcd_dist.tableWEnv`)
+  imod (auth.modeTag_alloc (GF := GF) auth.AuthMode.off) with ⟨%tg, #Htg⟩
   icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨Hlt, Hrest⟩
   ihave #Prem : isPkgInit (PROP := IProp GF)
       pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote $$ []
@@ -106,11 +108,11 @@ theorem CompactorNode.wp_proof
   wp_if_destruct
   · -- the writer: one client, the op `WriterAt(cli, WriteKeyShared)` answering no logs
     have hc0 : c = W64 0 := of_decide_eq_true Hif.symm
-    wp_apply (wp_ConnectRetry eps epsL (Classical.choice hV) htb hpl) $$ [Hlt]
+    wp_apply (wp_ConnectRetry eps epsL (etcd_dist.tableWEnv Γ epsL tg (Classical.choice hV)) htb hpl) $$ [Hlt]
       as %cl ⟨Hlt, #Hnc, #Hnp, -⟩
     · iframe #; iframe
-    ihave #Hcl1 := cmpClient_of_new hl wp_Watch wp_ErrAny hAs cl epsL (Classical.choice hV) Γ hauth
-      $$ [Hnc Hnp Hms]
+    ihave #Hcl1 := cmpClient_of_new hl wp_Watch wp_ErrAny hAs cl epsL tg (Classical.choice hV) Γ hauth hpl.1
+      $$ [Hnc Hnp Hms Htg]
     · iframe #
       isplitl []; iPkgInit
       isplitl []; iPkgInit
@@ -177,12 +179,12 @@ theorem CompactorNode.wp_proof
       unfold compactorMachines at hlt; push_cast at hlt; omega
     imod ownSlice_persist _ _ _ $$ Hout with #Hout
     (try wp_auto)
-    wp_apply (wp_ConnectRetry out (etcd_dist.rotateL epsL (sint.nat c)) (Classical.choice hV) htb
+    wp_apply (wp_ConnectRetry out (etcd_dist.rotateL epsL (sint.nat c)) (etcd_dist.tableWEnv Γ (etcd_dist.rotateL epsL (sint.nat c)) tg (Classical.choice hV)) htb
       (etcd_dist.plainEndpoints_rotateL hpl _)) $$ [Hlt] as %cl ⟨Hlt, #Hnc, #Hnp, -⟩
     · iframe #; iframe
     ihave #Hms' := membersAt_rotateL Γ epsL (sint.nat c) $$ Hms
     ihave #Hcl1 := cmpClient_of_new hl wp_Watch wp_ErrAny hAs cl (etcd_dist.rotateL epsL (sint.nat c))
-      (Classical.choice hV) Γ hauth $$ [Hnc Hnp Hms']
+      tg (Classical.choice hV) Γ hauth (etcd_dist.plainEndpoints_rotateL hpl _).1 $$ [Hnc Hnp Hms' Htg]
     · iframe #
       isplitl []; iPkgInit
       isplitl []; iPkgInit
@@ -208,7 +210,7 @@ theorem CompactorNode.wp_proof
         unfold reportOp
         iintro %sys %x %iv !> %Φr ⟨Hlt, -⟩ HΦr
         (try wp_auto)
-        wp_apply (wp_NewOwn cl (distEtcd (etcd_dist.rotateL epsL (sint.nat c)) (Classical.choice hV) Γ) Γ.kv γ
+        wp_apply (wp_NewOwn cl (distEtcd (etcd_dist.rotateL epsL (sint.nat c)) (etcd_dist.tableWEnv Γ (etcd_dist.rotateL epsL (sint.nat c)) tg (Classical.choice hV)) Γ) Γ.kv γ
           (distEtcd_kvSame _ _ _) hcret) as %c' %γc ⟨Hic, Hlb⟩
         · iframe #
         (try wp_auto)
@@ -251,7 +253,7 @@ theorem CompactorNode.wp_proof
   ihave IH : (∃ (k : w64) (cs : GoSlice) (clL : List Loc),
       "i" ∷ i_ptr ↦ k ∗ "clis" ∷ clis_ptr ↦ cs ∗ "Hsl" ∷ cs ↦* clL ∗
       "Hscap" ∷ ownSliceCap Loc cs (DFrac.own 1) ∗ "Hlt" ∷ levelTok 0 ∗
-      "#Hcl" ∷ □ ([∗list] cl ∈ clL, k8sClient (distEtcd epsL (Classical.choice hV) Γ) cl ∗
+      "#Hcl" ∷ □ ([∗list] cl ∈ clL, k8sClient (distEtcd epsL (etcd_dist.tableWEnv Γ epsL tg (Classical.choice hV)) Γ) cl ∗
         clientKvOk cl Γ.kv ∗ clientKvOkNR cl Γ.kv ∗ clientWatchOk cl Γ.kv) ∗
       "%Hk" ∷ ⌜clL.length = sint.nat k ∧ 0 ≤ sint.Z k ∧ sint.Z k ≤ 2⌝ : IProp GF)
     $$ [i clis Hnil Hcap Hlt]
@@ -266,11 +268,11 @@ theorem CompactorNode.wp_proof
     ipureintro; decide
   wp_for IH
   wp_if_destruct
-  · wp_apply (wp_ConnectRetry eps epsL (Classical.choice hV) htb hpl) $$ [Hlt]
+  · wp_apply (wp_ConnectRetry eps epsL (etcd_dist.tableWEnv Γ epsL tg (Classical.choice hV)) htb hpl) $$ [Hlt]
       as %cl ⟨Hlt, #Hnc, #Hnp, -⟩
     · iframe #; iframe
-    ihave #Hcl1 := cmpClient_of_new hl wp_Watch wp_ErrAny hAs cl epsL (Classical.choice hV) Γ hauth
-      $$ [Hnc Hnp Hms]
+    ihave #Hcl1 := cmpClient_of_new hl wp_Watch wp_ErrAny hAs cl epsL tg (Classical.choice hV) Γ hauth hpl.1
+      $$ [Hnc Hnp Hms Htg]
     · iframe #
       isplitl []; iPkgInit
       isplitl []; iPkgInit
@@ -384,7 +386,7 @@ theorem CompactorNode.wp_proof
         wp_apply (wp_load_slice_index cs (sint.Z k) clL DFrac.discard cl Hk.1) $$ [] as -
         · iframe #; ipureintro; exact hcl
         ihave #Hc1 := (BigSepL.bigSepL_lookup (Φ := fun _ cl =>
-          iprop(k8sClient (distEtcd epsL (Classical.choice hV) Γ) cl ∗
+          iprop(k8sClient (distEtcd epsL (etcd_dist.tableWEnv Γ epsL tg (Classical.choice hV)) Γ) cl ∗
             clientKvOk cl Γ.kv ∗ clientKvOkNR cl Γ.kv ∗ clientWatchOk cl Γ.kv)) hcl) $$ Hcl
         icases Hc1 with ⟨#Hk8, #Hok, #Hnr, #Hwo⟩
         (try wp_auto)
@@ -407,10 +409,10 @@ theorem CompactorNode.wp_proof
         wp_apply wp_fork_level0 $$ [Hdone Hcell]
         · iintro Hlt0
           (try wp_auto)
-          wp_apply (wp_NewShared cl (distEtcd epsL (Classical.choice hV) Γ) Γ.kv γ
+          wp_apply (wp_NewShared cl (distEtcd epsL (etcd_dist.tableWEnv Γ epsL tg (Classical.choice hV)) Γ) Γ.kv γ
             (distEtcd_kvSame _ _ _) hcret) $$ [Hlt0] as %c' ⟨Hlt0, %cl', %γc, Hic, Hlb⟩
           · iframe #; iframe
-            rw [show (distEtcd epsL (Classical.choice hV) Γ).eps = epsL from rfl]; iexact Heps2
+            rw [show (distEtcd epsL (etcd_dist.tableWEnv Γ epsL tg (Classical.choice hV)) Γ).eps = epsL from rfl]; iexact Heps2
           (try wp_auto)
           wp_apply (wp_Sample cl γr Γ.kv Γ.kv γ c' cl' γc (kvSame_refl _)) $$ [Hlt0 Hic Hlb]
             as %v ⟨Hlt0, %m, Hv, %Hm⟩

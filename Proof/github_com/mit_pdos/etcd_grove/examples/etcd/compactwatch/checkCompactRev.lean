@@ -101,7 +101,9 @@ theorem checkCompactRev.wp_proof
   iunfold kvReadAu at Hau
   iunfold kvAu at Hau
   -- `cch := cli.Watcher.Watch(cctx, key, clientv3.WithRev(2))`
-  wp_apply (wp_Watch w _ γr.kv cctx
+  have wp_WatchF := wp_Watch false
+  simp only [Bool.false_eq_true, ↓reduceIte] at wp_WatchF
+  wp_apply (wp_WatchF w _ γr.kv cctx
       ({ Values := ∅, Deadline := none, Done_gn := γctx, PDone := iprop(True) } :
         context.ContextDesc (IProp GF)) none
       key optsSl ([withRevM (W64 2)] : List (OpFull → OpFull)) (W64 2)

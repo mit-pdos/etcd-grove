@@ -669,17 +669,19 @@ def rowSrc (V : WEnv GF) : IProp GF :=
 instance rowSrc_persistent (V : WEnv GF) : Persistent (rowSrc V) := by
   unfold rowSrc; infer_instance
 
-/-- **The epoch laws `watchConnFacts` carries** (persistent; #92 watchdist): the firing capability (`fireCap`)
-and the row's source (`rowSrc`). One conjunct, so that the sites that destructure `watchConnFacts` by position
-stay. (The watch condition, `onceLaw`, holds outright: `onceLaw_holds`.) -/
-def watchEpLaws (V : WEnv GF) : IProp GF := iprop(fireCap V ∗ rowSrc V)
+/-- **The epoch laws `watchConnFacts` carries** (persistent; #92 watchdist): the row's source (`rowSrc`). One
+conjunct, so that the sites that destructure `watchConnFacts` by position stay. (The watch condition, `onceLaw`,
+holds outright: `onceLaw_holds`; #92 watchdist S3, option C: the firing capability `fireCap`, which a client of the
+service table has not, is `isClientWatcher`'s, outside the lock's facts: only `watcher.Watch.spec` reads it.) -/
+def watchEpLaws (V : WEnv GF) : IProp GF := iprop(rowSrc V)
 
 instance watchEpLaws_persistent (V : WEnv GF) : Persistent (watchEpLaws V) := by
   unfold watchEpLaws; infer_instance
 
 /-- **An epoch's KV facts** (persistent; #92 watchdist, design §3; in place of `srvKVFacts`): its watch facts'
-laws at the cluster's KV (`wLawsAt`: the fire and compaction laws) and the firing capability. -/
-def epKV (V : WEnv GF) : IProp GF := iprop(wLawsAt V.kv V.W ∗ fireCap V)
+laws at the cluster's KV (`wLawsAt`: the fire and compaction laws). (S3: no firing capability; a response that
+reports no state takes the watch's first firing, `wsAu`.) -/
+def epKV (V : WEnv GF) : IProp GF := iprop(wLawsAt V.kv V.W)
 
 instance epKV_persistent (V : WEnv GF) : Persistent (epKV V) := by
   unfold epKV; infer_instance
@@ -790,8 +792,7 @@ instance watchConnFactsM_persistent (V : WEnv GF) : Persistent (watchConnFactsM 
 stub** (persistent; see the file header; #92 watchdist, 2026-12-10, design §4: one-way, over any servers): the
 connection to the members' addresses, the `Watch` stream registered at each with one request content
 (`watchUpW`) and a specification the client reads one way (`watchSpecW`: each response's content is some server's
-and watch facts' meeting `wLawsAt`), the epoch laws (`watchEpLaws`: the watch condition, the firing capability, the
-row's source), the packages', the prefix not empty, a member. It reads no `addr`, `R` or `W` (`watchConnFacts_atM`);
+and watch facts' meeting `wLawsAt`), the epoch laws (`watchEpLaws`: the row's source), the packages', the prefix not empty, a member. It reads no `addr`, `R` or `W` (`watchConnFacts_atM`);
 the in-process form, with each member's facts, is `watchConnFactsM`. -/
 def watchConnFacts (V : WEnv GF) : IProp GF :=
   iprop(etcdWatchConn V.conn V.addrs V.ics ∗
@@ -802,6 +803,14 @@ def watchConnFacts (V : WEnv GF) : IProp GF :=
 
 instance watchConnFacts_persistent (V : WEnv GF) : Persistent (watchConnFacts V) := by
   unfold watchConnFacts; infer_instance
+
+/-- **The facts of an in-process client's connection** (persistent; #92 watchdist S3): `watchConnFacts` and the
+firing capability (`fireCap`), which `isClientWatcher` holds beside the lock's facts. What the builders of a
+client of in-process members give (`watchConnFacts_ofM`). -/
+def watchConnFactsF (V : WEnv GF) : IProp GF := iprop(watchConnFacts V ∗ fireCap V)
+
+instance watchConnFactsF_persistent (V : WEnv GF) : Persistent (watchConnFactsF V) := by
+  unfold watchConnFactsF; infer_instance
 
 /-- **The `Watch` stream registered with one content at every member** (SW1): each member's
 registration holds of `watchUpW` (`isGrpcStreamMd_mono`). -/
@@ -867,15 +876,12 @@ theorem watchConnFacts_regW (V : WEnv GF) :
 theorem watchConnFacts_atM (V : WEnv GF) (x : EpM GF) : watchConnFacts (V.atM x) = watchConnFacts V := rfl
 
 /-- **An epoch's facts** (W3b; #92 watchdist, design §3): at `V.atEp a n`, the canonical watch facts of the list
-`n`: their laws (`srvWLaws_canon`), the watch condition (`onceLaw`), the KV laws (`wLawsAt_canon`) and the firing
-capability (which reads no epoch). -/
+`n`: their laws (`srvWLaws_canon`), the watch condition (`onceLaw`) and the KV laws (`wLawsAt_canon`). -/
 theorem watchConnFacts_cur (V : WEnv GF) (a : GoString) (n : GName) :
     watchConnFacts V ⊢ watchMemberFacts (V.atEp a n) ∗ ⌜V.pfx ≠ []⌝ := by
   iintro #H
   iunfold watchConnFacts at H
-  icases H with ⟨-, -, -, #He, -, -, -, -, %Hp⟩
-  iunfold watchEpLaws at He
-  icases He with ⟨#Hf, -⟩
+  icases H with ⟨-, -, -, -, -, -, -, -, %Hp⟩
   ihave #Ho := onceLaw_holds V
   iunfold onceLaw at Ho
   ihave #Hl := srvWLaws_canon V.W V.kv n
@@ -884,9 +890,8 @@ theorem watchConnFacts_cur (V : WEnv GF) (a : GoString) (n : GName) :
   isplitl
   · iunfold watchMemberFacts
     iunfold epKV
-    rw [show (V.atEp a n).W = wCanon V.W V.kv n from rfl, show (V.atEp a n).kv = V.kv from rfl,
-      show fireCap (V.atEp a n) = fireCap V from rfl]
-    iframe Hl Hon Hw Hf
+    rw [show (V.atEp a n).W = wCanon V.W V.kv n from rfl, show (V.atEp a n).kv = V.kv from rfl]
+    iframe Hl Hon Hw
   ipureintro; exact Hp.1
 
 /-- **The facts at another member** (W3b): `V`'s (they read no member). -/
@@ -973,6 +978,9 @@ structure WsPrm (GF : BundledGFunctors) where
   (`metadata.outMD ctx omd` in `watcher.Watch`'s precondition): the watch's stream key is
   `streamKeyOf omd` (until then of the pure `metadata.outgoingOf ctx`) -/
   omd : GrpcMd
+  /-- (#92 watchdist S3, 2026-12-10) the caller's channel's element is the weaker one of a client of the service
+  table (`watchStateElemPD` with no row, `outcElem`): `watcher.Watch.spec` at `tbl = true`'s watches -/
+  dist : Bool
 
 /-- **The key `key` and range end `ed` register exactly their range** (pure; G2, 2026-10-30,
 until then a prefix watch): every watcher range the server may register for a create of a key
@@ -1150,8 +1158,8 @@ theorem wsRow_of_authed (V : WEnv GF) (P : WsPrm GF) (tok : Option GoString) (md
   · iunfold watchConnFacts at Hc
     icases Hc with ⟨-, -, -, #He, -⟩
     iunfold watchEpLaws at He
-    icases He with ⟨-, #Hr⟩
-    iunfold rowSrc at Hr
+    iunfold rowSrc at He
+    icases He with #Hr
     ihave #Ht := Hr $$ %ht
     rw [v3rpc.watchAuthed_eq]
     unfold v3rpc.watchAuthedT
@@ -1165,17 +1173,37 @@ theorem wsRow_of_authed (V : WEnv GF) (P : WsPrm GF) (tok : Option GoString) (md
 /-- **The caller's channel's element** (D47): a response as one firing of the read update
 `Q`, at the watch's second cursor (`watchStateElem`, at `γ.cur2`: the cursor of a watch that
 promises completeness), with the row `Au` when it has events (G2: `wsRow`); (C3's watch side)
-its compaction revision the permit of the KV names `γk`. -/
-def outcElem (γk : KVNames) (γ : EtcdWatchNames) (o : OpFull) (Q : KVState → IProp GF)
+its compaction revision the permit of the KV names `γk`. (#92 watchdist S3) With `d` (`WsPrm.dist`), the
+weaker element of `Watch_dist` (`watchStateElemPD`, no row): the firing only on a response that carries the state. -/
+def outcElem (d : Bool) (γk : KVNames) (γ : EtcdWatchNames) (o : OpFull) (Q : KVState → IProp GF)
     (Au : IProp GF) : Int → go_etcd_io.etcd.client.v3.WatchResponse → IProp GF :=
-  watchStateElemP γk { γ with cur := γ.cur2 } o Q Au
+  if d then watchStateElemPD γk { γ with cur := γ.cur2 } o Q iprop(True)
+  else watchStateElemP γk { γ with cur := γ.cur2 } o Q Au
+
+omit [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] in
+open Iris.ProofMode in
+/-- **The in-process element gives either** (`watchStateElemP_D`, the row weakened to `True`). -/
+theorem outcElem_of_P (d : Bool) (γk : KVNames) (γ : EtcdWatchNames) (o : OpFull) (Q : KVState → IProp GF)
+    (Au : IProp GF) (i : Int) (v : go_etcd_io.etcd.client.v3.WatchResponse) :
+    watchStateElemP γk { γ with cur := γ.cur2 } o Q Au i v ⊢ outcElem d γk γ o Q Au i v := by
+  unfold outcElem
+  cases d
+  · simp only [Bool.false_eq_true, ↓reduceIte]; exact .rfl
+  · simp only [↓reduceIte]
+    unfold watchStateElemP watchStateElemPD
+    iintro ⟨%r, %σ, %c, %c', Hr, #HQ, H1, H2, Hs, -, Hc⟩
+    iexists r, σ, c, c'
+    iframe Hr H1 H2 Hs Hc
+    isplitr
+    · iintro !> %_; iexact HQ
+    iintro !> %_; itrivial
 
 /-- **What a watch's `retc` carries** (the bag's value predicate): the substream's `outc`, the
 contract's SPSC channel (its row `Au`), with the consumer's resources (`Watch` returns them). -/
-def retcP (V : WEnv GF) (o : OpFull) (rev : w64) (sr : Bool) (Q : KVState → IProp GF)
+def retcP (V : WEnv GF) (d : Bool) (o : OpFull) (rev : w64) (sr : Bool) (Q : KVState → IProp GF)
     (Au : IProp GF) (outc : Loc) : IProp GF :=
   iprop(∃ γ : EtcdWatchNames,
-    isSpsc γ.spsc outc (outcElem V.kv γ o Q Au) (fun _ => iprop(True)) ∗
+    isSpsc γ.spsc outc (outcElem d V.kv γ o Q Au) (fun _ => iprop(True)) ∗
     spscConsumer γ.spsc ([] : List go_etcd_io.etcd.client.v3.WatchResponse) ∗
     monoListIdxOwn γ.cur 0 (rev - W64 1) ∗ monoListIdxOwn γ.cur2 0 (rev - W64 1) ∗
     ⌜γ.cpl = cplCond sr o rev⌝)
@@ -1354,10 +1382,11 @@ def recvElem (V : WEnv GF) (P : WsPrm GF) (k : Int) (wr : Loc) : IProp GF :=
     dghostVar P.γx DFrac.discard true)
 
 /-- **A watch's read update** (persistent; D47): the caller's, of the KV state `P.kv` reads, its
-predicate `P.Q`; it fires at every response (`recvCmpl`). -/
+predicate `P.Q`; it fires at every response (`recvCmpl`); (#92 watchdist S3) and a first firing, for a response
+that reports no state (in place of the firing capability `fireCap`, which a client of the service table has not). -/
 def wsAu (P : WsPrm GF) : IProp GF :=
   iprop(□ (AU <{ ∃∃ (σ : KVState), etcdKV P.kv σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
-    <{ etcdKV P.kv σ ∗ ⌜kvRoom σ⌝, COMM □ P.Q σ }>))
+    <{ etcdKV P.kv σ ∗ ⌜kvRoom σ⌝, COMM □ P.Q σ }>) ∗ ∃ σ0 : KVState, □ P.Q σ0)
 
 instance wsAu_persistent (P : WsPrm GF) : Persistent (wsAu P) := by
   unfold wsAu; infer_instance
@@ -1370,10 +1399,10 @@ each lifetime of the goroutine has its own `donec`: owned fields, `LifePrm`.) -/
 def wsIs (V : WEnv GF) (P : WsPrm GF) : IProp GF :=
   iprop(wrRO (wsF P.ws go!"initReq") P ∗
     wsF P.ws go!"recvc" ↦□ P.recvc ∗
-    isSpsc P.γ.spsc P.outc (outcElem V.kv P.γ P.o P.Q (wsRow V P)) (fun _ => iprop(True)) ∗
+    isSpsc P.γ.spsc P.outc (outcElem P.dist V.kv P.γ P.o P.Q (wsRow V P)) (fun _ => iprop(True)) ∗
     isSspsc P.γr P.recvc (recvElem V P) (fun _ => iprop(True)) ∗
     EtcdGrove.context.watchCtx P.ctx P.cs ∗
-    isChanBag P.γret P.retc (retcP V P.o P.rev P.sr P.Q (wsRow V P)) ∗
+    isChanBag P.γret P.retc (retcP V P.dist P.o P.rev P.sr P.Q (wsRow V P)) ∗
     ⌜P.ws ≠ null ∧ wsReqOk V.pfx P ∧ P.γ.cpl = cplOf P⌝ ∗ startOk V P.sr P.rev ∗
     -- (D47) the caller's read update, of the cluster's KV state; the watch promises completeness
     wsAu P ∗ (∃ σ0 : KVState, □ P.Q σ0) ∗ ⌜P.kv.st = V.kst ∧ P.γ.cpl = true⌝ ∗
@@ -1557,7 +1586,7 @@ def reqP (V : WEnv GF) (k : GoString) (v : GoInterface) : IProp GF :=
     ⌜v = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.watchRequest.ty) #wr ∧
       wr ≠ null⌝ ∗
     wrRO wr P ∗ wrF wr go!"rev" ↦□ P.rev ∗ wrF wr go!"retc" ↦□ P.retc ∗
-    EtcdGrove.context.watchCtx P.ctx P.cs ∗ isChanBag P.γret P.retc (retcP V P.o P.rev P.sr P.Q (wsRow V P)) ∗
+    EtcdGrove.context.watchCtx P.ctx P.cs ∗ isChanBag P.γret P.retc (retcP V P.dist P.o P.rev P.sr P.Q (wsRow V P)) ∗
     ⌜wsReqOk V.pfx P⌝ ∗ startOk V P.sr P.rev ∗
     -- (D47) the caller's read update, a first firing, the KV state the members', completeness
     wsAu P ∗ (∃ σ0 : KVState, □ P.Q σ0) ∗ ⌜P.kv.st = V.kst ∧ cplOf P = true⌝ ∗
@@ -1698,9 +1727,12 @@ def watcherMu (V : WEnv GF) (w : Loc) (callSl : GoSlice) : IProp GF :=
       [∗map] k ↦ wgs ∈ M, ∃ G : WgsPrm GF, ⌜G.wgs = wgs ∧ G.w = w ∧
         streamKeyOf G.omd = k⌝ ∗ wgsGuard V G callSl))
 
-/-- **The watcher `w`** (persistent; the file header): its read-only fields (the stub, the call
-options, the logger), its lock, the server's and the transport's facts. -/
-def isClientWatcher (V : WEnv GF) (w : Loc) : IProp GF :=
+/-- **The watcher `w`, but the firing capability** (persistent; the file header; #92 watchdist S3, 2026-12-10: until
+then `isClientWatcher`, which is now this with `fireCap`): its read-only fields (the stub, the call options, the
+logger), its lock, the server's and the transport's facts. What every spec of the watcher but `watcher.Watch.spec`
+takes (`run`, `newWatcherGRPCStream`, `closeStream`, `Close`, `RequestProgress`, and `Watch.spec` at `tbl = true`): a client of the
+service table has it, with no firing capability. -/
+def isClientWatcherR (V : WEnv GF) (w : Loc) : IProp GF :=
   iprop(∃ (callSl : GoSlice) (vs : List GoInterface),
     ⌜w ≠ null⌝ ∗
     watcherF w go!"remote" ↦□ wcIface V.wc ∗ watcherF w go!"callOpts" ↦□ callSl ∗
@@ -1708,8 +1740,23 @@ def isClientWatcher (V : WEnv GF) (w : Loc) : IProp GF :=
     sync.isMutex (watcherF w go!"mu") (watcherMu V w callSl) ∗
     watchSrvFacts V ∗ zapLoggerOk V.lg ∗ ⌜threadBound GF ≤ 2 ^ 31⌝)
 
+instance isClientWatcherR_persistent (V : WEnv GF) (w : Loc) : Persistent (isClientWatcherR V w) := by
+  unfold isClientWatcherR; infer_instance
+
+/-- **The watcher `w`** (persistent; the file header): `isClientWatcherR` and the firing capability (`fireCap`:
+a caller's read update fires, what `watcher.Watch.spec` gives the responses that report no state). What
+`watcher.Watch.spec` takes; the builders of a client of in-process members give it (`isClientWatcher_of_core`). -/
+def isClientWatcher (V : WEnv GF) (w : Loc) : IProp GF := iprop(isClientWatcherR V w ∗ fireCap V)
+
 instance isClientWatcher_persistent (V : WEnv GF) (w : Loc) : Persistent (isClientWatcher V w) := by
   unfold isClientWatcher; infer_instance
+
+/-- **The watcher without its firing capability** (a projection). -/
+theorem isClientWatcher_R (V : WEnv GF) (w : Loc) : isClientWatcher V w ⊢ isClientWatcherR V w := by
+  iintro #H
+  iunfold isClientWatcher at H
+  icases H with ⟨#H, -⟩
+  iexact H
 
 /-- **A client watcher of etcd's KV `γ`** (persistent; D47): the watcher `w` over an environment
 whose members run the KV at `γ`'s state variable (`V.kst`, each member's KV facts at it,

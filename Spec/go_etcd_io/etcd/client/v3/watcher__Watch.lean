@@ -52,6 +52,12 @@ pointer `prevKvOk` of the state's event it is (`watchStateRespOkP`): `nil` witho
 with it, `nil` (always admitted: `issues/etcd-watch-prevkv-before-created.md`), or, for an event
 that is not a create, a `*KeyValue` holding the key's record at the revision before the event's.
 The old element (`watchStateElem`) follows from the new (`watchStateElemP_elem`).
+
+**A client of the service table** (`tbl = true`; #92 watchdist S3, option C, 2026-12-10): the watcher of a client
+whose members are known only through the service table (`Watch_dist`) has no firing capability (`isClientWatcherR`,
+not `isClientWatcher`): no first state at which the caller's update fires for a response that reports none. Its
+element is the weaker `watchStateElemPD`: the update fires only on a response that carries the state (not an error,
+and with events or a progress notification), and no auth row. In-process callers pass `false`: the triple as before.
 -/
 module
 
@@ -85,14 +91,20 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 The update's commit is told the revision's room (`kvRoom σ`; 2026-11-05, H-rr1).
 (errdesc stage 1, 2026-11-20) The check is at the context's outgoing metadata `om`, which the
 precondition relates to `ctx` (`metadata.outMD ctx om`; `watchCtx` gives some); until then at the pure
-`metadata.outgoingOf ctx`. -/
+`metadata.outgoingOf ctx`.
+(#92 watchdist S3, option C, 2026-12-10) `tbl`: whether the watcher is a client of the service table
+(`Watch_dist`'s callers, `true`) or of in-process members (`false`). A client of the table has no way to fire the
+read update at the call (it holds `isClientWatcherR`, the watcher without the firing capability `fireCap`), so it
+gets the weaker element `watchStateElemPD` (the update's firing only on a response that carries the state: not an
+error, and with events or a progress notification) and no auth row. -/
 abbrev watcher.Watch.spec : Prop :=
-  ∀ (w : Loc) (V : WEnv GF) (γ : KVNames) (ctx : GoInterfaceOk)
+  ∀ (tbl : Bool) (w : Loc) (V : WEnv GF) (γ : KVNames) (ctx : GoInterfaceOk)
     (ctx_desc : context.ContextDesc (IProp GF)) (om : GrpcMd) (key : GoString) (opts_sl : GoSlice)
     (opts : List (OpFull → OpFull)) (rev : w64) (Q : KVState → IProp GF) (n : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
-      isPkgInit (PROP := IProp GF) pkg_id.context ∗ isClientWatcher V w ∗ ⌜V.kst = γ.st⌝ ∗
+      isPkgInit (PROP := IProp GF) pkg_id.context ∗
+      (if tbl then isClientWatcherR V w else isClientWatcher V w) ∗ ⌜V.kst = γ.st⌝ ∗
       EtcdGrove.context.watchCtx ctx ctx_desc ∗ metadata.outMD ctx om ∗ optsAt opts_sl opts ∗
       ⌜(opWatchModel key opts).isRangeWatchP rev = true ∧ ¬ opWatchPanics key opts ∧
         1 ≤ sint.Z rev ∧ watchSizeOk (opWatchModel key opts)⌝ ∗
@@ -102,9 +114,11 @@ abbrev watcher.Watch.spec : Prop :=
     (App (App (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.watcher.ty @!!
         go!"Watch")) (Val #(GoInterface.ok ctx))) (Val #key)) (Val #opts_sl))
   {{ (ch : Loc) (γw : EtcdWatchNames), RET #ch;
-      isSpsc γw.spsc ch (watchStateElemP V.kv γw (opWatchModel key opts).watchNorm Q
-        iprop(□ (⌜V.nm = 1⌝ → watchCheckOk (V.mem 0).2.tag (V.mem 0).2.s V.conn
-          om n (opWatchModel key opts).key (opWatchModel key opts).base.rangeEnd)))
+      isSpsc γw.spsc ch
+        (if tbl then watchStateElemPD V.kv γw (opWatchModel key opts).watchNorm Q iprop(True)
+        else watchStateElemP V.kv γw (opWatchModel key opts).watchNorm Q
+          iprop(□ (⌜V.nm = 1⌝ → watchCheckOk (V.mem 0).2.tag (V.mem 0).2.s V.conn
+            om n (opWatchModel key opts).key (opWatchModel key opts).base.rangeEnd)))
         (fun _ => iprop(True)) ∗
       spscConsumer γw.spsc ([] : List go_etcd_io.etcd.client.v3.WatchResponse) ∗
       monoListIdxOwn γw.cur 0 (rev - W64 1) }}

@@ -706,7 +706,9 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
     iunfold kvReadAu at Hau
     iunfold kvAu at Hau
     -- `wch := cli.Watcher.Watch(wctx, prevKey, clientv3.WithRev(2))`
-    wp_apply (wp_Watch w _ ρ.rd.kv wctx
+    have wp_WatchF := wp_Watch false
+    simp only [Bool.false_eq_true, ↓reduceIte] at wp_WatchF
+    wp_apply (wp_WatchF w _ ρ.rd.kv wctx
         ({ Values := ∅, Deadline := none, Done_gn := γctx, PDone := iprop(True) } :
           context.ContextDesc (IProp GF)) none
         pk optsSl ([withRevM (W64 2)] : List (OpFull → OpFull)) (W64 2)

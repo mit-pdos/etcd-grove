@@ -102,7 +102,8 @@ theorem ctxErrClientAllW_of_client (V : client.WEnv GF) (w : Loc) :
     client.isClientWatcher V w ⊢ client.ctxErrClientAllW (GF := GF) := by
   iintro #Hw
   iunfold client.isClientWatcher at Hw
-  icases Hw with ⟨%cs', %vs, -, -, -, -, -, -, -, Hsf, -⟩
+  iunfold client.isClientWatcherR at Hw
+  icases Hw with ⟨⟨%cs', %vs, -, -, -, -, -, -, -, Hsf, -⟩, -⟩
   iunfold client.watchSrvFacts at Hsf
   icases Hsf with ⟨-, Hcf⟩
   iunfold client.watchConnFacts at Hcf
@@ -121,7 +122,9 @@ theorem kvWatcherK_of_client (wp_Watch : EtcdGrove.watcher.Watch.spec (GF := GF)
   unfold kvWatcherK
   iintro !> %ctx %cd %om %key %sl %opts %rev %Q
   iintro !> %Φ ⟨#Hctx, #Hom, #Hopts, %Hp, #Hau⟩ HΦ
-  iapply (wp_Watch w V γk ctx cd om key sl opts rev Q 0) $$ [] [HΦ]
+  have wp_WatchF := wp_Watch false
+  simp only [Bool.false_eq_true, ↓reduceIte] at wp_WatchF
+  iapply (wp_WatchF w V γk ctx cd om key sl opts rev Q 0) $$ [] [HΦ]
   · iframe #
     isplitr
     · ipureintro; exact hk

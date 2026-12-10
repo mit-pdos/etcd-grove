@@ -73,13 +73,15 @@ theorem clientWatchOk_of_dist [_root_.Perennial.context.Assumptions]
     (wp_Watch : etcd_dist.Watch_dist.spec (GF := GF) (hG := hG))
     (wp_ErrAny : context.ErrAny.spec (GF := GF) (hG := hG))
     (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty)
-    [π : NetProtoGS] (cl w : Loc) (eps : List GoString) (V : client.WEnv GF) (Γ : etcd_dist.DistView) :
+    [π : NetProtoGS] (cl w : Loc) (eps : List GoString) (t : GName) (V0 : client.WEnv GF)
+    (Γ : etcd_dist.DistView) (hne : eps ≠ []) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
-      isPkgInit (PROP := IProp GF) pkg_id.context ∗ etcd_dist.watchClientAt cl w eps V Γ ⊢
+      isPkgInit (PROP := IProp GF) pkg_id.context ∗
+      etcd_dist.watchClientAt cl w eps (etcd_dist.tableWEnv Γ eps t V0) Γ ∗ auth.modeTag t auth.AuthMode.off ⊢
     clientWatchOk cl Γ.kv := by
-  iintro ⟨#P1, #P2, #P3, #Hc⟩
-  ihave #HW := etcd_dist_client.kvWatcherW_of_dist wp_Watch cl w eps V Γ $$ [P1 P2 P3 Hc]
+  iintro ⟨#P1, #P2, #P3, #Hc, #Ht⟩
+  ihave #HW := etcd_dist_client.kvWatcherW_of_dist wp_Watch cl w eps t V0 Γ hne $$ [P1 P2 P3 Hc Ht]
   · iframe #
   ihave #HK := kvWatcherK_of_W w Γ.kv $$ HW
   ihave #Hall := client.ctxErrClientAllW_of wp_ErrAny hAs $$ P3
@@ -96,15 +98,16 @@ theorem storeWatchOk_dist [_root_.Perennial.context.Assumptions]
     (wp_ErrAny : context.ErrAny.spec (GF := GF) (hG := hG))
     (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty)
     [π : NetProtoGS] {Obj : Type} [DecidableEq Obj] (sp : Loc) (c : StoreCfg GF Obj)
-    (W : WatchSpec GF Obj) (w : Loc) (eps : List GoString) (V : client.WEnv GF)
-    (Γ : etcd_dist.DistView) :
+    (W : WatchSpec GF Obj) (w : Loc) (eps : List GoString) (t : GName) (V0 : client.WEnv GF)
+    (Γ : etcd_dist.DistView) (hne : eps ≠ []) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
-      isPkgInit (PROP := IProp GF) pkg_id.context ∗ etcd_dist.watchClientAt c.cl w eps V Γ ∗
+      isPkgInit (PROP := IProp GF) pkg_id.context ∗
+      etcd_dist.watchClientAt c.cl w eps (etcd_dist.tableWEnv Γ eps t V0) Γ ∗ auth.modeTag t auth.AuthMode.off ∗
       (□ ∀ γk : KVNames, clientWatchOk c.cl γk -∗ storeWatchOk sp c W γk) ⊢
     storeWatchOk sp c W Γ.kv := by
-  iintro ⟨#P1, #P2, #P3, #Hc, #Hs⟩
-  ihave #Hw := clientWatchOk_of_dist wp_Watch wp_ErrAny hAs c.cl w eps V Γ $$ [P1 P2 P3 Hc]
+  iintro ⟨#P1, #P2, #P3, #Hc, #Ht, #Hs⟩
+  ihave #Hw := clientWatchOk_of_dist wp_Watch wp_ErrAny hAs c.cl w eps t V0 Γ hne $$ [P1 P2 P3 Hc Ht]
   · iframe #
   iapply Hs
   iexact Hw

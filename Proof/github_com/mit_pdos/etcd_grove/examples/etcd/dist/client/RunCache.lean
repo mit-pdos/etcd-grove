@@ -144,8 +144,10 @@ theorem RunCache.wp_proof
   wp_auto_lc 1
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
-  -- `ccli, err := newClient(eps)`
-  wp_apply (wp_newClient eps addrs (Classical.choice hV) Htb hpl) $$ [$Hlt] as %cl %cerr ⟨Hlt, Hcl⟩
+  -- `ccli, err := newClient(eps)`, at the table's watcher environment (`tableWEnv`, its stand-in tag at mode `off`)
+  imod (auth.modeTag_alloc (GF := GF) auth.AuthMode.off) with ⟨%tg, #Htg⟩
+  wp_apply (wp_newClient eps addrs (tableWEnv Γ addrs tg (Classical.choice hV)) Htb hpl) $$ [$Hlt]
+    as %cl %cerr ⟨Hlt, Hcl⟩
   · iframe #
   icases Hcl with (⟨%Hcerr, #Hnc, #Hnp, -⟩ | %Hcfail)
   rotate_left
@@ -161,14 +163,14 @@ theorem RunCache.wp_proof
     iframe
   subst Hcerr
   -- the client: a KV client and a watch client of the view, so the cache's at the adapter's model
-  ihave ⟨%w, #Hwc⟩ := watchClient_of_new cl addrs (Classical.choice hV) Γ $$ [Hnc Hnp Hms]
+  ihave ⟨%w, #Hwc⟩ := watchClient_of_new cl addrs (tableWEnv Γ addrs tg (Classical.choice hV)) Γ $$ [Hnc Hnp Hms]
   · iframe #
-  ihave ⟨%api, #Hkc⟩ := kvClient_of_new cl addrs (Classical.choice hV) Γ $$ [Hnc Hnp Hms]
+  ihave ⟨%api, #Hkc⟩ := kvClient_of_new cl addrs (tableWEnv Γ addrs tg (Classical.choice hV)) Γ $$ [Hnc Hnp Hms]
   · iframe #
   ihave #Hrs := kmReadSrc_of_pendH γkm γ $$ Hpend
   have hlf : (cachePfx : GoString) ≠ [] := by decide
-  ihave #Hecl := isEtcdClient_of_dist wp_Get wp_Watch wp_RP cl api w addrs (Classical.choice hV) Γ Hauth γkm
-    hγk _ hlf $$ [Pcli Ppb Pctx Hall Hkc Hwc Hrs]
+  ihave #Hecl := isEtcdClient_of_dist wp_Get wp_Watch wp_RP cl api w addrs tg (Classical.choice hV) Γ Hauth γkm
+    hγk _ hlf hpl.1 $$ [Pcli Ppb Pctx Hall Hkc Hwc Htg Hrs]
   · iframe #
   (try wp_auto)
   -- `c, err := cache.New(ccli, cachePrefix)`: the default configuration

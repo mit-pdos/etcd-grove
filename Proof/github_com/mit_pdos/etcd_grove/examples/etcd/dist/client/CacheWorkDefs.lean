@@ -340,16 +340,19 @@ theorem isEtcdKVE_of_dist (wp_Get : kv.Get.spec (GF := GF) (hG := hG)) [π : Net
 /-- **A watch client of the view is the cache's progress notifier** (`client.isEtcdProgressNotifier_of_watcher`
 over the interim `RequestProgress_dist`, a hypothesis). -/
 theorem isEtcdProgressNotifier_of_dist (wp_RP : RequestProgress_dist.spec (GF := GF) (hG := hG))
-    [π : NetProtoGS] (cl w : Loc) (eps : List GoString) (V : WEnv GF) (Γ : DistView) :
+    [π : NetProtoGS] (cl w : Loc) (eps : List GoString) (t : GName) (V0 : WEnv GF) (Γ : DistView)
+    (hne : eps ≠ []) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
-      isPkgInit (PROP := IProp GF) pkg_id.context ∗ watchClientAt cl w eps V Γ ⊢
+      isPkgInit (PROP := IProp GF) pkg_id.context ∗ watchClientAt cl w eps (tableWEnv Γ eps t V0) Γ ∗
+      auth.modeTag t auth.AuthMode.off ⊢
     isEtcdProgressNotifier (watcherIfaceOf w) := by
-  iintro ⟨#P1, #P2, #P3, #Hw⟩
+  iintro ⟨#P1, #P2, #P3, #Hw, #Ht⟩
   unfold isEtcdProgressNotifier
   iintro !> %ctx %cs %Φ !> ⟨#Hctx, #HctxO⟩ HΦ
-  iapply (wp_RP cl w eps V Γ ctx cs) $$ [] [HΦ]
+  iapply (wp_RP cl w eps t V0 Γ ctx cs) $$ [] [HΦ]
   · iframe #
+    ipureintro; exact hne
   inext
   iintro %err #Hse
   iapply HΦ
@@ -364,16 +367,17 @@ non-empty prefix. -/
 theorem isEtcdClient_of_dist (wp_Get : kv.Get.spec (GF := GF) (hG := hG))
     (wp_Watch : Watch_dist.spec (GF := GF) (hG := hG))
     (wp_RP : RequestProgress_dist.spec (GF := GF) (hG := hG)) [π : NetProtoGS]
-    (cl api w : Loc) (eps : List GoString) (V : WEnv GF) (Γ : DistView) (hauth : Γ.auth = false)
+    (cl api w : Loc) (eps : List GoString) (t : GName) (V0 : WEnv GF) (Γ : DistView) (hauth : Γ.auth = false)
     (γ : KMNames) (hγ : γ.kv = Γ.kv)
-    (pfx : GoString) (hp : pfx ≠ []) :
+    (pfx : GoString) (hp : pfx ≠ []) (hne : eps ≠ []) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
       isPkgInit (PROP := IProp GF) pkg_id.context ∗ ctxErrClientAllW ∗
-      kvClientAt cl api eps V Γ ∗ watchClientAt cl w eps V Γ ∗ kmReadSrc γ ⊢
+      kvClientAt cl api eps (tableWEnv Γ eps t V0) Γ ∗ watchClientAt cl w eps (tableWEnv Γ eps t V0) Γ ∗
+      auth.modeTag t auth.AuthMode.off ∗ kmReadSrc γ ⊢
     isEtcdClient (EM := etcdModelOfKV γ) cl pfx := by
-  iintro ⟨#P1, #P2, #P3, #Hall, #Hkv, #Hwc, #Hinv⟩
-  ihave #Hkw0 := kvWatcherW_of_dist wp_Watch cl w eps V Γ $$ [P1 P2 P3 Hwc]
+  iintro ⟨#P1, #P2, #P3, #Hall, #Hkv, #Hwc, #Ht, #Hinv⟩
+  ihave #Hkw0 := kvWatcherW_of_dist wp_Watch cl w eps t V0 Γ hne $$ [P1 P2 P3 Hwc Ht]
   · iframe #
   ihave #Hkw : kvWatcherW (GF := GF) w γ.kv $$ []
   · rw [hγ]; iexact Hkw0
@@ -387,12 +391,12 @@ theorem isEtcdClient_of_dist (wp_Get : kv.Get.spec (GF := GF) (hG := hG))
   iexists kvIfaceOf api, watcherIfaceOf w
   iframe HKV HW
   isplitr
-  · iapply isEtcdKVE_of_dist wp_Get cl api eps V Γ hauth γ hγ pfx hp
+  · iapply isEtcdKVE_of_dist wp_Get cl api eps (tableWEnv Γ eps t V0) Γ hauth γ hγ pfx hp
     iframe #
   isplitr
   · iapply isEtcdWatcher_of_kmR w γ pfx hp
     iframe #
-  iapply isEtcdProgressNotifier_of_dist wp_RP cl w eps V Γ
+  iapply isEtcdProgressNotifier_of_dist wp_RP cl w eps t V0 Γ hne
   iframe #
 
 end client

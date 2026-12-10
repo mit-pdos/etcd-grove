@@ -151,7 +151,7 @@ theorem watchConnFacts_of_addr [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.a
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
       isPkgInit (PROP := IProp GF) pkg_id.context ∗
       etcdWatchConn (GF := GF) conn [V.addr] ics ∗ watchAddrFacts V ⊢
-      watchConnFacts { V with conn := conn, ics := ics } := by
+      watchConnFactsF { V with conn := conn, ics := ics } := by
   iintro ⟨#P1, #P2, #P3, #Hc, #Hf⟩
   ihave #Hf' := Hf
   iunfold watchAddrFacts at Hf'
@@ -294,9 +294,9 @@ theorem isNewClient_watcher [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.
   iframe Hw
   iapply isClientWatcher_of_core
   iframe Hcore
-  iapply (show watchConnFacts (GF := GF) { V with conn := conn, ics := ics } ⊢
-      watchConnFacts { V with conn := conn, ics := ics, wc := wc, lg := lg } from by
-    unfold watchConnFacts; exact .rfl)
+  iapply (show watchConnFactsF (GF := GF) { V with conn := conn, ics := ics } ⊢
+      watchConnFactsF { V with conn := conn, ics := ics, wc := wc, lg := lg } from by
+    unfold watchConnFactsF watchConnFacts fireCap; exact .rfl)
   iapply watchConnFacts_of_addr wp_ErrAny hAs V conn ics hm hw hn
   iframe P1 P2 P3 Hf
   iexact Hc
@@ -362,7 +362,7 @@ theorem watchConnFacts_of_members [srv_sem : go_etcd_io.etcd.server.v3.etcdserve
         (fun a md => v3rpc.watchSpec (V.memOf a) (V.memWOf a) (auth.mdTokenOf md)) ∗
       (□ ∀ i : Nat, ⌜i < V.nm⌝ -∗ watchMemberFactsM (V.atIdx i)) ∗ eofOk ∗
       ⌜V.pfx ≠ [] ∧ V.addrs.Nodup ∧ ∃ i, i < V.nm ∧ V.mem i = (V.addr, V.R) ∧ V.memW i = V.W⌝ ⊢
-      watchConnFacts { V with conn := conn, ics := ics } := by
+      watchConnFactsF { V with conn := conn, ics := ics } := by
   iintro ⟨#P1, #P2, #P3, #Hc, #Hst, #Hm, #Heof, %Hp⟩
   iapply (watchConnFacts_ofM { V with conn := conn, ics := ics } htbl)
   iapply watchConnFactsM_of_members wp_ErrAny hAs V conn ics
@@ -377,7 +377,7 @@ theorem isNewClient_watcher_of [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.a
     (cl : Loc) (eps : List GoString) (V : WEnv GF) (hA : V.addrs = eps) :
     isNewClient cl eps V ∗
       (□ ∀ (conn : Loc) (ics : List GoFunc), etcdWatchConn (GF := GF) conn eps ics -∗
-        watchConnFacts { V with conn := conn, ics := ics }) ⊢
+        watchConnFactsF { V with conn := conn, ics := ics }) ⊢
       ∃ (w conn wc lg : Loc) (ics : List GoFunc),
         clientF cl go!"Watcher" ↦□ GoInterface.ok (watcherIfaceOf w) ∗
         isClientWatcher { V with conn := conn, ics := ics, wc := wc, lg := lg } w := by
@@ -387,6 +387,30 @@ theorem isNewClient_watcher_of [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.a
   iexists w, conn, wc, lg, ics
   iframe Hw
   iapply isClientWatcher_of_core
+  iframe Hcore
+  iapply (show watchConnFactsF (GF := GF) { V with conn := conn, ics := ics } ⊢
+      watchConnFactsF { V with conn := conn, ics := ics, wc := wc, lg := lg } from by
+    unfold watchConnFactsF watchConnFacts fireCap; exact .rfl)
+  iapply Hf
+  iexact Hc
+
+/-- **The client's watcher with no firing capability** (#92 watchdist S3, option C): `isNewClient_watcher_of` at the
+one-way facts alone (`watchConnFacts`, no `fireCap`), giving `isClientWatcherR`: a client of the service table, whose
+members' KV the client cannot fire a read update at. -/
+theorem isNewClient_watcherR_of [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+    (cl : Loc) (eps : List GoString) (V : WEnv GF) (hA : V.addrs = eps) :
+    isNewClient cl eps V ∗
+      (□ ∀ (conn : Loc) (ics : List GoFunc), etcdWatchConn (GF := GF) conn eps ics -∗
+        watchConnFacts { V with conn := conn, ics := ics }) ⊢
+      ∃ (w conn wc lg : Loc) (ics : List GoFunc),
+        clientF cl go!"Watcher" ↦□ GoInterface.ok (watcherIfaceOf w) ∗
+        isClientWatcherR { V with conn := conn, ics := ics, wc := wc, lg := lg } w := by
+  unfold isNewClient
+  rw [WEnv.atEps_of V eps hA]
+  iintro ⟨⟨-, -, -, ⟨%w, %conn, %wc, %lg, %ics, #Hw, #Hc, #Hcore⟩, -, -⟩, #Hf⟩
+  iexists w, conn, wc, lg, ics
+  iframe Hw
+  iapply isClientWatcherR_of_core
   iframe Hcore
   iapply (show watchConnFacts (GF := GF) { V with conn := conn, ics := ics } ⊢
       watchConnFacts { V with conn := conn, ics := ics, wc := wc, lg := lg } from by

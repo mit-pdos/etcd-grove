@@ -43,7 +43,7 @@ theorem watcher.Close.wp_proof
   · iapply isCtxErr_descIs
     iapply _root_.Perennial.context.isCtxErr_of_Canceled $$ Pctx Hce
   ihave #Hw' := Hw
-  iunfold isClientWatcher at Hw'
+  iunfold isClientWatcherR at Hw'
   icases Hw' with ⟨%callSl, %vs, %Hwnn, #Hrem, #Hco, #Hvs, #Hok, #Hlg, #Hmu, #Hf, #Hlgok, %Hlgb⟩
   wp_auto
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HR⟩

@@ -390,7 +390,9 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
   iunfold kvReadAu at Hau
   iunfold kvAu at Hau
   -- (G2) the watcher's environment explicit, no auth bound (`n = 0`)
-  wp_apply (wp_Watch w _ ρ.rd.kv wctx
+  have wp_WatchF := wp_Watch false
+  simp only [Bool.false_eq_true, ↓reduceIte] at wp_WatchF
+  wp_apply (wp_WatchF w _ ρ.rd.kv wctx
       ({ Values := ∅, Deadline := none, Done_gn := γctx, PDone := iprop(True) } :
         context.ContextDesc (IProp GF)) none
       wkPfx optsSl

@@ -377,19 +377,19 @@ theorem watchGRPCStream.run.wp_proof
         ⟨Hpsa, #Hps0⟩
       let Ppre : WsPrm GF := WsPrm.mk P0.o P0.rev P0.ctx P0.cs P0.key P0.ed P0.cn P0.pn P0.wbl
         P0.flt P0.retc P0.γret «$r0_ptr» (EtcdWatchNames.mk G.γr γcur γcur2 (cplOf P0)) outc recvc G.γr γhi γh2 γx
-        P0.sr γps P0.kv P0.Q P0.n P0.bd P0.omd
+        P0.sr γps P0.kv P0.Q P0.n P0.bd P0.omd P0.dist
       imod start_spsc (V := go_etcd_io.etcd.client.v3.WatchResponse) outc
-        (outcElem V.kv Ppre.γ P0.o P0.Q (wsRow V Ppre)) (fun _ => iprop(True)) γo
+        (outcElem P0.dist V.kv Ppre.γ P0.o P0.Q (wsRow V Ppre)) (fun _ => iprop(True)) γo
         $$ Houtc [Houto] with ⟨%γsp, #Hosp, Hoprod, Hocons⟩
       · iright; iexact Houto
       imod start_sspsc (V := Loc) recvc (client.recvElem V Ppre) (fun _ => iprop(True)) γrc2
         $$ Hrecvc Hrecvo with ⟨%γrr, #Hrsp, Hrprod, Hrcons2⟩
       let P : WsPrm GF := WsPrm.mk P0.o P0.rev P0.ctx P0.cs P0.key P0.ed P0.cn P0.pn P0.wbl
         P0.flt P0.retc P0.γret «$r0_ptr» (EtcdWatchNames.mk γsp γcur γcur2 (cplOf P0)) outc recvc γrr γhi γh2 γx
-        P0.sr γps P0.kv P0.Q P0.n P0.bd P0.omd
-      have eq1 : (isSpsc γsp outc (outcElem V.kv Ppre.γ P0.o P0.Q (wsRow V Ppre))
+        P0.sr γps P0.kv P0.Q P0.n P0.bd P0.omd P0.dist
+      have eq1 : (isSpsc γsp outc (outcElem P0.dist V.kv Ppre.γ P0.o P0.Q (wsRow V Ppre))
           (fun _ => iprop(True)) : IProp GF) =
-          isSpsc P.γ.spsc P.outc (outcElem V.kv P.γ P.o P.Q (wsRow V P))
+          isSpsc P.γ.spsc P.outc (outcElem P.dist V.kv P.γ P.o P.Q (wsRow V P))
             (fun _ => iprop(True)) := rfl
       have eq2 : (isSspsc γrr recvc (client.recvElem V Ppre) (fun _ => iprop(True)) : IProp GF) =
           isSspsc P.γr P.recvc (client.recvElem V P) (fun _ => iprop(True)) := rfl
@@ -415,8 +415,8 @@ theorem watchGRPCStream.run.wp_proof
         isplitr
         · iexact Hctx
         isplitr
-        · have eqR : (isChanBag P0.γret P0.retc (retcP V P0.o P0.rev P0.sr P0.Q (wsRow V P0)) : IProp GF) =
-              isChanBag P.γret P.retc (retcP V P.o P.rev P.sr P.Q (wsRow V P)) := rfl
+        · have eqR : (isChanBag P0.γret P0.retc (retcP V P0.dist P0.o P0.rev P0.sr P0.Q (wsRow V P0)) : IProp GF) =
+              isChanBag P.γret P.retc (retcP V P.dist P.o P.rev P.sr P.Q (wsRow V P)) := rfl
           rw [← eqR]; iexact Hretb
         isplitr
         · ipureintro; exact ⟨Hwsn, Hok, rfl⟩
