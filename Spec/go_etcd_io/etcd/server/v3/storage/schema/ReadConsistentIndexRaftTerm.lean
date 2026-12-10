@@ -23,16 +23,17 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.schema.Assumptions]
 
 /-- `ReadConsistentIndexRaftTerm(tx)`: `UnsafeReadConsistentIndexRaftTerm` between `tx.RLock()` and
-`tx.RUnlock()`, which take the reader's token `RT` and give it back: one linearizable read of the raft-term
-key's view `ViewR` (`metaReadTx`'s `metaRangeSpecR`), returning what it read (`raftTermRet`). The shape of
-`ReadConsistentIndex.spec`. -/
+`tx.RUnlock()`, which take the reader's token `RT` and give it back: one read of the raft-term key
+(`metaReadTx`'s `metaRangeSpecR`), returning what it read, `raftTermRet x` for a value `x` of the callee's choice of
+which `ViewR x` holds. (Corrected #84 7592192215/7592216389: until then `ReadConsistentIndex.spec`'s caller-supplied
+read AU, which with a view that pins no value let the caller choose what is read.) -/
 abbrev schema.ReadConsistentIndexRaftTerm.spec : Prop :=
   ∀ (rt : GoInterfaceOk) (E : CoPset) (View : MetaCI → IProp GF) (RT : IProp GF)
     (ViewR : Option (w64 × w64) → IProp GF),
   ⊢ ∀ Φ : val → IProp GF,
     (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       metaReadTx rt E View RT ViewR ∗ RT) -∗
-    (|={⊤,E}=> ∃ x : Option (w64 × w64), ViewR x ∗ (ViewR x ={E,⊤}=∗ RT -∗ Φ (raftTermRet x))) -∗
+    (∀ x : Option (w64 × w64), ViewR x -∗ RT -∗ Φ (raftTermRet x)) -∗
     WP (App (Val (@! schema.ReadConsistentIndexRaftTerm)) (Val #(GoInterface.ok rt))) {{ Φ }}
 
 end spec

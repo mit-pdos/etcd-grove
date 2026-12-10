@@ -34,18 +34,11 @@ theorem schema.ReadConsistentIndexRaftTerm.wp_proof
   wp_auto
   wp_apply wp_with_defer as %defer defer
   wp_apply Hrt $$ [$HRT] as ⟨%Tok, HTok, -, -, #HrR, #HRUnlock⟩
-  wp_apply_core (hR rt E ViewR Tok) $$ [HTok] [HΦ defer index raftTerm ok]
+  wp_apply_core (hR rt ViewR Tok) $$ [HTok] [HΦ defer index raftTerm ok]
   · iframe Hpkg HrR HTok
-  imod HΦ with ⟨%x, HV, Hcl⟩
-  imodintro
-  iexists x
-  iframe HV
-  iintro HV
-  imod Hcl $$ HV with HΦ
-  imodintro
-  iintro HTok
+  iintro %x HV HTok
   rcases x with _ | ⟨i, t⟩ <;> simp only [raftTermRet] <;> wp_auto <;>
-    (wp_apply HRUnlock $$ [$HTok] as HRT; iapply HΦ $$ HRT)
+    (wp_apply HRUnlock $$ [$HTok] as HRT; iapply HΦ $$ HV HRT)
 
 end proof
 

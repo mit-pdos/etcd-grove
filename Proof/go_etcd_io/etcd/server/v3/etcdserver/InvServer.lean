@@ -142,6 +142,43 @@ instance bootMetaAt_persistent (γ : ApplyNames) (γB : backend.BNames) (P : bac
     (bl : Loc) (b : GoInterface) : Persistent (bootMetaAt (GF := GF) γ γB P bl b) := by
   unfold bootMetaAt; infer_instance
 
+/-- (M5 bootfix, 2026-12-10, coordinator-E #84 7592216389) **The raft-term key's boot view**: what a read of the
+backend's raft-term key returns in the boot window at the names `γ`, a fact of the value read (`metaRangeSpecR`: the
+callee chooses it): `metaTMR`'s rows of the opened pair `γ.m0` (`metaRkOk`), the key the backend was opened with
+(`γ.ph.rk0`, with its certificate) or tagged with the opened index and a non-zero, certified raft term. -/
+def rkBootView (cl : Cluster) (γ : ApplyNames) (r : Option (w64 × w64)) : IProp GF :=
+  metaRkOk cl γ.ph γ.m0 r
+
+instance rkBootView_persistent (cl : Cluster) (γ : ApplyNames) (r : Option (w64 × w64)) :
+    Persistent (rkBootView (GF := GF) cl γ r) := by
+  unfold rkBootView; infer_instance
+
+/-- (M5 bootfix, 2026-12-10, coordinator-E #84 7592216389) **`bootMetaAt` with the raft-term read's fact**: its
+`ReadTx`'s read of the raft-term key returns a value of `rkBootView cl γ` (persistent). What
+`bootstrapBackend.metaSnap.law` concludes; `bootMetaAtR_bootMetaAt` forgets the fact. -/
+def bootMetaAtR (cl : Cluster) (γ : ApplyNames) (γB : backend.BNames) (P : backend.BParams) (bl : Loc)
+    (b : GoInterface) : IProp GF :=
+  iprop(⌜b = interface.mkOk (go.GoType.PointerType
+      go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #bl⌝ ∗
+    isMetaBackend b (⊤ \ ↑applyN) (bootView γ) (metaSlot γB P bl)
+      iprop(token γ.pend ∗ metaSlot γB P bl) (rkBootView cl γ))
+
+instance bootMetaAtR_persistent (cl : Cluster) (γ : ApplyNames) (γB : backend.BNames) (P : backend.BParams)
+    (bl : Loc) (b : GoInterface) : Persistent (bootMetaAtR (GF := GF) cl γ γB P bl b) := by
+  unfold bootMetaAtR; infer_instance
+
+/-- `bootMetaAtR` without the raft-term read's fact is `bootMetaAt`. -/
+theorem bootMetaAtR_bootMetaAt (cl : Cluster) (γ : ApplyNames) (γB : backend.BNames) (P : backend.BParams)
+    (bl : Loc) (b : GoInterface) :
+    bootMetaAtR (GF := GF) cl γ γB P bl b ⊢ bootMetaAt γ γB P bl b := by
+  iintro Hm
+  iunfold bootMetaAtR at Hm
+  icases Hm with ⟨%Hb, #Hmb⟩
+  iunfold bootMetaAt
+  isplitr
+  · ipureintro; exact Hb
+  iapply isMetaBackend_forgetR $$ Hmb
+
 /-- `bootMetaAt` with a reader's slot is `applyMetaAt`. -/
 theorem applyMetaAt_of_boot (γ : ApplyNames) (γB : backend.BNames) (P : backend.BParams)
     (bl : Loc) (b : GoInterface) :

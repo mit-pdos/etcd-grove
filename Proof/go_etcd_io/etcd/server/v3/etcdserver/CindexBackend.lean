@@ -356,26 +356,7 @@ def metaTMR (cl : Cluster) (π : ApplyPhys) (γ : BNames) (P : BParams) (Ir : IP
     ((⌜m.1 = π.m0.1 ∧ metaRaftTermOf S = π.rk0⌝ ∗ rkCert cl π.rk0) ∨
      ∃ rt : w64, ⌜metaRaftTermOf S = some (m.1, rt) ∧ rt ≠ W64 0⌝ ∗ □ srvRtCert cl m.1 rt)) ∗ Ir ∗ Q m.1)
 
-/-- (keepfix (c)) `metaTMR`'s rows of the stored pair `m` and the raft-term key `r` (persistent). -/
-def metaRkOk (cl : Cluster) (π : ApplyPhys) (m : MetaCI) (r : Option (w64 × w64)) : IProp GF :=
-  iprop((⌜m.1 = W64 0⌝ ∨ □ srvCIPair cl m.1 m.2) ∗
-    ((⌜m.1 = π.m0.1 ∧ r = π.rk0⌝ ∗ rkCert cl π.rk0) ∨ ∃ rt : w64, ⌜r = some (m.1, rt) ∧ rt ≠ W64 0⌝ ∗ □ srvRtCert cl m.1 rt))
-
-instance metaRkOk_persistent (cl : Cluster) (π : ApplyPhys) (m : MetaCI) (r : Option (w64 × w64)) :
-    Persistent (metaRkOk (GF := GF) cl π m r) := by
-  unfold metaRkOk; infer_instance
-
-/-- (keepfix (c) step 2, T3′) **`metaTMR`'s rows certify the raft-term key**: in the tagged case by the tag's
-certificate, in the opened case by the open's. -/
-theorem metaRkOk_rkCert (cl : Cluster) (π : ApplyPhys) (m : MetaCI) (r : Option (w64 × w64)) :
-    metaRkOk (GF := GF) cl π m r ⊢ rkCert cl r := by
-  unfold metaRkOk
-  iintro ⟨-, (⟨%h, #Hc⟩ | ⟨%rt, %h, #Hc⟩)⟩
-  · rw [h.2]; iexact Hc
-  · rw [h.1, show rkCert (GF := GF) cl (some (m.1, rt)) = iprop(⌜rt ≠ W64 0⌝ ∗ srvRtCert cl m.1 rt) from rfl]
-    isplitr
-    · ipureintro; exact h.2
-    iexact Hc
+-- (M5 bootfix, 2026-12-10) `metaRkOk`, `metaRkOk_rkCert`: moved down to `CIPair.lean` (`bootMetaAt`'s raft-term view).
 
 theorem metaTMR_unfold (cl : Cluster) (π : ApplyPhys) (γ : BNames) (P : BParams) (Ir : IProp GF)
     (Q : w64 → IProp GF) (m : MetaCI) :

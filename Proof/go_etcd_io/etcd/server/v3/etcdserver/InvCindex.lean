@@ -261,16 +261,18 @@ instance metaValsR_persistent (Tok : IProp GF) (vs : GoSlice) (r : Option (w64 �
     Persistent (metaValsR Tok vs r) := by
   unfold metaValsR; split <;> infer_instance
 
-/-- (M5 bootfix, 2026-12-10, coordinator-E #84 7590592943) **The read of the raft-term key**: `UnsafeRange` of the
-reader `r` on the `Meta` bucket's `consistentIndexRaftTerm` key (no end key, no limit), holding the token `Tok`
-(lent, given back with the result), is a linearizable read of the view `ViewR` at mask `E` (an atomic update of
-the caller's, as `metaRangeSpec`'s `readAU`), returning `metaValsR Tok vs r` of the value `r` it read. -/
-def metaRangeSpecR (r : GoInterfaceOk) (E : CoPset) (ViewR : Option (w64 × w64) → IProp GF)
+/-- (M5 bootfix, 2026-12-10, coordinator-E #84 7590592943; corrected #84 7592192215/7592216389) **The read of the
+raft-term key**: `UnsafeRange` of the reader `r` on the `Meta` bucket's `consistentIndexRaftTerm` key (no end key, no
+limit), holding the token `Tok` (lent, given back with the result), returns `metaValsR Tok vs x` of some value `x`
+it read, of which `ViewR x` holds: the callee chooses `x`, and `ViewR` is a fact the producer guarantees of what it
+really read (default: none). (Until 7592216389 a caller-supplied read AU `|={⊤,E}=> ∃ x, ViewR x ∗ …`: with a view
+that does not pin one value under ghost authority, as `fun _ => True`, the caller chose `x`, and could "prove" the read
+returns any value: false of Go.) -/
+def metaRangeSpecR (r : GoInterfaceOk) (ViewR : Option (w64 × w64) → IProp GF)
     (Tok : IProp GF) : IProp GF :=
   iprop(∀ (b : GoInterface) (key : GoSlice) (Φ : val → IProp GF),
     globalAddr schema.Meta ↦□ b -∗ key ↦*□ schema.raftTermKeyBytes -∗ Tok -∗
-    (|={⊤,E}=> ∃ x : Option (w64 × w64), ViewR x ∗ (ViewR x ={E,⊤}=∗
-      ∀ (ks vs : GoSlice), metaValsR Tok vs x ∗ Tok -∗ Φ (PairV #ks #vs))) -∗
+    (∀ (x : Option (w64 × w64)) (ks vs : GoSlice), ViewR x -∗ metaValsR Tok vs x ∗ Tok -∗ Φ (PairV #ks #vs)) -∗
     WP (App (App (App (App (Val #(methods r.ty go!"UnsafeRange" r.v)) (Val #b)) (Val #key))
           (Val #(slice.nil))) (Val #(W64 0))) {{ Φ }})
 
@@ -302,22 +304,15 @@ theorem metaValsR_frame (Tok G : IProp GF) (vs : GoSlice) (x : Option (w64 × w6
     iapply Hb $$ Hs
 
 /-- `metaRangeSpecR` with `G` added to the token (kept with it). -/
-theorem metaRangeSpecR_frame (r : GoInterfaceOk) (E : CoPset) (ViewR : Option (w64 × w64) → IProp GF)
+theorem metaRangeSpecR_frame (r : GoInterfaceOk) (ViewR : Option (w64 × w64) → IProp GF)
     (Tok G : IProp GF) :
-    metaRangeSpecR r E ViewR Tok ⊢ metaRangeSpecR r E ViewR iprop(Tok ∗ G) := by
+    metaRangeSpecR r ViewR Tok ⊢ metaRangeSpecR r ViewR iprop(Tok ∗ G) := by
   iintro Hr
   unfold metaRangeSpecR
-  iintro %b %key %Φ #HM #Hk ⟨HT, HG⟩ HAU
+  iintro %b %key %Φ #HM #Hk ⟨HT, HG⟩ HΦ
   iapply Hr $$ %b %key %Φ HM Hk HT
-  imod HAU with ⟨%x, HV, Hcl⟩
-  imodintro
-  iexists x
-  iframe HV
-  iintro HV
-  imod Hcl $$ HV with HΦ
-  imodintro
-  iintro %ks %vs ⟨#Hv, HT⟩
-  iapply HΦ $$ %ks %vs
+  iintro %x %ks %vs HV ⟨#Hv, HT⟩
+  iapply HΦ $$ %x %ks %vs HV
   isplitr [HT HG]
   · iapply metaValsR_frame $$ Hv
   · iframe HT HG
@@ -389,13 +384,13 @@ read, under which its reads are `metaReader`'s (the values readable while `Tok` 
 `RLock` is Go's fatal `sync: RUnlock of unlocked RWMutex`, and an unlocked read races the
 write-back.) (b1-schema, 2026-12-04, coordinator-E #50 7399376491) Under the same token, the raw read of
 the `storageVersion` key (`svRangeSpec`), for `schema.Validate`'s `UnsafeDetectSchemaVersion`. (M5 bootfix, 2026-12-10, coordinator-E #84 7590592943) And the
-read of the raft-term key at the view `ViewR` (`metaRangeSpecR`, default: no view), for
+read of the raft-term key, of which `ViewR` holds (`metaRangeSpecR`, the callee's choice; default: no fact), for
 `schema.ReadConsistentIndexRaftTerm` (`catchUpWithBackend`, `bootstrap.go:768`). -/
 def metaReadTx (rt : GoInterfaceOk) (E : CoPset) (View : MetaCI → IProp GF) (RT : IProp GF)
     (ViewR : Option (w64 × w64) → IProp GF := fun _ => iprop(True)) : IProp GF :=
   iprop(□ ({{ RT }} (App (Val #(methods rt.ty go!"RLock" rt.v)) (Val #()))
     {{ RET #(); ∃ Tok : IProp GF, Tok ∗ metaReader rt E View (fun _ => iprop(True)) Tok ∗
-        □ svRangeSpec rt Tok ∗ □ metaRangeSpecR rt E ViewR Tok ∗
+        □ svRangeSpec rt Tok ∗ □ metaRangeSpecR rt ViewR Tok ∗
         □ ({{ Tok }} (App (Val #(methods rt.ty go!"RUnlock" rt.v)) (Val #())) {{ RET #(); RT }}) }}))
 
 instance metaReadTx_persistent (rt : GoInterfaceOk) (E : CoPset) (View : MetaCI → IProp GF)
@@ -417,6 +412,57 @@ instance isMetaBackend_persistent (b : GoInterface) (E : CoPset) (View : MetaCI 
     (RT BL : IProp GF) (ViewR : Option (w64 × w64) → IProp GF) :
     Persistent (isMetaBackend b E View RT BL ViewR) := by
   unfold isMetaBackend; infer_instance
+
+/-- (M5 bootfix, 2026-12-10, #84 7592216389) **The raft-term read's fact weakened**: the callee chooses the value
+read, so a read of which `ViewR` holds is one of which any consequence `ViewR'` holds. -/
+theorem metaRangeSpecR_mono (r : GoInterfaceOk) (ViewR ViewR' : Option (w64 × w64) → IProp GF) (Tok : IProp GF) :
+    □ (∀ x, ViewR x -∗ ViewR' x) ⊢ metaRangeSpecR r ViewR Tok -∗ metaRangeSpecR r ViewR' Tok := by
+  iintro #Hw Hr
+  unfold metaRangeSpecR
+  iintro %b %key %Φ #HM #Hk HT HΦ
+  iapply Hr $$ %b %key %Φ HM Hk HT
+  iintro %x %ks %vs HV Hv
+  iapply HΦ $$ %x %ks %vs [HV] Hv
+  iapply Hw $$ HV
+
+/-- `metaReadTx` with the raft-term read's fact weakened (`metaRangeSpecR_mono`). -/
+theorem metaReadTx_monoR (rt : GoInterfaceOk) (E : CoPset) (View : MetaCI → IProp GF) (RT : IProp GF)
+    (ViewR ViewR' : Option (w64 × w64) → IProp GF) :
+    □ (∀ x, ViewR x -∗ ViewR' x) ⊢ metaReadTx rt E View RT ViewR -∗ metaReadTx rt E View RT ViewR' := by
+  iintro #Hw #Htx
+  unfold metaReadTx
+  iintro !> %Φ !> HRT HΦ
+  wp_apply Htx $$ [$HRT] as ⟨%Tok, HTok, #Hrd, #Hsv, #HrR, #HRU⟩
+  iapply HΦ
+  iexists Tok
+  iframe HTok Hrd Hsv HRU
+  iintro !>
+  iapply metaRangeSpecR_mono $$ Hw HrR
+
+/-- `isMetaBackend` with the raft-term read's fact weakened (`metaRangeSpecR_mono`). -/
+theorem isMetaBackend_monoR (b : GoInterface) (E : CoPset) (View : MetaCI → IProp GF) (RT BL : IProp GF)
+    (ViewR ViewR' : Option (w64 × w64) → IProp GF) :
+    □ (∀ x, ViewR x -∗ ViewR' x) ⊢ isMetaBackend b E View RT BL ViewR -∗ isMetaBackend b E View RT BL ViewR' := by
+  iintro #Hw Hm
+  unfold isMetaBackend
+  icases Hm with ⟨%bi, %Hb, #HR⟩
+  iexists bi
+  isplitr
+  · ipureintro; exact Hb
+  iintro !> %Φ !> - HΦ
+  wp_apply HR as %rt ⟨#Htx, #Hrd⟩
+  iapply HΦ
+  iframe Hrd
+  iapply metaReadTx_monoR $$ Hw Htx
+
+/-- `isMetaBackend` forgetting the raft-term read's fact (the default, no fact). -/
+theorem isMetaBackend_forgetR (b : GoInterface) (E : CoPset) (View : MetaCI → IProp GF) (RT BL : IProp GF)
+    (ViewR : Option (w64 × w64) → IProp GF) :
+    isMetaBackend b E View RT BL ViewR ⊢ isMetaBackend b E View RT BL := by
+  iintro Hm
+  iapply isMetaBackend_monoR b E View RT BL ViewR (fun _ => iprop(True)) $$ [] Hm
+  iintro !> %_ _
+  itrivial
 
 /-- `UnsafePut` of the batch transaction `tx` on a meta key: the key's stored value becomes the
 encoding of `x` (`upd m x`), not 0; the transaction keeps the value slice; a put token `PT`. -/

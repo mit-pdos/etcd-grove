@@ -92,8 +92,24 @@ backend's committed keys (`ReadTx`) and the batch transaction's buffered ones (t
 hook's keys (`CindexBackend.lean`), nor from the protocol's invariant, which keeps only bounds of the
 stored index, not this history. (cindex step 2, (a2), coordinator-E #84 7589682813) Its premise's lock invariant
 (`batchLockInv`/`metaTMR`) now also pins the stored raft-term key to the mirror: the law asks the same or less, and
-it stays true for the same reason, since the meta keys' only writer is `UnsafeSave`'s hook and `bootMetaAt` does
-not read the raft-term key. -/
+it stays true for the same reason, since the meta keys' only writer is `UnsafeSave`'s hook and `bootMetaAt` did not
+read the raft-term key (until M5 bootfix, next paragraph).
+
+(M5 bootfix, 2026-12-10, coordinator-E #84 7592192215/7592216389; correcting a7ebe8f16e's) The conclusion is
+`bootMetaAtR cl`: `bootMetaAt` whose `ReadTx` also reads the raft-term key (`consistentIndexRaftTerm`,
+`metaRangeSpecR`), returning a value of the callee's choice of which `rkBootView cl γ r := metaRkOk cl γ.ph γ.m0 r`
+holds: the key the backend was opened with (`π.rk0`, certified: `rkCert`), or `(π.m0.1, rt)` with `rt ≠ 0` certified
+(`srvRtCert`). The conclusion grew and is still satisfiable: the read only classifies the bytes the committed bucket
+holds for the key (`metaValsR`), and the window's writers below keep them at one of those two forms. **Why it is true
+of Go.** In the boot window the only writer of `consistentIndexRaftTerm` is the hooks' `ci.UnsafeSave` →
+`UnsafeUpdateConsistentIndexRaftTerm(tx, index, raftTerm)` (`cindex.go:149`), which writes nothing when `index = 0` or
+`raftTerm = 0` (proved: `UnsafeUpdateConsistentIndexRaftTerm.wp_proof`). The stored index stays `π.m0.1` (the
+argument above). `ci`'s raft term is 0 until `be.ci.SetRaftTerm(bwal.st.GetTerm())` (`bootstrap.go:724`), after the
+catch-up (`:683`); from then on a hook writes `(π.m0.1, term)` with the term the WAL's hard state holds, whose
+certificate `metaTMR`'s tagged case records (`metaRkOk`). So every read in the window returns `π.rk0` or a tagged
+pair: exactly `metaRkOk`. At the catch-up itself only `π.rk0` occurs. Test: `TestCatchUpWALCommitBehindBackend` (the
+raft term saved with `ci` is read back, `bootstrap_catchup_test.go:285`). (a7ebe8f16e's interim conclusion, a
+caller-supplied read AU at the view `fun _ => True`, let the caller choose the value read: false of Go.) -/
 abbrev bootstrapBackend.metaSnap.law : Prop :=
   ∀ (cl : Cluster) (γA : ApplyNames) (Rw : TRow GF) (Lk : TLink GF), inv applyN (consInv (GF := GF) γA Rw Lk) ⊢
     □ (∀ (π : ApplyPhys) (γB : backend.BNames) (P : backend.BParams) (D : backend.Data),
@@ -102,7 +118,7 @@ abbrev bootstrapBackend.metaSnap.law : Prop :=
         backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
         ∀ (Ir' : IProp GF) (W : IProp GF) (b : Loc),
           backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTMR cl π γB P Ir')) b -∗
-          bootMetaAt (γA.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
+          bootMetaAtR cl (γA.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b))
 
 /-- **The law as the server carries it** (`bootOk`'s and `bootBackendRows`'s `#HmetaSnap`, `srvMetaSnap cl γ`
@@ -127,6 +143,7 @@ theorem bootstrapBackend.metaSnap.rows (hMS : bootstrapBackend.metaSnap.law (GF 
   iintro %Ir' %W %b Hb Hsl
   iapply applyMetaAt_of_boot
   iframe Hsl
+  iapply bootMetaAtR_bootMetaAt
   iapply HW $$ %Ir' %W %b Hb
 
 end laws

@@ -29,7 +29,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.schema.Assumptions]
 theorem schema.UnsafeReadConsistentIndexRaftTerm.wp_proof
     (hU : binary.bigEndian.Uint64.spec (GF := GF) (hG := hG)) :
     schema.UnsafeReadConsistentIndexRaftTerm.spec (GF := GF) (hG := hG) := by
-  intro r E ViewR Tok
+  intro r ViewR Tok
   wp_start as ⟨#Hrd, HT⟩
   ihave Hsi : (schema.schemaInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
@@ -40,14 +40,7 @@ theorem schema.UnsafeReadConsistentIndexRaftTerm.wp_proof
   wp_bind (App (App (App (App (Val #(methods r.ty go!"UnsafeRange" r.v)) (Val #mb)) (Val #rk))
     (Val #(slice.nil))) (Val #(W64 0)))
   iapply Hrd $$ %mb %rk %_ Hmb Hrkb HT
-  imod HΦ with ⟨%x, HV, Hcl⟩
-  imodintro
-  iexists x
-  iframe HV
-  iintro HV
-  imod Hcl $$ HV with HΦ
-  imodintro
-  iintro %ks %vs ⟨#Hvs, HT⟩
+  iintro %x %ks %vs HV ⟨#Hvs, HT⟩
   wp_auto
   unfold metaValsR
   rcases x with _ | ⟨i, t⟩
@@ -58,7 +51,7 @@ theorem schema.UnsafeReadConsistentIndexRaftTerm.wp_proof
       rw [show decide (vs.len = W64 0) = true by simp [hl]]
       wp_auto
       simp only [raftTermRet]
-      iapply HΦ $$ HT
+      iapply HΦ $$ HV HT
     · ihave %Hlen := ownSlice_len _ _ _ $$ Hvs
       have hl : vs.len = W64 1 := by simp only [List.length_singleton] at Hlen; word
       rw [show decide (vs.len = W64 0) = false by simp [hl]]
@@ -74,7 +67,7 @@ theorem schema.UnsafeReadConsistentIndexRaftTerm.wp_proof
       rw [decide_eq_false hsl]
       wp_auto
       simp only [raftTermRet]
-      iapply HΦ
+      iapply HΦ $$ HV
       iapply Hb $$ Hs
   · -- the key's 16 bytes: `(index, raftTerm, true)`
     icases Hvs with ⟨%s, #Hvs, #Hacc⟩
@@ -141,7 +134,7 @@ theorem schema.UnsafeReadConsistentIndexRaftTerm.wp_proof
     ihave Hs := (ownSlice_trivial_slice s dq _).2 $$ Hs
     (try wp_auto)
     simp only [raftTermRet]
-    iapply HΦ
+    iapply HΦ $$ HV
     iapply Hb $$ Hs
 
 end proof

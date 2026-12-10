@@ -31176,3 +31176,32 @@ pass at fork `ffcd2bf`).
     server's `Link.lean`).
 - **Decision:** approved, coordinator-E #84 7590592943 ("`metaReadTx`'s `RLock` post gaining `□ metaRangeSpecR rt E ViewR
   Tok`", same shape as `ReadConsistentIndex.spec`).
+
+### 2026-12-10 — correction of the entry above: `metaRangeSpecR`'s read is callee-chosen; `bootstrapBackend.metaSnap.law` reads the raft-term key at `rkBootView`
+
+- **Spec:** `metaRangeSpecR`, `metaReadTx`'s `RLock` post (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvCindex.lean`);
+  `schema.UnsafeReadConsistentIndexRaftTerm.spec`, `schema.ReadConsistentIndexRaftTerm.spec`; the trusted
+  `bootstrapBackend.metaSnap.law`'s conclusion (`BootBackendLaws.lean`), now `bootMetaAtR` (`InvServer.lean`).
+- **Defect (found by the M5 bootfix helper, a7ebe8f16e's text, not landed):** `metaRangeSpecR` took a read AU that the
+  caller supplies, `|={⊤,E}=> ∃ x, ViewR x ∗ (ViewR x ={E,⊤}=∗ …)`, so the caller picked the value read. That is sound
+  only for a view that pins one value under ghost authority (as `bootView` does for the pair). At the default
+  `fun _ => True`, which the TEMPORARY law concluded through `bootMetaAt`, a caller builds the AU with
+  `fupd_mask_subseteq` and `x := some (0, 42)`, and "proves" that `ReadConsistentIndexRaftTerm` returns `(0, 42, true)`.
+  On a fresh backend Go returns `(0, 0, false)`. So the law's conclusion was false of Go. The proposed view
+  `metaRkOk cl γ.ph γ.m0` had the same flaw: it pins no single value.
+- **Evidence:** the definitions (a7ebe8f16e: `InvCindex.lean:261`, `ReadConsistentIndexRaftTerm.lean`), and
+  `schema/cindex.go:64-77` (the read returns the stored bytes).
+- **Change (before → after):**
+  - `metaRangeSpecR r E ViewR Tok` → `metaRangeSpecR r ViewR Tok`: no AU and no mask. The continuation is
+    `∀ x ks vs, ViewR x -∗ metaValsR Tok vs x ∗ Tok -∗ Φ (PairV #ks #vs)`, so the callee chooses `x`, and `ViewR` is a
+    fact the producer guarantees of what it really read. The default `True` now says only "some well-formed value".
+  - The two specs' continuation becomes `∀ x, ViewR x -∗ Tok/RT -∗ Φ (raftTermRet x)`. `UnsafeReadConsistentIndexRaftTerm.spec`
+    loses `E`. Both proofs are re-proved.
+  - The law concludes `bootMetaAtR cl γ γB P bl b`: `bootMetaAt` whose `isMetaBackend` carries the view
+    `rkBootView cl γ r := metaRkOk cl γ.ph γ.m0 r` (cindex2's `metaRkOk`: `rk0` with its `rkCert`, or tagged
+    `(m0.1, rt)`, `rt ≠ 0`, with `□ srvRtCert`; moved to `CIPair.lean`). Its Go argument and one sentence on the grown
+    conclusion's satisfiability are in the law's docstring. `bootMetaAt` itself is unchanged (the default view), and
+    `bootMetaAtR_bootMetaAt` / `isMetaBackend_forgetR` forget the fact, so every existing consumer is unchanged.
+    Consumers that need the raft-term fact (`catchUpWithBackend`) take `bootMetaAtR`.
+- **Decision:** approved, coordinator-E #84 7592216389 (on 7592192215). E's earlier (1)/(2) (7591998467) are withdrawn
+  as they stood, and this text carries them. The `spec` skill's PRINCIPLES.md gained the lesson (695c74ea90).

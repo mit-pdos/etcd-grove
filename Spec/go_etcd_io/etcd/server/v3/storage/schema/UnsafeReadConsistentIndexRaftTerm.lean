@@ -29,14 +29,15 @@ def raftTermRet (x : Option (w64 × w64)) : val :=
   | some (i, t) => PairV (PairV #i #t) #true
   | none => PairV (PairV #(W64 0) #(W64 0)) #false
 
-/-- `UnsafeReadConsistentIndexRaftTerm(tx)` reads the raft-term key from `tx`'s view `ViewR` (one linearizable
-read, `metaRangeSpecR`, holding the reader's token `Tok`, given back) and returns what it read (`raftTermRet`). -/
+/-- `UnsafeReadConsistentIndexRaftTerm(tx)` reads the raft-term key of `tx` (`metaRangeSpecR`, holding the reader's
+token `Tok`, given back) and returns what it read, `raftTermRet x` for a value `x` of the callee's choice of which
+`ViewR x` holds (corrected #84 7592216389: until then a caller-supplied read AU). -/
 abbrev schema.UnsafeReadConsistentIndexRaftTerm.spec : Prop :=
-  ∀ (r : GoInterfaceOk) (E : CoPset) (ViewR : Option (w64 × w64) → IProp GF) (Tok : IProp GF),
+  ∀ (r : GoInterfaceOk) (ViewR : Option (w64 × w64) → IProp GF) (Tok : IProp GF),
   ⊢ ∀ Φ : val → IProp GF,
     (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
-      □ metaRangeSpecR r E ViewR Tok ∗ Tok) -∗
-    (|={⊤,E}=> ∃ x : Option (w64 × w64), ViewR x ∗ (ViewR x ={E,⊤}=∗ Tok -∗ Φ (raftTermRet x))) -∗
+      □ metaRangeSpecR r ViewR Tok ∗ Tok) -∗
+    (∀ x : Option (w64 × w64), ViewR x -∗ Tok -∗ Φ (raftTermRet x)) -∗
     WP (App (Val (@! schema.UnsafeReadConsistentIndexRaftTerm)) (Val #(GoInterface.ok r))) {{ Φ }}
 
 end spec
