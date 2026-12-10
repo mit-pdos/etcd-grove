@@ -624,12 +624,10 @@ theorem bootFirstS_holds (S : BtFData GF) (T : BtFWal GF)
   imod (hS.hFd cfg dc cl g γt a γnm d hdd hpend) $$ Htie Hds Hdc with Hd
   ihave #Hic := hS.hIc cfg dc cl g γt γ.cl
   ihave #Hpl0 := hS.hPath cfg dc cl g γt hdd
-  -- (#92 item 8) no synced frame here yet: the trivial sync law, the path law at `bootQoS _ Qo Qo = Qo`
-  ihave #Hpl : iprop(∀ (d' : DataAbs) (be : Bool) (i0 : Fs.Ino),
-      bootPathLaw cfg (bootQoS be (S.Qo0 cfg dc cl g γt d') (S.Qo0 cfg dc cl g γt d')) i0 (S.mf cfg dc cl g γt)
-        (S.Qk cfg dc cl g γt d' i0)) $$ []
-  · iintro %d' %be %i0
-    rw [bootQoS_self]
+  -- (#92 item 8) no synced frame here yet: the trivial sync law (`Qs0 := Qo0`), the path law at `Qo0`
+  ihave #Hpl : iprop(∀ (d' : DataAbs) (i0 : Fs.Ino),
+      bootPathLaw cfg (S.Qo0 cfg dc cl g γt d') i0 (S.mf cfg dc cl g γt) (S.Qk cfg dc cl g γt d' i0)) $$ []
+  · iintro %d' %i0
     iapply Hpl0
   ihave Hsl : iprop(∀ d' : DataAbs, bootSyncLaw (S.mf cfg dc cl g γt) (S.Qo0 cfg dc cl g γt d')
       (S.Qo0 cfg dc cl g γt d')) $$ []

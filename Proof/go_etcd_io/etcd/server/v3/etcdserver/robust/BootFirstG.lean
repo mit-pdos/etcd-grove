@@ -303,7 +303,7 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
     -- (#92 7563300177) indexed by `κ` (the data state the open finds: `removeBackendDurably`'s path reaches another one
     -- than `Exist`'s `false`), each index's pre-image a consequence of its input `Fx k`
     (mf : BModeF HasLC.hasLC GF) (D0 : κ → backend.Data)
-    -- (#92 item 8) `Qs0` the open's frame once the backend's directory is synced (`bootstrapBackend`'s `!beExist`)
+    -- (#92 item 8) `Qs0` the open's frame once the backend's directory is synced (`bootstrapBackend`'s `syncBackendDir`)
     (Qc0 Qo0 Qs0 : κ → Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (xb : κ → Prop)
     (Qk : κ → Fs.Ino → IProp GF)
     (hBEx : ∀ k, bootFirstG.backendExist.law cfg (Fx k) (D0 k) (xb k))
@@ -327,9 +327,9 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
         (∀ k, Fx k -∗ ∀ (P : backend.BParams) (W Pk : backend.BNames → IProp GF),
           backend.newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' (D0 k) (Qc0 k) (Qo0 k) P W Pk mf) ∗
         □ (∀ i0 : Fs.Ino, bootIcLaw γ.cl (bootP (storage.openLimit cfg)) (mf.at i0)) ∗
-        -- (#92 item 8) the open's sync law, and the path law at the frame the open leaves (`bootQoS`)
+        -- (#92 item 8) the open's sync law, and the path law at the synced frame the open leaves
         (∀ k, bootSyncLaw mf (Qo0 k) (Qs0 k)) ∗
-        (∀ k (be : Bool) (i0 : Fs.Ino), bootPathLaw cfg (bootQoS be (Qo0 k) (Qs0 k)) i0 mf (Qk k i0)) ∗
+        (∀ k (i0 : Fs.Ino), bootPathLaw cfg (Qs0 k) i0 mf (Qk k i0)) ∗
         srvTermPos γ.cl ∗ Lk.B ∗ (∀ γB : backend.BNames, Ir γB) ∗
         (∃ H : http.HttpNet GF, bootNetOk H cfg U) }}
       (App (Val (@! bootstrap)) (Val #cfg))
@@ -608,7 +608,7 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
     iNamed Hrows
     -- the record's path row from the open's output (`bootPathLaw`), with the open's tag
     icases bootBackendNewM_tagIno γ.cl N γA d D (some i0) Ir $$ Hnew with ⟨Hnew, #Htag⟩
-    ihave HpL := Hpl $$ %k %(bk.beExist') %i0
+    ihave HpL := Hpl $$ %k %i0
     iunfold bootPathLaw at HpL
     ihave Hpp := HpL $$ %d.γB %d.P %(fun _ => mvcc.api.mvccW d.gx)
       %(fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) [Hpath] [Htag]
@@ -781,7 +781,7 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
   iNamed Hrows
   -- the record's path row from the open's output (`bootPathLaw`), with the open's tag
   icases bootBackendNewM_tagIno γ.cl N γA d D (some i0) Ir $$ Hnew with ⟨Hnew, #Htag⟩
-  ihave HpL := Hpl $$ %k %(bk.beExist') %i0
+  ihave HpL := Hpl $$ %k %i0
   iunfold bootPathLaw at HpL
   ihave Hpp := HpL $$ %d.γB %d.P %(fun _ => mvcc.api.mvccW d.gx)
     %(fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) [Hpath] [Htag]

@@ -4,8 +4,8 @@ Proof of `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapBackend.lean`: `boo
 start (claim #34, stage 4, 2026-11-23, `notes/bootstrap-proof-plan.md` §7.3-7.4) and the restart (bootstrap
 restart S4-A, 2026-12-02, `notes/bootstrap-restart-s4a.md`, "The canonical `bootstrapBackend`": the load's supply
 from `boot_mint`, `recoverSnapshot` with the held resource `Rh`, the deferred `Close` on the error paths with the
-open token gathered whole). (fsdir, 2026-12-09) Both arms join the fork's new `if !beExist { syncBackendDir(cfg) }`
-(`wp_syncBackendDir_out`, `notes/bootstrap-proof-plan.md` §7.11). Lean-first.
+open token gathered whole). (fsdir, 2026-12-09) Both arms call the fork's `syncBackendDir(cfg)` (`wp_syncBackendDir_out`,
+`notes/bootstrap-proof-plan.md` §7.11), unconditional since the fork's 1ef5a1eae (2026-12-10; before, under `!beExist`). Lean-first.
 -/
 module
 
@@ -181,8 +181,8 @@ theorem openOutM_frame {path : GoString} {γ : BNames} {P : BParams} {W Pk : BNa
     iexact HQ
 
 open Fs in
-/-- (fsdir, 2026-12-09) **`syncBackendDir(cfg)` over the open's output** (`bootstrapBackend`'s `if !beExist`, the fork's
-ffcd2bf): the backend file's directory is the snapshot directory (`snap.backendPath_dir`), whose spine and call
+/-- (fsdir, 2026-12-09) **`syncBackendDir(cfg)` over the open's output** (`bootstrapBackend`'s, the fork's ffcd2bf;
+unconditional since 1ef5a1eae): the backend file's directory is the snapshot directory (`snap.backendPath_dir`), whose spine and call
 permission the output holds in either mode (plain: `bPath`'s `nameAtF`; crash: `nameDirF`), lent to the sync and given
 back; `theFs`'s `FsNoErrAll` gives `FsNoErrOn`, the name's `PathFits` the directory's. The commit bound is taken at
 `osLogLb 0` and dropped (the restart arms'); the first start exports it through the caller's sync law
@@ -462,14 +462,10 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
   ihave #HnTag := isStopChansM_tagIno _ _ _ _ _ _ $$ HnSC
   iunfold snapOpenK at HnK
   icases HnK with ⟨HnCls, HmetaN, %jf, %γcf, Htcf, #Hidxf⟩
-  -- (fsdir, 2026-12-09, the fork's ffcd2bf) `if !beExist { syncBackendDir(cfg) }`: the backend's directory synced
-  -- over the open's output (`wp_syncBackendDir_out`), which comes back; no error, so `err` stays `nil` (`!beE` named
-  -- `nb`, so that `wp_join`'s `wp_if_destruct` splits on it)
-  generalize hnb : (!beE) = nb
-  wp_join with [Hpath err]
-  · wp_apply (wp_syncBackendDir_out hSBD cfg hdd) $$ [$Hpkg $Hpath] as Hpath
-    (try wp_auto)
-    wp_join_done
+  -- (fsdir, 2026-12-09; unconditional since the fork's 1ef5a1eae) `syncBackendDir(cfg)`: the backend's directory synced
+  -- over the open's output (`wp_syncBackendDir_out`), which comes back; no error, so `err` stays `nil`
+  wp_apply (wp_syncBackendDir_out hSBD cfg hdd) $$ [$Hpkg $Hpath] as Hpath
+  (try wp_auto)
   -- `ci.SetBackend(be)`: a boot swap to the boot backend's names (the placeholder made dead)
   let π' := futPhys π0 γB
   have hok : stOk (γ0.withPh π') ⟨W64 0, m0.1, W64 0, false⟩ := by
@@ -1738,31 +1734,11 @@ theorem bootstrapBackend.wp_proof
     icases Hnew with ⟨#HnB, #HnSC, HnK, HnV, HnH, HnRB, HnRd, HnDl, HnFk, HnSr, HnTok⟩
     iunfold snapOpenK at HnK
     icases HnK with ⟨HnCls, HmetaN, %jf, %γcf, Htcf, #Hidxf⟩
-    -- (fsdir, 2026-12-09, the fork's ffcd2bf) `if !beExist { syncBackendDir(cfg) }`: the backend's directory synced
-    -- over the open's output; no error, so `err` stays `nil` (`!beE` named `nb`, so that `wp_join`'s
-    -- `wp_if_destruct` splits on it). (#92 item 8, 2026-12-10) The caller's sync law (`bootSyncLaw`) exports the
-    -- sync's `osCommitLb` (`wp_syncBackendDir_outL`): the output's frame is `Qs0` when the open created the file,
-    -- `Qo0` when it existed (`bootQoS beE`).
-    generalize hnb : (!beE) = nb
-    wp_join iprop("Hpath" ∷ storage.openOutM (config.backendPathOf cfg.DataDir') γB (bootP (storage.openLimit cfg))
-        (fun _ => mvcc.api.mvccW gx)
-        (fun γB => batchLockInv (γ0.withPh (futPhys π0 γB))
-          (metaTMR cl (futPhys π0 γB) γB (bootP (storage.openLimit cfg)) (Ir γB)))
-        cfg.UnsafeNoFsync' (bootQoS beE Qo0 Qs0) io mf ∗ "err" ∷ err_ptr ↦ GoInterface.nil)
-      with [Hpath Hlaw err] as ⟨Hpath, err⟩
-    · -- `beExist`: no sync, the open's frame
-      have hbe : beE = true := by cases beE <;> simp only [Bool.not_true, Bool.not_false] at hnb ⊢ <;> cases hnb
-      subst hbe
-      iframe err
-      have hq : bootQoS true Qo0 Qs0 = Qo0 := by funext x; rfl
-      rw [hq]
-      iexact Hpath
-    · -- `!beExist`: the sync, the synced frame
-      have hbe : beE = false := by cases beE <;> simp only [Bool.not_true, Bool.not_false] at hnb ⊢ <;> cases hnb
-      subst hbe
-      wp_apply (wp_syncBackendDir_outL hSBD cfg hdd) $$ [$Hpkg $Hpath $Hlaw] as Hpath
-      (try wp_auto)
-      wp_join_done
+    -- (fsdir, 2026-12-09; unconditional since the fork's 1ef5a1eae) `syncBackendDir(cfg)`: the backend's directory
+    -- synced over the open's output; no error, so `err` stays `nil`. (#92 item 8, 2026-12-10) The caller's sync law
+    -- (`bootSyncLaw`) exports the sync's `osCommitLb` (`wp_syncBackendDir_outL`): the output's frame is `Qs0`.
+    wp_apply (wp_syncBackendDir_outL hSBD cfg hdd) $$ [$Hpkg $Hpath $Hlaw] as Hpath
+    (try wp_auto)
     -- `ci.SetBackend(be)`: the protocol moves to the boot backend's names
     let π' := futPhys π0 γB
     -- (bootstrap restart S4-A) a boot swap: the placeholder's batch-lock mirror half (it never had a lock)

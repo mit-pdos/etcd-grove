@@ -13,6 +13,7 @@ The Go:
     beHooks := serverstorage.NewBackendHooks(cfg.Logger, ci)
     be := serverstorage.OpenBackend(cfg, beHooks)
     defer func() { if err != nil && be != nil { be.Close() } }()
+    if err = syncBackendDir(cfg); err != nil { return nil, err }
     ci.SetBackend(be)
     schema.CreateMetaBucket(be.BatchTx())
     if cfg.BootstrapDefragThresholdMegabytes != 0 { ... }
@@ -104,10 +105,10 @@ file's name free (`bootstrapSnapshot`'s post): no error, and the record `bk` wit
 rows (`bootBackendRows`: `Hci … Hbfile` but `Hnew`), the constructor's post `Hnew` over the data `D`
 it leaves (`bootBackendNew`), `D`'s facts (`bootBackendData`: `Hm0`, `HD`, the rest buckets empty,
 `HmEmpty`), no snapshot, and one write-back token (`Finalize`'s session's). (#92 item 8, 2026-12-10) The path row's frame
-is the open's `Qo0` when the file existed, and when the open created it (`!beExist`: `syncBackendDir`, `bootstrap.go:332-340`
-at the fork's ffcd2bf, fsyncs `member/snap`) the caller's synced frame `Qs0`, which its sync law `bootSyncLaw mf Qo0 Qs0`
-makes from the sync's `osCommitLb n` at the bound `n` the law reads off `Qo0` (the claim on `db`'s `next`, one past the
-create entry: `backend.nameAtFQJ_syncLaw`). `γA`, `cil`, `d`, `D` are
+is the caller's synced frame `Qs0`: `syncBackendDir` (`bootstrap.go:332-339`, the fork's 1ef5a1eae: on every start since
+2026-12-10, before only when the open created the file) fsyncs `member/snap`, and the caller's sync law
+`bootSyncLaw mf Qo0 Qs0` makes `Qs0` from the sync's `osCommitLb n` at the bound `n` the law reads off the open's `Qo0`
+(the claim on `db`'s `next`, one past the create entry: `backend.nameAtFQJ_syncLaw`). `γA`, `cil`, `d`, `D` are
 existential. Not `HDr`'s membership buckets: `Finalize`'s `SetBackend` creates them
 (`bootstrappedCluster.Finalize.spec`).
 
@@ -202,7 +203,7 @@ abbrev bootstrapBackend.spec : Prop :=
           bootBackendRows cfg bk γA cil d cl (Lk := Lk)
             (Hp := storage.openOutM (config.backendPathOf cfg.DataDir') d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
               (fun γB => batchLockInv γA (metaTMR cl γA.ph γB d.P (Ir γB))) cfg.UnsafeNoFsync'
-              (bootQoS bk.beExist' Qo0 Qs0) i0 mf) ∗
+              Qs0 i0 mf) ∗
           bootBackendNewM cl N γA d D (mf.at i0).tagOf (Ir := Ir) ∗ backend.wbTok d.γB)
       | true, some ⟨a, id, cid, σ, Hs, qp, D, m0, Ds, ms, R'⟩ => iprop(
         ⌜err ≠ GoInterface.nil⌝ ∨

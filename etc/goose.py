@@ -626,7 +626,11 @@ PROJECTS = [
         # 2026-12-09 "hNS H7 vse-wo", "U1's gap"), with `TestUnsavedCRCRecordAfterEntries`; and on it
         # ffcd2bf6e (the fsdir fix, coordinator-E 2026-12-09): `bootstrapBackend` fsyncs the backend's
         # directory after creating the backend file (`syncBackendDir`, when `!beExist`). One pin for both.
-        rev="ffcd2bf6e6f7cf975a8e4c9c9cf9dd24b2d55109",
+        # Then (2026-12-10, Upamanyu's decisions item 5, #84 7593617885/7593763082) 1ef5a1eae, branch
+        # `goose-lean-syncbedir/2026-12-10` (on ffcd2bf6e): `syncBackendDir` runs on every start, not only
+        # when `Exist` found no file (hardening: a start that exited before the sync left a file whose
+        # name POSIX does not promise durable; nonissues/etcd-fork-syncbackenddir-guard-process-exit.md).
+        rev="1ef5a1eaead5d0619ae6099a5f37b1f8c1492090",
         # grpc-go v1.84.0 (etcd's go.mod) from its model, models/grpc (the same API; its transport
         # and connection management replaced: models/README.md, "The grpc model"), so that grpc's
         # specs can be proved over the model's bodies (notes/phase7-plan.md, S0)

@@ -5,7 +5,7 @@ links: []
 blocks-proof: no
 ---
 
-# etcdserver (the Goose fork only): `bootstrapBackend` syncs the backend's directory only when the file was absent at `Exist`
+# etcdserver (the Goose fork only): `bootstrapBackend` syncs the backend's directory only when the file was absent at `Exist` (hardened in the fork, `1ef5a1eae`)
 
 The fork's fix for `member/snap/db`'s name (upamanyus/etcd `ffcd2bf`, `server/etcdserver/bootstrap.go:332-340`)
 fsyncs `member/snap` (`syncBackendDir`, `:289-299`) right after `OpenBackend` creates the file, guarded by
@@ -32,10 +32,20 @@ with the OS up, (3) the process starts again, reads `beExist = true` and commits
 - `FsNoErrAll` rules out `syncBackendDir`'s error return, the one exit Go itself takes inside the window.
 It covers a machine crash at any point of the window: before the sync, `db`'s name may be lost and the data
 store's `dataGoneTie` (`.opened`) says the only data is `init`'s `∅`; after it, the name is durable (`.moved`). `bootstrapBackend.spec`'s first start exports the sync's `osCommitLb` through the
-caller's sync law (`bootSyncLaw`, #92 item 8, 2026-12-10) only on the `!beExist` path, as Go does.
+caller's sync law (`bootSyncLaw`, #92 item 8, 2026-12-10): before the fork fix below only on the `!beExist`
+path, as Go did; since it, on every first start.
 
 ## Notes
 
-Coordinator-E has put the fix to Upamanyu (#84 7589907798): it is a behaviour change to the fork. A fix
-in the fork would call `syncBackendDir` whatever `beExist` is (one directory fsync per start), or
-whenever the opened file is the empty database `init` leaves.
+**Fixed in the fork, 2026-12-10, as hardening** (Upamanyu's decision, #84 7593617885 item 5; coordinator-E
+7593763082): upamanyus/etcd `1ef5a1eae`, branch `goose-lean-syncbedir/2026-12-10` on `ffcd2bf`, calls
+`syncBackendDir` on every start, whatever `beExist` is (one directory fsync per start; `bootstrap.go:332-339`).
+`etc/goose.py` pins it. The window is real under POSIX `fsync(2)`, which the Linux file extension's model
+follows, but no Go test shows it: on configuration C the name survives anyway, since bbolt's `init` `fdatasync`s
+the new file (`db.go:744`, `:753`, whatever `NoSync` is) and on ext4 that commits the journal transaction that
+created the name (dm-flakey, 100 of 100 power losses after `bolt.Open`: `bbolt-create-dir-not-synced.md`). An exit
+inside `bolt.Open` before that `fdatasync` leaves an empty file, which the restart's `bolt.Open` initializes and
+`fdatasync`s, committing the earlier transaction too (jbd2 commits in order; argued, not measured). So this is
+hardening, as `ffcd2bf` was, not a demonstrated bug. With the sync unconditional, `bootstrapBackend.spec`'s first
+start exports the sync's `osCommitLb` whatever `beExist` is: the path row's frame is the caller's synced `Qs0`
+(before, `Qs0` only on `!beExist`).

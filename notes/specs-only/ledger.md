@@ -30945,3 +30945,19 @@ pass at fork `ffcd2bf`).
   field). No statement, contract, axiom or fingerprinted definition changes; (A1)/(A3)/(A4')/(A5)-(A7) wait for F-1.
 - **Decision:** approved, coordinator-E #84 7579347796 (design) and 7584761922 ("(A2) and image_clusterImageOk can land
   early").
+### 2026-12-10 #84 item 5: `syncBackendDir` on every start (fork `1ef5a1eae`); `bootstrapBackend.spec`'s first-start frame is `Qs0` (branch `robust-syncuncond/2026-12-10`)
+- **Defect:** the fork's `ffcd2bf` synced `member/snap` only under `!beExist` (`bootstrap.go:332-340`). A start that exits
+  between `OpenBackend` creating `db` and the sync leaves a file the next start sees (`beExist = true`), so that start never
+  syncs the directory (`nonissues/etcd-fork-syncbackenddir-guard-process-exit.md`). The spec mirrored it: the path row's frame
+  was `bootQoS bk.beExist' Qo0 Qs0`, the synced `Qs0` only when the open created the file.
+- **Evidence / classification:** hardening, not a demonstrated bug. The window is real under POSIX `fsync(2)`, which the
+  model follows. On configuration C no Go test shows it: bbolt's `init` `fdatasync` (`db.go:744`, `:753`) commits the
+  name on ext4 (dm-flakey, 100 of 100, `bbolt-create-dir-not-synced.md`).
+- **Change (before → after):** fork pin `ffcd2bf6e` → `1ef5a1eae` (branch `goose-lean-syncbedir/2026-12-10`: the
+  `if !beExist` around `syncBackendDir` removed); re-translation changes `bootstrapBackend.impl` only. `bootstrapBackend.spec`'s
+  first-start post: the path row's frame `bootQoS bk.beExist' Qo0 Qs0` → `Qs0` (stronger post; the pre's `bootSyncLaw`
+  unchanged); `bootQoS`/`bootQoS_self` deleted; `bootstrap.wp_firstG`'s path-law premise `∀ k be i0, bootPathLaw cfg
+  (bootQoS be (Qo0 k) (Qs0 k)) …` → `∀ k i0, bootPathLaw cfg (Qs0 k) …`. The restart arms' texts are unchanged (they sync
+  too and drop the bound). No axiom, `sorry` or opaque.
+- **Decision:** approved, Upamanyu (coordinator-E #84 7593617885, item 5) and E's go-ahead as hardening (7593763082);
+  the fork-pin change goes to Frans via 03.

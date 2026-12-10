@@ -866,12 +866,11 @@ theorem bootFirstK_step10 [ne : FsNoErrAll] [ThreadBoundLe GF (2 ^ 29)] [Receipt
         $$ Hinv Hn0 Hlaw Hph Hx0 Hc Hk Htok Hlc Hw HKB Hstep Hsync Hsv Hso Hfx
     isplitr
     · iexact Hic
-    -- (#92 item 8) no synced frame here: the trivial sync law, the frame `bootQoS _ Qo Qo = Qo`
+    -- (#92 item 8) no synced frame here: the trivial sync law (`Qs0 := Qo0`)
     iapply bootSyncLaw_self
   iapply HΦ
   icases Hpost with (%he | Hok)
   · ileft; ipureintro; exact he
-  isimp only [bootQoS_self] at Hok
   iright; iexact Hok
 
 end openau
