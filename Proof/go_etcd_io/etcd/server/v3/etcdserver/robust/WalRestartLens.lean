@@ -82,16 +82,16 @@ def walRestartPostH (X : WalAbs → IProp GF) (γw γhw : GName) (tok : IProp GF
 `0 < bootLen ≤ σ.commit`) and `walReadFacts σ`. -/
 theorem bootRestartG.lens_storeR (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG := hG))
     [inj : go.BasicIntoValInj] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF)
-    (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (hX : walDropStable X) (γw γk γhw : GName) (tok : IProp GF)
+    (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (hX : walDropStable X) (γw γk γhw γnm : GName) (tok : IProp GF)
     [Timeless tok]
     (o : WalRPh) (σ : StorContents) (md : WalMeta) (c : StorContents) (H : List StorContents) (m : Nat)
     (ho : o.w = .made md (c :: H) m) (hdr : o.dr = false) (hσ : walRead o.Hs = some σ) (hc : 0 < σ.commit)
     (hrf : walReadFacts σ) (hdir : a.dir = cfg.DedicatedWALDir') :
     bootRestartG.lens (GF := GF) (hG := hG) walStoreN (walRW γw γk γhw) (walClosedRowsX a X) (fun _ => iprop(True))
-      iprop(walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw w ∗ X w)) tok ∗
+      iprop(walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm w ∗ X w)) tok ∗
         walAreaInv a) a o.ic.1 o.ic.2 o.iw σ o.Hs o o.drop
       (bootWalPostG cfg a o.ic.1 o.ic.2 σ o.Hs (walRestartPostH X γw γhw tok o md)) where
-  hlent := by iintro ⟨#Hst, -⟩; iapply walStoreR_lent a X γw γk γhw tok $$ Hst
+  hlent := by iintro ⟨#Hst, -⟩; iapply walStoreR_lent a X γw γk γhw γnm tok $$ Hst
   hNk := walStoreN_sub_walAuMask
   hrowAt := walClosedRowsX_at a X o σ hσ hc
   hrow := walClosedRowsX_unlF a X o σ hdr hσ
@@ -103,7 +103,7 @@ theorem bootRestartG.lens_storeR (hStep : bootstrap.walHandleStepK.law (GF := GF
     intro w qp
     letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
     iintro Hpre
-    imod walStoreR_openStep hStep cfg a X γw γk γhw tok o σ md c H m ho hσ hrf hdir w qp $$ Hpre
+    imod walStoreR_openStep hStep cfg a X γw γk γhw γnm tok o σ md c H m ho hσ hrf hdir w qp $$ Hpre
       with ⟨Hnc, Hp, Hrest⟩
     iunfold walOpenPost at Hp
     icases Hp with ⟨%h, %σ', #HS, %hh, Hst, Hg, HH, Hkeep, Hok⟩

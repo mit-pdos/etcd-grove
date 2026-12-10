@@ -96,6 +96,169 @@ One entry per defect, newest first, in this format:
   specs are in its import cone: rebuild only).
 - **Decision.** U1 + R1 + `haveTorn`: coordinator-E's ruling of 2026-12-09 (relayed by the H7 lead). The retraction:
   the same ruling (the certified route dropped; M5 decides between W-SYNC and the certified form for all three laws).
+## 2026-12-09: hNS H7 snap-lend hTM: `mkNew` (`os.Mkdir.specS`/`specSnc`, `os.MkdirAll`'s step) also gives the new directory's crash value, absent (`∀ K, K x → ∀ b, hJ.valAfter J K b = none`)
+
+- **Spec.** `Spec/os/Mkdir.lean` `mkNew` (the new directory's claim after the outcome, in `os.Mkdir.specS`/`specSnc`
+  and `Spec/os/MkdirAll.lean`'s step). BEFORE: `some (x, _, J) => ∃ hJ, osNames J (.except []) 1 hJ ∗ ⌜hJ.cur = ∅ ∧
+  hJ.next = x + 1⌝`. AFTER: the pure part `hJ.cur = ∅ ∧ hJ.next = x + 1 ∧ ∀ K : Nat → Prop, K x → ∀ b,
+  hJ.valAfter J K b = none` (after a crash keeping the `mkdir`, every name of `J` is absent).
+- **Defect it fixes.** A lender of the mkdir step (the data store's body, hTM) must re-establish its crash fact
+  (`dataLeftHA`: the new directory's names all absent after a crash keeping it) inside the step's close, where the shared
+  invariant (`osShN`) cannot be opened to derive it from the claim's coherence. `cur = ∅` and `next = x + 1` do not
+  determine `valAfter` (they do not say that the last entry writes every name).
+- **Proof.** Proved, no axiom, no change to the extension's trusted semantics or to any existing lemma's statement: a
+  new untrusted module `GooseLang/Ext/Fs/TreeSharedNewDir.lean` (`namesOf_newDir_valAfter_at`, pure, from `namesOf_ents`,
+  `prefTree_succ` and `namesOf_histCoh`; `osNames_newDir_fresh`, opening `osSharedInv` at `osShN` with the logged entry
+  `osLogEnt x ⟨mkdir j b J, s0⟩`), applied in `Proof/os/Mkdir.lean` after `wp_osMkdirS` (its post under `wp_fupd`,
+  mask `⊤ \ osAuMask ⊇ osShN`). `mkHalf` (code's half, `NamesLend`) is unchanged: `osNamesLendMk_own` passes the old two
+  conjuncts.
+- **Effect on the specs.** `Mkdir.specS`/`specSnc`'s post is stronger (the AU's `β` gives more to its committer);
+  `MkdirAll`'s premise `AU … mkNew` asks the caller's update to accept more (callers: `TouchDirAll` via
+  `osNamesLendMk`, which only re-exposes `mkHalf`; `osNamesLendMk_own`). No other consumer unfolds `mkNew`.
+- **Reach.** None of `etcdBootCOff_holds`, `clusterStartDCC`, `member_crash_boot_R` (`theorem-loc --list-tcb`: no
+  `mkNew`, `Mkdir`, `wp_osMkdirS*`, `namesOf`, `NamesH`, `TreeShared*`); no axiom of `GooseLang/Ext/Fs`, `Spec/os`,
+  `Proof/os` or the robust trees mentions them; no `etc/tcb-collections`, `interface/`, `etc/api` file names them.
+  SpecPlan: no `mkNew`.
+- **Decision.** The coordinator approved it (option (a), relayed by the H7 lead, 2026-12-09): proved, the trusted
+  `Impl` and every axiom untouched, ledger entry first, bundled with NamesLend and hTM into one round, the measured
+  tcb rows (normalized) identical to `tcbrows-2d77.txt` before the merge.
+
+## 2026-12-09: hNS H7 snap-lend hTM: `osNamesLendMk`'s mkdir step takes `⌜h.cur !! b = none⌝` (vocabulary of `fileutil.TouchDirAll.spec` and `bootstrapSnapshot.spec`'s `.lent`)
+
+- **Definition.** `Proof/os/NamesLend.lean` (defs tier). BEFORE: `osNamesLendMk j N r b Ld LdJ := (□ ∀ h, Ld h -∗
+  osAUnc (osNames j N r h) (mkOutN … ∗ mkNew) (Ld (mkNames …) ∗ mkHalf LdJ)) ∗ □ ∀ J, osNamesLend J …`. AFTER: the
+  first part `□ ∀ h, ⌜h.cur !! b = none⌝ -∗ Ld h -∗ osAUnc …` (the rest unchanged).
+- **Defect it fixes.** A store-side lender (the data store's body at `.first`, hTM) cannot write `Ld`: the mkdir's
+  commit must move code's half of the row state `γdr` from `Ld` to `mkHalf`'s `LdJ` (the probe steps in the new
+  directory update `γdr` too, and code has one half), so after the commit `Ld h'` is pure (`h'.cur b` a directory);
+  a step entered at that `Ld` could neither agree the body's half at `h'` nor absorb a second mkdir of an existing
+  name. The premise excludes it: the step is lent only for an absent `b`.
+- **Effect on the specs.** Lenders owe less: `TouchDirAll.spec` and `bootstrapSnapshot.spec` (`.lent`) accept more
+  callers (stronger). Their proofs pass the fact they already hold: `TouchDirAll`'s `.absent` pre has
+  `h.cur !! name = none` (`hnone`, applied once, TouchDirAll.lean:266, the `Mkdir.specS` premise); `osNamesLendMk_own`
+  ignores it. `bootstrapSnapshot` passes the lend through unchanged.
+- **Reach.** None of `etcdBootCOff_holds`, `clusterStartDCC`, `member_crash_boot_R` (`--list-tcb`: no NamesLend,
+  TouchDirAll, mkHalf); no `interface/`/`etc/api` file names it. SpecPlan: no `osNamesLendMk`.
+- **Decision.** The coordinator approved it (relayed by the H7 lead, 2026-12-09): ledger entry first, bundled into
+  hTM's round, the measured tcb rows identical to gates-2d77's 40 before l2 takes it.
+
+## 2026-12-09: hNS H7 snap-lend: OPEN item hTD, `TouchDirAll(DataDir)` needs a store-side probe lend (recorded at the H7 lead's request)
+
+- **Law.** `BtFData.ok.hTD` (`bootFirstG.touchD.law cfg (compLeftAK a dd ∗ S.Fd …)`), no instance yet.
+- **What it needs.** `TouchDirAll.spec` at `.dir jd`, `N = .except [member]` (`.touch ∈ N`; `cd` split at `member`, or
+  `.except []` at a `.whole` cd): code's half from `dataRowC`, the body's half lent per probe step
+  (`osNamesLend jd N ½ (touchOk jd) Ld`, `Ld` code's γdr ½ at `cd`'s `N`-history), `dataLeftHA` re-proved at the logged
+  touch (`touchOk`: only `.touch`, a file or nothing), `dataMsTie` unchanged (`member` not written). The same lend proof
+  as hTM's probe of a leftover `member`, at `jd`. Post: `F0` again (`S.Fd` over `dataCodeF`, existential in the row).
+- **Decision.** Open; owner H7-data2 after hTM. SCAFFOLD row added.
+
+## 2026-12-09: hNS H7 snap-lend (hTM, hSS): the data store's member and snap claims split ½ body / ½ code (R1), and a flag `w` for the snapshot directory between its mkdir and the close (R2) (the H7 lead approved the sketch and its delta, 2026-12-09)
+
+- **Definitions.** `Proof/go_etcd_io/etcd/server/v3/etcdserver/robust/DataRep.lean` (defs tier, no spec text):
+  - (R1) BEFORE: `dataDirs` holds `cd.own jd 1` and `dataSubRowA e 1 ½ ms` (every claim of `jd` and `jm` whole in the
+    body). AFTER: `dataDirs` holds `cd.own jd ½` and `dataSubRowA e ½ ½ ms` (half of every claim of `jd` and `jm`);
+    `dataCodeF`/`dataCodeFx` add, at code's γdr state `x`, `dataRowC x` (the other halves: `cd.own jd ½`, `cm.own jm ½`).
+    Summed, the same claims as before. (Amended before the edit, 2026-12-09: the sketch's `ownB`/`ownC`, code holding
+    only `.only [x]` ½, is too little: `TouchDirAll(dd)` (hTD) and the probe of a leftover `member` write `.touch`, in
+    `.except [x]`, and need code's fraction of it; uniform halves serve every lent step, and the crash claims, already
+    at ½ (`dirClL`), lose only `dirCl_own_half`.)
+  - (R2) `dataDirs` gains a Bool `w`: js's part of the row is `osNames js (.except []) ½ hs` at `w = true` (from the lent
+    mkdir of `snap` until the close after `bootstrapSnapshot`) and `osNames js (.only [db]) ½ hs` at `w = false` (as
+    today). `.first` holds `∃ w`; `.opened`/`.moved` take `w = false`.
+- **Why.** hTM (`bootFirstG.touchM.law`) and hSS (`bootFirstG.snap.law`) call `TouchDirAll(member)` and
+  `bootstrapSnapshot` in their lent forms: code needs a fraction of `(jd, .only [member])` and `(jm, .only [snap])` and a
+  store-side `osNamesLendMk` for the body's share. With every claim whole in the body code has no fraction; a lent-out
+  `DataPh` arm would lose the crash shape (`dataBody_crash_first` reads each crash outcome off the body's claims). So the
+  lend is per fs step, opening the store's invariant inside the step's `osAUnc` (`dataFirstOpenGlue`'s pattern), in a new
+  `robust/DataSnapLend.lean` (defs tier).
+- **Crash shape.** R1: unchanged (`dataClA_claims` takes the body's halves directly). R2 (corrected 2026-12-09, before
+  its edit): at `w = true` the snapshot directory's invariant is not carved yet (`snapDir_carve` needs `(js, .except [])`
+  whole, code holds half until the close), so `dataSnapsB` is at `made = false` with `js` made, and
+  `dataBody_crash_first`'s kept-`member/snap` arm needs a new crash lemma (`snapDirRawNA` at the new generation from the
+  body's half of an uncarved touch-only `js`; a real proof, no premise). Order (the H7 lead's ruling): R1 with hTM lands
+  first, R2 with hSS after.
+- **Open item (named, not claimed): `dataBootF`'s allocation.** `dataBootF` (unwritten; `memBootFK.law`'s producer of
+  `dataCodeF`) must allocate the row's claims halved between the body and code (`dataRowC`), `cd` split at `member`
+  (`.split member _ _`, so that hTM's `Mkdir` lends `(jd, .only [member])`), and establish `dataMsTie jd cd ms` (a leftover `member`/`member/snap` named
+  in `ms` is the claims' current entry, `dataLeftHA` at the crash's histories and their coherence). No lemma states it; whatever needs it before `dataBootF` exists takes it
+  through a named law with a SCAFFOLD witness row (H7 told first). SCAFFOLD row added.
+- **Reach.** Static: DataRep's importer cone declares no axiom and contains none of `EtcdBootCOff.lean`,
+  `ClusterStartCC.lean`, `robust/ThmA.lean`. Expected: tcb rows identical to gates-2d77's 40, theorem-loc identical
+  (`etcdBootCOff_holds` 660, `clusterStartDCC` 28,860, `member_crash_boot_R` 27,331); checked before and after the round.
+- **SpecPlan.** No spec of `SpecPlan/` names the data store's representation: nothing to converge with.
+- **Decision.** The H7 lead, 2026-12-09 ("delta OK, go ahead: ledger entry first, then the edits"); R1/R2 and the
+  per-step lend are the sketch's (`logs/h7/data2/snaplend-sketch.md`).
+
+## 2026-12-09: hNS H7 B2-lent follow-up: `bootstrapSnapshot.spec` stated through `bootstrapSnapshot.specAt cfg m` (no change of meaning)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapSnapshot.lean`. BEFORE: `bootstrapSnapshot.spec :=
+  ∀ cfg m, <len> → <fits> → {{ … }} … {{ … }}`. AFTER: the same text as `abbrev bootstrapSnapshot.specAt cfg m`, and
+  `bootstrapSnapshot.spec := ∀ cfg m, bootstrapSnapshot.specAt cfg m`: definitionally the same Prop (an `abbrev`).
+- **Defect it fixes.** None in the statement. The proof's two arms (`.restart`, `.lent`) were one declaration that
+  needed `maxHeartbeats 1000000` (bs-01's timeout at the default); `specAt` lets each arm be its own theorem
+  (`bootstrapSnapshot.wp_proofRestart`, `wp_proofLent`) without restating the 40-line triple, and the option goes.
+- **Reach.** None: `bootstrapSnapshot` is in no `--list-tcb` of `etcdBootCOff_holds`, `clusterStartDCC`,
+  `member_crash_boot_R` (rerun at aad7b9232c, identical to 07bbfaccee's). Callers unchanged (`hSnap cfg m …`).
+- **Decision.** The arm split was agreed by the H7 lead (2026-12-09, "split the arms as a follow-up after green");
+  this form of it (a named body, no restated text) is mine, told to the lead with the round request.
+
+## 2026-12-09: hNS H7 G-S7c item 2: `fileutil.RemoveMatchFile.spec` generalized to a directory whose present names `mf` rejects (the coordinator's (a′), relayed by the H7 lead, 2026-12-09)
+
+- **Spec.** `Spec/go_etcd_io/etcd/client/pkg/v3/fileutil/RemoveMatchFile.lean`. BEFORE: the claim `(j, .except [])` at
+  `h` holding nothing, `∀ b, h.cur !! b = none` (so `ReadDir` reads no name and `matchFunc` is never called). AFTER: no
+  pure premise; the pre adds `□ (∀ s, ⌜(h.cur !! s).isSome⌝ -∗ {{ True }} mf #s {{ (b : Bool), RET #b; ⌜b = false⌝ }})`:
+  every present name is one `matchFunc` rejects, so nothing is removed and the claim comes back at `h` unchanged. The
+  post is unchanged.
+- **Defect it fixes.** G-S7c OPEN item 2: `bootstrapSnapshot.spec`'s `.lent` arm at `sn = some (js, hs)` (a `member/snap`
+  left by a crashed first start) runs the three `RemoveMatchFile`s on a directory whose `db` may be a file
+  (`bootSnapPre`); the old pre refuses it. One canonical spec, weakened (no variant).
+- **Form chosen, and why not the general one.** The general form ("removes exactly the names `mf` accepts, the others
+  unchanged") needs `os.Remove` of each accepted name under the claim (an `osAUnc` step per name, the removal's
+  history and crash outcome in the post, the error collection), well past the ~250 lines the coordinator set; no
+  caller needs it today. The restricted form keeps the old proof's shape plus a loop that calls `mf` on each listed
+  name and takes its `false`.
+- **SpecPlan.** `SpecPlan/Spec/` has no `RemoveMatchFile` spec: nothing to converge with.
+- **Callers** (`etc/importers.py --uses RemoveMatchFile`): only `bootstrapSnapshot.wp_proof` (rewritten for `.lent` in the
+  same series); at an empty claim the new premise is vacuous (`⌜(h.cur !! s).isSome⌝` false), so no new premise reaches
+  a caller's statement. Importer cone: 168 modules.
+- **Reach.** `RemoveMatchFile` is in no `--list-tcb` of `etcdBootCOff_holds`, `clusterStartDCC`, `member_crash_boot_R`
+  (before the change; after: rerun with the series).
+- **Decision.** Approved: the coordinator's (a′), relayed by the H7 lead, 2026-12-09 (restricted form, by the 250-line
+  condition).
+
+## 2026-12-09: hNS H7 N2 B2-lent: `bootstrapSnapshot.spec`'s `.lent` mode lands (approved text with C1 (a); the coordinator's Q1 ruling (a), relayed by the H7 lead, 2026-12-09)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapSnapshot.lean`: `BootSnapMode` (`.restart γd img Rm` |
+  `.lent R jm qm hm sn q r Ld LdJ`), `bootSnapPre`, `bootSnapDb` and `bootstrapSnapshot.spec` over the mode, verbatim
+  from `logs/h7/n2os/bs-approved.lean` with amendment C1 (a) (`logs/h7/n2os/C1a.txt`: at `sn = none`, every non-`.touch`
+  writer of `hs` below `n`). The `fresh : Bool` argument, the `.fresh` arm's `bootFs.dirFresh`/`bootFs.dataLeft` pre and
+  its `snapFreeAll`/`fileFree`/`snapDirOwn`/`srvRestartDirs` post are gone: the `.fresh` arm becomes a corollary of
+  `.lent` at the self-lend (`osNamesLendMk_own`), proved where its callers are, the rebuild being
+  `bootSnap.snapDir_carve` (`logs/h7/n2os/carve-sketch.md`).
+- **Defect it fixes.** The `.fresh` arm takes the member and data directories whole, so a caller whose claims are lent
+  by a store (the robust data store's `.first` body, #92) cannot call it: the snapshot step `bootFirstG.snap.law` (hSS)
+  has no instance.
+- **Approval.** The texts: notes commits 594e1e3e4c (H7's callee spec texts, N2, for coordinator-E's review),
+  e00f329c98 (rev. 2 after coordinator-E #84 7503842210: "bootstrapSnapshot exact Lean (.restart | .lent; .fresh a
+  corollary)") and 9010ed6ca5 (rev. 3 after coordinator-E #84 7504372591: `.lent` with `js` at ½, the member spine at
+  own); entries "hNS H7 N2" and "N2 rev. 3" below. C1 (a): approved with G-S7c (coordinator-E #84 7551321537). Landing:
+  the coordinator's ruling Q1 (a), 2026-12-09, relayed by the H7 lead (conditions: separate commits for the spec, its
+  proof and the callers; the whole importer cone in one VM round; `tcb --check` before l2 takes it).
+- **Reach.** No definition of it is in the `--list-tcb` of `etcdBootCOff_holds`, `clusterStartDCC` or
+  `member_crash_boot_R`. Its importer cone (`etc/importers.py --count`): 170 modules, including the TopLevelRobustness
+  proofs (proofs only).
+- **Open.** `.lent`'s `sn = some` arm (a leftover `member/snap`) needs `RemoveMatchFile` on a directory whose `db` may be
+  a file: ledger G-S7c OPEN item 2 (a `RemoveMatchFile` variant); decision pending with the H7 lead.
+- **Amendment A1 (2026-12-09, approved by the coordinator, relayed by the H7 lead) to the approved `.lent` text**
+  (594e1e3e4c, e00f329c98, 9010ed6ca5, whose revisions coordinator-E reviewed, #84 7503842210 and 7504372591; to be
+  mentioned to coordinator-E when l2 goes to E). In the post's pure conjunct, BEFORE `hm'.next ≤ n`; AFTER
+  `(sn = none → hm'.next ≤ n) ∧ (∀ p, sn = some p → hm' = hm)`; `Fs.osCommitLb n` stays in both arms. Why: at
+  `sn = some` the call is `TouchDirAll`'s `.dir js0` arm, whose post exports no commit bound and holds no claim of the
+  member directory (Go's `syncDir` of the parent is not in the spec, and the file system's documented semantics give no
+  other source), so `hm'.next ≤ n` with `osCommitLb n` had no proof; the `.dir` call never touches the member claim, so
+  the caller gets it back at `hm` unchanged. A caller at `sn = some` (the robust store's `dataDirs`) keeps its own
+  commit bound on the member claim.
+- **Decision.** Approved (see Approval).
 
 ## 2026-12-09: hNS H7 N2 B1: the lent `fileutil.TouchDirAll.spec` lands, `specExisting` folded in and deleted (approved text; H7 lead relaying coordinator-E's ruling of 2026-12-09)
 
@@ -28219,6 +28382,55 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `isServer(M)` at `Pf := srvOutK k` (Spec files; the lease's step 4). (4) 4a′ (the `γq` authority in `metaTMR`) not done.
 - **Decision.** coordinator-E #84 7518699000 (cut (C)); `/shared/tmp/coord-03/d6-r2-cuts.md` §3.
 
+## 2026-12-09 — P1 leasehttp (#90, E #84 7544910426): the handler's request knowledge, and what option 1 still waits for (branch `lease-p1http/2026-12-09`)
+
+Continues "2026-12-05 — no names-only request reaches `/leases/internal`" (the four texts, decided: coordinator-E #89
+7439345772), whose texts stay as decided there: `namesOnlyReq` gains `R.path ≠ go!"/leases/internal"` (the path
+exclusion, not a lease codec in `Proof/net/http`), `raftProto`'s `req` gains the `leaseTTLReqOk` clause,
+`promoteHTTPOk` gains `types.plainPeerURL url`, `RenewHTTP.spec` gains `url = u ++ go!"/leases" ∧ types.plainPeerURL u`.
+
+- **Specs.**
+  - `leasehttp.leaseHandler.ServeHTTP.spec`: gains `□ (H.proto a).req R γk` (the request knowledge `http.handlerFor`
+    already hands every handler; `leasehttp.leaseRoute` passes it). Done on this branch.
+  - (proposed, not built) `leasehttp.leaseProtoOk P` gains two clauses at `POST /leases/internal`: the handler's,
+    `P.req R γk ⊢ ⌜leaseTTLReqOk R.body⌝`, and the client's (`TimeToLiveHTTP`, whose request stops being names-only
+    once `namesOnlyReq` excludes the path), header keys among `http.namesOnlyHdrKeys` and `leaseTTLReqOk R.body` give
+    `⊢ P.req R γk`; `raftProto_leaseProtoOk` proves both from `raftProto`'s new conjunct; `TimeToLiveHTTP.wp_proof`
+    takes its `P.req` from the client's clause instead of `namesOnlyOk`. `NewPeerHandler_dist` passes
+    `raftProto_leaseProtoOk` as today (no new argument).
+  - (proposed, not built) `leaseTTLReqOk w := ∃ c : EtcdPb.LeaseIntReqC, w = EtcdPb.leaseIntReqEnc c ∧
+    EtcdPb.leaseIntReqUfValid c ∧ c.ttlReq.isSome` (`api/rafthttp/Stream.lean`, beside `leaseTTLBodyOk`; the
+    `UfValid` conjunct so that `UnmarshalPb`'s uniqueness clause gives the handler's decoded `c` back, as for
+    `leaseTTLBodyOk`).
+
+  SpecPlan: none.
+- **Defect.** The handler's `none` arm (`leaseHandler__ServeHTTP.lean`, `c.ttlReq = none`) is a `sorry`: its spec had no
+  request knowledge, and the protocol none to give (`nonissues/etcd-leasehttp-internal-nil-ttlreq-panic.md`).
+- **Blocker found (2026-12-09), for all four decided texts and for `RenewHTTP`'s proof.** Each needs, at the two
+  forwarding loops (`EtcdServer.LeaseRenew`, `EtcdServer.PromoteMember`), a fact of the leader's peer URLs that no
+  spec gives today:
+  - the path texts (`RenewHTTP.spec`'s and `promoteHTTPOk`'s premises) need `∀ u ∈ urls, types.plainPeerURL u` of
+    `waitLeader`'s `leader.PeerURLs`; `EtcdServer.waitLeader.spec`'s post gives the member and its URL slice only;
+  - `RenewHTTP` proved over `ClientDo` (whose one form is at a protocol: (b′), #89 7439683810) needs more: each
+    `u = "http://" ++ h` with `httpProtoAt h (raftProto (netRh γn))`, i.e. `u ∈ γn.dir k` for some `k` and
+    `peerAddrsOk γn` on the request path (today only inside `rafthttp.memberNet`, `NewServer`'s premise; not in
+    `srvReqFieldsAt` or `srvPeerRt`);
+  - the narrowing of `namesOnlyReq` alone is unsound without the first fact: `RenewHTTP`'s axiom and the contract
+    `promoteHTTPOk` admit any URL, so a program could send their names-only `POST` to `/leases/internal` of a raft
+    address whose `req` would then claim `leaseTTLReqOk` (the nonissue's very request);
+  - where the fact comes from: `membership.isRaftCluster c := ∃ U, isRaftClusterU c U` hides `U`; `Member`'s post
+    gives `U id = some pus` (T4). Carrying `∀ k us, U k = some us → ∀ u ∈ us, types.plainPeerURL u` in
+    `isRaftCluster` (or `U`'s agreement with `γn.dir`, the 2026-12-05 entry's "internal fact") needs it at its two
+    producers, `bootstrappedCluster.Finalize`'s first start (`U` from the initial cluster's URLs map,
+    `bootGo.membersOk`) and its restart (`memUrls mem'` of the backend image: `committed_peerURLs`, the boot log's,
+    through bootstrap's restart premises). That is T5's `peerAddrsOk`/`srvPeersOk` work (`notes/ttlhttp-plan.md`).
+- **Alternative noted, not taken.** Perennial's `structFieldRef_step` (a FIXME in `Perennial/Golang/Defn/PostLang.lean`)
+  computes a field address through `nil` without panicking, so the handler's `lreq.LeaseTimeToLiveRequest.ID` is a
+  stuck load, not Go's nil-pointer panic. With that semantics fixed to panic, the `none` arm is a panic, which
+  `http.handlerDone` already admits (`v.isPanic = true`): the `sorry` would close with no protocol change (a general
+  Perennial change, `CLAUDE.md` "Changes to Perennial"; option 1 was chosen instead, #89 7439197748).
+- **Decision.** ServeHTTP's request knowledge: no trusted text moves (a proved spec's premise, from `handlerFor`).
+  The rest: pending coordinator-E, on the blocker (P1 handoff, `/home/ubuntu/.claude-F/jobs/1c86e1ff/tmp/p1http-handoff.md`).
 ## 2026-12-09 — `math.Ceil.spec` (local) restated as Perennial's exact value spec (branch `lease-ceilpin/2026-12-09`; #90 scope (β) part E, first half)
 
 - **Spec.** `math.Ceil.spec` (`Spec/math/Ceil.lean`, namespace `EtcdGrove`), proved by `Proof/math/Ceil.lean` as
@@ -28812,6 +29024,78 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `.revocable` at `.stopped`/`.crashed`, and theorem A runs at `lmOf d = .none`. P costs 50–120 lines against (i)'s 200–400.
 - **Scope line (STATUS, Known limitations):** revocable-lease restarts are not covered; (C)'s floor is the plan for when they are.
 
+## 2026-12-09 — lease 7(b): the leader's peer URLs on the request path (T5's `srvPeersOk`), and option 1's texts (branch `lease-7b/2026-12-09`; PROPOSED, to coordinator-E on #84)
+
+Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no names-only request reaches `/leases/internal`"
+(the four decided texts). Owner: zeldovich-proving-2 (#92 7553825290; lease-timing's handover, #84 7553900040).
+
+- **Specs (step 1, the peer-URL facts; none trusted, none an axiom).**
+  - New (defs, etcdserver): `srvClusterDir cl dir := ∃ U, membership.isRaftClusterU cl U ∗ ⌜∀ k us, U k = some us →
+    us = dir k⌝` (the members' URLs are the directory's), and `srvPeerUrlsOk cl := ∃ γn : NetNames GF,
+    srvClusterDir cl γn.dir ∗ peerAddrsOk γn ∗ ⌜netDirOk γn.dir⌝`.
+  - `bootClusterDone` (first start) gains the row `"#Hrcd" ∷ srvClusterDir c (bootGo.dir U cfg.InitialClusterToken')`;
+    `bootClusterDoneR` (restart) gains `"#Hrcu" ∷ membership.isRaftClusterU c (membership.memUrls mem)`. Both are
+    `Finalize`'s post (proved: its lock invariant is made at exactly that `U`).
+  - `bootOk`/`bootOkK` (`InvBoot.lean`) and `bootOkR` (`InvRestart.lean`) gain `"#Hrcd" ∷ srvClusterDir bc.cl' dir`
+    beside `#Hrc`; `bootOk_of_parts` (from the row above) and `bootOkR_of_parts` (from `#Hrcu` and `restMem_dir`, R1's
+    law's premise, with the members' ids the boot ids) prove it.
+  - `srvPeersOk cl cid tr` (`InvProposer.lean`), before: `clusterCid cl cid ∗ isRaftCluster cl ∗ ∃ Rd, isTransporter tr Rd`;
+    after: the same `∗ srvPeerUrlsOk cl`. Made in `NewServer`/`NewServerR` from `#Hrcd` and `memberNet_elim`
+    (`peerAddrsOk γn`, `γn.dir = dir`, `netDirOk dir`).
+  - `EtcdServer.waitLeader.spec`'s `nil` arm gains `∗ srvLeaderUrls urls`, with `srvLeaderUrls urls := ∃ (γn : NetNames GF)
+    (k : w64), peerAddrsOk γn ∗ ⌜netDirOk γn.dir ∧ urls = γn.dir k⌝` (from `Member.spec_static` at `srvPeerUrlsOk`'s `U`).
+    So every leader URL is `types.plainPeerURL`, and its host `h` has `httpProtoAt h (raftProto (netRh γn))`.
+- **Specs (step 2, option 1).** The four decided texts, with two refinements:
+  1. `http.namesOnlyReq` gains `¬ (R.meth = go!"POST" ∧ R.path = go!"/leases/internal")` (decided: `R.path ≠
+     go!"/leases/internal"`; proposed: only the `POST`, so the names-only `GET`s stay covered at any path, which is all the
+     handler's clause needs). A narrowing: `Proto.namesOnlyOk` asks less of every protocol.
+  2. `raftProto`'s `req` gains `⌜R.meth = go!"POST" ∧ R.path = leaseInternalPath⌝ → ⌜leaseTTLReqOk R.body⌝`, with
+     `leaseTTLReqOk` as in "P1 leasehttp" (with `leaseIntReqUfValid`); `leaseProtoOk` gains the handler's and the
+     client's clauses (as there).
+  3. `promoteHTTPOk`'s triple gains `⌜types.plainPeerURL url⌝`; `PromoteMember` discharges it from `srvLeaderUrls`.
+  4. `leasehttp.RenewHTTP.spec` becomes the protocol form, as `TimeToLiveHTTP.spec`: `url = http.urlOf host
+     leasePrefixPath`, `http.urlHostOk host`, `leaseProtoOk P`, `transport.peerRtOk rt`, `http.httpProtoAt host P`; post
+     unchanged. Proved with its body over `ClientDo`; `RenewHTTP.wp_proof` stops being an axiom (−1).
+     `LeaseRenew` discharges it from `srvLeaderUrls` and `srvPeerRt`.
+- **Reach.** Step 1: `Finalize`'s two arms, `bootOk_of_parts`, `bootOkR_of_parts`, `NewServer`, `NewServerR`, the twelve
+  unfolders of `srvPeersOk`, `waitLeader` and its two callers. Step 2: `raftProto_namesOnlyOk`, the senders and
+  handlers that build or take `raftProto`'s `req`, `TimeToLiveHTTP`, `leaseHandler.ServeHTTP` (the `none` arm's `sorry`
+  closes). Axioms whose statements mention `namesOnlyReq`/`namesOnlyOk`/`raftProto` (polarity at landing):
+  `NewPeerHandler_dist.wp_proof`, `bootstrap.wp_proof_dist`, `etcdhttp.versionHandler.wp_proofRaft`,
+  `etcdhttp.peerMemberPromoteHandler.ServeHTTP` (raft form), `goose_adequacy_start`.
+- **Revised (Phase A / Phase B, 2026-12-09, #84 7554076100).** Today's `NewServer` arms (`specG`, `specGAt`, `specGAtA`,
+  `specR`, `specC`) take `netHttpOk γn id` only; `peerAddrsOk γn` is in `rafthttp.memberNet` (`specCase`) alone. So:
+  - **Phase A (now):** `srvPeersOk cl cid tr` gains, in place of `srvPeerUrlsOk`, `srvPeerUrlsPlain cl := ∃ U,
+    membership.isRaftClusterU cl U ∗ ⌜∀ k us u, U k = some us → u ∈ us → types.plainPeerURL u⌝`, made in
+    `NewServer`/`NewServerR` from `#Hrcd` and the arms' `netDirOk dir`; `waitLeader`'s `nil` arm gains
+    `⌜∀ u ∈ urls, types.plainPeerURL u⌝`; `RenewHTTP.spec` stays an axiom, narrowed by the decided premise
+    `⌜∃ u, url = u ++ go!"/leases" ∧ types.plainPeerURL u⌝` (text 4); `promoteHTTPOk`, `namesOnlyReq` (POST-only form),
+    `raftProto`'s clause and the handler as above. Closes the `sorry`.
+  - **Phase B (deferred, after the one-triple):** `peerAddrsOk` reaches the request path through `memberNet`;
+    `srvPeersOk` takes the `γn` form (`srvPeerUrlsOk`), `waitLeader` gives `srvLeaderUrls`, `RenewHTTP.spec` takes
+    the protocol form and is proved over `ClientDo` (the axiom retired).
+- **Decision.** coordinator-E, #84 7554080062: (a) `bootOk`/`bootOkK`/`bootOkR`'s `#Hrcd` row yes, as a named exception to
+  #92's pause; (b) `namesOnlyReq`'s POST-only form; (c) step 1 as posted. #84 7554089587: Phase A now, Phase B after the
+  one-triple. Axiom texts (RenewHTTP's narrowing, the other four's polarity) to coordinator-E before the edit, then
+  Frans via 03; fingerprints on M6's list tagged "7(b) step 1" / "7(b)".
+- **(b) superseded (2026-12-09, #84 7554349777 → 7554378994).** The POST-only exclusion is unsound: the axiom
+  `EtcdServer.leaseTimeToLive.wp_proof` sends `POST /leases/internal` (through `TimeToLiveHTTP`) with no protocol fact,
+  and `http.Serve_ok` hands every receiving `P` its `req`. Final text (option 1): `http.namesOnlyReq`, before:
+  `(R.meth = go!"POST" ∨ R.meth = go!"GET" ∨ R.meth = go!"PRI") ∧ ∀ kv ∈ R.hdr, kv.1 ∈ namesOnlyHdrKeys`; after:
+  `(R.meth = go!"POST" ∨ R.meth = go!"GET" ∨ R.meth = go!"PRI") ∧ (∀ kv ∈ R.hdr, kv.1 ∈ namesOnlyHdrKeys) ∧
+  (R.meth = go!"POST" ∧ R.path = go!"/leases/internal" → leaseTTLReqOk R.body)`, with `leaseTTLReqOk w := ∃ c :
+  EtcdPb.LeaseIntReqC, w = EtcdPb.leaseIntReqEnc c ∧ EtcdPb.leaseIntReqUfValid c ∧ c.ttlReq.isSome` in its own module
+  `Proof/net/http/LeaseIntBody.lean` (`notes/decisions.md`, "net/http's boundary names `leaseTTLReqOk`"; Phase B can
+  drop it). `raftProto.req` gains `⌜raftLeaseReqOk R⌝` (`raftLeaseReqOk R := R.meth = POST ∧ R.path = leaseInternalPath
+  → leaseTTLReqOk R.body`); `leasehttp.leaseProtoOk` gains `∀ γk, P.req R γk ⊢ ⌜raftLeaseReqOk R⌝` (proved of
+  `raftProto` by `raftProto_req_leaseInternal`). `TimeToLiveHTTP`'s request stays names-only (its body is
+  `leaseTTLReqOk`), so no client clause is needed.
+- **(d) `MaxBytesReader_spec`'s `EOF` clause (2026-12-09, #84 7554564116, OK'd 7554579585).** The handler decodes
+  `ys` from `io.ReadAll(http.MaxBytesReader(...))` and knew only `ys <+: r'`; `ys = []` decodes to `ttlReq = none`.
+  Post, before: `io.readerOkOut io.scratchOut lr S' (fun _ e => mbErrTree e)`; after: `io.readerOkOut io.scratchOut lr S'
+  (fun r e => iprop(mbErrTree e ∗ (∀ x, ioEOF x -∗ ⌜e = x⌝ -∗ E r e)))` (stronger; go1.27.3 `request.go:1233-1271`;
+  `notes/axiom-review/http-maxbytes-eof.md`, `examples/axiomcx/maxbytes/eof_test.go`). New theorem
+  `http.bodyReader_readerOkUntilEOF`. The handler's `none` arm is proved: the `sorry` is closed.
 ## 2026-12-09 — #92 M4-B data rep D1-D6 (prototype, branch `robust-scaffold-data5/2026-12-09`; n2os, on the H7 lead's request)
 
 - **Spec:** the data component's representation (`robust/DataRep.lean`: `DataN`, `DataG`, `DataCl`, `DataPh`, the body
@@ -29332,6 +29616,17 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   counter's authority across a crash (see the H7 report: the comp design keeps a floor `monoNatAuthOwn c.γix` in
   `dataCarry`, not an authority on `cl.RmC`'s name).
 
+- **2026-12-09, (A): the body crash's snapshot-directory tie `dataSnapIdleTie` (H7-d11, approved by the H7 lead).**
+  Spec: `dataBodyCrashAt`'s post (`robust/DataRep.lean`). Defect: the post did not tie the returned idle's arm to
+  `dataSnapNew`'s: when the crashed tree resolves `member/snap` (its right arm, `dataSnapOwnJ` consumed by the body's
+  crash), restcrash's `compCrash_dataLeft` must give `compLeftRows`' data-directory row (`osCallPerm dd 1 ∨ osSpineDur jd
+  [member, snap] js`), and had neither (named hypothesis `dataIdleSnap.law` meanwhile). Evidence: restcrash's
+  `compCrash_dataLeft`, via the H7 lead (2026-12-09). Change: the post gains, before `crashRest`, the persistent
+  `dataSnapIdleTie L' c V' born := ⌜∀ J, lookupH c.R V' (snapDirOf c.dd) ≠ some (.dir J)⌝ ∨ ⌜born = true⌝ ∨
+  ∃ jd js, ⌜(c.dd, jd) ∈ c.R⌝ ∗ osSpineDur jd [member, snap] js`: born arms (`run`, `ropen`, `ren`) the middle; the
+  snapshot directory present (`opened`, `moved`, `first` with `member/snap` kept) the spine `dataSnapOpen` gives; `first`
+  with `member` or `member/snap` lost the first, by `lookupH_snap_dir` (the converse of the premise `hlk`, from
+  `lookup_joinPath`). Callers' patterns take the conjunct. Decision: approved by the H7 lead (2026-12-09).
 - **`walUnsavedLensF'.law` and `walWu` keeping code's Unsaved-time witness (H7-discard2, 2026-12-09; pending MR11, text
   proving-2's).** Law: `walUnsavedLensF.law` (`BootFirstComp.lean`, MR8′) lends `walRWF … w p`. Defect: the old `walWu`
   (now `walWuU`) produced that witness by unpinning code's pin (`walStoreF_unpinV`) at `Unsaved`'s return. That loses the
@@ -29345,3 +29640,473 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   (`walFreshExist`: area D's probed `(0, 0)` content is a `.made` WAL), and `walRestAtN_view`'s ¬EFO arm says so.
   `walUnsavedLensF.law` stays proved, over `walWuU` (`walUnsavedF_holdsU`, `walUnsavedLensF_holdsU`). It cannot be
   proved over the new `walWu`: code's probed quarter is at `[t]`, not at `walRWF`'s `[]`. Decision: pending H7/MR11.
+
+### 2026-12-09 #92 H7-tornstore: the store state of an unnamed torn WAL (refines H7-walarm's store-side decision)
+- **Spec:** `walRepC` (`robust/WalStoreCrash.lean`) at `.none` and `.made md [] m`; `walRepCF` (`CompRealize.lean`) at
+  `.made md [] m`; `walRestAt .none` (`robust/WalRestart.lean`); the fresh store's phases (`walFreshK`, `walPhC`).
+- **Defect:** no store state holds a WAL that is unnamed and not clean, so `wal.Discard`'s window on area D's torn WAL
+  (after `AU₁`'s rename to `dir.tmp`, incarnation `i + 1`, `{d with named := false}`, no `walCleanI`) has no content, and
+  `walDiscDirtyF.law` (H7-discard2) cannot be discharged. Reachable: `bootstrap` (`bootstrap.go:76-101` at etcd
+  `94728676f`) calls `Unsaved` on a crash-left torn WAL, which may answer `(true, nil)` (the reader accepts
+  `io.ErrUnexpectedEOF`, the kept history is empty), then `removeBackendDurably` and `Discard`.
+- **Refinement of the approved entry ("H7-walarm", decision: "`walRepC .none`'s `some` arm to 'clean, or unnamed'"):**
+  the window itself cannot sit at `.none`. Moving the store from `.made md [] 0` to `.none` changes the payload
+  (`btfDiscUpd X Fd`: `X (.made md [] 0)` to `X .none`), which needs `notCrashed`; `AU₁` is an `osAUncX`, whose opening
+  hands `notCrashed` back before the commit (`osAUncXPre`), so only `AU₂` (crash-aware, given `notCrashed`) can move
+  the payload. The clean instance agrees: `walPhC_discWin` keeps `w` and `walDiscAU2` runs the payload's update. So:
+  * `walRepC`'s `.made md [] m` arm gains a third disjunct, **unnamed, not clean**: `∃ i d, walDiskAtI a.dir i d ∗
+    ⌜walNoSaveD d ∧ d.metadata = md ∧ d.named = false⌝` (the window at `w = .made md [] 0`); `walRepCF`'s same arm the
+    same disjunct with `⌜phaseOk C .none b⌝` (in the window the backend is removed durably, `b = absent`); arm 1's
+    `walNamed ∨ phaseOk` unchanged (`hNoWal` reads it);
+  * `walRepC .none`'s `some` arm is loosened as approved: `⌜o = none⌝ ∨ walCleanI a.dir i ∨ ⌜∀ d, o = some d →
+    d.named = false⌝` (and `walRestAt .none` with it): the state a crash of the unnamed WAL leaves (dropped, or kept at
+    incarnation `0` still unnamed with nothing saved: `walDiskAt_crash_blank_keep`), whose own crash returns to it;
+  * the fresh store gets a window phase (code's pin at a two-op history, `b = true`, which `walUnpinV` never takes)
+    whose content is the unnamed torn WAL at `i + 1` at `w = .made md [] 0`; `walFreshK_rest` gives the new disjunct.
+- **Evidence:** `SharedAuX.lean:31` (`osAUncXPre`); `DiscardCrash.lean:62` (`walDiskAt_crash_blank_keep`);
+  `Discard.lean` (`AU₁`'s post `walDiskAtI dir (ic + 1) {d with named := false}`); `SrvKeep.lean:73` (`walNoSaveD` does
+  not mention `named`).
+- **Producer (witness row):** `Discard`'s rename at the located-unsaved phase without clean (`walWu`'s probed arm at
+  `ic.1 ≠ 1`, area D), reached from the pending crash (`walRepC_torn_crash`).
+- **Decision:** approved by the H7 lead and the coordinator (2026-12-09), outside theorem A's cone (checked with
+  `etc/theorem-loc.py etcdBootCOff_holds`); implemented by H7-tornstore.
+- **Narrowed (the H7 lead's ruling, 2026-12-09, after the cascade below):** neither `walRepC` arm changes, nor
+  `walRepCF`. The window is the **checked pin at the tag `(2, 1)`** (`walFreshPin`'s third disjunct `⌜walWinTag ic w o⌝`:
+  `ic = (2, 1)`, `w = .made md [] 0`, an unnamed view; `Exist`'s pins are at `ic.1 ∈ {0, 1}`; `ic.2 = 1`: a pin `Discard` made, the γnm fix (A)), produced by `Discard`'s
+  rename (`walDiscAU1D`) and consumed by its fsync (`walDiscAU2D`), so `walDiscDirtyF.law` is proved
+  (`walDiscDirtyF_holds`). The window's crash goes to a local target `walNoneT` (`walRepC .none`'s body with the unnamed
+  disjunct; `walUnnTornAt_crash`), not to `walRepC .none`: `walFreshK_rest`'s conclusion gains the window's disjunct
+  (no caller; `I_comp_crash`'s `.fresh` is `sorry`). `walStoreF_unpinV` gains the premise that a checked pin is not at
+  the tag (both callers are at `(1, 0)` or probed). **Cascade, open (task (i)):** loosening `walRepC .none` would make the
+  window's crash a restart's `none`, whose next boot reaches a dirty `Discard` at `w = .none` (Go: the window crashes, the
+  unnamed torn WAL is kept, `Exist` = true, `Unsaved` = `(true, nil)`, `Discard` again), through `walRestAt`,
+  `walRestAtN_view`'s checked pin, `Exist`'s pin at `(1, 0)` and discard2's clean `walPhC_discView`/`walPhC_clean`; it needs
+  a pin tag for a WAL not known clean and the `.none` case of `walWu`/`walDiscDirtyF.law`. SCAFFOLD's rows say so.
+### 2026-12-09 #92 H7-discard2: `wal.Discard.spec`'s error arms say nothing of `err`
+- **Spec:** `wal.Discard.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/wal/Discard.lean`).
+- **Defect:** of `err` the two error arms say only `err ≠ nil`. One arm is `RemoveAll(dir.tmp)` failing, the other
+  `syncDir` failing. Neither says the error is one `fmt` can format (`fmtErrorOk`). `bootstrap` returns it up
+  (`bootstrap.go:96-100` at etcd `94728676f`), where it is formatted.
+- **Evidence:** `walDiscardF.law` (`BootFirstComp.lean`, MR10) and `bootFirstG.discard.law` (`BootFirstG.lean`) need
+  `fmtErrorOk err` on the error arm, and no client can derive it from the spec's post. The proof already has it:
+  `os.RemoveAll.specSubS` gives `fmtErrorOkOrNil err` (`wp_removeAllTmp`), and `syncDir.spec` gives `osErrKnown err`,
+  which at `err ≠ nil` is `errnoErr e` or `errnoPathErr err e` with `e ≠ 0`, both `fmtErrorOk` given `syscall`'s package
+  fact (`errnoErr_fmtErrorOk`, `os.errnoPathErr_fmtErrorOk`). Outside theorem A's logical cone (A's TCB and verified
+  functions name neither `Discard` nor its spec: `etc/theorem-loc.py etcdBootCOff_holds`), inside its import cone.
+  `SpecPlan/` has no `wal.Discard` spec to align with.
+- **Change:** both error arms gain `fmtErrorOk err` (persistent), beside `⌜err ≠ interface.nil⌝`. The proof
+  (`Proof/go_etcd_io/etcd/server/v3/storage/wal/Discard.lean`) takes the instance `[syscall.Assumptions]`, which the
+  wal `Link`'s section has. No new axiom or `sorry`.
+- **Decision:** approved by H7 (2026-12-09).
+
+### 2026-12-09 #92 H7-discard2: `walDiscardF'.law` and `walDiscDirtyF.law`
+- **Law:** `walDiscardF.law` (`BootFirstComp.lean`, MR10).
+- **Defect:** (i) its post returns `Fd` on the error arms, which no client of `wal.Discard.spec` can give. `Fd` is
+  used only at `AU₂`'s commit, so it is captured in `AU₂`'s wand, and the spec returns that wand unconsumed when
+  `RemoveAll` or the fsync fails. (ii) Its error arm's `fmtErrorOk err` is not in `wal.Discard.spec`'s post (fixed:
+  entry above). (iii) At a `walWu` whose content is not clean (area D's torn files), the window between `AU₁` and
+  `AU₂` has no store phase: every phase holding a `.made` WAL wants it clean or named.
+- **Evidence:** H7-discard2's reports to H7 (2026-12-09). `bootFirstG.discard.law`'s client (`BtF`'s `hDis'`) drops `Fd`
+  on the error arm. `Unsaved` answers `(true, nil)` on area D (`d.H = []`, blank).
+- **Change:** (i) `walDiscardF'.law` (`BtFWalOps.lean`): `walDiscardF.law` with post `⌜err ≠ nil⌝ ∗ fmtErrorOk err ∨
+  ⌜err = nil⌝ ∗ Fd ∗ bootFs.walPartK cfg a ∗ ∃ i ic, walRWF … .none (some (i, true, ic))`, pending MR11 (proving-2's
+  text). (iii) the area-D window becomes the named open law `walDiscDirtyF.law` (`BtFWalOps.lean`), the coordinator's
+  ruling (b). At `walWu`'s probed arm at `ic.1 ≠ 1`, code's witness, `Fd` and `btfDiscUpd X Fd` give
+  `wal.Discard.spec`'s `AU₁` at `i` with some result `Q₁`, and `AU₂` from `Q₁` (no WAL at `i+2`, `Fd` and code's
+  witness checked at `.none`, `(0, 0)`). It is to be discharged by the torn-WAL store state (ruling (a), a separate
+  helper). `walDiscardF'_holds` proves `walDiscardF'.law` from `wal.Discard.spec` and `walDiscDirtyF.law`: the clean
+  contents' updates are `walDiscAUs` (`WalFreshDiscard.lean`; the store moves to the checked pin at `(i+1, (1, 0))`
+  at `AU₁`, gap 4's unnamed WAL, and to `.none` checked at `(i+2, (0, 0))` at `AU₂`).
+- **Decision:** (i) pending MR11; (iii) the coordinator's ruling (b), relayed by H7 2026-12-09.
+- **2026-12-09, the claim split (a): half of the first start's `db` claim is code's (H7-d11; approved by the coordinator, via the H7 lead).**
+  Spec: `dataSubRowA`/`dataDirs` (`robust/DataRep.lean`), `dataClA_claims` (`robust/DataCrash.lean`). Defect: the body's
+  `.first` arm held the snapshot directory's claim `osNames js (.only [db]) 1` whole, so `removeBackendDurably.spec`
+  (N3), which takes code's share `q` of the claim beside the AU's `r` (`q + r = 1`), had no share for code: `dataRemoveF.law`
+  was unprovable. Evidence: `removeBackendDurably.spec`'s pre (`Spec/.../etcdserver/removeBackendDurably.lean`); the crash
+  already used half (`dataClA_claims` halved it, `crashRest_region'`), as the slot does (`dataLeft0_crashG`, `dataSubRow e ½`).
+  Change: `dataSubRowA e q qs ms` takes the `db` claim's fraction `qs` apart from the directories' `q`; the body's
+  `dataDirs` holds `dataSubRowA e 1 ½ ms` (the member directory's claim stays whole); `dataClA_claims` takes it, halves
+  the directories' claims and no longer halves `js`'s. Code's half goes in `S.Fx0`'s rows (`R0`, MR11); the split is made
+  where the row gains `member/snap` (the boot from a crash that left it, `dataBootF`; the first start's `hSS`), and a step
+  needing the whole claim joins the halves. `.moved` (`e = true`) is unchanged. Decision: approved (a), the coordinator
+  via the H7 lead (2026-12-09).
+
+- **MR11 landed (l2 88b76ba9a5; H7-discard2, 2026-12-09).** `walUnsavedLensF.law` and `walDiscardF.law`
+  (`BootFirstComp.lean`) now have the texts of the two entries above ("`walUnsavedLensF'.law` and `walWu`…",
+  "#92 H7-discard2: `walDiscardF'.law` and `walDiscDirtyF.law`"). The primed copies in `BtFWalOps.lean` are retired:
+  `walUnsavedLensF_holds` and `walDiscardF_holds` prove the real laws. The old lens's instance is deleted (`walWuU`,
+  `walUnsavedF_holdsU`, `walUnsavedLensF_holdsU`), since its law is gone. `walDiscDirtyF.law` stays the open law
+  (ruling (b)).
+
+- **2026-12-09, #92 H7-gnm: the store's named mark `γnm` and Discard's pins tagged `ic.2 = 1` (fix (A); approved by the
+  coordinator, MR12 and its addendum agreed by proving-2, relayed by the H7 lead).**
+  Spec: `compK`'s `.fresh` custody tie (`RestartComp.lean`), `BtFData.ok`'s `hFd`/`hNoWal`, `btfKit`, `walExistF.law`'s
+  false arm (`BootFirstComp.lean`, proving-2's texts, applied by H7); `walFreshK`/`walRepR`/`CompRN`/`walBootF`
+  (`robust/WalRestart.lean`, `CompRealize.lean`), `walExistOut` (`WalFreshOps.lean`), Discard's pins
+  (`WalFreshDiscard.lean`, `WalFreshDiscardDirty.lean`) and `walDiscDirtyF.law`'s end pin (`BtFWalOps.lean`, discard2's,
+  not proving-2's).
+  Defect: the tie `∃ i, WalFs.walNamed a.dir i` cannot be refuted at `Exist`'s false checked pin: a view is a lower bound
+  (`walOptLe`), a crash cannot raise `named`, and the store forgets `walNamed` (`walRepCF_C`). The fix first proposed
+  (the brief's `walCheckedF_noMark` for every checked pin) is false: on a durably named blank WAL the mark is minted
+  at `walBootF`, then `Exist` true, `Unsaved (true, nil)`, `Discard`, whose pins `(i+1, (1,0))` and `(i+2, (0,0))` are
+  checked pins with the mark minted; `Exist`'s false pins are `walPinIc o ∈ {(0,0), (1,0)}`, the same values, so
+  `hNoWal` (∀ i ic) would have to hold after a Discard, where nothing gives the pre-image.
+  Evidence: `bootstrap.go:76-101` at etcd `94728676f`; `walDiscAU1`/`walDiscAU2` (`WalFreshDiscard.lean`); `walPinIc`
+  (`WalFreshOps.lean`). Nothing reads `ic.2` at a checked pin (checked by H7-gnm: `walFreshPin`'s `true` arm reads
+  `ic.1` and `walWinTag`'s whole `ic`; `walStoreF_rename` reads no `ic`; `walPhC_discView` reads `ic.1`; `walPinIc`
+  only produces; the `ic.2` readers are the renamed pin, the torn probe `walProbeC … false` and the restart pins `o.ic`).
+  Change: a per-generation `dghostVar` name `γnm` (`walNoNamedG γ := dghostVar γ (own 1) 0`, `walNamedMark γ i :=
+  dghostVar γ discard (i+1)`), allocated at `walBootF`, minted there when the boot's content is durably named
+  (`walRepCF` arm 1's `walNamed`, or area D's `walFilesK`); the probe raises the view when minted, so `Exist`'s false
+  pin is reached only unminted. The store's checked arm holds `walNoNamedG γnm ∨ ⌜ic.2 = W64 1⌝`; Discard's pins move
+  to `(1,1)`/`(0,1)` (the dirty window is `(2,1)`, `walWinTag`), so `ic.2 = 1` means "a pin made by Discard".
+  `walCheckedF_noMark (hic : ic.2 = W64 0)`: the checked pin, the store, a mark and `notCrashed` give `False`. The tie
+  becomes `∃ i, walNamedMark γnm i` (MR12); `hNoWal` and `walExistF.law`'s false arm gain `⌜ic.2 = W64 0⌝`.
+  Decision: (A) approved by the coordinator ((C), freezing `γnm` at `Exist`'s false, rejected); MR12 and the addendum
+  agreed by proving-2.
+  Applied (H7-gnm2, 2026-12-09): the mark state lives in `walFreshK`'s arms (`walUnpinC`: `walNoNamedG`, or minted at a
+  durably named blank `.made` WAL; `walNmC` on the pinned/probed arms); a minted store probes to `(1,0)` (`walRestNC`)
+  or `(0,2)` (area D's files, `walRestDN`, `walProbeC`'s new tag), so `Exist`'s false arm is reached only unminted;
+  `compWalStore_first` takes `compDiskF`'s `walRepCF` (`walRepCF_boot`). `walDiscDirtyF.law`'s end pin is `(0,1)`
+  (discard2's text, applied by H7-gnm2). `walStoreF_unpinV` (no caller) removed: a checked pin's pure mark state
+  cannot rebuild the unpinned arm.
+- **2026-12-09, `dataRemoveF`'s data side: `btfFx0` indexed by code's row state, `btfRmRows.law`, and `btfFx` without touch-only (H7-d11; (P) and (iii) approved by the H7 lead, the law's text by the coordinator).**
+  Spec: `btfFx`, new `btfFx0`, `btfRmRows.law`, `dataCodeFo` (`robust/BtFDataDefs.lean`), new `dataCodeFx` with
+  `dataCodeF_x` (`robust/DataRep.lean`; `dataCodeF` unchanged). Defects: (1) a law on `R0` over `R0 d ∗ ghostVar g.γdr ½ x`
+  cannot give `R0`'s directory and history `(J, h)` as the row's (code's `γdr` half is `dataCodeF`'s, the body's
+  `dataDirs`'): no literal `R0` satisfies it; (2) `dataCodeF`'s `dataJsTouchOnly` (no write of `member/snap` but `.touch`)
+  fails after the removal's commit (`rmFileOutN`'s claim gains the unlink of `db`), so code's side of `S.Fx` cannot be
+  rebuilt at `{d with db := none}`. Evidence: `removeBackendDurably.spec`, `rmFileOutN` (`Spec/os/RemoveN.lean`),
+  `dataJsTouchOnly` (`SrvKeep.lean`); the main tree's `bootFirstK_step7` (`E/BootFirstKRm.lean`) uses touch-only only
+  before the removal. Change: (P) `btfFx0 R0 := isDataStore ∗ ∃ x, dataCodeFx … d x ∗ ⌜d.pend = none ∧ the row has
+  member/snap⌝ ∗ R0 dc x d`; `btfRmRows.law R0 R := ∀ … x jm cm J h, x.2.2.1 = some (jm, cm, some (J, h)) → R0 dc x d ⊢
+  ∃ dq qc, osInv ∗ osSharedInv ∗ osPathS (snapDir) dq J ∗ osCallPerm qc ∗ osNames J (.only [db]) ½ h ∗ (∀ h',
+  ⌜h'.cur !! db = none⌝ -∗ osPathS -∗ osCallPerm -∗ osNames J (.only [db]) ½ h' -∗ R dc {d with db := none})` (the
+  coordinator's condition: `R` at the removal's own outcome `{d with db := none}`, `dataFirstLife_closeK`'s at
+  `d.pend = none`; `R0` exactly `removeBackendDurably.spec`'s pre); its literal witness `btfR0lit`/`btfRlit`
+  (`btfRmRows_lit`); the open's real `R` witnessed with hSS (SCAFFOLD). (iii) `btfFx`'s code side is `dataCodeFo`,
+  `dataCodeF` without `dataJsTouchOnly` (`dataCodeF_o`: `dataCodeF ⊢ dataCodeFo`); no consumer of `S.Fx` (`hNoWal`,
+  `hBEx`, `hPre`, `hOpen`, `dataDiscardUpdF`, `dataRemoveF`'s post) uses touch-only, and `BtFDataDefs` is in no cone
+  (`etc/tier-check.py --tier`: cone 0). Decision: approved, the H7 lead and the coordinator (2026-12-09).
+
+- **2026-12-09, `btfKeep.law` and `hNoWal_none` (H7-d11; approved by the H7 lead).** Spec: `btfKeep.law`, `btfRlit`,
+  `hNoWalNamed.pending`, `hNoWal_none` (`robust/BtFDataDefs.lean`). Defect: `hNoWal` (MR11's text) turns `S.Fx0` into
+  `S.Fx` with no removal: code's rows `R0` must give the open's `R` (no law said so), and the tie's `walNamed` arm must be
+  refuted by the WAL side, a fact not yet proved and not vouched for as MR11 states it (`walNamed` is per incarnation and
+  persistent; the tie names any incarnation, not `walRWF`'s). Change: `btfKeep.law R0 R := ∀ dc x d, R0 dc x d ⊢ R dc d`
+  (scaffolding until hSS and the open), its literal witness at `btfRlit` widened to `(∃ x, btfR0lit dc x d) ∨ removed
+  rows` (witnessing both laws); the `walNamed` arm as the explicit open hypothesis `hNoWalNamed.pending` (at `.none` only;
+  escalated to the coordinator: proving-2 the tie at `walRWF`'s incarnation, proving-3 the refutation). Decision:
+  approved, the H7 lead (2026-12-09).
+
+### 2026-12-09 #92 H7-restcrash: the snapshot-removal counter `γrm` in the data store (MR11 item 5; (i) + F1, interim without a raise)
+- **Spec:** `DataN` (a life-long name `γrm`), `dataBodyAt`'s arms and `dataCarry`/`dataCarryWin`'s floor conjunct
+  (`robust/DataRep.lean`, through `dataFloorA`), `CompFirst`'s allocation (`robust/CompFirst.lean`).
+- **Defect:** the removal facts `cl.RmC j` (`monoNatLbOwn γm (j + 1)` in proving-2's `dataClAt`, `BootRestartComp`) have
+  no authority in the data component: a restart's take raised a counter the caller held outside every invariant, so no
+  crash carried it, and the next boot could not refute the take of a removed image.
+- **Evidence:** `cl` is life-long (`compDiskI`/`dataCarry` take the same `P.cl` at `L` and `L'`, and the born idle
+  carries `snapDirRaw … cl.RmC` across the crash, `DataRep.lean:1503`, `DataCrash.lean:712`): the counter's name must be
+  life-long too, so named at the first start (`DataN`'s one constructor, `CompFirst.lean:231`) and held from then on.
+  Perennial's `mono_nat_own_update` raises only the whole authority (no fractional lend).
+- **Change (interim):** `DataN.γrm`, allocated at `0` in `CompFirst`; every body arm and the carry hold
+  `dataFloorA c x := monoNatAuthOwn c.γix 1 x ∗ ∃ n, monoNatAuthOwn c.γrm 1 n ∗ ⌜n ≤ x + 1⌝` in place of the bare floor
+  `monoNatAuthOwn c.γix 1 x`: the counter rides with the index floor, so the born bounds `n ≤ cl.idx Dl + 1 ∧ n ≤ cl.idx
+  Dc + 1` (run, ropen; `ren j` at `Dn`/`Ds`, unraised) and the carry's `∀ D, d'.db = some D → n ≤ cl.idx D + 1` follow
+  from the floor's own (`x ≤ cl.idx …`); the crash arms and `dataBirthCrash` carry it with the floor. No raise anywhere.
+- **Dropped:** (d) (a hook at `dataBoot_born`) and the take-time raise: a crash between the take and the durable
+  rename leaves `<j>.snap.db` on disk (Go's next `recoverSnapshot` renames it again), so a raised counter or `Rm j` there
+  would refute a legitimate retake, and breaks the carry's bound at the old outcome.
+- **Open (coordinator, proving-2):** where the raise and the `Rm j` mint go: ruled at the durable rename
+  (`dataRecOpen`'s `ren j → run`, the parent fsync), with the take lending the image ("taking j"); its drafts (the
+  snapshot directory's lent map, `snapDir_takeL`, `dataRmAdvance`, the crash of a lent image) are with the coordinator,
+  not applied (`snapDirBody` is in theorem A's TCB: a robust-local copy is the fallback). The raise to `j + 1` there
+  needs the floor at `j` (`n ≤ x + 1`), which the rename's commit can raise (`x ≤ cl.idx Ds = j`).
+- **Decision:** (i) and F1 the coordinator via the H7 lead (2026-12-09); the coupling to the floor H7-restcrash's, to
+  keep the diff in D11's files to the definitions.
+
+### 2026-12-09 #92 H7-restcrash: the removal counter raised at the take; the take-to-rename crash a recorded gap (supersedes the "raise at the durable rename" of the `γrm` entry above)
+- **Spec:** the data store's take (`dataSnapTake`, `dataRevTake`'s), the body's `γrm` bounds (`robust/DataRep.lean`).
+- **Defect:** the `γrm` entry above (9cca865b4f) left the raise and the `Rm j` mint open, then ruled them at the durable
+  rename with the take lending the image ("taking j"). That needs the snapshot's file in the store's custody from the
+  take to the rename's directory sync, which the specs do not allow: `storage.OpenSnapshotBackend.spec`
+  (`Spec/go_etcd_io/etcd/server/v3/storage/OpenSnapshotBackend.lean:93-139`) takes the sealed `snapHeld` whole and
+  updates at `renStep … none` (the source claim whole in code), and after the commit the source claim stays code's
+  (`renFileOut`). A crash in the window therefore leaves the file owned by nothing, in any design.
+- **Evidence:** the rename's two-claim crash (`crashRest_region'` over `db`'s and the source claim, one surviving log
+  prefix) would decide the outcome, but needs the source claim at the crash; no persistent fact ties an inode to its
+  durable bytes (`fileHoldsMDurS`, `Spec/go_etcd_io/bbolt/ApiCrash.lean:456`).
+- **Change:** the take raises the counter to `j + 1` and mints `□ dataRmG` (as the main tree's take does); the lent mark,
+  `snapTaking` and the lent-map layer are dropped. The crash in the take-to-rename window is recorded as gap (L)
+  (`robust/SCAFFOLD.md`, Bt-REV's OPEN), with no law; the fix is (M′), a crash-aware `OpenSnapshotBackend.spec`. The
+  main tree handles a revived image through the crash image's `snapRowB2`, outside the directory's invariant.
+- **Decision:** the coordinator via the H7 lead (2026-12-09).
+
+### 2026-12-09 #92 H7-restcrash: gap (L) as the premise `gapL_revLost` of the data store's crash law ((ii′)); the take inside the store; `γtk`; `snapDir_takeQ_mask`
+- **Spec:** `DataG` (field `γtk`), `dataBodyAt`'s `run`/`ropen`/`ren` arms (their counter, `dataFloorT`), `dataBodyCrashAt`
+  (premise `gapL_revLost`), `dataRmD`/`dataRmG` (over `c.γrm`; `DataCl.RmC` dropped), `dataSnapTake` (the take inside the
+  store), `rafthttp/Net.lean` (new lemma `snapDir_takeQ_mask`; a main-tree file).
+- **Defect:** with the take-time raise (entry above), the counter after a take is `j + 1` above the backend's index until
+  the durable rename; a crash in that window cannot carry `c ≤ idx D + 1` (gap (L)).
+- **Change:** the body's born arms hold `dataFloorT c g x` (the floor `x`; the counter `n` with `n ≤ x + 1` and the
+  generation's take one-shot `γtk` whole or discarded, or `n = j + 1` with the take mark at `j`); the take (inside the
+  store's invariant, at `⊤ ∖ ↑dataN`: `snapDir_takeQ_mask`) raises `n` to `j + 1` and mints `□ dataRmG c g j` and the
+  mark; the durable rename (`ren j → run`) raises the floor to `j` (`idx Ds = j`), back to the bound. The crash law takes
+  `gapL_revLost c g` (the mark at `j` gives the floor's lower bound at `j`: the window is over), FALSE in reachable runs,
+  passed up unconsumed to `I_comp_crash`'s existing `sorry` ((ii′)). (i′), the premise on `dataBoot_born`, was refused:
+  its only caller is the sorry-free witness `Witness.dataBirth_boot`. `rafthttp/Net.lean` gains `snapDir_takeQ_mask`
+  (`snapDir_takeQ` at any mask holding `↑snapDirN`; `snapDir_takeQ` unchanged), because the take runs inside the opened
+  `dataN` and the directory's invariant is sealed (no `import all`). The removal fact is over `c.γrm` (`dataRmD`), so
+  `dataClAt` loses its third conjunct and `bootRevTake`'s caller its counter (proving-2's file, applied by H7).
+- **Decision:** the coordinator via the H7 lead (2026-12-09).
+- **2026-12-09, `hNoWal_none` over `walCheckedF_noMark`; `hNoWalNamed.pending` removed (H7-data2; the H7 lead's brief).**
+  Spec: `hNoWal_none`, `hNoWalNamed.pending` (`robust/BtFDataDefs.lean`), `walCheckedF_noMark` (`robust/WalFreshOps.lean`).
+  Defect: `hNoWal_none` was stated at `hNoWal`'s old text (`.none` only, the tie's arm `∃ i, walNamed a.dir i`) over the
+  open hypothesis `hNoWalNamed.pending`; `hNoWal` (BootFirstComp.lean, after γnm fix (A)) now takes `w'` general, `ic.2 = 0`
+  and the tie's arm `∃ i, walNamedMark γnm i`, which `walCheckedF_noMark` refutes. Its `[∀ w, Timeless (Q w)]` binder
+  did not hold of `hNoWal`'s `X`. Change: `hNoWal_none` restated at `hNoWal`'s text, proved with `walCheckedF_noMark`;
+  `hNoWalNamed.pending` deleted (and its SCAFFOLD row); `walCheckedF_noMark` weakened, no `Timeless` of `Q` or `tok` (the
+  store's body is destructed under the later; only the store's half, `walRepR` and `crashed`, all timeless, are stripped,
+  by except-0). No definition reached by theorem A changes (`etc/theorem-loc.py etcdBootCOff_holds --list-tcb`).
+  Decision: per the H7 lead's brief (2026-12-09).
+
+- **2026-12-09, `btfRmRows.law` gains the spec's pure premises; `dataRemoveF_holds` over `FsNoErr` (H7-data2; the H7
+  lead's conditions on `hne`).** Spec: `btfRmRows.law`, `btfR0lit` (`robust/BtFDataDefs.lean`). Defect: `btfRmRows.law`
+  promised `removeBackendDurably.spec`'s separating pre but not its pure premises, `Fs.DirFits cfg.DataDir'` and `db`'s
+  name in the claim's `cur` being nothing or a file (the spec has no arm for a directory there), so `dataRemoveF_holds`
+  could not call the spec. Change: the law's RHS gains `⌜Fs.DirFits dc.dd ∧ (h.cur !! db = none ∨ ∃ i, h.cur !! db =
+  some (.file i))⌝`, the literal witness `btfR0lit` with it (`btfRmRows_lit`, `btfKeep_lit` still proved); hSS (the
+  producer of `R0`) owes both (the data directory's path fits, as everywhere at the boot; `member/snap` holds only the
+  backend file `db`). **`hne`**: `dataRemoveF_holds` takes `hne : Fs.FsNoErr` (not a field of `btfFx0`), and
+  `dataRemoveF_holds_nf` discharges it from `backend.FsNoErrAll`, the premise `bootFirstS_holds'` already takes (`hnf`,
+  `etcdFsNoErr`), as `bootFirstS_holds'`'s own `hfe` is derived: no new premise up the chain (theorem A's TCB,
+  `etc/theorem-loc.py etcdBootCOff_holds --list-tcb`, reaches none of these names). The case `hne` excludes:
+  `removeBackendDurably.spec`'s post is `err = nil ∨ ¬FsNoErrOn (backendPathsOf …)`, and in the file case
+  `⌜FsNoErrOn⌝ -∗ ∃ n, osCommitLb n ∗ ⌜the unlink is below n⌝`; `err = nil ∧ ¬FsNoErrOn` leaves the unlink not
+  durable (or, in Go, `os.Remove`'s `ENOENT` at a `db` that exists, mapped to `nil`), which the close after the sync
+  needs. Only a file-system fault produces it: without one, `os.Remove` of an existing `db` succeeds and the directory's
+  `Fsync` commits it; at a `db` that is absent, `nil` without effect is the Go code's intent (`ErrNotExist` → `nil`),
+  and the proof handles it (the close at the bound `0`, code's claim writing no `db`). So that arm is spec looseness at a
+  fault, not reachable Go behavior absent one: this note, no `nonissues/` entry. Decision: per the H7 lead's conditions
+  (2026-12-09).
+
+- **2026-12-09, `dataKBStep.law` is refutable; `dataOpenIn`'s payload laws over `dataKB` cannot be produced (H7-dataB, F1;
+  the coordinator asked for this entry before any edit).** Spec: `dataKBStep.law`, `dataOpenIn` (`robust/DataRestartOpen.lean`);
+  through `dataFx`/`dataKp`, the pre of `bootRestartS.kept`/`.recover` (`robust/BootRestartComp.lean`). Defect: `dataKB g cl Dl
+  Dc` holds `ghostVar g.γdb ½ (Dl, Dc)`, and the store's body holds the other half at the same pair (`dataDbTie`, D12').
+  `kbStepI (dataKB g cl) IC` is a basic update from `½ (Dl, Dn)` to `½ (Dn, S)` whenever `S ≠ Dn`, and `kbSyncI` is one from
+  `½ (Dl, Dn)` to `½ (Dn, Dn)` whenever `Dl ≠ Dn`. Against a frame holding the other half at `(Dl, Dn)` no such update is
+  valid (`ghostVar_agree`). So both laws are false at every resource where the client's `KBc Dl Dn` and `IC Dn S` hold
+  for a commit that changes the data. `dataKBStep.law` (client laws over `KBc` ⊢ the laws over `dataKB`) is therefore
+  refutable for any client that admits such a commit, which is every real one. Consumers (grep, l2 `eebe9beb81`):
+  `dataKBStep.law` has none. `dataOpenIn` is a premise of DataRestartOpen's `dataFx`, `dataKp`, `dataOpen0*`, `dataRecOpen`,
+  `dataRecLaw`, `dataRestartModes*` and of `bootRestartS.kept`/`.recover`, proved by `bootRestartS_holds` (no `sorry`), which
+  holds vacuously: its pre cannot be met. No closed result uses any of them: Results' exported theorems go through
+  RestartComp's named laws and CompLaws' `sorry`s, and theorem A does not import DataRep's cone. Change: none yet. Status:
+  `bootRestartS_holds` is marked "vacuous until D10" (SCAFFOLD). D10's fix (step `γdb` at the commit, or a payload without
+  the `γdb` half) is to be proposed to the coordinator after the torn work. The first-start torn open
+  (`btfTornOpen.law`) avoids the gap with a payload without `γdb` (`dataKBT`: data frozen at the opened `D0`, `IC := S = Dn`,
+  `Out := True`), whose laws are provable. Decision: the coordinator, 2026-12-09 (rulings on H7-dataB's sketch).
+
+- **2026-12-09, the first start's torn open lend: `dbKeepFS`, `dataKBT`/`dataTornMd`, `recHandle`'s payload, the open names
+  in `DataG`/`DataCl`, `btfTornIc.law` (H7-dataB; coordinator's rulings on the sketch, H7's approval of the frozen-`γdb`
+  simplification).** Spec: `robust/DataRep.lean` (`dataDbFirst`, `recHandle`, `DataG`, `DataCl`), new
+  `robust/DataFirstOpen.lean`. Defects:
+  (F2) `dataDbFirst`'s file row is `dbKeepF js hs n blank Dd`. At `blank = true` its `dbIdle` image arm drops the settled
+  facts (`0 < len`, `cut = none`, the sync sizes), which the crash-mode `Open`'s file (`openFileC` = `fileHoldsMDurCI`)
+  needs. A torn first start (a named WAL at `.made md [] 0`) boots at `blank = true` (the `.opened`/`.moved` crashes
+  return the idle there), with arbitrary data (e.g. CI = n from apply-before-Save). The idle's file is settled
+  (`dataDbLeftAt`'s blank arm is `fileHoldsMDurS`); the loss is `dbKeepF`'s shape, which is in `clusterStartDCC`'s TCB
+  and stays.
+  (F1, the previous entry) the open mode `dataMd`'s payload laws over `dataKB` are unproducible.
+  Change:
+  (1) `dbIdleS`/`dbKeepFS` (DataRep-local): `dbIdle`/`dbKeepF` with the image arm settled at every `blank` (the data
+  restricted to `∅`/meta only at `blank = false`). Lemmas `dbKeepFS_weak` (to `dbKeepF`, for the crash and every reader),
+  `dbKeepFS_of_false` (`dbKeepF … false` back), `dbKeepFS_retie`. `dataDbFirst` holds `dbKeepFS`. Producer obligation:
+  `dataBootF` (unwritten) allocates it from the idle's settled file. BtFDataDefs' two call sites adapt.
+  (2) The torn open's payload `dataKBT g cl D0 Dl Dc := ⌜Dl = D0 ∧ Dc = D0⌝ ∗ dataKB g cl Dl Dc` (the `γdb` half kept but
+  frozen), `ICT Dn S := ⌜S = Dn⌝`, `OutT := True`, mode `dataTornMd`: `kbStepI`/`kbSyncI` over it are provable (no
+  update moves the half), so F1 does not apply. `recHandle`'s record is at `dataKB g cl` or `dataKBT g cl x.2.1`;
+  `dataRec_crash` reads both through `dataKBT ⊢ dataKB`. `.opened`'s arm is unchanged.
+  (3) `DataG` gains `γfo` (a first start's open token), `γfic`/`γfout` (`dataMd`'s saved predicates, for the create
+  path's `dataMdG`), `γtic`/`γtout` (the torn mode's). `DataCl` gains `IC`/`Out` (the create path's certificate and
+  output). Allocated with the generation's names (DataRestart's `dataBoot_born`, RestartComp's rebuild; `dataBootF`).
+  (4) `btfTornIc.law` (named law, a hypothesis, never an axiom): the certificate law `bootIcLaw` at `dataTornMd`, i.e.
+  every commit of the backend opened on the torn path keeps the data (`S = Dn`). Believed true:
+  `bootstrapBackend(cfg, true)` writes no transaction before `bootstrap`'s torn path ends in `Fatal` (no apply runs;
+  `maybeDefragBackend` rewrites the same data). Not provable from the batch lock's specs here. Witness: SCAFFOLD row.
+  (5) `D0 ≠ ∅` (with `d.db = some D0`) becomes a premise of `btfTornOpen.law` (data2: the open's shared rows `R` cannot
+  carry it; the no-WAL path opens at `∅`). Discharge site: the torn path's caller, from the member's phase (a named WAL
+  means past the first `Save`'s pending phase, whose `phaseOk` gives `dbLive`, `freshTie`'s stage). Named in SCAFFOLD.
+  No definition reached by theorem A, `clusterStartDCC` or `member_crash_boot_R` changes (`etc/theorem-loc.py`, before
+  and after). Decision: the coordinator's rulings on H7-dataB's sketch (2026-12-09), H7's approval of (2).
+### 2026-12-09 #92 H7-restcrash: (β′) the take token pins the boot floor (`dataTakeFree g x0`, halves of `γtk`)
+- **Spec:** `dataTakeFree`, `dataFloorT` (DataRep `section floorG`), `dataSnapTake` (DataRestartOpen), `dataRevTake`'s
+  `Rk` (BootRestartComp, proving-2's, applied by H7); no law text changes (`dataBootR.law`'s `RP.Dc` carries the token).
+- **Defect:** with the removal facts over the store's counter (`dataRmG c g j := walBornG ∗ lb c.γrm (j+1)`), the
+  revival's take must refute "j removed" from the store's counter `n ≤ x + 1`, i.e. needs the body's floor `x < j`; the
+  take's caller knows `idx D ≤ i < j` for its `D` but holds nothing that pins the body's `x` at the take ((α), the
+  abstract state's half, is inside the first open's output, which the spec hands only to the take's continuation).
+- **Change:** `γtk` holds `Option Nat × Nat` in halves: code's `dataTakeFree g x0 := dghostVar g.γtk (own ½) (none, x0)`
+  and, in `dataFloorT`'s untaken disjunct, the body's `dghostVar g.γtk (own ½) (none, x0) ∗ ⌜x ≤ x0⌝`. `dataBoot_born`
+  allocates it at the carry's floor (`x0 = x ≤ idx D`, exported). The take (inside the store's invariant, at
+  `⊤ ∖ ↑dataN`, `snapDir_takeQ_mask`) agrees the halves (`x ≤ x0 ≤ idx D ≤ i < j`, so `n ≤ j` refutes `j`'s removal),
+  raises `n` to `j + 1`, and discards both halves at `(some j, x0)` (the mark). Per-arm check (H7 lead, condition 1):
+  no step raises the floor before the take (every born-arm step passes `x` unchanged; the raise at the durable rename
+  comes after the take); the crash carries hold `dataFloorA` only, so each generation's `γtk` is fresh. First start:
+  its born arms need the body's half at `(none, 0)` from the (unproved) birth `moved → run` (an M5 item).
+- **Decision:** the H7 lead, (β′) approved 2026-12-09 at its level (coordinator informed); (α) and (β) refused.
+
+### 2026-12-09 #92 H7-birth: the first generation's take token in the pre-birth arms; the data birth `moved → run true` (`DataBirth.lean`)
+- **Spec:** `dataBodyAt`'s pre-birth arms `.first`, `.opened`, `.moved` (DataRep, H7-dataB's file; edit sequenced with
+  dataB); new defs module `robust/DataBirth.lean` (`dataTakeFirst_alloc`, `dataBody_moved_run`, `dataStore_viewStepU`,
+  `dataStore_birth`); DataCrash's `dataBody_crash_first/_opened/_moved` (pattern only). No law text changes.
+- **Defect:** the (β′) entry above left the first generation's `γtk` unallocated: the born arms' `dataFloorT` needs the
+  body's half at `(none, x0)`, `x ≤ x0`, and no pre-birth arm held any half, so no birth `moved → run` could be proved
+  (none was). The first generation's `DataG` comes from the first boot (`I_comp_boot_fresh`, `sorry`), not from
+  `dataBoot_born`.
+- **Change:** each pre-birth arm's floor conjunct `dataFloorA c x` becomes `(dataFloorA c x ∗ dataTakeFree g 0 ∗
+  dataTakeFree g 0)` (the token whole at `(none, 0)`; inside the floor conjunct so the arms keep their conjunct count).
+  A pre-birth crash drops it (the carry is per `DataN`; the next generation allocates its own). The birth
+  `dataBody_moved_run` puts one half in `dataFloorT c g 0` (`dataFloorA_T`, `x = x0 = 0`) and returns code's half,
+  unused (a first start takes no revival snapshot). Obligation on the `.first` allocator (`I_comp_boot_fresh`'s
+  `sorry`): allocate `γtk` at `(none, 0)` whole (`dataTakeFirst_alloc`) into the `.first` body; SCAFFOLD M5/first-start
+  row. **Birth point**: the member's birth at the first synced non-blank `Save` (raftNode.start's first
+  `r.storage.Save`, WAL `sync`, where `walFresh_birth` fires), i.e. F12's proposal to E (#92 7562627096): the data
+  birth fires inside that step, with the member's `dataFresh` half at `phaseOk (.pending md) b` (`b = .stage D`,
+  `dbLive D`); the two stay tied: if F12's birth point moves, this step moves with it. The crash route (pending → born
+  by the crash) stays `dataBirthCrash`.
+- **Decision:** coordinator, approved as sketched 2026-12-09 (conditions: order with dataB on DataRep; this tie to F12;
+  ledger first).
+- **2026-12-09, `btfTornIc.law` as planned is false; not stated (H7-dataB; H7 accepted, escalated to the coordinator).**
+  Spec: the torn open's certificate law, planned (previous entry, item (4)) as `□ ∀ i, bootIcLaw clr P ((dataTornMd g cl
+  D0).at i)`, i.e. `kbIcLaw γ P W Pk (dataKBT g cl D0) ICT` at every `γ`. Defect: from `dataKBT … Dl Dn` (so `Dl = Dn =
+  D0`) and `obsInX γ P W Pk S X` it concludes `⌜S = Dn⌝`; nothing in `obsInX` (the batch lock's fragments at `S`, `W`,
+  `Pk` applied props) ties `S` to `D0`, so a model holding both at `S ≠ D0` exists: false as a free-standing entailment,
+  no non-vacuity witness. Every payload whose `kbStepI` is provable freezes `γdb` (F1), and every payload admitting a
+  changing commit loses `cl.KBc` at the crash (`dataRec_crash`): the gap is real, a program property, "the torn path
+  commits only data-preserving transactions", which needs a transaction-level spec of `bootstrapBackend(cfg, true)`.
+  Decision (H7, pending the coordinator): (a) an OPEN item, not a law; `btfTornOpen.law`'s justification rests on it;
+  (b) later, with D10: `specRestartAtM`'s certificate premise given only at the opened backend's names, with the batch's
+  buffered data provably `D0` until a write. `DataFirstOpen.lean` (mode, lend, glue, `dataFirstOpen0`) does not need it.
+### 2026-12-09 #92 H7-restcrash: gap (a), `compSrvCrash.law`'s arm (iii) holds the handle's one-shot unshot
+- **Spec:** `compSrvCrash.law` (CompLaws.lean, H7's, a7b1bd78ff), arm (iii).
+- **Defect:** arm (iii) (a member not born whose raft never started) was the crash token `nodeCrashTok` alone. With the
+  WAL store in its open arm (`walHdlS n.γhw h`, `walRep h w`: the WAL opened), the run's WAL keep `srvWalKeep h` (the
+  area's crash token) is in no arm, so `I_comp_crash`'s not-born crash at (iii) with the store open can be neither
+  proved (no crash token for the file system's crash) nor refuted.
+- **Change:** arm (iii) := `nodeCrashTok ∗ walHdlP n.γhw` (the store's half of the handle's one-shot unshot). Opening the
+  WAL before `newRaftNode` is arm (ii) (G1), so the discharger writes (iii) only with the handle unshot; `walHdl_PS`
+  refutes the store's open arm there. `compSrvBorn.law` has no arm (iii): unchanged.
+- **Decision:** the coordinator, via the H7 lead, approved 2026-12-09.
+
+### 2026-12-09 #92 H7-restcrash: gap (d), `compGeo` carries the WAL area's path facts
+- **Spec:** `compGeo` (CompRealize.lean), the member's geometry carried by `compKeep`/`compKeepX`, `compDiskF` and
+  `compDiskI`.
+- **Defect:** `I_comp_crash`'s not-born crash with the WAL store fresh (U-F) must give `compDiskF`'s area rows
+  (`compLeftAK`, through `memberWalArea_leftC`/`walAreaTornAK_crash`), which need the area's path facts
+  `a.dir = srvWalDirOf dd ∧ cleanAbsPath a.r ∧ a.Sio.path a.dir`. The keep does not carry them: `compGeo` has only
+  `InArea`; `walAreaInv`, `walFreshK` and `P.walA` (opaque) none. (`I_comp_restCrash_fresh` reads them off the disk's
+  `compLeftAK`, which the keep has not.) `walAreaInv` cannot hold them (no `dd`; the WAL package's invariant, its
+  producers the WAL crash lemmas), nor `compKeepX`'s tie alone (the keep is built from the disks at boot, and the disks
+  by the crash from the keep).
+- **Change:** `compGeo c a` += `a.dir = srvWalDirOf c.dd ∧ cleanAbsPath a.r ∧ a.Sio.path a.dir`. Producers: the first
+  start (`compGeo_intro`, from `walAreaFreshAK`'s facts) and the crashes (`{a with W := W'}`, the fields unchanged).
+  Outside A/DCC/R's TCBs: `etc/theorem-loc.py --list-tcb` on `etcdBootCOff_holds`, `clusterStartDCC`,
+  `member_crash_boot_R` names none of `compGeo`/`compKeep`/`compDiskF`/`I_comp`/`walAreaInv` (660/28,860/27,331), rerun
+  identical after the edit.
+- **Decision:** the coordinator, via the H7 lead, approved 2026-12-09.
+
+### 2026-12-09 #92 H7-D10e: D10, the open's payload holds `γdb` whole (A2 + P1/S1/S2, `KBord`, `KBpre`)
+- **Spec/def:** `dataKB`, `DataG` (+`γdt`, −`γtic`/`γtout`), `DataCl` (+`KBord`, +`KBnone`/`KBpre`), `dataBodyAt`'s
+  open arms, `recHandle`, `dataBodyCrashAt` (post `dataAbsCrashP`), `dataCarry`'s not-born arm, `dataKBT`/`dataTornMd`/
+  `ICT`/`OutT` (deleted) (`robust/DataRep.lean`, `robust/DataFirstOpen.lean`); `dataKBStep.law` (proving-2's,
+  `robust/DataRestartOpen.lean`): text unchanged, now a theorem (`dataKBStep_holds`). No proving-2 law text moves.
+- **Defect:** F1 (the entry "`dataKBStep.law` is refutable" above): the payload's `γdb` half against the body's makes
+  `kbStepI`/`kbSyncI` over `dataKB` unprovable, `bootRestartS_holds` vacuous, and forced the torn open's frozen payload
+  (`dataKBT`), whose certificate law `btfTornIc.law` is false (entry above). Two findings of the D10 edit (H7-D10e):
+  (F-a) `KBord` guarded by a persistent `KBimg`, as first ruled, cannot prove the step: `kbStepI` never holds `KBimg`, and
+  `KBc Dn S` cannot be both in the payload and inside a conditional tie (`KBc ⊢ KBc ∗ □(KBimg -∗ ⌜φ⌝)` does not follow:
+  srvKBF's pre-image arm, `γi ½ false`, refutes `γi` shot only non-persistently). (F-b) a pre-birth crash at the WAL's
+  `.pending` phase is reached (`dataBirthCrash` reads the not-born carry's `∀ k` at `.pending`): the tie must track
+  `dbLive` from the open, unguarded.
+- **Change:** (A) `dataKB g cl Dl Dc := ghostVar γdb 1 (Dl, Dc) ∗ cl.KBc Dl Dc ∗ dataKBTie g cl Dl Dc`, the tie
+  `∃ w, ghostVar γdt ½ w ∗ ⌜w.1 ≤ idx Dl ∧ w.1 ≤ idx Dc ∧ (dbLive w.2 → dbLive Dl ∧ dbLive Dc)⌝` (S1: `γdt` a plain
+  ghost variable in halves, the body's half `(x, D0)` in the open arms; reset by the body where it holds both halves:
+  the opens' glue, `ren`). (S2) the open arms keep `dataDbTie d Dl Dc`, read as the pair **at the open** (the abstract
+  state frozen at the open's commit); the body's `γdb` half is replaced by the `γdt` half. (P1) one pure client law,
+  unguarded: `KBord : KBc Dl Dc ⊢ ⌜idx Dl ≤ idx Dc ∧ (dbLive Dl → dbLive Dc)⌝`, which makes the step a theorem.
+  `dataBodyCrashAt`'s post relaxes at the open phases to `dataAbsCrashP ph d d'` (`dataAbsCrash d d'`, or an open arm and
+  `d'` at rest at a `db` with `d`'s images): the backend the crash leaves is the payload's, which the member reads only
+  through `cl.KBc D' D'` (coordinator's condition: `hdc` stays unconsumed in `compCrash_born`/`compCrash_unbornF`,
+  `dataIdle` unread). `dataCarry`'s not-born `∀ k` clause takes `k ≠ .none ∨ C.preCreate (d'.db)` (the `.none` case
+  behind `dataPreNone`, from the new law `KBpre : KBc D D ∗ KBnone ⊢ ⌜C.preCreate D⌝` with its witness field `KBnone`).
+  The torn path uses `dataMdG` (the client's certificate, `dataIcLaw`): the torn OPEN item dissolves, `btfTornIc.law` and
+  ruling (b) are unnecessary.
+- **Evidence (P1's condition, coordinator):** srvKBF's pre-image arm (BackendKeep:194-198) admits the pair (meta, ∅),
+  which Go cannot reach (etcd `9472867`): a pair belongs to one open of one file (`kbStepI`/`kbSyncI`; an open starts at
+  `(D0, D0)`), so (meta, ∅) needs a commit deleting `meta`; `CreateMetaBucket` is `CreateBucketIfNotExists`
+  (`schema/cindex.go:30-34`, `backend/batch_tx.go:136-145`); `defragdb` copies every bucket (`backend.go:830-836`) into
+  the file renamed over `db` (`:591`); the only `UnsafeDeleteBucket` in `server/` is `membership.go:70` (`Cluster`); a
+  snapshot's install (`OpenSnapshotBackend`, `storage/backend.go:66-80`) and `removeBackendDurably` are new opens.
+  `KBpre`: `bootstrap.go` `CreateMetaBucket` (319) and `maybeDefragBackend` (321) run before `wal.Create` (871);
+  witnessed at srvKBF with `γc` unshot (`srvKBF_KBpre`). M5 owes `KBord` at srvKBF: (a) image arm (index order and
+  `meta` liveness; the index writers' monotonicity, not taken as given), (b) boot-data arm (liveness), (c) pre-image arm
+  (liveness order): SCAFFOLD rows.
+- **Decision:** coordinator: A2 + KBpre (2026-12-09); P1 approved on the Go condition above (met), S1 and S2 approved
+  (S2: each open arm's docstring says the pair is the one at the open). theorem-loc before and after: 660 / 28,860 /
+  27,331.
+### 2026-12-09 #92 H7-D10e: D10 R1, the recovery's rename at the payload's current data (`dataKBRen` form B, open `hTie`)
+- **Spec/def:** `dataKBRen` (form B: `kbRenB cl.KBc cl.idx Ds`, was `□ (KBc D D ==∗ KBc D Ds)`), `dataQrJ` (abstract
+  state `dataRenPend { d with db := some Dn } Ds`, `∃ Dn`), `dataRen_step`/`dataRecLaw`/`dataRestartModes_of` (no
+  `hidx : idx D ≤ idx Ds`), `dataRen_done` (+`Dq`) (`robust/DataRestartOpen.lean`); `dataKBRev`, `bootRestartS.recover`'s
+  pre (`dataKBRen cl Ds`), `dataRevTake` (`dist/crash/robust/BootRestartComp.lean`). All ours (H7-dataB, D13); no
+  proving-2 law text moves.
+- **Defect:** with D10 the stale open's payload steps (`kbStepI`), so at the rename it is at some `(Dl', Dn')` only
+  floor-tied to the open's `D`; the fixed move at `D` and the `ren` arm's `d.db = some D` no longer meet the file's
+  current data `Dn'`.
+- **Change (R1):** the rename resyncs the payload to `(Dn', Dn')` (`kbSyncI`, `cmtInvKc_sync`), moves it by form B at
+  `idx Dn' ≤ idx Ds`, and puts the `ren` arm at `db := some Dn'`. Witness: `srvKB_kbRenB` (`DataClWitness.lean`, from the
+  image certificate of `Ds`, through `srvKB_step`). `idx Dn' ≤ idx Ds` is an **open proof obligation**, one `sorry`
+  (`hTie` in `dataRen_step`), not a premise or law: Go compares the index of the backend it reads
+  (`storage/backend.go:116-118`), which no spec in reach exports (`specRestartAtM` compares at the pre's `D`). To be
+  discharged by T (the recovery spec's tie) or B1 (the closed data recorded): `recovery-spec-sketch.md` (H7 logs).
+- **Evidence:** no exported root reaches `dataRen_step` (`importers.py --uses`: only `dataRecLaw` →
+  `dataRestartModes_of`, `dataRevTake`, `bootRestartS.recover_holds`, `bootRestartS_holds`, none used by a `Link`/`Results`).
+- **Decision:** the coordinator, via the H7 lead, 2026-12-09: land with the one commented `hTie` provided no
+  sorry-free root regresses (checked before writing it; `tcb-report --roots` after the round).
+### 2026-12-09 #92 H7-restcrash: `newServerF.law`, `NewServer`'s first-start arm at the component custody
+- **Spec:** `I_comp_laws` / `I_comp_newServer` / `I_comp_newServer_fresh` (CompLaws.lean); new law `newServerF.law`
+  (RestartComp.lean, beside `newServerR.law`).
+- **Defect:** `I_comp_newServer_fresh` was a `sorry`, and cannot be proved in CompLaws at all: at `.fresh`, `code` is
+  `compCode` with the opaque `P.dirC L N n ρ (.fresh cs)` (`P : CompP` abstract), as the `.image` arm is, which takes
+  `newServerR.law`.
+- **Change:** `newServerF.law c d boot i P` := `newServerR.law` with `(.image w)` ↦ `.fresh` and `compCodeX RP` ↦
+  `compCode` (no `RP`, no `w`). `I_comp_newServer_fresh := hNSF …`; `I_comp_newServer`, `I_comp_laws` gain `hNSF`.
+  Discharge: `newServerF_of_specCaseComp` (RestartGlue.lean), `newServerF.law` at `compPK` from `specCaseComp (compK …)
+  (.fresh cs)` and `bootFirstK.law`, the image glue's twin. It passes `compK`'s `.fresh` `dir` whole to `K.dir` (no
+  DataRep/`dataKB`/`dataCarry`/`recHandle` unfolding: no overlap with D10). Outside A/DCC/R's TCBs (theorem-loc
+  660/28,860/27,331 before and after).
+- **Decision:** the coordinator, via the H7 lead, approved 2026-12-09 (steps law, wiring, discharge together).
+## 2026-12-09 — `txn.Commit.spec`'s success says the taken path's leases were live (`PathsLeaseOk`), threaded from `txnAppliedOk` (branch `txn-leaseok/2026-12-09`; coordinator-E #84 7554780481)
+
+- **Spec:** `txn.Commit.spec` (`Spec/go_etcd_io/etcd/client/v3/txn__Commit.lean`), the client's `Txn().Commit()`; with it the
+  reply vocabulary it is proved through: `v3rpc.txnAppliedAns` (`Proof/.../api/v3rpc/ServerKV.lean`), `client.txnReplied`,
+  `txnStOk`, `txnStOkV` (`Proof/go_etcd_io/etcd/client/v3/KVService.lean`). SpecPlan: no counterpart stating the lease.
+- **Defect:** the success post says the transaction was refused neither at `σ` (`¬ txnRefusedAt t σ`, which is `PathsIgnOk`
+  only: `KVRefused.lean:30-31`) nor by the handler's check (`txnRefusal t = none`), but not that every put of the taken path
+  named no lease or a live one of `σ`'s table. etcd answers a dead lease with `ErrLeaseNotFound` (`checkTxn` → `checkPut` →
+  `checkLease`, `server/etcdserver/txn/put.go:71-86`, `txn.go:201-227`), and the KV model commits a writing transaction only
+  under both guards (`kvOpStep (.txn t)`, `KVModelDefs.lean:1113-1114`), so a caller of `Commit` cannot today conclude the
+  commit was the model's step (the lease half is lost).
+- **Evidence:** the server's apply side establishes it: `txnAppliedOk` (`InvRead.lean:265-268`, auth-lease S3b D7: `l ≠ x.log →
+  PathsLeaseOk (stateAfter x.log) lt.ids (t'.branch (txnOk …))` at the `lt` of `Q (kvStateOf x.log lt)`), proved by
+  `EtcdServer.Txn.wp_proof` (`txnLeaseLive_of_tie`, `ReqOn.lean:1293`); it is dropped at the handler level, `txnAppliedAns`
+  (`ServerKV.lean:281`), and so in `txnReplied` (`KVService.lean:346`). When the run changes nothing (`l = x.log`) the taken path
+  has no put (each put is a change, `srvOp`, `TxnRun.lean:131-142`), so the fact holds unconditionally.
+- **Change (before → after):** `txnAppliedAns`'s and `txnReplied`'s lease clause `⌜E.authOn = false ∨ γw.kv.lm = .none → lt =
+  []⌝` → `⌜(E.authOn = false ∨ γw.kv.lm = .none → lt = []) ∧ (l ≠ x.log → txn.PathsLeaseOk (mvcc.stateAfter x.log) lt.ids
+  (t'.branch (txn.txnOk (mvcc.stateAfter x.log) t')))⌝` (as `txnAppliedOk`'s). `txnStOkV`/`txnStOk` and `txn.Commit.spec`'s
+  success post gain `txn.txnReadonly t = false → txn.PathsLeaseOk σ.kvs σ.leases.ids (t.branch m.succeeded)` (in the spec,
+  `t := txnWireOf b.model`). Strictly stronger post, generalized in place (no new variant).
+- **Decision:** approved, coordinator-E #84 7554780481.

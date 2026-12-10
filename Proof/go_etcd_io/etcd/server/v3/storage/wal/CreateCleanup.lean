@@ -12,7 +12,7 @@ the area less `nm.tmp` (`createAreaL`: its names as before but `nm` and a broken
 with `nm.tmp`'s claim merged back, `walAreaRes` (`create_cleanBack`).
 
 * `create_cleanupLaw`: the rename's law (`cleanupLaw`). The program's half of `nm`'s claim whole
-  again from the pinned paths (`os.osPathS_unchild` twice), merged back into the area claim
+  again from the pinned paths (`Fs.osPathS_unchild` twice), merged back into the area claim
   (`walInv_merge2`), the merged claim pinned (`walInv_pinClean`, the token deposited), the rename in it
   through `cleanAU` (`CleanupAu.lean`: a rename that took effect is the moved-aside step); after any
   outcome, `createFin` (an unused update committed with no effect, `osAUnc_none'`).
@@ -126,9 +126,9 @@ theorem create_cleanupLaw (Mr : WalMarshal) (R : Roots) (jr : Ino) (r nm : GoStr
   unfold createFr
   icases Hfr with ⟨Hp, HA, Hn, Hcl, Hsf⟩
   -- the two pinned paths give back their fractions of `nm`'s claim
-  icases os.osPathS_unchild R r nm jr j d qa hnmO $$ [Hp1 Hp] with ⟨%hn1, Hp, Hn1, %-⟩
+  icases Fs.osPathS_unchild R r nm jr j d qa hnmO $$ [Hp1 Hp] with ⟨%hn1, Hp, Hn1, %-⟩
   · iframe
-  icases os.osPathS_unchild R r nm jr j d (d + qa) hnmO $$ [Hp2 Hp] with ⟨%hn2, Hp, Hn2, %-⟩
+  icases Fs.osPathS_unchild R r nm jr j d (d + qa) hnmO $$ [Hp2 Hp] with ⟨%hn2, Hp, Hn2, %-⟩
   · iframe
   icases osNames_agree jr (.only [nm]) _ _ hn1 hn $$ Hn1 Hn with %e1
   subst e1

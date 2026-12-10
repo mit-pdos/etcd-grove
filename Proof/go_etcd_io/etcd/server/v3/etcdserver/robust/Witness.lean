@@ -73,9 +73,10 @@ theorem freshTie_phase_witness (C : CoupleCtx) (k : WalFresh) :
 /-- **At a pending birth every crash outcome has a live `db`** (`dataBirthCrash`'s `hk` gives `dataBoot_born`'s
 `hdb` and the born carry's `dbLive`), from the carry's tie (`freshTie_crashK`'s output). -/
 theorem pendingBirth_db {C : CoupleCtx} {d' : DataAbs} {b0 b' : DbFresh} {md : WalMeta}
-    (hp : d'.pend = none) (hft : freshTie C d' b') (himp : ∀ k, phaseOk C k b0 → phaseOk C k b')
+    (hp : d'.pend = none) (hft : freshTie C d' b')
+    (himp : ∀ k, phaseOk C k b0 → (k ≠ .none ∨ ∀ D, d'.db = some D → D ≠ ∅ → C.preCreate D) → phaseOk C k b')
     (hk : phaseOk C (.pending md) b0) : ∃ D, d'.db = some D ∧ dbLive D := by
-  obtain ⟨D, rfl, hD⟩ := himp _ hk
+  obtain ⟨D, rfl, hD⟩ := himp _ hk (.inl (fun h => by cases h))
   obtain ⟨-, hout, -, -⟩ := hft
   refine ⟨D, ?_, hD⟩
   rcases hout with h | h
@@ -136,8 +137,8 @@ theorem dataBirth_boot (L' : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d' :
       (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L'⟩
       iprop(∃ (γt : GName) (g : DataG), ⌜g.γbn = γbn ∧ g.γpn = γpn ∧ g.γwt = γwt⌝ ∗
         isDataStore c cl g γt ∗ token γt ∗ ghostVar g.γa (1 : Qp).half d' ∗
-        snapDirPre (config.snapDirOf c.dd) c.γd (dataImgG c cl g) (dataRmG cl g) ∗
-        dataBorn c.γf ∗ (∃ x : Nat, monoNatLbOwn c.γix x ∗ ⌜x ≤ cl.idx D⌝) ∗
+        snapDirPre (config.snapDirOf c.dd) c.γd (dataImgG c cl g) (dataRmG c g) ∗
+        dataBorn c.γf ∗ (∃ x : Nat, dataTakeFree g x ∗ monoNatLbOwn c.γix x ∗ ⌜x ≤ cl.idx D⌝) ∗
         ([∗map] i ↦ _Ds ∈ d'.snaps, snapSaved c.γd i) ∗
         ∃ J i0 : Ino, dataView g (.run false, J, i0) ∗
           onFs (nameAtFQJ (config.backendPathOf c.dd) srvRowShare i0 J))) := by

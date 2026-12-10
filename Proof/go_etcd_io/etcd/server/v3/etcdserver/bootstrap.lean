@@ -9,6 +9,7 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrap
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapSnapshot
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootSnapFresh
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackend
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootBackendLaws
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapCluster
@@ -171,8 +172,8 @@ theorem bootstrap.wp_proof
   iunfold bootFs.memberDir at Hmd
   icases Hmd with ⟨Hwp, Hdf⟩
   -- `bootstrapSnapshot(cfg)`
-  have hSnapT := hSnap cfg true default (fun _ _ => iprop(True)) (fun _ => iprop(True)) (fun _ => Hfits) Hlen
-  simp only [↓reduceIte] at hSnapT
+  -- (hNS H7 N2 B2-lent, 2026-12-09) the spec's `.lent` mode at the self-lend, rebuilt (`bootstrapSnapshot.spec_fresh`)
+  have hSnapT := bootstrapSnapshot.spec_fresh hSnap cfg Hfits Hlen
   -- (AR-10 graceful rows, 2026-12-03) with the data directory's leftover (`bootFs.dataLeft`), lent: the two
   -- directories come back as a restart takes them (`srvRestartDirs`, `bootOk`'s `HrDirs`)
   wp_apply hSnapT $$ [Hdf Hdl] as %ss ⟨#Hss, Hsfree, Hff, Hsdo, HrDirs⟩
@@ -323,7 +324,7 @@ theorem bootstrap.wp_proof
   · iexact Hraft
   isplitl [Hvcn HclBe Hmem]
   · iunfold bootClusterDone
-    iframe Hvcn HclBe Hmem Hcl Hrc Hcid Hclg Hmembers
+    iframe Hvcn HclBe Hmem Hcl Hrc Hrcd Hcid Hclg Hmembers
     try (ipureintro; exact Hclnn)
   isplitl [Hthr Happ Hown Hrt HmetaB Hlate Hpath]
   · iunfold bootBackendRows

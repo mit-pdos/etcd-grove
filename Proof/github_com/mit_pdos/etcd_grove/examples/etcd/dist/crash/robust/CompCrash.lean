@@ -65,7 +65,7 @@ theorem compCrash_open (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Se
       memberCrash.memberClusterFacts C ∗
       ∃ (N : CompN) (n : CompRN GF), ⌜N.c.dd = cfg.DataDir' ∧ P.walA L n.a ∧ N.c.R = n.a.R ∧ compGeo N.c n.a ∧ n.g.γbn = n.γbn ∧ n.g.γpn = n.γpn⌝ ∗
         compMemOut (compX C id N.c n.g) P.cl.C N.γwf N.c.γf ∗
-        (∃ w : WalAbs, walRepR n.a n.γk n.γhw w ∗ compWalLife N.γwf n.γbn n.γpn n.g.γwt w) ∗ Perennial.EtcdGrove.Robust.walAreaInv n.a ∗
+        (∃ w : WalAbs, walRepR n.a n.γk n.γhw n.γnm w ∗ compWalLife N.γwf n.γbn n.γpn n.g.γwt w) ∗ Perennial.EtcdGrove.Robust.walAreaInv n.a ∗
         compIdsK C id N.c.γd n.γbn L ∗
         (∃ (d : DataAbs) (ph : DataPh), dataBodyAt N.c P.cl n.g d ph) ∗ dataH N.c P.cl n.g ∗
         P.srvK L N n.γs ∗ token (GF := GF) n.γs := by
@@ -91,7 +91,7 @@ theorem compCrash_open (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Se
   iunfold walStore at Hws
   imod inv_acc CoPset.subseteq_top $$ Hws with ⟨Hi, Hclose⟩
   imod Hi with Hi
-  ihave HW : iprop((∃ w : WalAbs, walRepR n.a n.γk n.γhw w ∗ compWalLife N.γwf n.γbn n.γpn n.g.γwt w) ∗ token (GF := GF) γtw) $$ [Hi Htw]
+  ihave HW : iprop((∃ w : WalAbs, walRepR n.a n.γk n.γhw n.γnm w ∗ compWalLife N.γwf n.γbn n.γpn n.g.γwt w) ∗ token (GF := GF) γtw) $$ [Hi Htw]
   · icases Hi with (⟨%w, -, Hrep⟩ | ⟨-, Htw'⟩)
     · iframe Htw; iexists w; iexact Hrep
     · iexfalso; iapply token_exclusive $$ Htw Htw'
@@ -211,10 +211,10 @@ directory's call permission's half) crash the store's representation to `walRepC
 `walRep_crash` does the rest: the closed representation at a `walAbsCrash` successor, or, for the born open arm whose
 history is lent to raft (decision (c)), the lent arm handed back with the crash view (`WalBornCrash.lean`'s
 `walRepR_born_crash`'s input, the callback `rnDurK_crash.law` takes; `walRepR_born_rnDurK` composes them). -/
-theorem compCrash_walOpen (a : WalA GF) (γk γhw : GName) (h : WalH GF) (ha : h.toWalA = a) (W' : WalFs.WalGS GF)
+theorem compCrash_walOpen (a : WalA GF) (γk γhw γnm : GName) (h : WalH GF) (ha : h.toWalA = a) (W' : WalFs.WalGS GF)
     (w : WalAbs) :
     letI := h.ext; letI := h.semOk; letI := h.has
-    Perennial.EtcdGrove.Robust.walHdlS γhw h ∗ walRepR a γk γhw w ∗ WalFs.walCrashWal h.W W' ∗
+    Perennial.EtcdGrove.Robust.walHdlS γhw h ∗ walRepR a γk γhw γnm w ∗ WalFs.walCrashWal h.W W' ∗
       WalFs.walUnlockedTok (W := W') ∗ Fs.osCallPerm (Fs.callKey h.R h.dir) (1 : Qp).half ⊢
       (∃ w', ⌜walAbsCrash w w'⌝ ∗ walRepC { h.toWalA with W := W' } w') ∨
       (∃ (md : WalMeta) (m : Nat), ⌜∃ H, w = .made md H m⌝ ∗
@@ -231,7 +231,7 @@ theorem compCrash_walOpen (a : WalA GF) (γk γhw : GName) (h : WalH GF) (ha : h
     · iexact Hs
   rotate_left
   · iexfalso
-    iapply Perennial.EtcdGrove.Robust.walFreshK_shot a γk γhw w h
+    iapply Perennial.EtcdGrove.Robust.walFreshK_shot a γk γhw γnm w h
     isplitr
     · iexact Hs
     · iexact Hf
@@ -625,12 +625,13 @@ theorem dataBodyAt_spine (L : GooseLocalGS GF) (c : Perennial.EtcdGrove.Robust.D
 /-- **The components' file-system crash and the data body's** (plan lemmas 2 and 4 composed; the non-vacuity witness
 of `dataBodyCrashAt`, built from what `compCrash_open` gives a member past its first open): the body's spine
 (`dataBodyAt_spine`), the tree's crash (`compCrash_tree`) and `dataBody_crash` at three credits. Out: the WAL's crash
-view for `compCrash_walOpen`, and the data directory at rest at a `dataAbsCrash` successor, carried. -/
+view for `compCrash_walOpen`, and the data directory at rest at a `dataAbsCrashP` successor (D10: at an open arm, the payload's backend; consumed by nobody), carried. -/
 theorem compCrash_data (L L' : GooseLocalGS GF) (h : WalH GF) (hext : h.ext = Sf)
     (Q : Fs.OsState → Fs.OsState → Prop) (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st')
     (hA1 : ∀ st st', Q st st' → bbolt.BoltCrashDb st st') (V' : Fs.Hist)
     (c : Perennial.EtcdGrove.Robust.DataN) (cl : Perennial.EtcdGrove.Robust.DataCl GF)
     (g : Perennial.EtcdGrove.Robust.DataG) (d : DataAbs) (ph : DataPh) (hph : ph ≠ .first ∧ ph ≠ .opened)
+    (hgap : Perennial.EtcdGrove.Robust.gapL_revLost (GF := GF) c g)
     (hcR : c.R = h.R) (hne : c.dd ≠ h.r) (hr : (h.r, h.jr) ∈ h.R) (hia : WalFs.InArea h.r h.dir go!"wal")
     (hsd : config.snapDirOf c.dd = joinPath c.dd [go!"member", go!"snap"])
     (hfit : ∀ i, Fs.PathFits (snap.snapDBPath (config.snapDirOf c.dd) i))
@@ -647,7 +648,7 @@ theorem compCrash_data (L L' : GooseLocalGS GF) (h : WalH GF) (hext : h.ext = Sf
           iprop(⌜W'.roots = h.R⌝ ∗ WalFs.walCrashWal h.W W' ∗ WalFs.walUnlockedTok (W := W') ∗
             Fs.osCallPerm (L := atCtx L') (Fs.callKey h.R h.dir) 1 ∗ WalFs.walCrashTok (W := W') ∗
             WalFs.walAreaOk (L := atCtx L') (W := W') walCodec walSrvMr h.R h.jr h.r)) ∗
-        ⌜Perennial.EtcdGrove.Robust.dataAbsCrash d d'⌝ ∗ Perennial.EtcdGrove.Robust.dataUnbornOut (hG := ⟨G, atCtx L⟩) c g ph ∗
+        ⌜Perennial.EtcdGrove.Robust.dataAbsCrashP ph d d'⌝ ∗ Perennial.EtcdGrove.Robust.dataUnbornOut (hG := ⟨G, atCtx L⟩) c g ph ∗
         Perennial.EtcdGrove.Robust.dataIdle L' c cl born d' ∗
         Perennial.EtcdGrove.Robust.dataCarry L' c cl born d' ∗
         Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) D2 true V' := by
@@ -662,8 +663,8 @@ theorem compCrash_data (L L' : GooseLocalGS GF) (h : WalH GF) (hext : h.ext = Sf
       snapCrash.snapDirKept (hG := ⟨G, atCtx L⟩) c.R V' (config.snapDirOf c.dd)) $$ [Hkept]
   · simp only [hpm, Bool.false_eq_true, ↓reduceIte]; iexact Hkept
   imod Perennial.EtcdGrove.Robust.dataBody_crash ph Q L L' (D' ++ []) true V' Js c cl g d hA1 hfs hV2 hwf hcov hlk
-      hsd hfit hD $$ Hrest Hcr Hsh' Hc1 Hc2 Hc3 HJs Hkept Hsn HH Hb Hun
-    with ⟨%d', %born, %D2, %hdc, Hout, Hidle, Hcarry, Hrest⟩
+      hsd hfit hD hgap $$ Hrest Hcr Hsh' Hc1 Hc2 Hc3 HJs Hkept Hsn HH Hb Hun
+    with ⟨%d', %born, %D2, %hdc, Hout, Hidle, Hcarry, #Htie, Hrest⟩
   imodintro
   iexists W', d', born, D2 ++ (D' ++ [])
   isplitl [Hw]; · iexact Hw
@@ -704,6 +705,7 @@ theorem compCrash_dataF (L L' : GooseLocalGS GF) (h : WalH GF) (hext : h.ext = S
     (hA1 : ∀ st st', Q st st' → bbolt.BoltCrashDb st st') (V' : Fs.Hist)
     (c : Perennial.EtcdGrove.Robust.DataN) (cl : Perennial.EtcdGrove.Robust.DataCl GF)
     (g : Perennial.EtcdGrove.Robust.DataG) (d : DataAbs) (ph : DataPh) (hph : ph.preMove = true)
+    (hgap : Perennial.EtcdGrove.Robust.gapL_revLost (GF := GF) c g)
     (hcR : c.R = h.R) (hne : c.dd ≠ h.r) (hr : (h.r, h.jr) ∈ h.R) (hia : WalFs.InArea h.r h.dir go!"wal")
     (hsd : config.snapDirOf c.dd = joinPath c.dd [go!"member", go!"snap"])
     (hfit : ∀ i, Fs.PathFits (snap.snapDBPath (config.snapDirOf c.dd) i))
@@ -720,7 +722,7 @@ theorem compCrash_dataF (L L' : GooseLocalGS GF) (h : WalH GF) (hext : h.ext = S
           iprop(⌜W'.roots = h.R⌝ ∗ WalFs.walCrashWal h.W W' ∗ WalFs.walUnlockedTok (W := W') ∗
             Fs.osCallPerm (L := atCtx L') (Fs.callKey h.R h.dir) 1 ∗ WalFs.walCrashTok (W := W') ∗
             WalFs.walAreaOk (L := atCtx L') (W := W') walCodec walSrvMr h.R h.jr h.r)) ∗
-        ⌜Perennial.EtcdGrove.Robust.dataAbsCrash d d'⌝ ∗ Perennial.EtcdGrove.Robust.dataUnbornOut (hG := ⟨G, atCtx L⟩) c g ph ∗
+        ⌜Perennial.EtcdGrove.Robust.dataAbsCrashP ph d d'⌝ ∗ Perennial.EtcdGrove.Robust.dataUnbornOut (hG := ⟨G, atCtx L⟩) c g ph ∗
         Perennial.EtcdGrove.Robust.dataIdle L' c cl born d' ∗
         Perennial.EtcdGrove.Robust.dataCarryAt L' c cl g ph born d' ∗
         Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) D2 true V' := by
@@ -735,8 +737,8 @@ theorem compCrash_dataF (L L' : GooseLocalGS GF) (h : WalH GF) (hext : h.ext = S
       snapCrash.snapDirKept (hG := ⟨G, atCtx L⟩) c.R V' (config.snapDirOf c.dd)) $$ []
   · simp only [hph, ↓reduceIte]; ipureintro; trivial
   imod Perennial.EtcdGrove.Robust.dataBody_crash ph Q L L' (D' ++ []) true V' Js c cl g d hA1 hfs hV2 hwf hcov hlk
-      hsd hfit hD $$ Hrest Hcr Hsh' Hc1 Hc2 Hc3 HJs Hkept Hsn HH Hb Hun
-    with ⟨%d', %born, %D2, %hdc, Hout, Hidle, Hcarry, Hrest⟩
+      hsd hfit hD hgap $$ Hrest Hcr Hsh' Hc1 Hc2 Hc3 HJs Hkept Hsn HH Hb Hun
+    with ⟨%d', %born, %D2, %hdc, Hout, Hidle, Hcarry, #Htie, Hrest⟩
   imodintro
   iexists W', d', born, D2 ++ (D' ++ [])
   isplitl [Hw]; · iexact Hw

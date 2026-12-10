@@ -129,7 +129,7 @@ theorem dataIdle_crash_born (Q : OsState → OsState → Prop) (L L' : GooseLoca
   -- the snapshot directory, raw, across the crash (no credit)
   imod snapCrash.snapDirRaw_crash (nec := nec) Q (atCtxD L) (atCtxD L') (i0 :: D) tt V' hV2 c.R J
       (config.snapDirOf c.dd) c.γd (dataImg (hG := ⟨G, atCtxD L⟩) c cl) (dataImg (hG := ⟨G, atCtxD L'⟩) c cl)
-      cl.RmC cl.RmC hlkJ hDs hDt $$ Hraw Hsi [] [] Hk Hr Hown Hslots
+      (fun i : w64 => monoNatLbOwn c.γrm (uint.nat i + 1)) (fun i : w64 => monoNatLbOwn c.γrm (uint.nat i + 1)) hlkJ hDs hDt $$ Hraw Hsi [] [] Hk Hr Hown Hslots
       with ⟨%D4, Hraw', Hr⟩
   · iintro !> %j H; iexact H
   · iintro !> %j %Dt H; unfold dataImg; iexact H

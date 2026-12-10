@@ -601,6 +601,13 @@ theorem bootRestartG.okRK [inj : go.BasicIntoValInj]
   iNamed Hcl
   ihave ⟨Hmem, #Hmembers, %Hclnn⟩ := hRows bc.cl' cid _ ps dir hsort hdir $$ [Hmem]
   · iframe Hmem; iframe #
+  -- (lease 7(b)) the members' peer URLs the directory's
+  ihave #Hrcd : srvClusterDir (GF := GF) bc.cl' dir $$ []
+  · iunfold srvClusterDir
+    iexists _
+    iframe Hrcu
+    ipureintro
+    exact memUrls_dir_of_sorted _ ps dir hsort hdir
   iunfold bootRaftBuiltR at Hr
   iNamed Hr
   iunfold bootBackendRowsRAtX at Hbe
@@ -615,7 +622,7 @@ theorem bootRestartG.okRK [inj : go.BasicIntoValInj]
   iunfold bootPathRow at Hpath
   iframe Hb Hsto Hbk Hbw Hbc Hbv Hss Hc Hlok Hreg Hrauth Hmlock Hpeers Hcl Hrc Hcid Hclg Hvcn
     Hrms Hmembers HclBe Hmem HisCI HbtEnd Hcons Hbh Hthr Happ Hown Hrt HmetaB HmetaSnap HhkAt
-    Hnew Hlate Hpath Hbfile Hdirs
+    Hnew Hlate Hpath Hbfile Hdirs Hrcd
   obtain ⟨hcfg, hhb, hlg, hcid⟩ := Hraft
   isplitr
   · iexact Hprt
@@ -858,8 +865,8 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
   subst Heq
   wp_auto
   -- (4) `bootstrapSnapshot(cfg)`, its restart arm
-  have hSnapT := hC.hSnap cfg false γd img Rm (fun h => nomatch h) Hlen
-  simp only [Bool.false_eq_true, ↓reduceIte] at hSnapT
+  have hSnapT := hC.hSnap cfg (.restart γd img Rm) Hlen trivial
+  try simp only at hSnapT
   wp_apply hSnapT $$ [Hsd Hab1] as %ss ⟨#Hss, #Hsdo⟩
   · iframe Hsd Hab1; try iframe #
   -- (5) `rafthttp.NewRoundTripper(cfg.PeerTLSInfo, cfg.PeerDialTimeout())`
@@ -1483,8 +1490,8 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
   subst Heq
   wp_auto
   -- (4) `bootstrapSnapshot(cfg)`, its restart arm
-  have hSnapT := hC.hSnap cfg false γd img Rm (fun h => nomatch h) Hlen
-  simp only [Bool.false_eq_true, ↓reduceIte] at hSnapT
+  have hSnapT := hC.hSnap cfg (.restart γd img Rm) Hlen trivial
+  try simp only at hSnapT
   wp_apply hSnapT $$ [Hsd Hab1] as %ss ⟨#Hss, #Hsdo⟩
   · iframe Hsd Hab1; try iframe #
   -- (5) `rafthttp.NewRoundTripper(cfg.PeerTLSInfo, cfg.PeerDialTimeout())`

@@ -17,6 +17,7 @@ public import Proof.os.ErrorOk
 public import Proof.os.ErrnoPathErr
 public import Proof.os.SharedExt
 public import Proof.os.MkdirParts
+public import GooseLang.Ext.Fs.TreeSharedNewDir
 
 @[expose] public section
 
@@ -71,10 +72,12 @@ theorem os.Mkdir.wp_proofSnc : os.Mkdir.specSnc (GF := GF) (hG := hG) := by
       iintro Hr
       ihave Hw := (osNames_join j _ q r h hq).1 $$ [Hn Hr]
       · iframe
+      iapply wp_fupd
       iapply wp_osMkdirS R d b j N dq h t s0 hb hbN hn osN_sub_au osShN_sub_au $$ Hos Hsi Hp Hw Hk
       iintro %e Hperm Hp Hres
       icases Hres with (⟨%he, Hw⟩ | ⟨%x, %J, Hlog, Hw, HJ⟩)
-      · icases (osNames_join j _ q r h hq).2 $$ Hw with ⟨Hn, Hr⟩
+      · imodintro
+        icases (osNames_join j _ q r h hq).2 $$ Hw with ⟨Hn, Hr⟩
         by_cases he4 : e = W64 4
         · ileft
           iframe Hr
@@ -103,6 +106,9 @@ theorem os.Mkdir.wp_proofSnc : os.Mkdir.specSnc (GF := GF) (hG := hG) := by
       · icases (osNames_join j _ q r _ hq).2 $$ Hw with ⟨Hn, Hr⟩
         unfold osLogged
         icases Hlog with ⟨%hst, #He, #Hl⟩
+        -- the new directory's crash value (`mkNew`), from the shared invariant (`osShN` is in the mask)
+        imod osNames_newDir_fresh R j b J s0 x osShN_sub_au $$ Hsi He HJ with HJ
+        imodintro
         iright
         iexists some (x, s0, J)
         isplitl [Hr HJ]

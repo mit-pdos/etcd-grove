@@ -263,7 +263,7 @@ private theorem touchAbsent
         restrictN_insert_self _ hc (show (NameSet.only [name]).Mem name by simp [NameSet.Mem])]
   iunfold osNamesLendMk at HLm
   icases HLm with ⟨#HLm1, #HLm2⟩
-  ihave Hau := HLm1 $$ %h HLd
+  ihave Hau := HLm1 $$ %h %hnone HLd
   wp_apply wp_MkdirAll (joinPath (joinPath [] rcs) cs) name (W32 448) R jp qp h q r
       (fun o => iprop(Ld (mkNames jp name h o) ∗ mkHalf LdJ o)) hname hnone hqr (by decide)
       $$ [Hp Hperm Hn Hau] as %err ⟨#Hfe, Hp, Hperm, %o, %hok, ⟨HLd, Hhalf⟩, Hout⟩
@@ -424,7 +424,7 @@ private theorem touchAbsent
       · rw [hkn]; iframe; iframe #; ipureintro; exact hP0
       rw [hkn]
       iintro %err ⟨#Hfe, Hpc, Hperm, %hT, HJ, ⟨HLJ, %hPT⟩, Ht, %hpost⟩
-      icases os.osPathS_unchild R _ name jp J ε a' hname $$ [Hpc Hpa] with ⟨%h'', Hp, Hne, %-⟩
+      icases Fs.osPathS_unchild R _ name jp J ε a' hname $$ [Hpc Hpa] with ⟨%h'', Hp, Hne, %-⟩
       · iframe
       icases osNames_agree jp (.only [name]) _ _ h'' h1 $$ Hne Hnb with %he
       subst he
@@ -826,7 +826,7 @@ theorem fileutil.CreateDirAll.wp_proof (hT : fileutil.TouchDirAll.spec (GF := GF
     iapply BigSepL.bigSepL_nil.2
     iempintro
   iintro %r %e ⟨Hpc, Hperm, HJ, -, Hres⟩
-  icases os.osPathS_unchild R _ name jp J ε a' hname $$ [Hpc Hpa] with ⟨%h'', Hp, Hne, %-⟩
+  icases Fs.osPathS_unchild R _ name jp J ε a' hname $$ [Hpc Hpa] with ⟨%h'', Hp, Hne, %-⟩
   · iframe
   icases osCallPerm_unchild R parent name _ jp 1 $$ Hp Hperm with ⟨Hp, Hperm⟩
   icases osNames_agree jp (.only [name]) _ _ h'' h' $$ Hne Hnb with %he
