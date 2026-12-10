@@ -1876,8 +1876,8 @@ instance dataRenNameV_timeless (g : DataG) (j : w64) (J i0 is : Ino) (xr : Nat) 
     Timeless (dataRenNameV (GF := GF) g j J i0 is xr er) := by
   unfold dataRenNameV; infer_instance
 
-instance dataLiveNameV_timeless (g : DataG) (j : w64) (J i0 is : Ino) (xr : Nat) (er : Fs.LogEntry) :
-    Timeless (dataLiveNameV (GF := GF) g j J i0 is xr er) := by
+instance dataLiveNameV_timeless (g : DataG) (j : w64) (m : DataO) (J i0 is : Ino) (xr : Nat) (er : Fs.LogEntry) :
+    Timeless (dataLiveNameV (GF := GF) g j m J i0 is xr er) := by
   unfold dataLiveNameV; infer_instance
 
 instance dataBkOpen_timeless (g : DataG) (o : DataO) (i0 : Ino) : Timeless (dataBkOpen (GF := GF) g o i0) := by
@@ -2042,7 +2042,7 @@ instance dataBodyAt_timeless (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataA
   haveI := fun J i0 => dataDbName_timeless (GF := GF) J i0
   haveI := fun ph J i0 => dataDbNameV_timeless (GF := GF) g ph J i0
   haveI := fun j J i0 is => dataRenNameV_timeless (GF := GF) g j J i0 is
-  haveI := fun j J i0 is => dataLiveNameV_timeless (GF := GF) g j J i0 is
+  haveI := fun j m J i0 is => dataLiveNameV_timeless (GF := GF) g j m J i0 is
   haveI := fun j => dataLiveLend_timeless (GF := GF) c cl g j
   haveI := fun o Dl Dc => dataKB_timeless (GF := GF) o cl Dl Dc
   haveI := fun made => dataSnapsB_timeless (GF := GF) c g made d
