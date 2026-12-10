@@ -60,7 +60,10 @@ allocate the `info` with the handler's constant `fullMethod` and take `utf8Valid
 Their callers pass `(by decide)` on the literal: etcd's 17 handlers (`_KV_{Range,Put,DeleteRange,Txn,Compact}`,
 `_Lease_{LeaseGrant,LeaseRevoke,LeaseTimeToLive,LeaseLeases}`, `_Auth_{AuthEnable,Authenticate,UserAdd,
 UserGrantRole,RoleAdd,RoleGrantPermission}`), grpcdriver's 3 (`/grpcdriver.Driver/{Echo,Meta,Fail}`) and QuePaxa's 3
-(`/Consensus/{ESP,FetchBatches,InformDecision}`). No caller has a non-constant `FullMethod`. Nothing else
+(`/Consensus/{ESP,FetchBatches,InformDecision}`). Since the merge of `lean` `0b4b1757a0` (kvnr item 3), the
+no-refusal copies too: `srvChainWP_of_nr` takes `srvInfoUtf8 info`, `wp_unaryHandlerNRMd` (`etcdserverpb/UnaryHandlerNR.lean`)
+takes `utf8Valid fullMethod`, and its two callers pass `(by decide)` (`client/v3/KvNRRangeLinked.lean` at
+`/etcdserverpb.KV/Range`, `KvNRTxnLinked.lean` at `/etcdserverpb.KV/Txn`). No caller has a non-constant `FullMethod`. Nothing else
 eliminates `srvInterceptorOk`/`srvInterceptorNR` (the proofs that build `srvInterceptorsOk [il, im, iu]` only pass
 the facts along).
 

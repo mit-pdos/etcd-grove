@@ -30794,7 +30794,9 @@ pass at fork `ffcd2bf`).
   proved interceptors (`newLogUnaryInterceptor`, `newUnaryInterceptor`) ignore the premise. The callers discharge it
   where the `info` is allocated: `srvChainWP_of_ok` takes `srvInfoUtf8 info`, and the generic generated-handler lemmas
   (`etcdserverpb/UnaryHandlerLemmas.lean`'s four `wp_unaryHandler*`, QuePaxa's copy in `Replica/UnaryHandler.lean`)
-  take `utf8Valid fullMethod`, which each generated handler's proof gives by `decide` on its constant name. No new
+  take `utf8Valid fullMethod`, which each generated handler's proof gives by `decide` on its constant name (after
+  merging `lean` `0b4b1757a0`: also `srvChainWP_of_nr`, `wp_unaryHandlerNRMd` and its two callers, `KvNRRangeLinked`,
+  `KvNRTxnLinked`). No new
   axiom, `sorry` or `native_decide`. Expected trust-base move: this axiom's fingerprint only, claims less.
 - **Decision:** approved, coordinator-E #92 7589434175 ("the axiom-only premise ... `FullMethod` is valid UTF-8 ... The
   generated handlers discharge it by `decide` on their constant names"; polarity claims less, E's to approve).
