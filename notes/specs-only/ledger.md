@@ -30064,3 +30064,32 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   retired outright (spec deleted); the contracts' pure premise gains the rest model's own image (with `clusterVerLogOk`),
   which `NewServerR` proves (`restart_clusterImageOk`); the restart branch transfers it to the image
   (`image_clusterImageOk`). See the axiom-review note's last section.
+## 2026-12-10 — #89 `backendUnderQuota` rung 1 (etcd-grove-d4, branch `i89d4-quota/2026-12-10`; plan #89 7587701790, refresh `/shared/tmp/etcd-grove-d4/i89/QUOTA-REFRESH.md`)
+Route approved by Upamanyu (#89 7420568193, answer 1) and assigned by coordinator-E (#89 7587360743): prove etcd's NOSPACE
+path, so `storage.NewBackendQuota.wp_proof` becomes a theorem and the opaque premise goes with nothing in its place. Steps
+(the premise stays until 9): 1 the quota's functions proved; 3 alarms in the server's KV model; 4 alarm store/boot over
+a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`NoSpaceDead*` deleted); 7
+`quotaAlarmer.check`'s NOSPACE branch; 8 `chainStep`'s quota arm; 9 retirement. Each step's texts go to coordinator-E first.
+### 2026-12-10 #89 Q-G1: `chainStep`'s quota arm excludes "applied, then `ErrNoSpace`"
+- **Spec:** `apply.chainStep`'s `.quota c` arm (`Proof/go_etcd_io/etcd/server/v3/etcdserver/apply/Chain.lean:194-198`):
+  `| .quota c, rq, log, o => chainStep B c rq log o`.
+- **Defect:** true only under `backendUnderQuota`. Go's `quotaApplierV3.{Put,Txn,LeaseGrant}` (`server/etcdserver/apply/quota.go`)
+  apply the write first, then return `ErrNoSpace` if `Available` was false (`nonissues/etcd-apply-quota-nospace-after-write.md`),
+  i.e. `Outcome.applied l true`; the arm excludes it. `quotaApplierV3.Put.spec`'s docstring already describes the
+  `applied log' true` outcome, so the two disagree.
+- **Proposed change (step 8):** `| .quota c, rq, log, o => chainStep B c rq log o ∨ (quotaChecks (dispatchKind rq) = true ∧
+  ∃ l, chainStep B c rq log (.applied l false) ∧ o = .applied l true)`. Claims less of the appliers; its consumers (`closeOk`,
+  `chainClass`, `kvOutLT`, `ReqOn`, `EtcdServer.Txn`, `InvProposer`) handle the extra outcome (same `logAfter`).
+- **Decision:** pending (step 8's texts go to coordinator-E before the edit).
+### 2026-12-10 #89 Q-G2/G3: the capped layer's txn (follow-up of the 2026-12-08 capped-txn entry)
+- The capped layer's model passes a txn with a put (`KVModelDefs.lean:411-427`), Go refuses it (`capped.go:37-41`, `Cost > 0`).
+  Deciding it deterministically needs `Cost(r) > 0 ⇔ r has a put` (`storage/quota.go:149-174`: `int` sums with a signed max,
+  which an absurd request could overflow), i.e. a request-size bound in `BackendQuota.Cost.spec`; otherwise `chainStep`'s
+  capped txn arm stays nondeterministic. Class: undecided (no realistic Go issue). **Decision:** at step 3.
+### 2026-12-10 #89 Q-G4: SpecPlan's `applyEntryNormal` says the NOSPACE answer changes nothing
+- **Spec:** `SpecPlan/Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__applyEntryNormal.lean:23` ("the refusal
+  `.err .noSpace` is a `Step` with no change").
+- **Defect:** the quota applier applies the write before answering `ErrNoSpace` (nonissue above); SpecPlan's own `resMatch`
+  (`SpecPlan/Spec/go_etcd_io/etcd/server/v3/etcdserver/apply/Api.lean:648-651`) says so.
+- **Proposed change:** the docstring reads "the answer `.err .noSpace` follows the applied write (`resMatch`)"; a docstring fix.
+- **Decision:** pending (with step 1's request).
