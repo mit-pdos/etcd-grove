@@ -8,6 +8,8 @@ To be proved in `Proof/go_etcd_io/etcd/server/v3/storage/wal/Create.lean`. Lean-
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateDefs
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateFree
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateOpen
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateSnap
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateU
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.Handle
@@ -112,28 +114,58 @@ cleanup update to `walAbsent dir` committed at the cleanup's rename) is not prov
 never made durable, and a crash keeping `nm` would contradict the committed absence; see the W4
 implementation log. -/
 abbrev wal.Create.spec (P : WalPbIn GF) (Mr : WalMarshal) : Prop :=
-  ∀ (lg : Loc) (R : Roots) (jr : Ino) (r dir nm : GoString) (mp : GoSlice) (md : List w8) (qp : Qp)
-    (U : IProp GF) (Q1 : Nat → IProp GF) (Q2 : Nat → Loc → IProp GF) (Pv : Option WalDur → Prop),
-  InArea r dir nm → NameOk nm → dir.length < 2 ^ 59 → cleanAbsPath r → mp ≠ slice.nil →
-  md.length < 2 ^ 41 → md ≠ [] → WalMarshalCreateOk Mr →
-  FsNoErrOn (fun p => p = dir ∨ p = dir ++ go!".tmp" ∨ p = r) ∧ PathFits (dir ++ go!".tmp") ∧ PathFits dir →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
-      mp ↦*□ md ∗ WalFs.walAreaOk walCodec Mr R jr r ∗ WalFs.dirDurable r ∗ osPathS R r (DFrac.own qp) jr ∗
-      walAreaRes jr ∗ osCallPerm (callKey R r) 1 ∗ WalFs.walUnlockedTok ∗
-      U ∗ □ (U -∗ walCreateU dir md Pv Q1 U) ∗ walCreateEnd dir md Q1 Q2 }}
-    (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Create)) (Val #lg)) (Val #dir))
-      (Val #mp))
-  {{ (w : Loc) (err : GoInterface), RET (PairV #w #err);
-      osPathS R r (DFrac.own qp) jr ∗ walAreaRes jr ∗
-      ((⌜err = interface.nil⌝ ∗ ∃ i, Q2 i w ∗ walOpenWFI P Mr w dir i ∗ WalFs.walNamed dir i ∗
-          WalFs.walLenLb w dir i 0 ∗ WalFs.walSyncedLb dir i 0 ∗ WalFs.walPurgeW w dir ∗
-          osCallPerm (callKey R r) (1 : Qp).half ∗ WalFs.walCleanI dir i) ∨
-        -- before the rename: the rename update back as given (`U`), and the end update
-        (⌜err ≠ interface.nil⌝ ∗ osCallPerm (callKey R r) 1 ∗ WalFs.walUnlockedTok ∗
-          U ∗ walCreateEnd dir md Q1 Q2) ∨
-        -- after the rename, `Close` failed or not reached: the end update back, unused
-        (⌜err ≠ interface.nil⌝ ∗ ∃ i, Q1 i ∗ walCreateEnd dir md Q1 Q2 ∗
-          osCallPerm (callKey R r) (1 : Qp).half ∗ WalFs.walCleanI dir i)) }}
+  ∀ (free : Bool), match free with
+  -- the name in any state (`walAreaRes`)
+  | false =>
+    ∀ (lg : Loc) (R : Roots) (jr : Ino) (r dir nm : GoString) (mp : GoSlice) (md : List w8) (qp : Qp)
+      (U : IProp GF) (Q1 : Nat → IProp GF) (Q2 : Nat → Loc → IProp GF) (Pv : Option WalDur → Prop),
+    InArea r dir nm → NameOk nm → dir.length < 2 ^ 59 → cleanAbsPath r → mp ≠ slice.nil →
+    md.length < 2 ^ 41 → md ≠ [] → WalMarshalCreateOk Mr →
+    FsNoErrOn (fun p => p = dir ∨ p = dir ++ go!".tmp" ∨ p = r) ∧ PathFits (dir ++ go!".tmp") ∧ PathFits dir →
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
+        mp ↦*□ md ∗ WalFs.walAreaOk walCodec Mr R jr r ∗ WalFs.dirDurable r ∗ osPathS R r (DFrac.own qp) jr ∗
+        walAreaRes jr ∗ osCallPerm (callKey R r) 1 ∗ WalFs.walUnlockedTok ∗
+        U ∗ □ (U -∗ walCreateU dir md Pv Q1 U) ∗ walCreateEnd dir md Q1 Q2 }}
+      (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Create)) (Val #lg)) (Val #dir))
+        (Val #mp))
+    {{ (w : Loc) (err : GoInterface), RET (PairV #w #err);
+        osPathS R r (DFrac.own qp) jr ∗ walAreaRes jr ∗
+        ((⌜err = interface.nil⌝ ∗ ∃ i, Q2 i w ∗ walOpenWFI P Mr w dir i ∗ WalFs.walNamed dir i ∗
+            WalFs.walLenLb w dir i 0 ∗ WalFs.walSyncedLb dir i 0 ∗ WalFs.walPurgeW w dir ∗
+            osCallPerm (callKey R r) (1 : Qp).half ∗ WalFs.walCleanI dir i) ∨
+          -- before the rename: the rename update back as given (`U`), and the end update
+          (⌜err ≠ interface.nil⌝ ∗ osCallPerm (callKey R r) 1 ∗ WalFs.walUnlockedTok ∗
+            U ∗ walCreateEnd dir md Q1 Q2) ∨
+          -- after the rename, `Close` failed or not reached: the end update back, unused
+          (⌜err ≠ interface.nil⌝ ∗ ∃ i, Q1 i ∗ walCreateEnd dir md Q1 Q2 ∗
+            osCallPerm (callKey R r) (1 : Qp).half ∗ WalFs.walCleanI dir i)) }}
+  -- (#85 A6.1) the name free (`walAreaResFree`: what `Exist(dir)`'s `false` leaves); every error witnessed
+  | true =>
+    ∀ (lg : Loc) (R : Roots) (jr : Ino) (r dir nm : GoString) (mp : GoSlice) (md : List w8) (qp : Qp)
+      (U : IProp GF) (Q1 : Nat → IProp GF) (Q2 : Nat → Loc → IProp GF) (Pv : Option WalDur → Prop),
+    InArea r dir nm → NameOk nm → dir.length < 2 ^ 59 → cleanAbsPath r → mp ≠ slice.nil →
+    md.length < 2 ^ 41 → md ≠ [] → WalMarshalCreateOk Mr →
+    FsNoErrOn (fun p => p = dir ∨ p = dir ++ go!".tmp" ∨ p = r) ∧ PathFits (dir ++ go!".tmp") ∧ PathFits dir →
+    PathFits (child (dir ++ go!".tmp") (walFileName 0 0)) → PathFits (child (dir ++ go!".tmp") go!".touch") →
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
+        mp ↦*□ md ∗ WalFs.walAreaOk walCodec Mr R jr r ∗ WalFs.dirDurable r ∗ osPathS R r (DFrac.own qp) jr ∗
+        WalFs.walAreaResFree jr nm ∗ osCallPerm (callKey R r) 1 ∗ WalFs.walUnlockedTok ∗
+        U ∗ □ (U -∗ walCreateU dir md Pv Q1 U) ∗ walCreateEnd dir md Q1 Q2 }}
+      (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Create)) (Val #lg)) (Val #dir))
+        (Val #mp))
+    {{ (w : Loc) (err : GoInterface), RET (PairV #w #err);
+        osPathS R r (DFrac.own qp) jr ∗ walAreaRes jr ∗
+        ((⌜err = interface.nil⌝ ∗ ∃ i, Q2 i w ∗ walOpenWFI P Mr w dir i ∗ WalFs.walNamed dir i ∗
+            WalFs.walLenLb w dir i 0 ∗ WalFs.walSyncedLb dir i 0 ∗ WalFs.walPurgeW w dir ∗
+            osCallPerm (callKey R r) (1 : Qp).half ∗ WalFs.walCleanI dir i) ∨
+          -- before the rename: the rename update back as given (`U`), and the end update; the file system
+          -- failed, or one of the two open laws (`CreateOpen.lean`) is false
+          (⌜err ≠ interface.nil ∧ (¬ FsNoErr ∨ ¬ wal.Create.rmTmpLaw (GF := GF) (hG := hG) ∨
+              ¬ wal.Create.cdaLaw (GF := GF) (hG := hG))⌝ ∗ osCallPerm (callKey R r) 1 ∗ WalFs.walUnlockedTok ∗
+            U ∗ walCreateEnd dir md Q1 Q2) ∨
+          -- after the rename, `Close` failed or not reached: the end update back, unused; the file system failed
+          (⌜err ≠ interface.nil ∧ ¬ FsNoErr⌝ ∗ ∃ i, Q1 i ∗ walCreateEnd dir md Q1 Q2 ∗
+            osCallPerm (callKey R r) (1 : Qp).half ∗ WalFs.walCleanI dir i)) }}
 
 end spec
 

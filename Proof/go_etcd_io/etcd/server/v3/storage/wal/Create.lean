@@ -575,8 +575,11 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
   try wp_auto
   wp_apply wp_with_defer as %defer Hdefer
   try wp_auto
-  wp_apply wp_Exist R jr r dir nm qp hin hnmO $$ [Hp Hres Hperm Hu] as %bx ⟨Hp, Hres, Hperm, Hu⟩
+  wp_apply wp_Exist false R jr r dir nm qp hin hnmO (fun h => nomatch h) $$ [Hp Hres Hperm Hu]
+    as %bx ⟨Hp, Hres, Hperm, Hu⟩
   · iframe; iframe #
+    simp only [Bool.false_eq_true, ite_false]
+    iexact Hres
   ihave #Hdeps := isPkgInit_unfold_deps pkg_id.go_etcd_io.etcd.server.v3.storage.wal $$ Hpkg
   isimp only [isPkgInitDeps] at Hdeps
   icases Hdeps with ⟨#Hbin, #Herrs, #Hfmt, -, -, #Hsync, #Hproto, #Hfu, -, -, -, -, #Hos, #Htime, -, #Hfp, #Hzp, -, -, -, -, -, -, -⟩
@@ -611,7 +614,7 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
   icases Hok' with ⟨#Hinv, #Hosi, #Hsi, %hrb, -, #Hab⟩
   -- `Exist`'s `false`: `nm` free in the area (in the claim, absent, not registered)
   icases Hres with (⟨%hb, -⟩ | ⟨-, Hres⟩)
-  · cases hb
+  · first | cases hb | cases hb.1
   iunfold WalFs.walAreaResFree at Hres
   icases Hres with ⟨%N, %h, %cl, %Wn, HN, Hsf, %a1, %a2, Hcl, %a3, %a4, %hfree⟩
   have hok : AreaOk N h cl Wn := ⟨a1, a2, a3, a4⟩
