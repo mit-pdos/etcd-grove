@@ -30741,3 +30741,25 @@ pass at fork `ffcd2bf`).
   `LeaseTimeToLive` forwards in every auth setting and lease mode). A defs draft no axiom asserts: no trust impact.
   `Serve_dist.specCanon_inst` takes `leasePeersOk` (`Serve_dist.spec`, the axiom's text, lacks it; `spec_of_split` takes
   it too); the target of (b)'s axiom swap is `specCanon` with this premise (`robust/SCAFFOLD.md`).
+
+## 2026-12-10 — C1 entered (the 2026-12-05 entry "`New_user_dist`'s post drops the client's token binding"), and `New_user_dist`'s unread Authenticate-outcome conjunct dropped (S2) (branch `robust-authd/2026-12-10`; coordinator-E #92 7591008498)
+
+- **Specs.**
+  * S1 (C1, decided 2026-12-05, E #84 7439488860, 7439829191, correction 7440330124; review `notes/axiom-review/p2-AO-C1.md`
+    SURVIVES): the text of `notes/p2-AO-C1.md` §2 (corrected `userTokAt`) and §3, word for word: `userTokAt` in
+    `AuthViewDist.lean`; `userClientAt`, `authClientAt`, `leaseUserAt` gain it; `watchUserAt` (new) in `WatchOn_dist.spec`'s
+    pre; `newClient.spec`'s post regains `clientTokAt cl addrs (fun _ => False)`; `userCli` gains `Γ` and `userTokAt`
+    (`newUserClient.spec`'s post names it). E (7591008498) confirmed it still stands.
+  * S2: `New_user_dist.spec`'s post drops `∃ (mid rev : w64), servedBy eps Γ mid ∗ (auth.passwordChecked (.on (Γ.au mid))
+    cfg.Username' rev GoInterface.nil ∨ auth.enabledVerdict (.on (Γ.au mid)) false)`, and gains `userTokAt cl eps Γ cfg`
+    (S1). SpecPlan: none.
+- **Defect (S2).** `clientv3.New.spec`'s post (`Spec/go_etcd_io/etcd/client/v3/New.lean`) is `isNewClient ∗ clientTokAt cl eps P
+  ∗ cfg`: nothing of how `getToken`'s `Authenticate` came out, so `New_user_dist`'s post is not derivable over it. No consumer
+  reads the conjunct (`newUserClient.spec`, its only user via `PrincipalsLinked`, drops it).
+- **Evidence.** Classification: a spec gap, not an etcd bug. Go handles both outcomes correctly: `client/v3/client.go`
+  `getToken` (:285-307), called from `newClient` (:469): success installs `resp.Token`; `ErrAuthNotEnabled` installs no
+  token and returns nil; any other error fails `New`.
+- **Change.** S1 as above; S2 the drop (claims less). Alternative rejected by E: strengthen `clientv3.New.spec` with the
+  outcome (a proved spec claiming more, for no consumer).
+- **Decision.** Approved, coordinator-E #92 7591008498 (S1 confirmed, S2 approved). S1 lands with stage A (the G1/G2
+  retirements); the G3/G4 readers keep the stronger premise until their stage.

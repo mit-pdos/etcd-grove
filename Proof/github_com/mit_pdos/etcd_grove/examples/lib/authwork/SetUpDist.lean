@@ -69,11 +69,11 @@ theorem SetUp.wp_proof_dist
   intro EA FA RA π cl api ap eps V Γ cfg γR L₀ hauth hlog hP hAs
   wp_start as ⟨Hlt, Huc0, Hac0, #HL0, #Hkv, Hview⟩
   iunfold etcd_dist.authd.userClientAt at Huc0
-  icases Huc0 with ⟨#Hkc, #Hcfg, %Htok⟩
+  icases Huc0 with ⟨#Hkc, #Hcfg, %Htok, -⟩
   ihave #Huc : (□ etcd_dist.authd.userClientAt cl api eps V Γ cfg : IProp GF) $$ []
   · imodintro; iunfold etcd_dist.authd.userClientAt; iframe #; ipureintro; exact Htok
   iunfold etcd_dist.authd.authClientAt at Hac0
-  icases Hac0 with ⟨#Hnc, #Hnp, #Hcfg', %Htok', #Hauf, #Hms⟩
+  icases Hac0 with ⟨#Hnc, #Hnp, #Hcfg', %Htok', #Hauf, #Hms, -⟩
   ihave #Hac : (□ etcd_dist.authd.authClientAt cl ap eps V Γ cfg : IProp GF) $$ []
   · imodintro; iunfold etcd_dist.authd.authClientAt; iframe #; ipureintro; exact Htok'
   ihave Hkc' := Hkc

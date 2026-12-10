@@ -58,7 +58,7 @@ theorem absent.wp_proof
   · iframe #
   ihave #Hu' := Hu
   iunfold userCli at Hu'
-  icases Hu' with ⟨-, -, -, %Htok⟩
+  icases Hu' with ⟨-, -, -, %Htok, -⟩
   ihave #Huc' := Huc
   iunfold userClientAt at Huc'
   icases Huc' with ⟨#Hkc, -⟩

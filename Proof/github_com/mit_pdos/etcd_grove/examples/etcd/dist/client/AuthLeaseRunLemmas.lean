@@ -194,17 +194,25 @@ theorem membersAt_of_mem [π : NetProtoGS] (addrs : List GoString) (Γ : DistVie
   iapply membersAt_one (Gg := hG.goose_globalGS) a Γ mid
   iexact Ha
 
-/-- **The anonymous client** (`newClient`'s result at one endpoint) is a user client with no principal. -/
-theorem anonCli_of_new (cl : Loc) (a : GoString) (V : WEnv GF) :
-    isNewClient cl [a] V ∗ clientNoProxy cl ∗ (∃ cfg : go_etcd_io.etcd.client.v3.Config,
+/-- **The anonymous client** (`newClient`'s result at one endpoint) is a user client with no principal: it sends
+no credentials' token (`clientTokAt … False`, C1), so every token it sends is bound, vacuously. -/
+theorem anonCli_of_new (cl : Loc) (a : GoString) (V : WEnv GF) (Γ : DistView) :
+    isNewClient cl [a] V ∗ clientTokAt cl [a] (fun _ => iprop(False)) ∗ clientNoProxy cl ∗
+      (∃ cfg : go_etcd_io.etcd.client.v3.Config,
         clientF cl go!"cfg" ↦□ cfg ∗ ⌜cfg.Token' = [] ∧ cfg.Username' = go!"" ∧ cfg.Password' = go!""⌝) ⊢
-      ∃ cfg : go_etcd_io.etcd.client.v3.Config, userCli cl a V cfg ∗ ⌜principalOf cfg = none⌝ := by
-  iintro ⟨#Hnc, #Hnp, %cfg, #Hcfg, %Hc⟩
+      ∃ cfg : go_etcd_io.etcd.client.v3.Config, userCli cl a V Γ cfg ∗ ⌜principalOf cfg = none⌝ := by
+  iintro ⟨#Hnc, #Htk, #Hnp, %cfg, #Hcfg, %Hc⟩
   iexists cfg
   iunfold userCli
-  iframe #
+  iframe Hnc Hnp Hcfg
+  isplitl []
+  · ipureintro; exact Hc.1
+  isplitl []
+  · unfold userTokAt
+    iapply (clientTokAt_mono cl [a] (fun _ => iprop(False)) _ (fun t => false_elim))
+    iexact Htk
   ipureintro
-  exact ⟨Hc.1, by simp [principalOf, Hc.2.1]⟩
+  simp [principalOf, Hc.2.1]
 
 instance authClientAt_persistent [π : NetProtoGS] (cl ap : Loc) (eps : List GoString) (V : WEnv GF)
     (Γ : DistView) (cfg : go_etcd_io.etcd.client.v3.Config) :
@@ -214,11 +222,11 @@ instance authClientAt_persistent [π : NetProtoGS] (cl ap : Loc) (eps : List GoS
 /-- A user client of an endpoint serving the view is an auth client of it (its `Auth` field). -/
 theorem authClientAt_of_userCli [π : NetProtoGS] (cl : Loc) (a : GoString) (V : WEnv GF)
     (cfg : go_etcd_io.etcd.client.v3.Config) (Γ : DistView) :
-    userCli cl a V cfg ∗ membersAt (Gg := hG.goose_globalGS) [a] Γ ⊢
+    userCli cl a V Γ cfg ∗ membersAt (Gg := hG.goose_globalGS) [a] Γ ⊢
       ∃ ap : Loc, authClientAt cl ap [a] V Γ cfg := by
   iintro ⟨#Hu, #Hms⟩
   iunfold userCli at Hu
-  icases Hu with ⟨#Hnc, #Hnp, #Hcfg, %Htok⟩
+  icases Hu with ⟨#Hnc, #Hnp, #Hcfg, %Htok, #Hut⟩
   ihave #Hnc' := Hnc
   iunfold isNewClient at Hnc'
   icases Hnc' with ⟨-, -, -, -, -, ⟨%ap, #Haf, -⟩, -⟩

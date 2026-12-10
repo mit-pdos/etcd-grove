@@ -92,7 +92,7 @@ theorem newUserClient.wp_proof
       · exact plainEndpoints_singleton _ Hpe
       · simp [Hlg]
     ipureintro; exact Hsz
-  icases Hcl with (⟨%Hcerr, #Hnc, #Hcfg, -⟩ | %Hcfail)
+  icases Hcl with (⟨%Hcerr, #Hnc, #Hcfg, #Hut⟩ | %Hcfail)
   · subst Hcerr
     ihave #HNP : clientNoProxy (GF := GF) cl $$ []
     · iunfold clientNoProxy
