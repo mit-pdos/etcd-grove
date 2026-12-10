@@ -8,6 +8,35 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-09: hNS H7 snap-lend hTM: `osNamesLendMk`'s mkdir step takes `⌜h.cur !! b = none⌝` (vocabulary of `fileutil.TouchDirAll.spec` and `bootstrapSnapshot.spec`'s `.lent`)
+
+- **Definition.** `Proof/os/NamesLend.lean` (defs tier). BEFORE: `osNamesLendMk j N r b Ld LdJ := (□ ∀ h, Ld h -∗
+  osAUnc (osNames j N r h) (mkOutN … ∗ mkNew) (Ld (mkNames …) ∗ mkHalf LdJ)) ∗ □ ∀ J, osNamesLend J …`. AFTER: the
+  first part `□ ∀ h, ⌜h.cur !! b = none⌝ -∗ Ld h -∗ osAUnc …` (the rest unchanged).
+- **Defect it fixes.** A store-side lender (the data store's body at `.first`, hTM) cannot write `Ld`: the mkdir's
+  commit must move code's half of the row state `γdr` from `Ld` to `mkHalf`'s `LdJ` (the probe steps in the new
+  directory update `γdr` too, and code has one half), so after the commit `Ld h'` is pure (`h'.cur b` a directory);
+  a step entered at that `Ld` could neither agree the body's half at `h'` nor absorb a second mkdir of an existing
+  name. The premise excludes it: the step is lent only for an absent `b`.
+- **Effect on the specs.** Lenders owe less: `TouchDirAll.spec` and `bootstrapSnapshot.spec` (`.lent`) accept more
+  callers (stronger). Their proofs pass the fact they already hold: `TouchDirAll`'s `.absent` pre has
+  `h.cur !! name = none` (`hnone`, applied once, TouchDirAll.lean:266, the `Mkdir.specS` premise); `osNamesLendMk_own`
+  ignores it. `bootstrapSnapshot` passes the lend through unchanged.
+- **Reach.** None of `etcdBootCOff_holds`, `clusterStartDCC`, `member_crash_boot_R` (`--list-tcb`: no NamesLend,
+  TouchDirAll, mkHalf); no `interface/`/`etc/api` file names it. SpecPlan: no `osNamesLendMk`.
+- **Decision.** The coordinator approved it (relayed by the H7 lead, 2026-12-09): ledger entry first, bundled into
+  hTM's round, the measured tcb rows identical to gates-2d77's 40 before l2 takes it.
+
+## 2026-12-09: hNS H7 snap-lend: OPEN item hTD, `TouchDirAll(DataDir)` needs a store-side probe lend (recorded at the H7 lead's request)
+
+- **Law.** `BtFData.ok.hTD` (`bootFirstG.touchD.law cfg (compLeftAK a dd ∗ S.Fd …)`), no instance yet.
+- **What it needs.** `TouchDirAll.spec` at `.dir jd`, `N = .except [member]` (`.touch ∈ N`; `cd` split at `member`, or
+  `.except []` at a `.whole` cd): code's half from `dataRowC`, the body's half lent per probe step
+  (`osNamesLend jd N ½ (touchOk jd) Ld`, `Ld` code's γdr ½ at `cd`'s `N`-history), `dataLeftHA` re-proved at the logged
+  touch (`touchOk`: only `.touch`, a file or nothing), `dataMsTie` unchanged (`member` not written). The same lend proof
+  as hTM's probe of a leftover `member`, at `jd`. Post: `F0` again (`S.Fd` over `dataCodeF`, existential in the row).
+- **Decision.** Open; owner H7-data2 after hTM. SCAFFOLD row added.
+
 ## 2026-12-09: hNS H7 snap-lend (hTM, hSS): the data store's member and snap claims split ½ body / ½ code (R1), and a flag `w` for the snapshot directory between its mkdir and the close (R2) (the H7 lead approved the sketch and its delta, 2026-12-09)
 
 - **Definitions.** `Proof/go_etcd_io/etcd/server/v3/etcdserver/robust/DataRep.lean` (defs tier, no spec text):
