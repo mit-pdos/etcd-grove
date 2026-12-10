@@ -682,11 +682,10 @@ theorem I_comp_crash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) 
             Perennial.EtcdGrove.Robust.walUnnTornAt h.toWalA i md) ={⊤}=∗
           compRowOut (hG := ⟨G, atCtx ⟨fl', lctx, nh', gs', th', cr'⟩⟩) P.cl.C { h.toWalA with W := W' } N.c.dd := by
       sorry
-    -- (#92 item 4, gap 2 (b), proving-2's ruling 7576141867; SCAFFOLD's parked `hKBnone`, beside `hUnsNamed`, F12
-    -- point 5) the payload's `.none` witness at a not-pending phase, for `compCrash_unbornF`'s carry normalization: at
-    -- `compPK`, the custody's `wal.Create` one-shot `γc` unshot (false as stated once `Create` has named the WAL, where
-    -- `hUnsNamed` fails too).
-    have hKBnone : ⊢ (iprop(⌜k = .none ∨ ∃ md, k = .unsaved md⌝ -∗ P.cl.KBnone) : IProp etcdDistGF) := by
+    -- (#92 item 4, gap 2, E's ruling on #84 7576504844; SCAFFOLD's parked `hKBnone`, beside `hUnsNamed`) the payload's
+    -- `.none` witness at `k = .none`, for `compCrash_unbornF`'s carry normalization: at `compPK`, the custody's
+    -- `wal.Create` one-shot `γc` unshot.
+    have hKBnone : ⊢ (iprop(⌜k = .none⌝ -∗ P.cl.KBnone) : IProp etcdDistGF) := by
       sorry
     ihave HKn := hKBnone
     imod compCrash_unbornF (memberClD c d boot) (memberCfgD d i) (memberIdD d i) P ⟨fl, lctx, nh, gs, th, cr⟩
