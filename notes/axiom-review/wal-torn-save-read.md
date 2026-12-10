@@ -157,3 +157,17 @@ No `issues/` or `nonissues/` entry: Go behaves as its fork documentation says (`
 `unsaved.go:30-35`). No semantics-examples entry: the WAL has no trusted extension of its own any more.
 `examples/osfs/semantics/` (the file extension) has no torn-`Save` decision, and the AbsDisk extension, which is
 no longer used, has no examples package.
+
+## Decision (coordinator-E, #84 7579668309) and what was done
+
+Accepted: no soundness issue, nothing to Upamanyu or Frans. (a) done: `walRead`'s header cites `94728676f` and
+`ReadAll.wp_proof`, and says a history holds only complete `Save`s. (b) the proof-only form:
+`walSaveAtomic.law` deleted (and the docstrings citing it in `WalRecsH.lean`, `InvWalCrash.lean` pointed to
+`walImgS`/`walHistH_crash`); `walImg` itself not edited, `AbsDisk/Impl.lean`'s header and `walImg`'s docstring
+saying it is in no trust base (`wal/Ghost.lean`'s header). **Not done, with reason:** moving
+`WalNoSaveCrash.lean:138`, `robust/CompRestCrash.lean:182` and `robust/WalStoreCrash.lean:98` to
+`walDiskAt_crash_keepS`. On reading them, all three are at a WAL with the empty history (`d.H = []`), where
+`walImg [] 0 I` already forces `I = []` (no torn case: `H[j]?` is none; `walImg_nil`, `walImg_length_le`), and
+they need what `walDiskAt_crash_keepS` does not give: the clean token (`walDiskAt_crash_clean_keep0`,
+`walDiskAt_crash_clean_named_keep`) and the unnamed WAL's case. The switch would need new clean-token `S`
+variants for no gain, so the review's suggestion was wrong there. (c) is the F12 lead's.
