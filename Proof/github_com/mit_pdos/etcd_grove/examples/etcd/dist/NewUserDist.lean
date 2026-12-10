@@ -73,8 +73,11 @@ theorem New_user_dist.wp_proof (wp_New : clientv3.New.spec (GF := GF) (hG := hG)
   iframe Hlt
   icases Hcl with (⟨%Hcerr, #Hnc, #Htok, #Hcf⟩ | %Hcfail)
   · ileft
-    iframe #
-    ipureintro; exact Hcerr
+    isplitl []
+    · ipureintro; exact Hcerr
+    iframe Hnc Hcf
+    iunfold userTokAt
+    iexact Htok
   · iright
     ipureintro; exact Hcfail
 
