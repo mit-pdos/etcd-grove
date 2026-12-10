@@ -62,6 +62,7 @@ theorem grpcHandlerNRMd_ok {Req Rep : ProtoMsg GF} (h : val) (S : IProp GF)
   iintro %resp %err ⟨HS, Hok, Ho, #Hse, -⟩
   iapply HΨ
   iframe
+  iexact Hse
 
 /-- `grpcHandlerOkMd_slot`'s, for `grpcHandlerNRMd`. -/
 theorem grpcHandlerNRMd_slot {Req Rep : ProtoMsg GF} (h : val) (S S' F : IProp GF)
