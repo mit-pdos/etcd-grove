@@ -30757,3 +30757,17 @@ pass at fork `ffcd2bf`).
   `storage.OpenSnapshotBackend.wp_proof`, discharges it from `storage`'s initialization (`storage` imports `snap`); its
   statement is unchanged. Fpwalk (`robust-scaffold.json`): no other axiom reaches the spec.
 - **Decision:** approved, coordinator-E #92 7591213510.
+
+### 2026-12-10 #92 smallax: `txn.isNil.spec` covers the nil interface; the warnings' stringer conjunct becomes its own axiom
+- **Spec:** `Spec/go_etcd_io/etcd/server/v3/etcdserver/txn/isNil.lean` (`txn.isNil.spec`, proved), and
+  `txn.WarnOfExpensiveRequest.spec`/`txn.WarnOfFailedRequest.spec` (unchanged; until now the statements of two axioms).
+- **Defect:** `isNil.spec` covered only `interface.mkOk (*T) p`, but `isNil(respMsg)` in the two warnings gets the uber-applier's
+  `ar.Resp` (`apply/uber_applier.go:99-101`), the nil interface when the apply failed, which both warnings' specs admit
+  (`resp = GoInterface.nil`). Gap in a proved spec (too weak for a new caller), not an etcd bug: `isNil` returns `msg == nil`.
+- **Evidence:** `txn/util.go:105-107` (`return msg == nil || reflect.ValueOf(msg).IsNil()`).
+- **Change (before → after):** `isNil.spec` becomes the conjunction of its old triple and `{{ isPkgInit txn }} isNil(nil) {{ RET true }}`
+  (proved: the `||` short-circuits); its two callers take `.1`. Strengthening of a proved spec, no axiom reaches it differently.
+  With it, the two warnings are translated and proved (`txn/WarnOf*Request.lean`) over the new boundary axiom
+  `etcdserverpb.InternalRaftStringer.String.wp_proof` (the two axioms' stringer conjunct, word for word, as its own triple; reviewed,
+  `notes/axiom-review/irrstringer-string.md`: survives).
+- **Decision:** the axiom move approved, coordinator-E #92 7591084506 (with a review, done); the `isNil` strengthening is proof-internal.
