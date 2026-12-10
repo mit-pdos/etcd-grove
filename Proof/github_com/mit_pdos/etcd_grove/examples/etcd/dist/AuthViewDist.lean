@@ -275,7 +275,7 @@ configuration under `examples/` sets `AuthToken: "simple"` (`examples/lib/etcdst
 needed (`notes/p2-AO-C1.md` §6). -/
 def userTokAt (cl : Loc) (eps : List GoString) (Γ : DistView)
     (cfg : go_etcd_io.etcd.client.v3.Config) : IProp GF :=
-  clientTokAt cl eps (fun t => ∃ u, ⌜principalOf cfg = some u⌝ ∗ tokLogD Γ.kv.rlog t u)
+  clientTokAt cl eps (fun t => iprop(∃ u, ⌜principalOf cfg = some u⌝ ∗ tokLogD Γ.kv.rlog t u))
 
 instance userTokAt_persistent (cl : Loc) (eps : List GoString) (Γ : DistView)
     (cfg : go_etcd_io.etcd.client.v3.Config) : Persistent (userTokAt (GF := GF) cl eps Γ cfg) := by
