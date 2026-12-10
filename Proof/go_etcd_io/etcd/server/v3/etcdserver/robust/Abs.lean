@@ -19,6 +19,7 @@ module
 public import Proof.go_etcd_io.raft.v3.NodeApiVocabCore
 public import Proof.go_etcd_io.raft.v3.Protocol.RaftState
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBbolt
+public import Proof.go_etcd_io.etcd.server.v3.storage.WalRecsCore
 
 @[expose] public section
 
