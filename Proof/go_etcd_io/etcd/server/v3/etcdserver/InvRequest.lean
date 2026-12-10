@@ -1491,10 +1491,12 @@ instance expiryEvK_persistent (γk : KVNames) (id : w64) :
     Persistent (expiryEvK (GF := GF) γk id) := by
   unfold expiryEvK; infer_instance
 
-/-- **Lease `id`'s deposited revocation**: a client's update of the revocation of `id`, fired at most once, told the
-expiry evidence when it fires (its result the client's own, existential: the server drops it). -/
+/-- **Lease `id`'s deposited revocation**: a client's update of the revocation of `id`, fired at most once (its
+result the client's own, existential: the server drops it). (Ledger 2026-12-10, the landing's revoke contract: told
+nothing when it fires, as on `lean`, where a revocation carries no expiry evidence; it was told `expiryEvK`, which
+S9 restores on `lease-promise-ghost`.) -/
 def depositAU (γk : KVNames) (id : w64) : IProp GF :=
-  iprop(∃ Q : KVState → IProp GF, kvAu1G γk (kvOpStep (.leaseRevoke id)) (fun _ => expiryEvK γk id) Q)
+  iprop(∃ Q : KVState → IProp GF, kvAu1 γk (kvOpStep (.leaseRevoke id)) Q)
 
 /-- **What a proposal of `rq` deposits**: a revocable-mode grant of `g`, the lease's deposited revocation; nothing
 otherwise. -/
@@ -1529,14 +1531,15 @@ def rqExpiryId (rq : apply.IRRModel) : Option w64 :=
   if apply.dispatchKind rq = .leaseRevoke ∧ rq.leaseRevokeClaim ≠ W64 0 then rq.leaseRevoke else none
 
 /-- **What an expiry revocation hands its commit**: a later credit, to strip the `▷` of the lease's deposit the
-deposits' invariant holds, and the expiry evidence the deposit is told when it fires. -/
+deposits' invariant holds. (Ledger 2026-12-10, the landing's revoke contract: no expiry evidence, as on `lean`; S9
+restores `expiryEvK` here on `lease-promise-ghost`.) -/
 def revokeEvOwn (γk : KVNames) (rq : apply.IRRModel) : IProp GF :=
   match rqExpiryId rq with
   | none => iprop(True)
-  | some id => iprop(£ 1 ∗ expiryEvK γk id)
+  | some _ => iprop(£ 1)
 
 theorem revokeEvOwn_some (γk : KVNames) (rq : apply.IRRModel) (id : w64) (h : rqExpiryId rq = some id) :
-    revokeEvOwn (GF := GF) γk rq ⊣⊢ iprop(£ 1 ∗ expiryEvK γk id) := by
+    revokeEvOwn (GF := GF) γk rq ⊣⊢ iprop(£ 1) := by
   unfold revokeEvOwn; rw [h]; exact .rfl
 
 end kvDepHF
@@ -1654,10 +1657,10 @@ theorem kvInv_congr (γs : ServerRaftNames) (γk γk' : KVNames)
     (h : kvCongr γk γk') :
     kvInvOff (GF := GF) γs γk = kvInvOff γs γk' := by
   obtain ⟨h1, h2, h3, h4, h6, h7, h9, h10, h11, h12, hw, h13, hd, hl, hr, hc⟩ := h
-  unfold kvInvOff kvDepInv kvGrantDep kvDepHalf depIds depositAU kvAu1G etcdKV expiryEvK validUntilK realTimeLbK
+  unfold kvInvOff kvDepInv kvGrantDep kvDepHalf depIds depositAU kvAu1 etcdKV
     kvWorkOff kvGrantIds idUnclaimed entryClaim kvModelSt kvLeases kvModel kvFold idRegdAt idWaitIs cmpLogOk
     cmpEntryOk kvModel kvFold kvLogSmall kvWlIs
-  rw [propext h13, h1, h2, h3, h4, h6, h7, h9, h10, h11, h12, hw, hd, hl, hc]
+  rw [propext h13, h1, h2, h3, h4, h6, h7, h9, h10, h11, h12, hw, hd]
 
 end kvGhost
 

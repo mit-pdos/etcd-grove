@@ -155,13 +155,8 @@ theorem etcdBootCOff_holds [GoGlobalContext] [lctx : GoLocalContext] [sem : go.S
   imod hcs $$ Hreg Hm with ⟨%c, %Hc, #Hcf, Hetcd, #Hcs, #Hsl, %Hwp, Hfirst⟩
   obtain ⟨hlog, hlmc, hcmpc, hcret, hinj⟩ := Hc
   imod (etcd_start_stable (GF := etcdDistGF) d Hd ha boot Hbf hrb hV EtcdGrove.rpctypesEtcdError_asTarget c
-      ⟨hlog, by rw [hlmc, hlm], hcmpc, hcret, hinj⟩) $$ Hreg [] [Hcf] [Hetcd] [Hcs] [Hsl] Hn
+      ⟨hlog, by rw [hlmc, hlm], hcmpc, hcret, hinj⟩) $$ Hreg [Hcf] [Hetcd] [Hcs] [Hsl] Hn
     with ⟨%ρ, HO, HN⟩
-  · -- the clock tie's mirror is class T's only, at the revocable lease mode; this class's is `.none`
-    iintro %h
-    exfalso
-    rw [hlm] at h
-    cases h
   · iexact Hcf
   · iexact Hetcd
   · iexact Hcs

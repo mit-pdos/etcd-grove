@@ -593,13 +593,13 @@ theorem kv_prop_au_expiry_off (γ : ServerRaftNames) (γk : KVNames) (d : List w
         iframe Hσ HD
       · have hx : rqExpiryId rq = some lid := by
           unfold rqExpiryId; rw [if_pos ⟨hkk, hform.2.1⟩, hlid]
-        ihave ⟨Hlc, #HGe⟩ := (revokeEvOwn_some γk rq lid hx).1 $$ Hev
+        ihave Hlc := (revokeEvOwn_some γk rq lid hx).1 $$ Hev
         have hin : lid ∈ depIds γk (kvModelSt γk L) := by
           unfold depIds; rw [if_pos hrev]; exact hlive
         imod kvDep_take γk _ lid hin _ hdepE $$ Hdi HD Hlc with ⟨HD, Hdep⟩
         iunfold depositAU at Hdep
         icases Hdep with ⟨%Qd, Hau⟩
-        iunfold kvAu1G at Hau
+        iunfold kvAu1 at Hau
         imod (fupd_mask_subseteq (kvN_diff_main (⊤ \ ↑srvRaftN))) with Hmask2
         ihave Hacc := aupd_aacc $$ Hau
         unfold atomic_acc
@@ -615,7 +615,7 @@ theorem kv_prop_au_expiry_off (γ : ServerRaftNames) (γk : KVNames) (d : List w
         imod Hcommit $$ [Hc] with -
         · iunfold etcdKV
           rw [← hst]
-          iframe Hc HGe
+          iframe Hc
           ipureintro; exact kvRoom_modelOn γk L Hok.2.2.2.2.2.2.2.1
         imod Hmask2 with -
         imodintro

@@ -34574,3 +34574,26 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   ∧ ¬ xWallT e)⌝` → `⌜¬ xS3⌝` (stronger post). `Promote`'s piled refresh with a negative extension (`lessor__Promote`
   line 887, r42) is still the one writer that does not keep `xWallOk`.
 - **Decision:** within the brief (#90 r52 (5): "`Expired`'s escape `¬ xS3` only").
+
+## 2026-12-10 r55: the landing's revoke contract: an expiry revocation carries no expiry evidence, as on `lean` (the revoke half of the Grant ripple reverted for the landing)
+
+- **Spec:** `revokeEvOwn` and `depositAU` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvRequest.lean`), `kvRevokeDep`
+  (`LeaseReqOn.lean`, inside `kvLeaseRight`); the `kvInv`/`kvInvOff` arms that fire a deposit at an expiry revocation's
+  commit (`KVLemmas.lean`, `KVPropOff.lean`). SpecPlan: no counterpart.
+- **Defect:** not a defect of the spec; a landing constraint. Since the Grant ripple (ledger 2026-12-08, "the guarded
+  lease right", `9611da57d1`) an expiry revocation hands its commit `expiryEvK` (real time past every promise of the
+  lease), which only the server promise ghost (S3-S9, 2000-3800 lines) can produce, so `revokeExpiredLease` holds a
+  `sorry` that every dist member's boot reaches (`etcd_safe_nocrash`, `etcd_kv_safe_nocrash`, `k8s_safe_nocrash`, the
+  `*BootNC*_holds`). `lean` has no such evidence: its revocation carries none.
+- **Evidence:** `etc/tcb-report.py --roots` over the WIP (#84 7585128483: 16 roots reach the `sorry`); coordinator-E's
+  ruling #84 7585141191 ((1) + (2b) approved).
+- **Change (before → after):** `revokeEvOwn`'s `some` arm `£ 1 ∗ expiryEvK γk id` → `£ 1`; `depositAU γk id` `∃ Q,
+  kvAu1G γk (revoke id) (fun _ => expiryEvK γk id) Q` → `∃ Q, kvAu1 γk (revoke id) Q`; `kvRevokeDep γk id` the same with
+  `□` (so `kvLeaseRight`'s revoke half is a persistent revocation update told nothing); the commit arms fire the deposit
+  without the evidence. `revokeExpiredLease`'s proof is complete. What is lost: the in-kernel fact "a revoked lease's
+  promises are past", read only by the leased-read laws (the lease-timing workload's cache and client laws), which are
+  off the landing with kind 11 (`examples/etcd/dist/leasetiming`'s Lean and translation; its Go stays, linked by
+  nothing). The grant half of the Grant ripple (`kvLeaseRight`'s grant updates, `kvHalfInv`, `leaseGrantShare`) stays.
+- **Decision:** coordinator-E, #84 7585141191 (landing route (1) + (2b)). S9 restores the evidence (and kind 11, the
+  workload's proofs and `Node`) on `lease-promise-ghost/2026-12-10`. Rows for M6's packet: the three definitions above,
+  before and after.

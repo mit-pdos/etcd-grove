@@ -35,8 +35,6 @@ noncomputable instance Workload_typed_pointsto :
     "Kind" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Workload go!"Kind" l) v.Kind' dq ∗
     "Clients" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Workload go!"Clients" l) v.Clients' dq ∗
     "Ops" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Workload go!"Ops" l) v.Ops' dq ∗
-    "MaxTTL" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Workload go!"MaxTTL" l) v.MaxTTL' dq ∗
-    "Writers" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Workload go!"Writers" l) v.Writers' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
@@ -91,38 +89,6 @@ noncomputable instance Workload_access_store_Ops (l : Loc) (v : github_com.mit_p
       (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Workload go!"Ops" l) v.Ops' (DFrac.own 1))
       (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Workload go!"Ops" l) Ops' (DFrac.own 1))
       (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Ops' := Ops' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Workload) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance Workload_access_load_MaxTTL (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Workload) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Workload go!"MaxTTL" l) v.MaxTTL' dq)
-      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Workload go!"MaxTTL" l) v.MaxTTL' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance Workload_access_store_MaxTTL (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Workload) (MaxTTL' : w64) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Workload go!"MaxTTL" l) v.MaxTTL' (DFrac.own 1))
-      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Workload go!"MaxTTL" l) MaxTTL' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with MaxTTL' := MaxTTL' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Workload) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance Workload_access_load_Writers (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Workload) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Workload go!"Writers" l) v.Writers' dq)
-      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Workload go!"Writers" l) v.Writers' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance Workload_access_store_Writers (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Workload) (Writers' : w64) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Workload go!"Writers" l) v.Writers' (DFrac.own 1))
-      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Workload go!"Writers" l) Writers' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Writers' := Writers' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Workload) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 

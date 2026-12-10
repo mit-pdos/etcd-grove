@@ -29,44 +29,38 @@ variable [package_sem : deployment.Assumptions]
 theorem NodeCount.wp_proof :
     etcd_dist.NodeCount.spec (GF := GF) (hG := hG) := by
   intro w
-  obtain ⟨kd, cl, op, mt, wr⟩ := w
+  obtain ⟨kd, cl, op⟩ := w
   simp only [Workload.val]
   by_cases h0 : kd = W64 0
   · subst h0
-    rw [show Workload.goNodeCount ⟨W64 0, cl, op, mt, wr⟩ = cl by simp [Workload.goNodeCount]]
+    rw [show Workload.goNodeCount ⟨W64 0, cl, op⟩ = cl by simp [Workload.goNodeCount]]
     wp_start
     wp_auto
     wp_end
   by_cases h1 : kd = W64 1
   · subst h1
-    rw [show Workload.goNodeCount ⟨W64 1, cl, op, mt, wr⟩ = cl by simp [Workload.goNodeCount]]
+    rw [show Workload.goNodeCount ⟨W64 1, cl, op⟩ = cl by simp [Workload.goNodeCount]]
     wp_start
     wp_auto
     wp_end
   by_cases h2 : kd = W64 2
   · subst h2
-    rw [show Workload.goNodeCount ⟨W64 2, cl, op, mt, wr⟩ = cl by simp [Workload.goNodeCount]]
-    wp_start
-    wp_auto
-    wp_end
-  by_cases h11 : kd = W64 11
-  · subst h11
-    rw [show Workload.goNodeCount ⟨W64 11, cl, op, mt, wr⟩ = cl + wr by simp [Workload.goNodeCount]]
+    rw [show Workload.goNodeCount ⟨W64 2, cl, op⟩ = cl by simp [Workload.goNodeCount]]
     wp_start
     wp_auto
     wp_end
   by_cases h5 : kd = W64 5
   · subst h5
-    rw [show Workload.goNodeCount ⟨W64 5, cl, op, mt, wr⟩ = W64 4 by simp [Workload.goNodeCount]]
+    rw [show Workload.goNodeCount ⟨W64 5, cl, op⟩ = W64 4 by simp [Workload.goNodeCount]]
     wp_start
     wp_auto
     wp_end
-  rw [show Workload.goNodeCount ⟨kd, cl, op, mt, wr⟩ = W64 0 by
+  rw [show Workload.goNodeCount ⟨kd, cl, op⟩ = W64 0 by
     unfold Workload.goNodeCount; dsimp only
-    rw [if_neg (by rintro (h | h | h) <;> contradiction), if_neg h11, if_neg h5]]
+    rw [if_neg (by rintro (h | h | h) <;> contradiction), if_neg h5]]
   wp_start
   wp_auto
-  repeat (simp only [h0, h1, h2, h11, h5, decide_false, Bool.not_false, Bool.false_eq_true, ↓reduceIte]; try wp_auto)
+  repeat (simp only [h0, h1, h2, h5, decide_false, Bool.not_false, Bool.false_eq_true, ↓reduceIte]; try wp_auto)
   wp_end
 
 end proof

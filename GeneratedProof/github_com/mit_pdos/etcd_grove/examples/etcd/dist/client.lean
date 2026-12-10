@@ -9,7 +9,6 @@ public import Perennial.GeneratedProof.github_com.goose_lang.primitive
 public import GeneratedProof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment
 public import GeneratedProof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc
 public import GeneratedProof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote
-public import GeneratedProof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming
 public import GeneratedProof.github_com.mit_pdos.etcd_grove.examples.lib.authwork
 public import GeneratedProof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart
 public import GeneratedProof.github_com.mit_pdos.etcd_grove.examples.lib.lintest

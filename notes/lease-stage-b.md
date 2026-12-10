@@ -2226,3 +2226,54 @@ lease-order, recursive groups: all ok; reader-slot ok on the VM), its Lean check
   `Serve_dist`, `NewPeerHandler_dist`: `∃ Φ : lease.WArg → …`; `ReqContext_isContext_interim`: `∃ cd`).
 
 Open: `:887` (S3), the axiom-tok entry and pairs (approval), tcb/collections `--update` (approval).
+
+
+## r55 (2026-12-10, s4lease session 25: the landing per coordinator-E #84 7585141191, (1) + (2b); does NOT build yet, one error)
+
+r55 (on `lease-s4lease-swap2-wip/2026-12-09`): **kind 11 off the landing, and lean's revoke contract.** Kind 11's wiring, the
+workload's Lean proofs and translation, and the revoke evidence (`expiryEvK` in `revokeEvOwn`/`depositAU`/`kvRevokeDep`)
+live on `lease-promise-ghost/2026-12-10`.
+
+(1) **Kind 11 reverted.**
+- The Go deployment and driver are lean's (`examples/etcd/dist/{client/client.go,client/nodes.go,deploy.go,
+  deployment/deployment.go,dist_test.go}`). `client/authlease.go` keeps lease-fix12's `lease.MaxLeaseTTL`.
+- The translations were regenerated (`goose.py --project putget-dist`): `deployment` is lean's, and `client` differs only
+  by authlease.
+- These are lean's versions: `DeploymentClass`, `DeploymentDefs`, `DeploymentLit`, `TopLevelDefs`, `client/{Base,
+  DispatchLinked,NodeMain,NodeDeployment}`, `Spec/.../client/{NodeMain,NodeDeployment}` (the Session 17 clock instances
+  gone) and `deployment/*`.
+- `client/RunLeaseTimingSvc` (Proof and Spec) is deleted.
+- `Shares` and `MainReady` are lean's plus the Grant ripple's grant half (`leaseGrantShare`).
+- `Start` keeps the grant half (`lease_arm`'s right, Ls's `kvHalfInv`, `hlease7`). It loses class T, `Htie`,
+  `clusterStartDC_tie` and the clock variables.
+- `StartAuth` and `EtcdBootCOff` lose the clock pieces.
+- `server/ClusterStartD`'s `clusterStartDCK` stays, unused.
+- The generated `client/{Init,InitLinked,PkgTable}`, k8s/dist `PkgTable` and SpecPlan `PkgInit` were rerun.
+- The leasetiming package's Lean (`Proof/` and `Spec/.../dist/leasetiming/`) and its translation (`./leasetiming` dropped
+  from `goose.py`) are removed, because (2b) breaks its `NodeRight`. Its Go code stays, and nothing links it. Its
+  bounds-allow lines are gone.
+
+(2b) **Lean's revoke contract** (ledger 2026-12-10 r55).
+- `revokeEvOwn`'s `some` arm is now `£ 1`.
+- `depositAU` and `kvRevokeDep` are now `kvAu1`, which is told nothing.
+- The commit arms in `KVLemmas` and `KVPropOff` fire the deposit without evidence.
+- `revokeExpiredLease` no longer has a `sorry`.
+- `kvInv_congr`'s `unfold` lists were adjusted in `InvRequest` and `NewServerAlloc`.
+
+**Check so far.**
+- `goose.py --check` passes (`tmp/s25-goose-check.log`).
+- The full VM build with the temporary `:887` sorry (`tmp/s25-full.sh`, log `tmp/s25-full1.log`) fails in one place only:
+  `LeaseReqOn.lean:125`, `kvLeaseRight_kvCongr`. Its `simp only` leaves a goal because the deposit no longer mentions
+  `lp`/`clk`. Every module that imports `LeaseReqOn` is unchecked behind it.
+- Next: read the goal at :125 and close it (probably fold back to `kvAu1`, or a `congr` on `hst`/`hlm`), then rebuild.
+
+**Left.**
+- The build.
+- `tcb-report --check` (output to `tmp/s25-tcb.txt`).
+- `--roots` for `etcd_safe_nocrash`, `etcd_kv_safe_nocrash`, `k8s_safe_nocrash` and the `*BootNC*_holds` (output to
+  `tmp/s25-roots.txt`; the template is `tmp/s24-roots.sh`).
+- The source gates.
+- The dist Go tests, one at a time.
+- lean is 27 commits ahead and not merged.
+
+No axiom, and no committed `sorry` (`:887` stays a `fail` in the committed tree).

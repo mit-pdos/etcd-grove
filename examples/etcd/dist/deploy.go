@@ -45,22 +45,16 @@ type Sizes struct {
 	Writers, WriterOps int
 	CacheOps           int // the cache workload's operations per writer and per reader (Writers of each)
 	DurablePuts        int
-	// leaseTiming's cache and writer machines, operations per machine, and largest TTL (short TTLs,
-	// so that leases expire within the run, and short idle waits)
-	LeaseCaches, LeaseWriters, LeaseOps int
-	LeaseMaxTTL                         int64
 }
 
 // ShortSizes and FullSizes are the short mode's and the full test's.
 var (
-	ShortSizes = Sizes{KVClients: 3, KVOps: 25, Writers: 3, WriterOps: 15, CacheOps: 15, DurablePuts: 40,
-		LeaseCaches: 2, LeaseWriters: 2, LeaseOps: 30, LeaseMaxTTL: 3}
+	ShortSizes = Sizes{KVClients: 3, KVOps: 25, Writers: 3, WriterOps: 15, CacheOps: 15, DurablePuts: 40}
 	// The cache workload's 100 (not 200): its linearizability check (porcupine over txnwork.Model)
 	// grows with the Puts a cache Get blocked by a fault spans and with the store's size; at 200 a
 	// fault-heavy round took 6 minutes and 58 GB (2026-12-06, cacheoom), at 100 every round of 8
 	// checked in seconds under 400 MB, every one non-vacuous (found 33 to 122).
-	FullSizes = Sizes{KVClients: 4, KVOps: 200, Writers: 4, WriterOps: 200, CacheOps: 100, DurablePuts: 256,
-		LeaseCaches: 3, LeaseWriters: 3, LeaseOps: 300, LeaseMaxTTL: 3}
+	FullSizes = Sizes{KVClients: 4, KVOps: 200, Writers: 4, WriterOps: 200, CacheOps: 100, DurablePuts: 256}
 )
 
 // pick is a random element of xs.
@@ -68,8 +62,8 @@ func pick[T any](xs ...T) T { return xs[rand.IntN(len(xs))] }
 
 // RandomWorkloads is a random compatible mix of workloads of the sizes sz: one workload that reads revisions as its own (kv,
 // watch or cache) or some of compact, putget and durable, each perhaps with leaseRead; or auth or
-// authLease alone; or lease workloads alone (leaseRead, and leaseCatchup, leaseExpiry or leaseTiming: a
-// workload that grants leases runs beside no key writer, and leaseExpiry never beside leaseCatchup).
+// authLease alone; or lease workloads alone (leaseRead, and leaseCatchup or leaseExpiry: a workload
+// that grants leases runs beside no key writer, and leaseExpiry never beside leaseCatchup).
 func RandomWorkloads(sz Sizes) []Workload {
 	var ws []Workload
 	switch rand.IntN(9) {
@@ -100,14 +94,11 @@ func RandomWorkloads(sz Sizes) []Workload {
 			if rand.IntN(2) == 0 {
 				ws = append(ws, Workload{Kind: deployment.LeaseRead})
 			}
-			switch rand.IntN(4) {
+			switch rand.IntN(3) {
 			case 0:
 				ws = append(ws, Workload{Kind: deployment.LeaseCatchup})
 			case 1:
 				ws = append(ws, Workload{Kind: deployment.LeaseExpiry})
-			case 2:
-				ws = append(ws, Workload{Kind: deployment.LeaseTiming, Clients: sz.LeaseCaches,
-					Writers: sz.LeaseWriters, Ops: sz.LeaseOps, MaxTTL: sz.LeaseMaxTTL})
 			}
 		}
 		return ws

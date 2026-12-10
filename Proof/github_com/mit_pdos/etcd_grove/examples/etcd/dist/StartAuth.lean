@@ -86,8 +86,6 @@ variable [go_etcd_io.etcd.client.v3.Assumptions] [go_etcd_io.etcd.server.v3.etcd
 variable [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] [go_etcd_io.raft.v3.Assumptions]
 variable [github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Assumptions]
 variable {GF : BundledGFunctors} [Gg : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
--- the start's shares name the clock tie's mirror (`startShares`, `wlNodeShare`'s kind-11 arm)
-variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
