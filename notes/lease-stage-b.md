@@ -2757,3 +2757,33 @@ Left (in order, `notes/lease-promise-ghost-s6.md` §5):
 - **Next:** step 3 (pg11's list: the four forms' text `specG`, `specGAt`, `specGAtA`, `specG_dist` with the pre
   conjunct, their proofs, and their callers passing `Hsp`), then step 4.
 - The `sorry` at `lessor__Promote.lean:887` is OFF in the tree.
+
+## pg14 (2026-12-10, promise ghost session 14, branch `lease-promise-ghost/2026-12-10`: step 3, the forms' text; step 4, the registration)
+
+- **Step 3, built and committed (`ad643e6cd8`):** `NewServer.specG`, `specGAt`, `specGAtA`
+  (`Spec/.../etcdserver/NewServer.lean`) and `etcd_dist.NewServer.specG_dist` (`Spec/.../dist/NewServerDist.lean`)
+  take `"Hsp" ∷ (⌜ρ.rd.kv.lm = .revocable⌝ -∗ spRight ρ.rd.kv id)` right after `"Hwtok"` (ledger "2026-12-10 pg11",
+  status line updated). `NewServer.wp_proofGAtA_keeps` (a proof-file statement) takes it too; `wp_proofGAtA`,
+  `wp_proofGAt`, `wp_proofG` pass it inside the whole pre (no edit). `srvReqIds_elim` (`InvReqIds.lean`) returns the
+  right as its last conjunct: `NewServer.wp_proof_fresh` keeps it as `Hsp` (framed into `hF`), `wp_proof_stopped`
+  drops it. The callers pass `Hsp` in their frame lists: etcdstart `newServerMode` (×3), `StartMemberAuth`,
+  `auth/startServer`, `auth3/startMember`, dist `server/MainLogger` (×2), `NewServer_dist.wp_proof`. Affected cone (70
+  targets, 36355 jobs, `tmp/pg14/c2.log` in the job directory) green on the VM. No `TopLevelRobustness` statement,
+  `Link` hypothesis or axiom text changed (the `Link`s and `Results.lean` name the forms by name only).
+- **Step 4, the registration** (see the commit after `ad643e6cd8`): `eoInvK_register` (`LeaseTimeInv.lean`: at
+  `lm = .revocable`, `eoInvK γk L ∗ spRight γk mid ⊢ |==> ∃ γa, eoInvK γk L ∗ spRow γk mid γa 0`: a fresh
+  `mono_nat` at `0`, `sp`'s entry `none → some γa`, persisted), `kvInv_spRegister` and its guarded form
+  `kvInv_spRegisterW` (`KVAuthModel.lean`, `↑kvN ⊆ E`: inside `kvMainN`; the wand `Hsp` to the wand
+  `⌜lm = .revocable⌝ -∗ ∃ γa, spRow γk mid γa 0`). `NewServer.wp_proofGAtA_keeps` registers right after
+  `iNamed Hpre`, holding the row as `Hspw` (unused until 5c puts it in `srvLessorEpoch`). Since the server's every fresh
+  start goes through `wp_proofGAtA_keeps` (`specGAt`/`specG` and `specCase`'s fresh arm derive from it), this is the
+  only registration site. The restart (`NewServerR`) needs none: `lm ≠ .revocable` there (§0).
+- **Not done: S5 (5a-5e), in §5's order.** 5a (the `γk` threading, §3.6) is a parameter ripple; by grep of
+  `lessorEpoch|lessorOk|srvLessorEpoch|srvLpFix|srvEnvOk|srvLpCtx|srvLeaseFacts|srvLR|srvWPins` the sites are:
+  `InvApplier` 43, `NewServer` 26, `NewServerR` 24, `LessorOk` 17, `SnapApplyWalk` 13, `EtcdServer__NewUberApplier` 10,
+  `ClusterVerApp` 9, `EtcdServer__ApplyLeasePrimary` 8, `LrLend` 7, `EtcdServer__run` 6, `SnapApplyPost`/`SnapApplyOpts`/
+  `EtcdServer__leasePromote`/`EtcdServer__applyEntryNormal` 4 each, `apply/Chain`, `SnapApplyIsServer`,
+  `EtcdServer__leaseDemote` 3 each, `apply/InvUber`, `InvBuild`, `FieldsOn` 2 each, and one each in `SnapSendBranch`,
+  `MemberDir`, `LeasePrimaryOps`, `InvLeasePrimary`, `InvGoAttach`, `EtcdServer__loadLeaseClaim` (all under
+  `Proof/go_etcd_io/etcd/server/v3/etcdserver/`), plus the Spec texts §3.6 lists.
+- The `sorry` at `lessor__Promote.lean:887` is OFF in the tree.

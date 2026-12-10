@@ -471,6 +471,10 @@ theorem NewServer.wp_proofGAtA_keeps
   wp_start
   imod machineClockLb_min with #Hmclk
   iNamed Hpre
+  -- (#90, the promise ghost's S6 step 4, pg14) the spender's registration (`notes/lease-promise-ghost-s6.md` §1.3): in a
+  -- revocable deployment the member's right becomes its spender row at floor `0` (`kvInv_spRegisterW`); 5c carries the
+  -- row into the apply thread's `srvLessorEpoch`, unused until then
+  imod (kvInv_spRegisterW (GF := GF) ρ.rd.raft ρ.rd.kv id ⊤ (fun _ _ => CoPset.mem_full)) $$ Hkvinv Hsp with Hspw
   -- (D19r (C)) the raft status's mutex, from the package's facts
   ihave #Hrs : rnRaftStatusOk (GF := GF) $$ []
   · ihave Hsi0 : (srvInit : IProp GF) $$ []

@@ -326,6 +326,25 @@ at `f` (the latest claim it spent or passed). -/
 def spRow (γk : KVNames) (mid : w64) (γa : GName) (f : Nat) : IProp GF :=
   iprop(mid ↪[γk.lt.sp]□ (some γa : Option GName) ∗ monoNatAuthOwn γa 1 f)
 
+/-- (S6) **The spender's registration** at the epoch owners' invariant (`notes/lease-promise-ghost-s6.md` §1.3): in a
+revocable deployment, member `mid`'s right (`none` at `sp`) becomes a spender row at floor `0`, at a fresh floor name
+`γa` (the entry updated to `some γa` and persisted); the invariant keeps its claims. -/
+theorem eoInvK_register (γk : KVNames) (L : List EntryModel) (mid : w64) (hlm : γk.lm = .revocable) :
+    eoInvK (GF := GF) γk L ∗ spRight γk mid ⊢ |==> ∃ γa : GName, eoInvK γk L ∗ spRow γk mid γa 0 := by
+  unfold eoInvK spRight spRow
+  rw [if_pos hlm]
+  iintro ⟨⟨%O, %S, HO, HS, %Hdom, Hl⟩, Hr⟩
+  imod (mono_nat_own_alloc (GF := GF) 0) with ⟨%γa, Ha, -⟩
+  imod (ghost_map_update (GF := GF) (some γa : Option GName)) $$ HS Hr with ⟨HS, Hr⟩
+  imod (ghostMapElem_persist (GF := GF) mid γk.lt.sp _ (some γa : Option GName)) $$ Hr with #Hr
+  imodintro
+  iexists γa
+  isplitl [HO HS Hl]
+  · iexists O, (S.insert mid (some γa))
+    iframe HO HS Hl
+    ipureintro; exact Hdom
+  iframe Ha Hr
+
 /-- An entry makes at most one claim. -/
 theorem claimEntry_cases (γk : KVNames) (L : List EntryModel) (m : EntryModel) :
     claimEntry γk L m = [] ∨ ∃ x, claimEntry γk L m = [x] := by

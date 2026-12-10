@@ -1282,6 +1282,43 @@ theorem authHistLb_of_reqLogLb (γ : ServerRaftNames) (γk : KVNames)
   iapply (monoListLbOwn_le _ (admStatesR_prefix _ _ _ _ _ Hp))
   iexact Hlb
 
+/-- (S6) **The spender's registration** (`notes/lease-promise-ghost-s6.md` §1.3; `↑kvN ⊆ E`): in a revocable
+deployment, member `mid`'s registration right becomes its apply thread's spender row at floor `0`
+(`eoInvK_register` inside `kvMainN`). -/
+theorem kvInv_spRegister (γ : ServerRaftNames) (γk : KVNames) (mid : w64) (E : CoPset) (hE : ↑kvN ⊆ E)
+    (hlm : γk.lm = .revocable) :
+    ⊢ kvInv (GF := GF) γ γk -∗ spRight γk mid ={E}=∗ ∃ γa : GName, spRow γk mid γa 0 := by
+  iintro #Hinv Hr
+  iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, -⟩
+  have HkvM := kvMainN_sub_of hE
+  iinv Hinv with >Hi Hclose
+  icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG, Heo⟩
+  imod (eoInvK_register (GF := GF) γk L mid hlm) $$ [Heo Hr] with ⟨%γa, Heo, Hrow⟩
+  · iframe Heo Hr
+  imod Hclose $$ [HL Hσ Hh HG Heo] with -
+  · inext; iexists L; iframe HL Hσ Hh Hw HG Heo; ipureintro; exact Hok
+  imodintro
+  iexists γa
+  iexact Hrow
+
+/-- `kvInv_spRegister` under the revocable guard of the `NewServer` forms' `"Hsp"`: the right's wand gives the row's
+(vacuous outside a revocable deployment). -/
+theorem kvInv_spRegisterW (γ : ServerRaftNames) (γk : KVNames) (mid : w64) (E : CoPset) (hE : ↑kvN ⊆ E) :
+    ⊢ kvInv (GF := GF) γ γk -∗ (⌜γk.lm = .revocable⌝ -∗ spRight γk mid) ={E}=∗
+      (⌜γk.lm = .revocable⌝ -∗ ∃ γa : GName, spRow γk mid γa 0) := by
+  by_cases hlm : γk.lm = .revocable
+  · iintro #Hinv Hsp
+    ihave Hr := Hsp $$ %hlm
+    imod (kvInv_spRegister (GF := GF) γ γk mid E hE hlm) $$ Hinv Hr with Hrow
+    imodintro
+    iintro -
+    iexact Hrow
+  · iintro - -
+    imodintro
+    iintro %h
+    exact absurd h hlm
+
 /-- The requested entries of the requested entries are themselves. -/
 theorem opsOf_opsOf (a : List LogEntry) : opsOf (opsOf a) = opsOf a := by
   unfold opsOf; rw [List.filter_filter]; congr 1; funext e; simp [Bool.and_self]
