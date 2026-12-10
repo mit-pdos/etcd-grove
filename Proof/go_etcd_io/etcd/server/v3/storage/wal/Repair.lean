@@ -112,7 +112,9 @@ macro "repair_false" : tactic => `(tactic| (
     iframe Hp Hres Hperm
     isplitr [HQ]
     · iright; ipureintro; rfl
-    iexists o; iexact HQ))
+    isplitl [HQ]
+    · iexists o; iexact HQ
+    ipureintro; intro _; rfl))
 
 set_option hygiene false in
 /-- **A `false` exit after the `.broken` file's open** (`Hbf`, `Hbfd`): its deferred `bf.Close()` first,
@@ -172,9 +174,9 @@ theorem wal.Repair.wp_proof (Mr : WalMarshal)
     (wp_Since : time.Since.spec (GF := GF) (hG := hG))
     (wp_Seconds : time.Duration.Seconds.spec (GF := GF) (hG := hG)) :
     wal.Repair.spec (W := W) Mr := by
-  intro lg R jr r dir nm qp Q ic hin hnmO hr hdl
+  intro hard lg R jr r dir nm qp Q ic hin hnmO hr hdl
   have hdl' : dir.length < 4096 := hdl.1
-  wp_start as ⟨#Hzap, #Hok, Hp, Hres, Hperm, Hu, Hau⟩
+  wp_start as ⟨#Hzap, #Hok, Hp, Hres, Hperm, Hu, Hau, Hhw⟩
   imod machineClockLb_min with #Hmclk
   ihave #Hok' := Hok
   iunfold WalFs.walAreaOk at Hok'
@@ -189,7 +191,7 @@ theorem wal.Repair.wp_proof (Mr : WalMarshal)
   try wp_auto
   rw [decide_eq_false hlgn]
   try wp_auto
-  wp_apply wp_openLast lg R jr r dir nm qp Q ic hin hnmO hr hdl $$ [Hp Hres Hperm Hu Hau]
+  wp_apply wp_openLast hard lg R jr r dir nm qp Q ic hin hnmO hr hdl $$ [Hp Hres Hperm Hu Hau Hhw]
     as %lf %err ⟨Hp, Hres, Hperm, %o, HQ, Hcase⟩
   · (try rw [hkd]); iframe; iframe #
   (try rw [← hkd])
@@ -202,12 +204,14 @@ theorem wal.Repair.wp_proof (Mr : WalMarshal)
     iframe Hp Hres Hperm
     isplitl [Hu]
     · ileft; iexact Hu
-    iexists o; iexact HQ
+    isplitl [HQ]
+    · iexists o; iexact HQ
+    ipureintro; intro _; rfl
   subst herr
   iunfold walLastOpen at Hlo
   icases Hlo with ⟨%d, %lay, %X, %hj, %gL, %f, %fd, %qd, %lo, %lk, %I, %hfacts, #Hkey, Hl, ⟨Htf, Hnf⟩, Ho, HS, Hj,
     Hpd, #Hlf, Hf, Hoff, Hfd, Hlks⟩
-  obtain ⟨hljr, hX, hcoh, habs, hidle, hnd, hsn, hgL, hfd, hgLok⟩ := hfacts
+  obtain ⟨hljr, hX, hcoh, habs, hidle, hnd, hsn, hgL, hfd, hgLok, hHd⟩ := hfacts
   try wp_auto
   -- `lg.Info("repairing", zap.String("path", f.Name()))`
   wp_apply wp_lockedName wp_Name lf f fd _ _ $$ [Hf] as Hf
@@ -279,7 +283,14 @@ theorem wal.Repair.wp_proof (Mr : WalMarshal)
   subst hdI
   try wp_auto
   -- the loop (law L2): the decoder at the end of a prefix of the segment's records
-  obtain ⟨rs, -, hRF, -, -⟩ := walRepairFile walCodec_ok habs hidle.1 hidle.2.1 gL hgL
+  obtain ⟨rs, -, hRF, -, -, -, -, -, hRS, -⟩ := walRepairFile walCodec_ok habs hidle.1 hidle.2.1 gL hgL
+  -- F12 (D1): with `hard`, the reader of the last segment ends at a hard stop: `Repair` stops neither at
+  -- `io.EOF` nor at `io.ErrUnexpectedEOF` (`RepairEndS`, `walRepairFile`'s `¬ HardRd`)
+  have hnh : ∀ off c, RepairEndS walCodec (segImg gL) rs off c → hard ≠ true := fun off c hES h => by
+    obtain ⟨hT, hHH⟩ := hHd h
+    have hx := hHH gL hgL
+    rw [hT.1, ← hidle.2.1] at hx
+    exact (hRS off c hES).1 hx
   have hFbs : F.bs = segImg gL := by rw [← hF]; rfl
   ihave Hra : ownRecAny «$r0_ptr» $$ [«$r0»]
   · unfold ownRecAny; iexists _; iexact «$r0»
@@ -300,7 +311,7 @@ theorem wal.Repair.wp_proof (Mr : WalMarshal)
   have hRF' : RepairFile walCodec F.bs rs := by rw [hFbs]; exact hRF
   ihave Hn := repair_decNorm dec «$r0_ptr» IoE eof ueof F rs off c err hRF' hat hIoN $$ [Hde Hpost]
   · iframe Hpost Hde Hue0
-  icases Hn with (⟨%r, %off1, %c1x, ⟨%he, %hg⟩, Hr, Hdec⟩ | ⟨%he, %q, HS⟩ | ⟨%hne, ⟨%q, HS⟩, #Hue⟩)
+  icases Hn with (⟨%r, %off1, %c1x, ⟨%he, %hg⟩, Hr, Hdec⟩ | ⟨%heS, %q, HS⟩ | ⟨%hne, ⟨%q, HS⟩, #Hue⟩)
   · -- a record: on a CRC record its check, then the next iteration
     subst he
     try wp_auto
@@ -370,6 +381,8 @@ theorem wal.Repair.wp_proof (Mr : WalMarshal)
       have hT : ¬ r.typ = crcType := Hif
       rwa [show rdCrc c1x r = c1x by simp [rdCrc, hT]] at this
   · -- `io.EOF`: the pin put back unchanged, `true`
+    obtain ⟨he, hES⟩ := heS
+    have hnh' : hard ≠ true := hnh off c (by rw [← hFbs]; exact hES)
     subst err
     ihave %hnn := decEnv_nonnil IoE eof ueof $$ Hde
     obtain ⟨ei, rfl⟩ : ∃ ei, eof = GoInterface.ok ei := by
@@ -420,7 +433,9 @@ theorem wal.Repair.wp_proof (Mr : WalMarshal)
     iframe Hp Hres Hperm
     isplitl [Hu]
     · ileft; iexact Hu
-    iexists o; iexact HQ
+    isplitl [HQ]
+    · iexists o; iexact HQ
+    ipureintro; intro h; exact absurd h hnh'
   · -- any other error: `errors.Is(err, io.ErrUnexpectedEOF)` true only at the end of the frames (or past a torn head, on the reader's path)
     obtain ⟨ei, rfl⟩ : ∃ ei, err = GoInterface.ok ei := by
       cases err with
@@ -459,6 +474,7 @@ theorem wal.Repair.wp_proof (Mr : WalMarshal)
       repair_false
     · -- `io.ErrUnexpectedEOF`, at the end of the frames or on the torn path (`RepairEnd`): the copy, the truncate, the fsync
       have hoff : RepairEndS walCodec (segImg gL) rs off c := hbu rfl
+      have hnh' : hard ≠ true := hnh off c hoff
       rw [decide_eq_true rfl]
       try wp_auto
       wp_apply wp_lockedName wp_Name lf f fd _ _ $$ [Hf] as Hf
@@ -688,7 +704,9 @@ theorem wal.Repair.wp_proof (Mr : WalMarshal)
       iframe Hp Hres Hperm
       isplitl [Hu]
       · ileft; iexact Hu
-      iexists o; iexact HQ
+      isplitl [HQ]
+      · iexists o; iexact HQ
+      ipureintro; intro h; exact absurd h hnh'
 
 end proof
 

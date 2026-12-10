@@ -30216,6 +30216,21 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
     `openWALFromSnapshot`'s `errors.Is(err, io.ErrUnexpectedEOF)` uses; and `hard` is the triple's first `∀` binder
     (`∀ (hard : Bool) R jr r dir nm w s qp qc Q i (ueof : GoInterface), ...`), so the callers' hypotheses keep their
     type and each call passes `false`/`true` and a `ueof`.
+    **Superseded** (coordinator-E #84 7589433193, the "Repair route", text /shared/tmp/ps2/f12/d1/repair-route.txt): the
+    `errIsNot` post is not provable on two of `ReadAll`'s exits, whose errors are callees': `reopenAtRecord`'s (the
+    legacy fallback; `segmentContainsSnapshot` returns `Decode`'s `io.ErrUnexpectedEOF` verbatim for a short prefix
+    segment, and `snapshotPrefix`'s `fmt.Errorf` without `%w` has no distinctness from a target in Perennial's spec)
+    and `dropStart`'s. Decided instead: `ReadAll.spec`'s `hard` post is `⌜err ≠ nil⌝ ∗ walReadFailedF Mr w dir ∗
+    errIsTerm err` (the success arm excluded), with no `ueof` binder or cell (pre: `(if hard then walDecStopI dir i
+    else True)`); and `wal.Repair.spec` gains the same first binder `hard : Bool`, the pre
+    `(if hard then WalFs.walDecStopI dir ic else True)` and the post conjunct `⌜hard = true → b = false⌝` (Go: at a hard
+    stop, a CRC failure or an I/O error `Repair` returns `false` before its first write, S/repair.go:56-57, 101-103;
+    the write is only in the `io.ErrUnexpectedEOF` arm, :67-99). `openWALFromSnapshot`'s D1 path: `ReadAll` fails;
+    `errors.Is(err, io.ErrUnexpectedEOF)` false -> `Fatal`; true -> `Repair` at the same incarnation returns `false` ->
+    `Fatal`. Every other caller passes `false`. Proof consequence (no client sees it): `Repair`'s callee
+    `openLast.spec` (package-internal) takes the same `hard` binder and witness and its `walLastOpen` gains `hard`, with
+    the pinned layout's `TailHard ∧ HardHandle` under it (the witness is looked up at `openLast`'s pin, where the update's
+    incarnation `ic` and the lock's agree).
 - **Decision:** approved, coordinator-E #84 7579604207 (independent sub-batch, before F12). As done: the hypothesis is
   retired outright (spec deleted); the contracts' pure premise gains the rest model's own image (with `clusterVerLogOk`),
   which `NewServerR` proves (`restart_clusterImageOk`); the restart branch transfers it to the image
