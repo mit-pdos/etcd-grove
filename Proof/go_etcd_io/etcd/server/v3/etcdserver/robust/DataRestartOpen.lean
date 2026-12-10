@@ -102,10 +102,10 @@ def dataFx (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataN) (cl
   iprop(dataClientR cfg c cl g γt d J i0 ∗ dataOpenIn g cl IC Out gic gout γo)
 
 /-- **The client's witness of an open in flight**: the store, the abstract state's half, the view's half at
-`(.ropen γo, J, i0)` (D9, D9b), the open's record pinned at `(i0, D, γo)`. -/
+`(.ropen γo g.o, J, i0)` (D9, D9b), the open's record pinned at `(i0, D, γo)`. -/
 def dataROpenW (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) (J i0 : Fs.Ino) (D : backend.Data)
     (γo : GName) : IProp GF :=
-  iprop(isDataStore c cl g γt ∗ dataBorn c.γf ∗ ghostVar g.γa (1 : Qp).half d ∗ dataView g (.ropen γo, J, i0) ∗
+  iprop(isDataStore c cl g γt ∗ dataBorn c.γf ∗ ghostVar g.γa (1 : Qp).half d ∗ dataView g (.ropen γo g.o, J, i0) ∗
     dataPinK g.γpr (i0, D, γo, g.o) ∗ ⌜d.pend = none ∨ d.pend = d.db⌝)
 
 /-- **The first open's update output** (`specRestartAtM`'s `Qu0`; `srvCodeQc`'s analogue): the witness and a quarter of
@@ -288,12 +288,12 @@ theorem dataBody_view (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (ph
     iframe H1 H2 H3 H5 H6 H7 H8
     iunfold dataDbNameV
     iframe Hdn Hv
-  | ropen γo =>
+  | ropen γo nn =>
     simp only [dataBodyAt]
     iintro ⟨%jd, %J, %i0, %Dl, %Dc, %x, %h, H1, H2, H3, Hdn, H5, H6, H7, H8⟩
     iunfold dataDbNameV at Hdn
     icases Hdn with ⟨Hdn, Hv⟩
-    iexists (DataPh.ropen γo, J, i0)
+    iexists (DataPh.ropen γo nn, J, i0)
     iframe Hv
     isplitr; · ipureintro; rfl
     iintro Hv
@@ -316,6 +316,35 @@ theorem dataBody_view (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (ph
     iframe H1 H2 H3 H5 H6 H7 H8 H9
     iunfold dataRenNameV
     iframe Hdn Hv
+  | live j dur =>
+    cases dur
+    · simp only [dataBodyAt]
+      iintro ⟨%jd, %J, %i0, %is, %Dl, %Dc, %Ds, %x, %xs, %xr, %er, %nn, %m, %h, H1, H2, H3, Hdn, H5, H6, H7, H8, H9,
+        H10, H11, H12, H13⟩
+      iunfold dataLiveNameV at Hdn
+      icases Hdn with ⟨Hdn, Hv⟩
+      iexists (DataPh.live j false, J, is)
+      iframe Hv
+      isplitr; · ipureintro; rfl
+      iintro Hv
+      iexists jd, J, i0, is, Dl, Dc, Ds, x, xs, xr, er, nn, m
+      isplitr; · ipureintro; exact h
+      iframe H1 H2 H3 H5 H6 H7 H8 H9 H10 H11 H12 H13
+      iunfold dataLiveNameV
+      iframe Hdn Hv
+    · simp only [dataBodyAt]
+      iintro ⟨%jd, %J, %is, %Ds, %x, %m, %h, H1, H2, H3, Hdn, H5, H6, H7, H8, H9⟩
+      iunfold dataDbNameV at Hdn
+      icases Hdn with ⟨Hdn, Hv⟩
+      iexists (DataPh.live j true, J, is)
+      iframe Hv
+      isplitr; · ipureintro; rfl
+      iintro Hv
+      iexists jd, J, is, Ds, x, m
+      isplitr; · ipureintro; exact h
+      iframe H1 H2 H3 H5 H6 H7 H8 H9
+      iunfold dataDbNameV
+      iframe Hdn Hv
 
 /-- **A step of the store at the client's view** (the sketch's shared shape at `⊤`, outside any `os` step): the store
 opened at `notCrashed`, the client's abstract state and view agreed with the body's (so the body is at `v.1`), the body
@@ -357,10 +386,10 @@ theorem dataStore_viewStep (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName
 /-- **`dataOpenDone_step` at the body** (`ropen γo` → run true): the open's commit invariant pinned at `(γo, i0)` and a
 credit replace the record's pin (dropped, superseded); (D9b) the token `γo` is the body's own, the record's
 (`dataBkROpen g g.o i0 γo`), now the commit invariant's; the body's view lent and taken back at `(.run true, J, i0)` once it
-is known to be `(.ropen γo, J, i0)`. -/
+is known to be `(.ropen γo g.o, J, i0)`. -/
 theorem dataBody_ropen_run (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (J i0 : Ino) (γo : GName) :
-    dataBodyAt c cl g d (.ropen γo) ∗ iprop(dataPinK g.γpk (γo, i0, g.o) ∗ £ 1) ⊢
-      ∃ v0 : DataView, dataView g v0 ∗ (⌜v0 = (DataPh.ropen γo, J, i0)⌝ -∗ dataView g (DataPh.run true, J, i0) -∗
+    dataBodyAt c cl g d (.ropen γo g.o) ∗ iprop(dataPinK g.γpk (γo, i0, g.o) ∗ £ 1) ⊢
+      ∃ v0 : DataView, dataView g v0 ∗ (⌜v0 = (DataPh.ropen γo g.o, J, i0)⌝ -∗ dataView g (DataPh.run true, J, i0) -∗
         dataBodyAt c cl g d (DataPh.run true, J, i0).1 ∗ iprop(True)) := by
   simp only [dataBodyAt]
   iintro ⟨⟨%jd, %J', %i1, %Dl, %Dc, %x, %htie, Hborn, Hx, Hsp, Hdn, Hbk, Hγ, Hsn, Hlv⟩, #Hpin, Hlc⟩
@@ -368,7 +397,7 @@ theorem dataBody_ropen_run (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs
   icases Hdn with ⟨Hdn, Hv⟩
   iunfold dataBkROpen at Hbk
   icases Hbk with ⟨%D0, -, Ht, -, -⟩
-  iexists (DataPh.ropen γo, J', i1)
+  iexists (DataPh.ropen γo g.o, J', i1)
   iframe Hv
   iintro %he Hv
   simp only [Prod.mk.injEq] at he
@@ -890,10 +919,10 @@ theorem dataOpenGlueG (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
         iexact Hrec
       imod Hclose2 $$ [Hps Hpr Hpk] with -
       · inext; iunfold dataHB; iframe Hps Hpr Hpk
-      imod dataView_update g _ _ (DataPh.ropen γo, J, i0) $$ Hvw Hv with ⟨Hvw, Hv⟩
+      imod dataView_update g _ _ (DataPh.ropen γo g.o, J, i0) $$ Hvw Hv with ⟨Hvw, Hv⟩
       icases (h34 h').1 $$ Hn with ⟨Hn2, Hq⟩
       imod Hclose $$ [Hw Hx Hsp Hn2 Hv Ht Hl2 Hl3 Hγ Hsn Hlv] with -
-      · inext; ileft; iunfold dataRep; iexists d; iframe Hw; iexists (DataPh.ropen γo)
+      · inext; ileft; iunfold dataRep; iexists d; iframe Hw; iexists (DataPh.ropen γo g.o)
         isimp only [dataBodyAt]
         iexists jd, J, i0, Dc, Dc, x
         isplitr; · ipureintro; exact htie
@@ -1049,8 +1078,8 @@ theorem cmtInvKc_sync (γB : BNames) (P0 : BParams) (W0 Pk0 : IProp GF) (i0 : Fs
 /-- **(D9b) The open's token at the client's view.** The client's view `(.ropen γo, J, i0)` names the body's record
 token (D9b, n2os: `DataPh.ropen γo`, `dataBkROpen g g.o i0 γo`): the token is the projection of `dataBkROpen g g.o i0 γo`. -/
 theorem dataBkROpen_tok (g : DataG) (J i0 : Fs.Ino) (D : backend.Data) (γo : GName) :
-    dataView g (.ropen γo, J, i0) ∗ dataPinK g.γpr (i0, D, γo, g.o) ∗ dataBkROpen g g.o i0 γo ⊢
-      dataView g (.ropen γo, J, i0) ∗ token γo ∗ (token γo -∗ dataBkROpen g g.o i0 γo) := by
+    dataView g (.ropen γo g.o, J, i0) ∗ dataPinK g.γpr (i0, D, γo, g.o) ∗ dataBkROpen g g.o i0 γo ⊢
+      dataView g (.ropen γo g.o, J, i0) ∗ token γo ∗ (token γo -∗ dataBkROpen g g.o i0 γo) := by
   iintro ⟨Hv, -, Hbk⟩
   iunfold dataBkROpen at Hbk
   icases Hbk with ⟨%D', #Hp, Ht, Hl1, Hl2⟩
@@ -1236,7 +1265,7 @@ theorem dataRen_step (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : 
   subst hbdb
   iapply Fs.osAUnc_coiter _ _ _ iprop((Fs.osNames J (.only [bs]) (DFrac.own l1) h ∗
       Fs.osNames J (.only [go!"db"]) (DFrac.own l2) h') ∗ bbolt.fileHoldsMDurS is Ds ∗
-      ghostVar g.γa (1 : Qp).half d ∗ dataView g (.ropen γo, J, i0))
+      ghostVar g.γa (1 : Qp).half d ∗ dataView g (.ropen γo g.o, J, i0))
     $$ [] [$H1 $H2 $HF $Ha $Hv]
   iintro !> ⟨⟨H1, H2⟩, HF, Ha, Hv⟩
   unfold Fs.osAUncPre
@@ -1305,7 +1334,7 @@ theorem dataRen_step (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : 
       cmtN_sub_auData hfs' $$ [$Hci $Hst $Hrc $Hfd $HK] with Ht
     ihave Hbk := Hbkk $$ Ht
     imod Hclose $$ [Hw Hx Hsp Hn0 Hv2 Hbk Hγ Hsn Hlv] with -
-    · inext; ileft; iunfold dataRep; iexists d; iframe Hw; iexists (DataPh.ropen γo)
+    · inext; ileft; iunfold dataRep; iexists d; iframe Hw; iexists (DataPh.ropen γo g.o)
       isimp only [dataBodyAt]
       iexists jd, J, i0, Dc, Dc, x
       isplitr
@@ -1335,7 +1364,7 @@ theorem dataRen_step (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : 
         cmtN_sub_auData hfs' $$ [$Hci $Hst $Hrc $Hfd $HK] with Ht
       ihave Hbk := Hbkk $$ Ht
       imod Hclose $$ [Hw Hx Hsp Hn0 Hv2 Hbk Hγ Hsn Hlv] with -
-      · inext; ileft; iunfold dataRep; iexists d; iframe Hw; iexists (DataPh.ropen γo)
+      · inext; ileft; iunfold dataRep; iexists d; iframe Hw; iexists (DataPh.ropen γo g.o)
         isimp only [dataBodyAt]
         iexists jd, J, i0, Dc, Dc, x
         isplitr
@@ -1467,7 +1496,7 @@ theorem dataRen_stepL (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
   subst hbdb
   iapply Fs.osAUnc_coiter _ _ _ iprop((Fs.osNames J (.only [bs]) (DFrac.own l1) h ∗
       Fs.osNames J (.only [go!"db"]) (DFrac.own l2) h') ∗
-      ghostVar g.γa (1 : Qp).half d ∗ dataView g (.ropen γo, J, i0))
+      ghostVar g.γa (1 : Qp).half d ∗ dataView g (.ropen γo g.o, J, i0))
     $$ [] [$H1 $H2 $Ha $Hv]
   iintro !> ⟨⟨H1, H2⟩, Ha, Hv⟩
   unfold Fs.osAUncPre
@@ -1568,7 +1597,7 @@ theorem dataRen_stepL (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
       cmtN_sub_auData hfs' $$ [$Hci $Hst $Hrc $Hfd $HK] with Ht
     ihave Hbk := Hbkk $$ Ht
     imod Hclose $$ [Hw Hx Hsp Hn0 Hv2 Hbk Hγ Hsn Hlv] with -
-    · inext; ileft; iunfold dataRep; iexists d; iframe Hw; iexists (DataPh.ropen γo)
+    · inext; ileft; iunfold dataRep; iexists d; iframe Hw; iexists (DataPh.ropen γo g.o)
       isimp only [dataBodyAt]
       iexists jd, J, i0, Dc, Dc, x
       isplitr
@@ -1606,7 +1635,7 @@ theorem dataRen_stepL (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
         cmtN_sub_auData hfs' $$ [$Hci $Hst $Hrc $Hfd $HK] with Ht
       ihave Hbk := Hbkk $$ Ht
       imod Hclose $$ [Hw Hx Hsp Hn0 Hv2 Hbk Hγ Hsn Hlv] with -
-      · inext; ileft; iunfold dataRep; iexists d; iframe Hw; iexists (DataPh.ropen γo)
+      · inext; ileft; iunfold dataRep; iexists d; iframe Hw; iexists (DataPh.ropen γo g.o)
         isimp only [dataBodyAt]
         iexists jd, J, i0, Dc, Dc, x
         isplitr
@@ -1967,7 +1996,7 @@ theorem dataPostRun (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : 
     iexact HH
   imod dataPin_addPk c cl g (γo, i0, g.o) $$ Hl1 HH Hbk with #Hpin
   -- (D9b) the record's token is the body's: the view `(.ropen γo, J, i0)` names it
-  imod dataStore_viewStep c cl g γt d (DataPh.ropen γo, J, i0) (DataPh.run true, J, i0)
+  imod dataStore_viewStep c cl g γt d (DataPh.ropen γo g.o, J, i0) (DataPh.run true, J, i0)
     iprop(dataPinK g.γpk (γo, i0, g.o) ∗ £ 1) iprop(True)
     (dataBody_ropen_run c cl g d J i0 γo) $$ Hs Hv Ha [Hl2] Hnc with ⟨Hnc, Hv, Ha, -⟩
   · iframe Hpin Hl2
@@ -2119,7 +2148,7 @@ theorem dataBody_floor (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (p
     isplitr; · ipureintro; exact h
     iframe H1 Hx
     iexact Hrest
-  | ropen γo =>
+  | ropen γo nn =>
     simp only [dataBodyAt]
     iintro ⟨-, ⟨%jd, %J, %i0, %Dl, %Dc, %x, %h, H1, Hx, Hrest⟩⟩
     iexists x, noRec
@@ -2139,6 +2168,26 @@ theorem dataBody_floor (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (p
     isplitr; · ipureintro; exact h
     iframe H1 Hx
     iexact Hrest
+  | live j dur =>
+    cases dur
+    · simp only [dataBodyAt]
+      iintro ⟨-, ⟨%jd, %J, %i0, %is, %Dl, %Dc, %Ds, %x, %xs, %xr, %er, %nn, %m, %h, H1, Hx, Hrest⟩⟩
+      iexists x, noRec
+      iframe Hx
+      iintro Hx
+      iexists jd, J, i0, is, Dl, Dc, Ds, x, xs, xr, er, nn, m
+      isplitr; · ipureintro; exact h
+      iframe H1 Hx
+      iexact Hrest
+    · simp only [dataBodyAt]
+      iintro ⟨-, ⟨%jd, %J, %is, %Ds, %x, %m, %h, H1, Hx, Hrest⟩⟩
+      iexists x, noRec
+      iframe Hx
+      iintro Hx
+      iexists jd, J, is, Ds, x, m
+      isplitr; · ipureintro; exact h
+      iframe H1 Hx
+      iexact Hrest
 
 /-- (#92 d4 M′ C2, 2026-12-10) **A born body's durable spine `member/snap`** (persistent, the body kept): the born arms'
 root `(c.dd, jd) ∈ c.R` and their spine to the snapshot directory `J` (the pre-birth arms refute `dataBorn`). The take
@@ -2182,7 +2231,7 @@ theorem dataBody_spine (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (p
     iexists jd, J, i0, Dl, Dc, x, no
     isplitr; · ipureintro; exact h
     iframe H1 Hx Hsp Hrest
-  | ropen γo =>
+  | ropen γo nn =>
     simp only [dataBodyAt]
     iintro ⟨-, ⟨%jd, %J, %i0, %Dl, %Dc, %x, %h, H1, Hx, #Hsp, Hrest⟩⟩
     isplitr
@@ -2198,6 +2247,22 @@ theorem dataBody_spine (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (p
     iexists jd, J, i0, is, Ka, Kb, Dn, Ds, x, xr, er
     isplitr; · ipureintro; exact h
     iframe H1 Hx Hsp Hrest
+  | live j dur =>
+    cases dur
+    · simp only [dataBodyAt]
+      iintro ⟨-, ⟨%jd, %J, %i0, %is, %Dl, %Dc, %Ds, %x, %xs, %xr, %er, %nn, %m, %h, H1, Hx, #Hsp, Hrest⟩⟩
+      isplitr
+      · iintro !>; iexists jd, J; iframe Hsp; ipureintro; exact h.2.2.1
+      iexists jd, J, i0, is, Dl, Dc, Ds, x, xs, xr, er, nn, m
+      isplitr; · ipureintro; exact h
+      iframe H1 Hx Hsp Hrest
+    · simp only [dataBodyAt]
+      iintro ⟨-, ⟨%jd, %J, %is, %Ds, %x, %m, %h, H1, Hx, #Hsp, Hrest⟩⟩
+      isplitr
+      · iintro !>; iexists jd, J; iframe Hsp; ipureintro; exact h.2.2.1
+      iexists jd, J, is, Ds, x, m
+      isplitr; · ipureintro; exact h
+      iframe H1 Hx Hsp Hrest
 
 private theorem snapDirN_sub_noData : (↑snapDirN : CoPset) ⊆ (⊤ : CoPset) \ ↑dataN := by
   intro q hq

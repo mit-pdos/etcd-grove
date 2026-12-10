@@ -260,7 +260,9 @@ theorem dataBootF (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : DataAb
     DFrac.valid_discard with ⟨%γfic, #Hfic⟩
   imod saved_pred_alloc (GF := GF) (dataOutw (⟨γdb, γdt, γrt⟩ : DataO) cl.Out) DFrac.discard DFrac.valid_discard
     with ⟨%γfout, #Hfout⟩
-  let g : DataG := ⟨γps, γpr, γpk, γk, γdb, γa, γv, γdr, γbn, γpn, γwt, γtk, γfo, γfic, γfout, γdt, γrt⟩
+  -- (liveinst T1, D-T1.4) the live-take tickets' registry: a fresh name
+  imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := GName) with ⟨%γlt, -⟩
+  let g : DataG := ⟨γps, γpr, γpk, γk, γdb, γa, γv, γdr, γbn, γpn, γwt, γtk, γfo, γfic, γfout, γdt, γrt, γlt⟩
   -- the handles' registry: the snapshot directory's pin unset, the registries empty
   imod inv_alloc dataHN E (dataHB c cl g) $$ [Hps2 Hpr Hpk] with #Hreg
   · inext
@@ -491,7 +493,9 @@ theorem dataBootF_snapLeft (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d
     DFrac.valid_discard with ⟨%γfic, #Hfic⟩
   imod saved_pred_alloc (GF := GF) (dataOutw (⟨γdb, γdt, γrt⟩ : DataO) cl.Out) DFrac.discard DFrac.valid_discard
     with ⟨%γfout, #Hfout⟩
-  let g : DataG := ⟨γps, γpr, γpk, γk, γdb, γa, γv, γdr, γbn, γpn, γwt, γtk, γfo, γfic, γfout, γdt, γrt⟩
+  -- (liveinst T1, D-T1.4) the live-take tickets' registry: a fresh name
+  imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := GName) with ⟨%γlt, -⟩
+  let g : DataG := ⟨γps, γpr, γpk, γk, γdb, γa, γv, γdr, γbn, γpn, γwt, γtk, γfo, γfic, γfout, γdt, γrt, γlt⟩
   imod inv_alloc dataHN E (dataHB c cl g) $$ [Hps2 Hpr Hpk] with #Hreg
   · inext
     iunfold dataHB

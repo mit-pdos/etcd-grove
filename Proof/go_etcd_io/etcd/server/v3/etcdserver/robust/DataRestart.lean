@@ -259,7 +259,9 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
   imod token_alloc (GF := GF) with ⟨%γfo, -⟩
   imod token_alloc (GF := GF) with ⟨%γfic, -⟩
   imod token_alloc (GF := GF) with ⟨%γfout, -⟩
-  let g : DataG := ⟨γps, γpr, γpk, γk', γdb, γa, γv, γdr, γbn, γpn, γwt, γtk, γfo, γfic, γfout, γdt, γrt⟩
+  -- (liveinst T1, D-T1.4) the live-take tickets' registry: a fresh name
+  imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := GName) with ⟨%γlt, -⟩
+  let g : DataG := ⟨γps, γpr, γpk, γk', γdb, γa, γv, γdr, γbn, γpn, γwt, γtk, γfo, γfic, γfout, γdt, γrt, γlt⟩
   -- the born arm's floor (`dataFloorT`) from the carry's strict one
   icases dataFloorA_T c cl g x x noRec (Nat.le_refl x) $$ [Hx Htb] with Hx
   · iframe Hx; iunfold dataTakeFree; iexact Htb

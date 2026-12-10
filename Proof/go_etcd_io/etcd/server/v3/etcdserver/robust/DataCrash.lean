@@ -2618,7 +2618,7 @@ theorem dataBody_crash_run (o : Bool) : dataBodyCrashAt (GF := GF) (G := G) (.ru
 
 /-- (D5) `ropen`: as `run true`, the open's record's crash (`dataRec_crash`, keeping the payload) in place of the commit
 invariant's. -/
-theorem dataBody_crash_ropen (γo : GName) : dataBodyCrashAt (GF := GF) (G := G) (.ropen γo) := by
+theorem dataBody_crash_ropen (γo : GName) (n : DataO) : dataBodyCrashAt (GF := GF) (G := G) (.ropen γo n) := by
   intro Q L L' D tt V' Js c cl g d hQ hfs hV2 hw hJs hlk hsd hfit hD
   obtain ⟨⟨Sc, okc, hasc, nec⟩, -⟩ := id hfs
   have hSc : Sf = Sc := Hf.sem_eq.symm.trans hasc.sem_eq
@@ -2648,9 +2648,7 @@ theorem dataBody_crash_ropen (γo : GName) : dataBodyCrashAt (GF := GF) (G := G)
       crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) (i0 :: D) tt V') $$ [Hbk Hγ Hlive Hr Hc1]
   · iunfold dataBkROpen at Hbk
     icases Hbk with ⟨%Dd, #Hpin, Htok, Hl1, Hl2⟩
-    ihave Hγ : iprop(ghostVar (GF := GF) g.o.γdt (1 : Qp).half (x, Dl)) $$ [Hγ]
-    · simp only [DataG.o]; iexact Hγ
-    imod dataRec_crash Q L L' D tt V' c cl g g.o i0 J Dd x Dl γo hQ nec hdb hi0
+    imod dataRec_crash Q L L' D tt V' c cl g n i0 J Dd x Dl γo hQ nec hdb hi0
         $$ Hc1 Hl1 Hl2 Hcr HH Hpin Htok Hγ Hlive Hr with ⟨%D', %hD', Hf, HK, Hr⟩
     imodintro
     iexists D'
@@ -2873,6 +2871,12 @@ theorem dataBody_crash_ren (j : w64) : dataBodyCrashAt (GF := GF) (G := G) (.ren
   · unfold dataSnapIdleTie; iright; ileft; ipureintro; rfl
   simp only [List.append_assoc, List.singleton_append]; iexact Hr
 
+/-- (liveinst T1, D-T1.2) **The crash law at a live install** (`live j false`: the old open's commit invariant's crash
+with the rename's pair promise, the image revived from the live lend when the rename is lost; `live j true`: as
+`run false`'s, a closed, settled file at the new open's names). -/
+theorem dataBody_crash_live (j : w64) (dur : Bool) : dataBodyCrashAt (GF := GF) (G := G) (.live j dur) := by
+  sorry -- liveinst T1: helper D proves it
+
 /-- **The body's crash law** (`dataStore_crash`'s core, private), by sub-state. -/
 theorem dataBody_crash (ph : DataPh) : dataBodyCrashAt (GF := GF) (G := G) ph := by
   cases ph with
@@ -2880,8 +2884,9 @@ theorem dataBody_crash (ph : DataPh) : dataBodyCrashAt (GF := GF) (G := G) ph :=
   | opened => exact dataBody_crash_opened
   | moved => exact dataBody_crash_moved
   | run o => exact dataBody_crash_run o
-  | ropen γo => exact dataBody_crash_ropen γo
+  | ropen γo n => exact dataBody_crash_ropen γo n
   | ren j => exact dataBody_crash_ren j
+  | live j dur => exact dataBody_crash_live j dur
 
 /-! ### A crash that leaves a pending birth born (D1b, `dataBirthCrash`) -/
 

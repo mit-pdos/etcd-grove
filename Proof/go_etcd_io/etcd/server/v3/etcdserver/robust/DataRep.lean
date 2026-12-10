@@ -326,6 +326,9 @@ structure DataG where
   γdt : GName
   /-- (liveinst T3, 2026-12-10) the generation's first open's retirement one-shot (`DataG.o`'s `γrt`) -/
   γrt : GName
+  /-- (liveinst T1, D-T1.4, 2026-12-10) the registry of the generation's live-take tickets (`dataPinK g.γlt γ`, each
+  ticket `γ` a `dataLTake` mark): a live install's take of `<j>.snap.db` out of the snapshot directory -/
+  γlt : GName
 
 /-- (liveinst T2) **The generation's first open's names** (a first start's open, a restart's opens: the recovery's
 rename takes the stopped open's payload back, so its second open reuses them). A live install's new open has names of
@@ -383,11 +386,16 @@ inductive DataPh
   /-- (D5, 2026-12-09) born, a restart's crash-mode open in flight: from the open's commit point (its record pinned)
   to its commit invariant (`run true`); `bkOpenRow`'s content (the restart's `open0`, and `open1 j` after the
   recovery's rename). (D9b, 2026-12-09) At the open's token name `γo`, which the view carries (`DataView`), so a client
-  step at `(.ropen γo, J, i0)` knows the body's record token is its own. -/
-  | ropen (γo : GName)
+  step at `(.ropen γo, J, i0)` knows the body's record token is its own. (liveinst T1, D-T1.1, 2026-12-10) At the
+  open's names `n` (`DataO`): a restart's opens are at the generation's `g.o`, a live install's at its own. -/
+  | ropen (γo : GName) (n : DataO)
   /-- (D5) born, the recovery's rename of the received image `j` onto `db`: the old backend stopped (closed, settled)
   and the image's file settled, `db` naming the old file or the new after a crash; `bkRenRow`'s content (`renamed j`) -/
   | ren (j : w64)
+  /-- (liveinst T1, D-T1.2, 2026-12-10) born, a live install of the received image `j` (`applySnapshot`'s
+  `OpenSnapshotBackend`): the rename of `<j>.snap.db` onto `db` committed, the old open still running and current;
+  `dur = false` before the rename's `syncDir`, `dur = true` after it (the old open retired, the new backend closed). -/
+  | live (j : w64) (dur : Bool)
 
 /-- (H7-d11, 2026-12-09) **Before the backend's move** (`first`, `opened`): no durable spine `member/snap` in the body,
 no image received (the body's `d.snaps = ∅`); their crash cases take no `snapDirKept` (`dataBodyCrashAt`). -/
@@ -396,8 +404,9 @@ def DataPh.preMove : DataPh → Bool
   | .opened => true
   | .moved => false
   | .run _ => false
-  | .ropen _ => false
+  | .ropen _ _ => false
   | .ren _ => false
+  | .live _ _ => false
 
 /-- (D10, H7-D10e 2026-12-09) **The open arms**: an open current (its payload outside the body; the arm's pair and
 abstract state are the ones at the open). -/
@@ -405,7 +414,8 @@ def DataPh.openArm : DataPh → Bool
   | .opened => true
   | .moved => true
   | .run _ => true
-  | .ropen _ => true
+  | .ropen _ _ => true
+  | .live _ false => true
   | _ => false
 
 /-- (D10, H7-D10e 2026-12-09, ledger "D10"; coordinator-approved) **The crash relation at a sub-state**: a crash outcome
@@ -418,19 +428,25 @@ def dataAbsCrashP (ph : DataPh) (d d' : DataAbs) : Prop :=
 
 theorem dataAbsCrashP_of {ph : DataPh} {d d' : DataAbs} (h : dataAbsCrash d d') : dataAbsCrashP ph d d' := .inl h
 
+/-- (liveinst T1) The dummy open names of `DataPh.code`'s constructors without any. -/
+def DataO.dummy : DataO := ⟨0, 0, 0⟩
+
 /-- (D9) `DataPh`'s code, injective (for `DataView`'s ghost variable). -/
-def DataPh.code : DataPh → Nat × w64 × GName
-  | .first => (0, 0, 0)
-  | .opened => (1, 0, 0)
-  | .moved => (2, 0, 0)
-  | .run false => (3, 0, 0)
-  | .run true => (4, 0, 0)
-  | .ropen γo => (5, 0, γo)
-  | .ren j => (6, j, 0)
+def DataPh.code : DataPh → Nat × w64 × GName × DataO
+  | .first => (0, 0, 0, .dummy)
+  | .opened => (1, 0, 0, .dummy)
+  | .moved => (2, 0, 0, .dummy)
+  | .run false => (3, 0, 0, .dummy)
+  | .run true => (4, 0, 0, .dummy)
+  | .ropen γo n => (5, 0, γo, n)
+  | .ren j => (6, j, 0, .dummy)
+  | .live j false => (7, j, 0, .dummy)
+  | .live j true => (8, j, 0, .dummy)
 
 theorem DataPh.code_inj : Function.Injective DataPh.code := by
   intro a b h
-  rcases a with _ | _ | _ | ⟨_ | _⟩ | ga | ja <;> rcases b with _ | _ | _ | ⟨_ | _⟩ | gb | jb <;>
+  rcases a with _ | _ | _ | ⟨_ | _⟩ | ⟨ga, na⟩ | ja | ⟨ja, _ | _⟩ <;>
+    rcases b with _ | _ | _ | ⟨_ | _⟩ | ⟨gb, nb⟩ | jb | ⟨jb, _ | _⟩ <;>
     simp_all [DataPh.code]
 
 noncomputable instance DataPh.countable : Pos.Countable DataPh :=
@@ -700,6 +716,11 @@ def dataDbNameV (g : DataG) (ph : DataPh) (J i0 : Ino) : IProp GF :=
 def dataRenNameV (g : DataG) (j : w64) (J i0 is : Ino) (xr : Nat) (er : Fs.LogEntry) : IProp GF :=
   iprop(dataRenName J i0 is xr er ∗ dataView g (.ren j, J, is))
 
+/-- (liveinst T1, D-T1.2) The body's name `db` during a live install of the image `j`, before the rename's `syncDir`:
+the rename's claim and pair promise, and the view at the renamed inode `is`. -/
+def dataLiveNameV (g : DataG) (j : w64) (J i0 is : Ino) (xr : Nat) (er : Fs.LogEntry) : IProp GF :=
+  iprop(dataRenName J i0 is xr er ∗ dataView g (.live j false, J, is))
+
 /-! ### The snapshot directory's claim in a fresh row (route (A)) -/
 
 /-- (route (A)) **The data directory's claims below `jd`, with the snapshot directory's invariant**: as
@@ -933,6 +954,17 @@ theorem dataTakeMark_agree (g : DataG) (j j' : w64) (Js Js' : Ino) :
   icases dghostVar_agree g.γtk _ _ _ _ $$ H1 H2 with %hag
   simp only [Prod.mk.injEq, Option.some.injEq] at hag
   ipureintro; exact ⟨hag.1.1, hag.1.2⟩
+
+/-- (liveinst T1, D-T1.4, 2026-12-10) **A live take's ticket `γ`, made at `j` in the directory `Js`** (persistent: `γ`
+discarded at `some (j, Js)`). Pinned in the generation's registry `g.γlt` (`dataPinK g.γlt γ`). -/
+def dataLTake (γ : GName) (j : w64) (Js : Ino) : IProp GF :=
+  dghostVar γ DFrac.discard (some (j, Js) : Option (w64 × Ino))
+
+instance dataLTake_persistent (γ : GName) (j : w64) (Js : Ino) : Persistent (dataLTake (GF := GF) γ j Js) := by
+  unfold dataLTake; infer_instance
+
+instance dataLTake_timeless (γ : GName) (j : w64) (Js : Ino) : Timeless (dataLTake (GF := GF) γ j Js) := by
+  unfold dataLTake; infer_instance
 
 end takeG
 
@@ -1311,6 +1343,13 @@ def dataLend (c : DataN) (cl : DataCl GF) (g : DataG) (j : w64) (Js : Ino) : IPr
     osNames Js (.only [b]) (DFrac.own (1 : Qp).half) h ∗ nameCrash h Js b (durNamed i) ∗
     fileHoldsMDurS i Dj ∗ □ dataImgG c cl g j Dj)
 
+/-- (liveinst T1, D-T1.4, 2026-12-10) **A live take's lend record** (the `live j false` arm's): the lend record of the
+image `<j>.snap.db` a live install took out of the snapshot directory, at some directory `Js` (`dataLend`'s: the
+source's half claim, its crash promise, the settled file and the image's certificate), without the floor. A crash that
+loses the rename revives the image from it. -/
+def dataLiveLend (c : DataN) (cl : DataCl GF) (g : DataG) (j : w64) : IProp GF :=
+  iprop(∃ Js : Ino, dataLend c cl g j Js)
+
 /-- (#92 d4 M′ C2 step 2, 2026-12-10, ledger "#92 d4 M′ C2/C3") **The lent rename's committed record**: what the store
 keeps once the revival's rename of the lent `<j>.snap.db` (the `ren jr` arm's file `is`, image `Ds`) has committed, the
 rename's entry `er` logged at `xr`: the take is at the rename's index (`j = jr`), the image's index reaches it
@@ -1657,10 +1696,10 @@ def dataBodyAt (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) : DataPh �
       dataFloorT c cl g x noRec ∗
       osSpineDur jd [go!"member", go!"snap"] J ∗ dataDbNameV g (.run o) J i0 ∗
       dataBkRun c cl g o n i0 Dl Dc ∗ ghostVar n.γdt (1 : Qp).half (x, Dl) ∗ dataSnapsB c g true d ∗ dataLive n)
-  | .ropen γo => iprop(∃ (jd J i0 : Ino) (Dl Dc : backend.Data) (x : Nat),
+  | .ropen γo n => iprop(∃ (jd J i0 : Ino) (Dl Dc : backend.Data) (x : Nat),
       ⌜dataDbTie d Dl Dc ∧ (c.dd, jd) ∈ c.R ∧ x ≤ cl.idx Dl ∧ x ≤ cl.idx Dc ∧ dbLive Dl ∧ dbLive Dc⌝ ∗ dataBorn c.γf ∗
       dataFloorT c cl g x noRec ∗
-      osSpineDur jd [go!"member", go!"snap"] J ∗ dataDbNameV g (.ropen γo) J i0 ∗ dataBkROpen g g.o i0 γo ∗ ghostVar g.γdt (1 : Qp).half (x, Dl) ∗ dataSnapsB c g true d ∗ dataLive g.o)
+      osSpineDur jd [go!"member", go!"snap"] J ∗ dataDbNameV g (.ropen γo n) J i0 ∗ dataBkROpen g n i0 γo ∗ ghostVar n.γdt (1 : Qp).half (x, Dl) ∗ dataSnapsB c g true d ∗ dataLive n)
   | .ren j => iprop(∃ (jd J i0 is : Ino) (Ka Kb Dn Ds : backend.Data) (x xr : Nat) (er : Fs.LogEntry),
       ⌜d.db = some Dn ∧ d.pend = some Ds ∧ (c.dd, jd) ∈ c.R ∧ x ≤ cl.idx Dn ∧ x ≤ cl.idx Ds ∧
         (Dn = Ka ∨ Dn = Kb) ∧ (Ds = Ka ∨ Ds = Kb) ∧ dbLive Dn ∧ dbLive Ds⌝ ∗ dataBorn c.γf ∗
@@ -1668,6 +1707,19 @@ def dataBodyAt (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) : DataPh �
       osSpineDur jd [go!"member", go!"snap"] J ∗ dataRenNameV g j J i0 is xr er ∗ bbolt.fileHoldsMDurC i0 Dn ∗ bbolt.fileHoldsMDurC is Ds ∗
       cl.KBc Ka Kb ∗ dataSnapsB c g true d ∗
       (ghostVar g.γdb 1 (Ka, Kb) ∗ ∃ w : Nat × backend.Data, ghostVar g.γdt 1 w ∗ dataLive g.o))
+  | .live j false => iprop(∃ (jd J i0 is : Ino) (Dl Dc Ds : backend.Data) (x xs xr : Nat) (er : Fs.LogEntry) (n m : DataO),
+      ⌜d.db = some Dl ∧ d.pend = some Ds ∧ (c.dd, jd) ∈ c.R ∧ x ≤ cl.idx Dl ∧ x ≤ cl.idx Dc ∧ xs ≤ cl.idx Ds ∧
+        dbLive Dl ∧ dbLive Dc ∧ dbLive Ds⌝ ∗ dataBorn c.γf ∗
+      dataFloorT c cl g x noRec ∗ osSpineDur jd [go!"member", go!"snap"] J ∗
+      dataLiveNameV g j J i0 is xr er ∗
+      dataBkOpen g n i0 ∗ ghostVar n.γdt (1 : Qp).half (x, Dl) ∗ dataLive n ∗
+      bbolt.fileHoldsMDurC is Ds ∗ dataKB m cl Ds Ds ∗ ghostVar m.γdt (1 : Qp).half (xs, Ds) ∗ dataLive m ∗
+      dataLiveLend c cl g j ∗ dataSnapsB c g true d)
+  | .live j true => iprop(∃ (jd J is : Ino) (Ds : backend.Data) (x : Nat) (m : DataO),
+      ⌜d.db = some Ds ∧ d.pend = none ∧ (c.dd, jd) ∈ c.R ∧ x ≤ cl.idx Ds ∧ dbLive Ds⌝ ∗ dataBorn c.γf ∗
+      dataFloorT c cl g x noRec ∗ osSpineDur jd [go!"member", go!"snap"] J ∗ dataDbNameV g (.live j true) J is ∗
+      fileHoldsMDurS is Ds ∗ dataKB m cl Ds Ds ∗ ghostVar m.γdt (1 : Qp).half (x, Ds) ∗ dataLive m ∗
+      dataSnapsB c g true d)
 
 /-- **The component's representation** (private): the abstract state's authoritative half (D6: the client holds the
 other, `walStore`'s shape) and the body at that state, at some sub-state. -/
@@ -1822,6 +1874,10 @@ instance dataRenNameV_timeless (g : DataG) (j : w64) (J i0 is : Ino) (xr : Nat) 
     Timeless (dataRenNameV (GF := GF) g j J i0 is xr er) := by
   unfold dataRenNameV; infer_instance
 
+instance dataLiveNameV_timeless (g : DataG) (j : w64) (J i0 is : Ino) (xr : Nat) (er : Fs.LogEntry) :
+    Timeless (dataLiveNameV (GF := GF) g j J i0 is xr er) := by
+  unfold dataLiveNameV; infer_instance
+
 instance dataBkOpen_timeless (g : DataG) (o : DataO) (i0 : Ino) : Timeless (dataBkOpen (GF := GF) g o i0) := by
   unfold dataBkOpen; infer_instance
 
@@ -1930,6 +1986,11 @@ instance dataLend_timeless (c : DataN) (cl : DataCl GF) (g : DataG) (j : w64) (J
   haveI := cl.hImgT
   unfold dataLend nameCrash bbolt.fileHoldsMDurS dataImgG dataImg; infer_instance
 
+instance dataLiveLend_timeless (c : DataN) (cl : DataCl GF) (g : DataG) (j : w64) :
+    Timeless (dataLiveLend (GF := GF) c cl g j) := by
+  haveI := fun Js => dataLend_timeless (GF := GF) c cl g j Js
+  unfold dataLiveLend; infer_instance
+
 instance dataRenRec_timeless (c : DataN) (cl : DataCl GF) (g : DataG) (jr : w64) (is : Ino) (Ds : backend.Data)
     (xr : Nat) (er : Fs.LogEntry) (j : w64) (Js : Ino) : Timeless (dataRenRec (GF := GF) c cl g jr is Ds xr er j Js) := by
   haveI := cl.hImgT
@@ -1979,6 +2040,9 @@ instance dataBodyAt_timeless (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataA
   haveI := fun J i0 => dataDbName_timeless (GF := GF) J i0
   haveI := fun ph J i0 => dataDbNameV_timeless (GF := GF) g ph J i0
   haveI := fun j J i0 is => dataRenNameV_timeless (GF := GF) g j J i0 is
+  haveI := fun j J i0 is => dataLiveNameV_timeless (GF := GF) g j J i0 is
+  haveI := fun j => dataLiveLend_timeless (GF := GF) c cl g j
+  haveI := fun o Dl Dc => dataKB_timeless (GF := GF) o cl Dl Dc
   haveI := fun made => dataSnapsB_timeless (GF := GF) c g made d
   haveI := fun e blank jd cd ms n Dd => dataDirs_timeless (GF := GF) c g e blank jd cd ms n Dd
   haveI := fun j cs j' => osSpineDur_timeless (GF := GF) j cs j'
@@ -1986,7 +2050,7 @@ instance dataBodyAt_timeless (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataA
   haveI := dataKBLeft_timeless (GF := GF) cl d
   haveI := fun b => dataFirstLife_timeless (GF := GF) cl g d b
   haveI := dataFirstLeft_timeless (GF := GF) c cl g d
-  cases ph <;> simp only [dataBodyAt] <;> infer_instance
+  rcases ph with _ | _ | _ | _ | _ | _ | ⟨_, _ | _⟩ <;> simp only [dataBodyAt] <;> infer_instance
 
 /-- ((C), H7-d11 2026-12-09) **At no backend and nothing pending, the lifecycle is `absent`**: every sub-state but
 `first` ties a backend (`dataDbTie`, `ren`'s `d.db = some Dn`), and `first` at rest ties `absent` (`freshTie` at
@@ -2037,7 +2101,7 @@ theorem dataBody_absent (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (
     simp only [dataBodyAt]
     iintro ⟨⟨%jd, %J, %i0, %Dl, %Dc, %x, %no, %htie, -⟩, -⟩
     ipureintro; exfalso; have := htie.1.1; rw [hdb] at this; cases this
-  | ropen γo =>
+  | ropen γo n =>
     simp only [dataBodyAt]
     iintro ⟨⟨%jd, %J, %i0, %Dl, %Dc, %x, %htie, -⟩, -⟩
     ipureintro; exfalso; have := htie.1.1; rw [hdb] at this; cases this
@@ -2045,6 +2109,14 @@ theorem dataBody_absent (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (
     simp only [dataBodyAt]
     iintro ⟨⟨%jd, %J, %i0, %is, %Ka, %Kb, %Dn, %Ds, %x, %xr, %er, %htie, -⟩, -⟩
     ipureintro; exfalso; have := htie.1; rw [hdb] at this; cases this
+  | live j dur =>
+    cases dur
+    · simp only [dataBodyAt]
+      iintro ⟨⟨%jd, %J, %i0, %is, %Dl, %Dc, %Ds, %x, %xs, %xr, %er, %n, %m, %htie, -⟩, -⟩
+      ipureintro; exfalso; have := htie.1; rw [hdb] at this; cases this
+    · simp only [dataBodyAt]
+      iintro ⟨⟨%jd, %J, %is, %Ds, %x, %m, %htie, -⟩, -⟩
+      ipureintro; exfalso; have := htie.1; rw [hdb] at this; cases this
 
 end timeless
 
