@@ -321,7 +321,7 @@ theorem dataBody_view (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (ph
     cases dur
     · simp only [dataBodyAt]
       iintro ⟨%jd, %J, %i0, %is, %Dl, %Dc, %Ds, %x, %xs, %xr, %er, %nn, %h, H1, H2, H3, Hdn, H5, H6, H7, H8, H9,
-        H10, H11, H12, H13⟩
+        H10, H11, H12⟩
       iunfold dataLiveNameV at Hdn
       icases Hdn with ⟨Hdn, Hv⟩
       iexists (DataPh.live j false m, J, is)
@@ -330,7 +330,7 @@ theorem dataBody_view (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (ph
       iintro Hv
       iexists jd, J, i0, is, Dl, Dc, Ds, x, xs, xr, er, nn
       isplitr; · ipureintro; exact h
-      iframe H1 H2 H3 H5 H6 H7 H8 H9 H10 H11 H12 H13
+      iframe H1 H2 H3 H5 H6 H7 H8 H9 H10 H11 H12
       iunfold dataLiveNameV
       iframe Hdn Hv
     · simp only [dataBodyAt]
