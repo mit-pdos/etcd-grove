@@ -69,9 +69,11 @@ theorem bootStore_holds (Hp : persistent.law (GF := GF)) : bootStore.law (GF := 
     iexists []
     iframe Hlb
     ipureintro
-    refine ⟨h0, fun cs hcs k v l hk => ?_⟩
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hcs
-    rcases hcs with rfl | rfl <;> simp at hk
+    refine ⟨h0, fun cs hcs k v l hk => ?_, fun cs hcs => ?_⟩
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at hcs
+      rcases hcs with rfl | rfl <;> simp at hk
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at hcs
+      rcases hcs with rfl | rfl <;> simp
   iunfold crevOk
   ileft; ipureintro; rfl
 

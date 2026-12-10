@@ -629,6 +629,7 @@ theorem kvInvOn_alloc_boot (γs : ServerRaftNames) (γk : KVNames)
     (hcc : ∀ e ∈ γs.raft.boot, ccIdOf e.Data' = W64 0 ∧ ccBootOk γs.raft.cfg e.Data')
     (hc0 : γk.c0 = W64 0) (hch : γk.ch0 = apply.alarmChain true false false)
     (hlog : γk.log0 ≠ []) (hln : mvcc.LogNoLease γk.log0) (hlk : mvcc.LogPutsLe etcdKeyMax γk.log0)
+    (hnd : txn.NoDupKeysPerRev γk.log0)
     (hsm : γk.log0.length ≤ 2 ^ 61 ∧ γs.raft.boot.length ≤ 2 ^ 61)
     -- (auth-lease S3a) the grant prefixes' condition of the names, as `kvInv_alloc_boot`'s
     (hpo : kvPfxOk γk)
@@ -762,7 +763,7 @@ theorem kvInvOn_alloc_boot (γs : ServerRaftNames) (γk : KVNames)
       iframe Hcl
       isplitr
       · ipureintro
-        exact ⟨hshape, hccl, fun m hm => entryPutsOk_conf m (by rw [hty m hm]; decide), hlk,
+        exact ⟨hshape, hccl, fun m hm => entryPutsOk_conf m (by rw [hty m hm]; decide), ⟨hlk, hnd⟩,
           fun m hm => attrEntryOk_conf _ m (by rw [hty m hm]; decide)⟩
       · iexists wl; iframe Hpin; ipureintro
         exact ⟨fun w hw => ⟨hwl w hw, fun m hm => entryInW_conf w m (hconf m hm)⟩, hwlau⟩

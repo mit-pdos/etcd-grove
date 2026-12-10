@@ -59,10 +59,13 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 /-- **The log `log` is the KV model of a committed raft log** (persistent, timeless:
 `srvRLogLb_timeless`, raft's API exporting `isCommittedLogLb_timeless`): the server's raft witness
 (`kvLogAt`'s, without the index). Today's `kvCert`/`certOk` role. No receipt: the apply thread
-needs the witness of a target log before the update that gives the receipt fires. -/
+needs the witness of a target log before the update that gives the receipt fires. Its keys short
+(R8), and (#92 watchdist G1, 2026-12-10) each key written at most once a revision
+(`kvRaftOfOn_noDup_shape`: the KV invariant's entries, a transaction's keys distinct by the fork's
+`checkIntervals` fix, `a86c6b486`; the start log's, `kvWork`'s, every deployment starting at `[[], []]`). -/
 def kvNx (γr : ReadNames) (log : mvcc.Log) : IProp GF :=
   iprop(∃ A : List EntryModel, srvRLogLb γr.raft A ∗ ⌜kvModel γr.kv A = log ∧
-    mvcc.LogPutsLe etcdKeyMax log⌝)
+    mvcc.LogPutsLe etcdKeyMax log ∧ txn.NoDupKeysPerRev log⌝)
 
 /-- **The compaction revision is permitted** (persistent): never compacted, or a cluster permit
 (`kvCpOk γr.kv`'s; the `cmp` removal's Stage B, 2026-12-06: no longer `-1` in a cluster of compaction mode
@@ -228,8 +231,21 @@ theorem histLb_pure (hrb : receiptBound GF ≤ 2 ^ 62) (γr : ReadNames) (on : B
   have hs : txn.LogSmall L' := by
     unfold txn.LogSmall txn.logChanges; unfold mvcc.logCh at Hm; omega
   have hl : L.length ≤ L'.length := hp.1.length_le
-  refine ⟨logWf'_of_prefix hp.1 hp.2, ?_, logSmall_of_prefix hp.1 hs, hA.2.prefix hp.1⟩
+  refine ⟨logWf'_of_prefix hp.1 hp.2, ?_, logSmall_of_prefix hp.1 hs, hA.2.1.prefix hp.1⟩
   unfold mvcc.logCh at hlen Hm; omega
+
+omit package_sem in
+/-- **A certified notified-log bound writes each key at most once a revision** (#92 watchdist G1,
+2026-12-10; `histLb_pure`'s sibling): a prefix of a log its witness `kvNx` says so of. -/
+theorem histLb_noDup (γr : ReadNames) (on : Bool) (γs : KVSNames) (L : mvcc.Log) :
+    histLb (GF := GF) γr on γs L ⊢ ⌜txn.NoDupKeysPerRev L⌝ := by
+  unfold histLb
+  iintro ⟨-, %L', %hp, Hnx, -, -⟩
+  iunfold kvNx at Hnx
+  icases Hnx with ⟨%A, -, %hA⟩
+  ipureintro
+  intro cs hcs
+  exact hA.2.2 cs (hp.1.subset hcs)
 
 end defsHeap
 
@@ -412,7 +428,7 @@ abbrev restoreArgs.law : Prop :=
     (u : Bool) (Ls : List w64) (dq : DFrac) (f : GoFunc) (Pre Q' Post : IProp GF),
   let σ' := stAt (kvModel γr.kv A') (crevOf γr.kv A')
   log = kvModel γr.kv A → c = crevOf γr.kv A → A <+: A' → MvccReachable σ' →
-  mvcc.LogPutsLe etcdKeyMax σ'.log →
+  mvcc.LogPutsLe etcdKeyMax σ'.log ∧ txn.NoDupKeysPerRev σ'.log →
   (∀ it lid, (mvcc.pendItems σ'.log []).lookup it = some lid →
     lid ∈ Ls ∧ (it.Key'.length : Int) < 2 ^ 63 - 1) →
   kvStoreInv (GF := GF) kv γ γr on γs ∗ wSt γs log c ∗ crOwn γs c ∗ srvRLogLb γr.raft A' ∗

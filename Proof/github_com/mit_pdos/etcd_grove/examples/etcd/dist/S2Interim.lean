@@ -266,12 +266,16 @@ fire law bind: it takes `□ W.histLb L`, while a response (`watchDnT` → `mvcc
 meets the fire law vacuously and its server sends invented events (axiom review of 2026-12-05, refuted on paper:
 `notes/axiom-review/p2-watch-c.md`). (#92 watchdist, 2026-12-10) And `W`'s laws the client's watch proof reads
 (`client.srvWLaws` but its comparability law): certified logs prefix-closed, each well formed, of fewer than `2 ^ 63`
-revisions, small, its keys short; `crevOk` persistent; and every certified log a lower bound of the mono list
+revisions, small, its keys short, and (#92 watchdist G1, 2026-12-10) writing each key at most once a revision
+(`txn.NoDupKeysPerRev`, what `Watch_dist`'s exact event ranges rest on: true of the verified code by the fork's
+`checkIntervals` fix `a86c6b486`, which refuses a transaction writing a key twice, so that the KV invariant's entries
+carry `txn.txnKeysNodup` in their shape, `logShapeOn`; upstream etcd lets a nested transaction's put and a sibling's
+delete of one key through, `issues/etcd-txn-check-intervals-sibling.md`); `crevOk` persistent; and every certified log a lower bound of the mono list
 `W.nlog`, which the stream publishes (`v3rpc.auxOf`). The entry names its `R W` per response, but a stream has one
 server (Go: one gRPC stream is one server's handler run): through the stream's published name, two responses' certified
 logs are of one list, hence prefix-comparable (`monoListLbOwn`'s agreement), which the client's cursor needs across a
 stream (`WatchCompl.cLog_cmp`). A real member's facts (`etcdstart.srvWOf`) have all of them (`ServeOffWatch.srvWOf_entryLaws`:
-`srvApi.histLb`'s definition and `histLb_pure`). The list binds only within one stream: across a resume (which may
+`srvApi.histLb`'s definition, `histLb_pure` and `histLb_noDup`). The list binds only within one stream: across a resume (which may
 reach another member, with another list) a client keeps only what the fire law gives, a prefix of a state of `γk`. What binds a stream's events and compaction responses to the cluster's KV (`WatchDist.lean`'s
 trigger (2): "the entry must bind the handler to `Γ`'s members"); a member at KV names `kvSame` to
 `γk` has it from `srvKVFacts`. -/
@@ -285,7 +289,7 @@ def watchSrvAtV (γk : KVNames) (mid : w64) (R : v3rpc.WSrv GF) (W : v3rpc.SrvW 
     (□ ∀ L : mvcc.Log, W.histLb L -∗ □ W.histLb L) ∗
     (□ ∀ (L L' : mvcc.Log), ⌜L' <+: L⌝ -∗ W.histLb L -∗ W.histLb L') ∗
     (□ ∀ L : mvcc.Log, W.histLb L -∗ ⌜mvcc.LogWf' L ∧ L.length < 2 ^ 63 ∧ txn.LogSmall L ∧
-      mvcc.LogPutsLe etcdKeyMax L⌝) ∗
+      mvcc.LogPutsLe etcdKeyMax L ∧ txn.NoDupKeysPerRev L⌝) ∗
     (□ ∀ c : Int, W.crevOk c -∗ □ W.crevOk c) ∗
     (□ ∀ L : mvcc.Log, W.histLb L -∗ monoListLbOwn W.nlog L))
 
