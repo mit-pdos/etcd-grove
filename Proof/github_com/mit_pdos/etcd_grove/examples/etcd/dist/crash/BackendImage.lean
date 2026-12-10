@@ -274,6 +274,10 @@ theorem crashImage_ofR (k : SrvKN GF) (id : w64) (dd : GoString) (r' : GName) (S
   isplitr; · ipureintro; exact ⟨hi1, hi2, hi3⟩
   isplitl [Hmv]; · iexact Hmv
   isplitr; · iexact Hpair
+  -- cindex2 TODO (GAP-B, keepfix (c) step 2, T6): the crashed backend's raft-term key certified. The image rows
+  -- (`memberImageRowsR`, from the slot's `bkTermRow`) say nothing of the key; `metaTMR`'s opened case has no
+  -- certificate either.
+  isplitr; · sorry
   isplitr; · iexact Hconf
   isplitl [Hcw]; · iexact Hcw
   isplitl [Hsc Hl]

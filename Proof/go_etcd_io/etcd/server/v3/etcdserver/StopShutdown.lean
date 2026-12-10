@@ -839,6 +839,11 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   isplitr
   · iexact Hpair
   isplitr
+  · -- cindex2 TODO (GAP-B, keepfix (c) step 2): the stopped backend's raft-term key certified (`srvDiskImageAt`'s
+    -- T5 row). `metaTMR` (T3) certifies the tagged case only; the opened case (`key = π.rk0`, no commit since the open
+    -- or a snapshot install) has no certificate anywhere (`bootOkRK`, `ApplyPhys`, `srvImage` carry none).
+    sorry
+  isplitr
   · ipureintro; rw [HbL]; omega
   isplitr
   · ipureintro; exact hconf
