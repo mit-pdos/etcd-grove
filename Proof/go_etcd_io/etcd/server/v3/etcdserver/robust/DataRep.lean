@@ -320,6 +320,10 @@ structure DataCl (GF : BundledGFunctors) where
   imgC : w64 → backend.Data → IProp GF
   idx : backend.Data → Nat
   hKBt : ∀ Dl Dc, Timeless (KBc Dl Dc)
+  /-- (H7-lend2 2026-12-09, ledger "`DataCl.hImgT`") **The image certificate is timeless**, so that the take's lend record
+  (`dataLend`, in the timeless body) keeps it for a crash's revival of the lent image. At the member: `srvImageM γ`,
+  `srvImageM_timelessW` (`DataClWitness.lean`). -/
+  hImgT : ∀ i D, Timeless (imgC i D)
   /-- (D1, 2026-12-09) **The payload read at either of its data** (today's `srvKB_at`): what a crash keeps of the
   payload at the backend the crash leaves (`dataCarry`'s born arm). -/
   KBat : ∀ (Dl Dc D : backend.Data), D = Dl ∨ D = Dc → KBc Dl Dc ⊢ KBc D D
@@ -1228,15 +1232,16 @@ lent file's directory") -/
 /-- **The lend record**: what the store keeps of the snapshot file `<j>.snap.db` it lent to the revival's take (code holds
 the other half of the name's claim, `snapHeldQ … ½ Js …`): its half of the claim on the name in the member's snapshot
 directory `Js` (pinned: the path `config.snapDirOf c.dd` at the store's roots `c.R` names `Js`), the name's crash
-promise (saved, durable), the settled durable file and its image `Dj` in the component's map. A crash before the
-rename is durable finds the file here. -/
-def dataLend (c : DataN) (g : DataG) (j : w64) (Js : Ino) : IProp GF :=
+promise (saved, durable), the settled durable file and its image `Dj`'s certificate (`□ dataImgG`, timeless by
+`DataCl.hImgT`: H7-lend2 2026-12-09, ledger "`DataCl.hImgT`"). A crash before the rename is durable finds the file here,
+and its certificate for the image's revival into the snapshot directory. -/
+def dataLend (c : DataN) (cl : DataCl GF) (g : DataG) (j : w64) (Js : Ino) : IProp GF :=
   iprop(⌜∃ c, theFs GF = some c⌝ ∗ ∃ (b : GoString) (h : NamesH) (i : Ino) (Dj : backend.Data),
     ⌜snap.snapDBPath (config.snapDirOf c.dd) j = child (config.snapDirOf c.dd) b ∧ NameOk b ∧
       h.cur !! b = some (.file i)⌝ ∗
     osPathS c.R (config.snapDirOf c.dd) DFrac.discard Js ∗
     osNames Js (.only [b]) (DFrac.own (1 : Qp).half) h ∗ nameCrash h Js b (durNamed i) ∗
-    fileHoldsMDurS i Dj ∗ ghostMapElem c.γs j DFrac.discard Dj)
+    fileHoldsMDurS i Dj ∗ □ dataImgG c cl g j Dj)
 
 /-- (gap (L), H7-restcrash 2026-12-09; (β′); M′'s lend, H7-lend 2026-12-09, ledger "M′ lend body addendum") **The born
 arms' floor**: the index floor's authority at `x` and the removal counter's at `n ≤ x + 1` (`dataFloorA`'s), and the
@@ -1245,14 +1250,14 @@ directory `Js` (`dataTakeMark`) and then lent (`dataLend`: the store keeps the f
 the counter to `j + 1`, `dataRen_done`) or, in the rename's arm (`r = true`), committed (the record joined into the
 rename's name, `dataRenName`). The counter stays at most `x + 1` in every state, so a crash leaves the strict floor
 (`dataFloorT_crash`) with no gap. -/
-def dataFloorT (c : DataN) (g : DataG) (x : Nat) (r : Bool) : IProp GF :=
+def dataFloorT (c : DataN) (cl : DataCl GF) (g : DataG) (x : Nat) (r : Bool) : IProp GF :=
   iprop(monoNatAuthOwn c.γix 1 x ∗ ∃ n : Nat, monoNatAuthOwn c.γrm 1 n ∗ ⌜n ≤ x + 1⌝ ∗
     ((∃ x0 : Nat, dataTakeFree g x0 ∗ ⌜x ≤ x0⌝) ∨
-      ∃ (j : w64) (Js : Ino), dataTakeMark g j Js ∗ (dataLend c g j Js ∨ ⌜n = uint.nat j + 1⌝ ∨ ⌜r = true⌝)))
+      ∃ (j : w64) (Js : Ino), dataTakeMark g j Js ∗ (dataLend c cl g j Js ∨ ⌜n = uint.nat j + 1⌝ ∨ ⌜r = true⌝)))
 
 /-- The strict floor, with the body's half of the take token at `x0 ≥ x`, is a born arm's. -/
-theorem dataFloorA_T (c : DataN) (g : DataG) (x x0 : Nat) (r : Bool) (hx : x ≤ x0) :
-    dataFloorA (GF := GF) c x ∗ dataTakeFree (GF := GF) g x0 ⊢ dataFloorT (GF := GF) c g x r := by
+theorem dataFloorA_T (c : DataN) (cl : DataCl GF) (g : DataG) (x x0 : Nat) (r : Bool) (hx : x ≤ x0) :
+    dataFloorA (GF := GF) c x ∗ dataTakeFree (GF := GF) g x0 ⊢ dataFloorT (GF := GF) c cl g x r := by
   unfold dataFloorA dataFloorT
   iintro ⟨⟨Hx, %n, Hn, %hn⟩, Ht⟩
   iframe Hx; iexists n; iframe Hn
@@ -1262,8 +1267,8 @@ theorem dataFloorA_T (c : DataN) (g : DataG) (x x0 : Nat) (r : Bool) (hx : x ≤
 
 /-- (β′) **The take's opening of the floor**: with code's half of the take token at `x0`, the body's floor is untaken
 (a mark would disagree with the half), its token half at the same `x0`, and the removal counter at most `x + 1`. -/
-theorem dataFloorT_open (c : DataN) (g : DataG) (x x0 : Nat) (r : Bool) :
-    dataFloorT (GF := GF) c g x r ∗ dataTakeFree (GF := GF) g x0 ⊢
+theorem dataFloorT_open (c : DataN) (cl : DataCl GF) (g : DataG) (x x0 : Nat) (r : Bool) :
+    dataFloorT (GF := GF) c cl g x r ∗ dataTakeFree (GF := GF) g x0 ⊢
       monoNatAuthOwn c.γix 1 x ∗ ⌜x ≤ x0⌝ ∗ (∃ n : Nat, monoNatAuthOwn c.γrm 1 n ∗ ⌜n ≤ x + 1⌝) ∗
         dataTakeFree g x0 ∗ dataTakeFree g x0 := by
   unfold dataFloorT
@@ -1284,9 +1289,9 @@ theorem dataFloorT_open (c : DataN) (g : DataG) (x x0 : Nat) (r : Bool) :
 /-- (β′; M′'s lend) **The take's closing of the floor**: both halves of the take token, at the directory `Js` of the lent
 claim and with the lend record, give the lent floor and the persistent mark (the counter is not raised: the take lends,
 it does not remove). -/
-theorem dataFloorT_mark (c : DataN) (g : DataG) (x x0 n : Nat) (r : Bool) (j : w64) (Js : Ino) (hn : n ≤ x + 1) :
+theorem dataFloorT_mark (c : DataN) (cl : DataCl GF) (g : DataG) (x x0 n : Nat) (r : Bool) (j : w64) (Js : Ino) (hn : n ≤ x + 1) :
     ⊢ monoNatAuthOwn (GF := GF) c.γix 1 x -∗ monoNatAuthOwn c.γrm 1 n -∗ dataTakeFree g x0 -∗
-      dataTakeFree g x0 -∗ dataLend c g j Js ==∗ dataFloorT c g x r ∗ dataTakeMark g j Js := by
+      dataTakeFree g x0 -∗ dataLend c cl g j Js ==∗ dataFloorT c cl g x r ∗ dataTakeMark g j Js := by
   iintro Hx Hn Ht1 Ht2 Hl
   unfold dataTakeFree
   imod dghostVar_update_halves ((some (uint.nat j, Js), x0) : Option (Nat × Ino) × Nat) g.γtk _ _ $$ Ht1 Ht2
@@ -1306,10 +1311,10 @@ theorem dataFloorT_mark (c : DataN) (g : DataG) (x x0 n : Nat) (r : Bool) (j : w
 
 /-- (M′'s lend) **A born arm's floor at a crash**: the strict floor (every state keeps the counter at most `x + 1`), and
 what the take left: nothing, or its mark with the lend record, done, or committed (the rename's arm). -/
-theorem dataFloorT_crash (c : DataN) (g : DataG) (x : Nat) (r : Bool) :
-    dataFloorT (GF := GF) c g x r ⊢ dataFloorA (GF := GF) c x ∗
+theorem dataFloorT_crash (c : DataN) (cl : DataCl GF) (g : DataG) (x : Nat) (r : Bool) :
+    dataFloorT (GF := GF) c cl g x r ⊢ dataFloorA (GF := GF) c x ∗
       (iprop(True) ∨ ∃ (j : w64) (Js : Ino), dataTakeMark g j Js ∗
-        (dataLend c g j Js ∨ monoNatLbOwn c.γrm (uint.nat j + 1) ∨ ⌜r = true⌝)) := by
+        (dataLend c cl g j Js ∨ monoNatLbOwn c.γrm (uint.nat j + 1) ∨ ⌜r = true⌝)) := by
   unfold dataFloorT dataFloorA
   iintro ⟨Hx, %n, Hn, %hn, Hor⟩
   icases Hor with (- | ⟨%j, %Js, #Hm, Hk⟩)
@@ -1346,7 +1351,7 @@ leaves the payload's data (`dataAbsCrashP`). `γdt` is whole in `first` and `ren
 first generation's take token") The pre-birth arms (`first`, `opened`, `moved`) hold the generation's take token
 whole at `(none, 0)` inside their floor conjunct (`dataTakeFree g 0`, both halves): the `.first` allocator allocates
 it (`dataTakeFirst_alloc`), a crash drops it, and the birth `moved → run true` (`DataBirth.lean`) puts one half in
-the born floor `dataFloorT c g 0 false` and hands the other (unused) to code. -/
+the born floor `dataFloorT c cl g 0 false` and hands the other (unused) to code. -/
 def dataBodyAt (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) : DataPh → IProp GF
   | .first => iprop(∃ (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) (Dd : backend.Data) (b : DbFresh),
       ⌜dataFirstTie d Dd ∧ dataGoneTie jd cd ms n d ∧ d.snaps = ∅⌝ ∗ dataFresh c.γf (1 : Qp).half b ∗
@@ -1370,16 +1375,16 @@ def dataBodyAt (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) : DataPh �
       dghostVar g.γk DFrac.discard (some i0) ∗ ghostVar g.γdt (1 : Qp).half (x, Dl) ∗ dataSnapsB c g true d)
   | .run o => iprop(∃ (jd J i0 : Ino) (Dl Dc : backend.Data) (x : Nat),
       ⌜dataDbTie d Dl Dc ∧ (c.dd, jd) ∈ c.R ∧ x ≤ cl.idx Dl ∧ x ≤ cl.idx Dc ∧ dbLive Dl ∧ dbLive Dc⌝ ∗ dataBorn c.γf ∗
-      dataFloorT c g x false ∗
+      dataFloorT c cl g x false ∗
       osSpineDur jd [go!"member", go!"snap"] J ∗ dataDbNameV g (.run o) J i0 ∗
       dataBkRun c cl g o i0 Dl Dc ∗ ghostVar g.γdt (1 : Qp).half (x, Dl) ∗ dataSnapsB c g true d)
   | .ropen γo => iprop(∃ (jd J i0 : Ino) (Dl Dc : backend.Data) (x : Nat),
       ⌜dataDbTie d Dl Dc ∧ (c.dd, jd) ∈ c.R ∧ x ≤ cl.idx Dl ∧ x ≤ cl.idx Dc ∧ dbLive Dl ∧ dbLive Dc⌝ ∗ dataBorn c.γf ∗
-      dataFloorT c g x false ∗
+      dataFloorT c cl g x false ∗
       osSpineDur jd [go!"member", go!"snap"] J ∗ dataDbNameV g (.ropen γo) J i0 ∗ dataBkROpen g i0 γo ∗ ghostVar g.γdt (1 : Qp).half (x, Dl) ∗ dataSnapsB c g true d)
   | .ren j => iprop(∃ (jd J i0 is : Ino) (Ka Kb Dn Ds : backend.Data) (x : Nat),
       ⌜d.db = some Dn ∧ d.pend = some Ds ∧ (c.dd, jd) ∈ c.R ∧ x ≤ cl.idx Dn ∧ x ≤ cl.idx Ds ∧
-        (Dn = Ka ∨ Dn = Kb) ∧ (Ds = Ka ∨ Ds = Kb) ∧ dbLive Dn ∧ dbLive Ds⌝ ∗ dataBorn c.γf ∗ dataFloorT c g x true ∗
+        (Dn = Ka ∨ Dn = Kb) ∧ (Ds = Ka ∨ Ds = Kb) ∧ dbLive Dn ∧ dbLive Ds⌝ ∗ dataBorn c.γf ∗ dataFloorT c cl g x true ∗
       osSpineDur jd [go!"member", go!"snap"] J ∗ dataRenNameV g j J i0 is ∗ bbolt.fileHoldsMDurC i0 Dn ∗ bbolt.fileHoldsMDurC is Ds ∗
       cl.KBc Ka Kb ∗ dataSnapsB c g true d ∗
       (ghostVar g.γdb 1 (Ka, Kb) ∗ ∃ w : Nat × backend.Data, ghostVar g.γdt 1 w))
@@ -1639,11 +1644,13 @@ instance dataPathS_timeless (R : Roots) (p : GoString) (dq : DFrac) (j : Ino) :
   haveI := fun j0 cs => dataSpine_timeless (GF := GF) cs j0 dq j
   infer_instance
 
-instance dataLend_timeless (c : DataN) (g : DataG) (j : w64) (Js : Ino) : Timeless (dataLend (GF := GF) c g j Js) := by
-  unfold dataLend nameCrash bbolt.fileHoldsMDurS; infer_instance
+instance dataLend_timeless (c : DataN) (cl : DataCl GF) (g : DataG) (j : w64) (Js : Ino) :
+    Timeless (dataLend (GF := GF) c cl g j Js) := by
+  haveI := cl.hImgT
+  unfold dataLend nameCrash bbolt.fileHoldsMDurS dataImgG dataImg; infer_instance
 
-instance dataFloorT_timeless (c : DataN) (g : DataG) (x : Nat) (r : Bool) :
-    Timeless (dataFloorT (GF := GF) c g x r) := by
+instance dataFloorT_timeless (c : DataN) (cl : DataCl GF) (g : DataG) (x : Nat) (r : Bool) :
+    Timeless (dataFloorT (GF := GF) c cl g x r) := by
   unfold dataFloorT dataTakeMark dataTakeFree; infer_instance
 
 instance dataBkClosed_timeless (g : DataG) (cl : DataCl GF) (i0 : Ino) (Dn : backend.Data) :

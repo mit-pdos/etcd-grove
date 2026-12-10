@@ -12,7 +12,7 @@ member's `dataFresh` half at `.stage D` with `dbLive D`, and closes it at the bo
 
 The first generation's take token `γtk` ((β′)): the pre-birth arms hold it whole at `(none, 0)` (`dataTakeFree g 0`,
 both halves; the `.first` allocator allocates it, `dataTakeFirst_alloc`); the birth puts one half in the born floor
-`dataFloorT c g 0` (`dataFloorA_T`, `x = x0 = 0`) and hands the other to code, unused (a first start takes no revival
+`dataFloorT c cl g 0` (`dataFloorA_T`, `x = x0 = 0`) and hands the other to code, unused (a first start takes no revival
 snapshot).
 -/
 module
@@ -92,7 +92,7 @@ theorem dataBody_moved_run (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs
   imod dghostVar_update_halves (none : Option DbFresh) c.γf _ _ $$ Hfr Hfm with ⟨H1, -⟩
   imod dghostVar_persist $$ H1 with #Hborn
   -- the born floor at `0`, with the body's half of the take token
-  icases dataFloorA_T c g 0 0 false (Nat.le_refl 0) $$ [Hfl Ht1] with Hfl
+  icases dataFloorA_T c cl g 0 0 false (Nat.le_refl 0) $$ [Hfl Ht1] with Hfl
   · iframe Hfl; iexact Ht1
   -- the backend's keep, open: its pin for the client
   iunfold dataBkOpen at Hbo

@@ -1669,7 +1669,7 @@ theorem dataImgG_parts (c : DataN) (cl : DataCl GF) (g : DataG) (j : w64) (D : b
 pre-birth arms refute the birth certificate `dataBorn`: their lifecycle half is `dataFresh`). -/
 theorem dataBody_floor (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (ph : DataPh) :
     dataBorn c.γf ∗ dataBodyAt c cl g d ph ⊢
-      ∃ (x : Nat) (r : Bool), dataFloorT c g x r ∗ (dataFloorT c g x r -∗ dataBodyAt c cl g d ph) := by
+      ∃ (x : Nat) (r : Bool), dataFloorT c cl g x r ∗ (dataFloorT c cl g x r -∗ dataBodyAt c cl g d ph) := by
   cases ph with
   | first =>
     simp only [dataBodyAt]
@@ -1754,7 +1754,7 @@ theorem dataSnapTake (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (sd 
   icases Hrep with ⟨%d, Ha, %ph, Hb⟩
   icases dataBody_floor c cl g d ph $$ [Hb] with ⟨%x, Hx, Hback⟩
   · iframe Hbo; iexact Hb
-  icases dataFloorT_open c g x x0 $$ [Hx Htf] with ⟨Hix, %hx, ⟨%n, Hn, %hn⟩, Ht1, Ht2⟩
+  icases dataFloorT_open c cl g x x0 $$ [Hx Htf] with ⟨Hix, %hx, ⟨%n, Hn, %hn⟩, Ht1, Ht2⟩
   · iframe Hx Htf
   imod snapDir_takeQ_mask ((⊤ : CoPset) \ ↑dataN) snapDirN_sub_noData sd γd
       (dataImgG c cl g) (dataRmG c g) j (monoNatAuthOwn c.γrm 1 n) iprop(True)
@@ -1773,7 +1773,7 @@ theorem dataSnapTake (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (sd 
     iintro !>
     iunfold dataRmG
     iframe Hbn Hlb
-  imod dataFloorT_mark c g x x0 j $$ Hix Hn Ht1 Ht2 with ⟨Hx, #Hmk⟩
+  imod dataFloorT_mark c cl g x x0 j $$ Hix Hn Ht1 Ht2 with ⟨Hx, #Hmk⟩
   imod Hclose $$ [Ha Hx Hback] with -
   · inext
     ileft
