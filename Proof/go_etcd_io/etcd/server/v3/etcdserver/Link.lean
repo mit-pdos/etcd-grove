@@ -2155,6 +2155,14 @@ theorem membership.wp_ValidateMaxLearnerConfig :
     membership.ValidateMaxLearnerConfig.spec (GF := GF) (hG := hG) :=
   membership.ValidateMaxLearnerConfig.wp_proof
 
+theorem schema.wp_UnsafeReadConsistentIndexRaftTerm :
+    schema.UnsafeReadConsistentIndexRaftTerm.spec (GF := GF) (hG := hG) :=
+  schema.UnsafeReadConsistentIndexRaftTerm.wp_proof binary.bigEndian.wp_Uint64
+
+theorem schema.wp_ReadConsistentIndexRaftTerm :
+    schema.ReadConsistentIndexRaftTerm.spec (GF := GF) (hG := hG) :=
+  schema.ReadConsistentIndexRaftTerm.wp_proof schema.wp_UnsafeReadConsistentIndexRaftTerm
+
 theorem bytes.wp_NewReader :
     bytes.NewReader.spec (GF := GF) (hG := hG) :=
   bytes.NewReader.wp_proof
@@ -2318,14 +2326,6 @@ theorem proto.wp_UnmarshalRole :
 theorem proto.wp_UnmarshalUser :
     proto.UnmarshalUser.spec (GF := GF) (hG := hG) :=
   proto.UnmarshalUser.wp_proof
-
-theorem schema.wp_UnsafeReadConsistentIndexRaftTerm :
-    schema.UnsafeReadConsistentIndexRaftTerm.spec (GF := GF) (hG := hG) :=
-  schema.UnsafeReadConsistentIndexRaftTerm.wp_proof binary.bigEndian.wp_Uint64
-
-theorem schema.wp_ReadConsistentIndexRaftTerm :
-    schema.ReadConsistentIndexRaftTerm.spec (GF := GF) (hG := hG) :=
-  schema.ReadConsistentIndexRaftTerm.wp_proof schema.wp_UnsafeReadConsistentIndexRaftTerm
 
 theorem schema.wp_UnsafeUpdateConsistentIndexForce :
     schema.UnsafeUpdateConsistentIndexForce.spec (GF := GF) (hG := hG) :=
@@ -4032,7 +4032,7 @@ theorem bootstrappedServer.wp_Close :
 
 theorem bootstrappedWAL.wp_catchUpWithBackend :
     bootstrappedWAL.catchUpWithBackend.spec (GF := GF) (hG := hG) :=
-  bootstrappedWAL.catchUpWithBackend.wp_proof schema.wp_ReadConsistentIndex raftpb.HardState.wp_GetCommit
+  bootstrappedWAL.catchUpWithBackend.wp_proof schema.wp_ReadConsistentIndex schema.wp_ReadConsistentIndexRaftTerm raftpb.HardState.wp_GetCommit
 
 theorem wp_buildConfStateFromV3store [HasExt reflectExt] :
     buildConfStateFromV3store.spec (GF := GF) (hG := hG) :=

@@ -13,6 +13,7 @@ it; its `openWALFromSnapshot` callee hypotheses and the law in place of `hOpen`)
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CatchUpGraceful
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CrashCoreLaws
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RestartWalOpenLent
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RestartWalDropLent
@@ -679,7 +680,7 @@ theorem bootstrapWALFromSnapshot.wp_filesLent
     iexact Hhs
   (try wp_auto)
   -- `bwal.catchUpWithBackend(cfg, be.be)`: the backend is not ahead of the read
-  wp_apply (hCU cfg «$r0_ptr» (DFrac.own 1) (bootstrappedWAL.mk cfg.Logger' true w hp esl bb.snapshot' mp) B.σ.hs
+  wp_apply (bootstrappedWAL.catchUpWithBackend.spec_le hCU B.a inj cfg «$r0_ptr» (bootstrappedWAL.mk cfg.Logger' true w hp esl bb.snapshot' mp) B.σ.hs
       bb.be' E View RT BL) $$ [«$r0» HRT] as ⟨Hbw, -, HRT⟩
   · simp only
     iframe «$r0» HRT Hst Hbe Hacc

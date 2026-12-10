@@ -6,6 +6,7 @@ hard state's term. Lean-first.
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CatchUpGraceful
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapWALFromSnapshot
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.OpenWalRead
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.RaftModel.Srv
@@ -135,7 +136,7 @@ theorem bootstrapWALFromSnapshot.wp_proof
     iexact Hhs
   (try wp_auto)
   -- `bwal.catchUpWithBackend(cfg, be.be)`: the backend is not ahead of the read
-  wp_apply (hCU cfg «$r0_ptr» (DFrac.own 1) (bootstrappedWAL.mk cfg.Logger' true w hp esl bb.snapshot' mp) σ.hs
+  wp_apply (bootstrappedWAL.catchUpWithBackend.spec_le hCU a inj cfg «$r0_ptr» (bootstrappedWAL.mk cfg.Logger' true w hp esl bb.snapshot' mp) σ.hs
       bb.be' E View RT BL) $$ [«$r0» HRT] as ⟨Hbw, -, HRT⟩
   · simp only
     iframe «$r0» HRT Hst Hbe Hacc
