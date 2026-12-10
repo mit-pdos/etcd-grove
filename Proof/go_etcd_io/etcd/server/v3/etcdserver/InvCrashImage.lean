@@ -1327,8 +1327,9 @@ both.
 `Hs` (`srvFilesCH`; F1, the reader's fold's commit-le `walCommitLe`, in `walFilesC`) and pass it through to `bootOkR`'s
 `wal.restartOk` (the reader's records, `walRead Hs = some σ`). (F2) `bootstrap` must then write no record:
 the fork's `catchUpWithBackend` (`bootstrap.go:761-818`) writes one when the backend's index is above the
-WAL's commit, so the first case now asks `i ≤ σ.commit` (the only instance used, `bootstrapAtR_of_crash`,
-has it; a crash image with the backend ahead is returned with its reason, `NewServer.specC`). The second
+WAL's commit, so the first case now asks `i ≤ σ.commit` (a crash image with the backend ahead is returned with
+its reason, `NewServer.specC`). (b) is a coverage gap, not a discharged premise: the restart covers only the
+not-ahead image (`NewServerRAt.lean:16`); the ahead image is L1 (finding 1, `bootFixOf` and law 3). The second
 case needs no premise: its backend is the snapshot's file at `j = σ.b ≤ σ.commit` (`walReadFacts`), so
 `catchUpWithBackend` returns at once.
 
