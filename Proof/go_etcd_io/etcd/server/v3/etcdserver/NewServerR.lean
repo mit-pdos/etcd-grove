@@ -1998,11 +1998,14 @@ theorem NewServer.wp_proofRG
     -- (R8) the stand-in's witness the server's (`specG`'s premise `E₀.Nx = kvNxM ρ.rd`)
     ⟨rfl, HNx0.symm, rfl⟩
   -- the indices
+  -- (#90 S7b, pg34) T3′'s floor's `¼` of `γcl`, split off the apply thread's half (`loadLeaseClaim`'s), for the
+  -- applied index's invariant (`appliedFloor`)
+  icases (dghostVar_quarters _ _).2 $$ HclA with ⟨HclA, HclF⟩
   -- the indices (restart: the apply thread's ghost applied index at the image's `i`)
   imod (srvIndices_allocR s
       ({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd, Pk := fun _ => batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnH M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be), RW := srvRestRWH d.γB (srvObjsOn alst astl lp bc.cl' d.be), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpOk ρ.rd.kv, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half.half, NxT := srvNxT γ ρ.lw, γcl := γcl, γck := γA.ph.ck, γok := d.γB.okf, LR := srvLR s ρ.rd.kv γcl γbe γlv (decide (ρ.rd.kv.lm ≠ .none)), LE := srvLessorEpoch s ρ.rd.kv (mvcc.api.mvccLeases γm), LPEv := srvLPEv ρ.rd.kv (decide (ρ.rd.kv.lm ≠ .none)) } : apply.AEnv GF) ρ.rd ⊤ A i
-      (by rw [HρRaft]) (by have := HiA; word))
-    $$ [appliedIndex] [committedIndex] [term] Hap Hcm Hlogs Hpend [] HAr []
+      (by rw [HρRaft]) (by have := HiA; word) (srvClaimM ρ.rd A) (by unfold srvClaimM; exact Int.le_refl _))
+    $$ [appliedIndex] [committedIndex] [term] Hap Hcm Hlogs Hpend [] HAr [] HclF
     with ⟨#Hai, Haown, #Hal0, #Hcmi, Hcmown, #Hti⟩
   · iapply hU64; iexact appliedIndex
   · iapply hU64; iexact committedIndex
@@ -2997,7 +3000,10 @@ theorem NewServer.wp_proofRG
         iframe HbeHk
         isplitl []
         · first | iexact Hpkg | iPkgInit
-        ipureintro; exact ⟨Hhknn, rfl⟩
+        isplitr
+        · ipureintro; exact ⟨Hhknn, rfl⟩
+        -- (#90 S7b, pg34) the applied index's invariant, allocated above (`srvIndices_allocR`)
+        iexists ρ.rd; iexact Hai
       icases Hul with ⟨#Hui, %ns, %cr, %Hz, Huo⟩
       obtain ⟨hns, hcr⟩ := Hz trivial
       subst hns hcr

@@ -1116,17 +1116,7 @@ theorem srvBeHooked_names (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) 
   ipureintro
   exact ⟨Hp.1, Hp.2.2.2.2.1, Hp.2.2.2.2.2.1⟩
 
-/-- (the claim tie's ghost) **What `NewUberApplier`'s wand takes to make the server the uber applier's
-`LeasePrimaryApplier`** (`apply.lpOk`; persistent): the package, the server's current backend with its hooks
-(`srvBeHooked`), the post-lock hook not nil, and the environment's lease-primary resource the server's
-(`srvLpFix`). -/
-def srvLpCtx (s : Loc) (γk : KVNames) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF) : IProp GF :=
-  iprop(isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvBeHooked s γ ci cl E ∗
-    ⌜E.f ≠ func.nil ∧ srvLpFix s γk E⌝)
-
-instance srvLpCtx_persistent (s : Loc) (γk : KVNames) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF) :
-    Persistent (srvLpCtx (GF := GF) s γk γ ci cl E) := by
-  unfold srvLpCtx; infer_instance
+-- (#90 S7b, pg34) `srvLpCtx` moved to `ServerOnDefs.lean` (it names `srvAppliedInvM`).
 
 
 /-- The server `s`'s fields hold `v`, with their contracts; the apply environment `E`'s batch

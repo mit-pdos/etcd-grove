@@ -389,18 +389,18 @@ theorem appliedMono_of_invM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
   iunfold srvAppliedInvM at Hinv
   iinv Hinv with Hi Hclose
   iunfold srvAppliedBodyM at Hi
-  icases Hi with ⟨%vat, %v, %L, %M, %p, Hat, >Hauth, >HM, >Hp, >%HMk, >#HL, >#Hc, >#Hkl⟩
+  icases Hi with ⟨%vat, %v, %L, %M, %p, Hat, >Hauth, >HM, >Hp, >%HMk, >#HL, >#Hc, >#Hkl, >Hfl⟩
   ihave %Hm1 : iprop(⌜M.lookup i = some L1⌝) $$ [HM]
   · iunfold appliedLogAt at H1
     iapply ghost_map_lookup $$ HM H1
   ihave %Hm2 : iprop(⌜M.lookup j = some L2⌝) $$ [HM]
   · iunfold appliedLogAt at H2
     iapply ghost_map_lookup $$ HM H2
-  imod Hclose $$ [Hat Hauth HM Hp] with -
+  imod Hclose $$ [Hat Hauth HM Hp Hfl] with -
   · inext
     iunfold srvAppliedBodyM
     iexists vat, v, L, M, p
-    iframe Hat Hauth HM Hp HL Hc Hkl
+    iframe Hat Hauth HM Hp HL Hc Hkl Hfl
     ipureintro; exact HMk
   imodintro
   ipureintro

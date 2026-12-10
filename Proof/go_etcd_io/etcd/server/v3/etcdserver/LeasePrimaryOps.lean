@@ -130,6 +130,49 @@ theorem srvClaimLatest_wp_store (s : Loc) (γcl : GName) (p : Loc) (c c' : w64) 
   (try wp_auto)
   iapply HΦ $$ Hh
 
+/-- **`Store` into `leaseClaimLatest` under T3′'s floor** (#90 S7b, pg34): `srvClaimLatest_wp_store` with the apply
+thread's `¼` of `E.γcl`, the floor's `¼` in an applied index's invariant over `E` (`appliedFloor`) moving with the
+claim invariant's `½` to a claim `c'` at least `c` (`appliedFloor_raise`). -/
+theorem srvClaimLatest_wp_storeF (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (p : Loc) (c c' : w64)
+    (hc : uint.Z c ≤ uint.Z c') :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseClaimInv (GF := GF) s E.γcl ∗
+        srvAppliedInvM s E γr ∗ claimPtrAt p c' ∗ dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c }}
+      (App (Val ((srvClaimLatestAddr s) @!! go.GoType.PointerType
+          (_root_.Perennial.sync.atomic.Pointer.ty leaseClaim.ty) @!! go!"Store")) (Val #p))
+    {{ RET #(); dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c' }} := by
+  iintro %Φ ⟨#Hpkg, #Hci, #Hainv, #Hp, Hh⟩ HΦ
+  ihave #Hatomic : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+  · iPkgInit
+  iunfold srvLeaseClaimInv at Hci
+  icases Hci with ⟨#Hinv, -, -⟩
+  iunfold srvAppliedInvM at Hainv
+  have hN : (↑srvN : CoPset) ⊆ ⊤ \ ↑srvLeasePrimaryN := fun q hq => by
+    rw [Iris.Std.LawfulSet.mem_diff]
+    exact ⟨by first | exact CoPset.mem_full | exact Iris.CoPset.mem_full | exact Iris.Std.CoPset.mem_full, fun h' => ndot_ne_disjoint nroot (by decide) q ⟨hq, h'⟩⟩
+  wp_apply_core (sync.atomic.Pointer.wp_Store (T' := leaseClaim) leaseClaim.ty (srvClaimLatestAddr s) p) $$ [] [HΦ Hh]
+  · iexact Hatomic
+  iinv Hinv with Hi Hclose
+  iinv Hainv with Ha Hclose2
+  iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
+  iintro Hmask
+  inext
+  icases Hi with ⟨%pl, %m, %c0, Hpl, -, Hg, Hm, #Ht⟩
+  iunfold srvAppliedBodyM at Ha
+  icases Ha with ⟨%vat, %v0, %L0, %M, %pp, Hv, Hauth, HM, Hpp, %HMk, #HL0, #Hc0, #Hkl, Hfl⟩
+  iexists pl
+  iframe Hpl
+  iintro Hpl
+  imod Hmask with -
+  imod appliedFloor_raise E γr v0 pp c0 c c' hc $$ Hfl Hh Hg with ⟨Hfl, Hh, Hg⟩
+  imod Hclose2 $$ [Hv Hauth HM Hpp Hfl] with -
+  · inext; iunfold srvAppliedBodyM; iexists vat, v0, L0, M, pp; iframe Hv Hauth HM Hpp HL0 Hc0 Hkl Hfl
+    ipureintro; exact HMk
+  imod Hclose $$ [Hpl Hm Hg] with -
+  · inext; iexists p, m, c'; iframe Hpl Hm Hg Hp Ht
+  imodintro
+  (try wp_auto)
+  iapply HΦ $$ Hh
+
 /-- **`Load` of `leaseClaimMine`**: some value, tied to the lessor's epoch (`claimMineTie`: #90 r46). -/
 theorem srvClaimMine_wp_load (s : Loc) (γcl : GName) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseClaimInv (GF := GF) s γcl }}

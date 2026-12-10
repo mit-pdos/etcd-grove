@@ -242,14 +242,19 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
       (snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P) ci d' g d'.γB al ast lp cl d'.be γL) $$ []
   · ihave #Hs4 := Hsrv'
     iunfold isServerM at Hs4
-    icases Hs4 with ⟨-, -, -, ⟨%v4, Hf4⟩, -⟩
+    icases Hs4 with ⟨-, -, -, ⟨%v4, Hf4⟩, #Hatm4, -⟩
     iunfold srvFieldsAtM at Hf4
     icases Hf4 with ⟨-, -, -, -, %Hpk4, %Henv4, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hbh4, -⟩
+    -- (#90 S7b, pg34) the applied index's invariant at the new environment (`srvAtomicsM`)
+    iunfold srvAtomicsM at Hatm4
+    icases Hatm4 with ⟨#Hainv4, -, -⟩
     iunfold srvLpCtx
     iframe Hpkg Hbh4
-    ipureintro
-    obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, h⟩ := Henv4
-    exact ⟨Hpk4.2.2, h⟩
+    isplitr
+    · ipureintro
+      obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, h⟩ := Henv4
+      exact ⟨Hpk4.2.2, h⟩
+    iexists _; iexact Hainv4
   ihave ⟨#Hub', Huo'⟩ := Hube $$
     %(snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P) ci d' g d'.γB al ast lp cl d'.be γL)
     %ρ.kv %(snapγ γ π0 d'.γB) %ci %γr.raft.raft.cl Hbo' Hlp'

@@ -913,11 +913,11 @@ theorem readIndexOk_logM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (c : w6
   iunfold srvAppliedInvM at Hinv
   iinv Hinv with Hi Hclose
   iunfold srvAppliedBodyM at Hi
-  icases Hi with ⟨%vat, %v, %L, %M, %p, Hat, >Hauth, >HM, >Hp, >%HMk, >#HL, >#Hc, >#Hkl⟩
+  icases Hi with ⟨%vat, %v, %L, %M, %p, Hat, >Hauth, >HM, >Hp, >%HMk, >#HL, >#Hc, >#Hkl, >Hfl⟩
   iunfold appliedAtLeast at Hlb
   ihave %Hle := monoNatLbOwn_valid γr.applied _ _ _ $$ Hauth Hlb
-  imod Hclose $$ [Hat Hauth HM Hp] with -
-  · inext; iunfold srvAppliedBodyM; iexists vat, v, L, M, p; iframe Hat Hauth HM Hp HL Hc Hkl
+  imod Hclose $$ [Hat Hauth HM Hp Hfl] with -
+  · inext; iunfold srvAppliedBodyM; iexists vat, v, L, M, p; iframe Hat Hauth HM Hp HL Hc Hkl Hfl
     ipureintro; exact HMk
   ihave ⟨-, #Hpub⟩ := (kvLogsPubM_iff E γr M v).1 $$ Hkl
   imodintro

@@ -132,8 +132,8 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
     (hU64 : binary.bigEndian.Uint64.spec (GF := GF) (hG := hG))
     (hFC : backend.backend.ForceCommit.spec (GF := GF) (hG := hG)) :
     EtcdServer.ApplyLeasePrimary.spec (GF := GF) (hG := hG) := by
-  intro s γk γ ci cl E member d dq c Pre Q Post q L
-  wp_start as ⟨#Hbh, %hfnn, #Hlf, Hch, Hck, Hpk, ⟨%nok, Hok⟩, Hbr, Htt, Hep, %Hnw, Htie, Hkey, #Hhk, Hwt, Hwt2, Hrt, Hcs, HLL, #Hev⟩
+  intro s γk γ ci cl E γr member d dq c Pre Q Post q L
+  wp_start as ⟨#Hbh, %hfnn, #Hlf, #Hainv, Hch, Hck, Hpk, ⟨%nok, Hok⟩, Hbr, Htt, Hep, %Hnw, Htie, Hkey, #Hhk, Hwt, Hwt2, Hrt, Hcs, HLL, #Hev⟩
   iunfold srvLeaseFacts at Hlf
   icases Hlf with ⟨%l, %id, %lon, #Hci, #Hcf, #Hl, #Hlok, #Hmid, #Hlead⟩
   -- (ruling 1) the apply thread's epoch half, at the lessor field's `l`
@@ -339,7 +339,8 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
   -- `wp_auto` allocates the claim (`«$a0_ptr»`)
   (try wp_auto)
   ipersist «$a0»
-  wp_apply (srvClaimLatest_wp_store s E.γcl «$a0_ptr» prev (prev + W64 1)) $$ [Hch] as Hch
+  -- (#90 S7b, pg34) the store raises T3′'s floor with the claim (`appliedFloor_raise`)
+  wp_apply (srvClaimLatest_wp_storeF s E γr «$a0_ptr» prev (prev + W64 1) (by word)) $$ [Hch] as Hch
   · iframe #; iframe Hch; iunfold claimPtrAt; iright; iexists _; iframe «$a0»; ipureintro; rfl
   (try wp_auto)
   wp_apply (hM s id) $$ []

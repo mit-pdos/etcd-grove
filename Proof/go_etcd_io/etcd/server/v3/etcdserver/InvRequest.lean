@@ -3343,6 +3343,185 @@ instance srvRaftNode_persistent (s : Loc) (γ : ServerRaftNames) :
 
 end raftNode
 
+section claimFloorSec
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+
+/-- **T3′'s claim floor at a state** (#90, the promise ghost's S7b; ledger "2026-12-11 pg31 (S7b): T3 as approved
+cannot be maintained", T3′ approved by coordinator-E, #84 7599833134): at the ghost applied index `a` and the latest
+applied claim `c`, every committed prefix of the server's log after its start that the index has reached claims at
+most `c`. Stable: `a` and `c` are fixed in the state, and committed prefixes are prefixes of one log. Its home is the
+applied index's authority (`srvAppliedBody`, `srvAppliedBodyM`) with a share of `γcl` at `c` (pg32's plan, ledger
+"2026-12-11 pg32 (S7b)"): every writer of `a` re-establishes it from the applied log (`claimFloor_of_log`), every
+writer of `c` raises it (`claimFloor_raise`), and `LeaseClaimCurrent`'s reader reads it against the caller's applied
+prefixes (`claimFloor_applieds`). -/
+def claimFloor (γr : ReadNames) (a c : w64) : IProp GF :=
+  iprop(□ ∀ P, srvRLogLb γr.raft P -∗
+    ⌜uint.Z γr.raft.ai0 + P.length ≤ uint.Z a → uint.Z (kvClaim γr.kv P) ≤ uint.Z c⌝)
+
+instance claimFloor_persistent (γr : ReadNames) (a c : w64) :
+    Persistent (claimFloor (GF := GF) γr a c) := by
+  unfold claimFloor; infer_instance
+
+/-- **The floor from the applied log**: the committed log `A` through the index `a`, claiming at most `c`, bounds
+every committed prefix the index has reached (each is a prefix of `A`: `srvRLogLb_prefix`, and the claim only grows
+along a prefix, `kvClaim_mono_prefix`). The fresh start (`A = []`), a restart (the image's applied log and
+`loadLeaseClaim`'s claim), `setAppliedIndex` and `applied_jump` (the apply thread's applied log) all use it. -/
+theorem claimFloor_of_log (γr : ReadNames) (a c : w64) (A : List EntryModel)
+    (ha : uint.Z a = uint.Z γr.raft.ai0 + A.length) (hs : A.length < 2 ^ 64)
+    (hc : uint.Z (kvClaim γr.kv A) ≤ uint.Z c) :
+    srvRLogLb (GF := GF) γr.raft A ⊢ claimFloor γr a c := by
+  iintro #HA
+  iunfold claimFloor
+  imodintro
+  iintro %P #HP
+  icases srvRLogLb_prefix γr.raft P A $$ [HP HA] with %h
+  · iframe HP HA
+  ipureintro
+  intro hP
+  have hpa : P <+: A := by
+    rcases h with h | h
+    · exact h
+    · have hl := h.length_le
+      have e := List.IsPrefix.eq_of_length h (by omega)
+      subst e
+      exact List.prefix_refl _
+  exact Int.le_trans (kvClaim_mono_prefix γr.kv P A hpa hs) hc
+
+/-- **The floor at a higher claim** (`ApplyLeasePrimary` raises `c`). -/
+theorem claimFloor_raise (γr : ReadNames) (a c c' : w64) (h : uint.Z c ≤ uint.Z c') :
+    claimFloor (GF := GF) γr a c ⊢ claimFloor γr a c' := by
+  iintro #Hf
+  iunfold claimFloor at Hf
+  iunfold claimFloor
+  imodintro
+  iintro %P #HP
+  ihave %Hc := Hf $$ %P HP
+  ipureintro
+  intro hP
+  exact Int.le_trans (Hc hP) h
+
+/-- **The floor at a lower index** (the reader reads it at the ghost index `a`, the invariant keeps it at `af ≥ a`). -/
+theorem claimFloor_mono (γr : ReadNames) (a a' c : w64) (h : uint.Z a' ≤ uint.Z a) :
+    claimFloor (GF := GF) γr a c ⊢ claimFloor γr a' c := by
+  iintro #Hf
+  iunfold claimFloor at Hf
+  iunfold claimFloor
+  imodintro
+  iintro %P #HP
+  ihave %Hc := Hf $$ %P HP
+  ipureintro
+  intro hP
+  exact Hc (by omega)
+
+/-- Two quarters of a claim ghost are its half (the floor's `¼` and the apply thread's `¼` of `γcl`). -/
+theorem dghostVar_quarters (γ : GName) (c : w64) :
+    dghostVar (GF := GF) γ (DFrac.own (1 : Qp).half.half) c ∗ dghostVar γ (DFrac.own (1 : Qp).half.half) c ⊣⊢
+      dghostVar γ (DFrac.own (1 : Qp).half) c := by
+  constructor
+  · iintro ⟨H1, H2⟩
+    icombine H1 H2 as H
+    rw [Qp.half_add_half]
+    iexact H
+  · iintro H
+    iapply dghostVar_split (GF := GF) γ c (DFrac.own (1 : Qp).half.half) (DFrac.own (1 : Qp).half.half)
+    rw [DFrac.op_own, Qp.half_add_half]; iexact H
+
+/-- **T3′'s floor in the applied index's invariant** (#90, the promise ghost's S7b, pg34; ledger "2026-12-11 pg33
+(S7b)", "2026-12-11 pg34 (S7b)"): a quarter of the claim ghost `E.γcl` at the claim `c` (the claim invariant
+`srvLeaseClaimInv` holds `½`, the apply thread `¼`, `apply.claimHalf`) and the floor `claimFloor γr af c` at an
+index `af` at least the ghost applied index `a`, and past it while the next index's log is deposited (`p`).
+
+**Its writers** (every writer of the ghost applied index `a` and of the claim `c`): `applied_predeposit(M)` (sets
+`af` to the deposited index, from the apply thread's `¼` and its floor there), `EtcdServer.setAppliedIndex` (raises
+`a` to the deposited index, keeps `af`), `applied_jump(M)` (a snapshot: sets `af` to the new `a`), the allocations
+`srvIndices_alloc`, `srvIndices_allocM` (fresh start, `af = a = 0`), `srvIndices_allocR` (restart, `af = a` the
+image's applied index, its claim `loadLeaseClaim`'s), and `EtcdServer.ApplyLeasePrimary` (raises `c`, through
+`srvClaimLatest_wp_storeF`). The openers that close at the same `a` carry it unchanged. -/
+def appliedFloor (E : apply.AEnv GF) (γr : ReadNames) (a : w64) (p : Bool) : IProp GF :=
+  iprop(∃ af c : w64, dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c ∗ claimFloor γr af c ∗
+    ⌜uint.Z a ≤ uint.Z af ∧ (p = true → uint.Z a + 1 ≤ uint.Z af)⌝)
+
+instance appliedFloor_timeless (E : apply.AEnv GF) (γr : ReadNames) (a : w64) (p : Bool) :
+    Timeless (appliedFloor (GF := GF) E γr a p) := by
+  unfold appliedFloor claimFloor; infer_instance
+
+/-- **The floor set at a new index** (`applied_predeposit(M)`, `applied_jump(M)`): with the apply thread's `¼` of
+`γcl` at `c` and the floor at `af`, which bounds the new `a'`. -/
+theorem appliedFloor_set (E : apply.AEnv GF) (γr : ReadNames) (a a' af c : w64) (p p' : Bool)
+    (h : uint.Z a' ≤ uint.Z af ∧ (p' = true → uint.Z a' + 1 ≤ uint.Z af)) :
+    appliedFloor (GF := GF) E γr a p ∗ dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c ∗ claimFloor γr af c ⊢
+      appliedFloor E γr a' p' ∗ dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c := by
+  iintro ⟨Hf, Hc, #Hn⟩
+  iunfold appliedFloor at Hf
+  icases Hf with ⟨%af0, %c0, Hc0, -, -⟩
+  ihave %Heq := dghostVar_agree E.γcl c0 _ c _ $$ Hc0 Hc
+  subst Heq
+  iframe Hc
+  iunfold appliedFloor
+  iexists af, c0
+  iframe Hc0 Hn
+  ipureintro; exact h
+
+/-- **The floor kept at a raised index** (`setAppliedIndex`: the deposited index becomes the ghost index). -/
+theorem appliedFloor_publish (E : apply.AEnv GF) (γr : ReadNames) (a a' : w64)
+    (h : uint.Z a' = uint.Z a + 1) :
+    appliedFloor (GF := GF) E γr a true ⊢ appliedFloor E γr a' false := by
+  iintro Hf
+  iunfold appliedFloor at Hf
+  icases Hf with ⟨%af, %c, Hc, #Hfl, %hf⟩
+  iunfold appliedFloor
+  iexists af, c
+  iframe Hc Hfl
+  ipureintro
+  exact ⟨by have := hf.2 rfl; omega, fun h => by cases h⟩
+
+/-- **The claim raised under the floor** (`ApplyLeasePrimary`'s store): the claim invariant's `½`, the apply
+thread's `¼` and the floor's `¼` of `γcl` move together to a claim `c'` at least `c`. -/
+theorem appliedFloor_raise (E : apply.AEnv GF) (γr : ReadNames) (a : w64) (p : Bool) (c0 c c' : w64)
+    (h : uint.Z c ≤ uint.Z c') :
+    ⊢ appliedFloor (GF := GF) E γr a p -∗ dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c -∗
+      dghostVar E.γcl (DFrac.own (1 : Qp).half) c0 ==∗
+      appliedFloor E γr a p ∗ dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c' ∗
+        dghostVar E.γcl (DFrac.own (1 : Qp).half) c' := by
+  iintro Hf Hc Hi
+  iunfold appliedFloor at Hf
+  icases Hf with ⟨%af, %c1, Hc1, #Hfl, %hf⟩
+  ihave %Heq := dghostVar_agree E.γcl c1 _ c _ $$ Hc1 Hc
+  subst Heq
+  ihave H2 := (dghostVar_quarters E.γcl c1).1 $$ [Hc1 Hc]
+  · iframe Hc1 Hc
+  imod dghostVar_update_halves c' E.γcl c0 c1 $$ Hi H2 with ⟨Hi, H2⟩
+  icases (dghostVar_quarters E.γcl c').2 $$ H2 with ⟨Hc1, Hc⟩
+  imodintro
+  iframe Hc Hi
+  iunfold appliedFloor
+  iexists af, c'
+  iframe Hc1
+  isplitr
+  · iapply claimFloor_raise γr af c1 c' h $$ Hfl
+  ipureintro; exact hf
+
+/-- **The floor at an allocation** (`srvIndices_alloc(M|R)`): the applied log `A` through the index `a`, claiming at
+most the claim `c` of the `¼` of `γcl` given. -/
+theorem appliedFloor_init (E : apply.AEnv GF) (γr : ReadNames) (a c : w64) (A : List EntryModel)
+    (ha : uint.Z a = uint.Z γr.raft.ai0 + A.length) (hs : A.length < 2 ^ 64)
+    (hc : uint.Z (kvClaim γr.kv A) ≤ uint.Z c) :
+    dghostVar (GF := GF) E.γcl (DFrac.own (1 : Qp).half.half) c ∗ srvRLogLb γr.raft A ⊢
+      appliedFloor E γr a false := by
+  iintro ⟨Hc, #HA⟩
+  iunfold appliedFloor
+  iexists a, c
+  iframe Hc
+  isplitr
+  · iapply claimFloor_of_log γr a c A ha hs hc $$ HA
+  ipureintro; exact ⟨Int.le_refl _, fun h => by cases h⟩
+
+end claimFloorSec
+
 section applied
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -3392,14 +3571,16 @@ current log are the ghost index's. Go's `applySnapshot` raises the applied index
 to the snapshot's without calling `setAppliedIndex` (`issues/etcd-applied-index-stale-after-snapshot.md`),
 so after a snapshot the atomic stays behind until the next entry's `setAppliedIndex`: the ghost
 index jumps (`applied_jump`), the atomic does not. A reader of the atomic still learns a lower
-bound of the ghost index (`appliedAtLeast γr v`). Until J5 the atomic was the ghost index. -/
+bound of the ghost index (`appliedAtLeast γr v`). Until J5 the atomic was the ghost index.
+
+(#90 S7b, pg34) And T3′'s claim floor at the ghost index (`appliedFloor`, which names its writers). -/
 def srvAppliedBody (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
   iprop(∃ (v a : w64) (L : mvcc.Log) (M : GMap w64 mvcc.Log) (p : Bool),
     sync.atomic.ownUint64 (srvAppliedIndexAddr s) (DFrac.own 1) v ∗
     monoNatAuthOwn γr.applied (1 : Qp).half (uint.nat a) ∗
     ghostMapAuth γr.logs 1 M ∗ ghostVar γr.pend (1 : Qp).half p ∗
     ⌜uint.Z v ≤ uint.Z a ∧ appliedKeysOk M a p ∧ appliedMonoMap M⌝ ∗
-    appliedLogAt γr a L ∗ srvApi.kvLogLb E.γs L ∗ kvLogsOk γr M)
+    appliedLogAt γr a L ∗ srvApi.kvLogLb E.γs L ∗ kvLogsOk γr M ∗ appliedFloor E γr a p)
 
 /-- The applied index's invariant: `srvAppliedBody` (see there). -/
 def srvAppliedInv (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
@@ -3448,14 +3629,15 @@ the applied index `v`, whose log is `L₀` (`appliedLogAt γr v L₀`), deposits
 as the log applied through `v' = v + 1`, before `setAppliedIndex(v')` publishes the index: so the
 proposer of the entry learns `appliedLogAt γr v' L` with its result. -/
 theorem applied_predeposit (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (v v' : w64)
-    (L₀ L : mvcc.Log) (hv : uint.Z v' = uint.Z v + 1) (hp : L₀ <+: L) :
+    (L₀ L : mvcc.Log) (hv : uint.Z v' = uint.Z v + 1) (hp : L₀ <+: L) (c : w64) :
     ⊢ srvAppliedInv (GF := GF) s E γr -∗ srvAppliedOwn γr v -∗ appliedLogAt γr v L₀ -∗
-      kvLogAt γr v' L ={⊤}=∗ srvAppliedPre γr v v' L := by
-  iintro #Hinv Hown #HL₀ #HkA
+      kvLogAt γr v' L -∗ dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c -∗ claimFloor γr v' c ={⊤}=∗
+      srvAppliedPre γr v v' L ∗ dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c := by
+  iintro #Hinv Hown #HL₀ #HkA Hcl #Hnf
   iunfold srvAppliedInv at Hinv
   iinv Hinv with Hi Hclose
   iunfold srvAppliedBody at Hi
-  icases Hi with ⟨%vat, %v0, %Lc, %M, %p, Hat, >Hauth, >HM, >Hp, >%HMk, >#HLc, >#Hc, >#Hkl⟩
+  icases Hi with ⟨%vat, %v0, %Lc, %M, %p, Hat, >Hauth, >HM, >Hp, >%HMk, >#HLc, >#Hc, >#Hkl, >Hfl⟩
   iunfold srvAppliedOwn at Hown
   icases Hown with ⟨Hown, Hpo⟩
   ihave %Hag := monoNatAuthOwn_agree γr.applied _ _ _ _ $$ Hown Hauth
@@ -3484,11 +3666,13 @@ theorem applied_predeposit (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (v v'
   imod ghostVar_update_halves true γr.pend false false $$ Hpo Hp with ⟨Hpo, Hp⟩
   ihave #Hkl' := kvLogsOk_insert γr M v' L $$ [Hkl HkA]
   · iframe Hkl HkA
-  imod Hclose $$ [Hat Hauth HM Hp] with -
+  icases appliedFloor_set E γr v0 v0 v' c false true (by omega) $$ [Hfl Hcl] with ⟨Hfl, Hcl⟩
+  · iframe Hfl Hcl Hnf
+  imod Hclose $$ [Hat Hauth HM Hp Hfl] with -
   · inext
     iunfold srvAppliedBody
     iexists vat, v0, Lc, M.insert v' L, true
-    iframe Hat Hauth HM Hp HLc Hc Hkl'
+    iframe Hat Hauth HM Hp HLc Hc Hkl' Hfl
     ipureintro
     refine ⟨HMk.1, ?_, appliedMonoMap_insert M v0 v' Lc L hk HMk.2.2 HMv hp (by omega)⟩
     intro k L' h
@@ -3497,6 +3681,7 @@ theorem applied_predeposit (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (v v'
     · exact Or.inr ⟨rfl, hv⟩
     · exact Or.inl (hk k L' h)
   imodintro
+  iframe Hcl
   iunfold srvAppliedPre
   iframe Hown Hpo
   isplitr
@@ -3525,15 +3710,17 @@ through `i` (`kvLogAt`), with mvcc's certificate, as the log applied through `i`
 `s.appliedIndex` is not touched (Go's `applySnapshot` does not call `setAppliedIndex`): it lags
 until the next entry's `setAppliedIndex`. -/
 theorem applied_jump (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (a i : w64)
-    (L₀ L : mvcc.Log) (hi : uint.Z a < uint.Z i) (hp : L₀ <+: L) :
+    (L₀ L : mvcc.Log) (hi : uint.Z a < uint.Z i) (hp : L₀ <+: L) (c : w64) :
     ⊢ srvAppliedInv (GF := GF) s E γr -∗ srvAppliedOwn γr a -∗ appliedLogAt γr a L₀ -∗
-      kvLogAt γr i L -∗ srvApi.kvLogLb E.γs L ={⊤}=∗
-      srvAppliedOwn γr i ∗ appliedAtLeast γr i ∗ appliedLogAt γr i L := by
-  iintro #Hinv Hown #HL₀ #HkA #HcL
+      kvLogAt γr i L -∗ srvApi.kvLogLb E.γs L -∗
+      dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c -∗ claimFloor γr i c ={⊤}=∗
+      srvAppliedOwn γr i ∗ appliedAtLeast γr i ∗ appliedLogAt γr i L ∗
+        dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c := by
+  iintro #Hinv Hown #HL₀ #HkA #HcL Hcl #Hnf
   iunfold srvAppliedInv at Hinv
   iinv Hinv with Hi Hclose
   iunfold srvAppliedBody at Hi
-  icases Hi with ⟨%vat, %v0, %Lc, %M, %p, Hat, >Hauth, >HM, >Hp, >%HMk, >#HLc, >#Hc, >#Hkl⟩
+  icases Hi with ⟨%vat, %v0, %Lc, %M, %p, Hat, >Hauth, >HM, >Hp, >%HMk, >#HLc, >#Hc, >#Hkl, >Hfl⟩
   iunfold srvAppliedOwn at Hown
   icases Hown with ⟨Hown, Hpo⟩
   ihave %Hag := monoNatAuthOwn_agree γr.applied _ _ _ _ $$ Hown Hauth
@@ -3563,11 +3750,14 @@ theorem applied_jump (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (a i : w64)
   · iframe Hkl HkA
   imod monoNat_halves_update γr.applied (uint.nat v0) (uint.nat i) (by word) $$ Hown Hauth
     with ⟨Hown, Hauth, #Hlb⟩
-  imod Hclose $$ [Hat Hauth HM Hp] with -
+  icases appliedFloor_set E γr v0 i i c false false ⟨Int.le_refl _, fun h => by cases h⟩ $$ [Hfl Hcl]
+    with ⟨Hfl, Hcl⟩
+  · iframe Hfl Hcl Hnf
+  imod Hclose $$ [Hat Hauth HM Hp Hfl] with -
   · inext
     iunfold srvAppliedBody
     iexists vat, i, L, M.insert i L, false
-    iframe Hat Hauth HM Hp HcL Hkl'
+    iframe Hat Hauth HM Hp HcL Hkl' Hfl
     isplitr
     · ipureintro
       refine ⟨by omega, ?_, appliedMonoMap_insert M v0 i Lc L hk HMk.2.2 HMv hp hi⟩
@@ -3578,6 +3768,7 @@ theorem applied_jump (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (a i : w64)
       · exact Or.inl (by have := hk k L' h; omega)
     iunfold appliedLogAt; iexact HLi
   imodintro
+  iframe Hcl
   iunfold srvAppliedOwn
   iframe Hown Hpo
   iunfold appliedAtLeast
@@ -3593,18 +3784,18 @@ theorem appliedMono_of_inv (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
   iunfold srvAppliedInv at Hinv
   iinv Hinv with Hi Hclose
   iunfold srvAppliedBody at Hi
-  icases Hi with ⟨%vat, %v, %L, %M, %p, Hat, >Hauth, >HM, >Hp, >%HMk, >#HL, >#Hc, >#Hkl⟩
+  icases Hi with ⟨%vat, %v, %L, %M, %p, Hat, >Hauth, >HM, >Hp, >%HMk, >#HL, >#Hc, >#Hkl, >Hfl⟩
   ihave %Hm1 : iprop(⌜M.lookup i = some L1⌝) $$ [HM]
   · iunfold appliedLogAt at H1
     iapply ghost_map_lookup $$ HM H1
   ihave %Hm2 : iprop(⌜M.lookup j = some L2⌝) $$ [HM]
   · iunfold appliedLogAt at H2
     iapply ghost_map_lookup $$ HM H2
-  imod Hclose $$ [Hat Hauth HM Hp] with -
+  imod Hclose $$ [Hat Hauth HM Hp Hfl] with -
   · inext
     iunfold srvAppliedBody
     iexists vat, v, L, M, p
-    iframe Hat Hauth HM Hp HL Hc Hkl
+    iframe Hat Hauth HM Hp HL Hc Hkl Hfl
     ipureintro; exact HMk
   imodintro
   ipureintro
@@ -3618,15 +3809,15 @@ theorem appliedLogAt_kvLogAt (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (i 
   iunfold srvAppliedInv at Hinv
   iinv Hinv with Hi Hclose
   iunfold srvAppliedBody at Hi
-  icases Hi with ⟨%vat, %v, %L, %M, %p, Hat, >Hauth, >HM, >Hp, >%HMk, >#HL, >#Hc, >#Hkl⟩
+  icases Hi with ⟨%vat, %v, %L, %M, %p, Hat, >Hauth, >HM, >Hp, >%HMk, >#HL, >#Hc, >#Hkl, >Hfl⟩
   ihave %Hm1 : iprop(⌜M.lookup i = some L1⌝) $$ [HM]
   · iunfold appliedLogAt at H1
     iapply ghost_map_lookup $$ HM H1
-  imod Hclose $$ [Hat Hauth HM Hp] with -
+  imod Hclose $$ [Hat Hauth HM Hp Hfl] with -
   · inext
     iunfold srvAppliedBody
     iexists vat, v, L, M, p
-    iframe Hat Hauth HM Hp HL Hc Hkl
+    iframe Hat Hauth HM Hp HL Hc Hkl Hfl
     ipureintro; exact HMk
   imodintro
   iunfold kvLogsOk at Hkl
@@ -3714,11 +3905,11 @@ theorem readIndexOk_log (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (c : w64
   iunfold srvAppliedInv at Hinv
   iinv Hinv with Hi Hclose
   iunfold srvAppliedBody at Hi
-  icases Hi with ⟨%vat, %v, %L, %M, %p, Hat, >Hauth, >HM, >Hp, >%HMk, >#HL, >#Hc, >#Hkl⟩
+  icases Hi with ⟨%vat, %v, %L, %M, %p, Hat, >Hauth, >HM, >Hp, >%HMk, >#HL, >#Hc, >#Hkl, >Hfl⟩
   iunfold appliedAtLeast at Hlb
   ihave %Hle := monoNatLbOwn_valid γr.applied _ _ _ $$ Hauth Hlb
-  imod Hclose $$ [Hat Hauth HM Hp] with -
-  · inext; iunfold srvAppliedBody; iexists vat, v, L, M, p; iframe Hat Hauth HM Hp HL Hc Hkl; ipureintro; exact HMk
+  imod Hclose $$ [Hat Hauth HM Hp Hfl] with -
+  · inext; iunfold srvAppliedBody; iexists vat, v, L, M, p; iframe Hat Hauth HM Hp HL Hc Hkl Hfl; ipureintro; exact HMk
   imodintro
   iexists v, L
   iframe HL Hc

@@ -148,10 +148,11 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
 /-- (the claim tie's ghost) **The caller's optional half of the claim**: `LeaseClaimCurrent`'s (the apply
-thread's `dispatch` lends its half, `some cl`; `confirmLeaseClaim` has none). -/
+thread's `dispatch` lends its half, `some cl`; `confirmLeaseClaim` has none). (#90 S7b, pg34) A `¼` since the
+floor took the other `¼` (`apply.claimHalf`). -/
 def claimHalfOpt (γcl : GName) : Option w64 → IProp GF
   | none => iprop(True)
-  | some c => dghostVar γcl (DFrac.own (1 : Qp).half) c
+  | some c => dghostVar γcl (DFrac.own (1 : Qp).half.half) c
 
 /-- (the claim tie's ghost) **What `LeaseClaimCurrent(claim)`'s answer `b` says** with the caller's half at
 `cl`: a claim other than `0` is current iff it is `cl`; nothing without the half. -/

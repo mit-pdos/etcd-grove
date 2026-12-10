@@ -270,18 +270,23 @@ variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 (`srvIndices_alloc` with `srvAppliedInvM`, E3k): the start log is the mode's model of the empty
 log either way (`kvModel γk [] = γk.log0`), so the allocation is `srvIndices_alloc`'s. -/
 theorem srvIndices_allocM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (Ec : CoPset)
-    (hai : γr.raft.ai0 = W64 0) :
+    (hai : γr.raft.ai0 = W64 0) (c : w64) :
     ⊢ sync.atomic.ownUint64 (srvAppliedIndexAddr s) (DFrac.own 1) (W64 0) -∗
       sync.atomic.ownUint64 (srvCommittedIndexAddr s) (DFrac.own 1) (W64 0) -∗
       sync.atomic.ownUint64 (srvTermAddr s) (DFrac.own 1) (W64 0) -∗
       monoNatAuthOwn γr.applied 1 0 -∗ monoNatAuthOwn γr.committed 1 0 -∗
       ghostMapAuth γr.logs 1 (∅ : GMap w64 mvcc.Log) -∗ ghostVar γr.pend 1 false -∗
-      srvApi.kvLogLb E.γs γr.kv.log0 -∗ srvRLogLb γr.raft [] -∗ appliedPubM E γr (W64 0) ={Ec}=∗
+      srvApi.kvLogLb E.γs γr.kv.log0 -∗ srvRLogLb γr.raft [] -∗ appliedPubM E γr (W64 0) -∗
+      dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c ={Ec}=∗
       srvAppliedInvM s E γr ∗ srvAppliedOwn γr (W64 0) ∗ appliedLogAt γr (W64 0) γr.kv.log0 ∗
       srvCommittedInv s γr ∗ srvCommittedOwn γr (W64 0) ∗
       inv srvN (∃ t : w64, sync.atomic.ownUint64 (srvTermAddr s) (DFrac.own 1) t) := by
-  iintro Hai Hci Hti Hap Hcm Hlogs Hpend #Hcert #HL #Hpub0
+  iintro Hai Hci Hti Hap Hcm Hlogs Hpend #Hcert #HL #Hpub0 Hcl
   have h0 : uint.nat (W64 0) = 0 := rfl
+  -- (#90 S7b, pg34) T3′'s floor at `0`: the empty log claims `0`
+  ihave Hfl := appliedFloor_init E γr (W64 0) c [] (by rw [hai]; simp) (by simp)
+    (by have := kvClaim_le_length γr.kv [] (by simp); simp at this; word) $$ [Hcl]
+  · iframe Hcl HL
   icases buildMonoNatHalves γr.applied 0 $$ Hap with ⟨Hap1, Hap2⟩
   icases buildMonoNatHalves γr.committed 0 $$ Hcm with ⟨Hcm1, Hcm2⟩
   icases buildGhostVarHalves γr.pend false $$ Hpend with ⟨Hp1, Hp2⟩
@@ -302,12 +307,12 @@ theorem srvIndices_allocM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadN
     iframe HL
     ipureintro; rw [hai]; simp
   imod inv_alloc srvN Ec (srvAppliedBodyM s E γr)
-    $$ [Hai Hap1 Hlogs Hp1] with #Hainv
+    $$ [Hai Hap1 Hlogs Hp1 Hfl] with #Hainv
   · inext
     iunfold srvAppliedBodyM
     iexists W64 0, W64 0, γr.kv.log0, (∅ : GMap w64 mvcc.Log).insert (W64 0) γr.kv.log0, false
     rw [h0]
-    iframe Hai Hap1 Hlogs Hp1 Hcert
+    iframe Hai Hap1 Hlogs Hp1 Hcert Hfl
     isplitr
     · ipureintro
       refine ⟨Int.le_refl _, ?_⟩

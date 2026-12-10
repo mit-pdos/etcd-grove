@@ -467,9 +467,10 @@ takes and gives back raised. (Lease timing stage B step 4, #84 7519754546, ledge
 `⅜` (`claimFrac38`) and the parked `⅛` (`claimPark`), a separate conjunct; `claimHalf_split` reads them as the
 old `½`. (Lease stage B, #90 ruling 1, ledger 2026-12-08) And the environment's lessor-epoch resource `E.LE` (the
 server's half of its lessor's epoch, `srvLessorEpoch`), which the promotion moves; (#90 r47, ledger 2026-12-09 r47) at the
-claim `c` (the server's: the epoch at most `c`). -/
+claim `c` (the server's: the epoch at most `c`). (#90 S7b, pg34, coordinator-E #84 7600276006) Its share of `γcl` is `¼`: the
+other `¼` is T3′'s floor's, in the applied index's invariant (`appliedFloor`). -/
 def claimHalf (E : AEnv GF) (c : w64) : IProp GF :=
-  iprop(dghostVar E.γcl (DFrac.own (1 : Qp).half) c ∗ dghostVar E.γck (DFrac.own claimFrac38) c ∗
+  iprop(dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c ∗ dghostVar E.γck (DFrac.own claimFrac38) c ∗
     claimPark E c ∗ (∃ n : Nat, monoNatAuthOwn E.γok (1 : Qp).half n) ∗ E.LE c)
 
 instance claimHalf_timeless (E : AEnv GF) (c : w64) [Timeless (E.LE c)] : Timeless (claimHalf E c) := by
@@ -498,7 +499,7 @@ theorem claimPark_join (E : AEnv GF) (c : w64) :
 
 /-- **`claimHalf` at the old `½` of `γck`**: the `⅜` and the parked `⅛` together. -/
 theorem claimHalf_split (E : AEnv GF) (c : w64) :
-    claimHalf E c ⊣⊢ dghostVar E.γcl (DFrac.own (1 : Qp).half) c ∗
+    claimHalf E c ⊣⊢ dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c ∗
       dghostVar E.γck (DFrac.own (1 : Qp).half) c ∗ (∃ n : Nat, monoNatAuthOwn E.γok (1 : Qp).half n) ∗ E.LE c := by
   unfold claimHalf
   constructor

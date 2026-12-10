@@ -143,60 +143,6 @@ theorem appliedPrefixLb_of_reads (γr : ReadNames) (Ps : List (List EntryModel))
     iapply appliedPrefixLb_all γr Ps Pm hPm
     iexact Hall
 
-/-- **T3′'s claim floor at a state** (#90, the promise ghost's S7b; ledger "2026-12-11 pg31 (S7b): T3 as approved
-cannot be maintained", T3′ approved by coordinator-E, #84 7599833134): at the ghost applied index `a` and the latest
-applied claim `c`, every committed prefix of the server's log after its start that the index has reached claims at
-most `c`. Stable: `a` and `c` are fixed in the state, and committed prefixes are prefixes of one log. Its home is the
-applied index's authority (`srvAppliedBody`, `srvAppliedBodyM`) with a share of `γcl` at `c` (pg32's plan, ledger
-"2026-12-11 pg32 (S7b)"): every writer of `a` re-establishes it from the applied log (`claimFloor_of_log`), every
-writer of `c` raises it (`claimFloor_raise`), and `LeaseClaimCurrent`'s reader reads it against the caller's applied
-prefixes (`claimFloor_applieds`). -/
-def claimFloor (γr : ReadNames) (a c : w64) : IProp GF :=
-  iprop(□ ∀ P, srvRLogLb γr.raft P -∗
-    ⌜uint.Z γr.raft.ai0 + P.length ≤ uint.Z a → uint.Z (kvClaim γr.kv P) ≤ uint.Z c⌝)
-
-instance claimFloor_persistent (γr : ReadNames) (a c : w64) :
-    Persistent (claimFloor (GF := GF) γr a c) := by
-  unfold claimFloor; infer_instance
-
-/-- **The floor from the applied log**: the committed log `A` through the index `a`, claiming at most `c`, bounds
-every committed prefix the index has reached (each is a prefix of `A`: `srvRLogLb_prefix`, and the claim only grows
-along a prefix, `kvClaim_mono_prefix`). The fresh start (`A = []`), a restart (the image's applied log and
-`loadLeaseClaim`'s claim), `setAppliedIndex` and `applied_jump` (the apply thread's applied log) all use it. -/
-theorem claimFloor_of_log (γr : ReadNames) (a c : w64) (A : List EntryModel)
-    (ha : uint.Z a = uint.Z γr.raft.ai0 + A.length) (hs : A.length < 2 ^ 64)
-    (hc : uint.Z (kvClaim γr.kv A) ≤ uint.Z c) :
-    srvRLogLb (GF := GF) γr.raft A ⊢ claimFloor γr a c := by
-  iintro #HA
-  iunfold claimFloor
-  imodintro
-  iintro %P #HP
-  icases srvRLogLb_prefix γr.raft P A $$ [HP HA] with %h
-  · iframe HP HA
-  ipureintro
-  intro hP
-  have hpa : P <+: A := by
-    rcases h with h | h
-    · exact h
-    · have hl := h.length_le
-      have e := List.IsPrefix.eq_of_length h (by omega)
-      subst e
-      exact List.prefix_refl _
-  exact Int.le_trans (kvClaim_mono_prefix γr.kv P A hpa hs) hc
-
-/-- **The floor at a higher claim** (`ApplyLeasePrimary` raises `c`). -/
-theorem claimFloor_raise (γr : ReadNames) (a c c' : w64) (h : uint.Z c ≤ uint.Z c') :
-    claimFloor (GF := GF) γr a c ⊢ claimFloor γr a c' := by
-  iintro #Hf
-  iunfold claimFloor at Hf
-  iunfold claimFloor
-  imodintro
-  iintro %P #HP
-  ihave %Hc := Hf $$ %P HP
-  ipureintro
-  intro hP
-  exact Int.le_trans (Hc hP) h
-
 /-- **An applied prefix under the floor**: the applied index's authority at `a` bounds the prefix's index, so the
 floor at `a` bounds its claim. -/
 theorem claimFloor_applied (γr : ReadNames) (q : Qp) (a c : w64) (P : List EntryModel) :
