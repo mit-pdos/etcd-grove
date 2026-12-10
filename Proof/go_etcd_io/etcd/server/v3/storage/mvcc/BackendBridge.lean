@@ -2373,7 +2373,8 @@ theorem bk_size (hSz : backend.backend.Size.spec (GF := GF) (hG := hG))
             go!"Size" #b)) (Val #()))
         {{ (n : w64), RET #n; True }}) := by
   iintro ⟨#Hpkg, #Hb⟩ !> %Φ !> - HΦ
-  wp_apply (hSz γ P W Pk b) $$ [$Hb] as %n -
+  ihave #Hm := metricsInv_of_isBackend γ P W Pk b $$ Hb
+  wp_apply (hSz b) $$ [$Hm] as %n -
   iapply HΦ; itrivial
 
 /-- The backend's `SizeInUse()`: some number. -/
