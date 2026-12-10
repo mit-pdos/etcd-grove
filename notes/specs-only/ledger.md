@@ -30041,3 +30041,23 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   (W), the mark without `Js`, is more churn for the same effect). Conditions: this entry first; `js = J` proved at
   the commit and at the crash, or stop; the caller's `cfg.DataDir' = dc.dd` cleared with the lead before any CORE,
   proving-2 or B4-R text changes.
+
+### 2026-12-09 #92 H7-lend2: `bootRestartS.kept`/`.recover` tie the data store to the member's directory and snapshot location
+
+- **Spec:** `bootRestartS.kept` and `bootRestartS.recover` (`examples/etcd/dist/crash/robust/BootRestartComp.lean`, proving-2's
+  file), their pure premise.
+- **Defect:** the revival's take inside the data store (`dataSnapTake`, M′'s lend (R)) must take the store's own
+  snapshot directory: its path `config.snapDirOf dc.dd` (the lend record's path and the crash's `snapDirRaw` are there)
+  and its invariant's name `dc.γd` (the store's `snapHandle`). The statements quantify `dc` and `γd` independently of
+  `cfg.DataDir'` and of each other. `γ.snapLoc id = some γd` and `snapDirPre (config.snapDirOf cfg.DataDir') γd …` are
+  premises, but nothing says that `dc` is that directory's store. So `dataRevTake` cannot pass the store's directory.
+- **Evidence:** H7-lend2's C2 reading, 2026-12-09: `dataRevTake` (BootRestartComp.lean:384) and its callers
+  `kept_holds` (:508) and `recover_holds` (:615) have neither fact. The comp level has both:
+  - `compDiskI`: `N.c.dd = cfg.DataDir' ∧ C.γ.snapLoc id = some N.c.γd` (CompRealize.lean:584-585);
+  - `compKeep`: `N.c.dd = cfg.DataDir'` (:630) and `compIdsK C id N.c.γd`.
+- **Change:** both pure premises gain `dc.dd = cfg.DataDir' ∧ γ.snapLoc id = some dc.γd`. `dataRevTake` takes the two
+  facts, and with `γ.snapLoc id = some γd` gets `γd = dc.γd`. A witness lemma at the comp level proves the premise from
+  CompRealize's facts (bootRestartS has no users yet). No axiom, no sorry, no law.
+- **Notice:** this is proving-2's file, so the premise diff (logs/h7/lend/bootRestartS-premise.diff) joins the owners'
+  notice bundle with the (a‴) `∃ js` edits.
+- **Decision:** approved by the coordinator via the H7 lead, 2026-12-09.
