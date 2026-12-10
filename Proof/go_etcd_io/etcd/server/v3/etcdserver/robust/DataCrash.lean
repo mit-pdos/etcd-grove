@@ -2621,7 +2621,7 @@ theorem dataBody_crash_ropen (γo : GName) : dataBodyCrashAt (GF := GF) (G := G)
   subst hSc
   simp only [dataBodyAt, dataUnbornIn, dataUnbornOut, dataCarryAt]
   iintro Hr #Hcr #Hsi' Hc1 Hc2 Hc3 HJs Hkept Hsn #HH Hb -
-  icases Hb with ⟨%jd, %J, %i0, %Dl, %Dc, %x, %no, %htie, Hborn, Hix, Hsp, Hdn, Hbk, Hγ, Hsnaps, Hlive⟩
+  icases Hb with ⟨%jd, %J, %i0, %Dl, %Dc, %x, %htie, Hborn, Hix, Hsp, Hdn, Hbk, Hγ, Hsnaps, Hlive⟩
   obtain ⟨hdbt, hrd, hx1, hx2, hlvl, hlvc⟩ := htie
   have hx : x ≤ cl.idx Dl ∧ x ≤ cl.idx Dc := ⟨hx1, hx2⟩
   icases dataH_sh (hG := ⟨G, atCtxD L⟩) c cl g $$ HH with #Hsi
@@ -2644,7 +2644,7 @@ theorem dataBody_crash_ropen (γo : GName) : dataBodyCrashAt (GF := GF) (G := G)
       crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) (i0 :: D) tt V') $$ [Hbk Hγ Hlive Hr Hc1]
   · iunfold dataBkROpen at Hbk
     icases Hbk with ⟨%Dd, #Hpin, Htok, Hl1, Hl2⟩
-    imod dataRec_crash Q L L' D tt V' c cl g no i0 J Dd x Dl γo hQ nec hdb hi0
+    imod dataRec_crash Q L L' D tt V' c cl g g.o i0 J Dd x Dl γo hQ nec hdb hi0
         $$ Hc1 Hl1 Hl2 Hcr HH Hpin Htok Hγ Hlive Hr with ⟨%D', %hD', Hf, HK, Hr⟩
     imodintro
     iexists D'
@@ -2718,7 +2718,7 @@ theorem dataBody_crash_ren (j : w64) : dataBodyCrashAt (GF := GF) (G := G) (.ren
   subst hSc
   simp only [dataBodyAt, dataUnbornIn, dataUnbornOut, dataCarryAt]
   iintro Hr #Hcr #Hsi' Hc1 Hc2 Hc3 HJs Hkept Hsn #HH Hb -
-  icases Hb with ⟨%jd, %J, %i0, %is, %Ka, %Kb, %Dn, %Ds, %x, %xr, %er, %no, %htie, Hborn, Hix, Hsp, Hdn, Hf0, Hfs, HK, Hsnaps, -⟩
+  icases Hb with ⟨%jd, %J, %i0, %is, %Ka, %Kb, %Dn, %Ds, %x, %xr, %er, %htie, Hborn, Hix, Hsp, Hdn, Hf0, Hfs, HK, Hsnaps, -⟩
   obtain ⟨hdn, hds, hrd, hxn, hxs, hka, hkb, hlvn, hlvs⟩ := htie
   icases dataH_sh (hG := ⟨G, atCtxD L⟩) c cl g $$ HH with #Hsi
   -- the spine `member/snap`, durable
