@@ -61,7 +61,7 @@ theorem txn.WarnOfExpensiveReadOnlyTxnRequest.wp_proof
   wp_apply (hLog r t) $$ [] as %rs #Hrs
   · iframe #
   (try wp_auto)
-  wp_apply hNil
+  wp_apply hNil.1
   wp_join iprop(∃ rs : GoString, resp_ptr ↦ rs ∗ txnResponse_ptr ↦ resp ∗ P)
     with [resp txnResponse HP Hresp] as ⟨%rs, resp, txnResponse, HP⟩
   · (try wp_auto)

@@ -3142,6 +3142,101 @@ noncomputable def IsTxnReadonly.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RequestOp.ty)))) (Pair (Var "u") (Var "$value")))))))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))
 
+/-- go: util.go:29:6 -/
+noncomputable def WarnOfExpensiveRequest.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "lg"
+  (Lam "warningApplyDuration"
+  (Lam "now"
+  (Lam "reqStringer"
+  (Lam "respMsg"
+  (Lam "err"
+  (Seq (App (Val exceptionDo)
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (Var "err"))
+  (Let "respMsg" (App (Val (GoInstruction (GoAlloc _root_.Perennial.google_golang_org.protobuf.proto.Message.ty))) (Var "respMsg"))
+  (Let "reqStringer" (App (Val (GoInstruction (GoAlloc _root_.Perennial.fmt.Stringer.ty))) (Var "reqStringer"))
+  (Let "now" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Time.ty))) (Var "now"))
+  (Let "warningApplyDuration" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (Var "warningApplyDuration"))
+  (Let "lg" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "resp" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "warningApplyDuration"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "now"))
+  (Let "$a3" (App (Val (GoInstruction (GoLoad _root_.Perennial.fmt.Stringer.ty))) (Var "reqStringer"))
+  (Let "$a4" (Val #(go!""))
+  (Let "$a5" (App (Val (GoInstruction (GoLoad go.string))) (Var "resp"))
+  (Let "$a6" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (App (App (App (App (App (App (Val (GoInstruction (FuncResolve warnOfExpensiveGenericRequest []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4")) (Var "$a5")) (Var "$a6"))))))))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.protobuf.proto.Message.ty))) (Var "respMsg"))
+  (App (App (Val (GoInstruction (FuncResolve isNil []))) (Val #())) (Var "$a0"))))
+  (Let "$r0" (Let "$a0" (Val #(go!"size:%d"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.int go.any))) (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.protobuf.proto.Message.ty))) (Var "respMsg"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.google_golang_org.protobuf.proto.Size []))) (Val #())) (Var "$a0"))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Sprintf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "resp") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #())))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLe _root_.Perennial.time.Duration.ty))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "now"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.time.Since []))) (Val #())) (Var "$a0"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "warningApplyDuration")))))
+  (App (Val doReturn)
+  (Val #()))
+  (App (Val doExecute)
+  (Val #())))))))))))
+  (Val #()))))))))
+
+/-- go: util.go:40:6 -/
+noncomputable def WarnOfFailedRequest.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "lg"
+  (Lam "now"
+  (Lam "reqStringer"
+  (Lam "respMsg"
+  (Lam "err"
+  (Seq (App (Val exceptionDo)
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (Var "err"))
+  (Let "respMsg" (App (Val (GoInstruction (GoAlloc _root_.Perennial.google_golang_org.protobuf.proto.Message.ty))) (Var "respMsg"))
+  (Let "reqStringer" (App (Val (GoInstruction (GoAlloc _root_.Perennial.fmt.Stringer.ty))) (Var "reqStringer"))
+  (Let "now" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Time.ty))) (Var "now"))
+  (Let "lg" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
+  (Let "resp" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "now"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.time.Since []))) (Val #())) (Var "$a0")))
+  (Let "d" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.time.Duration.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (Val #(go!"failed to apply request"))
+  (Let "$a1" (Let "$sl0" (Let "$a0" (Val #(go!"took"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "d"))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.Duration []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$sl1" (Let "$a0" (Val #(go!"request"))
+  (Let "$a1" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.fmt.Stringer.ty go!"String"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.fmt.Stringer.ty))) (Var "reqStringer"))) (Val #()))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.String []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$sl2" (Let "$a0" (Val #(go!"response"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "resp"))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.String []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$sl3" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.Error []))) (Val #())) (Var "$a0")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.Field.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl0"))), (KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl1"))), (KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl2"))), (KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl3")))]))))))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Warn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))) (Var "$a0")) (Var "$a1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "d") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.protobuf.proto.Message.ty))) (Var "respMsg"))
+  (App (App (Val (GoInstruction (FuncResolve isNil []))) (Val #())) (Var "$a0"))))
+  (Let "$r0" (Let "$a0" (Val #(go!"size:%d"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.int go.any))) (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.protobuf.proto.Message.ty))) (Var "respMsg"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.google_golang_org.protobuf.proto.Size []))) (Val #())) (Var "$a0"))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Sprintf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "resp") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #())))))))))))
+  (Val #())))))))
+
 /-- go: util.go:55:6 -/
 noncomputable def WarnOfExpensiveReadOnlyTxnRequest.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
@@ -3791,6 +3886,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   compareKV_unfold : FuncUnfold compareKV [] compareKV.impl
   IsTxnSerializable_unfold : FuncUnfold IsTxnSerializable [] IsTxnSerializable.impl
   IsTxnReadonly_unfold : FuncUnfold IsTxnReadonly [] IsTxnReadonly.impl
+  WarnOfExpensiveRequest_unfold : FuncUnfold WarnOfExpensiveRequest [] WarnOfExpensiveRequest.impl
+  WarnOfFailedRequest_unfold : FuncUnfold WarnOfFailedRequest [] WarnOfFailedRequest.impl
   WarnOfExpensiveReadOnlyTxnRequest_unfold : FuncUnfold WarnOfExpensiveReadOnlyTxnRequest [] WarnOfExpensiveReadOnlyTxnRequest.impl
   WarnOfExpensiveReadOnlyRangeRequest_unfold : FuncUnfold WarnOfExpensiveReadOnlyRangeRequest [] WarnOfExpensiveReadOnlyRangeRequest.impl
   warnOfExpensiveGenericRequest_unfold : FuncUnfold warnOfExpensiveGenericRequest [] warnOfExpensiveGenericRequest.impl
@@ -3856,6 +3953,8 @@ attribute [instance] Assumptions.kvSort_instance
   Assumptions.compareKV_unfold
   Assumptions.IsTxnSerializable_unfold
   Assumptions.IsTxnReadonly_unfold
+  Assumptions.WarnOfExpensiveRequest_unfold
+  Assumptions.WarnOfFailedRequest_unfold
   Assumptions.WarnOfExpensiveReadOnlyTxnRequest_unfold
   Assumptions.WarnOfExpensiveReadOnlyRangeRequest_unfold
   Assumptions.warnOfExpensiveGenericRequest_unfold

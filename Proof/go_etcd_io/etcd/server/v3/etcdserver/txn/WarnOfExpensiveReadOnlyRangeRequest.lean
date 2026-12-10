@@ -47,7 +47,7 @@ theorem txn.WarnOfExpensiveReadOnlyRangeRequest.wp_proof
     iapply HΦ
     iexact HP
   (try wp_auto)
-  wp_apply hNil
+  wp_apply hNil.1
   wp_join iprop(∃ rs : GoString, resp_ptr ↦ rs ∗ rangeResponse_ptr ↦ resp ∗ P)
     with [resp rangeResponse HP Hresp] as ⟨%rs, resp, rangeResponse, HP⟩
   · (try wp_auto)

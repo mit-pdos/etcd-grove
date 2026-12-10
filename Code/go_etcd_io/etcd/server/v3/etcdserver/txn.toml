@@ -35,6 +35,9 @@ translate = ["!*",
   # util.go
   "WarnOfExpensiveReadOnlyTxnRequest", "WarnOfExpensiveReadOnlyRangeRequest",
   "warnOfExpensiveGenericRequest", "isNil",
+  # (smallax, 2026-12-10, #92 7591084506) the two warnings of the uber-applier, proved over
+  # `etcdserverpb.InternalRaftStringer.String`'s boundary axiom (until then axioms themselves)
+  "WarnOfExpensiveRequest", "WarnOfFailedRequest",
   # (prove-etcdserver, 2026-11-20) metrics.go's observers, over `WithLabelValues`' spec and the
   # vectors in the package's fact (until then names-only trust-boundary axioms)
   "ApplySecObserve", "RangeSecObserve"]

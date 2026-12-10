@@ -107,6 +107,12 @@ isNil:
 warnOfExpensiveGenericRequest: zap_Duration zap_String zap_Error zap_Logger__Warn
 WarnOfExpensiveReadOnlyRangeRequest: isNil warnOfExpensiveGenericRequest
 WarnOfExpensiveReadOnlyTxnRequest: etcdserverpb_NewLoggableTxnRequest isNil etcdserverpb_ResponseOp__GetResponseRange etcdserverpb_RangeResponse__GetKvs warnOfExpensiveGenericRequest
+# (smallax, 2026-12-10, #92 7591084506) the uber-applier's two warnings, proved (until then axioms,
+# linked in apply's Link.lean) over one narrower trust boundary: `(*InternalRaftStringer).String`
+# (protobuf's text format, not modeled)
+etcdserverpb_InternalRaftStringer__String:
+WarnOfExpensiveRequest: isNil warnOfExpensiveGenericRequest etcdserverpb_InternalRaftStringer__String
+WarnOfFailedRequest: isNil etcdserverpb_InternalRaftStringer__String zap_Duration zap_String zap_Error zap_Logger__Warn
 # (zap-z2, 2026-11-23) zap's pool `Get`/`Put`, `os.Exit` and `syscall.Exit` (what `CheckedEntry.Write`,
 # `Logger.Panic` and `Logger.Fatal`, proved over zap's code, call)
 pool_Pool__Put:

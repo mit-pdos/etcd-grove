@@ -17,6 +17,8 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.Put
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.Txn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.WarnOfExpensiveReadOnlyRangeRequest
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.WarnOfExpensiveReadOnlyTxnRequest
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.WarnOfExpensiveRequest
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.WarnOfFailedRequest
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.applyCompare
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.applyCompares
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.asembleRangeResponse
@@ -30,6 +32,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.compareToPath
 public import Proof.context.TODO
 public import Proof.context.WithValue
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.deleteRange
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.InternalRaftStringer__String
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.NewLoggableTxnRequest
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse__GetKvs
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.RequestOp__GetRequestRange
@@ -308,6 +311,18 @@ theorem RangeResponse.wp_GetKvs :
 theorem wp_WarnOfExpensiveReadOnlyTxnRequest [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdGrove.txn.WarnOfExpensiveReadOnlyTxnRequest.spec (GF := GF) (hG := hG) :=
   EtcdGrove.txn.WarnOfExpensiveReadOnlyTxnRequest.wp_proof wp_NewLoggableTxnRequest wp_isNil ResponseOp.wp_GetResponseRange RangeResponse.wp_GetKvs wp_warnOfExpensiveGenericRequest
+
+theorem etcdserverpb.InternalRaftStringer.wp_String :
+    EtcdGrove.etcdserverpb.InternalRaftStringer.String.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcdserverpb.InternalRaftStringer.String.wp_proof
+
+theorem wp_WarnOfExpensiveRequest [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    EtcdGrove.txn.WarnOfExpensiveRequest.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.txn.WarnOfExpensiveRequest.wp_proof wp_isNil wp_warnOfExpensiveGenericRequest etcdserverpb.InternalRaftStringer.wp_String
+
+theorem wp_WarnOfFailedRequest [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
+    EtcdGrove.txn.WarnOfFailedRequest.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.txn.WarnOfFailedRequest.wp_proof wp_isNil etcdserverpb.InternalRaftStringer.wp_String zap.wp_Duration zap.wp_String zap.wp_Error zap.Logger.wp_Warn
 
 theorem zap.internal.pool.Pool.wp_Get :
     EtcdGrove.zap.internal.pool.Pool.Get.spec (GF := GF) (hG := hG) :=

@@ -28,6 +28,12 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.txn.Assumptions]
 
 theorem txn.isNil.wp_proof [HasExt reflectExt] :
     txn.isNil.spec (GF := GF) (hG := hG) := by
+  refine ⟨?_, ?_⟩
+  swap
+  · wp_start
+    wp_auto
+    iapply HΦ
+    itrivial
   intro T p
   wp_start
   wp_auto
