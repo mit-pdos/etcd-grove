@@ -30800,3 +30800,31 @@ pass at fork `ffcd2bf`).
   axiom, `sorry` or `native_decide`. Expected trust-base move: this axiom's fingerprint only, claims less.
 - **Decision:** approved, coordinator-E #92 7589434175 ("the axiom-only premise ... `FullMethod` is valid UTF-8 ... The
   generated handlers discharge it by `decide` on their constant names"; polarity claims less, E's to approve).
+
+## 2026-12-10 — grpc-prometheus's `StreamServerInterceptor`: the stream's `FullMethod` valid UTF-8 (the stream half of the entry above)
+
+- **Spec:** `grpc_prometheus.ServerMetrics.StreamServerInterceptor.spec`
+  (`Spec/github_com/grpc_ecosystem/go_grpc_middleware/providers/prometheus/ServerMetrics__StreamServerInterceptor.lean`),
+  asserted by the axiom `grpc_prometheus.ServerMetrics.StreamServerInterceptor.wp_proof`; its post is
+  `srvStreamInterceptorOk ic True` (`Proof/google_golang_org/grpc/InvGrpcStream.lean`).
+- **Defect:** the axiom is false, as the unary one was: `srvStreamInterceptorOk` admits any `info` `srvStreamInfoIs`
+  admits (any `FullMethod`), and grpc-prometheus's stream interceptor builds its reporter from `FullMethod` and calls
+  `WithLabelValues` before the handler, which panics on a label value that is not valid UTF-8 (client_golang v1.24.1,
+  `counter.go:283-288`, `labels.go:166-184`). Not an etcd bug: grpc allocates the stream `info` itself
+  (`processStreamingRPC`, `FullMethod: stream.Method()`, `models/grpc/server.go:1268-1272`) only after `handleStream`
+  has found `stream.Method()`'s service and method among the registered ones (`:1298-1330`), and etcd's registered
+  names are generated ASCII constants.
+- **Evidence:** `examples/axiomcx/promutf8`, `TestInvalidUTF8StreamFullMethod` (the stream interceptor panics on
+  `"/svc/\xff"` before the handler; versions as above). Review: `notes/axiom-review/prom-utf8-fullmethod.md`.
+- **Proposed change:** mirror the unary fix: `srvStreamInterceptorOk` (and `srvStreamInterceptorWOk`, etcd's
+  proved stream interceptor) take `srvStreamInfoUtf8 info` (new: `∃ fm, FullMethod ↦□ fm ∗ ⌜utf8Valid fm⌝`), so the
+  prometheus axiom claims less; `srvStreamChainWP_of_ok(W)` take it. Unlike the unary case the premise cannot be
+  discharged in this repository's proofs: the `info` is grpc's, and nothing grpc's contract gives a stream run says
+  what its `FullMethod` holds (`grpcStreamRunOk`, inside `grpcServesEnt`, under `grpc.Server.Serve.wp_proof`, gives
+  only `srvStreamInfoIs info`, any string). It needs one new fact in that trusted text: the run's `info.FullMethod`
+  is the registered full name `name` the run is for (`grpcStreamRunOk` gains `name` and the premise
+  `FullMethod ↦□ name`), true of the model by the lines above; each server's proof of `grpcStreamRunOk` then gives
+  `utf8Valid name` by `decide` on its constant names. `Serve`'s axiom claims more: per E's limit (#92 7592510109),
+  stopped before the edit, the exact text reported to the lead for Frans.
+- **Decision:** pending (E #92 7589434175 approved the unary shape; placement in the shared contract #92 7592491602,
+  approved 7592510109; the new text in `Serve`'s trusted contract goes to Frans).
