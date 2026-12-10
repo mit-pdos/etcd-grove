@@ -218,7 +218,7 @@ theorem os.osPathS_borrow (R : Roots) (d b : GoString) (j J : Ino) (qd : Qp) (h 
   iexists ε
   iframe
   iintro Hpc
-  icases os.osPathS_unchild R d b j J ε a' hb $$ [Hpc Hpa] with ⟨%h'', Hp, Hne, %-⟩
+  icases Fs.osPathS_unchild R d b j J ε a' hb $$ [Hpc Hpa] with ⟨%h'', Hp, Hne, %-⟩
   · iframe
   icases osNames_agree j (.only [b]) _ _ h'' h $$ Hne Hnb with %he
   subst he

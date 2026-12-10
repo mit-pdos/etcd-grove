@@ -1,19 +1,12 @@
 /-
 A path's spine taken apart at its last component (`osPathS_unchild`, the converse of `osPathS_child`): a spine to
-`child d b` and a spine to `d` give back the whole spine to `d` and the claim's fraction on `b`. The instance-free
-home of `os.osPathS_unchild` (`Proof/os/MkdirAllParts.lean`, over `go.Semantics`/`os.Assumptions`) and of the WAL's
-copy `nc_osPathS_unchild` (`NameClaims.lean`), verbatim but for the names: what bootstrapSnapshot's `.lent` arm needs
-to return the member claim whole after building the snapshot directory's spine out of it (hNS H7 N2 B2-lent,
-2026-12-09). In a module of its own, beside `PathAgree`, so that adding it rebuilds nothing else. Untrusted.
-
-Why a copy and not an import: `os.osPathS_unchild` is stated in `MkdirAllParts`' section, whose binders include
-`[go.Semantics] [go.BasicIntoValInj] [os.Assumptions]`, and `bootstrapSnapshot.wp_proof` has no `os.Assumptions` (its
-package's `Assumptions` does not provide one): using it would add a binder to the proof's statement, and the import
-would bring `MkdirAllParts`' cone (`PathKindS`, `StatS`, `MkdirParts`, ...), which the proof does not otherwise reach.
-`nc_osPathS_unchild` is in the WAL's `NameClaims` (over `WalGS`, with the WAL's invariant in its imports), which
-etcdserver's snapshot proof has no business importing. Neither proof uses those instances. The follow-up: restate both
-as this lemma (one proof, here) and delete the copies; that edit rebuilds `MkdirAllParts`' and `NameClaims`' cones, so
-it is a round of its own.
+`child d b` and a spine to `d` give back the whole spine to `d` and the claim's fraction on `b`; `osSpine_unsnoc`, a
+spine ends with its last component's claim. The one home of both, over the file extension's instances alone (no
+`go.Semantics`, `os.Assumptions` or WAL ghost state, which no proof of them uses): `os`'s `MkdirAll`/`RemoveAll`/
+`Lstat` proofs, `fileutil.TouchDirAll`, the WAL's `Create` and `NameClaims`, `DirSwap` and `bootstrapSnapshot`'s
+`.lent` arm use them. Until 2026-12-09 each of `Proof/os/MkdirAllParts.lean` (`os.`), the WAL's `NameClaims.lean`
+(`nc_`) and `DirSwap.lean` kept its own copy, each restated to avoid another's instances. In a module of its own,
+beside `PathAgree`. Untrusted.
 -/
 module
 
