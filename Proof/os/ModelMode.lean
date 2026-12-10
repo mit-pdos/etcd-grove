@@ -45,7 +45,10 @@ theorem os.wp_modelModeDir (Φ : val → IProp GF) :
   try wp_auto
   iapply HΦ
   ipureintro
-  bv_decide
+  -- no `bv_decide`: its native certificate would add an axiom to every result reaching this
+  rw [BitVec.and_or_distrib_right, BitVec.and_assoc,
+    show (W32 13631999 &&& W32 2147483648) = 0#32 by rfl, BitVec.and_zero, BitVec.or_zero]
+  decide
 
 include sem package_sem' in
 /-- `os.ownFileStat` of a directory: its mode has `ModeDir` set (what `os.Stat` of a directory
