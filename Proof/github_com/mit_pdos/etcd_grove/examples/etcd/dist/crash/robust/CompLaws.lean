@@ -359,7 +359,7 @@ theorem I_comp_restCrash_image (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
   iunfold compDiskI at Hdisk
   icases Hdisk with ⟨%N, %a, %w, %d, %md, %hp, Hw, Ht, #Hai, Hidle, Hcar, Hsv, Hborn, Hri⟩
   obtain ⟨hdd, hwa, hR, hgeo, habs, hsl⟩ := hp
-  obtain ⟨hne, hr, hia, hcl, hfit⟩ := hgeo
+  obtain ⟨hne, hr, hia, hcl, hfit, hpa0⟩ := hgeo
   have hext : a.ext = etcdFsSemStall := a.has.sem_eq.symm.trans etcdNetExts_hasFs.sem_eq
   have hsd : config.snapDirOf N.c.dd = joinPath N.c.dd [go!"member", go!"snap"] := by
     rw [config.snapDirOf_cleanAbs (bootSnap.cleanAbs_of_cleanAbsPath hcl)]
@@ -391,7 +391,7 @@ theorem I_comp_restCrash_image (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
     iexists N, { a with W := W' }, WalAbs.made md' (c0 :: H) m, d, md
     isplitr
     · ipureintro
-      exact ⟨hdd, hWA _ _ a W' hwa hW, hR, ⟨hne, hr, hia, hcl, hfit⟩, habs, hsl⟩
+      exact ⟨hdd, hWA _ _ a W' hwa hW, hR, ⟨hne, hr, hia, hcl, hfit, hpa0⟩, habs, hsl⟩
     isplitl [Hrep]; · iexact Hrep
     isplitl [Ht']; · iexact Ht'
     isplitl [Hai']; · iexact Hai'
@@ -479,7 +479,7 @@ theorem I_comp_restCrash_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
   iunfold compDiskF at Hdisk
   icases Hdisk with ⟨%N, %a, %w, %d, %k, %b, %hp, Hw, #Hai, Hf1, Hf2, Hidle, Hcar, Hdf, Hrf, Hrows⟩
   obtain ⟨hdd, hwa, hR, hgeo, habs, hk, hnp, hph⟩ := hp
-  obtain ⟨hne, hr, hia, hcl, hfit⟩ := hgeo
+  obtain ⟨hne, hr, hia, hcl, hfit, hpa0⟩ := hgeo
   have hext : a.ext = etcdFsSemStall := a.has.sem_eq.symm.trans etcdNetExts_hasFs.sem_eq
   obtain ⟨ext, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, r, dir, fits, covP⟩ := a
   simp only at hext
@@ -719,7 +719,7 @@ theorem I_comp_restCrash_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
     iexists N, { h.toWalA with W := W' }, w', d, k', b
     isplitr
     · ipureintro
-      exact ⟨hdd, hWA _ _ _ W' hwa hWR, hR, ⟨hne, hr, hia, hcl, hfit⟩, habs', hk', hnp', hph'⟩
+      exact ⟨hdd, hWA _ _ _ W' hwa hWR, hR, ⟨hne, hr, hia, hcl, hfit, hpa0⟩, habs', hk', hnp', hph'⟩
     isplitl [Hrep']; · iexact Hrep'
     isplitr; · iexact Hai'
     isplitl [Hf1]; · iunfold Perennial.EtcdGrove.Robust.walFresh; iexact Hf1

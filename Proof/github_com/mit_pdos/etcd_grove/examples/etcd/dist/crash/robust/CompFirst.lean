@@ -239,8 +239,9 @@ variable [package_sem_b : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 area's root a root, the WAL directory the area's `wal`, the data directory clean and absolute, and (G5) the snapshot
 files' paths fit, from the data directory's `DirFits` (`dirFits_memberDataDir` at a deployment's member). -/
 theorem compGeo_intro (c : DataN) (a : WalA GF) (h1 : c.dd ≠ a.r) (h2 : (a.r, a.jr) ∈ a.R)
-    (h3 : WalFs.InArea a.r a.dir go!"wal") (h4 : cleanAbsPath c.dd) (h5 : Fs.DirFits c.dd) : compGeo c a :=
-  ⟨h1, h2, h3, h4, fun i => snap.pathFits_snapDBPath h5 i⟩
+    (h3 : WalFs.InArea a.r a.dir go!"wal") (h4 : cleanAbsPath c.dd) (h5 : Fs.DirFits c.dd)
+    (h6 : a.dir = srvWalDirOf c.dd ∧ cleanAbsPath a.r ∧ a.Sio.path a.dir) : compGeo c a :=
+  ⟨h1, h2, h3, h4, fun i => snap.pathFits_snapDBPath h5 i, h6⟩
 
 end geo
 
@@ -503,7 +504,7 @@ theorem I_comp_first_X (c : ClusterNames) (d : Deployment) (boot : List LogEntry
   icases Hwa with ⟨%a, %hrR, Hfa, %jd, %hn, %hp, Hdd⟩
   obtain ⟨hdR, hrne, hca, -, he, hs⟩ := hp
   icases walAreaFreshA_facts a _ $$ Hfa with ⟨%hfa, Hfa⟩
-  obtain ⟨hdir, hin, -, -⟩ := hfa
+  obtain ⟨hdir, hin, hrcl, hsio⟩ := hfa
   icases compWalNone_of_freshA a _ $$ Hfa with ⟨Hrc, #Hai, Hak, Htok⟩
   have hext : a.ext = etcdFsSemStall := a.has.sem_eq.symm.trans etcdNetExts_hasFs.sem_eq
   icases Hdd with ⟨-, -, -, Hpath, Hcp, Hnm⟩
@@ -536,7 +537,7 @@ theorem I_comp_first_X (c : ClusterNames) (d : Deployment) (boot : List LogEntry
           · exact hWA _ a hrR (by rw [hdd]; exact hdir)
           · exact hNR
           · exact compGeo_intro N.c a (by rw [hNdd]; exact hrne) hrR hin (by rw [hNdd]; exact hca)
-              (by rw [hNdd]; exact dirFits_memberDataDir m.name hnl)
+              (by rw [hNdd]; exact dirFits_memberDataDir m.name hnl) ⟨by rw [hNdd]; exact hdir, hrcl, hsio⟩
           · rfl
           · rfl
           · intro md h; cases h
