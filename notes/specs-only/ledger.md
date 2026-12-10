@@ -34612,3 +34612,33 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   keeps the default. `clusterAllocN`, `clusterStartDC`, `srvClusterBoot_allocG`/`_alloc` unchanged.
 - **Decision:** the coordinator's S3b scope (independent of rulings (a), (b)). The member boot forms' conjunct is not
   in this entry (not landed: pg2's handoff).
+
+## 2026-12-10 pg3 (S3b of the promise ghost, the boot forms): the member's lease timing constants `memberLtOk`
+
+- **Spec:** the boot forms `etcdstart.memberBoot`, `memberBootOn`, `memberRestartBoot`, `memberRestartFacts`
+  (`Proof/.../examples/lib/etcdstart/{Defs,Restart}.lean`, defs that the `Spec/` triples of `newServer`,
+  `newServerMode`, `StartServer`, `StartMember`, `BuildServer`, `NewMember`, `StartMemberAuth`, cluster3's
+  `StartMember`, auth's `startServer`, auth3's `startMember`, restart's `build`/`newMember`, `StartMemberDist`, ... take
+  as preconditions); the producers `memberBoot_ofK`/`_of`, `memberBoot_of_sliceK`/`_slice`, `memberBoots_of`,
+  `memberBootOn_ofMC`/`_ofM`/`_of`, `memberBootOn_of_slice`, `memberBootsOn_ofM`, `memberBoot_restartFacts`,
+  `memberRestartFacts_alloc`; the server allocations `srvClusterBoot_alloc`, `srvClusterBootOn_alloc` (proofs).
+  SpecPlan: no counterpart. No `TopLevelRobustness` statement names a boot form (checked: the statements and the
+  definitions they import name none).
+- **Defect:** the member's configuration's tie to the cluster's lease timing constants (ruling (a), #84 7585599665:
+  `lease.minTTLCfg D mt cfg` at `ρ.rd.kv.lt.D`/`.mt`) has nothing to discharge it from: no boot form says what the
+  member's `ρ.rd.kv.lt.D`/`.mt` are.
+- **Evidence:** pg2's handoff (`tmp/pghost-handoff.md`, "NOT done: the boot forms' conjunct"); the 13
+  `lease.minTTLCfg_of _ rfl rfl` sites, each with a boot form (or `kvCongr` to the cluster's names) in scope.
+- **Change (before → after):** a pure `etcdstart.memberLtOk ρ lt := ρ.rd.kv.lt.D = lt.D ∧ ρ.rd.kv.lt.mt = lt.mt`
+  (the constants only, not the ghost names: pg2's proposal, approved by coordinator-E); each of the four boot forms
+  takes `(lt : LeaseTimeNames := {})` (last) and gains `memberLtOk ρ lt` as the last conjunct of its first pure list.
+  A `Spec/` triple that states a form at its default (all of them) now also asks "the member's lease timing constants
+  are every deployment's (`D` one second, `mt` two seconds)", which S4 does not falsify (it allocates the names, not
+  the constants). Producers take `(lt) (Hlt : kvLtOk γk lt)` (`kvLtOk γk lt := γk.lt.D = lt.D ∧ γk.lt.mt = lt.mt`,
+  the cluster's, from the allocation's `γk.lt = lt`, `kvLtOk_of_eq`) and state the form at `lt`;
+  `srvClusterBoot_alloc`/`srvClusterBootOn_alloc` take `lt : LeaseTimeNames := {}` and post `γk.lt = lt` (as their
+  `G`/`GW` counterparts since pg2); `allocNW` calls `clusterAllocNC` to keep its `γk.lt = lt`. Congruence lemmas
+  `memberBoot_lt_congr` (and `On`, `RestartBoot`, `RestartFacts`): the forms read only `lt`'s constants.
+- **Decision:** coordinator-E (step 1 of pg3's brief: pg2's form approved; `memberBootOn`/`memberRestartBoot` decided
+  by "a member that builds a lessor needs it": all four, every `NewServer` builds a lessor). Not landed in full: the
+  dist (`ClusterOk`) and crash (`memberClOk`) producers' callers are pg3's handoff.

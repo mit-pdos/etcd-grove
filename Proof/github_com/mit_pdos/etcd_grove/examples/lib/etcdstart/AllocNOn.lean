@@ -58,6 +58,8 @@ theorem memberBootsOn_ofM (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8))
     (lm : lease.Mode) (hrun : lease.runCfg (GF := GF) lm lm)
     (hne : lm = .revocable → lease.leasesNoExpiry) (Hklm : γk.lm = lm) (hpo : kvPfxOk γk)
     (Hau : γk.au = true)
+    -- (#90 pg3) the cluster's lease timing constants `lt`'s
+    (lt : LeaseTimeNames) (Hlt : kvLtOk γk lt)
     (L : List w64) (hpfx : ∀ id ∈ L, lm = .revocable → idPfxOf (W16 (uint.Z id)) ∈ γk.gps)
     (HΦ : ∀ id ∈ L, Φs (idPfxOf (W16 (uint.Z id))) = srvFloorFacts (GF := GF) (idx id).slog)
     (Hx : ∀ id ∈ L, xs (idPfxOf (W16 (uint.Z id))) = (idx id).slog) :
@@ -77,7 +79,7 @@ theorem memberBootsOn_ofM (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8))
         ghostMapAuth (reg id) 1 (∅ : GMap Loc MemStorNamesRec)) -∗
       ([∗list] id ∈ L, idPfxInv gen (idPfxOf (W16 (uint.Z id)))) ==∗
       ∃ gs : List (MemberG GF), ⌜gs.map (·.id) = L ∧ ∀ g ∈ gs, memberGOkOn γ γk g⌝ ∗
-        [∗list] g ∈ gs, memberBootOn g.γ ctxs g.ρ g.E Φs g.id lm := by
+        [∗list] g ∈ gs, memberBootOn g.γ ctxs g.ρ g.E Φs g.id lm lt := by
   induction L with
   | nil =>
     iintro #_ #_ #_ #_ #_ #_ _ _ _ _
@@ -98,7 +100,7 @@ theorem memberBootsOn_ofM (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8))
     icases Hns with ⟨⟨Hi, Hc, Hr, Hg⟩, Hns⟩
     imod (memberBootOn_ofM γ ps ctxs (reg q) issued cnt wn fs gen γk Φs q γm (idx q) (cok q) (rev q)
         (xs (idPfxOf (W16 (uint.Z q)))) (Hx q (by simp)) Hiss Hwn Hfs Hgen Hc0 Hch Hlog Hvs
-        lm hrun hne Hklm (hpfx q (by simp)) hpo (HΦ q (by simp)) Hau)
+        lm hrun hne Hklm (hpfx q (by simp)) hpo (HΦ q (by simp)) Hau lt Hlt)
       $$ Hsrl Hcl H0 Hpm Hrc Hkv Hm Hw Hg Hi Hc Hr Hpi with ⟨%ρ, %Hρ, Hb⟩
     imod (ih (fun id h => hpfx id (List.mem_cons_of_mem _ h))
         (fun id h => HΦ id (List.mem_cons_of_mem _ h))
@@ -167,7 +169,7 @@ theorem allocNOnM (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm
       (gpsOk_of_apart lm ids id0 hid0 hap) ns (au := true) (hwlau := fun _ => rfl)) $$ Hmarsh
     with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, %Hγ, %Hns, #Hsrl, #Hkv, -, Hetcd, Hview, #Hcl, #H0, #Hpm,
       #Hrc, Hms, Hwns, Hpis⟩
-  obtain ⟨hvs, hrule, hboot, -, hc0, hch, hlog, hiss, -, hwn, hfs, hgen, hklm, hgp, hgps, -, hau⟩ := Hγ
+  obtain ⟨hvs, hrule, hboot, -, hc0, hch, hlog, hiss, -, hwn, hfs, hgen, hklm, hgp, hgps, -, hau, hlt⟩ := Hγ
   -- (no-mode N3 m5a) an auth-on deployment (`au := true`): the client's half of the KV state is returned
   isimp only [hau, Bool.true_eq_false, _root_.and_false, ↓reduceIte] at Hetcd
   ihave Hpis := (BigSepL.bigSepL_perm hperm).1 $$ Hpis
@@ -175,7 +177,7 @@ theorem allocNOnM (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm
   ihave Hms := (BigSepL.bigSepL_perm hperm).1 $$ Hms
   ihave Hwns := (BigSepL.bigSepL_perm hperm).1 $$ Hwns
   imod (memberBootsOn_ofM γ ps ctxs issued cnt wn fs gen γk (ΦsOf ids idx) γm idx cok rev reg (xsOf ids idx)
-      hiss hwn hfs hgen hc0 hch hlog hvs lm hrun hnx hklm hpo hau ids
+      hiss hwn hfs hgen hc0 hch hlog hvs lm hrun hnx hklm hpo hau _ (kvLtOk_of_eq hlt) ids
       (fun id hid _ => by rw [hgps]; exact idPfxOf_mem_idPfxsOf _ id hid)
       (fun id hid => ΦsOf_at ids idx Hipnd id hid) (fun id hid => xsOf_at ids idx Hipnd id hid))
     $$ Hsrl Hcl H0 Hpm Hrc Hkv Hms Hwns Hns Hpis with ⟨%gs, %Hgs, Hbs⟩

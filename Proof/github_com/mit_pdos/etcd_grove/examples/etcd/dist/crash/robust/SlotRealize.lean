@@ -485,7 +485,7 @@ theorem slot_boot (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerC
       iexact Hnbg
     iunfold wal.bootResLeftKA at Hwbk
     icases Hwbk with ⟨-, Hwa⟩
-    obtain ⟨hraft, hc0', hch', hlog', hpfx, hΦs, hNx, hslg, hrau⟩ := Hρb
+    obtain ⟨hraft, hc0', hch', hlog', hpfx, hΦs, hNx, hslg, hrau, -⟩ := Hρb
     imodintro
     iframe Hnc
     isplitr [Htkt]

@@ -69,7 +69,9 @@ theorem srvClusterBootOn_alloc (ps : List w64) (ctxs : List (List w8)) (boot : L
     -- (no-mode N3 m5a) the deployment's auth setting (`KVNames.au`, the caller's), and the cluster's
     -- workload pin (FIT (A) step 2, `srvClusterBoot_allocGW`'s), none in a deployment that may enable auth
     (au : Bool := false) (wl : Option KVWl := none)
-    (hwlau : au = true → wl = none := by first | exact fun h => nomatch h | exact fun _ => rfl) :
+    (hwlau : au = true → wl = none := by first | exact fun h => nomatch h | exact fun _ => rfl)
+    -- (#90 pg3) the KV names' lease timing names and constants, the caller's
+    (lt : LeaseTimeNames := {}) :
     ⊢ bootMarshal (GF := GF) ps ctxs (LogEntry.toEntries boot 0) ={⊤}=∗
       ∃ (γ : SrvRaft) (issued cnt wn fs gen : GName) (γk : KVNames),
         ⌜γ.vs = ps ∧ γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧ γ.boot = LogEntry.toEntries boot 0 ∧ γ.reg = reg ∧
@@ -78,8 +80,8 @@ theorem srvClusterBootOn_alloc (ps : List w64) (ctxs : List (List w8)) (boot : L
           γk.lm = lm ∧ γk.ids.pfx = gp ∧ γk.gps = gps ∧
           -- (F7 S13) the KV names' raft log is raft's (`kvInv` does not say it)
           γk.rlog = γ.log ∧
-          -- (no-mode N3 m5a) the deployment's auth setting the caller's
-          γk.au = au⌝ ∗
+          -- (no-mode N3 m5a) the deployment's auth setting the caller's; (#90 pg3) the lease timing names the caller's
+          γk.au = au ∧ γk.lt = lt⌝ ∗
         -- (auth-lease S4, D-k) in raft's no-snapshot mode exactly when `ns` (`cluster_alloc_ns`'s)
         ⌜clusterNoSnap γ.cl ↔ ns = true⌝ ∗
         srvRaftLogInv (⟨γ, [], W64 0⟩ : ServerRaftNames) ∗
@@ -211,7 +213,7 @@ theorem srvClusterBootOn_alloc (ps : List w64) (ctxs : List (List w8)) (boot : L
   -- the mode-`on` KV invariant at the bootstrap log
   imod (mono_list_own_alloc (GF := GF) [srvAuthSt0]) with ⟨%γh, Hh, -⟩
   let γk00 : KVNames := ⟨0, W64 0, apply.alarmChain true false false, [[], []], 0, 0,
-    ⟨issued, cnt, 0, gp, wn, 0, fs, 0, gen⟩, γh, γ.log, 0, lm, gps, 0, au, 0, 0, 0, 0, {}⟩
+    ⟨issued, cnt, 0, gp, wn, 0, fs, 0, gen⟩, γh, γ.log, 0, lm, gps, 0, au, 0, 0, 0, 0, lt⟩
   -- (no-mode N3 m5a) the cluster's workload pin
   imod (kvWlIs_alloc (GF := GF) γk00 wl) with ⟨%gw, #Hpin⟩
   let γk0 : KVNames := { γk00 with wlg := gw }
@@ -260,7 +262,7 @@ theorem srvClusterBootOn_alloc (ps : List w64) (ctxs : List (List w8)) (boot : L
   iframe Hsrl Hkv Hpin Hetcd Hhv Hcl H0 Hpm Hrc
   isplitr
   · ipureintro
-    exact ⟨hvs, hrule, hbt, hreg, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+    exact ⟨hvs, hrule, hbt, hreg, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
   isplitr
   · ipureintro; rw [hcl]; exact Hns
   isplitl [Hps Hfs Hsd Hboots Hslots]

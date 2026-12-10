@@ -74,7 +74,7 @@ theorem alloc1W (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Lis
       $$ Hmarsh
     with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, %Hγ, %HnoSnap, #Hsrl, #Hkv, #Hpin, Hetcd, #Hcl, #H0, #Hpm, #Hrc,
       Hms, Hwns, Hpis⟩
-  obtain ⟨hvs, hrule, hboot, hreg, hc0, hch, hlog, hiss, -, hwn, hfs, hgen, hkr, hklg, hgp, hgps, hau⟩ := Hγ
+  obtain ⟨hvs, hrule, hboot, hreg, hc0, hch, hlog, hiss, -, hwn, hfs, hgen, hkr, hklg, hgp, hgps, hau, hlt⟩ := Hγ
   icases BigSepL.bigSepL_cons.1 $$ Hpis with ⟨#Hpi, -⟩
   have HnoSnap : ¬ clusterNoSnap γ.cl := fun h => Bool.false_ne_true (HnoSnap.1 h)
   icases BigSepL.bigSepL_cons.1 $$ Hms with ⟨Hm, -⟩
@@ -126,7 +126,8 @@ theorem alloc1W (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Lis
   isplitr
   · ipureintro
     exact ⟨rfl, by rw [hc0', hc0], by rw [hch', hch], by rw [hlog', hlog],
-      hpfx, rfl, trivial, by rw [hklg', hklg]; exact hlg, by rw [hau', hau]⟩
+      hpfx, rfl, trivial, by rw [hklg', hklg]; exact hlg, by rw [hau', hau],
+        memberLtOk_of_kvCongr hkcg (kvLtOk_of_eq hlt)⟩
   isplitr
   · ipureintro; exact HnoSnap
   iexact H0'

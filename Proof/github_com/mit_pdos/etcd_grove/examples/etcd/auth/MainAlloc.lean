@@ -61,7 +61,7 @@ theorem ak_alloc (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Li
       (by simp) (by simpa using Hid0.symm) (au := true) (hwlau := fun _ => rfl)) $$ Hmarsh
     with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, %Hγ, -, #Hsrl, #Hkv, -, Hetcd, Hview, #Hcl, #H0, #Hpm, #Hrc,
       Hms, Hwns, Hpis⟩
-  obtain ⟨hvs, hrule, hboot, hreg, hc0, hch, hlog, hiss, -, hwn, hfs, hgen, hlm, -, -, -, hau⟩ := Hγ
+  obtain ⟨hvs, hrule, hboot, hreg, hc0, hch, hlog, hiss, -, hwn, hfs, hgen, hlm, -, -, -, hau, hlt⟩ := Hγ
   -- (no-mode N3 m5a) an auth-on deployment (`au := true`): the client's half of the KV state is returned
   isimp only [hau, Bool.true_eq_false, _root_.and_false, ↓reduceIte] at Hetcd
   icases BigSepL.bigSepL_cons.1 $$ Hpis with ⟨#Hpi, -⟩
@@ -72,7 +72,7 @@ theorem ak_alloc (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Li
     with ⟨%ρ, %Hρ, #Hkvρ, Hsh, Hnk, Hlw, Hwt⟩
   · rw [hwn]; iexact Hwn
   obtain ⟨hraft, hst, hc0', hch', hlog', hcok, hiss', hcnt, hpfx, hhist, hklg', hwn', hfs', hinc',
-    hgen', -, hau'⟩ := Hρ
+    hgen', hcg, hau'⟩ := Hρ
   ihave #Hpi' : idPfxInv ρ.ids.gen ρ.ids.pfx $$ []
   · rw [hgen', hgen, hpfx]; iexact Hpi
   -- (R2c) the member's first key, its store's index registered, at its names
@@ -106,7 +106,8 @@ theorem ak_alloc (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Li
     · ipureintro
       exact ⟨rfl, by rw [hc0', hc0], by rw [hch', hch], by rw [hlog', hlog],
         hpfx, rfl, trivial,
-        by rw [hklg', hlm]; exact lease.runCfg_none (GF := GF), (fun h => nomatch h), by rw [hau', hau]⟩
+        by rw [hklg', hlm]; exact lease.runCfg_none (GF := GF), (fun h => nomatch h), by rw [hau', hau],
+        etcdstart.memberLtOk_of_kvCongr hcg (etcdstart.kvLtOk_of_eq hlt)⟩
     iunfold idNoZero
     rw [hiss', hiss]
     iexact H0

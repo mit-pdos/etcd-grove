@@ -271,7 +271,7 @@ theorem MainLogger.wp_proof
       iunfold memberBoot at Hmb
       icases Hmb with ⟨%Hρb, %Hnsn, Hnboot, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
         Hids, Hwtok, Hidx, Hcok, Hrev, Hnk, Hlw, #Hkvinv, Hreg, %γd, %Hsloc, Hsdir⟩
-      obtain ⟨hraft, hc0', hch', hlog', hpfx, hΦs, hNx, hslg, hrau⟩ := Hρb
+      obtain ⟨hraft, hc0', hch', hlog', hpfx, hΦs, hNx, hslg, hrau, -⟩ := Hρb
       have hblen' : ({ c.γ with reg := c.reg idm } : SrvRaft).boot.length ≤ 2 ^ 60 := by
         show c.γ.boot.length ≤ 2 ^ 60; rw [hboot]; exact Hbl
       have hrule' : ({ c.γ with reg := c.reg idm } : SrvRaft).rule =

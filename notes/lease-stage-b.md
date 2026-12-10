@@ -2302,3 +2302,35 @@ destructuring sites) is kept outside the repository (the session's `tmp/pg/pg2-m
 Build: full VM build green (75695 jobs; the session's `tmp/pg/pg2-b2.log`) with `lessor__Promote:887` a temporary,
 uncommitted `sorry`. `etc/tcb-report.py --check` not run (no local build). Next: the boot forms (after the
 coordinator's OK on the form), then S4.
+
+## pg3 (2026-12-10, promise ghost session 3, branch `lease-promise-ghost/2026-12-10`: S3b's boot forms, first half)
+
+Done (ledger 2026-12-10 "pg3"; NOT building yet beyond the etcdstart allocation modules):
+- `etcdstart.memberLtOk ρ lt := ρ.rd.kv.lt.D = lt.D ∧ ρ.rd.kv.lt.mt = lt.mt` (`Defs.lean`, section `pure`), the last
+  conjunct of the first pure list of `memberBoot`, `memberBootOn`, `memberRestartBoot`, `memberRestartFacts`, each
+  taking `(lt : LeaseTimeNames := {})` last. All four: every `NewServer` builds a lessor. No `TopLevelRobustness`
+  statement (nor a definition it imports) names a boot form: checked.
+- `kvLtOk γk lt` (the cluster's constants), `kvLtOk_of_eq`, `memberLtOk_of_kvCongr`, `memberLtOk_congr`/`_self`, and
+  `memberBoot_lt_congr` (+ `On`, `RestartBoot`, `RestartFacts`).
+- Producers take `(lt) (Hlt : kvLtOk γk lt)`: `memberBoot_ofK`/`_of` (after `Hns`/`n`), `memberBoot_of_sliceK`/`_slice`
+  (before `E`), `memberBoots_of` (after `Hx`), `memberBootOn_ofMC`/`_ofM`/`_of`, `memberBootOn_of_slice` (after `Hau`),
+  `memberBootsOn_ofM` (after `Hau`). `memberBoot_restartFacts`, `memberRestartFacts_alloc` take `lt` (default `{}`).
+- `srvClusterBoot_alloc`, `srvClusterBootOn_alloc` take `lt : LeaseTimeNames := {}`, post `… ∧ γk.au = … ∧ γk.lt = lt`;
+  `allocNW` calls `clusterAllocNC … false _ 0` for its `γk.lt = lt`; `alloc1`, `alloc3`, `alloc3OnHttp`, `allocNOnM`,
+  auth's `MainAlloc` pass `kvLtOk_of_eq hlt`.
+- VM build of `etcdstart.{AllocN,Alloc3,Alloc3On,AllocNOn,Alloc,Restart}` and `auth.MainAlloc` green (`tmp/pg3/b1.log`).
+
+Left for step 1 (breaks today, unbuilt):
+- The six callers of the slice producers need `kvLtOk c.γk {}` / `kvLtOk C.γk {}`: `dist/StartOneSlice:101`,
+  `dist/server/MainLogger:187,459`, `dist/putgetk/Member:351` (from `ClusterOk`, `ClusterStart.lean:105`: add a last
+  conjunct `kvLtOk c.γk {}`, proved from `clusterAllocNC`'s/`clusterStartDCK`'s `γk.lt = lt`; its destructurings
+  `obtain ⟨…, hcau⟩ := Hcok` at those files and `.2…` projections elsewhere), and `crash/MemberBootHolds:54`,
+  `crash/robust/SlotRealize:448`, `crash/robust/CompFirst:593` (from `memberClOk`, `MemberBoot.lean:78`: the same
+  conjunct, proved at `BootOnlyRobust:408`, `ClusterStartCC:181`, `ThmA:382`, `NewServerFacade:124`).
+- The destructuring sites of the forms' pure list (pg2's WIP patch, applied: `newServerMode` ×3, `MainLogger:274`,
+  `MemberCrashBoot:501`, `SlotRealize:488`, `CompFirst:603`, `Restart`), and the forms' other unfold/refold sites
+  (`MemberCrash:451,837,854`, `CrashImageKRF`, `CompImgPieces:112`, `SlotRealize:592`, `newServerMode:479`,
+  `MemberCrashBoot:809`, `leaseN/Main`, `k8s/etcd3/StartLemmas`, `AllocNOn:293`, restart/restartN/restart1 `Run`):
+  most pass the tuple whole; check with a full build.
+- Then step 2 (ruling (a): `lease.minTTLCfg D mt cfg`, the 13 `minTTLCfg_of` sites from `memberLtOk`; the `mt` conjunct
+  in the configuration's terms only, (b) pending) and step 3 (S4).

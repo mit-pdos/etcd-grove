@@ -600,7 +600,7 @@ theorem compCodeRows_first (C : MemberCl) (id : w64) (Hcok : memberClOk C) (γmv
   iunfold memberBoot at Hmb
   icases Hmb with ⟨%Hρb, %-, ⟨Hnb, Hrs, Hv⟩, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
     Hids, Hwtok, Hidx, Hcokm, Hrev, Hnk, Hlw, #Hkvinv, Hreg, %γd, %Hsloc, Hsdir⟩
-  obtain ⟨hraft, hc0', hch', hlog', hpfx, -, hNx, -, hrau⟩ := Hρb
+  obtain ⟨hraft, hc0', hch', hlog', hpfx, -, hNx, -, hrau, -⟩ := Hρb
   imodintro
   iexists ρ, env₀ γmv γs rev (srvApi.kvNx ρ.rd)
   isplitr
