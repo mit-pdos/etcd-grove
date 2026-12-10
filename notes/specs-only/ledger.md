@@ -30157,3 +30157,10 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   retired outright (spec deleted); the contracts' pure premise gains the rest model's own image (with `clusterVerLogOk`),
   which `NewServerR` proves (`restart_clusterImageOk`); the restart branch transfers it to the image
   (`image_clusterImageOk`). See the axiom-review note's last section.
+- **(b1)/(b2) (2026-12-10, coordinator-E #84 7586874740; internal, no axiom reaches these):** `bkImage.bkImg` gains
+  `∗ rkCert γ.cl (metaRaftTermOf D)` before `confAt` (so `bkImgAny`, `bkPayload`, `memberImageRowsR`, `srvICF`, `srvKB*`,
+  `imageOk` carry it with no text change); `crashK.imageRowsK`'s post gains the same row after its `srvCIPair` row;
+  `crashImage_ofR` and `CrashImageKRFHolds` take it from there (the two T6 `sorry`s closed). The open obligation
+  `kbIcLaw … (srvICF …)` (d6 a3) owes the row through `bkImgAny`; `srvICF`'s docstring states why it is true of Go.
+  `rkCert_timeless` (proved) rests on raft's `committedAtTerm_timeless` (proving-2's API law, (b1)); until it lands, a
+  local marked `sorry` instance (`CrashImageK.lean`) stands in for it, off any landing.
