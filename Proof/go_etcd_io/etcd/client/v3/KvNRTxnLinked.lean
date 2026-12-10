@@ -607,18 +607,18 @@ theorem etcd_txnHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 /-- **`quotaKVServer.Txn` returns what its inner method returns** (`v3rpc.quotaKVServer.Txn.wp_proof`,
 reproved at `grpcHandlerNRMd`: the quota check never fails at a transaction, `quotaReqOk`). -/
 theorem quotaKVServer_TxnNR {Req Rep : ProtoMsg GF} (Spec : GrpcSpecMd Req Rep) (q s : Loc)
-    (kv : GoInterfaceOk) (S : IProp GF) (m : Req.M) (Φ : Rep.M → IProp GF)
+    (kv : GoInterfaceOk) (S : IProp GF) (m : Req.M) (Φr : Rep.M → IProp GF)
     (Ψe : GoString → IProp GF) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (r : Loc) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       v3rpc.quotaKVServerAt q kv s ∗ grpcHandlerNRMd #(methods kv.ty go!"Txn" kv.v) iprop(S ∗ srvLgReader s) Spec ∗
       S ∗ v3rpc.quotaRd s ∗
       context.isContext ci cd ∗ grpcRunCtx ci ∗ Req.recv r m ∗
-      apply.quotaReqOk (go.GoType.PointerType etcdserverpb.TxnRequest.ty) r ∗ grpcSpecAt Spec ci m Φ Ψe }}
+      apply.quotaReqOk (go.GoType.PointerType etcdserverpb.TxnRequest.ty) r ∗ grpcSpecAt Spec ci m Φr Ψe }}
     (App (App (Val (q @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty @!! go!"Txn"))
       (Val #(GoInterface.ok ci))) (Val #r))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); S ∗ v3rpc.quotaRd s ∗
-      (⌜err = GoInterface.nil⌝ -∗ ∃ m' : Rep.M, Rep.send resp m' ∗ Φ m') ∗
+      (⌜err = GoInterface.nil⌝ -∗ ∃ m' : Rep.M, Rep.send resp m' ∗ Φr m') ∗
       handlerErrOut Ψe err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err ∗ errNR err }} := by
   wp_start_folded as ⟨#Hq, #Hh, HS, Hqr, #Hctx, #Hrc, #Hr, #Hquota, HSpec⟩
   rw [method_unfold (t := go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) (m := go!"Txn")]
@@ -636,7 +636,7 @@ theorem quotaKVServer_TxnNR {Req Rep : ProtoMsg GF} (Spec : GrpcSpecMd Req Rep) 
     icases Hqr with ⟨Hlg, Hbm⟩
     wp_auto
     iunfold grpcHandlerNRMd at Hh
-    wp_apply Hh $$ %m %Φ %Ψe %ci %cd %r [HS Hlg HSpec] as %resp %err' ⟨⟨HS, Hlg⟩, Hres, Hd, #Hse, #Hnr⟩
+    wp_apply Hh $$ %m %Φr %Ψe %ci %cd %r [HS Hlg HSpec] as %resp %err' ⟨⟨HS, Hlg⟩, Hres, Hd, #Hse, #Hnr⟩
     · iframe; iframe #
     iapply HΦ
     iunfold v3rpc.quotaRd
@@ -659,6 +659,8 @@ theorem quotaKV_txnHandlerNRMd {Req Rep : ProtoMsg GF} (Spec : GrpcSpecMd Req Re
   ihave #Hquota := hreq r m $$ Hr
   iapply (quotaKVServer_TxnNR Spec q s kv S m Φ Ψe ci cd r) $$ [HS Hqr HSpec]
   · iframe; iframe #
+    unfold grpcHandlerNRMd
+    iexact Hh
   inext
   iintro %resp %err ⟨HS, Hqr, Hres⟩
   iapply HΨ
