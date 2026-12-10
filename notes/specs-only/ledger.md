@@ -30123,3 +30123,29 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   of `I_comp_crash`/`I_comp_laws`; (2a) deferred to M5, tracked in SCAFFOLD.md and the robust-scaffold collection.
   No axiom; theorem A's statement does not move.
 - **Decision:** approved, coordinator-E, #84 7579284874 (F2 as written; (c) lands with the law; (2a) tracked).
+
+## 2026-12-10 — S0 slot reshape: the keep slot at the stores' names, an armed first-start vacancy, the restart phase in the WAL client's side (findings 2, 4, 7; and 3, 9, 12 and finding 1's arm (ii) to follow) (branch `robust-s0/2026-12-10`; coordinator-E #84 7581368028)
+
+- **Laws:** `CompP.srvK`, `compKeep`/`compKeepX` (CompRealize, RestartComp), `compSrvCrash.law`, `compSrvBorn.law`,
+  `memBootFK.law` (CompLaws), `memBootR.law`, `walBootR.law`, `RestartP.Wc`, `compK`'s `.fresh` dir, `compSWAlloc.law`
+  (RestartComp), `memBootFK_compPK`, `I_comp_lawsPK` (RestartGlue). Internal laws of theorem A's composition (hypotheses
+  of `I_comp_laws`), not top-level statements; no axiom, premise or trusted text.
+- **Defect:** (review /shared/tmp/ps2/thmA-review/REPORT.md, verdicts VERDICTS.md, #92 7581315399)
+  - 2: `srvK : L → CompN → GName → IProp` sees only `n.γs`, yet `compSrvCrash.law`/`compSrvBorn.law` are `∀ n` with arms
+    naming `n.a`, `n.γhw`, `n.o`: no slot meets them for an `n'` agreeing with `n` only at `γs`.
+  - 4: `compSWAlloc.law` allocates the slot from nothing, while every arm of `compSrvCrash.law` gives a `nodeCrashTok`
+    (two allocations + `nodeCrash` twice = two `nodeVacant`, False); `compK`'s `.fresh` dir handed the vacancy unarmed.
+    `memBootFK_compPK` and `I_comp_lawsPK` were vacuous at `compPK` (d4 #92 7581064707).
+  - 7: `walBootR.law`'s `∃ o` was used by no conjunct (`Wc` took no `o`), while `memBootR.law` (∀ n) needs code's pins at
+    `n.o`.
+- **Evidence:** the counter-instances in VERDICTS.md (4, 7) and REPORT.md §2 (2); Go: `bootstrap` arms nothing before
+  `raft.StartNode` (bootstrap.go:654), whose spec takes `nodeVacantA … x` (StartNode.lean:82).
+- **Change:** `srvK : L → CompN → CompRN → IProp` (`compKeep` holds `P.srvK L N n`; the laws take `P.srvK L N n`; the
+  allocations give `P.srvK L N { n with γs := γs }`); `compK`'s `.fresh` dir holds `∃ x, nodeVacantA γ.cl id x`;
+  `compSWAlloc.law C id srvK SW := ∀ L N n x, nodeCrashTok C.γ.cl id x ={⊤∖memberRobustN}=∗ ∃ γs, srvK L N {n with γs}
+  ∗ token γs ∗ SW L γs`, and `memBootFK_compPK` arms the vacancy (`nodeVacant_arm`); `RestartP.Wc` takes the phase
+  `o : WalRPh` (`walBootR.law` gives `RP.Wc a γk γhw γwa o w`, `memBootR.law` takes `RP.Wc n.a n.γk n.γhw n.γw n.o w`).
+  `memBootFK.law`'s text is unchanged, so `I_comp_boot_fresh`'s proof over it stands. Polarity: the slot laws' hypotheses
+  become satisfiable (S0's gate checks one `P` meets them all, X/S0Witness.lean).
+- **Decision:** approved, coordinator-E #84 7581368028 (with 12, R3, R9's slot side and finding 1's lazy tie, which
+  follow in this batch).

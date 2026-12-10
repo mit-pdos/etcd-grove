@@ -104,7 +104,7 @@ structure CompP (GF : BundledGFunctors) where
   cl : DataCl GF
   walA : GooseLocalGS GF → WalA GF → Prop
   dirC : GooseLocalGS GF → CompN → CompRN GF → ReqNames → DirState → IProp GF
-  srvK : GooseLocalGS GF → CompN → GName → IProp GF
+  srvK : GooseLocalGS GF → CompN → CompRN GF → IProp GF
 
 end params
 
@@ -638,7 +638,7 @@ def compKeep (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
       walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(walRepR n.a n.γk n.γhw n.γnm n.γds w ∗ compWalLife N.γwf n.γbn n.γpn n.g.γwt w))
         (token (GF := GF) γtw) ∗ Perennial.EtcdGrove.Robust.walAreaInv n.a ∗ compIdsK C id N.c.γd n.γbn L ∗ token (GF := GF) γtw ∗
       memberInvR (compX C id N.c n.g) P.cl.C N.γwf N.c.γf γtm n.γnm n.γhw n.γds ∗ token (GF := GF) γtm ∗
-      P.srvK L N n.γs ∗ token (GF := GF) n.γs)
+      P.srvK L N n ∗ token (GF := GF) n.γs)
 
 /-- **The boot program's side** (`slotCode`'s shape at the component handles): the two stores, the data directory's
 custody over them (`P.dirC`), raft's log invariant, the request ids and the KV member, at request names whose KV names

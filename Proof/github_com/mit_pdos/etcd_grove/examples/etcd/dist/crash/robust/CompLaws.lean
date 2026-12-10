@@ -98,7 +98,7 @@ abbrev I_compD (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : N
 /-- **The restart's parameters at `I_comp`'s WAL representation** (P-C1): `RestartComp.lean`'s `RestartP` with the WAL
 store's restart representation `walRepR` at the generation's heap; the clients' sides `Wc`, `Dc` stay M4-A's and M4-B's
 (opaque). At it `compKeepX`/`compCodeX` are `compKeep`/`compCode` (`rfl`). -/
-abbrev compRP (Wc : WalA etcdDistGF → GName → GName → GName → WalAbs → IProp etcdDistGF)
+abbrev compRP (Wc : WalA etcdDistGF → GName → GName → GName → Perennial.EtcdGrove.Robust.WalRPh → WalAbs → IProp etcdDistGF)
     (Dc : DataN → DataG → GName → DataAbs → IProp etcdDistGF) : RestartP where
   Rw L a γk γhw γnm γds := walRepR (hG := ⟨G, atCtx L⟩) a γk γhw γnm γds
   Wc := Wc
@@ -161,7 +161,7 @@ start's WAL store forms, open): the not-born arms' WAL side follows them. -/
 abbrev compSrvCrash.law (C : MemberCl) (id : w64) (P : CompP etcdDistGF) : Prop :=
   ∀ (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF),
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-    (⊢ P.srvK L N n.γs -∗ token (GF := etcdDistGF) n.γs -∗ crashed (hC := L.goose_crashGS) ={⊤ \ ↑memberRobustN}=∗
+    (⊢ P.srvK L N n -∗ token (GF := etcdDistGF) n.γs -∗ crashed (hC := L.goose_crashGS) ={⊤ \ ↑memberRobustN}=∗
       (∃ (γn : SrvRaft) (νk : WalNamesK etcdDistGF) (h : WalH etcdDistGF), ⌜γn.cl = C.γ.cl ∧ P.walA L h.toWalA⌝ ∗
           ⌜h.toWalA = n.a⌝ ∗ Perennial.EtcdGrove.Robust.walHdlS n.γhw h ∗
           srvDurKeep γn id νk h ∗ srvWalKeep h) ∨
@@ -201,7 +201,7 @@ discharged at `bootstrapAtR_of_crash`). -/
 abbrev compSrvBorn.law (C : MemberCl) (id : w64) (P : CompP etcdDistGF) : Prop :=
   ∀ (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF),
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-    (⊢ (Perennial.EtcdGrove.Robust.walBornG n.γbn ∨ Perennial.EtcdGrove.Robust.walPendG n.γpn) -∗ P.srvK L N n.γs -∗
+    (⊢ (Perennial.EtcdGrove.Robust.walBornG n.γbn ∨ Perennial.EtcdGrove.Robust.walPendG n.γpn) -∗ P.srvK L N n -∗
       token (GF := etcdDistGF) n.γs -∗ crashed (hC := L.goose_crashGS) ={⊤ \ ↑memberRobustN}=∗
       (Perennial.EtcdGrove.Robust.walBornG n.γbn ∨ Perennial.EtcdGrove.Robust.walPendG n.γpn) ∗
       ((∃ (γn : SrvRaft) (νk : WalNamesK etcdDistGF) (h : WalH etcdDistGF), ⌜γn.cl = C.γ.cl ∧ P.walA L h.toWalA⌝ ∗
@@ -230,7 +230,7 @@ proves it, that case stays inside this law's hypotheses (`SCAFFOLD.md`'s open ob
 abbrev compCrashPreRaft.law (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
     (P : CompP etcdDistGF) : Prop :=
   ∀ (L L' : GooseLocalGS etcdDistGF) (V' : Fs.Hist) (N : CompN) (n : CompRN etcdDistGF) (w : WalAbs) (md : List w8)
-    (da : DataAbs) (ph : DataPh) (S : RaftState) (x : CrashNames),
+    (da : DataAbs) (ph : Perennial.EtcdGrove.Robust.DataPh) (S : RaftState) (x : CrashNames),
     N.c.dd = cfg.DataDir' ∧ P.walA L n.a ∧ N.c.R = n.a.R ∧ compGeo N.c n.a →
     C.γ.snapLoc id = some N.c.γd → w.born →
     (∀ σ0 : StorContents, walRead n.o.Hs = some σ0 → StorageHoldsHF S σ0) →
@@ -243,7 +243,7 @@ abbrev compCrashPreRaft.law (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.conf
       walRepR n.a n.γk n.γhw n.γnm n.γds w -∗ Perennial.EtcdGrove.Robust.walSaved N.γwf md -∗ dataBorn N.c.γf -∗
       Perennial.EtcdGrove.Robust.walAreaInv n.a -∗
       Perennial.EtcdGrove.Robust.dataBodyAt N.c P.cl n.g da ph -∗ Perennial.EtcdGrove.Robust.dataH N.c P.cl n.g -∗
-      raftState C.γ.cl id S -∗ nodeCrashTok C.γ.cl id x -∗
+      raftState C.γ.cl id S -∗ (letI : CrashGS etcdDistGF := (atCtx L).goose_crashGS; nodeCrashTok C.γ.cl id x) -∗
       (∃ σ0 : StorContents, ⌜walRead n.o.Hs = some σ0⌝ ∗ wal.crashImageR C.γ.cl S σ0) -∗
       ((∃ h : WalH etcdDistGF, ⌜h.toWalA = n.a⌝ ∗ Perennial.EtcdGrove.Robust.walHdlS n.γhw h ∗ srvWalKeep h ∗
           ∃ (Hs : WalHist) (m0 : Nat), walHistH h Hs true ∗
@@ -295,7 +295,7 @@ abbrev memBootFK.law (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Serv
       Perennial.EtcdGrove.Robust.walRWF n.γw n.γk n.γhw w none -∗
       Perennial.EtcdGrove.Robust.dataCodeF N.c n.g d
       ={⊤ \ ↑memberRobustN}=∗
-      ∃ γs : GName, P.srvK L N γs ∗ token (GF := etcdDistGF) γs ∗
+      ∃ γs : GName, P.srvK L N { n with γs := γs } ∗ token (GF := etcdDistGF) γs ∗
         P.dirC L N { n with γs := γs } ρ (.fresh C.ctxs))
 
 /-- **(1) first**: the start's share and the machine's file start give the components at rest at
@@ -327,7 +327,7 @@ theorem I_comp_boot_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
 
 /-- (2) boot's `.image w` arm: `RestartComp.lean`'s `I_comp_boot_image_X` at `compRP`, over its three restart laws
 (M4-A's WAL store allocation, M4-B's data store's, the member's boot at an image). -/
-theorem I_comp_boot_image (Wc : WalA etcdDistGF → GName → GName → GName → WalAbs → IProp etcdDistGF)
+theorem I_comp_boot_image (Wc : WalA etcdDistGF → GName → GName → GName → Perennial.EtcdGrove.Robust.WalRPh → WalAbs → IProp etcdDistGF)
     (Dc : DataN → DataG → GName → DataAbs → IProp etcdDistGF)
     (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
     (P : CompP etcdDistGF) (hW : walBootR.law (compRP Wc Dc)) (hD : dataBootR.law (compRP Wc Dc) P)
@@ -343,7 +343,7 @@ theorem I_comp_boot_image (Wc : WalA etcdDistGF → GName → GName → GName �
   I_comp_boot_image_X (compRP Wc Dc) C cfg id P hW hD hM w L γm
 
 /-- **(2) boot**, by the abstract state's case (the two arms above). -/
-theorem I_comp_boot (Wc : WalA etcdDistGF → GName → GName → GName → WalAbs → IProp etcdDistGF)
+theorem I_comp_boot (Wc : WalA etcdDistGF → GName → GName → GName → Perennial.EtcdGrove.Robust.WalRPh → WalAbs → IProp etcdDistGF)
     (Dc : DataN → DataG → GName → DataAbs → IProp etcdDistGF)
     (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat) (P : CompP etcdDistGF)
     (hW : walBootR.law (compRP Wc Dc)) (hD : dataBootR.law (compRP Wc Dc) P)
@@ -461,7 +461,6 @@ theorem I_comp_crash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) 
     · -- (B-ii, F12 T6 (c), #84 7579284874) raft's state before `newRaftNode` with a born WAL: the slot's arm (ii) (the
       -- WAL opened at the store's handle with its history, or not opened), with the WAL's crash image at its history:
       -- `compCrashPreRaft.law` (a named law, M5's/H7's discharge; its born-in-this-run case is (2a), SCAFFOLD.md)
-      letI : CrashGS etcdDistGF := cr
       iapply (hPR ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩ V' N n w md da ph S x
           ⟨hN.1, hN.2.1, hN.2.2.1, hN.2.2.2.1⟩ hsl hb hS0 hgap)
         $$ Hcf Hcr Hos Hrest Hic [Hl1 Hl3] Hwr Hsv Hborn Hai Hbody HH HrS Htk Hkey Hw2
@@ -1002,7 +1001,7 @@ theorem I_comp_newServer_fresh (c : ClusterNames) (d : Deployment) (boot : List 
 
 /-- (4) newServer's `.image w` arm: `RestartComp.lean`'s `I_comp_newServer_image_X` at `compRP`, over
 `newServerR.law` (`NewServer`'s crashed arm at the component custody). -/
-theorem I_comp_newServer_image (Wc : WalA etcdDistGF → GName → GName → GName → WalAbs → IProp etcdDistGF)
+theorem I_comp_newServer_image (Wc : WalA etcdDistGF → GName → GName → GName → Perennial.EtcdGrove.Robust.WalRPh → WalAbs → IProp etcdDistGF)
     (Dc : DataN → DataG → GName → DataAbs → IProp etcdDistGF)
     (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat)
     (P : CompP etcdDistGF) (hNS : newServerR.law (compRP Wc Dc) c d boot i P) (w : DiskImage)
@@ -1023,7 +1022,7 @@ theorem I_comp_newServer_image (Wc : WalA etcdDistGF → GName → GName → GNa
   I_comp_newServer_image_X (compRP Wc Dc) c d boot i P hNS w L γm cv lg hL hT
 
 /-- **(4) newServer**, by the abstract state's case (the two arms above). -/
-theorem I_comp_newServer (Wc : WalA etcdDistGF → GName → GName → GName → WalAbs → IProp etcdDistGF)
+theorem I_comp_newServer (Wc : WalA etcdDistGF → GName → GName → GName → Perennial.EtcdGrove.Robust.WalRPh → WalAbs → IProp etcdDistGF)
     (Dc : DataN → DataG → GName → DataAbs → IProp etcdDistGF)
     (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat) (P : CompP etcdDistGF)
     (hNS : newServerR.law (compRP Wc Dc) c d boot i P) (hNSF : newServerF.law c d boot i P) :
@@ -1035,7 +1034,7 @@ theorem I_comp_newServer (Wc : WalA etcdDistGF → GName → GName → GName →
 
 /-- **`I_comp`'s laws** (from the lemmas above: the `sorry`'d ones, and the `.image` arms over `RestartComp.lean`'s
 named restart laws at `compRP Wc Dc`). -/
-theorem I_comp_laws (Wc : WalA etcdDistGF → GName → GName → GName → WalAbs → IProp etcdDistGF)
+theorem I_comp_laws (Wc : WalA etcdDistGF → GName → GName → GName → Perennial.EtcdGrove.Robust.WalRPh → WalAbs → IProp etcdDistGF)
     (Dc : DataN → DataG → GName → DataAbs → IProp etcdDistGF)
     (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat) (P : CompP etcdDistGF)
     (hW : walBootR.law (compRP Wc Dc)) (hD : dataBootR.law (compRP Wc Dc) P)
