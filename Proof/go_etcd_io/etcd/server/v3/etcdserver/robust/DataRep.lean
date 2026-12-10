@@ -1976,7 +1976,11 @@ theorem dataSnapDbIdleH_idle (L : GooseLocalGS GF) (hs : NamesH) (blank : Bool) 
     isplitr; · ipureintro; exact hi
     unfold bbolt.fileHoldsMDurCI
     icases Hf with (Hf | ⟨-, Hf⟩)
-    · iright; ileft; iframe Hf; ipureintro; exact .inl ho
+    · iright; ileft
+      isplitl [Hf]
+      · have e : o.getD ∅ = (∅ : bbolt.Data) := ho
+        rw [e]; iexact Hf
+      ipureintro; exact .inl ho
     · ileft; iframe Hf; ipureintro; exact ho
   · iright; iexists i
     isplitr; · ipureintro; exact hi
