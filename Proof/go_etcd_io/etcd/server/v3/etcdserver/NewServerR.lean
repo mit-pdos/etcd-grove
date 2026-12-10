@@ -327,7 +327,7 @@ theorem NewServer.wp_proofRG
   · iPkgInit
   -- the stopped member's image
   iunfold srvDiskImageAt at Himg
-  icases Himg with ⟨Hvac, HrS, %Himr, #HA, %Himp, ⟨%u₀, #Hmvi⟩, #Hpair, #HrkC, %Hbl, #Hconf, %Hcsm, Hwsi, Hrauth, HMc,
+  icases Himg with ⟨Hvac, HrS, %Himr, #HA, %Himp, ⟨%u₀, #Hmvi⟩, #Hpair, %Hbl, #Hconf, %Hcsm, Hwsi, Hrauth, HMc,
     Hfiles, HrDirs0, Hsdimg⟩
   -- (R3-34, 2026-11-29) the image's snapshot row (`snapRowB2`): the WAL's snapshot at or below the backend's
   -- index (`Hsb`), or above it with its `.snap.db` saved (the `.snap.db` recovery)
@@ -393,6 +393,11 @@ theorem NewServer.wp_proofRG
   · iframe HisC HrS
   have HB4 : σ.b = 0 → σ.base.term' = W64 0 := baseTerm0_of_full Hfp.1 Hsw.1
   clear Hfp
+  -- (keepfix (c) step 2, T5) the stored raft-term key certified: cindex2 TODO (GAP-B). The graceful image
+  -- (`srvDiskImageAt`, `srvDiskImage`) is reached by the Serve/NewPeerHandler axioms and must not change (cindex2
+  -- lead, 2026-12-10), and nothing else carries the stopped backend's certificate (`metaTMR`'s opened case has none).
+  ihave #HrkC : rkCert (GF := GF) γ.cl (metaRaftTermOf D₀) $$ []
+  · sorry
   -- (keepfix (c) step 2, T5) the files' hard state's term certifies its commit (raft's durable state's)
   imod srvHrtC_of_raftState γ.cl id S σ Hsw.1 ⊤ (fun _ _ => CoPset.mem_full) $$ [HisC HrS] with ⟨HrS, #HrtC⟩
   · iframe HisC HrS

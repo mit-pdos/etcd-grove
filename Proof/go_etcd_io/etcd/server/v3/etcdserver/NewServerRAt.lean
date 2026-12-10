@@ -284,7 +284,7 @@ theorem srvCrashImageAt_disk (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoS
     ipureintro; exact hg
   obtain ⟨hc, hb, hbl, hbp⟩ := hg
   unfold srvCrashImageAt srvDiskImageAt wal.crashImageR snapRowB2
-  iintro ⟨#Hsrl, ⟨Hvac, HrS, %Hρ, #HA, %Himp, Hmv, #Hpair, #HrkC, #Hconf, Hcrow, ⟨%Hw, #Hcert, Hl⟩, Hreg, Hfiles,
+  iintro ⟨#Hsrl, ⟨Hvac, HrS, %Hρ, #HA, %Himp, Hmv, #Hpair, -, #Hconf, Hcrow, ⟨%Hw, #Hcert, Hl⟩, Hreg, Hfiles,
     ⟨%γd, %γm, %c, %Hsl, Hrow, Hsdi, Hpre, Hmn⟩⟩, Hrt, Hsh, Hrd⟩
   -- (D3, 2026-12-07) the image's index is past the bootstrap log, so not `0`: the image has all its buckets
   replace Himp : uint.Z i = uint.Z ρ.rd.raft.ai0 + A.length ∧
@@ -328,7 +328,7 @@ theorem srvCrashImageAt_disk (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoS
   imodintro
   ileft
   isplitl [Hvac HrS Hmv Hws Hreg HMc Hfiles Hrd Hmn Hpre]
-  · iframe Hvac HrS HA Hmv Hpair HrkC Hconf Hws Hreg HMc Hfiles Hrd
+  · iframe Hvac HrS HA Hmv Hpair Hconf Hws Hreg HMc Hfiles Hrd
     isplitr
     · ipureintro; exact Hρ
     isplitr
