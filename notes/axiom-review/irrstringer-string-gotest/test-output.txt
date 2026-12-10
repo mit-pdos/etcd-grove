@@ -1,0 +1,41 @@
+$ GOTOOLCHAIN=go1.27.3 go test -race -count=1 -v -run "TestStringConcurrent|TestInvalidUTF8"
+=== RUN   TestStringConcurrent
+    probe_test.go:174: leasegrant: ok, 154 bytes: "header:<ID:1 username:\"u\" auth_revision:2 1000:7 1001:0x1 1002:0x2 1003:\"\\xff\\xfe not utf8\" 1004:{1004:{}}> lease_grant:<ttl:5-second id:0000000000000006>"
+    probe_test.go:174: leaserevoke-nohdr: ok, 49 bytes: "header:<<nil>> lease_revoke:<id:0000000000000006>"
+    probe_test.go:174: put: ok, 156 bytes: "header:<ID:1 username:\"u\" auth_revision:2 1000:7 1001:0x1 1002:0x2 1003:\"\\xff\\xfe not utf8\" 1004:{1004:{}}> put:<key:\"k\" value_size:1 lease:3 prev_kv:true >"
+    probe_test.go:174: put-nohdr: ok, 63 bytes: "header:<<nil>> put:<key:\"k\" value_size:1 lease:3 prev_kv:true >"
+    probe_test.go:174: default-all: ok, 1544 bytes: "header:{ID:1 username:\"u\" auth_revision:2 1000:7 1001:0x1 1002:0x2 1003:\"\\xff\\xfe not utf8\" 1004:{1004:{}}} ID:9 range:{key:\"a\" sort_order:7 sort_target:9} dele"
+    probe_test.go:174: default-empty: ok, 330 bytes: "1000:7 1001:0x1 1002:0x2 1003:\"\\xff\\xfe not utf8\" 1004:{1004:{1004:{1004:{1004:{1004:{1004:{1004:{1004:{1004:{1004:{1004:{1004:{1004:{1004:{1004:{1004:{1004:{10"
+    probe_test.go:174: authenticate: ok, 144 bytes: "header:<ID:1 username:\"u\" auth_revision:2 1000:7 1001:0x1 1002:0x2 1003:\"\\xff\\xfe not utf8\" 1004:{1004:{}}> authenticate:<name:n simple_token:t>"
+    probe_test.go:174: useradd: ok, 130 bytes: "header:<ID:1 username:\"u\" auth_revision:2 1000:7 1001:0x1 1002:0x2 1003:\"\\xff\\xfe not utf8\" 1004:{1004:{}}> auth_user_add:<name:n>"
+    probe_test.go:174: chpw: ok, 142 bytes: "header:<ID:1 username:\"u\" auth_revision:2 1000:7 1001:0x1 1002:0x2 1003:\"\\xff\\xfe not utf8\" 1004:{1004:{}}> auth_user_change_password:<name:n>"
+    probe_test.go:174: txn: ok, 13200 bytes: "header:<ID:1 username:\"u\" auth_revision:2 1000:7 1001:0x1 1002:0x2 1003:\"\\xff\\xfe not utf8\" 1004:{1004:{}}> txn:<compare:<target:VALUE key:\"a\" value_size:1  key"
+--- PASS: TestStringConcurrent (1.42s)
+=== RUN   TestInvalidUTF8
+    probe_test.go:223: put: ok, "header:<username:\"\\xff\\xfe\"> put:<key:\"\\377\\376\" >"
+    probe_test.go:223: default: ok, "header:{username:\"\\xff\\xfe\"} auth_role_add:{name:\"\\xff\\xfe\"} cluster_version_set:{ver:\"\\xff\\xfe\"}"
+    probe_test.go:223: authenticate: ok, "header:<username:\"\\xff\\xfe\"> authenticate:<name:\xff\xfe simple_token:\xff\xfe>"
+    probe_test.go:223: useradd: ok, "header:<username:\"\\xff\\xfe\"> auth_user_add:<name:\xff\xfe>"
+--- PASS: TestInvalidUTF8 (0.00s)
+PASS
+ok  	irrstringerprobe	2.455s
+$ GOTOOLCHAIN=go1.27.3 go test -count=1 -v -run "TestDeepTxn|TestDeepGroup"
+=== RUN   TestDeepTxn
+    probe_test.go:203: depth 4990: decodes; String() 229615 bytes, 4990 nested txns
+    probe_test.go:203: depth 4995: decodes; String() 229845 bytes, 4995 nested txns
+    probe_test.go:203: depth 4997: decodes; String() 229937 bytes, 4997 nested txns
+    probe_test.go:203: depth 4998: decodes; String() 229983 bytes, 4998 nested txns
+    probe_test.go:198: depth 4999: unmarshal refuses: proto: exceeded maximum recursion depth
+    probe_test.go:198: depth 5000: unmarshal refuses: proto: exceeded maximum recursion depth
+    probe_test.go:198: depth 9990: unmarshal refuses: proto: exceeded maximum recursion depth
+    probe_test.go:198: depth 9997: unmarshal refuses: proto: exceeded maximum recursion depth
+    probe_test.go:198: depth 9998: unmarshal refuses: proto: exceeded maximum recursion depth
+    probe_test.go:198: depth 9999: unmarshal refuses: proto: exceeded maximum recursion depth
+    probe_test.go:198: depth 10000: unmarshal refuses: proto: exceeded maximum recursion depth
+--- PASS: TestDeepTxn (8.53s)
+=== RUN   TestDeepGroup
+    probe_test.go:240: group depth 10001: decodes; String() 70210 bytes
+    probe_test.go:236: group depth 10002: unmarshal refuses: proto: cannot parse invalid wire-format data
+--- PASS: TestDeepGroup (0.95s)
+PASS
+ok  	irrstringerprobe	9.493s

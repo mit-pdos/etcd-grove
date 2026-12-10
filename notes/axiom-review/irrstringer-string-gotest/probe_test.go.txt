@@ -1,0 +1,242 @@
+// Probes of the axiom etcdserverpb.InternalRaftStringer.String.wp_proof
+// (notes/axiom-review/irrstringer-string.md): String() on requests the pre
+// admits (decoded by proto.Unmarshal: every level's unknown fields as the
+// decoder leaves them, no nil element, no typed-nil oneof wrapper, the
+// transaction's nesting within the decoder's limit), concurrently with itself
+// and with proto.Marshal/proto.Size on the same request (the pre's resources
+// are persistent; Marshal/Size write the unowned state/sizeCache cells).
+package irrstringerprobe
+
+import (
+	"strings"
+	"sync"
+	"testing"
+
+	pb "go.etcd.io/etcd/api/v3/etcdserverpb"
+	"go.etcd.io/etcd/api/v3/authpb"
+	"go.etcd.io/etcd/api/v3/membershippb"
+	"google.golang.org/protobuf/encoding/protowire"
+	"google.golang.org/protobuf/proto"
+)
+
+// unknown bytes: a varint, fixed32, fixed64, bytes, and a group nested depth deep.
+func ufBytes(depth int) []byte {
+	var b []byte
+	b = protowire.AppendTag(b, 1000, protowire.VarintType)
+	b = protowire.AppendVarint(b, 7)
+	b = protowire.AppendTag(b, 1001, protowire.Fixed32Type)
+	b = protowire.AppendFixed32(b, 1)
+	b = protowire.AppendTag(b, 1002, protowire.Fixed64Type)
+	b = protowire.AppendFixed64(b, 2)
+	b = protowire.AppendTag(b, 1003, protowire.BytesType)
+	b = protowire.AppendBytes(b, []byte("\xff\xfe not utf8"))
+	for i := 0; i < depth; i++ {
+		b = protowire.AppendTag(b, 1004, protowire.StartGroupType)
+	}
+	for i := 0; i < depth; i++ {
+		b = protowire.AppendTag(b, 1004, protowire.EndGroupType)
+	}
+	return b
+}
+
+func setUF(m proto.Message, depth int) { m.ProtoReflect().SetUnknown(ufBytes(depth)) }
+
+func put(k string) *pb.PutRequest {
+	p := &pb.PutRequest{Key: []byte(k), Value: []byte("v"), Lease: 3, PrevKv: true}
+	setUF(p, 3)
+	return p
+}
+
+func txn(depth int) *pb.TxnRequest {
+	cmps := []*pb.Compare{
+		{Key: []byte("a"), Target: pb.Compare_VALUE, TargetUnion: &pb.Compare_Value{Value: []byte("x")}},
+		{Key: []byte("b"), Target: pb.Compare_VERSION, TargetUnion: &pb.Compare_Version{Version: 2}},
+		{Key: []byte("c"), Target: pb.Compare_LEASE, TargetUnion: &pb.Compare_Lease{Lease: 2}},
+		{Key: []byte("d"), Target: pb.Compare_MOD},
+	}
+	for _, c := range cmps {
+		setUF(c, 2)
+	}
+	ops := []*pb.RequestOp{
+		{Request: &pb.RequestOp_RequestRange{RequestRange: &pb.RangeRequest{Key: []byte("r"), RangeEnd: []byte{0}}}},
+		{Request: &pb.RequestOp_RequestPut{RequestPut: put("p")}},
+		{Request: &pb.RequestOp_RequestDeleteRange{RequestDeleteRange: &pb.DeleteRangeRequest{Key: []byte("d")}}},
+	}
+	for _, o := range ops {
+		setUF(o, 2)
+	}
+	setUF(ops[0].GetRequestRange(), 2)
+	setUF(ops[2].GetRequestDeleteRange(), 2)
+	t := &pb.TxnRequest{Compare: cmps, Success: ops, Failure: ops[:1]}
+	if depth > 0 {
+		t.Failure = append(t.Failure, &pb.RequestOp{Request: &pb.RequestOp_RequestTxn{RequestTxn: txn(depth - 1)}})
+	}
+	setUF(t, 2)
+	return t
+}
+
+func hdr() *pb.RequestHeader {
+	h := &pb.RequestHeader{ID: 1, Username: "u", AuthRevision: 2}
+	setUF(h, 2)
+	return h
+}
+
+// decode: what the apply thread formats (pbutil.MustUnmarshal of the entry's bytes).
+func decode(t *testing.T, r *pb.InternalRaftRequest) *pb.InternalRaftRequest {
+	return decodeG(t, r, 40)
+}
+
+// decodeG: the request's own unknown fields end in a group g deep.
+func decodeG(t *testing.T, r *pb.InternalRaftRequest, g int) *pb.InternalRaftRequest {
+	setUF(r, g)
+	b, err := proto.Marshal(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var d pb.InternalRaftRequest
+	if err := proto.Unmarshal(b, &d); err != nil {
+		t.Fatal(err)
+	}
+	return &d
+}
+
+func requests() map[string]*pb.InternalRaftRequest {
+	ag := &pb.AuthRoleGrantPermissionRequest{Name: "r", Perm: &authpb.Permission{Key: []byte("k"), RangeEnd: []byte("z")}}
+	setUF(ag.Perm, 2)
+	ua := &pb.AuthUserAddRequest{Name: "n", Password: "p", Options: &authpb.UserAddOptions{NoPassword: true}}
+	setUF(ua.Options, 2)
+	ma := &membershippb.ClusterMemberAttrSetRequest{Member_ID: 1, MemberAttributes: &membershippb.Attributes{Name: "m", ClientUrls: []string{"a", "b"}}}
+	setUF(ma.MemberAttributes, 2)
+	lc := &pb.LeaseCheckpointRequest{Checkpoints: []*pb.LeaseCheckpoint{{ID: 1, Remaining_TTL: 2}, {ID: 3}}}
+	for _, c := range lc.Checkpoints {
+		setUF(c, 2)
+	}
+	return map[string]*pb.InternalRaftRequest{
+		"leasegrant": {Header: hdr(), LeaseGrant: &pb.LeaseGrantRequest{TTL: 5, ID: 6}},
+		"leaserevoke-nohdr": {LeaseRevoke: &pb.LeaseRevokeRequest{ID: 6}},
+		"authenticate": {Header: hdr(), Authenticate: &pb.InternalAuthenticateRequest{Name: "n", SimpleToken: "t"}},
+		"useradd": {Header: hdr(), AuthUserAdd: ua},
+		"chpw": {Header: hdr(), AuthUserChangePassword: &pb.AuthUserChangePasswordRequest{Name: "n"}},
+		"put": {Header: hdr(), Put: put("k")},
+		"put-nohdr": {Put: put("k")},
+		"txn": {Header: hdr(), Txn: txn(3)},
+		"default-all": {
+			Header: hdr(), ID: 9,
+			Range:       &pb.RangeRequest{Key: []byte("a"), SortOrder: 7, SortTarget: 9},
+			DeleteRange: &pb.DeleteRangeRequest{Key: []byte("a")},
+			Compaction:  &pb.CompactionRequest{Revision: 3, Physical: true},
+			Alarm:       &pb.AlarmRequest{Action: 1, MemberID: 2, Alarm: 99},
+			LeaseCheckpoint: lc,
+			AuthEnable:  &pb.AuthEnableRequest{}, AuthDisable: &pb.AuthDisableRequest{}, AuthStatus: &pb.AuthStatusRequest{},
+			AuthUserDelete: &pb.AuthUserDeleteRequest{Name: "n"}, AuthUserGet: &pb.AuthUserGetRequest{Name: "n"},
+			AuthUserGrantRole: &pb.AuthUserGrantRoleRequest{User: "u", Role: "r"},
+			AuthUserRevokeRole: &pb.AuthUserRevokeRoleRequest{Name: "u", Role: "r"},
+			AuthUserList: &pb.AuthUserListRequest{}, AuthRoleList: &pb.AuthRoleListRequest{},
+			AuthRoleAdd: &pb.AuthRoleAddRequest{Name: "r"}, AuthRoleDelete: &pb.AuthRoleDeleteRequest{Role: "r"},
+			AuthRoleGet: &pb.AuthRoleGetRequest{Role: "r"}, AuthRoleGrantPermission: ag,
+			AuthRoleRevokePermission: &pb.AuthRoleRevokePermissionRequest{Role: "r", Key: []byte("k")},
+			ClusterVersionSet: &membershippb.ClusterVersionSetRequest{Ver: "3.6.0"}, ClusterMemberAttrSet: ma,
+			DowngradeInfoSet: &membershippb.DowngradeInfoSetRequest{Enabled: true, Ver: "3.5"},
+			DowngradeVersionTest: &pb.DowngradeVersionTestRequest{Ver: "x"},
+		},
+		"default-empty": {},
+	}
+}
+
+// TestStringConcurrent: 8 goroutines format the same decoded request through one
+// stringer, while 4 more Marshal and Size it; run with -race.
+func TestStringConcurrent(t *testing.T) {
+	for name, r0 := range requests() {
+		r := decode(t, r0)
+		sp := &pb.InternalRaftStringer{Request: r}
+		want := sp.String()
+		var wg sync.WaitGroup
+		for g := 0; g < 12; g++ {
+			wg.Add(1)
+			go func(g int) {
+				defer wg.Done()
+				for i := 0; i < 50; i++ {
+					switch g % 3 {
+					case 0, 1:
+						if s := sp.String(); s != want {
+							t.Errorf("%s: output changed", name)
+						}
+					default:
+						if _, err := proto.Marshal(r); err != nil {
+							t.Errorf("%s: %v", name, err)
+						}
+						_ = proto.Size(r)
+					}
+				}
+			}(g)
+		}
+		wg.Wait()
+		t.Logf("%s: ok, %d bytes: %.160q", name, len(want), want)
+	}
+}
+
+// TestDeepTxn: the deepest transaction the decoder accepts, formatted.
+func TestDeepTxn(t *testing.T) {
+	// build depth d nested txn through RequestOp_RequestTxn, marshal, and find
+	// the largest that Unmarshal accepts.
+	build := func(d int) *pb.InternalRaftRequest {
+		cur := &pb.TxnRequest{Success: []*pb.RequestOp{{Request: &pb.RequestOp_RequestPut{RequestPut: &pb.PutRequest{Key: []byte("k")}}}}}
+		for i := 0; i < d; i++ {
+			cur = &pb.TxnRequest{Success: []*pb.RequestOp{{Request: &pb.RequestOp_RequestTxn{RequestTxn: cur}}}}
+		}
+		return &pb.InternalRaftRequest{Txn: cur}
+	}
+	best := -1
+	for _, d := range []int{4990, 4995, 4997, 4998, 4999, 5000, 9990, 9997, 9998, 9999, 10000} {
+		b, err := proto.Marshal(build(d))
+		if err != nil {
+			t.Logf("depth %d: marshal: %v", d, err)
+			continue
+		}
+		var r pb.InternalRaftRequest
+		if err := proto.Unmarshal(b, &r); err != nil {
+			t.Logf("depth %d: unmarshal refuses: %v", d, err)
+			continue
+		}
+		best = d
+		s := (&pb.InternalRaftStringer{Request: &r}).String()
+		t.Logf("depth %d: decodes; String() %d bytes, %d nested txns", d, len(s), strings.Count(s, "request_txn"))
+	}
+	if best < 0 {
+		t.Fatal("no depth decoded")
+	}
+}
+
+// TestInvalidUTF8: the pre does not ask for UTF-8 strings (the decoder's irrUtf8 is not
+// in it): String() of a request built in memory with invalid UTF-8 in every string it
+// formats, through each branch.
+func TestInvalidUTF8(t *testing.T) {
+	bad := "\xff\xfe"
+	h := &pb.RequestHeader{Username: bad}
+	for name, r := range map[string]*pb.InternalRaftRequest{
+		"authenticate": {Header: h, Authenticate: &pb.InternalAuthenticateRequest{Name: bad, SimpleToken: bad}},
+		"useradd":      {Header: h, AuthUserAdd: &pb.AuthUserAddRequest{Name: bad}},
+		"put":          {Header: h, Put: &pb.PutRequest{Key: []byte(bad)}},
+		"default":      {Header: h, AuthRoleAdd: &pb.AuthRoleAddRequest{Name: bad}, ClusterVersionSet: &membershippb.ClusterVersionSetRequest{Ver: bad}},
+	} {
+		s := (&pb.InternalRaftStringer{Request: r}).String()
+		t.Logf("%s: ok, %q", name, s)
+	}
+}
+
+// TestDeepGroup: the request's unknown fields hold a group nested as deep as the
+// decoder accepts (10001; 10002 is refused), formatted once on each branch.
+func TestDeepGroup(t *testing.T) {
+	for _, g := range []int{10001, 10002} {
+		r := &pb.InternalRaftRequest{Header: hdr(), ClusterVersionSet: &membershippb.ClusterVersionSetRequest{Ver: "3.6"}}
+		r.ProtoReflect().SetUnknown(ufBytes(g))
+		b, _ := proto.Marshal(r)
+		var d pb.InternalRaftRequest
+		if err := proto.Unmarshal(b, &d); err != nil {
+			t.Logf("group depth %d: unmarshal refuses: %v", g, err)
+			continue
+		}
+		s := (&pb.InternalRaftStringer{Request: &d}).String()
+		t.Logf("group depth %d: decodes; String() %d bytes", g, len(s))
+	}
+}
