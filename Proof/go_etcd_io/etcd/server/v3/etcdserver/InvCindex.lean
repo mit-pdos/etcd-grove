@@ -238,6 +238,83 @@ instance metaReader_persistent (r : GoInterfaceOk) (E : CoPset) (View : MetaCI �
     (Acc : MetaCI → IProp GF) (Tok : IProp GF) : Persistent (metaReader r E View Acc Tok) := by
   unfold metaReader; infer_instance
 
+/-- (M5 bootfix, 2026-12-10, coordinator-E #84 7590592943) `vs` is what `UnsafeRange` returns for the raft-term
+key (`consistentIndexRaftTerm`, `schema/cindex.go:64-70`) when `schema.UnsafeReadConsistentIndexRaftTerm` reads `r`
+of it (`metaRaftTermOf`, `CindexBackend.lean`): for `some (i, t)` one value, the 16 bytes `u64Be i ++ u64Be t`;
+for `none` no value, or one whose length is not 16; each readable while `Tok` is held (a fraction of it, given
+back with `Tok`). -/
+def metaValsR (Tok : IProp GF) (vs : GoSlice) (r : Option (w64 × w64)) : IProp GF :=
+  match r with
+  | some (i, t) => iprop(∃ s : GoSlice, vs ↦*□ [s] ∗
+      □ (Tok -∗ ∃ dq : DFrac, s ↦*{dq} (u64Be i ++ u64Be t) ∗ (s ↦*{dq} (u64Be i ++ u64Be t) -∗ Tok)))
+  | none => iprop(vs ↦*□ ([] : List GoSlice) ∨ ∃ s : GoSlice, vs ↦*□ [s] ∗
+      □ (Tok -∗ ∃ (dq : DFrac) (bs : List w8), ⌜bs.length ≠ 16⌝ ∗ s ↦*{dq} bs ∗ (s ↦*{dq} bs -∗ Tok)))
+
+instance metaValsR_persistent (Tok : IProp GF) (vs : GoSlice) (r : Option (w64 × w64)) :
+    Persistent (metaValsR Tok vs r) := by
+  unfold metaValsR; split <;> infer_instance
+
+/-- (M5 bootfix, 2026-12-10, coordinator-E #84 7590592943) **The read of the raft-term key**: `UnsafeRange` of the
+reader `r` on the `Meta` bucket's `consistentIndexRaftTerm` key (no end key, no limit), holding the token `Tok`
+(lent, given back with the result), is a linearizable read of the view `ViewR` at mask `E` (an atomic update of
+the caller's, as `metaRangeSpec`'s `readAU`), returning `metaValsR Tok vs r` of the value `r` it read. -/
+def metaRangeSpecR (r : GoInterfaceOk) (E : CoPset) (ViewR : Option (w64 × w64) → IProp GF)
+    (Tok : IProp GF) : IProp GF :=
+  iprop(∀ (b : GoInterface) (key : GoSlice) (Φ : val → IProp GF),
+    globalAddr schema.Meta ↦□ b -∗ key ↦*□ schema.raftTermKeyBytes -∗ Tok -∗
+    (|={⊤,E}=> ∃ x : Option (w64 × w64), ViewR x ∗ (ViewR x ={E,⊤}=∗
+      ∀ (ks vs : GoSlice), metaValsR Tok vs x ∗ Tok -∗ Φ (PairV #ks #vs))) -∗
+    WP (App (App (App (App (Val #(methods r.ty go!"UnsafeRange" r.v)) (Val #b)) (Val #key))
+          (Val #(slice.nil))) (Val #(W64 0))) {{ Φ }})
+
+/-- A read of the raft-term key whose value is lent by `Tok` is one by `Tok ∗ G` (`G` kept). -/
+theorem metaValsR_frame (Tok G : IProp GF) (vs : GoSlice) (x : Option (w64 × w64)) :
+    metaValsR Tok vs x ⊢ metaValsR iprop(Tok ∗ G) vs x := by
+  unfold metaValsR
+  rcases x with _ | ⟨i, t⟩
+  · iintro (#Hv | ⟨%s, #Hv, #Hacc⟩)
+    · ileft; iexact Hv
+    · iright; iexists s; iframe Hv
+      iintro !> ⟨HT, HG⟩
+      icases Hacc $$ HT with ⟨%dq, %bs, %hl, Hs, Hb⟩
+      iexists dq, bs
+      iframe Hs
+      isplitr
+      · ipureintro; exact hl
+      iintro Hs
+      iframe HG
+      iapply Hb $$ Hs
+  · iintro ⟨%s, #Hv, #Hacc⟩
+    iexists s; iframe Hv
+    iintro !> ⟨HT, HG⟩
+    icases Hacc $$ HT with ⟨%dq, Hs, Hb⟩
+    iexists dq
+    iframe Hs
+    iintro Hs
+    iframe HG
+    iapply Hb $$ Hs
+
+/-- `metaRangeSpecR` with `G` added to the token (kept with it). -/
+theorem metaRangeSpecR_frame (r : GoInterfaceOk) (E : CoPset) (ViewR : Option (w64 × w64) → IProp GF)
+    (Tok G : IProp GF) :
+    metaRangeSpecR r E ViewR Tok ⊢ metaRangeSpecR r E ViewR iprop(Tok ∗ G) := by
+  iintro Hr
+  unfold metaRangeSpecR
+  iintro %b %key %Φ #HM #Hk ⟨HT, HG⟩ HAU
+  iapply Hr $$ %b %key %Φ HM Hk HT
+  imod HAU with ⟨%x, HV, Hcl⟩
+  imodintro
+  iexists x
+  iframe HV
+  iintro HV
+  imod Hcl $$ HV with HΦ
+  imodintro
+  iintro %ks %vs ⟨#Hv, HT⟩
+  iapply HΦ $$ %ks %vs
+  isplitr [HT HG]
+  · iapply metaValsR_frame $$ Hv
+  · iframe HT HG
+
 /-- (b1-schema, 2026-12-04) `vs` is what `UnsafeRange` returns for the `storageVersion` key (limit 1): some
 values, the first (if any) readable while `Tok` is held (a fraction of it, given back with `Tok`), any bytes
 (the key is no hook's: what it holds is not constrained). -/
@@ -304,31 +381,34 @@ read, under which its reads are `metaReader`'s (the values readable while `Tok` 
 `RUnlock` at `True` and the reads at no token, false of the real `readTx`: an `RUnlock` without
 `RLock` is Go's fatal `sync: RUnlock of unlocked RWMutex`, and an unlocked read races the
 write-back.) (b1-schema, 2026-12-04, coordinator-E #50 7399376491) Under the same token, the raw read of
-the `storageVersion` key (`svRangeSpec`), for `schema.Validate`'s `UnsafeDetectSchemaVersion`. -/
-def metaReadTx (rt : GoInterfaceOk) (E : CoPset) (View : MetaCI → IProp GF) (RT : IProp GF) :
-    IProp GF :=
+the `storageVersion` key (`svRangeSpec`), for `schema.Validate`'s `UnsafeDetectSchemaVersion`. (M5 bootfix, 2026-12-10, coordinator-E #84 7590592943) And the
+read of the raft-term key at the view `ViewR` (`metaRangeSpecR`, default: no view), for
+`schema.ReadConsistentIndexRaftTerm` (`catchUpWithBackend`, `bootstrap.go:768`). -/
+def metaReadTx (rt : GoInterfaceOk) (E : CoPset) (View : MetaCI → IProp GF) (RT : IProp GF)
+    (ViewR : Option (w64 × w64) → IProp GF := fun _ => iprop(True)) : IProp GF :=
   iprop(□ ({{ RT }} (App (Val #(methods rt.ty go!"RLock" rt.v)) (Val #()))
     {{ RET #(); ∃ Tok : IProp GF, Tok ∗ metaReader rt E View (fun _ => iprop(True)) Tok ∗
-        □ svRangeSpec rt Tok ∗
+        □ svRangeSpec rt Tok ∗ □ metaRangeSpecR rt E ViewR Tok ∗
         □ ({{ Tok }} (App (Val #(methods rt.ty go!"RUnlock" rt.v)) (Val #())) {{ RET #(); RT }}) }}))
 
 instance metaReadTx_persistent (rt : GoInterfaceOk) (E : CoPset) (View : MetaCI → IProp GF)
-    (RT : IProp GF) : Persistent (metaReadTx rt E View RT) := by
+    (RT : IProp GF) (ViewR : Option (w64 × w64) → IProp GF) : Persistent (metaReadTx rt E View RT ViewR) := by
   unfold metaReadTx; infer_instance
 
 /-- `b` is a `Backend` whose `ReadTx()` returns a `metaReadTx` of the view `View` for the reader's
 token `RT`, whose reads without `RLock` (`schema.UnsafeReadConsistentIndex(be.ReadTx())`, by the
 holder of the backend's batch lock: `UnsafeConsistentIndex`) hold `BL`, the batch lock holder's
 resource (2026-11-29, the meta-read fix: until then none). -/
-def isMetaBackend (b : GoInterface) (E : CoPset) (View : MetaCI → IProp GF) (RT BL : IProp GF) :
-    IProp GF :=
+def isMetaBackend (b : GoInterface) (E : CoPset) (View : MetaCI → IProp GF) (RT BL : IProp GF)
+    (ViewR : Option (w64 × w64) → IProp GF := fun _ => iprop(True)) : IProp GF :=
   iprop(∃ bi : GoInterfaceOk, ⌜b = GoInterface.ok bi⌝ ∗
     □ ({{ True }} (App (Val #(methods bi.ty go!"ReadTx" bi.v)) (Val #()))
        {{ (rt : GoInterfaceOk), RET #(GoInterface.ok rt);
-          metaReadTx rt E View RT ∗ metaReader rt E View (fun _ => iprop(True)) BL }}))
+          metaReadTx rt E View RT ViewR ∗ metaReader rt E View (fun _ => iprop(True)) BL }}))
 
 instance isMetaBackend_persistent (b : GoInterface) (E : CoPset) (View : MetaCI → IProp GF)
-    (RT BL : IProp GF) : Persistent (isMetaBackend b E View RT BL) := by
+    (RT BL : IProp GF) (ViewR : Option (w64 × w64) → IProp GF) :
+    Persistent (isMetaBackend b E View RT BL ViewR) := by
   unfold isMetaBackend; infer_instance
 
 /-- `UnsafePut` of the batch transaction `tx` on a meta key: the key's stored value becomes the

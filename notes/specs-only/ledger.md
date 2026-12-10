@@ -31017,3 +31017,31 @@ pass at fork `ffcd2bf`).
       present, and no image row says it is present at index `ci`. That return is liveness-only (`bootstrap` closes
       the WAL and fails, `:683-686`).
 - **Decision:** approved, coordinator-E #84 7590270399, 7590316133.
+
+### 2026-12-10 — `metaReadTx`'s raft-term read and `schema.ReadConsistentIndexRaftTerm.spec` (new)
+
+- **Spec:** `metaReadTx`, `isMetaBackend` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvCindex.lean`); new
+  `schema.UnsafeReadConsistentIndexRaftTerm.spec`, `schema.ReadConsistentIndexRaftTerm.spec`
+  (`Spec/go_etcd_io/etcd/server/v3/storage/schema/`).
+- **Defect:** the meta read vocabulary had no read of the raft-term key (`consistentIndexRaftTerm`): `metaReader` ranges
+  over the index and term keys only, so `catchUpWithBackend`'s `schema.ReadConsistentIndexRaftTerm(be.ReadTx())`
+  (`bootstrap.go:768`, etcd fork `94728676f`) had no spec.
+- **Evidence:** `schema/cindex.go:64-77`: `UnsafeRange(Meta, consistentIndexRaftTerm, nil, 0)`, `(0, 0, false)` unless one
+  value of 16 bytes, else the two big-endian halves; `ReadConsistentIndexRaftTerm` holds `RLock`.
+- **Change (before → after):**
+  - `metaReadTx rt E View RT` gains a last parameter `ViewR : Option (w64 × w64) → IProp` (default: no view,
+    `fun _ => True`), and its `RLock` post gains `□ metaRangeSpecR rt E ViewR Tok`: the read of the raft-term key, a
+    linearizable read of `ViewR` whose value `x` comes back as `metaValsR Tok vs x` (`some (i, t)`: the 16 bytes
+    `u64Be i ++ u64Be t`; `none`: no value, or one not 16 bytes long; as `metaRaftTermOf`). `isMetaBackend` gains the
+    same parameter, passed to `metaReadTx`. Not `MetaCI` as a triple.
+  - Every existing statement keeps the default, so its text is unchanged; the trusted law whose conclusion names
+    `isMetaBackend` (`bootstrapBackend.metaSnap.law`, through `bootMetaAt`) now also says the backend's `ReadTx` reads
+    the raft-term key with the default view, i.e. returns a well-formed `metaValsR` of some value (true of Go: bbolt's
+    `UnsafeRange` returns the stored bytes). Its instantiation at a non-trivial `ViewR` (the raft-term key the backend
+    was opened with, `π.rk0`, or one tagged with the stored index: `metaRkOk`) is a separate law-text change, designed
+    for coordinator-E before it is made.
+  - New specs, the shape of `ReadConsistentIndex.spec`: one read of `ViewR` (an atomic update at `E`), returning
+    `raftTermRet x` (`(i, t, true)` or `(0, 0, false)`), the token given back. Proved (`wp_proof`s, linked in the
+    server's `Link.lean`).
+- **Decision:** approved, coordinator-E #84 7590592943 ("`metaReadTx`'s `RLock` post gaining `□ metaRangeSpecR rt E ViewR
+  Tok`", same shape as `ReadConsistentIndex.spec`).

@@ -112,14 +112,15 @@ theorem metaRangeSpec_any (r : GoInterfaceOk) (keyName : GoString) (sel : MetaCI
   iexact HT
 
 /-- **`metaReadTxAny` is weaker than a view's `metaReadTx`** (with the view's opener). -/
-theorem metaReadTx_any (rt : GoInterfaceOk) (E : CoPset) (View : MetaCI → IProp GF) (RT : IProp GF) :
-    metaReadTx rt E View RT ∗ metaViewOpen E View ⊢ metaReadTxAny rt RT := by
+theorem metaReadTx_any (rt : GoInterfaceOk) (E : CoPset) (View : MetaCI → IProp GF) (RT : IProp GF)
+    {ViewR : Option (w64 × w64) → IProp GF} :
+    metaReadTx rt E View RT ViewR ∗ metaViewOpen E View ⊢ metaReadTxAny rt RT := by
   iintro ⟨#Hrt, #Ho⟩
   unfold metaReadTx metaReadTxAny
   iintro !> %Φ !> HRT HΦ
   iapply Hrt $$ %Φ HRT
   inext
-  iintro ⟨%Tok, HTok, #Hrd, #Hsv, #HRU⟩
+  iintro ⟨%Tok, HTok, #Hrd, #Hsv, -, #HRU⟩
   iapply HΦ
   iexists Tok
   iframe HTok Hsv HRU
