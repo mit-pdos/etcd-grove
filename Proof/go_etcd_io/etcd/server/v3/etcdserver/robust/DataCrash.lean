@@ -1412,7 +1412,7 @@ theorem dataDbOpened_rec (L : GooseLocalGS GF) (c : DataN) (g : DataG) (ms : Dat
     (D : backend.Data) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
     dataDbOpened (GF := GF) c g ms n i0 D ⊢
-      ∃ γo : GName, dataPinK g.γpr (i0, D, γo) ∗ token γo ∗ £ 1 ∗ £ 1 := by
+      ∃ γo : GName, dataPinK g.γpr (i0, D, γo, g.o) ∗ token γo ∗ £ 1 ∗ £ 1 := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   unfold dataDbOpened
   rcases ms with _ | ⟨_, _, _ | ⟨_, _⟩⟩
@@ -1426,27 +1426,29 @@ theorem dataDbOpened_rec (L : GooseLocalGS GF) (c : DataN) (g : DataG) (ms : Dat
 first two steps (the record from the pin, `bkRecTok_crash`) without the file, for a crash that loses `db`: the payload
 dropped keeps the client's owner side (`DataCl.KBdrop`), what `dataKBLeft`'s empty arm holds. -/
 theorem dataRec_crashKB (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (g : DataG) (i0 : Ino) (Dd : backend.Data)
-    (γo : GName) :
+    (γo : GName) (o : DataO) :
     ⊢ £ 1 -∗ £ 1 -∗ £ 1 -∗ crashed (hC := (atCtxD L).goose_crashGS) -∗ dataH (hG := ⟨G, atCtxD L⟩) c cl g -∗
-      dataPinK (hG := ⟨G, atCtxD L⟩) g.γpr (i0, Dd, γo) -∗ token (GF := GF) γo ={⊤}=∗ cl.KBown := by
+      dataPinK (hG := ⟨G, atCtxD L⟩) g.γpr (i0, Dd, γo, o) -∗ token (GF := GF) γo -∗
+      dataLive (hG := ⟨G, atCtxD L⟩) o ={⊤}=∗ cl.KBown := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-  iintro Hc Hl1 Hl2 #Hcr #HH #Hpin Htok
-  imod dataHB_rec c cl g (i0, Dd, γo) $$ Hc HH Hpin with #Hrh
+  iintro Hc Hl1 Hl2 #Hcr #HH #Hpin Htok Hlive
+  imod dataHB_rec c cl g (i0, Dd, γo, o) $$ Hc HH Hpin with #Hrh
   iunfold recHandle at Hrh
   icases Hrh with ⟨%KB, %IC, %Out, %gic, %gout, %P, %W, %Pk, %hKB, #Hra⟩
   subst hKB
-  imod backend.bkRecTok_crash i0 Dd (dataKB g cl) γo $$ [Htok Hl1 Hl2] with Hbody
+  imod backend.bkRecTok_crash i0 Dd (dataKB o cl) γo $$ [Htok Hl1 Hl2] with Hbody
   · iframe Hcr Hl1 Hl2
     iunfold backend.bkRecTok
     iexists IC, Out, gic, gout, P, W, Pk
     iframe Hra Htok
+  -- (T1 × hKBnone) the open's payload is live (`dataLive o`), so not retired: `dataKB_live` gives `KBc`
   icases Hbody with (⟨%γd, %Dl', %Dn', -, HK⟩ | ⟨%Dl', %Dn', -, HK⟩)
-  · iunfold dataKB at HK
-    icases HK with ⟨-, HKc, -⟩
+  · ihave ⟨-, -, HKc, -⟩ := dataKB_live o cl Dl' Dn' $$ [Hlive HK]
+    · iframe Hlive HK
     imodintro
     iapply cl.KBdrop Dl' Dn' $$ HKc
-  · iunfold dataKB at HK
-    icases HK with ⟨-, HKc, -⟩
+  · ihave ⟨-, -, HKc, -⟩ := dataKB_live o cl Dl' Dn' $$ [Hlive HK]
+    · iframe Hlive HK
     imodintro
     iapply cl.KBdrop Dl' Dn' $$ HKc
 
@@ -2246,7 +2248,7 @@ theorem dataBody_crash_opened : dataBodyCrashAt (GF := GF) (G := G) .opened := b
     obtain ⟨d', hc, hp', hz', hsn⟩ := out_gone hz
     imod dataSnaps_unbornLost L c cl g true d nec $$ Hc1 Hc2 Hcr HH Hun Hsnaps with ⟨HsC, Hout⟩
     icases dataDbOpened_rec L c g _ n i0 Dd $$ Hop with ⟨%γo, #Hpin, Htok, Hl1, Hl2⟩
-    imod dataRec_crashKB L c cl g i0 Dd γo $$ Hc3 Hl1 Hl2 Hcr HH Hpin Htok with Hko
+    imod dataRec_crashKB L c cl g i0 Dd γo g.o $$ Hc3 Hl1 Hl2 Hcr HH Hpin Htok Hlive with Hko
     imodintro
     iexists d', false, D1
     isplitr; · ipureintro; exact .inl hc
@@ -2292,7 +2294,7 @@ theorem dataBody_crash_opened : dataBodyCrashAt (GF := GF) (G := G) .opened := b
     obtain ⟨d', hc, hp', hz', hsn⟩ := out_gone hz
     imod dataSnaps_unbornLost L c cl g true d nec $$ Hc1 Hc2 Hcr HH Hun Hsnaps with ⟨HsC, Hout⟩
     icases dataDbOpened_rec L c g _ n i0 Dd $$ Hop with ⟨%γo, #Hpin, Htok, Hl1, Hl2⟩
-    imod dataRec_crashKB L c cl g i0 Dd γo $$ Hc3 Hl1 Hl2 Hcr HH Hpin Htok with Hko
+    imod dataRec_crashKB L c cl g i0 Dd γo g.o $$ Hc3 Hl1 Hl2 Hcr HH Hpin Htok Hlive with Hko
     imodintro
     iexists d', false, D2 ++ D1
     isplitr; · ipureintro; exact .inl hc
@@ -2369,7 +2371,7 @@ theorem dataBody_crash_opened : dataBodyCrashAt (GF := GF) (G := G) .opened := b
   · rcases hpn with h0 | hf0
     · have hz := hG0 (by simp only [dataDbGoneK]; exact .inr (.inr h0))
       obtain ⟨d', hc, hp', hz', hsn⟩ := out_gone hz
-      imod dataRec_crashKB L c cl g i0 Dd γo $$ Hc1 Hl1 Hl2 Hcr HH Hpin Htok with Hko
+      imod dataRec_crashKB L c cl g i0 Dd γo g.o $$ Hc1 Hl1 Hl2 Hcr HH Hpin Htok Hlive with Hko
       imodintro
       iexists [], d'
       isplitr
