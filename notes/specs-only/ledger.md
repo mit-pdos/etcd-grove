@@ -30603,8 +30603,11 @@ pass at fork `ffcd2bf`).
   non-author axiom review; its premise is added to the law with it (kvnr PROPOSAL-1, G1d).
 - **TCB:** no axiom or `sorry` added; the law gains one premise (a law: proved by `kvNR_law_holds` once it is,
   discharged in `servesOff_law_holds` from `grpcUpMAt`). Axioms whose fingerprint reaches the changed declarations:
-  to be listed from `/shared/tmp/ps2/f12/fpwalk.py` over the branch's `tcb.json` (`Serve_dist.kvNR.law`,
-  `v3rpc.Server.spec`, `v3rpc.newLogUnaryInterceptor.spec`, `etcdstart.grpcUpMAt`).
+  none. `etc/fpwalk.py` over a fresh `tcb.json` of the branch merged with `lean` 41a9722426 (`etc/tcb-report.py --json`
+  on the VM, 2026-12-10) on `Serve_dist.kvNR.law`, `v3rpc.Server.spec`, `v3rpc.newLogUnaryInterceptor.spec`,
+  `etcdstart.grpcUpMAt` finds none of them in an axiom's deep-fingerprint graph, so it reaches 0 axioms (`Server.spec` and
+  `newLogUnaryInterceptor.spec` are in the json as definitions that roots' statements use; `kvNR.law` and `grpcUpMAt` are not
+  in it at all). The trust base is unchanged: `etc/tcb-report.py --check`: 311 axioms, 2 `sorry`s, 62 opaques, as `etc/tcb-baseline.txt`.
 - **Decision:** approved, coordinator-E #92 7587749982 (G1a–c); the il-only split of G1a/G1b agreed with the hServe lead
   (2026-12-10), a strict subset of the approved text.
 
