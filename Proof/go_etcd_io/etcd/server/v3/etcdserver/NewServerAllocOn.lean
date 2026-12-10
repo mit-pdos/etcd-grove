@@ -232,7 +232,7 @@ theorem srvClusterBootOn_alloc (ps : List w64) (ctxs : List (List w8)) (boot : L
       rfl rfl (by simp [γk, γk0, γk00])
       (by intro cs hcs; simp only [γk, γk0, γk00, List.mem_cons, List.not_mem_nil, _root_.or_false] at hcs
           rcases hcs with rfl | rfl <;> simp)
-      (mvcc.LogPutsLe.empties _)
+      (mvcc.LogPutsLe.empties _) noDupKeysPerRev_boot
       ⟨by simp [γk, γk0, γk00], by rw [hbt]; unfold LogEntry.toEntries; simp; omega⟩
       hgps (wl := wl)
       (hwl := fun w _ cs hcs => by
@@ -541,7 +541,7 @@ theorem srvClusterBootOn_allocG (ps : List w64) (ctxs : List (List w8)) (boot : 
       rfl rfl (by simp [γk, γk0, γk00])
       (by intro cs hcs; simp only [γk, γk0, γk00, List.mem_cons, List.not_mem_nil, _root_.or_false] at hcs
           rcases hcs with rfl | rfl <;> simp)
-      (mvcc.LogPutsLe.empties _)
+      (mvcc.LogPutsLe.empties _) noDupKeysPerRev_boot
       ⟨by simp [γk, γk0, γk00], by rw [hbt]; unfold LogEntry.toEntries; simp; omega⟩
       hgps (wl := wl)
       (hwl := fun w _ cs hcs => by

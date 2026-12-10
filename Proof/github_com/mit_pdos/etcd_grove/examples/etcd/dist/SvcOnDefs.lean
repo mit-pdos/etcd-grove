@@ -448,7 +448,8 @@ def etcdAuthEnableSpecV (Γ : DistView) :
 
 /-- **A member's watch server `R` and facts `W`, bound to an auth-on view** (persistent): `watchSrvAtV Γ.kv mid R W`
 with the member's auth mode, and its tag's, `.on (Γ.au mid)`. The persistence law stays (see the file header). (#92 watchdist,
-2026-12-10) With `watchSrvAtV`'s certified-log laws and the stream's list `W.nlog` (see `watchSrvAtV`). -/
+2026-12-10) With `watchSrvAtV`'s certified-log laws (`txn.NoDupKeysPerRev` among them, the fork's `checkIntervals`
+fix's) and the stream's list `W.nlog` (see `watchSrvAtV`). -/
 def watchSrvAtVOn (Γ : DistView) (mid : w64) (R : v3rpc.WSrv GF) (W : v3rpc.SrvW GF) : IProp GF :=
   iprop(⌜R.mid = mid ∧ R.E.authMode = .on (Γ.au mid)⌝ ∗ auth.modeTag R.tag (.on (Γ.au mid)) ∗
     (□ ∀ (L : mvcc.Log) (Q : KVState → IProp GF), □ W.histLb L -∗
@@ -459,7 +460,7 @@ def watchSrvAtVOn (Γ : DistView) (mid : w64) (R : v3rpc.WSrv GF) (W : v3rpc.Srv
     (□ ∀ L : mvcc.Log, W.histLb L -∗ □ W.histLb L) ∗
     (□ ∀ (L L' : mvcc.Log), ⌜L' <+: L⌝ -∗ W.histLb L -∗ W.histLb L') ∗
     (□ ∀ L : mvcc.Log, W.histLb L -∗ ⌜mvcc.LogWf' L ∧ L.length < 2 ^ 63 ∧ txn.LogSmall L ∧
-      mvcc.LogPutsLe etcdKeyMax L⌝) ∗
+      mvcc.LogPutsLe etcdKeyMax L ∧ txn.NoDupKeysPerRev L⌝) ∗
     (□ ∀ c : Int, W.crevOk c -∗ □ W.crevOk c) ∗
     (□ ∀ L : mvcc.Log, W.histLb L -∗ monoListLbOwn W.nlog L))
 

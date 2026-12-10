@@ -19,6 +19,7 @@ Lean-first (no Rocq counterpart).
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVAuthModel
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVNoDup
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVLemmas
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvApplier
 
@@ -475,9 +476,11 @@ instance authHistTie_persistent (E : apply.AEnv GF) (γr : ReadNames) :
   unfold authHistTie; split <;> infer_instance
 
 /-- **The log `l` is the mode-`on` model, from `st₀`, of a committed raft log** (persistent; strict
-M1, 2026-11-06: `kvNxOff`'s; `KVStoreApi.lean`'s `kvNx γr` at `st₀ = srvAuthSt0`, by `rfl`). -/
+M1, 2026-11-06: `kvNxOff`'s; `KVStoreApi.lean`'s `kvNx γr` at `st₀ = srvAuthSt0`, by `rfl`). (#92 watchdist
+G1, 2026-12-10) With `kvNx`'s `NoDupKeysPerRev` clause. -/
 def kvNxOn (γ : ServerRaftNames) (γk : KVNames) (l : mvcc.Log) : IProp GF :=
-  iprop(∃ A : List EntryModel, srvRLogLb γ A ∗ ⌜kvModel γk A = l ∧ mvcc.LogPutsLe etcdKeyMax l⌝)
+  iprop(∃ A : List EntryModel, srvRLogLb γ A ∗ ⌜kvModel γk A = l ∧ mvcc.LogPutsLe etcdKeyMax l ∧
+    txn.NoDupKeysPerRev l⌝)
 
 instance kvNxOn_persistent (γ : ServerRaftNames) (γk : KVNames)
     (l : mvcc.Log) : Persistent (kvNxOn (GF := GF) γ γk l) := by
@@ -681,7 +684,8 @@ theorem kvInv_keysA (γr : ReadNames) (A : List EntryModel) :
 /-- `kvInv_keysA` in the mode `on`, at the start's auth state `st₀`. -/
 theorem kvInvOn_keysA (γr : ReadNames) (A : List EntryModel) :
     ⊢ kvInv (GF := GF) γr.raft γr.kv -∗ srvRaftLogInv γr.raft -∗ srvRLogLb γr.raft A ={⊤}=∗
-      ⌜mvcc.LogPutsLe etcdKeyMax (kvModel γr.kv A)⌝ := by
+      ⌜mvcc.LogPutsLe etcdKeyMax (kvModel γr.kv A) ∧
+        txn.NoDupKeysPerRev (kvModel γr.kv A)⌝ := by
   iintro #HkI #HrI #HA
   iunfold kvInv at HkI
   icases HkI with ⟨#HkI, -⟩
@@ -702,7 +706,9 @@ theorem kvInvOn_keysA (γr : ReadNames) (A : List EntryModel) :
     (srvAuthSt0, γr.kv.log0, []) A Lf Hok'.2.2.2.1 HAi Hp.1 (fun m hm => (Hp.2.1 m hm).1) Hp.2.2
   unfold kvModel kvFold
   rw [hAL]
-  exact kvRaftOfOn_keys _ _ _ L' (fun m hm => Hws.2.2.1 m (hL'.subset hm)) Hws.2.2.2.1
+  exact ⟨kvRaftOfOn_keys _ _ _ L' (fun m hm => Hws.2.2.1 m (hL'.subset hm)) Hws.2.2.2.1.1,
+    kvRaftOfOn_noDup_shape _ _ γr.kv.lm _ L' (fun m hm => Hws.1 m (hL'.subset hm))
+      (fun m hm => Hws.2.2.1 m (hL'.subset hm)) Hws.2.2.2.1.2⟩
 
 end lemmas
 

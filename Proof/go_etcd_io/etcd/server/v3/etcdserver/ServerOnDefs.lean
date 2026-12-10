@@ -262,11 +262,13 @@ instance srvKVInvsM_persistent (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
 
 
 /-- **A committed raft prefix's model has short keys, at the server's KV invariants in either auth
-mode** (R8, 2026-11-07: `kvInv_keysA`/`kvInvOn_keysA`; what the restore's witness needs). -/
+mode** (R8, 2026-11-07: `kvInv_keysA`/`kvInvOn_keysA`; what the restore's witness needs), and (#92
+watchdist G1, 2026-12-10) writes each key at most once a revision. -/
 theorem srvKVInvsM_keysA (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
     (A : List EntryModel) :
     ⊢ srvKVInvsU (GF := GF) s E γr -∗ srvRLogLb γr.raft A ={⊤}=∗
-      ⌜mvcc.LogPutsLe etcdKeyMax (kvModel γr.kv A)⌝ := by
+      ⌜mvcc.LogPutsLe etcdKeyMax (kvModel γr.kv A) ∧
+        txn.NoDupKeysPerRev (kvModel γr.kv A)⌝ := by
   iintro #Hk #HA
   iunfold srvKVInvsU at Hk
   icases Hk with ⟨#Hk, -⟩

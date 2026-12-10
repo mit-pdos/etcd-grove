@@ -465,9 +465,11 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 `KVStoreApi.lean`'s raft witness `kvNx γr`, by `rfl` (`kvNx_off`), stated here below the
 model's other mode; the chain's `E.Nx` in the mode off (`srvKVInvsOff`' tie). Here, beside the model, since 2026-11-06
 (the tie needs it below `InvApplier`). Replaces mvcc's certificate `certOk`, which
-the KV certificate `kvCert` gave (`kvCert_certOk`). -/
+the KV certificate `kvCert` gave (`kvCert_certOk`). (#92 watchdist G1, 2026-12-10) With `kvNx`'s
+`NoDupKeysPerRev` clause. -/
 def kvNxOff (γ : ServerRaftNames) (γk : KVNames) (l : mvcc.Log) : IProp GF :=
-  iprop(∃ A : List EntryModel, srvRLogLb γ A ∗ ⌜kvModel γk A = l ∧ mvcc.LogPutsLe etcdKeyMax l⌝)
+  iprop(∃ A : List EntryModel, srvRLogLb γ A ∗ ⌜kvModel γk A = l ∧ mvcc.LogPutsLe etcdKeyMax l ∧
+    txn.NoDupKeysPerRev l⌝)
 
 instance kvNxOff_persistent (γ : ServerRaftNames) (γk : KVNames) (l : mvcc.Log) :
     Persistent (kvNxOff (GF := GF) γ γk l) := by

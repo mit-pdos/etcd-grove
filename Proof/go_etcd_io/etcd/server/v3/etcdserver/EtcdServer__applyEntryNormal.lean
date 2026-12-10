@@ -660,7 +660,8 @@ theorem winTgt_of_log (wn : Option lease.LWin) (rq : apply.IRRModel) (log Lt : m
 /-- `kvAppliedLOn`'s raft witness in the mode `on` (`kvNxOn`), the state kept. -/
 theorem kvAppliedLOn_nx (γ : ServerRaftNames) (γk : KVNames)
     (B : List EntryModel) (s : OnState)
-    (hk : mvcc.LogPutsLe etcdKeyMax (kvModel γk B)) :
+    (hk : mvcc.LogPutsLe etcdKeyMax (kvModel γk B) ∧
+      txn.NoDupKeysPerRev (kvModel γk B)) :
     kvAppliedLOn (GF := GF) γ γk B s ⊢ kvAppliedLOn γ γk B s ∗ kvNxOn γ γk s.2.1 := by
   iintro H
   iunfold kvAppliedLOn at H

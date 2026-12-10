@@ -184,7 +184,8 @@ theorem kv_log0_noLease (γ : ServerRaftNames) (γk : KVNames) :
 
 /-- The apply thread's KV ghost state gives its log's raft witness. -/
 theorem kvAppliedL_nx (γ : ServerRaftNames) (γk : KVNames) (B : List EntryModel) (l : mvcc.Log)
-    (hk : mvcc.LogPutsLe etcdKeyMax (kvModel γk B)) :
+    (hk : mvcc.LogPutsLe etcdKeyMax (kvModel γk B) ∧
+      txn.NoDupKeysPerRev (kvModel γk B)) :
     kvAppliedL (GF := GF) γ γk B l ⊢ kvNxOff γ γk l := by
   iintro H
   iunfold kvAppliedL at H
@@ -192,7 +193,7 @@ theorem kvAppliedL_nx (γ : ServerRaftNames) (γk : KVNames) (B : List EntryMode
   iunfold kvNxOff
   iexists B
   iframe HB
-  ipureintro; exact ⟨Hl.symm, Hl ▸ hk⟩
+  ipureintro; subst Hl; exact ⟨rfl, hk⟩
 
 /-- **The certificates `apply.Apply` asks of a plain entry's request** (`certPreV`): with `v3`,
 every outcome's log is the entry's model log (auth disabled), which is certified (strict M1: the
