@@ -67,11 +67,11 @@ structure MemberCl [GooseExts] where
 
 /-- `kvCongr` is transitive. -/
 theorem kvCongr_trans {a b c : KVNames} (h : kvCongr a b) (h' : kvCongr b c) : kvCongr a c := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, hw, h12, hd, hl, hr, hc⟩ := h
-  obtain ⟨g1, g2, g3, g4, g5, g6, g7, g8, g9, g10, gw, g12, gd, gl, gr, gc⟩ := h'
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, hw, h12, hd, hl, hr, hc, ht⟩ := h
+  obtain ⟨g1, g2, g3, g4, g5, g6, g7, g8, g9, g10, gw, g12, gd, gl, gr, gc, gt⟩ := h'
   exact ⟨h1.trans g1, h2.trans g2, h3.trans g3, h4.trans g4, h5.trans g5, h6.trans g6, h7.trans g7,
     h8.trans g8, h9.trans g9, h10.trans g10, hw.trans gw, h12.trans g12, hd.trans gd, hl.trans gl,
-    hr.trans gr, hc.trans gc⟩
+    hr.trans gr, hc.trans gc, ht.trans gt⟩
 
 /-- **Request names the cluster's KV names `γk` cover** (P3-2; B4 S8, 2026-12-04: with the prefixes' map): their KV
 names `kvCongr` to `γk` and their ids' prefixes' map `γk`'s (`memberRestart`'s writer, the keep slot's key

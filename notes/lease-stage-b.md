@@ -2262,3 +2262,43 @@ NOT done (S3b, R1's member side): the configuration's equality with `γk.lt.D`/`
 Build: full VM build green (`tmp/pg/s3a-b2.log`, 75695 jobs) with `lessor__Promote:887` a temporary, uncommitted `sorry`.
 Next: S3b (after the `mt` decision), then S4 (`leaseTimeInvK` in `kvInvOff`, allocated at the starts; R2's mirror in
 the lease-mode dist start), S5 (the pins at `NewLessor`; `Promote`'s `Wp` live-list, approved with a ledger entry).
+
+## pg2 (2026-12-10, promise ghost session 2, branch `lease-promise-ghost/2026-12-10`: S3b's plumbing, the parts independent of rulings (a) and (b))
+
+Done (ledger 2026-12-10 "pg2"; no statement text changes, plumbing a names field):
+- `kvCongr` gains a last conjunct `γk.lt = γk'.lt` (`kvCongr.symm`, `kvInv_congr`, `kvCongr_trans`, the two
+  `srvMemberBoot_allocK` tuples, `restartReqNames_restartNames`, `memberRestartFacts_alloc`'s destructuring). Its
+  meaning strengthens the preconditions of `Serve_dist.spec` and of the axioms `Serve_dist.wp_proof`/`Watch_dist.wp_proof`
+  (a stronger premise: weaker axioms); their texts are unchanged.
+- The cluster allocation takes `lt : LeaseTimeNames := {}` after `clk`, post `γk.lt = lt`, as `clk`:
+  `srvClusterBoot_allocGW`, `srvClusterBootOn_allocG` (appended to the pure list), `etcdstart.clusterAllocNC`,
+  `etcd_dist.clusterStartDCK` (a separate `⌜γk.lt = lt⌝` after `clk`'s). `clusterAllocN`, `clusterStartDC`,
+  `srvClusterBoot_allocG`/`_alloc` keep their statements (they drop the post, as they drop `clk`'s).
+
+NOT done: the boot forms' conjunct (the member's `ρ.rd.kv.lt`). A WIP patch of its first half (the definition and the
+destructuring sites) is kept outside the repository (the session's `tmp/pg/pg2-memberBoot-wip.patch`; reverted, not built). Design found:
+- **Form.** `memberBoot … (m) (lt : LeaseTimeNames := {})` with a last pure conjunct. The brief's `ρ.rd.kv.lt = lt` puts,
+  in every `Spec/` file that states `memberBoot` at its defaults (14 files: `newServer`, `StartServer`, `BuildServer`,
+  `StartMember`, cluster3, restartN, ...), "the member's lease-timing names are `0`", which S4 falsifies (it allocates
+  them). Proposal: `ρ.rd.kv.lt.D = lt.D ∧ ρ.rd.kv.lt.mt = lt.mt` (the constants only: what the configuration's tie
+  reads; the names' agreement between members is `kvCongr`'s). Needs the coordinator's OK (a deviation from the brief).
+- **Producers state it at the cluster's `γk.lt`** (no new hypothesis): `memberBoot_ofK` (`Alloc3.lean`) gets it from
+  `kvCongr ρ.rd.kv γk`, and `memberBoot_of`, `memberBoot_of_sliceK`, `memberBoot_of_slice`, `memberBoots_of`
+  (`AllocN.lean`) state `memberBoot … lm γk.lt`; a lemma `memberBoot_lt_congr` (`lt.D = lt'.D → lt.mt = lt'.mt →`
+  equal bundles) converts.
+- **The meeting points** (where a `γk.lt` bundle meets a default one, needing `γk.lt = {}` or its D/mt): `alloc3`
+  (`Alloc3.lean:316`, from `srvClusterBoot_alloc`'s post: add `lt` and `γk.lt = lt` to `srvClusterBoot_allocG`/`_alloc`,
+  callers `Alloc.lean:71`, `Alloc3.lean:316`), `alloc1` (`Alloc.lean:117`, from `srvMemberBoot_allocK`'s `kvCongr` and
+  the same post), `AllocN.lean:676` (call `clusterAllocNC … 0` instead of `clusterAllocN` to keep `γk.lt = lt`), the
+  dist starts at `c` (`StartOneSlice.lean:101`, `MainLogger.lean:187`, `putgetk/Member.lean:351`: `ClusterOk` gains
+  `c.γk.lt = lt`, proved from `clusterAllocNC`'s/`clusterStartDCK`'s post), and the crash forms at `C`
+  (`MemberBootHolds.lean:54`: `memberGen_boot.law` states `memberBoot … .none` at the default, so `memberClOk C` gains
+  `C.γk.lt = {}` or its D/mt, proved in `BootOnlyRobust.lean:408` and `NewServerFacade.lean:124`).
+- **Destructuring sites** of `memberBoot`'s pure list (in the WIP patch): `newServerMode.lean:64,194,332`,
+  `MainLogger.lean:274`, `MemberCrashBoot.lean:501`, `SlotRealize.lean:488`, `CompFirst.lean:603`,
+  `Restart.lean:128,138`; the re-packing sites (`cluster3`, `leaseN/Main`, `k8s/etcd3/StartLemmas`) take the list
+  whole. `memberBootOn` and `memberRestartBoot` are left alone (decide with the form).
+
+Build: full VM build green (75695 jobs; the session's `tmp/pg/pg2-b2.log`) with `lessor__Promote:887` a temporary,
+uncommitted `sorry`. `etc/tcb-report.py --check` not run (no local build). Next: the boot forms (after the
+coordinator's OK on the form), then S4.

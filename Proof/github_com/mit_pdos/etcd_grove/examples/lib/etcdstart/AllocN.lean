@@ -269,10 +269,12 @@ theorem clusterAllocNC (ids ps : List w64) (hperm : ps.Perm ids) (id0 : w64) (hi
     (Hrb : receiptBound GF ≤ 2 ^ 64 - 2) (Hrb2 : receiptBound GF + boot.length ≤ 2 ^ 61)
     (lm : lease.Mode) (hap : lm = .revocable → leaseIdsApart ids)
     (cret : Nat := 0) (on : Bool := false)
-    (Hon : on = true → cret = 0 := by exact fun h => nomatch h) (clk : GName := 0) :
+    (Hon : on = true → cret = 0 := by exact fun h => nomatch h) (clk : GName := 0)
+    -- (#90, the promise ghost's S3b) the KV names' lease timing names and constants (`KVNames.lt`), the caller's
+    (lt : LeaseTimeNames := {}) :
     ⊢ |={⊤}=> ∃ (γ : SrvRaft) (γk : KVNames) (issued cnt wn fs gen : GName)
         (idx : w64 → srvApi.KVSNames) (cok rev reg : w64 → GName),
-      ⌜γk.clk = clk⌝ ∗
+      ⌜γk.clk = clk⌝ ∗ ⌜γk.lt = lt⌝ ∗
       ⌜γ.vs = ps ∧ γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧
         γ.boot = LogEntry.toEntries boot 0 ∧
         γk.c0 = W64 0 ∧ γk.ch0 = apply.alarmChain true false false ∧ γk.log0 = [[], []] ∧
@@ -302,10 +304,10 @@ theorem clusterAllocNC (ids ps : List w64) (hperm : ps.Perm ids) (id0 : w64) (hi
     imod (newServerNames_allocL (GF := GF) ids Hidnd) with ⟨%idx, %cok, %rev, %reg, Hns⟩
     imod (srvClusterBoot_allocGW (GF := GF) ps ctxs boot (xsOf ids idx) (reg id0) Hrb Hrb2 Hbc Hpsnd
         Hpsne Hnz cret lm (idPfxOf (W16 (uint.Z id0))) (idPfxsOf ids)
-        (gpsOk_of_apart lm ids id0 hid0 hap) false none clk)
+        (gpsOk_of_apart lm ids id0 hid0 hap) false none clk lt)
       with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, #Hpin, %Hγ, %HnoSnap, #Hsrl, #Hkv, Hetcd, #Hcl, #H0, #Hpm,
         #Hrc, Hms, Hwns, Htoks⟩
-    obtain ⟨hvs, hrule, hboot, -, hc0, hch, hlog, hiss, -, hwn, hfs, hgen, hkr, hklg, hgp, hgps, hau, hclk⟩ := Hγ
+    obtain ⟨hvs, hrule, hboot, -, hc0, hch, hlog, hiss, -, hwn, hfs, hgen, hkr, hklg, hgp, hgps, hau, hclk, hlt⟩ := Hγ
     have HnoSnap : ¬ clusterNoSnap γ.cl := fun h => Bool.false_ne_true (HnoSnap.1 h)
     have hpo : kvPfxOk γk := kvPfxOk_of_apart γk ids id0 hid0 hgp hgps (fun h => hap (hklg ▸ h))
     ihave Hms := (BigSepL.bigSepL_perm hperm).1 $$ Hms
@@ -314,6 +316,7 @@ theorem clusterAllocNC (ids ps : List w64) (hperm : ps.Perm ids) (id0 : w64) (hi
     imodintro
     iexists γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg
     iframe %hclk
+    iframe %hlt
     isimp only [KVNames.lg, hklg, hboot] at Hetcd
     simp only [Bool.false_eq_true, ↓reduceIte]
     iframe Hetcd
@@ -342,10 +345,10 @@ theorem clusterAllocNC (ids ps : List w64) (hperm : ps.Perm ids) (id0 : w64) (hi
     imod (newServerNames_allocL (GF := GF) ids Hidnd) with ⟨%idx, %cok, %rev, %reg, Hns⟩
     imod (srvClusterBootOn_allocG (GF := GF) ps ctxs boot (xsOf ids idx) (reg id0) Hrb Hrb2 Hbc Hpsnd
         Hpsne Hnz lm (idPfxOf (W16 (uint.Z id0))) (idPfxsOf ids)
-        (gpsOk_of_apart lm ids id0 hid0 hap) (au := true) (hwlau := fun _ => rfl) (clk := clk))
+        (gpsOk_of_apart lm ids id0 hid0 hap) (au := true) (hwlau := fun _ => rfl) (clk := clk) (lt := lt))
       with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, %Hγ, %HnoSnap, #Hsrl, #Hkv, -, Hetcd, Hah, #Hcl, #H0, #Hpm,
         #Hrc, Hms, Hwns, Htoks⟩
-    obtain ⟨hvs, hrule, hboot, -, hc0, hch, hlog, hiss, -, hwn, hfs, hgen, hkr, hklg, hgp, hgps, hrl, hau, hclk⟩ := Hγ
+    obtain ⟨hvs, hrule, hboot, -, hc0, hch, hlog, hiss, -, hwn, hfs, hgen, hkr, hklg, hgp, hgps, hrl, hau, hclk, hlt⟩ := Hγ
     have HnoSnap : ¬ clusterNoSnap γ.cl := fun h => Bool.false_ne_true (HnoSnap.1 h)
     have hpo : kvPfxOk γk := kvPfxOk_of_apart γk ids id0 hid0 hgp hgps (fun h => hap (hklg ▸ h))
     ihave Hms := (BigSepL.bigSepL_perm hperm).1 $$ Hms
@@ -354,6 +357,7 @@ theorem clusterAllocNC (ids ps : List w64) (hperm : ps.Perm ids) (id0 : w64) (hi
     imodintro
     iexists γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg
     iframe %hclk
+    iframe %hlt
     isimp only [hboot, hau, Bool.true_eq_false, _root_.and_false, ↓reduceIte] at Hetcd
     rw [if_pos (rfl : true = true)]
     iframe Hetcd
@@ -408,7 +412,7 @@ theorem clusterAllocN (ids ps : List w64) (hperm : ps.Perm ids) (id0 : w64) (hid
       else etcdKV γk (kvModelSt γk (bootEntries (LogEntry.toEntries boot 0)))) := by
   istart
   imod (clusterAllocNC (GF := GF) ids ps hperm id0 hid0 ctxs boot Hbc Hrb Hrb2 lm hap cret on Hon 0)
-    with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, -, H⟩
+    with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, -, -, H⟩
   imodintro
   iexists γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg
   iexact H

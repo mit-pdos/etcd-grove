@@ -34593,3 +34593,22 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   through `KVNames`; every fingerprint that reaches `KVNames` moves (as r50's already do).
 - **Decision:** ruling R1. The member's side of R1 (the configuration's equality with `γk.lt.D`/`γk.lt.mt`) is a
   separate entry when it lands.
+
+## 2026-12-10 pg2 (S3b of the promise ghost, plumbing): `kvCongr` and the cluster allocation carry `KVNames.lt`
+
+- **Spec:** `kvCongr` (`Proof/.../etcdserver/InvRequest.lean`, a defs abbrev that `Serve_dist.spec`, `ServeK`,
+  `ServeDistR`/`ServeDistCanonical` and the axioms `Serve_dist.wp_proof`, `Watch_dist.wp_proof` read); the allocation
+  lemmas `srvClusterBoot_allocGW`, `srvClusterBootOn_allocG`, `etcdstart.clusterAllocNC`, `etcd_dist.clusterStartDCK`
+  (proofs, not specs). SpecPlan: no counterpart. Plumbing a names field only: no statement's text changes.
+- **Defect:** two KV names `kvCongr` to each other could differ in `lt` (pg1 added the field without `kvCongr`), so
+  S4's `kvInvOff` could not read `γk.lt` and stay `kvInv_congr`-invariant; and the allocation fixed `lt := {}`, with
+  no way for a start to pass the deployment's.
+- **Evidence:** `tmp/pghost-handoff.md` pg1 ("`kvCongr` NOT extended yet"); `tmp/s23-plan.md` §1 (S4 allocates
+  `leaseTimeInvK` where `kvInvOff` is).
+- **Change (before → after):** `kvCongr γk γk'` gains a last conjunct `γk.lt = γk'.lt` (its meaning strengthens: in
+  `Serve_dist.spec`'s and the two axioms' preconditions a stronger premise, so a weaker axiom). The four allocation
+  lemmas take `lt : LeaseTimeNames := {}` (after `clk`) and post `γk.lt = lt` (`clusterAllocNC`, `clusterStartDCK`: a
+  separate pure conjunct after `clk`'s; the two server lemmas: appended to the pure list), as `clk`; every caller
+  keeps the default. `clusterAllocN`, `clusterStartDC`, `srvClusterBoot_allocG`/`_alloc` unchanged.
+- **Decision:** the coordinator's S3b scope (independent of rulings (a), (b)). The member boot forms' conjunct is not
+  in this entry (not landed: pg2's handoff).

@@ -1659,13 +1659,15 @@ abbrev kvCongr (γk γk' : KVNames) : Prop :=
     γk.ids.issued = γk'.ids.issued ∧ γk.ids.wn = γk'.ids.wn ∧
     γk.rlog = γk'.rlog ∧ γk.cret = γk'.cret ∧ γk.lm = γk'.lm ∧ γk.gps = γk'.gps ∧ γk.wlg = γk'.wlg ∧
     (kvPfxOk γk ↔ kvPfxOk γk') ∧
-    γk.dep = γk'.dep ∧ γk.lp = γk'.lp ∧ γk.rt = γk'.rt ∧ γk.clk = γk'.clk
+    γk.dep = γk'.dep ∧ γk.lp = γk'.lp ∧ γk.rt = γk'.rt ∧ γk.clk = γk'.clk ∧
+    -- (#90, the promise ghost's S3b) the lease timing's names and constants (`KVNames.lt`), the cluster's
+    γk.lt = γk'.lt
 
 /-- `kvCongr` is symmetric. -/
 theorem kvCongr.symm {γk γk' : KVNames} (h : kvCongr γk γk') : kvCongr γk' γk := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, h8, h9, h10, h11, hw, h12, hd, hl, hr, hc⟩ := h
+  obtain ⟨h1, h2, h3, h4, h5, h6, h8, h9, h10, h11, hw, h12, hd, hl, hr, hc, ht⟩ := h
   exact ⟨h1.symm, h2.symm, h3.symm, h4.symm, h5.symm, h6.symm, h8.symm, h9.symm,
-    h10.symm, h11.symm, hw.symm, h12.symm, hd.symm, hl.symm, hr.symm, hc.symm⟩
+    h10.symm, h11.symm, hw.symm, h12.symm, hd.symm, hl.symm, hr.symm, hc.symm, ht.symm⟩
 
 /-- `kvCongr` keeps the workload pin's name (so the pin, `kvWlIs_congr`). -/
 theorem kvCongr.wlg {γk γk' : KVNames} (h : kvCongr γk γk') : γk.wlg = γk'.wlg :=
@@ -1677,7 +1679,7 @@ height or its slots and prefix. -/
 theorem kvInv_congr (γs : ServerRaftNames) (γk γk' : KVNames)
     (h : kvCongr γk γk') :
     kvInvOff (GF := GF) γs γk = kvInvOff γs γk' := by
-  obtain ⟨h1, h2, h3, h4, h6, h7, h9, h10, h11, h12, hw, h13, hd, hl, hr, hc⟩ := h
+  obtain ⟨h1, h2, h3, h4, h6, h7, h9, h10, h11, h12, hw, h13, hd, hl, hr, hc, -⟩ := h
   unfold kvInvOff kvDepInv kvGrantDep kvDepHalf depIds depositAU kvAu1G etcdKV expiryEvK validUntilK realTimeLbK
     kvWorkOff kvGrantIds idUnclaimed entryClaim kvModelSt kvLeases kvModel kvFold idRegdAt idWaitIs cmpLogOk
     cmpEntryOk kvModel kvFold kvLogSmall kvWlIs
