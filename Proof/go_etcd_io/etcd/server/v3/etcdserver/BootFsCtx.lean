@@ -17,6 +17,8 @@ noncomputable section
 namespace Perennial
 namespace EtcdGrove
 
+open Iris
+
 section law
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
