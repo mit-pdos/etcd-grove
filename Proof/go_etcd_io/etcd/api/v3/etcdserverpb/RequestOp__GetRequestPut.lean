@@ -29,27 +29,28 @@ theorem RequestOp.GetRequestPut.wp_proof : RequestOp.GetRequestPut.spec (GF := G
   wp_start as #Hp
   cases op
   case txn cs ts es =>
-    iunfold txn.requestOpIs0 at Hp
+    iunfold txn.requestOpIsW at Hp
     icases Hp with ⟨%Hnn, %w, %r, #Hreq, -⟩
     wp_auto
     wp_if_destruct
     · exact absurd rfl Hnn
-    · iapply HΦ; iright; ipureintro
-      refine ⟨rfl, fun o h => ?_⟩
-      revert h; unfold txn.putTxnOp; (repeat' split) <;> simp
+    · iapply HΦ; ipureintro; rfl
+  case put o =>
+    iunfold txn.requestOpIsW at Hp
+    icases Hp with ⟨%Hnn, %w, %r, #Hreq, #Hw, #Hr⟩
+    wp_auto
+    wp_if_destruct
+    · exact absurd rfl Hnn
+    · try wp_auto
+      iapply HΦ; iexact Hr
   all_goals
-    iunfold txn.requestOpIs0 at Hp
-    icases Hp with ⟨%Hnn, %u, %w, %r, %o', #Hreq, Hc⟩
-    icases Hc with (⟨%Hu, #Hw, #Hr⟩ | ⟨%Hu, #Hw, #Hr⟩ | ⟨%Hu, #Hw, #Hr⟩) <;>
-      (obtain ⟨Hu, Hop⟩ := Hu; subst Hu) <;>
-      (wp_auto; wp_if_destruct; (try exact absurd rfl Hnn)) <;>
-      (try wp_auto) <;>
-      first
-      | (exfalso; revert Hop; unfold txn.putTxnOp; (repeat' split) <;> simp; done)
-      | (iapply HΦ; ileft; iexists o'; iframe Hr; ipureintro; exact Hop)
-      | (iapply HΦ; iright; ipureintro
-         refine ⟨rfl, fun o h => ?_⟩
-         revert Hop h; unfold txn.putTxnOp; (repeat' split) <;> simp)
+    iunfold txn.requestOpIsW at Hp
+    icases Hp with ⟨%Hnn, %w, %r, #Hreq, -⟩
+    wp_auto
+    wp_if_destruct
+    · exact absurd rfl Hnn
+    · try wp_auto
+      iapply HΦ; ipureintro; rfl
 
 end proof
 

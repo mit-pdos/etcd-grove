@@ -26,6 +26,7 @@ in place of the binders `KeepB`/`KeepBc` (theorem A, `EtcdBootCOff.lean`, since 
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.BackendImage
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.Abs
 
 @[expose] public section
 
@@ -187,44 +188,89 @@ theorem bkPreImage_metaIdxOf {D : Data} (h : bkPreImage D) : metaIdxOf D = W64 0
 /-- (hF0e, #84 7467838421 T1) **A first start's data from `wal.Create` to the first image**: consistent index 0. -/
 def bkBootData (D : Data) : Prop := metaIdxOf D = W64 0
 
+/-- (M5kb, 2026-12-10; `DataCl.KBord`, SCAFFOLD "D10") **The payload's pair is ordered**: the committed data's stored
+index is at least the fallback's, and a live fallback (`meta` present, `Robust.dbLive`) has a live commit. A pair of the
+payload belongs to one open of one file, the fallback an earlier commit of it (`kbStepI`: `(Dl, Dn) ↦ (Dn or Dl, S)`,
+`kbSyncI`: `(Dn, Dn)`, an open: `(D0, D0)`). -/
+def kbOrd (Dl Dn : Data) : Prop :=
+  uint.nat (metaIdxOf Dl) ≤ uint.nat (metaIdxOf Dn) ∧ (Robust.dbLive Dl → Robust.dbLive Dn)
+
+theorem kbOrd_refl (D : Data) : kbOrd D D := ⟨Nat.le_refl _, id⟩
+
+/-- (M5kb) **Data with a non-zero stored index is live**: its consistent-index key is under `meta`. -/
+theorem dbLive_of_metaIdxOf {D : Data} (h : metaIdxOf D ≠ W64 0) : Robust.dbLive D := by
+  unfold metaIdxOf at h
+  unfold Robust.dbLive
+  unfold dget at h
+  rcases hD : D.lookup go_etcd_io.etcd.server.v3.storage.schema.metaName with _ | m
+  · rw [hD] at h; simp at h
+  · have : (D !! go!"meta") = some m := hD
+    rw [this]; rfl
+
 /-- (hF0e, #84 7467838421 T1) **The server's payload, a first start's boot window included**: an image after
 `wal.Create` (`srvKB`, with `γc` shot), or, before the first image (`γi` pending, half here), a pre-image
 (`bkPreImage`) or boot data after `wal.Create` (`bkBootData`, `γc` shot). `srvKB`'s floor and `νk.sd` tie are in the
-image branch only. -/
+image branch only. (M5kb, 2026-12-10, `DataCl.KBord`'s obligations at the member, arm by arm) Each arm orders its pair
+(`kbOrd`; `srvKBF_KBord`): (a) the image arm by `kbOrd` (Go: the stored index is written only by `ci.UnsafeSave`,
+`cindex.go:120`, through `schema.UnsafeUpdateConsistentIndex`, whose spec's premise `index ≠ 0 → m.1 ≤ index` its
+callers discharge, `commit_save_auR`; no commit deletes `meta`: `CreateMetaBucket` is `CreateBucketIfNotExists`,
+`schema/cindex.go:30-34`, `defragdb` copies every bucket, `backend.go:830-836`, the only `UnsafeDeleteBucket` in
+`server/` is `membership.go:70`'s `Cluster`); (b) the boot-data and (c) pre-image arms by liveness alone (both indices
+are 0: `bkBootData`, `bkPreImage_metaIdxOf`); (c) excludes `(meta, ∅)`: the only step from a live pre-image is a defrag
+of it (`bootstrap.go:321`), a fallback to an empty file is a new open. -/
 def srvKBF [HeapGS HasLC.hasLC GF] (k : SrvKN GF) (Dl Dn : Data) : IProp GF :=
-  iprop(((∃ key : SrvOpenKeyT, dghostVar k.γc DFrac.discard (some key)) ∗ srvKB k Dl Dn) ∨
+  iprop(((∃ key : SrvOpenKeyT, dghostVar k.γc DFrac.discard (some key)) ∗ srvKB k Dl Dn ∗ ⌜kbOrd Dl Dn⌝) ∨
     (dghostVar k.γi (DFrac.own (1 : Qp).half) false ∗
-      (⌜bkPreImage Dl ∧ bkPreImage Dn⌝ ∨ (∃ key : SrvOpenKeyT, dghostVar k.γc DFrac.discard (some key)) ∗ ⌜bkBootData Dl ∧ bkBootData Dn⌝)))
+      (⌜bkPreImage Dl ∧ bkPreImage Dn ∧ (Robust.dbLive Dl → Robust.dbLive Dn)⌝ ∨
+        (∃ key : SrvOpenKeyT, dghostVar k.γc DFrac.discard (some key)) ∗
+          ⌜bkBootData Dl ∧ bkBootData Dn ∧ (Robust.dbLive Dl → Robust.dbLive Dn)⌝)))
+
+/-- (M5kb, 2026-12-10) **`DataCl.KBord` at the member's payload**: every arm of `srvKBF` orders its pair. -/
+theorem srvKBF_KBord [HeapGS HasLC.hasLC GF] (k : SrvKN GF) (Dl Dn : Data) :
+    srvKBF k Dl Dn ⊢ ⌜kbOrd Dl Dn⌝ := by
+  unfold srvKBF
+  iintro (⟨-, -, %h⟩ | ⟨-, (%hp | ⟨-, %hb⟩)⟩)
+  · ipureintro; exact h
+  · ipureintro
+    have h1 := bkPreImage_metaIdxOf hp.1
+    have h2 := bkPreImage_metaIdxOf hp.2.1
+    exact ⟨Nat.le_of_eq (by rw [h1, h2]), hp.2.2⟩
+  · ipureintro
+    have h1 : metaIdxOf Dl = W64 0 := hb.1
+    have h2 : metaIdxOf Dn = W64 0 := hb.2.1
+    exact ⟨Nat.le_of_eq (by rw [h1, h2]), hb.2.2⟩
 
 /-- (hF0e) **`srvKBF` at one of its two data** (`srvKB_at`'s analogue): each branch is per data. -/
 theorem srvKBF_at [HeapGS HasLC.hasLC GF] (k : SrvKN GF) (Dl Dn D : Data) (hD : D = Dl ∨ D = Dn) :
     srvKBF k Dl Dn ⊢ srvKBF k D D := by
   unfold srvKBF
-  iintro (⟨#Hc, HK⟩ | ⟨Hi, (%hp | ⟨#Hc, %hb⟩)⟩)
+  iintro (⟨#Hc, HK, -⟩ | ⟨Hi, (%hp | ⟨#Hc, %hb⟩)⟩)
   · ileft
     iframe Hc
-    iapply srvKB_at k Dl Dn D hD $$ HK
+    isplitl [HK]
+    · iapply srvKB_at k Dl Dn D hD $$ HK
+    · ipureintro; exact kbOrd_refl D
   · iright
     iframe Hi
     ileft; ipureintro
     rcases hD with rfl | rfl
-    · exact ⟨hp.1, hp.1⟩
-    · exact ⟨hp.2, hp.2⟩
+    · exact ⟨hp.1, hp.1, id⟩
+    · exact ⟨hp.2.1, hp.2.1, id⟩
   · iright
     iframe Hi
     iright
     iframe Hc
     ipureintro
     rcases hD with rfl | rfl
-    · exact ⟨hb.1, hb.1⟩
-    · exact ⟨hb.2, hb.2⟩
+    · exact ⟨hb.1, hb.1, id⟩
+    · exact ⟨hb.2.1, hb.2.1, id⟩
 
 /-- (hF0e D1) **`srvKBF` once the first image is committed is `srvKB`**: `γi` shot (`discard`, `true`) refutes the
 boot window's branches (their half of `γi` is `false`). -/
 theorem srvKBF_shot [HeapGS HasLC.hasLC GF] (k : SrvKN GF) (Dl Dn : Data) :
     ⊢ dghostVar k.γi DFrac.discard true -∗ srvKBF k Dl Dn -∗ srvKB k Dl Dn := by
   unfold srvKBF
-  iintro #Hs (⟨-, HK⟩ | ⟨Hi, -⟩)
+  iintro #Hs (⟨-, HK, -⟩ | ⟨Hi, -⟩)
   · iexact HK
   · ihave %h := dghostVar_agree k.γi _ _ _ _ $$ Hs Hi
     cases h
@@ -238,15 +284,17 @@ theorem srvKBF_sync [HeapGS HasLC.hasLC GF] (k : SrvKN GF) : ⊢ kbSyncI (srvKBF
   iintro %Dl %Dn HK
   ihave HK := srvKBF_at k Dl Dn Dn (Or.inr rfl) $$ HK
   unfold srvKBF
-  icases HK with (⟨#Hc, HK⟩ | ⟨Hi, Hb⟩)
+  icases HK with (⟨#Hc, HK, %ho⟩ | ⟨Hi, Hb⟩)
   · ihave #Hs := srvKB_sync k
     iunfold kbSyncI at Hs
     imod Hs $$ %Dn %Dn HK with ⟨HK, #Ho⟩
     imodintro
     iframe Ho
     ileft; iframe Hc HK
-  · have h0 : ⊢ (⌜bkPreImage Dn ∧ bkPreImage Dn⌝ ∨
-        (∃ key : SrvOpenKeyT, dghostVar k.γc DFrac.discard (some key)) ∗ ⌜bkBootData Dn ∧ bkBootData Dn⌝) -∗
+    ipureintro; exact ho
+  · have h0 : ⊢ (⌜bkPreImage Dn ∧ bkPreImage Dn ∧ (Robust.dbLive Dn → Robust.dbLive Dn)⌝ ∨
+        (∃ key : SrvOpenKeyT, dghostVar k.γc DFrac.discard (some key)) ∗
+          ⌜bkBootData Dn ∧ bkBootData Dn ∧ (Robust.dbLive Dn → Robust.dbLive Dn)⌝) -∗
         ⌜metaIdxOf Dn = W64 0⌝ := by
       iintro (%hp | ⟨-, %hb⟩)
       · ipureintro; exact bkPreImage_metaIdxOf hp.1
@@ -260,6 +308,52 @@ theorem srvKBF_sync [HeapGS HasLC.hasLC GF] (k : SrvKN GF) : ⊢ kbSyncI (srvKBF
       unfold srvOutK
       rw [h0, show uint.nat (W64 0) = 0 by simp]
       iexact Hlb
+
+/-- (M5kb, 2026-12-10) **The image arm's commit certificate**: `srvICK` (the new committed data an image, its index at
+least the old committed data's) and liveness carried to it (Go: no commit deletes `meta`, see `srvKBF`). The liveness
+half is free once the new data's stored index is not 0 (`srvICKF_of_ne0`). -/
+def srvICKF [HeapGS HasLC.hasLC GF] (k : SrvKN GF) (Dn S : Data) : IProp GF :=
+  iprop(srvICK k Dn S ∗ ⌜Robust.dbLive Dn → Robust.dbLive S⌝)
+
+/-- (M5kb) **The certificate's liveness half at a non-zero stored index** (`dbLive_of_metaIdxOf`). -/
+theorem srvICKF_of_ne0 [HeapGS HasLC.hasLC GF] (k : SrvKN GF) (Dn S : Data) (hS : metaIdxOf S ≠ W64 0) :
+    srvICK k Dn S ⊢ srvICKF k Dn S := by
+  unfold srvICKF
+  iintro H
+  iframe H
+  ipureintro; exact fun _ => dbLive_of_metaIdxOf hS
+
+open Classical in
+/-- (M5kb, 2026-12-10) **The payload's step law after the first image** (`kbStepI (srvKBF k) (srvICKF k)`, with `γi`
+shot, `srvKBF_shot`'s premise): the image arm moves by `srvKB_step`, its order (`kbOrd`) carried by the certificate's
+index bound and liveness (the new pair is `(Dl, Dn)` when `S = Dn`, else `(Dn, S)`). -/
+theorem srvKBF_step_img [HeapGS HasLC.hasLC GF] (k : SrvKN GF) :
+    ⊢ dghostVar k.γi DFrac.discard true -∗ kbStepI (srvKBF k) (srvICKF k) := by
+  iintro #Hs
+  unfold kbStepI
+  imodintro
+  iintro %Dl %Dn %S HK #HI
+  unfold srvKBF
+  icases HK with (⟨#Hc, HK, %ho⟩ | ⟨Hi, -⟩)
+  rotate_left
+  · ihave %h := dghostVar_agree k.γi _ _ _ _ $$ Hs Hi
+    cases h
+  unfold srvICKF
+  icases HI with ⟨#HI, %hl⟩
+  ihave %hidx : iprop(⌜uint.nat (metaIdxOf Dn) ≤ uint.nat (metaIdxOf S)⌝) $$ []
+  · iunfold srvICK at HI
+    icases HI with ⟨-, %h, -⟩
+    ipureintro; exact h
+  ihave #Hst := srvKB_step k
+  iunfold kbStepI at Hst
+  imod Hst $$ %Dl %Dn %S HK HI with HK
+  imodintro
+  ileft
+  iframe Hc HK
+  ipureintro
+  by_cases hSn : S = Dn
+  · subst hSn; simp only [↓reduceIte]; exact ho
+  · simp only [hSn, ↓reduceIte]; exact ⟨hidx, hl⟩
 
 -- (hNS H3, 2026-12-07) `srvDbName` moved down to etcdserver's `SrvKeep.lean` (the first-start contract's law (O1)
 -- names it), name and body unchanged.

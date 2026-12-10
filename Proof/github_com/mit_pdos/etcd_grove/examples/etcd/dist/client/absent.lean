@@ -58,7 +58,7 @@ theorem absent.wp_proof
   · iframe #
   ihave #Hu' := Hu
   iunfold userCli at Hu'
-  icases Hu' with ⟨-, -, -, %Htok⟩
+  icases Hu' with ⟨-, -, -, %Htok, -⟩
   ihave #Huc' := Huc
   iunfold userClientAt at Huc'
   icases Huc' with ⟨#Hkc, -⟩
@@ -75,7 +75,7 @@ theorem absent.wp_proof
   wp_auto
   ihave #Hnil := optsAt_nil (GF := GF)
   ihave Hres := optsAt_res slice.nil [] iprop(True) $$ Hnil
-  wp_apply (wp_Get root api [addr] V Γ cfg γR L₀ ectx ecd none k slice.nil [] iprop(True) Q Hau Hauth HγR
+  wp_apply (wp_Get root api [addr] V Γ cfg γR L₀ ectx ecd none k slice.nil [] iprop(True) Q Hauth HγR
       (outTokOk_none _)) $$ [$Hlt $Hres] as %resp %err ⟨Hlt, -, Hout⟩
   · iframe #
     isplitl []

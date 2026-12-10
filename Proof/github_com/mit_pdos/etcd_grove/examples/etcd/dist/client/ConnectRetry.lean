@@ -45,7 +45,7 @@ theorem ConnectRetry.wp_proof
   wp_for HI
   wp_apply (wp_newClient eps addrs V Htb Hpe) $$ [$Hlt] as %cl %cerr ⟨Hlt, Hc⟩
   · iframe #
-  icases Hc with (⟨%Hcerr, #Hnc, #Hnp, #Hcfg⟩ | %Hcfail)
+  icases Hc with (⟨%Hcerr, #Hnc, -, #Hnp, #Hcfg⟩ | %Hcfail)
   · subst Hcerr
     (try wp_auto)
     wp_for_post

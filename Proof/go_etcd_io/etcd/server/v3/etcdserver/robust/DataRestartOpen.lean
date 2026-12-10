@@ -1233,13 +1233,14 @@ at the pair and `γdt` whole, the abstract state to the rename in flight from th
 code gets `dataQrJ` (the client's view at `(.ren j, J, is)`). (T+B1, H7-D10e 2026-12-09) `idx Dn' ≤ idx Ds`, the
 current data's tie to the image (`hTie`): `Close` recorded the data `D0` (`recClosedAt`, agreeing with the take's
 `Dn'`), whose stored index is below `j` (`hD0`, `RecoverSnapshotBackend`'s comparison at `backend.go:111`), and the
-image's index is `j` (`hidx`); `cl.idxMeta` reads the index. -/
+image's index is `j` (`hidx`); the premise `hIM` (the client's index reader is the meta bucket's `consistent_index`; at the member `dataClAt` with `metaIdxOf_encMeta`) reads the index. -/
 theorem dataRen_step (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataN) (cl : DataCl GF) (g : DataG)
     (γt : GName) (d : DataAbs) (J i0 : Fs.Ino) (D : backend.Data) (γo : GName) (γB : BNames) (P0 : BParams)
     (W0 Pk0 : IProp GF) (IC0 : backend.Data → backend.Data → IProp GF) (Out0 : backend.Data → IProp GF)
     (gic0 gout0 : GName) (j : w64) (Ds : backend.Data) (dsn src : GoString)
     (hdst : dataBkPath cfg = child dsn go!"db") (hdb : d.db = some D)
-    (hDs : dbLive Ds) (hidx : cl.idx Ds = uint.nat j) (D0 : backend.Data)
+    (hDs : dbLive Ds) (hidx : cl.idx Ds = uint.nat j)
+    (hIM : ∀ (D' : backend.Data) (m : MetaCI), metaIs D' m → cl.idx D' = uint.nat m.1) (D0 : backend.Data)
     (hD0 : ∃ m : MetaCI, metaIs D0 m ∧ uint.Z m.1 < uint.Z j) :
     dataROpenW c cl g γt d J i0 D γo g.o ∗ cmtInvKc γB P0 W0 Pk0 i0 (dataKB g.o cl) (dataICw g.o IC0) (dataOutw g.o Out0) gic0 gout0 γo ∗
       recClosedAt γB D0 ∗ dataKBRen cl Ds ∗ dataRegAt c j Ds ⊢
@@ -1415,7 +1416,7 @@ theorem dataRen_step (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : 
       ihave %hD0n := recClosedAt_agree γB D0 Dn' $$ [$HrcA $Hra]
       have hTie : cl.idx Dn' ≤ cl.idx Ds := by
         obtain ⟨m, hm, hlt⟩ := hD0
-        rw [← hD0n, cl.idxMeta D0 m hm, hidx]
+        rw [← hD0n, hIM D0 m hm, hidx]
         word
       ihave Hdt := (ghostVar_split_half g.γdt (1 : Qp) (x, Dc)).2 $$ [Hγ Hdt]
       · iframe Hγ Hdt
@@ -1480,7 +1481,8 @@ theorem dataRen_stepL (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
     (W0 Pk0 : IProp GF) (IC0 : backend.Data → backend.Data → IProp GF) (Out0 : backend.Data → IProp GF)
     (gic0 gout0 : GName) (j : w64) (Ds : backend.Data) (dsn : GoString) (F : Fs.Ino → IProp GF)
     (hdst : dataBkPath cfg = child dsn go!"db") (hdb : d.db = some D)
-    (hDs : dbLive Ds) (hjD : uint.nat j ≤ cl.idx Ds) (hDj : cl.idx D < uint.nat j) (D0 : backend.Data)
+    (hDs : dbLive Ds) (hjD : uint.nat j ≤ cl.idx Ds) (hDj : cl.idx D < uint.nat j)
+    (hIM : ∀ (D' : backend.Data) (m : MetaCI), metaIs D' m → cl.idx D' = uint.nat m.1) (D0 : backend.Data)
     (hD0 : ∃ m : MetaCI, metaIs D0 m ∧ uint.Z m.1 < uint.Z j) :
     dataROpenW c cl g γt d J i0 D γo g.o ∗ cmtInvKc γB P0 W0 Pk0 i0 (dataKB g.o cl) (dataICw g.o IC0) (dataOutw g.o Out0) gic0 gout0 γo ∗
       recClosedAt γB D0 ∗ dataKBRen cl Ds ∗ dataRegAt c j Ds ∗ dataTakeMark g j J ⊢
@@ -1700,7 +1702,7 @@ theorem dataRen_stepL (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
       ihave %hD0n := recClosedAt_agree γB D0 Dn' $$ [$HrcA $Hra]
       have hTie : cl.idx Dn' ≤ cl.idx Ds := by
         obtain ⟨m, hm, hlt⟩ := hD0
-        rw [← hD0n, cl.idxMeta D0 m hm]
+        rw [← hD0n, hIM D0 m hm]
         have hmj : uint.nat m.1 < uint.nat j := by word
         omega
       ihave Hdt := (ghostVar_split_half g.γdt (1 : Qp) (x, Dc)).2 $$ [Hγ Hdt]
@@ -1858,7 +1860,8 @@ theorem dataRecLaw (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : Da
     (γt : GName) (d : DataAbs) (J i0 : Fs.Ino) (D : backend.Data) (IC0 IC1 : backend.Data → backend.Data → IProp GF)
     (Out0 Out1 : backend.Data → IProp GF) (gic0 gout0 γo gic1 gout1 γo1 : GName) (j : w64) (Ds : backend.Data)
     (dsn : GoString) (hnf : cfg.UnsafeNoFsync' = false) (hdst : dataBkPath cfg = child dsn go!"db")
-    (hdb : d.db = some D) (hDs : dbLive Ds) (hidx : cl.idx Ds = uint.nat j) :
+    (hdb : d.db = some D) (hDs : dbLive Ds) (hidx : cl.idx Ds = uint.nat j)
+    (hIM : ∀ (D' : backend.Data) (m : MetaCI), metaIs D' m → cl.idx D' = uint.nat m.1) :
     dataKBRen cl Ds ∗ dataRegAt c j Ds ⊢ □ (∀ (γB : BNames) (P0 : BParams) (W0 Pk0 : BNames → IProp GF) (P : BParams) (W Pk : BNames → IProp GF),
         dataKp g cl IC1 Out1 gic1 gout1 γo1 -∗
         tagIno γB.db ((dataMd g cl IC0 Out0 gic0 gout0 γo).at i0).tagOf -∗
@@ -1880,7 +1883,7 @@ theorem dataRecLaw (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : Da
   isplitl [HW]
   · iintro %D0 #Hrc %hD0 %_
     iapply dataRen_step cfg c cl g γt d J i0 D γo γB P0 (W0 γB) (Pk0 γB) IC0 Out0 gic0 gout0 j Ds dsn _ hdst hdb
-      hDs hidx D0 hD0
+      hDs hidx hIM D0 hD0
     iframe HW Hci Hrc Hmv Hreg
   iintro %is Hf -
   have hR := dataRecOpen cfg c cl g γt d J IC1 Out1 gic1 gout1 γo1 j Ds dsn hnf hdst is
@@ -1900,7 +1903,8 @@ theorem dataRecLawL (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : D
     (Out0 Out1 : backend.Data → IProp GF) (gic0 gout0 γo gic1 gout1 γo1 : GName) (j : w64) (Ds : backend.Data)
     (dsn : GoString) (js : Fs.Ino) (F : Fs.Ino → IProp GF) (hnf : cfg.UnsafeNoFsync' = false)
     (hdst : dataBkPath cfg = child dsn go!"db") (hdd : cfg.DataDir' = c.dd)
-    (hdb : d.db = some D) (hDs : dbLive Ds) (hjD : uint.nat j ≤ cl.idx Ds) (hDj : cl.idx D < uint.nat j) :
+    (hdb : d.db = some D) (hDs : dbLive Ds) (hjD : uint.nat j ≤ cl.idx Ds) (hDj : cl.idx D < uint.nat j)
+    (hIM : ∀ (D' : backend.Data) (m : MetaCI), metaIs D' m → cl.idx D' = uint.nat m.1) :
     dataKBRen cl Ds ∗ dataRegAt c j Ds ∗ dataTakeMark g j js ⊢ □ (∀ (γB : BNames) (P0 : BParams)
         (W0 Pk0 : BNames → IProp GF) (P : BParams) (W Pk : BNames → IProp GF),
         dataKp g cl IC1 Out1 gic1 gout1 γo1 -∗
@@ -1925,7 +1929,7 @@ theorem dataRecLawL (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : D
     have hsd : config.snapDirOf cfg.DataDir' = config.snapDirOf c.dd := by rw [hdd]
     rw [hsd]
     iapply dataRen_stepL cfg c cl g γt d js i0 D γo γB P0 (W0 γB) (Pk0 γB) IC0 Out0 gic0 gout0 j Ds dsn F hdst hdb
-      hDs hjD hDj D0 hD0
+      hDs hjD hDj hIM D0 hD0
     iframe HW Hci Hrc Hmv Hreg Hmk
   iintro %is Hf -
   have hR := dataRecOpen cfg c cl g γt d J IC1 Out1 gic1 gout1 γo1 j Ds dsn hnf hdst is
@@ -2081,7 +2085,8 @@ theorem dataRestartModes_of (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
     (IC0 IC1 : backend.Data → backend.Data → IProp GF) (Out0 Out1 : backend.Data → IProp GF)
     (gic0 gout0 γo gic1 gout1 γo1 : GName) (j : w64) (Ds : backend.Data)
     (dsn : GoString) (hnf : cfg.UnsafeNoFsync' = false) (hdst : dataBkPath cfg = child dsn go!"db")
-    (hdb : d.db = some D) (hDs : dbLive Ds) (hidx : cl.idx Ds = uint.nat j) :
+    (hdb : d.db = some D) (hDs : dbLive Ds) (hidx : cl.idx Ds = uint.nat j)
+    (hIM : ∀ (D' : backend.Data) (m : MetaCI), metaIs D' m → cl.idx D' = uint.nat m.1) :
     dataClientR cfg c cl g γt d J i0 ∗ dataOpenIn g cl IC0 Out0 gic0 gout0 γo ∗
       dataKp g cl IC1 Out1 gic1 gout1 γo1 ∗ dataKBRen cl Ds ∗ dataRegAt c j Ds ∗
       (□ ∀ i : Fs.Ino, bootIcLaw clr (bootP (storage.openLimit cfg)) (.crash i cl.KBc IC0 Out0 gic0 gout0 γo rfl cl.hKBt)) ∗
@@ -2093,7 +2098,7 @@ theorem dataRestartModes_of (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
   ihave #HI1 := dataIcLaw clr (bootP (storage.openLimit cfg)) g cl IC1 Out1 gic1 gout1 γo1 $$ Hl1
   ihave #Hst := dataStop cfg c cl g γt d J i0 D γo
   ihave #Hrec := dataRecLaw cfg c cl g γt d J i0 D IC0 IC1 Out0 Out1 gic0 gout0 γo gic1 gout1 γo1 j Ds dsn hnf hdst
-    hdb hDs hidx $$ [$Hmv $Hreg]
+    hdb hDs hidx hIM $$ [$Hmv $Hreg]
   iframe Hkp Hst Hrec HI0
   isplitl [Hc Hin]
   · iunfold dataFx; iframe Hc Hin

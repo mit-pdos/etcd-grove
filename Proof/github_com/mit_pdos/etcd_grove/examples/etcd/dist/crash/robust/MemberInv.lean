@@ -43,6 +43,15 @@ structure CompExports (GF : BundledGFunctors) where
   bornCerts : GName → GName → IProp GF
   /-- The protocol state of a member not born (raft's initial durable state, its crash token). -/
   unborn : IProp GF
+  /-- (F12 T6, F2; #84 7579284874) **The WAL store's named mark minted at this generation's boot** (persistent;
+  `walBootF` mints it on a durably named blank WAL), at the store's mark name. -/
+  walBootNamed : GName → IProp GF
+  /-- (F12 T6, F2) **This generation's `wal.Create` ended** (persistent; the handle's one-shot shot at `Create`'s end,
+  after its parent fsync, wal.go:269), at the store's handle name. -/
+  walCreated : GName → IProp GF
+  /-- (F12 T6, F2) **The generation's backend-removed flag at `s`** (whole at `false`; persistent at `true`, shot at
+  `removeBackendDurably`'s commit, bootstrap.go:93). -/
+  walRmSt : GName → Bool → IProp GF
 
 /-- The member invariant's namespace. -/
 abbrev memberN : Namespace := nroot .@ "etcdMemberPhase"
@@ -52,13 +61,27 @@ def pendingCerts (X : CompExports GF) (γw γd : GName) : WalFresh → IProp GF
   | .pending _ => X.bornCerts γw γd
   | _ => iprop(emp)
 
+/-- (F12 T6, F2; #84 7579251487, approved 7579284874) **The unnamed window of an unsaved WAL, tied to the backend**: at
+`k = .unsaved`, the boot's durably named WAL not yet removed (the store's mark with the backend-removed flag `s`
+unshot: from the removal on, `Discard` and the new `Create` follow, bootstrap.go:93-96), or this generation's `Create`
+ended (its parent fsync done, wal.go:269), or the backend at a phase `.none` admits (`Create`'s rename done, its
+parent fsync not; `NewServer` commits the backend only after `Create` returns, bootstrap.go). Its use:
+`compCrash_unbornF`'s `.none` outcome at an unsaved WAL. -/
+def phaseTie (X : CompExports GF) (C : CoupleCtx) (KBn KBs : IProp GF) (γnm γhw : GName) (s : Bool) :
+    WalFresh → DbFresh → IProp GF
+  | .none, _ => KBn
+  | .unsaved _, b => iprop((X.walBootNamed γnm ∗ ⌜s = false⌝ ∗ KBs) ∨ (X.walCreated γhw ∗ KBs) ∨
+      (⌜phaseOk C .none b⌝ ∗ KBn))
+  | .pending _, _ => iprop(emp)
+
 /-- **The member invariant** (§4.1, with the pending birth): not born (the two lifecycle halves at a `phaseOk`
-phase, the pending birth's certificates, the protocol state of a fresh member), or born (persistent facts only:
-nothing opens the invariant again), or crashed (its token). -/
-def memberInvR (X : CompExports GF) (C : CoupleCtx) (γw γd γt : GName) : IProp GF :=
+phase, (F12 T6) the backend-removed flag and the unsaved WAL's tie, the pending birth's certificates, the protocol
+state of a fresh member), or born (persistent facts only: nothing opens the invariant again), or crashed (its token).
+(F12 T6) `γnm`, `γhw`, `γds`: the generation's WAL store's mark, handle and backend-removed flag names. -/
+def memberInvR (X : CompExports GF) (C : CoupleCtx) (KBn KBs : IProp GF) (γw γd γt γnm γhw γds : GName) : IProp GF :=
   inv memberN iprop(
-    (∃ (k : WalFresh) (b : DbFresh), X.walFresh γw (1 : Qp).half k ∗ X.dataFresh γd (1 : Qp).half b ∗ ⌜phaseOk C k b⌝ ∗
-        pendingCerts X γw γd k ∗ X.unborn) ∨
+    (∃ (k : WalFresh) (b : DbFresh) (s : Bool), X.walFresh γw (1 : Qp).half k ∗ X.dataFresh γd (1 : Qp).half b ∗
+        ⌜phaseOk C k b⌝ ∗ X.walRmSt γds s ∗ phaseTie X C KBn KBs γnm γhw s k b ∗ pendingCerts X γw γd k ∗ X.unborn) ∨
     (∃ md, X.walSaved γw md ∗ X.dataBorn γd) ∨
     (crashed ∗ token (GF := GF) γt))
 

@@ -2484,6 +2484,15 @@ instance isBackend_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (b :
     Persistent (isBackend γ P W Pk b) := by
   unfold isBackend isBackendX; infer_instance
 
+/-- (#89 step 1, 2026-12-10) **A backend's metrics invariant** (`metricsInv`, what `Size` reads). -/
+theorem metricsInv_of_isBackend (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) :
+    isBackend γ P W Pk b ⊢ metricsInv b := by
+  iintro #Hb
+  iunfold isBackend at Hb
+  iunfold isBackendX at Hb
+  icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hm, -⟩
+  iexact Hm
+
 /-- (Sweep repairs 1, B4) **A backend's `ETCD_VERIFY` off** (what the lock checks and
 `VerifyBackendConsistency` take). -/
 theorem isBackend_etcdVerifyOff (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) :

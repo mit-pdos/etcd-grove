@@ -1,11 +1,15 @@
 /-
-`clientv3.New(cfg)` with a user name, across machines, auth on, at the cluster view: an interim trust-boundary axiom (F7, `notes/etcd-dist-f7.md`;
-`notes/etcd-dist-plan.md` §18.4). The real Go is translated; the cross-machine proof needs #24's S2 client side,
-which retires it. Lean-first (no Rocq counterpart).
+`clientv3.New(cfg)` with a user name, across machines, auth on, at the cluster view (F7, `notes/etcd-dist-f7.md`;
+`notes/etcd-dist-plan.md` §18.4): proved over `clientv3.New.spec` (#92 authd, 2026-12-10; until then an interim
+trust-boundary axiom). Lean-first (no Rocq counterpart).
 -/
 module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.NewUserDist
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AuthOnAuthnReg
+public import Proof.go_etcd_io.etcd.client.v3.ErrorsNewOk
+public import Spec.go_etcd_io.etcd.client.v3.New
+public import Spec.context.ErrAny
 
 @[expose] public section
 
@@ -28,27 +32,54 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-/-- **INTERIM: `New_user_dist`** (`clientv3.New(cfg)` with a user name, across machines; trust boundary until #24's S2 client side; the statement and its
-mirror are in the spec's docstring). What it asserts of clientv3 v3.6, grpc-go v1.84 (the model) and an auth-on
-etcd member over the net extension.
-
-**Why it is an axiom** (the standing rule's order): the real Go is translated and in one
-process its in-process counterpart (the spec's docstring names it) is proved over `Invoke`'s registration; across
-machines the call goes through grpc's `Invoke` over the net extension, where no proof establishes the protocols of
-any bytes (`etcdSvc`'s entry at an auth-on view is `etcdSvcOn`'s; until #84 part 2 TTL, 2026-12-07, this method's was the lawless `etcdSvcRest`'s). A Go model with the same behaviour is the grpc model itself (the same gap).
-
-**Why it is true.** It is the in-process contract with the registration replaced by the address facts of the view
-(`servedBy`/`etcdAddrAt`: a success is answered only by `Serve_dist` at the member named), the token's binding
-replaced by the principal of the client's configuration (`principalOf`, `userOk`), member-local facts at the member's
-own names `Γ.au mid`/`Γ.ls mid`, which `Serve_dist`'s auth-on premise (`memberUpOnL`) ties to the member's exclusive
-resources, and an error arm that claims nothing (an invalid or expired token, a token another member has not yet
-applied, a permission refusal, a timeout or partition all return `err ≠ nil`).
-
-**Reviews** (`notes/axiom-review/`): first `f7-a.md` (`d946f6cbda`: UNSOUND, the member names a free binder `A`; fixed by `Γ.au`), then `f7-rerev-a.md` (`6d9d9fd662`): SOUND, given the Serve tie (its condition C, met by the adopted `Serve_dist`, `f7-combined.md`). Unchanged since (`f7-changed-since-review.md`).
-
-Retired by #24's S2 client side (`etcdSvc` defined, `Invoke` over the net model). The statement does not
-change. -/
-axiom New_user_dist.wp_proof : New_user_dist.spec (GF := GF) (hG := hG)
+open Iris.ProofMode authon client in
+/-- **`New_user_dist`** (#92 authd, 2026-12-10; until then an interim trust-boundary axiom, reviewed `f7-a.md`,
+`f7-rerev-a.md`): `clientv3.New.spec` at the token predicate `userTokAt`'s (C1: the log binds the token to
+`principalOf cfg`'s user), with `clientAuthPre`'s registration of `Authenticate` read off the view's members
+(`authTokReg_of_members`: each endpoint's member registers `etcdSvcOn`'s `etcdAuthenticateSpecV Γ mid`, whose reply
+is bound by the log to the request's user, `cfg.Username'` = the principal) and every context's `Err()` returning
+client errors (`ctxErrClientAllW_of`). The spec's injectivity premise on `Γ.au` is not used. -/
+theorem New_user_dist.wp_proof (wp_New : clientv3.New.spec (GF := GF) (hG := hG))
+    (wp_ErrAny : context.ErrAny.spec (GF := GF) (hG := hG)) :
+    New_user_dist.spec (GF := GF) (hG := hG) := by
+  intro _ _ cfg eps V Γ hauth hprin
+  have hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty := Or.inr (by go_type_set)
+  have htb : threadBound GF ≤ 2 ^ 30 := ThreadBoundLe.threadBound_le
+  iintro %Φ ⟨#Pcli, #Ppb, Hlt, #Hcfg, %Hsz, #Hms⟩ HΦ
+  ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
+  · iPkgInit
+  ihave #Hall := client.ctxErrClientAllW_of wp_ErrAny hAs $$ Pctx
+  iunfold client.ctxErrClientAllW at Hall
+  ihave #Hreg := authTokReg_of_members Γ hauth eps cfg.Username' cfg.Password'
+    (fun t => iprop(∃ u, ⌜principalOf cfg = some u⌝ ∗ tokLogD Γ.kv.rlog t u))
+    (fun t => by
+      iintro #Ht
+      imodintro
+      iexists cfg.Username'
+      iframe Ht
+      ipureintro; exact hprin) $$ Hms
+  wp_apply (wp_New cfg eps V (fun t => iprop(∃ u, ⌜principalOf cfg = some u⌝ ∗ tokLogD Γ.kv.rlog t u)))
+    $$ [$Hlt] as %cl %cerr ⟨Hlt, Hcl⟩
+  · iframe #
+    iunfold clientAuthPre
+    iright
+    isplitl []
+    · ipureintro; exact htb
+    isplitl []
+    · iunfold client.ctxErrClientAll; iexact Hall
+    iframe #
+    ipureintro; exact Hsz
+  iapply HΦ
+  iframe Hlt
+  icases Hcl with (⟨%Hcerr, #Hnc, #Htok, #Hcf⟩ | %Hcfail)
+  · ileft
+    isplitl []
+    · ipureintro; exact Hcerr
+    iframe Hnc Hcf
+    iunfold userTokAt
+    iexact Htok
+  · iright
+    ipureintro; exact Hcfail
 
 end proof
 

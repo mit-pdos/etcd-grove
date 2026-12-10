@@ -30280,6 +30280,133 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   success post gain `txn.txnReadonly t = false → txn.PathsLeaseOk σ.kvs σ.leases.ids (t.branch m.succeeded)` (in the spec,
   `t := txnWireOf b.model`). Strictly stronger post, generalized in place (no new variant).
 - **Decision:** approved, coordinator-E #84 7554780481.
+### 2026-12-10 #92/#84 F12 (zeldovich-proving-2): a first start's birth moves to the first synced, non-blank `Save` (theorem A's `hNSC` was unsatisfiable)
+- **Spec:** theorem A's keep and slot vocabulary (A's statement text unchanged; what `hF0e`, `hR`, `hNSF`, `hNSC` mean
+  changes, as they are stated at `KeepB`/`KeepBc`): `bkImage.srvKBF` (`dist/crash/BackendKeep.lean`, with M5kb's
+  `kbOrd` folded in), `srvFirstPend` and `srvKeepAt`'s `.first true true true` arm (`etcdserver/SrvKeep.lean`),
+  `rnDurBodyK`'s fresh flag (`etcdserver/InvWalCrash.lean`), `memberFirstCrashFTP.law`'s discharge
+  (`MemberKeepSlot`/`MemberFirstFT`), robust `WalAbs.born` (`robust/Abs.lean`); F12 part 2: `CompExports.walNamedX`,
+  `memberInvR`'s `unsavedTie` (`robust/MemberInv.lean`), `compCrashPreRaft.law` and `compSrvBorn.law`'s arm (ii)
+  (`robust/CompLaws.lean`), `compCrash_unbornF`'s `hUnsKB`.
+- **Defect:** `hNSC` (`NewServer.arm.law … (.crashed w)`) has no satisfying execution: the backend's keep forces the
+  `γi` shot at a commit of index >= 1 (`srvKBF`'s pending arm admits only index-0 data), and the WAL's fresh flag flips at
+  the first `Save`'s write; Go's backend commits the bootstrap conf entries before the first `Save` is synced, so a crash
+  there is `.crashed w` at `σ.commit = 0`, where `hNSC` demands a restart and Go boots fresh (#84 7562627096; ruled by
+  coordinator-E, 7578014135: theorem A on `lean` is true but vacuous).
+- **Evidence:** `nonissues/etcd-first-start-backend-ahead-of-unsaved-wal.md` (`TestUnsavedWALTickerCommittedBackend`,
+  passing at fork `94728676f`: the batch timer commits index 1 with the WAL `Unsaved`; the reboot removes the backend,
+  discards the WAL and starts fresh). Fingerprint walk (#92 7578188007): no axiom's deep fingerprint reaches any
+  definition changed here (`WalNamesK`, `walDanglingValid`, which are, stay unchanged).
+- **Change:** see the texts posted to coordinator-E on #84 (linked below). Summary: (1) `srvKBF`'s arms no longer tie
+  the backend's content to `γi`: both the born arm and the pending arm's post-`Create` case carry `srvKBB` (each data an
+  image or index-0 boot data, ordered by `kbOrd`, with the counters); (2) `srvFirstPend` holds the loop's half at any
+  view with the fresh flag `true`, and `rnDurBodyK`'s flag means "the synced prefix reads as fresh" (flipped at the sync,
+  not the write); the shot of `γi` moves to that sync; (3) a crash at `γi` pending splits on the kept prefix: blank goes
+  to `memberFirstL`, non-blank to `memberRestart`; (4) `WalAbs.born` excludes a blank synced prefix; (5) part 2 as
+  #84 7571353418 with E's conditions (7578014135).
+- **Decision:** pending: texts to coordinator-E, #84 7578346165 (T1-T6, Q1); condition 3 (d4's audit) posts before landing.
+- **Revision (2026-12-10, E #84 7578428121, 7578563576):** T1-T6 approved (7578369718). **Q1's "any prefix of the
+  bucket creations at birth" was too wide:** d4's `TestF12AuditBirthBackendOnDisk` (10/10, fork `94728676f`,
+  `nonissues/etcd-first-start-birth-backend-index0-image`, branch `robust-f12audit/2026-12-10`) and
+  `nonissues/etcd-restart-from-index0-boot-data` show `NewServer`'s own `ForceCommit`s (`lessor.go:834`,
+  `kvstore.go:125`, `auth/store.go:1007`, `alarms.go:121`) commit every bucket before it returns, and raft runs only
+  from `Start` (`server.go:531`): at birth the backend is the index-0 image (`bkImg` at `A = []`). So T1's shot arm
+  carries that image, not `imgOrBoot`, and the restart route is unchanged; route (A) (index-0 boot data in
+  `srvCrashImageAt`) is the fallback only if `bkImg` at `A = []` does not close at the shot. **T5 as landed:** `born`
+  is "some read of the synced prefix is not `walFresh`" (Go's `Unsaved`: any state record), equal to E's
+  `H[m]? ≠ some walFresh` on every history Go writes and stable under a crash's prefix without a `walRead` lemma.
+  **New (d4's FLAG 1, E 7578563576 (2)):** `hNSF`'s post `srvDirRun (gen)` (`.restart true true`, `γi` shot) is
+  unsatisfiable after F12 (`NewServer` writes no `Save`); at `(gen, fresh)` it becomes `.first true true true`;
+  exact text to E before the edit.
+### 2026-12-10 #92 M5kb (zeldovich-proving-2): `srvKBF`'s arms ordered, `DataCl.KBord` proved at the member
+- **Spec:** `bkImage.srvKBF` (`dist/crash/BackendKeep.lean`; the payload of `KeepB`/`KeepBc`, hence theorem A's backend
+  keeps through `memberKbOf`); the law `DataCl.KBord` (`robust/DataRep.lean`, text unchanged).
+- **Defect:** `KBord` (`KBc Dl Dc ⊢ ⌜idx Dl ≤ idx Dc ∧ (dbLive Dl → dbLive Dc)⌝`, D10 P1) was false at `srvKBF` as
+  written: the pre-image arm admits `(meta, ∅)`; the boot-data arm leaves liveness free; the image arm (`srvKB`) states
+  no order between its two data (H7-D10e sketch §8.3, A2-3).
+- **Change:** `kbOrd Dl Dn := uint.nat (metaIdxOf Dl) ≤ uint.nat (metaIdxOf Dn) ∧ (dbLive Dl → dbLive Dn)`; the image
+  arm carries `⌜kbOrd Dl Dn⌝`, the pre-image and boot-data arms `⌜dbLive Dl → dbLive Dn⌝` (their indices are both 0).
+  Proved: `srvKBF_KBord` (and `srvKBF_KBordCl`, the law's form, `DataClWitness.lean`), `srvKBF_at`/`_shot`/`_sync`
+  re-proved; new `srvICKF := srvICK ∗ ⌜dbLive Dn → dbLive S⌝`, `srvKBF_step_img` (`γi` shot ⊢ `kbStepI (srvKBF k)
+  (srvICKF k)`), `srvICKF_of_ne0` (liveness free at a non-zero index, `dbLive_of_metaIdxOf`); `monoNatAuth_hQ`
+  (`KBStep.lean`: `metaTMR_after_save`'s mover at `Q := monoNatAuthOwn γq 1 ∘ idx`).
+- **Evidence (Go, etcd fork pin):** the stored index is written only by `ci.UnsafeSave` (`cindex.go:120`) through
+  `schema.UnsafeUpdateConsistentIndex`, whose spec premise `index ≠ 0 → m.1 ≤ index` every linked caller discharges
+  (`commit_save_auR`, InvApply, current and retired backends; `UpdateConsistentIndexForce` has no non-test caller; the
+  snapshot restore is a new open, `SetBackend`); no commit deletes `meta` (`schema/cindex.go:30-34`, `backend.go:830-836`,
+  the only `UnsafeDeleteBucket` in `server/` is `membership.go:70`). Every `(D, D)` producer (`srvPreImgLaw`, `KeepBc`,
+  `srvKBF_at`, `srvKBF_sync`) gives `kbOrd D D` free; no proof produces `srvKBF` at a pair with `Dl ≠ Dn` today.
+- **Open:** 4a′ (`γq`'s authority as the batch lock's `Q` at the server's opens), which with 4a and `kbIcLaw_floor`
+  proves `srvICK`'s order half; the certificate's liveness half at index 0 (the boot window's commits).
+- **Decision:** posted to coordinator-E, #84 7575631211 (pending).
+### 2026-12-10 #84 F12 (zeldovich-proving-2): `confRowW` misses the bootstrap batch
+- **Spec:** `confRowW` (`etcdserver/InvCrashImage.lean`), a conjunct of `srvCrashImageAt` (the pre of the crash restart,
+  `NewServer.specC`, `bootstrapRestartBranch`) and of `bkImg` (`dist/crash/BackendImage.lean`, theorem A's backend keep).
+- **Defect:** at an image inside the bootstrap batch (`0 ≤ i < bootLen`) whose `members` bucket holds a strict prefix
+  of the boot voters, neither case holds: raft's configuration at every index (`confAt cl k m`, `k < bootLen`
+  included) is the whole boot configuration (`srv_confAt_eq_simple`, `confAt_agree`, `γ.vs ≠ []`), while the stored
+  `confState` is the prefix's (at the birth data, `restBootBk`'s empty bucket: the empty `confState`). Pre-existing
+  since T10 (B3) dropped `bootLen ≤ i` without adjusting `confRowW`; found while proving the index-0 `bkImg` lemma
+  (#84 7579120011: that lemma is false as stated).
+- **Evidence (Go):** the bootstrap log is applied one conf entry at a time (`applyConfChange` -> `cluster.AddMember`,
+  `server.go`), each its own `LockInsideApply` cycle; a backend commit between two of them (the batch timer) stores the
+  members added so far with the index before the next; `nonissues/etcd-restart-from-index0-boot-data.md` (restart over
+  the index-0 boot data). raft already has the boot-pending view (`bootPend`/`bootPfx`, `InvNodeRule.lean`, bp8).
+- **Change:** a third case `⌜uint.nat i < cl.bootLen ∧ ∀ cs, v3ConfStateIs D cs → confStateIs cs (bootPfx cl (uint.nat
+  i))⌝`. It weakens a conjunct of the restart pre (callers get a stronger spec). The one proof casing on `confRowW`,
+  `srvCrashImageAt_disk` (`NewServerRAt.lean`), refutes it by its graceful branch's `bootLen ≤ i`. Fingerprint walk
+  (`tcbjson` of robust-scaffold/robust-bootfresh): no axiom's deep fingerprint reaches `confRowW`.
+- **Decision:** approved as posted, coordinator-E, #84 7579148389 (option (a): with (A)'s restart below `bootLen`, same
+  batch).
+### 2026-12-10 #84 F12 T6 (zeldovich-proving-2): the unsaved WAL's tie, and `compCrashPreRaft.law`
+- **Spec:** `memberInvR`'s not-born arm (`dist/crash/robust/MemberInv.lean`), `compCrash_unbornF`'s `hUns`
+  (CompCrashUnborn), `I_comp_crash`'s parked haves `hUnsNamed`/`hB2` (CompLaws); the approved T6 (a)/(b) text
+  (`walNamedX` + `hUnsKB`, #84 7578369718).
+- **Defect:** a persistent `walNamedX` goes stale when one generation `Discard`s the named WAL and `Create`s a new
+  one (g1: `Create` completes, the backend commits, crash before the first `Save`; g2: `removeBackendDurably`,
+  `Discard`, `CreateMetaBucket`, `Create`'s rename, crash before `Fsync(pdir)`): the store's rename pin gives
+  `compRowU`'s `blank = false`, so `k' = .none` is possible while `walNamedX` holds; `hUnsKB` would have parked a
+  false obligation. F1 (only `Create` ended) cannot allocate the invariant at g2's boot; F3 (`KBnone`) fails since
+  `CompP.cl` spans generations (`KBpre` makes `KBnone` false at g2's boot).
+- **Evidence (Go, fork 9472867):** `bootstrap.go:93` (`removeBackendDurably`) precedes `:96` (`wal.Discard`), which
+  precedes the new `wal.Create` (its rename `wal.go:227`, the parent fsync `:269`).
+- **Change (F2):** a per-generation backend-removed flag (`walRmNot` whole in the member arm, `walRmShot` persistent,
+  `WalRestart.lean`), shot by `dataCloseRm` (the removal's commit), returned by `dataRemoveF.law`, required by
+  `walDiscardF.law`/`walDiscDirtyF.law` and kept by the store's pins (`walNmC`'s `[]` case: `(⌜b = false ∨ ic.2 = 1⌝ ∗
+  walRmShot) ∨ walNoNamedG`); `CompExports` gains `walBootNamed`/`walCreated`/`walRmSt`, `memberInvR` the flag and
+  `unsavedTie` (`(walBootNamed ∗ ⌜s = false⌝) ∨ walCreated ∨ ⌜phaseOk C .none b⌝` at `.unsaved`); `hUns` becomes the
+  tie (`walFreshK_row_named`, `compUnbornRowN_crash`, `walFreshK_hdlS`), and `hUnsNamed`'s `sorry` goes. (c): arm
+  (ii) of `compSrvCrash.law`/`compSrvBorn.law` gains `∃ σ0, ⌜walRead n.o.Hs = some σ0⌝ ∗ wal.crashImageR C.γ.cl S σ0`,
+  and `hB2`'s `sorry` becomes the named law `compCrashPreRaft.law` (f12-draft §2's text, with the key), a hypothesis
+  of `I_comp_crash`/`I_comp_laws`; (2a) deferred to M5, tracked in SCAFFOLD.md and the robust-scaffold collection.
+  No axiom; theorem A's statement does not move.
+- **Decision:** approved, coordinator-E, #84 7579284874 (F2 as written; (c) lands with the law; (2a) tracked).
+
+## 2026-12-10 — S0 slot reshape: the keep slot at the stores' names, an armed first-start vacancy, the restart phase in the WAL client's side (findings 2, 4, 7; and 3, 9, 12 and finding 1's arm (ii) to follow) (branch `robust-s0/2026-12-10`; coordinator-E #84 7581368028)
+
+- **Laws:** `CompP.srvK`, `compKeep`/`compKeepX` (CompRealize, RestartComp), `compSrvCrash.law`, `compSrvBorn.law`,
+  `memBootFK.law` (CompLaws), `memBootR.law`, `walBootR.law`, `RestartP.Wc`, `compK`'s `.fresh` dir, `compSWAlloc.law`
+  (RestartComp), `memBootFK_compPK`, `I_comp_lawsPK` (RestartGlue). Internal laws of theorem A's composition (hypotheses
+  of `I_comp_laws`), not top-level statements; no axiom, premise or trusted text.
+- **Defect:** (review /shared/tmp/ps2/thmA-review/REPORT.md, verdicts VERDICTS.md, #92 7581315399)
+  - 2: `srvK : L → CompN → GName → IProp` sees only `n.γs`, yet `compSrvCrash.law`/`compSrvBorn.law` are `∀ n` with arms
+    naming `n.a`, `n.γhw`, `n.o`: no slot meets them for an `n'` agreeing with `n` only at `γs`.
+  - 4: `compSWAlloc.law` allocates the slot from nothing, while every arm of `compSrvCrash.law` gives a `nodeCrashTok`
+    (two allocations + `nodeCrash` twice = two `nodeVacant`, False); `compK`'s `.fresh` dir handed the vacancy unarmed.
+    `memBootFK_compPK` and `I_comp_lawsPK` were vacuous at `compPK` (d4 #92 7581064707).
+  - 7: `walBootR.law`'s `∃ o` was used by no conjunct (`Wc` took no `o`), while `memBootR.law` (∀ n) needs code's pins at
+    `n.o`.
+- **Evidence:** the counter-instances in VERDICTS.md (4, 7) and REPORT.md §2 (2); Go: `bootstrap` arms nothing before
+  `raft.StartNode` (bootstrap.go:654), whose spec takes `nodeVacantA … x` (StartNode.lean:82).
+- **Change:** `srvK : L → CompN → CompRN → IProp` (`compKeep` holds `P.srvK L N n`; the laws take `P.srvK L N n`; the
+  allocations give `P.srvK L N { n with γs := γs }`); `compK`'s `.fresh` dir holds `∃ x, nodeVacantA γ.cl id x`;
+  `compSWAlloc.law C id srvK SW := ∀ L N n x, nodeCrashTok C.γ.cl id x ={⊤∖memberRobustN}=∗ ∃ γs, srvK L N {n with γs}
+  ∗ token γs ∗ SW L γs`, and `memBootFK_compPK` arms the vacancy (`nodeVacant_arm`); `RestartP.Wc` takes the phase
+  `o : WalRPh` (`walBootR.law` gives `RP.Wc a γk γhw γwa o w`, `memBootR.law` takes `RP.Wc n.a n.γk n.γhw n.γw n.o w`).
+  `memBootFK.law`'s text is unchanged, so `I_comp_boot_fresh`'s proof over it stands. Polarity: the slot laws' hypotheses
+  become satisfiable (S0's gate checks one `P` meets them all, X/S0Witness.lean).
+- **Decision:** approved, coordinator-E #84 7581368028 (with 12, R3, R9's slot side and finding 1's lazy tie, which
+  follow in this batch).
 
 ## 2026-12-09 — the Linux file extension's `Fsync` of a file no longer commits the file's creation (`commitCreated` dropped); bbolt's `openDur`, the fdatasync/`os.File.Sync` commit riders and etcdapi's `dbNameCrash_created` go with it (branch `fsdir-fix/2026-12-09`; the PI's ruling, 2026-12-09)
 
@@ -30694,9 +30821,131 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   for proving-2's reshape.
 - **TCB:** none (robust-scaffold defs, below `I_comp`'s sorry-bearing laws). No axiom, no law, no premise added.
 - **Decision:** routed to M′ by proving-2's verdicts on findings 4-11 (#92); the slot text to proving-2's reshape, cc E.
+
+## 2026-12-10 — S0 slot reshape, part 2: findings 12, 3 (R3), 9 (R9's slot side) and arm (ii)'s lazy tie (findings 1, 8) (branch `robust-s0/2026-12-10`; coordinator-E #84 7581368028)
+
+- **Laws:** `compSrvCrash.law`, `compSrvBorn.law`, `compCrashPreRaft.law`, new `compCrashCreated.law` (CompLaws);
+  `compSWAlloc.law`, `walBootR.law`, `memBootR.law`, `memBootFK.law` (RestartComp, CompLaws); `compWalLifeU`
+  (CompRealize). New vocabulary: `walUnbornH`, `walHdlQ` (WAL helpers), `compUnbornK`, `compArmII`, `compArmCreated`.
+- **Defects:** (12) `compSrvBorn.law` was unsatisfiable: its premise `walBornG ∨ walPendG` is exclusive with nothing a slot
+  at arm (iii) can hold. (3) The slot's arms claimed a half `walHdlP` of the handle's one-shot that code and the store
+  already held. (9) No slot arm for "WAL created, raft not started". (1, 8) Arm (ii)'s tie was at the boot's read
+  history `n.o.Hs` only, so neither catch-up's writes nor a crash keeping a later prefix were covered.
+- **Evidence:** the design post #84 7581349799 (Go: `catchUpWithBackend`, bootstrap.go:728-819 at `94728676f`; the vote
+  reset argument, raft.go:314), E's ruling #84 7581368028, d4's case (B) spike #92 7581794199.
+- **Change:** (12) the not-born mark in halves; the store keeps one, the slot's arms (iii)/(iii′) the other until
+  `newRaftNode` (`compUnbornK`); `compSrvBorn.law` takes any `Q` refuting the slot's half (`compWalLife_mark` lends
+  `walBornG`, or `walPendG` with the whole `walUnbornG` at `.pending`). (R3) quarters `walHdlQ`: store ¼, slot ¼, code
+  ½; the allocations give the slot's quarter (`walBootR.law`'s post, `compWalStore_first`), the shot takes all three.
+  (R9) arm (iii′) `compArmCreated` with `compCrashCreated.law`, a new hypothesis of `I_comp_crash`/`I_comp_laws` (its
+  discharge: F12's WAL side). (1, 8) `compArmII`: opened, the tie at every prefix `m0 ≤ j ≤ |Hs|` of the current
+  history; closed, at `n.o.Hs` with the quarter; `compCrashPreRaft.law` takes `compArmII` instead of `hS0`/key (c).
+  The `bootFixOf` disjunct (a prefix read ahead of `S`, catch-up before raft's move) waits for law 3 (#92 7581960091).
+  Not yet: `memberInvR`'s lendable `unborn` (arm (i)'s not-born form, R9's second half) and the raft crash law it
+  needs (finding 9).
+- **Decision:** approved as one change set, coordinator-E #84 7581368028; F12's lead agreed to (iii′) and the WAL-side
+  edits (`/shared/tmp/ps2/s0/F12-arm-iii-prime.md`).
+
+## 2026-12-10 — Finding 9's second half: the lendable not-born raft state (branch `robust-s0/2026-12-10`; coordinator-E #84 7583100036)
+
+- **Laws:** `compX.unborn` (the member invariant's not-born arm, CompRealize), slot arm (i) of `compSrvCrash.law`/
+  `compSrvBorn.law` (CompLaws), `compSWAlloc.law` (RestartComp: allocates the receipt's name). New:
+  `raftState_init_of_fresh` (a defs lemma beside CompCrashUnborn; no raft API change).
+- **Defect:** `I_comp_crash` refutes "not born × slot arm (i)" through `srvDurKeep_unborn`, since `compX.unborn` holds
+  `raftState init` and `srvDurKeep`'s `rnDurInvK` holds a `raftState` too. Go reaches that state: a first start's
+  `newRaftNode` (`bootstrap.go:647` at `94728676f`) runs before raft's first `Save` (`raft.go:276`), so
+  `newRaftNode`'s slot write (iii′ → i) cannot be proved while the member invariant keeps the state.
+- **Evidence:** #84 7583042731 (the Go: before the first `Save` only the bootstrap conf entries can be applied,
+  `raft.go:236-256`, and nothing is sent, `raft.go:260-262,314-341`; a crash there leaves an unsaved WAL, which the next
+  start discards with the backend, `bootstrap.go:76-99`).
+- **Change:** (a) `compX.unborn`'s raft state is lendable: `raftState init ∨ unbornLent γrl` (a half of a ghost
+  variable); `newRaftNode` takes `raftState init` into `rnDurK_alloc_fresh` and arm (i)'s not-born form keeps the other
+  half. (b) At a crash there, `rnDurK_crash.law` gives `raftState S` with `StorageHoldsHF S σ` at a prefix reading
+  `walFresh`, and `raftState_init_of_fresh` (from `raftState_commitLe`) gives `S = init`, written back in place of the
+  receipt. `srvDurKeep_unborn` retires once M5's code proof no longer needs the refutation. S0 (`s0_gate`) re-run at
+  the reshaped `P`.
+- **Decision:** approved, coordinator-E #84 7583100036 (order: this entry, the lemma, the restatement with S0 re-run).
 - **Withdrawn (2026-12-10):** E ruled on #84 (finding 1's design: the lazy tie per crash-reachable prefix, `tieS ∨ bootFixOf`,
   over the arm's current `Hs`) that it also closes finding 8. No slot conjunct, no `walReadFrom`: the lemmas were removed
   from M′'s branch.
+
+## 2026-12-10 — T6's premises in `compCrashPreRaft.law`/`compCrashCreated.law`, `compKBRowsPre.law`, the narrowed arm (iii′) (branch `robust-s0/2026-12-10`)
+
+- **Laws:** `compCrashPreRaft.law`, `compCrashCreated.law`, `compArmCreated` (CompLaws); new `compKBRowsPre.law`
+  (CompLaws, beside `compKBRows.law`); `I_comp_crash`, `I_comp_laws`, `I_comp_lawsPK` (RestartGlue), `I_comp_lawsPK1`
+  (CompPKLinked), `CompPKLaws` (CompThmALinked) gain `hKP`.
+- **Defect:** with `gapL_revLost` gone (M′, d4-integ), `compCrashPreRaft.law` and `compCrashCreated.law` are no longer
+  vacuously true, and their discharges need what `I_comp_crash` already has but did not pass: the WAL area at the next
+  generation (`compWalA_crash.law`) and the receipt bound (`receiptBound ≤ 2^62`). A born member's crash before
+  `newRaftNode` also needs the data rows of the payload's committed data, which `compKBRows.law` (tracked false,
+  finding 10) cannot give. Arm (iii′)'s WAL side `walReadFrom m0 Hs (walRead [])` admitted a blank `Save` Go never
+  writes. The "(b) backend not ahead, discharged at `bootstrapAtR_of_crash`" citations were stale (that lemma is gone
+  since bootstrap restart S5).
+- **Evidence:** Go at the etcd fork `94728676f`: before `newRaftNode` (`bootstrap.go:52-158`, `server.go:321`) the
+  backend commits only `CreateMetaBucket` (`bootstrap.go:319`), a defrag (`:321`), `RecoverSnapshotBackend`'s db
+  (`:534`) and the consistent index with `SetRaftTerm` (`:724`); no apply runs. Nothing is written to the WAL after
+  `Create` before raft's first `Save` (`raft.go:276`).
+- **Change:** `compCrashPreRaft.law` takes `compWalA_crash.law P → receiptBound etcdDistGF ≤ 2 ^ 62 →
+  compKBRowsPre.law C id P →`; `compCrashCreated.law` takes the first two; `compKBRowsPre.law` (`compArmII C id n S ∗
+  P.cl.KBc Dl Dc ⊢ compArmII C id n S ∗ □ ∃ γm, compRestD C id γm Dc`) is a new hypothesis threaded to the linking
+  modules (M5 exit criterion, `SCAFFOLD.md`); `compArmCreated` holds `walHistH h [] true` (Create's history,
+  exclusively). `compCrashPreRaft.law`'s open case is L1 (catch-up's `Save`/`Sync`, `bootstrap.go:792-809`, at a
+  backend ahead of the WAL's commit; pending `bootFixOf` and law 3, #92 7581960091); the "(b)" citations now say it is
+  a coverage gap. `s0_gate` re-run.
+- **Decision:** approved, coordinator-E #84 7583160309 (premises), 7583283154 (`compKBRowsPre.law`'s text),
+  7583522533 (the narrowed arm (iii′)).
+
+## 2026-12-10 — Finding 9 (a) applied: the lendable not-born raft state, with its two gaps (branch `robust-s0-f9a/2026-12-10`)
+
+- **Laws:** `compX` (CompRealize: takes the receipt's name `γrl`, a new `CompRN` field), `compSrvCrash.law`,
+  `compSrvBorn.law`, `compCrashCreated.law`, `memBootFK.law` (CompLaws), `compSWAlloc.law`, `memBootR.law`
+  (RestartComp); new `compCrashLent.law` (CompLaws), threaded as `hCL` through `I_comp_crash`, `I_comp_laws`,
+  `I_comp_lawsPK` (RestartGlue), `I_comp_lawsPK1` (CompPKLinked), `CompPKLaws` (CompThmALinked).
+- **Defect:** the restatement of "Finding 9's second half" above, as first approved, left two states uncovered (found
+  before any edit, #84 7584410192): arm (ii) beside a lent member invariant (refuted only by `raftState_excl` against
+  `unborn`'s `raftState init`), and `.pending` × arm (i) (the first `Save` written, not synced: a real state after
+  `newRaftNode`, refuted before by the same false `srvDurKeep_unborn` refutation).
+- **Evidence:** Go at the etcd fork `94728676f`: arm (ii) is written only at an image restart (the member born);
+  `.pending` is reached only by raft's node's first `Save` (`raft.go:276`), after `newRaftNode` (`bootstrap.go:647`).
+- **Change:** `compX.unborn := (raftState init ∨ ghostVar γrl ½ true) ∗ …`; slot arms (ii), (iii), (iii′) hold
+  `ghostVar n.γrl 1 false` (fix 1), arm (i) (in both slot laws) ends with `walBornG n.γbn ∨ ghostVar n.γrl ½ true`;
+  both boots allocate the receipt (`I_comp_boot_fresh`, `I_comp_boot_image_X`), `compSWAlloc.law`/`memBootFK.law`/
+  `memBootR.law` take it. `compCrashLent.law` covers not born × arm (i) at the half receipt and a lent invariant, at
+  every not-born phase (fix 2: `.pending` included, output `∃ γm' ds', compDisk … ds' ∗ slotProto … ds'`; its input is
+  the store's `compUnbornK n.γbn k`). `compCrashCreated.law` and `compCrash_unbornF` take arm (iii′)'s/(iii)'s whole
+  receipt (`compX_unborn_unlent` gives `raftState init` back). `srvDurKeep_unborn` stays for "unlent × arm (i)" until
+  M5. `s0_gate` re-run at the reshaped arms.
+- **Decision:** approved, coordinator-E #84 7584265282 (the text), 7584437000 (both fixes).
+
+## 2026-12-10 — `compCrashCreated.law` proved, no longer a hypothesis (branch `robust-s0-cc/2026-12-10`)
+
+- **Laws:** `compCrashCreated.law`, `compArmCreated`, `compWalA_crash.law` moved verbatim from `CompLaws.lean` to the new
+  `CompCrashCreated.lean` (imported by `CompLaws`); `hCC` dropped from `I_comp_crash`, `I_comp_laws`, `I_comp_lawsPK`
+  (RestartGlue), `I_comp_lawsPK1` (CompPKLinked) and `CompPKLaws` (CompThmALinked). No statement changed.
+- **Defect:** none: a named law discharged. The F12 lead's proof (`robust-f12-cc/2026-12-10`, `compCrashCreated_holdsN` at
+  the narrowed arm, before T6's premises and finding 9 (a)) is adapted to this branch's law as `compCrashCreated_holds`;
+  `compCrash_unbornTail` (F12's split of `compCrash_unbornF`) takes the receipt, the `.none` witness and a hypothesis
+  `hUC` for D10's guard at an unsaved WAL lost by the crash, which `compCrash_unbornF` discharges by its existing OPEN
+  `hUnsCarry` (`sorry`) and `compCrashCreated_holds` vacuously (its row crashes unsaved, `Pn = False`).
+- **Decision:** approved, coordinator-E #84 7583522533.
+
+## 2026-12-10 — S0 lazy tie: `compArmII`'s `bootFixOf` disjunct, `compCrashPreRaft.law` over law 3 (branch `robust-s0-lt/2026-12-10`)
+
+- **Laws:** `compArmII` (CompLaws: the opened arm's per-prefix tie `wal.crashImageR C.γ.cl S σ0` becomes
+  `wal.crashImageR C.γ.cl S σ0 ∨ bootFixOf C.γ.cl S σ0`; the closed arm unchanged), `compCrashPreRaft.law` (new pure
+  premise `∀ L0, raftBootFixC.law` at `L0`'s heap and crash instances); new `bootFixOf` (persistent) and
+  `bootFixOf_crash` (`robust/BootFixTie.lean`); `hBF` threaded through `I_comp_crash`, `I_comp_laws`, `I_comp_lawsPK`
+  (RestartGlue), `I_comp_lawsPK1` (CompPKLinked), `CompPKLaws` (CompThmALinked). On d4's text-only law 3
+  (`robust-law3/2026-12-10` @ `1f12d8aa2c`).
+- **Defect:** finding 1 (the lazy tie): the per-prefix tie at `S` misses catch-up's prefix P2 (`SaveSnapshot` and
+  `Save` kept, `Sync` not reached), which reads the state law 3 moves `S` to, ahead of `S`; `compCrashPreRaft.law`'s
+  open case L1.
+- **Evidence:** Go at the etcd fork `94728676f`: `validSnapshotEntries` (`wal.go:1122-1130`) keeps no record above the
+  last state's commit, so P1 (`H0 ++ [snap ci]`) reads the old state; at P2 the record is valid and newest, the read
+  undecided (`wal.go:740-753`) until `st` decides it (`wal.go:667-671`). Lean: `walRead_snoc_snap_above`,
+  `walRead_snoc_snap_save` (`storage/WalCatchupPrefix.lean`; the check `/shared/tmp/ps2/s0/catchup-prefix-check.md`).
+- **Change:** as under Laws. L1 covered by the disjunct; `hBF` goes when d4's `raftBootFixC_law` lands.
+- **Decision:** approved, coordinator-E #84 7581368028 (the finding), 7587415329 (the batch text), 7587429808 (OK).
 ### 2026-12-10 #92 tornwin: `walRepCF .none` admits the unnamed, not-clean WAL (`hTornWin`, tornstore task (i))
 - **Spec:** `walRepCF` (CompRealize.lean) at `.none`, the fresh disk's WAL row inside `compDiskF`/`compRowOut`. `walRepC`
   is unchanged.
@@ -30798,6 +31047,48 @@ pass at fork `ffcd2bf`).
   retired outright (spec deleted); the contracts' pure premise gains the rest model's own image (with `clusterVerLogOk`),
   which `NewServerR` proves (`restart_clusterImageOk`); the restart branch transfers it to the image
   (`image_clusterImageOk`). See the axiom-review note's last section.
+## 2026-12-10 — #89 `backendUnderQuota` rung 1 (etcd-grove-d4, branch `i89d4-quota/2026-12-10`; plan #89 7587701790, refresh `/shared/tmp/etcd-grove-d4/i89/QUOTA-REFRESH.md`)
+Route approved by Upamanyu (#89 7420568193, answer 1) and assigned by coordinator-E (#89 7587360743): prove etcd's NOSPACE
+path, so `storage.NewBackendQuota.wp_proof` becomes a theorem and the opaque premise goes with nothing in its place. Steps
+(the premise stays until 9): 1 the quota's functions proved; 3 alarms in the server's KV model; 4 alarm store/boot over
+a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`NoSpaceDead*` deleted); 7
+`quotaAlarmer.check`'s NOSPACE branch; 8 `chainStep`'s quota arm; 9 retirement. Each step's texts go to coordinator-E first.
+### 2026-12-10 #89 step 1 (done, branch `i89d4-quota/2026-12-10`; approved coordinator-E #89 7587750370)
+- Translated with bodies (`storage.toml`): `NewBackendQuota`, `BackendQuota.Available`, `passthroughQuota.{Available,Cost}`,
+  `quotaLogOnce` (gen-init allocates the zero `Once`; storage's fact stays `True`).
+- `backend.backend.Size.spec`: pre `metricsInv b` (was `isBackend γ P W Pk b`; γ P W Pk dropped), post unchanged;
+  `backend.metricsInv_of_isBackend` (`InvBackend.lean`) for its callers (`bootstrapBackend`, `BackendBridge.bk_size`,
+  `apply.quotaBackend_of_isBackend`).
+- New proved specs: `storage.BackendQuota.Available.spec` (post `True`; stated at `HeapGS HasLC.hasLC`, as
+  `apply.quotaBackend` is), `storage.passthroughQuota.Available.spec` (post `b = true`), `storage.passthroughQuota.Cost.spec`
+  (post `True`). Not linked (gen-link `--check` does not need it); linking them is three lines of
+  `etc/link-lean-first-apply.txt`.
+- Found for step 9: `NewBackendQuota`'s proof needs storage's init fact to keep `quotaBackendBytes`'s `gaugeSetSpec`,
+  `DefaultQuotaSize`/`maxQuotaSize`'s `↦□` and `isOnce quotaLogOnce True True` (a gen-init fact change: `isPkgInit storage`
+  claims more). Draft: `/shared/tmp/etcd-grove-d4/i89/NewBackendQuota-draft.lean`.
+### 2026-12-10 #89 Q-G1: `chainStep`'s quota arm excludes "applied, then `ErrNoSpace`"
+- **Spec:** `apply.chainStep`'s `.quota c` arm (`Proof/go_etcd_io/etcd/server/v3/etcdserver/apply/Chain.lean:194-198`):
+  `| .quota c, rq, log, o => chainStep B c rq log o`.
+- **Defect:** true only under `backendUnderQuota`. Go's `quotaApplierV3.{Put,Txn,LeaseGrant}` (`server/etcdserver/apply/quota.go`)
+  apply the write first, then return `ErrNoSpace` if `Available` was false (`nonissues/etcd-apply-quota-nospace-after-write.md`),
+  i.e. `Outcome.applied l true`; the arm excludes it. `quotaApplierV3.Put.spec`'s docstring already describes the
+  `applied log' true` outcome, so the two disagree.
+- **Proposed change (step 8):** `| .quota c, rq, log, o => chainStep B c rq log o ∨ (quotaChecks (dispatchKind rq) = true ∧
+  ∃ l, chainStep B c rq log (.applied l false) ∧ o = .applied l true)`. Claims less of the appliers; its consumers (`closeOk`,
+  `chainClass`, `kvOutLT`, `ReqOn`, `EtcdServer.Txn`, `InvProposer`) handle the extra outcome (same `logAfter`).
+- **Decision:** pending (step 8's texts go to coordinator-E before the edit).
+### 2026-12-10 #89 Q-G2/G3: the capped layer's txn (follow-up of the 2026-12-08 capped-txn entry)
+- The capped layer's model passes a txn with a put (`KVModelDefs.lean:411-427`), Go refuses it (`capped.go:37-41`, `Cost > 0`).
+  Deciding it deterministically needs `Cost(r) > 0 ⇔ r has a put` (`storage/quota.go:149-174`: `int` sums with a signed max,
+  which an absurd request could overflow), i.e. a request-size bound in `BackendQuota.Cost.spec`; otherwise `chainStep`'s
+  capped txn arm stays nondeterministic. Class: undecided (no realistic Go issue). **Decision:** at step 3.
+### 2026-12-10 #89 Q-G4: SpecPlan's `applyEntryNormal` says the NOSPACE answer changes nothing
+- **Spec:** `SpecPlan/Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__applyEntryNormal.lean:23` ("the refusal
+  `.err .noSpace` is a `Step` with no change").
+- **Defect:** the quota applier applies the write before answering `ErrNoSpace` (nonissue above); SpecPlan's own `resMatch`
+  (`SpecPlan/Spec/go_etcd_io/etcd/server/v3/etcdserver/apply/Api.lean:648-651`) says so.
+- **Proposed change:** the docstring reads "the answer `.err .noSpace` follows the applied write (`resMatch`)"; a docstring fix.
+- **Decision:** approved, coordinator-E #89 7587750370 (docstring).
 ### 2026-12-10 #92 hServe kvnr G1a (il half; im half with G1d), G1b (il), G1c: the log interceptor refuses nothing
 - **Spec:** `Serve_dist.kvNR.law` (`Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/ServeOffLaws.lean`),
   `v3rpc.Server.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/Server.lean`) and
@@ -30861,6 +31152,76 @@ pass at fork `ffcd2bf`).
   `Serve_dist.specCanon_inst` takes `leasePeersOk` (`Serve_dist.spec`, the axiom's text, lacks it; `spec_of_split` takes
   it too); the target of (b)'s axiom swap is `specCanon` with this premise (`robust/SCAFFOLD.md`).
 
+## 2026-12-10 — C1 entered (the 2026-12-05 entry "`New_user_dist`'s post drops the client's token binding"), and `New_user_dist`'s unread Authenticate-outcome conjunct dropped (S2) (branch `robust-authd/2026-12-10`; coordinator-E #92 7591008498)
+
+- **Specs.**
+  * S1 (C1, decided 2026-12-05, E #84 7439488860, 7439829191, correction 7440330124; review `notes/axiom-review/p2-AO-C1.md`
+    SURVIVES): the text of `notes/p2-AO-C1.md` §2 (corrected `userTokAt`) and §3, word for word: `userTokAt` in
+    `AuthViewDist.lean`; `userClientAt`, `authClientAt`, `leaseUserAt` gain it; `watchUserAt` (new) in `WatchOn_dist.spec`'s
+    pre; `newClient.spec`'s post regains `clientTokAt cl addrs (fun _ => False)`; `userCli` gains `Γ` and `userTokAt`
+    (`newUserClient.spec`'s post names it). E (7591008498) confirmed it still stands.
+  * S2: `New_user_dist.spec`'s post drops `∃ (mid rev : w64), servedBy eps Γ mid ∗ (auth.passwordChecked (.on (Γ.au mid))
+    cfg.Username' rev GoInterface.nil ∨ auth.enabledVerdict (.on (Γ.au mid)) false)`, and gains `userTokAt cl eps Γ cfg`
+    (S1). SpecPlan: none.
+- **Defect (S2).** `clientv3.New.spec`'s post (`Spec/go_etcd_io/etcd/client/v3/New.lean`) is `isNewClient ∗ clientTokAt cl eps P
+  ∗ cfg`: nothing of how `getToken`'s `Authenticate` came out, so `New_user_dist`'s post is not derivable over it. No consumer
+  reads the conjunct (`newUserClient.spec`, its only user via `PrincipalsLinked`, drops it).
+- **Evidence.** Classification: a spec gap, not an etcd bug. Go handles both outcomes correctly: `client/v3/client.go`
+  `getToken` (:285-307), called from `newClient` (:469): success installs `resp.Token`; `ErrAuthNotEnabled` installs no
+  token and returns nil; any other error fails `New`.
+- **Change.** S1 as above; S2 the drop (claims less). Alternative rejected by E: strengthen `clientv3.New.spec` with the
+  outcome (a proved spec claiming more, for no consumer).
+- **Decision.** Approved, coordinator-E #92 7591008498 (S1 confirmed, S2 approved). S1 lands with stage A (the G1/G2
+  retirements); the G3/G4 readers keep the stronger premise until their stage.
+### 2026-12-10 (zeldovich proving session 2): `auth.NewAuthStore.wp_proof` deleted (dead mode-off axiom)
+- **Spec:** `auth.NewAuthStore.spec` (`Spec/go_etcd_io/etcd/server/v3/auth/NewAuthStore.lean`), the trust-boundary
+  axiom `auth.NewAuthStore.wp_proof` (`Proof/go_etcd_io/etcd/server/v3/auth/NewAuthStore.lean`): the auth store's
+  constructor in the mode `off`; the server Link's restatement `auth.wp_NewAuthStore`; the kit theorems
+  `authStoreKit_off` and `authSrvTP_off` (`etcdserver/AuthSrv.lean`) built on it.
+- **Defect:** none found in this change: the axiom is dead. No result uses it (`auth.wp_NewAuthStore` was an exported
+  restatement no other proof took; `authStoreKit_off`/`authSrvTP_off` had no users), so it only widened the trust base.
+- **Evidence:** `git grep` of the names over the tree: no user outside the deleted declarations; the server's store
+  comes from `auth.newAuthStore_on` (`NewAuthStoreOn.lean`, proved, kept) through `authSrvTPAt_on`; full build and
+  gates green; tcb `--check`: exactly one row gone (`axiom auth.NewAuthStore.wp_proof`).
+- **Change (before → after):** the spec, the axiom, the two kit theorems and the Link entry (`auth_NewAuthStore`,
+  `etc/link-lean-first-server.txt`; Link regenerated) deleted, with the axiom's `etc/axiom-tok-allow.txt` entries and
+  `trunc`; docstrings that named them now say they are deleted.
+- **Decision:** approved, coordinator-E #92 7591800611.
+## 2026-12-10 — grpc-prometheus's `UnaryServerInterceptor`: the call's `FullMethod` valid UTF-8 (a false trust-boundary axiom; branch `prom-utf8/2026-12-10`; coordinator-E #92 7589434175)
+
+- **Spec:** `grpc_prometheus.ServerMetrics.UnaryServerInterceptor.spec`
+  (`Spec/github_com/grpc_ecosystem/go_grpc_middleware/providers/prometheus/ServerMetrics__UnaryServerInterceptor.lean`),
+  asserted by the axiom `grpc_prometheus.ServerMetrics.UnaryServerInterceptor.wp_proof`; its post is
+  `□ ∀ Q, srvInterceptorOk ic True Q` (`Proof/google_golang_org/grpc/InvGrpcBase.lean`), the server interceptor
+  contract, which `srvInterceptorNR` (etcd's own `newUnaryInterceptor`, `v3rpc.Server.spec`'s post) repeats.
+  SpecPlan: no spec of grpc-prometheus; its interceptor vocabulary (`v3rpc/Api.lean`'s `icEtcdOk`, `FullMethod ↦□ m`)
+  has the same gap if a grpc-prometheus spec is ever stated over it.
+- **Defect:** the axiom is false. `srvInterceptorOk` lets the interceptor be called with any `info` that `srvInfoIs`
+  admits, i.e. any `FullMethod` string, and claims it then never panics. grpc-prometheus's interceptor splits
+  `FullMethod` into the service and method label values and calls `CounterVec.WithLabelValues` in `ServerReporter`,
+  before the handler; client_golang v1.24.1's `WithLabelValues` panics on a label value that is not valid UTF-8
+  (`counter.go:283-288`, `validateLabelValues` `labels.go:166-184`). A program calling the interceptor with its own
+  `&grpc.UnaryServerInfo{FullMethod: "/svc/\xff"}` panics where the axiom says it does not. Not an etcd bug: etcd's
+  `info`s are allocated by the generated handlers with constant, ASCII method names (`_KV_Put_Handler`, ...).
+- **Evidence:** `examples/axiomcx/promutf8` (`TestInvalidUTF8FullMethod`: three invalid names panic before the handler;
+  `TestTransparent`, `TestValidNonASCIIFullMethod`, `TestInvalidUTF8NoSlash` pass; go1.27.3, providers/prometheus
+  v1.1.0, go-grpc-middleware/v2 v2.3.4, client_golang v1.24.1, grpc v1.84.0, as etcd's server pins). Review:
+  `notes/axiom-review/prom-utf8-fullmethod.md` (found by the G1d review, `/shared/tmp/etcd-grove-d4/hserve/g1d/REVIEW.md`).
+- **Change (before → after):** the server interceptor contracts take one more premise, `srvInfoUtf8 info` (new,
+  `InvGrpcBase.lean`: `∃ fm, FullMethod ↦□ fm ∗ ⌜utf8Valid fm⌝`, `utf8Valid` of `Proof/unicode/utf8/Valid.lean`, Go's
+  `utf8.ValidString`), beside `srvInfoIs info`, in `srvInterceptorOk` and `srvInterceptorNR`; `srvInfoIs` is unchanged.
+  So the axiom's text is unchanged and claims less: no panic only for a call whose method name is valid UTF-8. The
+  proved interceptors (`newLogUnaryInterceptor`, `newUnaryInterceptor`) ignore the premise. The callers discharge it
+  where the `info` is allocated: `srvChainWP_of_ok` takes `srvInfoUtf8 info`, and the generic generated-handler lemmas
+  (`etcdserverpb/UnaryHandlerLemmas.lean`'s four `wp_unaryHandler*`, QuePaxa's copy in `Replica/UnaryHandler.lean`)
+  take `utf8Valid fullMethod`, which each generated handler's proof gives by `decide` on its constant name (after
+  merging `lean` `0b4b1757a0`: also `srvChainWP_of_nr`, `wp_unaryHandlerNRMd` and its two callers, `KvNRRangeLinked`,
+  `KvNRTxnLinked`). No new
+  axiom, `sorry` or `native_decide`. Expected trust-base move: this axiom's fingerprint only, claims less.
+- **Decision:** approved, coordinator-E #92 7589434175 ("the axiom-only premise ... `FullMethod` is valid UTF-8 ... The
+  generated handlers discharge it by `decide` on their constant names"; polarity claims less, E's to approve).
+  Placement in the shared interceptor contract (`srvInfoUtf8` in `srvInterceptorOk`/`srvInterceptorNR`) instead of the
+  axiom's text: approved, coordinator-E #92 7592510109 (the stream interceptor's same gap: its own branch, next).
 ### 2026-12-10 #92 item 8: `bootstrapBackend.spec`'s first start drops `syncBackendDir`'s commit bound (branch `robust-bbcommit/2026-12-10`)
 
 - **Spec:** `bootstrapBackend.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapBackend.lean`), its first-start
@@ -30914,6 +31275,18 @@ pass at fork `ffcd2bf`).
   `TestLiveInstallRetiredBackendMissesDB` (G1, G4), `TestLiveInstallTwoRetiredOverlap` (G3). Go is right in every case
   (spec/proof gaps, no bug); design `/shared/tmp/ps2/m6/finding10-design-d4.md`.
 - **Decision:** coordinator-E #92 7589517631: T1-T4 approved, per-open names (G3), take-back dropped.
+
+## 2026-12-10 — `KV_GetOn_dist`, `Txn_CommitOn_dist`, `New_user_dist`: the unused premise `∀ a b, Γ.au a = Γ.au b → a = b` dropped
+
+- **Specs:** `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/{KVGetOnDist,TxnCommitOnDist,NewUserDist}.lean`.
+- **Defect:** the three were interim axioms until #92 authd stage A (branch `robust-authd/2026-12-10`) and took the
+  injectivity of the members' auth names as a premise. Their proofs over the client's generic specs do not use it: the
+  Range and Txn entries' `_Datt` directions name the serving member's `Γ.au mid` only through `servedBy`, and
+  `New_user_dist` registers one plain `Authenticate` spec (`authnLogSpec`) at every endpoint, with no `Γ.au mid`.
+- **Change:** the premise is dropped from the three statements; their callers stop passing it. Claims more (a premise
+  dropped from a theorem), no axiom involved.
+- **Evidence:** the proofs `Proof/.../dist/{KVGetOnDist,TxnCommitOnDist,NewUserDist}.lean` at `b8265720b0` (`_hinj` unused).
+- **Decision:** coordinator-E #92 7593396436 ("Drop the unused premise ... dropping it only strengthens them").
 ### 2026-12-10 #92 tornwin-md: the unnamed WAL's metadata pinned at the `(2,0)` probe (data2-torn's (A1), option 1)
 
 - **Spec:** `walUnnP`/`walUnnAt` (robust `WalRestart.lean`): the fresh WAL store's content at the `(2,0)` tag, the
@@ -30992,3 +31365,86 @@ pass at fork `ffcd2bf`).
   field). No statement, contract, axiom or fingerprinted definition changes; (A1)/(A3)/(A4')/(A5)-(A7) wait for F-1.
 - **Decision:** approved, coordinator-E #84 7579347796 (design) and 7584761922 ("(A2) and image_clusterImageOk can land
   early").
+### 2026-12-10 #89 step 4a: the alarm store over an alarm set (branch `i89d4-alarm/2026-12-10`)
+- **Spec:** `v3alarm.AlarmStore.{Get,Activate,Deactivate,addToMap,restore,Recover}.spec`, `v3alarm.NewAlarmStore.spec`,
+  `schema.alarmBackend.{unsafeGetAllAlarms,GetAllAlarms}.spec`; defs `alarmSt`, `alarmBeOn`, `alarmEmpty`, `alarmLockInv`
+  (`v3alarm/Defs.lean`), new `v3alarm/AlarmSet.lean`, `AlarmMask.lean`.
+- **Defect:** the store's specs knew only the empty store (`alarmEmpty`, bucket `= ∅`, `Get` returns length 0), so the
+  NOSPACE alarm `backendUnderQuota` stands for cannot be reasoned about (step 4 of the plan). Spec gap.
+- **Change:** the store over `S : AlarmSet` (`alarmSt a be S`; bucket image `alarmBk S` through the proved `AlarmMember`
+  encoder): stronger posts for Activate/Deactivate/Get, `GetAllAlarms` at SpecPlan's form (`al = Sb`), `Recover`/
+  `NewAlarmStore` take `Sb` as a binder (today's callers `SnapApplyWalk`, `restoreAlarms` instantiate `Sb := []`),
+  `restore.spec` MIXED (needs a fresh map; both callers pass `make`). No row moves. Texts and polarity:
+  `/shared/tmp/etcd-grove-d4/i89/STEP4A.md`.
+- **Decision:** approved, coordinator-E #89 7597088196 (land on its own, after folding the `specS` variants into the specs).
+### 2026-12-10 #89 step 2 (G3): `storage.BackendQuota.Cost.spec`'s exact answer (branch `i89d4-cost/2026-12-10`)
+- **Spec:** `Spec/go_etcd_io/etcd/server/v3/storage/BackendQuota__Cost.lean` (proved), with the getters it calls,
+  `Spec/go_etcd_io/etcd/api/v3/etcdserverpb/RequestOp__GetRequest{Put,Txn}.lean` (proved, only caller `Cost`). SpecPlan:
+  `SpecPlan/Spec/go_etcd_io/etcd/server/v3/storage/BackendQuota__Cost.lean` ("the request's cost (some `int`)", "the
+  answer is not tied to the model").
+- **Defect:** post `True` (any `int`): the capped applier's `Cost(r) > 0` refusal (`capped.go:37-41`) is then
+  nondeterministic in the model (Q-G2/G3 above). The model `TxnModel` cannot carry the cost either: `putIgnVal` forgets the
+  request's value, which `costPut` counts (`quota.go:149`); the getters' posts were at that model (some request of it).
+- **Evidence:** Go `server/storage/quota.go:136-174`; `nonissues/etcd-capped-txn-cost-independent-of-member-quota.md` (the
+  capped applier's quota is the zero `BackendQuota`, so the answer is a function of the request).
+- **Change (before → after):** `Cost.spec`: pre `apply.quotaReqOk t r` → `∀ rm, storage.quotaReqOkM t r rm` (the same
+  heap, at a model: `storage.QuotaReq` = put's `OpFull` | the wire model `txn.TxnModelW` | lease grant;
+  `storage.quotaReqOk_M` gives one from `quotaReqOk`); post `True` → `⌜rm.fits → sint.Z c = rm.cost⌝` (`QuotaReq.cost`:
+  Go's cost over ℕ, exact below `2^63`). Getters: pre `txn.requestOpIs0 p op` → `txn.requestOpIsW p op` (wire op;
+  `txn.requestOpIs0_W` the bridge), post the request the operation holds (put: `putRequestIs r o` of its own `o`; txn:
+  `txnRequestIsW r ⟨cs,ts,es⟩`; else `nil`). Proved specs, claim more. New defs: `QuotaCost.lean` (`apply.txnHasPut`,
+  `storage.txnCost`, `txnCostFits`, `txnCost_pos_iff`, `cost_answer_pos_iff`), `QuotaReqOk.lean`. SpecPlan's text stays
+  weaker (no SpecPlan edit proposed until step 3 fixes the capped model).
+- **Open (step 3):** `txnCostFits` is not derivable from the apply side's facts (`rqOk .txn`: `putsLe etcdKeyMax`, no op
+  count; `checkTxnRequest`'s per-level budget admits ~3^(maxTxnOps/3) operations, and the apply side does not record it).
+  Proposed: `rqOk .txn` gains `∀ tw, rq.txnW = some tw → storage.txnCostFits tw`, produced as `entryPutsOk` is, at
+  `processInternalRaftRequestOnce`'s `MaxRequestBytes` check (`v3_server.go:1099`), from a pure lemma `txnCost tw ≤ 64 *
+  bs.length` over `irrDecode` (no new trust) or a law of `proto.MarshalIRR` (claims more of an axiom). STEP2.md §3.
+- **Decision:** approved, coordinator-E #89 7595844611 (step 2 as is; the producer route for step 3: `rqOk .txn` gains
+  `txnCostFits` of the request's wire txn, discharged by a pure lemma over the defined decoder, `txnCost ≤ 64 · |bs|`, from the
+  `MaxRequestBytes` check on the `irrPutsLe` route; built after promise-ghost lands, keeping `txnPre`'s `rq.txnW` fact).
+### 2026-12-10 #89: storage's package fact `quotaInit` (the init fact `True` until now)
+- **Spec:** `go_etcd_io.etcd.server.v3.storage`'s `IsPkgInit` instance (`Proof/go_etcd_io/etcd/server/v3/etcdserver/apply/Base.lean`),
+  generated proof `Proof/go_etcd_io/etcd/server/v3/storage/InitLinked.lean` (`etc/gen-init.py`'s storage entry).
+- **Defect:** `True` keeps nothing of the package variables `NewBackendQuota` reads (`server/storage/quota.go:66-124`): the gauge
+  `quotaBackendBytes` with its `Set`, `DefaultQuotaSize`, `maxQuotaSize`, `quotaLogOnce`; so `NewBackendQuota` cannot be proved
+  (step 9). Spec/proof gap; Go writes them only in the package initializer.
+- **Change:** `define_is_pkg_init iprop(True)` → `define_is_pkg_init quotaInit`, `quotaInit` = the gauge read-only with
+  `metric.gaugeSetSpec`, the two strings read-only (existential values), `sync.isOnce quotaLogOnce True True`; proved by the
+  generated initializer proof. Reach: 13 axioms, all taking `isPkgInit storage` in their pre (claim less); none produces it.
+  `/shared/tmp/etcd-grove-d4/i89/STEP9-INIT.md`.
+- **Decision:** approved, coordinator-E #89 7594903130 (land on its own, before step 9).
+### 2026-12-10 — `hKBnone`: the data client as a family over a lineage (`DataClF`), the member invariant's phase tie
+
+- **Spec:** `I_comp_crash`'s parked `hKBnone : ⊢ ⌜k = .none⌝ -∗ P.cl.KBnone` (`CompLaws.lean`); `CompP.cl : DataCl`;
+  `unsavedTie`/`memberInvR` (`MemberInv.lean`); `compCrashLent.law`'s wand premise; `DataCl` and `dataKBLeft`
+  (`DataRep.lean`).
+- **Defect:** `hKBnone` is a closed entailment to an exclusive resource: false at the intended witness (`wal.Create`'s
+  one-shot `dghostVar γc (own 1) none`), and no hypothesis of `I_comp_crash` carries `KBnone`. A witness fixed in `P`
+  cannot be allocated at the first start nor reset at `wal.Discard`; re-allocating it at each fresh boot breaks
+  `I_comp_boot_fresh` (the carry's payload is at the old name). The reset needs the payload's pin half, which the data
+  component drops wherever no backend is left (`dataKBLeft`'s empty disjunct holds nothing).
+- **Evidence:** etcd fork `ffcd2bf` (= `94728676f` + vse-final) `bootstrap.go`: while no WAL exists the backend's only
+  commits are `CreateMetaBucket` (:342/:319) and its defrag (:344/:321), before `wal.Create` (:894/:871); `Create` shoots
+  only at its end, after `Fsync(pdir)` (`wal.go:269`); an unsaved WAL is discarded only after `removeBackendDurably`
+  (:93-96). Go test `examples/premisefix/bootfresh_meta` (`TestBootFreshMetaOnlyBackend`). Design and the two stops:
+  `/shared/tmp/ps2/s0/kbnone-design.md` (Addendum, Addendum 2).
+- **Change (before → after):** (C′) `CompP.cl : DataCl` → `DataClF` (`KBc`, `KBnone`, `KBshot`, `KBown` indexed by a
+  lineage `γ`; `KBreset : KBown γ ∗ KBshot γ ==∗ KBnone γ ∗ KBown γ`; `KBalloc`; `.at γ : DataCl`), the lineage
+  `CompN.γkb` allocated once at the first start; `unsavedTie` → `phaseTie` (`.none ↦ KBnone γ`; the named `.unsaved`
+  disjuncts with `KBshot γ`, the unnamed one with `KBnone γ`); `compCrashLent.law` and `compCrashCreated_holds` drop
+  their `KBnone` wands; `compDiskF` carries the tie's KB side. `DataCl` gains `KBown` and `KBdrop : KBc Dl Dc ⊢ KBown`;
+  `dataKBLeft`'s empty disjunct holds `KBown`; the reset is done inside `dataCloseRm`. Concrete witness `kbRunClF`
+  (`KBnoneWitness.lean`, every field proved). No axiom.
+- **Decision:** approved, coordinator-E #84 7589932522, 7589978449, 7590109487, 7590119775, 7590302125, 7590316133
+  ((C′)), 7590828870 and 7590866513 (`KBown`, `KBdrop`, `dataKBLeft`, `KBreset` restated).
+- **Amendment (2026-12-10, coordinator-E #84 7591347067, approved 7591413896):** `BtFData.Pm` (`BootFirstComp.lean`)
+  takes the client `DataCl GF` in place of its `CoupleCtx`; `memberInvX X cl …` carries the member invariant's shot
+  side `KBs` existentially, with the pure reset premise `cl.KBown ∗ KBs ⊢ |==> (cl.KBnone ∗ cl.KBown)` (at `I_comp`:
+  `P.cl.KBshot N.γkb`, `P.cl.KBreset N.γkb`), so that the removal (`dataCloseRm`) and `wal.Discard`
+  (`dataDiscardUpd`) re-arm the tie's `KBnone`. `DataCl.hKOt : Timeless KBown` (what `dataKBLeft`'s timeless
+  instance needs) accepted with it.
+- **Second amendment (2026-12-10, coordinator-E #84 7591523574, approved 7591553803):** the tie's KB side timeless,
+  beside `hKOt`: `DataCl.hKNt : Timeless KBnone`, `DataClF.hKNt`/`hKSt` (`KBnone γ`, `KBshot γ`), and `⌜Timeless KBs⌝`
+  in `memberInvX`'s existential. The removal and `wal.Discard` open the member invariant without a later credit and now
+  use the tie's `KBnone`/`KBs` (the reset), not only carry it back. Concrete: `kbRunNone`, `kbRunShot` (ghost vars).
