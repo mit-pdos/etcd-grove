@@ -31369,3 +31369,17 @@ pass at fork `ffcd2bf`).
   half `walHdlP γhw2`; `bootRestartG.lens_storeR`'s `PostH` is the new `walRestartPostR`; restarts end in
   `walRestartPostH2`'s second disjunct. `walRestartPostH2`'s first disjunct (and `walRestartPostH_2`) is then unused, kept
   for a later cleanup.
+### 2026-12-10 — `catchUpWithBackend.spec`: branch 3 does not give `ViewR` back (M5 bootfix step 3, Round 10)
+
+- **Spec:** `bootstrappedWAL.catchUpWithBackend.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrappedWAL__catchUpWithBackend.lean`).
+  Corrects the entry "`catchUpWithBackend.spec` restated" above (commit 9536ccdb3d). Recorded before the edit.
+- **Defect:** the kit premise `Kr -∗ ∀ ci ciTerm rt, □ CIf (ci, ciTerm) -∗ ViewR (some (ci, rt)) -∗ ⌜…⌝ ={⊤}=∗ catchUpKit …`
+  consumes `ViewR (some (ci, rt))`, the only copy (`ReadConsistentIndexRaftTerm.spec`'s continuation gives it once,
+  spatial), and branch 3 of the post asks for it again; `catchUpKit` does not return it and `ViewR` is generic. Branch 3
+  (cases A and B) is unprovable as stated.
+- **Evidence:** the write path's proof (`Proof/.../etcdserver/bootstrappedWAL__catchUpWithBackend.lean`), everything else of
+  branch 3 proved; `/shared/tmp/ps2/s0/m5-round8.md`, "Round 10".
+- **Change (before → after):** branch 3 of the post loses `ViewR (some (ci, rt)) ∗`. The caller received it in its kit
+  proof, where it keeps what it needs (in `Qsv`/`Qsn`/`Qcl`/`KB`). Current callers (all through `spec_le`, branch 1) are
+  unaffected.
+- **Decision:** approved, coordinator-E #84 7595595651 (option (b)).

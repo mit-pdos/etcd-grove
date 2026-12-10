@@ -42,7 +42,8 @@ variable [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
    `Sync`; `nil` with `wal.st` the new hard state `st` (`catchUpHS`), the update's `Qsv st d`, the share back and
    the history written and synced to the new length. Case (B): `buildConfStateFromV3store`, `SaveSnapshot{ci, ciTerm, cs}`, `Save(st, nil)`, `Sync`,
    `Close`, then the reopen at `sn = {ci, ciTerm, cs}` (the caller's `reopenK`); `nil` with the WAL record's five
-   fields the reopen's and its post `KB`.
+   fields the reopen's and its post `KB`. The kit consumes the raft-term read's `ViewR (some (ci, rt))`; branch 3 does
+   not give it back (ledger 2026-12-10, Round 10, E #84 7595595651).
 
 The refusals format `cfg.BackendPath()`: the caller gives `cfg.DataDir`'s bound when the backend is ahead (ledger
 2026-12-10, "the guarded `DataDir` bound", E #84 7594156391). There is no write error: the share is at the area's `a.Sio`, which covers every inode (`a.cov`). Graceful callers
@@ -71,7 +72,7 @@ abbrev bootstrappedWAL.catchUpWithBackend.spec : Prop :=
           ∃ m : MetaCI, □ CIf m ∗ ⌜uint.nat m.1 ≤ uint.nat hs.Commit'⌝) ∨
        (⌜err ≠ GoInterface.nil⌝ ∗ w ↦ bw ∗ hsOpt bw.st' hs ∗ Kr ∗
           ∃ m : MetaCI, □ CIf m ∗ ⌜uint.nat hs.Commit' < uint.nat m.1⌝) ∨
-       (⌜err = GoInterface.nil⌝ ∗ ∃ (ci ciTerm rt : w64), □ CIf (ci, ciTerm) ∗ ViewR (some (ci, rt)) ∗
+       (⌜err = GoInterface.nil⌝ ∗ ∃ (ci ciTerm rt : w64), □ CIf (ci, ciTerm) ∗
           ⌜uint.nat hs.Commit' < uint.nat ci ∧ ciTerm ≠ W64 0⌝ ∗ snapOptCC bw.snapshot' sdq so ∗
           ((⌜catchUpInLog so ents ci ciTerm⌝ ∗ ∃ (hp : Loc) (d : WalDur),
               w ↦ { bw with st' := hp } ∗ hsOpt hp (catchUpHS hs ci ciTerm rt) ∗

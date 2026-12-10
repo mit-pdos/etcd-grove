@@ -24,6 +24,9 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.openWALFromSnapshot
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.Open
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.WAL__ReadAll
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.WAL__Close
+public import Spec.go_etcd_io.etcd.server.v3.storage.wal.WAL__Save
+public import Spec.go_etcd_io.etcd.server.v3.storage.wal.WAL__Sync
+public import Spec.go_etcd_io.etcd.server.v3.storage.wal.WAL__SaveSnapshot
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.Repair
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.WAL__RecordSnapshotDrop
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.ValidSnapshotEntries
@@ -87,6 +90,37 @@ theorem srvWalClose_linked [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
       go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.spec (GF := GF) (Sio := Sio) walSrvP walSrvMr := by
   intros
   exact walfs.go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_Close walSrvP walSrvMr
+
+/-- `WAL.Save` at the server's model, at every no-error set (`catchUpWithBackend`'s, M5 bootfix step 3). -/
+theorem srvWalSave_linked [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj]
+      (Sio : Fs.IoSet) [Fs.FsStepSat (Fs.NoIoErr Sio)] [Fs.FsStepSat (Fs.NoMapLockErr Sio)],
+      go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.spec (GF := GF) (Sio := Sio) walSrvP walSrvMr := by
+  intros
+  have L := walSrvPb_laws (GF := GF) (hG := hG) pbEntryC_codecOk_linked
+  have hHs := pbHsC_codecOk_linked (GF := GF) (hG := hG)
+  have Lhs := walSrvP_marshalHs (GF := GF) (hG := hG) hHs proto.MarshalPb.wp_proof
+  exact walfs.go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_Save walSrvP walSrvMr L.getIndex L.isEmpty
+    L.marshalEnt Lhs L.mustSync L.size L.zero (walSrvP_zeroSt hHs proto.MarshalPb.wp_proof)
+
+/-- `WAL.Sync` at the server's model, at every no-error set. -/
+theorem srvWalSync_linked [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj]
+      (Sio : Fs.IoSet) [Fs.FsStepSat (Fs.NoIoErr Sio)],
+      go_etcd_io.etcd.server.v3.storage.wal.WAL.Sync.spec (GF := GF) (Sio := Sio) walSrvP walSrvMr := by
+  intros
+  exact walfs.go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_Sync walSrvP walSrvMr
+
+/-- `WAL.SaveSnapshot` at the server's model, at every no-error set. -/
+theorem srvWalSaveSnapshot_linked [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj]
+      (Sio : Fs.IoSet) [Fs.FsStepSat (Fs.NoIoErr Sio)] [Fs.FsStepSat (Fs.NoMapLockErr Sio)],
+      go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.spec (GF := GF) (Sio := Sio) walSrvP walSrvMr := by
+  intros
+  have L := walSrvPb_laws (GF := GF) (hG := hG) pbEntryC_codecOk_linked
+  have hHs := pbHsC_codecOk_linked (GF := GF) (hG := hG)
+  have Lhs := walSrvP_marshalHs (GF := GF) (hG := hG) hHs proto.MarshalPb.wp_proof
+  exact walfs.go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_SaveSnapshot walSrvP walSrvMr L.isEmpty Lhs
 
 /-- `wal.Repair` at the server's marshaller. -/
 theorem srvWalRepair_linked [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
