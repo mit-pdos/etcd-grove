@@ -230,7 +230,7 @@ proves it, that case stays inside this law's hypotheses (`SCAFFOLD.md`'s open ob
 abbrev compCrashPreRaft.law (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
     (P : CompP etcdDistGF) : Prop :=
   ∀ (L L' : GooseLocalGS etcdDistGF) (V' : Fs.Hist) (N : CompN) (n : CompRN etcdDistGF) (w : WalAbs) (md : List w8)
-    (da : DataAbs) (ph : DataPh) (S : RaftState) (x : CrashNames),
+    (da : DataAbs) (ph : Perennial.EtcdGrove.Robust.DataPh) (S : RaftState) (x : CrashNames),
     N.c.dd = cfg.DataDir' ∧ P.walA L n.a ∧ N.c.R = n.a.R ∧ compGeo N.c n.a →
     C.γ.snapLoc id = some N.c.γd → w.born →
     (∀ σ0 : StorContents, walRead n.o.Hs = some σ0 → StorageHoldsHF S σ0) →
@@ -243,7 +243,7 @@ abbrev compCrashPreRaft.law (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.conf
       walRepR n.a n.γk n.γhw n.γnm n.γds w -∗ Perennial.EtcdGrove.Robust.walSaved N.γwf md -∗ dataBorn N.c.γf -∗
       Perennial.EtcdGrove.Robust.walAreaInv n.a -∗
       Perennial.EtcdGrove.Robust.dataBodyAt N.c P.cl n.g da ph -∗ Perennial.EtcdGrove.Robust.dataH N.c P.cl n.g -∗
-      raftState C.γ.cl id S -∗ nodeCrashTok C.γ.cl id x -∗
+      raftState C.γ.cl id S -∗ (letI : CrashGS etcdDistGF := (atCtx L).goose_crashGS; nodeCrashTok C.γ.cl id x) -∗
       (∃ σ0 : StorContents, ⌜walRead n.o.Hs = some σ0⌝ ∗ wal.crashImageR C.γ.cl S σ0) -∗
       ((∃ h : WalH etcdDistGF, ⌜h.toWalA = n.a⌝ ∗ Perennial.EtcdGrove.Robust.walHdlS n.γhw h ∗ srvWalKeep h ∗
           ∃ (Hs : WalHist) (m0 : Nat), walHistH h Hs true ∗

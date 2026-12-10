@@ -63,7 +63,7 @@ representation at the area `a` and its names `γk γhw` (`walRepR`), the WAL cli
 (`ghostVar γwa ½ w` and the pins: what the custody `P.dirC` takes), and the data client's (the closed backend's side at
 `run false`). -/
 structure RestartP where
-  Rw : GooseLocalGS etcdDistGF → WalA etcdDistGF → GName → GName → GName → WalAbs → IProp etcdDistGF
+  Rw : GooseLocalGS etcdDistGF → WalA etcdDistGF → GName → GName → GName → GName → WalAbs → IProp etcdDistGF
   Wc : WalA etcdDistGF → GName → GName → GName → WalAbs → IProp etcdDistGF
   Dc : DataN → DataG → GName → DataAbs → IProp etcdDistGF
 
