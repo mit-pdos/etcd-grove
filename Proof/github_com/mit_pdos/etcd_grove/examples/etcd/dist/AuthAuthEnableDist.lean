@@ -1,11 +1,13 @@
 /-
-`(*authClient).AuthEnable(ctx)` across machines, auth on, at the cluster view: an interim trust-boundary axiom (F7, `notes/etcd-dist-f7.md`;
-`notes/etcd-dist-plan.md` §18.4). The real Go is translated; the cross-machine proof needs #24's S2 client side,
-which retires it. Lean-first (no Rocq counterpart).
+`(*authClient).AuthEnable(ctx)` across machines, auth on, at the cluster view (F7, `notes/etcd-dist-f7.md`):
+proved over the client's `authClient.AuthEnable.spec` (#92 authd G2, 2026-12-10; until then an interim trust-boundary
+axiom). Lean-first (no Rocq counterpart).
 -/
 module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AuthAuthEnableDist
+public import Spec.go_etcd_io.etcd.client.v3.authClient__AuthEnable
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AuthOnClientAdmin
 
 @[expose] public section
 
@@ -28,32 +30,62 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-/-- **INTERIM: `Auth_AuthEnable_dist`** (`(*authClient).AuthEnable(ctx)` across machines; trust boundary until #24's S2 client side; the statement and its
-mirror are in the spec's docstring). What it asserts of clientv3 v3.6, grpc-go v1.84 (the model) and an auth-on
-etcd member over the net extension.
-
-**Why it is an axiom** (the standing rule's order): the real Go is translated and in one
-process its in-process counterpart (the spec's docstring names it) is proved over `Invoke`'s registration; across
-machines the call goes through grpc's `Invoke` over the net extension, where no proof establishes the protocols of
-any bytes. Since #84 part 2 AO3 `etcdSvc`'s auth-on entry for this method is defined (`etcdSvcOn`,
-`SvcOnDefs.lean`), and AO2's `_D` lemma derives this axiom's post from it given the token's binding in the
-requested log (`tokAttV`), which only an `Authenticate` entry would give (`notes/axiom-review/p2-AO3.md` §5,
-follow-up (a)); what is missing besides is the client side's proof over the transport (`Invoke` over the net
-extension, reading the entry off the address's table). A Go model with the same behaviour is the grpc model
-itself (the same gap).
-
-**Why it is true.** It is the in-process contract with the registration replaced by the address facts of the view
-(`servedBy`/`etcdAddrAt`: a success is answered only by `Serve_dist` at the member named), the token's binding
-replaced by the principal of the client's configuration (`principalOf`, `userOk`), member-local facts at the member's
-own names `Γ.au mid`/`Γ.ls mid`, which `Serve_dist`'s auth-on premise (`memberUpOnL`) ties to the member's exclusive
-resources, and an error arm that claims nothing (an invalid or expired token, a token another member has not yet
-applied, a permission refusal, a timeout or partition all return `err ≠ nil`).
-
-**Reviews** (`notes/axiom-review/`): `f7-b.md` (`d946f6cbda`) SOUND, `f7-rerev-a.md` (`6d9d9fd662`) SOUND. Unchanged since (`f7-changed-since-review.md`).
-
-Retired by #24's S2 client side (`etcdSvc` defined, `Invoke` over the net model). The statement does not
-change. -/
-axiom Auth_AuthEnable_dist.wp_proof : Auth_AuthEnable_dist.spec (GF := GF) (hG := hG)
+open Iris.ProofMode authon in
+/-- **`Auth_AuthEnable_dist`** (#92 authd G2, 2026-12-10; until then an interim axiom): the client's
+`authClient.AuthEnable` at the members' conjunction of `etcdSvcOn`'s `AuthEnable` entry (`isGrpcRpcsMd_on_any`), each
+attempt's precondition the entry's `_D` direction with the attempt's token fact taken in the history update and
+in the reply's update (`etcdAuthEnableSpecV_Datt`, C1's `userTokAt`), the reply told the member that served it
+(`adminAttemptPre`), its update eliminated after the call. -/
+theorem Auth_AuthEnable_dist.wp_proof (wp_AuthEnable : authClient.AuthEnable.spec (GF := GF) (hG := hG)) :
+    Auth_AuthEnable_dist.spec (GF := GF) (hG := hG) := by
+  intro π cl ap eps V Γ cfg γR ctx cd om Q hauth hr ho
+  iintro %Φ ⟨#Pc, Hlt, #Hac, Hom, Hctx, Hce, #Hau⟩ HΦ
+  ihave ⟨%conn, #Hobj, #Hat, #Hms⟩ := authClientAt_conn cl ap eps V Γ cfg $$ Hac
+  ihave ⟨%ms, %hms, #Hmids⟩ := membersAt_mids Γ eps $$ Hms
+  subst hms
+  iapply wp_fupd
+  wp_apply (wp_AuthEnable ap conn (ms.map Prod.fst) ctx om cd
+    (Perennial.EtcdGrove.client.anySpecMd ms (fun _ => etcdAuthEnableSpecV (GF := GF) Γ))
+    (fun _ => iprop(|={⊤}=> adminRepliedD (ms.map Prod.fst) Γ γR (principalOf cfg) irrAuthEnable Q))) $$ [Hlt Hom Hctx Hce]
+    as %resp %err ⟨Hlt, Hout⟩
+  · iframe Hlt Hobj Hom Hctx Hce
+    (try iframe Pc)
+    isplitl []
+    · iapply (isGrpcRpcsMd_on_any (Req := pbAuthEnableRequest) (Rep := pbAuthEnableResponse)
+        go!"/etcdserverpb.Auth/AuthEnable" Γ hauth (fun _ => etcdAuthEnableSpecV (GF := GF) Γ) false
+        (fun mid => by unfold etcdSvcOn; rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos rfl]; rfl) ms)
+      iexact Hmids
+    imodintro
+    inext
+    iapply (adminAttemptPre (Req := pbAuthEnableRequest) (Rep := pbAuthEnableResponse) Γ conn (principalOf cfg)
+      om ms (etcdAuthEnableSpecV (GF := GF) Γ) (etcdAuthEnableSpecV_mono Γ) ()
+      iprop(adminRepliedD (ms.map Prod.fst) Γ γR (principalOf cfg) irrAuthEnable Q) (fun _ => iprop(True)))
+    isplitl []
+    · iexact Hat
+    isplitl []
+    · imodintro
+      iintro %md #Hmd
+      iapply (etcdAuthEnableSpecV_Datt (ms.map Prod.fst) Γ γR hr (principalOf cfg) om ho conn md Q (fun _ => iprop(True)))
+      isplitl []
+      · imodintro; iintro %_; itrivial
+      isplitl []
+      · iexact Hmd
+      iexact Hau
+    iexact Hmids
+  iunfold authCallOut at Hout
+  icases Hout with (⟨%Herr, HQ⟩ | ⟨%Herr, -, -⟩)
+  · imod HQ with #Hr
+    imodintro
+    iapply HΦ
+    iframe Hlt
+    ileft
+    iframe Hr
+    ipureintro; exact Herr
+  · imodintro
+    iapply HΦ
+    iframe Hlt
+    iright
+    ipureintro; exact ⟨Herr.1, Herr.2.2⟩
 
 end proof
 
