@@ -41,7 +41,7 @@ theorem KV_DeleteOn_dist.wp_proof (wp_DeleteG : kv.Delete.specG (GF := GF) (hG :
   ihave ⟨%ms, %hms, #Hmids⟩ := membersAt_mids Γ eps $$ Hms
   subst hms
   wp_apply (wp_DeleteG api conn (ms.map Prod.fst) ctx om cd key sl gs
-    (anySpecMd ms (fun x => (fun _ => etcdDeleteSpecVOn (GF := GF) Γ) x.2))
+    (Perennial.EtcdGrove.client.anySpecMd ms (fun x => (fun _ => etcdDeleteSpecVOn (GF := GF) Γ) x.2))
     (fun r => iprop(∃ σ : KVState, Q σ ∗
       ⌜r.deleted = W64 ((rangeIn σ.kvs (deleteWireOf (opDeleteModel key gs))).length : Int) ∧
         r.prevs = (if (deleteWireOf (opDeleteModel key gs)).base.prevKV then rangeIn σ.kvs (deleteWireOf (opDeleteModel key gs)) else []) ∧
