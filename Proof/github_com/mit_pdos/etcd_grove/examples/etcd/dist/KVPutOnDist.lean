@@ -62,11 +62,11 @@ theorem KV_PutOn_dist.wp_proof (wp_PutG : kv.Put.specG (GF := GF) (hG := hG)) :
       inext
       iapply (attemptPre_any (Req := pbPutRequest) (Rep := pbPutResponse) Γ conn om ms (fun _ => etcdPutSpecVOn (GF := GF) Γ)
         (fun _ => etcdPutSpecVOn_mono Γ) (putWireOf (opPutModel key val gs))
-        (fun r => iprop(∃ σ : KVState, Q σ ∗
+        (fun (r : PutRespM) => iprop(∃ σ : KVState, Q σ ∗
       ⌜r.hdr.revision = W64 ((σ.rev + 1 : Nat) : Int) ∧ kvRevFits (σ.rev + 1) ∧ kvLogOk σ⌝ ∗
       writeCheckedD (ms.map Prod.fst) Γ γR (principalOf cfg) (irrPut (putWireOf (opPutModel key val gs))) L₀))
         (fun _ => iprop(True))
-        (fun _ r => writePostD (ms.map Prod.fst) Γ γR (principalOf cfg) (irrPut (putWireOf (opPutModel key val gs)))
+        (fun _ (r : PutRespM) => writePostD (ms.map Prod.fst) Γ γR (principalOf cfg) (irrPut (putWireOf (opPutModel key val gs)))
           L₀ Q (fun σ => r.hdr.revision = W64 ((σ.rev + 1 : Nat) : Int) ∧ kvRevFits (σ.rev + 1) ∧ kvLogOk σ)))
       isplitl []
       · imodintro

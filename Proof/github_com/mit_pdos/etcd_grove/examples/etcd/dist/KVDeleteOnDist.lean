@@ -64,14 +64,14 @@ theorem KV_DeleteOn_dist.wp_proof (wp_DeleteG : kv.Delete.specG (GF := GF) (hG :
       inext
       iapply (attemptPre_any (Req := pbDeleteRangeRequest) (Rep := pbDeleteRangeResponse) Γ conn om ms (fun _ => etcdDeleteSpecVOn (GF := GF) Γ)
         (fun _ => etcdDeleteSpecVOn_mono Γ) (deleteWireOf (opDeleteModel key gs))
-        (fun r => iprop(∃ σ : KVState, Q σ ∗
+        (fun (r : DelRespM) => iprop(∃ σ : KVState, Q σ ∗
       ⌜r.deleted = W64 ((rangeIn σ.kvs (deleteWireOf (opDeleteModel key gs))).length : Int) ∧
         r.prevs = (if (deleteWireOf (opDeleteModel key gs)).base.prevKV then rangeIn σ.kvs (deleteWireOf (opDeleteModel key gs)) else []) ∧
         r.hdr.revision = W64 ((kvOpStep (.deleteRange (deleteWireOf (opDeleteModel key gs))) σ).rev : Int) ∧ kvRevFits (σ.rev + 1) ∧
         kvLogOk σ ∧ kvLogOk (kvOpStep (.deleteRange (deleteWireOf (opDeleteModel key gs))) σ)⌝ ∗
       writeCheckedD (ms.map Prod.fst) Γ γR (principalOf cfg) (irrDeleteRange (deleteWireOf (opDeleteModel key gs))) L₀))
         (fun _ => iprop(True))
-        (fun _ r => writePostD (ms.map Prod.fst) Γ γR (principalOf cfg) (irrDeleteRange (deleteWireOf (opDeleteModel key gs))) L₀ Q
+        (fun _ (r : DelRespM) => writePostD (ms.map Prod.fst) Γ γR (principalOf cfg) (irrDeleteRange (deleteWireOf (opDeleteModel key gs))) L₀ Q
           (fun σ => r.deleted = W64 ((rangeIn σ.kvs (deleteWireOf (opDeleteModel key gs))).length : Int) ∧
             r.prevs = (if (deleteWireOf (opDeleteModel key gs)).base.prevKV then rangeIn σ.kvs (deleteWireOf (opDeleteModel key gs)) else []) ∧
             r.hdr.revision = W64 ((kvOpStep (.deleteRange (deleteWireOf (opDeleteModel key gs))) σ).rev : Int) ∧ kvRevFits (σ.rev + 1) ∧
