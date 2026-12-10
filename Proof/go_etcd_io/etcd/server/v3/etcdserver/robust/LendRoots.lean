@@ -23,6 +23,8 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvCrashImage
 public import GooseLang.Ext.Fs.PathAgree
 public import GooseLang.Ext.Fs.TreeSharedRoots
+public import Proof.go_etcd_io.etcd.server.v3.config.PathFits
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootSnapCarve
 
 @[expose] public section
 
@@ -86,6 +88,25 @@ theorem lendRoots_js_eq (R R' : Roots) (r : GoString) (cs : List GoString) (dq :
     iexact Hs
   iapply osPathS_agree_roots (L := hG.goose_localGS) R R' (joinPath r cs) dq DFrac.discard js J
     $$ Hr Hr' Hp Hp'
+
+/-- (#92 d4 M′ C2, 2026-12-10) **A root's snapshot directory is its `member/snap`** (`snapDirOf_joinPath` at a root of
+well-formed roots: `RootForm`'s names are path elements, so the root is a clean absolute path, as `etcdstart`'s
+`cleanAbsPath_of_rootForm`). What `lendRoots_js_eq` needs of the store's directory `c.dd`, whose root `(c.dd, jd) ∈ c.R`
+the born arms keep, at the take (no `cleanAbsPath` premise in reach there). -/
+theorem snapDirOf_joinPath_root {R : Roots} {dd : GoString} {jd : Ino} (hR : RootsOk R) (h : (dd, jd) ∈ R) :
+    config.snapDirOf dd = joinPath dd [go!"member", go!"snap"] := by
+  have hf := (hR.2.2 (dd, jd) h).1
+  obtain ⟨cs, hne, hok, hr⟩ := hf
+  simp only at hr
+  have hcl : cleanAbsPath dd := by
+    refine ⟨cs, hne, fun c hc => ?_, ?_⟩
+    · obtain ⟨h1, h2, h3, h4, -⟩ := hok c hc
+      exact ⟨h1, h4, h2, h3⟩
+    · rw [hr]
+      simp only [joinPath, List.nil_append, List.flatMap_def]
+      congr 1
+  rw [config.snapDirOf_cleanAbs (bootSnap.cleanAbs_of_cleanAbsPath hcl)]
+  simp [Fs.child, joinPath, List.append_assoc]
 
 end lendRoots
 

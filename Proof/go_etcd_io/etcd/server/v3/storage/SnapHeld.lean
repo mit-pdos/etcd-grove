@@ -107,7 +107,7 @@ theorem snapHeld_lend (p : GoString) (D : backend.Data) (R' : IProp GF) :
     snapHeld p D R' ⊢ |==> ∃ (js i : Fs.Ino),
       snapHeldQ p (1 : Qp).half js (fun i' => iprop(⌜i' = i⌝)) R' ∗
       backend.onFs iprop(∃ (R : Fs.Roots) (d b : GoString) (h : Fs.NamesH),
-        ⌜p = Fs.child d b ∧ Fs.NameOk b ∧ h.cur !! b = some (.file i)⌝ ∗ Fs.osSharedInv R ∗
+        ⌜p = Fs.child d b ∧ NameOk b ∧ h.cur !! b = some (.file i)⌝ ∗ Fs.osSharedInv R ∗
         Fs.osPathS R d DFrac.discard js ∗ Fs.osNames js (.only [b]) (DFrac.own (1 : Qp).half) h ∗
         backend.nameCrash h js b (backend.durNamed i) ∗ bbolt.fileHoldsMDurS i D) := by
   unfold snapHeld snapHeldQ backend.fileAtDurS

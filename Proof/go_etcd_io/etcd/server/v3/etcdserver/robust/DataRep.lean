@@ -1309,6 +1309,20 @@ theorem dataFloorT_mark (c : DataN) (cl : DataCl GF) (g : DataG) (x x0 n : Nat) 
     ileft; iexact Hl
   iexact Hmk
 
+/-- (#92 d4 M′ C2, 2026-12-10) **The take's closing of the floor, lent**: the authorities (the counter not raised: the take
+lends, it does not remove), the mark the take's update minted and the lend record at its directory give the lent floor. -/
+theorem dataFloorT_lend (c : DataN) (cl : DataCl GF) (g : DataG) (x n : Nat) (r : Bool) (j : w64) (Js : Ino)
+    (hn : n ≤ x + 1) :
+    monoNatAuthOwn (GF := GF) c.γix 1 x ∗ monoNatAuthOwn c.γrm 1 n ∗ dataTakeMark g j Js ∗ dataLend c cl g j Js ⊢
+      dataFloorT c cl g x r := by
+  iintro ⟨Hx, Hn, #Hmk, Hl⟩
+  unfold dataFloorT
+  iframe Hx; iexists n; iframe Hn
+  isplitr; · ipureintro; exact hn
+  iright; iexists j, Js
+  iframe Hmk
+  ileft; iexact Hl
+
 /-- (M′'s lend) **A born arm's floor at a crash**: the strict floor (every state keeps the counter at most `x + 1`), and
 what the take left: nothing, or its mark with the lend record, done, or committed (the rename's arm). -/
 theorem dataFloorT_crash (c : DataN) (cl : DataCl GF) (g : DataG) (x : Nat) (r : Bool) :
