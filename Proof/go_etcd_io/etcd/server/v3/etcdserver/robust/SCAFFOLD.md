@@ -1430,6 +1430,18 @@ No `sorry`, no `axiom`; defs tier; `lake build` of `BootRestartComp` passes on t
   unconsumed, to `I_comp_crash`'s existing `sorry` (CompLaws.lean, its comment). FALSE in reachable runs; never
   discharged. Not a law: no witness row. ((i′), the premise on `dataBoot_born`, was refused: its only caller is the
   sorry-free witness `Witness.dataBirth_boot`.)
+- **(M′) PAUSED (coordinator 2026-12-09), at `robust-scaffold-restcrash/2026-12-09` `121b4f69e3`, not on l2.** M′ had
+  grown to six specs, the rename and a new Fs ghost fragment; gap (L) stays the named, flagged `gapL_revLost` above.
+  Where it stopped (`/shared/tmp/zeldovich-coordinator/nomode-n3/logs/h7/lend/handoff.md`, last "Handoff point"): (a‴)
+  built green (r-a3c, `de1701a7e5`); C1 (the lend record, the floor's states, `DataCl.hImgT` with its witness
+  `srvImageM_timelessW`) built green on DataRep/SnapHeld/DataRestart (r-c1b, `d2100643b1`); `bootRestartS`'s premise
+  `dc.dd = cfg.DataDir' ∧ γ.snapLoc id = some dc.γd` with its witness `compRestartTie` (`f659bcb184`) and
+  `snapHeld_lend` (`121b4f69e3`) unbuilt. Blocker: under design (R) the record's `js = J` is unprovable at the crash
+  (pinning its roots to `c.R` needs `osSharedInv` on both sides, an invariant, while the store's body must be
+  timeless, R1). **Next step (A4):** a persistent, timeless roots fragment in the Fs extension's ghost state
+  (`GooseLang/Ext/Fs`, e.g. `rootsFrag R` agreeing with the state interpretation), proposed to its owners as an
+  independent change; with it `R = c.R` holds even in the ghost-only take and C1's original `c.R` pin works.
+  Not adopted: (A1) the record in its own invariant; (A5) a SCAFFOLD law for `js = J`.
 
 ## Follow-ups (not landing blockers)
 
