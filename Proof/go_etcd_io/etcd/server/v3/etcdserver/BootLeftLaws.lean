@@ -183,6 +183,15 @@ abbrev bootLeft.backend.law [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 
         bootBackendRows cfg bk γA cil d cl (Lk := Lk) ∗ bootBackendNew cl N γA d D (Ir := Ir) ∗
         backend.wbTok d.γB }}
 
+/-- (#85, F12 (D1), bdD3, 2026-12-10) **`bootstrapBackend`'s caller resources** (`bootLeft.backend.law`'s pre less
+the open's input): the feature gate, `ETCD_VERIFY` off, the term fact, the caller's link and row. `bootstrap.specDist`'s
+pre has them once; the first-start open (`bootLeft.backend.law`) and the `haveWAL` path's `bootstrapBackend(cfg, true)`
+(`bootLeft.fs.law`'s `haveBackend` item, case (D)) are exclusive arms, so each is given them whole. -/
+def bootLeft.haveRes (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (cl : Cluster) (Lk : TLink GF)
+    (Ir : backend.BNames → IProp GF) : IProp GF :=
+  iprop((⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
+    ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos cl ∗ Lk.B ∗ (∀ γB : backend.BNames, Ir γB))
+
 section inst
 variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 
@@ -237,7 +246,8 @@ abbrev bootLeft.fs.law : Prop :=
       bootLeft.snap.law cfg (Fsn p) (Fx0 p) ∧
       bootLeft.walExist.law cfg (Fw p) (Fx0 p) Fx (Ft p) ∧
       bootLeft.unsaved.law cfg (Ft p) (Fu p) (Fh p) (Fe p) ∧
-      bootLeft.haveBackend.law cfg iprop(Fh p ∨ Fe p) (Fh1 p) ∧ bootLeft.haveDirW.law cfg (Fh1 p) (Fh2 p) ∧
+      bootLeft.haveBackend.law cfg iprop((Fh p ∨ Fe p) ∗ bootLeft.haveRes cfg cl Lk Ir) (Fh1 p) ∧
+      bootLeft.haveDirW.law cfg (Fh1 p) (Fh2 p) ∧
       bootLeft.haveTorn.law cfg (Fh2 p) ∧
       bootLeft.rmBackend.law cfg (Fu p) (Fv p) ∧
       bootLeft.discard.law cfg (Fv p) Fx) ∧

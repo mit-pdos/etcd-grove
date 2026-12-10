@@ -161,23 +161,10 @@ def bootLeft.walTornR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a :
   iprop(⌜cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝ ∗ ⌜∃ jd, (cfg.DataDir', jd) ∈ a.R ∧ cfg.DataDir' ≠ a.r⌝ ∗
     walAreaTornA a (srvWalDirOf cfg.DataDir'))
 
-/-- (case (D)) **After `wal.Exist`'s `true`, and after `Unsaved`'s `(true, nil)`**: the torn area and the backend
-file's side. -/
-def bootLeft.sFtD (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF) : IProp GF :=
-  iprop(bootLeft.walTornR cfg a ∗ bootLeft.sFx0 cfg (a, .tornD))
-
 /-- (case (D)) **After `removeBackendDurably`**: the torn area, the backend's name free. -/
 def bootLeft.sFvD (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF) : IProp GF :=
   iprop(bootLeft.walTornR cfg a ∗
     (letI := a.ext; letI := a.semOk; letI := a.has; backend.fileFreeF (config.backendPathOf cfg.DataDir')))
-
-/-- **After `wal.Exist`'s `true`, in every case**: `bootLeft.sFt` (a clean blank WAL) in (A), (B), (C), `sFtD` in (D). -/
-def bootLeft.sFtL (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (p : bootLeft.Ix GF) : IProp GF :=
-  match p.2 with
-  | .fresh => bootLeft.sFt cfg p
-  | .blank => bootLeft.sFt cfg p
-  | .unnamed => bootLeft.sFt cfg p
-  | .tornD => bootLeft.sFtD cfg p.1
 
 /-- **After `removeBackendDurably`, in every case**: `bootLeft.sFv` in (A), (B), (C), `sFvD` in (D). -/
 def bootLeft.sFvL (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (p : bootLeft.Ix GF) : IProp GF :=

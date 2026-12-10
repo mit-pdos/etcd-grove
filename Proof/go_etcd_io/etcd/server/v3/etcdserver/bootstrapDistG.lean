@@ -267,8 +267,9 @@ theorem bootstrap.wp_proof_distG [π : Net.NetProtoGS]
           wp_apply hWarn
           · iexact Hzlg
           wp_join_done
-      wp_apply hHB $$ [HFh] as %bkl %berr Hb
-      · iframe HFh; try iframe #
+      wp_apply hHB $$ [HFh Hfg Hvoff HLB HIr] as %bkl %berr Hb
+      · iunfold bootLeft.haveRes
+        iframe HFh Hfg Hvoff HLB HIr; iframe #
       icases Hb with (%Hne | ⟨%Heq, HFh1⟩)
       · obtain ⟨bi, rfl⟩ : ∃ bi, berr = GoInterface.ok bi := by
           cases berr with

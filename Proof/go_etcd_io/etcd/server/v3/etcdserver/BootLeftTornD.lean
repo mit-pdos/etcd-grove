@@ -24,6 +24,7 @@ The states of all four cases together (`bootLeft.sFtL`, `sFvL`, `sFhL`, `bootLef
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootLeftLawsProof3
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootLeftDWF
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.BootFirstHardPath
 
 @[expose] public section
@@ -45,25 +46,26 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- (case (D)) **After `Unsaved`'s other arms** (`(false, nil)` or an error): the configuration's pure facts, the WAL
-directory the member's, the area's whole share, the root's durability and the crash token, the files with the pin's
-witness (`walFilesRH`, a hard stop; `walFilesTorn`, a crash-recorded tear), and the backend file's side (any
-leftover of a first start, `dbLeft … true`). -/
-def bootLeft.sFhD (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF) : IProp GF :=
+directory the member's (in its area), the area's whole share, the root's durability and the crash token, the files
+with the pin's witness (`walFilesRH`, a hard stop; `walFilesTorn`, a crash-recorded tear), and the backend file's side
+over the draft (`bootLeft.sFx0D`: a well-formed database or no file, `BootLeftDWF.lean`). -/
+def bootLeft.sFhD (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (cl : Cluster) (a : WalA GF) : IProp GF :=
   iprop(⌜cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝ ∗ ⌜∃ jd, (cfg.DataDir', jd) ∈ a.R ∧ cfg.DataDir' ≠ a.r⌝ ∗
-    ⌜a.dir = srvWalDirOf cfg.DataDir'⌝ ∗ walAreaHeld a 1 ∗
+    ⌜a.dir = srvWalDirOf cfg.DataDir' ∧ WalFs.InArea a.r a.dir go!"wal" ∧ cleanAbsPath a.r⌝ ∗ walAreaHeld a 1 ∗
     (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
      iprop(WalFs.dirDurable a.r ∗ WalFs.walCrashTok)) ∗
     (∃ (id cid : w64), walFilesRH a id cid walFresh [] ∨ walFilesTorn a id cid walFresh []) ∗
-    bootLeft.sFx0 cfg (a, .tornD))
+    bootLeft.sFx0D cfg cl a)
 
 /-- **After `Unsaved`'s other arms, in every case**: unreachable in (A), (B), (C) (`bootLeft.unsaved_holds`), `sFhD`
 in (D). -/
-def bootLeft.sFhL (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (p : bootLeft.Ix GF) : IProp GF :=
+def bootLeft.sFhL (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (cl : Cluster) (p : bootLeft.Ix GF) :
+    IProp GF :=
   match p.2 with
   | .fresh => iprop(False)
   | .blank => iprop(False)
   | .unnamed => iprop(False)
-  | .tornD => bootLeft.sFhD cfg p.1
+  | .tornD => bootLeft.sFhD cfg cl p.1
 
 /-- **A `haveWAL` path state in every case**: unreachable in (A), (B), (C), `F a` in (D). -/
 def bootLeft.FhL (F : WalA GF → Loc → IProp GF) (p : bootLeft.Ix GF) : Loc → IProp GF :=
@@ -73,32 +75,53 @@ def bootLeft.FhL (F : WalA GF → Loc → IProp GF) (p : bootLeft.Ix GF) : Loc �
   | .unnamed => fun _ => iprop(False)
   | .tornD => F p.1
 
-/-- **OPEN LAW (case (D)'s `haveWAL` path)**: at every configuration `bootstrap.specDist` covers and every WAL area
-`a`, some intermediate states `Fh1`, `Fh2` at which `bootstrapBackend(cfg, true)` from `bootLeft.sFhD cfg a` (an error
-or `Fh1`), `IsDirWriteable(cfg.WALDir())` (`Fh1` to `Fh2`) and `bootstrapWALFromSnapshot` (from `Fh2`: no return)
-hold. Go (fork `94728676f`): `recoverSnapshot`'s `ValidSnapshotEntries` fails at a hard stop and `bootstrap` returns
-the error; past a `Type`-0 record (`walFilesTorn`'s WT-1 case, or a hard stop it reads past) `openWALFromSnapshot`'s
-`ReadAll` fails and the member `Fatal`s (`BootLeft.lean`, `walAreaTornA`'s docstring).
+/-- (case (D)) **The `haveWAL` path's input at torn files**: `sFhD` at `walFilesTorn`, the backend's name holding a
+well-formed database (`backend.fileHolds`, `bootLeft.dbWF`), and `bootstrapBackend`'s caller resources. -/
+def bootLeft.tornIn (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (cl : Cluster) (Lk : TLink GF)
+    (Ir : backend.BNames → IProp GF) (a : WalA GF) : IProp GF :=
+  iprop(⌜cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝ ∗ ⌜∃ jd, (cfg.DataDir', jd) ∈ a.R ∧ cfg.DataDir' ≠ a.r⌝ ∗
+    ⌜a.dir = srvWalDirOf cfg.DataDir' ∧ WalFs.InArea a.r a.dir go!"wal" ∧ cleanAbsPath a.r⌝ ∗ walAreaHeld a 1 ∗
+    (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+     iprop(WalFs.dirDurable a.r ∗ WalFs.walCrashTok)) ∗
+    (∃ (id cid : w64), walFilesTorn a id cid walFresh []) ∗
+    (∃ D : backend.Data, backend.fileHolds (config.backendPathOf cfg.DataDir') D ∗ bootLeft.dbWF cl D) ∗
+    bootLeft.haveRes cfg cl Lk Ir)
 
-Not discharged here, and **not provable at `sFhD` as stated** (#85, bdD3, 2026-12-10): the proved pieces
-(`bootFirstG.haveWAL_hard_linked`, and proving-2's coming torn twin) take `bootFirstG.hardFh`'s input, which holds
-(1) `bootstrapBackend.specRestartAt`'s caller resources: the feature gate, `EtcdVerifyOff`, `srvTermPos cl`, `Lk.B`,
-`∀ γB, Ir γB`, which `bootstrap.specDist`'s pre has but `bootLeft.fs.law`'s file-system states cannot carry (the
-first-start open `bootLeft.backend.law` consumes the same `Lk.B` and `Ir`); and (2) the backend file as a database
-`backend.fileHolds … D` whose meta keys are well formed (`metaIs D m0`) and whose consistent index is `0` or a
-committed pair (`□ srvCIPair cl m0.1 m0.2`). `dataAreaLeftA a d true`'s `dbLeft … true` gives neither: any data `D`,
-or an interrupted `init` (`bbolt.fileInitC`). At a `D` whose `consistent_index` value is shorter than 8 bytes Go
-panics in `bootstrapBackend` (`bootstrap.go:326` `ci.ConsistentIndex()` → `schema/cindex.go:44`
-`binary.BigEndian.Uint64`), so this law is false at such a `D`: the precondition (case (D)'s data side) is wider than
-what Go leaves (etcd writes the meta keys only as 8-byte values, `schema/cindex.go:73-89`, and applies only committed
-entries: `nonissues/etcd-first-start-backend-ahead-of-unsaved-wal.md`). A spec gap of (D)'s precondition, not an etcd
-bug. -/
-abbrev bootLeft.haveWALD.law : Prop :=
-  ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF),
-  cfg.UnsafeNoFsync' = false → cfg.DataDir'.length < 2 ^ 60 → Fs.DirFits cfg.DataDir' → bootCfgOk cfg →
-  ∃ (Fh1 Fh2 : Loc → IProp GF),
-    bootLeft.haveBackend.law cfg (bootLeft.sFhD cfg a) Fh1 ∧ bootLeft.haveDirW.law cfg Fh1 Fh2 ∧
-    bootLeft.haveTorn.law cfg Fh2
+/-- **The hard path's linked laws** (the statement of `bootFirstG.haveWAL_hard_linked`,
+`robust/BootFirstHardPathLinked.lean`, a linking module: passed by the Link as
+`fun cfg N cl a id cid σ Hs qp D m0 Ds ms R' Lk Ir h1 h2 h3 h4 hU hD hN hA hC hP =>
+bootFirstG.haveWAL_hard_linked h_ConfState__String h_etcdserver_bootstrapBackendMetaSnap cfg N cl a id cid σ Hs qp D m0
+Ds ms R' Lk Ir h1 h2 h3 h4 hU hD hN hA hC hP`). -/
+abbrev bootLeft.haveWALHard.law : Prop :=
+  ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (N : Nat) (cl : Cluster) (a : WalA GF) (id cid : w64)
+    (σ : StorContents) (Hs : WalHist) (qp : Qp) (D : backend.Data) (m0 : MetaCI) (Ds : backend.Data) (ms : MetaCI)
+    (R' : IProp GF) (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
+    cfg.DataDir'.length < 2 ^ 60 → bootCfgOk cfg → N + 7 + bootWB ≤ backend.wbInit → storage.dbOpensOk →
+    cfg.UnsafeNoFsync' = false → a.dir = cfg.DedicatedWALDir' → a.dir ≠ [] →
+    WalFs.InArea a.r a.dir go!"wal" → cleanAbsPath a.r → Fs.PathFits a.dir →
+    bootFirstG.haveBackend.law (GF := GF) (hG := hG) cfg
+        (bootFirstG.hardFh cfg cl a id cid σ Hs qp D m0 Ds ms R' Lk Ir) (bootFirstG.hardFh1 a id cid σ Hs qp) ∧
+      bootFirstG.haveDirW.law (GF := GF) (hG := hG) cfg (bootFirstG.hardFh1 a id cid σ Hs qp)
+        (bootFirstG.hardFh1 a id cid σ Hs qp) ∧
+      bootFirstG.haveTorn.law (GF := GF) (hG := hG) cfg (bootFirstG.hardFh1 a id cid σ Hs qp)
+
+/-- **OPEN LAW (case (D)'s `haveWAL` path at torn files)**: from `bootLeft.tornIn` (the files `walFilesTorn`, a
+well-formed backend database, the caller resources), some states at which `bootstrapBackend(cfg, true)`,
+`IsDirWriteable(cfg.WALDir())` and `bootstrapWALFromSnapshot` (no return) hold. Go (fork `94728676f`): as at a hard
+stop, `recoverSnapshot` may return an error, else `openWALFromSnapshot`'s `ReadAll` fails past the torn type byte
+(WT-1, `nonissues/etcd-wal-torn-type-byte-unbootable.md`) and the member `Fatal`s. For proving-2's torn twin of
+`bootFirstG.haveWAL_hard` (#84, T1/T2: `walFilesRTI`), not yet on `robust-f12-d1e`; `bootstrapBackend.specRestartAt
+false` also asks `D ≠ ∅` and `storage.snapOpensOk` (its `nt = false` premise). -/
+abbrev bootLeft.haveWALTornD.law : Prop :=
+  ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (N : Nat) (cl : Cluster) (Lk : TLink GF)
+    (Ir : backend.BNames → IProp GF) (a : WalA GF),
+  cfg.UnsafeNoFsync' = false → cfg.DataDir'.length < 2 ^ 60 → Fs.DirFits cfg.DataDir' →
+  bootCfgOk cfg → N + 7 + bootWB ≤ backend.wbInit → storage.dbOpensOk →
+  ∃ (Ft1 Ft2 : Loc → IProp GF),
+    bootLeft.haveBackend.law cfg (bootLeft.tornIn cfg cl Lk Ir a) Ft1 ∧ bootLeft.haveDirW.law cfg Ft1 Ft2 ∧
+    bootLeft.haveTorn.law cfg Ft2
 
 end states
 
@@ -202,9 +225,9 @@ theorem bootLeft.exist_tornA
 theorem bootLeft.walExist_tornD
     (hE : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF],
       wal.Exist.spec (GF := GF) walCodec walSrvMr)
-    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF) :
-    bootLeft.walExist.law cfg (bootLeft.sFw cfg (a, .tornD)) (bootLeft.sFx0 cfg (a, .tornD)) (bootLeft.sFx cfg)
-      (bootLeft.sFtD cfg a) := by
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (cl : Cluster) (a : WalA GF) :
+    bootLeft.walExist.law cfg (bootLeft.sFw cfg (a, .tornD)) (bootLeft.sFx0D cfg cl a) (bootLeft.sFx cfg)
+      (bootLeft.sFtD cfg cl a) := by
   iintro %Φ ⟨#Hpkg, Hw, Hx⟩ HΦ
   iunfold bootLeft.sFw at Hw
   icases Hw with ⟨%hw, %hgeo, Hs⟩
@@ -227,23 +250,25 @@ theorem bootLeft.walExistL_holds
     (hE : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF],
       wal.Exist.spec (GF := GF) walCodec walSrvMr)
     (hC : bootFs.fsCtx.law (GF := GF))
-    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hd : Fs.DirFits cfg.DataDir') (p : bootLeft.Ix GF) :
-    bootLeft.walExist.law cfg (bootLeft.sFw cfg p) (bootLeft.sFx0 cfg p) (bootLeft.sFx cfg) (bootLeft.sFtL cfg p) := by
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (cl : Cluster) (hd : Fs.DirFits cfg.DataDir')
+    (p : bootLeft.Ix GF) :
+    bootLeft.walExist.law cfg (bootLeft.sFw cfg p) (bootLeft.sFx0L cfg cl p) (bootLeft.sFx cfg)
+      (bootLeft.sFtL cfg cl p) := by
   obtain ⟨a, c⟩ := p
   cases c with
   | fresh => exact bootLeft.walExist_holds hE hC cfg hd (a, .fresh) (fun h => nomatch h)
   | blank => exact bootLeft.walExist_holds hE hC cfg hd (a, .blank) (fun h => nomatch h)
   | unnamed => exact bootLeft.walExist_holds hE hC cfg hd (a, .unnamed) (fun h => nomatch h)
-  | tornD => exact bootLeft.walExist_tornD hE cfg a
+  | tornD => exact bootLeft.walExist_tornD hE cfg cl a
 
 /-- **`bootLeft.unsaved.law` in case (D)** (`wal.Unsaved.wp_tornA2`): `(true, nil)` and the state unchanged, or
 another answer and `bootLeft.sFhD`. -/
 theorem bootLeft.unsaved_tornD
     (hUn : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF],
       wal.Unsaved.spec (GF := GF) walSrvMr)
-    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF) :
-    bootLeft.unsaved.law cfg (bootLeft.sFtD cfg a) (bootLeft.sFtD cfg a) (bootLeft.sFhD cfg a)
-      (bootLeft.sFhD cfg a) := by
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (cl : Cluster) (a : WalA GF) :
+    bootLeft.unsaved.law cfg (bootLeft.sFtD cfg cl a) (bootLeft.sFtD cfg cl a) (bootLeft.sFhD cfg cl a)
+      (bootLeft.sFhD cfg cl a) := by
   have hP : Fs.PathFits a.dir := ⟨by have := a.fits.1; omega, a.fits.2⟩
   iintro %Φ ⟨#Hpkg, #Hzap, Ht⟩ HΦ
   iunfold bootLeft.sFtD at Ht
@@ -276,10 +301,10 @@ theorem bootLeft.unsaved_tornD
     rw [← hdir]
     iexact Ha
   · iright
-    ihave Hh : bootLeft.sFhD cfg a $$ [Hh Hd Hf Hx]
+    ihave Hh : bootLeft.sFhD cfg cl a $$ [Hh Hd Hf Hx]
     · iunfold bootLeft.sFhD
       iframe Hh Hd Hf Hx
-      ipureintro; exact ⟨hw, hgeo, hdir⟩
+      ipureintro; exact ⟨hw, hgeo, hdir, hp.2.1, hp.2.2.1⟩
     cases err with
     | nil =>
       ileft
@@ -298,15 +323,15 @@ theorem bootLeft.unsavedL_holds
     (hUn : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF],
       wal.Unsaved.spec (GF := GF) walSrvMr)
     (hC : bootFs.fsCtx.law (GF := GF))
-    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (p : bootLeft.Ix GF) :
-    bootLeft.unsaved.law cfg (bootLeft.sFtL cfg p) (bootLeft.sFtL cfg p) (bootLeft.sFhL cfg p)
-      (bootLeft.sFhL cfg p) := by
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (cl : Cluster) (p : bootLeft.Ix GF) :
+    bootLeft.unsaved.law cfg (bootLeft.sFtL cfg cl p) (bootLeft.sFtL cfg cl p) (bootLeft.sFhL cfg cl p)
+      (bootLeft.sFhL cfg cl p) := by
   obtain ⟨a, c⟩ := p
   cases c with
   | fresh => exact bootLeft.unsaved_holds hUn hC cfg (a, .fresh)
   | blank => exact bootLeft.unsaved_holds hUn hC cfg (a, .blank)
   | unnamed => exact bootLeft.unsaved_holds hUn hC cfg (a, .unnamed)
-  | tornD => exact bootLeft.unsaved_tornD hUn cfg a
+  | tornD => exact bootLeft.unsaved_tornD hUn cfg cl a
 
 /-- A `haveBackend.law` on `F` holds on `F ∨ F` (`Unsaved`'s two other arms, one state). -/
 theorem bootLeft.haveBackend_or (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (F : IProp GF)
@@ -320,23 +345,28 @@ theorem bootLeft.haveBackend_or (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
   iapply HΦ
   iexact Hr
 
-/-- **The `haveWAL` path's laws in every case** (vacuous in (A), (B), (C); `bootLeft.haveWALD.law`'s in (D)). -/
-theorem bootLeft.haveL_holds (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
-    (F1 F2 : WalA GF → Loc → IProp GF)
-    (hF : ∀ a, bootLeft.haveBackend.law cfg (bootLeft.sFhD cfg a) (F1 a) ∧ bootLeft.haveDirW.law cfg (F1 a) (F2 a) ∧
-      bootLeft.haveTorn.law cfg (F2 a))
+/-- **The `haveWAL` path's laws in every case** (vacuous in (A), (B), (C); `hF`'s in (D)). -/
+theorem bootLeft.haveL_holds (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (X : IProp GF)
+    (Fh : WalA GF → IProp GF) (F1 F2 : WalA GF → Loc → IProp GF)
+    (hF : ∀ a, bootLeft.haveBackend.law cfg iprop((Fh a ∨ Fh a) ∗ X) (F1 a) ∧
+      bootLeft.haveDirW.law cfg (F1 a) (F2 a) ∧ bootLeft.haveTorn.law cfg (F2 a))
+    (Fl : bootLeft.Ix GF → IProp GF)
+    (hFl : ∀ p, Fl p = match p.2 with | .tornD => Fh p.1 | _ => iprop(False))
     (p : bootLeft.Ix GF) :
-    bootLeft.haveBackend.law cfg iprop(bootLeft.sFhL cfg p ∨ bootLeft.sFhL cfg p) (bootLeft.FhL F1 p) ∧
+    bootLeft.haveBackend.law cfg iprop((Fl p ∨ Fl p) ∗ X) (bootLeft.FhL F1 p) ∧
       bootLeft.haveDirW.law cfg (bootLeft.FhL F1 p) (bootLeft.FhL F2 p) ∧
       bootLeft.haveTorn.law cfg (bootLeft.FhL F2 p) := by
   obtain ⟨a, c⟩ := p
+  rw [hFl]
+  have hFalse : bootLeft.haveBackend.law cfg iprop(((False : IProp GF) ∨ False) ∗ X) (fun _ => iprop(False)) := by
+    iintro %Φ ⟨-, -, ⟨H, -⟩⟩ HΦ
+    iexfalso
+    icases H with (H | H) <;> iexact H
   cases c with
-  | fresh => exact ⟨bootLeft.haveBackend_false cfg, bootLeft.haveDirW_false cfg, bootLeft.haveTorn_false cfg⟩
-  | blank => exact ⟨bootLeft.haveBackend_false cfg, bootLeft.haveDirW_false cfg, bootLeft.haveTorn_false cfg⟩
-  | unnamed => exact ⟨bootLeft.haveBackend_false cfg, bootLeft.haveDirW_false cfg, bootLeft.haveTorn_false cfg⟩
-  | tornD =>
-    obtain ⟨h1, h2, h3⟩ := hF a
-    exact ⟨bootLeft.haveBackend_or cfg _ _ h1, h2, h3⟩
+  | fresh => exact ⟨hFalse, bootLeft.haveDirW_false cfg, bootLeft.haveTorn_false cfg⟩
+  | blank => exact ⟨hFalse, bootLeft.haveDirW_false cfg, bootLeft.haveTorn_false cfg⟩
+  | unnamed => exact ⟨hFalse, bootLeft.haveDirW_false cfg, bootLeft.haveTorn_false cfg⟩
+  | tornD => exact hF a
 
 /-- **`removeBackendDurably` on the backend file's side beside any `W`** (`bootLeft.rmBackend_holds`'s proof, the WAL
 side a frame): an error, or `W` and the backend's name free. -/
@@ -417,14 +447,25 @@ theorem bootLeft.rmBackend_gen (hRm : removeBackendDurably.spec (GF := GF) (hG :
 /-- **`bootLeft.rmBackend.law` in every case**. -/
 theorem bootLeft.rmBackendL_holds (hRm : removeBackendDurably.spec (GF := GF) (hG := hG))
     (hC : bootFs.fsCtx.law (GF := GF))
-    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hd : Fs.DirFits cfg.DataDir') (p : bootLeft.Ix GF) :
-    bootLeft.rmBackend.law cfg (bootLeft.sFtL cfg p) (bootLeft.sFvL cfg p) := by
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (cl : Cluster) (hd : Fs.DirFits cfg.DataDir')
+    (p : bootLeft.Ix GF) :
+    bootLeft.rmBackend.law cfg (bootLeft.sFtL cfg cl p) (bootLeft.sFvL cfg p) := by
   obtain ⟨a, c⟩ := p
   cases c with
   | fresh => exact bootLeft.rmBackend_holds hRm hC cfg hd (a, .fresh)
   | blank => exact bootLeft.rmBackend_holds hRm hC cfg hd (a, .blank)
   | unnamed => exact bootLeft.rmBackend_holds hRm hC cfg hd (a, .unnamed)
-  | tornD => exact bootLeft.rmBackend_gen hRm hC cfg hd a true (bootLeft.walTornR cfg a)
+  | tornD =>
+    have h := bootLeft.rmBackend_gen hRm hC cfg hd a true (bootLeft.walTornR cfg a)
+    iintro %Φ ⟨#Hpkg, #Hzap, Ht⟩ HΦ
+    simp only [bootLeft.sFtL]
+    iunfold bootLeft.sFtD at Ht
+    icases Ht with ⟨Hr, Hx⟩
+    wp_apply h $$ [Hr Hx] as %err Hres
+    · iframe Hr; iframe #
+      iapply bootLeft.sFx0D_left cfg cl a $$ Hx
+    iapply HΦ
+    iexact Hres
 
 /-- **`bootLeft.discard.law` in case (D)** (`bootLeft.discard_holds`'s proof at the torn area's view: `Discard`
 uses the view, not the clean token). -/
