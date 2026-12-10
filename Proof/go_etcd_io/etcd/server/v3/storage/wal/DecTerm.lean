@@ -23,6 +23,7 @@ namespace EtcdGrove
 namespace WalFs
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode
+open WalEnc
 
 section term
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -101,7 +102,6 @@ theorem decUeS_yes (ueof err : GoInterface) (s : WalStop) (hs : s.unexpectedEOF 
     errIsYes (GF := GF) err ueof ⊢ decUeS ueof s err := by
   unfold decUeS
   rw [if_pos hs]
-  iintro H; iexact H
 
 /-- `decUeS` at a stop returning `io.ErrUnexpectedEOF` itself. -/
 theorem decUeS_self (ueof err : GoInterface) (s : WalStop) (hs : s.unexpectedEOF = true) (h : err = ueof) :
@@ -114,21 +114,18 @@ theorem decUeS_not (ueof err : GoInterface) (s : WalStop) (hs : s.unexpectedEOF 
     errTreeNot (GF := GF) err ueof ⊢ decUeS ueof s err := by
   unfold decUeS
   rw [if_neg (by simp [hs]), if_neg he]
-  iintro H; iexact H
 
 /-- What `decUeS` gives at a stop `errors.Is` takes for `io.ErrUnexpectedEOF`. -/
 theorem decUeS_yes_elim (ueof err : GoInterface) (s : WalStop) (hs : s.unexpectedEOF = true) :
     decUeS (GF := GF) ueof s err ⊢ errIsYes err ueof := by
   unfold decUeS
   rw [if_pos hs]
-  iintro H; iexact H
 
 /-- What `decUeS` gives at a hard stop. -/
 theorem decUeS_not_elim (ueof err : GoInterface) (s : WalStop) (hs : s.unexpectedEOF = false) (he : s ≠ .eof) :
     decUeS (GF := GF) ueof s err ⊢ errTreeNot err ueof := by
   unfold decUeS
   rw [if_neg (by simp [hs]), if_neg he]
-  iintro H; iexact H
 
 /-- `decUe` of an error `errors.Is` returns on. -/
 theorem decUe_term (e : GoInterface) : errIsTerm (GF := GF) e ⊢ decUe e := by
