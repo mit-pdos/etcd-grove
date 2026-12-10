@@ -8,6 +8,58 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-10: #92 item 4 (`I_comp_boot_fresh`): `compDiskF` gains the snapshot map's name and the lifecycle's tie; `compPreCreate.law` (gaps 1-3, proving-2's ruling #92 7575762587)
+
+- **Definitions** (`Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/robust/CompRealize.lean`, `compDiskF`; defs
+  tier, no spec text). BEFORE: `⌜N.c.dd = cfg.DataDir' ∧ P.walA L a ∧ N.c.R = a.R ∧ compGeo N.c a ∧ absOf init w d = .fresh ∧
+  w.fresh? = some k ∧ (∀ md, k ≠ .pending md) ∧ phaseOk P.cl.C k b⌝`. AFTER: `compGeo N.c a ∧ C.γ.snapLoc id = some N.c.γd ∧
+  N.c.rw = a.r ∧ …` (gaps 1 and 5) and `… ∧ phaseOk P.cl.C k b ∧ freshTie P.cl.C d b` (gap 2). (Gap 5, #92
+  7576031746/7576080640: `dataDirs` states `c.dd ≠ c.rw`, which nothing at the boot gave; the tie gives it with
+  `compGeo`'s `c.dd ≠ a.r`.)
+- **Law** (`CompLaws.lean`, beside `compKBRows.law`): `abbrev compPreCreate.law (P) : Prop := ∀ D, P.cl.C.preCreate D →
+  bkImage.bkPreImage D`, a hypothesis of `I_comp_boot_fresh`, `I_comp_boot`, `I_comp_laws` (gap 3, option (3a)); SCAFFOLD
+  row, owner M5 (`compPK`: `fun _ h => h` at the member's `cl`, `C := ⟨bkPreImage⟩`).
+- **Defects.** (1) `compKeep`'s `compIdsK` and the `.first` body's `d.snaps = ∅` (the carry's `snapSaved N.c.γd i` against
+  `slotProtoF`'s `ghostMapAuth γd 1 ∅`) need `snapLoc id = some N.c.γd`, which `compDiskI` has and `compDiskF` did not. (2) The
+  boot needs one stage `b` with `freshTie d b` and `phaseOk k b` (the `.first` body and `memberInvR`'s not-born arm share it);
+  `compDiskF` gave `freshTie` only at the carry's `∃ b'`, behind D10's `.none` guard (`P.cl.KBnone`, which the boot does not
+  hold). (3) `memBootFK.law`'s tie is in `bkPreImage`; the boot knows `P.cl.C.preCreate`.
+- **Producers.** `I_comp_first_X` (`compLife_alloc`'s `N.c.γd = γd`; `freshTie _ DataAbs.empty .absent`), `I_comp_restCrash_fresh`
+  (carried), `compCrash_unbornF` (`hsl`; the carry normalized to its `b'`, the guard from a premise whose text is pending
+  proving-2's answer to #92 7575931056: `P.cl.KBnone` guarded by the WAL phase, not unconditional, 7575762587).
+- **`dataBootF`** (`robust/DataBootF.lean`, new, defs tier): takes the gaps' facts as hypotheses (`freshTie cl.C d b`, the
+  map authority), so the rulings move only the assembly. It covers `dataIdleFresh`'s arms 1-2; arm 3 (`member/snap` left
+  by a crash) conflicts with `dataCodeF`'s whole call permission (gap 4, #92 7575931056, open).
+- **SpecPlan.** No spec of `SpecPlan/` names `compDiskF` or the comp laws: nothing to converge with.
+- **Decision.** proving-2 (H7 owner), #92 7575762587: gap 1 as proposed, gap 2 with the guarded premise, gap 3 (3a). Gap 3's
+  hypothesis and gap 2's parked obligation of `I_comp_crash` change law text on `I_comp_laws`: to coordinator-E on #84
+  before landing.
+- **Amendment (2026-12-10, gap 2 (b), proving-2 #92 7576141867).** `compCrash_unbornF` takes the wand
+  `(⌜k = .none ∨ ∃ md, k = .unsaved md⌝ -∗ P.cl.KBnone)`, in place of the `k = .none`-only form (7576014048 (a)) and of the
+  proposed `hUns` conjunct (dropped; `hUns` itself unchanged). Reason: the normalization's guard reads the carry's `d'`,
+  which a premise on the pre-crash `d` reaches only through `hdc` (D10 keeps it unconsumed; at `.opened`/`.moved` `d'.db` is
+  free). Parked at `I_comp_crash` as `hKBnone` (SCAFFOLD, beside `hUnsNamed`, same scope; F12 point 5).
+- **Amendment (2026-12-10, gap 5, bookkeeping, proving-2 allowed the inequality in 7576080640).** `compDiskF` states
+  `N.c.dd ≠ N.c.rw`, not the tie `N.c.rw = a.r`: `compCrash_unbornF` cannot produce the tie (`compKeep` does not carry
+  `N.c.rw`), and reads the inequality off the body's `dataDirs` (all three pre-birth phases).
+- **Amendment (2026-12-10, gap 4).** `dataIdleFresh`'s arm 3 (`member/snap` left by a crash: `compLeft_split`'s spine
+  disjunct) stays a named open case, `dataBootF_snapLeft` (`sorry`, SCAFFOLD row), until snap-lend R2 (`dataDirs`' made-but-
+  uncarved flag; ruled (ii) in 7576014048) lands. It is a spec/proof gap, not an etcd bug (#92 7575986650: `TouchDirAll`
+  accepts the existing directory, the Go test boots from it).
+- **Amendment (2026-12-10, gap 4, proving-2 #92 7577419314).** Gap 4: (ii)/R2 withdrawn, `dataCodeF`'s spine arm (C, definition
+  only); second gap open, a Go question. R2's "reassemble code's whole permission from `dataSnapCall` and the raw share" is
+  infeasible (#92 7577386498: the shares are existential). The second gap's Go question was answered the same day: nothing but `.touch`/`db`
+  reaches `member/snap` before the first `Save`, and the next boot handles the hypothetical leftovers
+  (`nonissues/etcd-snapdir-prebirth-leftovers.md`, two passing tests at `94728676f`), so it is a proof gap of the carved raw form.
+  Not yet applied: the `.first` body cannot hold arm 3 (its `.only [member]`/`.only [snap]` claims are discarded into the durable
+  spine, so no `DirCl` row; #92, this lead's follow-up).
+- **Amendment (2026-12-10, gap 4 applied, proving-2 #92 7577585910 approving 7577528196).** `dataBodyAt .first` is
+  `dataDirs`' body or `dataFirstLeft` (arm 3's rows as the idle has them, images unset, `γdr` whole); `dataCodeF` is
+  `∃ x, dataCodeFx` (the whole call permission, every `.first` step's arm) or `dataCodeFS` (the path, the spine, some share
+  of the permission). Definitions only, no statement changed; `dataFirst_open` and the unused `dataFirst_unlinkAbs` take
+  code's `γdr` half (which refutes the leftover), the unused `dataCodeF_o` is gone. `dataBootF_snapLeft` proved; the spine
+  arm's steps are SCAFFOLD's open rows (hTM's and hSS's spine cases, "record only `.touch`/`db` in the raw form").
+
 ## 2026-12-09: hNS H7 snap-lend hTM: `mkNew` (`os.Mkdir.specS`/`specSnc`, `os.MkdirAll`'s step) also gives the new directory's crash value, absent (`∀ K, K x → ∀ b, hJ.valAfter J K b = none`)
 
 - **Spec.** `Spec/os/Mkdir.lean` `mkNew` (the new directory's claim after the outcome, in `os.Mkdir.specS`/`specSnc`
