@@ -16,7 +16,9 @@ ruled on its texts: the branch is how the M0 texts are produced (E's "texts befo
   witnesses `notes/liveinst-test/`. Stage A done (branch `robust-liveinst/2026-12-10`): T2, the payload names per open
   (`DataO`, `dataKB o cl`, pins keyed by the open; `run`'s open is per-open, a restart's opens are the generation's
   `g.o`), and T3, the retired arm (`dataRetired o`/`dataLive o`; the mode's certificate and output `dataICw`/`dataOutw`).
-  Left: T1 (`DataPh.live j dur`, the retired pool, crash cases, `dataLive_ren`/`_dur`/`_open`).
+  T1 done (branch `robust-liveinst-t1/2026-12-10`): `DataPh.live j dur m`, the live take and its mark, the crash
+  cases, `dataLive_ren`/`_dur`/`_open` (`DataLive.lean`). Left: the callers (M6's apply thread supplies `cl.KBc Ds Ds`
+  and carries the boot's `dataTakeFree g x0`; the bound `x0 ≤ σ.commit` is open with M6, #92 7593284628).
 
 - **R1 (n4b, 2026-12-09; adopted by the coordinator):** a component's operation spec takes the caller's update in
   `osAUnc` shape (the token lent at each opening and returned before the step), not the plan §2.3's
