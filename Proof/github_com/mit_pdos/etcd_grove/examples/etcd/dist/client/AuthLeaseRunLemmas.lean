@@ -206,9 +206,9 @@ theorem anonCli_of_new (cl : Loc) (a : GoString) (V : WEnv GF) (Γ : DistView) :
   iunfold userCli
   iframe Hnc Hnp Hcfg
   isplitl []
-  · ipureintro; exact Hc.1
-  isplitl []
-  · unfold userTokAt
+  · isplitl []
+    · ipureintro; exact Hc.1
+    unfold userTokAt
     iapply (clientTokAt_mono cl [a] (fun _ => iprop(False)) _ (fun t => false_elim))
     iexact Htk
   ipureintro
