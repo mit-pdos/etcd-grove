@@ -33,6 +33,11 @@ One entry per defect, newest first, in this format:
 - **Decision.** Lead's call, pending the reach check (no axiom's trust base may mention `backend.newFileM`, `bbolt.openHold`,
   `bbolt.openedF`, `bbolt.DB.needsInit.spec`, `bbolt.nameHolds`, `backend.fileHolds`: `etc/tcb-report.py`'s `nomention`
   over all roots); #85 7588598932.
+- **Reach check (2026-12-10, full build of `bf46dd2a24`, `etc/tcb-report.py`, all 10333 roots).** No axiom mentions
+  `backend.newFileM`, `bbolt.openHold`, `bbolt.openedF` or `bbolt.DB.needsInit.spec` (the four definitions R2 changes).
+  Two mention the unchanged `bbolt.nameHolds`, `backend.fileHolds`, `backend.fileHoldsF`: `bootstrap.wp_proofRestart`
+  and `etcd_dist.Serve_dist.wp_proof`. Per the gate's rule (any mention of the six names stops it), R2 is on hold
+  for the lead's ruling; no spec edited.
 
 ## 2026-12-10: #92 item 4 (`I_comp_boot_fresh`): `compDiskF` gains the snapshot map's name and the lifecycle's tie; `compPreCreate.law` (gaps 1-3, proving-2's ruling #92 7575762587)
 
