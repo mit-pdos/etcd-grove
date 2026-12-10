@@ -31423,3 +31423,11 @@ pass at fork `ffcd2bf`).
   `(iw, Hs, dr, ic)`); `walOpenPost`/`walRestartPostR` keep code's half, catch-up's writes and `Close` update both halves,
   so c8's lens agrees on `(iw, Hs, dr, ic)` as the first open's does. `s0_gate` re-run.
 - **Decision:** approved, coordinator-E #84 7596662310 (G1 as P2, G2 acked, G3 as (a)). No axiom row moves.
+- **Correction (round 4, `/shared/tmp/ps2/s0/4b-round4.md`, H1; approved, coordinator-E #84 7596960459, in place of
+  (a)'s literal text):** the store's half of `γk` beside `walRep h w` pins nothing (the closed disjunct's incarnation,
+  history and ids stay existential; the lent disjunct cannot be refuted; `walStoreR_pin2`'s backward `inv_iff` cannot
+  produce a `γk` half). The open arm is `∃ h, walHdlCur γhw γhw2 h ∗ ⌜h.toWalA = a⌝ ∗ walRepK γk γhw2 h w`, with
+  `walRepK γk γhw2 h w := (walHdlS γhw2 h ∗ walRep h w) ∨ ∃ v, ghostVar γk ½ v ∗ walRepPin h v w` and `walRepPin h v`
+  `walRep h` with its closed disjunct indexed by `v` (at `v.dr = false`) and its lent disjunct only while `v.dr = true`;
+  laws `walRepK ⊢ walRep`, `walHdlS γhw2 h ∗ walRep h w ⊢ walRepK`. c8's witness `walRWQ2` gains code's half of `γk`.
+  Only the first open, `Create`'s end and `Close(.shared)` move `γk` (catch-up's writes do not).
