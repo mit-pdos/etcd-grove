@@ -29925,4 +29925,4 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   not the write); the shot of `γi` moves to that sync; (3) a crash at `γi` pending splits on the kept prefix: blank goes
   to `memberFirstL`, non-blank to `memberRestart`; (4) `WalAbs.born` excludes a blank synced prefix; (5) part 2 as
   #84 7571353418 with E's conditions (7578014135).
-- **Decision:** pending (texts to coordinator-E on #84; condition 3, d4's audit, posts before landing).
+- **Decision:** pending: texts to coordinator-E, #84 7578346165 (T1-T6, Q1); condition 3 (d4's audit) posts before landing.
