@@ -24,7 +24,7 @@ attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNe
     refine (?_, ?_, ?_, ?_, ?_, PUnit.unit)
     · exact ⟨etcd_dist.etcdDistGF_allG, default⟩
     · exact ⟨etcd_dist.etcdDistGF_allG, default, default, default, default, default, default, default, default, default,
-        default, default, default, default, default, default, default, default, fun _ => go!""⟩
+        default, default, default, default, default, default, default, default, fun _ => go!"", []⟩
     · exact ⟨etcd_dist.etcdDistGF_allG, default, default⟩
     · exact ()
     · exact ⟨etcd_dist.etcdDistGF_allG, default, default, default⟩
