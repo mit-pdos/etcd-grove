@@ -272,19 +272,19 @@ theorem etcdAuthEnableSpecV_mono (Γ : DistView) :
 /-! ## An admin call's precondition at every member -/
 
 /-- **The precondition of a call to the endpoints of `ms` of a member-independent entry `S`, at every attempt**
-(`attemptPre_any` at the constant family): the entry from the attempt's token fact (`attTokV`), its reply's
-continuation under `|={⊤}=>` and told the member that served it. -/
+(`attemptPre_any` at the constant family): the entry from the attempt's token fact (`attTokV`), its reply `Ψ`
+told the member that served it gives the caller's `Φ`. (`Φ`, `Ψ` are explicit, so that a caller passes them with
+binders of the reply's model type as its spec states it: `iapply` unifies at reducible transparency.) -/
 theorem adminAttemptPre [π : NetProtoGS] {Req Rep : ProtoMsg GF} (Γ : DistView) (conn : Loc) (P : Option GoString)
     (om : GrpcMd) (ms : List (GoString × w64)) (S : GrpcSpecMd Req Rep) (hS : postMonoMd S) (m : Req.M)
-    (Post : IProp GF) (Ψe : GoString → IProp GF) :
+    (Φ Ψ : Rep.M → IProp GF) (Ψe : GoString → IProp GF) :
     attemptTokOk conn (userTokP (GF := GF) Γ.kv.rlog P) ∗
-      (□ ∀ md, attTokV conn Γ.kv.rlog P om md -∗
-        S md m (fun _ => iprop(|={⊤}=> ∀ mid : w64, servedBy (ms.map Prod.fst) Γ mid -∗ Post)) Ψe) ∗
+      (□ ∀ md, attTokV conn Γ.kv.rlog P om md -∗ S md m Ψ Ψe) ∗
+      (□ ∀ mid r, servedBy (ms.map Prod.fst) Γ mid -∗ Ψ r -∗ Φ r) ∗
       ([∗list] x ∈ ms, etcdAddrAt (Gg := hG.goose_globalGS) x.1 Γ x.2) ⊢
-      attemptPre conn om (anySpecMd ms (fun _ => S)) m (fun _ => iprop(|={⊤}=> Post)) Ψe := by
-  iintro ⟨#Hat, #Hpre, #Hms⟩
-  iapply (attemptPre_any Γ conn om ms (fun _ => S) (fun _ => hS) m (fun _ => iprop(|={⊤}=> Post)) Ψe
-    (fun _ _ => iprop(|={⊤}=> ∀ mid : w64, servedBy (ms.map Prod.fst) Γ mid -∗ Post)))
+      attemptPre conn om (anySpecMd ms (fun _ => S)) m Φ Ψe := by
+  iintro ⟨#Hat, #Hpre, #Hpost, #Hms⟩
+  iapply (attemptPre_any Γ conn om ms (fun _ => S) (fun _ => hS) m Φ Ψe (fun _ => Ψ))
   isplitl []
   · imodintro
     iintro %mid %md #Hmd
@@ -292,13 +292,17 @@ theorem adminAttemptPre [π : NetProtoGS] {Req Rep : ProtoMsg GF} (Γ : DistView
     iunfold attTokV
     iframe Hat Hmd
   isplitl []
-  · imodintro
-    iintro %mid %r #Hs H
-    imod H with H
-    imodintro
-    iapply H
-    iexact Hs
+  · iexact Hpost
   iexact Hms
+
+/-- The admin calls' reply step: an update to a post at any member that served the call. -/
+theorem adminReplyStep [π : NetProtoGS] (eps : List GoString) (Γ : DistView) (Post : IProp GF) (mid : w64) :
+    servedBy eps Γ mid ⊢ ((|={⊤}=> ∀ mid' : w64, servedBy eps Γ mid' -∗ Post) -∗ |={⊤}=> Post) := by
+  iintro #Hs H
+  imod H with H
+  imodintro
+  iapply H
+  iexact Hs
 
 end client
 

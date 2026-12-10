@@ -60,7 +60,8 @@ theorem Auth_UserGrantRole_dist.wp_proof (wp_UserGrantRole : authClient.UserGran
       inext
       iapply (adminAttemptPre (Req := pbAuthUserGrantRoleRequest) (Rep := pbAuthUserGrantRoleResponse) Γ conn (principalOf cfg)
         om ms (etcdUserGrantRoleSpecV (GF := GF) Γ) (etcdUserGrantRoleSpecV_mono Γ) (user, role)
-        iprop(adminRepliedD (ms.map Prod.fst) Γ γR (principalOf cfg) (irrUserGrantRole user role) Q) (fun _ => iprop(True)))
+        (fun (_ : Unit) => iprop(|={⊤}=> adminRepliedD (ms.map Prod.fst) Γ γR (principalOf cfg) (irrUserGrantRole user role) Q))
+        (fun (_ : Unit) => iprop(|={⊤}=> ∀ mid : w64, servedBy (ms.map Prod.fst) Γ mid -∗ adminRepliedD (ms.map Prod.fst) Γ γR (principalOf cfg) (irrUserGrantRole user role) Q)) (fun _ => iprop(True)))
       isplitl []
       · iexact Hat
       isplitl []
@@ -72,11 +73,18 @@ theorem Auth_UserGrantRole_dist.wp_proof (wp_UserGrantRole : authClient.UserGran
         isplitl []
         · iexact Hmd
         iexact Hau
+      isplitl []
+      · imodintro
+        iintro %mid %_ #Hs H
+        imod H with H
+        imodintro
+        iapply H
+        iexact Hs
       iexact Hmids
     ipureintro; exact Hp.1
   iunfold authCallOut at Hout
   icases Hout with (⟨%Herr, HQ⟩ | ⟨%Herr, -, -⟩)
-  · imod HQ with #Hr
+  · imod HQ with Hr
     imodintro
     iapply HΦ
     iframe Hlt

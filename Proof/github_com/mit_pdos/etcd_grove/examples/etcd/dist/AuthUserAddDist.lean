@@ -63,8 +63,10 @@ theorem Auth_UserAdd_dist.wp_proof (wp_UserAdd : authClient.UserAdd.spec (GF := 
       inext
       iapply (adminAttemptPre (Req := pbAuthUserAddRequest) (Rep := pbAuthUserAddResponse) Γ conn (principalOf cfg)
         om ms (etcdUserAddSpecV (GF := GF) Γ) (etcdUserAddSpecV_mono Γ) (⟨name, pw⟩ : UserAddW)
-        iprop(∃ um : apply.UserAddModel, ⌜um.name = name ∧ um.noPassword = false ∧ um.pwSure⌝ ∗
-          adminRepliedD (ms.map Prod.fst) Γ γR (principalOf cfg) (irrUserAdd um) Q) (fun _ => iprop(True)))
+        (fun (_ : Unit) => iprop(|={⊤}=> ∃ um : apply.UserAddModel, ⌜um.name = name ∧ um.noPassword = false ∧ um.pwSure⌝ ∗
+          adminRepliedD (ms.map Prod.fst) Γ γR (principalOf cfg) (irrUserAdd um) Q))
+        (fun (_ : Unit) => iprop(|={⊤}=> ∀ mid : w64, servedBy (ms.map Prod.fst) Γ mid -∗ ∃ um : apply.UserAddModel, ⌜um.name = name ∧ um.noPassword = false ∧ um.pwSure⌝ ∗
+          adminRepliedD (ms.map Prod.fst) Γ γR (principalOf cfg) (irrUserAdd um) Q)) (fun _ => iprop(True)))
       isplitl []
       · iexact Hat
       isplitl []
@@ -77,11 +79,18 @@ theorem Auth_UserAdd_dist.wp_proof (wp_UserAdd : authClient.UserAdd.spec (GF := 
         isplitl []
         · iexact Hmd
         iexact Hau
+      isplitl []
+      · imodintro
+        iintro %mid %_ #Hs H
+        imod H with H
+        imodintro
+        iapply H
+        iexact Hs
       iexact Hmids
     ipureintro; exact Hp.1
   iunfold authCallOut at Hout
   icases Hout with (⟨%Herr, HQ⟩ | ⟨%Herr, -, -⟩)
-  · imod HQ with ⟨%um, %Hum, #Hr⟩
+  · imod HQ with ⟨%um, %Hum, Hr⟩
     imodintro
     iapply HΦ
     iframe Hlt

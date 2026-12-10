@@ -59,7 +59,8 @@ theorem Auth_AuthEnable_dist.wp_proof (wp_AuthEnable : authClient.AuthEnable.spe
     inext
     iapply (adminAttemptPre (Req := pbAuthEnableRequest) (Rep := pbAuthEnableResponse) Γ conn (principalOf cfg)
       om ms (etcdAuthEnableSpecV (GF := GF) Γ) (etcdAuthEnableSpecV_mono Γ) ()
-      iprop(adminRepliedD (ms.map Prod.fst) Γ γR (principalOf cfg) irrAuthEnable Q) (fun _ => iprop(True)))
+      (fun (_ : Unit) => iprop(|={⊤}=> adminRepliedD (ms.map Prod.fst) Γ γR (principalOf cfg) irrAuthEnable Q))
+      (fun (_ : Unit) => iprop(|={⊤}=> ∀ mid : w64, servedBy (ms.map Prod.fst) Γ mid -∗ adminRepliedD (ms.map Prod.fst) Γ γR (principalOf cfg) irrAuthEnable Q)) (fun _ => iprop(True)))
     isplitl []
     · iexact Hat
     isplitl []
@@ -71,10 +72,17 @@ theorem Auth_AuthEnable_dist.wp_proof (wp_AuthEnable : authClient.AuthEnable.spe
       isplitl []
       · iexact Hmd
       iexact Hau
+    isplitl []
+    · imodintro
+      iintro %mid %_ #Hs H
+      imod H with H
+      imodintro
+      iapply H
+      iexact Hs
     iexact Hmids
   iunfold authCallOut at Hout
   icases Hout with (⟨%Herr, HQ⟩ | ⟨%Herr, -, -⟩)
-  · imod HQ with #Hr
+  · imod HQ with Hr
     imodintro
     iapply HΦ
     iframe Hlt

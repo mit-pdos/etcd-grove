@@ -60,7 +60,8 @@ theorem Auth_RoleAdd_dist.wp_proof (wp_RoleAdd : authClient.RoleAdd.spec (GF := 
       inext
       iapply (adminAttemptPre (Req := pbAuthRoleAddRequest) (Rep := pbAuthRoleAddResponse) Γ conn (principalOf cfg)
         om ms (etcdRoleAddSpecV (GF := GF) Γ) (etcdRoleAddSpecV_mono Γ) name
-        iprop(adminRepliedD (ms.map Prod.fst) Γ γR (principalOf cfg) (irrRoleAdd name) Q) (fun _ => iprop(True)))
+        (fun (_ : Unit) => iprop(|={⊤}=> adminRepliedD (ms.map Prod.fst) Γ γR (principalOf cfg) (irrRoleAdd name) Q))
+        (fun (_ : Unit) => iprop(|={⊤}=> ∀ mid : w64, servedBy (ms.map Prod.fst) Γ mid -∗ adminRepliedD (ms.map Prod.fst) Γ γR (principalOf cfg) (irrRoleAdd name) Q)) (fun _ => iprop(True)))
       isplitl []
       · iexact Hat
       isplitl []
@@ -72,11 +73,18 @@ theorem Auth_RoleAdd_dist.wp_proof (wp_RoleAdd : authClient.RoleAdd.spec (GF := 
         isplitl []
         · iexact Hmd
         iexact Hau
+      isplitl []
+      · imodintro
+        iintro %mid %_ #Hs H
+        imod H with H
+        imodintro
+        iapply H
+        iexact Hs
       iexact Hmids
     ipureintro; exact Hp.1
   iunfold authCallOut at Hout
   icases Hout with (⟨%Herr, HQ⟩ | ⟨%Herr, -, -⟩)
-  · imod HQ with #Hr
+  · imod HQ with Hr
     imodintro
     iapply HΦ
     iframe Hlt

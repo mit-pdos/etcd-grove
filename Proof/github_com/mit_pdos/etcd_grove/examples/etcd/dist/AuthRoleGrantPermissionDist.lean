@@ -62,7 +62,8 @@ theorem Auth_RoleGrantPermission_dist.wp_proof (wp_RoleGrantPermission : authCli
       inext
       iapply (adminAttemptPre (Req := pbAuthRoleGrantPermissionRequest) (Rep := pbAuthRoleGrantPermissionResponse) Γ conn (principalOf cfg)
         om ms (etcdRoleGrantPermissionSpecV (GF := GF) Γ) (etcdRoleGrantPermissionSpecV_mono Γ) (name, (⟨permType, key, rangeEnd⟩ : auth.PermW))
-        iprop(adminRepliedD (ms.map Prod.fst) Γ γR (principalOf cfg) (irrRoleGrantPermission name (some ⟨permType, key, rangeEnd⟩)) Q) (fun _ => iprop(True)))
+        (fun (_ : Unit) => iprop(|={⊤}=> adminRepliedD (ms.map Prod.fst) Γ γR (principalOf cfg) (irrRoleGrantPermission name (some ⟨permType, key, rangeEnd⟩)) Q))
+        (fun (_ : Unit) => iprop(|={⊤}=> ∀ mid : w64, servedBy (ms.map Prod.fst) Γ mid -∗ adminRepliedD (ms.map Prod.fst) Γ γR (principalOf cfg) (irrRoleGrantPermission name (some ⟨permType, key, rangeEnd⟩)) Q)) (fun _ => iprop(True)))
       isplitl []
       · iexact Hat
       isplitl []
@@ -74,11 +75,18 @@ theorem Auth_RoleGrantPermission_dist.wp_proof (wp_RoleGrantPermission : authCli
         isplitl []
         · iexact Hmd
         iexact Hau
+      isplitl []
+      · imodintro
+        iintro %mid %_ #Hs H
+        imod H with H
+        imodintro
+        iapply H
+        iexact Hs
       iexact Hmids
     ipureintro; exact Hp.1
   iunfold authCallOut at Hout
   icases Hout with (⟨%Herr, HQ⟩ | ⟨%Herr, -, -⟩)
-  · imod HQ with #Hr
+  · imod HQ with Hr
     imodintro
     iapply HΦ
     iframe Hlt
