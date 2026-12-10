@@ -1699,7 +1699,7 @@ theorem dataBody_crash_opened : dataBodyCrashAt (GF := GF) (G := G) .opened := b
       iexists [], d'
       isplitr
       · ipureintro
-        exact ⟨.inl hc, hp', hsn, fun y hy => by cases hy, hcl hc, tie_floor hdbt hx hc,
+        exact ⟨.inl hc, hp', hsn, (fun y hy => by cases hy), hcl hc, tie_floor hdbt hx hc,
           fun h => absurd h (tie_none hdbt hc)⟩
       isplitr
       · unfold dataSnapDbIdle; ileft; ipureintro
