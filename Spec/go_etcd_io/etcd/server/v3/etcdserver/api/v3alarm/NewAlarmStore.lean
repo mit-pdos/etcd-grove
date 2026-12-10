@@ -100,6 +100,35 @@ abbrev v3alarm.NewAlarmStore.spec : Prop :=
       backend.rbOwnIn d.γB S (r.insert go!"alarm" ∅) ∗ backend.rbClaimToks d.γB d.P (· = go!"alarm") ∗
       isAlarmStore a ∗ alarmEmpty a d.be ∗ alarmApplyOk a }}
 
+/-- **`NewAlarmStore(lg, ab)` over a bucket holding the alarm set `Sb`** (#89 step 4, 2026-12-10): as
+`v3alarm.NewAlarmStore.spec` (its `Sb = []` instance, which `EtcdServer.restoreAlarms` still uses), the
+alarm bucket holding the image of `Sb` (`alarmBk Sb`, `Sb` without duplicates; absent counts as empty): the
+user's half at `Sb` (`alarmSt a d.be Sb`: `restore` adds every decoded alarm), the bucket still `alarmBk Sb`. -/
+abbrev v3alarm.NewAlarmStore.specS : Prop :=
+  ∀ (lg : Loc) (ab : GoInterface) (abl : Loc) (d : mvcc.KBReal) (W Pk : IProp GF) (qo : Qp)
+    (S : GoString → Prop) (r : GMap GoString backend.BktData) (Sb : AlarmSet),
+  S go!"alarm" → d.P.has mvcc.alarmBI →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm ∗
+      ⌜lg ≠ null⌝ ∗
+      ⌜ab = interface.mkOk
+        (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.schema.alarmBackend.ty) #abl⌝ ∗
+      ⌜abl ≠ null⌝ ∗
+      structFieldRef go_etcd_io.etcd.server.v3.storage.schema.alarmBackend go!"be" abl ↦□
+        (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
+          #d.be : GoInterface) ∗
+      structFieldRef go_etcd_io.etcd.server.v3.storage.schema.alarmBackend go!"lg" abl ↦□ lg ∗
+      backend.isBackend d.γB d.P W Pk d.be ∗ backend.bOpen d.γB qo ∗ backend.wbTok d.γB ∗
+      backend.wbTok d.γB ∗ backend.bkRPool d.γB d.P d.be ∗ threadTok ∗
+      backend.rbPart d.γB S r ∗ ⌜(r.lookup go!"alarm").getD ∅ = alarmBk Sb ∧ Sb.Nodup⌝ ∗
+      backend.rbClaimToks d.γB d.P (· = go!"alarm") }}
+    (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm.NewAlarmStore)) (Val #lg))
+      (Val #ab))
+  {{ (a : Loc) (err : GoInterface), RET (PairV #a #err); ⌜err = GoInterface.nil ∧ a ≠ null⌝ ∗
+      backend.bOpen d.γB qo ∗ backend.bkRPool d.γB d.P d.be ∗ threadTok ∗
+      backend.rbOwnIn d.γB S (r.insert go!"alarm" (alarmBk Sb)) ∗
+      backend.rbClaimToks d.γB d.P (· = go!"alarm") ∗
+      isAlarmStore a ∗ alarmSt a d.be Sb ∗ alarmApplyOk a }}
+
 end spec
 
 end EtcdGrove

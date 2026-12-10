@@ -54,6 +54,31 @@ abbrev v3alarm.AlarmStore.Recover.spec : Prop :=
       backend.bOpen γB qo ∗ backend.bkRPool γB P be ∗ threadTok ∗
       backend.rbOwnIn γB S (r.insert go!"alarm" ∅) ∗ backend.rbClaimToks γB P (· = go!"alarm") }}
 
+/-- **`a.Recover(ab)` over a bucket holding the alarm set `Sb`** (#89 step 4, 2026-12-10): as
+`AlarmStore.Recover.spec` (its `Sb = []` instance, which the snapshot path, `SnapApplyWalk`, still uses),
+the alarm bucket holding the image of `Sb` (`alarmBk Sb`, `Sb` without duplicates; absent counts as empty,
+`Sb = []`): the store on the backend at `be` holding `Sb` (`alarmSt a be Sb`: `restore` adds every decoded
+alarm to the fresh map), the bucket still `alarmBk Sb`. -/
+abbrev v3alarm.AlarmStore.Recover.specS : Prop :=
+  ∀ (a be0 abl lg be : Loc) (γB : backend.BNames) (P : backend.BParams) (W Pk : IProp GF)
+    (qo : Qp) (S : GoString → Prop) (r : GMap GoString backend.BktData) (Sb : AlarmSet),
+  S go!"alarm" → P.RB go!"alarm" = true → P.has mvcc.alarmBI →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm ∗
+      isAlarmStore a ∗ alarmBeOn a be0 ∗
+      alarmBkBeAddr abl ↦□ (interface.mkOk
+        (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #be :
+          GoInterface) ∗
+      alarmBkLgAddr abl ↦□ lg ∗ ⌜lg ≠ null⌝ ∗ ⌜abl ≠ null⌝ ∗
+      backend.isBackend γB P W Pk be ∗ backend.bOpen γB qo ∗ backend.wbTok γB ∗ backend.wbTok γB ∗
+      backend.bkRPool γB P be ∗ threadTok ∗
+      backend.rbPart γB S r ∗ ⌜(r.lookup go!"alarm").getD ∅ = alarmBk Sb ∧ Sb.Nodup⌝ ∗
+      backend.rbClaimToks γB P (· = go!"alarm") }}
+    (App (Val (a @!! go.GoType.PointerType v3alarm.AlarmStore.ty @!! go!"Recover"))
+      (Val #(alarmBkIface abl)))
+  {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ alarmSt a be Sb ∗
+      backend.bOpen γB qo ∗ backend.bkRPool γB P be ∗ threadTok ∗
+      backend.rbOwnIn γB S (r.insert go!"alarm" (alarmBk Sb)) ∗ backend.rbClaimToks γB P (· = go!"alarm") }}
+
 end spec
 
 end EtcdGrove
