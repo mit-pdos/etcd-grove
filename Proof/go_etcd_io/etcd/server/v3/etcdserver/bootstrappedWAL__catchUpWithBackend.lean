@@ -123,6 +123,23 @@ private theorem wp_snapOptCC_GetMetadata (p : Loc) (dq : DFrac) (o : Option Snap
     iframe
     ipureintro; exact Hnn
 
+/-- `n - 1` of a positive `int`, in range. -/
+private theorem sint_sub_one_bounds (x : w64) (h0 : sint.Z (W64 0) < sint.Z x) :
+    0 ≤ sint.Z (x - W64 1) ∧ sint.Z (x - W64 1) < sint.Z x := by
+  constructor <;> word
+
+private theorem sint_sub_one_toNat (x : w64) (h0 : sint.Z (W64 0) < sint.Z x) :
+    (sint.Z (x - W64 1)).toNat = sint.nat x - 1 := by
+  word
+
+/-- `ci - snapi - 1` as an index of the WAL's entries (contiguous above `snapi`, the last at or above `ci`). -/
+private theorem idx_bounds (c s len : w64) (L : Nat) (hs : uint.Z s < uint.Z c)
+    (hle : uint.nat c ≤ uint.nat s + L) (hL : L = sint.nat len) (h0 : 0 ≤ sint.Z len) :
+    (0 ≤ sint.Z (c - s - W64 1) ∧ sint.Z (c - s - W64 1) < sint.Z len) ∧
+      (sint.Z (c - s - W64 1)).toNat = uint.nat c - uint.nat s - 1 := by
+  subst hL
+  refine ⟨⟨?_, ?_⟩, ?_⟩ <;> word
+
 /-- The WAL read's entries (`walEntsIn walSrvP`) are as many as their pointers. -/
 private theorem walEntsIn_length (esL : List Loc) (ents : List EntryM) :
     WalFs.walEntsIn (GF := GF) walSrvP esL ents ⊢
@@ -281,7 +298,88 @@ theorem bootstrappedWAL.catchUpWithBackend.wp_proof
         ci_ptr ↦ c0 ∗ ciTerm_ptr ↦ t0 ∗ snapi_ptr ↦ (snapPairOf (so.map SnapC.model)).1 ∗ n_ptr ↦ bw.ents'.len ∗
         wal_ptr ↦ w ∗ w.[bootstrappedWAL, go!"ents"] ↦ bw.ents')))
       $$ [inLog HentsIn ci ciTerm snapi n wal Wents]
-    · sorry
+    · by_cases hpos : 0 < ents.length
+      · have hpz : sint.Z (W64 0) < sint.Z bw.ents'.len := by word
+        rw [decide_eq_true hpz]
+        wp_auto
+        wp_if_destruct
+        · -- `ci > snapi`: `ci <= wal.ents[n-1].GetIndex()`
+          have hsi := Hif
+          have hb := sint_sub_one_bounds bw.ents'.len hpz
+          rw [ite_eq_left_of_eq_true _ _ (eq_true hb)]
+          obtain ⟨lL, hlL⟩ : ∃ l, esL[ents.length - 1]? = some l := ⟨_, List.getElem?_eq_getElem (by omega)⟩
+          obtain ⟨eL, heL⟩ : ∃ e, ents[ents.length - 1]? = some e := ⟨_, List.getElem?_eq_getElem (by omega)⟩
+          have hix : (sint.Z (bw.ents'.len - W64 1)).toNat = ents.length - 1 := by
+            rw [sint_sub_one_toNat bw.ents'.len hpz, ← hL.1, hLE]
+          wp_apply wp_load_slice_index bw.ents' (sint.Z (bw.ents'.len - W64 1)) esL DFrac.discard lL hb.1 $$ [] as -
+          · iframe Hents; ipureintro; rw [hix]; exact hlL
+          ihave ⟨HentsIn, %eL', #HeL, %heL'⟩ := walEntsIn_get esL ents _ lL eL hlL heL $$ HentsIn
+          wp_apply (hEGI.1 lL DFrac.discard eL') $$ [] as -
+          · iframe HeL
+          rw [heL'.1]
+          have hlast : ents.getLast? = some eL := by rw [List.getLast?_eq_getElem?]; exact heL
+          have hcL := hcont _ _ heL
+          (try wp_auto)
+          wp_if_destruct
+          · -- in range: `wal.ents[ci-snapi-1].GetTerm() == ciTerm`
+            have hle : uint.nat c0 ≤ uint.nat (snapPairOf (Option.map SnapC.model so)).fst + ents.length := by
+              have := hcL; word
+            obtain ⟨hb2, hix2⟩ := idx_bounds c0 _ bw.ents'.len ents.length hsi hle
+              (by rw [← hLE]; exact hL.1) hL.2
+            rw [ite_eq_left_of_eq_true _ _ (eq_true hb2)]
+            have hkl : uint.nat c0 - uint.nat (snapPairOf (Option.map SnapC.model so)).fst - 1 < ents.length := by
+              have := hsi; omega
+            obtain ⟨lK, hlK⟩ : ∃ l, esL[uint.nat c0 - uint.nat (snapPairOf (Option.map SnapC.model so)).fst - 1]? =
+                some l := ⟨_, List.getElem?_eq_getElem (by omega)⟩
+            obtain ⟨eK, heK⟩ : ∃ e, ents[uint.nat c0 - uint.nat (snapPairOf (Option.map SnapC.model so)).fst - 1]? =
+                some e := ⟨_, List.getElem?_eq_getElem hkl⟩
+            wp_apply wp_load_slice_index bw.ents' _ esL DFrac.discard lK hb2.1 $$ [] as -
+            · iframe Hents; ipureintro; rw [hix2]; exact hlK
+            ihave ⟨HentsIn, %eK', #HeK, %heK'⟩ := walEntsIn_get esL ents _ lK eK hlK heK $$ HentsIn
+            wp_apply (hEGT.1 lK DFrac.discard eK') $$ [] as -
+            · iframe HeK
+            rw [heK'.2]
+            (try wp_auto)
+            isplitr
+            · ipureintro; trivial
+            iexists _
+            iframe
+            ipureintro
+            simp only [decide_eq_true_eq]
+            constructor
+            · intro ht
+              exact ⟨eL, hlast, by word, by word, by rw [heK]; simp [ht]⟩
+            · rintro ⟨e, -, -, -, hm⟩
+              rw [heK] at hm
+              simpa using hm
+          · isplitr
+            · ipureintro; trivial
+            iexists false
+            iframe
+            ipureintro
+            simp only [Bool.false_eq_true, false_iff]
+            rintro ⟨e, he, -, hle', -⟩
+            rw [hlast] at he
+            cases he
+            word
+        · isplitr
+          · ipureintro; trivial
+          iexists false
+          iframe
+          ipureintro
+          simp only [Bool.false_eq_true, false_iff]
+          rintro ⟨e, -, hlt', -⟩
+          word
+      · have hpz : ¬ (sint.Z (W64 0) < sint.Z bw.ents'.len) := by word
+        have he0 : ents = [] := List.eq_nil_of_length_eq_zero (by omega)
+        rw [decide_eq_false hpz]
+        wp_auto
+        isplitr
+        · ipureintro; trivial
+        iexists false
+        iframe
+        ipureintro
+        simp [catchUpInLog, he0]
     iintro %v ⟨%hv, %bL, inLog, %hbL, HentsIn, ci, ciTerm, snapi, n, wal, Wents⟩
     subst hv
     (try wp_auto)
