@@ -1191,12 +1191,14 @@ theorem dataTouchM_holds (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
       $$ Hpa Hma
     ihave #HL := dataProbeLend c cl g γt jd Dd jm cm ss (fun cd' => cd' = DirCl.split go!"member" hm h2) Jv iv
       cm.touchN rfl $$ Hs
-    have hT1 := hT lg c.R (child c.dd go!"member") (.dir jm) (DFrac.own (1 : Qp).half.half) 1 cm.touchN
+    -- (#92 item 7) the `.dir` arm's log bound: the trivial one (its commit bound is not used here)
+    imod (Fs.osLogLb_0 (L := hG.goose_localGS)) with #Hlb0
+    have hT1 := hT lg c.R (child c.dd go!"member") (.dir jm 0) (DFrac.own (1 : Qp).half.half) 1 cm.touchN
       (1 : Qp).half (1 : Qp).half cm.touchH
       (dataLdP g jd Dd jm cm ss (fun cd' => cd' = DirCl.split go!"member" hm h2) Jv iv)
       (fun _ _ => iprop(True)) hlen' (Qp.half_add_half 1) (DirCl.touchN_mem cm)
     simp only [TouchAt.ino, TouchAt.base] at hT1
-    wp_apply hT1 $$ [HpJ Hcp Hmt Hdr Hvw Htmp] as %terr ⟨#Hfe, HpJ, Hcp, %h', Hmt, HLd, -, -⟩
+    wp_apply hT1 $$ [HpJ Hcp Hmt Hdr Hvw Htmp] as %terr ⟨#Hfe, HpJ, Hcp, %h', Hmt, HLd, -, -, -⟩
     · iframe HpJ Hcp Hmt Htmp
       iframe #
       iunfold dataLdP
