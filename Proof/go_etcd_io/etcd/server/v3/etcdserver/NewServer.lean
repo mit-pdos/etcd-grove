@@ -2868,7 +2868,7 @@ theorem NewServer.wp_proofGAtA_keeps
             iframe Hr
             isplitl []
             · first | iexact memberID | (rw [← Hid]; iexact memberID) | (rw [Hid]; iexact memberID)
-            ipureintro; exact Nat.le_refl _
+            ipureintro; exact Nat.zero_le _
         iapply srvRestB_init _ _ hpre
         rw [restModel_nil]
         dsimp only

@@ -2943,3 +2943,13 @@ Left (in order, `notes/lease-promise-ghost-s6.md` §5):
   temporary uncommitted `sorry` at `lessor__Promote.lean:895`; then fast-forward `lease-promise-ghost/2026-12-10` and
   delete the WIP branch.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom, no `sorry`, no `fail`.
+
+## pg21 (2026-12-10, promise ghost session 21: S5c step 5c green, the cone built; fast-forwarded)
+
+- **Built green on the VM** (with the temporary, uncommitted `sorry` at `lessor__Promote.lean:895`, OFF in the tree):
+  the five edited modules (`EtcdServer__leasePromote`, `EtcdServer__ApplyLeasePrimary`, `SnapApplyWalk`, `NewServerR`
+  as written in pg20; `NewServer` after one fix: the registration's spender row is at floor `0`, so its bound below the
+  claim is `Nat.zero_le`, not `Nat.le_refl`), then the whole cone (`tmp/pg20-leaves.txt`, 106 leaves, 37305 jobs).
+- `lease-promise-ghost/2026-12-10` fast-forwarded to the WIP branch's head; the WIP branch
+  `lease-promise-ghost-5c-wip/2026-12-10` deleted (local and remote).
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom, no `sorry`.
