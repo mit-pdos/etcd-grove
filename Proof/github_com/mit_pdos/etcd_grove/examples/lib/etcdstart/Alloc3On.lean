@@ -101,7 +101,7 @@ theorem memberBootOn_ofMC (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8))
   ihave #Hkv' := kvInvOn_reg γ reg γk $$ Hkv
   imod (srvMemberBootOn_alloc (GF := GF) { γ with reg := reg } cnt γk id cok
       (fun h => hpfx (Hklm ▸ h)) hpo) $$ Hkv' Hp [Hwt0]
-    with ⟨%ρ, %Hρ, #Hkvρ, Hsh, Hnk, Hwt⟩
+    with ⟨%ρ, %Hρ, #Hkvρ, Hsh, Hnk, Hlw, Hwt⟩
   · rw [Hwn]; iexact Hwt0
   obtain ⟨hraft, hst, hc0', hch', hlog', hcok, hiss', hcnt, hpfx, hhist, hklg', hwn', hfs', hinc',
     hgen', hcg, hau'⟩ := Hρ
@@ -128,7 +128,7 @@ theorem memberBootOn_ofMC (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8))
       nodeVacant γ.cl id $$ [Hnb]
   · rw [Hvs]; iexact Hnb
   rw [hcok]
-  iframe Hnb' Hsrl' Hcl' Hpi' Hkf' Hpm' Hrc' Hsh Hidx Hcok Hrev Hnk Hkvρ Hwt Hsd Hreg
+  iframe Hnb' Hsrl' Hcl' Hpi' Hkf' Hpm' Hrc' Hsh Hidx Hcok Hrev Hnk Hlw Hkvρ Hwt Hsd Hreg
   isplitr
   · ipureintro
     exact ⟨rfl, by rw [hc0', Hc0], by rw [hch', Hch], by rw [hlog', Hlog],

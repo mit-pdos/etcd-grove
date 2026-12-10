@@ -40,14 +40,14 @@ theorem bootstrapCluster.wp_proof
     obtain ⟨Hfresh, HU, Hfips, HiOk⟩ := Hf rfl
     simp only [↓reduceIte]
     have hnc : cfg.NewCluster' = true := Hfresh.1
-    wp_start as ⟨#Hzlg, #Hro, Hrt⟩
+    wp_start as ⟨#Hzlg, #Hro, #Hrt, #Hnet⟩
     wp_auto
     rw [show decide (true = !cfg.NewCluster') = false by simp [hnc]]
     try wp_auto
     rw [show decide (true = cfg.NewCluster') = true by simp [hnc]]
     try wp_auto
-    wp_apply (hNew cfg U H prt Hfresh HU Hfips HiOk) $$ [Hrt] as %c %err Hres
-    · iframe #; iframe Hrt
+    wp_apply (hNew cfg U H prt Hfresh HU Hfips HiOk) $$ [] as %c %err Hres
+    · iframe #
     try wp_auto
     icases Hres with (%Hne | ⟨%Heq, Hok⟩)
     · obtain ⟨ei, rfl⟩ : ∃ ei, err = GoInterface.ok ei := by

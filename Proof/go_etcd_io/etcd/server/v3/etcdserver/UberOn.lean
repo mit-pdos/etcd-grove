@@ -44,6 +44,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 /-- **The server's auth store's checks at the latest state** for the family `L` (persistent). -/
 def srvStoreLatest (s : Loc) (E : apply.AEnv GF) (L : List auth.AuthState → IProp GF) : IProp GF :=
@@ -64,6 +65,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 /-- **The server's uber-applier's KV triples at the latest state** (see the file header). -/
 theorem srv_uberKVL
@@ -74,8 +76,8 @@ theorem srv_uberKVL
     (hRev : apply.authApplierV3.LeaseRevoke.specL (GF := GF) (hG := hG))
     (s : Loc) (ua : GoInterface) (E : apply.AEnv GF) (L : List auth.AuthState → IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-      srvUberBase s ua E ∗ srvStoreLatest s E L ⊢
-      apply.uberKVL ua E (.quota .backend) L := by
+      srvUberBase s ua E Ch ∗ srvStoreLatest s E L ⊢
+      apply.uberKVL ua E Ch (.quota .backend) L := by
   iintro ⟨#Hpkg, #Hb, #Hst⟩
   iunfold srvUberBase at Hb
   icases Hb with ⟨%au, %le, #Hauf, #Hlef, #Hub, -⟩
@@ -100,9 +102,9 @@ theorem srv_uberKVL_on
     (s : Loc) (ua : GoInterface) (E : apply.AEnv GF) (γa : auth.AuthNames)
     (hM : E.authMode = .on γa) (γc : auth.AuthBkNames) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-      srvUberBase s ua E ⊢
+      srvUberBase s ua E Ch ⊢
       ∃ stl : Loc, srvAuthStoreAddr s ↦□ auth.authIface stl ∗
-        apply.uberKVL ua E (.quota .backend) (auth.latestResC stl (.on γa) γc) := by
+        apply.uberKVL ua E Ch (.quota .backend) (auth.latestResC stl (.on γa) γc) := by
   iintro ⟨#Hpkg, #Hb⟩
   iunfold srvUberBase at Hb
   icases Hb with ⟨%au, %le, #Hauf, #Hlef, #Hub, #HLb, %stl, %Hau, #HPub, #HL, #HbB⟩
@@ -155,11 +157,11 @@ theorem srv_uberAuthStepsL_on
     (s : Loc) (ua : GoInterface) (E : apply.AEnv GF) (γa : auth.AuthNames) (st : auth.AuthState)
     (hM : E.authMode = .on γa) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-      srvUberBase s ua E ∗ srvAuthApplyResB s E st ⊢
+      srvUberBase s ua E Ch ∗ srvAuthApplyResB s E st ⊢
       srvAuthApplyResB s E st ∗ ∃ (stl bel : Loc) (γc : auth.AuthBkNames) (Pk Wb : IProp GF),
         ⌜E.Pk = fun _ => Pk⌝ ∗
         srvAuthStoreAddr s ↦□ auth.authIface stl ∗
-        apply.uberAuthStepsL ua E (adminWC stl bel γa Pk E.f γc Wb)
+        apply.uberAuthStepsL ua E Ch (adminWC stl bel γa Pk E.f γc Wb)
           (fun γa' h => iprop(auth.authOwnFu γa' h ∗ auth.tieRes stl (.on γa) h))
           (auth.latestResC stl (.on γa) γc) := by
   iintro ⟨#Hpkg, #Hb, HR⟩

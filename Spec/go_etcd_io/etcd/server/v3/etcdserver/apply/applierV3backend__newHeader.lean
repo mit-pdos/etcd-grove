@@ -35,8 +35,8 @@ that log witnessed (`E.Nx`, the server's `kvNx`; the merge of `lean`, 2026-11-06
 literal's hidden cells in protobuf's invariant (`pbMsg`, unknown fields nil), so that a reply carrying it can lend
 `proto.Size` what it writes (F1, ledger 2026-12-05). -/
 abbrev apply.applierV3backend.newHeader.spec : Prop :=
-  ∀ (E : AEnv GF) (p : Loc) (log : mvcc.Log) (c : Int),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ apply.backendIs E p ∗
+  ∀ (E : AEnv GF) (Ch : apply.KChan GF) (p : Loc) (log : mvcc.Log) (c : Int),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ apply.backendIs E Ch p ∗
       apply.applyTok E ∗ srvApi.wStQ E.γs E.stq log c }}
     (App (Val (p @!! go.GoType.PointerType applierV3backend.ty @!! go!"newHeader")) (Val #()))
   {{ (h : Loc), RET #h; apply.applyTok E ∗ srvApi.wStQ E.γs E.stq log c ∗ ⌜h ≠ null⌝ ∗

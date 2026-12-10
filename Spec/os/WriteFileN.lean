@@ -5,7 +5,8 @@ the atomic update the rest (`os.OpenFile.specCreateTruncSncN`'s form): the creat
 open's update. Outcome `o` the create's (`crOutN`); a success has created the file; the file created, if
 any, comes back whole (`crTr False o`). What `fileutil.IsDirWriteable`'s probe `dir/.touch` needs in a
 WAL directory, whose claim's halves are the probe's and the WAL invariant's
-(`IsDirWriteable.specWal`, 2026-12-04). Proved in `Proof/os/WriteFileN.lean`. Lean-first.
+(`IsDirWriteable.spec` over the WAL invariant's lender, `WalFs.walTouch_lend`; 2026-12-04, its own WAL-level
+spec until hNS H7 N2-os item 5 rev. 9). Proved in `Proof/os/WriteFileN.lean`. Lean-first.
 -/
 module
 

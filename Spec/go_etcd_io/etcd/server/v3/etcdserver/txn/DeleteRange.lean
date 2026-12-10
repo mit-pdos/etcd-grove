@@ -32,7 +32,8 @@ local notation "pkgInit" => isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.
 /-- **`DeleteRange(ctx, lg, kv, dr)`**: one write transaction, begun at the state `σ₀` of the
 caller's update (`delAU`), the range's keys at `σ₀` deleted, committed by the caller's two
 updates (`delPend o σ₀ true`), the response; or, with `PrevKv`, the range read's context error
-(not at a context never canceled), nothing deleted (`delPend o σ₀ false = []`). `Post` either way.
+(not at a context never canceled), nothing deleted (`delPend o σ₀ false = []`). Either way the hook's `Q` goes to
+the commit, which gives the batch lock's invariant `P` back with `R` (`delAUW`; (S), 2026-12-08).
 The logger nil or a zap logger (`EnsureTrace`'s; premise fixes 6).
 
 (Strict M1, 2026-11-05: restated over mvcc's API as `notes/mvcc-api-clients/TxnSpecs.lean`
@@ -42,7 +43,7 @@ drafts it, frozen; `notes/mvcc-api-clients/clients-txn.md`.) Auth-lease S4 item 
 abbrev txn.DeleteRange.spec : Prop :=
   ∀ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (nd : Bool) (lg : Loc)
     (kv : GoInterface) (γ : MvccName) (dr : Loc) (o : OpFull) (q : Qp) (B : MvccStorage)
-    (P Pre Q Post : IProp GF) (f : GoFunc) (ot : Option Loc) (te : Bool) (L : List w64)
+    (P Pre Q : IProp GF) (f : GoFunc) (ot : Option Loc) (te : Bool) (L : List w64)
     (I : GMap go_etcd_io.etcd.server.v3.lease.LeaseItem w64) (R : MvccState → Bool → IProp GF)
     (w : Option lease.LWin),
   {{ pkgInit ∗ mvcc.api.isMvcc kv γ ∗ mvcc.api.mvccReaders γ 1 ∗
@@ -50,11 +51,11 @@ abbrev txn.DeleteRange.spec : Prop :=
       lease.leaseOwnW (mvccLeases γ) L I w ∗ lease.winWitOk (mvccLeases γ) ∗
       ⌜lease.winDrops w I (txn.delSelOf o)⌝ ∗ mvcc.txnCtx ctx cd ∗ traceutil.ctxTraceIs ctx ot ∗
       traceutil.ownTraceOpt ot te ∗ (if nd then mvcc.neverDone cd else iprop(True)) ∗
-      zapLoggerOrNil lg ∗ txn.kvBackend γ q B P f ∗ txn.csA P f Pre Q Post ∗ txn.delAUW γ w o I R }}
+      zapLoggerOrNil lg ∗ txn.kvBackend γ q B P f ∗ txn.csA P f Pre Q ∗ txn.delAUW γ w nd o I P Q R }}
     (App (App (App (App (Val (@! txn.DeleteRange)) (Val #(GoInterface.ok ctx))) (Val #lg))
       (Val #kv)) (Val #dr))
   {{ (resp trace : Loc) (err : GoInterface), RET (PairV (PairV #resp #trace) #err);
-      mvcc.api.mvccReaders γ 1 ∗ txn.kvBackend γ q B P f ∗ ⌜trace ≠ null⌝ ∗ Post ∗
+      mvcc.api.mvccReaders γ 1 ∗ txn.kvBackend γ q B P f ∗ ⌜trace ≠ null⌝ ∗
       (∃ te' : Bool, traceutil.ownTrace trace te') ∗ ⌜∀ t0, ot = some t0 → te = false → trace = t0⌝ ∗
       ∃ σ₀ : MvccState, ⌜txn.Reach σ₀ ∧ σ₀.pending = none⌝ ∗
         ((⌜err = GoInterface.nil⌝ ∗ R σ₀ true ∗

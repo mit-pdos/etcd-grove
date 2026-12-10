@@ -426,33 +426,29 @@ theorem txn.end_read {ty : go.GoType} {v : val}
   iframe Hrd
 
 /-- **A write transaction's `End`**: the caller's two commit updates (`commitAU`, `Txn.End`'s
-shape), the batch lock's invariant `P` given, the backend share and the reader
-token back. -/
+shape), the second ending in the batch lock's invariant `P` and `R` ((S), 2026-12-08: `End` takes `P` from the
+commit's result, the update the identity), the backend share and the reader token back. -/
 theorem txn.end_write {ty : go.GoType} {v : val}
     (hEnd : mvcc.api.Txn.End.contract (GF := GF) (hG := hG) ty v)
     (γ : MvccName) (trace : Loc) (σ₀ : MvccState) (pend : List mvcc.Change) (q : Qp)
-    (B : mvcc.api.MvccStorage) (P Q : IProp GF) :
+    (B : mvcc.api.MvccStorage) (P R : IProp GF) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
         mvcc.api.mvccTxn (interface.mkOk ty v) γ trace (.write σ₀ pend) ∗
-        mvcc.api.mvccBackend γ q B P ∗ P ∗ txn.commitAU γ σ₀ pend Q }}
+        mvcc.api.mvccBackend γ q B P ∗ txn.commitAU γ σ₀ pend iprop(|={⊤}=> P ∗ R) }}
       (App (Val #(methods ty go!"End" v)) (Val #()))
-    {{ RET #(); mvcc.api.mvccReaders γ 1 ∗ mvcc.api.mvccBackend γ q B P ∗ Q }} := by
-  have h := hEnd γ trace (.write σ₀ pend) q B P Q iprop(True)
+    {{ RET #(); mvcc.api.mvccReaders γ 1 ∗ mvcc.api.mvccBackend γ q B P ∗ R }} := by
+  have h := hEnd γ trace (.write σ₀ pend) q B P iprop(|={⊤}=> P ∗ R) R
   dsimp only at h
-  iintro %Φ ⟨#Hpkg, Htx, Hbk, HP, Hau⟩ HΦ
-  -- ((O5)) the batch lock's invariant as the trivial update (`Z := True`)
-  ihave HP : iprop(|={⊤}=> P ∗ True) $$ [HP]
-  · imodintro
-    isplitl [HP]
-    · iexact HP
-    · itrivial
-  iapply h $$ [Htx Hbk HP Hau]
-  · iframe Hpkg Htx Hbk HP
+  iintro %Φ ⟨#Hpkg, Htx, Hbk, Hau⟩ HΦ
+  iapply h $$ [Htx Hbk Hau]
+  · iframe Hpkg Htx Hbk
+    isplitr [Hau]
+    · iintro HQ; iexact HQ
     iexact Hau
   inext
-  iintro ⟨Hrd, Hbk, HQ, -⟩
+  iintro ⟨Hrd, Hbk, HR⟩
   iapply HΦ
-  iframe Hrd Hbk HQ
+  iframe Hrd Hbk HR
 
 /-- A read transaction after changes is the read transaction. -/
 theorem txn.mvccTxn_append_read (t : GoInterface) (γ : MvccName) (trace : Loc) (k : MTxn)

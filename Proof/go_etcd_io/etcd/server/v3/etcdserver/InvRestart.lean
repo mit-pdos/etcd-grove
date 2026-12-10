@@ -62,6 +62,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 
 /-- **The files of a stopped member's data directory hold `σ` and `D`** (made of the two closes'
@@ -712,6 +713,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [MemStorReg GF]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 -- `memStorRestarted` (the `MemoryStorage` `bootstrappedWAL.MemoryStorage` rebuilds from the WAL's
 -- records `σ` and the backend's conf state `cs`): defined in `BaseRestartStor.lean` (restart S3,
@@ -825,6 +827,9 @@ def bootOkRK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft
     -- invariant now holds the cluster's version slot (`rcVerSlot`: `c.version` nil, or read-only and
     -- known); at boot `NewCluster` leaves it nil (`rcLockInv_boot`)
     "#Hcl" ∷ rnClusterOk bc.cl' ∗ "#Hrc" ∷ membership.isRaftCluster bc.cl' ∗
+    -- (lease 7(b), 2026-12-09, coordinator-E #84 7554080062: an exception to #92's pause) the members' peer
+    -- URLs the directory's (`srvClusterDir`): the request path's plain leader URLs
+    "#Hrcd" ∷ srvClusterDir bc.cl' dir ∗
     "#Hcid" ∷ membership.clusterCid bc.cl' cid ∗ "%Hid" ∷ ⌜bc.nodeID' = id⌝ ∗
     -- (D43 M5e, 2026-10-26, the user's decision) its logger, read-only, not nil
     -- (`bootstrapClusterWithWAL`'s `NewCluster` sets `lg` from the configuration's logger): what
@@ -862,7 +867,9 @@ def bootOkRK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft
     -- `SetDowngradeInfo`, the cluster not nil); its `Version`/`ID` rows, the lessor's contract
     -- (`lease.clusterOk`, until then `Hclok`) and the monotone `Version()` (`clusterVersionMono`,
     -- until then `Hcvm`) are proved of `Hrc` (the lock's version slot) and `Hcid`: `ClusterLaws.lean`
-    "#Hisc" ∷ clusterApplyRest bc.cl' ∗
+    -- (cluster-writers, 2026-12-08, coordinator-E #84 7525570448) the rows themselves no longer here:
+    -- proved (`clusterApplyRest_of`, `ClusterLaws.lean`, of the writers' specs); only the cluster not nil
+    "%Hclnn" ∷ ⌜bc.cl' ≠ null⌝ ∗
     "HclBe" ∷ clusterBeOn bc.cl' d.be ∗
     -- [R2c] the cluster's in-memory members, recovered from the backend's buckets (`Finalize`'s `cl.Recover`), the image's
     -- members at its committed log `L` (`bkRestAt`), in place of the boot log's
@@ -1120,7 +1127,9 @@ def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
       -- (#84 (ii), 2026-12-05) and voters (`committed_voters`: the lock invariant's `allVoters` at `Finalize`)
       membership.allVoters (restModel (W64 0) γ.boot L).mem ∧
       -- (restart S6, 2026-11-13, CP2) the image's committed log's cluster requests are ones `Recover` accepts
-      clusterVerLogOk L ∧
+      (clusterVerLogOk L ∧
+        -- (F12, 2026-12-10, #84 7579604207) the rest model's buckets at the log an image of its members
+        membership.clusterImageOk (restModel (W64 0) γ.boot L).bk (restModel (W64 0) γ.boot L).mem) ∧
       -- (A-1, 2026-11-28) the hard state's term is non-zero when the index is
       (uint.nat i = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
       -- (B2, bootstrap restart S5, 2026-12-03) the thread bound within the backend's reader pool
@@ -1180,7 +1189,9 @@ def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
         ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
       -- (#84 (ii), 2026-12-05) and voters (`committed_voters`: the lock invariant's `allVoters` at `Finalize`)
       membership.allVoters (restModel (W64 0) γ.boot Ls).mem ∧
-      clusterVerLogOk Ls ∧
+      (clusterVerLogOk Ls ∧
+        -- (F12, 2026-12-10, #84 7579604207) the rest model's buckets at the log an image of its members
+        membership.clusterImageOk (restModel (W64 0) γ.boot Ls).bk (restModel (W64 0) γ.boot Ls).mem) ∧
       (uint.nat j = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
       -- (G7) the backend file exists
       D ≠ ∅ ∧
@@ -1246,6 +1257,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 /-- **A restarted member reuses the cluster's KV invariant** (R2d-1, Q8 (a), the Scope's easy
 probe): `kvInvOff` reads only the fields `restartNames` keeps (`kvCongr`, `kvInv_congr`). -/
@@ -1261,6 +1273,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 /-- **`s.HardStop()` at any escrow** (etcd_safe P5, 2026-11-26, `notes/etcd-dist-p5s.md` §2.1;
 `EtcdServer.HardStop.wp_proofG`): `EtcdServer.HardStop.spec` with the stop right's escrow a parameter `Img`,

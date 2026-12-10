@@ -2,13 +2,16 @@
 Proof of `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrap.lean`: `bootstrap(cfg)` at a first
 start (`bootstrap.go:53-130` at the etcd pin `edc800c6f`), straight-line over its callees' specs and
 the laws of `BootParts.lean`. Lean-first; claim #34, stage 3 (2026-11-23),
-`notes/bootstrap-proof-plan.md` §7.3.
+`notes/bootstrap-proof-plan.md` §7.3. (hNS H7, N5, 2026-12-08) `bootstrapCluster` at the network of the precondition's
+`bootNetOk` (until then at any network, `bootstrap.anyNet`, over the false plain `isMemberBootstrapped.spec`).
 -/
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrap
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapSnapshot
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootSnapFresh
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackend
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootBackendLaws
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapCluster
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapStorage
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedCluster__Finalize
@@ -39,27 +42,6 @@ namespace EtcdGrove
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.raft.v3
 
-section gaps
-variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics]
-variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
-
-/-- A network for `bootstrapCluster`'s round tripper (any does: `rafthttp.NewRoundTripper.spec` and
-`bootstrapCluster.spec` hold of every network, and `bootstrap` sends nothing). -/
-def bootstrap.anyNet : http.HttpNet GF where
-  proto _ :=
-    { req := (fun _ _ => (iprop(True) : IProp GF))
-      req_pers := (fun _ _ => inferInstance)
-      resp := (fun _ _ _ _ => (iprop(True) : IProp GF))
-      resp_pers := (fun _ _ _ _ => inferInstance)
-      rhdr := (fun _ _ => True)
-      streamed := (fun _ => False)
-      sreq := (fun _ _ _ _ => (iprop(True) : IProp GF))
-      sreq_pers := (fun _ _ _ _ => inferInstance) }
-
-end gaps
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -72,6 +54,7 @@ variable [MemStorReg GF]
 theorem bootstrap.wp_proof
     (hSnap : bootstrapSnapshot.spec (GF := GF) (hG := hG))
     (hBack : bootstrapBackend.spec (GF := GF) (hG := hG))
+    (hExF : bootstrapBackend.existFree.law (GF := GF) (hG := hG))
     (hClus : bootstrapCluster.spec (GF := GF) (hG := hG))
     (hStor : bootstrapStorage.spec (GF := GF) (hG := hG))
     (hFin : bootstrappedCluster.Finalize.spec (GF := GF) (hG := hG))
@@ -98,7 +81,8 @@ theorem bootstrap.wp_proof
   have hFin := bootstrappedCluster.Finalize.spec_fresh hFin
   have hRaft := bootstrapRaft.spec_fresh hRaft
   intro _ _ cfg U γ N Lk Ir Hnf Hidr Hune HU Hfips HiOk Hvs Hlog Hmem
-  wp_start as ⟨%Hpure, #Hzlg, Hfg, Hvoff, #Hro, Hrauth, Hres, #Htp, HLB, HIr⟩
+  wp_start as ⟨%Hpure, #Hzlg, Hfg, Hvoff, #Hro, Hrauth, Hres, #Htp, HLB, HIr, #Hnet⟩
+  icases Hnet with ⟨%Hn, #Hnet⟩
   obtain ⟨Hcok, Hfresh, Hwb, Hdb⟩ := Hpure
   wp_auto
   ipersist cfg
@@ -188,8 +172,8 @@ theorem bootstrap.wp_proof
   iunfold bootFs.memberDir at Hmd
   icases Hmd with ⟨Hwp, Hdf⟩
   -- `bootstrapSnapshot(cfg)`
-  have hSnapT := hSnap cfg true default (fun _ _ => iprop(True)) (fun _ => iprop(True)) (fun _ => Hfits) Hlen
-  simp only [↓reduceIte] at hSnapT
+  -- (hNS H7 N2 B2-lent, 2026-12-09) the spec's `.lent` mode at the self-lend, rebuilt (`bootstrapSnapshot.spec_fresh`)
+  have hSnapT := bootstrapSnapshot.spec_fresh hSnap cfg Hfits Hlen
   -- (AR-10 graceful rows, 2026-12-03) with the data directory's leftover (`bootFs.dataLeft`), lent: the two
   -- directories come back as a restart takes them (`srvRestartDirs`, `bootOk`'s `HrDirs`)
   wp_apply hSnapT $$ [Hdf Hdl] as %ss ⟨#Hss, Hsfree, Hff, Hsdo, HrDirs⟩
@@ -206,12 +190,6 @@ theorem bootstrap.wp_proof
     wp_auto
     iapply HΦ; ileft; ipureintro; exact Hne
   subst Heq
-  -- (T5(b) (i)) a round tripper of every network: `bootstrapCluster` takes it at `anyNet`
-  ihave #Hrt : http.roundTripperOk (bootstrap.anyNet (GF := GF)) prt $$ []
-  · ihave #Hpk := HprtOk
-    iunfold transport.peerRtOk at Hpk
-    icases Hpk with ⟨-, #Hall⟩
-    iexact Hall
   wp_auto
   -- `wal.Exist(cfg.WALDir())`: `false`
   iunfold bootFs.walPart at Hwp
@@ -223,7 +201,7 @@ theorem bootstrap.wp_proof
   wp_apply (hExist cfg) $$ [Hwa] as Hwp
   · iframe #; iunfold bootFs.walPart; iframe Hwa; ipureintro; exact Hwd
   -- `bootstrapBackend(cfg, false)`
-  wp_apply (bootstrapBackend.spec_fresh hBack cfg N γ.cl Lk Ir Hlen Hcok Hwb Hdb) $$ [Hfg Hvoff Hff HLB HIr]
+  wp_apply (bootstrapBackend.spec_fresh hBack hExF cfg N γ.cl Lk Ir Hlen Hcok Hwb Hdb) $$ [Hfg Hvoff Hff HLB HIr]
     as %bkl %berr ⟨%Hberr, %bk, %γA, %cil, %d, %D, Hbk, %Hbk0, Hrows, Hnew, Hwbt⟩
   · iframe Hfg Hvoff Hff Htp HLB HIr; iframe #
   subst Hberr
@@ -233,7 +211,7 @@ theorem bootstrap.wp_proof
   -- `bootstrapCluster(cfg, nil, prt)`
   wp_apply hInfo
   · iexact Hzlg
-  wp_apply (hClus cfg U bootstrap.anyNet prt Hfresh HU Hfips HiOk) as %c %cerr Hc
+  wp_apply (hClus cfg U Hn prt Hfresh HU Hfips HiOk) as %c %cerr Hc
   · iframe #
   icases Hc with (%Hne | ⟨%Heq, %bc, Hc, %Hbc, Hcb⟩)
   · obtain ⟨ci, rfl⟩ : ∃ ci, cerr = GoInterface.ok ci := by
@@ -249,7 +227,7 @@ theorem bootstrap.wp_proof
     icases Hleft with ⟨-, Hopen⟩
     ipersist Hbk
     wp_apply (hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB)))
-      d.be) $$ [Hopen]
+      d.be none) $$ [Hopen]
     · iframe Hopen; iframe Hbk HB HSC; ipureintro; exact Hbe.1
     iapply HΦ; ileft; ipureintro; exact Hne
   subst Heq
@@ -293,7 +271,7 @@ theorem bootstrap.wp_proof
     · rw [← hstob]; iexact Hbk
     ipersist Hbk
     wp_apply (hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB)))
-      d.be) $$ [Hopen]
+      d.be none) $$ [Hopen]
     · iframe Hopen; iframe Hbk HB HSC; ipureintro; exact Hbe.1
     iapply HΦ; ileft; ipureintro; exact Hne
   subst Heq
@@ -346,7 +324,8 @@ theorem bootstrap.wp_proof
   · iexact Hraft
   isplitl [Hvcn HclBe Hmem]
   · iunfold bootClusterDone
-    iframe Hvcn HclBe Hmem Hcl Hrc Hcid Hclg Hmembers Hisc
+    iframe Hvcn HclBe Hmem Hcl Hrc Hrcd Hcid Hclg Hmembers
+    try (ipureintro; exact Hclnn)
   isplitl [Hthr Happ Hown Hrt HmetaB Hlate Hpath]
   · iunfold bootBackendRows
     iframe Hthr Happ Hown Hrt HmetaB Hlate Hpath HisCI HbtEnd Hcons Hbh HmetaSnap HhkAt Hbfile

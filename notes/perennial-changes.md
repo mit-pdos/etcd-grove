@@ -17,6 +17,70 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### A field address through `nil` panics: Perennial's P2 (2026-12-09, #90 keys-size, coordinator-E #84 7546397954)
+
+- **Limitation.** `structFieldRef_step` (and three array siblings) computes a field's address through a nil
+  pointer without panicking (its FIXME, `Perennial/Golang/Defn/PostLang.lean`), so the load after it is stuck.
+- **Status.** Perennial's P2 (`docs/design/unsafe-memory-prerequisites.md`), a soundness fix: done in
+  `d2327af70`, reverted by the lean reset `864598b33`, deferred. Not ours.
+- **Not needed by `leaseHandler.ServeHTTP`'s nil-request arm.** Even with P2, the nil dereference would be a
+  runtime panic, and Perennial's runtime panics are stuck (`wp_PanicOp`), not a panic value `handlerDone`
+  admits. That arm stays on option 1 (the peer-URL facts, after (B); `nonissues/etcd-leasehttp-internal-nil-ttlreq-panic.md`).
+### After-step lend of `notCrashed` in `wp_atomic_nc` (2026-12-08, hNS H7; proposal for later, not started)
+
+- **What.** `wp_atomic_nc` (`Perennial/GooseLang/NotCrashed.lean:170`) lends the crash token `notCrashed` to an atomic
+  update only before the atomic step: the update must give it back at its opening. So a client's crash-aware atomic
+  update (`notCrashed -∗ AU <…> <{…, COMM notCrashed ∗ Q}>`, holding the token from opening to commit) cannot be
+  committed at an `os` step, only at a ghost step. Locally, the `os` accessors' `osAUncPre`
+  (`Proof/os/SharedAu.lean:133-136`) inherits this.
+- **Who needs it.** Two functions hit it in hNS H7: `wal.Create`'s rename update (N6) and `wal.Discard`'s first
+  update (N8), both committed at `os.Rename` (`DiscardR.lean:284ff`; `CreateAu.lean`). Ledger 2026-12-08 "hNS H7 N6
+  rev. 6", "N3/N8 rev. 6", "N6/N8 rev. 7".
+- **Workaround here.** Both updates stay plain; the composition lends the WAL's row out of the server's keep slot
+  across the rename and relies on the slot's crash law admitting both namings (coordinator-E #84 7505824086 item 3,
+  7505836826 item 7).
+- **Proposed change.** A variant of `wp_atomic_nc` that also lends `notCrashed` after the step (the token returned
+  with the step's post, for an update whose commit is after the physical step), with the `osAUnc` form whose commit
+  branch receives it. To be designed and reviewed on its own (CLAUDE.md, "Changes to Perennial"); coordinator-E
+  rejected building it for H7 (a change shaped by one proof).
+- **Status.** Open; not started.
+### `int(x)`/`uint64(x)` of a float: only `int64` has a spec (2026-12-09, #90 part E, lease-timing)
+
+- **Limitation.** Since Perennial `b6a3ea1fa` (in `lean` `277a05ad8`, the float work of branch `ceil-value-spec/2026-12-08`),
+  `convert_float64_to_integer` steps `T(x)` to an `if` on whether `T` represents `x`'s truncation (that integer, else
+  `ArbitraryInt`); `wp_auto` leaves the `if`, and Perennial gives its spec at `int64` only (`wp_float64_to_int64`).
+- **Needed by.** Every float-to-integer conversion proved here (they did `wp_apply wp_ArbitraryInt` before the pin
+  moved to `277a05ad8`): to `int64` (and `time.Duration`, through `int64`) and `int` and `uint64`.
+- **Workaround.** `Proof/FloatToInt.lean`: `wp_float64_to_int` and `wp_float64_to_uint64`, `wp_float64_to_int64`'s
+  proof at the other two types. No assumption.
+- **Proposed.** The same lemmas in Perennial's `Theory/FloatRound.lean` beside `wp_float64_to_int64` (or one over any
+  64-bit integer type); the local file then goes. **Status:** not filed.
+- **Landed with it (2026-12-09, pin `277a05ad8`).** Perennial's exact float specs (`math.Ceil`/`Floor`/`Trunc`/`Modf`
+  values, `Copysign` bits, `IsInf`, `time.Duration.Seconds` within a second of `d / 1s`) and the in-range
+  float-to-integer rule; etcd-grove's `math.Ceil.spec` restated as Perennial's (ledger 2026-12-09).
+
+### `sort.Sort` with a near-order `Less`: `sort.Sort.gapLessSpec` (2026-12-08, #90 item 1, lease-timing)
+
+- **Limitation.** Perennial proves `sort.Sort` for a strict weak order; this repository proves it for any `Less`,
+  giving a permutation (`Spec/sort/SortAnyLess.lean`, `sort.Sort.anyLessSpec`). Neither covers a `Less` that
+  reads a clock: one exact but for its call's read gap (`Less(a, b)` reads the clock at `u ≤ v`; true means
+  `key a < key b`, false `key b ≤ key a + (v − u)`; the calls' intervals disjoint inside `[T0, T1]`), after
+  which the output is near-sorted, `key l'[p] ≤ key l'[q] + (T1 − T0)` for `p < q`.
+- **Needed by.** `lessor.Promote`'s pile-up floor (lease timing #90, item 1): `leasesByExpiry.Less` compares
+  `Remaining()`, read off the clock, and meets the premise with `key` the expiry.
+- **Here.** No axiom (Upamanyu, #90 7507124252): the property is proved here first, as the one generalized
+  spec `sort.Sort.gapLessSpec` with `anyLessSpec` its instance (`notes/sort-gapless.md`, the statement and
+  the plan; the proof track `notes/sort-gap-proof.md`, branch `sort-gap-proof/2026-12-08`). Go evidence
+  `examples/lib/sortgap` (6.1M runs on Go 1.27.3, misorder over `T1 − T0` at most 1.0000; the heapsort
+  fallback reached in 31,680). **Proved** (2026-12-08): `sort.«Sort».wp_gapLess : sort.«Sort».gapLessSpec`
+  (`Proof/sort/SortAnyLessLinked.lean`, exported in `Proof/sort/Results.lean`; the spec generalized in place in
+  `Spec/sort/SortAnyLess.lean`, `anyLessSpec` its `none` instance), Lean's axioms only.
+- **Proposed.** The same spec in Perennial's `sort` model, proved over the order-free helper proofs (the
+  `anyLess` entry's proposal) extended with the near-order invariant (this repository's
+  `Proof/sort/*Gap.lean`). It is general: any `Less` over keys read from a monotone source.
+- **Status.** Proved here (above, about 3,600 lines); the Perennial proposal stands, not needed by this
+  repository.
+
 ### The clock extension: per-machine monotonic clocks (2026-12-06, #90; Perennial branch `lease-clock/2026-12-06`, `5519c6f70`; landed on Perennial's `lean` as `20b2314b6`, 2026-12-07)
 
 - **What.** `time.now` (behind `time.Now`, `Since`, `Until` and the timers) was three `ArbitraryInt`s, so no

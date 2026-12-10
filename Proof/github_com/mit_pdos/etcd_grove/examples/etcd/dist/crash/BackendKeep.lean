@@ -80,29 +80,98 @@ def srvSnapSd [HeapGS HasLC.hasLC GF] (γd γf : GName) (j : w64) : IProp GF :=
 snapshot counter's authority, at most one past the stored index of each data (`snapRowB2`'s `c ≤ i + 1`; K-3's
 item 1); and the backend's durable-index floor's authority, at most the stored index of each data, whose lower
 bounds are the WAL's snapshot hook `k.νk.sd` (`srvSnapSd`; K-3's item 2). The keeps' producers owe both bounds
-(`notes/etcd-crash-t7.md` § "K-4", the plan). -/
+(`notes/etcd-crash-t7.md` § "K-4", the plan). (d6 (C), 2026-12-08; coordinator-E #84 7518699000) And the two floors
+of the lease's step 4 (`notes/lease-stage-b.md`, "One promotion per claim"; plan `d6-2b-3b4-plan.md` §3 step 4b): the
+stored index's lower bounds at both data (`k.γq`, whose authority is the batch lock's, 4a′), and the persisted-index
+floor's authority (`k.γpf`, the lease's `pf_m`), at most both data's index, as `γf`'s; raised at each sync
+(`srvKB_sync`, output `srvOutK`), so that at a restart's data `D` (`srvKB_at`) `pf ≤ idx D`. -/
 def srvKB [HeapGS HasLC.hasLC GF] (k : SrvKN GF) (Dl Dn : Data) : IProp GF :=
   iprop(bkPayload k.γ k.ρo Dl Dn ∗
     (∃ c : Nat, monoNatAuthOwn k.γm 1 c ∗
       ⌜c ≤ uint.nat (metaIdxOf Dl) + 1 ∧ c ≤ uint.nat (metaIdxOf Dn) + 1⌝) ∗
     (∃ (γf : GName) (f : Nat), ⌜k.νk.sd = srvSnapSd k.γd γf⌝ ∗ monoNatAuthOwn γf 1 f ∗
-      ⌜f ≤ uint.nat (metaIdxOf Dl) ∧ f ≤ uint.nat (metaIdxOf Dn)⌝))
+      ⌜f ≤ uint.nat (metaIdxOf Dl) ∧ f ≤ uint.nat (metaIdxOf Dn)⌝) ∗
+    (monoNatLbOwn k.γq (uint.nat (metaIdxOf Dl)) ∗ monoNatLbOwn k.γq (uint.nat (metaIdxOf Dn))) ∗
+    (∃ pf : Nat, monoNatAuthOwn k.γpf 1 pf ∗ ⌜pf ≤ uint.nat (metaIdxOf Dl) ∧ pf ≤ uint.nat (metaIdxOf Dn)⌝))
 
 /-- (K-20) **The payload at one of its two data**: `srvKB k Dl Dn` holds at `(D, D)` for `D` either of them (its
 images and bounds are per data). -/
 theorem srvKB_at [HeapGS HasLC.hasLC GF] (k : SrvKN GF) (Dl Dn D : Data) (hD : D = Dl ∨ D = Dn) :
     srvKB k Dl Dn ⊢ srvKB k D D := by
   unfold srvKB bkPayload
-  iintro ⟨⟨#Hl, #Hn⟩, ⟨%c, Ha, %hc⟩, ⟨%γf, %f, %hsd, Hfa, %hf⟩⟩
+  iintro ⟨⟨#Hl, #Hn⟩, ⟨%c, Ha, %hc⟩, ⟨%γf, %f, %hsd, Hfa, %hf⟩, ⟨#Hql, #Hqn⟩, ⟨%pf, Hpa, %hpf⟩⟩
   rcases hD with rfl | rfl
-  · iframe Hl
-    isplitr [Hfa]
+  · iframe Hl Hql
+    isplitl [Ha]
     · iexists c; iframe Ha; ipureintro; omega
+    isplitl [Hfa]
     · iexists γf, f; iframe Hfa; ipureintro; exact ⟨hsd, by omega⟩
-  · iframe Hn
-    isplitr [Hfa]
+    · iexists pf; iframe Hpa; ipureintro; omega
+  · iframe Hn Hqn
+    isplitl [Ha]
     · iexists c; iframe Ha; ipureintro; omega
+    isplitl [Hfa]
     · iexists γf, f; iframe Hfa; ipureintro; exact ⟨hsd, by omega⟩
+    · iexists pf; iframe Hpa; ipureintro; omega
+
+/-- (d6 (C), 2026-12-08) **The payload's sync output**: the persisted-index floor at least the synced data's index
+(`kbSyncI`'s output; what `ForceCommit`'s `bSynced` hands the apply thread, `notes/lease-stage-b.md`). -/
+def srvOutK [HeapGS HasLC.hasLC GF] (k : SrvKN GF) (D : Data) : IProp GF :=
+  monoNatLbOwn k.γpf (uint.nat (metaIdxOf D))
+
+instance srvOutK_persistent [HeapGS HasLC.hasLC GF] (k : SrvKN GF) (D : Data) : Persistent (srvOutK k D) := by
+  unfold srvOutK; infer_instance
+
+/-- (d6 (C)) **The payload's certificate of a commit** (the relational form, d6 (3b)): the new committed data `S` is an
+image at an index at least the old committed data's, with the stored index's lower bound at it (the floor half,
+`kbIcLaw_floor`, once the batch lock holds `k.γq`'s authority, 4a′). -/
+def srvICK [HeapGS HasLC.hasLC GF] (k : SrvKN GF) (Dn S : Data) : IProp GF :=
+  iprop(□ bkImgAny k.γ k.ρo S ∗ ⌜uint.nat (metaIdxOf Dn) ≤ uint.nat (metaIdxOf S)⌝ ∗
+    monoNatLbOwn k.γq (uint.nat (metaIdxOf S)))
+
+/-- (d6 (C)) **The payload's step law** (`kbStepI` at `srvICK`): the new pair names `S` and one of the old two; the
+bounds of the counters and floors carry over to `S`, whose index is at least the old committed data's. -/
+theorem srvKB_step [HeapGS HasLC.hasLC GF] (k : SrvKN GF) : ⊢ kbStepI (srvKB k) (srvICK k) := by
+  unfold kbStepI
+  imodintro
+  iintro %Dl %Dn %S HK #HI
+  unfold srvKB srvICK bkPayload
+  iintro
+  icases HK with ⟨⟨#Hl, #Hn⟩, ⟨%c, Ha, %hc⟩, ⟨%γf, %f, %hsd, Hfa, %hf⟩, ⟨#Hql, #Hqn⟩, ⟨%pf, Hpa, %hpf⟩⟩
+  icases HI with ⟨#HS, %hS, #HqS⟩
+  imodintro
+  by_cases hSn : S = Dn
+  · subst hSn
+    simp only [↓reduceIte]
+    iframe Hl Hn Hql Hqn
+    isplitl [Ha]
+    · iexists c; iframe Ha; ipureintro; exact hc
+    isplitl [Hfa]
+    · iexists γf, f; iframe Hfa; ipureintro; exact ⟨hsd, hf⟩
+    · iexists pf; iframe Hpa; ipureintro; exact hpf
+  · simp only [hSn, ↓reduceIte]
+    iframe Hn HS Hqn HqS
+    isplitl [Ha]
+    · iexists c; iframe Ha; ipureintro; omega
+    isplitl [Hfa]
+    · iexists γf, f; iframe Hfa; ipureintro; exact ⟨hsd, by omega, by omega⟩
+    · iexists pf; iframe Hpa; ipureintro; omega
+
+/-- (d6 (C)) **The payload's resync** (`kbSyncI` at `srvOutK`): at `(Dn, Dn)` (its images and bounds are per data), the
+persisted-index floor raised to `Dn`'s index, whose lower bound is the output. -/
+theorem srvKB_sync [HeapGS HasLC.hasLC GF] (k : SrvKN GF) : ⊢ kbSyncI (srvKB k) (srvOutK k) := by
+  unfold kbSyncI
+  imodintro
+  iintro %Dl %Dn HK
+  ihave HK := srvKB_at k Dl Dn Dn (Or.inr rfl) $$ HK
+  unfold srvKB srvOutK
+  icases HK with ⟨Hp, Hc, Hf, Hq, ⟨%pf, Hpa, %hpf⟩⟩
+  imod mono_nat_own_update (uint.nat (metaIdxOf Dn)) hpf.2 $$ Hpa with ⟨Hpa, #Hlb⟩
+  imodintro
+  iframe Hp Hc Hf Hq
+  isplitl [Hpa]
+  · iexists uint.nat (metaIdxOf Dn); iframe Hpa; ipureintro; omega
+  · iintro !>; iexact Hlb
 
 -- (hNS H3, 2026-12-07) `bkPreImage` moved down to etcdserver's `BootLeft.lean` (the first-start contract's law (O3)
 -- names it), name and body unchanged.
@@ -160,6 +229,38 @@ theorem srvKBF_shot [HeapGS HasLC.hasLC GF] (k : SrvKN GF) (Dl Dn : Data) :
   · ihave %h := dghostVar_agree k.γi _ _ _ _ $$ Hs Hi
     cases h
 
+/-- (d6 (C), 2026-12-08) **The payload's resync, a first start's boot window included** (`kbSyncI (srvKBF k) (srvOutK
+k)`): the image branch is `srvKB_sync`; the boot window's data are at index 0 (`bkPreImage_metaIdxOf`, `bkBootData`),
+whose lower bound is free. -/
+theorem srvKBF_sync [HeapGS HasLC.hasLC GF] (k : SrvKN GF) : ⊢ kbSyncI (srvKBF k) (srvOutK k) := by
+  unfold kbSyncI
+  imodintro
+  iintro %Dl %Dn HK
+  ihave HK := srvKBF_at k Dl Dn Dn (Or.inr rfl) $$ HK
+  unfold srvKBF
+  icases HK with (⟨#Hc, HK⟩ | ⟨Hi, Hb⟩)
+  · ihave #Hs := srvKB_sync k
+    iunfold kbSyncI at Hs
+    imod Hs $$ %Dn %Dn HK with ⟨HK, #Ho⟩
+    imodintro
+    iframe Ho
+    ileft; iframe Hc HK
+  · have h0 : ⊢ (⌜bkPreImage Dn ∧ bkPreImage Dn⌝ ∨
+        (∃ key : SrvOpenKeyT, dghostVar k.γc DFrac.discard (some key)) ∗ ⌜bkBootData Dn ∧ bkBootData Dn⌝) -∗
+        ⌜metaIdxOf Dn = W64 0⌝ := by
+      iintro (%hp | ⟨-, %hb⟩)
+      · ipureintro; exact bkPreImage_metaIdxOf hp.1
+      · ipureintro; exact hb.1
+    ihave %h0 := h0 $$ Hb
+    imod monoNatLbOwn_0 k.γpf with #Hlb
+    imodintro
+    isplitl [Hi Hb]
+    · iright; iframe Hi Hb
+    · iintro !>
+      unfold srvOutK
+      rw [h0, show uint.nat (W64 0) = 0 by simp]
+      iexact Hlb
+
 -- (hNS H3, 2026-12-07) `srvDbName` moved down to etcdserver's `SrvKeep.lean` (the first-start contract's law (O1)
 -- names it), name and body unchanged.
 
@@ -174,11 +275,12 @@ def KeepBc (L : GooseLocalGS GF) (k : SrvKN GF) : IProp GF :=
 D1, 2026-12-07: `srvKBF`, with a first start's boot window, until then `srvKB`), the
 token `γt` of its crashed side held here, a later credit (K-20: the crash handler opens the invariant, whose
 content, bbolt's crash record, is not timeless), and the name `db`. (K-17: the mode's certificate predicate `IC`
-and its name `gic` existential, as `γ`, `P`, `W`, `Pk`: no server certificate is defined yet.) -/
+and its name `gic` existential, as `γ`, `P`, `W`, `Pk`: no server certificate is defined yet.) (d6 (C), 2026-12-08) The
+mode's sync output is the payload's, `srvOutK k` (until then existential): what `bSynced` of this backend gives. -/
 def KeepB (L : GooseLocalGS GF) (k : SrvKN GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
-  iprop(∃ (γ : BNames) (P : BParams) (W Pk : IProp GF) (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout γt : GName), ⌜γ.db = k.γb⌝ ∗
-    cmtInvKc γ P W Pk k.i0 (srvKBF k) IC Out gic gout γt ∗ token γt ∗ £ 1 ∗ srvDbName k)
+  iprop(∃ (γ : BNames) (P : BParams) (W Pk : IProp GF) (IC : Data → Data → IProp GF) (gic gout γt : GName), ⌜γ.db = k.γb⌝ ∗
+    cmtInvKc γ P W Pk k.i0 (srvKBF k) IC (srvOutK k) gic gout γt ∗ token γt ∗ £ 1 ∗ srvDbName k)
 
 end keeps
 
@@ -217,7 +319,7 @@ theorem memberBackend_phase2 (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
   iintro Hf HKB
   iintro %S %σ %l %q %qc Hdo Hp Hc Hnm #Hosi #Hsh' %hfit
   iunfold srvKB at HKB
-  icases HKB with ⟨HP, ⟨%c, Hauth, %hc⟩, ⟨%γf, %f, %hsd, Hfa, %hf⟩⟩
+  icases HKB with ⟨HP, ⟨%c, Hauth, %hc⟩, ⟨%γf, %f, %hsd, Hfa, %hf⟩, -, ⟨%pf, Hpa, %hpf⟩⟩
   iunfold bkPayload at HP
   icases HP with ⟨-, #Himg⟩
   iunfold bkImgAny at Himg
@@ -225,7 +327,7 @@ theorem memberBackend_phase2 (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
   iunfold bkImg at Hi
   icases Hi with ⟨#Hlb, %hp, #Hmv, #Hconf, #Hrow⟩
   have hidx : metaIdxOf D = i := metaIdxOf_encMeta (bkImage.bkImgRest_ci hp.2.1)
-  rw [hidx] at hc hf
+  rw [hidx] at hc hf hpf
   iunfold memberCrash.memberDurOut at Hdo
   icases Hdo with ⟨Hrs, Hnv, %hdo, Hcert, #Hsd, Hcl⟩
   -- the snapshot row (`snapRowB2`)
@@ -287,7 +389,7 @@ theorem memberBackend_phase2 (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
     iframe Hrs Hnv Hcert Hsd Hcl
     ipureintro; exact hdo
   iunfold memberImageRowsR
-  isplitr [Hfh Hrow2 Hauth]
+  isplitr [Hfh Hrow2 Hauth Hpa]
   · iunfold bkImg
     iframe Hlb Hconf
     isplitr; · ipureintro; exact hp
@@ -300,8 +402,12 @@ theorem memberBackend_phase2 (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
       confRowW (hG := ⟨G, etcd_dist.atCtx L'⟩) k.γ.cl i D m from .rfl)
     iexact Hrow
   iframe Hfh
-  iexists c
-  iframe Hrow2 Hauth
+  isplitl [Hrow2 Hauth]
+  · iexists c
+    iframe Hrow2 Hauth
+  · iexists pf
+    iframe Hpa
+    ipureintro; exact hpf.1
 
 /-- **T10's law at the closed backend keep** (K-5, 2026-12-03; P6's `hBc`, `notes/etcd-crash-t7.md` § "K-4", the
 outline). First phase: the name `db`'s crash promise (`nameCrash_crash`) gives the crashed tree's entry, and the
@@ -317,7 +423,7 @@ theorem memberBackend_law_KeepBc (cfg : go_etcd_io.etcd.server.v3.config.ServerC
   iunfold srvDbName at Hdn
   icases Hdn with ⟨%hfs, #Hsh, %h, Hn, #Hnc⟩
   -- first phase: the crashed tree's entry, the file taken
-  imod nameCrash_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' k.h.R k.J go!"db" (DFrac.own 1) h
+  imod nameCrash_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' k.h.R k.J go!"db" (DFrac.own (1 : Qp).half) h
       (durNamed k.i0) ⊤ (by simp) $$ Hsh Hrest Hn Hnc with ⟨%hdb, Hrest, -⟩
   unfold durNamed at hdb
   icases fileHoldsMDur_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' k.i0 (by simp)
@@ -343,11 +449,11 @@ theorem memberBackend_law_KeepB (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
   iintro Hk #Hγi #Hcr Hrest
   iunfold KeepB at Hk
-  icases Hk with ⟨%γ, %P, %W, %Pk, %IC, %Out, %gic, %gout, %γt, %hγ, #Hinv, Htok, Hlc, Hdn⟩
+  icases Hk with ⟨%γ, %P, %W, %Pk, %IC, %gic, %gout, %γt, %hγ, #Hinv, Htok, Hlc, Hdn⟩
   iunfold srvDbName at Hdn
   icases Hdn with ⟨%hfs, #Hsh, %h, Hn, #Hnc⟩
   -- first phase: the crashed tree's entry
-  imod nameCrash_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' k.h.R k.J go!"db" (DFrac.own 1) h
+  imod nameCrash_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' k.h.R k.J go!"db" (DFrac.own (1 : Qp).half) h
       (durNamed k.i0) ⊤ (by simp) $$ Hsh Hrest Hn Hnc with ⟨%hdb, Hrest, -⟩
   unfold durNamed at hdb
   -- the body out of the commit invariant, closed on its crashed side
@@ -434,7 +540,7 @@ theorem memberBackendF_law_KeepBc : memberBackendF.law (KeepBc (G := G)) := by
   icases Hk with ⟨Hf, HKB, Hdn⟩
   iunfold srvDbName at Hdn
   icases Hdn with ⟨%hfs, #Hsh, %h, Hn, #Hnc⟩
-  imod nameCrash_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' k.h.R k.J go!"db" (DFrac.own 1) h
+  imod nameCrash_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' k.h.R k.J go!"db" (DFrac.own (1 : Qp).half) h
       (durNamed k.i0) ⊤ (by simp) $$ Hsh Hrest Hn Hnc with ⟨%hdb, Hrest, Hn⟩
   unfold durNamed at hdb
   icases fileHoldsMDur_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' k.i0 (by simp)
@@ -444,7 +550,7 @@ theorem memberBackendF_law_KeepBc : memberBackendF.law (KeepBc (G := G)) := by
   isplitr; · ipureintro; exact hdb
   iframe Hrest Hsh
   isplitl [Hf]; · ileft; iexact Hf
-  iexists h; iexact Hn
+  iexists DFrac.own (1 : Qp).half, h; iexact Hn
 
 /-- (B4 S24) **The first-phase law at the open backend keep**: `memberBackend_law_KeepB`'s first phase (the commit
 invariant opened and closed on its crashed side, bbolt's crash or the settled file's), the name's claim kept. (hF0e
@@ -455,10 +561,10 @@ theorem memberBackendF_law_KeepB : memberBackendF.law (KeepB (G := G)) := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
   iintro Hk #Hcr Hrest
   iunfold KeepB at Hk
-  icases Hk with ⟨%γ, %P, %W, %Pk, %IC, %Out, %gic, %gout, %γt, %hγ, #Hinv, Htok, Hlc, Hdn⟩
+  icases Hk with ⟨%γ, %P, %W, %Pk, %IC, %gic, %gout, %γt, %hγ, #Hinv, Htok, Hlc, Hdn⟩
   iunfold srvDbName at Hdn
   icases Hdn with ⟨%hfs, #Hsh, %h, Hn, #Hnc⟩
-  imod nameCrash_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' k.h.R k.J go!"db" (DFrac.own 1) h
+  imod nameCrash_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' k.h.R k.J go!"db" (DFrac.own (1 : Qp).half) h
       (durNamed k.i0) ⊤ (by simp) $$ Hsh Hrest Hn Hnc with ⟨%hdb, Hrest, Hn⟩
   unfold durNamed at hdb
   ihave Hbody : iprop(|={⊤}=> ((∃ Dl Dn : Data, dbCrashKeep γ.db k.i0 Dl Dn ∗ srvKBF k Dl Dn) ∨
@@ -513,7 +619,7 @@ theorem memberBackendF_law_KeepB : memberBackendF.law (KeepB (G := G)) := by
       · ileft
         iapply bbolt.fileHoldsMDurC_dur (hG := ⟨G, etcd_dist.atCtx L'⟩) k.i0 D' $$ Hf'
       · iright; iexact Hi
-    iexists h; iexact Hn
+    iexists DFrac.own (1 : Qp).half, h; iexact Hn
   · isimp only [dbFileDurC, backend.onFs_some hfs'] at Hfd
     icases bbolt.fileHoldsMDurC_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' k.i0 (by simp)
         ⟨k.J, go!"db", hdb⟩ Dn $$ Hrest Hfd with ⟨Hf', Hrest⟩
@@ -524,7 +630,7 @@ theorem memberBackendF_law_KeepB : memberBackendF.law (KeepB (G := G)) := by
     isplitl [Hf']
     · ileft
       iapply bbolt.fileHoldsMDurC_dur (hG := ⟨G, etcd_dist.atCtx L'⟩) k.i0 Dn $$ Hf'
-    iexists h; iexact Hn
+    iexists DFrac.own (1 : Qp).half, h; iexact Hn
 
 end keepBc
 

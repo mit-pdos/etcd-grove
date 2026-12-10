@@ -29,7 +29,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 theorem apply.uberApplier.Alarm.wp_proof
     (hR : apply.uberApplier.restoreAlarms.spec (GF := GF) (hG := hG)) :
     apply.uberApplier.Alarm.spec (GF := GF) (hG := hG) := by
-  intro E p opts c a r am log Pre Q Post info
+  intro E Ch p opts c a r am log Pre Q Post info
   wp_start as ⟨#Hu, Ha, #Hs, #Hr, Htt, Hpre, #Hsp, HRW⟩
   ihave #Hu' := Hu
   iunfold apply.uberIs at Hu'

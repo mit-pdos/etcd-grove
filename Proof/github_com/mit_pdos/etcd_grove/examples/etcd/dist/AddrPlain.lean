@@ -171,10 +171,10 @@ theorem addrOk_plainHostPort {a : GoString} (h : Net.addrOk a = true) : types.pl
   subst hu
   have hd' : d = (58 : w8) := BitVec.eq_of_toNat_eq hd
   subst hd'
-  have hip : ∀ c ∈ ip, types.hostByte c := by
+  have hip : ∀ c ∈ ip, http.urlHostByte c := by
     intro c hc
     rcases splitBy_cover 46 ip [] c (Or.inr hc) with h46 | ⟨q, hq, hcq⟩
-    · unfold types.hostByte
+    · unfold http.urlHostByte
       exact Or.inr (Or.inr (Or.inr (Or.inl (by simpa using h46))))
     · rw [hsp2] at hq
       have hdig : Net.isDigit c = true := by
@@ -185,7 +185,7 @@ theorem addrOk_plainHostPort {a : GoString} (h : Net.addrOk a = true) : types.pl
         · exact (decNat_digits _ _ h3).2 c hcq
         · exact (decNat_digits _ _ h4).2 c hcq
       unfold Net.isDigit at hdig
-      unfold types.hostByte
+      unfold http.urlHostByte
       exact Or.inl (by simpa using hdig)
   have hipne : ip ≠ [] := by
     rintro rfl
@@ -194,7 +194,7 @@ theorem addrOk_plainHostPort {a : GoString} (h : Net.addrOk a = true) : types.pl
   subst ha
   have hidx : (ip ++ (58 : w8) :: p).idxOf (58 : w8) = ip.length :=
     idxOf_sep ip p 58 (fun c hc hc58 => hnc c hc (by rw [hc58]))
-  unfold types.plainHostPort
+  unfold types.plainHostPort http.urlHostOk
   simp only [hidx]
   refine ⟨List.length_pos_iff.2 hipne, ?_, ?_, ?_⟩
   · simp only [List.length_append, List.length_cons]
@@ -207,7 +207,6 @@ theorem addrOk_plainHostPort {a : GoString} (h : Net.addrOk a = true) : types.pl
     intro c hc
     have := hpd c hc
     unfold Net.isDigit at this
-    unfold types.digitByte
     simpa using this
 
 /-- **A valid address's peer URL is plain**: `http://a` for `Net.addrOk a` (`types.plainPeerURL`). -/

@@ -271,7 +271,7 @@ local macro "renew_forward" : tactic => `(tactic| (
   wp_apply (hWl s E ρ γr cctx _) $$ [] as %ldr %lerr Hl
   · iframe #; try (iapply v3rpc.ctxDoneErr_of_child; iexact Hcctx)
   (try wp_auto)
-  icases Hl with (⟨%Hln, %mv, %urls, #Hm, #Hurls⟩ | ⟨%Hln, #Hle⟩)
+  icases Hl with (⟨%Hln, %mv, %urls, #Hm, #Hurls, %Hplain⟩ | ⟨%Hln, #Hle⟩)
   rotate_left
   · obtain ⟨rfl, Hne⟩ := Hln
     rcases lerr with lei | _
@@ -318,7 +318,10 @@ local macro "renew_forward" : tactic => `(tactic| (
     wp_apply hHttp cctx _ id _ rt $$ [] as %ttl %herr Hh
     · iframe #; isplitl []
       · iapply v3rpc.ctxDoneErr_of_child; iexact Hcctx
-      ipureintro; exact Hrt
+      isplitr
+      · ipureintro; exact Hrt
+      -- (lease 7(b)) the leader's peer URL, plain (`waitLeader`), and `/leases`
+      ipureintro; exact ⟨u, rfl, Hplain u (List.mem_of_getElem? Hu)⟩
     (try wp_auto)
     -- `if err == nil || errorspkg.Is(err, lease.ErrLeaseNotFound) { return ttl, err }`
     icases Hh with (%Hhn | ⟨%Hhn, #Hhe⟩ | ⟨%Hhn, #Hhx⟩)

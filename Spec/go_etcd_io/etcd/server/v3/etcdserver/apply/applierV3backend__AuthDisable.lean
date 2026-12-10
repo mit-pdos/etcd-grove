@@ -28,9 +28,9 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 
 /-- **`a.AuthDisable()`**: the auth store's `AuthDisable` (a critical section, or none); a fresh response with `newHeader()`. -/
 abbrev apply.applierV3backend.AuthDisable.spec : Prop :=
-  ∀ (E : AEnv GF) (p : Loc) (log : mvcc.Log) (Pre Q Post : IProp GF)
+  ∀ (E : AEnv GF) (Ch : apply.KChan GF) (p : Loc) (log : mvcc.Log) (Pre Q Post : IProp GF)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ apply.backendIs E p ∗ ⌜apply.adminAdmitted E.authMode⌝ ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ apply.backendIs E Ch p ∗ ⌜apply.adminAdmitted E.authMode⌝ ∗
       apply.applyTok E ∗ apply.mPreW E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) info log Pre Q Post ∗ E.RW }}
     (App (Val (p @!! go.GoType.PointerType applierV3backend.ty @!! go!"AuthDisable")) (Val #()))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); apply.applyTok E ∗ apply.mPostW E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post ∗ applyErrIs err }}

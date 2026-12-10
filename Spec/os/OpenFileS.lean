@@ -4,7 +4,7 @@
 shared mode (`GooseLang/Ext/Fs/TreeShared.lean`; `notes/wal-fsext-i2-design.md`, review finding
 M1): logically atomic. The model (`TrustedCode/os.lean`) is the extension's `Open` with
 `O_CLOEXEC` added, each attempt after its own `CallBegin`, retried on `EINTR`. The caller holds a
-fraction of the claim on `b` (`.only [b]`), the atomic update the rest, or (`osCrOwn`'s `none`, B4-R's
+fraction of the claim on names `N` holding `b` (hNS H7, N4 option A: any `N ∋ b`; `.only [b]` before), the atomic update the rest, or (`osCrOwn`'s `none`, B4-R's
 N1: a name lent to the call one step at a time from a crash slot) the update holds it whole, `b`
 already a file and the caller only the log's lower bound: the atomic update commits at the step
 that creates the file (outcome `some (x, s, i)`: the `create` logged at `x` by a call begun at `s`,
@@ -20,7 +20,7 @@ outcome (`crMeta`): a client that keeps the new file in an invariant takes it at
   this spec), or that `d/b` does not fit (`¬ PathFits`: `NoIoErr` covers only paths that fit, the
   user's decision of 2026-11-19, A1; wal-fsfix, 2026-11-20).
 
-Proved in `Proof/os/OpenFileS.lean`, over `wp_osOpenCreateS` and `wp_osOpenFileS`. Lean-first (no
+Proved in `Proof/os/OpenFileS.lean`, over `wp_osOpenCreateSN(E)` and `wp_osOpenFileS(NE)`. Lean-first (no
 Rocq counterpart).
 -/
 module
@@ -57,18 +57,19 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [os.Assumptions]
 
-/-- The claim on `b` after an outcome, with fraction `dq`. -/
-def crOut (j : Ino) (b : GoString) (h : NamesH) (dq : DFrac) : Option (Nat × Nat × Ino) → IProp GF
-  | none => osNames j (.only [b]) dq h
+/-- The claim on the names `N` (holding `b`) after an outcome, with fraction `dq` (hNS H7, N4 option A: at any
+`N ∋ b`, not only `.only [b]`). -/
+def crOut (j : Ino) (N : NameSet) (b : GoString) (h : NamesH) (dq : DFrac) : Option (Nat × Nat × Ino) → IProp GF
+  | none => osNames j N dq h
   | some (x, s, i) => iprop(⌜h.cur !! b = none ∧ h.next ≤ s⌝ ∗ osLogged x (crEnt j b i s) ∗
-      osNames j (.only [b]) dq (h.log x (crEnt j b i s) (<[b := .file i]> h.cur)))
+      osNames j N dq (h.log x (crEnt j b i s) (<[b := .file i]> h.cur)))
 
 /-- **The caller's part of the claim on `b`** (`qo`): a fraction `q` of it (`some q`), or none of it
 (`none`: the whole claim is the atomic update's, lent one step at a time; then the caller holds only
 the log's lower bound `osLogLb h.next`, which it reads off the update's claim before the call). -/
-abbrev osCrOwn (j : Ino) (b : GoString) (h : NamesH) : Option Qp → IProp GF
+abbrev osCrOwn (j : Ino) (N : NameSet) (b : GoString) (h : NamesH) : Option Qp → IProp GF
   | none => osLogLb h.next
-  | some q => osNames j (.only [b]) (DFrac.own q) h
+  | some q => osNames j N (DFrac.own q) h
 
 /-- How the claim is split between the caller (`qo`) and the update (`r`): `q + r = 1`, or, with the
 whole claim the update's, `r = 1` and `b` already a file (so the call creates nothing: a create
@@ -79,8 +80,8 @@ abbrev osCrSplit (h : NamesH) (b : GoString) : Option Qp → Qp → Prop
 
 /-- The caller's claim after an outcome (`crOut` of its fraction); with none of the claim, the outcome
 is `none` (nothing created). -/
-abbrev osCrOutO (j : Ino) (b : GoString) (h : NamesH) : Option Qp → Option (Nat × Nat × Ino) → IProp GF
-  | some q, o => crOut j b h (DFrac.own q) o
+abbrev osCrOutO (j : Ino) (N : NameSet) (b : GoString) (h : NamesH) : Option Qp → Option (Nat × Nat × Ino) → IProp GF
+  | some q, o => crOut j N b h (DFrac.own q) o
   | none, none => iprop(emp)
   | none, some _ => iprop(False)
 
@@ -91,17 +92,17 @@ def crMeta : Option (Nat × Nat × Ino) → IProp GF
 
 /-- See the file header. -/
 abbrev os.OpenFile.specCreateS : Prop :=
-  ∀ (d b : GoString) (flag : w64) (perm : w32) (R : Roots) (j : Ino) (dq : DFrac) (h : NamesH) (qo : Option Qp) (r qc : Qp)
+  ∀ (d b : GoString) (flag : w64) (perm : w32) (R : Roots) (j : Ino) (N : NameSet) (dq : DFrac) (h : NamesH) (qo : Option Qp) (r qc : Qp)
     (Q : Option (Nat × Nat × Ino) → IProp GF),
   OpenFlagsOk (flag ||| W64 0x80000).toNat → (flag ||| W64 0x80000).toNat / O_CREAT % 2 = 1 →
   (flag ||| W64 0x80000).toNat / O_TRUNC % 2 = 0 → perm &&& W32 0o600 = W32 0o600 →
-  NameOk b → (∀ J, h.cur !! b ≠ some (.dir J)) → osCrSplit h b qo r →
+  NameOk b → N.Mem b → (∀ J, h.cur !! b ≠ some (.dir J)) → osCrSplit h b qo r →
   {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
-      osCrOwn j b h qo ∗
-      osAU (osNames j (.only [b]) (DFrac.own r) h) (fun o => iprop(crOut j b h (DFrac.own r) o ∗ crMeta o)) Q }}
+      osCrOwn j N b h qo ∗
+      osAU (osNames j N (DFrac.own r) h) (fun o => iprop(crOut j N b h (DFrac.own r) o ∗ crMeta o)) Q }}
     (App (App (App (Val (@! os.OpenFile)) (Val #(child d b))) (Val #flag)) (Val #perm))
   {{ (f : Loc) (err : GoInterface), RET (PairV #f #err); osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
-      ∃ o, Q o ∗ osCrOutO j b h qo o ∗
+      ∃ o, Q o ∗ osCrOutO j N b h qo o ∗
         ((∃ (fd : w64) (i : Ino), ⌜err = interface.nil ∧ 0 ≤ fd.toInt ∧ crIno b h o i⌝ ∗
             os.ownFile f fd (child d b) (DFrac.own 1) ∗ os.ownOff f (W64 0) ∗
             osFd fd (DFrac.own 1) (openFd i (flag ||| W64 0x80000))) ∨
@@ -112,17 +113,17 @@ abbrev os.OpenFile.specCreateS : Prop :=
 `notCrashed`, so a client can open an invariant with a crash branch (the WAL's `walInv`) at it; it
 gives `specCreateS` (`osAU_osAUnc`). -/
 abbrev os.OpenFile.specCreateSnc : Prop :=
-  ∀ (d b : GoString) (flag : w64) (perm : w32) (R : Roots) (j : Ino) (dq : DFrac) (h : NamesH) (qo : Option Qp) (r qc : Qp)
+  ∀ (d b : GoString) (flag : w64) (perm : w32) (R : Roots) (j : Ino) (N : NameSet) (dq : DFrac) (h : NamesH) (qo : Option Qp) (r qc : Qp)
     (Q : Option (Nat × Nat × Ino) → IProp GF),
   OpenFlagsOk (flag ||| W64 0x80000).toNat → (flag ||| W64 0x80000).toNat / O_CREAT % 2 = 1 →
   (flag ||| W64 0x80000).toNat / O_TRUNC % 2 = 0 → perm &&& W32 0o600 = W32 0o600 →
-  NameOk b → (∀ J, h.cur !! b ≠ some (.dir J)) → osCrSplit h b qo r →
+  NameOk b → N.Mem b → (∀ J, h.cur !! b ≠ some (.dir J)) → osCrSplit h b qo r →
   {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
-      osCrOwn j b h qo ∗
-      osAUnc (osNames j (.only [b]) (DFrac.own r) h) (fun o => iprop(crOut j b h (DFrac.own r) o ∗ crMeta o)) Q }}
+      osCrOwn j N b h qo ∗
+      osAUnc (osNames j N (DFrac.own r) h) (fun o => iprop(crOut j N b h (DFrac.own r) o ∗ crMeta o)) Q }}
     (App (App (App (Val (@! os.OpenFile)) (Val #(child d b))) (Val #flag)) (Val #perm))
   {{ (f : Loc) (err : GoInterface), RET (PairV #f #err); osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
-      ∃ o, Q o ∗ osCrOutO j b h qo o ∗
+      ∃ o, Q o ∗ osCrOutO j N b h qo o ∗
         ((∃ (fd : w64) (i : Ino), ⌜err = interface.nil ∧ 0 ≤ fd.toInt ∧ crIno b h o i⌝ ∗
             os.ownFile f fd (child d b) (DFrac.own 1) ∗ os.ownOff f (W64 0) ∗
             osFd fd (DFrac.own 1) (openFd i (flag ||| W64 0x80000))) ∨

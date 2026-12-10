@@ -134,6 +134,59 @@ theorem osNames_merge (R : Roots) (j : Ino) (N N' N'' : NameSet) (h h' : NamesH)
           h''.next = max h.next h'.next⌝ :=
   osNames_merge' R j N N' N'' h h' hN hE
 
+/-- (hNS H7, N2 B2) A directory's whole claim split at one name. -/
+theorem osNames_splitAt (R : Roots) (j : Ino) (x : GoString) (h : NamesH) (hE : ↑osShN ⊆ E) :
+    osSharedInv (L := L) R -∗ osNames (L := L) j (.except []) (DFrac.own 1) h ={E}=∗
+      osNames (L := L) j (.only [x]) (DFrac.own 1) (h.restrict j (.only [x])) ∗
+      osNames (L := L) j (.except [x]) (DFrac.own 1) (h.restrict j (.except [x])) := by
+  have e1 : (NameSet.except []).inter [x] = .only [x] := by simp [NameSet.inter]
+  have e2 : (NameSet.except []).diff [x] = .except [x] := rfl
+  rw [← e1, ← e2]
+  exact osNames_split R j (.except []) [x] h hE
+
+/-- (hNS H7, N2 B2) Its converse. -/
+theorem osNames_mergeAt (R : Roots) (j : Ino) (x : GoString) (h1 h2 : NamesH) (hE : ↑osShN ⊆ E) :
+    osSharedInv (L := L) R -∗ osNames (L := L) j (.only [x]) (DFrac.own 1) h1 -∗
+      osNames (L := L) j (.except [x]) (DFrac.own 1) h2 ={E}=∗
+      ∃ h, osNames (L := L) j (.except []) (DFrac.own 1) h ∗
+        ⌜h.restrict j (.only [x]) = h1 ∧ h.restrict j (.except [x]) = h2 ∧
+          h.next = max h1.next h2.next⌝ := by
+  iintro #Hsi H1 H2
+  imod osNames_hist' R j _ _ h1 hE $$ Hsi H1 with ⟨H1, %hr1⟩
+  imod osNames_hist' R j _ _ h2 hE $$ Hsi H2 with ⟨H2, %hr2⟩
+  imod osNames_merge R j (.only [x]) (.except [x]) (.except []) h1 h2
+    (fun b => by by_cases hb : b = x <;> simp [NameSet.Mem, hb]) hE $$ Hsi H1 H2 with ⟨%h, H, %hm⟩
+  imodintro
+  iexists h
+  iframe H
+  ipureintro
+  exact ⟨hm.1.trans hr1.1, hm.2.1.trans hr2.1, hm.2.2⟩
+
+/-- (hNS H7, N2 B2) Every entry of a claim's history writes one of its names. -/
+theorem osNames_entsWrite (R : Roots) (j : Ino) (N : NameSet) (dq : DFrac) (h : NamesH)
+    (hE : ↑osShN ⊆ E) :
+    osSharedInv (L := L) R -∗ osNames (L := L) j N dq h ={E}=∗
+      osNames (L := L) j N dq h ∗ ⌜∀ xe ∈ h.ents, ∃ b, N.Mem b ∧ xe.2.1.op.Writes j b⌝ := by
+  iintro #Hsi H
+  imod osNames_hist' R j N dq h hE $$ Hsi H with ⟨H, %hh⟩
+  imodintro
+  iframe H
+  ipureintro
+  exact hh.2
+
+/-- (hNS H7, N2) A claim's names now are only its names. -/
+theorem osNames_restrictCur (R : Roots) (j : Ino) (N : NameSet) (dq : DFrac) (h : NamesH)
+    (hE : ↑osShN ⊆ E) :
+    osSharedInv (L := L) R -∗ osNames (L := L) j N dq h ={E}=∗
+      osNames (L := L) j N dq h ∗ ⌜restrictN N h.cur = h.cur⌝ := by
+  iintro #Hsi H
+  imod osNames_hist' R j N dq h hE $$ Hsi H with ⟨H, %hh⟩
+  imodintro
+  iframe H
+  ipureintro
+  have := congrArg NamesH.cur hh.1
+  exact this
+
 /-- A claim under another key of the same names. -/
 theorem osNames_rekey (R : Roots) (j : Ino) (N N' : NameSet) (h : NamesH) (hN : N.Same N')
     (hE : ↑osShN ⊆ E) :
@@ -365,38 +418,39 @@ theorem wp_osRenameAbsentS (R : Roots) (d bs d' bt : GoString) (j j' : Ino) (N :
 
 /-- **`mkdir(2)`** of the free name `d/b`, by a call holding the whole call permission: the new
 directory `J` comes with a claim on all its names, empty, that no call begun before the `mkdir`
-can use (`hJ.next = x + 1`). -/
-theorem wp_osMkdirS (R : Roots) (d b : GoString) (j : Ino) (dq : DFrac) (h : NamesH) (k s0 : Nat)
-    (hb : NameOk b) (hn : h.cur !! b = none) (hE : ↑osN ⊆ E) (hE' : ↑osShN ⊆ E)
+can use (`hJ.next = x + 1`). The claim is on any names `N` holding `b` (hNS H7, N2-os item 1), its names
+after at `N` (`restrictN`). -/
+theorem wp_osMkdirS (R : Roots) (d b : GoString) (j : Ino) (N : NameSet) (dq : DFrac) (h : NamesH) (k s0 : Nat)
+    (hb : NameOk b) (hbN : N.Mem b) (hn : h.cur !! b = none) (hE : ↑osN ⊆ E) (hE' : ↑osShN ⊆ E)
     (Φ : val → IProp GF) :
     ⊢ osInv (L := L) -∗ osSharedInv (L := L) R -∗ osPathS (L := L) R d dq j -∗
-      osNames (L := L) j (.only [b]) (DFrac.own 1) h -∗ osCallS (L := L) k s0 (child d b) 1 -∗
+      osNames (L := L) j N (DFrac.own 1) h -∗ osCallS (L := L) k s0 (child d b) 1 -∗
       (∀ e : w64, osCallPerm (L := L) (callKey R d) 1 -∗ osPathS (L := L) R d dq j -∗
-        ((⌜e ≠ 0⌝ ∗ osNames (L := L) j (.only [b]) (DFrac.own 1) h) ∨
+        ((⌜e ≠ 0⌝ ∗ osNames (L := L) j N (DFrac.own 1) h) ∨
          ∃ x J, osLogged (L := L) x (⟨.mkdir j b J, s0⟩ : LogEntry) ∗
-           osNames (L := L) j (.only [b]) (DFrac.own 1) (h.log x (⟨.mkdir j b J, s0⟩ : LogEntry) (<[b := .dir J]> h.cur)) ∗
+           osNames (L := L) j N (DFrac.own 1) (h.log x (⟨.mkdir j b J, s0⟩ : LogEntry) (restrictN N (<[b := .dir J]> h.cur))) ∗
            ∃ hJ, osNames (L := L) J (.except []) (DFrac.own 1) hJ ∗ ⌜hJ.cur = ∅ ∧ hJ.next = x + 1⌝) -∗
         Φ (#e)) -∗
       WP (ExternalOp fsExt.name "Mkdir" (Val (PairV (osTokV k) (#(child d b))))) @ s; E {{ Φ }} :=
-  wp_osMkdirS' R d b j dq h k s0 hb hn hE hE' Φ
+  wp_osMkdirS' R d b j N dq h k s0 hb hbN hn hE hE' Φ
 
 /-- **`mkdir(2)` under a guard**: `wp_osMkdirS` with a call holding `q` of the permission and the
 guard `t` (begun no later) the rest. -/
-theorem wp_osMkdirSG (R : Roots) (d b : GoString) (j : Ino) (dq : DFrac) (h : NamesH)
-    (k s0 t sg : Nat) (pg : GoString) (q g : Qp) (hqg : q + g = 1) (hsg : sg ≤ s0) (hkg : callKey R pg = callKey R (child d b)) (hb : NameOk b)
+theorem wp_osMkdirSG (R : Roots) (d b : GoString) (j : Ino) (N : NameSet) (dq : DFrac) (h : NamesH)
+    (k s0 t sg : Nat) (pg : GoString) (q g : Qp) (hqg : q + g = 1) (hsg : sg ≤ s0) (hkg : callKey R pg = callKey R (child d b)) (hb : NameOk b) (hbN : N.Mem b)
     (hn : h.cur !! b = none) (hE : ↑osN ⊆ E) (hE' : ↑osShN ⊆ E) (Φ : val → IProp GF) :
     ⊢ osInv (L := L) -∗ osSharedInv (L := L) R -∗ osPathS (L := L) R d dq j -∗
-      osNames (L := L) j (.only [b]) (DFrac.own 1) h -∗ osCallS (L := L) k s0 (child d b) q -∗
+      osNames (L := L) j N (DFrac.own 1) h -∗ osCallS (L := L) k s0 (child d b) q -∗
       osGuardS (L := L) t sg pg g -∗
       (∀ e : w64, osCallPerm (L := L) (callKey R d) q -∗ osGuardS (L := L) t sg pg g -∗
         osPathS (L := L) R d dq j -∗
-        ((⌜e ≠ 0⌝ ∗ osNames (L := L) j (.only [b]) (DFrac.own 1) h) ∨
+        ((⌜e ≠ 0⌝ ∗ osNames (L := L) j N (DFrac.own 1) h) ∨
          ∃ x J, osLogged (L := L) x (⟨.mkdir j b J, s0⟩ : LogEntry) ∗
-           osNames (L := L) j (.only [b]) (DFrac.own 1) (h.log x (⟨.mkdir j b J, s0⟩ : LogEntry) (<[b := .dir J]> h.cur)) ∗
+           osNames (L := L) j N (DFrac.own 1) (h.log x (⟨.mkdir j b J, s0⟩ : LogEntry) (restrictN N (<[b := .dir J]> h.cur))) ∗
            ∃ hJ, osNames (L := L) J (.except []) (DFrac.own 1) hJ ∗ ⌜hJ.cur = ∅ ∧ hJ.next = x + 1⌝) -∗
         Φ (#e)) -∗
       WP (ExternalOp fsExt.name "Mkdir" (Val (PairV (osTokV k) (#(child d b))))) @ s; E {{ Φ }} :=
-  wp_osMkdirSG' R d b j dq h k s0 t sg pg q g hqg hsg hkg hb hn hE hE' Φ
+  wp_osMkdirSG' R d b j N dq h k s0 t sg pg q g hqg hsg hkg hb hbN hn hE hE' Φ
 
 /-- **`rmdir(2)`** of the directory `d/b` (inode `J`), empty (its whole claim, with no name), by a
 call holding the whole call permission. -/
@@ -575,7 +629,8 @@ theorem wp_osDirReadNextS (R : Roots) (fd : w64) (j : Ino) (N : NameSet) (r0 : N
               osDirFdS (L := L) fd j (.reading N r0' (b :: rs))) ∨
            (⌜v = rdEnd ∧ ∀ b, N.Mem b → (h.cur !! b).isSome → b ∈ rs⌝ ∗
               osDirFdS (L := L) fd j .done) ∨
-           (∃ e : w64, ⌜e ≠ 0 ∧ v = rdErr e⌝ ∗ osDirFdS (L := L) fd j (.reading N r0' rs)))) -∗
+           (∃ e : w64, ⌜e ≠ 0 ∧ v = rdErr e ∧ (FsNoErrIno → e = ENOENT)⌝ ∗
+              osDirFdS (L := L) fd j (.reading N r0' rs)))) -∗
         Φ v) -∗
       WP (ExternalOp fsExt.name "DirReadNext" (Val (#fd))) @ s; E {{ Φ }} :=
   wp_osDirReadNextS' R fd j N r0 rs fresh dq h hfr hr0 hE hE' Φ
@@ -598,7 +653,7 @@ theorem wp_osDirReadNextChildS (R : Roots) (fd : w64) (d b : GoString) (jp J : I
               osDirFdS (L := L) fd J (.reading N r0' (b :: rs))) ∨
            (⌜v = rdEnd ∧ ∀ b, N.Mem b → (h.cur !! b).isSome → b ∈ rs⌝ ∗
               osDirFdS (L := L) fd J .done) ∨
-           (∃ e : w64, ⌜e ≠ 0 ∧ e ≠ ENOENT ∧ v = rdErr e⌝ ∗
+           (∃ e : w64, ⌜e ≠ 0 ∧ e ≠ ENOENT ∧ v = rdErr e ∧ (FsNoErrIno → e = ENOENT)⌝ ∗
               osDirFdS (L := L) fd J (.reading N r0' rs)))) -∗
         Φ v) -∗
       WP (ExternalOp fsExt.name "DirReadNext" (Val (#fd))) @ s; E {{ Φ }} := by
@@ -624,7 +679,7 @@ theorem wp_osDirReadNextChildS (R : Roots) (fd : w64) (d b : GoString) (jp J : I
   · ileft; iexact Hv
   · iright; ileft; iexact Hv
   · iright; iright; iexists e; iframe Hfd; ipureintro
-    exact ⟨he.1, fun h0 => he.2.2 h0, he.2.1⟩
+    exact ⟨he.1, fun h0 => he.2.2.1 h0, he.2.1, he.2.2.2⟩
 
 /-- **One step of a blind read of a shared directory fd** (no claim): a valid name, the end, or an
 errno. -/
@@ -633,7 +688,8 @@ theorem wp_osDirReadNextBlind (R : Roots) (fd : w64) (j : Ino) (ph : DirPhS) (hp
     ⊢ osInv (L := L) -∗ osSharedInv (L := L) R -∗ osDirFdS (L := L) fd j ph -∗
       (∀ v, ((∃ b, ⌜v = rdName b ∧ NameOk b⌝ ∗ osDirFdS (L := L) fd j (.reading (.only []) 0 [])) ∨
           (⌜v = rdEnd⌝ ∗ osDirFdS (L := L) fd j .done) ∨
-          (∃ e : w64, ⌜e ≠ 0 ∧ v = rdErr e⌝ ∗ osDirFdS (L := L) fd j (.reading (.only []) 0 []))) -∗
+          (∃ e : w64, ⌜e ≠ 0 ∧ v = rdErr e ∧ (FsNoErrIno → e = ENOENT)⌝ ∗
+            osDirFdS (L := L) fd j (.reading (.only []) 0 []))) -∗
         Φ v) -∗
       WP (ExternalOp fsExt.name "DirReadNext" (Val (#fd))) @ s; E {{ Φ }} :=
   wp_osDirReadNextBlind' R fd j ph hph hE hE' Φ

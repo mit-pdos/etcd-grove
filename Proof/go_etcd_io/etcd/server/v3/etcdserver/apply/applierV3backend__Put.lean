@@ -39,7 +39,7 @@ theorem apply.applierV3backend.Put.wp_proof
     (hTODO : context.TODO.spec (GF := GF) (hG := hG))
     (hPut : txn.Put.spec (GF := GF) (hG := hG)) :
     apply.applierV3backend.Put.spec (GF := GF) (hG := hG) := by
-  intro E p r rq o log F Pre Q Post info
+  intro E Ch p r rq o log F Pre Q Post info
   wp_start as ⟨#Hb, Hpre, #HF, Htt⟩
   iunfold apply.applyTok at Htt
   icases Htt with Hmr
@@ -66,14 +66,18 @@ theorem apply.applierV3backend.Put.wp_proof
   have hlen : log.length + 4 ≤ 2 ^ 63 := Hrq.2.2.1
   have h2 : 2 ≤ log.length := txn.reach_len (srvApi.stAt log c) Hreach.1
   ihave #Hlok := apply.leaseOk_ignore L (mvcc.stateAfter log) o $$ Hknown
+  -- ((S)) the hook for txn's `csA`; the closing wand runs on the commit's result, with `Post` in `R`; (d6 round (B) B1)
+  -- the KV writer's close hands out the channel's input for the end builder and takes its output with the outcome (α)
+  iunfold apply.csContractK at Hcs
+  icases Hcs with ⟨HPre, Htr, Hupd⟩
   -- the put's updates (only for a live lease; else the writer's half kept)
   ihave Hif : iprop((if decide (o.leaseID = W64 0 ∨ o.leaseID ∈ L) then
-        txn.putAUW E.γ E.win o L (mvcc.leaseItemsOf (mvcc.stateAfter log))
-          (fun σ => iprop(⌜σ = srvApi.stAt log c⌝ ∗
-            srvApi.wStQ E.γs E.stq (mvcc.commitLog log (txn.putPend o σ)) c ∗ E.Wt E.win))
+        txn.putAUW E.γ E.win o L (mvcc.leaseItemsOf (mvcc.stateAfter log)) (E.Pk B) Q
+          (fun σ => iprop((⌜σ = srvApi.stAt log c⌝ ∗
+            srvApi.wStQ E.γs E.stq (mvcc.commitLog log (txn.putPend o σ)) c ∗ E.Wt E.win) ∗ Post))
       else iprop(True)) ∗
       (if decide (o.leaseID = W64 0 ∨ o.leaseID ∈ L) then iprop(True)
-       else iprop(srvApi.wStQ E.γs E.stq log c ∗ E.Wt E.win))) $$ [Hw HWt]
+       else iprop(srvApi.wStQ E.γs E.stq log c ∗ E.Wt E.win))) $$ [Hw HWt Hupd]
   · by_cases hl : o.leaseID = W64 0 ∨ o.leaseID ∈ L
     · simp only [hl, decide_true, ↓reduceIte]
       -- the witness of the log the put commits: only now, the lease live (S3a2)
@@ -102,7 +106,7 @@ theorem apply.applierV3backend.Put.wp_proof
           isplitl [Hc]
           · iexact Hc
           · iintro -; iexact HcT
-      isplitl [Hw Hnx HWt]; rotate_left
+      isplitl [Hw Hnx HWt Hupd]; rotate_left
       · itrivial
       unfold txn.putAUW
       iapply (apply.beginAU_of_auBegin E.γ (srvApi.stAt log c))
@@ -119,19 +123,30 @@ theorem apply.applierV3backend.Put.wp_proof
         · simp only [↓reduceIte]
           simp only [srvApi.stAt]
           iapply Hlok; ipureintro; first | exact hig | trivial | rfl
-      iintro #Hwit
+      iintro #Hwit HQ
       ihave #Hwit' : Perennial.EtcdGrove.lease.winWit (mvcc.api.mvccLeases E.γ) E.win (mvcc.leaseItemsOf (mvcc.stateAfter
           (mvcc.commitLog log (txn.putPend o (srvApi.stAt log c))))) $$ [Hwit]
       · rw [← txn.pendItems_commitLog]; simp only [srvApi.stAt] at *; iexact Hwit
       iapply apply.commitAU_of_auEnd
       icases Hnx with ⟨Hnx, HnxT⟩
-      ihave He := HauE $$ %log %c %_ %E.win Hw HWt Hnx HnxT
+      icases Hupd $$ HQ with ⟨%x, Hx, Hcl⟩
+      ihave He := HauE $$ %log %c %_ %E.win %x Hw HWt Hx Hnx HnxT
         %(fun _ => apply.putWinTgt E.win rq o log c L Hwt Hrq.1 Hrq.2.1 hl) Hwit'
-      iapply apply.auEnd_wand $$ He
-      iintro HY
-      isplitr
-      · ipureintro; rfl
-      iexact HY
+      iapply srvApi.auEnd_wand $$ He
+      iintro ⟨Hw, HWt, Ho⟩
+      ihave HY : iprop(srvApi.wStQ E.γs E.stq (mvcc.commitLog log (txn.putPend o (srvApi.stAt log c))) c ∗
+        E.Wt E.win) $$ [Hw HWt]
+      · iframe Hw HWt
+      imod apply.csCloseK_commit x _ (apply.putPend_closeOk rq o log c L Hrq.1 Hrq.2.1 hl) $$ Hcl Ho
+        with ⟨HP, HPost⟩
+      imodintro
+      isplitl [HP]
+      · iexact HP
+      isplitr [HPost]
+      · isplitr
+        · ipureintro; rfl
+        iexact HY
+      iexact HPost
     · simp only [hl, decide_false, Bool.false_eq_true, ↓reduceIte]
       isplitr
       · itrivial
@@ -139,14 +154,14 @@ theorem apply.applierV3backend.Put.wp_proof
   icases Hif with ⟨Hau, Hw0⟩
   ihave Hkb : txn.kvBackend E.γ (1 : Qp).half B (E.Pk B) E.f $$ [Hbk Hhk]
   · iunfold txn.kvBackend; iframe Hbk Hhk
-  ihave Hcs : txn.csA (E.Pk B) E.f Pre Q Post $$ [Hcs]
-  · iunfold srvApi.csContractA at Hcs; iunfold txn.csA; iexact Hcs
+  ihave Hcs : txn.csA (E.Pk B) E.f Pre Q $$ [HPre Htr]
+  · iunfold txn.csA; iframe HPre Htr
   iStructNamed Hopts
   wp_auto
   wp_apply hTODO
   ihave #HlgN := zapLoggerOk_orNil _ $$ Hlg
   wp_apply (hPut todoCtxVal mvcc.neverCd opts.Logger' opts.Lessor' opts.KV' E.γ r o (1 : Qp).half B (E.Pk B)
-      Pre Q Post E.f L (mvcc.leaseItemsOf (mvcc.stateAfter log)) none false _ E.win)
+      Pre Q E.f L (mvcc.leaseItemsOf (mvcc.stateAfter log)) none false _ E.win)
       $$ [$Hkv $Hmr $Hle $Hu $Hr $HlgN $Hkb $Hcs $Hau]
     as %resp %trace %err ⟨Hmr, Hkb, %Htrn, ⟨%te', Htrc⟩, -, Hout⟩
   · isplitr
@@ -167,7 +182,7 @@ theorem apply.applierV3backend.Put.wp_proof
   iapply apply.kvPostF_backend
   obtain ⟨hput, hk, -⟩ := Hrq
   icases Hout with (⟨⟨%Hnl, %Hnin, %Hrn⟩, #He, HPre, Hu⟩ |
-    ⟨%σ₀, -, HPost, ⟨%Hσ, Hw'⟩, Hcase⟩)
+    ⟨%σ₀, -, ⟨⟨%Hσ, Hw'⟩, HPost⟩, Hcase⟩)
   · -- the lease not found: nothing written, the writer's half kept
     have hd : ¬ (o.leaseID = W64 0 ∨ o.leaseID ∈ L) := fun h => h.elim Hnl Hnin
     simp only [hd, decide_false, Bool.false_eq_true, ↓reduceIte] at *

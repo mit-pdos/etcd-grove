@@ -27,7 +27,7 @@ The states:
 §7.3; "a proof takes a linked lemma as a law", CLAUDE.md). Each is true of Go:
 
 - `bootFs.touchData.law`: **proved** (2026-11-23), `bootFs.touchData_law_holds` (`BootFsLaws.lean`), from
-  `TouchDirAll.specExisting` (an existing directory; proved, `TouchDirAll.wp_proofExisting`) and the slot's
+  `TouchDirAll.spec` (`.dir`) (an existing directory; proved, `TouchDirAll.wp_proof`) and the slot's
   `dataAreaFresh`, which since then holds `Fs.osAboveInv` (the root's parent is synced above the roots) and
   the bound `d.length < 4096`;
 - `bootFs.touchMember.law`: `TouchDirAll.spec` covers it (`member` is absent in the data directory),
@@ -50,7 +50,7 @@ The states:
   `HD`, the rest buckets empty, `HmEmpty`), and one write-back token for `Finalize`;
 - `bootstrapCluster`: `Hbc`, `Hid`, the remotes nil (`Hrms Hrmsi Hrms0`) and `clusterBuilt`;
 - `bootstrapStorage`: `Hsto`, `Hbw`, `Hwal`;
-- `Finalize`: `bootClusterDone` (`Hcl Hrc Hcid Hclg Hvcn Hmembers Hisc HclBe Hmem`) and
+- `Finalize`: `bootClusterDone` (`Hcl Hrc Hcid Hclg Hvcn Hmembers Hclnn HclBe Hmem`) and
   `Hnew` at `bootGo.withMemBkts D`: `SetBackend`'s `MustCreateBackendBuckets` creates the three
   membership buckets (one session, one write-back), so `HDr`'s membership part holds of the data
   after it, not before;
@@ -255,6 +255,38 @@ theorem memMap_some [GooseExts] (U : BootURLs) (t : GoString) (k : w64) (mm : ap
   · simp at h1
   · exact h1
 
+/-- (lease 7(b), 2026-12-09) The first member with id `k` of a list whose ids are distinct is the one. -/
+theorem find?_id_of_nodup (l : List apply.MemberM) (k : w64) (mm : apply.MemberM)
+    (hnd : (l.map (·.id)).Nodup) (hm : mm ∈ l) (hid : mm.id = k) :
+    l.find? (fun m => decide (m.id = k)) = some mm := by
+  induction l with
+  | nil => cases hm
+  | cons a l ih =>
+    rw [List.map_cons, List.nodup_cons] at hnd
+    rcases List.mem_cons.1 hm with rfl | hm'
+    · simp [hid]
+    · have hne : a.id ≠ k := by
+        intro h; apply hnd.1; rw [h, ← hid]; exact List.mem_map_of_mem hm'
+      rw [List.find?_cons]
+      simp only [hne, decide_false]
+      exact ih hnd.2 hm'
+
+/-- (lease 7(b), 2026-12-09) **A new cluster's members' peer URLs are the directory's** (`srvClusterDir`'s pure
+part at `Finalize`'s first start): the lock invariant's `U` is `memUrls (memMap U t)`. -/
+theorem memUrls_memMap_dir [GooseExts] (U : BootURLs) (t : GoString) (hnd : (ps U t).Nodup) :
+    ∀ k us, membership.memUrls (memMap U t) k = some us → us = dir U t k := by
+  intro k us h
+  unfold membership.memUrls at h
+  cases hm : memMap U t !! k with
+  | none => rw [hm] at h; cases h
+  | some mm =>
+    rw [hm] at h
+    simp only [Option.map_some, Option.some.injEq] at h
+    obtain ⟨hmem, hid⟩ := memMap_some U t k mm hm
+    unfold dir
+    rw [find?_id_of_nodup (members U t) k mm hnd hmem hid]
+    exact h.symm
+
 /-- (#84 (ii), 2026-12-05) **The members of a new cluster are voters** (`memberOf`'s `IsLearner` is
 `false`): what the cluster's lock invariant (`rcLockInv_boot`'s `allVoters`) takes at `Finalize`. -/
 theorem memMap_voters [GooseExts] (U : BootURLs) (t : GoString) :
@@ -423,19 +455,22 @@ def clusterBuilt (c : Loc) (U : BootURLs) (cfg : go_etcd_io.etcd.server.v3.confi
     membership.rcVersionChangedAddr c ↦ (null : Loc))
 
 /-- **The cluster `c` after `Finalize`, as `bootOk` names it** (`bootstrap.go:512-527`): its rows
-`Hcl Hrc Hcid Hclg Hvcn Hmembers Hisc HclBe Hmem`, at the cluster's id `bootGo.cid`, the peers
+`Hcl Hrc Hcid Hclg Hvcn Hmembers Hclnn HclBe Hmem`, at the cluster's id `bootGo.cid`, the peers
 `bootGo.ps`, the directory `bootGo.dir` and the members `bootGo.memMap`, on the backend at `be`.
-(Stage 1, `ea2dc2dcf2`: `Hclok` and `Hcvm` left `bootOk`, lemmas of `Hrc`; `Hisc` is the rest of the
-cluster's apply contract, `clusterApplyRest`.) -/
+(Stage 1, `ea2dc2dcf2`: `Hclok` and `Hcvm` left `bootOk`, lemmas of `Hrc`; cluster-writers, 2026-12-08:
+`Hisc`, the rest of the cluster's apply contract, left too, proved, `clusterApplyRest_of`; `Hclnn` the cluster
+not nil.) -/
 def bootClusterDone (U : BootURLs) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c be : Loc) :
     IProp GF :=
   iprop("#Hcl" ∷ rnClusterOk c ∗ "#Hrc" ∷ membership.isRaftCluster c ∗
+    -- (lease 7(b), 2026-12-09) the members' peer URLs the directory's
+    "#Hrcd" ∷ srvClusterDir c (bootGo.dir U cfg.InitialClusterToken') ∗
     "#Hcid" ∷ membership.clusterCid c (bootGo.cid U cfg.InitialClusterToken') ∗
     "#Hclg" ∷ (∃ lgc : Loc, membership.rcLgAddr c ↦□ lgc ∗ zapLoggerOk lgc) ∗
     "Hvcn" ∷ (∃ v : Loc, membership.rcVersionChangedAddr c ↦ v) ∗
     "#Hmembers" ∷ srvMembersDir c (bootGo.ps U cfg.InitialClusterToken')
       (bootGo.dir U cfg.InitialClusterToken') ∗
-    "#Hisc" ∷ clusterApplyRest c ∗
+    "%Hclnn" ∷ ⌜c ≠ null⌝ ∗
     "HclBe" ∷ clusterBeOn c be ∗
     "Hmem" ∷ membership.clusterMem c (bootGo.memMap U cfg.InitialClusterToken'))
 
@@ -461,10 +496,13 @@ def bootBackendNew (cl : Cluster) (N : Nat) (γA : ApplyNames) (d : mvcc.KBReal)
 /-- **The rows of `bootOk` that `bootstrapBackend` makes, but `Hnew`** (`bootstrap.go:259-309`):
 `Hci HisCI HbtEnd Hcons Hbh Hthr Happ Hown Hrt HmetaB HγB HmetaSnap Hbe HhkAt Hlate Hpath Hbfile`, verbatim (keepfix (c): at
 the cluster `cl`, the raft-term mirror `Hrt`; bootstrap restart S4-A, 2026-12-02: the pair predicate
-`srvCIP cl γA.reg γA.dn`, until then `srvCITriple0 cl`, and the boot ended, `HbtEnd`). -/
+`srvCIP cl γA.reg γA.dn`, until then `srvCITriple0 cl`, and the boot ended, `HbtEnd`). (hNS H7, N4) The backend path's
+row `Hp` a parameter, by default the plain open's `bPath` (a crash-mode first start leaves the open's output there,
+`bootstrapBackend.spec`'s first-start arm, as `bootBackendRowsRX`). -/
 def bootBackendRows (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bk : bootstrappedBackend)
     (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (cl : Cluster)
-    (Rw : TRow GF := TRow.triv) (Lk : TLink GF := TLink.triv) : IProp GF :=
+    (Rw : TRow GF := TRow.triv) (Lk : TLink GF := TLink.triv)
+    (Hp : IProp GF := backend.bPath d.γB.db (config.backendPathOf cfg.DataDir')) : IProp GF :=
   iprop("%Hci" ∷ ⌜bk.ci' = ciIface cil⌝ ∗
     "#HisCI" ∷ isCI cil γA.ci (srvCIP cl γA.reg γA.dn) ∗ "#HbtEnd" ∷ bootEnded γA ∗
     "#Hcons" ∷ inv applyN (consInv γA Rw Lk) ∗
@@ -498,7 +536,7 @@ def bootBackendRows (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bk : 
       d.P.has mvcc.membersBI ∧ d.P.has mvcc.membersRemovedBI ∧ d.P.has mvcc.clusterBI⌝ ∗
     "#HhkAt" ∷ backend.hooksAt d.be (storage.hooksIface bk.beHooks') ∗
     "Hlate" ∷ mvcc.api.mvccWReg d.gx ∗
-    "Hpath" ∷ backend.bPath d.γB.db (config.backendPathOf cfg.DataDir') ∗
+    "Hpath" ∷ Hp ∗
     "#Hbfile" ∷ backend.bFile d.γB (config.backendPathOf cfg.DataDir'))
 
 end defs
@@ -653,7 +691,7 @@ theorem bootOk_of_parts (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U
   rw [hmem]
   iunfold srvMembersDir at Hmembers
   iframe Hb Hsto Hbk Hbw Hbc Hbv Hwal Hss Hsdo Hsfree Hc Hlok Hreg Hrauth Hmlock Hlog0 Hend Hsnone
-    Hfresh Hpeers Hctx Hcl Hrc Hcid Hclg Hvcn Hrms Hmembers Hisc HclBe Hmem HisCI HbtEnd
+    Hfresh Hpeers Hctx Hcl Hrc Hrcd Hcid Hclg Hvcn Hrms Hmembers HclBe Hmem HisCI HbtEnd
     Hcons Hbh Hthr Happ Hown Hrt HmetaB HmetaSnap HhkAt Hnew Hlate Hpath Hbfile Hsmeta HrDirs
   obtain ⟨hcfg, hhb, hlg, hcid⟩ := Hraft
   isplitr
@@ -669,6 +707,8 @@ theorem bootOk_of_parts (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U
   · iapply BigSepL.bigSepL_nil.2; itrivial
   isplitr
   · ipureintro; rfl
+  isplitr
+  · ipureintro; exact Hclnn
   isplitr
   · ipureintro; exact Hci
   isplitr

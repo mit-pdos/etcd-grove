@@ -12,7 +12,7 @@ public import WalTester.Spec.github_com.mit_pdos.etcd_grove.examples.etcd.wal.rn
 public import WalTester.Spec.github_com.mit_pdos.etcd_grove.examples.etcd.wal.member__resume
 public import WalTester.Spec.github_com.mit_pdos.etcd_grove.examples.etcd.wal.member__close
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.Exist
-public import Spec.go_etcd_io.etcd.server.v3.storage.wal.CreateFresh
+public import Spec.go_etcd_io.etcd.server.v3.storage.wal.Create
 public import Spec.go_uber_org.zap.NewNop
 public import WalTester.Proof.github_com.mit_pdos.etcd_grove.examples.etcd.wal.StepLive
 public import WalTester.Proof.github_com.mit_pdos.etcd_grove.examples.etcd.wal.BootAu
@@ -42,12 +42,120 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.wal.Assumpt
 variable [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 variable [os_sem : os.Assumptions] [ioutil_sem : go_etcd_io.etcd.pkg.v3.ioutil.Assumptions]
 
+/-- **`wal.Create.spec` after `Exist`'s `false`, at a fixed incarnation `i`** (hNS H7, N6 rev. 5: `Boot`'s glue, the
+deleted `wal.Create.specFresh`'s statement): the canonical spec at `U :=` the plain update of incarnation `i`,
+`Q1 i' := ⌜i' = i⌝ ∗ Q`, `Q2 i' _ := Q1 i'`; the end update commits nothing of the WAL (its atomic pre and post are
+`emp`), and the posts map arm by arm (`notes/n3/h7-specs.md` §N6). -/
+private theorem create_fresh [W : WalGS GF] (P : WalPbIn GF) (Mr : WalEnc.WalMarshal)
+    (hC : wal.Create.spec (W := W) P Mr)
+    (lg : Loc) (R : Roots) (jr : Ino) (r dir nm : GoString) (mp : GoSlice) (md : List w8) (qp : Qp)
+    (Q : IProp GF) (i : Nat)
+    (h1 : InArea r dir nm) (h2 : NameOk nm) (h3 : dir.length < 2 ^ 59) (h4 : cleanAbsPath r)
+    (h5 : mp ≠ slice.nil) (h6 : md.length < 2 ^ 41) (h7 : md ≠ []) (h8 : WalMarshalCreateOk Mr)
+    (h9 : FsNoErrOn (fun p => p = dir ∨ p = dir ++ go!".tmp" ∨ p = r) ∧ PathFits (dir ++ go!".tmp") ∧
+      PathFits dir) :
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
+      mp ↦*□ md ∗ WalFs.walAreaOk walCodec Mr R jr r ∗ WalFs.dirDurable r ∗ osPathS R r (DFrac.own qp) jr ∗
+      walAreaRes jr ∗ osCallPerm (callKey R r) 1 ∗ WalFs.walUnlockedTok ∗
+      AU <{ ∃∃ o : Option WalDur, WalFs.walDirIsI dir i o ∗ ⌜wal.ExistFalseOk o⌝ }> @ walAuMask, ∅
+        <{ WalFs.walDiskAtI dir i (walDurFresh md), COMM Q }> }}
+    (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Create)) (Val #lg)) (Val #dir))
+      (Val #mp))
+  {{ (w : Loc) (err : GoInterface), RET (PairV #w #err);
+      osPathS R r (DFrac.own qp) jr ∗ walAreaRes jr ∗
+      ((⌜err = interface.nil⌝ ∗ Q ∗ walOpenWFI P Mr w dir i ∗ WalFs.walNamed dir i ∗ WalFs.walLenLb w dir i 0 ∗
+          WalFs.walSyncedLb dir i 0 ∗ WalFs.walPurgeW w dir ∗ osCallPerm (callKey R r) (1 : Qp).half ∗
+          WalFs.walCleanI dir i) ∨
+        (⌜err ≠ interface.nil⌝ ∗ osCallPerm (callKey R r) 1 ∗ WalFs.walUnlockedTok ∗
+          AU <{ ∃∃ o : Option WalDur, WalFs.walDirIsI dir i o ∗ ⌜wal.ExistFalseOk o⌝ }> @ walAuMask, ∅
+        <{ WalFs.walDiskAtI dir i (walDurFresh md), COMM Q }>) ∨
+        (⌜err ≠ interface.nil⌝ ∗ Q ∗ osCallPerm (callKey R r) (1 : Qp).half ∗ WalFs.walCleanI dir i)) }} := by
+  iintro %Φ Hpre HΦ
+  icases Hpre with ⟨Hpkg, Hlg, Hmp, Hok, Hdd, Hp, Hres, Hperm, Htok, Hau⟩
+  iapply (hC lg R jr r dir nm mp md qp
+    (iprop(AU <{ ∃∃ o : Option WalDur, WalFs.walDirIsI dir i o ∗ ⌜wal.ExistFalseOk o⌝ }> @ walAuMask, ∅
+        <{ WalFs.walDiskAtI dir i (walDurFresh md), COMM Q }>))
+    (fun i' => iprop(⌜i' = i⌝ ∗ Q)) (fun i' _ => iprop(⌜i' = i⌝ ∗ Q)) wal.ExistFalseOk
+    h1 h2 h3 h4 h5 h6 h7 h8 h9) $$ [Hpkg Hlg Hmp Hok Hdd Hp Hres Hperm Htok Hau]
+  · iframe Hpkg Hlg Hmp Hok Hdd Hp Hres Hperm Htok Hau
+    isplitr
+    · -- the plain update of `i` is the rename update at `i' = i`; the commit's `walCleanI` dropped
+      -- (#92 R1: `walCreateU`'s accessor, the token unused, the abort giving the plain update back)
+      iintro !> Hau
+      unfold walCreateU osAUncXPre
+      iintro Hnc
+      ihave Hacc := aupd_aacc $$ Hau
+      unfold atomic_acc
+      imod Hacc with Hacc
+      isimp only [texist_cons, texist_nil] at Hacc
+      icases Hacc with ⟨%o, Hab0, Hcl⟩
+      imodintro
+      iexists (i, o)
+      iframe Hnc
+      isplitl [Hab0]
+      · irevert Hab0
+        dsimp only [Std.Tele.app]
+        iintro Hab0
+        iexact Hab0
+      isplit
+      · iintro Hα
+        icases Hcl with ⟨Hab, -⟩
+        iapply Hab
+        irevert Hα
+        dsimp only [Std.Tele.app]
+        iintro Hα
+        iexact Hα
+      · iintro %_ ⟨Hd, -⟩
+        icases Hcl with ⟨-, Hco⟩
+        isimp only [tforall_nil, Std.Tele.app, ULift.down] at Hco
+        imod Hco $$ Hd with HQ
+        imodintro
+        dsimp only
+        iframe HQ
+        ipureintro; rfl
+    · -- the end update: `Q1 i'` and the token back at its commit
+      iunfold walCreateEnd
+      iintro %i' %w HQ - - - Hnc
+      iauintro
+      unfold atomic_acc
+      isimp only [texist_nil, tforall_nil, Std.Tele.app]
+      iapply fupd_mask_intro (show (∅ : CoPset) ⊆ walAuMask from LawfulSet.empty_subset)
+      iintro Hclose
+      isplitr
+      · iempintro
+      isplit
+      · iintro -
+        imod Hclose with -
+        imodintro
+        iframe
+      · iintro -
+        imod Hclose with -
+        imodintro
+        iframe
+  iintro %w %err !> Hpost
+  iapply HΦ
+  icases Hpost with ⟨Hp, Hres, Hpost⟩
+  iframe Hp Hres
+  icases Hpost with (⟨%he, %i', ⟨%hi, HQ⟩, Hw, Hn, Hl, Hs, Hpw, Hpc, Hcl⟩ | ⟨%he, Hpc, Htok, Hau, -⟩ |
+    ⟨%he, %i', ⟨%hi, HQ⟩, -, Hpc, Hcl⟩)
+  · subst hi
+    ileft
+    iframe
+    ipureintro; exact he
+  · iright; ileft
+    iframe
+    ipureintro; exact he
+  · subst hi
+    iright; iright
+    iframe
+    ipureintro; exact he
+
 theorem Boot.wp_proof
     (wp_nop : zap.NewNop.spec (GF := GF))
     (wp_newRnd : newRnd.spec (GF := GF) (hG := hG))
     (wp_load : loadOracle.spec (GF := GF) (hG := hG))
     (wp_exist : ∀ W : WalGS GF, wal.Exist.spec (W := W) walCodec walRaftMr)
-    (wp_create : ∀ W : WalGS GF, wal.Create.specFresh (W := W) (walRaftP (GF := GF)) walRaftMr)
+    (wp_create : ∀ W : WalGS GF, wal.Create.spec (W := W) (walRaftP (GF := GF)) walRaftMr)
     (wp_fresh : freshOracle.spec (GF := GF) (hG := hG))
     (wp_store : storeOracle.spec (GF := GF) (hG := hG))
     (wp_resume : member.resume.spec (GF := GF) (hG := hG))
@@ -154,7 +262,7 @@ theorem Boot.wp_proof
   ipersist Hmp
   have hmp : mp ≠ slice.nil := by
     intro h; subst h; have h1 := hmpl.1; exact absurd h1 (by rw [show sint.nat slice.nil.len = 0 from rfl]; decide)
-  wp_apply (wp_create W lg e.R e.jr e.area (tWalDir e.area) go!"wal" mp go!"m" 1
+  wp_apply (create_fresh (W := W) _ _ (wp_create W) lg e.R e.jr e.area (tWalDir e.area) go!"wal" mp go!"m" 1
       (iprop(tOrOwn γ o none ∗ tWalOwn γ (some (walDurFresh go!"m")))) 0 hia hnm hdl hca hmp (by decide)
       (by decide) walRaftMr_createOk hfs) $$ [Hpath Hres Hperm Htok Ho Hwo]
     as %w %err ⟨Hpath, Hres, Hcr⟩

@@ -34,7 +34,7 @@ theorem bootstrappedStorage.Close.wp_proof
   wp_start as ⟨Hs, #Hbk, %Hbe, #HB, #HSC, Hopen⟩
   iStructNamed Hs
   wp_auto
-  wp_apply hClose sto.backend' bk γ P W Pk be $$ [Hopen]
+  wp_apply hClose sto.backend' bk γ P W Pk be none $$ [Hopen]
   · iframe Hopen; iframe #; ipureintro; exact Hbe
   iapply HΦ
   itrivial

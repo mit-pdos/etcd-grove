@@ -70,8 +70,8 @@ theorem AuthRoleGrantPermissionRequest.PbModelDecodeField.wp_proof
   repeat' wp_if_destruct
   all_goals first
     | -- `Name`: the bytes, checked for UTF-8, copied into the string
-      (have hN' : N = 1 := by word
-       have hT' : T = 2 := by word
+      (have hN' : N = 1 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6] at hN; omega
+       have hT' : T = 2 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6] at hT; omega
        subst hN' hT'
        try simp only [hw1, hw2]
        rw [authRoleGrantPermissionReqStep_len c 1 (by omega)]
@@ -180,8 +180,8 @@ theorem AuthRoleGrantPermissionRequest.PbModelDecodeField.wp_proof
          iframe
          try (ipureintro; first | exact Hd | simp_all))
     | -- `Perm`: the bytes decoded into the sub-message (allocated empty if nil)
-      (have hN' : N = 2 := by word
-       have hT' : T = 2 := by word
+      (have hN' : N = 2 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6] at hN; omega
+       have hT' : T = 2 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6] at hT; omega
        subst hN' hT'
        try simp only [hw2]
        rw [authRoleGrantPermissionReqStep_len c 2 (Or.inr rfl)]

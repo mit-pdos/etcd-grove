@@ -6,6 +6,7 @@ module
 public import Spec.k8s_io.client_go.util.workqueue.TypedItemExponentialFailureRateLimiter__When
 public import Spec.time.Duration__Nanoseconds_ptr
 public import Spec.math.Pow
+import Proof.FloatToInt
 
 @[expose] public section
 
@@ -59,7 +60,7 @@ theorem TypedItemExponentialFailureRateLimiter.When.wp_proof
   · -- not above `MaxInt64`: the conversion, an arbitrary `int64` (Perennial's
     -- `Float64Semantics.convert_float64_to_integer`)
     try wp_auto
-    wp_apply wp_ArbitraryInt as %bd -
+    wp_apply wp_float64_to_int64 as %bd -
     try wp_auto
     wp_if_destruct
     · wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlocked Hm]

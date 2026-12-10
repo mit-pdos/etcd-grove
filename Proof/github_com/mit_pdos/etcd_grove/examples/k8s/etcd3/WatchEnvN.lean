@@ -66,7 +66,7 @@ theorem memberWatch_of_reg (γrc : ReadNames) (γk : KVNames) (sv : EtcdGrove.cl
     (hrb : receiptBound GF ≤ 2 ^ 62) :
     etcdstart.watchRegAt sv.addr w.1 sv.E sv.γr w.2 ∗ isServerReadM sv.γr.kv.au w.1 sv.E sv.γr ∗
       kvReadAu γk (fun σ => iprop(⌜k8s_etcd3.OneChange σ⌝)) ⊢
-      cluster3.memberWatch γrc w.1 sv.E ⟨sv.γr.kv.st, sv.γr⟩ w.2 := by
+      cluster3.memberWatch γrc w.1 sv.E ⟨sv.γr.kv.st, sv.γr, sv.γr.kv.st⟩ w.2 := by
   unfold k8s_etcd3.OneChange
   iintro ⟨#Hreg, #Hrd, #Hau⟩
   iunfold etcdstart.watchRegAt at Hreg
@@ -192,10 +192,10 @@ theorem clientWatchOk_of_regs [_root_.Perennial.errors.Assumptions] [_root_.Pere
       simp only [client.WEnv.atIdx, etcdstart.watchEnvL]; rw [hg]
     have hW : ((etcdstart.watchEnvL m0 (wmemsOf svs ws) γrc wpfx).atIdx i).W =
         etcdstart.srvWOf ((etcdstart.watchEnvL m0 (wmemsOf svs ws) γrc wpfx).atIdx i).R.E
-          (⟨svs[i].γr.kv.st, svs[i].γr⟩ : ReqNames).rd false := by
+          (⟨svs[i].γr.kv.st, svs[i].γr, svs[i].γr.kv.st⟩ : ReqNames).rd false := by
       rw [hRi, hR.2]
       simp only [client.WEnv.atIdx, etcdstart.watchEnvL]; rw [hg]
-    iapply (cluster3.memberWatch_facts _ γrc ws[i].1 svs[i].E ⟨svs[i].γr.kv.st, svs[i].γr⟩ rfl rfl
+    iapply (cluster3.memberWatch_facts _ γrc ws[i].1 svs[i].E ⟨svs[i].γr.kv.st, svs[i].γr, svs[i].γr.kv.st⟩ rfl rfl
       (kvSame_refl _) hW hlog hrb)
     rw [hRi]
     iexact Hmw

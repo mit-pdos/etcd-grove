@@ -60,6 +60,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 /-- Loading `ci` changes only `k`, and not `ciEff` (`EtcdServer__apply.lean`'s `stLoaded_facts`). -/
 theorem stLoaded_facts_snap (γ : ApplyNames) (st : ApplyState) :
@@ -120,7 +121,7 @@ theorem EtcdServer.snapshot.wp_proof
   ihave Hstor : srvSnapStor ms γs γr nk ai at' $$ [Hmsi]
   · iunfold srvSnapStor; iframe Hmsi HappliedAt Hncl Hrli; iexists Aw; iframe HAw; ipureintro; exact HAwp
   iunfold isServerM at Hsrv
-  icases Hsrv with ⟨%Hrd, #Hsci, ⟨%sv, #Hfl'⟩, #Hat0, -, #Hrn⟩
+  icases Hsrv with ⟨%Hrd, #Hsci, -, ⟨%sv, #Hfl'⟩, #Hat0, -, #Hrn⟩
   ihave #Hsci' := Hsci
   iunfold isServerCI at Hsci'
   icases Hsci' with ⟨#Hcif, #Hcii, #Hcinv, -⟩
@@ -204,7 +205,8 @@ theorem EtcdServer.snapshot.wp_proof
       -- `verifyConsistentIndexIsLatest(snap, s.consistIndex.ConsistentIndex())`
       wp_bind (App (Val (ci @!! go.GoType.PointerType consistentIndex.ty @!! go!"ConsistentIndex"))
         (Val #()))
-      iapply (wp_ci_get (Rw := TRow.triv) hCI _ γ ci b rt st Hloop.1) $$ [Hst Hbe Hrtm]
+      iapply (wp_ci_get (Rw := TRow.triv) hCI _ γ ci b rt st Hloop.1 (srvLink γr.raft.raft ρ.lw)
+        (lkMoveK_srvLink γ γr.raft.raft ρ.lw)) $$ [Hst Hbe Hrtm]
       · iframe #; iframe Hst Hbe Hrtm
         iapply ciLoadSup_get; iexact Hsup
       iintro ⟨Hst, Hbe, Hrtm⟩
@@ -346,7 +348,8 @@ theorem EtcdServer.snapshot.wp_proof
       -- `verifyConsistentIndexIsLatest(snap, s.consistIndex.ConsistentIndex())`
       wp_bind (App (Val (ci @!! go.GoType.PointerType consistentIndex.ty @!! go!"ConsistentIndex"))
         (Val #()))
-      iapply (wp_ci_get (Rw := TRow.triv) hCI _ γ ci b rt st Hloop.1) $$ [Hst Hbe Hrtm]
+      iapply (wp_ci_get (Rw := TRow.triv) hCI _ γ ci b rt st Hloop.1 (srvLink γr.raft.raft ρ.lw)
+        (lkMoveK_srvLink γ γr.raft.raft ρ.lw)) $$ [Hst Hbe Hrtm]
       · iframe #; iframe Hst Hbe Hrtm
         iapply ciLoadSup_get; iexact Hsup
       iintro ⟨Hst, Hbe, Hrtm⟩

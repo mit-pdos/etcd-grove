@@ -4,7 +4,7 @@
 
 The bugs with a valid failing Go test (format: [README.md](README.md)); the findings without one are in [../nonissues/](../nonissues/INDEX.md).
 
-## Not reported (104)
+## Not reported (111)
 
 | Issue | Blocks proof | Upstream links |
 |---|---|---|
@@ -30,6 +30,11 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [watch: a progress notification requested before a watch is created can reach that watch before its events](etcd-watch-progress-before-created.md) | yes | etcd-io/etcd#15220 issue closed; etcd-io/etcd#15237 pr merged; etcd-io/etcd#20229 pr merged |
 | [clientv3: after a reconnect, a watch from a future revision can deliver events below its start revision](etcd-watch-resume-below-start-revision.md) | yes | etcd-io/etcd#20221 issue closed; etcd-io/etcd#20229 pr merged; etcd-io/etcd#20263 pr closed; etcd-io/etcd#15248 pr merged |
 | [go-vsr: `IPv4Port.Less` compares only the first two bytes of different IPs, so the sorted members (and replica IDs) depend on the order they are listed in](go-vsr-ipv4port-less-16bit.md) | yes |  |
+| [raft: a deposed leader's replication sends an AppendEntries that mixes its old and its new log, and two servers apply different commands at one index](hraft-deposed-leader-mixed-append.md) | yes | hashicorp/raft#695 issue open; hashicorp/raft#753 pr open; hashicorp/raft#84 issue closed |
+| [raft: a deposed leader sends a newer snapshot under its old term, and a late AppendEntries then leaves never-committed entries below a follower's applied index](hraft-deposed-leader-sends-snapshot.md) | yes | hashicorp/raft#721 issue open; hashicorp/raft#761 issue open; hashicorp/raft#118 pr merged |
+| [raft: a deposed leader's pipelined replication sends an AppendEntries that mixes its old and its new log, and two servers apply different commands at one index](hraft-pipeline-mixed-append.md) | yes | hashicorp/raft#695 issue open; hashicorp/raft#753 pr open |
+| [raft: `VerifyLeader` counts a follower's response to an InstallSnapshot sent before it was called, so a deposed leader confirms itself and serves a stale read](hraft-verifyleader-installsnapshot-stale-vote.md) | yes | hashicorp/raft#725 issue open; hashicorp/raft#763 issue open |
+| [raft: `VerifyLeader` counts responses to heartbeats and AppendEntries sent before it was called, so a deposed leader confirms itself and serves a stale read](hraft-verifyleader-stale-heartbeat-vote.md) | yes | hashicorp/raft#666 issue open; hashicorp/raft#108 issue closed; hashicorp/raft#603 issue closed |
 | [apiserver etcd3: GuaranteedUpdate from a cached object that changes nothing ignores a failed resource version precondition](k8s-etcd3-cached-noop-skips-preconditions.md) | yes | kubernetes/kubernetes#82303 pr closed; kubernetes/kubernetes#89828 pr closed |
 | [clientv3/leasing: a range delete through the leasing KV ignores `WithPrevKV`](leasing-delete-range-drops-prevkv.md) | yes | etcd-io/etcd#20704 issue closed |
 | [clientv3/leasing: a transaction answered from the cache takes the wrong branch when it compares a missing key or a lease](leasing-evalcmp-missing-key.md) | yes | etcd-io/etcd#20704 issue closed |
@@ -66,6 +71,7 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [server: the alarms gauge counts an alarm activated twice twice, and stays at 1 after it is disarmed](etcd-apply-alarm-gauge-reactivate.md) | no |  |
 | [clientv3: `Maintenance.Status` panics after `SetEndpoints()` with no endpoint, and races `SetEndpoints`](etcd-client-dial-empty-endpoints.md) | no |  |
 | [clientv3: `SetEndpoints` races the client's first RPC (resolver `Build` vs `SetEndpoints`)](etcd-client-resolver-build-race.md) | no | etcd-io/etcd#22710 issue open; etcd-io/etcd#13201 issue closed |
+| [lease: a crash can apply half of a lease checkpoint batch, resetting the other leases' remaining TTL after restart](etcd-lease-checkpoint-entry-half-applied.md) | no |  |
 | [etcdserver: Grant without an ID fails with "lease already exists" when two members' IDs agree in their low 15 bits](etcd-lease-id-mask-member-prefix.md) | no | etcd-io/etcd#20729 pr merged |
 | [etcdserver: `LeaseTimeToLive` with `Keys` returns key names the caller may not read](etcd-lease-timetolive-keys-toctou.md) | no | etcd-io/etcd#15656 pr merged |
 | [v3rpc: a follower's `LeaseTimeToLive` crashes the member when the leader's peer URL replies without a response header](etcd-leasehttp-timetolive-nil-header-panic.md) | no |  |
@@ -77,6 +83,7 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [watch: after a follower restores a snapshot, a watch told by a progress notification that it is current at revision P is cancelled as compacted at P](etcd-mvcc-watch-compacted-after-progress-restore.md) | no | etcd-io/etcd#20262 issue closed |
 | [rafthttp: closing a snapshot that is still being sent races with the HTTP transport reading it](etcd-rafthttp-snapshot-close-races-body-read.md) | no |  |
 | [etcdserver: a streamed range keeps sending keys after the user's read permission is revoked, then fails](etcd-rangestream-auth-revoked-midstream.md) | no |  |
+| [etcdserver: a new single-member cluster that crashes before its first WAL save never becomes ready again](etcd-restart-before-first-save-no-voters.md) | no |  |
 | [mvcc: a physical compaction request hangs if the member installs a snapshot while its compaction waits behind another](etcd-restore-pending-compaction-unclosed.md) | no | etcd-io/etcd#11817 pr merged; etcd-io/etcd#10079 pr closed |
 | [mvcc: a member that crashes during a compaction at revision 0 restarts with compact revision -1, and the corruption check then alarms](etcd-restore-scheduled-compact-zero.md) | no | etcd-io/etcd#17780 issue closed |
 | [server: a require-leader stream's context returns a non-nil Err while its Done channel is still open](etcd-stream-interceptor-err-before-done.md) | no | etcd-io/etcd#12196 pr merged; golang/go#75533 issue closed |
@@ -113,7 +120,7 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [raft: `MaxSizePerMsg: 0` panics on the first committed entry](raft-zero-max-size-per-msg.md) | no |  |
 | [concurrency: a retried Serializable STM attempt reads keys from two revisions](stm-serializable-snapshot.md) | no |  |
 
-## Reported by us (12)
+## Reported by us (13)
 
 | Issue | Blocks proof | Upstream links |
 |---|---|---|
@@ -122,6 +129,7 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [raft: a candidate counts its votes against the voters it had before its pre-vote, and can win with a minority of the voters it asks](hraft-candidate-stale-quorum.md) | yes | hashicorp/raft#762 issue open; hashicorp/raft#727 issue open; hashicorp/raft#759 issue open; hashicorp/raft#758 issue open |
 | [raft: `InstallSnapshot` that keeps the log sets the follower's configuration to the snapshot's, though a kept entry holds a newer one, and two leaders can commit different entries at one index](hraft-installsnapshot-drops-newer-configuration.md) | yes | hashicorp/raft#760 issue open; hashicorp/raft#721 issue open; hashicorp/raft#728 issue open; hashicorp/raft#735 pr open |
 | [raft: a delayed AppendEntries after InstallSnapshot rolls the follower's configuration back, and the follower can be elected and commit without a majority of the voters](hraft-restart-empty-log-config-rollback.md) | yes | hashicorp/raft#761 issue open; hashicorp/raft#728 issue open; hashicorp/raft#741 issue open; hashicorp/raft#697 issue open, hashicorp/raft#721 issue open; hashicorp/raft#743 pr open, hashicorp/raft#757 pr open; hashicorp/raft#748 pr open |
+| [raft: with several voters, `VerifyLeader` returns before the leader's FSM has applied the committed entries, so a verify-then-read misses a write another read has returned](hraft-verifyleader-fsm-lag.md) | yes | hashicorp/raft#764 issue open; hashicorp/raft#603 issue closed |
 | [raft: `VerifyLeader` counts the leader's own vote after it removed itself, so its consistent read is stale](hraft-verifyleader-removed-leader-self-vote.md) | yes | hashicorp/raft#763 issue open; hashicorp/raft#725 issue open; hashicorp/raft#740 pr open |
 | [raft: `VerifyLeader` returns before the leader's FSM has applied the committed entries, so verify-then-read (Consul's order) can return a fresh read and then a stale one](hraft-verifyleader-single-voter-fsm-lag.md) | yes | hashicorp/raft#764 issue open; hashicorp/raft#603 issue closed |
 | [clientv3/leasing: after a put of a cached key, the leasing KV serves a key-value etcd does not have](leasing-update-stale.md) | yes | etcd-io/etcd#20704 issue closed |
@@ -130,7 +138,7 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [cache: the cache never becomes ready again after a compaction cancels its upstream watch](cache-ready-after-retry.md) | no | etcd-io/etcd#22614 issue open; etcd-io/etcd#22618 pr open; etcd-io/etcd#22408 pr open; etcd-io/etcd#21536 issue closed; etcd-io/etcd#20691 pr merged |
 | [Go: `x.(T)` and `==` fail on an interface value read through a `*I1` to `*I2` conversion](go-itab-reinterpret-assert.md) | no | golang/go#82470 issue open; golang/go#18595 issue closed; golang/go#26094 issue closed |
 
-## Reported by others (35)
+## Reported by others (36)
 
 | Issue | Blocks proof | Upstream links |
 |---|---|---|
@@ -147,6 +155,7 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [clientv3: a progress notification right after a watch is canceled can crash the client with "send on closed channel"](etcd-watch-progress-closed-substream.md) | yes | etcd-io/etcd#21969 issue closed; etcd-io/etcd#22191 pr open; etcd-io/etcd#21981 pr closed |
 | [clientv3: a reconnect right after a watch is canceled can crash the client with "send on closed channel"](etcd-watch-resume-closing-substream.md) | yes | etcd-io/etcd#21969 issue closed; etcd-io/etcd#22191 pr open |
 | [raft: a crash inside `InstallSnapshot` keeps the log the install was to discard, and a restarted leader replicates conflicting entries](hraft-installsnapshot-crash-keeps-log.md) | yes | hashicorp/raft#721 issue open; hashicorp/raft#735 pr open |
+| [raft: a follower installs a snapshot older than what its FSM has applied, and its FSM goes back](hraft-installsnapshot-stale-rollback.md) | yes | hashicorp/raft#767 issue open; hashicorp/raft#85 issue open; hashicorp/raft#721 issue open |
 | [raft: a crash between the two writes of a vote lets the server vote, after its restart, for a candidate whose log is behind its own](hraft-persistvote-torn-vote.md) | yes | hashicorp/raft#746 issue open; hashicorp/raft#747 pr open; hashicorp/raft#661 issue closed |
 | [raft: a server restarting with `RestoreCommittedLogs` loses the configurations in the entries it replays, and counts votes and commitment in an older one](hraft-restore-committed-logs-config.md) | yes | hashicorp/raft#728 issue open; hashicorp/raft#731 pr open |
 | [raft: `VerifyLeader` counts a non-voter's heartbeat response as a vote, so a deposed leader's consistent read is stale](hraft-verifyleader-nonvoter-vote.md) | yes | hashicorp/raft#725 issue open; hashicorp/raft#740 pr open |

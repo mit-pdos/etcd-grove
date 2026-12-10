@@ -18,9 +18,9 @@ roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/TopLevelRobustnes
 # M1 `etcd_kv_safe_nocrash` (etcd_safe_nocrash at kv-only, auth-off deployments; notes/etcd-dist-plan.md §21):
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/kvremote/TopLevelRobustness\.lean$
 axiom Client.Close.wp_proof 18181775933652848737
-axiom EtcdServer.monitorClusterVersions.wp_proof 9653728875372772852
-axiom EtcdServer.monitorStorageVersion.wp_proof 10838791361938754530
-axiom NewRaftLoggerZap.wp_proof 15046001657683527278
+axiom EtcdServer.monitorClusterVersions.wp_proof 1761873226372993813
+axiom EtcdServer.monitorStorageVersion.wp_proof 12215290444667509548
+axiom NewRaftLoggerZap.wp_proof 7308638612163059999
 axiom Perennial.go_etcd_io.etcd.client.v3.initFuncsOk 17050912225716068501
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.initFuncsOk 9560925219918067075
 axiom Perennial.google_golang_org.grpc.grpclog.initFuncsOk 2973637138835603936
@@ -30,48 +30,48 @@ axiom Perennial.runtime.GOARCH_amd64 4149781558886266343
 axiom Perennial.runtime.GOOS_linux 3035051330998873930
 axiom Perennial.runtime.initFuncsOk 1977400571805749543
 axiom WithRequireLeader.wp_proof 14055810508109706307
-axiom auth.authStore.AuthInfoFromTLS.wp_proof 2797266922851381853
+axiom auth.authStore.AuthInfoFromTLS.wp_proof 1249759941698737011
 axiom auth.newTokenProviderJWT.wp_proof 16202854919708015676
 axiom auth.redactToken.wp_proof 17203438285176876250
-axiom backend.newBoltLoggerZap.wp_proof 3605338957475861148
+axiom backend.newBoltLoggerZap.wp_proof 3618102420440249651
 axiom bcrypt.CompareHashAndPassword.wp_proof 13242314595407377901
 axiom bcrypt.GenerateFromPassword.wp_proof 12530634971599229037
 axiom binary.WriteUint8.wp_proof 13110954387036021724
-axiom bootstrap.wp_proof_dist 3555044729874584963
+axiom bootstrap.wp_proof_dist 10131817533081257665
 axiom context.WithValue.wp_proof 13744561784143388721
-axiom etcd_dist.NewPeerHandler_dist.wp_proof 4560854662215405849
-axiom etcd_dist.RequestProgress_dist.wp_proof 3852530794180804409
-axiom etcd_dist.Serve_dist.wp_proof 17698236308874344259
-axiom etcd_dist.Watch_dist.wp_proof 6975908331723283203
-axiom etcd_dist.authd.Auth_AuthEnable_dist.wp_proof 10837854853854085009
-axiom etcd_dist.authd.Auth_RoleAdd_dist.wp_proof 576448607849615920
-axiom etcd_dist.authd.Auth_RoleGrantPermission_dist.wp_proof 10014307890032090695
-axiom etcd_dist.authd.Auth_UserAdd_dist.wp_proof 14397472638412426342
-axiom etcd_dist.authd.Auth_UserGrantRole_dist.wp_proof 9064631811293011889
-axiom etcd_dist.authd.KV_DeleteOn_dist.wp_proof 3480550058464840261
-axiom etcd_dist.authd.KV_GetOn_dist.wp_proof 1781899507499607813
-axiom etcd_dist.authd.KV_PutOn_dist.wp_proof 12579488748914694520
-axiom etcd_dist.authd.Lease_GrantOn_dist.wp_proof 5425981340032048247
-axiom etcd_dist.authd.Lease_LeasesOn_dist.wp_proof 18264647648146166429
-axiom etcd_dist.authd.Lease_RevokeOn_dist.wp_proof 4247599608096033674
-axiom etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof 7475316525758603383
-axiom etcd_dist.authd.New_user_dist.wp_proof 17766016893114678471
-axiom etcd_dist.authd.Txn_CommitOn_dist.wp_proof 6972460991379954464
-axiom etcd_dist.authd.WatchOn_dist.wp_proof 1040500372725742415
+axiom etcd_dist.NewPeerHandler_dist.wp_proof 1091701613382023741
+axiom etcd_dist.RequestProgress_dist.wp_proof 14031775202976364628
+axiom etcd_dist.Serve_dist.wp_proof 15525226212876434278
+axiom etcd_dist.Watch_dist.wp_proof 8957564061782596214
+axiom etcd_dist.authd.Auth_AuthEnable_dist.wp_proof 3412804733373375336
+axiom etcd_dist.authd.Auth_RoleAdd_dist.wp_proof 18092181313726673825
+axiom etcd_dist.authd.Auth_RoleGrantPermission_dist.wp_proof 8207934457744165882
+axiom etcd_dist.authd.Auth_UserAdd_dist.wp_proof 7926675079763785447
+axiom etcd_dist.authd.Auth_UserGrantRole_dist.wp_proof 2804938466880314264
+axiom etcd_dist.authd.KV_DeleteOn_dist.wp_proof 6392323625948066228
+axiom etcd_dist.authd.KV_GetOn_dist.wp_proof 18386235543014056092
+axiom etcd_dist.authd.KV_PutOn_dist.wp_proof 966478498781627529
+axiom etcd_dist.authd.Lease_GrantOn_dist.wp_proof 15870172519535546338
+axiom etcd_dist.authd.Lease_LeasesOn_dist.wp_proof 10268090083684871168
+axiom etcd_dist.authd.Lease_RevokeOn_dist.wp_proof 5548642267484269583
+axiom etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof 7186872803708440474
+axiom etcd_dist.authd.New_user_dist.wp_proof 17308109150187240806
+axiom etcd_dist.authd.Txn_CommitOn_dist.wp_proof 8443110263097024373
+axiom etcd_dist.authd.WatchOn_dist.wp_proof 15256210513188557538
 axiom fmt.ErrorfStrs.wp_proof 17440813791844089820
 axiom fmt.SscanfWalName.wp_proof 5762560274492784988
 axiom go_humanize.Bytes.wp_proof 14568878074299951299
 axiom grpc.ClientConn.Invoke.wp_proof 16850812393244008285
 axiom grpc.WithKeepaliveParams.wp_proof 13473557127604946288
-axiom http.CloseIdleConnections_ok 13956132895075533897
+axiom http.CloseIdleConnections_ok 4734294422333903086
 axiom http.Flush_ok 8811736831964370388
-axiom http.NewRequest_ok 4353193181945161566
+axiom http.NewRequest_ok 8494133907997385840
 axiom http.ReadAll_any_ok 10531085024542135718
 axiom http.ReadAll_resp_ok 2917680029721951116
 axiom http.ReadFull_resp_ok 5635936884599220062
 axiom http.RespCloseAny_ok 2353879038106368784
 axiom http.RespClose_ok 5792789483315630972
-axiom http.Serve_ok 2089904786617723099
+axiom http.Serve_ok 9755444168082474434
 axiom http.URLStringAny_ok 6077668984987763764
 axiom http.URLString_ok 6870241916195485172
 axiom http.WithContext_ok 7315189238634370149
@@ -82,8 +82,8 @@ axiom httputil.GracefulClose.wp_proof 13738052599773721365
 axiom io.MultiReader.wp_proof 13137531589146561780
 axiom io.Pipe.wp_proof 4041067848499441607
 axiom io.PipeWriter.CloseWithError.wp_proof 12704926842037801738
-axiom lease.Lease.expired.wp_proof 13997319687542096884
-axiom membership.RaftCluster.String.wp_proof 8151535898527038796
+axiom lease.Lease.expired.wp_proof 17234712924840690881
+axiom membership.RaftCluster.String.wp_proof 7734393114491404861
 axiom os.Getpagesize.wp_proof 906822807671832883
 axiom pbAuthenticateRequestT_reg 10309182065394343800
 axiom pbAuthenticateResponseT_reg 7531197167723865743
@@ -131,17 +131,17 @@ axiom rand.Float64.wp_proof 770583207606792883
 axiom reflect.DeepEqual.wp_proof_pgidSet 3133743626654489589
 axiom semver.NewVersion.wp_proof 5021943431836690282
 axiom snap.NewMessage.wp_proof 15935143826326100231
-axiom snap.Snapshotter.DBFilePath.wp_proof 2741064716733378348
-axiom snap.Snapshotter.ReleaseSnapDBs.wp_proof 4407692516470843014
+axiom snap.Snapshotter.DBFilePath.wp_proof 11956444886159615555
+axiom snap.Snapshotter.ReleaseSnapDBs.wp_proof 43193024272999981
 axiom sort.SliceIsSorted.wp_proof 13181045195787828696
-axiom storage.NewBackendQuota.wp_proof 6840325273723041564
+axiom storage.NewBackendQuota.wp_proof 5756648702955237909
 axiom strings.SplitN.wp_proof 4703974774178232740
 axiom strings.ToLower.wp_proof 16457426576493060671
 axiom traceutil.Tracer.Start.wp_proof 18211994942021592826
-axiom transport.NewTimeoutTransport.wp_proof 15643159601675183211
-axiom txn.WarnOfExpensiveRequest.wp_proof 3227814155030869965
-axiom txn.WarnOfFailedRequest.wp_proof 14663476891314426051
-axiom types.NewURLs.wp_proof 7871495194403947367
+axiom transport.NewTimeoutTransport.wp_proof 14094954902740185688
+axiom txn.WarnOfExpensiveRequest.wp_proof 4310702436971285992
+axiom txn.WarnOfFailedRequest.wp_proof 13574858460290115118
+axiom types.NewURLs.wp_proof 12086854144772096467
 axiom withVersion.wp_proof 6632362133295678267
 axiom zap.Stack.wp_proof 12502106071609812221
 opaque Perennial.net.http.godebugHttpmuxgo121
@@ -167,7 +167,6 @@ opaque http.respHdrs
 opaque http.respReadAnyRaw
 opaque http.respReader
 opaque http.respWriter
-opaque http.urlHostOk
 opaque http.urlOf
 opaque io.pipeW
 opaque lease.leasesNoExpiry

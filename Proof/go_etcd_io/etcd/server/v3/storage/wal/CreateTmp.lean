@@ -123,7 +123,7 @@ theorem wp_existTmpNE (wp_Exist : go_etcd_io.etcd.client.pkg.v3.fileutil.Exist.s
       rcases hor with he | he
       · rw [hx, decide_eq_true he] at hf; cases hf
       · exact he hne
-    icases os.osPathS_unchild R d b j J e a' hb $$ [Hpc Hpa] with ⟨%h'', Hp, Hne, %-⟩
+    icases Fs.osPathS_unchild R d b j J e a' hb $$ [Hpc Hpa] with ⟨%h'', Hp, Hne, %-⟩
     · iframe
     icases osCallPerm_unchild R d b _ j qc $$ Hp Hperm with ⟨Hp, Hperm⟩
     icases osNames_agree j (.only [b]) _ _ h'' h $$ Hne Hnb with %he

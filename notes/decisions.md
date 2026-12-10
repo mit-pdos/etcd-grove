@@ -1356,6 +1356,27 @@ would have to know to call it; `word` and `simp` are already what it reaches for
 
 ---
 
+## Large contexts: an implicit `hG` under `iapply` (2026-12-09)
+
+Beside CLAUDE.md's "Large contexts" (a bare `iframe`, an `unfold` across a large context, a `List.replicate`
+materialized): an Iris lemma whose `HeapGS` instance (`hG`) is left implicit can, under `iapply`, get that
+instance unified against an unrelated hypothesis in the context, and the unifier blows up. In C3's
+`slotNS_fresh` (`dist/crash/robust/SlotNewServerF.lean`, #92), the hypothesis was `Htb`'s `threadBound`,
+stated over the destructured local GS (`⟨fl, lctx, nh, gs, th, cr⟩`). The fix is to pass the instance
+explicitly, `(GF := …) (hG := …)`: here `MemberDir.envOk_intro`, `MemberDir.cfgOk_intro` and
+`rafthttp.memberNet_intro` at `(GF := etcdDistGF) (hG := hG)`, and `lease.lessorFresh_intro` at
+`(GF := etcdDistGF)` (it takes a `GooseGlobalGS`). Measured by f2n7 with the proof cut after each line and the
+rest `sorry`'d, under a 40 GB cap:
+- the `iapply (MemberDir.envOk_intro …)` line alone hit the cap in 150 s;
+- the whole module had reached about 700 GB in `lake build`;
+- with the instances explicit, the module elaborates in 3.1 s at 3.5 GB.
+
+The same text costs nothing in `member_crash_boot` (`MemberCrashBoot.lean:568`), so the trigger is the
+context's form, not the lemma. When an `iapply` of a law that is otherwise cheap does not finish, give it its
+instance first.
+
+---
+
 ## RawNode: client-facing specs that hide the protocol
 
 **2026-10-09 · accepted**
@@ -45688,3 +45709,58 @@ stopgap. What the auth-off side takes now, the view's premise (`etcdTxnSpecV`'s 
   target is the txn package's flat client model (`runTxn` via `srvRunTxn_runTxn_flat`), a restriction of
   those results' own, not of `Commit`.
 
+
+## `etcd_robust`: a sealed member-disk interface over two storage components; the keep slot retired as theorem A's surface (2026-12-09 · the PI's plan of record, issue #92, announced on #84 7552958295 · branch `etcd-robust-plan/2026-12-09`)
+
+**Supersedes** the keep-slot approach to a member's boot-time crash laws:
+- `notes/etcd-dist-b4.md` (2026-11-26, "a crash-aware keep slot in `NewServer`'s specs");
+- `notes/etcd-crash-b4.md` and `notes/etcd-crash-b4r.md` (2026-12-04, B4 and B4-R: the slot `srvKeepAt`/`srvKeepInv`, `SrvKeepPh`, `SrvKN`, and the lent keep-form contracts);
+- hNS H3 (2026-12-07, coordinator-E #84 7469560227 Q1): theorem A taking `bootstrap.firstK.law` over `bootstrapContractK`, and `NewServer.arm.law`'s two arms `(gen, fresh)`/`(gen, crashed)`.
+
+It also supersedes, **in part**, two rules as applied to component-internal text: the approval of each edit that theorem A's cone reaches, and one canonical spec per function indexed by a custody mode (`BootSnapMode`, `.lent`). Both keep applying to the facade and to theorem A.
+
+**What those entries got wrong.** The design review (`notes/etcd-robust-plan.md` §1) found that the cluster-level argument is already abstract: raft's `raftState`, `DirImage`, `clusterStartDCC`. The problem is one server-level invariant that holds every component's file-level rows at once:
+- the WAL directory, the data directory and the backend file sit side by side, indexed by a phase and by flags shared across components;
+- its state space is the product of the components' lifecycles;
+- custody is split in halves between the slot and the code;
+- a first start is a disjunct (`memberFirstL ∨ memberRestart`), not a value of the member's state;
+- the custody (`SrvCustody.gen`, `srvMemberDir`) is exposed, so each internal ghost name became a statement change in theorem A's cone.
+
+H7's stops of 2026-12-08/09 (G-C1, G-D2/F1/F2, G3/G1, G-S7*, the `bootstrapSnapshot` `.lent` post) were each a gap in one component's lifecycle that changed the shared text. None of them changed the design.
+
+**Decision.** Plan of record: `notes/etcd-robust-plan.md` §§2, 4. There are three layers, and a layer's invariant holds only the abstract ghost state of the layer below:
+- **The member disk** is a sealed API module (`S/MemberDiskApi.lean`, in `etc/api/`). It has the four laws theorem A takes: first generation, boot, crash, and one `NewServer.spec` over `MemberDur = fresh | image`.
+- **Two storage components** each own their region's claims whole, inside their own crash invariant:
+  - the WAL directory, with abstract state `WalAbs = none | unsaved | saved σ`;
+  - the data directory with the backend, with abstract state `DataAbs`.
+- **The member's coupling** of the two components is a pure relation, `couple`, re-established after a crash by one pure lemma.
+
+Inside a component, a function's canonical spec is its atomic update over the component's abstract state; a plain form is a corollary, not a variant.
+
+**Consequences.**
+- M0 states the facade, realizes it by today's slot, and restates theorem A over its four laws. That is a theorem A statement change, ruled before the edit.
+- After M0, internal changes no longer reach theorem A.
+- H7 (`nomode-n3-h7/2026-12-08`, frozen at `8fb9ef9a07`) is not landed as `hBK`. Its step lemmas are M1 (WAL) and M2 (data directory) material.
+- H6, H8 and B4-R's remaining keep-form steps are paused (§4, "Tracks").
+- The first check is R1 (§5): whether the components' updates nest with the caller's under two crash tokens.
+
+## net/http's boundary names `leaseTTLReqOk` (2026-12-09 · coordinator-E, #84 7554378994 · lease 7(b) Phase A, branch `lease-7b/2026-12-09`)
+
+**Context.** The lease handler's `nil`-request arm (`leaseHandler.ServeHTTP`, a `sorry`) needs raft's protocol to
+ask a `POST /leases/internal` for a body whose `LeaseTimeToLiveRequest` is set (`raftProto`'s `raftLeaseReqOk`).
+Every address's HTTP protocol admits the names-only requests with no premise (`http.Proto.namesOnlyOk`, in
+`httpProtoAtG`), so `http.namesOnlyReq` must stop covering the bad ones (`RenewHTTP` at that path, an empty promote
+body). #89 7439345772 decided a path exclusion so that no etcd codec enters `Proof/net/http`; a POST-only form was
+ruled next (7554080062).
+
+**Why that was wrong.** `EtcdServer.leaseTimeToLive.wp_proof` (an axiom) sends `POST <leader>/leases/internal`
+through `TimeToLiveHTTP` with no protocol fact of the leader's host, and `http.Serve_ok` hands the receiving handler
+`P.req` of every request it serves, at every `P`. Under an exclusion of the path, no protocol need admit that
+request any more: unsound (#84 7554349777, the full sender table).
+
+**Decision.** `namesOnlyReq` gains `R.meth = POST ∧ R.path = "/leases/internal" → leaseTTLReqOk R.body`, true of Go
+(`TimeToLiveHTTP` always sets `LeaseTimeToLiveRequest`). `leaseTTLReqOk` (the body is the encoding of a
+`LeaseInternalRequest` with that field set, unknown fields valid) is one definition in its own module,
+`Proof/net/http/LeaseIntBody.lean`, which imports only `leasepb`'s wire format: the one etcd predicate the boundary
+names. **Phase B** (after the one-triple) can drop it: once `leaseTimeToLive` is proved over `leasehttp.ClientDo`, it
+takes the protocol's `req` itself, and the path can leave `namesOnlyReq` altogether.

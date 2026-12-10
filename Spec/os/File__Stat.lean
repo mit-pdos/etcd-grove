@@ -7,7 +7,7 @@ the size (`os.ownFileStat`, read by `Size`, `Spec/os/fileStat__Size.lean`); on f
 `FileInfo` and a non-nil error. The error is one `fmt` formats (`fmtErrorOkOrNil`) and, if
 non-nil, the model's fresh `*PathError` of a nonzero errno (`os.errnoPathErr`; so never `io.EOF`, an
 `*errorString`: what the WAL's decoder needs of its readers' errors, `ReadBridge.lean`). A failure
-witnesses that **the file system can fail** (`⌜¬ FsNoErr⌝`: under the premises `FsNoErr` names, `fstat` returns 0; session S6 folded the former `specNoErr`/`specW` into this spec).
+witnesses that **the file system can fail on an inode** (`⌜¬ FsNoErrIno⌝`: under the premises `FsNoErrIno` names, `fstat` returns 0; session S6 folded the former `specNoErr`/`specW` into this spec; `¬ FsNoErr` until hNS H7 N1-e, which every `FsNoErrOn Ps` refutes).
 Proved in `Proof/os/File__Stat.lean`. Lean-first (no Rocq counterpart).
 -/
 module
@@ -46,7 +46,7 @@ abbrev os.File.Stat.spec : Prop :=
       ((∃ fs : Loc, ⌜err = interface.nil ∧
           fi = interface.mkOk (go.GoType.PointerType os.fileStat.ty) #fs⌝ ∗
           os.ownFileStat fs (W64 m.size)) ∨
-       ⌜err ≠ interface.nil ∧ fi = interface.nil ∧ ¬ FsNoErr⌝) ∗
+       ⌜err ≠ interface.nil ∧ fi = interface.nil ∧ ¬ FsNoErrIno⌝) ∗
       fmtErrorOkOrNil err ∗
       (⌜err = GoInterface.nil⌝ ∨ ∃ e : w64, ⌜e ≠ 0⌝ ∗ os.errnoPathErr err e) }}
 

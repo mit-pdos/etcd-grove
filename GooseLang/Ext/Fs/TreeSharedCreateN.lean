@@ -1,6 +1,6 @@
 /-
 The shared mode of the tree: `open(2)` with `O_CREAT` of a name `b` of a claim on any names `N`
-containing it (`wp_osOpenCreateSN`), `TreeSharedCreate.lean`'s `wp_osOpenCreateS'` with the claim
+containing it (`wp_osOpenCreateSNQ`, generic in a failure's errno as `wp_osOpenCreateSQX`; `wp_osOpenCreateSN`), `TreeSharedCreate.lean`'s `wp_osOpenCreateS'` with the claim
 generalized from `.only [b]` (the WAL's `Repair` creates `<segment>.wal.broken` in the WAL directory's
 claim on all but the pipeline's names; `notes/wal-fsext-plan.md`, W7-W12 log, ninth session). The
 proof is that one's, with `N`'s other names unchanged by the create. Untrusted.
@@ -28,13 +28,20 @@ variable {s : Stuckness} {E : CoPset}
 
 /-- **`open(2)` with `O_CREAT` of `d/b`, `b` a name of the claim on `N`** (shared mode), the claim
 whole: the file there opened, or (`b` absent) a new one created, its `create` logged in the claim. -/
-theorem wp_osOpenCreateSN (R : Roots) (d b : GoString) (j : Ino) (N : NameSet) (dq : DFrac) (h : NamesH)
+theorem wp_osOpenCreateSNQ (R : Roots) (d b : GoString) (j : Ino) (N : NameSet) (dq : DFrac) (h : NamesH)
     (k s0 : Nat) (q : Qp) (fl : w64) (hfl : OpenFlagsOk fl.toNat) (hcr : fl.toNat / O_CREAT % 2 = 1)
     (htr : fl.toNat / O_TRUNC % 2 = 0 ∨ h.cur !! b = none) (hb : NameOk b) (hN : N.Mem b) (hnd : ∀ J, h.cur !! b ≠ some (.dir J))
-    (hs : h.next ≤ s0) (hE : ↑osN ⊆ E) (hE' : ↑osShN ⊆ E) (Φ : val → IProp GF) :
+    (hs : h.next ≤ s0) (hE : ↑osN ⊆ E) (hE' : ↑osShN ⊆ E) (Φ : val → IProp GF)
+    (Pe : w64 → Prop)
+    (hpe : ∀ st e' st', FsTreeWf st → st.proc.calls !! k = some (s0, child d b) → st.lookup d = some (.dir j) →
+      st.tree.entry j b = h.cur !! b →
+      IsFsStep "Open" (PairV (osTokV k) (PairV (#(child d b)) (#fl))) st e' st' →
+      (∃ hh hh', ExtSemantics.step (E := fsExt) GoLocalContext.typeFns "Open" (PairV (osTokV k) (PairV (#(child d b)) (#fl)))
+        hh st () e' hh' st' ()) →
+      ∀ fd e : w64, e' = osRes (#fd) e → e ≠ 0 → Pe e) :
     ⊢ osInv (L := L) -∗ osSharedInv (L := L) R -∗ osPathS (L := L) R d dq j -∗
       osNames (L := L) j (N) (DFrac.own 1) h -∗ osCallS (L := L) k s0 (child d b) q -∗
-      (∀ fd : w64, ∀ e : w64, osCallPerm (L := L) (callKey R d) q -∗ osPathS (L := L) R d dq j -∗
+      (∀ fd : w64, ∀ e : w64, ⌜e ≠ 0 → Pe e⌝ -∗ osCallPerm (L := L) (callKey R d) q -∗ osPathS (L := L) R d dq j -∗
         ((∃ i, ⌜h.cur !! b = some (.file i)⌝ ∗ osNames (L := L) j (N) (DFrac.own 1) h ∗
             (⌜e ≠ 0 ∧ fd = -1⌝ ∨ ⌜e = 0 ∧ 0 ≤ fd.toInt⌝ ∗ osFd (L := L) fd (DFrac.own 1) (openFd i fl))) ∨
          (⌜h.cur !! b = none⌝ ∗ ∃ x i, osLogged (L := L) x (⟨.create j b i, s0⟩ : LogEntry) ∗
@@ -50,7 +57,7 @@ theorem wp_osOpenCreateSN (R : Roots) (d b : GoString) (j : Ino) (N : NameSet) (
   let cl : List ClaimW := [(j, N, h, ∅)]
   let curF : Nat → ClaimW → Ents := fun n _ => <[b := .file n]> h.cur
   let W : val → Bool → Prop := fun w lg =>
-    ∃ fd e : w64, w = PairV (#fd) (#e) ∧ (lg = true → h.cur !! b = none)
+    ∃ fd e : w64, w = PairV (#fd) (#e) ∧ (lg = true → h.cur !! b = none) ∧ (e ≠ 0 → Pe e)
   have hentE : ∀ st, ClaimsAt st cl → st.tree.entry j b = h.cur !! b := fun st hat =>
     hat.ent _ (List.mem_singleton_self _) b hbN
   have hndE : ∀ st, ClaimsAt st cl → ∀ J, st.tree.entry j b ≠ some (.dir J) := by
@@ -76,20 +83,25 @@ theorem wp_osOpenCreateSN (R : Roots) (d b : GoString) (j : Ino) (N : NameSet) (
       (q = 1 → ∀ k' s', st.proc.calls !! k' = some s' → callKey R s'.2 = callKey R (child d b) → k' = k) →
       st.lookup d = some (.dir j) → ClaimsAt st cl →
       IsFsStep "Open" (PairV (osTokV k) (PairV (#(child d b)) (#fl))) st e' st' →
+      (∃ hh hh', ExtSemantics.step (E := fsExt) GoLocalContext.typeFns "Open" (PairV (osTokV k) (PairV (#(child d b)) (#fl)))
+        hh st () e' hh' st' ()) →
       ∃ w, e' = Val w ∧ FsTreeWf st' ∧
         ((EndedT st st' k ∧ W w false) ∨ (LoggedT st st' k s0 (oF st.fs.nextIno) ∧ W w true)) := by
-    intro st e' st' hw _ hcall _ hp hat Hst
+    intro st e' st' hw _ hcall _ hp hat Hst Hsem
+    have hPe := hpe st e' st' hw hcall hp (hentE st hat) Hst Hsem
     rcases openCreateStep_cases hcr (htrE st hat) hw hcall hp hb (hndE st hat) Hst with
       ⟨e, -, rfl, rfl⟩ | ⟨i, fd, -, hfree, rfl, rfl⟩ | ⟨hen, e, -, rfl, rfl⟩ | ⟨hen, fd, hfree, rfl, rfl⟩
     · exact ⟨_, rfl, fsTreeWf_metaEnd hw k,
-        .inl ⟨endedT_metaEnd st k, _, _, rfl, fun h => by cases h⟩⟩
+        .inl ⟨endedT_metaEnd st k, _, _, rfl, (fun h => by cases h), hPe _ _ rfl⟩⟩
     · exact ⟨_, rfl, fsTreeWf_addFd (fsTreeWf_metaEnd hw k) hfree.2.2.1,
-        .inl ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl⟩, _, _, rfl, fun h => by cases h⟩⟩
+        .inl ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl⟩, _, _, rfl, (fun h => by cases h), fun h => absurd rfl h⟩⟩
     · exact ⟨_, rfl, fsTreeWf_created hw k s0 (reach_of_lookup hp) hb hen,
-        .inr ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl⟩, _, _, rfl, fun _ => (hentE st hat).symm.trans hen⟩⟩
+        .inr ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl⟩, _, _, rfl, fun _ => (hentE st hat).symm.trans hen,
+          hPe _ _ rfl⟩⟩
     · exact ⟨_, rfl, fsTreeWf_addFd (fsTreeWf_created hw k s0 (reach_of_lookup hp) hb hen)
           (createdSt_dfds_none hfree.2.2.1),
-        .inr ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl⟩, _, _, rfl, fun _ => (hentE st hat).symm.trans hen⟩⟩
+        .inr ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl⟩, _, _, rfl, fun _ => (hentE st hat).symm.trans hen,
+          fun h => absurd rfl h⟩⟩
   have hworld : ∀ st e' st' (hh hh' : GMap Loc (NonAtomic val)) Γb Γm Γf Γt w lg, FsTreeWf st →
       st.fs.roots = R → st.proc.calls !! k = some (s0, child d b) →
       (q = 1 → ∀ k' s', st.proc.calls !! k' = some s' → callKey R s'.2 = callKey R (child d b) → k' = k) →
@@ -243,7 +255,7 @@ theorem wp_osOpenCreateSN (R : Roots) (d b : GoString) (j : Ino) (N : NameSet) (
         rw [GMap.lookup_insert_ne _ _ hne]
         exact (hat.out _ (List.mem_singleton_self _) b' hb').symm
   iintro #Hinv #Hsi Hp Hn Hk HΦ
-  iapply wp_logStepSW "Open" _ (by simp [val.isPanic]) R k s0 (child d b) q oF cl curF
+  iapply wp_logStepSWQ "Open" _ (by simp [val.isPanic]) R k s0 (child d b) q oF cl curF
     (osPathS (L := L) R d dq j) (fun st => st.lookup d = some (.dir j)) W (ocGift (L := L) fl h.cur b)
     (fun c hc => by
       rw [List.mem_singleton] at hc; subst hc
@@ -260,7 +272,7 @@ theorem wp_osOpenCreateSN (R : Roots) (d b : GoString) (j : Ino) (N : NameSet) (
   · iapply (BigSepL.bigSepL_singleton).2; iexact Hn
   iintro %w Hq Hp Hpost
   icases Hpost with (⟨%hW, ⟨%n, HG⟩, Hl⟩ | ⟨%hW, %n, %x, HG, Hlg, Hl, -⟩)
-  · obtain ⟨fd, e, rfl, -⟩ := hW
+  · obtain ⟨fd, e, rfl, -, hPe⟩ := hW
     unfold ocGift
     icases HG with ⟨%fd', %e', %hfe, HG⟩
     injection hfe with h1 h2
@@ -269,7 +281,7 @@ theorem wp_osOpenCreateSN (R : Roots) (d b : GoString) (j : Ino) (N : NameSet) (
     icases HG with (⟨%hlg, -⟩ | ⟨-, HG⟩)
     · cases hlg
     icases osCallPerm_unchild R d b _ j _ $$ Hp Hq with ⟨Hp, Hq⟩
-    iapply HΦ $$ %fd %e Hq Hp
+    iapply HΦ $$ %fd %e %hPe Hq Hp
     icases HG with (⟨%i, %hi, HG⟩ | %hf)
     · ileft
       iexists i
@@ -282,7 +294,7 @@ theorem wp_osOpenCreateSN (R : Roots) (d b : GoString) (j : Ino) (N : NameSet) (
       isplitr
       · ipureintro; exact hf
       iapply (BigSepL.bigSepL_singleton).1 $$ Hl
-  · obtain ⟨fd, e, rfl, hnone⟩ := hW
+  · obtain ⟨fd, e, rfl, hnone, hPe⟩ := hW
     unfold ocGift
     icases HG with ⟨%fd', %e', %hfe, HG⟩
     injection hfe with h1 h2
@@ -290,7 +302,7 @@ theorem wp_osOpenCreateSN (R : Roots) (d b : GoString) (j : Ino) (N : NameSet) (
     obtain rfl := go.intoVal_inj h2
     icases HG with (⟨-, Hm, HG⟩ | ⟨%hlg, -⟩)
     · icases osCallPerm_unchild R d b _ j _ $$ Hp Hq with ⟨Hp, Hq⟩
-      iapply HΦ $$ %fd %e Hq Hp
+      iapply HΦ $$ %fd %e %hPe Hq Hp
       iright; ileft
       isplitr
       · ipureintro; exact hnone rfl
@@ -303,6 +315,31 @@ theorem wp_osOpenCreateSN (R : Roots) (d b : GoString) (j : Ino) (N : NameSet) (
       · iexact Hm
       unfold ocFd; iexact HG
     · cases hlg
+
+
+/-- `wp_osOpenCreateSNQ` with no errno witness. -/
+theorem wp_osOpenCreateSN (R : Roots) (d b : GoString) (j : Ino) (N : NameSet) (dq : DFrac) (h : NamesH)
+    (k s0 : Nat) (q : Qp) (fl : w64) (hfl : OpenFlagsOk fl.toNat) (hcr : fl.toNat / O_CREAT % 2 = 1)
+    (htr : fl.toNat / O_TRUNC % 2 = 0 ∨ h.cur !! b = none) (hb : NameOk b) (hN : N.Mem b) (hnd : ∀ J, h.cur !! b ≠ some (.dir J))
+    (hs : h.next ≤ s0) (hE : ↑osN ⊆ E) (hE' : ↑osShN ⊆ E) (Φ : val → IProp GF) :
+    ⊢ osInv (L := L) -∗ osSharedInv (L := L) R -∗ osPathS (L := L) R d dq j -∗
+      osNames (L := L) j (N) (DFrac.own 1) h -∗ osCallS (L := L) k s0 (child d b) q -∗
+      (∀ fd : w64, ∀ e : w64, osCallPerm (L := L) (callKey R d) q -∗ osPathS (L := L) R d dq j -∗
+        ((∃ i, ⌜h.cur !! b = some (.file i)⌝ ∗ osNames (L := L) j (N) (DFrac.own 1) h ∗
+            (⌜e ≠ 0 ∧ fd = -1⌝ ∨ ⌜e = 0 ∧ 0 ≤ fd.toInt⌝ ∗ osFd (L := L) fd (DFrac.own 1) (openFd i fl))) ∨
+         (⌜h.cur !! b = none⌝ ∗ ∃ x i, osLogged (L := L) x (⟨.create j b i, s0⟩ : LogEntry) ∗
+            osNames (L := L) j (N) (DFrac.own 1) (h.log x (⟨.create j b i, s0⟩ : LogEntry) (<[b := .file i]> h.cur)) ∗
+            osMeta (L := L) i (DFrac.own 1) newMeta ∗
+            (⌜e ≠ 0 ∧ fd = -1⌝ ∨ ⌜e = 0 ∧ 0 ≤ fd.toInt⌝ ∗ osFd (L := L) fd (DFrac.own 1) (openFd i fl))) ∨
+         (⌜e ≠ 0 ∧ fd = -1⌝ ∗ osNames (L := L) j (N) (DFrac.own 1) h)) -∗
+        Φ (PairV (#fd) (#e))) -∗
+      WP (ExternalOp fsExt.name "Open" (Val (PairV (osTokV k) (PairV (#(child d b)) (#fl)))))
+        @ s; E {{ Φ }} := by
+  iintro #Hinv #Hsi Hp Hn Hk HΦ
+  iapply wp_osOpenCreateSNQ R d b j N dq h k s0 q fl hfl hcr htr hb hN hnd hs hE hE' Φ (fun _ => True)
+    (fun _ _ _ _ _ _ _ _ _ _ _ _ _ => trivial) $$ Hinv Hsi Hp Hn Hk
+  iintro %fd %e - Hq Hp Hr
+  iapply HΦ $$ %fd %e Hq Hp Hr
 
 end specs
 

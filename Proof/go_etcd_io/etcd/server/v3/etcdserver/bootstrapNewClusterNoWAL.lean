@@ -3,7 +3,10 @@ Proof of `bootstrapNewClusterNoWAL.spec` (claim #34, stage 2, 2026-11-25; `boots
 etcd pin): `VerifyBootstrap` (the configuration's name an entry), `NewClusterFromURLsMap` (the members
 `memOfList` of the entries, the id `clusterIdOf` of the sorted ids: `bootGo.memMap` and `bootGo.cid`,
 `BootBuild.lean`), `MemberByName(cfg.Name)` (this member's id, `bootGo.id`), `isMemberBootstrapped`
-(an error if it answers `true`), `ShouldDiscover()` (false: `bootCfgFresh`), the record.
+(an error if it answers `true`), `ShouldDiscover()` (false: `bootCfgFresh`), the record. (hNS H7, N5, 2026-12-08)
+`isMemberBootstrapped` over its one spec (until then the false plain one): the round tripper's `*Transport` fact from
+`transport.peerRtOk`, the other members' addresses from `bootNetOk` (`bootNC.other`: a member of `bootGo.memMap` not of
+this name is a peer, not this member's id, its peer URLs `bootGo.dir`'s), the sizes from `bootGo.initMapOk`.
 -/
 module
 
@@ -36,6 +39,73 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+/-- (hNS H7, N5) **The values of `memOfList L`** (distinct ids) are a permutation of `L`. -/
+private theorem bootNC.memVals_memOfList (L : List apply.MemberM) (hnd : (L.map (·.id)).Nodup)
+    (vs : List apply.MemberM) (h : membership.memVals (membership.memOfList L) vs) : vs.Perm L := by
+  obtain ⟨keys, hknd, hk, hv⟩ := h
+  have hkp : keys.Perm (L.map (·.id)) :=
+    (List.perm_ext_iff_of_nodup hknd hnd).2
+      (fun k => (hk k).trans (membership.memOfList_isSome L hnd k))
+  have heq : (L.map (·.id)).map (fun k => (membership.memOfList L !! k).getD default) = L := by
+    rw [List.map_map]
+    conv => rhs; rw [← List.map_id L]
+    apply List.map_congr_left
+    intro m hm
+    show (membership.memOfList L !! m.id).getD default = m
+    rw [(membership.memOfList_lookup_some L hnd m.id m).2 ⟨hm, rfl⟩]
+    rfl
+  have hp := hkp.map (fun k => (membership.memOfList L !! k).getD default)
+  rw [heq] at hp
+  exact hv.trans hp
+
+/-- (hNS H7, N5) The other members' peer URLs number at most all members' peer URLs. -/
+private theorem bootNC.remote_len (vs : List apply.MemberM) (name : GoString) :
+    (remotePeerURLsOf vs name).length ≤ (vs.map (fun m => m.peerURLs.length)).sum := by
+  unfold remotePeerURLsOf
+  induction vs with
+  | nil => simp
+  | cons v vs ih =>
+    rw [List.filter_cons, List.map_cons, List.sum_cons]
+    split
+    · rw [List.flatMap_cons, List.length_append]; omega
+    · omega
+
+/-- (hNS H7, N5) **A member of the initial cluster not of this name** (`bootGo.memMap`): a peer (`bootGo.ps`), not this
+member's id, its peer URLs `bootGo.dir`'s, each `http://` and a host (`bootGo.urlStr`). -/
+private theorem bootNC.other (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
+    (hnd : (bootGo.ps U cfg.InitialClusterToken').Nodup) (hname : (U.initMap !! cfg.Name').isSome)
+    (k : w64) (mm : apply.MemberM) (hk : bootGo.memMap U cfg.InitialClusterToken' !! k = some mm)
+    (hn : mm.name ≠ cfg.Name') :
+    k ∈ bootGo.ps U cfg.InitialClusterToken' ∧ k ≠ bootGo.id cfg U ∧
+      bootGo.dir U cfg.InitialClusterToken' k = mm.peerURLs ∧
+      ∀ u ∈ mm.peerURLs, ∃ a, u = go!"http://" ++ a := by
+  obtain ⟨hm, rfl⟩ := bootGo.memMap_some U _ k mm hk
+  refine ⟨List.mem_map.2 ⟨mm, hm, rfl⟩, ?_, ?_, ?_⟩
+  · intro heq
+    have hself := bootGo.memMap_lookup U _ hnd _
+      ((bootGo.mem_members U _ _).2 ⟨cfg.Name', hname, rfl⟩)
+    unfold bootGo.id at heq
+    rw [← heq, hk] at hself
+    cases hself
+    exact hn rfl
+  · unfold bootGo.dir
+    split
+    · rename_i m' hf
+      have hm' := List.mem_of_find?_eq_some hf
+      have hid : m'.id = mm.id := by simpa using List.find?_some hf
+      have h1 := bootGo.memMap_lookup U _ hnd m' hm'
+      rw [hid, hk] at h1
+      cases h1
+      rfl
+    · rename_i hf
+      rw [List.find?_eq_none] at hf
+      exact absurd (decide_eq_true rfl) (hf mm hm)
+  · intro u hu
+    obtain ⟨n, -, rfl⟩ := (bootGo.mem_members U _ mm).1 hm
+    have hu' : u ∈ (U.initURLs n).map bootGo.urlStr := hu
+    obtain ⟨v, -, rfl⟩ := List.mem_map.1 hu'
+    exact ⟨v.Host', rfl⟩
 
 /-- A member id, as an `fmt` argument: its `String()` returns (`fmt.argOk`). -/
 theorem bootNC.id_stringMethodSpec (hIDString : types.ID.String.spec (GF := GF) (hG := hG))
@@ -126,7 +196,12 @@ theorem bootstrapNewClusterNoWAL.wp_proof
     have h3 : (U.initMap.domList.map F).sum < 2 ^ 61 := hbytes
     have hF : F k = ((U.initURLs k).map (fun u => k.length + (bootGo.urlStr u).length + 2)).sum := rfl
     omega
-  wp_start as ⟨#Hzlg, #Hro, Hrt⟩
+  wp_start as ⟨#Hzlg, #Hro, #Hrt, #Hnet⟩
+  iunfold transport.peerRtOk at Hrt
+  icases Hrt with ⟨%Hprt, #HrtAll⟩
+  obtain ⟨t, rfl⟩ := Hprt
+  iunfold bootNetOk at Hnet
+  icases Hnet with ⟨%HnetU, #HnetP⟩
   iunfold bootCfgRO at Hro
   icases Hro with ⟨#Hpeer, #Hcli, #Hmap, #Hurls⟩
   ihave #Hcfgpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.config $$ []
@@ -187,8 +262,61 @@ theorem bootstrapNewClusterNoWAL.wp_proof
   -- `isMemberBootstrapped(cfg.Logger, cl, cfg.Name, prt, cfg.BootstrapTimeoutEffective())`
   wp_apply (hBTE cfg_ptr cfg) $$ [] as %tmo -
   · iframe #
-  wp_apply (hIMB cfg.Logger' c cfg.Name' H prt tmo 1 ms _ huniq
-      ⟨(fm cfg.Name').id, fm cfg.Name', hlk, rfl⟩) $$ [Hmu Hmem Hrt] as %bt ⟨Hmu, Hmem⟩
+  -- (hNS H7, N5) `isMemberBootstrapped.spec`'s premises: the members' sizes, the other members' addresses
+  have hpsnd : (bootGo.ps U tok).Nodup := by
+    show ((bootGo.members U tok).map (·.id)).Nodup
+    exact ((bootGo.members_perm U tok).map _).nodup_iff.2 (bootGo.entries_ids_nodup U tok HiOk')
+  have hother : ∀ k mm, membership.memOfList (U.initMap.domList.map fm) !! k = some mm →
+      mm.name ≠ cfg.Name' →
+      k ∈ bootGo.ps U tok ∧ k ≠ bootGo.id cfg U ∧ bootGo.dir U tok k = mm.peerURLs ∧
+        ∀ u ∈ mm.peerURLs, ∃ a, u = go!"http://" ++ a := by
+    intro k mm hk hn
+    rw [hmem] at hk
+    exact bootNC.other cfg U hpsnd hname k mm hk hn
+  icases membership.memAt_dom c _ ms _ $$ Hmem with ⟨%Hdom, Hmem⟩
+  have hszms : GMap.size ms ≤ 2 ^ 62 := by
+    have h1 := membership.memOfList_size (U.initMap.domList.map fm)
+    have h2 := GMap.size_eq_dom_list_length U.initMap
+    rw [List.length_map] at h1
+    rw [Hdom.2]
+    omega
+  have hrem : ∀ vs, membership.memVals (membership.memOfList (U.initMap.domList.map fm)) vs →
+      (remotePeerURLsOf vs cfg.Name').length ≤ 2 ^ 62 := by
+    intro vs hvs
+    have hp := bootNC.memVals_memOfList _ hndE vs hvs
+    have h1 := (remotePeerURLsOf_perm vs _ cfg.Name' hp).length_eq
+    have h2 := bootNC.remote_len (U.initMap.domList.map fm) cfg.Name'
+    have h3 : ((U.initMap.domList.map fm).map (fun m => m.peerURLs.length)) =
+        U.initMap.domList.map (fun k => (U.initURLs k).length) := by
+      rw [List.map_map]
+      apply List.map_congr_left
+      intro k _
+      show ((U.initURLs k).map membership.urlStrOf).length = (U.initURLs k).length
+      exact List.length_map _
+    rw [h3] at h2
+    omega
+  have hurl : ∀ k mm u, membership.memOfList (U.initMap.domList.map fm) !! k = some mm →
+      mm.name ≠ cfg.Name' → u ∈ mm.peerURLs →
+      ∃ a, u = go!"http://" ++ a ∧ http.urlHostOk a ∧ (H.proto a).membersOk := by
+    intro k mm u hk hn hu
+    obtain ⟨h1, h2, h3, h4⟩ := hother k mm hk hn
+    obtain ⟨a, rfl⟩ := h4 u hu
+    exact ⟨a, rfl, HnetU k a h1 h2 (h3 ▸ hu)⟩
+  ihave #HrtH : http.roundTripperOk H
+      (GoInterface.ok ⟨go.GoType.PointerType _root_.Perennial.net.http.Transport.ty, #t⟩) $$ []
+  · iapply HrtAll
+  ihave #Hprotos : (□ ∀ a, ⌜∃ k mm, membership.memOfList (U.initMap.domList.map fm) !! k = some mm ∧
+      mm.name ≠ cfg.Name' ∧ go!"http://" ++ a ∈ mm.peerURLs⌝ -∗ http.httpProtoAt a (H.proto a)) $$ []
+  · imodintro
+    iintro %a %ha
+    obtain ⟨k, mm, hk, hn, hu⟩ := ha
+    obtain ⟨h1, h2, h3, -⟩ := hother k mm hk hn
+    iapply HnetP
+    ipureintro
+    exact ⟨h1, h2, h3 ▸ hu⟩
+  wp_apply (hIMB cfg.Logger' c cfg.Name' H _ ⟨go.GoType.PointerType _root_.Perennial.net.http.Transport.ty, #t⟩
+      tmo 1 ms _ huniq ⟨(fm cfg.Name').id, fm cfg.Name', hlk, rfl⟩ rfl rfl hszms hrem hurl)
+      $$ [Hmu Hmem] as %bt ⟨Hmu, Hmem⟩
   · iframe #; iframe
   iunfold membership.memberIs at Hmc
   icases Hmc with ⟨%Hmcnn, %pu, %cu, %il, %nm, %pus, %cus, Hmid, Hpu, Hil, Hnm, Hcu, Hpus, Hcus⟩

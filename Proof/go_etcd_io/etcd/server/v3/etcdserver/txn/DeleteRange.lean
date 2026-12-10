@@ -35,13 +35,13 @@ theorem txn.DeleteRange.wp_proof
     (hEnsure : traceutil.EnsureTrace.spec (GF := GF) (hG := hG))
     (hdel : txn.deleteRange.spec (GF := GF) (hG := hG)) :
     txn.DeleteRange.spec (GF := GF) (hG := hG) := by
-  intro ctx cd nd lg kv γ dr o q B P Pre Q Post f ot te L I R wn
+  intro ctx cd nd lg kv γ dr o q B P Pre Q f ot te L I R wn
   haveI := hpers.1 kv γ
   wp_start as ⟨#Hkv, Hrd, #Hdr, Hown, #Hwit, %Hwin, #Hctx, #Hct, Hto, #Hnd, #Hlg, Hbk, Hcs, Hau⟩
   iunfold txn.kvBackend at Hbk
   icases Hbk with ⟨Hbk, #Hhook⟩
   iunfold txn.csA at Hcs
-  icases Hcs with ⟨Hpre, Htr, Hupd⟩
+  icases Hcs with ⟨Hpre, Htr⟩
   ihave #Htu : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.traceutil $$ []
   · iPkgInit
   ihave #Hmv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc $$ []
@@ -81,8 +81,6 @@ theorem txn.DeleteRange.wp_proof
   · ipureintro; exact Ht
   icases txn.mvccTxn_shape hsh t γ trace (.write σ₀ []) $$ Htx with ⟨%Hsht, Htx⟩
   obtain ⟨tty, tv, rfl, -, -, -, -, -, -, hEndC⟩ := Hsht
-  -- the caller's update (the writes are the model's): the lock's invariant back for `End`
-  imod Hupd $$ HQ with ⟨HP, HPost⟩
   (try wp_auto)
   -- `deleteRange(ctx, txnWrite, dr)`
   ihave Hown : EtcdGrove.lease.leaseOwnW (mvcc.api.mvccLeases γ) L (mvcc.pendItems σ₀.log []) wn $$ [Hown]
@@ -101,19 +99,19 @@ theorem txn.DeleteRange.wp_proof
   icases Hout with (⟨%Herr, Htx, #Hresp, Hhdr, #Hrt, Hown⟩ | ⟨%Hne, Htx, Hown⟩)
   · -- deleted: the deferred `End` commits (if something was deleted)
     (try wp_auto)
-    ihave Hcommit := Hcommit $$ %true
+    ihave Hcommit := Hcommit $$ %true %(fun h => absurd h Bool.noConfusion)
     have hdp : txn.delPend o σ₀ true = txn.delChanges (mvcc.stateAfter σ₀.log) o := rfl
     rw [hdp]
     -- the lessor's window witness for the items after the deletes (item 7b F2)
     iunfold EtcdGrove.lease.winWitOk at Hwit
     imod Hwit $$ Hown with ⟨Hown, #Hw⟩
-    ihave Hcommit := Hcommit $$ Hw
-    wp_apply (txn.end_write hEndC γ trace σ₀ _ q B P (R σ₀ true)) $$ [$Htx $Hbk $HP $Hcommit] as ⟨Hrd, Hbk, HR⟩
+    ihave Hcommit := Hcommit $$ Hw HQ
+    wp_apply (txn.end_write hEndC γ trace σ₀ _ q B P (R σ₀ true)) $$ [$Htx $Hbk $Hcommit] as ⟨Hrd, Hbk, HR⟩
     (try wp_auto)
     iapply HΦ
     ihave Hbk : txn.kvBackend γ q B P f $$ [Hbk]
     · iunfold txn.kvBackend; iframe Hbk Hhook
-    iframe Hrd Hbk HPost
+    iframe Hrd Hbk
     isplitl []
     · ipureintro; exact Ht
     isplitl [Htrc]
@@ -128,18 +126,18 @@ theorem txn.DeleteRange.wp_proof
     ipureintro; exact Herr
   · -- the range read's context error: nothing written
     (try wp_auto)
-    ihave Hcommit := Hcommit $$ %false
+    ihave Hcommit := Hcommit $$ %false %(fun _ => Hne.2.2.2)
     have hdp : txn.delPend o σ₀ false = [] := rfl
     rw [hdp]
     iunfold EtcdGrove.lease.winWitOk at Hwit
     imod Hwit $$ Hown with ⟨Hown, #Hw⟩
-    ihave Hcommit := Hcommit $$ Hw
-    wp_apply (txn.end_write hEndC γ trace σ₀ _ q B P (R σ₀ false)) $$ [$Htx $Hbk $HP $Hcommit] as ⟨Hrd, Hbk, HR⟩
+    ihave Hcommit := Hcommit $$ Hw HQ
+    wp_apply (txn.end_write hEndC γ trace σ₀ _ q B P (R σ₀ false)) $$ [$Htx $Hbk $Hcommit] as ⟨Hrd, Hbk, HR⟩
     (try wp_auto)
     iapply HΦ
     ihave Hbk : txn.kvBackend γ q B P f $$ [Hbk]
     · iunfold txn.kvBackend; iframe Hbk Hhook
-    iframe Hrd Hbk HPost
+    iframe Hrd Hbk
     isplitl []
     · ipureintro; exact Ht
     isplitl [Htrc]

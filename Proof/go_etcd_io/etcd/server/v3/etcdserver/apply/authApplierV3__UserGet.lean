@@ -28,7 +28,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 
 theorem apply.authApplierV3.UserGet.wp_proof :
     apply.authApplierV3.UserGet.spec (GF := GF) (hG := hG) := by
-  intro E c inner p r log Pre Q Post info
+  intro E Ch c inner p r log Pre Q Post info
   wp_start as ⟨#Hauth, #Hinner, ⟨⟨⟨%n, #Hr⟩, HRW⟩, #Hgate⟩, Htt, Hm, #Hsp⟩
   iunfold apply.authIs at Hauth
   icases Hauth with ⟨#Happ, ⟨%st, #Hasf, #Hst⟩, -, -⟩

@@ -2115,8 +2115,10 @@ theorem raft_start_boot (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x 
     ↑(raftN γ) ⊆ E →
     γ.reDyn.isSome = md →
     ⊢ notCrashed -∗ raftArmed (GF := GF) γ id x -∗
-      (|={E \ ↑(slotN γ id), ∅}=> ownDurGhost γ id RaftState.init ∗
-        (ownDurGhost γ id RaftState.init ={∅, E \ ↑(slotN γ id)}=∗ R)) ={E}=∗
+      -- ((hNS H4, 2026-12-07) the accessor given the generation's `notCrashed`, which it gives back,
+      -- as `raft_restart`'s: `StartNode`'s update in the crash-aware form)
+      (notCrashed -∗ |={E \ ↑(slotN γ id), ∅}=> ownDurGhost γ id RaftState.init ∗
+        (ownDurGhost γ id RaftState.init ={∅, E \ ↑(slotN γ id)}=∗ notCrashed ∗ R)) ={E}=∗
       notCrashed ∗ R ∗ ownRaftGhost γ id (bootPState γ.reBoot) md ∗
       -- (2026-11-30, T2 step 2b) the `RawNode`'s view of the last cut state, at `RaftState.init`
       cview γ id CrashNames.d (1 : Qp).half RaftState.init ∗
@@ -2164,7 +2166,7 @@ theorem raft_start_boot (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x 
   · unfold cview; iexists x; iframe Hinv Hxq
   -- the durable half, through the accessor (the client's update: `StartNode`'s), while the slot
   -- is open
-  imod Hacc with ⟨Hdur, Hcl⟩
+  imod Hacc $$ Hnc with ⟨Hdur, Hcl⟩
   -- (2026-11-30, T2 step 2b) the last cut state, `RaftState.init`
   imod dview_start γ id x D RaftState.init $$ Hinv Hxd with ⟨Hdw0, Hdr⟩
   unfold ownDurGhost
@@ -2180,7 +2182,7 @@ theorem raft_start_boot (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x 
     with ⟨Hsh1, %Kln⟩
   icases keys_camps γ id _ V (fun t (x : GName) => iprop(t ↪[γq]□ x)) rqm $$ [$Hsh1 $Hqf]
     with ⟨Hsh1, %Kqn⟩
-  imod Hcl $$ [Hsh1] with HR
+  imod Hcl $$ [Hsh1] with ⟨Hnc, HR⟩
   · iexists V; iframe Hsh1 Hdp Hsinv1
   imod Hclose $$ [Hsh0 Hv0 Hg0 Hq] with -
   · inext

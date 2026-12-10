@@ -741,11 +741,11 @@ snapshot has the owner's items, the items of the store's log `log` (the apply th
 and its start anchor. -/
 theorem tie_push (Fr : Prop) (γl : GName) (γs : KVSNames) (γt : WTNames) (L : List w64)
     (w : Option LWin) (log Lt : mvcc.Log) (c : Int) (T : GMap LeaseItem w64)
-    (hlt : log <+: Lt) (hT : T = itemsOfLog Lt) :
+    (hlt : log <+: Lt) (hT : T = itemsOfLog Lt) {q : Qp} :
     winTieInv (GF := GF) Nx Fr γl γs γt ∗ lease.lessorRdInv γl ∗ lease.leaseOwnW γl L (itemsOfLog log) w ∗
-      winTok γt w ∗ wStQ γs (1 : Qp).half.half log c ∗ □ Nx log ∗ □ Nx Lt ={⊤}=∗
+      winTok γt w ∗ wStQ γs q log c ∗ □ Nx log ∗ □ Nx Lt ={⊤}=∗
     ∃ s : Nat, lease.leaseOwnW γl L (itemsOfLog log) (some (s, T)) ∗ winTok γt (some (s, T)) ∗
-      wStQ γs (1 : Qp).half.half log c := by
+      wStQ γs q log c := by
   iintro ⟨#Ht, #Hl, Ho, Hwt, Hw, #Hnl, #Hnx⟩
   iunfold winTieInv at Ht
   iunfold winTieBody at Ht

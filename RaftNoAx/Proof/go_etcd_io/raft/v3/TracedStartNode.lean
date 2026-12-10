@@ -364,15 +364,20 @@ private theorem wp_StartNode_impl
   iunfold EtcdGrove.nodeVacantA at Hvac
   iunfold nodeVacantAU at Hvac
   -- (2026-11-21, the crash invariant) the start is a ghost step: at a step, with the token
+  -- (hNS H4, 2026-12-07) a later credit, for the update's `▷ raftState`
+  wp_auto_lc 1
   iapply (wp_ncfupd _ _ (by rfl))
   unfold ncfupd
   iintro Hnc
-  imod raft_start_boot ⊤ γ.raft cv.ID' (md := true) x Q CoPset.subseteq_top Hmdb $$ Hnc Hvac [HAU]
+  imod raft_start_boot ⊤ γ.raft cv.ID' (md := true) x Q CoPset.subseteq_top Hmdb $$ Hnc Hvac [HAU Hlc1]
     with ⟨Hnc, HQ, Hg, Hdd, %gen, Hgen, Hfree⟩
   · have HEo : (⊤ \ ↑N : CoPset) ⊆ ⊤ \ ↑(slotN γ.raft cv.ID') := by
       intro p hp
       rw [Iris.Std.LawfulSet.mem_diff] at hp ⊢
       exact ⟨hp.1, fun h => hp.2 (HsN p h)⟩
+    -- (hNS H4) the update with the step's crash token, given back at its commit
+    iintro Hnc1
+    ihave HAU := HAU $$ Hnc1
     ihave HAU := atomic_update_mask_weaken HEo $$ HAU
     ihave HAU := aupd_aacc $$ HAU
     iunfold atomic_acc at HAU
@@ -383,6 +388,7 @@ private theorem wp_StartNode_impl
     iintro HS
     icases HS with ⟨HS, %HSi⟩
     subst HSi
+    imod lc_fupd_elim_later $$ Hlc1 HS with HS
     icases HC with ⟨-, Hcomm⟩
     ihave Hcomm := Hcomm $$ %PUnit.unit
     iunfold EtcdGrove.raftState at HS
@@ -453,8 +459,8 @@ private theorem wp_StartNode_impl
     ((DurMaps.empty, (RaftState.init, W64 0)) : DurMaps × (RaftState × StateType)) with ⟨%gbw, Hbw⟩
   have Hne : vs ≠ [] := by intro h; rw [h] at Hid; cases Hid
   -- `setupNode`: `NewRawNode` (its storage the empty view at the fresh names), `Bootstrap`,
-  -- `newNode`
-  wp_auto
+  -- `newNode` (hNS H4: `wp_auto_lc` above took the call's pure steps)
+  (try wp_auto)
   wp_apply wp_setupNode γ.raft (γ.mode inferInstance) c cv lok si sn σv hsZero csm
     iprop(Rb ∗ storAuths sn σv) iprop(∃ K, storKeyNames K sn ∗ F K) peers dq pv vs ctxs
     γ.raft.reBoot H1 H2 H3 H4 H5 H6 H7 H8 H9 Hmx rfl Happ rfl rfl rfl rfl rfl rfl ⟨rfl, rfl, rfl⟩ Hv Hvo

@@ -50,8 +50,8 @@ theorem AlarmMember.PbModelDecodeField.wp_proof
   repeat' wp_if_destruct
   all_goals first
     | -- a varint field
-      (have hN' : N = 1 ∨ N = 2 := by word
-       have hT' : T = 0 := by word
+      (have hN' : N = 1 ∨ N = 2 := by simp only [hw0, hw1, hw2] at hN; omega
+       have hT' : T = 0 := by simp only [hw0, hw1, hw2] at hT; omega
        subst hT'
        rw [alarmMemStep_var c N hN']
        wp_apply wp_ConsumeVarint $$ [$Hb] as %x %n %ok ⟨Hb, %Hr⟩

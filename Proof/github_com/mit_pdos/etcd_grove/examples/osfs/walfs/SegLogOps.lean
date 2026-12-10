@@ -136,9 +136,9 @@ theorem wp_openLog (wp_CreateS : os.OpenFile.specCreateS (GF := GF) (hG := hG)) 
   icases (osNames_join j _ _ _ h (Qp.half_add_half 1)).2 $$ Hn with ⟨Hn, Hnr⟩
   ihave Hau := os.osAU_triv (A := Option (Nat × Nat × Ino))
     (osNames (GF := GF) j (.only [logB]) (DFrac.own (1 : Qp).half) h)
-    (fun o => iprop(crOut j logB h (DFrac.own (1 : Qp).half) o ∗ crMeta o)) $$ Hnr
-  wp_apply wp_CreateS dir logB (W64 66) perm R j _ h
-    (some (1 : Qp).half) (1 : Qp).half 1 (fun o => iprop(crOut j logB h (DFrac.own (1 : Qp).half) o ∗ crMeta o)) hfl hcr htr hpm logB_ok
+    (fun o => iprop(crOut j (.only [logB]) logB h (DFrac.own (1 : Qp).half) o ∗ crMeta o)) $$ Hnr
+  wp_apply wp_CreateS dir logB (W64 66) perm R j (.only [logB]) _ h
+    (some (1 : Qp).half) (1 : Qp).half 1 (fun o => iprop(crOut j (.only [logB]) logB h (DFrac.own (1 : Qp).half) o ∗ crMeta o)) hfl hcr htr hpm logB_ok (by simp [NameSet.Mem])
     (fun J h' => by rw [hn] at h'; cases h') (Qp.half_add_half 1)
     $$ [$Hos $Hsi $Hp $Hperm $Hn $Hau]
     as %f %err ⟨-, Hperm, %oc, ⟨Ho1, Hm⟩, Ho2, Hr⟩

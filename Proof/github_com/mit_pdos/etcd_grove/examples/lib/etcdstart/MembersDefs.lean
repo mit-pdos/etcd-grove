@@ -176,7 +176,7 @@ theorem loopback_plainPeerURL (p : w64) :
     types.plainPeerURL (go!"http://" ++ (go!"127.0.0.1:" ++ decStr p)) := by
   have hne := decStr_ne_nil p
   have hd := decStr_digits p
-  unfold types.plainPeerURL types.plainHostPort
+  unfold types.plainPeerURL types.plainHostPort http.urlHostOk
   refine ⟨List.isPrefixOf_iff_prefix.2 (List.prefix_append _ _), ?_⟩
   have hdrop : (go!"http://" ++ (go!"127.0.0.1:" ++ decStr p) : List w8).drop 7 =
       go!"127.0.0.1:" ++ decStr p := by simp

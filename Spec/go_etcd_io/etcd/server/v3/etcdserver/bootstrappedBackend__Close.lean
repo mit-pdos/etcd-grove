@@ -25,15 +25,16 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- `s.Close()` (`bootstrap.go:180-182`: `s.be.Close()`, its error dropped), with the record's pointer
 read-only, its backend `*backend` and the backend's whole open token (`backend.backend.Close.spec`'s):
-once. -/
+once. (hNS H7, N4) At the backend's mode tag `t` (`isStopChansM … t`; `none`, plain, is `isStopChans`): a crash-mode
+backend's `Close` leaves its record in the commit invariant (`backend.backend.Close.spec` is mode-generic). -/
 abbrev bootstrappedBackend.Close.spec : Prop :=
   ∀ (s : Loc) (bk : bootstrappedBackend)
-    (γ : backend.BNames) (P : backend.BParams) (W Pk : IProp GF) (be : Loc),
+    (γ : backend.BNames) (P : backend.BParams) (W Pk : IProp GF) (be : Loc) (t : Option Fs.Ino),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       s ↦□ bk ∗
       ⌜bk.be' = interface.mkOk
         (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #be⌝ ∗
-      backend.isBackend γ P W Pk be ∗ backend.isStopChans γ P W Pk be ∗ backend.bOpen γ 1 }}
+      backend.isBackend γ P W Pk be ∗ backend.isStopChansM γ P W Pk be t ∗ backend.bOpen γ 1 }}
     (App (Val (s @!! go.GoType.PointerType bootstrappedBackend.ty @!! go!"Close")) (Val #()))
   {{ RET #(); True }}
 

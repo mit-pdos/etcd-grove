@@ -131,6 +131,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 /-- **The member's data directory `dd` in state `ds`, held per `κ`** (DRAFT, §2.1's cases over today's pieces):
 - `solo, fresh ctxs`: `specGAtA`'s `Hwdf` less its WAL-directory tie (in `MemberDir.cfgOk`), `Hnboot` (raft's sealed
@@ -157,12 +158,27 @@ def srvMemberDir (κ : SrvCustody GF) (γ : SrvRaft) (ρ : ReqNames) (id : w64) 
         srvCrashImageAt γ w.ρo id dd w.S w.σ w.i w.A w.D w.mb w.M)
   | .gen X L γph γt kr KbL KbcL, .fresh ctxs =>
       letI := X.ext; letI := X.semOk; letI := X.has
-      iprop(∃ γd γc γi : GName, ⌜kr = srvKeyF ρ γc γi ∧ γ.snapLoc id = some γd⌝ ∗
+      -- (hNS H4, 2026-12-07) the key also pins raft's names, the WAL area `a` and the snapshot hook `sd`;
+      -- (hNS H4 (4b), 2026-12-08; G7 (A)) and raft's arm `x`, the vacancy's
+      -- (hNS H7, (d)+F1 amendment (α), 2026-12-09) and the WAL row's state ghost `γw`, code's half of it
+      -- (hNS H7, (d)+F1 amendments (u), (v″), coordinator-E #84 7543997377) and the backend file's one-shot `γk`,
+      -- pending, and the snapshot map `γd`
+      -- (hNS H7, T4 rev. 4, coordinator-E #84 7549400583, 7549709927) and the data row's state ghost `γdr`, code's half
+      iprop(∃ (γd γc γi γo : GName) (a : WalA GF) (sd : w64 → IProp GF) (x : CrashNames) (γw γk γdr : GName),
+        ⌜kr = srvKeyF ρ γ γc γi γo a sd x γw γk γd γdr ∧ γ.snapLoc id = some γd⌝ ∗
         -- (hNS H3, 2026-12-07) T3's one-shots, pending, their names the key's (allocated with the slot)
         dghostVar γc (DFrac.own 1) (none : Option SrvOpenKeyT) ∗ dghostVar γi (DFrac.own 1) false ∗
-        ((walAreaFreshK (srvWalDirOf dd) ∗ dataAreaLeftK dd false) ∨
-         (walAreaBlankK (srvWalDirOf dd) ∗ dataAreaLeftK dd true) ∨
-         (walAreaUnnamedK (srvWalDirOf dd) ∗ dataAreaLeftK dd false)) ∗ (∃ x, nodeVacantA γ.cl id x) ∗
+        -- (T4 rev. 3, G-F2, #84 7547214090) code's half of the backend file's one-shot (the slot's row holds the other)
+        dghostVar γk (DFrac.own (1 : Qp).half) (none : Option Fs.Ino) ∗
+        -- (hNS H7, N4 T4 rev. 2, 2026-12-08) the backend open's crashed-side token, its name the key's (allocated
+        -- with the slot; `bootstrapContractK`'s `token γt` at `γt = kp.γo`)
+        token γo ∗ (∃ (i : Nat) (o : Option WalDur), ghostVar γw (1 : Qp).half (WalRowSt.own i o)) ∗
+        -- (G-S7c (a), coordinator-E #84 7551321537) code's `γdr` half, its snapshot claim written only at `.touch`
+        (∃ x : Fs.Ino × DirCl × DataSub × bbolt.Data, ⌜dataJsTouchOnly x⌝ ∗ ghostVar γdr (1 : Qp).half x) ∗
+        -- (hNS H7 (p′), coordinator-E #84 7542494279) the WAL area's rows at the key's area `a`
+        ((walAreaFreshAK a (srvWalDirOf dd) ∗ dataAreaLeftK dd false) ∨
+         (walAreaBlankAK a (srvWalDirOf dd) ∗ dataAreaLeftK dd true) ∨
+         (walAreaUnnamedAK a (srvWalDirOf dd) ∗ dataAreaLeftK dd false)) ∗ nodeVacantA γ.cl id x ∗
         srvKeepInv (lctx := hG.goose_localGS.goose_go_local_context) γ id dd γd RaftState.init (KbL L) (KbcL L)
           kr γph γt L ∗
         srvKeepPh γph (1 : Qp).half (.first false false false) ∗
@@ -203,6 +219,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 namespace MemberDir
 
@@ -274,7 +291,9 @@ def kvFresh (γr : ReadNames) (E₀ : apply.AEnv GF) : IProp GF :=
 def kvMember (ρ : ReqNames) (E₀ : apply.AEnv GF) : IProp GF :=
   iprop(⌜ρ.rd.kv.c0 = W64 0 ∧ ρ.rd.kv.ch0 = apply.alarmChain true false false ∧ ρ.rd.kv.log0 = [[], []] ∧
       E₀.Nx = srvApi.kvNx ρ.rd⌝ ∗
-    kvInv ρ.rd.raft ρ.rd.kv ∗ kvFresh ρ.rd E₀)
+    kvInv ρ.rd.raft ρ.rd.kv ∗ kvFresh ρ.rd E₀ ∗
+    -- (d6 round (B) B2) the server's late slot, fresh (`srvLateFresh`)
+    srvLateFresh ρ)
 
 /-! The lessor's name (§2.5) and the auth names (§2.6) are their owners' sealed `lease.lessorFresh` and
 `auth.namesFresh` (M1, `LessorFresh.lean`, `NamesFresh.lean`). -/

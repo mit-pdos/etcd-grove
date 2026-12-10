@@ -213,8 +213,8 @@ theorem walAbsD_snoc {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay
   obtain ⟨gl, hgl⟩ : ∃ g, lay.segs.getLast? = some g :=
     ⟨_, List.getLast?_eq_some_getLast h.nonempty⟩
   have hW := h.lastWin gl hgl
-  obtain ⟨hn, hcs, hnb, hcut, hmeta, hint, hlast, hsyn, hls, -, hstop, hne, hcp, hsn, htp⟩ := h
-  refine ⟨hn, ⟨fun b hb => ?_, hcs.2⟩, ?_, hcut, hmeta, ?_, ?_, ?_, hls, hfit, ?_, hne, hcp, hsn, ?_⟩
+  obtain ⟨hn, hcs, hnb, hcut, hmeta, hint, hlast, hsyn, hls, -, hstop, hne, hcp, hsn, htp, hnz⟩ := h
+  refine ⟨hn, ⟨fun b hb => ?_, hcs.2⟩, ?_, hcut, hmeta, ?_, ?_, ?_, hls, hfit, ?_, hne, hcp, hsn, ?_, hnz⟩
   · rw [histM_snoc]; exact walCutPos_snoc _ (hcs.1 b hb)
   · intro k g hk
     obtain ⟨sq, ix, hnm, hix, hb⟩ := hnb k g hk
@@ -378,6 +378,13 @@ theorem walAbsD_sync {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay
              obtain ⟨ix, hn⟩ := h.seqName k g1 hg1
              refine ⟨ix, ?_⟩
              show _ = walFileName (lay.first + k) ix
+             split <;> simp [syncTail, hn],
+           nameZero := fun hf g hk => by
+             rw [syncLay_getElem? hs] at hk
+             obtain ⟨g1, hg1, rfl⟩ := Option.map_eq_some_iff.1 hk
+             obtain ⟨sq, hn⟩ := h.nameZero hf g1 hg1
+             refine ⟨sq, ?_⟩
+             show _ = walFileName sq 0
              split <;> simp [syncTail, hn] }
   · rw [hmapI, hmapN]; exact h.names
   · exact ⟨h.cuts.1, h.cuts.2.1, by rw [hlen]; exact h.cuts.2.2⟩

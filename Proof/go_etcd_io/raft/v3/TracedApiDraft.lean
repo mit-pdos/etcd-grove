@@ -126,8 +126,13 @@ abbrev StartNode.gatedSpec : Prop :=
   ∀ (x : CrashNames),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗ c ↦ cv ∗ isLogger lok ∗
       nodeBoot γ N vs ctxs cv.ID' ∗ nodeVacantA γ cv.ID' x ∗
-      AU <{ ∃∃ (S : RaftState), raftState γ cv.ID' S ∗ ⌜S = RaftState.init⌝ }> @ ⊤ \ ↑N, ∅
-         <{ raftState γ cv.ID' S, COMM Q }> ∗
+      -- ((hNS H4, 2026-12-07; ledger of that date) given the generation's `notCrashed`, which it gives
+      -- back, over `▷ raftState`, as `RestartNode.spec`'s: a client keeping `raftState` in a crash
+      -- invariant `inv (… ∨ crashed ∗ tok)` opens it inside the update; a plain update is one,
+      -- `StartNode.au_nc`)
+      (notCrashed -∗
+        AU <{ ∃∃ (S : RaftState), ▷ raftState γ cv.ID' S ∗ ⌜S = RaftState.init⌝ }> @ ⊤ \ ↑N, ∅
+           <{ raftState γ cv.ID' S, COMM notCrashed ∗ Q }>) ∗
       restartStorage γ (interface.ok si) ⟨hsZero, none, entryID.mk (W64 0) (W64 0), []⟩ csm 0 F SV ∗
       peers ↦*{dq} pv ∗ peersCtx pv ctxs ∗ startTrace γ N vs cv }}
     (App (App (Val #(functions StartNode [])) (Val #c)) (Val #peers))

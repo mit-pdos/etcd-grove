@@ -12,6 +12,7 @@ leaves (`pwSize_chunk`; the values, `pwValsG_chunk`; the `OsMeta`, `File__WriteA
 module
 
 public import Proof.os.Base
+public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 
 @[expose] public section
 
@@ -98,7 +99,7 @@ theorem pwValsG_chunk (sz off : Nat) (data cd : List w8) (j nn c k : Nat)
   have he1 : e ≤ min (off + data.length) s := by omega
   generalize hmid : (ys.drop (lo' - lo)).take (e - lo') = mid at hL2
   have hmidl : mid.length = e - lo' := by
-    rw [← hmid]; simp only [List.length_take, List.length_drop]; omega
+    rw [← hmid]; simp only [List.length_take, List.length_drop]; omega_only [hyl, hlo'1, he1]
   have hmidv : ∀ q (hq : q < mid.length), mid[q] = ys[lo' - lo + q]'(by omega) := by
     intro q hq; subst hmid; simp
   have hL2l : L2.length = min (off + nn + cd.length) (pwSize s (off + nn) k) - min (off + nn) s := by
@@ -122,7 +123,7 @@ theorem pwValsG_chunk (sz off : Nat) (data cd : List w8) (j nn c k : Nat)
   have hend : pwSize s (off + nn) k = s ∨ e - lo = ys.length := by
     rcases hs2b with h | ⟨h1, h2, h3⟩
     · left; exact h
-    · right; omega
+    · right; omega_only [hk, hyl, he, he1, h2]
   have hout := fun p hp => pwByteG_out lo off data j nn k xs p hnj hp
   clear hs2 hL2 hys
   generalize hS2 : pwSize s (off + nn) k = s2 at hL2l hlenJ hs2a hs2b hend
@@ -130,7 +131,7 @@ theorem pwValsG_chunk (sz off : Nat) (data cd : List w8) (j nn c k : Nat)
   · simp only [List.length_map, List.length_append, List.length_take, List.length_drop, hL2l,
       hlenJ, hyl]
     rcases hs2b with h | ⟨h1, h2, h3⟩
-    · subst h; omega
+    · subst h; omega_only [hlo'1, hlo', he, he1]
     · omega
   · intro i h1 h2
     simp only [List.getElem_map]
@@ -148,10 +149,10 @@ theorem pwValsG_chunk (sz off : Nat) (data cd : List w8) (j nn c k : Nat)
       · rename_i hlt2
         simp only [List.length_take] at hlt2
         rw [List.getElem_take, hval i (by omega)]
-        exact hout _ (.inl (by omega))
+        exact hout _ (.inl (by omega_only [hlo', hlt2]))
       · rename_i hlt2
         simp only [List.length_take, Nat.not_lt] at hlt2
-        have hma : min (lo' - lo) ys.length = lo' - lo := by omega
+        have hma : min (lo' - lo) ys.length = lo' - lo := by omega_only [hyl, hlo'2, hlenJ, hend, h2, hlt2]
         rw [hma] at hlt2 hlt
         simp only [List.length_take, hma]
         rw [hL2v _ (by omega), show lo' + (i - (lo' - lo)) = lo + i by omega]
@@ -164,24 +165,24 @@ theorem pwValsG_chunk (sz off : Nat) (data cd : List w8) (j nn c k : Nat)
           by_cases hq : lo + i - lo' < mid.length
           · rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hq]
             simp only [Option.getD_some]
-            rw [hmidv _ hq, hval _ (by omega), show lo + (lo' - lo + (lo + i - lo')) = lo + i by omega]
+            rw [hmidv _ hq, hval _ (by omega_only [hyl, hlo'1, hmidl, hlenJ, hend, h2, hlt2, hq]), show lo + (lo' - lo + (lo + i - lo')) = lo + i by omega]
             have := hout (lo + i) (by omega)
             unfold pwByteG at this
             exact this
           · -- past the old size, in the attempt's zero gap: the write started past the end
             rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by omega)]
-            have hgap : s ≤ lo + i := by omega
+            have hgap : s ≤ lo + i := by omega_only [he, hlo'1, hmidl, hL2l, hlt, hlt2, hq]
             have hj0 : j = 0 := by
               apply Classical.byContradiction; intro h; have := hsj (by omega); omega
             have hss := hsj0 hj0
-            rw [if_neg (by omega), List.getD_eq_getElem?_getD, List.getElem?_eq_none (by omega)]
+            rw [if_neg (by omega), List.getD_eq_getElem?_getD, List.getElem?_eq_none (by omega_only [hxl2, hgap, hss])]
     · rename_i hlt
       simp only [List.length_append, List.length_take, Nat.not_lt] at hlt
       have hma : min (lo' - lo) ys.length = lo' - lo := by omega
       rw [hma, hL2l] at hlt
       have hsfx : lo' - lo + (min (off + nn + c) s2 - lo') = e - lo := by
         rcases hend with h | h
-        · subst h; omega
+        · subst h; omega_only [hlo'1, hlo', he]
         · omega
       simp only [List.length_append, List.length_take, hma, hL2l]
       rw [List.getElem_drop, hval _ (by omega),

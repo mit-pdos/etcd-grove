@@ -8,6 +8,8 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AlarmGet
 public import Proof.go_etcd_io.etcd.server.v3.storage.OpenSnapshotBackendPlain
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapApplyDefs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvLinkClose
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WinTieLink
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.ClientLaws
 -- (the lease-expiry plan's step 2) the range deleter's argument, `traceutil.TODO()`
 public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.TODO
@@ -33,7 +35,90 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
+
+/-- (d6 round (B) B2, gap (ii)) **`ci.SetBackend(newbe)` at the server's link** (`ci_swap_auRL` at `SetBackend`'s
+linearization point, as `wp_ci_swapR`): the caller's wand moves the link from the old state to the new one and hands out
+`X`. -/
+theorem wp_ci_swapRL {CP : w64 → w64 → w64 → IProp GF} (hSB : consistentIndex.SetBackend.spec (GF := GF) (hG := hG))
+    (γ : ApplyNames) (ci : Loc) (s s' : ApplyState) (π' : ApplyPhys) (j : Nat) (γc : GName)
+    (b be : GoInterface) (rt : w64)
+    (hk' : s'.k = W64 0) (hps' : s'.pending = false) (hok : stOk (γ.withPh π') s')
+    (hle : uint.Z (ciEff γ s.k) ≤ uint.Z π'.m0.1) (Lk : TLink GF) (X : IProp GF) :
+    ⊢ ∀ Φ : val → IProp GF,
+      (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
+        isCI ci γ.ci CP ∗ inv applyN (consInv γ TRow.triv Lk) ∗ bootEnded γ ∗ applyThread γ s ∗
+        ciOwner ci b ∗ ciRaftTerm γ.ci rt ∗
+        ghostVar π'.mt (1 : Qp).half π'.m0.1 ∗ dghostVar π'.wr (DFrac.own 1) false ∗ token γc ∗
+        monoListIdxOwn γ.fut j (π', γc) ∗ (consLk γ Lk s ==∗ consLk γ Lk s' ∗ X)) -∗
+      (applyThread (γ.withPh π') s' ∗ applyRegd (γ.withPh π') ∗ futStash π' ∗ ciOwner ci be ∗ ciRaftTerm γ.ci rt ∗ X -∗
+        Φ #()) -∗
+      WP (App (Val (ci @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty @!! go!"SetBackend"))
+        (Val #be)) {{ Φ }} := by
+  iintro %Φ ⟨#Hpkg, #Hci, #Hinv, #Hend, Hst, Hown, Hrt, Hmt, Hwr, Htc, #Hidx, HW⟩ HΦ
+  ihave #Ht : iprop(□ (TRow.triv (GF := GF)).IR s'.eff s'.p) $$ []
+  · imodintro; itrivial
+  iapply (hSB ci γ.ci CP b be rt) $$ [Hown Hrt] [HΦ Hst Hmt Hwr Htc HW]
+  · iframe Hpkg Hci Hown Hrt
+  iapply ci_swap_auRL (Rw := TRow.triv) γ s s' π' j γc (iprop(ciOwner ci be -∗ ciRaftTerm γ.ci rt -∗ Φ #())) hk' hps' hok hle
+    Lk X $$ Hinv Ht Hend Hst Hmt Hwr Htc Hidx HW
+  iintro Hst Hreg Hfs HX Hown Hrt
+  iapply HΦ
+  iframe
+
+/-- (d6 round (B) B2, gap (ii)) **The lend halves out of `srvBeOwnLent`** (its last two conjuncts), and back. -/
+theorem srvBeOwnLent_lend (s : Loc) (E : apply.AEnv GF) (γw : GName) :
+    srvBeOwnLent (GF := GF) s E γw ⊢ lendHalf γw false ∗ unbumpWit γw ∗
+      (lendHalf γw false -∗ unbumpWit γw -∗ srvBeOwnLent s E γw) := by
+  iintro H
+  iunfold srvBeOwnLent at H
+  icases H with ⟨%d, %Hd, Hbe, Hg, #Hro, Hpl, Hrt, Hlv, #Hsh, Hlh, Hub⟩
+  iframe Hlh Hub
+  iintro Hlh Hub
+  iunfold srvBeOwnLent
+  iexists d
+  iframe Hbe Hg Hro Hpl Hrt Hlv Hsh Hlh Hub
+  ipureintro; exact Hd
+
+/-- (d6 round (B) B2, gap (ii)) **The relink inside the protocol's invariant** (`srvLink_relink_restore` at the apply thread's
+state `s1`, which the invariant's half agrees on): after the snapshot's `KV.Restore`, with what the swap lent and the restored
+mirror's eighth, the link is re-formed and the apply thread's lend half comes back at `false`. -/
+theorem snap_relink (γ : ApplyNames) (s1 : ApplyState) (γ0 : SrvRaft) (γw : GName) (nm : SrvLate) (n : Nat)
+    (A' : List EntryModel) (pd : Option (List mvcc.Change))
+    (hn : n ≤ uint.nat s1.p) (hok : ixLinkOk s1 (uint.Z nm.ai0 + A'.length)) (he : s1.eff = s1.p) :
+    inv applyN (consInv (GF := GF) γ TRow.triv (srvLink γ0 γw)) ⊢ lentOut γw nm n -∗
+      ghostVar nm.γs.st (1 : Qp).half.half.half (kvModel nm.γk A', pd) -∗ srvRLogLb (lateRN γ0 nm) A' -∗
+      applyThread γ s1 ={⊤}=∗ applyThread γ s1 ∗ lendHalf γw false := by
+  iintro #Hinv Ho Hm #Hlb Hst
+  iinv Hinv with Hi Hclose
+  imod Hi with Hi
+  iunfold applyThread at Hst
+  icases Hst with ⟨Hst, Hcu⟩
+  icases consInv_open (Lk := srvLink γ0 γw) γ $$ [$Hi $Hcu] with
+    ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
+  icases Hi with (Hi | Hfz)
+  rotate_left
+  · iexfalso; iapply frozen_thread_false $$ [$Hfz $Hst]
+  iunfold consInvAt at Hi
+  icases Hi with ⟨Hk, Hs, Hrest⟩
+  icombine Hst Hs gives %Heq
+  obtain ⟨_, rfl⟩ := Heq
+  imod srvLink_relink_restore γ γ0 γw nm n s1 A' pd hn hok he $$ [$Ho $Hm $Hlb $HL] with ⟨HL, Hlh⟩
+  imod Hclose $$ [Hci Hr HL Hk Hs Hrest] with -
+  · inext
+    iapply consInv_close (Lk := srvLink γ0 γw) γ l s1 s1 mi w (Int.le_refl _) s1.eff s1.p ⟨rfl, rfl⟩
+    iframe Hci Hr Hir HL
+    ileft
+    iunfold consInvAt
+    isplitl [Hk]
+    · iexact Hk
+    isplitl [Hs]
+    · iexact Hs
+    iexact Hrest
+  imodintro
+  iframe Hlh
+  iunfold applyThread; iframe Hst Hcu
 
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 4000000 in
@@ -79,6 +164,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     (hSB : consistentIndex.SetBackend.spec (GF := GF) (hG := hG))
     (st : ApplyState) (b : GoInterface)
     (hle : uint.Z (ciEff γ st.k) ≤ uint.Z sv.Metadata'.Index')
+    (hp : uint.Z st.p ≤ uint.Z sv.Metadata'.Index')
     (hLR : lease.lessor.Recover.spec (GF := GF) (hG := hG))
     (al ast lp cl : Loc) (x : apply.ApplyKV) (A : List EntryModel)
     (hRO : E.RO = srvRestOwnH E.authMode d.γB cl (srvObjsOn al ast lp cl d.be))
@@ -121,6 +207,8 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     (hNAuB : schema.NewAuthBackend.spec (GF := GF) (hG := hG))
     -- (P6.2, F9) the image's auth facts by the mode (off, `hauthb`), its log `A'`
     (A' : List EntryModel) (hauthI : snapAuthImgM E.authMode γr d.P D A A') (hAA' : A <+: A')
+    -- (d6 round (B) B2, Finding 13, proposed) the image's committed log ends at the snapshot's index
+    (hiA : uint.Z sv.Metadata'.Index' = uint.Z γr.raft.ai0 + A'.length)
     -- (strict M1, 2026-11-06) the image's state reachable and short (`dbImage`'s `imageStOk`; the
     -- mvcc merge: the model by the mode)
     (hst : imageStOk (kvModel γr.kv A') (crevOf γr.kv A'))
@@ -188,7 +276,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
        storage.isBackendHooks hk
          ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty, #ci⟩ lgh ∗
        applyThread γ st ∗ applyBackend γ ci b ∗
-       srvApplyKVM s E ρ.wait x (kvAuth γr.kv A) ∗ E.RO r0 ∗
+       srvApplyKVM s E ρ.wait γ ρ.lw x (kvAuth γr.kv A) ∗ E.RO r0 ∗
        apply.ltHalf E L0 ∗ apply.everOwn E U ∗
        -- (in the monotone mode, every id of `U` live: `ever_live_modeM`)
        □ (⌜mono = true → ∀ u ∈ U, u ∈ L0⌝ -∗
@@ -253,7 +341,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   wp_start as ⟨Hrtm, #HcpI, #Hsrv, #Hsn, #Hsnap, #Hnc, #Hncb, HwT, Hrcv, Hai, Hat, Hdsi, Hlr, Hbr, #Hcfg, #Hcfgl, #Hssf, #Hhkf, #Hiss, Hfile, Hpath, #Hfg, #Hvoff, #Hbh, Hst, Hab, HKV, HRS, HL0, HEv0, #HRqs, #HGrs, #Hlinv, #Hlpf, #Hlrev, #Hlcfg, #Hkvf, #Him, HCp, #HkSz, #HWP, #Hstpf, #Hsws, #Hsdinv, #Half, #HisAl, #Haustf, #Hclf, #Hirc, #Hclgz, #Hcidc, #Htrf, Htlive, #Hmidf, #Hmembers, Hmsi, Hcs0, ⟨%boot, Hboot⟩, #Hfgf, #Hfgok, #Hqbf, #Hwadf, #HoSC, HoOh, HthT, HauR, #HA', #HmetaB⟩
   ihave #Hsrv' := Hsrv
   iunfold isServerM at Hsrv'
-  icases Hsrv' with ⟨-, -, ⟨%sfv, #Hfl⟩, #Hatm, -⟩
+  icases Hsrv' with ⟨-, -, -, ⟨%sfv, #Hfl⟩, #Hatm, -⟩
   iunfold srvFieldsAtM at Hfl
   icases Hfl with ⟨#Hlgf, #Hlgz, -⟩
   ihave %Hlgnn := zapLoggerOk_ne_null _ $$ Hlgz
@@ -318,7 +406,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   (try wp_auto)
   ihave #HsrvCI := Hsrv
   iunfold isServerM at HsrvCI
-  icases HsrvCI with ⟨-, #HCI, -⟩
+  icases HsrvCI with ⟨-, #HCI, -, -⟩
   iunfold isServerCI at HCI
   icases HCI with ⟨#Hcif, #Hisci, #Hinv, #Hend⟩
   ihave #Hcipkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex $$ []
@@ -342,7 +430,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   ihave #HpairI : iprop(⌜π0.m0.1 = W64 0⌝ ∨ □ srvCIPair γr.raft.raft.cl π0.m0.1 π0.m0.2) $$ []
   · iright; iexact HcpI
   ihave Hcreate := snap_create (Rw := TRow.triv) γr.raft.raft.cl γ π0 d.P D (mvcc.api.mvccW gx') hmeta rfl hP.2.2.1
-    $$ HmetaB HpairI Hinv Hpd0 Hmt0a HlateW []
+    (srvLink γr.raft.raft ρ.lw) $$ HmetaB HpairI Hinv Hpd0 Hmt0a HlateW []
   · iintro %_; itrivial
   ihave #Hspkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage $$ []
   · iPkgInit
@@ -352,11 +440,11 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   · iPkgInit
   ihave #HtpS := isServerM_termPos srvTermPos_of_cluster_holds s γ ci TM E ρ γr $$ Hsrv
   ihave #Hhooks := hooksOk_server_fut (Rw := TRow.triv) hOn hSave hPut hBUR hID hName hSafe γr.raft.raft.cl γ π0 ci d.P
-    (fun _ => mvcc.api.mvccW gx') hk lgh hP.2.2.1 hP.2.2.2 $$ [$Hspkg $Hbpkg $Hschpkg $Hcipkg $Hbh $Hisci $HtpS $Hinv]
+    (fun _ => mvcc.api.mvccW gx') hk lgh hP.2.2.1 hP.2.2.2 (srvLink γr.raft.raft ρ.lw) $$ [$Hspkg $Hbpkg $Hschpkg $Hcipkg $Hbh $Hisci $HtpS $Hinv]
   -- (2026-11-06, `notes/begin-tok-plan.md`) `OpenSnapshotBackend`'s instance, from the server's bound
   ihave %Htb0 : ⌜threadBound GF ≤ backend.rdPoolN⌝ $$ [Hsrv]
   · iunfold isServerM at Hsrv
-    icases Hsrv with ⟨-, -, -, -, -, -, %h, -⟩
+    icases Hsrv with ⟨-, -, -, -, -, -, -, %h, -⟩
     ipureintro; exact h
   haveI : ThreadBoundLe GF (2 ^ 29) := ⟨by unfold backend.rdPoolN at Htb0; omega⟩
   -- (#30, 2026-11-22) and its receipt bound, `backend.New`'s
@@ -382,7 +470,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   -- counted stock (`backend.newPostK_pool`), within the server's thread bound (`isServer`'s)
   ihave %Hrdb : ⌜threadBound GF ≤ backend.rdPoolN⌝ $$ [Hsrv]
   · iunfold isServerM at Hsrv
-    icases Hsrv with ⟨-, -, -, -, -, -, %h, -⟩
+    icases Hsrv with ⟨-, -, -, -, -, -, -, %h, -⟩
     ipureintro; exact h
   -- (2026-11-29, the meta-read fix) the pool from `rdPoolN - 1` of them, one spare: the apply
   -- thread's meta reader's slot of the new backend
@@ -422,10 +510,25 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   · iPkgInit
   let π' := futPhys π0 d'.γB
   let s' : ApplyState := ⟨W64 0, sv.Metadata'.Index', sv.Metadata'.Index', false⟩
-  wp_apply (wp_ci_swap hSB γ ci st s' π' jf γcf b _ rt rfl rfl
-      ⟨by simp [s', ciEff, π', π0], by simp [s', ciEff, π', π0]⟩ (by simpa [π', π0] using hle))
-    $$ [Hst Hown Hmt0b Hwr0 Htcf Hrtm] as ⟨Hst, #Hreg', Hfs, Hown, Hrtm⟩
+  -- (d6 round (B) B2, gap (ii)) the apply thread's KV resources and the old backend's share split before the swap: the swap
+  -- lends the link with the thread's lend halves (`srvLink_lendU`), which come back at the restore's relink
+  ihave HKV := (srvApplyKVM_open _ _ _ _ _).1 $$ HKV
+  icases HKV with ⟨%ua, Hua, #Hufor, HaKV, Hbo, Hrev, Hauar, ⟨%w0, %RD0, #Hwf, #Hwok, HRD0⟩, Hrdat⟩
+  icases srvBeOwn_share s E $$ Hbo with ⟨Hbo, %dS, %hdS, #HshO, HrQ⟩
+  have hdS : dS = d := srvBkTie_inj dS d (hdS.symm.trans hkb)
+  subst dS
+  icases srvBeOwnLent_lend s E ρ.lw $$ Hbo with ⟨Hlh, Hub, Hbo⟩
+  wp_apply (wp_ci_swapRL hSB γ ci st s' π' jf γcf b _ rt rfl rfl
+      ⟨by simp [s', ciEff, π', π0], by simp [s', ciEff, π', π0]⟩ (by simpa [π', π0] using hle)
+      (srvLink γr.raft.raft ρ.lw)
+      iprop(unbumpWit ρ.lw ∗ ∃ (nm : SrvLate) (v : mvcc.Log × Option (List mvcc.Change)),
+        ghostVar nm.γs.st (1 : Qp).half.half.half v ∗ lentOut ρ.lw nm (uint.nat st.p)))
+    $$ [Hst Hown Hmt0b Hwr0 Htcf Hrtm Hlh Hub] as ⟨Hst, #Hreg', Hfs, Hown, Hrtm, Hub, %nmL, %vL, HvL, HoL⟩
   · iframe #; iframe Hst Hown Hmt0b Hwr0 Htcf Hrtm
+    iintro HL
+    imod srvLink_lendU γ γr.raft.raft ρ.lw st s' rfl $$ [$Hlh $Hub $HL] with ⟨Hub, HL, HX⟩
+    imodintro
+    iframe HL Hub HX
   -- the new backend's payment rights, back from the futures: its write-back tokens, its open
   -- token (the constructors' half, the pool's shares, the counted stock's shares)
   iunfold futStash at Hfs
@@ -484,14 +587,12 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   -- the apply thread's KV resources (P6.2: by the mode, `srvApplyKVM_open`); (the lease-expiry
   -- plan's step 2) the lessor's range deleter, `Hrdat`
   -- (the mvcc merge) the row by the mode (`srvApplyKVM_open`)
-  ihave HKV := (srvApplyKVM_open _ _ _ _ _).1 $$ HKV
-  icases HKV with ⟨%ua, Hua, #Hufor, HaKV, Hbo, Hrev, Hauar, ⟨%w0, %RD0, #Hwf, #Hwok, HRD0⟩, Hrdat⟩
   ihave #Haus := applierFor_envAus ua E $$ Hufor
   -- (auth-lease S4 item 7b F4) the lessor window freed (the tie's free marker, outside the no-snapshot mode),
   -- the applier state at the server's environment, which has no window (`srvEnvOk`)
   ihave #HsrvF := Hsrv
   iunfold isServerM at HsrvF
-  icases HsrvF with ⟨-, -, ⟨%vF, HfF⟩, #HatF, -⟩
+  icases HsrvF with ⟨-, -, -, ⟨%vF, HfF⟩, #HatF, -⟩
   iunfold srvFieldsAtM at HfF
   icases HfF with ⟨-, -, -, -, -, %HenvF, -⟩
   iunfold srvAtomicsM at HatF
@@ -504,7 +605,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   imod (haveI := HwOkF.1; haveI := HwOkF.2.1;
     srvApi.applyKV_free E _ (fun h => absurd h hns) wn ua x) $$ [HwTie HaKV] with HaKV
   · iframe HwTie HaKV
-  ihave HaKV : apply.applyKV E ua x $$ [HaKV]
+  ihave HaKV : apply.applyKV E (srvApi.srvChan γ ρ.lw) ua x $$ [HaKV]
   · iExactEq HaKV; rw [hEw]
   iunfold apply.applyKV at HaKV
   icases HaKV with ⟨%up, %Hup, HuOwn, HkvOwn, HcO⟩
@@ -520,9 +621,6 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   subst B0
   -- (B3, d6 §13.12.1) `Restore` takes the old backend's whole share: its share invariant's half, lent for good (G2)
   -- (d6 step a2) with the row's quarter, taken out of the apply thread's part of `s.be`
-  icases srvBeOwn_share s E $$ Hbo with ⟨Hbo, %dS, %hdS, #HshO, HrQ⟩
-  have hdS : dS = d := srvBkTie_inj dS d (hdS.symm.trans hkb)
-  subst dS
   imod srvShare_lend hj E.γ d E.γl (E.Pk d) $$ HshO HmB HrQ Htk with HmB
   ihave HwSt' := HwSt
   iunfold srvApi.wStQ at HwSt'
@@ -538,7 +636,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   -- (auth-lease S4 item 7b) no lessor window at the server's environment (`srvEnvOk`)
   ihave #HsrvW := Hsrv
   iunfold isServerM at HsrvW
-  icases HsrvW with ⟨-, -, ⟨%vW, HfW⟩, -⟩
+  icases HsrvW with ⟨-, -, -, ⟨%vW, HfW⟩, -⟩
   iunfold srvFieldsAtM at HfW
   icases HfW with ⟨-, -, -, -, -, %HenvW, -⟩
   have hwin : E.win = none := HenvW.2.2.1.1
@@ -552,7 +650,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   -- the store invariant and the store's handle (`isServer`'s `srvKVInvsOff`)
   ihave #Hsrv3 := Hsrv
   iunfold isServerM at Hsrv3
-  icases Hsrv3 with ⟨-, -, -, #Hat3, -⟩
+  icases Hsrv3 with ⟨-, -, -, -, #Hat3, -⟩
   iunfold srvAtomicsM at Hat3
   icases Hat3 with ⟨-, -, #Hkvi⟩
   ihave ⟨#HkS, %Hkm⟩ := srvKVInvsM_kvStoreInvW s E γr $$ Hkvi
@@ -707,7 +805,23 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
       batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P) ∗ True) $$ []
   · iintro H; imodintro; iframe H
   -- (item 7b K1, F4) the apply thread's share is a quarter (`srvEnvOk`), the tie holding the other
-  have hstq : E.stq = (1 : Qp).half.half := HenvW.2.2.1.2.1
+  have hstq : E.stq = (1 : Qp).half.half.half := HenvW.2.2.1.2.1
+  -- (d6 round (B) B2, gap (ii)) the lent eighth at the published names: the environment's mirror
+  ihave #HsrvLp := Hsrv
+  iunfold isServerM at HsrvLp
+  icases HsrvLp with ⟨-, -, #HlpS, -⟩
+  iunfold srvLatePub at HlpS
+  icases HlpS with ⟨%nmS, #HnmS, %HnmSf⟩
+  ihave #HnmL : latePub (GF := GF) ρ.lw nmL $$ [HoL]
+  · iunfold lentOut at HoL; icases HoL with ⟨#H, -⟩; iexact H
+  iunfold latePub at HnmS HnmL
+  icombine HnmS HnmL gives %HnmE
+  obtain ⟨-, HnmE⟩ := HnmE
+  have HnmE' := Option.some_inj.mp HnmE
+  subst HnmE'
+  obtain ⟨hnγs, hnγk, hnpre, hnai0⟩ := HnmSf
+  ihave HvL : ghostVar (GF := GF) E.γs.st (1 : Qp).half.half.half vL $$ [HvL]
+  · rw [← hnγs]; iexact HvL
   -- (item 7b F4) the restore at the apply thread's quarter, in the freed window (`au_restore_tie`)
   have hlA : x.log <+: kvModel γr.kv A' := by
     rw [hxA.1]; exact kvModel_prefix γr.kv A A' hAA'
@@ -720,16 +834,17 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
       (fun σ => iprop(⌜σ = srvApi.stAt x.log x.crev⌝ ∗
         srvApi.wStQ E.γs E.stq (srvApi.stAt (kvModel γr.kv A') (crevOf γr.kv A')).log
           (srvApi.stAt (kvModel γr.kv A') (crevOf γr.kv A')).crev ∗
+        ghostVar E.γs.st (1 : Qp).half.half.half (kvModel γr.kv A', (none : Option (List mvcc.Change))) ∗
         srvApi.crOwn E.γs (srvApi.stAt (kvModel γr.kv A') (crevOf γr.kv A')).crev ∗ E.Wt none))
-      $$ [HwSt HcrO HCp HmO HmB HsF HnH Hrun Hpost HlOwn HlWt]
+      $$ [HwSt HvL HcrO HCp HmO HmB HsF HnH Hrun Hpost HlOwn HlWt]
   · iunfold srvApi.winTieRes at HwTie
     icases HwTie with ⟨%γtw, %HWt, #Hti, -⟩
     rw [hstq, HWt, Hkm.2]
     ihave #Hnx : srvApi.kvNx (GF := GF) γr (kvModel γr.kv A') $$ []
     · iunfold srvApi.kvNx; iexists A'; iframe HA'; ipureintro; exact ⟨rfl, Hkey⟩
-    ihave HAU := srvApi.au_restore_tie (srvApi.kvNx γr) (srvApi.crevOk γr) Hp E.kv E.γ E.γs _
-      (mvccLeases E.γ) γtw x.log (kvModel γr.kv A') x.crev (crevOf γr.kv A') hlA hcA
-      $$ HkS Hti HwSt HcrO HlWt Hnx HCp
+    ihave HAU := srvApi.au_restore_tie_link (srvApi.kvNx γr) (srvApi.crevOk γr) Hp E.kv E.γ E.γs _
+      (mvccLeases E.γ) γtw x.log (kvModel γr.kv A') x.crev (crevOf γr.kv A') vL hlA hcA
+      $$ HkS Hti HwSt HvL HcrO HlWt Hnx HCp
     iapply (srvApi.restorePreA_of_au Hp E.kv E.γ (srvApi.kvNx γr) (srvApi.crevOk γr) E.γs d d' (E.Pk d)
       (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P))
       (srvApi.stAt (kvModel γr.kv A') (crevOf γr.kv A')) u Lr (DFrac.own (1 : Qp).half)
@@ -754,12 +869,13 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
       (fun σ => iprop(⌜σ = srvApi.stAt x.log x.crev⌝ ∗
         srvApi.wStQ E.γs E.stq (srvApi.stAt (kvModel γr.kv A') (crevOf γr.kv A')).log
           (srvApi.stAt (kvModel γr.kv A') (crevOf γr.kv A')).crev ∗
+        ghostVar E.γs.st (1 : Qp).half.half.half (kvModel γr.kv A', (none : Option (List mvcc.Change))) ∗
         srvApi.crOwn E.γs (srvApi.stAt (kvModel γr.kv A') (crevOf γr.kv A')).crev ∗ E.Wt none)))
   rw [mvcc.api.etcdStorage_val] at hR
   simp only [interface.mkOk] at hR
   wp_apply hR
     $$ [HmO HmB HsF HnH HPre Hrun Hpost HX HlOwn HAU]
-    as ⟨HmO, HmB, HoRest, HnH, -, HlOwn, %σ0, %Hσ0, HwSt, HcrO, HlWt⟩
+    as ⟨HmO, HmB, HoRest, HnH, -, HlOwn, %σ0, %Hσ0, HwSt, HvR, HcrO, HlWt⟩
   · iframe #
     rw [mvcc.api.etcdStorage_hook, mvcc.api.etcdStorage_req]
     iframe HmO HmB HsF HnH HPre Hrun Hpost HX HlOwn
@@ -774,14 +890,27 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     iunfold srvApi.auRestore at HAU
     iexact HAU
   simp only [mvcc.api.etcdStorage_hook, srvApi.stAt_log, srvApi.stAt_crev, hpi]
+  -- (d6 round (B) B2, gap (ii)) the link re-formed at the swap's state `s'` from what the swap lent and the restored
+  -- mirror's eighth (`srvLink_relink_restore`): `p` moves from `st.p` to the snapshot's index (`hp`), the image's log ends
+  -- there (`hiA`); the apply thread's lend half back at `false`
+  ihave HvR : ghostVar (GF := GF) nmS.γs.st (1 : Qp).half.half.half (kvModel nmS.γk A', (none : Option (List mvcc.Change)))
+      $$ [HvR]
+  · rw [hnγs, hnγk]; iexact HvR
+  ihave #HlbL : srvRLogLb (GF := GF) (lateRN γr.raft.raft nmS) A' $$ []
+  · unfold lateRN; rw [hnpre, hnai0]; iexact HA'
+  ihave #HinvP : inv applyN (consInv (GF := GF) (γ.withPh π') TRow.triv (srvLink γr.raft.raft ρ.lw)) $$ []
+  · iExactEq Hinv; rfl
+  imod snap_relink (γ.withPh π') s' γr.raft.raft ρ.lw nmS (uint.nat st.p) A' none
+      (by simp only [s']; have := uint_nat_eq st.p; have := uint_nat_eq sv.Metadata'.Index'; omega)
+      (by unfold ixLinkOk; left; simp only [s']; rw [hnai0]; omega) rfl
+    $$ HinvP HoL HvR HlbL Hst with ⟨Hst, Hlh⟩
   (try wp_auto)
   -- the post-lock hook of the new names, installed on the new backend
-  ihave #HCI' : isServerCI (GF := GF) s (γ.withPh π') ci γr.raft.raft.cl $$ []
+  ihave #HCI' : isServerCI (GF := GF) s (γ.withPh π') ci γr.raft.raft.cl TRow.triv (srvLink γr.raft.raft ρ.lw) $$ []
   · iunfold isServerCI; iframe Hcif Hisci
     rw [show bootEnded (GF := GF) (γ.withPh π') = bootEnded γ from rfl]
     iframe Hend
-    rw [show consInv (GF := GF) (γ.withPh π') = consInv γ from rfl]
-    iexact Hinv
+    iExactEq Hinv; rfl
   wp_apply hGTP s (γ.withPh π') ci γr.raft.raft.cl (metaTMR γr.raft.raft.cl π' d'.γB d.P) $$ [$HCI'] as %g ⟨%Hgnn, #HhkS⟩
   wp_apply hSTP d'.γB d.P (mvcc.api.mvccW d'.gx) (batchLockInv (γ.withPh π') (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) d'.be
       (1 : Qp).half func.nil g $$ [HnOh HnH Hwb1] as ⟨HnOh, HnH⟩
@@ -799,12 +928,10 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
         #d'.be) $$ [Hown HmB']
   · iunfold applyBackend; iframe Hown
     iapply (applyMeta_of_at (γ.withPh π') d'.γB d.P d'.be _ rfl rfl) $$ HmB'
-  wp_apply (wp_ci_get (Rw := TRow.triv) hCIg _ (γ.withPh π') ci _ rt s' rfl) $$ [Hst Hab' Hrtm]
+  wp_apply (wp_ci_get (Rw := TRow.triv) hCIg _ (γ.withPh π') ci _ rt s' rfl (srvLink γr.raft.raft ρ.lw)
+      (lkMoveK_srvLink (γ.withPh π') γr.raft.raft ρ.lw)) $$ [Hst Hab' Hrtm]
       as ⟨Hst, Hab', Hrtm⟩
   · iframe #; iframe Hst Hab' Hrtm
-    isplitr
-    · rw [show consInv (GF := GF) (γ.withPh π') = consInv γ from rfl]
-      iexact Hinv
     -- (keepfix (c) step 1, #50) the loaded pair, the image's, at the mirror
     iright; imodintro
     iunfold srvCIP
@@ -840,8 +967,9 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     isplitr
     · iexact HnNC
     ipureintro; exact ⟨hmbP.1, hmbP.2.1⟩
+  ihave Hbo := Hbo $$ Hlh Hub
   imod srv_be_swap s E γp d' $$ HWP Hbm Hbo HnRO HnS HrtM HnOB Hlc2
-    with ⟨%dold, %Hdold, Hbefull, ⟨%d2, %Hd2, HoMon⟩, HoAT, #HoRO, HoPl, HoOB, HlvF, Hbeback⟩
+    with ⟨%dold, %Hdold, Hbefull, ⟨%d2, %Hd2, HoMon⟩, HoAT, #HoRO, HoPl, HoOB, HlvF, Hlh, Hub, Hbeback⟩
   (try wp_auto)
   icases Hbeback $$ Hbefull with ⟨Hbm, HbeA, HγbeA⟩
   wp_apply sync.RWMutex.wp_Unlock $$ [$Hbl Hbm] as Hbr
@@ -1224,8 +1352,8 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     $$ [HbeA HnAl] as %ua' ⟨HbeA, HnAl, %up', %opts', %Hua', %Hopts', Hube⟩
   · iframe #; iframe HbeA HnAl
   ihave HnAl := alarmEmpty_beOn al d'.be $$ HnAl
-  ihave Hube : iprop(∀ E1 : apply.AEnv GF, apply.backendOptsOk E1 opts' -∗
-      apply.uberIs E1 up' opts' ∗ apply.uberOwn E1 up' (apply.alarmChain E1.authOn false false))
+  ihave Hube : iprop(∀ E1 : apply.AEnv GF, apply.backendOptsOk E1 (srvApi.srvChan (γ.withPh (futPhys π0 d'.γB)) ρ.lw) opts' -∗
+      apply.uberIs E1 (srvApi.srvChan (γ.withPh (futPhys π0 d'.γB)) ρ.lw) up' opts' ∗ apply.uberOwn E1 (srvApi.srvChan (γ.withPh (futPhys π0 d'.γB)) ρ.lw) up' (apply.alarmChain E1.authOn false false))
       $$ [Hube]
   · iintro %E1 Hbo
     icases Hube $$ %E1 Hbo with ⟨Hu, %ns, %cr, %hz, Ho⟩

@@ -549,6 +549,10 @@ PROJECTS = [
         # `func Discard(lg, dirpath) error` (RemoveAll(dir.tmp), Rename(dir, dir.tmp), syncDir of
         # the parent), without its own `Unsaved` check: `bootstrap` calls it only after its
         # `Unsaved` returned (true, nil) and after `removeBackendDurably`.
+        # Its follow-up (2026-12-08, 94728676f, below), part of the same fix for an upstream write-up:
+        # `embed`'s `isMemberInitialized` reads the WAL with `Unsaved` too, so that a start on an
+        # unsaved WAL loads the initial cluster configuration for the member `bootstrap` then
+        # bootstraps as new (issues/etcd-restart-before-first-save-no-voters.md).
         # Then (F7 fork, 2026-11-26, SPECULATIVE)
         # d26dd5da6 (branch `goose-lean-ttlkeys`, on df6af0c36; pushed 2026-11-26): `LeaseTimeToLive`
         # checks read permission on the keys it returns (`checkLeaseTimeToLiveKeys`,
@@ -606,7 +610,16 @@ PROJECTS = [
         # without operations (35bf587b6, issues/etcd-txn-empty-serializable.md); and `checkIntervals`
         # checks a nested txn's puts against the deletes of the nested txns after it, a reverse pass
         # over the level's `nestedIntervals` (a86c6b486, issues/etcd-txn-check-intervals-sibling.md).
-        rev="a86c6b48653c1cf564f9a9fd4d58735bbbc34494",
+        # Then (F5, 2026-12-08, #84 7504056085, approved by coordinator-E) 94728676f, branch
+        # `goose-lean-embedunsaved/2026-12-08` (on a86c6b486): the follow-up of the `Unsaved`/`Discard`
+        # fix above. `embed`'s `isMemberInitialized` was `wal.Exist`, decided before `bootstrap`
+        # discards an unsaved WAL, so the first start after the discard failed with "couldn't find
+        # local name ... in the initial cluster configuration" (the second succeeded); it now reads
+        # the WAL with `wal.Unsaved` (`err != nil || !unsaved`), with `TestStartEtcdUnsavedWAL`.
+        # Residual case: embed's read fails and bootstrap's succeeds, and that one start fails once.
+        # issues/etcd-restart-before-first-save-no-voters.md (the upstream bug the fix closes).
+        # No package translated here imports `embed`: no translation changes.
+        rev="94728676f83bf2f2a1415239930bb49befc3f84a",
         # grpc-go v1.84.0 (etcd's go.mod) from its model, models/grpc (the same API; its transport
         # and connection management replaced: models/README.md, "The grpc model"), so that grpc's
         # specs can be proved over the model's bodies (notes/phase7-plan.md, S0)
@@ -646,6 +659,9 @@ PROJECTS = [
         # `json.Unmarshal` into a `*HashKVRequest` and `json.Marshal` of a `*HashKVResponse` (whose
         # `Header *ResponseHeader` joins the closure); notes/json-codecs-85.md
         + ["go.etcd.io/etcd/api/v3/version.Versions"]
+        # (cluster-writers, 2026-12-08) `MustSaveDowngradeToBackend`'s `json.Marshal(downgrade)` of a
+        # `*version.DowngradeInfo` (the server's), the `Versions` precedent
+        + ["go.etcd.io/etcd/server/v3/etcdserver/version.DowngradeInfo"]
         + ["go.etcd.io/etcd/api/v3/etcdserverpb." + t for t in ("HashKVRequest", "HashKVResponse")],
         # go.etcd.io/raft/v3 (etcd's go.mod: v3.7.0) is the raft above (v3.7.0 plus the
         # read-index fix), translated by the raft project: not translated here.

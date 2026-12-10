@@ -189,18 +189,19 @@ theorem revokeClause_of_lessorInv (hRv : lease.lessor.Revoke.spec (GF := GF) (hG
         RO := by
   iintro ⟨#Hpkg, #Hmpkg, #Hinv, #Hlens⟩
   iunfold revokeClause
-  iintro !> %id %σ₀ %L %rs %q %B %Pre %Q %Post %Y %w %Φ !>
-    ⟨Hmr, ⟨%rd, Hro, #Hdel⟩, #Hrev, Hbk, #Hhook, HBT, Hcs, %Hpure, Hau, Hown, %Hwd, Hrvk, #HK, HRO⟩ HΦ
+  iintro !> %id %σ₀ %L %rs %q %B %Pre %Q %Y %w %Φ !>
+    ⟨Hmr, ⟨%rd, Hro, #Hdel⟩, #Hrev, Hbk, #Hhook, HBT, HPre, Htr, %Hpure, Hau, Hown, %Hwd, Hrvk, #HK, HRO⟩ HΦ
   iunfold revokeLens at Hlens
   icases Hlens $$ %B %rs HBT HRO with ⟨HBT, Hrb, %hlp, Hbe, Hcl⟩
-  iapply (hRv lp γ id rd q B (Pk B) f σ₀ L rs.bk Pre Q Post Y w) $$
-    [Hmr Hro Hbk Hcs Hau Hown Hrvk Hrb Hbe]
-  · iframe Hmr Hro Hbk Hcs Hau Hown Hrvk Hrb Hbe Hpkg Hmpkg Hinv Hrev Hdel Hhook
+  -- ((R-a), 2026-12-08) the clause is the lessor spec's (S) shape: passed through
+  iapply (hRv lp γ id rd q B (Pk B) f σ₀ L rs.bk Pre Q Y w) $$
+    [Hmr Hro Hbk HPre Htr Hau Hown Hrvk Hrb Hbe]
+  · iframe Hmr Hro Hbk HPre Htr Hau Hown Hrvk Hrb Hbe Hpkg Hmpkg Hinv Hrev Hdel Hhook
     ipureintro; exact ⟨Hpure, hlp, Hwd⟩
   iintro !> %err ⟨Hmr, Hro, Hbk, Hbe, Hcase⟩
   icases Hcase with
     (⟨%Hnin, ⟨%e, #He, %Herr⟩, HPre, Hown, Hrvk, Hrb⟩ |
-     ⟨%Hok, HY, HPost, Hown, Hrvk, Hrb⟩)
+     ⟨%Hok, HY, Hown, Hrvk, Hrb⟩)
   · -- not live: nothing changed
     ihave %hD := leaseDels_notLive L σ₀.log id Hnin $$ HK
     iapply HΦ
@@ -231,7 +232,7 @@ theorem revokeClause_of_lessorInv (hRv : lease.lessor.Revoke.spec (GF := GF) (hG
     iright
     isplitr
     · ipureintro; exact ⟨hid, rfl⟩
-    iframe HY HPost Hown Hrvk
+    iframe HY Hown Hrvk
     isplitr
     · iapply leasesKnown_revoke L σ₀.log id $$ HK
     rw [show restRevoke id rs = { rs with bk := mvcc.rbDel rs.bk mvcc.leaseName (u64Le id).reverse }

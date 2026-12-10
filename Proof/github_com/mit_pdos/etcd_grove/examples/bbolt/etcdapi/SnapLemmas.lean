@@ -428,7 +428,7 @@ theorem wp_rmName
   have hbm : (NameSet.only [b]).Mem b := by simp [NameSet.Mem]
   rcases hb : hs.cur !! b with _ | nd
   · wp_apply hRmAbs dir b j (.only [b]) R (DFrac.own qd) (DFrac.own 1) hs 1 hbo
-      hbm hb $$ [$Hpos $Hos $Hsi $Hp $Hperm $Hn] as %err ⟨-, -, Hp, Hperm, Hn⟩
+      hbm hb $$ [$Hpos $Hos $Hsi $Hp $Hperm $Hn] as %err ⟨-, -, Hp, Hperm, Hn, -⟩
     iapply HΦ
     iframe Hp Hperm
     iexists hs
@@ -502,9 +502,9 @@ theorem wp_createSnap
   icases (osNames_join j _ _ _ h1 (Qp.half_add_half 1)).2 $$ Hn with ⟨Hn, Hnr⟩
   ihave Hau := os.osAU_triv (A := Option (Nat × Nat × Ino))
     (osNames (GF := GF) j (.only [snapName]) (DFrac.own (1 : Qp).half) h1)
-    (fun o => iprop(crOut j snapName h1 (DFrac.own (1 : Qp).half) o ∗ crMeta o)) $$ Hnr
+    (fun o => iprop(crOut j (.only [snapName]) snapName h1 (DFrac.own (1 : Qp).half) o ∗ crMeta o)) $$ Hnr
   wp_apply hOpenX dir snapName flag perm R j (DFrac.own qd) h1 (1 : Qp).half (1 : Qp).half qc
-      (fun o => iprop(crOut j snapName h1 (DFrac.own (1 : Qp).half) o ∗ crMeta o)) hx snapName_ok
+      (fun o => iprop(crOut j (.only [snapName]) snapName h1 (DFrac.own (1 : Qp).half) o ∗ crMeta o)) hx snapName_ok
       (Qp.half_add_half 1) hpm
     $$ [$Hpos $Hos $Hsi $Hp $Hperm $Hn $Hau] as %f %err ⟨Hp, Hperm, %oc, ⟨Ho1, Hm⟩, Ho2, %hne, Hr⟩
   ihave Ho := os.crOut_join j snapName h1 oc $$ [$Ho1 $Ho2]
@@ -548,7 +548,7 @@ theorem wp_createSnap
 /-- `bolt.Open`'s claim back, from a name that held a file: `snap` holds a file still. -/
 theorem crOut_snapFile (j : Ino) (h : NamesH) (i : Ino) (hb : h.cur !! snapName = some (.file i))
     (oc : Option (Nat × Nat × Ino)) :
-    crOut (GF := GF) j snapName h (DFrac.own 1) oc ⊢
+    crOut (GF := GF) j (.only [snapName]) snapName h (DFrac.own 1) oc ⊢
       ∃ h', osNames j (.only [snapName]) (DFrac.own 1) h' ∗ ⌜∃ i', h'.cur !! snapName = some (.file i')⌝ := by
   rcases oc with _ | ⟨x, s0, i'⟩
   · unfold crOut

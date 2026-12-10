@@ -21,7 +21,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedCluster__Fin
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapRaft
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedBackend__Close
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapWalDirWriteable
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootClusterImageR
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootClusterImage
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RestPeers
 public import Spec.go_etcd_io.etcd.server.v3.config.ServerConfig__MemberDir
 public import Spec.go_etcd_io.etcd.server.v3.config.ServerConfig__WALDir
@@ -164,7 +164,7 @@ macro "bootRestart_torn_tail" : tactic => `(tactic| (
 theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → StorContents → WalHist → IProp GF)
     (nt : Bool) {X : Type u} (Ph : X → GoString → IProp GF) (Tk : X → w64 → IProp GF)
     (hTouch : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
-      fileutil.TouchDirAll.specExisting (GF := GF) (hG := hG))
+      fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
     (hSnap : bootstrapSnapshot.spec (GF := GF) (hG := hG))
     (hEx : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
       wal.Exist.spec (GF := GF) walCodec walSrvMr)
@@ -176,7 +176,6 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
     (hBWT : nt = false → bootstrapWALFromSnapshot.specTorn (GF := GF) (hG := hG))
     (hClus : bootstrapCluster.spec (GF := GF) (hG := hG))
     (hStor : bootstrapStorage.spec (GF := GF) (hG := hG))
-    (hImg : bootClusterImageR.spec (GF := GF) (hG := hG))
     (hFin : bootstrappedCluster.Finalize.spec (GF := GF) (hG := hG))
     (hBCS : buildConfStateFromV3store.spec (GF := GF) (hG := hG))
     (hGI : raftpb.SnapshotMetadata.GetIndex.specCC (GF := GF) (hG := hG))
@@ -311,8 +310,8 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
   subst Heq
   wp_auto
   -- (4) `bootstrapSnapshot(cfg)`, its restart arm
-  have hSnapT := hSnap cfg false γd img Rm (fun h => nomatch h) Hlen
-  simp only [Bool.false_eq_true, ↓reduceIte] at hSnapT
+  have hSnapT := hSnap cfg (.restart γd img Rm) Hlen trivial
+  try simp only at hSnapT
   wp_apply hSnapT $$ [Hsd Hab1] as %ss ⟨#Hss, #Hsdo⟩
   · iframe Hsd Hab1; try iframe #
   -- (5) `rafthttp.NewRoundTripper(cfg.PeerTLSInfo, cfg.PeerDialTimeout())`
@@ -340,7 +339,7 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
   -- (8) `wal.Unsaved(cfg.Logger, cfg.WALDir())`: not `true`
   wp_apply (hWALDir cfg_ptr DFrac.discard cfg.DedicatedWALDir' Hwne) as #HWD2
   · iframe DedicatedWALDirF
-  have hUnT := wal.Unsaved.wp_filesFw hUn Fw hFw cfg.Logger' a id cid σ Hs qp Hia Hca Hpf Hcpos
+  have hUnT := wal.Unsaved.wp_filesFw hUn Fw hFw cfg.Logger' a id cid σ Hs qp Hia Hca Hcpos
   rw [Hadir'] at hUnT
   wp_apply hUnT $$ [Hfw Harea] as %ub %uerr ⟨%Hub, Hfw, Harea⟩
   · iframe Hfw Harea; try iframe #
@@ -479,7 +478,7 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
     icases Hleft with ⟨-, Hopen⟩
     ipersist Hbk
     wp_apply (hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB)))
-      d.be) $$ [Hopen]
+      d.be none) $$ [Hopen]
     · iframe Hopen; iframe Hbk HB HSC; ipureintro; exact Hbe1
     iapply HΦ; iframe Htok; ileft; ipureintro; exact Hne
   subst Heq
@@ -488,23 +487,26 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
   -- (19) `bootstrapStorage(cfg, backend, bwal, cluster)`
   wp_apply hInfo
   · iexact Hzlg
-  have hStorT := hStor cfg bkl bwl c bc (DFrac.own 1) (DFrac.own 1) cid (fun h => absurd h Hbwnn)
-  simp only [Hbwnn, ↓reduceIte] at hStorT
+  have hStorT := bootstrapStorage.spec_restart hStor a cfg bkl bwl c bc (DFrac.own 1) (DFrac.own 1) cid Hbwnn
   wp_apply hStorT as %sl Hs
   · iframe #
   -- (20) `cluster.Finalize(cfg, s)`, its restart arm
   -- (G12b) the bootstrap log applied: AR-11's `bootLen ≤ i`, through G12c's equation
-  icases hImg bc.cl' cfg id cid γk γ.boot i L D d.P ps Hk0 HI (by rw [← Hbeq]; exact Hbi') Hst Hlog Hidps Hcv HbeM
-    HbeR HbeC $$ Hcb
-    with ⟨Hcb, %Himgok⟩
+  -- (F12, 2026-12-10, #84 7579604207) the image's tracked membership buckets are the rest model's, which are an image
+  -- of its members (the contract's premise, beside the cluster version's)
+  have Himgok : membership.clusterImageOk (schema.withMemBkts (backend.rbData d.P D))
+      (restModel (W64 0) γ.boot L).mem := by
+    have h := image_clusterImageOk d.P HI (schema.kb_RB d _ (by decide)) (schema.kb_RB d _ (by decide))
+      (schema.kb_RB d _ (by decide)) (by rw [Hk0]; exact Hcv.2)
+    rw [Hk0] at h; exact h
   iunfold bootBackendNew at Hnew
   have hFinT := hFin cfg U c sl bc (bootstrappedStorage.mk bkl bwl) bk
       (bootstrappedWAL.mk cfg.Logger' true w hp esl bk.snapshot' mp) d (fun _ => mvcc.api.mvccW d.gx)
       (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) N D (DFrac.own 1) (DFrac.own 1) (DFrac.own 1)
-      (DFrac.own 1) id cid (restModel (W64 0) γ.boot L).mem (fun h => nomatch h) (fun _ => ⟨HbeT, Himgok, (restModel_local_size ps γ.boot L id Hst Hlog Hidps).1,
+      (DFrac.own 1) id cid (restModel (W64 0) γ.boot L).mem none (fun h => nomatch h) (fun _ => ⟨HbeT, Himgok, (restModel_local_size ps γ.boot L id Hst Hlog Hidps).1,
         (restModel_local_size ps γ.boot L id Hst Hlog Hidps).2, Hvot⟩)
       Hbe1 HbeM HbeR HbeC
-  simp only [↓reduceIte] at hFinT
+  simp only [↓reduceIte, ← backend.newPostK_eq] at hFinT
   wp_apply hFinT $$ [Hc Hs Hbk Hbw Hnew Hwbt Hcb] as %ferr ⟨Hc, Hs, Hbk, Hbw, Hnew, #HnNC, Hfin⟩
   · iframe Hc Hs Hbk Hbw Hnew Hwbt Hcb; try iframe #
   rw [imageRestAt_withMemBkts HI] at *
@@ -520,7 +522,7 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
     icases Hleft with ⟨-, Hopen⟩
     ipersist Hbk
     wp_apply (hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB)))
-      d.be) $$ [Hopen]
+      d.be none) $$ [Hopen]
     · iframe Hopen; iframe Hbk HB HSC; ipureintro; exact Hbe1
     iapply HΦ; iframe Htok; ileft; ipureintro; exact Hne
   subst Heq
@@ -649,7 +651,7 @@ given back. -/
 theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → StorContents → WalHist → IProp GF)
     (nt : Bool) {X : Type u} (Ph : X → GoString → IProp GF) (Tk : X → w64 → IProp GF)
     (hTouch : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
-      fileutil.TouchDirAll.specExisting (GF := GF) (hG := hG))
+      fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
     (hSnap : bootstrapSnapshot.spec (GF := GF) (hG := hG))
     (hEx : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
       wal.Exist.spec (GF := GF) walCodec walSrvMr)
@@ -661,7 +663,6 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
     (hBWT : nt = false → bootstrapWALFromSnapshot.specTorn (GF := GF) (hG := hG))
     (hClus : bootstrapCluster.spec (GF := GF) (hG := hG))
     (hStor : bootstrapStorage.spec (GF := GF) (hG := hG))
-    (hImg : bootClusterImageR.spec (GF := GF) (hG := hG))
     (hFin : bootstrappedCluster.Finalize.spec (GF := GF) (hG := hG))
     (hBCS : buildConfStateFromV3store.spec (GF := GF) (hG := hG))
     (hGI : raftpb.SnapshotMetadata.GetIndex.specCC (GF := GF) (hG := hG))
@@ -806,8 +807,8 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
   subst Heq
   wp_auto
   -- (4) `bootstrapSnapshot(cfg)`, its restart arm
-  have hSnapT := hSnap cfg false γd img Rm (fun h => nomatch h) Hlen
-  simp only [Bool.false_eq_true, ↓reduceIte] at hSnapT
+  have hSnapT := hSnap cfg (.restart γd img Rm) Hlen trivial
+  try simp only at hSnapT
   wp_apply hSnapT $$ [Hsd Hab1] as %ss ⟨#Hss, #Hsdo⟩
   · iframe Hsd Hab1; try iframe #
   -- (5) `rafthttp.NewRoundTripper(cfg.PeerTLSInfo, cfg.PeerDialTimeout())`
@@ -835,7 +836,7 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
   -- (8) `wal.Unsaved(cfg.Logger, cfg.WALDir())`: not `true`
   wp_apply (hWALDir cfg_ptr DFrac.discard cfg.DedicatedWALDir' Hwne) as #HWD2
   · iframe DedicatedWALDirF
-  have hUnT := wal.Unsaved.wp_filesFw hUn Fw hFw cfg.Logger' a id cid σ Hs qp Hia Hca Hpf Hcpos
+  have hUnT := wal.Unsaved.wp_filesFw hUn Fw hFw cfg.Logger' a id cid σ Hs qp Hia Hca Hcpos
   rw [Hadir'] at hUnT
   wp_apply hUnT $$ [Hfw Harea] as %ub %uerr ⟨%Hub, Hfw, Harea⟩
   · iframe Hfw Harea; try iframe #
@@ -970,7 +971,7 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
     icases Hleft with ⟨-, Hopen⟩
     ipersist Hbk
     wp_apply (hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB)))
-      d.be) $$ [Hopen]
+      d.be none) $$ [Hopen]
     · iframe Hopen; iframe Hbk HB HSC; ipureintro; exact Hbe1
     iapply HΦ; iframe Htok; ileft; ipureintro; exact Hne
   subst Heq
@@ -979,23 +980,26 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
   -- (19) `bootstrapStorage(cfg, backend, bwal, cluster)`
   wp_apply hInfo
   · iexact Hzlg
-  have hStorT := hStor cfg bkl bwl c bc (DFrac.own 1) (DFrac.own 1) cid (fun h => absurd h Hbwnn)
-  simp only [Hbwnn, ↓reduceIte] at hStorT
+  have hStorT := bootstrapStorage.spec_restart hStor a cfg bkl bwl c bc (DFrac.own 1) (DFrac.own 1) cid Hbwnn
   wp_apply hStorT as %sl Hs
   · iframe #
   -- (20) `cluster.Finalize(cfg, s)`, its restart arm
   -- (G12b) the bootstrap log inside the snapshot: `bootLen ≤ σ.b`, through G12c's equation
-  icases hImg bc.cl' cfg id cid γk γ.boot σ.base.index' Ls Ds d.P ps Hk0 HI (by rw [← Hbeq]; exact Hbb) Hst Hlog
-    Hidps Hcv HbeM HbeR HbeC $$ Hcb
-    with ⟨Hcb, %Himgok⟩
+  -- (F12, 2026-12-10, #84 7579604207) the image's tracked membership buckets are the rest model's, which are an image
+  -- of its members (the contract's premise, beside the cluster version's)
+  have Himgok : membership.clusterImageOk (schema.withMemBkts (backend.rbData d.P Ds))
+      (restModel (W64 0) γ.boot Ls).mem := by
+    have h := image_clusterImageOk d.P HI (schema.kb_RB d _ (by decide)) (schema.kb_RB d _ (by decide))
+      (schema.kb_RB d _ (by decide)) (by rw [Hk0]; exact Hcv.2)
+    rw [Hk0] at h; exact h
   iunfold bootBackendNew at Hnew
   have hFinT := hFin cfg U c sl bc (bootstrappedStorage.mk bkl bwl) bk
       (bootstrappedWAL.mk cfg.Logger' true w hp esl bk.snapshot' mp) d (fun _ => mvcc.api.mvccW d.gx)
       (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) N Ds (DFrac.own 1) (DFrac.own 1) (DFrac.own 1)
-      (DFrac.own 1) id cid (restModel (W64 0) γ.boot Ls).mem (fun h => nomatch h) (fun _ => ⟨HbeT, Himgok, (restModel_local_size ps γ.boot Ls id Hst Hlog Hidps).1,
+      (DFrac.own 1) id cid (restModel (W64 0) γ.boot Ls).mem none (fun h => nomatch h) (fun _ => ⟨HbeT, Himgok, (restModel_local_size ps γ.boot Ls id Hst Hlog Hidps).1,
         (restModel_local_size ps γ.boot Ls id Hst Hlog Hidps).2, Hvot⟩)
       Hbe1 HbeM HbeR HbeC
-  simp only [↓reduceIte] at hFinT
+  simp only [↓reduceIte, ← backend.newPostK_eq] at hFinT
   wp_apply hFinT $$ [Hc Hs Hbk Hbw Hnew Hwbt Hcb] as %ferr ⟨Hc, Hs, Hbk, Hbw, Hnew, #HnNC, Hfin⟩
   · iframe Hc Hs Hbk Hbw Hnew Hwbt Hcb; try iframe #
   rw [imageRestAt_withMemBkts HI] at *
@@ -1011,7 +1015,7 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
     icases Hleft with ⟨-, Hopen⟩
     ipersist Hbk
     wp_apply (hClose bkl bk d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB)))
-      d.be) $$ [Hopen]
+      d.be none) $$ [Hopen]
     · iframe Hopen; iframe Hbk HB HSC; ipureintro; exact Hbe1
     iapply HΦ; iframe Htok; ileft; ipureintro; exact Hne
   subst Heq
@@ -1136,7 +1140,7 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
 /-- **The core at the files not torn** (`walFilesR`), from `bootstrapBackend`'s spec (`specRestartAt_R`). -/
 theorem bootstrap.wp_proofRestartBranch
     (hTouch : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
-      fileutil.TouchDirAll.specExisting (GF := GF) (hG := hG))
+      fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
     (hSnap : bootstrapSnapshot.spec (GF := GF) (hG := hG))
     (hEx : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
       wal.Exist.spec (GF := GF) walCodec walSrvMr)
@@ -1147,7 +1151,6 @@ theorem bootstrap.wp_proofRestartBranch
     (hBW : bootstrapWALFromSnapshot.spec (GF := GF) (hG := hG))
     (hClus : bootstrapCluster.spec (GF := GF) (hG := hG))
     (hStor : bootstrapStorage.spec (GF := GF) (hG := hG))
-    (hImg : bootClusterImageR.spec (GF := GF) (hG := hG))
     (hFin : bootstrappedCluster.Finalize.spec (GF := GF) (hG := hG))
     (hBCS : buildConfStateFromV3store.spec (GF := GF) (hG := hG))
     (hGI : raftpb.SnapshotMetadata.GetIndex.specCC (GF := GF) (hG := hG))
@@ -1172,14 +1175,14 @@ theorem bootstrap.wp_proofRestartBranch
     (hWrap : fmt.ErrorfWrap.spec (GF := GF) (hG := hG)) :
     bootstrap.specRestartBranch (GF := GF) (hG := hG) :=
   bootstrap.wp_proofRestartBranchAt walFilesR true (X := Unit) (fun _ _ => iprop(True)) (fun _ _ => iprop(False))
-    hTouch hSnap hEx hUn (fun _ => bootstrapBackend.specRestartAt_R hBack) hWD hBW (fun h => nomatch h) hClus hStor hImg hFin hBCS hGI hGT hCSS hRaft hReo hRows hClose hMemberDir hWALDir hPDT hNRT hBytes hWarn hInfo hUint hUint64 hStr hInt hErr hWrap
+    hTouch hSnap hEx hUn (fun _ => bootstrapBackend.specRestartAt_R hBack) hWD hBW (fun h => nomatch h) hClus hStor hFin hBCS hGI hGT hCSS hRaft hReo hRows hClose hMemberDir hWALDir hPDT hNRT hBytes hWarn hInfo hUint hUint64 hStr hInt hErr hWrap
 
 /-- **The core's first case at the files maybe torn** (`walFilesRT`). (S6, 2026-12-03) From
 `bootstrapBackend.specRestartT` (in place of `bootstrapBackend.tornObl`) and `bootstrapWALFromSnapshot.specTorn`
 (step 16 on the torn files). -/
 theorem bootstrap.wp_proofRestartBranchT
     (hTouch : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
-      fileutil.TouchDirAll.specExisting (GF := GF) (hG := hG))
+      fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
     (hSnap : bootstrapSnapshot.spec (GF := GF) (hG := hG))
     (hEx : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
       wal.Exist.spec (GF := GF) walCodec walSrvMr)
@@ -1191,7 +1194,6 @@ theorem bootstrap.wp_proofRestartBranchT
     (hBWT : bootstrapWALFromSnapshot.specTorn (GF := GF) (hG := hG))
     (hClus : bootstrapCluster.spec (GF := GF) (hG := hG))
     (hStor : bootstrapStorage.spec (GF := GF) (hG := hG))
-    (hImg : bootClusterImageR.spec (GF := GF) (hG := hG))
     (hFin : bootstrappedCluster.Finalize.spec (GF := GF) (hG := hG))
     (hBCS : buildConfStateFromV3store.spec (GF := GF) (hG := hG))
     (hGI : raftpb.SnapshotMetadata.GetIndex.specCC (GF := GF) (hG := hG))
@@ -1218,13 +1220,13 @@ theorem bootstrap.wp_proofRestartBranchT
   bootstrap.wp_proofRestartBranchAt walFilesRT false
     (X := GName × (w64 → backend.Data → IProp GF) × (w64 → IProp GF))
     (fun x dd => snapDirInvB (config.snapDirOf dd) x.1 x.2.1 x.2.2) (fun x => snapSaved x.1)
-    hTouch hSnap hEx hUn (fun x => hBack x.1 x.2.1 x.2.2) hWD hBW (fun _ => hBWT) hClus hStor hImg hFin hBCS hGI hGT hCSS hRaft hReo hRows hClose hMemberDir hWALDir hPDT hNRT hBytes hWarn hInfo hUint hUint64 hStr hInt hErr hWrap
+    hTouch hSnap hEx hUn (fun x => hBack x.1 x.2.1 x.2.2) hWD hBW (fun _ => hBWT) hClus hStor hFin hBCS hGI hGT hCSS hRaft hReo hRows hClose hMemberDir hWALDir hPDT hNRT hBytes hWarn hInfo hUint hUint64 hStr hInt hErr hWrap
 
 
 /-- **The core's second case at the files not torn** (`walFilesR`), from `bootstrapBackend`'s spec. -/
 theorem bootstrap.wp_proofRestartRecover
     (hTouch : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
-      fileutil.TouchDirAll.specExisting (GF := GF) (hG := hG))
+      fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
     (hSnap : bootstrapSnapshot.spec (GF := GF) (hG := hG))
     (hEx : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
       wal.Exist.spec (GF := GF) walCodec walSrvMr)
@@ -1235,7 +1237,6 @@ theorem bootstrap.wp_proofRestartRecover
     (hBW : bootstrapWALFromSnapshot.spec (GF := GF) (hG := hG))
     (hClus : bootstrapCluster.spec (GF := GF) (hG := hG))
     (hStor : bootstrapStorage.spec (GF := GF) (hG := hG))
-    (hImg : bootClusterImageR.spec (GF := GF) (hG := hG))
     (hFin : bootstrappedCluster.Finalize.spec (GF := GF) (hG := hG))
     (hBCS : buildConfStateFromV3store.spec (GF := GF) (hG := hG))
     (hGI : raftpb.SnapshotMetadata.GetIndex.specCC (GF := GF) (hG := hG))
@@ -1260,14 +1261,14 @@ theorem bootstrap.wp_proofRestartRecover
     (hWrap : fmt.ErrorfWrap.spec (GF := GF) (hG := hG)) :
     bootstrap.specRestartRecover (GF := GF) (hG := hG) :=
   bootstrap.wp_proofRestartRecoverAt walFilesR true (X := Unit) (fun _ _ => iprop(True)) (fun _ _ => iprop(False))
-    hTouch hSnap hEx hUn (fun _ => bootstrapBackend.specRestartAt_R hBack) hWD hBW (fun h => nomatch h) hClus hStor hImg hFin hBCS hGI hGT hCSS hRaft hReo hRows hClose hMemberDir hWALDir hPDT hNRT hBytes hWarn hInfo hUint hUint64 hStr hInt hErr hWrap
+    hTouch hSnap hEx hUn (fun _ => bootstrapBackend.specRestartAt_R hBack) hWD hBW (fun h => nomatch h) hClus hStor hFin hBCS hGI hGT hCSS hRaft hReo hRows hClose hMemberDir hWALDir hPDT hNRT hBytes hWarn hInfo hUint hUint64 hStr hInt hErr hWrap
 
 
 /-- **The core's second case at the files maybe torn** (`walFilesRT`). (S6, 2026-12-03) From
 `bootstrapBackend.specRestartT` (in place of `bootstrapBackend.tornObl`) and `bootstrapWALFromSnapshot.specTorn`. -/
 theorem bootstrap.wp_proofRestartRecoverT
     (hTouch : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
-      fileutil.TouchDirAll.specExisting (GF := GF) (hG := hG))
+      fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
     (hSnap : bootstrapSnapshot.spec (GF := GF) (hG := hG))
     (hEx : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
       wal.Exist.spec (GF := GF) walCodec walSrvMr)
@@ -1279,7 +1280,6 @@ theorem bootstrap.wp_proofRestartRecoverT
     (hBWT : bootstrapWALFromSnapshot.specTorn (GF := GF) (hG := hG))
     (hClus : bootstrapCluster.spec (GF := GF) (hG := hG))
     (hStor : bootstrapStorage.spec (GF := GF) (hG := hG))
-    (hImg : bootClusterImageR.spec (GF := GF) (hG := hG))
     (hFin : bootstrappedCluster.Finalize.spec (GF := GF) (hG := hG))
     (hBCS : buildConfStateFromV3store.spec (GF := GF) (hG := hG))
     (hGI : raftpb.SnapshotMetadata.GetIndex.specCC (GF := GF) (hG := hG))
@@ -1306,7 +1306,7 @@ theorem bootstrap.wp_proofRestartRecoverT
   bootstrap.wp_proofRestartRecoverAt walFilesRT false
     (X := GName × (w64 → backend.Data → IProp GF) × (w64 → IProp GF))
     (fun x dd => snapDirInvB (config.snapDirOf dd) x.1 x.2.1 x.2.2) (fun x => snapSaved x.1)
-    hTouch hSnap hEx hUn (fun x => hBack x.1 x.2.1 x.2.2) hWD hBW (fun _ => hBWT) hClus hStor hImg hFin hBCS hGI hGT hCSS hRaft hReo hRows hClose hMemberDir hWALDir hPDT hNRT hBytes hWarn hInfo hUint hUint64 hStr hInt hErr hWrap
+    hTouch hSnap hEx hUn (fun x => hBack x.1 x.2.1 x.2.2) hWD hBW (fun _ => hBWT) hClus hStor hFin hBCS hGI hGT hCSS hRaft hReo hRows hClose hMemberDir hWALDir hPDT hNRT hBytes hWarn hInfo hUint hUint64 hStr hInt hErr hWrap
 
 /-- (bootstrap restart S5, 2026-12-03, twelfth session) **The crash contract from the core's two cases** at the crash
 contract's files (`walFilesRT`): `bootstrapCrashContract_of_core`, stated as `bootstrap.specCrashContract` for the

@@ -12,6 +12,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.marshalWALMetadata
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__IDFrac
 public import Spec.go_etcd_io.etcd.server.v3.config.ServerConfig__WALDir
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.CreateSrv
+public import Spec.go_etcd_io.etcd.server.v3.storage.wal.Exist
 public import Spec.go_uber_org.zap.Logger__Panic
 public import Spec.go_uber_org.zap.Error
 
@@ -41,13 +42,17 @@ theorem bootstrapNewWAL.wp_proof
     (hPanic : zap.Logger.Panic.spec (GF := GF) (hG := hG))
     (hErr : zap.Error.spec (GF := GF) (hG := hG)) :
     bootstrapNewWAL.spec (GF := GF) (hG := hG) := by
-  intro cfg c bc dq dqc cid Hnf
-  wp_start as ⟨#Hzlg, Hwp, Hc, Hcid⟩
-  iunfold bootFs.walPart at Hwp
-  icases Hwp with ⟨%Hwd, %a, Hwa, %Hgeo⟩
-  icases walAreaFreshA_facts a _ $$ Hwa with ⟨%Hfa, Hwa⟩
-  -- (AR-10 graceful rows, 2026-12-03) the area's persistent part, for the share `Create` gives back
-  icases walAreaFreshA_ok a _ $$ Hwa with ⟨#Hao, Hwa⟩
+  intro cfg c bc dq dqc cid Hnf a Q1 Q2
+  wp_start as ⟨#Hzlg, Hwp, Hus, Hc, Hcid⟩
+  iunfold bootFs.walPartK at Hwp
+  icases Hwp with ⟨%Hwd, Hwa, %Hgeo⟩
+  -- the area's pure facts and (AR-10 graceful rows, 2026-12-03) its persistent part, for the share `Create` gives back
+  iunfold walAreaFreshAK at Hwa
+  icases Hwa with ⟨%Hfa, #Hao, Hwa⟩
+  ihave Hwa : walAreaFreshAK a (srvWalDirOf cfg.DataDir') $$ [Hwa]
+  · iunfold walAreaFreshAK
+    iframe Hwa Hao
+    ipureintro; exact Hfa
   ihave #Hmpkg : isPkgInit (PROP := IProp GF)
       pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership $$ []
   · iPkgInit
@@ -78,9 +83,11 @@ theorem bootstrapNewWAL.wp_proof
   wp_apply (hWALDir cfg_ptr DFrac.discard cfg.DedicatedWALDir' Hwne) as -
   · iframe DedicatedWALDirF; try iframe #
   rw [Hwd]
-  wp_apply (hCreate cfg.Logger' (srvWalDirOf cfg.DataDir') md bc.nodeID' cid a) $$ [Hwa]
-    as %w %err ⟨%Herr, %h, ⟨%Hhw, %Hha⟩, Hopen⟩
-  · iframe Hwa; try iframe #
+  -- (hNS H7, S1) the two updates, the caller's
+  iunfold wal.createUs at Hus
+  wp_apply (hCreate cfg.Logger' (srvWalDirOf cfg.DataDir') md bc.nodeID' cid a Q1 Q2) $$ [Hwa Hus]
+    as %w %err ⟨%Herr, %h, ⟨%Hhw, %Hha, %Hhd⟩, Hwo, Hmi, Hpr, HQ2, Hpc⟩
+  · iframe Hwa Hus; try iframe #
   subst Herr
   try wp_auto
   rw [Hnf]
@@ -90,24 +97,31 @@ theorem bootstrapNewWAL.wp_proof
   iframe
   isplitr
   · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
-  isplitl [Hopen]
-  · iapply wal.bootOk_intro
+  isplitl [Hwo Hmi Hpr HQ2 Hpc]
+  · iunfold wal.bootOkQ
     iexists h
-    rw [Hwd]
-    icases Hopen with ⟨Ho, Hpr, Hct, Hpc⟩
-    iframe Ho Hpr Hct
+    iframe HQ2
     obtain ⟨hdir, hin, hca, -⟩ := Hfa
     obtain ⟨jd, hjd, hne⟩ := Hgeo
     subst Hha
     isplitr
-    · ipureintro; exact Hhw
-    isplitr
-    · ipureintro
-      refine ⟨⟨jd, hjd⟩, hne, ?_, rfl⟩
-      rw [hin.2]
-      exact Or.inr ⟨go!"wal", by simp [slashB]⟩
+    · ipureintro; rfl
+    isplitl [Hwo Hmi Hpr]
+    · iapply wal.bootOkL_intro
+      have hdw : h.dir = cfg.DedicatedWALDir' := by rw [Hwd]; exact Hhd
+      have hun : IsUnder h.r h.dir := by
+        rw [hin.2]
+        exact Or.inr ⟨go!"wal", by simp [slashB]⟩
+      iframe Hwo Hmi Hpr
+      isplitr
+      · ipureintro; exact Hhw
+      isplitr
+      · ipureintro; rfl
+      isplitr
+      · ipureintro; exact hdw
+      ipureintro
+      exact ⟨⟨jd, hjd⟩, hne, hun, Hwd⟩
     -- (AR-10 graceful rows, 2026-12-03) the area's share, from the pieces `Create` gives back
-    iexists 1
     iapply (walAreaHeld_intro h.toWalA 1 hin hca) $$ [Hpc]
     iframe Hao Hpc
   iapply typedPointsto_combine _ _ _ Hcnn

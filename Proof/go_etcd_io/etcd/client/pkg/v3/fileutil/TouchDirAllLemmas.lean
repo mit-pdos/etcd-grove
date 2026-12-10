@@ -66,17 +66,17 @@ theorem wp_verifyAssert_true (msg : GoString) (v : GoSlice) :
   iempintro
 
 /-- `Exist` of the path of the first `k` components of `full = rcs ++ cs ++ [name]` (`/rcs` a root,
-`cs` the spine's, `name` absent): some answer, `false` for `full` itself. -/
+`cs` the spine's, `name` absent, any fraction `dqn` of its claim): some answer, `false` for `full` itself. -/
 theorem wp_existAnc (wp_Exist : go_etcd_io.etcd.client.pkg.v3.fileutil.Exist.spec (GF := GF) (hG := hG))
     (hStatAbove : os.Stat.specAboveRoot (GF := GF) (hG := hG))
-    (R : Roots) (rcs cs : List GoString) (name : GoString) (full : List GoString) (j0 jp : Ino) (qp : Qp)
+    (R : Roots) (rcs cs : List GoString) (name : GoString) (full : List GoString) (j0 jp : Ino) (qp : Qp) (dqn : DFrac)
     (h : NamesH) (k : Nat) (hfull : full = (rcs ++ cs) ++ [name]) (hR : RootsOk R)
     (hm : (joinPath [] rcs, j0) ∈ R) (hrcs : rcs ≠ []) (hcs : ∀ c ∈ cs, NameOk c) (hname : NameOk name)
     (hnone : h.cur !! name = none) (hk : k ≤ full.length) :
     {{ osInv (GF := GF) ∗ osSharedInv R ∗ osSpine j0 cs (DFrac.own qp) jp ∗
-        osNames jp (.only [name]) (DFrac.own 1) h ∗ osCallPerm (callKey R (joinPath [] rcs)) 1 }}
+        osNames jp (.only [name]) dqn h ∗ osCallPerm (callKey R (joinPath [] rcs)) 1 }}
       (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.Exist)) (Val #(os.ancPath (full.take k))))
-    {{ (b : Bool), RET #b; osSpine j0 cs (DFrac.own qp) jp ∗ osNames jp (.only [name]) (DFrac.own 1) h ∗
+    {{ (b : Bool), RET #b; osSpine j0 cs (DFrac.own qp) jp ∗ osNames jp (.only [name]) dqn h ∗
         osCallPerm (callKey R (joinPath [] rcs)) 1 ∗ ⌜k = full.length → b = false⌝ }} := by
   iintro %Φ ⟨#Hinv, #Hsi, Hs, Hn, Hperm⟩ HΦ
   by_cases hkn : k = full.length
@@ -86,7 +86,7 @@ theorem wp_existAnc (wp_Exist : go_etcd_io.etcd.client.pkg.v3.fileutil.Exist.spe
     rw [hdir, ← callKey_joinPath hR hm cs]
     ihave Hp := (os.osPathS_joinPath R (joinPath [] rcs) j0 cs (DFrac.own qp) jp hR hm hcs).2 $$ Hs
     wp_apply wp_Exist (child (joinPath (joinPath [] rcs) cs) name) _ _
-      (os.Stat.wp_absentS _ name R jp (.only [name]) (DFrac.own qp) (DFrac.own 1) h 1 hname
+      (os.Stat.wp_absentS _ name R jp (.only [name]) (DFrac.own qp) dqn h 1 hname
         (by simp [NameSet.Mem]) hnone) $$ [Hp Hn Hperm] as %b ⟨%err, %hb, Hp, Hn, Hperm, %herr⟩
     · iframe; isplitl [] <;> iassumption
     ihave Hs := (os.osPathS_joinPath R (joinPath [] rcs) j0 cs (DFrac.own qp) jp hR hm hcs).1 $$ Hp
@@ -172,6 +172,58 @@ theorem touchOut_tmpEnt (o : Option Node) :
   · subst h; isplitl []
     · ipureintro; intro J' hc; cases hc
     · unfold tmpEnt; iexact Ht
+
+/-- (hNS H7, N2-os item 5) What `IsDirWriteable.spec` gives back at `.touch` (`tmpEnt`): nothing, or its file
+whole. -/
+theorem tmpEnt_touchDisj (o : Option Node) :
+    tmpEnt (GF := GF) o ⊢ ⌜o = none⌝ ∨ ∃ i, ⌜o = some (.file i)⌝ ∗ trFile (GF := GF) i False := by
+  rcases o with _ | (i | J')
+  · iintro -
+    ileft; ipureintro; rfl
+  · unfold tmpEnt
+    iintro H
+    iright; iexists i
+    isplitr
+    · ipureintro; rfl
+    iexact H
+  · unfold tmpEnt
+    iintro H
+    icases H with ⟨⟩
+
+/-- (hNS H7, N2) A directory whose names but `.touch` hold nothing, code's half of its claim with the lender's state
+and its `.touch`: `tmpSubQ`. -/
+theorem tmpSubQ_dir (LdJ : Ino → NamesH → IProp GF) (J : Ino) (hJ : NamesH)
+    (hno : ∀ b, b ≠ go!".touch" → hJ.cur !! b = none) :
+    osNames (GF := GF) J (.except []) (DFrac.own (1 : Qp).half) hJ ∗ LdJ J hJ ∗ tmpEnt (hJ.cur !! go!".touch") ⊢
+      tmpSubQ LdJ (some (.dir J)) := by
+  iintro ⟨Hn, HL, Ht⟩
+  ihave Hd := tmpEnt_touchDisj _ $$ Ht
+  icases touchOut_tmpEnt _ $$ Hd with ⟨%hTd, Ht⟩
+  simp only [tmpSubQ]
+  iexists hJ
+  iframe Hn HL Ht
+  ipureintro
+  intro c n hc
+  cases n with
+  | file i => exact ⟨i, rfl⟩
+  | dir J' =>
+    by_cases hct : c = go!".touch"
+    · subst hct; exact absurd hc (hTd J')
+    · rw [hno c hct] at hc; cases hc
+
+/-- (hNS H7, N2) `tmpSubQ` of the caller that lent itself the new directory's other half: `tmpSub`, its claim whole. -/
+theorem tmpSubQ_own (o : Option Node) :
+    tmpSubQ (GF := GF) (fun J hJ => osNames J (.except []) (DFrac.own (1 : Qp).half) hJ) o ⊢ tmpSub o := by
+  rcases o with _ | (i | J)
+  · simp only [tmpSubQ, tmpSub]; iintro -; iempintro
+  · simp only [tmpSubQ, tmpSub]; iintro H; iexact H
+  · simp only [tmpSubQ, tmpSub]
+    iintro ⟨%hJ, %hf, H1, H2, Ht⟩
+    iexists hJ
+    iframe Ht
+    isplitr
+    · ipureintro; exact hf
+    iapply (osNames_join J _ _ _ hJ (Qp.half_add_half 1)).1 $$ [$H1 $H2]
 
 /-- A directory's claim merged from its `.only [b]` and `.except [b]` parts: each name's entry is the
 part's holding it. -/

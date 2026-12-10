@@ -1,0 +1,21 @@
+# hNS H4 (4b) (G7 (A), Q-D): the slot's key, rows and the first start's laws, definitions unfolded (`nomention`).
+# Ledger 2026-12-08 "hNS H4 (4b)" (etcd-grove-03's text, coordinator-E #84 7503040845). With the build's amendment
+# (the lend's second part takes `Qr`): `rnFreshLendK`, `rnBootOwn`, `rnStartOwn` scanned too.
+# `axioms ^$`: no axiom/sorry/opaque entries, only the criterion's.
+#   etc/tcb-report.py --collection etc/tcb-collections/hns-h4-g7qd.txt   (expected: no `mention` line)
+roots .
+axioms ^$
+nomention srvKeyF
+nomention srvKeepAt
+nomention srvKeepInv
+nomention srvMemberDir
+nomention srvKPayEq
+nomention bootstrapContractK
+nomention walNoSaveF
+nomention walNoSaveF0
+nomention walNoSaveF1
+nomention walNoSaveR
+nomention srvFirstPend
+nomention rnFreshLendK
+nomention rnBootOwn
+nomention rnStartOwn

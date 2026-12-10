@@ -95,13 +95,13 @@ permissions and its lease at the owner's item map of the log's state (`authOutLL
 then the lessor finding no lease, `authOutL` over `putPerms`); the certificates asked only of the
 outcomes that verdict admits (`putPreW`, E3f). -/
 abbrev apply.authApplierV3.Put.specL : Prop :=
-  ∀ (E : apply.AEnv GF) (c : apply.Chain) (inner : GoInterface) (p r : Loc) (rq : IRRModel)
+  ∀ (E : apply.AEnv GF) (Ch : apply.KChan GF) (c : apply.Chain) (inner : GoInterface) (p r : Loc) (rq : IRRModel)
     (o : OpFull) (log F : mvcc.Log) (Pre Q Post : IProp GF)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
     (L : List auth.AuthState → IProp GF) (hs : List auth.AuthState),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-      apply.authIs E p inner ∗ apply.authIsL E p L ∗ apply.applierSpec E c inner ∗
-      apply.putPreW E (.auth E.authOn c) (interface.mkOk (go.GoType.PointerType authApplierV3.ty) #p) info r rq o log Pre Q Post
+      apply.authIs E p inner ∗ apply.authIsL E p L ∗ apply.applierSpec E Ch c inner ∗
+      apply.putPreW E Ch (.auth E.authOn c) (interface.mkOk (go.GoType.PointerType authApplierV3.ty) #p) info r rq o log Pre Q Post
         (apply.authOutLL E.authMode hs (auth.authInfoM info) c rq log (apply.putPerms o)
           (mvcc.leaseItemsOf (mvcc.stateAfter log)) [o.leaseID]) ∗
       srvApi.kvLogLb E.γs F ∗ L hs ∗ apply.applyTok E }}
@@ -488,7 +488,7 @@ theorem apply.checkPutAuth.wp_latest
 theorem apply.authApplierV3.Put.wp_latest
     (hPut : apply.checkPutAuth.specL (GF := GF) (hG := hG)) :
     apply.authApplierV3.Put.specL (GF := GF) (hG := hG) := by
-  intro E c inner p r rq o log F Pre Q Post info L hs
+  intro E Ch c inner p r rq o log F Pre Q Post info L hs
   wp_start as ⟨#Hauth, #HauthL, #Hinner, Hpre, #HF, HL, Htt⟩
   iunfold apply.authIs at Hauth
   icases Hauth with ⟨#Happ, -, ⟨%le, #Hlef, #Hle⟩, -⟩
@@ -498,8 +498,8 @@ theorem apply.authApplierV3.Put.wp_latest
   icases HauthL with ⟨%st, #Hasf, #Hst⟩
   iunfold apply.putPreW at Hpre
   icases Hpre with ⟨%Hk, #Hr, %Lw, %Hwt, #Hcp, Hm⟩
-  icases apply.mPreAt_split_chain _ _ _ _ _ _ _ _ _ $$ Hm with ⟨Hm, Hres⟩
-  ihave ⟨Hard, Hu, Hkv⟩ := apply.mPreRestAt_lend E log Lw Pre Q Post $$ Hm
+  icases apply.mPreAt_split_chain _ _ _ _ _ _ _ _ _ _ _ $$ Hm with ⟨Hm, Hres⟩
+  ihave ⟨Hard, Hu, Hkv⟩ := apply.mPreRestAt_lend E Ch _ _ log Lw Pre Q Post $$ Hm
   ihave ⟨Hinfo, Hres⟩ := apply.chainRes_auth_out c p inner info $$ Happ Hres
   ihave #Hin := Hinner
   iunfold apply.applierSpec at Hin
@@ -521,7 +521,9 @@ theorem apply.authApplierV3.Put.wp_latest
     isplitl
     rotate_left
     · iapply apply.traceRes_null
-    ihave Hkv := apply.mPreRest_of_at _ _ _ _ _ _ $$ Hkv
+    ihave Hkv := apply.mPreRest_of_at _ _ _ _ _ _ _ _ _
+      (apply.closeOk_rejected _ _ _ _ _ .auth (by decide) (by simp only [apply.chainStep, hk, true_or, ↓reduceIte]; exact Or.inl ⟨Or.inl (by cases h : E.authOn <;> first | rfl | (cases Hoff' h; done) | (cases Hoff h; done)), trivial⟩)
+        (by exact Or.inl ⟨rfl, (Hvd.2 (fun h => by cases h)).elim Or.inl (fun h => Or.inr ⟨o.leaseID, List.mem_singleton.2 rfl, h⟩)⟩)) $$ Hkv
     icases apply.mPreRest_reject_cs _ _ _ _ _ $$ Hkv with ⟨Hkv, %B, Hcs⟩
     iapply apply.auth_reject_kvPostFL E E.authOn c p (.ok bi) info rq log F _ _ Pre Q Post _ hk
       (Or.inl (by cases h : E.authOn <;> first | rfl | cases Hoff h))
@@ -550,6 +552,7 @@ theorem apply.authApplierV3.Put.wp_latest
     Hpass $$ Hcp
   iunfold apply.chainResAny at Hres
   icases Hres with ⟨%info', Hres⟩
+  ihave Hkv := apply.mPreRestAt_authP _ _ _ _ _ _ _ _ _ _ Hpass $$ Hkv
   wp_apply HI $$ %r %rq %o %log %F %Pre %Q %Post %info' [Htt Hkv Hres] as %resp %trace %err ⟨Hpost, Htrc, Htt⟩
   · iframe Htt
     iunfold apply.putPre

@@ -39,7 +39,7 @@ theorem apply.applierV3backend.Txn.wp_proof
     (hTODO : context.TODO.spec (GF := GF) (hG := hG))
     (hTxn : txn.Txn.spec (GF := GF) (hG := hG)) :
     apply.applierV3backend.Txn.spec (GF := GF) (hG := hG) := by
-  intro E p r skip rq t log F Pre Q Post info
+  intro E Ch p r skip rq t log F Pre Q Post info
   wp_start as ⟨#Hb, Hpre, #HF, Htt⟩
   iunfold apply.applyTok at Htt
   icases Htt with Hmr
@@ -80,14 +80,18 @@ theorem apply.applierV3backend.Txn.wp_proof
     dsimp only
     iframe Hw
     ipureintro; rfl
+  -- ((S)) the hook for txn's `csA`; the closing wand runs on the commit's result, with `Post` in `Qw`; (d6 round (B)
+  -- B1) the KV writer's close: the channel's input to the end builder, its output and the outcome (α) back
+  iunfold apply.csContractK at Hcs
+  icases Hcs with ⟨HPre, Htr, Hupd⟩
   -- the write updates, given once the checks passed
   ihave Hwand : iprop(if txn.txnReadonly t then iprop(True) else
       iprop(∀ σ : MvccState,
         ⌜txn.PathsIgnOk (mvcc.stateAfter log) (t.branch (txn.txnOk (mvcc.stateAfter log) t)) ∧
           txn.PathsLeaseOk (mvcc.stateAfter log) L (t.branch (txn.txnOk (mvcc.stateAfter log) t))⌝ -∗
         (fun σ => iprop(⌜σ = srvApi.stAt log c⌝ ∗ srvApi.wStQ E.γs E.stq log c ∗ E.Wt E.win)) σ -∗
-        txn.txnBeginAUW E.γ E.win log t (fun σ => iprop(⌜σ = srvApi.stAt log c⌝ ∗
-          srvApi.wStQ E.γs E.stq (mvcc.commitLog log (txn.txnChs log t)) c ∗ E.Wt E.win)))) $$ []
+        txn.txnBeginAUW E.γ E.win log t (E.Pk B) Q (fun σ => iprop((⌜σ = srvApi.stAt log c⌝ ∗
+          srvApi.wStQ E.γs E.stq (mvcc.commitLog log (txn.txnChs log t)) c ∗ E.Wt E.win) ∗ Post)))) $$ [Hupd]
   · cases hro : txn.txnReadonly t
     · simp only [Bool.false_eq_true, ↓reduceIte]
       iintro %σ %hig ⟨%Hσ, Hw, HWt⟩
@@ -98,42 +102,58 @@ theorem apply.applierV3backend.Txn.wp_proof
       iintro Hw
       isplitr
       · ipureintro; exact ⟨rfl, apply.txnWinOps E.win rq t log L Hwt ht hk hro hnd hig⟩
-      iintro #Hwit
+      iintro #Hwit HQ
       ihave #Hwit' : Perennial.EtcdGrove.lease.winWit (mvcc.api.mvccLeases E.γ) E.win (mvcc.leaseItemsOf (mvcc.stateAfter
           (mvcc.commitLog log (txn.txnChs log t)))) $$ [Hwit]
       · rw [← txn.pendItems_commitLog]; simp only [srvApi.stAt] at *; iexact Hwit
       iapply apply.commitAU_of_auEnd
       iunfold apply.certPreT at Hcp
+      have hstepT : apply.chainStep apply.backendStep .backend rq log (apply.Outcome.applied (mvcc.commitLog log
+          (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).2.1) false) := by
+        simp only [apply.chainStep]; unfold apply.backendStep; rw [hk]
+        exact ⟨t, ht, Or.inr ⟨rfl, fun h => (by rw [hro] at h; cases h), hig.1⟩⟩
       ihave Hnx := Hcp $$ %(apply.Outcome.applied (mvcc.commitLog log
           (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).2.1) false) %(by
-        refine ⟨?_, ?_⟩
-        · simp only [apply.chainStep]; unfold apply.backendStep; rw [hk]
-          exact ⟨t, ht, Or.inr ⟨rfl, fun h => (by rw [hro] at h; cases h), hig.1⟩⟩
-        · simp only [apply.leaseExactL, hk]
-          intro t' ht'; rw [ht] at ht'; cases ht'
-          exact ⟨fun _ => hig.2, fun _ h => by cases h⟩)
+        refine ⟨hstepT, ?_⟩
+        simp only [apply.leaseExactL, hk]
+        intro t' ht'; rw [ht] at ht'; cases ht'
+        exact ⟨fun _ => hig.2, fun _ h => by cases h⟩)
       simp only [apply.Outcome.logAfter]
       icases Hnx with ⟨Hnx, HnxT⟩
-      ihave He := HauE $$ %log %c %_ %E.win Hw HWt Hnx [HnxT]
+      icases Hupd $$ HQ with ⟨%x, Hx, Hcl⟩
+      ihave He := HauE $$ %log %c %_ %E.win %x Hw HWt Hx Hnx [HnxT]
         %(fun _ => apply.txnWinTgt E.win rq t log L Hwt ht hk hro hig) Hwit'
       · iintro -; iexact HnxT
-      iapply apply.auEnd_wand $$ He
-      iintro HY
-      isplitr
-      · ipureintro; first | rfl | trivial
-      iexact HY
+      iapply srvApi.auEnd_wand $$ He
+      iintro ⟨Hw, HWt, Ho⟩
+      ihave HY : iprop(srvApi.wStQ E.γs E.stq (mvcc.commitLog log (txn.txnChs log t)) c ∗ E.Wt E.win) $$ [Hw HWt]
+      · iframe Hw HWt
+      imod Hcl $$ [Ho] with ⟨HP, HPost⟩
+      · iright; iexists (txn.txnChs log t); iframe Ho; ipureintro
+        refine ⟨_, hstepT, trivial, fun _ => ?_, rfl⟩
+        simp only [apply.leaseExactL, hk]
+        intro t' ht'; rw [ht] at ht'; cases ht'
+        exact ⟨fun _ => hig.2, fun _ h => by cases h⟩
+      imodintro
+      isplitl [HP]
+      · iexact HP
+      isplitr [HPost]
+      · isplitr
+        · ipureintro; first | rfl | trivial
+        iexact HY
+      iexact HPost
     · simp only [↓reduceIte]; itrivial
   iunfold srvApi.auRead at Hau
   ihave Hkb : txn.kvBackend E.γ (1 : Qp).half B (E.Pk B) E.f $$ [Hbk Hhk]
   · iunfold txn.kvBackend; iframe Hbk Hhk
-  ihave Hcs : txn.csA (E.Pk B) E.f Pre Q Post $$ [Hcs]
-  · iunfold srvApi.csContractA at Hcs; iunfold txn.csA; iexact Hcs
+  ihave Hcs : txn.csA (E.Pk B) E.f Pre Q $$ [HPre Htr]
+  · iunfold txn.csA; iframe HPre Htr
   iStructNamed Hopts
   wp_auto
   wp_apply hTODO
   ihave #HlgN := zapLoggerOk_orNil _ $$ Hlg
   wp_apply (hTxn.1 todoCtxVal mvcc.neverCd opts.Logger' r opts.TxnModeWriteWithSharedBuffer'
-      opts.KV' opts.Lessor' skip E.γ log t (1 : Qp).half B (E.Pk B) Pre Q Post E.f L none false _ _ E.win)
+      opts.KV' opts.Lessor' skip E.γ log t (1 : Qp).half B (E.Pk B) Pre Q E.f L none false _ _ E.win)
       $$ [$Hkv $Hmr $Hkb $Hle $Hr $Hu $HlgN $Hcs $Hau $Hwand]
     as %resp %trace %err ⟨Hmr, Hkb, %σr, -, Hout⟩
   · isplitr
@@ -206,7 +226,7 @@ theorem apply.applierV3backend.Txn.wp_proof
       ipureintro; exact ⟨h2, hlen⟩
     cases hro : txn.txnReadonly t
     · simp only [Bool.false_eq_true, ↓reduceIte]
-      icases HPP with ⟨HPost, %σw, -, ⟨%Hσ, Hw⟩⟩
+      icases HPP with ⟨%σw, -, ⟨⟨%Hσ, Hw⟩, HPost⟩⟩
       isplitl [Hw Hbk Htk Hhk Htie Hu Hard HltL]
       · iexists L
         isplitl []

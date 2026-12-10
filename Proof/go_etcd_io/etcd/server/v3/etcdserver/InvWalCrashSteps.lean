@@ -713,16 +713,17 @@ theorem rnDurK_take_law_holds : rnDurK_take.law (GF := GF) := by
   obtain ⟨Hh, Hhs, Hb, Hc, Hag, -⟩ := Hview
   exact ⟨Hh, Hc, Hhs, Hag⟩
 
-/-- (hF0e S3b, #84 7471796484) **The allocation at a fresh flag `f`** (`rnDurK_alloc.law`'s, the loop's half of the
-view at the flag `f`, which may be `true` only at the empty history and the first start's view): `rnDurK_alloc.law`
-at `false`, `rnDurK_alloc_fresh` at `true`. -/
-theorem rnDurK_allocF (γn : SrvRaft) (id : w64) (x : CrashNames) (sd : w64 → IProp GF) (h : WalH GF)
+/-- (hF0e S3b, #84 7471796484; hNS H4, 2026-12-07: at any mask, raft's state under a later) **The allocation at a
+fresh flag `f`** (`rnDurK_alloc.law`'s, the loop's half of the view at the flag `f`, which may be `true` only at the
+empty history and the first start's view), at a mask `E`, with `▷ raftState` (it goes into the invariant's body only:
+for a lender that holds raft's state in an invariant, the keep slot's `.first false` row, `srvKeepFirst_lendN`). -/
+theorem rnDurK_allocFE (E : CoPset) (γn : SrvRaft) (id : w64) (x : CrashNames) (sd : w64 → IProp GF) (h : WalH GF)
     (σ : StorContents) (Hs : WalHist) (n : Nat) (v : WalView) (f : Bool)
     (hf : f = true → Hs = [] ∧ ((v, none) : WalViewK) = (walView0, none))
-    (Hv : ViewOk v σ) (Hbl : σ.b ≤ v.l.length) (Hpn : v.pend = none) (Hda : DurAgrees v.S v.l)
+    (Hv : ViewOk v σ) (Hbl : σ.b ≤ v.l.length) (Hpn : v.pend = none) (_Hda : DurAgrees v.S v.l)
     (Hho : HistOkK (v, none) Hs n) (Hrd : HistReads σ Hs) :
     ⊢ walHistH h Hs true -∗ walSnapCert γn.cl σ -∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n) -∗
-      walHistCertsK γn.cl (γn.snapLoc id) sd Hs n -∗ isCommittedLogLb γn.cl v.l -∗ raftState γn.cl id v.S ={⊤}=∗
+      walHistCertsK γn.cl (γn.snapLoc id) sd Hs n -∗ isCommittedLogLb γn.cl v.l -∗ ▷ raftState γn.cl id v.S ={E}=∗
       ∃ νk : WalNamesK GF, ⌜νk.x = x ∧ νk.sd = sd⌝ ∗ rnDurInvK γn id νk h ∗ rnWalViewKF νk (v, none) f ∗
         token νk.ν.stop ∗ token νk.ν.app ∗ walCommitLb νk.ν v.l ∗ token νk.tk := by
   iintro Hr #Hsc #Hsy #Hhc #Hl HrS
@@ -736,7 +737,7 @@ theorem rnDurK_allocF (γn : SrvRaft) (id : w64) (x : CrashNames) (sd : w64 → 
   icases (ghostVar_split_half γv 1 ((((v, none) : WalViewK), f) : WalViewK × Bool)).1 $$ Hvw with ⟨Hv1, Hv2⟩
   let νk : WalNamesK GF := ⟨⟨h, γv, γc, γo, γs, γa⟩, γk, x, γt, sd⟩
   have hr : recsOf v σ = σ := by unfold recsOf; rw [Hpn]
-  imod (inv_alloc rnDurKN ⊤ iprop(rnDurBodyK γn id νk h ∨
+  imod (inv_alloc rnDurKN E iprop(rnDurBodyK γn id νk h ∨
       (token νk.ν.stop ∗ token νk.ν.app ∗ token νk.ν.ok ∗ dghostVar νk.tkn DFrac.discard ())))
     $$ [Hv1 Hca Ht Hr HrS] with #Hinv
   · inext
@@ -769,6 +770,20 @@ theorem rnDurK_allocF (γn : SrvRaft) (id : w64) (x : CrashNames) (sd : w64 → 
   isplitl [Hv2 Ho]
   · iunfold rnWalViewKF; iframe Hv2 Ho
   iunfold walCommitLb; iexact Hcl
+
+/-- (hF0e S3b) **The allocation at a fresh flag `f`** at `⊤`, raft's state now (`rnDurK_allocFE`). -/
+theorem rnDurK_allocF (γn : SrvRaft) (id : w64) (x : CrashNames) (sd : w64 → IProp GF) (h : WalH GF)
+    (σ : StorContents) (Hs : WalHist) (n : Nat) (v : WalView) (f : Bool)
+    (hf : f = true → Hs = [] ∧ ((v, none) : WalViewK) = (walView0, none))
+    (Hv : ViewOk v σ) (Hbl : σ.b ≤ v.l.length) (Hpn : v.pend = none) (Hda : DurAgrees v.S v.l)
+    (Hho : HistOkK (v, none) Hs n) (Hrd : HistReads σ Hs) :
+    ⊢ walHistH h Hs true -∗ walSnapCert γn.cl σ -∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n) -∗
+      walHistCertsK γn.cl (γn.snapLoc id) sd Hs n -∗ isCommittedLogLb γn.cl v.l -∗ raftState γn.cl id v.S ={⊤}=∗
+      ∃ νk : WalNamesK GF, ⌜νk.x = x ∧ νk.sd = sd⌝ ∗ rnDurInvK γn id νk h ∗ rnWalViewKF νk (v, none) f ∗
+        token νk.ν.stop ∗ token νk.ν.app ∗ walCommitLb νk.ν v.l ∗ token νk.tk := by
+  iintro Hr #Hsc #Hsy #Hhc #Hl HrS
+  iapply rnDurK_allocFE ⊤ γn id x sd h σ Hs n v f hf Hv Hbl Hpn Hda Hho Hrd $$ Hr Hsc Hsy Hhc Hl
+  inext; iexact HrS
 
 /-- **The allocation** (`rnDurK_alloc.law`): `rnDurK_allocF` at the flag `false`. -/
 theorem rnDurK_alloc_law_holds : rnDurK_alloc.law (GF := GF) := by
@@ -806,6 +821,39 @@ theorem rnDurK_alloc_fresh (γn : SrvRaft) (id : w64) (x : CrashNames) (sd : w64
   imod rnDurK_allocF γn id x sd h walFresh [] 0 walView0 true (fun _ => ⟨rfl, rfl⟩) hv (Nat.le_refl _) rfl
     hv.2.2.2.2.1 hok histReads_fresh
     $$ Hr Hc Hsy Hhc Hl HrS with ⟨%νk, %Hx, #Hinv, Hv, Hst, Hap, #Hlb, Htk⟩
+  ihave #Hinv' := Hinv
+  iunfold rnDurInvK at Hinv'
+  icases Hinv' with ⟨%Hh, -⟩
+  imodintro
+  iexists νk
+  iframe Hinv Hv Hst Hap Hlb Htk
+  ipureintro; exact ⟨Hx.1, Hx.2, Hh⟩
+
+/-- (hNS H4, 2026-12-07) **`rnDurK_alloc_fresh` at any mask, from its inputs under a later**: a lender's
+invariant (the keep slot's `.first false false true` row, `srvKeepFirst_lendN`) gives them later-ed; the WAL's
+history is ghost (timeless), raft's state goes into the invariant's body only. -/
+theorem rnDurK_alloc_freshE (E : CoPset) (γn : SrvRaft) (id : w64) (x : CrashNames) (sd : w64 → IProp GF)
+    (h : WalH GF) :
+    ⊢ ▷ walHistH h [] true -∗ ▷ raftState γn.cl id RaftState.init ={E}=∗
+      ∃ νk : WalNamesK GF, ⌜νk.x = x ∧ νk.sd = sd ∧ νk.ν.h = h⌝ ∗ rnDurInvK γn id νk h ∗
+        rnWalViewKF νk rnViewK0 true ∗ token νk.ν.stop ∗ token νk.ν.app ∗ walCommitLb νk.ν [] ∗
+        token νk.tk := by
+  have hv : ViewOk walView0 walFresh :=
+    ⟨walFresh_holds, rfl, Nat.le_refl _, Nat.zero_le _, fun i e _ he => by simp at he,
+      fun m hm => by simp at hm⟩
+  have hok : HistOkK (walView0, none) [] 0 := histOk_fresh hv.1
+  iintro >Hr HrS
+  icases walHistH_synced0 h _ _ $$ Hr with ⟨Hr, #Hsy⟩
+  ihave #Hc := walSnapCert_fresh (GF := GF) γn.cl
+  ihave #Hhc : walHistCertsK γn.cl (γn.snapLoc id) sd [] 0 $$ []
+  · iapply walHistCertsK_alloc γn.cl (γn.snapLoc id) sd [] walFresh histReads_fresh
+    iframe Hc
+    isplitl
+    · iunfold walSnapDur; ileft; ipureintro; rfl
+    · iapply walDanglingValid_nil γn.cl (γn.snapLoc id)
+  ihave #Hl := isCommittedLogLb_nil (GF := GF) γn.cl
+  imod rnDurK_allocFE E γn id x sd h walFresh [] 0 walView0 true (fun _ => ⟨rfl, rfl⟩) hv (Nat.le_refl _) rfl
+    hv.2.2.2.2.1 hok histReads_fresh $$ Hr Hc Hsy Hhc Hl HrS with ⟨%νk, %Hx, #Hinv, Hv, Hst, Hap, #Hlb, Htk⟩
   ihave #Hinv' := Hinv
   iunfold rnDurInvK at Hinv'
   icases Hinv' with ⟨%Hh, -⟩

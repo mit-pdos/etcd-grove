@@ -118,8 +118,8 @@ theorem Compare.PbModelDecodeField.wp_proof
   repeat' wp_if_destruct
   all_goals first
     | -- a `bytes` field: the bytes, copied (nil if empty)
-      (have hN' : N = 3 ∨ N = 64 := by word
-       have hT' : T = 2 := by word
+      (have hN' : N = 3 ∨ N = 64 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw14, hw15, hw16, hw17, hw18, hw19, hw20, hw21, hw22, hw23, hw24, hw25, hw26, hw27, hw28, hw29, hw30, hw31, hw32, hw33, hw34, hw35, hw36, hw37, hw38, hw39, hw40, hw41, hw42, hw43, hw44, hw45, hw46, hw47, hw48, hw49, hw50, hw51, hw52, hw53, hw54, hw55, hw56, hw57, hw58, hw59, hw60, hw61, hw62, hw63, hw64] at hN; omega
+       have hT' : T = 2 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw14, hw15, hw16, hw17, hw18, hw19, hw20, hw21, hw22, hw23, hw24, hw25, hw26, hw27, hw28, hw29, hw30, hw31, hw32, hw33, hw34, hw35, hw36, hw37, hw38, hw39, hw40, hw41, hw42, hw43, hw44, hw45, hw46, hw47, hw48, hw49, hw50, hw51, hw52, hw53, hw54, hw55, hw56, hw57, hw58, hw59, hw60, hw61, hw62, hw63, hw64] at hT; omega
        subst hT'
        rw [cmpStep_len c N (by omega)]
        wp_apply wp_ConsumeBytes $$ [$Hb] as %s %n %ok Hr
@@ -162,8 +162,8 @@ theorem Compare.PbModelDecodeField.wp_proof
          iframe
          ipureintro; exact Hs)
     | -- a varint field
-      (have hN' : N = 1 ∨ N = 2 := by word
-       have hT' : T = 0 := by word
+      (have hN' : N = 1 ∨ N = 2 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw14, hw15, hw16, hw17, hw18, hw19, hw20, hw21, hw22, hw23, hw24, hw25, hw26, hw27, hw28, hw29, hw30, hw31, hw32, hw33, hw34, hw35, hw36, hw37, hw38, hw39, hw40, hw41, hw42, hw43, hw44, hw45, hw46, hw47, hw48, hw49, hw50, hw51, hw52, hw53, hw54, hw55, hw56, hw57, hw58, hw59, hw60, hw61, hw62, hw63, hw64] at hN; omega
+       have hT' : T = 0 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw14, hw15, hw16, hw17, hw18, hw19, hw20, hw21, hw22, hw23, hw24, hw25, hw26, hw27, hw28, hw29, hw30, hw31, hw32, hw33, hw34, hw35, hw36, hw37, hw38, hw39, hw40, hw41, hw42, hw43, hw44, hw45, hw46, hw47, hw48, hw49, hw50, hw51, hw52, hw53, hw54, hw55, hw56, hw57, hw58, hw59, hw60, hw61, hw62, hw63, hw64] at hT; omega
        subst hT'
        rw [cmpStep_var c N (by omega)]
        wp_apply wp_ConsumeVarint $$ [$Hb] as %x %n %ok ⟨Hb, %Hr⟩
@@ -210,8 +210,8 @@ theorem Compare.PbModelDecodeField.wp_proof
                 | (simp only [hxv, hxv32] at Hs ⊢
                    simp_all)))
     | -- a oneof member's varint: into the member's wrapper (reused if it holds the member, else new)
-      (have hN' : N = 4 ∨ N = 5 ∨ N = 6 ∨ N = 8 := by word
-       have hT' : T = 0 := by word
+      (have hN' : N = 4 ∨ N = 5 ∨ N = 6 ∨ N = 8 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw14, hw15, hw16, hw17, hw18, hw19, hw20, hw21, hw22, hw23, hw24, hw25, hw26, hw27, hw28, hw29, hw30, hw31, hw32, hw33, hw34, hw35, hw36, hw37, hw38, hw39, hw40, hw41, hw42, hw43, hw44, hw45, hw46, hw47, hw48, hw49, hw50, hw51, hw52, hw53, hw54, hw55, hw56, hw57, hw58, hw59, hw60, hw61, hw62, hw63, hw64] at hN; omega
+       have hT' : T = 0 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw14, hw15, hw16, hw17, hw18, hw19, hw20, hw21, hw22, hw23, hw24, hw25, hw26, hw27, hw28, hw29, hw30, hw31, hw32, hw33, hw34, hw35, hw36, hw37, hw38, hw39, hw40, hw41, hw42, hw43, hw44, hw45, hw46, hw47, hw48, hw49, hw50, hw51, hw52, hw53, hw54, hw55, hw56, hw57, hw58, hw59, hw60, hw61, hw62, hw63, hw64] at hT; omega
        subst hT'
        rw [cmpStep_var c N (by omega)]
        wp_apply wp_ConsumeVarint $$ [$Hb] as %x %n %ok ⟨Hb, %Hr⟩
@@ -239,7 +239,7 @@ theorem Compare.PbModelDecodeField.wp_proof
          · simp only [cmpTUAt]
            icases HT with %hiv
            first
-           | (have e : N = 4 := by word
+           | (have e : N = 4 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw14, hw15, hw16, hw17, hw18, hw19, hw20, hw21, hw22, hw23, hw24, hw25, hw26, hw27, hw28, hw29, hw30, hw31, hw32, hw33, hw34, hw35, hw36, hw37, hw38, hw39, hw40, hw41, hw42, hw43, hw44, hw45, hw46, hw47, hw48, hw49, hw50, hw51, hw52, hw53, hw54, hw55, hw56, hw57, hw58, hw59, hw60, hw61, hw62, hw63, hw64] at hN; omega
               subst e
               wp_auto
               rw [hiv]
@@ -256,7 +256,7 @@ theorem Compare.PbModelDecodeField.wp_proof
               simp only
               iframe
               ipureintro; exact Hs)
-           | (have e : N = 5 := by word
+           | (have e : N = 5 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw14, hw15, hw16, hw17, hw18, hw19, hw20, hw21, hw22, hw23, hw24, hw25, hw26, hw27, hw28, hw29, hw30, hw31, hw32, hw33, hw34, hw35, hw36, hw37, hw38, hw39, hw40, hw41, hw42, hw43, hw44, hw45, hw46, hw47, hw48, hw49, hw50, hw51, hw52, hw53, hw54, hw55, hw56, hw57, hw58, hw59, hw60, hw61, hw62, hw63, hw64] at hN; omega
               subst e
               wp_auto
               rw [hiv]
@@ -273,7 +273,7 @@ theorem Compare.PbModelDecodeField.wp_proof
               simp only
               iframe
               ipureintro; exact Hs)
-           | (have e : N = 6 := by word
+           | (have e : N = 6 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw14, hw15, hw16, hw17, hw18, hw19, hw20, hw21, hw22, hw23, hw24, hw25, hw26, hw27, hw28, hw29, hw30, hw31, hw32, hw33, hw34, hw35, hw36, hw37, hw38, hw39, hw40, hw41, hw42, hw43, hw44, hw45, hw46, hw47, hw48, hw49, hw50, hw51, hw52, hw53, hw54, hw55, hw56, hw57, hw58, hw59, hw60, hw61, hw62, hw63, hw64] at hN; omega
               subst e
               wp_auto
               rw [hiv]
@@ -290,7 +290,7 @@ theorem Compare.PbModelDecodeField.wp_proof
               simp only
               iframe
               ipureintro; exact Hs)
-           | (have e : N = 8 := by word
+           | (have e : N = 8 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw14, hw15, hw16, hw17, hw18, hw19, hw20, hw21, hw22, hw23, hw24, hw25, hw26, hw27, hw28, hw29, hw30, hw31, hw32, hw33, hw34, hw35, hw36, hw37, hw38, hw39, hw40, hw41, hw42, hw43, hw44, hw45, hw46, hw47, hw48, hw49, hw50, hw51, hw52, hw53, hw54, hw55, hw56, hw57, hw58, hw59, hw60, hw61, hw62, hw63, hw64] at hN; omega
               subst e
               wp_auto
               rw [hiv]
@@ -311,7 +311,7 @@ theorem Compare.PbModelDecodeField.wp_proof
            icases HT with ⟨%q, %hiv, HV⟩
            rcases hiv with ⟨hiv, hq⟩
            first
-           | (have e : N = 4 := by word
+           | (have e : N = 4 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw14, hw15, hw16, hw17, hw18, hw19, hw20, hw21, hw22, hw23, hw24, hw25, hw26, hw27, hw28, hw29, hw30, hw31, hw32, hw33, hw34, hw35, hw36, hw37, hw38, hw39, hw40, hw41, hw42, hw43, hw44, hw45, hw46, hw47, hw48, hw49, hw50, hw51, hw52, hw53, hw54, hw55, hw56, hw57, hw58, hw59, hw60, hw61, hw62, hw63, hw64] at hN; omega
               subst e
               wp_auto
               rw [hiv]
@@ -330,7 +330,7 @@ theorem Compare.PbModelDecodeField.wp_proof
               simp only
               iframe
               ipureintro; exact Hs)
-           | (have e : N = 5 := by word
+           | (have e : N = 5 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw14, hw15, hw16, hw17, hw18, hw19, hw20, hw21, hw22, hw23, hw24, hw25, hw26, hw27, hw28, hw29, hw30, hw31, hw32, hw33, hw34, hw35, hw36, hw37, hw38, hw39, hw40, hw41, hw42, hw43, hw44, hw45, hw46, hw47, hw48, hw49, hw50, hw51, hw52, hw53, hw54, hw55, hw56, hw57, hw58, hw59, hw60, hw61, hw62, hw63, hw64] at hN; omega
               subst e
               wp_auto
               rw [hiv]
@@ -347,7 +347,7 @@ theorem Compare.PbModelDecodeField.wp_proof
               simp only
               iframe
               ipureintro; exact Hs)
-           | (have e : N = 6 := by word
+           | (have e : N = 6 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw14, hw15, hw16, hw17, hw18, hw19, hw20, hw21, hw22, hw23, hw24, hw25, hw26, hw27, hw28, hw29, hw30, hw31, hw32, hw33, hw34, hw35, hw36, hw37, hw38, hw39, hw40, hw41, hw42, hw43, hw44, hw45, hw46, hw47, hw48, hw49, hw50, hw51, hw52, hw53, hw54, hw55, hw56, hw57, hw58, hw59, hw60, hw61, hw62, hw63, hw64] at hN; omega
               subst e
               wp_auto
               rw [hiv]
@@ -364,7 +364,7 @@ theorem Compare.PbModelDecodeField.wp_proof
               simp only
               iframe
               ipureintro; exact Hs)
-           | (have e : N = 8 := by word
+           | (have e : N = 8 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw14, hw15, hw16, hw17, hw18, hw19, hw20, hw21, hw22, hw23, hw24, hw25, hw26, hw27, hw28, hw29, hw30, hw31, hw32, hw33, hw34, hw35, hw36, hw37, hw38, hw39, hw40, hw41, hw42, hw43, hw44, hw45, hw46, hw47, hw48, hw49, hw50, hw51, hw52, hw53, hw54, hw55, hw56, hw57, hw58, hw59, hw60, hw61, hw62, hw63, hw64] at hN; omega
               subst e
               wp_auto
               rw [hiv]
@@ -385,7 +385,7 @@ theorem Compare.PbModelDecodeField.wp_proof
            icases HT with ⟨%q, %hiv, HV⟩
            rcases hiv with ⟨hiv, hq⟩
            first
-           | (have e : N = 4 := by word
+           | (have e : N = 4 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw14, hw15, hw16, hw17, hw18, hw19, hw20, hw21, hw22, hw23, hw24, hw25, hw26, hw27, hw28, hw29, hw30, hw31, hw32, hw33, hw34, hw35, hw36, hw37, hw38, hw39, hw40, hw41, hw42, hw43, hw44, hw45, hw46, hw47, hw48, hw49, hw50, hw51, hw52, hw53, hw54, hw55, hw56, hw57, hw58, hw59, hw60, hw61, hw62, hw63, hw64] at hN; omega
               subst e
               wp_auto
               rw [hiv]
@@ -402,7 +402,7 @@ theorem Compare.PbModelDecodeField.wp_proof
               simp only
               iframe
               ipureintro; exact Hs)
-           | (have e : N = 5 := by word
+           | (have e : N = 5 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw14, hw15, hw16, hw17, hw18, hw19, hw20, hw21, hw22, hw23, hw24, hw25, hw26, hw27, hw28, hw29, hw30, hw31, hw32, hw33, hw34, hw35, hw36, hw37, hw38, hw39, hw40, hw41, hw42, hw43, hw44, hw45, hw46, hw47, hw48, hw49, hw50, hw51, hw52, hw53, hw54, hw55, hw56, hw57, hw58, hw59, hw60, hw61, hw62, hw63, hw64] at hN; omega
               subst e
               wp_auto
               rw [hiv]
@@ -421,7 +421,7 @@ theorem Compare.PbModelDecodeField.wp_proof
               simp only
               iframe
               ipureintro; exact Hs)
-           | (have e : N = 6 := by word
+           | (have e : N = 6 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw14, hw15, hw16, hw17, hw18, hw19, hw20, hw21, hw22, hw23, hw24, hw25, hw26, hw27, hw28, hw29, hw30, hw31, hw32, hw33, hw34, hw35, hw36, hw37, hw38, hw39, hw40, hw41, hw42, hw43, hw44, hw45, hw46, hw47, hw48, hw49, hw50, hw51, hw52, hw53, hw54, hw55, hw56, hw57, hw58, hw59, hw60, hw61, hw62, hw63, hw64] at hN; omega
               subst e
               wp_auto
               rw [hiv]
@@ -438,7 +438,7 @@ theorem Compare.PbModelDecodeField.wp_proof
               simp only
               iframe
               ipureintro; exact Hs)
-           | (have e : N = 8 := by word
+           | (have e : N = 8 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw14, hw15, hw16, hw17, hw18, hw19, hw20, hw21, hw22, hw23, hw24, hw25, hw26, hw27, hw28, hw29, hw30, hw31, hw32, hw33, hw34, hw35, hw36, hw37, hw38, hw39, hw40, hw41, hw42, hw43, hw44, hw45, hw46, hw47, hw48, hw49, hw50, hw51, hw52, hw53, hw54, hw55, hw56, hw57, hw58, hw59, hw60, hw61, hw62, hw63, hw64] at hN; omega
               subst e
               wp_auto
               rw [hiv]
@@ -459,7 +459,7 @@ theorem Compare.PbModelDecodeField.wp_proof
            icases HT with ⟨%q, %hiv, HV⟩
            rcases hiv with ⟨hiv, hq⟩
            first
-           | (have e : N = 4 := by word
+           | (have e : N = 4 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw14, hw15, hw16, hw17, hw18, hw19, hw20, hw21, hw22, hw23, hw24, hw25, hw26, hw27, hw28, hw29, hw30, hw31, hw32, hw33, hw34, hw35, hw36, hw37, hw38, hw39, hw40, hw41, hw42, hw43, hw44, hw45, hw46, hw47, hw48, hw49, hw50, hw51, hw52, hw53, hw54, hw55, hw56, hw57, hw58, hw59, hw60, hw61, hw62, hw63, hw64] at hN; omega
               subst e
               wp_auto
               rw [hiv]
@@ -476,7 +476,7 @@ theorem Compare.PbModelDecodeField.wp_proof
               simp only
               iframe
               ipureintro; exact Hs)
-           | (have e : N = 5 := by word
+           | (have e : N = 5 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw14, hw15, hw16, hw17, hw18, hw19, hw20, hw21, hw22, hw23, hw24, hw25, hw26, hw27, hw28, hw29, hw30, hw31, hw32, hw33, hw34, hw35, hw36, hw37, hw38, hw39, hw40, hw41, hw42, hw43, hw44, hw45, hw46, hw47, hw48, hw49, hw50, hw51, hw52, hw53, hw54, hw55, hw56, hw57, hw58, hw59, hw60, hw61, hw62, hw63, hw64] at hN; omega
               subst e
               wp_auto
               rw [hiv]
@@ -493,7 +493,7 @@ theorem Compare.PbModelDecodeField.wp_proof
               simp only
               iframe
               ipureintro; exact Hs)
-           | (have e : N = 6 := by word
+           | (have e : N = 6 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw14, hw15, hw16, hw17, hw18, hw19, hw20, hw21, hw22, hw23, hw24, hw25, hw26, hw27, hw28, hw29, hw30, hw31, hw32, hw33, hw34, hw35, hw36, hw37, hw38, hw39, hw40, hw41, hw42, hw43, hw44, hw45, hw46, hw47, hw48, hw49, hw50, hw51, hw52, hw53, hw54, hw55, hw56, hw57, hw58, hw59, hw60, hw61, hw62, hw63, hw64] at hN; omega
               subst e
               wp_auto
               rw [hiv]
@@ -512,7 +512,7 @@ theorem Compare.PbModelDecodeField.wp_proof
               simp only
               iframe
               ipureintro; exact Hs)
-           | (have e : N = 8 := by word
+           | (have e : N = 8 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw14, hw15, hw16, hw17, hw18, hw19, hw20, hw21, hw22, hw23, hw24, hw25, hw26, hw27, hw28, hw29, hw30, hw31, hw32, hw33, hw34, hw35, hw36, hw37, hw38, hw39, hw40, hw41, hw42, hw43, hw44, hw45, hw46, hw47, hw48, hw49, hw50, hw51, hw52, hw53, hw54, hw55, hw56, hw57, hw58, hw59, hw60, hw61, hw62, hw63, hw64] at hN; omega
               subst e
               wp_auto
               rw [hiv]
@@ -533,7 +533,7 @@ theorem Compare.PbModelDecodeField.wp_proof
            icases HT with ⟨%q, %sq, %hiv, HV, HVB⟩
            rcases hiv with ⟨hiv, hq⟩
            first
-           | (have e : N = 4 := by word
+           | (have e : N = 4 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw14, hw15, hw16, hw17, hw18, hw19, hw20, hw21, hw22, hw23, hw24, hw25, hw26, hw27, hw28, hw29, hw30, hw31, hw32, hw33, hw34, hw35, hw36, hw37, hw38, hw39, hw40, hw41, hw42, hw43, hw44, hw45, hw46, hw47, hw48, hw49, hw50, hw51, hw52, hw53, hw54, hw55, hw56, hw57, hw58, hw59, hw60, hw61, hw62, hw63, hw64] at hN; omega
               subst e
               wp_auto
               rw [hiv]
@@ -550,7 +550,7 @@ theorem Compare.PbModelDecodeField.wp_proof
               simp only
               iframe
               ipureintro; exact Hs)
-           | (have e : N = 5 := by word
+           | (have e : N = 5 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw14, hw15, hw16, hw17, hw18, hw19, hw20, hw21, hw22, hw23, hw24, hw25, hw26, hw27, hw28, hw29, hw30, hw31, hw32, hw33, hw34, hw35, hw36, hw37, hw38, hw39, hw40, hw41, hw42, hw43, hw44, hw45, hw46, hw47, hw48, hw49, hw50, hw51, hw52, hw53, hw54, hw55, hw56, hw57, hw58, hw59, hw60, hw61, hw62, hw63, hw64] at hN; omega
               subst e
               wp_auto
               rw [hiv]
@@ -567,7 +567,7 @@ theorem Compare.PbModelDecodeField.wp_proof
               simp only
               iframe
               ipureintro; exact Hs)
-           | (have e : N = 6 := by word
+           | (have e : N = 6 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw14, hw15, hw16, hw17, hw18, hw19, hw20, hw21, hw22, hw23, hw24, hw25, hw26, hw27, hw28, hw29, hw30, hw31, hw32, hw33, hw34, hw35, hw36, hw37, hw38, hw39, hw40, hw41, hw42, hw43, hw44, hw45, hw46, hw47, hw48, hw49, hw50, hw51, hw52, hw53, hw54, hw55, hw56, hw57, hw58, hw59, hw60, hw61, hw62, hw63, hw64] at hN; omega
               subst e
               wp_auto
               rw [hiv]
@@ -584,7 +584,7 @@ theorem Compare.PbModelDecodeField.wp_proof
               simp only
               iframe
               ipureintro; exact Hs)
-           | (have e : N = 8 := by word
+           | (have e : N = 8 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw14, hw15, hw16, hw17, hw18, hw19, hw20, hw21, hw22, hw23, hw24, hw25, hw26, hw27, hw28, hw29, hw30, hw31, hw32, hw33, hw34, hw35, hw36, hw37, hw38, hw39, hw40, hw41, hw42, hw43, hw44, hw45, hw46, hw47, hw48, hw49, hw50, hw51, hw52, hw53, hw54, hw55, hw56, hw57, hw58, hw59, hw60, hw61, hw62, hw63, hw64] at hN; omega
               subst e
               wp_auto
               rw [hiv]
@@ -605,7 +605,7 @@ theorem Compare.PbModelDecodeField.wp_proof
            icases HT with ⟨%q, %hiv, HV⟩
            rcases hiv with ⟨hiv, hq⟩
            first
-           | (have e : N = 4 := by word
+           | (have e : N = 4 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw14, hw15, hw16, hw17, hw18, hw19, hw20, hw21, hw22, hw23, hw24, hw25, hw26, hw27, hw28, hw29, hw30, hw31, hw32, hw33, hw34, hw35, hw36, hw37, hw38, hw39, hw40, hw41, hw42, hw43, hw44, hw45, hw46, hw47, hw48, hw49, hw50, hw51, hw52, hw53, hw54, hw55, hw56, hw57, hw58, hw59, hw60, hw61, hw62, hw63, hw64] at hN; omega
               subst e
               wp_auto
               rw [hiv]
@@ -622,7 +622,7 @@ theorem Compare.PbModelDecodeField.wp_proof
               simp only
               iframe
               ipureintro; exact Hs)
-           | (have e : N = 5 := by word
+           | (have e : N = 5 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw14, hw15, hw16, hw17, hw18, hw19, hw20, hw21, hw22, hw23, hw24, hw25, hw26, hw27, hw28, hw29, hw30, hw31, hw32, hw33, hw34, hw35, hw36, hw37, hw38, hw39, hw40, hw41, hw42, hw43, hw44, hw45, hw46, hw47, hw48, hw49, hw50, hw51, hw52, hw53, hw54, hw55, hw56, hw57, hw58, hw59, hw60, hw61, hw62, hw63, hw64] at hN; omega
               subst e
               wp_auto
               rw [hiv]
@@ -639,7 +639,7 @@ theorem Compare.PbModelDecodeField.wp_proof
               simp only
               iframe
               ipureintro; exact Hs)
-           | (have e : N = 6 := by word
+           | (have e : N = 6 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw14, hw15, hw16, hw17, hw18, hw19, hw20, hw21, hw22, hw23, hw24, hw25, hw26, hw27, hw28, hw29, hw30, hw31, hw32, hw33, hw34, hw35, hw36, hw37, hw38, hw39, hw40, hw41, hw42, hw43, hw44, hw45, hw46, hw47, hw48, hw49, hw50, hw51, hw52, hw53, hw54, hw55, hw56, hw57, hw58, hw59, hw60, hw61, hw62, hw63, hw64] at hN; omega
               subst e
               wp_auto
               rw [hiv]
@@ -656,7 +656,7 @@ theorem Compare.PbModelDecodeField.wp_proof
               simp only
               iframe
               ipureintro; exact Hs)
-           | (have e : N = 8 := by word
+           | (have e : N = 8 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw14, hw15, hw16, hw17, hw18, hw19, hw20, hw21, hw22, hw23, hw24, hw25, hw26, hw27, hw28, hw29, hw30, hw31, hw32, hw33, hw34, hw35, hw36, hw37, hw38, hw39, hw40, hw41, hw42, hw43, hw44, hw45, hw46, hw47, hw48, hw49, hw50, hw51, hw52, hw53, hw54, hw55, hw56, hw57, hw58, hw59, hw60, hw61, hw62, hw63, hw64] at hN; omega
               subst e
               wp_auto
               rw [hiv]
@@ -676,8 +676,8 @@ theorem Compare.PbModelDecodeField.wp_proof
               iframe
               ipureintro; exact Hs))
     | -- the oneof's `value`: into its wrapper (reused if it holds `value`, else new), the bytes copied
-      (have hN' : N = 7 := by word
-       have hT' : T = 2 := by word
+      (have hN' : N = 7 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw14, hw15, hw16, hw17, hw18, hw19, hw20, hw21, hw22, hw23, hw24, hw25, hw26, hw27, hw28, hw29, hw30, hw31, hw32, hw33, hw34, hw35, hw36, hw37, hw38, hw39, hw40, hw41, hw42, hw43, hw44, hw45, hw46, hw47, hw48, hw49, hw50, hw51, hw52, hw53, hw54, hw55, hw56, hw57, hw58, hw59, hw60, hw61, hw62, hw63, hw64] at hN; omega
+       have hT' : T = 2 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw14, hw15, hw16, hw17, hw18, hw19, hw20, hw21, hw22, hw23, hw24, hw25, hw26, hw27, hw28, hw29, hw30, hw31, hw32, hw33, hw34, hw35, hw36, hw37, hw38, hw39, hw40, hw41, hw42, hw43, hw44, hw45, hw46, hw47, hw48, hw49, hw50, hw51, hw52, hw53, hw54, hw55, hw56, hw57, hw58, hw59, hw60, hw61, hw62, hw63, hw64] at hT; omega
        subst hT' hN'
        rw [cmpStep_len c 7 (by omega)]
        wp_apply wp_ConsumeBytes $$ [$Hb] as %s %n %ok Hr

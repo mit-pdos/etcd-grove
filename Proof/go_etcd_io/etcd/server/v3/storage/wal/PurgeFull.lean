@@ -107,7 +107,7 @@ theorem walAbsD_full_step {C : WalCodec} {Mr : WalMarshal} {d d' : WalDur} {lay 
   have hsegs0 : 0 < lay.segs.length := List.length_pos_iff.2 hne
   rw [hpg]
   refine ⟨⟨?_, ?_⟩, ⟨habs'.cuts.1, habs'.cuts.2.1, ?_⟩, ?_, ⟨rfl, ?_⟩, ?_, ?_, ?_, habs'.synced,
-    habs'.lastSynced, habs'.fit, habs'.tailStop, ?_, habs'.cutPos, ?_, habs'.tgtPre⟩
+    habs'.lastSynced, habs'.fit, habs'.tailStop, ?_, habs'.cutPos, ?_, habs'.tgtPre, ?_⟩
   · rw [hents0]; rfl
   · simp only [unpurge_segs, List.map_append]
     have hF2 := hF.names.2
@@ -198,6 +198,14 @@ theorem walAbsD_full_step {C : WalCodec} {Mr : WalMarshal} {d d' : WalDur} {lay 
       obtain ⟨ix, hix⟩ := habs'.seqName (k - lay.pg.length) g hk
       have e : lay'.first - lay.pg.length + k = lay'.first + (k - lay.pg.length) := by omega
       exact ⟨ix, by rw [e]; exact hix⟩
+  · intro hf g hk
+    simp only [unpurge_first, unpurge_segs] at hf hk
+    by_cases hkp : 0 < lay.pg.length
+    · rw [getElem?_pg_left hkp] at hk
+      exact hF.nameZero (by simp only [unpurge_first]; omega) g
+        (by simp only [unpurge_segs]; rw [getElem?_pg_left hkp]; exact hk)
+    · rw [getElem?_pg_right (by omega), Nat.zero_sub] at hk
+      exact habs'.nameZero (by omega) g hk
 
 /-- **The full layout's relation after a step keeping the history and the cuts** (`walAbsD_full_step`). -/
 theorem walAbsD_full_same {C : WalCodec} {Mr : WalMarshal} {d d' : WalDur} {lay lay' : WalLay}

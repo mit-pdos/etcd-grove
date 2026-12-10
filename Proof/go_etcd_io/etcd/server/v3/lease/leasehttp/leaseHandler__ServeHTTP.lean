@@ -25,6 +25,7 @@ public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.PbLeaseInternalRespo
 public import Perennial.Spec.errors.AsType
 public import Perennial.Proof.fmt.Results
 public import Perennial.Proof.time.Link
+import Proof.FloatToInt
 
 @[expose] public section
 
@@ -272,6 +273,34 @@ theorem leasehttp.intResp_size (i x t : w64) :
   have := hs (1 + varintSize 0 + EtcdPb.varSize i + EtcdPb.varSize x + EtcdPb.varSize t) (by omega)
   omega
 
+/-- The handler's internal response with keys `kb`: below `2^48` when the keys' records are below
+`2^47` (`Keys: true`; what is left to bound is `bytesRepSize kb`, the keys' records). -/
+theorem leasehttp.intResp_size_keys (i x t : w64) (kb : List (List w8))
+    (hk : EtcdPb.bytesRepSize kb < 2 ^ 47) :
+    EtcdPb.leaseIntRespSize ⟨some ⟨some ⟨0, 0, 0, 0, 0, []⟩, i, x, t, kb, []⟩, []⟩ < 2 ^ 48 := by
+  have hv : ∀ y : w64, EtcdPb.varSize y ≤ 11 := fun y => by
+    unfold EtcdPb.varSize
+    split
+    · omega
+    · have h1 : uint.nat y < 2 ^ 64 := by unfold uint.nat; word
+      have := varintSize_le_of_lt128 9 (uint.nat y) (Nat.lt_of_lt_of_le h1 (by decide))
+      omega
+  have h0 : EtcdPb.varSize (0 : w64) = 0 := by unfold EtcdPb.varSize; simp
+  have hs : ∀ n : Nat, n < 128 → varintSize n ≤ 1 := fun n hn =>
+    varintSize_le_of_lt128 0 n (by simpa using hn)
+  unfold EtcdPb.leaseIntRespSize EtcdPb.leaseTTLRespSize EtcdPb.hdrSize
+  simp only [Option.map_some, EtcdPb.optLenSize, h0, List.length_nil, Nat.add_zero]
+  have := hv i; have := hv x; have := hv t
+  have := hs 0 (by decide)
+  have e47 : (2 : Nat) ^ 47 = 140737488355328 := by rfl
+  have e48 : (2 : Nat) ^ 48 = 281474976710656 := by rfl
+  have e8 : (128 : Nat) ^ (7 + 1) = 72057594037927936 := by rfl
+  have hb := varintSize_le_of_lt128 7
+    (1 + varintSize 0 + EtcdPb.varSize i + EtcdPb.varSize x + EtcdPb.varSize t +
+      EtcdPb.bytesRepSize kb) (by rw [e8]; omega)
+  rw [e48]
+  omega
+
 set_option maxHeartbeats 4000000 in
 -- the keys' loop is proved by `leasehttp.wp_slice_for_range_ro`, at the `slice.forRange` it is about
 attribute [-instance] pure_wp_slice_for_range in
@@ -301,7 +330,7 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clock
     (hSec : time.Duration.Seconds.spec (GF := GF) (hG := hG)) :
     leasehttp.leaseHandler.ServeHTTP.spec (GF := GF) (hG := hG) := by
   intro H a γl h wi r R γk rd Hhost Hpath Hproto
-  iintro #Hpkg #Hh #HR Hbody Hw Hhd %hfl Htok
+  iintro #Hpkg #Hh #HR #Hrq Hbody Hw Hhd %hfl Htok
   iunfold leasehttp.leaseHandlerOk at Hh
   icases Hh with ⟨%hv, %lp, #Hhv, %Hl, #Hinv, #Hpool, #Hwc, %Hb⟩
   rw [method_unfold (t := go.GoType.PointerType leaseHandler.ty) (m := go!"ServeHTTP")]
@@ -325,20 +354,23 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clock
     ihave #Heof0 := io.eof_of_init $$ Hio
     iunfold errors.newVar at Heof0
     icases Heof0 with ⟨%xe, #Heof, -⟩
-    ihave #Hrk := http.bodyReader_readerOkUntil hBodyRead ri R
+    -- (lease 7(b)) the body's reader at the error predicate with `EOF` only at the whole body
+    ihave #Hrk := http.bodyReader_readerOkUntilEOF hBodyRead ri R
       (interface.mkOk (go.GoType.PointerType errors.errorString.ty) #xe) $$ [Heof]
     · unfold http.ioEOF; iexact Heof
     ihave #Hro := http.readerOkUntil_mono io.keepOut io.scratchOut _ _ _ _ io.keepOut_scratchOut $$ Hrk
     wp_apply hMBR (GoInterface.ok wi) ri (http.bodyReader (GoInterface.ok ri) R)
         (fun r => iprop(http.bodyReader (GoInterface.ok ri) R r ∨ http.bodyFailed (GoInterface.ok ri) R r))
-        (fun _ e => http.mbErrTree e) (W64 65536) [] $$ [$Hro $Hbody $Hhd]
+        (fun r e => iprop(http.mbErrTree e ∗
+          ⌜e = interface.mkOk (go.GoType.PointerType errors.errorString.ty) #xe → r = R.body⌝))
+        (W64 65536) [] $$ [$Hro $Hbody $Hhd]
       as %lr ⟨%S', %HS'b, #Hlr, HS', #Hback⟩
-    · iintro !> %r0 %e0 He; iexact He
+    · iintro !> %r0 %e0 ⟨He, -⟩; iexact He
     have hbnd : ∀ r', S' r' ⊢ ⌜r'.length < 2 ^ 60⌝ := fun r' =>
       (HS'b r').trans (pure_mono (fun h => by
         have : sint.nat (W64 65536) = 65536 := rfl
         omega))
-    wp_apply hRA lr S' (fun _ e => http.mbErrTree e) [] _ hbnd $$ [$HS'] as %sl %err ⟨%ys, Hsl, HS', Hres⟩
+    wp_apply hRA lr S' _ [] _ hbnd $$ [$HS'] as %sl %err ⟨%ys, Hsl, HS', Hres⟩
     · iframe #
     -- the body's reader and the header map back (`Connection: close` set if the limit was hit)
     ihave ⟨%r', %hs', %Hpre', Hbody, Hhd, %Hhs'⟩ := Hback $$ HS'
@@ -351,9 +383,11 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clock
     have Hrdy : (H.proto a).rhdr R hs' ∧ http.respHdrsOk hs' := by
       rcases Hhs' with rfl | rfl
       · exact ⟨Hrh0, http.respHdrsOk_nil⟩
-      · refine ⟨(Hproto R Hpath).2.2.2.2.2.2 _ Hrh0, ?_⟩
+      · refine ⟨(Hproto R Hpath).2.2.2.2.2.2.1 _ Hrh0, ?_⟩
         exact http.respHdrsOk_hdrSet _ _ _ http.respHdrsOk_nil (by decide) (by decide)
     icases Hres with (⟨%Herr, #HEe⟩ | ⟨%Herr, #HEe⟩)
+    -- (lease 7(b)) read whole (`EOF`): the bytes are the body
+    all_goals icases HEe with ⟨#HEe, #HEof⟩
     · -- the body read whole: the `switch` on the path
       subst Herr
       ihave Hlh : (go_etcd_io.etcd.server.v3.lease.leasehttp.leasehttpInit : IProp GF) $$ []
@@ -573,7 +607,7 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clock
             iframe Htok
             unfold http.handlerDone; ileft; iexists _, _; iexact Hw
           | nil =>
-          ihave ⟨%c, Hc, -⟩ := Hdec $$ %rfl
+          ihave ⟨%c, Hc, %Hcw⟩ := Hdec $$ %rfl
           -- `select { case <-h.waitch(): case <-time.After(applyTimeout): 408 }`
           iunfold leasehttp.waitchOk at Hwc
           wp_auto_lc 2
@@ -597,7 +631,24 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clock
             iunfold EtcdPb.leaseIntReqOwnP at Hc
             icases Hc with ⟨%sc, %ph, %qv, Hq, %Hqv, #Hopt, -⟩
             cases hreq : c.ttlReq with
-            | none => sorry -- see `nonissues/etcd-leasehttp-internal-nil-ttlreq-panic.md`
+            | none =>
+              -- (lease 7(b)) unreachable: the body is the request's (`EOF` at the whole body), which `a`'s protocol
+              -- gives a time-to-live request (`leaseProtoOk`'s request clause, `□ req`), and decoding gives it back
+              -- the bytes read are the body (`EOF` from the body's reader, through `MaxBytesReader`)
+              ihave ⟨-, %Hwhole⟩ := HEof $$ %(interface.mkOk (go.GoType.PointerType errors.errorString.ty) #xe) [] %rfl
+              · unfold http.ioEOF; iexact Heof
+              -- the request knowledge of `a`'s protocol: a time-to-live request in the body
+              ihave %Hlr := (Hproto R Hpath).2.2.2.2.2.2.2 γk $$ Hrq
+              exfalso
+              have hys : ys = R.body := by simpa using Hwhole
+              have hm : R.meth = go!"POST" := by assumption
+              obtain ⟨c', hc', hu', hs'⟩ := Hlr ⟨hm, by assumption⟩
+              obtain ⟨-, -, -, huniq⟩ := Hcw
+              have hcc : c = c' :=
+                huniq c' trivial ((EtcdPb.pbLeaseIntReqC_ufValid c').2 hu') (by rw [hys, hc']; rfl)
+              rw [hcc] at hreq
+              rw [hreq] at hs'
+              exact absurd hs' (by decide)
             | some o =>
             iunfold EtcdPb.optTtlReq at Hopt
             iunfold EtcdPb.leaseTTLReqRoC at Hopt
@@ -669,7 +720,7 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clock
             · iframe #; iframe Htok; ipureintro; exact Hb
             wp_apply hSec dr as %fs -
             try wp_auto
-            wp_apply wp_ArbitraryInt as %x -
+            wp_apply wp_float64_to_int64 as %x -
             try wp_auto
             -- `l.TTL()`: the lease's `ttl` field, read-only
             iapply fupd_wp
@@ -802,7 +853,11 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clock
                   ⟨some ⟨some ⟨0, 0, 0, 0, 0, []⟩, v1.ID', v1.TTL', v1.GrantedTTL', kb, []⟩, []⟩ < 2 ^ 48 := by
                 cases hk : o.keys
                 · rw [Hv1.2.2 hk]; exact leasehttp.intResp_size _ _ _
-                · -- `Keys: true`: the keys' total size below `2^48`, which `proto.Marshal` takes (#85)
+                · -- `Keys: true`: the keys' records below `2^47`, so the response below `2^48`, which
+                  -- `proto.Marshal` takes (#85). No proved fact bounds them: each key is below
+                  -- `2^63 - 1` bytes (`itemKeysShort`) and nothing bounds how many a lease holds
+                  -- below `2^48`'s share (#90, keys-size, 2026-12-09; `notes/STATUS.md`)
+                  apply leasehttp.intResp_size_keys
                   sorry
               have hM := hMar EtcdPb.pbLeaseIntRespC hKIp «$r0_ptr» _ trivial hsz
               simp only [EtcdPb.pbLeaseIntRespC_ty, EtcdPb.pbLeaseIntRespC_roC] at hM

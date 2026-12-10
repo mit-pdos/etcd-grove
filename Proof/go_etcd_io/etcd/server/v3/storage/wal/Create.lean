@@ -212,9 +212,11 @@ macro "create_cleanup" w:term:max tf:term:max "(" fA:tacticSeq ")" "(" fB:tactic
       iapply HΦ
       iframe
       iright; iright
+      isplitr
+      · ipureintro; intro hc; cases hc
+      iexists ic
       iframe
       iframe Hcln
-      ipureintro; intro hc; cases hc
     · -- `Close` returned an error: no rename
       rcases cerr with cei | _
       rotate_left
@@ -255,9 +257,11 @@ macro "create_cleanup" w:term:max tf:term:max "(" fA:tacticSeq ")" "(" fB:tactic
       iapply HΦ
       iframe
       iright; iright
+      isplitr
+      · ipureintro; intro hc; cases hc
+      iexists ic
       iframe
       iframe Hcln
-      ipureintro; intro hc; cases hc
     · -- the rename was called: `createFin`; `retErr` the cleanup's error wrapped, or `perr`
       unfold createFin
       icases Hfin with ⟨Hp, Hcp, ⟨%nmf, Hf'⟩, HaL⟩
@@ -294,9 +298,11 @@ macro "create_cleanup" w:term:max tf:term:max "(" fA:tacticSeq ")" "(" fB:tactic
         iapply HΦ
         iframe
         iright; iright
+        isplitr
+        · ipureintro; intro hc; cases hc
+        iexists ic
         iframe
-        iframe Hcln
-        ipureintro; intro hc; cases hc)))
+        iframe Hcln)))
 
 set_option hygiene false in
 /-- **The continuation after a committed `renameWAL` that returned a WAL** (arms 1 and 2, at the
@@ -489,17 +495,32 @@ macro "create_named_cont" w:term:max tf:term:max "(" fA:tacticSeq ")" "(" fB:tac
     imod create_areaBack walCodec Mr R jr r N h cl nm ht Wn (walOpenWFI P Mr $w (child r nm) ic)
       (walOpenWFI_unlocked_exclX P Mr $w (child r nm) ic) hok hnm hself hht
       $$ Hinv Hsi Hnc Hw HNr Htmp Hcl Hsf' with ⟨Hnc, Hw, Hres⟩
+    ihave ⟨Hpw, #Hlen, #Hsyn⟩ := walPurgeW_fresh_lbs $w (child r nm) s' I0 (walDurFresh md) hs' $$ Hpw Hpast
+    rw [hI0]
+    -- (hNS H7, N6) the end update, at `pdir.Close`'s success (`dirCloser()`, `wal.go:279-283`), committed in
+    -- this ghost step: its atomic pre and post are `emp`
+    iunfold walCreateEnd at Hend
+    ihave Hau := Hend $$ %ic %($w) HQ Hnamed Hlen Hsyn Hnc
+    ihave Hau := atomic_update_mask_weaken CoPset.subseteq_top $$ Hau
+    ihave Hacc := aupd_aacc $$ Hau
+    unfold atomic_acc
+    imod Hacc with Hacc
+    isimp only [texist_nil, tforall_nil, Std.Tele.app] at Hacc
+    icases Hacc with ⟨-, Hcla⟩
+    icases Hcla with ⟨-, Hco⟩
+    imod Hco $$ [] with ⟨Hnc, HQ2⟩
+    · iempintro
     iframe Hnc
     imodintro
-    ihave ⟨Hpw, Hlen, Hsyn⟩ := walPurgeW_fresh_lbs $w (child r nm) s' I0 (walDurFresh md) hs' $$ Hpw Hpast
-    rw [hI0]
     try wp_auto
     iapply HΦ
     iframe
     ileft
+    isplitr
+    · ipureintro; rfl
+    iexists ic
     iframe
-    iframe Hnamed Hcln
-    ipureintro; rfl))
+    iframe Hnamed Hcln Hlen Hsyn))
 
 /-- The spine law's fractions (top-level: `grind` inside `wal.Create.wp_proof` produced a proof term the
 kernel rejects). -/
@@ -548,8 +569,8 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
     (wp_cleanupWAL : go_etcd_io.etcd.server.v3.storage.wal.WAL.cleanupWAL.spec (W := W) P Mr)
     (wp_ErrorfErrs : fmt.ErrorfErrs.spec (GF := GF) (hG := hG)) :
     wal.Create.spec (GF := GF) P Mr := by
-  intro lg R jr r dir nm mp md qp Q Pv ic hin hnmO hdl hr hmp hmd hmdne hMr hnoerr
-  wp_start as ⟨#Hzap, #Hmd, #Hok, #Hdd, Hp, Hres, Hperm, Hu, Hau⟩
+  intro lg R jr r dir nm mp md qp U Q1 Q2 Pv hin hnmO hdl hr hmp hmd hmdne hMr hnoerr
+  wp_start as ⟨#Hzap, #Hmd, #Hok, #Hdd, Hp, Hres, Hperm, Hu, HUc, #HUw, Hend⟩
   imod machineClockLb_min with #Hmclk
   try wp_auto
   wp_apply wp_with_defer as %defer Hdefer
@@ -754,7 +775,7 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
     wp_apply wp_createSeg wp_cNWF wp_OpenC R (child r (tmpName nm)) (DFrac.own e) J (walFileName 0 0) _ 1
       hb0 hcur0 $$ [Hpc Hperm HJ0] as %lf %err ⟨Hpc, Hperm, %o, Ho, Hm, Hcs⟩
     · iframe; iframe #
-    icases os.osPathS_unchild R r (tmpName nm) jr J e a' (tmpName_nameOk hnmO) $$ [Hpc Hpa]
+    icases Fs.osPathS_unchild R r (tmpName nm) jr J e a' (tmpName_nameOk hnmO) $$ [Hpc Hpa]
       with ⟨%hT3, Hp, HTe, %-⟩
     · iframe
     icases osCallPerm_unchild R r (tmpName nm) _ jr 1 $$ Hp Hperm with ⟨Hp, Hperm⟩
@@ -1093,7 +1114,7 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
       (max (hJ.restrict J ((NameSet.except []).diff [walFileName 0 0])).next (x0 + 1)) $$ [Hpc Hperm]
       as %serr4 ⟨Hpc, Hperm, Hsd⟩
     · iframe; iframe #
-    icases os.osPathS_unchild R r (tmpName nm) jr J e a' (tmpName_nameOk hnmO) $$ [Hpc Hpa]
+    icases Fs.osPathS_unchild R r (tmpName nm) jr J e a' (tmpName_nameOk hnmO) $$ [Hpc Hpa]
       with ⟨%hT5, Hp, HTe, %-⟩
     · iframe
     icases osCallPerm_unchild R r (tmpName nm) _ jr 1 $$ Hp Hperm with ⟨Hp, Hperm⟩
@@ -1184,16 +1205,17 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
     icases (osNames_frac J (.except walTmps) (1 : Qp).half (1 : Qp).half _).1 $$ [HJx] with ⟨HJh, HJx⟩
     · rw [Qp.half_add_half]; iexact HJx
     -- the update (`createFresh_osAUnc`), its result with the invariant (`createU`)
-    ihave HP : walCreateP (child r nm) ic (.only [nm, tmpName nm]) hC md Q Pv Wn J walTmps
-        (hJ'.restrict J ((NameSet.except []).diff walTmps)) (createSeg i mS ysS) $$ [Hcr Hau Hsf HJh HmS HbS HThv]
+    ihave HP : walCreateP (child r nm) (.only [nm, tmpName nm]) hC md U Q1 Pv Wn J walTmps
+        (hJ'.restrict J ((NameSet.except []).diff walTmps)) (createSeg i mS ysS) $$ [Hcr HUc Hsf HJh HmS HbS HThv]
     · unfold walCreateP createSeg
       rw [show i = (⟨i, false, true, lo, lk⟩ : OsFd).ino from rfl]
       iframe
-    ihave HU : createU Mr R jr r nm ic hC md Q Pv Wn J (hJ'.restrict J ((NameSet.except []).diff walTmps))
+      iexact HUw
+    ihave HU : createU Mr R jr r nm hC md U Q1 Pv Wn J (hJ'.restrict J ((NameSet.except []).diff walTmps))
         (createSeg i mS ysS) none $$ [HP]
     · unfold createU; simp only [walCreateQ]; iframe Hinv HP
       iexists _; iframe Hcm1; ipureintro; exact hJlt
-    ihave Hau := createU_none Mr R jr r nm ic md Q Pv Wn hnW hC J hJ' i m2 mS zs2 ysS
+    ihave Hau := createU_none Mr R jr r nm md U Q1 Pv Wn hnW hC J hJ' i m2 mS zs2 ysS
       (max hC.next (hJ'.restrict J ((NameSet.except []).diff walTmps)).next) hin hnm hMr hmd hmdne hctmp hJjr
       (Nat.le_max_left _ _) (Nat.le_max_right _ _) hJcoh hJcur hokS' hm2s hm2c hmaps2 $$ HU
     -- the spine law's fractions: `d` twice of the area's spine (the invariant's lend,
@@ -1227,18 +1249,18 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
     -- `w.renameWAL(tmpdirpath)`: the commit
     have hOk : RenameWALOk R jr J r (child r nm) nm (tmpName nm) (.only [nm, tmpName nm]) hC
         (max hC.next (hJ'.restrict J ((NameSet.except []).diff walTmps)).next) (DFrac.own d)
-        (createU Mr R jr r nm ic hC md Q Pv Wn J (hJ'.restrict J ((NameSet.except []).diff walTmps))
+        (createU Mr R jr r nm hC md U Q1 Pv Wn J (hJ'.restrict J ((NameSet.except []).diff walTmps))
           (createSeg i mS ysS))
         (createSp Mr R jr r d) (createSpR jr J nm (b1 + b1))
-        (fun x => createUK (W := W) Mr R jr r nm ic md Q Wn J (createSeg i mS ysS) x) :=
+        (fun x => createUK (W := W) Mr R jr r nm md Q1 Wn J (createSeg i mS ysS) x) :=
       ⟨hin, hdl, hnmO, tmpName_nameOk hnmO, tmpName_ne nm, by simp [NameSet.Mem],
         by simp [NameSet.Mem], hctmp, hcnm,
-        create_spine Mr R jr J r nm ic hC md Q Pv Wn _ _ _ d (b1 + b1) hd hnm hnmO,
-        createU_none Mr R jr r nm ic md Q Pv Wn hnW hC J hJ' i m2 mS zs2 ysS _ hin hnm hMr hmd hmdne hctmp hJjr
+        create_spine Mr R jr J r nm hC md U Q1 Pv Wn _ _ _ d (b1 + b1) hd hnm hnmO,
+        createU_none Mr R jr r nm md U Q1 Pv Wn hnW hC J hJ' i m2 mS zs2 ysS _ hin hnm hMr hmd hmdne hctmp hJjr
           (Nat.le_max_left _ _) (Nat.le_max_right _ _) hJcoh hJcur hokS' hm2s hm2c hmaps2⟩
     wp_apply _wp_renameWAL R jr J r (child r nm) nm (tmpName nm) (.only [nm, tmpName nm]) hC _
       (e + a') (DFrac.own d) wl lg mp md enc lf f snapi' enti' fd _ _ _ _ _ _ _
-      (fun x => createUK (W := W) Mr R jr r nm ic md Q Wn J (createSeg i mS ysS) x) hOk ⟨hnoerr.1.mono (fun _ hp => .inl hp), by rw [← tmp_path]; exact hnoerr.2.1, hnoerr.2.2⟩
+      (fun x => createUK (W := W) Mr R jr r nm md Q1 Wn J (createSeg i mS ysS) x) hOk ⟨hnoerr.1.mono (fun _ hp => .inl hp), by rw [← tmp_path]; exact hnoerr.2.1, hnoerr.2.2⟩
       $$ [Hp Hperm HC Hau HSp HTmps Hpre fp dirFile Henc Hf Hfd Hlks Hoff] as %w' %err Hpost
     · iframe; iframe #
       iunfold walLockIn
@@ -1257,9 +1279,9 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
       obtain rfl : enti' = W64 0 := by rcases hs2 with h | h <;> rw [h] <;> rfl
       iapply wp_notCrashed_acc _ _ rfl
       iintro Hnc
-      imod create_ghost Mr R jr r nm ic hC md Q Pv J (hJ'.restrict J ((NameSet.except []).diff walTmps))
+      imod create_ghost Mr R jr r nm hC md Q1 Pv J (hJ'.restrict J ((NameSet.except []).diff walTmps))
         (createSeg i mS ysS) Wn (b1 + b1) d x wl hd $$ Hnc HU HSpR
-        with ⟨Hnc, HUH, -, Hh, Hm, Hb, Ho, Htr, Hnf, #Hk, #Hcln⟩
+        with ⟨Hnc, %ic, HUH, -, Hh, Hm, Hb, Ho, Htr, Hnf, #Hk, #Hcln⟩
       iframe Hnc
       imodintro
       icases walHandlePI_openWI wl (child r nm) ic $$ Hh with ⟨Hopen, Hpw⟩
@@ -1333,7 +1355,7 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
       icases HU with ⟨-, -, HP⟩
       simp only [walCreateQ]
       unfold walCreateP
-      icases HP with ⟨Hcr, Hau, Hsf, HJh, -, -, HThv⟩
+      icases HP with ⟨Hcr, HUc, -, Hsf, HJh, -, -, HThv⟩
       have hfoJ : FilesOnly (hJ'.restrict J ((NameSet.except []).diff walTmps)).cur :=
         filesOnly_restrictN _ _ (fun c n hc => by
           rw [hJcur] at hc
@@ -1411,7 +1433,7 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
       (tmpName_nameOk hnmO) hnt.2 $$ [Hp Htmp Hperm] as %err' ⟨Hp, Htmp, Hperm, -⟩
     · iframe; iframe #
     unfold createUK
-    icases HU with ⟨-, HQ⟩
+    icases HU with ⟨-, %ic, HQ⟩
     unfold walCreateQK
     icases HQ with ⟨HQ, Hsf, -, -, -, -, Hnf, -, #Hcln, %s', %Il, Hlt, Hpast, %hIs⟩
     obtain ⟨-, hs'⟩ := hIs
@@ -1430,9 +1452,11 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
     iapply HΦ
     iframe
     iright; iright
+    isplitr
+    · ipureintro; intro hc; cases hc
+    iexists ic
     iframe
-    iframe Hcln
-    ipureintro; intro hc; cases hc)
+    iframe Hcln)
 
 end proof
 

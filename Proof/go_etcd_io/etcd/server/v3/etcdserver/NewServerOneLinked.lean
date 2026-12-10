@@ -39,18 +39,18 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **The one triple, linked, over the gated law** (§1.4): `NewServer.wp_proof` at the cores' linked results; the
 cases `dsProved` does not cover (`(solo, crashed)`, `(gen, _)`) from `hU`. -/
-theorem wp_NewServerOne [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (κ : SrvCustody GF) (ds : DirState)
+theorem wp_NewServerOne [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (κ : SrvCustody GF) (ds : DirState)
     (hU : ¬ dsProved κ ds → NewServer.arm.law (GF := GF) (hG := hG) κ ds) :
     NewServer.specCase (GF := GF) (hG := hG) κ ds :=
   NewServer.wp_proof wp_NewServerGAtA wp_NewServerRAt κ ds hU
 
 /-- **A solo caller's first start** (`(solo, fresh ctxs)`): `wp_NewServerOne` with `hU` vacuous. -/
-theorem wp_NewServerSoloFresh [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (ctxs : List (List w8)) :
+theorem wp_NewServerSoloFresh [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (ctxs : List (List w8)) :
     NewServer.specCase (GF := GF) (hG := hG) .solo (.fresh ctxs) :=
   wp_NewServerOne .solo (.fresh ctxs) (fun h => (h (dsProved_solo_fresh ctxs)).elim)
 
 /-- **A solo caller's graceful restart** (`(solo, stopped w)`): `wp_NewServerOne` with `hU` vacuous. -/
-theorem wp_NewServerSoloStopped [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (w : DirImage) :
+theorem wp_NewServerSoloStopped [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (w : DirImage) :
     NewServer.specCase (GF := GF) (hG := hG) .solo (.stopped w) :=
   wp_NewServerOne .solo (.stopped w) (fun h => (h (dsProved_solo_stopped w)).elim)
 

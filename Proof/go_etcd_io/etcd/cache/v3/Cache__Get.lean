@@ -15,6 +15,7 @@ public import Spec.go_etcd_io.etcd.client.v3.Op__IsSerializable
 public import Spec.go_etcd_io.etcd.cache.v3.Cache__serverRevision
 public import Spec.go_etcd_io.etcd.cache.v3.Cache__waitTillRevision
 public import Spec.go_etcd_io.etcd.cache.v3.store__Get
+public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 
 @[expose] public section
 
@@ -297,7 +298,7 @@ theorem Cache.Get.wp_proof
             rcases Int.lt_or_eq_of_le hle with hlt | heq
             · ihave #Hs := cacheGap_at cf.pfx r b v ⟨hlt, Hb⟩ $$ Hgap
               iapply isEtcdKvs_quiet r v cf.pfx m hlt $$ [$Hs $HE]
-            · have : r = v := by word
+            · have : r = v := by (clear_props_except [heq]; word)
               subst this; iexact HE
           isplitr
           · unfold storeSeen; iframe Hlbst; ipureintro; exact ⟨Hst.1, by omega⟩

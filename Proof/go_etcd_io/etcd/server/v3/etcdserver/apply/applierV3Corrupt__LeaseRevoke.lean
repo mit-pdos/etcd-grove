@@ -29,7 +29,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 
 theorem apply.applierV3Corrupt.LeaseRevoke.wp_proof :
     apply.applierV3Corrupt.LeaseRevoke.spec (GF := GF) (hG := hG) := by
-  intro E c inner p r rq id log T rs Pre Q Post info
+  intro E Ch c inner p r rq id log T rs Pre Q Post info
   wp_start as ⟨-, Htt, Hpre⟩
   ihave Hai : (go_etcd_io.etcd.server.v3.etcdserver.apply.applyInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
@@ -37,7 +37,9 @@ theorem apply.applierV3Corrupt.LeaseRevoke.wp_proof :
   icases applyErrVars_corrupt $$ Hev with ⟨%eC, #HeC, #HeI⟩
   iunfold apply.revokePre at Hpre
   icases Hpre with ⟨%Hk, -, -, Hm, Hrr, -⟩
-  icases apply.mPre_split_chain _ _ _ _ _ _ _ _ $$ Hm with ⟨Hm, Hres⟩
+  icases apply.mPreK_split_chain _ _ _ _ _ _ _ _ _ _ $$ Hm with ⟨Hm, Hres⟩
+  ihave Hm := apply.mPreRestK_to_A _ _ _ _ _ _ _ _ (apply.closeOk_rejected _ _ _ _ _ .corrupt (by decide)
+    (by simp only [apply.chainStep, Hk.2.1, apply.corruptRejects, ↓reduceIte])) $$ Hm
   icases apply.mPreRest_reject _ _ _ _ _ $$ Hm with ⟨Hkv, HPre⟩
   wp_auto
   iapply HΦ

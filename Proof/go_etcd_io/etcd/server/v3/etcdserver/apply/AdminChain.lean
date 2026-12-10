@@ -484,20 +484,20 @@ theorem applierAdmin_auth (E : AEnv GF) (on : Bool) (c : Chain) (p : Loc) (inner
 /-- **The base chain's admin triples, from its backend's** (E2m, continued; generic in the
 authority family, E2v): `newApplierV3`'s applier (its shape, `baseShape`), given the backend
 applier's admin triples from its options and a persistent fact `S` about them (`hB`). -/
-theorem applierAdmin_baseG (E : AEnv GF) (W : IProp GF)
+theorem applierAdmin_baseG (E : AEnv GF) {Ch : apply.KChan GF} (W : IProp GF)
     (Own : auth.AuthNames → List auth.AuthState → IProp GF) (S : IProp GF) [Persistent S]
     (opts : ApplierOptions) (a : GoInterface)
     (hB : ∀ pb : Loc, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-      backendIs E pb ∗ structFieldRef applierV3backend go!"options" pb ↦□ opts ∗ S ⊢
+      backendIs E Ch pb ∗ structFieldRef applierV3backend go!"options" pb ↦□ opts ∗ S ⊢
       applierAdmin E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #pb) W Own) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-      baseShape opts a ∗ backendOptsOk E opts ∗ S ⊢
+      baseShape opts a ∗ backendOptsOk E Ch opts ∗ S ⊢
       applierAdmin E (baseChain E.authOn) a W Own := by
   iintro ⟨#Hpkg, #Hsh, #Hopts, #Hst⟩
   iunfold baseShape at Hsh
   icases Hsh with ⟨%pa, %pq, %pb, %Ha, #Hpa, #Hpq, #Hpb⟩
   subst Ha
-  ihave #Hbk : backendIs E pb $$ []
+  ihave #Hbk : backendIs E Ch pb $$ []
   · iunfold backendIs; iexists opts; iframe Hpb Hopts
   ihave #Hb := hB pb $$ [Hpkg Hbk Hpb Hst]
   · iframe #
@@ -520,9 +520,9 @@ theorem applierAdmin_backendX
     (hRD : applierV3backend.RoleDelete.fuelSpecX (GF := GF) (hG := hG))
     (hRRP : applierV3backend.RoleRevokePermission.fuelSpecX (GF := GF) (hG := hG))
     (hAu : applierV3backend.Authenticate.specX (GF := GF) (hG := hG))
-    (E : AEnv GF) (X : List auth.AuthState → IProp GF) (W : IProp GF) (p : Loc) :
+    (E : AEnv GF) {Ch : apply.KChan GF} (X : List auth.AuthState → IProp GF) (W : IProp GF) (p : Loc) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-      backendIs E p ∗ backendAuthStepsX E p X W ⊢
+      backendIs E Ch p ∗ backendAuthStepsX E p X W ⊢
       applierAdmin E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) W
         (fun γa h => iprop(auth.authOwnFu γa h ∗ X h)) := by
   iintro ⟨#Hpkg, #Hb, #Hs⟩
@@ -539,7 +539,7 @@ theorem applierAdmin_backendX
     iintro !> %Φ ⟨⟨Hr, Hsure⟩, ⟨Ho, HX⟩, Hrc, Hwb, HW, Htt, Hm, #Hcap⟩ HΦ
     iunfold adminWTs at Hwb
     icases Hwb with ⟨Hw1, Hw2, Hw3⟩
-    iapply (hUA E γa X W p r log Pre Q Post info hs n nob hM hb hn) $$ [Hr Hsure Ho HX Hrc HW Hw1 Hw2 Htt Hm]
+    iapply (hUA E Ch γa X W p r log Pre Q Post info hs n nob hM hb hn) $$ [Hr Hsure Ho HX Hrc HW Hw1 Hw2 Htt Hm]
     · iframe Hr Hsure Ho HX Hrc HW Hw1 Hw2 Htt Hm
       iframe #
     inext
@@ -554,7 +554,7 @@ theorem applierAdmin_backendX
     iintro !> %Φ ⟨Hr, ⟨Ho, HX⟩, Hrc, Hwb, HW, Htt, Hm, #Hcap⟩ HΦ
     iunfold adminWTs at Hwb
     icases Hwb with ⟨Hw1, Hw2, Hw3⟩
-    iapply (hRA E γa X W p r log Pre Q Post info hs n hM hb hn) $$ [Hr Ho HX Hrc HW Hw1 Hw2 Htt Hm]
+    iapply (hRA E Ch γa X W p r log Pre Q Post info hs n hM hb hn) $$ [Hr Ho HX Hrc HW Hw1 Hw2 Htt Hm]
     · iframe Hr Ho HX Hrc HW Hw1 Hw2 Htt Hm
       iframe #
     inext
@@ -569,7 +569,7 @@ theorem applierAdmin_backendX
     iintro !> %Φ ⟨Hr, ⟨Ho, HX⟩, Hrc, Hwb, HW, Htt, Hm, #Hcap⟩ HΦ
     iunfold adminWTs at Hwb
     icases Hwb with ⟨Hw1, Hw2, Hw3⟩
-    iapply (hUGR E γa X W p r log Pre Q Post info hs u ro hM hb hn) $$ [Hr Ho HX Hrc HW Hw1 Hw2 Htt Hm]
+    iapply (hUGR E Ch γa X W p r log Pre Q Post info hs u ro hM hb hn) $$ [Hr Ho HX Hrc HW Hw1 Hw2 Htt Hm]
     · iframe Hr Ho HX Hrc HW Hw1 Hw2 Htt Hm
       iframe #
     inext
@@ -584,7 +584,7 @@ theorem applierAdmin_backendX
     iintro !> %Φ ⟨Hr, ⟨Ho, HX⟩, Hrc, Hwb, HW, Htt, Hm, #Hcap⟩ HΦ
     iunfold adminWTs at Hwb
     icases Hwb with ⟨Hw1, Hw2, Hw3⟩
-    iapply (hRGP E γa X W p r log Pre Q Post info hs n w hM hb) $$ [Hr Ho HX Hrc HW Hw1 Hw2 Htt Hm]
+    iapply (hRGP E Ch γa X W p r log Pre Q Post info hs n w hM hb) $$ [Hr Ho HX Hrc HW Hw1 Hw2 Htt Hm]
     · iframe Hr Ho HX Hrc HW Hw1 Hw2 Htt Hm
       iframe #
     inext
@@ -599,7 +599,7 @@ theorem applierAdmin_backendX
     iintro !> %Φ ⟨-, ⟨Ho, HX⟩, Hrc, Hwb, HW, Htt, Hm, #Hcap⟩ HΦ
     iunfold adminWTs at Hwb
     icases Hwb with ⟨Hw1, Hw2, Hw3⟩
-    iapply (hAE E γa X W p log Pre Q Post info hs hM hb) $$ [Ho HX Hrc HW Hw1 Hw2 Hw3 Htt Hm]
+    iapply (hAE E Ch γa X W p log Pre Q Post info hs hM hb) $$ [Ho HX Hrc HW Hw1 Hw2 Hw3 Htt Hm]
     · iframe Ho HX Hrc HW Hw1 Hw2 Hw3 Htt Hm
       iframe #
     inext
@@ -616,7 +616,7 @@ theorem applierAdmin_backendX
     iintro !> %Φ ⟨-, ⟨Ho, HX⟩, Hrc, Hwb, HW, Htt, Hm, #Hcap⟩ HΦ
     iunfold adminWTs at Hwb
     icases Hwb with ⟨Hw1, Hw2, Hw3⟩
-    iapply (hAD E γa X W p log Pre Q Post info hs hM hb) $$ [Ho HX Hrc HW Hw1 Hw2 Hw3 Htt Hm]
+    iapply (hAD E Ch γa X W p log Pre Q Post info hs hM hb) $$ [Ho HX Hrc HW Hw1 Hw2 Hw3 Htt Hm]
     · iframe Ho HX Hrc HW Hw1 Hw2 Hw3 Htt Hm
       iframe #
     inext
@@ -633,7 +633,7 @@ theorem applierAdmin_backendX
     iintro !> %Φ ⟨Hr, ⟨Ho, HX⟩, Hrc, Hwb, HW, Htt, Hm, #Hcap⟩ HΦ
     iunfold adminWTs at Hwb
     icases Hwb with ⟨Hw1, Hw2, Hw3⟩
-    iapply (hUD E γa X W p r log Pre Q Post info hs n hM hb) $$ [Hr Ho HX Hrc HW Hw1 Hw2 Htt Hm]
+    iapply (hUD E Ch γa X W p r log Pre Q Post info hs n hM hb) $$ [Hr Ho HX Hrc HW Hw1 Hw2 Htt Hm]
     · iframe Hr Ho HX Hrc HW Hw1 Hw2 Htt Hm
       iframe #
     inext
@@ -650,7 +650,7 @@ theorem applierAdmin_backendX
     iintro !> %Φ ⟨Hr, ⟨Ho, HX⟩, Hrc, Hwb, HW, Htt, Hm, #Hcap⟩ HΦ
     iunfold adminWTs at Hwb
     icases Hwb with ⟨Hw1, Hw2, Hw3⟩
-    iapply (hUC E γa X W p r log Pre Q Post info hs n pw hpw hM hb) $$ [Hr Ho HX Hrc HW Hw1 Hw2 Htt Hm]
+    iapply (hUC E Ch γa X W p r log Pre Q Post info hs n pw hpw hM hb) $$ [Hr Ho HX Hrc HW Hw1 Hw2 Htt Hm]
     · iframe Hr Ho HX Hrc HW Hw1 Hw2 Htt Hm
       iframe #
     inext
@@ -665,7 +665,7 @@ theorem applierAdmin_backendX
     iintro !> %Φ ⟨Hr, ⟨Ho, HX⟩, Hrc, Hwb, HW, Htt, Hm, #Hcap⟩ HΦ
     iunfold adminWTs at Hwb
     icases Hwb with ⟨Hw1, Hw2, Hw3⟩
-    iapply (hURR E γa X W p r log Pre Q Post info hs n ro hM hb) $$ [Hr Ho HX Hrc HW Hw1 Hw2 Htt Hm]
+    iapply (hURR E Ch γa X W p r log Pre Q Post info hs n ro hM hb) $$ [Hr Ho HX Hrc HW Hw1 Hw2 Htt Hm]
     · iframe Hr Ho HX Hrc HW Hw1 Hw2 Htt Hm
       iframe #
     inext
@@ -682,7 +682,7 @@ theorem applierAdmin_backendX
     iintro !> %Φ ⟨Hr, ⟨Ho, HX⟩, Hrc, Hwb, HW, Htt, Hm, #Hcap⟩ HΦ
     iunfold adminWTs at Hwb
     icases Hwb with ⟨Hw1, Hw2, Hw3⟩
-    iapply (hRD E γa X W p r log Pre Q Post info hs ro hM hb) $$ [Hr Ho HX Hrc HW Hw1 Hw2 Htt Hm]
+    iapply (hRD E Ch γa X W p r log Pre Q Post info hs ro hM hb) $$ [Hr Ho HX Hrc HW Hw1 Hw2 Htt Hm]
     · iframe Hr Ho HX Hrc HW Hw1 Hw2 Htt Hm
       iframe #
     inext
@@ -699,7 +699,7 @@ theorem applierAdmin_backendX
     iintro !> %Φ ⟨Hr, ⟨Ho, HX⟩, Hrc, Hwb, HW, Htt, Hm, #Hcap⟩ HΦ
     iunfold adminWTs at Hwb
     icases Hwb with ⟨Hw1, Hw2, Hw3⟩
-    iapply (hRRP E γa X W p r log Pre Q Post info hs ro k e hM hb) $$ [Hr Ho HX Hrc HW Hw1 Hw2 Htt Hm]
+    iapply (hRRP E Ch γa X W p r log Pre Q Post info hs ro k e hM hb) $$ [Hr Ho HX Hrc HW Hw1 Hw2 Htt Hm]
     · iframe Hr Ho HX Hrc HW Hw1 Hw2 Htt Hm
       iframe #
     inext
@@ -715,7 +715,7 @@ theorem applierAdmin_backendX
     obtain ⟨rfl, rfl⟩ := Ham
     iunfold auth.authOwnFu at Ho
     icases Ho with ⟨Ho, Hfu⟩
-    iapply (hAu E γa X W p r log Pre Q Post info hs am x hM hn hx1) $$ [Ho HX HW Htt Hm Hfr]
+    iapply (hAu E Ch γa X W p r log Pre Q Post info hs am x hM hn hx1) $$ [Ho HX HW Htt Hm Hfr]
     · rw [hM]; iframe Ho HX HW Htt Hm Hfr; iframe #
     inext
     iintro %resp %err ⟨Htt, Hpost, #HeI, Ho, HX, HW, Hout⟩
@@ -749,10 +749,10 @@ theorem applierAdmin_baseX
     (hRD : applierV3backend.RoleDelete.fuelSpecX (GF := GF) (hG := hG))
     (hRRP : applierV3backend.RoleRevokePermission.fuelSpecX (GF := GF) (hG := hG))
     (hAu : applierV3backend.Authenticate.specX (GF := GF) (hG := hG))
-    (E : AEnv GF) (X : List auth.AuthState → IProp GF) (W : IProp GF) (opts : ApplierOptions)
+    (E : AEnv GF) {Ch : apply.KChan GF} (X : List auth.AuthState → IProp GF) (W : IProp GF) (opts : ApplierOptions)
     (a : GoInterface) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-      baseShape opts a ∗ backendOptsOk E opts ∗ (□ ∀ B : mvcc.KBReal, isAuthStepsX opts.AuthStore' (E.Pk B) E.f E.authMode X W (bkWTFor E) E.RD) ⊢
+      baseShape opts a ∗ backendOptsOk E Ch opts ∗ (□ ∀ B : mvcc.KBReal, isAuthStepsX opts.AuthStore' (E.Pk B) E.f E.authMode X W (bkWTFor E) E.RD) ⊢
       applierAdmin E (baseChain E.authOn) a W (fun γa h => iprop(auth.authOwnFu γa h ∗ X h)) := by
   apply applierAdmin_baseG E W _ iprop(□ ∀ B : mvcc.KBReal, isAuthStepsX opts.AuthStore' (E.Pk B) E.f E.authMode X W (bkWTFor E) E.RD) opts a
   intro pb
@@ -764,14 +764,14 @@ theorem applierAdmin_baseX
 
 /-- **The uber-applier's base applier's admin triples** (E2m, continued; generic, E2v): from
 `uberIs` and its options' store's fact `S` giving the base chain's (`applierAdmin_baseX`). -/
-theorem applierAdmin_uberG (E : AEnv GF) (W : IProp GF)
+theorem applierAdmin_uberG (E : AEnv GF) {Ch : apply.KChan GF} (W : IProp GF)
     (Own : auth.AuthNames → List auth.AuthState → IProp GF) (S : GoInterface → IProp GF)
     [∀ x, Persistent (S x)] (p : Loc) (opts : ApplierOptions)
     (hB : ∀ a : GoInterface, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-      baseShape opts a ∗ backendOptsOk E opts ∗ S opts.AuthStore' ⊢
+      baseShape opts a ∗ backendOptsOk E Ch opts ∗ S opts.AuthStore' ⊢
       applierAdmin E (baseChain E.authOn) a W Own) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-      uberIs E p opts ∗ S opts.AuthStore' ⊢
+      uberIs E Ch p opts ∗ S opts.AuthStore' ⊢
       ∃ base : GoInterface, structFieldRef uberApplier go!"applyV3base" p ↦□ base ∗
         applierAdmin E (baseChain E.authOn) base W Own := by
   iintro ⟨#Hpkg, #Hu, #Hst⟩
@@ -796,10 +796,10 @@ theorem applierAdmin_uberX
     (hRD : applierV3backend.RoleDelete.fuelSpecX (GF := GF) (hG := hG))
     (hRRP : applierV3backend.RoleRevokePermission.fuelSpecX (GF := GF) (hG := hG))
     (hAu : applierV3backend.Authenticate.specX (GF := GF) (hG := hG))
-    (E : AEnv GF) (X : List auth.AuthState → IProp GF) (W : IProp GF) (p : Loc)
+    (E : AEnv GF) {Ch : apply.KChan GF} (X : List auth.AuthState → IProp GF) (W : IProp GF) (p : Loc)
     (opts : ApplierOptions) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-      uberIs E p opts ∗ (□ ∀ B : mvcc.KBReal, isAuthStepsX opts.AuthStore' (E.Pk B) E.f E.authMode X W (bkWTFor E) E.RD) ⊢
+      uberIs E Ch p opts ∗ (□ ∀ B : mvcc.KBReal, isAuthStepsX opts.AuthStore' (E.Pk B) E.f E.authMode X W (bkWTFor E) E.RD) ⊢
       ∃ base : GoInterface, structFieldRef uberApplier go!"applyV3base" p ↦□ base ∗
         applierAdmin E (baseChain E.authOn) base W (fun γa h => iprop(auth.authOwnFu γa h ∗ X h)) :=
   applierAdmin_uberG E W _ (fun st => iprop(□ ∀ B : mvcc.KBReal, isAuthStepsX st (E.Pk B) E.f E.authMode X W (bkWTFor E) E.RD)) p opts

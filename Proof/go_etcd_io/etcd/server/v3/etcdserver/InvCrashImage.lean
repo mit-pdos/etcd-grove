@@ -835,7 +835,8 @@ retirement names of the two backend generations, `γr` (the old backend's, at `i
 at `is`): the open payload is `KB γr` resp. `KB γr1`, and the rows hold `srvLive` of each until its file is renamed
 away (`γr` at the `.recover` rename; `γr1` not in the restart); and (B4R-W11, 2026-12-06) the one-shot name `γhw` of
 the open WAL handle (`srvHdlPending` in the `.files` phases, `srvHdlShot γhw h` in `.handle`, so that code's post names
-the row's handle). -/
+the row's handle); and (d6 (C), 2026-12-08) the payload's floors `γq` (the stored index's lower bounds) and `γpf` (the
+persisted-index floor's authority), as `srvKB`'s. -/
 structure SrvRowsB (GF : BundledGFunctors) where
   ρo : ReqNames
   γm : GName
@@ -854,6 +855,8 @@ structure SrvRowsB (GF : BundledGFunctors) where
   γr : GName
   γr1 : GName
   γhw : GName
+  γq : GName
+  γpf : GName
 
 /-- The WAL row's timeless part at phase `w`: the kept files (or, after `openWALFromSnapshot`, the open WAL's
 history, at the files' incarnation `B.iw`, which `wal.Open` keeps, with the files' synced mark and their read to
@@ -1157,7 +1160,9 @@ def bootstrapCrashContract.kept (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
         ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
       -- (#84 (ii), 2026-12-05) and voters (`committed_voters`: the lock invariant's `allVoters` at `Finalize`)
       membership.allVoters (restModel (W64 0) γ.boot L).mem ∧
-      clusterVerLogOk L ∧
+      (clusterVerLogOk L ∧
+        -- (F12, 2026-12-10, #84 7579604207) the rest model's buckets at the log an image of its members
+        membership.clusterImageOk (restModel (W64 0) γ.boot L).bk (restModel (W64 0) γ.boot L).mem) ∧
       -- (A-1, 2026-11-28) as `bootstrapRestartContract`'s: `bootOkR` asserts it
       (uint.nat i = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
       -- (AR-10, S5, 2026-12-03) a fresh storage registry: after a crash the heap is new, so an old
@@ -1216,7 +1221,7 @@ def bootstrapCrashContract.recover (cfg : go_etcd_io.etcd.server.v3.config.Serve
       -- (G12c, S6, 2026-12-03, provisional, asked on #50) as case 1's
       γ.cl.bootLen = γ.boot.length ∧
       -- (G12b, S6, 2026-12-03, approved, coordinator-E #50 17:25) the bootstrap log inside the snapshot (see the
-      -- docstring): the image tie `bootClusterImageR` holds only at an image past the bootstrap log
+      -- docstring): the image tie (`bootClusterImageR`, retired F12 2026-12-10) holds only at an image past the bootstrap log
       γ.cl.bootLen ≤ σ.b ∧
       -- (B4, bootstrap restart S5, 2026-12-03) as case 1's
       (σ.b = 0 → σ.base.term' = W64 0) ∧
@@ -1229,7 +1234,9 @@ def bootstrapCrashContract.recover (cfg : go_etcd_io.etcd.server.v3.config.Serve
         ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
       -- (#84 (ii), 2026-12-05) and voters (`committed_voters`: the lock invariant's `allVoters` at `Finalize`)
       membership.allVoters (restModel (W64 0) γ.boot Ls).mem ∧
-      clusterVerLogOk Ls ∧
+      (clusterVerLogOk Ls ∧
+        -- (F12, 2026-12-10, #84 7579604207) the rest model's buckets at the log an image of its members
+        membership.clusterImageOk (restModel (W64 0) γ.boot Ls).bk (restModel (W64 0) γ.boot Ls).mem) ∧
       -- (A-1, 2026-11-28) as case 1's, at the snapshot file's index `j` (`bootOkR`'s)
       (uint.nat j = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
       -- (G7, bootstrap restart S5, 2026-12-03, the coordinator's decision (b)) the backend file exists (`D ≠ ∅`):

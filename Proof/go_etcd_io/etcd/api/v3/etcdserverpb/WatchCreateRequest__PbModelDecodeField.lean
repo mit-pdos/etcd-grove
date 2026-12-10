@@ -74,8 +74,8 @@ theorem WatchCreateRequest.PbModelDecodeField.wp_proof
     | -- a path the `if`s exclude (`¬ W64 5 = W64 5`)
       contradiction
     | -- a `bytes` field: the bytes, copied (nil if empty)
-      (have hN' : N = 1 ∨ N = 2 := by word
-       have hT' : T = 2 := by word
+      (have hN' : N = 1 ∨ N = 2 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8] at hN; omega
+       have hT' : T = 2 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8] at hT; omega
        subst hT'
        rw [watchCreateReqStep_len c N hN']
        wp_apply wp_ConsumeBytes $$ [$Hb] as %s %n %ok Hr
@@ -117,8 +117,8 @@ theorem WatchCreateRequest.PbModelDecodeField.wp_proof
          iframe
          ipureintro; exact Hs)
     | -- a varint field
-      (have hN' : N = 3 ∨ N = 4 ∨ N = 6 ∨ N = 7 ∨ N = 8 := by word
-       have hT' : T = 0 := by word
+      (have hN' : N = 3 ∨ N = 4 ∨ N = 6 ∨ N = 7 ∨ N = 8 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8] at hN; omega
+       have hT' : T = 0 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8] at hT; omega
        subst hT'
        rw [watchCreateReqStep_var c N hN']
        wp_apply wp_ConsumeVarint $$ [$Hb] as %x %n %ok ⟨Hb, %Hr⟩
@@ -165,8 +165,8 @@ theorem WatchCreateRequest.PbModelDecodeField.wp_proof
                 | (simp only [hxv, hxv32] at Hs ⊢
                    simp_all)))
     | -- `filters`, a varint: its value appended
-      (have hN' : N = 5 := by word
-       have hT' : T = 0 := by word
+      (have hN' : N = 5 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8] at hN; omega
+       have hT' : T = 0 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8] at hT; omega
        subst hN' hT'
        wp_apply wp_ConsumeVarint $$ [$Hb] as %x %k %ok ⟨Hb, %Hr⟩
        rw [watchCreateReqStep_f0]
@@ -209,8 +209,8 @@ theorem WatchCreateRequest.PbModelDecodeField.wp_proof
          ipureintro; exact Hs)
     | -- `filters`, packed: the bytes below `0x80` counted, the list copied into a slice of that much more capacity
       -- (if any), then a loop of `pbcodec.ConsumeVarint` appending each value (`packedVarints_step`)
-      (have hN' : N = 5 := by word
-       have hT' : T = 2 := by word
+      (have hN' : N = 5 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8] at hN; omega
+       have hT' : T = 2 := by simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8] at hT; omega
        subst hN' hT'
        wp_apply wp_ConsumeBytes $$ [$Hb] as %pv %k %ok HR
        rw [watchCreateReqStep_f2]

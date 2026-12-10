@@ -1,0 +1,27 @@
+# d6 step a5 (the server's link `srvLink` wired into `consInv`; `stq` ¼ → ⅛, the tie's builders moving the link's
+# eighth of the KV mirror): the axioms whose statements reach the link's names, definitions unfolded (`nomention`;
+# etc/tcb-report.py --help). Run at `d6-a5/2026-12-08` 36ce9c5572 and after each a5 edit; the `mention AXIOM NAME`
+# lines must be the same set. (`consInv`/`TLink` are reached by the four `bootstrap.wp_proof*`, which quantify over
+# the link `Lk`, and `apply.AEnv.stq`/`wStQ` by the four of §13.7, which quantify over `E`: not scanned here.)
+# `axioms ^$`: no axiom/sorry/opaque entries, only the criterion's.
+#   etc/tcb-report.py --collection etc/tcb-collections/d6-a5-link.txt
+roots .
+axioms ^$
+nomention srvLink
+nomention ixLinkAt
+nomention ixLinkOk
+nomention idRow
+nomention idRows
+nomention latePub
+nomention lkStep
+nomention au_end_tie
+nomention au_restore_tie
+nomention envAus_tie
+nomention isServerCI
+# The reach recorded at 36ce9c5572: no axiom mentioned any of these names. Since d6 round (B) layer C (coordinator-E,
+# #84 7541023855, option (A)): layer C publishes the link into the §13.7 axioms' environment (Finding 9's
+# `unbumpWit`/`bumpWit` in `srvChan`'s ends), so the four §13.7 axioms mention `latePub`; any other new reach fails.
+mention EtcdServer.leaseTimeToLive.wp_proof latePub
+mention EtcdServer.rangeStream.wp_proof latePub
+mention etcd_dist.NewPeerHandler_dist.wp_proof latePub
+mention etcd_dist.Serve_dist.wp_proof latePub

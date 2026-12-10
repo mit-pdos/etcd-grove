@@ -40,7 +40,7 @@ abbrev os.WriteFile.specEmptyS : Prop :=
     (App (App (App (Val (@! os.WriteFile)) (Val #(child d b))) (Val #sl)) (Val #perm))
   {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
       sl ↦*{dqs} ([] : List w8) ∗
-      ∃ o, ⌜err = interface.nil → o.isSome⌝ ∗ crOut j b h (DFrac.own 1) o ∗ crTr False o }}
+      ∃ o, ⌜err = interface.nil → o.isSome⌝ ∗ crOut j (.only [b]) b h (DFrac.own 1) o ∗ crTr False o }}
 
 end spec
 

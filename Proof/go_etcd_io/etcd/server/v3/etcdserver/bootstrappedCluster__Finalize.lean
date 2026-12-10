@@ -7,7 +7,8 @@ backend's data becomes `bootGo.withMemBkts D`, the readers' view and compaction 
 `BootFinalize.lean`), then the cluster's lock made (`rcLockInv_boot`, `sync.init_Mutex`: half the
 members to the lock, the other half the apply thread's `clusterMem`; the local id read-only, a peer
 by `bootGo.membersOk`; the members at most `2^62`, by `bootGo.initMapOk`), `Members()` under it and
-`ValidateMaxLearnerConfig`. The rows `Hmembers`/`Hisc` come from the law `bootClusterRows.spec`.
+`ValidateMaxLearnerConfig`. The row `Hmembers` and the cluster not nil (`Hclnn`) come from the law
+`bootClusterRows.spec` (cluster-writers, 2026-12-08: until then also the trusted rows `Hisc`).
 (Bootstrap restart S4-B, 2026-12-02) The restart (`s.wal.haveWAL`): no `SetID`; `SetBackend` as above;
 `Recover` on the cluster not yet shared (`Recover.specFolded`'s owned case, PROPOSED), with the membership
 buckets' idle part (split off the whole, `rbOwnIn_split_compl`) and one of the constructor's reader slots
@@ -64,7 +65,7 @@ theorem bootstrappedCluster.Finalize.wp_proof
     (hV : membership.RaftCluster.Version.spec (GF := GF) (hG := hG))
     (hDFM : bootstrappedCluster.databaseFileMissing.spec (GF := GF) (hG := hG)) :
     bootstrappedCluster.Finalize.spec (GF := GF) (hG := hG) := by
-  intro cfg U c s bc sto bk bw d W Pk N D dq dqs dqb dqw id cid mem' Hf Hr Hbe Hm Hmr Hcl
+  intro cfg U c s bc sto bk bw d W Pk N D dq dqs dqb dqw id cid mem' tg Hf Hr Hbe Hm Hmr Hcl
   cases Hhw : bw.haveWAL'
   · -- a first start
     obtain ⟨Hok, HiOk, Hid⟩ := Hf Hhw
@@ -135,7 +136,6 @@ theorem bootstrappedCluster.Finalize.wp_proof
         mbl ↦□ (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
           #d.be : GoInterface) : IProp GF) $$ []
     · rw [← Hbe]; iexact Hmblb
-    iunfold backend.newPostK at Hnew
     iunfold backend.newPostKM at Hnew
     icases Hnew with ⟨#HB, #HSC, HK, HV, HH, HRB, HRd, HDl, HFk, HSr, HTok⟩
     iunfold bootLeft at HK
@@ -183,6 +183,16 @@ theorem bootstrappedCluster.Finalize.wp_proof
       iexists _, γcv
       iunfold membership.isRaftClusterV
       iexact Hmtx
+    -- (lease 7(b), 2026-12-09) the members' peer URLs the directory's
+    ihave #Hrcd : srvClusterDir (GF := GF) bc.cl' (bootGo.dir U cfg.InitialClusterToken') $$ []
+    · iunfold srvClusterDir
+      iexists membership.memUrls (bootGo.memMap U cfg.InitialClusterToken')
+      isplitr
+      · iunfold membership.isRaftClusterU
+        iexists γcv
+        iunfold membership.isRaftClusterV
+        iexact Hmtx
+      · ipureintro; exact bootGo.memUrls_memMap_dir U _ Hok.2.1
     -- (AR-8) the cluster's `be` field with the apply thread's half of the version slot
     ihave HclBe : clusterBeOn (GF := GF) bc.cl' d.be $$ [HclBe Hhalf]
     · iunfold clusterBeOn
@@ -271,7 +281,7 @@ theorem bootstrappedCluster.Finalize.wp_proof
       · iunfold membership.clusterMem; iexists ms; iexact HmemA
       ihave #Hcc : membership.clusterCid (GF := GF) bc.cl' (bootGo.cid U cfg.InitialClusterToken') $$ []
       · iunfold membership.clusterCid; iexact Hcid
-      icases (hRows cfg U bc.cl' Hok) $$ [HcM] with ⟨HcM, #Hmembers, #Hisc⟩
+      icases (hRows cfg U bc.cl' Hok) $$ [HcM] with ⟨HcM, #Hmembers, %Hclnn⟩
       · isplitr
         · iexact Hrc
         isplitr
@@ -290,6 +300,8 @@ theorem bootstrappedCluster.Finalize.wp_proof
       isplitr
       · iexact Hrc
       isplitr
+      · iexact Hrcd
+      isplitr
       · iexact Hcc
       isplitr
       · iexists lgc
@@ -301,7 +313,7 @@ theorem bootstrappedCluster.Finalize.wp_proof
       isplitr
       · iexact Hmembers
       isplitr
-      · iexact Hisc
+      · ipureintro; exact Hclnn
       isplitl [HclBe]
       · iexact HclBe
       iexact HcM
@@ -353,7 +365,6 @@ theorem bootstrappedCluster.Finalize.wp_proof
         mbl ↦□ (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
           #d.be : GoInterface) : IProp GF) $$ []
     · rw [← Hbe]; iexact Hmblb
-    iunfold backend.newPostK at Hnew
     iunfold backend.newPostKM at Hnew
     icases Hnew with ⟨#HB, #HSC, HK, HV, HH, HRB, HRd, HDl, HFk, HSr, HTok⟩
     iunfold bootLeft at HK
@@ -541,6 +552,10 @@ theorem bootstrappedCluster.Finalize.wp_proof
         itrivial
       isplitr
       · iexact Hrc
+      isplitr
+      · iunfold membership.isRaftClusterU
+        iexists γcv
+        iexact HrcV
       isplitr
       · iexact Hcc
       isplitr

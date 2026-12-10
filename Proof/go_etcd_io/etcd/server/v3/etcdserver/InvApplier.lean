@@ -8,7 +8,7 @@ counterpart); the protocol is `InvApply.lean`, the hook `InvServer.lean`.
 What the protocol needs of them is their contract (`Spec/.../apply/Apply.lean`,
 `Spec/.../EtcdServer__applyConfChange.lean`): an entry's writes happen in one critical section
 of the batch lock, which runs the post-lock hook first, or not at all. Since the apply package's
-unit 3 (2026-10-12) the applier is the apply package's (`apply.applierFor ua E`, a definition,
+unit 3 (2026-10-12) the applier is the apply package's (`apply.applierFor ua E apply.KChan.triv`, a definition,
 `apply/InvUber.lean`; `apply.Apply` proved): its environment `E` (the store, its ghost names,
 the batch lock's invariant `E.P` and hook `E.f`) is a parameter of `isServer`, whose fields pin
 `E.P = batchLockInv γ TM` and `E.f` the server's hook. The apply thread owns the applier's KV
@@ -47,6 +47,8 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVKeys
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CindexBackend
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVStoreCore
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WinTieApply
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvLink
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WinTieChan
 
 @[expose] public section
 
@@ -739,16 +741,19 @@ entry, on a copy of `E`; and (K1, F4) the apply thread's share of the store's st
 lessor-window tie (`srvApi.winTieRes`, in `srvKVInvsOff`) holding the other quarter. (msm-noax,
 2026-12-04) The backend's table has the `members` bucket (`bootOk`'s `hmbP`; a snapshot's backend has
 the old one's parameters), which `applyConfChange`'s member save takes. (d6 §13.12.5, option A) The entry's target
-witness `E.NxT` is the chain's `E.Nx` (the default). -/
-def srvEnvOk (s : Loc) (γ : ApplyNames) (ci : Loc) (E : apply.AEnv GF) (cl : Loc) : Prop :=
-  E.FS = srvFS s ∧ E.ciC = srvCiC γ ci ∧ (E.win = none ∧ E.stq = (1 : Qp).half.half ∧ E.NxT = E.Nx) ∧
+witness `E.NxT` is the chain's `E.Nx` (the default). (d6 round (B) B2, layer C) The apply thread's share of the
+store's state an eighth (the freed eighth the server's link's), and the target witness the server's (`srvNxT` at the raft
+names `γr` and the late slot `γw`). -/
+def srvEnvOk (s : Loc) (γ : ApplyNames) (ci : Loc) (E : apply.AEnv GF) (cl : Loc) (γr : SrvRaft) (γw : GName) : Prop :=
+  E.FS = srvFS s ∧ E.ciC = srvCiC γ ci ∧
+    (E.win = none ∧ E.stq = (1 : Qp).half.half.half ∧ E.NxT = srvNxT γr γw) ∧
     ∃ (γB : backend.BNames) (H : IProp GF), E.RO = srvRestOwnH E.authMode γB cl H ∧ E.RW = srvRestRWH γB H ∧
       ∃ (B : mvcc.KBReal) (al st lp : Loc), E.BkTie = srvBkTie B ∧ B.γB = γB ∧
         H = srvObjsOn al st lp cl B.be ∧ B.P.has mvcc.membersBI
 
 /-- The server's entry target witness is its chain witness (`srvEnvOk`). -/
-theorem srvEnvOk_nxT {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc}
-    (h : srvEnvOk s γ ci E cl) : E.NxT = E.Nx := h.2.2.1.2.2
+theorem srvEnvOk_nxT {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc} {γr : SrvRaft} {γw : GName}
+    (h : srvEnvOk s γ ci E cl γr γw) : E.NxT = srvNxT γr γw := h.2.2.1.2.2
 
 /-- **The server's current backend, with its hooks** (persistent; 2026-11-02, the user's approval,
 branch `snap-window`): the store's backend `d` (`E.γ.kb`) is the real backend whose batch lock has
@@ -761,8 +766,13 @@ the epoch's batch-lock invariant `E.Pk B` that one, which the window's commit re
 observation name); (2026-11-29, the meta-read fix) the protocol's physical names carry `B`'s
 open token's names, so that `B`'s `Close` takes the meta reader's open share back
 (`applyMeta_share`). Made where the backend is:
-`NewServer` (`bootOk`'s), `applySnapshot` (`OpenSnapshotBackend`'s). -/
-def srvBeHooked (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF) : IProp GF :=
+`NewServer` (`bootOk`'s), `applySnapshot` (`OpenSnapshotBackend`'s). (d6 (C), 2026-12-08; coordinator-E #84
+7518699000) And the handle that turns the backend's sync output into the caller's `Pf` (`bSynced B.γB D -∗ ▷ Pf D`): the
+lease's step 4 instantiates `Pf D := monoNatLbOwn pf_m (idx D)` (the persisted-index floor, `notes/lease-stage-b.md`),
+from the crash mode's output (`KeepB`'s `srvOutK`, `srvRecMode`'s) in the crash arms and from a plain-mode invariant
+in the plain ones; every server today states it at the default `True`. -/
+def srvBeHooked (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF)
+    (Pf : backend.Data → IProp GF := fun _ => iprop(True)) : IProp GF :=
   iprop(∃ (B : mvcc.KBReal) (bh lgh : Loc) (gx : GName),
     ⌜E.BkTie = srvBkTie B ∧ ciKeys B.P ∧ storage.hooksParams B.P ∧
       E.Pk B = batchLockInv γ (metaTMR cl γ.ph B.γB B.P) ∧
@@ -772,16 +782,19 @@ def srvBeHooked (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply
       ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty, #ci⟩
       lgh ∗
     backend.hooksAt B.be (storage.hooksIface bh) ∗
-    backend.isBackend B.γB B.P (mvccW gx) (batchLockInv γ (metaTMR cl γ.ph B.γB B.P)) B.be)
+    backend.isBackend B.γB B.P (mvccW gx) (batchLockInv γ (metaTMR cl γ.ph B.γB B.P)) B.be ∗
+    □ (∀ D : backend.Data, backend.bSynced B.γB D -∗ ▷ Pf D))
 
-instance srvBeHooked_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF) :
-    Persistent (srvBeHooked (GF := GF) s γ ci cl E) := by
+instance srvBeHooked_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF)
+    (Pf : backend.Data → IProp GF) :
+    Persistent (srvBeHooked (GF := GF) s γ ci cl E Pf) := by
   unfold srvBeHooked; infer_instance
 
 /-- **The current backend's open-token names are the protocol's** (2026-11-29, the meta-read fix):
 what a `Close` of the backend needs to take the meta reader's share back (`applyMeta_share`). -/
-theorem srvBeHooked_names (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF) :
-    srvBeHooked (GF := GF) s γ ci cl E ⊢ ∃ B : mvcc.KBReal,
+theorem srvBeHooked_names (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF)
+    (Pf : backend.Data → IProp GF := fun _ => iprop(True)) :
+    srvBeHooked (GF := GF) s γ ci cl E Pf ⊢ ∃ B : mvcc.KBReal,
       ⌜E.BkTie = srvBkTie B ∧ γ.ph.bopn = B.γB.opn ∧ γ.ph.bcls = B.γB.cls⌝ := by
   iintro #H
   iunfold srvBeHooked at H
@@ -797,11 +810,13 @@ rest buckets' resource is the backend's tracked buckets and `s.cluster`'s in-mem
 `applySnapshot` rebuilds, is no longer here, read-only for good: it is the apply thread's,
 `srvApplyKV`.) -/
 def srvFieldsAt (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF)
-    (E : apply.AEnv GF) (ρ : ReqNames) (v : SrvFields) : IProp GF :=
+    (E : apply.AEnv GF) (ρ : ReqNames) (v : SrvFields) (Pf : backend.Data → IProp GF := fun _ => iprop(True)) :
+    IProp GF :=
   iprop(srvLgAddr s ↦□ v.lg ∗ zapLoggerOk v.lg ∗
       srvWAddr s ↦□ v.w ∗ waitInv v.w ρ E ∗
-      ⌜E.Pk = (fun _ => batchLockInv γ TM) ∧ v.hook = #E.f ∧ E.f ≠ func.nil⌝ ∗ ⌜srvEnvOk s γ ci E v.cluster⌝ ∗
-      hookSpec γ ci cl TM v.hook ∗
+      ⌜E.Pk = (fun _ => batchLockInv γ TM) ∧ v.hook = #E.f ∧ E.f ≠ func.nil⌝ ∗
+      ⌜srvEnvOk s γ ci E v.cluster ρ.raft.raft ρ.lw⌝ ∗
+      hookSpec γ ci cl TM ρ.lw v.hook ∗
       srvLessorAddr s ↦□ v.lessor ∗ lessorOk E.lg ρ.kv.au v.lessor ∗
       srvFirstCommitAddr s ↦□ v.firstCommit ∗ srvAlarmStoreAddr s ↦□ v.alarmStore ∗
       srvClusterAddr s ↦□ v.cluster ∗ membership.isRaftCluster v.cluster ∗
@@ -809,11 +824,11 @@ def srvFieldsAt (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : Meta
       srvLgMuAddr s ↦□ v.lgMu ∗ srvMemberIDAddr s ↦□ v.memberID ∗ srvLeadInv s ∗
       cfgElectionTicksAddr (srvCfgAddr s) ↦□ v.electionTicks ∗
       cfgTickMsAddr (srvCfgAddr s) ↦□ v.tickMs ∗
-      isNotifier v.firstCommit ∗ isAlarmStore v.alarmStore ∗ srvBeHooked s γ ci cl E)
+      isNotifier v.firstCommit ∗ isAlarmStore v.alarmStore ∗ srvBeHooked s γ ci cl E Pf)
 
 instance srvFieldsAt_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF)
-    (E : apply.AEnv GF) (ρ : ReqNames) (v : SrvFields) :
-    Persistent (srvFieldsAt s γ ci cl TM E ρ v) := by
+    (E : apply.AEnv GF) (ρ : ReqNames) (v : SrvFields) (Pf : backend.Data → IProp GF) :
+    Persistent (srvFieldsAt s γ ci cl TM E ρ v Pf) := by
   unfold srvFieldsAt; infer_instance
 
 /-- **The server's id generator** (persistent; the vertical slice's unit V2): the apply thread
@@ -831,18 +846,21 @@ protocol, `isServerCI`), the fields `applyEntryNormal` and `apply` read (the app
 environment `E`), and the atomics (the applied index's at the read names `γr`: unit 4b); the
 request path's read names are `γr` (`ρ.rd`, 2026-10-14, unit C2a: the results the apply thread
 hands the wait carry a witness at them, `resultIsW`); the server's raft node (`srvRaftNode`, whose
-`ApplyConfChange` `applyConfChange` calls; audit phase B3, 2026-10-18). -/
+`ApplyConfChange` `applyConfChange` calls; audit phase B3, 2026-10-18). (d6 (C), 2026-12-08) At the backend's
+sync handle `Pf` (`srvBeHooked`'s; default `True`). -/
 def isServer (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
-    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) : IProp GF :=
-  iprop(⌜ρ.rd = γr⌝ ∗ isServerCI s γ ci γr.raft.raft.cl ∗ (∃ v : SrvFields, srvFieldsAt s γ ci γr.raft.raft.cl TM E ρ v) ∗
+    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Pf : backend.Data → IProp GF := fun _ => iprop(True)) :
+    IProp GF :=
+  iprop(⌜ρ.rd = γr⌝ ∗ isServerCI s γ ci γr.raft.raft.cl TRow.triv (srvLink γr.raft.raft ρ.lw) ∗
+    srvLatePub ρ.lw γr E ∗ (∃ v : SrvFields, srvFieldsAt s γ ci γr.raft.raft.cl TM E ρ v Pf) ∗
     srvAtomics s E γr ∗ srvGenAt s E ρ ∗ srvRaftNode s ρ.raft ∗
     -- (the backend-auth-split stage, 2026-11-02) the thread bound within the backend's pool of
     -- readers (`NewServer`'s premise), for the pool of each backend the apply thread opens
     ⌜threadBound GF ≤ backend.rdPoolN⌝)
 
 instance isServer_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
-    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
-    Persistent (isServer s γ ci TM E ρ γr) := by
+    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Pf : backend.Data → IProp GF) :
+    Persistent (isServer s γ ci TM E ρ γr Pf) := by
   unfold isServer; infer_instance
 
 /-- **The server's thread bound is within the backend's pool of readers** (2026-11-02, the
@@ -852,7 +870,7 @@ theorem isServer_rdPoolN (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI →
     isServer s γ ci TM E ρ γr ⊢ ⌜threadBound GF ≤ backend.rdPoolN⌝ := by
   iintro H
   iunfold isServer at H
-  icases H with ⟨-, -, -, -, -, -, %h⟩
+  icases H with ⟨-, -, -, -, -, -, -, %h⟩
   ipureintro; exact h
 
 /-- **The request path's lease-grant mode is the environment's** (the lease-grant stage's §2.8: the
@@ -862,7 +880,7 @@ theorem isServer_lg (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IPro
     isServer s γ ci TM E ρ γr ⊢ ⌜ρ.rd = γr ∧ γr.kv.lg = E.lg⌝ := by
   iintro H
   iunfold isServer at H
-  icases H with ⟨%hr, -, -, Hat, -, -, -⟩
+  icases H with ⟨%hr, -, -, -, Hat, -, -, -⟩
   iunfold srvAtomics at Hat
   icases Hat with ⟨-, -, Hk⟩
   iunfold srvKVInvsOff at Hk
@@ -875,7 +893,7 @@ theorem isServer_lm (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IPro
     isServer s γ ci TM E ρ γr ⊢ ⌜ρ.rd = γr ∧ γr.kv.lm = E.lm⌝ := by
   iintro H
   iunfold isServer at H
-  icases H with ⟨%hr, -, -, Hat, -, -, -⟩
+  icases H with ⟨%hr, -, -, -, Hat, -, -, -⟩
   iunfold srvAtomics at Hat
   icases Hat with ⟨-, -, Hk⟩
   iunfold srvKVInvsOff at Hk
@@ -965,28 +983,28 @@ the new backend's at `applySnapshot`), lent to each entry's `Apply`/`dispatch` (
 `Cleanup`, the one to flip it. (B3, d6 §13.12.1 G1, 2026-12-06) And the share invariant of `d` (`srvShare` at the
 environment's lend token `E.γl`), allocated where the backend's `kvBk` is built (`NewServer`, `Restore`). (d6 step
 a2, 2026-12-08) And the row's quarter of `d`'s share (`srvShareQ`), until the row is published (step a5). -/
-def srvBeOwn (s : Loc) (E : apply.AEnv GF) : IProp GF :=
+def srvBeOwn (s : Loc) (E : apply.AEnv GF) (γw : GName) : IProp GF :=
   iprop(∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗
     srvBeAddr s ↦{DFrac.own (1 : Qp).half} srvBeIface d.be ∗
     dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) ∗
     srvBeRO d ∗ backend.bkRPool d.γB d.P d.be ∗ apply.bkRT d ∗ dghostVar E.γlv (DFrac.own 1) false ∗
-    inv shareN (srvShare E.γ d E.γl) ∗ srvShareQ E.γ d)
+    inv shareN (srvShare E.γ d E.γl) ∗ srvShareQ E.γ d ∗ lendHalf γw false ∗ unbumpWit γw)
 
 /-- (d6 step a2, 2026-12-08) **The apply thread's part of `s.be` with the row's quarter lent** (`srvBeOwn` without
 `srvShareQ`): what `Restore` leaves, having taken the old backend's share whole for good (`srvBeOwn_share`), until
 `s.be`'s swap (`srv_be_swap`). -/
-def srvBeOwnLent (s : Loc) (E : apply.AEnv GF) : IProp GF :=
+def srvBeOwnLent (s : Loc) (E : apply.AEnv GF) (γw : GName) : IProp GF :=
   iprop(∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗
     srvBeAddr s ↦{DFrac.own (1 : Qp).half} srvBeIface d.be ∗
     dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) ∗
     srvBeRO d ∗ backend.bkRPool d.γB d.P d.be ∗ apply.bkRT d ∗ dghostVar E.γlv (DFrac.own 1) false ∗
-    inv shareN (srvShare E.γ d E.γl))
+    inv shareN (srvShare E.γ d E.γl) ∗ lendHalf γw false ∗ unbumpWit γw)
 
 /-- **The apply thread's applier state at its current lessor window** (auth-lease S4 item 7b F4, option (A)): the apply
 package's `applyKV` at a copy of `E` with the window `w` the apply thread holds open between entries (the server's base
 `E` has none, `srvEnvOk`), none in a cluster that grants no lease (the applier's `E.lg = false → E.win = none`). -/
-def srvApplyKVW (E : apply.AEnv GF) (ua : GoInterface) (x : apply.ApplyKV) : IProp GF :=
-  iprop(∃ w : Option lease.LWin, ⌜E.lg = false → w = none⌝ ∗ apply.applyKV { E with win := w } ua x)
+def srvApplyKVW (E : apply.AEnv GF) (Ch : apply.KChan GF) (ua : GoInterface) (x : apply.ApplyKV) : IProp GF :=
+  iprop(∃ w : Option lease.LWin, ⌜E.lg = false → w = none⌝ ∗ apply.applyKV { E with win := w } Ch ua x)
 
 /-- **The apply thread's applier state** at `x` (not persistent): the server's `uberApply`, owned
 (D22 receiver epochs, S7a, 2026-10-23: the apply thread is its only reader and writer,
@@ -1000,12 +1018,15 @@ the admin side's authority with its fuel, its write resource and the provider's 
 which an admin request's application takes; `True` with auth off), and (2026-11-04, the lease-expiry
 plan's step 2) the lessor's range deleter as its owner holds it (`lease.rdAt`: `NewServer` has it
 from `mvcc.New`; the snapshot's `Recover` replaces it; Part X's revocations borrow it). -/
-def srvApplyKV (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV) : IProp GF :=
-  iprop(∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ apply.applierFor ua E ∗
-    srvApplyKVW E ua x ∗ srvBeOwn s E ∗ revAuth E x.log ∗ srvAuthApplyRes s E ∗
+def srvApplyKV (s : Loc) (E : apply.AEnv GF) (γw : GName) (γA : ApplyNames) (lw : GName) (x : apply.ApplyKV) :
+    IProp GF :=
+  iprop(∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ apply.applierFor ua E (srvApi.srvChan γA lw) ∗
+    srvApplyKVW E (srvApi.srvChan γA lw) ua x ∗ srvBeOwn s E lw ∗ revAuth E x.log ∗ srvAuthApplyRes s E ∗
     (∃ (w : GoInterface) (RD : IProp GF), srvWAddr s ↦□ w ∗
       waitOk w RD (fun ot id => waitRegdOpt γw id ot) (fun ot id => waitGoneOpt γw id ot) ∗ RD) ∗
     (∃ rd : GoFunc, lease.rdOwn (mvcc.api.mvccLeases E.γ) rd ∗ mvcc.api.mvccDeleter rd E.γ))
+
+variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 /-- **The id `id`, claimed for the data `d`, is not this incarnation's** (persistent; R2c,
 2026-11-02): every claim of it for `d` records another key (another member's, or an earlier
@@ -1132,7 +1153,7 @@ theorem isServer_waitIs (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → 
     isServer (GF := GF) s γ ci TM E ρ γr ⊢ idWaitIs ρ.ids ρ.ids.key ρ.wait := by
   iintro #H
   iunfold isServer at H
-  icases H with ⟨-, -, ⟨%v, #Hf⟩, -⟩
+  icases H with ⟨-, -, -, ⟨%v, #Hf⟩, -⟩
   iunfold srvFieldsAt at Hf
   icases Hf with ⟨-, -, -, #Hwi, -⟩
   iunfold waitInv at Hwi
@@ -1167,7 +1188,7 @@ theorem isWait_waitOk (w : GoInterface) (γi : IdNames) (γw : GName)
 
 /-- The apply thread's chain is in the environment's auth mode (2026-10-14, unit T1). -/
 theorem applyKV_authOn (E : apply.AEnv GF) (ua : GoInterface) (x : apply.ApplyKV) :
-    apply.applyKV E ua x ⊢ apply.applyKV E ua x ∗ ⌜x.chain.authOn = E.authOn⌝ := by
+    apply.applyKV E Ch ua x ⊢ apply.applyKV E Ch ua x ∗ ⌜x.chain.authOn = E.authOn⌝ := by
   iintro H
   ihave %Hc : iprop(⌜x.chain.authOn = E.authOn⌝) $$ [H]
   · iunfold apply.applyKV at H
@@ -1183,8 +1204,8 @@ resources). -/
 theorem srvApplyKVW_writer [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
     (Hp : mvcc.api.persistent.law (GF := GF)) (Hr : mvcc.api.mvccState_reachable.law (GF := GF))
     (E : apply.AEnv GF) (hw : envWitOk E) (ua : GoInterface) (x : apply.ApplyKV) :
-    □ srvApi.kvStoreInvG E.kv E.γ E.Nx E.Cp E.γs ⊢ srvApplyKVW E ua x ={⊤}=∗
-      srvApplyKVW E ua x ∗ srvApi.kvLogLb E.γs x.log ∗ E.Nx x.log ∗ ⧖ (mvcc.logCh x.log) ∗
+    □ srvApi.kvStoreInvG E.kv E.γ E.Nx E.Cp E.γs ⊢ srvApplyKVW E Ch ua x ={⊤}=∗
+      srvApplyKVW E Ch ua x ∗ srvApi.kvLogLb E.γs x.log ∗ E.Nx x.log ∗ ⧖ (mvcc.logCh x.log) ∗
       ⌜∃ c, MvccReachable (srvApi.stAt x.log c) ∧ x.log.length + 3 ≤ 2 ^ 63⌝ := by
   obtain ⟨h1, h2, h3, h4⟩ := hw
   iintro #Hs Hkv
@@ -1215,7 +1236,7 @@ theorem srvApplyKVW_writer [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc
 
 /-- **The apply thread's chain is in the environment's auth mode** (`applyKV_authOn` at its window). -/
 theorem srvApplyKVW_authOn (E : apply.AEnv GF) (ua : GoInterface) (x : apply.ApplyKV) :
-    srvApplyKVW E ua x ⊢ srvApplyKVW E ua x ∗ ⌜x.chain.authOn = E.authOn⌝ := by
+    srvApplyKVW E Ch ua x ⊢ srvApplyKVW E Ch ua x ∗ ⌜x.chain.authOn = E.authOn⌝ := by
   iintro H
   ihave %Hc : iprop(⌜x.chain.authOn = E.authOn⌝) $$ [H]
   · iunfold srvApplyKVW at H
@@ -1231,7 +1252,7 @@ theorem srvApplyKVW_authOn (E : apply.AEnv GF) (ua : GoInterface) (x : apply.App
 /-- **The applier state at no window** is the apply thread's (`srvApplyKVW` at `w = none`, for an environment with
 none, as the server's). -/
 theorem srvApplyKVW_of_none (E : apply.AEnv GF) (ua : GoInterface) (x : apply.ApplyKV) (hw : E.win = none) :
-    apply.applyKV E ua x ⊢ srvApplyKVW E ua x := by
+    apply.applyKV E Ch ua x ⊢ srvApplyKVW E Ch ua x := by
   iintro H
   iunfold srvApplyKVW
   iexists none
@@ -1244,11 +1265,11 @@ theorem srvApplyKVW_of_none (E : apply.AEnv GF) (ua : GoInterface) (x : apply.Ap
 window, at `E`: the chain's resource, the writer's state, the backend, the compaction right; the rest, at the window,
 kept in the closing wand). -/
 theorem srvApplyKVW_open (E : apply.AEnv GF) (ua : GoInterface) (x : apply.ApplyKV) :
-    srvApplyKVW E ua x ⊢ ∃ (p : Loc) (c : Int),
+    srvApplyKVW E Ch ua x ⊢ ∃ (p : Loc) (c : Int),
       ⌜ua = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.apply.uberApplier.ty) #p⌝ ∗
-      apply.uberOwn E p x.chain ∗ srvApi.wStQ E.γs E.stq x.log c ∗ apply.kvBk E ∗ apply.cmpOwn E x.crev ∗
-      (∀ c' : Int, apply.uberOwn E p x.chain -∗ srvApi.wStQ E.γs E.stq x.log c' -∗ apply.kvBk E -∗
-        apply.cmpOwn E x.crev -∗ srvApplyKVW E ua x) := by
+      apply.uberOwn E Ch p x.chain ∗ srvApi.wStQ E.γs E.stq x.log c ∗ apply.kvBk E ∗ apply.cmpOwn E x.crev ∗
+      (∀ c' : Int, apply.uberOwn E Ch p x.chain -∗ srvApi.wStQ E.γs E.stq x.log c' -∗ apply.kvBk E -∗
+        apply.cmpOwn E x.crev -∗ srvApplyKVW E Ch ua x) := by
   iintro H
   iunfold srvApplyKVW at H
   icases H with ⟨%wn, %Hwn, H⟩
@@ -1289,7 +1310,7 @@ theorem srvApplyKVW_open (E : apply.AEnv GF) (ua : GoInterface) (x : apply.Apply
 
 /-- **The apply thread's compaction right's quarter, lent** (`cmpOwn`'s `crOwn`, at its window). -/
 theorem srvApplyKVW_crOwn (E : apply.AEnv GF) (ua : GoInterface) (x : apply.ApplyKV) :
-    srvApplyKVW E ua x ⊢ srvApi.crOwn E.γs x.crev ∗ (srvApi.crOwn E.γs x.crev -∗ srvApplyKVW E ua x) := by
+    srvApplyKVW E Ch ua x ⊢ srvApi.crOwn E.γs x.crev ∗ (srvApi.crOwn E.γs x.crev -∗ srvApplyKVW E Ch ua x) := by
   iintro H
   iunfold srvApplyKVW at H
   icases H with ⟨%wn, %Hwn, H⟩
@@ -1317,7 +1338,7 @@ reachability and room for three revisions (`srvApi.writer_facts`, over mvcc's la
 theorem srvApplyKV_writer [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
     (Hp : mvcc.api.persistent.law (GF := GF)) (Hr : mvcc.api.mvccState_reachable.law (GF := GF))
     (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γw : GName) (x : apply.ApplyKV) :
-    srvKVInvsOff E γr ⊢ srvApplyKV s E γw x ={⊤}=∗ srvApplyKV s E γw x ∗ srvApi.kvLogLb E.γs x.log ∗
+    srvKVInvsOff E γr ⊢ srvApplyKV s E γw γA lw x ={⊤}=∗ srvApplyKV s E γw γA lw x ∗ srvApi.kvLogLb E.γs x.log ∗
       E.Nx x.log ∗ ⧖ (mvcc.logCh x.log) ∗
       ⌜∃ c, MvccReachable (srvApi.stAt x.log c) ∧ x.log.length + 3 ≤ 2 ^ 63⌝ := by
   iintro #Hk H
@@ -1343,8 +1364,8 @@ theorem srvApplyKV_writer [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.
 
 /-- The apply thread's `s.uberApply` and its applier, lent (D22 receiver epochs, S7a). -/
 theorem srvApplyKV_ua (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV) :
-    srvApplyKV s E γw x ⊢ ∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ apply.applierFor ua E ∗
-      (srvUberApplyAddr s ↦ ua -∗ srvApplyKV s E γw x) := by
+    srvApplyKV s E γw γA lw x ⊢ ∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ apply.applierFor ua E (srvApi.srvChan γA lw) ∗
+      (srvUberApplyAddr s ↦ ua -∗ srvApplyKV s E γw γA lw x) := by
   iintro H
   iunfold srvApplyKV at H
   icases H with ⟨%ua, Hua, #Hap, Hkv⟩
@@ -1368,8 +1389,8 @@ theorem srvApplyKV_small [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.A
     (Hp : mvcc.api.persistent.law (GF := GF)) (Hr : mvcc.api.mvccState_reachable.law (GF := GF))
     (hrb : receiptBound GF ≤ 2 ^ 48)
     (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γw : GName) (x : apply.ApplyKV) :
-    srvKVInvsOff E γr ⊢ srvApplyKV s E γw x ={⊤}=∗
-      ⌜x.log.length ≤ mvcc.logCh x.log + 2 ∧ mvcc.logCh x.log < 2 ^ 48⌝ ∗ srvApplyKV s E γw x := by
+    srvKVInvsOff E γr ⊢ srvApplyKV s E γw γA lw x ={⊤}=∗
+      ⌜x.log.length ≤ mvcc.logCh x.log + 2 ∧ mvcc.logCh x.log < 2 ^ 48⌝ ∗ srvApplyKV s E γw γA lw x := by
   iintro #Hk H
   imod srvApplyKV_writer Hp Hr s E γr γw x $$ Hk H with ⟨H, -, -, #Hrc, %Hre⟩
   ihave %Hlt := preceipt_lt _ $$ Hrc
@@ -1588,9 +1609,9 @@ def srvWT (E : apply.AEnv GF) : IProp GF :=
 
 /-- The apply thread's quarter of `E.γbe`, lent from its part of `s.be` (S7b). -/
 theorem srvBeOwn_frag (s : Loc) (E : apply.AEnv GF) :
-    srvBeOwn (GF := GF) s E ⊢ ∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗
+    srvBeOwn (GF := GF) s E lw ⊢ ∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗
       dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) ∗
-      (dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) -∗ srvBeOwn s E) := by
+      (dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) -∗ srvBeOwn s E lw) := by
   iintro H
   iunfold srvBeOwn at H
   icases H with ⟨%d, %Hd, Hbe, Hg, #Hro, Hpl, Hrt, Hlv, #Hsh, HrQ⟩
@@ -1608,9 +1629,9 @@ theorem srvBeOwn_frag (s : Loc) (E : apply.AEnv GF) :
 (2026-11-02, the backend-auth-split stage): at the current backend `d` (the tie's, `E.BkTie`),
 `srvBeRO d` and the pool (`backend.bkRPool`), the pool to give back. -/
 theorem srvBeOwn_pool (s : Loc) (E : apply.AEnv GF) :
-    srvBeOwn (GF := GF) s E ⊢ ∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗ srvBeRO d ∗
+    srvBeOwn (GF := GF) s E lw ⊢ ∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗ srvBeRO d ∗
       backend.bkRPool d.γB d.P d.be ∗ apply.bkRT d ∗
-      (backend.bkRPool d.γB d.P d.be -∗ apply.bkRT d -∗ srvBeOwn s E) := by
+      (backend.bkRPool d.γB d.P d.be -∗ apply.bkRT d -∗ srvBeOwn s E lw) := by
   iintro H
   iunfold srvBeOwn at H
   icases H with ⟨%d, %Hd, Hbe, Hg, #Hro, Hpl, Hrt, Hlv, #Hsh, HrQ⟩
@@ -1628,15 +1649,15 @@ theorem srvBeOwn_pool (s : Loc) (E : apply.AEnv GF) :
 (d6 step a2, 2026-12-08) the row's quarter taken out (`Restore`'s window: the old backend's share, whole for good),
 the part left lent (`srvBeOwnLent`). -/
 theorem srvBeOwn_share (s : Loc) (E : apply.AEnv GF) :
-    srvBeOwn (GF := GF) s E ⊢ srvBeOwnLent s E ∗ ∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗
+    srvBeOwn (GF := GF) s E lw ⊢ srvBeOwnLent s E lw ∗ ∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗
       inv shareN (srvShare E.γ d E.γl) ∗ srvShareQ E.γ d := by
   iintro H
   iunfold srvBeOwn at H
-  icases H with ⟨%d, %Hd, Hbe, Hg, #Hro, Hpl, Hrt, Hlv, #Hsh, HrQ⟩
-  isplitl [Hbe Hg Hpl Hrt Hlv]
+  icases H with ⟨%d, %Hd, Hbe, Hg, #Hro, Hpl, Hrt, Hlv, #Hsh, HrQ, Hlh, Hub⟩
+  isplitl [Hbe Hg Hpl Hrt Hlv Hlh Hub]
   · iunfold srvBeOwnLent
     iexists d
-    iframe Hbe Hg Hro Hpl Hrt Hlv Hsh
+    iframe Hbe Hg Hro Hpl Hrt Hlv Hsh Hlh Hub
     ipureintro; exact Hd
   iexists d
   iframe Hsh HrQ
@@ -1774,7 +1795,7 @@ theorem bkRTOf_srv (E : apply.AEnv GF) (d : mvcc.KBReal) (hd : E.BkTie = srvBkTi
 
 /-- The apply thread's part of `s.be`, lent from its applier state (S7b). -/
 theorem srvApplyKV_beOwn (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV) :
-    srvApplyKV (GF := GF) s E γw x ⊢ srvBeOwn s E ∗ (srvBeOwn s E -∗ srvApplyKV s E γw x) := by
+    srvApplyKV (GF := GF) s E γw γA lw x ⊢ srvBeOwn s E lw ∗ (srvBeOwn s E lw -∗ srvApplyKV s E γw γA lw x) := by
   iintro H
   iunfold srvApplyKV at H
   icases H with ⟨%ua, Hua, #Hap, Hkv, Hbo, Hrest⟩
@@ -1883,8 +1904,8 @@ applier state's part of `s.be`, `srvBeOwn`). -/
 theorem srvWTPool_take_at (s : Loc) (E : apply.AEnv GF) (γp : WTNames) (γw : GName)
     (x : apply.ApplyKV)
     (v : w64) (hv : uint.Z v + 1 < 2 ^ 64) :
-    ⊢ srvWTPool (GF := GF) E γp -∗ ⧗ 1 -∗ £ 1 -∗ srvWTAt γp.cnt v -∗ srvApplyKV s E γw x ={⊤}=∗
-      srvWT E ∗ srvWTAt γp.cnt (v + W64 1) ∗ srvApplyKV s E γw x := by
+    ⊢ srvWTPool (GF := GF) E γp -∗ ⧗ 1 -∗ £ 1 -∗ srvWTAt γp.cnt v -∗ srvApplyKV s E γw γA lw x ={⊤}=∗
+      srvWT E ∗ srvWTAt γp.cnt (v + W64 1) ∗ srvApplyKV s E γw γA lw x := by
   iintro #Hp Hr Hlc #Hv HKV
   icases srvApplyKV_beOwn s E γw x $$ HKV with ⟨Hbo, HKV⟩
   icases srvBeOwn_frag s E $$ Hbo with ⟨%d, %Hd, Hg, Hbo⟩
@@ -1904,8 +1925,8 @@ count `srvWTTaken`, with no bound on it: the count is a natural number). -/
 theorem srvWTPool_take_n (s : Loc) (E : apply.AEnv GF) (γp : WTNames) (γw : GName)
     (x : apply.ApplyKV)
     (n : Nat) :
-    ⊢ srvWTPool (GF := GF) E γp -∗ ⧗ 1 -∗ £ 1 -∗ srvWTTaken γp.cnt n -∗ srvApplyKV s E γw x ={⊤}=∗
-      srvWT E ∗ srvWTTaken γp.cnt (n + 1) ∗ srvApplyKV s E γw x := by
+    ⊢ srvWTPool (GF := GF) E γp -∗ ⧗ 1 -∗ £ 1 -∗ srvWTTaken γp.cnt n -∗ srvApplyKV s E γw γA lw x ={⊤}=∗
+      srvWT E ∗ srvWTTaken γp.cnt (n + 1) ∗ srvApplyKV s E γw γA lw x := by
   iintro #Hp Hr Hlc #Hv HKV
   icases srvApplyKV_beOwn s E γw x $$ HKV with ⟨Hbo, HKV⟩
   icases srvBeOwn_frag s E $$ Hbo with ⟨%d, %Hd, Hg, Hbo⟩
@@ -1939,8 +1960,8 @@ theorem srvWTPool_take_extra_d (E : apply.AEnv GF) (γp : WTNames) (d : mvcc.KBR
 
 /-- `srvWTPool_take_extra_d` at the apply thread's backend (`srvBeOwn`). -/
 theorem srvWTPool_take_extra (s : Loc) (E : apply.AEnv GF) (γp : WTNames) :
-    ⊢ srvWTPool (GF := GF) E γp -∗ ⧗ 1 -∗ £ 1 -∗ srvBeOwn s E ={⊤}=∗
-      srvWT E ∗ srvBeOwn s E := by
+    ⊢ srvWTPool (GF := GF) E γp -∗ ⧗ 1 -∗ £ 1 -∗ srvBeOwn s E lw ={⊤}=∗
+      srvWT E ∗ srvBeOwn s E lw := by
   iintro #Hp Hr Hlc Hbo
   icases srvBeOwn_frag s E $$ Hbo with ⟨%d, %Hd, Hg, Hbo⟩
   imod srvWTPool_take_extra_d E γp d _ $$ Hp Hr Hlc Hg with ⟨Ht, Hg⟩
@@ -1955,8 +1976,8 @@ theorem srvWTPool_take_extra (s : Loc) (E : apply.AEnv GF) (γp : WTNames) :
 
 /-- (D22 S-l sender) **The merged snapshot's two write tokens**, for two receipts. -/
 theorem srvWTPool_take_two (s : Loc) (E : apply.AEnv GF) (γp : WTNames) :
-    ⊢ srvWTPool (GF := GF) E γp -∗ ⧗ 1 -∗ ⧗ 1 -∗ £ 1 -∗ £ 1 -∗ srvBeOwn s E ={⊤}=∗
-      srvWT E ∗ srvWT E ∗ srvBeOwn s E := by
+    ⊢ srvWTPool (GF := GF) E γp -∗ ⧗ 1 -∗ ⧗ 1 -∗ £ 1 -∗ £ 1 -∗ srvBeOwn s E lw ={⊤}=∗
+      srvWT E ∗ srvWT E ∗ srvBeOwn s E lw := by
   iintro #Hp Hr1 Hr2 Hlc1 Hlc2 Hbo
   imod srvWTPool_take_extra s E γp $$ Hp Hr1 Hlc1 Hbo with ⟨Ht1, Hbo⟩
   imod srvWTPool_take_extra s E γp $$ Hp Hr2 Hlc2 Hbo with ⟨Ht2, Hbo⟩
