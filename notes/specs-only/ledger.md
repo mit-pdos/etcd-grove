@@ -8,6 +8,39 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-10: #85 A9 (`bootClusterRows.spec`): `memberDirIs` without the opaque `peerURLsOk`; the lock invariant's members exact (I5, guarded by the removed map); `Members.spec`'s post the exact list; `clusterBuilt` carries `c ≠ null`; the law's premise at the lock's instance (coordinator-E #85 7588466241, 7590459570)
+
+- **`memberDirIs`** (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvApRes.lean`, defs tier). BEFORE: its pure part
+  `⌜membership.peerURLsOk pus ∧ pus = dir id⌝`. AFTER: `⌜pus = dir id⌝`. `peerURLsOk` stays an `opaque` (E's Q1 (c));
+  nothing reads it from `memberDirIs` (an opaque: its readers, `NewServer{,R}`/`SnapApplyWalk`'s re-added peers, use
+  `pus = dir id` and the directory's `netDirOk`, `addPeer_dir`). Why not the plain-URL facts in its place (Q1 (c)'s
+  suggestion): `memberDirIs` is in `bootOk`'s `Hmembers`, the post of the four `bootstrap.wp_proof*` axioms, whose
+  premises give `bootGo.bootURLsPlain` (`http.urlRootPlain`: a host, no port) and not `netDirOk`, so a post claiming
+  `types.plainPeerURL` (host:port) would claim what their premises do not give. Dropping the conjunct claims less.
+  `memberRO`'s `peerURLsOk` (the remotes) is unchanged.
+- **Lock invariant** (`api/membership/Defs.lean`, I5). `rcLockInv c γcv U` gains a last conjunct `⌜memExact U mem ∅⌝`,
+  `rcLockInvG c RM γcv U` `⌜memExact U mem rm⌝`: every member under its own id, and every id of `U` a member **or
+  removed** (`rm`, the cluster's `removed` map). The static-membership condition is "no member removed" (`rm = ∅`, the
+  static instance `rcStatic`/`rcLockInv`): there the members are exactly `U`'s ids (with `memUrlsOk`, `U`'s peer URLs).
+  A dynamic cluster (`rcDyn`) keeps it with its removals exempt: `RemoveMember` deletes the member and sets
+  `c.removed[id] = true` (`cluster.go`, `RemoveMember`), the other writers insert under the member's own id or rewrite
+  one in place. Go: `c.members[m.ID] = m` (`NewClusterFromURLsMap`, `AddMember`), `UpdateAttributes` and
+  `PromoteMember` rewrite `c.members[id]`, `Recover` loads the bucket's members, each under its id (`memBucketsOk`)
+  and (B6′) with the in-memory ids. A conjunct of its own, beside `rcLocalIn` (F-1 composes).
+- **`Members.spec`** (`Spec/.../membership/RaftCluster__Members.lean`). BEFORE: owned clones, no values. AFTER: at the
+  URLs `U` (`isRaftClusterGU c RM U`) and a fact `Pr` of the removed map the side condition gives: the clones with
+  their values, ids increasing, each with `U`'s peer URLs, every id of `U` among them or removed (`membersExactOk`).
+  `spec_static` (its callers' form) unchanged; `spec_staticU` the static instance's exact list.
+- **`clusterBuilt`** (`BootParts.lean`): gains `⌜c ≠ null⌝` (last), from `NewClusterFromURLsMap.spec`'s post.
+- **Law** (`Spec/.../etcdserver/bootClusterRows.lean`, restated in place). Premise `isRaftCluster c` (some `U`) becomes
+  `isPkgInit` of membership ∗ `isRaftClusterU c (memUrls (bootGo.memMap U t))` (the instance `Finalize` makes); the
+  conclusion's `⌜c ≠ null⌝` leaves (`Finalize` has it from `clusterBuilt`). Proved.
+- **Trust.** The four `bootstrap.wp_proof*` axioms' posts (`bootOk`): `rcLockInv` claims more (I5, true of Go as above);
+  `memberDirIs` claims less. No other axiom concludes either (reach gate, 2026-12-10, bdH).
+- **SpecPlan.** No plan spec names `memberDirIs`, `rcLockInv` or `clusterBuilt`.
+- **Decision.** coordinator-E #85 7588466241, 7590459570 (Q1 (c), Q2, Q3, Q4); the drop of `peerURLsOk` from
+  `memberDirIs` in place of plain-URL facts is bdH's, for the reason above: to E with the report.
+
 ## 2026-12-09: hNS H7 vse-wo: `WAL.ReadAll.spec` sees the torn incarnation (R1, `Pt`), and `bootstrapWALFromSnapshot` does not return on one (`wp_tornLentG`, `haveTorn`'s `(false, nil)` half); U1 on `wal.Unsaved.spec` (after the fork's `Unsaved` fix of a CRC-record gap, option (a)); the general write-order strengthening of VSE's torn arm retracted (H7 lead relaying coordinator-E's ruling of 2026-12-09)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/wal/Unsaved.lean` (`wal.Unsaved.spec`, post) and
