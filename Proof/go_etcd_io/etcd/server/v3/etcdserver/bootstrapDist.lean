@@ -58,7 +58,7 @@ Why it is true of Go (`server/etcdserver/bootstrap.go:53-160` at the etcd pin `e
 directory and the snapshotter, makes the round tripper (`rafthttp.NewRoundTripper`, peer TLS empty:
 `bootCfgOk`'s `tlsEmpty`; an error returned), opens the backend, and builds the cluster
 (`bootstrapNewClusterNoWAL`): `VerifyBootstrap` (`advertiseMatchesCluster`: this member's one URL equals its
-entry's, so `URLStringsEqual` answers `true` with no DNS, and `Sort` of a one-element slice writes nothing),
+entry's, so `URLStringsEqual` finds them equal after `normalizeHost` (`host_normalize.go:24-28`) with no DNS, and `Sort` of a one-element slice writes nothing),
 `NewClusterFromURLsMap`, then `isMemberBootstrapped`, which sends `GET <url>/members` to each other member's
 peer URL (`http://a`, `a`'s HTTP protocol a raft network's `raftProto`, `bootRTOk`; no proxy) through an `http.Client` with the
 bootstrap timeout: a dial refused, a timeout, a body that does not parse or a member list without this member

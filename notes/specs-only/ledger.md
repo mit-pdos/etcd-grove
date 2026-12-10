@@ -96,6 +96,28 @@ One entry per defect, newest first, in this format:
   specs are in its import cone: rebuild only).
 - **Decision.** U1 + R1 + `haveTorn`: coordinator-E's ruling of 2026-12-09 (relayed by the H7 lead). The retraction:
   the same ruling (the certified route dropped; M5 decides between W-SYNC and the certified form for all three laws).
+## 2026-12-10: #85 A10 (`advertiseMatchesCluster.specOne`) and A11 (`zap.Logger.Named` made an axiom)
+- **A10, a new pending spec text** (`Spec/go_etcd_io/etcd/server/v3/config/ServerConfig__advertiseMatchesClusterOne.lean`,
+  `config.ServerConfig.advertiseMatchesCluster.specOne`). It is `advertiseMatchesCluster.spec` with the added premise
+  `(urls cfg.Name').length ≤ 1`.
+  - **Defect fixed:** the 2026-11-24 entry ("the member's own initial-cluster URL slice is sorted in place"). `urls.Sort()`
+    on a slice of length ≤ 1 swaps nothing, so the `↦*□` slice stays as given.
+  - **Status:** not proved; a pending hypothesis (names only: `netutil.URLStringsEqual`). The false `spec` stays unlinked
+    once the dist chain takes `specOne` (`VerifyBootstrap` → `bootstrapNewClusterNoWAL` → `bootstrapCluster` at the
+    one-URL shape: to do).
+  - **Discharge:** translate `normalizeHost`'s IPv4 path, plus a `netip` `z4`/`z6noz` init model (#85 7589179295,
+    deferred).
+  - **IPv4-literal host:** E's (c) named it as a premise. It is not needed for this post (`True`: any error), so it is not
+    in the text. It becomes needed only for a post `err = nil`, which nothing uses.
+  - **Decision:** coordinator-E #85 7589218584 (c).
+- **A11, a pending hypothesis made an axiom:** `zap.Logger.Named.wp_proof : zap.Logger.Named.spec`
+  (`Proof/go_uber_org/zap/Logger__Named.lean`), same statement.
+  - **Why not proved:** `clone`'s whole-struct load needs 10 fields, and `zapLoggerOk` gives 7.
+  - **Review:** `notes/axiom-review/zap-logger-named.md` (survives). Audit row added.
+  - **Retirement:** `zap.nopLogger` gains the 3 fields, with the polarity walk over the axioms that mention `zapLoggerOk`.
+  - **Decision:** coordinator-E #85 7589287168 (ii). Goes in the next Frans packet.
+- **SpecPlan:** to compare at landing (`SpecPlan/Spec/go_etcd_io/etcd/server/v3/config/`, `SpecPlan/Spec/go_uber_org/zap/`).
+
 ## 2026-12-10: #92 item 4 (`I_comp_boot_fresh`): `compDiskF` gains the snapshot map's name and the lifecycle's tie; `compPreCreate.law` (gaps 1-3, proving-2's ruling #92 7575762587)
 
 - **Definitions** (`Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/robust/CompRealize.lean`, `compDiskF`; defs
