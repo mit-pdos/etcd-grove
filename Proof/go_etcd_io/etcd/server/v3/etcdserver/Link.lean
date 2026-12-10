@@ -24,6 +24,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeRequest__GetK
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeRequest__GetRangeEnd
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.version.DowngradeInfo__JSONModelMarshalPtr
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__AddMember
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Alarm
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__AppliedIndex
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__ApplyWait
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__AuthDisable
@@ -2546,6 +2547,10 @@ theorem encoding.json.wp_MarshalMember [HasExt reflectExt] :
 theorem EtcdServer.wp_AddMember [HasExt reflectExt] :
     EtcdServer.AddMember.spec (GF := GF) (hG := hG) :=
   EtcdServer.AddMember.wp_proof EtcdServer.wp_checkMembershipOperationPermission raftpb.ConfChangeType.wp_Enum encoding.json.wp_MarshalMember
+
+theorem EtcdServer.wp_Alarm :
+    EtcdServer.Alarm.spec (GF := GF) (hG := hG) :=
+  EtcdServer.Alarm.wp_proof
 
 theorem EtcdServer.wp_getAppliedIndex :
     EtcdServer.getAppliedIndex.spec (GF := GF) (hG := hG) :=

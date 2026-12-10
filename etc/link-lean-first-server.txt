@@ -520,6 +520,9 @@ EtcdServer__RoleGet:
 EtcdServer__RoleList:
 EtcdServer__RoleRevokePermission:
 EtcdServer__RoleDelete:
+# (#89 step 5, 2026-12-10) the alarm proposal, `raftRequest` on `{Alarm: r}` taken as the same contract
+# `authRaftOk` (`reqPropOk` has no alarm request yet; `AlarmEntry.lean`): no callee, no caller yet.
+EtcdServer__Alarm:
 EtcdServer__parseProposeCtxErr: errors_IsCtxErr time_Time__After EtcdServer__getLead EtcdServer__MemberID RaftCluster__Members etcdserver_isConnectedToQuorumSince etcdserver_isConnectedSince
 EtcdServer__processInternalRaftRequestOnce: EtcdServer__getAppliedIndex EtcdServer__getCommittedIndex EtcdServer__FeatureEnabled exceedsRequestLimit idutil_Generator__Next EtcdServer__AuthInfoFromCtx getRequestType proto_MarshalIRR config_ServerConfig__ReqTimeout trace_SpanFromContext EtcdServer__parseProposeCtxErr context_ErrDone strconv_FormatBool time_Duration__Seconds prometheus_HistogramVec__WithLabelValues
 EtcdServer__raftRequest: EtcdServer__processInternalRaftRequestOnce trace_SpanFromContext context_ValueStartTime traceutil_Trace__GetStartTime traceutil_Trace__SetStartTime traceutil_Trace__InsertStep traceutil_Trace__LogIfLong
