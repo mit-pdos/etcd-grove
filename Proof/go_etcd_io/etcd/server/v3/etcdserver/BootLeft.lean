@@ -328,6 +328,187 @@ theorem walAreaBlankA_tornA (a : WalA GF) (dir : GoString) : walAreaBlankA a dir
   iframe Hd Hn Hu Hc
   ipureintro; exact hf
 
+/-! ### (D)'s data side: a well-formed database (F12 (D1) dfix, 2026-12-10, coordinator-E #84 7594476060)
+
+d4's text (`i85-bootdist-d` @ `1fcef41835`, `BootLeftDWF.lean`; ledger "F12 (D1) dfix (a)"), names kept. Go's `haveWAL`
+path at (D) reads the backend (`bootstrap.go:308` `bootstrapBackend(cfg, true)`): it opens the database and reads its
+meta keys (`:326` `ci.ConsistentIndex()`, `schema/cindex.go:39-51`: `binary.BigEndian.Uint64` panics on a value shorter
+than 8 bytes, `TestDfixMalformedCIPanics`), then checks them against the WAL (`recoverSnapshot`).
+`bootstrapBackend.specRestartAt` asks of the backend exactly: its name holding a database `D` (`backend.fileHolds`),
+`D`'s meta keys well formed at `m0` (`metaIs D m0`), and the stored pair `0` or committed
+(`⌜m0.1 = 0⌝ ∨ □ srvCIPair cl m0.1 m0.2`). Its other reads (the `confState`, the buckets `Validate` and
+`recoverSnapshot` decode) ask nothing more of `D`.
+
+* `bootLeft.dbWF cl D`: `D`'s meta keys well formed at a stored index `i` and its stored term, the pair `0` or committed;
+* `bootLeft.dbLeftD cl i`: the file of inode `i` at `member/snap/db` a durable database holding such a `D` (no
+  interrupted `init`: at (D) `NewServer`'s `bbolt.Open` finished `init`, with its `fsync`, before the raft loop's first
+  `Save`; item 5's window, E #84 7593617885, loses `db`'s name, not the init);
+* `snapLeftP`, `memberLeftP`, `dataLeftP`, `dataAreaLeftAP P a d`: `snapLeft`, `memberLeft`, `dataLeft`,
+  `dataAreaLeftA` at `blank = true` with `dbLeft i true` replaced by any `P i` (the member and snapshot directories
+  present: at `blank = true` their absent arms are `False`; an absent `db` stays, `snapLeftP`'s first arm);
+  `dataAreaLeftAD a d cl := dataAreaLeftAP (dbLeftD cl) a d`. `dataAreaLeftAP_left`: at a `P` below `dbLeft … true` it is
+  `dataAreaLeftA a d true`. `snapLeftP` also carries #85's two facts of `snapLeft` (coordinator-E #85 7589083034,
+  7590110267: names outside `snap.snapDirNames` at most 255 bytes, every `snap.snapDBName i` free), which
+  `snapLeftP_left` forgets here.
+* `dbSideFP`, `dataMemFP`: d4's pipeline states over `P` (the backend's name `sd/db`; the data directory after
+  `TouchDirAll(d/member)`). -/
+
+/-- **A well-formed backend database** (F12 (D1) dfix): its meta keys well formed at a stored index `i` and its stored
+term (`metaIs`: each of `consistent_index` and `term` absent or an 8-byte big-endian value, what
+`schema.UnsafeReadConsistentIndex` reads without panicking), the pair `0` or a committed entry's (`srvCIPair`). -/
+def bootLeft.dbWF (cl : Cluster) (D : backend.Data) : IProp GF :=
+  iprop(∃ i : w64, ⌜metaIs D (i, metaTermOf D)⌝ ∗ (⌜i = W64 0⌝ ∨ srvCIPair cl i (metaTermOf D)))
+
+/-- The empty database is well formed (no meta keys: the pair `(0, 0)`). -/
+theorem bootLeft.dbWF_empty (cl : Cluster) : ⊢ bootLeft.dbWF (GF := GF) cl ∅ := by
+  unfold bootLeft.dbWF
+  iexists W64 0
+  isplitr
+  · ipureintro
+    have h0 : ∀ n k, backend.dget (∅ : backend.Data) n k = none := fun _ _ => rfl
+    have ht : metaTermOf (∅ : backend.Data) = W64 0 := by unfold metaTermOf; rw [h0]
+    rw [ht]
+    exact ⟨by rw [h0]; rfl, by rw [h0]; rfl⟩
+  ileft; ipureintro; rfl
+
+section inst
+variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
+
+/-- **`member/snap/db`'s file at (D)** (F12 (D1) dfix): a durable database holding well-formed data
+(`bootLeft.dbWF`). -/
+def bootLeft.dbLeftD (cl : Cluster) (i : Fs.Ino) : IProp GF :=
+  iprop(∃ D : bbolt.Data, bbolt.fileHoldsMDur i D ∗ bootLeft.dbWF cl D)
+
+/-- `snapLeft js hs true` with `db`'s file `P`. -/
+def bootLeft.snapLeftP (P : Fs.Ino → IProp GF) (js : Fs.Ino) (hs : Fs.NamesH) : IProp GF :=
+  iprop(⌜namesIn hs [go!".touch", go!"db"]⌝ ∗ touchLeft hs ∗
+    (⌜hs.cur !! go!"db" = none⌝ ∨ ∃ i, ⌜hs.cur !! go!"db" = some (.file i)⌝ ∗ P i) ∗
+    ⌜∀ (b : GoString) (K : Nat → Prop) (J' : Fs.Ino), (Fs.NameSet.except snap.snapDirNames).Mem b →
+      hs.valAfter js K b ≠ some (.dir J')⌝ ∗
+    ⌜∀ (b : GoString) (K : Nat → Prop), (Fs.NameSet.except snap.snapDirNames).Mem b →
+      hs.valAfter js K b ≠ none → b.length ≤ 255⌝ ∗
+    ⌜∀ (i : w64) (K : Nat → Prop), hs.valAfter js K (snap.snapDBName i) = none⌝)
+
+/-- `memberLeft hm true` with `db`'s file `P` (`member/snap` present). -/
+def bootLeft.memberLeftP (P : Fs.Ino → IProp GF) (hm : Fs.NamesH) : IProp GF :=
+  iprop(⌜namesIn hm [go!".touch", go!"snap"]⌝ ∗ touchLeft hm ∗
+    ∃ (js : Fs.Ino) (hs : Fs.NamesH), ⌜hm.cur !! go!"snap" = some (.dir js)⌝ ∗
+      Fs.osNames js (.except []) (DFrac.own 1) hs ∗ bootLeft.snapLeftP P js hs)
+
+/-- `dataLeft h true` with `db`'s file `P` (`member` present). -/
+def bootLeft.dataLeftP (P : Fs.Ino → IProp GF) (h : Fs.NamesH) : IProp GF :=
+  iprop(⌜namesIn h [go!".touch", go!"member"]⌝ ∗ touchLeft h ∗
+    ∃ (jm : Fs.Ino) (hm : Fs.NamesH), ⌜h.cur !! go!"member" = some (.dir jm)⌝ ∗
+      Fs.osNames jm (.except []) (DFrac.own 1) hm ∗ bootLeft.memberLeftP P hm)
+
+theorem bootLeft.snapLeftP_left (P : Fs.Ino → IProp GF) (hP : ∀ i, P i ⊢ dbLeft i true) (js : Fs.Ino)
+    (hs : Fs.NamesH) : bootLeft.snapLeftP P js hs ⊢ snapLeft js hs true := by
+  unfold bootLeft.snapLeftP snapLeft
+  iintro ⟨%h1, Ht, Hdb, %h2, %h3, %h4⟩
+  iframe Ht
+  isplitr [Hdb]
+  · ipureintro; exact h1
+  isplitl [Hdb]
+  · icases Hdb with (%hn | ⟨%i, %hi, Hi⟩)
+    · ileft; ipureintro; exact hn
+    · iright; iexists i
+      isplitr
+      · ipureintro; exact hi
+      iapply hP i $$ Hi
+  ipureintro; first | exact ⟨h2, h3, h4⟩ | exact h2
+
+theorem bootLeft.memberLeftP_left (P : Fs.Ino → IProp GF) (hP : ∀ i, P i ⊢ dbLeft i true) (hm : Fs.NamesH) :
+    bootLeft.memberLeftP P hm ⊢ memberLeft hm true := by
+  unfold bootLeft.memberLeftP memberLeft
+  iintro ⟨%h1, Ht, %js, %hs, %hj, Hn, Hs⟩
+  iframe Ht
+  isplitr [Hn Hs]
+  · ipureintro; exact h1
+  iright
+  iexists js, hs
+  iframe Hn
+  isplitr
+  · ipureintro; exact hj
+  iapply bootLeft.snapLeftP_left P hP $$ Hs
+
+theorem bootLeft.dataLeftP_left (P : Fs.Ino → IProp GF) (hP : ∀ i, P i ⊢ dbLeft i true) (h : Fs.NamesH) :
+    bootLeft.dataLeftP P h ⊢ dataLeft h true := by
+  unfold bootLeft.dataLeftP dataLeft
+  iintro ⟨%h1, Ht, %jm, %hm, %hj, Hn, Hm⟩
+  iframe Ht
+  isplitr [Hn Hm]
+  · ipureintro; exact h1
+  iright
+  iexists jm, hm
+  iframe Hn
+  isplitr
+  · ipureintro; exact hj
+  iapply bootLeft.memberLeftP_left P hP $$ Hm
+
+/-- The (D) file is a leftover of a first start after `wal.Create`. -/
+theorem bootLeft.dbLeftD_left (cl : Cluster) (i : Fs.Ino) : bootLeft.dbLeftD (GF := GF) cl i ⊢ dbLeft i true := by
+  unfold bootLeft.dbLeftD dbLeft
+  iintro ⟨%D, Hf, -⟩
+  iright; iright
+  iexists D
+  iframe Hf
+  ipureintro; exact Or.inl rfl
+
+/-- **The backend's name `sd/db` with `db`'s file `P`** (d4's `bootLeft.dbSideF … true`'s text). -/
+def bootLeft.dbSideFP (P : Fs.Ino → IProp GF) (sd : GoString) : IProp GF :=
+  iprop(∃ (R : Fs.Roots) (dq : DFrac) (j : Fs.Ino) (qc : Qp) (h : Fs.NamesH),
+    Fs.osInv ∗ Fs.osSharedInv R ∗ Fs.osPathS R sd dq j ∗ Fs.osCallPerm (Fs.callKey R sd) qc ∗
+    Fs.osNames j (.only [go!"db"]) (DFrac.own 1) h ∗
+    (⌜h.cur !! go!"db" = none⌝ ∨ ∃ i, ⌜h.cur !! go!"db" = some (.file i)⌝ ∗ P i))
+
+/-- **The data directory after `TouchDirAll(d/member)` with `db`'s file `P`** (d4's `bootLeft.dataMemF … true`'s
+text, `member/snap` present). -/
+def bootLeft.dataMemFP (P : Fs.Ino → IProp GF) (R : Fs.Roots) (r d : GoString) : IProp GF :=
+  iprop(∃ (jd : Fs.Ino) (h : Fs.NamesH) (jm : Fs.Ino) (hm : Fs.NamesH),
+    ⌜(d, jd) ∈ R ∧ d ≠ r ∧ cleanAbsPath d ∧ d.length < 4096 ∧ namesIn h [go!".touch", go!"member"] ∧
+      h.cur !! go!"member" = some (.dir jm) ∧ namesIn hm [go!".touch", go!"snap"] ∧
+      hm.cur !! go!".touch" = none⌝ ∗
+    Fs.osInv ∗ Fs.osSharedInv R ∗ Fs.osAboveInv ∗ Fs.osPathS R d (DFrac.own 1) jd ∗
+    Fs.osCallPerm (Fs.callKey R d) 1 ∗ Fs.osNames jd (.except []) (DFrac.own 1) h ∗ touchLeft h ∗
+    Fs.osNames jm (.except []) (DFrac.own 1) hm ∗
+    ∃ (js : Fs.Ino) (hs : Fs.NamesH), ⌜hm.cur !! go!"snap" = some (.dir js)⌝ ∗
+      Fs.osNames js (.except []) (DFrac.own 1) hs ∗ bootLeft.snapLeftP P js hs)
+
+end inst
+
+/-- **The data directory `d` with (D)'s leftovers, `db`'s file `P`** (`dataAreaLeftA a d true`'s text). -/
+def bootLeft.dataAreaLeftAP (P : Fs.Ino → IProp GF) (a : WalA GF) (d : GoString) : IProp GF :=
+  iprop(∃ (jd : Fs.Ino) (h : Fs.NamesH),
+    ⌜(d, jd) ∈ a.R ∧ d ≠ a.r ∧ cleanAbsPath d ∧ d.length < 4096⌝ ∗
+    (letI := a.ext; letI := a.semOk; letI := a.has
+     iprop(Fs.osInv ∗ Fs.osSharedInv a.R ∗ Fs.osAboveInv ∗ Fs.osPathS a.R d (DFrac.own 1) jd ∗
+      Fs.osCallPerm (Fs.callKey a.R d) 1 ∗ Fs.osNames jd (.except []) (DFrac.own 1) h ∗ bootLeft.dataLeftP P h)))
+
+/-- **The data directory `d` with (D)'s leftovers** (F12 (D1) dfix, coordinator-E #84 7594476060):
+`dataAreaLeftA a d true` with `db` absent or a durable well-formed database at the cluster `cl`
+(`bootLeft.dbLeftD`). -/
+def bootLeft.dataAreaLeftAD (a : WalA GF) (d : GoString) (cl : Cluster) : IProp GF :=
+  bootLeft.dataAreaLeftAP (letI := a.ext; letI := a.semOk; letI := a.has; bootLeft.dbLeftD cl) a d
+
+/-- At a `P` below `dbLeft … true`, the data side is `dataAreaLeftA a d true`. -/
+theorem bootLeft.dataAreaLeftAP_left (P : Fs.Ino → IProp GF) (a : WalA GF) (d : GoString)
+    (hP : letI := a.ext; letI := a.semOk; letI := a.has; ∀ i, P i ⊢ dbLeft i true) :
+    bootLeft.dataAreaLeftAP P a d ⊢ dataAreaLeftA a d true := by
+  unfold bootLeft.dataAreaLeftAP dataAreaLeftA
+  letI := a.ext; letI := a.semOk; letI := a.has
+  iintro ⟨%jd, %h, %hp, Hi, Hs, Ha, Hp, Hc, Hn, Hl⟩
+  iexists jd, h
+  iframe Hi Hs Ha Hp Hc Hn
+  isplitr [Hl]
+  · ipureintro; exact hp
+  iapply bootLeft.dataLeftP_left P hP $$ Hl
+
+/-- **(D) narrows**: `dataAreaLeftAD a d cl ⊢ dataAreaLeftA a d true`. -/
+theorem bootLeft.dataAreaLeftAD_left (a : WalA GF) (d : GoString) (cl : Cluster) :
+    bootLeft.dataAreaLeftAD a d cl ⊢ dataAreaLeftA a d true :=
+  bootLeft.dataAreaLeftAP_left _ a d (fun i => by
+    letI := a.ext; letI := a.semOk; letI := a.has; exact bootLeft.dbLeftD_left cl i)
+
 /-- **A member's areas after crashes inside earlier first starts** (B4 S1): at one WAL area `a` (as
 `memberAreasFresh`), (A) the WAL area fresh (`walAreaFreshA`, a `wal.tmp` leftover admitted) and the data directory
 with leftovers from before `wal.Create`, or (B) the WAL area holding a blank WAL and the data directory with any
@@ -335,24 +516,28 @@ leftovers of a first start (`db` any database), or (C) (B4 S17, 2026-12-04) the 
 name may not be durable (`walAreaUnnamedA`) and the data directory with leftovers from before `wal.Create`, or (D)
 (F12 (D1), 2026-12-10) the WAL area holding the named blank WAL whose files may hold a torn first `Save`, not known
 clean (`walAreaTornA`, whose docstring gives Go's answer: `Unsaved` `true` and the discard, or an error return or
-`Fatal` before `catchUpWithBackend`), and the data directory with any leftovers. (D) contains (B)
-(`walAreaBlankA_tornA`); it is kept apart because the clean token is what the proved first-start path of (B) uses. -/
-def memberAreasLeft (d : GoString) : IProp GF :=
+`Fatal` before `catchUpWithBackend`), and (F12 (D1) dfix, 2026-12-10, coordinator-E #84 7594476060) the data directory with a first start's
+leftovers whose `db` is absent or a durable database with well-formed meta keys at the member's cluster `cl`
+(`bootLeft.dataAreaLeftAD`: what `bootstrapBackend(cfg, true)` reads without panicking, `bootLeft.dbWF`). (D)'s WAL
+area contains (B)'s (`walAreaBlankA_tornA`); it is kept apart because the clean token is what the proved first-start
+path of (B) uses. -/
+def memberAreasLeft (cl : Cluster) (d : GoString) : IProp GF :=
   iprop(∃ a : WalA GF,
     (walAreaFreshA a (srvWalDirOf d) ∗ dataAreaLeftA a d false) ∨
     (walAreaBlankA a (srvWalDirOf d) ∗ dataAreaLeftA a d true) ∨
     (walAreaUnnamedA a (srvWalDirOf d) ∗ dataAreaLeftA a d false) ∨
-    (walAreaTornA a (srvWalDirOf d) ∗ dataAreaLeftA a d true))
+    (walAreaTornA a (srvWalDirOf d) ∗ bootLeft.dataAreaLeftAD a d cl))
 
 /-- **What a first start's `bootstrap` may find, widened to a first start's leftovers** (B4 S1; the proposed
 precondition of `bootstrap.wp_proof_dist` in place of `wal.bootRes`, `notes/etcd-crash-b4-trusted.md`): the dedicated
-WAL directory the member's, and the member's areas with leftovers (`memberAreasLeft`). `wal.bootRes cfg` is an
-instance (`wal.bootRes_bootResLeftD`). -/
-def wal.bootResLeftD (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : IProp GF :=
-  iprop(⌜cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝ ∗ memberAreasLeft cfg.DataDir')
+WAL directory the member's, and the member's areas with leftovers (`memberAreasLeft`, at the member's cluster `cl`,
+F12 (D1) dfix: case (D)'s `db` well formed at `cl`). `wal.bootRes cfg` is an instance (`wal.bootRes_bootResLeftD`). -/
+def wal.bootResLeftD (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (cl : Cluster) : IProp GF :=
+  iprop(⌜cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝ ∗ memberAreasLeft cl cfg.DataDir')
 
 /-- **The fresh areas are leftovers** (case (A) with no name). -/
-theorem memberAreasFresh_left (d : GoString) : memberAreasFresh (GF := GF) d ⊢ memberAreasLeft d := by
+theorem memberAreasFresh_left (cl : Cluster) (d : GoString) :
+    memberAreasFresh (GF := GF) d ⊢ memberAreasLeft cl d := by
   unfold memberAreasFresh memberAreasLeft
   iintro ⟨%a, Hw, %jd, %h, %hp, Hd⟩
   iexists a
@@ -370,14 +555,14 @@ theorem memberAreasFresh_left (d : GoString) : memberAreasFresh (GF := GF) d ⊢
 
 /-- **The widening only weakens the precondition**: `wal.bootRes cfg ⊢ wal.bootResLeftD cfg`. -/
 theorem wal.bootRes_bootResLeftD [go.Semantics] [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
-    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) :
-    wal.bootRes (GF := GF) cfg ⊢ wal.bootResLeftD cfg := by
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (cl : Cluster) :
+    wal.bootRes (GF := GF) cfg ⊢ wal.bootResLeftD cfg cl := by
   refine (wal.bootRes_iff cfg).1.trans ?_
   iintro ⟨%hw, Ha⟩
   unfold wal.bootResLeftD
   isplitr
   · ipureintro; exact hw
-  iapply memberAreasFresh_left $$ Ha
+  iapply memberAreasFresh_left cl $$ Ha
 
 namespace bkImage
 

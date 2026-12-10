@@ -30982,7 +30982,7 @@ pass at fork `ffcd2bf`).
   sync and reaches the first `Save`, then a power loss that loses `db`'s name; Go is safe on it (bbolt inits a new
   database, `ci = 0`). No `fileInitC` arm: the start that reached (D) finished `bbolt.Open`'s `init`, and the window
   loses the name, not the init. `bootLeft.dataAreaLeftAD_left` forgets back to `dataAreaLeftA a d true`. Polarity: (D)
-  narrows (A)-(C) untouched; against lean, the pre still gains a case, the well-formed (D): claims more only by it. Rows:
+  narrows, (A)-(C) untouched; against lean, the pre still gains a case, the well-formed (D): claims more only by it. Rows:
   `bootstrap.wp_proof_dist` (pre).
 - **Decision:** approved, coordinator-E #84 7594476060 (on the F12 lead's 7594417262; d4 agrees, 7594428542).
 
