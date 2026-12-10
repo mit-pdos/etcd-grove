@@ -267,7 +267,7 @@ private theorem touchAbsent
   ihave Hau := HLm1 $$ %h %hnone HLd
   wp_apply wp_MkdirAll (joinPath (joinPath [] rcs) cs) name (W32 448) R jp qp h q r
       (fun o => iprop(Ld (mkNames jp name h o) ∗ mkHalf LdJ o)) hname hnone hqr (by decide)
-      $$ [Hp Hperm Hn Hau] as %err ⟨#Hfe, Hp, Hperm, %o, %hok, ⟨HLd, Hhalf⟩, Hout⟩
+      $$ [Hp Hperm Hn Hau] as %err ⟨#Hfe, -, Hp, Hperm, %o, %hok, ⟨HLd, Hhalf⟩, Hout⟩
   · rw [← callKey_joinPath hR hm cs]; iframe; (repeat' isplitl []) <;> (first | iassumption | iPkgInit)
   rw [callKey_joinPath hR hm cs]
   ihave Hout : mkOut jp name h (DFrac.own q) o $$ [Hout]

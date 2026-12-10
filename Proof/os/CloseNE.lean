@@ -8,6 +8,7 @@ module
 
 public import Proof.os.NsS
 public import GooseLang.Ext.Fs.NoIoErrSpecs
+public import GooseLang.Ext.Fs.FsNoErr
 
 @[expose] public section
 
@@ -51,6 +52,32 @@ theorem os.File.Close.wp_dirSNE {Sio : IoSet} [FsStepSat (NoIoErr Sio)] (hS : �
   wp_apply wp_osDirCloseSNE hS fd j ph CoPset.subseteq_top $$ Hinv Hosfd
   iapply HΦ
   iempintro
+
+/-- **`Close` of a directory with the failure witness** (#85 A6.1): `wp_dirS`'s post and, on an error, `¬ FsNoErr`
+(when the file system does not fail, `wp_dirSNE` returns `nil`). -/
+theorem os.File.Close.wp_dirSW (f : Loc) (fd : w64) (name : GoString) (j : Ino) (ph : DirPhS) :
+    {{ osInv (GF := GF) ∗ os.ownFile (GF := GF) f fd name (DFrac.own 1) ∗ osDirFdS fd j ph }}
+      (App (Val (f @!! go.GoType.PointerType os.File.ty @!! go!"Close")) (Val #()))
+    {{ (err : GoInterface), RET #err; EtcdGrove.fmtErrorOkOrNil err ∗ EtcdGrove.osErrKnown err ∗
+        ⌜err ≠ interface.nil → ¬ FsNoErr⌝ }} := by
+  by_cases hF : FsNoErr
+  · obtain ⟨Sio, hino, h1, -, -⟩ := hF
+    iintro %Φ Hpre HΦ
+    wp_apply os.File.Close.wp_dirSNE hino f fd name j ph $$ [Hpre]
+    · iexact Hpre
+    iintro -
+    iapply HΦ
+    isplitr
+    · simp only [EtcdGrove.fmtErrorOkOrNil]; ipureintro; trivial
+    isplitr
+    · iapply osErrKnown_nil
+    · ipureintro; intro hc; exact absurd rfl hc
+  · iintro %Φ Hpre HΦ
+    wp_apply os.File.Close.wp_dirS f fd name j ph $$ [Hpre] as %e ⟨#Hok, #Hk⟩
+    · iexact Hpre
+    iapply HΦ
+    iframe #
+    ipureintro; exact fun _ => hF
 
 end proof
 

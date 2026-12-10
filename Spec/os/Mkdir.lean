@@ -14,6 +14,9 @@ fraction keeps it so) and fails: the error is non-nil, the outcome the logged on
   its names (whole, empty, `hJ.next = x + 1`, absent after a crash keeping the `mkdir`: `mkNew`), so a lender of the claim takes its share at the
   step. `none`: no effect, and the error non-nil. The claim is on any names `N` holding `b`, its names
   after at `N` (`mkOutN`; hNS H7, N2-os item 2).
+  The error is non-nil only when the file system can fail or the path does not fit (`¬ FsNoErr ∨
+  ¬ PathFits (child d b)`; i85 A6.1, 2026-12-10): with `d` a directory and `b` free, `mkdir` has a
+  success, which `NoIoErr` makes the outcome (`Fs.wp_osMkdirSW`).
 
 Proved in `Proof/os/Mkdir.lean`. Lean-first (no Rocq counterpart).
 -/
@@ -22,6 +25,7 @@ module
 public import Proof.os.PkgInit
 public import Proof.os.SharedAu
 public import Spec.fmt.ErrorOk
+public import GooseLang.Ext.Fs.FsNoErr
 
 @[expose] public section
 
@@ -73,7 +77,8 @@ abbrev os.Mkdir.specS : Prop :=
       osNames j N (DFrac.own q) h ∗
       osAU (osNames j N (DFrac.own r) h) (fun o => iprop(mkOutN j N b h (DFrac.own r) o ∗ mkNew o)) Q }}
     (App (App (Val (@! os.Mkdir)) (Val #(child d b))) (Val #perm))
-  {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) 1 ∗
+  {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗
+      ⌜err ≠ interface.nil → ¬ FsNoErr ∨ ¬ PathFits (child d b)⌝ ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) 1 ∗
       ∃ o, ⌜err = interface.nil → o.isSome⌝ ∗ Q o ∗ mkOutN j N b h (DFrac.own q) o }}
 
 /-- `specS` with `osAUnc` (`Proof/os/SharedAu.lean`): its opening gets the generation's
@@ -87,7 +92,8 @@ abbrev os.Mkdir.specSnc : Prop :=
       osNames j N (DFrac.own q) h ∗
       osAUnc (osNames j N (DFrac.own r) h) (fun o => iprop(mkOutN j N b h (DFrac.own r) o ∗ mkNew o)) Q }}
     (App (App (Val (@! os.Mkdir)) (Val #(child d b))) (Val #perm))
-  {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) 1 ∗
+  {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗
+      ⌜err ≠ interface.nil → ¬ FsNoErr ∨ ¬ PathFits (child d b)⌝ ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) 1 ∗
       ∃ o, ⌜err = interface.nil → o.isSome⌝ ∗ Q o ∗ mkOutN j N b h (DFrac.own q) o }}
 
 end spec

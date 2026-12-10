@@ -2,11 +2,13 @@
 `(*WAL).renameWAL` over `fsExt`: the proof (W4 of `notes/wal-fsext-plan.md`, sixteenth session; spec
 `Spec/go_etcd_io/etcd/server/v3/storage/wal/WAL__renameWAL.lean`). No `sorry`. The callees'
 specs are its hypotheses: `os.RemoveAll.specAbsentN` (`CreateCallees.lean`), `os.Rename.specDirSnc`,
-`newFilePipeline.spec`, `fileutil.OpenDir.spec`. The rename's error branch (`errors.As`, then
+`newFilePipeline.spec`, `fileutil.OpenDir.specNE`. Every error exit is unreachable under the spec's
+premise (`FsNoErrAt (r/nm)`, `r/nm.tmp` fits), so the post's error arms (with their witness `¬ FsNoErr`,
+#85 A6.1, 2026-12-10) are never produced: `RemoveAll(w.dir)` returns `nil` (`specAbsentN`'s witness),
+`OpenDir(w.dir)` too (`specNE`). The rename's error branch (`errors.As`, then
 `renameWALUnlock`) is unreachable under the spec's premise that the file system does not fail on the WAL's
 name and both names fit (`os.Rename.specDirSnc`'s error witness; ledger 2026-11-21: `renameWALUnlock.spec`,
-a hypothesis until then, was false as stated). `RemoveAll`'s error exit commits the update with no effect (`osAUnc_none`) for the post's
-`U none`; the spine law runs at the step after a committed rename. Lean-first.
+a hypothesis until then, was false as stated). The spine law runs at the step after a committed rename. Lean-first.
 -/
 module
 
@@ -62,7 +64,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.renameWAL.wp_proof (P : WalPbI
     (wp_RmAbsN : os.RemoveAll.specAbsentN (GF := GF) (hG := hG))
     (wp_Rename : os.Rename.specDirSnc (GF := GF) (hG := hG))
     (wp_nfp : go_etcd_io.etcd.server.v3.storage.wal.newFilePipeline.spec (GF := GF) (hG := hG))
-    (wp_OpenDir : go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.spec (GF := GF) (hG := hG)) :
+    (wp_OpenDir : go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.specNE (GF := GF) (hG := hG)) :
     go_etcd_io.etcd.server.v3.storage.wal.WAL.renameWAL.spec (W := W) P Mr := by
   intro R jr J r dir nm tmp N h lb qp dq w lg mds md e lt f snapi enti fd fname d c off U Sp SpR UH hok
     hnoerr
@@ -78,37 +80,10 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.renameWAL.wp_proof (P : WalPbI
   icases Hpre with ⟨%locks, Hlg, #Hzap, Hdir, Hpre⟩
   try wp_auto
   wp_apply wp_RmAbsN r nm jr R qp N (DFrac.own (1 : Qp).half) h 1 hnm hNnm hnmA $$ [Hp HN Hperm]
-    as %err ⟨Hp, HN, Hperm, -⟩
+    as %err ⟨Hp, HN, Hperm, %hrm, -⟩
   · iframe; iframe #
-  cases err
-  case ok ei =>
-    -- `RemoveAll(w.dir)` failed: the update committed with no effect
-    iapply wp_notCrashed_acc _ _ rfl
-    iintro Hnc
-    imod osAUnc_none (osNames jr N (DFrac.own (1 : Qp).half) h)
-      (renDirOut jr J N tmp nm h (DFrac.own (1 : Qp).half) lb) U
-      (by unfold renDirOut logOut claimOut; exact emp_sep.2) $$ Hnc Hau
-      with ⟨Hnc, HU⟩
-    iframe Hnc
-    imodintro
-    try wp_auto
-    iapply HΦ
-    unfold renameWALPost
-    iframe Hp
-    iright; ileft
-    iunfold walLockIn at Hlk
-    icases Hlk with ⟨-, Hf, Hfd, Hlks, -⟩
-    ihave Hlks := fdLocksW_locks _ _ $$ Hlks
-    iframe
-    isplitr
-    · ipureintro; intro hc; cases hc
-    isplitr [Hf Hfd Hlks]
-    · ileft
-      iunfold walPreIn
-      iexists locks
-      iframe; iframe #
-    unfold walLockLeft
-    ileft; iframe
+  -- `RemoveAll(w.dir)` of the absent `nm` returns `nil`: the file system does not fail on `r/nm`
+  obtain rfl := hrm ⟨hnoerr.1, hnoerr.2.2⟩
   try wp_auto
   wp_apply wp_Rename r tmp nm jr J N R qp h (1 : Qp).half (1 : Qp).half lb U htmp hnm hNt hNnm hne htJ
     hnmA (Qp.half_add_half 1) $$ [Hp Hperm HN Hau] as %err ⟨Hp, Hperm, %o, %ho, HU, Hout⟩
@@ -141,38 +116,25 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.renameWAL.wp_proof (P : WalPbI
     $$ [Hperm1 Hs1 Ht0 Hpk] as %fp ⟨%hfp, %γ, Hpipe, Hmain⟩
   · iframe; iframe #; unfold pipeRes; rw [hkc nm]; iframe
   try wp_auto
-  wp_apply wp_OpenDir (child r nm) R J dq (1 : Qp).half $$ [Hs2 Hperm2] as %df %err ⟨Hs2, Hperm2, Hod⟩
+  wp_apply wp_OpenDir (child r nm) R J dq (1 : Qp).half hnoerr.1 hnoerr.2.2 $$ [Hs2 Hperm2]
+    as %df %err ⟨Hs2, Hperm2, %dfd, %herr, Hdf1, Hdfd⟩
   · rw [hkc nm]; iframe; iframe #
   rw [hkc nm]
   try wp_auto
-  icases Hod with (⟨%dfd, %herr, Hdf1, Hdfd⟩ | ⟨%herr, -⟩)
-  · subst herr
-    iapply HΦ
-    unfold renameWALPost
-    iframe Hp
-    ileft
-    isplitr
-    · ipureintro; exact ⟨rfl, rfl⟩
-    iexists x, fp, γ, (W64 64000000), df, dfd
-    isplitr
-    · ipureintro; exact hfp
-    iframe
-    iunfold walPreIn
-    iexists locks
-    iframe; iframe #
-  · iapply HΦ
-    unfold renameWALPost
-    iframe Hp
-    iright; iright
-    isplitr
-    · ipureintro; exact herr.1
-    iexists x
-    iunfold walLockIn at Hlk
-    icases Hlk with ⟨-, Hf, Hfd, Hlks, -⟩
-    ihave Hlks := fdLocksW_locks _ _ $$ Hlks
-    iframe
-    unfold walLockLeft
-    ileft; iframe
+  subst herr
+  iapply HΦ
+  unfold renameWALPost
+  iframe Hp
+  ileft
+  isplitr
+  · ipureintro; exact ⟨rfl, rfl⟩
+  iexists x, fp, γ, (W64 64000000), df, dfd
+  isplitr
+  · ipureintro; exact hfp
+  iframe
+  iunfold walPreIn
+  iexists locks
+  iframe; iframe #
 
 end proof
 

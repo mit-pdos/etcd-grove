@@ -13,7 +13,10 @@ The callee specs `wal.Create`'s proof takes as hypotheses that no other spec sta
   allows a NUL byte); on `false`, the name free in the area (`walAreaResFree`: in the program's claim,
   nothing there, not registered), what `Create` starts from whatever its client's view of `dir`
   (`notes/wal-units/fresh.md`; until then `Create` read the absence off a `walAbsent` update). Proved:
-  `wal.Exist.wp_specCreate`.
+  `wal.Exist.wp_specCreate`. (#85 A6.1, 2026-12-10, coordinator-E #85 7590110267, ledger) A first binder `free`: at
+  `free = true` the call starts from the name already free (`walAreaResFree jr nm`, what the client's own `Exist`
+  answering `false` left) and the file system does not fail on `dir` (`FsNoErrAt dir`): the answer is `false`
+  (`ReadDir`'s `open` fails with `ENOENT`). At `free = false`, the old statement.
 * (`fileutil.CreateDirAll.specTmp`, `CreateDirAll` of a `name` holding a directory of files, was here
   until 2026-11-22: under `wal.Create.spec`'s no-failure premise on `dir.tmp` and the area, `Create` calls
   `CreateDirAll` only on an absent `nm.tmp`, `CreateDirAll.spec`; ledger 2026-11-22.)
@@ -22,6 +25,9 @@ The callee specs `wal.Create`'s proof takes as hypotheses that no other spec sta
   `wp_osUnlinkS_none`/`wp_osRmdirS_none`, take `.only [b]`, and the absent case logs nothing, so
   their generalization to `N ∋ b` is the proof). `renameWAL`'s `RemoveAll(dir)` and `Create`'s
   deferred `RemoveAll(dir.tmp)` after the rename hold half of the creating claim `.only [nm, nm.tmp]`.
+  The error is `nil` where the file system does not fail on `d/b` and `d/b` fits (`FsNoErrAt`: the
+  model's `unlink` and `rmdir` of the absent name then both answer `ENOENT`, which `RemoveAll` takes
+  for success; #85 A6.1, 2026-12-10).
 Lean-first.
 -/
 module
@@ -30,6 +36,7 @@ public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.CreateDirAll
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.PkgInit
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateFree
 public import GeneratedProof.go_etcd_io.etcd.server.v3.storage.wal
+public import GooseLang.Ext.Fs.NoErrRemoveSteps
 
 @[expose] public section
 
@@ -50,15 +57,16 @@ variable [sem : go.Semantics]
 /-- See the file header. -/
 abbrev wal.Exist.specCreate [go_etcd_io.etcd.server.v3.storage.wal.Assumptions] (C : WalEnc.WalCodec)
     (Mr : WalEnc.WalMarshal) : Prop :=
-  ∀ (R : Roots) (jr : Ino) (r dir nm : GoString) (qp : Qp),
-  InArea r dir nm → NameOk nm →
+  ∀ (free : Bool) (R : Roots) (jr : Ino) (r dir nm : GoString) (qp : Qp),
+  InArea r dir nm → NameOk nm → (free = true → FsNoErrAt dir) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗
-      WalFs.walAreaOk C Mr R jr r ∗ osPathS R r (DFrac.own qp) jr ∗ walAreaRes jr ∗ osCallPerm (callKey R r) 1 ∗
+      WalFs.walAreaOk C Mr R jr r ∗ osPathS R r (DFrac.own qp) jr ∗
+      (if free then WalFs.walAreaResFree jr nm else walAreaRes jr) ∗ osCallPerm (callKey R r) 1 ∗
       WalFs.walUnlockedTok }}
     (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Exist)) (Val #dir))
   {{ (b : Bool), RET #b; osPathS R r (DFrac.own qp) jr ∗
-      ((⌜b = true⌝ ∗ walAreaRes jr) ∨ (⌜b = false⌝ ∗ WalFs.walAreaResFree jr nm)) ∗ osCallPerm (callKey R r) 1 ∗
-      WalFs.walUnlockedTok }}
+      ((⌜b = true ∧ free = false⌝ ∗ walAreaRes jr) ∨ (⌜b = false⌝ ∗ WalFs.walAreaResFree jr nm)) ∗
+      osCallPerm (callKey R r) 1 ∗ WalFs.walUnlockedTok }}
 
 /-- **What `Create` holds under its temporary name, whatever it is** (`walAreaRes`'s claims tagged
 with `nm.tmp`): the whole claims `ct` of every directory under the entry `e` (`SubCover`), with no cycle
@@ -80,7 +88,8 @@ abbrev os.RemoveAll.specAbsentN [os.Assumptions] : Prop :=
       osNames j N dqn h ∗ osCallPerm (callKey R d) qc }}
     (App (Val (@! os.RemoveAll)) (Val #(child d b)))
   {{ (err : GoInterface), RET #err; osPathS R d (DFrac.own qd) j ∗ osNames j N dqn h ∗
-      osCallPerm (callKey R d) qc ∗ fmtErrorOkOrNil err }}
+      osCallPerm (callKey R d) qc ∗ ⌜FsNoErrAt (child d b) → err = interface.nil⌝ ∗
+      fmtErrorOkOrNil err }}
 
 end spec
 

@@ -30,6 +30,8 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CalleeCov
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.WAL__cut
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.WAL__SaveSnapshotPre
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.encoder__encode
+public import Spec.go_etcd_io.etcd.server.v3.storage.wal.encoder__encodeG
+public import Spec.go_etcd_io.etcd.server.v3.storage.wal.WAL__cutPre
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot__GetIndex
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.WAL__tail
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.SavePure
@@ -477,8 +479,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 /-- **`SaveSnapshot` on `Create`'s `w` before the rename** (the state `pre`; see the file header). -/
 theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_pre
     [go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions] (Mr : WalMarshal)
-    (wp_sync : go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specPre (GF := GF))
-    (wp_encode : go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.spec (GF := GF) (hG := hG))
+    (wp_sync : go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specPreL (GF := GF))
+    (wp_encode : go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.specGNE (GF := GF) (hG := hG))
     (wp_Validate : go_etcd_io.etcd.server.v3.storage.wal.walpb.ValidateSnapshotForWrite.spec
       (GF := GF) (hG := hG))
     (wp_GetIndex : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.spec (GF := GF)
@@ -492,7 +494,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_pre
     (lim : Nat) (out pend : List w8) (c : w32) (sp : Loc) (sm : SnapshotMetadataM) (al cs : Bool) :
   {{ ⌜sm.Index' = W64 0 ∨ cs = true⌝ ∗ ⌜(out ++ pend ++ snapFrame Mr c sm al).length ≤ lim⌝ ∗
       ⌜lim < 2 ^ 47⌝ ∗ ⌜walPreSyncOk f W S⌝ ∗ ⌜walPreSeekOk f W lim⌝ ∗
-      io.writerStream (wal.fileWi f) lim W B ∗
+      io.writerStreamPNE (wal.fileWi f) (fun ys => ys.length ≤ lim) W B ∗
       globalAddr go_etcd_io.etcd.server.v3.storage.wal.SegmentSizeBytes ↦□ (W64 64000000) ∗
       structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"fp" w ↦ (null : Loc) ∗
       structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"drop" w ↦ (null : Loc) ∗
@@ -512,7 +514,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_pre
           S (out ++ pend ++ snapFrame Mr c sm al)) ∨
        (⌜err ≠ GoInterface.nil⌝ ∗ ∃ (c' : w32) (pend' : List w8),
           ownEncoder e (wal.fileWi f) c' pend' ∗
-          ((∃ a b : List w8, B a b) ∨ (∃ o : List w8, W o)))) }} := by
+          ((∃ a b : List w8, B a b) ∨ (∃ o : List w8, ⌜¬ Fs.FsNoErrIno⌝ ∗ W o)))) }} := by
   wp_start as ⟨%hcs, %hlim, %hlim47, %hsync, %hseek, #Hw, #Hseg, Hfp, Hdrop, #Henv, #Hzap, #Hpb, Hpre, He, Hout, #Hs⟩
   ihave #Hs0 := Hs
   iunfold walSnapAt at Hs
@@ -566,7 +568,13 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_pre
     omega
   ipersist «$v0»
   ipersist Hd
-  wp_apply (wp_encode e (wal.fileWi f) W B lim out pend c _ snapshotType (Mr.encSnap sm al) hsz hfl)
+  have hpc : ∀ xs ys : List w8, xs <+: ys → ys.length ≤ lim → xs.length ≤ lim :=
+    fun xs ys h hy => Nat.le_trans h.length_le hy
+  have hok : (out ++ pend ++ WalEnc.frame (walRecEnc ⟨snapshotType, hash.crc32.crc32c c (Mr.encSnap sm al),
+      Mr.encSnap sm al⟩)).length ≤ lim := by
+    simp only [List.length_append] at hfl ⊢; omega
+  wp_apply (wp_encode e (wal.fileWi f) W B (fun ys => ys.length ≤ lim) out pend c _ snapshotType
+      (Mr.encSnap sm al) hsz hpc hok)
     $$ [Hw] [He Hout «$r0»] as %err ⟨%pend', He, #Hrec, Hres⟩
   · iexact Hw
   · iframe; iframe #
@@ -646,12 +654,14 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_pre
     all_goals (first | rw [decide_eq_true Hif] | rw [decide_eq_false Hif])
     all_goals (try wp_auto)
     all_goals (
-    wp_apply (wp_sync w lg dir mds md e lt f _ _ W B S lim (out ++ ys) pend'
+    wp_apply (wp_sync w lg dir mds md e [] lt f _ _ W B S lim (out ++ ys) pend'
       (hash.crc32.crc32c c (Mr.encSnap sm al)) hlen2 hsync) $$ [Hw]
       [Hlg Hdir Hmd Hns Henti Hsnapi Hfe Hlocks Hls Hcap He Hout] as %err2 ⟨Hpre, He, Hres2⟩
     · iexact Hw
     · iframe; iframe #
-      iunfold walPreIn; iexists locks; iframe; iframe #; ipureintro; exact Hen
+      iunfold walPreInL; iexists locks; iframe; iframe #; ipureintro; exact Hen
+    rw [show ∀ a b : w64, walPreInL (GF := GF) w lg dir mds md e [] lt f a b =
+      walPreIn w lg dir mds md e lt f a b from fun _ _ => rfl]
     try wp_auto
     wp_apply wp_Unlock $$ [Hown]
     · iframe
@@ -678,9 +688,9 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_pre
       · ipureintro; exact H0
       iexists _, _
       iframe He
-      icases Hbad with (Hb | ⟨-, Hw'⟩)
+      icases Hbad with (Hb | ⟨%Hni, Hw'⟩)
       · ileft; iexists _, _; iexact Hb
-      · iright; iexists _; iexact Hw'))
+      · iright; iexists _; iframe Hw'; ipureintro; exact Hni))
 
 end pre
 
@@ -699,10 +709,10 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_proof
     (Mr : WalMarshal)
     (wp_sync : go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.spec (W := W) P Mr)
     (wp_syncNE : go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specNoErr (Sio := Sio) (W := W) P Mr)
-    (wp_syncPre : go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specPre (GF := GF))
+    (wp_syncPreL : go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specPreL (GF := GF))
     (wp_encodeTail : go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.specTail (W := W) Mr)
     (wp_encodeTailNE : go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.specTailNoErr (Sio := Sio) (W := W) Mr)
-    (wp_encode : go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.spec (GF := GF) (hG := hG))
+    (wp_encodeGNE : go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.specGNE (GF := GF) (hG := hG))
     (wp_Validate : go_etcd_io.etcd.server.v3.storage.wal.walpb.ValidateSnapshotForWrite.spec
       (GF := GF) (hG := hG))
     (wp_GetIndex : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.spec (GF := GF)
@@ -719,7 +729,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_proof
     exact go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_shared P Mr wp_sync wp_syncNE wp_encodeTail
       wp_encodeTailNE wp_Validate wp_GetIndex wp_Marshal wp_cut wp_tail R jr r w dir γ q sp md al cs sized Q
   | pre lg mds mdb e lt f snapi enti Wr Br Sr lim out pend c =>
-    exact go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_pre Mr wp_syncPre wp_encode wp_Validate
+    exact go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_pre Mr wp_syncPreL wp_encodeGNE wp_Validate
       wp_GetIndex wp_Marshal wp_Lock wp_Unlock wp_tail w lg dir mds mdb e lt f snapi enti Wr Br Sr lim out pend c sp md al cs
 
 end proof2

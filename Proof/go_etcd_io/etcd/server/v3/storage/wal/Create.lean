@@ -22,6 +22,7 @@ public import Spec.go_uber_org.zap.Error
 public import Spec.go_uber_org.zap.Int64
 public import Spec.go_uber_org.zap.Logger__Warn
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateTmp
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateOpenLemmas
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateArea
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateAbsent
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreatePure
@@ -55,6 +56,7 @@ public import Spec.time.Duration__Seconds
 public import Perennial.Spec.time.Now
 public import Perennial.Spec.time.Since
 public import Proof.os.NsS
+public import Proof.os.CloseNE
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateCleanup
 public import Spec.fmt.ErrorfErrs
 
@@ -118,7 +120,7 @@ macro "create_seg_exit" : tactic => `(tactic| (
     iframe
     iright; ileft
     iframe
-    ipureintro; intro hc; cases hc))
+    ipureintro; exact ⟨fun hc => (by cases hc), hW⟩))
 
 set_option hygiene false in
 /-- `fmt.ErrorfErrs.spec`'s error arguments `[cei, pei]` (the cleanup's error, `Hcef`, and the parent
@@ -213,7 +215,7 @@ macro "create_cleanup" w:term:max tf:term:max "(" fA:tacticSeq ")" "(" fB:tactic
       iframe
       iright; iright
       isplitr
-      · ipureintro; intro hc; cases hc
+      · ipureintro; exact ⟨fun hc => (by cases hc), hW2⟩
       iexists ic
       iframe
       iframe Hcln
@@ -258,7 +260,7 @@ macro "create_cleanup" w:term:max tf:term:max "(" fA:tacticSeq ")" "(" fB:tactic
       iframe
       iright; iright
       isplitr
-      · ipureintro; intro hc; cases hc
+      · ipureintro; exact ⟨fun hc => (by cases hc), hW2⟩
       iexists ic
       iframe
       iframe Hcln
@@ -299,7 +301,7 @@ macro "create_cleanup" w:term:max tf:term:max "(" fA:tacticSeq ")" "(" fB:tactic
         iframe
         iright; iright
         isplitr
-        · ipureintro; intro hc; cases hc
+        · ipureintro; exact ⟨fun hc => (by cases hc), hW2⟩
         iexists ic
         iframe
         iframe Hcln)))
@@ -337,9 +339,10 @@ macro "create_named_cont" w:term:max tf:term:max "(" fA:tacticSeq ")" "(" fB:tac
     wp_apply wp_OpenDir r R jr (DFrac.own (e + a')) (1 : Qp).half.half $$ [Hp Hperm]
       as %pf %perr ⟨Hp, Hperm, Hod⟩
     · iframe; iframe #
-    icases Hod with (⟨%pfd, %hperr, Hpf, Hpfd⟩ | ⟨%hperr, #Hpe, -⟩)
+    icases Hod with (⟨%pfd, %hperr, Hpf, Hpfd⟩ | ⟨%hperr, #Hpe, -, %hpdW⟩)
     rotate_left
     · -- `OpenDir` failed: logged, then the deferred `cleanupWAL`
+      have hW2 : free = true → ¬ FsNoErr := fun _ => hpdW.elim id (fun h => absurd hFrA.2 h)
       ihave Hperm := osCallPerm_congr _ (hkcR nm).symm $$ Hperm
       ihave Hperm := walPerm_toW hWRc (child r nm) _ $$ Hperm
       ihave Hw := Hw $$ Hperm
@@ -375,6 +378,7 @@ macro "create_named_cont" w:term:max tf:term:max "(" fA:tacticSeq ")" "(" fB:tac
     icases Hfr with (⟨%hfe, #Hpe, -⟩ | ⟨%hfe, #Hcm⟩)
     · -- `Fsync` failed: the parent closed (not by `dirCloser`, which would overwrite `perr`: the fork's
       -- fix, `nonissues/etcd-wal-create-parent-fsync-nil-nil.md`), logged, the deferred `cleanupWAL`
+      have hW2 : free = true → ¬ FsNoErr := fun _ hF => hfe.2 hF.on
       replace hfe := hfe.1
       rcases ferr with pei | _
       rotate_left
@@ -422,11 +426,12 @@ macro "create_named_cont" w:term:max tf:term:max "(" fA:tacticSeq ")" "(" fB:tac
     iclear Hhspec Hhs
     try wp_auto
     -- `dirCloser()`
-    wp_apply os.File.Close.wp_dirS pf pfd r jr .idle $$ [Hpf Hpfd] as %cerr ⟨#Hpe, -⟩
+    wp_apply os.File.Close.wp_dirSW pf pfd r jr .idle $$ [Hpf Hpfd] as %cerr ⟨#Hpe, -, %hcW⟩
     · iframe; iframe #
     by_cases hce : cerr = interface.nil
     rotate_left
     · -- the close failed (`dirCloser` logged it): the deferred `cleanupWAL`
+      have hW2 : free = true → ¬ FsNoErr := fun _ => hcW hce
       rcases cerr with pei | _
       rotate_left
       · exact absurd rfl hce
@@ -552,8 +557,8 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
     (wp_Prealloc : go_etcd_io.etcd.client.pkg.v3.fileutil.Preallocate.spec (GF := GF) (hG := hG))
     (wp_newFileEncoder : go_etcd_io.etcd.server.v3.storage.wal.newFileEncoder.spec (GF := GF)
       (hG := hG))
-    (wp_saveCrc : go_etcd_io.etcd.server.v3.storage.wal.WAL.saveCrc.spec (GF := GF) (hG := hG))
-    (wp_encode : go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.specG (GF := GF) (hG := hG))
+    (wp_saveCrcNE : go_etcd_io.etcd.server.v3.storage.wal.WAL.saveCrc.specNE (GF := GF) (hG := hG))
+    (wp_encodeGNE : go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.specGNE (GF := GF) (hG := hG))
     (wp_SaveSnap : go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.spec (W := W) (Sio := WalFs.ioNone)
       P Mr)
     (wp_WriteAt : os.File.WriteAt.specLong (GF := GF) (hG := hG))
@@ -569,13 +574,74 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
     (wp_cleanupWAL : go_etcd_io.etcd.server.v3.storage.wal.WAL.cleanupWAL.spec (W := W) P Mr)
     (wp_ErrorfErrs : fmt.ErrorfErrs.spec (GF := GF) (hG := hG)) :
     wal.Create.spec (GF := GF) P Mr := by
-  intro lg R jr r dir nm mp md qp U Q1 Q2 Pv hin hnmO hdl hr hmp hmd hmdne hMr hnoerr
+  -- (#85 A6.1) both branches of the spec from one proof over `free`: the name free (`walAreaResFree`, from
+  -- the client) or any (`walAreaRes`, `Exist(dir)` deciding); the error arms witnessed when it is free
+  suffices H : ∀ (free : Bool) (lg : Loc) (R : Roots) (jr : Ino) (r dir nm : GoString) (mp : GoSlice)
+      (md : List w8) (qp : Qp) (U : IProp GF) (Q1 : Nat → IProp GF) (Q2 : Nat → Loc → IProp GF)
+      (Pv : Option WalDur → Prop),
+    InArea r dir nm → NameOk nm → dir.length < 2 ^ 59 → cleanAbsPath r → mp ≠ slice.nil →
+    md.length < 2 ^ 41 → md ≠ [] → WalMarshalCreateOk Mr →
+    FsNoErrOn (fun p => p = dir ∨ p = dir ++ go!".tmp" ∨ p = r) ∧ PathFits (dir ++ go!".tmp") ∧ PathFits dir →
+    (free = true → PathFits (child (dir ++ go!".tmp") (walFileName 0 0)) ∧
+      PathFits (child (dir ++ go!".tmp") go!".touch")) →
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
+        mp ↦*□ md ∗ WalFs.walAreaOk walCodec Mr R jr r ∗ WalFs.dirDurable r ∗ osPathS R r (DFrac.own qp) jr ∗
+        (if free then WalFs.walAreaResFree jr nm else walAreaRes jr) ∗ osCallPerm (callKey R r) 1 ∗
+        WalFs.walUnlockedTok ∗ U ∗ □ (U -∗ walCreateU dir md Pv Q1 U) ∗ walCreateEnd dir md Q1 Q2 }}
+      (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Create)) (Val #lg)) (Val #dir))
+        (Val #mp))
+    {{ (w : Loc) (err : GoInterface), RET (PairV #w #err);
+        osPathS R r (DFrac.own qp) jr ∗ walAreaRes jr ∗
+        ((⌜err = interface.nil⌝ ∗ ∃ i, Q2 i w ∗ walOpenWFI P Mr w dir i ∗ WalFs.walNamed dir i ∗
+            WalFs.walLenLb w dir i 0 ∗ WalFs.walSyncedLb dir i 0 ∗ WalFs.walPurgeW w dir ∗
+            osCallPerm (callKey R r) (1 : Qp).half ∗ WalFs.walCleanI dir i) ∨
+          (⌜err ≠ interface.nil ∧ (free = true → ¬ FsNoErr ∨ ¬ wal.Create.rmTmpLaw (GF := GF) (hG := hG) ∨
+              ¬ wal.Create.cdaLaw (GF := GF) (hG := hG))⌝ ∗ osCallPerm (callKey R r) 1 ∗
+            WalFs.walUnlockedTok ∗ U ∗ walCreateEnd dir md Q1 Q2) ∨
+          (⌜err ≠ interface.nil ∧ (free = true → ¬ FsNoErr)⌝ ∗ ∃ i, Q1 i ∗ walCreateEnd dir md Q1 Q2 ∗
+            osCallPerm (callKey R r) (1 : Qp).half ∗ WalFs.walCleanI dir i)) }} by
+    intro free
+    cases free with
+    | false =>
+      intro lg R jr r dir nm mp md qp U Q1 Q2 Pv hin hnmO hdl hr hmp hmd hmdne hMr hnoerr
+      iintro %Φ ⟨#Hpkg, #Hzap, #Hmd, #Hok, #Hdd, Hp, Hres, Hperm, Hu, HUc, #HUw, Hend⟩ HΦ
+      iapply (H false lg R jr r dir nm mp md qp U Q1 Q2 Pv hin hnmO hdl hr hmp hmd hmdne hMr hnoerr
+        (fun h => nomatch h)) $$ [Hp Hres Hperm Hu HUc Hend]
+      · iframe; iframe #
+        simp only [Bool.false_eq_true, ite_false]
+        iexact Hres
+      inext
+      iintro %w %err ⟨Hp, Hres, Hr⟩
+      iapply HΦ
+      iframe Hp Hres
+      icases Hr with (Hs | ⟨%he, Hr⟩ | ⟨%he, Hr⟩)
+      · ileft; iexact Hs
+      · iright; ileft; iframe Hr; ipureintro; exact he.1
+      · iright; iright; iframe Hr; ipureintro; exact he.1
+    | true =>
+      intro lg R jr r dir nm mp md qp U Q1 Q2 Pv hin hnmO hdl hr hmp hmd hmdne hMr hnoerr hseg htouch
+      iintro %Φ ⟨#Hpkg, #Hzap, #Hmd, #Hok, #Hdd, Hp, Hres, Hperm, Hu, HUc, #HUw, Hend⟩ HΦ
+      iapply (H true lg R jr r dir nm mp md qp U Q1 Q2 Pv hin hnmO hdl hr hmp hmd hmdne hMr hnoerr
+        (fun _ => ⟨hseg, htouch⟩)) $$ [Hp Hres Hperm Hu HUc Hend]
+      · iframe; iframe #
+        simp only [ite_true]
+        iexact Hres
+      inext
+      iintro %w %err ⟨Hp, Hres, Hr⟩
+      iapply HΦ
+      iframe Hp Hres
+      icases Hr with (Hs | ⟨%he, Hr⟩ | ⟨%he, Hr⟩)
+      · ileft; iexact Hs
+      · iright; ileft; iframe Hr; ipureintro; exact ⟨he.1, he.2 rfl⟩
+      · iright; iright; iframe Hr; ipureintro; exact ⟨he.1, he.2 rfl⟩
+  intro free lg R jr r dir nm mp md qp U Q1 Q2 Pv hin hnmO hdl hr hmp hmd hmdne hMr hnoerr hfr
   wp_start as ⟨#Hzap, #Hmd, #Hok, #Hdd, Hp, Hres, Hperm, Hu, HUc, #HUw, Hend⟩
   imod machineClockLb_min with #Hmclk
   try wp_auto
   wp_apply wp_with_defer as %defer Hdefer
   try wp_auto
-  wp_apply wp_Exist R jr r dir nm qp hin hnmO $$ [Hp Hres Hperm Hu] as %bx ⟨Hp, Hres, Hperm, Hu⟩
+  wp_apply wp_Exist free R jr r dir nm qp hin hnmO (fun _ => ⟨hnoerr.1.mono (fun p hp => .inl hp), hnoerr.2.2⟩)
+    $$ [Hp Hres Hperm Hu] as %bx ⟨Hp, Hres, Hperm, Hu⟩
   · iframe; iframe #
   ihave #Hdeps := isPkgInit_unfold_deps pkg_id.go_etcd_io.etcd.server.v3.storage.wal $$ Hpkg
   isimp only [isPkgInitDeps] at Hdeps
@@ -583,7 +649,7 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
   cases bx
   rotate_left
   · -- `Exist(dir)`: `os.ErrExist`, nothing done
-    icases Hres with (⟨-, Hres⟩ | ⟨%hb, -⟩)
+    icases Hres with (⟨%hbf, Hres⟩ | ⟨%hb, -⟩)
     rotate_left
     · cases hb
     ihave ⟨%ee, %hee, #Hee⟩ := os.errExist_of_pkgInit $$ Hos
@@ -592,7 +658,7 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
     iframe
     iright; ileft
     iframe
-    ipureintro; exact hee
+    ipureintro; exact ⟨hee, fun hf => by rw [hbf.2] at hf; cases hf⟩
   ihave %hlgn := zapLoggerOk_ne_null lg $$ Hzap
   ihave %hrc := osPathS_cleanAbs' R r _ jr $$ Hp
   have hdc := dir_child hin
@@ -605,13 +671,14 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
   subst hcr
   try wp_auto
   rw [tmp_path]
+  simp only [tmp_path] at hfr
   -- the claim on `nm.tmp`, off the area claim (`walInvBody_drop`), with what it holds
   ihave #Hok' := Hok
   iunfold WalFs.walAreaOk at Hok'
   icases Hok' with ⟨#Hinv, #Hosi, #Hsi, %hrb, -, #Hab⟩
   -- `Exist`'s `false`: `nm` free in the area (in the claim, absent, not registered)
   icases Hres with (⟨%hb, -⟩ | ⟨-, Hres⟩)
-  · cases hb
+  · cases hb.1
   iunfold WalFs.walAreaResFree at Hres
   icases Hres with ⟨%N, %h, %cl, %Wn, HN, Hsf, %a1, %a2, Hcl, %a3, %a4, %hfree⟩
   have hok : AreaOk N h cl Wn := ⟨a1, a2, a3, a4⟩
@@ -635,6 +702,7 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
     ⟨hnoerr.1.mono (fun p hp => .inr (.inl (by rw [hp, tmp_path]))), by rw [← tmp_path]; exact hnoerr.2.1⟩
   have hFr : FsNoErrAt r :=
     ⟨hnoerr.1.mono (fun p hp => .inr (.inr hp)), pathFits_area hnoerr.2.2⟩
+  have hFrA : FsNoErrAt r := hFr
   ihave Ht : tmpAny jr (tmpName nm) (h.restrict jr (N.inter [tmpName nm])) $$ [HT Hts]
   · unfold tmpAny; rw [hTt]; iframe
   wp_apply wp_existTmpNE wp_FExist r (tmpName nm) R jr qp _ 1 (tmpName_nameOk hnmO) $$ [Hp Ht Hperm]
@@ -648,8 +716,8 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
   rotate_left
   try wp_auto
   icases Ht with ⟨%hT0, Ht, -⟩
-  wp_apply wp_removeAllTmp wp_RmSub r (tmpName nm) R jr qp hT0 (tmpName_nameOk hnmO)
-    $$ [Hp Ht Hperm] as %err ⟨Hp, Hperm, Ht, -⟩
+  wp_apply wp_removeAllTmpOpen wp_RmSub r (tmpName nm) R jr qp hT0 (tmpName_nameOk hnmO)
+    $$ [Hp Ht Hperm] as %err ⟨Hp, Hperm, Ht, -, %hwRm⟩
   · iframe; iframe #
   cases err
   case ok ei =>
@@ -667,7 +735,12 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
     iframe
     iright; ileft
     iframe
-    ipureintro; intro hc; cases hc
+    ipureintro
+    refine ⟨fun hc => (by cases hc), fun _ => ?_⟩
+    rcases hwRm (fun hc => by cases hc) with h1 | h1 | h1
+    · exact .inl h1
+    · exact absurd hFt.2 h1
+    · exact .inr (.inl h1)
   all_goals (
     try wp_auto
     icases Ht with ⟨%hT1, Ht, %hT1n⟩
@@ -677,13 +750,13 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
     icases Ht with ⟨Ht, -⟩
     have htl : (child r (tmpName nm)).length < 2 ^ 60 := by
       simp [child, tmpName] at hdl ⊢; omega
-    wp_apply wp_CDA lg R jr (child r (tmpName nm)) r (tmpName nm) qp hT1 rfl (tmpName_nameOk hnmO) htl
+    wp_apply wp_cdaOpen wp_CDA lg R jr (child r (tmpName nm)) r (tmpName nm) qp hT1 rfl (tmpName_nameOk hnmO) htl
       hT1a $$ [Hp Hperm Ht] as %err ⟨Hp, Hperm, Hcda⟩
     · iframe; iframe #
     icases Hcda with (⟨%herr, %hT2, Ht⟩ | ⟨%herr, %hT2, %hJ, %J, %nC, %hJs0, HT, HJ, -⟩)
     · -- `CreateDirAll` failed: the deferred `RemoveAll(nm.tmp)`, then the abort
       cases err
-      case nil => exact absurd rfl herr
+      case nil => exact absurd rfl herr.1
       try wp_auto
       wp_apply wp_String as %f1 -
       wp_apply wp_String as %f2 -
@@ -713,7 +786,12 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
       iframe
       iright; ileft
       iframe
-      ipureintro; intro hc; cases hc
+      ipureintro
+      refine ⟨fun hc => (by cases hc), fun hf => ?_⟩
+      rcases herr.2 with h1 | h1 | h1
+      · exact .inl h1
+      · exact absurd (hfr hf).2 h1
+      · exact .inr (.inr h1)
     subst herr
     have hJs : hT2.cur !! tmpName nm = some (.dir J) ∧ hJ.cur = ∅ := ⟨hJs0.1, hJs0.2.2⟩
     try wp_auto
@@ -787,7 +865,7 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
     rotate_left
     · -- the create failed: the segment's claim back, the deferred `RemoveAll(nm.tmp)`, the abort
       cases err
-      case nil => exact absurd rfl herr
+      case nil => exact absurd rfl herr.1
       imod segClaim_back R J (walFileName 0 0) hJ o hJs.2 CoPset.subseteq_top $$ Hsi HJr Ho
         with ⟨%hJ', %hJf, HJ⟩
       ihave Ht : tmpDirH jr (tmpName nm) hT3 $$ [HT HJ]
@@ -824,7 +902,11 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
       iframe
       iright; ileft
       iframe
-      ipureintro; intro hc; cases hc
+      ipureintro
+      refine ⟨fun hc => (by cases hc), fun hf => ?_⟩
+      rcases herr.2 with h1 | h1
+      · exact .inl h1
+      · exact absurd (hfr hf).1 h1
     subst herr
     rcases o with _ | ⟨x0, s0, i0⟩
     · exact absurd (hfi.2.symm.trans hcur0) (by simp)
@@ -846,9 +928,11 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
     wp_apply (os.File.Seek.wp_end f fd _ (DFrac.own 1) (W64 0) (DFrac.own 1) (DFrac.own 1)
       (⟨i, false, true, lo, lk⟩ : OsFd) Fs.newMeta hfi.1 hnsz) $$ [$Hf $Hoff $Hfd $Hm] as %n %err ⟨Hf, Hfd, Hm, Hsk⟩
     · iframe #
-    icases Hsk with (⟨%hn, Hoff⟩ | ⟨%herr, Hoff, -⟩)
+    icases Hsk with (⟨%hn, Hoff⟩ | ⟨%herr, Hoff, -, %hskW⟩)
     rotate_left
     · -- the seek failed: the deferred `f.Close()` and `RemoveAll(nm.tmp)`, the abort
+      have hW : free = true → ¬ FsNoErr ∨ ¬ wal.Create.rmTmpLaw (GF := GF) (hG := hG) ∨
+          ¬ wal.Create.cdaLaw (GF := GF) (hG := hG) := fun _ => .inl (fun hF => hskW hF.on)
       cases err
       case nil => exact absurd rfl herr
       try wp_auto
@@ -888,6 +972,9 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
     cases perr
     case ok pe =>
       -- the preallocation failed: the deferred `f.Close()` and `RemoveAll(nm.tmp)`, the abort
+      have hW : free = true → ¬ FsNoErr ∨ ¬ wal.Create.rmTmpLaw (GF := GF) (hG := hG) ∨
+          ¬ wal.Create.cdaLaw (GF := GF) (hG := hG) :=
+        fun _ => .inl (fun hF => hwsz.2.2.2 (fun hc => by cases hc) hF.on)
       try wp_auto
       wp_apply wp_String as %f1 -
       wp_apply wp_Int64 as %f2 -
@@ -955,16 +1042,19 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
       (⟨i, false, true, lo, lk⟩ : OsFd) m2 0 (zs2.map (fun c => ((0 : w8), c)))
       hlo2 (Nat.zero_le _) (by simp [hzs2, hm2s, hnm0]) $$ [Hf Hfd Hoff Hm2 Hz2]
     · iframe
-    ihave #Hws := os.File.writerStreamI wp_WriteAt f fd (child (child r (tmpName nm)) (walFileName 0 0)) (DFrac.own 1) (DFrac.own 1)
+    -- the stream called only with bytes: a failed write witnesses `¬ FsNoErrIno` (the page writer
+    -- never writes an empty slice; the model's empty `Write` may fail with no file-system step)
+    have hlimM : (createStream Mr md).length < maxBytes := by
+      have := createStream_room Mr md hMr hmd; unfold maxBytes; omega
+    ihave #HwsP := os.File.writerStreamINE wp_WriteAt f fd (child (child r (tmpName nm)) (walFileName 0 0)) (DFrac.own 1) (DFrac.own 1)
       (⟨i, false, true, lo, lk⟩ : OsFd) m2 (zs2.map (fun c => ((0 : w8), c)))
-      (createStream Mr md).length hfi.1 hwr hmaps2 (by omega) $$ Hosi
-    ihave #HwsP := (io.writerStream_P _ _ _ _).1 $$ Hws
+      (createStream Mr md).length hfi.1 hwr hmaps2 (by omega) hlimM $$ Hosi
     ihave HW0' : os.fileWI f fd (child (child r (tmpName nm)) (walFileName 0 0)) (DFrac.own 1) (DFrac.own 1)
       (⟨i, false, true, lo, lk⟩ : OsFd) m2 (zs2.map (fun c => ((0 : w8), c))) [] $$ [HW0]
     · iunfold os.fileWI; iframe; iframe #
     -- `saveCrc(0)`
     rw [show (W32 0) = 0#32 from rfl] at *
-    wp_apply (wp_saveCrc wl enc (wal.fileWi f) _ _ (fun ys => ys.length ≤ (createStream Mr md).length)
+    wp_apply (wp_saveCrcNE wl enc (wal.fileWi f) _ _ (fun ys => ys.length ≤ (createStream Mr md).length)
         [] [] 0#32 0#32 (fun xs ys hp hy => Nat.le_trans hp.length_le hy) (by rw [hFr]; simp))
       $$ [HwsP] [encoder Henc HW0'] as %serr1 ⟨%pend1, Hencf, Henc, Hr1⟩
     · iexact HwsP
@@ -975,11 +1065,15 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
       rcases serr1 with ei | _
       rotate_left
       · exact absurd rfl he1
+      icases HB1 with ⟨HB1, %hWio1⟩
       iunfold os.fileBI at HB1
       icases HB1 with ⟨HB1, -⟩
       iunfold os.fileB at HB1
       icases HB1 with ⟨%o', %mb, %ysb, -, Hf, Hfd, -⟩
       try wp_auto
+      have hWio : ¬ FsNoErrIno := hWio1
+      have hW : free = true → ¬ FsNoErr ∨ ¬ wal.Create.rmTmpLaw (GF := GF) (hG := hG) ∨
+          ¬ wal.Create.cdaLaw (GF := GF) (hG := hG) := fun _ => .inl (fun hF => hWio hF.on)
       create_seg_exit
     subst he1
     try wp_auto
@@ -989,7 +1083,7 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
     imod (typedPointsto_dfractional _ _).dfractional_persist (DFrac.own 1) $$ «$v0» with #Ht1
     have hmdr : recSize (recOf ⟨metadataType, hash.crc32.crc32c (hash.crc32.crc32c 0#32 []) md, md⟩)
         < 2 ^ 47 := recSize_hdr _ _ _ (by decide) (by omega)
-    wp_apply (wp_encode enc (wal.fileWi f) _ _ (fun ys => ys.length ≤ (createStream Mr md).length)
+    wp_apply (wp_encodeGNE enc (wal.fileWi f) _ _ (fun ys => ys.length ≤ (createStream Mr md).length)
         ([] ++ ys1) pend1 (hash.crc32.crc32c 0#32 []) «$a0_ptr» metadataType md hmdr
         (fun xs ys hp hy => Nat.le_trans hp.length_le hy) (by
           have h1 := congrArg List.length hys1
@@ -1020,11 +1114,15 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
       rcases serr2 with ei | _
       rotate_left
       · exact absurd rfl he2
+      icases HB2 with ⟨HB2, %hWio2⟩
       iunfold os.fileBI at HB2
       icases HB2 with ⟨HB2, -⟩
       iunfold os.fileB at HB2
       icases HB2 with ⟨%o', %mb, %ysb, -, Hf, Hfd, -⟩
       try wp_auto
+      have hWio : ¬ FsNoErrIno := hWio2
+      have hW : free = true → ¬ FsNoErr ∨ ¬ wal.Create.rmTmpLaw (GF := GF) (hG := hG) ∨
+          ¬ wal.Create.cdaLaw (GF := GF) (hG := hG) := fun _ => .inl (fun hF => hWio hF.on)
       create_seg_exit
     subst he2
     try wp_auto
@@ -1052,8 +1150,9 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
         (.pre lg mp md enc lf f (W64 0) (W64 0)
           (os.fileWI f fd (child (child r (tmpName nm)) (walFileName 0 0)) (DFrac.own 1) (DFrac.own 1)
             (⟨i, false, true, lo, lk⟩ : OsFd) m2 (zs2.map (fun c => ((0 : w8), c))))
-          (os.fileBI f fd (child (child r (tmpName nm)) (walFileName 0 0)) (DFrac.own 1) (DFrac.own 1)
-            (⟨i, false, true, lo, lk⟩ : OsFd) m2 (zs2.map (fun c => ((0 : w8), c))))
+          (fun a b => iprop(os.fileBI f fd (child (child r (tmpName nm)) (walFileName 0 0)) (DFrac.own 1)
+            (DFrac.own 1) (⟨i, false, true, lo, lk⟩ : OsFd) m2 (zs2.map (fun c => ((0 : w8), c))) a b ∗
+            ⌜¬ FsNoErrIno⌝))
           (os.fileS f fd (child (child r (tmpName nm)) (walFileName 0 0)) (DFrac.own 1) (DFrac.own 1)
             (⟨i, false, true, lo, lk⟩ : OsFd) m2 (zs2.map (fun c => ((0 : w8), c))))
           (createStream Mr md).length ([] ++ ys1 ++ ys2) pend2
@@ -1080,20 +1179,23 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
       rcases serr3 with ei | _
       rotate_left
       · exact absurd rfl he3
-      ihave Hff : (os.ownFile f fd (child (child r (tmpName nm)) (walFileName 0 0)) (DFrac.own 1) ∗ osFd fd (DFrac.own 1) (⟨i, false, true, lo, lk⟩ : OsFd)) $$ [HBW]
-      · icases HBW with (⟨%a3, %b3, HB⟩ | ⟨%o3, HW⟩)
+      ihave Hff : (os.ownFile f fd (child (child r (tmpName nm)) (walFileName 0 0)) (DFrac.own 1) ∗ osFd fd (DFrac.own 1) (⟨i, false, true, lo, lk⟩ : OsFd) ∗ ⌜¬ FsNoErrIno⌝) $$ [HBW]
+      · icases HBW with (⟨%a3, %b3, HB, %hW3⟩ | ⟨%o3, %hW3, HW⟩)
         · iunfold os.fileBI at HB
           icases HB with ⟨HB, -⟩
           iunfold os.fileB at HB
           icases HB with ⟨%o', %mb, %ysb, -, Hf, Hfd, -⟩
-          iframe
+          iframe; ipureintro; exact hW3
         · iunfold os.fileWI at HW
           icases HW with ⟨HW, -⟩
           iunfold os.fileW at HW
           icases HW with ⟨%mb, %ysb, -, Hf, Hfd, -⟩
-          iframe
-      icases Hff with ⟨Hf, Hfd⟩
+          iframe; ipureintro; exact hW3
+      icases Hff with ⟨Hf, Hfd, %hWio3⟩
       try wp_auto
+      have hWio : ¬ FsNoErrIno := hWio3
+      have hW : free = true → ¬ FsNoErr ∨ ¬ wal.Create.rmTmpLaw (GF := GF) (hG := hG) ∨
+          ¬ wal.Create.cdaLaw (GF := GF) (hG := hG) := fun _ => .inl (fun hF => hWio hF.on)
       create_seg_exit
     subst he3
     try wp_auto
@@ -1124,6 +1226,10 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
     · iframe
     icases Hsd with (⟨%hse, -⟩ | ⟨%hse, #Hcm1⟩)
     · -- `syncDir` failed: the deferred `f.Close()` and `RemoveAll(nm.tmp)`, the abort
+      obtain ⟨hse, hsdW⟩ := hse
+      have hW : free = true → ¬ FsNoErr ∨ ¬ wal.Create.rmTmpLaw (GF := GF) (hG := hG) ∨
+          ¬ wal.Create.cdaLaw (GF := GF) (hG := hG) :=
+        fun _ => .inl (hsdW.elim id (fun h => absurd hFt.2 h))
       rcases serr4 with ei | _
       rotate_left
       · exact absurd rfl hse
@@ -1350,7 +1456,7 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
       -- `RemoveAll(nm.tmp)`, the abort over the area claim's rebuilt history (`create_abortTmpH`)
       rcases err with ei | _
       rotate_left
-      · exact absurd rfl herr
+      · exact absurd rfl herr.1
       unfold createU
       icases HU with ⟨-, -, HP⟩
       simp only [walCreateQ]
@@ -1406,12 +1512,12 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
       iframe
       iright; ileft
       iframe
-      ipureintro; intro hc; cases hc
+      ipureintro; exact ⟨fun hc => (by cases hc), fun _ => .inl herr.2⟩
     -- committed, an error: the deferred `f.Close()` and `RemoveAll(nm.tmp)` (absent now), the new
     -- name registered, the area back; the client's `Q` and half the permission
     rcases err with ei | _
     rotate_left
-    · exact absurd rfl herr
+    · exact absurd rfl herr.1
     try wp_auto
     wp_apply wp_String as %f1 -
     wp_apply wp_String as %f2 -
@@ -1453,7 +1559,7 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
     iframe
     iright; iright
     isplitr
-    · ipureintro; intro hc; cases hc
+    · ipureintro; exact ⟨fun hc => (by cases hc), fun _ => herr.2⟩
     iexists ic
     iframe
     iframe Hcln)

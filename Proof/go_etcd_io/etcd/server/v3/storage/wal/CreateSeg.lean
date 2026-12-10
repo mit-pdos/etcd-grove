@@ -97,13 +97,14 @@ theorem wp_createSeg
             fileutil.lockedFile lf f ∗ os.ownFile f fd (child dir b) (DFrac.own 1) ∗
             os.ownOff f (W64 0) ∗
             osFd fd (DFrac.own 1) ⟨i, false, true, lo, lk⟩ ∗ fdLocksW fd ⟨i, false, true, lo, lk⟩) ∨
-         ⌜err ≠ interface.nil⌝) }} := by
+         ⌜err ≠ interface.nil ∧ (¬ FsNoErr ∨ ¬ PathFits (child dir b))⌝) }} := by
   iintro %Φ ⟨#Hos, #Hpkg, #Hsi, Hp, Hperm, Hn⟩ HΦ
   ihave #Hospkg : isPkgInit (PROP := IProp GF) pkg_id.os $$ []
   · iPkgInit
   obtain ⟨hfl, hcr, htr⟩ := walOpenFlag_create
-  let A : Option (Nat × Nat × Ino) → Bool → IProp GF := fun o _ =>
-    iprop(osPathS R dir dq j ∗ osCallPerm (callKey R dir) qc ∗ crOut j (.only [b]) b h (DFrac.own 1) o ∗ crMeta o)
+  let A : Option (Nat × Nat × Ino) → Bool → IProp GF := fun o ok =>
+    iprop(osPathS R dir dq j ∗ osCallPerm (callKey R dir) qc ∗ crOut j (.only [b]) b h (DFrac.own 1) o ∗ crMeta o ∗
+      ⌜ok = false → ¬ FsNoErr ∨ ¬ PathFits (child dir b)⌝)
   have hnd : ∀ J, h.cur !! b ≠ some (.dir J) := by
     intro J hJ; rw [hcur] at hJ; cases hJ
   have hT : fileutil.OpenTriple
@@ -133,6 +134,7 @@ theorem wp_createSeg
       isplitl [Hp Hperm Ho Hm]
       · simp only [A]
         iframe
+        ipureintro; intro hc; cases hc
       iexists fd, i
       iframe
       ipureintro; exact ⟨hfd, hi⟩
@@ -142,12 +144,13 @@ theorem wp_createSeg
       iframe Hok
       simp only [A]
       iframe
+      ipureintro; intro _; exact herr.2.2
   wp_apply wp_create (child dir b) false _ _ A (crIno b h) hT $$ [$Hospkg $Hos $Hpkg $Hsi $Hp $Hperm $Hn]
     as %lf %err Hpost
   unfold fileutil.lockPostW
   icases Hpost with ⟨%o, (⟨%he, HA, %f, %fd, %i, %k, %hc, Hlf, Hf, Hoff, Hfd, Hlk, #Hkind⟩ | ⟨%he, %ok, HA, %hWk⟩)⟩
   · simp only [A]
-    icases HA with ⟨Hp, Hperm, Ho, Hm⟩
+    icases HA with ⟨Hp, Hperm, Ho, Hm, -⟩
     iapply HΦ
     iframe Hp Hperm
     iexists o
@@ -161,13 +164,17 @@ theorem wp_createSeg
     iframe
     ipureintro; exact hc
   · simp only [A]
-    icases HA with ⟨Hp, Hperm, Ho, Hm⟩
+    icases HA with ⟨Hp, Hperm, Ho, Hm, %hok⟩
     iapply HΦ
     iframe Hp Hperm
     iexists o
     iframe Ho Hm
     iright
-    ipureintro; exact he.1
+    ipureintro
+    refine ⟨he.1, ?_⟩
+    cases ok with
+    | false => exact hok rfl
+    | true => exact .inl (fun hF => hWk rfl hF.on)
 
 /-- **The segment's claim merged back into the temporary directory's** (on an error after the create):
 the whole claim on the directory, holding only files. -/

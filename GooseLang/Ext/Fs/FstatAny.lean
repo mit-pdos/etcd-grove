@@ -90,6 +90,30 @@ theorem wp_osFstatAnyW [go.BasicIntoValInj] (fd : w64) (dq : DFrac) (d : OsFd) (
     iapply HΦ $$ %sz %e [] Hfd
     ipureintro; exact fun h => absurd h hne
 
+/-- **`fstat(fd)` with the file's `OsMeta`, its errno witnessed** (`wp_osFstat`, `wp_osFstatNE`): the size
+with errno 0, or an errno only when the file system can fail on an inode (`¬ FsNoErrIno`). -/
+theorem wp_osFstatW [go.BasicIntoValInj] (fd : w64) (dq dqm : DFrac) (d : OsFd) (m : OsMeta)
+    (hE : ↑osN ⊆ E) (Φ : val → IProp GF) :
+    ⊢ osInv (L := L) -∗ osFd (L := L) fd dq d -∗ osMeta (L := L) d.ino dqm (m) -∗
+      (∀ sz : w64, ∀ e : w64, ⌜e = 0 ∧ sz = (W64 m.size) ∨ e ≠ 0 ∧ sz = 0 ∧ ¬ FsNoErrIno⌝ -∗
+        osFd (L := L) fd dq d -∗ osMeta (L := L) d.ino dqm (m) -∗ Φ (PairV (#sz) (#e))) -∗
+      WP (ExternalOp fsExt.name "Fstat" (Val (#fd))) @ s; E {{ Φ }} := by
+  iintro #Hinv Hfd Hm HΦ
+  by_cases hne : FsNoErrIno
+  · obtain ⟨Sio, hi, h1, -, -⟩ := hne
+    haveI := h1
+    iapply wp_osFstatNE hi fd dq dqm d m hE _ $$ Hinv Hfd Hm
+    iintro Hfd Hm
+    iapply HΦ $$ %_ %_ [] Hfd Hm
+    ipureintro; exact Or.inl ⟨rfl, rfl⟩
+  · iapply wp_osFstat fd dq dqm d m hE _ $$ Hinv Hfd Hm
+    iintro %sz %e %hr Hfd Hm
+    iapply HΦ $$ %sz %e [] Hfd Hm
+    ipureintro
+    rcases hr with h | ⟨h1, h2⟩
+    · exact Or.inl h
+    · exact Or.inr ⟨h1, h2, hne⟩
+
 end specs
 
 end Fs

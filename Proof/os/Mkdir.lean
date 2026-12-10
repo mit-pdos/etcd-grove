@@ -18,6 +18,7 @@ public import Proof.os.ErrnoPathErr
 public import Proof.os.SharedExt
 public import Proof.os.MkdirParts
 public import GooseLang.Ext.Fs.TreeSharedNewDir
+public import GooseLang.Ext.Fs.NoErrSpecsMkdir
 
 @[expose] public section
 
@@ -51,9 +52,11 @@ theorem os.Mkdir.wp_proofSnc : os.Mkdir.specSnc (GF := GF) (hG := hG) := by
       ((osAUnc (osNames j N (DFrac.own r) h)
             (fun o => iprop(mkOutN j N b h (DFrac.own r) o ∗ mkNew o)) Q ∗
           osNames j N (DFrac.own q) h) ∨
-        (∃ xs, Q (some xs) ∗ mkOutN j N b h (DFrac.own q) (some xs))))
+        (∃ xs, ⌜¬ FsNoErr ∨ ¬ PathFits (child d b)⌝ ∗ Q (some xs) ∗
+          mkOutN j N b h (DFrac.own q) (some xs))))
     (fun e => iprop(osPathS R d dq j ∗ osCallPerm (callKey R d) 1 ∗
-      ∃ o, ⌜e = 0 → o.isSome⌝ ∗ Q o ∗ mkOutN j N b h (DFrac.own q) o))
+      ∃ o, ⌜(e = 0 → o.isSome) ∧ (e ≠ 0 → ¬ FsNoErr ∨ ¬ PathFits (child d b))⌝ ∗ Q o ∗
+        mkOutN j N b h (DFrac.own q) o))
     hpin htn hmo) $$ [Hp Hperm Hn Hau] as %err ⟨#Hok, %e, ⟨Hp, Hperm, %o, %ho, HQ, Hout⟩, %he⟩
   · iframe; iframe #
     isplitl [Hn Hau]
@@ -66,15 +69,15 @@ theorem os.Mkdir.wp_proofSnc : os.Mkdir.specSnc (GF := GF) (hG := hG) := by
     wp_apply +noauto wp_osCallBeginS R _ 1 0 CoPset.subseteq_top CoPset.subseteq_top
       $$ Hos Hsi Hperm Hlb as %t %s0 %hs Hk Hls
     iclear Hls
-    icases HSt with (⟨Hau, Hn⟩ | ⟨%xs, HQ, Hout⟩)
+    icases HSt with (⟨Hau, Hn⟩ | ⟨%xs, %hwx, HQ, Hout⟩)
     · wp_apply +noauto (wp_aunc_step "Mkdir" _ (osNames j N (DFrac.own r) h)
         (fun o => iprop(mkOutN j N b h (DFrac.own r) o ∗ mkNew o)) Q) $$ Hau [Hn Hk Hp HΦ']
       iintro Hr
       ihave Hw := (osNames_join j _ q r h hq).1 $$ [Hn Hr]
       · iframe
       iapply wp_fupd
-      iapply wp_osMkdirS R d b j N dq h t s0 hb hbN hn osN_sub_au osShN_sub_au $$ Hos Hsi Hp Hw Hk
-      iintro %e Hperm Hp Hres
+      iapply wp_osMkdirSW R d b j N dq h t s0 hb hbN hn osN_sub_au osShN_sub_au $$ Hos Hsi Hp Hw Hk
+      iintro %e Hperm Hp %hwe Hres
       icases Hres with (⟨%he, Hw⟩ | ⟨%x, %J, Hlog, Hw, HJ⟩)
       · imodintro
         icases (osNames_join j _ q r h hq).2 $$ Hw with ⟨Hn, Hr⟩
@@ -102,7 +105,7 @@ theorem os.Mkdir.wp_proofSnc : os.Mkdir.specSnc (GF := GF) (hG := hG) := by
           (try iexists none)
           dsimp only [mkOutN]
           iframe
-          ipureintro; intro h0; exact absurd h0 he
+          ipureintro; exact ⟨fun h0 => absurd h0 he, hwe⟩
       · icases (osNames_join j _ q r _ hq).2 $$ Hw with ⟨Hn, Hr⟩
         unfold osLogged
         icases Hlog with ⟨%hst, #He, #Hl⟩
@@ -123,6 +126,7 @@ theorem os.Mkdir.wp_proofSnc : os.Mkdir.specSnc (GF := GF) (hG := hG) := by
           · ipureintro; exact he4
           iframe
           iright; iexists (x, s0, J); iframe
+          ipureintro; exact hwe (by rw [he4]; decide)
         · iright
           isplitr
           · ipureintro; exact he4
@@ -130,7 +134,7 @@ theorem os.Mkdir.wp_proofSnc : os.Mkdir.specSnc (GF := GF) (hG := hG) := by
           iframe
           (try iexists some (x, s0, J))
           (try iframe)
-          ipureintro; intro _; rfl
+          ipureintro; exact ⟨fun _ => rfl, hwe⟩
     · obtain ⟨x, sx, J⟩ := xs
       isimp only [mkOutN, osLogged] at Hout
       icases Hout with ⟨⟨%hst, #He, #Hl⟩, Hn⟩
@@ -147,6 +151,7 @@ theorem os.Mkdir.wp_proofSnc : os.Mkdir.specSnc (GF := GF) (hG := hG) := by
         · ipureintro; exact he4
         iframe
         iright; iexists (x, sx, J); iframe
+        ipureintro; exact hwx
       · iright
         isplitr
         · ipureintro; exact he4
@@ -154,13 +159,15 @@ theorem os.Mkdir.wp_proofSnc : os.Mkdir.specSnc (GF := GF) (hG := hG) := by
         iframe
         (try iexists some (x, sx, J))
         (try iframe)
-        ipureintro; intro _; rfl
+        ipureintro; exact ⟨fun _ => rfl, fun _ => hwx⟩
   iapply HΦ
   iframe Hok
+  isplitr
+  · ipureintro; intro hne; exact ho.2 (fun h0 => hne (he.2.2 h0))
   iframe
   (try iexists o)
   (try iframe)
-  ipureintro; intro hnil; exact ho (he.2.1 hnil)
+  ipureintro; intro hnil; exact ho.1 (he.2.1 hnil)
 
 /-- `specS` from `specSnc`: an `osAU` is an `osAUnc`. -/
 theorem os.Mkdir.wp_proofS : os.Mkdir.specS (GF := GF) (hG := hG) := by

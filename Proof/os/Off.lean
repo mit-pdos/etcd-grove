@@ -14,6 +14,7 @@ public import Spec.os.File__WriteAt
 public import Proof.os.PwStep
 public import GooseLang.Ext.Fs.NoIoErrSpecs
 public import GooseLang.Ext.Fs.Specs
+public import GooseLang.Ext.Fs.FstatAny
 
 @[expose] public section
 
@@ -121,7 +122,8 @@ theorem os.File.Seek.wp_cur (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac)
   · iexists inner; iframe; iassumption
 
 /-- `f.Seek(0, io.SeekEnd)` on an open fd of a file of size at most ext4's maximum, with a fraction
-of its `OsMeta`: the size, the offset set to it; or an error, the offset unchanged. -/
+of its `OsMeta`: the size, the offset set to it; or an error, the offset unchanged, only when the file
+system can fail on an inode (`¬ FsNoErrIno`: the model's `lseek(SEEK_END)` fails only by its `fstat`). -/
 theorem os.File.Seek.wp_end (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (o : w64)
     (dq dqm : DFrac) (d : OsFd) (m : OsMeta) (hfd : 0 ≤ fd.toInt) (hsz : m.size ≤ 0xffffffff000) :
     {{ osInv (GF := GF) ∗ os.ownFile (GF := GF) f fd name dqf ∗ os.ownOff (GF := GF) f o ∗
@@ -131,7 +133,7 @@ theorem os.File.Seek.wp_end (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac)
     {{ (n : w64) (err : GoInterface), RET (PairV #n #err); os.ownFile f fd name dqf ∗
         osFd fd dq d ∗ osMeta d.ino dqm m ∗
         ((⌜n = W64 m.size ∧ err = interface.nil⌝ ∗ os.ownOff f (W64 m.size)) ∨
-         (⌜err ≠ interface.nil⌝ ∗ os.ownOff f o ∗ EtcdGrove.osErrKnown err)) }} := by
+         (⌜err ≠ interface.nil⌝ ∗ os.ownOff f o ∗ EtcdGrove.osErrKnown err ∗ ⌜¬ FsNoErrIno⌝)) }} := by
   unfold os.ownFile os.ownOff
   wp_start as ⟨#Hinv, ⟨%inner, #Hf, Hfd, #Hn, #Hnb, #Hap, #Hsys⟩, ⟨%inner', #Hf', Ho⟩, Hosfd, Hm⟩
   try simp only [os.modelOffMax, os.modelSeekMax, os.modelMaxRW]
@@ -152,8 +154,8 @@ theorem os.File.Seek.wp_end (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac)
   try simp only [Bool.not_true]
   try wp_auto
   wp_stub os.fsFstat.impl
-  wp_apply wp_osFstat fd dq dqm d m CoPset.subseteq_top $$ Hinv Hosfd Hm as %sz %e %hr Hosfd Hm
-  rcases hr with ⟨rfl, rfl⟩ | ⟨he, rfl⟩
+  wp_apply wp_osFstatW fd dq dqm d m CoPset.subseteq_top $$ Hinv Hosfd Hm as %sz %e %hr Hosfd Hm
+  rcases hr with ⟨rfl, rfl⟩ | ⟨he, rfl, hne⟩
   · rw [show decide ((0 : w64) = W64 0) = true from decide_eq_true rfl]
     simp only [Bool.not_true]
     try wp_auto
@@ -197,7 +199,9 @@ theorem os.File.Seek.wp_end (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac)
       · iapply os.errnoPathErr_ne _ _ $$ Hpe
       isplitl [Ho]
       · iexists inner; iframe; iassumption
+      isplitl []
       · iapply EtcdGrove.osErrKnown_pathErr _ _ he' $$ Hpe
+      · ipureintro; exact hne
 
 /-- `f.Write(b)` on an open fd at the offset `o` (`0 ≤ o ≤ size`, `o + len(b) < 2^62`), `b` of at
 most `maxRW` bytes: the model's own `pwrite` loop at `o + nn` (`nn` the bytes the earlier attempts

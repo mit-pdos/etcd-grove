@@ -47,11 +47,14 @@ lost, as `Save`'s. When `Sio` covers every inode, the WAL directory fits and its
 `Sio` (`cut.spec`'s premise, as `Save`'s).
 
 *`pre …`* (`Create`'s `w` before the rename, `walPreIn`; its encoder writes the first segment in `nm.tmp`, a
-file the program owns wholly, whose writer is generic: `W` accepted, `B` broken, `io.writerStream`, and `S`
+file the program owns wholly, whose writer is generic: `W` accepted, `B` broken, a stream bounded by `lim`
+called only with bytes (`io.writerStreamPNE`: the page writer never writes an empty slice, so `Create`'s `B`
+may witness the failure, `os.File.writerStreamINE`), and `S`
 what an fdatasync of the file makes of `W out`, `walPreSyncOk`): the record encoded after what the encoder
 holds, within the encoder's `2^47` bound (`lim < 2^47`, `Create`'s segment size). Success: the encoder empty,
 its CRC after the record, everything accepted and synced (`S`). Error: the encoder holds anything, the writer
-in some broken or accepted state (`Create` only closes the file then). The tail's offset (`w.tail().Seek`)
+in some broken state, or in an accepted state after a failed fdatasync, which witnesses that the file system
+can fail on an inode (`¬ FsNoErrIno`, `walPreSyncOk`; `Create` only closes the file then). The tail's offset (`w.tail().Seek`)
 is the writer's accepted length (`walPreSeekOk`); `w.fp` is nil (no pipeline yet), so it never cuts. -/
 abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.spec (P : WalPbIn GF) (Mr : WalMarshal) : Prop :=
   ∀ (R : Roots) (jr : Ino) (r : GoString) (w : Loc) (dir : GoString) (st : WalSnapSt GF) (sp : Loc)
@@ -67,7 +70,7 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.spec (P : WalPbIn 
       | .pre lg mds mdb e lt f snapi enti Wr Br Sr lim out pend c => iprop(
           ⌜md.Index' = W64 0 ∨ cs = true⌝ ∗ ⌜(out ++ pend ++ snapFrame Mr c md al).length ≤ lim⌝ ∗
           ⌜lim < 2 ^ 47⌝ ∗ ⌜walPreSyncOk f Wr Sr⌝ ∗ ⌜walPreSeekOk f Wr lim⌝ ∗
-          io.writerStream (wal.fileWi f) lim Wr Br ∗
+          io.writerStreamPNE (wal.fileWi f) (fun ys => ys.length ≤ lim) Wr Br ∗
           globalAddr go_etcd_io.etcd.server.v3.storage.wal.SegmentSizeBytes ↦□ (W64 64000000) ∗
           structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"fp" w ↦ (null : Loc) ∗
           structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"drop" w ↦ (null : Loc) ∗
@@ -92,7 +95,7 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.spec (P : WalPbIn 
               Sr (out ++ pend ++ snapFrame Mr c md al)) ∨
            (⌜err ≠ GoInterface.nil⌝ ∗ ∃ (c' : w32) (pend' : List w8),
               ownEncoder e (wal.fileWi f) c' pend' ∗
-              ((∃ a b : List w8, Br a b) ∨ (∃ o : List w8, Wr o))))) }}
+              ((∃ a b : List w8, Br a b) ∨ (∃ o : List w8, ⌜¬ Fs.FsNoErrIno⌝ ∗ Wr o))))) }}
 
 end spec
 
