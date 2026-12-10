@@ -30741,3 +30741,41 @@ pass at fork `ffcd2bf`).
   `LeaseTimeToLive` forwards in every auth setting and lease mode). A defs draft no axiom asserts: no trust impact.
   `Serve_dist.specCanon_inst` takes `leasePeersOk` (`Serve_dist.spec`, the axiom's text, lacks it; `spec_of_split` takes
   it too); the target of (b)'s axiom swap is `specCanon` with this premise (`robust/SCAFFOLD.md`).
+
+### 2026-12-10 #92 tornwin-md: the unnamed WAL's metadata pinned at the `(2,0)` probe (data2-torn's (A1), option 1)
+
+- **Spec:** `walUnnP`/`walUnnAt` (robust `WalRestart.lean`): the fresh WAL store's content at the `(2,0)` tag, the
+  unnamed WAL at `.none` (tornwin stage 2). Store-internal. No law, spec, slot or `I_comp_laws` text changes.
+- **Defect:**
+  - `walUnnAt a i := ∃ d, walDiskAtI a.dir i d ∗ ⌜walNoSaveD d ∧ d.named = false⌝` fixes neither `d.metadata` nor
+    anything the store's key records.
+  - data2-torn's lent forms (`wp_tornLentG`, `tornLawF.law`, at fixed `id cid`) reopen the store at every step, so they
+    need the same metadata each time. Area D gets it from `.made md [] 0` and `walFilesKN`'s `md = walMetaEnc id cid`;
+    the unnamed arm has no such anchor (zeldovich-proving-2, #92 7590153961).
+- **Evidence.** (B), whether the `(2,0)` WAL can answer `Unsaved = (false, nil)`, would avoid the lent forms there.
+  - It holds in Go (fork `ffcd2bf`): between the `Unsaved` that answered `(true, nil)` and the crash in `Discard`'s
+    window, nothing writes or syncs a segment. `bootstrap.go:76-99` runs `Exist`, `Unsaved`, `removeBackendDurably`
+    (`:302-320`, backend only), then `Discard`; `unsaved.go:105-121` is `RemoveAll(dir.tmp)`, `Rename`, `syncDir(parent)`.
+  - So the next boot reads the same bytes, unless a kill left dirty pages and a power loss then drops them.
+  - Even then, `(false, nil)` on a WAL with nothing saved needs a record a tear cannot add (`unsaved.go:78-85`), or a
+    Type-byte tear after entry records (`:71-73`). Configuration C excludes that tear (`examples/osfs/semantics/doc.go`,
+    "walcrash: wt1"); the per-byte model's W1 Type exemption (2026-12-01) allows it.
+  - In Lean, (B) would need a "not torn" fact from `Unsaved`'s `(true, nil)` (a change to `wal.Unsaved.spec`'s U1)
+    and a crash lemma carrying it to the new incarnation (`walUnn_crash_none` keeps the WAL at incarnation 0). That is
+    large, and ends on the W1 exemption.
+  - Go test: `TestBootstrapDiscardWindowSecondTear` (`notes/keepguard-optD/cindex2/bootstrap_discard_window_test.go.txt`)
+    checks every one-sector, two-sector and suffix loss after `Create`'s records: never `(false, nil)`. PASS at `ffcd2bf`.
+  - (A1) therefore carries an arm Go never uses (coordinator-E #92 7590385723).
+- **Proposed change (A1, option 1, #92 7590348098):**
+  - At the `(2,0)` probe the key's op slot records the WAL's ids: the key is `(i, [.drop ⟨id, cid, 0⟩], true, (2,0))`,
+    and the content is `walUnnP a i id cid w := ⌜w = .none⌝ ∗ walUnnAt a i id cid`, with `walUnnAt` pinning
+    `d.metadata = walMetaEnc id cid`.
+  - Elsewhere the op slot is still code's operation.
+  - Code's `walRWP` holds a quarter of the key, so ghost-var agreement gives the ids at every reopening, from the
+    reprobe (`walStoreF_reprobe`, before `Unsaved`) on.
+  - The checked `(2,0)` pin and the unpinned third disjunct keep the ids existential.
+  - The probe from the unpinned arm (`walStoreF_probe`) chooses the op from the content. Code's op there was any `t`,
+    so the probe's witness `walRWP` stays existential in `t`.
+- **Decision:** approved by coordinator-E (#92 7590385723, on 7590348098 and proving-2's 7590361090), on condition
+  that the convention is documented in `walStoreF_reprobe`'s and `walUnnP`'s docstrings and that (B)'s Go analysis is
+  kept here.
