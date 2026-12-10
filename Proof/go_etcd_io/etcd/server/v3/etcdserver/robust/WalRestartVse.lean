@@ -300,7 +300,7 @@ theorem bootRestartG.backend_ofS [MemStorReg GF]
         iprop(walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w)) tok ∗
           walAreaInv a) o a o.ic.1 o.ic.2 σ o.Hs o.iw)
     (Phd := fun dd => snapDirInvB (config.snapDirOf dd) γd img Rm) (Tk := snapSaved γd) hRS hBB
-    (wal.ValidSnapshotEntries.specFilesAt_storeR (GF := GF) (hG := hG) hT a X γw γk γhw γnm γds tok o σ hdr hσ γd img Rm)
+    (wal.ValidSnapshotEntries.specFilesAt_storeR (GF := GF) (hG := hG) hT a X γw γk γhw γhw2 γnm γds tok o σ hdr hσ γd img Rm)
 
 end pinned
 
@@ -354,7 +354,7 @@ theorem bootRestartG.tornTail_storeR [MemStorReg GF] (hC : bootRestartG.callees 
   iStructNamedPrefix Hbp "B"
   (try wp_auto)
   wp_apply (openWALFromSnapshot.wp_storeR hStep hC.hWALDir hC.hFatal hC.hInfo hC.hErr hC.hGI hC.hGT hC.hOpen
-      hC.hReadAll hC.hWClose hC.hRepair hC.hRepairH hC.hDrop hC.hUnm a' X γw γk γhw γnm γds tok o σ' md c H m ho hdr hσ hrf
+      hC.hReadAll hC.hWClose hC.hRepair hC.hRepairH hC.hDrop hC.hUnm a' X γw γk γhw γhw2 γnm γds tok o σ' md c H m ho hdr hσ hrf
       hX cfg bb.snapshot' (DFrac.own 1) so qp hU hD hN hA hCa hP)
     $$ [Hsnap Hfh Hw Hheld] as %w %hp %esl %sp' %mp ⟨%Hsp, Hsnap, Harea, Hmp, %σr, %esL, #Hhs, #Hesl, Hents, %hr, Hpost⟩
   · iframe Hlg Hsnap Hfh Hw Hheld

@@ -123,7 +123,7 @@ theorem walStoreF_rename (a : WalA GF) (Q : WalAbs → IProp GF) [hQt : ∀ w, T
   imod Hi with (⟨%w, Hw', Hrep, HQ⟩ | ⟨#Hcr, -⟩)
   rotate_left
   · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
-  icases (walRWF_some γw γk γhw w0 i true ic).1 $$ Hw with ⟨Hg, Hp, Hp2, %hfr, Hk⟩
+  icases (walRWF_some γw γk γhw γhw2 w0 i true ic).1 $$ Hw with ⟨Hg, Hp, Hp2, %hfr, Hk⟩
   icases ghostVar_agree γw _ _ _ _ $$ Hg Hw' with %hw
   subst hw
   obtain ⟨k0, hk0⟩ := hfr
@@ -180,8 +180,8 @@ theorem walStoreF_rename (a : WalA GF) (Q : WalAbs → IProp GF) [hQt : ∀ w, T
     imodintro
     simp only []
     iframe Hu
-    iapply (walRWF_some γw γk γhw w0 i true ic).2
-    iframe Hg Hp Hk
+    iapply (walRWF_some γw γk γhw γhw2 w0 i true ic).2
+    iframe Hg Hp Hp2 Hk
     ipureintro; exact ⟨k0, hk0⟩
   · -- commit: the renamed phase
     iintro %u ⟨Hd, #Hcl2⟩
@@ -219,8 +219,8 @@ theorem walStoreF_rename (a : WalA GF) (Q : WalAbs → IProp GF) [hQt : ∀ w, T
         iexact Hcl2
       iapply walNmC_pin_move a γnm γds i i true false ic (id, cid) w0 _ (Or.inl rfl) $$ Hm
     imodintro
-    iapply (walRWF_some γw γk γhw _ i false (id, cid)).2
-    iframe Hg Hp Hk
+    iapply (walRWF_some γw γk γhw γhw2 _ i false (id, cid)).2
+    iframe Hg Hp Hp2 Hk
     ipureintro; exact ⟨WalFresh.unsaved (walMetaEnc id cid), rfl⟩
 
 /-- **What `Create`'s end gives code** (B3's lent history, compSrvCrash.law arm (ii)-open, with `Create`'s history): the
@@ -268,7 +268,7 @@ theorem walStoreF_createEnd (a : WalA GF) (Q : WalAbs → IProp GF) [hQt : ∀ w
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   obtain ⟨ha, hinc, hmd⟩ := hh
   iintro #Hinv #Hai Hw Hq Hnc
-  icases (walRWF_some γw γk γhw _ i false (id, cid)).1 $$ Hw with ⟨Hg, Hp, Hp2, %hfr, Hk⟩
+  icases (walRWF_some γw γk γhw γhw2 _ i false (id, cid)).1 $$ Hw with ⟨Hg, Hp, Hp2, %hfr, Hk⟩
   iauintro
   unfold atomic_acc
   unfold walStore
@@ -325,7 +325,7 @@ theorem walStoreF_createEnd (a : WalA GF) (Q : WalAbs → IProp GF) [hQt : ∀ w
       · iexact Hd
       iexact Hcl
     imodintro
-    iframe Hg Hp Hk Hq Hnc
+    iframe Hg Hp Hp2 Hk Hq Hnc
   · -- commit: the open arm at `h`, the history lent
     iintro HH
     icases walHistH_synced0 h [] true $$ HH with ⟨HH, #Hsy⟩
