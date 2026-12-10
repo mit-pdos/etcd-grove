@@ -3029,3 +3029,17 @@ Ruling (a), coordinator-E #84 7595910631; ledger 2026-12-10 pg23.
 - No Spec file, `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom, no `sorry`.
 - **Follow-up (added pg23):** the promise ghost's claims do not yet include the grant-side promise (`Wg` trivial until
   S8); 5e (pg22's texts 1-4) waits for S8.
+
+## pg24 (2026-12-10, promise ghost session 24: 5d's cone green, on `lease-promise-ghost/2026-12-10`)
+
+- **The cone built green on the VM** (`etc/importers.py --leaves Proof/go_etcd_io/etcd/server/v3/etcdserver/
+  LeaseTimeGhost.lean`: 100 targets after dropping `notes.*`, 3050 modules; 37005 jobs, 704s; `tmp/pg24-b1.log`), with
+  the temporary, uncommitted `sorry` at `lessor__Promote.lean:895` (OFF in the tree), at the first try: nothing to fix.
+- Ledger pg23's status set; commit `5898602953` fast-forwarded `lease-promise-ghost/2026-12-10`; the WIP branch
+  `lease-promise-ghost-5d-wip/2026-12-10` deleted (local and remote); the worktree is on `lease-promise-ghost/2026-12-10`.
+- **TCB** (`etc/tcb-report.py --check`, no `--update`, on the VM, with the temporary `sorry`; `tmp/pg24-tcb.log`,
+  `tmp/pg24-rows.md`): the same 71 CHANGED rows as pg21, every fingerprint the same, the same 8 NEW lines; **no row
+  moved**. The fixed fpwalk finds none of `srvWPins`, `srvWl`, `srvWlp`, `lessorOk`, `srvW`, `srvWp` in the deep-hash
+  graph (no axiom reaches them; control: `kvInv` reached by 24, as at pg21), so 5d changes no axiom's meaning.
+- No Spec file, `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom, no `sorry`.
+- **Next:** 5e waits for S8 (pg23's follow-up: the grant slot `Wg` trivial until the `gs` stamp; pg22's texts 1-4).
