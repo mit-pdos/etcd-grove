@@ -12,9 +12,9 @@ true -> `Repair` (no truncation of a hard tail) -> the next `ReadAll` fails -> `
 the etcd fork; `TestTornFirstSaveMidSector` (`nonissues/etcd-wal-torn-tail-mid-sector.md`), WT-1
 (`nonissues/etcd-wal-torn-type-byte-unbootable.md`). The path ends before `catchUpWithBackend`.
 
-Not here: the `haveWAL` path's earlier steps at (D) (`bootFirstG.haveBackend.law`, `bootFirstG.haveDirW.law`), whose
-generic resources must carry these files and the witness to `Fh2` (`bootstrapBackend(haveWAL = true)`'s
-`recoverSnapshot` reads the WAL through `ValidSnapshotEntries`). Defs tier: the callee spec is a hypothesis.
+The `haveWAL` path's earlier steps at (D) (`bootFirstG.haveBackend.law`, `bootFirstG.haveDirW.law`), carrying these
+files and the witness to `Fh2`, are `BootFirstHardPath.lean`'s (`bootFirstG.haveWAL_hard`). Defs tier: the callee spec
+is a hypothesis.
 -/
 module
 
