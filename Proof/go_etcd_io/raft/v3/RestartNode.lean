@@ -973,7 +973,7 @@ private theorem wp_RestartNode_impl
       ⟨fun _ => preGuardF_fol Hr, rfl, by show uint.Z s.term ≤ uint.Z S.term; rw [Ht, HsT]; exact Int.le_refl _,
         fun h => absurd (Hr.symm.trans h) (by decide), fun _ => Hr⟩
       (by show 0 = s.gh.outlb; rw [Hgh]) (by show false = s.gh.unst; rw [Hgh])
-      (by show uint.Z σ.rhs.Commit' ≤ uint.Z s.logst.committed; rw [Hcm, Hca'])
+      (by show uint.Z σ.rhs.Commit' ≤ uint.Z s.logst.committed; rw [Hcm, Hca']; exact Int.le_refl _)
       ⟨fun _ => by rw [Hap]; exact Hflk.1, fun h => absurd h (by rw [Hap]; exact Int.lt_irrefl _)⟩
       ⟨by show s.gh.slent = false; rw [Hgh],
         fun _ => ⟨by show s.gh.snp = none; rw [Hgh], fun _ _ _ _ h => by cases h⟩,

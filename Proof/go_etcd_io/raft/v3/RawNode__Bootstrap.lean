@@ -827,7 +827,7 @@ theorem RawNode.Bootstrap.wp_proof
           (by simp only; rw [HNgh]) (by simp only; rw [HNgh])
           -- (2026-12-10, bootcommit) the commit lower bound at the bootstrap log, committed
           (by show uint.Z (W64 bootLog.length) ≤ uint.Z sk.logst.committed; rw [HNls]
-              show _ ≤ uint.Z ents.len; rw [Hlenw]) (HrnflB _ rfl)
+              show _ ≤ uint.Z ents.len; rw [Hlenw]; exact Int.le_refl _) (HrnflB _ rfl)
           -- (D22 S-d3a) no snapshot lent
           ⟨by simp only; rw [HNgh]; rfl, fun _ => ⟨by simp only; rw [HNgh], fun _ _ _ _ h => (by cases h)⟩,
             fun l h => (by cases h),
@@ -915,7 +915,7 @@ theorem RawNode.Bootstrap.wp_proof
           (by simp only; rw [HNgh]) (by simp only; rw [HNgh])
           -- (2026-12-10, bootcommit) the commit lower bound at the bootstrap log, committed
           (by show uint.Z (W64 bootLog.length) ≤ uint.Z sk.logst.committed; rw [HNls]
-              show _ ≤ uint.Z ents.len; rw [Hlenw]) (HrnflB _ rfl)
+              show _ ≤ uint.Z ents.len; rw [Hlenw]; exact Int.le_refl _) (HrnflB _ rfl)
           -- (D22 S-d3a) no snapshot lent
           ⟨by simp only; rw [HNgh]; rfl, fun _ => ⟨by simp only; rw [HNgh], fun _ _ _ _ h => (by cases h)⟩,
             fun l h => (by cases h),

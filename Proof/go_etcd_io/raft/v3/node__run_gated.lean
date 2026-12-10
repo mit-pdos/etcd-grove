@@ -1215,7 +1215,7 @@ theorem node.run.gated_of
       iframe Hrn Hlb' Hcfg Hrof
       isplitl [Hdr]
       · iapply durRest_true_open $$ Hdr
-      ipureintro; exact ⟨⟨Hstor.1, Hsnγ⟩, Hunst, Hdel⟩
+      ipureintro; exact ⟨⟨Hstor, Hsnγ⟩, Hunst, Hdel⟩
     inext
     iintro Hret
     iunfold advRet at Hret
