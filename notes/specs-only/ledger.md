@@ -30090,3 +30090,13 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   per-group walk (`fpmod.py`, by declaration name) finds no axiom reaching `NewServer.specR`/`NewServer.specRAt`
   (robust-scaffold.json, 2026-12-10): internal; (2) whether the snapshot-receive certificate needs a row in a
   statement an axiom reaches (`snapRowB2` is reached by `Serve_dist`): reported before any such text change.
+- **Amendment 3 (2026-12-10, GAP-B's two stops; coordinator-E #84 7586153844, on 7586102143):** T3′'s certificate of
+  a snapshot-received or gracefully stopped backend's key reaches the restart only through defs that axioms reach.
+  (1) `srvImageOn`/`srvImage` (the snapshot's db certificate) gain `∗ rkCert γ.cl (metaRaftTermOf D)`, produced by
+  the sender's `metaTMR` under T3′ (the db is a byte copy of the sender's backend, whose key the certified save wrote);
+  `bootstrapRestartContract`'s recover case takes `rkCert γ.cl (metaRaftTermOf Ds)` beside its `srvCIPair` premise.
+  (2) `srvDiskImage`'s body gains `∗ rkCert γ.cl (metaRaftTermOf D)` (`srvDiskImageAt` unchanged), produced by the
+  stop's `metaTMR`. Mixed polarity (rows inside invariant contents): `bootstrap.wp_proofRestart`, `Serve_dist`,
+  `NewPeerHandler_dist` each listed per side (read: relies on more; write: claims more) in the Frans packet, with the
+  fresh review. The alternative (certify only boot-from-crash keys) was rejected: law 3 would lack its premise after a
+  graceful stop or a snapshot install.
