@@ -109,7 +109,9 @@ abbrev setupNode.spec : Prop :=
         ownRawNode γ rn cv.ID'
           { delivered := [], unpersisted := [], steps := [], term := W64 1,
             storage := interface.ok si, sn := sn, mode := md,
-            cfg := cfgState (GMap.listToSet ps) ∅, tc := W64 1 } ∗
+            cfg := cfgState (GMap.listToSet ps) ∅, tc := W64 1,
+            -- (2026-12-10, bootcommit) the commit lower bound at the bootstrap log, committed
+            clb := W64 bootLog.length } ∗
         peers ↦*{dq} pv ∗
         -- (step 5, A8.3) the completion witness
         bootDoneG γ.reTrace cv.ID' }}

@@ -921,6 +921,8 @@ def readyCut (γ : NodeNames) (rd : Ready) (d ce es : List EntryM) (ms : List QM
     -- (2026-11-30, #66/#67 S0) the `Ready`'s term and vote past the recorded durable state (`PhsOk`'s
     -- `DurTVLe`): what a write point with the batch's term and vote written needs
     ⌜DurTVLe x.1 p'.Term' p'.Vote'⌝ ∗
+    -- (2026-12-10, bootcommit) its commit index past the bootstrap log (`RunNodeOk`)
+    ⌜γ.raft.reBoot.length ≤ uint.nat p'.Commit'⌝ ∗
     -- (2026-12-01, #66 tier 2, T2 stage 3) the lag cut's witness against the recorded durable state
     -- (`lagWit`, the hand-out's), for the node API's lag cut laws; (2026-12-01, #66 T3b) with the
     -- batch's bounds and the drop witness at the `Ready`'s term (`lagWitD`)
@@ -1066,6 +1068,14 @@ out at `0` and the initial configuration; in the static mode it never moves. -/
     (∃ x : Nat × CCState, dghostVar γ.ccq (DFrac.own (1 : Qp).half) x ∗
       dghostVar γ.ccq (DFrac.own (1 : Qp).half) x) ∗ monoNatLbOwn γ.cam ca)
 
+/-- (2026-12-10, bootcommit) **`run`'s pure facts of its `RawNode`**: the node's storage, and
+the commit lower bound (`RNState.clb`) covering the bootstrap log: `StartNode` bootstraps it committed
+(`bootstrap.go:77`, `rn.raft.raftLog.committed = uint64(len(ents))`), `RestartNode` restores a
+commit index at least as high (its premise `γ.bootLen ≤ σ.rcommit`), and no step lowers it. So
+every hard state `run` hands out has its commit index past the bootstrap log (`readyCut`). -/
+abbrev RunNodeOk (γ : NodeNames) (rs : RNState) : Prop :=
+  rs.storage = γ.stor ∧ γ.raft.reBoot.length ≤ uint.nat rs.clb
+
 /-- `run`'s side of what it shares with the driver about the configuration (2026-10-15, stage
 N): the node's mode is `γ.mode`; the authority of the committed log handed out (`dlm`); the
 configuration as of the last applied conf change, `(ca, rs.cfg)` (`cap`'s half, `cam`'s
@@ -1186,7 +1196,8 @@ taken back by a `select` that fires another case. -/
     -- (2026-11-01, durability stage II (n)) `run`'s half of the batch's maps, recording the durable
     -- state and role it enters (`readyCut`'s other half)
     dghostVar γ.bw (DFrac.own (1 : Qp).half) (rs.bw, (rs.dur, rs.role)) ∗
-    ⌜(rs.storage = γ.stor ∧ rs.sn = γ.sn) ∧ rs.unst = false ∧ rs.delivered = d ++ ce⌝)
+    -- (2026-12-10, bootcommit; until then `rs.storage = γ.stor`) `RunNodeOk`
+    ⌜(RunNodeOk γ rs ∧ rs.sn = γ.sn) ∧ rs.unst = false ∧ rs.delivered = d ++ ce⌝)
 
 /-- `run`'s deposit at the `advancec` rendezvous (`advDep0`), with (2026-11-12, trace-check
 implementation step 1: the design's §3.2 item 4, Probe B's `pk`) at a traced node its half of the
@@ -1212,7 +1223,8 @@ entries not appended here, and the floor not raised; `dlv` at the committed log 
     dghostVar γ.dur (DFrac.own (1 : Qp).half) (rs.dur, rs.role) ∗
     (∃ W : DurMaps × (RaftState × StateType), dghostVar γ.bw (DFrac.own 1) W) ∗
     durFrags γ.raft γ.id rs.bw ∗ slotFree γ.raft γ.id γ.gen ∗
-    ⌜rs.storage = γ.stor ∧ rs.unst = false ∧ (rs.slent = none → rs.unpersisted = [])⌝ ∗
+    -- (2026-12-10, bootcommit; until then `rs.storage = γ.stor`) `RunNodeOk`
+    ⌜RunNodeOk γ rs ∧ rs.unst = false ∧ (rs.slent = none → rs.unpersisted = [])⌝ ∗
     -- (raft-final phase 2: the design's A1, only after a `Ready` without a snapshot, as `advanceP`'s;
     -- until then unguarded; 2026-11-24, option D: the driver's view moved to the committed log handed
     -- out, `runCfg` keeping the configuration up to it)
