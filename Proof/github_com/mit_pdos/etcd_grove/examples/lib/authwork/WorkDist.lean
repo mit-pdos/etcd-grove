@@ -147,7 +147,7 @@ theorem Work.wp_proof_dist
   icases HE' with ⟨-, -, -, #Hinv, -, -, -⟩
   ihave #Huc' := Huc
   iunfold etcd_dist.authd.userClientAt at Huc'
-  icases Huc' with ⟨#Hkc, #Hcfg, %Hcfgtok⟩
+  icases Huc' with ⟨#Hkc, #Hcfg, %Hcfgtok, #Hut⟩
   ihave #Hnil := optsAt_nil (GF := GF)
   wp_auto
   wp_apply wp_keyOf go!"a" who go!"0"
@@ -768,6 +768,10 @@ theorem Work.wp_proof_dist
   ihave #Hwc' := Hwc
   iunfold etcd_dist.watchClientAt at Hwc'
   icases Hwc' with ⟨-, -, #Hwf, -⟩
+  ihave #HwU : etcd_dist.authd.watchUserAt cl w [a] V Γ cfg $$ []
+  · iunfold etcd_dist.authd.watchUserAt
+    iframe #
+    ipureintro; exact Hcfgtok
   ihave ⟨%Lw, %hγR', #HLw, #Hfl, #Hrefute⟩ := akDistEnv_watch addrs Γ γR a ha (principalOf cfg)
     (akPrin_three hP) $$ Henv
   ihave #Hau := akHist_readAu Γ.kv $$ Hinv
@@ -778,8 +782,6 @@ theorem Work.wp_proof_dist
       (W64 1) (fun σ => iprop(⌜stateHistOk σ⌝)) hau hauth hγR' (outTokOkS_reqMd _ who (akPrin_bad hP)))
     $$ [] as %wch %γw ⟨#Hsp, Hcons, -⟩
   · iframe #
-    isplitr
-    · ipureintro; exact Hcfgtok
     isplitr
     · iapply EtcdGrove.context.watchCtx_of_isContext; isplitl [] <;> iassumption
     ipureintro; exact watch_c_okD

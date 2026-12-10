@@ -167,7 +167,7 @@ theorem RunAuthLease.wp_proof
   (try wp_auto)
   wp_apply (wp_newClient _ [a0] V Htb (plainEndpoints_singleton _ (hpe a0 hx0m))) $$ [$Hlt] as %cl %cerr ⟨Hlt, Hcl⟩
   · iframe #
-  icases Hcl with (⟨%Hcerr, #Hnc, #Hnp, #Hcfg⟩ | %Hcfail)
+  icases Hcl with (⟨%Hcerr, #Hnc, #Htk, #Hnp, #Hcfg⟩ | %Hcfail)
   rotate_left
   · obtain ⟨Hcerr, -⟩ := Hcfail
     cases cerr with
@@ -178,7 +178,7 @@ theorem RunAuthLease.wp_proof
     (try wp_auto)
     iapply HΦ; iframe Hlt
   subst Hcerr
-  ihave ⟨%cfg0, #Hu0, %hP0⟩ := anonCli_of_new cl a0 V $$ [Hnc Hnp Hcfg]
+  ihave ⟨%cfg0, #Hu0, %hP0⟩ := anonCli_of_new cl a0 V Γ $$ [Hnc Htk Hnp Hcfg]
   · iframe #
   (try wp_auto)
   -- `auth.SetUp(cli)` through `a0`, the set-up puts offered from the cell
@@ -274,7 +274,7 @@ theorem RunAuthLease.wp_proof
   (try wp_auto)
   wp_apply (wp_newClient _ [au] V Htb (plainEndpoints_singleton _ (hpe au hxum))) $$ [$Hlt] as %bcl %berr ⟨Hlt, Hbc⟩
   · iframe #
-  icases Hbc with (⟨%Hberr, #Hbnc, #Hbnp, #Hbcfg⟩ | %Hbfail)
+  icases Hbc with (⟨%Hberr, #Hbnc, #Hbtk, #Hbnp, #Hbcfg⟩ | %Hbfail)
   rotate_left
   · obtain ⟨Hberr, -⟩ := Hbfail
     cases berr with
@@ -285,7 +285,7 @@ theorem RunAuthLease.wp_proof
     (try wp_auto)
     iapply HΦ; iframe Hlt
   subst Hberr
-  ihave ⟨%bcfg, #Hbu, %hPb⟩ := anonCli_of_new bcl au V $$ [Hbnc Hbnp Hbcfg]
+  ihave ⟨%bcfg, #Hbu, %hPb⟩ := anonCli_of_new bcl au V Γ $$ [Hbnc Hbtk Hbnp Hbcfg]
   · iframe #
   (try wp_auto)
   -- `lz, ok := grantPut(root, zKey)`: root's lease `Lz` on `z/lease` at `a0` (`fixZD`)
@@ -400,7 +400,7 @@ theorem RunAuthLease.wp_proof
     simp [TxnModel.empty, leaseTxn]
   (try wp_auto)
   wp_apply (wp_Commit ucl uapi tp [au] V Γ ucfg γR Lset tctx tcd none ⟨leaseTxn tK lu, false, true, false⟩
-      (psAtLeast γc 3) hau hauth hγR (outTokOk_none _)) $$ [$Hlt Hobj] as %tresp %terr ⟨Hlt, Ht⟩
+      (psAtLeast γc 3) hauth hγR (outTokOk_none _)) $$ [$Hlt Hobj] as %tresp %terr ⟨Hlt, Ht⟩
   · iframe Hobj; iframe #
     isplitl []
     · ipureintro; exact htin
@@ -583,7 +583,7 @@ theorem RunAuthLease.wp_proof
     simp [TxnModel.empty, leaseTxn]
   (try wp_auto)
   wp_apply (wp_Commit ucl uapi tp3 [au] V Γ ucfg γR Lset xctx xcd none ⟨leaseTxn xK lz, false, true, false⟩
-      (fun _ => iprop(False)) hau hauth hγR (outTokOk_none _)) $$ [$Hlt Hobj3] as %xresp %xerr ⟨Hlt, Hx⟩
+      (fun _ => iprop(False)) hauth hγR (outTokOk_none _)) $$ [$Hlt Hobj3] as %xresp %xerr ⟨Hlt, Hx⟩
   · iframe Hobj3; iframe #
     isplitl []
     · ipureintro; exact htin'
@@ -700,7 +700,7 @@ theorem RunAuthLease.wp_proof
   ihave #Hnil := optsAt_nil (GF := GF)
   ihave Hres := optsAt_res slice.nil [] iprop(True) $$ Hnil
   wp_apply (wp_Get rcl rapi [a0] V Γ rcfg γR Lset gctx gcd none zK slice.nil [] iprop(True) (cellSeen γc ps1 0)
-      hau hauth hγR (outTokOk_none _)) $$ [$Hlt $Hres] as %gresp %gerr ⟨Hlt, -, Hgo⟩
+      hauth hγR (outTokOk_none _)) $$ [$Hlt $Hres] as %gresp %gerr ⟨Hlt, -, Hgo⟩
   · iframe #
     isplitl []
     · itrivial
