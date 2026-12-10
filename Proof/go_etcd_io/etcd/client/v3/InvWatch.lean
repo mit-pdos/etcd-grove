@@ -389,7 +389,9 @@ theorem srvWLaws_canon (W0 : v3rpc.SrvW GF) (γk : KVNames) (n : GName) :
   isplitr
   · iexact Hpre
   isplitr
-  · iexact Hm
+  · iintro !> %L #HL
+    ihave %h := Hm $$ %L HL
+    ipureintro; exact ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1⟩
   iintro !> %c #H
   imodintro
   iexact H
@@ -615,9 +617,9 @@ theorem watchLaws_srv (V : WEnv GF) (on : Bool) (γr : ReadNames)
 (`srvWLaws`), the watch condition (`v3rpc.srvOnce`, the client's premise: in place of
 `mvcc.watchNoDup`, the store's fact for watches across a compaction), its KV facts (`srvKVFacts`).
 What `watchConnFactsM` holds of each member. (#92 watchdist, 2026-12-10: until then `watchMemberFacts`,
-which is now an epoch's facts, over `wLawsAt`.) -/
+which is now an epoch's facts, over `wLawsAt`; and the member's watch facts' list its store's notified log.) -/
 def watchMemberFactsM (V : WEnv GF) : IProp GF :=
-  iprop(srvWLaws V.W ∗ v3rpc.srvOnce V.W ∗ srvKVFacts V)
+  iprop(srvWLaws V.W ∗ v3rpc.srvOnce V.W ∗ srvKVFacts V ∗ ⌜V.W.nlog = V.R.E.γs.nlog⌝)
 
 instance watchMemberFactsM_persistent (V : WEnv GF) : Persistent (watchMemberFactsM V) := by
   unfold watchMemberFactsM v3rpc.srvOnce; infer_instance
@@ -635,13 +637,29 @@ instance fireCap_persistent (V : WEnv GF) : Persistent (fireCap V) := by
   unfold fireCap; infer_instance
 
 /-- **The watch condition at the cluster's KV** (persistent; #92 watchdist, design §3): at every canonical watch
-facts of `V.kv` (`wCanon`, whatever list), no certified log writes a key twice in a revision. From the workload's
-plan (`etcdstart.onceLaw_of_plan`). -/
+facts of `V.kv` (`wCanon`, whatever list), no certified log writes a key twice in a revision. It holds outright
+(`onceLaw_holds`): a certified log's witness meets `wLawsAt`, whose model law says no revision of it writes a
+key twice (`txn.NoDupKeysPerRev`, the server's `srvApi.histLb_noDup`). -/
 def onceLaw (V : WEnv GF) : IProp GF :=
   iprop(□ ∀ (W0 : v3rpc.SrvW GF) (n : GName), v3rpc.srvOnce (wCanon W0 V.kv n))
 
 instance onceLaw_persistent (V : WEnv GF) : Persistent (onceLaw V) := by
   unfold onceLaw; infer_instance
+
+/-- **The watch condition holds** (#92 watchdist): `mvcc.api.onceUpTo_of_noDup` at a certified log's witness's
+model law. -/
+theorem onceLaw_holds (V : WEnv GF) : ⊢ onceLaw V := by
+  iunfold onceLaw
+  iintro !> %W0 %n
+  iunfold v3rpc.srvOnce
+  iintro !> %L %c %lo #HL -
+  rw [wCanon_histLb]
+  icases HL with ⟨%W, -, #Hl, #HW⟩
+  iunfold wLawsAt at Hl
+  icases Hl with ⟨-, -, -, -, #Hm, -⟩
+  ihave %Hwf := Hm $$ %L HW
+  ipureintro
+  exact mvcc.api.onceUpTo_of_noDup Hwf.2.2.2.2 lo c
 
 /-- **The row's source at a table** (persistent; #92 watchdist, design §4, G3 (i)): through a service table,
 member `0` is a stand-in whose tag's mode is `off` (`watchClassFrom .off` holds of any caller). -/
@@ -651,10 +669,10 @@ def rowSrc (V : WEnv GF) : IProp GF :=
 instance rowSrc_persistent (V : WEnv GF) : Persistent (rowSrc V) := by
   unfold rowSrc; infer_instance
 
-/-- **The epoch laws `watchConnFacts` carries** (persistent; #92 watchdist): the watch condition (`onceLaw`), the
-firing capability (`fireCap`), the row's source (`rowSrc`). One conjunct, so that the sites that destructure
-`watchConnFacts` by position stay. -/
-def watchEpLaws (V : WEnv GF) : IProp GF := iprop(onceLaw V ∗ fireCap V ∗ rowSrc V)
+/-- **The epoch laws `watchConnFacts` carries** (persistent; #92 watchdist): the firing capability (`fireCap`)
+and the row's source (`rowSrc`). One conjunct, so that the sites that destructure `watchConnFacts` by position
+stay. (The watch condition, `onceLaw`, holds outright: `onceLaw_holds`.) -/
+def watchEpLaws (V : WEnv GF) : IProp GF := iprop(fireCap V ∗ rowSrc V)
 
 instance watchEpLaws_persistent (V : WEnv GF) : Persistent (watchEpLaws V) := by
   unfold watchEpLaws; infer_instance
@@ -857,7 +875,8 @@ theorem watchConnFacts_cur (V : WEnv GF) (a : GoString) (n : GName) :
   iunfold watchConnFacts at H
   icases H with ⟨-, -, -, #He, -, -, -, -, %Hp⟩
   iunfold watchEpLaws at He
-  icases He with ⟨#Ho, #Hf, -⟩
+  icases He with ⟨#Hf, -⟩
+  ihave #Ho := onceLaw_holds V
   iunfold onceLaw at Ho
   ihave #Hl := srvWLaws_canon V.W V.kv n
   ihave #Hw := wLawsAt_canon V.W V.kv n
@@ -1131,7 +1150,7 @@ theorem wsRow_of_authed (V : WEnv GF) (P : WsPrm GF) (tok : Option GoString) (md
   · iunfold watchConnFacts at Hc
     icases Hc with ⟨-, -, -, #He, -⟩
     iunfold watchEpLaws at He
-    icases He with ⟨-, -, #Hr⟩
+    icases He with ⟨-, #Hr⟩
     iunfold rowSrc at Hr
     ihave #Ht := Hr $$ %ht
     rw [v3rpc.watchAuthed_eq]

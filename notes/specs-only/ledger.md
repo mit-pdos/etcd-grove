@@ -8,6 +8,31 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-10: #92 watchdist S1: `watchAddrFacts` gains `⌜V.tbl = false ∧ V.W.nlog = V.R.E.γs.nlog⌝` (the one-way watcher facts of a client of one in-process server)
+
+- **Spec.** `client.watchAddrFacts` (`Proof/go_etcd_io/etcd/client/v3/InvClientNewResult.lean`, a defs module; no `Spec/`
+  text changes). Statements over it whose meaning changes:
+  - premise (negative position, the statement **claims less**): `Spec/.../etcd/compactwatch/checkCompactRev.lean`
+    (`checkCompactRev.spec`, V concrete: `srvWEnv`, both facts `rfl`), `Spec/.../lib/authwork/Work.lean` (`Work.spec`,
+    V generic), `cache.v3` `Results.cache_end_to_end_new` (V generic); the in-proof statements that carry it
+    (`authN`/`auth3`/`auth`/`authlease` runs, `compactwatch`/`cache`/`watch`/k8s `compactor` Mains: V concrete, `rfl`).
+  - conclusion (positive), with two new pure premises defaulting to `by rfl` (the statement gains premises: **claims
+    less**, nothing at its callers changes): `etcd_watch.wk_served_nd` (`watch/Served`), `etcd_auth.ak_served_watch`
+    (`auth/MainServe`), `cache.v3` `Results.etcd_cache_served`.
+  - No axiom mentions `watchAddrFacts` (grep over the files that name it).
+- **Defect.** The client's one-way watcher facts (`watchConnFacts`, #92 watchdist S1) read every response through
+  `watchDnW`, whose server watch facts meet `wLawsAt`; its last law (`W.histLb L -∗ monoListLbOwn W.nlog L`) holds of an
+  in-process server only when its watch facts' list is its store's notified log (`srvApi.histLb`'s first conjunct is
+  `monoListLbOwn γs.nlog L`), and the row's source and `V.tlsOf = srvTLSId` need `V.tbl = false`. `watchAddrFacts`
+  pinned neither, so `isNewClient_watcher`/`watcher_of_clientTokAt` could not give the watcher at a generic `V`
+  (`Work.spec`, `cache_end_to_end_new`).
+- **Change.** The pure conjunct at the end of `watchAddrFacts`; every producer discharges it by `rfl` (`srvWOf`'s
+  `nlog` is `E.γs.nlog`, `srvWEnv`/`akV` set `tbl := false`). Likewise `watchMemberFactsM` (the multi-member builders'
+  per-member facts) gains `⌜V.W.nlog = V.R.E.γs.nlog⌝` (from `memberWatch_facts`'s `hW`). (The watch condition
+  `onceLaw` needs no premise: `onceLaw_holds`, from `wLawsAt`'s model law, now with `txn.NoDupKeysPerRev L`,
+  `srvApi.histLb_noDup`.)
+- **Decision:** pending coordinator-E (watchdist batch).
+
 ## 2026-12-10: #92 watchdist G2: `Watch_dist`'s element promises the read update's `□ Q σ` only on a response that carries the state (`watchStateElemPD`); `kvWatcherW`/`kvWatcherK` follow
 
 - **Spec.** `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/WatchDist.lean` (`etcd_dist.Watch_dist.spec`, post;

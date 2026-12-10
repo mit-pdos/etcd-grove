@@ -98,18 +98,18 @@ theorem watcher_of_clientTokAt [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.a
     (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty)
     (cl : Loc) (eps : List GoString) (V : WEnv GF) (P : GoString → IProp GF)
     (hV : eps = [V.addr]) (hm : V.mem = fun _ => (V.addr, V.R)) (hw : V.memW = fun _ => V.W)
-    (hn : V.nm = 1) (htbl : V.tbl = false) (hnl : V.W.nlog = V.R.E.γs.nlog) :
+    (hn : V.nm = 1) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
       isPkgInit (PROP := IProp GF) pkg_id.context ∗
-      isNewClient cl eps V ∗ watchAddrFacts V ∗ onceLaw V ∗ clientTokAt cl eps P ⊢
+      isNewClient cl eps V ∗ watchAddrFacts V ∗ clientTokAt cl eps P ⊢
       ∃ (w conn wc lg : Loc) (ics : List GoFunc),
         clientF cl go!"Watcher" ↦□ GoInterface.ok (watcherIfaceOf w) ∗
         isClientWatcher { V with conn := conn, ics := ics, wc := wc, lg := lg } w ∗
         attemptTokOk conn P := by
-  iintro ⟨#P1, #P2, #P3, #Hn, #Hf, #Ho, #Ht⟩
+  iintro ⟨#P1, #P2, #P3, #Hn, #Hf, #Ht⟩
   ihave ⟨%w, %conn, %wc, %lg, %ics, #Hw, #Hcw⟩ :=
-    isNewClient_watcher wp_ErrAny hAs cl eps V hV hm hw hn htbl hnl $$ [P1 P2 P3 Hn Hf Ho]
+    isNewClient_watcher wp_ErrAny hAs cl eps V hV hm hw hn $$ [P1 P2 P3 Hn Hf]
   · iframe #
   ihave #Hc := watcherConnAt_of_watcher _ w $$ Hcw
   ihave #Hk := attemptTokOk_of_watcher cl eps P w conn $$ [Hw Hc Ht]

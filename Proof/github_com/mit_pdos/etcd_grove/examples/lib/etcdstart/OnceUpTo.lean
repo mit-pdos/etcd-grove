@@ -93,32 +93,6 @@ theorem srvOnce_of_plan (V : client.WEnv GF) (γ : KVNames) (hst : γ.st = V.kst
   ipureintro
   exact onceUpTo_of_prefix L L' C HL'.2 HL'.1 HC (hP _ Hw) lo c
 
-/-- **The workload's watch condition at every epoch** (#92 watchdist, design §6): a plan `Pw` under which no
-revision writes a key twice, read through `kvReadAu` of KV names whose state variable is `V`'s, gives
-`srvOnce` at the canonical watch facts of every certified-log list (`client.onceLaw`): `srvOnce_of_plan`'s
-argument over `wCanon`'s laws (`client.fire_canon`, and `wLawsAt_canon`'s well-formedness law). -/
-theorem onceLaw_of_plan (V : client.WEnv GF) (γ : KVNames) (hst : γ.st = V.kv.st)
-    (Pw : List (List mvcc.Change) → Prop)
-    (hP : ∀ ch, Pw ch → ∀ cs ∈ ch, (cs.map mvcc.Change.key).Nodup) :
-    kvReadAu γ (fun σ => iprop(⌜Pw σ.changes⌝)) ⊢ client.onceLaw V := by
-  iintro #Hau
-  iunfold client.onceLaw
-  iintro !> %W0 %n
-  iunfold v3rpc.srvOnce
-  iintro !> %L %c %lo #HL -
-  ihave #Hl := client.wLawsAt_canon W0 V.kv n
-  iunfold client.wLawsAt at Hl
-  icases Hl with ⟨-, -, -, -, #Hwf, -⟩
-  ihave %Hwf' := Hwf $$ %L HL
-  iunfold kvReadAu at Hau
-  iunfold kvAu at Hau
-  imod (client.fire_canon W0 V.kv γ hst n L (fun σ => iprop(⌜Pw σ.changes⌝))) $$ HL Hau
-    with ⟨%C, %lt, #HQ, %HC⟩
-  icases HQ with %Hw
-  imodintro
-  ipureintro
-  exact onceUpTo_of_prefix L L C Hwf'.1 (List.prefix_refl L) HC (hP _ Hw) lo c
-
 end proof
 
 end etcdstart

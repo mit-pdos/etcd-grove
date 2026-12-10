@@ -64,7 +64,9 @@ theorem wk_served_nd [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
     (Htb : threadBound GF ≤ Int.toNat sync.rwmutex.actualMaxReaders) (HL : srvLevels (GF := GF))
     (hn : sint.Z n = (client.etcdMaxTxnOps : Int))
     -- (no-mode N3 m5a) a deployment with auth off
-    (hau : ρ.kv.au = false) :
+    (hau : ρ.kv.au = false)
+    -- (#92 watchdist) an in-process server, its watch facts' list its store's notified log
+    (htbl : V.tbl = false := by rfl) (hnl : V.W.nlog = V.R.E.γs.nlog := by rfl) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
@@ -117,7 +119,7 @@ theorem wk_served_nd [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
   unfold watchAddrFacts
   rw [hV]
   iframe #
-  ipureintro; exact hp
+  ipureintro; exact ⟨hp, htbl, hnl⟩
 
 end served
 

@@ -256,7 +256,9 @@ theorem etcd_cache_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     -- the server's names and mode off, the watched logs the server's watch facts' `histLb`)
     (hWM : V.WM = v3rpc.etcdModelOfServer V.R.E γr false) (hWL : V.WL = client.srvWL V.W)
     (hH : V.W.histLb = srvApi.histLb γr false V.R.E.γs)
-    (Hrf : grpcRepliesFit) (hn : sint.Z n = (client.etcdMaxTxnOps : Int)) (hau : ρ.kv.au = false) :
+    (Hrf : grpcRepliesFit) (hn : sint.Z n = (client.etcdMaxTxnOps : Int)) (hau : ρ.kv.au = false)
+    -- (#92 watchdist) an in-process server, its watch facts' list its store's notified log
+    (htbl : V.tbl = false := by rfl) (hnl : V.W.nlog = V.R.E.γs.nlog := by rfl) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
@@ -313,7 +315,7 @@ theorem etcd_cache_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   unfold watchAddrFacts
   rw [hV]
   iframe #
-  ipureintro; exact hp
+  ipureintro; exact ⟨hp, htbl, hnl⟩
 
 end cache_client
 

@@ -5,7 +5,7 @@
 `watchEnvL m0 ms γr pfx`: the members `ms` (each its address, watch server and server watch facts,
 in order; `m0` the value read past the end), the watch contract at the cluster's committed history
 (`etcdModelOfHistory`, at the read names `γr`), the KV names `γr.kv`. `watchEnvL_conn`: the members'
-`Watch` streams at their addresses and each member's facts (`watchMemberFacts`) give the watcher's
+`Watch` streams at their addresses and each member's facts (`watchMemberFactsM`) give the watcher's
 facts at every connection to the addresses (`watchConnFacts_of_members`), what
 `isNewClient_watcher_of` takes; the addresses distinct.
 -/
@@ -107,7 +107,7 @@ theorem watchEnvL_conn [_root_.Perennial.errors.Assumptions] [_root_.Perennial.f
       (□ [∗list] m ∈ ms, isGrpcStreamMd (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse)
         m.1 go!"/etcdserverpb.Watch/Watch" (v3rpc.watchUp m.2.1)
         (fun md => v3rpc.watchSpec m.2.1 m.2.2 (auth.mdTokenOf md))) ∗
-      (□ ∀ i : Nat, ⌜i < ms.length⌝ -∗ client.watchMemberFacts ((watchEnvL m0 ms γr pfx).atIdx i)) ⊢
+      (□ ∀ i : Nat, ⌜i < ms.length⌝ -∗ client.watchMemberFactsM ((watchEnvL m0 ms γr pfx).atIdx i)) ⊢
       □ ∀ (conn : Loc) (ics : List GoFunc),
         etcdWatchConn (GF := GF) conn (ms.map (·.1)) ics -∗
           client.watchConnFacts { watchEnvL m0 ms γr pfx with conn := conn, ics := ics } := by

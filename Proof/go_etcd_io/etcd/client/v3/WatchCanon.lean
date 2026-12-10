@@ -20,6 +20,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvWatch
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRequest
 public import Proof.go_etcd_io.etcd.cache.v3.EtcdModel
 public import Perennial.Ghost.MonoList
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.WatchAmort
 
 @[expose] public section
 
@@ -52,7 +53,7 @@ def wLawsAt (γk : KVNames) (W : v3rpc.SrvW GF) : IProp GF :=
     (□ ∀ L : mvcc.Log, W.histLb L -∗ □ W.histLb L) ∗
     (□ ∀ (L L' : mvcc.Log), ⌜L' <+: L⌝ -∗ W.histLb L -∗ W.histLb L') ∗
     (□ ∀ L : mvcc.Log, W.histLb L -∗ ⌜mvcc.LogWf' L ∧ L.length < 2 ^ 63 ∧ txn.LogSmall L ∧
-      mvcc.LogPutsLe etcdKeyMax L⌝) ∗
+      mvcc.LogPutsLe etcdKeyMax L ∧ txn.NoDupKeysPerRev L⌝) ∗
     (□ ∀ L : mvcc.Log, W.histLb L -∗ monoListLbOwn W.nlog L))
 
 instance wLawsAt_persistent (γk : KVNames) (W : v3rpc.SrvW GF) : Persistent (wLawsAt γk W) := by

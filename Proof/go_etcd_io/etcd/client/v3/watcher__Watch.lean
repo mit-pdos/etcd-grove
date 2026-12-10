@@ -53,7 +53,7 @@ theorem watcher.Watch.wp_proof
   iunfold watchConnFacts at Hcf0
   icases Hcf0 with ⟨-, -, -, #Hel0, -⟩
   iunfold watchEpLaws at Hel0
-  icases Hel0 with ⟨-, #Hfc0, -⟩
+  icases Hel0 with ⟨#Hfc0, -⟩
   iunfold fireCap at Hfc0
   imod Hfc0 $$ %γ %Q %Hkst.symm Hau with ⟨%σ0, #HQ0⟩
   -- (G2) the watch's events are of its range with an empty key read as `"\x00"`, which the

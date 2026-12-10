@@ -8,7 +8,7 @@ at the cluster's history, the KV state variable `γr`'s. A member's watch facts 
 read view, its watch server, its names the history's and its KV state variable the cluster's, its
 store's fact for watches (`mvcc.watchNoDup`);
 until 2026-10-26 also no key written twice in a revision of its logs, from watchkv's server
-workload, which D47's watch spec no longer needs) give its `watchMemberFacts` (`memberWatch_facts`:
+workload, which D47's watch spec no longer needs) give its `watchMemberFactsM` (`memberWatch_facts`:
 the KV facts `srvKVFacts` from the read view and the store's start log, `cert0_of_server`), and the three with their
 `Watch` streams at the bridges give the watcher's facts at every connection to the bridges
 (`watchEnv_conn`, by `watchConnFacts_of_members`, for a configuration meeting `cfgOk`: its bridges
@@ -83,13 +83,13 @@ theorem memberOnce_of_plan (R : v3rpc.WSrv GF) (s : Loc) (E : apply.AEnv GF) (γ
   · iexact Hkf
   iexact Hau
 
-/-- **A member's watch facts are its `watchMemberFacts`** at the history's model, at the member's
+/-- **A member's watch facts are its `watchMemberFactsM`** at the history's model, at the member's
 server's watch facts. -/
 theorem memberWatch_facts (V : client.WEnv GF) (γr : ReadNames) (s : Loc) (E : apply.AEnv GF)
     (ρ : ReqNames) (hK : kvSame γr.kv V.kv)
     (hW : V.W = etcdstart.srvWOf V.R.E ρ.rd false)
     (hlog0 : γr.kv.log0 = [[], []]) (hrb : receiptBound GF ≤ 2 ^ 62) :
-    memberWatch γr s E ρ V.R ⊢ client.watchMemberFacts V := by
+    memberWatch γr s E ρ V.R ⊢ client.watchMemberFactsM V := by
   iintro #H
   iunfold memberWatch at H
   icases H with ⟨#Hrd, -, %h, #Hwl, #Hon⟩
@@ -102,10 +102,12 @@ theorem memberWatch_facts (V : client.WEnv GF) (γr : ReadNames) (s : Loc) (E : 
   ihave #Hinvs := EtcdGrove.client.srvKVInvs_of_readM ρ.kv.au s V.R.E ρ.rd $$ Hrd
   have hH : V.W.histLb = srvApi.histLb ρ.rd false V.R.E.γs := by rw [hW]; rfl
   have hC : V.W.crevOk = srvApi.crevOk ρ.rd := by rw [hW]; rfl
-  iunfold client.watchMemberFacts
+  iunfold client.watchMemberFactsM
   iframe #
-  iapply client.srvKVFacts_of_off V ρ.rd (kvSame_trans hst hK) (by rw [hm.2.2.2, hlog0]) hrb hH hC
-  iframe #
+  isplitl
+  · iapply client.srvKVFacts_of_off V ρ.rd (kvSame_trans hst hK) (by rw [hm.2.2.2, hlog0]) hrb hH hC
+    iframe #
+  ipureintro; rw [hW]; rfl
 
 theorem watchEnv_addrs (cfg : github_com.mit_pdos.etcd_grove.examples.lib.cluster3.Config)
     (R₁ R₂ R₃ : v3rpc.WSrv GF) (W₁ W₂ W₃ : v3rpc.SrvW GF) (γr : ReadNames) (pfx : GoString) :

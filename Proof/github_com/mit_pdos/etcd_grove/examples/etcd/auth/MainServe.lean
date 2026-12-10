@@ -145,7 +145,9 @@ theorem ak_served_watch [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assum
     (hH : V.W.histLb = srvApi.histLb γr true V.R.E.γs) (hC : V.W.crevOk = srvApi.crevOk γr)
     -- the watch condition's plan: no revision writes a key twice
     (γk : KVNames) (hγk : γk.st = V.kv.st) (Pw : List (List mvcc.Change) → Prop)
-    (hPw : ∀ ch, Pw ch → ∀ cs ∈ ch, (cs.map mvcc.Change.key).Nodup) :
+    (hPw : ∀ ch, Pw ch → ∀ cs ∈ ch, (cs.map mvcc.Change.key).Nodup)
+    -- (#92 watchdist) an in-process server, its watch facts' list its store's notified log
+    (htbl : V.tbl = false := by rfl) (hnl : V.W.nlog = V.R.E.γs.nlog := by rfl) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isServerReadM true s E γr ∗ v3rpc.isWatchServer pw V.R ∗
@@ -176,7 +178,7 @@ theorem ak_served_watch [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assum
   unfold watchAddrFacts
   rw [hV]
   iframe #
-  ipureintro; exact hp
+  ipureintro; exact ⟨hp, htbl, hnl⟩
 
 end served
 

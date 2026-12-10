@@ -301,7 +301,17 @@ theorem wLawsAt_of_member (V : client.WEnv GF) (hn : V.W.nlog = V.R.E.γs.nlog) 
   · iintro !> %c Hc
     iapply client.srvKVFacts_cmp V c
     iframe Hk Hc
-  iframe Hp Hpre Hm
+  iframe Hp Hpre
+  isplitr
+  · iintro !> %L HL0
+    ihave #HL := Hp $$ %L HL0
+    ihave %h1 := Hm $$ %L HL
+    irevert HL
+    rw [Ht.1]
+    iintro #HL
+    ihave %h2 := srvApi.histLb_noDup γr on V.R.E.γs L $$ HL
+    ipureintro
+    exact ⟨h1.1, h1.2.1, h1.2.2.1, h1.2.2.2, h2⟩
   iintro !> %L HL
   irevert HL
   rw [Ht.1, hn]
@@ -360,18 +370,17 @@ theorem isGrpcStreamsMd_spec_mono (name : GoString) (Up : GoString → Nat → v
 
 /-- **The one-way facts from an in-process client's** (design §6): each member's registration `∗-∗` read one way,
 its content meeting `wLawsAt` (`wLawsAt_of_member`, with each member's `nlog` its store's); the firing capability
-member `0`'s; the row's source vacuous (`V.tbl = false`); the watch condition the workload's (`onceLaw`). -/
-theorem watchConnFacts_ofM (V : client.WEnv GF)
-    (htbl : V.tbl = false) (hnl : ∀ i < V.nm, (V.memW i).nlog = (V.mem i).2.E.γs.nlog) :
-    client.watchConnFactsM V ∗ client.onceLaw V ⊢ client.watchConnFacts V := by
-  iintro ⟨#H, #Ho⟩
+member `0`'s; the row's source vacuous (`V.tbl = false`). -/
+theorem watchConnFacts_ofM (V : client.WEnv GF) (htbl : V.tbl = false) :
+    client.watchConnFactsM V ⊢ client.watchConnFacts V := by
+  iintro #H
   iunfold client.watchConnFactsM at H
   icases H with ⟨#Hc, #Hgs, #Hd, #Hm, #H5, #H6, #H7, #H8, %Hp⟩
   obtain ⟨hpfx, -, i0, hi0, -⟩ := Hp
   have hnm : 0 < V.nm := by omega
   ihave #Hm0 := Hm $$ %0 %hnm
   iunfold client.watchMemberFactsM at Hm0
-  icases Hm0 with ⟨-, -, #Hk0⟩
+  icases Hm0 with ⟨-, -, #Hk0, -⟩
   ihave #Hf := fireCap_of_member (V.atIdx 0) $$ Hk0
   rw [show client.fireCap (V.atIdx 0) = client.fireCap V from rfl] at *
   iunfold client.watchConnFacts
@@ -391,8 +400,8 @@ theorem watchConnFacts_ofM (V : client.WEnv GF)
     have hia := V.idxOf_lt a ha
     ihave #Hmi := Hm $$ %(V.idxOf a) %hia
     iunfold client.watchMemberFactsM at Hmi
-    icases Hmi with ⟨#Hli, -, #Hki⟩
-    ihave #Hw := wLawsAt_of_member (V.atIdx (V.idxOf a)) (hnl _ hia) $$ [$Hki $Hli]
+    icases Hmi with ⟨#Hli, -, #Hki, %Hni⟩
+    ihave #Hw := wLawsAt_of_member (V.atIdx (V.idxOf a)) Hni $$ [$Hki $Hli]
     rw [show (V.atIdx (V.idxOf a)).kv = V.kv from rfl, show (V.atIdx (V.idxOf a)).W = V.memWOf a from rfl] at *
     iunfold client.watchDnW
     iexists V.memOf a, V.memWOf a
@@ -404,7 +413,6 @@ theorem watchConnFacts_ofM (V : client.WEnv GF)
     iexact HDn
   isplitl
   · iunfold client.watchEpLaws
-    iframe Ho
     isplitl
     · iexact Hf
     iunfold client.rowSrc

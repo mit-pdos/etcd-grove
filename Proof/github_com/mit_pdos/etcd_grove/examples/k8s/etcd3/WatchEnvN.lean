@@ -172,7 +172,7 @@ theorem clientWatchOk_of_regs [_root_.Perennial.errors.Assumptions] [_root_.Pere
     intro h; apply hne; rw [← List.length_eq_zero_iff, ← hmlen, h]; rfl
   ihave #Hs := streams_of_regs svs ws $$ Hregs
   ihave #Hm : □ ∀ i : Nat, ⌜i < (wmemsOf svs ws).length⌝ -∗
-      client.watchMemberFacts ((etcdstart.watchEnvL m0 (wmemsOf svs ws) γrc wpfx).atIdx i) $$ []
+      client.watchMemberFactsM ((etcdstart.watchEnvL m0 (wmemsOf svs ws) γrc wpfx).atIdx i) $$ []
   · imodintro
     iintro %i %hi
     rw [hmlen] at hi
