@@ -68,7 +68,7 @@ def dataCodeFo (c : DataN) (g : DataG) (d : DataAbs) : IProp GF :=
 
 theorem dataCodeF_o (c : DataN) (g : DataG) (d : DataAbs) : dataCodeF (GF := GF) c g d ⊢ dataCodeFo (GF := GF) c g d := by
   unfold dataCodeF dataCodeFo
-  iintro ⟨Ha, %jd, %J, %i0, Hv, Hp, Hc, Hk, %x, %hx, Hr⟩
+  iintro ⟨Ha, %jd, %J, %i0, Hv, Hp, Hc, Hk, %x, %hx, Hr, -⟩
   iframe Ha
   iexists jd, J, i0
   iframe Hv Hp Hc Hk
@@ -167,7 +167,7 @@ theorem btfKeep_lit : btfKeep.law (GF := GF) btfR0lit btfRlit := by
 theorem dataCodeFx_o (c : DataN) (g : DataG) (d : DataAbs) (x : Fs.Ino × DirCl × DataSub × backend.Data) :
     dataCodeFx (GF := GF) c g d x ⊢ dataCodeFo (GF := GF) c g d := by
   unfold dataCodeFx dataCodeFo
-  iintro ⟨Ha, %jd, %J, %i0, Hv, Hp, Hc, Hk, %hx, Hr⟩
+  iintro ⟨Ha, %jd, %J, %i0, Hv, Hp, Hc, Hk, %hx, Hr, -⟩
   iframe Ha
   iexists jd, J, i0
   iframe Hv Hp Hc Hk
@@ -716,7 +716,7 @@ theorem dataFirst_rmLend (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs)
   simp only [dataBodyAt]
   iintro ⟨⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %htie, Hfr, Hl, Hfl, Hdirs, Hdbf, Hsn, Hdb⟩, Hx⟩
   iunfold dataDirs at Hdirs
-  icases Hdirs with ⟨%hdirs, Hcd, Hsr, Hn, Hdr⟩
+  icases Hdirs with ⟨%hdirs, Hcd, Hsr, Hn, Hdr, %hmt⟩
   icases ghostVar_agree g.γdr _ _ _ _ $$ Hx Hdr with %hxe
   subst x
   simp only at hx
@@ -752,7 +752,9 @@ theorem dataFirst_rmLend (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs)
         · iexact Hsr
       isplitl [Hn]
       · iexact Hn
+      isplitl [Hdr]
       · iexact Hdr
+      · ipureintro; exact hmt
     isplitl [Hdbf]
     · iexact Hdbf
     isplitl [Hsn]
@@ -832,7 +834,9 @@ theorem dataFirst_rmLend (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs)
           · iexact Hsr
         isplitl [Hn]
         · iexact Hn
+        isplitl [Hdr]
         · iexact Hdr
+        · ipureintro; exact dataMsTie_hs hmt
       isplitl [Hkf Hγk Hv]
       · simp only [dataDbFirst]
         isplitr
@@ -1141,7 +1145,7 @@ theorem dataFirst_closeRm (c : DataN) (cl : DataCl GF) (g : DataG) (d1 : DataAbs
   simp only [dataBodyAt]
   iintro ⟨⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %htie, Hfr, Hl, Hfl, Hdirs, Hdbf, Hsn, Hdb⟩, Hx, #HN, Hm, Hk⟩
   iunfold dataDirs at Hdirs
-  icases Hdirs with ⟨%hdirs, Hcd, Hsr, #Hn, Hdr⟩
+  icases Hdirs with ⟨%hdirs, Hcd, Hsr, #Hn, Hdr, %hmt⟩
   icases ghostVar_agree g.γdr _ _ _ _ $$ Hx Hdr with %hxe
   subst x1
   simp only at hx
@@ -1193,7 +1197,9 @@ theorem dataFirst_closeRm (c : DataN) (cl : DataCl GF) (g : DataG) (d1 : DataAbs
       · rcases Nat.le_total n N with hle | hle
         · rw [Nat.max_eq_right hle]; iexact HN
         · rw [Nat.max_eq_left hle]; iexact Hn
+      isplitl [Hdr]
       · iexact Hdr
+      · ipureintro; exact hmt
     isplitl [Hkf Hγk Hv]
     · simp only [dataDbFirst]
       isplitr
@@ -1461,7 +1467,7 @@ theorem dataRemoveF_holds [go.BasicIntoValInj] (S : BtFData GF) (T : BtFWal GF)
   icases hRm dc x d jm cm J h hx $$ HR0 with ⟨%dq, %qc, %hf, #Hos, #Hsi, HpJ, Hperm, Hn, Hback⟩
   obtain ⟨hfit, hdbf⟩ := hf
   iunfold dataCodeFx at Hcx
-  icases Hcx with ⟨Ha, %jd, %J0, %i0, Hv, HpD, HcD, Hγk, %hxj, Hx⟩
+  icases Hcx with ⟨Ha, %jd, %J0, %i0, Hv, HpD, HcD, Hγk, %hxj, Hx, -⟩
   icases hL cfg a (compWalLife γwf g.γbn g.γpn g.γwt) γw γk γhw γnm γtw hadir hwd $$ Hwu
     with ⟨%w, Hw, %hwk, HwBack⟩
   obtain ⟨k, hk, hnp⟩ : ∃ k : WalFresh, w.fresh? = some k ∧ ∀ md, k ≠ .pending md := by
