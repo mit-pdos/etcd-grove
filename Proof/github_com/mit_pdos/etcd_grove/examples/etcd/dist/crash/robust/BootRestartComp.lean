@@ -79,13 +79,13 @@ def bootRevTake (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvR
     (QuJ QcJ : w64 → Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
     (QrJ : w64 → backend.Data → Fs.Ino → IProp GF) : IProp GF :=
   iprop(∀ j : w64, ⌜uint.Z i < uint.Z j ∧ uint.Z b < uint.Z j⌝ -∗ Tk j -∗ Rk -∗ £ 1 -∗
-    |NC={⊤}=> ∃ (Dj : backend.Data) (Rj : IProp GF),
-      storage.snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Dj Rj ∗
+    |NC={⊤}=> ∃ (Dj : backend.Data) (Rj : IProp GF) (c1R : Qp) (s1R : Option Qp) (js : Fs.Ino) (FR : Fs.Ino → IProp GF),
+      ⌜fracRest c1R s1R⌝ ∗ storage.snapHeldQ (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) c1R js FR Rj ∗
       ⌜metaIs Dj (j, metaTermOf Dj)⌝ ∗ (⌜j = W64 0⌝ ∨ □ srvCIPair γ.cl j (metaTermOf Dj)) ∗
       (∀ (γo : BNames) (P0 : BParams) (W0 Pk0 : BNames → IProp GF) (P : BParams) (W Pk : BNames → IProp GF),
         Kp -∗ tagIno γo.db (md0.at i0).tagOf -∗
           openOutM (config.backendPathOf cfg.DataDir') γo P0 W0 Pk0 cfg.UnsafeNoFsync' (fun _ => Qs) i0 md0 -∗
-        bkRecParts cfg j Dj γo (md0.at i0).tagOf c2 s2 (bmJ j Dj) (QuJ j) (QcJ j) (QrJ j Dj) P W Pk))
+        bkRecPartsQ cfg j Dj γo (md0.at i0).tagOf s1R js FR c2 s2 (bmJ j Dj) (QuJ j) (QcJ j) (QrJ j Dj) P W Pk))
 
 /-- **The client's payload move at every image the revival can take** (persistent; the restart branch's pre conjunct,
 the data analogue of `CrashContractK`'s `srvRevLaw`): for an index `j` above the backend's `i` and the WAL's base `b`
@@ -165,6 +165,10 @@ def bootRestartS.kept (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.Ser
       a.dir = srvWalDirOf cfg.DataDir' ∧
       -- the WAL store's extra body (`compKeepX`'s lifecycle half): timeless, kept by the drop record
       (∀ w, Timeless (X w)) ∧ walDropStable X ∧
+      -- (#92 H7-lend2 2026-12-09, ledger "bootRestartS.kept/.recover tie the data store") the data store is the member's:
+      -- its directory `cfg.DataDir'` and its snapshot directory's invariant at the member's location (`dataRevTake`'s
+      -- take is the store's own snapshot directory's; the comp level's `compDiskI`, `compRestartTie`)
+      dc.dd = cfg.DataDir' ∧ γ.snapLoc id = some dc.γd ∧
       -- the data store's backend at `D`; the client at the member's names (the revival's take reads its image and
       -- removal facts)
       d.db = some D ∧ dataClAt cl γ γm⌝ -∗
@@ -239,6 +243,10 @@ def bootRestartS.recover (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.
       -- backend's (`dataRecLaw`'s premises, DATA-REC; D13 (1a), applied by H7: the image's registry fact
       -- `dataRegAt` in the pre, in place of `d.snaps !! j = some Ds`)
       d.db = some D ∧ dbLive Ds ∧ cl.idx D ≤ cl.idx Ds ∧
+      -- (#92 H7-lend2 2026-12-09, ledger "bootRestartS.kept/.recover tie the data store") the data store is the member's:
+      -- its directory `cfg.DataDir'` and its snapshot directory's invariant at the member's location (`dataRevTake`'s
+      -- take is the store's own snapshot directory's; the comp level's `compDiskI`, `compRestartTie`)
+      dc.dd = cfg.DataDir' ∧ γ.snapLoc id = some dc.γd ∧
       -- the client at the member's names (the revival's take reads its image and removal facts)
       dataClAt cl γ γm⌝ -∗
     (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) -∗
@@ -404,7 +412,7 @@ theorem dataRevTake (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : 
     (IC0 IC1 : backend.Data → backend.Data → IProp GF) (Out0 Out1 : backend.Data → IProp GF)
     (gic0 gout0 γo gic1 gout1 γo1 : GName) (γd γm : GName) (cn : Nat) (i b : w64)
     (hnf : cfg.UnsafeNoFsync' = false) (hdb : d.db = some D) (hcl : dataClAt cl γ γm)
-    (_hD : cl.idx D ≤ uint.nat i) (hcn : cn ≤ cl.idx D) :
+    (hD : cl.idx D ≤ uint.nat i) (hcn : cn ≤ cl.idx D) (hdd : dc.dd = cfg.DataDir') (hγd : γd = dc.γd) :
     snapDirInvB (config.snapDirOf cfg.DataDir') γd (dataImgG dc cl g) (dataRmG dc g) ∗ walBornG g.γbn ∗
       dataKBRev cl D i b ∗ isDataStore dc cl g γt ∗ dataBorn dc.γf ⊢
     bootRevTake cfg γ i b (snapSaved γd) (dataTakeFree g cn) (dataKp g cl IC1 Out1 gic1 gout1 γo1)
@@ -421,8 +429,12 @@ theorem dataRevTake (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : 
     have h1 := hj.1
     have : uint.nat i < uint.nat j := by word
     omega
-  imod dataSnapTake dc cl g γt (config.snapDirOf cfg.DataDir') γd j cn hcj $$ Hlc Hds Hbo Hbn Hsb Hsv Htf Hnc
-    with ⟨Hnc, -, %Dj, Hheld, #HimgJ⟩
+  subst γd
+  ihave #Hsb' : iprop(snapDirInvB (config.snapDirOf dc.dd) dc.γd (dataImgG dc cl g) (dataRmG dc g)) $$ []
+  · rw [hdd]; iexact Hsb
+  -- (M′ C2) the lent take: the mark at the store's directory, code's half of the name's claim (`snapHeldQ … ½`)
+  imod dataSnapTake dc cl g γt j cn hcj $$ Hlc Hds Hbo Hbn Hsb' Hsv Htf Hnc
+    with ⟨Hnc, %Dj, %js, %ii, #Hmk, Hheld, #HimgJ⟩
   ihave ⟨#Hreg, #Hc⟩ := dataImgG_parts dc cl g j Dj $$ HimgJ
   have hj0 : j ≠ W64 0 := by
     intro h
@@ -434,14 +446,22 @@ theorem dataRevTake (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : 
   ihave #HcM : iprop(srvImageM γ j Dj) $$ []
   · rw [← hI j Dj]; iexact Hc
   ihave ⟨%hm, #Hpr⟩ := srvImageM_meta γ j Dj $$ HcM
-  -- (D10 R1) no `idx D ≤ idx Dj` for `dataRecLaw` any more (`_hD` with `hrec.2` gave it): the move's bound is at the
-  -- payload's current data, `dataRen_step`'s open `hTie`
-  ihave #Hrec := dataRecLaw cfg dc cl g γt d J i0 D IC0 IC1 Out0 Out1 gic0 gout0 γo gic1 gout1 γo1 j Dj
-    (config.snapDirOf cfg.DataDir') hnf (backendPath_child cfg) hdb hrec.1 $$ [$Hmv $Hreg]
+  have hjD : uint.nat j ≤ cl.idx Dj := by rw [hrec.2]; exact Nat.le_refl _
+  have hDj : cl.idx D < uint.nat j := by
+    have h1 := hj.1
+    have : uint.nat i < uint.nat j := by word
+    omega
+  -- (D10 R1) no `idx D ≤ idx Dj` for the move any more: its bound is at the payload's current data (`hTie`)
+  ihave #Hrec := dataRecLawL cfg dc cl g γt d J i0 D IC0 IC1 Out0 Out1 gic0 gout0 γo gic1 gout1 γo1 j Dj
+    (config.snapDirOf cfg.DataDir') js (fun i' => iprop(⌜i' = ii⌝)) hnf (backendPath_child cfg) hdd.symm hdb hrec.1
+    hjD hDj $$ [$Hmv $Hreg $Hmk]
   imodintro
   iframe Hnc
-  iexists Dj, iprop(True)
-  iframe Hheld
+  iexists Dj, iprop(True), (1 : Qp).half, some (1 : Qp).half, js, (fun i' => iprop(⌜i' = ii⌝))
+  isplitr
+  · ipureintro; exact Qp.half_add_half 1
+  isplitl [Hheld]
+  · rw [← hdd]; iexact Hheld
   isplitr
   · ipureintro; exact hm
   isplitr
@@ -466,7 +486,7 @@ theorem bootRestartS.kept_holds
   iintro !> %σ %i %L %D %M %γd %γm %cn %a %X %γw %γk %γhw %γnm %γds %γtw %o %md %c0 %H %m %dc %cl %g %γt %d %J %i0 %IC0
     %Out0 %gic0 %gout0 %γo %IC1 %Out1 %gic1 %gout1 %γo1 %Hp Himg Hpair
   obtain ⟨Hbi, Hic, Hrf, Hbc, Hb0, Hbi', Hbl, Hbeq, Hcok, Hfnc, Hwd, Hdb, Hso, Hwb, Hst, Hvot, Hcv, Hit, HM, Hbnd,
-    Hrb, Hvsb, Hpsne, Hpsnd, Hps0, Hidps, Hlog, Hid, HidOk, Hdir, ho, hdr, hσ, hoid, Hadir, hXt, hX, hdb, hcl⟩ := Hp
+    Hrb, Hvsb, Hpsne, Hpsnd, Hps0, Hidps, Hlog, Hid, HidOk, Hdir, ho, hdr, hσ, hoid, Hadir, hXt, hX, hdd, hsl, hdb, hcl⟩ := Hp
   -- the backend's stored index is `i` (the image's meta keys): the revival's index bound
   icases Himg with ⟨%γkk, %A, %u, %hIm, Hmv⟩
   have hD : cl.idx D ≤ uint.nat i := by
@@ -521,7 +541,7 @@ theorem bootRestartS.kept_holds
   ihave #Hstop := dataStop cfg dc cl g γt d J i0 D γo
   ihave #Hpath := dataPathLaw0 cfg dc cl g γt d J i0 D IC0 Out0 gic0 gout0 γo
   ihave Htake := dataRevTake cfg γ dc cl g γt d J i0 D IC0 IC1 Out0 Out1 gic0 gout0 γo gic1 gout1 γo1 γd γm cn i
-    σ.base.index' hnf hdb hcl hD hsd.2 $$ [$Hsb $Hbn $Hkr $Hds $Hbo]
+    σ.base.index' hnf hdb hcl hD hsd.2 hdd (Option.some.inj (hsd.1.symm.trans hsl)) $$ [$Hsb $Hbn $Hkr $Hds $Hbo]
   iapply Hc2 $$ [Hzap Hfg Hvoff Hro Hreg HMc Hw Hfh Harea Hcl Hin HKp Hdirs Hpre Hγm Htake Htok]
   · iframe Hzap Hfg Hvoff Hro Hreg HMc Hw Hfh Harea Htp HKp Hdirs Htok Hγm
     isplitr
@@ -584,7 +604,7 @@ theorem bootRestartS.recover_holds
     %IC0 %IC1 %Out0 %Out1 %gic0 %gout0 %γo %gic1 %gout1 %γo1 %Hp HpairD Himg Hpair
   obtain ⟨Hij, Hjb, Hmeta, Hrf, Hbc, Hbl, Hbeq, Hbb, Hb0, Hcok, Hfnc, Hwd, Hdb, Hso, Hwb, Hst, Hvot, Hcv, Hit,
     HDne, HM, Hbnd, Hrb, Hvsb, Hpsne, Hpsnd, Hps0, Hidps, Hlog, Hid, HidOk, Hdir, ho, hdr, hσ, hoid, Hadir, hXt, hX, hdb,
-    hDs, -, hcl⟩ := Hp
+    hDs, -, hdd, hsl, hcl⟩ := Hp
   -- the backend's stored index is `i` (its meta keys): the revival's index bound
   have hD : cl.idx D ≤ uint.nat i := by
     rw [hcl.2 D, bkImage.metaIdxOf_encMeta (i := i) Hmeta.1]; exact Nat.le_refl _
@@ -630,7 +650,7 @@ theorem bootRestartS.recover_holds
   icases snapDirPre_bare _ _ _ _ $$ Hpre with ⟨#Hsb, Hpre⟩
   icases dataClientR_pers cfg dc cl g γt d J i0 $$ Hcl with ⟨Hcl, #Hds, #Hbo⟩
   ihave Htake := dataRevTake cfg γ dc cl g γt d J i0 D IC0 IC1 Out0 Out1 gic0 gout0 γo gic1 gout1 γo1 γd γm cn i
-    σ.base.index' hnf hdb hcl hD hsd.2 $$ [$Hsb $Hbn $Hkr $Hds $Hbo]
+    σ.base.index' hnf hdb hcl hD hsd.2 hdd (Option.some.inj (hsd.1.symm.trans hsl)) $$ [$Hsb $Hbn $Hkr $Hds $Hbo]
   ihave HMc : memStorCells (GF := GF) M $$ []
   · rw [HM]; iapply memStorCells_empty
   ihave #HI0 := dataIcLaw γ.cl (bootP (storage.openLimit cfg)) g cl IC0 Out0 gic0 gout0 γo $$ Hl0

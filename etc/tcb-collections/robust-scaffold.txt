@@ -1,15 +1,20 @@
 # The robust scaffold (#92): theorem A over the facade (`etcdBootCOff_R`), its realization through today's
 # slot (`etcdBootCOff_viaSlot`, theorem A word for word), M3's boot-only theorems (`etcdBootOnly_R`,
 # `etcdBootOnly_viaSlot`), `I_slot_laws`, and the component realization's laws `I_comp_laws`, which rest on
-# CompLaws.lean's two named `sorry`s (`I_comp_boot_fresh`, `I_comp_crash`; M5 obligations, with the named
-# laws `compKBRows.law`, `compSrvCrash.law`, `compSrvBorn.law`, `compWalA_crash.law`, `rnDurK_crash.law`).
+# CompLaws.lean's named `sorry` `I_comp_crash` (with its inner `hUnsCarry` in `compCrash_unbornF`, gap 2 (b)), and
+# DataBootF's open case `dataBootF_snapLeft` (`I_comp_boot_fresh` proved 2026-12-10 but for it); M5 obligations, with
+# the named laws `compKBRows.law`, `compSrvCrash.law`, `compSrvBorn.law`, `compWalA_crash.law`, `rnDurK_crash.law`.
 # Undischarged laws, tracked like the `sorry`s they replaced (coordinator-E #84 7577997767): `newServerF.law`
 # (was `I_comp_newServer_fresh`'s `sorry`) and `newServerR.law`, hypotheses of `I_comp_laws`; (M5)
 # `I_comp_lawsPK`, `I_comp_laws` at `P := compPK` with the RestartGlue glues applied, discharges both
 # (`newServerF_of_specCaseComp`/`newServerR_of_specCaseComp`) from `hSC`/`hSCF`/`hBt`/`hBtF`, which stay its
-# hypotheses. Also (F12 T6, coordinator-E #84 7579284874): `compCrashPreRaft.law` (was `I_comp_crash`'s `hB2`
+# hypotheses; (M5 W1) `I_comp_lawsPK1` (CompPKLinked.lean) fixes the member's WAL area and discharges
+# `compWalA_first.law`, `compWalA_crash.law`, `rnDurK_crash.law` and `compBootMarshal.law`; (M5 W5)
+# `etcdBootCOff_comp` (CompThmALinked.lean): theorem A at `I_compD … (compPK …)` over the remaining laws (`CompPKLaws`).
+# Also (F12 T6, coordinator-E #84 7579284874): `compCrashPreRaft.law` (was `I_comp_crash`'s `hB2`
 # `sorry`: a born member's crash before `newRaftNode`), a hypothesis of `I_comp_laws`, with its (2a) case deferred
-# to M5's comp slot. None of them may reach a top-level statement as a premise. (`I_comp_first` is proved.) See
+# to M5's comp slot; and (S0 R9) `compCrashCreated.law`. None of them may reach a top-level statement as a premise.
+# (`I_comp_first` is proved.) See
 # Proof/go_etcd_io/etcd/server/v3/etcdserver/robust/SCAFFOLD.md. The roots are restated in the scaffold's
 # Results.lean so that the `sorry`s are named here, not hidden.
 #
@@ -160,5 +165,5 @@ opaque snap.dirReadOk
 opaque streamRepModelOf
 opaque streamReqModelOf
 opaque trace.otelSpan
-sorry etcd_dist.Robust.I_comp_boot_fresh
+sorry Robust.dataBootF_snapLeft
 sorry etcd_dist.Robust.I_comp_crash

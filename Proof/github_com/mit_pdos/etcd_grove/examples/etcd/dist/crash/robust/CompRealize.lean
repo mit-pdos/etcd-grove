@@ -58,7 +58,7 @@ open Iris Iris.BI Net go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
 open Perennial.EtcdGrove.Robust (walRepR MemberDur DiskImage WalAbs DataAbs WalFresh DbFresh CoupleCtx phaseOk absOf
   WalMeta
   DataN DataCl DataG walRepC walRep walStore walStoreN walSaved dataFresh dataBorn dataBornCertsAt
-  dataIdle dataCarry isDataStore)
+  dataIdle dataCarry isDataStore freshTie)
 
 /-! ## The components' names and the member's parameters -/
 
@@ -615,8 +615,11 @@ def compDiskF (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
     (L : GooseLocalGS GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   iprop(∃ (N : CompN) (a : WalA GF) (w : WalAbs) (d : DataAbs) (k : WalFresh) (b : DbFresh),
-    ⌜N.c.dd = cfg.DataDir' ∧ P.walA L a ∧ N.c.R = a.R ∧ compGeo N.c a ∧ absOf RaftState.init w d = .fresh ∧ w.fresh? = some k ∧
-      (∀ md, k ≠ .pending md) ∧ phaseOk P.cl.C k b⌝ ∗
+    -- (#92 item 4, gaps 1 and 2, proving-2's ruling 7575762587; ledger 2026-12-10) the snapshot map's name, and the
+    -- member's stage tied to the data at rest; (gap 5) the data directory is not its WAL root (`dataDirs`' conjunct)
+    ⌜N.c.dd = cfg.DataDir' ∧ P.walA L a ∧ N.c.R = a.R ∧ compGeo N.c a ∧ C.γ.snapLoc id = some N.c.γd ∧ N.c.dd ≠ N.c.rw ∧
+      absOf RaftState.init w d = .fresh ∧ w.fresh? = some k ∧
+      (∀ md, k ≠ .pending md) ∧ phaseOk P.cl.C k b ∧ freshTie P.cl.C d b⌝ ∗
     walRepCF P.cl.C b a w ∗ Perennial.EtcdGrove.Robust.walAreaInv a ∗
       Perennial.EtcdGrove.Robust.walFresh N.γwf (1 : Qp).half k ∗
       Perennial.EtcdGrove.Robust.walFresh N.γwf (1 : Qp).half k ∗
@@ -640,6 +643,19 @@ def compDiskI (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
     dataIdle L N.c P.cl true d ∗ dataCarry L N.c P.cl true d ∗
     walSaved N.γwf md ∗ dataBorn N.c.γf ∗
     compRestI C id γm ws.σ ws.D ws.S)
+
+/-- (#92 H7-lend2 2026-12-09, ledger "bootRestartS.kept/.recover tie the data store") **An image's disk ties its data
+store to the member**: the premise `dc.dd = cfg.DataDir' ∧ γ.snapLoc id = some dc.γd` of `bootRestartS.kept` and
+`bootRestartS.recover` (BootRestartComp.lean), at the disk's store `dc := N.c` and the member's raft names `γ := C.γ`.
+(A witness: `bootRestartS` has no users yet.) -/
+theorem compRestartTie (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64) (P : CompP GF)
+    (γm : GName) (L : GooseLocalGS GF) (ws : DiskImage) :
+    compDiskI C cfg id P γm L ws ⊢ ∃ N : CompN, ⌜N.c.dd = cfg.DataDir' ∧ C.γ.snapLoc id = some N.c.γd⌝ := by
+  unfold compDiskI
+  iintro ⟨%N, %a, %w, %d, %md, %h, -⟩
+  iexists N
+  ipureintro
+  exact ⟨h.1, h.2.2.2.2.2⟩
 
 /-- The disk, by the abstract state's case. -/
 def compDisk (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64) (P : CompP GF)

@@ -362,13 +362,13 @@ theorem srvRenStepLent (Nk : Namespace) (hNk : (↑Nk : CoPset) ⊆ osAuMask)
   iintro ⟨#Hlent, #Hinv, #Hrc, #HI, %hI, #HqS, HW⟩
   iunfold srvFilesLent at Hlent
   iright
-  iintro %R %d %bs %bt %j0 %is %i0 %h %h' %l1 %l2 %hp #_ H1 H2 HF
+  iintro %R %d %bs %bt %is %i0 %h %h' %l1 %l2 %hp #_ H1 H2 HF
   obtain ⟨-, hdst', -, hbt, -, -⟩ := hp
   have hbdb : bt = go!"db" := by
     have h1 := congrArg baseOf (hdst'.symm.trans hdst)
     rwa [Fs.baseOf_child' _ _ hbt, Fs.baseOf_child' _ _ hdb] at h1
   subst hbdb
-  iapply osAUnc_coiter _ _ _ iprop((osNames j0 (.only [bs]) (DFrac.own l1) h ∗
+  iapply osAUnc_coiter _ _ _ iprop((osNames B.J (.only [bs]) (DFrac.own l1) h ∗
       osNames B.J (.only [go!"db"]) (DFrac.own l2) h') ∗ bbolt.fileHoldsMDurS is Ds ∗ Wt ⟨w, .stopped⟩)
     $$ [] [$H1 $H2 $HF $HW]
   iintro !> ⟨⟨H1, H2⟩, HF, HW⟩
@@ -440,7 +440,7 @@ theorem srvRenStepLent (Nk : Namespace) (hNk : (↑Nk : CoPset) ⊆ osAuMask)
       isimp only [renFileOut, Fs.logOut, Fs.claimOut]
       icases Hβ with ⟨Hlog, H1, H2⟩
       icases (osNames_frac B.J (.only [go!"db"]) l2 srvRowShare _).1 $$ H2 with ⟨H2, Hn0⟩
-      have hwd : (renFileEnt j0 bs B.J go!"db" is h0 s).op.Writes B.J go!"db" := by
+      have hwd : (renFileEnt B.J bs B.J go!"db" is h0 s).op.Writes B.J go!"db" := by
         unfold renFileEnt
         exact Or.inl (by simp [Fs.MetaOp.slots])
       have hcd : (<[go!"db" := Fs.Node.file is]> h0.cur) !! go!"db" = some (Fs.Node.file is) :=
