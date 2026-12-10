@@ -31,7 +31,7 @@ instance (priority := high) alarmStore_typeRepr_u' :
 theorem v3alarm.AlarmStore.Recover.wp_proof
     (hR : v3alarm.AlarmStore.restore.spec (GF := GF) (hG := hG)) :
     v3alarm.AlarmStore.Recover.spec (GF := GF) (hG := hG) := by
-  intro a be0 abl lg be γB P W Pk qo S r hS hRB hhas
+  intro a be0 abl lg be γB P W Pk qo S r Sb hS hRB hhas
   wp_start as ⟨#Ha, Hon, #Hbb, #Hbl, %Hlgnn, %Hablnn, #HB, Ho, Hwb, Hwb', Hpl, Htk, Hrb, %Hr, Hct⟩
   iunfold isAlarmStore at Ha
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
@@ -41,10 +41,10 @@ theorem v3alarm.AlarmStore.Recover.wp_proof
   (try wp_auto)
   wp_apply sync.Mutex.wp_Lock $$ [$Ha] as ⟨Hlocked, HR⟩
   iunfold alarmLockInv at HR
-  icases HR with ⟨%tm, %gm, %ab, Htypes, Hm, Hin, Hbe⟩
+  icases HR with ⟨%tm, %S1, %ab, Htypes, -, Hbe⟩
   iunfold alarmBeOn at Hon
-  icases Hon with ⟨%gm0, Hon⟩
-  iunfold alarmBeOnM at Hon
+  icases Hon with ⟨%S0, Hon⟩
+  iunfold alarmSt at Hon
   icases Hon with ⟨%abl0, %lg0, %tm0, %Hlg0, Hbe', #Hb0, #Hl0, Htypes', -⟩
   icombine Hbe Hbe' gives %Hab
   subst Hab
@@ -65,8 +65,9 @@ theorem v3alarm.AlarmStore.Recover.wp_proof
   (try wp_auto)
   wp_apply (wp_map_make1 (K := w32) (V := GoMap)
     go_etcd_io.etcd.api.v3.etcdserverpb.AlarmType.ty v3alarm.alarmSet.ty) as %tm' Hm'
+  ihave Hm' := alarmMapAt_empty (DFrac.own 1) tm' $$ Hm'
   (try wp_auto)
-  wp_apply hR a abl lg be (DFrac.own 1) γB P W Pk qo S r tm' ∅ hS hRB hhas
+  wp_apply hR a abl lg be (DFrac.own 1) γB P W Pk qo S r tm' Sb hS hRB hhas
     $$ [Hbe Htypes Hm' Ho Hwb Hwb' Hpl Htk Hrb Hct] as %err ⟨%Herr, Hbe, Htypes, Hm', Ho, Hpl, Htk, Hrb, Hct⟩
   · iframe #; iframe Hbe Htypes Hm' Ho Hwb Hwb' Hpl Htk Hrb Hct
     ipureintro; exact ⟨Hlgnn, Hablnn, Hr⟩
@@ -76,24 +77,19 @@ theorem v3alarm.AlarmStore.Recover.wp_proof
   icases ((typedPointsto_dfractional (GF := GF) (alarmTypesAddr a) tm').dfractional
       (DFrac.own (1 : Qp).half) (DFrac.own (1 : Qp).half)).1 $$ [Htypes] with ⟨Htypes, Htypes'⟩
   · rw [DFrac.op_own, Qp.half_add_half]; iexact Htypes
-  icases ((ownMap_fractional (GF := GF) (K := w32) (V := GoMap) tm' ∅).fractional
-      (1 : Qp).half (1 : Qp).half).1 $$ [Hm'] with ⟨Hm', Hm''⟩
-  · rw [Qp.half_add_half]; iexact Hm'
+  icases alarmMapAt_split tm' Sb $$ Hm' with ⟨Hm', Hm''⟩
   (try wp_auto)
   wp_apply sync.Mutex.wp_Unlock $$ [$Ha $Hlocked Htypes Hm' Hbe]
   · inext
     iunfold alarmLockInv
-    iexists tm', ∅, alarmBkIface abl
+    iexists tm', Sb, alarmBkIface abl
     iframe Htypes Hm' Hbe
-    iapply BigSepM.bigSepM_empty.2
-    itrivial
   (try wp_auto)
   iapply HΦ
   iframe Ho Hpl Htk Hrb Hct
   isplitr
   · ipureintro; exact Herr
-  iunfold alarmEmpty
-  iunfold alarmBeOnM
+  iunfold alarmSt
   iexists abl, lg, tm'
   iframe Hbe' Hbb Hbl Htypes' Hm''
   ipureintro; exact Hlgnn

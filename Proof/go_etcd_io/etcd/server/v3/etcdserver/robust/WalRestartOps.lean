@@ -47,14 +47,14 @@ def walClosedP (o : WalRPh) (d : WalDur) : Prop :=
 theorem wal.Open.wp_storeR
     (hOp : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
       go_etcd_io.etcd.server.v3.storage.wal.Open.spec (GF := GF) walSrvMr)
-    [go.BasicIntoValInj] (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (γw γk γhw γnm : GName) (tok : IProp GF) [Timeless tok]
+    [go.BasicIntoValInj] (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (γw γk γhw γnm γds : GName) (tok : IProp GF) [Timeless tok]
     (lg : Loc) (nm : GoString) (sp : Loc) (s : w64 × w64) (qp : Qp) (o : WalRPh)
     (hia : InArea a.r a.dir nm) (hnm : NameOk nm) (hca : cleanAbsPath a.r) (hpf : PathFits a.dir) :
     (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
         WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r ∗ Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗
         WalFs.walAreaRes a.jr ∗ Fs.osCallPerm (Fs.callKey a.R a.r) 1 ∗ walSnapIdTerm sp s ∗ WalFs.walUnlockedTok ∗
-        walRW γw γk γhw o ∗ walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm w ∗ X w)) tok }}
+        walRW γw γk γhw o ∗ walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm γds w ∗ X w)) tok }}
       (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Open)) (Val #lg)) (Val #a.dir)) (Val #sp))
     {{ (w : Loc) (err : GoInterface), RET (PairV #w #err);
         Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗ WalFs.walAreaRes a.jr ∗ walRW γw γk γhw o ∗
@@ -64,7 +64,7 @@ theorem wal.Open.wp_storeR
            Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half)) }}) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro %Φ ⟨#Hpkg, #Hzap, #Hao, Hpath, Hres, Hcp, #Hsp, Htok, Hw, #Hst⟩ HΦ
-  ihave #Hl := walStoreR_lent a X γw γk γhw γnm tok $$ Hst
+  ihave #Hl := walStoreR_lent a X γw γk γhw γnm γds tok $$ Hst
   iapply (wal.Open.wp_filesLent hOp walStoreN (walRW γw γk γhw) (walClosedRowsX a X) (fun _ => iprop(True))
     lg a o.iw (walClosedP o) nm sp s qp o hia hnm hca hpf walStoreN_sub_walAuMask (walClosedRowsX_unl a X o))
     $$ [Hpath Hres Hcp Htok Hw] HΦ
@@ -75,7 +75,7 @@ form's). -/
 theorem wal.WAL.ReadAll.wp_storeR
     (hRA : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
       go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.spec (GF := GF) walSrvP walSrvMr)
-    [go.BasicIntoValInj] (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (γw γk γhw γnm : GName) (tok : IProp GF) [Timeless tok]
+    [go.BasicIntoValInj] (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (γw γk γhw γnm γds : GName) (tok : IProp GF) [Timeless tok]
     (nm : GoString) (w : Loc) (s : w64 × w64) (qp qc : Qp) (o : WalRPh)
     (hia : InArea a.r a.dir nm) (hca : cleanAbsPath a.r) :
     (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
@@ -84,7 +84,7 @@ theorem wal.WAL.ReadAll.wp_storeR
         Fs.osCallPerm (Fs.callKey a.R a.r) qc ∗ WalFs.walOpeningF w a.dir s o.iw ∗
         □ (⌜∀ d, walClosedP o d → some s = walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut)⌝ ∨
           WalFs.walTornI a.dir o.iw) ∗
-        walRW γw γk γhw o ∗ walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm w ∗ X w)) tok }}
+        walRW γw γk γhw o ∗ walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm γds w ∗ X w)) tok }}
       (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.WAL.ty @!! go!"ReadAll"))
         (Val #()))
     {{ (mdp : GoSlice) (hp : Loc) (sl : GoSlice) (err : GoInterface),
@@ -100,7 +100,7 @@ theorem wal.WAL.ReadAll.wp_storeR
           WalFs.walPurgeW w a.dir)) }}) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro %Φ ⟨#Hpkg, #Hao, Hpath, Hcp, Hop, #Hs, Hw, #Hst⟩ HΦ
-  ihave #Hl := walStoreR_lent a X γw γk γhw γnm tok $$ Hst
+  ihave #Hl := walStoreR_lent a X γw γk γhw γnm γds tok $$ Hst
   iapply (wal.WAL.ReadAll.wp_filesLent hRA walStoreN (walRW γw γk γhw) (walClosedRowsX a X) (fun _ => iprop(True))
     a o.iw (walClosedP o) nm w s qp qc o hia hca walStoreN_sub_walAuMask (walClosedRowsX_unl a X o)
     (fun _ hd => walClosedRows_mono hd)) $$ [Hpath Hcp Hop Hw] HΦ
@@ -110,21 +110,21 @@ theorem wal.WAL.ReadAll.wp_storeR
 theorem wal.Repair.wp_storeR
     (hRp : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
       wal.Repair.spec (GF := GF) walSrvMr)
-    [go.BasicIntoValInj] (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (γw γk γhw γnm : GName) (tok : IProp GF) [Timeless tok]
+    [go.BasicIntoValInj] (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (γw γk γhw γnm γds : GName) (tok : IProp GF) [Timeless tok]
     (lg : Loc) (nm : GoString) (qp : Qp) (o : WalRPh)
     (hia : InArea a.r a.dir nm) (hnm : NameOk nm) (hca : cleanAbsPath a.r) (hpf : PathFits a.dir) :
     (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
         WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r ∗ Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗
         WalFs.walAreaRes a.jr ∗ Fs.osCallPerm (Fs.callKey a.R a.r) 1 ∗ WalFs.walUnlockedTok ∗
-        walRW γw γk γhw o ∗ walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm w ∗ X w)) tok }}
+        walRW γw γk γhw o ∗ walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm γds w ∗ X w)) tok }}
       (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Repair)) (Val #lg)) (Val #a.dir))
     {{ (b : Bool), RET #b; Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗ WalFs.walAreaRes a.jr ∗
         Fs.osCallPerm (Fs.callKey a.R a.r) 1 ∗ (WalFs.walUnlockedTok ∨ ⌜b = false⌝) ∗ walRW γw γk γhw o ∗
         ⌜∃ d : WalDur, walClosedP o d⌝ }}) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro %Φ ⟨#Hpkg, #Hzap, #Hao, Hpath, Hres, Hcp, Htok, Hw, #Hst⟩ HΦ
-  ihave #Hl := walStoreR_lent a X γw γk γhw γnm tok $$ Hst
+  ihave #Hl := walStoreR_lent a X γw γk γhw γnm γds tok $$ Hst
   iapply (wal.Repair.wp_filesLent hRp walStoreN (walRW γw γk γhw) (walClosedRowsX a X) (fun _ => iprop(True))
     lg a o.iw (walClosedP o) nm qp o hia hnm hca hpf walStoreN_sub_walAuMask (walClosedRowsX_unl a X o))
     $$ [Hpath Hres Hcp Htok Hw] HΦ
@@ -135,12 +135,12 @@ witness back at `o.drop` (the abstract state `walAbsDrop o.Hs o.w`) in both outc
 theorem wal.WAL.RecordSnapshotDrop.wp_storeR
     (hRd : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
       go_etcd_io.etcd.server.v3.storage.wal.WAL.RecordSnapshotDrop.spec (GF := GF) walSrvP walSrvMr)
-    [go.BasicIntoValInj] (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (γw γk γhw γnm : GName) (tok : IProp GF) [Timeless tok]
+    [go.BasicIntoValInj] (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (γw γk γhw γnm γds : GName) (tok : IProp GF) [Timeless tok]
     (hX : walDropStable X) (w : Loc) (pd : Option HardStateM) (o : WalRPh) (hpd : pd = walPendDrop o.Hs)
     (hdr : o.dr = false) :
     (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
     {{ WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r ∗ WalFs.walOpenWFD walSrvP walSrvMr w a.dir o.iw pd ∗
-        walRW γw γk γhw o ∗ walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm w ∗ X w)) tok }}
+        walRW γw γk γhw o ∗ walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm γds w ∗ X w)) tok }}
       (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.WAL.ty @!!
         go!"RecordSnapshotDrop")) (Val #()))
     {{ (err : GoInterface), RET #err; walRW γw γk γhw o.drop ∗
@@ -152,7 +152,7 @@ theorem wal.WAL.RecordSnapshotDrop.wp_storeR
           ⌜err ≠ GoInterface.nil⌝) }}) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro %Φ ⟨#Hao, Hwfd, Hw, #Hst⟩ HΦ
-  ihave #Hl := walStoreR_lent a X γw γk γhw γnm tok $$ Hst
+  ihave #Hl := walStoreR_lent a X γw γk γhw γnm γds tok $$ Hst
   iapply (wal.WAL.RecordSnapshotDrop.wp_filesLent hRd walStoreN (walRW γw γk γhw) (walClosedRowsX a X)
     (fun _ => iprop(True)) a o.iw o.Hs w pd o o.drop hpd trivial walStoreN_sub_walAuMask
     (walClosedRowsX_drop a X hX o hdr) (by iintro H; iexact H)) $$ [Hwfd Hw] HΦ
@@ -166,16 +166,18 @@ the store is `walStore walStoreN γw (walRep h) tok`, at the same abstract state
 `srvWalRow_filesHandle`), and the store's born arm is the lent one (`walLentAt`, at the mark `m = |o.Hs|`), so the
 history is not spent twice. (Ruling (A)) **The hand-off of the area's crash token**: the closed rows hold
 `walCrashTok a.W` (`walClosedK`); the step moves it, with the area's invariants `walAreaInv a` (a premise, persistent),
-into the run's `srvWalKeep h` in the post; the open arm `walRep h` holds no token, so it is never in both. The synced mark at `|o.Hs|` is the closed arm's (`walClosedK`, walarm step 1). -/
+into the run's `srvWalKeep h` in the post; the open arm `walRep h` holds no token, so it is never in both. The synced mark at `|o.Hs|` is the closed arm's (`walClosedK`, walarm step 1).
+(S0 reshape R3) The shot (`walHdl_shootQ`) takes code's half (in `walRW`), the closed arm's quarter and the run's keep
+slot's quarter `walHdlQ γhw`, a premise. -/
 theorem walStoreR_handle (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG := hG))
     [inj : go.BasicIntoValInj] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF)
-    (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (γw γk γhw γnm : GName) (tok : IProp GF) [Timeless tok] (o : WalRPh) (md : WalMeta) (c : StorContents)
+    (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (γw γk γhw γnm γds : GName) (tok : IProp GF) [Timeless tok] (o : WalRPh) (md : WalMeta) (c : StorContents)
     (H : List StorContents) (m : Nat) (w : Loc) (qp : Qp) (E : CoPset)
     (ho : o.w = .made md (c :: H) m) (hdr : o.dr = true) (hE : (↑walStoreN : CoPset) ⊆ E)
     (hdir : a.dir = cfg.DedicatedWALDir') (hrf : ∀ σ, walRead o.Hs = some σ → walReadFacts σ) :
     (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-    walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm w ∗ X w)) tok ∗ walRW γw γk γhw o ∗
-      notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
+    walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm γds w ∗ X w)) tok ∗ walRW γw γk γhw o ∗
+      walHdlQ γhw ∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
       walAreaInv a ∗
       WalFs.walOpenWFI walSrvP walSrvMr w a.dir o.iw ∗ WalFs.walPurgeW w a.dir ∗
       WalFs.walSyncedLb a.dir o.iw (walRestartHist o.Hs).length ∗
@@ -191,7 +193,7 @@ theorem walStoreR_handle (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG :=
         (Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half ∗ Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗
           WalFs.walAreaRes a.jr)) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-  iintro ⟨#Hinv, Hw, Hnc, #Hai, Hwf, Hpur, #Hsy, Hlen, #Hao, Hcp, Hpath, Hres⟩
+  iintro ⟨#Hinv, Hw, Hq, Hnc, #Hai, Hwf, Hpur, #Hsy, Hlen, #Hao, Hcp, Hpath, Hres⟩
   iunfold walRW at Hw
   icases Hw with ⟨Hw, Hk, Hp⟩
   unfold walStore
@@ -206,7 +208,7 @@ theorem walStoreR_handle (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG :=
   icases Hrep with (⟨%iw, %Hs, %dr, %ic, Hk', HK, Hp'⟩ | ⟨%h, #HS, -, -⟩ | Hf)
   rotate_left
   · iexfalso; iapply walHdl_PS $$ [Hp HS]; iframe Hp HS
-  · iexfalso; iapply walFreshK_pins a γk γhw γnm _ _ $$ [Hk Hf]; iframe Hk Hf
+  · iexfalso; iapply walFreshK_pins a γk γhw γnm γds _ _ $$ [Hk Hf]; iframe Hk Hf
   icases ghostVar_agree γk _ _ _ _ $$ Hk Hk' with %hk
   simp only [Prod.mk.injEq] at hk
   obtain ⟨hiw, hHs, hdr', hic⟩ := hk
@@ -231,8 +233,8 @@ theorem walStoreR_handle (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG :=
   obtain ⟨ha, hinc, hhmd⟩ := hh
   ihave Hkeep := srvWalKeep_of_area h a ha $$ [Hai Ht]
   · iframe Hai Ht
-  imod walHdl_shoot γhw h $$ [Hp Hp'] with #HS
-  · iframe Hp Hp'
+  imod walHdl_shootQ γhw h $$ [Hp Hp' Hq] with #HS
+  · iframe Hp Hp' Hq
   have hrep : ⊢ WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc m -∗ walRep h o.w := by
     rw [ho]
     simp only [walRep]
@@ -257,7 +259,7 @@ theorem walStoreR_handle (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG :=
     ipureintro; exact ha
   -- the store at `walRep h`: the one-shot refutes the closed arm
   ihave #Hinv' := inv_iff walStoreN
-    iprop((∃ w : WalAbs, ghostVar γw (1 : Qp).half w ∗ (walRepR a γk γhw γnm w ∗ X w)) ∨ crashed ∗ tok)
+    iprop((∃ w : WalAbs, ghostVar γw (1 : Qp).half w ∗ (walRepR a γk γhw γnm γds w ∗ X w)) ∨ crashed ∗ tok)
     iprop((∃ w : WalAbs, ghostVar γw (1 : Qp).half w ∗ (walRep h w ∗ X w)) ∨ crashed ∗ tok) $$ Hinv []
   · inext; imodintro
     isplit
@@ -265,9 +267,9 @@ theorem walStoreR_handle (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG :=
       · ileft; iexists w1; iframe Hg HX1
         iunfold walRepR at Hr
         icases Hr with (⟨%iw1, %Hs1, %dr1, %ic1, -, -, Hp1⟩ | ⟨%h1, #HS1, %ha1, Hr⟩ | Hf)
-        · iexfalso; iapply walHdl_PS $$ [Hp1 HS]; iframe Hp1 HS
+        · iexfalso; iapply walHdl_QS $$ [Hp1 HS]; iframe Hp1 HS
         rotate_left
-        · iexfalso; iapply walFreshK_shot a γk γhw γnm _ h $$ [HS Hf]; iframe HS Hf
+        · iexfalso; iapply walFreshK_shot a γk γhw γnm γds _ h $$ [HS Hf]; iframe HS Hf
         icases walHdl_SS γhw h h1 (ha.trans ha1.symm) $$ [HS HS1] with %e
         · iframe HS HS1
         subst e

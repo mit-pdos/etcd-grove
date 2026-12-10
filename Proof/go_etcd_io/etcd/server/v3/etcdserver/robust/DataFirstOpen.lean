@@ -413,7 +413,7 @@ theorem dataFirstOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
   rotate_left
   · iexfalso; ipureintro; rw [hwin.1] at hdb; cases hdb
   iunfold dataKBLeft at HKL
-  icases HKL with (%he | ⟨%Dk, %hk, HKc⟩)
+  icases HKL with (⟨%he, -⟩ | ⟨%Dk, %hk, HKc⟩)
   · iexfalso; ipureintro; simp only [hdb, Option.getD_some] at he; exact hne he
   have hDk : Dk = D0 := by rw [hdb] at hk; exact (Option.some.inj hk).symm
   subst Dk
