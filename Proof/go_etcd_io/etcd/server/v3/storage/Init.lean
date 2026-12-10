@@ -7,7 +7,8 @@ functions' proofs, so it is a linking module, CLAUDE.md "Import tiers").
 Its fact is `True`. Its initializer initializes its imports, allocates its variables and runs
 their translated initializers (`quota.go`, 2026-11-19; until then untranslated, `opaqueInitsOk`): the
 gauge `quotaBackendBytes` (over prometheus's `NewGauge` spec) and the strings `DefaultQuotaSize` and
-`maxQuotaSize` (`humanize.Bytes` of the constant quotas, over its spec); and its untranslated `init`
+`maxQuotaSize` (`humanize.Bytes` of the constant quotas, over its spec), and (#89 step 1, 2026-12-10)
+the zero `sync.Once` `quotaLogOnce` (`NewBackendQuota`'s log-once guard); and its untranslated `init`
 function, which the trust-boundary axiom `initFuncsOk` says returns.
 -/
 module
