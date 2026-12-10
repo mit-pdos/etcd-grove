@@ -750,6 +750,8 @@ theorem wal.tailWriter (Mr : WalMarshal) (R : Roots) (jr : Ino)
   simp only [List.length_append] at hle
   by_cases hx : xs = []
   · subst hx
+    ihave #Hos0 : osInv (GF := GF) $$ []
+    · unfold walAreaOk; icases Harea with ⟨-, #Hx, -⟩; iexact Hx
     wp_apply os.File.Write.wp_empty f fd name _ p dqp _ hfd0 $$ [Hf Ho Hp] as %n %err ⟨%hn, Hf, Ho, Hp, #Hek⟩
     · iframe
     iapply HΦ

@@ -69,7 +69,7 @@ import (
 // mmap/munmap, fallocate with
 // KEEP_SIZE, lstat (LstatDir: its outcome does not tell a failed lstat of a
 // directory from a non-directory, so it has no success to name), the model's
-// queries PathKind and FdKind (one answer from each state: nothing to
+// queries PathKind, FdKind and FdWritable (one answer from each state: nothing to
 // exclude), the calls on a directory above a root. Short writes and short
 // reads with errno 0 stay too: they are no error, and Go's loops retry them.
 //

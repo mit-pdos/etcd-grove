@@ -1,5 +1,5 @@
 /-
-WP specs of the Linux file extension's data operations (`Impl.lean`): `FdKind` of a
+WP specs of the Linux file extension's data operations (`Impl.lean`): `FdKind` and `FdWritable` of a
 file's fd, `fstat`, `pread`, `fsync`, `mmap`, `munmap`, loads of mapped cells. `pwrite` is in
 `Write.lean`, `ftruncate` in `Truncate.lean`/`TruncateShrink.lean`, `fallocate` in `Falloc.lean`, `close`
 and the locks in `Locks.lean`; the resources and the step lemma in `World.lean`. Untrusted.
@@ -211,6 +211,94 @@ theorem wp_osFdKind (fd : w64) (dq : DFrac) (d : OsFd) (hE : ↑osN ⊆ E) (Φ :
     iapply HΦ $$ Hfd
   · rw [hfd] at hn; cases hn
   · rw [hfd] at hn; cases hn
+
+/-- `FdWritable(fd)` of a file's fd: `1` if it has write access, `0` if not. -/
+theorem wp_osFdWritable (fd : w64) (dq : DFrac) (d : OsFd) (hE : ↑osN ⊆ E) (Φ : val → IProp GF) :
+    ⊢ osInv (L := L) -∗ osFd (L := L) fd dq d -∗
+      (osFd (L := L) fd dq d -∗ Φ (#(if d.writable then (1 : w64) else 0))) -∗
+      WP (ExternalOp fsExt.name "FdWritable" (Val (#fd))) @ s; E {{ Φ }} := by
+  iintro #Hinv Hfd HΦ
+  iapply wp_os_step "FdWritable" _ Φ (by simp [val.isPanic]) hE (by simp [DataOp]) $$ Hinv
+  iintro %st %Γb %Γm %Γf %Γt %h Hw
+  unfold osWorld
+  icases Hw with ⟨%Hwc, HAb, HAm, HAf, HAt, Htok, Hcells, Hσ⟩
+  obtain ⟨hwf, hcoh⟩ := Hwc
+  unfold osFd
+  icases gFdElem_lookup _ _ _ _ _ _ $$ HAf Hfd with %Hfdl
+  icases cellsRes_lookup h _ $$ Hσ Hcells with %Hag
+  have hfd : st.proc.fds !! fd = some d := hcoh.fds ▸ Hfdl
+  imodintro
+  isplitr
+  · ipureintro
+    by_cases hw : d.writable = true
+    · exact ⟨_, h, st, ⟨fd, rfl, rfl, .inl ⟨⟨d, hfd, hw⟩, rfl⟩⟩, mapsFresh_same rfl,
+        heapRendered_same hwf rfl rfl Hag⟩
+    · exact ⟨_, h, st, ⟨fd, rfl, rfl, .inr ⟨fun ⟨d', hd', hw'⟩ => by
+          rw [hfd] at hd'; cases hd'; exact hw hw', rfl⟩⟩, mapsFresh_same rfl,
+        heapRendered_same hwf rfl rfl Hag⟩
+  inext
+  iintro %e' %h' %st' %Hst
+  obtain ⟨Hst, Hfr, Hr⟩ := Hst
+  simp only [IsFsStep] at Hst
+  obtain ⟨fd', hv, rfl, hres⟩ := Hst
+  cases go.intoVal_inj hv
+  have he : e' = Val (#(if d.writable then (1 : w64) else 0)) := by
+    rcases hres with ⟨⟨d', hd', hw'⟩, rfl⟩ | ⟨hn, rfl⟩
+    · rw [hfd] at hd'; cases hd'; simp [hw']
+    · have hw : d.writable = false := by
+        cases hw : d.writable
+        · rfl
+        · exact absurd ⟨d, hfd, hw⟩ hn
+      simp [hw]
+  subst he
+  imod cells_same hwf hwf Hr Hfr rfl rfl $$ [Hσ Hcells] with ⟨Hσ, Hcells⟩
+  · iframe
+  imodintro
+  iexists Γb, Γm, Γf, Γt
+  iframe
+  isplitr
+  · ipureintro; exact ⟨hwf, hcoh⟩
+  iapply wp_value'
+  iapply HΦ $$ Hfd
+
+/-- `FdWritable(fd)` of any fd, owning nothing: `0` or `1`, nothing changed. -/
+theorem wp_osFdWritableAny (fd : w64) (hE : ↑osN ⊆ E) (Φ : val → IProp GF) :
+    ⊢ osInv (L := L) -∗ (∀ w : w64, ⌜w = 0 ∨ w = 1⌝ -∗ Φ (#w)) -∗
+      WP (ExternalOp fsExt.name "FdWritable" (Val (#fd))) @ s; E {{ Φ }} := by
+  iintro #Hinv HΦ
+  iapply wp_os_step "FdWritable" _ Φ (by simp [val.isPanic]) hE (by simp [DataOp]) $$ Hinv
+  iintro %st %Γb %Γm %Γf %Γt %h Hw
+  unfold osWorld
+  icases Hw with ⟨%Hwc, HAb, HAm, HAf, HAt, Htok, Hcells, Hσ⟩
+  obtain ⟨hwf, hcoh⟩ := Hwc
+  icases cellsRes_lookup h _ $$ Hσ Hcells with %Hag
+  imodintro
+  isplitr
+  · ipureintro
+    by_cases hw : ∃ d, st.proc.fds !! fd = some d ∧ d.writable = true
+    · exact ⟨_, h, st, ⟨fd, rfl, rfl, .inl ⟨hw, rfl⟩⟩, mapsFresh_same rfl,
+        heapRendered_same hwf rfl rfl Hag⟩
+    · exact ⟨_, h, st, ⟨fd, rfl, rfl, .inr ⟨hw, rfl⟩⟩, mapsFresh_same rfl,
+        heapRendered_same hwf rfl rfl Hag⟩
+  inext
+  iintro %e' %h' %st' %Hst
+  obtain ⟨Hst, Hfr, Hr⟩ := Hst
+  simp only [IsFsStep] at Hst
+  obtain ⟨fd', hv, rfl, hres⟩ := Hst
+  cases go.intoVal_inj hv
+  obtain ⟨w, hw01, rfl⟩ : ∃ w : w64, (w = 0 ∨ w = 1) ∧ e' = Val (#w) := by
+    rcases hres with ⟨-, rfl⟩ | ⟨-, rfl⟩
+    · exact ⟨1, .inr rfl, rfl⟩
+    · exact ⟨0, .inl rfl, rfl⟩
+  imod cells_same hwf hwf Hr Hfr rfl rfl $$ [Hσ Hcells] with ⟨Hσ, Hcells⟩
+  · iframe
+  imodintro
+  iexists Γb, Γm, Γf, Γt
+  iframe
+  isplitr
+  · ipureintro; exact ⟨hwf, hcoh⟩
+  iapply wp_value'
+  iapply HΦ $$ %w %hw01
 
 /-- `Getenv(k)`: the value of `k` in the environment the program was launched with (`fsEnv k`, the
 generation's, which is the state's: `OsState.env`, which no step changes). -/

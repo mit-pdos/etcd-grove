@@ -265,22 +265,30 @@ local macro "rm_restoreS" hs:term : tactic => `(tactic| (
   · iapply os.rmPresent_out; unfold os.rmPresent; iexists _; iframe; ipureintro; exact $hs))
 
 set_option hygiene false in
-/-- The end of a pass's chunks: `fd` closed, the state rebuilt, then another pass or the
-`unlinkat(AT_REMOVEDIR)`. -/
-local macro "rm_chunkEnd" : tactic => `(tactic| (
+/-- The end of a pass's chunks whose last did not reach the directory's end (`end` false): `fd`
+closed, the state rebuilt, then another pass (2026-12-10, #85: until then another pass or not, a
+choice). -/
+local macro "rm_chunkEndPass" : tactic => `(tactic| (
   wp_for_post
   wp_stub os.fsDirClose.impl
   wp_apply wp_osDirCloseS fd J phx CoPset.subseteq_top $$ Hos Hfd as %ec
   rm_restoreS hsubk
-  wp_apply internal.gomodel.wp_Choose as %y -
-  cases y
-  · try wp_auto
-    wp_for_post
-    rm_tailS r0
-  · try wp_auto
-    wp_for_post
-    inext
-    iapply IH $$ %r0 Hrerr Hrr Hp Hpfd Hst Hpool Hperm Hg HΦ' [$] [$] [$] [$] [$]))
+  try wp_auto
+  wp_for_post
+  inext
+  iapply IH $$ %r0 Hrerr Hrr Hp Hpfd Hst Hpool Hperm Hg HΦ' [$] [$] [$] [$] [$]))
+
+set_option hygiene false in
+/-- The end of a pass's chunks whose last reached the directory's end (`end` true): `fd` closed, the
+state rebuilt, then the `unlinkat(AT_REMOVEDIR)`. -/
+local macro "rm_chunkEndTail" : tactic => `(tactic| (
+  wp_for_post
+  wp_stub os.fsDirClose.impl
+  wp_apply wp_osDirCloseS fd J phx CoPset.subseteq_top $$ Hos Hfd as %ec
+  rm_restoreS hsubk
+  try wp_auto
+  wp_for_post
+  rm_tailS r0))
 
 set_option maxHeartbeats 4000000 in
 /-- **`removeAllFrom(pfd, d, b)` of the directory `J`** (the state `rmAllOut`, the pool `l1 ++ l2` of
@@ -576,7 +584,7 @@ theorem os.model.wp_removeAllFrom_subDir (n : Nat) (ih : os.rmSubSpec (GF := GF)
             wp_apply internal.gomodel.wp_Choose as %y -
             cases y
             · try wp_auto
-              rm_chunkEnd
+              rm_chunkEndPass
             · try wp_auto
               obtain ⟨fresh', rr0', rs', hphx, hfr'⟩ := hx.2 hrv rfl
               subst hphx
@@ -585,7 +593,7 @@ theorem os.model.wp_removeAllFrom_subDir (n : Nat) (ih : os.rmSubSpec (GF := GF)
               iapply IHc $$ %fresh' %rs' %rr0' %r0 %hJ' [] Hfd HJ Hpc Hpool Hrerr Hrr Hg HΦ' Hperm Hp2 Hback Hpfd [$] [$] [$] [$] [$] [$] [$]
               · ipureintro; exact ⟨hfr', hsubk⟩
           · try wp_auto
-            rm_chunkEnd
+            rm_chunkEndTail
         · rw [decide_eq_true (show sint.Z (W64 ((k0 : Nat) : Int)) < sint.Z sl0.len by
             have : k0 < cs.length := by omega
             rw [h1] at this; word)]

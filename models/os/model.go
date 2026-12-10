@@ -322,9 +322,14 @@ func (f *File) Seek(offset int64, whence int) (ret int64, err error) {
 // only at nn = len(b), with an error, or with io.ErrUnexpectedEOF for a write(2) of 0 bytes; os's
 // io.ErrShortWrite, file.go:219-221, is then always overridden by the errno, :225-227), and the
 // extension's pwrite with errno 0 lands at least one byte. An empty b, for which Go issues
-// a zero-byte write(2) whose answer depends on the fd's mode (EBADF on a read-only fd), returns
-// (0, nil) or (0, f.wrapErr("write", e)) for any errno, changing nothing (POSIX; measured,
-// TestEmptyWrite; examples/osfs/semantics/model_os_writefile.go). Not modelled: a closed file, an
+// a zero-byte write(2) whose answer depends on the fd's mode, changes nothing and makes no
+// extension step but the query fsFdWritable (the fd's description has write access, FMODE_WRITE):
+// on a writable fd it returns (0, nil) (Linux's vfs_write returns 0 for a count of 0 after its
+// FMODE_WRITE check, unless ext4 is shut down or emergency read-only, which configuration C's
+// device, with no media errors, never makes it), on any other fd (0, nil) or
+// (0, f.wrapErr("write", e)) for any errno (Linux: EBADF) (measured, TestEmptyWrite; 2026-12-10, #85:
+// until then any errno on a writable fd too; examples/osfs/semantics/model_os_writefile.go). Not
+// modelled: a closed file, an
 // unknown offset, a write reaching modelOffMax. Concurrent Write or Read calls on one File, which
 // Go serializes (poll.FD's fdMutex; Linux's f_pos update is atomic), read and write off without a
 // lock here: the model has at least Go's outcomes (also lost offset updates, which Go has not; in
@@ -338,6 +343,9 @@ func (f *File) Write(b []byte) (n int, err error) {
 		gomodel.Stuck()
 	}
 	if l == 0 {
+		if fsFdWritable(fd) == 1 {
+			return 0, nil
+		}
 		e := uintptr(gomodel.ChooseUint64())
 		if e == 0 {
 			return 0, nil
@@ -772,13 +780,18 @@ func modelOpenDirAtLoop(fd int, name string) (int, uintptr) {
 // are removed before the next chunk is read. After a chunk, another one is read through the same fd
 // or not, a choice (Go reads another exactly when all of a full chunk's removals failed; the model
 // allows it after any chunk but one that reached the directory's end, after which a read is stuck),
-// then the fd is closed, and another pass follows or not, a choice (Go makes one more exactly when
-// the last chunk was full, which depends on the directory's size and on entries added meanwhile). So a name created by
+// then the fd is closed, and another pass follows exactly when the pass's last chunk did not reach
+// the directory's end (Go makes one more exactly when the last chunk was full, respSize == reqSize,
+// removeall_at.go:150 in go1.27.3; Readdirnames(1024) returns fewer than 1024 names only at the
+// directory's end or on an error, dir_unix.go:81-91: so Go stops only after a pass whose last read
+// reached the end, and a model chunk ended early stands for Go's full one). So a name created by
 // another thread during a pass may be read, and removed, by a later pass before an old name that a
 // later chunk reads (measured on C: meta_at_calls.go, TestAtRemoveAllChunks; 2026-12-06, #88, review
 // notes/axiom-review/fs-r2-pathfits.md, F1: until then a pass read the whole directory, and covered
-// Go's chunks only through the steps' failures with no effect). Errnos: ENOENT 2, ENOTDIR 20,
-// EISDIR 21, EPERM 1, EACCES 13.
+// Go's chunks only through the steps' failures with no effect), and a name created after the last
+// pass's read is left, the final unlinkat(AT_REMOVEDIR) failing. Until 2026-12-10 (#85) another pass
+// followed or not by a free choice, so that the passes could stop before any read reached the end
+// (model_os_removeall_eof.go). Errnos: ENOENT 2, ENOTDIR 20, EISDIR 21, EPERM 1, EACCES 13.
 func modelRemoveAllFrom(parentFd int, parent, base string) *PathError {
 	p := parent + "/" + base
 	e := modelUnlinkatLoop(parentFd, base, p)
@@ -844,7 +857,7 @@ func modelRemoveAllFrom(parentFd int, parent, base string) *PathError {
 			}
 		}
 		fsDirClose(fd)
-		if !gomodel.Choose() { // another pass, or not (Go: one more exactly when the last chunk was full)
+		if end { // the last chunk reached the end: no other pass (Go: respSize < reqSize)
 			break
 		}
 	}

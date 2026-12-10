@@ -278,21 +278,21 @@ theorem treeFrame_doneInflight (st : OsState) (t : Nat) : TreeFrame st (st.doneI
 /-- The operations that leave the tree alone: the data operations, on fds and their files. -/
 def DataOp (o : String) : Prop :=
   o ∈ ["PRead", "PWriteStart", "PWriteFinish", "Fstat", "FtruncateStart", "FtruncateFinish",
-    "Fsync", "Flock", "Close", "Mmap", "Munmap", "FdKind", "FallocStart", "FallocFinish",
+    "Fsync", "Flock", "Close", "Mmap", "Munmap", "FdKind", "FdWritable", "FallocStart", "FallocFinish",
     "FallocKeep", "OfdLock", "Madvise"]
 
 open Classical in
 theorem dataOp_ne_outClose {o : String} (ho : DataOp o) : o ≠ "OutClose" := by
   simp only [DataOp, List.mem_cons, List.mem_nil_iff, or_false] at ho
   rcases ho with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-    rfl | rfl | rfl <;> decide
+    rfl | rfl | rfl | rfl <;> decide
 
 /-- Every step of a data operation leaves the tree alone. -/
 theorem treeFrame_data [GooseExts] [GoGlobalContext] {o : String} (ho : DataOp o) {v : val}
     {st st' : OsState} {e' : Expr} (h : IsFsStep o v st e' st') : TreeFrame st st' := by
   simp only [DataOp, List.mem_cons, List.mem_nil_iff, or_false] at ho
   rcases ho with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-    rfl | rfl | rfl
+    rfl | rfl | rfl | rfl
   · -- PRead
     obtain ⟨_, _, _, _, _, -, -, -, -, -, rfl, -⟩ := h; exact TreeFrame.refl _
   · -- PWriteStart
@@ -335,6 +335,8 @@ theorem treeFrame_data [GooseExts] [GoGlobalContext] {o : String} (ho : DataOp o
     · exact TreeFrame.refl _
     · exact treeFrame_maps _ _ _
   · -- FdKind
+    obtain ⟨_, -, rfl, -⟩ := h; exact TreeFrame.refl _
+  · -- FdWritable
     obtain ⟨_, -, rfl, -⟩ := h; exact TreeFrame.refl _
   · -- FallocStart
     obtain ⟨_, _, _, t, d, f, -, -, -, -, -, -, hf, -, -, h1, -⟩ := h

@@ -97,6 +97,8 @@ trusted = ["fsOpen", "fsPRead", "fsPWrite", "fsFdKind", "fsClose", "fsDirClose",
   "fsUnlink", "fsRmdir", "fsDirReadNext", "fsPathKind", "fsWithCall",
   # (2026-12-06, #88) the calls relative to a directory fd, for RemoveAll's model
   "fsUnlinkat", "fsRmdirat", "fsOpenDirAt",
+  # (2026-12-10, #85) whether a file's fd has write access, for File.Write's empty case
+  "fsFdWritable",
   # (2026-11-07) `runtime_args`, a linkname into the runtime with no Go body (goose: "unsupported:
   # external function"): an arbitrary `[]string` (TrustedCode/os.lean). A primitive, not a Go model:
   # a model body would replace the runtime's in gc builds, whose programs (and os's own tests) need

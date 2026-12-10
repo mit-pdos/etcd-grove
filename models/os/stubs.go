@@ -67,6 +67,18 @@ func fsFdKind(fd int) uintptr {
 	return 0
 }
 
+// fsFdWritable is 1 if fd is a file's fd whose description has write access (opened O_WRONLY or
+// O_RDWR: the kernel's FMODE_WRITE), 0 otherwise (a read-only file's fd, a directory's, a closed
+// one). GooseLang: the extension's FdWritable, a query of its state (2026-12-10, #85). Go: fcntl's
+// F_GETFL.
+func fsFdWritable(fd int) uintptr {
+	fl, err := unix.Fcntl(fd, syscall.F_GETFL, 0)
+	if err == nil && fl&syscall.O_ACCMODE != syscall.O_RDONLY {
+		return 1
+	}
+	return 0
+}
+
 // fsClose is close(fd) of a file's fd: the errno. GooseLang: the extension's Close.
 func fsClose(fd int) uintptr { return modelGcErrno(syscall.Close(fd)) }
 

@@ -1122,6 +1122,14 @@ def IsFsStep (op : String) (v : val) (st : OsState) (e' : Expr) (st' : OsState) 
        st.proc.fds !! fd = none ∧ (∃ df, st.proc.dfds !! fd = some df) ∧ e' = Val (#(1 : w64)) ∨
        st.proc.fds !! fd = none ∧ st.proc.dfds !! fd = none ∧ st.proc.ofds !! fd = some () ∧
          e' = Val (#(2 : w64)))
+  /- Whether `fd` has write access: `#fd ↦ #1` for a file's fd opened writable (`O_WRONLY` or
+  `O_RDWR`: `OsFd.writable`, Linux's `FMODE_WRITE`), `#0` for any other (a read-only file's fd, a
+  directory's, a free one); never stuck. A query of the model, not a system call (2026-12-10, #85:
+  `File.Write`'s model of an empty write asks it; Go example
+  `examples/osfs/semantics/model_os_writefile.go`). -/
+  | "FdWritable" => ∃ fd : w64, v = #fd ∧ st' = st ∧
+      ((∃ d, st.proc.fds !! fd = some d ∧ d.writable = true) ∧ e' = Val (#(1 : w64)) ∨
+       ¬ (∃ d, st.proc.fds !! fd = some d ∧ d.writable = true) ∧ e' = Val (#(0 : w64)))
   /- `fsync(fd)` of a directory outside the roots' trees (`ofds`, `Open`'s outside case):
   `#fd ↦ #errno`, any errno (`0` included), nothing changing: the model makes no claim about what
   it makes durable (on C it commits the journal of the directory's filesystem, which is no less

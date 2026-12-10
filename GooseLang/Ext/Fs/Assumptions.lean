@@ -89,7 +89,7 @@ variable [GooseExts] [GoGlobalContext]
 other operation is: not the first steps of a change (which make no system call and never fail), not
 `mmap`/`munmap`, `fallocate(KEEP_SIZE)`, `lstat` (`LstatDir`: its outcome does not tell a failed
 `lstat` of a directory from a non-directory, so there is no success to name), the model's queries
-(`PathKind`, `FdKind`: one answer from each state, nothing to exclude), or the calls on a directory
+(`PathKind`, `FdKind`, `FdWritable`: one answer from each state, nothing to exclude), or the calls on a directory
 outside the roots' trees. The OFD lock requests (`OfdLock`) and the directory reads (`DirReadNext`)
 are covered on an fd of a covered inode (since 2026-11-19), a lock call only when it is blocking
 (`fcntl(F_OFD_SETLKW)`): a non-blocking one may fail with `EAGAIN` whatever the model's locks
