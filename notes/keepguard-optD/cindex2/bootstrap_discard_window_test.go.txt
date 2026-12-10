@@ -116,6 +116,113 @@ func TestBootstrapDiscardWindowCrash(t *testing.T) {
 	}
 }
 
+// TestBootstrapDiscardWindowSecondTear: the second tear (#92 tornwin-md, (B)). Between the boot whose
+// Unsaved answered (true, nil) and the crash in Discard's window nothing writes or syncs a WAL segment
+// (bootstrap.go:76-99, unsaved.go:105-121), so a second crash can only drop bytes the first one left
+// dirty: with whole sectors (configuration C), any set of the sectors after Create's records back to the
+// preallocated zeros. Every such image answers Unsaved (true, nil) or an error, never (false, nil): a
+// tear cannot add a state, drop or snapshot record, nor a record after an entry record.
+func TestBootstrapDiscardWindowSecondTear(t *testing.T) {
+	urls, err := types.NewURLs([]string{"http://127.0.0.1:2380"})
+	require.NoError(t, err)
+	cluster, err := types.NewURLsMap("node0=http://127.0.0.1:2380")
+	require.NoError(t, err)
+	cfg := config.ServerConfig{
+		Name: "node0", DataDir: t.TempDir(), PeerURLs: urls, InitialPeerURLsMap: cluster,
+		InitialClusterToken: "tornwin", NewCluster: true, BackendFreelistType: bolt.FreelistArrayType,
+		TickMs: 100, ElectionTicks: 10, Logger: zaptest.NewLogger(t),
+	}
+	b, err := bootstrap(cfg)
+	require.NoError(t, err)
+	id := uint64(b.cluster.nodeID)
+	ctx := b.raft.peers[0].Context
+	require.NoError(t, b.storage.wal.w.Close())
+	b.Close()
+
+	// The first Save, its entries large enough to span several sectors, its last frame torn.
+	w, err := wal.Open(cfg.Logger, cfg.WALDir(), &walpb.Snapshot{})
+	require.NoError(t, err)
+	_, _, _, err = w.ReadAll()
+	require.NoError(t, err)
+	var ents []*raftpb.Entry
+	for i := uint64(1); i <= 8; i++ {
+		cc := &raftpb.ConfChange{Type: raftpb.ConfChangeAddNode.Enum(), NodeId: new(id), Context: append(ctx, make([]byte, 700)...)}
+		data, err := proto.Marshal(cc)
+		require.NoError(t, err)
+		ents = append(ents, &raftpb.Entry{Type: raftpb.EntryConfChange.Enum(), Term: new(uint64(1)), Index: new(i), Data: data})
+	}
+	require.NoError(t, w.Save(&raftpb.HardState{}, ents))
+	require.NoError(t, w.Close())
+	tearLastFrame(t, cfg.WALDir())
+	unsaved, err := wal.Unsaved(cfg.Logger, cfg.WALDir())
+	require.NoError(t, err)
+	require.True(t, unsaved)
+
+	p := filepath.Join(cfg.WALDir(), "0000000000000000-0000000000000000.wal")
+	orig, err := os.ReadFile(p)
+	require.NoError(t, err)
+	start, end := frameSpan(t, orig)
+	const sector = 512
+	first, last := start/sector, (end+sector-1)/sector
+	require.Greater(t, last-first, 2, "the entries span several sectors")
+	check := func(name string, img []byte) {
+		require.NoError(t, os.WriteFile(p, img, 0o600))
+		u, uerr := wal.Unsaved(cfg.Logger, cfg.WALDir())
+		assert.False(t, uerr == nil && !u, "%s: Unsaved answered (false, nil)", name)
+	}
+	// every single sector lost, and every suffix of sectors lost
+	for s := first; s < last; s++ {
+		img := append([]byte(nil), orig...)
+		lo := max(s*sector, start)
+		for i := lo; i < (s+1)*sector && i < len(img); i++ {
+			img[i] = 0
+		}
+		check("sector", img)
+		img = append([]byte(nil), orig...)
+		for i := lo; i < end; i++ {
+			img[i] = 0
+		}
+		check("suffix", img)
+	}
+	// every pair of sectors lost
+	for s1 := first; s1 < last; s1++ {
+		for s2 := s1 + 1; s2 < last; s2++ {
+			img := append([]byte(nil), orig...)
+			for _, s := range []int{s1, s2} {
+				for i := max(s*sector, start); i < (s+1)*sector && i < len(img); i++ {
+					img[i] = 0
+				}
+			}
+			check("pair", img)
+		}
+	}
+}
+
+// frameSpan returns the byte range of the first segment's frames after Create's records (from the
+// first entry frame to the end of the last frame).
+func frameSpan(t *testing.T, b []byte) (int, int) {
+	t.Helper()
+	off, start := 0, -1
+	for off+8 <= len(b) {
+		lw := binary.LittleEndian.Uint64(b[off : off+8])
+		if lw == 0 {
+			break
+		}
+		n := int(lw & ((1 << 56) - 1))
+		pad := 0
+		if lw&(1<<63) != 0 {
+			pad = int((lw >> 56) & 0x7)
+		}
+		var rec walpb.Record
+		if start < 0 && proto.Unmarshal(b[off+8:off+8+n], &rec) == nil && rec.GetType() == wal.EntryType {
+			start = off
+		}
+		off += 8 + n + pad
+	}
+	require.GreaterOrEqual(t, start, 0)
+	return start, off
+}
+
 // tearLastFrame zeroes the last frame of the WAL's first segment (the fork's Save ends with a
 // state record): what a crash leaves when the Save's entry frames reached the disk and its last
 // frame did not (the preallocated segment's zeros in its place).

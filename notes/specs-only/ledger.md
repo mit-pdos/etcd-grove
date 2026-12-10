@@ -30040,6 +30040,72 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   fault, not reachable Go behavior absent one: this note, no `nonissues/` entry. Decision: per the H7 lead's conditions
   (2026-12-09).
 
+- **2026-12-09, H7-discard2 task 3 (the Torn steps over `walWh`; sketch approved by H7).**
+  - *`walWh` (BtFWalOps; our instantiation of `BtFWal.Wh`, no law text changes).* Defect: `walWh` held code's
+    probed witness at any `w` (`.none` or blank `.made`) and no torn record. `wp_tornLentG` needs both the files at
+    the incarnation and `walTornI`, so no Torn step could be proved over it. Evidence: U1 (`wal.Unsaved.spec`, VSE
+    series `daa654d02d`) gives `(false, nil)` on a view with nothing saved only at a torn incarnation. `walExistOut`'s
+    probed arm gives `ic.1 = 1 ∨ w = .made md [] 0`, and `Wh` has `ic.1 ≠ 1`.
+    Change: `walWh` becomes `∃ md i ic, ⌜ic.1 ≠ 1⌝ ∗ walRWP … (.made md [] 0) i true ic ∗ walTornI a.dir i`, beside
+    the same area and store pieces. The old text stays as `walWe` (`Unsaved`'s error arm: U1 says nothing there).
+    `walFreshUnsaved` (WalFreshOps) carries U1's disjunct in its post. For that, `walUnsQ`'s view fact holds also
+    at a blank `.made` (`walPhC_viewU`, `walRestAtN_viewH`).
+    Decision: approved by H7 (sketch S1).
+  - *`walTornDataBridge.law` (BtFWalOps; new open law, the data side's; never an axiom).* Defect: `walTornF.law`
+    joins the WAL side's frames to the data side's, and the data side's `Fxh`/`Fxh2` are not ours.
+    `bootstrapWALFromSnapshot.wp_tornLentG` needs the backend's record and consistent index from the data frame.
+    Change: (i) `S.Fxh … bkl ⊢ S.Fxh2 … bkl` (the data frame across `IsDirWriteable`), and (ii)
+    `S.Fxh2 … bkl ⊢ walTornBk cfg bkl` (`wp_tornLentG`'s backend part, at the first start's empty contents).
+    Owned by the data side (the dataRemoveF successor). Decision: approved by H7 (sketch S4, (b)).
+
+- **2026-12-09, the data side's `Fxh`/`Fxh2` as `btfTornFx L`; `walTornDataBridge.law` proved (H7-data2).** Spec:
+  `btfTornFx`, `walTornDataBridge_holds` (`robust/BtFDataDefs.lean`); no existing text changes. Observation: `S.Fxh`
+  and `S.Fxh2` are used only by `walTornF.law` and `walHaveErrF.law`, whose paths end in `Fatal`. So the data side's
+  frame need hold nothing past the probe but `wp_tornLentG`'s backend part. Change: the data side takes `Fxh = Fxh2 =
+  btfTornFx L := walTornBk cfg bkl ∗ L …` (the probe touches no data). `walTornDataBridge.law` then holds for every
+  `L`. The obligation left is the data side's backend step (`walTornF_holds`' `hHB`): `bootstrapBackend(cfg, true)` from
+  `Fx0` gives `walTornBk`, including the commit view `≤ walFresh`'s commit `0` (a backend at a first start holds no
+  applied entry). Decision: per the H7 lead's task 3 (2026-12-09).
+
+- **2026-12-09, `bootstrapWALFromSnapshot.wp_filesLentG`'s View bound guarded by `Pt`; `walTornBk` without it
+  (H7-data2; option (i), approved by the coordinator through the H7 lead).** Spec: `bootstrapWALFromSnapshot.wp_filesLentG`,
+  `wp_tornLentG` (`robust/WalRestartBoot.lean`), `walTornBk` (`robust/WalFreshTorn.lean`). Defect: `walTornBk` (the data
+  side's frame on the torn `haveWAL` path) demanded the backend's durable consistent index `≤ walFresh`'s commit `0`,
+  which is false in a reachable run. raft's first `Ready` hands the bootstrap ConfChanges to apply while still unstable
+  (`rawnode.go:443`, `applyUnstableEntries = !asyncStorageWrites`); etcd sends `applyc` before `storage.Save`
+  (`raft.go:252` vs `:276`), and `applyAll` applies before `<-notifyc` (`server.go:994-1004`). So the backend's batch
+  commit can durably record CI = n > 0 before the WAL's first `Save` is synced. A crash then leaves a torn
+  `.made md [] 0` beside it, and the restart takes `walWh`'s path. The bound is used only by `catchUpWithBackend`,
+  after a successful `ReadAll`, i.e. where `Pt` holds; on the torn path (`Pt := False`) it is never used. Change: the
+  pre's `□ (|={⊤,E}=> ∃ m, View m ∗ ⌜m.1 ≤ σ.hs.Commit⌝ ∗ …)` becomes `□ (⌜Pt⌝ -∗ |={⊤,E}=> …)`. The proof gets `Pt`
+  from `openWALFromSnapshot.wp_filesLentG`'s `hstep`, through `Post w ∗ ⌜Pt⌝`. `wp_tornLentG` drops the bound from its
+  pre, and `walTornBk` drops the conjunct. The caller at `Pt = True` (`wp_storeR`) keeps its statement and passes the
+  old fact. Reach: `etcdBootCOff_holds`, `clusterStartDCC` and `member_crash_boot_R` import neither `WalRestartBoot`
+  nor `WalFreshTorn` (`etc/importers.py`: 12 importers, leaves `BootRestartComp`, `BtFDataDefs`, `BtFWalDirty`).
+  Decision: option (i), the coordinator via the H7 lead (2026-12-09).
+
+- **2026-12-09, `walTornBk` shrunk to what precedes the Fatal; `wp_tornLentG`'s pre weakened in place; `walTornF.law`/
+  `walHaveErrF.law` gain `cfg.UnsafeNoFsync' = false`; `btfTornOpen.law` (H7-data2; option (2) and (a), the H7 lead's
+  rulings, (a) posted to proving-2 on #92 as applied by H7).** Spec: `walTornBk` (`robust/WalFreshTorn.lean`),
+  `bootstrapWALFromSnapshot.wp_tornLentG` (`robust/WalRestartBoot.lean`), `walTornF.law`, `walHaveErrF.law`
+  (`robust/BootFirstComp.lean`), `btfTornOpen.law` (new, `robust/BtFDataDefs.lean`). Defect: the torn-capable backend
+  spec (`bootstrapBackend.specRestartAtM`, nt=false) has a success arm for torn files that gives only `bkl ↦ bk` and a
+  snapshot, not `isMetaBackend`/`RT`/`isCI`/`ciRaftTerm`/the P-mono law. `walTornBk` demanded them, though on the torn
+  path `bootstrapWALFromSnapshot` reaches `openWALFromSnapshot`'s `Fatal` (bootstrap.go:866) before `catchUpWithBackend`
+  and `SetRaftTerm`, their only users. Its flags conjunct made any law producing it from the data side false for a `cfg`
+  with `UnsafeNoFsync = true`, since nothing in that pre constrains `cfg`. Change: `walTornBk cfg bp := ∃ bdq bb sdq so,
+  bp ↦{bdq} bb ∗ snapOptCC bb.snapshot' sdq so`. `wp_tornLentG`'s pre is that, the WAL files and the lens; its proof is
+  `wp_filesLentG`'s prefix up to `openWALFromSnapshot.wp_filesLentG` at `Pt := False` (no copy of the open loop). The
+  unused callee hypotheses and backend parameters are dropped. The one config fact the prefix needs,
+  `cfg.UnsafeNoFsync' = false` (`openWALFromSnapshot`'s `SetUnsafeNoFsync` between `Open` and `ReadAll`; `ForceNewCluster`
+  is read only after `catchUp`), becomes a premise of `walTornF.law` and `walHaveErrF.law`. `bootFirstS_holds`
+  discharges it from `Hcok` (`bootCfgOk`'s last conjunct). `btfTornOpen.law R0 L` is the data half of `walTornF.law`'s
+  first conjunct (`hHB`): `walWh ∗ btfFx0 R0` through `bootstrapBackend(cfg, true)` gives an error or `walWh ∗
+  btfTornFx L`. Unproved, not known false: both success arms of `specRestartAtM` produce the shrunk `walTornBk`. It
+  stands for the `.first` open lend (a store arm lending the whole `db` claim and a crash-mode open; DataRestartOpen's
+  D7/D8-style gaps) and `specRestartAtM`'s other premises (`bootCfgOk` beyond the flag, the budget, `dbOpensOk`, the
+  snap directory's torn input and revival take). Reach: theorem A imports none of these modules. Decision: H7's
+  rulings (2026-12-09).
 - **2026-12-09, `dataKBStep.law` is refutable; `dataOpenIn`'s payload laws over `dataKB` cannot be produced (H7-dataB, F1;
   the coordinator asked for this entry before any edit).** Spec: `dataKBStep.law`, `dataOpenIn` (`robust/DataRestartOpen.lean`);
   through `dataFx`/`dataKp`, the pre of `bootRestartS.kept`/`.recover` (`robust/BootRestartComp.lean`). Defect: `dataKB g cl Dl
@@ -30894,3 +30960,40 @@ pass at fork `ffcd2bf`).
   `TestLiveInstallRetiredBackendMissesDB` (G1, G4), `TestLiveInstallTwoRetiredOverlap` (G3). Go is right in every case
   (spec/proof gaps, no bug); design `/shared/tmp/ps2/m6/finding10-design-d4.md`.
 - **Decision:** coordinator-E #92 7589517631: T1-T4 approved, per-open names (G3), take-back dropped.
+### 2026-12-10 #92 tornwin-md: the unnamed WAL's metadata pinned at the `(2,0)` probe (data2-torn's (A1), option 1)
+
+- **Spec:** `walUnnP`/`walUnnAt` (robust `WalRestart.lean`): the fresh WAL store's content at the `(2,0)` tag, the
+  unnamed WAL at `.none` (tornwin stage 2). Store-internal. No law, spec, slot or `I_comp_laws` text changes.
+- **Defect:**
+  - `walUnnAt a i := ∃ d, walDiskAtI a.dir i d ∗ ⌜walNoSaveD d ∧ d.named = false⌝` fixes neither `d.metadata` nor
+    anything the store's key records.
+  - data2-torn's lent forms (`wp_tornLentG`, `tornLawF.law`, at fixed `id cid`) reopen the store at every step, so they
+    need the same metadata each time. Area D gets it from `.made md [] 0` and `walFilesKN`'s `md = walMetaEnc id cid`;
+    the unnamed arm has no such anchor (zeldovich-proving-2, #92 7590153961).
+- **Evidence.** (B), whether the `(2,0)` WAL can answer `Unsaved = (false, nil)`, would avoid the lent forms there.
+  - It holds in Go (fork `ffcd2bf`): between the `Unsaved` that answered `(true, nil)` and the crash in `Discard`'s
+    window, nothing writes or syncs a segment. `bootstrap.go:76-99` runs `Exist`, `Unsaved`, `removeBackendDurably`
+    (`:302-320`, backend only), then `Discard`; `unsaved.go:105-121` is `RemoveAll(dir.tmp)`, `Rename`, `syncDir(parent)`.
+  - So the next boot reads the same bytes, unless a kill left dirty pages and a power loss then drops them.
+  - Even then, `(false, nil)` on a WAL with nothing saved needs a record a tear cannot add (`unsaved.go:78-85`), or a
+    Type-byte tear after entry records (`:71-73`). Configuration C excludes that tear (`examples/osfs/semantics/doc.go`,
+    "walcrash: wt1"); the per-byte model's W1 Type exemption (2026-12-01) allows it.
+  - In Lean, (B) would need a "not torn" fact from `Unsaved`'s `(true, nil)` (a change to `wal.Unsaved.spec`'s U1)
+    and a crash lemma carrying it to the new incarnation (`walUnn_crash_none` keeps the WAL at incarnation 0). That is
+    large, and ends on the W1 exemption.
+  - Go test: `TestBootstrapDiscardWindowSecondTear` (`notes/keepguard-optD/cindex2/bootstrap_discard_window_test.go.txt`)
+    checks every one-sector, two-sector and suffix loss after `Create`'s records: never `(false, nil)`. PASS at `ffcd2bf`.
+  - (A1) therefore carries an arm Go never uses (coordinator-E #92 7590385723).
+- **Proposed change (A1, option 1, #92 7590348098):**
+  - At the `(2,0)` probe the key's op slot records the WAL's ids: the key is `(i, [.drop ⟨id, cid, 0⟩], true, (2,0))`,
+    and the content is `walUnnP a i id cid w := ⌜w = .none⌝ ∗ walUnnAt a i id cid`, with `walUnnAt` pinning
+    `d.metadata = walMetaEnc id cid`.
+  - Elsewhere the op slot is still code's operation.
+  - Code's `walRWP` holds a quarter of the key, so ghost-var agreement gives the ids at every reopening, from the
+    reprobe (`walStoreF_reprobe`, before `Unsaved`) on.
+  - The checked `(2,0)` pin and the unpinned third disjunct keep the ids existential.
+  - The probe from the unpinned arm (`walStoreF_probe`) chooses the op from the content. Code's op there was any `t`,
+    so the probe's witness `walRWP` stays existential in `t`.
+- **Decision:** approved by coordinator-E (#92 7590385723, on 7590348098 and proving-2's 7590361090), on condition
+  that the convention is documented in `walStoreF_reprobe`'s and `walUnnP`'s docstrings and that (B)'s Go analysis is
+  kept here.

@@ -542,7 +542,8 @@ theorem bootstrapWALFromSnapshot.wp_filesLentG
           WalFs.walTornI a.dir iw))) ∗
         Wt o0 ∗ Sl ∗
         walAreaHeld a qp ∗ isMetaBackend bb.be' E View RT BL ∗ RT ∗
-        □ (|={⊤,E}=> ∃ m : MetaCI, View m ∗ ⌜uint.nat m.1 ≤ uint.nat σ.hs.Commit'⌝ ∗ (View m ={E,⊤}=∗ True)) ∗
+        □ (⌜Pt⌝ -∗ |={⊤,E}=> ∃ m : MetaCI, View m ∗ ⌜uint.nat m.1 ≤ uint.nat σ.hs.Commit'⌝ ∗
+          (View m ={E,⊤}=∗ True)) ∗
         isCI ci γ P ∗ ciRaftTerm γ rt ∗
         □ (∀ k : w64, ∀ t : w64, P k t rt -∗ P k t (rtMax rt σ.hs.Term')) }}
       (App (App (Val (@! bootstrapWALFromSnapshot)) (Val #cfg)) (Val #bp))
@@ -573,10 +574,23 @@ theorem bootstrapWALFromSnapshot.wp_filesLentG
   iStructNamedPrefix Hbp "B"
   (try wp_auto)
   wp_apply (openWALFromSnapshot.wp_filesLentG hWALDir hFatal hInfo hErr hGI hGT hOpen hReadAll hClose hRepair
-      hRepairH hDrop hUnm Nk Wt RowsT RowsP Sl a id cid iw σ Hs o0 o1 Post Pt hlent htor hrow ho hdrop hPd hstep
+      hRepairH hDrop hUnm Nk Wt RowsT RowsP Sl a id cid iw σ Hs o0 o1 (fun w => iprop(Post w ∗ ⌜Pt⌝)) Pt hlent htor
+      hrow ho hdrop hPd
+      (fun w qp hpt => by
+        refine .trans (hstep w qp hpt) ?_
+        iintro H
+        imod H with ⟨Hnc, HP, HR⟩
+        imodintro
+        isplitl [Hnc]
+        · iexact Hnc
+        isplitl [HP]
+        · isplitl [HP]
+          · iexact HP
+          · ipureintro; exact hpt
+        · iexact HR)
       cfg bb.snapshot' sdq so qp hNk hU hD hN hA hC hP)
     $$ [Hsnap Hfh Hw Hheld]
-    as %w %hp %esl %sp' %mp ⟨%Hsp, Hsnap, Harea, Hmp, %σr, %esL, #Hhs, #Hesl, Hents, %hrd0, Hh⟩
+    as %w %hp %esl %sp' %mp ⟨%Hsp, Hsnap, Harea, Hmp, %σr, %esL, #Hhs, #Hesl, Hents, %hrd0, Hh, %hPt⟩
   · iframe Hlg Hsnap Hfh Hw Hheld Hor HSl
   subst Hsp
   have hrd : σr.hs = σ.hs ∧ σr.ents.map walEntUnwrap = σ.ents := by
@@ -591,7 +605,10 @@ theorem bootstrapWALFromSnapshot.wp_filesLentG
   wp_apply (hCU cfg «$r0_ptr» (DFrac.own 1) (bootstrappedWAL.mk cfg.Logger' true w hp esl bb.snapshot' mp) σ.hs
       bb.be' E View RT BL) $$ [«$r0» HRT] as ⟨Hbw, -, HRT⟩
   · simp only
-    iframe «$r0» HRT Hst Hbe Hacc
+    iframe «$r0» HRT Hst Hbe
+    iintro !>
+    iapply Hacc
+    ipureintro; exact hPt
   (try wp_auto)
   -- not forcing a new cluster: the log line
   rw [hF]
@@ -667,12 +684,13 @@ theorem walTornTrue_of (Sl : IProp GF) (a : WalA GF) (iw : Nat) :
   iintro !>
   ileft; ipureintro; trivial
 
-open go_etcd_io.etcd.server.v3.etcdserver.cindex in
 /-- **On a torn incarnation `bootstrapWALFromSnapshot` does not return** (hNS H7 vse-wo, the `(false, nil)` half of
-`bootFirstG.haveTorn.law`; ledger 2026-12-09): `bootstrapWALFromSnapshot.wp_filesLentG` at `Pt := False`, the lent
-facts `Sl` giving `walTornI a.dir iw` (`htorn`). Every `ReadAll` of the incarnation fails (R1: `WAL.ReadAll.spec`'s
-success gives `Pt`), the one after `Repair` too (the token is persistent and `Repair` keeps the incarnation), so
-`openWALFromSnapshot` `Fatal`s. The post is `bootFirstG.haveTorn.law`'s. -/
+`bootFirstG.haveTorn.law`; ledger 2026-12-09; H7-data2 2026-12-09: the pre weakened to what precedes the `Fatal`, ledger
+"`walTornBk` shrunk to what precedes the Fatal"): the function's prefix up to `openWALFromSnapshot`
+(`openWALFromSnapshot.wp_filesLentG` at `Pt := False`, the lent facts `Sl` giving `walTornI a.dir iw`, `htorn`). Every
+`ReadAll` of the incarnation fails (R1: `WAL.ReadAll.spec`'s success gives `Pt`), the one after `Repair` too (the token
+is persistent and `Repair` keeps the incarnation), so `openWALFromSnapshot` `Fatal`s before `catchUpWithBackend`: the
+backend is not read, so the pre holds only its record and snapshot. The post is `bootFirstG.haveTorn.law`'s. -/
 theorem bootstrapWALFromSnapshot.wp_tornLentG
     (hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
     (hFatal : zap.Logger.Fatal.spec (GF := GF) (hG := hG))
@@ -696,13 +714,6 @@ theorem bootstrapWALFromSnapshot.wp_tornLentG
       [go.BasicIntoValInj],
       go_etcd_io.etcd.server.v3.storage.wal.WAL.RecordSnapshotDrop.spec (GF := GF) walSrvP walSrvMr)
     (hUnm : unmarshalWALMetadata.spec (GF := GF) (hG := hG))
-    (hCU : bootstrappedWAL.catchUpWithBackend.spec (GF := GF) (hG := hG))
-    (hIDStrP : types.ID.String_ptr.spec (GF := GF) (hG := hG))
-    (hStr : zap.String.spec (GF := GF) (hG := hG))
-    (hU64 : zap.Uint64.spec (GF := GF) (hG := hG))
-    (hGCh : raftpb.HardState.GetCommit.spec (GF := GF) (hG := hG))
-    (hGTh : raftpb.HardState.GetTerm.spec (GF := GF) (hG := hG))
-    (hSRT : consistentIndex.SetRaftTerm.spec (GF := GF) (hG := hG))
     [inj : go.BasicIntoValInj] {Ph : Type} [LE Ph] [Std.IsPreorder Ph] (Nk : Namespace)
     (Wt RowsT RowsP : Ph → IProp GF) (Sl : IProp GF) [Persistent Sl] (a : WalA GF) (id cid : w64) (iw : Nat)
     (σ : StorContents) (Hs : WalHist) (o0 o1 : Ph)
@@ -712,25 +723,18 @@ theorem bootstrapWALFromSnapshot.wp_tornLentG
     (htorn : Sl ⊢ (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
       iprop(WalFs.walTornI a.dir iw)))
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bp : Loc) (bdq : DFrac)
-    (bb : bootstrappedBackend) (sdq : DFrac) (so : Option SnapC) (qp : Qp) (E : CoPset) (View : MetaCI → IProp GF)
-    (RT BL : IProp GF) (ci : Loc) (γ : CINames) (P : w64 → w64 → w64 → IProp GF) (rt : w64)
+    (bb : bootstrappedBackend) (sdq : DFrac) (so : Option SnapC) (qp : Qp)
     (hNk : (↑Nk : CoPset) ⊆ WalFs.walAuMask)
-    (hF : cfg.ForceNewCluster' = false) (hU : cfg.UnsafeNoFsync' = false) (hD : a.dir = cfg.DedicatedWALDir')
+    (hU : cfg.UnsafeNoFsync' = false) (hD : a.dir = cfg.DedicatedWALDir')
     (hN : a.dir ≠ []) (hA : WalFs.InArea a.r a.dir go!"wal") (hC : cleanAbsPath a.r)
-    (hP : Fs.PathFits a.dir)
-    (hci : bb.ci' = interface.mkOk (go.GoType.PointerType consistentIndex.ty) #ci)
-    :
+    (hP : Fs.PathFits a.dir) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
         bp ↦{bdq} bb ∗ snapOptCC bb.snapshot' sdq so ∗ walFilesH a ∗
         (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
          iprop(□ (⌜∀ d : WalDur, (walFilesFactsC id cid σ Hs d ∧ d.cut = 0 ∧ d.pur = 0) →
             some (snapPairOf (so.map SnapC.model)) = walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut)⌝ ∨
           WalFs.walTornI a.dir iw))) ∗
-        Wt o0 ∗ Sl ∗
-        walAreaHeld a qp ∗ isMetaBackend bb.be' E View RT BL ∗ RT ∗
-        □ (|={⊤,E}=> ∃ m : MetaCI, View m ∗ ⌜uint.nat m.1 ≤ uint.nat σ.hs.Commit'⌝ ∗ (View m ={E,⊤}=∗ True)) ∗
-        isCI ci γ P ∗ ciRaftTerm γ rt ∗
-        □ (∀ k : w64, ∀ t : w64, P k t rt -∗ P k t (rtMax rt σ.hs.Term')) }}
+        Wt o0 ∗ Sl ∗ walAreaHeld a qp }}
       (App (App (Val (@! bootstrapWALFromSnapshot)) (Val #cfg)) (Val #bp))
     {{ (bw : Loc) (err : GoInterface), RET (PairV #bw #err); False }} := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
@@ -740,13 +744,21 @@ theorem bootstrapWALFromSnapshot.wp_tornLentG
     iright
     iapply htorn
     iexact HSl
-  iintro %Φ Hpre HΦ
-  wp_apply (bootstrapWALFromSnapshot.wp_filesLentG hWALDir hFatal hInfo hErr hGI hGT hOpen hReadAll hClose hRepair
-      hRepairH hDrop hUnm hCU hIDStrP hStr hU64 hGCh hGTh hSRT Nk Wt RowsT RowsP Sl a id cid iw σ Hs o0 o1
-      (fun _ => iprop(False)) False hlent htor hrow ho hdrop hPd (fun _ _ h => h.elim) cfg bp bdq bb sdq so qp E
-      View RT BL ci γ P rt hNk hF hU hD hN hA hC hP hci)
-    $$ [Hpre] as %bw %w %hp %esl %mp ⟨-, -, -, -, -, -, -, -, %σr, %esL, -, -, -, -, -, Hf⟩
-  · iexact Hpre
+  wp_start as ⟨#Hlg, Hbp, Hsnap, Hfh, #Hor, Hw, #HSl, Hheld⟩
+  ihave #Hrpb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb $$ []
+  · iPkgInit
+  ihave #Hzpkg : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
+  · iPkgInit
+  wp_auto
+  icases typedPointsto_not_null_dup _ _ _ $$ Hbp with ⟨Hbp, %Hbpnn⟩
+  iStructNamedPrefix Hbp "B"
+  (try wp_auto)
+  wp_apply (openWALFromSnapshot.wp_filesLentG hWALDir hFatal hInfo hErr hGI hGT hOpen hReadAll hClose hRepair
+      hRepairH hDrop hUnm Nk Wt RowsT RowsP Sl a id cid iw σ Hs o0 o1 (fun _ => iprop(False)) False hlent htor
+      hrow ho hdrop hPd (fun _ _ h => h.elim) cfg bb.snapshot' sdq so qp hNk hU hD hN hA hC hP)
+    $$ [Hsnap Hfh Hw Hheld]
+    as %w %hp %esl %sp' %mp ⟨-, -, -, -, %σr, %esL, -, -, -, -, Hf⟩
+  · iframe Hlg Hsnap Hfh Hw Hheld Hor HSl
   iexfalso
   iexact Hf
 

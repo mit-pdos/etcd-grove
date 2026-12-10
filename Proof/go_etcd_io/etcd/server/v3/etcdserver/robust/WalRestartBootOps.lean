@@ -227,7 +227,8 @@ theorem bootstrapWALFromSnapshot.wp_storeR
             WalEnc.walReadAllOk (d.H.map WalOpG.toM) d.cut (snapPairOf (so.map SnapC.model)) σr⌝ ∗
           walOpenPost cfg a X γw γhw tok o md w }} := by
   have hstep := walStoreR_openStep hStep cfg a X γw γk γhw γnm tok o σ md c H m ho hσ hrf hD
-  exact bootstrapWALFromSnapshot.wp_filesLentG hWALDir hFatal hInfo hErr hGI hGT hOpen hReadAll hClose hRepair hRepairH hDrop hUnm hCU hIDStrP hStr hU64 hGCh hGTh hSRT walStoreN (walRW γw γk γhw)
+  iintro %Φ ⟨#Hpkg, #Hlg, Hbp, Hsnap, Hfh, #Hor, Hw, HSl, Hheld, #Hbe, HRT, #Hacc, #HisCI, Hrt, #HPm⟩ HΦ
+  wp_apply (bootstrapWALFromSnapshot.wp_filesLentG hWALDir hFatal hInfo hErr hGI hGT hOpen hReadAll hClose hRepair hRepairH hDrop hUnm hCU hIDStrP hStr hU64 hGCh hGTh hSRT walStoreN (walRW γw γk γhw)
     (walClosedRowsX a X) (fun _ => iprop(True))
     iprop(walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm w ∗ X w)) tok ∗
       (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
@@ -236,7 +237,15 @@ theorem bootstrapWALFromSnapshot.wp_storeR
     (by iintro ⟨#Hst, -⟩; iapply walStoreR_lent a X γw γk γhw γnm tok $$ Hst) (walTornTrue_of _ a o.iw)
     (walClosedRowsX_unlF a X o σ hdr hσ) trivial (walClosedRowsX_drop a X hX o hdr) (by iintro H; iexact H)
     (fun w qp _ => hstep w qp)
-    cfg bp bdq bb sdq so qp E View RT BL ci γ P rt walStoreN_sub_walAuMask hF hU hD hN hA hC hP hci
+    cfg bp bdq bb sdq so qp E View RT BL ci γ P rt walStoreN_sub_walAuMask hF hU hD hN hA hC hP hci)
+    $$ [Hbp Hsnap Hfh Hw HSl Hheld HRT Hrt] as %bw %w %hp %esl %mp Hq
+  · iframe; iframe #
+    iintro !> -
+    ipureintro; trivial
+  ihave HΦ' := HΦ $$ %bw %w %hp %esl %mp
+  iapply HΦ'
+  simp only [walSrvP]
+  iexact Hq
 
 end lent
 
