@@ -67,12 +67,35 @@ takes `utf8Valid fullMethod`, and its two callers pass `(by decide)` (`client/v3
 eliminates `srvInterceptorOk`/`srvInterceptorNR` (the proofs that build `srvInterceptorsOk [il, im, iu]` only pass
 the facts along).
 
-## Open: the stream interceptor has the same gap (not fixed here)
+## The stream interceptor (fixed 2026-12-10, branch `prom-utf8-stream/2026-12-10`; E #92 7593197626)
 
 `grpc_prometheus.ServerMetrics.StreamServerInterceptor.wp_proof` posts `srvStreamInterceptorOk ic True`, whose
-`info` premise is `srvStreamInfoIs` (any `FullMethod`). The stream interceptor runs the same reporter
-(`interceptors/server.go` `StreamServerInterceptor`), and panics the same way (`TestInvalidUTF8StreamFullMethod`).
-So that axiom is false in the same generality (g2-servestream's (b′) review did not consider label values). Its
-`info` is allocated by grpc (`processStreamingRPC`, `FullMethod: stream.Method()`, after the method was found among
-the registered names), so the discharge would come from grpc's server contract, not from a generated constant: a
-statement question for the lead and E, recorded here and reported, not changed on this branch.
+`info` premise was `srvStreamInfoIs` (any `FullMethod`). The stream interceptor runs the same reporter
+(`interceptors/server.go` `StreamServerInterceptor`), and panics the same way (`TestInvalidUTF8StreamFullMethod`):
+false in the same generality (g2-servestream's (b′) review did not consider label values).
+
+**Fix.** As the unary one: `srvStreamInterceptorOk` takes `srvStreamInfoUtf8 info` (new, `InvGrpcStream.lean`:
+`∃ fm, StreamServerInfo.FullMethod ↦□ fm ∗ ⌜utf8Valid fm⌝`) beside `srvStreamInfoIs info`, and so does
+`srvStreamInterceptorWOk` (etcd's `newStreamInterceptor`, proved, ignores it); `srvStreamChainWP_of_ok(W)` take it.
+The prometheus axiom's text is unchanged and claims less.
+
+**Discharge, through grpc's trusted contract (option A).** The stream `info` is grpc's, allocated in
+`processStreamingRPC` (`models/grpc/server.go`:1268-1272, `FullMethod: stream.Method()`), and nothing grpc's run
+contract said fixed its `FullMethod`. `grpcStreamRunOk` (and its proof-side copies `grpcStreamMethodOk`,
+`grpcStreamRunOkWhole`) now takes the stream's registered name `name` and gives the run
+`StreamServerInfo.FullMethod ↦□ name`; `grpcServesEnt`'s stream clause passes the entry's name. True of the model:
+`handleStream` dispatches only after splitting `stream.Method()` (after its leading `/`, at its last `/`) and finding
+that service and method among `s.services` (:1298-1330), so `stream.Method()` is `"/" ++ service ++ "/" ++ method`,
+the registration's `grpcFullName`. With no stream interceptor grpc allocates no `info`, and `srvStreamChainWP []`
+never reads it. The model's `UnknownServiceHandler` path (`unknownStreamDesc`, arbitrary `stream.Method()`) is
+excluded: nothing sets that option; a use of it must revisit the premise. This is new text in a definition
+`grpc.Server.Serve.wp_proof` reaches, which then claims more: E approved option A (#92 7593197626); the `Serve` row
+is Frans's (#92 7593226402), pending.
+
+**Rule-8 walk.** Each server's proof of the run contract gives `srvStreamInfoUtf8` from `FullMethod ↦□ name` by
+`decide` on its constant name (`srvStreamInfoUtf8_of`): `v3rpc/Results.lean`'s `etcd_watchMethodOk`
+(`"/etcdserverpb.Watch/Watch"`, the only stream with interceptors; through `srvStreamRunOk_of_pools`,
+`grpcStreamRunOk_of_pools`). The grpcdriver's three stream runs (`ServerServesStream.lean`, no stream
+interceptors) take any `name` and ignore it. The linking statements that list runs (`grpcServes_start` and its
+callers, `client/v3/Results.lean`, `etcd/auth/MainServe.lean`, `etcdstart/ServedLeaseLinked.lean`,
+`v3rpc/Results.lean`) pass `m.name`. QuePaxa registers no stream. No new axiom, `sorry` or `native_decide`.

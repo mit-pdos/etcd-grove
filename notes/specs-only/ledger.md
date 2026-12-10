@@ -30826,5 +30826,14 @@ pass at fork `ffcd2bf`).
   `FullMethod ↦□ name`), true of the model by the lines above; each server's proof of `grpcStreamRunOk` then gives
   `utf8Valid name` by `decide` on its constant names. `Serve`'s axiom claims more: per E's limit (#92 7592510109),
   stopped before the edit, the exact text reported to the lead for Frans.
-- **Decision:** pending (E #92 7589434175 approved the unary shape; placement in the shared contract #92 7592491602,
-  approved 7592510109; the new text in `Serve`'s trusted contract goes to Frans).
+- **Change made (option A):** `grpcStreamRunOk name mh srv sics Up Spec` (and its proof-side copies
+  `grpcStreamMethodOk`, `grpcStreamRunOkWhole`) give the run `StreamServerInfo.FullMethod ↦□ name` after
+  `srvStreamInfoIs info`; `grpcServesEnt`'s stream clause passes the entry's `name`; the docstring states why
+  (`handleStream`'s lookup) and that the model's `UnknownServiceHandler` path is excluded (nothing sets that option;
+  a use of it must revisit the premise). Proved side: `srvStreamInfoUtf8` (new) in `srvStreamInterceptorOk`,
+  `srvStreamInterceptorWOk`, `srvStreamChainWP_of_ok(W)`; `etcd_watchMethodOk` discharges it by `decide` on
+  `"/etcdserverpb.Watch/Watch"` (`srvStreamInfoUtf8_of`); the grpcdriver's runs (no stream interceptors) ignore it.
+  Expected rows: `grpc_prometheus.ServerMetrics.StreamServerInterceptor.wp_proof` (claims less),
+  `grpc.Server.Serve.wp_proof` (claims more).
+- **Decision:** E approved option A and the prometheus stream row (#92 7593197626); the `Serve` row is Frans's
+  (#92 7593226402), pending. Lands after Frans's OK.
