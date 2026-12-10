@@ -482,7 +482,7 @@ theorem dataFirstOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
       · iunfold dataDirs
         isplitr; · ipureintro; exact hdirs
         iframe Hcd Hcn Hdr2
-        isplitr
+        isplitl [Hcm Hn2]
         · isimp only [dataSubRowA, Bool.false_eq_true, ↓reduceIte]
           iframe Hcm Hn2
         · ipureintro; exact hmt
@@ -568,7 +568,7 @@ theorem dataFirstOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
             exact ⟨d1, d2, d3, d4, fun K hK => d5 K (fun c hc y e E hm hy =>
               hK c hc y e E hm (Nat.lt_of_lt_of_le hy (Nat.le_max_left n n')))⟩
           iframe Hcd Hcn' Hdr2
-          isplitr
+          isplitl [Hcm Hn2]
           · isimp only [dataSubRowA, Bool.false_eq_true, ↓reduceIte]
             iframe Hcm Hn2
           · ipureintro; exact hmt
