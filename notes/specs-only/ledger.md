@@ -31132,6 +31132,45 @@ pass at fork `ffcd2bf`).
   `bootstrap.wp_proofRestart`, `bootstrap.wp_proof_dist`, `Serve_dist.wp_proof`); `walFilesRTI` is added beside it
   with `walFilesRT a id cid σ Hs ⊣⊢ ∃ i, walFilesRTI a i id cid σ Hs`. Rows: none.
 - **Decision:** approved, coordinator-E #84 7592991592 (with `walFilesRT` kept).
+### 2026-12-10 #84 F12 (D1) dfix (a) (zeldovich-proving-2, branch `robust-f12-d1m/2026-12-10`): (D)'s data side becomes `bootLeft.dataAreaLeftAD a d cl` (a well-formed `db`)
+- **Spec:** `memberAreasLeft`'s case (D) and `wal.bootResLeftD` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/BootLeft.lean`),
+  the precondition of the AXIOM `bootstrap.wp_proof_dist` (`bootstrap.specDist`, `Spec/.../etcdserver/bootstrapDist.lean`).
+- **Defect (etcd-grove-d4 #84 7593676072):** (D)'s data side was `dataAreaLeftA a d true`, whose `db` (`dbLeft i true`)
+  admits any database. Go's `haveWAL` path at (D) runs `bootstrapBackend(cfg, true)` (`bootstrap.go:308`), which reads
+  the meta keys (`ci.ConsistentIndex()`, `schema/cindex.go:39-51`): a `consistent_index` (or `term`) shorter than 8 bytes
+  panics in `binary.BigEndian.Uint64`. The trusted pre admitted a state on which Go panics.
+- **Evidence (Go, fork `94728676f`, `/shared/tmp/ps2/f12/dfix/etcd/server/etcdserver/dfix_meta_test.go`):**
+  `TestDfixMalformedCIPanics` (PASS: a 3-byte `consistent_index` -> `bootstrapBackend(cfg, true)` panics "index out of
+  range [7] with length 3", the defect); `TestDfixFirstSaveWindowBackendMeta` (PASS: crash images taken while the first
+  `Save` is held show only both keys absent, pair `(0,0)`, or 8-byte keys at a committed pair, `(1,1)`; on each,
+  `Unsaved` is `(true, nil)` and `bootstrapBackend(cfg, true)` returns). Design: `/shared/tmp/ps2/f12/dfix/DESIGN.md`.
+- **Change:** (D) is `walAreaTornA a (srvWalDirOf d) ∗ bootLeft.dataAreaLeftAD a d cl` (d4's text, `i85-bootdist-d` @
+  `1fcef41835` `BootLeftDWF.lean`, names kept): `dataAreaLeftA a d true` with `dbLeft i true` replaced by
+  `bootLeft.dbLeftD cl i` (`∃ D, bbolt.fileHoldsMDur i D ∗ bootLeft.dbWF cl D`; `dbWF`: `metaIs D (i, metaTermOf D)` and
+  `i = 0 ∨ srvCIPair cl i (metaTermOf D)`), with d4's `snapLeftP` (it also carries #85's two `snapLeft` facts: names
+  outside `snapDirNames` at most 255 bytes, every `snapDBName i` free). `memberAreasLeft` and `wal.bootResLeftD` take
+  `cl`; `bootstrap.specDist` passes `γ.cl`. **An absent `db` stays** (`snapLeftP`'s `db = none` arm; `dbWF_empty`):
+  item 5's window (E #84 7593617885), a process exit between `OpenBackend` and `syncBackendDir`, a restart that skips the
+  sync and reaches the first `Save`, then a power loss that loses `db`'s name; Go is safe on it (bbolt inits a new
+  database, `ci = 0`). No `fileInitC` arm: the start that reached (D) finished `bbolt.Open`'s `init`, and the window
+  loses the name, not the init. `bootLeft.dataAreaLeftAD_left` forgets back to `dataAreaLeftA a d true`. Polarity: (D)
+  narrows, (A)-(C) untouched; against lean, the pre still gains a case, the well-formed (D): claims more only by it. Rows:
+  `bootstrap.wp_proof_dist` (pre).
+- **Decision:** approved, coordinator-E #84 7594476060 (on the F12 lead's 7594417262; d4 agrees, 7594428542).
+
+### 2026-12-10 #84 F12 (D1) dfix (b) (zeldovich-proving-2, branch `robust-f12-d1m/2026-12-10`): `bkBootData D := metaIs D (0,0)`
+- **Spec:** `bkBootData` (`Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/BackendKeep.lean:189`), the
+  boot-data arm of the member's `srvKBF` (the robust model's `KBc`, the producer of (D)'s data side).
+- **Defect:** `bkBootData D := metaIdxOf D = 0`, and `metaIdxOf` decodes `v.take 8` of a present value, so it admits a
+  malformed `consistent_index` (shorter than 8 bytes, or 8 zero bytes beside any `term`) and says nothing of `term`: the
+  robust model's boot-data arm admits the state on which Go panics (dfix (a)).
+- **Evidence (Go):** from `wal.Create` to the first image no commit writes either key: `unsafeUpdateConsistentIndex` and
+  `UnsafeUpdateConsistentIndexRaftTerm` return at index 0 (`schema/cindex.go:73-110`); `TestDfixFirstSaveWindowBackendMeta`
+  (the images before the first apply have both keys absent).
+- **Change:** `bkBootData D := metaIs D (W64 0, W64 0)` (both keys absent). `metaIdxOf D = 0` follows, so
+  `srvKBF_KBord` and the sync lemma keep their proofs. No producer of the arm exists yet (SCAFFOLD "No kbStepI for the
+  boot-window arms yet"), so nothing re-proves.
+- **Decision:** approved, coordinator-E #84 7594476060.
 ## 2026-12-10 — hServe narrowed to theorem A's use: `Serve_dist.specCanonOffNone`, auth off, `lm = .none`, `wl = none`, `grpcRepliesFit` premised (branch `robust-hserve/2026-12-10`; coordinator-E #92 7587361108)
 
 - **Spec:** theorem A's hypothesis `hServe` (`crash/robust/ThmA.lean`'s `member_crash_boot_R`/`etcdBootCOff_R`, and
@@ -31168,3 +31207,26 @@ pass at fork `ffcd2bf`).
   `LeaseTimeToLive` forwards in every auth setting and lease mode). A defs draft no axiom asserts: no trust impact.
   `Serve_dist.specCanon_inst` takes `leasePeersOk` (`Serve_dist.spec`, the axiom's text, lacks it; `spec_of_split` takes
   it too); the target of (b)'s axiom swap is `specCanon` with this premise (`robust/SCAFFOLD.md`).
+## 2026-12-10 — F12 (D1) t0: the first-start torn route at (D), a new `?` law `wal.ValidSnapshotEntries.tornFreshLaw` with the premise `snapNoDbs` (branch `robust-f12-t0/2026-12-10`; coordinator-E #84 7594618493)
+
+- **Spec:** new, `Spec/go_etcd_io/etcd/server/v3/etcdserver/ValidSnapshotEntriesTornFresh.lean`:
+  `wal.ValidSnapshotEntries.tornFreshLaw := wal.ValidSnapshotEntries.specFilesAt true (fun _ => walFilesTornF)
+  walFilesTorn (fun _ => True) (fun _ => False)`, with `walFilesTornF a id cid σ Hs := walFilesTorn a id cid σ Hs ∗
+  ⌜σ = walFresh ∧ Hs = []⌝ ∗ snapNoDbs a` and `snapNoDbs a` (the member's snapshot directory holds no `.snap.db`: the claims
+  on every index's `.snap.db` name, free in every crash, at some fraction, `snapFreeAllQ`). A pending hypothesis of the
+  linked first-start torn result (`bootFirstG.haveWAL_tornA0_linked`), as `h_tornLaw` is of the restart's. SpecPlan: none.
+- **Defect (of the existing statements):** no statement of `bootstrapBackend(cfg, true)` covers (D)'s torn first-start files
+  at an empty or absent `db`. `specRestartAt false` premises `D ≠ ∅ ∧ storage.snapOpensOk` and its VSE law (`tornLaw`)
+  needs `snapDirInvB` and the revival; `specRestartAt true` fits (`D = ∅` allowed, the `.snap.db` wand and `snapOpensOk`
+  vacuous at base index 0) but needs `ValidSnapshotEntries` to return the base pair on the torn files, which
+  `wal.ValidSnapshotEntries.spec`'s torn disjunct (any whole snapshot record of the pre-crash `H0`) does not give.
+- **Why the premise:** the law is over files, and without it the files admit a torn first `Save` holding a whole
+  snapshot record above `(0, 0)` followed by a `Type`-0 record, at which it is false (nothing in `walFilesTorn` rules it
+  out). With `snapNoDbs` that record's `.snap.db` would be in the directory, so only `Create`'s `(0, 0)` is valid. The
+  premise holds at every reachable first-start crash: no member receives a snapshot before its first durable `Save`
+  (raft's `RecentActive` gate, `raft.go:667`; `/shared/tmp/ps2/f12/reach/`, #84).
+- **Evidence:** `/shared/tmp/ps2/f12/t0/text.md`; #84 7594563439 (the lead's text and the coverage gap), d4 7594590323
+  (`snapNoDbs` follows from `snapLeft`, and from `bootstrapSnapshot`'s `snapFreeAll` post).
+- **Change:** new law and its two definitions; no existing text edited. `snapNoDbs` is a borrowed resource (returned with
+  the files), not persistent: the file extension has no persistent fact of a name's absence.
+- **Decision:** approved, coordinator-E #84 7594618493 (with the premise).

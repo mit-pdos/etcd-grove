@@ -185,8 +185,16 @@ theorem bkPreImage_metaIdxOf {D : Data} (h : bkPreImage D) : metaIdxOf D = W64 0
   · simp [dget]
   · rw [dget_insert]; simp
 
-/-- (hF0e, #84 7467838421 T1) **A first start's data from `wal.Create` to the first image**: consistent index 0. -/
-def bkBootData (D : Data) : Prop := metaIdxOf D = W64 0
+/-- (hF0e, #84 7467838421 T1) **A first start's data from `wal.Create` to the first image**: no stored consistent
+index or term (`metaIs D (0, 0)`: both keys absent). (F12 (D1) dfix (b), 2026-12-10, coordinator-E #84 7594476060;
+was `metaIdxOf D = 0`, which admits a malformed `consistent_index`, on which Go's `bootstrapBackend` panics, and says
+nothing of `term`.) Go: no commit writes either key at index 0 (`unsafeUpdateConsistentIndex` and
+`UnsafeUpdateConsistentIndexRaftTerm` return there, `schema/cindex.go:73-110`). -/
+def bkBootData (D : Data) : Prop := metaIs D (W64 0, W64 0)
+
+/-- Boot data's stored index is 0. -/
+theorem bkBootData_metaIdxOf {D : Data} (h : bkBootData D) : metaIdxOf D = W64 0 :=
+  metaIdxOf_encMeta (i := W64 0) h.1
 
 /-- (M5kb, 2026-12-10; `DataCl.KBord`, SCAFFOLD "D10") **The payload's pair is ordered**: the committed data's stored
 index is at least the fallback's, and a live fallback (`meta` present, `Robust.dbLive`) has a live commit. A pair of the
@@ -236,8 +244,8 @@ theorem srvKBF_KBord [HeapGS HasLC.hasLC GF] (k : SrvKN GF) (Dl Dn : Data) :
     have h2 := bkPreImage_metaIdxOf hp.2.1
     exact ⟨Nat.le_of_eq (by rw [h1, h2]), hp.2.2⟩
   · ipureintro
-    have h1 : metaIdxOf Dl = W64 0 := hb.1
-    have h2 : metaIdxOf Dn = W64 0 := hb.2.1
+    have h1 : metaIdxOf Dl = W64 0 := bkBootData_metaIdxOf hb.1
+    have h2 : metaIdxOf Dn = W64 0 := bkBootData_metaIdxOf hb.2.1
     exact ⟨Nat.le_of_eq (by rw [h1, h2]), hb.2.2⟩
 
 /-- (hF0e) **`srvKBF` at one of its two data** (`srvKB_at`'s analogue): each branch is per data. -/
@@ -298,7 +306,7 @@ theorem srvKBF_sync [HeapGS HasLC.hasLC GF] (k : SrvKN GF) : ⊢ kbSyncI (srvKBF
         ⌜metaIdxOf Dn = W64 0⌝ := by
       iintro (%hp | ⟨-, %hb⟩)
       · ipureintro; exact bkPreImage_metaIdxOf hp.1
-      · ipureintro; exact hb.1
+      · ipureintro; exact bkBootData_metaIdxOf hb.1
     ihave %h0 := h0 $$ Hb
     imod monoNatLbOwn_0 k.γpf with #Hlb
     imodintro
