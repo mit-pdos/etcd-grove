@@ -342,8 +342,8 @@ theorem walInv_crash (C : WalCodec) (hC : C.Ok) (Mr : WalMarshal) (Q : Fs.OsStat
   iunfold walPreRes at Hpr
   icases Hpr with ⟨%Po, Hpa, %hPo⟩
   iunfold walTornRes at Htr
-  icases Htr with ⟨%Tc, %Hc, %Cc, Htc, %htc⟩
-  have hCcZ : ∀ d ∈ Cc, cleanZ Ls d := fun d hd => htc.2.2.1 d hd
+  icases Htr with ⟨%Tc, %Hc, %Cc, %-, Htc, %htc⟩
+  have hCcZ : ∀ d ∈ Cc, cleanZ Ls d := fun d hd => htc.2.2.2.1 d hd
   -- the pipeline names' invariant quarters: no directory there after the crash
   iunfold walParked at Hpk
   icases Hpk with ⟨%-, %-, -, -, %-, -, -, Htp, -⟩

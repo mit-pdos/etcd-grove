@@ -393,6 +393,12 @@ theorem walInvBody_syncIdle (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : I
           subst e
           have e2 : (syncTail g0).bs.map (·.1) = g0.bs.map (·.1) := by simp [syncTail, durB]
           show TornAt _ ((syncTail g0).bs.map (·.1)) lay.z0 _
+          rw [e2]; exact h g0 (by rw [hs]; simp))
+        (fun _ h g' hg' => by
+          have e : g' = syncTail g0 := by simp [syncLay] at hg'; exact hg'.symm
+          subst e
+          have e2 : (syncTail g0).bs.map (·.1) = g0.bs.map (·.1) := by simp [syncTail, durB]
+          show HardRd _ ((syncTail g0).bs.map (·.1)) lay.z0 _
           rw [e2]; exact h g0 (by rw [hs]; simp))) (cleanZ_lay (lay' := syncLay lay pre g0) hl rfl rfl) $$ HL
       iframe HTa HL
       isplitr

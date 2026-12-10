@@ -365,7 +365,7 @@ theorem walTornRes_bumpR (tt : TornTag → GoString → Prop) (T : GMap GoString
           ((⌜tt .clean dir⌝ ∗ walCleanI (W := W) dir (incOf I dir)) ∨ walTornI (W := W) dir (incOf I dir) ∨
             walDecStopI (W := W) dir (incOf I dir)) := by
   unfold walTornRes
-  iintro ⟨%Tc, %Hc, %Cc, Ha, %h⟩
+  iintro ⟨%Tc, %Hc, %Cc, %S, Ha, %h⟩
   icases walTornAuth_bumpR Tc Hc Cc dir $$ Ha with ⟨%I, HI, Ha⟩
   iexists I
   iframe HI
@@ -382,17 +382,18 @@ theorem walTornRes_bumpR (tt : TornTag → GoString → Prop) (T : GMap GoString
     %(GMap.filter (fun d (_ : Unit) => decide (incOf I' d = incOf I d)) Hc)
     %(GMap.filter (fun d (_ : Unit) => decide (incOf I' d = incOf I d)) Cc) %hp %hlt HI' with ⟨Hb, Hr⟩
   imodintro
-  obtain ⟨hT, hr, hC, hH, hhr, hHT⟩ := h
+  obtain ⟨hS, hT, hr, hC, hH, hHT⟩ := h
   isplitl [Hb]
-  · iexists _, _, _
+  · iexists _, _, _, GMap.filter (fun d (_ : Unit) => decide (incOf I' d = incOf I d)) S
     iframe Hb
     ipureintro
-    exact ⟨fun d hd => ⟨((hmemS Tc d).1 hd).1, hT d ((hmemS Tc d).1 hd).2⟩,
-      fun d => ⟨fun hd => (hr d).1 ((hmemS Tc d).1 hd).2, fun γ k t hk => absurd hk (hM d γ k t)⟩,
+    refine ⟨fun d => ?_, fun d hd => ⟨((hmemS Tc d).1 hd).1, hT d ((hmemS Tc d).1 hd).2⟩,
+      fun d => ⟨fun hd => (hr d).1 ((hmemS S d).1 hd).2, fun γ k t hk => absurd hk (hM d γ k t)⟩,
       fun d hd => ⟨((hmemS Cc d).1 hd).1, hC d ((hmemS Cc d).1 hd).2⟩,
       fun d hd => ⟨((hmemS Hc d).1 hd).1, hH d ((hmemS Hc d).1 hd).2⟩,
-      fun d hd => hhr d ((hmemS Hc d).1 hd).2,
       fun d hd ht => hHT d ((hmemS Hc d).1 hd).2 ((hmemS Tc d).1 ht).2⟩
+    rw [hmemS S d, hmemS Tc d, hmemS Hc d, hS d]
+    exact ⟨fun ⟨a, b⟩ => b.imp (⟨a, ·⟩) (⟨a, ·⟩), fun h => h.elim (fun ⟨a, b⟩ => ⟨a, .inl b⟩) (fun ⟨a, b⟩ => ⟨a, .inr b⟩)⟩
   icases Hr with (⟨%hc, #Hc⟩ | #Ht | ⟨-, #Ht⟩)
   · ileft
     isplitr

@@ -181,6 +181,12 @@ def TailHard (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (lay : WalLay) : Prop
    ((walDecodeFrom C true lay.old lay.z0 c0).stop ≠ .eof ∧
     (walDecodeFrom C true lay.old lay.z0 c0).stop.unexpectedEOF = false))
 
+/-- **The reader from `off` at chain value `c` ends at a hard stop and accepts no `Type`-0 record** (F12 (D1)): the
+handle form of `TailHard ∧ ¬ TailTorn` (`HardHandle`), refuted by what `Repair` and `ReadAll` read before they write. -/
+def HardRd (C : WalCodec) (img : List w8) (off : Nat) (c : w32) : Prop :=
+  ¬ TornAt C img off c ∧ (walDecodeFrom C true img off c).stop ≠ .eof ∧
+    (walDecodeFrom C true img off c).stop.unexpectedEOF = false
+
 theorem TailTorn.toHard {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay}
     (h : TailTorn C Mr d lay) : TailHard C Mr d lay :=
   ⟨h.1, Or.inl h.2⟩
@@ -375,6 +381,33 @@ theorem walDecodeFrom_take_stop (C : WalCodec) (last : Bool) (img : List w8) (of
     rw [walDecodeFrom_take_stop C last img (off + len) c' ht]
 termination_by img.length - off
 decreasing_by have := decStep_rec_bound ‹_›; omega
+
+/-- **The reader of a prefix of the image reads a prefix of its records** (every record accepted in the prefix is
+accepted in the image, `decStep_append`). -/
+theorem walDecodeFrom_take_recs (C : WalCodec) (last : Bool) (img : List w8) (off : Nat) (c : w32) (t : Nat) :
+    ∃ ys, (walDecodeFrom C last img off c).recs = (walDecodeFrom C last (img.take t) off c).recs ++ ys := by
+  have hsplit : img = img.take t ++ img.drop t := (List.take_append_drop t img).symm
+  rw [walDecodeFrom_unfold C last (img.take t)]
+  cases ha : decStep C last (img.take t) off c with
+  | stop s => exact ⟨_, rfl⟩
+  | accept r len c' =>
+    have hb := decStep_rec_bound ha
+    have hs : decStep C last img off c = .accept r len c' := by
+      have := decStep_append (img.drop t) ha
+      rwa [← hsplit] at this
+    obtain ⟨ys, hys⟩ := walDecodeFrom_take_recs C last img (off + len) c' t
+    refine ⟨ys, ?_⟩
+    rw [walDecodeFrom_unfold C last img, hs]
+    simp only [hys, List.cons_append]
+termination_by (img.take t).length - off
+decreasing_by have := decStep_rec_bound ha; omega
+
+/-- **A tear in a prefix of the image is a tear in the image.** -/
+theorem TornAt.of_take {C : WalCodec} {img : List w8} {off : Nat} {c : w32} {t : Nat}
+    (h : TornAt C (img.take t) off c) : TornAt C img off c := by
+  obtain ⟨y, hy, h0⟩ := h
+  obtain ⟨ys, hys⟩ := walDecodeFrom_take_recs C true img off c t
+  exact ⟨y, by rw [hys]; exact List.mem_append_left _ hy, h0⟩
 
 /-- **The reader's path** from `(o, c)` to `(o', c')`: a run of records the reader accepts (`Repair`'s
 decoder past a torn head, design §24.2: a failed `Unmarshal` may stop it at any point of it). -/

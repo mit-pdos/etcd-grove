@@ -102,18 +102,20 @@ def repTie (Mr : WalMarshal) (dir : GoString) (γ : GName) (k : Nat) (b : Bool) 
   iprop(walLentTokBT (W := W) dir γ k true b tl ∗ tailVar (W := W) γ ((H, md, cuts, wr, i, none) : TailG) ∗
     osBytes i 0 (DFrac.own (1 : Qp).half) ys ∗ ⌜RepTieP Mr b H md cuts wr tg ys⌝)
 
-/-- **The token's bit set, the lent registry's predicate holds of the directory** (`TornReg`'s second half). -/
+/-- **The token's bit set, the directory is bad: torn or a hard stop** (`TornReg`'s second half, over the bad
+directories; F12 (D1), design C). -/
 theorem walLentRes_tornB {tt : TornTag → GoString → Prop} (T : GMap GoString GName) (Ls : GMap GoString WalLay)
     (dir : GoString) (γ : GName) (k : Nat) (b : Bool) (tl : List WalEnc.WalRec) :
     ⊢ walLentTokBT (W := W) dir γ k true b tl -∗ walLentRes (W := W) T Ls tt -∗
-      ⌜b = true → tt .torn dir⌝ ∗ walLentTokBT (W := W) dir γ k true b tl ∗ walLentRes (W := W) T Ls tt := by
+      ⌜b = true → tt .torn dir ∨ tt .hard dir⌝ ∗ walLentTokBT (W := W) dir γ k true b tl ∗
+        walLentRes (W := W) T Ls tt := by
   unfold walLentRes walTornRes
-  iintro Hl ⟨%M, Ha, %HZ, %HI, ⟨%Tc, %Hc, %Cc, Htc, %htc⟩, Hpr, Hm⟩
+  iintro Hl ⟨%M, Ha, %HZ, %HI, ⟨%Tc, %Hc, %Cc, %S, Htc, %htc⟩, Hpr, Hm⟩
   icases walLentTok_lookup M dir γ k true b tl $$ Ha Hl with %hM
   isplitr
   · ipureintro
     rintro rfl
-    exact htc.1 dir ((htc.2.1 dir).2 γ k tl hM)
+    exact ((htc.1 dir).1 ((htc.2.2.1 dir).2 γ k tl hM)).imp (htc.2.1 dir) (htc.2.2.2.2.1 dir)
   iframe Hl
   iexists M
   iframe Ha Hpr Hm
@@ -121,7 +123,7 @@ theorem walLentRes_tornB {tt : TornTag → GoString → Prop} (T : GMap GoString
   · ipureintro; exact HZ
   isplitr
   · ipureintro; exact HI
-  iexists Tc, Hc, Cc
+  iexists Tc, Hc, Cc, S
   iframe Htc
   ipureintro; exact htc
 
@@ -135,7 +137,8 @@ theorem walInvBody_tornB (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
     ⊢ walInvBody (W := W) walCodec Mr R jr r s -∗ walLentTokBT (W := W) dir γ k true b tl -∗
       tailVar (W := W) γ ((H, md, cuts, wr, i, none) : TailG) -∗
       osMeta i (DFrac.own (1 : Qp).half) m -∗ osBytes i 0 (DFrac.own (1 : Qp).half) bs -∗
-      ⌜b = true → TornAt walCodec (bs.map (·.1)) (tailStream Mr H md cuts).length (tailCrc Mr H md cuts)⌝ ∗
+      ⌜b = true → TornAt walCodec (bs.map (·.1)) (tailStream Mr H md cuts).length (tailCrc Mr H md cuts) ∨
+        HardRd walCodec (bs.map (·.1)) (tailStream Mr H md cuts).length (tailCrc Mr H md cuts)⌝ ∗
       walInvBody (W := W) walCodec Mr R jr r s ∗ walLentTokBT (W := W) dir γ k true b tl ∗
       tailVar (W := W) γ ((H, md, cuts, wr, i, none) : TailG) ∗
       osMeta i (DFrac.own (1 : Qp).half) m ∗ osBytes i 0 (DFrac.own (1 : Qp).half) bs := by
@@ -184,15 +187,22 @@ theorem walInvBody_tornB (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
   isplitr
   · ipureintro
     intro hb
-    obtain ⟨d', la, h1, h2, h3, h4⟩ := htt hb
-    rw [hd] at h1; cases h1
-    rw [hl] at h2; cases h2
-    have h5 := h4 g0 hg
-    rw [h3.1] at h5
     subst hH hmd hcuts
     unfold tailCrc
     rw [tailStream_eq, show histN d.H = histM d by rw [histM]]
-    exact h5
+    rcases htt hb with ht | ht
+    · obtain ⟨d', la, h1, h2, h3, h4⟩ := ht
+      rw [hd] at h1; cases h1
+      rw [hl] at h2; cases h2
+      have h5 := h4 g0 hg
+      rw [h3.1] at h5
+      exact .inl h5
+    · obtain ⟨d', la, h1, h2, h3, -, h4⟩ := ht
+      rw [hd] at h1; cases h1
+      rw [hl] at h2; cases h2
+      have h5 := h4 g0 hg
+      rw [h3.1] at h5
+      exact .inr h5
   ihave Hk : walLentTokBT (W := W) dir γ k true b tl $$ [Hk]
   · rw [walTailKeyLB_true]; iexact Hk
   iframe Hk Hv Hm Hbs
@@ -239,12 +249,6 @@ def truncStartPR (Mr : WalMarshal) (dir : GoString) (γ : GName) (k : Nat) (b : 
     (xs0 : List ByteG) : IProp GF :=
   iprop(repTie (W := W) Mr dir γ k b tl H md cuts wr i tg ys ∗
     osMeta i (DFrac.own (1 : Qp).half) m0 ∗ osBytes i (min m0.size tg) (DFrac.own (1 : Qp).half) xs0)
-
-/-- `rzSeg` keeps the bytes' values (it only announces the resize on them). -/
-theorem rzSeg_vals (g0 : SegG) (tr : Bool) (tg n : Nat) :
-    (rzSeg g0 tr tg n).bs.map (·.1) = g0.bs.map (·.1) := by
-  conv => rhs; rw [← List.take_append_drop (min g0.om.size tg) g0.bs]
-  simp [rzSeg, rsAnn, Function.comp_def]
 
 /-- **The supply of `Repair`'s truncate at `tg ∈ [wr, S0]`** (see the file header). -/
 theorem walTail_truncSupR (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString) (dir : GoString)
@@ -382,12 +386,19 @@ theorem walTail_truncSupR (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString
     ihave Hb := Hclose $$ %(rzSeg g0 true tg n) %wr
       %(<[g0.ino := (⟨t, 0, [], n, g0.om, g0.bs, some (true, tg)⟩ : SegFl)]> F) [] [Htok Hbt] Hv'
     · ipureintro
-      refine ⟨rfl, rfl, hFi, Or.inl hwrl'.symm, hW', hDK', hR', fun _ _ _ _ _ hTH g hg => ?_⟩
-      simp only [tailLay, List.getLast?_append, List.getLast?_singleton, Option.some_or,
-        Option.some.injEq] at hg
-      subst hg
-      rw [rzSeg_vals]
-      exact hTH g0 hg0l
+      refine ⟨rfl, rfl, hFi, Or.inl hwrl'.symm, hW', hDK', hR', fun _ _ _ _ _ hTH g hg => ?_,
+        fun _ _ _ _ _ _ hHH g hg => ?_⟩
+      · simp only [tailLay, List.getLast?_append, List.getLast?_singleton, Option.some_or,
+          Option.some.injEq] at hg
+        subst hg
+        rw [rzSeg_vals]
+        exact hTH g0 hg0l
+      · simp only [tailLay, List.getLast?_append, List.getLast?_singleton, Option.some_or,
+          Option.some.injEq] at hg
+        subst hg
+        unfold HardRd
+        rw [rzSeg_vals]
+        exact hHH g0 hg0l
     · unfold segResF
       rw [show (rzSeg g0 true tg n).ino = g0.ino from rfl, hFg]
       dsimp only

@@ -109,12 +109,10 @@ theorem walLentRes_pendStopZ (T : GMap GoString GName) (Ls : GMap GoString WalLa
   isplitr
   · ipureintro; exact HI
   isplitl [Htr]
-  · iapply walTornRes_change _ _ _ _ tt (fun Tc hr ht => ⟨hr.upd dir (fun _ _ => rfl)
+  · iapply walTornRes_reg _ _ _ _ (fun S hr ht => hr.upd dir (fun _ _ => rfl)
       (fun d e => by rw [GMap.lookup_insert_ne _ _ (Ne.symm e), GMap.lookup_delete_ne _ (Ne.symm e)])
-      (fun _ => ⟨fun hd => absurd (ht dir hd) (htt .torn (by simp)), fun _ _ _ h' => by rw [GMap.lookup_insert] at h'; simp at h'⟩), ht⟩)
-      (fun Hc hr ht => ⟨hr.upd dir (fun _ _ => rfl)
-        (fun d e => by rw [GMap.lookup_insert_ne _ _ (Ne.symm e), GMap.lookup_delete_ne _ (Ne.symm e)])
-        (fun hd _ => absurd (ht dir hd) (htt .hard (by simp))), ht⟩) $$ Htr
+      (fun _ => ⟨fun hd => by obtain ⟨k, hk, h⟩ := ht dir hd; exact absurd h (htt k hk),
+        fun _ _ _ h' => by rw [GMap.lookup_insert] at h'; simp at h'⟩)) $$ Htr
   isplitl [Hpr]
   · iexact Hpr
   iapply (BigSepM.bigSepM_insert (Φ := fun (dir : GoString) (x : LentE) =>
@@ -131,6 +129,8 @@ theorem walInvBody_pendStop (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : I
     (hlo : m.lo = m.size) (hhi : m.hi = m.size) (hbs : bs.length = m.size)
     (hS : ∀ d : WalDur, d.H = H → d.metadata = md → wr = (segStream C Mr d cuts cuts.length).length)
     (hnt : ¬ TornAt C (bs.map (·.1)) wr
+      (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr md (segsOf (histN H) cuts))))
+    (hnh : ¬ HardRd C (bs.map (·.1)) wr
       (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr md (segsOf (histN H) cuts)))) :
     ⊢ walInvBody (W := W) C Mr R jr r s -∗ walPendTok (W := W) dir γ k -∗
       tailVar (W := W) γ ((H, md, cuts, wr, i, none) : TailG) -∗
@@ -196,10 +196,18 @@ theorem walInvBody_pendStop (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : I
   have hold : lay.old.length = g0.om.size := walAbsD_old_exact habs hg hlo hhi
   -- not torn: the handle's values from `wr` on are `old`'s (W1 Type bytes §15.4, `TailMetaRT`)
   imod walLentRes_pendStopZ T Ls dir γ k (fun la' hla' => by rw [hl] at hla'; cases hla'; exact hZP)
-    (by rintro ⟨d', la', h1, h2, h3, -⟩; rw [hd] at h1; cases h1; rw [hl] at h2; cases h2
+    (fun kk hkk => by
+      cases kk
+      · rintro ⟨d', la', h1, h2, h3, -⟩; rw [hd] at h1; cases h1; rw [hl] at h2; cases h2
         have ht := tornAt_of_tailLast hTL (by rw [← hwr, ← hcuts]; exact hS d hH.symm hmd.symm) h3
         rw [← hwr, ← hcuts, ← hmd, show histM d = histN H by rw [histM, hH]] at ht
-        exact hnt ht)
+        exact hnt ht
+      · -- not a hard stop: the handle's bytes are `bs`, read from `wr = z0` (F12 (D1))
+        rintro ⟨d', la', h1, h2, h3, -, h5⟩; rw [hd] at h1; cases h1; rw [hl] at h2; cases h2
+        have ht := h5 g0 hg
+        rw [h3.1, ← hcuts, ← hS d hH.symm hmd.symm, ← hmd, show histM d = histN H by rw [histM, hH]] at ht
+        exact hnh ht
+      · exact absurd rfl hkk)
     $$ Hk HL with ⟨⟨%t, %htl, Hlt⟩, HL⟩
   imodintro
   isplitl [Hlt]
@@ -243,6 +251,8 @@ theorem walInv_pendStop (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) 
     (hlo : m.lo = m.size) (hhi : m.hi = m.size) (hbs : bs.length = m.size)
     (hS : ∀ d : WalDur, d.H = H → d.metadata = md → wr = (segStream C Mr d cuts cuts.length).length)
     (hnt : ¬ TornAt C (bs.map (·.1)) wr
+      (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr md (segsOf (histN H) cuts))))
+    (hnh : ¬ HardRd C (bs.map (·.1)) wr
       (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr md (segsOf (histN H) cuts)))) :
     ⊢ walInv (W := W) C Mr R jr r -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
       walPendTok (W := W) dir γ k -∗ tailVar (W := W) γ ((H, md, cuts, wr, i, none) : TailG) -∗
@@ -254,7 +264,7 @@ theorem walInv_pendStop (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) 
         osBytes i 0 (DFrac.own (1 : Qp).half) bs := by
   iintro #Hinv Hnc Hk Hv Hm Hbs
   imod walInv_open C Mr R jr r ⊤ (fun _ _ => CoPset.mem_full) $$ Hinv Hnc with ⟨⟨%s, Hb⟩, Hnc, Hcl⟩
-  imod walInvBody_pendStop C Mr R jr r s dir γ k H md cuts wr i m bs hlo hhi hbs hS hnt
+  imod walInvBody_pendStop C Mr R jr r s dir γ k H md cuts wr i m bs hlo hhi hbs hS hnt hnh
     $$ Hb Hk Hv Hm Hbs with ⟨Hlt, Hb, Hv, Hm, Hbs⟩
   imod Hcl $$ [Hb]
   · iexists s; iexact Hb
@@ -294,7 +304,7 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.ZeroToEnd.wp_specWalTail (Mr : Wa
   unfold walTailP
   rw [show ((o0 : Int) + (([] : List w8).length : Int)) = (o0 : Int) by simp]
   icases Hw with ⟨Hof, ⟨%rd, %lo, %lk, Hfd, Hlkt⟩, Hoff, Hk, %m, %bs, Hm, Hb, %hp, Hv⟩
-  obtain ⟨hmsz, ⟨⟨hlen, hmaps, hlo, hhi⟩, hnt⟩, hsz62, hfd, hlw⟩ := hp
+  obtain ⟨hmsz, ⟨⟨hlen, hmaps, hlo, hhi⟩, hnt, hnh⟩, hsz62, hfd, hlw⟩ := hp
   simp only [List.length_nil, Nat.add_zero] at hlw
   ihave Hv : tailVar (W := W) γ ((H, md, cuts, o0, i, none) : TailG) $$ [Hv]
   · unfold tailVar; iexact Hv
@@ -303,7 +313,7 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.ZeroToEnd.wp_specWalTail (Mr : Wa
   iapply wp_notCrashed_acc _ _ rfl
   iintro Hnc
   imod walInv_pendStop walCodec Mr R jr r dir γ k H md cuts o0 i m bs hlo hhi hlen
-      (fun d h1 h2 => by rw [hS, ← h1, ← h2]; rfl) hnt
+      (fun d h1 h2 => by rw [hS, ← h1, ← h2]; rfl) hnt hnh
     $$ Hinv Hnc Hk Hv Hm Hb with ⟨⟨%t, %hkP, Hk⟩, Hnc, Hv, Hm, Hb⟩
   obtain ⟨hk, hPS⟩ := hkP
   iframe Hnc
