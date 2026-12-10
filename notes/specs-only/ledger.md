@@ -35384,5 +35384,7 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
 - **Held (with the conjunct, one rebuild of `InvLeasePrimary`'s cone, ~3000 modules):** ruling 1's threading and
   ruling 3's conjunct, until E rules on the defect.
 - **Status:** stopped (pg38) at the conjunct.
-- **Decision:** pending (coordinator-E).
+- **Decision:** coordinator-E, #84 7602090655: APPROVED (A): `confPtrOk`'s conjunct is guarded by the claim,
+  `⌜c.claim' ≠ 0⌝ → ∃ τc, stampOkK γk c.claim' τc` (pg39 reads it as added to the proposal's `⌜γk.lm = .revocable⌝ -∗`
+  guard, which the ruling's text does not repeat: the stamp is only derivable under it); the `□` on `leaseFreshRead.spec`'s registration (`∀ c ∈ S, ∃ P, …`) is fine.
 

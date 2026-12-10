@@ -152,7 +152,7 @@ theorem srvIdxOkW_fits (ai0 : w64) (P : List EntryModel) (h : srvIdxOkW ai0 P) :
     simpa using h1
   · have hm := (h L.length m (by simp)).1
     have hb : uint.Z m.index < 2 ^ 64 := by word
-    simp only [List.length_append, List.length_singleton]
+    simp only [List.length_concat]
     push_cast
     omega
 
