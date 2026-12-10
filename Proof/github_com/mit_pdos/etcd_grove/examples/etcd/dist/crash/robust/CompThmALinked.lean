@@ -86,6 +86,8 @@ structure CompPKLaws (A : CompPKArgs) (c : ClusterNames) (d : Deployment) (boot 
   hS : compSrvCrash.law (memberClD c d boot) (memberIdD d i) (A.P d i)
   hKB : compKBRows.law (memberClD c d boot) (memberIdD d i) (A.P d i)
   hSB : compSrvBorn.law (memberClD c d boot) (memberIdD d i) (A.P d i)
+  /-- (#92 item 4, E's OK #84 7576504844) the custody client's pre-birth class (M5: `cl.C.preCreate := bkPreImage`). -/
+  hPC : compPreCreate.law (A.P d i)
 
 /-- `I_comp_lawsPK1` at the bundled arguments and laws. -/
 theorem I_comp_lawsPK2 (A : CompPKArgs) (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat)
@@ -95,7 +97,7 @@ theorem I_comp_lawsPK2 (A : CompPKArgs) (c : ClusterNames) (d : Deployment) (boo
     (hb : receiptBound etcdDistGF ≤ etcdSteps) :
     MemberDiskI.Laws (I_compD c d boot i (A.P d i)) c d boot i :=
   I_comp_lawsPK1 A.Wc A.Dc c d boot i A.cl A.rows A.Bt A.BtF A.srvK A.SW A.SW' hL.hW hL.hD hL.hM hL.hSC hL.hSCF
-    hL.hBt hL.hBtF hL.hSWA hL.hS hL.hKB hL.hSB hok Hd Hcls Henv Hfips hb
+    hL.hBt hL.hBtF hL.hSWA hL.hS hL.hKB hL.hSB hok Hd Hcls Henv Hfips hb hL.hPC
 
 end compA
 
@@ -126,7 +128,7 @@ theorem etcdBootCOff_comp [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
     (∀ [π : NetProtoGS] (boot : List LogEntry) (c : ClusterNames) (i : Nat), Robust.MemberDiskI.StartOk c d boot →
       CompPKLaws (A π boot c i) c d boot i) →
     (∀ [π : NetProtoGS] (L : GooseLocalGS etcdDistGF),
-      Serve_dist.specCanon (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) →
+      Serve_dist.specCanonOffNone (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) →
       ⊢ ([∗list] a ∈ d.addrs, Net.addrUnset a) ={⊤}=∗
         ∃ (Pc : Nat → GooseLocalGS etcdDistGF → IProp etcdDistGF) (Ps : Nat → IProp etcdDistGF),
           ⌜∀ (i : Nat) (m : Expr × state), (servers d σs)[i]? = some m →

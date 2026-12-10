@@ -427,13 +427,13 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
     (wp_appendEntry : go_etcd_io.etcd.server.v3.storage.wal.appendEntry.spec (GF := GF) (hG := hG) P)
     (wp_dropStart : go_etcd_io.etcd.server.v3.storage.wal.dropStart.spec (GF := GF) (hG := hG)) :
     go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.spec (W := W) P Mr := by
-  intro hard R jr rt dir nm w s qp qc Q ic hin hcl
-  wp_start as ⟨#Harea, Hp, Hperm, Hop, Hau, Hhw⟩
+  intro hard R jr rt dir nm w s qp qc Q ic Pt hin hcl
+  wp_start as ⟨#Harea, Hp, Hperm, Hop, #Htor, Hau, Hhw⟩
   -- F12 (D1): the post with `hard` as a premise of the success arm (refuted under `hard`: `readAll_hard`)
   ihave HΦ : ∀ (mdp : GoSlice) (hp : Loc) (sl : GoSlice) (err : GoInterface),
       (osPathS R rt (DFrac.own qp) jr ∗ osCallPerm (callKey R rt) qc ∗ ∃ d : WalDur, Q d ∗
         ((⌜err ≠ GoInterface.nil⌝ ∗ walReadFailedF Mr w dir ∗ errIsTerm err) ∨
-         (⌜err = GoInterface.nil⌝ ∗ ⌜hard = false⌝ ∗ ∃ (σ : StorContents) (esL : List Loc),
+         (⌜err = GoInterface.nil⌝ ∗ ⌜hard = false⌝ ∗ ⌜Pt⌝ ∗ ∃ (σ : StorContents) (esL : List Loc),
           ⌜walReadAllOk (d.H.map WalOpG.toM) d.cut s σ⌝ ∗ P.hsIn hp σ.hs ∗ sl ↦*□ esL ∗
           walEntsIn P esL σ.ents ∗ mdp ↦*□ d.metadata ∗
           walOpenWFD P Mr w dir ic (walPendDrop (d.H.map WalOpG.toM)) ∗
@@ -515,14 +515,14 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
   subst nmp
   imod walInv_readCommitReg walCodec Mr R jr rt w dir s j X hj gs glr
       (decFiles_names hfl (fun k F g h1 h2 => (hfk k F g h1 h2).2.1)) hgdrop hgsz hglr _ _
-      (fun d => walOpenPos (d.H.map WalOpG.toM) s.1) Q ic hard
+      (fun d => walOpenPos (d.H.map WalOpG.toM) s.1) Q ic Pt hard
       (fun dc' d' lay' kk' _ hle' hab' hdrop' => by
         have h1 := absD_segStart_le_openPos hab' hdrop' hgne hghd
         simp only [histM, histN, walOpenPos_normH] at h1
         have hH : dc'.H = d'.H := hle'.1
         rw [← hH] at h1
         exact h1)
-      $$ Hinv Hsi Hnc Hk Hn Htf Hnf Hh Hgh Hau Hhw
+      $$ Hinv Hsi Hnc Hk Hn Htf Hnf Hh Hgh Htor Hau Hhw
     with ⟨Hnc, Hn, Hh, Hgh, %dc, %d0, %lay, %kk, %γt, %s1, %nmw, %qn, %hnw, HQ, #Hp1, ⟨%I1, #HpI1, %hI1⟩, #Hlen,
       Hnw, Hnf, #Hlbw, Htf, Htk, Htv, %hcm⟩
   ihave Hdec := Hdbk $$ Hh
@@ -648,7 +648,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
         (cmonoFrom_normFrom (walCommitMono_cmono (by rw [← hle1.1]; exact hpre1)))
       rw [histM, histN, walValidSnaps_normH, ← hle1.1, ← hle1.2.1]
       exact (readAll_pre_of_ne0 hab hex hwr hkk
-        (fun y hy => rdLoopP_typ_ne hL y (by rw [← hr, rdRest_start]; exact hy)) hsn1).symm
+        (fun y hy => rdLoopP_typ_ne hL y (by rw [← hr, rdRest_start]; exact hy)) hsn1).1.symm
     -- `w.tail() != nil` (write mode)
     obtain ⟨ls, lt, rfl⟩ : ∃ ls lt, lfs = ls ++ [lt] := by
       rcases List.eq_nil_or_concat lfs with h | ⟨L, b, h⟩
@@ -1283,6 +1283,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
             have hsnap := readAll_pre_of_ne0 hab hex hwr hkk (fun y hy h => by
               obtain ⟨e, he⟩ := readAllFoldP_typ0 U s true _ .eof ⟨y, hy, h⟩
               rw [he] at hfold; cases hfold) hsn1
+            obtain ⟨hsnap, hPt⟩ := hsnap
             obtain ⟨σ, hσ, hrσ⟩ := readAll_success1 hU hab hex hwr hgs hgne hghd hsnap hle1 hpre1 hfold
             simp only [Prod.mk.injEq] at hrσ
             obtain ⟨hmdσ, hhsσ, hentsσ⟩ := hrσ
@@ -1456,6 +1457,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
             · ipureintro; rfl
             isplitr
             · ipureintro; trivial
+            isplitr
+            · ipureintro; exact hPt
             iexists σ, esL
             rw [← hhsσ, ← hentsσ, ← hmdσ]
             iframe Hhs Hents Hein Hmdv Hnamed Hsyn1 Hlen Hpw

@@ -296,8 +296,8 @@ theorem dataOpen0K (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (J i0 :
   · iapply Hupd $$ %h %P %W %Pk %hi HPn Hn
   iintro %x %oc
   rcases oc with _ | ⟨y, s, i⟩
-  · simp only [osCrOutO, crOut, ocDur]
-    iintro %hcr HQ Hout -
+  · simp only [osCrOutO, crOut]
+    iintro %hcr HQ Hout
     have hx : x.2 = i0 := by
       simp only [crIno] at hcr
       rw [hi] at hcr
@@ -318,7 +318,7 @@ theorem dataOpen0K (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (J i0 :
     iframe Hinv Hsh Hp2 Hc2 Hn
     ipureintro; exact ⟨hpath, hb, hi, hfit⟩
   · simp only [osCrOutO, crOut]
-    iintro - - ⟨%hc, -⟩ -
+    iintro - - ⟨%hc, -⟩
     exact absurd (hi.symm.trans hc.1) (Option.some_ne_none _)
 
 /-! ## The rep glue: `.first` to `.opened` -/
@@ -383,8 +383,12 @@ theorem dataFirstOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
   simp only at hph
   subst hph
   isimp only [dataBodyAt] at Hbody
-  icases Hbody with ⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %htie, Hfr, Hlife, ⟨%xf, Hfl, %hxf⟩, Hdirs, Hdbf,
-    Hsnaps, %p, Hdb, %w, Hdt⟩
+  icases Hbody with (⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %htie, Hfr, Hlife, ⟨%xf, Hfl, %hxf⟩, Hdirs, Hdbf,
+    Hsnaps, %p, Hdb, %w, Hdt⟩ | HL)
+  rotate_left
+  · iexfalso; iapply dataFirstLeft_rowC c cl g d x
+    isplitl [HL]; · iexact HL
+    iexact Hdr
   obtain ⟨hft, hgone, hsn⟩ := htie
   -- the row state: code's `x`, so the snapshot directory `J` and the claim's history `h0`
   iunfold dataDirs at Hdirs
@@ -466,6 +470,7 @@ theorem dataFirstOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
     imod Hclose $$ [Hw Hfr HKc Hwt Hfl Hcd Hcm Hn2 Hcn Hdr2 Hkf Hγk Hvb Hsnaps Hdb Hdt] with -
     · inext; ileft; iunfold dataRep; iexists d; iframe Hw; iexists DataPh.first
       isimp only [dataBodyAt]
+      ileft
       iexists blank, jd, cd, (some (jm, cm, some (J, h0)) : DataSub), n, D0, b
       isplitr; · ipureintro; exact ⟨hft, hgone, hsn⟩
       iframe Hfr

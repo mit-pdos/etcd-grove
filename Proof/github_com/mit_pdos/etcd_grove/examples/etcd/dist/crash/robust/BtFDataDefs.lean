@@ -66,16 +66,6 @@ def dataCodeFo (c : DataN) (g : DataG) (d : DataAbs) : IProp GF :=
       Fs.osCallPerm (Fs.callKey c.R c.dd) 1 ∗ dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Fs.Ino) ∗
       ∃ x : Fs.Ino × DirCl × DataSub × backend.Data, ⌜x.1 = jd⌝ ∗ ghostVar g.γdr (1 : Qp).half x)
 
-theorem dataCodeF_o (c : DataN) (g : DataG) (d : DataAbs) : dataCodeF (GF := GF) c g d ⊢ dataCodeFo (GF := GF) c g d := by
-  unfold dataCodeF dataCodeFo
-  iintro ⟨Ha, %jd, %J, %i0, Hv, Hp, Hc, Hk, %x, %hx, Hr, -⟩
-  iframe Ha
-  iexists jd, J, i0
-  iframe Hv Hp Hc Hk
-  iexists x
-  iframe Hr
-  ipureintro; exact hx.2
-
 /-- **The open's input** (`S.Fx`), at the data state `d`: the store, code's side at `first` (`dataCodeFo`), nothing
 pending and the pre-image tie (no backend, or one before `wal.Create`'s: what the open may find, `bkPreImage`), and the
 open's rows `R` (a parameter until the first open lands). -/
@@ -436,15 +426,22 @@ kept at `d` (`dataFirstLife_lend`), with the half of the generation's not-writte
 not-pending phase `k` (`compPendK_lend`: the body's window token goes to the store). The file rows (`dataDirs`,
 `dataDbFirst`) are untouched here: the unlink's outcome on them is the claim-dependent step. -/
 theorem dataFirst_unlinkAbs (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (D : backend.Data)
-    (k : WalFresh) (hdb : d.db = some D) (hp : d.pend = none) (hnp : ∀ md, k ≠ .pending md) :
-    dataBodyAt c cl g d .first ∗ compPendK g.γpn g.γwt k ⊢
-      dataBodyAt c cl g { d with db := none, pend := some D } .first ∗ compPendK g.γpn g.γwt k := by
+    (k : WalFresh) (xr : Fs.Ino × DirCl × DataSub × backend.Data) (hdb : d.db = some D) (hp : d.pend = none)
+    (hnp : ∀ md, k ≠ .pending md) :
+    dataBodyAt c cl g d .first ∗ ghostVar g.γdr (1 : Qp).half xr ∗ compPendK g.γpn g.γwt k ⊢
+      dataBodyAt c cl g { d with db := none, pend := some D } .first ∗ ghostVar g.γdr (1 : Qp).half xr ∗
+        compPendK g.γpn g.γwt k := by
   have hd : ({ { d with db := none, pend := some D } with db := some D, pend := none } : DataAbs) = d := by
     cases d; simp_all
   have hsnB : ∀ m, dataSnapsB (GF := GF) c g m { d with db := none, pend := some D } = dataSnapsB c g m d := by
     intro m; cases d; rfl
   simp only [dataBodyAt]
-  iintro ⟨⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %htie, Hfr, Hl, ⟨%x, Hx, %hx⟩, Hdirs, Hdbf, Hsn, Hdb⟩, Hk⟩
+  iintro ⟨(⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %htie, Hfr, Hl, ⟨%x, Hx, %hx⟩, Hdirs, Hdbf, Hsn, Hdb⟩ | HL), Hr, Hk⟩
+  rotate_left
+  · iexfalso; iapply dataFirstLeft_rowC c cl g d xr
+    isplitl [HL]; · iexact HL
+    iexact Hr
+  iframe Hr
   obtain ⟨hft, hgone, hsn⟩ := htie
   have hDd : D = Dd := by
     rcases hft with ⟨h1, -⟩ | ⟨h1, -⟩
@@ -457,7 +454,8 @@ theorem dataFirst_unlinkAbs (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAb
       · iexact Hk
       · iexact Ht
     isplitr [Hk]
-    · iexists blank, jd, cd, ms, n, Dd, b
+    · ileft
+      iexists blank, jd, cd, ms, n, Dd, b
       isplitr
       · ipureintro
         exact ⟨.inr ⟨rfl, by rw [hDd]⟩, fun _ _ _ => .inl rfl, hsn⟩
@@ -708,7 +706,11 @@ theorem dataFirst_rmLend (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs)
           dataBodyAt c cl g (rmWin d) .first ∗ compPendK g.γpn g.γwt k ∗
           ghostVar g.γdr (1 : Qp).half (x.1, x.2.1, (some (jm, cm, some (J, rmOutHo J i h o)) : DataSub), x.2.2.2))) := by
   simp only [dataBodyAt]
-  iintro ⟨⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %htie, Hfr, Hl, Hfl, Hdirs, Hdbf, Hsn, Hdb⟩, Hx⟩
+  iintro ⟨(⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %htie, Hfr, Hl, Hfl, Hdirs, Hdbf, Hsn, Hdb⟩ | HL), Hx⟩
+  rotate_left
+  · iexfalso; iapply dataFirstLeft_rowC c cl g d x
+    isplitl [HL]; · iexact HL
+    iexact Hx
   iunfold dataDirs at Hdirs
   icases Hdirs with ⟨%hdirs, Hcd, Hsr, Hn, Hdr, %hmt⟩
   icases ghostVar_agree g.γdr _ _ _ _ $$ Hx Hdr with %hxe
@@ -724,6 +726,7 @@ theorem dataFirst_rmLend (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs)
   isplit
   · -- abort: the claim back, the body unchanged
     iintro Hsr
+    ileft
     iexists blank, jd, cd, (some (jm, cm, some (J, h)) : DataSub), n, Dd, b
     isplitr
     · ipureintro; exact htie
@@ -798,7 +801,8 @@ theorem dataFirst_rmLend (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs)
         · rw [hd] at h1; cases h1
     imodintro
     isplitl [Hfr Hl Hfl Hcd Hcm Hsr Hn Hdr Hkf Hγk Hv Hsn Hdb]
-    · iexists blank, jd, cd, (some (jm, cm, some (J, rmOutHo J i h o)) : DataSub), n, Dd, b
+    · ileft
+      iexists blank, jd, cd, (some (jm, cm, some (J, rmOutHo J i h o)) : DataSub), n, Dd, b
       isplitr
       · ipureintro
         refine ⟨hft', fun _ _ _ => .inl (by simp only [rmWin_db, Option.getD_none]), ?_⟩
@@ -1137,7 +1141,11 @@ theorem dataFirst_closeRm (c : DataN) (cl : DataCl GF) (g : DataG) (d1 : DataAbs
         ghostVar g.γdr (1 : Qp).half (x1.1, x1.2.1, x1.2.2.1, (∅ : backend.Data)) ∗ compPendK g.γpn g.γwt k ∗
         dataFresh c.γf (1 : Qp).half .absent := by
   simp only [dataBodyAt]
-  iintro ⟨⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %htie, Hfr, Hl, Hfl, Hdirs, Hdbf, Hsn, Hdb⟩, Hx, #HN, Hm, Hk⟩
+  iintro ⟨(⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %htie, Hfr, Hl, Hfl, Hdirs, Hdbf, Hsn, Hdb⟩ | HL), Hx, #HN, Hm, Hk⟩
+  rotate_left
+  · iexfalso; iapply dataFirstLeft_rowC c cl g d1 x1
+    isplitl [HL]; · iexact HL
+    iexact Hx
   iunfold dataDirs at Hdirs
   icases Hdirs with ⟨%hdirs, Hcd, Hsr, #Hn, Hdr, %hmt⟩
   icases ghostVar_agree g.γdr _ _ _ _ $$ Hx Hdr with %hxe
@@ -1163,7 +1171,8 @@ theorem dataFirst_closeRm (c : DataN) (cl : DataCl GF) (g : DataG) (d1 : DataAbs
     · iexact Hm
   imodintro
   isplitl [Hfr Hl Hfl Hcd Hsr Hdr Hkf Hγk Hv Hsn Hdb]
-  · iexists false, jd, cd, (some (jm, cm, some (J, h1)) : DataSub), max n N, (∅ : backend.Data), DbFresh.absent
+  · ileft
+    iexists false, jd, cd, (some (jm, cm, some (J, h1)) : DataSub), max n N, (∅ : backend.Data), DbFresh.absent
     isplitr
     · ipureintro
       exact ⟨.inl ⟨rfl, .inl rfl⟩, fun _ _ _ => .inl rfl, htie.2.2⟩

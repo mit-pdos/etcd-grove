@@ -50,6 +50,12 @@ the file system failed, or the incarnation's tail is recorded torn (`walTornI di
 (`walDecStopI dir ic`: the reader of the last segment, after `Create`'s records, ends at an error `errors.Is` does
 not take for `io.ErrUnexpectedEOF`); `Unsaved` accepts every other stop (`io.EOF`, `io.ErrUnexpectedEOF`).
 
+*U1* (ledger 2026-12-09, "hNS H7 vse-wo"; the fork's `200aead`, `nonissues/etcd-fork-unsaved-crc-after-entries.md`):
+without the token, on such a WAL `(false, nil)` comes only from a torn tail, which the incarnation records
+(`walTornI dir ic`, persistent): there the reader reads `Create`'s records and a pending run of entry records, so
+none of `false`'s arms (a state or drop record, a snapshot above index 0, a record the reader accepts after an
+entry record) can occur. An error (`err ≠ nil`) is not covered.
+
 As `ValidSnapshotEntries.spec`: the caller holds the lock token (`walUnlockedTok`, framed), so no
 handle is open and the segments do not change while they are read; logically atomic, committed
 unchanged at the pin (no step changes the state). -/
@@ -75,7 +81,11 @@ abbrev wal.Unsaved.spec (Mr : WalMarshal) : Prop :=
       -- (F12 (D1)) the same WAL at any incarnation: `(true, nil)`, unless its tail meets a `Type`-0 record
       -- (`walTornI`), its reader ends at a hard stop (`walDecStopI`), or the file system failed on the directory
       (⌜¬ ((b = false ∨ err ≠ GoInterface.nil) ∧ ∃ d : WalDur, o = some d ∧ d.H = [] ∧ d.cut = 0 ∧ d.pur = 0)⌝ ∨
-        WalFs.walTornI dir ic ∨ WalFs.walDecStopI dir ic ∨ ⌜¬ FsNoErrOn (fun p => p = dir ∨ IsUnder dir p)⌝) }}
+        WalFs.walTornI dir ic ∨ WalFs.walDecStopI dir ic ∨ ⌜¬ FsNoErrOn (fun p => p = dir ∨ IsUnder dir p)⌝) ∗
+      -- (U1, ledger 2026-12-09 "hNS H7 vse-wo") `(false, nil)` on a WAL `Create` wrote and no `Save` touched only
+      -- at an incarnation recorded torn
+      (⌜b = false → err = GoInterface.nil → (∃ d : WalDur, o = some d ∧ d.H = [] ∧ d.cut = 0 ∧ d.pur = 0) →
+        False⌝ ∨ WalFs.walTornI dir ic) }}
 
 end spec
 

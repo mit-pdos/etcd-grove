@@ -127,15 +127,16 @@ def walWh (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF) (X
 
 /-- **The WAL side after `Unsaved`'s `(true, nil)`** (`BtFWal.Wu`; H7-discard2 2026-12-09, for `Discard`): as `walWt`,
 with code's witness as `Unsaved` found it, not unpinned, so that `Discard` names the incarnation `i` the store's
-content holds: probed (`walRWP … w i true ic`, at `ic.1 = 1` a named clean WAL, else area D's `.made` files), or the
-checked pin at `(1, 0)` (a WAL `Exist` answered `true` on); a fresh phase with nothing saved. -/
+content holds: probed (`walRWP … w i true ic`, at `ic.1 = 1` a named clean WAL, else area D's `.made` files, or, #92
+tornwin stage 2, at `(2, 0)` the unnamed WAL at `.none` a crash in `Discard`'s window left), or the checked pin at `(1, 0)`
+(a WAL `Exist` answered `true` on); a fresh phase with nothing saved. -/
 def walWu (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF) (X : WalAbs → IProp GF)
     (γw γk γhw γnm γtw : GName) : IProp GF :=
   iprop(⌜@Fs.FsNoErr a.ext ∧ a.dir = srvWalDirOf cfg.DataDir' ∧ cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝ ∗
     walAreaFreshAK a (srvWalDirOf cfg.DataDir') ∗
     walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm w ∗ X w)) (token γtw) ∗
     walAreaInv a ∗ ∃ (w : WalAbs) (i : Nat) (ic : w64 × w64),
-      ⌜(w = .none ∨ ∃ md, w = .made md [] 0) ∧ (ic.1 = W64 1 ∨ ∃ md, w = .made md [] 0)⌝ ∗
+      ⌜(w = .none ∨ ∃ md, w = .made md [] 0) ∧ (ic.1 = W64 1 ∨ (∃ md, w = .made md [] 0) ∨ ic = (W64 2, W64 0))⌝ ∗
       (walRWP γw γk γhw w i true ic ∨ (⌜ic = (W64 1, W64 0)⌝ ∗ walRWF γw γk γhw w (some (i, true, ic)))))
 
 /-- **`walUnsavedF.law`** at a WAL side whose `Wt`, `Wu`, `Wh`, `We` are `walWt`, `walWu`, `walWh`, `walWh`, from
@@ -160,6 +161,38 @@ theorem walUnsavedF_holds
   iunfold walExistOut at Hout
   icases Hout with ⟨%hw, %i, %ic, (⟨%hf, -⟩ | ⟨-, Hr⟩)⟩
   · cases hf
+  -- (#92 tornwin stage 2) `Exist`'s pin at `(2, 0)` (the unnamed WAL at `.none`) back to its probe (`walStoreF_reprobe`)
+  iapply (wp_notCrashed_acc _ _ rfl)
+  iintro Hnc
+  ihave Hr2 : iprop(|={⊤}=> notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
+      ((⌜ic.1 = W64 1 ∨ (∃ md, w = .made md [] 0) ∨ ic = (W64 2, W64 0)⌝ ∗ walRWP γw γk γhw w i true ic) ∨
+        (⌜ic = (W64 1, W64 0)⌝ ∗ walRWF γw γk γhw w (some (i, true, ic))))) $$ [Hr Hnc]
+  · icases Hr with (⟨%hic1, Hr⟩ | ⟨%hic, Hr⟩)
+    · imodintro
+      iframe Hnc
+      ileft
+      iframe Hr
+      ipureintro
+      rcases hic1 with h | h
+      · exact Or.inl h
+      · exact Or.inr (Or.inl h)
+    · rcases hic with rfl | ⟨rfl, hw0⟩
+      · imodintro
+        iframe Hnc
+        iright
+        iframe Hr
+        ipureintro; rfl
+      · imod walStoreF_reprobe a X (token γtw) γw γk γhw γnm w i ⊤ (fun _ _ => CoPset.mem_full) hw0
+          $$ [Hs Hr Hnc] with ⟨Hnc, Hr⟩
+        · iframe Hs Hr Hnc
+        imodintro
+        iframe Hnc
+        ileft
+        iframe Hr
+        ipureintro; exact Or.inr (Or.inr rfl)
+  imod Hr2 with ⟨Hnc, Hr⟩
+  imodintro
+  iframe Hnc
   icases Hr with (⟨%hic1, Hr⟩ | ⟨%hic, Hr⟩)
   · -- probed
     iunfold walRWP at Hr
@@ -299,16 +332,19 @@ theorem walUnsavedLensF_holds (T : BtFWal GF)
 /-- **`Discard`'s two updates at a content that is not clean** (OPEN, a hypothesis, never an axiom; H7-discard2
 2026-12-09, the coordinator's ruling (b); ledger "#92 H7-discard2: `walDiscardF'.law` and `walDiscDirtyF.law`"; to be
 discharged by the store state for an unnamed torn WAL, ruling (a), a separate helper): at `walWu`'s probed arm at
-`ic.1 ≠ 1` (a `.made` WAL: area D's torn files, or a clean one), code's witness, the frame `Fd` and the payload's
+`ic.1 ≠ 1` (a `.made` WAL: area D's torn files, or a clean one; or, #92 tornwin stage 2, ledger "#92 tornwin stage 2",
+coordinator-E #92 7582769145, at `.none` the `(2, 0)` probe, the unnamed WAL a crash in `Discard`'s window left), code's
+witness, the frame `Fd` and the payload's
 update give `wal.Discard.spec`'s `AU₁` at `i` (the store re-closed, at its commit, at a phase `Q₁ d` holds) and `AU₂`
 from `Q₁ d` (the store opened there at `walDiskAtI dir (i+1) d'`, re-closed at `.none` checked at `i+2`), as
 `walDiscAUs` gives at a clean content. -/
 abbrev walDiscDirtyF.law : Prop :=
   ∀ (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (γw γk γhw γnm γtw : GName) (Fd : IProp GF)
-    (md : WalMeta) (i : Nat) (t : WalOp) (ic : w64 × w64), ic.1 ≠ W64 1 →
+    (w : WalAbs) (i : Nat) (t : WalOp) (ic : w64 × w64), ic.1 ≠ W64 1 →
+    ((∃ md, w = .made md [] 0) ∨ (w = .none ∧ ic = (W64 2, W64 0))) →
     walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm w ∗ X w)) (token γtw) ∗
       walAreaInv a ⊢
-      ghostVar γw (1 : Qp).half (WalAbs.made md [] 0) ∗ walHdlP γhw ∗ ghostVar γk (1 : Qp).half.half (i, [t], true, ic) -∗
+      ghostVar γw (1 : Qp).half w ∗ walHdlP γhw ∗ ghostVar γk (1 : Qp).half.half (i, [t], true, ic) -∗
       Fd -∗ btfDiscUpd X Fd -∗
       ∃ Q₁ : WalDur → IProp GF,
         (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
@@ -356,8 +392,13 @@ theorem walDiscardF_holds
       · iexists (fun _ => walRWF γw γk γhw w (some (i + 1, true, (W64 1, W64 1))))
         iapply walDiscAUs a X γw γk γhw γnm γtw w (i, [t], true, ic) hfr (by simp) rfl h1 Fd hw0 $$ Hs [Hg Hp Hk] HFd Hu
         iframe Hg Hp Hk
-      · obtain ⟨md, rfl⟩ := hw1.resolve_left h1
-        iapply hD a X γw γk γhw γnm γtw Fd md i t ic h1 $$ [] [Hg Hp Hk] HFd Hu
+      · have hw' : (∃ md, w = .made md [] 0) ∨ (w = .none ∧ ic = (W64 2, W64 0)) := by
+          rcases hw1.resolve_left h1 with h | h
+          · exact Or.inl h
+          · rcases hw0 with h0 | h0
+            · exact Or.inr ⟨h0, h⟩
+            · exact Or.inl h0
+        iapply hD a X γw γk γhw γnm γtw Fd w i t ic h1 hw' $$ [] [Hg Hp Hk] HFd Hu
         · iframe Hs Hai
         · iframe Hg Hp Hk
     · subst hic

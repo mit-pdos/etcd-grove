@@ -309,11 +309,13 @@ theorem restartRead.wp_proof
   · icases HLt with (%hL | #Ht)
     · ileft; ipureintro; simp only [walOpenRaise, hdH, hdcut]; rw [← hL]; exact hnp.symm
     · iright; iexact Ht
-  ihave Htt : (if false = true then WalFs.walDecStopI (W := W) (tWalDir e.area) 0 else (True : IProp GF)) $$ []
+  ihave #Htt : (⌜True⌝ ∨ WalFs.walTornI (W := W) (tWalDir e.area) 0 : IProp GF) $$ []
+  · ileft; ipureintro; trivial
+  ihave Hhd : (if false = true then WalFs.walDecStopI (W := W) (tWalDir e.area) 0 else (True : IProp GF)) $$ []
   · isimp only [Bool.false_eq_true, ↓reduceIte]; ipureintro; trivial
   wp_apply (wp_readAll W false e.R e.jr e.area (tWalDir e.area) go!"wal" w pr qp (1 : Qp).half
-      (fun dd => iprop(⌜dd = walOpenRaise pr dc⌝ ∗ tWalOwn γ (some (walOpenRaise pr dc)))) 0 hia hca)
-      $$ [Hpath Hph Hopening Hwo Htt]
+      (fun dd => iprop(⌜dd = walOpenRaise pr dc⌝ ∗ tWalOwn γ (some (walOpenRaise pr dc)))) 0 True hia hca)
+      $$ [Hpath Hph Hopening Hwo Hhd]
     as %mdp %hp %esl %err3 ⟨Hpath, Hph, %dd, ⟨%hdd, Hwo⟩, Hr3⟩
   · iframe; iframe #
     iapply au_frameComm
@@ -324,7 +326,7 @@ theorem restartRead.wp_proof
     iframe; iframe #
   subst hdd
   isimp only [Bool.false_eq_true, ↓reduceIte] at Hr3
-  icases Hr3 with (⟨%herr3, Hfail, -⟩ | ⟨%herr3, %σ, %esL, %hra, #Hhs, #Hesl, #Hents, -, Hwf, #Hnm2, #Hsl2,
+  icases Hr3 with (⟨%herr3, Hfail, -⟩ | ⟨%herr3, %-, %σ, %esL, %hra, #Hhs, #Hesl, #Hents, -, Hwf, #Hnm2, #Hsl2,
     #Hlen2, Hpw⟩)
   · -- the read failed: `Close`, then `Repair` once
     cases err3 with

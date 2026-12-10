@@ -257,13 +257,15 @@ theorem openWALFromSnapshot.wp_proof
     · imodintro; iexact Hor1
     iexact Hdisk
   ihave Hau := au_frameComm _ _ _ (notCrashed (hC := hG.goose_localGS.goose_crashGS)) _ $$ Hau
+  ihave #Htt : (⌜True⌝ ∨ WalFs.walTornI a.dir i : IProp GF) $$ []
+  · ileft; ipureintro; trivial
   wp_apply (hReadAll hard a.R a.jr a.r a.dir go!"wal" w (snapPairOf (so.map SnapC.model)) qp (Qp.half 1)
-      (fun d => iprop(⌜d = d1⌝ ∗ WalFs.walDiskAtI a.dir i d1)) i hia hca)
+      (fun d => iprop(⌜d = d1⌝ ∗ WalFs.walDiskAtI a.dir i d1)) i True hia hca)
     $$ [Hpath Hcp Hop Hau] as %mdp %hp %sl %err2 ⟨Hpath, Hcp, %d2, ⟨%hd2, Hdisk⟩, Hr⟩
   · iframe; iframe #
   -- (F12 (D1)) at `hard` only the error arm: `Fatal` below, or `Repair` (at `false`) and the next `ReadAll`'s failure
   ihave Hr := ite_hard_or hard _ _ $$ Hr
-  icases Hr with (⟨%hne2, Hfail, #Hterm⟩ | ⟨%hhf, %heq2, %σr, %esL, %hrd, Hhs, #Hsl, Hents, #Hmd, Hwfd, #Hn2, Hsy,
+  icases Hr with (⟨%hne2, Hfail, #Hterm⟩ | ⟨%hhf, %heq2, %-, %σr, %esL, %hrd, Hhs, #Hsl, Hents, #Hmd, Hwfd, #Hn2, Hsy,
     Hlen, Hpurge⟩)
   · -- `ReadAll` failed: `Close`, then `Repair` once
     obtain ⟨ti, rfl⟩ : ∃ ti, err2 = GoInterface.ok ti := by

@@ -4,7 +4,8 @@ Proof of `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapBackend.lean`: `boo
 start (claim #34, stage 4, 2026-11-23, `notes/bootstrap-proof-plan.md` §7.3-7.4) and the restart (bootstrap
 restart S4-A, 2026-12-02, `notes/bootstrap-restart-s4a.md`, "The canonical `bootstrapBackend`": the load's supply
 from `boot_mint`, `recoverSnapshot` with the held resource `Rh`, the deferred `Close` on the error paths with the
-open token gathered whole). Lean-first.
+open token gathered whole). (fsdir, 2026-12-09) Both arms join the fork's new `if !beExist { syncBackendDir(cfg) }`
+(`wp_syncBackendDir_out`, `notes/bootstrap-proof-plan.md` §7.11). Lean-first.
 -/
 module
 
@@ -36,6 +37,10 @@ public import Spec.go_uber_org.zap.Int64
 public import Spec.go_uber_org.zap.String
 public import Spec.go_uber_org.zap.Error
 public import Spec.go_uber_org.zap.Logger__Error
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.syncBackendDir
+public import Proof.os.SharedExt
+public import Proof.go_etcd_io.etcd.server.v3.storage.OpenSnapshotBackendLemmas
+public import GooseLang.Ext.Fs.NoErrSpecsOpenDir
 
 @[expose] public section
 
@@ -175,6 +180,68 @@ theorem openOutM_frame {path : GoString} {γ : BNames} {P : BParams} {W Pk : BNa
     iexists oc
     iexact HQ
 
+open Fs in
+/-- (fsdir, 2026-12-09) **`syncBackendDir(cfg)` over the open's output** (`bootstrapBackend`'s `if !beExist`, the fork's
+ffcd2bf): the backend file's directory is the snapshot directory (`snap.backendPath_dir`), whose spine and call
+permission the output holds in either mode (plain: `bPath`'s `nameAtF`; crash: `nameDirF`), lent to the sync and given
+back; `theFs`'s `FsNoErrAll` gives `FsNoErrOn`, the name's `PathFits` the directory's. The commit bound is taken at
+`osLogLb 0` and dropped: `bootstrapBackend.spec`'s post does not export it (yet). -/
+theorem wp_syncBackendDir_out (hSBD : syncBackendDir.spec (GF := GF) (hG := hG))
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdd : cfg.DataDir'.length < 2 ^ 60)
+    {γ : BNames} {P : BParams} {W Pk : BNames → IProp GF} {nf : Bool}
+    {Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF} {i0 : Fs.Ino} {md : BModeF HasLC.hasLC GF} :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+        storage.openOutM (config.backendPathOf cfg.DataDir') γ P W Pk nf Qo i0 md }}
+      (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.syncBackendDir)) (Val #cfg))
+    {{ RET #GoInterface.nil; storage.openOutM (config.backendPathOf cfg.DataDir') γ P W Pk nf Qo i0 md }} := by
+  iintro %Φ ⟨#Hpkg, Hout⟩ HΦ
+  rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
+  · cases md with
+    | plain =>
+      isimp only [storage.openOutM, backend.bPath, onFs_none hfs] at Hout
+      icases Hout with ⟨Hf, -⟩
+      iexfalso; iexact Hf
+    | crash KB IC Out gic gout γt hc1 hc2 =>
+      isimp only [storage.openOutM, onFs_none hfs] at Hout
+      icases Hout with ⟨-, -, Hf⟩
+      iexfalso; iexact Hf
+  obtain ⟨Sio, hino, hpS, hs1, hs2⟩ := nex.ok
+  have hne : Fs.FsNoErrOn (· = config.snapDirOf cfg.DataDir') := ⟨Sio, hino, hs1, hs2, fun p _ => hpS p⟩
+  imod osLogLb_0 with #Hlb
+  cases md with
+  | plain =>
+    isimp only [storage.openOutM, backend.bPath, onFs_some hfs, backend.nameAtF] at Hout
+    icases Hout with ⟨⟨%i, Hbi, %R, %d, %b, %dq, %j, %qc, %h, %hp, #Hinv, #Hsh, Hp, Hcp, Hn⟩, Hopt⟩
+    obtain ⟨hpath, hb, hi, hfit⟩ := hp
+    have hd := snap.backendPath_dir hb hpath
+    subst hd
+    have hfd : Fs.PathFits (config.snapDirOf cfg.DataDir') :=
+      Fs.pathFits_of_child (by rw [← hpath]; exact hfit)
+    wp_apply (hSBD cfg R j dq qc 0 hdd hne hfd) $$ [$Hpkg $Hinv $Hsh $Hp $Hcp $Hlb] as ⟨Hp, Hcp, -⟩
+    iapply HΦ
+    isimp only [storage.openOutM, backend.bPath, onFs_some hfs, backend.nameAtF]
+    iframe Hopt
+    iexists i
+    iframe Hbi
+    iexists R, config.snapDirOf cfg.DataDir', b, dq, j, qc, h
+    iframe Hinv Hsh Hp Hcp Hn
+    ipureintro; exact ⟨hpath, hb, hi, hfit⟩
+  | crash KB IC Out gic gout γt hc1 hc2 =>
+    isimp only [storage.openOutM, onFs_some hfs, backend.nameDirF] at Hout
+    icases Hout with ⟨Hck, Hqo, %j, %b, %R, %d, %dq, %qc, %hp, #Hinv, #Hsh, Hp, Hcp⟩
+    obtain ⟨hpath, hb, hfit⟩ := hp
+    have hd := snap.backendPath_dir hb hpath
+    subst hd
+    have hfd : Fs.PathFits (config.snapDirOf cfg.DataDir') :=
+      Fs.pathFits_of_child (by rw [← hpath]; exact hfit)
+    wp_apply (hSBD cfg R j dq qc 0 hdd hne hfd) $$ [$Hpkg $Hinv $Hsh $Hp $Hcp $Hlb] as ⟨Hp, Hcp, -⟩
+    iapply HΦ
+    isimp only [storage.openOutM, onFs_some hfs, backend.nameDirF]
+    iframe Hck Hqo
+    iexists j, b, R, config.snapDirOf cfg.DataDir', dq, qc
+    iframe Hinv Hsh Hp Hcp
+    ipureintro; exact ⟨hpath, hb, hfit⟩
+
 instance bootIcLaw_persistent (cl : Cluster) (P : BParams) (md : BMode HasLC.hasLC GF) :
     Persistent (bootIcLaw (GF := GF) cl P md) := by
   unfold bootIcLaw; infer_instance
@@ -239,10 +306,11 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
     (hVal : schema.Validate.spec (GF := GF) (hG := hG))
     (hErr : zap.Logger.Error.spec (GF := GF) (hG := hG))
     (hZE : zap.Error.spec (GF := GF) (hG := hG))
-    (hClose : backend.backend.Close.spec (GF := GF) (hG := hG)) :
+    (hClose : backend.backend.Close.spec (GF := GF) (hG := hG))
+    (hSBD : syncBackendDir.spec (GF := GF) (hG := hG)) :
     bootstrapBackend.specRestartAtM (GF := GF) (hG := hG) nt Fw FwT Ph Tk := by
-  intro _ _ cfg N cl a id cid σ Hs qp D m0 Ds ms R' Rk Lk Ir Fx md0 ik Qu0 Qc0 Qs Kp c2 s2 bmJ QuJ QcJ QrJ hdd hcfg hN hdbo hnt
-    hfr hExH
+  intro _ _ cfg N cl a id cid σ Hs qp D m0 Ds ms R' Rk Lk Ir Fx md0 ik Qu0 Qc0 Qs Kp c1 s1 F c2 s2 bmJ QuJ QcJ QrJ hdd hcfg hN hdbo
+    hnt hfr1 hfr hExH
   wp_start as ⟨#Hzlg, #Hfg, #Hvoff, #Htp, %hprem, Hfile, HnewF, #HicL0, #HicLJ, #Hstop, HKp, #HrecL, #Hpr0, Hfiles,
     #HFws, #HFwc, Harea, HRS, #HRSp, #Hph, HRk, Htw, HLB, HIr⟩
   obtain ⟨hadir, hadne, hia, hca, hpf, hsok, hm0, hms, hDs⟩ := hprem
@@ -345,6 +413,14 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
   ihave #HnTag := isStopChansM_tagIno _ _ _ _ _ _ $$ HnSC
   iunfold snapOpenK at HnK
   icases HnK with ⟨HnCls, HmetaN, %jf, %γcf, Htcf, #Hidxf⟩
+  -- (fsdir, 2026-12-09, the fork's ffcd2bf) `if !beExist { syncBackendDir(cfg) }`: the backend's directory synced
+  -- over the open's output (`wp_syncBackendDir_out`), which comes back; no error, so `err` stays `nil` (`!beE` named
+  -- `nb`, so that `wp_join`'s `wp_if_destruct` splits on it)
+  generalize hnb : (!beE) = nb
+  wp_join with [Hpath err]
+  · wp_apply (wp_syncBackendDir_out hSBD cfg hdd) $$ [$Hpkg $Hpath] as Hpath
+    (try wp_auto)
+    wp_join_done
   -- `ci.SetBackend(be)`: a boot swap to the boot backend's names (the placeholder made dead)
   let π' := futPhys π0 γB
   have hok : stOk (γ0.withPh π') ⟨W64 0, m0.1, W64 0, false⟩ := by
@@ -510,7 +586,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
       (batchLockInv γA (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir0 γB))) iprop(True) iprop(True) (md0.at ik).tagOf
       cl πN (bootP (storage.openLimit cfg)) Ds (fun _ => mvcc.api.mvccW gx2) γB.db R' Rk
       iprop((⌜uint.Z m0.1 < uint.Z σ.base.index'⌝ -∗
-          snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') σ.base.index') Ds R') ∗
+          ∃ js : Fs.Ino, snapHeldQ (snap.snapDBPath (config.snapDirOf cfg.DataDir') σ.base.index') c1 js F R') ∗
         backend.bOpen γB (1 : Qp).half ∗
         backend.rdOpenRest γB ∗
         iprop(openOutM (config.backendPathOf cfg.DataDir') γB (bootP (storage.openLimit cfg)) (fun _ => mvcc.api.mvccW gx)
@@ -520,10 +596,10 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
         dghostVar γwrN (DFrac.own 1) false ∗ token γpdN ∗ mvcc.api.mvccW gx2 ∗
         (if beE then iprop(True) else metaSlot (GF := GF) γB (bootP (storage.openLimit cfg)) b) ∗
         (∀ γB' : backend.BNames, IrN γB') ∗ Rk) (Lk := Lk) (Ir := IrN)
-      (openFrameM md0 Qx) c2 s2 (bmJ σ.base.index' Ds) (QuJ σ.base.index') (QcJ σ.base.index') (QrJ σ.base.index' Ds)
+      (openFrameM md0 Qx) c1 s1 F c2 s2 (bmJ σ.base.index' Ds) (QuJ σ.base.index') (QcJ σ.base.index') (QrJ σ.base.index' Ds)
       (fun p D1 => bmJ p.1 D1) (fun p => QuJ p.1) (fun p => QcJ p.1)
       (fun p D1 => QrJ p.1 D1)
-      hdd hadir hadne hia hca hpf hws hbe hsok (fun h => ⟨hbeT h, hadir.trans (hnt h).2.1, (hnt h).2.2⟩) hms hfr)
+      hdd hadir hadne hia hca hpf hws hbe hsok (fun h => ⟨hbeT h, hadir.trans (hnt h).2.1, (hnt h).2.2⟩) hms hfr1 hfr)
     $$ [Harea Hfiles Hst Hown Hrt Hbtok HslE HRS Hoh Hop Hos Hpath HKp HmtNa HmtNb HwrN HpdN HlateW2 HslN HIrN HRk Htw]
     as %sn %be' %err' ⟨Harea, Hbtok, Hr⟩
   · iframe Harea Hfiles Hst Hown Hrt Hbtok HslE HisCI0 HinvA Hzlg
@@ -560,7 +636,8 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
       ihave Hop1 := (backend.bOpen_one_pool γB).2 $$ [Hoh Hop Hos]
       · iframe Hoh Hop Hos
       have hlt' : uint.Z m0.1 < uint.Z σ.base.index' := hlt
-      ihave Hheld := HRS $$ %hlt'
+      ispecialize HRS $$ %hlt'
+      icases HRS with ⟨%js, Hheld⟩
       ihave #HprN := HRSp $$ %hlt'
       ihave HcreateN := snap_create (Rw := TRow.triv) cl γA πN (bootP (storage.openLimit cfg)) Ds
         (mvcc.api.mvccW gx2) (hDs hlt') rfl hciK (Lk := Lk) (Ir := IrN) $$ HmSA HprN HinvA HpdN HmtNa HlateW2 HIrN
@@ -587,8 +664,8 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
           (metaTMR cl (futPhys π0 γB) γB (bootP (storage.openLimit cfg)) (Ir0 γB)))
         %(bootP (storage.openLimit cfg)) %(fun _ => mvcc.api.mvccW gx2)
         %(fun γB' => batchLockInv (γA.withPh (futPhys πN γB'))
-            (metaTMR cl (futPhys πN γB') γB' (bootP (storage.openLimit cfg)) (IrN γB'))) %hlt' HKp HnTag Hpath
-      iunfold bkRecParts at Hbun
+            (metaTMR cl (futPhys πN γB') γB' (bootP (storage.openLimit cfg)) (IrN γB'))) %js %hlt' HKp HnTag Hpath
+      iunfold bkRecPartsQ at Hbun
       icases Hbun with ⟨%J, HpQ, HrenS, Hcont⟩
       ihave #Hsp : iprop(□ (bootIdx (GF := GF) γA.reg γA.dn πN.m0.1 -∗
           ⌜πN.m0.1 = W64 0⌝ ∨ □ srvCIP cl γ0.reg γ0.dn πN.m0.1 πN.m0.2 (W64 0))) $$ []
@@ -600,9 +677,11 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
           iframe h
           iright; iexact Hb
       iunfold recSnapPreM
-      iunfold rsbRecPreM
+      iunfold rsbRecPreMQ
       rw [hmd]
-      iframe HnB HnSC Hop1 Hheld HmtNb HwrN Hcr HoP Hsp HRk
+      iframe HnB HnSC Hop1 HmtNb HwrN Hcr HoP Hsp HRk
+      iexists js
+      iframe Hheld
       iexists J
       iframe HpQ HrenS Hcont
     -- (S6) the torn law's input
@@ -616,7 +695,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
     have hltm' : uint.Z m0.1 < uint.Z p.1 := hltm
     have hjj : uint.Z m0.1 < uint.Z p.1 ∧ uint.Z σ.base.index' < uint.Z p.1 := ⟨hltm', hltb⟩
     ihave Htk := Htw $$ %p.1 %hjj Hsv HRk Hlc Hnc
-    imod Htk with ⟨Hnc, %Dj, %Rj, Hheld, %hmJ, #HprJ, Hbw⟩
+    imod Htk with ⟨Hnc, %Dj, %Rj, %c1R, %s1R, %js, %FR, %hfrR, Hheld, %hmJ, #HprJ, Hbw⟩
     -- the open's output stopped (on the kept branch the stop runs here), and the revival's bundle
     icases Hpath with ⟨Hpath, HKp⟩
     ihave Hpath := openOutM_toQs hQx1 hQx2 $$ Hstop Hpath
@@ -638,13 +717,13 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
       %(bootP (storage.openLimit cfg)) %(fun _ => mvcc.api.mvccW gx3)
       %(fun γB' => batchLockInv (γA.withPh (futPhys πJ γB'))
           (metaTMR cl (futPhys πJ γB') γB' (bootP (storage.openLimit cfg)))) HKp HnTag Hpath
-    iunfold bkRecParts at Hbun
+    iunfold bkRecPartsQ at Hbun
     icases Hbun with ⟨%J, HpQ, HrenS, Hcont⟩
     imodintro
     iframe Hnc
-    iexists πJ, Dj, (fun _ => mvcc.api.mvccW gx3), γB.db, Rj, iprop(True)
+    iexists πJ, Dj, (fun _ => mvcc.api.mvccW gx3), γB.db, Rj, iprop(True), c1R, s1R, FR
     isplitr
-    · ipureintro; rfl
+    · ipureintro; exact ⟨rfl, hfrR⟩
     iintro Hsl'
     iunfold backend.rdOpenRest at HoR
     icases HoR with ⟨Hop, Hos⟩
@@ -687,9 +766,11 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
         iframe h
         iright; iexact Hb
     iunfold recSnapPreM
-    iunfold rsbRecPreM
+    iunfold rsbRecPreMQ
     rw [hmdI]
-    iframe HnB HnSC Hop1 Hheld HmtJb HwrJ Hcr HoP Hsp
+    iframe HnB HnSC Hop1 HmtJb HwrJ Hcr HoP Hsp
+    iexists js
+    iframe Hheld
     iexists J
     iframe HpQ HrenS Hcont
   (try wp_auto)
@@ -1463,11 +1544,12 @@ theorem bootstrapBackend.wp_proofRestartAt (nt : Bool)
     (hVal : schema.Validate.spec (GF := GF) (hG := hG))
     (hErr : zap.Logger.Error.spec (GF := GF) (hG := hG))
     (hZE : zap.Error.spec (GF := GF) (hG := hG))
-    (hClose : backend.backend.Close.spec (GF := GF) (hG := hG)) :
+    (hClose : backend.backend.Close.spec (GF := GF) (hG := hG))
+    (hSBD : syncBackendDir.spec (GF := GF) (hG := hG)) :
     bootstrapBackend.specRestartAt (GF := GF) (hG := hG) nt Fw Ph Tk :=
   bootstrapBackend.specRestartAt_of_M nt Fw Ph Tk hExH
     (bootstrapBackend.wp_proofRestartAtM nt (fun _ => Fw) walFilesTorn Ph Tk hBP hExF hNCI hNBH hOB hSB hBT hCMB hCIg hInfo hU64 hOn hSave hPut
-      hUR hID hName hSafe hWA hMS hRS hSize hSIU hHB hI64 hStr hVal hErr hZE hClose)
+      hUR hID hName hSafe hWA hMS hRS hSize hSIU hHB hI64 hStr hVal hErr hZE hClose hSBD)
 
 /-- (hNS H7, N4) **A first start's pre-image reads nothing** (`∅`, or `CreateMetaBucket`'s empty `meta`). -/
 theorem bkPreImage_dget {D : backend.Data} (h : bkImage.bkPreImage D) (n k : GoString) : backend.dget D n k = none := by
@@ -1518,7 +1600,8 @@ theorem bootstrapBackend.wp_proof
     (hVal : schema.Validate.spec (GF := GF) (hG := hG))
     (hErr : zap.Logger.Error.spec (GF := GF) (hG := hG))
     (hZE : zap.Error.spec (GF := GF) (hG := hG))
-    (hClose : backend.backend.Close.spec (GF := GF) (hG := hG)) :
+    (hClose : backend.backend.Close.spec (GF := GF) (hG := hG))
+    (hSBD : syncBackendDir.spec (GF := GF) (hG := hG)) :
     bootstrapBackend.spec (GF := GF) (hG := hG) := by
   intro _ _ cfg haveWAL rp N cl Lk Ir Fx mf D0 Qc0 Qo0 xb hdd hcfg hN hdbo hEx
   rcases haveWAL with _ | _ <;> rcases rp with _ | ⟨a, id, cid, σ, Hs, qp, D, m0, Ds, ms, R'⟩
@@ -1606,6 +1689,14 @@ theorem bootstrapBackend.wp_proof
     icases Hnew with ⟨#HnB, #HnSC, HnK, HnV, HnH, HnRB, HnRd, HnDl, HnFk, HnSr, HnTok⟩
     iunfold snapOpenK at HnK
     icases HnK with ⟨HnCls, HmetaN, %jf, %γcf, Htcf, #Hidxf⟩
+    -- (fsdir, 2026-12-09, the fork's ffcd2bf) `if !beExist { syncBackendDir(cfg) }`: the backend's directory synced
+    -- over the open's output (`wp_syncBackendDir_out`), which comes back; no error, so `err` stays `nil` (`!beE` named
+  -- `nb`, so that `wp_join`'s `wp_if_destruct` splits on it)
+    generalize hnb : (!beE) = nb
+    wp_join with [Hpath err]
+    · wp_apply (wp_syncBackendDir_out hSBD cfg hdd) $$ [$Hpkg $Hpath] as Hpath
+      (try wp_auto)
+      wp_join_done
     -- `ci.SetBackend(be)`: the protocol moves to the boot backend's names
     let π' := futPhys π0 γB
     -- (bootstrap restart S4-A) a boot swap: the placeholder's batch-lock mirror half (it never had a lock)
@@ -1913,7 +2004,7 @@ theorem bootstrapBackend.wp_proof
     iintro %Φ ⟨#Hpkg, #Hzlg, Hfg, #Hvoff, #Htp, ⟨%hprem, Hfile, #Hpr0, Hfiles, Harea, HRS, #HRSp⟩, HLB, HIr⟩ HΦ
     wp_apply (bootstrapBackend.wp_proofRestartAt true walFilesR (fun _ => iprop(True)) (fun _ => iprop(False))
         hBP hExF hNCI hNBH hOB hSB hBT hCMB hCIg hInfo hU64 hOn hSave hPut hUR hID hName hSafe hWA hMS hExH hRS
-        hSize hSIU hHB hI64 hStr hVal hErr hZE hClose
+        hSize hSIU hHB hI64 hStr hVal hErr hZE hClose hSBD
         cfg N cl a id cid σ Hs qp D m0 Ds ms R' iprop(True) Lk Ir hdd hcfg hN hdbo (fun h => nomatch h))
       $$ [Hfg Hfile Hfiles Harea HRS HLB HIr] as %bkl %err Hr
     · iframe Hfg Hfile Hfiles Harea HRS HLB HIr; try iframe #
@@ -1962,13 +2053,14 @@ theorem bootstrapBackend.wp_proofRestartT
     (hVal : schema.Validate.spec (GF := GF) (hG := hG))
     (hErr : zap.Logger.Error.spec (GF := GF) (hG := hG))
     (hZE : zap.Error.spec (GF := GF) (hG := hG))
-    (hClose : backend.backend.Close.spec (GF := GF) (hG := hG)) :
+    (hClose : backend.backend.Close.spec (GF := GF) (hG := hG))
+    (hSBD : syncBackendDir.spec (GF := GF) (hG := hG)) :
     bootstrapBackend.specRestartT (GF := GF) (hG := hG) := by
   intro γd img Rm
   exact bootstrapBackend.wp_proofRestartAt false walFilesRT
     (fun dd => snapDirInvB (config.snapDirOf dd) γd img Rm) (snapSaved γd)
     hBP hExF hNCI hNBH hOB hSB hBT hCMB hCIg hInfo hU64 hOn hSave hPut hUR hID hName hSafe hWA hMS hExH
-    (hRS γd img Rm) hSize hSIU hHB hI64 hStr hVal hErr hZE hClose
+    (hRS γd img Rm) hSize hSIU hHB hI64 hStr hVal hErr hZE hClose hSBD
 
 end proof
 

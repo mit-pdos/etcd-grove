@@ -70,15 +70,19 @@ framed (`syncDir(filepath.Dir(dir))` opens the area).
 above. At `hard = true` the client also gives the incarnation's hard-stop witness (`walDecStopI dir i`, minted by
 `Unsaved`'s pin: the tail ends at a decoder stop that is neither the end nor `io.ErrUnexpectedEOF`); then the
 read fails (the success arm is excluded), so `openWALFromSnapshot` does not return the WAL: it `Fatal`s, at once or
-after `Repair`, which at the same witness returns `false` (`wal.Repair.spec`'s `hard`). -/
+after `Repair`, which at the same witness returns `false` (`wal.Repair.spec`'s `hard`).
+
+*R1* (ledger 2026-12-09, hNS H7 vse-wo): the client's `Pt`, or the incarnation torn (`walTornI dir i`); success
+gives `Pt`. A client holding `walTornI dir i` takes `Pt := False`: the read fails (the type-0 record,
+S/wal.go:756), so a torn incarnation is never read successfully, whatever the snapshot asked for. -/
 abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.spec (P : WalPbIn GF) (Mr : WalMarshal) :
     Prop :=
   ∀ (hard : Bool) (R : Roots) (jr : Ino) (r dir nm : GoString) (w : Loc) (s : w64 × w64) (qp qc : Qp)
-    (Q : WalDur → IProp GF) (i : Nat),
+    (Q : WalDur → IProp GF) (i : Nat) (Pt : Prop),
   InArea r dir nm → cleanAbsPath r →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗
       WalFs.walAreaOk walCodec Mr R jr r ∗ osPathS R r (DFrac.own qp) jr ∗ osCallPerm (callKey R r) qc ∗
-      walOpeningF w dir s i ∗
+      walOpeningF w dir s i ∗ (⌜Pt⌝ ∨ WalFs.walTornI dir i) ∗
       (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir i d ∗
           ⌜walCommitMono (d.H.map WalOpG.toM)⌝ ∗
           (⌜some s = walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut)⌝ ∨ WalFs.walTornI dir i) }>
@@ -93,7 +97,7 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.spec (P : WalPbIn GF) (
       osPathS R r (DFrac.own qp) jr ∗ osCallPerm (callKey R r) qc ∗ ∃ d : WalDur, Q d ∗
       if hard then ⌜err ≠ GoInterface.nil⌝ ∗ walReadFailedF Mr w dir ∗ errIsTerm err else
       ((⌜err ≠ GoInterface.nil⌝ ∗ walReadFailedF Mr w dir ∗ errIsTerm err) ∨
-       (⌜err = GoInterface.nil⌝ ∗ ∃ (σ : StorContents) (esL : List Loc),
+       (⌜err = GoInterface.nil⌝ ∗ ⌜Pt⌝ ∗ ∃ (σ : StorContents) (esL : List Loc),
         ⌜walReadAllOk (d.H.map WalOpG.toM) d.cut s σ⌝ ∗ P.hsIn hp σ.hs ∗ sl ↦*□ esL ∗
         walEntsIn P esL σ.ents ∗ mdp ↦*□ d.metadata ∗
         walOpenWFD P Mr w dir i (walPendDrop (d.H.map WalOpG.toM)) ∗
