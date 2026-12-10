@@ -73,7 +73,7 @@ theorem membership.RaftCluster.UpdateAttributes.wp_proof :
   wp_call
   wp_apply sync.Mutex.wp_Lock $$ [$Hrc] as ⟨Hlocked, Hinv⟩
   iunfold membership.rcLockInvG at Hinv
-  icases Hinv with ⟨%ms', %mem', Hmem, %Hsz, %lid, %rp, %rm, #Hlid, Hrf, Hrm, HRMi, Hver, Hdg⟩
+  icases Hinv with ⟨%ms', %mem', Hmem, %Hsz, %lid, %rp, %rm, #Hlid, Hrf, Hrm, HRMi, Hver, Hdg, %Hex⟩
   -- the members map whole: the lock's half and the apply thread's
   iunfold membership.clusterMem at Hcm
   icases Hcm with ⟨%ms, Hcm⟩
@@ -150,7 +150,9 @@ theorem membership.RaftCluster.UpdateAttributes.wp_proof :
       iexists _, rp, rm
       iframe Hrf Hrm Hver Hdg
       iframe #
-      iapply HRM $$ HRMi
+      isplitl [HRMi]
+      · iapply HRM $$ HRMi
+      ipureintro; exact membership.memExactStatic_set id mm mm' hid rfl Hex
     (try wp_auto)
     iapply HΦ
     iframe Hbe
@@ -199,7 +201,9 @@ theorem membership.RaftCluster.UpdateAttributes.wp_proof :
       iexists _, rp, rm
       iframe Hrf Hrm Hver Hdg
       iframe #
-      iapply HRM $$ HRMi
+      isplitl [HRMi]
+      · iapply HRM $$ HRMi
+      ipureintro; exact membership.memExactStatic_set id mm mm' hid rfl Hex
     (try wp_auto)
     iapply HΦ
     iframe Hbe
