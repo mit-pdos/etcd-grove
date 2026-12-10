@@ -1669,7 +1669,7 @@ theorem dataImgG_parts (c : DataN) (cl : DataCl GF) (g : DataG) (j : w64) (D : b
 pre-birth arms refute the birth certificate `dataBorn`: their lifecycle half is `dataFresh`). -/
 theorem dataBody_floor (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (ph : DataPh) :
     dataBorn c.γf ∗ dataBodyAt c cl g d ph ⊢
-      ∃ x : Nat, dataFloorT c g x ∗ (dataFloorT c g x -∗ dataBodyAt c cl g d ph) := by
+      ∃ (x : Nat) (r : Bool), dataFloorT c g x r ∗ (dataFloorT c g x r -∗ dataBodyAt c cl g d ph) := by
   cases ph with
   | first =>
     simp only [dataBodyAt]
@@ -1695,7 +1695,7 @@ theorem dataBody_floor (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (p
   | run o =>
     simp only [dataBodyAt]
     iintro ⟨-, ⟨%jd, %J, %i0, %Dl, %Dc, %x, %h, H1, Hx, Hrest⟩⟩
-    iexists x
+    iexists x, false
     iframe Hx
     iintro Hx
     iexists jd, J, i0, Dl, Dc, x
@@ -1705,7 +1705,7 @@ theorem dataBody_floor (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (p
   | ropen γo =>
     simp only [dataBodyAt]
     iintro ⟨-, ⟨%jd, %J, %i0, %Dl, %Dc, %x, %h, H1, Hx, Hrest⟩⟩
-    iexists x
+    iexists x, false
     iframe Hx
     iintro Hx
     iexists jd, J, i0, Dl, Dc, x
@@ -1715,7 +1715,7 @@ theorem dataBody_floor (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (p
   | ren j =>
     simp only [dataBodyAt]
     iintro ⟨-, ⟨%jd, %J, %i0, %is, %Ka, %Kb, %Dn, %Ds, %x, %h, H1, Hx, Hrest⟩⟩
-    iexists x
+    iexists x, true
     iframe Hx
     iintro Hx
     iexists jd, J, i0, is, Ka, Kb, Dn, Ds, x

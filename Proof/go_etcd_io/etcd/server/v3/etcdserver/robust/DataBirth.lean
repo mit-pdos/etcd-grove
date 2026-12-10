@@ -42,12 +42,12 @@ variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 `(none, 0)` in two halves, i.e. `dataTakeFree g 0 ∗ dataTakeFree g 0` at any `g` with `g.γtk = γtk`. -/
 theorem dataTakeFirst_alloc :
     ⊢ |==> ∃ γtk : GName,
-      dghostVar (GF := GF) γtk (DFrac.own (1 : Qp).half) (((none : Option Nat), 0) : Option Nat × Nat) ∗
-      dghostVar γtk (DFrac.own (1 : Qp).half) (((none : Option Nat), 0) : Option Nat × Nat) := by
-  imod dghostVar_alloc (GF := GF) (((none : Option Nat), 0) : Option Nat × Nat) with ⟨%γtk, Ht⟩
+      dghostVar (GF := GF) γtk (DFrac.own (1 : Qp).half) (((none : Option (Nat × Ino)), 0) : Option (Nat × Ino) × Nat) ∗
+      dghostVar γtk (DFrac.own (1 : Qp).half) (((none : Option (Nat × Ino)), 0) : Option (Nat × Ino) × Nat) := by
+  imod dghostVar_alloc (GF := GF) (((none : Option (Nat × Ino)), 0) : Option (Nat × Ino) × Nat) with ⟨%γtk, Ht⟩
   imodintro
   iexists γtk
-  iapply dghostVar_split γtk (((none : Option Nat), 0) : Option Nat × Nat) (DFrac.own (1 : Qp).half)
+  iapply dghostVar_split γtk (((none : Option (Nat × Ino)), 0) : Option (Nat × Ino) × Nat) (DFrac.own (1 : Qp).half)
     (DFrac.own (1 : Qp).half)
   rw [DFrac.op_own, Qp.half_add_half]
   iexact Ht
@@ -92,7 +92,7 @@ theorem dataBody_moved_run (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs
   imod dghostVar_update_halves (none : Option DbFresh) c.γf _ _ $$ Hfr Hfm with ⟨H1, -⟩
   imod dghostVar_persist $$ H1 with #Hborn
   -- the born floor at `0`, with the body's half of the take token
-  icases dataFloorA_T c g 0 0 (Nat.le_refl 0) $$ [Hfl Ht1] with Hfl
+  icases dataFloorA_T c g 0 0 false (Nat.le_refl 0) $$ [Hfl Ht1] with Hfl
   · iframe Hfl; iexact Ht1
   -- the backend's keep, open: its pin for the client
   iunfold dataBkOpen at Hbo
