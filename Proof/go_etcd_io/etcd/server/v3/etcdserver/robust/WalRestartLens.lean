@@ -85,7 +85,7 @@ def walRestartPostR (a : WalA GF) (X : WalAbs → IProp GF) (γw γk γhw γhw2 
     (o : WalRPh) (md : WalMeta) (h : WalH GF) : IProp GF :=
   iprop(walHdlS γhw h ∗ ⌜h.γ.inc = o.iw ∧ h.md = md ∧ md = walMetaEnc o.ic.1 o.ic.2⌝ ∗
     walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w)) tok ∗
-    ghostVar γw (1 : Qp).half o.drop.w ∗ walHdlP γhw2 ∗
+    ghostVar γw (1 : Qp).half o.drop.w ∗ walHdlP γhw2 ∗ ghostVar γk (1 : Qp).half (o.iw, o.Hs, true, o.ic) ∗
     walHistH h (walRestartHist o.Hs) true ∗ srvWalKeep h)
 
 /-- (4(b), H1, coordinator-E #84 7595595651) **`walRestartPostH` at the current handle**: after catch-up's reopen
@@ -119,7 +119,7 @@ theorem walRestartPostR_settle (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, T
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ⊢
       |={E}=> notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ walRestartPostH2 X γw γhw γhw2 tok o md h := by
   unfold walRestartPostR
-  iintro ⟨⟨#HS, %hp, Hst, Hg, Hp2, HH, Hk⟩, Hq2, Hnc⟩
+  iintro ⟨⟨#HS, %hp, Hst, Hg, Hp2, -, HH, Hk⟩, Hq2, Hnc⟩
   imod walStoreR_settle a X γw γk γhw γhw2 γnm γds tok h ha E hE $$ [Hst HS Hp2 Hq2 Hnc] with ⟨Hnc, #HS2, Hst⟩
   · iframe Hst HS Hp2 Hq2 Hnc
   imodintro
@@ -159,7 +159,7 @@ theorem bootRestartG.lens_storeR (hStep : bootstrap.walHandleStepK.law (GF := GF
     imod walStoreR_openStep hStep cfg a X γw γk γhw γhw2 γnm γds tok o σ md c H m ho hσ hrf hdir w qp $$ Hpre
       with ⟨Hnc, Hp, Hrest⟩
     iunfold walOpenPost at Hp
-    icases Hp with ⟨%h, %σ', #HS, %hh, Hst, Hg, Hp2, HH, Hkeep, Hok⟩
+    icases Hp with ⟨%h, %σ', #HS, %hh, Hst, Hg, Hp2, Hpk, HH, Hkeep, Hok⟩
     obtain ⟨ha, hinc, hmd, hmd', hσ'⟩ := hh
     have he : σ' = σ := Option.some.inj (hσ'.symm.trans hσ)
     subst he
@@ -167,7 +167,7 @@ theorem bootRestartG.lens_storeR (hStep : bootstrap.walHandleStepK.law (GF := GF
     iframe Hnc Hrest
     unfold bootWalPostG walRestartPostR
     iexists h
-    iframe Hok HS Hst Hg Hp2 HH Hkeep
+    iframe Hok HS Hst Hg Hp2 Hpk HH Hkeep
     ipureintro
     exact ⟨ha, hinc, hmd, hmd'⟩
 

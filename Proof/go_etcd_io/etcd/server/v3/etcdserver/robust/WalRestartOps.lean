@@ -188,7 +188,7 @@ theorem walStoreR_handle (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG :=
       ∃ (h : WalH GF) (σ : StorContents), walHdlS γhw h ∗
         ⌜h.toWalA = a ∧ h.γ.inc = o.iw ∧ h.md = md ∧ md = walMetaEnc o.ic.1 o.ic.2 ∧ walRead o.Hs = some σ⌝ ∗
         walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w)) tok ∗
-        ghostVar γw (1 : Qp).half o.w ∗ walHdlP γhw2 ∗
+        ghostVar γw (1 : Qp).half o.w ∗ walHdlP γhw2 ∗ ghostVar γk (1 : Qp).half (o.iw, o.Hs, o.dr, o.ic) ∗
         walHistH h (walRestartHist o.Hs) true ∗ srvWalKeep h ∗ wal.restartOkL cfg o.ic.1 o.ic.2 w h σ o.Hs ∗
         (Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half ∗ Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗
           WalFs.walAreaRes a.jr)) := by
@@ -238,11 +238,10 @@ theorem walStoreR_handle (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG :=
   · iframe Hai Ht
   imod walHdl_shootQ γhw h $$ [Hp Hp' Hq] with #HS
   · iframe Hp Hp' Hq
-  have hrep : ⊢ WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc m -∗ walRep h o.w := by
+  have hrep : ⊢ WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc m -∗ walRepPin h (o.iw, o.Hs, o.dr, o.ic) o.w := by
     rw [ho]
-    simp only [walRep]
     iintro #Hsy1
-    ileft
+    iapply walRepPin_lent h _ md c H m hdr
     unfold walLentAt
     iframe Hsy1
     ipureintro
@@ -252,18 +251,20 @@ theorem walStoreR_handle (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG :=
     rw [hinc, hm]
     iexact Hsy0
   ihave Hrep := hrep $$ Hsy1
-  imod Hclose $$ [Hw' Hrep HX Hq2] with -
+  imod Hclose $$ [Hw' Hrep HX Hq2 Hk'] with -
   · inext; ileft; iexists o.w
     iframe Hw' HX
     iunfold walRepR
     iright; ileft
     iexists h
-    iframe Hrep
     isplitl [Hq2]
     · iapply walHdlCur_first; iframe HS Hq2
-    ipureintro; exact ha
+    isplitr
+    · ipureintro; exact ha
+    iapply walRepK_pin γk γhw2 h o.w _ $$ [Hk' Hrep]
+    iframe Hk' Hrep
   imodintro
-  iframe Hnc Hw Hp2
+  iframe Hnc Hw Hp2 Hk
   iexists h, σ
   iframe HS HH Hkeep Hok Hrest
   isplitr
@@ -298,15 +299,17 @@ theorem walStoreR_pin2 (a : WalA GF) (X : WalAbs → IProp GF) (γw γk γhw γh
       icases walHdl_SS γhw2 h h1 (ha.trans ha1.symm) $$ [HS HS1] with %e
       · iframe HS HS1
       subst e
-      iexact Hr
+      iapply walRepK_rep $$ Hr
     · iright; iexact Hc
   · iintro (⟨%w1, Hg, Hr, HX1⟩ | Hc)
     · ileft; iexists w1; iframe Hg HX1
       iunfold walRepR
-      iright; ileft; iexists h; iframe Hr
+      iright; ileft; iexists h
       isplitr
       · unfold walHdlCur; iright; iexists h0; iframe HS0 HS
-      ipureintro; exact ha
+      isplitr
+      · ipureintro; exact ha
+      iapply walRepK_of_S $$ [Hr]; iframe HS Hr
     · iright; iexact Hc
 
 /-- (4(b), H1) **The restart settles on the first open's handle** (catch-up did not reopen: case (A), or the backend
@@ -347,10 +350,14 @@ theorem walStoreR_settle (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeles
   · inext; ileft; iexists w'
     iframe Hw' HX
     iunfold walRepR
-    iright; ileft; iexists h; iframe Hr
+    iright; ileft; iexists h
     isplitr
     · unfold walHdlCur; iright; iexists h; iframe HS HS2
-    ipureintro; exact ha
+    isplitr
+    · ipureintro; exact ha
+    iapply walRepK_of_S $$ [Hr]
+    iframe HS2
+    iapply walRepK_rep $$ Hr
   imodintro
   iframe Hnc HS2
   ihave Hres := walStoreR_pin2 a X γw γk γhw γhw2 γnm γds tok h h ha $$ [Hst HS HS2]

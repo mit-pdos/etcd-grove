@@ -999,11 +999,83 @@ theorem walFreshK_hdlS (a : WalA GF) (γk γhw γnm γds : GName) (w : WalAbs) (
   iapply walHdl_QS γhw h
   iframe Hp Hs
 
+/-- (4(b), G3/P4, coordinator-E #84 7596960459) **`walRep` at the pins `v`**: `walRep h w`, its closed disjunct at
+`v`'s incarnation, history and metadata (what `Close(.shared)` leaves, `v.dr = false`), its lent disjunct only while
+`v.dr` (the first open's dropped phase). -/
+def walRepPin (h : WalH GF) (v : Nat × WalHist × Bool × (w64 × w64)) : WalAbs → IProp GF
+  | .made md (c :: H) m => letI := h.ext; letI := h.semOk; letI := h.has
+      iprop((⌜v.2.2.1 = true⌝ ∗ walLentAt h md m) ∨
+        (∃ σ : StorContents, ⌜v.2.2.1 = false⌝ ∗ walFilesK h.toWalA v.2.2.2.1 v.2.2.2.2 v.1 σ v.2.1 false ∗
+          ⌜h.md = md ∧ md = walMetaEnc v.2.2.2.1 v.2.2.2.2 ∧ m = v.2.1.length ∧ c :: H = walReadsOf v.2.1⌝))
+  | w => walRep h w
+
+instance walRepPin_timeless (h : WalH GF) (v : Nat × WalHist × Bool × (w64 × w64)) (w : WalAbs) :
+    Timeless (walRepPin h v w) := by
+  letI := h.ext; letI := h.semOk; letI := h.has
+  rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩ <;> unfold walRepPin <;> infer_instance
+
+/-- The pinned form is `walRep`. -/
+theorem walRepPin_rep (h : WalH GF) (v : Nat × WalHist × Bool × (w64 × w64)) (w : WalAbs) :
+    walRepPin h v w ⊢ walRep h w := by
+  letI := h.ext; letI := h.semOk; letI := h.has
+  rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
+  · unfold walRepPin; exact .rfl
+  · unfold walRepPin; exact .rfl
+  · unfold walRepPin walRep
+    iintro (⟨-, Hl⟩ | ⟨%σ, -, HK, %hp⟩)
+    · ileft; iexact Hl
+    · iright; iexists v.1, σ, v.2.2.2.1, v.2.2.2.2, v.2.1
+      iframe HK
+      ipureintro; exact hp
+
+/-- Off a saved WAL (`w` not `.made _ (_ :: _) _`) the pinned form is `walRep`. -/
+theorem walRepPin_of_rep (h : WalH GF) (v : Nat × WalHist × Bool × (w64 × w64)) (w : WalAbs)
+    (hw : ∀ md c H m, w ≠ .made md (c :: H) m) : walRep h w ⊢ walRepPin h v w := by
+  rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
+  · unfold walRepPin; exact .rfl
+  · unfold walRepPin; exact .rfl
+  · exact absurd rfl (hw md c H m)
+
+/-- The lent WAL at pins whose drop flag is set. -/
+theorem walRepPin_lent (h : WalH GF) (v : Nat × WalHist × Bool × (w64 × w64)) (md : WalMeta) (c : StorContents)
+    (H : List StorContents) (m : Nat) (hv : v.2.2.1 = true) :
+    walLentAt h md m ⊢ walRepPin h v (.made md (c :: H) m) := by
+  unfold walRepPin
+  iintro Hl; ileft; iframe Hl; ipureintro; exact hv
+
+/-- (4(b), G3/P4, coordinator-E #84 7596960459) **The open arm's body**: at the final handle (`γhw2` shot at `h`)
+`walRep h w`; before (the first open's handle, `γhw2` unshot) the store's half of the pins `γk` at `v` and `walRep` at
+`v` (`walRepPin`), so the reopen's lens (`walStoreR_lentRe`) reads the files `Close` left at code's pins, as the first
+open's reads the closed arm's. -/
+def walRepK (γk γhw2 : GName) (h : WalH GF) (w : WalAbs) : IProp GF :=
+  iprop((walHdlS γhw2 h ∗ walRep h w) ∨
+    (∃ v : Nat × WalHist × Bool × (w64 × w64), ghostVar γk (1 : Qp).half v ∗ walRepPin h v w))
+
+instance walRepK_timeless (γk γhw2 : GName) (h : WalH GF) (w : WalAbs) : Timeless (walRepK γk γhw2 h w) := by
+  unfold walRepK; infer_instance
+
+/-- The open arm's body is `walRep`. -/
+theorem walRepK_rep (γk γhw2 : GName) (h : WalH GF) (w : WalAbs) : walRepK γk γhw2 h w ⊢ walRep h w := by
+  unfold walRepK
+  iintro (⟨-, Hr⟩ | ⟨%v, -, Hr⟩)
+  · iexact Hr
+  · iapply walRepPin_rep h v w $$ Hr
+
+/-- At the final handle, `walRep` is the open arm's body. -/
+theorem walRepK_of_S (γk γhw2 : GName) (h : WalH GF) (w : WalAbs) :
+    walHdlS γhw2 h ∗ walRep h w ⊢ walRepK γk γhw2 h w := by
+  unfold walRepK; iintro H; ileft; iexact H
+
+/-- Before the final handle: the store's half of the pins and `walRep` at them. -/
+theorem walRepK_pin (γk γhw2 : GName) (h : WalH GF) (w : WalAbs) (v : Nat × WalHist × Bool × (w64 × w64)) :
+    ghostVar γk (1 : Qp).half v ∗ walRepPin h v w ⊢ walRepK γk γhw2 h w := by
+  unfold walRepK; iintro ⟨Hk, Hr⟩; iright; iexists v; iframe Hk Hr
+
 /-- **The restart's representation** (see the file header). -/
 def walRepR (a : WalA GF) (γk γhw γhw2 γnm γds : GName) (w : WalAbs) : IProp GF :=
   iprop((∃ (iw : Nat) (Hs : WalHist) (dr : Bool) (ic : w64 × w64), ghostVar γk (1 : Qp).half (iw, Hs, dr, ic) ∗
       walClosedK a iw Hs dr ic w ∗ walHdlQ γhw ∗ walHdlQ γhw2) ∨
-    (∃ h : WalH GF, walHdlCur γhw γhw2 h ∗ ⌜h.toWalA = a⌝ ∗ walRep h w) ∨
+    (∃ h : WalH GF, walHdlCur γhw γhw2 h ∗ ⌜h.toWalA = a⌝ ∗ walRepK γk γhw2 h w) ∨
     (walFreshK a γk γhw γnm γds w ∗ walHdlQ γhw2))
 
 instance walRepR_timeless (a : WalA GF) (γk γhw γhw2 γnm γds : GName) (w : WalAbs) :
@@ -1462,6 +1534,83 @@ theorem walStoreR_lentQ (a : WalA GF) (X : WalAbs → IProp GF) [hX : ∀ w, Tim
       srvFilesLent walStoreN (walRWQ γw γk γhw γhw2) (walClosedRowsX a X) (fun _ => iprop(True)) :=
   (walStoreR_lent a X γw γk γhw γhw2 γnm γds tok).trans
     (srvFilesLent_frameW walStoreN (walRW γw γk γhw γhw2) (walClosedRowsX a X) (fun _ => iprop(True)) (walHdlQ γhw))
+
+/-- (4(b), H1/P4, coordinator-E #84 7596960459) **Code's witness for catch-up's reopen** at the closed phase `o` of the
+first open's handle `h` (after `Close(.shared)`): code's half of the abstract state and of the pins at `o`, the first
+one-shot's shot at `h`, code's half of the second one-shot and the slot's quarter of it (unshot). -/
+def walRWQ2 (γw γk γhw γhw2 : GName) (h : WalH GF) (o : WalRPh) : IProp GF :=
+  iprop(ghostVar γw (1 : Qp).half o.w ∗ ghostVar γk (1 : Qp).half (o.iw, o.Hs, o.dr, o.ic) ∗ walHdlS γhw h ∗
+    walHdlP γhw2 ∗ walHdlQ γhw2)
+
+/-- (4(b), H1/P4) **The reopen's lent rows** at the phase `o`: the open arm's body at `h` at `o`'s pins (`walRepPin`:
+at `o.dr = false` the files `Close` left), with the store's extra body. -/
+def walClosedRowsH (h : WalH GF) (X : WalAbs → IProp GF) (o : WalRPh) : IProp GF :=
+  iprop(walRepPin h (o.iw, o.Hs, o.dr, o.ic) o.w ∗ X o.w)
+
+/-- (4(b), H1, coordinator-E #84 7595595651; P4, 7596960459) **The store lends the closed files of the open handle
+`h`** (catch-up's reopen, bootstrap.go:812-817: after `Close(.shared)` the open arm's body is at its closed pinned
+disjunct), as `walStoreR_lentQ` lends the closed arm's, to `openWALFromSnapshot.wp_filesLentG`, at the witness
+`walRWQ2`. -/
+theorem walStoreR_lentRe (a : WalA GF) (X : WalAbs → IProp GF) [hX : ∀ w, Timeless (X w)]
+    (γw γk γhw γhw2 γnm γds : GName) (tok : IProp GF) [Timeless tok] (h : WalH GF) (ha : h.toWalA = a) :
+    walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w)) tok ⊢
+      srvFilesLent walStoreN (walRWQ2 γw γk γhw γhw2 h) (walClosedRowsH h X) (fun _ => iprop(True)) := by
+  iintro #Hinv
+  unfold srvFilesLent
+  imodintro
+  iintro %E %o %hE Hw Hnc
+  iunfold walRWQ2 at Hw
+  icases Hw with ⟨Hw, Hk, #HS, Hp2, Hq2⟩
+  unfold walStore
+  dsimp only
+  imod inv_acc hE $$ Hinv with ⟨Hi, Hclose⟩
+  imod Hi with (⟨%w, Hw', Hrep, HX⟩ | ⟨#Hcr, -⟩)
+  rotate_left
+  · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+  icases ghostVar_agree γw _ _ _ _ $$ Hw Hw' with %hw
+  subst hw
+  unfold walRepR
+  icases Hrep with (⟨%iw, %Hs, %dr, %ic, -, -, Hq, -⟩ | ⟨%h1, Hcur, %ha1, Hrk⟩ | ⟨Hf, -⟩)
+  · iexfalso; iapply walHdl_QS $$ [Hq HS]; iframe Hq HS
+  rotate_left
+  · iexfalso; iapply walFreshK_hdlS a γk γhw γnm γds _ h $$ [Hf HS]; iframe Hf HS
+  unfold walHdlCur
+  icases Hcur with (⟨#HS1, Hq2s⟩ | ⟨%h0, -, #HS2⟩)
+  rotate_left
+  · iexfalso; iapply walHdl_PS $$ [Hp2 HS2]; iframe Hp2 HS2
+  icases walHdl_SS γhw h h1 (ha.trans ha1.symm) $$ [HS HS1] with %e
+  · iframe HS HS1
+  subst e
+  unfold walRepK
+  icases Hrk with (⟨#HS2, -⟩ | ⟨%v, Hk', Hr⟩)
+  · iexfalso; iapply walHdl_PS $$ [Hp2 HS2]; iframe Hp2 HS2
+  icases ghostVar_agree γk _ _ _ _ $$ Hk Hk' with %hk
+  subst hk
+  imodintro
+  iframe Hnc
+  isplitl [Hr HX]
+  · unfold walClosedRowsH; iframe Hr HX
+  isplitr
+  · inext; imodintro; ipureintro; trivial
+  iintro %o' - HR -
+  iunfold walClosedRowsH at HR
+  icases HR with ⟨Hr, HX⟩
+  imod ghostVar_update_halves o'.w γw _ _ $$ Hw Hw' with ⟨Hw, Hw'⟩
+  imod ghostVar_update_halves (o'.iw, o'.Hs, o'.dr, o'.ic) γk _ _ $$ Hk Hk' with ⟨Hk, Hk'⟩
+  imod Hclose $$ [Hw' Hk' Hr Hq2s HX] with -
+  · inext; ileft; iexists o'.w
+    iframe Hw' HX
+    iright; ileft
+    iexists h
+    isplitl [Hq2s]
+    · unfold walHdlCur; ileft; iframe HS Hq2s
+    isplitr
+    · ipureintro; exact ha
+    iapply walRepK_pin γk γhw2 h o'.w _ $$ [Hk' Hr]
+    iframe Hk' Hr
+  imodintro
+  unfold walRWQ2
+  iframe Hw Hk HS Hp2 Hq2
 
 /-- **A lens fact framed**: rows that hold the WAL (`walRowUnl`) still do with a frame `F` beside them. -/
 theorem walRowUnl_frame {Ph : Type} (R F : Ph → IProp GF) (a : WalA GF) (iw : Nat) (P : WalDur → Prop) (o : Ph)

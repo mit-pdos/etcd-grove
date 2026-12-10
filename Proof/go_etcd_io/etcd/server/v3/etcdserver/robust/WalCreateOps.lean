@@ -334,7 +334,7 @@ theorem walStoreF_createEnd (a : WalA GF) (Q : WalAbs → IProp GF) [hQt : ∀ w
     ihave Hkeep := srvWalKeep_of_area h a ha $$ [Hai Ht]
     · iframe Hai Ht
     imod Hmc with -
-    imod Hclose $$ [Hw' HQ Hq2f] with -
+    imod Hclose $$ [Hw' HQ Hq2f Hk2] with -
     · inext; ileft; iexists WalAbs.made (walMetaEnc id cid) [] 0
       simp only []
       iframe Hw' HQ
@@ -345,6 +345,10 @@ theorem walStoreF_createEnd (a : WalA GF) (Q : WalAbs → IProp GF) [hQt : ∀ w
       · iapply walHdlCur_first; iframe HS Hq2f
       isplitr
       · ipureintro; exact ha
+      -- (P4) the open arm's body before the final handle: a half of the fresh arm's pins, `walRep` off a saved WAL
+      iapply walRepK_pin γk γhw2 h _ (i, ([] : WalHist), false, (id, cid)) $$ [Hk2]
+      iframe Hk2
+      iapply walRepPin_of_rep h _ _ (fun _ _ _ _ he => by cases he)
       simp only [walRep]
       isplitr
       · ipureintro; trivial

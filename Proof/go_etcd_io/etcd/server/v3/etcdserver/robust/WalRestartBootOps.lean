@@ -36,7 +36,8 @@ include walpb_sem raftpb_sem
 
 /-- **What `openWALFromSnapshot` leaves of the store** (beyond the plain post): the handle `h` chosen, the store's open
 arm at `h` (its born arm lent, decision (c); (4(b), H1) the store stays at `walRepR`'s view, since catch-up's reopen may
-still move the current handle: `walStoreR_settle` or the reopen pins it), code's half of the second one-shot, the caller's half at the dropped abstract state, the reopened WAL's
+still move the current handle: `walStoreR_settle` or the reopen pins it), code's half of the second one-shot and
+(P4, coordinator-E #84 7596960459) of the pins `γk` at the dropped phase, the caller's half at the dropped abstract state, the reopened WAL's
 history `walHistH` (returned to the caller, which hands it to raft: `newRaftNode`'s durability invariant), and
 `wal.restartOkL` at `h`. -/
 def walOpenPost (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF) (X : WalAbs → IProp GF)
@@ -44,7 +45,7 @@ def walOpenPost (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA 
   iprop(∃ (h : WalH GF) (σ : StorContents), walHdlS γhw h ∗
     ⌜h.toWalA = a ∧ h.γ.inc = o.iw ∧ h.md = md ∧ md = walMetaEnc o.ic.1 o.ic.2 ∧ walRead o.Hs = some σ⌝ ∗
     walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w)) tok ∗
-    ghostVar γw (1 : Qp).half o.drop.w ∗ walHdlP γhw2 ∗
+    ghostVar γw (1 : Qp).half o.drop.w ∗ walHdlP γhw2 ∗ ghostVar γk (1 : Qp).half (o.iw, o.Hs, true, o.ic) ∗
     walHistH h (walRestartHist o.Hs) true ∗ srvWalKeep h ∗ wal.restartOkL cfg o.ic.1 o.ic.2 w h σ o.Hs)
 
 /-- **The handle step for the composites** (`walStoreR_handle` at the dropped phase, in the shape
@@ -81,13 +82,13 @@ theorem walStoreR_openStep (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG 
   iunfold walRWQ at Hw
   icases Hw with ⟨Hw, Hq⟩
   imod walStoreR_handle hStep cfg a X γw γk γhw γhw2 γnm γds tok o.drop md c _ m w qp ⊤ ho' rfl CoPset.subseteq_top hdir hrf'
-    $$ [Hw Hq Hnc Hwf Hpur Hlen Hcp Hpath Hres] with ⟨Hnc, %h, %σ', #HS, %hh, Hst', Hg, Hp2, HH, Hkeep, Hok, Hcp, Hpath, Hres⟩
+    $$ [Hw Hq Hnc Hwf Hpur Hlen Hcp Hpath Hres] with ⟨Hnc, %h, %σ', #HS, %hh, Hst', Hg, Hp2, Hk, HH, Hkeep, Hok, Hcp, Hpath, Hres⟩
   · iframe Hst Hai Hw Hq Hnc Hwf Hpur Hsy Hlen Hao Hcp Hpath Hres
   imodintro
   iframe Hnc Hcp Hpath Hres
   unfold walOpenPost
   iexists h, σ'
-  iframe HS Hst' Hg Hp2 HH Hkeep Hok
+  iframe HS Hst' Hg Hp2 Hk HH Hkeep Hok
   ipureintro; exact hh
 
 /-- **`openWALFromSnapshot(cfg, snapshot)` over the restart's store** (B4-R's lent form generalized,
