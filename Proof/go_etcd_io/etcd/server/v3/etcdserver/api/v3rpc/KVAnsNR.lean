@@ -55,6 +55,29 @@ def srvKVAnsNR (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : 
   passL := (srvKVAnsM on s E ρ γr wl c F d n tok).passL
   revR := (srvKVAnsM on s E ρ γr wl c F d n tok).revR
 
+
+/-- **GAP (kvnr, 2026-12-10): a writing `Txn`'s error is no refusal at an auth-off member** (a named
+hypothesis of `Serve_dist.kvNR_law_holds_of`, not proved). What `togRPCError` makes of the server's
+error `e` for a transaction that is not read-only (`srvKVAnsM`'s row: `txnErrOk`, a proposal's
+failure `propFailIs` among them) has no refusal's description. True of etcd (with auth disabled,
+`apply/auth.go:244-274`, `v3_server.go:1106-1108`: no auth error), but not derivable from today's
+rows: `propFailIs`'s auth disjunct does not record that it needs auth enabled (ledger draft G2,
+`modelOutM false`'s `.rejected .auth`, G3). To be proved when G2/G3 land. -/
+abbrev txnWriteNR.law : Prop :=
+  ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (c : w64)
+    (F : mvcc.Log) (d : KVDep GF) (n : Nat) (tok : Option GoString) (cs : List CmpModel)
+    (ts es : List ReqOp) (e err : GoInterface),
+    ρ.kv.au = false → ¬ (∃ t, txnModelOf cs ts es = some t ∧ txn.txnReadonly t = true) →
+    e ≠ GoInterface.nil → err ≠ GoInterface.nil →
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ ⌜E.authMode ≠ .any⌝ ∗
+        isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗
+        (srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false : IProp GF) ⊢
+      (srvKVAnsM ρ.kv.au s E ρ γr wl c F d n tok).err (.txn cs ts es) e -∗
+      grpcErrOut ((srvKVAnsM ρ.kv.au s E ρ γr wl c F d n tok).errP (.txn cs ts es)) e err
+        ((srvKVAnsM ρ.kv.au s E ρ γr wl c F d n tok).passL (.txn cs ts es) e) -∗
+      |={⊤}=> (srvKVAnsM ρ.kv.au s E ρ γr wl c F d n tok).err (.txn cs ts es) e ∗
+        go_etcd_io.etcd.cache.v3.notDescIn go_etcd_io.etcd.cache.v3.refusalDescs err
+
 end defs
 
 section proofs
@@ -761,6 +784,57 @@ theorem kvOut_txnRo_nr (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
       iexact Hgo
     iright
     iapply (grpcErrOut_nr _ (fun m h => h.2 t ht hro) e err _ Herr.2) $$ Hgo Hnr
+
+
+/-- **A `Txn`'s answer at `srvKVAnsNR` is no refusal**, a writing one's by the gap `txnWriteNR.law`
+(`kvOut_txnRo_nr` for a read-only one). -/
+theorem kvOut_txn_nr (hW : txnWriteNR.law (GF := GF)) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
+    (γr : ReadNames) (wl : Option KVWl) (c : w64) (F : mvcc.Log) (d : KVDep GF) (n : Nat)
+    (tok : Option GoString) (cid mid : w64) (cs : List CmpModel) (ts es : List ReqOp)
+    (hau : ρ.kv.au = false) (hf resp : Loc) (err : GoInterface) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ ⌜E.authMode ≠ .any⌝ ∗
+        isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗
+        (srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false : IProp GF) ⊢
+      kvOut (srvKVAnsNR ρ.kv.au s E ρ γr wl c F d n tok) cid mid (.txn cs ts es) hf resp err -∗
+      |={⊤}=> kvOut (srvKVAnsNR ρ.kv.au s E ρ γr wl c F d n tok) cid mid (.txn cs ts es) hf resp err ∗
+      (⌜err = GoInterface.nil⌝ ∨
+        go_etcd_io.etcd.cache.v3.notDescIn go_etcd_io.etcd.cache.v3.refusalDescs err) := by
+  iintro #Hsrv Ho
+  by_cases hro : ∃ t, txnModelOf cs ts es = some t ∧ txn.txnReadonly t = true
+  · obtain ⟨t, ht, hr⟩ := hro
+    imodintro
+    iapply (kvOut_txnRo_nr ρ.kv.au s E ρ γr wl c F d n tok cid mid cs ts es t ht hr hf resp err)
+    iexact Ho
+  iunfold kvOut at Ho
+  icases Ho with (⟨%Hok, Hr⟩ | ⟨%Herr, %e, %Hne, HA, #Hgo⟩)
+  · imodintro
+    isplitl
+    · iunfold kvOut; ileft; iframe; ipureintro; exact Hok
+    ileft; ipureintro; exact Hok.1
+  · have hE : (srvKVAnsNR ρ.kv.au s E ρ γr wl c F d n tok).err (.txn cs ts es) e =
+        iprop((srvKVAnsM ρ.kv.au s E ρ γr wl c F d n tok).err (.txn cs ts es) e ∗
+          □ (∀ t, ⌜txnModelOf cs ts es = some t ∧ txn.txnReadonly t = true⌝ → nrErr e)) := rfl
+    rw [hE]
+    icases HA with ⟨HA, #Hro⟩
+    have hL : (srvKVAnsNR ρ.kv.au s E ρ γr wl c F d n tok).passL (.txn cs ts es) e =
+        (srvKVAnsM ρ.kv.au s E ρ γr wl c F d n tok).passL (.txn cs ts es) e := rfl
+    rw [hL]
+    ihave #Hgo' := grpcErrOut_mono ((srvKVAnsNR ρ.kv.au s E ρ γr wl c F d n tok).errP (.txn cs ts es))
+      ((srvKVAnsM ρ.kv.au s E ρ γr wl c F d n tok).errP (.txn cs ts es))
+      (fun m h => by simp only [srvKVAnsNR] at h; exact h.1) e err _ $$ Hgo
+    imod (hW s E ρ γr wl c F d n tok cs ts es e err hau hro Hne Herr.2) $$ Hsrv HA Hgo' with ⟨HA, #Hnr⟩
+    imodintro
+    isplitl [HA]
+    · iunfold kvOut; iright
+      isplitr
+      · ipureintro; exact Herr
+      iexists e
+      isplitr
+      · ipureintro; exact Hne
+      isplitl [HA]
+      · rw [hE]; iframe HA Hro
+      rw [hL]; iexact Hgo
+    iright; iexact Hnr
 
 end proofs
 
