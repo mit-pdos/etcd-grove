@@ -47,7 +47,9 @@ lost, as `Save`'s. When `Sio` covers every inode, the WAL directory fits and its
 `Sio` (`cut.spec`'s premise, as `Save`'s).
 
 *`pre …`* (`Create`'s `w` before the rename, `walPreIn`; its encoder writes the first segment in `nm.tmp`, a
-file the program owns wholly, whose writer is generic: `W` accepted, `B` broken, `io.writerStream`, and `S`
+file the program owns wholly, whose writer is generic: `W` accepted, `B` broken, a stream bounded by `lim`
+called only with bytes (`io.writerStreamPNE`: the page writer never writes an empty slice, so `Create`'s `B`
+may witness the failure, `os.File.writerStreamINE`), and `S`
 what an fdatasync of the file makes of `W out`, `walPreSyncOk`): the record encoded after what the encoder
 holds, within the encoder's `2^47` bound (`lim < 2^47`, `Create`'s segment size). Success: the encoder empty,
 its CRC after the record, everything accepted and synced (`S`). Error: the encoder holds anything, the writer
@@ -68,7 +70,7 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.spec (P : WalPbIn 
       | .pre lg mds mdb e lt f snapi enti Wr Br Sr lim out pend c => iprop(
           ⌜md.Index' = W64 0 ∨ cs = true⌝ ∗ ⌜(out ++ pend ++ snapFrame Mr c md al).length ≤ lim⌝ ∗
           ⌜lim < 2 ^ 47⌝ ∗ ⌜walPreSyncOk f Wr Sr⌝ ∗ ⌜walPreSeekOk f Wr lim⌝ ∗
-          io.writerStream (wal.fileWi f) lim Wr Br ∗
+          io.writerStreamPNE (wal.fileWi f) (fun ys => ys.length ≤ lim) Wr Br ∗
           globalAddr go_etcd_io.etcd.server.v3.storage.wal.SegmentSizeBytes ↦□ (W64 64000000) ∗
           structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"fp" w ↦ (null : Loc) ∗
           structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"drop" w ↦ (null : Loc) ∗

@@ -552,8 +552,8 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
     (wp_Prealloc : go_etcd_io.etcd.client.pkg.v3.fileutil.Preallocate.spec (GF := GF) (hG := hG))
     (wp_newFileEncoder : go_etcd_io.etcd.server.v3.storage.wal.newFileEncoder.spec (GF := GF)
       (hG := hG))
-    (wp_saveCrc : go_etcd_io.etcd.server.v3.storage.wal.WAL.saveCrc.spec (GF := GF) (hG := hG))
-    (wp_encode : go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.specG (GF := GF) (hG := hG))
+    (wp_saveCrcNE : go_etcd_io.etcd.server.v3.storage.wal.WAL.saveCrc.specNE (GF := GF) (hG := hG))
+    (wp_encodeGNE : go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.specGNE (GF := GF) (hG := hG))
     (wp_SaveSnap : go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.spec (W := W) (Sio := WalFs.ioNone)
       P Mr)
     (wp_WriteAt : os.File.WriteAt.specLong (GF := GF) (hG := hG))
@@ -955,16 +955,19 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
       (⟨i, false, true, lo, lk⟩ : OsFd) m2 0 (zs2.map (fun c => ((0 : w8), c)))
       hlo2 (Nat.zero_le _) (by simp [hzs2, hm2s, hnm0]) $$ [Hf Hfd Hoff Hm2 Hz2]
     · iframe
-    ihave #Hws := os.File.writerStreamI wp_WriteAt f fd (child (child r (tmpName nm)) (walFileName 0 0)) (DFrac.own 1) (DFrac.own 1)
+    -- the stream called only with bytes: a failed write witnesses `¬ FsNoErrIno` (the page writer
+    -- never writes an empty slice; the model's empty `Write` may fail with no file-system step)
+    have hlimM : (createStream Mr md).length < maxBytes := by
+      have := createStream_room Mr md hMr hmd; unfold maxBytes; omega
+    ihave #HwsP := os.File.writerStreamINE wp_WriteAt f fd (child (child r (tmpName nm)) (walFileName 0 0)) (DFrac.own 1) (DFrac.own 1)
       (⟨i, false, true, lo, lk⟩ : OsFd) m2 (zs2.map (fun c => ((0 : w8), c)))
-      (createStream Mr md).length hfi.1 hwr hmaps2 (by omega) $$ Hosi
-    ihave #HwsP := (io.writerStream_P _ _ _ _).1 $$ Hws
+      (createStream Mr md).length hfi.1 hwr hmaps2 (by omega) hlimM $$ Hosi
     ihave HW0' : os.fileWI f fd (child (child r (tmpName nm)) (walFileName 0 0)) (DFrac.own 1) (DFrac.own 1)
       (⟨i, false, true, lo, lk⟩ : OsFd) m2 (zs2.map (fun c => ((0 : w8), c))) [] $$ [HW0]
     · iunfold os.fileWI; iframe; iframe #
     -- `saveCrc(0)`
     rw [show (W32 0) = 0#32 from rfl] at *
-    wp_apply (wp_saveCrc wl enc (wal.fileWi f) _ _ (fun ys => ys.length ≤ (createStream Mr md).length)
+    wp_apply (wp_saveCrcNE wl enc (wal.fileWi f) _ _ (fun ys => ys.length ≤ (createStream Mr md).length)
         [] [] 0#32 0#32 (fun xs ys hp hy => Nat.le_trans hp.length_le hy) (by rw [hFr]; simp))
       $$ [HwsP] [encoder Henc HW0'] as %serr1 ⟨%pend1, Hencf, Henc, Hr1⟩
     · iexact HwsP
@@ -975,11 +978,13 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
       rcases serr1 with ei | _
       rotate_left
       · exact absurd rfl he1
+      icases HB1 with ⟨HB1, %hWio1⟩
       iunfold os.fileBI at HB1
       icases HB1 with ⟨HB1, -⟩
       iunfold os.fileB at HB1
       icases HB1 with ⟨%o', %mb, %ysb, -, Hf, Hfd, -⟩
       try wp_auto
+      have hWio : ¬ FsNoErrIno := hWio1
       create_seg_exit
     subst he1
     try wp_auto
@@ -989,7 +994,7 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
     imod (typedPointsto_dfractional _ _).dfractional_persist (DFrac.own 1) $$ «$v0» with #Ht1
     have hmdr : recSize (recOf ⟨metadataType, hash.crc32.crc32c (hash.crc32.crc32c 0#32 []) md, md⟩)
         < 2 ^ 47 := recSize_hdr _ _ _ (by decide) (by omega)
-    wp_apply (wp_encode enc (wal.fileWi f) _ _ (fun ys => ys.length ≤ (createStream Mr md).length)
+    wp_apply (wp_encodeGNE enc (wal.fileWi f) _ _ (fun ys => ys.length ≤ (createStream Mr md).length)
         ([] ++ ys1) pend1 (hash.crc32.crc32c 0#32 []) «$a0_ptr» metadataType md hmdr
         (fun xs ys hp hy => Nat.le_trans hp.length_le hy) (by
           have h1 := congrArg List.length hys1
@@ -1020,11 +1025,13 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
       rcases serr2 with ei | _
       rotate_left
       · exact absurd rfl he2
+      icases HB2 with ⟨HB2, %hWio2⟩
       iunfold os.fileBI at HB2
       icases HB2 with ⟨HB2, -⟩
       iunfold os.fileB at HB2
       icases HB2 with ⟨%o', %mb, %ysb, -, Hf, Hfd, -⟩
       try wp_auto
+      have hWio : ¬ FsNoErrIno := hWio2
       create_seg_exit
     subst he2
     try wp_auto
@@ -1052,8 +1059,9 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
         (.pre lg mp md enc lf f (W64 0) (W64 0)
           (os.fileWI f fd (child (child r (tmpName nm)) (walFileName 0 0)) (DFrac.own 1) (DFrac.own 1)
             (⟨i, false, true, lo, lk⟩ : OsFd) m2 (zs2.map (fun c => ((0 : w8), c))))
-          (os.fileBI f fd (child (child r (tmpName nm)) (walFileName 0 0)) (DFrac.own 1) (DFrac.own 1)
-            (⟨i, false, true, lo, lk⟩ : OsFd) m2 (zs2.map (fun c => ((0 : w8), c))))
+          (fun a b => iprop(os.fileBI f fd (child (child r (tmpName nm)) (walFileName 0 0)) (DFrac.own 1)
+            (DFrac.own 1) (⟨i, false, true, lo, lk⟩ : OsFd) m2 (zs2.map (fun c => ((0 : w8), c))) a b ∗
+            ⌜¬ FsNoErrIno⌝))
           (os.fileS f fd (child (child r (tmpName nm)) (walFileName 0 0)) (DFrac.own 1) (DFrac.own 1)
             (⟨i, false, true, lo, lk⟩ : OsFd) m2 (zs2.map (fun c => ((0 : w8), c))))
           (createStream Mr md).length ([] ++ ys1 ++ ys2) pend2
@@ -1080,20 +1088,21 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
       rcases serr3 with ei | _
       rotate_left
       · exact absurd rfl he3
-      ihave Hff : (os.ownFile f fd (child (child r (tmpName nm)) (walFileName 0 0)) (DFrac.own 1) ∗ osFd fd (DFrac.own 1) (⟨i, false, true, lo, lk⟩ : OsFd)) $$ [HBW]
-      · icases HBW with (⟨%a3, %b3, HB⟩ | ⟨%o3, -, HW⟩)
+      ihave Hff : (os.ownFile f fd (child (child r (tmpName nm)) (walFileName 0 0)) (DFrac.own 1) ∗ osFd fd (DFrac.own 1) (⟨i, false, true, lo, lk⟩ : OsFd) ∗ ⌜¬ FsNoErrIno⌝) $$ [HBW]
+      · icases HBW with (⟨%a3, %b3, HB, %hW3⟩ | ⟨%o3, %hW3, HW⟩)
         · iunfold os.fileBI at HB
           icases HB with ⟨HB, -⟩
           iunfold os.fileB at HB
           icases HB with ⟨%o', %mb, %ysb, -, Hf, Hfd, -⟩
-          iframe
+          iframe; ipureintro; exact hW3
         · iunfold os.fileWI at HW
           icases HW with ⟨HW, -⟩
           iunfold os.fileW at HW
           icases HW with ⟨%mb, %ysb, -, Hf, Hfd, -⟩
-          iframe
-      icases Hff with ⟨Hf, Hfd⟩
+          iframe; ipureintro; exact hW3
+      icases Hff with ⟨Hf, Hfd, %hWio3⟩
       try wp_auto
+      have hWio : ¬ FsNoErrIno := hWio3
       create_seg_exit
     subst he3
     try wp_auto
