@@ -31286,3 +31286,29 @@ pass at fork `ffcd2bf`).
   the four details fixed there: the generic pair fact `CIf`; the write kit through the guarded wand (demanded only past
   both reads and both refusals); the chained updates (`au_own` for owners); the backend's read resources routed through
   `reopenK`; and no write-error branch at `a.Sio`.
+
+### 2026-12-10 — `catchUpKit` case (B): the backend holds a member (M5 bootfix step 3, Round 8)
+
+- **Spec:** `bootstrappedWAL.catchUpWithBackend.spec`'s write kit `catchUpKit`
+  (`Proof/go_etcd_io/etcd/server/v3/etcdserver/CatchUpDefs.lean`), case (B). Recorded before the edit.
+- **Defect:** Go writes `SaveSnapshot(&walpb.Snapshot{Index: new(ci), Term: new(ciTerm), ConfState: &cs})`, the conf state
+  always present. `WAL.SaveSnapshot.spec` (`.shared`) needs `walSnapAt walSrvMr sp md al true`: the object's bytes equal
+  `walSrvMr.encSnap md al = snapEnc (walSnapCanon md al)` (`RaftModel/Marshal.lean:39`), and `walSnapCanon`
+  (`RaftModel/Codec.lean:55`) leaves the conf state absent when `md.ConfState' = walCsZero`. With no member in the backend,
+  `buildConfStateFromV3store` returns no keys, `md.ConfState' = walCsZero`, the literal encodes a present empty conf state
+  (`1a 00`) and the canonical encoding nothing there: `walSnapAt` is false for both `al`. The kit admits every `bk` with
+  `membersDecode bk`, empty buckets included (`membersDecode_empty`). (Raft's own snapshot save has the same restriction:
+  `RaftLoopFreeze.lean:658`, `md.ConfState' ≠ walCsZero`.) With a member, the literal (AutoLeave nil, no unknown fields)
+  is `walSnapCanon md false`.
+- **Evidence:** etcd fork `server/etcdserver/bootstrap.go` (`catchUpWithBackend`, case B; `buildConfStateFromV3store`,
+  `confStateFromMembers`); `/shared/tmp/ps2/s0/m5-round8.md`.
+- **Change (before → after):** case (B) of `catchUpKit` gains, beside `membership.membersDecode bk`, the caller's pure fact
+  `(membership.membersOfBk bk).1 ≠ ∅` (the backend holds a member). The graceful callers are unaffected (the kit by
+  contradiction).
+- **Why true of Go:** `ci ≥ 1` (the backend is ahead of the WAL's commit), so the first boot's `ConfChangeAddNode` entries
+  were applied and their members written to the backend. Removing the last voter is refused by default in
+  `mayRemoveMember`/`IsReadyToRemoveVotingMember` (`server.go:1643-1663`, `cluster.go:659-683`); where it is not refused
+  (`strict-reconfig-check=false`, or concurrent removals: `nonissues/raft-remove-last-voter-panic.md`,
+  `nonissues/etcd-concurrent-remove-last-voter.md`), raft's `ApplyConfChange` panics before `cluster.RemoveMember` writes
+  the backend (`server.go:2043-2064`). So no execution empties the backend's members bucket.
+- **Decision:** approved, coordinator-E #84 7594239544 (the Go argument: S0 lead #84 7594311495).
