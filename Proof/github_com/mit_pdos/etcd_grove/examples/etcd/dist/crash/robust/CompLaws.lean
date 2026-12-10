@@ -516,12 +516,6 @@ theorem I_comp_crash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) 
   imod compCrash_open (memberClD c d boot) (memberCfgD d i) (memberIdD d i) P γm ⟨fl, lctx, nh, gs, th, cr⟩
       $$ Hk Hl1 Hcr
     with ⟨#Hcf, %N, %n, %hN, HM, ⟨%w, Hwr, Hlife⟩, #Hai, #Hids, ⟨%da, %ph, Hbody⟩, #HH, Hsk, Hst⟩
-  -- (gap (L), H7-restcrash 2026-12-09, ruled (ii′) by the coordinator) `gapL_revLost` (`robust/DataRep.lean`), the
-  -- premise the data store's crash law (`dataBodyCrashAt`) takes for a crash between a revival's take and its durable
-  -- rename: FALSE in reachable runs, a placeholder for (M′) (a crash-aware `OpenSnapshotBackend.spec`). Never
-  -- discharge it: it reaches only sorry-bearing roots.
-  have hgap : Perennial.EtcdGrove.Robust.gapL_revLost (GF := etcdDistGF) N.c n.g := by
-    sorry
   -- the cluster
   ihave #Hcl : isCluster (memberClD c d boot).γ.cl srvClusterN $$ []
   · iunfold memberCrash.memberClusterFacts at Hcf
@@ -576,7 +570,7 @@ theorem I_comp_crash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) 
       imod compCrash_born (memberClD c d boot) (memberCfgD d i) (memberIdD d i) P ⟨fl, lctx, nh, gs, th, cr⟩
           ⟨fl', lctx, nh', gs', th', cr'⟩ (hR _) (hKB _) (hWA _ _) srvClusterN_rnDurKN etcdCQ (fun _ _ h => h.2)
           (fun _ _ h => h.1) V' hfs hrb walSrvMr_encState_lt N n γn νk h w md da ph
-          ⟨hN.1, hN.2.1, hN.2.2.1, hN.2.2.2.1⟩ hsl hγ ha hb hgap
+          ⟨hN.1, hN.2.1, hN.2.2.1, hN.2.2.2.1⟩ hsl hγ ha hb
           $$ Hcf Hcr Hos Hrest Hic [Hl1 Hl3] Hwr Hsv Hborn Hai Hbody HH Hdu Hhs Hdk Hwk
         with ⟨%γm', %ws, Hd, Hp⟩
       · iapply (lc_split (n := 1) (m := 3)).2
@@ -690,7 +684,7 @@ theorem I_comp_crash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) 
       sorry
     ihave HKn := hKBnone
     imod compCrash_unbornF (memberClD c d boot) (memberCfgD d i) (memberIdD d i) P ⟨fl, lctx, nh, gs, th, cr⟩
-        ⟨fl', lctx, nh', gs', th', cr'⟩ (hWA _ _) hRB V' N n h rfl w k b da ph x hN hk hnp hph hgap hUnsNamed hTornWin
+        ⟨fl', lctx, nh', gs', th', cr'⟩ (hWA _ _) hRB V' N n h rfl w k b da ph x hN hk hnp hph hUnsNamed hTornWin
         $$ Hcf Hcr Hos Hrest Hic Hl3 Hfk Hai Hf1 Hf2 Hdf Hun Hunb Hids Hbody HH HKn Htk
       with ⟨%γm', Hd, Hp⟩
     imodintro

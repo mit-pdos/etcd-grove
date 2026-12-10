@@ -30418,6 +30418,23 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   No axiom, no `sorry`, no law, no premise added.
 - **Decision:** the plan of record for M′ C2/C3 (proving-2 #92 7580302016, handoff `logs/h7/lend/handoff.md`); file list
   #92 7580391663. Reviewed with the MR.
+- **Amendment (2026-12-10, C3 as built, d4 M′ lead round 3):** change 5 is implemented, with two refinements of the
+  design, both robust-scaffold-internal (defs tier, no `Spec/` text, no trust-base definition, no law, no premise):
+  - **The kit.** `snapCrash.reviveG R sd V' img ko` holds, for `ko = some (j, Dj)`: a fraction of `sd`'s path at `R`
+    naming `Js`; a **half claim** on `<j>.snap.db` in `Js`; the crash's entry there, `V'.now.entry Js (snapDBName j) =
+    some (.file x)` (the caller reads it first, with `nameCrash_crash` on the lend record, or with `dataRen_pairCrash` on
+    the committed record); `fileHoldsMDurS x Dj`; and `□ img j Dj`. The half claim is used only to refute `j ∈ M ∪ F`
+    (their claims there are whole: `reviveG_notIn`). So no `ko ∉ M`/`ko ∈ E` premise is needed.
+  - **The weakening.** It is one non-persistent wand, `HW : ∀ S, □ (∀ i, ⌜S i⌝ → Rm i) -∗ □ (∀ i, ⌜S i ∧ kidx ko ≠ some
+    i⌝ → Rm' i)` (`bodyCrashK`, `snapDir_crashRaw_at`), and not `□ ∀ j, Rm j -∗ Rm' j`. Its instance is
+    `DataCrash.dataRmW`. With no take made, the floor's half of the take token sits inside the wand and refutes every
+    mark (`dataRmW_free`, via `□ (P ∨ Q) ⊢ □ P ∨ □ Q`). Lent, and committed-lost: the mark agrees only at the revived
+    index (`dataRmW_mark`). Done, and committed-kept: the counter is past the mark's index (`dataRmW_done`).
+
+  The committed-kept case raises `γix` to `max x j` and `γrm` to `max n (j + 1)` inside the ren arm's crash
+  (`x' ≤ cl.idx Ds` from the record's `j ≤ cl.idx Ds`). `gapL_revLost` is deleted. `dataBodyCrashAt` and the comp
+  crash lemmas lose `hgap`. `I_comp_laws`'s `have hgap … := by sorry` is deleted: the edit only deletes a premise and
+  its `sorry`, and puts no proof into a law (E's S0 gate, #92 7581036089).
 
 ### 2026-12-10 #92 d4 M′: `hB2`'s read-stability (thm-A review finding 8, confirmed by proving-2's verdicts)
 

@@ -424,7 +424,7 @@ theorem keepMK_ne {V' : Hist} {J : Ino} {E : GMap w64 Unit} {M : GMap w64 Data} 
   rcases ko with _ | ⟨j, Dj⟩
   · rfl
   · have h : ¬ i = j := fun h => by subst h; exact hk ⟨Dj, rfl⟩
-    simp only [keepMK, h, if_false]
+    simp only [keepMK, h, ↓reduceIte]
 
 theorem kidx_ne {ko : Option (w64 × Data)} {i : w64} (hk : ¬ ∃ Dj, ko = some (i, Dj)) : kidx ko ≠ some i := by
   rcases ko with _ | ⟨j, Dj⟩
@@ -444,11 +444,11 @@ theorem reviveAt_ne (R : Roots) (sd : GoString) (V' : Hist) (img : w64 → Data 
   rcases ko with _ | ⟨j, Dj⟩
   · rfl
   · have h : ¬ i = j := fun h => by subst h; exact hk ⟨Dj, rfl⟩
-    simp only [reviveAt, h, if_false]
+    simp only [reviveAt, h, ↓reduceIte]
 
 theorem reviveAt_eq (R : Roots) (sd : GoString) (V' : Hist) (img : w64 → Data → IProp GF) (i : w64) (Dj : Data) :
     reviveAt R sd V' img (some (i, Dj)) i = reviveG R sd V' img (some (i, Dj)) := by
-  simp only [reviveAt, if_true]
+  simp only [reviveAt, ↓reduceIte]
 
 /-- No kit outside the list. -/
 theorem bigSepL_reviveEmp (R : Roots) (sd : GoString) (V' : Hist) (img : w64 → Data → IProp GF)

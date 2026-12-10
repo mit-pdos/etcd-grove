@@ -295,9 +295,9 @@ structure DataG where
   /-- (W1 rev., H7-d11, 2026-12-09) the removal window's token: in the `.first` arm's rest disjunct, or the WAL store's
   `compPendK` (`walPendLent`) while the window holds the lent half; per generation, no tie -/
   γwt : GName
-  /-- (gap (L), H7-restcrash 2026-12-09, ledger "gap (L) as the premise `gapL_revLost`") the generation's revival take,
-  one-shot: whole at `none` (`dataTakeFree`) until the take, which discards it at `some j` (`dataTakeMark g j`); the
-  born arms' removal counter (`dataFloorT`) is past the floor only at a mark -/
+  /-- (gap (L), H7-restcrash 2026-12-09; #92 d4 M′ C3, ledger "#92 d4 M′ C2/C3": `gapL_revLost` retired) the
+  generation's revival take, one-shot: whole at `none` (`dataTakeFree`) until the take, which discards it at `some j`
+  (`dataTakeMark g j`); the born arms' removal counter (`dataFloorT`) is past the floor only at a mark -/
   γtk : GName
   /-- (H7-dataB, 2026-12-09, ledger "the first start's torn open lend") a first start's crash-mode open: its token (one open
   per first start, create or torn) -/
@@ -1214,14 +1214,6 @@ theorem dataFloorA_lb (c : DataN) (x : Nat) : dataFloorA c x ⊢ dataFloorA c x 
   iintro ⟨Hx, Hr⟩
   ihave #Hlb := monoNatLbOwn_get c.γix 1 x $$ Hx
   iframe Hx Hr Hlb
-
-/-- **Gap (L)** (H7-restcrash 2026-12-09, ruled (ii′) by the coordinator; `SCAFFOLD.md`, M4 Bt-REV, OPEN):
-FALSE in reachable runs (crash between a revival's take and its durable rename); placeholder for (M′); never discharge.
-It says that the generation's take at `j` comes with the index floor at `j` (the take's durable rename done), which
-`OpenSnapshotBackend.spec` (taking the snapshot's file whole) gives no way to prove of a crash in that window. Taken by
-the data store's crash law (`dataBodyCrashAt`) and passed up, unconsumed, to `I_comp_crash`'s `sorry`. -/
-def gapL_revLost (c : DataN) (g : DataG) : Prop :=
-  ∀ (j : w64) (Js : Ino), ⊢ dataTakeMark (GF := GF) g j Js -∗ monoNatLbOwn c.γix (uint.nat j)
 
 end floorG
 
@@ -2411,7 +2403,6 @@ abbrev dataBodyCrashAt (ph : DataPh) : Prop :=
     config.snapDirOf c.dd = joinPath c.dd [go!"member", go!"snap"] →
     (∀ i, PathFits (snap.snapDBPath (config.snapDirOf c.dd) i)) →
     (∀ jd, (c.dd, jd) ∈ c.R → ∀ i ∈ D, ∀ j b, WalFs.TDesc V'.now jd j → V'.now.entry j b ≠ some (.file i)) →
-    gapL_revLost (GF := GF) c g →
     ⊢ crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) D tt V' -∗
       crashed (hC := (atCtxD L).goose_crashGS) -∗ osSharedInv (L := atCtxD L') c.R -∗ £ 1 -∗ £ 1 -∗ £ 1 -∗
       ([∗list] j ∈ Js, osNames (L := atCtxD L') j (.except []) (DFrac.own 1) (namesOf V' j (.except []))) -∗

@@ -683,7 +683,7 @@ running) and `memberInvR` (at `compX`). Theorem A' and the facade are unchanged:
   | ↳ `dataBootF_snapLeft` (DataBootF) | gap 4, **proved** (#92 7575931056; design 7577528196, approved 7577585910; etcd-grove-d4, 2026-12-10, branch `robust-snaplend-r2/2026-12-10`) | `dataIdleFresh`'s arm 3 at the boot (`member/snap` left by a crash: `compLeft_split`'s spine disjunct; arms 1-2 refuted by the spine's claim on `member`, `dataSpine_excl`). The store at `.first`'s second disjunct `dataFirstLeft` (DataRep: the arm's rows as the idle has them, images unset, `γdr` whole), code's side `dataCodeF`'s spine arm `dataCodeFS`; its crash `dataBody_crash_firstLeft` over `dataIdleFresh_crash3` (moved into DataCrash). Every `.first` step refutes `dataFirstLeft` at code's `γdr` half (`dataFirstLeft_rowC`): no step from it yet, rows below. A spec/proof gap, not an etcd bug (#92 7575986650; what `member/snap` can hold before the birth: `nonissues/etcd-snapdir-prebirth-leftovers.md`) |
   | `I_comp_boot_image` | (2) `.image w` | proving-2 (`RestartLaws.lean`) |
   | `I_comp_crash` | (3) | **wired** (H7-restcrash, 2026-12-09, `CompLaws.lean`; unbuilt at 9e6dca678c): `compCrash_open`, the mark (`compWalLife_mark`) and `compCrash_life`; born at slot arm (i) by `compCrash_born`; not born at arm (iii) with the store fresh by `compCrash_unbornF` (`CompCrashUnborn.lean`); the other not-born cases refuted (arms (i)/(ii) by `srvDurKeep_unborn`/`raftState_excl` against `compX.unborn`, the closed store by `walClosedK_unborn`, the open store by `walHdl_PS` with arm (iii)'s `walHdlP`, gap (a)). Exactly four commented `sorry` haves, rows below |
-  | ↳ `hgap` | gap (L) | `gapL_revLost N.c n.g`: FALSE in reachable runs (a crash between a revival's take and its durable rename); fix (M′), a crash-aware `OpenSnapshotBackend.spec`. Never discharged; reaches only sorry-bearing roots |
+  | ~~↳ `hgap`~~ | gap (L) | **retired** (#92 d4 M′ C3, ledger "#92 d4 M′ C2/C3", change 5): the crash revives the take's index (`snapCrash.snapDir_crashRaw_at`'s kit, `DataCrash.dataFloor_crashK`, `dataRen_pairCrash`), so `dataBodyCrashAt` takes no `gapL_revLost`; the `have hgap … sorry` and the def are deleted |
   | ↳ `hB2` | B-ii | parked with F12 (E): a born WAL at slot arm (ii) (raft's state before `newRaftNode`, the WAL opened with its history or not opened); the whole case's entailment to `∃ γm' ds', compDisk ∗ slotProto` |
   | ↳ `hUnsNamed` | gap 4(b), point 5 / F12 (E) | `∀ md, k = .unsaved md → phaseOk C .none b`: exactly `phaseOk C .none b` at `compCrash_unbornF`'s case-3 row (an unnamed, or not known named, clean WAL at `k = .unsaved md` that the crash drops to `.none`); used only at that row's `.none` outcome |
   | ↳ `hTornWin` | tornstore task (i), lands with vse-final | `Discard`'s window on a torn WAL (`walFreshK_row`'s `walUnnTornAt` disjunct) across the crash, in `compCrash_dataLeftF`'s `hW` shape, to `compRowOut`; its crash is `walNoneT`, not `walRepC .none`, until the `.none` loosening |
@@ -1434,7 +1434,9 @@ No `sorry`, no `axiom`; defs tier; `lake build` of `BootRestartComp` passes on t
   `compCrash_dataF`, `compCrash_dataClosed`, `compCrash_dataLeftF`, `compCrash_dataLeftM`, `compCrash_born`) pass up,
   unconsumed, to `I_comp_crash`'s existing `sorry` (CompLaws.lean, its comment). FALSE in reachable runs; never
   discharged. Not a law: no witness row. ((i′), the premise on `dataBoot_born`, was refused: its only caller is the
-  sorry-free witness `Witness.dataBirth_boot`.)
+  sorry-free witness `Witness.dataBirth_boot`.) **Retired by M′ C3 (2026-12-10):** the crash weakens `dataRmG` from
+  the floor's take state (none: the floor's take half refutes the mark; lent or the lent rename lost: the index revived
+  into the snapshot directory; done or the rename kept: the counter past it), so `gapL_revLost` and `hgap` are gone.
 - **(M′) PAUSED (coordinator 2026-12-09), at `robust-scaffold-restcrash/2026-12-09` `121b4f69e3`, not on l2.** M′ had
   grown to six specs, the rename and a new Fs ghost fragment; gap (L) stays the named, flagged `gapL_revLost` above.
   Where it stopped (`/shared/tmp/zeldovich-coordinator/nomode-n3/logs/h7/lend/handoff.md`, last "Handoff point"): (a‴)
@@ -1450,8 +1452,7 @@ No `sorry`, no `axiom`; defs tier; `lake build` of `BootRestartComp` passes on t
 
 ## Follow-ups (not landing blockers)
 
-- **Landing checklist (gap (L)):** the trust-base report must show `gapL_revLost` reaching only sorry-bearing roots
-  (today: unconsumed below `I_comp_crash`'s `sorry`).
+- ~~**Landing checklist (gap (L))**~~: `gapL_revLost` retired by M′ C3 (2026-12-10).
 - **Gaps toward a closed `etcd_robust`:** (L) a crash between a revival's take and its durable rename (Bt-REV's OPEN
   above; fix (M′), a crash-aware `OpenSnapshotBackend.spec`).
 
