@@ -103,7 +103,11 @@ zap logger, a feature gate `nil` or answering `NonBlockingDefrag`, `ETCD_VERIFY`
 file's name free (`bootstrapSnapshot`'s post): no error, and the record `bk` with `bootOk`'s backend
 rows (`bootBackendRows`: `Hci … Hbfile` but `Hnew`), the constructor's post `Hnew` over the data `D`
 it leaves (`bootBackendNew`), `D`'s facts (`bootBackendData`: `Hm0`, `HD`, the rest buckets empty,
-`HmEmpty`), no snapshot, and one write-back token (`Finalize`'s session's). `γA`, `cil`, `d`, `D` are
+`HmEmpty`), no snapshot, and one write-back token (`Finalize`'s session's). (#92 item 8, 2026-12-10) The path row's frame
+is the open's `Qo0` when the file existed, and when the open created it (`!beExist`: `syncBackendDir`, `bootstrap.go:332-340`
+at the fork's ffcd2bf, fsyncs `member/snap`) the caller's synced frame `Qs0`, which its sync law `bootSyncLaw mf Qo0 Qs0`
+makes from the sync's `osCommitLb n` at the bound `n` the law reads off `Qo0` (the claim on `db`'s `next`, one past the
+create entry: `backend.nameAtFQJ_syncLaw`). `γA`, `cil`, `d`, `D` are
 existential. Not `HDr`'s membership buckets: `Finalize`'s `SetBackend` creates them
 (`bootstrappedCluster.Finalize.spec`).
 

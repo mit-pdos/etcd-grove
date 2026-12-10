@@ -185,7 +185,8 @@ open Fs in
 ffcd2bf): the backend file's directory is the snapshot directory (`snap.backendPath_dir`), whose spine and call
 permission the output holds in either mode (plain: `bPath`'s `nameAtF`; crash: `nameDirF`), lent to the sync and given
 back; `theFs`'s `FsNoErrAll` gives `FsNoErrOn`, the name's `PathFits` the directory's. The commit bound is taken at
-`osLogLb 0` and dropped: `bootstrapBackend.spec`'s post does not export it (yet). -/
+`osLogLb 0` and dropped (the restart arms'); the first start exports it through the caller's sync law
+(`wp_syncBackendDir_outL`, #92 item 8). -/
 theorem wp_syncBackendDir_out (hSBD : syncBackendDir.spec (GF := GF) (hG := hG))
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdd : cfg.DataDir'.length < 2 ^ 60)
     {γ : BNames} {P : BParams} {W Pk : BNames → IProp GF} {nf : Bool}
