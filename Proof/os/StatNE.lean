@@ -32,15 +32,16 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [os.Assumptions] [go.BasicIntoValInj]
 
-/-- `wp_stat_dirS`, an error only when the file system can fail on `p`. -/
-theorem os.model.wp_stat_dirSW (op p : GoString) (R : Roots) (J : Ino) (dq : DFrac) (qc : Qp) :
+/-- `wp_stat_dirS`, an error only when the file system can fail on `p`, of a directory's mode
+(`os.ownFileStatDir`: `IsDir` true). -/
+theorem os.model.wp_stat_dirSWD (op p : GoString) (R : Roots) (J : Ino) (dq : DFrac) (qc : Qp) :
     {{ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R p dq J ∗ osCallPerm (callKey R p) qc }}
       (App (App (Val (@! os.modelStat)) (Val #op)) (Val #p))
     {{ (fi : GoInterface) (err : GoInterface), RET (PairV #fi #err); osPathS R p dq J ∗
         osCallPerm (callKey R p) qc ∗
         ((∃ (fs : Loc) (sz : w64), ⌜err = interface.nil ∧
             fi = interface.mkOk (go.GoType.PointerType os.fileStat.ty) #fs⌝ ∗
-            os.ownFileStat fs sz) ∨
+            os.ownFileStatDir fs sz) ∨
          ⌜err ≠ interface.nil ∧ ¬ FsNoErrAt p⌝) }} := by
   wp_start as ⟨#Hos, #Hsi, Hp, Hperm⟩
   imod osLogLb_0 with #Hlb
@@ -92,7 +93,8 @@ theorem os.model.wp_stat_dirSW (op p : GoString) (R : Roots) (J : Ino) (dq : DFr
     try wp_auto
     wp_apply filepathlite.Base.wp_lex as %nm _
     try wp_auto
-    wp_apply os.wp_modelMode as %x
+    try simp only [os.ModeDir]
+    wp_apply os.wp_modelModeDir as %x %hx
     ipersist name
     ipersist size
     ipersist mode
@@ -102,13 +104,15 @@ theorem os.model.wp_stat_dirSW (op p : GoString) (R : Roots) (J : Ino) (dq : DFr
     iframe
     ileft
     iexists «$r0_ptr», _
-    unfold os.ownFileStat
+    unfold os.ownFileStatDir
     isplitr
     · ipureintro; exact ⟨rfl, rfl⟩
     isplitl []
     · iassumption
     isplitl []
-    · iexists _; iassumption
+    · iexists _; isplitr
+      · iassumption
+      · ipureintro; exact hx
     iexists _
     iassumption
   · iclear Hfd
@@ -128,6 +132,28 @@ theorem os.model.wp_stat_dirSW (op p : GoString) (R : Roots) (J : Ino) (dq : DFr
     rcases hw hne with h0 | h4
     · exact he0 h0
     · exact he4 h4
+/-- `wp_stat_dirS`, an error only when the file system can fail on `p`. -/
+theorem os.model.wp_stat_dirSW (op p : GoString) (R : Roots) (J : Ino) (dq : DFrac) (qc : Qp) :
+    {{ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R p dq J ∗ osCallPerm (callKey R p) qc }}
+      (App (App (Val (@! os.modelStat)) (Val #op)) (Val #p))
+    {{ (fi : GoInterface) (err : GoInterface), RET (PairV #fi #err); osPathS R p dq J ∗
+        osCallPerm (callKey R p) qc ∗
+        ((∃ (fs : Loc) (sz : w64), ⌜err = interface.nil ∧
+            fi = interface.mkOk (go.GoType.PointerType os.fileStat.ty) #fs⌝ ∗
+            os.ownFileStat fs sz) ∨
+         ⌜err ≠ interface.nil ∧ ¬ FsNoErrAt p⌝) }} := by
+  wp_start as Hpre
+  wp_apply os.model.wp_stat_dirSWD $$ Hpre as %fi %err ⟨Hp, Hperm, Hres⟩
+  iapply HΦ
+  iframe
+  icases Hres with (⟨%fs, %sz, %hfe, Hfs⟩ | %herr)
+  · ileft
+    iexists fs, sz
+    isplitr
+    · ipureintro; exact hfe
+    · iapply os.ownFileStatDir_ownFileStat $$ Hfs
+  · iright; ipureintro; exact herr
+
 /-- `model.stat(op, d/b)` of the regular file `i` (a fraction of a claim on names containing `b`; no
 `OsMeta`): a `fileStat` of some size, or an error only when the file system can fail on `d/b`. -/
 theorem os.model.wp_stat_fileAnySW (op d b : GoString) (R : Roots) (j i : Ino) (N : NameSet)
@@ -258,6 +284,24 @@ theorem os.model.wp_stat_fileAnySW (op d b : GoString) (R : Roots) (j i : Ino) (
     rcases hw he0 with h4 | hn
     · exact he4 h4
     · exact hn hne
+
+/-- `os.Stat(p)` of the directory `J` (a spine to it), an error only when the file system can fail
+on `p`; on success a directory's mode (`os.ownFileStatDir`: `IsDir` true). -/
+theorem os.Stat.wp_dirSWD (p : GoString) (R : Roots) (J : Ino) (dq : DFrac) (qc : Qp) :
+    {{ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R p dq J ∗ osCallPerm (callKey R p) qc }}
+      (App (Val (@! os.Stat)) (Val #p))
+    {{ (fi : GoInterface) (err : GoInterface), RET (PairV #fi #err); osPathS R p dq J ∗
+        osCallPerm (callKey R p) qc ∗
+        ((∃ (fs : Loc) (sz : w64), ⌜err = interface.nil ∧
+            fi = interface.mkOk (go.GoType.PointerType os.fileStat.ty) #fs⌝ ∗
+            os.ownFileStatDir fs sz) ∨
+         ⌜err ≠ interface.nil ∧ ¬ FsNoErrAt p⌝) }} := by
+  wp_start as Hpre
+  try wp_auto
+  wp_apply os.model.wp_stat_dirSWD $$ Hpre as %fi %err Hpost
+  try wp_auto
+  iapply HΦ
+  iexact Hpost
 
 /-- `os.Stat(p)` of the directory `J` (a spine to it), an error only when the file system can fail
 on `p`. -/
