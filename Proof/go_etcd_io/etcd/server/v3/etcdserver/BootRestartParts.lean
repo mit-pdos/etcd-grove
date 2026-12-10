@@ -45,9 +45,9 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 `backend.onFs`, as `bootFs.dirFresh`): the directory `d` (shorter than `2^60` bytes), a spine to it and its
 call permission at some fractions, and the claim on its name `.touch` whole, naming nothing. What
 `IsDirWriteable(d)` takes (`IsDirWriteable.spec`) and, on success, gives back. (Not covered: a leftover
-probe file, which a crash between `IsDirWriteable`'s `WriteFile` and `Remove` leaves; `IsDirWriteable
-.specFile` covers it, with a `fmt`-printable error since 2026-12-03, so a later widening can take
-`.touch` absent or a file, as `TouchDirAll.specExisting` does.) -/
+probe file, which a crash between `IsDirWriteable`'s `WriteFile` and `Remove` leaves; `IsDirWriteable.spec`
+covers it since hNS H7 N2-os item 5 (`specFile` folded in), so a later widening can take `.touch` absent or a
+file, as `TouchDirAll.spec` (`.dir`) does.) -/
 def bootFs.memberProbe (d : GoString) : IProp GF :=
   backend.onFs iprop(∃ (R : Fs.Roots) (J : Fs.Ino) (dq : DFrac) (hJ : Fs.NamesH) (qc : Qp),
     ⌜d.length < 2 ^ 60 ∧ hJ.cur !! go!".touch" = none⌝ ∗ Fs.osInv ∗ Fs.osSharedInv R ∗

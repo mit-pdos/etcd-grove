@@ -28,17 +28,17 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 theorem bootstrapStorage.wp_proof (hNew : bootstrapNewWAL.spec (GF := GF) (hG := hG)) :
     bootstrapStorage.spec (GF := GF) (hG := hG) := by
-  intro cfg bkl wl c bc dq dqc cid Hnf
+  intro cfg bkl wl c bc dq dqc cid Hnf a Q1 Q2
   by_cases hw : wl = null
   · -- a first start: `bootstrapNewWAL`, then the record
     subst hw
     have Hnf := Hnf rfl
     simp only [↓reduceIte]
-    wp_start as ⟨#Hzlg, Hwp, Hc, Hcid⟩
+    wp_start as ⟨#Hzlg, Hwp, Hus, Hc, Hcid⟩
     wp_auto
-    wp_apply (hNew cfg c bc dq dqc cid Hnf) $$ [Hwp Hc Hcid]
+    wp_apply (hNew cfg c bc dq dqc cid Hnf a Q1 Q2) $$ [Hwp Hus Hc Hcid]
       as %w ⟨%bw, Hw, %Hbw, Hboot, Hc, Hcid⟩
-    · iframe Hwp Hc Hcid; iframe #
+    · iframe Hwp Hus Hc Hcid; iframe #
     try wp_auto
     iapply HΦ
     iexists (bootstrappedStorage.mk bkl w), bw

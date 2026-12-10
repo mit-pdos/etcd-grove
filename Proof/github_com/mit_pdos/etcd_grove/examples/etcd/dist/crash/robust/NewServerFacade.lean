@@ -1,0 +1,149 @@
+/- Lean-first (no Rocq counterpart).
+
+**PROTOTYPE (issue #92, M0; branch `robust-scaffold-thma/2026-12-09`, not for landing).** The member-disk interface's two
+dist-shaped laws and its law bundle, for theorem A's restatement (`ThmA.lean`):
+- (1) `MemberDiskI.first.law`: `memberFirst_of_share.law`'s shape (`MemberCrashBoot.lean`), its target the interface's
+  `memberPcRD` (in place of `memberPcD`);
+- (4) `MemberDiskI.newServer.law`: the one `NewServer` step over `code`. Its post is exactly what the member's crash
+  boot uses downstream of `NewServer`: `MainLogger.nsStepC`'s (`MainLoggerRun.lean`), i.e. `memberBuiltLK true … γl`
+  at some request names `ρ` whose KV names are `kvCongr` to the cluster view's, or an error with the thread token.
+  Its precondition is `NewServer.specCase`'s with every row that the slot, the custody or a proto row fed (the data
+  directory `srvMemberDir κ … ds`, `bootContract κ … ds`, `Hsrl`, `srvReqIds`, `kvMember`, the lessor's and auth names,
+  the network) replaced by `code γm L ds` and the persistent start facts the realization builds them from (the
+  dist server package's initialization, the logger, the configuration's representation, the member's address facts
+  `memberDistFacts`, the cluster's facts), and `NewServer`'s own call shape (`nsStepC`'s: the configuration `memberCfg`,
+  the cluster map, the URLs, the feature gate, `noProxyEnv`, the thread token);
+- `MemberDiskI.Laws`: (1)-(5) for member `i` of a deployment `d` at the start's names `c` and bootstrap log `boot`.
+-/
+module
+
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.Facade
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.ClusterStartC
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.MemberBoot
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MemberDefs
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainLoggerRun
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.S5Interim
+public import Proof.go_etcd_io.etcd.client.pkg.v3.verify.Env
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace etcd_dist
+namespace Robust
+
+open Iris Iris.BI Net go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver etcdstart
+open github_com.mit_pdos.etcd_grove.examples.etcd.dist
+open Perennial.EtcdGrove.Robust (MemberDur)
+
+section defs
+variable {GF : BundledGFunctors} [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt]
+  [go_gctx : GoGlobalContext] [lctx : GoLocalContext] [go.Semantics]
+  [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+  [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
+
+attribute [local instance] GooseGlobalGS.gooseInvGS
+
+/-- **Member `i`'s generation `L`, before its boot, over the interface** (`memberPcD`'s shape): `memberPcR` at the
+start's names, with the start's address facts. -/
+def memberPcRD (I : MemberDiskI GF) (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat)
+    (L : GooseLocalGS GF) : IProp GF :=
+  iprop(memberPcR I (memberClD c d boot) L ∗ memberDistFacts c d boot i)
+
+/-- **The generation slot over the interface** (today's `memberCrash.memberGenSlot`, the keep slot replaced by the
+interface's `keep`): allocated at the start of generation `L`'s run with its `memberGenR`; the boot opens it at
+`NewServer`'s step, runs (2) and closes it at the booted arm with a later credit, the run's token `γb` and the keep;
+the crash handler opens it with its token `γh` and `crashed`, and leaves both. -/
+def memberGenSlotR (I : MemberDiskI GF) (C : MemberCl) (γh γb : GName) (L : GooseLocalGS GF) : IProp GF :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
+  inv memberRobustN iprop(memberGenR I C L ∨
+    (£ crashCredits ∗ token (GF := GF) γb ∗ ∃ γm : GName, I.keep γm L) ∨
+    (crashed (hC := L.goose_crashGS) ∗ token (GF := GF) γh))
+
+end defs
+
+section laws
+
+attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
+  etcdNetExts_hasReflect etcdNetExts_hasClock etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS etcdFsSemOk
+
+/-- **(1) first**: the start's share of member `i`, its machine's file start resources and the empty package state
+give the first generation's `memberPcRD` (`memberFirst_of_share.law`'s shape; P3). -/
+abbrev MemberDiskI.first.law [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+    [go_etcd_io.etcd.client.v3.Assumptions] [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+    [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+    [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
+    (I : MemberDiskI etcdDistGF) (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat) : Prop :=
+  ∀ (L : GooseLocalGS etcdDistGF) (m : Member) (σ : state),
+    L.goose_go_local_context = lctx → d.members[i]? = some m → ServerStart m σ →
+    ⊢ memberShareD c .none d (distPs d) (distCtxs d) boot i -∗
+      Net.fsStartResG L (extLocal Fs.fsExt σ.world) -∗
+      ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗
+      memberPcRD I c d boot i L
+
+/-- **(4) newServer**: in generation `L` (at the statement's Go context, its thread bound `etcdThreads`, `ETCD_VERIFY`
+off), from the dist server package's initialization, the logger, member `i`'s configuration `cv`, its address facts,
+the cluster's facts and the boot program's side `code γm L ds`, the `NewServer` step of `MainLogger`'s run at keep mode
+`true`, any lessor name, the start's network names `memberNet c.net (dirD d) c.γ`, member `i`'s id, lease mode `.none`
+and the cluster's view (`MainLogger.nsStepC`: `NewServer(cfg)` at the member's configuration either fails with the
+thread token or builds the member, `memberBuiltLK true … γl`, at request names `kvCongr` to the view's). -/
+abbrev MemberDiskI.newServer.law [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+    [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
+    [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
+    [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+    [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+    [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
+    (I : MemberDiskI etcdDistGF) (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat) : Prop :=
+  ∀ (L : GooseLocalGS etcdDistGF) (γm : GName) (ds : MemberDur)
+    (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (lg : Loc),
+    L.goose_go_local_context = lctx →
+    @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
+    letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+    EtcdVerifyOff (GF := etcdDistGF) →
+    (⊢ isPkgInit (PROP := IProp etcdDistGF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server -∗
+      zapLoggerOk lg -∗ configRepr cv d i -∗
+      memberDistFacts c d boot i -∗
+      etcdstart.clusterFacts (memberClD c d boot).γ (memberClD c d boot).γk (memberClD c d boot).issued
+        (memberClD c d boot).cnt (memberClD c d boot).wn (memberClD c d boot).fs (memberClD c d boot).gen -∗
+      I.code γm L ds -∗
+      server.MainLogger.nsStepC true (fun _ => True) cv lg (d.members.map peerOf)
+        (memberNet c.net (dirD d) c.γ) (memberIdD d i) .none (c.view false))
+
+/-- **What the start gives of the names** the laws are required at (item 6, `SlotRealize.lean` R4): the member's
+cluster names' pure relations (`memberClOk`) and the cluster's bootstrap log and conf-change rule. `clusterStartDCC`
+derives both from the start (`ClusterOk`); today's boot (`memberGen_boot.law`) and `NewServer`'s first arm take them, so
+the laws are asked only at names that have them. (F8, C3) And the bootstrap log's facts `BootFacts d boot` (a persistent,
+protocol-level premise the caller already holds: `clusterStartDCC_R` takes it, and A's `BootPremises` gives it), which
+`NewServer`'s step reads at the law's `boot` (`bootstrap`'s first-start contract's log, the crash contract's deployment
+facts `crashLawFacts_dist`). -/
+def MemberDiskI.StartOk (c : ClusterNames) (d : Deployment) (boot : List LogEntry) : Prop :=
+  memberClOk (memberClD c d boot) ∧ (c.γ.boot = LogEntry.toEntries boot 0 ∧ c.γ.rule = srvRule (W64 0) c.γ.boot) ∧
+    BootFacts d boot
+
+/-- **The interface's laws for member `i`** of a deployment `d` at the start's names `c` and bootstrap log `boot`:
+(1) `first`, (2) `boot`, (3) `crash` and (5) `restCrash` at the deployment's crash premise `etcdCQ`, (4) `newServer`. -/
+structure MemberDiskI.Laws [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+    [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
+    [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
+    [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+    [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+    [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
+    (I : MemberDiskI etcdDistGF) (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat) : Prop where
+  first : MemberDiskI.first.law I c d bl i
+  boot : MemberDiskI.boot.law I (memberClD c d bl) (memberIdD d i)
+  crash : MemberDiskI.crash.law I etcdCQ
+  restCrash : MemberDiskI.restCrash.law I (memberClD c d bl) etcdCQ
+  newServer : MemberDiskI.newServer.law I c d bl i
+
+end laws
+
+end Robust
+end etcd_dist
+end EtcdGrove
+end Perennial
+
+end

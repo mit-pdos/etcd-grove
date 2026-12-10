@@ -29,6 +29,24 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [os.Assumptions]
 
+/-- An `osAUnc` whose outcome `none` holds of its precondition commits with `none`, no step, given
+the crash token. -/
+theorem os.osAUnc_commit_none {A : Type} (α : IProp GF) (β Q : Option A → IProp GF)
+    (hβ : α ⊢ β none) :
+    ⊢ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ osAUnc α β Q ={⊤}=∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q none := by
+  iintro Hnc Hau
+  ihave Hacc := osAUnc_unfold α β Q $$ Hau
+  unfold osAUncPre
+  imod (fupd_mask_subseteq (show osAuMask ⊆ (⊤ : CoPset) from fun _ _ => CoPset.mem_full)) with Hmc
+  imod Hacc $$ Hnc with ⟨Hα, Hnc, Hcl⟩
+  icases Hcl with ⟨-, Hco⟩
+  ihave Hβ := hβ $$ Hα
+  imod Hco $$ %none Hβ with HQ
+  imod Hmc
+  imodintro
+  iframe
+
 /-- An atomic update whose outcome `none` holds of its precondition commits with `none`, no step. -/
 theorem os.osAU_commit_none {A : Type} (α : IProp GF) (β Q : Option A → IProp GF)
     (hβ : α ⊢ β none) : osAU α β Q ⊢ |={⊤}=> Q none := by
@@ -136,20 +154,25 @@ theorem os.MkdirAll.wp_proofS : os.MkdirAll.specS (GF := GF) (hG := hG) := by
     cases e with
     | ok ie2 =>
       -- the parent's `MkdirAll` failed: no `Mkdir`, the update commits with `none`
-      imod os.osAU_commit_none _ _ Q (by dsimp only [mkOut]; exact .rfl) $$ Hau with HQ
+      iapply (wp_ncfupd _ _ (by rfl))
+      iintro Hnc
+      imod os.osAUnc_commit_none _ _ Q (by dsimp only [mkOutN, mkNew]; iintro H; iframe H) $$ Hnc Hau
+        with ⟨Hnc, HQ⟩
+      imodintro
+      iframe Hnc
       try wp_auto
       iapply HΦ
       isplitr
       · first | iapply fmtErrorOkOrNil_nil | iexact He | iexact Hfe
       iframe
-      dsimp only [mkOut, mkNew]
+      dsimp only [mkOutN]
       iframe
       ipureintro; intro hc; cases hc
     | nil =>
     try wp_auto
     try rw [show (go!"os.Mkdir" : GoString) = os.Mkdir from rfl]
-    wp_apply os.Mkdir.wp_proofS (joinPath r0 cs) b perm R j (DFrac.own qd) h q r Q hb hn hq hmo
-      $$ [Hp Hperm Hn Hau] as %e ⟨#Hfe, Hp, Hperm, %o, %ho, HQ, Hout, Hnew⟩
+    wp_apply os.Mkdir.wp_proofSnc (joinPath r0 cs) b perm R j (.only [b]) (DFrac.own qd) h q r Q hb hbN hn hq
+      hmo $$ [Hp Hperm Hn Hau] as %e ⟨#Hfe, Hp, Hperm, %o, %ho, HQ, Hout⟩
     · (try rw [hkr]); (try rw [hkb]); iframe; iframe #
     (try rw [hkr]); (try rw [hkb])
     cases e with
@@ -166,7 +189,7 @@ theorem os.MkdirAll.wp_proofS : os.MkdirAll.specS (GF := GF) (hG := hG) := by
     cases o with
     | none =>
       -- nothing logged: `d/b` is still absent
-      isimp only [mkOut] at Hout
+      isimp only [mkOutN] at Hout
       wp_apply os.Lstat.wp_absentS (joinPath r0 cs) b R j (.only [b]) _ (DFrac.own q) h 1 hb hbN hn
         $$ [Hp Hout Hperm] as %fi %err ⟨Hp, Hout, Hperm, %herr2⟩
       · (try rw [hkr]); (try rw [hkb]); iframe; iframe #
@@ -179,16 +202,17 @@ theorem os.MkdirAll.wp_proofS : os.MkdirAll.specS (GF := GF) (hG := hG) := by
       isplitr
       · first | iapply fmtErrorOkOrNil_nil | iexact He | iexact Hfe
       iframe
-      dsimp only [mkOut]
+      dsimp only [mkOutN]
       iframe
       ipureintro; intro hc; cases hc
     | some xs =>
     obtain ⟨x, s0, J⟩ := xs
-    isimp only [mkOut] at Hout
+    isimp only [mkOutN] at Hout
     icases Hout with ⟨Hlog, Hn⟩
-    have hJ : ((h.log x (mkEnt j b J s0) (<[b := .dir J]> h.cur)).cur !! b) = some (.dir J) := by
-      simp only [NamesH.log]; rw [GMap.lookup_insert]
-    generalize hh : h.log x (mkEnt j b J s0) (<[b := .dir J]> h.cur) = h' at hJ ⊢
+    have hJ : ((h.log x (mkEnt j b J s0) (restrictN (.only [b]) (<[b := .dir J]> h.cur))).cur !! b) =
+        some (.dir J) := by
+      simp only [NamesH.log]; rw [restrictN_lookup _ _ _ hbN, GMap.lookup_insert]
+    generalize hh : h.log x (mkEnt j b J s0) (restrictN (.only [b]) (<[b := .dir J]> h.cur)) = h' at hJ ⊢
     -- a spine to the new directory, from fractions of the spine and of the caller's claim
     obtain ⟨ε, a', b', hqd, hqq⟩ := os.qp_common qd q
     subst hqd hqq
@@ -199,7 +223,7 @@ theorem os.MkdirAll.wp_proofS : os.MkdirAll.specS (GF := GF) (hG := hG) := by
       as %fi %err ⟨Hpc, Hperm, Hres⟩
     · (try rw [hkr]); (try rw [hkb]); iframe; iframe #
     (try rw [hkr]); (try rw [hkb])
-    icases os.osPathS_unchild R (joinPath r0 cs) b j J ε a' hb $$ [Hpc Hpa] with ⟨%h'', Hp, Hne, %-⟩
+    icases Fs.osPathS_unchild R (joinPath r0 cs) b j J ε a' hb $$ [Hpc Hpa] with ⟨%h'', Hp, Hne, %-⟩
     · iframe
     icases osNames_agree j (.only [b]) _ _ h'' h' $$ Hne Hnb with %he
     subst he
@@ -216,7 +240,7 @@ theorem os.MkdirAll.wp_proofS : os.MkdirAll.specS (GF := GF) (hG := hG) := by
         isplitr
         · first | iapply fmtErrorOkOrNil_nil | iexact He | iexact Hfe
         iframe
-        isimp only [mkOut]
+        isimp only [mkOutN]
         iframe
         ipureintro; intro _; rfl
     · cases err with
@@ -228,7 +252,7 @@ theorem os.MkdirAll.wp_proofS : os.MkdirAll.specS (GF := GF) (hG := hG) := by
       isplitr
       · first | iapply fmtErrorOkOrNil_nil | iexact He | iexact Hfe
       iframe
-      isimp only [mkOut]
+      isimp only [mkOutN]
       iframe
       ipureintro; intro _; rfl)
 

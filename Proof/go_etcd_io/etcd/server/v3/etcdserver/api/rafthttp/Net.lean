@@ -893,6 +893,75 @@ theorem snapDir_takeQ (sd : GoString) (γd : GName) (img : w64 → backend.Data 
     iapply storage.snapHeld_intro
     iframe HR' Hf
 
+/-- **`snapDir_takeQ` at any mask holding the directory's namespace** (#92 H7-restcrash, 2026-12-09, ruled by the
+coordinator, option (b): a new lemma beside `snapDir_takeQ`, which is unchanged): the robust data store's take runs
+inside its own opened invariant, at a mask without `dataN` (disjoint from `snapDirN`). The proof is `snapDir_takeQ`'s,
+the invariant opened at `E`. -/
+theorem snapDir_takeQ_mask (E : CoPset) (hE : (↑snapDirN : CoPset) ⊆ E) (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF)
+    (Rm : w64 → IProp GF) (i : w64) (R R' Q : IProp GF) :
+    ⊢ £ 1 -∗ snapDirInvB sd γd img Rm -∗ snapSaved γd i -∗ R -∗
+      (R -∗ Rm i -∗ False) -∗ (R ==∗ R' ∗ Q ∗ □ Rm i) -∗
+      |NC={E}=> Q ∗ ∃ D : backend.Data, storage.snapHeld (snap.snapDBPath sd i) D R' ∗ □ img i D := by
+  iintro Hlc #Hh #Hsv HR Hno Hup Hnc
+  iunfold snapDirInvB at Hh
+  icases Hh with ⟨%γk, %γl, %γh, #Hinv⟩
+  imod inv_acc hE $$ Hinv with ⟨Hi, Hclose⟩
+  imod (lc_fupd_elim_later (P := snapDirInvK sd γd γk γl γh img Rm)) $$ Hlc Hi with Hi
+  iunfold snapDirInvK at Hi
+  icases Hi with ⟨Hdi, Hb⟩
+  icases Hb with (Hb | ⟨Hc, -⟩)
+  rotate_left
+  · iexfalso; iapply notCrashed_crashed $$ Hnc Hc
+  iunfold snapDirBody at Hb
+  icases Hb with ⟨%M, %Es, %F, Ha, %HF, HM, HFr, #HEs, #HRm⟩
+  iunfold snapSaved at Hsv
+  ihave %HEi := ghost_map_lookup $$ Ha Hsv
+  have hEi : Es.lookup i ≠ none := by simp [HEi]
+  cases hMi : M.lookup i with
+  | none =>
+    have hp : Es.lookup i ≠ none ∧ M.lookup i = none := ⟨hEi, hMi⟩
+    ihave #Hr := HRm $$ %i %hp
+    iexfalso
+    iapply Hno $$ HR Hr
+  | some D =>
+    imod Hup $$ HR with ⟨HR', HQ, #Hrm⟩
+    icases (BigSepM.bigSepM_delete (Φ := fun (j : w64) (D : backend.Data) => iprop(snapFileAt sd Es j D ∗
+      □ img j D)) hMi).1 $$ HM with ⟨⟨Hf, #Himg⟩, HM⟩
+    iunfold snapFileAt at Hf
+    icases Hf with (⟨-, Hf⟩ | ⟨%hn, -⟩)
+    rotate_left
+    · exact absurd hn hEi
+    imod Hclose $$ [Hdi Ha HM HFr] with -
+    · inext
+      iunfold snapDirInvK
+      iframe Hdi
+      ileft
+      iunfold snapDirBody
+      iexists GMap.delete i M, Es, F
+      iframe Ha HM HFr HEs
+      isplitr
+      · ipureintro
+        intro j
+        by_cases hji : i = j
+        · subst hji
+          rw [GMap.lookup_delete M i]
+          constructor
+          · intro h; exact absurd ((HF i).1 h).1 hEi
+          · intro h; exact absurd h.1 hEi
+        · rw [GMap.lookup_delete_ne M hji]; exact HF j
+      iintro !> %j %hj
+      by_cases hji : i = j
+      · subst hji
+        iexact Hrm
+      · rw [GMap.lookup_delete_ne M hji] at hj
+        iapply HRm $$ %j %hj
+    imodintro
+    iframe Hnc HQ
+    iexists D
+    iframe Himg
+    iapply storage.snapHeld_intro
+    iframe HR' Hf
+
 /-- **The snapshot's file taken from the directory, sealed**: `snapDir_takeQ` at `Q := True` (its docstring). -/
 theorem snapDir_take (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF)
     (Rm : w64 → IProp GF) (i : w64) (R R' : IProp GF) :

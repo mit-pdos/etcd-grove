@@ -8,6 +8,7 @@ module
 public import GooseLang.Ext.Fs.TreeSharedOpenDir
 public import GooseLang.Ext.Fs.TreeSharedLog
 public import GooseLang.Ext.Fs.TreeSharedLaws
+public import GooseLang.Ext.Fs.NoErrSpecsDirRead
 
 @[expose] public section
 
@@ -19,6 +20,28 @@ namespace Perennial
 namespace Fs
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode
+
+/-- (hNS H7, N1-b) A read's untouched names have all been seen, while it is not done. -/
+theorem phOkS_us {st : OsState} {j : Ino} {ph : DirPhS} {rd : OsDirRead} {u s r : GoString → Bool}
+    (hph : PhOkS st j ph rd) (hnd : ph ≠ .done) (hcur : rd.cur st j = some (u, s, r)) :
+    ∀ b, u b = true → s b = true := by
+  intro b hb
+  cases ph with
+  | done => exact absurd rfl hnd
+  | idle =>
+    cases rd with
+    | idle =>
+      simp only [OsDirRead.cur, Option.some.injEq, Prod.mk.injEq] at hcur
+      obtain ⟨rfl, rfl, -⟩ := hcur
+      exact hb
+    | _ => simp [PhOkS] at hph
+  | reading N r0 rs =>
+    cases rd with
+    | reading u' s' r' =>
+      simp only [OsDirRead.cur, Option.some.injEq, Prod.mk.injEq] at hcur
+      obtain ⟨rfl, rfl, -⟩ := hcur
+      exact hph.2.2.1 b hb
+    | _ => simp [PhOkS] at hph
 
 section specs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
@@ -50,11 +73,11 @@ theorem wp_dirReadS (R : Roots) (fd : w64) (j : Ino) (ph : DirPhS) (F : IProp GF
     ⊢ osInv (L := L) -∗ osSharedInv (L := L) R -∗ osDirFdS (L := L) fd j ph -∗ F -∗
       (∀ v, F -∗ (∃ n, ⌜WN n⌝ ∗ ((∃ b, ⌜v = rdName b ∧ WName n b⌝ ∗ osDirFdS (L := L) fd j (phName n b)) ∨
           (⌜v = rdEnd ∧ WDone⌝ ∗ osDirFdS (L := L) fd j .done) ∨
-          (∃ e : w64, ⌜e ≠ 0 ∧ v = rdErr e ∧ (e = ENOENT → WGone)⌝ ∗
+          (∃ e : w64, ⌜e ≠ 0 ∧ v = rdErr e ∧ (e = ENOENT → WGone) ∧ (FsNoErrIno → e = ENOENT)⌝ ∗
             osDirFdS (L := L) fd j (phErr n)))) -∗ Φ v) -∗
       WP (ExternalOp fsExt.name "DirReadNext" (Val (#fd))) @ s; E {{ Φ }} := by
   iintro #Hinv #Hsi Hfd HF HΦ
-  iapply wp_fs_stepM "DirReadNext" _ Φ (by simp [val.isPanic]) hE $$ Hinv
+  iapply wp_fs_stepMX "DirReadNext" _ Φ (by simp [val.isPanic]) hE $$ Hinv
   iintro %st %Γb %Γm %Γf %Γt %h Hw Ht
   icases (treeCtx_eq _ _).1 $$ Ht with ⟨Ht, Hcm⟩
   unfold treeCtxT
@@ -103,7 +126,14 @@ theorem wp_dirReadS (R : Roots) (fd : w64) (j : Ino) (ph : DirPhS) (F : IProp GF
   inext
   iintro %e' %h' %st' %Hst
   imod Hclose2
-  obtain ⟨Hst, Hfr, Hr⟩ := Hst
+  obtain ⟨⟨Hst, Hfr, Hr⟩, Hraw⟩ := Hst
+  have hus : ∀ b, u b = true → s1 b = true := phOkS_us hph hnd hcur
+  have hne : FsNoErrIno → ∃ (b : GoString) (dn e : w64),
+      e' = Val (PairV (#b) (PairV (#dn) (#e))) ∧ (e = 0 ∨ e = ENOENT) := by
+    intro hio
+    obtain ⟨Sio, hall, hio1, -, -⟩ := hio
+    haveI := hio1
+    exact dirReadNext_noErr hall hdf (by rw [hino]; exact hcur) hus Hraw
   simp only [IsFsStep] at Hst
   obtain ⟨fd', df', u', s', r', hv, hdf', hcur', hres⟩ := Hst
   cases go.intoVal_inj hv
@@ -208,7 +238,14 @@ theorem wp_dirReadS (R : Roots) (fd : w64) (j : Ino) (ph : DirPhS) (F : IProp GF
     isplitr
     · ipureintro; exact hwn st hw hQ
     iright; iright; iexists e; iframe Hfd; ipureintro
-    exact ⟨he, rfl, fun h0 => hgone st hw hQ (by rw [← hino]; exact hgn h0)⟩
+    refine ⟨he, rfl, fun h0 => hgone st hw hQ (by rw [← hino]; exact hgn h0), fun hio => ?_⟩
+    obtain ⟨b2, dn2, e2, he2, h02⟩ := hne hio
+    injection he2 with he2
+    injection he2 with _ he2
+    injection he2 with _ he2
+    have := go.intoVal_inj he2
+    subst this
+    exact h02.resolve_left he
 
 end specs
 
@@ -245,21 +282,23 @@ theorem wp_osDirReadNextBlind' (R : Roots) (fd : w64) (j : Ino) (ph : DirPhS) (h
     ⊢ osInv (L := L) -∗ osSharedInv (L := L) R -∗ osDirFdS (L := L) fd j ph -∗
       (∀ v, ((∃ b, ⌜v = rdName b ∧ NameOk b⌝ ∗ osDirFdS (L := L) fd j (.reading (.only []) 0 [])) ∨
           (⌜v = rdEnd⌝ ∗ osDirFdS (L := L) fd j .done) ∨
-          (∃ e : w64, ⌜e ≠ 0 ∧ v = rdErr e⌝ ∗ osDirFdS (L := L) fd j (.reading (.only []) 0 []))) -∗
+          (∃ e : w64, ⌜e ≠ 0 ∧ v = rdErr e ∧ (FsNoErrIno → e = ENOENT)⌝ ∗
+            osDirFdS (L := L) fd j (.reading (.only []) 0 []))) -∗
         Φ v) -∗
       WP (ExternalOp fsExt.name "DirReadNext" (Val (#fd))) @ s; E {{ Φ }} := by
   have hok : ∀ st (u s r : GoString → Bool), (∀ b, s b = true → NameOk b) →
+      (∀ b, u b = true → s b = true) →
       PhOkS st j (.reading (.only []) 0 []) (.reading u s r) := by
-    intro st u s r hs
-    exact ⟨Nat.zero_le _, hs, fun _ b hb => by simp [NameSet.Mem] at hb⟩
+    intro st u s r hs hus
+    exact ⟨Nat.zero_le _, hs, hus, fun _ b hb => by simp [NameSet.Mem] at hb⟩
   iintro #Hinv #Hsi Hfd HΦ
   iapply wp_dirReadS R fd j ph emp (fun _ => True) (fun _ _ => .reading (.only []) 0 [])
     (fun _ => .reading (.only []) 0 []) (fun _ b => NameOk b) True (fun _ => True)
     (fun _ _ _ _ => by iintro _ _; ipureintro; trivial)
     (fun st df u s r b _ _ hph' _ hcur hsb _ =>
-      ⟨hok st _ _ _ (phOkS_seen hph' hph hcur), phOkS_seen hph' hph hcur b hsb⟩)
+      ⟨hok st _ _ _ (phOkS_seen hph' hph hcur) (phOkS_us hph' hph hcur), phOkS_seen hph' hph hcur b hsb⟩)
     (fun _ _ _ _ _ _ _ _ _ _ _ => trivial)
-    (fun st df u s r _ _ hph' _ hcur => hok st _ _ _ (phOkS_seen hph' hph hcur))
+    (fun st df u s r _ _ hph' _ hcur => hok st _ _ _ (phOkS_seen hph' hph hcur) (phOkS_us hph' hph hcur))
     (fun _ _ _ => trivial) True (fun _ _ _ _ => trivial)
     hph hE hE' Φ $$ Hinv Hsi Hfd []
   · iempintro
@@ -268,7 +307,7 @@ theorem wp_osDirReadNextBlind' (R : Roots) (fd : w64) (j : Ino) (ph : DirPhS) (h
   icases Hv with (⟨%b, ⟨%hv, %hb⟩, Hfd⟩ | ⟨⟨%hv, -⟩, Hfd⟩ | ⟨%e, %he, Hfd⟩)
   · ileft; iexists b; iframe Hfd; ipureintro; exact ⟨hv, hb⟩
   · iright; ileft; iframe Hfd; ipureintro; exact hv
-  · iright; iright; iexists e; iframe Hfd; ipureintro; exact ⟨he.1, he.2.1⟩
+  · iright; iright; iexists e; iframe Hfd; ipureintro; exact ⟨he.1, he.2.1, he.2.2.2⟩
 
 /-- A claim's names are the tree's. -/
 theorem entry_of_namesOf {st : OsState} {j : Ino} {N : NameSet} {h : NamesH}
@@ -316,7 +355,7 @@ theorem wp_osDirReadNextGenS' (R : Roots) (fd : w64) (j : Ino) (N : NameSet) (r0
               osDirFdS (L := L) fd j (.reading N r0' (b :: rs))) ∨
            (⌜v = rdEnd ∧ ∀ b, N.Mem b → (h.cur !! b).isSome → b ∈ rs⌝ ∗
               osDirFdS (L := L) fd j .done) ∨
-           (∃ e : w64, ⌜e ≠ 0 ∧ v = rdErr e ∧ (e = ENOENT → WGone)⌝ ∗
+           (∃ e : w64, ⌜e ≠ 0 ∧ v = rdErr e ∧ (e = ENOENT → WGone) ∧ (FsNoErrIno → e = ENOENT)⌝ ∗
               osDirFdS (L := L) fd j (.reading N r0' rs)))) -∗
         Φ v) -∗
       WP (ExternalOp fsExt.name "DirReadNext" (Val (#fd))) @ s; E {{ Φ }} := by
@@ -329,9 +368,9 @@ theorem wp_osDirReadNextGenS' (R : Roots) (fd : w64) (j : Ino) (N : NameSet) (r0
   have hstart : ∀ st (df : OsDirFd) u s r, FsTreeWf st → PhOkS st j ph df.rd → Q st →
       df.rd.cur st j = some (u, s, r) →
       (∀ b, N.Mem b → u b = present st j b ∧ s b = present st j b ∧ r b = decide (b ∈ rs)) ∧
-      (∀ b, s b = true → NameOk b) := by
+      (∀ b, s b = true → NameOk b) ∧ (∀ b, u b = true → s b = true) := by
     intro st df u s r hw hph hQ hcur
-    refine ⟨?_, phOkS_seen hph hnd hcur⟩
+    refine ⟨?_, phOkS_seen hph hnd hcur, phOkS_us hph hnd hcur⟩
     cases hf : fresh with
     | true =>
       simp only [ph, hf, if_true] at hph
@@ -350,14 +389,15 @@ theorem wp_osDirReadNextGenS' (R : Roots) (fd : w64) (j : Ino) (N : NameSet) (r0
         rw [hrd] at hcur hph
         simp only [OsDirRead.cur, Option.some.injEq, Prod.mk.injEq] at hcur
         obtain ⟨rfl, rfl, rfl⟩ := hcur
-        exact hph.2.2 (noWrite_of_next hQ.1 (hr0 hf))
+        exact hph.2.2.2 (noWrite_of_next hQ.1 (hr0 hf))
       | _ => rw [hrd] at hph; simp [PhOkS] at hph
   have hok : ∀ st (u s r : GoString → Bool) (rs' : List GoString), FsTreeWf st → Q st →
       (∀ b, N.Mem b → u b = present st j b ∧ s b = present st j b ∧ r b = decide (b ∈ rs')) →
-      (∀ b, s b = true → NameOk b) → (fresh = false → r0 ≤ st.fs.metaLog.length) →
+      (∀ b, s b = true → NameOk b) → (∀ b, u b = true → s b = true) →
+      (fresh = false → r0 ≤ st.fs.metaLog.length) →
       PhOkS st j (.reading N (r0F st.fs.metaLog.length) rs') (.reading u s r) := by
-    intro st u s r rs' hw hQ hm hs hle
-    refine ⟨?_, hs, fun _ => hm⟩
+    intro st u s r rs' hw hQ hm hs hus hle
+    refine ⟨?_, hs, hus, fun _ => hm⟩
     by_cases hf : fresh = true
     · simp [r0F, hf]
     · have hf' : fresh = false := by simpa using hf
@@ -379,8 +419,8 @@ theorem wp_osDirReadNextGenS' (R : Roots) (fd : w64) (j : Ino) (N : NameSet) (r0
       icases hP st Γn hR hcoh $$ HA HP with %h2
       ipureintro; exact ⟨h1, h2⟩)
     (fun st df u s r b hw _ hph hQ hcur hsb hrb => by
-      obtain ⟨hm, hs⟩ := hstart st df u s r hw hph hQ hcur
-      refine ⟨hok st u s _ (b :: rs) hw hQ (fun b' hb' => ?_) hs ?_, hs b hsb, fun hb => ?_⟩
+      obtain ⟨hm, hs, hus⟩ := hstart st df u s r hw hph hQ hcur
+      refine ⟨hok st u s _ (b :: rs) hw hQ (fun b' hb' => ?_) hs hus ?_, hs b hsb, fun hb => ?_⟩
       · obtain ⟨h1, h2, h3⟩ := hm b' hb'
         refine ⟨h1, h2, ?_⟩
         rw [h3]; by_cases hbb : b' = b <;> simp [hbb]
@@ -392,7 +432,7 @@ theorem wp_osDirReadNextGenS' (R : Roots) (fd : w64) (j : Ino) (N : NameSet) (r0
         · simp only [present, Bool.and_eq_true] at hsb; exact hsb.2
         · rw [h3] at hrb; simpa using hrb)
     (fun st df u s r hw _ hph hQ hcur hall => by
-      obtain ⟨hm, -⟩ := hstart st df u s r hw hph hQ hcur
+      obtain ⟨hm, -, -⟩ := hstart st df u s r hw hph hQ hcur
       intro b hb hsome
       rw [← entry_of_namesOf hQ.1 hb] at hsome
       obtain ⟨h1, -, h3⟩ := hm b hb
@@ -400,8 +440,8 @@ theorem wp_osDirReadNextGenS' (R : Roots) (fd : w64) (j : Ino) (N : NameSet) (r0
       have := hall b (by rw [h1]; exact hp) hp
       rw [h3] at this; simpa using this)
     (fun st df u s r hw _ hph hQ hcur => by
-      obtain ⟨hm, hs⟩ := hstart st df u s r hw hph hQ hcur
-      exact hok st u s r rs hw hQ hm hs (hle st _ hph))
+      obtain ⟨hm, hs, hus⟩ := hstart st df u s r hw hph hQ hcur
+      exact hok st u s r rs hw hQ hm hs hus (hle st _ hph))
     (fun st _ hQ => by rw [hQ.1]; exact namesOf_next_le _ _ _)
     WGone (fun st hw hQ hr => hgone st hw hQ.2 hr)
     hnd hE hE' Φ $$ Hinv Hsi Hfd [Hn HP]
@@ -433,7 +473,8 @@ theorem wp_osDirReadNextS' (R : Roots) (fd : w64) (j : Ino) (N : NameSet) (r0 : 
               osDirFdS (L := L) fd j (.reading N r0' (b :: rs))) ∨
            (⌜v = rdEnd ∧ ∀ b, N.Mem b → (h.cur !! b).isSome → b ∈ rs⌝ ∗
               osDirFdS (L := L) fd j .done) ∨
-           (∃ e : w64, ⌜e ≠ 0 ∧ v = rdErr e⌝ ∗ osDirFdS (L := L) fd j (.reading N r0' rs)))) -∗
+           (∃ e : w64, ⌜e ≠ 0 ∧ v = rdErr e ∧ (FsNoErrIno → e = ENOENT)⌝ ∗
+              osDirFdS (L := L) fd j (.reading N r0' rs)))) -∗
         Φ v) -∗
       WP (ExternalOp fsExt.name "DirReadNext" (Val (#fd))) @ s; E {{ Φ }} := by
   iintro #Hinv #Hsi Hfd Hn HΦ
@@ -451,7 +492,7 @@ theorem wp_osDirReadNextS' (R : Roots) (fd : w64) (j : Ino) (N : NameSet) (r0 : 
   icases Hv with (Hv | Hv | ⟨%e, %he, Hfd⟩)
   · ileft; iexact Hv
   · iright; ileft; iexact Hv
-  · iright; iright; iexists e; iframe Hfd; ipureintro; exact ⟨he.1, he.2.1⟩
+  · iright; iright; iexists e; iframe Hfd; ipureintro; exact ⟨he.1, he.2.1, he.2.2.2⟩
 
 end specs
 

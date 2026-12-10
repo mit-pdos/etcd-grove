@@ -12,6 +12,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.wal.PkgInit
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalDisk
 public import GeneratedProof.go_etcd_io.etcd.server.v3.storage.wal
 public import Spec.go_uber_org.zap.Defs
+public import GooseLang.Ext.Fs.PathFitsLemmas
 
 @[expose] public section
 
@@ -38,25 +39,36 @@ read-only from the first (`openWALFiles`) and decodes them to the end (`io.EOF` 
 
 `true` (with `nil`) only when there is a WAL at `dir` (`o = some d`) whose history is **blank**
 (`walBlank`: every operation a `Save` of no entries and the empty hard state, or a `SaveSnapshot` at
-index 0); a blank history's every crash image is blank too (`walBlank_take`). Nothing is claimed of
-`false` or of an error: the caller (`bootstrap`, which calls `Discard` only on `true`) then keeps the WAL.
+index 0); a blank history's every crash image is blank too (`walBlank_take`). Of `false` or an error
+the caller (`bootstrap`, which calls `Discard` only on `true`, and then keeps the WAL) learns one thing
+(hNS H7 N1, option 1): given the incarnation's clean token (`cl`, `walCleanI dir ic`), a WAL `Create`
+wrote and no `Save` touched (empty history, nothing cut or purged) answers `(true, nil)` unless the file
+system failed on `dir` or below it: its one segment `0-0` holds `Create`'s three records then zeros, which
+the reader reads to `io.EOF` (or `io.ErrUnexpectedEOF`, fewer zeros than a length word). Callers that have
+no token pass `cl := false`.
 
 As `ValidSnapshotEntries.spec`: the caller holds the lock token (`walUnlockedTok`, framed), so no
 handle is open and the segments do not change while they are read; logically atomic, committed
 unchanged at the pin (no step changes the state). -/
 abbrev wal.Unsaved.spec (Mr : WalMarshal) : Prop :=
-  ∀ (lg : Loc) (R : Roots) (jr : Ino) (r dir nm : GoString) (qp : Qp) (Q : Option WalDur → IProp GF) (ic : Nat),
-  InArea r dir nm → NameOk nm → cleanAbsPath r → PathFits dir →
+  ∀ (lg : Loc) (R : Roots) (jr : Ino) (r dir nm : GoString) (qp : Qp) (Q : Option WalDur → IProp GF) (ic : Nat)
+    (cl : Bool),
+  InArea r dir nm → NameOk nm → cleanAbsPath r → Fs.DirFits dir →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
       WalFs.walAreaOk walCodec Mr R jr r ∗ osPathS R r (DFrac.own qp) jr ∗ walAreaRes jr ∗
       osCallPerm (callKey R r) 1 ∗ WalFs.walUnlockedTok ∗
       (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ AU <{ ∃∃ o : Option WalDur, WalFs.walDirIsI dir ic o }> @ walAuMask, ∅
-        <{ WalFs.walDirIsI dir ic o, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q o }>) }}
+        <{ WalFs.walDirIsI dir ic o, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q o }>) ∗
+      (if cl then WalFs.walCleanI dir ic else emp) }}
     (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Unsaved)) (Val #lg)) (Val #dir))
   {{ (b : Bool) (err : GoInterface), RET (PairV #b #err);
       osPathS R r (DFrac.own qp) jr ∗ walAreaRes jr ∗ osCallPerm (callKey R r) 1 ∗ WalFs.walUnlockedTok ∗
       ∃ o : Option WalDur, Q o ∗
-      ⌜b = true → err = GoInterface.nil ∧ ∃ d : WalDur, o = some d ∧ walBlank (d.H.map WalOpG.toM)⌝ }}
+      ⌜b = true → err = GoInterface.nil ∧ ∃ d : WalDur, o = some d ∧ walBlank (d.H.map WalOpG.toM)⌝ ∗
+      -- (hNS H7 N1, option 1) a WAL `Create` wrote and no `Save` touched, at a clean incarnation: `(true, nil)`,
+      -- unless the file system failed on the directory
+      ⌜cl = true → (∃ d : WalDur, o = some d ∧ d.H = [] ∧ d.cut = 0 ∧ d.pur = 0) →
+        (b = true ∧ err = GoInterface.nil) ∨ ¬ FsNoErrOn (fun p => p = dir ∨ IsUnder dir p)⌝ }}
 
 end spec
 

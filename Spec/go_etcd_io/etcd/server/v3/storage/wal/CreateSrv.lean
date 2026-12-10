@@ -44,10 +44,23 @@ layer 1 and the slot (found 2026-11-25, `notes/STATUS.md`, "`bootstrapNewWAL` an
 
 (AR-10 graceful rows, step 3, 2026-12-03) `walOpenedH`'s history (`walHistH`) now also says nothing is purged
 (`d.cut = 0`): true of `Create`, which leaves `walDurFresh md` (`cut := 0`).
+(hNS H7, N6, 2026-12-08; `notes/n3/h7-specs.md` §N6 layer 2, ledger "hNS H7 N6" rev. 2-5 and "hNS H7 N6/N8 rev. 7")
+**Restated over two client updates**, as layer 1 (`wal.Create.spec`'s `walCreateU`/`walCreateEnd`): the pre holds the
+area without its disk fragment and crash token (`walAreaFreshAK`, `walAreaFreshA_iffK`), the rename's update (plain:
+`∃∃ i`, no WAL or `Exist`'s `false` view to the fresh WAL, clean, `COMM Q1 i`) and the end update, crash-aware, at
+`pdir.Close`'s success, which turns the fresh WAL into the opened WAL's history handle `walHistH h [] true` at the
+`h` the lift builds (`h.toWalA = a`, `h.γ.inc = i`, `COMM Q2 h`). The post names the open WAL's parts
+(`storage.walOpen h 1`, `walMetaIs`, `walPurgeRight`) and `Q2 h` in place of `walOpenedH` and the crash token: a
+client owning the directory (`bootstrapNewWAL`) takes `Q1 i := walDiskAtI ∗ walCleanI` and `Q2 h := walHistH h []
+true ∗ walCrashTok`. Still an open hypothesis of the server's `Link` (`h_wal_Create_Srv`), the lift of layer 1 (L5,
+#15). The corollary `wal.Create.specSrv_exists` (no user) is gone.
 -/
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WalApi
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateDefs
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateU
+public import Spec.go_etcd_io.etcd.server.v3.storage.wal.Exist
 public import Spec.go_uber_org.zap.Defs
 
 @[expose] public section
@@ -68,46 +81,30 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- See the file header. -/
 abbrev wal.Create.specSrv : Prop :=
-  ∀ (lg : Loc) (dir : GoString) (mp : GoSlice) (id cid : w64) (a : WalA GF),
+  ∀ (lg : Loc) (dir : GoString) (mp : GoSlice) (id cid : w64) (a : WalA GF)
+    (Q1 : Nat → IProp GF) (Q2 : WalH GF → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
-      mp ↦*□ walMetaEnc id cid ∗ walAreaFreshA a dir }}
-    (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Create)) (Val #lg)) (Val #dir))
-      (Val #mp))
-  {{ (w : Loc) (err : GoInterface), RET (PairV #w #err);
-      ⌜err = GoInterface.nil⌝ ∗
-      ∃ h : WalH GF, ⌜h.w = w ∧ h.toWalA = a⌝ ∗ walOpenedH h dir id cid walFresh [] true ∗ walPurgeRight h ∗
-        (letI := h.ext; letI := h.semOk; letI := h.has; WalFs.walCrashTok (W := h.W)) ∗
-        -- (AR-10 graceful rows, 2026-12-03, coordinator-E's explicit OK #50 7391591173) the area's pieces the
-        -- pre takes, given back: the root's path claim, its reservation, half of its call permission (the
-        -- layer-1 `Create.spec`'s; the running WAL never uses them), for the graceful image's `walAreaHeld`
+      mp ↦*□ walMetaEnc id cid ∗
+      -- (hNS H7, N6) the area without its disk fragment and crash token (`walAreaFreshA`'s other rows)
+      walAreaFreshAK a dir ∗
+      (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+       iprop(
+        -- the rename (`wal.go:227`; layer 1's `walCreateX`, (#92 R1 correction, prototype) in `osAUncX`'s shape,
+        -- superseding ledger "hNS H7 N6/N8 rev. 7"'s plain update): no WAL, or `Exist`'s `false`, becomes the fresh
+        -- WAL, clean
+        walCreateX a.dir (walMetaEnc id cid) wal.ExistFalseOk Q1 ∗
+        -- `pdir.Close`'s success (`wal.go:279-283`; layer 1's `walCreateEnd`, lifted): the fresh WAL becomes the
+        -- opened WAL's history handle
+        (∀ (i : Nat) (h : WalH GF), ⌜h.toWalA = a ∧ h.γ.inc = i ∧ h.md = walMetaEnc id cid⌝ -∗ Q1 i -∗
+          notCrashed -∗ AU <{ WalFs.walDiskAtI a.dir i (walDurFresh (walMetaEnc id cid)) }> @ WalFs.walAuMask, ∅
+            <{ walHistH h [] true, COMM notCrashed ∗ Q2 h }>))) }}
+    (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Create)) (Val #lg)) (Val #dir)) (Val #mp))
+  {{ (w : Loc) (err : GoInterface), RET (PairV #w #err); ⌜err = GoInterface.nil⌝ ∗
+      ∃ h : WalH GF, ⌜h.w = w ∧ h.toWalA = a ∧ h.dir = dir⌝ ∗
+        storage.walOpen h 1 ∗ walMetaIs h id cid ∗ walPurgeRight h ∗ Q2 h ∗
         (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
          iprop(Fs.osPathS a.R a.r (DFrac.own 1) a.jr ∗ WalFs.walAreaRes a.jr ∗
            Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half)) }}
-
-/-- **`wal.Create.specSrv` at an unnamed area** ((B'), 2026-12-02): its form until (B'), the area inside
-`walAreaFresh`'s `∃` and the WAL tied to it only by its directory, follows (a corollary, not a second spec). -/
-theorem wal.Create.specSrv_exists (hC : wal.Create.specSrv (GF := GF) (hG := hG))
-    (lg : Loc) (dir : GoString) (mp : GoSlice) (id cid : w64) :
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
-      mp ↦*□ walMetaEnc id cid ∗ walAreaFresh dir }}
-    (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Create)) (Val #lg)) (Val #dir))
-      (Val #mp))
-  {{ (w : Loc) (err : GoInterface), RET (PairV #w #err);
-      ⌜err = GoInterface.nil⌝ ∗
-      ∃ h : WalH GF, ⌜h.w = w⌝ ∗ walOpenedH h dir id cid walFresh [] true ∗ walPurgeRight h ∗
-        (letI := h.ext; letI := h.semOk; letI := h.has; WalFs.walCrashTok (W := h.W)) }} := by
-  iintro %Φ ⟨#Hpkg, #Hlg, #Hmp, Ha⟩ HΦ
-  iunfold walAreaFresh at Ha
-  icases Ha with ⟨%a, Ha⟩
-  iapply (hC lg dir mp id cid a) $$ [Ha]
-  · iframe Ha; iframe #
-  iintro %w %err !> ⟨%he, %h, %hw, Ho, Hp, Hc, -⟩
-  iapply HΦ
-  isplitr
-  · ipureintro; exact he
-  iexists h
-  iframe Ho Hp Hc
-  ipureintro; exact hw.1
 
 end spec
 

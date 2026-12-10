@@ -50,7 +50,7 @@ theorem storage.OpenBackend.wp_proof
     (wp_Info : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (wp_newBackend : storage.newBackend.spec (GF := GF) (hG := hG)) :
     storage.OpenBackend.spec (GF := GF) (hG := hG) := by
-  intro _ _ cfg h P D W Pk K md Qc
+  intro _ _ cfg h P D W Pk K md Qc Qo
   wp_start as ⟨Hfile, Hpre⟩
   imod machineClockLb_min with #Hmclk
   iunfold openPre at Hpre
@@ -73,18 +73,18 @@ theorem storage.OpenBackend.wp_proof
   wp_apply (wp_Now _) $$ [$Hmclk] as %now -
   wp_apply chan.wp_make1 (V := GoInterface) as %ch %γ ⟨#Hch, -, Hoc⟩
   imod start_handshake (V := GoInterface) ch
-    (fun v => iprop(∃ (b : Loc) (γB : BNames),
+    (fun v => iprop(∃ (b : Loc) (γB : BNames) (i0 : Fs.Ino),
       ⌜v = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b⌝ ∗
-      newPostKM γB P W Pk K b D md.tagOf ∗ hooksAt b h ∗
+      newPostKM γB P W Pk K b D (md.at i0).tagOf ∗ hooksAt b h ∗
       bFile γB (config.backendPathOf cfg.DataDir') ∗
-      openOutM (config.backendPathOf cfg.DataDir') γB P W Pk cfg.UnsafeNoFsync' Qc md))
+      openOutM (config.backendPathOf cfg.DataDir') γB P W Pk cfg.UnsafeNoFsync' Qo i0 md))
     iprop(True) γ $$ Hch Hoc with #Hhs
   (try wp_auto)
   ipersist beOpened
   wp_apply wp_fork_tok_body $$ [Hfile Hmk hooks]
   · iintro Htk
     (try wp_auto)
-    wp_apply wp_newBackend $$ [Hfile Htk Hmk] as %b %γB ⟨Hnew, Hhk, Hbf, Hout, Htk⟩
+    wp_apply wp_newBackend $$ [Hfile Htk Hmk] as %b %γB %i0 ⟨Hnew, Hhk, Hbf, Hout, Htk⟩
     · iframe Hfile Htk
       iunfold openPre
       iframe Hmk
@@ -95,7 +95,7 @@ theorem storage.OpenBackend.wp_proof
     wp_apply (wp_handshake_send (t := go_etcd_io.etcd.server.v3.storage.backend.Backend.ty) γ ch _ _ _)
       $$ [Hnew Hhk Hbf Hout] as -
     · iframe Hhs
-      iexists b, γB
+      iexists b, γB, i0
       iframe Hnew Hhk Hbf Hout
       ipureintro; rfl
     (try wp_auto)
@@ -116,7 +116,7 @@ theorem storage.OpenBackend.wp_proof
     iapply handshake_receive_au γ ch _ _ _ $$ [$Hlc1 $Hlc2] Hhs []
     · itrivial
     inext
-    iintro %v ⟨%b, %γB, %Hv, Hnew, Hhk, Hbf, Hout⟩
+    iintro %v ⟨%b, %γB, %i0, %Hv, Hnew, Hhk, Hbf, Hout⟩
     subst Hv
     (try wp_auto)
     repeat (any_goals (first
@@ -147,7 +147,7 @@ theorem storage.OpenBackend.wp_proof
        iintro %_ -)
     | (wp_apply wp_Info $$ [$Hzl])); all_goals (try wp_auto))
   wp_apply (wp_handshake_receive (t := go_etcd_io.etcd.server.v3.storage.backend.Backend.ty) γ ch _ _)
-    $$ [$Hhs] as %v ⟨%b, %γB, %Hv, Hnew, Hhk, Hbf, Hout⟩
+    $$ [$Hhs] as %v ⟨%b, %γB, %i0, %Hv, Hnew, Hhk, Hbf, Hout⟩
   subst Hv
   (try wp_auto)
   repeat (any_goals (first

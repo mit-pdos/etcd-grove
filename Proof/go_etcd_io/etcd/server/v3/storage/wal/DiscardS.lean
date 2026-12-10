@@ -212,8 +212,8 @@ theorem walInv_discardS (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) 
     (hEs : Es !! nm = none) :
     ⊢ walInv (L := L) (W := W) C Mr R jr r -∗ osSharedInv (L := L) R -∗
       notCrashed (hC := L.goose_crashGS) -∗
-      (AU <{ ∃∃ d : WalDur, walDiskAtI (W := W) dir (ic + 1) d }> @ walAuMask, ∅
-        <{ walAbsentI (W := W) dir (ic + 2), COMM Q₂ }>) -∗
+      (notCrashed (hC := L.goose_crashGS) -∗ AU <{ ∃∃ d : WalDur, walDiskAtI (W := W) dir (ic + 1) d }> @ walAuMask, ∅
+        <{ walAbsentI (W := W) dir (ic + 2), COMM notCrashed (hC := L.goose_crashGS) ∗ Q₂ }>) -∗
       walUnlockedTokX (W := W) -∗ walNamesFragS (W := W) ⟨none, some dir, []⟩ -∗
       osNames (L := L) jr N (DFrac.own (1 : Qp).half) hC -∗ osCommitLb (L := L) n -∗
       walDirKey (W := W) dir (ic + 1) J walTmps ={⊤}=∗
@@ -224,18 +224,20 @@ theorem walInv_discardS (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) 
           ⌜FilesOnly hj.cur⌝ ∗ ⌜J ≠ jr⌝ := by
   classical
   have hN0 : N ≠ .only [] := nameSet_ne_empty hN
-  iintro #Hinv #Hsi Hnc Hau Hu Hnf Hn #Hc #Hkey
-  iapply walInv_stepS C Mr R jr r
-    iprop(osSharedInv (L := L) R ∗ walDirKey (W := W) dir (ic + 1) J walTmps ∗
-      (AU <{ ∃∃ d : WalDur, walDiskAtI (W := W) dir (ic + 1) d }> @ walAuMask, ∅
-        <{ walAbsentI (W := W) dir (ic + 2), COMM Q₂ }>) ∗
-      walUnlockedTokX (W := W) ∗ walNamesFragS (W := W) ⟨none, some dir, []⟩ ∗
-      osNames (L := L) jr N (DFrac.own (1 : Qp).half) hC ∗ osCommitLb (L := L) n)
-    iprop(Q₂ ∗ walUnlockedTok (W := W) ∗ osNames (L := L) jr N (DFrac.own (1 : Qp).half) hC ∗
+  -- the step at `Q₂' := notCrashed ∗ Q₂`: the client's update is crash-aware (hNS H7, N8), built from the
+  -- token the invariant's opening gives back, which its commit returns
+  have hstep : ∀ s, ⊢ walInvBody (L := L) (W := W) C Mr R jr r s -∗
+      iprop(osSharedInv (L := L) R ∗ walDirKey (W := W) dir (ic + 1) J walTmps ∗
+        (AU <{ ∃∃ d : WalDur, walDiskAtI (W := W) dir (ic + 1) d }> @ walAuMask, ∅
+          <{ walAbsentI (W := W) dir (ic + 2), COMM notCrashed (hC := L.goose_crashGS) ∗ Q₂ }>) ∗
+        walUnlockedTokX (W := W) ∗ walNamesFragS (W := W) ⟨none, some dir, []⟩ ∗
+        osNames (L := L) jr N (DFrac.own (1 : Qp).half) hC ∗ osCommitLb (L := L) n) ={⊤ \ ↑walN}=∗
+      (∃ s', walInvBody (L := L) (W := W) C Mr R jr r s') ∗
+      iprop((notCrashed (hC := L.goose_crashGS) ∗ Q₂) ∗ walUnlockedTok (W := W) ∗
+        osNames (L := L) jr N (DFrac.own (1 : Qp).half) hC ∗
         ∃ hj : NamesH, osNames (L := L) J (.except walTmps) (DFrac.own 1) hj ∗
           walTmpsRes (hG := ⟨G, L⟩) J ∗ walTmpsHalf (hG := ⟨G, L⟩) J ∗
-          ⌜FilesOnly hj.cur⌝ ∗ ⌜J ≠ jr⌝)
-    ⊤ CoPset.subseteq_top (fun s => by
+          ⌜FilesOnly hj.cur⌝ ∗ ⌜J ≠ jr⌝) := (fun s => by
       iintro Hb ⟨#Hsi, #Hkey, Hau, Hu, Hnf, Hn, #Hc⟩
       unfold walInvBody
       icases Hb with ⟨%Ls, %cl, %n0, %F, Hg, %Har, Hcl0, #Hcm, Hlays, %Hok, %Hco, ⟨%CR, Hcra, %Hcro⟩,
@@ -397,8 +399,17 @@ theorem walInv_discardS (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) 
       iexists hj
       iframe Hw Htr Hth
       ipureintro; exact ⟨hfo, hJr⟩)
-    $$ Hinv Hnc [Hau Hu Hnf Hn]
-  iframe Hau Hu Hnf Hn; iframe #
+  iintro #Hinv #Hsi Hnc Hau Hu Hnf Hn #Hc #Hkey
+  imod walInv_open C Mr R jr r ⊤ CoPset.subseteq_top $$ Hinv Hnc with ⟨Hb, Hnc, Hcl⟩
+  icases Hb with ⟨%s, Hb⟩
+  ihave Hau := Hau $$ Hnc
+  ihave Hs := hstep s $$ Hb [Hau Hu Hnf Hn]
+  · iframe Hau Hu Hnf Hn; iframe #
+  imod Hs with ⟨Hb, ⟨Hnc, HQ⟩, Hrest⟩
+  imod Hcl $$ [Hb] with -
+  · iexact Hb
+  imodintro
+  iframe Hnc HQ Hrest
 
 end iris
 

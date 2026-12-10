@@ -14,7 +14,7 @@
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/k8s/all/(Results|MainLinked)\.lean$
 axiom Client.Close.wp_proof 18181775933652848737
 axiom EtcdServer.monitorClusterVersions.wp_proof 4193795579832166945
-axiom EtcdServer.monitorStorageVersion.wp_proof 14890602756145013691
+axiom EtcdServer.monitorStorageVersion.wp_proof 6641130659487241848
 axiom NewLoggableTxnRequest.wp_proof 5808058595387938442
 axiom NewRaftLoggerZap.wp_proof 7308638612163059999
 axiom Perennial.go_etcd_io.etcd.client.v3.initFuncsOk 17050912225716068501
@@ -38,7 +38,7 @@ axiom audit.GetAuditIDTruncated.wp_proof 1331520467008134565
 axiom auth.authStore.AuthInfoFromTLS.wp_proof 1249759941698737011
 axiom auth.newTokenProviderJWT.wp_proof 16202854919708015676
 axiom auth.redactToken.wp_proof 17203438285176876250
-axiom backend.newBoltLoggerZap.wp_proof 3605338957475861148
+axiom backend.newBoltLoggerZap.wp_proof 3618102420440249651
 axiom bcrypt.CompareHashAndPassword.wp_proof 13242314595407377901
 axiom bcrypt.GenerateFromPassword.wp_proof 12530634971599229037
 axiom binary.WriteUint8.wp_proof 13110954387036021724
@@ -69,11 +69,11 @@ axiom grpc_prometheus.NewServerMetrics.wp_proof 17260699855752669009
 axiom grpc_prometheus.ServerMetrics.InitializeMetrics.wp_proof 10272004084398321547
 axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.wp_proof 8101295707899582949
 axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.wp_proof 17568955327517541579
-axiom http.CloseIdleConnections_ok 5507364623413097945
+axiom http.CloseIdleConnections_ok 13087651509077833274
 axiom http.Error_ok 16650707382168229268
 axiom http.Flush_ok 8811736831964370388
 axiom http.Handle_ok 16863615026697795197
-axiom http.NewRequest_ok 4353193181945161566
+axiom http.NewRequest_ok 8494133907997385840
 axiom http.NewServeMux_ok 4616035081219792187
 axiom http.ReadAll_any_ok 10531085024542135718
 axiom http.ReadAll_ok 3771275552924314687
@@ -167,9 +167,9 @@ axiom reflect.Zero.wp_proof 16324328764325327613
 axiom reflect.rtype.String.wp_proof 3663425672349725784
 axiom semver.NewVersion.wp_proof 5021943431836690282
 axiom snap.NewMessage.wp_proof 15935143826326100231
-axiom snap.Snapshotter.DBFilePath.wp_proof 2741064716733378348
-axiom snap.Snapshotter.ReleaseSnapDBs.wp_proof 4407692516470843014
-axiom snap.Snapshotter.SaveDBFrom.wp_proof 10898940954875257931
+axiom snap.Snapshotter.DBFilePath.wp_proof 11956444886159615555
+axiom snap.Snapshotter.ReleaseSnapDBs.wp_proof 43193024272999981
+axiom snap.Snapshotter.SaveDBFrom.wp_proof 8614128688119559688
 axiom sort.SliceIsSorted.wp_proof 13181045195787828696
 axiom storage.NewBackendQuota.wp_proof 5756648702955237909
 axiom streamKeyFromCtx.wp_proof 6256187275587751740
@@ -179,10 +179,10 @@ axiom traceutil.Tracer.Start.wp_proof 18211994942021592826
 axiom tracing.Span.AddEvent.wp_proof 5318493879807155960
 axiom tracing.Span.End.wp_proof 859516169053592855
 axiom tracing.Start.wp_proof 15807577336281925412
-axiom transport.NewTimeoutTransport.wp_proof 5203270101269147959
+axiom transport.NewTimeoutTransport.wp_proof 14892602460902598400
 axiom txn.WarnOfExpensiveRequest.wp_proof 4310702436971285992
 axiom txn.WarnOfFailedRequest.wp_proof 13574858460290115118
-axiom types.NewURLs.wp_proof 7871495194403947367
+axiom types.NewURLs.wp_proof 12086854144772096467
 axiom v3rpc.codec_proto 13193384207791623123
 axiom v3rpc.ctxCauseOk_cancellable 12921401815232656093
 axiom v3rpc.logUnaryRequestStats.wp_proof 3569404301817823001
@@ -217,7 +217,6 @@ opaque http.respHdrs
 opaque http.respReadAnyRaw
 opaque http.respReader
 opaque http.respWriter
-opaque http.urlHostOk
 opaque http.urlOf
 opaque io.pipeW
 opaque k8sfeature.featureOffRaw

@@ -513,6 +513,13 @@ Sizes are rough (lines of Lean, mostly moved or adapted), for one lead with help
   commit/`removeBackendDurably` over `dataAbs`. `bootstrapSnapshot`'s `.lent` proof and the
   `RemoveMatchFile` variant (the coordinator's item (1)) are done here, privately.
 - *Check:* as M1, for inodes, `DirCl`, name histories, `γk`, `γo`.
+- *Gap found 2026-12-09 (H7/n2os, coordinator ruling): the run-time reopen.* A running member's data store
+  needs a phase for a live snapshot install: `applySnapshot` renames the received `.snap.db` over `db`, opens the
+  new backend, and the stale backend's `Close` commits after the rename (`srvICF`'s retired arm,
+  `crash/KBStep.lean:66-69`). Its crash cases: after the rename, before the old `Close`; after the old `Close`.
+  D12′'s "one `γdb` per generation" covers only bootstrap recovery until this lands; the take-back of the stale
+  payload is expected to be D12′'s `cmtKc_take` applied in the run phase. Sketch first (Go order at the pin,
+  phases, crash cases), then the coordinator.
 
 **M3. First closed result: `etcd_bootonly_robust` (1 week after M1+M2).**
 - A one-member machine whose program is `NewServer(cfg)` and return (a ten-line Go example,
@@ -535,11 +542,27 @@ Sizes are rough (lines of Lean, mostly moved or adapted), for one lead with help
 **M5. Theorem A closed for the first class.** (1)-(4) + `hServe` (its own track) into
 `etcdBootCOff_holds`; `etcd_robust` restricted to the first class. A one-member deployment with no
 workload is an instance and the natural intermediate check.
+- *Exit criteria* (#92/#84, 2026-12-09; the prototype's record is `Proof/go_etcd_io/etcd/server/v3/etcdserver/robust/SCAFFOLD.md`):
+  - **One canonical `NewServer` spec** (E, #84, approved by Upamanyu). `NewServer.spec` over the components is the
+    only spec, and `specCaseComp` is its case form. Every caller uses it: dist, restart(N), auth, leaseN, putgetN,
+    txnlinfaultsN, the k8s starts and `etcdstart`'s `Alloc*`. Today's forms (`spec`/`specCase`, `specG`, `specGAt`,
+    `specGAtA`, `specR`, `specRAt`, `specC`, `specG_dist`) are deleted or kept only as derived corollaries, and no new
+    form goes in between. The caller checklist and any form that cannot move, with its reason, are in `SCAFFOLD.md`.
+  - **`specCaseComp` retired** into that spec (F-C1 (ii)).
+  - **`compKBRows.law` discharged** by the running server, which keeps the data store's client payload's image facts
+    (decision (d)).
 
 **M6. The remaining classes.** Widen `imageOk`/`srvModeOk`: compaction progress, auth buckets, lease
 bucket and `pf`; the lease view's crash epoch; retire `Hexp` per #89. Start the graceful-restart part
 now, in parallel: it does not depend on M0-M5.
 
+- *Deployment constraint (2026-12-09, coordinator; `nonissues/etcd-old-backend-close-swallows-confstate.md`):* a
+  live install's old backend `Close` commits through the shared `BackendHooks` and can take a later conf change's
+  `ConfState` into the nameless old file, so the new backend's stored `ConfState` lags. `confRowW`
+  (`InvCrashImage.lean:161-163`) would then be false at such an image. Today no proof asserts it after a live install
+  and the dist deployment issues no membership change. **If `etcd_robust`'s deployment ever admits membership
+  changes together with live installs, this blocks it:** weaken `confRowW`'s stored-`ConfState` clause (in the
+  run-time commit certificate's proof) or fix the fork first.
 **M7. `EtcdBootCBad`** if not yet proved (each program checks the deployment and returns; small).
 
 **Tracks**

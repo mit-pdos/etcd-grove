@@ -24,6 +24,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateAuLemmas
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateKeys
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateDefs
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateU
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateNamed
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.TailReg
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.NameSplit
@@ -112,12 +113,11 @@ the segment `g` whole (its `OsMeta`, its
 bytes). The lock token (its parking flag `false`: the new WAL's segment and directory claim stay out,
 the handle's) is the invariant's while the creating entry exists (`walCreatingAuth`); the commit
 gives it back. -/
-def walCreateP (dir : GoString) (i : Nat) (N : NameSet) (h : NamesH) (md : List w8) (Q : IProp GF)
-    (Pv : Option WalDur → Prop) (Wn : List GoString)
+def walCreateP (dir : GoString) (N : NameSet) (h : NamesH) (md : List w8) (U : IProp GF)
+    (Q1 : Nat → IProp GF) (Pv : Option WalDur → Prop) (Wn : List GoString)
     (J : Ino) (X : List GoString) (hJ : NamesH) (g : SegG) : IProp GF :=
   iprop(walCreating (W := W) dir N h J ∗
-    (AU <{ ∃∃ o : Option WalDur, walDirIsI (W := W) dir i o ∗ ⌜Pv o⌝ }> @ walAuMask, ∅
-      <{ walDiskAtI (W := W) dir i (walDurFresh md), COMM Q }>) ∗
+    U ∗ □ (U -∗ walCreateU (W := W) dir md Pv Q1 U) ∗
     walSplitFrag (W := W) Wn ∗
     osNames J (.except X) (DFrac.own (1 : Qp).half) hJ ∗
     osMeta g.ino (DFrac.own 1) g.om ∗ osBytes g.ino 0 (DFrac.own 1) g.bs ∗
@@ -153,11 +153,11 @@ def walCreateQK (dir : GoString) (i : Nat) (md : List w8) (Q : IProp GF) (Wn : L
 /-- `walCreateQ … (some _)`: `walCreateQK` and the pipeline's eighth of the incarnations (the reserve
 the commit took out with the pipeline names, `walParked_create`; `RenameWALOk`'s spine law gives it to
 the pipeline, `walPipeKey`). -/
-def walCreateQ (dir : GoString) (i : Nat) (N : NameSet) (h : NamesH) (md : List w8) (Q : IProp GF)
-    (Pv : Option WalDur → Prop) (Wn : List GoString)
+def walCreateQ (dir : GoString) (N : NameSet) (h : NamesH) (md : List w8) (U : IProp GF)
+    (Q1 : Nat → IProp GF) (Pv : Option WalDur → Prop) (Wn : List GoString)
     (J : Ino) (X : List GoString) (hJ : NamesH) (g : SegG) (t : TailG) : Option (Nat × Nat) → IProp GF
-  | none => walCreateP (W := W) dir i N h md Q Pv Wn J X hJ g
-  | some _ => iprop(walCreateQK (W := W) dir i md Q Wn J X g t ∗ walIncEAny (W := W))
+  | none => walCreateP (W := W) dir N h md U Q1 Pv Wn J X hJ g
+  | some _ => iprop((∃ i : Nat, walCreateQK (W := W) dir i md (Q1 i) Wn J X g t) ∗ walIncEAny (W := W))
 
 /-- **While `Create` of `dir` is creating, no WAL is in `dir`** (`notes/wal-units/fresh.md`): the
 creating entry holds the free lock token in the invariant (`walCreatingAuth`), so no registration is
@@ -218,7 +218,7 @@ names take (`hJC`: every `.wal` entry a file, the segment's file only at its nam
 are after any crash keeping `J`'s entries, as every crash does once the commit bound `m` (the
 program's `osCommitLb m`) is past them (`hJm`). -/
 theorem walCreate_osAUnc (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
-    (dir nm tmp : GoString) (i : Nat) (md : List w8) (Q : IProp GF) (Pv : Option WalDur → Prop)
+    (dir nm tmp : GoString) (md : List w8) (U : IProp GF) (Q1 : Nat → IProp GF) (Pv : Option WalDur → Prop)
     (Wn : List GoString) (hnW : nm ∉ Wn) (N : NameSet) (h : NamesH) (J : Ino)
     (X : List GoString) (hJ : NamesH) (lay : WalLay) (g : SegG) (lb : Nat)
     (hin : InArea r dir nm) (hne : tmp ≠ nm) (hnmN : N.Mem nm) (htmpN : N.Mem tmp)
@@ -239,14 +239,14 @@ theorem walCreate_osAUnc (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino)
     (hmd : md.length < 2 ^ 41) (hmdne : md ≠ [])
     (hJo : ∀ b, walNameP b = false → hJ.cur !! b = none) :
     ⊢ walInv (W := W) C Mr R jr r -∗ osCommitLb m -∗
-      walCreateP (W := W) dir i N h md Q Pv Wn J X hJ g -∗
+      walCreateP (W := W) dir N h md U Q1 Pv Wn J X hJ g -∗
       osAUnc (osNames jr N (DFrac.own (1 : Qp).half) h)
         (renDirOut jr J N tmp nm h (DFrac.own (1 : Qp).half) lb)
-        (walCreateQ (W := W) dir i N h md Q Pv Wn J X hJ g (tailG (walDurFresh md) lay g.ino none)) := by
+        (walCreateQ (W := W) dir N h md U Q1 Pv Wn J X hJ g (tailG (walDurFresh md) lay g.ino none)) := by
   have hex : TailExact lay := fun g1 hg1 => by
     rw [hsegs, List.getLast?_singleton, Option.some.injEq] at hg1; exact hg1 ▸ hgx
   iintro #Hinv #Hcmm HP
-  iapply osAUnc_coiter _ _ _ (walCreateP (W := W) dir i N h md Q Pv Wn J X hJ g) $$ [] HP
+  iapply osAUnc_coiter _ _ _ (walCreateP (W := W) dir N h md U Q1 Pv Wn J X hJ g) $$ [] HP
   iintro !> HP
   unfold osAUncPre
   iintro Hnc
@@ -254,7 +254,7 @@ theorem walCreate_osAUnc (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino)
   rw [show osAuMask \ (↑walN : CoPset) = walAuMask from rfl]
   icases Hb with ⟨%s, Hb⟩
   unfold walCreateP
-  icases HP with ⟨Htok, Hau, Hsf, HJ, Hm, Hbs, Hth⟩
+  icases HP with ⟨Htok, HU, #HUw, Hsf, HJ, Hm, Hbs, Hth⟩
   unfold walInvBody
   icases Hb with ⟨%Ls, %cl, %n, %F, Hg, %Har, Hcl0, #Hcm, Hlays, %Hok, %Hco, ⟨%CR, Hcra, %Hcro⟩,
     Htl, %Han, %Hnm, Hpk, ⟨%K, %cp, Hdk, Hcp, %Hdko⟩, %HAt, Hnms, %Hbd⟩
@@ -266,11 +266,12 @@ theorem walCreate_osAUnc (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino)
   obtain ⟨l1, l2, hcl, hl1, hl2⟩ := honce
   subst hcl
   icases (osClaims_split _ _ _ _).1 $$ Hcl0 with ⟨Hl1, Hα, Hl2⟩
-  ihave Hacc := aupd_aacc $$ Hau
-  unfold atomic_acc
-  imod Hacc with Hacc
-  isimp only [texist_cons, texist_nil] at Hacc
-  icases Hacc with ⟨%o0, Hab0, Hcla⟩
+  -- (#92 R1 correction) the client's update opened here, inside the rename's opening, with the token it lent (and
+  -- returned at once); an abort, or a rename without effect, closes it, handing `U` back as given
+  ihave Hacc := HUw $$ HU
+  iunfold walCreateU at Hacc
+  iunfold osAUncXPre at Hacc
+  imod Hacc $$ Hnc with ⟨%p0, Hab0, Hnc, Hcla⟩
   imodintro
   isplitl [Hα]
   · iexact Hα
@@ -278,8 +279,8 @@ theorem walCreate_osAUnc (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino)
   isplit
   · -- abort
     iintro Hα
-    icases Hcla with ⟨Hab, -⟩
-    imod Hab $$ Hab0 with Hau
+    icases Hcla with ⟨Hcab, -⟩
+    imod Hcab $$ Hab0 with HU
     imod Hcl $$ [Hg Hl1 Hα Hl2 Hlays Hcra Htl Hpk Hdk Hcp Hnms]
     · iexists s
       iexists Ls, l1 ++ (jr, N, h) :: l2, n, F
@@ -308,7 +309,7 @@ theorem walCreate_osAUnc (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino)
       iframe Hnms; ipureintro; exact ⟨HAt, Hbd⟩
     imodintro
     dsimp only
-    iframe Htok Hau Hsf HJ Hm Hbs Hth
+    iframe Htok HU HUw Hsf HJ Hm Hbs Hth
   · -- commit
     iintro %o Hβ
     rcases o with _ | ⟨x, s0⟩
@@ -316,8 +317,8 @@ theorem walCreate_osAUnc (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino)
       unfold renDirOut
       simp only [logOut, claimOut]
       icases Hβ with ⟨-, Hα⟩
-      icases Hcla with ⟨Hab, -⟩
-      imod Hab $$ Hab0 with Hau
+      icases Hcla with ⟨Hcab, -⟩
+      imod Hcab $$ Hab0 with HU
       imod Hcl $$ [Hg Hl1 Hα Hl2 Hlays Hcra Htl Hpk Hdk Hcp Hnms]
       · iexists s
         iexists Ls, l1 ++ (jr, N, h) :: l2, n, F
@@ -346,7 +347,7 @@ theorem walCreate_osAUnc (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino)
         iframe Hnms; ipureintro; exact ⟨HAt, Hbd⟩
       imodintro
       dsimp only [walCreateQ, walCreateP]
-      iframe Htok Hau Hsf HJ Hm Hbs Hth
+      iframe Htok HU HUw Hsf HJ Hm Hbs Hth
     · -- the commit, at the commit bound raised to `m`
       have Hok := walsOk_mono (Nat.le_max_left n m) Hok
       have Han := And.intro (absentNone_mono (Nat.le_max_left n m) Han.1) Han.2
@@ -362,14 +363,16 @@ theorem walCreate_osAUnc (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino)
       unfold osLogged
       icases Hlog with ⟨%hsx, -, -⟩
       simp only [renDirEnt] at hsx
+      -- the client's rename update, opened here (hNS H7, N6)
       icases Hcla with ⟨-, Hco⟩
-      isimp only [tforall_nil, Std.Tele.app, ULift.down] at Hco
+      obtain ⟨i, o0⟩ := p0
+      irevert Hab0 Hco
+      dsimp only
+      iintro Hab0 Hco
       -- `dir` holds no WAL (`walCreating_absent`), so neither does the client's map
       icases walCreating_absent C Mr R jr r s Ls _ _ CR dir nm Wn _ Hcr hdk Hok (Har ▸ hin) hnW
         $$ Hcra Hnms Hsf with ⟨Hcra, Hnms, Hsf, %hsd⟩
-      irevert Hab0
-      dsimp only [Std.Tele.app]
-      iintro ⟨Hab0, -⟩
+      icases Hab0 with ⟨Hab0, -⟩
       unfold walDirIsI
       icases Hab0 with ⟨%M, %Iv, HM, HIv, -, %hIv⟩
       have hLd : Ls !! dir = none := Hok.2.1 dir hsd
@@ -403,13 +406,6 @@ theorem walCreate_osAUnc (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino)
         (walKeysInArea_createSt hin') (fun n hn => hn.insert rfl (by simp [walDurFresh]))
         (unlMono_insert s dir _ (fun d h => by rw [hsd] at h; cases h)) $$ Hg HM with
         ⟨-, Hg, HM, #Hp⟩
-      imod Hco $$ [HM HIv] with HQ
-      · unfold walDiskAtI walDirIsI
-        iexists (createSt s dir md).wal, Iv
-        iframe HM HIv
-        ipureintro
-        simp only [createSt, GMap.lookup_insert_eq]
-        exact ⟨walDurLe_refl _, hIv⟩
       imod walCreating_delete CR dir N h J $$ Hcra Htok with ⟨-, Hcra, HLk⟩
       imod walParked_lock (W := W) Ls _ F $$ Hpk HLk with ⟨Hpk, HLk, Ho, Htf, Hnf, -⟩
       iunfold walLockedTok at HLk
@@ -484,6 +480,17 @@ theorem walCreate_osAUnc (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino)
       imod walTailsRes_mintClean C Mr (createSt s dir md) (<[dir := lay]> Ls) (GMap.delete g.ino F) dir Il
         ⟨lay, by rw [GMap.lookup_insert_eq], hZ0⟩ $$ Htl HIl with ⟨Htl, #Hcln, HIl⟩
       ihave HLk := HLk $$ HIl
+      -- the client's commit, with the incarnation recorded clean (hNS H7, N6)
+      isimp only [hIv] at Hcln
+      imod Hco $$ %() [HM HIv] with HQ
+      · isplitl [HM HIv]
+        · unfold walDiskAtI walDirIsI
+          iexists (createSt s dir md).wal, _
+          iframe HM HIv
+          ipureintro
+          simp only [createSt, GMap.lookup_insert_eq]
+          exact ⟨walDurLe_refl _, hIv⟩
+        · iexact Hcln
       -- the new WAL's locked range registered at 0 (unit `locks`, session 5)
       imod walGhost_lksSet (createSt s dir md) _ ∅ (<[dir := 0]> ∅)
         (LksOk.single (d := walDurFresh md) (by simp [createSt]) (Nat.zero_le _)) $$ Hg Htf with ⟨Hg, Htf⟩
@@ -547,8 +554,10 @@ theorem walCreate_osAUnc (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino)
       imodintro
       dsimp only [walCreateQ, walCreateQK]
       rw [hgbs]
-      isimp only [hIv] at Hkey Hcln
-      iframe HQ Hsf Hm2 Hb2 Hkey Hcln Hres
+      isimp only [hIv] at Hkey
+      iframe Hres
+      iexists i
+      iframe HQ Hsf Hm2 Hb2 Hkey Hcln
       iframe Ho Hnf
       isplitl [Htf Htk Htv]
       · unfold walTailReg; iexists γt; iframe

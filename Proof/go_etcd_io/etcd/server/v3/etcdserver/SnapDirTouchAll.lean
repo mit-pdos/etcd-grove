@@ -1,6 +1,6 @@
 /-
 **`fileutil.TouchDirAll` of an existing directory, over any probe** (F1 option 2, phase B, 2026-12-04; for
-`bootstrapSnapDirClean.spec`): `Proof/go_etcd_io/etcd/client/pkg/v3/fileutil/TouchDirAllExisting.lean`'s proof, with
+`bootstrapSnapDirClean.spec`): `Proof/go_etcd_io/etcd/client/pkg/v3/fileutil/TouchDirAll.lean`'s `.dir` proof (`touchDir`; until hNS H7, N2, `TouchDirAllExisting.lean`), with
 the directory's claim on `.touch` replaced by any resource `T` that only `IsDirWriteable(d)`'s triple (`hIDW`, to
 `Q err`) uses, and `d`'s spine, call permission and a log bound obtained from `T`'s holder with a later credit (the
 snapshot directory's pinned invariant, `snapPin_shares`, `SnapDirSteps.lean`). The shares are dropped at the end.
@@ -8,7 +8,7 @@ Lean-first; defs tier.
 -/
 module
 
-public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAllExisting
+public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll
 public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.CheckDirPermission
 public import Spec.go_uber_org.zap.Error
 public import Spec.go_uber_org.zap.Logger__Warn

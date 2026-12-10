@@ -111,7 +111,7 @@ theorem wal.segmentContainsSnapshot.wp_proof
     | succ m => simp [hzero] at hb
   · iframe; iframe #
   icases Hopened with (⟨%frs, %lfs, ⟨%he, %hfl, %hll⟩, Hrsl, -, -, -, Hfiles, Hcl⟩ |
-    ⟨%ei, %he, -, (%hw | #Hterm)⟩)
+    ⟨%ei, %he, -, (%hw | ⟨#Hterm, -⟩)⟩)
   rotate_left
   · cases hw
   · subst he
@@ -126,7 +126,7 @@ theorem wal.segmentContainsSnapshot.wp_proof
   icases Hcl with ⟨%hcl, #Hcl⟩
   ihave #Hosp := wal_osInit $$ Hpkg
   ihave ⟨%IoE, %eof, %ueof, #Hde, %hIo⟩ := hEnv $$ Hpkg
-  obtain ⟨hIo, hIoN⟩ := hIo
+  obtain ⟨hIo, hIoN, -⟩ := hIo
   ihave #Hde' := Hde
   iunfold decEnv at Hde'
   icases Hde' with ⟨-, -, -, -, #Hbufio, #Heof, #Hueof, -, #Hcrc, -, -⟩

@@ -77,3 +77,8 @@ it away only by stating `SectorWhole` (`GooseLang/Ext/Fs/Assumptions.lean`: each
 the WAL's files comes back as one state of it), which this finding shows is not guaranteed by
 Linux; it is recorded as a known limitation (`notes/STATUS.md`, "Known limitations";
 `examples/osfs/semantics/assumption_sector_whole.go`).
+
+Fork-side alternative (UNTESTED, an inference of the 2026-12-09 torn-first-Save review,
+`/shared/tmp/zeldovich-coordinator/nomode-n3/logs/h7/tornfatal/report.md`): when the cut Save is the first one (the
+WAL holds only its initial records before it), the fork's `wal.Unsaved` could return `(true, nil)` on the decode error,
+so that bootstrap sends the case to `Discard` instead of failing to start (`etcdmain/etcd.go:156`'s `Fatal`).

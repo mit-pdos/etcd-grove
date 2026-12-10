@@ -1356,6 +1356,27 @@ would have to know to call it; `word` and `simp` are already what it reaches for
 
 ---
 
+## Large contexts: an implicit `hG` under `iapply` (2026-12-09)
+
+Beside CLAUDE.md's "Large contexts" (a bare `iframe`, an `unfold` across a large context, a `List.replicate`
+materialized): an Iris lemma whose `HeapGS` instance (`hG`) is left implicit can, under `iapply`, get that
+instance unified against an unrelated hypothesis in the context, and the unifier blows up. In C3's
+`slotNS_fresh` (`dist/crash/robust/SlotNewServerF.lean`, #92), the hypothesis was `Htb`'s `threadBound`,
+stated over the destructured local GS (`⟨fl, lctx, nh, gs, th, cr⟩`). The fix is to pass the instance
+explicitly, `(GF := …) (hG := …)`: here `MemberDir.envOk_intro`, `MemberDir.cfgOk_intro` and
+`rafthttp.memberNet_intro` at `(GF := etcdDistGF) (hG := hG)`, and `lease.lessorFresh_intro` at
+`(GF := etcdDistGF)` (it takes a `GooseGlobalGS`). Measured by f2n7 with the proof cut after each line and the
+rest `sorry`'d, under a 40 GB cap:
+- the `iapply (MemberDir.envOk_intro …)` line alone hit the cap in 150 s;
+- the whole module had reached about 700 GB in `lake build`;
+- with the instances explicit, the module elaborates in 3.1 s at 3.5 GB.
+
+The same text costs nothing in `member_crash_boot` (`MemberCrashBoot.lean:568`), so the trigger is the
+context's form, not the lemma. When an `iapply` of a law that is otherwise cheap does not finish, give it its
+instance first.
+
+---
+
 ## RawNode: client-facing specs that hide the protocol
 
 **2026-10-09 · accepted**

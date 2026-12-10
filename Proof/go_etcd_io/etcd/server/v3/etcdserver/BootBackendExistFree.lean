@@ -4,7 +4,7 @@
 instances (`backend.onFs`, `False` with none); at those instances, `os.Stat` of the free name fails
 (`os.Stat.wp_absentS`: the whole claim on the name, naming nothing), so `Exist` answers `false`
 (`Exist.spec`), the claim given back. A law over `Exist.spec` at every instance, as
-`bootFs.touchData_law_holds` (`BootFsLaws.lean`) over `TouchDirAll.specExisting`: the server's Link has no
+`bootFs.touchData_law_holds` (`BootFsLaws.lean`) over `TouchDirAll.spec` (`.dir`): the server's Link has no
 proof of `Exist` (proved in the WAL Link, at the file extension's instances). Lean-first.
 -/
 module

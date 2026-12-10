@@ -135,7 +135,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.openWALFiles.wp_proof
       · isplitl []; · iexact Hinv
         isplitl []; · iexact Hsi
         iframe
-      icases Hr with (⟨%fd, %hh, Hf, Ho, Hfd⟩ | ⟨%hh, Herr, %ee, %hee, #Hep, -⟩)
+      icases Hr with (⟨%fd, %hh, Hf, Ho, Hfd⟩ | ⟨%hh, Herr, %ee, %hee, #Hep, %hfw⟩)
       · obtain ⟨rfl, hfd0⟩ := hh
         (try wp_auto)
         wp_apply wp_slice_literal (V := Loc) [null]
@@ -244,7 +244,10 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.openWALFiles.wp_proof
         iright
         ihave #Herrs : isPkgInit (PROP := IProp GF) pkg_id.errors $$ []
         · iPkgInit
-        iapply (errIsTerm_of_tree (GoInterface.ok e1)) $$ Herrs He1t
+        isplitl []
+        · iapply (errIsTerm_of_tree (GoInterface.ok e1)) $$ Herrs He1t
+        ipureintro
+        exact ⟨b, List.mem_of_getElem? hb, hfw⟩
     · (try wp_auto)
       wp_apply wp_TryLock (child d b) (W64 2) (W32 384) _ Unit _ _
           (walOpen_triple R d b dq j i N dqn h qc (W64 2)

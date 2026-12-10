@@ -9,6 +9,7 @@ module
 
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.ReadDirCore
 public import Spec.errors.IsPathErrnoTerm
+public import Proof.os.NsSNE
 
 @[expose] public section
 
@@ -41,7 +42,10 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.ReadDir.wp_proof
   let OkN : List GoString → Prop := fun names => (∀ b ∈ names, NameOk b) ∧
     (∀ b, N.Mem b → ((h.cur !! b).isSome ↔ b ∈ names)) ∧ (∀ b, N.Mem b → names.count b ≤ 1) ∧
     names.length ≤ 2 ^ 44
-  let Er : GoInterface → IProp GF := fun err => iprop(∃ e : w64, ⌜e ≠ 0⌝ ∗ os.errnoPathErr err e)
+  let ErO : GoInterface → IProp GF := fun err => iprop(∃ e : w64, ⌜e ≠ 0⌝ ∗ os.errnoPathErr err e ∗
+    ⌜¬ (FsNoErrOn (· = d) ∧ PathFits d)⌝)
+  let ErR : GoInterface → IProp GF := fun err => iprop(∃ e : w64, ⌜e ≠ 0⌝ ∗ os.errnoPathErr err e ∗
+    ⌜¬ FsNoErrIno⌝)
   have hOk : ∀ names, OkN names → names.length ≤ 2 ^ 62 := fun names h => by
     have := h.2.2.2; omega
   have wpOpen : ∀ Φ : val → IProp GF,
@@ -51,14 +55,14 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.ReadDir.wp_proof
           ((∃ fd : w64, ⌜err = interface.nil⌝ ∗ os.ownFile f fd d (DFrac.own 1) ∗
               iprop(os.ownOff f (W64 0) ∗ osDirFdS fd j .idle ∗ osInv) ∗
               iprop(osSharedInv R ∗ osNames j N dqn h ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc)) ∨
-           (⌜err ≠ interface.nil⌝ ∗ Er err ∗
+           (⌜err ≠ interface.nil⌝ ∗ ErO err ∗
               iprop(osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗ osNames j N dqn h))) -∗ Φ (PairV #f #err)) -∗
         WP (App (Val (@! os.Open)) (Val #d)) {{ Φ }} := by
     intro Φ
     iintro ⟨#Hosp0, #Hinv, #Hsi, Hp, Hperm, Hn⟩ HΦ
     wp_apply os.Open.wp_dirErrS d R j dq qc $$ [Hp Hperm] as %f %err ⟨Hp, Hperm, Hr⟩
     · iframe; (repeat' isplitl []) <;> iassumption
-    icases Hr with (⟨%fd, %herr, Hf, Hoff, Hfd⟩ | ⟨%e, %he, #Herr⟩)
+    icases Hr with (⟨%fd, %herr, Hf, Hoff, Hfd⟩ | ⟨%e, %he, #Herr, %hno⟩)
     · iapply HΦ; ileft; iexists fd; iframe
       isplitr
       · ipureintro; exact herr
@@ -67,7 +71,7 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.ReadDir.wp_proof
       iapply HΦ; iright; iframe
       isplitr
       · ipureintro; exact hne
-      iexists e; iframe Herr; ipureintro; exact he.1
+      iexists e; iframe Herr; ipureintro; exact ⟨he.1, hno⟩
   have wpRead : ∀ (f : Loc) (fd n : w64) (Φ : val → IProp GF), ⊢ ⌜sint.Z n ≤ 0⌝ -∗
       os.ownFile f fd d (DFrac.own 1) -∗ iprop(os.ownOff f (W64 0) ∗ osDirFdS fd j .idle ∗ osInv) -∗
       iprop(osSharedInv R ∗ osNames j N dqn h ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc) -∗
@@ -75,15 +79,15 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.ReadDir.wp_proof
         iprop(osInv ∗ ∃ ph, osDirFdS fd j ph) -∗
         iprop(osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗ osNames j N dqn h) -∗
         ((∃ names : List GoString, ⌜err = interface.nil ∧ OkN names⌝ ∗ r ↦* names) ∨
-         (⌜err ≠ interface.nil⌝ ∗ Er err)) -∗ Φ (PairV #r #err)) -∗
+         (⌜err ≠ interface.nil⌝ ∗ ErR err)) -∗ Φ (PairV #r #err)) -∗
       WP (App (Val (f @!! go.GoType.PointerType os.File.ty @!! go!"Readdirnames")) (Val #n))
         {{ Φ }} := by
     intro f fd n Φ
     iintro %hn Hf ⟨Hoff, Hfd, #Hinv⟩ ⟨#Hsi, Hn, Hp, Hperm⟩ HΦ
-    wp_apply os.File.Readdirnames.wp_dirS f fd d (DFrac.own 1) R j N dqn h n hn
-      $$ [Hf Hoff Hfd Hn] as %r %err ⟨Hf, Hn, Hr⟩
+    wp_apply os.File.Readdirnames.wp_dirS f fd d (DFrac.own 1) R dq j N dqn h n hn
+      $$ [Hf Hoff Hfd Hn Hp] as %r %err ⟨Hf, Hn, Hp, Hr⟩
     · iframe; isplitl [] <;> iassumption
-    icases Hr with (⟨%names, %hr, Hr, Hfd⟩ | ⟨⟨%e, %he, #Herr⟩, %r0, %rs, Hfd⟩)
+    icases Hr with (⟨%names, %hr, Hr, Hfd⟩ | ⟨⟨%e, %he, #Herr, %hno⟩, %r0, %rs, Hfd⟩)
     · obtain ⟨herr, h1, h2, h3, h4⟩ := hr
       iapply HΦ $$ Hf [Hfd] [Hp Hperm Hn]
       · isplitl []
@@ -100,7 +104,7 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.ReadDir.wp_proof
       iright
       isplitr
       · ipureintro; exact hne
-      iexists e; iframe Herr; ipureintro; exact he
+      iexists e; iframe Herr; ipureintro; exact ⟨he, hno⟩
   have wpClose : ∀ (f : Loc) (fd : w64) (Φ : val → IProp GF),
       ⊢ os.ownFile f fd d (DFrac.own 1) -∗ iprop(osInv ∗ ∃ ph, osDirFdS fd j ph) -∗
         (∀ err : GoInterface, Φ #err) -∗
@@ -110,7 +114,7 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.ReadDir.wp_proof
     wp_apply os.File.Close.wp_dirS f fd d j ph $$ [Hf Hfd] as %err -
     · iframe; iassumption
     iapply HΦ
-  wp_apply (fileutil.ReadDir.wp_core wp_Strings wp_Ext d sl gs es dqs _ _ _ _ _ OkN Er Er hlen hOk
+  wp_apply (fileutil.ReadDir.wp_core wp_Strings wp_Ext d sl gs es dqs _ _ _ _ _ OkN ErO ErR hlen hOk
     wpOpen wpRead wpClose) $$ [Hp Hperm Hn Hsl] as %r %err ⟨Hsl, ⟨Hp, Hperm, Hn⟩, Hr⟩
   · ihave #Hosp1 : isPkgInit (PROP := IProp GF) pkg_id.os $$ []
     · iPkgInit
@@ -122,12 +126,17 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.ReadDir.wp_proof
   · obtain ⟨herr, ⟨h1, h2, h3, -⟩, hout⟩ := hr
     ileft; iexists names, rs; iframe; ipureintro; exact ⟨herr, h1, h2, h3, hout⟩
   · iright
-    isplitr
-    · ipureintro; exact herr
     ihave #Hosp : isPkgInit (PROP := IProp GF) pkg_id.os $$ []
     · iPkgInit
-    icases Herr with (⟨%e, %he, #Herr⟩ | ⟨%e, %he, #Herr⟩) <;>
-    · isplitl []
+    icases Herr with (⟨%e, %he, #Herr, %hno⟩ | ⟨%e, %he, #Herr, %hno⟩)
+    · isplitr
+      · ipureintro; exact ⟨herr, fun ⟨h1, h2, _⟩ => hno ⟨h1, h2⟩⟩
+      isplitl []
+      · iapply (os.errnoPathErr_fmtErrorOkOrNil err e he) $$ Hsys Herr
+      · iapply (wp_Term err e he) $$ Hosp Herr
+    · isplitr
+      · ipureintro; exact ⟨herr, fun ⟨_, _, h3⟩ => hno h3⟩
+      isplitl []
       · iapply (os.errnoPathErr_fmtErrorOkOrNil err e he) $$ Hsys Herr
       · iapply (wp_Term err e he) $$ Hosp Herr
 

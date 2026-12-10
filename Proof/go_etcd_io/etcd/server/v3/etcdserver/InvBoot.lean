@@ -95,7 +95,7 @@ variable [sem : go.Semantics]
 `2^60` bytes), the file system's invariants (the above-root one included), a spine to `d` and its call permission at
 some fractions, and the claim on its name `.touch` whole, which names nothing or a regular file with any contents,
 given whole (`trFile i False`: what a crash between an earlier `IsDirWriteable`'s `WriteFile` and `Remove` leaves).
-What `TouchDirAll(d)` takes (`fileutil.TouchDirAll.specExisting`) and, on success, gives back with `.touch` naming
+What `TouchDirAll(d)` takes (`fileutil.TouchDirAll.spec` (`.dir`)) and, on success, gives back with `.touch` naming
 nothing. (A `.touch` directory is not covered: nothing creates one.) -/
 def bootFs.restartDir (d : GoString) : IProp GF :=
   backend.onFs iprop(∃ (R : Fs.Roots) (J : Fs.Ino) (dq : DFrac) (hJ : Fs.NamesH) (qc : Qp),
@@ -128,6 +128,31 @@ def srvRestartDirsQ (dd : GoString) (q0 : Qp) : IProp GF :=
   iprop(bootFs.restartDirQ dd q0 ∗ bootFs.restartDirQ (path.joinModel [dd, go!"member"]) q0)
 
 theorem srvRestartDirs_Q (dd : GoString) : srvRestartDirs (GF := GF) dd = srvRestartDirsQ dd 1 := rfl
+
+/-- (hNS H7, T3, 2026-12-08; coordinator-E #84 7503642509, etcd-grove-03 7503647909; ledger "hNS H7 T3") **Code's
+halves of a first start's data-directory claims, at the keep slot's own keys** (what a first start's crash-mode
+`bootstrap` gives code, `bootOkK`'s crash-mode `HrDirs`): the claims on the data directory `jd`'s names and on the
+member directory `jm`'s, `.except []`, and on the snapshot directory `js`'s but `db`, `.except [db]`, each at half: the
+keys of the slot's `.first` data row after the backend's move (`dataKeepF … true`: `dataSubRow true`), which holds the
+other halves. A directory's claims are disjoint (the shared mode's `NamesCoh`), so code's share of a name cannot be
+keyed otherwise while the slot holds its half (until then code got `srvRestartDirsQ`/`snapDirOwnQ`/`snapFreeAllQ`,
+keyed `.only [.touch]`, `.except snapDirNames` and each snapshot name: not satisfiable beside the slot). With the root
+`dd`'s spine and call permission and the file system's invariants; the pure part names what H5's split needs: `member`
+is `jm`, `snap` is `js`, each directory's names only its probe `.touch` (naming nothing, the probes done) and its
+child (`snap`'s: `db`). H5, where the slot's row is joined into `srvSnapKeepK`, joins these halves with the slot's,
+splits them at the whole claims, and gives code `srvRestartDirsQ`, `snapDirOwnQ` and `snapFreeAllQ` there. -/
+def dataHalfK (dd : GoString) : IProp GF :=
+  backend.onFs iprop(∃ (R : Fs.Roots) (dq : DFrac) (qc : Qp) (jd jm js : Fs.Ino) (hd hm hs : Fs.NamesH),
+    ⌜dd.length < 2 ^ 60 ∧
+      hd.cur !! go!"member" = some (.dir jm) ∧ hd.cur !! go!".touch" = none ∧
+      (∀ b, (hd.cur !! b).isSome → b ∈ [go!".touch", go!"member"]) ∧
+      hm.cur !! go!"snap" = some (.dir js) ∧ hm.cur !! go!".touch" = none ∧
+      (∀ b, (hm.cur !! b).isSome → b ∈ [go!".touch", go!"snap"]) ∧
+      hs.cur !! go!".touch" = none ∧ (∀ b, (hs.cur !! b).isSome → b ∈ [go!".touch", go!"db"])⌝ ∗
+    Fs.osInv ∗ Fs.osSharedInv R ∗ Fs.osAboveInv ∗ Fs.osPathS R dd dq jd ∗ Fs.osCallPerm (Fs.callKey R dd) qc ∗
+    Fs.osNames jd (.except []) (DFrac.own (1 : Qp).half) hd ∗
+    Fs.osNames jm (.except []) (DFrac.own (1 : Qp).half) hm ∗
+    Fs.osNames js (.except [go!"db"]) (DFrac.own (1 : Qp).half) hs)
 
 end restartDirs
 
@@ -380,17 +405,19 @@ def bootOkK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft)
     -- directory but `db` and the canonical `.snap.db` names, which `bootstrapSnapshot` carves and the
     -- directory's invariant keeps, `snapDir_init`; until then an environment right over an opaque
     -- predicate)
-    -- (hNS H3) at the tag `t`: crash mode, code's half (`snapDirOwnQ`)
+    -- (hNS H3) at the tag `t`: crash mode, code's half (`snapDirOwnQ`); (hNS H7, T3, 2026-12-08) none: code's halves of
+    -- the snapshot directory's claims are `HrDirs`'s `dataHalfK` (the slot's keys), split into this row at H5
     "Hsdo" ∷ (match t with
       | none => snap.snapDirOwn (snap.snapDBPath (config.snapDirOf cfg.DataDir'))
-      | some _ => snap.snapDirOwnQ (snap.snapDBPath (config.snapDirOf cfg.DataDir')) (1 : Qp).half) ∗
+      | some _ => iprop(True)) ∗
     -- (S5, 2026-11-18) and the claims on that directory's snapshot names, every index's, free
     -- (`snapFreeAll`: the shared mode's claims on the names `bootstrap`'s new snapshot directory has,
     -- none of them a file), which the directory's invariant keeps for `SaveDBFrom`
-    -- (hNS H3) at the tag `t`: crash mode, code's half (`snapFreeAllQ`)
+    -- (hNS H3) at the tag `t`: crash mode, code's half (`snapFreeAllQ`); (hNS H7, T3) none: in `HrDirs`'s `dataHalfK`,
+    -- split into this row at H5
     "Hsfree" ∷ (match t with
       | none => snapFreeAll (snap.snapDBPath (config.snapDirOf cfg.DataDir'))
-      | some _ => snapFreeAllQ (snap.snapDBPath (config.snapDirOf cfg.DataDir')) (1 : Qp).half) ∗
+      | some _ => iprop(True)) ∗
     -- `b.raft`: `NodeStartSpec`'s premises
     -- (2026-11-03, S2: until then `heartbeat ≠ 0`, false at `TickMs = 2 ^ 58`) the heartbeat as Go
     -- computes it (`time.Duration(cfg.TickMs) * time.Millisecond`, `bootstrap.go:563`, wrapping)
@@ -629,10 +656,12 @@ def bootOkK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft)
     "#Hbfile" ∷ backend.bFile d.γB (config.backendPathOf cfg.DataDir') ∗
     -- (AR-10 graceful rows, 2026-12-03; coordinator-E #50 7394149881) the data and member directories as a
     -- restart's `TouchDirAll`s take them (`srvRestartDirs`), for the graceful image (first start: `bootFs.touchMember.law` and `bootstrapSnapshot` give them)
-    -- (hNS H3) at the tag `t`: crash mode, code's half (`srvRestartDirsQ`)
+    -- (hNS H3) at the tag `t`: crash mode, code's half (`srvRestartDirsQ`); (hNS H7, T3, 2026-12-08, coordinator-E #84
+    -- 7503642509) code's halves of the data, member and snapshot directories' claims at the keep slot's keys
+    -- (`dataHalfK`), which H5 joins with the slot's and splits into `srvRestartDirsQ`, `snapDirOwnQ`, `snapFreeAllQ`
     "HrDirs" ∷ (match t with
       | none => srvRestartDirs cfg.DataDir'
-      | some _ => srvRestartDirsQ cfg.DataDir' (1 : Qp).half))
+      | some _ => dataHalfK cfg.DataDir'))
     -- (R-D1, 2026-11-04) no row for the error paths' close: `bootstrappedServer.Close` is
     -- translated and proved (`bootstrappedServer.Close.spec`, one-shot: it takes the backend's whole
     -- open token), and `NewServer`'s proof reassembles what it takes; until then the opaque
