@@ -30800,6 +30800,8 @@ pass at fork `ffcd2bf`).
   axiom, `sorry` or `native_decide`. Expected trust-base move: this axiom's fingerprint only, claims less.
 - **Decision:** approved, coordinator-E #92 7589434175 ("the axiom-only premise ... `FullMethod` is valid UTF-8 ... The
   generated handlers discharge it by `decide` on their constant names"; polarity claims less, E's to approve).
+  Placement in the shared interceptor contract (`srvInfoUtf8` in `srvInterceptorOk`/`srvInterceptorNR`) instead of the
+  axiom's text: approved, coordinator-E #92 7592510109 (the stream interceptor's same gap: its own branch, next).
 ### 2026-12-10 #92 item 8: `bootstrapBackend.spec`'s first start drops `syncBackendDir`'s commit bound (branch `robust-bbcommit/2026-12-10`)
 
 - **Spec:** `bootstrapBackend.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapBackend.lean`), its first-start
