@@ -1,7 +1,7 @@
 # This repository's part of the proofs' trust base (etc/tcb-report.py --check --update).
 axiom Client.Close.wp_proof 18181775933652848737
 axiom DescribeConfChange.wp_proof 2594649078510371886
-axiom EtcdServer.leaseTimeToLive.wp_proof 15527502887591717211
+axiom EtcdServer.leaseTimeToLive.wp_proof 1354754122888882160
 axiom EtcdServer.monitorClusterVersions.wp_proof 1761873226372993813
 axiom EtcdServer.monitorStorageVersion.wp_proof 15210982010905472305
 axiom EtcdServer.rangeStream.wp_proof 17524490188899057807
@@ -74,10 +74,10 @@ axiom backend.newBoltLoggerZap.wp_proof 5374120538201924906
 axiom bcrypt.CompareHashAndPassword.wp_proof 13242314595407377901
 axiom bcrypt.GenerateFromPassword.wp_proof 12530634971599229037
 axiom binary.WriteUint8.wp_proof 13110954387036021724
-axiom bootstrap.wp_proofOne 775590879449403622
-axiom bootstrap.wp_proofRestart 12689231276353760559
-axiom bootstrap.wp_proofUnserved 8466303310135250629
-axiom bootstrap.wp_proof_dist 9101823724549214502
+axiom bootstrap.wp_proofOne 7097616288616833409
+axiom bootstrap.wp_proofRestart 16215732109617474308
+axiom bootstrap.wp_proofUnserved 17771967064409459298
+axiom bootstrap.wp_proof_dist 5012642405811652149
 axiom bridge.New.wp_proof 11478272971276595358
 axiom bridge.bridge.Blackhole.wp_proof 4285648123956199385
 axiom bridge.bridge.DropConnections.wp_proof 10989733706734314121
@@ -98,14 +98,14 @@ axiom dataDirFresh 17186240341461054813
 axiom dataDirsApart 3467063195919918155
 axiom encoding.json.Marshal.wp_proof 8220924598357446967
 axiom etcd_dist.NewPeerHandler_dist.wp_proof 17493166691269654097
-axiom etcd_dist.RequestProgress_dist.wp_proof 7248188733162022482
+axiom etcd_dist.RequestProgress_dist.wp_proof 8166818707242726573
 axiom etcd_dist.Serve_dist.wp_proof 9350486485587052686
-axiom etcd_dist.Watch_dist.wp_proof 10884614735867877404
-axiom etcd_dist.authd.Lease_GrantOn_dist.wp_proof 11325387487334623864
-axiom etcd_dist.authd.Lease_LeasesOn_dist.wp_proof 14274087969686843910
-axiom etcd_dist.authd.Lease_RevokeOn_dist.wp_proof 17135351268242834881
-axiom etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof 13856409417201232060
-axiom etcd_dist.authd.WatchOn_dist.wp_proof 12160292047732032910
+axiom etcd_dist.Watch_dist.wp_proof 8186283184219069635
+axiom etcd_dist.authd.Lease_GrantOn_dist.wp_proof 6482447542670048035
+axiom etcd_dist.authd.Lease_LeasesOn_dist.wp_proof 4624099473529135253
+axiom etcd_dist.authd.Lease_RevokeOn_dist.wp_proof 11958241533405526070
+axiom etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof 331721103965392699
+axiom etcd_dist.authd.WatchOn_dist.wp_proof 2529718207651814801
 axiom etcd_noRefusal 14251629547821466117
 axiom fmt.ErrorfStrs.wp_proof 17440813791844089820
 axiom fmt.Sscanf.wp_proof 11889587505916394951
