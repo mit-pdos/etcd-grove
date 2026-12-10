@@ -242,7 +242,7 @@ theorem etcdhttp.peerMembersHandler.ServeHTTP.wp_proof
        (by rw [Hsid]; exact idStr_hdrValOk _)⟩
   wp_if_destruct
   · -- `ms := h.cluster.Members()`
-    wp_apply hMembers l RM $$ [] as %msl ⟨%ms, Hms⟩
+    wp_apply (membership.RaftCluster.Members.spec_G hMembers l RM) $$ [] as %msl ⟨%ms, Hms⟩
     · iframe #
     try wp_auto
     -- `w.Header().Set("Content-Type", "application/json")`

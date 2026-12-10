@@ -14,7 +14,7 @@ first sync keeps any subset of the first write's bytes, with zero metas; a crash
 and 3 whole and any subset of the metas' bytes, which validates for neither meta unless that meta's 64 checksummed
 bytes are all new (then the file is a database, `fileHoldsMDur`, not this). `needsInit` (`db.go`, the fork's
 `2c660ee`) returns `true` on exactly such bytes: size at most four pages, every byte zero or `initImage`'s, no meta
-valid over its pages (its proved spec, `DB.needsInit.spec`, states the converse direction only).
+valid over its pages (its proved spec, `DB.needsInit.spec`, states both directions since #85 A4, 2026-12-10).
 -/
 module
 

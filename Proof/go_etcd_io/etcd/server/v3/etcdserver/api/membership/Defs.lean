@@ -235,6 +235,95 @@ def membership.memSzOk (U : w64 → Option (List GoString)) (ms : GMap w64 Loc)
     (mem : GMap w64 apply.MemberM) : Prop :=
   GMap.size ms ≤ 2 ^ 62 ∧ membership.memUrlsOk U mem
 
+/-- **The members are exactly `U`'s** (#85 A9, I5, 2026-12-10, coordinator-E #85 7588466241 option 2;
+`notes/specs-only/ledger.md`): every member under its own id (`c.members[m.ID] = m`: `NewClusterFromURLsMap`,
+`AddMember`, `Recover`'s image, `memBucketsOk`), and every id `U` names a member, or removed (`rm`: `RemoveMember`
+deletes the member and sets `c.removed[id]`). With the URL clause (`memUrlsOk U mem`) and no removed member (the
+static cluster, `rcLockInv`), the members are exactly `U`'s ids with `U`'s peer URLs: the first members, which the
+static writers keep (`AddMember` adds an id of `U`, `UpdateAttributes`/`PromoteMember` rewrite one in place,
+`Recover` loads the same ids, B6′). -/
+def membership.memExact (U : w64 → Option (List GoString)) (mem : GMap w64 apply.MemberM)
+    (rm : GMap w64 Bool) : Prop :=
+  (∀ k mm, mem !! k = some mm → mm.id = k) ∧ ∀ k, (U k).isSome → (mem !! k).isSome ∨ (rm !! k).isSome
+
+/-- The members of a map by their own ids are exactly their own URLs'. -/
+theorem membership.memExact_self (mem : GMap w64 apply.MemberM)
+    (h : ∀ k mm, mem !! k = some mm → mm.id = k) (rm : GMap w64 Bool) :
+    membership.memExact (membership.memUrls mem) mem rm := by
+  refine ⟨h, fun k hk => Or.inl ?_⟩
+  unfold membership.memUrls at hk
+  cases hm : mem !! k with
+  | none => rw [hm] at hk; cases hk
+  | some _ => rfl
+
+/-- `memExact` after an insert of a member under its own id. -/
+theorem membership.memExact_insert {U : w64 → Option (List GoString)} {mem : GMap w64 apply.MemberM}
+    {rm : GMap w64 Bool} (i : w64) (mm : apply.MemberM) (hid : mm.id = i) (h : membership.memExact U mem rm) :
+    membership.memExact U (GMap.insert i mm mem) rm := by
+  refine ⟨fun k x hk => ?_, fun k hk => ?_⟩
+  · by_cases he : i = k
+    · subst he; rw [GMap.lookup_insert] at hk; cases hk; exact hid
+    · rw [GMap.lookup_insert_ne _ _ he] at hk; exact h.1 k x hk
+  · by_cases he : i = k
+    · subst he; left; rw [GMap.lookup_insert]; rfl
+    · rw [GMap.lookup_insert_ne _ _ he]; exact h.2 k hk
+
+/-- `memExact` after a delete of `id`, recorded as removed. -/
+theorem membership.memExact_delete {U : w64 → Option (List GoString)} {mem : GMap w64 apply.MemberM}
+    {rm : GMap w64 Bool} (id : w64) (b : Bool) (h : membership.memExact U mem rm) :
+    membership.memExact U (GMap.delete id mem) (GMap.insert id b rm) := by
+  refine ⟨fun k x hk => ?_, fun k hk => ?_⟩
+  · by_cases he : id = k
+    · subst he; simp at hk
+    · rw [GMap.lookup_delete_ne _ he] at hk; exact h.1 k x hk
+  · by_cases he : id = k
+    · subst he; right; rw [GMap.lookup_insert]; rfl
+    · rw [GMap.lookup_delete_ne _ he, GMap.lookup_insert_ne _ _ he]; exact h.2 k hk
+
+/-- `memExact` carried to members with the same keys, each under its own id (`Recover`'s B6′ image). -/
+theorem membership.memExact_of_map {U : w64 → Option (List GoString)} {mem mem' : GMap w64 apply.MemberM}
+    {rm : GMap w64 Bool} (h : membership.memExact U mem rm)
+    (hp : ∀ k, (mem' !! k).isSome = (mem !! k).isSome)
+    (hid : ∀ k mm, mem' !! k = some mm → mm.id = k) : membership.memExact U mem' rm := by
+  refine ⟨hid, fun k hk => ?_⟩
+  rw [hp k]; exact h.2 k hk
+
+/-- **I5's static-membership guard** (#85 A9, 2026-12-10, coordinator-E #85 7590459570 Q4): `memExact` while no
+member is removed (`rm = ∅`, the static cluster's condition, `rcStatic`); once one is (the dynamic cluster's
+`RemoveMember`), the lock invariant says what it said before. -/
+def membership.memExactStatic (U : w64 → Option (List GoString)) (mem : GMap w64 apply.MemberM)
+    (rm : GMap w64 Bool) : Prop :=
+  rm = ∅ → membership.memExact U mem rm
+
+/-- The guard after an insert of a member under its own id. -/
+theorem membership.memExactStatic_insert {U : w64 → Option (List GoString)} {mem : GMap w64 apply.MemberM}
+    {rm : GMap w64 Bool} (i : w64) (mm : apply.MemberM) (hid : mm.id = i) (h : membership.memExactStatic U mem rm) :
+    membership.memExactStatic U (GMap.insert i mm mem) rm :=
+  fun h0 => membership.memExact_insert i mm hid (h h0)
+
+/-- The guard after a member is rewritten in place, its id unchanged (`UpdateAttributes`, `PromoteMember`). -/
+theorem membership.memExactStatic_set {U : w64 → Option (List GoString)} {mem : GMap w64 apply.MemberM}
+    {rm : GMap w64 Bool} (i : w64) (mm mm' : apply.MemberM) (hlk : mem !! i = some mm) (hid : mm'.id = mm.id)
+    (h : membership.memExactStatic U mem rm) :
+    membership.memExactStatic U (GMap.insert i mm' mem) rm :=
+  fun h0 => membership.memExact_insert i mm' (hid.trans ((h h0).1 i mm hlk)) (h h0)
+
+/-- The guard after a removal: vacuous (the removed map is not empty). -/
+theorem membership.memExactStatic_delete (U : w64 → Option (List GoString)) (mem : GMap w64 apply.MemberM)
+    (rm : GMap w64 Bool) (id : w64) (b : Bool) :
+    membership.memExactStatic U mem (GMap.insert id b rm) := by
+  intro h0
+  have h1 : (GMap.insert id b rm) !! id = (∅ : GMap w64 Bool) !! id := by rw [h0]
+  rw [GMap.lookup_insert, GMap.lookup_empty] at h1
+  cases h1
+
+/-- **A list of members exactly `U`'s** (`Members()`' answer on a cluster with no member removed, #85 A9): the
+(clone, value) pairs `l`, their ids distinct and increasing (`MembersByID`), each with `U`'s peer URLs, and every id
+of `U` among them. -/
+def membership.membersExactOk (U : w64 → Option (List GoString)) (l : List (Loc × apply.MemberM)) : Prop :=
+  (l.map (·.2.id)).Nodup ∧ (l.map (·.2.id)).Pairwise (fun a b => a.toNat < b.toNat) ∧
+    (∀ p ∈ l, U p.2.id = some p.2.peerURLs) ∧ ∀ k, (U k).isSome → k ∈ l.map (·.2.id)
+
 /-- **Every member a voter** (#84 (ii), 2026-12-05): no member of `mem` is a learner. Of the static
 cluster's members (`rcLockInv`, `rcStatic`): a new cluster's members are voters (`bootGo.memberOf`),
 the committed log's conf changes add voters or promote (`ccApplyOk`), and a recovered image's members
@@ -281,13 +370,15 @@ cluster booted once removes none (`removed`'s writers, `RemoveMember` and `Unsaf
 `Recover` -- a restart or an applied snapshot -- are outside the run; `NewClusterFromURLsMap`
 makes it empty); and (#34 stage 1, 2026-11-23) the version slot (`rcVerSlot c γcv`); and (#85, 2026-12-04)
 the downgrade slot (`rcDgSlot c`); and (T4, 2026-12-05) the members' peer URLs `U`'s (`memSzOk`); and
-(#84 (ii), 2026-12-05) every member a voter (`allVoters mem`): `IsLocalMemberLearner` answers `false`. -/
+(#84 (ii), 2026-12-05) every member a voter (`allVoters mem`): `IsLocalMemberLearner` answers `false`; and
+(#85 A9, I5, 2026-12-10) the members exactly `U`'s (`memExact U mem ∅`: with `memUrlsOk`, `U`'s ids with `U`'s
+peer URLs; a conjunct of its own, beside `rcLocalIn`). -/
 def membership.rcLockInv (c : Loc) (γcv : GName) (U : w64 → Option (List GoString)) : IProp GF :=
   iprop(∃ (ms : GMap w64 Loc) (mem : GMap w64 apply.MemberM),
     membership.memAt c (1 : Qp).half ms mem ∗ ⌜membership.memSzOk U ms mem⌝ ∗ ⌜membership.allVoters mem⌝ ∗
     membership.rcLocalIn c ms ∗
     ∃ rp : Loc, membership.rcRemovedAddr c ↦ rp ∗ rp ↦$ (∅ : GMap w64 Bool) ∗
-      membership.rcVerSlot c γcv ∗ membership.rcDgSlot c)
+      membership.rcVerSlot c γcv ∗ membership.rcDgSlot c ∗ ⌜membership.memExact U mem ∅⌝)
 
 /-- **The cluster `c` at the version name `γcv` and the URLs `U`** (persistent): its mutex, guarding
 `rcLockInv c γcv U`. -/
@@ -383,7 +474,7 @@ def membership.rcLockInvG (c : Loc) (RM : membership.RcSide GF) (γcv : GName)
     membership.memAt c (1 : Qp).half ms mem ∗ ⌜membership.memSzOk U ms mem⌝ ∗
     ∃ (lid : w64) (rp : Loc) (rm : GMap w64 Bool), membership.rcLocalIDAddr c ↦□ lid ∗
       membership.rcRemovedAddr c ↦ rp ∗ rp ↦$ rm ∗ RM lid ms mem rm ∗ membership.rcVerSlot c γcv ∗
-      membership.rcDgSlot c)
+      membership.rcDgSlot c ∗ ⌜membership.memExactStatic U mem rm⌝)
 
 /-- **The cluster `c`, generally, with the members' peer URLs `U`** (persistent; T4, 2026-12-05): its
 mutex, guarding `rcLockInvG c RM γcv U` at some version name `γcv` (#34 stage 1). -/
@@ -423,15 +514,17 @@ theorem membership.rcLockInv_static (c : Loc) (γcv : GName) (U : w64 → Option
     membership.rcLockInv (GF := GF) c γcv U ⊣⊢ membership.rcLockInvG c membership.rcStatic γcv U := by
   unfold membership.rcLockInv membership.rcLockInvG membership.rcStatic membership.rcLocalIn
   constructor
-  · iintro ⟨%ms, %mem, Hmems, %Hsz, %Hv, ⟨%lid, #Hlid, %Hin⟩, %rp, Hrf, Hrm, Hver, Hdg⟩
+  · iintro ⟨%ms, %mem, Hmems, %Hsz, %Hv, ⟨%lid, #Hlid, %Hin⟩, %rp, Hrf, Hrm, Hver, Hdg, %Hex⟩
     iexists ms, mem
     iframe Hmems
     isplitr
     · ipureintro; exact Hsz
     iexists lid, rp, ∅
     iframe Hrf Hrm Hlid Hver Hdg
-    ipureintro; exact ⟨Hin, rfl, Hv⟩
-  · iintro ⟨%ms, %mem, Hmems, %Hsz, %lid, %rp, %rm, #Hlid, Hrf, Hrm, %Hside, Hver, Hdg⟩
+    isplitr
+    · ipureintro; exact ⟨Hin, rfl, Hv⟩
+    ipureintro; exact fun _ => Hex
+  · iintro ⟨%ms, %mem, Hmems, %Hsz, %lid, %rp, %rm, #Hlid, Hrf, Hrm, %Hside, Hver, Hdg, %Hex⟩
     obtain ⟨Hin, Hrm0, Hv⟩ := Hside
     subst Hrm0
     iexists ms, mem
@@ -443,7 +536,8 @@ theorem membership.rcLockInv_static (c : Loc) (γcv : GName) (U : w64 → Option
     isplitr
     · iexists lid; iframe Hlid; ipureintro; exact Hin
     iexists rp
-    iframe
+    iframe Hrf Hrm Hver Hdg
+    ipureintro; exact Hex rfl
 
 /-- `isRaftCluster` is the static instance. -/
 theorem membership.isRaftClusterU_static (c : Loc) (U : w64 → Option (List GoString)) :
@@ -521,7 +615,7 @@ slot's ghost variable, at `false`; (#85) and the downgrade slot; (#84 (ii), 2026
 all voters (`bootGo.memberOf`'s). -/
 theorem membership.rcLockInv_boot (c : Loc) (ms : GMap w64 Loc) (mem : GMap w64 apply.MemberM)
     (U : w64 → Option (List GoString)) (rp : Loc) (hsz : membership.memSzOk U ms mem)
-    (hv : membership.allVoters mem) :
+    (hv : membership.allVoters mem) (hex : membership.memExact U mem ∅) :
     membership.memAt (GF := GF) c (1 : Qp).half ms mem ∗ membership.rcLocalIn c ms ∗
       membership.rcRemovedAddr c ↦ rp ∗ rp ↦$ (∅ : GMap w64 Bool) ∗
       membership.rcVersionAddr c ↦ (null : Loc) ∗ membership.rcDgSlot c ⊢
@@ -540,6 +634,7 @@ theorem membership.rcLockInv_boot (c : Loc) (ms : GMap w64 Loc) (mem : GMap w64 
   · ipureintro; exact hv
   iexists rp
   iframe
+  ipureintro; exact hex
 
 /-- The URL clause after an insert at `k` of a member whose URLs are `U`'s at `k`. -/
 theorem membership.memUrlsOk_insert {U : w64 → Option (List GoString)} {mem : GMap w64 apply.MemberM}

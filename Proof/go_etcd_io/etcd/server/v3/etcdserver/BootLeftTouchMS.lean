@@ -233,7 +233,7 @@ theorem bootLeft.touchMember_area
     rw [hcur go!"snap" (by decide)]
     iexact Hsnap
 
-/-- **`bootLeft.touchMS.law`** from `TouchDirAll.spec`, in each of `memberAreasLeft`'s three cases (the WAL side
+/-- **`bootLeft.touchMS.law`** from `TouchDirAll.spec`, in each of `memberAreasLeft`'s cases (`memberAreasLeft_split`; the WAL side
 framed; the index the area and the case). -/
 theorem bootLeft.touchMS_law_holds
     (hT : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
@@ -243,60 +243,24 @@ theorem bootLeft.touchMS_law_holds
   iintro %Φ ⟨#Hpkg, #Hlg, Hb⟩ HΦ
   iunfold wal.bootResLeftD at Hb
   icases Hb with ⟨%hw, Hma⟩
-  iunfold memberAreasLeft at Hma
-  icases Hma with ⟨%a, Hma⟩
-  icases Hma with (⟨Hw, Hd⟩ | ⟨Hw, Hd⟩ | ⟨Hw, Hd⟩)
-  · wp_apply (bootLeft.touchMember_area hT cfg lg a false) $$ [Hd] as %err Hr
-    · iframe Hd; iframe #
-    iapply HΦ
-    icases Hr with (H | ⟨%he, %hjd, Hd⟩)
-    · ileft; iexact H
-    iright
+  icases (memberAreasLeft_split cfg.DataDir') $$ Hma with ⟨%a, %c, Hw, Hd⟩
+  wp_apply (bootLeft.touchMember_area hT cfg lg a c.isBlank) $$ [Hd] as %err Hr
+  · iframe Hd; iframe #
+  iapply HΦ
+  icases Hr with (H | ⟨%he, %hjd, Hd⟩)
+  · ileft; iexact H
+  iright
+  isplitr
+  · ipureintro; exact he
+  iexists (a, c)
+  simp only [bootLeft.sFw, bootLeft.sFsn]
+  isplitl [Hw]
+  · isplitr
+    · ipureintro; exact hw
     isplitr
-    · ipureintro; exact he
-    iexists (a, bootLeft.LCase.fresh)
-    simp only [bootLeft.sFw, bootLeft.sFsn, bootLeft.walSideC, bootLeft.LCase.isBlank]
-    isplitl [Hw]
-    · isplitr
-      · ipureintro; exact hw
-      isplitr
-      · ipureintro; exact hjd
-      iexact Hw
-    iexact Hd
-  · wp_apply (bootLeft.touchMember_area hT cfg lg a true) $$ [Hd] as %err Hr
-    · iframe Hd; iframe #
-    iapply HΦ
-    icases Hr with (H | ⟨%he, %hjd, Hd⟩)
-    · ileft; iexact H
-    iright
-    isplitr
-    · ipureintro; exact he
-    iexists (a, bootLeft.LCase.blank)
-    simp only [bootLeft.sFw, bootLeft.sFsn, bootLeft.walSideC, bootLeft.LCase.isBlank]
-    isplitl [Hw]
-    · isplitr
-      · ipureintro; exact hw
-      isplitr
-      · ipureintro; exact hjd
-      iexact Hw
-    iexact Hd
-  · wp_apply (bootLeft.touchMember_area hT cfg lg a false) $$ [Hd] as %err Hr
-    · iframe Hd; iframe #
-    iapply HΦ
-    icases Hr with (H | ⟨%he, %hjd, Hd⟩)
-    · ileft; iexact H
-    iright
-    isplitr
-    · ipureintro; exact he
-    iexists (a, bootLeft.LCase.unnamed)
-    simp only [bootLeft.sFw, bootLeft.sFsn, bootLeft.walSideC, bootLeft.LCase.isBlank]
-    isplitl [Hw]
-    · isplitr
-      · ipureintro; exact hw
-      isplitr
-      · ipureintro; exact hjd
-      iexact Hw
-    iexact Hd
+    · ipureintro; exact hjd
+    iexact Hw
+  iexact Hd
 
 end laws
 

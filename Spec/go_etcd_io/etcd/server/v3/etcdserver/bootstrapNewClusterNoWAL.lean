@@ -30,12 +30,15 @@ spec (`bootstrapCluster.spec`, whose case `bwal == nil && cfg.NewCluster` this i
 of 2026-12-08) The round tripper is `rafthttp.NewRoundTripper`'s (`transport.peerRtOk`: an `*http.Transport`), and the
 other members' peer addresses are set up on some network `H` (`bootNetOk`), to which `isMemberBootstrapped`
 (`isMemberBootstrapped.spec`, over `getClusterFromRemotePeers`) sends `GET /members`; until N5 a bare
-`http.roundTripperOk H prt`, which gave no right to those GETs. -/
-abbrev bootstrapNewClusterNoWAL.spec : Prop :=
+`http.roundTripperOk H prt`, which gave no right to those GETs. `one` (#85 A10, 2026-12-10, the ledger's entry
+of that date): `bootstrapCluster.spec`'s, at `true` this member's entry of at most one URL, which
+`VerifyBootstrap.spec true` takes. -/
+abbrev bootstrapNewClusterNoWAL.spec (one : Bool := false) : Prop :=
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (H : http.HttpNet GF)
     (prt : GoInterface),
   bootCfgFresh cfg U → bootGo.bootURLsPlain U → crypto.fips140.GodebugFips140Off →
   bootGo.initMapOk U cfg.InitialClusterToken' →
+  (one = true → (U.initMap.lookup cfg.Name').isSome → (U.initURLs cfg.Name').length ≤ 1) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       zapLoggerOk cfg.Logger' ∗ bootCfgRO cfg U ∗ transport.peerRtOk prt ∗ bootNetOk H cfg U }}
     (App (App (Val (@! bootstrapNewClusterNoWAL)) (Val #cfg)) (Val #prt))

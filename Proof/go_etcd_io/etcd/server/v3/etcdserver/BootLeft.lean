@@ -85,14 +85,18 @@ the next generation's claim, whose history is its boot entries alone). (#85, 202
 Likewise no name outside `snap.snapDirNames` that any such state names is longer than 255 bytes (what
 `snap.snapDirOwn` asks of a found snapshot directory): a first start names only `.touch` and `db` there
 (`snap/db.go:40`'s `tmp*` only after `NewServer`), and ext4 refuses a longer name (`TestNoIoErrNameTooLong`). Its
-producers' claims are settled (`snapLeft0_left`, `snapLeft_len_of_settled`). -/
+producers' claims are settled (`snapLeft0_left`, `snapLeft_len_of_settled`). (#85, 2026-12-10, coordinator-E #85
+7590110267 (1)) And every snapshot index's name `snap.snapDBName i` is free in every such state (what `snapFreeAll`
+asks): index files are made only by `SaveDBFrom` (`snap/db.go:39`, from `rafthttp/http.go:279`), after `NewServer`
+(`snapLeft_idx_of_settled`). -/
 def snapLeft (js : Fs.Ino) (hs : Fs.NamesH) (blank : Bool) : IProp GF :=
   iprop(⌜namesIn hs [go!".touch", go!"db"]⌝ ∗ touchLeft hs ∗
     (⌜hs.cur !! go!"db" = none⌝ ∨ ∃ i, ⌜hs.cur !! go!"db" = some (.file i)⌝ ∗ dbLeft i blank) ∗
     ⌜∀ (b : GoString) (K : Nat → Prop) (J' : Fs.Ino), (Fs.NameSet.except snap.snapDirNames).Mem b →
       hs.valAfter js K b ≠ some (.dir J')⌝ ∗
     ⌜∀ (b : GoString) (K : Nat → Prop), (Fs.NameSet.except snap.snapDirNames).Mem b →
-      hs.valAfter js K b ≠ none → b.length ≤ 255⌝)
+      hs.valAfter js K b ≠ none → b.length ≤ 255⌝ ∗
+    ⌜∀ (i : w64) (K : Nat → Prop), hs.valAfter js K (snap.snapDBName i) = none⌝)
 
 /-- **`member`'s leftovers** (the claim `hm` on the member directory's names): only `.touch` and `snap`; `snap`
 absent only before `wal.Create`, else a directory whose whole names claim is held, with `snapLeft`. -/

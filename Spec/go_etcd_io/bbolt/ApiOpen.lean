@@ -10,6 +10,7 @@ public import Spec.go_etcd_io.bbolt.Options
 public import Spec.os.OpenFileS
 public import GooseLang.Ext.Fs.FsNoErr
 public import Spec.go_etcd_io.bbolt.ApiCrash
+public import Spec.go_etcd_io.bbolt.ApiInitLeft
 public import GooseLang.Ext.Fs.TreeCommit
 
 @[expose] public section
@@ -54,6 +55,14 @@ def openFileC (h : NamesH) (b : GoString) (D : Data) : IProp GF :=
   | some (.file i) => fileHoldsMDurCI i D
   | _ => iprop(⌜D = ∅⌝)
 
+/-- (#85 A4, ledger 2026-12-10) **The file `i` is an interrupted `init`'s leftover**, which a writable `Open`
+initializes again (bbolt `8ca0aa7` `db.go:823-866`, `needsInit`; `TestOpen_InterruptedInit`): the bytes of an
+interrupted `init` (`initLeft`), whole and durable, or bbolt's crash record of one (`fileInitC`). -/
+def fileLeft (i : Ino) : IProp GF :=
+  iprop((∃ (m : OsMeta) (bs : List w8), osMeta i (DFrac.own 1) m ∗ osBytes i 0 (DFrac.own 1) (bs.map durB) ∗
+      ⌜m.maps = ∅ ∧ m.size = bs.length ∧ m.lo = bs.length ∧ m.hi = bs.length ∧ initLeft bs⌝) ∨
+    fileInitC i)
+
 end file
 
 section vocab
@@ -81,7 +90,8 @@ def openOpts (hd : OpenHold GF) (opts : Loc) (dq : DFrac) (o : OptsM) : IProp GF
 
 /-- **What `Open` takes of the name and the file, by the holder**: the caller's whole claim and the
 file (`nameHolds`), or a directory at the name (then `Open` fails: R7), or a path `d/b` that does not fit
-(`¬ PathFits`: then `Open` fails too, `os.OpenFile` failing with no effect; #88 option (e)); or the caller's part of the claim (`osCrOwn`) and the atomic update over the
+(`¬ PathFits`: then `Open` fails too, `os.OpenFile` failing with no effect; #88 option (e)), or, at the empty
+data, an interrupted `init`'s leftover at the name (`fileLeft`: `Open` initializes it again; #85 A4); or the caller's part of the claim (`osCrOwn`) and the atomic update over the
 invariant's share `r` of it and the file as a crash leaves it (`openFileC`), at `boltAuMaskC N`,
 committed (by `Open`'s first use of an existing file, or by `os.OpenFile`'s create of an absent one)
 with the database's crash record at `(D, D)` and the invariant's share of the claim as the outcome
@@ -94,7 +104,8 @@ def openHold (hd : OpenHold GF) (N : Namespace) (d : GoString) (j : Ino) (b : Go
     (D : Data) : IProp GF :=
   match hd with
   | .caller _ => iprop(osNames j (.only [b]) (DFrac.own 1) h ∗
-      (nameHolds h b D ∨ ⌜∃ J, h.cur !! b = some (.dir J)⌝ ∨ ⌜¬ PathFits (child d b)⌝))
+      (nameHolds h b D ∨ ⌜∃ J, h.cur !! b = some (.dir J)⌝ ∨ ⌜¬ PathFits (child d b)⌝ ∨
+        (⌜D = ∅⌝ ∗ ∃ i, ⌜h.cur !! b = some (.file i)⌝ ∗ fileLeft i)))
   | .inv Nb qo r Q => iprop(osCrOwn j Nb b h qo ∗
       osAUnc iprop(osNames j Nb (DFrac.own r) h ∗ openFileC h b D)
         (fun x : BoltName × Option (Nat × Nat × Ino) × Ino => iprop(⌜x.1.ns = N ∧ crIno b h x.2.1 x.2.2⌝ ∗

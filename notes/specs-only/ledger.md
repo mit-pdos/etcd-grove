@@ -8,6 +8,77 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-10: #85 A10 (`VerifyBootstrap.spec`, `bootstrapNewClusterNoWAL.spec`, `bootstrapCluster.spec`): a `one : Bool` binder (default `false`) carrying this member's one-URL entry down to `advertiseMatchesCluster.specOne`; `VerifyBootstrap.specOne` folded into `VerifyBootstrap.spec true` (coordinator-E #85 7589218584 (c), 7590110267)
+
+- **Defect.** `advertiseMatchesCluster.spec` is false (ledger 2026-11-24: Go's `urls.Sort()`, `server/config/config.go:251`,
+  sorts this member's initial-cluster slice in place, which the spec gives read-only); E's ruling (c) keeps it unlinked
+  and puts the dist chain (`bootstrap.specDist` -> `bootstrapCluster` -> `bootstrapNewClusterNoWAL` -> `VerifyBootstrap`
+  -> `advertiseMatchesCluster`) on `advertiseMatchesCluster.specOne` (premise `(urls cfg.Name').length <= 1`: `sort.Sort`
+  of at most one element swaps nothing). The intermediate specs had no way to carry that fact.
+- **Why a binder, not the premise in place** (E 7590110267, option (i) first): the plain first start
+  (`bootstrap.wp_proof`, `bootstrap.lean`, over `bootstrap.spec`, and `robust/BootFirstG.lean`) calls
+  `bootstrapCluster.spec`'s first-start arm, and `bootstrap.spec` (claim #34's; read by `etcdstart`, `dist/putget`'s
+  `TopLevelRobustness`) allows entries of several URLs: an unconditional premise would have to go up into `bootstrap.spec`.
+  So option (ii): `one : Bool` (default `false`, today's text but for a premise that holds trivially at `false`).
+- **AFTER.** `config.ServerConfig.VerifyBootstrap.spec (one : Bool := false)` gains the premise
+  `(one = true -> (m.lookup cfg.Name').isSome -> (urls cfg.Name').length <= 1)` (guarded by the entry's presence:
+  Go calls `advertiseMatchesCluster` only after `hasLocalMember` succeeded, `config.go:208-213`); `VerifyBootstrap.specOne`
+  (the lead's, 2026-12-10, before E's one-spec ruling) is removed, its proof `wp_proofOne` now proves `spec true`.
+  `bootstrapNewClusterNoWAL.spec (one : Bool := false)` gains `(one = true -> (U.initMap.lookup cfg.Name').isSome ->
+  (U.initURLs cfg.Name').length <= 1)`; `bootstrapCluster.spec (one : Bool := false)` the same inside its `w = null`
+  premise (the restart arm unchanged); `bootstrapCluster.spec_fresh` unchanged (at `false`), `spec_fresh_one` its
+  `true` form. Proofs generic in `one` (`bootstrapNewClusterNoWAL.wp_proof`, `bootstrapCluster.wp_proof`); the dist
+  proofs (`bootstrapDistG.lean`) take `bootstrapCluster.spec true` and discharge the premise from `specDist`'s
+  `forall k, (U.initMap.lookup k).isSome -> (U.initURLs k).length = 1`.
+- **Evidence.** Go `server/config/config.go:207-221` (`VerifyBootstrap`), `:249-298` (`advertiseMatchesCluster`);
+  `server/etcdserver/bootstrap.go:379-414` (`bootstrapNewClusterNoWAL`), `:330-345` (`bootstrapCluster`).
+  No etcd bug: a spec gap (the in-place sort is benign for Go; it only breaks the read-only `bootCfgRO` claim).
+- **Decision.** E (#85 7589218584 (c), 7590110267: one spec per function, binder as `ReadAll`/`Repair`). The plain
+  chain (`one = false`) still rests on the pending false `advertiseMatchesCluster.spec`, as before.
+
+## 2026-12-10: #85 A9 (`bootClusterRows.spec`): `memberDirIs` without the opaque `peerURLsOk`; the lock invariant's members exact (I5, guarded: no member removed); `Members.spec`'s post the exact list; `clusterBuilt` carries `c ≠ null`; the law's premise the lock at the boot members' URLs (coordinator-E #85 7588466241, 7590459570)
+
+- **`memberDirIs`** (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvApRes.lean`, defs tier). BEFORE: its pure part
+  `⌜membership.peerURLsOk pus ∧ pus = dir id⌝`. AFTER: `⌜pus = dir id⌝`. `peerURLsOk` stays an `opaque` (E's Q1 (c)).
+  No reader used the conjunct (`NewServer{,R}`/`SnapApplyWalk`'s re-added peers read `pus = dir id` and the
+  directory's `netDirOk`, `addPeer_dir`). Why not the plain-URL facts in its place (Q1 (c)'s suggestion):
+  `memberDirIs` is in `bootOk`'s `Hmembers`, the post of the four `bootstrap.wp_proof*` axioms, whose premises give
+  `bootGo.bootURLsPlain` (`http.urlRootPlain`: `http://` and a host of unescaped bytes, no port required) and not
+  `netDirOk`/`types.plainPeerURL` (`http://host:port`); a post claiming `plainPeerURL` would claim what their
+  premises do not give. Dropping the conjunct claims less. So `Finalize.spec`'s first-start arm needs no
+  `netDirOk`/`urlsNe` (Q2's threading not done: nothing reads it). `memberRO`'s `peerURLsOk` (the remotes) unchanged.
+- **Lock invariant** (`api/membership/Defs.lean`, I5). `rcLockInv c γcv U` gains a last conjunct `⌜memExact U mem ∅⌝`,
+  `rcLockInvG c RM γcv U` `⌜memExactStatic U mem rm⌝` where `memExactStatic U mem rm := rm = ∅ → memExact U mem rm`
+  and `memExact U mem rm := (∀ k mm, mem !! k = some mm → mm.id = k) ∧ ∀ k, (U k).isSome → (mem !! k).isSome ∨
+  (rm !! k).isSome`. The guard (Q4) is the static-membership condition "no member removed" (`rm = ∅`, which
+  `rcStatic` carries); once a member is removed (`RemoveMember`, dynamic only) the conjunct is vacuous, today's
+  content. With `memUrlsOk U mem` the static cluster's members are exactly `U`'s ids with `U`'s peer URLs. Go
+  (`server/etcdserver/api/membership/cluster.go`, the fork pin): `NewClusterFromURLsMap` puts each member under its
+  `ID` (`c.members[m.ID] = m`, `:91`); `AddMember` the same (`:405`); `UpdateAttributes` and `PromoteMember` change
+  the member `c.members[id]` points to (`:469`, `:508`: its attributes, its learner flag; the id unchanged);
+  `RemoveMember` deletes it and sets `c.removed[id] = true` (`:436-437`); `Recover` loads
+  `c.members, c.removed = c.be.MustReadMembersFromBackend()` (`:258`), each member under its id (`memBucketsOk`,
+  `mm.id = id`), with the in-memory keys (B6′). Proofs: `memExactStatic_insert`/`_set`/`_delete`, `memExact_self`, `memExact_of_map`. A conjunct of its
+  own, beside `rcLocalIn` (F-1 composes).
+- **`Members.spec`** (`Spec/.../membership/RaftCluster__Members.lean`). BEFORE: at `isRaftClusterG c RM`, owned clones,
+  no values. AFTER: at `isRaftClusterGU c RM U` and a fact `Pr` of the removed map the side condition gives (as
+  `IsIDRemoved.spec`): the clones owned with their values (`memberOwnV`), their attribute addresses non-null, and
+  `∃ rm, Pr rm ∧ (rm = ∅ → membersExactOk U l)` (ids distinct and increasing, each with `U`'s peer URLs, every id of
+  `U` among them). Corollaries in the spec file: `spec_G` (the old post at `isRaftClusterG`), `spec_static`
+  (unchanged statement), `spec_staticU` (the exact list at `isRaftClusterU c U`). Its proof now takes
+  `Member.Clone.specVals` and `MembersByID.Less.specVals` (the Link's arguments change).
+- **`clusterBuilt`** (`BootParts.lean`): gains `⌜c ≠ null⌝` (last), from `NewClusterFromURLsMap.spec`'s post.
+- **Law** (`Spec/.../etcdserver/bootClusterRows.lean`, restated in place, Q3). BEFORE: `membersOk → isRaftCluster c ∗
+  clusterCid c cid ∗ clusterMem c memMap ⊢ clusterMem c memMap ∗ srvMembersDir c ps dir ∗ ⌜c ≠ null⌝`. AFTER:
+  `membersOk → isPkgInit membership ∗ isRaftClusterU c (memUrls memMap) ⊢ srvMembersDir c ps dir`. Proved
+  (`Proof/.../etcdserver/bootClusterRows.lean`, over `Members.spec`).
+- **Trust.** The four `bootstrap.wp_proof*` axioms' posts (`bootOk`): `rcLockInv` claims more (I5, true of Go as
+  above), `memberDirIs` claims less. No other axiom concludes either (reach gate, 2026-12-10, bdH).
+- **SpecPlan.** No plan spec names `memberDirIs`, `rcLockInv` or `clusterBuilt`.
+- **Decision.** coordinator-E #85 7588466241, 7590459570 (Q1 (c), Q2, Q3, Q4); the drop of `peerURLsOk` from
+  `memberDirIs` in place of plain-URL facts, and no `netDirOk` in `Finalize.spec`, are bdH's, for the reason above:
+  to E with the report.
+
 ## 2026-12-09: hNS H7 vse-wo: `WAL.ReadAll.spec` sees the torn incarnation (R1, `Pt`), and `bootstrapWALFromSnapshot` does not return on one (`wp_tornLentG`, `haveTorn`'s `(false, nil)` half); U1 on `wal.Unsaved.spec` (after the fork's `Unsaved` fix of a CRC-record gap, option (a)); the general write-order strengthening of VSE's torn arm retracted (H7 lead relaying coordinator-E's ruling of 2026-12-09)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/wal/Unsaved.lean` (`wal.Unsaved.spec`, post) and
@@ -155,12 +226,12 @@ One entry per defect, newest first, in this format:
   - **Retirement:** `zap.nopLogger` gains the 3 fields, with the polarity walk over the axioms that mention `zapLoggerOk`.
   - **Decision:** coordinator-E #85 7589287168 (ii). Goes in the next Frans packet.
 - **SpecPlan:** to compare at landing (`SpecPlan/Spec/go_etcd_io/etcd/server/v3/config/`, `SpecPlan/Spec/go_uber_org/zap/`).
-## 2026-12-10: #85 route A (bdG): `snapLeft` (inside `wal.bootResLeftD`, `bootstrap.wp_proof_dist`'s pre) gains the name-length fact `snap.snapDirOwn` asks (coordinator-E #85 7589083034)
+## 2026-12-10: #85 route A (bdG): `snapLeft` (inside `wal.bootResLeftD`, `bootstrap.wp_proof_dist`'s pre) gains the name-length fact `snap.snapDirOwn` asks and the index names' freedom `snapFreeAll` asks (coordinator-E #85 7589083034, 7590110267 (1))
 
 - **Text** (`Proof/go_etcd_io/etcd/server/v3/etcdserver/BootLeft.lean`, `snapLeft`; defs tier, inside the precondition
   of the axiom `bootstrap.wp_proof_dist`). BEFORE: `snapLeft`'s pure part ends with the no-directory conjunct. AFTER:
   beside it, `⌜∀ (b : GoString) (K : Nat → Prop), (Fs.NameSet.except snap.snapDirNames).Mem b → hs.valAfter js K b ≠ none
-  → b.length ≤ 255⌝`.
+  → b.length ≤ 255⌝` and `⌜∀ (i : w64) (K : Nat → Prop), hs.valAfter js K (snap.snapDBName i) = none⌝`.
 - **Polarity.** The precondition narrows: `bootstrap.wp_proof_dist` claims less.
 - **Defect.** `bootLeft.snapS.law` at a found snapshot directory (`sn = some (js, hs)`: case (B) always, (A)/(C) when a
   crash left `member/snap`) must give `snap.snapDirOwn`, whose `snapDirOwnAt` asks that no name outside
@@ -180,13 +251,60 @@ One entry per defect, newest first, in this format:
   axiom's statement reaches `snapLeft`: `snapLeft0`/`wal.bootResLeftD0` are unchanged); the new value from the lead's
   full build (`etc/tcb-report.py --check`).
 - **SpecPlan.** No spec of `SpecPlan/` names `snapLeft`: nothing to converge with.
-- **Decision.** coordinator-E #85 7589083034 (condition: discharge first; done above).
-- **Open (bdG, not applied, needs approval).** `bootLeft.snapS.law` needs a second fact at a found directory:
+- **Decision.** coordinator-E #85 7589083034 (condition: discharge first; done above); the second conjunct #85 7590110267 (1).
+- **Second conjunct (applied, coordinator-E #85 7590110267 (1)).** `bootLeft.snapS.law` needs a second fact at a found directory:
   `snapFreeAll` asks every index name `snap.snapDBName i` free in every crash keeping the committed entries
-  (`nameCrash … (· = none)`), and `snapLeft` says nothing of the entries of `hs` writing those names. Proposed, beside
-  the two: `⌜∀ (i : w64) (K : Nat → Prop), hs.valAfter js K (snap.snapDBName i) = none⌝` (same discharge:
+  (`nameCrash … (· = none)`), and `snapLeft` says nothing of the entries of `hs` writing those names. Added, beside
+  the two: `⌜∀ (i : w64) (K : Nat → Prop), hs.valAfter js K (snap.snapDBName i) = none⌝` (discharge `snapLeft_idx_of_settled`:
   `namesSettled` and `namesIn`, `snap.snapDBName i` is 24 bytes, neither `.touch` nor `db`; Go: as above, index files
   only from `SaveDBFrom`, `snap/db.go:39`, after `NewServer`).
+## 2026-12-10: #85 A4 (`bootLeft.dbInit.law`): `DB.needsInit.spec` gains "an `initLeft` file with no valid meta over its pages re-inits", `bbolt.openHold`'s `.caller` arm and `backend.newFileM .plain` admit an interrupted init's leftover (`bbolt.fileLeft`)
+
+- **Specs.** (1) `bbolt.DB.needsInit.spec` (`Spec/go_etcd_io/bbolt/DB__needsInit.lean`), a stronger post: a new conjunct
+  `ro = false → initPartial X → (∀ i < 2, ¬ metaOverPages X i) → z = true` (`X = xs.map Prod.fst`). (2) `bbolt.Open.spec`'s
+  holder `openHold` (`Spec/go_etcd_io/bbolt/ApiOpen.lean`), a weaker pre: its `.caller` arm gains a disjunct
+  `⌜D = ∅⌝ ∗ ∃ i, ⌜h.cur !! b = some (.file i)⌝ ∗ bbolt.fileLeft i`, where `bbolt.fileLeft i` is today's
+  `bootLeft.dbInitArms` moved down into the bbolt API (the bytes an interrupted `init` leaves, durable, or `fileInitC i`).
+  (3) `backend.newFileM path noFsync D .plain` (`InvNew.lean`): `fileHolds path D ∨ (⌜D = ∅⌝ ∗ fileLeftAt path)`, passed
+  through `newBackend.spec`, `New.spec`, `storage.OpenBackend.spec`, `bootstrapBackend.spec` unchanged in text.
+- **Defect.** `bootLeft.dbInit.law` (#85 A4: the first start over a data directory a crashed first start left) needs
+  `bootstrapBackend` to open a file an interrupted `init` left. Every layer's file predicate is `bbolt.nameHolds` (a valid
+  database, or no file), which a leftover is not; and `DB.needsInit.spec` allows `z = false` on an `initLeft` file whose two
+  metas validate but whose pages 2/3 are not init's (#567's shape), after which `Open` needs `openOK`, which it lacks.
+- **Evidence.** Go re-initializes both shapes: bbolt fork `8ca0aa7` (`etc/goose.py`'s pin) `db.go:823-866` (`needsInit`:
+  true for an empty file, for a file of init's bytes without two valid metas, and for one with no valid meta over the pages
+  it names); `init_crash_test.go` `TestOpen_InterruptedInit`; `issues/bbolt-init-not-crash-safe.md`. So the change states
+  what the code does: no new trusted text, a stronger post of a proved spec (needsInit's proof extends: the whole-image
+  branch by `openOK_init`/`openOK_metaOverPages`, the other directly) and a weaker pre of proved ones (`Open.wp_proofG`'s
+  `z` branches: `z = true` as today at `D = ∅`; `z = false` on `fileInitC` by `InitRedo.fileInit_openOK`, on `initLeft`
+  impossible by (1)). Design: `/shared/tmp/etcd-grove-d4/i85/bdD/PROGRESS.md`, route R2.
+- **End check (2026-12-10, full build of `316c7b3e4f`):** `etc/tcb-report.py --check`: the trust base matches
+  `etc/tcb-baseline.txt` (311 axioms, 2 `sorry`s, 62 opaques; no fingerprint moved). `nomention` over all 10333 roots:
+  no axiom mentions `newFileM`, `openHold`, `openedF`, `DB.needsInit.spec`, `DB.validMetaOverPages.spec`,
+  `fileHoldsL`/`fileHoldsLF` or `bbolt.fileLeft`; the unchanged `nameHolds`/`fileHolds`/`fileHoldsF` as before
+  (`bootstrap.wp_proofRestart`, `Serve_dist.wp_proof`), and the unchanged `metaOverPages` by `bootstrap.wp_proof_dist`
+  (through `bbolt.initLeft`, `dbLeft`).
+- **Also (approved by the lead, #85):** `bbolt.DB.validMetaOverPages.spec` (`Spec/go_etcd_io/bbolt/DB__validMetaOverPages.lean`),
+  a stronger post: `(r = false → ¬ metaOverPages B i) ∧ (r = true → metaOverPages B i)` (was the first conjunct only).
+  Needed by (1): `needsInit`'s exit on `validMetaOverPages` returning `true` must refute `∀ i < 2, ¬ metaOverPages`.
+  Evidence: bbolt `8ca0aa7` `db.go` `validMetaOverPages` returns `true` only after its five checks (page `i` in the
+  buffer, `Validate() == nil`, the freelist page in the buffer with the freelist flag and its own id, the root page in
+  the buffer with a leaf or branch flag), `metaOverPages`' five conjuncts. Proved (its one `true` exit).
+- **SpecPlan (compared 2026-12-10).** `SpecPlan/Spec/go_etcd_io/bbolt/DB__needsInit.lean` states a frame-only post over
+  `dbRaw` (no answer stated), `SpecPlan` has no `validMetaOverPages` spec, and its `Open.spec` covers the leftover through
+  its crash invariant ("every crash image is `Data.empty`", `Api.lean`'s sector rule): no conflict. Convergence item:
+  the plan's `needsInit` post could state the real spec's answer (`z = true` exactly on an empty file or on `initRedo`/
+  `initLeft` bytes), and a `validMetaOverPages` spec the two-sided post, when the plan's bbolt open is refined.
+- **Decision.** Gate: 0 axioms mention the changed defs; 2 axioms (`bootstrap.wp_proofRestart`, `Serve_dist.wp_proof`)
+  mention the unchanged `nameHolds`/`fileHolds`/`fileHoldsF`; lead approves, #85. (`nameHolds`, `fileHolds`, `fileHoldsF`
+  are not changed in any way.) Before the ruling: lead's call, pending the reach check (no axiom's trust base may mention `backend.newFileM`, `bbolt.openHold`,
+  `bbolt.openedF`, `bbolt.DB.needsInit.spec`, `bbolt.nameHolds`, `backend.fileHolds`: `etc/tcb-report.py`'s `nomention`
+  over all roots); #85 7588598932.
+- **Reach check (2026-12-10, full build of `bf46dd2a24`, `etc/tcb-report.py`, all 10333 roots).** No axiom mentions
+  `backend.newFileM`, `bbolt.openHold`, `bbolt.openedF` or `bbolt.DB.needsInit.spec` (the four definitions R2 changes).
+  Two mention the unchanged `bbolt.nameHolds`, `backend.fileHolds`, `backend.fileHoldsF`: `bootstrap.wp_proofRestart`
+  and `etcd_dist.Serve_dist.wp_proof`. Per the gate's rule (any mention of the six names stops it), R2 is on hold
+  for the lead's ruling; no spec edited.
 
 ## 2026-12-10: #92 item 4 (`I_comp_boot_fresh`): `compDiskF` gains the snapshot map's name and the lifecycle's tie; `compPreCreate.law` (gaps 1-3, proving-2's ruling #92 7575762587)
 

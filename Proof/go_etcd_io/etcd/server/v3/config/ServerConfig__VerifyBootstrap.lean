@@ -2,6 +2,8 @@
 Proof of `config.ServerConfig.VerifyBootstrap.spec` (claim #34, stage 2, 2026-11-25): over
 `hasLocalMember`, the pending `advertiseMatchesCluster` (names only, a hypothesis), `CheckDuplicateURL`,
 `types.URLsMap.String` (also as `fmt`'s `%s` of the map, `fmt.stringMethodSpec`) and `ShouldDiscover`.
+`wp_proof` proves `spec false` over the false `advertiseMatchesCluster.spec`, `wp_proofOne` `spec true` over
+`advertiseMatchesCluster.specOne` (#85 A10, 2026-12-10).
 -/
 module
 
@@ -50,7 +52,7 @@ theorem config.ServerConfig.VerifyBootstrap.wp_proof
     (hDisc : config.ServerConfig.ShouldDiscover.spec (GF := GF) (hG := hG))
     (hErrorf : fmt.Errorf.spec (GF := GF) (hG := hG)) :
     config.ServerConfig.VerifyBootstrap.spec (GF := GF) (hG := hG) := by
-  intro p cfg m urls peer Hsum Hplain Hbytes
+  intro p cfg m urls peer Hsum Hplain Hbytes _
   wp_start as ⟨#Hname, #Hmapf, #Hpeerf, #Hlgf, #Hdcf, #Hm, #Hurls, #Hpeer, #Hzlg⟩
   ihave #Hfmt : isPkgInit (PROP := IProp GF) pkg_id.fmt $$ []
   · iPkgInit
@@ -146,8 +148,8 @@ theorem config.ServerConfig.VerifyBootstrap.wp_proof
   · rw [show decide (s = ([] : GoString)) = false from decide_eq_false hs]
     (try wp_auto); iapply HΦ; ipureintro; right; exact ⟨rfl, Hin⟩
 
-/-- `VerifyBootstrap` at a one-URL entry, over `advertiseMatchesCluster.specOne` (#85 A10): `wp_proof`'s proof, the
-premise passed on. -/
+/-- `VerifyBootstrap` at a one-URL entry (`spec true`), over `advertiseMatchesCluster.specOne` (#85 A10): `wp_proof`'s
+proof, the one-URL premise passed on once `hasLocalMember` has found the entry. -/
 theorem config.ServerConfig.VerifyBootstrap.wp_proofOne
     (hLocal : config.ServerConfig.hasLocalMember.spec (GF := GF) (hG := hG))
     (hAdv : config.ServerConfig.advertiseMatchesCluster.specOne (GF := GF) (hG := hG))
@@ -155,7 +157,7 @@ theorem config.ServerConfig.VerifyBootstrap.wp_proofOne
     (hStr : types.URLsMap.String.spec (GF := GF) (hG := hG))
     (hDisc : config.ServerConfig.ShouldDiscover.spec (GF := GF) (hG := hG))
     (hErrorf : fmt.Errorf.spec (GF := GF) (hG := hG)) :
-    config.ServerConfig.VerifyBootstrap.specOne (GF := GF) (hG := hG) := by
+    config.ServerConfig.VerifyBootstrap.spec (GF := GF) (hG := hG) true := by
   intro p cfg m urls peer Hsum Hplain Hbytes Hone
   wp_start as ⟨#Hname, #Hmapf, #Hpeerf, #Hlgf, #Hdcf, #Hm, #Hurls, #Hpeer, #Hzlg⟩
   ihave #Hfmt : isPkgInit (PROP := IProp GF) pkg_id.fmt $$ []
@@ -181,7 +183,7 @@ theorem config.ServerConfig.VerifyBootstrap.wp_proofOne
   rcases Herr1 with Hne | ⟨-, Hin⟩
   · exact absurd rfl Hne
   try wp_auto
-  wp_apply hAdv p cfg m urls peer Hone $$ [] as %err2 -
+  wp_apply hAdv p cfg m urls peer (Hone rfl Hin) $$ [] as %err2 -
   · iframe #
   try wp_auto
   wp_if_destruct

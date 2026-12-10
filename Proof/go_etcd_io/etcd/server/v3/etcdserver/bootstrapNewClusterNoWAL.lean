@@ -121,8 +121,8 @@ theorem bootNC.id_stringMethodSpec (hIDString : types.ID.String.spec (GF := GF) 
   iintro %s -
   iapply HΦ
 
-theorem bootstrapNewClusterNoWAL.wp_proof
-    (hVB : config.ServerConfig.VerifyBootstrap.spec (GF := GF) (hG := hG))
+theorem bootstrapNewClusterNoWAL.wp_proof {one : Bool}
+    (hVB : config.ServerConfig.VerifyBootstrap.spec (GF := GF) (hG := hG) one)
     (hWML : membership.WithMaxLearners.spec (GF := GF) (hG := hG))
     (hNCU : membership.NewClusterFromURLsMap.spec (GF := GF) (hG := hG))
     (hMBN : membership.RaftCluster.MemberByName.spec (GF := GF) (hG := hG))
@@ -131,8 +131,8 @@ theorem bootstrapNewClusterNoWAL.wp_proof
     (hSD : config.ServerConfig.ShouldDiscover.spec (GF := GF) (hG := hG))
     (hIDString : types.ID.String.spec (GF := GF) (hG := hG))
     (hErrorf : fmt.Errorf.spec (GF := GF) (hG := hG)) :
-    bootstrapNewClusterNoWAL.spec (GF := GF) (hG := hG) := by
-  intro cfg U H prt Hfresh HU Hfips HiOk
+    bootstrapNewClusterNoWAL.spec (GF := GF) (hG := hG) one := by
+  intro cfg U H prt Hfresh HU Hfips HiOk Hone
   obtain ⟨hnc, hend, hutf, hfits⟩ := Hfresh
   have HiOk' := HiOk
   obtain ⟨hnd, hnz, hsz, hsum, hbytes⟩ := HiOk
@@ -218,7 +218,7 @@ theorem bootstrapNewClusterNoWAL.wp_proof
   ihave #Hcf := cfg
   iStructNamedSuffix Hcf "F"
   -- `cfg.VerifyBootstrap()`
-  wp_apply (hVB cfg_ptr cfg U.initMap U.initURLs U.peer hsum HU hbytes) $$ [] as %verr %Hverr
+  wp_apply (hVB cfg_ptr cfg U.initMap U.initURLs U.peer hsum HU hbytes Hone) $$ [] as %verr %Hverr
   · iframe #
   rcases Hverr with Hne | Hok
   · obtain ⟨ve, rfl⟩ : ∃ ve, verr = GoInterface.ok ve := by
@@ -380,6 +380,7 @@ theorem bootstrapNewClusterNoWAL.wp_proof
   iexists ms, lgc, rp, dp
   iframe
   iframe #
+  ipureintro; exact Hcnn
 
 end proof
 

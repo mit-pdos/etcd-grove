@@ -11,6 +11,7 @@ and no other name changed, so `dataLeft` holds again (the member directory's cla
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootLeftLaws
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootLeftStates
 public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAllLemmas
 
@@ -105,7 +106,7 @@ theorem bootLeft.touchData_area
     iexact Hmem
 
 /-- **`bootLeft.touchData.law`** (`bootFs.touchData.law`'s twin over the leftovers) from `TouchDirAll.spec`, in each
-of `memberAreasLeft`'s three cases (the WAL side framed). -/
+of `memberAreasLeft`'s cases (`memberAreasLeft_split`; the WAL side framed). -/
 theorem bootLeft.touchData_law_holds
     (hT : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
       fileutil.TouchDirAll.spec (GF := GF) (hG := hG)) :
@@ -114,54 +115,20 @@ theorem bootLeft.touchData_law_holds
   iintro %Φ ⟨#Hpkg, #Hlg, Hb⟩ HΦ
   iunfold wal.bootResLeftD at Hb
   icases Hb with ⟨%hw, Hma⟩
-  iunfold memberAreasLeft at Hma
-  icases Hma with ⟨%a, Hma⟩
-  icases Hma with (⟨Hw, Hd⟩ | ⟨Hw, Hd⟩ | ⟨Hw, Hd⟩)
-  · wp_apply (bootLeft.touchData_area hT cfg lg a false) $$ [Hd] as %err Hr
-    · iframe Hd; iframe #
-    iapply HΦ
-    icases Hr with (H | ⟨%he, Hd⟩)
-    · ileft; iexact H
-    iright
-    isplitr
-    · ipureintro; exact he
-    iunfold wal.bootResLeftD
-    isplitr
-    · ipureintro; exact hw
-    iunfold memberAreasLeft
-    iexists a
-    ileft
-    iframe Hw Hd
-  · wp_apply (bootLeft.touchData_area hT cfg lg a true) $$ [Hd] as %err Hr
-    · iframe Hd; iframe #
-    iapply HΦ
-    icases Hr with (H | ⟨%he, Hd⟩)
-    · ileft; iexact H
-    iright
-    isplitr
-    · ipureintro; exact he
-    iunfold wal.bootResLeftD
-    isplitr
-    · ipureintro; exact hw
-    iunfold memberAreasLeft
-    iexists a
-    iright; ileft
-    iframe Hw Hd
-  · wp_apply (bootLeft.touchData_area hT cfg lg a false) $$ [Hd] as %err Hr
-    · iframe Hd; iframe #
-    iapply HΦ
-    icases Hr with (H | ⟨%he, Hd⟩)
-    · ileft; iexact H
-    iright
-    isplitr
-    · ipureintro; exact he
-    iunfold wal.bootResLeftD
-    isplitr
-    · ipureintro; exact hw
-    iunfold memberAreasLeft
-    iexists a
-    iright; iright
-    iframe Hw Hd
+  icases (memberAreasLeft_split cfg.DataDir') $$ Hma with ⟨%a, %c, Hw, Hd⟩
+  wp_apply (bootLeft.touchData_area hT cfg lg a c.isBlank) $$ [Hd] as %err Hr
+  · iframe Hd; iframe #
+  iapply HΦ
+  icases Hr with (H | ⟨%he, Hd⟩)
+  · ileft; iexact H
+  iright
+  isplitr
+  · ipureintro; exact he
+  iunfold wal.bootResLeftD
+  isplitr
+  · ipureintro; exact hw
+  iapply (memberAreasLeft_join a c cfg.DataDir')
+  iframe Hw Hd
 
 end laws
 

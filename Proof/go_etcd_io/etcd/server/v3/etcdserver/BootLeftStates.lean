@@ -190,5 +190,41 @@ abbrev bootLeft.snapS.law : Prop :=
 
 end residual
 
+section split
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+/-- **`memberAreasLeft` at one area and case** (the case split the leftover laws go through, so that a new case of
+`memberAreasLeft` changes `bootLeft.LCase`, `walSideC` and these two lemmas only; #84 7590751740, F12 D1's (D)). -/
+theorem memberAreasLeft_split (d : GoString) :
+    memberAreasLeft (GF := GF) d ⊢
+      ∃ (a : WalA GF) (c : bootLeft.LCase), bootLeft.walSideC c a (srvWalDirOf d) ∗ dataAreaLeftA a d c.isBlank := by
+  unfold memberAreasLeft
+  iintro ⟨%a, H⟩
+  icases H with (H | H | H)
+  · iexists a, bootLeft.LCase.fresh
+    simp only [bootLeft.walSideC, bootLeft.LCase.isBlank]
+    iexact H
+  · iexists a, bootLeft.LCase.blank
+    simp only [bootLeft.walSideC, bootLeft.LCase.isBlank]
+    iexact H
+  · iexists a, bootLeft.LCase.unnamed
+    simp only [bootLeft.walSideC, bootLeft.LCase.isBlank]
+    iexact H
+
+/-- The converse of `memberAreasLeft_split`, at one area and case. -/
+theorem memberAreasLeft_join (a : WalA GF) (c : bootLeft.LCase) (d : GoString) :
+    bootLeft.walSideC c a (srvWalDirOf d) ∗ dataAreaLeftA a d c.isBlank ⊢ memberAreasLeft (GF := GF) d := by
+  unfold memberAreasLeft
+  cases c <;> simp only [bootLeft.walSideC, bootLeft.LCase.isBlank] <;> iintro H <;> iexists a
+  · ileft; iexact H
+  · iright; ileft; iexact H
+  · iright; iright; iexact H
+
+end split
+
 end EtcdGrove
 end Perennial

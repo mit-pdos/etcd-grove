@@ -29,15 +29,15 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-theorem bootstrapCluster.wp_proof
-    (hNew : bootstrapNewClusterNoWAL.spec (GF := GF) (hG := hG))
+theorem bootstrapCluster.wp_proof {one : Bool}
+    (hNew : bootstrapNewClusterNoWAL.spec (GF := GF) (hG := hG) one)
     (hWW : bootstrapClusterWithWAL.spec (GF := GF) (hG := hG)) :
-    bootstrapCluster.spec (GF := GF) (hG := hG) := by
+    bootstrapCluster.spec (GF := GF) (hG := hG) one := by
   intro cfg w U H prt dq bw dqm mt Hf Hr
   by_cases hw : w = null
   · -- a first start
     subst hw
-    obtain ⟨Hfresh, HU, Hfips, HiOk⟩ := Hf rfl
+    obtain ⟨Hfresh, HU, Hfips, HiOk, Hone⟩ := Hf rfl
     simp only [↓reduceIte]
     have hnc : cfg.NewCluster' = true := Hfresh.1
     wp_start as ⟨#Hzlg, #Hro, #Hrt, #Hnet⟩
@@ -46,7 +46,7 @@ theorem bootstrapCluster.wp_proof
     try wp_auto
     rw [show decide (true = cfg.NewCluster') = true by simp [hnc]]
     try wp_auto
-    wp_apply (hNew cfg U H prt Hfresh HU Hfips HiOk) $$ [] as %c %err Hres
+    wp_apply (hNew cfg U H prt Hfresh HU Hfips HiOk Hone) $$ [] as %c %err Hres
     · iframe #
     try wp_auto
     icases Hres with (%Hne | ⟨%Heq, Hok⟩)

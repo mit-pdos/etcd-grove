@@ -276,6 +276,7 @@ theorem bootstrapBackend.spec_fresh (h : bootstrapBackend.spec (GF := GF) (hG :=
     isplitr
     · iintro Hf %P %W %Pk
       simp only [newFileM]
+      iapply backend.fileHolds_L
       iapply fileHolds_of_fileFree $$ Hf
     iintro !> %_
     iunfold bootIcLaw

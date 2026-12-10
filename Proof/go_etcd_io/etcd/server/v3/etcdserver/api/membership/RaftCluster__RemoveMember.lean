@@ -69,7 +69,7 @@ theorem membership.RaftCluster.RemoveMember.wp_proof
   wp_call
   wp_apply sync.Mutex.wp_Lock $$ [$Hrc] as ⟨Hlocked, Hinv⟩
   iunfold membership.rcLockInvG at Hinv
-  icases Hinv with ⟨%mm, %mem', Hmem, %Hsz, %lid, %rp, %rm', #Hlid, Hrf, Hrm, HRM, Hver, Hdg⟩
+  icases Hinv with ⟨%mm, %mem', Hmem, %Hsz, %lid, %rp, %rm', #Hlid, Hrf, Hrm, HRM, Hver, Hdg, %Hex⟩
   iunfold membership.rcDyn at HRM
   iunfold membership.rcRemovedOwn at Hw
   ihave %Heq := dghostVar_agree _ _ _ _ _ $$ Hw HRM
@@ -105,8 +105,10 @@ theorem membership.RaftCluster.RemoveMember.wp_proof
       · ipureintro; exact Hsz
       iexists lid, rp, rm
       iframe Hrf Hrm Hlid Hver Hdg
-      iunfold membership.rcDyn
-      iexact HRM
+      isplitl [HRM]
+      · iunfold membership.rcDyn
+        iexact HRM
+      ipureintro; exact Hex
     (try wp_auto)
     iapply HΦ
     iframe Hbe
@@ -186,8 +188,10 @@ theorem membership.RaftCluster.RemoveMember.wp_proof
         · ipureintro; exact Hsz'
         iexists lid, rp, GMap.insert id true rm
         iframe Hrf Hrm Hlid Hver Hdg
-        iunfold membership.rcDyn
-        iexact HRM
+        isplitl [HRM]
+        · iunfold membership.rcDyn
+          iexact HRM
+        ipureintro; exact membership.memExactStatic_delete U _ rm id true
       (try wp_auto)
       iapply HΦ
       iframe Hbe
@@ -241,8 +245,10 @@ theorem membership.RaftCluster.RemoveMember.wp_proof
         · ipureintro; exact Hsz'
         iexists lid, rp, GMap.insert id true rm
         iframe Hrf Hrm Hlid Hver Hdg
-        iunfold membership.rcDyn
-        iexact HRM
+        isplitl [HRM]
+        · iunfold membership.rcDyn
+          iexact HRM
+        ipureintro; exact membership.memExactStatic_delete U _ rm id true
       (try wp_auto)
       iapply HΦ
       iframe Hbe

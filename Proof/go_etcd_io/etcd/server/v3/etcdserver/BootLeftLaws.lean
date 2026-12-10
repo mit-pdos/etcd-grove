@@ -282,6 +282,7 @@ theorem bootLeft.backend_of_spec (h : bootstrapBackend.specFirstGen (GF := GF) (
     isplitr
     · iintro Hf %P %W %Pk
       simp only [backend.newFileM]
+      iapply backend.fileHolds_L
       iapply hOpen $$ Hf
     iintro !> %_
     iunfold bootIcLaw

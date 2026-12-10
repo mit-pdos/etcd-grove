@@ -434,7 +434,7 @@ for `nil`; empty `members` and `removed` maps; `downgradeInfo` `&DowngradeInfo{E
 `versionChanged` nil), then one member per entry under its id (`NewMember(name, urls, token, nil)`:
 `bootGo.memberOf`, so the map is `bootGo.memMap`, each member owned with its peer URLs' slice and a
 nil client URLs' slice), then `genID()` sets `cid` (`bootGo.cid`). `MemberByName` and
-`isMemberBootstrapped` only read it. -/
+`isMemberBootstrapped` only read it. `c` is not nil (a fresh allocation). -/
 def clusterBuilt (c : Loc) (U : BootURLs) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) :
     IProp GF :=
   iprop(∃ (ms : GMap w64 Loc) (lgc rp dp : Loc),
@@ -452,7 +452,9 @@ def clusterBuilt (c : Loc) (U : BootURLs) (cfg : go_etcd_io.etcd.server.v3.confi
     dp ↦ (go_etcd_io.etcd.server.v3.etcdserver.version.DowngradeInfo.mk [] false) ∗
     structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster go!"maxLearners" c ↦
       cfg.MaxLearners' ∗
-    membership.rcVersionChangedAddr c ↦ (null : Loc))
+    membership.rcVersionChangedAddr c ↦ (null : Loc) ∗
+    -- (#85 A9, 2026-12-10, coordinator-E #85 7590459570 Q2) `c` not nil: `NewClusterFromURLsMap`'s allocation
+    ⌜c ≠ null⌝)
 
 /-- **The cluster `c` after `Finalize`, as `bootOk` names it** (`bootstrap.go:512-527`): its rows
 `Hcl Hrc Hcid Hclg Hvcn Hmembers Hclnn HclBe Hmem`, at the cluster's id `bootGo.cid`, the peers

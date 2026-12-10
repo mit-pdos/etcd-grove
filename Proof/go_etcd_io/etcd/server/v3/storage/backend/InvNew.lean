@@ -452,8 +452,36 @@ theorem newPostK_hvV (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) 
     newPostK (GF := GF) γ P W Pk K b D ⊢ newPostK γ P W Pk K b D ∗ hvV γ (hvWInit P D) :=
   newPostKM_hvV γ P W Pk K b D none
 
+open Fs in
+/-- (#85 A4, ledger 2026-12-10) **The file the plain constructor takes, at `path`**, at the instances: as
+`fileHoldsF` (the claim on the name `b` of `d`, the file holding `D` or nothing), or, at the empty data, an
+interrupted bbolt `init`'s leftover at the name (`bbolt.fileLeft`), which bbolt's `Open` initializes again
+(`Open.spec`'s holder `caller`). -/
+def fileHoldsLF [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (path : GoString) (D : Data) : IProp GF :=
+  iprop(∃ (R : Roots) (d b : GoString) (dq : DFrac) (j : Ino) (qc : Qp) (h : NamesH),
+    ⌜path = child d b ∧ NameOk b ∧ PathFits path⌝ ∗ osInv ∗ osSharedInv R ∗ osPathS R d dq j ∗
+    osCallPerm (callKey R d) qc ∗ osNames j (.only [b]) (DFrac.own 1) h ∗
+    (bbolt.nameHolds h b D ∨ (⌜D = ∅⌝ ∗ ∃ i, ⌜h.cur !! b = some (.file i)⌝ ∗ bbolt.fileLeft i)))
+
+/-- (#85 A4) **The plain constructor's file at `path`**: `fileHoldsLF` at the program's instances. -/
+def fileHoldsL (path : GoString) (D : Data) : IProp GF := onFs (fileHoldsLF path D)
+
+/-- A file holding `D` (or nothing) is one the plain constructor takes. -/
+theorem fileHolds_L (path : GoString) (D : Data) : fileHolds (GF := GF) path D ⊢ fileHoldsL path D := by
+  unfold fileHolds fileHoldsL onFs
+  split
+  · unfold fileHoldsF fileHoldsLF
+    iintro ⟨%R, %d, %b, %dq, %j, %qc, %h, %hp, #Hi, #Hs, Hpa, Hc, Hn, Hh⟩
+    iexists R, d, b, dq, j, qc, h
+    iframe Hi Hs Hpa Hc Hn
+    isplitr
+    · ipureintro; exact hp
+    ileft; iexact Hh
+  · iintro H; iexact H
+
 /-- (G1 (β), 2026-11-29) **The file a constructor in the mode `md` takes**, at the path `path`:
-- plain: the file at `path` holding `D` (`fileHolds`);
+- plain: the file at `path` holding `D` (`fileHolds`), or (#85 A4) at `D = ∅` an interrupted bbolt `init`'s
+  leftover there (`fileHoldsL`);
 - crash mode (`crash i0 KB …`): the database syncing (`noFsync = false`, bbolt's crash-mode `Open` needs it); the
   claim on the name `path` naming the file `i0` (`nameAtF`); the file itself, held in the caller's own invariant
   as a crash leaves bbolt's file of `D` (`fileHoldsMDurCI`, #88 B7′: a settled durable database, or at `D = ∅` one
@@ -472,7 +500,7 @@ theorem newPostK_hvV (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) 
 def newFileM (path : GoString) (noFsync : Bool) (D : Data)
     (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (P : BParams)
     (W Pk : BNames → IProp GF) : BModeF HasLC.hasLC GF → IProp GF
-  | .plain => fileHolds path D
+  | .plain => fileHoldsL path D
   | .crash KB IC Out gic gout γt _ _ => iprop(⌜noFsync = false⌝ ∗
       onFs iprop(∃ (j : Fs.Ino) (b : GoString) (N : Fs.NameSet) (h : Fs.NamesH) (qo : Option Qp) (r : Qp),
         ⌜N.Mem b ∧ osCrSplit h b qo r ∧ ∀ J, h.cur !! b ≠ some (.dir J)⌝ ∗

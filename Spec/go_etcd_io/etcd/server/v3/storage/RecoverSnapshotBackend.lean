@@ -169,6 +169,7 @@ theorem rsbRecPre_M (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk
     iapply renStep_plain
   · iintro %is Hf -
     simp only [newFileM]
+    iapply backend.fileHolds_L
     iapply fileAt_fileHolds
     iapply fileAtI_durS_fileAt
     iapply fileAtID_fileAtI $$ Hf

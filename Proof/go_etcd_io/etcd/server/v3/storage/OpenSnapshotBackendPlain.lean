@@ -72,6 +72,7 @@ theorem storage.OpenSnapshotBackend.spec_plain (hOSB : storage.OpenSnapshotBacke
     · iintro %_
       iapply renStep_plain
     · iintro %is Hf -
+      iapply backend.fileHolds_L
       iapply fileAt_fileHolds
       iapply fileAtI_durS_fileAt
       iapply fileAtID_fileAtI $$ Hf
