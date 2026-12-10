@@ -72,7 +72,7 @@ private theorem create_fresh [W : WalGS GF] (P : WalPbIn GF) (Mr : WalEnc.WalMar
         (⌜err ≠ interface.nil⌝ ∗ Q ∗ osCallPerm (callKey R r) (1 : Qp).half ∗ WalFs.walCleanI dir i)) }} := by
   iintro %Φ Hpre HΦ
   icases Hpre with ⟨Hpkg, Hlg, Hmp, Hok, Hdd, Hp, Hres, Hperm, Htok, Hau⟩
-  iapply (hC lg R jr r dir nm mp md qp
+  iapply (hC false lg R jr r dir nm mp md qp
     (iprop(AU <{ ∃∃ o : Option WalDur, WalFs.walDirIsI dir i o ∗ ⌜wal.ExistFalseOk o⌝ }> @ walAuMask, ∅
         <{ WalFs.walDiskAtI dir i (walDurFresh md), COMM Q }>))
     (fun i' => iprop(⌜i' = i⌝ ∗ Q)) (fun i' _ => iprop(⌜i' = i⌝ ∗ Q)) wal.ExistFalseOk

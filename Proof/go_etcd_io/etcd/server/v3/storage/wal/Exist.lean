@@ -250,7 +250,7 @@ theorem wal.Exist.wp_coreFree (C : WalCodec) (Mr : WalMarshal)
   iapply wp_notCrashed_acc _ _ rfl
   iintro Hnc
   ihave Hemp : iprop(emp) $$ []
-  · iemp_intro
+  · iempintro
   imod walInv_existStartNc C Mr R jr r (child r nm) nm N h Wn iprop(emp) (fun _ => iprop(emp))
     (fun s => by iintro - Hnc Hb; imodintro; iframe Hnc Hb) hin (a1 nm hin.1)
     $$ Hinv Hsi Hnc Hemp HN Hsf Hu with ⟨Hnc, HN, Hsf, %od, -, Hcase⟩

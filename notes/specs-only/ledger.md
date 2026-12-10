@@ -205,6 +205,33 @@ One entry per defect, newest first, in this format:
 - **Decision.** Route approved (E, 7588400846, 7590110267). Implementation held for the #85 lead: the extension of the
   witness cascade past the eleven, the witness form, and A6.2's carrier (bdA6's PROGRESS,
   `/shared/tmp/etcd-grove-d4/i85/bdA6/PROGRESS.md`).
+- **Resumed (E #85 7591800106, 7594781039).** (1) The witness cascade extends below the eleven, each spec strengthened
+  in place; (2) the witness at `free = true` is `¬ FsNoErr`; (3a) the name's freedom enters `wal.Create.specSrv`'s pre
+  (not `walAreaFreshAK`); (3b) the area's coverage of every path stays parked, a named open law. Two callee witnesses are
+  false of the trusted `os` model, not of Go, and stay open cases of `Create`, by name (the model fixes go to
+  Upamanyu/Frans as one packet, helper bdOS):
+  - `os.RemoveAll(dir.tmp)` (wal.go:139): `modelRemoveAllFrom` (`models/os/model.go:782-859`) ends a pass by
+    `gomodel.Choose()`, so `ENOTEMPTY` with no failing step; Go stops only after a pass whose read reached EOF
+    (`os/removeall_at.go:137,150`, go1.27.3).
+  - `fileutil.CreateDirAll(dir.tmp)` (wal.go:143), through `TouchDirAll`'s `IsDirWriteable`: the model's empty `Write`
+    (`models/os/model.go:340-346`) returns any errno with no step; Linux returns `(0, nil)` (`TestEmptyWrite`).
+  Each is a law (`Proof/.../storage/wal/CreateOpen.lean`): `wal.Create.rmTmpLaw` (`os.RemoveAll.specSubS` with
+  `⌜err ≠ interface.nil → ¬ FsNoErr ∨ ¬ PathFits (child d b)⌝`) and `wal.Create.cdaLaw` (`CreateDirAll.spec` with
+  `¬ FsNoErr ∨ ¬ PathFits (child d ".touch")` in its error arm).
+- **Texts (after).** `wal.Create.spec P Mr := ∀ free : Bool, match free with | false => <the text before, word for
+  word> | true => <the same with>`: the premise `PathFits (child (dir ++ ".tmp") (walFileName 0 0)) → PathFits (child
+  (dir ++ ".tmp") ".touch") →`; `WalFs.walAreaResFree jr nm` for `walAreaRes jr` in the pre; arm 2 `⌜err ≠
+  interface.nil ∧ (¬ FsNoErr ∨ ¬ wal.Create.rmTmpLaw ∨ ¬ wal.Create.cdaLaw)⌝ ∗ …`, arm 3 `⌜err ≠ interface.nil ∧ ¬
+  FsNoErr⌝ ∗ …`. `wal.Exist.specCreate` gains `free : Bool` (pre `if free then walAreaResFree jr nm else walAreaRes jr`,
+  premise `free = true → FsNoErrAt dir`; post `(⌜b = true ∧ free = false⌝ ∗ walAreaRes jr) ∨ (⌜b = false⌝ ∗
+  walAreaResFree jr nm)`). `wal.Create.specSrv`'s pre: `walAreaFreshAKF a dir` (new, `storage/WalAreaFreshFree.lean`:
+  `walAreaFreshAK` with `walAreaResFree a.jr "wal"` for `walAreaRes a.jr`; holding both would count the program part
+  twice) for `walAreaFreshAK a dir`. Callee specs strengthened in place (sub-helpers' before/after in bdA6's PROGRESS):
+  `fileutil.OpenDir.spec` (`∗ ⌜¬ FsNoErr ∨ ¬ PathFits p⌝` on its error arm), `fileutil.syncDir.spec` and
+  `wal.syncDir.spec` (`⌜err ≠ nil ∧ (¬ FsNoErr ∨ ¬ PathFits p)⌝`), `os.File.Seek.wp_end` (`∗ ⌜¬ FsNoErrIno⌝`),
+  `WAL.SaveSnapshot.spec`'s `.pre` (`⌜¬ Fs.FsNoErrIno⌝ ∗ Wr o`), `renameWALPost` (both error arms `⌜err ≠ nil ∧ ¬
+  FsNoErr⌝`), `os.RemoveAll.specAbsentN` (`∗ ⌜FsNoErrAt (child d b) → err = interface.nil⌝`).
+- **Decision.** E #85 7591800106 ((1), (2), (3a); (3b) parked), 7594781039 (both open cases named, no sorry, no axiom).
 ## 2026-12-10: #85 A10 (`advertiseMatchesCluster.specOne`) and A11 (`zap.Logger.Named` made an axiom)
 - **A10, a new pending spec text** (`Spec/go_etcd_io/etcd/server/v3/config/ServerConfig__advertiseMatchesClusterOne.lean`,
   `config.ServerConfig.advertiseMatchesCluster.specOne`). It is `advertiseMatchesCluster.spec` with the added premise

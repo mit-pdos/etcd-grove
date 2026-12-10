@@ -30,6 +30,30 @@ namespace WalFs
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Fs WalEnc
 
+section disj
+variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+
+/-- **Two claims held on different keys of a directory share no name.** -/
+theorem osNames_disj {E : CoPset} (R : Roots) (j : Ino) (N N' : NameSet) (dq dq' : DFrac)
+    (h h' : NamesH) (b : GoString) (hNN : N ≠ N') (hb : N.Mem b) (hb' : N'.Mem b)
+    (hE : ↑osShN ⊆ E) :
+    ⊢ osSharedInv (GF := GF) R -∗ osNames j N dq h -∗ osNames j N' dq' h' ={E}=∗ False := by
+  have hN : N ≠ .only [] := by rintro rfl; simp [NameSet.Mem] at hb
+  have hN' : N' ≠ .only [] := by rintro rfl; simp [NameSet.Mem] at hb'
+  unfold osSharedInv
+  iintro #Hsi H H'
+  imod inv_acc hE $$ Hsi with ⟨Hi, Hclose⟩
+  icases Hi with >Hi
+  icases Hi with ⟨%Vs, %Γn, Hs, HAn, %hcoh, Halen, HAlog⟩
+  rw [osNames_of_ne dq h hN, osNames_of_ne dq' h' hN']
+  icases gAuth_lookup _ _ _ _ _ _ $$ HAn H with %h1
+  icases gAuth_lookup _ _ _ _ _ _ $$ HAn H' with %h2
+  exact absurd hb' (hcoh.2.disj j N N' h h' b h1 h2 hNN hb)
+
+end disj
+
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 variable [go_gctx : GoGlobalContext]
@@ -164,23 +188,6 @@ theorem createJ_claims {E : CoPset} (R : Roots) (J : Ino) (w0 : GoString) (hJ : 
     iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2; iempintro
   ipureintro
   exact ⟨hlt, hcur⟩
-
-/-- **Two claims held on different keys of a directory share no name.** -/
-theorem osNames_disj {E : CoPset} (R : Roots) (j : Ino) (N N' : NameSet) (dq dq' : DFrac)
-    (h h' : NamesH) (b : GoString) (hNN : N ≠ N') (hb : N.Mem b) (hb' : N'.Mem b)
-    (hE : ↑osShN ⊆ E) :
-    ⊢ osSharedInv (GF := GF) R -∗ osNames j N dq h -∗ osNames j N' dq' h' ={E}=∗ False := by
-  have hN : N ≠ .only [] := by rintro rfl; simp [NameSet.Mem] at hb
-  have hN' : N' ≠ .only [] := by rintro rfl; simp [NameSet.Mem] at hb'
-  unfold osSharedInv
-  iintro #Hsi H H'
-  imod inv_acc hE $$ Hsi with ⟨Hi, Hclose⟩
-  icases Hi with >Hi
-  icases Hi with ⟨%Vs, %Γn, Hs, HAn, %hcoh, Halen, HAlog⟩
-  rw [osNames_of_ne dq h hN, osNames_of_ne dq' h' hN']
-  icases gAuth_lookup _ _ _ _ _ _ $$ HAn H with %h1
-  icases gAuth_lookup _ _ _ _ _ _ $$ HAn H' with %h2
-  exact absurd hb' (hcoh.2.disj j N N' h h' b h1 h2 hNN hb)
 
 /-- **`J` is not the area's directory**: `Create` holds a claim of `jr` on finitely many names, one of
 them (`nm`) not a pipeline name, and a claim of `J` on every name but the pipeline's. -/

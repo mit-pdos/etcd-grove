@@ -64,6 +64,7 @@ theorem wp_removeAllTmpOpen (wp_RmSub : os.RemoveAll.specSubS (GF := GF) (hG := 
       · exact .inr (.inl h1)
   · iintro %Φ Hpre HΦ
     wp_apply wp_removeAllTmp wp_RmSub d b R j qd h hb $$ [Hpre] as %err ⟨Hp, Hperm, Ht, Hok⟩
+    · iexact Hpre
     iapply HΦ
     iframe Hp Hperm Ht Hok
     ipureintro
@@ -96,14 +97,16 @@ theorem wp_cdaOpen (wp_CDA : fileutil.CreateDirAll.spec (GF := GF) (hG := hG))
   by_cases hL : wal.Create.cdaLaw (GF := GF) (hG := hG)
   · iintro %Φ Hpre HΦ
     wp_apply hL lg R jp d parent name qp h hd hn hl hh $$ [Hpre] as %err ⟨Hp, Hperm, Hr⟩
+    · iexact Hpre
     iapply HΦ
     iframe Hp Hperm
     icases Hr with (⟨%he, Ht⟩ | Hs)
     · ileft; iframe Ht; ipureintro
-      exact ⟨he.1, by rcases he.2 with h1 | h1; exacts [.inl h1, .inr (.inl h1)]⟩
+      exact ⟨he.1, he.2.elim .inl (fun h1 => .inr (.inl h1))⟩
     · iright; iexact Hs
   · iintro %Φ Hpre HΦ
     wp_apply wp_CDA lg R jp d parent name qp h hd hn hl hh $$ [Hpre] as %err ⟨Hp, Hperm, Hr⟩
+    · iexact Hpre
     iapply HΦ
     iframe Hp Hperm
     icases Hr with (⟨%he, Ht⟩ | Hs)
