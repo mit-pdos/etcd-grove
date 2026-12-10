@@ -1776,6 +1776,80 @@ theorem walClosedRowsX_drop (a : WalA GF) (X : WalAbs → IProp GF) (hX : walDro
   walRowDrop_frame (walClosedRows a) (fun o => X o.w) a o.iw o.Hs o o.drop (walClosedRows_drop a o hdr)
     (hX o.Hs o.w)
 
+/-- (4(b) steps 5-6, A3) **The closed phase after catch-up's `Close(.shared)`** of the first open's handle `h`:
+the WAL at the history `Hs2` closed (`walReadsOf Hs2 = c2 :: H2`), synced to its end, not dropped. -/
+abbrev WalRPh.closedAt (o : WalRPh) (md : WalMeta) (Hs2 : WalHist) (c2 : StorContents) (H2 : List StorContents) :
+    WalRPh := ⟨.made md (c2 :: H2) Hs2.length, o.iw, Hs2, false, o.ic⟩
+
+/-- (4(b) steps 5-6, A3, ledger 2026-12-10 "4(b) run 6") **The open arm's lent body moves to its closed pinned
+disjunct after `Close(.shared)`** (catch-up's case (B), bootstrap.go:812-817): with the files `Close` left at the
+history `Hs2` (`walFilesK … false`, built by the caller from code's `walHistH`), code's halves of the abstract state
+(at the dropped phase `o.drop`) and of the pins (at `o`, dropped), the store's open arm at `h` (first handle,
+`γhw2` unshot) moves both to the closed phase `o.closedAt md Hs2 c2 H2`, and code's witness becomes `walRWQ2`, what
+`walStoreR_lentRe` lends for the reopen. The store's extra body moves by `hX2`. -/
+theorem walStoreR_closeMove (a : WalA GF) (X : WalAbs → IProp GF) [hX : ∀ w, Timeless (X w)]
+    (γw γk γhw γhw2 γnm γds : GName) (tok : IProp GF) [Timeless tok] (h : WalH GF) (ha : h.toWalA = a)
+    (o : WalRPh) (md : WalMeta) (σ2 : StorContents) (Hs2 : WalHist) (c2 : StorContents) (H2 : List StorContents)
+    (hmd : h.md = md ∧ md = walMetaEnc o.ic.1 o.ic.2) (hr : c2 :: H2 = walReadsOf Hs2)
+    (hX2 : X o.drop.w ⊢ X (o.closedAt md Hs2 c2 H2).w) (E : CoPset) (hE : (↑walStoreN : CoPset) ⊆ E) :
+    walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w)) tok ∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ walHdlS γhw h ∗
+      ghostVar γw (1 : Qp).half o.drop.w ∗ ghostVar γk (1 : Qp).half (o.iw, o.Hs, true, o.ic) ∗
+      walHdlP γhw2 ∗ walHdlQ γhw2 ∗ walFilesK a o.ic.1 o.ic.2 o.iw σ2 Hs2 false ⊢
+      |={E}=> notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
+        walRWQ2 γw γk γhw γhw2 h (o.closedAt md Hs2 c2 H2) := by
+  iintro ⟨#Hinv, Hnc, #HS, Hw, Hk, Hp2, Hq2, HK⟩
+  unfold walStore
+  dsimp only
+  imod inv_acc hE $$ Hinv with ⟨Hi, Hclose⟩
+  imod Hi with (⟨%w, Hw', Hrep, HX⟩ | ⟨#Hcr, -⟩)
+  rotate_left
+  · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+  icases ghostVar_agree γw _ _ _ _ $$ Hw Hw' with %hw
+  subst hw
+  unfold walRepR
+  icases Hrep with (⟨%iw, %Hs, %dr, %ic, -, -, Hq, -⟩ | ⟨%h1, Hcur, %ha1, Hrk⟩ | ⟨Hf, -⟩)
+  · iexfalso; iapply walHdl_QS $$ [Hq HS]; iframe Hq HS
+  rotate_left
+  · iexfalso; iapply walFreshK_hdlS a γk γhw γnm γds _ h $$ [Hf HS]; iframe Hf HS
+  unfold walHdlCur
+  icases Hcur with (⟨#HS1, Hq2s⟩ | ⟨%h0, -, #HS2⟩)
+  rotate_left
+  · iexfalso; iapply walHdl_PS $$ [Hp2 HS2]; iframe Hp2 HS2
+  icases walHdl_SS γhw h h1 (ha.trans ha1.symm) $$ [HS HS1] with %e
+  · iframe HS HS1
+  subst e
+  unfold walRepK
+  icases Hrk with (⟨#HS2, -⟩ | ⟨%v, Hk', -⟩)
+  · iexfalso; iapply walHdl_PS $$ [Hp2 HS2]; iframe Hp2 HS2
+  icases ghostVar_agree γk _ _ _ _ $$ Hk Hk' with %hk
+  subst hk
+  ihave HX := hX2 $$ HX
+  imod ghostVar_update_halves (o.closedAt md Hs2 c2 H2).w γw _ _ $$ Hw Hw' with ⟨Hw, Hw'⟩
+  imod ghostVar_update_halves (o.iw, Hs2, false, o.ic) γk _ _ $$ Hk Hk' with ⟨Hk, Hk'⟩
+  imod Hclose $$ [Hw' Hk' HK Hq2s HX] with -
+  · inext; ileft; iexists (o.closedAt md Hs2 c2 H2).w
+    iframe Hw' HX
+    iright; ileft
+    iexists h
+    isplitl [Hq2s]
+    · ileft; iframe HS Hq2s
+    isplitr
+    · ipureintro; exact ha
+    iright; iexists (o.iw, Hs2, false, o.ic)
+    iframe Hk'
+    unfold walRepPin
+    iright; iexists σ2
+    isplitr
+    · ipureintro; rfl
+    rw [ha]
+    iframe HK
+    ipureintro; exact ⟨hmd.1, hmd.2, rfl, hr⟩
+  imodintro
+  iframe Hnc
+  unfold walRWQ2
+  iframe Hw Hk HS Hp2 Hq2
+
 end rep
 
 end Robust

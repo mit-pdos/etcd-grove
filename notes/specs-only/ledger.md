@@ -31506,3 +31506,14 @@ pass at fork `ffcd2bf`).
 - **Change:** a last paragraph: "Ahead images: robust core only" (`bootRestartS.kept`, theorem A does not reach this
   axiom).
 - **Decision:** approved, coordinator-E #84 7594968835 (Q1: no axiom change, the docstring line) and 7595595651.
+
+### 2026-12-10 — 4(b) steps 5-6: internal R/ additions (run 6)
+
+- **Spec:** internal statements of the robust restart's store (`Proof/go_etcd_io/etcd/server/v3/etcdserver/robust/`),
+  defs tier, no axiom, no top-level statement: one line each, added as they are made.
+  - `walStoreR_closeMove` (+ `WalRPh.closedAt`, R/WalRestart.lean): after catch-up's `Close(.shared)` (case (B)), the
+    open arm's lent body at the dropped phase moves to its closed pinned disjunct at the history `Hs2` `Close` left
+    (`walFilesK … false`), code's witness becomes `walRWQ2`; the store's extra body by a hypothesis `hX2`. What d3's
+    "case (B) `Close(.shared)` → `walRep h` closed" needs before `walStoreR_lentRe`.
+- **Evidence:** `/shared/tmp/ps2/s0/4b-steps56.md` §3; open points R6-1/R6-2/R6-3 in `/shared/tmp/ps2/s0/4b-round6.md`.
+- **Decision:** steps 5-6 design approved, coordinator-E #84 7599535008 (item 2); internal additions, ledgered as made.
