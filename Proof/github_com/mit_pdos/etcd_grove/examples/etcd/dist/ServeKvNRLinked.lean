@@ -1,6 +1,6 @@
 /-
-**`Serve_dist.kvNR.law`, as far as kvnr has it** (hServe kvnr item 3, 2026-12-10): `kvNRim.law` (the law
-with G1d's premise on grpc-prometheus's interceptor, `KvNRGaps.lean`) from the named gaps:
+**`Serve_dist.kvNR.law`, as far as kvnr has it** (hServe kvnr item 3, 2026-12-10; G1d): the law from
+the named gaps (`KvNRGaps.lean`):
 
 * proved: the `Range` conjunct (`client.etcd_rangeRunNRV`, `client/v3/KvNRRangeLinked.lean`) and the
   `Txn` conjunct but for a writing transaction's error (`client.etcd_txnRunNRV`,
@@ -10,7 +10,7 @@ with G1d's premise on grpc-prometheus's interceptor, `KvNRGaps.lean`) from the n
   `kvNR_compact.gap`), which wait for the server's rows to record that an auth-off member refuses
   nothing (ledger drafts G2, G3, G4).
 
-When G1d lands `kvNR.law` gains `kvNRim.law`'s premise and this gives it. A linking module.
+A linking module.
 Lean-first (no Rocq counterpart).
 -/
 module
@@ -42,16 +42,16 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
-/-- **`kvNRim.law` from the named gaps** (see the file header): `Range` and a read-only `Txn` proved,
+/-- **`kvNR.law` from the named gaps** (see the file header): `Range` and a read-only `Txn` proved,
 a writing `Txn`'s error (`txnWriteNR.law`) and the `Put`, `DeleteRange`, `Compact` conjuncts taken. -/
-theorem Serve_dist.kvNRim_law_of [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt netExt]
+theorem Serve_dist.kvNR_law_of [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt netExt]
     [HasExt reflectExt] [github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
     [go_etcd_io.etcd.client.v3.Assumptions]
     (hW : v3rpc.txnWriteNR.law (GF := GF))
     (hP : Serve_dist.kvNR_put.gap (GF := GF) (hG := hG))
     (hD : Serve_dist.kvNR_delete.gap (GF := GF) (hG := hG))
     (hC : Serve_dist.kvNR_compact.gap (GF := GF) (hG := hG)) :
-    Serve_dist.kvNRim.law (GF := GF) (hG := hG) := by
+    Serve_dist.kvNR.law (GF := GF) (hG := hG) := by
   intro p q s E ρ γr wl cid mid n il im iu γk hau hρ hk hrb HL hn
   iintro ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, #HNR, #Hq, #Hil, #Him, #Hiu, #Hcca, #HiuNR,
     #HilNR, #HimNR, #Hb, #Hrp, #Hpin⟩

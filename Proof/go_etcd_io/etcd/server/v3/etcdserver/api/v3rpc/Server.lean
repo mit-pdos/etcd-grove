@@ -190,7 +190,7 @@ theorem v3rpc.Server.wp_proof
   wp_apply (hLogIc s C.lg C.wd) as %il ⟨#Hil, #HilNR, #Hilid⟩
   · iframe #
   (try wp_auto)
-  wp_apply (hPromU pm) as %im ⟨#Him, %Himid⟩
+  wp_apply (hPromU pm) as %im ⟨#Him, #HimNR, %Himid⟩
   · iframe #
   (try wp_auto)
   haveI : ThreadBoundLe GF (2 ^ 30) := ⟨Htb30⟩

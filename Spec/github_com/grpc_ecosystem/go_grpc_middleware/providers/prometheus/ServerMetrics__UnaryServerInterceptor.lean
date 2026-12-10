@@ -36,6 +36,9 @@ abbrev grpc_prometheus.ServerMetrics.UnaryServerInterceptor.spec : Prop :=
     (App (Val (m @!! go.GoType.PointerType github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.ServerMetrics.ty @!! go!"UnaryServerInterceptor"))
       (Val #slice.nil))
   {{ (ic : GoFunc), RET #ic; (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk ic iprop(True) Q) ∗
+      -- (kvnr G1d, 2026-12-10) it refuses nothing: its one `return` is the handler's `resp, err`
+      -- (`interceptors/server.go:16-28`; `notes/axiom-review/prom-unary-nr.md`)
+      (□ ∀ Q : GoInterface → IProp GF, srvInterceptorNR ic iprop(True) Q) ∗
       ⌜promUnaryIc ic⌝ }}
 
 end spec
