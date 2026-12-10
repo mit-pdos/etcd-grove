@@ -50,7 +50,10 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.wp_proof :
       isplitr
       · ipureintro; exact herr
       iframe Hfe Hk
-      ipureintro; exact not_and_or.1 hne
+      ipureintro
+      by_cases hF : FsNoErr
+      · exact Or.inr fun hP => hne ⟨hF, hP⟩
+      · exact Or.inl hF
 
 theorem go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.wp_proofNE :
     go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.specNE (GF := GF) (hG := hG) := by
