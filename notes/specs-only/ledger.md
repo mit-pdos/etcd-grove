@@ -30163,6 +30163,15 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
 - **Decision:** approved, coordinator-E #84 7583426840/7583458782 (text in #84 7583426840); WAL owner (03, #15)
   7583242372 (the witness a function of the crash bytes only, dropped once the incarnation writes; W1 alone covers
   the CRC mix; no new premise).
+- **Internal representation (2026-12-10, F12 lead #8, "design B"; the approved texts unchanged):** the torn map's values
+  are `TornTag` (`torn`/`hard`/`clean`); `walTornAuth Tc Hc Cc` keeps the torn set `Tc` torn-only, so `TornReg` and the
+  pending token's torn bit (`decide (dir ∈ Tc)`, which `RepTieP`'s `TornAt` rests on) are unchanged; the hard set `Hc` is
+  disjoint, with its own rule `HardReg` (no registered tail, or the pending tail lent with bit `false`) and `hardIn`
+  (`TailHard ∧ ¬ TailTorn`). Why: putting hard stops under the torn bit would make `walInvBody_tornB` false (a hard
+  directory is not `TornAt`). The two steps that change a pending tail's layout (Repair's truncate, the `p = true`
+  relend) get a "not hard" obligation, discharged from Repair's decode facts (`RepTieP` extended): Repair returns false
+  at a stop other than `io.ErrUnexpectedEOF` without truncating (repair.go), and a hard directory's reader meets that
+  stop first.
 - **Decision:** approved, coordinator-E #84 7579604207 (independent sub-batch, before F12). As done: the hypothesis is
   retired outright (spec deleted); the contracts' pure premise gains the rest model's own image (with `clusterVerLogOk`),
   which `NewServerR` proves (`restart_clusterImageOk`); the restart branch transfers it to the image

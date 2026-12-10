@@ -306,8 +306,7 @@ theorem walTornAuth_bumpR (Tc Hc Cc : GSet GoString) (dir : GoString) :
   obtain ⟨hTa, hHa, hCa⟩ := hS
   have hS' : ∀ Tm' : GMap (GoString × Nat) TornTag, (∀ d, Tm' !! (d, incOf I' d) = Tm !! (d, incOf I' d)) →
       TornSets Tm' (incOf I') Tc' Hc' Cc' := fun Tm' hT' =>
-    ⟨key Tm' hT' Tc (fun o => o = some .torn ∨ o = some .hard) hTa
-      (fun d h => by rcases h with h | h <;> rw [h] <;> simp) Tc' hh.2.1,
+    ⟨key Tm' hT' Tc (fun o => o = some .torn) hTa (fun d h => by rw [h]; simp) Tc' hh.2.1,
     key Tm' hT' Hc (fun o => o = some .hard) hHa (fun d h => by rw [h]; simp) Hc' hh.2.2.1,
     key Tm' hT' Cc (fun o => o = some .clean) hCa (fun d h => by rw [h]; simp) Cc' hh.2.2.2⟩
   cases hk : Tm !! (dir, incOf I dir) with
@@ -383,17 +382,17 @@ theorem walTornRes_bumpR (tt : TornTag → GoString → Prop) (T : GMap GoString
     %(GMap.filter (fun d (_ : Unit) => decide (incOf I' d = incOf I d)) Hc)
     %(GMap.filter (fun d (_ : Unit) => decide (incOf I' d = incOf I d)) Cc) %hp %hlt HI' with ⟨Hb, Hr⟩
   imodintro
-  obtain ⟨hT, hr, hC, hH, hHT⟩ := h
+  obtain ⟨hT, hr, hC, hH, hhr, hHT⟩ := h
   isplitl [Hb]
   · iexists _, _, _
     iframe Hb
     ipureintro
-    exact ⟨fun d hd hn => ⟨((hmemS Tc d).1 hd).1, hT d ((hmemS Tc d).1 hd).2
-        (fun hh => hn ((hmemS Hc d).2 ⟨((hmemS Tc d).1 hd).1, hh⟩))⟩,
+    exact ⟨fun d hd => ⟨((hmemS Tc d).1 hd).1, hT d ((hmemS Tc d).1 hd).2⟩,
       fun d => ⟨fun hd => (hr d).1 ((hmemS Tc d).1 hd).2, fun γ k t hk => absurd hk (hM d γ k t)⟩,
       fun d hd => ⟨((hmemS Cc d).1 hd).1, hC d ((hmemS Cc d).1 hd).2⟩,
       fun d hd => ⟨((hmemS Hc d).1 hd).1, hH d ((hmemS Hc d).1 hd).2⟩,
-      fun d hd => (hmemS Tc d).2 ⟨((hmemS Hc d).1 hd).1, hHT d ((hmemS Hc d).1 hd).2⟩⟩
+      fun d hd => hhr d ((hmemS Hc d).1 hd).2,
+      fun d hd ht => hHT d ((hmemS Hc d).1 hd).2 ((hmemS Tc d).1 ht).2⟩
   icases Hr with (⟨%hc, #Hc⟩ | #Ht | ⟨-, #Ht⟩)
   · ileft
     isplitr

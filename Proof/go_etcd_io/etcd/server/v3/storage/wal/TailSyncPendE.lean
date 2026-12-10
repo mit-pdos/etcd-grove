@@ -79,7 +79,7 @@ theorem walLentRes_relend (T : GMap GoString GName) (Ls : GMap GoString WalLay) 
   isplitr
   · ipureintro; exact HI.insert (hz.elim TailZ0.of_zeros TailZ0.of_pend)
   isplitl [Htr]
-  · iapply walTornRes_change _ _ _ _ tt (fun Tc g hg hr ht => ⟨hr.upd dir (fun _ _ => rfl)
+  · iapply walTornRes_change _ _ _ _ tt (fun Tc hr ht => ⟨hr.upd dir (fun _ _ => rfl)
       (fun d e => by rw [GMap.lookup_insert_ne _ _ (Ne.symm e), GMap.lookup_delete_ne _ (Ne.symm e)])
       (fun hh => ⟨fun hd => (hh.1 hd).imp id (fun ⟨γ0, k0, t0, h0⟩ => by
         rw [hM] at h0; cases h0; exact ⟨γ, lay'.old.length, t, GMap.lookup_insert _ _ _⟩),
@@ -87,7 +87,11 @@ theorem walLentRes_relend (T : GMap GoString GName) (Ls : GMap GoString WalLay) 
           rw [GMap.lookup_insert] at h'
           simp only [Option.some.injEq, Prod.mk.injEq] at h'
           obtain ⟨-, -, rfl, rfl, -⟩ := h'
-          exact hh.2 _ _ _ hM⟩), ht⟩) $$ Htr
+          exact hh.2 _ _ _ hM⟩), ht⟩)
+      (fun Hc hr ht => ⟨hr.upd dir (fun _ _ => rfl)
+        (fun d e => by rw [GMap.lookup_insert_ne _ _ (Ne.symm e), GMap.lookup_delete_ne _ (Ne.symm e)])
+        (fun _ h0 => h0.imp id (fun ⟨γ0, k0, t0, h0⟩ => by
+          rw [hM] at h0; cases h0; exact ⟨γ, lay'.old.length, t, GMap.lookup_insert _ _ _⟩)), ht⟩) $$ Htr
   isplitl [Hpr]
   · iapply walPreRes_mono Ls _ hpre $$ Hpr
   iapply (BigSepM.bigSepM_insert (Φ := fun (d : GoString) (x : LentE) =>

@@ -103,12 +103,12 @@ def repTie (Mr : WalMarshal) (dir : GoString) (γ : GName) (k : Nat) (b : Bool) 
     osBytes i 0 (DFrac.own (1 : Qp).half) ys ∗ ⌜RepTieP Mr b H md cuts wr tg ys⌝)
 
 /-- **The token's bit set, the lent registry's predicate holds of the directory** (`TornReg`'s second half). -/
-theorem walLentRes_tornB {tt : Bool → GoString → Prop} (T : GMap GoString GName) (Ls : GMap GoString WalLay)
+theorem walLentRes_tornB {tt : TornTag → GoString → Prop} (T : GMap GoString GName) (Ls : GMap GoString WalLay)
     (dir : GoString) (γ : GName) (k : Nat) (b : Bool) (tl : List WalEnc.WalRec) :
     ⊢ walLentTokBT (W := W) dir γ k true b tl -∗ walLentRes (W := W) T Ls tt -∗
-      ⌜b = true → tt true dir⌝ ∗ walLentTokBT (W := W) dir γ k true b tl ∗ walLentRes (W := W) T Ls tt := by
+      ⌜b = true → tt .torn dir⌝ ∗ walLentTokBT (W := W) dir γ k true b tl ∗ walLentRes (W := W) T Ls tt := by
   unfold walLentRes walTornRes
-  iintro Hl ⟨%M, Ha, %HZ, %HI, ⟨%Tc, %Cc, Htc, %htc⟩, Hpr, Hm⟩
+  iintro Hl ⟨%M, Ha, %HZ, %HI, ⟨%Tc, %Hc, %Cc, Htc, %htc⟩, Hpr, Hm⟩
   icases walLentTok_lookup M dir γ k true b tl $$ Ha Hl with %hM
   isplitr
   · ipureintro
@@ -121,7 +121,7 @@ theorem walLentRes_tornB {tt : Bool → GoString → Prop} (T : GMap GoString GN
   · ipureintro; exact HZ
   isplitr
   · ipureintro; exact HI
-  iexists Tc, Cc
+  iexists Tc, Hc, Cc
   iframe Htc
   ipureintro; exact htc
 

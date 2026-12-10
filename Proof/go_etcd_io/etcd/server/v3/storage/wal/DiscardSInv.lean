@@ -415,10 +415,14 @@ theorem walTailsRes_discard {Lk : GMap GoString Nat} (C : WalCodec) (Mr : WalMar
     · rw [GMap.lookup_delete_ne _ (Ne.symm e)] at hla
       exact HI k la hk hla
   isplitl [Htr]
-  · iapply walTornRes_change _ _ _ _ _ (fun Tc g hg hr ht => ⟨hr, fun d hd => by
+  · iapply walTornRes_change _ _ _ _ _ (fun Tc hr ht => ⟨hr, fun d hd => by
       obtain ⟨hp, h⟩ := ht d hd
       have e : d ≠ dir := by rintro rfl; exact hP hp
       exact tornIn_of_eq (discS_wal_ne e) (GMap.lookup_delete_ne _ (Ne.symm e)) h⟩)
+      (fun Hc hr ht => ⟨hr, fun d hd => by
+        obtain ⟨hp, h⟩ := ht d hd
+        have e : d ≠ dir := by rintro rfl; exact hP hp
+        exact tornClean_of_eq (discS_wal_ne e) (GMap.lookup_delete_ne _ (Ne.symm e)) .hard h⟩)
       (fun d ⟨hp, h⟩ => by
         have e : d ≠ dir := by rintro rfl; exact hP hp
         exact cleanZ_of_eq (GMap.lookup_delete_ne _ (Ne.symm e)) h) $$ Htr

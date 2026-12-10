@@ -72,10 +72,13 @@ theorem walLentRes_unregLent (T : GMap GoString GName) (Ls : GMap GoString WalLa
     · subst e; exact hz0 la hla
     · rw [GMap.lookup_delete_ne _ (Ne.symm e)] at hT; exact HI d la hT hla
   isplitl [Htr]
-  · iapply walTornRes_change _ _ _ _ tt (fun Tc g hg hr ht => ⟨hr.upd dir
+  · iapply walTornRes_change _ _ _ _ tt (fun Tc hr ht => ⟨hr.upd dir
       (fun d e => GMap.lookup_delete_ne _ (Ne.symm e)) (fun d e => GMap.lookup_delete_ne _ (Ne.symm e))
       (fun _ => ⟨fun _ => Or.inl (GMap.lookup_delete _ _),
-        fun _ _ _ h' => by rw [GMap.lookup_delete_eq] at h'; cases h'⟩), ht⟩) $$ Htr
+        fun _ _ _ h' => by rw [GMap.lookup_delete_eq] at h'; cases h'⟩), ht⟩)
+      (fun Hc hr ht => ⟨hr.upd dir
+        (fun d e => GMap.lookup_delete_ne _ (Ne.symm e)) (fun d e => GMap.lookup_delete_ne _ (Ne.symm e))
+        (fun _ _ => Or.inl (GMap.lookup_delete _ _)), ht⟩) $$ Htr
   isplitl [Hpr]
   · iexact Hpr
   iapply BigSepM.bigSepM_mono (fun {k' x} hk => ?_) $$ Hm

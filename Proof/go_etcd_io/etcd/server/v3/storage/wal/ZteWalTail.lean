@@ -109,9 +109,12 @@ theorem walLentRes_pendStopZ (T : GMap GoString GName) (Ls : GMap GoString WalLa
   isplitr
   · ipureintro; exact HI
   isplitl [Htr]
-  · iapply walTornRes_change _ _ _ _ tt (fun Tc g hg hr ht => ⟨hr.upd dir (fun _ _ => rfl)
+  · iapply walTornRes_change _ _ _ _ tt (fun Tc hr ht => ⟨hr.upd dir (fun _ _ => rfl)
       (fun d e => by rw [GMap.lookup_insert_ne _ _ (Ne.symm e), GMap.lookup_delete_ne _ (Ne.symm e)])
-      (fun _ => ⟨fun hd => absurd (ht dir hd) htt, fun _ _ _ h' => by rw [GMap.lookup_insert] at h'; simp at h'⟩), ht⟩) $$ Htr
+      (fun _ => ⟨fun hd => absurd (ht dir hd) (htt .torn (by simp)), fun _ _ _ h' => by rw [GMap.lookup_insert] at h'; simp at h'⟩), ht⟩)
+      (fun Hc hr ht => ⟨hr.upd dir (fun _ _ => rfl)
+        (fun d e => by rw [GMap.lookup_insert_ne _ _ (Ne.symm e), GMap.lookup_delete_ne _ (Ne.symm e)])
+        (fun hd _ => absurd (ht dir hd) (htt .hard (by simp))), ht⟩) $$ Htr
   isplitl [Hpr]
   · iexact Hpr
   iapply (BigSepM.bigSepM_insert (Φ := fun (dir : GoString) (x : LentE) =>

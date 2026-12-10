@@ -1343,34 +1343,34 @@ theorem tornClean_lay {C : WalCodec} {Mr : WalMarshal} {s : AbsDiskState} {Ls : 
     · exact tornClean_of_eq rfl (GMap.lookup_insert_ne _ _ (Ne.symm e)) .hard h
   · exact absurd rfl hk
 
+/-- **A hard stop has no tail registered, or only `ReadAll`'s pending one with the torn bit clear** (F12 (D1), design
+B: the torn bit stays the torn set's, `TornReg`). -/
+def HardReg (T : GMap GoString GName) (M : GMap GoString (LentE)) (Hc : GSet GoString) : Prop :=
+  ∀ dir ∈ Hc, T !! dir = none ∨ ∃ γ k t, M !! dir = some (γ, k, true, false, t)
+
 /-- **The torn incarnations in the invariant** (W1 Type bytes, stage 1, design §9.5, §15.3; F12 (D1)): their
-authority (`walTornAuth`), `TornReg` of the registered tails `T` and the lent ones `M` over the bad directories `Tc`
-(torn or hard stops), every torn directory satisfies `tt .torn` (`walTailsRes` passes `tornIn`: `TornOk`), every hard
-stop `tt .hard`, every clean one `tt .clean`. A step keeps it by `walTornRes_change` with its side condition. -/
+authority (`walTornAuth`), `TornReg` of the registered tails `T` and the lent ones `M` over the torn directories `Tc`,
+`HardReg` over the hard stops `Hc` (disjoint from `Tc`), every torn directory satisfies `tt .torn` (`walTailsRes`
+passes `tornIn`: `TornOk`), every hard stop `tt .hard`, every clean one `tt .clean`. A step keeps it by
+`walTornRes_change` with its side conditions. -/
 def walTornRes (T : GMap GoString GName) (M : GMap GoString (LentE))
     (tt : TornTag → GoString → Prop) : IProp GF :=
   iprop(∃ Tc Hc Cc : GSet GoString, walTornAuth (W := W) Tc Hc Cc ∗
-    ⌜(∀ dir ∈ Tc, dir ∉ Hc → tt .torn dir) ∧ TornReg T M Tc ∧ (∀ dir ∈ Cc, tt .clean dir) ∧
-      (∀ dir ∈ Hc, tt .hard dir) ∧ (∀ dir ∈ Hc, dir ∈ Tc)⌝)
+    ⌜(∀ dir ∈ Tc, tt .torn dir) ∧ TornReg T M Tc ∧ (∀ dir ∈ Cc, tt .clean dir) ∧
+      (∀ dir ∈ Hc, tt .hard dir) ∧ HardReg T M Hc ∧ (∀ dir ∈ Hc, dir ∉ Tc)⌝)
 
 omit G L in
 instance walTornRes_timeless (T : GMap GoString GName) (M : GMap GoString (LentE)) :
     Timeless (walTornRes (W := W) T M tt) := by
   unfold walTornRes; infer_instance
 
-/-- The tag of a bad directory (`walTornRes`): `hard` in `Hc`, `torn` otherwise. -/
-def badTag (Hc : GSet GoString) (d : GoString) : TornTag := if d ∈ Hc then .hard else .torn
-
-theorem badTag_ne (Hc : GSet GoString) (d : GoString) : badTag Hc d ≠ .clean := by
-  unfold badTag; split <;> simp
-
 omit G L in
-/-- **A step keeps the torn incarnations** when it keeps `TornReg` and each bad directory's condition (at its tag
-`g d`, never `clean`), and `tt .clean` (`hc`, by default the same predicate). -/
+/-- **A step keeps the torn incarnations** when it keeps `TornReg` and `tt .torn` on the torn directories (`h`),
+`HardReg` and `tt .hard` on the hard stops (`hh`), and `tt .clean` (`hc`, by default the same predicate). -/
 theorem walTornRes_change (T T' : GMap GoString GName) (M M' : GMap GoString (LentE))
     (tt' : TornTag → GoString → Prop)
-    (h : ∀ Tc (g : GoString → TornTag), (∀ d, g d ≠ .clean) → TornReg T M Tc → (∀ d ∈ Tc, tt (g d) d) →
-      TornReg T' M' Tc ∧ ∀ d ∈ Tc, tt' (g d) d)
+    (h : ∀ Tc, TornReg T M Tc → (∀ d ∈ Tc, tt .torn d) → TornReg T' M' Tc ∧ ∀ d ∈ Tc, tt' .torn d)
+    (hh : ∀ Hc, HardReg T M Hc → (∀ d ∈ Hc, tt .hard d) → HardReg T' M' Hc ∧ ∀ d ∈ Hc, tt' .hard d)
     (hc : ∀ d, tt .clean d → tt' .clean d := by intro d h; exact h) :
     walTornRes (W := W) T M tt ⊢ walTornRes (W := W) T' M' tt' := by
   unfold walTornRes
@@ -1378,24 +1378,31 @@ theorem walTornRes_change (T T' : GMap GoString GName) (M M' : GMap GoString (Le
   iexists Tc, Hc, Cc
   iframe Ha
   ipureintro
-  obtain ⟨hT, hr, hC, hH, hHT⟩ := h0
-  have hg : ∀ d ∈ Tc, tt (badTag Hc d) d := by
-    intro d hd; unfold badTag; split
-    · next h => exact hH d h
-    · next h => exact hT d hd h
-  have h1 := h Tc (badTag Hc) (badTag_ne Hc) hr hg
-  refine ⟨fun d hd hn => ?_, h1.1, fun d hd => hc d (hC d hd), fun d hd => ?_, hHT⟩
-  · have := h1.2 d hd; unfold badTag at this; rw [if_neg hn] at this; exact this
-  · have := h1.2 d (hHT d hd); unfold badTag at this; rw [if_pos hd] at this; exact this
+  obtain ⟨hT, hr, hC, hH, hhr, hd⟩ := h0
+  have h1 := h Tc hr hT
+  have h2 := hh Hc hhr hH
+  exact ⟨h1.2, h1.1, fun d hd => hc d (hC d hd), h2.2, h2.1, hd⟩
 
 omit G L in
 /-- **A step that keeps `T`, `M` and `tt`** keeps the torn incarnations. -/
 theorem walTornRes_same (T : GMap GoString GName) (M : GMap GoString (LentE)) :
     walTornRes (W := W) T M tt ⊢ walTornRes (W := W) T M tt :=
-  walTornRes_change T T M M tt (fun _ _ _ h1 h2 => ⟨h1, h2⟩)
+  walTornRes_change T T M M tt (fun _ h1 h2 => ⟨h1, h2⟩) (fun _ h1 h2 => ⟨h1, h2⟩)
 
 omit G L in
-/-- **The torn incarnations across a bump of the incarnations** (`walTornAuth_bump`): the bad, hard and clean
+/-- `HardReg` off the one directory a step changes, given it at that directory. -/
+theorem HardReg.upd {T T' : GMap GoString GName} {M M' : GMap GoString (LentE)} {Hc : GSet GoString}
+    (dir : GoString) (h : HardReg T M Hc)
+    (hT : ∀ d, d ≠ dir → T' !! d = T !! d) (hM : ∀ d, d ≠ dir → M' !! d = M !! d)
+    (hdir : dir ∈ Hc → (T !! dir = none ∨ ∃ γ k t, M !! dir = some (γ, k, true, false, t)) →
+      T' !! dir = none ∨ ∃ γ k t, M' !! dir = some (γ, k, true, false, t)) : HardReg T' M' Hc := by
+  intro d hd
+  by_cases e : d = dir
+  · subst e; exact hdir hd (h d hd)
+  · rw [hT d e, hM d e]; exact h d hd
+
+omit G L in
+/-- **The torn incarnations across a bump of the incarnations** (`walTornAuth_bump`): the torn, hard and clean
 directories are those whose incarnation the bump kept (so a bumped `dir`, `Create`/`Discard`, leaves them). -/
 theorem walTornRes_bump (T : GMap GoString GName) (M : GMap GoString (LentE))
     (hM : ∀ d γ k t, M !! d ≠ some (γ, k, true, true, t)) :
@@ -1422,13 +1429,13 @@ theorem walTornRes_bump (T : GMap GoString GName) (M : GMap GoString (LentE))
   iexists _, _, _
   iframe Hb
   ipureintro
-  obtain ⟨hT, hr, hC, hH, hHT⟩ := h
-  exact ⟨fun d hd hn => ⟨((hmemS Tc d).1 hd).1, hT d ((hmemS Tc d).1 hd).2
-      (fun hh => hn ((hmemS Hc d).2 ⟨((hmemS Tc d).1 hd).1, hh⟩))⟩,
+  obtain ⟨hT, hr, hC, hH, hhr, hdj⟩ := h
+  exact ⟨fun d hd => ⟨((hmemS Tc d).1 hd).1, hT d ((hmemS Tc d).1 hd).2⟩,
     fun d => ⟨fun hd => (hr d).1 ((hmemS Tc d).1 hd).2, fun γ k t hk => absurd hk (hM d γ k t)⟩,
     fun d hd => ⟨((hmemS Cc d).1 hd).1, hC d ((hmemS Cc d).1 hd).2⟩,
     fun d hd => ⟨((hmemS Hc d).1 hd).1, hH d ((hmemS Hc d).1 hd).2⟩,
-    fun d hd => (hmemS Tc d).2 ⟨((hmemS Hc d).1 hd).1, hHT d ((hmemS Hc d).1 hd).2⟩⟩
+    fun d hd => hhr d ((hmemS Hc d).1 hd).2,
+    fun d hd ht => hdj d ((hmemS Hc d).1 hd).2 ((hmemS Tc d).1 ht).2⟩
 
 omit G L in
 /-- `TornReg` gains a directory with no tail registered. -/
@@ -1451,7 +1458,7 @@ theorem walTornRes_insert (T : GMap GoString GName) (M : GMap GoString (LentE))
       walTornRes (W := W) T M tt ∗ walTornI (W := W) dir (incOf I dir) ∗ walIncQ (W := W) I := by
   unfold walTornRes
   iintro ⟨%Tc, %Hc, %Cc, Ha, %h⟩ HI
-  obtain ⟨hTt, hr, hC, hH, hHT⟩ := h
+  obtain ⟨hTt, hr, hC, hH, hhr, hd⟩ := h
   imod walTornAuth_insert Tc Hc Cc dir I (fun hc => hx (hC dir hc) htt) (fun hh => hxh (hH dir hh) htt)
     $$ Ha HI with ⟨Ha, Ht, HI⟩
   imodintro
@@ -1459,14 +1466,17 @@ theorem walTornRes_insert (T : GMap GoString GName) (M : GMap GoString (LentE))
   iexists <[dir := ()]> Tc, Hc, Cc
   iframe Ha
   ipureintro
-  refine ⟨fun d hd hn => ?_, hr.insert hT, hC, hH, fun d hd => (gset_mem_insert Tc dir d).2 (Or.inr (hHT d hd))⟩
-  rcases (gset_mem_insert Tc dir d).1 hd with rfl | hd
-  · exact htt
-  · exact hTt d hd hn
+  refine ⟨fun d hd => ?_, hr.insert hT, hC, hH, hhr, fun d hdh hdt => ?_⟩
+  · rcases (gset_mem_insert Tc dir d).1 hd with rfl | hd
+    · exact htt
+    · exact hTt d hd
+  · rcases (gset_mem_insert Tc dir d).1 hdt with rfl | hdt
+    · exact hxh (hH d hdh) htt
+    · exact hd d hdh hdt
 
 omit G L in
 /-- **A hard stop recorded** (F12 (D1), `Unsaved`'s pin; `walTornAuth_insertHard`): with no tail registered for
-`dir` (`T !! dir = none`, the lock held) and `tt .hard dir`, `dir` joins `Tc` and `Hc`. -/
+`dir` (`T !! dir = none`, the lock held) and `tt .hard dir`, `dir` joins `Hc`. -/
 theorem walTornRes_insertHard (T : GMap GoString GName) (M : GMap GoString (LentE))
     (dir : GoString) (I : GMap GoString Nat) (hT : T !! dir = none) (htt : tt .hard dir)
     (hx : tt .clean dir → tt .hard dir → False) (hxt : tt .torn dir → tt .hard dir → False) :
@@ -1474,24 +1484,24 @@ theorem walTornRes_insertHard (T : GMap GoString GName) (M : GMap GoString (Lent
       walTornRes (W := W) T M tt ∗ walDecStopI (W := W) dir (incOf I dir) ∗ walIncQ (W := W) I := by
   unfold walTornRes
   iintro ⟨%Tc, %Hc, %Cc, Ha, %h⟩ HI
-  obtain ⟨hTt, hr, hC, hH, hHT⟩ := h
-  have ht : dir ∈ Tc → dir ∈ Hc := fun hd => Classical.byContradiction fun hn => hxt (hTt dir hd hn) htt
-  imod walTornAuth_insertHard Tc Hc Cc dir I (fun hc => hx (hC dir hc) htt) ht $$ Ha HI with ⟨Ha, Ht, HI⟩
+  obtain ⟨hTt, hr, hC, hH, hhr, hd⟩ := h
+  imod walTornAuth_insertHard Tc Hc Cc dir I (fun hc => hx (hC dir hc) htt) (fun ht => hxt (hTt dir ht) htt)
+    $$ Ha HI with ⟨Ha, Ht, HI⟩
   imodintro
   iframe Ht HI
-  iexists <[dir := ()]> Tc, <[dir := ()]> Hc, Cc
+  iexists Tc, <[dir := ()]> Hc, Cc
   iframe Ha
   ipureintro
-  refine ⟨fun d hd hn => ?_, hr.insert hT, hC, fun d hd => ?_, fun d hd => ?_⟩
-  · rcases (gset_mem_insert Tc dir d).1 hd with rfl | hd
-    · exact absurd ((gset_mem_insert Hc d d).2 (Or.inl rfl)) hn
-    · exact hTt d hd (fun hh => hn ((gset_mem_insert Hc dir d).2 (Or.inr hh)))
-  · rcases (gset_mem_insert Hc dir d).1 hd with rfl | hd
+  refine ⟨hTt, hr, hC, fun d hd' => ?_, fun d hd' => ?_, fun d hd' hdt => ?_⟩
+  · rcases (gset_mem_insert Hc dir d).1 hd' with rfl | hd'
     · exact htt
-    · exact hH d hd
-  · rcases (gset_mem_insert Hc dir d).1 hd with rfl | hd
-    · exact (gset_mem_insert Tc d d).2 (Or.inl rfl)
-    · exact (gset_mem_insert Tc dir d).2 (Or.inr (hHT d hd))
+    · exact hH d hd'
+  · rcases (gset_mem_insert Hc dir d).1 hd' with rfl | hd'
+    · exact Or.inl hT
+    · exact hhr d hd'
+  · rcases (gset_mem_insert Hc dir d).1 hd' with rfl | hd'
+    · exact hxt (hTt d hdt) htt
+    · exact hd d hd' hdt
 
 omit G L in
 /-- **A clean directory recorded** (`hNT`, WT-1's route (1); `walTornAuth_mint`): `dir` with `tt .clean dir` and
@@ -1503,16 +1513,16 @@ theorem walTornRes_mint (T : GMap GoString GName) (M : GMap GoString (LentE))
       walTornRes (W := W) T M tt ∗ walCleanI (W := W) dir (incOf I dir) ∗ walIncQ (W := W) I := by
   unfold walTornRes
   iintro ⟨%Tc, %Hc, %Cc, Ha, %h⟩ HI
-  obtain ⟨hTt, hr, hC, hH, hHT⟩ := h
+  obtain ⟨hTt, hr, hC, hH, hhr, hd⟩ := h
   have hh : dir ∉ Hc := fun hd => hx .hard (by simp) (hH dir hd)
-  imod walTornAuth_mint Tc Hc Cc dir I (fun ht => hx .torn (by simp) (hTt dir ht hh)) hh $$ Ha HI
+  imod walTornAuth_mint Tc Hc Cc dir I (fun ht => hx .torn (by simp) (hTt dir ht)) hh $$ Ha HI
     with ⟨Ha, Ht, HI⟩
   imodintro
   iframe Ht HI
   iexists Tc, Hc, <[dir := ()]> Cc
   iframe Ha
   ipureintro
-  refine ⟨hTt, hr, fun d hd => ?_, hH, hHT⟩
+  refine ⟨hTt, hr, fun d hd => ?_, hH, hhr, hd⟩
   rcases (gset_mem_insert Cc dir d).1 hd with rfl | hd
   · exact hc
   · exact hC d hd
@@ -1619,7 +1629,8 @@ theorem walLentRes_init (T : GMap GoString GName) (Ls : GMap GoString WalLay)
   isplitl [Htz]
   · unfold walTornRes; iexists ∅, ∅, Cc; iframe Htz; ipureintro
     exact ⟨fun d h => absurd h (GMap.not_elem_of_empty d), tornReg_empty T, hc,
-      fun d h => absurd h (GMap.not_elem_of_empty d), fun d h => absurd h (GMap.not_elem_of_empty d)⟩
+      fun d h => absurd h (GMap.not_elem_of_empty d), fun d h => absurd h (GMap.not_elem_of_empty d),
+      fun d h => absurd h (GMap.not_elem_of_empty d)⟩
   iframe Hpr
   iapply BigSepM.bigSepM_empty.2; iempintro
 
@@ -1647,7 +1658,8 @@ theorem walLentRes_mono (T T' : GMap GoString GName) (Ls Ls' : GMap GoString Wal
   isplitr
   · ipureintro; exact hz0 HI
   isplitl [Htr]
-  · iapply walTornRes_change _ _ _ _ tt (fun Tc g hg hr ht => ⟨fun d => ⟨fun hd => ((hr d).1 hd).imp (hTT d) id, (hr d).2⟩, ht⟩) $$ Htr
+  · iapply walTornRes_change _ _ _ _ tt (fun Tc hr ht => ⟨fun d => ⟨fun hd => ((hr d).1 hd).imp (hTT d) id, (hr d).2⟩, ht⟩)
+      (fun Hc hr ht => ⟨fun d hd => (hr d hd).imp (hTT d) id, ht⟩) $$ Htr
   isplitl [Hpr]
   · iapply walPreRes_mono Ls Ls' hpre $$ Hpr
   iapply BigSepM.bigSepM_mono (fun {k x} _ => ?_) $$ Hm
@@ -1850,8 +1862,10 @@ theorem walLentRes_reg (T : GMap GoString GName) (Ls : GMap GoString WalLay) (di
   isplitr
   · ipureintro; exact HI.reg
   isplitl [Htr]
-  · iapply walTornRes_change _ _ _ _ tt (fun Tc g hg hr ht => ⟨hr.upd dir (fun d e => GMap.lookup_insert_ne _ _ (Ne.symm e)) (fun _ _ => rfl)
-      (fun hh => ⟨fun hd => absurd (ht dir hd) (htt (g dir) (hg dir)), hh.2⟩), ht⟩) $$ Htr
+  · iapply walTornRes_change _ _ _ _ tt (fun Tc hr ht => ⟨hr.upd dir (fun d e => GMap.lookup_insert_ne _ _ (Ne.symm e)) (fun _ _ => rfl)
+      (fun hh => ⟨fun hd => absurd (ht dir hd) (htt .torn (by simp)), hh.2⟩), ht⟩)
+      (fun Hc hr ht => ⟨hr.upd dir (fun d e => GMap.lookup_insert_ne _ _ (Ne.symm e)) (fun _ _ => rfl)
+        (fun hd _ => absurd (ht dir hd) (htt .hard (by simp))), ht⟩) $$ Htr
   isplitl [Hpr]
   · iexact Hpr
   iapply BigSepM.bigSepM_mono (fun {k x} _ => ?_) $$ Hm
@@ -1906,7 +1920,12 @@ theorem walLentRes_regPend (T : GMap GoString GName) (Ls : GMap GoString WalLay)
   · iexists Tc, Hc, Cc
     iframe HTa
     ipureintro
-    refine ⟨hTc.1, ?_, hTc.2.2⟩
+    refine ⟨hTc.1, ?_, hTc.2.2.1, hTc.2.2.2.1, ?_, hTc.2.2.2.2.2⟩
+    rotate_left
+    · refine hTc.2.2.2.2.1.upd dir (fun d e => hT2 d e) (fun d e => GMap.lookup_insert_ne _ _ (Ne.symm e)) ?_
+      intro hd _
+      right; refine ⟨γ, lay.old.length, lay.tgt, ?_⟩
+      rw [GMap.lookup_insert, decide_eq_false (hTc.2.2.2.2.2 dir hd)]
     refine hTc.2.1.upd dir (fun d e => hT2 d e) (fun d e => GMap.lookup_insert_ne _ _ (Ne.symm e)) ?_
     intro _
     refine ⟨fun hd => Or.inr ⟨_, _, _, by rw [GMap.lookup_insert, decide_eq_true hd]⟩, fun γ' k' t' h => ?_⟩
@@ -1955,8 +1974,10 @@ theorem walLentRes_unreg (T : GMap GoString GName) (Ls : GMap GoString WalLay) (
       · exact Or.inl (hM.2.1.zeros hT0 hla hM.1)
     · rw [GMap.lookup_delete_ne _ (Ne.symm e)] at hT; exact hM.2.2 d la hT hla
   isplitl [Htr]
-  · iapply walTornRes_change _ _ _ _ tt (fun Tc g hg hr ht => ⟨hr.upd dir (fun d e => GMap.lookup_delete_ne _ (Ne.symm e)) (fun _ _ => rfl)
-      (fun hh => ⟨fun _ => Or.inl (GMap.lookup_delete _ _), hh.2⟩), ht⟩) $$ Htr
+  · iapply walTornRes_change _ _ _ _ tt (fun Tc hr ht => ⟨hr.upd dir (fun d e => GMap.lookup_delete_ne _ (Ne.symm e)) (fun _ _ => rfl)
+      (fun hh => ⟨fun _ => Or.inl (GMap.lookup_delete _ _), hh.2⟩), ht⟩)
+      (fun Hc hr ht => ⟨hr.upd dir (fun d e => GMap.lookup_delete_ne _ (Ne.symm e)) (fun _ _ => rfl)
+        (fun _ _ => Or.inl (GMap.lookup_delete _ _)), ht⟩) $$ Htr
   isplitl [Hpr]
   · iexact Hpr
   iapply BigSepM.bigSepM_mono (fun {k x} hk => ?_) $$ Hm
@@ -2130,10 +2151,13 @@ theorem walLentRes_lend (T : GMap GoString GName) (Ls : GMap GoString WalLay) (d
   isplitr
   · ipureintro; exact hM.2.2
   isplitl [Htr]
-  · iapply walTornRes_change _ _ _ _ tt (fun Tc g hg hr ht => ⟨hr.upd dir (fun _ _ => rfl) (fun d e => GMap.lookup_insert_ne _ _ (Ne.symm e))
+  · iapply walTornRes_change _ _ _ _ tt (fun Tc hr ht => ⟨hr.upd dir (fun _ _ => rfl) (fun d e => GMap.lookup_insert_ne _ _ (Ne.symm e))
       (fun hh => ⟨fun hd => (hh.1 hd).elim (fun h' => by rw [hT] at h'; cases h') (fun ⟨_, _, _, h'⟩ => by rw [hM.1] at h'; cases h'),
         fun _ _ _ h' => by rw [GMap.lookup_insert] at h'; simp at h'⟩),
-      ht⟩) $$ Htr
+      ht⟩)
+      (fun Hc hr ht => ⟨hr.upd dir (fun _ _ => rfl) (fun d e => GMap.lookup_insert_ne _ _ (Ne.symm e))
+        (fun _ h0 => h0.elim (fun h' => by rw [hT] at h'; cases h') (fun ⟨_, _, _, h'⟩ => by rw [hM.1] at h'; cases h')),
+        ht⟩) $$ Htr
   isplitl [Hpr]
   · iexact Hpr
   iapply (BigSepM.bigSepM_insert (Φ := fun (dir : GoString) (x : LentE) =>
@@ -2168,9 +2192,11 @@ theorem walLentRes_unlend (T : GMap GoString GName) (Ls : GMap GoString WalLay) 
   isplitr
   · ipureintro; exact HI
   iframe Hpr
-  iapply walTornRes_change _ _ _ _ tt (fun Tc g hg hr ht => ⟨hr.upd dir (fun _ _ => rfl) (fun d e => GMap.lookup_delete_ne _ (Ne.symm e))
+  iapply walTornRes_change _ _ _ _ tt (fun Tc hr ht => ⟨hr.upd dir (fun _ _ => rfl) (fun d e => GMap.lookup_delete_ne _ (Ne.symm e))
       (fun hh => ⟨fun hd => Or.inl ((hh.1 hd).resolve_right (fun ⟨_, _, _, h'⟩ => by rw [hM] at h'; simp at h')),
-        fun _ _ _ h' => by rw [GMap.lookup_delete_eq] at h'; cases h'⟩), ht⟩) $$ Htr
+        fun _ _ _ h' => by rw [GMap.lookup_delete_eq] at h'; cases h'⟩), ht⟩)
+    (fun Hc hr ht => ⟨hr.upd dir (fun _ _ => rfl) (fun d e => GMap.lookup_delete_ne _ (Ne.symm e))
+      (fun _ h0 => Or.inl (h0.resolve_right (fun ⟨_, _, _, h'⟩ => by rw [hM] at h'; simp at h'))), ht⟩) $$ Htr
 
 /-- **A lent tail zeroed** (I3b, `wal-tc15`; the fdatasync after `ZeroToEnd`): the token of either
 kind (`wal-tc17`: a pending tail's, or one `walLentRes_pendStop` made) in, the key out, the tail's
@@ -2203,11 +2229,16 @@ theorem walLentRes_unpend (T : GMap GoString GName) (Ls : GMap GoString WalLay) 
   isplitr
   · ipureintro; exact HI.insert (Or.inl hz)
   isplitl [Htr]
-  · iapply walTornRes_change _ _ _ _ tt (fun Tc g hg hr ht => ⟨hr.upd dir (fun _ _ => rfl) (fun d e => GMap.lookup_delete_ne _ (Ne.symm e))
+  · iapply walTornRes_change _ _ _ _ tt (fun Tc hr ht => ⟨hr.upd dir (fun _ _ => rfl) (fun d e => GMap.lookup_delete_ne _ (Ne.symm e))
       (fun hh => ⟨fun hd => Or.inl ((hh.1 hd).resolve_right (fun ⟨_, _, _, h'⟩ => by
         cases p
         · rw [hM] at h'; simp at h'
-        · exact absurd (ht dir hd) (htt rfl (g dir) (hg dir)))), fun _ _ _ h' => by rw [GMap.lookup_delete_eq] at h'; cases h'⟩), ht⟩) $$ Htr
+        · exact absurd (ht dir hd) (htt rfl .torn (by simp)))), fun _ _ _ h' => by rw [GMap.lookup_delete_eq] at h'; cases h'⟩), ht⟩)
+      (fun Hc hr ht => ⟨hr.upd dir (fun _ _ => rfl) (fun d e => GMap.lookup_delete_ne _ (Ne.symm e))
+        (fun hd h0 => Or.inl (h0.resolve_right (fun ⟨_, _, _, h'⟩ => by
+          cases p
+          · rw [hM] at h'; simp at h'
+          · exact absurd (ht dir hd) (htt rfl .hard (by simp))))), ht⟩) $$ Htr
   isplitl [Hpr]
   · iapply walPreRes_mono Ls _ (preMono_insert_nt (oldTgt_zeros hz)) $$ Hpr
   iapply BigSepM.bigSepM_mono (fun {k' x} hk => ?_) $$ Hm
@@ -2253,9 +2284,12 @@ theorem walLentRes_pendStop (T : GMap GoString GName) (Ls : GMap GoString WalLay
   isplitr
   · ipureintro; exact HI
   isplitl [Htr]
-  · iapply walTornRes_change _ _ _ _ tt (fun Tc g hg hr ht => ⟨hr.upd dir (fun _ _ => rfl)
+  · iapply walTornRes_change _ _ _ _ tt (fun Tc hr ht => ⟨hr.upd dir (fun _ _ => rfl)
       (fun d e => by rw [GMap.lookup_insert_ne _ _ (Ne.symm e), GMap.lookup_delete_ne _ (Ne.symm e)])
-      (fun _ => ⟨fun hd => absurd (ht dir hd) (htt (g dir) (hg dir)), fun _ _ _ h' => by rw [GMap.lookup_insert] at h'; simp at h'⟩), ht⟩) $$ Htr
+      (fun _ => ⟨fun hd => absurd (ht dir hd) (htt .torn (by simp)), fun _ _ _ h' => by rw [GMap.lookup_insert] at h'; simp at h'⟩), ht⟩)
+      (fun Hc hr ht => ⟨hr.upd dir (fun _ _ => rfl)
+        (fun d e => by rw [GMap.lookup_insert_ne _ _ (Ne.symm e), GMap.lookup_delete_ne _ (Ne.symm e)])
+        (fun hd _ => absurd (ht dir hd) (htt .hard (by simp))), ht⟩) $$ Htr
   isplitl [Hpr]
   · iexact Hpr
   iapply (BigSepM.bigSepM_insert (Φ := fun (dir : GoString) (x : LentE) =>
@@ -2287,7 +2321,8 @@ theorem walLentRes_tt (tt' : TornTag → GoString → Prop) (h : ∀ k, k ≠ .c
   isplitr
   · ipureintro; exact HI
   iframe Hpr
-  iapply walTornRes_change _ _ _ _ tt' (fun Tc g hg hr ht => ⟨hr, fun d hd => h (g d) (hg d) d (ht d hd)⟩) hc $$ Htr
+  iapply walTornRes_change _ _ _ _ tt' (fun Tc hr ht => ⟨hr, fun d hd => h .torn (by simp) d (ht d hd)⟩)
+    (fun Hc hr ht => ⟨hr, fun d hd => h .hard (by simp) d (ht d hd)⟩) hc $$ Htr
 
 /-- **The torn directories' predicate changed at a registered directory whose key is held** (key holders:
 every write, `cut`, syncs, `Close`, purge): the directory is not torn (`TornReg`). -/
@@ -2306,13 +2341,20 @@ theorem walLentRes_tt_key (dir : GoString) (γ : GName) (hT : T !! dir ≠ none)
   isplitr
   · ipureintro; exact hM.2.2
   iframe Hpr
-  iapply walTornRes_change _ _ _ _ tt' (fun Tc g hg hr ht => ⟨hr, fun d hd => by
+  iapply walTornRes_change _ _ _ _ tt' (fun Tc hr ht => ⟨hr, fun d hd => by
     by_cases e : d = dir
     · subst e
       rcases (hr d).1 hd with h' | ⟨_, _, _, h'⟩
       · exact absurd h' hT
       · rw [hM.1] at h'; cases h'
-    · exact h (g d) (hg d) d e (ht d hd)⟩) hc $$ Htr
+    · exact h .torn (by simp) d e (ht d hd)⟩)
+    (fun Hc hr ht => ⟨hr, fun d hd => by
+      by_cases e : d = dir
+      · subst e
+        rcases hr d hd with h' | ⟨_, _, _, h'⟩
+        · exact absurd h' hT
+        · rw [hM.1] at h'; cases h'
+      · exact h .hard (by simp) d e (ht d hd)⟩) hc $$ Htr
 
 /-- **The torn directories' predicate changed at a registered directory lent with kind `false`, the token's
 target named** (TORN; `walLentRes_tt_lent`): the directory is not torn (`TornReg`). -/
@@ -2334,13 +2376,20 @@ theorem walLentRes_tt_lentT (dir : GoString) (γ : GName) (k : Nat) (t : List Wa
   isplitr
   · ipureintro; exact HI
   iframe Hpr
-  iapply walTornRes_change _ _ _ _ tt' (fun Tc g hg hr ht => ⟨hr, fun d hd => by
+  iapply walTornRes_change _ _ _ _ tt' (fun Tc hr ht => ⟨hr, fun d hd => by
     by_cases e : d = dir
     · subst e
       rcases (hr d).1 hd with h' | ⟨_, _, _, h'⟩
       · exact absurd h' hT
       · rw [hM] at h'; simp at h'
-    · exact h (g d) (hg d) d e (ht d hd)⟩) hc $$ Htr
+    · exact h .torn (by simp) d e (ht d hd)⟩)
+    (fun Hc hr ht => ⟨hr, fun d hd => by
+      by_cases e : d = dir
+      · subst e
+        rcases hr d hd with h' | ⟨_, _, _, h'⟩
+        · exact absurd h' hT
+        · rw [hM] at h'; simp at h'
+      · exact h .hard (by simp) d e (ht d hd)⟩) hc $$ Htr
 
 /-- **The torn directories' predicate changed at a registered directory lent with kind `false`** (the
 window's steps): the directory is not torn (`TornReg`). -/
@@ -2357,10 +2406,12 @@ theorem walLentRes_tt_lent (dir : GoString) (γ : GName) (k : Nat) (hT : T !! di
 
 /-- **The torn directories' predicate changed at a registered directory lent with kind `true`, by its raw
 token** (`Repair`'s truncate, `walInvBody_tailW`): the directory is torn only if the bit `b` is set
-(`TornReg`; design §34.2 item 2). -/
+(`TornReg`; design §34.2 item 2), a hard stop only if it is clear (`HardReg`: `hdh`, the "not hard" obligation,
+F12 (D1) design B). -/
 theorem walLentRes_tt_lentB (dir : GoString) (γ : GName) (k : Nat) (b : Bool) (t : List WalEnc.WalRec) (hT : T !! dir ≠ none)
     (tt' : TornTag → GoString → Prop) (h : ∀ k, k ≠ .clean → ∀ d, d ≠ dir → tt k d → tt' k d)
-    (hd : b = true → ∀ k, k ≠ .clean → tt k dir → tt' k dir) (hc : ∀ d, tt .clean d → tt' .clean d := by intro d h; exact h) :
+    (hd : b = true → tt .torn dir → tt' .torn dir) (hdh : b = false → tt .hard dir → tt' .hard dir)
+    (hc : ∀ d, tt .clean d → tt' .clean d := by intro d h; exact h) :
     ⊢ walLentTokBT (W := W) dir γ k true b t -∗ walLentRes (W := W) T Ls tt -∗
       walLentTokBT (W := W) dir γ k true b t ∗ walLentRes (W := W) T Ls tt' := by
   unfold walLentRes
@@ -2374,13 +2425,20 @@ theorem walLentRes_tt_lentB (dir : GoString) (γ : GName) (k : Nat) (b : Bool) (
   isplitr
   · ipureintro; exact HI
   iframe Hpr
-  iapply walTornRes_change _ _ _ _ tt' (fun Tc g hg hr ht => ⟨hr, fun d hd' => by
+  iapply walTornRes_change _ _ _ _ tt' (fun Tc hr ht => ⟨hr, fun d hd' => by
     by_cases e : d = dir
     · subst e
       rcases (hr d).1 hd' with h' | ⟨_, _, _, h'⟩
       · exact absurd h' hT
-      · rw [hM] at h'; cases h'; exact hd rfl (g d) (hg d) (ht d hd')
-    · exact h (g d) (hg d) d e (ht d hd')⟩) hc $$ Htr
+      · rw [hM] at h'; cases h'; exact hd rfl (ht d hd')
+    · exact h .torn (by simp) d e (ht d hd')⟩)
+    (fun Hc hr ht => ⟨hr, fun d hd' => by
+      by_cases e : d = dir
+      · subst e
+        rcases hr d hd' with h' | ⟨_, _, _, h'⟩
+        · exact absurd h' hT
+        · rw [hM] at h'; cases h'; exact hdh rfl (ht d hd')
+      · exact h .hard (by simp) d e (ht d hd')⟩) hc $$ Htr
 
 /-- **The open handles' tails** (W6): the invariant's half of the tails' authority, a change in
 flight only on a registered tail (`TailsOnly`), and for each directory with an open handle, its WAL
@@ -2486,7 +2544,7 @@ theorem walTailsRes_tornLook (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState)
   icases walTornAuth_lookup Tc Hc Cc dir I $$ Htc Ht HI with ⟨%hm, Htc, HI⟩
   iframe HI
   isplitr
-  · ipureintro; exact htc.1 dir hm.1 hm.2
+  · ipureintro; exact htc.1 dir hm
   iexists T
   iframe Ha Hm
   isplitr

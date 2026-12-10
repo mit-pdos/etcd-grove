@@ -1074,20 +1074,19 @@ theorem walPreAuth_get (P : GMap GoString (List (WalOpG WalEnt))) (dir : GoStrin
     have hne : dir ≠ k := by rintro rfl; rw [hk] at h; cases h
     rw [GMap.lookup_insert_ne _ _ hne]; exact h
 
-/-- **The torn map's projections** (`walTornAuth`): `Tc` the incarnations whose tag is `torn` or `hard` (the bad
-tails: `TornReg` and the lent tails' torn bit range over them), `Hc` the `hard` ones, `Cc` the `clean` ones, each
-at the incarnation `f dir`. -/
+/-- **The torn map's projections** (`walTornAuth`): `Tc` the incarnations whose tag is `torn` (`TornReg` and the lent
+tails' torn bit range over them), `Hc` the `hard` ones, `Cc` the `clean` ones, each at the incarnation `f dir`. -/
 def TornSets (Tm : GMap (GoString × Nat) TornTag) (f : GoString → Nat) (Tc Hc Cc : GSet GoString) : Prop :=
-  (∀ dir, dir ∈ Tc ↔ (Tm !! (dir, f dir) = some .torn ∨ Tm !! (dir, f dir) = some .hard)) ∧
+  (∀ dir, dir ∈ Tc ↔ Tm !! (dir, f dir) = some .torn) ∧
   (∀ dir, dir ∈ Hc ↔ Tm !! (dir, f dir) = some .hard) ∧
   (∀ dir, dir ∈ Cc ↔ Tm !! (dir, f dir) = some .clean)
 
 /-- `TornSets` across a change of the map at `dir` alone, to `k`. -/
 theorem TornSets.put {Tm Tm' : GMap (GoString × Nat) TornTag} {f : GoString → Nat}
     {Tc Hc Cc Tc' Hc' Cc' : GSet GoString} {dir : GoString} {k : TornTag} (h : TornSets Tm f Tc Hc Cc)
-    (hcur : (dir ∈ Tc → k ≠ .clean) ∧ (dir ∈ Hc → k = .hard) ∧ (dir ∈ Cc → k = .clean))
+    (hcur : (dir ∈ Tc → k = .torn) ∧ (dir ∈ Hc → k = .hard) ∧ (dir ∈ Cc → k = .clean))
     (hk : Tm' !! (dir, f dir) = some k) (hne : ∀ d, d ≠ dir → Tm' !! (d, f d) = Tm !! (d, f d))
-    (hT : ∀ d, d ∈ Tc' ↔ (d = dir ∧ k ≠ .clean) ∨ d ∈ Tc)
+    (hT : ∀ d, d ∈ Tc' ↔ (d = dir ∧ k = .torn) ∨ d ∈ Tc)
     (hH : ∀ d, d ∈ Hc' ↔ (d = dir ∧ k = .hard) ∨ d ∈ Hc)
     (hC : ∀ d, d ∈ Cc' ↔ (d = dir ∧ k = .clean) ∨ d ∈ Cc) : TornSets Tm' f Tc' Hc' Cc' := by
   obtain ⟨hTa, hHa, hCa⟩ := h
@@ -1098,9 +1097,9 @@ theorem TornSets.put {Tm Tm' : GMap (GoString × Nat) TornTag} {f : GoString →
     · subst e; rw [hk]
       constructor
       · rintro (⟨-, hc⟩ | hd)
-        · cases k <;> simp_all
-        · have := c1 hd; cases k <;> simp_all
-      · intro hx; left; refine ⟨rfl, ?_⟩; cases k <;> simp_all
+        · simp [hc]
+        · simp [c1 hd]
+      · intro hx; left; simp_all
     · rw [hne d e, ← hTa d]; simp [e]
   · rw [hH d]
     by_cases e : d = dir
@@ -1124,19 +1123,16 @@ theorem TornSets.put {Tm Tm' : GMap (GoString × Nat) TornTag} {f : GoString →
 /-- The tag the map holds at `dir` is the one `TornSets`' sets say. -/
 theorem TornSets.cur {Tm : GMap (GoString × Nat) TornTag} {f : GoString → Nat} {Tc Hc Cc : GSet GoString}
     {dir : GoString} {k u : TornTag} (h : TornSets Tm f Tc Hc Cc) (hu : Tm !! (dir, f dir) = some u)
-    (hcur : (dir ∈ Tc → k ≠ .clean) ∧ (dir ∈ Tc → dir ∉ Hc → k = .torn) ∧ (dir ∈ Hc → k = .hard) ∧
-      (dir ∈ Cc → k = .clean)) : u = k := by
+    (hcur : (dir ∈ Tc → k = .torn) ∧ (dir ∈ Hc → k = .hard) ∧ (dir ∈ Cc → k = .clean)) : u = k := by
   obtain ⟨hTa, hHa, hCa⟩ := h
-  obtain ⟨-, c1, c2, c3⟩ := hcur
+  obtain ⟨c1, c2, c3⟩ := hcur
   cases u
-  · have h1 : dir ∈ Tc := (hTa dir).2 (Or.inl hu)
-    have h2 : dir ∉ Hc := fun hh => by rw [(hHa dir).1 hh] at hu; cases hu
-    exact (c1 h1 h2).symm
+  · exact (c1 ((hTa dir).2 hu)).symm
   · exact (c2 ((hHa dir).2 hu)).symm
   · exact (c3 ((hCa dir).2 hu)).symm
 
-/-- **The torn incarnations' authority, `Tc` the directories whose current incarnation is torn or a hard stop
-(`Hc` the latter), `Cc` those whose current incarnation is clean** (W1 Type bytes, design §2.2, §9.3; `hNT`; F12
+/-- **The torn incarnations' authority, `Tc` the directories whose current incarnation is torn, `Hc` those whose
+current incarnation is a hard stop, `Cc` those whose current incarnation is clean** (W1 Type bytes, design §2.2, §9.3; `hNT`; F12
 (D1); `Inv.lean`'s `walTailsRes`): the ghost map (`TornTag`), a copy of every element, a sixteenth of the
 incarnations (`walIncS`), so that `Tc`, `Hc` and `Cc` are the current incarnations' projections (`TornSets`);
 elements only at incarnations up to the current one (a bump of `dir`'s incarnation takes `dir` out of all three,
@@ -2067,8 +2063,7 @@ theorem walTornAuth_bump (Tc Hc Cc : GSet GoString) :
       have e : incOf I' d = incOf I d := Nat.le_antisymm (hTi _ _ _ hb) (hh.1 d)
       exact ⟨e, (hS d).2 (by rw [← e]; exact hk)⟩
   obtain ⟨hTa, hHa, hCa⟩ := hS
-  refine ⟨⟨key Tc (fun o => o = some .torn ∨ o = some .hard) hTa
-      (fun d h => by rcases h with h | h <;> rw [h] <;> simp) Tc' hh.2.1,
+  refine ⟨⟨key Tc (fun o => o = some .torn) hTa (fun d h => by rw [h]; simp) Tc' hh.2.1,
     key Hc (fun o => o = some .hard) hHa (fun d h => by rw [h]; simp) Hc' hh.2.2.1,
     key Cc (fun o => o = some .clean) hCa (fun d h => by rw [h]; simp) Cc' hh.2.2.2⟩,
     fun d i b hx => Nat.le_trans (hTi d i b hx) (hh.1 d)⟩
@@ -2078,9 +2073,8 @@ theorem walTornAuth_bump (Tc Hc Cc : GSet GoString) :
 (`hcur`), gets the tag `k`, with its persistent element (the existing one if `dir` already had it). -/
 theorem walTornAuth_putG (k : TornTag) (Tc Hc Cc Tc' Hc' Cc' : GSet GoString) (dir : GoString) (q : Qp)
     (I : GMap GoString Nat)
-    (hcur : (dir ∈ Tc → k ≠ .clean) ∧ (dir ∈ Tc → dir ∉ Hc → k = .torn) ∧ (dir ∈ Hc → k = .hard) ∧
-      (dir ∈ Cc → k = .clean))
-    (hT : ∀ d, d ∈ Tc' ↔ (d = dir ∧ k ≠ .clean) ∨ d ∈ Tc)
+    (hcur : (dir ∈ Tc → k = .torn) ∧ (dir ∈ Hc → k = .hard) ∧ (dir ∈ Cc → k = .clean))
+    (hT : ∀ d, d ∈ Tc' ↔ (d = dir ∧ k = .torn) ∨ d ∈ Tc)
     (hH : ∀ d, d ∈ Hc' ↔ (d = dir ∧ k = .hard) ∨ d ∈ Hc)
     (hC : ∀ d, d ∈ Cc' ↔ (d = dir ∧ k = .clean) ∨ d ∈ Cc) :
     ⊢@{IProp GF} walTornAuth (W := W) Tc Hc Cc -∗ (letI := walAllG (W := W); ghostVar W.γI q I) ==∗
@@ -2091,8 +2085,7 @@ theorem walTornAuth_putG (k : TornTag) (Tc Hc Cc Tc' Hc' Cc' : GSet GoString) (d
   iintro ⟨%Tm, %I', Ha, #Hm, HI', %hS, %hTi⟩ HI
   icases ghostVar_agree $$ HI' HI with %e
   subst e
-  have hcur' : (dir ∈ Tc → k ≠ .clean) ∧ (dir ∈ Hc → k = .hard) ∧ (dir ∈ Cc → k = .clean) :=
-    ⟨hcur.1, hcur.2.2.1, hcur.2.2.2⟩
+  have hcur' := hcur
   cases hk : Tm !! (dir, incOf I' dir) with
   | some u =>
     have hu : u = k := hS.cur hk hcur
@@ -2140,22 +2133,22 @@ theorem walTornAuth_insertG (Tc Hc Cc : GSet GoString) (dir : GoString) (q : Qp)
       (letI := walAllG (W := W); ghostVar W.γI q I) := by
   unfold walTornI
   iapply walTornAuth_putG .torn Tc Hc Cc _ Hc Cc dir q I
-    ⟨fun _ => by simp, fun _ _ => rfl, fun h => absurd h hh, fun h => absurd h hc⟩
+    ⟨fun _ => rfl, fun h => absurd h hh, fun h => absurd h hc⟩
     (fun d => by rw [gset_mem_insert]; simp)
     (fun d => by simp) (fun d => by simp)
 
 /-- **A hard stop recorded** (F12 (D1), `Unsaved`'s pin): `dir`, at the incarnation of a share `I` (current),
-neither clean nor torn, joins the hard stops (and the bad tails `Tc`), with its persistent element (the existing
-one if `dir` was already one). -/
+neither clean nor torn, joins the hard stops, with its persistent element (the existing one if `dir` was already
+one). -/
 theorem walTornAuth_insertHardG (Tc Hc Cc : GSet GoString) (dir : GoString) (q : Qp) (I : GMap GoString Nat)
-    (hc : dir ∉ Cc) (ht : dir ∈ Tc → dir ∈ Hc) :
+    (hc : dir ∉ Cc) (ht : dir ∉ Tc) :
     ⊢@{IProp GF} walTornAuth (W := W) Tc Hc Cc -∗ (letI := walAllG (W := W); ghostVar W.γI q I) ==∗
-      walTornAuth (W := W) (<[dir := ()]> Tc) (<[dir := ()]> Hc) Cc ∗ walDecStopI (W := W) dir (incOf I dir) ∗
+      walTornAuth (W := W) Tc (<[dir := ()]> Hc) Cc ∗ walDecStopI (W := W) dir (incOf I dir) ∗
       (letI := walAllG (W := W); ghostVar W.γI q I) := by
   unfold walDecStopI
   iapply walTornAuth_putG .hard Tc Hc Cc _ _ Cc dir q I
-    ⟨fun _ => by simp, fun h h' => absurd (ht h) h', fun _ => rfl, fun h => absurd h hc⟩
-    (fun d => by rw [gset_mem_insert]; simp)
+    ⟨fun h => absurd h ht, fun _ => rfl, fun h => absurd h hc⟩
+    (fun d => by simp)
     (fun d => by rw [gset_mem_insert]; simp) (fun d => by simp)
 
 /-- **A clean incarnation recorded** (`hNT`, WT-1's route (1)): `dir`, at the incarnation of a share `I`
@@ -2168,7 +2161,7 @@ theorem walTornAuth_mintG (Tc Hc Cc : GSet GoString) (dir : GoString) (q : Qp) (
       (letI := walAllG (W := W); ghostVar W.γI q I) := by
   unfold walCleanI
   iapply walTornAuth_putG .clean Tc Hc Cc Tc Hc _ dir q I
-    ⟨fun h => absurd h ht, fun h => absurd h ht, fun h => absurd h hh, fun _ => rfl⟩
+    ⟨fun h => absurd h ht, fun h => absurd h hh, fun _ => rfl⟩
     (fun d => by simp) (fun d => by simp)
     (fun d => by rw [gset_mem_insert]; simp)
 
@@ -2176,7 +2169,7 @@ theorem walTornAuth_mintG (Tc Hc Cc : GSet GoString) (dir : GoString) (q : Qp) (
 theorem walTornAuth_lookupG (Tc Hc Cc : GSet GoString) (dir : GoString) (I : GMap GoString Nat) (k : TornTag) :
     ⊢@{IProp GF} walTornAuth (W := W) Tc Hc Cc -∗ (letI := walAllG (W := W); (dir, incOf I dir) ↪[W.γtz]□ k) -∗
       walIncQ (W := W) I -∗
-      ⌜(dir ∈ Tc ↔ (k = .torn ∨ k = .hard)) ∧ (dir ∈ Hc ↔ k = .hard) ∧ (dir ∈ Cc ↔ k = .clean)⌝ ∗
+      ⌜(dir ∈ Tc ↔ k = .torn) ∧ (dir ∈ Hc ↔ k = .hard) ∧ (dir ∈ Cc ↔ k = .clean)⌝ ∗
       walTornAuth (W := W) Tc Hc Cc ∗ walIncQ (W := W) I := by
   unfold walTornAuth walIncS walIncQ
   letI := walAllG (W := W)
@@ -2193,17 +2186,16 @@ theorem walTornAuth_lookupG (Tc Hc Cc : GSet GoString) (dir : GoString) (I : GMa
   iframe Ha Hm HI'
   ipureintro; exact ⟨hS, hTi⟩
 
-/-- **A torn incarnation, current by a quarter of the incarnations, is among the torn directories** (bad, not a
-hard stop). -/
+/-- **A torn incarnation, current by a quarter of the incarnations, is among the torn directories.** -/
 theorem walTornAuth_lookup (Tc Hc Cc : GSet GoString) (dir : GoString) (I : GMap GoString Nat) :
     ⊢@{IProp GF} walTornAuth (W := W) Tc Hc Cc -∗ walTornI (W := W) dir (incOf I dir) -∗ walIncQ (W := W) I -∗
-      ⌜dir ∈ Tc ∧ dir ∉ Hc⌝ ∗ walTornAuth (W := W) Tc Hc Cc ∗ walIncQ (W := W) I := by
+      ⌜dir ∈ Tc⌝ ∗ walTornAuth (W := W) Tc Hc Cc ∗ walIncQ (W := W) I := by
   unfold walTornI
   iintro Ha #Ht HI
   icases walTornAuth_lookupG Tc Hc Cc dir I .torn $$ Ha Ht HI with ⟨%h, Ha, HI⟩
   iframe Ha HI
   ipureintro
-  exact ⟨h.1.2 (Or.inl rfl), fun hh => by cases h.2.1.1 hh⟩
+  exact h.1.2 rfl
 
 /-- **A hard stop, current by a quarter of the incarnations, is among the hard stops.** -/
 theorem walTornAuth_hardLookup (Tc Hc Cc : GSet GoString) (dir : GoString) (I : GMap GoString Nat) :
@@ -2238,9 +2230,9 @@ theorem walTornAuth_insert (Tc Hc Cc : GSet GoString) (dir : GoString) (I : GMap
 
 /-- `walTornAuth_insertHardG` with a quarter. -/
 theorem walTornAuth_insertHard (Tc Hc Cc : GSet GoString) (dir : GoString) (I : GMap GoString Nat) (hc : dir ∉ Cc)
-    (ht : dir ∈ Tc → dir ∈ Hc) :
+    (ht : dir ∉ Tc) :
     ⊢@{IProp GF} walTornAuth (W := W) Tc Hc Cc -∗ walIncQ (W := W) I ==∗
-      walTornAuth (W := W) (<[dir := ()]> Tc) (<[dir := ()]> Hc) Cc ∗ walDecStopI (W := W) dir (incOf I dir) ∗
+      walTornAuth (W := W) Tc (<[dir := ()]> Hc) Cc ∗ walDecStopI (W := W) dir (incOf I dir) ∗
         walIncQ (W := W) I := by
   unfold walIncQ
   iintro Ha HI
