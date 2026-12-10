@@ -29823,3 +29823,24 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   DataRep/`dataKB`/`dataCarry`/`recHandle` unfolding: no overlap with D10). Outside A/DCC/R's TCBs (theorem-loc
   660/28,860/27,331 before and after).
 - **Decision:** the coordinator, via the H7 lead, approved 2026-12-09 (steps law, wiring, discharge together).
+### 2026-12-10 #92 M5kb (zeldovich-proving-2): `srvKBF`'s arms ordered, `DataCl.KBord` proved at the member
+- **Spec:** `bkImage.srvKBF` (`dist/crash/BackendKeep.lean`; the payload of `KeepB`/`KeepBc`, hence theorem A's backend
+  keeps through `memberKbOf`); the law `DataCl.KBord` (`robust/DataRep.lean`, text unchanged).
+- **Defect:** `KBord` (`KBc Dl Dc ⊢ ⌜idx Dl ≤ idx Dc ∧ (dbLive Dl → dbLive Dc)⌝`, D10 P1) was false at `srvKBF` as
+  written: the pre-image arm admits `(meta, ∅)`; the boot-data arm leaves liveness free; the image arm (`srvKB`) states
+  no order between its two data (H7-D10e sketch §8.3, A2-3).
+- **Change:** `kbOrd Dl Dn := uint.nat (metaIdxOf Dl) ≤ uint.nat (metaIdxOf Dn) ∧ (dbLive Dl → dbLive Dn)`; the image
+  arm carries `⌜kbOrd Dl Dn⌝`, the pre-image and boot-data arms `⌜dbLive Dl → dbLive Dn⌝` (their indices are both 0).
+  Proved: `srvKBF_KBord` (and `srvKBF_KBordCl`, the law's form, `DataClWitness.lean`), `srvKBF_at`/`_shot`/`_sync`
+  re-proved; new `srvICKF := srvICK ∗ ⌜dbLive Dn → dbLive S⌝`, `srvKBF_step_img` (`γi` shot ⊢ `kbStepI (srvKBF k)
+  (srvICKF k)`), `srvICKF_of_ne0` (liveness free at a non-zero index, `dbLive_of_metaIdxOf`); `monoNatAuth_hQ`
+  (`KBStep.lean`: `metaTMR_after_save`'s mover at `Q := monoNatAuthOwn γq 1 ∘ idx`).
+- **Evidence (Go, etcd fork pin):** the stored index is written only by `ci.UnsafeSave` (`cindex.go:120`) through
+  `schema.UnsafeUpdateConsistentIndex`, whose spec premise `index ≠ 0 → m.1 ≤ index` every linked caller discharges
+  (`commit_save_auR`, InvApply, current and retired backends; `UpdateConsistentIndexForce` has no non-test caller; the
+  snapshot restore is a new open, `SetBackend`); no commit deletes `meta` (`schema/cindex.go:30-34`, `backend.go:830-836`,
+  the only `UnsafeDeleteBucket` in `server/` is `membership.go:70`). Every `(D, D)` producer (`srvPreImgLaw`, `KeepBc`,
+  `srvKBF_at`, `srvKBF_sync`) gives `kbOrd D D` free; no proof produces `srvKBF` at a pair with `Dl ≠ Dn` today.
+- **Open:** 4a′ (`γq`'s authority as the batch lock's `Q` at the server's opens), which with 4a and `kbIcLaw_floor`
+  proves `srvICK`'s order half; the certificate's liveness half at index 0 (the boot window's commits).
+- **Decision:** posted to coordinator-E, #84 7575631211 (pending).
