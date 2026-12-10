@@ -28,9 +28,9 @@ instance (priority := high) alarmStore_typeRepr_u' :
     TypeRepr v3alarm.AlarmStore.underlying v3alarm.AlarmStore :=
   go.type_repr_underlying (u := v3alarm.AlarmStore.underlying)
 
-theorem v3alarm.AlarmStore.Recover.wp_proofS
+theorem v3alarm.AlarmStore.Recover.wp_proof
     (hR : v3alarm.AlarmStore.restore.spec (GF := GF) (hG := hG)) :
-    v3alarm.AlarmStore.Recover.specS (GF := GF) (hG := hG) := by
+    v3alarm.AlarmStore.Recover.spec (GF := GF) (hG := hG) := by
   intro a be0 abl lg be γB P W Pk qo S r Sb hS hRB hhas
   wp_start as ⟨#Ha, Hon, #Hbb, #Hbl, %Hlgnn, %Hablnn, #HB, Ho, Hwb, Hwb', Hpl, Htk, Hrb, %Hr, Hct⟩
   iunfold isAlarmStore at Ha
@@ -93,25 +93,6 @@ theorem v3alarm.AlarmStore.Recover.wp_proofS
   iexists abl, lg, tm'
   iframe Hbe' Hbb Hbl Htypes' Hm''
   ipureintro; exact Hlgnn
-
-/-- The empty instance (`Sb = []`), `AlarmStore.Recover.spec`. -/
-theorem v3alarm.AlarmStore.Recover.wp_proof
-    (hR : v3alarm.AlarmStore.restore.spec (GF := GF) (hG := hG)) :
-    v3alarm.AlarmStore.Recover.spec (GF := GF) (hG := hG) := by
-  intro a be0 abl lg be γB P W Pk qo S r hS hRB hhas
-  iintro %Φ ⟨#H0, #H1, H2, #H3, #H4, %H5, %H6, #H7, H8, H9, H10, H11, H12, H13, %Hr, H14⟩ HΦ
-  iapply (v3alarm.AlarmStore.Recover.wp_proofS hR a be0 abl lg be γB P W Pk qo S r [] hS hRB hhas)
-    $$ [H2 H8 H9 H10 H11 H12 H13 H14] [HΦ]
-  · iframe #; iframe H2 H8 H9 H10 H11 H12 H13 H14
-    ipureintro; exact ⟨H5, H6, Hr, List.nodup_nil⟩
-  inext
-  iintro %err ⟨%Herr, Hst, Ho, Hpl, Htk, Hrb, Hct⟩
-  iapply HΦ
-  rw [show (∅ : backend.BktData) = alarmBk [] from rfl]
-  iframe Ho Hpl Htk Hrb Hct
-  isplitr
-  · ipureintro; exact Herr
-  iunfold alarmEmpty; iexact Hst
 
 end proof
 

@@ -2527,10 +2527,6 @@ theorem v3alarm.AlarmStore.wp_Recover [ExtSemantics clockExt] [ClockSemOk] [HasE
     v3alarm.AlarmStore.Recover.spec (GF := GF) (hG := hG) :=
   v3alarm.AlarmStore.Recover.wp_proof v3alarm.AlarmStore.wp_restore
 
-theorem v3alarm.AlarmStore.wp_RecoverS [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
-    v3alarm.AlarmStore.Recover.specS (GF := GF) (hG := hG) :=
-  v3alarm.AlarmStore.Recover.wp_proofS v3alarm.AlarmStore.wp_restore
-
 theorem EtcdServer.wp_AuthStore :
     EtcdServer.AuthStore.spec (GF := GF) (hG := hG) :=
   EtcdServer.AuthStore.wp_proof
@@ -4430,10 +4426,6 @@ theorem types.URLs.wp_StringSlice :
 theorem v2stats.wp_NewServerStats [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     v2stats.NewServerStats.spec (GF := GF) (hG := hG) :=
   v2stats.NewServerStats.wp_proof _root_.Perennial.time.wp_Now
-
-theorem v3alarm.wp_NewAlarmStoreS [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
-    v3alarm.NewAlarmStore.specS (GF := GF) (hG := hG) :=
-  v3alarm.NewAlarmStore.wp_proofS v3alarm.AlarmStore.wp_restore v3alarm.AlarmStore.wp_Get v3alarm.AlarmStore.wp_Activate v3alarm.AlarmStore.wp_Deactivate
 
 theorem v3compactor.Periodic.wp_getRetryInterval :
     v3compactor.Periodic.getRetryInterval.spec (GF := GF) (hG := hG) :=

@@ -277,7 +277,6 @@ schema_alarmBackend__ForceCommit: backend__ForceCommit
 AlarmStore__restore: schema_alarmBackend__CreateAlarmBucket schema_alarmBackend__GetAllAlarms schema_alarmBackend__ForceCommit AlarmStore__addToMap
 AlarmStore__Recover: AlarmStore__restore
 # (#89 step 4, 2026-12-10) the store over a bucket holding an alarm set (`Recover.specS`)
-AlarmStore__Recover+S: AlarmStore__restore
 # (alarm-noax, 2026-12-05) the alarm store's writes with their bodies (`Activate`, `Deactivate`, `addToMap`), over
 # schema's alarm backend's put and delete, with their bodies, over the backend's specs and `proto.Marshal` at
 # `AlarmMember`'s proved codec (`NewAlarmStore`, which would give them to the apply layer, is still an axiom)
@@ -935,7 +934,6 @@ v3compactor_Revision__Resume:
 # (alarm-noax, 2026-12-05) proved from its body: `restore` and the store's methods (its apply contract)
 v3alarm_NewAlarmStore: AlarmStore__restore AlarmStore__Get AlarmStore__Activate AlarmStore__Deactivate
 # (#89 step 4, 2026-12-10) over a bucket holding an alarm set (`NewAlarmStore.specS`)
-v3alarm_NewAlarmStore+S: AlarmStore__restore AlarmStore__Get AlarmStore__Activate AlarmStore__Deactivate
 # (D22 receiver epochs, S8c, 2026-10-24) the cluster's `SetBackend` (an axiom until 2026-11-22, below).
 # (The lease-expiry plan's S1, 2026-11-04) `applySnapshot`'s lessor
 # `Recover`, an axiom until then, proved from its body over `initAndRecover`; the trust boundary:

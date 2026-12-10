@@ -85,7 +85,7 @@ def alarmTyCorrupt : w32 := W32 2
 /-- **An alarm request's effect on the set** (`applierV3backend.Alarm`): `ACTIVATE` of a type other than
 `NONE` raises the pair (`alarmRaise`); `DEACTIVATE` clears it (`alarmClear`); `GET` and any other action
 nothing. -/
-def alarmReqStep (al : AlarmSet) (a : apply.AlarmModel) : AlarmSet :=
+def alarmReqApply (al : AlarmSet) (a : apply.AlarmModel) : AlarmSet :=
   if a.action = alarmActActivate then
     (if a.alarm = W32 0 then al else alarmRaise al (a.memberID, a.alarm))
   else if a.action = alarmActDeactivate then alarmClear al (a.memberID, a.alarm)
@@ -100,7 +100,7 @@ def alarmEntryStep (c₀ : w64) (al : AlarmSet) (m : EntryModel) : AlarmSet :=
     | some rq =>
       if apply.dispatchKind rq = .alarm then
         match rq.alarm with
-        | some a => alarmReqStep al a
+        | some a => alarmReqApply al a
         | none => al
       else al
     | none => al
@@ -125,8 +125,8 @@ theorem alarmsAfter_snoc (c₀ : w64) (al : AlarmSet) (A : List EntryModel) (m :
   rw [alarmsAfter_append]; rfl
 
 theorem alarmReqStep_nodup (al : AlarmSet) (a : apply.AlarmModel) (h : al.Nodup) :
-    (alarmReqStep al a).Nodup := by
-  unfold alarmReqStep
+    (alarmReqApply al a).Nodup := by
+  unfold alarmReqApply
   split
   · split
     · exact h
@@ -331,8 +331,8 @@ def alarmRqOk (rq : apply.IRRModel) : Prop :=
 
 /-- An admitted alarm request raises its member's `NOSPACE` alarm. -/
 theorem alarmReqStep_of_ok (al : AlarmSet) (a : apply.AlarmModel) (ha : a.action = alarmActActivate)
-    (ht : a.alarm = alarmTyNoSpace) : alarmReqStep al a = alarmRaise al (a.memberID, alarmTyNoSpace) := by
-  unfold alarmReqStep
+    (ht : a.alarm = alarmTyNoSpace) : alarmReqApply al a = alarmRaise al (a.memberID, alarmTyNoSpace) := by
+  unfold alarmReqApply
   rw [if_pos ha, ht, if_neg (by decide)]
 
 theorem alarmHas_raise_noSpace (al : AlarmSet) (id : w64) :

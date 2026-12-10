@@ -143,12 +143,12 @@ theorem alarmApplyOk_of
       ipureintro; exact Hbk'.1
     · iexact Hon
 
-theorem v3alarm.NewAlarmStore.wp_proofS
+theorem v3alarm.NewAlarmStore.wp_proof
     (hR : v3alarm.AlarmStore.restore.spec (GF := GF) (hG := hG))
     (hGet : v3alarm.AlarmStore.Get.spec (GF := GF) (hG := hG))
     (hAct : v3alarm.AlarmStore.Activate.spec (GF := GF) (hG := hG))
     (hDea : v3alarm.AlarmStore.Deactivate.spec (GF := GF) (hG := hG)) :
-    v3alarm.NewAlarmStore.specS (GF := GF) (hG := hG) := by
+    v3alarm.NewAlarmStore.spec (GF := GF) (hG := hG) := by
   intro lg ab abl d W Pk qo S r Sb hS hhas
   wp_start as ⟨%Hlgnn, %Hab, %Hablnn, #Habbe, #Hablg, #HB, Ho, Hwb1, Hwb2, Hpl, Htk, Hrb, %Hr,
     Hct⟩
@@ -207,28 +207,6 @@ theorem v3alarm.NewAlarmStore.wp_proofS
     ipureintro; exact Hlgnn
   iapply alarmApplyOk_of hGet hAct hDea «$r0_ptr» Hann
   iframe #
-
-/-- The empty instance (`Sb = []`), `v3alarm.NewAlarmStore.spec`. -/
-theorem v3alarm.NewAlarmStore.wp_proof
-    (hR : v3alarm.AlarmStore.restore.spec (GF := GF) (hG := hG))
-    (hGet : v3alarm.AlarmStore.Get.spec (GF := GF) (hG := hG))
-    (hAct : v3alarm.AlarmStore.Activate.spec (GF := GF) (hG := hG))
-    (hDea : v3alarm.AlarmStore.Deactivate.spec (GF := GF) (hG := hG)) :
-    v3alarm.NewAlarmStore.spec (GF := GF) (hG := hG) := by
-  intro lg ab abl d W Pk qo S r hS hhas
-  iintro %Φ ⟨#H0, %H1, %H2, %H3, #H4, #H5, #H6, H7, H8, H9, H10, H11, H12, %Hr, H13⟩ HΦ
-  iapply (v3alarm.NewAlarmStore.wp_proofS hR hGet hAct hDea lg ab abl d W Pk qo S r [] hS hhas)
-    $$ [H7 H8 H9 H10 H11 H12 H13] [HΦ]
-  · iframe #; iframe H7 H8 H9 H10 H11 H12 H13
-    ipureintro; exact ⟨H1, H2, H3, Hr, List.nodup_nil⟩
-  inext
-  iintro %a %err ⟨%Herr, Ho, Hpl, Htk, Hrb, Hct, #Hst, Hal, #Hok⟩
-  iapply HΦ
-  rw [show (∅ : backend.BktData) = alarmBk [] from rfl]
-  iframe Ho Hpl Htk Hrb Hct Hst Hok
-  isplitr
-  · ipureintro; exact Herr
-  iunfold alarmEmpty; iexact Hal
 
 end proof
 

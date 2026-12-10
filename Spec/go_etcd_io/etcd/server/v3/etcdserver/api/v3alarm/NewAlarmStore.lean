@@ -29,8 +29,9 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- **`NewAlarmStore(lg, ab)`** over schema's alarm backend `ab` wrapping the real backend `d`
 (`NewAlarmBackend`'s result): an alarm store (its lock, `isAlarmStore`; the apply contract at the
 backend's batch lock `Pk` and any frozen post-lock hook `f`, D14d, one write-back token per
-write, the reader's open share lent, D14f), and no error (the alarm bucket is empty: no stored
-alarm to decode). It takes **two write-back tokens** (`restore`'s `CreateAlarmBucket` `Unlock` and
+write, the reader's open share lent, D14f), and no error, the store holding the alarm set `Sb` whose image `alarmBk Sb` the alarm
+bucket holds (`alarmSt a d.be Sb`, the bucket still `alarmBk Sb`; #89 step 4, 2026-12-10: until then an
+empty bucket only, `alarmEmpty`, now the `Sb = []` instance, which `EtcdServer.restoreAlarms` uses). It takes **two write-back tokens** (`restore`'s `CreateAlarmBucket` `Unlock` and
 its `ForceCommit` each spend one) and **the alarm bucket's claim tokens** (`rbClaimToks d.γB d.P
 (· = "alarm")`, `GetAllAlarms`' read of the idle bucket), given back (alarm-noax, 2026-12-05, the
 ledger's entry, coordinator-E's OK on #50: until then one token and no claim tokens, which
@@ -48,7 +49,8 @@ put or delete the member's encoding in the alarm bucket (`MustPutAlarm`/`MustDel
 put's key is not empty for an alarm type other than `NONE` (the contract's premise of `Activate`,
 `nonissues/etcd-alarm-activate-none-zero-fatal.md`).
 
-Over an empty alarm bucket (a part of any bucket set `S` containing `alarm`,
+Over an empty alarm bucket (`Sb = []`; over `alarmBk Sb`, every stored alarm decodes, `restore`
+adds it to the map: `AlarmStore.restore.spec`) (a part of any bucket set `S` containing `alarm`,
 `backend.rbPart d.γB S r`, says so; 2026-11-01, the backend-auth-split stage: until then the whole
 writer's half `rbOwn`, and an error arm the empty bucket excludes), `restore` loads no alarm and
 returns no error: `CreateAlarmBucket` (`LockOutsideApply`, the bucket created, empty if absent,
@@ -77,34 +79,6 @@ under the lock, so they write to the backend the caller's half names: the contra
 right lending that half; `Recover` (proved, `AlarmStore__Recover.lean`) moves both halves to a new
 backend under the lock. Until S7c the contract was for `d` only, which `Recover` falsifies. -/
 abbrev v3alarm.NewAlarmStore.spec : Prop :=
-  ∀ (lg : Loc) (ab : GoInterface) (abl : Loc) (d : mvcc.KBReal) (W Pk : IProp GF) (qo : Qp)
-    (S : GoString → Prop) (r : GMap GoString backend.BktData),
-  S go!"alarm" → d.P.has mvcc.alarmBI →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm ∗
-      ⌜lg ≠ null⌝ ∗
-      ⌜ab = interface.mkOk
-        (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.schema.alarmBackend.ty) #abl⌝ ∗
-      ⌜abl ≠ null⌝ ∗
-      structFieldRef go_etcd_io.etcd.server.v3.storage.schema.alarmBackend go!"be" abl ↦□
-        (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
-          #d.be : GoInterface) ∗
-      structFieldRef go_etcd_io.etcd.server.v3.storage.schema.alarmBackend go!"lg" abl ↦□ lg ∗
-      backend.isBackend d.γB d.P W Pk d.be ∗ backend.bOpen d.γB qo ∗ backend.wbTok d.γB ∗
-      backend.wbTok d.γB ∗ backend.bkRPool d.γB d.P d.be ∗ threadTok ∗
-      backend.rbPart d.γB S r ∗ ⌜(r.lookup go!"alarm").getD ∅ = ∅⌝ ∗
-      backend.rbClaimToks d.γB d.P (· = go!"alarm") }}
-    (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm.NewAlarmStore)) (Val #lg))
-      (Val #ab))
-  {{ (a : Loc) (err : GoInterface), RET (PairV #a #err); ⌜err = GoInterface.nil ∧ a ≠ null⌝ ∗
-      backend.bOpen d.γB qo ∗ backend.bkRPool d.γB d.P d.be ∗ threadTok ∗
-      backend.rbOwnIn d.γB S (r.insert go!"alarm" ∅) ∗ backend.rbClaimToks d.γB d.P (· = go!"alarm") ∗
-      isAlarmStore a ∗ alarmEmpty a d.be ∗ alarmApplyOk a }}
-
-/-- **`NewAlarmStore(lg, ab)` over a bucket holding the alarm set `Sb`** (#89 step 4, 2026-12-10): as
-`v3alarm.NewAlarmStore.spec` (its `Sb = []` instance, which `EtcdServer.restoreAlarms` still uses), the
-alarm bucket holding the image of `Sb` (`alarmBk Sb`, `Sb` without duplicates; absent counts as empty): the
-user's half at `Sb` (`alarmSt a d.be Sb`: `restore` adds every decoded alarm), the bucket still `alarmBk Sb`. -/
-abbrev v3alarm.NewAlarmStore.specS : Prop :=
   ∀ (lg : Loc) (ab : GoInterface) (abl : Loc) (d : mvcc.KBReal) (W Pk : IProp GF) (qo : Qp)
     (S : GoString → Prop) (r : GMap GoString backend.BktData) (Sb : AlarmSet),
   S go!"alarm" → d.P.has mvcc.alarmBI →
