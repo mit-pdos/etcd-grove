@@ -445,8 +445,10 @@ theorem walFreshK_row_named (h : WalH GF) (γk γhw γnm γds : GName) (w : WalA
         iframe Hd0 Hn Hc
       · -- (#92 tornwin stage 2) the probe at `(2, 0)` holds `.none`, against the minted `.made`
         iexfalso
-        iunfold Perennial.EtcdGrove.Robust.walUnnPT Perennial.EtcdGrove.Robust.walUnnP at Hc
-        icases Hc with ⟨%id, %cid, -, %hw, -⟩
+        iunfold Perennial.EtcdGrove.Robust.walUnnPT at Hc
+        icases Hc with ⟨%id, %cid, -, Hc⟩
+        iunfold Perennial.EtcdGrove.Robust.walUnnP at Hc
+        icases Hc with ⟨%hw, -⟩
         obtain ⟨md, hmd⟩ := hh.2
         rw [hw] at hmd; cases hmd
 
