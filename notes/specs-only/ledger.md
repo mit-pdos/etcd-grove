@@ -29605,3 +29605,14 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   by the crash) stays `dataBirthCrash`.
 - **Decision:** coordinator, approved as sketched 2026-12-09 (conditions: order with dataB on DataRep; this tie to F12;
   ledger first).
+- **2026-12-09, `btfTornIc.law` as planned is false; not stated (H7-dataB; H7 accepted, escalated to the coordinator).**
+  Spec: the torn open's certificate law, planned (previous entry, item (4)) as `□ ∀ i, bootIcLaw clr P ((dataTornMd g cl
+  D0).at i)`, i.e. `kbIcLaw γ P W Pk (dataKBT g cl D0) ICT` at every `γ`. Defect: from `dataKBT … Dl Dn` (so `Dl = Dn =
+  D0`) and `obsInX γ P W Pk S X` it concludes `⌜S = Dn⌝`; nothing in `obsInX` (the batch lock's fragments at `S`, `W`,
+  `Pk` applied props) ties `S` to `D0`, so a model holding both at `S ≠ D0` exists: false as a free-standing entailment,
+  no non-vacuity witness. Every payload whose `kbStepI` is provable freezes `γdb` (F1), and every payload admitting a
+  changing commit loses `cl.KBc` at the crash (`dataRec_crash`): the gap is real, a program property, "the torn path
+  commits only data-preserving transactions", which needs a transaction-level spec of `bootstrapBackend(cfg, true)`.
+  Decision (H7, pending the coordinator): (a) an OPEN item, not a law; `btfTornOpen.law`'s justification rests on it;
+  (b) later, with D10: `specRestartAtM`'s certificate premise given only at the opened backend's names, with the batch's
+  buffered data provably `D0` until a write. `DataFirstOpen.lean` (mode, lend, glue, `dataFirstOpen0`) does not need it.

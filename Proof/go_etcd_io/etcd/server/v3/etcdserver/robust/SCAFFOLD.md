@@ -1515,3 +1515,40 @@ one place, to be taken as a single sketch to the coordinator (2026-12-09).
   - `walUnsavedLensF.law` exposes only code's half `ghostVar γw ½ w` (after `Unsaved` → true the store is probed, not
     pinned).
   - `walDiscardF.law` returns `Fd` only on success (on an error the update, holding `Fd`, comes back unconsumed).
+
+## The first start's torn open (H7-dataB, branch `robust-dataB/2026-12-09`): `DataRep` lend, `DataFirstOpen.lean`
+
+Ledger "the first start's torn open lend", "`btfTornIc.law` as planned is false".
+- **Proved (dB-01, 04f028d717):**
+  - `dbIdleS`/`dbKeepFS` (DataRep): the `.first` row is settled at every `blank` (F2). The row's lemmas are
+    `dbKeepFS_weak`/`_of_false`/`_retie`.
+  - `dataKBT`: the torn open's payload, with `γdb` frozen.
+  - `recHandle`: its record is at `dataKB` or `dataKBT`, and `dataRec_crash` reads both.
+  - `DataG.γfo/γfic/γfout/γtic/γtout` and `DataCl.IC/Out`. A restart allocates the `DataG` names as fresh tokens.
+- **`DataFirstOpen.lean`** (no `sorry`):
+  - `dataTornMd`, `dataMdG`, and `dataKBT_step`/`_sync`;
+  - the lend, `dbKeepFS_lendC`/`_ofFileC`;
+  - `dataOpen0K` (`dataOpen0G` over any payload);
+  - the glue `dataFirstOpenGlue` (`.first` → `.opened`) and `dataFirstOpen0`, `newFileM` at `dataTornMd`.
+
+  What code supplies beyond `btfFx0`:
+  - `dataFPn J h`: the claim's `HistCoh` and its writes of `db` below a committed `n'`. On the torn path the
+    generation has written no `db`, so `n' = 0` (`osCommitLb_zero`).
+  - The torn mode's saved predicates at `g.γtic`/`g.γtout`. The first start's boot (`dataBootF`, unwritten)
+    allocates them.
+  - `d.db = some D0 ∧ D0 ≠ ∅`, `d.pend = none` (below).
+- **OPEN, not a law: "the torn path commits only data-preserving transactions".** `specRestartAtM`'s certificate
+  premise `□ ∀ i, bootIcLaw clr P (md0.at i)` at `md0 = dataTornMd g cl D0` (`ICT Dn S := ⌜S = Dn⌝`) is false as an
+  entailment. Countermodel: `dataKBT … D0 D0` together with `obsInX γ P W Pk S X`, with the batch lock's fragments
+  allocated at some `S ≠ D0`. Nothing in `obsInX` ties `S` to `D0`, so no witness exists.
+  - Why no payload helps: any payload whose `kbStepI` is provable freezes `γdb` (F1), and any payload that admits a
+    changing commit loses `cl.KBc` at the crash.
+  - The true property is a program property of `bootstrapBackend(cfg, true)`'s transactions, which no spec here
+    states.
+  - Eventual fix (b), to be proposed with D10: the certificate law only at the opened backend's names.
+- **`btfTornOpen.law`** (branch `robust-data2-torn/2026-12-09`, BtFDataDefs) is OPEN because of the item above.
+  - Its data-side open is `dataFirstOpen0`.
+  - It gains the premise `d.db = some D0 ∧ D0 ≠ ∅`. Discharge site: the torn `haveWAL` path's caller, from the
+    member's phase. A named WAL means the member is past the first `Save`'s pending phase, whose `phaseOk` gives
+    `dbLive` through `freshTie`'s stage.
+- **`dataKBStep.law`**: refutable (F1). `bootRestartS_holds` is vacuous until D10 (above).
