@@ -730,8 +730,8 @@ theorem cacheOk_step [GooseExts] [GoGlobalContext] {op : String} {v : val} {st s
     · exact cacheOk_setProc h _ rfl
   next => -- FdKind
     obtain ⟨-, -, rfl, -⟩ := hs; exact h
-  next => -- FdWritable
-    obtain ⟨-, -, rfl, -⟩ := hs; exact h
+  next => -- WriteEmpty
+    obtain ⟨-, -, -, rfl, -⟩ := hs; exact h
   next => -- OutSync
     obtain ⟨-, -, -, -, rfl, -⟩ := hs; exact h
   next => -- OutClose

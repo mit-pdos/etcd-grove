@@ -153,6 +153,20 @@ theorem pwFinish_noErr {Sio : IoSet} [FsStepSat (NoIoErr Sio)] (hS : ∀ st i, S
   obtain ⟨r0, hr0⟩ := (hz : ∃ r : val, e' = osRes r 0)
   exact ⟨_, hr0, r0, rfl⟩
 
+/-- Every step of a write of no bytes (`WriteEmpty`) on a file's fd with write access returns errno 0
+when every inode is covered (2026-12-10, #85). -/
+theorem writeEmpty_noErr {Sio : IoSet} [FsStepSat (NoIoErr Sio)] (hS : ∀ st i, Sio.ino st i)
+    (fd : w64) (d : OsFd) (hw : d.writable = true) :
+    ∀ h st g e' h' st' g', st.proc.fds !! fd = some d →
+      S.step tf "WriteEmpty" (#fd) h st g e' h' st' g' →
+      (∃ r, e' = Val r ∧ r = #(0 : w64)) ∨ e' = stallLoop := by
+  intro h st g e' h' st' g' hfd hs
+  have hz := noIoErr_step (Sio := Sio) hs
+    (by simp only [IoCovers]; exact ⟨fd, d, rfl, hfd, hw, hS _ _⟩)
+    ⟨Val (#(0 : w64)), st, by simp only [IsFsStep]; exact ⟨fd, 0, rfl, rfl, rfl⟩,
+      (rfl : Val (#(0 : w64)) = Val (#(0 : w64)))⟩
+  exact .inl ⟨_, (hz : e' = Val (#(0 : w64))), rfl⟩
+
 end step
 
 section specs
@@ -307,6 +321,45 @@ theorem wp_osPWriteFinishW (t : Nat) (p : Ino) (off : Nat) (data : List w8) (m :
     by_cases hf : FsNoErrIno
     · exact .inr (Nat.le_of_not_lt fun h' => hno ⟨hf, h'⟩)
     · exact .inl hf
+
+/-- A file's fd says what the state has at it (`wp_ext_postS`'s peek). -/
+theorem osFd_fds (fd : w64) (dq : DFrac) (d : OsFd) (st : OsState) :
+    iprop(osFd (L := L) fd dq d ∗ ExtInterp.localCtx (E := fsExt) (extLocalGS fsExt) st)
+      ⊢ ⌜st.proc.fds !! fd = some d⌝ := by
+  iintro ⟨Hfd, Hc⟩
+  icases (os_local_ctx_eq st).mp $$ Hc with ⟨%HenvL, Hc⟩
+  unfold osFd osCtx osCtxF
+  icases Hc with ⟨⟨%Γb, %Γm, %Γf, %Γt, %Hwc, -, -, HAf, -, -⟩, -⟩
+  icases gFdElem_lookup _ _ _ _ _ _ $$ HAf Hfd with %Hfdl
+  ipureintro
+  exact Hwc.2.fds ▸ Hfdl
+
+/-- **A write of no bytes on a file's fd with write access, its error witnessed** (`wp_osWriteEmpty`;
+2026-12-10, #85): an errno only when the file system can fail on an inode (`¬ FsNoErrIno`). -/
+theorem wp_osWriteEmptyW (fd : w64) (dq : DFrac) (d : OsFd) (hw : d.writable = true)
+    (hE : ↑osN ⊆ E) (Φ : val → IProp GF) :
+    ⊢ osInv (L := L) -∗ osFd (L := L) fd dq d -∗
+      (∀ e : w64, osFd (L := L) fd dq d -∗ ⌜e ≠ 0 → ¬ FsNoErrIno⌝ -∗ Φ (#e)) -∗
+      WP (ExternalOp fsExt.name "WriteEmpty" (Val (#fd))) @ s; E {{ Φ }} := by
+  iintro #Hinv Hfd HΦ
+  by_cases hno : FsNoErrIno
+  · obtain ⟨Sio, hi, h1, -, -⟩ := hno
+    iapply wp_ext_postS "WriteEmpty" (#fd) (by simp [val.isPanic]) (osFd (L := L) fd dq d)
+      (fun (st : OsState) => st.proc.fds !! fd = some d) (osFd_fds fd dq d) (· = #(0 : w64))
+      stallLoop (fun h st g e' h' st' g' hfd hs => writeEmpty_noErr (Sio := Sio) hi fd d hw
+        h st g e' h' st' g' hfd hs) Φ (wp_stallLoop _) _ _ $$ [Hfd]
+    · iapply acc_self $$ Hfd
+    iintro Hfd
+    iapply wp_osWriteEmpty fd hE _ $$ Hinv
+    iintro %e %he
+    have he0 : e = 0 := go.intoVal_inj he
+    subst he0
+    iapply HΦ $$ %(0 : w64) Hfd
+    ipureintro; intro h0; exact absurd rfl h0
+  · iapply wp_osWriteEmpty fd hE _ $$ Hinv
+    iintro %e
+    iapply HΦ $$ %e Hfd
+    ipureintro; intro _; exact hno
 
 /-- **A shared directory fd's `fsync(fd)`, its error witnessed** (`wp_osDirSyncS`, wal-fsfix2): an
 errno only when the file system can fail on an inode (`¬ FsNoErrIno`). -/

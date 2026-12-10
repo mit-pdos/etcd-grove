@@ -1122,14 +1122,17 @@ def IsFsStep (op : String) (v : val) (st : OsState) (e' : Expr) (st' : OsState) 
        st.proc.fds !! fd = none ∧ (∃ df, st.proc.dfds !! fd = some df) ∧ e' = Val (#(1 : w64)) ∨
        st.proc.fds !! fd = none ∧ st.proc.dfds !! fd = none ∧ st.proc.ofds !! fd = some () ∧
          e' = Val (#(2 : w64)))
-  /- Whether `fd` has write access: `#fd ↦ #1` for a file's fd opened writable (`O_WRONLY` or
-  `O_RDWR`: `OsFd.writable`, Linux's `FMODE_WRITE`), `#0` for any other (a read-only file's fd, a
-  directory's, a free one); never stuck. A query of the model, not a system call (2026-12-10, #85:
-  `File.Write`'s model of an empty write asks it; Go example
-  `examples/osfs/semantics/model_os_writefile.go`). -/
-  | "FdWritable" => ∃ fd : w64, v = #fd ∧ st' = st ∧
-      ((∃ d, st.proc.fds !! fd = some d ∧ d.writable = true) ∧ e' = Val (#(1 : w64)) ∨
-       ¬ (∃ d, st.proc.fds !! fd = some d ∧ d.writable = true) ∧ e' = Val (#(0 : w64)))
+  /- `write(fd, buf, 0)`, a write of no bytes (Go's `File.Write` of an empty slice issues one):
+  `#fd ↦ #errno`, any errno (`0` included), on any fd, nothing changing; never stuck. Linux's
+  `vfs_write` (`fs/read_write.c:667-697`) returns `EBADF` on an fd without write access and, on a
+  writable ext4 file, 0 unless the filesystem is shut down (`EIO`) or emergency read-only (`EROFS`,
+  `ext4_file_write_iter`, `fs/ext4/file.c:706-736`, `ext4_emergency_state`, `fs/ext4/ext4.h:2412-2419`);
+  write(2) and POSIX document that a write of 0 bytes to a regular file "may" detect the errors, and
+  returns 0 otherwise. So no errno is excluded here: an errno on a writable file is an error outcome,
+  which `NoIoErr` excludes on a covered one (`IoCovers`'s `WriteEmpty`). (2026-12-10, #85, option (a):
+  until then `File.Write`'s model chose the errno without a step. Go example
+  `examples/osfs/semantics/model_os_writefile.go`.) -/
+  | "WriteEmpty" => ∃ (fd e : w64), v = #fd ∧ st' = st ∧ e' = Val (#e)
   /- `fsync(fd)` of a directory outside the roots' trees (`ofds`, `Open`'s outside case):
   `#fd ↦ #errno`, any errno (`0` included), nothing changing: the model makes no claim about what
   it makes durable (on C it commits the journal of the directory's filesystem, which is no less

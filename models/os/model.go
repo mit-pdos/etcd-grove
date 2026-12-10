@@ -322,14 +322,12 @@ func (f *File) Seek(offset int64, whence int) (ret int64, err error) {
 // only at nn = len(b), with an error, or with io.ErrUnexpectedEOF for a write(2) of 0 bytes; os's
 // io.ErrShortWrite, file.go:219-221, is then always overridden by the errno, :225-227), and the
 // extension's pwrite with errno 0 lands at least one byte. An empty b, for which Go issues
-// a zero-byte write(2) whose answer depends on the fd's mode, changes nothing and makes no
-// extension step but the query fsFdWritable (the fd's description has write access, FMODE_WRITE):
-// on a writable fd it returns (0, nil) (Linux's vfs_write returns 0 for a count of 0 after its
-// FMODE_WRITE check, unless ext4 is shut down or emergency read-only, which configuration C's
-// device, with no media errors, never makes it), on any other fd (0, nil) or
-// (0, f.wrapErr("write", e)) for any errno (Linux: EBADF) (measured, TestEmptyWrite; 2026-12-10, #85:
-// until then any errno on a writable fd too; examples/osfs/semantics/model_os_writefile.go). Not
-// modelled: a closed file, an
+// one zero-byte write(2) (poll.FD.Write's loop, once), is the extension's write of no bytes,
+// fsWriteEmpty: (0, nil) on its errno 0, (0, f.wrapErr("write", e)) on another, the offset unchanged
+// (Linux: EBADF on an fd without write access; on a writable ext4 file 0, or EIO/EROFS when the
+// filesystem is shut down or emergency read-only, an I/O error; measured, TestEmptyWrite; 2026-12-10,
+// #85: until then the errno was chosen with no step; examples/osfs/semantics/model_os_writefile.go).
+// Not modelled: a closed file, an
 // unknown offset, a write reaching modelOffMax. Concurrent Write or Read calls on one File, which
 // Go serializes (poll.FD's fdMutex; Linux's f_pos update is atomic), read and write off without a
 // lock here: the model has at least Go's outcomes (also lost offset updates, which Go has not; in
@@ -343,10 +341,7 @@ func (f *File) Write(b []byte) (n int, err error) {
 		gomodel.Stuck()
 	}
 	if l == 0 {
-		if fsFdWritable(fd) == 1 {
-			return 0, nil
-		}
-		e := uintptr(gomodel.ChooseUint64())
+		e := fsWriteEmpty(fd)
 		if e == 0 {
 			return 0, nil
 		}

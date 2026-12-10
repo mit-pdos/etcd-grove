@@ -2,8 +2,8 @@
 `(*os.File).Write` of any length (`Off.lean`'s `os.File.Write.wp_spec` takes 1 byte to 1 GiB): the
 model's own `pwrite` loop, proved as `WriteAt`'s of any length (`os.File.WriteAt.wp_proof_long`,
 `WriteLong.lean`, its pure steps `WriteLongStep.lean`), and of an empty slice
-(`os.File.Write.wp_empty`: the model's empty-`Write` branch, no extension step, the offset unchanged,
-nil or an error). On an error the model returns the bytes the attempts before the failing one wrote,
+(`os.File.Write.wp_empty`: the model's empty-`Write` branch, the extension's `WriteEmpty`, the offset
+unchanged, nil or an error; `wp_emptyW` on a writable fd: an error only where the file system can fail). On an error the model returns the bytes the attempts before the failing one wrote,
 `n`, and moves the offset past them (`o + n`; until 2026-12-04 any count and the offset lost, `-1`);
 the file is as the failing attempt left it, which may have landed more (`n ≤ j`).
 WAL W6 (2026-11-13, `wal-bridge`). Lean-first (no Rocq counterpart).
@@ -18,6 +18,7 @@ public import Perennial.Golang.Theory.IfJoin
 public import Proof.os.ErrorOk
 public import Proof.errors.ErrKnown
 public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
+public import GooseLang.Ext.Fs.NoIoErrSpecs
 
 @[expose] public section
 
@@ -45,8 +46,8 @@ variable [sem : go.Semantics]
 variable [os.Assumptions]
 
 /-- `f.Write(b)` of an empty `b` on an open fd: `(0, nil)` or `(0, err)`, the offset unchanged,
-nothing else touched (the model's empty-`Write` branch: the query `FdWritable`, then `(0, nil)` on a
-writable fd, any errno on another; 2026-12-10, #85, `osInv` in the pre for the query); its error is `nil` or a `*PathError` of a
+nothing else touched (the model's empty-`Write` branch: the extension's `WriteEmpty`, any errno;
+2026-12-10, #85, `osInv` in the pre for its step); its error is `nil` or a `*PathError` of a
 nonzero errno (`osErrKnown`, #88 W3e: what `errStrOk_of_osErrKnown` takes). `wp_empty`: without it. -/
 theorem os.File.Write.wp_emptyK (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (sl : GoSlice)
     (dqs : DFrac) (o : w64) (hfd : 0 ≤ fd.toInt) :
@@ -73,27 +74,11 @@ theorem os.File.Write.wp_emptyK (f : Loc) (fd : w64) (name : GoString) (dqf : DF
   try wp_auto
   rw [hsl, decide_eq_true (rfl : W64 0 = W64 0)]
   try wp_auto
-  -- (2026-12-10, #85) the fd's write access asked: a writable one returns `(0, nil)`
-  wp_stub os.fsFdWritable.impl
-  wp_apply wp_osFdWritableAny fd CoPset.subseteq_top $$ Hos as %w %hw
+  -- (2026-12-10, #85) the write of no bytes: the extension's `WriteEmpty`, any errno
+  wp_stub os.fsWriteEmpty.impl
+  wp_apply wp_osWriteEmpty fd CoPset.subseteq_top $$ Hos as %e
   ihave Hf : os.ownFile f fd name dqf $$ [Hfd0]
   · unfold os.ownFile; iexists inner; iframe; (repeat' isplitl []) <;> iassumption
-  by_cases hw1 : w = W64 1
-  · subst hw1
-    rw [decide_eq_true (rfl : W64 1 = W64 1)]
-    try wp_auto
-    iapply HΦ
-    iframe Hf Hsl
-    isplitr
-    · ipureintro; rfl
-    isplitl
-    · iexists inner; iframe; iassumption
-    isplitr
-    · iapply fmtErrorOkOrNil_nil
-    iapply osErrKnown_nil
-  rw [decide_eq_false hw1]
-  try wp_auto
-  wp_apply internal.gomodel.wp_ChooseUint64 as %e -
   by_cases he : e = W64 0
   · subst he
     rw [decide_eq_true (rfl : W64 0 = W64 0)]
@@ -127,16 +112,18 @@ theorem os.File.Write.wp_emptyK (f : Loc) (fd : w64) (name : GoString) (dqf : DF
     iexact Hpe
 
 /-- `f.Write(b)` of an empty `b` on an fd with write access (`osFd fd dq d`, `d.writable`): `(0, nil)`,
-the offset unchanged, nothing else touched (2026-12-10, #85: the model's empty-`Write` branch asks
-`FdWritable`). What `os.WriteFile`'s probe (`O_WRONLY`) gets. -/
+or an error only when the file system can fail on an inode (`¬ FsNoErrIno`: `WriteEmpty` is covered by
+`NoIoErr` on a writable fd), the offset unchanged, nothing else touched (2026-12-10, #85, option (a)).
+What `os.WriteFile`'s probe (`O_WRONLY`) gets. -/
 theorem os.File.Write.wp_emptyW (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (sl : GoSlice)
     (dqs : DFrac) (o : w64) (dq : DFrac) (d : OsFd) (hfd : 0 ≤ fd.toInt) (hw : d.writable = true) :
     {{ osInv (GF := GF) ∗ os.ownFile (GF := GF) f fd name dqf ∗ os.ownOff (GF := GF) f o ∗
         osFd fd dq d ∗ sl ↦*{dqs} ([] : List w8) }}
       (App (Val (f @!! go.GoType.PointerType os.File.ty @!! go!"Write")) (Val #sl))
     {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
-        ⌜n = W64 0 ∧ err = interface.nil⌝ ∗ os.ownFile f fd name dqf ∗ os.ownOff f o ∗ osFd fd dq d ∗
-        sl ↦*{dqs} ([] : List w8) }} := by
+        ⌜n = W64 0 ∧ (err = interface.nil ∨ ¬ FsNoErrIno)⌝ ∗ os.ownFile f fd name dqf ∗
+        os.ownOff f o ∗ osFd fd dq d ∗ sl ↦*{dqs} ([] : List w8) ∗
+        fmtErrorOkOrNil err ∗ osErrKnown err }} := by
   unfold os.ownOff
   wp_start as ⟨#Hos, Hf, ⟨%inner, #Hfi, Ho⟩, Hosfd, Hsl⟩
   ihave #Hf2 := Hfi
@@ -154,18 +141,41 @@ theorem os.File.Write.wp_emptyW (f : Loc) (fd : w64) (name : GoString) (dqf : DF
   try wp_auto
   rw [hsl, decide_eq_true (rfl : W64 0 = W64 0)]
   try wp_auto
-  wp_stub os.fsFdWritable.impl
-  wp_apply wp_osFdWritable fd dq d CoPset.subseteq_top $$ Hos Hosfd as Hosfd
-  rw [hw]
-  simp only [↓reduceIte, decide_true]
-  try wp_auto
+  wp_stub os.fsWriteEmpty.impl
+  wp_apply wp_osWriteEmptyW fd dq d hw CoPset.subseteq_top $$ Hos Hosfd as %e Hosfd %hne
   ihave Hf : os.ownFile f fd name dqf $$ [Hfd0]
   · unfold os.ownFile; iexists inner; iframe; (repeat' isplitl []) <;> iassumption
-  iapply HΦ
-  iframe Hf Hsl Hosfd
-  isplitr
-  · ipureintro; exact ⟨rfl, rfl⟩
-  iexists inner; iframe; iassumption
+  by_cases he : e = W64 0
+  · subst he
+    rw [decide_eq_true (rfl : W64 0 = W64 0)]
+    try wp_auto
+    iapply HΦ
+    iframe Hf Hsl Hosfd
+    isplitr
+    · ipureintro; exact ⟨rfl, .inl rfl⟩
+    isplitl
+    · iexists inner; iframe; iassumption
+    isplitr
+    · iapply fmtErrorOkOrNil_nil
+    iapply osErrKnown_nil
+  · rw [decide_eq_false he]
+    try wp_auto
+    wp_apply os.wp_wrapErrno_errno _ inner name e $$ Hn0 as %pe #Hpe
+    iapply HΦ
+    iframe Hf Hsl Hosfd
+    isplitr
+    · ipureintro; exact ⟨rfl, .inr (hne he)⟩
+    isplitl
+    · iexists inner; iframe; iassumption
+    isplitr
+    · iapply os.errnoPathErr_fmtErrorOkOrNil _ e he $$ Hsys0 Hpe
+    unfold osErrKnown
+    iright
+    iexists e
+    isplitr
+    · ipureintro; exact he
+    iright
+    iexact Hpe
 
 /-- `f.Write(b)` of an empty `b` on an open fd (`wp_emptyK` without its `osErrKnown`). -/
 theorem os.File.Write.wp_empty (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (sl : GoSlice)

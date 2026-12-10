@@ -34,7 +34,9 @@ import (
 // ENOSPC, EDQUOT); a pwrite ending with an errno (EIO, ENOSPC, EDQUOT, EINTR)
 // where at least one byte could land (offset below maxBytes); ftruncate or
 // fallocate failing on a size up to maxBytes; fstat, pread or close failing;
-// fsync or close of a covered directory failing; open, rename, mkdir, unlink
+// a write of no bytes on an fd with write access failing (EIO of a shut-down
+// ext4, EROFS of an emergency read-only one; since 2026-12-10, #85,
+// model_os_writefile.go); fsync or close of a covered directory failing; open, rename, mkdir, unlink
 // or rmdir of a covered path that fits (shorter than 4096 bytes, no component
 // longer than 255: PathFits) failing where the call can succeed (the path
 // resolves as the call needs; the model always has a free fd for open, so
@@ -69,7 +71,7 @@ import (
 // mmap/munmap, fallocate with
 // KEEP_SIZE, lstat (LstatDir: its outcome does not tell a failed lstat of a
 // directory from a non-directory, so it has no success to name), the model's
-// queries PathKind, FdKind and FdWritable (one answer from each state: nothing to
+// queries PathKind and FdKind (one answer from each state: nothing to
 // exclude), the calls on a directory above a root. Short writes and short
 // reads with errno 0 stay too: they are no error, and Go's loops retry them.
 //

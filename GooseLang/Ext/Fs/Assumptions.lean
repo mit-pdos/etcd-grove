@@ -75,7 +75,7 @@ def SectorWhole (covers : GoString → Prop) (st st' : OsState) : Prop :=
 
 /-- The files a `NoIoErr` assumption covers: by inode, at the state of the step (the calls on an fd or
 on a change's token: `fsync`/`fdatasync`, `pwrite`'s end, `ftruncate`'s end, `fallocate`'s end,
-`fstat`, `pread`, `close`, the OFD lock, and a directory fd's `fsync`, `close` and
+`fstat`, `pread`, a `write` of no bytes, `close`, the OFD lock, and a directory fd's `fsync`, `close` and
 read), and by path, the call's own argument (the calls on a path: `open`, `rename` (either path),
 `mkdir`, `unlink`, `rmdir`). -/
 structure IoSet where
@@ -89,7 +89,7 @@ variable [GooseExts] [GoGlobalContext]
 other operation is: not the first steps of a change (which make no system call and never fail), not
 `mmap`/`munmap`, `fallocate(KEEP_SIZE)`, `lstat` (`LstatDir`: its outcome does not tell a failed
 `lstat` of a directory from a non-directory, so there is no success to name), the model's queries
-(`PathKind`, `FdKind`, `FdWritable`: one answer from each state, nothing to exclude), or the calls on a directory
+(`PathKind`, `FdKind`: one answer from each state, nothing to exclude), or the calls on a directory
 outside the roots' trees. The OFD lock requests (`OfdLock`) and the directory reads (`DirReadNext`)
 are covered on an fd of a covered inode (since 2026-11-19), a lock call only when it is blocking
 (`fcntl(F_OFD_SETLKW)`): a non-blocking one may fail with `EAGAIN` whatever the model's locks
@@ -99,12 +99,15 @@ same form, its non-blocking `EAGAIN` allowed; the user's decision of 2026-11-20:
 paths that fit (`PathFits`, each of `rename`'s two). The calls relative to a directory fd (`unlinkat`,
 with or without `AT_REMOVEDIR`, and `openat` of a directory: `Unlinkat`, `Rmdirat`, `Openat`; 2026-12-06,
 #88, pending review) are covered as the other calls on a directory fd, on an fd of a covered directory
-(by inode), and only on a name that fits (`PathFits`, at most 255 bytes). -/
+(by inode), and only on a name that fits (`PathFits`, at most 255 bytes). A write of no bytes
+(`WriteEmpty`, 2026-12-10, #85, pending review) is covered on a file's fd with write access (`OsFd.writable`,
+Linux's `FMODE_WRITE`) of a covered inode: on any other fd Linux fails it (`EBADF`), with no I/O error. -/
 def IoCovers (S : IoSet) (o : String) (v : val) (st : OsState) : Prop :=
   match o with
   | "Fsync" | "Close" | "Fstat" =>
       ∃ (fd : w64) (d : OsFd), v = #fd ∧ FdOpen st fd d ∧ S.ino st d.ino
   | "PRead" => ∃ (fd : w64) (d : OsFd) (w : val), v = PairV (#fd) w ∧ FdOpen st fd d ∧ S.ino st d.ino
+  | "WriteEmpty" => ∃ (fd : w64) (d : OsFd), v = #fd ∧ FdOpen st fd d ∧ d.writable ∧ S.ino st d.ino
   | "PWriteFinish" | "FtruncateFinish" | "FallocFinish" =>
       ∃ (t : Nat) (c : OsChange), v = osTokV t ∧ st.proc.inflight !! t = some c ∧ S.ino st c.ino
   | "DirSync" | "DirClose" =>
@@ -192,7 +195,9 @@ end noIoErr
 from that state (`ErrnoZero`). It excludes, on those files: a failing `fsync`/`fdatasync` (`EIO`,
 `ENOSPC`, `EDQUOT`); a `pwrite` ending with an errno (`EIO`, `ENOSPC`, `EDQUOT`, `EINTR`) where a write
 of at least one byte could land (its offset below `maxBytes`, or no data); a failing `ftruncate` or
-`fallocate` of a size up to `maxBytes`; a failing `fstat`, `pread` or `close` of a covered file, or
+`fallocate` of a size up to `maxBytes`; a failing `fstat`, `pread` or `close` of a covered file, a
+failing write of no bytes on a covered file's fd with write access (`EIO` of a shut-down ext4, `EROFS` of
+an emergency read-only one; since 2026-12-10, #85, pending review), or
 `fsync`/`close` of a covered directory; a failing `open`, `rename`, `mkdir`, `unlink` or `rmdir`
 on a covered path that fits (`PathFits`), and (since 2026-12-06, #88, pending review) a failing
 `unlinkat` (with or without `AT_REMOVEDIR`) or `openat` of a directory, on a name that fits under an fd
@@ -223,7 +228,8 @@ directory, from a state with a free fd: `ENOENT` (approved by the user 2026-11-2
 measured as support: `TestNoIoErrOpenAbsent`).
 
 An environment assumption, not a property of Linux (evidence: assumed): the device returns no I/O
-error, the filesystem has room for these files, the kernel has memory for their locks and reads, and
+error, the filesystem has room for these files, the kernel has memory for their locks and reads,
+the filesystem is not shut down or emergency read-only (a journal abort, `EXT4_IOC_SHUTDOWN`), and
 no signal interrupts these calls; and no other process locks or unlocks them, through any description
 (its own open, or a copy of the program's: `pidfd_getfd`, `SCM_RIGHTS`) (as the semantics' lock rule
 already takes the roots' files to be the process's own, `examples/osfs/semantics/locks_ofd.go`)

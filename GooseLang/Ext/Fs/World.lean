@@ -278,7 +278,7 @@ theorem treeFrame_doneInflight (st : OsState) (t : Nat) : TreeFrame st (st.doneI
 /-- The operations that leave the tree alone: the data operations, on fds and their files. -/
 def DataOp (o : String) : Prop :=
   o ∈ ["PRead", "PWriteStart", "PWriteFinish", "Fstat", "FtruncateStart", "FtruncateFinish",
-    "Fsync", "Flock", "Close", "Mmap", "Munmap", "FdKind", "FdWritable", "FallocStart", "FallocFinish",
+    "Fsync", "Flock", "Close", "Mmap", "Munmap", "FdKind", "WriteEmpty", "FallocStart", "FallocFinish",
     "FallocKeep", "OfdLock", "Madvise"]
 
 open Classical in
@@ -336,8 +336,8 @@ theorem treeFrame_data [GooseExts] [GoGlobalContext] {o : String} (ho : DataOp o
     · exact treeFrame_maps _ _ _
   · -- FdKind
     obtain ⟨_, -, rfl, -⟩ := h; exact TreeFrame.refl _
-  · -- FdWritable
-    obtain ⟨_, -, rfl, -⟩ := h; exact TreeFrame.refl _
+  · -- WriteEmpty
+    obtain ⟨_, _, -, rfl, -⟩ := h; exact TreeFrame.refl _
   · -- FallocStart
     obtain ⟨_, _, _, t, d, f, -, -, -, -, -, -, hf, -, -, h1, -⟩ := h
     rw [h1]; exact (treeFrame_stampFile _ _ _ f hf).trans (treeFrame_addInflight _ _ _)

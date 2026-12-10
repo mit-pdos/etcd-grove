@@ -57,10 +57,10 @@ noncomputable def fsPWrite.impl : val :=
 noncomputable def fsFdKind.impl : val :=
   λ: "fd", ExternalOp Fs.fsExt.name "FdKind" "fd"
 
-/-- `fsFdWritable(fd int) uintptr`: the extension's `FdWritable` (a query of its state: `1` for a
-file's fd with write access, `0` otherwise; 2026-12-10, #85). -/
-noncomputable def fsFdWritable.impl : val :=
-  λ: "fd", ExternalOp Fs.fsExt.name "FdWritable" "fd"
+/-- `fsWriteEmpty(fd int) uintptr`: the extension's `WriteEmpty`, `write(fd, buf, 0)` (2026-12-10,
+#85). -/
+noncomputable def fsWriteEmpty.impl : val :=
+  λ: "fd", ExternalOp Fs.fsExt.name "WriteEmpty" "fd"
 
 /-- `fsClose(fd int) uintptr`: the extension's `Close`. -/
 noncomputable def fsClose.impl : val :=
