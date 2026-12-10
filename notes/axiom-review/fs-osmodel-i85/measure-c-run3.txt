@@ -1,0 +1,20 @@
+ 18:48:23 up 3 days,  2:33, 24 users,  load average: 226.68, 355.15, 412.47
+--- PASS: TestNoIoErrPermDirRead (0.02s)
+--- PASS: TestAtCalls (0.00s)
+--- PASS: TestAtRemoveAllModel (0.00s)
+    meta_at_calls_test.go:354: 40 trials of 2000 files: x removed before an old name 40, after every old name 0, left (x created after the last read) 0, d gone before x 0
+--- PASS: TestAtRemoveAllChunks (1.78s)
+--- PASS: TestEmptyWrite (0.00s)
+--- PASS: TestRemoveAllEOFQuiescent (0.56s)
+ok  	github.com/mit-pdos/etcd-grove/examples/osfs/semantics	2.372s
+ 18:48:48 up 3 days,  2:33, 24 users,  load average: 202.49, 339.63, 405.84
+--- PASS: TestNoIoErrPermDirRead (0.02s)
+--- PASS: TestAtCalls (0.00s)
+--- PASS: TestAtRemoveAllModel (0.00s)
+    meta_at_calls_test.go:354: 40 trials of 2000 files: x removed before an old name 0, after every old name 0, left (x created after the last read) 40, d gone before x 0
+--- FAIL: TestAtRemoveAllChunks (1.50s)
+--- PASS: TestEmptyWrite (0.00s)
+--- PASS: TestRemoveAllEOFQuiescent (0.44s)
+FAIL
+FAIL	github.com/mit-pdos/etcd-grove/examples/osfs/semantics	1.979s
+FAIL

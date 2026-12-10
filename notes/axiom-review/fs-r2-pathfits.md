@@ -348,6 +348,14 @@ the "load-bearing" sentence is gone from `model.go`, from `Code/os.lean`'s docst
 
 Its output on C was not available to check.
 
+**Correction (2026-12-10, #85 7596844369).** The 2^-40 bound was wrong: the trials were not independent.
+With the same names in every trial, ext4's hash order (the filesystem's hash seed) decided once per
+filesystem whether `f0` fell in the first chunk, so a run saw F1 in all of its trials or in none. On C,
+F1 was seen in 2 of 5 fresh-`mkfs` runs (39/40, 40/40; the other three 0/40;
+`notes/axiom-review/fs-osmodel-i85/measure-c-run{1,2,3}.txt`). The test now names each trial's files
+with its own prefix (`t<tr>.f<i>`, `t<tr>.x`), so the trials are independent: on C, 4 of 4 runs PASS,
+with F1 in 17, 20, 19 and 17 of 40 trials (`measure-c-run4-fixed.txt`). F1 stays measured on C.
+
 ### R1 (unsound relative to the stated environment on this branch): mkdirs give the owner read only with an umask clause the branch does not have
 
 **What the text says.** `e92fdf5473` adds "read" to the directory permission clause, and says (in

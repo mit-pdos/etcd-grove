@@ -1,0 +1,20 @@
+7.0.0-1018-gcp
+check: /tmp/tmp.H6TgVHKjFw/mnt is C (kernel 7.0.0-1018-gcp, ext4, block size 4096, options,rw,bsddf,nogrpid,block_validity,dioread_nolock,nodiscard,delalloc,nowarn_on_error,journal_checksum,barrier,auto_da_alloc,user_xattr,acl,noquota,resuid=0,resgid=0,errors=continue,commit=5,min_batch_time=0,max_batch_time=15000,i_version,stripe=0,data=ordered,inode_readahead_blks=32,init_itable=10,max_dir_size_kb=0,prefetch_block_bitmaps)
+    meta_at_calls_test.go:363: 40 trials of 2000 files: x removed before an old name 17, after every old name 0, left (x created after the last read) 23, d gone before x 0
+--- PASS: TestAtRemoveAllChunks (1.66s)
+ok  	github.com/mit-pdos/etcd-grove/examples/osfs/semantics	1.667s
+7.0.0-1018-gcp
+check: /tmp/tmp.jPsSjkB3xD/mnt is C (kernel 7.0.0-1018-gcp, ext4, block size 4096, options,rw,bsddf,nogrpid,block_validity,dioread_nolock,nodiscard,delalloc,nowarn_on_error,journal_checksum,barrier,auto_da_alloc,user_xattr,acl,noquota,resuid=0,resgid=0,errors=continue,commit=5,min_batch_time=0,max_batch_time=15000,i_version,stripe=0,data=ordered,inode_readahead_blks=32,init_itable=10,max_dir_size_kb=0,prefetch_block_bitmaps)
+    meta_at_calls_test.go:363: 40 trials of 2000 files: x removed before an old name 20, after every old name 0, left (x created after the last read) 20, d gone before x 0
+--- PASS: TestAtRemoveAllChunks (1.66s)
+ok  	github.com/mit-pdos/etcd-grove/examples/osfs/semantics	1.665s
+7.0.0-1018-gcp
+check: /tmp/tmp.Yar5XYdETN/mnt is C (kernel 7.0.0-1018-gcp, ext4, block size 4096, options,rw,bsddf,nogrpid,block_validity,dioread_nolock,nodiscard,delalloc,nowarn_on_error,journal_checksum,barrier,auto_da_alloc,user_xattr,acl,noquota,resuid=0,resgid=0,errors=continue,commit=5,min_batch_time=0,max_batch_time=15000,i_version,stripe=0,data=ordered,inode_readahead_blks=32,init_itable=10,max_dir_size_kb=0,prefetch_block_bitmaps)
+    meta_at_calls_test.go:363: 40 trials of 2000 files: x removed before an old name 19, after every old name 1, left (x created after the last read) 20, d gone before x 0
+--- PASS: TestAtRemoveAllChunks (2.19s)
+ok  	github.com/mit-pdos/etcd-grove/examples/osfs/semantics	2.197s
+7.0.0-1018-gcp
+check: /tmp/tmp.4uTKmizvhM/mnt is C (kernel 7.0.0-1018-gcp, ext4, block size 4096, options,rw,bsddf,nogrpid,block_validity,dioread_nolock,nodiscard,delalloc,nowarn_on_error,journal_checksum,barrier,auto_da_alloc,user_xattr,acl,noquota,resuid=0,resgid=0,errors=continue,commit=5,min_batch_time=0,max_batch_time=15000,i_version,stripe=0,data=ordered,inode_readahead_blks=32,init_itable=10,max_dir_size_kb=0,prefetch_block_bitmaps)
+    meta_at_calls_test.go:363: 40 trials of 2000 files: x removed before an old name 17, after every old name 0, left (x created after the last read) 22, d gone before x 1
+--- PASS: TestAtRemoveAllChunks (2.07s)
+ok  	github.com/mit-pdos/etcd-grove/examples/osfs/semantics	2.072s
