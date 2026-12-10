@@ -372,8 +372,7 @@ theorem dataLiveTake (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (j :
     imodintro
     isplitr; · itrivial
     iframe Hn Hreg Hlm
-    isplitl [Ht1]; · iunfold dataTakeLive; iexact Ht1
-    isplitl [Ht2]; · iunfold dataTakeLive; iexact Ht2
+    isplitl [Ht1 Ht2]; · iunfold dataTakeLive; iframe Ht1 Ht2
     iintro !>
     iunfold dataRmG
     iframe Hbn
