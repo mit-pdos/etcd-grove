@@ -129,7 +129,7 @@ private theorem rep_cast (P : IProp GF) (a b : Nat) :
 /-- (keepfix (c) step 2, T4/T5) **The files' hard state certifies its commit at its term** (the restart contracts'
 `HrtC` premise): the records' hard state is raft's durable state's term (`StorageHoldsHF`) and its commit at most
 the durable commit, which raft committed at that term (`raftState_committedAtTerm`). -/
-private theorem srvHrtC_of_raftState (cl : Cluster) (id : w64) (S : RaftState) (σ : StorContents)
+private theorem srvHrtC_of_raftState {Sm : StorageModel GF} (cl : Cluster) (id : w64) (S : RaftState) (σ : StorContents)
     (h : StorageHoldsHF S σ) (E : CoPset) (hE : (↑srvClusterN : CoPset) ⊆ E) :
     isCluster (GF := GF) cl srvClusterN ∗ raftState cl id S ⊢ |={E}=>
       raftState cl id S ∗ (⌜σ.hs.Commit' = W64 0⌝ ∨ □ srvRtCert cl σ.hs.Commit' σ.hs.Term') := by
