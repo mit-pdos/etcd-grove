@@ -745,6 +745,7 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
             |NC={⊤}=> ∃ (Dj : backend.Data) (Rj : IProp GF),
               storage.snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Dj Rj ∗
               ⌜metaIs Dj (j, metaTermOf Dj)⌝ ∗ (⌜j = W64 0⌝ ∨ □ srvCIPair γ.cl j (metaTermOf Dj)) ∗
+              rkCert γ.cl (metaRaftTermOf Dj) ∗
               (∀ (γo : BNames) (P0 : BParams) (W0 Pk0 : BNames → IProp GF) (P : BParams) (W Pk : BNames → IProp GF),
                 Kp -∗ tagIno γo.db (md0.at i0).tagOf -∗
                   openOutM (config.backendPathOf cfg.DataDir') γo P0 W0 Pk0 cfg.UnsafeNoFsync' (fun _ => Qs) i0 md0 -∗
@@ -956,6 +957,8 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
     · iintro !> H; iunfold bootFwL at H; iunfold bootFwL; iexact H
     isplitr
     · iintro %h; iexfalso; ipureintro; simp only at h; word
+    isplitr
+    · imodintro; iintro %h; iexfalso; ipureintro; simp only at h; word
     isplitr
     · imodintro; iintro %h; iexfalso; ipureintro; simp only at h; word
     first
@@ -1341,6 +1344,8 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
       ⌜γk.c0 = W64 0 ∧ imageRestAt γk γ.boot j Ls Ds ∧ imageStOk (kvModel γk A) (crevOf γk A)⌝ ∗
       mvcc.api.mvccImage Ds (kvModel γk A) (crevOf γk A) u) -∗
     (⌜j = W64 0⌝ ∨ srvCIPair γ.cl j (metaTermOf Ds)) -∗
+    -- (keepfix (c) step 2, amendment 3) and its raft-term key certified (its image certificate's row)
+    rkCert γ.cl (metaRaftTermOf Ds) -∗
     {{ zapLoggerOk cfg.Logger' ∗
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗
@@ -1393,7 +1398,7 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
     word
   haveI : ThreadBoundLe GF (2 ^ 29) := ⟨by have := Hbnd; unfold backend.rdPoolN at this; omega⟩
   haveI inj : go.BasicIntoValInj := inferInstance
-  iintro #Hpkg #HpairD #HrtC #HrkC Himg #Hpair
+  iintro #Hpkg #HpairD #HrtC #HrkC Himg #Hpair #HrkS
   icases Himg with ⟨%γk, %A, %u, ⟨%Hk0, %HI, -⟩, -⟩
   wp_start as ⟨#Hzlg, Hfg, Hvoff, #Hro, Hrauth, HMc, Hw, #HSl, Hfh, ⟨%qp, Harea⟩, #Htp, Hsh, HFx, HnewF, #HicL0,
     #HicLJ, #Hstop, HKp, #HrecL, #HpathL, Hdirs, Hsd, ⟨%x, #Hph, Htake⟩, HRk, Htok, HLB, HIr⟩
@@ -1585,6 +1590,8 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
       icases Hpair with (%H0 | #Hp)
       · ileft; ipureintro; exact H0
       · iright; iexact Hp
+    isplitr
+    · imodintro; iintro %_; iexact HrkS
     first
       | (isplitr; (· iintro !>; iexact Hph); isplitl [HRk]; (· iexact HRk); iexact Htake)
       | (isplitl [HRk]; (· iexact HRk); iexact Htake)

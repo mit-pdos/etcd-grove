@@ -310,7 +310,9 @@ def srvImage (γ : SrvRaft) (i : w64) (D : Data) : IProp GF :=
     γk.log0 = [[], []]⌝ ∗ dbImage ⟨γ, [], W64 0⟩ γk i D) ∗
     -- (keepfix-d, 7i) the stored term is the committed term of the stored index (the sender's pair,
     -- saved under `pairMu`)
-    (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)))
+    (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) ∗
+    -- (keepfix (c) step 2, amendment 3, E #84 7586153844) the db's raft-term key certified (the sender's `metaTMR`)
+    rkCert γ.cl (metaRaftTermOf D))
 
 instance srvImage_persistent (γ : SrvRaft) (i : w64) (D : Data) :
     Persistent (srvImage (GF := GF) γ i D) := by

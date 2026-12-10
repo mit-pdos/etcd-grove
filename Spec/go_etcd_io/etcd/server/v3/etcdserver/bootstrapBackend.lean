@@ -185,7 +185,8 @@ abbrev bootstrapBackend.spec : Prop :=
         walFilesR a id cid σ Hs ∗ walAreaHeld a qp ∗
         (⌜uint.Z m0.1 < uint.Z σ.base.index'⌝ -∗
           snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') σ.base.index') Ds R') ∗
-        □ (⌜uint.Z m0.1 < uint.Z σ.base.index'⌝ -∗ ⌜ms.1 = W64 0⌝ ∨ □ srvCIPair cl ms.1 ms.2))
+        □ (⌜uint.Z m0.1 < uint.Z σ.base.index'⌝ -∗ ⌜ms.1 = W64 0⌝ ∨ □ srvCIPair cl ms.1 ms.2) ∗
+        □ (⌜uint.Z m0.1 < uint.Z σ.base.index'⌝ -∗ rkCert cl (metaRaftTermOf Ds)))
       | _, _ => iprop(False)) ∗
       Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
     (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #haveWAL))

@@ -152,7 +152,9 @@ def srvMemberDir (κ : SrvCustody GF) (γ : SrvRaft) (ρ : ReqNames) (id : w64) 
         snap.dirFresh (γ.snapLoc id) ∗ memStorRegAuth (∅ : GMap Loc MemStorNamesRec))
   | .solo, .stopped w =>
       iprop(⌜restartNames w.ρo ρ ∧ ¬ clusterNoSnap γ.cl⌝ ∗
-        srvDiskImageAt γ w.ρo id dd w.S w.σ w.i w.A w.D w.mb w.M)
+        srvDiskImageAt γ w.ρo id dd w.S w.σ w.i w.A w.D w.mb w.M ∗
+        -- (keepfix (c) step 2, amendment 3) the stopped backend's raft-term key certified (`srvDiskImage`'s row)
+        rkCert γ.cl (metaRaftTermOf w.D))
   | .solo, .crashed w =>
       iprop(⌜restartNames w.ρo ρ ∧ ¬ clusterNoSnap γ.cl ∧ w.M = ∅ ∧ (uint.nat w.i < w.σ.b → w.D ≠ ∅)⌝ ∗
         srvCrashImageAt γ w.ρo id dd w.S w.σ w.i w.A w.D w.mb w.M)

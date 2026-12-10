@@ -141,6 +141,8 @@ def bootstrapAtR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : Boot
       mvcc.api.mvccImage Ds (kvModel γk A) (crevOf γk A) u) -∗
     -- (keepfix-d) the snapshot file's stored term is the committed term of its index
     (⌜j = W64 0⌝ ∨ srvCIPair γ.cl j (metaTermOf Ds)) -∗
+    -- (keepfix (c) step 2, amendment 3) and its raft-term key certified (its image certificate's row)
+    rkCert γ.cl (metaRaftTermOf Ds) -∗
     {{ zapLoggerOk cfg.Logger' ∗
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗
@@ -208,7 +210,7 @@ theorem bootstrapAtR_of_restart (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
     · icases Hpre with ⟨P0, P1, P2, P3, P4, P5, P6, P7, P8, P9, P10, P11, P12, P13⟩
       iframe P0 P1 P2 P3 P4 P5 P6 P7 P8 P9 P10 P11 P12 P13
   · imodintro
-    iintro %Hs %j %Ls %Ds %R' %a %γd %γm %c %Lk %Ir %Hp HpD HrtC HrkC Hst Hpr
+    iintro %Hs %j %Ls %Ds %R' %a %γd %γm %c %Lk %Ir %Hp HpD HrtC HrkC Hst Hpr HrkS
     ihave Hc := H2 $$ %σ %Hs %i %D %j %Ls %Ds %M %R' %a %γd %γm %c %Lk %Ir [] [HpD]
       [HrtC] [HrkC] [Hst]
     · ipureintro; exact Hp
@@ -216,7 +218,7 @@ theorem bootstrapAtR_of_restart (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
     · iexact HrtC
     · iexact HrkC
     · iexact Hst
-    ihave Hc2 := Hc $$ Hpr
+    ihave Hc2 := Hc $$ Hpr HrkS
     iintro %Φ
     ihave Hc3 := Hc2 $$ %Φ
     icases Hc3 with #Hc3

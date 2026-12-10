@@ -80,6 +80,7 @@ def bootRevTake (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvR
     |NC={⊤}=> ∃ (Dj : backend.Data) (Rj : IProp GF),
       storage.snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Dj Rj ∗
       ⌜metaIs Dj (j, metaTermOf Dj)⌝ ∗ (⌜j = W64 0⌝ ∨ □ srvCIPair γ.cl j (metaTermOf Dj)) ∗
+      rkCert γ.cl (metaRaftTermOf Dj) ∗
       (∀ (γo : BNames) (P0 : BParams) (W0 Pk0 : BNames → IProp GF) (P : BParams) (W Pk : BNames → IProp GF),
         Kp -∗ tagIno γo.db (md0.at i0).tagOf -∗
           openOutM (config.backendPathOf cfg.DataDir') γo P0 W0 Pk0 cfg.UnsafeNoFsync' (fun _ => Qs) i0 md0 -∗
@@ -248,6 +249,8 @@ def bootRestartS.recover (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.
       ⌜γk.c0 = W64 0 ∧ imageRestAt γk γ.boot j Ls Ds ∧ imageStOk (kvModel γk A) (crevOf γk A)⌝ ∗
       mvcc.api.mvccImage Ds (kvModel γk A) (crevOf γk A) u) -∗
     (⌜j = W64 0⌝ ∨ srvCIPair γ.cl j (metaTermOf Ds)) -∗
+    -- (keepfix (c) step 2, amendment 3) and its raft-term key certified (its image certificate's row)
+    rkCert γ.cl (metaRaftTermOf Ds) -∗
     {{ zapLoggerOk cfg.Logger' ∗
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗
@@ -419,7 +422,7 @@ theorem dataRevTake (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : 
   ihave #Hmv := Hkr $$ %j %Dj %hj Hc
   ihave #HcM : iprop(srvImageM γ j Dj) $$ []
   · rw [← hI j Dj]; iexact Hc
-  ihave ⟨%hm, #Hpr⟩ := srvImageM_meta γ j Dj $$ HcM
+  ihave ⟨%hm, #Hpr, #HrkJ⟩ := srvImageM_meta γ j Dj $$ HcM
   -- (D10 R1) no `idx D ≤ idx Dj` for `dataRecLaw` any more (`_hD` with `hrec.2` gave it): the move's bound is at the
   -- payload's current data, `dataRen_step`'s open `hTie`
   ihave #Hrec := dataRecLaw cfg dc cl g γt d J i0 D IC0 IC1 Out0 Out1 gic0 gout0 γo gic1 gout1 γo1 j Dj
@@ -432,6 +435,8 @@ theorem dataRevTake (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : 
   · ipureintro; exact hm
   isplitr
   · iexact Hpr
+  isplitr
+  · iexact HrkJ
   iintro %γB %P0 %W0 %Pk0 %P %W %Pk Hkp #Htag Ho
   iapply Hrec $$ Hkp Htag Ho
 
@@ -565,7 +570,7 @@ theorem bootRestartS.recover_holds
   iintro #Hpkg
   unfold bootRestartS.recover
   iintro !> %σ %i %D %j %Ls %Ds %M %R' %γd %γm %cn %a %X %γw %γk %γhw %γnm %γtw %o %md %c0 %H %m %dc %cl %g %γt %d %J %i0
-    %IC0 %IC1 %Out0 %Out1 %gic0 %gout0 %γo %gic1 %gout1 %γo1 %Hp HpairD HrtC HrkC Himg Hpair
+    %IC0 %IC1 %Out0 %Out1 %gic0 %gout0 %γo %gic1 %gout1 %γo1 %Hp HpairD HrtC HrkC Himg Hpair HrkS
   obtain ⟨Hij, Hjb, Hmeta, Hrf, Hbc, Hbl, Hbeq, Hbb, Hb0, Hcok, Hfnc, Hwd, Hdb, Hso, Hwb, Hst, Hvot, Hcv, Hit,
     HDne, HM, Hbnd, Hrb, Hvsb, Hpsne, Hpsnd, Hps0, Hidps, Hlog, Hid, HidOk, Hdir, ho, hdr, hσ, hoid, Hadir, hXt, hX, hdb,
     hDs, -, hcl⟩ := Hp
@@ -603,7 +608,7 @@ theorem bootRestartS.recover_holds
     (dataFx_exist hEx cfg dc cl g γt d J i0 IC0 Out0 gic0 gout0 γo D)
     rfl Hvsb Hpsne Hpsnd Hps0 Hidps Hlog Hid HidOk Hdir Hmeta Hbeq
     ⟨Hij, Hjb, Hrf, Hbc, Hbb, Hb0, Hcok, Hfnc, Hwd, Hdb, Hso, Hwb, Hst, Hvot, Hcv, Hit, HDne, Hbnd, Hadir⟩
-  ihave Hc := hcore $$ Hpkg HpairD HrtC HrkC Himg Hpair
+  ihave Hc := hcore $$ Hpkg HpairD HrtC HrkC Himg Hpair HrkS
   iintro %Φ
   ihave Hc2 := Hc $$ %Φ
   icases Hc2 with #Hc2

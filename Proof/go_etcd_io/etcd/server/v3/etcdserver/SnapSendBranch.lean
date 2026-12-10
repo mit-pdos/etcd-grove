@@ -245,7 +245,9 @@ theorem snapObsAR (cl : Cluster) (γA : ApplyNames) (γ : backend.BNames) (P : b
         ∀ n, SA n → r.lookup n = ra.lookup n⌝ ∗
       ∃ t : w64, ⌜d.lookup (go_etcd_io.etcd.server.v3.storage.schema.metaName,
           go_etcd_io.etcd.server.v3.storage.schema.termKeyBytes) = encMeta t⌝ ∗
-        □ (⌜ciEff γA s.k = W64 0⌝ ∨ srvCIPair cl (ciEff γA s.k) t) := by
+        □ (⌜ciEff γA s.k = W64 0⌝ ∨ srvCIPair cl (ciEff γA s.k) t) ∗
+        -- (keepfix (c) step 2, T3′) the raft-term key of every data with these hook keys certified
+        □ (∀ D : backend.Data, ⌜backend.hkData P D = d⌝ -∗ rkCert cl (metaRaftTermOf D)) := by
   iintro ⟨HY, Hrb⟩ Hbl Hhk Hr
   iunfold freezeY at HY
   icases HY with ⟨-, Hmq, -⟩
@@ -253,7 +255,9 @@ theorem snapObsAR (cl : Cluster) (γA : ApplyNames) (γ : backend.BNames) (P : b
   icases Hbl with ⟨%mm, Hmt, HTM, -⟩
   icombine Hmt Hmq gives %Hm1
   iunfold metaTMR at HTM
-  icases HTM with ⟨⟨%S, Hk, %HmS, #Hrow, -⟩, -⟩
+  icases HTM with ⟨⟨%S, Hk, %HmS, #Hrow, #Hrk1⟩, -⟩
+  ihave #Hrk : metaRkOk (GF := GF) cl γA.ph mm (metaRaftTermOf S) $$ []
+  · iunfold metaRkOk; iframe Hrow Hrk1
   iunfold backend.hkOwn at Hk Hhk
   icombine Hk Hhk gives %Hd
   -- (2026-11-02, the backend-auth-split stage) the cluster's buckets idle, the others a part:
@@ -285,11 +289,16 @@ theorem snapObsAR (cl : Cluster) (γA : ApplyNames) (γ : backend.BNames) (P : b
   iexists mm.2
   isplitr
   · ipureintro; exact hT
-  iintro !>
-  rw [← Hm1]
-  icases Hrow with (%h0 | #Hrow)
-  · ileft; ipureintro; exact h0
-  · iright; iexact Hrow
+  isplitr
+  · iintro !>
+    rw [← Hm1]
+    icases Hrow with (%h0 | #Hrow)
+    · ileft; ipureintro; exact h0
+    · iright; iexact Hrow
+  iintro !> %D' %hD'
+  rw [metaRaftTermOf_of_hkData hP hD'.symm]
+  iapply metaRkOk_rkCert
+  iexact Hrk
 
 /-- **The snapshot's observation in the window** (`mvccImage_snapshot.law`'s `Q`, pure): `snapObsAR`'s, with the
 stored term the caller's `tk` when the caller holds the committed pair at `ciEff γA s.k` (`ciObsT`: two
@@ -306,7 +315,7 @@ theorem snapObsA (cl : Cluster) (γA : ApplyNames) (γ : backend.BNames) (P : ba
             (∀ n, (membership.clusterBkts n ∨ SR n) → r.lookup n = rb.lookup n) ∧
             ∀ n, SA n → r.lookup n = ra.lookup n⌝) := by
   iintro #Hpk !> %d %r HYR Hbl Hhk Hr
-  icases snapObsAR cl γA γ P hP s SR rb SA ra d r $$ HYR Hbl Hhk Hr with ⟨%Hob, %t, %ht, #Hrow⟩
+  icases snapObsAR cl γA γ P hP s SR rb SA ra d r $$ HYR Hbl Hhk Hr with ⟨%Hob, %t, %ht, #Hrow, -⟩
   ihave %Hterm : ⌜ciEff γA s.k = W64 0 ∨ t = tk⌝ $$ []
   · icases Hpk with (%h0 | #Hpk)
     · ipureintro; left; exact h0

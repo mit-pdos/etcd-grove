@@ -442,18 +442,23 @@ def srvDiskImageAt (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (S 
 some witnesses: the raft state `S`, the WAL's records `σ`, the consistent index `i`, the applied log
 `A`, the backend file's data `D`, the membership `m` at `i` and the storage registry `M`). (Restart
 S6, 2026-11-13: the body moved verbatim into `srvDiskImageAt`, so that a restart's `NewServer.specR`
-names the witnesses; the meaning is unchanged.) -/
+names the witnesses; the meaning is unchanged.) (keepfix (c) step 2, amendment 3) And the stopped backend's raft-term
+key certified (`rkCert`): its only writer saves a certified non-zero raft term (schema/cindex.go:83-86), or it is the
+opened one, certified at the open. -/
 def srvDiskImage (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) : IProp GF :=
   iprop(∃ (S : RaftState) (σ : StorContents) (i : w64) (A : List EntryModel)
       (D : backend.Data) (m : Membership) (M : GMap Loc MemStorNamesRec),
-    srvDiskImageAt γ ρ id dd S σ i A D m M)
+    srvDiskImageAt γ ρ id dd S σ i A D m M ∗
+    -- (keepfix (c) step 2, amendment 3, E #84 7586153844) the stopped backend's raft-term key certified
+    -- (`NewServer.specR`'s premise; `srvDiskImageAt` unchanged)
+    rkCert γ.cl (metaRaftTermOf D))
 
 /-- The image records the raft names it is at (`ρ.rd.raft.raft = γ`). -/
 theorem srvDiskImage_raft (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) :
     srvDiskImage (GF := GF) γ ρ id dd ⊢ ⌜ρ.rd.raft.raft = γ⌝ ∗ srvDiskImage γ ρ id dd := by
   refine (persistent_entails_left ?_).trans sep_comm.1
   unfold srvDiskImage srvDiskImageAt
-  iintro ⟨%S, %σ, %i, %A, %D, %m, %M, -, -, %Hρ, -⟩
+  iintro ⟨%S, %σ, %i, %A, %D, %m, %M, ⟨-, -, %Hρ, -⟩, -⟩
   ipureintro; exact Hρ.1
 
 /-- **The server `s`'s data directory is `dd`, its WAL in `dd`'s dedicated WAL directory**
@@ -1209,6 +1214,8 @@ def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
       mvcc.api.mvccImage Ds (kvModel γk A) (crevOf γk A) u) -∗
     -- (keepfix-d) the snapshot file's stored term is the committed term of its index
     (⌜j = W64 0⌝ ∨ srvCIPair γ.cl j (metaTermOf Ds)) -∗
+    -- (keepfix (c) step 2, amendment 3) and its raft-term key certified (its image certificate's row)
+    rkCert γ.cl (metaRaftTermOf Ds) -∗
     {{ zapLoggerOk cfg.Logger' ∗
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗

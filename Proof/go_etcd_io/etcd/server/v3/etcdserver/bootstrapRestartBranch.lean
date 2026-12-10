@@ -389,6 +389,8 @@ theorem bootstrap.wp_proofRestartBranchAt (Fw : WalA GF → w64 → w64 → Stor
     · iintro %h; iexfalso; ipureintro; simp only at h; word
     isplitr
     · imodintro; iintro %h; iexfalso; ipureintro; simp only at h; word
+    isplitr
+    · imodintro; iintro %h; iexfalso; ipureintro; simp only at h; word
     -- (S6) the torn input and the revival's take
     first
       | (isplitr; (· iintro !>; iexact Hph); isplitl [HRk]; (· iexact HRk); iexact Htake)
@@ -700,7 +702,7 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
     word
   haveI : ThreadBoundLe GF (2 ^ 29) := ⟨by have := Hbnd; unfold backend.rdPoolN at this; omega⟩
   haveI inj : go.BasicIntoValInj := inferInstance
-  iintro #Hpkg #HpairD #HrtC #HrkC Himg #Hpair
+  iintro #Hpkg #HpairD #HrtC #HrkC Himg #Hpair #HrkS
   icases Himg with ⟨%γk, %A, %u, ⟨%Hk0, %HI, -⟩, -⟩
   wp_start as ⟨#Hzlg, Hfg, Hvoff, #Hro, Hrauth, HMc, ⟨⟨%cid, %Hadir, Hfw⟩, Hbf⟩, ⟨%qp, Harea⟩, #Htp, Hsh, Hdirs,
     Hsd, ⟨%x, #Hph, Htake⟩, HRk, Htok, HLB, HIr⟩
@@ -883,6 +885,8 @@ theorem bootstrap.wp_proofRestartRecoverAt (Fw : WalA GF → w64 → w64 → Sto
       icases Hpair with (%H0 | #Hp)
       · ileft; ipureintro; exact H0
       · iright; iexact Hp
+    isplitr
+    · imodintro; iintro %_; iexact HrkS
     -- (S6) the torn input and the revival's take
     first
       | (isplitr; (· iintro !>; iexact Hph); isplitl [HRk]; (· iexact HRk); iexact Htake)

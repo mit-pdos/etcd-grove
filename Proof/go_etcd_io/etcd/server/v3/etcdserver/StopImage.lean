@@ -119,7 +119,9 @@ theorem stop_obs (cl : Cluster) (γA : ApplyNames) (E : apply.AEnv GF) (γr : Re
       bkRestAtM E.authMode (if E.lg then appliedTableM γr A else []) γr.kv.c0
         γr.raft.raft.boot (γr.raft.pre ++ A) D⌝ ∗
     -- (keepfix (c) step 1) the stored pair a committed entry, or the index 0 (`metaTMR`'s S5 row, `snapObsAR`)
-    □ (⌜ai = W64 0⌝ ∨ srvCIPair cl ai (metaTermOf D)) := by
+    □ (⌜ai = W64 0⌝ ∨ srvCIPair cl ai (metaTermOf D)) ∗
+    -- (keepfix (c) step 2, T3′) and its raft-term key certified (`metaTMR`'s rows)
+    rkCert cl (metaRaftTermOf D) := by
   iintro ⟨HY, Hrc, Hrn, Hsv⟩
   iunfold backend.bStopView at Hsv
   icases Hsv with ⟨-, HPk, -, Hhk, Hr, -, -⟩
@@ -128,8 +130,9 @@ theorem stop_obs (cl : Cluster) (γA : ApplyNames) (E : apply.AEnv GF) (γr : Re
     (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
       (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk (fun _ => False) ∅
     (backend.hkData d.P D) (backend.rbData d.P D) $$ [HY Hrc Hrn Hnone] HPk Hhk Hr
-    with ⟨%h, %t, %htk, #Hpr⟩
+    with ⟨%h, %t, %htk, #Hpr, #Hrk⟩
   · iframe HY Hrc Hrn Hnone
+  ihave #HrkD := Hrk $$ %D %rfl
   obtain ⟨⟨hci1, -⟩, hrbD, -⟩ := h
   rw [backend.hkData_lookup, ciKeys_hk hcK (Or.inl rfl)] at hci1
   rw [backend.hkData_lookup, ciKeys_hk hcK (Or.inr rfl)] at htk
@@ -143,6 +146,7 @@ theorem stop_obs (cl : Cluster) (γA : ApplyNames) (E : apply.AEnv GF) (γr : Re
   isplitr
   · ipureintro
     exact ⟨hci', ⟨t, htk'⟩, bkRestAtM_of_obs E γr A d f D hRB hrbD hfb⟩
+  iframe HrkD
   rw [hmt, ← hci]
   iexact Hpr
 

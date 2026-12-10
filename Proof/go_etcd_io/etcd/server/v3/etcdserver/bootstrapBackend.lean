@@ -244,7 +244,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
   intro _ _ cfg N cl a id cid σ Hs qp D m0 Ds ms R' Rk Lk Ir Fx md0 ik Qu0 Qc0 Qs Kp c2 s2 bmJ QuJ QcJ QrJ hdd hcfg hN hdbo hnt
     hfr hExH
   wp_start as ⟨#Hzlg, #Hfg, #Hvoff, #Htp, %hprem, Hfile, HnewF, #HicL0, #HicLJ, #Hstop, HKp, #HrecL, #Hpr0, #Hrk0, Hfiles,
-    #HFws, #HFwc, Harea, HRS, #HRSp, #Hph, HRk, Htw, HLB, HIr⟩
+    #HFws, #HFwc, Harea, HRS, #HRSp, #HRSk, #Hph, HRk, Htw, HLB, HIr⟩
   obtain ⟨hadir, hadne, hia, hca, hpf, hsok, hm0, hms, hDs⟩ := hprem
   -- (d6 §13.10) the caller's row for the backend `bootstrapBackend` ends with: the first open's when it is kept
   -- (`Ir0`), the recovery's when the backend is behind the snapshot (`IrN`)
@@ -565,10 +565,9 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
       have hlt' : uint.Z m0.1 < uint.Z σ.base.index' := hlt
       ihave Hheld := HRS $$ %hlt'
       ihave #HprN := HRSp $$ %hlt'
-      -- cindex2 TODO (GAP-B, snapshot receive; E #84 7586102143): the `.snap.db`'s raft-term key certified (T3′'s
-      -- opened case). Its persistent description (`srvImageOn`, reached by axioms) carries no certificate yet.
+      -- (keepfix (c) step 2, T3′, amendment 3) the `.snap.db`'s raft-term key certified (the spec's row)
       ihave #HrkN : rkCert (GF := GF) cl πN.rk0 $$ []
-      · sorry
+      · iapply HRSk; ipureintro; exact hlt'
       ihave HcreateN := snap_create (Rw := TRow.triv) cl γA πN (bootP (storage.openLimit cfg)) Ds
         (mvcc.api.mvccW gx2) (hDs hlt') rfl hciK (Lk := Lk) (Ir := IrN) $$ HmSA HprN HrkN HinvA HpdN HmtNa HlateW2 HIrN
       ihave #Hcr := backend.commitReq_true (GF := GF) γB (bootP (storage.openLimit cfg))
@@ -626,7 +625,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
     have hltm' : uint.Z m0.1 < uint.Z p.1 := hltm
     have hjj : uint.Z m0.1 < uint.Z p.1 ∧ uint.Z σ.base.index' < uint.Z p.1 := ⟨hltm', hltb⟩
     ihave Htk := Htw $$ %p.1 %hjj Hsv HRk Hlc Hnc
-    imod Htk with ⟨Hnc, %Dj, %Rj, Hheld, %hmJ, #HprJ, Hbw⟩
+    imod Htk with ⟨Hnc, %Dj, %Rj, Hheld, %hmJ, #HprJ, #HrkJ0, Hbw⟩
     -- the open's output stopped (on the kept branch the stop runs here), and the revival's bundle
     icases Hpath with ⟨Hpath, HKp⟩
     ihave Hpath := openOutM_toQs hQx1 hQx2 $$ Hstop Hpath
@@ -668,10 +667,9 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
     · iframe Hos HoM
     ihave Hop1 := (backend.bOpen_one_pool γB).2 $$ [Hoh Hop Hos]
     · iframe Hoh Hop Hos
-    -- cindex2 TODO (GAP-B, snapshot receive; E #84 7586102143): the revived `.snap.db`'s raft-term key certified
-    -- (T3′'s opened case); the take's `srvImageM` carries no certificate yet.
+    -- (keepfix (c) step 2, T3′, amendment 3) the revived `.snap.db`'s raft-term key certified (the take's)
     ihave #HrkJ : rkCert (GF := GF) cl πJ.rk0 $$ []
-    · sorry
+    · iexact HrkJ0
     ihave HcreateJ := snap_create (Rw := TRow.triv) cl γA πJ (bootP (storage.openLimit cfg)) Dj
       (mvcc.api.mvccW gx3) hmJ rfl hciK (Lk := Lk) $$ HmSA HprJ' HrkJ HinvA HpdJ HmtJa HlateW3 []
     · iintro %_; itrivial
@@ -1930,7 +1928,7 @@ theorem bootstrapBackend.wp_proof
     iexfalso; iexact Hf
   · -- the restart (`haveWAL = true`): `bootstrapBackend.wp_proofRestartAt`'s instance at the files not torn (S6)
     dsimp only
-    iintro %Φ ⟨#Hpkg, #Hzlg, Hfg, #Hvoff, #Htp, ⟨%hprem, Hfile, #Hpr0, #Hrk0, Hfiles, Harea, HRS, #HRSp⟩, HLB, HIr⟩ HΦ
+    iintro %Φ ⟨#Hpkg, #Hzlg, Hfg, #Hvoff, #Htp, ⟨%hprem, Hfile, #Hpr0, #Hrk0, Hfiles, Harea, HRS, #HRSp, #HRSk⟩, HLB, HIr⟩ HΦ
     wp_apply (bootstrapBackend.wp_proofRestartAt true walFilesR (fun _ => iprop(True)) (fun _ => iprop(False))
         hBP hExF hNCI hNBH hOB hSB hBT hCMB hCIg hInfo hU64 hOn hSave hPut hUR hID hName hSafe hWA hMS hExH hRS
         hSize hSIU hHB hI64 hStr hVal hErr hZE hClose

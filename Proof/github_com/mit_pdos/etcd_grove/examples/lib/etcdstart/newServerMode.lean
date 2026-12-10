@@ -483,7 +483,7 @@ theorem newServerMode.wp_proofRestart
   -- the stopped member's image, at its witnesses
   ihave Himg := memberRestartRes_boot _ _ _ _ _ $$ Hrr
   iunfold srvDiskImage at Himg
-  icases Himg with ⟨%S, %σ, %i, %A, %D, %mb, %Mr, Himg⟩
+  icases Himg with ⟨%S, %σ, %i, %A, %D, %mb, %Mr, Himg, #HrkD⟩
   -- the imports' package facts
   ihave #Pfeat : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.features $$ []
   · iPkgInit

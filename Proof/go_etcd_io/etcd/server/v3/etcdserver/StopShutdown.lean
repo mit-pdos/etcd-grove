@@ -706,7 +706,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   · iframe Hks Hws HmB Hsv
   -- the server's parts (the window's observation on the stopped lock's pieces)
   icases stop_obs C.γr.raft.raft.cl B.γ B.E C.γr ai G d f st (mvcc.api.mvccW d.gx) D hcK hRB hci Hfb
-    $$ [HY Hrc Hrn' Hsv] with ⟨%hobs, #Hpo⟩
+    $$ [HY Hrc Hrn' Hsv] with ⟨%hobs, #Hpo, #HrkD⟩
   · iframe HY Hrc Hrn' Hsv
   ihave #Hmi : mergedImgM (GF := GF) B.E.authMode B.E.lg C.γr ai G x.log x.crev D $$ []
   · iunfold mergedImgM
@@ -818,6 +818,10 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   iapply HΦ
   iunfold srvDiskImage
   iexists S, σ, ai, G, D, Membership.simple C.γr.raft.raft.cfg, M
+  -- (keepfix (c) step 2, amendment 3) the stopped backend's raft-term key certified (`stop_obs`, `metaTMR`'s rows)
+  isplitr
+  rotate_left
+  · first | iexact HrkD | (rw [hρ]; iexact HrkD) | (rw [hρ, hγ]; iexact HrkD) | (rw [hρ, ← hγ]; iexact HrkD)
   iunfold srvDiskImageAt
   rw [hρ] at *
   rw [← hγ]

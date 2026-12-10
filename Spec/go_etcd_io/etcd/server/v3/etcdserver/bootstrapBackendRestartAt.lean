@@ -79,12 +79,15 @@ abbrev bootstrapBackend.specRestartAt (nt : Bool)
       (⌜uint.Z m0.1 < uint.Z σ.base.index'⌝ -∗
         snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') σ.base.index') Ds R') ∗
       □ (⌜uint.Z m0.1 < uint.Z σ.base.index'⌝ -∗ ⌜ms.1 = W64 0⌝ ∨ □ srvCIPair cl ms.1 ms.2) ∗
+      -- (keepfix (c) step 2, amendment 3) the `.snap.db`'s raft-term key certified (the contract's recover premise)
+      □ (⌜uint.Z m0.1 < uint.Z σ.base.index'⌝ -∗ rkCert cl (metaRaftTermOf Ds)) ∗
       -- (S6) the torn law's input, and the revival's take
       □ Ph cfg.DataDir' ∗ Rk ∗
       (∀ j : w64, ⌜uint.Z m0.1 < uint.Z j ∧ uint.Z σ.base.index' < uint.Z j⌝ -∗ Tk j -∗ Rk -∗ £ 1 -∗
         |NC={⊤}=> ∃ (Dj : backend.Data) (Rj : IProp GF),
           snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Dj Rj ∗
-          ⌜metaIs Dj (j, metaTermOf Dj)⌝ ∗ (⌜j = W64 0⌝ ∨ □ srvCIPair cl j (metaTermOf Dj))) ∗
+          ⌜metaIs Dj (j, metaTermOf Dj)⌝ ∗ (⌜j = W64 0⌝ ∨ □ srvCIPair cl j (metaTermOf Dj)) ∗
+          rkCert cl (metaRaftTermOf Dj)) ∗
       -- (d6 §13.10) the caller's link and row
       Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
     (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #true))
@@ -114,7 +117,7 @@ theorem bootstrapBackend.specRestartAt_R (h : bootstrapBackend.spec (GF := GF) (
     bootstrapBackend.specRestartAt (GF := GF) (hG := hG) true walFilesR (fun _ => iprop(True))
       (fun _ => iprop(False)) := by
   intro _ _ cfg N cl a id cid σ Hs qp D m0 Ds ms R' Rk Lk Ir h1 h2 h3 h4 _
-  iintro %Φ ⟨#Hpkg, #Hzlg, Hfg, #Hvoff, #Htp, %hprem, Hfile, #Hpr0, #Hrk0, Hfiles, Harea, HRS, #HRSp, -, HRk, -, HLB, HIr⟩ HΦ
+  iintro %Φ ⟨#Hpkg, #Hzlg, Hfg, #Hvoff, #Htp, %hprem, Hfile, #Hpr0, #Hrk0, Hfiles, Harea, HRS, #HRSp, #HRSk, -, HRk, -, HLB, HIr⟩ HΦ
   wp_apply (h cfg true (some ⟨a, id, cid, σ, Hs, qp, D, m0, Ds, ms, R'⟩) N cl Lk Ir iprop(True) .plain ∅
       (fun _ => iprop(True)) (fun _ => iprop(True)) False h1 h2 h3 h4 (fun h => nomatch h))
     $$ [Hfg Hfile Hfiles Harea HRS HLB HIr] as %bkl %err Hr
@@ -289,12 +292,15 @@ abbrev bootstrapBackend.specRestartAtM (nt : Bool)
       (⌜uint.Z m0.1 < uint.Z σ.base.index'⌝ -∗
         snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') σ.base.index') Ds R') ∗
       □ (⌜uint.Z m0.1 < uint.Z σ.base.index'⌝ -∗ ⌜ms.1 = W64 0⌝ ∨ □ srvCIPair cl ms.1 ms.2) ∗
+      -- (keepfix (c) step 2, amendment 3) the `.snap.db`'s raft-term key certified (the contract's recover premise)
+      □ (⌜uint.Z m0.1 < uint.Z σ.base.index'⌝ -∗ rkCert cl (metaRaftTermOf Ds)) ∗
       □ Ph cfg.DataDir' ∗ Rk ∗
       -- the revival's take, which also gives the revival's mode-specific bundle
       (∀ j : w64, ⌜uint.Z m0.1 < uint.Z j ∧ uint.Z σ.base.index' < uint.Z j⌝ -∗ Tk j -∗ Rk -∗ £ 1 -∗
         |NC={⊤}=> ∃ (Dj : backend.Data) (Rj : IProp GF),
           snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Dj Rj ∗
           ⌜metaIs Dj (j, metaTermOf Dj)⌝ ∗ (⌜j = W64 0⌝ ∨ □ srvCIPair cl j (metaTermOf Dj)) ∗
+          rkCert cl (metaRaftTermOf Dj) ∗
           (∀ (γo : BNames) (P0 : BParams) (W0 Pk0 : BNames → IProp GF) (P : BParams) (W Pk : BNames → IProp GF),
             Kp -∗ tagIno γo.db (md0.at i0).tagOf -∗
               openOutM (config.backendPathOf cfg.DataDir') γo P0 W0 Pk0 cfg.UnsafeNoFsync' (fun _ => Qs) i0 md0 -∗
@@ -376,7 +382,7 @@ theorem bootstrapBackend.specRestartAt_of_M (nt : Bool)
     (h : bootstrapBackend.specRestartAtM (GF := GF) (hG := hG) nt (fun _ => Fw) walFilesTorn Ph Tk) :
     bootstrapBackend.specRestartAt (GF := GF) (hG := hG) nt Fw Ph Tk := by
   intro _ _ cfg N cl a id cid σ Hs qp D m0 Ds ms R' Rk Lk Ir h1 h2 h3 h4 h5
-  iintro %Φ ⟨#Hpkg, #Hzlg, Hfg, #Hvoff, #Htp, %hprem, Hfile, #Hpr0, #Hrk0, Hfiles, Harea, HRS, #HRSp, #Hph, HRk, Htw, HLB,
+  iintro %Φ ⟨#Hpkg, #Hzlg, Hfg, #Hvoff, #Htp, %hprem, Hfile, #Hpr0, #Hrk0, Hfiles, Harea, HRS, #HRSp, #HRSk, #Hph, HRk, Htw, HLB,
     HIr⟩ HΦ
   have hprem2 := hprem
   obtain ⟨hp1, hp2, hp3, hp4, hp5, hp6, hp7, hp8, hp9⟩ := hprem2
@@ -400,11 +406,11 @@ theorem bootstrapBackend.specRestartAt_of_M (nt : Bool)
     all_goals try itrivial
     iintro %j %hj Htk HRk Hlc Hnc
     ihave Htk := Htw $$ %j %hj Htk HRk Hlc Hnc
-    imod Htk with ⟨Hnc, %Dj, %Rj, Hheld, %hm, #Hpr⟩
+    imod Htk with ⟨Hnc, %Dj, %Rj, Hheld, %hm, #Hpr, #HrkJ⟩
     imodintro
     iframe Hnc
     iexists Dj, Rj
-    iframe Hheld Hpr
+    iframe Hheld Hpr HrkJ
     isplitr
     · ipureintro; exact hm
     iintro %γo %P0 %W0 %Pk0 %P %W %Pk - - Ho

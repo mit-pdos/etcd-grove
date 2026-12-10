@@ -393,11 +393,9 @@ theorem NewServer.wp_proofRG
   · iframe HisC HrS
   have HB4 : σ.b = 0 → σ.base.term' = W64 0 := baseTerm0_of_full Hfp.1 Hsw.1
   clear Hfp
-  -- (keepfix (c) step 2, T5) the stored raft-term key certified: cindex2 TODO (GAP-B). The graceful image
-  -- (`srvDiskImageAt`, `srvDiskImage`) is reached by the Serve/NewPeerHandler axioms and must not change (cindex2
-  -- lead, 2026-12-10), and nothing else carries the stopped backend's certificate (`metaTMR`'s opened case has none).
+  -- (keepfix (c) step 2, T5; option 2) the stored raft-term key certified: the spec's premise
   ihave #HrkC : rkCert (GF := GF) γ.cl (metaRaftTermOf D₀) $$ []
-  · sorry
+  · iexact HrkD
   -- (keepfix (c) step 2, T5) the files' hard state's term certifies its commit (raft's durable state's)
   imod srvHrtC_of_raftState γ.cl id S σ Hsw.1 ⊤ (fun _ _ => CoPset.mem_full) $$ [HisC HrS] with ⟨HrS, #HrtC⟩
   · iframe HisC HrS
@@ -531,7 +529,7 @@ theorem NewServer.wp_proofRG
       ihave #HimgS' : srvImageOn γ j Ds $$ []
       · rw [← srvImageM_on]; iexact HimgS
       iunfold srvImageOn at HimgS'
-      icases HimgS' with ⟨⟨%γk, %Hγk, #Hdb⟩, #HpairS⟩
+      icases HimgS' with ⟨⟨%γk, %Hγk, #Hdb⟩, #HpairS, #HrkS⟩
       have h0 : γk.c0 = ρo.rd.kv.c0 := by rw [Hγk.1, Himr.2]
       have h1 : γk.ch0 = ρo.rd.kv.ch0 := by rw [Hγk.2.1, HrN.2.1.2.2.1, Hch0]
       have h2 : γk.log0 = ρo.rd.kv.log0 := by rw [Hγk.2.2, HrN.2.1.2.2.2.1, Hlog0]
@@ -583,7 +581,7 @@ theorem NewServer.wp_proofRG
       rw [HρRaft] at HvotJ
       have Hjc : uint.nat j ≤ σ.commit := by rw [Hj.1]; exact Hwrf.2.2.1
       ihave Hc2 := Hboot2 $$ %Hs %j %A' %Ds %(iprop(True) : IProp GF) %aw %γd %γt %(uint.nat j + 1) %(srvLink γ ρ.lw)
-        %(fun _ => iprop(True)) [] [] HrtC HrkC [] []
+        %(fun _ => iprop(True)) [] [] HrtC HrkC [] [] HrkS
       · ipureintro
         exact ⟨Hj.2, Hj.1, imageRestAt_metaIs Himg, Hwrf, by omega, HbLen', by have := Hj.2; omega, HB4, Hbco, Hfnc,
           Hdwd, Hdisk.1, Hdisk.2, Hbwb, HpurlJ, HvotJ, HcvlJ, Hterm j Hjc, imageRestAt_ne_empty Himg, Hbnd⟩

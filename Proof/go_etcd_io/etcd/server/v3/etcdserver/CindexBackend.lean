@@ -361,6 +361,15 @@ instance metaRkOk_persistent (cl : Cluster) (π : ApplyPhys) (m : MetaCI) (r : O
     Persistent (metaRkOk (GF := GF) cl π m r) := by
   unfold metaRkOk; infer_instance
 
+/-- (keepfix (c) step 2, T3′) **`metaTMR`'s rows certify the raft-term key**: in the tagged case by the tag's
+certificate, in the opened case by the open's. -/
+theorem metaRkOk_rkCert (cl : Cluster) (π : ApplyPhys) (m : MetaCI) (r : Option (w64 × w64)) :
+    metaRkOk (GF := GF) cl π m r ⊢ rkCert cl r := by
+  unfold metaRkOk
+  iintro ⟨-, (⟨%h, #Hc⟩ | ⟨%rt, %h, #Hc⟩)⟩
+  · rw [h.2]; iexact Hc
+  · rw [h.1]; unfold rkCert; iframe Hc; ipureintro; exact h.2
+
 theorem metaTMR_unfold (cl : Cluster) (π : ApplyPhys) (γ : BNames) (P : BParams) (Ir : IProp GF)
     (Q : w64 → IProp GF) (m : MetaCI) :
     metaTMR (GF := GF) cl π γ P Ir Q m =
