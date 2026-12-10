@@ -30069,3 +30069,13 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   `curOwn`). `ciLoadSup_get` (a load at the apply loop's raft term, AR-9's unloaded restart) takes that term's
   certificate of the opened index. Polarity: the four `bootstrap.wp_proof*` posts' `isCI … srvCIP` claim more at a
   restart (the same direction as the four rows already flagged; same fresh review, same Frans packet).
+- **Apply chain (internal, proved; branch `robust-cindex2-apply`, merged 596139ad8c):** the apply thread carries, beside its
+  raft-term mirror `ciRaftTerm γ.ci rtm`, the persistent `srvRtMirror cl γ.m0.1 t0 rtm` (`CIPair.lean`: `t0 ≤ rtm`,
+  `srvRtWit cl rtm`, and `rtm = 0 ∨ srvRtCert cl γ.m0.1 rtm`: the opened index certified at the mirror, what a
+  runtime load (`ciLoadSup_get`) and `wp_ci_setRaftTerm`'s boot case take); `applyThread_m0_le` (`InvApplier`).
+  Changed: `rnRtOk`'s third conjunct (the zero case carries the restart term's cover `srvRtCov cl t0 n`); the pres of
+  `EtcdServer.applyEntryNormal.specOn`, `apply.specAt`, `applyEntries.specBatchAt`, `snapshot`,
+  `snapshotIfNeededAndCompactRaftLog` and `applyAll.specBatch` (the batch's cover / each applied entry's certificate at
+  the mirror's term, in place of `rt ≠ 0` alone), and the rows `applyResR`, `applyBuiltR`, `srvRestartAtR` (the
+  mirror). At a restart the mirror's certificate comes from raft (`raftState_committedAtTerm`, `StorageHoldsHF`). No
+  axiom's statement names these.
