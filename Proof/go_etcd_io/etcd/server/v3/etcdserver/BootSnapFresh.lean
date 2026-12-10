@@ -70,10 +70,7 @@ theorem bootstrapSnapshot.spec_fresh (hS : bootstrapSnapshot.spec (GF := GF) (hG
   imod Fs.osNames_split R j ((Fs.NameSet.except []).diff [go!"snap"]) [go!".touch"]
     (h.restrict j ((Fs.NameSet.except []).diff [go!"snap"])) CoPset.subseteq_top $$ Hsh Hn with ⟨Hmt, -⟩
   have hb2 : ((Fs.NameSet.except []).diff [go!"snap"]).inter [go!".touch"] = .only [go!".touch"] := by
-    first
-      | decide
-      | simp [Fs.NameSet.inter, Fs.NameSet.diff]
-      | (simp [Fs.NameSet.inter, Fs.NameSet.diff]; decide)
+    decide
   rw [hb2]
   -- the call lends itself the other halves of `snap`'s claim (`osNamesLendMk_own`)
   imod Fs.osNames_restrictCur R j (.only [go!"snap"]) _ _ CoPset.subseteq_top $$ Hsh Hs with ⟨Hs, %hrc⟩
@@ -94,10 +91,7 @@ theorem bootstrapSnapshot.spec_fresh (hS : bootstrapSnapshot.spec (GF := GF) (hG
     ipureintro
     exact ⟨Qp.half_add_half 1, hrc, bootSnap.restrictN_none _ _ hcur _⟩
   obtain ⟨hJ1, -, -, -, hJ4, hJt, hJo, hJdb⟩ := hpost
-  have hJ4' : ∀ xe ∈ hJ.ents, ∀ b, b ≠ go!".touch" → xe.2.1.op.Writes J b → xe.1 < n := by
-    first
-      | exact hJ4 trivial
-      | exact hJ4
+  have hJ4' : ∀ xe ∈ hJ.ents, ∀ b, b ≠ go!".touch" → xe.2.1.op.Writes J b → xe.1 < n := hJ4 trivial
   have hJdb' : hJ.cur !! go!"db" = none := hJdb
   have hJn : ∀ b, hJ.cur !! b = none := by
     intro b
