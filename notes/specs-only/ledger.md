@@ -30970,6 +30970,25 @@ pass at fork `ffcd2bf`).
 - **Decision:** approved by coordinator-E (#92 7590385723, on 7590348098 and proving-2's 7590361090), on condition
   that the convention is documented in `walStoreF_reprobe`'s and `walUnnP`'s docstrings and that (B)'s Go analysis is
   kept here.
+
+### 2026-12-10 #92 liveinst T1: `DataPh.live j dur m`, the live take, and the three updates (implements the entry "D12′ per open" above, T1/T4)
+
+- **Spec/def** (component-private, `robust/Data*`):
+  - `DataPh.ropen γo n` and `DataPh.live j dur m`: the phase carries the open's names. A restart uses `g.o`; a live install uses fresh names `m`, allocated at the rename.
+  - The take token `g.γtk`'s value (`DataTk`) gains a live component: `dataTakeLive g x0 j` is code's ticket, and its live marks `dataLMark` are registered in `g.γlt` (`dataLiveReg`, held in the floor).
+  - `dataRmG` gains `dataLMark g i`, and `dataFloorT` gains a lent-live disjunct. `dataFloorLR` is `live j false`'s floor, with the rename's record.
+  - New in `DataLive.lean`: `dataLiveTake`, `dataLive_ren` (`run true` → `live j false m`, taking the caller's `cl.KBc Ds Ds`), `dataLive_dur` (→ `live j true m`: floor to `j`, `γrm` to `j + 1`, returns `dataTakeFree g j` and the old open's `dataRetired n`), `dataLive_open` (→ `ropen γo m`).
+  - Crash cases at both live phases.
+- **Defect** (finding 10): the data store had no run-time live-install phase. The design and its approval are in the entry above.
+- **Changes from the approved T1 text, all proof-internal:**
+  - **No retired pool.** A retired open's state is its own commit invariant, and a crash drops it; this claims nothing more.
+  - **The live take reuses the generation's token** (`/shared/tmp/etcd-grove-d4/liveinst/T1-TAKE-DESIGN.md`), so a crash still revives at most one image.
+  - **The phase carries `m`** (as `ropen γo n` does), so the client can build the new open's mode.
+- **Evidence:** Go order at fork 94728676f: server.go:1033-1158; storage/backend.go:71-78. `ReleaseSnapDBs` runs only on the apply goroutine (server.go:1123, 2164). raft's `restore` rejects a snapshot at or below `committed` (raft.go:1877).
+- **Interface with M6, agreed with proving-2 on #92:**
+  - `cl.KBc Ds Ds` is caller-supplied (7591515822, 7591872419).
+  - The caller carries code's `dataTakeFree g x0` and supplies `x0 < j`. The bound is `x0 ≤ σ.commit` via `restore`'s guard, proposed in 7593284628, since `x0 ≤ σ.b` is false at the restart's kept case.
+- **Decision:** within E's approval of T1–T4 (#92 7589517631). No theorem-A, `I_comp_laws`, Spec or trusted text changed. No axiom or `sorry` added.
 ### 2026-12-10 #84 F12 (A2) (zeldovich-proving-2): the rest model has no form for a restart inside the bootstrap batch (branch `robust-f12-a2/2026-12-10`)
 - **Spec:** the rest model `restModel c0 bootLog L` (`Proof/.../etcdserver/InvRest.lean`) and the crash contract's kept
   case built on it (`InvCrashImage.lean`, AR-11's `γ.cl.bootLen ≤ uint.nat i`); `image_clusterImageOk`
