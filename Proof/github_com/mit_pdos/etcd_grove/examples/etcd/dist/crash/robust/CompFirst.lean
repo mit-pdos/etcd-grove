@@ -91,24 +91,32 @@ theorem compWalNone_of_freshA (a : WalA GF) (dir : GoString) :
 
 /-- (#92 H7-gnm, 2026-12-09) **`walRepCF` in `walBootF`'s form**: a blank WAL named durably (`walRepCF`'s clean arm
 at `walNamed`, or area D's files, which hold `walNamed`) is the minted arm (`walRestAt` with its `walNamed`); every other
-form is `walRepC`, with the backend at a phase `.none` admits when the WAL is blank. -/
+form is `walRepC`, with the backend at a phase `.none` admits when the WAL is blank. (#92 tornwin, 2026-12-10;
+ledger "#92 tornwin") At `.none`, also the unnamed WAL a crash in `wal.Discard`'s window leaves (`walNoneU`), which
+`walBootF` does not take: the boot over it is `I_comp_boot_fresh`'s (stage 2). -/
 theorem walRepCF_boot (C : CoupleCtx) (b : DbFresh) (a : WalA GF) (w : WalAbs) :
     walRepCF C b a w ⊢
-      (walRepC a w ∗ ⌜(∃ md, w = .made md [] 0) → phaseOk C .none b⌝) ∨
+      ((walRepC a w ∗ ⌜(∃ md, w = .made md [] 0) → phaseOk C .none b⌝) ∨
         (∃ i : Nat, (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; WalFs.walNamed a.dir i) ∗
-          Perennial.EtcdGrove.Robust.walRestAt a i w ∗ ⌜∃ md, w = .made md [] 0⌝) := by
+          Perennial.EtcdGrove.Robust.walRestAt a i w ∗ ⌜∃ md, w = .made md [] 0⌝)) ∨
+        (⌜w = .none⌝ ∗ Perennial.EtcdGrove.Robust.walNoneU a) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
   · simp only [walRepCF]
     iintro Hc
-    ileft
-    iframe Hc
-    ipureintro
-    rintro ⟨md, h⟩
-    cases h
+    icases Perennial.EtcdGrove.Robust.walNoneT_split a $$ Hc with (Hc | Hc)
+    · ileft
+      ileft
+      iframe Hc
+      ipureintro
+      rintro ⟨md, h⟩
+      cases h
+    · iright
+      iframe Hc
   · simp only [walRepCF]
     iintro ⟨%hm, (⟨%i, %d, Hd, #Hcl, %hd, (#Hn | %hp)⟩ | ⟨%i, %σ, %id, %cid, Hk, %hmd⟩)⟩
-    · iright
+    · ileft
+      iright
       iexists i
       iframe Hn
       isplitl [Hd]
@@ -121,6 +129,7 @@ theorem walRepCF_boot (C : CoupleCtx) (b : DbFresh) (a : WalA GF) (w : WalAbs) :
         ipureintro; exact hd
       ipureintro; subst hm; exact ⟨md, rfl⟩
     · ileft
+      ileft
       isplitl [Hd]
       · simp only [walRepC]
         isplitr
@@ -130,7 +139,8 @@ theorem walRepCF_boot (C : CoupleCtx) (b : DbFresh) (a : WalA GF) (w : WalAbs) :
         iframe Hd Hcl
         ipureintro; exact hd
       ipureintro; intro _; exact hp
-    · iright
+    · ileft
+      iright
       iexists i
       ihave #Hn : iprop(WalFs.walNamed a.dir i) $$ [Hk]
       · unfold walFilesK
@@ -149,6 +159,7 @@ theorem walRepCF_boot (C : CoupleCtx) (b : DbFresh) (a : WalA GF) (w : WalAbs) :
   · simp only [walRepCF]
     iintro Hc
     ileft
+    ileft
     iframe Hc
     ipureintro
     rintro ⟨md', h⟩
@@ -160,10 +171,16 @@ the generation's not-born mark `walUnbornG` and its no-pending mark `walNoPendG`
 code's WAL witness `walRWF … w none` (its half of the abstract state and of the handle's one-shot). The area's crash
 token goes into the store's fresh arm (P-C6 point 1). (W1 rev.) At the data store's window token name `γwt` (`g.γwt`,
 `dataBootF`'s). (#92 H7-gnm, 2026-12-09) From `compDiskF`'s `walRepCF` (`walRepCF_boot`): a blank WAL named durably
-mints the store's named mark (`walBootF`), the tie `hNoWal` reads; otherwise the backend is at a phase `.none` admits. -/
+mints the store's named mark (`walBootF`), the tie `hNoWal` reads; otherwise the backend is at a phase `.none` admits.
+(#92 tornwin stage 2, 2026-12-10) It takes `walRepCF_boot`'s three disjuncts: its third (`walNoneU`, the unnamed WAL a
+crash in `wal.Discard`'s window leaves) is `walRepC .none` (no WAL) or `walBootF`'s third input (`walUnnP`, unpinned in
+the store's third unpinned disjunct), `walNoneU_split`. -/
 theorem compWalStore_first (C : CoupleCtx) (b : DbFresh) (a : WalA GF) (γwf γwt : GName) (E : CoPset) (w : WalAbs)
     (k : WalFresh) (hk : w.fresh? = some k) (hnp : ∀ md, k ≠ .pending md) :
-    walRepCF C b a w ∗ WalFs.walCrashTok (W := a.W) ∗ Perennial.EtcdGrove.Robust.walFresh γwf (1 : Qp).half k ⊢ |={E}=>
+    (((walRepC a w ∗ ⌜(∃ md, w = .made md [] 0) → phaseOk C .none b⌝) ∨
+        (∃ i : Nat, (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; WalFs.walNamed a.dir i) ∗
+          Perennial.EtcdGrove.Robust.walRestAt a i w ∗ ⌜∃ md, w = .made md [] 0⌝)) ∨
+        (⌜w = .none⌝ ∗ Perennial.EtcdGrove.Robust.walNoneU a)) ∗ WalFs.walCrashTok (W := a.W) ∗ Perennial.EtcdGrove.Robust.walFresh γwf (1 : Qp).half k ⊢ |={E}=>
       ∃ (γbn γpn γtw γw γk γhw γnm : GName),
         walStore (L := hG.goose_localGS) walStoreN γw
           (fun w => iprop(walRepR a γk γhw γnm w ∗ compWalLife γwf γbn γpn γwt w)) (token (GF := GF) γtw) ∗
@@ -171,14 +188,21 @@ theorem compWalStore_first (C : CoupleCtx) (b : DbFresh) (a : WalA GF) (γwf γw
         (⌜(∃ md, w = .made md [] 0) → phaseOk C .none b⌝ ∨
           ∃ i : Nat, Perennial.EtcdGrove.Robust.walNamedMark γnm i) := by
   iintro ⟨Hc, Htk, Hf⟩
-  ihave Hc := walRepCF_boot C b a w $$ Hc
   imod walUnbornG_alloc (GF := GF) with ⟨%γbn, Hbn⟩
   imod walNoPendG_alloc (GF := GF) with ⟨%γpn, Hpn⟩
   imod token_alloc (GF := GF) with ⟨%γtw, Htw⟩
   imod walBootF a (compWalLife γwf γbn γpn γwt) (token (GF := GF) γtw) E w k hk
     ((∃ md, w = .made md [] 0) → phaseOk C .none b) $$ [Hc Htk Hf Hbn Hpn]
     with ⟨%γw, %γk, %γhw, %γnm, Hs, Hrw, Htie⟩
-  · iframe Hc Htk
+  · iframe Htk
+    isplitl [Hc]
+    · icases Hc with ((Hc | Hc) | ⟨%hw0, Hc⟩)
+      · ileft; iexact Hc
+      · iright; ileft; iexact Hc
+      · subst hw0
+        icases Perennial.EtcdGrove.Robust.walNoneU_split a $$ Hc with (Hc | ⟨%i, Hc⟩)
+        · ileft; iframe Hc; ipureintro; rintro ⟨md, h⟩; cases h
+        · iright; iright; iframe Hc; ipureintro; rintro ⟨md, h⟩; cases h
     unfold compWalLife
     ileft
     unfold compWalLifeU
