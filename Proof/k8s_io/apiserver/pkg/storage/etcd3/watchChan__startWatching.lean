@@ -918,7 +918,7 @@ theorem watchChan.startWatching.wp_proof
         ⟨_, List.getElem?_eq_getElem (by rw [← HlenE, ← Hlen]; exact hjl)⟩
       -- a response with events carries its state: the later of the producer's and the response's
       have hne0 : r.events ≠ [] := by intro h; rw [h] at hee; simp at hee
-      ihave ⟨%lb0, %lbc, %σ0, %σ', #HQ0, #HQ', %Hj⟩ := HJn $$ %⟨hnw, Or.inl hne0⟩
+      ihave ⟨%lb0, %lbc, %σ0, %σ', #HQ0, #HQ', %Hj⟩ := HJn $$ %(⟨hnw, .inl hne0⟩)
       obtain ⟨hst0, hat, hle, hhist⟩ := Hj
       have hsegS' := kRawSeg_hist hhist hle hsegS
       have Hbnd : 0 ≤ sint.Z n ∧ sint.Z n < sint.Z v.Events'.len := ⟨Hn.1, Hif⟩
@@ -1047,7 +1047,7 @@ theorem watchChan.startWatching.wp_proof
         subst hc10 hevs0
         simp only [List.map_nil, List.append_nil]
         iexact HP
-      ihave ⟨%lb0, %lbc, %σ0, %σ', #HQ0, #HQ', %Hj⟩ := HJn $$ %⟨hnw, Or.inl hne0⟩
+      ihave ⟨%lb0, %lbc, %σ0, %σ', #HQ0, #HQ', %Hj⟩ := HJn $$ %(⟨hnw, .inl hne0⟩)
       obtain ⟨hst0, hat, hle, hhist⟩ := Hj
       have hsegS' := kRawSeg_hist hhist hle hsegS
       ileft
@@ -1064,7 +1064,7 @@ theorem watchChan.startWatching.wp_proof
     rotate_left
     · exact absurd hev0 H.2.1
     obtain ⟨-, -, h0, hle0, rfl, hrv, hnone, -⟩ := H
-    ihave ⟨%lb0, %lbc, %σ0, %σ', #HQ0, #HQ', %Hj⟩ := HJn $$ %⟨hnw, Or.inr hpn⟩
+    ihave ⟨%lb0, %lbc, %σ0, %σ', #HQ0, #HQ', %Hj⟩ := HJn $$ %(⟨hnw, .inr (by simp)⟩)
     obtain ⟨hst0, hat, hle, hhist⟩ := Hj
     iunfold respAt at Hra
     icases Hra with ⟨-, #Hhdr, -⟩
