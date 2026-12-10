@@ -237,7 +237,8 @@ theorem compTie_first (C : MemberCl) (id : w64) (c : DataN) (g : Perennial.EtcdG
   iintro Ht
   cases k with
   | unsaved md =>
-    simp only [unsavedTie, compX]
+    show _ ⊢ iprop(((∃ i : Nat, Perennial.EtcdGrove.Robust.walNamedMark (GF := GF) γnm i) ∗ ⌜false = false⌝) ∨
+      (∃ h0 : WalH GF, Perennial.EtcdGrove.Robust.walHdlS γhw h0) ∨ ⌜phaseOk Cc .none b⌝)
     icases Ht with (%h | ⟨%i, #Hm⟩)
     · iright; iright; ipureintro; exact h ⟨md, hk0 md rfl⟩
     · ileft
