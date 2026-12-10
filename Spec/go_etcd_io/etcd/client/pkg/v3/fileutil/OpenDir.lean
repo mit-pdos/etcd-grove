@@ -1,6 +1,7 @@
 /-
 `fileutil.OpenDir(path)` (dir_unix.go): `os.Open(path)` of a directory, in the tree's shared mode:
-`os.Open.wp_dirS`'s triple (a shared directory fd, idle, on the directory `j` at `path`). `Open` keeps
+`os.Open.wp_dirS`'s triple (a shared directory fd, idle, on the directory `j` at `path`); an error
+only where the file system can fail or `path` does not fit (`¬ FsNoErr ∨ ¬ PathFits path`, #85 A6.1). `Open` keeps
 it as `w.dirFile` (S/wal.go:394). Proved in `Proof/go_etcd_io/etcd/client/pkg/v3/fileutil/OpenDir.lean`.
 Lean-first.
 -/
@@ -39,7 +40,8 @@ abbrev go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.spec : Prop :=
   {{ (f : Loc) (err : GoInterface), RET (PairV #f #err); osPathS R p dq j ∗ osCallPerm (callKey R p) qc ∗
       ((∃ fd : w64, ⌜err = interface.nil⌝ ∗ os.ownFile f fd p (DFrac.own 1) ∗
           osDirFdS fd j .idle) ∨
-       ⌜err ≠ interface.nil ∧ f = null⌝ ∗ fmtErrorOkOrNil err ∗ osErrKnown err) }}
+       ⌜err ≠ interface.nil ∧ f = null⌝ ∗ fmtErrorOkOrNil err ∗ osErrKnown err ∗
+         ⌜¬ FsNoErr ∨ ¬ PathFits p⌝) }}
 
 /-- `OpenDir(p)` of the directory `j` **with no error**: where the file system cannot fail on `p`
 (`FsNoErrOn (· = p)`) and `p` fits, `nil` and the directory's fd (`os.Open.wp_dirSNE`: the open's only

@@ -226,7 +226,9 @@ theorem wp_syncDirAnc
     isplitl [Hperm]
     · iexact Hperm
     iintro -
-    iexact Hr
+    icases Hr with (%he | Hr)
+    · ileft; ipureintro; exact he.1
+    · iright; iexact Hr
 
 end iris
 

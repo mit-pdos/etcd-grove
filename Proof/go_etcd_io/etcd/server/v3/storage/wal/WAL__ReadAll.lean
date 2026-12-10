@@ -1063,6 +1063,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
           · iframe; iframe #
           icases Hes with (⟨%hes, #Hek⟩ | ⟨%hes, #Hcmt⟩)
           · -- its error
+            obtain ⟨hes, -⟩ := hes
             rcases es with ei | _
             rotate_left
             · exact absurd rfl hes
