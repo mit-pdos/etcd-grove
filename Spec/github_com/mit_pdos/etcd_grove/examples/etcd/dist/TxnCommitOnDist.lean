@@ -1,5 +1,5 @@
 /-
-`(*txn).Commit()` across machines, auth on, auth on, at the cluster view (F7, `notes/etcd-dist-f7.md`; an interim trust-boundary axiom until #24's S2
+`(*txn).Commit()` across machines, auth on, auth on, at the cluster view (F7, `notes/etcd-dist-f7.md`; proved 2026-12-10 (#92 authd stage A), formerly an interim trust-boundary axiom until #24's S2
 client side: `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/TxnCommitOnDist.lean`). Moved from the drafts of `AuthViewDist.lean`, whose definitions it is
 written in. Lean-first (no Rocq counterpart).
 -/
@@ -68,14 +68,13 @@ N1b-1 the auth model's verdict is `auth.coversX`, Go's exact one for every range
 refuses and `writeAuD`'s update no longer applies a refused transaction; the in-process `client.client_txn_on`
 dropped its `hsh` then.
 
-An interim trust-boundary axiom (F7, the lead's approval #50 2026-11-26T06:08Z;
+Proved 2026-12-10 over the client's generic spec (#92 authd stage A); until then an interim trust-boundary axiom (F7, the lead's approval #50 2026-11-26T06:08Z;
 `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/TxnCommitOnDist.lean`). Reviews (`notes/axiom-review/`): first `f7-a.md` (`d946f6cbda`: UNSOUND, the member names a free binder `A`; fixed by `Γ.au`), then `f7-rerev-a.md` (`6d9d9fd662`): SOUND (condition C, the Serve tie). Widened since (S5, S11); reviewed `f7-txn-review.md`, `f7-txn-nested-review.md`, and with the set `f9-auth-combined-review.md` (SOUND). -/
 abbrev Txn_CommitOn_dist.spec : Prop :=
   ∀ [NetProtoGS] (cl api txn_ptr : Loc) (eps : List GoString) (V : WEnv GF) (Γ : DistView)
     (cfg : go_etcd_io.etcd.client.v3.Config) (γR : ServerRaftNames)
     (L₀ : List EntryModel) (ctx : GoInterfaceOk) (ctx_desc : context.ContextDesc (IProp GF)) (om : GrpcMd)
     (b : TxnBuild) (Q : KVState → IProp GF),
-  (∀ a b : w64, Γ.au a = Γ.au b → a = b) →
   Γ.auth = true → γR.raft.log = Γ.kv.rlog → outTokOk (principalOf cfg) om →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
       userClientAt cl api eps V Γ cfg ∗ metadata.outMD ctx om ∗ srvReqLogLb γR L₀ ∗

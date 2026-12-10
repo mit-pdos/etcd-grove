@@ -4269,10 +4269,12 @@ SPECIAL['go_etcd_io.etcd.server.v3.storage'] = _more_metrics(dict(
     doc='''Its fact is `True`. Its initializer initializes its imports, allocates its variables and runs
 their translated initializers (`quota.go`, 2026-11-19; until then untranslated, `opaqueInitsOk`): the
 gauge `quotaBackendBytes` (over prometheus's `NewGauge` spec) and the strings `DefaultQuotaSize` and
-`maxQuotaSize` (`humanize.Bytes` of the constant quotas, over its spec); and its untranslated `init`
+`maxQuotaSize` (`humanize.Bytes` of the constant quotas, over its spec), and (#89 step 1, 2026-12-10)
+the zero `sync.Once` `quotaLogOnce` (`NewBackendQuota`'s log-once guard); and its untranslated `init`
 function, which the trust-boundary axiom `initFuncsOk` says returns.''',
     imports=['Proof.github_com.dustin.go_humanize.Bytes'],
-    alloc_types={'DefaultQuotaSize': 'GoString', 'maxQuotaSize': 'GoString'},
+    alloc_types={'DefaultQuotaSize': 'GoString', 'maxQuotaSize': 'GoString',
+                 'quotaLogOnce': '_root_.Perennial.sync.Once'},
     before={x: ['try wp_auto',
                 f'wp_apply EtcdGrove.go_humanize.Bytes.wp_proof $$ {{Hd:github_com.dustin.go_humanize}} as %s{x} -',
                 'try wp_auto'] for x in ['DefaultQuotaSize', 'maxQuotaSize']}),

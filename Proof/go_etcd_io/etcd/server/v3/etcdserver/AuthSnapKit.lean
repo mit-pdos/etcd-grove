@@ -74,7 +74,7 @@ def authSchemaSnap (γa : auth.AuthNames) (R : IProp GF) : IProp GF :=
   iprop(□ ∀ (lg abl : Loc) (d : mvcc.KBReal) (W Pk : IProp GF) (f : GoFunc)
       (r : GMap GoString backend.BktData) (st : auth.AuthState),
     ⌜lg ≠ null⌝ -∗ ⌜authBucketsAt st r⌝ -∗ ⌜auth.permKeysOk st⌝ -∗ ablOn abl d.be lg -∗
-    -- (review R1's F5) the auth buckets in the backend's table, as `NewAuthStore.spec` takes them
+    -- (review R1's F5) the auth buckets in the backend's table, as `NewAuthStore.spec` took them (deleted 2026-12-10)
     ⌜d.P.has mvcc.authBI ∧ d.P.has mvcc.authUsersBI ∧ d.P.has mvcc.authRolesBI⌝ -∗
     backend.isBackend d.γB d.P W Pk d.be -∗ backend.plHookRO d.γB f -∗ ⌜f ≠ func.nil⌝ -∗
     backend.rbOwnIn d.γB authBkts r -∗ authRdSlots d -∗

@@ -5,8 +5,8 @@ stage S4, `notes/etcd-dist-f7.md`, "Handoff S3-1", item 2). Lean-first (no Rocq 
 - `reqMd who`: the outgoing metadata of `reqCtx(who)`'s context (the bad principal's `token: badtoken`, no
   metadata otherwise); `outTokOk_reqMd`: it is admitted by the auth-on contracts (`outTokOk`) for an anonymous
   principal, and for any principal when `who ≠ "bad"`.
-- `userCli cl addr V cfg`: what `newUserClient(addr, ...)` returns: `New`'s client of the one endpoint `addr`, with
-  no proxy, its configuration `cfg` read-only (no preset token); `userClientAt_of_userCli`,
+- `userCli cl addr V Γ cfg`: what `newUserClient(addr, ...)` returns: `New`'s client of the one endpoint `addr`, with
+  no proxy, its configuration `cfg` read-only (no preset token), its tokens the log's for its principal (`userTokAt`, C1); `userClientAt_of_userCli`,
   `leaseUserAt_of_userCli`: the auth-on contracts' client facts from it, at the member the caller names.
 - `barrierFloor Γ γR L₀ addr`: what `barrier(addr)` leaves: the member `addr` serves and its `authFloorD`.
 -/
@@ -71,13 +71,15 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 open Iris.ProofMode
 
 /-- **A user client of one endpoint** (persistent; `newUserClient`'s result): `New`'s client of `[addr]`,
-dialing with no proxy, its configuration `cfg` (read-only), with no preset token. -/
-def userCli (cl : Loc) (addr : GoString) (V : WEnv GF) (cfg : go_etcd_io.etcd.client.v3.Config) :
+dialing with no proxy, its configuration `cfg` (read-only), with no preset token, its tokens the log of the view
+`Γ` binds to its principal (`userTokAt`, C1, 2026-12-10). -/
+def userCli (cl : Loc) (addr : GoString) (V : WEnv GF) (Γ : DistView) (cfg : go_etcd_io.etcd.client.v3.Config) :
     IProp GF :=
-  iprop(isNewClient cl [addr] V ∗ clientNoProxy cl ∗ clientF cl go!"cfg" ↦□ cfg ∗ ⌜cfg.Token' = []⌝)
+  iprop(isNewClient cl [addr] V ∗ clientNoProxy cl ∗ clientF cl go!"cfg" ↦□ cfg ∗ ⌜cfg.Token' = []⌝ ∗
+    userTokAt cl [addr] Γ cfg)
 
-instance userCli_persistent (cl : Loc) (addr : GoString) (V : WEnv GF)
-    (cfg : go_etcd_io.etcd.client.v3.Config) : Persistent (userCli cl addr V cfg) := by
+instance userCli_persistent (cl : Loc) (addr : GoString) (V : WEnv GF) (Γ : DistView)
+    (cfg : go_etcd_io.etcd.client.v3.Config) : Persistent (userCli cl addr V Γ cfg) := by
   unfold userCli; infer_instance
 
 instance userClientAt_persistent [π : NetProtoGS] (cl api : Loc) (eps : List GoString) (V : WEnv GF)
@@ -110,11 +112,11 @@ instance authFloorD_persistent (Γ : DistView) (γR : ServerRaftNames) (mid : w6
 /-- A user client of an endpoint serving the view is an auth-on KV client of it. -/
 theorem userClientAt_of_userCli [π : NetProtoGS] (cl : Loc) (addr : GoString) (V : WEnv GF)
     (cfg : go_etcd_io.etcd.client.v3.Config) (Γ : DistView) :
-    userCli cl addr V cfg ∗ membersAt (Gg := hG.goose_globalGS) [addr] Γ ⊢
+    userCli cl addr V Γ cfg ∗ membersAt (Gg := hG.goose_globalGS) [addr] Γ ⊢
       ∃ api : Loc, userClientAt cl api [addr] V Γ cfg := by
   iintro ⟨#Hu, #Hms⟩
   iunfold userCli at Hu
-  icases Hu with ⟨#Hnc, #Hnp, #Hcfg, %Htok⟩
+  icases Hu with ⟨#Hnc, #Hnp, #Hcfg, %Htok, #Hut⟩
   ihave ⟨%api, #Hkv⟩ := etcd_dist.kvClient_of_new cl [addr] V Γ $$ [Hnc Hnp Hms]
   · iframe #
   iexists api
@@ -125,11 +127,11 @@ theorem userClientAt_of_userCli [π : NetProtoGS] (cl : Loc) (addr : GoString) (
 /-- A user client of an endpoint serving member `mid` is an auth-on lease client of `mid`. -/
 theorem leaseUserAt_of_userCli [π : NetProtoGS] (cl : Loc) (addr : GoString) (V : WEnv GF)
     (cfg : go_etcd_io.etcd.client.v3.Config) (Γ : DistView) (mid : w64) :
-    userCli cl addr V cfg ∗ etcdAddrAt (Gg := hG.goose_globalGS) addr Γ mid ⊢
+    userCli cl addr V Γ cfg ∗ etcdAddrAt (Gg := hG.goose_globalGS) addr Γ mid ⊢
       ∃ lp : Loc, leaseUserAt cl lp addr V Γ mid cfg := by
   iintro ⟨#Hu, #Ha⟩
   iunfold userCli at Hu
-  icases Hu with ⟨#Hnc, #Hnp, #Hcfg, %Htok⟩
+  icases Hu with ⟨#Hnc, #Hnp, #Hcfg, %Htok, #Hut⟩
   ihave #Hnc' := Hnc
   iunfold isNewClient at Hnc'
   icases Hnc' with ⟨-, -, -, -, ⟨%lp, #Hlf, -⟩, -⟩
