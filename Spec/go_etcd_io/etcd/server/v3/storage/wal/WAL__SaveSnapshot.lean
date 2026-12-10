@@ -51,7 +51,8 @@ file the program owns wholly, whose writer is generic: `W` accepted, `B` broken,
 what an fdatasync of the file makes of `W out`, `walPreSyncOk`): the record encoded after what the encoder
 holds, within the encoder's `2^47` bound (`lim < 2^47`, `Create`'s segment size). Success: the encoder empty,
 its CRC after the record, everything accepted and synced (`S`). Error: the encoder holds anything, the writer
-in some broken or accepted state (`Create` only closes the file then). The tail's offset (`w.tail().Seek`)
+in some broken state, or in an accepted state after a failed fdatasync, which witnesses that the file system
+can fail on an inode (`¬ FsNoErrIno`, `walPreSyncOk`; `Create` only closes the file then). The tail's offset (`w.tail().Seek`)
 is the writer's accepted length (`walPreSeekOk`); `w.fp` is nil (no pipeline yet), so it never cuts. -/
 abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.spec (P : WalPbIn GF) (Mr : WalMarshal) : Prop :=
   ∀ (R : Roots) (jr : Ino) (r : GoString) (w : Loc) (dir : GoString) (st : WalSnapSt GF) (sp : Loc)
@@ -92,7 +93,7 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.spec (P : WalPbIn 
               Sr (out ++ pend ++ snapFrame Mr c md al)) ∨
            (⌜err ≠ GoInterface.nil⌝ ∗ ∃ (c' : w32) (pend' : List w8),
               ownEncoder e (wal.fileWi f) c' pend' ∗
-              ((∃ a b : List w8, Br a b) ∨ (∃ o : List w8, Wr o))))) }}
+              ((∃ a b : List w8, Br a b) ∨ (∃ o : List w8, ⌜¬ Fs.FsNoErrIno⌝ ∗ Wr o))))) }}
 
 end spec
 
