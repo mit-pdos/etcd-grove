@@ -2464,3 +2464,71 @@ names `watchClientAt`/`etcdAddrAt`, whose service tables (`etcdSvcW`: `etcdKvSvc
 
 Next: `etc/tcb-report.py --check` on the VM (`tmp/pg4/tcb.sh`; every fingerprint through `kvInv` moves, no `--update`);
 then S5 (the real pins `srvW`/`srvWp`/`srvWg` at `NewLessor`), S6 (`eo` inside `kvMainN`), S8 (`gs`).
+
+## pg7 (2026-12-10, promise ghost session 7, branch `lease-promise-ghost/2026-12-10`: S5 planned, not started; blocked on S6/S8)
+
+No code changed. S5 (the real pins `srvW`/`srvWp`/`srvWg` at `NewLessor`) is planned below; its ledger entry is
+"2026-12-10 pg7 (S5, proposed)". It stopped on the brief's STOP rule: every pin needs a fact of S6 or S8, and none can
+be carried without a `sorry` as a named conjunct, because the parts that do belong to S5 are themselves new
+apply-thread invariants (below).
+
+**Why it is blocked.**
+- All three pins (`LeaseTimeGhost.lean:432,461,472`, S1) start with `ε ↪[γk.lt.eo]□ some γl`. `eo` has no authority
+  (`KVNames.lt.eo = 0`; S6 puts it in `kvMainN`'s body, minted at the claim's commit and spent in `leasePromote`).
+  Today nothing can produce the token, so no use of a real pin can be proved.
+- `srvWg`'s stamp `id ↪[γk.lt.gs]□ τ0` is S8's (`gs` unallocated).
+- A placeholder (`srvWpPfx`/`srvWgPfx`: the pins without `eo`/`gs`, swapped at S6/S8) would avoid the `sorry` for
+  those parts. But the prefix facts left in it are not available either (items 2 and 3 below). So S5 is not a
+  one-session step. **Proposal for coordinator-E: do S6 first, or S5 and S6 together.** `leasePromote` is where the
+  `eo` token is spent and also where `Promote`'s `Wp` is built.
+
+**The threading plan (who supplies `W` at each lessor call).**
+1. **`NewLessor`** (`NewServer.lean:874`, `NewServerR.lean:1003`): the pins become `srvW ρ.rd.kv`, `srvWp ρ.rd.kv`,
+   `srvWg ρ.rd.kv`, with the law `srv_wvLaw`. Then `srvWPins γl` becomes `srvWPins γk γl` and `γk` enters `lessorEpoch`,
+   `lessorEpochO`, `lessorOk` (its `Promote`/`Demote` triples), `srvLessorEpoch`, `srvLeaseFacts`, `srvLR`, `srvLpFix`,
+   `srvEnvOk` and `isServer` (`InvApplier.lean`). This is a parameter ripple of about 15 definitions.
+   - Rejected alternative: an existential `γk` in `lessorEpoch`. Agreement of the saved predicates gives only
+     `▷ (W ≡ W')`, never `γk = γk'`, and the producers need the `γk` of `kvInv`.
+2. **`Grant`** (`LeaseGrant`'s apply, `apply.leLend`, `Chain.lean:2907`):
+   - Today `E.LE c` lends `∀ id, Wg γl id ε`. With real pins that is false, because `Wg` holds only of a granted id.
+   - `leLend`'s shape changes (apply package, a spec-level definition): it lends `epochEnded γl ε ∨ □ (∀ id,
+     E.GrantEv id ε -∗ Wg γl id ε)`, where `E.GrantEv` is a new `AEnv` field that `LeaseGrant`'s arm supplies.
+   - The server's `E.GrantEv`: an rlog lower bound of the prefix through the grant entry, `id ∉ kvLeases γk Pc`, and
+     the `gs` stamp (S8).
+   - `srvLessorEpoch s γk γl c` must carry `epochEnded γl ε ∨ (ε = uint.nat c ∧ ∃ Pc, monoListLbOwn γk.rlog Pc ∗
+     ⌜lastIsClaim γk Pc ε⌝)`, which is new. `ApplyLeasePrimary` gives the first arm at a foreign claim
+     (`leaseDemote`, r36's `epochEnded`) and the second at its own (`leasePromote`, recording the prefix through
+     its claim entry).
+3. **`Promote`** (`leasePromote` via `ApplyLeasePrimary`): the approved pre change `□ (∀ id, Wp γl id n)` → `leaseLiveList
+   γl L ∗ [∗list] id ∈ L, □ Wp γl id n` (`notes/lease-stage-b.md` §2.1). `leaseLiveList` does not exist yet.
+   - **Lessor side:** a fraction of the owner's live-set share (`leaseFrag γl q L`). The owner's half is in
+     `leaseOwnW`. `Promote`'s proof (`lessor__Promote.lean:377,889`, where `HWp` is applied to a map key) gets `k ∈ L`
+     from `lessorMu`'s half and `HL`.
+   - **Server side:** `ApplyLeasePrimary` does not hold the owner's share. It is in the store's owner resource,
+     inside apply's `kvRest`/`leasesLive` (`lessorUserW`). The claim arm of `dispatch` (`apply.lpOk`) must lend a
+     fraction of it through `ApplyLeasePrimary.spec` → `leasePromote.spec` → `lessorOk`'s `Promote` triple.
+   - **`Wp` of each id:**
+     - `eo`: S6's spend;
+     - the prefix `P` through the claim entry: the applied log's rlog lower bound, with `γk.rlog = γ.raft.log`;
+     - `id ∈ kvLeases γk P`: from `L` being the mvcc state's live set (`txn.leasesKnown L (stateAfter log)`) and the
+       KV model's equivalence (`kvModel_eqv`);
+     - `Nodup`: `kv_grantIds_nodup`.
+4. **`Renew`** (`leaseRenewAsPrimary`), **`Revoke`**, **`Demote`**, **`Recover`**: none of their current specs take
+   `W`. §2.1's `□ lessorW` forms are not in them. There is nothing for S5. S8's renew mint reads `srvW` from `Renew`'s
+   post once `Renew` gains it.
+5. **`Expired`** (`revokeExpiredLease`): its post gives `□ lessorWp`/`□ lessorWg` at the pins. S9 reads them.
+
+**Spec changes (planned, none made):**
+- `lease.lessor.Promote.spec`'s pre: `□ (∀ id : w64, lessorWp γl id n)` → `leaseLiveList γl L ∗ [∗list] id ∈ L, □
+  lessorWp γl id n` (approved, #84 7584980576).
+- `lessorOk`'s `Promote` triple, `leasePromote.spec` and `ApplyLeasePrimary.spec`: the live-list fraction, given back.
+- `apply.leLend`: `Wg` under the grant's evidence.
+- `srvLessorEpoch`: the epoch is ended or primary at the claim, with its prefix.
+
+**Axioms whose meaning will move (none yet):**
+- No axiom's text names `lessorOk`, `lessorEpoch`, `srvLessorEpoch`, `srvLpFix`, `isApplyLessor`, `leLend`,
+  `NewLessor`, `leasePromote`, `ApplyLeasePrimary` or `lessor.Promote`. This is from a grep of the 329 files that
+  declare an axiom; the only hit, `ServeDistR.lean`, is a draft definition, not an axiom.
+- Through `isServer`/`srvEnvOk`/`srvLpFix`, S5 will move, as premises, the axioms that reach the server's
+  environment: expected to be `Serve_dist.wp_proof`, `etcd_noRefusal` and `etcd_noOtherRefusal` (pg6's set). Confirm
+  with `etc/tcb-report.py --check`. `/shared/tmp/ps2/f12/fpwalk.py` does not exist.

@@ -34733,3 +34733,28 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
 - **Change (before → after):** the module's path and header only; `Start.lean` imports the new path. No statement,
   `Link` hypothesis or axiom text changes; no fingerprint moves (the declaration is unchanged, only its module).
 - **Decision:** coordinator-E (the pg6 brief, R2 approved).
+
+## 2026-12-10 pg7 (S5 of the promise ghost, proposed; not made): the server's real lessor pins and `Promote`'s live list
+
+- **Spec:** `lease.lessor.Promote.spec` (`Spec/go_etcd_io/etcd/server/v3/lease/lessor__Promote.lean`). With it:
+  `lessorOk`'s `Promote` triple, `EtcdServer.leasePromote.spec`, `EtcdServer.ApplyLeasePrimary.spec`, `apply.leLend`
+  (`apply/Chain.lean`), `srvLessorEpoch`/`lessorEpoch`/`srvWPins` (`InvApplier.lean`), and the server's pins at
+  `NewLessor` (`NewServer.lean`, `NewServerR.lean`).
+- **Defect:** the server passes `True` for `W`/`Wp`/`Wg` (`srvWPins`), so the lessor's `.promote`/`.grant` entries
+  carry no payload. `revokeExpiredLease`'s close (`closeOkK_of_seal`, S9) needs that payload: the epoch's owner, the
+  live prefix, and the grant stamp. `Promote.spec` states `Wp` of every id (`∀ id`), which no real `Wp` satisfies.
+- **Evidence:** `tmp/s23-plan.md` S5 and §4; `notes/lease-stage-b.md` §2.1 (the live-list form) and pg7 (the threading,
+  who supplies `W` at each lessor call).
+- **Proposed change (before → after):**
+  - `Promote.spec`'s pre: `□ (∀ id : w64, lessorWp γl id n)` → `leaseLiveList γl L ∗ [∗list] id ∈ L, □ lessorWp γl
+    id n`. `leaseLiveList` is new: a fraction of the owner's live-set share.
+  - `leLend`: lends `Wg` only under the grant's evidence, or `epochEnded`.
+  - `srvLessorEpoch`: ended, or primary at the claim with its prefix.
+  - The pins: `srvW γk`, `srvWp γk`, `srvWg γk` at `γk = ρ.rd.kv`.
+- **Status:** not made. Every pin begins with the `eo` token, which is S6's, and `srvWg` holds the `gs` stamp, which is
+  S8's. The prefix facts S5 owns need new apply-thread invariants (`notes/lease-stage-b.md` pg7). Proposed order: S6
+  before or with S5.
+- **Axioms:** no text changes. When it is made, the premises of the axioms that reach `isServer` move (expected:
+  `Serve_dist.wp_proof`, `etcd_noRefusal`, `etcd_noOtherRefusal`). `Promote.spec`'s fingerprint rows go to M6's
+  follow-up packet.
+- **Decision:** `Promote`'s pre change approved by coordinator-E (#84 7584980576). The rest is pending (S6's order).
