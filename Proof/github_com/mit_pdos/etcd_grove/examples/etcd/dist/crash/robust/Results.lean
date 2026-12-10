@@ -8,7 +8,10 @@ The robust scaffold's (#92) results, as tcb roots, so that `etc/tcb-report.py` s
 - `I_slot_laws`: today's slot realizes the facade's laws;
 - `I_comp_laws`: the component realization's laws (`CompLaws.lean`), over the named restart and crash laws
   (M5 obligations) and resting on CompLaws' `sorry`s (`I_comp_boot_fresh`, and `I_comp_crash`'s four parked haves):
-  `SCAFFOLD.md`.
+  `SCAFFOLD.md`;
+- `I_comp_lawsPK` (M5): `I_comp_laws` at `P := compPK`, with `newServerR.law`, `newServerF.law` and `memBootFK.law`
+  discharged by `RestartGlue.lean`'s glues over `specCaseComp (compK …)`, `bootRestartK.law`/`bootFirstK.law` and
+  `compSWAlloc.law`, at theorem A's deployment facts.
 
 Each is restated with its own statement (`type_of%`), under `Robust.Results`. A linking module.
 -/
@@ -17,6 +20,7 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.ThmA
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.SlotRealize
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.CompLaws
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.RestartGlue
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.bootonly.BootOnlyRobust
 
 @[expose] public section
@@ -45,6 +49,9 @@ theorem I_slot_laws : type_of% @Robust.I_slot_laws := @Robust.I_slot_laws
 /-- The component realization's laws (rests on CompLaws' `sorry`s). -/
 theorem I_comp_laws : type_of% @Robust.I_comp_laws := @Robust.I_comp_laws
 
+/-- M5: the component realization's laws at `P := compPK`, the glues applied. -/
+theorem I_comp_lawsPK : type_of% @Robust.I_comp_lawsPK := @Robust.I_comp_lawsPK
+
 end Results
 end Robust
 end etcd_dist
@@ -59,3 +66,4 @@ end
 #print axioms Perennial.EtcdGrove.etcd_dist.Robust.Results.etcdBootOnly_viaSlot
 #print axioms Perennial.EtcdGrove.etcd_dist.Robust.Results.I_slot_laws
 #print axioms Perennial.EtcdGrove.etcd_dist.Robust.Results.I_comp_laws
+#print axioms Perennial.EtcdGrove.etcd_dist.Robust.Results.I_comp_lawsPK
