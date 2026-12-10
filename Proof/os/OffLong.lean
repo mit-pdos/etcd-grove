@@ -17,6 +17,7 @@ public import Proof.os.WriteLongStep
 public import Perennial.Golang.Theory.IfJoin
 public import Proof.os.ErrorOk
 public import Proof.errors.ErrKnown
+public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 
 @[expose] public section
 
@@ -316,7 +317,7 @@ theorem os.File.Write.wp_longK
   wp_apply wp_osPWriteStart fd (o + nnv) ((data.drop nnv.toNat).take (A' - nnv.toNat)) dq d mj
     ((ys.drop nnv.toNat).take (A' - nnv.toNat))
     CoPset.subseteq_top hwr hoffv' (by rw [hoffv, hmsz]; exact hS) hdne
-    (by rw [hoffv, hdl, hy2, hyl, hmsz]; omega)
+    (by rw [hoffv, hdl, hy2, hyl, hmsz]; omega_only [hA'l])
     $$ Hinv Hosfd Hm [Hbs2] [Hc2] as %t %nst %- Hosfd Ht
   · rw [hoffv]; iexact Hbs2
   · rw [hoffv, hdl, hmaps, hend]
@@ -375,8 +376,8 @@ theorem os.File.Write.wp_longK
         os.pwPostE m o.toNat A' (max j (nnv.toNat + k)) (if k = A' - nnv.toNat then A' else E)) :=
     .inr ⟨by omega, rfl⟩
   have hnn1 : nnv.toNat ≤ max j (nnv.toNat + k) := by omega
-  have hAn1 : A' ≤ nnv.toNat + 0x40000000 := by omega
-  have hsln := wl_len_eq sl data.length hslz (by omega)
+  have hAn1 : A' ≤ nnv.toNat + 0x40000000 := by omega_only [hA'd]
+  have hsln := wl_len_eq sl data.length hslz (by omega_only [h0, hmax])
   by_cases he4 : e = W64 4
   · rw [decide_eq_true he4]
     try wp_auto
@@ -431,7 +432,7 @@ theorem os.File.Write.wp_longK
     have hfk : nnv.toNat + k = data.length := by
       have := congrArg BitVec.toNat hfull; rw [hnk, hsln, hlenN] at this; exact this
     have hA' : A' = data.length := by omega
-    have hjn : max j (nnv.toNat + k) = data.length := by omega
+    have hjn : max j (nnv.toNat + k) = data.length := by omega_only [hj', hfk, hA']
     have hkA : k = A' - nnv.toNat := by omega
     ihave #Hokn := (EtcdGrove.fmtErrorOkOrNil_nil (GF := GF))
     ihave #Hkn := (osErrKnown_nil (GF := GF))
@@ -458,7 +459,7 @@ theorem os.File.Write.wp_longK
       intro hc; apply hfull; apply BitVec.eq_of_toNat_eq
       rw [hnk, hsln, hlenN]; exact hc
     have hnl' : (nnv + W64 k).toNat < data.length := by rw [hnk]; omega
-    have hnn2 : (nnv + W64 k).toNat ≤ max j (nnv.toNat + k) := by rw [hnk]; omega
+    have hnn2 : (nnv + W64 k).toNat ≤ max j (nnv.toNat + k) := by rw [hnk]; omega_only []
     have hAn2 : A' ≤ (nnv + W64 k).toNat + 0x40000000 := by rw [hnk]; omega
     wp_for_post
     inext

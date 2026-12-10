@@ -11,6 +11,7 @@ public import Spec.encoding.base64.assemble64
 public import Spec.internal.byteorder.BEPutUint32
 public import Spec.internal.byteorder.BEPutUint64
 public import Proof.encoding.base64.Lemmas
+public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 
 @[expose] public section
 
@@ -291,16 +292,16 @@ theorem base64.Encoding.Decode.wp_proof
               isplitl [Henc Hdm Hpad Hstrict]
               · iapply base64.enc_close e enc dqe Hnn; unfold base64.encFields; iframe
               iframe; ipureintro
-              refine ⟨rfl, hlen', by word, by word, fun hok => ⟨fun h => absurd h (by intro h'; cases h'), fun hb => ?_⟩⟩
+              refine ⟨rfl, hlen', by (clear_props_except [Hinv', Hsl, hc1, hq4, hq5]; word), by (clear_props_except [Hinv', hq3, hq5, hroom]; word), fun hok => ⟨fun h => absurd h (by intro h'; cases h'), fun hb => ?_⟩⟩
               exact absurd ((Hinv'.2.2.2.2.2.2 hok).1 hb) ((hq7 hok).2 (by intro h'; cases h'))
             · -- no error: on
               try wp_auto
               wp_for_post
               iframe; iexists n + ninc, si', _; iframe; ipureintro
-              refine ⟨hlen', by word, hq3, by word, by word, ?_, fun hok => ?_⟩
+              refine ⟨hlen', by (clear_props_except [Hinv', hq2]; word), hq3, by word, by word, ?_, fun hok => ?_⟩
               · rcases hq6 rfl with ⟨h3, h4⟩ | h
                 · rcases Hinv'.2.2.2.2.2.1 with ⟨k, hk1, hk2⟩ | h'
-                  · exact .inl ⟨k + 1, by word, by word⟩
+                  · exact .inl ⟨k + 1, by (clear_props_except [Hinv', Hsl, h3, hc1, hdm, hk1, hpad, hroom, hstrict]; word), by (clear_props_except [Hinv', Hsl, h3, hc1, hdm, hk1, hpad, hq5, hroom, hstrict]; word)⟩
                   · exfalso; omega
                 · exact .inr h
               · exact (Hinv'.2.2.2.2.2.2 hok).trans (base64.quantumOk_iff ((hq7 hok).1 rfl))
@@ -360,9 +361,9 @@ theorem base64.Encoding.Decode.wp_proof
             wp_for_post
             iframe; iexists n + W64 6, si + W64 8, _; iframe; ipureintro
             refine ⟨by rw [List.length_append, List.length_take, hbs', List.length_drop]; have := Hinv'.1; have := Hinv'.2.2.2.2.1; word,
-              by word, by word, by word, by word, ?_, fun hok => ?_⟩
+              by word, by (clear_props_except [Hdl, Hdw, Hif, Hinv', Hnn, Hsl, Hsw, hD, hL, hc1, hc2, hcbf, hdm, hidxf, hnw, hpad, hroom, hsb, hstrict, hw, hx0]; word), by (clear_props_except [Hdl, Hdw, Hif, Hinv', Hnn, Hsl, Hsw, hD, hL, hc1, hc2, hcbf, hdm, hidxf, hnw, hpad, hroom, hsb, hstrict, hw, hx0]; word), by (clear_props_except [Hdl, Hdw, Hif, Hinv', Hnn, Hsl, Hsw, hD, hL, hc1, hc2, hcbf, hdm, hidxf, hnw, hpad, hroom, hsb, hstrict, hw, hx0]; word), ?_, fun hok => ?_⟩
             · rcases Hinv'.2.2.2.2.2.1 with ⟨k, hk1, hk2⟩ | h
-              · exact .inl ⟨k + 2, by word, by word⟩
+              · exact .inl ⟨k + 2, by (clear_props_except [Hdl, Hdw, Hif, Hinv', Hnn, Hsl, Hsw, hD, hL, hc1, hc2, hcbf, hdm, hi0, hidxf, hk1, hnw, hp0, hpad, hroom, hsb, hstrict, hw, hx0]; word), by (clear_props_except [Hdl, Hdw, Hif, Hinv', Hnn, Hsl, Hsw, hD, hL, hc1, hc2, hcbf, hdm, hi0, hidxf, hk1, hnw, hp0, hpad, hroom, hsb, hstrict, hw, hx0]; word)⟩
               · exfalso; omega
             · refine (Hinv'.2.2.2.2.2.2 hok).trans ?_
               rw [show sint.nat (si + W64 8) = sint.nat si + 4 + 4 by word]
@@ -421,7 +422,7 @@ theorem base64.Encoding.Decode.wp_proof
             by_cases hc2 : sint.Z (W64 4) ≤ sint.Z (dst.len - n)
             · rw [decide_eq_true hc2, base64.ite_tt]
               have hw : sint.Z si + 4 ≤ s.length := by
-                have h := hc1; have := Hinv'.2.2.1; word
+                have h := hc1; have := Hinv'.2.2.1; (clear_props_except [Hsl, hc1]; word)
               have hnw : sint.Z n + 4 ≤ d.length := by
                 have h := hc2; have := Hinv'.2.2.2.2.1
                 have := Hinv'.1; word
@@ -542,16 +543,16 @@ theorem base64.Encoding.Decode.wp_proof
                   isplitl [Henc Hdm Hpad Hstrict]
                   · iapply base64.enc_close e enc dqe Hnn; unfold base64.encFields; iframe
                   iframe; ipureintro
-                  refine ⟨rfl, hlen', by word, by word, fun hok => ⟨fun h => absurd h (by intro h'; cases h'), fun hb => ?_⟩⟩
+                  refine ⟨rfl, hlen', by (clear_props_except [Hinv', Hsl, hc1, hq4, hq5]; word), by (clear_props_except [Hinv', hq3, hq5, hroom]; word), fun hok => ⟨fun h => absurd h (by intro h'; cases h'), fun hb => ?_⟩⟩
                   exact absurd ((Hinv'.2.2.2.2.2.2 hok).1 hb) ((hq7 hok).2 (by intro h'; cases h'))
                 · -- no error: on
                   try wp_auto
                   wp_for_post
                   iframe; iexists n + ninc, si', _; iframe; ipureintro
-                  refine ⟨hlen', by word, hq3, by word, by word, ?_, fun hok => ?_⟩
+                  refine ⟨hlen', by (clear_props_except [Hinv', hq2]; word), hq3, by word, by word, ?_, fun hok => ?_⟩
                   · rcases hq6 rfl with ⟨h3, h4⟩ | h
                     · rcases Hinv'.2.2.2.2.2.1 with ⟨k, hk1, hk2⟩ | h'
-                      · exact .inl ⟨k + 1, by word, by word⟩
+                      · exact .inl ⟨k + 1, by (clear_props_except [Hinv', Hsl, h3, hc1, hk1]; word), by (clear_props_except [Hinv', Hsl, h3, hc1, hk1, hq5]; word)⟩
                       · exfalso; omega
                     · exact .inr h
                   · exact (Hinv'.2.2.2.2.2.2 hok).trans (base64.quantumOk_iff ((hq7 hok).1 rfl))
@@ -596,9 +597,9 @@ theorem base64.Encoding.Decode.wp_proof
                 wp_for_post
                 iframe; iexists n + W64 3, si + W64 4, _; iframe; ipureintro
                 refine ⟨by rw [List.length_append, List.length_take, hbs', List.length_drop]; have := Hinv'.1; have := Hinv'.2.2.2.2.1; word,
-                  by word, by word, by word, by word, ?_, fun hok => ?_⟩
+                  by word, by (clear_props_except [Hsl, hc1]; word), by (clear_props_except [Hdl, Hinv', hc2]; word), by (clear_props_except [Hinv', Hsl, hc1, hroom]; word), ?_, fun hok => ?_⟩
                 · rcases Hinv'.2.2.2.2.2.1 with ⟨k, hk1, hk2⟩ | h
-                  · exact .inl ⟨k + 1, by word, by word⟩
+                  · exact .inl ⟨k + 1, by (clear_props_except [Hinv', Hsl, hc1, hk1]; word), by (clear_props_except [Hinv', Hsl, hc1, hk1]; word)⟩
                   · exfalso; omega
                 · refine (Hinv'.2.2.2.2.2.2 hok).trans ?_
                   rw [show sint.nat (si + W64 4) = sint.nat si + 4 by word]
@@ -710,7 +711,7 @@ theorem base64.Encoding.Decode.wp_proof
                 refine ⟨hlen', by word, hq3, by word, by word, ?_, fun hok => ?_⟩
                 · rcases hq6 rfl with ⟨h3, h4⟩ | h
                   · rcases Hinv'.2.2.2.2.2.1 with ⟨k, hk1, hk2⟩ | h'
-                    · exact .inl ⟨k + 1, by word, by word⟩
+                    · exact .inl ⟨k + 1, by (clear_props_except [Hinv', Hsl, h3, hc1, hk1]; word), by (clear_props_except [Hinv', Hsl, h3, hc1, hk1, hq5]; word)⟩
                     · exfalso; omega
                   · exact .inr h
                 · exact (Hinv'.2.2.2.2.2.2 hok).trans (base64.quantumOk_iff ((hq7 hok).1 rfl))

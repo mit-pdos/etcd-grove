@@ -44,3 +44,16 @@ What `clusterImageOk_restModel.spec` took at crk-noax: the server's raft log inv
 image (`restModel_clusterImageOk`, `ClusterImageRest.lean`, after `srvRLogLb_prefix`), proved, and the hypothesis goes.
 With F12's (A) the conclusion is at `restModelAt 0 boot (min (uint.nat i) boot.length) L` and G12b goes too
 (`srvRLogLb_prefix`'s second case, `L` a prefix of the boot log, is the boot window).
+
+## What was done (approved #84 7579604207; landed separately, before F12)
+
+The hypothesis is **retired**, not restated: `bootClusterImageR.spec` and its `Link` hypothesis are deleted. The restart
+branch (`bootstrapRestartBranch`, `robust/BootRestartG`) derives `Finalize`'s image tie itself, `image_clusterImageOk`
+(`BootClusterImage.lean`): the image's three membership buckets are the rest model's (`bkRestAtNAL`, tracked by the
+`KBReal`'s parameters, `schema.kb_RB`), given that the rest model's own buckets are an image of its members. That fact is
+a new conjunct of every restart contract's pure premise (beside `clusterVerLogOk`, the pair `Hcv`: `bootstrapCrashContract`,
+`bootstrapRestartContract`/`bootstrapAtR`, `bootstrapCrashContractK`, `bootRestartS`, the restart-branch specs), so the
+contracts claim less. Their one producer, `NewServerR` (the graceful restart, both snapshot cases), proves it by
+`restart_clusterImageOk` from `srvRaftLogInv ⟨γ, [], 0⟩` and `srvRLogLb ⟨γ, [], 0⟩ A` (`pre = []`, `ai0 = 0`, `i = |A|`,
+`bootLen ≤ i`), which it already held for `restart_imageConf`. The crash contracts have no producer on `lean` (their
+consumers take them as hypotheses: `bootRestartK.law`'s `Bt`, `hCrashC`).
