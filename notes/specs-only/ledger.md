@@ -29715,6 +29715,64 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   identical after the edit.
 - **Decision:** the coordinator, via the H7 lead, approved 2026-12-09.
 
+### 2026-12-09 #92 H7-D10e: D10, the open's payload holds `γdb` whole (A2 + P1/S1/S2, `KBord`, `KBpre`)
+- **Spec/def:** `dataKB`, `DataG` (+`γdt`, −`γtic`/`γtout`), `DataCl` (+`KBord`, +`KBnone`/`KBpre`), `dataBodyAt`'s
+  open arms, `recHandle`, `dataBodyCrashAt` (post `dataAbsCrashP`), `dataCarry`'s not-born arm, `dataKBT`/`dataTornMd`/
+  `ICT`/`OutT` (deleted) (`robust/DataRep.lean`, `robust/DataFirstOpen.lean`); `dataKBStep.law` (proving-2's,
+  `robust/DataRestartOpen.lean`): text unchanged, now a theorem (`dataKBStep_holds`). No proving-2 law text moves.
+- **Defect:** F1 (the entry "`dataKBStep.law` is refutable" above): the payload's `γdb` half against the body's makes
+  `kbStepI`/`kbSyncI` over `dataKB` unprovable, `bootRestartS_holds` vacuous, and forced the torn open's frozen payload
+  (`dataKBT`), whose certificate law `btfTornIc.law` is false (entry above). Two findings of the D10 edit (H7-D10e):
+  (F-a) `KBord` guarded by a persistent `KBimg`, as first ruled, cannot prove the step: `kbStepI` never holds `KBimg`, and
+  `KBc Dn S` cannot be both in the payload and inside a conditional tie (`KBc ⊢ KBc ∗ □(KBimg -∗ ⌜φ⌝)` does not follow:
+  srvKBF's pre-image arm, `γi ½ false`, refutes `γi` shot only non-persistently). (F-b) a pre-birth crash at the WAL's
+  `.pending` phase is reached (`dataBirthCrash` reads the not-born carry's `∀ k` at `.pending`): the tie must track
+  `dbLive` from the open, unguarded.
+- **Change:** (A) `dataKB g cl Dl Dc := ghostVar γdb 1 (Dl, Dc) ∗ cl.KBc Dl Dc ∗ dataKBTie g cl Dl Dc`, the tie
+  `∃ w, ghostVar γdt ½ w ∗ ⌜w.1 ≤ idx Dl ∧ w.1 ≤ idx Dc ∧ (dbLive w.2 → dbLive Dl ∧ dbLive Dc)⌝` (S1: `γdt` a plain
+  ghost variable in halves, the body's half `(x, D0)` in the open arms; reset by the body where it holds both halves:
+  the opens' glue, `ren`). (S2) the open arms keep `dataDbTie d Dl Dc`, read as the pair **at the open** (the abstract
+  state frozen at the open's commit); the body's `γdb` half is replaced by the `γdt` half. (P1) one pure client law,
+  unguarded: `KBord : KBc Dl Dc ⊢ ⌜idx Dl ≤ idx Dc ∧ (dbLive Dl → dbLive Dc)⌝`, which makes the step a theorem.
+  `dataBodyCrashAt`'s post relaxes at the open phases to `dataAbsCrashP ph d d'` (`dataAbsCrash d d'`, or an open arm and
+  `d'` at rest at a `db` with `d`'s images): the backend the crash leaves is the payload's, which the member reads only
+  through `cl.KBc D' D'` (coordinator's condition: `hdc` stays unconsumed in `compCrash_born`/`compCrash_unbornF`,
+  `dataIdle` unread). `dataCarry`'s not-born `∀ k` clause takes `k ≠ .none ∨ C.preCreate (d'.db)` (the `.none` case
+  behind `dataPreNone`, from the new law `KBpre : KBc D D ∗ KBnone ⊢ ⌜C.preCreate D⌝` with its witness field `KBnone`).
+  The torn path uses `dataMdG` (the client's certificate, `dataIcLaw`): the torn OPEN item dissolves, `btfTornIc.law` and
+  ruling (b) are unnecessary.
+- **Evidence (P1's condition, coordinator):** srvKBF's pre-image arm (BackendKeep:194-198) admits the pair (meta, ∅),
+  which Go cannot reach (etcd `9472867`): a pair belongs to one open of one file (`kbStepI`/`kbSyncI`; an open starts at
+  `(D0, D0)`), so (meta, ∅) needs a commit deleting `meta`; `CreateMetaBucket` is `CreateBucketIfNotExists`
+  (`schema/cindex.go:30-34`, `backend/batch_tx.go:136-145`); `defragdb` copies every bucket (`backend.go:830-836`) into
+  the file renamed over `db` (`:591`); the only `UnsafeDeleteBucket` in `server/` is `membership.go:70` (`Cluster`); a
+  snapshot's install (`OpenSnapshotBackend`, `storage/backend.go:66-80`) and `removeBackendDurably` are new opens.
+  `KBpre`: `bootstrap.go` `CreateMetaBucket` (319) and `maybeDefragBackend` (321) run before `wal.Create` (871);
+  witnessed at srvKBF with `γc` unshot (`srvKBF_KBpre`). M5 owes `KBord` at srvKBF: (a) image arm (index order and
+  `meta` liveness; the index writers' monotonicity, not taken as given), (b) boot-data arm (liveness), (c) pre-image arm
+  (liveness order): SCAFFOLD rows.
+- **Decision:** coordinator: A2 + KBpre (2026-12-09); P1 approved on the Go condition above (met), S1 and S2 approved
+  (S2: each open arm's docstring says the pair is the one at the open). theorem-loc before and after: 660 / 28,860 /
+  27,331.
+### 2026-12-09 #92 H7-D10e: D10 R1, the recovery's rename at the payload's current data (`dataKBRen` form B, open `hTie`)
+- **Spec/def:** `dataKBRen` (form B: `kbRenB cl.KBc cl.idx Ds`, was `□ (KBc D D ==∗ KBc D Ds)`), `dataQrJ` (abstract
+  state `dataRenPend { d with db := some Dn } Ds`, `∃ Dn`), `dataRen_step`/`dataRecLaw`/`dataRestartModes_of` (no
+  `hidx : idx D ≤ idx Ds`), `dataRen_done` (+`Dq`) (`robust/DataRestartOpen.lean`); `dataKBRev`, `bootRestartS.recover`'s
+  pre (`dataKBRen cl Ds`), `dataRevTake` (`dist/crash/robust/BootRestartComp.lean`). All ours (H7-dataB, D13); no
+  proving-2 law text moves.
+- **Defect:** with D10 the stale open's payload steps (`kbStepI`), so at the rename it is at some `(Dl', Dn')` only
+  floor-tied to the open's `D`; the fixed move at `D` and the `ren` arm's `d.db = some D` no longer meet the file's
+  current data `Dn'`.
+- **Change (R1):** the rename resyncs the payload to `(Dn', Dn')` (`kbSyncI`, `cmtInvKc_sync`), moves it by form B at
+  `idx Dn' ≤ idx Ds`, and puts the `ren` arm at `db := some Dn'`. Witness: `srvKB_kbRenB` (`DataClWitness.lean`, from the
+  image certificate of `Ds`, through `srvKB_step`). `idx Dn' ≤ idx Ds` is an **open proof obligation**, one `sorry`
+  (`hTie` in `dataRen_step`), not a premise or law: Go compares the index of the backend it reads
+  (`storage/backend.go:116-118`), which no spec in reach exports (`specRestartAtM` compares at the pre's `D`). To be
+  discharged by T (the recovery spec's tie) or B1 (the closed data recorded): `recovery-spec-sketch.md` (H7 logs).
+- **Evidence:** no exported root reaches `dataRen_step` (`importers.py --uses`: only `dataRecLaw` →
+  `dataRestartModes_of`, `dataRevTake`, `bootRestartS.recover_holds`, `bootRestartS_holds`, none used by a `Link`/`Results`).
+- **Decision:** the coordinator, via the H7 lead, 2026-12-09: land with the one commented `hTie` provided no
+  sorry-free root regresses (checked before writing it; `tcb-report --roots` after the round).
 ### 2026-12-09 #92 H7-restcrash: `newServerF.law`, `NewServer`'s first-start arm at the component custody
 - **Spec:** `I_comp_laws` / `I_comp_newServer` / `I_comp_newServer_fresh` (CompLaws.lean); new law `newServerF.law`
   (RestartComp.lean, beside `newServerR.law`).

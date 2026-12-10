@@ -73,9 +73,10 @@ theorem freshTie_phase_witness (C : CoupleCtx) (k : WalFresh) :
 /-- **At a pending birth every crash outcome has a live `db`** (`dataBirthCrash`'s `hk` gives `dataBoot_born`'s
 `hdb` and the born carry's `dbLive`), from the carry's tie (`freshTie_crashK`'s output). -/
 theorem pendingBirth_db {C : CoupleCtx} {d' : DataAbs} {b0 b' : DbFresh} {md : WalMeta}
-    (hp : d'.pend = none) (hft : freshTie C d' b') (himp : ∀ k, phaseOk C k b0 → phaseOk C k b')
+    (hp : d'.pend = none) (hft : freshTie C d' b')
+    (himp : ∀ k, phaseOk C k b0 → (k ≠ .none ∨ ∀ D, d'.db = some D → D ≠ ∅ → C.preCreate D) → phaseOk C k b')
     (hk : phaseOk C (.pending md) b0) : ∃ D, d'.db = some D ∧ dbLive D := by
-  obtain ⟨D, rfl, hD⟩ := himp _ hk
+  obtain ⟨D, rfl, hD⟩ := himp _ hk (.inl (fun h => by cases h))
   obtain ⟨-, hout, -, -⟩ := hft
   refine ⟨D, ?_, hD⟩
   rcases hout with h | h
