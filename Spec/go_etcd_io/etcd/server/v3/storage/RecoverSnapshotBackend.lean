@@ -104,6 +104,43 @@ def rsbRecPreM (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Lo
       renamedDur (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir') -∗
       newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D Qc Qo P W Pk (bm is)))
 
+/-- (M′, #92 H7-restcrash 2026-12-09, ledger "M′") **`rsbRecPreM` at the snapshot file's token at code's fraction
+`c1`** (`RecoverSnapshotBackend.spec`'s): `OpenSnapshotBackend.spec`'s `snapHeldQ … c1 F R'`, with what the caller lends
+of the file `F`, and the update adding the caller's share `s1` (`renStep … s1 s2 J F Qr`). `rsbRecPreM` (its text
+unchanged) gives it at `1 none` and the settled durable file (`rsbRecPreM_Q`). -/
+def rsbRecPreMQ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Loc) (md : SnapshotMetadataM)
+    (γo : BNames) (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
+    (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : DBNames) (R' : IProp GF)
+    (c1 : Qp) (s1 : Option Qp) (F : Fs.Ino → IProp GF)
+    (c2 : Qp) (s2 : Option Qp) (bm : Fs.Ino → BModeF HasLC.hasLC GF)
+    (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (Qr : Fs.Ino → IProp GF) : IProp GF :=
+  iprop(isBackend γo P0 W0 Pk0 bo ∗ isStopChansM γo P0 W0 Pk0 bo t ∗ bOpen γo 1 ∗ X ∗
+    commitReq γo P0 Pk0 bo X Y ∗
+    snapHeldQ (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') c1 F R' ∗
+    (∀ is : Fs.Ino, openPre cfg (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk)
+      P D W Pk K (bm is)) ∗
+    ∃ J : Fs.Ino, bPathQ γd (config.backendPathOf cfg.DataDir') c2 J ∗
+    (recClosedM γo t -∗
+      renStep (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir') γd s1 s2 J
+        F Qr) ∗
+    (∀ is : Fs.Ino, fileAtID (config.backendPathOf cfg.DataDir') c2 is J Qr -∗
+      renamedDur (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir') -∗
+      newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D Qc Qo P W Pk (bm is)))
+
+/-- (M′) **The plain bundle at the whole token** (`snapHeldQ_one`). -/
+theorem rsbRecPreM_Q (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Loc) (md : SnapshotMetadataM)
+    (γo : BNames) (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
+    (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : DBNames) (R' : IProp GF)
+    (c2 : Qp) (s2 : Option Qp) (bm : Fs.Ino → BModeF HasLC.hasLC GF)
+    (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (Qr : Fs.Ino → IProp GF) :
+    rsbRecPreM (GF := GF) cfg bo hk md γo P0 W0 Pk0 X Y t P D W Pk K γd R' c2 s2 bm Qc Qo Qr ⊢
+      rsbRecPreMQ cfg bo hk md γo P0 W0 Pk0 X Y t P D W Pk K γd R' 1 none (fun i => onFs (bbolt.fileHoldsMDurS i D))
+        c2 s2 bm Qc Qo Qr := by
+  unfold rsbRecPreM rsbRecPreMQ
+  iintro ⟨#HB, HSC, Hopen, HX, Hreq, Hheld, Hrest⟩
+  ihave Hheld := (snapHeldQ_one _ _ _).2 $$ Hheld
+  iframe HB HSC Hopen HX Hreq Hheld Hrest
+
 /-- The plain caller's bundle is the plain mode's, at the plain update and continuation. -/
 theorem rsbRecPre_M (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Loc) (md : SnapshotMetadataM)
     (γo : BNames) (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
@@ -157,7 +194,9 @@ held resource `Rh`, given beside the wand, which the wand takes on the recovery 
 returns: what the caller lends the recovery (the old backend's whole open token, its stop resources) is not
 lost when the recovery does not happen; until then the skip lost the wand and what it held. ((M1), 2026-12-05,
 coordinator-E #50 7447471832, ledger) With `OpenSnapshotBackend.spec`: the mode a family over the renamed inode
-(`rsbRecPreM`'s `bm : Fs.Ino → BMode`), the success post at the renamed inode (`∃ is`, `(bm is).tagOf`, `bm is`). -/
+(`rsbRecPreM`'s `bm : Fs.Ino → BMode`), the success post at the renamed inode (`∃ is`, `(bm is).tagOf`, `bm is`). (M′,
+#92 H7-restcrash 2026-12-09, ledger "M′") With `OpenSnapshotBackend.spec`: the snapshot file's token at code's `c1`
+(`fracRest c1 s1`, `rsbRecPreMQ`'s `c1 s1 F`), the error post's `snapHeldQ … c1 F R'`. -/
 abbrev storage.RecoverSnapshotBackend.spec : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo sn mp hk : Loc) (dq dq' : DFrac)
@@ -165,11 +204,14 @@ abbrev storage.RecoverSnapshotBackend.spec : Prop :=
     (E : CoPset) (View : MetaCI → IProp GF) (RT BL : IProp GF)
     (γo : BNames) (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
     (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : DBNames) (R' Kr Rh : IProp GF)
+    (c1 : Qp) (s1 : Option Qp) (F : Fs.Ino → IProp GF)
     (c2 : Qp) (s2 : Option Qp) (bm : Fs.Ino → BModeF HasLC.hasLC GF)
     (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (Qr : Fs.Ino → IProp GF),
   cfg.DataDir'.length < 2 ^ 60 →
   -- (bootstrap restart S4-A, 2026-12-02) the metadata at its wire content `o`, whose model is `md`
   (o.map SnapMetaC.model).getD metaZero = md →
+  -- (M′) code's fraction `c1` of the snapshot file's name claim, the caller's share `s1`
+  fracRest c1 s1 →
   -- (B4-R R4 point 3, (F)) code's fraction `c2` of the backend path's claim, the caller's row share `s2`
   fracRest c2 s2 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗ zapLoggerOk cfg.Logger' ∗
@@ -179,7 +221,7 @@ abbrev storage.RecoverSnapshotBackend.spec : Prop :=
           □ (|={⊤,E}=> ∃ m : MetaCI, View m ∗ ⌜m.1 = c⌝ ∗ (View m ={E,⊤}=∗ True)))
        else iprop(⌜c = W64 0⌝)) ∗ Rh ∗
       (⌜uint.Z c < uint.Z md.Index'⌝ -∗ (if beExist then RT else iprop(True)) -∗ Rh -∗
-        rsbRecPreM cfg bo hk md γo P0 W0 Pk0 X Y t P D W Pk K γd R' c2 s2 bm Qc Qo Qr ∗ Kr) }}
+        rsbRecPreMQ cfg bo hk md γo P0 W0 Pk0 X Y t P D W Pk K γd R' c1 s1 F c2 s2 bm Qc Qo Qr ∗ Kr) }}
     (App (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.RecoverSnapshotBackend))
       (Val #cfg)) (Val #(rsbBe bo))) (Val #sn)) (Val #beExist)) (Val #hk))
   {{ (be err : GoInterface), RET (PairV #be #err);
@@ -199,7 +241,7 @@ abbrev storage.RecoverSnapshotBackend.spec : Prop :=
            (⌜err ≠ GoInterface.nil ∧ be = GoInterface.nil ∧ ∃ ss : Loc,
               ¬ (snap.dirReadOk ss ∧ renameOk (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index')
                 (config.backendPathOf cfg.DataDir'))⌝ ∗
-              snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') D R' ∗
+              snapHeldQ (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') c1 F R' ∗
               ∃ J : Fs.Ino, bPathQ γd (config.backendPathOf cfg.DataDir') c2 J)))) }}
 
 end spec

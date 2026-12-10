@@ -54,7 +54,7 @@ theorem storage.RecoverSnapshotBackend.wp_proof
     (hNew : snap.New.spec (GF := GF) (hG := hG))
     (hOSB : storage.OpenSnapshotBackend.spec (GF := GF) (hG := hG)) :
     storage.RecoverSnapshotBackend.spec (GF := GF) (hG := hG) := by
-  intro _ _ cfg bo sn mp hk dq dq' md o beExist c E View RT BL γo P0 W0 Pk0 X Y t P D W Pk K γd R' Kr Rh c2 s2 bm Qc Qo Qr hdd hmo hc2
+  intro _ _ cfg bo sn mp hk dq dq' md o beExist c E View RT BL γo P0 W0 Pk0 X Y t P D W Pk K γd R' Kr Rh c1 s1 F c2 s2 bm Qc Qo Qr hdd hmo hc1 hc2
   subst hmo
   wp_start as ⟨#Hlg, Hmdp, Hsm, Hbe, HRh, Hwand⟩
   ihave #Hrpb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb $$ []
@@ -163,7 +163,7 @@ theorem storage.RecoverSnapshotBackend.wp_proof
     try wp_auto
     ispecialize Hwand $$ %hlt HRTo HRh
     icases Hwand with ⟨Hpre, HKr⟩
-    iunfold rsbRecPreM at Hpre
+    iunfold rsbRecPreMQ at Hpre
     icases Hpre with ⟨#HB, HSC, Hopen, HX, Hreq, Hheld, Hopre, %J, Hpath, Hst, Hkn⟩
     wp_apply hClose γo P0 W0 Pk0 bo X Y t $$ [HSC Hopen HX Hreq] as %cerr ⟨HY, Hstop⟩
     · iframe HSC Hopen HX Hreq; iframe #
@@ -180,7 +180,7 @@ theorem storage.RecoverSnapshotBackend.wp_proof
     · iapply zapLoggerOk_orNil
       iexact Hlg
     try wp_auto
-    wp_apply (hOSB cfg ss sn mp hk dq dq' _ o P D W Pk K γd R' c2 s2 J bm Qc Qo Qr hdd rfl hc2)
+    wp_apply (hOSB cfg ss sn mp hk dq dq' _ o P D W Pk K γd R' c1 s1 F c2 s2 J bm Qc Qo Qr hdd rfl hc1 hc2)
       $$ [$Hpkg $Hss $Hmdp $Hsm $Hheld $Hpath $Hopre $Hst $Hkn] as %be %err ⟨Hmdp, Hsm, Hres⟩
     try wp_auto
     iapply HΦ

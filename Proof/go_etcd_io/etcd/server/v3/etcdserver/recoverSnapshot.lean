@@ -170,7 +170,7 @@ theorem recoverSnapshot.wp_proofAtM (nt : Bool)
     (hCIg : consistentIndex.ConsistentIndex.spec (GF := GF) (hG := hG)) :
     recoverSnapshot.specAtM (GF := GF) (hG := hG) nt Fw FwT Ph Tk := by
   intro _ _ _inj cfg bo hk cil beExist a id cid σ Hs qp CP γA s rt γo Po P0 W0 Pk0 X Y t cl π0 Pn D W γd R' Kr Rh Lk Ir
-    Q c2 s2 bm Qc Qo Qr bmR QcR QoR QrR hdd hdir hdne hia hca hpf hws hbe hsok hntb hπ0 hc2
+    Q c1 s1 F c2 s2 bm Qc Qo Qr bmR QcR QoR QrR hdd hdir hdne hia hca hpf hws hbe hsok hntb hπ0 hc1 hc2
   wp_start as ⟨#Hzlg, Hfiles, Harea, #HisCI, #Hinv, Hst, Hown, Hrt, Htok, #HW0, #Hsup, Hslot, HRh, HQl, Hwand, #HPh,
     Hrev⟩
   -- the old backend's reader slot apart from its meta reads (persistent)
@@ -444,8 +444,9 @@ theorem recoverSnapshot.wp_proofAtM (nt : Bool)
   -- below it: the skip)
   ihave Hrd : iprop(|NC={⊤}=> ∃ (π1 : ApplyPhys) (D1 : Data) (W1 : BNames → IProp GF)
       (γd1 : DBNames) (R1 K1 Rh1 : IProp GF) (Ir1 : BNames → IProp GF)
-      (bm1 : Fs.Ino → BModeF HasLC.hasLC GF) (Qc1 Qo1 : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (Qr1 : Fs.Ino → IProp GF),
-      ⌜(uint.Z γA.m0.1 < uint.Z p.1 → π1.m0.1 = p.1) ∧ (p = basePair σ ∨ nt = false)⌝ ∗
+      (bm1 : Fs.Ino → BModeF HasLC.hasLC GF) (Qc1 Qo1 : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (Qr1 : Fs.Ino → IProp GF)
+      (c1' : Qp) (s1' : Option Qp) (F1 : Fs.Ino → IProp GF),
+      ⌜(uint.Z γA.m0.1 < uint.Z p.1 → π1.m0.1 = p.1) ∧ (p = basePair σ ∨ nt = false)⌝ ∗ ⌜fracRest c1' s1'⌝ ∗
       ((⌜p = basePair σ ∧ π1 = π0 ∧ D1 = D ∧ W1 = W ∧ γd1 = γd ∧ R1 = R' ∧ K1 = Kr ∧ Rh1 = Rh ∧ Ir1 = Ir ∧
             bm1 = bm ∧ Qc1 = Qc ∧ Qo1 = Qo ∧ Qr1 = Qr⌝ ∗
           Fw Q a id cid σ Hs) ∨
@@ -455,16 +456,18 @@ theorem recoverSnapshot.wp_proofAtM (nt : Bool)
       Rh1 ∗
       (⌜uint.Z γA.m0.1 < uint.Z p.1⌝ -∗ (if beExist then metaSlot γo Po bo else iprop(True)) -∗ Rh1 -∗
         recSnapPreM cfg bo hk (SnapMetaC.model (⟨co, some p.1, some p.2, []⟩ : SnapMetaC)) γo P0 W0 Pk0 X Y t
-          cl γA π1 Pn D1 W1 γd1 R1 CP rt K1 c2 s2 bm1 Qc1 Qo1 Qr1 Ir1)) $$ [Hfin HRh Hwand Hrev Hlc1]
+          cl γA π1 Pn D1 W1 γd1 R1 CP rt K1 c1' s1' F1 c2 s2 bm1 Qc1 Qo1 Qr1 Ir1)) $$ [Hfin HRh Hwand Hrev Hlc1]
   · icases Hfin with (⟨%hp, Hf⟩ | ⟨%hp, Hf, HT⟩)
     · subst hp
       iintro Hnc
       imodintro
       iframe Hnc
-      iexists π0, D, W, γd, R', Kr, Rh, Ir, bm, Qc, Qo, Qr
+      iexists π0, D, W, γd, R', Kr, Rh, Ir, bm, Qc, Qo, Qr, c1, s1, F
       isplitr
       · ipureintro
         exact ⟨fun _ => hπ0, Or.inl rfl⟩
+      isplitr
+      · ipureintro; exact hc1
       isplitl [Hf]
       · ileft
         isplitr
@@ -483,12 +486,15 @@ theorem recoverSnapshot.wp_proofAtM (nt : Bool)
         have hmdI : (SnapMetaC.model (⟨co, some p.1, some p.2, []⟩ : SnapMetaC)).Index' = p.1 := rfl
         iintro Hnc
         imod Hrev $$ %p %(SnapMetaC.model (⟨co, some p.1, some p.2, []⟩ : SnapMetaC)) %(⟨hmdI, hltp, hp.2⟩ : _ ∧ _ ∧ _)
-          HT HRh Hlc1 Hnc with ⟨Hnc, %π1, %D1, %W1, %γd1, %R1, %K1, %hπ1, HW⟩
+          HT HRh Hlc1 Hnc with ⟨Hnc, %π1, %D1, %W1, %γd1, %R1, %K1, %c1R, %s1R, %FR, %hπ1, HW⟩
         imodintro
         iframe Hnc
-        iexists π1, D1, W1, γd1, R1, K1, iprop(True), (fun _ => iprop(True)), bmR p D1, QcR p, QoR p, QrR p D1
+        iexists π1, D1, W1, γd1, R1, K1, iprop(True), (fun _ => iprop(True)), bmR p D1, QcR p, QoR p, QrR p D1,
+          c1R, s1R, FR
         isplitr
-        · ipureintro; exact ⟨fun _ => hπ1, Or.inr hp.1⟩
+        · ipureintro; exact ⟨fun _ => hπ1.1, Or.inr hp.1⟩
+        isplitr
+        · ipureintro; exact hπ1.2
         isplitl [Hf]
         · iright
           isplitr
@@ -501,9 +507,12 @@ theorem recoverSnapshot.wp_proofAtM (nt : Bool)
       · iintro Hnc
         imodintro
         iframe Hnc
-        iexists π0, D, W, γd, R', Kr, Rh, (fun _ => iprop(True)), bmR p D, QcR p, QoR p, QrR p D
+        iexists π0, D, W, γd, R', Kr, Rh, (fun _ => iprop(True)), bmR p D, QcR p, QoR p, QrR p D,
+          (1 : Qp), (none : Option Qp), (fun _ => iprop(True))
         isplitr
         · ipureintro; exact ⟨fun h => absurd h hltp, Or.inr hp.1⟩
+        isplitr
+        · ipureintro; rfl
         isplitl [Hf]
         · iright
           isplitr
@@ -515,7 +524,8 @@ theorem recoverSnapshot.wp_proofAtM (nt : Bool)
         exfalso; exact hltp h
   iapply (wp_ncfupd _ _ rfl)
   iintro Hnc
-  imod Hrd $$ Hnc with ⟨Hnc, %π1, %D1, %W1, %γd1, %R1, %K1, %Rh1, %Ir1, %bm1, %Qc1, %Qo1, %Qr1, %hπ1i, Hfs, HRh1, Hwand1⟩
+  imod Hrd $$ Hnc with ⟨Hnc, %π1, %D1, %W1, %γd1, %R1, %K1, %Rh1, %Ir1, %bm1, %Qc1, %Qo1, %Qr1, %c1', %s1', %F1, %hπ1i,
+    %hfr1, Hfs, HRh1, Hwand1⟩
   imodintro
   iframe Hnc
   wp_apply (hRSB cfg bo sn pm' hk (DFrac.own 1) (DFrac.own 1)
@@ -527,7 +537,7 @@ theorem recoverSnapshot.wp_proofAtM (nt : Bool)
       (snapOpenK cl γA π1 Pn Ir1) γd1 R1
       iprop((ghostVar π1.mt (1 : Qp).half π1.m0.1 ∗ dghostVar π1.wr (DFrac.own 1) false ∗
           □ (bootIdx γA.reg γA.dn π1.m0.1 -∗ ⌜π1.m0.1 = W64 0⌝ ∨ □ CP π1.m0.1 π1.m0.2 rt) ∗ K1) ∗
-        (if beExist then applyThread γA s else iprop(True))) Rh1 c2 s2 bm1 Qc1 Qo1 Qr1 hdd rfl hc2)
+        (if beExist then applyThread γA s else iprop(True))) Rh1 c1' s1' F1 c2 s2 bm1 Qc1 Qo1 Qr1 hdd rfl hfr1 hc2)
     $$ [sMeta Hsm HRpre HRh1 Hwand1] as %be' %err' ⟨sMeta, Hsm, Hr⟩
   · iframe sMeta Hsm HRpre HRh1; iframe #
     iintro %hlt HRT HRh
@@ -908,11 +918,13 @@ theorem recSnapPre_M (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo h
     (γd : DBNames) (R' : IProp GF) (CP : w64 → w64 → w64 → IProp GF) (rt : w64) (Kr : IProp GF)
     (Ir : BNames → IProp GF) :
     recSnapPre (GF := GF) cfg bo hk md γo P0 W0 Pk0 X Y t cl γA π0 Pn D W γd R' CP rt Kr Ir ⊢
-      recSnapPreM cfg bo hk md γo P0 W0 Pk0 X Y t cl γA π0 Pn D W γd R' CP rt Kr 1 none (fun _ => .plain)
+      recSnapPreM cfg bo hk md γo P0 W0 Pk0 X Y t cl γA π0 Pn D W γd R' CP rt Kr
+        1 none (fun i => onFs (bbolt.fileHoldsMDurS i D)) 1 none (fun _ => .plain)
         (fun _ => iprop(True)) (fun _ => iprop(True)) (fun i => onFs (bbolt.fileHoldsMDurS i D)) Ir := by
   unfold recSnapPre recSnapPreM
   iintro ⟨Hp, Hmt, Hwr, #Hsp, HKr⟩
   iframe Hmt Hwr Hsp HKr
+  iapply rsbRecPreM_Q
   iapply rsbRecPre_M $$ Hp
 
 /-- (B4-R R4 task 4) **Back from the mode form at the plain modes**: the backend path's claim whole (`bPath_bPathQ`),
@@ -922,11 +934,13 @@ theorem recSnapPreM_plain (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
     (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (Pn : BParams) (D : Data) (W : BNames → IProp GF)
     (γd : DBNames) (R' : IProp GF) (CP : w64 → w64 → w64 → IProp GF) (rt : w64) (Kr : IProp GF)
     (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (Qr : Fs.Ino → IProp GF) (Ir : BNames → IProp GF) :
-    recSnapPreM (GF := GF) cfg bo hk md γo P0 W0 Pk0 X Y t cl γA π0 Pn D W γd R' CP rt Kr 1 none (fun _ => .plain)
+    recSnapPreM (GF := GF) cfg bo hk md γo P0 W0 Pk0 X Y t cl γA π0 Pn D W γd R' CP rt Kr
+        1 none (fun i => onFs (bbolt.fileHoldsMDurS i D)) 1 none (fun _ => .plain)
         Qc Qo Qr Ir ⊢
       recSnapPre cfg bo hk md γo P0 W0 Pk0 X Y t cl γA π0 Pn D W γd R' CP rt Kr Ir := by
-  unfold recSnapPre recSnapPreM rsbRecPre rsbRecPreM
+  unfold recSnapPre recSnapPreM rsbRecPre rsbRecPreMQ
   iintro ⟨⟨#HB, HSC, Hopen, HX, Hreq, Hheld, Hopre, %J, Hpath, -, -⟩, Hmt, Hwr, #Hsp, HKr⟩
+  ihave Hheld := (snapHeldQ_one _ _ _).1 $$ Hheld
   iframe HB HSC Hopen HX Hreq Hheld Hmt Hwr Hsp HKr
   isplitl [Hpath]
   · iapply (bPath_bPathQ _ _).2
@@ -947,10 +961,11 @@ theorem recoverSnapshot.specAt_of_M (nt : Bool)
   intro _ _ _inj cfg bo hk cil beExist a id cid σ Hs qp CP γA s rt γo Po P0 W0 Pk0 X Y t cl π0 Pn D W γd R' Kr Rh Lk Ir
     hdd hdir hdne hia hca hpf hws hbe hsok hntb hπ0
   have h' := h cfg bo hk cil beExist a id cid σ Hs qp CP γA s rt γo Po P0 W0 Pk0 X Y t cl π0 Pn D W γd R' Kr Rh Lk Ir
-    iprop(True) 1 none (fun _ => .plain) (fun _ => iprop(True)) (fun _ => iprop(True))
+    iprop(True) 1 none (fun i => onFs (bbolt.fileHoldsMDurS i D)) 1 none (fun _ => .plain) (fun _ => iprop(True))
+    (fun _ => iprop(True))
     (fun i => onFs (bbolt.fileHoldsMDurS i D))
     (fun _ _ _ => .plain) (fun _ _ => iprop(True)) (fun _ _ => iprop(True)) (fun _ D1 i => onFs (bbolt.fileHoldsMDurS i D1))
-    hdd hdir hdne hia hca hpf hws hbe hsok hntb hπ0 rfl
+    hdd hdir hdne hia hca hpf hws hbe hsok hntb hπ0 rfl rfl
   simp only [openOutM, BModeF.at, BMode.tagOf] at h'
   iintro %Φ ⟨Hpkg, Hzlg, Hfiles, Harea, HisCI, Hinv, Hst, Hown, Hrt, Htok, HW0, Hsup, Hslot, HRh, Hwand, HPh, Hrev⟩ HΦ
   iapply h' $$ [Hpkg Hzlg Hfiles Harea HisCI Hinv Hst Hown Hrt Htok HW0 Hsup Hslot HRh Hwand HPh Hrev]
@@ -969,9 +984,9 @@ theorem recoverSnapshot.specAt_of_M (nt : Bool)
       imod Hrev $$ %p %md %hp HT HRh Hlc Hnc with ⟨Hnc, %π1, %D1, %W1, %γd1, %R1, %K1, %hπ1, HW⟩
       imodintro
       iframe Hnc
-      iexists π1, D1, W1, γd1, R1, K1
+      iexists π1, D1, W1, γd1, R1, K1, 1, none, (fun i => onFs (bbolt.fileHoldsMDurS i D1))
       isplitr
-      · ipureintro; exact hπ1
+      · ipureintro; exact ⟨hπ1, rfl⟩
       iintro Hsl
       iapply recSnapPre_M
       iapply HW $$ Hsl

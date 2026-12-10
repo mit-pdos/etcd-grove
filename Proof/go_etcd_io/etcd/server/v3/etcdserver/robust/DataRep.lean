@@ -642,6 +642,15 @@ def dataSubRowA (e : Bool) (q qs : Qp) (ms : DataSub) : IProp GF :=
   | some (jm, cm, some (js, hs)) =>
       iprop(cm.own jm q ∗ if e then iprop(True) else osNames js (.only [go!"db"]) (DFrac.own qs) hs)
 
+/-- (snap-lend R1, H7-data2 2026-12-09; ledger "snap-lend (hTM, hSS)") **Code's half of the first start's directory
+claims at the row state `x = (jd, cd, ms, Dd)`**: of the data directory's and, once made, `member`'s (the body's
+`dataDirs` holds the other halves). What the lent `TouchDirAll`s and `bootstrapSnapshot` take from their caller
+(`osNamesLend`, `osNamesLendMk`: the body lends its own half per step). -/
+def dataRowC (x : Ino × DirCl × DataSub × backend.Data) : IProp GF :=
+  iprop(x.2.1.own x.1 (1 : Qp).half ∗ match x.2.2.1 with
+    | some (jm, cm, _) => cm.own jm (1 : Qp).half
+    | none => iprop(True))
+
 end rows
 
 /-- (route (A)) **`dataLeftP` with the snapshot directory's other names the invariant's**: as `dataLeftP` above
@@ -654,6 +663,27 @@ def dataLeftPA [GooseExts] (jd : Ino) (cd : DirCl) (ms : DataSub) (blank : Bool)
     ((cm.val jm K go!"snap" = none ∧ blank = false) ∨
      ∃ js hs, ss = some (js, hs) ∧ cm.val jm K go!"snap" = some (.dir js) ∧
       (hs.valAfter js K go!"db" = none ∨ ∃ i, hs.valAfter js K go!"db" = some (.file i))))
+
+/-- (snap-lend R1, H7-data2 2026-12-09; ledger "snap-lend (hTM, hSS)") **The row's directories are the claims' current
+entries**: once the row names `member` at `jm`, `jd`'s claims hold it there now (a crash keeping every entry), and once
+it names `member/snap` at `js`, `jm`'s claims hold that. `dataLeftHA` gives the converse (no row, no directory); the
+first start never removes them. What the lent `TouchDirAll(member)` and `bootstrapSnapshot` read to pick their mode
+(a `mkdir`, or the existing directory and its spine). -/
+def dataMsTie [GooseExts] (jd : Ino) (cd : DirCl) (ms : DataSub) : Prop :=
+  ∀ jm cm ss, ms = some (jm, cm, ss) → cd.val jd (fun _ => True) go!"member" = some (.dir jm) ∧
+    ∀ js hs, ss = some (js, hs) → cm.val jm (fun _ => True) go!"snap" = some (.dir js)
+
+/-- `dataMsTie` does not read the snapshot directory's claim history. -/
+theorem dataMsTie_hs [GooseExts] {jd jm js : Ino} {cd cm : DirCl} {hs hs' : NamesH}
+    (h : dataMsTie jd cd (some (jm, cm, some (js, hs)))) : dataMsTie jd cd (some (jm, cm, some (js, hs'))) := by
+  intro jm' cm' ss' he
+  simp only [Option.some.injEq, Prod.mk.injEq] at he
+  obtain ⟨rfl, rfl, rfl⟩ := he
+  obtain ⟨h1, h2⟩ := h jm cm (some (js, hs)) rfl
+  refine ⟨h1, fun js' hs'' he' => ?_⟩
+  simp only [Option.some.injEq, Prod.mk.injEq] at he'
+  obtain ⟨rfl, rfl⟩ := he'
+  exact h2 js hs rfl
 
 /-- (route (A)) `dataLeftH` at `dataLeftPA`. -/
 def dataLeftHA [GooseExts] (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) (blank : Bool) : Prop :=
@@ -807,11 +837,14 @@ variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 /-- **The claims of a first start's directories** (`dataKeepF`'s body without its `db` row, route (A)'s
 `dataSubRowA`): the data directory `dd` a root `jd` of `R` other than the WAL root, the claims in `dataLeftHA`'s shape
 at the commit bound `n` (at some `blank`: the coupling's), the commit bound, the row state `(jd, cd, ms, Dd)` whole;
+half of `jd`'s and `jm`'s claims (snap-lend R1, 2026-12-09: code holds the other halves, `dataRowC`), the row's
+directories named as the claims have them now (`dataMsTie`, snap-lend R1);
 half of the claim on `member/snap/db` (the claim split (a), 2026-12-09: the other half code's, `S.Fx0`'s rows). -/
 def dataDirs (c : DataN) (g : DataG) (e blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) (Dd : backend.Data) :
     IProp GF :=
   iprop(⌜(c.dd, jd) ∈ c.R ∧ c.dd ≠ c.rw ∧ cleanAbsPath c.dd ∧ c.dd.length < 4096 ∧ dataLeftHA jd cd ms n blank⌝ ∗
-    cd.own jd 1 ∗ dataSubRowA e 1 (1 : Qp).half ms ∗ osCommitLb n ∗ ghostVar g.γdr (1 : Qp).half (jd, cd, ms, Dd))
+    cd.own jd (1 : Qp).half ∗ dataSubRowA e (1 : Qp).half (1 : Qp).half ms ∗ osCommitLb n ∗ ghostVar g.γdr (1 : Qp).half (jd, cd, ms, Dd) ∗
+    ⌜dataMsTie jd cd ms⌝)
 
 /-- **The first start's `db` row before the open** (`dataDbRow`'s first arm): once the snapshot directory `js` is
 made, the file `db` in the crash-aware form at the data `Dd` with its durability condition and the backend file's
@@ -1334,13 +1367,15 @@ at `first` (D9), the data directory's path at the root `jd` and its whole call p
 `bootstrap`'s `Mkdir`s of `member` and `member/snap` and the backend's open go through them), half of the backend
 file's one-shot `g.γk` unshot (the main tree's `dataDbRow` split: the open's commit joins and shoots it) and half of the
 first start's row state `g.γdr` at `jd` (code's half, the lender state of the lent updates on the data directory's
-claims, as `bootstrapContractK`'s pre; `dataJsTouchOnly`, as `MemberSlotAlloc`'s). The body's `dataDirs` holds the
+claims, as `bootstrapContractK`'s pre; `dataJsTouchOnly`, as `MemberSlotAlloc`'s), with code's half of the
+directories' claims at that state (`dataRowC`, snap-lend R1). The body's `dataDirs` holds the
 other half of `γdr`; `dataDbFirst` the other half of `γk` from `dataBootF`'s proof on (today whole: halved with it). -/
 def dataCodeF (c : DataN) (g : DataG) (d : DataAbs) : IProp GF :=
   iprop(ghostVar g.γa (1 : Qp).half d ∗
     ∃ (jd J i0 : Ino), dataView g (.first, J, i0) ∗ osPathS c.R c.dd (DFrac.own 1) jd ∗
       osCallPerm (callKey c.R c.dd) 1 ∗ dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗
-      ∃ x : Ino × DirCl × DataSub × backend.Data, ⌜dataJsTouchOnly x ∧ x.1 = jd⌝ ∗ ghostVar g.γdr (1 : Qp).half x)
+      ∃ x : Ino × DirCl × DataSub × backend.Data, ⌜dataJsTouchOnly x ∧ x.1 = jd⌝ ∗ ghostVar g.γdr (1 : Qp).half x ∗
+        dataRowC x)
 
 /-- ((P), H7-d11 2026-12-09) **`dataCodeF` at code's row state `x`** (its `∃ x` opened: `dataCodeF_x`), so that the
 first start's code rows (`btfFx0`'s `R0`) can be stated at the row `γdr` names. -/
@@ -1348,24 +1383,24 @@ def dataCodeFx (c : DataN) (g : DataG) (d : DataAbs) (x : Ino × DirCl × DataSu
   iprop(ghostVar g.γa (1 : Qp).half d ∗
     ∃ (jd J i0 : Ino), dataView g (.first, J, i0) ∗ osPathS c.R c.dd (DFrac.own 1) jd ∗
       osCallPerm (callKey c.R c.dd) 1 ∗ dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗
-      ⌜dataJsTouchOnly x ∧ x.1 = jd⌝ ∗ ghostVar g.γdr (1 : Qp).half x)
+      ⌜dataJsTouchOnly x ∧ x.1 = jd⌝ ∗ ghostVar g.γdr (1 : Qp).half x ∗ dataRowC x)
 
 theorem dataCodeF_x (c : DataN) (g : DataG) (d : DataAbs) :
     dataCodeF (GF := GF) c g d ⊣⊢ ∃ x : Ino × DirCl × DataSub × backend.Data, dataCodeFx (GF := GF) c g d x := by
   unfold dataCodeF dataCodeFx
   constructor
-  · iintro ⟨Ha, %jd, %J, %i0, Hv, Hp, Hc, Hk, %x, %hx, Hr⟩
+  · iintro ⟨Ha, %jd, %J, %i0, Hv, Hp, Hc, Hk, %x, %hx, Hr, Hrc⟩
     iexists x
     iframe Ha
     iexists jd, J, i0
-    iframe Hv Hp Hc Hk Hr
+    iframe Hv Hp Hc Hk Hr Hrc
     ipureintro; exact hx
-  · iintro ⟨%x, Ha, %jd, %J, %i0, Hv, Hp, Hc, Hk, %hx, Hr⟩
+  · iintro ⟨%x, Ha, %jd, %J, %i0, Hv, Hp, Hc, Hk, %hx, Hr, Hrc⟩
     iframe Ha
     iexists jd, J, i0
     iframe Hv Hp Hc Hk
     iexists x
-    iframe Hr
+    iframe Hr Hrc
     ipureintro; exact hx
 
 end rows2b

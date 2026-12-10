@@ -339,39 +339,14 @@ theorem dataClA_hs (jd : Ino) (cd : DirCl) (ms : DataSub) :
   rcases ms with _ | ⟨jm, cm, _ | ⟨js, hs⟩⟩ <;>
     (simp only [dataClA, dataHs, List.map_append, dirClL_hs]; try rfl)
 
-theorem dirCl_own_half (L : GooseLocalGS GF) (j : Ino) (c : DirCl) :
-    DirCl.own (hG := ⟨G, L⟩) j 1 c ⊢ DirCl.own (hG := ⟨G, L⟩) j (1 : Qp).half c := by
-  cases c with
-  | whole h =>
-    unfold DirCl.own DirCl.claims
-    iintro H
-    ihave H := BigSepL.bigSepL_singleton.1 $$ H
-    iapply BigSepL.bigSepL_singleton.2
-    icases osNames_halves (hG := ⟨G, L⟩) j _ h $$ H with ⟨H1, -⟩
-    iexact H1
-  | split x h1 h2 =>
-    unfold DirCl.own DirCl.claims
-    iintro H
-    icases BigSepL.bigSepL_cons.1 $$ H with ⟨H1, H⟩
-    icases BigSepL.bigSepL_cons.1 $$ H with ⟨H2, -⟩
-    icases osNames_halves (hG := ⟨G, L⟩) j _ h1 $$ H1 with ⟨H1, -⟩
-    icases osNames_halves (hG := ⟨G, L⟩) j _ h2 $$ H2 with ⟨H2, -⟩
-    iapply BigSepL.bigSepL_cons.2
-    iframe H1
-    iapply BigSepL.bigSepL_cons.2
-    iframe H2
-    iapply BigSepL.bigSepL_nil.2; iempintro
-
 theorem dataClA_claims (L : GooseLocalGS GF) (jd : Ino) (cd : DirCl) (ms : DataSub) :
-    DirCl.own (hG := ⟨G, L⟩) jd 1 cd ∗ dataSubRowA (hG := ⟨G, L⟩) false 1 (1 : Qp).half ms ⊢
+    DirCl.own (hG := ⟨G, L⟩) jd (1 : Qp).half cd ∗ dataSubRowA (hG := ⟨G, L⟩) false (1 : Qp).half (1 : Qp).half ms ⊢
       osClaims L (dataClA jd cd ms) := by
   iintro ⟨H1, H2⟩
-  ihave H1 := dirCl_own_half L jd cd $$ H1
   rcases ms with _ | ⟨jm, cm, _ | ⟨js, hs⟩⟩
   · unfold dataClA
     iapply dirClL_claims; iexact H1
   · unfold dataClA dataSubRowA
-    ihave H2 := dirCl_own_half L jm cm $$ H2
     iapply (osClaims_append L _ _).2
     isplitl [H1]
     · iapply dirClL_claims; iexact H1
@@ -379,7 +354,6 @@ theorem dataClA_claims (L : GooseLocalGS GF) (jd : Ino) (cd : DirCl) (ms : DataS
   · unfold dataClA dataSubRowA
     simp only [ite_false, Bool.false_eq_true]
     icases H2 with ⟨H2, H3⟩
-    ihave H2 := dirCl_own_half L jm cm $$ H2
     iapply (osClaims_append L _ _).2
     isplitl [H1 H2]
     · iapply (osClaims_append L _ _).2
@@ -398,15 +372,13 @@ def dataClM (jd : Ino) (cd : DirCl) : DataSub → List (Claim × DFrac)
   | some (jm, cm, _) => dirClL jd cd ++ dirClL jm cm
 
 theorem dataClM_claims (L : GooseLocalGS GF) (jd : Ino) (cd : DirCl) (ms : DataSub) :
-    DirCl.own (hG := ⟨G, L⟩) jd 1 cd ∗ dataSubRowA (hG := ⟨G, L⟩) true 1 (1 : Qp).half ms ⊢
+    DirCl.own (hG := ⟨G, L⟩) jd (1 : Qp).half cd ∗ dataSubRowA (hG := ⟨G, L⟩) true (1 : Qp).half (1 : Qp).half ms ⊢
       osClaims L (dataClM jd cd ms) := by
   iintro ⟨H1, H2⟩
-  ihave H1 := dirCl_own_half L jd cd $$ H1
   rcases ms with _ | ⟨jm, cm, _ | ⟨js, hs⟩⟩
   · unfold dataClM
     iapply dirClL_claims; iexact H1
   · unfold dataClM dataSubRowA
-    ihave H2 := dirCl_own_half L jm cm $$ H2
     iapply (osClaims_append L _ _).2
     isplitl [H1]
     · iapply dirClL_claims; iexact H1
@@ -414,7 +386,6 @@ theorem dataClM_claims (L : GooseLocalGS GF) (jd : Ino) (cd : DirCl) (ms : DataS
   · unfold dataClM dataSubRowA
     simp only [↓reduceIte]
     icases H2 with ⟨H2, -⟩
-    ihave H2 := dirCl_own_half L jm cm $$ H2
     iapply (osClaims_append L _ _).2
     isplitl [H1]
     · iapply dirClL_claims; iexact H1

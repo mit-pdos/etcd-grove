@@ -48,6 +48,37 @@ instance (priority := high) osb_serverConfig_typeRepr_u :
       go_etcd_io.etcd.server.v3.config.ServerConfig :=
   go.type_repr_underlying (u := go_etcd_io.etcd.server.v3.config.ServerConfig.underlying)
 
+/-- (M′) **The fractional token's name claim lent** (`DBFilePath`'s axiom takes and gives back `nameAtFQH` at any
+fraction): with it back, the token again, or the file at code's fraction for `os.Rename` (`fileAtQ … c1 F`, the
+name's crash promise dropped) with the taker's `R'`. The token's opener, private to this proof. -/
+private theorem snapHeldQ_name (p : GoString) (c1 : Qp) (F : Fs.Ino → IProp GF) (R' : IProp GF) :
+    snapHeldQ (GF := GF) p c1 F R' ⊢ ∃ (j : Fs.Ino) (b : GoString) (h : Fs.NamesH) (i : Fs.Ino),
+      onFs (nameAtFQH p c1 j b h i) ∗
+        (onFs (nameAtFQH p c1 j b h i) -∗ (snapHeldQ p c1 F R' ∧ (fileAtQ p c1 F ∗ R'))) := by
+  unfold snapHeldQ fileAtQ
+  rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩
+  · simp only [onFs_none hfs]
+    iintro ⟨H, -⟩; iexfalso; iexact H
+  · letI := S; letI := ok; letI := has
+    simp only [onFs_some hfs]
+    iintro ⟨⟨%j, %b, %h, %i, Hn, #Hc, HF⟩, HR⟩
+    iexists j, b, h, i
+    iframe Hn
+    iintro Hn
+    isplit
+    · iframe HR
+      iexists j, b, h, i
+      iframe Hn Hc HF
+    · iframe HR
+      iexists i
+      iframe HF
+      iunfold nameAtFQH at Hn
+      icases Hn with ⟨%R, %d, %dq, %qc, %hp, #Hinv, #Hsh, Hp, Hcp, Hn⟩
+      iunfold nameAtFQ
+      iexists R, d, b, dq, j, qc, h
+      iframe Hp Hcp Hn Hinv Hsh
+      ipureintro; exact hp
+
 theorem storage.OpenSnapshotBackend.wp_proof
     (wp_GetIndex : raftpb.SnapshotMetadata.GetIndex.specCC (GF := GF) (hG := hG))
     (wp_DBFilePath : snap.Snapshotter.DBFilePath.spec (GF := GF) (hG := hG))
@@ -58,13 +89,11 @@ theorem storage.OpenSnapshotBackend.wp_proof
     (wp_syncDir : storage.syncDir.spec (GF := GF) (hG := hG))
     (wp_OpenBackend : storage.OpenBackend.spec (GF := GF) (hG := hG)) :
     storage.OpenSnapshotBackend.spec (GF := GF) (hG := hG) := by
-  intro _ _ cfg ss sn mp hk dq dq' md o P D W Pk K γo R' c2 s2 J bm Qc Qo Qr hdd hmo hc2
+  intro _ _ cfg ss sn mp hk dq dq' md o P D W Pk K γo R' c1 s1 F c2 s2 J bm Qc Qo Qr hdd hmo hc1 hc2
   wp_start as ⟨#Hss, Hmdp, Hsm, Hhd, Hpo, Hpre, Hst, Hkn⟩
-  iunfold snapHeld at Hhd
-  icases Hhd with ⟨Hf, HR'⟩
-  -- ((α), the durable take, 2026-12-05) the snapshot file's name claim lent to `DBFilePath`; its crash promise
-  -- and settled file stay here
-  icases backend.fileAtDurS_name _ _ $$ Hf with ⟨%jn, %bn, %hn, %iN, Hnm, Hback⟩
+  -- ((α), the durable take, 2026-12-05; M′) the snapshot file's name claim, at code's `c1`, lent to `DBFilePath`;
+  -- its crash promise and what the caller lends of the file stay here
+  icases snapHeldQ_name _ _ _ _ $$ Hhd with ⟨%jn, %bn, %hn, %iN, Hnm, Hback⟩
   ihave #Hraftpb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb $$ []
   · iPkgInit
   ihave #Hfmt : isPkgInit (PROP := IProp GF) pkg_id.fmt $$ []
@@ -72,14 +101,13 @@ theorem storage.OpenSnapshotBackend.wp_proof
   wp_auto
   wp_apply wp_GetIndex $$ [$Hraftpb $Hsm] as Hsm
   rw [hmo]
-  wp_apply (wp_DBFilePath _ _ _ 1 jn bn hn iN) $$ [$Hss $Hnm] as %p %err ⟨Hnm, Hp⟩
+  wp_apply (wp_DBFilePath _ _ _ c1 jn bn hn iN) $$ [$Hss $Hnm] as %p %err ⟨Hnm, Hp⟩
   ihave Hf := Hback $$ Hnm
   icases Hp with (%Hp | ⟨%Herr, Hok⟩)
   · obtain ⟨rfl, rfl⟩ := Hp
-    -- ((a)) the settled file for the rename (`os.Rename.spec` takes `fileAtQ` over the file predicate), passed to the
-    -- caller's update at the commit
-    icases Hf with ⟨Hf, -⟩
-    ihave Hf := backend.fileAtDurS_fileAtQ _ _ $$ Hf
+    -- ((a); M′) the file at code's `c1` for the rename (`os.Rename.spec` takes `fileAtQ` over the file predicate
+    -- `F`), passed to the caller's update at the commit
+    icases Hf with ⟨-, ⟨Hf, HR'⟩⟩
     wp_auto
     ipersist cfg
     ihave #Hcf := cfg
@@ -88,10 +116,10 @@ theorem storage.OpenSnapshotBackend.wp_proof
     -- (S5) the rename, with no error: the file at the backend path, the snapshot's name free; (B4-R R4 point 3)
     -- the caller's update run at its commit
     have hpar := snap.snapDBPath_parent cfg.DataDir' md.Index'
-    -- ((F)) the snapshot file's claim whole in code (`1`, no share; since (α) `DBFilePath` takes the name at any fraction), the backend
-    -- path's at code's `c2` with the caller's share `s2`
-    have hRn := wp_Rename _ _ (fun i => onFs (bbolt.fileHoldsMDurS i D)) γo 1 c2 none s2 J Qr hpar
-      (snap.snapDBPath_ne_backendPath cfg.DataDir' md.Index') rfl hc2
+    -- ((F); M′) the snapshot file's claim at code's `c1` with the caller's share `s1`, the backend path's at code's
+    -- `c2` with the caller's share `s2`
+    have hRn := wp_Rename _ _ F γo c1 c2 s1 s2 J Qr hpar
+      (snap.snapDBPath_ne_backendPath cfg.DataDir' md.Index') hc1 hc2
     wp_apply hRn $$ [$Hf $Hpo $Hst] as %err2 ⟨%Hr, %is, Hf, -, Hrn⟩
     subst Hr
     wp_auto
@@ -191,9 +219,9 @@ theorem storage.OpenSnapshotBackend.wp_proof
     isplitr
     · ipureintro
       exact ⟨nofun, rfl, fun h => Herr.2 h.1⟩
-    -- ((α)) the durable settled file re-sealed: `DBFilePath` gave the name's claim back
+    -- ((α); M′) the token back: `DBFilePath` gave the name's claim back
     icases Hf with ⟨Hf, -⟩
-    iunfold snapHeld; iframe Hf HR'
+    iframe Hf
 
 end proof
 
