@@ -107,7 +107,7 @@ abbrev Serve_dist.kvNR_put.gap : Prop :=
       □ grpcRunNRMd (Req := pbPutRequest) (Rep := pbPutResponse) (@! etcdserverpb._KV_Put_Handler)
           (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) [il, im, iu]
-          (client.etcdPutSpecVW (GF := GF) γk wl)
+          (client.etcdPutSpecVW (GF := GF) γk wl))
 
 /-- **GAP (kvnr, 2026-12-10): `delete`'s conjunct of `kvNRim.law`** (a named hypothesis of
 `Serve_dist.kvNRim_law_of`, not proved): its run through etcd's chain returns no refusal. Its
@@ -141,7 +141,7 @@ abbrev Serve_dist.kvNR_delete.gap : Prop :=
           (@! etcdserverpb._KV_DeleteRange_Handler)
           (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) [il, im, iu]
-          (client.etcdDeleteSpecVW (GF := GF) γk wl)
+          (client.etcdDeleteSpecVW (GF := GF) γk wl))
 
 /-- **GAP (kvnr, 2026-12-10): `compact`'s conjunct of `kvNRim.law`** (a named hypothesis of
 `Serve_dist.kvNRim_law_of`, not proved): its run through etcd's chain returns no refusal. Its
@@ -175,7 +175,7 @@ abbrev Serve_dist.kvNR_compact.gap : Prop :=
           (@! etcdserverpb._KV_Compact_Handler)
           (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) [il, im, iu]
-          (client.etcdCompactSpecV (GF := GF) γk)
+          (client.etcdCompactSpecV (GF := GF) γk))
 
 end laws
 
