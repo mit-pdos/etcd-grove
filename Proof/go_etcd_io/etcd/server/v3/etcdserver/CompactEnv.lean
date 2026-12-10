@@ -290,6 +290,9 @@ theorem revGetterOk_server (Hp : mvcc.api.persistent.law (GF := GF))
   subst Hkveq1
   ihave %Hsh := hsh.1 v.kv E.γ $$ Hkv
   obtain ⟨kty, kvv, Hkveq, -, -, hRevC, -⟩ := Hsh
+  -- (M6b-1) `KV.Rev`/`FirstRev` at a reader token (`revRd_false`)
+  replace hRevC := fun γ' Q => hRevC γ' false Q
+  simp only [mvcc.api.revRd_false] at hRevC
   ihave #Hkv' : mvcc.api.isMvcc (interface.mkOk kty kvv) E.γ $$ []
   · rw [← Hkveq]; iexact Hkv
   iunfold v3compactor.revGetterOk

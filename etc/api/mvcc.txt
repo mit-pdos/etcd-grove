@@ -127,6 +127,11 @@ importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.RestoreRecs
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.RestoreVocab
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.RevBytes
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.RevOrder
+# (M6b-1, 2026-12-10) debt: the `Rev` pool (`RevPool`) and the lock-only transaction (`TxnBare`), which the
+# importable internal specs `New` (its post's `revLentI`) and `store.Read`/`storeTxnRead.End`/`metricsTxnWrite.*`
+# (their `specBare`) publicly import; no client imports them (packet m6b1 §6 had planned no change here)
+importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.RevPool
+importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.TxnBare
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.SyncModel
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.WatchRecv
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.WsCloserR

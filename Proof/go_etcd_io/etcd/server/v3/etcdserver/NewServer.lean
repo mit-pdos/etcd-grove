@@ -1032,7 +1032,7 @@ theorem NewServer.wp_proofGAtA_keeps
     iprop(True) iprop(True)
   simp only [hsv] at hNew
   wp_apply (hNew _ _) $$ [HstoF Hlrd Hro Hlown]
-    as %ws ⟨%γm, %Hγl, #HisKV, Hst0, Hopn, HmB, Hrds, Hrdat, Hlown, -, -⟩
+    as %ws ⟨%γm, %Hγl, #HisKV, Hst0, Hopn, HmB, Hrds, -, Hrdat, Hlown, -, -⟩
   · iframe #; iframe HstoF Hlrd Hro Hlown
     isplitr
     · iapply zapLoggerOk_orNil; iexact Hzlg

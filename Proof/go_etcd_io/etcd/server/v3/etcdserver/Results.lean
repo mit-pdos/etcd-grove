@@ -660,7 +660,7 @@ theorem server_kv_backend [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     · ipureintro; intro it lid hl; rw [mvcc.api.pendItems_mvccStart] at hl; cases hl
     simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
   inext
-  iintro %s ⟨%γ, %Hγ, #Hkv, Hst, Hop, HB, Hrds, Hdel, Hlo, -, -⟩
+  iintro %s ⟨%γ, %Hγ, #Hkv, Hst, Hop, HB, Hrds, -, Hdel, Hlo, -, -⟩
   iapply HΦ
   iexists γ
   first | rw [mvcc.api.pendItems_mvccStart] | rw [show mvcc.pendItems [[], []] [] = ∅ from mvcc.api.pendItems_mvccStart]
@@ -732,7 +732,7 @@ theorem server_kv_watchable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
     · ipureintro; intro it lid hl; rw [mvcc.api.pendItems_mvccStart] at hl; cases hl
     simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
   inext
-  iintro %s ⟨%γ, %Hγ, #Hkv, Hst, Hop, HB, Hrds, Hdel, Hlo, -, -⟩
+  iintro %s ⟨%γ, %Hγ, #Hkv, Hst, Hop, HB, Hrds, -, Hdel, Hlo, -, -⟩
   iapply HΦ
   iexists γ
   first | rw [mvcc.api.pendItems_mvccStart] | rw [show mvcc.pendItems [[], []] [] = ∅ from mvcc.api.pendItems_mvccStart]

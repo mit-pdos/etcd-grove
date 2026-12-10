@@ -1198,7 +1198,7 @@ theorem NewServer.wp_proofRG
       ihave Hcq := backend.commitReq_true (GF := GF) d.γB d.P (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) d.be
       iExactEq Hcq; rfl
   wp_apply (hNew _ _) $$ [HstoF Hlrd Hro Hlown Hupre]
-    as %ws ⟨%γm, %Hγl, #HisKV, Hst0, Hopn, HmB, Hrds, Hrdat, Hlown, #HrcA, Hupost⟩
+    as %ws ⟨%γm, %Hγl, #HisKV, Hst0, Hopn, HmB, Hrds, -, Hrdat, Hlown, #HrcA, Hupost⟩
   · iframe #; iframe HstoF Hlrd Hro Hlown
     isplitr
     · iapply zapLoggerOk_orNil; iexact Hzlg
