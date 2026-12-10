@@ -217,7 +217,8 @@ theorem bootLeft.walExist_tornD
   iright
   isplitr
   · ipureintro; rfl
-  iunfold bootLeft.sFtD bootLeft.walTornR
+  iunfold bootLeft.sFtD
+  iunfold bootLeft.walTornR
   iframe Hs Hx
   ipureintro; exact ⟨hw, hgeo⟩
 
@@ -265,7 +266,8 @@ theorem bootLeft.unsaved_tornD
   · ileft
     isplitr
     · ipureintro; exact hb
-    iunfold bootLeft.sFtD bootLeft.walTornR
+    iunfold bootLeft.sFtD
+    iunfold bootLeft.walTornR
     iframe Hx
     isplitr
     · ipureintro; exact hw
