@@ -227,8 +227,34 @@ These groups partition the 71. §2.5-§2.7 say how 7(b), (2b) and the clock mirr
 **Why it is true of Go.**
 - **`Hck` (ghost).** The row is ghost state at the claim the backend's `Meta` bucket records under
   `schema.MetaLeasePrimaryClaimName`. At a first start `Meta` is empty, so the claim is `W64 0`; on a restart it is
-  the key's stored value (the axioms' docstrings). This Go reading is taken from the docstrings: not re-checked
-  against the fork's schema code here.
+  the key's stored value (the axioms' docstrings).
+- **`Hck`, checked against the fork's code** (`e1c6e849a`, `.lake/goose/etcd` at that commit; 2026-12-10). **The
+  reading is correct.**
+  - *The key.* `MetaLeasePrimaryClaimName = []byte("leasePrimaryClaim")` in bucket `Meta`
+    (`server/storage/schema/bucket.go:97-100`): 16 bytes, the claim number then the member, both big-endian.
+  - *The one writer.* `schema.UnsafeUpdateLeasePrimaryClaim` (`server/storage/schema/lease.go:106-113`), called only
+    by `EtcdServer.ApplyLeasePrimary` (`server/etcdserver/lease_primary.go:81-104`: `prev, _, _ :=
+    UnsafeReadLeasePrimaryClaim(tx); number := prev + 1`), which only the apply loop calls
+    (`server/etcdserver/apply/uber_applier.go:164`). No other Go code writes the key.
+  - *The reader.* `UnsafeReadLeasePrimaryClaim` (`lease.go:88-97`) returns number `0` when the key is absent or
+    not 16 bytes, and the first 8 bytes big-endian otherwise; `ReadLeasePrimaryClaim` (`:99-104`) is the same
+    under the read lock, used at boot (`loadLeaseClaim`, `lease_primary.go:116-127`, from `server.go:405`) and when
+    a snapshot replaces the backend (`server.go:1125`). The Lean decoding `claimNum` (`CindexBackend.lean:85-87`:
+    `none ↦ 0`, a 16-byte value ↦ `beToU64 (take 8)`, else `0`) is the same function.
+  - *A first start.* `bootstrapBackend` (`server/etcdserver/bootstrap.go:308-358`) opens the backend file
+    (`OpenBackend`, `:312`; fresh: the first-start axioms' premise of a fresh data directory) and creates `Meta`
+    (`schema.CreateMetaBucket`, `:319`, `schema/cindex.go:30-34`: the bucket only). The apply loop, the only path
+    to the writer, starts after `bootstrap` returns, so the key is absent at the open's `D` and the claim is `0`
+    (Lean: `bootBackendData`'s empty `Meta`, `BootParts.lean:491-494`, and `bootBackendData_claim0`, `:664`). The
+    first claim then applied is `0 + 1 = 1`, so epochs (= claims, §2.1) start at 1.
+  - *Robustness beyond the premise.* Even a backend file left at a first start holds no claim: one left before
+    the WAL was created saw no apply (the apply loop runs after `wal.Create`), and the fork's unsaved-WAL path,
+    the one case where a backend may hold entries applied before the first `Save` (a `LeasePrimary` among them),
+    removes the backend durably before treating the start as a first one (`bootstrap.go:77-100`,
+    `removeBackendDurably`, then `wal.Discard`).
+  - *A restart.* `recoverSnapshot` (`bootstrap.go:331`, only with a WAL) may replace the opened backend by the
+    snapshot's, whose key is the sender's value: the docstrings' "a fresh `γA.ph.ck` allocated at the open of the
+    backend the post returns" covers it (the row is at that backend's stored value).
 - **`leaseExtOk`.** `leasePrimaryLoop` ticks every `δ/2`, and `time.NewTicker` panics on a non-positive period
   (`nonissues/etcd-lease-primary-ticker-tiny-extension.md`).
 
@@ -383,7 +409,9 @@ None of the 71 is without a cause. Two limits on the attribution:
 
 **Why now.** The server's `Link` links `leasehttp.leaseHandler.ServeHTTP` (and `EtcdServer.LeaseHandler` over
 it). Its proof takes `http.MaxBytesReader_ok`, `http.ReqBodyClose_ok` and `http.ReqContext_isContext_interim`
-(`Link.lean:527-529`), so they reach a root for the first time.
+(`etc/link-lean-first-server.txt:526-528`; the server's `Link.lean:2895`), so they reach a root for the first time.
+- **Review notes** for all five: §3.1-§3.4. The three new ones (2026-12-10): `notes/axiom-review/http-reqcontext-interim.md`,
+  `http-srvhanded.md`, `http-srvreqctx.md`.
 - The first two exist on `lean`, unreached; 7(b) strengthened `MaxBytesReader_ok`'s text there.
 - The interim axiom and both opaques are new with the lease line.
 
@@ -464,14 +492,25 @@ def ReqContextCtx_spec : Prop :=
 axiom ReqContext_isContext_interim : ReqContextCtx_spec (GF := GF)
 ```
 
-- **Review note:** none in `notes/axiom-review/`. The reasoning is in the file's docstring, and the ledger
-  (2026-12-08, "`http.reqAt` carries `srvHanded r`") records coordinator-E's D.1 review (#90 7511145239).
+- **Review note:** `notes/axiom-review/http-reqcontext-interim.md` (2026-12-10). **Verdict: survives**, no
+  counterexample with the boundary as it stands, with two qualifications: its truth rests on `srvHanded`'s meaning
+  (at `srvHandedRaw := True` it is false, §3.4), and on `http.Serve` being the only serve entry point with a spec (a
+  future `(*Server).Serve` spec letting the program set `BaseContext`/`ConnContext` must restrict them). The ledger
+  (2026-12-07, the `LeaseHandler` entry's "Context step axiom"; 2026-12-08, "`http.reqAt` carries `srvHanded r`")
+  records the coordinator's ruling and D.1 (#90 7511145239).
 - **Go evidence** (go1.27.3):
   - `Context` returns `r.ctx`, else `Background()` (`net/http/request.go:357-362`);
+  - `http.Serve` builds `&Server{Handler: handler}` (`server.go:3036-3039`), so the base context is `Background()`
+    (`server.go:3562-3572`) and no `ConnContext` applies (`:3594-3601`);
   - for a server-handed request, `r.ctx` is a `*cancelCtx` child set by `conn.readRequest` (`server.go:1089`), over
-    the connection's cancel and value contexts and `BaseContext` (`Background()` by default, `server.go:3427-3440`,
-    `3472`);
-  - every one is a standard-library context that Perennial's `context` model covers.
+    the connection's cancel and value contexts (`:1953`, `:2050`); over HTTP/2 the stream's `*cancelCtx`
+    (`internal/http2/server.go:2087,2212`);
+  - every one is a standard-library context that Perennial's `context` model covers;
+  - `examples/axiomcx/reqctx` (3 tests, PASS at go1.27.3 with `-race`): HTTP/1 and HTTP/2 handlers see a
+    `*context.cancelCtx`, no deadline, `Err` nil then `Canceled` once the handler returns; a program-built
+    request's context is `Background()`, whose `Done()` is `nil`.
+  - The docstring's `server.go:3427-3440, 3472` is stale at go1.27.3 (those lines are `serverHandler.ServeHTTP` and
+    `ListenAndServe`): a docstring fix for the next Lean edit, no change of meaning.
 - **Why `srvHanded` matters.** The premise `reqAt` carries `srvHanded`, so the axiom says nothing of a request the
   program built.
 - **Interim:** it goes once net/http's server context is modeled.
@@ -491,8 +530,17 @@ def srvReqCtx (ctx : GoInterfaceOk) : IProp GF := iprop(□ srvReqCtxRaw ctx)
   - `srvReqCtx ctx`: "the context of such a request", the server's `*cancelCtx` (never `Background()`).
 - **Who gives them.** Only the serve boundary gives `srvHanded`, through `reqAt` in `handlerOk`/`handlerFor`. Only
   `ReqContext_ok`/`_interim` give `srvReqCtx`.
-- **Laws.** Neither has any, so each is sound at `True`.
-- **Review note:** none. Ledger 2026-12-08 (D.1) and the docstrings.
+- **Laws.** Neither has any. **But only `srvReqCtxRaw` is sound at `True`; `srvHandedRaw` is not** (corrected
+  2026-12-10; this line said both were). At `srvHandedRaw := True`, `reqAt` is field facts a program gets of a
+  struct-literal `*http.Request`, whose `Context()` is `Background()`, and `ReqContext_isContext_interim` would give
+  `isContext` of it, hence a non-`nil` `Done()` (`isChan_ne_nil`), which Go's `Background().Done()` is not: a program
+  panicking on a `nil` Done channel would be proved panic-free (`examples/axiomcx/reqctx`, `TestProgramBuiltRequest`).
+  So `srvHanded` must be read as "the server handed this request"; nothing but the serve boundary introduces it, and
+  every statement over it is true at that reading (a model: `r`'s `ctx` field read-only at a context `isContext`
+  describes). Not a soundness problem of the theory, but the review question for this opaque.
+- **Review notes:** `notes/axiom-review/http-srvhanded.md` (its meaning is load-bearing; every statement over it
+  means "server-handed", which `Serve_ok`/`mux_handlerOk_ok` give truly) and `http-srvreqctx.md` (a marker, sound at
+  `True`; its only consumers are proved specs, and `EtcdServer.LeaseHandler` discards it, using `isContext` only).
 - **Why now:** `srvHandedRaw` is reached through `reqAt` (group C) and through the interim axiom; `srvReqCtxRaw`
   only through the interim axiom.
 
