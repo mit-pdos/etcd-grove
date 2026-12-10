@@ -1213,7 +1213,7 @@ theorem dataRen_step (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : 
   -- the stale open's file and payload taken
   imod cmtKc_take γB P0 W0 Pk0 i0 (dataKB g cl) IC0 Out0 gic0 gout0 γo (Fs.osAuMask \ ↑dataN)
       (fun Dl Dn => dataKB_timeless g cl Dl Dn) cmtN_sub_auData $$ [$Hci $Hrc $Ht $Hnc]
-    with ⟨Hnc, #Hst, %Dl', %Dn', Hfd, HK⟩
+    with ⟨Hnc, #Hst, %Dl', %Dn', Hfd, HK, #Hra⟩
   imod (fupd_mask_subseteq (show (∅ : CoPset) ⊆ Fs.osAuMask \ ↑dataN from Std.LawfulSet.empty_subset)) with Hmcl
   imodintro
   isplitl [H1 H2]
@@ -1225,7 +1225,7 @@ theorem dataRen_step (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : 
     imod Hmcl with -
     icases (Fs.osNames_frac J (.only [go!"db"]) l2 (1 : Qp).half h0).1 $$ H2 with ⟨H2, Hn0⟩
     imod cmtKc_untake γB P0 W0 Pk0 i0 (dataKB g cl) IC0 Out0 gic0 gout0 γo (Fs.osAuMask \ ↑dataN) Dl' Dn'
-      cmtN_sub_auData hfs' $$ [$Hci $Hst $Hrc $Hfd $HK] with Ht
+      cmtN_sub_auData hfs' $$ [$Hci $Hst $Hra $Hfd $HK] with Ht
     ihave Hbk := Hbkk $$ Ht
     imod Hclose $$ [Hw Hx Hsp Hn0 Hv2 Hbk Hγ Hsn] with -
     · inext; ileft; iunfold dataRep; iexists d; iframe Hw; iexists (DataPh.ropen γo)
@@ -1255,7 +1255,7 @@ theorem dataRen_step (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : 
       icases Hβ with ⟨-, H1, H2⟩
       icases (Fs.osNames_frac J (.only [go!"db"]) l2 (1 : Qp).half h0).1 $$ H2 with ⟨H2, Hn0⟩
       imod cmtKc_untake γB P0 W0 Pk0 i0 (dataKB g cl) IC0 Out0 gic0 gout0 γo (Fs.osAuMask \ ↑dataN) Dl' Dn'
-        cmtN_sub_auData hfs' $$ [$Hci $Hst $Hrc $Hfd $HK] with Ht
+        cmtN_sub_auData hfs' $$ [$Hci $Hst $Hra $Hfd $HK] with Ht
       ihave Hbk := Hbkk $$ Ht
       imod Hclose $$ [Hw Hx Hsp Hn0 Hv2 Hbk Hγ Hsn] with -
       · inext; ileft; iunfold dataRep; iexists d; iframe Hw; iexists (DataPh.ropen γo)

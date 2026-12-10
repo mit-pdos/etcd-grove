@@ -82,6 +82,13 @@ theorem srvKB_kbRenB (k : SrvKN GF) (Ds : Data) :
 
 end witness
 
+/-- (T+B1, H7-D10e 2026-12-09) **`DataCl.idxMeta` at the member's index reader** (`metaIdxOf`, `dataClAt`'s second
+conjunct): data holding the meta keys `m` has `metaIdxOf` `m.1` (`metaIdxOf_encMeta`). -/
+theorem idxMeta_of_metaIdxOf (idx : Data → Nat) (hx : ∀ D : Data, idx D = uint.nat (metaIdxOf D)) :
+    ∀ (D : Data) (m : MetaCI), metaIs D m → idx D = uint.nat m.1 := by
+  intro D m hm
+  rw [hx D, metaIdxOf_encMeta hm.1]
+
 end bkImage
 end EtcdGrove
 end Perennial

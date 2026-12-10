@@ -169,10 +169,11 @@ database with the data `D`), or in crash mode the database's inode `i0` only (K-
 etcd-grove-03): the durable file (bbolt's `fileHoldsMDurC`, W5) stays in the commit invariant's stopped side
 (`cmtBodyK`), where a crash after `Close` finds it; whoever holds the invariant's token takes it out. (T1, B4-R R4
 point 3, 2026-12-05) In crash mode with `Close`'s commit witness `recClosed γ`, which the take needs
-(`cmtKc_take`); so it is over the backend's names `γ`, no longer its database's `γ.db`. -/
+(`cmtKc_take`); so it is over the backend's names `γ`, no longer its database's `γ.db`. (B1, H7-D10e 2026-12-09)
+The witness at the data `D` (`recClosedAt γ D`): the file `Close` left in the invariant holds `D` (`cmtKc_takeAt`). -/
 def bClosedM (γ : BNames) : Option Fs.Ino → Data → IProp GF
   | none, D => bClosed γ.db D
-  | some i0, _ => iprop(onFs iprop(bbolt.boltIno γ.db i0) ∗ recClosed γ)
+  | some i0, D => iprop(onFs iprop(bbolt.boltIno γ.db i0) ∗ recClosedAt γ D)
 
 /-- (T1, 2026-12-05) **`Close`'s commit witness at the mode tag `t`** (persistent): nothing for a plain backend,
 `recClosed γ` in crash mode. -/
@@ -198,7 +199,44 @@ theorem bClosedM_recClosedM (γ : BNames) (t : Option Fs.Ino) (D : Data) :
     · isplitl [Hi]
       · iexact Hi
       · iexact Hrc
+    · iapply recClosed_of_at γ D $$ Hrc
+
+/-- (B1, H7-D10e 2026-12-09) **`Close`'s commit witness at the data it closed** (persistent): nothing for a plain
+backend, `recClosedAt γ D` in crash mode. -/
+def recClosedAtM (γ : BNames) : Option Fs.Ino → Data → IProp GF
+  | none, _ => iprop(True)
+  | some _, D => recClosedAt γ D
+
+instance recClosedAtM_persistent (γ : BNames) (t : Option Fs.Ino) (D : Data) :
+    Persistent (recClosedAtM (GF := GF) γ t D) := by
+  cases t <;> unfold recClosedAtM <;> infer_instance
+
+/-- (B1) What `Close` gives back holds its commit witness at the data it closed. -/
+theorem bClosedM_recClosedAtM (γ : BNames) (t : Option Fs.Ino) (D : Data) :
+    bClosedM (GF := GF) γ t D ⊢ bClosedM γ t D ∗ recClosedAtM γ t D := by
+  cases t with
+  | none =>
+    unfold bClosedM recClosedAtM
+    iintro H
+    iframe H
+  | some i0 =>
+    simp only [bClosedM, recClosedAtM]
+    iintro ⟨Hi, #Hrc⟩
+    isplitl [Hi]
+    · iframe Hi Hrc
     · iexact Hrc
+
+/-- (B1) The witness at the data gives the witness. -/
+theorem recClosedM_of_at (γ : BNames) (t : Option Fs.Ino) (D : Data) :
+    recClosedAtM (GF := GF) γ t D ⊢ recClosedM γ t := by
+  cases t with
+  | none =>
+    unfold recClosedAtM recClosedM
+    iintro -
+    itrivial
+  | some i0 =>
+    simp only [recClosedAtM, recClosedM]
+    iapply recClosed_of_at γ D
 
 /-- (2026-11-04, R2b-3c part 2) **The backend `b` with its stop channels, at some client resources**
 (persistent): what `Close` takes besides the open token, the batch lock's resources `W ∗ Pk`

@@ -31,6 +31,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirCrash
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirRaw
 public import Proof.os.SharedAuX
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalStore
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CindexBackend
 
 @[expose] public section
 
@@ -348,6 +349,11 @@ structure DataCl (GF : BundledGFunctors) where
   `meta`, and a defrag of them: `C.preCreate` (`bkPreImage`). Witnessed at the member's `srvKBF` with `γc` unshot
   (`srvKBF_KBpre`, `robust/DataClWitness.lean`). -/
   KBpre : ∀ D, KBc D D ∗ KBnone ⊢ ⌜C.preCreate D⌝
+  /-- (T+B1, H7-D10e 2026-12-09, ledger "T") **The client's index reader is the meta bucket's `consistent_index`**:
+  data holding the meta keys `m` (`metaIs`) has the index `m.1`. What turns the recovery's comparison, made on the
+  data the old backend closed with (`RecoverSnapshotBackend.spec`'s tie), into the payload's index (`dataRen_step`'s
+  `hTie`). At the member: `idx = metaIdxOf` (`dataClAt`), `metaIdxOf_encMeta` (`idxMeta_of_metaIdxOf`). -/
+  idxMeta : ∀ (D : backend.Data) (m : MetaCI), metaIs D m → idx D = uint.nat m.1
 
 /-- **The component's private sub-states** (see the file header). -/
 inductive DataPh
