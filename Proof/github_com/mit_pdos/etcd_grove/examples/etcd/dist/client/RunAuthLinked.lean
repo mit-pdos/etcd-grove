@@ -65,7 +65,7 @@ theorem wp_SetUpDist [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
     etcd_dist.authd.Auth_RoleGrantPermission_dist.wp_proof etcd_dist.authd.Auth_AuthEnable_dist.wp_proof
 
 /-- Root's barrier at every member, linked. -/
-theorem wp_barriersA [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : barriers.spec (GF := GF) (hG := hG) :=
+theorem wp_barriersA [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] : barriers.spec (GF := GF) (hG := hG) :=
   barriers.wp_proof (barrier.wp_proof wp_newUserClient context.WithTimeoutBackgroundMd.wp_proof context.wp_ErrAny
     etcd_dist.authd.KV_GetOn_dist.wp_proof client.v3.Client.wp_Close)
 
