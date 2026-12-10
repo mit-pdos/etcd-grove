@@ -309,8 +309,10 @@ theorem restartRead.wp_proof
   · icases HLt with (%hL | #Ht)
     · ileft; ipureintro; simp only [walOpenRaise, hdH, hdcut]; rw [← hL]; exact hnp.symm
     · iright; iexact Ht
+  ihave #Htt : (⌜True⌝ ∨ WalFs.walTornI (W := W) (tWalDir e.area) 0 : IProp GF) $$ []
+  · ileft; ipureintro; trivial
   wp_apply (wp_readAll W e.R e.jr e.area (tWalDir e.area) go!"wal" w pr qp (1 : Qp).half
-      (fun dd => iprop(⌜dd = walOpenRaise pr dc⌝ ∗ tWalOwn γ (some (walOpenRaise pr dc)))) 0 hia hca)
+      (fun dd => iprop(⌜dd = walOpenRaise pr dc⌝ ∗ tWalOwn γ (some (walOpenRaise pr dc)))) 0 True hia hca)
       $$ [Hpath Hph Hopening Hwo]
     as %mdp %hp %esl %err3 ⟨Hpath, Hph, %dd, ⟨%hdd, Hwo⟩, Hr3⟩
   · iframe; iframe #
@@ -321,7 +323,7 @@ theorem restartRead.wp_proof
       (walOpenRaise pr) (walOpenRaise_self pr dc)
     iframe; iframe #
   subst hdd
-  icases Hr3 with (⟨%herr3, Hfail, -⟩ | ⟨%herr3, %σ, %esL, %hra, #Hhs, #Hesl, #Hents, -, Hwf, #Hnm2, #Hsl2,
+  icases Hr3 with (⟨%herr3, Hfail, -⟩ | ⟨%herr3, %-, %σ, %esL, %hra, #Hhs, #Hesl, #Hents, -, Hwf, #Hnm2, #Hsl2,
     #Hlen2, Hpw⟩)
   · -- the read failed: `Close`, then `Repair` once
     cases err3 with

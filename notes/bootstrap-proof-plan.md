@@ -483,3 +483,10 @@ like zap's other leaves, owner's call) and B2 is decided (J2, or definitions of 
 `MarshalsConfChange` on the boot log's bytes). `Hfips` goes in with the conversion, not before (alone it is an
 unused premise). The bridge is ready: with B1/B2 gone, each example's proof applies
 `bootPremise_of_spec (fun [_] => wp_bootstrap …) N ps bootLog ctxs dir token name Uok id hfips hidr hfacts`.
+
+### 7.11 `syncBackendDir` (fsdir, 2026-12-09, the fork's ffcd2bf)
+
+`bootstrapBackend` now calls `syncBackendDir(cfg)` (fsync of `member/snap`, `db`'s directory) when `!beExist`, right after
+`OpenBackend`. Its spec (`Spec/.../etcdserver/syncBackendDir.lean`) is `storage.syncDir.spec`'s over `cfg`; both arms of
+`bootstrapBackend`'s proof join the `if` (`wp_join with [Hpath err]`) and call it over the open's output
+(`wp_syncBackendDir_out`, either mode), at `osLogLb 0`: no spec statement changed, and the post exports no `osCommitLb` yet.
