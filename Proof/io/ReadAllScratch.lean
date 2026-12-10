@@ -7,6 +7,7 @@ Proof of `Spec/io/ReadAllScratch.lean`: Perennial's proof of `io.ReadAll`
 module
 
 public import Spec.io.ReadAllScratch
+public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 
 @[expose] public section
 
@@ -188,16 +189,16 @@ theorem io.ReadAllScratch.wp_proof :
       have hcl : (cur.length : Int) = sint.Z bsl.len := by word
       have hzl : (zs.length : Int) ≤ sint.Z bsl.cap - sint.Z bsl.len := by
         have := Hzs.2.1; omega
-      have hC : sint.Z bsl.cap < 2 ^ 63 := by word
+      have hC : sint.Z bsl.cap < 2 ^ 63 := by (clear_props_except []; word)
       have e1 : sint.Z (bsl.len + n - W64 0) = cur.length + zs.length := by word
       have e2 : sint.Z (fs + (bsl.len + n - W64 0)) =
           ((cd.map Prod.snd).flatten).length + cur.length + zs.length := by word
       have e3 : sint.Z (bsl.cap - W64 0 - (bsl.len + n - W64 0)) =
           sint.Z bsl.cap - (cur.length + zs.length) := by word
       have e4 : sint.Z (BitVec.sdiv (bsl.cap - W64 0) (W64 16)) = sint.Z bsl.cap / 16 := by
-        word
+        (clear_props_except [Hinv]; word)
       have e5 : sint.Z (nxt + BitVec.sdiv nxt (W64 2)) = sint.Z nxt + sint.Z nxt / 2 := by
-        word
+        (clear_props_except [Hbound, Hinv]; word)
       have hs' : sint.Z nxt ≤ sint.Z s'.cap := by word
       rw [e3, e4] at hsw
       simp only [List.length_append]
@@ -359,11 +360,11 @@ theorem io.ReadAllScratch.wp_proof :
       wp_for_post
       iframe
       iexists _, _, _
-      rw [show sint.nat (i + W64 1) = sint.nat i + 1 by word, List.take_add_one, Hx]
+      rw [show sint.nat (i + W64 1) = sint.nat i + 1 by (clear_props_except [Hi, Hif]; word), List.take_add_one, Hx]
       simp only [Option.toList_some, List.map_append, List.map_cons, List.map_nil,
         List.flatten_append, List.flatten_cons, List.flatten_nil, List.append_nil]
       iframe
-      ipureintro; exact ⟨by word, by word⟩
+      ipureintro; exact ⟨by (clear_props_except [Hi, Hif]; word), by (clear_props_except [Hcdl, Hif]; word)⟩
     · -- all the chunks copied: then the buffer
       have Hif' : ¬ sint.Z i < sint.Z csl.len := Hif
       rw [show sint.nat i = cd.length by
