@@ -30210,3 +30210,24 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   retired outright (spec deleted); the contracts' pure premise gains the rest model's own image (with `clusterVerLogOk`),
   which `NewServerR` proves (`restart_clusterImageOk`); the restart branch transfers it to the image
   (`image_clusterImageOk`). See the axiom-review note's last section.
+
+### 2026-12-10 #84 F12 (D1) step 4 of the plan (zeldovich-proving-2, branch `robust-f12-d1b/2026-12-10`): `memberAreasLeft` gains case (D), the torn blank WAL without the clean token
+- **Spec:** `wal.bootResLeftD`'s `memberAreasLeft` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/BootLeft.lean`), the
+  precondition of the AXIOM `bootstrap.wp_proof_dist` (`Spec/.../etcdserver/bootstrapDist.lean`'s `bootstrap.specDist`).
+- **Defect:** the three cases cover only what a crash inside a first `NewServer` leaves (no `Save` ran). A crash of the
+  raft loop's first `Save` (after `wal.Create`'s fsync, before the `Save`'s sync) leaves the named WAL whose durable
+  history is still `[]` but whose files may hold the torn first `Save`'s bytes: not clean (no `walCleanI`), so none of
+  (A)-(C). The trusted pre says nothing of a boot over it.
+- **Evidence (Go):** `nonissues/etcd-wal-torn-tail-mid-sector.md` (`TestTornFirstSaveMidSector`, fork `94728676f`,
+  robust-f12 `acab6fe42d`: every mid-sector cut of the first `Save` -> `Unsaved` `(false, err)`, `bootstrapBackend`'s
+  `recoverSnapshot` errors, or `ReadAll` errors (not `io.ErrUnexpectedEOF`) -> no `Repair` -> `Fatal`);
+  `nonissues/etcd-wal-torn-type-byte-unbootable.md` (WT-1: a `Type`-0 record, `(false, nil)`, `ReadAll` "unexpected block
+  type 0", `Fatal`). A CRC-valid mix of new bytes and zeros is excluded with no premise by W1: `tail_frame_matchB`
+  (`TailCrashPure.lean:311`) via `tail_decodeB`, `TailCrash`, `crashGood_exists` (`CrashPure.lean:633`), `walCrash_pure`.
+- **Change:** a fourth disjunct `walAreaTornA a (srvWalDirOf d) ∗ dataAreaLeftA a d true`, where `walAreaTornA` is
+  `walAreaBlankA` with `walFilesRT` (the files, maybe torn) in place of `walFilesRC` (the files, clean). The pre gains a
+  case: the axiom **claims more** (D1 polarity table: `bootstrap.wp_proof_dist`, `Serve_dist`). The settled form
+  `memberAreasLeft0` (what the robust proof carries) is unchanged: its producers (a crash inside a first start) never
+  give (D), and the robust store holds the torn first `Save`'s area as its own area D (`walAreaTornAK`).
+- **Decision:** approved, coordinator-E #84 7580423727 (D1 as corrected, "the pre gains case (D): claim more"); the
+  two rows go to Frans in the next packet.
