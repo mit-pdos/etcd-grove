@@ -593,7 +593,7 @@ theorem compCrash_unbornF (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
     · iapply hTorn W' $$ Hcw Hu Hct Hok Hres Hp Hcp Hrw
   ihave Hres : iprop(|={⊤}=> ∃ (W' : WalFs.WalGS etcdDistGF) (d' : DataAbs) (born : Bool) (D2 : List Fs.Ino),
       ⌜W'.roots = h.R⌝ ∗ compRowOut (hG := ⟨G, atCtx L'⟩) P.cl.C { h.toWalA with W := W' } N.c.dd ∗
-      ⌜Perennial.EtcdGrove.Robust.dataAbsCrash d d'⌝ ∗
+      ⌜Perennial.EtcdGrove.Robust.dataAbsCrashP ph d d'⌝ ∗
       Perennial.EtcdGrove.Robust.dataUnbornOut N.c n.g ph ∗
       Perennial.EtcdGrove.Robust.dataIdle L' N.c P.cl born d' ∗
       Perennial.EtcdGrove.Robust.dataCarryAt L' N.c P.cl n.g ph born d' ∗
