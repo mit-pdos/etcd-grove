@@ -20,7 +20,8 @@ allow Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBackend Proof.go_etcd_i
 # unchanged): a reader of an idle unclaimed tracked bucket sees the writer's contents
 allow Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBackend Proof.go_etcd_io.etcd.server.v3.storage.backend.IdleRead
 # (#92 H7-D10e T+B1, review "h7-tb1-moves", 2026-12-09) `RecTokL2` restates the l2 crash-record token and `cmtBodyK`
-# verbatim and proves the conversions both ways against the sealed current ones; imported by nothing (no result reaches it)
+# verbatim and proves the conversions both ways against the sealed current ones; imported by nothing (no result reaches it).
+# Checked evidence for this one move (E, #92 7599191778): delete it, and this line, when `recTokD` next changes
 allow Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBackend Proof.go_etcd_io.etcd.server.v3.storage.backend.RecTokL2
 
 # The WAL's API (2026-11-03, `notes/decisions.md`, "The WAL's API"): the records, a WAL directory's

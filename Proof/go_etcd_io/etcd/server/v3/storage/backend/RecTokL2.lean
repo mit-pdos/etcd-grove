@@ -14,6 +14,9 @@ What does not hold, and why (review note): the stopped side's half token (the ot
 and the closed side's discarded token (`true` vs `some Dn`) cannot be retyped at the same names. The invariant is
 created only on its running side (`cmt_alloc_crash`, `NewAlloc.lean`), at a freshly allocated token.
 
+Checked evidence for this one move (E, #92 7599191778): delete this file, and its `etc/import-all.txt` line,
+when `recTokD` next changes.
+
 Defs tier: definitions and lemmas only, imported by nothing.
 -/
 module
