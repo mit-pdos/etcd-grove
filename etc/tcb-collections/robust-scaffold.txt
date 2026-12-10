@@ -4,7 +4,8 @@
 # CompLaws.lean's four named `sorry`s (`I_comp_first`, `I_comp_boot_fresh`, `I_comp_crash`,
 # `I_comp_newServer_fresh`; M5 obligations, with the named laws `compKBRows.law`,
 # `compSrvCrash.law`, `compSrvBorn.law`, `compWalA_crash.law`, `rnDurK_crash.law`):
-# Proof/go_etcd_io/etcd/server/v3/etcdserver/robust/SCAFFOLD.md. The roots are restated in the scaffold's
+# Proof/go_etcd_io/etcd/server/v3/etcdserver/robust/SCAFFOLD.md; and (M5) `I_comp_lawsPK`, `I_comp_laws` at
+# `P := compPK` with the RestartGlue glues applied. The roots are restated in the scaffold's
 # Results.lean so that the `sorry`s are named here, not hidden.
 #
 #   etc/tcb-report.py --collection etc/tcb-collections/robust-scaffold.txt            what it rests on
