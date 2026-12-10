@@ -1,0 +1,16 @@
+# cindex step 2 (keepfix (c) step 2): Go witnesses at the pinned fork `94728676f`
+
+Go tests kept as text (they use the fork's internal packages, so they run inside a checkout of `upamanyus/etcd` at
+`94728676f`, not in this repository's Go modules). Copy the file, without `.txt`, into the package named below and run
+`go test -run NAME` there (toolchain `etc/goose.py`'s `GO_TOOLCHAIN`).
+
+- `cindex_rtzero_test.go.txt` → `server/etcdserver/cindex/` (`TestRaftTermKeyNeverZero`): the raft-term key
+  `consistentIndexRaftTerm` never holds raft term 0. Its only writer (`UnsafeUpdateConsistentIndexRaftTerm`, called only
+  from `UnsafeSave`, cindex.go:149) skips raft term 0 (schema/cindex.go:83-86), so a save in a restart's boot window
+  (raft term 0, before bootstrap.go:724's `SetRaftTerm`) keeps the last non-zero `(index, rt)`, and catch-up reads that
+  or a tag different from `ci`, which it refuses (bootstrap.go:769-770). Why raft's boot law (law 3) and `rkCert` keep
+  `rt ≠ 0` (#92 7581960091 §3, ledger 2026-12-10 "cindex step 2"). PASS at `94728676f` (2026-12-10).
+- `bootstrap_caseb_test.go.txt` → `server/etcdserver/` (the case (B) spike's two tests): `catchUpWithBackend`'s case (B)
+  (the WAL lacks `ci`, B1, or holds another term there, B2) is reached from a real raft v3.7.0 `RawNode` Ready at every
+  crash point of bootstrap's own writes, and handled correctly. The Go witness for the `ahead` restart case's
+  satisfiability (#92 7581794199, `/shared/tmp/etcd-grove-d4/caseb/VERDICT.md`). PASS at `94728676f` (2026-12-10).
