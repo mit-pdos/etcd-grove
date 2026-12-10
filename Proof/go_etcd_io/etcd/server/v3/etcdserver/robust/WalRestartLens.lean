@@ -255,6 +255,55 @@ theorem catchUp_recordAU (h : WalH GF) (cl : Cluster) (σ : StorContents) (i t :
   iframe Hh HQ
   ipureintro; rfl
 
+/-- (4(b) steps 5-6, A3, run 7) **Catch-up's `Save(st, nil)` update, in `catchUpKit`'s form** (case (A)'s, and case
+(B)'s second record): `catchUp_recordAU` at the hard-state record, through `walHistH_saveAU` (no entries), over the
+area `a` of the handle `h`, the share's names `h.γ`. Its commit names the history the record was appended to. -/
+theorem catchUp_saveKitAU (h : WalH GF) (a : WalA GF) (ha : h.toWalA = a) (cl : Cluster) (σ : StorContents)
+    (i t : w64) (D : backend.Data) (Qa : WalHist → IProp GF) (Hc : WalHist) (σ0 : StorContents) (rt : w64)
+    (cs : ConfStateM)
+    (hpre : σ.commit < uint.nat i ∧ rt ≠ W64 0 ∧ v3ConfStateIs D cs ∧
+      walRead (Hc ++ [WalOpG.save (catchUpHS σ.hs i t rt) []]) = some σ0) :
+    walHistH h Hc true ∗ Qa Hc ∗ catchUpHook cl σ i t D Qa ∗ □ srvRtCert cl i rt ∗ £ 1 ⊢
+      (letI := a.W
+      iprop(AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI a.dir h.γ.inc d ∗ ⌜d.sized = true⌝ }> @ WalFs.walAuMask, ∅
+        <{ WalFs.walDiskAtI a.dir h.γ.inc
+            { d with H := d.H ++ [(WalOpG.save (catchUpHS σ.hs i t rt) ([] : List EntryM)).toRaw] },
+          COMM (fun H => iprop(⌜H = Hc⌝ ∗ walHistH h (H ++ [WalOpG.save (catchUpHS σ.hs i t rt) []]) true ∗
+            Qa (H ++ [WalOpG.save (catchUpHS σ.hs i t rt) []]))) (walSrvHist d.H) }>)) := by
+  subst ha
+  iintro H
+  ihave HAU := catchUp_recordAU h cl σ i t D Qa Hc (WalOpG.save (catchUpHS σ.hs i t rt) []) σ0 rt cs false
+    ⟨hpre.1, hpre.2.1, hpre.2.2.1, .inr rfl, hpre.2.2.2⟩ $$ H
+  have e := walHistH_saveAU h true (catchUpHS σ.hs i t rt) ([] : List EntryC)
+    (fun H => iprop(⌜H = Hc⌝ ∗ walHistH h (H ++ [WalOpG.save (catchUpHS σ.hs i t rt) []]) true ∗
+      Qa (H ++ [WalOpG.save (catchUpHS σ.hs i t rt) []]))) (fun _ hc => absurd hc List.not_mem_nil)
+  simp only [List.map_nil] at e
+  iapply e
+  iexact HAU
+
+/-- (4(b) steps 5-6, A3, run 7) **Catch-up's `SaveSnapshot` update, in `catchUpKit`'s form** (case (B)'s first
+record): `catchUp_recordAU` at the snapshot record, through `walHistH_saveSnapAU`. -/
+theorem catchUp_snapKitAU (h : WalH GF) (a : WalA GF) (ha : h.toWalA = a) (cl : Cluster) (σ : StorContents)
+    (i t : w64) (D : backend.Data) (Qa : WalHist → IProp GF) (Hc : WalHist) (σ0 : StorContents) (rt : w64)
+    (cs : ConfStateM) (al : Bool)
+    (hpre : σ.commit < uint.nat i ∧ rt ≠ W64 0 ∧ v3ConfStateIs D cs ∧
+      walRead (Hc ++ [WalOpG.snap (catchUpMeta cs i t) al]) = some σ0) :
+    walHistH h Hc true ∗ Qa Hc ∗ catchUpHook cl σ i t D Qa ∗ □ srvRtCert cl i rt ∗ £ 1 ⊢
+      (letI := a.W
+      iprop(AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI a.dir h.γ.inc d ∗ ⌜d.sized = true⌝ }> @ WalFs.walAuMask, ∅
+        <{ WalFs.walDiskAtI a.dir h.γ.inc { d with H := d.H ++ [WalOpG.snap (catchUpMeta cs i t) al] },
+          COMM (fun H => iprop(⌜H = Hc⌝ ∗ walHistH h (H ++ [WalOpG.snap (catchUpMeta cs i t) al]) true ∗
+            Qa (H ++ [WalOpG.snap (catchUpMeta cs i t) al]))) (walSrvHist d.H) ∗
+            monoListLbOwn h.γh (d.H ++ [WalOpG.snap (catchUpMeta cs i t) al]) }>)) := by
+  subst ha
+  iintro H
+  ihave HAU := catchUp_recordAU h cl σ i t D Qa Hc (WalOpG.snap (catchUpMeta cs i t) al) σ0 rt cs al
+    ⟨hpre.1, hpre.2.1, hpre.2.2.1, .inl rfl, hpre.2.2.2⟩ $$ H
+  iapply (walHistH_saveSnapAU h true (catchUpMeta cs i t) al
+    (fun H => iprop(⌜H = Hc⌝ ∗ walHistH h (H ++ [WalOpG.snap (catchUpMeta cs i t) al]) true ∗
+      Qa (H ++ [WalOpG.snap (catchUpMeta cs i t) al]))))
+  iexact HAU
+
 /-- **The restart store's instance of `bootRestartG.lens`** at the undropped closed phase `o` (`o.w` a saved WAL,
 `o.dr = false`), its history's read `σ` with a positive commit (`0 < σ.commit`, the restart contract's
 `0 < bootLen ≤ σ.commit`) and `walReadFacts σ`. -/
