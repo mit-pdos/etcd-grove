@@ -6,8 +6,8 @@
 (`examples/etcd/dist`, `examples/lib/etcdstart`), with the other members' peer URLs on other machines:
 * every initial-cluster entry has one peer URL (`http://addr`), at most `etcd_dist.typed.maxMembers` (1000)
   entries (until 2026-11-27, 64: the bound is the deployment's `MaxMembers`, `notes/axiom-review/bootstrap-dist.md`);
-* this member's advertised peer URLs are its entry's (`advertiseMatchesCluster` compares equal strings and
-  resolves nothing), and it has one client URL;
+* this member's advertised peer URLs are its entry's (`advertiseMatchesCluster`'s `netutil.URLStringsEqual`
+  finds the two lists equal after `normalizeHost`, `host_normalize.go:24-28`, and resolves nothing; #85 7589218584), and it has one client URL;
 * a new cluster with no discovery (`bootCfgFresh`, in the precondition: `InitialClusterState=new`), a fresh WAL
   area or one holding a blank WAL, and the data directory's first-start leftovers (`wal.bootResLeftD`,
   `BootLeft.lean`; B4 S1 widening, 2026-12-04, **interim**: retired by #85's proof of the first-start path over
