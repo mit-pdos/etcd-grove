@@ -1920,7 +1920,7 @@ theorem dataPathLaw0 (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : 
   iunfold dataKeptK
   iframe Hw
   iunfold bkHandle
-  iexists γB, P, W γB, Pk γB, IC, Out, gic, gout
+  iexists γB, P, W γB, Pk γB, dataICw g.o IC, dataOutw g.o Out, gic, gout
   iexact Hci
 
 /-- **The path law at the recovered open** (CORE's `∀ is i1, bootPathLaw cfg (QcJ j) i1 (bmJ j Ds is) Qk` at
@@ -1946,7 +1946,7 @@ theorem dataPathLawJ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : 
   iunfold dataKeptK
   iframe Hw
   iunfold bkHandle
-  iexists γB, P, W γB, Pk γB, IC1, Out1, gic1, gout1
+  iexists γB, P, W γB, Pk γB, dataICw g.o IC1, dataOutw g.o Out1, gic1, gout1
   iexact Hci
 
 /-- **The post: the store to `run true`** (both arms): the kept open's witness and commit invariant, a credit and
