@@ -31117,6 +31117,7 @@ pass at fork `ffcd2bf`).
   `srvRLogLb_prefix`, `srv_committed_ccBoot`, the image's bucket equation, as `restart_imageConf`), the hypothesis
   retired. The crash contract's two cases gain the same premises for their `L`/`Ls`, supplied by the restart's callers
   from `srvCrashImageAt`'s `srvRLogLb` and `uint.Z i = ai0 + |A|`.
+- **Decision:** posted to coordinator-E, #84 (pending).
 - **Decision:** approved, coordinator-E #84 7579604207 (independent sub-batch, before F12). As done: the hypothesis is
   retired outright (spec deleted); the contracts' pure premise gains the rest model's own image (with `clusterVerLogOk`),
   which `NewServerR` proves (`restart_clusterImageOk`); the restart branch transfers it to the image
@@ -31490,6 +31491,42 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   field). No statement, contract, axiom or fingerprinted definition changes; (A1)/(A3)/(A4')/(A5)-(A7) wait for F-1.
 - **Decision:** approved, coordinator-E #84 7579347796 (design) and 7584761922 ("(A2) and image_clusterImageOk can land
   early").
+### 2026-12-10 #84 F12 F-1 (zeldovich-proving-2): the cluster's lock invariant assumes the local member present at a restart inside the bootstrap batch (branch `robust-f12-f1/2026-12-10`)
+- **Spec:** `membership.rcLocalIn`/`rcLockInv` and `membership.rcStatic` (`Proof/.../etcdserver/api/membership/Defs.lean`);
+  `bootstrappedCluster.Finalize.spec`'s restart premise B9 (`Spec/.../etcdserver/bootstrappedCluster__Finalize.lean`) and
+  `bootClusterDoneR`'s `#Hrcu` (`BootFinalizeR.lean`); `membership.RaftCluster.Recover.specFolded`'s owned case
+  (`Spec/.../membership/RaftCluster__RecoverFolded.lean`); the posts of `RaftCluster.IsMemberExist.spec_static` and
+  `EtcdServer.IsMemberExist.spec_static`. SpecPlan: none.
+- **Defect:** `rcLocalIn` says the local member is in the members map whenever the cluster's mutex is free, and
+  B9 (`(mem' !! id).isSome`) and `specFolded`'s owned case (`ms' !! lid ≠ none`) feed it at a restart. Go's restart
+  from an image at `i < bootLen` loads only the first `min i bootLen` boot members (`Recover`), so the local member
+  is absent until the replay applies its boot entry whenever that entry is not among the first `i` (always at
+  `i = 0`). The restart inside the bootstrap batch ((A1)-(A7), T4′) cannot be stated over these specs.
+- **Evidence:** `/shared/tmp/ps2/f12/item4/A-texts.md` §0; Go: the local member last in the boot entries, the fork
+  passes, `nonissues/` section of robust-f12 `bce88b8733` (no panic before the replay adds the local member; the
+  fork's `IsLocalMemberLearner` answers false for an absent member); R9 peer test `3572ee2ee0`. Polarity of the
+  12 axiom rows and 3 unused axioms: `/shared/tmp/ps2/f12/item4/rcLocalIn-polarity.txt`; the 77 exported theorems:
+  `item4/theorems77.txt` (packet `/shared/tmp/ps2/f12/post-84-F1-packet.md`).
+- **Change (before → after), E1′:**
+  - `rcLocalIn c ms := ∃ lid, c.localID ↦□ lid ∗ ⌜ms !! lid ≠ none⌝` → `rcLocalIn c U ms rm := ∃ lid, c.localID
+    ↦□ lid ∗ ⌜ms !! lid ≠ none ∨ (U lid ≠ none ∧ rm !! lid = none)⌝`: present, or a boot member (the lock
+    invariant's fixed URL map `U`, at a restart the boot log's members' URLs `memUrls (memBoot boot)`) never removed.
+    A static cluster removes no member, so a boot member absent from the map is one whose boot entry is not yet applied.
+  - `rcStatic` gains `U` (`rcStatic U`), with the same disjunction in place of `ms !! lid ≠ none`.
+  - B9 `(mem' !! id).isSome` → `U id ≠ none`, over a restart URL map `U` passed as a parameter (with
+    `memUrlsOk U mem'`), discharged by the callers from `id ∈ ps`; `bootClusterDoneR`'s `isRaftClusterU c (memUrls
+    mem)` → `isRaftClusterU c U` (the (A7) statement, owned here).
+  - `specFolded`'s owned case drops the premise `(mem' !! lid).isSome` and the post's `ms' !! lid ≠ none`.
+  - The `IsMemberExist.spec_static` posts carry the new disjunction (no caller uses that part).
+- **Rejected:** E3 (`rcLocalIn` with no presence fact at all: B9 and the premise drop cleanly) gives up the witness,
+  so a pre-side row would also cover a local member gone for good. Pure existentials (`∃ boot list vs, k, dom ms =
+  vs.take k ∧ lid ∈ vs.drop k`) are satisfiable by any map (`vs := ids of ms ++ [lid]`), so they are E3 in disguise;
+  the removed map alone is `∅` in `rcStatic`, also trivial. E2 (a raft-side persistent fact pinning the boot list,
+  supplied to `Finalize`) needs a new raft fact. `Finalize` sees nothing of raft, so dropping B9 outright and keeping a
+  witness are incompatible; E1′ keeps B9 as the weaker `U id ≠ none`.
+- **Decision:** Upamanyu #84 7593617885 item 4 (the 13 top-level theorems), Frans #84 7586921824 (the axiom rows),
+  coordinator-E #84 7593848300 (E1′); `specFolded`'s owned-case premise `(mem' !! lid).isSome` dropped as well as
+  its post `ms' !! lid ≠ none` (that hypothesis assumes more there), coordinator-E #84 7594080808.
 ### 2026-12-10 #89 step 4a: the alarm store over an alarm set (branch `i89d4-alarm/2026-12-10`)
 - **Spec:** `v3alarm.AlarmStore.{Get,Activate,Deactivate,addToMap,restore,Recover}.spec`, `v3alarm.NewAlarmStore.spec`,
   `schema.alarmBackend.{unsafeGetAllAlarms,GetAllAlarms}.spec`; defs `alarmSt`, `alarmBeOn`, `alarmEmpty`, `alarmLockInv`
