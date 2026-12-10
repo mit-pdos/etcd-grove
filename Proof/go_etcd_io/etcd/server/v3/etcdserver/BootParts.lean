@@ -539,6 +539,24 @@ def bootBackendRows (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bk : 
     "Hpath" ∷ Hp ∗
     "#Hbfile" ∷ backend.bFile d.γB (config.backendPathOf cfg.DataDir'))
 
+/-- (#92 item 8, 2026-12-10) **The caller's sync law of a crash-mode open's output** (`bootstrapBackend.spec`'s first
+start): the open's frame `Qo` gives a lower bound `n` of the log, and, once `n` is committed, the synced frame `Qs`.
+`bootstrapBackend` calls `syncBackendDir` when the open created the file (`!beExist`, the fork's ffcd2bf,
+`bootstrap.go:332-340`), whose `osCommitLb n` the law turns into `Qs`; a caller holding the claim on the file's name
+takes `n` at the claim's `next` and gets the name durable (`backend.nameAtFQJ_syncLaw`). `emp` in plain mode (the
+plain open's `bPath` holds the claim; nothing is exported). -/
+def bootSyncLaw (mf : backend.BModeF HasLC.hasLC GF) (Qo Qs : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) :
+    IProp GF :=
+  match mf with
+  | .plain => iprop(emp)
+  | .crash .. => backend.onFs iprop(∀ x, Qo x ={⊤}=∗ ∃ n : Nat, Fs.osLogLb n ∗ (Fs.osCommitLb n -∗ Qs x))
+
+/-- (#92 item 8) **The frame `bootstrapBackend`'s first start leaves on the open's output**: the open's `Qo` when the
+file existed (no sync), the synced `Qs` when the open created it. -/
+def bootQoS (beExist : Bool) (Qo Qs : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) :
+    Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF :=
+  fun x => if beExist then Qo x else Qs x
+
 end defs
 
 section raft
