@@ -31595,6 +31595,22 @@ pass at fork `ffcd2bf`).
     store's instance proves it with `openWALFromSnapshot.wp_filesLentGcs`/`walStoreR_reopenStep`, which need both of
     that `cfg`. A1 has them for the `cfg` it calls `hCU` with. Internal lens shape only. Evidence:
     `/shared/tmp/ps2/s0/4b-round13.md` R13-1.
+  - (run 17, P16-1, coordinator-E #84 7604489483) the store lens's backend names are parameters:
+    `catchUpBkAt D kb Wb Pk bk be` (R/WalRestartLens.lean) is `catchUpBk D be` without its existentials, and
+    `bootRestartG.lensA_storeR` takes `kb Wb Pk bk` and uses `KrB := catchUpBkAt D kb Wb Pk bk`, threaded through the
+    kit, `hA`, the reopen and `catchUpKB`. A4 takes the lens as a family over what `walMid` quantifies (`γA`, `d`) and
+    proves the backend's round trip (`bootBackendNewM … d …` to `catchUpBkAt D d …` and back) itself, as
+    `bootRestartG.confState_wp` does; the core keeps the plain lens. Without the names the returned `catchUpBk D be`
+    cannot be reassembled into `walMid`'s `bootBackendNewM … d …` (no agreement on `γB`). Internal shape only.
+    Evidence: `/shared/tmp/ps2/s0/4b-round16.md` R16-1.
+  - (run 17, P16-2, coordinator-E #84 7604489483) `bootstrap.wp_restartKeptCore` gains `(Kw : IProp GF)`: its pre
+    takes `Wt o0 ∗ Kw` in place of `Wt o0`, and `hWFS : bootRestartG.walMid … iprop(Wt o0 ∗ Kw) …`, so that the ahead
+    instance's non-persistent lens resources (`Qa (walRestartHist o.Hs) ∗ walHdlQ γhw2`) reach `walMid`.
+    `wp_restartKeptG` instantiates `Kw := True`; its statement is unchanged. Evidence:
+    `/shared/tmp/ps2/s0/4b-round16.md` R16-2.
+  - (run 17, R16-3, noted by coordinator-E #84 7604489483) `bootstrapWALFromSnapshot.wp_filesLentA`'s post: the
+    snapshot disjunct `⌜sp' = bb.snapshot'⌝` becomes `⌜sp' = bb.snapshot' ∧ σ'.base = σ.base⌝` (both producers, the
+    not-ahead branch and case (A), keep the base). Internal.
 - **Evidence:** `/shared/tmp/ps2/s0/4b-steps56.md` §3; open points R6-1/R6-2/R6-3 in `/shared/tmp/ps2/s0/4b-round6.md`.
 - **Decision:** steps 5-6 design approved, coordinator-E #84 7599535008 (item 2); internal additions, ledgered as made.
 
