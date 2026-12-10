@@ -187,7 +187,7 @@ theorem v3rpc.Server.wp_proof
   wp_apply (hMetrics C.mt C.lg0) as %pm #Hpm
   · iframe #
   (try wp_auto)
-  wp_apply (hLogIc s C.lg C.wd) as %il ⟨#Hil, #Hilid⟩
+  wp_apply (hLogIc s C.lg C.wd) as %il ⟨#Hil, #HilNR, #Hilid⟩
   · iframe #
   (try wp_auto)
   wp_apply (hPromU pm) as %im ⟨#Him, %Himid⟩

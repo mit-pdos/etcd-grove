@@ -185,7 +185,8 @@ open Fs in
 ffcd2bf): the backend file's directory is the snapshot directory (`snap.backendPath_dir`), whose spine and call
 permission the output holds in either mode (plain: `bPath`'s `nameAtF`; crash: `nameDirF`), lent to the sync and given
 back; `theFs`'s `FsNoErrAll` gives `FsNoErrOn`, the name's `PathFits` the directory's. The commit bound is taken at
-`osLogLb 0` and dropped: `bootstrapBackend.spec`'s post does not export it (yet). -/
+`osLogLb 0` and dropped (the restart arms'); the first start exports it through the caller's sync law
+(`wp_syncBackendDir_outL`, #92 item 8). -/
 theorem wp_syncBackendDir_out (hSBD : syncBackendDir.spec (GF := GF) (hG := hG))
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdd : cfg.DataDir'.length < 2 ^ 60)
     {γ : BNames} {P : BParams} {W Pk : BNames → IProp GF} {nf : Bool}
@@ -238,6 +239,54 @@ theorem wp_syncBackendDir_out (hSBD : syncBackendDir.spec (GF := GF) (hG := hG))
     iapply HΦ
     isimp only [storage.openOutM, onFs_some hfs, backend.nameDirF]
     iframe Hck Hqo
+    iexists j, b, R, config.snapDirOf cfg.DataDir', dq, qc
+    iframe Hinv Hsh Hp Hcp
+    ipureintro; exact ⟨hpath, hb, hfit⟩
+
+open Fs in
+/-- (#92 item 8, 2026-12-10) **`syncBackendDir(cfg)` over the open's output, the bound exported through the caller's
+sync law** (`bootSyncLaw`): as `wp_syncBackendDir_out`, but in crash mode the open's frame `Qo (oc, i0)` gives the
+law's lower bound `n` of the log, the sync commits it (`syncBackendDir.spec`'s `osCommitLb n`), and the law's wand
+makes the synced frame `Qs (oc, i0)`. Plain mode: the law is `emp` and the output keeps no frame. -/
+theorem wp_syncBackendDir_outL (hSBD : syncBackendDir.spec (GF := GF) (hG := hG))
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdd : cfg.DataDir'.length < 2 ^ 60)
+    {γ : BNames} {P : BParams} {W Pk : BNames → IProp GF} {nf : Bool}
+    {Qo Qs : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF} {i0 : Fs.Ino} {md : BModeF HasLC.hasLC GF} :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+        storage.openOutM (config.backendPathOf cfg.DataDir') γ P W Pk nf Qo i0 md ∗ bootSyncLaw md Qo Qs }}
+      (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.syncBackendDir)) (Val #cfg))
+    {{ RET #GoInterface.nil; storage.openOutM (config.backendPathOf cfg.DataDir') γ P W Pk nf Qs i0 md }} := by
+  cases md with
+  | plain =>
+    iintro %Φ ⟨#Hpkg, Hout, -⟩ HΦ
+    wp_apply (wp_syncBackendDir_out hSBD cfg hdd (Qo := Qo)) $$ [$Hpkg $Hout] as Hout
+    iapply HΦ
+    simp only [storage.openOutM]
+    iexact Hout
+  | crash KB IC Out gic gout γt hc1 hc2 =>
+    iintro %Φ ⟨#Hpkg, Hout, Hlaw⟩ HΦ
+    rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
+    · isimp only [storage.openOutM, onFs_none hfs] at Hout
+      icases Hout with ⟨-, -, Hf⟩
+      iexfalso; iexact Hf
+    obtain ⟨Sio, hino, hpS, hs1, hs2⟩ := nex.ok
+    have hne : Fs.FsNoErrOn (· = config.snapDirOf cfg.DataDir') := ⟨Sio, hino, hs1, hs2, fun p _ => hpS p⟩
+    isimp only [bootSyncLaw, hfs] at Hlaw
+    isimp only [storage.openOutM, onFs_some hfs, backend.nameDirF] at Hout
+    icases Hout with ⟨Hck, ⟨%oc, Hqo⟩, %j, %b, %R, %d, %dq, %qc, %hp, #Hinv, #Hsh, Hp, Hcp⟩
+    imod Hlaw $$ Hqo with ⟨%n, #Hlb, Hw⟩
+    obtain ⟨hpath, hb, hfit⟩ := hp
+    have hd := snap.backendPath_dir hb hpath
+    subst hd
+    have hfd : Fs.PathFits (config.snapDirOf cfg.DataDir') :=
+      Fs.pathFits_of_child (by rw [← hpath]; exact hfit)
+    wp_apply (hSBD cfg R j dq qc n hdd hne hfd) $$ [$Hpkg $Hinv $Hsh $Hp $Hcp $Hlb] as ⟨Hp, Hcp, #Hcm⟩
+    iapply HΦ
+    isimp only [storage.openOutM, onFs_some hfs, backend.nameDirF]
+    iframe Hck
+    isplitl [Hw]
+    · iexists oc
+      iapply Hw $$ Hcm
     iexists j, b, R, config.snapDirOf cfg.DataDir', dq, qc
     iframe Hinv Hsh Hp Hcp
     ipureintro; exact ⟨hpath, hb, hfit⟩
@@ -1607,11 +1656,11 @@ theorem bootstrapBackend.wp_proof
     (hClose : backend.backend.Close.spec (GF := GF) (hG := hG))
     (hSBD : syncBackendDir.spec (GF := GF) (hG := hG)) :
     bootstrapBackend.spec (GF := GF) (hG := hG) := by
-  intro _ _ cfg haveWAL rp N cl Lk Ir Fx mf D0 Qc0 Qo0 xb hdd hcfg hN hdbo hEx
+  intro _ _ cfg haveWAL rp N cl Lk Ir Fx mf D0 Qc0 Qo0 Qs0 xb hdd hcfg hN hdbo hEx
   rcases haveWAL with _ | _ <;> rcases rp with _ | ⟨a, id, cid, σ, Hs, qp, D, m0, Ds, ms, R'⟩
   · -- the first start (`haveWAL = false`)
     dsimp only
-    wp_start as ⟨#Hzlg, Hfg, #Hvoff, #Htp, ⟨%hpre, Hfx, HnewF, #HicL0⟩, HLB, HIr⟩
+    wp_start as ⟨#Hzlg, Hfg, #Hvoff, #Htp, ⟨%hpre, Hfx, HnewF, #HicL0, Hlaw⟩, HLB, HIr⟩
     wp_auto
     wp_apply wp_with_defer as %defer defer
     ipersist cfg
@@ -1694,11 +1743,28 @@ theorem bootstrapBackend.wp_proof
     iunfold snapOpenK at HnK
     icases HnK with ⟨HnCls, HmetaN, %jf, %γcf, Htcf, #Hidxf⟩
     -- (fsdir, 2026-12-09, the fork's ffcd2bf) `if !beExist { syncBackendDir(cfg) }`: the backend's directory synced
-    -- over the open's output (`wp_syncBackendDir_out`), which comes back; no error, so `err` stays `nil` (`!beE` named
-  -- `nb`, so that `wp_join`'s `wp_if_destruct` splits on it)
+    -- over the open's output; no error, so `err` stays `nil` (`!beE` named `nb`, so that `wp_join`'s
+    -- `wp_if_destruct` splits on it). (#92 item 8, 2026-12-10) The caller's sync law (`bootSyncLaw`) exports the
+    -- sync's `osCommitLb` (`wp_syncBackendDir_outL`): the output's frame is `Qs0` when the open created the file,
+    -- `Qo0` when it existed (`bootQoS beE`).
     generalize hnb : (!beE) = nb
-    wp_join with [Hpath err]
-    · wp_apply (wp_syncBackendDir_out hSBD cfg hdd) $$ [$Hpkg $Hpath] as Hpath
+    wp_join iprop("Hpath" ∷ storage.openOutM (config.backendPathOf cfg.DataDir') γB (bootP (storage.openLimit cfg))
+        (fun _ => mvcc.api.mvccW gx)
+        (fun γB => batchLockInv (γ0.withPh (futPhys π0 γB))
+          (metaTMR cl (futPhys π0 γB) γB (bootP (storage.openLimit cfg)) (Ir γB)))
+        cfg.UnsafeNoFsync' (bootQoS beE Qo0 Qs0) io mf ∗ "err" ∷ err_ptr ↦ GoInterface.nil)
+      with [Hpath Hlaw err] as ⟨Hpath, err⟩
+    · -- `beExist`: no sync, the open's frame
+      have hbe : beE = true := by cases beE <;> simp only [Bool.not_true, Bool.not_false] at hnb ⊢ <;> cases hnb
+      subst hbe
+      iframe err
+      have hq : bootQoS true Qo0 Qs0 = Qo0 := by funext x; rfl
+      rw [hq]
+      iexact Hpath
+    · -- `!beExist`: the sync, the synced frame
+      have hbe : beE = false := by cases beE <;> simp only [Bool.not_true, Bool.not_false] at hnb ⊢ <;> cases hnb
+      subst hbe
+      wp_apply (wp_syncBackendDir_outL hSBD cfg hdd) $$ [$Hpkg $Hpath $Hlaw] as Hpath
       (try wp_auto)
       wp_join_done
     -- `ci.SetBackend(be)`: the protocol moves to the boot backend's names

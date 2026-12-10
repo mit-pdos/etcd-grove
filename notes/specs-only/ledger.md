@@ -30746,6 +30746,31 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   (`SpecPlan/Spec/go_etcd_io/etcd/server/v3/etcdserver/apply/Api.lean:648-651`) says so.
 - **Proposed change:** the docstring reads "the answer `.err .noSpace` follows the applied write (`resMatch`)"; a docstring fix.
 - **Decision:** approved, coordinator-E #89 7587750370 (docstring).
+### 2026-12-10 #92 hServe kvnr G1a (il half; im half with G1d), G1b (il), G1c: the log interceptor refuses nothing
+- **Spec:** `Serve_dist.kvNR.law` (`Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/ServeOffLaws.lean`),
+  `v3rpc.Server.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/Server.lean`) and
+  `v3rpc.newLogUnaryInterceptor.spec` (same directory), with `etcdstart.grpcUpMAt` (`examples/lib/etcdstart/Defs.lean`),
+  which carries `Server.spec`'s post to `servesOff_law_holds`.
+- **Defect:** the law gives `il` and `im` only `srvInterceptorOk`, under which an interceptor may answer an error of
+  its own (any `srvErrOk`), so the law's `grpcRunNRMd` through `[il, im, iu]` cannot be proved. The log interceptor
+  has no error of its own, and its spec did not say so.
+- **Evidence:** etcd `server/etcdserver/api/v3rpc/interceptor.go:79-89` (`newLogUnaryInterceptor`: `resp, err :=
+  handler(ctx, req); …; return resp, err`); `srvInterceptorOk`/`srvInterceptorNR`, `Proof/google_golang_org/grpc/InvGrpcBase.lean:850,870`.
+  Classification: a spec gap, not an etcd bug.
+- **Proposed change:** `newLogUnaryInterceptor.spec`'s post gains `□ ∀ Q, srvInterceptorNR ic (srvLgReader s) Q` (G1c,
+  proved: the closure always calls the handler); `Server.spec`'s post and `grpcUpMAt` gain `□ ∀ Q, srvInterceptorNR il
+  (srvLgReader s) Q` (G1b, il half); the law's premises gain `srvInterceptorNR il (srvLgReader s) v3rpc.learnerReqOk`
+  (G1a, il half). `im`'s (`grpc_prometheus.ServerMetrics.UnaryServerInterceptor`, an axiom: G1d) waits for a fresh
+  non-author axiom review; its premise is added to the law with it (kvnr PROPOSAL-1, G1d).
+- **TCB:** no axiom or `sorry` added; the law gains one premise (a law: proved by `kvNR_law_holds` once it is,
+  discharged in `servesOff_law_holds` from `grpcUpMAt`). Axioms whose fingerprint reaches the changed declarations:
+  none. `etc/fpwalk.py` over a fresh `tcb.json` of the branch merged with `lean` 41a9722426 (`etc/tcb-report.py --json`
+  on the VM, 2026-12-10) on `Serve_dist.kvNR.law`, `v3rpc.Server.spec`, `v3rpc.newLogUnaryInterceptor.spec`,
+  `etcdstart.grpcUpMAt` finds none of them in an axiom's deep-fingerprint graph, so it reaches 0 axioms (`Server.spec` and
+  `newLogUnaryInterceptor.spec` are in the json as definitions that roots' statements use; `kvNR.law` and `grpcUpMAt` are not
+  in it at all). The trust base is unchanged: `etc/tcb-report.py --check`: 311 axioms, 2 `sorry`s, 62 opaques, as `etc/tcb-baseline.txt`.
+- **Decision:** approved, coordinator-E #92 7587749982 (G1a–c); the il-only split of G1a/G1b agreed with the hServe lead
+  (2026-12-10), a strict subset of the approved text.
 
 ## 2026-12-10 — hServe narrowed to theorem A's use: `Serve_dist.specCanonOffNone`, auth off, `lm = .none`, `wl = none`, `grpcRepliesFit` premised (branch `robust-hserve/2026-12-10`; coordinator-E #92 7587361108)
 
@@ -30783,3 +30808,27 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   `LeaseTimeToLive` forwards in every auth setting and lease mode). A defs draft no axiom asserts: no trust impact.
   `Serve_dist.specCanon_inst` takes `leasePeersOk` (`Serve_dist.spec`, the axiom's text, lacks it; `spec_of_split` takes
   it too); the target of (b)'s axiom swap is `specCanon` with this premise (`robust/SCAFFOLD.md`).
+
+### 2026-12-10 #92 item 8: `bootstrapBackend.spec`'s first start drops `syncBackendDir`'s commit bound (branch `robust-bbcommit/2026-12-10`)
+
+- **Spec:** `bootstrapBackend.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapBackend.lean`), its first-start
+  (`haveWAL = false`) arm.
+- **Defect:** since fsdir (2026-12-09, fork `ffcd2bf`), `bootstrapBackend` fsyncs `member/snap` after `OpenBackend` creates
+  the file (`if !beExist { syncBackendDir(cfg) }`). The proof synced at `osLogLb 0` and dropped the result
+  (`wp_syncBackendDir_out`), and once `ocDur` was removed nothing else says that `db`'s create entry committed. So no caller
+  could get the durable name that `.opened → .moved` (`dataDbName`) and `srvKeepFirst_flipE`'s `nameCrash` need.
+- **Evidence / classification:** a spec gap, not an etcd bug. Go makes the name durable before anything is committed to the
+  file: `bootstrap.go:332-340` at the fork's `ffcd2bf` runs `syncBackendDir` (`:289-299`, `OpenDir` of
+  `filepath.Dir(cfg.BackendPath())`, `Fsync`, `Close`) after `OpenBackend` (`:326`) and before `CreateMetaBucket` (`:342`).
+  fsync(2): "an explicit fsync() on a file descriptor for the directory is also needed". `syncBackendDir.spec` already
+  gives `osLogLb n → osCommitLb n`.
+- **Change (before → after):** a new parameter `Qs0` (the open's output frame once the directory is synced). The first-start
+  pre gains `bootSyncLaw mf Qo0 Qs0` (`BootKB.lean`): in crash mode, `∀ x, Qo0 x ={⊤}=∗ ∃ n, osLogLb n ∗ (osCommitLb n -∗
+  Qs0 x)`; `emp` in plain mode or without the file extension. The post's path row frame `Qo0` becomes `bootQoS
+  bk.beExist' Qo0 Qs0` (`Qo0` if the file existed, `Qs0` if the open created it). The caller picks `n`: with the claim
+  on `db` in its frame (`nameAtFQJ`), at the claim's `next` (one past the create entry), and `nameAtFQJ_syncLaw`
+  (`RenStep.lean`) gives `nameAtFQJD` (the claim with `nameCrash … (durNamed i0)`). `bootSyncLaw_self`/`bootQoS_self`: the
+  trivial law (`Qs0 := Qo0`, at `0`), which the E tree's step 10 and robust `BootFirstComp` use for now (no change for them).
+  `bootstrap.wp_firstG` (robust, generic) passes the law and `Qs0` through. The restart arms keep dropping the bound
+  (asked of the DataRep owner, #92 7589356110). No axiom involved.
+- **Decision:** approved, coordinator-E #84 7589907798 (wiring the real law at `BootFirstComp` is proving-2's choice).
