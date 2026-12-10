@@ -484,7 +484,7 @@ theorem kvTxnOk_of_serverNR [_root_.Perennial.context.Assumptions] (hTxn : EtcdS
         exfalso
         obtain ⟨ht', hr'⟩ := ht'
         rw [hm] at ht'; cases ht'; rw [hro] at hr'; cases hr'
-      simp only
+      try simp only
       iframe Hrc Hlt
       iexists t
       isplitr
@@ -570,12 +570,13 @@ theorem kvTxnOk_of_serverNR [_root_.Perennial.context.Assumptions] (hTxn : EtcdS
         obtain ⟨t', ht', hr', -⟩ := hL
         rw [hm] at ht'; cases ht'; rw [hro] at hr'; cases hr'
       isplitr
-      · iapply errMsgUnlisted_mono _ _ _ (fun m h => ⟨h.1, fun _ _ _ => h.2⟩)
+      · iapply errMsgUnlisted_mono _ (fun m => m ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs ∧
+            m ∉ go_etcd_io.etcd.cache.v3.refusalDescs) _ (fun m h => ⟨h.1, fun _ _ _ => h.2⟩)
         iapply errMsgUnlisted_of_txnRoErrIsNR _ Hne $$ Pa Pe HeR
       isplitl; rotate_left
       · iintro !> %t' -
         iexact HNR
-      simp only
+      try simp only
       iframe Hrc Hlt
       iexists t
       isplitr
