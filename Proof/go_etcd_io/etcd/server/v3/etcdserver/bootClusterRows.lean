@@ -94,7 +94,7 @@ theorem srvMembersDir_of_exact (hM : membership.RaftCluster.Members.spec (GF := 
       (hpd x (List.mem_of_getElem? hx)))) $$ Hl
   ihave Hsl' : iprop(sl ↦* (l.map (fun p => (p.1, p.2.id))).map Prod.fst) $$ [Hsl]
   · rw [hfst]; iexact Hsl
-  iapply HΦ $$ %sl %(l.map (fun p => (p.1, p.2.id))) %hsnd Hsl' Hl'
+  iapply HΦ $$ %sl %(l.map (fun (p : Loc × apply.MemberM) => (p.1, p.2.id))) %hsnd Hsl' Hl'
 
 theorem bootClusterRows.wp_proof (hM : membership.RaftCluster.Members.spec (GF := GF) (hG := hG)) :
     bootClusterRows.spec (GF := GF) (hG := hG) := by
