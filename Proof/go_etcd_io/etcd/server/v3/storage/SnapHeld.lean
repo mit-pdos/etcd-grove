@@ -76,7 +76,7 @@ theorem snapHeldQ_one (p : GoString) (D : backend.Data) (R' : IProp GF) :
     snapHeldQ p 1 (fun i => backend.onFs (bbolt.fileHoldsMDurS i D)) R' ⊣⊢ snapHeld p D R' := by
   unfold snapHeldQ snapHeld backend.fileAtDurS
   rcases hfs : backend.theFs GF with _ | ⟨S, ok, has, ne⟩
-  · simp only [backend.onFs_none hfs]
+  · simp only [backend.onFs_none hfs]; exact .rfl
   · letI := S; letI := ok; letI := has
     simp only [backend.onFs_some hfs]
     constructor
