@@ -149,6 +149,53 @@ One entry per defect, newest first, in this format:
   the two: `⌜∀ (i : w64) (K : Nat → Prop), hs.valAfter js K (snap.snapDBName i) = none⌝` (discharge `snapLeft_idx_of_settled`:
   `namesSettled` and `namesIn`, `snap.snapDBName i` is 24 bytes, neither `.touch` nor `db`; Go: as above, index files
   only from `SaveDBFrom`, `snap/db.go:39`, after `NewServer`).
+## 2026-12-10: #85 A4 (`bootLeft.dbInit.law`): `DB.needsInit.spec` gains "an `initLeft` file with no valid meta over its pages re-inits", `bbolt.openHold`'s `.caller` arm and `backend.newFileM .plain` admit an interrupted init's leftover (`bbolt.fileLeft`)
+
+- **Specs.** (1) `bbolt.DB.needsInit.spec` (`Spec/go_etcd_io/bbolt/DB__needsInit.lean`), a stronger post: a new conjunct
+  `ro = false → initPartial X → (∀ i < 2, ¬ metaOverPages X i) → z = true` (`X = xs.map Prod.fst`). (2) `bbolt.Open.spec`'s
+  holder `openHold` (`Spec/go_etcd_io/bbolt/ApiOpen.lean`), a weaker pre: its `.caller` arm gains a disjunct
+  `⌜D = ∅⌝ ∗ ∃ i, ⌜h.cur !! b = some (.file i)⌝ ∗ bbolt.fileLeft i`, where `bbolt.fileLeft i` is today's
+  `bootLeft.dbInitArms` moved down into the bbolt API (the bytes an interrupted `init` leaves, durable, or `fileInitC i`).
+  (3) `backend.newFileM path noFsync D .plain` (`InvNew.lean`): `fileHolds path D ∨ (⌜D = ∅⌝ ∗ fileLeftAt path)`, passed
+  through `newBackend.spec`, `New.spec`, `storage.OpenBackend.spec`, `bootstrapBackend.spec` unchanged in text.
+- **Defect.** `bootLeft.dbInit.law` (#85 A4: the first start over a data directory a crashed first start left) needs
+  `bootstrapBackend` to open a file an interrupted `init` left. Every layer's file predicate is `bbolt.nameHolds` (a valid
+  database, or no file), which a leftover is not; and `DB.needsInit.spec` allows `z = false` on an `initLeft` file whose two
+  metas validate but whose pages 2/3 are not init's (#567's shape), after which `Open` needs `openOK`, which it lacks.
+- **Evidence.** Go re-initializes both shapes: bbolt fork `8ca0aa7` (`etc/goose.py`'s pin) `db.go:823-866` (`needsInit`:
+  true for an empty file, for a file of init's bytes without two valid metas, and for one with no valid meta over the pages
+  it names); `init_crash_test.go` `TestOpen_InterruptedInit`; `issues/bbolt-init-not-crash-safe.md`. So the change states
+  what the code does: no new trusted text, a stronger post of a proved spec (needsInit's proof extends: the whole-image
+  branch by `openOK_init`/`openOK_metaOverPages`, the other directly) and a weaker pre of proved ones (`Open.wp_proofG`'s
+  `z` branches: `z = true` as today at `D = ∅`; `z = false` on `fileInitC` by `InitRedo.fileInit_openOK`, on `initLeft`
+  impossible by (1)). Design: `/shared/tmp/etcd-grove-d4/i85/bdD/PROGRESS.md`, route R2.
+- **End check (2026-12-10, full build of `316c7b3e4f`):** `etc/tcb-report.py --check`: the trust base matches
+  `etc/tcb-baseline.txt` (311 axioms, 2 `sorry`s, 62 opaques; no fingerprint moved). `nomention` over all 10333 roots:
+  no axiom mentions `newFileM`, `openHold`, `openedF`, `DB.needsInit.spec`, `DB.validMetaOverPages.spec`,
+  `fileHoldsL`/`fileHoldsLF` or `bbolt.fileLeft`; the unchanged `nameHolds`/`fileHolds`/`fileHoldsF` as before
+  (`bootstrap.wp_proofRestart`, `Serve_dist.wp_proof`), and the unchanged `metaOverPages` by `bootstrap.wp_proof_dist`
+  (through `bbolt.initLeft`, `dbLeft`).
+- **Also (approved by the lead, #85):** `bbolt.DB.validMetaOverPages.spec` (`Spec/go_etcd_io/bbolt/DB__validMetaOverPages.lean`),
+  a stronger post: `(r = false → ¬ metaOverPages B i) ∧ (r = true → metaOverPages B i)` (was the first conjunct only).
+  Needed by (1): `needsInit`'s exit on `validMetaOverPages` returning `true` must refute `∀ i < 2, ¬ metaOverPages`.
+  Evidence: bbolt `8ca0aa7` `db.go` `validMetaOverPages` returns `true` only after its five checks (page `i` in the
+  buffer, `Validate() == nil`, the freelist page in the buffer with the freelist flag and its own id, the root page in
+  the buffer with a leaf or branch flag), `metaOverPages`' five conjuncts. Proved (its one `true` exit).
+- **SpecPlan (compared 2026-12-10).** `SpecPlan/Spec/go_etcd_io/bbolt/DB__needsInit.lean` states a frame-only post over
+  `dbRaw` (no answer stated), `SpecPlan` has no `validMetaOverPages` spec, and its `Open.spec` covers the leftover through
+  its crash invariant ("every crash image is `Data.empty`", `Api.lean`'s sector rule): no conflict. Convergence item:
+  the plan's `needsInit` post could state the real spec's answer (`z = true` exactly on an empty file or on `initRedo`/
+  `initLeft` bytes), and a `validMetaOverPages` spec the two-sided post, when the plan's bbolt open is refined.
+- **Decision.** Gate: 0 axioms mention the changed defs; 2 axioms (`bootstrap.wp_proofRestart`, `Serve_dist.wp_proof`)
+  mention the unchanged `nameHolds`/`fileHolds`/`fileHoldsF`; lead approves, #85. (`nameHolds`, `fileHolds`, `fileHoldsF`
+  are not changed in any way.) Before the ruling: lead's call, pending the reach check (no axiom's trust base may mention `backend.newFileM`, `bbolt.openHold`,
+  `bbolt.openedF`, `bbolt.DB.needsInit.spec`, `bbolt.nameHolds`, `backend.fileHolds`: `etc/tcb-report.py`'s `nomention`
+  over all roots); #85 7588598932.
+- **Reach check (2026-12-10, full build of `bf46dd2a24`, `etc/tcb-report.py`, all 10333 roots).** No axiom mentions
+  `backend.newFileM`, `bbolt.openHold`, `bbolt.openedF` or `bbolt.DB.needsInit.spec` (the four definitions R2 changes).
+  Two mention the unchanged `bbolt.nameHolds`, `backend.fileHolds`, `backend.fileHoldsF`: `bootstrap.wp_proofRestart`
+  and `etcd_dist.Serve_dist.wp_proof`. Per the gate's rule (any mention of the six names stops it), R2 is on hold
+  for the lead's ruling; no spec edited.
 
 ## 2026-12-10: #92 item 4 (`I_comp_boot_fresh`): `compDiskF` gains the snapshot map's name and the lifecycle's tie; `compPreCreate.law` (gaps 1-3, proving-2's ruling #92 7575762587)
 

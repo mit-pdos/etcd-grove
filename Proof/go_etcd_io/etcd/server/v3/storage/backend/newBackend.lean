@@ -74,7 +74,7 @@ private theorem bbolt.kvGlue_Open
   ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     (path : GoString) (mode : w32) (opts : Loc) (dq : DFrac) (o : backend.OptsM) (u : Bool) (D : backend.Data),
   mode &&& W32 0o600 = W32 0o600 →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ backend.fileHolds path D ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ backend.fileHoldsL path D ∗
       backend.optsAtS opts dq o u u ∗ ⌜o.ok ∧ o.noErr⌝ ∗
       (⌜o.logger = GoInterface.nil⌝ ∨ backend.boltLogger o.logger) }}
     (App (App (App (Val (@! go_etcd_io.bbolt.Open)) (Val #path)) (Val #mode)) (Val #opts))
@@ -85,16 +85,16 @@ private theorem bbolt.kvGlue_Open
           dbFile db γ path ∗ bPath γ path }} := by
   intro hT hR path mode opts dq o u D hpm
   rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
-  · simp only [backend.fileHolds, onFs_none hfs]
+  · simp only [backend.fileHoldsL, onFs_none hfs]
     iintro %Φ ⟨-, H, -⟩ HΦ
     iexfalso; iexact H
   · have h' := h
-    simp only [backend.fileHolds, backend.ownDB, backend.dbHalf, backend.isDB, backend.boltLogger,
+    simp only [backend.fileHoldsL, backend.ownDB, backend.dbHalf, backend.isDB, backend.boltLogger,
       backend.bPath, backend.dbOpts, backend.dbOptsRaw, hfs, onFs_some hfs]
     obtain ⟨Sio, hino, hpath, hs1, hs2⟩ := nex.ok
     have hne : Fs.FsNoErr := Fs.fsNoErr_of Sio hino hpath
     iintro %Φ ⟨#Hpkg, Hf, Hbo, %Hok, #Hlog⟩ HΦ
-    unfold fileHoldsF
+    unfold fileHoldsLF
     icases Hf with ⟨%R, %d, %b, %dqp, %j, %qc, %hn, %hpb, #Hinv, #Hsh, Hpath, Hcp, Hnm, Hnh⟩
     obtain ⟨hp, hb, hfit⟩ := hpb
     subst hp
@@ -109,9 +109,24 @@ private theorem bbolt.kvGlue_Open
     have h'' := h' (.caller (!u)) (dbNs (child d b)) 0 R d b dqp j qc hn mode opts dq (o.toBolt false f) D hb hpm
       trivial
     dsimp only [bbolt.openHold, bbolt.openOpts, bbolt.openOut, bbolt.openGot, bbolt.openFits] at h''
-    icases bbolt.nameHolds_notDir hn b D $$ Hnh with ⟨Hnh, %hnd⟩
-    ihave Hnh : (bbolt.nameHolds hn b D ∨ ⌜∃ J, hn.cur !! b = some (.dir J)⌝ ∨ ⌜¬ PathFits (child d b)⌝) $$ [Hnh]
-    · ileft; iexact Hnh
+    -- the file holding `D` (or nothing), or (#85 A4) an interrupted `init`'s leftover: `Open`'s caller arms
+    ihave Hnh : (bbolt.nameHolds hn b D ∨ ⌜∃ J, hn.cur !! b = some (.dir J)⌝ ∨ ⌜¬ PathFits (child d b)⌝ ∨
+        (⌜D = ∅⌝ ∗ ∃ i, ⌜hn.cur !! b = some (.file i)⌝ ∗ bbolt.fileLeft i)) ∗
+        ⌜∀ J, hn.cur !! b ≠ some (.dir J)⌝ $$ [Hnh]
+    · icases Hnh with (Hnh | ⟨%hD0, %il, %hil, Hlf⟩)
+      · icases bbolt.nameHolds_notDir hn b D $$ Hnh with ⟨Hnh, %hnd⟩
+        isplitl
+        · ileft; iexact Hnh
+        · ipureintro; exact hnd
+      · isplitl
+        · iright; iright; iright
+          isplitr
+          · ipureintro; exact hD0
+          iexists il
+          iframe Hlf
+          ipureintro; exact hil
+        · ipureintro; intro J hJ; rw [hil] at hJ; cases hJ
+    icases Hnh with ⟨Hnh, %hnd⟩
     wp_apply h''
       $$ [$Hpkg $Hinv $Hsh $Hpath $Hcp $Hnm $Hnh $Hbo $Hlog']
       as %db %err ⟨Hbo, Hpath, Hcp, %oc, Hcr, Hres⟩
@@ -387,7 +402,7 @@ private theorem bbolt.kvGlue_OpenP
     (h : bbolt.Open.spec (GF := GF) (hG := hG))
     [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)] (cfg : BackendConfig) (D : backend.Data) :
   ∀ (mode : w32) (opts : Loc) (dq : DFrac) (o : backend.OptsM), mode &&& W32 0o600 = W32 0o600 →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ backend.fileHolds cfg.Path' D ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ backend.fileHoldsL cfg.Path' D ∗
       backend.optsAtS opts dq o cfg.UnsafeNoFsync' cfg.UnsafeNoFsync' ∗ ⌜o.ok ∧ o.noErr⌝ ∗
       (⌜o.logger = GoInterface.nil⌝ ∨ backend.boltLogger o.logger) }}
     (App (App (App (Val (@! go_etcd_io.bbolt.Open)) (Val #cfg.Path')) (Val #mode)) (Val #opts))
@@ -618,7 +633,7 @@ theorem backend.newBackend.wp_proof
     simp only [newFileM, newOutM]
     iintro %Φ Hpre HΦ
     iapply (backend.newBackend.wp_core hLog hMmap hNop hStr hErr hPanic hNew hRun cfg P D W Pk K .plain
-      (fileHolds cfg.Path' D)
+      (fileHoldsL cfg.Path' D)
       (fun _ γd => iprop(bPath γd cfg.Path' ∗ (⌜cfg.UnsafeNoFsync' = false⌝ -∗ dbOpts γd)))
       (fun _ γd => dbHalf γd D) (bbolt.kvGlue_OpenP hOpen cfg D)
       (fun _ γ _ => by

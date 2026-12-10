@@ -40,7 +40,9 @@ pages is not in it or does not validate (the fork's 8ca0aa7, #88: a torn `init`'
 `issues/bbolt-init-torn-meta-reader-pages-reused.md`) or none of whose metas is a valid meta over the
 pages it names (`metaOverPages`; the fork's 2c660ee, W6: such a file is a database); and conversely,
 not read-only, initialization for an empty file and for such bytes one of whose two meta pages is not in
-it or does not validate (#88 B7: `Open` then re-initializes a partly initialized file); or a read error
+it or does not validate (#88 B7: `Open` then re-initializes a partly initialized file), and for such bytes
+none of whose metas is a valid meta over its pages (#85 A4, ledger 2026-12-10: the leftover of an interrupted
+`init`, `initLeft`, is re-initialized whatever its metas); or a read error
 (`fmt` formats it). (The code also refuses `initImg` itself and, read-only, every nonempty file; the spec
 does not say so.) -/
 abbrev DB.needsInit.spec : Prop :=
@@ -64,7 +66,9 @@ abbrev DB.needsInit.spec : Prop :=
             ∀ i < 2, ¬ metaOverPages (xs.map Prod.fst) i) ∧
           (ro = false → (xs.length = 0 ∨ (initPartial (xs.map Prod.fst) ∧
               ∃ i < 2, ¬ (i < (xs.map Prod.fst).length / 4096 ∧
-                metaValid (metaOf (bytesAt (xs.map Prod.fst) (4096 * i) 4096))))) → z = true)⌝) ∨
+                metaValid (metaOf (bytesAt (xs.map Prod.fst) (4096 * i) 4096))))) → z = true) ∧
+          (ro = false → initPartial (xs.map Prod.fst) →
+            (∀ i < 2, ¬ metaOverPages (xs.map Prod.fst) i) → z = true)⌝) ∨
        (⌜err ≠ interface.nil ∧ ¬ FsNoErr⌝ ∗ fmtErrorOk err)) }}
 
 end spec

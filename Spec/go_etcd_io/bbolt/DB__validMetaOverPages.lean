@@ -49,8 +49,9 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
 /-- **`db.validMetaOverPages(data, i)`**, the buffer `data` holding `B` (persistent: `needsInit`'s,
-read whole), the page size `4096` at any fraction (`Open`'s owned phase): `false` only if the meta in
-page `i` is not a valid meta over the pages it names (`metaOverPages`). -/
+read whole), the page size `4096` at any fraction (`Open`'s owned phase): `true` exactly if the meta in
+page `i` is a valid meta over the pages it names (`metaOverPages`; the `true` direction since #85 A4, ledger
+2026-12-10: `needsInit` re-initializes an interrupted `init`'s bytes with no such meta). -/
 abbrev DB.validMetaOverPages.spec : Prop :=
   ∀ (db : Loc) (sl : GoSlice) (B : List w8) (dqp : DFrac) (i : Nat),
   i < 2 → B.length < 2 ^ 62 →
@@ -58,7 +59,8 @@ abbrev DB.validMetaOverPages.spec : Prop :=
       sl ↦*□ B }}
     (App (App (Val (db @!! go.GoType.PointerType DB.ty @!! go!"validMetaOverPages")) (Val #sl))
       (Val #(W64 (i : Int))))
-  {{ (r : Bool), RET #r; db.[DB, go!"pageSize"] ↦{dqp} W64 4096 ∗ ⌜r = false → ¬ metaOverPages B i⌝ }}
+  {{ (r : Bool), RET #r; db.[DB, go!"pageSize"] ↦{dqp} W64 4096 ∗
+      ⌜(r = false → ¬ metaOverPages B i) ∧ (r = true → metaOverPages B i)⌝ }}
 
 end spec
 

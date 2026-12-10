@@ -81,6 +81,7 @@ macro "vmop_root" : tactic => `(tactic| (
     iapply HΦ
     iframe Hps
     ipureintro
+    refine ⟨?_, fun h => (nomatch h)⟩
     intro _ h
     unfold metaOverPages at h
     have h4 := h.2.2.2.1
@@ -102,7 +103,13 @@ macro "vmop_root" : tactic => `(tactic| (
     iapply HΦ
     iframe Hps
     ipureintro
-    intro h; cases h
+    refine ⟨fun h => (nomatch h), fun _ => ?_⟩
+    unfold metaOverPages
+    rw [hmv]
+    refine ⟨hiB, hval, hFL, hrB, Or.inl ?_⟩
+    unfold pageFlags leafPageFlag
+    rw [hqv, hleaf]
+    rfl
   · simp only [hleaf, decide_false]
     try wp_auto
     wp_apply hIsBranch _ _ _ $$ [HQ] as -
@@ -111,6 +118,16 @@ macro "vmop_root" : tactic => `(tactic| (
     iapply HΦ
     iframe Hps
     ipureintro
+    refine ⟨?_, fun hr => ?_⟩
+    rotate_left
+    · by_cases hbr : qv.flags' = W16 1
+      · unfold metaOverPages
+        rw [hmv]
+        refine ⟨hiB, hval, hFL, hrB, Or.inr ?_⟩
+        unfold pageFlags branchPageFlag
+        rw [hqv, hbr]
+        rfl
+      · simp at hr; exact absurd hr hbr
     intro hr h
     unfold metaOverPages at h
     have h5 := h.2.2.2.2
@@ -148,6 +165,7 @@ theorem DB.validMetaOverPages.wp_proof
     iapply HΦ
     iframe Hps
     ipureintro
+    refine ⟨?_, fun h => (nomatch h)⟩
     intro _ h
     unfold metaOverPages at h
     have h1 := h.1
@@ -184,6 +202,7 @@ theorem DB.validMetaOverPages.wp_proof
     iapply HΦ
     iframe Hps
     ipureintro
+    refine ⟨?_, fun h => (nomatch h)⟩
     intro _ h
     unfold metaOverPages at h
     have h2 := h.2.1
@@ -198,6 +217,12 @@ theorem DB.validMetaOverPages.wp_proof
   -- the freelist page, if named
   wp_if_destruct
   · -- no freelist page named
+    have hFL : ∀ f, metaFlpg mv = some f → f < B.length / 4096 ∧
+        pageFlags (bytesAt B (4096 * f) 4096) = freelistPageFlag ∧ pageId (bytesAt B (4096 * f) 4096) = f := by
+      intro f h
+      unfold metaFlpg at h
+      rw [if_pos (by unfold pgidNoFreelist at *; word)] at h
+      cases h
     try wp_auto
     vmop_root
   · -- a freelist page named
@@ -209,6 +234,7 @@ theorem DB.validMetaOverPages.wp_proof
       iapply HΦ
       iframe Hps
       ipureintro
+      refine ⟨?_, fun h => (nomatch h)⟩
       intro _ h
       unfold metaOverPages at h
       have h3 := (h.2.2.1 _ (by rw [hmv]; exact hfl)).1
@@ -231,6 +257,15 @@ theorem DB.validMetaOverPages.wp_proof
       try wp_auto
       wp_if_destruct
       · -- its own id: the root page next
+        have hFL : ∀ f, metaFlpg mv = some f → f < B.length / 4096 ∧
+            pageFlags (bytesAt B (4096 * f) 4096) = freelistPageFlag ∧
+            pageId (bytesAt B (4096 * f) 4096) = f := by
+          intro f h
+          rw [hfl] at h
+          cases h
+          refine ⟨hfB, ?_, ?_⟩
+          · unfold pageFlags freelistPageFlag; rw [hpv, hflag]; rfl
+          · unfold pageId; rw [hpv]; word
         try wp_auto
         vmop_root
       · -- another page's id
@@ -238,6 +273,7 @@ theorem DB.validMetaOverPages.wp_proof
         iapply HΦ
         iframe Hps
         ipureintro
+        refine ⟨?_, fun h => (nomatch h)⟩
         intro _ h
         unfold metaOverPages at h
         have h3 := (h.2.2.1 _ (by rw [hmv]; exact hfl)).2.2
@@ -250,6 +286,7 @@ theorem DB.validMetaOverPages.wp_proof
       iapply HΦ
       iframe Hps
       ipureintro
+      refine ⟨?_, fun h => (nomatch h)⟩
       intro _ h
       unfold metaOverPages at h
       have h3 := (h.2.2.1 _ (by rw [hmv]; exact hfl)).2.1
