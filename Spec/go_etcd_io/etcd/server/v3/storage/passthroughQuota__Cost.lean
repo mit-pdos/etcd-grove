@@ -4,7 +4,7 @@ body). Lean-first (no Rocq counterpart).
 -/
 module
 
-public import GeneratedProof.go_etcd_io.etcd.server.v3.storage
+public import Proof.go_etcd_io.etcd.server.v3.storage.Init
 
 @[expose] public section
 

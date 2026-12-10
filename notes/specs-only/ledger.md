@@ -30534,4 +30534,4 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
 - **Defect:** the quota applier applies the write before answering `ErrNoSpace` (nonissue above); SpecPlan's own `resMatch`
   (`SpecPlan/Spec/go_etcd_io/etcd/server/v3/etcdserver/apply/Api.lean:648-651`) says so.
 - **Proposed change:** the docstring reads "the answer `.err .noSpace` follows the applied write (`resMatch`)"; a docstring fix.
-- **Decision:** pending (with step 1's request).
+- **Decision:** approved, coordinator-E #89 7587750370 (docstring).
