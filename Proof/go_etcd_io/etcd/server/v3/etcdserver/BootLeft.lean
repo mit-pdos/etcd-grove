@@ -81,12 +81,18 @@ def dbLeft (i : Fs.Ino) (blank : Bool) : IProp GF :=
 `db`, the probe's leftover, and `db` absent or `dbLeft`; and (B4 S7, 2026-12-04, Frans; Upamanyu #50) no name outside
 `snap.snapDirNames` is a directory in any state a crash of the claim's history keeps (`valAfter` at any kept set `K`):
 nothing a first start runs makes a directory in `member/snap`, so the property is crash-stable (a crash keeps it of
-the next generation's claim, whose history is its boot entries alone). -/
+the next generation's claim, whose history is its boot entries alone). (#85, 2026-12-10, coordinator-E #85 7589083034)
+Likewise no name outside `snap.snapDirNames` that any such state names is longer than 255 bytes (what
+`snap.snapDirOwn` asks of a found snapshot directory): a first start names only `.touch` and `db` there
+(`snap/db.go:40`'s `tmp*` only after `NewServer`), and ext4 refuses a longer name (`TestNoIoErrNameTooLong`). Its
+producers' claims are settled (`snapLeft0_left`, `snapLeft_len_of_settled`). -/
 def snapLeft (js : Fs.Ino) (hs : Fs.NamesH) (blank : Bool) : IProp GF :=
   iprop(⌜namesIn hs [go!".touch", go!"db"]⌝ ∗ touchLeft hs ∗
     (⌜hs.cur !! go!"db" = none⌝ ∨ ∃ i, ⌜hs.cur !! go!"db" = some (.file i)⌝ ∗ dbLeft i blank) ∗
     ⌜∀ (b : GoString) (K : Nat → Prop) (J' : Fs.Ino), (Fs.NameSet.except snap.snapDirNames).Mem b →
-      hs.valAfter js K b ≠ some (.dir J')⌝)
+      hs.valAfter js K b ≠ some (.dir J')⌝ ∗
+    ⌜∀ (b : GoString) (K : Nat → Prop), (Fs.NameSet.except snap.snapDirNames).Mem b →
+      hs.valAfter js K b ≠ none → b.length ≤ 255⌝)
 
 /-- **`member`'s leftovers** (the claim `hm` on the member directory's names): only `.touch` and `snap`; `snap`
 absent only before `wal.Create`, else a directory whose whole names claim is held, with `snapLeft`. -/
