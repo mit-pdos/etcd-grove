@@ -117,6 +117,22 @@ theorem walOkFrom_restartHist {Hs : WalHist}
   · rw [List.take_of_length_le hj]
     exact ⟨hr, hcl, hmo, hix⟩
 
+/-- (#92 d4 M′, finding 8) **The restart's open reads what the files read, at every prefix a crash may keep**: the opened
+history (`walRestartHist Hs` after `RecordSnapshotDrop`, `Hs` before it) from the read history's length on reads
+`walRead Hs` (the drop record leaves the read unchanged). -/
+theorem walReadFrom_restart (Hs : WalHist) (dr : Bool) :
+    walReadFrom Hs.length (if dr then walRestartHist Hs else Hs) (walRead Hs) := by
+  intro j h1 h2
+  cases dr
+  · simp only [Bool.false_eq_true, ↓reduceIte] at h2 ⊢
+    rw [List.take_of_length_le (by omega)]
+  · simp only [↓reduceIte] at h2 ⊢
+    rcases Nat.lt_or_ge j (walRestartHist Hs).length with hj | hj
+    · have hjj : j = Hs.length := by have := walRestartHist_length_le Hs; omega
+      subst hjj
+      rw [walRestartHist_take]
+    · rw [List.take_of_length_le hj, walRead_restartHist]
+
 end pureR
 
 /-! ## The handle's one-shot, in halves -/
