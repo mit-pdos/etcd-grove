@@ -408,13 +408,14 @@ theorem I_comp_crash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) 
         · iexact Hl3
       imodintro
       iexists γm', MemberDur.image ws
-      simp only [I_compD, I_comp, compDisk, slotProto]
+      simp only [I_comp, compDisk, slotProto]
       isplitl [Hd]
       · iexact Hd
       · iexact Hp
     · -- (B-ii, parked with F12 (E), coordinator's ruling 2026-12-09) raft's state before `newRaftNode` with a born
       -- WAL: the slot's arm (ii) (the WAL opened at the store's handle with its history, or not opened). Its crash
       -- needs the closed-store crash and the history's tie, outside this law's inputs today.
+      letI : CrashGS etcdDistGF := cr
       have hB2 : ⊢ memberCrash.memberClusterFacts (hG := ⟨G, atCtx ⟨fl, lctx, nh, gs, th, cr⟩⟩) (memberClD c d boot) -∗
           crashed (hC := (atCtx ⟨fl, lctx, nh, gs, th, cr⟩).goose_crashGS) -∗
           Fs.osInv (L := atCtx ⟨fl', lctx, nh', gs', th', cr'⟩) -∗
@@ -510,7 +511,7 @@ theorem I_comp_crash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) 
       with ⟨%γm', Hd, Hp⟩
     imodintro
     iexists γm', MemberDur.fresh
-    simp only [I_compD, I_comp, compDisk, slotProto]
+    simp only [I_comp, compDisk, slotProto]
     isplitl [Hd]
     · iexact Hd
     · iexact Hp
