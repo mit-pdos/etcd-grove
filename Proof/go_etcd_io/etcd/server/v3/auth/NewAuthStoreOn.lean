@@ -3,10 +3,10 @@
 auth plan's E2a, 2026-10-25; `notes/decisions.md`, "E2a of the auth plan"). Lean-first (no Rocq
 counterpart).
 
-`auth.NewAuthStore.spec` (`Spec/go_etcd_io/etcd/server/v3/auth/NewAuthStore.lean`) is the
-server's statement: over schema's real auth backend on the real backend (its tracked buckets,
+`auth.NewAuthStore.spec` (`Spec/go_etcd_io/etcd/server/v3/auth/NewAuthStore.lean`, deleted with
+its axiom 2026-12-10: nothing used it) was the server's statement: over schema's real auth backend on the real backend (its tracked buckets,
 `backend.rbOwn`, D22), in the mode `off`, with the apply package's contract on every backend
-(`authApplyOk`); it stays an axiom (what is missing: schema's auth write side over the backend's
+(`authApplyOk`); it stayed an axiom (what is missing: schema's auth write side over the backend's
 tracked buckets, D22; and the admin clauses `isAuthStoreAdmin` of the store: `HasRole`,
 `Authenticate`, `UserGet`, `RoleGet` and the lists). `newAuthStore_on` is the constructor's own
 code, proved: `NewAuthStore(lg, be, tp, cost)` on an `AuthBackend` `be` meeting the store's backend

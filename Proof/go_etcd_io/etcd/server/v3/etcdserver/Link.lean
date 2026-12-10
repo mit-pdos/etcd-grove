@@ -203,7 +203,6 @@ public import Proof.go_opentelemetry_io.otel.attribute.Bool
 public import Proof.go_opentelemetry_io.otel.attribute.Int
 public import Proof.go_opentelemetry_io.otel.attribute.Int64
 public import Proof.go_opentelemetry_io.otel.attribute.String
-public import Proof.go_etcd_io.etcd.server.v3.auth.NewAuthStore
 public import Proof.go_etcd_io.etcd.server.v3.auth.NewTokenProvider
 public import Proof.go_etcd_io.etcd.server.v3.auth.authStore__AuthDisable
 public import Proof.go_etcd_io.etcd.server.v3.auth.authStore__AuthEnable
@@ -3863,10 +3862,6 @@ theorem membership.RaftCluster.wp_SetVersion [ExtSemantics clockExt] [ClockSemOk
 theorem wp_addFeatureGateMetrics :
     addFeatureGateMetrics.spec (GF := GF) (hG := hG) :=
   addFeatureGateMetrics.wp_proof prometheus.GaugeVec.wp_With
-
-theorem auth.wp_NewAuthStore :
-    auth.NewAuthStore.spec (GF := GF) (hG := hG) :=
-  auth.NewAuthStore.wp_proof
 
 theorem auth.wp_newTokenProviderSimple :
     auth.newTokenProviderSimple.spec (GF := GF) (hG := hG) :=

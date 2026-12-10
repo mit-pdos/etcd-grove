@@ -30833,6 +30833,20 @@ pass at fork `ffcd2bf`).
   `Serve_dist.specCanon_inst` takes `leasePeersOk` (`Serve_dist.spec`, the axiom's text, lacks it; `spec_of_split` takes
   it too); the target of (b)'s axiom swap is `specCanon` with this premise (`robust/SCAFFOLD.md`).
 
+### 2026-12-10 (zeldovich proving session 2): `auth.NewAuthStore.wp_proof` deleted (dead mode-off axiom)
+- **Spec:** `auth.NewAuthStore.spec` (`Spec/go_etcd_io/etcd/server/v3/auth/NewAuthStore.lean`), the trust-boundary
+  axiom `auth.NewAuthStore.wp_proof` (`Proof/go_etcd_io/etcd/server/v3/auth/NewAuthStore.lean`): the auth store's
+  constructor in the mode `off`; the server Link's restatement `auth.wp_NewAuthStore`; the kit theorems
+  `authStoreKit_off` and `authSrvTP_off` (`etcdserver/AuthSrv.lean`) built on it.
+- **Defect:** none found in this change: the axiom is dead. No result uses it (`auth.wp_NewAuthStore` was an exported
+  restatement no other proof took; `authStoreKit_off`/`authSrvTP_off` had no users), so it only widened the trust base.
+- **Evidence:** `git grep` of the names over the tree: no user outside the deleted declarations; the server's store
+  comes from `auth.newAuthStore_on` (`NewAuthStoreOn.lean`, proved, kept) through `authSrvTPAt_on`; full build and
+  gates green; tcb `--check`: exactly one row gone (`axiom auth.NewAuthStore.wp_proof`).
+- **Change (before → after):** the spec, the axiom, the two kit theorems and the Link entry (`auth_NewAuthStore`,
+  `etc/link-lean-first-server.txt`; Link regenerated) deleted, with the axiom's `etc/axiom-tok-allow.txt` entries and
+  `trunc`; docstrings that named them now say they are deleted.
+- **Decision:** approved, coordinator-E #92 7591800611.
 ### 2026-12-10 #92 item 8: `bootstrapBackend.spec`'s first start drops `syncBackendDir`'s commit bound (branch `robust-bbcommit/2026-12-10`)
 
 - **Spec:** `bootstrapBackend.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapBackend.lean`), its first-start
