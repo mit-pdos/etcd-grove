@@ -391,13 +391,17 @@ theorem memberBackend_phase2 (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
   iunfold memberImageRowsR
   isplitr [Hfh Hrow2 Hauth Hpa]
   · iunfold bkImg
-    iframe Hlb Hrk Hconf
+    iframe Hlb Hconf
     isplitr; · ipureintro; exact hp
     isplitr
     · icases Hmv with ⟨%u, #Hu⟩
       iexists u
       iapply (mvcc.api.mvccImage_gen G L L' D _ _ u).1
       iexact Hu
+    isplitr
+    · iapply (show rkCert (hG := ⟨G, etcd_dist.atCtx L⟩) k.γ.cl (metaRaftTermOf D) ⊢
+        rkCert (hG := ⟨G, etcd_dist.atCtx L'⟩) k.γ.cl (metaRaftTermOf D) from .rfl)
+      iexact Hrk
     iapply (show confRowW (hG := ⟨G, etcd_dist.atCtx L⟩) k.γ.cl i D m ⊢
       confRowW (hG := ⟨G, etcd_dist.atCtx L'⟩) k.γ.cl i D m from .rfl)
     iexact Hrow
