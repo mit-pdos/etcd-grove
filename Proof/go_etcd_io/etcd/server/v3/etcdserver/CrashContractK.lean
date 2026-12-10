@@ -168,7 +168,7 @@ def bootstrapCrashContractK.kept (cfg : go_etcd_io.etcd.server.v3.config.ServerC
       (IC0 : Data → Data → IProp GF) (Out0 : Data → IProp GF) (gic0 gout0 : GName) (IC1 : Data → Data → IProp GF) (Out1 : Data → IProp GF) (gic1 gout1 : GName) (Kp : IProp GF),
     ⌜σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit ∧ walReadFacts σ ∧ γ.cl.bootLen ≤ σ.commit ∧
       (σ.b = 0 → σ.base.term' = W64 0) ∧
-      γ.cl.bootLen ≤ uint.nat i ∧
+      -- (F12 (A1), 2026-12-10) no `bootLen ≤ i` (AR-11 superseded), as `bootstrapCrashContract.kept`
       0 < γ.cl.bootLen ∧
       γ.cl.bootLen = γ.boot.length ∧
       bootCfgOk cfg ∧ cfg.ForceNewCluster' = false ∧ cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' ∧
