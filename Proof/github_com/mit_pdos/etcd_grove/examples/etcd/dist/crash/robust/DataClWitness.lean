@@ -4,11 +4,14 @@
 (`DataRep.lean`: before `wal.Create`, the payload's data are pre-images) at the member's payload `srvKBF k` with
 `KBnone := dghostVar k.γc (own 1) none` (`wal.Create`'s one-shot unshot, `srvCreateTie`'s `blank = false` arm): the
 unshot `γc` refutes `srvKBF`'s two `γc`-shot branches, leaving its pre-image branch (`srvKBF_tie_dbLeft`'s argument,
-`MemberBackendF0I.lean`). Defs tier.
+`MemberBackendF0I.lean`). (D10 R1, H7-D10e 2026-12-09) The witness of the generalized payload move `dataKBRen` (form B,
+`kbRenB`, `DataRestartOpen.lean`) at the member's payload `srvKB k`, from an image certificate of the renamed data
+(`srvKB_kbRenB`). Defs tier.
 -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.BackendKeep
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.DataRestartOpen
 
 @[expose] public section
 
@@ -28,6 +31,8 @@ variable [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
 variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- (D10) **`DataCl.KBpre` at the member's payload**: with `wal.Create`'s one-shot `γc` unshot (whole, at `none`),
 `srvKBF k D D` is at a pre-image (`bkPreImage D`: `∅` or the meta bucket alone). -/
@@ -41,6 +46,39 @@ theorem srvKBF_KBpre (k : SrvKN GF) (D : Data) :
   · ipureintro; exact hp.1
   · ihave %he := dghostVar_agree k.γc _ _ _ _ $$ Hc Hk
     cases he
+
+open Classical in
+/-- (D10 R1) **`dataKBRen`'s form B at the member's payload** (`kbRenB (srvKB k) metaIdxOf Ds`): from the image
+certificate of the renamed data `Ds` (an image, with the stored index's lower bound at its index, `srvICK`'s parts),
+the payload at any pair `(Dl, Dn)` with `idx Dn ≤ idx Ds` moves to the pair naming `Ds` (`srvKB_step` at the
+certificate `srvICK k Dn Ds`: the index bound is what the commit's certificate carries). -/
+theorem srvKB_kbRenB (k : SrvKN GF) (Ds : Data) :
+    □ bkImgAny k.γ k.ρo Ds ∗ monoNatLbOwn k.γq (uint.nat (metaIdxOf Ds)) ⊢
+      Robust.kbRenB (srvKB k) (fun D => uint.nat (metaIdxOf D)) Ds := by
+  iintro ⟨#HS, #HqS⟩
+  unfold Robust.kbRenB
+  imodintro
+  iintro %Dl %Dn %hS HK
+  have hS' : uint.nat (metaIdxOf Dn) ≤ uint.nat (metaIdxOf Ds) := hS
+  unfold srvKB bkPayload
+  icases HK with ⟨⟨#Hl, #Hn⟩, ⟨%c, Ha, %hc⟩, ⟨%γf, %f, %hsd, Hfa, %hf⟩, ⟨#Hql, #Hqn⟩, ⟨%pf, Hpa, %hpf⟩⟩
+  imodintro
+  by_cases hSn : Ds = Dn
+  · subst hSn
+    simp only [↓reduceIte]
+    iframe Hl Hn Hql Hqn
+    isplitl [Ha]
+    · iexists c; iframe Ha; ipureintro; exact hc
+    isplitl [Hfa]
+    · iexists γf, f; iframe Hfa; ipureintro; exact ⟨hsd, hf⟩
+    · iexists pf; iframe Hpa; ipureintro; exact hpf
+  · simp only [hSn, ↓reduceIte]
+    iframe Hn HS Hqn HqS
+    isplitl [Ha]
+    · iexists c; iframe Ha; ipureintro; omega
+    isplitl [Hfa]
+    · iexists γf, f; iframe Hfa; ipureintro; exact ⟨hsd, by omega, by omega⟩
+    · iexists pf; iframe Hpa; ipureintro; omega
 
 end witness
 

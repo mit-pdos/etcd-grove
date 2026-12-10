@@ -22,14 +22,17 @@ cases (`CrashContractK.lean`) with the keep slot's rows replaced by the stores, 
   `Qc0 = Qs := dataQc0`, the path laws `dataPathLaw0`/`dataPathLawJ` (`dataPathLaw` is CORE's `bootPathLaw`, the
   same text: definitional). Both cases take the recovery's parameters `Kp := dataKp`, `bmJ := dataMd … γo1`,
   `QuJ`/`QcJ`/`QrJ := dataQuJ`/`dataQcJ`/`dataQrJ` (with `nt = false` a torn WAL reaches the revival's take in the kept
-  case too); the recover case takes `dataRecLaw` at the WAL snapshot's pair (its premises, DATA-REC: `dbLive Ds`,
-  `cl.idx D ≤ cl.idx Ds` and the client's payload move `dataKBRen cl D Ds`, in the recover case's pre).
+  case too); the recover case takes `dataRecLaw` at the WAL snapshot's pair (its premises, DATA-REC: `dbLive Ds`
+  and the client's payload move `dataKBRen cl Ds`, in the recover case's pre; D10 R1, H7-D10e 2026-12-09: the pre's
+  `cl.idx D ≤ cl.idx Ds` is no longer used, the move's bound being at the payload's current data, `dataRen_step`'s
+  open `hTie`).
 The pre is the custody's resources (code's WAL witness, `walFilesH`, the area's share, the stores' invariants,
 `walAreaInv`, the data client's side) and the image's facts; the stores' names and states are bound inside the `□ ∀`
 (`compK`'s `Bt` does not take them). The posts leave the data store at the open in flight (`dataKeptK`/`dataRecK`),
 which the caller steps to `run true` (`dataPostRun`/`dataPostRec`, an update with two credits).
 
-No `sorry`, no `axiom`. Defs tier.
+No `sorry`, no `axiom` here; (D10 R1) `dataRecLaw` reaches `dataRen_step`'s open `hTie` (`DataRestartOpen.lean`), so
+the recover case and `bootRestartS_holds` rest on that `sorry`. Defs tier.
 -/
 module
 
@@ -85,12 +88,13 @@ def bootRevTake (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvR
 /-- **The client's payload move at every image the revival can take** (persistent; the restart branch's pre conjunct,
 the data analogue of `CrashContractK`'s `srvRevLaw`): for an index `j` above the backend's `i` and the WAL's base `b`
 (`bootRevTake`'s premises), the client's certificate of an image `Dj` at `j` gives the payload's move from the backend's
-data `D` to `Dj` (`dataRecLaw`'s `dataKBRen`). Not the image's to give (D13 (3), n2os 7563080285): the member-level
+data `D` to `Dj` (`dataRecLaw`'s `dataKBRen`; D10 R1, H7-D10e 2026-12-09: form B, from any pair whose committed data's
+index is at most `Dj`'s, so `D` no longer constrains it). Not the image's to give (D13 (3), n2os 7563080285): the member-level
 caller builds it with `srvKBWF_move` and its persisted-index floor's lower bound at `Dj`'s index, as
 `srvBkRow_renameStep` (`KBStep.lean`:211-234); the restart branch holds neither `γq` nor the payload's names. -/
 def dataKBRev (cl : DataCl GF) (D : backend.Data) (i b : w64) : IProp GF :=
   iprop(□ ∀ (j : w64) (Dj : backend.Data), ⌜uint.Z i < uint.Z j ∧ uint.Z b < uint.Z j⌝ -∗ cl.imgC j Dj -∗
-    dataKBRen cl D Dj)
+    dataKBRen cl Dj)
 
 instance dataKBRev_persistent (cl : DataCl GF) (D : backend.Data) (i b : w64) :
     Persistent (dataKBRev (GF := GF) cl D i b) := by
@@ -251,7 +255,7 @@ def bootRestartS.recover (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.
         dataClientR cfg dc cl g γt d J i0 ∗ dataOpenIn g cl IC0 Out0 gic0 gout0 γo ∗
         dataKp g cl IC1 Out1 gic1 gout1 γo1 ∗
         -- the client's payload move to the image (`dataRecLaw`'s, from the image's certificate)
-        dataKBRen cl D Ds ∗
+        dataKBRen cl Ds ∗
         -- (D13 (1a), applied by H7) the image `Ds` in the data component's registry at `j` (the snapshot take's)
         dataRegAt dc j Ds ∗
         (□ ∀ i : Fs.Ino, bootIcLaw γ.cl (bootP (storage.openLimit cfg))
@@ -382,7 +386,7 @@ theorem dataRevTake (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : 
     (IC0 IC1 : backend.Data → backend.Data → IProp GF) (Out0 Out1 : backend.Data → IProp GF)
     (gic0 gout0 γo gic1 gout1 γo1 : GName) (γd γm : GName) (cn : Nat) (i b : w64)
     (hnf : cfg.UnsafeNoFsync' = false) (hdb : d.db = some D) (hcl : dataClAt cl γ γm)
-    (hD : cl.idx D ≤ uint.nat i) (hcn : cn ≤ cl.idx D) :
+    (_hD : cl.idx D ≤ uint.nat i) (hcn : cn ≤ cl.idx D) :
     snapDirInvB (config.snapDirOf cfg.DataDir') γd (dataImgG dc cl g) (dataRmG dc g) ∗ walBornG g.γbn ∗
       dataKBRev cl D i b ∗ isDataStore dc cl g γt ∗ dataBorn dc.γf ⊢
     bootRevTake cfg γ i b (snapSaved γd) (dataTakeFree g cn) (dataKp g cl IC1 Out1 gic1 gout1 γo1)
@@ -412,13 +416,10 @@ theorem dataRevTake (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : 
   ihave #HcM : iprop(srvImageM γ j Dj) $$ []
   · rw [← hI j Dj]; iexact Hc
   ihave ⟨%hm, #Hpr⟩ := srvImageM_meta γ j Dj $$ HcM
-  have hidx : cl.idx D ≤ cl.idx Dj := by
-    rw [hrec.2]
-    have h1 := hj.1
-    have : uint.nat i < uint.nat j := by word
-    omega
+  -- (D10 R1) no `idx D ≤ idx Dj` for `dataRecLaw` any more (`_hD` with `hrec.2` gave it): the move's bound is at the
+  -- payload's current data, `dataRen_step`'s open `hTie`
   ihave #Hrec := dataRecLaw cfg dc cl g γt d J i0 D IC0 IC1 Out0 Out1 gic0 gout0 γo gic1 gout1 γo1 j Dj
-    (config.snapDirOf cfg.DataDir') hnf (backendPath_child cfg) hdb hrec.1 hidx $$ [$Hmv $Hreg]
+    (config.snapDirOf cfg.DataDir') hnf (backendPath_child cfg) hdb hrec.1 $$ [$Hmv $Hreg]
   imodintro
   iframe Hnc
   iexists Dj, iprop(True)
@@ -563,7 +564,7 @@ theorem bootRestartS.recover_holds
     %IC0 %IC1 %Out0 %Out1 %gic0 %gout0 %γo %gic1 %gout1 %γo1 %Hp HpairD Himg Hpair
   obtain ⟨Hij, Hjb, Hmeta, Hrf, Hbc, Hbl, Hbeq, Hbb, Hb0, Hcok, Hfnc, Hwd, Hdb, Hso, Hwb, Hst, Hvot, Hcv, Hit,
     HDne, HM, Hbnd, Hrb, Hvsb, Hpsne, Hpsnd, Hps0, Hidps, Hlog, Hid, HidOk, Hdir, ho, hdr, hσ, hoid, Hadir, hXt, hX, hdb,
-    hDs, hidx, hcl⟩ := Hp
+    hDs, -, hcl⟩ := Hp
   -- the backend's stored index is `i` (its meta keys): the revival's index bound
   have hD : cl.idx D ≤ uint.nat i := by
     rw [hcl.2 D, bkImage.metaIdxOf_encMeta (i := i) Hmeta.1]; exact Nat.le_refl _
@@ -614,7 +615,7 @@ theorem bootRestartS.recover_holds
   ihave #HI1 := dataIcLaw γ.cl (bootP (storage.openLimit cfg)) g cl IC1 Out1 gic1 gout1 γo1 $$ Hl1
   ihave #Hstop := dataStop cfg dc cl g γt d J i0 D γo
   ihave #Hrec := dataRecLaw cfg dc cl g γt d J i0 D IC0 IC1 Out0 Out1 gic0 gout0 γo gic1 gout1 γo1 j Ds
-    (config.snapDirOf cfg.DataDir') hnf (backendPath_child cfg) hdb hDs hidx $$ [$HKB $HrgJ]
+    (config.snapDirOf cfg.DataDir') hnf (backendPath_child cfg) hdb hDs $$ [$HKB $HrgJ]
   iapply Hc2 $$ [Hzap Hfg Hvoff Hro Hreg HMc Hw Hfh Harea Hsh Hcl Hin HKp Hdirs Hpre Hγm Htake Htok]
   · iframe Hzap Hfg Hvoff Hro Hreg HMc Hw Hfh Harea Htp Hsh HKp Hdirs Htok Hγm
     isplitr
@@ -665,9 +666,10 @@ theorem bootRestartS.recover_holds
 
 include wal_sem os_sem ioutil_sem walpb_sem raftpb_sem inj in
 /-- **`bootRestartK.law` at the stores' contract** (`compK`'s `Bt := bootRestartS`), from the callee specs.
-**VACUOUS UNTIL D10** (ledger "`dataKBStep.law` is refutable", 2026-12-09): `bootRestartS`'s pre holds `dataOpenIn`, whose
-`kbStepI`/`kbSyncI` over `dataKB` no resource satisfies (the body holds the other `γdb` half); do not wire this instance into a
-closed result before D10's fix. -/
+(D10, H7-D10e 2026-12-09) No longer vacuous: `bootRestartS`'s pre holds `dataOpenIn`, whose `kbStepI`/`kbSyncI` over
+`dataKB` are the client's (`dataKBStep_holds`; until D10 no resource satisfied them, ledger "`dataKBStep.law` is
+refutable"). **Not closed**: the recover case reaches `dataRen_step`'s open `hTie` (R1/B1, the current data's tie to the
+image); do not wire this instance into a closed result before it is discharged. -/
 theorem bootRestartS_holds
     (hC : ∀ [MemStorReg GF], bootRestartG.callees (GF := GF) (hG := hG))
     (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG := hG))
