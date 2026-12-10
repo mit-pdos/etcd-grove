@@ -91,6 +91,158 @@ theorem walStoreR_openStep (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG 
   iframe HS Hst' Hg Hp2 Hk HH Hkeep Hok
   ipureintro; exact hh
 
+/-- The run's WAL keep depends only on the handle's area. -/
+theorem srvWalKeep_eq (h h' : WalH GF) (e : h.toWalA = h'.toWalA) : srvWalKeep h = srvWalKeep h' := by
+  cases h; cases h'
+  simp only at e
+  subst e
+  rfl
+
+/-- The kept files at a history the drop record leaves alone are its dropped form. -/
+theorem walFilesK_false_true (a : WalA GF) (id cid : w64) (iw : Nat) (σ : StorContents) (Hs : WalHist)
+    (hnd : walRestartHist Hs = Hs) : walFilesK a id cid iw σ Hs false ⊢ walFilesK a id cid iw σ Hs true := by
+  unfold walFilesK
+  simp only [Bool.false_eq_true, ↓reduceIte, hnd]
+  exact .rfl
+
+/-- (4(b), H1, coordinator-E #84 7595595651) **What catch-up's reopen leaves of the store** (`walOpenPost` after the
+second open, bootstrap.go:812-817): the second one-shot shot at the new handle `h` (after the first at some `h0`), so
+the store is at `walRep h` for good (`walStoreR_pin2`); the caller's half at the phase `o`, the reopened WAL's history,
+the run's keep and `wal.restartOkL` at `h`. -/
+def walOpenPost2 (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF) (X : WalAbs → IProp GF)
+    (γw γhw γhw2 : GName) (tok : IProp GF) (o : WalRPh) (md : WalMeta) (w : Loc) : IProp GF :=
+  iprop(∃ (h : WalH GF) (σ : StorContents), (∃ h0 : WalH GF, walHdlS γhw h0 ∗ walHdlS γhw2 h) ∗
+    ⌜h.toWalA = a ∧ h.γ.inc = o.iw ∧ h.md = md ∧ md = walMetaEnc o.ic.1 o.ic.2 ∧ walRead o.Hs = some σ⌝ ∗
+    walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRep h w ∗ X w)) tok ∗
+    ghostVar γw (1 : Qp).half o.w ∗
+    walHistH h (walRestartHist o.Hs) true ∗ srvWalKeep h ∗ wal.restartOkL cfg o.ic.1 o.ic.2 w h σ o.Hs)
+
+/-- (4(b), H1, coordinator-E #84 7595595651; P4, 7596960459) **Catch-up's reopen's handle step** (case (B),
+bootstrap.go:812-817): the twin of `walStoreR_openStep` at the witness `walRWQ2` (the first open's handle `h`, closed
+by `Close(.shared)` at the phase `o2`, `o2.dr = false`): the store's open arm at `h` gives the files at `o2`'s pins
+(`walRepPin`), `bootstrap.walHandleStepK.law` (reused unchanged) opens them as the new handle `h'`, and the second
+one-shot is shot at `h'` with code's half, the store's quarter and the slot's quarter (`walHdl_shootQ`). The reopen's
+`RecordSnapshotDrop` writes nothing (`hnd`, `catchUpRes_restartHist`). The run's keep moves from `h` to `h'` (one area). -/
+theorem walStoreR_reopenStep (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG := hG))
+    [inj : go.BasicIntoValInj] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF)
+    (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (γw γk γhw γhw2 γnm γds : GName) (tok : IProp GF) [Timeless tok]
+    (h : WalH GF) (ha : h.toWalA = a) (o2 : WalRPh) (σ2 : StorContents) (md : WalMeta) (c : StorContents)
+    (H : List StorContents) (m : Nat)
+    (ho : o2.w = .made md (c :: H) m) (hdr : o2.dr = false) (hσ : walRead o2.Hs = some σ2) (hrf : walReadFacts σ2)
+    (hnd : walRestartHist o2.Hs = o2.Hs) (hdir : a.dir = cfg.DedicatedWALDir') :
+    ∀ (w : Loc) (qp : Qp), (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+    iprop(walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w)) tok ∗
+      walAreaInv a) ∗ walRWQ2 γw γk γhw γhw2 h o2 ∗ srvWalKeep h ∗
+    notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
+    WalFs.walOpenWFI walSrvP walSrvMr w a.dir o2.iw ∗ WalFs.walPurgeW w a.dir ∗
+    WalFs.walSyncedLb a.dir o2.iw o2.Hs.length ∗ WalFs.walLenLb w a.dir o2.iw o2.Hs.length ∗
+    WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r ∗ Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half ∗
+    Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗ WalFs.walAreaRes a.jr ⊢
+    |={⊤}=> notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ walOpenPost2 cfg a X γw γhw γhw2 tok o2 md w ∗
+      (Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half ∗ Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗
+        WalFs.walAreaRes a.jr)) := by
+  intro w qp
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iintro ⟨⟨#Hinv, #Hai⟩, Hw, Hkeep, Hnc, Hwf, Hpur, #Hsy, Hlen, #Hao, Hcp, Hpath, Hres⟩
+  iunfold walRWQ2 at Hw
+  icases Hw with ⟨Hg, Hk, #HS, Hp2, Hq2⟩
+  ihave #Hst : walStore (L := hG.goose_localGS) walStoreN γw
+    (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w)) tok $$ []
+  · iexact Hinv
+  unfold walStore
+  dsimp only
+  imod inv_acc (E := ⊤) (N := walStoreN) CoPset.subseteq_top $$ Hinv with ⟨Hi, Hclose⟩
+  imod Hi with (⟨%w', Hw', Hrep, HX⟩ | ⟨#Hcr, -⟩)
+  rotate_left
+  · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+  icases ghostVar_agree γw _ _ _ _ $$ Hg Hw' with %hw
+  subst hw
+  iunfold walRepR at Hrep
+  icases Hrep with (⟨%iw, %Hs, %dr, %ic, -, -, Hq, -⟩ | ⟨%h1, Hcur, %ha1, Hrk⟩ | ⟨Hf, -⟩)
+  · iexfalso; iapply walHdl_QS $$ [Hq HS]; iframe Hq HS
+  rotate_left
+  · iexfalso; iapply walFreshK_hdlS a γk γhw γnm γds _ h $$ [Hf HS]; iframe Hf HS
+  iunfold walHdlCur at Hcur
+  icases Hcur with (⟨#HS1, Hq2s⟩ | ⟨%h0, -, #HS2⟩)
+  rotate_left
+  · iexfalso; iapply walHdl_PS $$ [Hp2 HS2]; iframe Hp2 HS2
+  icases walHdl_SS γhw h h1 (ha.trans ha1.symm) $$ [HS HS1] with %e
+  · iframe HS HS1
+  subst e
+  iunfold walRepK at Hrk
+  icases Hrk with (⟨#HS2, -⟩ | ⟨%v, Hk', Hr⟩)
+  · iexfalso; iapply walHdl_PS $$ [Hp2 HS2]; iframe Hp2 HS2
+  icases ghostVar_agree γk _ _ _ _ $$ Hk Hk' with %hk
+  subst hk
+  ihave Hr : walRepPin h (o2.iw, o2.Hs, o2.dr, o2.ic) (.made md (c :: H) m) $$ [Hr]
+  · rw [← ho]; iexact Hr
+  iunfold walRepPin at Hr
+  icases Hr with (⟨%hdt, -⟩ | ⟨%σ, -, HK, %hp⟩)
+  · exfalso; simp only [hdr] at hdt; exact Bool.false_ne_true hdt
+  obtain ⟨hhmd, hmd, hm, hab⟩ := hp
+  ihave HK := walFilesK_false_true h.toWalA o2.ic.1 o2.ic.2 o2.iw σ o2.Hs hnd $$ HK
+  ihave HK : walFilesK a o2.ic.1 o2.ic.2 o2.iw σ o2.Hs true ∗ ⌜walRead o2.Hs = some σ⌝ $$ [HK]
+  · rw [← ha]
+    unfold walFilesK
+    icases HK with ⟨%d, Hd, Hn, Hsd, %hf⟩
+    isplitl
+    · iexists d; iframe Hd Hn Hsd; ipureintro; exact hf
+    ipureintro
+    simp only [↓reduceIte, hnd] at hf
+    exact hf.1.2.1
+  icases HK with ⟨HK, %hσ'⟩
+  have he : σ = σ2 := Option.some.inj (hσ'.symm.trans hσ)
+  subst he
+  ihave #Hsy' : WalFs.walSyncedLb a.dir o2.iw (walRestartHist o2.Hs).length $$ []
+  · rw [hnd]; iexact Hsy
+  ihave Hlen' : WalFs.walLenLb w a.dir o2.iw (walRestartHist o2.Hs).length $$ [Hlen]
+  · rw [hnd]; iexact Hlen
+  imod hStep cfg a o2.ic.1 o2.ic.2 o2.iw w σ o2.Hs qp (⊤ \ ↑walStoreN) hdir hrf
+    $$ [HK Hwf Hpur Hlen' Hcp Hpath Hres] with ⟨%h', HH, %hh, Hok, Hrest⟩
+  · iframe HK Hwf Hpur Hsy' Hlen' Hao Hcp Hpath Hres
+  obtain ⟨ha', hinc, hhmd'⟩ := hh
+  imod walHdl_shootQ γhw2 h' $$ [Hp2 Hq2 Hq2s] with #HS'
+  · iframe Hp2 Hq2 Hq2s
+  have hrep : ⊢ WalFs.walSyncedLb (W := h'.W) h'.dir h'.γ.inc m -∗ walRep h' (.made md (c :: H) m) := by
+    simp only [walRep]
+    iintro #Hsy1
+    ileft
+    unfold walLentAt
+    iframe Hsy1
+    ipureintro
+    exact ⟨hhmd'.trans hmd.symm, o2.ic.1, o2.ic.2, hmd⟩
+  ihave #Hsy1 : WalFs.walSyncedLb (W := h'.W) h'.dir h'.γ.inc m $$ []
+  · subst ha'
+    rw [hinc, hm]
+    iexact Hsy
+  ihave Hrep := hrep $$ Hsy1
+  imod Hclose $$ [Hw' Hrep HX] with -
+  · inext; ileft; iexists o2.w
+    iframe Hw' HX
+    iunfold walRepR
+    iright; ileft
+    iexists h'
+    isplitr
+    · iunfold walHdlCur; iright; iexists h; iframe HS HS'
+    isplitr
+    · ipureintro; exact ha'
+    iunfold walRepK; ileft; iframe HS'
+    rw [ho]; iexact Hrep
+  imodintro
+  iframe Hnc Hrest
+  unfold walOpenPost2
+  iexists h', σ
+  isplitr
+  · iexists h; iframe HS HS'
+  isplitr
+  · ipureintro; exact ⟨ha', hinc, hhmd'.trans hmd.symm, hmd, hσ'⟩
+  iframe Hg HH Hok
+  isplitr
+  · iapply walStoreR_pin2 a X γw γk γhw γhw2 γnm γds tok h' h ha' $$ [Hst HS HS']
+    unfold walStore; dsimp only; iframe Hst HS HS'
+  rw [← srvWalKeep_eq h h' (ha.trans ha'.symm)]
+  iexact Hkeep
+
 /-- **`openWALFromSnapshot(cfg, snapshot)` over the restart's store** (B4-R's lent form generalized,
 `openWALFromSnapshot.wp_filesLentG`): from the undropped closed phase `o`, the read `σ` of its history with
 `walReadFacts σ`; the store ends at `walRep h` (`walOpenPost`). -/
