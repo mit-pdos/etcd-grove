@@ -545,7 +545,8 @@ the first start (`I_comp_first`: the slot's `hrne`/`hrR`/`hdir`'s `InArea`/`hsd`
 `configRepr`). -/
 def compGeo (c : Perennial.EtcdGrove.Robust.DataN) (a : WalA GF) : Prop :=
   c.dd ≠ a.r ∧ (a.r, a.jr) ∈ a.R ∧ WalFs.InArea a.r a.dir go!"wal" ∧ cleanAbsPath c.dd ∧
-    ∀ i, Fs.PathFits (snap.snapDBPath (config.snapDirOf c.dd) i)
+    (∀ i, Fs.PathFits (snap.snapDBPath (config.snapDirOf c.dd) i)) ∧
+    (a.dir = srvWalDirOf c.dd ∧ cleanAbsPath a.r ∧ a.Sio.path a.dir)
 
 /-- **The disk at a first-start state**: the components at rest with `absOf … = .fresh` (the WAL `none` or a WAL with
 nothing saved: `absOf` is `.fresh` at every raft state then), the member's halves of the two lifecycles at a `phaseOk`

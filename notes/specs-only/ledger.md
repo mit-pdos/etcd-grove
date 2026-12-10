@@ -29687,3 +29687,30 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   Decision (H7, pending the coordinator): (a) an OPEN item, not a law; `btfTornOpen.law`'s justification rests on it;
   (b) later, with D10: `specRestartAtM`'s certificate premise given only at the opened backend's names, with the batch's
   buffered data provably `D0` until a write. `DataFirstOpen.lean` (mode, lend, glue, `dataFirstOpen0`) does not need it.
+### 2026-12-09 #92 H7-restcrash: gap (a), `compSrvCrash.law`'s arm (iii) holds the handle's one-shot unshot
+- **Spec:** `compSrvCrash.law` (CompLaws.lean, H7's, a7b1bd78ff), arm (iii).
+- **Defect:** arm (iii) (a member not born whose raft never started) was the crash token `nodeCrashTok` alone. With the
+  WAL store in its open arm (`walHdlS n.γhw h`, `walRep h w`: the WAL opened), the run's WAL keep `srvWalKeep h` (the
+  area's crash token) is in no arm, so `I_comp_crash`'s not-born crash at (iii) with the store open can be neither
+  proved (no crash token for the file system's crash) nor refuted.
+- **Change:** arm (iii) := `nodeCrashTok ∗ walHdlP n.γhw` (the store's half of the handle's one-shot unshot). Opening the
+  WAL before `newRaftNode` is arm (ii) (G1), so the discharger writes (iii) only with the handle unshot; `walHdl_PS`
+  refutes the store's open arm there. `compSrvBorn.law` has no arm (iii): unchanged.
+- **Decision:** the coordinator, via the H7 lead, approved 2026-12-09.
+
+### 2026-12-09 #92 H7-restcrash: gap (d), `compGeo` carries the WAL area's path facts
+- **Spec:** `compGeo` (CompRealize.lean), the member's geometry carried by `compKeep`/`compKeepX`, `compDiskF` and
+  `compDiskI`.
+- **Defect:** `I_comp_crash`'s not-born crash with the WAL store fresh (U-F) must give `compDiskF`'s area rows
+  (`compLeftAK`, through `memberWalArea_leftC`/`walAreaTornAK_crash`), which need the area's path facts
+  `a.dir = srvWalDirOf dd ∧ cleanAbsPath a.r ∧ a.Sio.path a.dir`. The keep does not carry them: `compGeo` has only
+  `InArea`; `walAreaInv`, `walFreshK` and `P.walA` (opaque) none. (`I_comp_restCrash_fresh` reads them off the disk's
+  `compLeftAK`, which the keep has not.) `walAreaInv` cannot hold them (no `dd`; the WAL package's invariant, its
+  producers the WAL crash lemmas), nor `compKeepX`'s tie alone (the keep is built from the disks at boot, and the disks
+  by the crash from the keep).
+- **Change:** `compGeo c a` += `a.dir = srvWalDirOf c.dd ∧ cleanAbsPath a.r ∧ a.Sio.path a.dir`. Producers: the first
+  start (`compGeo_intro`, from `walAreaFreshAK`'s facts) and the crashes (`{a with W := W'}`, the fields unchanged).
+  Outside A/DCC/R's TCBs: `etc/theorem-loc.py --list-tcb` on `etcdBootCOff_holds`, `clusterStartDCC`,
+  `member_crash_boot_R` names none of `compGeo`/`compKeep`/`compDiskF`/`I_comp`/`walAreaInv` (660/28,860/27,331), rerun
+  identical after the edit.
+- **Decision:** the coordinator, via the H7 lead, approved 2026-12-09.
