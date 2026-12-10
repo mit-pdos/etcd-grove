@@ -30790,3 +30790,33 @@ pass at fork `ffcd2bf`).
   `bootstrap.wp_firstG` (robust, generic) passes the law and `Qs0` through. The restart arms keep dropping the bound
   (asked of the DataRep owner, #92 7589356110). No axiom involved.
 - **Decision:** approved, coordinator-E #84 7589907798 (wiring the real law at `BootFirstComp` is proving-2's choice).
+### 2026-12-10 #92 liveinst: D12′ per open; the retired payload; `DataPh.live` (thm-A review finding 10; coordinator-E #92 7589517631)
+- **Spec/def:** `robust/DataRep.lean`: `DataO` (new: an open's payload names `γdb`, `γdt`, and its retirement one-shot
+  `γrt`), `DataG` (+`γrt`; `DataG.o`, the generation's first open's names), `dataKBTie`/`dataKB` (over `DataO`; `dataKB`
+  gains the retired arm), `dataRetired`/`dataLive` (new, `dataRetired` exported), `dataICw`/`dataOutw` (new: the crash
+  mode's certificate and output with the retired arm), the pins `γpk` at `(γt, i0, o)` and `γpr` at `(i0, D, γo, o)`
+  (`bkHandle`, `recHandle`), `dataBodyAt`'s open arms (`run`, `ropen`: the current open's names existential), `DataPh`
+  (+`live j dur`), the retired pool (`γret`) in the born arms; `robust/DataRestartOpen.lean`: `dataMd`, `dataOpenIn`,
+  `dataKBStep.law`, `kbIcLaw_dataKB` over `DataO` and the wrapped certificate/output. No theorem-A statement, premise or
+  axiom moves.
+- **Defect:** finding 10 (#92 7581315399, row 10): `applySnapshot`'s live install has no data phase. The old backend keeps
+  committing after the rename (its batch timer, its unawaited `Close`, `server.go:1151-1158`); after
+  `consistIndex.SetBackend(newbe)` (`server.go:1092`) its commits put the new index on old contents (not images), on the
+  inode the rename and `syncDir` unnamed (`storage/backend.go:71-75`). (G1) `dataKB`'s client payload has no case for
+  them. (G2) D12′'s one pair `γdb` per generation: the old open's payload holds `γdb` whole inside a running
+  `cmtInvKc` (its take, `cmtKc_take`, needs `recClosed`), while the new open needs a pair. (G3) Several retired opens
+  coexist (`Close` blocks on readers). (G4) From the rename's commit to `syncDir`'s return the old commits are images
+  and a crash may keep them in `db` (rename lost).
+- **Change:** (T2) payload names per open (`DataO`), the current open's in the open arms and the pins; the bootstrap opens
+  keep the generation's (`g.o`). (T3) `dataKB o cl Dl Dc := ghostVar o.γdb 1 (Dl, Dc) ∗ (dataRetired o ∨ cl.KBc Dl Dc ∗
+  dataKBTie o cl Dl Dc)`, the mode's certificate `dataICw o IC := dataRetired o ∨ IC` and output `dataOutw o Out :=
+  dataRetired o ∨ Out`; the step law takes a retired certificate to the retired arm (dropping `KBc`); a current open's
+  reader refutes the retired arm by `dataLive o` (the one-shot `γrt` at `false`, whole in the body's open arm until the
+  retirement discards it at `true`). Claims less for a retired open, the same for a current one. (T1) `DataPh.live j dur`
+  (rename committed; `dur`: `syncDir` returned, the old open retired into the pool) and the retired pool
+  (`[∗ set] γt ∈ T, dataRetEntry`), dropped by a crash. (T4) exports: `dataRetired`, the updates `dataLive_ren`,
+  `dataLive_dur`, `dataLive_open`. The take-back at the old `Close` is dropped (E).
+- **Evidence:** Go tests `notes/liveinst-test/live_install_retired_test.go` (pass at the fork `94728676f`):
+  `TestLiveInstallRetiredBackendMissesDB` (G1, G4), `TestLiveInstallTwoRetiredOverlap` (G3). Go is right in every case
+  (spec/proof gaps, no bug); design `/shared/tmp/ps2/m6/finding10-design-d4.md`.
+- **Decision:** coordinator-E #92 7589517631: T1-T4 approved, per-open names (G3), take-back dropped.

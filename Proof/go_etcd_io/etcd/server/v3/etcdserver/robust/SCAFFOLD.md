@@ -11,7 +11,12 @@ ruled on its texts: the branch is how the M0 texts are produced (E's "texts befo
   run-time reopen. `applySnapshot` (live install in `run true`) renames first, opens the new backend, then the old
   backend's `Close` commits (`srvICF`'s `srvRetired` arm). So D12′'s one-`γdb`-per-generation holds for bootstrap
   recovery only, and F11 (ii)'s tied update must not step `d` in the retired arm. Crash cases to cover: after the
-  rename before the old `Close`; after it. Sketch pending (fresh data helper). Plan: `notes/etcd-robust-plan.md`, M2.
+  rename before the old `Close`; after it. Plan: `notes/etcd-robust-plan.md`, M2. **Design (finding 10, #92
+  7587397882, E's OK 7589517631):** `/shared/tmp/ps2/m6/finding10-design-d4.md`, ledger 2026-12-10 "D12′ per open"; Go
+  witnesses `notes/liveinst-test/`. Stage A done (branch `robust-liveinst/2026-12-10`): T2, the payload names per open
+  (`DataO`, `dataKB o cl`, pins keyed by the open; `run`'s open is per-open, a restart's opens are the generation's
+  `g.o`), and T3, the retired arm (`dataRetired o`/`dataLive o`; the mode's certificate and output `dataICw`/`dataOutw`).
+  Left: T1 (`DataPh.live j dur`, the retired pool, crash cases, `dataLive_ren`/`_dur`/`_open`).
 
 - **R1 (n4b, 2026-12-09; adopted by the coordinator):** a component's operation spec takes the caller's update in
   `osAUnc` shape (the token lent at each opening and returned before the step), not the plan §2.3's
