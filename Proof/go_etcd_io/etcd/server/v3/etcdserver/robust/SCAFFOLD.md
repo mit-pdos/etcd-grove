@@ -1646,6 +1646,12 @@ consumed by nobody: `compCrash_*`'s `hdc` unread).
   unshot), proved: `srvKBF_KBpre` (`dist/crash/robust/DataClWitness.lean`).
 - **Retired**: the torn open's mode (`dataTornMd`, `dataKBT`, `ICT`/`OutT`, `DataG.γtic/γtout`), `btfTornIc.law` and
   ruling (b); the torn OPEN item above is dissolved.
+- **Discharged (T+B1, spike-htie 2026-12-10, not landed: waits for E):** both `hTie`s, `dataRen_step`'s and
+  `dataRen_stepL`'s. `Close` records the data it closed (`recClosedAt γ D0`, B1); `bkRecPartsQ`'s update receives it with
+  the recovery's strict tie `∃ m, metaIs D0 m ∧ m.1 < j` (T, proved in `bootstrapBackend` from the consistent-index
+  protocol); `cmtKc_take` returns `recClosedAt γ Dn'`, which agrees with `D0`; `cl.idxMeta` reads `idx D0 = m.1`. Then
+  `dataRen_step`: `idx Ds = j` (`hidx` on `dataRecLaw`, from `imageRestAt` + `dataClAt` at `bootRestartS.recover_holds`);
+  `dataRen_stepL`: the revival's `hjD : j ≤ idx Ds` (no new premise). The item below is history.
 - **OPEN (R1/B1, 2026-12-09): `dataRen_step`'s `hTie` (`ropen → ren j`), the one `sorry` of D10.** The rename takes
   the stale open's payload at whatever pair `(Dl', Dn')` its commits left (tie: the open's floor `x` below both, `Dn'`
   live), resyncs it to `(Dn', Dn')` (the commit invariant's `kbSyncI`, `cmtInvKc_sync`), moves it to `(Dn', Ds)` by the
