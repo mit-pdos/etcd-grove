@@ -2830,7 +2830,7 @@ Left (in order, `notes/lease-promise-ghost-s6.md` §5):
     `mvcc.api.mvccLeases E.γ`), `apply.lpOk`'s `ApplyLeasePrimary` triple: `∀ q L`, the share lent and given back.
     `lessorOk_of_lessorInv` builds the list's `Wp` from the trivial pins (`srvWPins_wpL`). `dispatch`'s `LeasePrimary`
     arm lends the owner's half out of `leasesLive` (`apply.leasesLive_liveList`); `srv_lpOk` passes it.
-  - Build: the affected cone (231 leaves of `etc/importers.py --git HEAD --leaves`, 7461 modules; `tmp/pg16-c1.log` in the
+  - Build: the affected cone (231 leaves of `etc/importers.py --git HEAD --leaves`, 7461 modules, 42803 jobs, green; `tmp/pg16-c1.log` in the
     job directory), with the temporary `sorry`.
 - **Left:** 5c (+6d): `srvLessorEpoch`'s new form (ended or primary at the claim with its prefix; the spender row
   `Hspw`), `leasePromote.spec`/`ApplyLeasePrimary.spec`'s other §3.2/§3.4 conjuncts (`kvInv`, `Pc`, `lastIsClaim`,
