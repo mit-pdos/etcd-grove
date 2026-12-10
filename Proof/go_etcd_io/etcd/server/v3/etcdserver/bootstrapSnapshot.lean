@@ -562,7 +562,7 @@ theorem bootstrapSnapshot.wp_proof
         simp only [List.mem_cons, List.not_mem_nil, _root_.or_false] at h1
         rcases h1 with h1 | h1
         · exact absurd h1 ht
-        · rw [h1]; first | decide | simp [snap.snapDirNames]
+        · rw [h1]; decide
     wp_auto
     -- `RemoveMatchFile(cfg.Logger, cfg.SnapDir(), tmp)`
     wp_apply (hSnapDir cfg_ptr DFrac.discard cfg.DataDir' Hlen) as #HDDr
@@ -708,7 +708,7 @@ theorem bootstrapSnapshot.wp_proof
     iexists _, js0, h', 0
     iframe Hinv Hsh Hab Hp Hc Hm HLd HJ HLdJ Hcm
     ipureintro
-    refine ⟨hJ'', (fun p hp => by first | (cases hp; rfl) | (simp only [Option.some.injEq] at hp; rw [← hp])), (fun hp => nomatch hp), (fun _ _ => rfl), (fun hp => nomatch hp),
+    refine ⟨hJ'', (fun p hp => by cases hp; rfl), (fun hp => nomatch hp), (fun _ _ => rfl), (fun hp => nomatch hp),
       htouch, (fun b hb => ?_), hrest go!"db" (by decide)⟩
     by_cases ht : b = go!".touch"
     · rw [ht] at hb; rw [htouch] at hb; simp at hb

@@ -85,6 +85,8 @@ theorem bootstrapSnapshot.spec_fresh (hS : bootstrapSnapshot.spec (GF := GF) (hG
         ⌜Fs.restrictN (.only [go!"snap"]) h'.cur = h'.cur⌝))
       (fun J hJ => Fs.osNames J (.except []) (DFrac.own (1 : Qp).half) hJ)) Hlen0 Hfits
   simp only [backend.onFs_some hfs] at hS1
+  -- the rebuild below is an update: the call's post under one
+  iapply wp_fupd
   wp_apply hS1 $$ [Hp Hc Hsq Hsr] as %ss ⟨#Hss, %hm', %J, %hJ, %n, %hpost, -, -, -, Hp, Hc, Hsq, ⟨Hsr, -⟩, HJq,
       HJr, #Hcm⟩
   · iframe Hp Hc Hsq Hsr; iframe #
@@ -94,7 +96,7 @@ theorem bootstrapSnapshot.spec_fresh (hS : bootstrapSnapshot.spec (GF := GF) (hG
   obtain ⟨hJ1, -, -, -, hJ4, hJt, hJo, hJdb⟩ := hpost
   have hJ4' : ∀ xe ∈ hJ.ents, ∀ b, b ≠ go!".touch" → xe.2.1.op.Writes J b → xe.1 < n := by
     first
-      | exact hJ4 rfl
+      | exact hJ4 trivial
       | exact hJ4
   have hJdb' : hJ.cur !! go!"db" = none := hJdb
   have hJn : ∀ b, hJ.cur !! b = none := by
@@ -103,10 +105,10 @@ theorem bootstrapSnapshot.spec_fresh (hS : bootstrapSnapshot.spec (GF := GF) (hG
     | none => rfl
     | some v =>
       have hm := hJo b (by rw [hb]; rfl)
-      simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at hm
-      rcases hm with rfl | rfl
-      · rw [hJt] at hb; cases hb
-      · rw [hJdb'] at hb; cases hb
+      simp only [List.mem_cons, List.not_mem_nil, _root_.or_false] at hm
+      rcases hm with hm | hm
+      · rw [hm, hJt] at hb; cases hb
+      · rw [hm, hJdb'] at hb; cases hb
   ihave Hs := (Fs.osNames_join j _ _ _ hm' (Qp.half_add_half 1)).1 $$ [Hsq Hsr]
   · iframe
   ihave HJ := (Fs.osNames_join J _ _ _ hJ (Qp.half_add_half 1)).1 $$ [HJq HJr]
@@ -140,7 +142,7 @@ theorem bootstrapSnapshot.spec_fresh (hS : bootstrapSnapshot.spec (GF := GF) (hG
   ihave Hckd : Fs.osCallPerm (Fs.callKey R (Fs.child cfg.DataDir' go!"member")) (1 : Qp).half.half $$ [Hckd]
   · iapply Fs.osCallPerm_congr _ (congrArg (Fs.callKey R) hmem) $$ Hckd
   icases Fs.osCallPerm_unchild R cfg.DataDir' go!"member" dqd Jd _ $$ Hpd Hckd with ⟨Hpd, Hckd⟩
-  (try wp_auto)
+  imodintro
   iapply HΦ
   iframe Hss Hdb
   isplitl [HF]
