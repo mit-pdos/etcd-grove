@@ -448,7 +448,7 @@ theorem Tx.write_ext_gen (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
       · rw [show c.2.2.length - w = cs by omega]; iexact Hrc
     all_goals
       have hsw : sint.Z (W64 ((w : Nat) : Int)) = (w : Int) := by word
-      have hscs : sint.Z (W64 ((cs : Nat) : Int)) = (cs : Int) := by word
+      have hscs : sint.Z (W64 ((cs : Nat) : Int)) = (cs : Int) := by (clear_props_except [Hcs, Hpms, Ht0, hId, hInc, hLogger, hOv, hSort, hSyncR, hT, hUBS, hWC, hWriteAt, hcrin, hdom, hl, hmaps, hnd, hns, hok, hos, hstr, hsz, htail, hwb]; word)
       wp_apply hUBS c.2.1 (W64 ((w : Nat) : Int)) (W64 0) (W64 ((cs : Nat) : Int))
         (by simp only [Loc.add, hsw]; omega) (by simp only [Loc.add, hsw, hscs]; omega)
         (by decide) (by rw [hscs]; simp)
@@ -757,7 +757,7 @@ theorem Tx.write_ext_gen (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
           rw [hj1, hm3.1]
           iframe
           ipureintro
-          refine ⟨by word, by omega_only [Hjn], hm3.2.trans Hom2m, by omega_only [Hjs1, Hom2a, hsz3'],
+          refine ⟨by (clear_props_except [HL'k, HL'len, HL'm, HLw, Hc, Hcm, Hget, Hj0, Hjd, Hjl, Hjm, Hjn, Hjs1, Hjs2, Hjz, Hklen, Hknd, Hkset, Hlt, Hpms, Hsll, Ht0, e1, e2, hId, hInc, hLext, hLlen, hLogger, hOv, hSort, hSyncR, hT, hUBS, hWC, hWriteAt, hc2, hcB, hcid, hcin, hclen, hcrin, hdom, hkb, hl, hlenL, hlim, hmaps, hnd, hndA, hndB, hndU, hndU', hns, hoffv, hok, hos, hov, hremv, hsplitL, hstr, hsz, htail, hwb]; word), by omega_only [Hjn], hm3.2.trans Hom2m, by omega_only [Hjs1, Hom2a, hsz3'],
             by omega_only [hsz3e, Hom2b, hcin, hclen, hend], ?_,
             by omega_only [hsz3e, Hom2z, Hjz, hend, hclen], hwrIn Lw2 HLw2⟩
           intro e he
@@ -793,7 +793,7 @@ theorem Tx.write_ext_gen (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
             by omega_only [hsz3e, Hom2b, hcin, hclen, Hcs, Hcs0], fun _ => by omega_only [hsz3e],
             by omega_only [hsz3e, Hom2z],
             fun _ => by rw [hcl] at hc2; omega, hwrIn Lw2 HLw2⟩
-  · have Hjl : sint.nat j = L'.length := by have := Hsll.1; word
+  · have Hjl : sint.nat j = L'.length := by have := Hsll.1; (clear_props_except [Hif, Hj, Hsll]; word)
     obtain ⟨-, -, Hom'm, Hom's1, Hom's2, Hjd, Hjz, HLw⟩ := Hj
     rw [Hjl, List.take_length, List.drop_length] at *
     rw [List.flatMap_nil, List.nil_append]

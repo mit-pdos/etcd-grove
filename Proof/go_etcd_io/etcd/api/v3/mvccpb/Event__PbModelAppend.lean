@@ -12,6 +12,7 @@ public import Spec.go_etcd_io.etcd.api.v3.mvccpb.KeyValue__PbModelAppend
 public import Net.Spec.models_lab.pbcodec.AppendTag
 public import Net.Spec.models_lab.pbcodec.AppendVarint
 public import Net.Proof.models_lab.pbcodec.WireDefs
+public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 
 @[expose] public section
 
@@ -236,7 +237,7 @@ theorem mvccpb.Event.PbModelAppend.wp_proof
        simp only [List.length_append, hlen] at Hb4l Hb5l
        wp_if_destruct
        all_goals first
-         | (exfalso; word)
+         | (exfalso; (clear_props_except [Hb4l, Hb5l, Hif, hk2]; word))
          | (try wp_auto))
   -- the unknown fields, then the result
   all_goals

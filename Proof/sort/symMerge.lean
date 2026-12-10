@@ -7,6 +7,7 @@ module
 
 public import Spec.sort.symMerge
 public import Spec.sort.rotate
+public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 
 @[expose] public section
 
@@ -254,7 +255,7 @@ theorem sort.symMerge.wp_proof (wp_rotate : sort.rotate.spec (GF := GF) (hG := h
       iframe
       ipureintro
       rw [if_pos (by word), if_pos (by word)]
-      refine ⟨by word, by word, by word, by word, by word, by word, by word, by word, by word⟩
+      refine ⟨by (clear_props_except [Hb, Hmid]; word), by word, by (clear_props_except [Hb, Hif, Hmid]; word), by word, by word, by word, by (clear_props_except [Hb]; word), by word, by word⟩
     · isplitr
       · ipureintro; trivial
       iexists a, m
@@ -291,9 +292,9 @@ theorem sort.symMerge.wp_proof (wp_rotate : sort.rotate.spec (GF := GF) (hG := h
         sint.nat ((st + rr) >>> W64 1) = (sint.nat st + sint.nat rr) / 2 := by
       rw [_root_.Perennial.sort.shiftr_1_eq_div]; refine ⟨by word, by word, by word⟩
     generalize (st + rr) >>> W64 1 = c at Hc ⊢
-    have hc1 : sint.nat (c + W64 1) = sint.nat c + 1 := by word
+    have hc1 : sint.nat (c + W64 1) = sint.nat c + 1 := by (clear_props_except [F1, Hb, Hc, Hsr1]; word)
     have hpc : sint.nat (mid + m - W64 1 - c) = sint.nat mid + sint.nat m - 1 - sint.nat c := by
-      word
+      (clear_props_except [F1, Hb, Hc, Hmid, Hsr1]; word)
     list_elem l (sint.nat (mid + m - W64 1 - c)) as x0
     list_elem l (sint.nat c) as x1
     wp_apply _root_.Perennial.sort.wp_sorter_Less x R (fun a b => lt a b = true) l

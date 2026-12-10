@@ -10,6 +10,7 @@ module
 
 public import Proof.os.PwStep
 public import Spec.os.WriteLong
+public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 
 @[expose] public section
 
@@ -229,18 +230,18 @@ theorem pwOutA_step (m : OsMeta) (off nn : Nat) (data : List w8) (A j A' k nst :
   have hdi : ∀ i, nn ≤ i → i < A' → ((data.drop nn).take (A' - nn)).getD (i - nn) 0 = data.getD i 0 := by
     intro i h1 h2
     rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_take,
-      if_pos (by omega), List.getElem?_drop, show nn + (i - nn) = i by omega]
+      if_pos (by omega_only [h1, h2]), List.getElem?_drop, show nn + (i - nn) = i by omega]
   have hyi : ∀ i, nn ≤ i → i < A' → ((ys.drop nn).take (A' - nn)).getD (i - nn) (0, []) =
       ys.getD i (0, []) := by
     intro i h1 h2
     rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_take,
-      if_pos (by omega), List.getElem?_drop, show nn + (i - nn) = i by omega]
+      if_pos (by omega_only [h1, h2]), List.getElem?_drop, show nn + (i - nn) = i by omega]
   refine ⟨?_, fun i hi => ?_⟩
   · simp only [List.length_append, List.length_take, Nat.min_eq_left hnny, hPl, hR]
     rcases Nat.lt_or_ge S (off + A') with h | h
     · have : ys.length ≤ nn + (A' - nn) := by rw [hyl]; omega
-      omega
-    · omega
+      omega_only [hA', hk, hS, hS'1, hS'2, h, this]
+    · omega_only [hA', hk, hnny, hyl, hS'1, hS'2]
   have hil := hi
   simp only [List.length_append, List.length_take, Nat.min_eq_left hnny, hPl, hR] at hil
   rw [List.getElem_append]
@@ -263,7 +264,7 @@ theorem pwOutA_step (m : OsMeta) (off nn : Nat) (data : List w8) (A j A' k nst :
       simp only [List.length_append, List.length_take, Nat.min_eq_left hnny] at hlt1
       have hi2 : i - nn < (pwBytes S (off + nn) ((data.drop nn).take (A' - nn)) k nst
           ((ys.drop nn).take (A' - nn)) zs).length := by rw [hPl]; omega
-      have hiA : i < A' := by rw [hPl] at hi2; omega
+      have hiA : i < A' := by rw [hPl] at hi2; omega_only [hi2]
       simp only [List.length_take, Nat.min_eq_left hnny]
       refine ⟨?_, ?_⟩
       · rw [pwBytes_getElem _ _ _ _ _ _ _ _ hi2, show off + nn + (i - nn) = off + i by omega]
@@ -309,12 +310,12 @@ theorem pwOutA_step (m : OsMeta) (off nn : Nat) (data : List w8) (A j A' k nst :
     have hiy : i < ys.length := by omega
     simp only [hidx]
     obtain ⟨h1, c0, extra, h2, h3, h4, h5⟩ := hel i hiy
-    refine ⟨?_, c0, extra, h2, fun h => absurd h (by omega), h4, h5⟩
+    refine ⟨?_, c0, extra, h2, fun h => absurd h (by omega_only [hidx]), h4, h5⟩
     rw [h1]
     unfold pwByte
-    have hiA' : A' ≤ i := by rw [hP] at hlt; omega
+    have hiA' : A' ≤ i := by rw [hP] at hlt; omega_only [hidx]
     have hij := wl_not_lt off i j A' (by omega) hiA'
-    have hij' := wl_not_lt off i (max j (nn + k)) A' (by omega) hiA'
+    have hij' := wl_not_lt off i (max j (nn + k)) A' (by omega_only [hj, hA, hnA, hk]) hiA'
     rw [if_neg hij, if_neg hij']
 
 /-- The bytes a write has landed after one more attempt, of the chunk `[nn, A')`, are a page cut or
