@@ -7,8 +7,8 @@ The robust scaffold's (#92) results, as tcb roots, so that `etc/tcb-report.py` s
 - `etcdBootOnly_R`, `etcdBootOnly_viaSlot`: M3's boot-only theorems (`bootonly/BootOnlyRobust.lean`);
 - `I_slot_laws`: today's slot realizes the facade's laws;
 - `I_comp_laws`: the component realization's laws (`CompLaws.lean`), over the named restart and crash laws
-  (M5 obligations) and resting on CompLaws' five `sorry`s (`I_comp_first`, `I_comp_boot_fresh`,
-  `I_comp_crash`, `I_comp_restCrash`, `I_comp_newServer_fresh`): `SCAFFOLD.md`.
+  (M5 obligations) and resting on CompLaws' `sorry`s (`I_comp_boot_fresh`, and `I_comp_crash`'s four parked haves):
+  `SCAFFOLD.md`.
 
 Each is restated with its own statement (`type_of%`), under `Robust.Results`. A linking module.
 -/
@@ -42,7 +42,7 @@ theorem etcdBootOnly_viaSlot : type_of% @Robust.etcdBootOnly_viaSlot := @Robust.
 /-- Today's slot realizes the facade's laws. -/
 theorem I_slot_laws : type_of% @Robust.I_slot_laws := @Robust.I_slot_laws
 
-/-- The component realization's laws (rests on CompLaws' five `sorry`s). -/
+/-- The component realization's laws (rests on CompLaws' `sorry`s). -/
 theorem I_comp_laws : type_of% @Robust.I_comp_laws := @Robust.I_comp_laws
 
 end Results
