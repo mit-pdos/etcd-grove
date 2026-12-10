@@ -998,7 +998,8 @@ LOCAL_INSTANCES = {}
 # The modes whose blocked results take only the pending hypotheses they reach (k8s 7e-2,
 # 2026-11-10: the etcd3 store's list path pends specs the compactor, linked into a closed
 # result, does not reach); the others take every pending hypothesis
-PER_FN_PENDING = {"--k8s-etcd3", "--antithesis"}
+# (#85 A1, 2026-12-10) the server's: its first-start results do not take the restart's pending specs and laws
+PER_FN_PENDING = {"--k8s-etcd3", "--antithesis", "--server"}
 # (2026-11-26, the Antithesis harness, parity B1) the specs over the harness's storage registry
 # (`[AntStor GF]`, `AntStorage.lean`) take it as a binder, beside the storage model; a result whose
 # proof holds only at the registry's model (`attribute [local instance] antStorageModelNC`:
@@ -1457,7 +1458,14 @@ variable [sem : go.Semantics]
 {raft_var}variable [package_sem : {assumptions}]
 {("variable " + PKG_ASMS[sys.argv[1]] + chr(10)) if sys.argv[1] in PKG_ASMS else ""}{em}""")
     def hyp(fn):
-        return "h_" + fn.replace("+", "_")
+        # a pending law (`?(<name> : <type>)`) is its own hypothesis
+        return fn if fn in pending_laws else "h_" + fn.replace("+", "_")
+
+    def hyps_of(s):
+        # the hypotheses `s`, in their binders' order (the section's `variable`s: the pending
+        # specs, then the pending laws)
+        return ([hyp(p) for p in sorted(p for p in s if p not in pending_laws)]
+                + sorted(p for p in s if p in pending_laws))
 
     def arg(fn, c):
         if c.startswith("="):
@@ -1471,13 +1479,15 @@ variable [sem : go.Semantics]
                 for f in eq_refs(c):
                     if f in blocked and f not in pending and reach.get(f):
                         t = re.sub(r"(?<![\w.])" + re.escape(result(f)) + r"(?![\w.])",
-                                   "(" + result(f) + " " + " ".join(hyp(p) for p in sorted(reach[f])) + ")", t)
+                                   "(" + result(f) + " " + " ".join(hyps_of(reach[f])) + ")", t)
             return t
         if c in pending:
             return hyp(c)
         if c in blocked:
             # a result of `links_pending`: applied to the pending hypotheses (section variables
             # are not applied automatically)
+            if sys.argv[1] in PER_FN_PENDING:
+                return "(" + result(c) + " " + " ".join(hyps_of(reach[c])) + ")"
             return "(" + result(c) + " " + " ".join(
                 [hyp(p) for p in sorted(reach[c])] + sorted(pending_laws)) + ")"
         # a callee's result named like the theorem's last component (`leaseCache.wp_evalCmp`
@@ -1681,7 +1691,10 @@ variable [sem : go.Semantics]
             reach[fn] = set().union(*(reach.get(c, set()) for c in callees[fn]),
                                     # (parity B1) and those of the results an `=` term names
                                     *(reach.get(f, set()) for c in callees[fn]
-                                      if c.startswith("=") for f in eq_refs(c)))
+                                      if c.startswith("=") for f in eq_refs(c)),
+                                    # (#85 A1) and the pending laws an `=` term names
+                                    *(term_names(c) & set(pending_laws) for c in callees[fn]
+                                      if c.startswith("=")))
     if sys.argv[1] not in PER_FN_PENDING:
         reach = {fn: set(pending) for fn in reach}
     # the results stated at the harness registry's storage model (`ANT_NC`): a proof stated only
@@ -1748,7 +1761,7 @@ variable [sem : go.Semantics]
 {("variable " + PKG_ASMS[sys.argv[1]] + chr(10)) if sys.argv[1] in PKG_ASMS else ""}{em}{LC_EXTRA_VARS.get(sys.argv[1], "")}{hyps}
 {include_line}
 """)
-        out.extend((("include " + " ".join(hyp(p) for p in sorted(reach[fn])) + " in\n")
+        out.extend((("include " + " ".join(hyps_of(reach[fn])) + " in\n")
                     if per_fn else "") + emit_cache(fn) for fn in later)
         out.append("end links_pending\n")
     out.append((f"end {nsd}\n" if nsd else "") + "end EtcdGrove\nend Perennial")
