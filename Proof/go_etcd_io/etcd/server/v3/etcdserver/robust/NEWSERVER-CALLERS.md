@@ -23,7 +23,17 @@ Every file on this list is touched by at least one of two branches in flight; ed
   auth3, dist's `NewServerDist`/`MainLogger`, and the crash/robust files naming `arm.law`. **It touches 23 of the 30
   files naming a form** (all but `NewServerArm`, `NewServerOneLinked`, etcdstart `Link`, `AdequacyMember`, and the
   three S0-only files `RestartComp`, `CompPKLinked`, `CompThmALinked`), and all seven `Alloc*`/`NewServerAlloc*`.
-- **S0 (`robust-s0/2026-12-10`, `robust-s0-f9a/2026-12-10`; proving-2).** Changes the canonical text itself:
+- **Landing 1's second conjunct (lease-timing #84 7589939696, OK'd by etcd-grove-d4 just after).** Beside
+  `lease.minTTLCfg ρ.rd.kv.lt.D ρ.rd.kv.lt.mt cfg`, `specG`/`specGAt`/`specGAtA` and `etcd_dist.NewServer_dist`'s spec
+  (`specG_dist`) gain the pre conjunct `⌜ρ.rd.kv.lm = .revocable⌝ -∗ spRight ρ.rd.kv id` (the member's exclusive
+  promise-registration right, minted once per member id with `ρ.rd.kv.lt.sp` at the cluster allocation; non-revocable
+  callers give it vacuously from `lm ≠ revocable`). `specCase` already carries it inside `srvReqIds`'s sealed body
+  (`dee31dbff1`), so the canonical form needs no new row. **Carry it through every corollary:** wherever a form is
+  derived from or replaced by `specCase`, the caller's `spRight` premise goes into `srvReqIds` (through
+  `srvReqIds_intro`, whose premises then include it); etcdstart's and dist's producers (`Alloc*`, MainLogger) pass the
+  right they get from the allocation, or the vacuous one at `lm ≠ revocable` (every crash and restart path).
+- **S0 (`robust-s0/2026-12-10`, `robust-s0-f9a/2026-12-10`, landing as `robust-s0-cc/2026-12-10`, in the land queue
+  2026-12-10; proving-2).** Changes the canonical text itself:
   `srvDirRun κ ds …` (a first start's slot posts `.first true true true`, `srvRunPh`), so `specCase`'s post and
   `CompCustody.run` take `ds`; `compSWAlloc.law`'s shape, `CompRN`'s names (`γds`, `γrl`), `srvK` at `CompRN`. Files:
   Spec `NewServer`, `MemberDir`, `NewServerOneProof`, `NewServerRAt`, `RestartComp`, `RestartGlue`, `CompPKLinked`,
