@@ -30012,3 +30012,32 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
 - **Decision:** (a) approved by the coordinator via the H7 lead, 2026-12-09, with conditions: this entry its own
   commit; the witness in DataClWitness at `srvImageM`, by unfolding plus instance search, no axiom and no Timeless
   instance added for it; tcb rows beyond M′'s known ones into the M′+lend table.
+
+### 2026-12-09 #92 H7-lend2: the lend record at code's directory, its roots existential (amends "the take mark pins the lent file's directory")
+
+- **Spec:** `dataLend`, `dataFloorT`'s lent arm, `dataBody_floor`, `dataSnapTake` (`robust/DataRep.lean`,
+  `robust/DataRestartOpen.lean`): robust-scaffold's own.
+- **Defect:** the record pinned the lent claim's directory path at the store's roots (`osPathS c.R (snapDirOf c.dd)
+  discard Js`, `Js` = code's `js` = the mark's). The take is ghost-only (CORE's `bootRevTake`, `|NC={⊤}=>`), and
+  `snapHeld`'s `nameAtFQH` (backend/FileDur.lean:129) gives the path at `∃ R, osSharedInv R`. The roots live only in
+  the state interpretation (Fs/Ghost.lean:1228) and inside `osSharedInv`'s `inv osShN` (Fs/TreeSharedRes.lean:168-173),
+  with no persistent fragment. So `R = c.R` is unprovable at the take, and so is the pin.
+- **Evidence:** H7-lend2's C2 reading, 2026-12-09 (logs/h7/lend/C2-sketch.txt).
+- **Change (R):**
+  - The mark names the store's own snapshot directory `J`, the born arm's durable spine `osSpineDur jd [member, snap] J`
+    at `(c.dd, jd) ∈ c.R`, which `dataBody_floor` now also returns. The take's update mints `dataTakeMark g j J`.
+    The γtk payload is unchanged.
+  - The record is at code's directory `js` with the roots existential: `dataLend c cl g j js` holds
+    `∃ R, osSharedInv R ∗ osPathS R (snapDirOf c.dd) discard js` (as `nameAtFQH` gives it) in place of the `c.R` pin.
+    `dataFloorT`'s lent arm is `dataTakeMark g j J ∗ (∃ js, dataLend c cl g j js ∨ …)`.
+  - `js = J` is proved where the roots are known, with no law and no sorry:
+    - at the commit, from (a‴)'s `⌜js = J⌝` (renStep, in WP; `J` the rename's destination, the store's directory);
+    - at the crash (C3), by pinning `R = c.R` from the crash's roots, as `snapDir_crashRaw_at` does for `M`'s files,
+      then `osPathS_agree` against the spine.
+  - `dataSnapTake` fixes `sd := config.snapDirOf c.dd` and `γd := c.γd`. Its caller's obligation `cfg.DataDir' = dc.dd`
+    is to be located and reported to the lead before that edit.
+- **TCB:** robust-scaffold's own definitions, in DCC's cone. Any fingerprint move joins the M′+lend table for E.
+- **Decision:** (R) approved by the H7 lead 2026-12-09 ((F), a roots fragment in the Fs extension, is the owners';
+  (W), the mark without `Js`, is more churn for the same effect). Conditions: this entry first; `js = J` proved at
+  the commit and at the crash, or stop; the caller's `cfg.DataDir' = dc.dd` cleared with the lead before any CORE,
+  proving-2 or B4-R text changes.
