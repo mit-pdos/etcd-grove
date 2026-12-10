@@ -31431,3 +31431,71 @@ pass at fork `ffcd2bf`).
   `walRep h` with its closed disjunct indexed by `v` (at `v.dr = false`) and its lent disjunct only while `v.dr = true`;
   laws `walRepK ⊢ walRep`, `walHdlS γhw2 h ∗ walRep h w ⊢ walRepK`. c8's witness `walRWQ2` gains code's half of `γk`.
   Only the first open, `Create`'s end and `Close(.shared)` move `γk` (catch-up's writes do not).
+
+### 2026-12-10 — `bootRestartS.kept` restated: the backend ahead of the WAL's commit (4(b), Q3, N1)
+
+- **Spec:** `examples/etcd/dist/crash/robust/BootRestartComp.lean`'s `bootRestartS.kept` (and `bootRestartS.recover`'s
+  binders/pre/post for `γhw2`); proved statements, defs tier, no axiom. Recorded before the edit.
+- **Defect:** after a crash the backend's consistent index `i` may be ahead of the WAL's durable commit (Go:
+  `catchUpWithBackend`, `bootstrap.go:759-819`, which then writes a `Save` (case (A)) or a `SaveSnapshot`, a `Save`, `Close`
+  and a reopen (case (B))). `.kept`'s premise `uint.nat i ≤ σ.commit` excludes these images, so `bootRestartK.law` could not
+  be discharged for them (finding 1, "UNDISCHARGEABLE-as-stated").
+- **Evidence:** design `/shared/tmp/ps2/s0/4b-design.md` §1-§3.2; texts `/shared/tmp/ps2/s0/4b-texts.md` (a), N1.
+- **Change (before → after), as approved:** binders gain `γhw2` and `(Qa : WalHist → IProp GF)`; the pure premise drops
+  `uint.nat i ≤ σ.commit` and gains `γ.cl.bootLen ≤ 2 ^ 60` (N1 (ii): with `readyFits` by its intro and raft's
+  `isCommittedLogLb_small` it bounds the ahead index `i < 2 ^ 61`; satisfiable: its producer is S0b's `bootLen` producer,
+  from the boot log, and boot logs are a handful of conf changes); the pre's `walRW γw γk γhw o ∗ walHdlQ γhw ∗ walStore
+  (walRepR a γk γhw …)` becomes `walRW γw γk γhw γhw2 o ∗ walHdlQ γhw ∗ walHdlQ γhw2 ∗ walStore (walRepR a γk γhw γhw2 …)`
+  and gains `Qa (walRestartHist o.Hs) ∗ catchUpHook σ i (metaTermOf D) D Qa`; the post is at the caught-up point:
+  `∃ σ' Hs' o', ⌜catchUpRel σ o.Hs i (metaTermOf D) D σ' Hs' ∧ walRead Hs' = some σ' ∧ walReadFacts σ' ∧ o'.Hs = Hs' ∧
+  o'.ic = o.ic ∧ o'.dr = o.dr⌝ ∗ Qa (walRestartHist Hs') ∗ (∃ h, bootOkRK … σ' Hs' … ∗ ⌜h.toWalA = a⌝ ∗ walRestartPostH2
+  X γw γhw γhw2 (token γtw) o' md h) ∗ …` (the rest unchanged). Not ahead, `catchUpRel_le` gives `σ' = σ`, `Hs' = o.Hs`:
+  today's post at the current handle.
+- **Decision:** approved, coordinator-E #84 7594968835 (Q3: generalize `.kept`) and 7595595651 (the texts (a) as written,
+  N1 (ii)).
+
+### 2026-12-10 — `catchUpHook`: the caller's per-record update during catch-up (4(b), Q4, N2)
+
+- **Spec:** new def `catchUpHook` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/CatchUpRead.lean`, defs tier), a premise
+  of `bootRestartS.kept` and of the store instance. Recorded before the edit.
+- **Defect:** the restart contract does not own the S0 slot's writer (compK's `.crashed` `dir`), while a crash between
+  catch-up's records must find the slot's tie already true at that prefix (the S0 lazy tie, `compArmII`).
+- **Evidence:** `/shared/tmp/ps2/s0/4b-design.md` §3.4; `/shared/tmp/ps2/s0/4b-texts.md` (b), N2. Go: the records are
+  `SaveSnapshot` (`bootstrap.go:801`, syncing on its own, `wal.go:1586-1588`) and `Save(st, nil)` (`:792`, `:804`).
+- **Change:** `catchUpHook σ i t D Qa := □ ∀ H op σ0 rt cs al, ⌜σ.commit < uint.nat i ∧ metaRaftTermOf D = some (i, rt) ∧
+  v3ConfStateIs D cs ∧ (op = WalOpG.snap (catchUpMeta cs i t) al ∨ op = WalOpG.save (catchUpHS σ.hs i t rt) []) ∧
+  walRead (H ++ [op]) = some σ0⌝ -∗ £ 1 -∗ Qa H ={WalFs.walAuMask \ ↑walStoreN}=∗ Qa (H ++ [op])`. Graceful and not-ahead
+  callers take `Qa := fun _ => True`. The later credit (N2): the slot is an invariant whose write takes one.
+- **Decision:** approved, coordinator-E #84 7594968835 (Q4) and 7595595651 (N2).
+
+### 2026-12-10 — the restart lens's catch-up fields and the robust core at the caught-up point (4(b) (d))
+
+- **Spec:** `robust/BootRestartG.lean`'s `bootRestartG.lens` (new fields `hkit`, `hA`, `hB`; `bootWalPostG` applied at
+  `(σ', Hs')`), `bootRestartG.walFromSnap_wp`, `bootstrap.wp_restartKeptG`; `robust/WalRestartBoot.lean`'s
+  `bootstrapWALFromSnapshot.wp_filesLentG`; `robust/WalRestartBootOps.lean`'s `openWALFromSnapshot.wp_storeR`/
+  `bootstrapWALFromSnapshot.wp_storeR`. Proved statements, defs tier, no axiom. Recorded before the edit.
+- **Defect:** the robust core called `catchUpWithBackend.spec` through `spec_le` (branch 1 only), with the bound
+  `m.1 ≤ σ.hs.Commit'` read from the backend's index; an ahead backend takes branches 2-3, whose writes need the WAL's
+  handle share and per-record updates (4(a)'s `catchUpKit`), and the post must be at the caught-up point.
+- **Evidence:** `/shared/tmp/ps2/s0/4b-design.md` §5; `/shared/tmp/ps2/s0/4b-texts.md` (d1)-(d5).
+- **Change (before → after), as approved:** the lens gains `hkit` (the share and the per-record updates, each with the hook
+  at `Qa`), `hA` (case (A): back to the handle step's result at the caught-up read), `hB` (case (B): the reopen on
+  `walStoreR_lentRe` with `walStoreR_reopenStep`); `wp_filesLentG`'s bound becomes `□ readCIAU E View CIf`, the guarded
+  `DataDir` bound and the kit producer `Kr -∗ …`, the call `hCU` itself, the post existential in `(σ', Hs', sp')` with
+  `⌜catchUpRel σ Hs ci t D σ' Hs'⌝`; `wp_storeR` gains `γhw2`, `Qa`, `walHdlQ γhw2`, `Qa (walRestartHist o.Hs)`,
+  `catchUpHook`, its post `walOpenPost2 … o'` at the caught-up phase; `walFromSnap_wp` drops `hle : γA.m0.1 ≤
+  σ.hs.Commit'`, its post at `σ'` under `∃ σ' Hs', ⌜catchUpRel … ∧ walRead Hs' = some σ' ∧ walReadFacts σ'⌝`;
+  `wp_restartKeptG`'s `Hpure` drops `uint.nat i ≤ σ.commit`, gains `γ.cl.bootLen ≤ 2 ^ 60`, its post at `(σ', Hs')`.
+  Exact quantifier lists follow `catchUpKit`'s binders (fixed with `wp_filesLentG`).
+- **Decision:** approved, coordinator-E #84 7595595651 (the texts (d) as written).
+
+### 2026-12-10 — `bootstrap.wp_proofRestart`'s docstring: ahead images are the robust core's (4(b), Q1)
+
+- **Spec:** `Proof/go_etcd_io/etcd/server/v3/etcdserver/bootstrapRestart.lean`'s axiom `bootstrap.wp_proofRestart`:
+  docstring only, statement unchanged, no row. Recorded before the edit.
+- **Defect:** none in the statement: its pre is a graceful stop's image (the backend's index at or below the WAL's commit),
+  so catch-up writes nothing there; the docstring did not say where the ahead case is covered.
+- **Evidence:** `/shared/tmp/ps2/s0/4b-texts.md` (f).
+- **Change:** a last paragraph: "Ahead images: robust core only" (`bootRestartS.kept`, theorem A does not reach this
+  axiom).
+- **Decision:** approved, coordinator-E #84 7594968835 (Q1: no axiom change, the docstring line) and 7595595651.
