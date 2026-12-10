@@ -855,7 +855,7 @@ private instance hsOpt_persistentG (p : Loc) (hs : HardStateM) : Persistent (hsO
 
 /-- **The WAL instance's hard states are raft's optional hard states** (a copy of `bootstrapWALFromSnapshot.lean`'s
 private lemma). -/
-private theorem walHsIn_hsOptG (p : Loc) (h : HardStateM) : walHsIn (GF := GF) p h ⊢ hsOpt p h := by
+theorem walHsIn_hsOptG (p : Loc) (h : HardStateM) : walHsIn (GF := GF) p h ⊢ hsOpt p h := by
   unfold walHsIn hsOpt hsRO hsRoC hsCells
   iintro (%H | ⟨%c, ⟨⟨%pt, %pv, %pc, %Hnn, #HT, #cT, #HV, #cV, #HC, #cC⟩, #Hpb⟩, %Hm⟩)
   · ileft; ipureintro; exact H
@@ -872,7 +872,7 @@ private theorem walHsIn_hsOptG (p : Loc) (h : HardStateM) : walHsIn (GF := GF) p
     ipureintro; exact Hnn
 
 /-- `p.GetCommit()` of a hard state that may be `nil` (`hsOpt`): its commit (a copy, as above). -/
-private theorem getCommit_hsOptG (hGC : raftpb.HardState.GetCommit.spec (GF := GF) (hG := hG))
+theorem getCommit_hsOptG (hGC : raftpb.HardState.GetCommit.spec (GF := GF) (hG := hG))
     (p : Loc) (hs : HardStateM) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb ∗ hsOpt p hs }}
       (App (Val (p @!! go.GoType.PointerType raftpb.HardState.ty @!! go!"GetCommit")) (Val #()))
@@ -886,7 +886,7 @@ private theorem getCommit_hsOptG (hGC : raftpb.HardState.GetCommit.spec (GF := G
     iframe Hpkg Hro
 
 /-- `p.GetTerm()` of a hard state that may be `nil` (`hsOpt`): its term (a copy, as above). -/
-private theorem getTerm_hsOptG (hGT : raftpb.HardState.GetTerm.spec (GF := GF) (hG := hG))
+theorem getTerm_hsOptG (hGT : raftpb.HardState.GetTerm.spec (GF := GF) (hG := hG))
     (p : Loc) (hs : HardStateM) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb ∗ hsOpt p hs }}
       (App (Val (p @!! go.GoType.PointerType raftpb.HardState.ty @!! go!"GetTerm")) (Val #()))
