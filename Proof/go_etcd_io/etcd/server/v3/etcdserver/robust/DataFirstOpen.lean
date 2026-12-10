@@ -628,7 +628,10 @@ theorem dataFirstOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
       exact absurd (hi.symm.trans hc.1) (Option.some_ne_none _)
 
 /-- **The torn open's `newFileM`** (the first start's crash-mode open of the existing `db` at `D0 ≠ ∅`, the data
-store's part of `btfTornOpen.law`): code's half of the claim on `db` of `J` naming `i0` with its facts (`Pn = dataFPn J`, named outside `onFs` so that it is at the instances in scope),
+store's part of `btfTornOpen.law`): code's half of the claim on `db` of `J` naming `i0` with its facts (`Pn`, with `hPn : Pn = dataFPn J`: written
+inside `onFs`'s body, `dataFPn J h` would be elaborated at the binder's file-extension instances, not the ones in scope
+that `dataOpen0K`'s `Pn` and the glue use, and the two do not unify; naming it outside the body fixes the instances;
+callers pass `rfl`),
 code's side `dataFOpenIn` at the row state `x` naming `J` and the claim `h0`, and the torn mode's saved predicates give
 `newFileM` at `dataTornMd g cl D0`, its update leaving `dataFQu0` (the body at `.opened`) and its frame `dataFQc0`. -/
 theorem dataFirstOpen0 (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataN) (cl : DataCl GF)
