@@ -3,8 +3,8 @@
 **PROTOTYPE (issue #92, M3/M4; branch `robust-scaffold/2026-12-09`, not for landing).** `I_comp`'s laws
 (`CompRealize.lean`'s realization), after `RestartComp.lean`: (2) boot's and (4) newServer's `.image w` arms are its
 `I_comp_boot_image_X`/`I_comp_newServer_image_X` at `compRP` (P-C1: the keep's and code's WAL store over `walRepR`), so
-`I_comp_laws` takes `RestartComp.lean`'s four named restart laws; (2)/(4)'s `.fresh` arms and (3) are `sorry`, and
-(5) is proved (owners in `SCAFFOLD.md`, "I_comp").
+`I_comp_laws` takes `RestartComp.lean`'s four named restart laws; (4)'s `.fresh` arm is `RestartComp.lean`'s
+`newServerF.law`; (2)'s `.fresh` arm is `sorry`, (3) rests on four parked `sorry` haves, and (5) is proved (owners in `SCAFFOLD.md`, "I_comp").
 
 Defs tier: definitions and laws (no `wp_proof`).
 -/
@@ -958,9 +958,10 @@ theorem I_comp_restCrash (c : ClusterNames) (d : Deployment) (boot : List LogEnt
     iapply (I_comp_restCrash_image (memberClD c d boot) (memberCfgD d i) (memberIdD d i) P hWA hRB L L' V' hL hL'
       γm ws) $$ Hd Hp Hcr Hrest Hic Hos
 
-/-- (4) newServer's `.fresh` arm (`sorry`; `NewServer`'s first-start arm at the component custody). -/
+/-- (4) newServer's `.fresh` arm: `RestartComp.lean`'s `newServerF.law` (`NewServer`'s first-start arm at the component
+custody; discharged at `compPK` by `newServerF_of_specCaseComp`). -/
 theorem I_comp_newServer_fresh (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat)
-    (P : CompP etcdDistGF) (L : GooseLocalGS etcdDistGF) (γm : GName)
+    (P : CompP etcdDistGF) (hNSF : newServerF.law c d boot i P) (L : GooseLocalGS etcdDistGF) (γm : GName)
     (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (lg : Loc)
     (hL : L.goose_go_local_context = lctx)
     (hT : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads) :
@@ -973,8 +974,8 @@ theorem I_comp_newServer_fresh (c : ClusterNames) (d : Deployment) (boot : List 
         (memberClD c d boot).cnt (memberClD c d boot).wn (memberClD c d boot).fs (memberClD c d boot).gen -∗
       (I_compD c d boot i P).code γm L .fresh -∗
       server.MainLogger.nsStepC true (fun _ => True) cv lg (d.members.map peerOf)
-        (memberNet c.net (dirD d) c.γ) (memberIdD d i) .none (c.view false)) := by
-  sorry
+        (memberNet c.net (dirD d) c.γ) (memberIdD d i) .none (c.view false)) :=
+  hNSF L γm cv lg hL hT
 
 /-- (4) newServer's `.image w` arm: `RestartComp.lean`'s `I_comp_newServer_image_X` at `compRP`, over
 `newServerR.law` (`NewServer`'s crashed arm at the component custody). -/
@@ -1002,11 +1003,11 @@ theorem I_comp_newServer_image (Wc : WalA etcdDistGF → GName → GName → GNa
 theorem I_comp_newServer (Wc : WalA etcdDistGF → GName → GName → GName → WalAbs → IProp etcdDistGF)
     (Dc : DataN → DataG → GName → DataAbs → IProp etcdDistGF)
     (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat) (P : CompP etcdDistGF)
-    (hNS : newServerR.law (compRP Wc Dc) c d boot i P) :
+    (hNS : newServerR.law (compRP Wc Dc) c d boot i P) (hNSF : newServerF.law c d boot i P) :
     MemberDiskI.newServer.law (I_compD c d boot i P) c d boot i := by
   intro L γm ds cv lg hL hT
   cases ds with
-  | fresh => exact I_comp_newServer_fresh c d boot i P L γm cv lg hL hT
+  | fresh => exact I_comp_newServer_fresh c d boot i P hNSF L γm cv lg hL hT
   | image w => exact I_comp_newServer_image Wc Dc c d boot i P hNS w L γm cv lg hL hT
 
 /-- **`I_comp`'s laws** (from the lemmas above: the `sorry`'d ones, and the `.image` arms over `RestartComp.lean`'s
@@ -1016,7 +1017,7 @@ theorem I_comp_laws (Wc : WalA etcdDistGF → GName → GName → GName → WalA
     (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat) (P : CompP etcdDistGF)
     (hW : walBootR.law (compRP Wc Dc)) (hD : dataBootR.law (compRP Wc Dc) P)
     (hM : memBootR.law (compRP Wc Dc) (memberClD c d boot) (memberCfgD d i) (memberIdD d i) P)
-    (hNS : newServerR.law (compRP Wc Dc) c d boot i P)
+    (hNS : newServerR.law (compRP Wc Dc) c d boot i P) (hNSF : newServerF.law c d boot i P)
     (hS : compSrvCrash.law (memberClD c d boot) (memberIdD d i) P)
     (hKB : compKBRows.law (memberClD c d boot) (memberIdD d i) P)
     (hR : ∀ L : GooseLocalGS etcdDistGF, rnDurK_crash.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
@@ -1031,7 +1032,7 @@ theorem I_comp_laws (Wc : WalA etcdDistGF → GName → GName → GName → WalA
   boot := I_comp_boot Wc Dc c d boot i P hW hD hM hok.1 hm hMF
   crash := I_comp_crash c d boot i P hS hKB hR hSB hWA (Nat.le_trans Hrb (by unfold etcdSteps; decide))
   restCrash := I_comp_restCrash c d boot i P hWA (Nat.le_trans Hrb (by unfold etcdSteps; decide))
-  newServer := I_comp_newServer Wc Dc c d boot i P hNS
+  newServer := I_comp_newServer Wc Dc c d boot i P hNS hNSF
 
 end laws
 
