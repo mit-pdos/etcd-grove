@@ -55,6 +55,19 @@ theorem treeCtx_roots (R : Roots) (st : OsState) (hE : ↑osShN ⊆ E) :
   iframe
   ipureintro; exact hns
 
+/-- **A shared invariant's roots are the generation's** (opening it, with `↑osShN ⊆ E`). -/
+theorem osSharedInv_roots (R : Roots) (E : CoPset) (hE : ↑osShN ⊆ E) :
+    osSharedInv (L := L) R ⊢ |={E}=> osRoots (L := L) R := by
+  unfold osSharedInv osRoots
+  iintro #Hsi
+  imod inv_acc hE $$ Hsi with ⟨Hi, Hclose⟩
+  icases Hi with >Hi
+  icases Hi with ⟨%Vs, %Γn, Hs, HAn, %hcoh, Halen, HAlog⟩
+  imod Hclose $$ [Hs HAn Halen HAlog] with -
+  · inext; iexists Vs, Γn; iframe; ipureintro; exact hcoh
+  imodintro
+  ipureintro; exact hcoh.1.2
+
 /-- (#92 A4, 2026-12-10) **The generation's roots are the state's**: `osRoots R` with any shared invariant (whose
 roots are the generation's, `osSharedInv_roots`, and the state's, `treeCtx_roots`). -/
 theorem osRoots_treeCtx (R R' : Roots) (st : OsState) (hE : ↑osShN ⊆ E) :

@@ -22,6 +22,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvCrashImage
 public import GooseLang.Ext.Fs.PathAgree
+public import GooseLang.Ext.Fs.TreeSharedRoots
 
 @[expose] public section
 

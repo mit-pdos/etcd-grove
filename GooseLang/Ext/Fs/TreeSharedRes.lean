@@ -179,7 +179,7 @@ instance osSharedInv_persistent (R : Roots) : Persistent (osSharedInv (L := L) R
 
 /-- (#92 A4, 2026-12-10) **The generation's roots are `R`** (`OsGS.roots`, the roots it started with, which no step
 changes): timeless and persistent, so that a timeless invariant body can keep it where it cannot keep `osSharedInv`.
-Two agree (`osRoots_agree`); a shared invariant's roots are the generation's (`osSharedInv_roots`); with the state
+Two agree (`osRoots_agree`); a shared invariant's roots are the generation's (`osSharedInv_roots`, `TreeSharedRoots.lean`); with the state
 interpretation, they are the state's (`osRoots_treeCtx`, `TreeSharedRoots.lean`). Across a crash, the new generation's
 shared invariant is on the old one's roots (`crashRest_treeS`), so the new generation's `osRoots` names the same
 roots. Ghost only: the semantics (`Impl.lean`) does not see it. -/
@@ -196,18 +196,6 @@ theorem osRoots_agree (R R' : Roots) : osRoots (L := L) R -∗ osRoots (L := L) 
   iintro %h %h'
   ipureintro; rw [← h, ← h']
 
-/-- **A shared invariant's roots are the generation's** (opening it, with `↑osShN ⊆ E`). -/
-theorem osSharedInv_roots (R : Roots) (E : CoPset) (hE : ↑osShN ⊆ E) :
-    osSharedInv (L := L) R ⊢ |={E}=> osRoots (L := L) R := by
-  unfold osSharedInv osRoots
-  iintro #Hsi
-  imod inv_acc hE $$ Hsi with ⟨Hi, Hclose⟩
-  icases Hi with >Hi
-  icases Hi with ⟨%Vs, %Γn, Hs, HAn, %hcoh, Halen, HAlog⟩
-  imod Hclose $$ [Hs HAn Halen HAlog] with -
-  · inext; iexists Vs, Γn; iframe; ipureintro; exact hcoh
-  imodintro
-  ipureintro; exact hcoh.1.2
 instance osAboveInv_persistent : Persistent (osAboveInv (L := L)) := by
   unfold osAboveInv; infer_instance
 instance osLogLb_persistent (n : Nat) : Persistent (osLogLb (L := L) n) := by
