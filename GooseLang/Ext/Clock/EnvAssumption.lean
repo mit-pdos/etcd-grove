@@ -34,8 +34,8 @@ restrictions (`ClockReadingOk`, `clockSemStall`, Perennial `clock-hist/2026-12-0
     and it keeps `Promote`'s piled-up expiries in `int64` (fewer than `2^42` leases at its sort, refreshed
     at 750 a second, on top of a reading and the loop's elapsed time each below `2^60`). Tightened from
     `2^62` (about 146 years) on 2026-12-09 (#90 7543894695).
-  - the wall clock's seconds are in Go's window and **before 2125** (`wallLimitSec`, 2125-01-01T00:00:00Z
-    in seconds since the Unix epoch). The cache's deadline `t0.Add(ttl · 777777000 ns)` lies up to about 24.7
+  - the wall clock's seconds are in Go's window, **at or after 1970** (`wallFloorSec`, 0: the Unix epoch)
+    and **before 2125** (`wallLimitSec`, 2125-01-01T00:00:00Z in seconds since the Unix epoch). The cache's deadline `t0.Add(ttl · 777777000 ns)` lies up to about 24.7
     years after the reading, and Go's `Time.Add` keeps the monotonic reading only while the wall seconds it
     packs stay in the window (`addSec`, up to 2157); with the reading before 2125 they do, so the cache's
     `Before` compares monotonic values, never the wall clock.
