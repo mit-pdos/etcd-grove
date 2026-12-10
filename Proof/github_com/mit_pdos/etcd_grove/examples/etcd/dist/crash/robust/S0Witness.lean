@@ -12,6 +12,10 @@ generation's `crashed` and the slot's token. The crash opens it with the token (
 from under the later, strips the arms' later with it and closes it on the closed side. Code writes the slot by
 opening it while not crashed, with a credit for the content it puts back (`s0_write`). `compSrvBorn.law` holds because
 arms (iii)/(iii′) hold the slot's half of the generation's not-born mark (S0 finding 12), which its premise refutes.
+
+**S0 note** (coordinator-E #84 7583160309): `gapL_revLost` (a premise false at every choice of names: a closed
+entailment from a discarded ghost variable to a lower bound) made `compCrashPreRaft.law` and `compCrashCreated.law`
+vacuously true; S0's concrete-`P` gate exists to catch exactly that; M′ (d4-integ) removed it.
 -/
 module
 

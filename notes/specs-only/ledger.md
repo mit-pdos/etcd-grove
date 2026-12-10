@@ -30635,3 +30635,29 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
 - **Withdrawn (2026-12-10):** E ruled on #84 (finding 1's design: the lazy tie per crash-reachable prefix, `tieS ∨ bootFixOf`,
   over the arm's current `Hs`) that it also closes finding 8. No slot conjunct, no `walReadFrom`: the lemmas were removed
   from M′'s branch.
+
+## 2026-12-10 — T6's premises in `compCrashPreRaft.law`/`compCrashCreated.law`, `compKBRowsPre.law`, the narrowed arm (iii′) (branch `robust-s0/2026-12-10`)
+
+- **Laws:** `compCrashPreRaft.law`, `compCrashCreated.law`, `compArmCreated` (CompLaws); new `compKBRowsPre.law`
+  (CompLaws, beside `compKBRows.law`); `I_comp_crash`, `I_comp_laws`, `I_comp_lawsPK` (RestartGlue), `I_comp_lawsPK1`
+  (CompPKLinked), `CompPKLaws` (CompThmALinked) gain `hKP`.
+- **Defect:** with `gapL_revLost` gone (M′, d4-integ), `compCrashPreRaft.law` and `compCrashCreated.law` are no longer
+  vacuously true, and their discharges need what `I_comp_crash` already has but did not pass: the WAL area at the next
+  generation (`compWalA_crash.law`) and the receipt bound (`receiptBound ≤ 2^62`). A born member's crash before
+  `newRaftNode` also needs the data rows of the payload's committed data, which `compKBRows.law` (tracked false,
+  finding 10) cannot give. Arm (iii′)'s WAL side `walReadFrom m0 Hs (walRead [])` admitted a blank `Save` Go never
+  writes. The "(b) backend not ahead, discharged at `bootstrapAtR_of_crash`" citations were stale (that lemma is gone
+  since bootstrap restart S5).
+- **Evidence:** Go at the etcd fork `94728676f`: before `newRaftNode` (`bootstrap.go:52-158`, `server.go:321`) the
+  backend commits only `CreateMetaBucket` (`bootstrap.go:319`), a defrag (`:321`), `RecoverSnapshotBackend`'s db
+  (`:534`) and the consistent index with `SetRaftTerm` (`:724`); no apply runs. Nothing is written to the WAL after
+  `Create` before raft's first `Save` (`raft.go:276`).
+- **Change:** `compCrashPreRaft.law` takes `compWalA_crash.law P → receiptBound etcdDistGF ≤ 2 ^ 62 →
+  compKBRowsPre.law C id P →`; `compCrashCreated.law` takes the first two; `compKBRowsPre.law` (`compArmII C id n S ∗
+  P.cl.KBc Dl Dc ⊢ compArmII C id n S ∗ □ ∃ γm, compRestD C id γm Dc`) is a new hypothesis threaded to the linking
+  modules (M5 exit criterion, `SCAFFOLD.md`); `compArmCreated` holds `walHistH h [] true` (Create's history,
+  exclusively). `compCrashPreRaft.law`'s open case is L1 (catch-up's `Save`/`Sync`, `bootstrap.go:792-809`, at a
+  backend ahead of the WAL's commit; pending `bootFixOf` and law 3, #92 7581960091); the "(b)" citations now say it is
+  a coverage gap. `s0_gate` re-run.
+- **Decision:** approved, coordinator-E #84 7583160309 (premises), 7583283154 (`compKBRowsPre.law`'s text),
+  7583522533 (the narrowed arm (iii′)).
