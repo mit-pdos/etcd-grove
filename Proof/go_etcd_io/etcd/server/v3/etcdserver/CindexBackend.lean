@@ -339,7 +339,7 @@ theorem metaTM_agree (γ : BNames) {P : BParams} (hP : ciKeys P) (b : Loc) (st :
 /-- (keepfix (c)) **The server's meta-keys resource**: `metaTM`'s (the client's half of the hook's own keys, at
 contents `S` whose index and term keys are `m`) and the raft-term key of `S`: the one the backend was opened with
 (`π.rk0`) while the stored index is the opened one, or tagged with the stored index `m.1` and a non-zero raft term.
-(Step 2 adds the certificate `□ srvRtCert cl m.1 rt` to the tagged case.) (d6 §13.10, review (c2)'s D2,
+(Step 2, 2026-12-10, T3: the tagged case carries the certificate `□ srvRtCert cl m.1 rt`.) (d6 §13.10, review (c2)'s D2,
 2026-12-05) And the caller's row `Ir`, which no save reads: the hooks frame it. (d6 step 4a) And the caller's
 index-indexed resource `Q m.1` (default `True`), which the hooks move up along the stored index
 (`metaTMR_after_save`'s `hQ`). -/
@@ -349,12 +349,12 @@ def metaTMR (cl : Cluster) (π : ApplyPhys) (γ : BNames) (P : BParams) (Ir : IP
     -- (keepfix (c), S5) the stored pair is a committed entry (the saving triple's `srvCIPair`)
     (⌜m.1 = W64 0⌝ ∨ □ srvCIPair cl m.1 m.2) ∗
     (⌜m.1 = π.m0.1 ∧ metaRaftTermOf S = π.rk0⌝ ∨
-     ∃ rt : w64, ⌜metaRaftTermOf S = some (m.1, rt) ∧ rt ≠ W64 0⌝)) ∗ Ir ∗ Q m.1)
+     ∃ rt : w64, ⌜metaRaftTermOf S = some (m.1, rt) ∧ rt ≠ W64 0⌝ ∗ □ srvRtCert cl m.1 rt)) ∗ Ir ∗ Q m.1)
 
 /-- (keepfix (c)) `metaTMR`'s rows of the stored pair `m` and the raft-term key `r` (persistent). -/
 def metaRkOk (cl : Cluster) (π : ApplyPhys) (m : MetaCI) (r : Option (w64 × w64)) : IProp GF :=
   iprop((⌜m.1 = W64 0⌝ ∨ □ srvCIPair cl m.1 m.2) ∗
-    (⌜m.1 = π.m0.1 ∧ r = π.rk0⌝ ∨ ∃ rt : w64, ⌜r = some (m.1, rt) ∧ rt ≠ W64 0⌝))
+    (⌜m.1 = π.m0.1 ∧ r = π.rk0⌝ ∨ ∃ rt : w64, ⌜r = some (m.1, rt) ∧ rt ≠ W64 0⌝ ∗ □ srvRtCert cl m.1 rt))
 
 instance metaRkOk_persistent (cl : Cluster) (π : ApplyPhys) (m : MetaCI) (r : Option (w64 × w64)) :
     Persistent (metaRkOk (GF := GF) cl π m r) := by
@@ -394,7 +394,8 @@ nothing written for `k = 0`; else both keys tagged with `k`, the pair committed.
 log). (bootstrap restart S4-A, 2026-12-02) A save at raft term 0 (`rtm = 0`) leaves the raft-term key, which
 is then the right one for `k` because `k` is the backend's opened index and its stored index (`hb`: what
 `srvCIP`'s boot case gives a registered hook, `hook_pairP`); until then the save took `srvCITriple0`'s
-`rtm ≠ 0`. -/
+`rtm ≠ 0`. (keepfix (c) step 2) A save at a non-zero raft term carries its certificate (`hookSpec`'s
+`srvCITriple`, `srvCIP`'s raft-term case), which tags the raft-term key. -/
 theorem metaTMR_after_save (cl : Cluster) (π : ApplyPhys) (γ : BNames) (P : BParams) (mm : MetaCI)
     (k tm rtm : w64) (S' : Data) (r : Option (w64 × w64))
     (hm : metaIs S' (metaAfterSave mm k tm)) (hr : metaRaftTermOf S' = rtAfterSave r k rtm)
@@ -403,11 +404,12 @@ theorem metaTMR_after_save (cl : Cluster) (π : ApplyPhys) (γ : BNames) (P : BP
     (Q : w64 → IProp GF := fun _ => iprop(True))
     (hQ : ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ Q a ==∗ Q b) := by exact metaTMR_Q_true) :
     srvTermPos (GF := GF) cl -∗ hkOwn γ (hkData P S') -∗ metaRkOk cl π mm r -∗
-      (⌜k = W64 0⌝ ∨ □ srvCIPair cl k tm) -∗ (Ir ∗ Q mm.1) ={⊤}=∗
+      (⌜k = W64 0⌝ ∨ □ srvCIPair cl k tm) -∗
+      (⌜k = W64 0 ∨ rtm = W64 0⌝ ∨ □ srvRtCert cl k rtm) -∗ (Ir ∗ Q mm.1) ={⊤}=∗
         metaTMR cl π γ P Ir Q (metaAfterSave mm k tm) := by
   rw [metaTMR_unfold]
   unfold srvTermPos
-  iintro #Htp Hk #Hr #HP ⟨HIr, HQ⟩
+  iintro #Htp Hk #Hr #HP #HC ⟨HIr, HQ⟩
   rw [metaAfterSave_fst]
   by_cases h0 : k = W64 0
   · have hma : metaAfterSave mm k tm = mm := by unfold metaAfterSave; rw [if_pos h0]
@@ -442,15 +444,21 @@ theorem metaTMR_after_save (cl : Cluster) (π : ApplyPhys) (γ : BNames) (P : BP
       rw [hra]
       obtain ⟨hk1, hmk⟩ := hb h0 hrt
       try iunfold metaRkOk at Hr
-      icases Hr with ⟨-, (%Hr1 | ⟨%rt', %Hr2⟩)⟩
+      icases Hr with ⟨-, (%Hr1 | ⟨%rt', %Hr2, #Hc2⟩)⟩
       · ileft; ipureintro; exact ⟨hk1, Hr1.2⟩
-      · iright; iexists rt'; ipureintro
-        rw [← hmk]; exact Hr2
+      · iright; iexists rt'
+        rw [← hmk]
+        iframe Hc2; ipureintro; exact Hr2
     · have hra : rtAfterSave r k rtm = some (k, rtm) := by
         unfold rtAfterSave; rw [if_neg (fun h => h.elim h0 hrt)]
       rw [hra]
       iright
       iexists rtm
+      icases HC with (%HC | #HC)
+      · exfalso; rcases HC with HC | HC
+        · exact h0 HC
+        · exact hrt HC
+      iframe HC
       ipureintro; exact ⟨rfl, hrt⟩
 
 /-- A run of the hook from `st0`: the batch lock held at `st` with the client's half of the
@@ -864,6 +872,7 @@ theorem hook_pairP (γA : ApplyNames) (mm : MetaCI) (k tm rtm : w64)
       (⌜k = W64 0⌝ ∨ □ srvCIP cl γA.reg γA.dn k tm rtm) ={⊤}=∗
       ghostVar γA.mt (1 : Qp).half (if k = W64 0 then mm.1 else k) ∗
       (⌜k = W64 0⌝ ∨ □ srvCIPair cl k tm) ∗
+      (⌜k = W64 0 ∨ rtm = W64 0⌝ ∨ □ srvRtCert cl k rtm) ∗
       ⌜k ≠ W64 0 → rtm = W64 0 → k = γA.ph.m0.1 ∧ mm.1 = k⌝ := by
   iintro #Hinv #Hreg Hmt #HP
   icases HP with (%h0 | #HP)
@@ -871,19 +880,30 @@ theorem hook_pairP (γA : ApplyNames) (mm : MetaCI) (k tm rtm : w64)
     iframe Hmt
     isplitr
     · ileft; ipureintro; exact h0
+    isplitr
+    · ileft; ipureintro; exact Or.inl h0
     ipureintro; intro h; exact absurd h0 h
   iunfold srvCIP at HP
-  icases HP with ⟨#Hpair, (%Hrt | #Hbi)⟩
+  icases HP with ⟨#Hpair, (⟨%Hrt, #Hc⟩ | #Hbi)⟩
   · imodintro
     iframe Hmt
     isplitr
     · iright; iexact Hpair
+    isplitr
+    · iright; iexact Hc
     ipureintro; intro _ h; exact absurd h Hrt
   imod regd_bootIdx (Lk := Lk) γA _ k $$ Hinv Hreg Hmt Hbi with ⟨Hmt, %Hle⟩
+  by_cases hr0 : rtm = W64 0
+  rotate_left
+  · -- cindex2 GAP-1 (WIP, not for landing): T1's boot arm at a non-zero raft term carries no certificate, so a
+    -- hook's save of a boot index after the restart's `SetRaftTerm(st.Term)` cannot tag the key certified (T3).
+    sorry
   imodintro
   iframe Hmt
   isplitr
   · iright; iexact Hpair
+  isplitr
+  · ileft; ipureintro; exact Or.inr hr0
   ipureintro
   intro hk _
   have h1 := hmono hk
