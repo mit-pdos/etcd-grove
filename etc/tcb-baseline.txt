@@ -78,7 +78,7 @@ axiom binary.WriteUint8.wp_proof 13110954387036021724
 axiom bootstrap.wp_proofOne 17041584377882232497
 axiom bootstrap.wp_proofRestart 7176078126078627948
 axiom bootstrap.wp_proofUnserved 5750115673681976398
-axiom bootstrap.wp_proof_dist 4077064336397176786
+axiom bootstrap.wp_proof_dist 9420733885752118382
 axiom bridge.New.wp_proof 11478272971276595358
 axiom bridge.bridge.Blackhole.wp_proof 4285648123956199385
 axiom bridge.bridge.DropConnections.wp_proof 10989733706734314121
