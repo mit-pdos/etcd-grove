@@ -30741,3 +30741,26 @@ pass at fork `ffcd2bf`).
   `LeaseTimeToLive` forwards in every auth setting and lease mode). A defs draft no axiom asserts: no trust impact.
   `Serve_dist.specCanon_inst` takes `leasePeersOk` (`Serve_dist.spec`, the axiom's text, lacks it; `spec_of_split` takes
   it too); the target of (b)'s axiom swap is `specCanon` with this premise (`robust/SCAFFOLD.md`).
+
+### 2026-12-10 #84 F12 (A2) (zeldovich-proving-2): the rest model has no form for a restart inside the bootstrap batch (branch `robust-f12-a2/2026-12-10`)
+- **Spec:** the rest model `restModel c0 bootLog L` (`Proof/.../etcdserver/InvRest.lean`) and the crash contract's kept
+  case built on it (`InvCrashImage.lean`, AR-11's `γ.cl.bootLen ≤ uint.nat i`); `image_clusterImageOk`
+  (`BootClusterImage.lean`). SpecPlan: none.
+- **Defect:** `restModel` starts from `restBoot bootLog`, whose in-memory members are every boot member (`memBoot
+  bootLog`). Go's restart from an image at `i < bootLen` loads only the `members` bucket, the first `i` boot entries'
+  members (`Finalize`'s `cl.Recover`), so no contract can state a restart inside the bootstrap batch (AR-11 excludes
+  it by premise). `image_clusterImageOk` is stated at `restModel`'s own members though its proof never uses them.
+- **Evidence:** design `/shared/tmp/ps2/f12/item4/A-texts.md` §1, §4 (F-1, F-2 there); Go: the two nonissues
+  `nonissues/etcd-restart-from-interior-boot-data.md` and the index-0 one.
+- **Change (before → after):** new definitions only, beside the unchanged `restBootBk`/`memBoot`/`restBoot`/`restEntry`/
+  `restModel` (which reach axiom rows): `restBootAt bootLog k` (the first start's buckets, the first `k` boot members)
+  and `restModelAt c0 bootLog k L` (its fold), with `restModelAt_eq_take` (`= restModel c0 (bootLog.take k) L`,
+  definitional), `restModelAt_full` (`= restModel` at `bootLog.length ≤ k`), `restModelAt_bk_conf` (the buckets
+  `restModel`'s over a log of conf entries; no unconditional form: `restUpdateAttrs` reads the members),
+  `restModelAt_window` (after the first `n` boot entries the members are the first `max k n` boot members'),
+  `restModelAt_catch` (once the log holds the boot log, `restModel`, under the boot facts `srvBootLogOk`, `Nodup`,
+  `bootURLsOk`, `ccAddOk`), `srvBootLogOk_take`, `bootURLsOk_take`; `image_clusterImageOk` generalized to any members
+  (the old statement its instance; no caller changes). `k0` stays a predicate parameter for (A5) (F-2: no `ReadNames`
+  field). No statement, contract, axiom or fingerprinted definition changes; (A1)/(A3)/(A4')/(A5)-(A7) wait for F-1.
+- **Decision:** approved, coordinator-E #84 7579347796 (design) and 7584761922 ("(A2) and image_clusterImageOk can land
+  early").
