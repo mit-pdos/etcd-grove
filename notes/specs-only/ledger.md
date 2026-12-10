@@ -220,11 +220,14 @@ One entry per defect, newest first, in this format:
   the two: `⌜∀ (i : w64) (K : Nat → Prop), hs.valAfter js K (snap.snapDBName i) = none⌝` (discharge `snapLeft_idx_of_settled`:
   `namesSettled` and `namesIn`, `snap.snapDBName i` is 24 bytes, neither `.touch` nor `db`; Go: as above, index files
   only from `SaveDBFrom`, `snap/db.go:39`, after `NewServer`).
-- **Coverage gap (2026-12-10, #84 7594563439, 7594590323).** True at the boot. But a crash after `NewServer`, once a
-  received snapshot's `.snap.db` is saved and before the first `Save` completes, leaves an index file. `snapLeft`'s
-  `namesIn` (since B4 S7) and this conjunct exclude that state. So the precondition is narrower than Go there: it
-  claims less, which is not unsound, and the robust producer cannot produce (B)/(D) at that state. It is recorded as
-  a known gap.
+- **Coverage gap: none, refuted (2026-12-10, #84 7594563439, refuted by 7594930713; E 7594968835).** The worry was
+  a crash after `NewServer`, with a received snapshot's `.snap.db` saved before the first `Save` completed, leaving an
+  index file that `snapLeft`'s `namesIn` and this conjunct exclude. That state is not reachable. A leader sends
+  `MsgSnap` only to a `RecentActive` peer (raft v3.7.0 `raft.go:667`, `:689`), set only by the peer's responses
+  (`:1388`, `:1580`). An etcd follower responds only after its `Save` returns (`etcdserver/raft.go:267`, `:276`,
+  `:341`). A joining member's initial `RecentActive` is used up by the paused probe (`confchange.go:266-269`). Go tests
+  `TestReachBootMemberSlowStart` and `TestReachJoiningMember` pass (proving-2, `/shared/tmp/ps2/f12/reach/`). The
+  conjunct excludes no reachable first-start state.
 ## 2026-12-10: #85 A4 (`bootLeft.dbInit.law`): `DB.needsInit.spec` gains "an `initLeft` file with no valid meta over its pages re-inits", `bbolt.openHold`'s `.caller` arm and `backend.newFileM .plain` admit an interrupted init's leftover (`bbolt.fileLeft`)
 
 - **Specs.** (1) `bbolt.DB.needsInit.spec` (`Spec/go_etcd_io/bbolt/DB__needsInit.lean`), a stronger post: a new conjunct
