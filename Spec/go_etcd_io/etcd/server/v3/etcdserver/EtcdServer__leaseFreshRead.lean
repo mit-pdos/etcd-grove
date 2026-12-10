@@ -41,7 +41,9 @@ reading taken before the read's index). The read runs at a child of the server's
 #84 7601674157) In a revocable deployment, a registration made after the clock read returned, before the read: a
 real time `τc` reached, with the claims `S` recorded then (`monoListIdxOwn γr.kv.lt.rg i (τc, S)`); on a nil error
 each listed claim is that of a committed prefix the read made applied (`appliedPrefixLb`). (`lease.xAnchorAt t τc`,
-the reading's anchor, comes at S8 with its consumer.) -/
+the reading's anchor, comes at S8 with its consumer.) (#90 pg42, coordinator-E #84 7602833783, ruling 2) Each
+prefix `P` with a lower bound `Pr` of the requested log, tied by `srvEqv`: the requested log has no filler or empty
+entry, the committed one has every leader's, so no one list is both in general. -/
 abbrev EtcdServer.leaseFreshRead.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (et tm : w64) (au : Bool),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ isServerReadM au s E γr ∗ srvCfgFieldAddr s go!"ElectionTicks" ↦□ et ∗ srvCfgFieldAddr s go!"TickMs" ↦□ tm ∗ srvReadReader s γr }}
@@ -50,8 +52,8 @@ abbrev EtcdServer.leaseFreshRead.spec : Prop :=
       srvReadReader s γr ∗ (⌜err = GoInterface.nil⌝ ∨ applyErrIs err) ∗
       (⌜γr.kv.lm = .revocable⌝ -∗ ∃ (τc : Rat) (i : Nat) (S : List w64),
         monoListIdxOwn γr.kv.lt.rg i ((τc, S) : Rat × List w64) ∗
-        (⌜err = GoInterface.nil⌝ -∗ □ ∀ c : w64, ⌜c ∈ S⌝ -∗ ∃ P : List EntryModel,
-          monoListLbOwn γr.kv.rlog P ∗ ⌜kvClaim γr.kv P = c⌝ ∗ appliedPrefixLb γr P)) }}
+        (⌜err = GoInterface.nil⌝ -∗ □ ∀ c : w64, ⌜c ∈ S⌝ -∗ ∃ P Pr : List EntryModel,
+          monoListLbOwn γr.kv.rlog Pr ∗ ⌜srvEqv γr.raft P Pr ∧ kvClaim γr.kv P = c⌝ ∗ appliedPrefixLb γr P)) }}
 
 end spec
 

@@ -258,8 +258,8 @@ its record). No clock read: the reached time is `realTimeLbK γk τ`. -/
 theorem register_mint (γk : KVNames) (γs : ServerRaftNames) (E : CoPset) (hE : ↑promoN ⊆ E) (τ : Rat) :
     ⊢ inv promoN (promoInvK (GF := GF) γk γs) -∗ realTimeLbK γk τ -∗
       |={E}=> ∃ (i : Nat) (S : List w64), monoListIdxOwn γk.lt.rg i ((τ, S) : Rat × List w64) ∗
-        □ (∀ c : w64, ⌜c ∈ S⌝ -∗ ∃ P : List EntryModel, monoListLbOwn γk.rlog P ∗ srvRLogLb γs P ∗
-          ⌜kvClaim γk P = c⌝) := by
+        □ (∀ c : w64, ⌜c ∈ S⌝ -∗ ∃ P Pr : List EntryModel, monoListLbOwn γk.rlog Pr ∗ srvRLogLb γs P ∗
+          ⌜srvEqv γs P Pr ∧ kvClaim γk P = c⌝) := by
   iintro #Hinv #Hτ
   iinv Hinv with Hi Hclose
   all_goals (try exact hE)
@@ -267,7 +267,7 @@ theorem register_mint (γk : KVNames) (γs : ServerRaftNames) (E : CoPset) (hE :
   icases Hi with ⟨%R, %G, >HR, >HG, Hm, Hg, >%hinv⟩
   haveI : Timeless (PROP := IProp GF) ([∗map] c ↦ r ∈ R, iprop(realTimeLbK γk r.1 ∗
       uint.nat c ↪[γk.lt.eo]□ (some r.2 : Option GName) ∗
-      ∃ P : List EntryModel, monoListLbOwn γk.rlog P ∗ srvRLogLb γs P ∗ ⌜kvClaim γk P = c⌝)) :=
+      ∃ P Pr : List EntryModel, monoListLbOwn γk.rlog Pr ∗ srvRLogLb γs P ∗ ⌜srvEqv γs P Pr ∧ kvClaim γk P = c⌝)) :=
     BigSepM.bigSepM_timeless (fun _ => by unfold realTimeLbK realTimeLbG; infer_instance)
   haveI : Timeless (PROP := IProp GF) ([∗list] g ∈ G, realTimeLbK γk g.1) :=
     BigSepL.bigSepL_timeless (fun _ => by unfold realTimeLbK realTimeLbG; infer_instance)
@@ -300,8 +300,8 @@ theorem register_mint (γk : KVNames) (γs : ServerRaftNames) (E : CoPset) (hE :
   obtain ⟨⟨c', r⟩, hcr, rfl⟩ := List.mem_map.1 hc
   have hr : R !! c' = some r := (GMap.mem_toList R c' r).1 hcr
   ihave Hc := BigSepM.bigSepM_lookup hr $$ Hm
-  icases Hc with ⟨-, -, ⟨%P, #HP, #HPc, %hP⟩⟩
-  iexists P
+  icases Hc with ⟨-, -, ⟨%P, %Pr, #HP, #HPc, %hP⟩⟩
+  iexists P, Pr
   iframe HP HPc
   ipureintro
   exact hP

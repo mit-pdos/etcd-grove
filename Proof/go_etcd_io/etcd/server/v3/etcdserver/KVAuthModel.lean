@@ -1465,7 +1465,7 @@ theorem kv_claimPfx_on (γ : ServerRaftNames) (γk : KVNames) (A : List EntryMod
     ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ (A ++ [m]) ={⊤}=∗
       ∃ Pc : List EntryModel, monoListLbOwn γk.rlog Pc ∗ ⌜lastIsClaim γk Pc (uint.nat (kvClaim γk A + W64 1)) ∧
         (∀ mid, rq.leasePrimary = some mid → ∃ j, (uint.nat (kvClaim γk A + W64 1), mid, j) ∈ claimsOf γk Pc) ∧
-        kvLeases γk Pc = kvLeases γk (A ++ [m])⌝ := by
+        kvLeases γk Pc = kvLeases γk (A ++ [m]) ∧ srvEqv γ (A ++ [m]) Pc⌝ := by
   iintro #Hinv #Hr #HA
   imod (srvReqLogLb_of_rlogLb γ ⊤ (fun _ _ => CoPset.mem_full) (A ++ [m])) $$ Hr HA with ⟨%L₀, #HL0, %Heqv⟩
   iunfold kvInv at Hinv
@@ -1479,9 +1479,9 @@ theorem kv_claimPfx_on (γ : ServerRaftNames) (γk : KVNames) (A : List EntryMod
   -- (L1p) the pure core: `Pc` ends at the entry of `L₀` that is `m`'s (`opsOf_split_last`), the claim and the table
   -- moved across `srvEqv` (`kvClaim_eqv`, `kvModel_eqv`)
   have hc : uint.Z γk.c0 ≤ uint.Z γ.ai0 := Hok.2.2.2.1
-  obtain ⟨Pc, hpfx, h1, h2, h3⟩ : ∃ Pc, Pc <+: L₀ ∧ lastIsClaim γk Pc (uint.nat (kvClaim γk A + W64 1)) ∧
+  obtain ⟨Pc, hpfx, h1, h2, h3, h4⟩ : ∃ Pc, Pc <+: L₀ ∧ lastIsClaim γk Pc (uint.nat (kvClaim γk A + W64 1)) ∧
       (∀ mid, rq.leasePrimary = some mid → ∃ j, (uint.nat (kvClaim γk A + W64 1), mid, j) ∈ claimsOf γk Pc) ∧
-      kvLeases γk Pc = kvLeases γk (A ++ [m]) := by
+      kvLeases γk Pc = kvLeases γk (A ++ [m]) ∧ srvEqv γ (A ++ [m]) Pc := by
     obtain ⟨hA', hL₀, hops⟩ := Heqv
     have hmf : ¬ m.toLE.isFiller := fun h => hd h.1
     have hmv : ¬ m.toLE.isEmptyV2 := fun h => hd h.1
@@ -1514,7 +1514,7 @@ theorem kv_claimPfx_on (γ : ServerRaftNames) (γk : KVNames) (A : List EntryMod
     have hed : e.data = m.data := by
       have := congrArg LogEntry.data he
       simpa [EntryModel.toLE] using this
-    refine ⟨P ++ [e], hpfx, ⟨by rw [hcl1, hstep], P, e, rfl, ?_⟩, ?_, ?_⟩
+    refine ⟨P ++ [e], hpfx, ⟨by rw [hcl1, hstep], P, e, rfl, ?_⟩, ?_, ?_, ⟨hEq1.2.1, hEq1.1, hEq1.2.2.symm⟩⟩
     · rw [hcl0]
       have h0 : (0 : Int) ≤ uint.Z (kvClaim γk A) := by word
       have : (uint.nat (kvClaim γk A + W64 1) : Int) = (uint.nat (kvClaim γk A) : Int) + 1 := by
@@ -1535,7 +1535,7 @@ theorem kv_claimPfx_on (γ : ServerRaftNames) (γk : KVNames) (A : List EntryMod
   · rw [Hok.2.2.2.2.2.2.1]
     iunfold srvReqLogLb at HL0
     iapply monoListLbOwn_le _ hpfx $$ HL0
-  · ipureintro; exact ⟨h1, h2, h3⟩
+  · ipureintro; exact ⟨h1, h2, h3, h4⟩
 
 /-- The requested entries of the requested entries are themselves. -/
 theorem opsOf_opsOf (a : List LogEntry) : opsOf (opsOf a) = opsOf a := by

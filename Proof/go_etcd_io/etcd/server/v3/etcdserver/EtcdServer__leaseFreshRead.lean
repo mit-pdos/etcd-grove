@@ -46,8 +46,8 @@ theorem leaseFreshRead_register [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
     ⊢ kvInv (GF := GF) γr.raft γr.kv -∗ realTimeLb (G := hG.goose_globalGS) τ -∗
       |={⊤}=> ∃ ci : w64, committedAtLeast γr ci ∗ (⌜γr.kv.lm = .revocable⌝ -∗
         ∃ (i : Nat) (S : List w64), monoListIdxOwn γr.kv.lt.rg i (((τ : Rat), S) : Rat × List w64) ∗
-          (readIndexOk γr ci -∗ □ ∀ c : w64, ⌜c ∈ S⌝ -∗ ∃ P : List EntryModel,
-            monoListLbOwn γr.kv.rlog P ∗ ⌜kvClaim γr.kv P = c⌝ ∗ appliedPrefixLb γr P)) := by
+          (readIndexOk γr ci -∗ □ ∀ c : w64, ⌜c ∈ S⌝ -∗ ∃ P Pr : List EntryModel,
+            monoListLbOwn γr.kv.rlog Pr ∗ ⌜srvEqv γr.raft P Pr ∧ kvClaim γr.kv P = c⌝ ∗ appliedPrefixLb γr P)) := by
   iintro #Hkv #Hτ
   by_cases hrev : γr.kv.lm = .revocable
   · iunfold kvInv at Hkv

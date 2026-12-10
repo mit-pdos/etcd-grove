@@ -2200,7 +2200,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           by_cases hrev : γr.kv.lm = .revocable
           · rw [if_pos hrev]
             have hlg : E.lg = true := apply.AEnv.lg_true_of_lm (by rw [← hlmE, hrev]; decide)
-            obtain ⟨hlast, hcl, htab⟩ := hPc
+            obtain ⟨hlast, hcl, htab, -⟩ := hPc
             obtain ⟨j, hj⟩ := hcl member hmem
             ihave #Hsp := kvInv_claimSpend γr.raft γr.kv Pc _ member j hrev hj $$ HkI' HPc
             iframe Hsp

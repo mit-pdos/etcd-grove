@@ -73,12 +73,14 @@ instance promiseWitK_persistent (γk : KVNames) (id c : w64) : Persistent (promi
 registrations `G` (each a real time reached and the claims recorded then); a record not among a registration's
 claims was made after it. (#90 pg31, T1″ (A), coordinator-E #84 7599471811) Each record's prefix is committed, a
 lower bound of the member's committed log (`srvRLogLb γs`, `γs` the member's raft names, the KV invariant's `γ`):
-what a linearizable read covers (`appliedPrefixLb_of_reads`). -/
+what a linearizable read covers (`appliedPrefixLb_of_reads`). (#90 pg42, coordinator-E #84 7602833783, ruling 2) The
+committed prefix `P` and a lower bound `Pr` of the requested log, tied by `srvEqv` (the requested log has no filler or
+empty entry, the committed one has every leader's: no one list is both in general). -/
 def promoInvK (γk : KVNames) (γs : ServerRaftNames) : IProp GF :=
   iprop(∃ (R : GMap w64 (Rat × GName)) (G : List (Rat × List w64)),
     ghostMapAuth γk.lt.pr 1 R ∗ monoListAuthOwn γk.lt.rg 1 G ∗
     ([∗map] c ↦ r ∈ R, realTimeLbK γk r.1 ∗ uint.nat c ↪[γk.lt.eo]□ (some r.2 : Option GName) ∗
-      ∃ P : List EntryModel, monoListLbOwn γk.rlog P ∗ srvRLogLb γs P ∗ ⌜kvClaim γk P = c⌝) ∗
+      ∃ P Pr : List EntryModel, monoListLbOwn γk.rlog Pr ∗ srvRLogLb γs P ∗ ⌜srvEqv γs P Pr ∧ kvClaim γk P = c⌝) ∗
     ([∗list] g ∈ G, realTimeLbK γk g.1) ∗
     ⌜∀ g ∈ G, ∀ (c : w64) (r : Rat × GName), R.lookup c = some r → c ∉ g.2 → g.1 ≤ r.1⌝)
 
