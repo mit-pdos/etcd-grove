@@ -54,13 +54,14 @@ area without its disk fragment and crash token (`walAreaFreshAK`, `walAreaFreshA
 client owning the directory (`bootstrapNewWAL`) takes `Q1 i := walDiskAtI ∗ walCleanI` and `Q2 h := walHistH h []
 true ∗ walCrashTok`. Still an open hypothesis of the server's `Link` (`h_wal_Create_Srv`), the lift of layer 1 (L5,
 #15). The corollary `wal.Create.specSrv_exists` (no user) is gone.
-(#85 A6, 2026-12-10, coordinator-E #85 7591800106 (3a)) The pre's area has the name `wal` free (`walAreaFreshAKF`:
+(#85 A6, 2026-12-10, coordinator-E #85 7591800106 (3a)) `wal.Create.specSrvF`, beside it: the pre's area has the name `wal` free (`walAreaFreshAKF`:
 `walAreaFreshAK` with `walAreaResFree a.jr "wal"` for `walAreaRes a.jr`), from `bootstrap`'s own `wal.Exist(dir)`
 answering `false` (`bootstrap.go:76`; `walAreaFreshAK_swapFree`), so that layer 1's `Create` runs at `free = true` and
 every error it returns witnesses `¬ FsNoErr` or one of its two open laws (`wal.Create.rmTmpLaw`, `wal.Create.cdaLaw`,
-`storage/wal/CreateOpen.lean`). Proved in `Proof/go_etcd_io/etcd/server/v3/storage/wal/CreateSrv.lean` from
+`storage/wal/CreateOpen.lean`). Proved (`wal.Create.specSrvF_holds`, `Proof/go_etcd_io/etcd/server/v3/storage/wal/CreateSrv.lean`) from
 `wal.Create.spec` and the two open laws; the area's coverage of every path (`walAreaCovAll`, the parked (3b)) is a
-premise, for the client to discharge (true of every area the closed theorems build, `Sio := allIo`).
+premise, for the client to discharge (true of every area the closed theorems build, `Sio := allIo`). `specSrv` stays,
+unchanged, until `bootstrapNewWAL` and its callers move to `specSrvF`.
 -/
 module
 
@@ -89,6 +90,37 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- See the file header. -/
 abbrev wal.Create.specSrv : Prop :=
+  ∀ (lg : Loc) (dir : GoString) (mp : GoSlice) (id cid : w64) (a : WalA GF)
+    (Q1 : Nat → IProp GF) (Q2 : WalH GF → IProp GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
+      mp ↦*□ walMetaEnc id cid ∗
+      -- (hNS H7, N6) the area without its disk fragment and crash token (`walAreaFreshA`'s other rows)
+      walAreaFreshAK a dir ∗
+      (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+       iprop(
+        -- the rename (`wal.go:227`; layer 1's `walCreateX`, (#92 R1 correction, prototype) in `osAUncX`'s shape,
+        -- superseding ledger "hNS H7 N6/N8 rev. 7"'s plain update): no WAL, or `Exist`'s `false`, becomes the fresh
+        -- WAL, clean
+        walCreateX a.dir (walMetaEnc id cid) wal.ExistFalseOk Q1 ∗
+        -- `pdir.Close`'s success (`wal.go:279-283`; layer 1's `walCreateEnd`, lifted): the fresh WAL becomes the
+        -- opened WAL's history handle
+        (∀ (i : Nat) (h : WalH GF), ⌜h.toWalA = a ∧ h.γ.inc = i ∧ h.md = walMetaEnc id cid⌝ -∗ Q1 i -∗
+          notCrashed -∗ AU <{ WalFs.walDiskAtI a.dir i (walDurFresh (walMetaEnc id cid)) }> @ WalFs.walAuMask, ∅
+            <{ walHistH h [] true, COMM notCrashed ∗ Q2 h }>))) }}
+    (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Create)) (Val #lg)) (Val #dir)) (Val #mp))
+  {{ (w : Loc) (err : GoInterface), RET (PairV #w #err); ⌜err = GoInterface.nil⌝ ∗
+      ∃ h : WalH GF, ⌜h.w = w ∧ h.toWalA = a ∧ h.dir = dir⌝ ∗
+        storage.walOpen h 1 ∗ walMetaIs h id cid ∗ walPurgeRight h ∗ Q2 h ∗
+        (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+         iprop(Fs.osPathS a.R a.r (DFrac.own 1) a.jr ∗ WalFs.walAreaRes a.jr ∗
+           Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half)) }}
+
+/-- **`wal.Create.specSrv` at a free name** (#85 A6, 2026-12-10, coordinator-E #85 7591800106 (3a)/(3b)):
+`specSrv`'s triple with the area's name `wal` free (`walAreaFreshAKF` for `walAreaFreshAK`, from `bootstrap`'s own
+`Exist(dir)` answering `false`, `walAreaFreshAK_swapFree`) and the area's coverage `walAreaCovAll a` a premise. Proved
+(`wal.Create.specSrvF_holds`) from `wal.Create.spec` and the two open laws; `bootstrapNewWAL` moves to it when its
+callers are (`specSrv` stays meanwhile, the server `Link`'s `h_wal_Create_Srv`). -/
+abbrev wal.Create.specSrvF : Prop :=
   ∀ (lg : Loc) (dir : GoString) (mp : GoSlice) (id cid : w64) (a : WalA GF)
     (Q1 : Nat → IProp GF) (Q2 : WalH GF → IProp GF),
   -- (#85 A6, E 7591800106 (3b), parked) the area covers every path: with it the file system does not fail
