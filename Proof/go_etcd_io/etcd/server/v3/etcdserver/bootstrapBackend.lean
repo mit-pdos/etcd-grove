@@ -373,9 +373,10 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
   have hlim1 := hcfg.2.2.1
   obtain ⟨hbr, hciK, hhP, hWf, -, hlpP, halP, hauP, hauuP, haurP, hmbP, hmrP, hclP⟩ :=
     bootKB_P (Classical.ofNonempty) null gx (storage.openLimit cfg) hlim0 hlim1
-  ihave #HmS := bootstrapBackend.metaSnap.rows hMS cl γ0 Lk $$ Hinv
+  -- (4(b) P6) the law itself, not its `rows` form: the first open keeps the meta reads with the raft-term view
+  ihave #HmS := hMS cl γ0 TRow.triv Lk $$ Hinv
   have hr0 : metaRaftTermOf D = π0.rk0 := rfl
-  ihave Hcreate := snap_create (Rw := TRow.triv) cl γ0 π0 (bootP (storage.openLimit cfg)) D
+  ihave Hcreate := snap_createR (Rw := TRow.triv) cl γ0 π0 (bootP (storage.openLimit cfg)) D
     (mvcc.api.mvccW gx) hm0 hr0 hciK (Lk := Lk) (Ir := Ir0) $$ HmS Hpr0 Hrk0 Hinv Hpd0 HmtBa HlateW HIr0
   ihave #HisCI0 : isCI cil γ0.ci (srvCIP cl γ0.reg γ0.dn) $$ []
   · rw [hγci, hγreg, hγdn]; iexact HisCI
@@ -393,7 +394,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
       (fun _ => mvcc.api.mvccW gx)
       (fun γB => batchLockInv (γ0.withPh (futPhys π0 γB))
         (metaTMR cl (futPhys π0 γB) γB (bootP (storage.openLimit cfg)) (Ir0 γB)))
-      (snapOpenK cl γ0 π0 (bootP (storage.openLimit cfg)) Ir0) md0 Qu0 (fun x => iprop(⌜x.2 = ik⌝ ∗ Qc0)))
+      (snapOpenKR cl γ0 π0 (bootP (storage.openLimit cfg)) Ir0) md0 Qu0 (fun x => iprop(⌜x.2 = ik⌝ ∗ Qc0)))
       $$ [Hfile HnewF Hcreate]
     as %b %γB %io ⟨Hnew, #HhkAt, #Hbfile, Hpath⟩
   · isplitl [Hfile HnewF]
@@ -403,7 +404,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
     isplitr
     · ipureintro; exact ⟨hdbo, hcfg.1, hWf, rfl, hdd⟩
     iapply (bootIcLaw_fresh cl (bootP (storage.openLimit cfg)) md0 D γ0 π0 gx Ir0
-      (snapOpenK cl γ0 π0 (bootP (storage.openLimit cfg)) Ir0)) $$ HicL0 Hcreate
+      (snapOpenKR cl γ0 π0 (bootP (storage.openLimit cfg)) Ir0)) $$ HicL0 Hcreate
   (try wp_auto)
   -- (hNS H7, N4 (k)) the open's output pinned to the kept file's inode `ik`
   icases openOutM_pin $$ Hpath with ⟨%htag, Hpath⟩
@@ -411,7 +412,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
   iunfold backend.newPostKM at Hnew
   icases Hnew with ⟨#HnB, #HnSC, HnK, HnV, HnH, HnRB, HnRd, HnDl, HnFk, HnSr, HnTok⟩
   ihave #HnTag := isStopChansM_tagIno _ _ _ _ _ _ $$ HnSC
-  iunfold snapOpenK at HnK
+  iunfold snapOpenKR at HnK
   icases HnK with ⟨HnCls, HmetaN, %jf, %γcf, Htcf, #Hidxf⟩
   -- (fsdir, 2026-12-09, the fork's ffcd2bf) `if !beExist { syncBackendDir(cfg) }`: the backend's directory synced
   -- over the open's output (`wp_syncBackendDir_out`), which comes back; no error, so `err` stays `nil` (`!beE` named
@@ -487,7 +488,10 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
   icases (backend.bigSepL_replicate_pred _ _ backend.rdSlotsN_pos).1 $$ HnRd with ⟨HnRd, HrdM⟩
   ihave Hsl : metaSlot (GF := GF) γB (bootP (storage.openLimit cfg)) b $$ [HrdM HoM]
   · iunfold metaSlot; iframe HrdM HoM
-  ihave HmB := HmetaN $$ HnB Hsl
+  ihave #HmBR := HmetaN $$ HnB
+  ihave HmB : applyMetaAt (GF := GF) (γ0.withPh (futPhys π0 γB)) γB (bootP (storage.openLimit cfg)) b
+      (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b) $$ [Hsl]
+  · iapply applyMetaAt_of_boot; iframe Hsl; iapply bootMetaAtR_bootMetaAt; iexact HmBR
   wp_apply (wp_ci_getAt (Rw := TRow.triv) hCIg (srvCIP cl γ0.reg γ0.dn) γA cil γB
       (bootP (storage.openLimit cfg)) b _ (W64 0) ⟨W64 0, m0.1, W64 0, false⟩ rfl (Lk := Lk) (M := bootTok γA)
       (hM := lkMoveK_boot γA Lk))
@@ -914,6 +918,8 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
           ipureintro
           exact ⟨rfl, hbr', hciK', hhP', hWf', rfl, hlpP', halP', hauP', hauuP', haurP', hmbP', hmrP',
             hclP'⟩
+        isplitr
+        · iExactEq HmBR; rfl
         · iunfold bootBackendNewM
           iunfold backend.newPostKM
           rw [bootKB_P_eq]
@@ -1058,6 +1064,8 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
           ipureintro
           exact ⟨rfl, hbr', hciK', hhP', hWf', rfl, hlpP', halP', hauP', hauuP', haurP', hmbP', hmrP',
             hclP'⟩
+        isplitr
+        · iExactEq HmBR; rfl
         · iunfold bootBackendNewM
           iunfold backend.newPostKM
           rw [bootKB_P_eq]

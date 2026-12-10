@@ -150,6 +150,22 @@ theorem walHistH_closedAt (h : WalH GF) (Hs : WalHist) (sized : Bool) :
   · iexists d; iframe Hd Ha Hn; ipureintro; exact hf
   · iexists d.H; iframe Hl Hsy; ipureintro; exact hf.2.2.2.1
 
+/-- (4(b) steps 5-6, A3) **The history's durable state, after the handle is gone** (catch-up's case (B): after
+`Close(.shared)`, the files the store keeps closed, `walFilesK`): `walHistH`'s durable state at the handle's
+incarnation, named, with its facts; the history's authority (the handle's) is dropped. -/
+theorem walHistH_disk (h : WalH GF) (Hs : WalHist) (sized : Bool) :
+    walHistH (GF := GF) h Hs sized ⊢
+      (letI := h.W
+      iprop(∃ d : WalDur, WalFs.walDiskAtI h.dir h.γ.inc d ∗ WalFs.walNamed h.dir h.γ.inc ∗
+        ⌜d.metadata = h.md ∧ d.sized = true ∧ (sized = true → walEntsSized d.H) ∧ walSrvHist d.H = Hs ∧
+          d.cut = 0 ∧ d.pur = 0⌝)) := by
+  letI := h.W
+  unfold walHistH
+  iintro ⟨%d, Hd, -, #Hn, %hf⟩
+  iexists d
+  iframe Hd Hn
+  ipureintro; exact hf
+
 /-- **`Close`'s read of the history** (`walRecs_closeAU` with the history named, item 2): committing with
 what makes the WAL's files at the history `Hs` (`walFilesAt`) once the history is synced and the lock and
 call permission are back. -/

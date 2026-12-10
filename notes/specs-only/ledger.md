@@ -31526,6 +31526,11 @@ pass at fork `ffcd2bf`).
     kit's names `γs` and posts `Qsv Qsn Qcl KB` are chosen inside `hkit`; `hkit` takes `£ 2` (one per record's hook)
     and the first open's leftovers (logger, old snapshot, entries, area frame). No `hclose`: Go returns the error
     without closing the WAL (bootstrap.go, `bootstrapWALFromSnapshot` after `catchUpWithBackend`).
+  - (run 7) `bootRestartG.lensA` gains a parameter `CIf : MetaCI → IProp GF` and `hkit` takes `□ CIf (ci, ciTerm)`
+    (what `catchUpWithBackend.spec`'s kit wand already receives): without it the store instance cannot tie the read
+    `ci` to the contract's `i`, and the hook (stated at `i`) could not fire.
+  - (run 7) `walHistH_disk` (storage/WalRecsH.lean): `walHistH`'s durable state, named, with its facts, the handle's
+    history authority dropped: what case (B)'s `walFilesK … false` is built from after `Close(.shared)`.
 - **Evidence:** `/shared/tmp/ps2/s0/4b-steps56.md` §3; open points R6-1/R6-2/R6-3 in `/shared/tmp/ps2/s0/4b-round6.md`.
 - **Decision:** steps 5-6 design approved, coordinator-E #84 7599535008 (item 2); internal additions, ledgered as made.
 

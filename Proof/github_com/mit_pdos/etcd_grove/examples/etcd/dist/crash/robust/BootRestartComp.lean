@@ -170,8 +170,9 @@ def bootRestartS.kept (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.Ser
       -- the WAL store's phase: a saved WAL, undropped, read as `σ`, at the member's id and the member's directory
       o.w = .made md (c0 :: H) m ∧ o.dr = false ∧ walRead o.Hs = some σ ∧ o.ic.1 = id ∧
       a.dir = srvWalDirOf cfg.DataDir' ∧
-      -- the WAL store's extra body (`compKeepX`'s lifecycle half): timeless, kept by the drop record
-      (∀ w, Timeless (X w)) ∧ walDropStable X ∧
+      -- the WAL store's extra body (`compKeepX`'s lifecycle half): timeless, kept by the drop record and (4(b) R6-3)
+      -- by a born WAL's growth (catch-up's case (B) close)
+      (∀ w, Timeless (X w)) ∧ walDropStable X ∧ walGrowStable X ∧
       -- (#92 H7-lend2 2026-12-09, ledger "bootRestartS.kept/.recover tie the data store") the data store is the member's:
       -- its directory `cfg.DataDir'` and its snapshot directory's invariant at the member's location (`dataRevTake`'s
       -- take is the store's own snapshot directory's; the comp level's `compDiskI`, `compRestartTie`)
@@ -192,7 +193,7 @@ def bootRestartS.kept (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.Ser
         -- the WAL: code's witness, the store and the area's invariants, the code-held files, the area's share
         walRW γw γk γhw γhw2 o ∗ walHdlQ γhw ∗ walHdlQ γhw2 ∗
         walStore walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w)) (token γtw) ∗ walAreaInv a ∗
-        Qa (walRestartHist o.Hs) ∗ catchUpHook σ i (metaTermOf D) D Qa ∗
+        Qa (walRestartHist o.Hs) ∗ catchUpHook γ.cl σ i (metaTermOf D) D Qa ∗
         walFilesH a ∗ (∃ qp, walAreaHeld a qp) ∗ srvTermPos γ.cl ∗
         -- the data client's side, both opens' inputs (the revival's recovery open's), the client's certificate laws
         dataClientR cfg dc cl g γt d J i0 ∗ dataOpenIn g cl IC0 Out0 gic0 gout0 γo ∗
@@ -350,6 +351,33 @@ theorem compWalLife_dropStable (γwf γbn γpn γwt : GName) : walDropStable (co
   intro Hs w
   unfold compWalLife compWalLifeU
   rw [walAbsDrop_fresh, walAbsDrop_born]
+
+/-- (4(b) R6-3) **`compKeepX`'s extra body survives a born WAL's growth** (both states born, neither fresh). -/
+theorem compWalLife_growStable (γwf γbn γpn γwt : GName) :
+    walGrowStable (compWalLife (GF := GF) γwf γbn γpn γwt) := by
+  intro md H m H' m' hb hpre hm
+  have hb' : (WalAbs.made md H' m').born := by
+    obtain ⟨c, hc, hne⟩ := hb
+    obtain ⟨T, rfl⟩ := hpre
+    refine ⟨c, ?_, hne⟩
+    have : (H ++ T).take m' = H.take m' ++ T.take (m' - H.length) := List.take_append
+    rw [this, List.mem_append]
+    left
+    have e : H.take m = (H.take m').take m := by rw [List.take_take, Nat.min_eq_left hm]
+    rw [e] at hc; exact List.mem_of_mem_take hc
+  have hf : ∀ k, (WalAbs.made md H m).fresh? ≠ some k := by
+    intro k hk
+    obtain ⟨c, hc, -⟩ := hb
+    cases H with
+    | nil => simp at hc
+    | cons c0 H0 =>
+      cases m with
+      | zero => simp at hc
+      | succ m => simp [WalAbs.fresh?] at hk
+  unfold compWalLife compWalLifeU
+  iintro (⟨%k, %hk, -⟩ | ⟨%md0, -, Hs, Hb⟩)
+  · iexfalso; ipureintro; exact hf k hk
+  · iright; iexists md0; iframe Hs Hb; ipureintro; exact hb'
 
 end defs
 
@@ -510,7 +538,7 @@ theorem bootRestartS.kept_holds
   iintro !> %σ %i %L %D %M %γd %γm %cn %a %X %γw %γk %γhw %γhw2 %γnm %γds %γtw %o %md %Qa %c0 %H %m %dc %cl %g %γt %d %J %i0 %IC0
     %Out0 %gic0 %gout0 %γo %IC1 %Out1 %gic1 %gout1 %γo1 %Hp Himg Hpair HrtC HrkC
   obtain ⟨Hbi, Hrf, Hbc, Hb60, Hb0, Hbi', Hbl, Hbeq, Hcok, Hfnc, Hwd, Hdb, Hso, Hwb, Hst, Hvot, Hcv, Hit, HM, Hbnd,
-    Hrb, Hvsb, Hpsne, Hpsnd, Hps0, Hidps, Hlog, Hid, HidOk, Hdir, ho, hdr, hσ, hoid, Hadir, hXt, hX, hdd, hsl, hdb, hcl⟩ := Hp
+    Hrb, Hvsb, Hpsne, Hpsnd, Hps0, Hidps, Hlog, Hid, HidOk, Hdir, ho, hdr, hσ, hoid, Hadir, hXt, hX, _hXg, hdd, hsl, hdb, hcl⟩ := Hp
   -- the backend's stored index is `i` (the image's meta keys): the revival's index bound
   icases Himg with ⟨%γkk, %A, %u, %hIm, Hmv⟩
   have hD : cl.idx D ≤ uint.nat i := by

@@ -63,11 +63,11 @@ def catchUpRes (σ : StorContents) (Hs : WalHist) (ci t rt : w64) (cs : ConfStat
 
 /-- **The restart's continuation point** (`σ'`, `Hs'`) after `catchUpWithBackend` at the backend's index `i`, term `t`
 and data `D`: unchanged when the backend is not ahead (`bootstrap.go:761-763`), else `catchUpRes` at the raft term the
-backend saved with `i` (`:768-771`) and a conf state `buildConfStateFromV3store` builds from `D` (`:800`). -/
+backend saved with `i` (`:768-771`; nonzero, R6-2 #84 7599775724: its certificate is the hook's) and a conf state `buildConfStateFromV3store` builds from `D` (`:800`). -/
 def catchUpRel (σ : StorContents) (Hs : WalHist) (i t : w64) (D : backend.Data) (σ' : StorContents)
     (Hs' : WalHist) : Prop :=
   (uint.nat i ≤ σ.commit ∧ σ' = σ ∧ Hs' = Hs) ∨
-  (σ.commit < uint.nat i ∧ ∃ (rt : w64) (cs : ConfStateM) (al : Bool), metaRaftTermOf D = some (i, rt) ∧
+  (σ.commit < uint.nat i ∧ ∃ (rt : w64) (cs : ConfStateM) (al : Bool), rt ≠ W64 0 ∧
     v3ConfStateIs D cs ∧ (σ', Hs') = catchUpRes σ Hs i t rt cs al)
 
 /-- `catchUpHS`'s commit is `ci`. -/

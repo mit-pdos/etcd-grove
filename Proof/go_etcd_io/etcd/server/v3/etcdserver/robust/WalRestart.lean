@@ -1449,6 +1449,16 @@ def walDropStable (X : WalAbs → IProp GF) : Prop := ∀ (Hs : WalHist) (w : Wa
 theorem walDropStable_true : walDropStable (GF := GF) (fun _ => iprop(True)) := fun _ _ => by
   iintro -; itrivial
 
+/-- (4(b) R6-3, ledger 2026-12-10 "`bootRestartS.kept`: the extra body survives the case (B) close") **The extra body
+survives a born WAL's growth** (catch-up's case (B) `Close(.shared)` moves the store's abstract state to the closed
+history's reads, synced to its end: `walStoreR_closeMove`'s `hX2`). -/
+def walGrowStable (X : WalAbs → IProp GF) : Prop :=
+  ∀ (md : WalMeta) (H : List StorContents) (m : Nat) (H' : List StorContents) (m' : Nat),
+    (WalAbs.made md H m).born → H <+: H' → m ≤ m' → X (.made md H m) ⊢ X (.made md H' m')
+
+theorem walGrowStable_true : walGrowStable (GF := GF) (fun _ => iprop(True)) := fun _ _ _ _ _ _ _ _ => by
+  iintro -; itrivial
+
 /-- **The store gives B4-R's lens** (`srvFilesLent`) over the phases `WalRPh`: opened with code's witness at `o`
 (the token refuting the crashed arm, code's one-shot half the open arm), the rows at `o` (with the extra body `X o.w`)
 out; put back at any `o'`, the store's and code's halves updated together. -/

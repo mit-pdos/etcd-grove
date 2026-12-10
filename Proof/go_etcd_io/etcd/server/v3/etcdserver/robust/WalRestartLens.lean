@@ -178,26 +178,82 @@ theorem walRestartPostRA_settle (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, 
 per-record pattern lifted): for each of catch-up's records `op` appended to the history `H` (its snapshot record at the
 backend's `(i, t)` and members' conf state, or its hard state `catchUpHS σ.hs i t rt`), the caller's state `Qa` moves
 from `H` to `H ++ [op]`, inside the record's atomic update (mask: the WAL's updates' less the store's invariant), with a
-later credit (the slot is an invariant whose write takes one, N2). Go: the records are `SaveSnapshot`
+later credit (the slot is an invariant whose write takes one, N2) and the raft term's certificate (`rt` nonzero,
+`□ srvRtCert cl i rt`: what both cases of catch-up's view `rkBootView` give, R6-2 #84 7599775724). Go: the records are `SaveSnapshot`
 (bootstrap.go:801, which syncs on its own, wal.go:1586-1588) and `Save(st, nil)` (:792, :804). Graceful and not-ahead
 callers take `Qa := fun _ => True`. -/
-def catchUpHook (σ : StorContents) (i t : w64) (D : backend.Data) (Qa : WalHist → IProp GF) : IProp GF :=
+def catchUpHook (cl : Cluster) (σ : StorContents) (i t : w64) (D : backend.Data) (Qa : WalHist → IProp GF) :
+    IProp GF :=
   iprop(□ ∀ (H : WalHist) (op : WalOp) (σ0 : StorContents) (rt : w64) (cs : ConfStateM) (al : Bool),
-    ⌜σ.commit < uint.nat i ∧ metaRaftTermOf D = some (i, rt) ∧ v3ConfStateIs D cs ∧
+    ⌜σ.commit < uint.nat i ∧ rt ≠ W64 0 ∧ v3ConfStateIs D cs ∧
       (op = WalOpG.snap (catchUpMeta cs i t) al ∨ op = WalOpG.save (catchUpHS σ.hs i t rt) []) ∧
       walRead (H ++ [op]) = some σ0⌝ -∗
-    £ 1 -∗ Qa H ={WalFs.walAuMask \ ↑walStoreN}=∗ Qa (H ++ [op]))
+    □ srvRtCert cl i rt -∗ £ 1 -∗ Qa H ={WalFs.walAuMask \ ↑walStoreN}=∗ Qa (H ++ [op]))
 
-instance catchUpHook_persistent (σ : StorContents) (i t : w64) (D : backend.Data) (Qa : WalHist → IProp GF) :
-    Persistent (catchUpHook σ i t D Qa) := by
+instance catchUpHook_persistent (cl : Cluster) (σ : StorContents) (i t : w64) (D : backend.Data)
+    (Qa : WalHist → IProp GF) : Persistent (catchUpHook cl σ i t D Qa) := by
   unfold catchUpHook; infer_instance
 
 /-- The trivial hook (`Qa := fun _ => True`): graceful and not-ahead callers. -/
-theorem catchUpHook_true (σ : StorContents) (i t : w64) (D : backend.Data) :
-    ⊢ catchUpHook (GF := GF) σ i t D (fun _ => iprop(True)) := by
+theorem catchUpHook_true (cl : Cluster) (σ : StorContents) (i t : w64) (D : backend.Data) :
+    ⊢ catchUpHook (GF := GF) cl σ i t D (fun _ => iprop(True)) := by
   unfold catchUpHook
-  iintro !> %_ %_ %_ %_ %_ %_ %_ _ _
+  iintro !> %_ %_ %_ %_ %_ %_ %_ _ _ _
   imodintro; itrivial
+
+/-- (4(b) steps 5-6, A3, run 7) **An update of the history from code's own `walHistH`** (no invariant: the caller holds
+the history): committing at the history held, with a private resource `P` the commit consumes, `Q` at that history.
+What catch-up's per-record updates (`catchUpKit`'s AUs, through `walHistH_saveAU`/`walHistH_saveSnapAU`) are built from;
+the commit is where the caller's hook fires. -/
+theorem walHistH_ownAU (h : WalH GF) (Hc : WalHist) (sized : Bool) (op : WalOp) (P : IProp GF)
+    (Q : WalHist → IProp GF) :
+    walHistH h Hc sized ∗ P ∗ (P -∗ walHistH h (Hc ++ [op]) sized ={WalFs.walAuMask}=∗ Q Hc) ⊢
+      AU <{ ∃∃ Hs : WalHist, walHistH h Hs sized }> @ WalFs.walAuMask, ∅
+        <{ walHistH h (Hs ++ [op]) sized, COMM Q Hs }> := by
+  refine (BI.and_intro BI.true_intro .rfl).trans (aupd_intro ?_)
+  iintro ⟨-, Hall⟩
+  unfold atomic_acc
+  iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
+  iintro Hclose
+  icases Hall with ⟨Hh, HP, Hw⟩
+  isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+  iexists Hc
+  iframe Hh
+  isplit
+  · iintro Hh
+    imod Hclose
+    imodintro
+    iframe Hh HP Hw
+  · iintro Hh
+    imod Hclose
+    iapply Hw $$ HP Hh
+
+/-- (4(b) steps 5-6, A3, run 7) **One of catch-up's records, with the caller's hook** (R6-2's form): from code's
+history `Hc` and the caller's state `Qa Hc`, the record `op`'s update over the history, whose commit fires the hook
+(one later credit, the raft term's certificate) and leaves the history and `Qa` at `Hc ++ [op]` (the commit's history
+named: `walHistH_saveAU`'s `COMM Q (walSrvHist d.H)` then says `walSrvHist d.H = Hc`). -/
+theorem catchUp_recordAU (h : WalH GF) (cl : Cluster) (σ : StorContents) (i t : w64) (D : backend.Data)
+    (Qa : WalHist → IProp GF) (Hc : WalHist) (op : WalOp) (σ0 : StorContents) (rt : w64) (cs : ConfStateM)
+    (al : Bool)
+    (hpre : σ.commit < uint.nat i ∧ rt ≠ W64 0 ∧ v3ConfStateIs D cs ∧
+      (op = WalOpG.snap (catchUpMeta cs i t) al ∨ op = WalOpG.save (catchUpHS σ.hs i t rt) []) ∧
+      walRead (Hc ++ [op]) = some σ0) :
+    walHistH h Hc true ∗ Qa Hc ∗ catchUpHook cl σ i t D Qa ∗ □ srvRtCert cl i rt ∗ £ 1 ⊢
+      AU <{ ∃∃ Hs : WalHist, walHistH h Hs true }> @ WalFs.walAuMask, ∅
+        <{ walHistH h (Hs ++ [op]) true,
+          COMM (fun H => iprop(⌜H = Hc⌝ ∗ walHistH h (H ++ [op]) true ∗ Qa (H ++ [op]))) Hs }> := by
+  iintro ⟨Hh, HQ, #Hk, #Hrc, Hlc⟩
+  iapply walHistH_ownAU h Hc true op iprop(Qa Hc ∗ £ 1)
+    (fun H => iprop(⌜H = Hc⌝ ∗ walHistH h (H ++ [op]) true ∗ Qa (H ++ [op])))
+  iframe Hh HQ Hlc
+  iintro ⟨HQ, Hlc⟩ Hh
+  iunfold catchUpHook at Hk
+  ihave Hu := Hk $$ %Hc %op %σ0 %rt %cs %al %hpre Hrc Hlc HQ
+  ihave Hu2 := fupd_mask_mono (E2 := WalFs.walAuMask) Std.LawfulSet.diff_subset_left $$ Hu
+  imod Hu2 with HQ
+  imodintro
+  iframe Hh HQ
+  ipureintro; rfl
 
 /-- **The restart store's instance of `bootRestartG.lens`** at the undropped closed phase `o` (`o.w` a saved WAL,
 `o.dr = false`), its history's read `σ` with a positive commit (`0 < σ.commit`, the restart contract's

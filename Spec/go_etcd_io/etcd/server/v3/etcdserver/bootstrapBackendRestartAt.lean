@@ -341,6 +341,10 @@ abbrev bootstrapBackend.specRestartAtM (nt : Bool)
                   (fun γB => batchLockInv γA (metaTMR cl γA.ph γB d.P (Ir γB))) cfg.UnsafeNoFsync' (fun _ => Qc0) i0
                   md0)
                 (Lk := Lk) ∗
+              -- (4(b) P6, coordinator-E #84 7599716809) the kept backend's meta reads with the raft-term read's fact
+              -- (`bootstrapBackend.metaSnap.law`'s conclusion, kept): the robust core's catch-up reads the raft term
+              -- through it
+              bootMetaAtR cl γA d.γB d.P d.be bk.be' ∗
               bootBackendNewM cl N γA d Dn (md0.at i0).tagOf (Ir := Ir) ∗
               (⌜uint.Z m0.1 < uint.Z σ.base.index'⌝ -∗
                 ∃ js : Fs.Ino, snapHeldQ (snap.snapDBPath (config.snapDirOf cfg.DataDir') σ.base.index') c1 js F R')) ∨
@@ -498,7 +502,7 @@ theorem bootstrapBackend.specRestartAt_of_M (nt : Bool)
     iframe Hbk Hsn Hwb
     isplitr
     · ipureintro; exact hpure
-    icases Hc with (⟨%hk, -, Hrows, Hnew, Hs⟩ | ⟨%hr, HR', Hren, %is, %i1, Hrows, Hnew⟩)
+    icases Hc with (⟨%hk, -, Hrows, -, Hnew, Hs⟩ | ⟨%hr, HR', Hren, %is, %i1, Hrows, Hnew⟩)
     · try simp only [BModeF.at, BMode.tagOf]
       rw [bootBackendRowsR_X cfg bk γA cil d cl Lk, bootBackendNew_M]
       iframe Hnew

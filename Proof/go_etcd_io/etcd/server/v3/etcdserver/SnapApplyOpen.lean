@@ -108,6 +108,67 @@ theorem snap_create (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (P : bac
   iexists j, γc
   iframe Htc Hidx
 
+/-- (4(b) P6, coordinator-E #84 7599716809, ledger 2026-12-10 "`specRestartAtM`'s kept outcome: the raft-term view")
+**`snapOpenK` with the raft-term read's fact**: the new backend's meta reads as `bootstrapBackend.metaSnap.law`
+concludes them (`bootMetaAtR`, without the reader's slot), in place of `snapOpenK`'s `applyMetaAt` wand
+(`applyMetaAt_of_boot` and `bootMetaAtR_bootMetaAt` give that back from a slot). What the restart arm's first open
+keeps, so that its kept outcome carries the view. -/
+def snapOpenKR (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (P : backend.BParams)
+    (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) (γB : backend.BNames) : IProp GF :=
+  iprop(ghostVar γB.cls 1 () ∗
+    (∀ (W : IProp GF) (b : Loc),
+      backend.isBackend γB P W
+        (batchLockInv (γA.withPh (futPhys π0 γB)) (metaTMR cl (futPhys π0 γB) γB P (Ir γB))) b -∗
+      bootMetaAtR cl (γA.withPh (futPhys π0 γB)) γB P b (interface.mkOk (go.GoType.PointerType
+        go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) ∗
+    ∃ (j : Nat) (γc : GName), token γc ∗ monoListIdxOwn γA.fut j (futPhys π0 γB, γc))
+
+/-- (4(b) P6) **`snap_create` from the law itself** (`bootstrapBackend.metaSnap.law`'s instance at the protocol's
+invariant, not its `rows` form): the same creation step, keeping `snapOpenKR`. -/
+theorem snap_createR (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (P : backend.BParams)
+    (D : backend.Data) (W : IProp GF) (hm : metaIs D π0.m0) (hr : metaRaftTermOf D = π0.rk0)
+    (hP : ciKeys P) (Lk : TLink GF := TLink.triv)
+    (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) :
+    □ (∀ (π : ApplyPhys) (γB : backend.BNames) (P : backend.BParams) (D : backend.Data),
+        ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn⌝ -∗
+        backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
+        backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
+        ∀ (Ir' : IProp GF) (W : IProp GF) (b : Loc),
+          backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTMR cl π γB P Ir')) b -∗
+          bootMetaAtR cl (γA.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
+            go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) ⊢
+    (⌜π0.m0.1 = W64 0⌝ ∨ □ srvCIPair cl π0.m0.1 π0.m0.2) -∗
+    rkCert cl π0.rk0 -∗
+    inv applyN (consInv (GF := GF) γA Rw Lk) -∗ token π0.pend -∗ ghostVar π0.mt (1 : Qp).half (π0.m0.1, π0.rk0) -∗
+      W -∗
+      (∀ γB : backend.BNames, Ir γB) -∗
+      ∀ γB : backend.BNames, backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ={⊤}=∗
+        W ∗ batchLockInv (γA.withPh (futPhys π0 γB)) (metaTMR cl (futPhys π0 γB) γB P (Ir γB)) ∗
+        snapOpenKR cl γA π0 P Ir γB := by
+  iintro #HmS #Hpr #Hrk #Hinv Hpend Hmt HW HIr %γB ⟨Hk, Hfr⟩
+  ispecialize HIr $$ %γB
+  have hc : ciKeys P ∧ metaIs D (futPhys π0 γB).m0 ∧ metaRaftTermOf D = (futPhys π0 γB).rk0 ∧
+      (futPhys π0 γB).bwb = γB.wb ∧ (futPhys π0 γB).bopn = γB.opn := ⟨hP, hm, hr, rfl, rfl⟩
+  icases HmS $$ %(futPhys π0 γB) %γB %P %D %hc Hk Hfr with ⟨Hk, Hfr, HmB⟩
+  ispecialize HmB $$ %(Ir γB)
+  icases (ghostVar_split_half π0.mt (1 : Qp).half (π0.m0.1, π0.rk0)).1 $$ Hmt with ⟨Hmt, Hmq⟩
+  ihave HTM : metaTMR (GF := GF) cl (futPhys π0 γB) γB P (Ir γB) (m := π0.m0) $$ [Hk HIr Hmq]
+  · iunfold metaTMR
+    iframe HIr
+    iexists D; iframe Hk
+    isplitr; · ipureintro; exact hm
+    isplitl [Hmq]; · rw [hr]; iexact Hmq
+    isplitr; · iexact Hpr
+    ileft; iframe Hrk; ipureintro; exact ⟨rfl, hr⟩
+  imod ci_announce (Lk := Lk) γA (futPhys π0 γB) γB (metaTMR cl (futPhys π0 γB) γB P (Ir γB)) π0.m0 rfl rfl rfl
+    $$ Hinv Hfr Hpend Hmt HTM with ⟨Hbl, Hcls, %j, %γc, Htc, #Hidx⟩
+  imodintro
+  iframe HW Hbl
+  iunfold snapOpenKR
+  iframe Hcls HmB
+  iexists j, γc
+  iframe Htc Hidx
+
 /-- **The boot open's creation step** (2026-11-01, the user's decision, `notes/decisions.md`,
 "bootOk's boot metadata"): `snap_create` without the announcement (the boot backend's names are the
 registry's first). At the open of data `D` whose meta keys are `γA.m0`, the fresh backend's own keys

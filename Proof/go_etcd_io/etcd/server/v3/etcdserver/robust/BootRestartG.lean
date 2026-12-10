@@ -237,7 +237,8 @@ structure bootRestartG.lens {Ph : Type} [LE Ph] [Std.IsPreorder Ph] (Nk : Namesp
 /-- (4(b) steps 5-6, A2, ledger 2026-12-10 "4(b) run 6"; design d1) **The lens at a backend ahead of the WAL's commit**:
 `bootRestartG.lens` with the handle step's result at the caught-up point `PostWA w σ' Hs'` (`hsame`: at `(σ, Hs)`, the
 not-ahead and error paths) and the write kit `hkit`: from the handle step's result `PostW w`, the caller's `Kr`, the
-backend's raft-term read `ViewR (some (ci, rt))`, two later credits (one per record's hook, case (B) has two records)
+fact `CIf (ci, ciTerm)` of the index read (run 7: what ties the read to the backend's opened pair, so the kit's hook
+fires at the contract's `i`), the backend's raft-term read `ViewR (some (ci, rt))`, two later credits (one per record's hook, case (B) has two records)
 and what the first open left (the logger, the old snapshot, the entries, the area's frame), `catchUpWithBackend`'s kit
 (`catchUpKit`, its names `γs`, updates' posts `Qsv Qsn Qcl` and reopen post `KB` chosen here), with the two
 continuations back to `PostWA` at `catchUpRes`: case (A) from `Save(st, nil)`'s post (spec branch 3A), case (B) from
@@ -245,7 +246,7 @@ the reopen's `KB` (branch 3B; the reopen's facts as `openWALFromSnapshot`'s post
 continuations: the kit's names are chosen inside `hkit`, so they cannot be separate fields.) -/
 structure bootRestartG.lensA {Ph : Type} [LE Ph] [Std.IsPreorder Ph] (Nk : Namespace) (Wt RowsT RowsP : Ph → IProp GF)
     (Sl : IProp GF) (a : WalA GF) (id cid : w64) (iw : Nat) (σ : StorContents) (Hs : WalHist) (o0 o1 : Ph)
-    (PostW : Loc → IProp GF) (Kr : IProp GF) (ViewR : Option (w64 × w64) → IProp GF) : Type
+    (PostW : Loc → IProp GF) (Kr : IProp GF) (ViewR : Option (w64 × w64) → IProp GF) (CIf : MetaCI → IProp GF) : Type
     extends bootRestartG.lens (GF := GF) (hG := hG) Nk Wt RowsT RowsP Sl a id cid iw σ Hs o0 o1 PostW where
   PostWA : Loc → StorContents → WalHist → IProp GF
   hsame : ∀ w, PostW w ⊢ PostWA w σ Hs
@@ -255,7 +256,7 @@ structure bootRestartG.lensA {Ph : Type} [LE Ph] [Std.IsPreorder Ph] (Nk : Names
     bw.w' = w → uint.nat σ.hs.Commit' < uint.nat ci → ciTerm ≠ W64 0 →
     snapPairOf (so.map SnapC.model) = basePair σ → ents.map walEntUnwrap = σ.ents →
     (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; letI := inj
-    PostW w ∗ Kr ∗ ViewR (some (ci, rt)) ∗ £ 2 ∗ zapLoggerOk cfg.Logger' ∗ snapOptCC bw.snapshot' sdq so ∗
+    PostW w ∗ Kr ∗ □ CIf (ci, ciTerm) ∗ ViewR (some (ci, rt)) ∗ £ 2 ∗ zapLoggerOk cfg.Logger' ∗ snapOptCC bw.snapshot' sdq so ∗
       bw.ents' ↦*□ esL ∗ WalFs.walEntsIn walSrvP esL ents ∗
       Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half ∗ Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗
       WalFs.walAreaRes a.jr ⊢
@@ -1078,7 +1079,7 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
     iapply HΦ; iframe Htok; ileft; ipureintro; exact Hne
   icases Hb with ⟨%Heq, Harea, HFw, HRk, %bk, %γA, %cil, %d, %Dn, Hbk, %Hbk0, ⟨%co, Hsnap⟩, Hwbt, Hbr⟩
   subst Heq
-  icases Hbr with (⟨%Hskip, HKp, Hrows, Hnew, -⟩ | ⟨%Hrec, -, -, -⟩)
+  icases Hbr with (⟨%Hskip, HKp, Hrows, -, Hnew, -⟩ | ⟨%Hrec, -, -, -⟩)
   rotate_left
   · exfalso; (try simp only at Hrec); word
   obtain ⟨-, hDn, Hm0eq⟩ := Hskip
