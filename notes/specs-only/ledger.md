@@ -28314,6 +28314,55 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `isServer(M)` at `Pf := srvOutK k` (Spec files; the lease's step 4). (4) 4a′ (the `γq` authority in `metaTMR`) not done.
 - **Decision.** coordinator-E #84 7518699000 (cut (C)); `/shared/tmp/coord-03/d6-r2-cuts.md` §3.
 
+## 2026-12-09 — P1 leasehttp (#90, E #84 7544910426): the handler's request knowledge, and what option 1 still waits for (branch `lease-p1http/2026-12-09`)
+
+Continues "2026-12-05 — no names-only request reaches `/leases/internal`" (the four texts, decided: coordinator-E #89
+7439345772), whose texts stay as decided there: `namesOnlyReq` gains `R.path ≠ go!"/leases/internal"` (the path
+exclusion, not a lease codec in `Proof/net/http`), `raftProto`'s `req` gains the `leaseTTLReqOk` clause,
+`promoteHTTPOk` gains `types.plainPeerURL url`, `RenewHTTP.spec` gains `url = u ++ go!"/leases" ∧ types.plainPeerURL u`.
+
+- **Specs.**
+  - `leasehttp.leaseHandler.ServeHTTP.spec`: gains `□ (H.proto a).req R γk` (the request knowledge `http.handlerFor`
+    already hands every handler; `leasehttp.leaseRoute` passes it). Done on this branch.
+  - (proposed, not built) `leasehttp.leaseProtoOk P` gains two clauses at `POST /leases/internal`: the handler's,
+    `P.req R γk ⊢ ⌜leaseTTLReqOk R.body⌝`, and the client's (`TimeToLiveHTTP`, whose request stops being names-only
+    once `namesOnlyReq` excludes the path), header keys among `http.namesOnlyHdrKeys` and `leaseTTLReqOk R.body` give
+    `⊢ P.req R γk`; `raftProto_leaseProtoOk` proves both from `raftProto`'s new conjunct; `TimeToLiveHTTP.wp_proof`
+    takes its `P.req` from the client's clause instead of `namesOnlyOk`. `NewPeerHandler_dist` passes
+    `raftProto_leaseProtoOk` as today (no new argument).
+  - (proposed, not built) `leaseTTLReqOk w := ∃ c : EtcdPb.LeaseIntReqC, w = EtcdPb.leaseIntReqEnc c ∧
+    EtcdPb.leaseIntReqUfValid c ∧ c.ttlReq.isSome` (`api/rafthttp/Stream.lean`, beside `leaseTTLBodyOk`; the
+    `UfValid` conjunct so that `UnmarshalPb`'s uniqueness clause gives the handler's decoded `c` back, as for
+    `leaseTTLBodyOk`).
+
+  SpecPlan: none.
+- **Defect.** The handler's `none` arm (`leaseHandler__ServeHTTP.lean`, `c.ttlReq = none`) is a `sorry`: its spec had no
+  request knowledge, and the protocol none to give (`nonissues/etcd-leasehttp-internal-nil-ttlreq-panic.md`).
+- **Blocker found (2026-12-09), for all four decided texts and for `RenewHTTP`'s proof.** Each needs, at the two
+  forwarding loops (`EtcdServer.LeaseRenew`, `EtcdServer.PromoteMember`), a fact of the leader's peer URLs that no
+  spec gives today:
+  - the path texts (`RenewHTTP.spec`'s and `promoteHTTPOk`'s premises) need `∀ u ∈ urls, types.plainPeerURL u` of
+    `waitLeader`'s `leader.PeerURLs`; `EtcdServer.waitLeader.spec`'s post gives the member and its URL slice only;
+  - `RenewHTTP` proved over `ClientDo` (whose one form is at a protocol: (b′), #89 7439683810) needs more: each
+    `u = "http://" ++ h` with `httpProtoAt h (raftProto (netRh γn))`, i.e. `u ∈ γn.dir k` for some `k` and
+    `peerAddrsOk γn` on the request path (today only inside `rafthttp.memberNet`, `NewServer`'s premise; not in
+    `srvReqFieldsAt` or `srvPeerRt`);
+  - the narrowing of `namesOnlyReq` alone is unsound without the first fact: `RenewHTTP`'s axiom and the contract
+    `promoteHTTPOk` admit any URL, so a program could send their names-only `POST` to `/leases/internal` of a raft
+    address whose `req` would then claim `leaseTTLReqOk` (the nonissue's very request);
+  - where the fact comes from: `membership.isRaftCluster c := ∃ U, isRaftClusterU c U` hides `U`; `Member`'s post
+    gives `U id = some pus` (T4). Carrying `∀ k us, U k = some us → ∀ u ∈ us, types.plainPeerURL u` in
+    `isRaftCluster` (or `U`'s agreement with `γn.dir`, the 2026-12-05 entry's "internal fact") needs it at its two
+    producers, `bootstrappedCluster.Finalize`'s first start (`U` from the initial cluster's URLs map,
+    `bootGo.membersOk`) and its restart (`memUrls mem'` of the backend image: `committed_peerURLs`, the boot log's,
+    through bootstrap's restart premises). That is T5's `peerAddrsOk`/`srvPeersOk` work (`notes/ttlhttp-plan.md`).
+- **Alternative noted, not taken.** Perennial's `structFieldRef_step` (a FIXME in `Perennial/Golang/Defn/PostLang.lean`)
+  computes a field address through `nil` without panicking, so the handler's `lreq.LeaseTimeToLiveRequest.ID` is a
+  stuck load, not Go's nil-pointer panic. With that semantics fixed to panic, the `none` arm is a panic, which
+  `http.handlerDone` already admits (`v.isPanic = true`): the `sorry` would close with no protocol change (a general
+  Perennial change, `CLAUDE.md` "Changes to Perennial"; option 1 was chosen instead, #89 7439197748).
+- **Decision.** ServeHTTP's request knowledge: no trusted text moves (a proved spec's premise, from `handlerFor`).
+  The rest: pending coordinator-E, on the blocker (P1 handoff, `/home/ubuntu/.claude-F/jobs/1c86e1ff/tmp/p1http-handoff.md`).
 ## 2026-12-09 — `math.Ceil.spec` (local) restated as Perennial's exact value spec (branch `lease-ceilpin/2026-12-09`; #90 scope (β) part E, first half)
 
 - **Spec.** `math.Ceil.spec` (`Spec/math/Ceil.lean`, namespace `EtcdGrove`), proved by `Proof/math/Ceil.lean` as
@@ -28907,6 +28956,78 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `.revocable` at `.stopped`/`.crashed`, and theorem A runs at `lmOf d = .none`. P costs 50–120 lines against (i)'s 200–400.
 - **Scope line (STATUS, Known limitations):** revocable-lease restarts are not covered; (C)'s floor is the plan for when they are.
 
+## 2026-12-09 — lease 7(b): the leader's peer URLs on the request path (T5's `srvPeersOk`), and option 1's texts (branch `lease-7b/2026-12-09`; PROPOSED, to coordinator-E on #84)
+
+Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no names-only request reaches `/leases/internal`"
+(the four decided texts). Owner: zeldovich-proving-2 (#92 7553825290; lease-timing's handover, #84 7553900040).
+
+- **Specs (step 1, the peer-URL facts; none trusted, none an axiom).**
+  - New (defs, etcdserver): `srvClusterDir cl dir := ∃ U, membership.isRaftClusterU cl U ∗ ⌜∀ k us, U k = some us →
+    us = dir k⌝` (the members' URLs are the directory's), and `srvPeerUrlsOk cl := ∃ γn : NetNames GF,
+    srvClusterDir cl γn.dir ∗ peerAddrsOk γn ∗ ⌜netDirOk γn.dir⌝`.
+  - `bootClusterDone` (first start) gains the row `"#Hrcd" ∷ srvClusterDir c (bootGo.dir U cfg.InitialClusterToken')`;
+    `bootClusterDoneR` (restart) gains `"#Hrcu" ∷ membership.isRaftClusterU c (membership.memUrls mem)`. Both are
+    `Finalize`'s post (proved: its lock invariant is made at exactly that `U`).
+  - `bootOk`/`bootOkK` (`InvBoot.lean`) and `bootOkR` (`InvRestart.lean`) gain `"#Hrcd" ∷ srvClusterDir bc.cl' dir`
+    beside `#Hrc`; `bootOk_of_parts` (from the row above) and `bootOkR_of_parts` (from `#Hrcu` and `restMem_dir`, R1's
+    law's premise, with the members' ids the boot ids) prove it.
+  - `srvPeersOk cl cid tr` (`InvProposer.lean`), before: `clusterCid cl cid ∗ isRaftCluster cl ∗ ∃ Rd, isTransporter tr Rd`;
+    after: the same `∗ srvPeerUrlsOk cl`. Made in `NewServer`/`NewServerR` from `#Hrcd` and `memberNet_elim`
+    (`peerAddrsOk γn`, `γn.dir = dir`, `netDirOk dir`).
+  - `EtcdServer.waitLeader.spec`'s `nil` arm gains `∗ srvLeaderUrls urls`, with `srvLeaderUrls urls := ∃ (γn : NetNames GF)
+    (k : w64), peerAddrsOk γn ∗ ⌜netDirOk γn.dir ∧ urls = γn.dir k⌝` (from `Member.spec_static` at `srvPeerUrlsOk`'s `U`).
+    So every leader URL is `types.plainPeerURL`, and its host `h` has `httpProtoAt h (raftProto (netRh γn))`.
+- **Specs (step 2, option 1).** The four decided texts, with two refinements:
+  1. `http.namesOnlyReq` gains `¬ (R.meth = go!"POST" ∧ R.path = go!"/leases/internal")` (decided: `R.path ≠
+     go!"/leases/internal"`; proposed: only the `POST`, so the names-only `GET`s stay covered at any path, which is all the
+     handler's clause needs). A narrowing: `Proto.namesOnlyOk` asks less of every protocol.
+  2. `raftProto`'s `req` gains `⌜R.meth = go!"POST" ∧ R.path = leaseInternalPath⌝ → ⌜leaseTTLReqOk R.body⌝`, with
+     `leaseTTLReqOk` as in "P1 leasehttp" (with `leaseIntReqUfValid`); `leaseProtoOk` gains the handler's and the
+     client's clauses (as there).
+  3. `promoteHTTPOk`'s triple gains `⌜types.plainPeerURL url⌝`; `PromoteMember` discharges it from `srvLeaderUrls`.
+  4. `leasehttp.RenewHTTP.spec` becomes the protocol form, as `TimeToLiveHTTP.spec`: `url = http.urlOf host
+     leasePrefixPath`, `http.urlHostOk host`, `leaseProtoOk P`, `transport.peerRtOk rt`, `http.httpProtoAt host P`; post
+     unchanged. Proved with its body over `ClientDo`; `RenewHTTP.wp_proof` stops being an axiom (−1).
+     `LeaseRenew` discharges it from `srvLeaderUrls` and `srvPeerRt`.
+- **Reach.** Step 1: `Finalize`'s two arms, `bootOk_of_parts`, `bootOkR_of_parts`, `NewServer`, `NewServerR`, the twelve
+  unfolders of `srvPeersOk`, `waitLeader` and its two callers. Step 2: `raftProto_namesOnlyOk`, the senders and
+  handlers that build or take `raftProto`'s `req`, `TimeToLiveHTTP`, `leaseHandler.ServeHTTP` (the `none` arm's `sorry`
+  closes). Axioms whose statements mention `namesOnlyReq`/`namesOnlyOk`/`raftProto` (polarity at landing):
+  `NewPeerHandler_dist.wp_proof`, `bootstrap.wp_proof_dist`, `etcdhttp.versionHandler.wp_proofRaft`,
+  `etcdhttp.peerMemberPromoteHandler.ServeHTTP` (raft form), `goose_adequacy_start`.
+- **Revised (Phase A / Phase B, 2026-12-09, #84 7554076100).** Today's `NewServer` arms (`specG`, `specGAt`, `specGAtA`,
+  `specR`, `specC`) take `netHttpOk γn id` only; `peerAddrsOk γn` is in `rafthttp.memberNet` (`specCase`) alone. So:
+  - **Phase A (now):** `srvPeersOk cl cid tr` gains, in place of `srvPeerUrlsOk`, `srvPeerUrlsPlain cl := ∃ U,
+    membership.isRaftClusterU cl U ∗ ⌜∀ k us u, U k = some us → u ∈ us → types.plainPeerURL u⌝`, made in
+    `NewServer`/`NewServerR` from `#Hrcd` and the arms' `netDirOk dir`; `waitLeader`'s `nil` arm gains
+    `⌜∀ u ∈ urls, types.plainPeerURL u⌝`; `RenewHTTP.spec` stays an axiom, narrowed by the decided premise
+    `⌜∃ u, url = u ++ go!"/leases" ∧ types.plainPeerURL u⌝` (text 4); `promoteHTTPOk`, `namesOnlyReq` (POST-only form),
+    `raftProto`'s clause and the handler as above. Closes the `sorry`.
+  - **Phase B (deferred, after the one-triple):** `peerAddrsOk` reaches the request path through `memberNet`;
+    `srvPeersOk` takes the `γn` form (`srvPeerUrlsOk`), `waitLeader` gives `srvLeaderUrls`, `RenewHTTP.spec` takes
+    the protocol form and is proved over `ClientDo` (the axiom retired).
+- **Decision.** coordinator-E, #84 7554080062: (a) `bootOk`/`bootOkK`/`bootOkR`'s `#Hrcd` row yes, as a named exception to
+  #92's pause; (b) `namesOnlyReq`'s POST-only form; (c) step 1 as posted. #84 7554089587: Phase A now, Phase B after the
+  one-triple. Axiom texts (RenewHTTP's narrowing, the other four's polarity) to coordinator-E before the edit, then
+  Frans via 03; fingerprints on M6's list tagged "7(b) step 1" / "7(b)".
+- **(b) superseded (2026-12-09, #84 7554349777 → 7554378994).** The POST-only exclusion is unsound: the axiom
+  `EtcdServer.leaseTimeToLive.wp_proof` sends `POST /leases/internal` (through `TimeToLiveHTTP`) with no protocol fact,
+  and `http.Serve_ok` hands every receiving `P` its `req`. Final text (option 1): `http.namesOnlyReq`, before:
+  `(R.meth = go!"POST" ∨ R.meth = go!"GET" ∨ R.meth = go!"PRI") ∧ ∀ kv ∈ R.hdr, kv.1 ∈ namesOnlyHdrKeys`; after:
+  `(R.meth = go!"POST" ∨ R.meth = go!"GET" ∨ R.meth = go!"PRI") ∧ (∀ kv ∈ R.hdr, kv.1 ∈ namesOnlyHdrKeys) ∧
+  (R.meth = go!"POST" ∧ R.path = go!"/leases/internal" → leaseTTLReqOk R.body)`, with `leaseTTLReqOk w := ∃ c :
+  EtcdPb.LeaseIntReqC, w = EtcdPb.leaseIntReqEnc c ∧ EtcdPb.leaseIntReqUfValid c ∧ c.ttlReq.isSome` in its own module
+  `Proof/net/http/LeaseIntBody.lean` (`notes/decisions.md`, "net/http's boundary names `leaseTTLReqOk`"; Phase B can
+  drop it). `raftProto.req` gains `⌜raftLeaseReqOk R⌝` (`raftLeaseReqOk R := R.meth = POST ∧ R.path = leaseInternalPath
+  → leaseTTLReqOk R.body`); `leasehttp.leaseProtoOk` gains `∀ γk, P.req R γk ⊢ ⌜raftLeaseReqOk R⌝` (proved of
+  `raftProto` by `raftProto_req_leaseInternal`). `TimeToLiveHTTP`'s request stays names-only (its body is
+  `leaseTTLReqOk`), so no client clause is needed.
+- **(d) `MaxBytesReader_spec`'s `EOF` clause (2026-12-09, #84 7554564116, OK'd 7554579585).** The handler decodes
+  `ys` from `io.ReadAll(http.MaxBytesReader(...))` and knew only `ys <+: r'`; `ys = []` decodes to `ttlReq = none`.
+  Post, before: `io.readerOkOut io.scratchOut lr S' (fun _ e => mbErrTree e)`; after: `io.readerOkOut io.scratchOut lr S'
+  (fun r e => iprop(mbErrTree e ∗ (∀ x, ioEOF x -∗ ⌜e = x⌝ -∗ E r e)))` (stronger; go1.27.3 `request.go:1233-1271`;
+  `notes/axiom-review/http-maxbytes-eof.md`, `examples/axiomcx/maxbytes/eof_test.go`). New theorem
+  `http.bodyReader_readerOkUntilEOF`. The handler's `none` arm is proved: the `sorry` is closed.
 ## 2026-12-09 — #92 M4-B data rep D1-D6 (prototype, branch `robust-scaffold-data5/2026-12-09`; n2os, on the H7 lead's request)
 
 - **Spec:** the data component's representation (`robust/DataRep.lean`: `DataN`, `DataG`, `DataCl`, `DataPh`, the body
