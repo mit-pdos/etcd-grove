@@ -326,7 +326,7 @@ theorem os.model.wp_removeAllFrom_absentN (pfd : w64) (ph : DirPhS) (p c : GoStr
   wp_apply os.model.wp_unlinkatLoop_absentN pfd ph p c R J N dq dqn hc qc hcN hN hn
     $$ [Hp Hfd Hn Hperm] as %e ⟨%he0, Hp, Hfd, Hn, Hperm⟩
   · iframe; iframe #
-  rw [decide_eq_false (show e ≠ W64 0 from he0.1)]
+  rw [decide_eq_false (show e ≠ W64 0 from he0)]
   try wp_auto
   by_cases he2 : e = W64 2
   · rw [decide_eq_true he2]
