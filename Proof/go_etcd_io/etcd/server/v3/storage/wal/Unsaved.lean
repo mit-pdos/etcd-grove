@@ -541,7 +541,7 @@ theorem wal.Unsaved.wp_proof
       isplitl []
       · iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2; iempintro
       ipureintro
-      exact ⟨vsLoop_start _ _, hFA, hLO, trivial, UnsAcc.nil U, fun _ h => by cases h, fun h => by cases h⟩
+      exact ⟨vsLoop_start _ _, hFA, hLO, trivial, UnsAcc.nil U, fun _ h => (by cases h), fun h => by cases h⟩
     irename «rec» => Hrecp
     wp_for HI
     obtain ⟨hL, hFAi, hLOi, hkD, hacc, hent, hentE⟩ := hinv
@@ -788,7 +788,7 @@ theorem wal.Unsaved.wp_proof
       · -- checked
         ihave #Hde2 := Hde
         iunfold decEnv at Hde2
-        icases Hde2 with ⟨-, -, #Hfmt, -, -, #Heof2, -, -, -, ⟨%ecm, #Hcm, #Hcmok, #Hcmnot, #Hcmt⟩, -⟩
+        icases Hde2 with ⟨-, -, #Hfmt, -, -, #Heof2, -, -, -, ⟨%ecm, #Hcm, #Hcmok, #Hcmnot, -, #Hcmt⟩, -⟩
         ihave %heofT := decEnv_eof_target _ _ _ $$ Hde
         wp_apply wp_Validate rcp rd c' ecm eof heofT $$ [Hr] as %verr ⟨Hr, Hv⟩
         · iframe Hr; iframe #
