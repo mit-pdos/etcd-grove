@@ -115,6 +115,11 @@ whose WAL slot carries the share) gives them back: `bootstrap` only probes the d
 -- `d.pur = 0`, the post's from the pre's. This is true with `MaxWALFiles = 0`, which every covered deployment sets
 -- (`srvMonitorsOff`: `MaxWALFiles ↦□ 0` on every start path), so the server never purges: only a purge raises `pur`
 -- (`PurgeDefs.lean`), and a crash keeps it at `0`. If a deployment enables purging, these rows must be revisited.
+-- (4(b), coordinator-E #84 7594968835, 7595595651) **Ahead images: robust core only.** This contract's pre is a graceful
+-- stop's image (`srvDiskImageAt`'s `wal.stopImage`: the backend's index `i` at or below the WAL's commit), so `bootstrap`'s
+-- `catchUpWithBackend` (bootstrap.go:759-819) takes its first branch here and writes nothing. A crash image whose
+-- backend is ahead of the WAL is covered by the proved robust contract `bootRestartS.kept`
+-- (`examples/etcd/dist/crash/robust/BootRestartComp.lean`), not by this axiom; theorem A does not reach it.
 axiom bootstrap.wp_proofRestart : bootstrap.specRestart (GF := GF) (hG := hG)
 
 end proof
