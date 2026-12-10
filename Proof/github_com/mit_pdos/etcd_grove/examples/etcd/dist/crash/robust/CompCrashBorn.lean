@@ -354,7 +354,7 @@ theorem compCrash_born (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Se
   have hsd : config.snapDirOf N.c.dd = joinPath N.c.dd [go!"member", go!"snap"] := by
     rw [config.snapDirOf_cleanAbs (bootSnap.cleanAbs_of_cleanAbsPath hcl)]
     simp [Fs.child, joinPath, List.append_assoc]
-  iintro #Hcf #Hcr #Hos Hrest Hic Hlc Hwr #Hsv #Hborn #Hai Hbody #HH Hun #Hhs Hdk Hwk
+  iintro #Hcf #Hcr #Hos Hrest Hic Hlc Hwr #Hsv #Hborn #Hai Hbody #HH Hun Hhs Hdk Hwk
   -- the cluster
   ihave #Hcl : isCluster C.γ.cl srvClusterN $$ []
   · iunfold memberCrash.memberClusterFacts at Hcf
@@ -404,7 +404,7 @@ theorem compCrash_born (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Se
   icases WalFs.dirDurable_crash_keep (W := h.W) (W' := W') h.r $$ Hcw Hdd with ⟨Hcw, #Hdd'⟩
   -- the WAL store's born open arm
   icases compCrash_walBornArm n.a n.γk n.γhw n.γhw2 n.γnm n.γds h ha wm c0 H0 (m0 + 1) $$ [Hhs Hwr] with (Hl | ⟨%i, %σ0, %id0, %cid, %Hs0, Hfk⟩)
-  · isplitr; · iexact Hhs
+  · isplitl [Hhs]; · iexact Hhs
     iexact Hwr
   rotate_left
   · imod compCrash_filesK_dur hR γn id νk h ⊤ (by simp) hE2 i σ0 id0 cid Hs0 $$ Hdk [] Hl1 Hcr Hfk with %hF
