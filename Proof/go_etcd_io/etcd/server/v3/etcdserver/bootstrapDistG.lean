@@ -13,11 +13,16 @@ The proof is `bootstrap.wp_proof`'s, but the file system's steps go through `boo
 used (the pre's `∃ H, bootNetOk H cfg U` is what `bootstrapCluster` takes), nor are the shape premises (one peer URL
 per entry, the size bound, the member's own entry, one client URL). Instance context: `specDist`'s own (`HasExt
 netExt`, `HasExt reflectExt`, `MemStorReg GF`), nothing more.
+
+`bootstrap.wp_proof_distG2`: the same over the callees' specs, `bootLeft.fs.law` discharged
+(`bootLeft.fs_law_holds`, `BootLeftFsHolds.lean`) but for the environment premise `bootFs.fsCtx.law` and the open
+laws `bootLeft.touchMS.law`, `bootLeft.snapS.law`, `bootLeft.dbInit.law`.
 -/
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapDist
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootLeftLaws
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootLeftFsHolds
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapCluster
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapStorage
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedCluster__Finalize
@@ -63,7 +68,7 @@ variable [MemStorReg GF]
 theorem bootstrap.wp_proof_distG [π : Net.NetProtoGS]
     (hClus : bootstrapCluster.spec (GF := GF) (hG := hG))
     (hStor : bootstrapStorage.spec (GF := GF) (hG := hG))
-    (hFin : bootstrappedCluster.Finalize.spec (GF := GF) (hG := hG))
+    (hFin : bootstrappedCluster.Finalize.specFirst (GF := GF) (hG := hG))
     (hRaft : bootstrapRaft.spec (GF := GF) (hG := hG))
     (hClose : bootstrappedBackend.Close.spec (GF := GF) (hG := hG))
     (hMemberDir : config.ServerConfig.MemberDir.spec (GF := GF) (hG := hG))
@@ -81,8 +86,7 @@ theorem bootstrap.wp_proof_distG [π : Net.NetProtoGS]
     (hFs : bootLeft.fs.law (GF := GF) (hG := hG)) :
     bootstrap.specDist (GF := GF) (hG := hG) := by
   have hClus := bootstrapCluster.spec_fresh hClus
-  have hStor := bootstrapStorage.spec_fresh hStor
-  have hFin := bootstrappedCluster.Finalize.spec_fresh hFin
+  have hStor := bootstrapStorage.spec_freshU hStor
   have hRaft := bootstrapRaft.spec_fresh hRaft
   intro _ _ cfg U γ N Lk Ir _ _ _ _ Hnf Hidr Hune HU Hfips HiOk Hvs Hlog Hmem
   wp_start as ⟨-, #Hpkg, %Hpure, #Hzlg, Hfg, Hvoff, #Hro, Hrauth, Hres, #Htp, HLB, HIr, #Hnet⟩
@@ -91,8 +95,8 @@ theorem bootstrap.wp_proof_distG [π : Net.NetProtoGS]
   have Hfits : Fs.DirFits cfg.DataDir' := Hfresh.2.2.2
   have Hlen : cfg.DataDir'.length < 2 ^ 60 := by have := Hfits.1; omega
   -- the leftovers' laws, at some intermediate resources
-  obtain ⟨κ, Fw, Fsn, Fx0, Fx, Ft, Fu, Fv, Fh, Fe, Fh1, Fh2, hTD, hTM, hSS, hEx, hUn, hHB, hDW, hTorn, hRm, hDis,
-    hBk⟩ := hFs cfg N γ.cl Lk Ir Hnf Hlen Hfits Hcok Hwb Hdb
+  obtain ⟨ρ, κ, Fw, Fsn, Fx0, Ft, Fu, Fv, Fh, Fe, Fx, Fh1, Fh2, hTD, hTM, hP, hBk⟩ :=
+    hFs cfg N γ.cl Lk Ir Hnf Hlen Hfits Hcok Hwb Hdb
   -- the WAL directory the member's (`wal.bootResLeftD`'s pure part)
   iunfold wal.bootResLeftD at Hres
   icases Hres with ⟨%Hwd, Hres⟩
@@ -162,7 +166,7 @@ theorem bootstrap.wp_proof_distG [π : Net.NetProtoGS]
   · iframe DataDirF
   wp_apply (hTM cfg.Logger') $$ [Hres] as %terr Ht
   · iframe Hres; try iframe #
-  icases Ht with (⟨%Hne, #Hte⟩ | ⟨%Heq, HFw, HFsn⟩)
+  icases Ht with (⟨%Hne, #Hte⟩ | ⟨%Heq, %p, HFw, HFsn⟩)
   · obtain ⟨ti, rfl⟩ : ∃ ti, terr = GoInterface.ok ti := by
       cases terr with
       | nil => exact absurd rfl Hne
@@ -180,6 +184,7 @@ theorem bootstrap.wp_proof_distG [π : Net.NetProtoGS]
     iapply HΦ
     ileft; ipureintro; exact fun h => nomatch h
   subst Heq
+  obtain ⟨hSS, hEx, hUn, hHB, hDW, hTorn, hRm, hDis⟩ := hP p
   wp_auto
 
   -- `bootstrapSnapshot(cfg)`
@@ -218,7 +223,7 @@ theorem bootstrap.wp_proof_distG [π : Net.NetProtoGS]
     rotate_right
     · -- WT-1 (`(false, nil)`) or an error (#92 7563477428): Go keeps the WAL, the `haveWAL` path, which does not
       -- return
-      ihave Hhe : iprop(⌜ub = false ∨ uerr ≠ GoInterface.nil⌝ ∗ (Fh ∨ Fe)) $$ [Hhe]
+      ihave Hhe : iprop(⌜ub = false ∨ uerr ≠ GoInterface.nil⌝ ∗ (Fh p ∨ Fe p)) $$ [Hhe]
       · icases Hhe with (⟨%Hub, HFh⟩ | ⟨%Hub, HFe⟩)
         · isplitr
           · ipureintro; exact Or.inl Hub.1
@@ -620,6 +625,45 @@ theorem bootstrap.wp_proof_distG [π : Net.NetProtoGS]
   -- (AR-10 graceful rows, 2026-12-03) the data and member directories (`bootstrapSnapshot`'s, of
   -- `bootFs.touchMember.law`'s data directory's leftover)
   iexact HrDirs
+
+/-- **`bootstrap.specDist` over the callees' specs and the open laws** (`bootstrap.wp_proof_distG` with
+`bootLeft.fs_law_holds`; see the file header). -/
+theorem bootstrap.wp_proof_distG2 [π : Net.NetProtoGS] [go.BasicIntoValInj]
+    (hClus : bootstrapCluster.spec (GF := GF) (hG := hG))
+    (hStor : bootstrapStorage.spec (GF := GF) (hG := hG))
+    (hFin : bootstrappedCluster.Finalize.specFirst (GF := GF) (hG := hG))
+    (hRaft : bootstrapRaft.spec (GF := GF) (hG := hG))
+    (hClose : bootstrappedBackend.Close.spec (GF := GF) (hG := hG))
+    (hMemberDir : config.ServerConfig.MemberDir.spec (GF := GF) (hG := hG))
+    (hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
+    (hPDT : config.ServerConfig.PeerDialTimeout.spec (GF := GF) (hG := hG))
+    (hNRT : rafthttp.NewRoundTripper.spec (GF := GF) (hG := hG))
+    (hBytes : go_humanize.Bytes.spec (GF := GF) (hG := hG))
+    (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
+    (hErr : zap.Error.spec (GF := GF) (hG := hG))
+    (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
+    (hUint : zap.Uint.spec (GF := GF) (hG := hG))
+    (hStr : zap.String.spec (GF := GF) (hG := hG))
+    (hInt : zap.Int'.spec (GF := GF) (hG := hG))
+    (hWrap : fmt.ErrorfWrap.spec (GF := GF) (hG := hG))
+    (hT : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
+      fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
+    (hE : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF],
+      wal.Exist.spec (GF := GF) walCodec walSrvMr)
+    (hUn : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF],
+      wal.Unsaved.spec (GF := GF) walSrvMr)
+    (hDis : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF],
+      wal.Discard.spec (GF := GF) walSrvMr)
+    (hRm : removeBackendDurably.spec (GF := GF) (hG := hG))
+    (hB : bootstrapBackend.specFirstGen (GF := GF) (hG := hG))
+    (hExH : bootstrapBackend.existHolds.law (GF := GF) (hG := hG))
+    (hC : bootFs.fsCtx.law (GF := GF))
+    (hTM : bootLeft.touchMS.law (GF := GF) (hG := hG))
+    (hSn : bootLeft.snapS.law (GF := GF) (hG := hG))
+    (hDb : bootLeft.dbInit.law (GF := GF) (hG := hG)) :
+    bootstrap.specDist (GF := GF) (hG := hG) :=
+  bootstrap.wp_proof_distG hClus hStor hFin hRaft hClose hMemberDir hWALDir hPDT hNRT hBytes hWarn hErr hInfo hUint
+    hStr hInt hWrap (bootLeft.fs_law_holds hT hE hUn hDis hRm hB hExH hC hTM hSn hDb)
 
 end proof
 
