@@ -814,6 +814,9 @@ theorem I_comp_lawsPK (Wc : WalA etcdDistGF → GName → GName → GName → Pe
     -- (T6 premise, coordinator-E #84 7583160309) the data rows before `newRaftNode` (owner M5)
     (hKP : compKBRowsPre.law (memberClD c d boot) (memberIdD d i)
       (compPK cl walA (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK SW SW'))
+    -- (S0 lazy tie, coordinator-E #84 7587415329) raft's boot law, crash form (owner d4 law3 lead: `raftBootFixC_law`)
+    (hBF : ∀ L0 : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L0⟩;
+      letI : CrashGS etcdDistGF := (atCtx L0).goose_crashGS; raftBootFixC.law (GF := etcdDistGF))
     -- (finding 9 (a), coordinator-E #84 7584437000) a not-born member's crash after `newRaftNode` (owner F12 lead, M5)
     (hCL : compCrashLent.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i)
       (compPK cl walA (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK SW SW')) :
@@ -827,7 +830,7 @@ theorem I_comp_lawsPK (Wc : WalA etcdDistGF → GName → GName → GName → Pe
       hb hSCF hBtF)
     hS hKB hR hSB hPR hWA hok Hd Hcls.1 hb hWAF hm
     (memBootFK_compPK (memberClD c d boot) (memberCfgD d i) (memberIdD d i) cl walA (memberCfgD d i).DataDir' rows
-      Bt BtF srvK SW SW' hSWA) hPC hnn hKP hCL
+      Bt BtF srvK SW SW' hSWA) hPC hnn hKP hBF hCL
 
 end nsK
 

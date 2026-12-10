@@ -137,6 +137,9 @@ theorem I_comp_lawsPK1 (Wc : WalA etcdDistGF → GName → GName → GName → P
     (hKP : compKBRowsPre.law (memberClD c d boot) (memberIdD d i)
       (compPK cl (compWalAOf (memberCfgD d i).DataDir') (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK
         SW SW'))
+    -- (S0 lazy tie, coordinator-E #84 7587415329) raft's boot law, crash form (owner d4 law3 lead: `raftBootFixC_law`)
+    (hBF : ∀ L0 : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L0⟩;
+      letI : CrashGS etcdDistGF := (atCtx L0).goose_crashGS; raftBootFixC.law (GF := etcdDistGF))
     -- (finding 9 (a), coordinator-E #84 7584437000) a not-born member's crash after `newRaftNode` (owner F12 lead, M5)
     (hCL : compCrashLent.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i)
       (compPK cl (compWalAOf (memberCfgD d i).DataDir') (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK
@@ -153,7 +156,7 @@ theorem I_comp_lawsPK1 (Wc : WalA etcdDistGF → GName → GName → GName → P
     (compWalA_first_holds cl (memberIdD d i) (memberCfgD d i) rows Bt BtF srvK SW SW')
     (fun L => bootMarshal_of_spec (hG := ⟨G, atCtx L⟩)
       (proto.wp_MarshalBootConfChange (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) _ _ _ hok.2.2.wire)
-    hPC mvcc.api.mvccApi_names_nonempty_law_holds hKP hCL
+    hPC mvcc.api.mvccApi_names_nonempty_law_holds hKP hBF hCL
 
 end compPK1
 

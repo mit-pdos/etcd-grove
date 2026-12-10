@@ -24,6 +24,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.DataRestartOpen
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapTakeRestart
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.CompCrashCreated
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.DataBootF
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.BootFixTie
 
 @[expose] public section
 
@@ -119,11 +120,15 @@ abbrev compKBRows.law (C : MemberCl) (id : w64) (P : CompP etcdDistGF) : Prop :=
 
 /-- (S0 lazy tie, findings 1 and 8, coordinator-E #84 7581368028) **Arm (ii)'s WAL side at raft's state `S`**: the WAL
 opened at the store's handle `h` (`walHdlS`, the keep `srvWalKeep h`) with its history `Hs`, synced to `m0`, and the
-tie at every prefix a crash may keep (`m0 ≤ j ≤ |Hs|`: the records read there hold `S`, as the WAL's crash image);
-or not opened, the tie at the boot's read history `n.o.Hs` (nothing written while closed) with the slot's quarter of
-the unchosen handle (R3). The tie is per prefix of the current history, so catch-up's writes (`catchUpWithBackend`,
-`bootstrap.go:759-819`) are covered once raft's state has moved after their `Sync` (the raft boot law, law 3; until
-it lands, the disjunct for a prefix read ahead of `S`, `bootFixOf`, is not stated). **Why the vote reset is sound**
+tie at every prefix a crash may keep (`m0 ≤ j ≤ |Hs|`: the records read there hold `S`, as the WAL's crash image, or,
+the `bootFixOf` disjunct (`BootFixTie.lean`; coordinator-E #84 7587415329, approved 7587429808), the state raft's boot
+law moves `S` to: catch-up's prefix P2, its `SaveSnapshot` and `Save` before its `Sync`, read ahead of `S`,
+`storage/WalCatchupPrefix.lean`'s `walRead_snoc_snap_save`; P1, the snapshot record alone, reads the old state,
+`walRead_snoc_snap_above`); or not opened, the tie at the boot's read history `n.o.Hs` (nothing written while closed)
+with the slot's quarter of the unchosen handle (R3), unchanged (catch-up runs only with the WAL open). The tie is per
+prefix of the current history, so catch-up's writes (`catchUpWithBackend`, `bootstrap.go:759-819`) are covered: before
+their `Sync` by the `bootFixOf` disjunct (at a crash `raftBootFixC.law`, `bootFixOf_crash`), after it once raft's
+state has moved (the raft boot law, law 3, `raftBootFix.law`). **Why the vote reset is sound**
 (when catch-up raises the term it clears the vote): any message of term `T` the member sent followed a synced
 `HardState` of term at least `T` (a candidate's `MsgVote` goes out after `Save`, `raft.go:314`; a term or vote change
 is `MustSync`; a leader of `T` was a candidate of `T`), and a crash keeps the synced prefix, so the WAL's term bounds
@@ -136,7 +141,8 @@ def compArmII [HeapGS .hasLC etcdDistGF] (C : MemberCl) (id : w64) (n : CompRN e
         (letI := h.ext; letI := h.semOk; letI := h.has; WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc m0) ∗
         ⌜Perennial.EtcdGrove.Robust.walOkFrom m0 Hs⌝ ∗
         (∀ j : Nat, ⌜m0 ≤ j ∧ j ≤ Hs.length⌝ -∗
-          ∃ σ0 : StorContents, ⌜walRead (Hs.take j) = some σ0⌝ ∗ wal.crashImageR C.γ.cl S σ0)) ∨
+          ∃ σ0 : StorContents, ⌜walRead (Hs.take j) = some σ0⌝ ∗
+            (wal.crashImageR C.γ.cl S σ0 ∨ bootFixOf C.γ.cl S σ0))) ∨
     (⌜∀ σ0 : StorContents, walRead n.o.Hs = some σ0 → StorageHoldsHF S σ0⌝ ∗
       -- (F12 T6 (c), #84 7579284874) the WAL's crash image at the boot's history (the slot writes it at a restart from
       -- `compRestI`), for `compCrashPreRaft.law`
@@ -286,12 +292,14 @@ opened at the store's handle with its history or not opened, give the next gener
 named law on `P` (its discharge: `compCrash_dataClosed` or `compCrash_walOpen`/`walRepR_born_crash`, then the data crash
 and the image rebuild, as `compCrash_born`, at `ds' := .image` of the boot's image). (2a), deferred to M5 (E's ruling):
 a member born in this run is not at arm (ii) (its birth is the first `Save`, after `newRaftNode`); until M5's comp slot
-proves it, that case stays inside this law's hypotheses (`SCAFFOLD.md`'s open obligations). Its open case is **L1**:
-catch-up's `Save`/`Sync` (`bootstrap.go:792-809`) when the backend is ahead of the WAL's commit, pending `bootFixOf` and
-law 3 (#92 7581960091). (b) is a coverage gap, not a discharged premise: the restart covers only the not-ahead image
-(`NewServerRAt.lean:16`); the ahead image is L1 (finding 1, `bootFixOf` and law 3). Its pure premises
+proves it, that case stays inside this law's hypotheses (`SCAFFOLD.md`'s open obligations). Its former open case
+**L1** (catch-up's `Save`/`Sync`, `bootstrap.go:792-809`, when the backend is ahead of the WAL's commit; #92
+7581960091) is now covered: a prefix read ahead of `S` is `compArmII`'s `bootFixOf` disjunct, which the premise
+`raftBootFixC.law` (raft's boot law, crash form) moves `S` to (`bootFixOf_crash`; coordinator-E #84 7587415329,
+approved 7587429808). (b) is a coverage gap, not a discharged premise: the restart covers only the not-ahead image
+(`NewServerRAt.lean:16`); the ahead image is L1's, covered the same way. Its pure premises
 `compWalA_crash.law P`, `receiptBound etcdDistGF ≤ 2 ^ 62` and `compKBRowsPre.law C id P` are the T6 premises
-(coordinator-E #84 7583160309). -/
+(coordinator-E #84 7583160309); `raftBootFixC.law` (at every generation's heap and crash instances) the lazy tie's. -/
 abbrev compCrashPreRaft.law (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
     (P : CompP etcdDistGF) : Prop :=
   ∀ (L L' : GooseLocalGS etcdDistGF) (V' : Fs.Hist) (N : CompN) (n : CompRN etcdDistGF) (w : WalAbs) (md : List w8)
@@ -299,6 +307,8 @@ abbrev compCrashPreRaft.law (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.conf
     N.c.dd = cfg.DataDir' ∧ P.walA L n.a ∧ N.c.R = n.a.R ∧ compGeo N.c n.a →
     C.γ.snapLoc id = some N.c.γd → w.born →
     compWalA_crash.law P → receiptBound etcdDistGF ≤ 2 ^ 62 → compKBRowsPre.law C id P →
+    (∀ L0 : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L0⟩;
+      letI : CrashGS etcdDistGF := (atCtx L0).goose_crashGS; raftBootFixC.law (GF := etcdDistGF)) →
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
     (⊢ memberCrash.memberClusterFacts C -∗ crashed (hC := (atCtx L).goose_crashGS) -∗
       Fs.osInv (L := atCtx L') -∗
@@ -677,6 +687,8 @@ theorem I_comp_crash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) 
     (hPR : compCrashPreRaft.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i) P)
     (hWA : compWalA_crash.law P) (hRB : receiptBound etcdDistGF ≤ 2 ^ 62)
     (hKP : compKBRowsPre.law (memberClD c d boot) (memberIdD d i) P)
+    (hBF : ∀ L0 : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L0⟩;
+      letI : CrashGS etcdDistGF := (atCtx L0).goose_crashGS; raftBootFixC.law (GF := etcdDistGF))
     (hCL : compCrashLent.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i) P) :
     MemberDiskI.crash.law (I_compD c d boot i P) etcdCQ := by
   intro L L' V' γm hL hL'
@@ -800,7 +812,7 @@ theorem I_comp_crash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) 
       -- WAL opened at the store's handle with its history, or not opened), with the WAL's crash image at its history:
       -- `compCrashPreRaft.law` (a named law, M5's/H7's discharge; its born-in-this-run case is (2a), SCAFFOLD.md)
       iapply (hPR ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩ V' N n w md da ph S x
-          ⟨hN.1, hN.2.1, hN.2.2.1, hN.2.2.2.1⟩ hsl hb hWA hRB hKP)
+          ⟨hN.1, hN.2.1, hN.2.2.1, hN.2.2.2.1⟩ hsl hb hWA hRB hKP hBF)
         $$ Hcf Hcr Hos Hrest Hic [Hl1 Hl3] Hwr Hsv Hborn Hai Hbody HH HrS Htk Hw2
       iapply (lc_split (n := 1) (m := 3)).2
       isplitl [Hl1]
@@ -1441,12 +1453,14 @@ theorem I_comp_laws (Wc : WalA etcdDistGF → GName → GName → GName → Pere
     (hMF : memBootFK.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i) P) (hPC : compPreCreate.law P)
     (hnn : mvcc.api.names_nonempty.law)
     (hKP : compKBRowsPre.law (memberClD c d boot) (memberIdD d i) P)
+    (hBF : ∀ L0 : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L0⟩;
+      letI : CrashGS etcdDistGF := (atCtx L0).goose_crashGS; raftBootFixC.law (GF := etcdDistGF))
     (hCL : compCrashLent.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i) P) :
     MemberDiskI.Laws (I_compD c d boot i P) c d boot i where
   first := I_comp_first c d boot i P Hd Hauth Hrb hWAF
   boot := I_comp_boot Wc Dc c d boot i P hW hD hM hok.1 hm hMF hPC hnn
   crash := I_comp_crash c d boot i P hS hKB hR hSB hPR hWA (Nat.le_trans Hrb (by unfold etcdSteps; decide)) hKP
-    hCL
+    hBF hCL
   restCrash := I_comp_restCrash c d boot i P hWA (Nat.le_trans Hrb (by unfold etcdSteps; decide))
   newServer := I_comp_newServer Wc Dc c d boot i P hNS hNSF
 

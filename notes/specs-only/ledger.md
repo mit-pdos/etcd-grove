@@ -30695,3 +30695,21 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   `hUC` for D10's guard at an unsaved WAL lost by the crash, which `compCrash_unbornF` discharges by its existing OPEN
   `hUnsCarry` (`sorry`) and `compCrashCreated_holds` vacuously (its row crashes unsaved, `Pn = False`).
 - **Decision:** approved, coordinator-E #84 7583522533.
+
+## 2026-12-10 — S0 lazy tie: `compArmII`'s `bootFixOf` disjunct, `compCrashPreRaft.law` over law 3 (branch `robust-s0-lt/2026-12-10`)
+
+- **Laws:** `compArmII` (CompLaws: the opened arm's per-prefix tie `wal.crashImageR C.γ.cl S σ0` becomes
+  `wal.crashImageR C.γ.cl S σ0 ∨ bootFixOf C.γ.cl S σ0`; the closed arm unchanged), `compCrashPreRaft.law` (new pure
+  premise `∀ L0, raftBootFixC.law` at `L0`'s heap and crash instances); new `bootFixOf` (persistent) and
+  `bootFixOf_crash` (`robust/BootFixTie.lean`); `hBF` threaded through `I_comp_crash`, `I_comp_laws`, `I_comp_lawsPK`
+  (RestartGlue), `I_comp_lawsPK1` (CompPKLinked), `CompPKLaws` (CompThmALinked). On d4's text-only law 3
+  (`robust-law3/2026-12-10` @ `1f12d8aa2c`).
+- **Defect:** finding 1 (the lazy tie): the per-prefix tie at `S` misses catch-up's prefix P2 (`SaveSnapshot` and
+  `Save` kept, `Sync` not reached), which reads the state law 3 moves `S` to, ahead of `S`; `compCrashPreRaft.law`'s
+  open case L1.
+- **Evidence:** Go at the etcd fork `94728676f`: `validSnapshotEntries` (`wal.go:1122-1130`) keeps no record above the
+  last state's commit, so P1 (`H0 ++ [snap ci]`) reads the old state; at P2 the record is valid and newest, the read
+  undecided (`wal.go:740-753`) until `st` decides it (`wal.go:667-671`). Lean: `walRead_snoc_snap_above`,
+  `walRead_snoc_snap_save` (`storage/WalCatchupPrefix.lean`; the check `/shared/tmp/ps2/s0/catchup-prefix-check.md`).
+- **Change:** as under Laws. L1 covered by the disjunct; `hBF` goes when d4's `raftBootFixC_law` lands.
+- **Decision:** approved, coordinator-E #84 7581368028 (the finding), 7587415329 (the batch text), 7587429808 (OK).
