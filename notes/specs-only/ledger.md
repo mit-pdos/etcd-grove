@@ -8,6 +8,25 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-10: #85 fsCtx: the interim bootstrap axioms' success arms yield `FsNoErrAll` (through `backend.onFs`) with no premise for it; premise `bootFs.fsCtx.law` added (etcd-grove-d4 helper bdFs, branch `i85-fsctx/2026-12-10`)
+
+- **Spec.** `bootstrap.specOne` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapOne.lean`, axiom
+  `bootstrap.wp_proofOne`), `bootstrap.specUnserved` (`.../bootstrapUnserved.lean`, axiom `bootstrap.wp_proofUnserved`),
+  `bootstrap.specDist` (`.../bootstrapDist.lean`, axiom `bootstrap.wp_proof_dist`). SpecPlan: none.
+- **Defect.** The success arm's `bootOk` reaches `backend.onFs`, which is `False` unless `backend.theFs GF = some c`
+  (`Proof/go_etcd_io/etcd/server/v3/storage/backend/InvBbolt.lean`: `theFs` is `some` iff an `FsCtx GF` exists, which
+  holds `FsNoErrAll`, the file system failing on no path). The premises give only the WAL area's `NoIoErr`
+  (`wal.bootRes`/`wal.bootResLeftD`), not `FsNoErrAll`. Under a file semantics where the WAL area never fails but
+  another path can, a successful run of `bootstrap` contradicts the post: the three axioms are false as stated (a
+  spec/proof gap, not an etcd bug: Go's `bootstrap` is not at fault, the axioms promise a fact of the environment).
+- **Evidence.** #85, lead's fsCtx post (#85 7598665942).
+- **Change (before → after).** Each of the three specs gains the outermost premise `bootFs.fsCtx.law (GF := GF) →`
+  (`bootFs.fsCtx.law : Prop := ∃ c, backend.theFs GF = some c`, new defs module
+  `Proof/go_etcd_io/etcd/server/v3/etcdserver/BootFsCtx.lean`). A premise more: the axioms claim less. Callers pass it
+  up to the closed theorems, which discharge it from their `etcdFsNoErr` (`backend.theFs_eq`).
+- **Decision:** approved, coordinator-E #85 7598656944 (a premise added to an axiom claims less), on the condition that
+  every caller of `specOne` and `specUnserved` supplies the premise.
+
 ## 2026-12-09: hNS H7 vse-wo: `WAL.ReadAll.spec` sees the torn incarnation (R1, `Pt`), and `bootstrapWALFromSnapshot` does not return on one (`wp_tornLentG`, `haveTorn`'s `(false, nil)` half); U1 on `wal.Unsaved.spec` (after the fork's `Unsaved` fix of a CRC-record gap, option (a)); the general write-order strengthening of VSE's torn arm retracted (H7 lead relaying coordinator-E's ruling of 2026-12-09)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/wal/Unsaved.lean` (`wal.Unsaved.spec`, post) and
