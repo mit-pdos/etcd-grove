@@ -59,9 +59,12 @@ theorem dataBodyAt_bornPh [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
   | first =>
     iexfalso
     simp only [Perennial.EtcdGrove.Robust.dataBodyAt]
-    icases Hbody with ⟨%bl, %jd, %cd, %ms, %n, %Dd, %b, -, Hf, -⟩
-    iapply dataBorn_fresh c.γf _ b $$ [Hf]
-    iframe Hb Hf
+    icases Hbody with (⟨%bl, %jd, %cd, %ms, %n, %Dd, %b, -, Hf, -⟩ | HL)
+    · iapply dataBorn_fresh c.γf _ b $$ [Hf]
+      iframe Hb Hf
+    · icases Perennial.EtcdGrove.Robust.dataFirstLeft_fresh c cl g d $$ HL with ⟨%b, Hf, -⟩
+      iapply dataBorn_fresh c.γf _ b $$ [Hf]
+      iframe Hb Hf
   | opened =>
     iexfalso
     simp only [Perennial.EtcdGrove.Robust.dataBodyAt]
@@ -331,8 +334,7 @@ theorem compCrash_born (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Se
     (N : CompN) (n : CompRN GF) (γn : SrvRaft) (νk : WalNamesK GF) (h : WalH GF) (w : WalAbs) (md : List w8)
     (d : DataAbs) (ph : DataPh)
     (hN : N.c.dd = cfg.DataDir' ∧ P.walA L n.a ∧ N.c.R = n.a.R ∧ compGeo N.c n.a)
-    (hsl : C.γ.snapLoc id = some N.c.γd) (hγ : γn.cl = C.γ.cl) (ha : h.toWalA = n.a) (hb : w.born)
-    (hgap : Perennial.EtcdGrove.Robust.gapL_revLost (GF := GF) N.c n.g) :
+    (hsl : C.γ.snapLoc id = some N.c.γd) (hγ : γn.cl = C.γ.cl) (ha : h.toWalA = n.a) (hb : w.born) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
     ⊢ memberCrash.memberClusterFacts (hG := ⟨G, atCtx L⟩) C -∗ crashed (hC := (atCtx L).goose_crashGS) -∗
       Fs.osInv (L := atCtx L') -∗
@@ -372,7 +374,7 @@ theorem compCrash_born (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Se
   icases (lc_split (n := 1) (m := 2)).1 $$ Hl3 with ⟨Hc1, Hl2⟩
   icases (lc_split (n := 1) (m := 1)).1 $$ Hl2 with ⟨Hc2, Hc3⟩
   -- the file system's crash and the data body's
-  imod compCrash_data L L' h hext Q hQ hA1 V' N.c P.cl n.g d ph ⟨hph.1, hph.2.1⟩ hgap hR' hne hr hia hsd hfit hfs hrb henc
+  imod compCrash_data L L' h hext Q hQ hA1 V' N.c P.cl n.g d ph ⟨hph.1, hph.2.1⟩ hR' hne hr hia hsd hfit hfs hrb henc
       $$ Hwk Hcr Hos Hrest Hc1 Hc2 Hc3 HH Hbody Hun
     with ⟨%W', %d', %born, %D2, ⟨%hWR, Hcw, Hu, Hcp, Hct, #Hok⟩, %hdc, -, Hidle, Hcar, -⟩
   -- the born outcome
