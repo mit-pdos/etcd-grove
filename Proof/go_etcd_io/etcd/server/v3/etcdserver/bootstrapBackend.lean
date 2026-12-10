@@ -827,7 +827,8 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
           iframe HwbL HoAB
       · -- `beExist`
         -- `be.Size()`, `be.SizeInUse()`, the log line (no effect)
-        wp_apply (hSize γB (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx) (batchLockInv γA (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir0 γB))) b) $$ [$Hbpkg $HnB] as %s1 -
+        ihave #HmSz := backend.metricsInv_of_isBackend γB (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx) (batchLockInv γA (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir0 γB))) b $$ HnB
+        wp_apply (hSize b) $$ [$Hbpkg $HmSz] as %s1 -
         wp_apply (hSIU γB (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx) (batchLockInv γA (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir0 γB))) b) $$ [$Hbpkg $HnB] as %s2 -
         (try wp_auto)
         wp_apply hI64 as %f1 -
@@ -1097,7 +1098,8 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
           iframe HwbL2 HoAB
       · -- `beExist`
         -- `be.Size()`, `be.SizeInUse()`, the log line (no effect)
-        wp_apply (hSize γB2 (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx2) (batchLockInv γA2 (metaTMR cl (futPhys πN γB2) γB2 (bootP (storage.openLimit cfg)) (IrN γB2))) b2) $$ [$Hbpkg $HnB2] as %s1 -
+        ihave #HmSz := backend.metricsInv_of_isBackend γB2 (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx2) (batchLockInv γA2 (metaTMR cl (futPhys πN γB2) γB2 (bootP (storage.openLimit cfg)) (IrN γB2))) b2 $$ HnB2
+        wp_apply (hSize b2) $$ [$Hbpkg $HmSz] as %s1 -
         wp_apply (hSIU γB2 (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx2) (batchLockInv γA2 (metaTMR cl (futPhys πN γB2) γB2 (bootP (storage.openLimit cfg)) (IrN γB2))) b2) $$ [$Hbpkg $HnB2] as %s2 -
         (try wp_auto)
         wp_apply hI64 as %f1 -
@@ -1261,7 +1263,8 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
       wp_if_destruct
       · exfalso; simp at hbeT
       -- `be.Size()`, `be.SizeInUse()`, the log line (no effect)
-      wp_apply (hSize γB (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx) (batchLockInv γA (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir0 γB))) b) $$ [$Hbpkg $HnB] as %s1 -
+      ihave #HmSz := backend.metricsInv_of_isBackend γB (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx) (batchLockInv γA (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir0 γB))) b $$ HnB
+      wp_apply (hSize b) $$ [$Hbpkg $HmSz] as %s1 -
       wp_apply (hSIU γB (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx) (batchLockInv γA (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir0 γB))) b) $$ [$Hbpkg $HnB] as %s2 -
       (try wp_auto)
       wp_apply hI64 as %f1 -
@@ -1347,7 +1350,8 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
       wp_if_destruct
       · exfalso; simp at hbeT
       -- `be.Size()`, `be.SizeInUse()`, the log line (no effect)
-      wp_apply (hSize γB2 (bootP (storage.openLimit cfg)) (W1 γB2) (batchLockInv (γA.withPh (futPhys π1 γB2)) (metaTMR cl (futPhys π1 γB2) γB2 (bootP (storage.openLimit cfg)))) b2) $$ [$Hbpkg $HnB2] as %s1 -
+      ihave #HmSz := backend.metricsInv_of_isBackend γB2 (bootP (storage.openLimit cfg)) (W1 γB2) (batchLockInv (γA.withPh (futPhys π1 γB2)) (metaTMR cl (futPhys π1 γB2) γB2 (bootP (storage.openLimit cfg)))) b2 $$ HnB2
+      wp_apply (hSize b2) $$ [$Hbpkg $HmSz] as %s1 -
       wp_apply (hSIU γB2 (bootP (storage.openLimit cfg)) (W1 γB2) (batchLockInv (γA.withPh (futPhys π1 γB2)) (metaTMR cl (futPhys π1 γB2) γB2 (bootP (storage.openLimit cfg)))) b2) $$ [$Hbpkg $HnB2] as %s2 -
       (try wp_auto)
       wp_apply hI64 as %f1 -
@@ -1765,7 +1769,8 @@ theorem bootstrapBackend.wp_proof
 
     · -- (hNS H7, N4) the file input held data: `Validate` as on a restart
       -- `beExist`: `be.Size()`, `be.SizeInUse()`, the log line (no effect)
-      wp_apply (hSize γB (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx) (batchLockInv (γ0.withPh π') (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir γB))) b) $$ [$Hbpkg $HnB] as %s1 -
+      ihave #HmSz := backend.metricsInv_of_isBackend γB (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx) (batchLockInv (γ0.withPh π') (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir γB))) b $$ HnB
+      wp_apply (hSize b) $$ [$Hbpkg $HmSz] as %s1 -
       wp_apply (hSIU γB (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx) (batchLockInv (γ0.withPh π') (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir γB))) b) $$ [$Hbpkg $HnB] as %s2 -
       (try wp_auto)
       wp_apply hI64 as %f1 -
