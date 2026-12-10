@@ -1136,6 +1136,9 @@ bootstrappedCluster__databaseFileMissing: semver_v3_New v3_Version__LessThan
 # `Recover` (a hypothesis), the cluster's `Version` (for `databaseFileMissing`'s `clusterVersionMono`)
 membership_RaftCluster__Recover+Folded: ?
 bootstrappedCluster__Finalize: membership_RaftCluster__ID+O membership_RaftCluster__SetID schema_NewMembershipBackend membership_RaftCluster__SetBackend+Fresh RaftCluster__Members membership_ValidateMaxLearnerConfig RaftCluster__IsIDRemoved etcdserver_bootClusterRows membership_RaftCluster__Recover+Folded RaftCluster__Version bootstrappedCluster__databaseFileMissing
+# (i85 A1 part 2, 2026-12-10) the first start's case (`Finalize.specFirst`, `spec_fresh`'s conclusion) over the first
+# arm's callees only: no `Recover.specFolded`, `Version`, `databaseFileMissing`
+bootstrappedCluster__Finalize+First: membership_RaftCluster__ID+O membership_RaftCluster__SetID schema_NewMembershipBackend membership_RaftCluster__SetBackend+Fresh RaftCluster__Members membership_ValidateMaxLearnerConfig RaftCluster__IsIDRemoved etcdserver_bootClusterRows
 # (bootstrap restart S3, 2026-11-30) the haveWAL branch's raft record over `MemoryStorage`'s restart arm, and
 # the owned cluster's `Members()` (`bootstrapClusterWithWAL`'s, before any lock invariant). Not linked here:
 # `bootstrapClusterWithWAL` itself (proved), whose `IsDirWriteable` callee is proved at every file-extension
@@ -1226,6 +1229,9 @@ schema_Validate: schema_unsafeValidate
 # call; StorageVersion itself not proved: the running server has no meta view of its current backend, notes/STATUS.md)
 schema_DetectSchemaVersion: schema_UnsafeDetectSchemaVersion
 etcdserver_bootstrapBackend: config_ServerConfig__BackendPath etcdserver_bootstrapBackendExistFree NewConsistentIndex storage_NewBackendHooks storage_OpenBackend consistentIndex__SetBackend backend__BatchTx schema_CreateMetaBucket consistentIndex__ConsistentIndex zap_Logger__Info zap_Uint64 storage_BackendHooks__OnPreCommitUnsafe consistentIndex__UnsafeSave batchTxBuffered__UnsafePut batchTxBuffered__UnsafeRange schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket =mvcc.api.mvccApi_mvccW_alloc_law_holds etcdserver_bootstrapBackendMetaSnap etcdserver_bootstrapBackendExistHolds etcdserver_recoverSnapshot backend__Size backend__SizeInUse go_humanize_Bytes zap_Int64 zap_String schema_Validate zap_Logger__Error zap_Error backend__Close
+# (i85 A1 part 2, 2026-12-10) the first start's case (`bootstrapBackend.specFirst`, `spec_fresh`'s conclusion) over
+# the first arm's callees only: no `recoverSnapshot` (`ConfState.String`), no `existHolds`
+etcdserver_bootstrapBackend+First: config_ServerConfig__BackendPath etcdserver_bootstrapBackendExistFree NewConsistentIndex storage_NewBackendHooks storage_OpenBackend consistentIndex__SetBackend backend__BatchTx schema_CreateMetaBucket consistentIndex__ConsistentIndex zap_Logger__Info zap_Uint64 storage_BackendHooks__OnPreCommitUnsafe consistentIndex__UnsafeSave batchTxBuffered__UnsafePut batchTxBuffered__UnsafeRange schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket =mvcc.api.mvccApi_mvccW_alloc_law_holds etcdserver_bootstrapBackendMetaSnap backend__Size backend__SizeInUse go_humanize_Bytes zap_Int64 zap_String schema_Validate zap_Logger__Error zap_Error backend__Close
 # (bootstrap restart S6, 2026-12-03, P1/P2) `bootstrapBackend`'s restart arm on the crash contract's files, maybe
 # torn (`bootstrapBackend.specRestartT`), over `recoverSnapshot.specT` (pending, as `recoverSnapshot`: proved,
 # `recoverSnapshot.wp_proofT`, over the `?` law `wal.ValidSnapshotEntries.tornLaw` and `recoverSnapshot`'s callees, which
@@ -1251,6 +1257,9 @@ config_ServerConfig__MemberDir: datadir_ToMemberDir
 zap_Uint:
 fmt_ErrorfWrap:
 etcdserver_bootstrap: etcdserver_bootstrapSnapshot etcdserver_bootstrapBackend etcdserver_bootstrapBackendExistFree etcdserver_bootstrapCluster bootstrapStorage bootstrappedCluster__Finalize bootstrapRaft bootstrappedBackend__Close etcdserver_bootFsTouchData etcdserver_bootFsTouchMember etcdserver_bootFsWalExist config_ServerConfig__MemberDir config_ServerConfig__WALDir config_ServerConfig__PeerDialTimeout rafthttp_NewRoundTripper go_humanize_Bytes zap_Logger__Warn zap_Logger__Info zap_Uint zap_String zap_Int fmt_ErrorfWrap
+# (i85 A1 part 2, 2026-12-10) the first start over the first-start cases of `bootstrapBackend` and `Finalize`
+# (`bootstrap.wp_proofFirst`): only the first start's pending hypotheses
+etcdserver_bootstrap+First: etcdserver_bootstrapSnapshot etcdserver_bootstrapBackend+First etcdserver_bootstrapCluster bootstrapStorage bootstrappedCluster__Finalize+First bootstrapRaft bootstrappedBackend__Close etcdserver_bootFsTouchData etcdserver_bootFsTouchMember etcdserver_bootFsWalExist config_ServerConfig__MemberDir config_ServerConfig__WALDir config_ServerConfig__PeerDialTimeout rafthttp_NewRoundTripper go_humanize_Bytes zap_Logger__Warn zap_Logger__Info zap_Uint zap_String zap_Int fmt_ErrorfWrap
 # (bootstrap restart S5, 2026-12-03, the tenth session) `bootstrap` at a crash restart whose backend is at or above
 # the WAL's base (the crash contract's case 1, `bootstrap.specRestartBranch`, the files not torn), over the restart's
 # callees. Pending (`?`), each a hypothesis of `wp_bootstrapRestartBranch`: `bootstrapWALFromSnapshot` (proved, over

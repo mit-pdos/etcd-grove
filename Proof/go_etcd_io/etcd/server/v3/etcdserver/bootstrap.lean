@@ -8,6 +8,7 @@ the laws of `BootParts.lean`. Lean-first; claim #34, stage 3 (2026-11-23),
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrap
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapFirstStart
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapSnapshot
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootSnapFresh
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackend
@@ -51,13 +52,14 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [MemStorReg GF]
 
-theorem bootstrap.wp_proof
+/-- (i85 A1 part 2, 2026-12-10) **`bootstrap`'s first start over the first-start specs of `bootstrapBackend` and
+`Finalize`** (`specFirst`, `spec_fresh`'s conclusions), whose proofs take none of the restart's hypotheses. -/
+theorem bootstrap.wp_proofFirst
     (hSnap : bootstrapSnapshot.spec (GF := GF) (hG := hG))
-    (hBack : bootstrapBackend.spec (GF := GF) (hG := hG))
-    (hExF : bootstrapBackend.existFree.law (GF := GF) (hG := hG))
+    (hBack : bootstrapBackend.specFirst (GF := GF) (hG := hG))
     (hClus : bootstrapCluster.spec (GF := GF) (hG := hG))
     (hStor : bootstrapStorage.spec (GF := GF) (hG := hG))
-    (hFin : bootstrappedCluster.Finalize.spec (GF := GF) (hG := hG))
+    (hFin : bootstrappedCluster.Finalize.specFirst (GF := GF) (hG := hG))
     (hRaft : bootstrapRaft.spec (GF := GF) (hG := hG))
     (hClose : bootstrappedBackend.Close.spec (GF := GF) (hG := hG))
     (hTouchD : bootFs.touchData.law (GF := GF) (hG := hG))
@@ -74,11 +76,11 @@ theorem bootstrap.wp_proof
     (hStr : zap.String.spec (GF := GF) (hG := hG))
     (hInt : zap.Int'.spec (GF := GF) (hG := hG))
     (hWrap : fmt.ErrorfWrap.spec (GF := GF) (hG := hG)) :
-    bootstrap.spec (GF := GF) (hG := hG) := by
+    bootstrap.specFirst (GF := GF) (hG := hG) := by
+  show bootstrap.spec (GF := GF) (hG := hG)
   -- (bootstrap restart S4-B) the first start's cases of the four callees' specs
   have hClus := bootstrapCluster.spec_fresh hClus
   have hStor := bootstrapStorage.spec_fresh hStor
-  have hFin := bootstrappedCluster.Finalize.spec_fresh hFin
   have hRaft := bootstrapRaft.spec_fresh hRaft
   intro _ _ cfg U γ N Lk Ir Hnf Hidr Hune HU Hfips HiOk Hvs Hlog Hmem
   wp_start as ⟨%Hpure, #Hzlg, Hfg, Hvoff, #Hro, Hrauth, Hres, #Htp, HLB, HIr, #Hnet⟩
@@ -201,7 +203,7 @@ theorem bootstrap.wp_proof
   wp_apply (hExist cfg) $$ [Hwa] as Hwp
   · iframe #; iunfold bootFs.walPart; iframe Hwa; ipureintro; exact Hwd
   -- `bootstrapBackend(cfg, false)`
-  wp_apply (bootstrapBackend.spec_fresh hBack hExF cfg N γ.cl Lk Ir Hlen Hcok Hwb Hdb) $$ [Hfg Hvoff Hff HLB HIr]
+  wp_apply (hBack cfg N γ.cl Lk Ir Hlen Hcok Hwb Hdb) $$ [Hfg Hvoff Hff HLB HIr]
     as %bkl %berr ⟨%Hberr, %bk, %γA, %cil, %d, %D, Hbk, %Hbk0, Hrows, Hnew, Hwbt⟩
   · iframe Hfg Hvoff Hff Htp HLB HIr; iframe #
   subst Hberr
@@ -336,6 +338,34 @@ theorem bootstrap.wp_proof
   -- (AR-10 graceful rows, 2026-12-03) the data and member directories (`bootstrapSnapshot`'s, of
   -- `bootFs.touchMember.law`'s data directory's leftover)
   iexact HrDirs
+
+/-- `bootstrap.spec` over the full specs of its callees: `bootstrap.wp_proofFirst` over their first-start cases. -/
+theorem bootstrap.wp_proof
+    (hSnap : bootstrapSnapshot.spec (GF := GF) (hG := hG))
+    (hBack : bootstrapBackend.spec (GF := GF) (hG := hG))
+    (hExF : bootstrapBackend.existFree.law (GF := GF) (hG := hG))
+    (hClus : bootstrapCluster.spec (GF := GF) (hG := hG))
+    (hStor : bootstrapStorage.spec (GF := GF) (hG := hG))
+    (hFin : bootstrappedCluster.Finalize.spec (GF := GF) (hG := hG))
+    (hRaft : bootstrapRaft.spec (GF := GF) (hG := hG))
+    (hClose : bootstrappedBackend.Close.spec (GF := GF) (hG := hG))
+    (hTouchD : bootFs.touchData.law (GF := GF) (hG := hG))
+    (hTouchM : bootFs.touchMember.law (GF := GF) (hG := hG))
+    (hExist : bootFs.walExist.law (GF := GF) (hG := hG))
+    (hMemberDir : config.ServerConfig.MemberDir.spec (GF := GF) (hG := hG))
+    (hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
+    (hPDT : config.ServerConfig.PeerDialTimeout.spec (GF := GF) (hG := hG))
+    (hNRT : rafthttp.NewRoundTripper.spec (GF := GF) (hG := hG))
+    (hBytes : go_humanize.Bytes.spec (GF := GF) (hG := hG))
+    (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
+    (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
+    (hUint : zap.Uint.spec (GF := GF) (hG := hG))
+    (hStr : zap.String.spec (GF := GF) (hG := hG))
+    (hInt : zap.Int'.spec (GF := GF) (hG := hG))
+    (hWrap : fmt.ErrorfWrap.spec (GF := GF) (hG := hG)) :
+    bootstrap.spec (GF := GF) (hG := hG) :=
+  bootstrap.wp_proofFirst hSnap (bootstrapBackend.specFirst_of_spec hBack hExF) hClus hStor
+    (bootstrappedCluster.Finalize.specFirst_of_spec hFin) hRaft hClose hTouchD hTouchM hExist hMemberDir hWALDir hPDT hNRT hBytes hWarn hInfo hUint hStr hInt hWrap
 
 end proof
 
