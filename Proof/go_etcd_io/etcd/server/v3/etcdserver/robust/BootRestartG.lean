@@ -600,6 +600,13 @@ theorem bootRestartG.okRK [inj : go.BasicIntoValInj]
   iNamed Hcl
   ihave ⟨Hmem, #Hmembers, %Hclnn⟩ := hRows bc.cl' cid _ ps dir hsort hdir $$ [Hmem]
   · iframe Hmem; iframe #
+  -- (lease 7(b)) the members' peer URLs the directory's
+  ihave #Hrcd : srvClusterDir (GF := GF) bc.cl' dir $$ []
+  · iunfold srvClusterDir
+    iexists _
+    iframe Hrcu
+    ipureintro
+    exact memUrls_dir_of_sorted _ ps dir hsort hdir
   iunfold bootRaftBuiltR at Hr
   iNamed Hr
   iunfold bootBackendRowsRAtX at Hbe
@@ -614,7 +621,7 @@ theorem bootRestartG.okRK [inj : go.BasicIntoValInj]
   iunfold bootPathRow at Hpath
   iframe Hb Hsto Hbk Hbw Hbc Hbv Hss Hc Hlok Hreg Hrauth Hmlock Hpeers Hcl Hrc Hcid Hclg Hvcn
     Hrms Hmembers HclBe Hmem HisCI HbtEnd Hcons Hbh Hthr Happ Hown Hrt HmetaB HmetaSnap HhkAt
-    Hnew Hlate Hpath Hbfile Hdirs
+    Hnew Hlate Hpath Hbfile Hdirs Hrcd
   obtain ⟨hcfg, hhb, hlg, hcid⟩ := Hraft
   isplitr
   · iexact Hprt

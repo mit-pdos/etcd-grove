@@ -18,8 +18,8 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/robust/Results\.lean$
 axiom Client.Close.wp_proof 18181775933652848737
-axiom EtcdServer.monitorClusterVersions.wp_proof 16247533699988521197
-axiom EtcdServer.monitorStorageVersion.wp_proof 6641130659487241848
+axiom EtcdServer.monitorClusterVersions.wp_proof 1761873226372993813
+axiom EtcdServer.monitorStorageVersion.wp_proof 12215290444667509548
 axiom Perennial.go_etcd_io.etcd.client.v3.initFuncsOk 17050912225716068501
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.initFuncsOk 9560925219918067075
 axiom Perennial.google_golang_org.grpc.grpclog.initFuncsOk 2973637138835603936
@@ -32,7 +32,7 @@ axiom WithRequireLeader.wp_proof 14055810508109706307
 axiom backend.newBoltLoggerZap.wp_proof 3618102420440249651
 axiom binary.WriteUint8.wp_proof 13110954387036021724
 axiom context.WithValue.wp_proof 13744561784143388721
-axiom etcd_dist.NewPeerHandler_dist.wp_proof 14573701986697816273
+axiom etcd_dist.NewPeerHandler_dist.wp_proof 1091701613382023741
 axiom etcd_dist.RequestProgress_dist.wp_proof 14031775202976364628
 axiom etcd_dist.Watch_dist.wp_proof 8957564061782596214
 axiom etcd_dist.authd.Auth_AuthEnable_dist.wp_proof 3412804733373375336
@@ -60,7 +60,7 @@ axiom http.ReadAll_resp_ok 2917680029721951116
 axiom http.ReadFull_resp_ok 5635936884599220062
 axiom http.RespCloseAny_ok 2353879038106368784
 axiom http.RespClose_ok 5792789483315630972
-axiom http.Serve_ok 2089904786617723099
+axiom http.Serve_ok 9755444168082474434
 axiom http.URLStringAny_ok 6077668984987763764
 axiom http.URLString_ok 6870241916195485172
 axiom http.WithContext_ok 7315189238634370149
