@@ -31,7 +31,6 @@ axiom EtcdServer.rangeStream.wp_proof 17524490188899057807
 axiom NewLoggableTxnRequest.wp_proof 5808058595387938442
 axiom NewRaftLoggerZap.wp_proof 7308638612163059999
 axiom RangeRequest.String.wp_proof 1657697191162851352
-axiom auth.NewAuthStore.wp_proof 13924001061173305661
 axiom auth.authStore.AuthInfoFromTLS.wp_proof 1249759941698737011
 axiom auth.newTokenProviderJWT.wp_proof 16202854919708015676
 axiom auth.redactToken.wp_proof 17203438285176876250
