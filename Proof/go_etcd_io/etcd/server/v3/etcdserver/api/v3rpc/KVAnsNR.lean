@@ -614,7 +614,8 @@ theorem raftKV_of_serverNR [_root_.Perennial.context.Assumptions]
   · iapply raftKV_of_serverM hPut hDel hRange hTxn hKV hsh hP hR hCl hID hMID hTerm hLead
       s E ρ γr wl c F d n tok
     iframe #; ipureintro; exact Hany
-  iunfold raftKV at HM ⊢
+  iunfold raftKV at HM
+  iunfold raftKV
   icases HM with ⟨-, #HPut, #HDel, -, #HGet⟩
   isplitr
   · iapply kvRangeOk_of_serverNR hRange s E ρ γr wl c F d n tok hau; iframe #; ipureintro; exact Hany
