@@ -1151,7 +1151,8 @@ bootstrappedWAL__catchUpWithBackend: schema_ReadConsistentIndex HardState__GetCo
 # (bootstrap restart S4-A, 2026-12-02) nor is `recoverSnapshot` (proved, over `ValidSnapshotEntries.specFilesR`,
 # walpb's `GetTerm`/`GetIndex`, which are proved in the WAL Link, and `RecoverSnapshotBackend`, `SetBackend`,
 # `ConsistentIndex`): S5 links it with `bootstrapBackend`'s restart arm (notes/bootstrap-restart-s4a.md)
-zap_Logger__Named: ?
+# (i85-zapnamed, 2026-12-10) zap's `Named` proved over its code (`clone`, `strings.Join`; until then a hypothesis)
+zap_Logger__Named: =_root_.Perennial.strings.wp_Join
 raftConfig: zap_Logger__Named NewRaftLoggerZap
 # (#85, 2026-12-05) under the shared cluster's lock, over `memIdsOk` (ledger 2026-12-04)
 membership_RaftCluster__MemberIDs+Mem: sort_Sort types_IDSlice__Len types_IDSlice__Less types_IDSlice__Swap
