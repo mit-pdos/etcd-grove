@@ -94,6 +94,7 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   iintro ⟨Hown, HR⟩
   iunfold _root_.Perennial.go_etcd_io.etcd.server.v3.storage.regNames at HR
   wp_auto
+  iapply wp_fupd
   wp_apply wp_GlobalAlloc (V := GoString) maxQuotaSize _ as HmaxQuotaSize
   wp_apply wp_GlobalAlloc (V := GoString) DefaultQuotaSize _ as HDefaultQuotaSize
   wp_apply wp_GlobalAlloc (V := _root_.Perennial.sync.Once) quotaLogOnce _ as HquotaLogOnce
@@ -193,8 +194,20 @@ theorem wp_initialize'_res [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
     try iframe #
     try iPkgInit
   iclear HR
+  ipersist HquotaBackendBytes
+  ipersist HDefaultQuotaSize
+  ipersist HmaxQuotaSize
+  imod (_root_.Perennial.sync.init_Once _ iprop(True) iprop(True) ⊤) $$ [HquotaLogOnce] with #HOnce
+  · iframe
   iframe Hown
+  imodintro
+  isplitr
+  · ipureintro
+    exact isPanic_intoVal _
   is_pkg_init_finish
+  imodintro
+  unfold go_etcd_io.etcd.server.v3.storage.quotaInit
+  iframe #
 
 /-- Perennial's form with the rights to register the closure's metric names (decision D16),
 from `wp_initialize'_res`. -/
