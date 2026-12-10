@@ -35,66 +35,6 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics fsExt] [FsSemO
   [GoGlobalContext] [go.BasicIntoValInj]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF] [W : WalGS GF]
 
-/- Copies of `os.osSpine_unsnoc`/`os.osPathS_unchild` (`Proof/os/MkdirAllParts.lean`) without that
-section's `go.Semantics`/`os.Assumptions` instances, which the invariant-level lemmas here lack. -/
-/-- A spine ends with its last component's claim. -/
-theorem nc_osSpine_unsnoc (cs : List GoString) (c : GoString) (j0 : Ino) (dq : DFrac) (J : Ino) :
-    osSpine (GF := GF) j0 (cs ++ [c]) dq J ⊢ ∃ (j : Ino) (h : NamesH), osSpine j0 cs dq j ∗
-      osNames j (.only [c]) dq h ∗ ⌜h.cur !! c = some (.dir J)⌝ := by
-  induction cs generalizing j0 with
-  | nil =>
-    rw [List.nil_append, osSpine_cons]
-    iintro ⟨%h, %J', Hn, %hJ, Hs⟩
-    isimp only [osSpine_nil] at Hs
-    icases Hs with %he
-    subst he
-    iexists j0, h
-    rw [osSpine_nil]
-    iframe
-    isplitl [] <;> ipureintro
-    · rfl
-    · exact hJ
-  | cons x cs ih =>
-    rw [List.cons_append, osSpine_cons]
-    iintro ⟨%h, %J', Hn, %hJ, Hs⟩
-    icases ih J' $$ Hs with ⟨%j, %h', Hs, Hn', %hc⟩
-    iexists j, h'
-    rw [osSpine_cons]
-    iframe
-    isplitl [] <;> ipureintro
-    · exact hJ
-    · exact hc
-
-/-- A spine to `d/b` and a spine to `d` give back a whole spine to `d` and the claim on `b`. -/
-theorem nc_osPathS_unchild (R : Roots) (d b : GoString) (j J : Ino) (e a : Qp) (hb : NameOk b) :
-    osPathS (GF := GF) R (child d b) (DFrac.own e) J ∗ osPathS R d (DFrac.own a) j ⊢
-      ∃ h, osPathS R d (DFrac.own (e + a)) j ∗ osNames j (.only [b]) (DFrac.own e) h ∗
-        ⌜h.cur !! b = some (.dir J)⌝ := by
-  unfold osPathS
-  iintro ⟨⟨%r, %j0, %cs, %hp, Hs⟩, ⟨%r', %j0', %cs', %hp', Hs'⟩⟩
-  obtain ⟨hR, hm, hcs, he⟩ := hp
-  obtain ⟨-, hm', hcs', rfl⟩ := hp'
-  rw [← joinPath_snoc] at he
-  have hcsb : ∀ x ∈ cs' ++ [b], NameOk x := by
-    intro x hx; simp only [List.mem_append, List.mem_singleton] at hx
-    rcases hx with hx | rfl
-    · exact hcs' x hx
-    · exact hb
-  obtain ⟨hrj, rfl⟩ := root_split_unique hR hm' hm hcsb hcs he
-  simp only [Prod.mk.injEq] at hrj
-  obtain ⟨rfl, rfl⟩ := hrj
-  icases nc_osSpine_unsnoc cs' b j0' (DFrac.own e) J $$ Hs with ⟨%j'', %h, Hs, Hn, %hJ⟩
-  icases osSpine_join cs' j0' e a j'' j $$ [Hs Hs'] with ⟨%hj, Hs⟩
-  · isplitl [Hs]; iexact Hs; iexact Hs'
-  subst hj
-  iexists h
-  isplitl [Hs]
-  · iexists _, _, cs'
-    iframe
-    ipureintro; exact ⟨hR, hm', hcs', rfl⟩
-  iframe
-  ipureintro; exact hJ
-
 /-- **A path to a registered WAL's directory**, lent by the invariant (see the file header): with no
 pending registration and loans `Lo` out, the loan `(nm, q)` added. -/
 theorem walInvBody_dirPath (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
@@ -228,7 +168,7 @@ theorem walInvBody_dirPathRet (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr :
   unfold nameShare
   icases Hn with ⟨%q0, %hn, Hn, %hq⟩
   obtain ⟨hqv, hnok, hwnm, hcur⟩ := hq
-  icases nc_osPathS_unchild R r nm jr j q qs hnok $$ [Hp Hsp] with ⟨%hn', Hsp, Hn', %-⟩
+  icases Fs.osPathS_unchild R r nm jr j q qs hnok $$ [Hp Hsp] with ⟨%hn', Hsp, Hn', %-⟩
   · iframe
   icases osNames_agree (L := hG.goose_localGS) jr (.only [nm]) _ _ hn' hn $$ Hn' Hn with %e1
   subst e1

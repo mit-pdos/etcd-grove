@@ -222,7 +222,7 @@ theorem walInv_readCommitReg {Lo : List (GoString × Qp)} (C : WalCodec) (Mr : W
     (hnm : ∀ g ∈ gs, hj0.cur !! g.name = some (.file g.ino))
     (hdrop : ∃ kk, (walNames hj0.cur).drop kk = gs.map (·.name))
     (hsz : ∀ g ∈ gs, g.om.size = g.bs.length) (hgl : gs.getLast? = some gl)
-    (Pre Pre2 : WalDur → Prop) (pf : WalDur → Nat) (Q : WalDur → IProp GF) (ic : Nat)
+    (Pre Pre2 : WalDur → Prop) (pf : WalDur → Nat) (Q : WalDur → IProp GF) (ic : Nat) (Pt : Prop)
     (hPre : ∀ dc d lay kk, Pre dc → walDurLe { dc with unl := max dc.unl (pf dc) } d →
       WalAbsD C Mr d lay hj0.cur → lay.segs.drop kk = gs → segStart lay.cuts (lay.first + kk) ≤ pf dc) :
     ⊢ walInv (L := hG.goose_localGS) (W := W) C Mr R jr r -∗ osSharedInv (L := hG.goose_localGS) R -∗
@@ -231,7 +231,7 @@ theorem walInv_readCommitReg {Lo : List (GoString × Qp)} (C : WalCodec) (Mr : W
       walTailsFrag (W := W) ∅ -∗ walNamesFragS (W := W) ⟨none, none, Lo⟩ -∗
       ([∗list] g ∈ gs, osMeta (L := hG.goose_localGS) g.ino (DFrac.own (1 : Qp).half) g.om ∗
         osBytes (L := hG.goose_localGS) g.ino 0 (DFrac.own (1 : Qp).half) g.bs) -∗
-      walOpening (W := W) w dir sn ic -∗
+      walOpening (W := W) w dir sn ic -∗ (⌜Pt⌝ ∨ walTornI (W := W) dir ic) -∗
       (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ AU <{ ∃∃ d : WalDur, walDiskAtI (W := W) dir ic d ∗ ⌜Pre d⌝ ∗ (⌜Pre2 d⌝ ∨ walTornI (W := W) dir ic) }>
         @ walAuMask, ∅
         <{ walDiskAtI (W := W) dir ic { d with unl := max d.unl (pf d) },
@@ -258,8 +258,8 @@ theorem walInv_readCommitReg {Lo : List (GoString × Qp)} (C : WalCodec) (Mr : W
           InArea r dir nm ∧ NameOk nm ∧ hn.cur !! nm = some (.dir j) ∧
           ClaimCoh hn jr (.only [nm]) ∧
           (∀ z, gl.om.zf = some z → gl.om.size ≤ z) ∧ (∀ y ∈ gl.bs, y = Fs.durB y.1) ∧
-          CloseLeftOk X hj0 lay.segs gl ∧ (Pre2 dc ∨ (TailTorn C Mr d lay ∧ TornHandle C Mr d lay))⌝ := by
-  iintro #Hinv #Hsi Hnc #Hk Hn Htf Hnf Hh Ho Hau
+          CloseLeftOk X hj0 lay.segs gl ∧ ((Pre2 dc ∧ Pt) ∨ (TailTorn C Mr d lay ∧ TornHandle C Mr d lay))⌝ := by
+  iintro #Hinv #Hsi Hnc #Hk Hn Htf Hnf Hh Ho #Htor Hau
   imod walInv_open (L := hG.goose_localGS) C Mr R jr r ⊤ CoPset.subseteq_top $$ Hinv Hnc
     with ⟨⟨%s, Hb⟩, Hnc, Hcl⟩
   -- the client's update (committed unchanged below); W1 Type bytes: its `Pre2`, or the incarnation torn
@@ -291,8 +291,15 @@ theorem walInv_readCommitReg {Lo : List (GoString × Qp)} (C : WalCodec) (Mr : W
   clear hsd'
   generalize unlSt s dir (pf dc) = s
   icases walOpening_incQ (W := W) w dir sn ic $$ Ho with ⟨%IQ, HIQ, %hIQ, Ho⟩
+  -- R1: the client's `Pt`, or the incarnation torn (with the update's own disjunct)
+  ihave #Hz2 : (⌜Pre2 dc ∧ Pt⌝ ∨ walTornI (W := W) dir ic) $$ []
+  · icases Htor with (%hpt | #Ht2)
+    · icases Hz with (%hz | #Ht)
+      · ileft; ipureintro; exact ⟨hz, hpt⟩
+      · iright; iexact Ht
+    · iright; iexact Ht2
   imod walInvBody_readReg (L := hG.goose_localGS) C Mr R jr r s dir ic IQ hIQ j X hj0 gs gl hnm hdrop hsz hgl
-    (Pre2 dc) $$ Hb Hk HIQ Hn Htf Hh Hz with ⟨%d, %lay, %kk, %γ, %hrs, %hz2, Hb, -, HIQ, Hn, Htf, Hpt, Hv, Hh⟩
+    (Pre2 dc ∧ Pt) $$ Hb Hk HIQ Hn Htf Hh Hz2 with ⟨%d, %lay, %kk, %γ, %hrs, %hz2, Hb, -, HIQ, Hn, Htf, Hpt, Hv, Hh⟩
   imod walInvBody_past C Mr R jr r s $$ Hb with ⟨Hb, #Hp⟩
   imod walInvBody_nameClaim C Mr R jr r s dir ic IQ hIQ j X Lo $$ Hb Hnf Hk HIQ
     with ⟨Hb, HIQ, %nm, %q, %hn, Hnf, Hnn, %hnc⟩

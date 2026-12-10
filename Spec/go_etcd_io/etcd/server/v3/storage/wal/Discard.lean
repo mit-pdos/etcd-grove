@@ -12,6 +12,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.WalDisk
 public import GeneratedProof.go_etcd_io.etcd.server.v3.storage.wal
 public import Spec.go_uber_org.zap.Defs
 public import Proof.os.SharedAuX
+public import Spec.fmt.ErrorOk
 
 @[expose] public section
 
@@ -38,9 +39,11 @@ caller found it unsaved with `Unsaved` and removed the backend first: `bootstrap
 Two updates, since the client's view changes twice (ledger 2026-11-25, "wal.DiscardUnsaved" and "wal.Discard"):
 * `AU₁`, at the rename's commit: the WAL at `dir`, incarnation `ic`, becomes **unnamed** at incarnation
   `ic + 1` (between the rename and the fsync a crash may keep it or lose it, so every `walNamed dir ic` is
-  retired); given `walCleanI dir ic` (the caller's, persistent), its post holds `walCleanI dir (ic + 1)` (beside the disk, so that a
-  client serving it from an invariant has it at the commit: F2′, coordinator-E #84 7544113385), the
-  layout unchanged by the rename (hNS H7, N8 rev. 8, F2; ledger "hNS H7 N8 rev. 8 (F2)");
+  retired); its post holds `□ (walCleanI dir ic -∗ walCleanI dir (ic + 1))` (beside the disk, so that a
+  client serving it from an invariant has it at the commit: F2′, coordinator-E #84 7544113385): a clean WAL stays
+  clean, the layout unchanged by the rename (hNS H7, N8 rev. 8, F2; ledger "hNS H7 N8 rev. 8 (F2)"), and no
+  premise asks the caller for `walCleanI dir ic`, since `bootstrap` discards an unsaved WAL that may hold a
+  torn first `Save` (ledger 2026-12-09, "#92 H7-walarm: `wal.Discard.spec` without the clean premise");
 * `AU₂`, at the parent's fsync: no WAL at `dir`, incarnation `ic + 2` (a re-`Create`'s facts are of a new
   incarnation). Crash-aware (hNS H7, N8 rev. 7, coordinator-E #84 7505836826 item 7): built given the generation's
   `notCrashed`, which its commit gives back, as `Exist`'s and `Unsaved`'s, since it commits at a ghost step after the
@@ -56,7 +59,8 @@ can. Post: `nil` with both results, the token and `walAreaRes` back (the area's 
 name); an error from `RemoveAll` with nothing committed, both updates, the token and `walAreaRes` back (ledger
 2026-11-25, "wal.Discard's post had no arm for a failed `RemoveAll(dir.tmp)`"); an error from the fsync with
 `AU₁`'s result and `AU₂` unconsumed, the token and `walAreaRes` lost (the WAL left unnamed at `dir.tmp`, as
-`Create`'s failed arm leaves its WAL). (hNS H7, N8 rev. 9, G-D2, coordinator-E #84 7549400583; ledger "hNS H7 N8 rev. 9")
+`Create`'s failed arm leaves its WAL). Both errors are `fmtErrorOk` (ledger 2026-12-09, "#92 H7-discard2: `wal.Discard.spec`'s
+error arms say nothing of `err`"): `bootstrap` formats them. (hNS H7, N8 rev. 9, G-D2, coordinator-E #84 7549400583; ledger "hNS H7 N8 rev. 9")
 `AU₂` is given `AU₁`'s result `Q₁ d`, as `Create.specSrv`'s end update is given its `Q1`: a client serving `AU₂` from an
 invariant learns from `Q₁` that `AU₁` has committed; on success `Q₁` goes into `AU₂`, on the fsync's error both come
 back. -/
@@ -67,10 +71,10 @@ abbrev wal.Discard.spec (Mr : WalMarshal) : Prop :=
   FsNoErrOn (fun p => p = dir ∨ p = dir ++ go!".tmp" ∨ p = r) ∧ PathFits (dir ++ go!".tmp") ∧ PathFits dir →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
       WalFs.walAreaOk walCodec Mr R jr r ∗ WalFs.dirDurable r ∗ osPathS R r (DFrac.own qp) jr ∗
-      walAreaRes jr ∗ osCallPerm (callKey R r) 1 ∗ WalFs.walUnlockedTok ∗ WalFs.walCleanI dir ic ∗
+      walAreaRes jr ∗ osCallPerm (callKey R r) 1 ∗ WalFs.walUnlockedTok ∗
       osAUncX (L := hG.goose_localGS) (fun d : WalDur => WalFs.walDiskAtI dir ic d)
         (fun d (_ : Unit) => iprop(WalFs.walDiskAtI dir (ic + 1) { d with named := false } ∗
-          WalFs.walCleanI dir (ic + 1)))
+          □ (WalFs.walCleanI dir ic -∗ WalFs.walCleanI dir (ic + 1))))
         (fun d _ => Q₁ d) walAuMask ∗
       (∀ d : WalDur, Q₁ d -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
         AU <{ ∃∃ d' : WalDur, WalFs.walDiskAtI dir (ic + 1) d' }> @ walAuMask, ∅
@@ -78,16 +82,16 @@ abbrev wal.Discard.spec (Mr : WalMarshal) : Prop :=
     (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Discard)) (Val #lg)) (Val #dir))
   {{ (err : GoInterface), RET #err;
       osPathS R r (DFrac.own qp) jr ∗ osCallPerm (callKey R r) 1 ∗
-      ((⌜err ≠ interface.nil⌝ ∗ walAreaRes jr ∗ WalFs.walUnlockedTok ∗
+      ((⌜err ≠ interface.nil⌝ ∗ fmtErrorOk err ∗ walAreaRes jr ∗ WalFs.walUnlockedTok ∗
           osAUncX (L := hG.goose_localGS) (fun d : WalDur => WalFs.walDiskAtI dir ic d)
             (fun d (_ : Unit) => iprop(WalFs.walDiskAtI dir (ic + 1) { d with named := false } ∗
-              WalFs.walCleanI dir (ic + 1)))
+              □ (WalFs.walCleanI dir ic -∗ WalFs.walCleanI dir (ic + 1))))
             (fun d _ => Q₁ d) walAuMask ∗
           (∀ d : WalDur, Q₁ d -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
             AU <{ ∃∃ d' : WalDur, WalFs.walDiskAtI dir (ic + 1) d' }> @ walAuMask, ∅
               <{ WalFs.walAbsentI dir (ic + 2), COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q₂ }>)) ∨
         (⌜err = interface.nil⌝ ∗ walAreaRes jr ∗ WalFs.walUnlockedTok ∗ Q₂) ∨
-        (⌜err ≠ interface.nil⌝ ∗ ∃ d : WalDur, Q₁ d ∗
+        (⌜err ≠ interface.nil⌝ ∗ fmtErrorOk err ∗ ∃ d : WalDur, Q₁ d ∗
           (Q₁ d -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
             AU <{ ∃∃ d' : WalDur, WalFs.walDiskAtI dir (ic + 1) d' }> @ walAuMask, ∅
               <{ WalFs.walAbsentI dir (ic + 2), COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q₂ }>))) }}

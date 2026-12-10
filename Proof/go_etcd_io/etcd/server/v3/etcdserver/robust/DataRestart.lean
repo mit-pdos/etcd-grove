@@ -45,10 +45,11 @@ section pure
 variable [GooseExts]
 
 /-- **The recovery rename's outcome** (`OpenSnapshotBackend`, `storage/backend.go:66-79`: `<j>.snap.db` renamed over
-`db`): the backend is the received image `j`'s data, if `j` is a durable received image. The images are kept
-(`snapOk` stays stable; the file `<j>.snap.db` is gone, which `snaps` does not track past the rename). -/
-def dataRecoverAbs (d : DataAbs) (j : w64) : Option DataAbs :=
-  (d.snaps !! j).map fun Ds => { d with db := some Ds, pend := none }
+`db`): the backend is the renamed image's data `Ds`. The images are kept (`snapOk` stays stable; the file `<j>.snap.db`
+is gone, which `snaps` does not track past the rename). (D13 (1a), applied by H7 for proving-2, 2026-12-09: keyed by
+the image's data `Ds`, which the recovery reads in the component's registry `γs` (`dataRegAt`, from the snapshot
+directory's take), in place of `d.snaps !! j`: `snapSaved γd j` does not give `j ∈ d.snaps`, `notes/specs-only/ledger.md`.) -/
+def dataRecoverAbs (d : DataAbs) (Ds : backend.Data) : DataAbs := { d with db := some Ds, pend := none }
 
 /-- **The rename in flight, as a pending commit**: before `syncDir` (`backend.go:75`) a crash keeps the old `db` or the
 image's data, which is `DataAbs.pend`'s outcome set. -/
@@ -63,19 +64,10 @@ theorem dataAbsCrash_ren {d d' : DataAbs} {Ds : backend.Data} (hr : d.rest)
   · left; cases d; simp_all
   · right; simp only [Option.some.injEq] at hD; subst hD; rfl
 
-theorem dataRecoverAbs_some {d d' : DataAbs} {j : w64} (h : dataRecoverAbs d j = some d') :
-    ∃ Ds, d.snaps !! j = some Ds ∧ d' = { d with db := some Ds, pend := none } := by
-  unfold dataRecoverAbs at h
-  rcases hs : d.snaps !! j with _ | Ds
-  · rw [hs] at h; cases h
-  · rw [hs] at h; simp only [Option.map_some, Option.some.injEq] at h
-    exact ⟨Ds, rfl, h.symm⟩
-
 /-- The rename's sync settles it at the recovered state, which keeps the images and is at rest. -/
-theorem dataRecoverAbs_rest {d d' : DataAbs} {j : w64} (h : dataRecoverAbs d j = some d') :
-    d'.rest ∧ d'.snaps = d.snaps := by
-  obtain ⟨Ds, -, rfl⟩ := dataRecoverAbs_some h
-  exact ⟨rfl, rfl⟩
+theorem dataRecoverAbs_rest (d : DataAbs) (Ds : backend.Data) :
+    (dataRecoverAbs d Ds).rest ∧ (dataRecoverAbs d Ds).snaps = d.snaps :=
+  ⟨rfl, rfl⟩
 
 end pure
 
@@ -142,28 +134,34 @@ theorem dataDbName_share (L : GooseLocalGS GF) (c : DataN) (jd J i0 : Ino) (hjd 
 `dataCarry … true d`, which carries the client's payload at the backend's data `D`, D1), the generation's shared
 invariant (the carry's `dbLive D`, D7, 2026-12-09: until then a premise `D ≠ ∅`; it refutes `dataBkLeft`'s torn-`init`
 arm), allocate the
-data store of a new generation `g` at `run false` (the backend closed; `g` holds the payload pair `γdb` and the shot `γk`, D2), its
+data store of a new generation `g` at `run false` (the backend closed; `g` holds the payload pair `γdb` and the shot `γk`, D2;
+the open's constants `γdt` at `(x, D)`, D10), its
 crash-side token `γt` (the caller's crash handler's), and code's halves of the open's and record's pins. Exported
-beside it: `dataBorn`, the floor's lower bound at most `D`'s index, and the received images' saved indices. -/
+beside it: `dataBorn`, the floor's lower bound at most `D`'s index, and the received images' saved indices. The
+generation's birth mark `walBornG γbn` (the WAL store's, `walBootR.law`'s post; (a′), H7-d11 2026-12-09) names `g.γbn`:
+the raw directory's images are guarded by it before its invariant is allocated (`snapDirRaw_mono`). (MR9 check, applied
+by H7 2026-12-09) The allocation's restart prefix handle `snapDirPre` at the guarded images, which `bootRestartS`'s pre
+takes, is exported (it was dropped). -/
 theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : DataAbs) (D : backend.Data)
-    (hdb : d.db = some D) (E : CoPset) :
+    (hdb : d.db = some D) (E : CoPset) (γbn γpn γwt : GName) :
     ⊢ (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-      iprop(dataIdle L c cl true d -∗ dataCarry L c cl true d -∗ osSharedInv (L := atCtxD L) c.R ={E}=∗
-      ∃ (γt : GName) (g : DataG),
+      iprop(dataIdle L c cl true d -∗ dataCarry L c cl true d -∗ osSharedInv (L := atCtxD L) c.R -∗
+      walBornG γbn ={E}=∗
+      ∃ (γt : GName) (g : DataG), ⌜g.γbn = γbn ∧ g.γpn = γpn ∧ g.γwt = γwt⌝ ∗
         isDataStore c cl g γt ∗ token γt ∗ ghostVar g.γa (1 : Qp).half d ∗
-        dataBorn c.γf ∗ (∃ x : Nat, monoNatLbOwn c.γix x ∗ ⌜x ≤ cl.idx D⌝) ∗
+        snapDirPre (config.snapDirOf c.dd) c.γd (dataImgG c cl g) (dataRmG c g) ∗
+        dataBorn c.γf ∗ (∃ x : Nat, dataTakeFree g x ∗ monoNatLbOwn c.γix x ∗ ⌜x ≤ cl.idx D⌝) ∗
         ([∗map] i ↦ _Ds ∈ d.snaps, snapSaved c.γd i) ∗
-        ∃ J i0 : Ino, onFs (nameAtFQJ (config.backendPathOf c.dd) srvRowShare i0 J))) := by
+        ∃ J i0 : Ino, dataView g (.run false, J, i0) ∗
+          onFs (nameAtFQJ (config.backendPathOf c.dd) srvRowShare i0 J))) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-  iintro Hidle Hcarry #Hsi
+  iintro Hidle Hcarry #Hsi #Hbn
   iunfold dataIdle at Hidle
   icases Hidle with ⟨%hpend, Hidle⟩
   isimp only [↓reduceIte] at Hidle
   iunfold dataIdleBorn at Hidle
   icases Hidle with ⟨%jd, %J, %i0, %D', %hj, #Hsp, Hdn, Hcall, Hbk, Hkeep⟩
   obtain ⟨hjd, hD'⟩ := hj
-  ihave Hdn2 := dataDbName_share L c jd J i0 hjd $$ Hsi Hsp Hdn Hcall
-  icases Hdn2 with ⟨Hdn, Hcode⟩
   rw [hdb] at hD'
   cases hD'
   iunfold dataCarry at Hcarry
@@ -173,8 +171,43 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
   rw [hdb] at hD0
   cases hD0
   have hD : D ≠ ∅ := dbLive_ne hlive
-  have hxD := hx D hdb
-  ihave #Hxlb := monoNatLbOwn_get c.γix 1 x $$ Hx
+  have hxD := hx.1 D hdb
+  icases dataFloorA_lb c x $$ Hx with ⟨Hx, #Hxlb⟩
+  -- (gap (L), H7-restcrash 2026-12-09, (β′)) `γtk`: the generation's revival take, not yet made, at the boot floor `x`
+  -- (`dataTakeFree`): a half in the body's floor, a half code's; allocated before the snapshot directory's invariant,
+  -- whose removal facts name its mark (`dataRmG`, M′'s lend)
+  imod dghostVar_alloc (GF := GF) (((none : Option (Nat × Ino)), x) : Option (Nat × Ino) × Nat) with ⟨%γtk, Htf⟩
+  icases dghostVar_split γtk (((none : Option (Nat × Ino)), x) : Option (Nat × Ino) × Nat) (DFrac.own (1 : Qp).half)
+    (DFrac.own (1 : Qp).half) $$ [Htf] with ⟨Htb, Htf⟩
+  · rw [DFrac.op_own, Qp.half_add_half]; iexact Htf
+  -- the snapshot directory's invariant, allocated from its raw form (restcrash option 1)
+  iunfold dataDbNameW at Hdn
+  icases Hdn with ⟨%hfs, Hdn⟩
+  obtain ⟨⟨Sc, okc, hasc, nec⟩, hcx⟩ := hfs
+  have hSc : Sf = Sc := Hf.sem_eq.symm.trans hasc.sem_eq
+  subst hSc
+  iunfold dataSnapCall at Hcall
+  icases Hcall with ⟨%hcall, #Hoi, Hcp⟩
+  -- ((a′)) the images guarded by the generation's birth mark
+  ihave Hkeep := snapCrash.snapDirRaw_mono c.R (config.snapDirOf c.dd) c.γd (dataImg c cl)
+    (fun i D => iprop(walBornG γbn ∗ dataImg c cl i D)) (fun i : w64 => monoNatLbOwn c.γrm (uint.nat i + 1)) (fun i => iprop(walBornG γbn ∗ (monoNatLbOwn c.γrm (uint.nat i + 1) ∨
+      ∃ Js : Ino, iprop(∃ x0 : Nat, dghostVar γtk DFrac.discard ((some (uint.nat i, Js), x0) : Option (Nat × Ino) × Nat))))) $$ [] [] Hkeep
+  · iintro !> %i %D0 H; iframe Hbn H
+  · iintro !> %i H; iframe Hbn; ileft; iexact H
+  imod snapCrash.snapDirRaw_alloc (nec := nec) (atCtxD L) c.R (config.snapDirOf c.dd) c.γd
+    (fun i D => iprop(walBornG γbn ∗ dataImg c cl i D)) (fun i => iprop(walBornG γbn ∗ (monoNatLbOwn c.γrm (uint.nat i + 1) ∨
+      ∃ Js : Ino, iprop(∃ x0 : Nat, dghostVar γtk DFrac.discard ((some (uint.nat i, Js), x0) : Option (Nat × Ino) × Nat))))) E
+    $$ Hkeep Hoi Hsi with ⟨Hkeep, Hpre⟩
+  ihave Hcall : iprop(dataSnapCall L c) $$ [Hcp]
+  · iunfold dataSnapCall
+    isplitr; · ipureintro; exact hcall
+    iframe Hoi Hcp
+  ihave Hdn : iprop(dataDbNameW J i0) $$ [Hdn]
+  · iunfold dataDbNameW
+    isplitr; · ipureintro; exact ⟨_, hcx⟩
+    iexact Hdn
+  ihave Hdn2 := dataDbName_share L c jd J i0 hjd $$ Hsi Hsp Hdn Hcall
+  icases Hdn2 with ⟨Hdn, Hcode⟩
   -- the closed file
   ihave Hf : iprop(bbolt.fileHoldsMDurS i0 D) $$ [Hbk]
   · iunfold dataBkLeft at Hbk
@@ -191,7 +224,7 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
   ihave HS : iprop(∃ S : GMap w64 backend.Data, ghostMapAuth c.γs 1 S ∗
       ⌜∀ i D, d.snaps !! i = some D → S !! i = some D⌝ ∗ [∗map] i ↦ _D ∈ d.snaps, snapSaved c.γd i) $$ [HsC]
   · iunfold dataSnapsC at HsC
-    icases HsC with (HS | ⟨%he, -, Hs⟩)
+    icases HsC with (HS | ⟨%he, Hs⟩)
     · iexact HS
     · iexists (∅ : GMap w64 backend.Data)
       iframe Hs
@@ -201,18 +234,35 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
       · iapply BigSepM.bigSepM_empty.2; iempintro
   icases HS with ⟨%S, HS, %hS, #Hsaved⟩
   -- fresh names
+  -- (D10) the payload pair `γdb`, whole in the payload; the open's constants `γdt` at `(x, D)`, in halves
   imod ghostVar_alloc (GF := GF) (D, D) with ⟨%γdb, Hdb⟩
-  icases ghostVar_split_half γdb (1 : Qp) (D, D) $$ Hdb with ⟨Hdb1, Hdb2⟩
+  imod ghostVar_alloc (GF := GF) ((x, D) : Nat × backend.Data) with ⟨%γdt, Hdt⟩
+  icases ghostVar_split_half γdt (1 : Qp) ((x, D) : Nat × backend.Data) $$ Hdt with ⟨Hdt1, Hdt2⟩
+  imod dghostVar_alloc (GF := GF) false with ⟨%γrt, Hrt⟩
   imod dghostVar_alloc (GF := GF) (some i0 : Option Ino) with ⟨%γk', Hk⟩
   imod dghostVar_persist γk' 1 (some i0 : Option Ino) $$ Hk with #Hk
   imod dghostVar_alloc (GF := GF) (some γk : Option GName) with ⟨%γps, Hps⟩
   imod dghostVar_persist γps 1 (some γk : Option GName) $$ Hps with #Hps
-  imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Ino × backend.Data × GName) with ⟨%γpr, Hpr⟩
-  imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := GName × Ino) with ⟨%γpk, Hpk⟩
+  imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Ino × backend.Data × GName × DataO) with ⟨%γpr, Hpr⟩
+  imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := GName × Ino × DataO) with ⟨%γpk, Hpk⟩
   imod token_alloc (GF := GF) with ⟨%γt, Htt⟩
   imod ghostVar_alloc (GF := GF) d with ⟨%γa, Ha⟩
   icases ghostVar_split_half γa (1 : Qp) d $$ Ha with ⟨Ha1, Ha2⟩
-  let g : DataG := ⟨γps, γpr, γpk, γk', γdb, γa⟩
+  imod ghostVar_alloc (GF := GF) ((DataPh.run false, J, i0) : DataView) with ⟨%γv, Hv⟩
+  icases ghostVar_split_half γv (1 : Qp) ((DataPh.run false, J, i0) : DataView) $$ Hv with ⟨Hv1, Hv2⟩
+  -- (H7-d11) `γdr`: the first start's row state, which the body built
+  -- here (`.run false`) does not mention (only `dataDirs`, at `.first`/`.opened`/`.moved`); a fresh name all the same, so that no
+  -- two roles share one, its whole value dropped
+  imod ghostVar_alloc (GF := GF) ((i0, DirCl.whole ⟨∅, [], ∅⟩, (none : DataSub), D) : Ino × DirCl × DataSub × backend.Data)
+    with ⟨%γdr, -⟩
+  -- (H7-dataB) a first start's open names: fresh, unused at a restart
+  imod token_alloc (GF := GF) with ⟨%γfo, -⟩
+  imod token_alloc (GF := GF) with ⟨%γfic, -⟩
+  imod token_alloc (GF := GF) with ⟨%γfout, -⟩
+  let g : DataG := ⟨γps, γpr, γpk, γk', γdb, γa, γv, γdr, γbn, γpn, γwt, γtk, γfo, γfic, γfout, γdt, γrt⟩
+  -- the born arm's floor (`dataFloorT`) from the carry's strict one
+  icases dataFloorA_T c cl g x x noRec (Nat.le_refl x) $$ [Hx Htb] with Hx
+  · iframe Hx; iunfold dataTakeFree; iexact Htb
   -- the handles' registry
   imod inv_alloc dataHN E (dataHB c cl g) $$ [Hpr Hpk] with #Hreg
   · inext
@@ -222,6 +272,9 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
       isplitr
       · iunfold dataPin; iexact Hps
       iunfold snapHandle; iexists γl, γh
+      rw [show dataImgG c cl g = (fun i D => iprop(walBornG γbn ∗ dataImg c cl i D)) from rfl,
+        show dataRmG c g = (fun i => iprop(walBornG γbn ∗ (monoNatLbOwn c.γrm (uint.nat i + 1) ∨
+      ∃ Js : Ino, iprop(∃ x0 : Nat, dghostVar γtk DFrac.discard ((some (uint.nat i, Js), x0) : Option (Nat × Ino) × Nat))))) from rfl]
       iexact Hinv
     isplitl [Hpr]
     · iunfold dataReg; iexists 0, ∅; iframe Hpr
@@ -232,7 +285,7 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
       iapply BigSepM.bigSepM_empty.2; iempintro
   -- the store
   imod inv_alloc dataN E iprop(dataRep c cl g ∨ (crashed (hC := (atCtxD L).goose_crashGS) ∗ token γt))
-    $$ [Hx Hsp Hdn Hf HKB Hdb1 Hdb2 Htk HS Ha1] with #Hst
+    $$ [Hx Hsp Hdn Hv1 Hf HKB Hdb Hdt1 Hdt2 Htk HS Ha1 Hrt] with #Hst
   · inext
     ileft
     iunfold dataRep
@@ -240,42 +293,58 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
     isplitl [Ha1]; · iexact Ha1
     iexists (.run false)
     simp only [dataBodyAt]
-    iexists jd, J, i0, D, D, x
+    iexists jd, J, i0, D, D, x, g.o
     isplitr
     · ipureintro
       exact ⟨⟨hdb, .inl ⟨hpend, rfl⟩⟩, hjd, hxD, hxD, hlive, hlive⟩
-    iframe Hborn Hx Hsp Hdn Hk
-    isplitl [Hf HKB Hdb1]
+    iframe Hborn Hx Hsp
+    isplitl [Hdn Hv1]
+    · iunfold dataDbNameV
+      iframe Hdn
+      iunfold dataView
+      iexact Hv1
+    isplitl [Hf HKB Hdb Hdt2]
     · simp only [dataBkRun, Bool.false_eq_true, ↓reduceIte]
-      isplitr; · ipureintro; trivial
+      isplitr; · ipureintro; simp
       iunfold dataBkClosed
       iframe Hf
-      iunfold dataKB
-      iframe Hdb1 HKB
-    isplitl [Hdb2]
-    · iexact Hdb2
-    simp only [dataSnapsB, ↓reduceIte]
-    iexists γk
-    isplitr; · iunfold dataPin; iexact Hps
-    iframe Htk
-    iexists S
-    iframe HS Hsaved
-    ipureintro; exact hS
+      iapply dataKB_intro g.o cl x D hxD
+      iframe Hdb HKB Hdt2
+    isplitl [Hdt1]
+    · iexact Hdt1
+    isplitl [Htk HS]
+    · simp only [dataSnapsB, ↓reduceIte]
+      iexists γk
+      isplitr; · iunfold dataPin; iexact Hps
+      iframe Htk
+      iexists S
+      iframe HS Hsaved
+      ipureintro; exact hS
+    iunfold dataLive; iexact Hrt
   imodintro
   iexists γt, g
   iframe Htt Hborn Hsaved Ha2
+  isplitr; · ipureintro; exact ⟨rfl, rfl, rfl⟩
   isplitr
   · iunfold isDataStore
     isplitr; · iexact Hst
     iunfold dataH
     isplitr; · iexact Hsi
     iexact Hreg
-  isplitr
+  isplitl [Hpre]
+  · rw [show dataImgG c cl g = (fun i D => iprop(walBornG γbn ∗ dataImg c cl i D)) from rfl,
+      show dataRmG c g = (fun i => iprop(walBornG γbn ∗ (monoNatLbOwn c.γrm (uint.nat i + 1) ∨
+      ∃ Js : Ino, iprop(∃ x0 : Nat, dghostVar γtk DFrac.discard ((some (uint.nat i, Js), x0) : Option (Nat × Ino) × Nat))))) from rfl]
+    iexact Hpre
+  isplitl [Htf]
   · iexists x
     iframe Hxlb
+    isplitl [Htf]; · iunfold dataTakeFree; iexact Htf
     ipureintro; exact hxD
   iexists J, i0
-  iexact Hcode
+  iframe Hcode
+  iunfold dataView
+  iexact Hv2
 
 end boot
 
@@ -291,7 +360,7 @@ variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 open, until then one-shot from code's half): the commit invariant `bkHandle c cl g x` the open made is registered in
 the registry `γpk`; the pin is what `run true`'s `dataBkOpen` holds. The registry is opened with a later credit, outside
 any `osAUnc` update. -/
-theorem dataPin_addPk (c : DataN) (cl : DataCl GF) (g : DataG) (x : GName × Ino) :
+theorem dataPin_addPk (c : DataN) (cl : DataCl GF) (g : DataG) (x : GName × Ino × DataO) :
     ⊢ £ 1 -∗ dataH c cl g -∗ bkHandle c cl g x ={⊤}=∗ dataPinK g.γpk x := by
   iintro Hc #HH #Hbk
   iunfold dataH at HH
@@ -315,21 +384,28 @@ keep (`dataBkOpen`: the commit invariant's pin, its token and a credit), is the 
 state (the open changes no durable state). -/
 theorem dataRunOpen_split (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) :
     dataBodyAt c cl g d (.run false) ⊢
-      ∃ (i0 : Ino) (Dl : backend.Data), ⌜d.db = some Dl⌝ ∗ dataBkClosed g cl i0 Dl ∗
-        (dataBkOpen g i0 -∗ dataBodyAt c cl g d (.run true)) := by
+      ∃ (J i0 : Ino) (Dl : backend.Data), ⌜d.db = some Dl⌝ ∗ dataBkClosed g.o cl i0 Dl ∗
+        dataView g (.run false, J, i0) ∗
+        (dataBkOpen g g.o i0 -∗ dataView g (.run true, J, i0) -∗ dataBodyAt c cl g d (.run true)) := by
   simp only [dataBodyAt]
-  iintro ⟨%jd, %J, %i0, %Dl, %Dc, %x, %htie, Hborn, Hx, Hsp, Hdn, Hbk, Hk, Hγ, Hsn⟩
+  iintro ⟨%jd, %J, %i0, %Dl, %Dc, %x, %n, %htie, Hborn, Hx, Hsp, Hdn, Hbk, Hγ, Hsn, Hlv⟩
+  iunfold dataDbNameV at Hdn
+  icases Hdn with ⟨Hdn, Hv⟩
   simp only [dataBkRun, Bool.false_eq_true, ↓reduceIte]
   icases Hbk with ⟨%he, Hcl⟩
+  obtain ⟨he, rfl⟩ := he
   subst Dc
   obtain ⟨⟨h1, h2⟩, h3, h4, h5⟩ := htie
-  iexists i0, Dl
+  iexists J, i0, Dl
   isplitr; · ipureintro; exact h1
-  iframe Hcl
-  iintro Ho
-  iexists jd, J, i0, Dl, Dl, x
+  iframe Hcl Hv
+  iintro Ho Hv
+  iexists jd, J, i0, Dl, Dl, x, g.o
   isplitr; · ipureintro; exact ⟨⟨h1, h2⟩, h3, h4, h5⟩
-  iframe Hborn Hx Hsp Hdn Hk Hγ Hsn
+  iframe Hborn Hx Hsp Hγ Hsn Hlv
+  isplitl [Hdn Hv]
+  · iunfold dataDbNameV
+    iframe Hdn Hv
   try simp only [dataBkRun, ↓reduceIte]
   iexact Ho
 

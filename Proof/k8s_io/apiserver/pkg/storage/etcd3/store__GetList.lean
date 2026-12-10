@@ -35,6 +35,7 @@ public import Perennial.Proof.time.Link
 public import Perennial.Proof.fmt.Link
 public import Proof.github_com.mit_pdos.etcd_grove.PkgInitMemo
 public import Proof.fmt.SprintfPure
+public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 
 @[expose] public section
 
@@ -899,7 +900,7 @@ theorem store.GetList.wp_proof
             simp
           · rw [hn'2]
             have := hn'1
-            word
+            (clear_props_except [Hipn, Hlt, Hnu, Hpl, Hrp, Hrv, Hsp, Hspn, HtyOk, Hutf, hK, hKind, hP, hQ, hR0, hR0n, hcont, hk, hkl, hlim, hmatch, hmp, hn'1, hn63, hnev, hnev0, hnr, hrev0, hrk, hrv, hscl, htb]; word)
         · iframe
       cases hlr : lr
       · cases hhm : ch.hasMore'
@@ -945,7 +946,7 @@ theorem store.GetList.wp_proof
                 refine ⟨by simp, Or.inr (Or.inr ⟨by rw [hlimn]; word, ?_⟩)⟩
                 rw [hlimn, ← Hil']
                 have := Hiw.1
-                word
+                (clear_props_except [Hipn, Hlt, Hnu, Hpl, Hrp, Hrv, Hsp, Hspn, HtyOk, Hutf, hKind, hP, hQ, hR0, hcont, hge, hk, hkl, hlim, hmatch, hn63, hnr, hrk, hrv, htb]; word)
               · rw [show decide (sint.Z opts.Predicate'.Limit' ≤ sint.Z sl'.len) = false from
                   decide_eq_false hge]
                 wp_auto
@@ -958,7 +959,7 @@ theorem store.GetList.wp_proof
                 rw [hlimn, ← Hil'] at h2
                 have := Hiw.1
                 apply hge
-                word
+                (clear_props_except [Hil', Hipn, Hiw, Hlt, Hnu, Hpl, Hrp, Hrv, Hsp, Hspn, HtyOk, Hutf, h, hKind, hP, hQ, hR0, hR0n, hcont, hk, hkl, hlim, hlimn, hmatch, hn63, hnr, hrev0, hrk, hrv, htb]; word)
             · rw [show decide (sint.Z (W64 0) < sint.Z opts.Predicate'.Limit') = false from
                 decide_eq_false hp]
               wp_auto
@@ -1060,8 +1061,8 @@ theorem store.GetList.wp_proof
             ipureintro
             refine ⟨by omega, rfl, ⟨hR, hRle, hσb, hRn, hfrom', by omega, hst', hstm', hnf, ?_, ?_⟩,
               hemp, hpm⟩
-            · rw [hn'2]; word
-            · rw [hn'2]; word
+            · rw [hn'2]; (clear_props_except [Hipn, Hlt, Hnu, Hpl, Hrp, Hrv, Hsp, Hspn, HtyOk, Hutf, hHkP, hK, hKind, hP, hQ, hR, hR0, hR0n, hcont, hk, hkl, hlim, hmatch, hmp, hn'1, hn63, hnev, hnev0, hnr, hrev0, hrk, hrv, hscl, htb]; word)
+            · rw [hn'2]; (clear_props_except [Hipn, Hlt, Hnu, Hpl, Hrp, Hrv, Hsp, Hspn, HtyOk, Hutf, hHkP, hK, hKind, hP, hQ, hR, hR0, hR0n, hcont, hk, hkl, hlim, hmatch, hn'1, hn63, hnev, hnr, hrev0, hrk, hrv, htb]; word)
           · subst Hbv
             (try wp_auto)
             iexact HΨ

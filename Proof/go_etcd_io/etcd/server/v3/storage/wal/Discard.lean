@@ -9,7 +9,8 @@
 * `RemoveAll`'s error: nothing done, `dir.tmp` merged back (`discard_abortTmp`, as `Create`'s
   `create_abortTmp` with the merge's witness `b`: `nm` is registered, not in the area claim);
 * **U'** (`walInv_discardU`), the cleanup's pin (`walInv_pinClean`), **R** (`discAU`, `os.Rename.specDirSnc`:
-  `AU₁` at the rename's commit, given `walCleanI dir (ic + 1)` minted there, hNS H7 F2; the rename cannot fail under `FsNoErrOn`);
+  `AU₁` at the rename's commit, its post's wand `□ (walCleanI dir ic -∗ walCleanI dir (ic + 1))` from the bump's
+  record of the retired incarnation, hNS H7 F2, ledger 2026-12-09 #92 H7-walarm; the rename cannot fail under `FsNoErrOn`);
 * the parent's fsync (`syncDir`): its error leaves `AU₂` and `AU₁`'s result with the caller (N8 rev. 9: `AU₂` given `Q₁`); its `nil` gives `osCommitLb` past
   the rename, **S** (`walInv_discardS`: `AU₂`) and the area back (`walInv_discardBack`).
 Lean-first.
@@ -33,6 +34,8 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.wal.DiscardSteps
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.DiscardR
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.DiscardS
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.DiscardBack
+public import Proof.syscall.ErrorOk
+public import Proof.os.ErrnoPathErr
 
 @[expose] public section
 
@@ -64,6 +67,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [W : WalGS GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 variable [os_sem : os.Assumptions]
+variable [syscall_sem : syscall.Assumptions]
 
 /-- **`Discard`'s abort when `RemoveAll(dir.tmp)` fails** (`create_abortTmp` with the merge's witness `w`, a
 WAL name of the area claim: the discarded `nm` is registered, not in it): `dir.tmp`'s claim (whatever it holds
@@ -112,6 +116,18 @@ theorem discard_abortTmp (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino)
   rw [htc]
   iexact Hs
 
+/-- **A known `os` error that is not `nil` is one `fmt` formats** (`errnoErr e` or a `*PathError` of `e ≠ 0`), given
+`syscall`'s package fact. -/
+theorem osErrKnown_fmtErrorOk (err : GoInterface) (hne : err ≠ interface.nil) :
+    syscall.errnoOk (GF := GF) ⊢ osErrKnown (GF := GF) err -∗ fmtErrorOk (GF := GF) err := by
+  iintro #Hsys #Hk
+  unfold osErrKnown
+  icases Hk with (%h | ⟨%e, %he, (%h | #Hp)⟩)
+  · exact absurd h hne
+  · subst h
+    iapply (_root_.Perennial.errnoErr_fmtErrorOk e he) $$ Hsys
+  · iapply (os.errnoPathErr_fmtErrorOk err e he) $$ Hsys Hp
+
 -- (the proof term's instantiation at the end of the declaration exceeds the default budget)
 set_option maxHeartbeats 1000000 in
 theorem wal.Discard.wp_proof (Mr : WalMarshal)
@@ -125,7 +141,7 @@ theorem wal.Discard.wp_proof (Mr : WalMarshal)
     wal.Discard.spec (GF := GF) Mr := by
   classical
   intro lg R jr r dir nm qp ic Q₁ Q₂ hin hnmO hdl _hr hnoerr
-  wp_start as ⟨#Hzap, #Hok, #Hdd, Hp, Hres, Hperm, Hu, #Hcln, Hau1, Hau2⟩
+  wp_start as ⟨#Hzap, #Hok, #Hdd, Hp, Hres, Hperm, Hu, Hau1, Hau2⟩
   ihave #Hdeps := isPkgInit_unfold_deps pkg_id.go_etcd_io.etcd.server.v3.storage.wal $$ Hpkg
   isimp only [isPkgInitDeps] at Hdeps
   icases Hdeps with ⟨#Hbin, #Herrs, #Hfmt, -, -, #Hsync, #Hproto, #Hfu, -, -, -, -, #Hos, #Htime, -, #Hfp, #Hzp, -, -, -, -, -, -, -⟩
@@ -172,11 +188,12 @@ theorem wal.Discard.wp_proof (Mr : WalMarshal)
   · unfold tmpAny; rw [hTt]; iframe
   -- `RemoveAll(dir.tmp)`
   wp_apply wp_removeAllTmp wp_RmSub r (tmpName nm) R jr qp _ (tmpName_nameOk hnmO)
-    $$ [Hp Ht Hperm] as %err ⟨Hp, Hperm, Ht, -⟩
+    $$ [Hp Ht Hperm] as %err ⟨Hp, Hperm, Ht, #Hok⟩
   · iframe; iframe #
   cases err
   case ok ei =>
     -- `RemoveAll` failed: nothing done, `nm.tmp` merged back
+    ihave #Hf := fmtErrorOkOrNil_ne (GoInterface.ok ei) (by intro h; cases h) $$ Hok
     icases Ht with ⟨%hT1, Ht, -⟩
     iapply wp_notCrashed_acc _ _ rfl
     iintro Hnc
@@ -189,6 +206,7 @@ theorem wal.Discard.wp_proof (Mr : WalMarshal)
     iapply HΦ
     iframe Hp Hperm
     ileft
+    iframe Hf
     iframe
     ipureintro; intro hc; cases hc
   all_goals (
@@ -203,7 +221,7 @@ theorem wal.Discard.wp_proof (Mr : WalMarshal)
     iintro Hnc
     imod walInv_discardU walCodec Mr R jr r (child r nm) nm (tmpName nm) Wn hT1 ic
       (fun d => iprop(walDiskAtI (W := W) (child r nm) (ic + 1) { d with named := false } ∗
-        walCleanI (W := W) (child r nm) (ic + 1))) Q₁ hin htn
+        □ (walCleanI (W := W) (child r nm) ic -∗ walCleanI (W := W) (child r nm) (ic + 1)))) Q₁ hin htn
       $$ Hinv Hsi Hnc Hau1 Hu Hsf Ht
       with ⟨Hnc, Hau1, %hC, %J, Hu, Hnf, Hsf, HC, %hU⟩
     obtain ⟨hnmW, hCt, hJ⟩ := hU
@@ -216,7 +234,7 @@ theorem wal.Discard.wp_proof (Mr : WalMarshal)
       $$ Hinv Hsi Hnc Hu HC with ⟨Hnc, Hpin, HC⟩
     imod osNames_next R jr _ _ _ CoPset.subseteq_top $$ Hsi HC with ⟨HC, #HlbC⟩
     ihave HA := discAU walCodec Mr R jr r (child r nm) nm (tmpName nm) (.only [nm, tmpName nm]) hC J
-      hC.next ic Q₁ hin hne hN1 hN2 hJ ht0 (Nat.le_refl _) htn (tmpName_areaSlot hnm) $$ Hinv Hcln [Hpin Hau1]
+      hC.next ic Q₁ hin hne hN1 hN2 hJ ht0 (Nat.le_refl _) htn (tmpName_areaSlot hnm) $$ Hinv [Hpin Hau1]
     · unfold discP; iframe
     iframe Hnc
     imodintro
@@ -243,17 +261,22 @@ theorem wal.Discard.wp_proof (Mr : WalMarshal)
     subst pd
     wp_apply wp_syncDir r R jr (DFrac.own qp) 1 (x + 1) $$ [Hp Hperm] as %serr ⟨Hp, Hperm, Hs⟩
     · iframe; iframe #
-    icases Hs with (⟨%hserr, -⟩ | ⟨%hserr, #Hc⟩)
+    icases Hs with (⟨%hserr, #Hek⟩ | ⟨%hserr, #Hc⟩)
     · -- the fsync failed: `AU₁` committed, `AU₂` back
       cases serr
       case nil => exact absurd rfl hserr
       try wp_auto
+      ihave #Hsys : syscall.errnoOk (GF := GF) $$ []
+      · iapply syscall.errnoOk_of_isPkgInit; iPkgInit
+      ihave #Hf := osErrKnown_fmtErrorOk _ hserr $$ Hsys Hek
       iapply HΦ
       iframe Hp Hperm
       iright
       iright
       isplitr
       · ipureintro; exact hserr
+      isplitr
+      · iexact Hf
       iexists d1
       iframe HQ1
       iintro HQ1

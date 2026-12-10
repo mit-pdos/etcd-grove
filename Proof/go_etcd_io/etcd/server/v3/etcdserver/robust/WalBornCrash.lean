@@ -8,7 +8,8 @@ and gets it back at a crash through `rnDurK_crash.law`'s callback, which returns
 prefix (`walAbsOfHist`, `WalReads.lean`), not taken from the store's ghost state.
 
 - `walRepC_ofK`: closed files at rest (`walFilesK ∗ walFilesH`, any history `Hc`) are `walRepC` at the state recomputed
-  from `Hc` (`walAbsOfHist`), whether `Hc` is empty (not born) or not.
+  from `Hc` (`walAbsOfHist`), whether `Hc` is empty (not born) or not; at `Hc = []` the `walFilesH` stays outside
+  (`walRepC`'s `[]` arm 2 has none: area D, code's), `walHRest`.
 - `walBornC h W' md m Hc`: what a born WAL's crash leaves, the next generation's `walRepC` at the recomputed state of
   the kept prefix `Hc`, with `m ≤ |Hc|` (`m` the mark the store lent the history at: a born store, `m ≥ 1`, leaves a
   non-empty prefix, `absOf_walAbsOfHist`).
@@ -47,45 +48,56 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
+/-- **What `walRepC` leaves outside at a history `Hc`** (area D's amendment, 2026-12-09): at `Hc = []`, the files'
+code-held part `walFilesH a` (`walRepC`'s `[]` arm 2 has none: code holds it, in `walAreaTornAK`); otherwise nothing
+(the saved arm holds it). -/
+def walHRest (a : WalA GF) (Hc : WalHist) : IProp GF :=
+  iprop(⌜Hc ≠ []⌝ ∨ walFilesH a)
+
 /-- **Closed files at rest are the recomputed state's closed representation**: `walFilesK ∗ walFilesH` at a history
-`Hc` with the metadata `md` are `walRepC` at `walAbsOfHist md Hc |Hc|` (`made md [] 0` when `Hc = []`). -/
+`Hc` with the metadata `md` are `walRepC` at `walAbsOfHist md Hc |Hc|` (`made md [] 0` when `Hc = []`), with
+`walHRest a Hc` (the `walFilesH`, at `Hc = []`). -/
 theorem walRepC_ofK (a : WalA GF) (md : WalMeta) (id cid : w64) (i : Nat) (σ : StorContents) (Hc : WalHist)
     (n : Nat) (hn : n = Hc.length) (hmd : md = walMetaEnc id cid) :
-    walFilesK a id cid i σ Hc false ∗ walFilesH a ⊢ walRepC a (walAbsOfHist md Hc n) := by
+    walFilesK a id cid i σ Hc false ∗ walFilesH a ⊢ walRepC a (walAbsOfHist md Hc n) ∗ walHRest a Hc := by
   subst hn
   rcases Hc with _ | ⟨x, xs⟩
   · have e : walAbsOfHist md ([] : WalHist) ([] : WalHist).length = .made md [] 0 := by
       simp [walAbsOfHist, walReadsOf]
     rw [e]
-    unfold walRepC
+    unfold walRepC walHRest
     dsimp only
-    iintro H
-    isplitr
-    · ipureintro; rfl
-    iright
-    iexists σ, id, cid
-    isplitl [H]
-    · iapply walFilesK_C a id cid i σ [] $$ H
-    · ipureintro; exact hmd
+    iintro ⟨HK, Hh⟩
+    isplitl [HK]
+    · isplitr
+      · ipureintro; rfl
+      iright
+      iexists i, σ, id, cid
+      iframe HK
+      ipureintro; exact hmd
+    iright; iexact Hh
   · obtain ⟨c, H, he⟩ := walAbsOfHist_cons md (x :: xs).length (List.cons_ne_nil x xs)
     have hr : c :: H = walReadsOf (x :: xs) := by
       simp only [walAbsOfHist] at he
       injection he with _ h2 _
       exact h2.symm
     rw [he]
-    unfold walRepC
+    unfold walRepC walHRest
     dsimp only
     iintro ⟨HK, Hh⟩
-    iexists i, σ, id, cid, (x :: xs)
-    iframe HK Hh
-    ipureintro
-    exact ⟨hmd, rfl, hr⟩
+    isplitl [HK Hh]
+    · iexists i, σ, id, cid, (x :: xs)
+      iframe HK Hh
+      ipureintro
+      exact ⟨hmd, rfl, hr⟩
+    ileft; ipureintro; exact List.cons_ne_nil x xs
 
 /-- **What a born WAL's crash leaves**, at the kept prefix `Hc` of the history raft held: the next generation's closed
 representation at the state recomputed from `Hc` (finding A: not from the store's `w`), and `Hc` at least the mark `m`
-the store lent the history at. -/
+the store lent the history at, and `walHRest` (the files' `walFilesH` at `Hc = []`, area D). -/
 def walBornC (h : WalH GF) (W' : WalFs.WalGS GF) (md : WalMeta) (m : Nat) (Hc : WalHist) : IProp GF :=
-  iprop(walRepC { h.toWalA with W := W' } (walAbsOfHist md Hc Hc.length) ∗ ⌜m ≤ Hc.length⌝)
+  iprop(walRepC { h.toWalA with W := W' } (walAbsOfHist md Hc Hc.length) ∗ ⌜m ≤ Hc.length⌝ ∗
+    walHRest { h.toWalA with W := W' } Hc)
 
 /-- **The crash of a born WAL whose history is lent** (decision (c)): from `walRep_crash`'s lent residue, the callback
 `rnDurK_crash.law` takes (at `Φ Hc _ := walBornC h W' md m Hc`, any mask): raft lends back its history `Hs` and synced
@@ -121,16 +133,18 @@ theorem walRepR_born_crash (h : WalH GF) (W' : WalFs.WalGS GF) (md : WalMeta) (m
   iintro %σ %hpre
   ihave Hf := Hf $$ %σ %hpre
   unfold walBornC
-  isplitl [Hf Hu Hc]
-  · iapply walRepC_ofK { h.toWalA with W := W' } md id cid 0 σ (Hs.take j) (Hs.take j).length rfl hid
-    iframe Hf
-    unfold walFilesH
+  ihave Hh : walFilesH { h.toWalA with W := W' } $$ [Hu Hc]
+  · unfold walFilesH
     isplitl [Hu]
     · iexact Hu
     · iexact Hc
-  · ipureintro
-    simp only [List.length_take]
-    omega
+  icases walRepC_ofK { h.toWalA with W := W' } md id cid 0 σ (Hs.take j) (Hs.take j).length rfl hid $$ [Hf Hh]
+    with ⟨Hr, Hx⟩
+  · iframe Hf Hh
+  iframe Hr Hx
+  ipureintro
+  simp only [List.length_take]
+  omega
 
 /-- **Non-vacuity of `walRepR_born_crash`**: its callback is the one `rnDurK_crash.law` takes, so raft's crash law
 gives the next generation's WAL (`walBornC`) at the kept prefix `Hc` it reads `σ` from, or `rnTakenK`. The premises
@@ -206,12 +220,15 @@ theorem walClosed_crash_core (a : WalA GF) (W' : WalFs.WalGS GF) (iw : Nat) (Hs 
   · ipureintro
     rw [hab]
     exact walAbsOfHist_crash md (by omega) (by rw [hdl]; exact hj.2)
-  iapply walRepC_ofK { a with W := W' } md ic.1 ic.2 0 σ' ((walSrvHist d.H).take j) j hlenj hmd
-  iframe Hf
-  unfold walFilesH
-  isplitl [Hu]
-  · iexact Hu
-  · iexact Hc
+  ihave Hh : walFilesH { a with W := W' } $$ [Hu Hc]
+  · unfold walFilesH
+    isplitl [Hu]
+    · iexact Hu
+    · iexact Hc
+  icases walRepC_ofK { a with W := W' } md ic.1 ic.2 0 σ' ((walSrvHist d.H).take j) j hlenj hmd $$ [Hf Hh]
+    with ⟨Hr, -⟩
+  · iframe Hf Hh
+  iexact Hr
 
 /-- **The closed arm's crash, given the crash view** (the closed arm's area crash token is dropped: the caller made
 the view with another; `walRepR_closed_crashA` makes it with this one). -/
@@ -234,7 +251,7 @@ theorem walRepR_closed_crash (a : WalA GF) (W' : WalFs.WalGS GF) (iw : Nat) (Hs 
 `walAreaInv a` (beside the store), the old generation's `crashed`, the closed arm (with the area's crash token) and the
 crash rest (premise `Q` giving W1, the files `D` taken before, none under the area) give, at a new generation `W'` of
 the WAL's names (`walInv_crash`): its roots and facts, `walStart` at `L'`, `walPast`, the new crash token, the boot
-files, the crash rest with the area's files taken, and, given the WAL directory's call permission's half at the new
+files, the area root's durability at `W'` (the old copy across the crash, Q3), the crash rest with the area's files taken, and, given the WAL directory's call permission's half at the new
 generation, `walRepC` at a `walAbsCrash` successor. The rest of `walInv_crash`'s post is what `walBootCrash` takes
 (as `memberWal_crashBoot`). No crash view is a premise. -/
 theorem walRepR_closed_crashA (L' : GooseLocalGS GF) (a : WalA GF) (Q : Fs.OsState → Fs.OsState → Prop)
@@ -252,7 +269,7 @@ theorem walRepR_closed_crashA (L' : GooseLocalGS GF) (a : WalA GF) (Q : Fs.OsSta
             Fs.entsOf V'.now J !! b ≠ some (.dir J')) ∧
           ∀ i ∈ D', WalFs.InAreaDir V'.now a.jr i⌝ ∗
         WalFs.walStart L' W' walCodec walSrvMr a.R a.jr a.r s' V'.now ∗
-        WalFs.walPast (W := W') s' ∗ WalFs.walCrashTok (W := W') ∗
+        WalFs.walPast (W := W') s' ∗ WalFs.walCrashTok (W := W') ∗ WalFs.dirDurable (W := W') a.r ∗
         ([∗list] i ∈ WalFs.bootFiles V'.now a.jr, trFile (hG := ⟨hG.goose_globalGS, L'⟩) i False) ∗
         Fs.crashRest Q (Fs.gooseOsGS (L := hG.goose_localGS)) (Fs.gooseOsGS (L := L')) (D' ++ D) false V' ∗
         (Fs.osCallPerm (L := hG.goose_localGS) (Fs.callKey a.R a.dir) (1 : Qp).half -∗
@@ -260,7 +277,7 @@ theorem walRepR_closed_crashA (L' : GooseLocalGS GF) (a : WalA GF) (Q : Fs.OsSta
   letI := a.ext; letI := a.semOk; letI := a.has
   iintro #Hai #Hcrd Hk Hrest
   iunfold walAreaInv at Hai
-  icases Hai with ⟨#Hinv, #Hsh⟩
+  icases Hai with ⟨#Hinv, #Hsh, #Hdd⟩
   rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
   · simp only [walClosedK]; iexfalso; iexact Hk
   · simp only [walClosedK]; iexfalso; iexact Hk
@@ -269,9 +286,10 @@ theorem walRepR_closed_crashA (L' : GooseLocalGS GF) (a : WalA GF) (Q : Fs.OsSta
   imod WalFs.walInv_crash walCodec walCodec_ok walSrvMr Q hQ ⟨hG.goose_globalGS.gooseAllG⟩ hG.goose_localGS L'
     a.W a.R a.jr a.r V' D hD E hE hE' $$ Hinv Hcrd Ht Hsh Hrest
     with ⟨%W', %s', %D', Hcw, %hp, Hst, Hpa, Hu, Hct', Hbf, Hrest⟩
+  icases WalFs.dirDurable_crash_keep a.W W' a.r $$ Hcw Hdd with ⟨Hcw, #Hdd'⟩
   imodintro
   iexists W', s', D'
-  iframe Hst Hpa Hct' Hbf Hrest
+  iframe Hst Hpa Hct' Hdd' Hbf Hrest
   isplitr
   · ipureintro; exact hp
   iintro Hc

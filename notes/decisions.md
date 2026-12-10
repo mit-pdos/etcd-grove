@@ -45743,3 +45743,24 @@ Inside a component, a function's canonical spec is its atomic update over the co
 - H7 (`nomode-n3-h7/2026-12-08`, frozen at `8fb9ef9a07`) is not landed as `hBK`. Its step lemmas are M1 (WAL) and M2 (data directory) material.
 - H6, H8 and B4-R's remaining keep-form steps are paused (§4, "Tracks").
 - The first check is R1 (§5): whether the components' updates nest with the caller's under two crash tokens.
+
+## net/http's boundary names `leaseTTLReqOk` (2026-12-09 · coordinator-E, #84 7554378994 · lease 7(b) Phase A, branch `lease-7b/2026-12-09`)
+
+**Context.** The lease handler's `nil`-request arm (`leaseHandler.ServeHTTP`, a `sorry`) needs raft's protocol to
+ask a `POST /leases/internal` for a body whose `LeaseTimeToLiveRequest` is set (`raftProto`'s `raftLeaseReqOk`).
+Every address's HTTP protocol admits the names-only requests with no premise (`http.Proto.namesOnlyOk`, in
+`httpProtoAtG`), so `http.namesOnlyReq` must stop covering the bad ones (`RenewHTTP` at that path, an empty promote
+body). #89 7439345772 decided a path exclusion so that no etcd codec enters `Proof/net/http`; a POST-only form was
+ruled next (7554080062).
+
+**Why that was wrong.** `EtcdServer.leaseTimeToLive.wp_proof` (an axiom) sends `POST <leader>/leases/internal`
+through `TimeToLiveHTTP` with no protocol fact of the leader's host, and `http.Serve_ok` hands the receiving handler
+`P.req` of every request it serves, at every `P`. Under an exclusion of the path, no protocol need admit that
+request any more: unsound (#84 7554349777, the full sender table).
+
+**Decision.** `namesOnlyReq` gains `R.meth = POST ∧ R.path = "/leases/internal" → leaseTTLReqOk R.body`, true of Go
+(`TimeToLiveHTTP` always sets `LeaseTimeToLiveRequest`). `leaseTTLReqOk` (the body is the encoding of a
+`LeaseInternalRequest` with that field set, unknown fields valid) is one definition in its own module,
+`Proof/net/http/LeaseIntBody.lean`, which imports only `leasepb`'s wire format: the one etcd predicate the boundary
+names. **Phase B** (after the one-triple) can drop it: once `leaseTimeToLive` is proved over `leasehttp.ClientDo`, it
+takes the protocol's `req` itself, and the path can leave `namesOnlyReq` altogether.

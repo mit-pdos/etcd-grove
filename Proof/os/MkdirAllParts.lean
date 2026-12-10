@@ -8,6 +8,7 @@ Lean-first; untrusted.
 module
 
 public import Proof.os.PathKindS
+public import GooseLang.Ext.Fs.PathUnchild
 public import Proof.os.StatS
 public import Proof.os.PathParent
 public import Proof.os.MkdirParts
@@ -69,34 +70,6 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [os.Assumptions]
 
-/-- A spine ends with its last component's claim. -/
-theorem os.osSpine_unsnoc (cs : List GoString) (c : GoString) (j0 : Ino) (dq : DFrac) (J : Ino) :
-    osSpine (GF := GF) j0 (cs ++ [c]) dq J ⊢ ∃ (j : Ino) (h : NamesH), osSpine j0 cs dq j ∗
-      osNames j (.only [c]) dq h ∗ ⌜h.cur !! c = some (.dir J)⌝ := by
-  induction cs generalizing j0 with
-  | nil =>
-    rw [List.nil_append, osSpine_cons]
-    iintro ⟨%h, %J', Hn, %hJ, Hs⟩
-    isimp only [osSpine_nil] at Hs
-    icases Hs with %he
-    subst he
-    iexists j0, h
-    rw [osSpine_nil]
-    iframe
-    isplitl [] <;> ipureintro
-    · rfl
-    · exact hJ
-  | cons x cs ih =>
-    rw [List.cons_append, osSpine_cons]
-    iintro ⟨%h, %J', Hn, %hJ, Hs⟩
-    icases ih J' $$ Hs with ⟨%j, %h', Hs, Hn', %hc⟩
-    iexists j, h'
-    rw [osSpine_cons]
-    iframe
-    isplitl [] <;> ipureintro
-    · exact hJ
-    · exact hc
-
 /-- The path of a root and components is held by the spine of the components. -/
 theorem os.osPathS_joinPath (R : Roots) (r : GoString) (j0 : Ino) (cs : List GoString) (dq : DFrac)
     (J : Ino) (hR : RootsOk R) (hm : (r, j0) ∈ R) (hcs : ∀ c ∈ cs, NameOk c) :
@@ -113,36 +86,6 @@ theorem os.osPathS_joinPath (R : Roots) (r : GoString) (j0 : Ino) (cs : List GoS
     iexists r, j0, cs
     iframe
     ipureintro; exact ⟨hR, hm, hcs, rfl⟩
-
-/-- A spine to `d/b` and a spine to `d` give back a whole spine to `d` and the claim on `b`. -/
-theorem os.osPathS_unchild (R : Roots) (d b : GoString) (j J : Ino) (e a : Qp) (hb : NameOk b) :
-    osPathS (GF := GF) R (child d b) (DFrac.own e) J ∗ osPathS R d (DFrac.own a) j ⊢
-      ∃ h, osPathS R d (DFrac.own (e + a)) j ∗ osNames j (.only [b]) (DFrac.own e) h ∗
-        ⌜h.cur !! b = some (.dir J)⌝ := by
-  unfold osPathS
-  iintro ⟨⟨%r, %j0, %cs, %hp, Hs⟩, ⟨%r', %j0', %cs', %hp', Hs'⟩⟩
-  obtain ⟨hR, hm, hcs, he⟩ := hp
-  obtain ⟨-, hm', hcs', rfl⟩ := hp'
-  rw [← joinPath_snoc] at he
-  have hcsb : ∀ x ∈ cs' ++ [b], NameOk x := by
-    intro x hx; simp only [List.mem_append, List.mem_singleton] at hx
-    rcases hx with hx | rfl
-    · exact hcs' x hx
-    · exact hb
-  obtain ⟨hrj, rfl⟩ := root_split_unique hR hm' hm hcsb hcs he
-  simp only [Prod.mk.injEq] at hrj
-  obtain ⟨rfl, rfl⟩ := hrj
-  icases os.osSpine_unsnoc cs' b j0' (DFrac.own e) J $$ Hs with ⟨%j'', %h, Hs, Hn, %hJ⟩
-  icases osSpine_join cs' j0' e a j'' j $$ [Hs Hs'] with ⟨%hj, Hs⟩
-  · isplitl [Hs]; iexact Hs; iexact Hs'
-  subst hj
-  iexists h
-  isplitl [Hs]
-  · iexists _, _, cs'
-    iframe
-    ipureintro; exact ⟨hR, hm', hcs', rfl⟩
-  iframe
-  ipureintro; exact hJ
 
 -- `os.Mkdir.wp_takenS` is in `MkdirParts.lean` (over Go's `os.Mkdir`, 2026-11-24). Go's `MkdirAll`
 -- recurses through the strict ancestors of a root, each a `Stat` (`modelStatAbove`), a `Mkdir`
@@ -457,7 +400,7 @@ theorem os.MkdirAll.wp_spineS (r : GoString) (j0 : Ino) (perm : w32) (R : Roots)
           sint.Z (W64 ((joinPath r rcs.reverse).length : Int)) by simp only [List.length_nil]; word)]
       try wp_auto
       ihave Hs := (os.osPathS_joinPath R r j0 _ dq J hR hm hcs).1 $$ Hp
-      icases os.osSpine_unsnoc _ c j0 dq J $$ Hs with ⟨%j, %h, Hs, Hn, %hJ⟩
+      icases Fs.osSpine_unsnoc _ c j0 dq J $$ Hs with ⟨%j, %h, Hs, Hn, %hJ⟩
       wp_apply (ih' j) $$ [Hs Hperm] as %e ⟨Hs, Hperm, #He⟩
       · iframe; iframe #
       cases e with
