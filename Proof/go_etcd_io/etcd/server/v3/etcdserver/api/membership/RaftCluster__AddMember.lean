@@ -119,6 +119,7 @@ theorem membership.RaftCluster.AddMember.wp_proof
         iexists _, rp, rm
         iframe
         iframe #
+        ipureintro; exact Hex
       (try wp_auto)
       iapply HΦ
       iframe Hbe

@@ -81,6 +81,7 @@ theorem membership.memberOwnV_memberIs (m : Loc) (mm : apply.MemberM) :
   iexists pu, cu, mm.isLearner, mm.name, mm.peerURLs, mm.clientURLs
   iframe
 
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions] in
 /-- Owned member records at values, with their attribute addresses non-null, are owned members
 (`membersAt`'s). -/
 theorem membership.membersOwnV_own (l : List (Loc × apply.MemberM))
