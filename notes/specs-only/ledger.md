@@ -30195,3 +30195,23 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   needs (finding 9).
 - **Decision:** approved as one change set, coordinator-E #84 7581368028; F12's lead agreed to (iii′) and the WAL-side
   edits (`/shared/tmp/ps2/s0/F12-arm-iii-prime.md`).
+
+## 2026-12-10 — Finding 9's second half: the lendable not-born raft state (branch `robust-s0/2026-12-10`; coordinator-E #84 7583100036)
+
+- **Laws:** `compX.unborn` (the member invariant's not-born arm, CompRealize), slot arm (i) of `compSrvCrash.law`/
+  `compSrvBorn.law` (CompLaws), `compSWAlloc.law` (RestartComp: allocates the receipt's name). New:
+  `raftState_init_of_fresh` (a defs lemma beside CompCrashUnborn; no raft API change).
+- **Defect:** `I_comp_crash` refutes "not born × slot arm (i)" through `srvDurKeep_unborn`, since `compX.unborn` holds
+  `raftState init` and `srvDurKeep`'s `rnDurInvK` holds a `raftState` too. Go reaches that state: a first start's
+  `newRaftNode` (`bootstrap.go:647` at `94728676f`) runs before raft's first `Save` (`raft.go:276`), so
+  `newRaftNode`'s slot write (iii′ → i) cannot be proved while the member invariant keeps the state.
+- **Evidence:** #84 7583042731 (the Go: before the first `Save` only the bootstrap conf entries can be applied,
+  `raft.go:236-256`, and nothing is sent, `raft.go:260-262,314-341`; a crash there leaves an unsaved WAL, which the next
+  start discards with the backend, `bootstrap.go:76-99`).
+- **Change:** (a) `compX.unborn`'s raft state is lendable: `raftState init ∨ unbornLent γrl` (a half of a ghost
+  variable); `newRaftNode` takes `raftState init` into `rnDurK_alloc_fresh` and arm (i)'s not-born form keeps the other
+  half. (b) At a crash there, `rnDurK_crash.law` gives `raftState S` with `StorageHoldsHF S σ` at a prefix reading
+  `walFresh`, and `raftState_init_of_fresh` (from `raftState_commitLe`) gives `S = init`, written back in place of the
+  receipt. `srvDurKeep_unborn` retires once M5's code proof no longer needs the refutation. S0 (`s0_gate`) re-run at
+  the reshaped `P`.
+- **Decision:** approved, coordinator-E #84 7583100036 (order: this entry, the lemma, the restatement with S0 re-run).
