@@ -196,6 +196,7 @@ end wal
 section minv
 attribute [local instance] GooseGlobalGS.gooseInvGS
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 
 /-- **boot's `.fresh` arm, the member invariant** (H7-first): the member's two lifecycle halves at a `phaseOk` phase
@@ -234,18 +235,18 @@ theorem compTie_first (C : MemberCl) (id : w64) (c : DataN) (g : Perennial.EtcdG
     (⌜(∃ md, w = .made md [] 0) → phaseOk Cc .none b⌝ ∨
         iprop(∃ i : Nat, Perennial.EtcdGrove.Robust.walNamedMark (GF := GF) γnm i)) ⊢
       unsavedTie (compX C id c g) Cc γnm γhw false k b := by
-  iintro Ht
   cases k with
   | unsaved md =>
     show _ ⊢ iprop(((∃ i : Nat, Perennial.EtcdGrove.Robust.walNamedMark (GF := GF) γnm i) ∗ ⌜false = false⌝) ∨
       (∃ h0 : WalH GF, Perennial.EtcdGrove.Robust.walHdlS γhw h0) ∨ ⌜phaseOk Cc .none b⌝)
+    iintro Ht
     icases Ht with (%h | ⟨%i, #Hm⟩)
     · iright; iright; ipureintro; exact h ⟨md, hk0 md rfl⟩
     · ileft
       isplitr
       · iexists i; iexact Hm
       · ipureintro; rfl
-  | _ => iclear Ht; simp only [unsavedTie]; iempintro
+  | _ => iintro -; simp only [unsavedTie]; iempintro
 
 end minv
 
