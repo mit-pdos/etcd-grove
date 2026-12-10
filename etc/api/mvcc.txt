@@ -55,6 +55,10 @@ importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.LogRevs
 # workload; `evs_length_le`: counted by revisions), what v3rpc's `WatchReplyBound.lean` bounds a watch reply with;
 # imports only LogRevs, LogIn, SyncModel (listed) and the API's ApiState
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.WatchRevCount
+# (2026-12-10, #92 watchdist) the pure amortization lemmas on a watcher's events (#81 option (B), B1), for
+# `api.onceUpTo_of_noDup`: the client's watch condition (`client/v3/WatchCanon`, `InvWatch`'s `onceLaw_holds`) from
+# a certified log's `txn.NoDupKeysPerRev`; imports only WatchRevCount (listed) and etcdserver's `txn.HistoryLaws`
+importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.WatchAmort
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvIndex
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvStore
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.BucketLemmas
