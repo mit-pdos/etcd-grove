@@ -134,8 +134,10 @@ stores' slot name `n.γs`, its token and the generation's `crashed` give what th
   (ii) → (i) moves it into raft's `rnDurInvK`, never into both (proving-2's write right `SW'` surrenders it there),
   so arm (i) holds it inside `srvDurKeep`), or not opened
   (a half of the one-shot unshot, which refutes the store's open arm, `walHdl_PS`);
-- the arm's crash token alone (a member not born whose raft never started: raft's initial state is in the member
-  invariant's not-born arm, `compX.unborn`).
+- the arm's crash token (a member not born whose raft never started: raft's initial state is in the member
+  invariant's not-born arm, `compX.unborn`), with (gap (a), coordinator-approved 2026-12-09) the store's half of the
+  handle's one-shot unshot, `walHdlP n.γhw`: the WAL not opened (opening it before `newRaftNode` is arm (ii), G1), so
+  `walHdl_PS` refutes the store's open arm at arm (iii).
 (B4, coordinator 2026-12-09) **Arm (ii)'s raft state is the closed WAL's**: `StorageHoldsHF S σ0` at the records
 `σ0 = walRead n.o.Hs` of the restart phase's history (the closed arm `walClosedK`'s `Hs`, pinned at `n.o` by the
 pins `γk`; no new `CompRN` field; the drop record keeps the read, `walReadsOf_restartHist`). The disk does not
@@ -168,7 +170,7 @@ abbrev compSrvCrash.law (C : MemberCl) (id : w64) (P : CompP etcdDistGF) : Prop 
                 (letI := h.ext; letI := h.semOk; letI := h.has; WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc m0) ∗
                 ⌜Perennial.EtcdGrove.Robust.walOkFrom m0 Hs⌝) ∨
             Perennial.EtcdGrove.Robust.walHdlP n.γhw)) ∨
-        (∃ x : CrashNames, nodeCrashTok C.γ.cl id x))
+        (∃ x : CrashNames, nodeCrashTok C.γ.cl id x ∗ Perennial.EtcdGrove.Robust.walHdlP n.γhw))
 
 /-- **The run's keep slot across a crash of a born member** (gap 2, ruled (b) by the coordinator 2026-12-09): as
 `compSrvCrash.law`, with arm (iii) (the crash token alone, a member whose raft never started) dropped, under the
