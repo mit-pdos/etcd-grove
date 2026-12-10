@@ -273,7 +273,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     -- (#90 r48) the apply thread's claim the applied log's (`srvRestRpM`'s half, which the caller lends)
     (hcwA : cw = srvClaimM γr A) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-       (dghostVar E.γcl (DFrac.own (1 : Qp).half) cw ∗ E.LE cw) ∗
+       (dghostVar E.γcl (DFrac.own (1 : Qp).half.half) cw ∗ E.LE cw) ∗
        -- (keepfix (c) step 1, #50) the mirror, and the image's stored pair committed: the reload's store
        ciRaftTerm γ.ci rt ∗ □ srvCIPair γr.raft.raft.cl sv.Metadata'.Index' tI ∗
        isServerM s γ ci TM E ρ γr ∗
@@ -358,7 +358,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
         (Val #ap))
     {{ RET #(); snapWalkPost s ep sv γ ci E ρ γr d D A A' x ss (config.backendPathOf cfg.DataDir') hk γt γn t c rs idm lp al ast cl memI
         quota wad Lr recs U reqOf ∗ notifyRcvN γnc 1 ∗ threadTok ∗ epReplayConfAddr ep ↦ (null : Loc) ∗ rnWalTokA γw (srvRAddr s) q ∗
-        ciRaftTerm γ.ci rt ∗ (dghostVar E.γcl (DFrac.own (1 : Qp).half) (srvClaimM γr A') ∗ E.LE (srvClaimM γr A')) }} := by
+        ciRaftTerm γ.ci rt ∗ (dghostVar E.γcl (DFrac.own (1 : Qp).half.half) (srvClaimM γr A') ∗ E.LE (srvClaimM γr A')) }} := by
   wp_start as ⟨⟨Hclh, Hle⟩, Hrtm, #HcpI, #Hsrv, #Hsn, #Hsnap, #Hnc, #Hncb, HwT, Hrcv, Hai, Hat, Hdsi, Hlr, Hbr, #Hcfg, #Hcfgl, #Hssf, #Hhkf, #Hiss, Hfile, Hpath, #Hfg, #Hvoff, #Hbh, Hst, Hab, HKV, HRS, HL0, HEv0, #HRqs, #HGrs, #Hlinv, #Hlpf, #Hlrev, #Hlcfg, #Hkvf, #Him, HCp, #HkSz, #HWP, #Hstpf, #Hsws, #Hsdinv, #Half, #HisAl, #Haustf, #Hclf, #Hirc, #Hclgz, #Hcidc, #Htrf, Htlive, #Hmidf, #Hmembers, Hmsi, Hcs0, ⟨%boot, Hboot⟩, #Hfgf, #Hfgok, #Hqbf, #Hwadf, #HoSC, HoOh, HthT, HauR, #HA', #HmetaB⟩
   ihave #Hsrv' := Hsrv
   iunfold isServerM at Hsrv'
@@ -742,11 +742,33 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   -- (the claim tie's ghost) the claim loaded is the claim of the image's log `A'` (its stored index, `hmeta`, `hiA`)
   ihave #HokPC : backend.okOpen (GF := GF) d'.γB 0 (backend.okData d'.P D) $$ []
   · rw [hP']; iexact HokP
-  wp_apply (hLLC s _ _ _ _ _ _ iprop(mvcc.bkRTx d'.γB d'.P d'.be ∗ backend.okOwn d'.γB 0) _ γr A'
+  -- (#90 r47, ledger 2026-12-09 r47) the claim only moves forward: the image's claim is at least the apply thread's
+  -- (`cw`, the claim of the applied log `A`, a prefix of the image's `A'`: the snapshot's index is at least the applied
+  -- one, and the claim grows along the log without wrapping), so the epoch, at most `cw`, is at most the image's claim.
+  -- (#90 r48) `cw = srvClaimM γr A` (`hcwA`), `A <+: A'` (`hAA'`), `A'` shorter than `2^64` (`hiA`):
+  -- `kvClaim_mono_prefix`.
+  have hcw : uint.nat cw ≤ uint.nat (srvClaimM γr A') := by
+    have hlen : A'.length < 2 ^ 64 := by
+      have hb : uint.Z sv.Metadata'.Index' < 2 ^ 64 := by word
+      have h0 : 0 ≤ uint.Z γr.raft.ai0 := by word
+      omega
+    have := kvClaim_mono_prefix γr.kv A A' hAA' hlen
+    rw [hcwA]; unfold srvClaimM; word
+  -- (#90 S7b, pg36, ledger 2026-12-11 pg35 (B)) the install's case of `loadLeaseClaim`: the thread's `¼`, T3′'s floor
+  -- raised inside the applied index's invariant (the server's, `srvAtomicsM`) to the image's claim, at least `cw`
+  ihave #HsrvA := Hsrv
+  iunfold isServerM at HsrvA
+  icases HsrvA with ⟨-, -, -, -, #HatA, -⟩
+  iunfold srvAtomicsM at HatA
+  icases HatA with ⟨#HainvW, -, -⟩
+  ihave #HpLLC : ⌜E.γcl = E.γcl ∧ uint.Z cw ≤ uint.Z (srvClaimM γr A')⌝ $$ []
+  · ipureintro; exact ⟨rfl, by word⟩
+  wp_apply (hLLC (some E) s _ E.γcl _ _ _ _ iprop(mvcc.bkRTx d'.γB d'.P d'.be ∗ backend.okOwn d'.γB 0) _ γr A'
       (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
         go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) hcl)
       $$ [HrtM HokO Hclh] as ⟨⟨HrtM, HokO⟩, Hclh⟩
-  · iframe HlciC Hlpf HlokL Hclh
+  · dsimp only
+    iframe HlciC Hlpf HlokL Hclh HainvW HpLLC
     isplitl [HrtM HokO]
     · iframe HokO; iunfold mvcc.bkRTx; iunfold apply.bkRT at HrtM; iExactEq HrtM; rfl
     iintro !> %Φ' !> - HΦ'
@@ -754,6 +776,8 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     iapply HΦ'
     iapply (bk_claimReadTxV hrRL hrRU hrUR hID hName hSafe d' hciC _ _ d'.be rt D)
     iframe HbkpkgC HschpkgC HnBC Hrtf HokPC
+  ihave Hclh : dghostVar (GF := GF) E.γcl (DFrac.own (1 : Qp).half.half) (srvClaimM γr A') $$ [Hclh]
+  · iexact Hclh
   ihave HrtM : apply.bkRT (GF := GF) d' $$ [HrtM]
   · iunfold apply.bkRT; iunfold mvcc.bkRTx at HrtM; iExactEq HrtM; rfl
   (try wp_auto)
@@ -802,18 +826,6 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     -- lessor, first on the new backend, gives its tracked buckets idle (`rbOwnIn ⊤`)
     iunfold backend.rbOwn at HnRB
     rw [hP']; iframe #; iframe HoLe HlOwn HlRv HnOh Hwb2 HnRB Hro HEvR HehE
-  -- (#90 r47, ledger 2026-12-09 r47) the claim only moves forward: the image's claim is at least the apply thread's
-  -- (`cw`, the claim of the applied log `A`, a prefix of the image's `A'`: the snapshot's index is at least the applied
-  -- one, and the claim grows along the log without wrapping), so the epoch, at most `cw`, is at most the image's claim.
-  -- (#90 r48) `cw = srvClaimM γr A` (`hcwA`), `A <+: A'` (`hAA'`), `A'` shorter than `2^64` (`hiA`):
-  -- `kvClaim_mono_prefix`.
-  have hcw : uint.nat cw ≤ uint.nat (srvClaimM γr A') := by
-    have hlen : A'.length < 2 ^ 64 := by
-      have hb : uint.Z sv.Metadata'.Index' < 2 ^ 64 := by word
-      have h0 : 0 ≤ uint.Z γr.raft.ai0 := by word
-      omega
-    have := kvClaim_mono_prefix γr.kv A A' hAA' hlen
-    rw [hcwA]; unfold srvClaimM; word
   -- (#90 r36) the epoch half back into `E.LE`
   ihave Hle : E.LE (srvClaimM γr A') $$ [HehE HrvE]
   · rw [hfixE.le]

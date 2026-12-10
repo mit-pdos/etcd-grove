@@ -35267,5 +35267,11 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
 - **Also found (not text changes):** the mode-off conf-change macro `cc_kv_applied` (`EtcdServer__apply.lean`, the
   only mode-off caller of `applied_predeposit`) was never invoked (dead since no-mode N3); dropped, so the mode-off
   twin of `srvRestM_floor` (pg34's plan) is not needed.
-- **Status:** stopped (pg35) at the cone build; the WIP branch red at `SnapApplyPost.lean:316`.
-- **Decision:** pending (coordinator-E).
+- **Status:** stopped (pg35) at the cone build; the WIP branch red at `SnapApplyPost.lean:316`. Applied (pg36).
+- **Decision (coordinator-E, #84 7600953369): option (B).** One `loadLeaseClaim.spec`, with a case parameter as its
+  first binder, `inst : Option (apply.AEnv GF)`; no second triple. At `none` (the starts, `NewServer`/`NewServerR`):
+  exactly the former pre and post (`½` of `γcl`). At `some E` (the snapshot install, `SnapApplyWalk.lean`): pre
+  `⌜γcl = E.γcl ∧ uint.Z c ≤ uint.Z (srvClaimM γr A₀)⌝ ∗ dghostVar γcl (¼) c ∗ srvAppliedInvM s E γr`, post the `¼` at
+  `srvClaimM γr A₀`; proved by `srvClaimLatest_wp_storeF` (`appliedFloor_raise`), the walk passing `hcw` (moved
+  before the call) and the server's applied invariant (`isServerM`'s `srvAtomicsM`). `applySnapshot_walk`'s premise
+  and post and `SnapApplyPost`'s premise at `¼` (pg36).

@@ -69,7 +69,7 @@ theorem EtcdServer.loadLeaseClaim.wp_proof
     (hU : binary.bigEndian.Uint64.spec (GF := GF) (hG := hG))
     (hD : EtcdServer.leaseDemote.spec (GF := GF) (hG := hG)) :
     EtcdServer.loadLeaseClaim.spec (GF := GF) (hG := hG) := by
-  intro s γk γcl lg on l bi RT c γr A₀ v hv
+  intro inst s γk γcl lg on l bi RT c γr A₀ v hv
   -- (`wp_start`'s final `wp_call` would try to unfold `be.ReadTx()`'s method at the interface)
   wp_start_folded as ⟨#Hci, Hch, #Hl, #Hlok, HRT, #HReadTx⟩
   rw [method_unfold (t := go.GoType.PointerType EtcdServer.ty) (m := go!"loadLeaseClaim")]
@@ -90,15 +90,50 @@ theorem EtcdServer.loadLeaseClaim.wp_proof
     (try wp_auto)
     ipersist «$a0»
     have Hcl' : index = srvClaimM γr A₀ := by simpa [claimOf] using Hcl
-    wp_apply (srvClaimLatest_wp_store s γcl «$a0_ptr» c index) $$ [Hch] as Hch
-    · iframe #; iframe Hch; iunfold claimPtrAt; iright; iexists _; iframe «$a0»; ipureintro; rfl
-    load_tail
+    cases inst with
+    | none =>
+      ihave Hch : dghostVar γcl (DFrac.own (1 : Qp).half) c $$ [Hch]
+      · iexact Hch
+      wp_apply (srvClaimLatest_wp_store s γcl «$a0_ptr» c index) $$ [Hch] as Hch
+      · iframe #; iframe Hch; iunfold claimPtrAt; iright; iexists _; iframe «$a0»; ipureintro; rfl
+      load_tail
+    | some E =>
+      -- (#90 S7b, pg36) the install: T3′'s floor raised with the claim (`srvClaimLatest_wp_storeF`)
+      ihave ⟨%hE, Hch, #Hainv⟩ : iprop(⌜γcl = E.γcl ∧ uint.Z c ≤ uint.Z (srvClaimM γr A₀)⌝ ∗
+          dghostVar γcl (DFrac.own (1 : Qp).half.half) c ∗ srvAppliedInvM s E γr) $$ [Hch]
+      · iexact Hch
+      ihave #HciE : srvLeaseClaimInv (GF := GF) s E.γcl $$ []
+      · rw [← hE.1]; iexact Hci
+      ihave HchE : dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c $$ [Hch]
+      · rw [← hE.1]; iexact Hch
+      wp_apply (srvClaimLatest_wp_storeF s E γr «$a0_ptr» c index (by rw [Hcl']; exact hE.2)) $$ [HchE] as HchE
+      · iframe #; iframe HchE; iunfold claimPtrAt; iright; iexists _; iframe «$a0»; ipureintro; rfl
+      ihave Hch : dghostVar γcl (DFrac.own (1 : Qp).half.half) index $$ [HchE]
+      · rw [hE.1]; iexact HchE
+      load_tail
   | false =>
     (try wp_auto)
     have Hcl' : W64 0 = srvClaimM γr A₀ := by simpa [claimOf] using Hcl
-    wp_apply (srvClaimLatest_wp_store s γcl null c (W64 0)) $$ [Hch] as Hch
-    · iframe #; iframe Hch; iunfold claimPtrAt; ileft; ipureintro; exact ⟨rfl, rfl⟩
-    load_tail
+    cases inst with
+    | none =>
+      ihave Hch : dghostVar γcl (DFrac.own (1 : Qp).half) c $$ [Hch]
+      · iexact Hch
+      wp_apply (srvClaimLatest_wp_store s γcl null c (W64 0)) $$ [Hch] as Hch
+      · iframe #; iframe Hch; iunfold claimPtrAt; ileft; ipureintro; exact ⟨rfl, rfl⟩
+      load_tail
+    | some E =>
+      ihave ⟨%hE, Hch, #Hainv⟩ : iprop(⌜γcl = E.γcl ∧ uint.Z c ≤ uint.Z (srvClaimM γr A₀)⌝ ∗
+          dghostVar γcl (DFrac.own (1 : Qp).half.half) c ∗ srvAppliedInvM s E γr) $$ [Hch]
+      · iexact Hch
+      ihave #HciE : srvLeaseClaimInv (GF := GF) s E.γcl $$ []
+      · rw [← hE.1]; iexact Hci
+      ihave HchE : dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c $$ [Hch]
+      · rw [← hE.1]; iexact Hch
+      wp_apply (srvClaimLatest_wp_storeF s E γr null c (W64 0) (by rw [Hcl']; exact hE.2)) $$ [HchE] as HchE
+      · iframe #; iframe HchE; iunfold claimPtrAt; ileft; ipureintro; exact ⟨rfl, rfl⟩
+      ihave Hch : dghostVar γcl (DFrac.own (1 : Qp).half.half) (W64 0) $$ [HchE]
+      · rw [hE.1]; iexact HchE
+      load_tail
 
 end proof
 
