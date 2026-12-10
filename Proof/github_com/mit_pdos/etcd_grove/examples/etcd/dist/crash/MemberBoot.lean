@@ -84,6 +84,11 @@ def memberClOk (C : MemberCl) : Prop :=
     -- (#90, the promise ghost's S3b, pg4) the cluster's lease timing constants, every deployment's (`ClusterOk`'s)
     etcdstart.kvLtOk C.γk {}
 
+/-- `memberClOk`'s cluster lease timing constants (#90 pg4): what the crash arms' configuration tie reads. -/
+theorem memberClOk.lt {C : MemberCl} (h : memberClOk C) : etcdstart.kvLtOk C.γk {} := by
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, h⟩ := h
+  exact h
+
 /-- **P3: a generation's boot** (design §4.3, row "boot of any gen"; kvnet's `kvGen_boot` without the keep, which
 the run fills: `memberKeepInv`). From the boot log's marshalling (`bootMarshal`, per heap: the program's package
 initialization gives it) and the generation's `memberGen`, an update to `NewServer`'s ghost rows:

@@ -498,7 +498,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
               ⟨rfl, rfl, fun n => by rw [Hdom n, peerOf_names, ← gms_names], rfl⟩
             ihave #Hsls' : [∗map] n ↦ sl ∈ M, sl ↦*□ iuOf (gmsD d) n $$ []
             · rw [← iuP_peerOf]; iexact Hsls
-            obtain ⟨hraft, hc0', hch', hlog', hpfx, hΦs, hNx, hslg, hrau, -⟩ := Hρb
+            obtain ⟨hraft, hc0', hch', hlog', hpfx, hΦs, hNx, hslg, hrau, hmlt⟩ := Hρb
             ihave #Hpeers : □ ∀ (pid : w64) (a : GoString),
                 ⌜pid ∈ ({ (memberClD c d boot).γ with reg := r } : SrvRaft).vs ∧ pid ≠ memberIdD d i ∧
                   go!"http://" ++ a ∈ dirD d pid⌝ -∗
@@ -579,7 +579,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
                   (show mvcc.batchLimitOk (W64 0) from ⟨by simp, by simp [mvcc.rangeLimitMax]⟩)
                   (show v3rpc.etcdMaxRequestBytesOk (uint.nat (W64 1572864)) by
                     simp [v3rpc.etcdMaxRequestBytesOk, v3rpc.etcdMaxRecvMsgSize, v3rpc.grpcOverheadBytes])
-                  v3rpc.maxTxnOpsOk_default (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl) (storage.openMmapOk_of_quota_zero _ rfl rfl)
+                  v3rpc.maxTxnOpsOk_default (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl rfl hmlt.1 hmlt.2) (storage.openMmapOk_of_quota_zero _ rfl rfl)
                   rfl hwd (fun h => absurd h Hnsn) ⟨fgp, Hfgp, rfl⟩
                   (v3compactor.bootCfg_off _ _ _ Hret)
                   (memberCfg_tokenOk _ _ _ _ _ _)
@@ -1030,7 +1030,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
                   (show mvcc.batchLimitOk (W64 0) from ⟨by simp, by simp [mvcc.rangeLimitMax]⟩)
                   (show v3rpc.etcdMaxRequestBytesOk (uint.nat (W64 1572864)) by
                     simp [v3rpc.etcdMaxRequestBytesOk, v3rpc.etcdMaxRecvMsgSize, v3rpc.grpcOverheadBytes])
-                  v3rpc.maxTxnOpsOk_default (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl) (storage.openMmapOk_of_quota_zero _ rfl rfl)
+                  v3rpc.maxTxnOpsOk_default (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl rfl hmlt.1 hmlt.2) (storage.openMmapOk_of_quota_zero _ rfl rfl)
                   rfl hwd (fun h => absurd h Hnsn) ⟨fgp, Hfgp, rfl⟩
                   (v3compactor.bootCfg_off _ _ _ Hret)
                   (memberCfg_tokenOk _ _ _ _ _ _)

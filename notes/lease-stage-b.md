@@ -2334,3 +2334,45 @@ Left for step 1 (breaks today, unbuilt):
   most pass the tuple whole; check with a full build.
 - Then step 2 (ruling (a): `lease.minTTLCfg D mt cfg`, the 13 `minTTLCfg_of` sites from `memberLtOk`; the `mt` conjunct
   in the configuration's terms only, (b) pending) and step 3 (S4).
+
+## pg4 (2026-12-10, promise ghost session 4, branch `lease-promise-ghost/2026-12-10`: S3b finished, ruling (a); S4 not started)
+
+Done:
+- **Step 1, pg3's boot forms' callers** (`c8dd0d9d19`, ledger 2026-12-10 "pg4 (S3b …, the boot forms' callers)"):
+  `etcd_dist.ClusterOk` and `etcd_dist.memberClOk` gain a last conjunct `kvLtOk c.γk {}` (resp. `C.γk`;
+  `memberClOk.lt` reads it). `etcdClusterStart` and putget's start call `clusterAllocNC … 0 {}`; `clusterStartDCK`
+  takes the auto-parameter `Hltd` (`lt`'s constants the defaults); the three `memberClOk` proofs read it off
+  `ClusterOk`; the slice producers' six callers pass `{} hlt`; the boot forms' new last conjunct named at the remaining
+  destructurings (`newServerMode` ×4, `MainLogger` ×2, `MemberCrashBoot`, `CompImgPieces`, `SlotRealize`);
+  `server_cluster_alloc_on` (`Results.lean`) keeps its statement, proved through `srvClusterBootOn_alloc` dropping
+  `γk.lt = lt`. Full VM build green (`tmp/pg4/f4.log`).
+- **Step 2, ruling (a)** (SHA2, ledger 2026-12-10 "pg4 (ruling (a))"): `lease.minTTLCfg D mt cfg` := the range ∧
+  `sint.Z (config.leaseD cfg.LeasePromoteExtension') = D` ∧ `lease.minTTLSecsOf cfg = mt` (the configuration's own
+  exact ceiling `W64 ((minTTLOf + 999999999) / 10^9)`; not the lessor's float minimum: ruling (b)). Laws
+  `minTTLCfg_D`, `minTTLCfg_mt`. Every `NewServer` spec (`specG`, `specGAt`, `specGAtA`, `specR`, `specC`,
+  `specG_dist`, `specRAt`) and `MemberDir.cfgOk` pass `ρ.rd.kv.lt.D ρ.rd.kv.lt.mt`. `minTTLCfg_of` takes the field
+  `LeasePromoteExtension' = 0` and `D = 10^9`, `mt = 2`: the 13 sites from the boot forms' `memberLtOk ρ {}` (`hmlt`)
+  or, in the crash arms (`SlotNewServerF/C`, `RestartGlue` ×2), from `memberLtOk_of_kvCongr` with `memberClOk.lt`.
+
+Axioms: no axiom's statement names `lease.minTTLCfg`, `MemberDir.cfgOk`, the boot forms, `ClusterOk` or
+`memberClOk` (grep of every file declaring an axiom); `etc/tcb-report.py` not run (the branch's fingerprints already
+move with `KVNames`, pg1). For M6's packet: no axiom's meaning moves through pg4's definitions as far as the grep shows;
+`etc/tcb-report.py --check` on this branch will show the whole swap's moves.
+
+S4 (not started; findings for its design, before the ledger entry):
+- **`clockTieInv` cannot simply go into `kvInvOff`.** It is `inv clockTieN (clockMirror γk.clk)` over
+  `[ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]` and `GooseGlobalGS` (`ClockMirror.lean`); `kvInvOff`
+  (`InvRequest.lean`, section `kvGhost`) is over `HeapGS` with no clock instances, and 97 modules name
+  `kvInv`/`kvInvOff`. Putting the tie inside threads the clock extension's instances through every server and example
+  proof. Options for coordinator-E: (i) keep `clockTieInv` beside `kvInvOff` (a separate persistent fact the lease paths
+  take, as the leasetiming workload already does; the dist start allocates the mirror, R2); (ii) a clock-free
+  `kvInvOff` conjunct (the mirror's authority under `γk.clk` without the extension's `realTimeLb`, the tie added at the
+  lease paths). (i) looks smallest.
+- **`promoInvK`/`promiseInvK` are above `InvRequest`** (`LeaseTimeGhost.lean` imports `InvRequest` and
+  `lease.LessorTimeTie`; `pevOkK`/`closeOkK` read the lessor's time defs). Into `kvInvOff` they need moving down: a
+  new defs module below `InvRequest` importing `lease.LessorTimeTie` (no cycle: the lease package does not import the
+  server), the names unchanged (CLAUDE.md "moved down").
+- **The `eo` authority's initial state**: `c ↪[eo] none` tokens for the claims not yet committed is a map over all of
+  `w64` at the allocation; allocate the authority empty and mint `c ↦ none` at the claim's commit (the plan's [N1]:
+  the claim arm mints them), so the allocation is `ghost_map_alloc ∅` for `pr`, `eo`, `gs`, `lp`, `mono_list_own_alloc
+  []` for `rg`, then the two invariants at the empty states.

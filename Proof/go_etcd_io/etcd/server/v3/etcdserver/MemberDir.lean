@@ -239,7 +239,7 @@ def cfgOk (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (
     -- the configuration's own fields
     ⌜bootCfgOk cfg ∧ bootCfgFresh cfg U ∧ mvcc.batchLimitOk cfg.CompactionBatchLimit' ∧
       v3rpc.etcdMaxRequestBytesOk (uint.nat cfg.MaxRequestBytes') ∧ v3rpc.maxTxnOpsOk (sint.Z cfg.MaxTxnOps') ∧
-      raftNode.bootCfg cfg ∧ lease.minTTLCfg cfg ∧ storage.openMmapOk cfg ∧
+      raftNode.bootCfg cfg ∧ lease.minTTLCfg ρ.rd.kv.lt.D ρ.rd.kv.lt.mt cfg ∧ storage.openMmapOk cfg ∧
       cfg.ForceNewCluster' = false ∧ cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' ∧
       (clusterNoSnap γ.cl → 2 ^ 48 ≤ uint.Z cfg.SnapshotCatchUpEntries') ∧
       (∃ p : Loc, p ≠ null ∧ cfg.ServerFeatureGate' = interface.mkOk

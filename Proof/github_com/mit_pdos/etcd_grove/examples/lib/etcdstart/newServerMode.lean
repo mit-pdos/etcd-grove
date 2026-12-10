@@ -95,7 +95,7 @@ theorem newServerMode.wp_proof
       (etcdURLsFit_httpURL peerAddr Hpf) (etcdURLsFit_httpURL client Hcf)
       -- (2026-11-03, the final whole-`bootOk` review) the raft node's and the transport's slots: the
       -- literal's clock, the directory of the peers
-      (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl) (by rw [hvs]; exact Hdirps)
+      (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl rfl hmlt.1 hmlt.2) (by rw [hvs]; exact Hdirps)
       -- auth off: the auth mode's premise holds vacuously
       -- (no-mode N3 m5a) the simple token provider with its TTL, the literal's
       ⟨rfl, by word, by word⟩
@@ -225,7 +225,7 @@ theorem newServerMode.wp_proofAt
       (etcdURLsFit_httpURL peerAddr Hpf) (etcdURLsFit_httpURL client Hcf)
       -- (2026-11-03, the final whole-`bootOk` review) the raft node's and the transport's slots: the
       -- literal's clock, the directory of the peers
-      (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl) (by rw [hvs]; exact Hdirps)
+      (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl rfl hmlt.1 hmlt.2) (by rw [hvs]; exact Hdirps)
       -- auth off: the auth mode's premise holds vacuously
       -- (no-mode N3 m5a) the simple token provider with its TTL, the literal's
       ⟨rfl, by word, by word⟩
@@ -370,7 +370,7 @@ theorem newServerMode.wp_proofF
       (etcdURLsFit_httpURL peerAddr Hpf) (etcdURLsFit_httpURL client Hcf)
       -- (2026-11-03, the final whole-`bootOk` review) the raft node's and the transport's slots: the
       -- literal's clock, the directory of the peers
-      (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl) (by rw [hvs]; exact Hdirps)
+      (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl rfl hmlt.1 hmlt.2) (by rw [hvs]; exact Hdirps)
       -- auth off: the auth mode's premise holds vacuously
       -- (no-mode N3 m5a) the simple token provider with its TTL, the literal's
       ⟨rfl, by word, by word⟩
@@ -515,7 +515,7 @@ theorem newServerMode.wp_proofRestart
       v3rpc.maxTxnOpsOk_default (by simpa using Hret) hNx Htb Hrb48 HrbN
       hblen' hpfx hΦs ⟨fgp, Hfgp, rfl⟩ Hdirok (peerURLsDir_httpURL dir id peerAddr Hdirok Hdir)
       (etcdURLsFit_httpURL peerAddr Hpf) (etcdURLsFit_httpURL client Hcf)
-      (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl) (by rw [hvs]; exact Hdirps)
+      (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl rfl hmlt.1 hmlt.2) (by rw [hvs]; exact Hdirps)
       -- (no-mode N3 m5a) the simple token provider with its TTL, the literal's
       ⟨rfl, by word, by word⟩
       (lease.bootCfg_of_run hslg (fun h => absurd h (by decide)))

@@ -34663,3 +34663,26 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   timed out on the mismatch). Meaning: `memberGen_boot.law` and the crash laws take one more premise (weaker laws, all
   proved); no axiom's statement text changes.
 - **Decision:** the brief (step 1 of pg4, coordinator-E's pg3 plan).
+
+## 2026-12-10 pg4 (ruling (a)): `lease.minTTLCfg D mt cfg` ties the configuration to the cluster's lease timing constants
+
+- **Spec:** `lease.minTTLCfg` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/LeaseCfgApi.lean`, sealed), named by the
+  `NewServer` specs (`Spec/.../etcdserver/NewServer.lean`: `specG`, `specGAt`, `specGAtA`; `NewServerR.lean`'s
+  `specR`, `NewServerCrash.lean`'s `specC`, dist's `NewServer.specG_dist`; the restatements in
+  `Proof/.../etcdserver/NewServer.lean` and `NewServerRAt.lean`) and by `MemberDir.cfgOk` (`cfgOk_intro`). SpecPlan: no
+  counterpart.
+- **Defect:** the promise ghost's justifications read the cluster's constants `γk.lt.D` (the promotion's handover
+  bound) and `γk.lt.mt` (the minimum lease TTL) (§6, "equal on every member"), but nothing tied a member's
+  configuration, from which its lessor's `D` and `MinLeaseTTL` come, to them.
+- **Evidence:** ruling (a), coordinator-E #84 7585599665; pg1's design (S3b), pg3's `memberLtOk`.
+- **Change (before → after):** `lease.minTTLCfg cfg` → `lease.minTTLCfg D mt cfg`, its range conjuncts unchanged plus
+  `sint.Z (config.leaseD cfg.LeasePromoteExtension') = D` and `lease.minTTLSecsOf cfg = mt`, where
+  `lease.minTTLSecsOf cfg := W64 ((sint.Z (lease.minTTLOf cfg) + 999999999) / 10^9)` is the configuration's own exact
+  ceiling in seconds (not the lessor's minimum, which Go computes in floating point: tying the two waits for ruling
+  (b), Perennial `exact-seconds-ceil`, queued). Every spec passes `ρ.rd.kv.lt.D ρ.rd.kv.lt.mt` (`MemberDir.cfgOk` too).
+  New laws `lease.minTTLCfg_D`, `lease.minTTLCfg_mt`; `minTTLCfg_bound`, `minTTLsecs_le` take `D mt` implicit.
+  `lease.minTTLCfg_of` takes `cfg.LeasePromoteExtension' = W64 0` and `D = 10^9`, `mt = W64 2`; its 13 sites
+  discharge the last two from the member's `memberLtOk ρ {}` (the boot forms', or `kvCongr` to the cluster's names
+  with `memberClOk`'s `kvLtOk`). Meaning: the `NewServer` specs ask more of their caller (a stronger premise); no
+  axiom's or `Link` hypothesis's text changes, no `TopLevelRobustness` statement names them.
+- **Decision:** coordinator-E, ruling (a) (#84 7585599665).
