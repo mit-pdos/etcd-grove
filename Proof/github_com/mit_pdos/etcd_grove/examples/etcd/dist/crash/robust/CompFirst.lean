@@ -516,7 +516,7 @@ theorem I_comp_first_X (c : ClusterNames) (d : Deployment) (boot : List LogEntry
   -- the lifecycles
   imod (compLife_alloc (atCtx ⟨fl, lctx, nh, gs, th, cr⟩) P.cl a.R a.r (memberDataDir m.name) γd)
     with ⟨%N, %hN, Hw1, Hw2, Hdf, Hdc⟩
-  obtain ⟨hNR, -, hNdd, -⟩ := hN
+  obtain ⟨hNR, hNrw, hNdd, hNγd⟩ := hN
   ihave Hdi := compDataIdle_fresh (atCtx ⟨fl, lctx, nh, gs, th, cr⟩) N.c P.cl jd hn (by rw [hNR, hNdd]; exact hdR) hs
     he $$ Hnm
   imodintro
@@ -531,17 +531,22 @@ theorem I_comp_first_X (c : ClusterNames) (d : Deployment) (boot : List LogEntry
         iexists N, a, WalAbs.none, DataAbs.empty, WalFresh.none, DbFresh.absent
         isplitr
         · ipureintro
-          refine And.intro ?_ (And.intro ?_ (And.intro ?_ (And.intro ?_ (And.intro ?_ (And.intro ?_
-            (And.intro ?_ ?_))))))
+          refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
           · rw [hNdd, hdd]
           · exact hWA _ a hrR (by rw [hdd]; exact hdir)
           · exact hNR
           · exact compGeo_intro N.c a (by rw [hNdd]; exact hrne) hrR hin (by rw [hNdd]; exact hca)
               (by rw [hNdd]; exact dirFits_memberDataDir m.name hnl) ⟨by rw [hNdd]; exact hdir, hrcl, hsio⟩
+          · -- (#92 item 4, gap 1) the snapshot map's name
+            rw [hNγd]; exact hγd
+          · -- (gap 5) the data directory is not the WAL root
+            rw [hNdd, hNrw]; exact hrne
           · rfl
           · rfl
           · intro md h; cases h
           · simp [phaseOk]
+          · -- (gap 2) nothing at rest, the stage absent
+            exact ⟨rfl, rfl⟩
         ihave Hrc := walRepCF_none P.cl.C DbFresh.absent a $$ Hrc
         iframe Hrc Hai Hw1 Hw2 Hdi Hdc Hdf
         isplitl [Hp Hkf Hw Hst Hcok Hrev Ht]
@@ -582,7 +587,11 @@ theorem compCodeRows_first (C : MemberCl) (id : w64) (Hcok : memberClOk C) (γmv
       ∃ (ρ : ReqNames) (E₀ : apply.AEnv etcdDistGF),
         ⌜memberNmOk C.γk ρ ∧ ρ.rd.raft = ⟨{ C.γ with reg := γm }, [], W64 0⟩ ∧ ρ.rd.kv.au = false⌝ ∗
         srvRaftLogInv ρ.rd.raft ∗ srvReqIds ρ E₀ id ∗ MemberDir.kvMember ρ E₀ ∗
-        nodeBoot C.γ.cl srvClusterN C.γ.vs C.ctxs id ∗ slotProtoF C id γm) := by
+        nodeBoot C.γ.cl srvClusterN C.γ.vs C.ctxs id ∗ slotProtoF C id γm ∗
+        -- (#92 item 4) the keep's ids row `compIdsK`'s not-born arm: the prefix's facts and the node's boot fact
+        ⌜idPfxOk (idPfxOf (W16 (uint.Z id)))⌝ ∗ idPfxInv C.gen (idPfxOf (W16 (uint.Z id))) ∗
+        nodeBootG C.γ.cl srvClusterN C.ps C.ctxs id C.bl) := by
+  have Hcok0 := Hcok
   have ⟨hiss, hwn, hfs, hgen, hc0, hch, hlog, hvs, hklg, hpo, hns, hcau⟩ := Hcok
   letI hG : HeapGS HasLC.hasLC etcdDistGF := ⟨G, atCtx L⟩
   iintro #Hm #Hcf Hr Hp
@@ -601,6 +610,8 @@ theorem compCodeRows_first (C : MemberCl) (id : w64) (Hcok : memberClOk C) (γmv
   icases Hmb with ⟨%Hρb, %-, ⟨Hnb, Hrs, Hv⟩, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
     Hids, Hwtok, Hidx, Hcokm, Hrev, Hnk, Hlw, #Hkvinv, Hreg, %γd, %Hsloc, Hsdir⟩
   obtain ⟨hraft, hc0', hch', hlog', hpfx, -, hNx, -, hrau⟩ := Hρb
+  imod (idKeyFact_pfxOk _ _ _ _ _ _ _ _ (⊤ \ ↑memberRobustN) idClusterN_sub_robustMask)
+    $$ Hidc Hidk with %Hpok
   imodintro
   iexists ρ, env₀ γmv γs rev (srvApi.kvNx ρ.rd)
   isplitr
@@ -640,13 +651,21 @@ theorem compCodeRows_first (C : MemberCl) (id : w64) (Hcok : memberClOk C) (γmv
     iexact Hlw
   isplitl [Hnb]
   · iexact Hnb
-  iunfold slotProtoF
-  iframe Hrs Hv
-  isplitl [Hsdir]
-  · iexists γd
-    iframe Hsdir
-    ipureintro; exact Hsloc
-  iExactEq Hreg; rfl
+  isplitl [Hrs Hv Hsdir Hreg]
+  · iunfold slotProtoF
+    iframe Hrs Hv
+    isplitl [Hsdir]
+    · iexists γd
+      iframe Hsdir
+      ipureintro; exact Hsloc
+    iExactEq Hreg; rfl
+  isplitr
+  · ipureintro
+    rw [← hpfx]; exact Hpok
+  isplitr
+  · rw [show C.gen = ρ.ids.gen from (Hkc.2.trans Hcok0.2.2.2.1).symm, ← hpfx]
+    iexact Hpfxi
+  iexact Hnbg
 
 end first
 

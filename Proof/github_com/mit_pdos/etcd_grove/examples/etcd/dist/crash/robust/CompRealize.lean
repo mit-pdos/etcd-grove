@@ -58,7 +58,7 @@ open Iris Iris.BI Net go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
 open Perennial.EtcdGrove.Robust (walRepR MemberDur DiskImage WalAbs DataAbs WalFresh DbFresh CoupleCtx phaseOk absOf
   WalMeta
   DataN DataCl DataG walRepC walRep walStore walStoreN walSaved dataFresh dataBorn dataBornCertsAt
-  dataIdle dataCarry isDataStore)
+  dataIdle dataCarry isDataStore freshTie)
 
 /-! ## The components' names and the member's parameters -/
 
@@ -563,8 +563,11 @@ def compDiskF (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
     (L : GooseLocalGS GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   iprop(∃ (N : CompN) (a : WalA GF) (w : WalAbs) (d : DataAbs) (k : WalFresh) (b : DbFresh),
-    ⌜N.c.dd = cfg.DataDir' ∧ P.walA L a ∧ N.c.R = a.R ∧ compGeo N.c a ∧ absOf RaftState.init w d = .fresh ∧ w.fresh? = some k ∧
-      (∀ md, k ≠ .pending md) ∧ phaseOk P.cl.C k b⌝ ∗
+    -- (#92 item 4, gaps 1 and 2, proving-2's ruling 7575762587; ledger 2026-12-10) the snapshot map's name, and the
+    -- member's stage tied to the data at rest
+    ⌜N.c.dd = cfg.DataDir' ∧ P.walA L a ∧ N.c.R = a.R ∧ compGeo N.c a ∧ C.γ.snapLoc id = some N.c.γd ∧ N.c.dd ≠ N.c.rw ∧
+      absOf RaftState.init w d = .fresh ∧ w.fresh? = some k ∧
+      (∀ md, k ≠ .pending md) ∧ phaseOk P.cl.C k b ∧ freshTie P.cl.C d b⌝ ∗
     walRepCF P.cl.C b a w ∗ Perennial.EtcdGrove.Robust.walAreaInv a ∗
       Perennial.EtcdGrove.Robust.walFresh N.γwf (1 : Qp).half k ∗
       Perennial.EtcdGrove.Robust.walFresh N.γwf (1 : Qp).half k ∗

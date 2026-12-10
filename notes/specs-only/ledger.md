@@ -8,6 +8,32 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-10: #92 item 4 (`I_comp_boot_fresh`): `compDiskF` gains the snapshot map's name and the lifecycle's tie; `compPreCreate.law` (gaps 1-3, proving-2's ruling #92 7575762587)
+
+- **Definitions** (`Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/robust/CompRealize.lean`, `compDiskF`; defs
+  tier, no spec text). BEFORE: `⌜N.c.dd = cfg.DataDir' ∧ P.walA L a ∧ N.c.R = a.R ∧ compGeo N.c a ∧ absOf init w d = .fresh ∧
+  w.fresh? = some k ∧ (∀ md, k ≠ .pending md) ∧ phaseOk P.cl.C k b⌝`. AFTER: `compGeo N.c a ∧ C.γ.snapLoc id = some N.c.γd ∧
+  N.c.dd ≠ N.c.rw ∧ …` (gaps 1 and 5) and `… ∧ phaseOk P.cl.C k b ∧ freshTie P.cl.C d b` (gap 2). (Gap 5, #92
+  7576031746: `dataDirs` states `c.dd ≠ c.rw`, which nothing at the boot gave.)
+- **Law** (`CompLaws.lean`, beside `compKBRows.law`): `abbrev compPreCreate.law (P) : Prop := ∀ D, P.cl.C.preCreate D →
+  bkImage.bkPreImage D`, a hypothesis of `I_comp_boot_fresh`, `I_comp_boot`, `I_comp_laws` (gap 3, option (3a)); SCAFFOLD
+  row, owner M5 (`compPK`: `fun _ h => h` at the member's `cl`, `C := ⟨bkPreImage⟩`).
+- **Defects.** (1) `compKeep`'s `compIdsK` and the `.first` body's `d.snaps = ∅` (the carry's `snapSaved N.c.γd i` against
+  `slotProtoF`'s `ghostMapAuth γd 1 ∅`) need `snapLoc id = some N.c.γd`, which `compDiskI` has and `compDiskF` did not. (2) The
+  boot needs one stage `b` with `freshTie d b` and `phaseOk k b` (the `.first` body and `memberInvR`'s not-born arm share it);
+  `compDiskF` gave `freshTie` only at the carry's `∃ b'`, behind D10's `.none` guard (`P.cl.KBnone`, which the boot does not
+  hold). (3) `memBootFK.law`'s tie is in `bkPreImage`; the boot knows `P.cl.C.preCreate`.
+- **Producers.** `I_comp_first_X` (`compLife_alloc`'s `N.c.γd = γd`; `freshTie _ DataAbs.empty .absent`), `I_comp_restCrash_fresh`
+  (carried), `compCrash_unbornF` (`hsl`; the carry normalized to its `b'`, the guard from a premise whose text is pending
+  proving-2's answer to #92 7575931056: `P.cl.KBnone` guarded by the WAL phase, not unconditional, 7575762587).
+- **`dataBootF`** (`robust/DataBootF.lean`, new, defs tier): takes the gaps' facts as hypotheses (`freshTie cl.C d b`, the
+  map authority), so the rulings move only the assembly. It covers `dataIdleFresh`'s arms 1-2; arm 3 (`member/snap` left
+  by a crash) conflicts with `dataCodeF`'s whole call permission (gap 4, #92 7575931056, open).
+- **SpecPlan.** No spec of `SpecPlan/` names `compDiskF` or the comp laws: nothing to converge with.
+- **Decision.** proving-2 (H7 owner), #92 7575762587: gap 1 as proposed, gap 2 with the guarded premise, gap 3 (3a). Gap 3's
+  hypothesis and gap 2's parked obligation of `I_comp_crash` change law text on `I_comp_laws`: to coordinator-E on #84
+  before landing.
+
 ## 2026-12-09: hNS H7 snap-lend hTM: `mkNew` (`os.Mkdir.specS`/`specSnc`, `os.MkdirAll`'s step) also gives the new directory's crash value, absent (`∀ K, K x → ∀ b, hJ.valAfter J K b = none`)
 
 - **Spec.** `Spec/os/Mkdir.lean` `mkNew` (the new directory's claim after the outcome, in `os.Mkdir.specS`/`specSnc`

@@ -113,6 +113,14 @@ abbrev compKBRows.law (C : MemberCl) (id : w64) (P : CompP etcdDistGF) : Prop :=
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
     P.cl.KBc Dl Dc ⊢ □ (∃ γm : GName, compRestD C id γm Dc)
 
+/-- (#92 item 4, gap 3 (3a), proving-2's ruling 7575762587; ledger 2026-12-10) **The member's data client's pre-`wal.Create`
+class is `CreateMetaBucket`'s**: what `memBootFK.law`'s tie premise (`bkPreImage`) needs of the boot's `P.cl.C.preCreate`
+(the `.none` phase's `phaseOk`, `freshTie`). Go (etcd `94728676f`, `server/etcdserver/bootstrap.go`): before `wal.Create`
+(:233 → :871) the backend commits only `schema.CreateMetaBucket` (:319) and a defrag of it (:321). Owner M5 (`compPK`):
+`fun _ h => h` at the member's client, `C := ⟨bkPreImage⟩` (`DataClWitness`'s `KBpre`). -/
+abbrev compPreCreate.law (P : CompP etcdDistGF) : Prop :=
+  ∀ D, P.cl.C.preCreate D → Perennial.EtcdGrove.bkImage.bkPreImage D
+
 /-- **The run's keep slot across a crash** (I_comp_crash (g), lead-approved 2026-12-09): the slot `P.srvK` at the
 stores' slot name `n.γs`, its token and the generation's `crashed` give what the crash law needs of the run:
 - raft's durability with the WAL area's keep (`srvDurKeep`, `srvWalKeep`: `newRaftNode` ran; the born case goes through
@@ -662,7 +670,7 @@ theorem I_comp_restCrash_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
   iintro Hdisk Hpr #Hcr Hrest Hic #Hos
   iunfold compDiskF at Hdisk
   icases Hdisk with ⟨%N, %a, %w, %d, %k, %b, %hp, Hw, #Hai, Hf1, Hf2, Hidle, Hcar, Hdf, Hrf, Hrows⟩
-  obtain ⟨hdd, hwa, hR, hgeo, habs, hk, hnp, hph⟩ := hp
+  obtain ⟨hdd, hwa, hR, hgeo, hsl, hrw, habs, hk, hnp, hph, hft⟩ := hp
   obtain ⟨hne, hr, hia, hcl, hfit, hpa0⟩ := hgeo
   have hext : a.ext = etcdFsSemStall := a.has.sem_eq.symm.trans etcdNetExts_hasFs.sem_eq
   obtain ⟨ext, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, r, dir, fits, covP⟩ := a
@@ -903,7 +911,7 @@ theorem I_comp_restCrash_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
     iexists N, { h.toWalA with W := W' }, w', d, k', b
     isplitr
     · ipureintro
-      exact ⟨hdd, hWA _ _ _ W' hwa hWR, hR, ⟨hne, hr, hia, hcl, hfit, hpa0⟩, habs', hk', hnp', hph'⟩
+      exact ⟨hdd, hWA _ _ _ W' hwa hWR, hR, ⟨hne, hr, hia, hcl, hfit, hpa0⟩, hsl, hrw, habs', hk', hnp', hph', hft⟩
     isplitl [Hrep']; · iexact Hrep'
     isplitr; · iexact Hai'
     isplitl [Hf1]; · iunfold Perennial.EtcdGrove.Robust.walFresh; iexact Hf1
