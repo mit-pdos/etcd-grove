@@ -30741,3 +30741,19 @@ pass at fork `ffcd2bf`).
   `LeaseTimeToLive` forwards in every auth setting and lease mode). A defs draft no axiom asserts: no trust impact.
   `Serve_dist.specCanon_inst` takes `leasePeersOk` (`Serve_dist.spec`, the axiom's text, lacks it; `spec_of_split` takes
   it too); the target of (b)'s axiom swap is `specCanon` with this premise (`robust/SCAFFOLD.md`).
+
+### 2026-12-10 #92 smallax: `snap.Snapshotter.DBFilePath.spec` takes `snap`'s package initialization
+- **Spec:** `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/snap/Snapshotter__DBFilePath.lean` (`snap.Snapshotter.DBFilePath.spec`),
+  until now the statement of the trust-boundary axiom `snap.Snapshotter.DBFilePath.wp_proof` (`etcd-dist`).
+- **Defect:** the precondition (`isSnapshotter ss sd ∗ onFs (nameAtFQH …)`) has no `isPkgInit`. The body (`snap/db.go:102-123`
+  at fork `ffcd2bf6e`) calls `fileutil.ReadDir`, `filepath.Join` and `fmt.Sprintf`, whose specs take their packages'
+  `isPkgInit`, so the triple cannot be proved over the translated body as stated, though it holds of Go: a running program
+  has initialized every package it imports. Classification: spec/proof gap, not an etcd bug.
+- **Evidence:** the specs `fileutil.ReadDir.spec` (`isPkgInit fileutil`), `filepath.Join.spec` (`isPkgInit path.filepath`),
+  Perennial's `fmt.wp_Sprintf_render` (`isPkgInit fmt`); `snap`'s translation now imports those packages (`snap.toml`).
+- **Change (before → after):** the precondition gains `isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.snap ∗`
+  at its front (and the spec file the `snap.Assumptions` instance variable `isPkgInit` of `snap` needs). The axiom claims
+  less, then becomes a theorem (`Proof/.../snap/Snapshotter__DBFilePath.lean`), leaving `etcd-dist`. The one caller,
+  `storage.OpenSnapshotBackend.wp_proof`, discharges it from `storage`'s initialization (`storage` imports `snap`); its
+  statement is unchanged. Fpwalk (`robust-scaffold.json`): no other axiom reaches the spec.
+- **Decision:** approved, coordinator-E #92 7591213510.

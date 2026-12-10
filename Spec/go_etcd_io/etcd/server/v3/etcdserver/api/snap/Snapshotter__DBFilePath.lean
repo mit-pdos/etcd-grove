@@ -1,8 +1,8 @@
 /-
-`snap.Snapshotter.DBFilePath(id)` (`etcdserver/api/snap/db.go`; names only): the path of the
+`snap.Snapshotter.DBFilePath(id)` (`etcdserver/api/snap/db.go`; with its body since 2026-12-10): the path of the
 database snapshot of index `id` if the file exists, else an error (the snapshot directory
-unreadable, or no such file: `ErrNoDBSnapshot`, with a warning). The trust boundary (D22 S-f,
-2026-10-19; an axiom in `Proof/.../snap/Snapshotter__DBFilePath.lean`). Lean-first (no Rocq
+unreadable, or no such file: `ErrNoDBSnapshot`, with a warning). The trust boundary from D22 S-f (
+2026-10-19) until smallax (2026-12-10, #92), proved in `Proof/.../snap/Snapshotter__DBFilePath.lean`. Lean-first (no Rocq
 counterpart); the vocabulary is `Proof/.../snap/Defs.lean`.
 -/
 module
@@ -26,6 +26,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.snap.Assumptions]
 
 /-- `ss.DBFilePath(id)`, `ss` a snapshotter of the directory `sd`, the name of index `id`'s file
 held (naming the file `i`): `snapDBPath sd id` (`dbFilePath(id)`, a join with `s.dir`) and nil, or
@@ -42,10 +43,15 @@ generalized in place) Over the name's claim only, at any fraction `q` (`backend.
 `snapDBPath sd id`'s name `b` in its directory `j`, at the history `h`, naming the file `i`), given back
 unchanged; until then over the whole `backend.fileAt` (the claim with the file's content). `DBFilePath` reads
 the directory and stats the name, and never opens the file, so the file's content and metadata stay with the
-caller (a durable or settled file, `backend.fileAtDurS`, keeps its crash facts across the call). -/
+caller (a durable or settled file, `backend.fileAtDurS`, keeps its crash facts across the call).
+
+(smallax, 2026-12-10, #92; `notes/specs-only/ledger.md`) Proved over `snap/db.go`'s body (until then a trust-boundary
+axiom), with `snap`'s package initialization in the precondition (`isPkgInit`): the body calls `fileutil.ReadDir`,
+`filepath.Join` and `fmt.Sprintf`, whose specs take their packages' initialization, which `snap`'s gives. -/
 abbrev snap.Snapshotter.DBFilePath.spec : Prop :=
   ∀ (ss : Loc) (sd : GoString) (id : w64) (q : Qp) (j : Fs.Ino) (b : GoString) (h : Fs.NamesH) (i : Fs.Ino),
-  {{ isSnapshotter (GF := GF) ss sd ∗ backend.onFs (backend.nameAtFQH (snapDBPath sd id) q j b h i) }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.snap ∗
+      isSnapshotter (GF := GF) ss sd ∗ backend.onFs (backend.nameAtFQH (snapDBPath sd id) q j b h i) }}
     (App (Val (ss @!! go.GoType.PointerType
         _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter.ty @!!
         go!"DBFilePath")) (Val #id))

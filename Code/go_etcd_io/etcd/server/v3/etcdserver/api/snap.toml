@@ -11,8 +11,11 @@ translate = ["!*", "New", "Message.GetTo", "Message.CloseNotify", "Message.Close
   "snapDBFsyncSec",
   # (mustreg, 2026-11-20) metrics.go's `init.0` (`prometheus.MustRegister` of the metrics), translated:
   # proved by `etc/gen-init.py` over `MustRegister`'s spec with the names' registration rights
-  "init.0"]
-imports = ["!*", "errors", "io", "github.com/prometheus/client_golang/prometheus",
+  "init.0",
+  # (smallax, 2026-12-10, #92) db.go's `DBFilePath` and `dbFilePath` with their bodies (until then a
+  # trust-boundary axiom): the directory read, the join and the existence check
+  "Snapshotter.DBFilePath", "Snapshotter.dbFilePath"]
+imports = ["!*", "errors", "io", "fmt", "path/filepath", "go.etcd.io/etcd/client/pkg/v3/fileutil", "github.com/prometheus/client_golang/prometheus",
   "go.etcd.io/raft/v3/raftpb",
   # (claim #34 stage 4) `New`'s `zap.NewNop`
   "go.uber.org/zap"]
