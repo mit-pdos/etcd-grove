@@ -59,5 +59,75 @@ theorem image_clusterImageOk {γk : KVNames} {boot : List EntryM} {i : w64} {L :
 
 end lemmas
 
+section restart
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+open Iris.ProofMode go_etcd_io.raft.v3 in
+/-- **The rest model's buckets at a committed log past the boot are an image of its members** (`restModel_clusterImageOk`
+with its premises from the server's raft log invariant, as `restart_imageConf` takes the conf state's): the committed
+log `A` of a fresh cluster's start (`γ.pre = []`) at least as long as the boot log is the boot log and the rest
+(`srvRLogLb_prefix`), whose conf changes are the committed ones (`srv_committed_ccBoot`), the boot policy's
+(`srvClusterOk`), above index `0` (`srvRLogLb_idx`); the cluster requests `Recover` accepts (`clusterVerLogOk`, the KV
+invariant's: a premise). -/
+theorem restart_clusterImageOk (γ : ServerRaftNames) (A : List EntryModel) (hpre : γ.pre = [])
+    (hboot : γ.raft.boot.length ≤ A.length) (hver : clusterVerLogOk A) :
+    srvRaftLogInv (GF := GF) γ ∗ srvRLogLb γ A ⊢
+      |={⊤}=> ⌜membership.clusterImageOk (restModel (W64 0) γ.raft.boot A).bk
+        (restModel (W64 0) γ.raft.boot A).mem⌝ := by
+  iintro ⟨#Hinv, #HA⟩
+  ihave #Hinv' := Hinv
+  iunfold srvRaftLogInv at Hinv'
+  icases Hinv' with ⟨-, #Hcl, -, -, -, #Hb, %Hvs0⟩
+  iunfold srvClusterOk at Hcl
+  icases Hcl with ⟨-, -, -, -, -, -, -, -, -, %Hurl, -, -, %Hbcc0⟩
+  ihave %Hpfx := srvRLogLb_prefix γ _ A $$ [Hb HA]
+  · iframe Hb HA
+  ihave %Hidx := srvRLogLb_idx γ A $$ HA
+  ihave #HA' := HA
+  iunfold srvRLogLb at HA'
+  icases HA' with ⟨#Hl, -⟩
+  imod srv_committed_ccBoot γ (srvLE γ A) ⊤ (fun _ _ => CoPset.mem_full) $$ [Hinv Hl] with %Hcc
+  · iframe Hinv Hl
+  imodintro
+  ipureintro
+  have hps := Hvs0.2.2.1
+  have hnd := Hvs0.2.1
+  obtain ⟨R, hR⟩ : (γ.raft.boot.map EntryModel.ofM) <+: A := by
+    rcases Hpfx with h | h
+    · exact h
+    · have hl := h.length_le
+      simp only [List.length_map] at hl
+      have : A = γ.raft.boot.map EntryModel.ofM :=
+        h.eq_of_length (by simp only [List.length_map]; omega)
+      rw [this]; exact List.prefix_refl _
+  have hmem : ∀ m ∈ A, m.typ = W32 1 → ccWideOk γ.raft.cfg m.data := fun m hm ht =>
+    Hcc m.toLE (by simp only [srvLE, hpre, List.nil_append]; exact List.mem_map_of_mem hm) ht
+  have hbcc : ∀ e ∈ γ.raft.boot, ∀ cc, ccDecodeV1 e.Data' = some cc →
+      ccAddOk (GMap.listToSet γ.raft.vs) cc := fun e he cc hd => Hbcc0 e he cc hd
+  have hcc : ∀ e ∈ R, e.typ ≠ W32 0 → ∀ cc, ccDecodeV1 e.data = some cc →
+      ccApplyOk (GMap.listToSet γ.raft.vs) cc := by
+    intro e he hne cc hd
+    have hin : e ∈ A := by rw [← hR]; exact List.mem_append_right _ he
+    obtain ⟨k, hk, hke⟩ := List.getElem_of_mem hin
+    obtain ⟨-, hty⟩ := Hidx k e (by rw [← hke]; exact List.getElem?_eq_getElem hk)
+    rcases hty with h0 | ⟨h1, -⟩
+    · exact absurd h0 hne
+    · exact hmem e hin h1 cc hd
+  have hidxA : ∀ e ∈ A, 0 < uint.Z e.index := by
+    intro e he
+    obtain ⟨k, hk, hke⟩ := List.getElem_of_mem he
+    have := (Hidx k e (by rw [← hke]; exact List.getElem?_eq_getElem hk)).1
+    word
+  rw [← hR]
+  exact restModel_clusterImageOk γ.raft.vs γ.raft.boot R hps hnd Hurl hbcc hcc
+    (fun e he => hver e (by rw [← hR]; exact List.mem_append_right _ he))
+    (fun e he => hidxA e (by rw [← hR]; exact List.mem_append_right _ he))
+
+end restart
+
 end EtcdGrove
 end Perennial
