@@ -320,8 +320,8 @@ theorem walStoreR_settle (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeles
       |={E}=> notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ walHdlS γhw2 h ∗
         walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRep h w ∗ X w)) tok := by
   iintro ⟨#Hinv, #HS, Hp2, Hq2, Hnc⟩
-  iassert iprop(walStore (L := hG.goose_localGS) walStoreN γw
-    (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w)) tok) with #Hst
+  ihave #Hst : walStore (L := hG.goose_localGS) walStoreN γw
+    (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w)) tok $$ []
   · iexact Hinv
   unfold walStore
   dsimp only
@@ -353,8 +353,10 @@ theorem walStoreR_settle (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeles
     ipureintro; exact ha
   imodintro
   iframe Hnc HS2
-  iapply walStoreR_pin2 a X γw γk γhw γhw2 γnm γds tok h h ha $$ [Hst HS HS2]
-  iframe Hst HS HS2
+  ihave Hres := walStoreR_pin2 a X γw γk γhw γhw2 γnm γds tok h h ha $$ [Hst HS HS2]
+  · unfold walStore; dsimp only; iframe Hst HS HS2
+  iunfold walStore at Hres
+  iexact Hres
 
 end ops
 
