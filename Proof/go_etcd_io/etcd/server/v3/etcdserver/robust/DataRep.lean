@@ -1328,6 +1328,29 @@ theorem dataFirstLeft_rowC (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs
   simp only [Qp.val_add, Qp.val_half, Qp.val_one] at h1
   grind
 
+/-- (#92 gap 4) **The leftover body's half of the view, at `first`**, lent out with a continuation that takes it back
+(`dataBody_view`'s `first` case). -/
+theorem dataFirstLeft_view (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) :
+    dataFirstLeft c cl g d ⊢
+      ∃ v : DataView, ⌜v.1 = .first⌝ ∗ dataView g v ∗ (dataView g v -∗ dataFirstLeft c cl g d) := by
+  unfold dataFirstLeft
+  iintro ⟨%blank, %jd, %js, %hs, %b, %hp, H1, H2, H3, H4, H5, H6, H7, H8, H9, ⟨%J, %i0, Hv⟩, H11, H12⟩
+  iexists (DataPh.first, J, i0)
+  iframe Hv
+  isplitr; · ipureintro; rfl
+  iintro Hv
+  iexists blank, jd, js, hs, b
+  isplitr; · ipureintro; exact hp
+  iframe H1 H2 H3 H4 H5 H6 H7 H8 H9 H11 H12
+  iexists J, i0; iexact Hv
+
+/-- (#92 gap 4) **The leftover body holds the lifecycle's fresh half** (so a born certificate refutes it). -/
+theorem dataFirstLeft_fresh (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) :
+    dataFirstLeft c cl g d ⊢ ∃ b, dataFresh c.γf (1 : Qp).half b ∗ True := by
+  unfold dataFirstLeft
+  iintro ⟨%blank, %jd, %js, %hs, %b, -, H1, -⟩
+  iexists b; iframe H1
+
 /-- **The component's body at the abstract state `d`, in the sub-state `ph`** (see the file header): today's rows with
 every invariant moved to the handles (P4), the lifecycle's half (`dataFresh` while fresh, `dataBorn` once born) and the
 index floor's authority. (D10, H7-D10e 2026-12-09, ledger "D10"; was D12') The payload pair `γdb` is whole in `first`
