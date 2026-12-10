@@ -8,6 +8,8 @@ module
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedWAL__catchUpWithBackend
 public import Spec.go_etcd_io.raft.v3.raftpb.HardState__GetCommit
 public import Spec.go_etcd_io.etcd.server.v3.storage.schema.ReadConsistentIndexRaftTerm
+public import Spec.go_etcd_io.etcd.server.v3.config.ServerConfig__BackendPath
+public import Spec.fmt.Errorf
 
 @[expose] public section
 
@@ -47,13 +49,52 @@ private theorem getCommit_hsOpt (hGC : raftpb.HardState.GetCommit.spec (GF := GF
   · iapply (hGC.1 p hs) $$ [Hro] HΦ
     iframe Hpkg Hro
 
+set_option hygiene false in
+/-- A refusal of `catchUpWithBackend` (`bootstrap.go:786-793`): `fmt.Errorf(…, cfg.BackendPath(), ci,
+wal.st.GetCommit())`, returned with nothing written (post branch 2). -/
+local macro "cu_refuse" : tactic => `(tactic| (
+  wp_apply (hBP cfg_ptr DFrac.discard cfg.DataDir' hdd) $$ [] as -
+  · iframe DataDirF
+    iPkgInit
+  (try wp_auto)
+  wp_apply (getCommit_hsOpt hGC bw.st' hs) $$ []
+  · iexact Hst
+  (try wp_auto)
+  wp_apply wp_slice_literal (V := GoInterface)
+  isplitr
+  · ipureintro; rfl
+  iintro %asl ⟨Hasl, -⟩
+  wp_apply hEf _ _ _ _ $$ [Hasl] as %ef -
+  · simp only [show sint.nat (W64 (0 + 1)) = 1 by rfl, show sint.nat (W64 (0 + 1 + 1)) = 2 by rfl,
+      List.set_cons_succ, List.set_cons_zero]
+    iframe Hasl
+    isplitr
+    · iPkgInit
+    fmt_args_ok
+  (try wp_auto)
+  ihave Hw : (w ↦ bw : IProp GF) $$ [Wlg WhaveWAL Ww Wst Wents Wsnapshot Wmeta']
+  · iapply typedPointsto_combine _ _ _ Hwnn
+    simp only [TypedPointsto.typedPointstoDef]
+    iframe
+  iapply HΦ
+  iframe HRT
+  iright; ileft
+  isplitr
+  · ipureintro; simp
+  iframe Hw Hst Hkr
+  iexists m
+  iframe Hm
+  ipureintro; exact hlt))
+
 theorem bootstrappedWAL.catchUpWithBackend.wp_proof
     (hR : schema.ReadConsistentIndex.spec (GF := GF) (hG := hG))
     (hRT : schema.ReadConsistentIndexRaftTerm.spec (GF := GF) (hG := hG))
-    (hGC : raftpb.HardState.GetCommit.spec (GF := GF) (hG := hG)) :
+    (hGC : raftpb.HardState.GetCommit.spec (GF := GF) (hG := hG))
+    (hBP : config.ServerConfig.BackendPath.spec (GF := GF) (hG := hG))
+    (hEf : fmt.Errorf.spec (GF := GF) (hG := hG)) :
     bootstrappedWAL.catchUpWithBackend.spec (GF := GF) (hG := hG) := by
-  intro cfg w bw hs be E View RT BL ViewR CIf a inj i n sdq so esL ents Kr Qsv Qsn Qcl KB
-  wp_start as ⟨Hw, #Hst, #Hbe, HRT, #Hci, Hkr, Hkit⟩
+  intro cfg w bw hs be E View RT BL ViewR CIf a inj γ sdq so esL ents Kr Qsv Qsn Qcl KB
+  wp_start as ⟨Hw, #Hst, #Hbe, HRT, #Hci, #Hdd, Hkr, Hkit⟩
   ihave #Hsch : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema $$ []
   · iPkgInit
   ihave #Hrpb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb $$ []
@@ -99,8 +140,44 @@ theorem bootstrappedWAL.catchUpWithBackend.wp_proof
     ipureintro; word
   · rw [decide_eq_false hle]
     (try wp_auto)
-    -- the write path, or a refusal before it
-    sorry -- WIP (M5 bootfix step 3): ciTerm = 0 / raft-term refusals, then the write kit (cases A and B)
+    -- the backend is ahead: `cfg.DataDir`'s bound, the caller's (ledger 2026-12-10, E #84 7594156391)
+    have hlt : uint.nat hs.Commit' < uint.nat m.1 := by word
+    ihave %hdd := Hdd $$ %m Hm %hlt
+    ipersist cfg
+    ihave #Hcf := cfg
+    iStructNamedSuffix Hcf "F"
+    ihave #Hcfgpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.config $$ []
+    · iPkgInit
+    ihave #Hfmt : isPkgInit (PROP := IProp GF) pkg_id.fmt $$ []
+    · iPkgInit
+    by_cases hct : m.2 = W64 0
+    · -- refusal 1: no term saved with the index
+      rw [decide_eq_true hct]
+      (try wp_auto)
+      cu_refuse
+    rw [decide_eq_false hct]
+    (try wp_auto)
+    -- `schema.ReadConsistentIndexRaftTerm(be.ReadTx())`
+    wp_apply HReadTx as %rt2 ⟨#Hrt2, -⟩
+    (try wp_auto)
+    wp_apply_core (hRT rt2 E View RT ViewR) $$ [HRT]
+      [HΦ Hkr Hkit «$res0» wal be lg ci ciTerm Wlg WhaveWAL Ww Wst Wents Wsnapshot Wmeta']
+    · iframe Hsch HRT Hrt2
+    iintro %x HvR HRT
+    (try wp_auto)
+    rcases x with _ | ⟨ri, rtm⟩ <;> simp only [raftTermRet]
+    · -- refusal 2: no raft term saved
+      (try wp_auto)
+      cu_refuse
+    by_cases hri : ri = m.1
+    rotate_left
+    · -- refusal 2: the raft term saved at another index
+      (try wp_auto)
+      (try rw [decide_eq_false hri])
+      (try wp_auto)
+      cu_refuse
+    subst hri
+    sorry -- WIP (M5 bootfix step 3): the write path, cases A and B (share form, Round 9)
 
 end proof
 

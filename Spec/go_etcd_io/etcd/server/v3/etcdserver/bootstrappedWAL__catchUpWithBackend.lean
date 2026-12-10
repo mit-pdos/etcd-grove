@@ -37,31 +37,33 @@ variable [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 1. the index read `ci` is at most `hs`'s commit: `nil`, nothing written, everything back (the frame `Kr` too);
 2. `ci` is above it, and the term read is `0` or the raft term saved is missing or at another index
    (`bootstrap.go:786-793`): an error, nothing written, everything back;
-3. otherwise the caller's write kit (`catchUpKit`, given from `Kr` at the read values: the raw pieces of the open WAL
-   at incarnation `i` and length `n`, and the per-record updates, chained) is used. Case (A), `inLog`: `Save(st, nil)`,
-   `Sync`; `nil` with `wal.st` the new hard state `st` (`catchUpHS`), the update's `Qsv st d` and the pieces back at
-   the new length. Case (B): `buildConfStateFromV3store`, `SaveSnapshot{ci, ciTerm, cs}`, `Save(st, nil)`, `Sync`,
+3. otherwise the caller's write kit (`catchUpKit`, given from `Kr` at the read values: the whole share of the open WAL
+   (names `γ`), and the per-record updates, chained) is used. Case (A), `inLog`: `Save(st, nil)`,
+   `Sync`; `nil` with `wal.st` the new hard state `st` (`catchUpHS`), the update's `Qsv st d`, the share back and
+   the history written and synced to the new length. Case (B): `buildConfStateFromV3store`, `SaveSnapshot{ci, ciTerm, cs}`, `Save(st, nil)`, `Sync`,
    `Close`, then the reopen at `sn = {ci, ciTerm, cs}` (the caller's `reopenK`); `nil` with the WAL record's five
    fields the reopen's and its post `KB`.
 
-There is no write error: the pieces are at the area's `a.Sio`, which covers every inode (`a.cov`). Graceful callers
+The refusals format `cfg.BackendPath()`: the caller gives `cfg.DataDir`'s bound when the backend is ahead (ledger
+2026-12-10, "the guarded `DataDir` bound", E #84 7594156391). There is no write error: the share is at the area's `a.Sio`, which covers every inode (`a.cov`). Graceful callers
 (the backend not ahead) take `CIf m := ⌜m.1 ≤ hs.Commit⌝` (`readCIAU_of_le`) and `Kr := True`, and the kit by
 contradiction. -/
 abbrev bootstrappedWAL.catchUpWithBackend.spec : Prop :=
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (w : Loc) (bw : bootstrappedWAL) (hs : HardStateM)
     (be : GoInterface) (E : CoPset) (View : MetaCI → IProp GF) (RT BL : IProp GF)
     (ViewR : Option (w64 × w64) → IProp GF) (CIf : MetaCI → IProp GF)
-    (a : WalA GF) (inj : go.BasicIntoValInj) (i n : Nat) (sdq : DFrac) (so : Option SnapC) (esL : List Loc)
+    (a : WalA GF) (inj : go.BasicIntoValInj) (γ : WalFs.WalShN) (sdq : DFrac) (so : Option SnapC) (esL : List Loc)
     (ents : List EntryM) (Kr : IProp GF) (Qsv : HardStateM → WalDur → IProp GF)
     (Qsn : SnapshotMetadataM → WalDur → IProp GF) (Qcl : WalDur → IProp GF)
     (KB : Loc → Loc → GoSlice → Loc → Loc → IProp GF),
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; letI := inj
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       w ↦ bw ∗ hsOpt bw.st' hs ∗ isMetaBackend be E View RT BL ViewR ∗ RT ∗
-      □ readCIAU E View (fun m => iprop(□ CIf m)) ∗ Kr ∗
+      □ readCIAU E View (fun m => iprop(□ CIf m)) ∗
+      □ (∀ m : MetaCI, □ CIf m -∗ ⌜uint.nat hs.Commit' < uint.nat m.1⌝ -∗ ⌜cfg.DataDir'.length < 2 ^ 60⌝) ∗ Kr ∗
       (Kr -∗ ∀ (ci ciTerm rt : w64), □ CIf (ci, ciTerm) -∗ ViewR (some (ci, rt)) -∗
         ⌜uint.nat hs.Commit' < uint.nat ci ∧ ciTerm ≠ W64 0⌝ ={⊤}=∗
-        catchUpKit cfg bw hs be a inj i n sdq so esL ents ci ciTerm rt Qsv Qsn Qcl KB) }}
+        catchUpKit cfg bw hs be a inj γ sdq so esL ents ci ciTerm rt Qsv Qsn Qcl KB) }}
     (App (App (Val (w @!! go.GoType.PointerType bootstrappedWAL.ty @!! go!"catchUpWithBackend")) (Val #cfg))
       (Val #be))
   {{ (err : GoInterface), RET #err; RT ∗
@@ -73,7 +75,8 @@ abbrev bootstrappedWAL.catchUpWithBackend.spec : Prop :=
           ⌜uint.nat hs.Commit' < uint.nat ci ∧ ciTerm ≠ W64 0⌝ ∗ snapOptCC bw.snapshot' sdq so ∗
           ((⌜catchUpInLog so ents ci ciTerm⌝ ∗ ∃ (hp : Loc) (d : WalDur),
               w ↦ { bw with st' := hp } ∗ hsOpt hp (catchUpHS hs ci ciTerm rt) ∗
-              Qsv (catchUpHS hs ci ciTerm rt) d ∗ catchUpPieces bw.w' a inj i (d.H.length + 1)) ∨
+              Qsv (catchUpHS hs ci ciTerm rt) d ∗ catchUpShare bw.w' a inj γ ∗
+              WalFs.walLenLb bw.w' a.dir γ.inc (d.H.length + 1) ∗ WalFs.walSyncedLb a.dir γ.inc (d.H.length + 1)) ∨
            (⌜¬ catchUpInLog so ents ci ciTerm⌝ ∗ ∃ (w' hp : Loc) (esl : GoSlice) (sp' mp : Loc),
               w ↦ { bw with w' := w', st' := hp, ents' := esl, snapshot' := sp', meta' := mp } ∗
               KB w' hp esl sp' mp)))) }}

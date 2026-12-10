@@ -41,13 +41,18 @@ theorem bootstrappedWAL.catchUpWithBackend.spec_le (hCU : bootstrappedWAL.catchU
     {{ RET #(GoInterface.nil); w ↦ bw ∗ hsOpt bw.st' hs ∗ RT }} := by
   iintro %Φ ⟨#Hpkg, Hw, #Hst, #Hbe, HRT, #Hacc⟩ HΦ
   iapply (hCU cfg w bw hs be E View RT BL (fun _ => iprop(True))
-    (fun m => iprop(⌜uint.nat m.1 ≤ uint.nat hs.Commit'⌝)) a inj 0 0 (DFrac.own 1) none [] [] iprop(True)
+    (fun m => iprop(⌜uint.nat m.1 ≤ uint.nat hs.Commit'⌝)) a inj ⟨0, 0, 0⟩ (DFrac.own 1) none [] [] iprop(True)
     (fun _ _ => iprop(True)) (fun _ _ => iprop(True)) (fun _ => iprop(True)) (fun _ _ _ _ _ => iprop(True)))
     $$ [Hw HRT] [HΦ]
   · iframe Hpkg Hw Hst Hbe HRT
     isplitr
     · iintro !>
       iapply readCIAU_of_le E View hs.Commit' $$ Hacc
+    isplitr
+    · iintro !> %m #Hm %hm
+      icases Hm with %hle
+      exfalso
+      omega
     isplitr
     · itrivial
     iintro - %ci %ciTerm %rt #Hc - %hc
