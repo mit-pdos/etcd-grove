@@ -355,6 +355,36 @@ theorem walHistH_ownAU0 (h : WalH GF) (Hc : WalHist) (sized : Bool) (P Q : IProp
     imod Hclose
     iapply Hw $$ HP Hh
 
+/-- (4(b) A3, run 14) **An update's commit weakened** (single binder `d`, no `∀` binder: `catchUpKit`'s updates'
+shape): the store's kit posts (`Qsv`, `Qsn`, `Qcl`) package what the record updates commit with. -/
+theorem aupdD_comm_wand (E : CoPset) (α β : WalDur → IProp GF) (Q Q' : WalDur → IProp GF) :
+    (AU <{ ∃∃ d : WalDur, α d }> @ E, ∅ <{ β d, COMM Q d }>) ∗ (∀ d, Q d -∗ Q' d) ⊢
+      AU <{ ∃∃ d : WalDur, α d }> @ E, ∅ <{ β d, COMM Q' d }> := by
+  iintro ⟨Hau, Hw⟩
+  iauintro
+  unfold atomic_acc
+  ihave Hacc := aupd_aacc $$ Hau
+  unfold atomic_acc
+  imod Hacc with Hacc
+  isimp only [texist_cons, texist_nil, Std.Tele.app, ULift.down] at Hacc
+  icases Hacc with ⟨%d, Hr, Hcl⟩
+  imodintro
+  isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+  iexists d
+  iframe Hr
+  isplit
+  · iintro Hr
+    icases Hcl with ⟨Habort, -⟩
+    imod Habort $$ Hr with Hau
+    imodintro
+    iframe Hau Hw
+  · iintro Hr
+    icases Hcl with ⟨-, Hcommit⟩
+    isimp only [tforall_nil, Std.Tele.app] at Hcommit
+    imod Hcommit $$ Hr with HQ
+    imodintro
+    iapply Hw $$ HQ
+
 /-- (4(b) A3, run 14) **Catch-up's case (B) `Close`, in `catchUpKit`'s form**: from code's history `Hc` and a frame
 `R`, `Close`'s update over the WAL's durable state (`walHistH_closeAUKH` over the identity update), whose commit names
 the durable records' history (`= Hc`) and gives the history back with the frame. What the store's `Qcl` is built
