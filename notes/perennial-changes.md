@@ -2947,6 +2947,20 @@ non-empty separator that is no infix of a field and does not overlap them) in Pe
 
 ## Landed
 
+### `time`: `Time.Sub`'s spec gives the wall-clock difference (2026-12-10, #90 stage B gap 2; landed `bca675385`)
+
+- **Limitation.** `time.Time.Sub.spec` said nothing unless both times carry a monotonic reading, so `time.Until` of a
+  time without one (`t.Sub(Now())`) had no result to reason about: `Lease.expired` could be true for a lease record
+  without a monotonic reading whatever its wall clock (note r44 gap (b), r45 (5) of `notes/lease-stage-b.md`).
+- **Workaround here (gone).** `lessor.Expired.spec`'s escape `⌜¬ xS3 ∨ e.hasMono = false⌝` (no seal for such a record).
+- **Change.** Perennial `bca675385` (on `lean`): `Time.Sub.spec`'s wall branch, `d = Time.subWallOf t u` when not both
+  carry a reading and both have nanoseconds below a second (Go's exact difference, saturated); `subWallOf_pos`,
+  `wallDiff_pos_of_secOf`; with it `Time.Add.spec` and `addSec.spec` give the wall clock. Pinned (r51,
+  `lease-s4lease-swap2-wip/2026-12-09`) at Perennial `lean` `76283fd2f`, which also brings goose's type-parameter naming
+  (#722-#726: 8 projects' translations regenerated, binder names only) and `unicode`'s memory fix (#729).
+  Its use (`time.Until.atomicSpec`'s no-mono post, `remainingAt`'s and `Lease.expired`'s `xWallT` facts, `Expired`'s
+  narrowed escape) is written but not built: `notes/lease-stage-b.md` r51 (patch `tmp/s20-gap2.patch`).
+
 ### `time`: `startNano` is non-negative (2026-12-08, #90 stage B step 4; landed `61b3c582c`)
 
 - **Limitation.** `time`'s package invariant gave only `∃ v, startNano ↦□ v`: nothing said `startNano ≥ 0` (Go's is
