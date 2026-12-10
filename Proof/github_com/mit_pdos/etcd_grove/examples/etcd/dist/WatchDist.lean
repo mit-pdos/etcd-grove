@@ -51,7 +51,8 @@ any other way to make `grpcServes` provable for a server with a `Watch` registra
 `Watch` entry is defined (`etcdWatchSvc Γ.kv mid`, `S2Interim.lean`), and it binds the handler to `Γ`
 (`watchSrvAtV`: a response is a member `mid`'s `watchDn`, auth off, whose certified logs are prefixes of states
 of `Γ.kv` any read update fires at, persistent (since the review's refutation of 2026-12-05: without it an
-exclusive `histLb` made the fire law vacuous), and whose compaction revisions are `Γ.kv`'s permits). For an auth-on view the
+exclusive `histLb` made the fire law vacuous), and whose compaction revisions are `Γ.kv`'s permits; since #92 watchdist,
+2026-12-10, also prefix-closed, well formed, and lower bounds of the mono list `W.nlog` its stream publishes). For an auth-on view the
 entry is defined since #84 part 2 AO3 (`authon.etcdWatchSvcOn Γ mid`, over `watchSrvAtVOn`: the member's
 `watchDnT` at `memberWV`'s names, the create's `authPubLbM (.on (Γ.au mid))`), binding the handler to `Γ` and
 `Γ.au mid` as the auth-off entry does; the argument below applies to it, rechecked at step O4 (2026-12-05, a

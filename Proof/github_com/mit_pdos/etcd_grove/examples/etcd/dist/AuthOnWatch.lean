@@ -7,7 +7,8 @@ entry's (`etcdWatchSvc`, `S2Interim.lean`) with the auth-on binding.
 - **The server's binding, `watchSrvAtVOn`**: `watchSrvAtV`'s at `Γ.kv`, its mode conjuncts at `.on (Γ.au mid)`. The
   fire law, the compaction law and **the persistence law** (`□ ∀ L, W.histLb L -∗ □ W.histLb L`, the standing
   caution: without it an exclusive `histLb` makes the fire law vacuous, `notes/axiom-review/p2-watch-c.md` §2a) are
-  unchanged.
+  unchanged; (#92 watchdist, 2026-12-10) so are the certified-log laws and the stream's list `W.nlog` it gains with
+  `watchSrvAtV`.
 - **Requests, `watchUpVOn`**: a create carries `□ authPubLbM (.on (Γ.au mid)) c.bound`, what the member's
   `v3rpc.watchUp` asks at an auth-on server (a client has it from its floor, `authFloorD`'s first conjunct, or at
   bound `0`, `authPubLbM_zero`).

@@ -44,7 +44,10 @@ its in-process proof (`watchUp`; with auth off, since #84 part 2 W (c), 2026-12-
 `watchSrvAtV` binds to `mid`, the member's auth mode `.on γa` (no-mode N3 m5a: every member runs its auth store, kept
 disabled with the deployment's setting `ρ.kv.au = false`; until then auth mode `off`) and `Γ.kv`'s history and compaction permits, with its certified logs
 persistent, what the member's `srvKVFacts` at KV names `kvSame` to `Γ.kv` and `srvWOk` give: `srvKVFacts_fire`,
-`srvKVFacts_cmp`, `srvWOk`'s persistence law;
+`srvKVFacts_cmp`, `srvWOk`'s persistence law; and (#92 watchdist, 2026-12-10) the laws of `W` the client's cursor reads:
+certified logs prefix-closed, their model facts, `crevOk` persistent, every certified log a lower bound of the list
+`W.nlog` the stream publishes through `v3rpc.auxOf`, true because Go's `watchServer.Watch` serves a stream from one
+`watchStream` of one store (`watch.go:164,178` at the etcd pin), `srvWOf_entryLaws`;
 `notes/axiom-review/p2-watch-c.md`), and raw writes, which establish no protocol (grpc-go closes a connection
 on a bad preface). `etcdAddrAt`'s `addrProto` lets another program dial, listen and accept at `a` or serve an
 empty grpc server there, none of which answers a call successfully (not an HTTP server: `http.register`

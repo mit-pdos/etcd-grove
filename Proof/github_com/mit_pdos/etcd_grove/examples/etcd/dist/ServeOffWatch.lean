@@ -12,7 +12,8 @@
 * `watchSrvAtV_of_member`: the member's watch server and facts (`srvWOf E γr false`) bound to a view's KV names
   `γk` congruent to the member's (`kvCongr`): the fire law by `srvKVCoreM_fire` (at `γk.st = γr.kv.st`), the
   compaction law by `kvCmpPermit_same`, `histLb`'s persistence by its instance, the tag's mode from
-  `isWatchServer`'s `watchSrvOk` (at `.on γa`, `isServerReadM_authOn`).
+  `isWatchServer`'s `watchSrvOk` (at `.on γa`, `isServerReadM_authOn`), and (#92 watchdist, 2026-12-10) the entry's
+  certified-log laws and list `W.nlog` (`srvWOf_entryLaws`: `srvApi.histLb`'s definition, `histLb_pure`).
 -/
 module
 

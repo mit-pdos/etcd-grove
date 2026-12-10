@@ -100,10 +100,10 @@ structure SrvW (GF : BundledGFunctors) where
   N : Namespace
   histLb : mvcc.Log → IProp GF
   crevOk : Int → IProp GF
-  /-- (#92 watchdist, 2026-12-10) the name of the mono list the certified logs are lower bounds of
-  (the store's notified log, `srvApi.histLb`'s `monoListLbOwn γs.nlog`). A run publishes it with its
-  stream (`auxOf`), so two responses of one stream have certified logs of one list: what makes them
-  prefix-comparable across a stream when the server is known only per response (`etcd_dist.watchSrvAtV`). -/
+  /-- (#92 watchdist, 2026-12-10) a ghost name a run publishes with its stream (`auxOf`). `SrvW` asserts
+  nothing of it: the view's entry (`etcd_dist.watchSrvAtV`'s last law) ties the certified logs to it as lower
+  bounds of one mono list, which makes two responses of one stream prefix-comparable when the server is known
+  only per response; `etcdstart.srvWOf` sets the store's notified log (`srvApi.histLb`'s `monoListLbOwn γs.nlog`). -/
   nlog : GName
 
 /-- **The server's peek** (persistent): at any mask containing its namespace, the store's state

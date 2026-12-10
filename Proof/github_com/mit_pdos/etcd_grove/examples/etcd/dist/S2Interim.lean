@@ -270,8 +270,9 @@ revisions, small, its keys short; `crevOk` persistent; and every certified log a
 `W.nlog`, which the stream publishes (`v3rpc.auxOf`). The entry names its `R W` per response, but a stream has one
 server (Go: one gRPC stream is one server's handler run): through the stream's published name, two responses' certified
 logs are of one list, hence prefix-comparable (`monoListLbOwn`'s agreement), which the client's cursor needs across a
-stream (`WatchCompl.cLog_cmp`). A real member's facts (`etcdstart.srvWOf`) have all of them (`srvWOk`'s laws,
-`srvApi.histLb`'s first conjunct). What binds a stream's events and compaction responses to the cluster's KV (`WatchDist.lean`'s
+stream (`WatchCompl.cLog_cmp`). A real member's facts (`etcdstart.srvWOf`) have all of them (`ServeOffWatch.srvWOf_entryLaws`:
+`srvApi.histLb`'s definition and `histLb_pure`). The list binds only within one stream: across a resume (which may
+reach another member, with another list) a client keeps only what the fire law gives, a prefix of a state of `γk`. What binds a stream's events and compaction responses to the cluster's KV (`WatchDist.lean`'s
 trigger (2): "the entry must bind the handler to `Γ`'s members"); a member at KV names `kvSame` to
 `γk` has it from `srvKVFacts`. -/
 def watchSrvAtV (γk : KVNames) (mid : w64) (R : v3rpc.WSrv GF) (W : v3rpc.SrvW GF) : IProp GF :=
