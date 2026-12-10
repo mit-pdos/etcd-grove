@@ -35448,7 +35448,7 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   (B) guard only `lessorOk`'s triple by `⌜γk.lm = .revocable⌝`: does not work, since `lessorOk_of_lessorInv` must still
   give `Promote.spec`'s pre with no instance.
 - **Status:** stopped (pg41) before any Lean edit (the temporary `sorry` at `lessor__Promote.lean:895` not used).
-- **Decision:** pending (coordinator-E).
+- **Decision:** (A), coordinator-E #84 7602833783 (ruling 1): `Promote.spec`'s and `lessorOk`'s triple's pre `(lease.reachedBy X ∨ ⌜X ≤ 0⌝)`, the posts as approved; `leasePromote` passes `X := τp` with the left arm in revocable mode, `X := 0` otherwise. (pg42: applying it found the approved post unprovable for a non-empty map outside `xS3 ∧ ¬ leasesNoExpiry`: entry "2026-12-11 pg42 (S7c)" below.)
 
 ## 2026-12-11 pg41 (S7c): `leasePromote.spec`'s record cannot be minted: `promoInvK`'s record asks one list that is a requested and a committed prefix (stopped)
 
@@ -35498,4 +35498,41 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   Rows: `promoInvK` is reached by the same 24 axioms of `kvInv` (premise side, its record weakened: one list is the
   case `P = Pr`); fpwalk to confirm at landing. `leaseFreshRead.spec`, `leasePromote.spec`, `claimSpend`: 0 axioms.
 - **Status:** stopped (pg41) before any Lean edit; S7c waits for both pg41 decisions.
+- **Decision:** (A), coordinator-E #84 7602833783 (ruling 2): both lists tied by `srvEqv` in `promoInvK`'s record, `register_mint`'s post, `leaseFreshRead.spec`'s post, `claimSpend`'s post, `kv_claimPfx_on` (+ `⌜srvEqv γ (A ++ [m]) Pc⌝`) and the new `kvInv_claimSpendRec`. E's check, `claimSpend`'s unguarded `clockTieX γk`: (pg42) spends happen only in revocable mode, so it stays unguarded. Evidence: `claimSpend` occurs only in `srvLPEv`'s revocable arm (`LeaseTimeGhost.lean:528-531`, `if γk.lm = .revocable then … claimSpend …`); its only producer `kvInv_claimSpend` takes `(hlm : γk.lm = .revocable)` (`KVAuthModel.lean:1353-1355`), called only in `applyEntryNormal`'s lease-primary arm under `by_cases hrev : γr.kv.lm = .revocable`, its positive branch (`EtcdServer__applyEntryNormal.lean:2199-2205`); its only consumer `leasePromote` unfolds it from `srvLPEv`'s revocable arm (`EtcdServer__leasePromote.lean:55`). In that mode `kvInv`'s `leaseTimeInvK` has the mirror (`⌜γk.lm = .revocable⌝ -∗ clockTieX γk`), which `kvInv_claimSpendRec` (taking `hlm`) discharges.
+
+## 2026-12-11 pg42 (S7c): `Promote.spec`'s approved post `∃ τs ms D, epochRec γl n τs ms D ∗ ⌜X ≤ τs⌝` is unprovable for a non-empty map outside `xS3 ∧ ¬ leasesNoExpiry` (stopped)
+
+- **Spec:** `lease.lessor.Promote.spec`'s post (`Spec/go_etcd_io/etcd/server/v3/lease/lessor__Promote.lean:74`), and
+  through it `lessorOk`'s `Promote` triple (`InvApplier.lean:802`) and `EtcdServer.leasePromote.spec`'s guarded post
+  (`Spec/…/EtcdServer__leasePromote.lean:46`). Not a `TopLevelRobustness` statement, `Link` hypothesis or axiom text.
+- **Implements** the approved S7 post (#84 7597332174, design `notes/lease-promise-ghost-s78.md` §1.2): `… ∗ ∃ (τs :
+  Rat) (ms D : Int), lease.epochRec γl n τs ms D ∗ ⌜X ≤ τs⌝`, with ruling 1 of #84 7602833783 (the pre `(lease.reachedBy
+  X ∨ ⌜X ≤ 0⌝)`), the proof "via `promote_finish0` at `(X,0,d)`".
+- **Defect (pg42, before any Lean edit):** `Promote` records its epoch's start only in two cases. Over an empty map,
+  `promote_finish0` (`lessorTimeMuQ_finish0`, `LessorTimeTie.lean:2459`) records any start, unconditionally: there
+  `(X, 0, sint.Z d)` works. Over a non-empty map the start is recorded by `lessorTimeMuP_finish` (`LessorTimeTie.lean:
+  2124-2128`, through `promote_finishQ`, `lessor__Promote.lean:148`), whose post is `(⌜C⌝ ∗ epochStart γl ε τs ms D) ∨
+  ⌜¬ C⌝` at `C := xS3 ∧ ¬ leasesNoExpiry`. In the `¬ C` case nothing is recorded, and cannot be: putting `ε ↦ (τs, ms, D)`
+  into the time invariant's `Es` takes, for every lease's history, its segment of `ε` growing and floored at the start
+  (`xhists_startP`'s `hφ`, `LessorTimeAppend.lean:633-635`, `epochMonoS`, `epochFloor`), which `promoteFacts ε C τs D`
+  gives only under `C` (`LessorTimeTie.lean:2081`): outside S3 the refreshes' readings need not be monotone. Neither
+  conjunct of `C` is provable in the lessor proof (`xS3` quantifies the clock semantics, `InvLessor.lean:1218`;
+  `leasesNoExpiry` is a trusted `opaque`, `LessorTime.lean:76`). So the approved unconditional `epochRec` is false of
+  the proof's ghost state for a promotion with leases outside `C`, whatever `X`. Not seen at S7's design: the design's
+  proof sentence names only the empty map's `promote_finish0`.
+- **Evidence:** pg42's read of `LessorTimeTie.lean:2081-2200, 2459-2462`, `LessorTimeAppend.lean:633-641`,
+  `lessor__Promote.lean:146-171, 518-534, 944-947`.
+- **Proposed change (for E):** (A, recommended) the post's record under the class: `Promote.spec`'s and `lessorOk`'s
+  posts `… ∗ (⌜xS3 ∧ ¬ leasesNoExpiry⌝ -∗ ∃ (τs : Rat) (ms D : Int), lease.epochRec γl n τs ms D ∗ ⌜X ≤ τs⌝)` (pre
+  as ruled); `leasePromote.spec`'s guarded post `(⌜γk.lm = .revocable⌝ -∗ spRow γk mid γa (uint.nat index) ∗ uint.nat
+  index ↪[γk.lt.eo]□ (some γl : Option GName) ∗ ∃ τp : Rat, promoRecK γk index τp γl ∗ (⌜xS3 ∧ ¬
+  leasesNoExpiry⌝ -∗ ∃ (τs : Rat) (ms D : Int), lease.epochRec γl (uint.nat index) τs ms D ∗ ⌜τp ≤ τs⌝))`. Proof:
+  the empty map's case gives the record under any premise; the non-empty map's `promote_finishQ` returns `lessorTimeMuP_
+  finish`'s disjunction, `epochStart_rec` in the left arm, the right arm refuting the premise; the started arm keeps
+  `X ≤ sa.2` from the first reading. Polarity: the posts claim less than approved (the record only under the class the
+  lessor's floor facts are proved in); whether S9's consumer of the record can take the class as a premise is to check
+  at S9 (not checked by pg42). (B) a disjunction `(∃ τs ms D, epochRec … ∗ ⌜X ≤ τs⌝) ∨ ⌜¬ (xS3 ∧ ¬ leasesNoExpiry)⌝`: the same
+  content, a less convenient elimination.
+- **Status:** stopped (pg42) before any Lean edit of the Promote part (the temporary `sorry` at `lessor__Promote.lean:895`
+  not used).
 - **Decision:** pending (coordinator-E).
