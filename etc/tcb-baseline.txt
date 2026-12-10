@@ -1,10 +1,10 @@
 # This repository's part of the proofs' trust base (etc/tcb-report.py --check --update).
 axiom Client.Close.wp_proof 18181775933652848737
 axiom DescribeConfChange.wp_proof 2594649078510371886
-axiom EtcdServer.leaseTimeToLive.wp_proof 15527502887591717211
-axiom EtcdServer.monitorClusterVersions.wp_proof 1761873226372993813
-axiom EtcdServer.monitorStorageVersion.wp_proof 15210982010905472305
-axiom EtcdServer.rangeStream.wp_proof 17524490188899057807
+axiom EtcdServer.leaseTimeToLive.wp_proof 5466996277732245630
+axiom EtcdServer.monitorClusterVersions.wp_proof 7921997752154657456
+axiom EtcdServer.monitorStorageVersion.wp_proof 1507158138406491004
+axiom EtcdServer.rangeStream.wp_proof 9961068910097226334
 axiom NewLoggableTxnRequest.wp_proof 5808058595387938442
 axiom NewRaftLoggerZap.wp_proof 7308638612163059999
 axiom Perennial.context.WithCancel.wp_proofValBg 15788235323919990298
@@ -75,10 +75,10 @@ axiom backend.newBoltLoggerZap.wp_proof 5374120538201924906
 axiom bcrypt.CompareHashAndPassword.wp_proof 13242314595407377901
 axiom bcrypt.GenerateFromPassword.wp_proof 12530634971599229037
 axiom binary.WriteUint8.wp_proof 13110954387036021724
-axiom bootstrap.wp_proofOne 775590879449403622
-axiom bootstrap.wp_proofRestart 12689231276353760559
-axiom bootstrap.wp_proofUnserved 8466303310135250629
-axiom bootstrap.wp_proof_dist 9101823724549214502
+axiom bootstrap.wp_proofOne 14426269896097429807
+axiom bootstrap.wp_proofRestart 10788011661315484682
+axiom bootstrap.wp_proofUnserved 17429248257313856488
+axiom bootstrap.wp_proof_dist 15722170446781592079
 axiom bridge.New.wp_proof 11478272971276595358
 axiom bridge.bridge.Blackhole.wp_proof 4285648123956199385
 axiom bridge.bridge.DropConnections.wp_proof 10989733706734314121
@@ -98,9 +98,9 @@ axiom dataDirAbsent 9693417785279362440
 axiom dataDirFresh 17186240341461054813
 axiom dataDirsApart 3467063195919918155
 axiom encoding.json.Marshal.wp_proof 8220924598357446967
-axiom etcd_dist.NewPeerHandler_dist.wp_proof 17493166691269654097
+axiom etcd_dist.NewPeerHandler_dist.wp_proof 5168667419881165252
 axiom etcd_dist.RequestProgress_dist.wp_proof 7248188733162022482
-axiom etcd_dist.Serve_dist.wp_proof 9350486485587052686
+axiom etcd_dist.Serve_dist.wp_proof 7178666795442022407
 axiom etcd_dist.Watch_dist.wp_proof 10884614735867877404
 axiom etcd_dist.authd.Auth_AuthEnable_dist.wp_proof 15764044746915755002
 axiom etcd_dist.authd.Auth_RoleAdd_dist.wp_proof 15042809326266431219
@@ -117,7 +117,7 @@ axiom etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof 2224240888876366436
 axiom etcd_dist.authd.New_user_dist.wp_proof 2131748578073085732
 axiom etcd_dist.authd.Txn_CommitOn_dist.wp_proof 13224412853009310631
 axiom etcd_dist.authd.WatchOn_dist.wp_proof 3597647276400284872
-axiom etcd_noRefusal 14251629547821466117
+axiom etcd_noRefusal 11624512064296255740
 axiom fmt.ErrorfStrs.wp_proof 17440813791844089820
 axiom fmt.Sscanf.wp_proof 11889587505916394951
 axiom fmt.SscanfWalName.wp_proof 5762560274492784988
@@ -177,7 +177,7 @@ axiom lease.Lease.expired.wp_proof 17234712924840690881
 axiom leasehttp.ClientDo.wp_proof 1819846760028366760
 axiom leasehttp.RenewHTTP.wp_proof 14362444465612371529
 axiom leasehttp.transportErr_notLeaseNotFound 14147404758620025619
-axiom membership.RaftCluster.String.wp_proof 7734393114491404861
+axiom membership.RaftCluster.String.wp_proof 1824794190680364372
 axiom meta.SetList.wp_proof_objList 5318626443511336712
 axiom metrics.NewEtcdMetricsTracker.wp_proof 580607206794676305
 axiom metrics.OperationLatencyTracker.Record.wp_proof 7877545017165752498
