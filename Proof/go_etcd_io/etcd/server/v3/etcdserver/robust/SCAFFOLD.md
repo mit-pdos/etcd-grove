@@ -165,8 +165,19 @@ ruled on its texts: the branch is how the M0 texts are produced (E's "texts befo
   The born arms' floor (`dataFloorT`) holds the body's half of `γtk` at `(none, x0)` with `x ≤ x0`. A restart's
   `dataBoot_born` allocates it at the carry's floor; the first generation's `DataG` comes from the first boot
   (`dataBootF`/`bootFirstS`, abstract), so its `γtk` must be allocated at `(none, 0)` (both halves) and the body's half
-  put in at the `moved → run` birth (unproved today; the pre-birth arms hold `dataFloorA` at `x = 0`); code's half is
-  then unused (a first start takes no snapshot).
+  put in at the `moved → run` birth; code's half is then unused (a first start takes no snapshot).
+  **Birth proved (H7-birth 2026-12-09, ledger "#92 H7-birth", coordinator-approved):** the pre-birth arms (`first`,
+  `opened`, `moved`) hold the token whole at `(none, 0)` inside their floor conjunct (`dataFloorA c x ∗ dataTakeFree g 0
+  ∗ dataTakeFree g 0`; a pre-birth crash drops it). `DataBirth.lean`: `dataBody_moved_run` (the body step: `dataFresh`
+  halves to `dataBorn`, `dataFloorA_T` at `x = x0 = 0`, code's half out), `dataStore_viewStepU`, `dataStore_birth`
+  (the store step at `E ⊇ dataN`, out `dataBorn ∗ ∃ γo, dataRunC … ∗ dataTakeFree g 0`), `dataTakeFirst_alloc`. The
+  birth point is the member's at the first synced non-blank `Save` (F12's proposal to E, #92 7562627096; the
+  member-level step that opens `memberInvR` at `.pending md`, fires `walFresh_birth` and `dataStore_birth`, is
+  unwritten). **Open obligation, on `I_comp_boot_fresh`'s `sorry`** (the `.first` allocator, CompLaws): allocate the
+  first generation's `γtk` at `(none, 0)`, both halves (`dataTakeFirst_alloc`), into the `.first` body; the unwritten
+  steps `first → opened → moved` carry it unchanged (dataB's `dataFirstOpenGlue` does). Non-vacuity of the new arm
+  conjunct: `dataTakeFirst_alloc`. Not in theorem A's, `clusterStartDCC`'s, `member_crash_boot_R`'s TCB nor in the
+  etcd `TopLevelRobustness` statement cones.
 - **M5 item: the recover case's take marks the token** ((β′), H7-restcrash 2026-12-09, the H7 lead). `bootRestartS.recover`
   receives the WAL snapshot's file already held (`snapHeld … Ds R'` in its pre): the member-level take that produces it
   must be the data store's `dataSnapTake` (DataRestartOpen), spending code's `dataTakeFree g x0` and marking the take
