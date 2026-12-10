@@ -5,6 +5,15 @@ home of `os.osPathS_unchild` (`Proof/os/MkdirAllParts.lean`, over `go.Semantics`
 copy `nc_osPathS_unchild` (`NameClaims.lean`), verbatim but for the names: what bootstrapSnapshot's `.lent` arm needs
 to return the member claim whole after building the snapshot directory's spine out of it (hNS H7 N2 B2-lent,
 2026-12-09). In a module of its own, beside `PathAgree`, so that adding it rebuilds nothing else. Untrusted.
+
+Why a copy and not an import: `os.osPathS_unchild` is stated in `MkdirAllParts`' section, whose binders include
+`[go.Semantics] [go.BasicIntoValInj] [os.Assumptions]`, and `bootstrapSnapshot.wp_proof` has no `os.Assumptions` (its
+package's `Assumptions` does not provide one): using it would add a binder to the proof's statement, and the import
+would bring `MkdirAllParts`' cone (`PathKindS`, `StatS`, `MkdirParts`, ...), which the proof does not otherwise reach.
+`nc_osPathS_unchild` is in the WAL's `NameClaims` (over `WalGS`, with the WAL's invariant in its imports), which
+etcdserver's snapshot proof has no business importing. Neither proof uses those instances. The follow-up: restate both
+as this lemma (one proof, here) and delete the copies; that edit rebuilds `MkdirAllParts`' and `NameClaims`' cones, so
+it is a round of its own.
 -/
 module
 
