@@ -74,10 +74,10 @@ axiom backend.newBoltLoggerZap.wp_proof 5374120538201924906
 axiom bcrypt.CompareHashAndPassword.wp_proof 13242314595407377901
 axiom bcrypt.GenerateFromPassword.wp_proof 12530634971599229037
 axiom binary.WriteUint8.wp_proof 13110954387036021724
-axiom bootstrap.wp_proofOne 10823333554051851652
+axiom bootstrap.wp_proofOne 18270157593001712512
 axiom bootstrap.wp_proofRestart 4307359567997877537
-axiom bootstrap.wp_proofUnserved 18265848590709387699
-axiom bootstrap.wp_proof_dist 2601539305072698900
+axiom bootstrap.wp_proofUnserved 14223854181640929535
+axiom bootstrap.wp_proof_dist 16643115448586465430
 axiom bridge.New.wp_proof 11478272971276595358
 axiom bridge.bridge.Blackhole.wp_proof 4285648123956199385
 axiom bridge.bridge.DropConnections.wp_proof 10989733706734314121
