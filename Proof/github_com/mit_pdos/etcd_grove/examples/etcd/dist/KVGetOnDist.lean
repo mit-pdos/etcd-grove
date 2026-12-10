@@ -102,7 +102,7 @@ theorem KV_GetOn_dist.wp_proof (wp_GetG : kv.Get.specG (GF := GF) (hG := hG)) :
   imod Hout with Hout
   iunfold rangeCallOutP at Hout
   icases Hout with (⟨%Herr, %m, #Hm, Hq⟩ | ⟨%Herr, -⟩)
-  · imod Hq with ⟨%σ, #HQ, %Hs, #Hc⟩
+  · imod Hq with ⟨%σ, #HQ, %Hs, Hc⟩
     imodintro
     iapply HΦ
     iframe Hlt HR
