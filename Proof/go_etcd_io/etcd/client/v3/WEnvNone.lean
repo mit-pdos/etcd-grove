@@ -83,7 +83,7 @@ def EtcdModel.none : EtcdModel GF where
 member's, from the deployment's start; nothing reads it). -/
 def client.WEnv.none (γ : mvcc.api.MvccName) : client.WEnv GF :=
   ⟨v3rpc.WSrv.none γ, [], [], null, null, [], null, EtcdModel.none, fun _ => iprop(False),
-    fun _ => ([], v3rpc.WSrv.none γ), 0, default, v3rpc.SrvW.none γ, fun _ => v3rpc.SrvW.none γ⟩
+    fun _ => ([], v3rpc.WSrv.none γ), 0, default, v3rpc.SrvW.none γ, fun _ => v3rpc.SrvW.none γ, false⟩
 
 end defs
 

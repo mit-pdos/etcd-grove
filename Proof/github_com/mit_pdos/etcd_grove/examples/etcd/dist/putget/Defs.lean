@@ -194,7 +194,7 @@ theorem wenv_nonempty (hne : mvcc.api.names_nonempty.law) : Nonempty (client.WEn
   obtain ⟨W⟩ := hW
   exact ⟨⟨⟨null, E, null, 0, 0, 0, null, 0⟩, [], [], null, null, [], null, wenvFalseModel,
     fun _ => iprop(True), fun _ => ([], ⟨null, E, null, 0, 0, 0, null, 0⟩), 0, default, W,
-    fun _ => W⟩⟩
+    fun _ => W, false⟩⟩
 
 end wenv
 

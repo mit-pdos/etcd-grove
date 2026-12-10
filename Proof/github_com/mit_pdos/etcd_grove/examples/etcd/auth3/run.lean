@@ -77,7 +77,7 @@ facts with auth on, at the client address `addr`. -/
 abbrev akV (addr : GoString) (ρ : ReqNames) (R : v3rpc.WSrv GF) : client.WEnv GF :=
   ⟨R, addr, [], null, null, go!"a", null, v3rpc.etcdModelOfServer R.E ρ.rd true,
     client.srvWL (etcdstart.srvWOf R.E ρ.rd true), fun _ => (addr, R), 1, ρ.rd.kv,
-    etcdstart.srvWOf R.E ρ.rd true, fun _ => etcdstart.srvWOf R.E ρ.rd true⟩
+    etcdstart.srvWOf R.E ρ.rd true, fun _ => etcdstart.srvWOf R.E ρ.rd true, false⟩
 
 end defs
 

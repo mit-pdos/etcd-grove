@@ -307,7 +307,7 @@ def watchEnv (cfg : github_com.mit_pdos.etcd_grove.examples.lib.cluster3.Config)
     (R₁ R₂ R₃ : v3rpc.WSrv GF) (W₁ W₂ W₃ : v3rpc.SrvW GF) (γr : ReadNames) (pfx : GoString) :
     EtcdGrove.client.WEnv GF :=
   ⟨R₁, cfg.Bridge1', [], null, null, pfx, null, v3rpc.etcdModelOfHistory γr.raft γr.kv,
-    v3rpc.histWL γr.raft γr.kv, memAt3 cfg R₁ R₂ R₃, 3, γr.kv, W₁, memWAt3 W₁ W₂ W₃⟩
+    v3rpc.histWL γr.raft γr.kv, memAt3 cfg R₁ R₂ R₃, 3, γr.kv, W₁, memWAt3 W₁ W₂ W₃, false⟩
 
 /-- **A member of the started cluster** (persistent; W4: what `StartCluster` gives of each, from
 `memberServed` and its bridge's start): its bridge's address `b` serving what it serves and

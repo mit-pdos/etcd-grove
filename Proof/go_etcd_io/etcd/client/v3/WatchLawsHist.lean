@@ -45,7 +45,7 @@ theorem watchLaws_hist (V : WEnv GF) (γ : ServerRaftNames) (γk : KVNames) (γr
     (hWM : V.WM = v3rpc.etcdModelOfHistory γ γk) (hWL : V.WL = v3rpc.histWL γ γk)
     (hm : v3rpc.memberOf γ γk γr) (hH : V.W.histLb = srvApi.histLb γr false V.R.E.γs) :
     srvWLaws V.W ⊢ watchLaws V := by
-  obtain ⟨R, addr, ics, conn, wc, pfx, lg, WM, WL, mem, nm, kst, W, memW⟩ := V
+  obtain ⟨R, addr, ics, conn, wc, pfx, lg, WM, WL, mem, nm, kst, W, memW, tbl⟩ := V
   simp only at hWM hWL hH ⊢
   subst hWM hWL
   iintro #Hl
