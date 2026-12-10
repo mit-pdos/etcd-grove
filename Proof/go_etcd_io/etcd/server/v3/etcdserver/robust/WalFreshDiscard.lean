@@ -88,7 +88,7 @@ theorem walPins_update (γk : GName) (v v' : Nat × WalHist × Bool × (w64 × w
 (`walNmC`, #92 H7-gnm). -/
 theorem walFreshK_mk (a : WalA GF) (γk γhw γnm γds : GName) (w : WalAbs) (v : Nat × WalHist × Bool × (w64 × w64))
     (hfr : ∃ k : WalFresh, w.fresh? = some k) :
-    walHdlP γhw ∗ WalFs.walCrashTok (W := a.W) ∗ ghostVar γk (1 : Qp).half v ∗ ghostVar γk (1 : Qp).half.half v ∗
+    walHdlQ γhw ∗ WalFs.walCrashTok (W := a.W) ∗ ghostVar γk (1 : Qp).half v ∗ ghostVar γk (1 : Qp).half.half v ∗
       walPhC a v w ∗ walNmC a γnm γds v w ⊢ walFreshK a γk γhw γnm γds w := by
   obtain ⟨i, Hs, b, ic⟩ := v
   obtain ⟨k, hk⟩ := hfr

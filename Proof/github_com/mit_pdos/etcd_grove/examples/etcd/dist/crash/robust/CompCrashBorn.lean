@@ -142,7 +142,7 @@ theorem compCrash_walBornArm (a : WalA GF) (γk γhw γnm γds : GName) (h : Wal
   iunfold walRepR at Hr
   icases Hr with (⟨%iw, %Hs', %dr, %ic, -, -, Hp⟩ | ⟨%h', #Hs', %ha', Hrep⟩ | Hf)
   · iexfalso
-    iapply Perennial.EtcdGrove.Robust.walHdl_PS γhw h
+    iapply Perennial.EtcdGrove.Robust.walHdl_QS γhw h
     isplitl [Hp]
     · iexact Hp
     · iexact Hs
