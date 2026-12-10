@@ -684,8 +684,8 @@ theorem dataOpen0G (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (g : Da
   · iapply Hupd $$ %h %P %W %Pk %hi HPn Hn
   iintro %x %oc
   rcases oc with _ | ⟨y, s, i⟩
-  · simp only [osCrOutO, crOut, ocDur]
-    iintro %hcr HQ Hout -
+  · simp only [osCrOutO, crOut]
+    iintro %hcr HQ Hout
     have hx : x.2 = i0 := by
       simp only [crIno] at hcr
       rw [hi] at hcr
@@ -706,7 +706,7 @@ theorem dataOpen0G (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (g : Da
     iframe Hinv Hsh Hp2 Hc2 Hn
     ipureintro; exact ⟨hpath, hb, hi, hfit⟩
   · simp only [osCrOutO, crOut]
-    iintro - - ⟨%hc, -⟩ -
+    iintro - - ⟨%hc, -⟩
     exact absurd (hi.symm.trans hc.1) (Option.some_ne_none _)
 
 theorem dataOpen0_of (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataN) (cl : DataCl GF) (g : DataG)

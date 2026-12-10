@@ -296,8 +296,8 @@ theorem dataOpen0K (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (J i0 :
   · iapply Hupd $$ %h %P %W %Pk %hi HPn Hn
   iintro %x %oc
   rcases oc with _ | ⟨y, s, i⟩
-  · simp only [osCrOutO, crOut, ocDur]
-    iintro %hcr HQ Hout -
+  · simp only [osCrOutO, crOut]
+    iintro %hcr HQ Hout
     have hx : x.2 = i0 := by
       simp only [crIno] at hcr
       rw [hi] at hcr
@@ -318,7 +318,7 @@ theorem dataOpen0K (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (J i0 :
     iframe Hinv Hsh Hp2 Hc2 Hn
     ipureintro; exact ⟨hpath, hb, hi, hfit⟩
   · simp only [osCrOutO, crOut]
-    iintro - - ⟨%hc, -⟩ -
+    iintro - - ⟨%hc, -⟩
     exact absurd (hi.symm.trans hc.1) (Option.some_ne_none _)
 
 /-! ## The rep glue: `.first` to `.opened` -/
