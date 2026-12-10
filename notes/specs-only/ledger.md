@@ -8,6 +8,32 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-10: #85 A4 (`bootLeft.dbInit.law`): `DB.needsInit.spec` gains "an `initLeft` file with no valid meta over its pages re-inits", `bbolt.openHold`'s `.caller` arm and `backend.newFileM .plain` admit an interrupted init's leftover (`bbolt.fileLeft`)
+
+- **Specs.** (1) `bbolt.DB.needsInit.spec` (`Spec/go_etcd_io/bbolt/DB__needsInit.lean`), a stronger post: a new conjunct
+  `ro = false → initPartial X → (∀ i < 2, ¬ metaOverPages X i) → z = true` (`X = xs.map Prod.fst`). (2) `bbolt.Open.spec`'s
+  holder `openHold` (`Spec/go_etcd_io/bbolt/ApiOpen.lean`), a weaker pre: its `.caller` arm gains a disjunct
+  `⌜D = ∅⌝ ∗ ∃ i, ⌜h.cur !! b = some (.file i)⌝ ∗ bbolt.fileLeft i`, where `bbolt.fileLeft i` is today's
+  `bootLeft.dbInitArms` moved down into the bbolt API (the bytes an interrupted `init` leaves, durable, or `fileInitC i`).
+  (3) `backend.newFileM path noFsync D .plain` (`InvNew.lean`): `fileHolds path D ∨ (⌜D = ∅⌝ ∗ fileLeftAt path)`, passed
+  through `newBackend.spec`, `New.spec`, `storage.OpenBackend.spec`, `bootstrapBackend.spec` unchanged in text.
+- **Defect.** `bootLeft.dbInit.law` (#85 A4: the first start over a data directory a crashed first start left) needs
+  `bootstrapBackend` to open a file an interrupted `init` left. Every layer's file predicate is `bbolt.nameHolds` (a valid
+  database, or no file), which a leftover is not; and `DB.needsInit.spec` allows `z = false` on an `initLeft` file whose two
+  metas validate but whose pages 2/3 are not init's (#567's shape), after which `Open` needs `openOK`, which it lacks.
+- **Evidence.** Go re-initializes both shapes: bbolt fork `8ca0aa7` (`etc/goose.py`'s pin) `db.go:823-866` (`needsInit`:
+  true for an empty file, for a file of init's bytes without two valid metas, and for one with no valid meta over the pages
+  it names); `init_crash_test.go` `TestOpen_InterruptedInit`; `issues/bbolt-init-not-crash-safe.md`. So the change states
+  what the code does: no new trusted text, a stronger post of a proved spec (needsInit's proof extends: the whole-image
+  branch by `openOK_init`/`openOK_metaOverPages`, the other directly) and a weaker pre of proved ones (`Open.wp_proofG`'s
+  `z` branches: `z = true` as today at `D = ∅`; `z = false` on `fileInitC` by `InitRedo.fileInit_openOK`, on `initLeft`
+  impossible by (1)). Design: `/shared/tmp/etcd-grove-d4/i85/bdD/PROGRESS.md`, route R2.
+- **SpecPlan.** `SpecPlan/Spec/go_etcd_io/bbolt/DB__needsInit.lean` and `Api.lean` name `needsInit`: compared when the edit
+  lands (the plan's post should carry the same re-init conjunct).
+- **Decision.** Lead's call, pending the reach check (no axiom's trust base may mention `backend.newFileM`, `bbolt.openHold`,
+  `bbolt.openedF`, `bbolt.DB.needsInit.spec`, `bbolt.nameHolds`, `backend.fileHolds`: `etc/tcb-report.py`'s `nomention`
+  over all roots); #85 7588598932.
+
 ## 2026-12-10: #92 item 4 (`I_comp_boot_fresh`): `compDiskF` gains the snapshot map's name and the lifecycle's tie; `compPreCreate.law` (gaps 1-3, proving-2's ruling #92 7575762587)
 
 - **Definitions** (`Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/robust/CompRealize.lean`, `compDiskF`; defs
