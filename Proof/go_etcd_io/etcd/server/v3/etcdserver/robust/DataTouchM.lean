@@ -237,7 +237,7 @@ theorem _root_.Perennial.EtcdGrove.DirCl.setTouch_touchH (cm : DirCl) : cm.setTo
   | split y h1 h2 =>
     by_cases hy : y = go!".touch"
     · subst hy
-      simp only [DirCl.setTouch, DirCl.touchH, eq_self_iff_true, ↓reduceIte]
+      simp only [DirCl.setTouch, DirCl.touchH, ↓reduceIte]
     · simp only [DirCl.setTouch, DirCl.touchH, hy, ↓reduceIte]
 
 theorem _root_.Perennial.EtcdGrove.DirCl.setTouch_val_touch (j : Ino) (K : Nat → Prop) (cm : DirCl) (h : NamesH) :
@@ -247,7 +247,7 @@ theorem _root_.Perennial.EtcdGrove.DirCl.setTouch_val_touch (j : Ino) (K : Nat �
   | split y h1 h2 =>
     by_cases hy : y = go!".touch"
     · subst hy
-      simp only [DirCl.setTouch, DirCl.val, eq_self_iff_true, ↓reduceIte]
+      simp only [DirCl.setTouch, DirCl.val, ↓reduceIte]
     · have hy' : ¬ go!".touch" = y := fun e => hy e.symm
       simp only [DirCl.setTouch, DirCl.val, hy, hy', ↓reduceIte]
 
@@ -265,7 +265,7 @@ theorem _root_.Perennial.EtcdGrove.DirCl.setTouch_val_ne (j : Ino) (K : Nat → 
   | split y h1 h2 =>
     by_cases hy : y = go!".touch"
     · subst hy
-      simp only [DirCl.setTouch, DirCl.val, eq_self_iff_true, ↓reduceIte, hb]
+      simp only [DirCl.setTouch, DirCl.val, ↓reduceIte, hb]
     · by_cases hby : b = y
       · simp [DirCl.setTouch, DirCl.val, hy, hby]
       · simp [DirCl.setTouch, DirCl.val, hy, hby, hv]
@@ -283,12 +283,11 @@ theorem _root_.Perennial.EtcdGrove.DirCl.setTouch_hs_sub (cm : DirCl) (h h' : Na
   | split y h1 h2 =>
     by_cases hy : y = go!".touch"
     · subst hy
-      simp only [DirCl.setTouch, eq_self_iff_true, ↓reduceIte, DirCl.hs, List.mem_cons,
-        List.mem_singleton] at hm ⊢
+      simp only [DirCl.setTouch, ↓reduceIte, DirCl.hs, List.mem_cons, List.mem_nil_iff, or_false] at hm ⊢
       rcases hm with hm | hm <;> rw [hm]
       · exact ⟨h', Or.inl rfl, hsub⟩
       · exact ⟨h2, Or.inr rfl, fun _ x => x⟩
-    · simp only [DirCl.setTouch, hy, ↓reduceIte, DirCl.hs, List.mem_cons, List.mem_singleton] at hm ⊢
+    · simp only [DirCl.setTouch, hy, ↓reduceIte, DirCl.hs, List.mem_cons, List.mem_nil_iff, or_false] at hm ⊢
       rcases hm with hm | hm <;> rw [hm]
       · exact ⟨h1, Or.inl rfl, fun _ x => x⟩
       · exact ⟨h', Or.inr rfl, hsub⟩
@@ -517,7 +516,7 @@ theorem _root_.Perennial.EtcdGrove.DirCl.own_setTouch (j : Ino) (q : Qp) (cm : D
   | split y h1 h2 =>
     by_cases hy : y = go!".touch"
     · subst hy
-      simp only [DirCl.setTouch, DirCl.touchN, DirCl.touchRest, eq_self_iff_true, ↓reduceIte]
+      simp only [DirCl.setTouch, DirCl.touchN, DirCl.touchRest, ↓reduceIte]
       exact DirCl.own_splitT j q _ h h2
     · simp only [DirCl.setTouch, DirCl.touchN, DirCl.touchRest, hy, ↓reduceIte]
       exact (DirCl.own_splitT j q y h1 h).trans sep_comm
@@ -535,7 +534,7 @@ theorem _root_.Perennial.EtcdGrove.DirCl.touchRest_setTouch (j : Ino) (q : Qp) (
   | split y h1 h2 =>
     by_cases hy : y = go!".touch"
     · subst hy
-      simp only [DirCl.setTouch, DirCl.touchRest, eq_self_iff_true, ↓reduceIte]
+      simp only [DirCl.setTouch, DirCl.touchRest, ↓reduceIte]
     · simp only [DirCl.setTouch, DirCl.touchRest, hy, ↓reduceIte]
 
 theorem dataSubRowA_take (e : Bool) (q qs : Qp) (jm : Ino) (cm : DirCl) (ss : Option (Ino × NamesH)) :
@@ -753,7 +752,7 @@ theorem dataPrepM (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (Jv iv 
       dataLeftHA jd (DirCl.split go!"member" hm h2) ms n blank ∧ dataMsTie jd (DirCl.split go!"member" hm h2) ms :=
     ⟨dataGoneTie_cd hS' hgone, dataLeftHA_cd hS' hL, dataMsTie_cd hS' hmt⟩
   have hval : (DirCl.split go!"member" hm h2).val jd (fun _ => True) go!"member" = hm.cur !! go!"member" := by
-    simp only [DirCl.val, eq_self_iff_true, ↓reduceIte]
+    simp only [DirCl.val, ↓reduceIte]
     exact hcoh.2 (fun _ => True) (fun _ _ => trivial) go!"member" (by simp [NameSet.Mem])
   ihave Hbody := Hback $$ %(DirCl.split go!"member" hm h2) %ms %hp' Hcdb Hsr Hdr2 Hdbf Hsnaps
   imod Hcl $$ Hbody with -
@@ -865,6 +864,7 @@ theorem dataProbeLend (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (jd
     ihave Hbody := Hback $$ %cd0 %(some (jm, cm0.setTouch (hn o), ss)) %hp' Hcdb Hsr Hdr2 Hdbf Hsnaps
     imod Hcl $$ Hbody with -
     imodintro
+    try dsimp only
     iframe Hβ'
     iunfold dataLdP
     iexists cd0
