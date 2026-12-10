@@ -78,6 +78,18 @@ the WAL's files comes back as one state of it), which this finding shows is not 
 Linux; it is recorded as a known limitation (`notes/STATUS.md`, "Known limitations";
 `examples/osfs/semantics/assumption_sector_whole.go`).
 
+**The first `Save`, tested at the fork's `94728676f`** (2026-12-10, F12, coordinator-E #84 7579940486):
+`TestTornFirstSaveMidSector` in [`etcd-wal-torn-tail-mid-sector/torn_first_save_midsector_test.go`](etcd-wal-torn-tail-mid-sector/torn_first_save_midsector_test.go)
+(copied into `server/storage/wal`, go1.27.3; it uses `tornSave` of the fork's `torn_save_test.go`). After `Create`, a
+first `Save`'s three entry records (no state record, synced) are cut inside sector 0 five ways: a byte prefix, one
+zero byte in the 2nd or the 3rd record, a prefix with one later byte of the sector kept, one zero byte of the 3rd
+entry's payload. Every image: `Unsaved` = `(false, err)` (`proto: cannot parse invalid wire-format data`, or
+`walpb: crc mismatch` for the payload byte); `ValidSnapshotEntries` the same error; the `openWALFromSnapshot` loop's
+`ReadAll` the same error, not `io.ErrUnexpectedEOF`, so no `Repair`. In `bootstrap` (`bootstrap.go:89-102,330-334,504`):
+`Unsaved`'s error keeps the WAL, `bootstrapBackend(haveWAL = true)`'s `recoverSnapshot` gets `ValidSnapshotEntries`'s
+error and `bootstrap` returns it (were it to get past, `openWALFromSnapshot` would `Fatal`). Go never restarts raft
+on the empty log here: the member fails to start, at every boot. Log: the test's `-v` output.
+
 Fork-side alternative (UNTESTED, an inference of the 2026-12-09 torn-first-Save review,
 `/shared/tmp/zeldovich-coordinator/nomode-n3/logs/h7/tornfatal/report.md`): when the cut Save is the first one (the
 WAL holds only its initial records before it), the fork's `wal.Unsaved` could return `(true, nil)` on the decode error,

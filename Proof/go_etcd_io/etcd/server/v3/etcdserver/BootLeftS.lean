@@ -372,7 +372,7 @@ theorem wal.bootResLeftD0_D (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
     iexists a; iright; ileft; iframe Hf; iapply dataAreaLeftA0_A $$ Hd
   · isplitr
     · ipureintro; exact hw
-    iexists a; iright; iright; iframe Hf; iapply dataAreaLeftA0_A $$ Hd
+    iexists a; iright; iright; ileft; iframe Hf; iapply dataAreaLeftA0_A $$ Hd
 
 theorem memberAreasFresh0_fresh (d : GoString) : memberAreasFresh0 (GF := GF) d ⊢ memberAreasFresh d := by
   unfold memberAreasFresh0 memberAreasFresh

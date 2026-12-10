@@ -25,8 +25,8 @@ absent, an interrupted `init`'s bytes, the empty database or the meta bucket alo
 nothing saved: inside `NewServer` no `Save` runs) and `d` holding both directories, the probes and any `db`, which Go
 removes durably (`removeBackendDurably`, `bootstrap.go:285`) before it `Discard`s the WAL (`unsaved.go:103`).
 
-Not here (left to S2/S6, with their own review): a WAL with a torn first `Save` (the raft loop's, after `NewServer`
-returned), whose `wal.Unsaved` answer depends on the decoder reading the torn frame as `io.EOF`.
+(F12 (D1), 2026-12-10) And (D): a WAL with a torn first `Save` (the raft loop's, after `NewServer` returned), its
+durable history `[]` but not known clean (`walAreaTornA`), beside any data leftovers.
 -/
 module
 
@@ -299,16 +299,60 @@ def dataAreaLeftA (a : WalA GF) (d : GoString) (blank : Bool) : IProp GF :=
      iprop(Fs.osInv ∗ Fs.osSharedInv a.R ∗ Fs.osAboveInv ∗ Fs.osPathS a.R d (DFrac.own 1) jd ∗
       Fs.osCallPerm (Fs.callKey a.R d) 1 ∗ Fs.osNames jd (.except []) (DFrac.own 1) h ∗ dataLeft h blank)))
 
+/-- (F12 (D1), 2026-12-10, coordinator-E #84 7580423727; ledger "F12 (D1) step 4 of the plan") **The WAL area `a`,
+whose WAL directory is `dir`, holding the named blank WAL whose files may hold a torn first `Save`** (case (D)):
+`walAreaBlankA`'s text with the files `walFilesRT` (named, history `[]`, nothing purged, **no** clean token
+`walCleanI`) in place of `walFilesRC`. What a crash of the raft loop's first `Save` leaves when the `Save` wrote its
+frames after `wal.Create`'s fsync and did not sync them: the durable history is `Create`'s, `[]`, and the tail may hold
+any per-byte mix of the frames' bytes and zeros (`walCrashWal`, `walDiskAt_crash`; the robust store's twin is area D,
+`Robust.walAreaTornAK`).
+
+Go at fork `94728676f` over such an image: `wal.Unsaved` answers `true` at a torn (`io.ErrUnexpectedEOF`) tail, and
+`bootstrap` discards the WAL as in case (B); otherwise (a hard decoder stop: a `proto` error or a CRC mismatch,
+`TestTornFirstSaveMidSector`, `nonissues/etcd-wal-torn-tail-mid-sector.md`; or a `Type`-0 record from a torn type
+byte, WT-1, `nonissues/etcd-wal-torn-type-byte-unbootable.md`) it keeps the WAL, `bootstrapBackend(haveWAL = true)`'s
+`recoverSnapshot` may return the error, and else `openWALFromSnapshot`'s `ReadAll` fails with an error that is not
+`io.ErrUnexpectedEOF` (`WAL.ReadAll.spec` at the witness `walDecStopI`), so there is no `Repair` and the member
+`Fatal`s: no restart at commit 0 over the leftover backend. The first-start path at (D) thus ends **before
+`catchUpWithBackend`**. A per-byte mix that decodes as a CRC-valid state, snapshot or snap-drop record (which would
+make `Unsaved` answer `(false, nil)` and `ReadAll` succeed) is excluded with no premise by W1: an accepted frame is
+either as of the sync (length word `0`, rejected) or every covered byte is the intended one (`tail_frame_matchB`,
+`TailCrashPure.lean`, via `tail_decodeB`, `TailCrash`, `crashGood_exists`, `CrashPure.lean`, and `walCrash_pure`);
+the type byte W1 leaves uncovered on purpose is WT-1's case, which Go `Fatal`s. -/
+def walAreaTornA (a : WalA GF) (dir : GoString) : IProp GF :=
+  iprop(⌜a.dir = dir ∧ WalFs.InArea a.r a.dir go!"wal" ∧ cleanAbsPath a.r ∧ a.Sio.path a.dir⌝ ∗
+    (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+     iprop(WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r ∗ WalFs.dirDurable a.r ∗
+      Fs.osPathS a.R a.r (DFrac.own 1) a.jr ∗ WalFs.walAreaRes a.jr ∗
+      Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half ∗ WalFs.walCrashTok)) ∗
+    ∃ (id cid : w64), walFilesRT a id cid walFresh [])
+
+/-- **A clean blank WAL may be torn**: case (B)'s area is case (D)'s (`walFilesRC` less its clean token). -/
+theorem walAreaBlankA_tornA (a : WalA GF) (dir : GoString) : walAreaBlankA a dir ⊢ walAreaTornA a dir := by
+  unfold walAreaBlankA walAreaTornA walFilesRC walFilesRT
+  iintro ⟨%hp, Hr, %id, %cid, %i, %d, Hd, Hn, Hu, Hc, %hf, -⟩
+  isplitr [Hr Hd Hn Hu Hc]
+  · ipureintro; exact hp
+  iframe Hr
+  iexists id, cid, i, d
+  iframe Hd Hn Hu Hc
+  ipureintro; exact hf
+
 /-- **A member's areas after crashes inside earlier first starts** (B4 S1): at one WAL area `a` (as
 `memberAreasFresh`), (A) the WAL area fresh (`walAreaFreshA`, a `wal.tmp` leftover admitted) and the data directory
 with leftovers from before `wal.Create`, or (B) the WAL area holding a blank WAL and the data directory with any
 leftovers of a first start (`db` any database), or (C) (B4 S17, 2026-12-04) the WAL area holding a blank WAL whose
-name may not be durable (`walAreaUnnamedA`) and the data directory with leftovers from before `wal.Create`. -/
+name may not be durable (`walAreaUnnamedA`) and the data directory with leftovers from before `wal.Create`, or (D)
+(F12 (D1), 2026-12-10) the WAL area holding the named blank WAL whose files may hold a torn first `Save`, not known
+clean (`walAreaTornA`, whose docstring gives Go's answer: `Unsaved` `true` and the discard, or an error return or
+`Fatal` before `catchUpWithBackend`), and the data directory with any leftovers. (D) contains (B)
+(`walAreaBlankA_tornA`); it is kept apart because the clean token is what the proved first-start path of (B) uses. -/
 def memberAreasLeft (d : GoString) : IProp GF :=
   iprop(∃ a : WalA GF,
     (walAreaFreshA a (srvWalDirOf d) ∗ dataAreaLeftA a d false) ∨
     (walAreaBlankA a (srvWalDirOf d) ∗ dataAreaLeftA a d true) ∨
-    (walAreaUnnamedA a (srvWalDirOf d) ∗ dataAreaLeftA a d false))
+    (walAreaUnnamedA a (srvWalDirOf d) ∗ dataAreaLeftA a d false) ∨
+    (walAreaTornA a (srvWalDirOf d) ∗ dataAreaLeftA a d true))
 
 /-- **What a first start's `bootstrap` may find, widened to a first start's leftovers** (B4 S1; the proposed
 precondition of `bootstrap.wp_proof_dist` in place of `wal.bootRes`, `notes/etcd-crash-b4-trusted.md`): the dedicated

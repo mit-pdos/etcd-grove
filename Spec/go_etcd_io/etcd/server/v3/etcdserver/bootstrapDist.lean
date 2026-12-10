@@ -11,7 +11,9 @@
 * a new cluster with no discovery (`bootCfgFresh`, in the precondition: `InitialClusterState=new`), a fresh WAL
   area or one holding a blank WAL, and the data directory's first-start leftovers (`wal.bootResLeftD`,
   `BootLeft.lean`; B4 S1 widening, 2026-12-04, **interim**: retired by #85's proof of the first-start path over
-  `bootResLeftD`), so the first-start branch: the restart branch is not covered (`ForceNewCluster` is read
+  `bootResLeftD`; F12 (D1), 2026-12-10, coordinator-E #84 7580423727: also the blank WAL whose first `Save` may be torn,
+  `memberAreasLeft`'s case (D), `walAreaTornA`, where Go discards the WAL, returns an error or `Fatal`s before
+  `catchUpWithBackend`), so the first-start branch: the restart branch is not covered (`ForceNewCluster` is read
   only there); no proof of `etcd_safe`'s line takes `bootstrap`'s restart or crash contract
   (`CrashInterim.lean`'s laws are statements no proof uses);
 * the precondition gains the round-tripper contract `etcd_dist.bootRTOk` (`S5Interim.lean`): every other

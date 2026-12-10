@@ -684,15 +684,9 @@ theorem dataSnapsB_rmWin (c : DataN) (g : DataG) (d : DataAbs) :
 
 /-- A phase the store's fresh state names is not born. -/
 theorem walAbs_fresh_not_born {w : WalAbs} {k : WalFresh} (hk : w.fresh? = some k) : ¬ w.born := by
-  cases w with
-  | none => exact fun h => h
-  | made md H m =>
-    cases H with
-    | nil => exact fun h => h
-    | cons _ _ =>
-      cases m with
-      | zero => exact fun h => h
-      | succ _ => simp [WalAbs.fresh?] at hk
+  intro hb
+  obtain ⟨md, c, H, m, rfl⟩ := WalAbs.born_made hb
+  simp [WalAbs.fresh?] at hk
 
 open Fs in
 /-- (H7-data2 2026-12-09; `dataRemoveF.law`'s step 1, the claim split (a)'s body half) **The body's half of the `db`

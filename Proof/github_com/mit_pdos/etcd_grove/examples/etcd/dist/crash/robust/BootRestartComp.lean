@@ -306,7 +306,23 @@ theorem walAbsDrop_fresh (Hs : WalHist) (w : WalAbs) : (walAbsDrop Hs w).fresh? 
 
 /-- The drop record keeps the WAL born or not. -/
 theorem walAbsDrop_born (Hs : WalHist) (w : WalAbs) : (walAbsDrop Hs w).born = w.born := by
-  rcases w with _ | ⟨md, _ | ⟨c, H⟩, _ | m⟩ <;> simp only [walAbsDrop] <;> split <;> simp [WalAbs.born]
+  rcases w with _ | ⟨md, H, m⟩
+  · rfl
+  · simp only [walAbsDrop]
+    split
+    · simp only [WalAbs.born]
+      have hm : ∀ c, c ∈ (H ++ H.getLast?.toList).take m ↔ c ∈ H.take m := by
+        intro c
+        rcases Nat.le_total m H.length with h | h
+        · rw [List.take_append_of_le_length h]
+        · rw [List.take_append, List.take_of_length_le h, List.mem_append]
+          constructor
+          · rintro (hc | hc)
+            · exact hc
+            · exact List.mem_of_getLast? (Option.mem_toList.1 (List.mem_of_mem_take hc))
+          · exact .inl
+      exact propext ⟨fun ⟨c, hc, hne⟩ => ⟨c, (hm c).1 hc, hne⟩, fun ⟨c, hc, hne⟩ => ⟨c, (hm c).2 hc, hne⟩⟩
+    · rfl
 
 /-- **`compKeepX`'s extra body survives the drop record** (the store's lifecycle half reads only the phase and
 whether the WAL is born, which the drop keeps). -/

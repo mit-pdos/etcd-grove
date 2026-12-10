@@ -295,7 +295,8 @@ binder. Word for word `specCase` but five rows, each the custody's (`CompCustody
   the WAL store's half at its saved state and the data store's at `run false`, the image's names);
 - `MemberDir.bootContract κ R cfg U γ id N dir ds` ↦ `K.boot R cfg U γ id N dir ds` (persistent: `bootstrap`'s branch
   at `ds` over the stores; at `.crashed`, the restart branch over M4-A's `bootstrapWALFromSnapshot` and M4-B's open);
-- `srvDirRun κ γ id dd γrn` ↦ `K.run γ id dd γrn`, `srvDirErr κ` ↦ `K.err`.
+- `srvDirRun κ ds γ id dd γrn` ↦ `K.run ds γ id dd γrn`, `srvDirErr κ` ↦ `K.err` (F12, #84 7578613231: `run` takes the
+  directory state, as `srvDirRun` does: a first start's slot posts `.first true true true`).
 `I_comp`'s `P.dirC` is `K.dir`'s instance at the member's names. -/
 
 section specComp
@@ -310,7 +311,7 @@ structure CompCustody (GF : BundledGFunctors) where
   dir : SrvRaft → ReqNames → w64 → GoString → DirState → IProp GF
   boot : IProp GF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs → SrvRaft → w64 → Nat →
     (w64 → List GoString) → DirState → IProp GF
-  run : SrvRaft → w64 → GoString → RNNames GF → IProp GF
+  run : DirState → SrvRaft → w64 → GoString → RNNames GF → IProp GF
   err : IProp GF
   keeps : Bool
 
@@ -344,7 +345,7 @@ abbrev NewServer.specCaseComp (K : CompCustody GF) (ds : DirState) : Prop :=
           MemberDir.netUp γn srv id τ ∗
           MemberDir.srvLeaseRun srv E m γ.vs ds D' ∗
           srvStop.keep srv cfg E γrn γk ∗
-          K.run γ id cfg.DataDir' γrn) }}
+          K.run ds γ id cfg.DataDir' γrn) }}
 
 /-- **A slot custody as a component custody**: `SrvCustody`'s five rows. -/
 def CompCustody.ofSrv (κ : SrvCustody GF) : CompCustody GF where
@@ -438,7 +439,7 @@ def compK (c : DataN) (n : CompRN GF) (rows : ImgRowsK GF)
     | .crashed w => Bt R cfg U γ id N dir w
     | .fresh cs => BtF R cfg U γ id N dir cs
     | .stopped _ => iprop(False)
-  run _ _ _ _ := iprop((∃ h : WalH GF, Perennial.EtcdGrove.Robust.walHdlS n.γhw h ∗ ⌜h.toWalA = n.a⌝) ∗ SW' n.γs)
+  run _ _ _ _ _ := iprop((∃ h : WalH GF, Perennial.EtcdGrove.Robust.walHdlS n.γhw h ∗ ⌜h.toWalA = n.a⌝) ∗ SW' n.γs)
   err := iprop(True)
   keeps := true
 

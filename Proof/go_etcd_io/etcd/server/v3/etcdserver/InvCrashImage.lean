@@ -157,10 +157,17 @@ def wal.crashImageR (cl : Cluster) (S : RaftState) (σ : StorContents) : IProp G
 can be one conf change ahead of its stored index"): the backend's stored `confState` is the
 configuration at the stored index `i`, or at `i + 1` (a conf change's `SetConfState` runs before the
 change's `LockInsideApply` moves the consistent index; a commit in between, from the backend's timer,
-stores the new `confState` with the old index; `nonissues/etcd-confstate-ahead-of-consistent-index.md`). -/
+stores the new `confState` with the old index; `nonissues/etcd-confstate-ahead-of-consistent-index.md`).
+(F12, 2026-12-10, #84 7579148389, approved by coordinator-E; ledger "`confRowW` misses the bootstrap batch") or,
+inside the bootstrap batch (`i < bootLen`), the boot-pending prefix `bootPfx cl i` (as raft's bp8): Go applies the
+bootstrap log one `AddMember` per conf entry (`applyConfChange`, `server.go`), each in its own `LockInsideApply`
+cycle, so a commit between two of them (the backend's timer) stores a `members` bucket holding only the first `i`
+boot voters (`restBootBk`'s bucket is empty at `i = 0`); raft's configuration at every index is the whole boot
+configuration, so neither case above holds there. -/
 def confRowW (cl : Cluster) (i : w64) (D : backend.Data) (m : Membership) : IProp GF :=
   iprop(⌜∀ cs, v3ConfStateIs D cs → confStateIs cs m⌝ ∨
-    ∃ m' : Membership, confAt cl (uint.nat i + 1) m' ∗ ⌜∀ cs, v3ConfStateIs D cs → confStateIs cs m'⌝)
+    (∃ m' : Membership, confAt cl (uint.nat i + 1) m' ∗ ⌜∀ cs, v3ConfStateIs D cs → confStateIs cs m'⌝) ∨
+    ⌜uint.nat i < cl.bootLen ∧ ∀ cs, v3ConfStateIs D cs → confStateIs cs (bootPfx cl (uint.nat i))⌝)
 
 /-- **Member `id`'s data directory after a crash, at the request names `ρ` of the incarnation that
 wrote it** (D6; see the file header): `srvDiskImageAt` with the id's vacancy unarmed, the WAL's slot
