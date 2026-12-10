@@ -1366,6 +1366,48 @@ theorem dataFloorT_lend (c : DataN) (cl : DataCl GF) (g : DataG) (x n : Nat) (Rc
   iframe Hmk
   ileft; iexact Hl
 
+/-- (#92 d4 M′ C2 step 2, 2026-12-10) **The lent rename's opening of the floor**: an arm's floor with no committed state
+(`noRec`), below the take's index (`x < j`: the opened backend's data is below the revived image's), with the take's
+mark at `j` in `Js`, is lent at `j` in `Js`: the authorities and the lend record (a free take disagrees with the mark; a
+done one would have the floor at `j`). -/
+theorem dataFloorT_takeLend (c : DataN) (cl : DataCl GF) (g : DataG) (x : Nat) (j : w64) (Js : Ino)
+    (hx : x < uint.nat j) :
+    dataFloorT (GF := GF) c cl g x noRec ∗ dataTakeMark g j Js ⊢
+      monoNatAuthOwn c.γix 1 x ∗ (∃ n : Nat, monoNatAuthOwn c.γrm 1 n ∗ ⌜n ≤ x + 1⌝) ∗ dataLend c cl g j Js := by
+  unfold dataFloorT
+  iintro ⟨⟨Hx, %n, Hn, %hn, Hor⟩, #Hm⟩
+  icases Hor with (⟨%x1, Hb, -⟩ | ⟨%j', %Js', #Hm', Hk⟩)
+  · unfold dataTakeMark dataTakeFree
+    icases Hm with ⟨%x2, Hm⟩
+    icases dghostVar_agree g.γtk _ _ _ _ $$ Hm Hb with %hag
+    simp at hag
+  icases dataTakeMark_agree g j j' Js Js' $$ [Hm Hm'] with %hag
+  · iframe Hm Hm'
+  obtain ⟨hj, hJs⟩ := hag
+  have hjj : j' = j := by
+    apply BitVec.eq_of_toNat_eq
+    simp only [uint.nat, W64] at hj ⊢
+    omega
+  subst hjj hJs
+  icases Hk with (Hl | %hd | Hr)
+  · iframe Hx Hl; iexists n; iframe Hn; ipureintro; exact hn
+  · exfalso; omega
+  · unfold noRec; iexfalso; iexact Hr
+
+/-- (#92 d4 M′ C2 step 2) **The lent rename's commit closes the floor**: the authorities, the take's mark and the
+committed record `Rc` (the `ren j` arm's `dataRenRec`) give the floor. -/
+theorem dataFloorT_commit (c : DataN) (cl : DataCl GF) (g : DataG) (x n : Nat) (Rc : w64 → Ino → IProp GF) (j : w64)
+    (Js : Ino) (hn : n ≤ x + 1) :
+    monoNatAuthOwn (GF := GF) c.γix 1 x ∗ monoNatAuthOwn c.γrm 1 n ∗ dataTakeMark g j Js ∗ Rc j Js ⊢
+      dataFloorT c cl g x Rc := by
+  iintro ⟨Hx, Hn, #Hmk, Hr⟩
+  unfold dataFloorT
+  iframe Hx; iexists n; iframe Hn
+  isplitr; · ipureintro; exact hn
+  iright; iexists j, Js
+  iframe Hmk
+  iright; iright; iexact Hr
+
 /-- (M′'s lend) **A born arm's floor at a crash**: the strict floor (every state keeps the counter at most `x + 1`), and
 what the take left: nothing, or its mark with the lend record, done, or committed (`Rc`). -/
 theorem dataFloorT_crash (c : DataN) (cl : DataCl GF) (g : DataG) (x : Nat) (Rc : w64 → Ino → IProp GF) :
