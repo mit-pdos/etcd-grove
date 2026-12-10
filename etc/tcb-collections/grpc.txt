@@ -122,13 +122,13 @@ axiom probing.NewHandler.wp_proof 4580372456325579737
 axiom probing.NewProber.wp_proof 14417265646789244327
 axiom promSrvMetrics 10664051920430689768
 axiom promSrvMetrics_persistent 8497508277533361519
-axiom rafthttp.addPeerToProber.wp_proof 8174854361947035223
+axiom rafthttp.addPeerToProber.wp_proof 13105566647798292655
 axiom rafthttp.netErrNotRemoved_ok 12836825037080999530
 axiom streamKeyFromCtx.wp_proof 6256187275587751740
 axiom transport.NewTimeoutTransport.wp_proof 16250602380324283018
 axiom types.NewURLs.wp_proof 12086854144772096467
 axiom v3rpc.codec_proto 13193384207791623123
-axiom v3rpc.logUnaryRequestStats.wp_proof 3569404301817823001
+axiom v3rpc.logUnaryRequestStats.wp_proof 9548611591999429177
 axiom v3rpc.pbWatchRequestT_reg 8645142109413682300
 axiom v3rpc.pbWatchResponseT_reg 8155105727938587301
 axiom withVersion.wp_proof 6632362133295678267

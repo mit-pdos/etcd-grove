@@ -7,6 +7,7 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/server/v3/etcdserver/apply/(Link|Results)\.lean$
 axiom context.WithValue.wp_proof 13744561784143388721
+axiom etcdserverpb.InternalRaftStringer.String.wp_proof 15206695316321094906
 axiom go_humanize.Bytes.wp_proof 14568878074299951299
 axiom prometheus.GaugeVec.WithLabelValues.wp_proof 11298569610173685102
 axiom prometheus.HistogramVec.WithLabelValues.wp_proof 37426796730554770
@@ -16,10 +17,8 @@ axiom proto.Unmarshal.wp_proof 2059461344003298597
 axiom reflect.DeepEqual.wp_proof_pgidSet 3133743626654489589
 axiom semver.NewVersion.wp_proof 5021943431836690282
 axiom sort.SliceIsSorted.wp_proof 13181045195787828696
-axiom storage.NewBackendQuota.wp_proof 5756648702955237909
+axiom storage.NewBackendQuota.wp_proof 14349128842229073845
 axiom strings.ToLower.wp_proof 16457426576493060671
-axiom txn.WarnOfExpensiveRequest.wp_proof 4310702436971285992
-axiom txn.WarnOfFailedRequest.wp_proof 13574858460290115118
 axiom zap.Stack.wp_proof 12502106071609812221
 opaque apply.backendUnderQuota
 opaque mvcc.kvEncode

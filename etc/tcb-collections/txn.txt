@@ -8,6 +8,7 @@
 roots ^Proof/go_etcd_io/etcd/server/v3/etcdserver/txn/(Link|Results)\.lean$
 axiom NewLoggableTxnRequest.wp_proof 5808058595387938442
 axiom context.WithValue.wp_proof 13744561784143388721
+axiom etcdserverpb.InternalRaftStringer.String.wp_proof 15206695316321094906
 axiom go_humanize.Bytes.wp_proof 14568878074299951299
 axiom prometheus.HistogramVec.WithLabelValues.wp_proof 37426796730554770
 axiom proto.Marshal.wp_proof 14370961001810150382
