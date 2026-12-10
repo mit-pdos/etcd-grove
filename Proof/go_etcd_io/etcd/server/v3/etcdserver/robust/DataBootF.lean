@@ -13,7 +13,8 @@ What it takes as hypotheses, not from `compDiskF` (so that the comp boot's assem
   which refutes received images (`d.snaps = ∅`) and is handed back;
 - the whole call permission of the data directory's key (`compLeft_split`'s first arm, `dataCodeF`'s), which refutes
   `dataIdleFresh`'s third arm (`member/snap` left by a crash: its `dataSnapCall` holds a share of the same key). That
-  arm, `compLeft_split`'s spine arm, is not covered here (#92, "gap 4").
+  arm, `compLeft_split`'s spine arm, is `dataBootF_snapLeft`, an open case (`sorry`) until snap-lend R2 (#92, "gap 4",
+  ruled (ii) in 7576014048); `dataBootF_rows` takes either.
 -/
 module
 
@@ -343,6 +344,57 @@ theorem dataBootF (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : DataAb
   isplitl [Hfm]
   · iunfold dataFresh; iexact Hfm
   ipureintro; exact hpend
+
+/-- **`dataBootF`'s outcome** (named for its entry points `dataBootF_snapLeft` and `dataBootF_rows`). -/
+def dataBootFOut (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : DataAbs) (b : DbFresh) (γbn γpn γwt : GName) :
+    IProp GF :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  iprop(∃ (γt : GName) (g : DataG), ⌜g.γbn = γbn ∧ g.γpn = γpn ∧ g.γwt = γwt⌝ ∗
+    isDataStore c cl g γt ∗ token γt ∗ dataCodeF c g d ∗ dataFresh c.γf (1 : Qp).half b ∗
+    ghostMapAuth c.γd 1 (∅ : GMap w64 Unit) ∗ token g.γfo ∗
+    savedPredOwn g.γfic DFrac.discard (fun p : backend.Data × backend.Data => cl.IC p.1 p.2) ∗
+    savedPredOwn g.γfout DFrac.discard cl.Out ∗ ⌜d.pend = none⌝)
+
+/-- (#92 item 4, gap 4: **OPEN**, `sorry`; SCAFFOLD's row) **The data store at `first` with `member/snap` left by a crash**
+(`dataIdleFresh`'s third arm; `compLeft_split`'s spine disjunct: the data directory's durable spine to `member/snap` in
+place of its whole call permission). The idle's `dataSnapCall` holds a share of the data directory's call key and the
+snapshot directory's raw rows (`snapDirRawNA`); `dataCodeF` takes the key's permission whole, so the store cannot be
+allocated with the snapshot directory's invariant carved (`dataSnapsB … true`). Ruled (ii) (proving-2, #92 7576014048):
+snap-lend R2 (`dataDirs`' made-but-uncarved flag `w`: at `w = true` the body is `dataSnapsB … false` with `member/snap`
+made and its rows raw, and code's permission is reassembled from `dataSnapCall` and the raw rows' share, the ledger's
+(α)), with `dataBody_crash_first`'s kept-`member/snap` arm over a new `snapDirRawNA` crash lemma. Classification: a
+spec/proof gap, not an etcd bug (#92 7575986650: `TouchDirAll` accepts the existing directory, `bootstrap.go:63-69/:243`;
+the Go test `TestBootFreshMetaOnlyBackend` boots from it). -/
+theorem dataBootF_snapLeft (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : DataAbs) (b : DbFresh) (E : CoPset)
+    (γbn γpn γwt : GName) (hE : ↑osShN ⊆ E)
+    (hrw : c.dd ≠ c.rw) (hclean : cleanAbsPath c.dd) (hlen : c.dd.length < 4096) (htie : freshTie cl.C d b) :
+    ⊢ (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+      iprop(dataIdle L c cl false d -∗ dataCarry L c cl false d -∗ dataFresh c.γf (1 : Qp).half b -∗
+        ghostMapAuth c.γd 1 (∅ : GMap w64 Unit) -∗ osSharedInv (L := atCtxD L) c.R -∗
+        (∃ jd js : Ino, osPathS (L := atCtxD L) c.R c.dd (DFrac.own 1) jd ∗ osSpineDur jd [go!"member", go!"snap"] js) -∗
+        token γwt ={E}=∗ dataBootFOut L c cl d b γbn γpn γwt)) := by
+  sorry
+
+/-- **The data store at `first` from the boot's data rows** (`compLeft_split`'s: the data directory's path claim, and its
+whole call permission (`dataBootF`) or, at a crash-made disk whose `member/snap` exists, the durable spine
+(`dataBootF_snapLeft`, open)). -/
+theorem dataBootF_rows (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : DataAbs) (b : DbFresh) (E : CoPset)
+    (γbn γpn γwt : GName) (hE : ↑osShN ⊆ E)
+    (hrw : c.dd ≠ c.rw) (hclean : cleanAbsPath c.dd) (hlen : c.dd.length < 4096) (htie : freshTie cl.C d b) :
+    ⊢ (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+      iprop(dataIdle L c cl false d -∗ dataCarry L c cl false d -∗ dataFresh c.γf (1 : Qp).half b -∗
+        ghostMapAuth c.γd 1 (∅ : GMap w64 Unit) -∗ osSharedInv (L := atCtxD L) c.R -∗
+        (∃ jd : Ino, osPathS (L := atCtxD L) c.R c.dd (DFrac.own 1) jd ∗
+          (osCallPerm (L := atCtxD L) (callKey c.R c.dd) 1 ∨ ∃ js : Ino, osSpineDur jd [go!"member", go!"snap"] js)) -∗
+        token γwt ={E}=∗ dataBootFOut L c cl d b γbn γpn γwt)) := by
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  iintro Hidle Hcar Hf Ha #Hsi Hr Hwt
+  icases Hr with ⟨%jd, Hp, (Hcp | ⟨%js, Hsp⟩)⟩
+  · iunfold dataBootFOut
+    iapply (dataBootF L c cl d b E γbn γpn γwt hE hrw hclean hlen htie) $$ Hidle Hcar Hf Ha Hsi Hcp Hwt
+  · iapply (dataBootF_snapLeft L c cl d b E γbn γpn γwt hE hrw hclean hlen htie) $$ Hidle Hcar Hf Ha Hsi [Hp Hsp] Hwt
+    iexists jd, js
+    iframe Hp Hsp
 
 end bootF
 

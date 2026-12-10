@@ -34,6 +34,18 @@ One entry per defect, newest first, in this format:
 - **Decision.** proving-2 (H7 owner), #92 7575762587: gap 1 as proposed, gap 2 with the guarded premise, gap 3 (3a). Gap 3's
   hypothesis and gap 2's parked obligation of `I_comp_crash` change law text on `I_comp_laws`: to coordinator-E on #84
   before landing.
+- **Amendment (2026-12-10, gap 2 (b), proving-2 #92 7576141867).** `compCrash_unbornF` takes the wand
+  `(⌜k = .none ∨ ∃ md, k = .unsaved md⌝ -∗ P.cl.KBnone)`, in place of the `k = .none`-only form (7576014048 (a)) and of the
+  proposed `hUns` conjunct (dropped; `hUns` itself unchanged). Reason: the normalization's guard reads the carry's `d'`,
+  which a premise on the pre-crash `d` reaches only through `hdc` (D10 keeps it unconsumed; at `.opened`/`.moved` `d'.db` is
+  free). Parked at `I_comp_crash` as `hKBnone` (SCAFFOLD, beside `hUnsNamed`, same scope; F12 point 5).
+- **Amendment (2026-12-10, gap 5, bookkeeping, proving-2 allowed the inequality in 7576080640).** `compDiskF` states
+  `N.c.dd ≠ N.c.rw`, not the tie `N.c.rw = a.r`: `compCrash_unbornF` cannot produce the tie (`compKeep` does not carry
+  `N.c.rw`), and reads the inequality off the body's `dataDirs` (all three pre-birth phases).
+- **Amendment (2026-12-10, gap 4).** `dataIdleFresh`'s arm 3 (`member/snap` left by a crash: `compLeft_split`'s spine
+  disjunct) stays a named open case, `dataBootF_snapLeft` (`sorry`, SCAFFOLD row), until snap-lend R2 (`dataDirs`' made-but-
+  uncarved flag; ruled (ii) in 7576014048) lands. It is a spec/proof gap, not an etcd bug (#92 7575986650: `TouchDirAll`
+  accepts the existing directory, the Go test boots from it).
 
 ## 2026-12-09: hNS H7 snap-lend hTM: `mkNew` (`os.Mkdir.specS`/`specSnc`, `os.MkdirAll`'s step) also gives the new directory's crash value, absent (`∀ K, K x → ∀ b, hJ.valAfter J K b = none`)
 
