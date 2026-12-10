@@ -229,13 +229,6 @@ def walCreatedF (γw γhw : GName) (h : WalH GF) (md : WalMeta) : IProp GF :=
       (letI := h.ext; letI := h.semOk; letI := h.has; WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc m0) ∗
       ⌜walOkFrom m0 Hs⌝)
 
-/-- (#92 d4 M′, finding 8) `Create`'s history: every prefix of the empty history is it. -/
-theorem walReadFrom_nil : walReadFrom 0 [] (walRead []) := by
-  intro j _ hj
-  have : j = 0 := Nat.le_zero.mp hj
-  subst this
-  rfl
-
 theorem walOkFrom_nil : walOkFrom 0 [] := by
   intro j _ hj
   have : j = 0 := Nat.le_zero.mp hj
