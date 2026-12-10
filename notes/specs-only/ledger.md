@@ -31525,7 +31525,9 @@ pass at fork `ffcd2bf`).
     (case (A) from branch 3A's post, case (B) from the reopen's `KB`, both to `PostWA` at `catchUpRes`), because the
     kit's names `γs` and posts `Qsv Qsn Qcl KB` are chosen inside `hkit`; `hkit` takes `£ 2` (one per record's hook)
     and the first open's leftovers (logger, old snapshot, entries, area frame). No `hclose`: Go returns the error
-    without closing the WAL (bootstrap.go, `bootstrapWALFromSnapshot` after `catchUpWithBackend`).
+    without closing the WAL (bootstrap.go, `bootstrapWALFromSnapshot` after `catchUpWithBackend`). **Corrected (run
+    11, coordinator-E #84 7601674536):** this was wrong. Go closes the WAL on catch-up's error, `bwal.w.Close()` at
+    `bootstrap.go:706-708`; `lensA` gains `hclose` (run 11, P10-1, below).
   - (run 7) `bootRestartG.lensA` gains a parameter `CIf : MetaCI → IProp GF` and `hkit` takes `□ CIf (ci, ciTerm)`
     (what `catchUpWithBackend.spec`'s kit wand already receives): without it the store instance cannot tie the read
     `ci` to the contract's `i`, and the hook (stated at `i`) could not fire.
@@ -31547,6 +31549,27 @@ pass at fork `ffcd2bf`).
     and the frame at the same `qp`; a parameter `KrB : GoInterface → IProp GF` (the backend's resources at the one
     `be` A1 calls with) that `hkit` takes; `hsame : PostWg w γs ∗ Kr ⊢ PostWA w σ Hs` (R9-2). Evidence:
     `/shared/tmp/ps2/s0/4b-round8.md`, `4b-round9.md`.
+  - (run 11, P10-1, coordinator-E #84 7601674536) `bootRestartG.lensA` gains the field `hclose : ∀ inj w γs,
+    PostWg w γs ∗ Kr ⊢ |={⊤}=> walOpenWS … w a.dir γs 1 ∗ walPurgeW w a.dir ∗ walAreaOk … ∗ AU <{ ∃∃ d,
+    walDiskAtI a.dir γs.inc d }> <{ walDiskAtI a.dir γs.inc d, COMM True }>`: on catch-up's error (spec branch 2,
+    reachable) Go closes the WAL (`bwal.w.Close()`, `bootstrap.go:706-708`), and A1 verifies that `Close(.shared γs)`
+    from the lens. Evidence: `/shared/tmp/ps2/s0/4b-round10.md` R10-1.
+  - (run 11, P10-2, coordinator-E #84 7601674536) case (B)'s reopened snapshot at the fraction the restart writes it:
+    new `snapCCcs sp m` (CatchUpDefs.lean, with its metadata part `smPtsCCcs`): the snapshot `ownSnapCC sp (own 1)
+    ⟨none, some m, []⟩` except its nested conf state, which is frozen (`csOptCC pc DFrac.discard`; `&cs` is shared
+    with the `walpb` record of `SaveSnapshot`). `catchUpKit`'s `reopenK` becomes `∀ sp (c : CSC) d3, ⌜c.model =
+    ConfStateM.mk …⌝ -∗ snapCCcs sp ⟨some c, some ci, some ciTerm, []⟩ -∗ …` in place of `∀ sp dq sc d3, ⌜sc.model =
+    …⌝ -∗ snapOptCC sp dq (some sc) -∗ …` (the snapshot's `(ci, ciTerm)` explicit); the catch-up proof builds
+    `snapCCcs` from the literal without persisting its owned fields. `bootRestartG.walMid`'s post and `lensA.hB` give
+    `snapCCcs sp ⟨co', some σ'.base.index', some σ'.base.term', []⟩` in place of `ownSnapCC sp (own 1) …` (`walMid_le`
+    by freezing the conf state); the core's `snapCCcs_meta_open`/`smCCcs_setCS` are the twins of
+    `snapCC_meta_open`/`smCC_setCS` (after the conf-state write the snapshot is `ownSnapCC sp (own 1)` as before).
+    `catchUpWithBackend.spec`'s text is unchanged; its vocabulary `catchUpKit` moves (reached through `hCU` by the
+    bootstrap rows: fingerprint walk before landing). Evidence: `/shared/tmp/ps2/s0/4b-round10.md` R10-2.
+  - (run 11, P10-2's sub-question, option (b), coordinator-E #84 7601674536)
+    `openWALFromSnapshot.wp_filesLentGcs` (R/WalRestartBoot.lean): `openWALFromSnapshot.wp_filesLentG` with the
+    snapshot argument `snapCCcs sp m` (lent and returned) in place of `snapOptCC sp dq so`; its index and term read by
+    the getters' code over `smPtsCCcs` directly. Raft's shared `csOptCC` is unchanged.
 - **Evidence:** `/shared/tmp/ps2/s0/4b-steps56.md` §3; open points R6-1/R6-2/R6-3 in `/shared/tmp/ps2/s0/4b-round6.md`.
 - **Decision:** steps 5-6 design approved, coordinator-E #84 7599535008 (item 2); internal additions, ledgered as made.
 
