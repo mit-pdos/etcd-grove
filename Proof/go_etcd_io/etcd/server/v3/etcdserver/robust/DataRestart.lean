@@ -248,7 +248,13 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
   icases dghostVar_split γtk (((none : Option Nat), x) : Option Nat × Nat) (DFrac.own (1 : Qp).half)
     (DFrac.own (1 : Qp).half) $$ [Htf] with ⟨Htb, Htf⟩
   · rw [DFrac.op_own, Qp.half_add_half]; iexact Htf
-  let g : DataG := ⟨γps, γpr, γpk, γk', γdb, γa, γv, γdr, γbn, γpn, γwt, γtk⟩
+  -- (H7-dataB) a first start's open names: fresh, unused at a restart
+  imod token_alloc (GF := GF) with ⟨%γfo, -⟩
+  imod token_alloc (GF := GF) with ⟨%γfic, -⟩
+  imod token_alloc (GF := GF) with ⟨%γfout, -⟩
+  imod token_alloc (GF := GF) with ⟨%γtic, -⟩
+  imod token_alloc (GF := GF) with ⟨%γtout, -⟩
+  let g : DataG := ⟨γps, γpr, γpk, γk', γdb, γa, γv, γdr, γbn, γpn, γwt, γtk, γfo, γfic, γfout, γtic, γtout⟩
   -- the born arm's floor (`dataFloorT`) from the carry's strict one
   icases dataFloorA_T c g x x (Nat.le_refl x) $$ [Hx Htb] with Hx
   · iframe Hx; iunfold dataTakeFree; iexact Htb

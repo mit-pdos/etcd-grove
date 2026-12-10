@@ -1271,7 +1271,10 @@ Statements: `/shared/tmp/ps2/m4/bt/data.md`, which has a "D8/D9 round" section.
   `bootRestartS.recover` takes `dataRegAt dc j Ds` in the pre in place of `d.snaps !! j = some Ds`.
 - `dataPostRun`: its inner D9b `sorry` is gone (D9b): `dataBody_ropen_run` takes `token γo` from the body's arm at the
   agreed view `(.ropen γo, J, i0)`.
-- `dataKBStep.law`: stated, unused (D10).
+- `dataKBStep.law`: stated, unused (D10). **Refutable** (H7-dataB F1, ledger "`dataKBStep.law` is refutable", 2026-12-09):
+  `kbStepI`/`kbSyncI` over `dataKB` step one half of `γdb` while the body holds the other. Never discharge it.
+  `dataOpenIn`'s KB part is therefore unproducible, and `bootRestartS_holds` (BootRestartComp) is **vacuous until D10**: no
+  closed result uses it today (Results goes through RestartComp's named laws and CompLaws' `sorry`s).
 
 ## M4 Bt-ASM (branch `robust-m4-bt-asm/2026-12-09`): `compK`'s `Bt` over the stores, `BootRestartComp.lean`
 

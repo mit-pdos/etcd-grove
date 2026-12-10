@@ -664,7 +664,10 @@ theorem bootRestartS.recover_holds
   ipureintro; exact Herr
 
 include wal_sem os_sem ioutil_sem walpb_sem raftpb_sem inj in
-/-- **`bootRestartK.law` at the stores' contract** (`compK`'s `Bt := bootRestartS`), from the callee specs. -/
+/-- **`bootRestartK.law` at the stores' contract** (`compK`'s `Bt := bootRestartS`), from the callee specs.
+**VACUOUS UNTIL D10** (ledger "`dataKBStep.law` is refutable", 2026-12-09): `bootRestartS`'s pre holds `dataOpenIn`, whose
+`kbStepI`/`kbSyncI` over `dataKB` no resource satisfies (the body holds the other `γdb` half); do not wire this instance into a
+closed result before D10's fix. -/
 theorem bootRestartS_holds
     (hC : ∀ [MemStorReg GF], bootRestartG.callees (GF := GF) (hG := hG))
     (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG := hG))
