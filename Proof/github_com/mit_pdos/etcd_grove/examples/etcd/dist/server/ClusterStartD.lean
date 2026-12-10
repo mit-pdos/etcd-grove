@@ -500,7 +500,9 @@ theorem clusterStartDCK (d : Deployment) (Hd : d.WellFormed) (boot : List LogEnt
     (lt : LeaseTimeNames := {})
     -- (pg4) at every deployment's constants (`ClusterOk`'s `kvLtOk`)
     (Hltd : lt.D = ({} : LeaseTimeNames).D ∧ lt.mt = ({} : LeaseTimeNames).mt := by exact ⟨rfl, rfl⟩) :
-    ⊢ regCtx -∗ ([∗list] a ∈ d.members.flatMap (fun m => [m.peer, m.client]), addrUnset a) ={⊤}=∗
+    -- (#90 pg26, S7a) the start's guarded clock mirror at `clk` (`clusterAllocNC`'s)
+    ⊢ (⌜lm = .revocable⌝ -∗ leasetiming.clockTieXc clk) -∗
+      regCtx -∗ ([∗list] a ∈ d.members.flatMap (fun m => [m.peer, m.client]), addrUnset a) ={⊤}=∗
       ∃ c : ClusterNames, ⌜c.γk.clk = clk⌝ ∗ ⌜c.γk.lt.D = lt.D ∧ c.γk.lt.mt = lt.mt⌝ ∗ ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = lm ∧ c.γk.cret = cret ∧ c.NamesInj⌝ ∗
         clusterFactsOf (GF := GF) c d.cfg.auth ∗
         -- (F7 S13) with auth on, the KV names' raft log raft's, the client's `etcdKV` and auth history view at
@@ -527,14 +529,14 @@ theorem clusterStartDCK (d : Deployment) (Hd : d.WellFormed) (boot : List LogEnt
     simp only [Deployment.ids, List.length_map]
     unfold typed.maxMembers at hlen
     exact hlen
-  iintro #Hreg Hs
+  iintro #Htie #Hreg Hs
   ihave Hs := addrs_members d.members $$ Hs
   ihave Hs := BigSepL.bigSepL_sep_eqv.1 $$ Hs
   icases Hs with ⟨Hp, Hc⟩
   ihave Hp := peers_cms d $$ Hp
   ihave Hc := clients_cms d $$ Hc
   imod (clusterAllocNC (GF := GF) d.ids (distPs d) hperm _ hid0 (distCtxs d) boot Hbc (by omega) (by omega)
-      lm hap cret d.cfg.auth Hon clk lt)
+      lm hap cret d.cfg.auth Hon clk lt) $$ Htie
     with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, %Hclk, %Hlt, %Hγ, #Hf, Hsl, Hspr, Hetcd⟩
   imod (memberNames_alloc (GF := GF) d.ids Hd.idsNodup.1) with ⟨%ls, %au, %Hinj, Hnm⟩
   imod (peersAt_start (dirD d) γ (cmsD d)) $$ Hreg Hp with ⟨%gr, #Hpf⟩
@@ -573,11 +575,12 @@ theorem clusterStartDCK (d : Deployment) (Hd : d.WellFormed) (boot : List LogEnt
   iapply (memberShares_of d boot ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, ls, au, gr⟩ lm cret Hok Hcmp
     Hinj) $$ Hf Hpf Hsl Hcs Hnm
 
-/-- **The cluster's start** (`clusterStartDCK`'s, see its docstring, at clock name `0`). -/
+/-- **The cluster's start** (`clusterStartDCK`'s, see its docstring, at clock name `0`). (#90 pg26, S7a) Not in the
+revocable mode, which needs the clock tie's mirror (`leasetiming.clusterStartDC_tie`, the revocable starts'). -/
 theorem clusterStartDC (d : Deployment) (Hd : d.WellFormed) (boot : List LogEntry) (Hbf : BootFacts d boot)
     (Hrb : receiptBound GF ≤ 2 ^ 60) (lm : lease.Mode) (hap : lm = .revocable → leaseIdsApart d.ids)
     (cret : Nat) (Hcmp : v3compactor.bootCfg d.cfg.compactorMode d.cfg.retention cret)
-    (Hon : d.cfg.auth = true → cret = 0) :
+    (Hon : d.cfg.auth = true → cret = 0) (hnr : lm ≠ .revocable := by exact fun h => nomatch h) :
     ⊢ regCtx -∗ ([∗list] a ∈ d.members.flatMap (fun m => [m.peer, m.client]), addrUnset a) ={⊤}=∗
       ∃ c : ClusterNames, ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = lm ∧ c.γk.cret = cret ∧ c.NamesInj⌝ ∗
         clusterFactsOf (GF := GF) c d.cfg.auth ∗
@@ -592,7 +595,8 @@ theorem clusterStartDC (d : Deployment) (Hd : d.WellFormed) (boot : List LogEntr
         ([∗list] id ∈ d.ids, lease.lessorSlot (GF := GF) (c.ls id)) ∗
         [∗list] i ↦ _m ∈ d.members, memberShareD (GF := GF) c lm d (distPs d) (distCtxs d) boot i := by
   iintro #Hreg Hs
-  imod (clusterStartDCK d Hd boot Hbf Hrb lm hap cret Hcmp Hon 0) $$ Hreg Hs with ⟨%c, -, -, H⟩
+  ihave #Htie := leasetiming.clockTieXc_nonRev (GF := GF) lm hnr 0
+  imod (clusterStartDCK d Hd boot Hbf Hrb lm hap cret Hcmp Hon 0) $$ Htie Hreg Hs with ⟨%c, -, -, H⟩
   imodintro
   iexists c
   iexact H
@@ -613,7 +617,9 @@ injective), with auth off the client's `etcdKV` at the boot state (#90: in every
 every member's client address fact at the view `c.view d.cfg.auth`, and every member's share. The cluster is allocated
 in the deployment's auth mode (#50 F7 S2 step 4; with auth on the compactor off, `compactorCfg_of_wf_auth`). -/
 theorem clusterStartDL (d : Deployment) (Hd : d.WellFormed) (boot : List LogEntry) (Hbf : BootFacts d boot)
-    (Hrb : receiptBound GF ≤ 2 ^ 60) (lm : lease.Mode) (hap : lm = .revocable → leaseIdsApart d.ids) :
+    (Hrb : receiptBound GF ≤ 2 ^ 60) (lm : lease.Mode) (hap : lm = .revocable → leaseIdsApart d.ids)
+    -- (#90 pg26, S7a) not revocable (`clusterStartDC`'s)
+    (hnr : lm ≠ .revocable := by exact fun h => nomatch h) :
     ⊢ regCtx -∗ ([∗list] a ∈ d.members.flatMap (fun m => [m.peer, m.client]), addrUnset a) ={⊤}=∗
       ∃ c : ClusterNames, ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = lm ∧ c.NamesInj⌝ ∗
         (if d.cfg.auth then iprop(True) else
@@ -623,7 +629,7 @@ theorem clusterStartDL (d : Deployment) (Hd : d.WellFormed) (boot : List LogEntr
         [∗list] i ↦ _m ∈ d.members, memberShareD (GF := GF) c lm d (distPs d) (distCtxs d) boot i := by
   obtain ⟨cret, Hcmp, Hon⟩ := compactorCfg_of_wf_auth Hd
   iintro #Hreg Hs
-  imod (clusterStartDC d Hd boot Hbf Hrb lm hap cret Hcmp Hon) $$ Hreg Hs
+  imod (clusterStartDC d Hd boot Hbf Hrb lm hap cret Hcmp Hon hnr) $$ Hreg Hs
     with ⟨%c, %Hc, -, Hetcd, #Hcs, #Hsl, Hms⟩
   ihave Hetcd := ite_drop_left d.cfg.auth _ _ $$ Hetcd
   imodintro

@@ -3080,3 +3080,40 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   is generic in `lm`, so the premise climbs to each example's start).
 - No Spec file, `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom, no `sorry`.
   `server_cluster_alloc_on` (`Results.lean`, an exported result with no caller) gains the premise and `clk`.
+
+## pg26 (2026-12-10, promise ghost session 26: S7a's start chain threaded; two errors left, on the WIP branch)
+
+- **Made** (on `lease-promise-ghost-s7a-wip/2026-12-10`):
+  - `ClockMirror.lean`: `clockTieXcE_nonRev lm h : ⊢ ∃ c, (⌜lm = .revocable⌝ -∗ clockTieXc c)` (noinst) and, at the
+    clock's instances, `clockTieXc_alloc lm E : ⊢ |={E}=> ∃ c, (⌜lm = .revocable⌝ -∗ clockTieXc c)` (`clockMirror_alloc`
+    and `clockTieXc_intro`).
+  - The generic starts take `(⌜lm = .revocable⌝ -∗ leasetiming.clockTieXc clk) -∗` first and a binder `clk` (default
+    `0`), passed down: `alloc1` (`Alloc.lean`), `clusterAllocN` (at clock `0`), `allocNW`, `allocN` (`AllocN.lean`),
+    `allocNOnM` (`AllocNOn.lean`), `alloc3Http`, `alloc3W`, `alloc3` (`Alloc3.lean`), `clusterStartDCK`
+    (`ClusterStartD.lean`).
+  - The clock-`0` dist starts are not revocable, by a trailing autoParam `(hnr : lm ≠ .revocable := by exact fun h =>
+    nomatch h)` (no call site changed): `clusterStartDC`, `clusterStartDL` (`ClusterStartD.lean`), `etcdClusterStart`
+    (`ClusterStart.lean`). `clusterStartDC_tie` hands its mirror to `clusterStartDCK` (`clockTieXc_intro`).
+  - Non-revocable call sites `ihave #Htie := leasetiming.clockTieXc_nonRev (GF := GF) .none|.mono (fun h => nomatch h) 0`
+    (`tmp/pg26-site.py`): `alloc1_falseW`, `allocNOn`, `alloc3OnHttp`, `auth/MainAlloc`, `lease`, `leasegrant`,
+    `leaseN`, `putgetN`, `txnlinfaultsN`, `restartN`, `k8s/etcd3`, `k8s/compactor`, `restart`, `putget3`, dist
+    `putget`'s `TopLevelRobustness` proof (statement unchanged).
+  - `StartAuth.lean`'s two starts use `leasetiming.clusterStartDC_tie` (the section has the clock instances).
+  - **`cluster3.StartCluster` (no clock instances, generic `lm`): its spec's precondition gains `(∃ clk : GName,
+    ⌜lm = .revocable⌝ -∗ leasetiming.clockTieXc clk)`** (a Spec change, not a `TopLevelRobustness` statement, no `Link`
+    text; ledger 2026-12-10/11 pg26); its callers `partition/startCluster` (`.none`) and `leasecatchup/run` (`.mono`)
+    `ihave #Htie := leasetiming.clockTieXcE_nonRev …` before the `wp_apply` (their `iframe; iframe #` frames it).
+  - `authlease`'s `Main.wp_proof` takes `[ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]` (as leaseexpiry's;
+    its `MainLinked` has them, its text unchanged) and allocates the mirror (`clockTieXc_alloc`); so does `leaseexpiry`'s.
+- **Built** (VM, the cone of `LeaseTimeInv.lean`, `ClockMirror.lean` and cluster3's spec: `tmp/pg26-leaves.txt`, 100
+  targets, with the temporary `sorry` at `lessor__Promote.lean:895`, OFF in the tree; `tmp/pg26-b1.log`, 519s):
+  **two errors**, everything else built:
+  - `authlease/Main.lean:126` and `leaseexpiry/Main.lean:130`: `imod (leasetiming.clockTieXc_alloc (GF := GF)
+    .revocable ⊤) with ⟨%clk, #Htie⟩` fails, `icases: iprop(|={⊤}=> ∃ c, …) is not a modality` (inside the WP goal the
+    fupd of `clockTieXc_alloc`, at `GooseGlobalGS.gooseInvGS`, is likely not the WP's instance from `hG : HeapGS`). Fix to
+    try: state `clockTieXc_alloc` (or a variant) at the `HeapGS` the examples use (`[hG : HeapGS HasLC.hasLC GF]`), or
+    allocate the mirror the way these `Main`s allocate other invariants (`inv_alloc` at their instance) and close with
+    `clockTieXc_intro`. Not built behind them: their `MainLinked`, `Results`, `InitLinked`.
+- **Left:** those two errors; then the cone again, commit, fast-forward `lease-promise-ghost/2026-12-10`, delete the WIP
+  branch (local and remote). S7b not started.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom, no `sorry`.

@@ -399,7 +399,7 @@ theorem clusterAllocN (ids ps : List w64) (hperm : ps.Perm ids) (id0 : w64) (hid
     (lm : lease.Mode) (hap : lm = .revocable → leaseIdsApart ids)
     (cret : Nat := 0) (on : Bool := false)
     (Hon : on = true → cret = 0 := by exact fun h => nomatch h) :
-    ⊢ |={⊤}=> ∃ (γ : SrvRaft) (γk : KVNames) (issued cnt wn fs gen : GName)
+    ⊢ (⌜lm = .revocable⌝ -∗ leasetiming.clockTieXc 0) -∗ |={⊤}=> ∃ (γ : SrvRaft) (γk : KVNames) (issued cnt wn fs gen : GName)
         (idx : w64 → srvApi.KVSNames) (cok rev reg : w64 → GName),
       ⌜γ.vs = ps ∧ γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧
         γ.boot = LogEntry.toEntries boot 0 ∧
@@ -419,7 +419,8 @@ theorem clusterAllocN (ids ps : List w64) (hperm : ps.Perm ids) (id0 : w64) (hid
           authHistView γk [srvAuthSt0])
       else etcdKV γk (kvModelSt γk (bootEntries (LogEntry.toEntries boot 0)))) := by
   istart
-  imod (clusterAllocNC (GF := GF) ids ps hperm id0 hid0 ctxs boot Hbc Hrb Hrb2 lm hap cret on Hon 0)
+  iintro #Htie
+  imod (clusterAllocNC (GF := GF) ids ps hperm id0 hid0 ctxs boot Hbc Hrb Hrb2 lm hap cret on Hon 0) $$ Htie
     with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, -, -, Hp, Hf, Hsl, -, He⟩
   imodintro
   iexists γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg
@@ -678,8 +679,10 @@ theorem allocNW (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm :
     (Hrb : receiptBound GF ≤ 2 ^ 64 - 2) (Hrb2 : receiptBound GF + boot.length ≤ 2 ^ 61)
     (lm : lease.Mode) (hrun : lease.runCfg (GF := GF) lm lm)
     (hap : lm = .revocable → leaseIdsApart ids)
-    (cret : Nat := 0) :
-    ⊢ bootMarshal (GF := GF) ps ctxs (LogEntry.toEntries boot 0) -∗
+    (cret : Nat := 0)
+    -- (#90 pg25, S7a) the KV names' clock name, the caller's (its guarded mirror the premise)
+    (clk : GName := 0) :
+    ⊢ (⌜lm = .revocable⌝ -∗ leasetiming.clockTieXc clk) -∗ bootMarshal (GF := GF) ps ctxs (LogEntry.toEntries boot 0) -∗
       ([∗list] m ∈ ms, memberStartRes (GF := GF) m.1 ⟨some m.2.1, m.2.2⟩) ={⊤}=∗
       ∃ (γ : SrvRaft) (γk : KVNames) (Φs : w64 → w64 → List w8 → GName → IProp GF)
         (γn : NetNames GF) (gs : List (MemberG GF)),
@@ -696,7 +699,7 @@ theorem allocNW (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm :
       etcdKV γk (kvModelSt γk (bootEntries (LogEntry.toEntries boot 0))) := by
   obtain ⟨Hpnd, -, -⟩ := idPfxsOf_ok ps Hbc.lowNodup Hbc.lowNz
   have Hipnd : (idPfxsOf ids).Nodup := (hperm.map _).nodup_iff.1 Hpnd
-  iintro #Hmarsh Hss
+  iintro #Htie #Hmarsh Hss
   -- each start bundle's HTTP protocol, apart
   ihave Hss := BigSepL.bigSepL_mono (fun {k m} _ => memberStartRes_split (GF := GF) m.1 m.2.1 m.2.2) $$ Hss
   ihave Hss := BigSepL.bigSepL_sep_eqv.1 $$ Hss
@@ -704,7 +707,7 @@ theorem allocNW (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm :
   have γm : mvcc.api.MvccName := Classical.choice hne.1
   -- (D7) the cluster's part, then each member's
   imod (clusterAllocNC (GF := GF) ids ps hperm id0 hid0 ctxs boot Hbc Hrb Hrb2 lm hap cret false
-      (fun h => nomatch h) 0)
+      (fun h => nomatch h) clk) $$ Htie
     with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, -, %hlt, %Hγ, #Hf, Hsl, Hspr, Hetcd⟩
   ihave #Hpin := clusterFacts_pin γ γk issued cnt wn fs gen false $$ Hf
   obtain ⟨hvs, hrule, hboot, hc0, hch, hlog, hiss, hwn, hfs, hgen, hkr, hklg, hpo, HnoSnap, hgps, hau⟩ := Hγ
@@ -744,8 +747,10 @@ theorem allocN (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm : 
     (Hrb : receiptBound GF ≤ 2 ^ 64 - 2) (Hrb2 : receiptBound GF + boot.length ≤ 2 ^ 61)
     (lm : lease.Mode) (hrun : lease.runCfg (GF := GF) lm lm)
     (hap : lm = .revocable → leaseIdsApart ids)
-    (cret : Nat := 0) :
-    ⊢ bootMarshal (GF := GF) ps ctxs (LogEntry.toEntries boot 0) -∗
+    (cret : Nat := 0)
+    -- (#90 pg25, S7a) the KV names' clock name, the caller's (its guarded mirror the premise)
+    (clk : GName := 0) :
+    ⊢ (⌜lm = .revocable⌝ -∗ leasetiming.clockTieXc clk) -∗ bootMarshal (GF := GF) ps ctxs (LogEntry.toEntries boot 0) -∗
       ([∗list] m ∈ ms, memberStartRes (GF := GF) m.1 ⟨some m.2.1, m.2.2⟩) ={⊤}=∗
       ∃ (γ : SrvRaft) (γk : KVNames) (Φs : w64 → w64 → List w8 → GName → IProp GF)
         (γn : NetNames GF) (gs : List (MemberG GF)),
@@ -758,9 +763,9 @@ theorem allocN (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm : 
       ([∗list] g ∈ gs, memberBoot g.γ ctxs g.ρ g.E Φs g.id lm) ∗
       ([∗list] m ∈ ms, memberFreshRes m.1 ⟨some m.2.1, m.2.2⟩ γn) ∗
       etcdKV γk (kvModelSt γk (bootEntries (LogEntry.toEntries boot 0))) := by
-  iintro #Hmarsh Hss
-  imod (allocNW hne ids ps hperm id0 hid0 ctxs boot Hbc dir ms Hd0 Hhost Hrb Hrb2 lm hrun hap cret)
-    $$ Hmarsh Hss with ⟨%γ, %γk, %Φs, %γn, %gs, -, H⟩
+  iintro #Htie #Hmarsh Hss
+  imod (allocNW hne ids ps hperm id0 hid0 ctxs boot Hbc dir ms Hd0 Hhost Hrb Hrb2 lm hrun hap cret clk)
+    $$ Htie Hmarsh Hss with ⟨%γ, %γk, %Φs, %γn, %gs, -, H⟩
   imodintro
   iexists γ, γk, Φs, γn, gs
   iexact H

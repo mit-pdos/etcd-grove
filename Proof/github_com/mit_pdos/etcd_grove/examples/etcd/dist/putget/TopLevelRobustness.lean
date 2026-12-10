@@ -175,9 +175,11 @@ theorem putget_shares [G : GooseGlobalGS .hasLC putgetGF] [π : NetProtoGS]
   have hblen0 : boot.length = 1 := by rw [Hbf.boot.1]; rfl
   have hb' : receiptBound putgetGF ≤ 2 ^ 48 := hb
   iintro #Hreg Hs
+  -- (#90 pg26, S7a) the lease mode `none`: no clock mirror to give
+  ihave #Htie := leasetiming.clockTieXc_nonRev (GF := putgetGF) .none (fun h => nomatch h) 0
   imod (etcdstart.clusterAllocNC (GF := putgetGF) [id] [id] (List.Perm.refl _) id
       (List.mem_singleton_self id) ctxs boot Hbf (by omega) (by omega) .none (fun h => nomatch h) 0 false
-      (fun h => nomatch h) 0 {})
+      (fun h => nomatch h) 0 {}) $$ Htie
     with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, -, %Hlt, %Hγ, #Hf, Hsl, Hspr, Hetcd⟩
   try isimp only [ne_eq, not_true_eq_false, decide_false, Bool.false_eq_true, ↓reduceIte] at Hetcd
   icases BigSepL.bigSepL_cons.1 $$ Hsl with ⟨Hsl, -⟩

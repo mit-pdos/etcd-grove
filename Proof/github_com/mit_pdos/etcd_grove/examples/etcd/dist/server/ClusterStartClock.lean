@@ -63,7 +63,12 @@ theorem clusterStartDC_tie (d : Deployment) (Hd : d.WellFormed) (boot : List Log
         [∗list] i ↦ _m ∈ d.members, memberShareD (GF := GF) c lm d (distPs d) (distCtxs d) boot i := by
   iintro #Hreg Hs
   imod (clockMirror_alloc (Gg := G) ⊤) with ⟨%k, #Hm⟩
-  imod (clusterStartDCK d Hd boot Hbf Hrb lm hap cret Hcmp Hon k) $$ Hreg Hs with ⟨%c, %hclk, -, H⟩
+  -- (#90 pg26, S7a) the mirror, instance-free, to the KV invariant (`leaseTimeInvK`)
+  ihave #Htie : (⌜lm = .revocable⌝ -∗ clockTieXc k) $$ []
+  · iintro %_
+    iapply (clockTieXc_intro (Gg := G) k)
+    iexact Hm
+  imod (clusterStartDCK d Hd boot Hbf Hrb lm hap cret Hcmp Hon k) $$ Htie Hreg Hs with ⟨%c, %hclk, -, H⟩
   imodintro
   iexists c
   iframe H

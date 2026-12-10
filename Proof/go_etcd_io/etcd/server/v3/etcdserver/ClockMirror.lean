@@ -190,6 +190,13 @@ theorem clockTieXc_nonRev (lm : lease.Mode) (h : lm ≠ .revocable) (c : GName) 
   iintro %hl
   exact absurd hl h
 
+/-- (#90 pg26, S7a) **`clockTieXc_nonRev` at some clock name**: the guarded mirror a start's caller hands on where its
+lease mode is not revocable (`cluster3.StartCluster`'s precondition). -/
+theorem clockTieXcE_nonRev (lm : lease.Mode) (h : lm ≠ .revocable) :
+    ⊢ ∃ c : GName, (⌜lm = .revocable⌝ -∗ clockTieXc (Gg := Gg) c) := by
+  iexists 0
+  iapply (clockTieXc_nonRev (Gg := Gg) lm h 0)
+
 end noinst
 
 section elim
@@ -224,6 +231,18 @@ theorem clockTieXc_intro (c : GName) : inv clockTieN (clockMirror (Gg := Gg) c) 
 theorem clockTieX_intro (γk : KVNames) : clockTieInv (Gg := Gg) γk ⊢ clockTieX (Gg := Gg) γk := by
   unfold clockTieInv
   exact (clockTieXc_intro γk.clk).trans (clockTieXc_kv γk γk.clk rfl)
+
+/-- (#90 pg26, S7a) **A revocable-capable start's guarded mirror**, at the instances in scope: a fresh clock name with
+its mirror, guarded (what `leaseexpiry`'s and `authlease`'s `Main` hand their start). -/
+theorem clockTieXc_alloc (lm : lease.Mode) (E : CoPset) :
+    ⊢ |={E}=> ∃ c : GName, (⌜lm = .revocable⌝ -∗ clockTieXc (Gg := Gg) c) := by
+  istart
+  imod (clockMirror_alloc (Gg := Gg) E) with ⟨%c, #Hm⟩
+  imodintro
+  iexists c
+  iintro %_
+  iapply (clockTieXc_intro (Gg := Gg) c)
+  iexact Hm
 
 end elim
 

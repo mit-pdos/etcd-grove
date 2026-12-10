@@ -34945,3 +34945,17 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   `clusterAllocNC`; the rest left); the server-level part built green on the VM (`NewServerAlloc`, `NewServerAllocOn`), the start chain not built.
 - **Decision:** approved, coordinator-E #84 7597332174 (S7's texts; R-m with the condition that the existential ties
   to the readings' instances, explicit in the definition and its docstring).
+
+## 2026-12-10/11 pg26 (S7a): `cluster3.StartCluster` takes the guarded clock mirror
+
+- **Spec:** `cluster3.StartCluster.spec` (`Spec/github_com/mit_pdos/etcd_grove/examples/lib/cluster3/StartCluster.lean`).
+  Not a `TopLevelRobustness` statement; no `Link` text changes. SpecPlan: no counterpart.
+- **Defect:** the spec allows the revocable lease mode (`lm` generic, `lease.runCfg lm lm`) but has no clock instances,
+  so its proof cannot allocate the clock mirror that `leaseTimeInvK` now holds in a revocable deployment (pg25).
+- **Evidence:** pg26's threading: `etcdstart.alloc3W` takes `⌜lm = .revocable⌝ -∗ leasetiming.clockTieXc clk`.
+- **Change (before → after):** the precondition `… ∗ threadTok ∗ premises …` → `… ∗ premises … ∗ (∃ clk : GName,
+  ⌜lm = .revocable⌝ -∗ leasetiming.clockTieXc clk)`. In the modes `none` and `mono` the conjunct is vacuous
+  (`leasetiming.clockTieXcE_nonRev`); the two callers (`partition`, `.none`; `leasecatchup`, `.mono`) give it so.
+  The alternative, the premise `lm ≠ .revocable`, would drop the revocable mode the spec now covers.
+- **Status:** made, built (pg26, in the cone of `LeaseTimeInv.lean`), on `lease-promise-ghost-s7a-wip/2026-12-10`.
+- **Decision:** open (pg26, for the coordinator).

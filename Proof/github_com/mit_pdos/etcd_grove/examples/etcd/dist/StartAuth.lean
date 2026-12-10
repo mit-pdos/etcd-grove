@@ -125,14 +125,15 @@ theorem etcd_startAuth (d : Deployment) (Hd : d.WellFormed) (h5 : d.workloads.ma
     | zero => exact absurd rfl hne
     | succ k => simp at h
   let eps := d.members.map Member.client
-  have hcs := clusterStartDC (G := Gg) d Hd boot Hbf Hrb (lmOf d) (lmOf_revocable_apart Hd) (cretOf d)
-      (cretOf_bootCfg Hd) (cretOf_auth Hd)
+  -- (#90 pg26, S7a) the start with the clock tie's mirror (the lease mode may be revocable)
+  have hcs := EtcdGrove.leasetiming.clusterStartDC_tie (G := Gg) d Hd boot Hbf Hrb (lmOf d) (lmOf_revocable_apart Hd)
+      (cretOf d) (cretOf_bootCfg Hd) (cretOf_auth Hd)
   simp only [hon, ↓reduceIte] at hcs
   iintro #Hreg Hs
   simp only [Deployment.addrs]
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hm, Hn⟩
   rw [hns, List.flatten_cons, List.flatten_nil, List.append_nil]
-  imod hcs $$ Hreg Hm with ⟨%c, %Hc, #Hcf, ⟨%hrl, Hetcd, Hview⟩, #Hcs, #Hsl, Hms⟩
+  imod hcs $$ Hreg Hm with ⟨%c, -, %Hc, #Hcf, ⟨%hrl, Hetcd, Hview⟩, #Hcs, #Hsl, Hms⟩
   obtain ⟨hlog, -, -, hinj⟩ := Hc
   let Γ : DistView := c.view true
   let γR : ServerRaftNames := ⟨c.γ, [], W64 0⟩
@@ -228,13 +229,14 @@ theorem etcd_startAuthLease (d : Deployment) (Hd : d.WellFormed) (h6 : d.workloa
   have hnl : d.nodeList = [] := nodeList_nil (by rw [hns]; simp)
   let eps := d.members.map Member.client
   let ρ0 : RemoteGS := ⟨0, fun _ => none, fun _ _ => 0⟩
-  have hcs := clusterStartDC (G := Gg) d Hd boot Hbf Hrb (lmOf d) (lmOf_revocable_apart Hd) (cretOf d)
-      (cretOf_bootCfg Hd) (cretOf_auth Hd)
+  -- (#90 pg26, S7a) the start with the clock tie's mirror (the lease mode may be revocable)
+  have hcs := EtcdGrove.leasetiming.clusterStartDC_tie (G := Gg) d Hd boot Hbf Hrb (lmOf d) (lmOf_revocable_apart Hd)
+      (cretOf d) (cretOf_bootCfg Hd) (cretOf_auth Hd)
   simp only [hon, ↓reduceIte] at hcs
   iintro #Hreg Hs
   simp only [Deployment.addrs]
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hm, -⟩
-  imod hcs $$ Hreg Hm with ⟨%c, %Hc, #Hcf, ⟨%hrl, Hetcd, Hview⟩, #Hcs, #Hsl, Hms⟩
+  imod hcs $$ Hreg Hm with ⟨%c, -, %Hc, #Hcf, ⟨%hrl, Hetcd, Hview⟩, #Hcs, #Hsl, Hms⟩
   obtain ⟨hlog, hlm, -, hinj⟩ := Hc
   let Γ : DistView := c.view true
   let γR : ServerRaftNames := ⟨c.γ, [], W64 0⟩

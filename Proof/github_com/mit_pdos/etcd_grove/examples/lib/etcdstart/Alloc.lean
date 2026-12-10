@@ -144,8 +144,10 @@ theorem alloc1 (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (List
     (dir : w64 → List GoString) (Hone : ∀ f, dir f ≠ [] → f = id)
     (Hrb : receiptBound GF ≤ 2 ^ 64 - 2) (Hrb2 : receiptBound GF + boot.length ≤ 2 ^ 61)
     (cret : Nat) (lm : lease.Mode) (m : lease.Mode)
-    (hlg : lease.runCfg (GF := GF) lm m) :
-    ⊢ bootMarshal (GF := GF) [id] ctxs (LogEntry.toEntries boot 0) ={⊤}=∗
+    (hlg : lease.runCfg (GF := GF) lm m)
+    -- (#90 pg25, S7a) the KV names' clock name, the caller's (its guarded mirror the premise)
+    (clk : GName := 0) :
+    ⊢ (⌜lm = .revocable⌝ -∗ leasetiming.clockTieXc clk) -∗ bootMarshal (GF := GF) [id] ctxs (LogEntry.toEntries boot 0) ={⊤}=∗
       ∃ (γ : SrvRaft) (ρ : ReqNames) (E₀ : apply.AEnv GF)
         (Φs : w64 → w64 → List w8 → GName → IProp GF) (γn : NetNames GF),
       ⌜γ.vs = [id] ∧ γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧ γ.boot = LogEntry.toEntries boot 0 ∧
@@ -153,8 +155,8 @@ theorem alloc1 (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (List
         ρ.rd.kv.cret = cret ∧ ρ.rd.kv.lm = lm⌝ ∗
       memberBoot γ ctxs ρ E₀ Φs id m ∗ netHttpOk γn id ∗
       etcdKV ρ.rd.kv (kvModelSt ρ.rd.kv (bootEntries (LogEntry.toEntries boot 0))) := by
-  iintro #Hmarsh
-  imod (alloc1W hne id ctxs boot Hbc dir Hone Hrb Hrb2 cret lm m hlg) $$ Hmarsh
+  iintro #Htie #Hmarsh
+  imod (alloc1W hne id ctxs boot Hbc dir Hone Hrb Hrb2 cret lm m hlg clk) $$ Htie Hmarsh
     with ⟨%γ, %ρ, %E₀, %Φs, %γn, -, H⟩
   imodintro
   iexists γ, ρ, E₀, Φs, γn
@@ -179,7 +181,9 @@ theorem alloc1_falseW (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : Lis
   have h := alloc1W (GF := GF) hne id ctxs boot Hbc dir Hone Hrb Hrb2 cret .none
     .none lease.runCfg_none
   iintro #Hmarsh
-  imod h $$ Hmarsh with ⟨%γ, %ρ, %E₀, %Φs, %γn, #Hpin, %Hal, Hmb, Hnet, Hetcd⟩
+  -- (#90 pg26, S7a) the lease mode `none`: no mirror to give
+  ihave #Htie := leasetiming.clockTieXc_nonRev (GF := GF) .none (fun h => nomatch h) 0
+  imod h $$ Htie Hmarsh with ⟨%γ, %ρ, %E₀, %Φs, %γn, #Hpin, %Hal, Hmb, Hnet, Hetcd⟩
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, -⟩ := Hal
   imodintro
   iexists γ, ρ, E₀, Φs, γn

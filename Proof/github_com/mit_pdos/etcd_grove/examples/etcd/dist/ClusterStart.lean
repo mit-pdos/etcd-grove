@@ -240,7 +240,10 @@ theorem etcdClusterStart (S5 : S5Draft GF) (ms : List ClusterMember) (ps : List 
     (ctxs : List (List w8)) (boot : List LogEntry) (Hbc : BootCore ps ctxs boot)
     (Hrb : receiptBound GF ≤ 2 ^ 64 - 2) (Hrb2 : receiptBound GF + boot.length ≤ 2 ^ 61)
     (lm : lease.Mode) (hap : lm = .revocable → leaseIdsApart (ms.map (·.id)))
-    (cret : Nat) :
+    (cret : Nat)
+    -- (#90 pg26, S7a) not revocable: the KV names' clock name `0`, no clock mirror (a revocable start passes its mirror
+    -- to `clusterAllocNC`, `leasetiming.clusterStartDC_tie`'s)
+    (hnr : lm ≠ .revocable := by exact fun h => nomatch h) :
     ⊢ regCtx -∗ ([∗list] m ∈ ms, addrUnset m.peer ∗ addrUnset m.client) ={⊤}=∗
       ∃ c : ClusterNames, ⌜ClusterOk c ps boot lm cret (ms.map (·.id))⌝ ∗
         ([∗list] m ∈ ms, memberStartShare S5 c ms ps ctxs (LogEntry.toEntries boot 0) m) ∗
@@ -255,8 +258,9 @@ theorem etcdClusterStart (S5 : S5Draft GF) (ms : List ClusterMember) (ps : List 
   ihave Hs := BigSepL.bigSepL_sep_eqv.1 $$ Hs
   icases Hs with ⟨Hp, Hc⟩
   imod (peers_addr_start S5 (m0 :: ms')) $$ Hreg Hp with #Hpf
+  ihave #Htie := leasetiming.clockTieXc_nonRev (GF := GF) lm hnr 0
   imod (clusterAllocNC (GF := GF) ((m0 :: ms').map (·.id)) ps hperm m0.id hid0 ctxs boot Hbc Hrb Hrb2
-      lm hap cret false (fun h => nomatch h) 0 {})
+      lm hap cret false (fun h => nomatch h) 0 {}) $$ Htie
     with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, -, %Hlt, %Hγ, #Hf, Hsl, Hspr, Hetcd⟩
   isimp only [Bool.false_eq_true, ↓reduceIte] at Hetcd
   ihave Hsl := memberSlices_of (GF := GF) (m0 :: ms') ps ctxs (LogEntry.toEntries boot 0) γ γk issued

@@ -139,8 +139,10 @@ theorem allocNOnM (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm
     (lm : lease.Mode) (hrun : lease.runCfg (GF := GF) lm lm)
     (hnx : lm = .revocable → lease.leasesNoExpiry) (hap : lm = .revocable → leaseIdsApart ids)
     -- (auth-lease S4, D-k) raft's no-snapshot mode, the caller's choice (`srvClusterBootOn_alloc`'s)
-    (ns : Bool := false) :
-    ⊢ bootMarshal (GF := GF) ps ctxs (LogEntry.toEntries boot 0) -∗
+    (ns : Bool := false)
+    -- (#90 pg25, S7a) the KV names' clock name, the caller's (its guarded mirror the premise)
+    (clk : GName := 0) :
+    ⊢ (⌜lm = .revocable⌝ -∗ leasetiming.clockTieXc clk) -∗ bootMarshal (GF := GF) ps ctxs (LogEntry.toEntries boot 0) -∗
       ([∗list] m ∈ ms, memberStartRes (GF := GF) m.1 ⟨some m.2.1, m.2.2⟩) ={⊤}=∗
       ∃ (γ : SrvRaft) (γk : KVNames) (Φs : w64 → w64 → List w8 → GName → IProp GF)
         (γn : NetNames GF) (gs : List (MemberG GF)),
@@ -163,7 +165,7 @@ theorem allocNOnM (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm
   have Hipnd : (idPfxsOf ids).Nodup := (hperm.map _).nodup_iff.1 Hpnd
   have Hpsne : ps ≠ [] := fun h => by rw [h] at hperm; exact absurd (hperm.symm.subset hid0) (by simp)
   have Hnz : W64 0 ∉ ps := fun h => Hbc.lowNz _ h (by decide)
-  iintro #Hmarsh Hss
+  iintro #Htie #Hmarsh Hss
   ihave Hss := BigSepL.bigSepL_mono (fun {k m} _ => memberStartRes_split (GF := GF) m.1 m.2.1 m.2.2) $$ Hss
   ihave Hss := BigSepL.bigSepL_sep_eqv.1 $$ Hss
   icases Hss with ⟨Hfs, Hws⟩
@@ -171,7 +173,7 @@ theorem allocNOnM (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm
   have γm : mvcc.api.MvccName := Classical.choice hne.1
   imod (srvClusterBootOn_alloc (GF := GF) ps ctxs boot (xsOf ids idx) (reg id0) Hrb Hrb2 Hbc Hpsnd
       Hpsne Hnz lm (idPfxOf (W16 (uint.Z id0))) (idPfxsOf ids)
-      (gpsOk_of_apart lm ids id0 hid0 hap) ns (au := true) (hwlau := fun _ => rfl)) $$ Hmarsh
+      (gpsOk_of_apart lm ids id0 hid0 hap) ns (au := true) (hwlau := fun _ => rfl) (clk := clk)) $$ Htie Hmarsh
     with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, %Hγ, %Hns, #Hsrl, #Hkv, -, Hetcd, Hview, #Hcl, #H0, #Hpm,
       #Hrc, Hms, Hwns, Hpis, Hspr⟩
   obtain ⟨hvs, hrule, hboot, -, hc0, hch, hlog, hiss, -, hwn, hfs, hgen, hklm, hgp, hgps, -, hau, hlt⟩ := Hγ
@@ -232,8 +234,10 @@ theorem allocNOn (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm 
       etcdKV γk (kvStateOf (kvModel γk (bootEntries (LogEntry.toEntries boot 0)))) ∗
       authHistView γk [srvAuthSt0] := by
   iintro #Hm Hs
+  -- (#90 pg26, S7a) the lease mode `none`: no clock mirror to give
+  ihave #Htie := leasetiming.clockTieXc_nonRev (GF := GF) .none (fun h => nomatch h) 0
   imod (allocNOnM hne ids ps hperm id0 hid0 ctxs boot Hbc dir ms Hd0 Hhost Hrb Hrb2 .none
-      lease.runCfg_none (fun h => nomatch h) (fun h => nomatch h)) $$ Hm Hs
+      lease.runCfg_none (fun h => nomatch h) (fun h => nomatch h)) $$ Htie Hm Hs
     with ⟨%γ, %γk, %Φs, %γn, %gs, Hp, -, Hr⟩
   imodintro
   iexists γ, γk, Φs, γn, gs

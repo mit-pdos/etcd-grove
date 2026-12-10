@@ -80,6 +80,8 @@ theorem run.wp_proof
   wp_apply wp_config
   (try wp_auto)
   -- `cluster3.StartCluster(cfg, lg)`, in the monotone lease mode
+  -- (#90 pg26, S7a) the lease mode `mono`: no clock mirror to give
+  ihave #Htie := leasetiming.clockTieXcE_nonRev (GF := GF) .mono (fun h => nomatch h)
   wp_apply (wp_StartCluster clusterCfg N id₁ id₂ id₃ ps ctxs boot lg .mono clusterCfg_ok Hbf
       Htb HLv Hrb48 HrbN HwbN Hbuq Hrf Hdbo Hmux Hms (lease.runCfg_mono HnE) (fun h => nomatch h)
       (fun _ => HlP))
