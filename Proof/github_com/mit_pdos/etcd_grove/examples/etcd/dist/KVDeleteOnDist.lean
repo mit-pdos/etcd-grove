@@ -49,7 +49,8 @@ theorem KV_DeleteOn_dist.wp_proof (wp_DeleteG : kv.Delete.specG (GF := GF) (hG :
         kvLogOk σ ∧ kvLogOk (kvOpStep (.deleteRange (deleteWireOf (opDeleteModel key gs))) σ)⌝ ∗
       writeCheckedD (ms.map Prod.fst) Γ γR (principalOf cfg) (irrDeleteRange (deleteWireOf (opDeleteModel key gs))) L₀)))
     $$ [Hlt Hom Hctx Hce Hopts] as %resp %err ⟨Hlt, Hout⟩
-  · iframe Pc Hlt Hobj Hom Hctx Hce Hopts
+  · iframe Hlt Hobj Hom Hctx Hce Hopts
+    (try iframe Pc)
     isplitl []
     · ipureintro; exact ⟨Hp.1, Hp.2.1⟩
     isplitl []
@@ -89,7 +90,7 @@ theorem KV_DeleteOn_dist.wp_proof (wp_DeleteG : kv.Delete.specG (GF := GF) (hG :
   iapply HΦ
   iframe Hlt
   iunfold deleteCallOut at Hout
-  icases Hout with (⟨%Herr, %m, Hm, %σ, HQ, %Hs, #Hc⟩ | ⟨%Herr, -⟩)
+  icases Hout with (⟨%Herr, %m, Hm, %σ, HQ, %Hs, Hc⟩ | ⟨%Herr, -⟩)
   · ileft
     isplitl []
     · ipureintro; exact Herr

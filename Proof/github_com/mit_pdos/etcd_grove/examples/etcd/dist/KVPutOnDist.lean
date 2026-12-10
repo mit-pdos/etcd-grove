@@ -48,7 +48,8 @@ theorem KV_PutOn_dist.wp_proof (wp_PutG : kv.Put.specG (GF := GF) (hG := hG)) :
       ⌜r.hdr.revision = W64 ((σ.rev + 1 : Nat) : Int) ∧ kvRevFits (σ.rev + 1) ∧ kvLogOk σ⌝ ∗
       writeCheckedD (ms.map Prod.fst) Γ γR (principalOf cfg) (irrPut (putWireOf (opPutModel key val gs))) L₀))
     (fun _ => iprop(True))) $$ [Hlt Hom Hctx Hce Hopts] as %resp %err ⟨Hlt, -, Hout⟩
-  · iframe Pc Hlt Hobj Hom Hctx Hce Hopts
+  · iframe Hlt Hobj Hom Hctx Hce Hopts
+    (try iframe Pc)
     isplitl []
     · ipureintro; exact ⟨Hp.1, Hp.2.1⟩
     isplitl []
@@ -84,7 +85,7 @@ theorem KV_PutOn_dist.wp_proof (wp_PutG : kv.Put.specG (GF := GF) (hG := hG)) :
   iapply HΦ
   iframe Hlt
   iunfold putCallOut at Hout
-  icases Hout with (⟨%Herr, %m, Hm, %σ, HQ, %Hs, #Hc⟩ | ⟨%Herr, -⟩)
+  icases Hout with (⟨%Herr, %m, Hm, %σ, HQ, %Hs, Hc⟩ | ⟨%Herr, -⟩)
   · ileft
     isplitl []
     · ipureintro; exact Herr
