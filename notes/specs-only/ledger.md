@@ -30464,3 +30464,42 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
 - **Withdrawn (2026-12-10):** E ruled on #84 (finding 1's design: the lazy tie per crash-reachable prefix, `tieS ∨ bootFixOf`,
   over the arm's current `Hs`) that it also closes finding 8. No slot conjunct, no `walReadFrom`: the lemmas were removed
   from M′'s branch.
+### 2026-12-10 #92 tornwin: `walRepCF .none` admits the unnamed, not-clean WAL (`hTornWin`, tornstore task (i))
+- **Spec:** `walRepCF` (CompRealize.lean) at `.none`, the fresh disk's WAL row inside `compDiskF`/`compRowOut`. `walRepC`
+  is unchanged.
+- **Defect:** `hTornWin` (the `have` in `I_comp_crash`, CompLaws.lean) is unprovable as stated:
+  - `wal.Discard`'s window on a torn WAL (`walUnnTornAt`) crosses a crash to `walNoneT` (`walUnnTornAt_crash`).
+  - `walNoneT`'s third outcome is the WAL kept at incarnation 0, unnamed and not known clean.
+  - That outcome fits no `walRepCF` arm:
+    - `.none` wants absent or clean;
+    - `.made md [] 0` wants clean or `walFilesK`, which holds `walNamed`.
+- **Evidence (Go, fork `ffcd2bf`):** the window is `os.Rename(dir, dir.tmp)` (`unsaved.go:114`) up to the parent's fsync
+  (`:117`), after `removeBackendDurably` (`bootstrap.go:93`, `:302-320`). After a crash there:
+  - **The rename is visible:** `Exist` is false, the member bootstraps fresh, and `Create` removes `dir.tmp`
+    (`wal.go:141-147`).
+  - **The rename is reverted:** `Unsaved` is `(true, nil)` again and `Discard` runs again (`bootstrap.go:86-88`).
+  - **After a kill, a later power loss can still revert it:** the trusted `walCrash` keeps `named` for this
+    (`GooseLang/Ext/AbsDisk/Impl.lean:212-214`). If the bytes then differ, the result is the liveness-only error or
+    `Fatal` already in `nonissues/` (mid-sector, type-byte).
+  - `TestBootstrapDiscardWindowCrash` passes at `ffcd2bf` (go1.27.3) with the rename both lost and kept:
+    `notes/robust-tornwin/bootstrap_discard_window_test.go`.
+  - So this is a spec/proof gap, not an etcd bug.
+- **Change (before → after):**
+  - `walRepCF C b a .none := walRepC a .none` → `walNoneT a`, which is `walRepC .none`'s body with a third disjunct: the
+    WAL present, unnamed.
+  - `walRepCF_none` (`walRepC .none ⊢ walRepCF .none`) still holds; it is no longer `rfl`.
+  - `walRepCF_C` (no users) is deleted.
+  - `walRepCF_boot` (CompFirst) gains a third disjunct, `w = .none` with the unnamed WAL (`walNoneU`).
+    `compWalStore_first` (proved, no users) now takes `walRepCF_boot`'s first two disjuncts, not `walRepCF`.
+  - The boot over the third disjunct is the boot cascade (stage 2: `Exist`/`Unsaved`/the dirty `Discard` and
+    `Create`'s pin at `.none`). It is `I_comp_boot_fresh`'s, which is already a `sorry`, and is a separate item.
+  - `I_comp_restCrash_fresh`'s `.none` arm crosses the third disjunct through `memberWal_crashUnnT`, so it stays
+    sorry-free.
+  - `hTornWin` is proved by `compTornWinRow_crash` (CompCrashUnborn). `compCrash_unbornF` no longer takes it as a
+    hypothesis, and `walFreshK_row`'s window disjunct carries `dirDurable`. Both are proof-internal.
+  - No spec, axiom or law text changes (`I_comp_laws`'s hypotheses and the slot are untouched), so no axiom moves.
+- **Open, not this entry:** the window's phase step (`k = unsaved md` to `k' = .none`) still goes through `hUnsNamed`,
+  which the theorem-A review found false (#92 7580989515, finding 6; F12's to fix).
+- **Decision:** coordinator-E, #92 7581036089 ("`hTornWin` can only loosen `.none`, per the review. Take that into the
+  design you started"), on the design #92 7580605866. This supersedes the H7 lead's narrowed ruling in "#92
+  H7-tornstore" for `walRepCF .none` only.
