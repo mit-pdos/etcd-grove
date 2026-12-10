@@ -7,8 +7,9 @@ backend's data becomes `bootGo.withMemBkts D`, the readers' view and compaction 
 `BootFinalize.lean`), then the cluster's lock made (`rcLockInv_boot`, `sync.init_Mutex`: half the
 members to the lock, the other half the apply thread's `clusterMem`; the local id read-only, a peer
 by `bootGo.membersOk`; the members at most `2^62`, by `bootGo.initMapOk`), `Members()` under it and
-`ValidateMaxLearnerConfig`. The row `Hmembers` and the cluster not nil (`Hclnn`) come from the law
-`bootClusterRows.spec` (cluster-writers, 2026-12-08: until then also the trusted rows `Hisc`).
+`ValidateMaxLearnerConfig`. The row `Hmembers` comes from the law `bootClusterRows.spec` (cluster-writers,
+2026-12-08: until then also the trusted rows `Hisc`; #85 A9, 2026-12-10: proved over `Members.spec`), the cluster
+not nil (`Hclnn`) from `clusterBuilt`.
 (Bootstrap restart S4-B, 2026-12-02) The restart (`s.wal.haveWAL`): no `SetID`; `SetBackend` as above;
 `Recover` on the cluster not yet shared (`Recover.specFolded`'s owned case, PROPOSED), with the membership
 buckets' idle part (split off the whole, `rbOwnIn_split_compl`) and one of the constructor's reader slots
@@ -71,7 +72,7 @@ theorem bootstrappedCluster.Finalize.wp_proofFirstGen
   ihave %Hlgnn := zapLoggerOk_ne_null $$ Hzlg
   iunfold clusterBuilt at Hcb
   icases Hcb with ⟨%ms, %lgc, %rp, %dp, Hclg, #Hlgok, Hlid, Hcid, Hcbe, Hmu, Hver, Hmem0, Hrm,
-    Hrmm, Hdgf, Hdgp, -, Hvc⟩
+    Hrmm, Hdgf, Hdgp, -, Hvc, %Hclnn⟩
   ihave #Hmpkg : isPkgInit (PROP := IProp GF)
     pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership $$ []
   · iPkgInit
@@ -154,6 +155,7 @@ theorem bootstrappedCluster.Finalize.wp_proofFirstGen
   imod membership.rcLockInv_boot bc.cl' ms _
       (membership.memUrls (bootGo.memMap U cfg.InitialClusterToken')) rp
       ⟨hsz, membership.memUrlsOk_self _⟩ (bootGo.memMap_voters _ _)
+      (membership.memExact_self _ (fun k mm h => (bootGo.memMap_some U _ k mm h).2) ∅)
       $$ [HmemL Hrm Hrmm Hver Hdg] with ⟨%γcv, Hinv, Hhalf⟩
   · isplitl [HmemL]
     · iexact HmemL
@@ -278,12 +280,14 @@ theorem bootstrappedCluster.Finalize.wp_proofFirstGen
     · iunfold membership.clusterMem; iexists ms; iexact HmemA
     ihave #Hcc : membership.clusterCid (GF := GF) bc.cl' (bootGo.cid U cfg.InitialClusterToken') $$ []
     · iunfold membership.clusterCid; iexact Hcid
-    icases (hRows cfg U bc.cl' Hok) $$ [HcM] with ⟨HcM, #Hmembers, %Hclnn⟩
+    -- (#85 A9) the members exactly the boot members: the lock at their URLs (I5, `memExact`)
+    icases (hRows cfg U bc.cl' Hok) $$ [] with #Hmembers
     · isplitr
-      · iexact Hrc
-      isplitr
-      · iexact Hcc
-      iexact HcM
+      · iexact Hmpkg
+      iunfold membership.isRaftClusterU
+      iexists γcv
+      iunfold membership.isRaftClusterV
+      iexact Hmtx
     iunfold bootClusterDone
     isplitr
     · iunfold rnClusterOk
@@ -472,8 +476,12 @@ theorem bootstrappedCluster.Finalize.wp_proof
         ipureintro; exact Hms'.1
       iexists rp'
       iframe Hrm Hrmm Hslot
-      iapply membership.rcDgSlot_null
-      iexact Hdg
+      isplitl [Hdg]
+      · iapply membership.rcDgSlot_null
+        iexact Hdg
+      -- (#85 A9, I5) the loaded members under their own ids (`memBucketsOk`)
+      ipureintro
+      exact membership.memExact_self mem' (fun k mm h => (Himg.1 k mm h).1) ∅
     ihave #HrcV : membership.isRaftClusterV (GF := GF) bc.cl' γcv (membership.memUrls mem') $$ []
     · iunfold membership.isRaftClusterV
       iexact Hmtx
