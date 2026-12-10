@@ -31531,6 +31531,14 @@ pass at fork `ffcd2bf`).
     `ci` to the contract's `i`, and the hook (stated at `i`) could not fire.
   - (run 7) `walHistH_disk` (storage/WalRecsH.lean): `walHistH`'s durable state, named, with its facts, the handle's
     history authority dropped: what case (B)'s `walFilesK … false` is built from after `Close(.shared)`.
+  - (run 9, A5) `wp_restartKeptG` split (R/BootRestartG.lean): `bootRestartG.walMid` (a `Prop`: the triple of
+    `bootstrapWALFromSnapshot(cfg, backend)` from the kept backend at the files' `σ`/`Hs`, its post an error with the
+    backend back, or the WAL record at a continuation point `σ'`/`Hs'` with `Rel σ' Hs'`, its snapshot pointer `sp` at
+    `σ'`'s base, the entries, `hsOpt`, the term certificate and `bootWalPostG` at `σ'`/`Hs'`; its pre also takes the
+    kept disjunct's `bootMetaAtR` and `threadTok`, for the ahead instance); `bootstrap.wp_restartKeptCore`
+    (`wp_restartKeptG`'s proof with that call a hypothesis `hWFS`, `Hpure` without `i ≤ σ.commit`, `PostH` and the
+    post at `σ'`/`Hs'` with `⌜Rel σ' Hs'⌝`); `bootRestartG.walMid_le` (the not-ahead instance, `walFromSnap_wp`,
+    `Rel := σ' = σ ∧ Hs' = Hs`). `wp_restartKeptG`'s statement unchanged, re-proved as core + `walMid_le`.
 - **Evidence:** `/shared/tmp/ps2/s0/4b-steps56.md` §3; open points R6-1/R6-2/R6-3 in `/shared/tmp/ps2/s0/4b-round6.md`.
 - **Decision:** steps 5-6 design approved, coordinator-E #84 7599535008 (item 2); internal additions, ledgered as made.
 
