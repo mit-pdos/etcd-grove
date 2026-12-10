@@ -41,7 +41,7 @@ theorem zap.NewNop.wp_proof : zap.NewNop.spec (GF := GF) (hG := hG) := by
   iapply wp_fupd
   wp_apply EtcdGrove.zap_wp_NewNop_init $$ Hdeps as %l ⟨%v, Hl, %Hv⟩
   ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hl
-  obtain ⟨hc, hd, ha, hp, hf, c, hclk⟩ := Hv
+  obtain ⟨hc, hd, ha, hp, hf, hn, c, hclk⟩ := Hv
   iStructNamed Hl
   ipersist core
   ipersist development
@@ -50,14 +50,17 @@ theorem zap.NewNop.wp_proof : zap.NewNop.spec (GF := GF) (hG := hG) := by
   ipersist onFatal
   ipersist name
   ipersist clock
+  ipersist errorOutput
+  ipersist addStack
+  ipersist callerSkip
   imodintro
   iapply HΦ
-  unfold zapLoggerOk zap.nopLogger
+  unfold zapLoggerOk zap.nopLogger zap.nopLoggerB
   isplitr
   · ipureintro
     exact Hnn
   imodintro
-  rw [hc, hd, ha, hp, hf, hclk] at *
+  rw [hc, hd, ha, hp, hf, hn, hclk] at *
   isplitl []
   · iexact core
   isplitl []
@@ -70,9 +73,20 @@ theorem zap.NewNop.wp_proof : zap.NewNop.spec (GF := GF) (hG := hG) := by
   · iexact onFatal
   isplitl []
   · iexists _
-    iexact name
-  iexists c
-  iexact clock
+    iframe name
+    ipureintro
+    decide
+  isplitl []
+  · iexists c
+    iexact clock
+  isplitl []
+  · iexists _
+    iexact errorOutput
+  isplitl []
+  · iexists _
+    iexact addStack
+  iexists _
+  iexact callerSkip
 
 end proof
 
