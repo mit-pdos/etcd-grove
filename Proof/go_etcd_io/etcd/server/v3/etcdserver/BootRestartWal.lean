@@ -80,9 +80,9 @@ theorem srvCIP_raiseBoot (cl : Cluster) (γA : ApplyNames) (C T : w64) (hle : ui
     · exfalso; rw [hC] at hle; word
     iapply srvRtCert_le cl j C T (by word) $$ HC
   iframe Hsl
-  isplitl [Hst Hcu]
-  · iunfold applyThread; iframe Hst Hcu
-  itrivial
+  iunfold applyThread
+  iframe Hst Hcu
+  try itrivial
 
 end defs
 

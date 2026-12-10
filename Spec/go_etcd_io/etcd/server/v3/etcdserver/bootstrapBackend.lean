@@ -148,8 +148,8 @@ abbrev bootstrapBackend.spec : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (haveWAL : Bool)
     (rp : Option (BootRestartArgs GF)) (N : Nat)
-    -- (keepfix (c)) the server's cluster: the consistent index's triple predicate `srvCITriple0 cl` and
-    -- the batch lock's resource `metaTMR cl` (until then any pair predicate `CP`)
+    -- (keepfix (c)) the server's cluster: the pair predicate `srvCIP cl` (until S4-A `srvCITriple0 cl`; step 2's T1′
+    -- certified) and the batch lock's resource `metaTMR cl` (T3 certified) (until then any pair predicate `CP`)
     (cl : Cluster)
     -- (d6 §13.10) the caller's link and row, which the post's protocol invariant and boot backend carry
     (Lk : TLink GF) (Ir : backend.BNames → IProp GF)
