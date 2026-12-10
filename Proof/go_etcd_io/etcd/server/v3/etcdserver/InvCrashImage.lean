@@ -224,7 +224,7 @@ def srvCrashImage (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) : IP
 /-- (keepfix (c) step 2, T4/T5) **The files' hard state certifies its commit at its term** (the restart contracts'
 `HrtC` premise): the records' hard state is raft's durable state's term (`StorageHoldsHF`) and its commit at most
 the durable commit, which raft committed at that term (`raftState_committedAtTerm`). -/
-theorem srvHrtC_of_raftState (cl : Cluster) (id : w64) (S : RaftState) (σ : StorContents)
+theorem srvHrtC_of_raftState [go_etcd_io.raft.v3.Assumptions] (cl : Cluster) (id : w64) (S : RaftState) (σ : StorContents)
     (h : StorageHoldsHF S σ) (E : CoPset) (hE : (↑srvClusterN : CoPset) ⊆ E) :
     isCluster (GF := GF) cl srvClusterN ∗ raftState cl id S ⊢ |={E}=>
       raftState cl id S ∗ (⌜σ.hs.Commit' = W64 0⌝ ∨ □ srvRtCert cl σ.hs.Commit' σ.hs.Term') := by
