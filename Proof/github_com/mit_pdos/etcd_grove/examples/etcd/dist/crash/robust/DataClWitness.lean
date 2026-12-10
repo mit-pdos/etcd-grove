@@ -6,7 +6,8 @@
 unshot `γc` refutes `srvKBF`'s two `γc`-shot branches, leaving its pre-image branch (`srvKBF_tie_dbLeft`'s argument,
 `MemberBackendF0I.lean`). (D10 R1, H7-D10e 2026-12-09) The witness of the generalized payload move `dataKBRen` (form B,
 `kbRenB`, `DataRestartOpen.lean`) at the member's payload `srvKB k`, from an image certificate of the renamed data
-(`srvKB_kbRenB`). Defs tier.
+(`srvKB_kbRenB`). (M5kb, 2026-12-10) `DataCl.KBord` at the member's payload `srvKBF k` with `idx := uint.nat ∘
+metaIdxOf` (`srvKBF_KBordCl`, from `srvKBF`'s ordered arms, `BackendKeep.lean`). Defs tier.
 -/
 module
 
@@ -46,6 +47,13 @@ theorem srvKBF_KBpre (k : SrvKN GF) (D : Data) :
   · ipureintro; exact hp.1
   · ihave %he := dghostVar_agree k.γc _ _ _ _ $$ Hc Hk
     cases he
+
+/-- (M5kb, 2026-12-10) **`DataCl.KBord` at the member's payload** (`KBc := srvKBF k`, `idx := uint.nat ∘ metaIdxOf`):
+`srvKBF_KBord`, in the law's form. -/
+theorem srvKBF_KBordCl (k : SrvKN GF) (Dl Dc : Data) :
+    srvKBF k Dl Dc ⊢ ⌜(fun D => uint.nat (metaIdxOf D)) Dl ≤ (fun D => uint.nat (metaIdxOf D)) Dc ∧
+      (Robust.dbLive Dl → Robust.dbLive Dc)⌝ :=
+  srvKBF_KBord k Dl Dc
 
 open Classical in
 /-- (D10 R1) **`dataKBRen`'s form B at the member's payload** (`kbRenB (srvKB k) metaIdxOf Ds`): from the image
