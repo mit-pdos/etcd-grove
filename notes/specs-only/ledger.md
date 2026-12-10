@@ -30046,3 +30046,22 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   The server: `srvCompactR` holds `mvccRevTok`; the census keeps the compactor's token at any retention;
   `srvStop.scope := ⌜ρ.rd.kv.au = false⌝`; `EtcdServer.Compact.spec` over `revRd E.γ rt`.
 - **Decision:** approved, coordinator-E, 7580308647's reply (#84 7580368226): (1) route (a) with pool option (ii) and `rdPool` at level 0; (2) the two SpecPlan departures (`mvccClosed_rest.law` unchanged; no carved slots, no Restore swap); (3) the moved tcb rows classified per row after the build, the claim-more rows to Frans through 03 before queueing.
+
+## 2026-12-10 — M6b-1 step 4: NewServerR/NewServerRAt take `v3compactor.bootCfg` (branch `robust-m6s4/2026-12-10`; approved, coordinator-E #84 7589908319)
+
+- **Spec:** `NewServer.specR` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/NewServerR.lean`) and its realization's statement
+  `NewServer.specRAt` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/NewServerRAt.lean`).
+- **Defect:** the graceful restart took `cfg.AutoCompactionRetention' = W64 0` (the `cmp` removal's Stage A: the restart
+  covered only a server with the auto-compactor off), while the first start (`NewServer.specG`) takes the compactor's slot
+  `v3compactor.bootCfg`. Since M6b-1 step 3 the stop takes its census at any retention, so the restriction was the restart's
+  alone.
+- **Evidence:** `NewServerR.lean`'s `num != 0` arm, dead until now, is proved as the first start's (`v3compactor.bootCfg_build`,
+  `v3compactor.New` in revision or periodic mode, the compactor's calls holding `srvCompactR` with the persistent `mvccRevTok`
+  lent after `mvcc.New`); the post is unchanged.
+- **Change (before → after):** `cfg.AutoCompactionRetention' = W64 0 →` → `v3compactor.bootCfg cfg.AutoCompactionMode'
+  cfg.AutoCompactionRetention' ρ.rd.kv.cret →` (strictly weaker premise: `v3compactor.bootCfg_off`); the docstring's scope "at
+  any compaction retention". The proofs take `mvccRevTok_of`/`mvccRevTok_persistent` and `EtcdServer.Compact.spec` as callees.
+  Callers discharge it from their retention-0 fact with `v3compactor.bootCfg_off` (`etcdstart/newServerMode`,
+  `NewServer.wp_proof_stopped`, which keeps `MemberDir.bootContract`'s `retention = 0` tie). Not changed: `NewServerCrash.spec`,
+  `MemberDir.bootContract`, `srvModeOk`, `srvMemberDir`.
+- **Decision:** approved, coordinator-E #84 7589908319.
