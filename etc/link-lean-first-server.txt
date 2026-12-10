@@ -287,7 +287,8 @@ AlarmStore__addToMap:
 AlarmStore__Activate: AlarmStore__addToMap schema_alarmBackend__MustPutAlarm
 AlarmStore__Deactivate: schema_alarmBackend__MustDeleteAlarm
 # (the trust boundary, continued)
-RaftCluster__Members: Member__Clone sort_Sort MembersByID__Len MembersByID__Less MembersByID__Swap
+# (#85 A9, 2026-12-10) `Members.spec` strengthened (the exact list): over `Clone.specVals`/`Less.specVals`
+RaftCluster__Members: Member__Clone+Vals sort_Sort MembersByID__Len MembersByID__Less+Vals MembersByID__Swap
 errors_Is:
 errors_IsStatusErr: =_root_.Perennial.errors.wp_Is
 go_humanize_Bytes:
@@ -1101,7 +1102,8 @@ membership_RaftCluster__Recover: membership_RaftCluster__UnsafeLoad membership_R
 membership_ValidateMaxLearnerConfig:
 schema_membershipBackend__MustCreateBackendBuckets+Fresh: backend__BatchTx batchTxBuffered__LockOutsideApply batchTxBuffered__UnsafeCreateBucket batchTxBuffered__Unlock schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket
 membership_RaftCluster__SetBackend+Fresh: schema_membershipBackend__MustCreateBackendBuckets+Fresh
-etcdserver_bootClusterRows: ?
+# (#85 A9, 2026-12-10) `bootClusterRows.spec` proved (`bootClusterRows.wp_proof`, over `Members.spec`)
+etcdserver_bootClusterRows: RaftCluster__Members
 # (restart S3, D2 (b), 2026-11-11) the restarted raft storage (bootstrap.go), with its body, over
 # raft's storage methods: the restart contract's `memStorRestarted` is its post
 bootstrappedWAL__MemoryStorage: =srvApi_wp_NewMemoryStorage MemoryStorage__ApplySnapshot =srvApi_wp_MemSetHardState =srvApi_wp_MemAppend
