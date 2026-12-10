@@ -2681,6 +2681,47 @@ theorem walTailsRes_tornOr (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState) (
   · icases walTailsRes_tornLook C Mr s Ls F dir I $$ Htl Ht HI with ⟨%h, Htl, HI⟩
     iframe Htl HI; ipureintro; exact Or.inr h
 
+/-- **A hard stop, current by a quarter of the incarnations, is a hard stop in the invariant**
+(`walTornAuth_hardLookup`; F12 (D1), `ReadAll`'s look with `hard`: `walTailsRes_tornLook`'s twin). -/
+theorem walTailsRes_hardLook (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState) (Ls : GMap GoString WalLay)
+    (F : GMap Ino SegFl) (dir : GoString) (I : GMap GoString Nat) :
+    ⊢ walTailsRes (W := W) C Mr s Ls F -∗ walDecStopI (W := W) dir (incOf I dir) -∗ walIncQ (W := W) I -∗
+      ⌜hardIn C Mr s Ls dir⌝ ∗ walTailsRes (W := W) C Mr s Ls F ∗ walIncQ (W := W) I := by
+  unfold walTailsRes walLentRes walTornRes
+  iintro ⟨%T, Ha, %Ho, %Hi, Hm, %M, HLa, %HZ, %HZ0, ⟨%Tc, %Hc, %Cc, %S, Htc, %htc⟩, Hpr, Hbig⟩ #Ht HI
+  icases walTornAuth_hardLookup Tc Hc Cc dir I $$ Htc Ht HI with ⟨%hm, Htc, HI⟩
+  iframe HI
+  isplitr
+  · ipureintro; exact htc.2.2.2.2.1 dir hm
+  iexists T
+  iframe Ha Hm
+  isplitr
+  · ipureintro; exact Ho
+  isplitr
+  · ipureintro; exact Hi
+  iexists M
+  iframe HLa Hpr Hbig
+  isplitr
+  · ipureintro; exact HZ
+  isplitr
+  · ipureintro; exact HZ0
+  iexists Tc, Hc, Cc, S
+  iframe Htc
+  ipureintro; exact htc
+
+/-- `walTailsRes_hardLook` under `hard` (`WAL.ReadAll.spec`'s witness, F12 (D1)). -/
+theorem walTailsRes_hardIf (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState) (Ls : GMap GoString WalLay)
+    (F : GMap Ino SegFl) (dir : GoString) (I : GMap GoString Nat) (hard : Bool) :
+    ⊢ walTailsRes (W := W) C Mr s Ls F -∗
+      (if hard then walDecStopI (W := W) dir (incOf I dir) else (True : IProp GF)) -∗ walIncQ (W := W) I -∗
+      ⌜hard = true → hardIn C Mr s Ls dir⌝ ∗ walTailsRes (W := W) C Mr s Ls F ∗ walIncQ (W := W) I := by
+  iintro Htl Hh HI
+  cases hard
+  · iframe Htl HI; ipureintro; intro h; cases h
+  · isimp only [↓reduceIte] at Hh
+    icases walTailsRes_hardLook C Mr s Ls F dir I $$ Htl Hh HI with ⟨%h, Htl, HI⟩
+    iframe Htl HI; ipureintro; exact fun _ => h
+
 /-- **`walTailsRes` with the torn directories restricted to `P`** (`walTailsRes_bump`'s result: `P` the
 directories whose incarnation the bump kept; `walTailsRes_discard` takes it with `¬ P dir`). -/
 def walTailsResP (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState) (Ls : GMap GoString WalLay)

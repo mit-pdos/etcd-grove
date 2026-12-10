@@ -30205,7 +30205,17 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
     preserved by every step that changes a layout; or (B) a spec text change: the witness taken in the pre, as
     `walTornI` is (`(⌜¬ hk⌝ ∨ walDecStopI dir i)`, persistent), the post facts under `hk` (`errTreeNot err ueof`, no
     success arm), proved by a lookup at registration (`walTailsRes_hardLook`, `hardIn` -> `HardHandle`).
-  - *Decision:* pending (asked of the lead, zeldovich-proving-2).
+  - *Decision:* (B) in this form, coordinator-E #84 7588828047 (no second spec: one canonical spec per function).
+    `WAL.ReadAll.spec` gains a parameter `hard : Bool` and the binder `ueof`; its pre gains
+    `(if hard then WalFs.walDecStopI dir i ∗ globalAddr io.ErrUnexpectedEOF ↦□ ueof else True)`; its post's
+    disjunction becomes `if hard then (⌜err ≠ nil⌝ ∗ walReadFailedF Mr w dir ∗ errIsTerm err ∗ errTreeNot err ueof)
+    else <the two arms unchanged>`. At `hard = false` it is the old text; every existing caller passes `false`,
+    `openWALFromSnapshot`'s D1 path `true`. No `walTornI` disjunct.
+    Amended (coordinator-E #84 7588972564/7589013315, on D1's finding that the decoder's I/O arm gives only
+    `notUeof err`, no error tree): the hard post's fact is `errIsNot err ueof` (not `errTreeNot`), which is what
+    `openWALFromSnapshot`'s `errors.Is(err, io.ErrUnexpectedEOF)` uses; and `hard` is the triple's first `∀` binder
+    (`∀ (hard : Bool) R jr r dir nm w s qp qc Q i (ueof : GoInterface), ...`), so the callers' hypotheses keep their
+    type and each call passes `false`/`true` and a `ueof`.
 - **Decision:** approved, coordinator-E #84 7579604207 (independent sub-batch, before F12). As done: the hypothesis is
   retired outright (spec deleted); the contracts' pure premise gains the rest model's own image (with `clusterVerLogOk`),
   which `NewServerR` proves (`restart_clusterImageOk`); the restart branch transfers it to the image

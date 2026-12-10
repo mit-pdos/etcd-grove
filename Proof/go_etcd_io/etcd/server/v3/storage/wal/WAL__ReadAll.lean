@@ -67,6 +67,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreatePure
 public import Perennial.Proof.sync.Results
 public import Perennial.Proof.bytes.Equal
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.DecTerm
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.ReadAllHard
 import all Proof.go_etcd_io.etcd.server.v3.storage.wal.ReadDefs
 
 @[expose] public section
@@ -426,8 +427,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
     (wp_appendEntry : go_etcd_io.etcd.server.v3.storage.wal.appendEntry.spec (GF := GF) (hG := hG) P)
     (wp_dropStart : go_etcd_io.etcd.server.v3.storage.wal.dropStart.spec (GF := GF) (hG := hG)) :
     go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.spec (W := W) P Mr := by
-  intro R jr rt dir nm w s qp qc Q ic hin hcl
-  wp_start as ⟨#Harea, Hp, Hperm, Hop, Hau⟩
+  intro hard R jr rt dir nm w s qp qc Q ic ueofH hin hcl
+  wp_start as ⟨#Harea, Hp, Hperm, Hop, Hau, Hhd⟩
   unfold walOpeningF
   icases Hop with ⟨Hgh, Hrh, Hph, %df, %dfd, %jd, %Xd, Hdff, Hdf, Hdfs, #Hkd⟩
   unfold walReadH walOpenIn walReadTie
