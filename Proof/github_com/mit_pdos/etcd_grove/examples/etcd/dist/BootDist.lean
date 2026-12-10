@@ -22,6 +22,7 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapDist
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.BootBridge
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AddrPlain
 
 @[expose] public section
 
@@ -73,6 +74,48 @@ instance bootPremiseDist_persistent (N : Nat) (ps : List w64) (bootLog : List En
     Persistent (bootPremiseDist (GF := GF) N ps bootLog ctxs dir token name Uok id) := by
   unfold bootPremiseDist; infer_instance
 
+/-- (hNS H7 (n), 2026-12-09, the ledger's entry of that date) **`bootNetOk` from the round tripper's contract**, at
+`raftHttpNet (netRh γn)` for `bootRTOk`'s `γn`: each other peer's address `a` is registered (`httpProtoAtG`, so valid,
+`addrProto`'s `addrTok`, hence `http.urlHostOk a` by `addrOk_plainHostPort`), its protocol answers `GET /members`
+(`raftHttpNet_membersOk`), and this process uses no proxy (`noProxyEnv`). -/
+theorem bootNetOk_of_bootRTOk (γ : SrvRaft) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
+    (hvs : γ.vs = bootGo.ps U cfg.InitialClusterToken') :
+    bootRTOk (hG := hG) γ (bootGo.id cfg U) (bootGo.dir U cfg.InitialClusterToken') ⊢
+      ∃ H : http.HttpNet GF, bootNetOk H cfg U := by
+  iintro #Hrt
+  iunfold bootRTOk at Hrt
+  icases Hrt with ⟨%γn, #Hp, #Hnp⟩
+  iexists raftHttpNet (netRh γn)
+  iunfold bootNetOk
+  isplitr
+  · iapply pure_forall.2; iintro %pid
+    iapply pure_forall.2; iintro %a
+    iapply pure_forall.2; iintro %hp
+    iapply pure_forall.2; iintro %hne
+    iapply pure_forall.2; iintro %hd
+    have hm : pid ∈ γ.vs ∧ pid ≠ bootGo.id cfg U ∧ go!"http://" ++ a ∈ bootGo.dir U cfg.InitialClusterToken' pid :=
+      ⟨by rw [hvs]; exact hp, hne, hd⟩
+    ihave Ha := Hp $$ %pid %a %hm
+    iunfold http.httpProtoAtG at Ha
+    icases Ha with ⟨-, %_, %_, Hap⟩
+    iunfold Net.addrProto at Hap
+    icases Hap with ⟨%γa, -, -, Htok, -⟩
+    ihave %hok := Net.addrTok_ok a $$ Htok
+    ipureintro
+    exact ⟨addrOk_plainHostPort hok, raftHttpNet_membersOk _ a⟩
+  · imodintro
+    iintro %pid %a %hp
+    obtain ⟨hp, hne, hd⟩ := hp
+    iunfold http.httpProtoAt
+    isplitr
+    · rw [show (raftHttpNet (netRh γn)).proto a = raftProto (netRh γn) from rfl]
+      iapply Hp
+      ipureintro; exact ⟨by rw [hvs]; exact hp, hne, hd⟩
+    · iunfold http.proxyOk
+      iright
+      iapply noProxyEnv_http
+      iexact Hnp
+
 /-- **`bootstrapContract` at Go's values, from `bootstrap.specDist`**: for raft names `γ` meeting the spec's
 conditions, given the package's initialization and the round tripper's contract (both persistent). -/
 theorem bootstrapContract_of_specDist [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
@@ -121,6 +164,7 @@ theorem bootstrapContract_of_specDist [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundL
   isplitl [Hwal]
   · iapply wal.bootRes_bootResLeftD $$ Hwal
   · iframe Htp HLB HIr
+    iapply bootNetOk_of_bootRTOk γ cfg U hvs $$ Hrt
 
 /-- **`bootPremiseDist` from `bootstrap.specDist`**: for member `name` of the cluster with token `token`, at the
 peers `ps`, bootstrap log `bootLog`, contexts `ctxs`, directory `dir` and id `id`, when, for every URLs `U` the

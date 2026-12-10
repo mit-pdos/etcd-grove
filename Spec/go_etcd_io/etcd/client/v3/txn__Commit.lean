@@ -36,7 +36,10 @@ if the client's writes may be delivered more than once (`□?dup`): `nil` and th
 `m` with the state `σ` the update fired at (`Q σ` if writing, `□ Q σ` if a linearizable read), the
 reply's verdict, responses and revision as the run's at `σ`, `σ` a well-formed small log's state
 (`kvLogOk`, D48), and so the state after a writing transaction's changes, the transaction refused
-neither at `σ` (`txnRefusedAt`) nor by the handler's check (`txnRefusal`); or a client error (`kvErr`, through
+neither at `σ` (`txnRefusedAt`) nor by the handler's check (`txnRefusal`), and (2026-12-09, coordinator-E #84
+7554780481) a writing one's taken path naming no lease or a live one of `σ`'s table (`PathsLeaseOk`: etcd's
+`checkLease` refuses a dead lease with `ErrLeaseNotFound`; with `PathsIgnOk`, `kvOpStep (.txn t)`'s guard, so the
+update was the model's commit); or a client error (`kvErr`, through
 `ContextError`) and no reply, with (kvscw, #84, 2026-12-06), for a client that sends a write once
 (`dup = false`), the error's description, and at key-not-found's (`err == rpctypes.ErrKeyNotFound`:
 `refusalOut_keyNotFound`; etcd's apply refusing a flagged put of a missing key in the taken branch) the
@@ -88,7 +91,10 @@ abbrev txn.Commit.spec : Prop :=
           kvRevFits σ.rev ∧ kvLogOk σ ∧
           (txn.txnReadonly (txnWireOf b.model) = false →
             kvLogOk (σ.commit (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs (txnWireOf b.model)).2.1)) ∧
-          ¬ txnRefusedAt (txnWireOf b.model) σ ∧ txnRefusal (txnWireOf b.model) = none⌝ ∗
+          ¬ txnRefusedAt (txnWireOf b.model) σ ∧
+          (txn.txnReadonly (txnWireOf b.model) = false →
+            txn.PathsLeaseOk σ.kvs σ.leases.ids ((txnWireOf b.model).branch m.succeeded)) ∧
+          txnRefusal (txnWireOf b.model) = none⌝ ∗
         -- (U1 of `notes/k8s-compactor-plan.md`, 2026-11-04, the user's approval) a writing
         -- transaction's reply's revision reached (`kvRevLb`, as `kv.Put.spec`'s)
         client.txnRevLb γ (txnWireOf b.model) m) ∨

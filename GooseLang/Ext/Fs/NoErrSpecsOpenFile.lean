@@ -10,7 +10,7 @@ The shared-mode specs with that errno (`wp_osOpenCreateSNE`, `wp_osOpenFileSNE`)
 module
 
 public import GooseLang.Ext.Fs.NoMapLockErr
-public import GooseLang.Ext.Fs.TreeSharedCreate
+public import GooseLang.Ext.Fs.TreeSharedCreateN
 public import GooseLang.Ext.Fs.FsNoErr
 
 @[expose] public section
@@ -157,28 +157,28 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [G : GooseGlobalGS hlc GF] [L : G
 variable {s : Stuckness} {E : CoPset}
 
 /-- **`open(2)` with `O_CREAT`, without `O_TRUNC`, of `d/b` with no error** (shared mode, the claim
-whole; `d/b` covered): `wp_osOpenCreateS'`, a failure's errno `EINTR`. -/
+on names `N ∋ b` whole; `d/b` covered): `wp_osOpenCreateSNQ`, a failure's errno `EINTR`. -/
 theorem wp_osOpenCreateSNE (Sio : IoSet) [FsStepSat (NoIoErr Sio)] [FsStepSat (NoMapLockErr Sio)]
-    (R : Roots) (d b : GoString) (j : Ino) (dq : DFrac) (h : NamesH)
+    (R : Roots) (d b : GoString) (j : Ino) (N : NameSet) (dq : DFrac) (h : NamesH)
     (k s0 : Nat) (q : Qp) (fl : w64) (hfl : OpenFlagsOk fl.toNat) (hcr : fl.toNat / O_CREAT % 2 = 1)
-    (htr : fl.toNat / O_TRUNC % 2 = 0) (hb : NameOk b) (hnd : ∀ J, h.cur !! b ≠ some (.dir J))
+    (htr : fl.toNat / O_TRUNC % 2 = 0) (hb : NameOk b) (hN : N.Mem b) (hnd : ∀ J, h.cur !! b ≠ some (.dir J))
     (hs : h.next ≤ s0) (hS : Sio.path (child d b) ∧ PathFits (child d b)) (hE : ↑osN ⊆ E)
     (hE' : ↑osShN ⊆ E) (Φ : val → IProp GF) :
     ⊢ osInv (L := L) -∗ osSharedInv (L := L) R -∗ osPathS (L := L) R d dq j -∗
-      osNames (L := L) j (.only [b]) (DFrac.own 1) h -∗ osCallS (L := L) k s0 (child d b) q -∗
+      osNames (L := L) j N (DFrac.own 1) h -∗ osCallS (L := L) k s0 (child d b) q -∗
       (∀ fd : w64, ∀ e : w64, ⌜e ≠ 0 → e = EINTR⌝ -∗ osCallPerm (L := L) (callKey R d) q -∗
         osPathS (L := L) R d dq j -∗
-        ((∃ i, ⌜h.cur !! b = some (.file i)⌝ ∗ osNames (L := L) j (.only [b]) (DFrac.own 1) h ∗
+        ((∃ i, ⌜h.cur !! b = some (.file i)⌝ ∗ osNames (L := L) j N (DFrac.own 1) h ∗
             (⌜e ≠ 0 ∧ fd = -1⌝ ∨ ⌜e = 0 ∧ 0 ≤ fd.toInt⌝ ∗ osFd (L := L) fd (DFrac.own 1) (openFd i fl))) ∨
          (⌜h.cur !! b = none⌝ ∗ ∃ x i, osLogged (L := L) x (⟨.create j b i, s0⟩ : LogEntry) ∗
-            osNames (L := L) j (.only [b]) (DFrac.own 1) (h.log x (⟨.create j b i, s0⟩ : LogEntry) (<[b := .file i]> h.cur)) ∗
+            osNames (L := L) j N (DFrac.own 1) (h.log x (⟨.create j b i, s0⟩ : LogEntry) (<[b := .file i]> h.cur)) ∗
             osMeta (L := L) i (DFrac.own 1) newMeta ∗
             (⌜e ≠ 0 ∧ fd = -1⌝ ∨ ⌜e = 0 ∧ 0 ≤ fd.toInt⌝ ∗ osFd (L := L) fd (DFrac.own 1) (openFd i fl))) ∨
-         (⌜e ≠ 0 ∧ fd = -1⌝ ∗ osNames (L := L) j (.only [b]) (DFrac.own 1) h)) -∗
+         (⌜e ≠ 0 ∧ fd = -1⌝ ∗ osNames (L := L) j N (DFrac.own 1) h)) -∗
         Φ (PairV (#fd) (#e))) -∗
       WP (ExternalOp fsExt.name "Open" (Val (PairV (osTokV k) (PairV (#(child d b)) (#fl)))))
         @ s; E {{ Φ }} :=
-  wp_osOpenCreateSQ R d b j dq h k s0 q fl hfl hcr (.inl htr) hb hnd hs hE hE' Φ (· = EINTR)
+  wp_osOpenCreateSNQ R d b j N dq h k s0 q fl hfl hcr (.inl htr) hb hN hnd hs hE hE' Φ (· = EINTR)
     (fun st _e' _st' hw hcall hp hent Hst Hsem => by
       obtain ⟨hh, hh', Hsem⟩ := Hsem
       exact open_failure_eintr hS

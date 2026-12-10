@@ -377,7 +377,8 @@ start's crash inside `Open`'s `init`, which the open keep's payload `srvKBF` no 
 `init` left (`bbolt.fileInitC`, as `bbolt.fileHoldsMDurCI`'s second arm); and
 back, the old generation's shared mode on the run's roots and its claim on the name `db` (for the data directory's
 crash, which reads `k.J`'s other names). Proved for both backend keeps (`BackendKeep.lean`: `memberBackendF_law_KeepB`,
-`memberBackendF_law_KeepBc`). -/
+`memberBackendF_law_KeepBc`). (hNS H7, T2, 2026-12-08, coordinator-E #84 7503227451) The claim at some fraction `dq`
+(was `own 1`): the keeps hold half of it (`srvDbName`), and no user needs the whole (ledger "hNS H7 T2"). -/
 abbrev memberBackendF.law (KeepB : GooseLocalGS GF → SrvKN GF → IProp GF) : Prop :=
   ∀ (L L' : GooseLocalGS GF) (V' : Hist) (k : SrvKN GF) (Q : OsState → OsState → Prop),
     (∀ st st', Q st st' → bbolt.BoltCrashDb st st') →
@@ -388,7 +389,7 @@ abbrev memberBackendF.law (KeepB : GooseLocalGS GF → SrvKN GF → IProp GF) : 
         (fileHoldsMDur (hG := ⟨G, etcd_dist.atCtx L'⟩) i0 D' ∨
           (⌜D' = ∅⌝ ∗ bbolt.fileInitC (hG := ⟨G, etcd_dist.atCtx L'⟩) i0)) ∗
         osSharedInv (L := etcd_dist.atCtx L) k.h.R ∗
-        ∃ h : NamesH, osNames (L := etcd_dist.atCtx L) k.J (.only [go!"db"]) (DFrac.own 1) h
+        ∃ (dq : DFrac) (h : NamesH), osNames (L := etcd_dist.atCtx L) k.J (.only [go!"db"]) dq h
 
 end keep
 

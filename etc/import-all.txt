@@ -49,6 +49,11 @@ allow Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Net Proof.go_etcd_
 # (`snapDirPre`) the arm agrees with the caller's history, `snapDirOpen_excl` rules out the open arm, and the
 # invariant is closed at the step's new history with both halves updated (`notes/axiom-review/snapdir-pin.md`)
 allow Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Net Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirSteps
+# (#92 H7 restCrash option 1, 2026-12-09; H7-d11) the snapshot directory held raw at rest: as the crash law above,
+# `snapDir_crashRaw` and `snapDir_crashRaw_at` open the sealed `snapDirInvK`/`snapDirBody` (the old generation's
+# contents, taken raw; closed with the crash token), and `snapDirRaw_alloc` builds the next generation's invariant and
+# body from the raw form
+allow Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Net Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapDirRaw
 
 # (wal-link L2, T1, 2026-11-17; `notes/axiom-review/releasesnapdbs.md`) the snapshot directory's take:
 # `snapDirInv` (sealed in `rafthttp.Net`, above) and the take token `storage.snapHeld` (sealed here),

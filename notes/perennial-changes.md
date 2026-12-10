@@ -90,6 +90,31 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
   translation (`Time.Add`, `addSec`, `stripMono`).
 - **Status.** No axiom left here (proved 2026-12-08); the stronger Perennial spec is still to be proposed on a branch off Perennial's `lean`.
 ### The clock extension: per-machine monotonic clocks, a log of readings (2026-12-06, #90; Perennial branch `lease-clock/2026-12-06`, `195c7a6bd`)
+- **Limitation.** `structFieldRef_step` (and three array siblings) computes a field's address through a nil
+  pointer without panicking (its FIXME, `Perennial/Golang/Defn/PostLang.lean`), so the load after it is stuck.
+- **Status.** Perennial's P2 (`docs/design/unsafe-memory-prerequisites.md`), a soundness fix: done in
+  `d2327af70`, reverted by the lean reset `864598b33`, deferred. Not ours.
+- **Not needed by `leaseHandler.ServeHTTP`'s nil-request arm.** Even with P2, the nil dereference would be a
+  runtime panic, and Perennial's runtime panics are stuck (`wp_PanicOp`), not a panic value `handlerDone`
+  admits. That arm stays on option 1 (the peer-URL facts, after (B); `nonissues/etcd-leasehttp-internal-nil-ttlreq-panic.md`).
+### After-step lend of `notCrashed` in `wp_atomic_nc` (2026-12-08, hNS H7; proposal for later, not started)
+
+- **What.** `wp_atomic_nc` (`Perennial/GooseLang/NotCrashed.lean:170`) lends the crash token `notCrashed` to an atomic
+  update only before the atomic step: the update must give it back at its opening. So a client's crash-aware atomic
+  update (`notCrashed -∗ AU <…> <{…, COMM notCrashed ∗ Q}>`, holding the token from opening to commit) cannot be
+  committed at an `os` step, only at a ghost step. Locally, the `os` accessors' `osAUncPre`
+  (`Proof/os/SharedAu.lean:133-136`) inherits this.
+- **Who needs it.** Two functions hit it in hNS H7: `wal.Create`'s rename update (N6) and `wal.Discard`'s first
+  update (N8), both committed at `os.Rename` (`DiscardR.lean:284ff`; `CreateAu.lean`). Ledger 2026-12-08 "hNS H7 N6
+  rev. 6", "N3/N8 rev. 6", "N6/N8 rev. 7".
+- **Workaround here.** Both updates stay plain; the composition lends the WAL's row out of the server's keep slot
+  across the rename and relies on the slot's crash law admitting both namings (coordinator-E #84 7505824086 item 3,
+  7505836826 item 7).
+- **Proposed change.** A variant of `wp_atomic_nc` that also lends `notCrashed` after the step (the token returned
+  with the step's post, for an update whose commit is after the physical step), with the `osAUnc` form whose commit
+  branch receives it. To be designed and reviewed on its own (CLAUDE.md, "Changes to Perennial"); coordinator-E
+  rejected building it for H7 (a change shaped by one proof).
+- **Status.** Open; not started.
 ### `int(x)`/`uint64(x)` of a float: only `int64` has a spec (2026-12-09, #90 part E, lease-timing)
 
 - **Limitation.** Since Perennial `b6a3ea1fa` (in `lean` `277a05ad8`, the float work of branch `ceil-value-spec/2026-12-08`),

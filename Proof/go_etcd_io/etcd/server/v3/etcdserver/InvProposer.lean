@@ -44,6 +44,7 @@ public import Spec.go_etcd_io.raft.v3.Api
 public import Perennial.Golang.Theory.Chan.Idioms.Broadcast
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Defs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Defs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.PeerUrls
 
 @[expose] public section
 
@@ -464,10 +465,13 @@ structure ReqFields where
 (`isRaftCluster`: `Members()`, in `parseProposeCtxErr`), and the transport's `ActiveSince`
 (`isConnectedSince`, there too; rdslot, 2026-11-22: with some reader's resource `Rd`, which a caller
 holds as `srvTrReader`). Contracts of names-only code
-(`membership`'s fields, rafthttp): premises of the server's start (`srvReqBuilt`). -/
+(`membership`'s fields, rafthttp): premises of the server's start (`srvReqBuilt`). (lease 7(b) Phase A,
+2026-12-09) And the cluster at members' peer URLs that are all plain (`srvPeerUrlsPlain`, from `bootOk`'s
+`#Hrcd` and the directory's `netDirOk`): what `waitLeader` gives `LeaseRenew`'s and `PromoteMember`'s
+forwarding loops of `leader.PeerURLs`. -/
 def srvPeersOk (cl : Loc) (cid : w64) (tr : GoInterface) : IProp GF :=
   iprop(membership.clusterCid cl cid ∗ membership.isRaftCluster cl ∗
-    ∃ Rd : IProp GF, rafthttp.isTransporter tr Rd)
+    (∃ Rd : IProp GF, rafthttp.isTransporter tr Rd) ∗ srvPeerUrlsPlain cl)
 
 instance srvPeersOk_persistent (cl : Loc) (cid : w64) (tr : GoInterface) :
     Persistent (srvPeersOk (GF := GF) cl cid tr) := by

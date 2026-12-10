@@ -323,6 +323,8 @@ theorem bootOkR_of_parts (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (
       bootRaftBuiltR cfg id σ cs bv ∗ memStorRegAuth M ∗
       bootClusterDoneR bc.cl' d.be cid (restModel (W64 0) γ.boot L).mem ∗
       srvMembersDir bc.cl' ps dir ∗ ⌜bc.cl' ≠ null⌝ ∗
+      -- (lease 7(b), 2026-12-09) the members' peer URLs the directory's
+      srvClusterDir bc.cl' dir ∗
       bootBackendRowsRAt cfg bk γA cil d γ.cl σ.hs.Term' Lk ∗
       bootNewPool d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
         (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) (bootLeft N) d.be D ∗
@@ -334,7 +336,8 @@ theorem bootOkR_of_parts (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (
     |==> bootOkR cfg γ id N dir σ Hs i L D M b (Lk := Lk) (Ir := Ir) := by
   obtain ⟨hne, hnd, hnz, hin, hvs, hlog⟩ := hps
   obtain ⟨hm0, hrk0⟩ := hD
-  iintro ⟨Hb, Hsto, Hbk, Hbw, Hbc, Hbv, #Hprt, Hwal, #Hss, Hr, Hrauth, Hcl, #Hmembers, %Hclnn, Hbe, Hnew, Hck, Hdirs⟩
+  iintro ⟨Hb, Hsto, Hbk, Hbw, Hbc, Hbv, #Hprt, Hwal, #Hss, Hr, Hrauth, Hcl, #Hmembers, %Hclnn, #Hrcd, Hbe, Hnew,
+    Hck, Hdirs⟩
   iunfold bootRaftBuiltR at Hr
   iNamed Hr
   iunfold bootClusterDoneR at Hcl
@@ -349,7 +352,7 @@ theorem bootOkR_of_parts (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (
   iunfold bootOkRK
   iexists bs, sto, bk, bw, bc, bv, cv, lok, γs, [], ps, [], cid, cil, γA, d
   iunfold srvMembersDir at Hmembers
-  iframe Hb Hsto Hbk Hbw Hbc Hbv Hwal Hss Hc Hlok Hreg Hrauth Hmlock Hpeers Hcl Hrc Hcid Hclg Hvcn
+  iframe Hb Hsto Hbk Hbw Hbc Hbv Hwal Hss Hc Hlok Hreg Hrauth Hmlock Hpeers Hcl Hrc Hrcd Hcid Hclg Hvcn
     Hrms Hmembers HclBe Hmem HisCI HbtEnd Hcons Hbh Hthr Happ Hown Hrt HmetaB HmetaSnap HhkAt
     Hnew Hck Hlate Hpath Hbfile Hdirs
   obtain ⟨hcfg, hhb, hlg, hcid⟩ := Hraft

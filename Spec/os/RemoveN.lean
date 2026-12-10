@@ -13,6 +13,7 @@ Proved in `Proof/os/RemoveN.lean` (the proof of `specFileSnc` with the claim gen
 module
 
 public import Spec.os.Remove
+public import Proof.os.ErrnoPathErr
 
 @[expose] public section
 
@@ -52,7 +53,10 @@ abbrev os.Remove.specFileSncN : Prop :=
 
 /-- `specFileSncN` with `os`'s package fact and, in the post, the error one `fmt` formats
 (`fmtErrorOkOrNil`, as `Spec/os/Remove.lean`'s `specFileSnc`): what a caller returning `Remove`'s error
-needs (`fileutil.IsDirWriteable`'s probe of a WAL directory, `IsDirWriteable.specWal`, 2026-12-04). -/
+needs (`fileutil.IsDirWriteable`'s probe of a WAL directory, 2026-12-04; `IsDirWriteable.spec` since hNS H7 N2-os item 5 rev. 9). A
+non-nil error is a `*PathError` of a nonzero errno (`os.errnoPathErr`: `unlink`'s when `rmdir` fails with
+`ENOTDIR`, `rmdir`'s otherwise), any errno a failed unlink of a present file may report, `ENOENT` included:
+what `errors.Is(err, os.ErrNotExist)` needs (`removeBackendDurably`, hNS H7, N3 rev. 3). -/
 abbrev os.Remove.specFileSncNFmt : Prop :=
   ∀ (d b : GoString) (j i : Ino) (N : NameSet) (R : Roots) (dq : DFrac) (h : NamesH) (q r qc : Qp)
     (Q : Option (Nat × Nat) → IProp GF),
@@ -62,8 +66,9 @@ abbrev os.Remove.specFileSncNFmt : Prop :=
       osAUnc (osNames j N (DFrac.own r) h) (rmFileOutN j N b i h (DFrac.own r)) Q }}
     (App (Val (@! os.Remove)) (Val #(child d b)))
   {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
-      ∃ o, ⌜(err = interface.nil → o.isSome) ∧ (FsNoErrAt (child d b) → err = interface.nil)⌝ ∗ Q o ∗
-        rmFileOutN j N b i h (DFrac.own q) o }}
+      (∃ o, ⌜(err = interface.nil → o.isSome) ∧ (FsNoErrAt (child d b) → err = interface.nil)⌝ ∗ Q o ∗
+        rmFileOutN j N b i h (DFrac.own q) o) ∗
+      (⌜err = interface.nil⌝ ∨ ∃ e : w64, ⌜e ≠ 0⌝ ∗ os.errnoPathErr err e) }}
 
 end spec
 

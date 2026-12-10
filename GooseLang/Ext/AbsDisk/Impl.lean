@@ -2,6 +2,16 @@
 The abstract-disk extension of GooseLang [Trusted definitions!] (WAL W4a, 2026-11-11; the approved
 W4 Draft's §1.1 and §1.6, `notes/decisions.md`, "WAL W4").
 
+**No longer in any trust base** (2026-12-10, `notes/axiom-review/wal-torn-save-read.md`; coordinator-E #84
+7579668309): since the WAL moved to the Linux file extension (`fsExt`, `notes/wal-fsext-plan.md`), no result runs
+over this extension. The WAL's proof layer rebuilds its vocabulary as ghost state
+(`Proof/go_etcd_io/etcd/server/v3/storage/wal/Ghost.lean`, header: "Nothing of the extension's steps or interpretation is used"); `walImg` and
+`walCrash` below remain definitions that proofs read, and reach no axiom's fingerprint and no result's statement.
+The WAL's crash is proved over `fsExt` with the narrower image `walImgS` (whole operations; `WalNorm.lean`), so
+`walImg`'s torn-`Save` case (which the fork's `ReadAll` no longer produces: it reads a torn `Save` as none) is never
+an image of a history. The "[Trusted definitions!]" label and the text below describe the extension as it was
+when it was trusted. Retiring the extension is a separate cleanup.
+
 The durable state of etcd's write-ahead logs, one per directory, at the level of the records a
 restart reads: the history of `Save`/`SaveSnapshot` calls (`WalOpG`, `Proof/go_etcd_io/etcd/server/v3/storage/WalOps.lean`), how much of it is synced, the
 purge positions, and whether the directory's entry is durable. Its name is the path of the Go
@@ -104,7 +114,8 @@ theorem walCode_inj {A : Type} [Pos.Countable A] {a b : A} (h : walCode a = walC
   simp only [walCode, List.length_replicate] at h'
   exact Pos.encode_inj (Pos.Pos_toNat_inj h')
 
-/-- **What a crash can leave of a WAL whose history is `H` with its first `n` operations synced**:
+/-- (Superseded for the proofs by `walImgS`, `WalNorm.lean`, which the WAL's crash over `fsExt` proves; no trust
+base holds this definition: see the header.) **What a crash can leave of a WAL whose history is `H` with its first `n` operations synced**:
 the first `j` operations (`n ≤ j ≤ |H|`), then possibly the first `k` entry records of operation `j`
 when it is a `Save` (its state record, written last, lost). Power loss: P1, P4, P5 and the sector
 assumption (notes/decisions.md "WAL W3"); a kill: the page cache, which holds a record-granular

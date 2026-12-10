@@ -60,7 +60,7 @@ private theorem crEnt_writes {j j' : Ino} {b b' : GoString} {i : Ino} {s : Nat}
 /-- **The pure facts after the create of a non-`.wal` name `bt` (not left out, `hbX`) in a keyed WAL
 directory's claim** (`brokenHist_pure` with the create's entry): the key gives the claim (once, exclusive
 on all its names: `DirClaimsOk`), so `bt` is in it and in no other claim of `j`. (Until 2026-12-04 for a
-`.wal.broken` name only; `IsDirWriteable.specWal`'s `.touch` is the other.) -/
+`.wal.broken` name only; from 2026-12-04 to 12-08 the WAL probe's `.touch` was the other.) -/
 theorem brokenCommit_pure {C : WalCodec} {Mr : WalMarshal} {R : Roots} {jr : Ino} {s : AbsDiskState}
     {Ls : GMap GoString WalLay} {cl : List Claim} {n : Nat}
     {CR : GMap GoString (NameSet × NamesH × Ino)} {K : GMap GoString (Ino × List GoString)}
@@ -194,7 +194,7 @@ def walBrokenQ (dir : GoString) (I : GMap GoString Nat) (j : Ino) (X : List GoSt
 
 /-- **The update for `os.OpenFile.specCreateTruncSncN` of a non-`.wal` name** (see the file header):
 the name `bt` not left out of the claim (`hbX`), the claim out (`hoD`). `Repair`'s `.broken` file
-(`walBroken_osAUnc`) and `IsDirWriteable.specWal`'s `.touch` (2026-12-04). -/
+(`walBroken_osAUnc`); the WAL probe's `.touch` from 2026-12-04 to 12-08 (now `WalFs.walTouch_lend`). -/
 theorem walCreateOther_osAUnc (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
     (dir : GoString) (I : GMap GoString Nat) (j : Ino) (X : List GoString) (hj : NamesH) (o : WalOut)
     (bt : GoString) (hoD : (j, NameSet.except X) ∈ o.D) (hbX : bt ∉ X) (hbtw : walNameP bt = false) :

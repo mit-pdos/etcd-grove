@@ -56,7 +56,7 @@ theorem storage.newBackend.wp_proof
     (wp_Duration : zap.Duration.spec (GF := GF) (hG := hG))
     (wp_New : backend.New.spec (GF := GF) (hG := hG)) :
     storage.newBackend.spec (GF := GF) (hG := hG) := by
-  intro _ _ cfg h P D W Pk K md Qc
+  intro _ _ cfg h P D W Pk K md Qc Qo
   wp_start as ⟨Hfile, Hpre, Htok⟩
   iunfold openPre at Hpre
   icases Hpre with ⟨%Hc, #Hzl, #Hg, #Hh, Hmk, %Hvoff⟩
@@ -86,7 +86,7 @@ theorem storage.newBackend.wp_proof
          iintro %_ -)
       | wp_if_destruct); all_goals (try wp_auto))
     all_goals
-      wp_apply (wp_New _ P D W Pk K md Qc) $$ [Hfile Htok Hmk] as %r Hr
+      wp_apply (wp_New _ P D W Pk K md Qc Qo) $$ [Hfile Htok Hmk] as %r Hr
       · iframe Hfile Htok Hmk
         isplitr
         · iapply zapLoggerOk_orNil; iexact Hzl
@@ -104,7 +104,7 @@ theorem storage.newBackend.wp_proof
         isplitr
         · iexact Hh
         ipureintro; exact Hvoff
-      icases Hr with (⟨%b, %γB, %Hr, Hnew, Hhk, Hbf, Htok, Hout⟩ | %Hpan)
+      icases Hr with (⟨%b, %γB, %i0, %Hr, Hnew, Hhk, Hbf, Htok, Hout⟩ | %Hpan)
       rotate_left
       · exact absurd trivial Hpan.1
       subst Hr
@@ -126,7 +126,7 @@ theorem storage.newBackend.wp_proof
       | (wp_apply HE $$ [] as %_ - <;> try (ipureintro; exact HKs _ (by simp [serverFeatures])))
       | wp_if_destruct); all_goals (try wp_auto))
     all_goals
-      wp_apply (wp_New _ P D W Pk K md Qc) $$ [Hfile Htok Hmk] as %r Hr
+      wp_apply (wp_New _ P D W Pk K md Qc Qo) $$ [Hfile Htok Hmk] as %r Hr
       · iframe Hfile Htok Hmk
         isplitr
         · iapply zapLoggerOk_orNil; iexact Hzl
@@ -144,7 +144,7 @@ theorem storage.newBackend.wp_proof
         isplitr
         · iexact Hh
         ipureintro; exact Hvoff
-      icases Hr with (⟨%b, %γB, %Hr, Hnew, Hhk, Hbf, Htok, Hout⟩ | %Hpan)
+      icases Hr with (⟨%b, %γB, %i0, %Hr, Hnew, Hhk, Hbf, Htok, Hout⟩ | %Hpan)
       rotate_left
       · exact absurd trivial Hpan.1
       subst Hr

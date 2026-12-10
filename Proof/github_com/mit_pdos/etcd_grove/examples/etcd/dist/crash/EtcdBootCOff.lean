@@ -133,7 +133,7 @@ theorem etcdBootCOff_holds [GoGlobalContext] [lctx : GoLocalContext] [sem : go.S
     have hS := memberCrash.memberFirstCrash_split _ _ _ _ _ etcdCQ
       (memberCrash.memberFirstCrashF_law_holds _ _ _ _ _ etcdCQ (fun _ _ h => h.2) (fun _ _ h => h.1)
         (bkImage.memberBackend_law_KeepB _ _) bkImage.memberBackendF_law_KeepB
-        (memberCrash.memberFirstCrashF0_law_holds _ _ _ _ _ etcdCQ (fun _ _ h => h.2) rfl hrb62
+        (memberCrash.memberFirstCrashF0_law_holds _ _ _ _ _ etcdCQ (fun _ _ h => h.2) (fun _ _ h => h.1) rfl hrb62
           (hF0e boot c i))
         (memberCrash.memberFirstCrashFTP_law_holds _ _ _ _ etcdCQ (fun _ _ h => h.2) (fun _ _ h => h.1) rfl hrb62
           bkImage.memberBackendF_law_KeepB)) (hR boot c i)

@@ -47,13 +47,20 @@ def walAreaFreshK (dir : GoString) : IProp GF :=
       Fs.osPathS a.R a.r (DFrac.own 1) a.jr ∗ WalFs.walAreaRes a.jr ∗
       Fs.osCallPerm (Fs.callKey a.R a.r) 1 ∗ WalFs.walUnlockedTok)))
 
+/-- `walAreaFreshK` is `walAreaFreshAK` at some area (hNS H7, N6; `storage/WalAreaFresh.lean`). -/
+theorem walAreaFreshK_iffAK (dir : GoString) :
+    walAreaFreshK (GF := GF) dir ⊣⊢ ∃ a : WalA GF, walAreaFreshAK a dir := by
+  unfold walAreaFreshK walAreaFreshAK
+  constructor <;> iintro H <;> iexact H
+
 /-- **The WAL's fresh slot over the keep slot** (`wal.bootRes cfg`'s rows, `wal.bootRes_iff`, with the WAL area's
 crash token in the keep slot: `walAreaFreshK`). -/
 def wal.bootResK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : IProp GF :=
   iprop(⌜cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝ ∗ walAreaFreshK (srvWalDirOf cfg.DataDir') ∗
     dataAreaFresh cfg.DataDir')
 
-/-- **The WAL's slot over the keep slot, with a first start's leftovers** (B4 S3, 2026-12-04;
+/-- **The WAL's slot over the keep slot, with a first start's leftovers, at the WAL area `a`** (hNS H7 (p),
+2026-12-09, coordinator-E #84 7542353326: the area named, `bootstrapContractK`'s pre is at the witness's; B4 S3, 2026-12-04;
 `notes/etcd-crash-b4-trusted.md` §2.2): `wal.bootResLeftD cfg`'s rows in the keep slot's form, as `wal.bootResK` is
 `wal.bootRes`'s: (A) the WAL area fresh (`walAreaFreshK`) and the data directory with leftovers from before
 `wal.Create`, or (B) the WAL area holding `Create`'s blank WAL (`walAreaBlankK`) and the data directory with any
@@ -63,11 +70,16 @@ each claim on its names (`dataAreaLeftK`; was `dataAreaLeft`, the whole claims):
 `.first false` row (`dataKeepF`), in a shape every crash keeps as a first start's leftovers. (B4 S17, 2026-12-04, WN-1
 Q4) Or (C) the WAL area holding a blank WAL whose name may not be durable (`walAreaUnnamedK`) and the data directory
 with leftovers from before `wal.Create`. -/
-def wal.bootResLeftK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : IProp GF :=
+def wal.bootResLeftKA (a : WalA GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : IProp GF :=
   iprop(⌜cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝ ∗
-    ((walAreaFreshK (srvWalDirOf cfg.DataDir') ∗ dataAreaLeftK cfg.DataDir' false) ∨
-     (walAreaBlankK (srvWalDirOf cfg.DataDir') ∗ dataAreaLeftK cfg.DataDir' true) ∨
-     (walAreaUnnamedK (srvWalDirOf cfg.DataDir') ∗ dataAreaLeftK cfg.DataDir' false)))
+    ((walAreaFreshAK a (srvWalDirOf cfg.DataDir') ∗ dataAreaLeftK cfg.DataDir' false) ∨
+     (walAreaBlankAK a (srvWalDirOf cfg.DataDir') ∗ dataAreaLeftK cfg.DataDir' true) ∨
+     (walAreaUnnamedAK a (srvWalDirOf cfg.DataDir') ∗ dataAreaLeftK cfg.DataDir' false)))
+
+/-- (hNS H7 (p)) **`wal.bootResLeftKA` at some WAL area**: the WAL's slot over the keep slot with a first start's
+leftovers, its area unnamed. -/
+def wal.bootResLeftK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : IProp GF :=
+  iprop(∃ a : WalA GF, wal.bootResLeftKA a cfg)
 
 /-- **A crash image over the keep slot**: `srvCrashImageAt`'s rows but the exclusive durable ones the slot holds
 at `.restart false false` in its own form (raft's durable state `raftState … S` and the vacancy's crash token, until

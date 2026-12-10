@@ -40,6 +40,18 @@ theorem walNamesOut_of {N : NameSet} {h : NamesH} {names rs ws : List GoString}
     fun b hN => ?_⟩
   exact Nat.le_trans (hsub.count_le b) (by rw [← hperm.count_eq]; exact hcnt b hN)
 
+/-- **No name of the directory parses** when `checkWALNames` kept none (`readWALNames`' `ErrFileNotFound`). -/
+theorem walNames_none_of {N : NameSet} {h : NamesH} {names rs : List GoString}
+    (hex : ∀ b, N.Mem b → ((h.cur !! b).isSome ↔ b ∈ names))
+    (hout : fileutil.ReadDirOut names (fileutil.optsExt []) rs) (hsel : WalNamesSel rs []) :
+    ∀ b, N.Mem b → (h.cur !! b).isSome → ¬ walNameParses b := by
+  obtain ⟨srt, hperm, -, hrs⟩ := hout
+  have hrs' : rs = srt := by rw [hrs]; simp [fileutil.optsExt]
+  subst hrs'
+  intro b hN hs hp
+  have := hsel.2.2 b (hperm.mem_iff.1 ((hex b hN).1 hs)) hp
+  simp at this
+
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 variable [go_gctx : GoGlobalContext]
@@ -76,7 +88,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.readWALNames.wp_proof
     · iapply ownSlice_nil
     try simp only [BigSepL.bigSepL_nil]
     iempintro
-  icases Hr with (⟨%names, %rs, ⟨%herr, %hok, %hex, %hcnt, %hout⟩, Hrs⟩ | ⟨%herr, #Herr, #Hterm⟩)
+  icases Hr with (⟨%names, %rs, ⟨%herr, %hok, %hex, %hcnt, %hout⟩, Hrs⟩ | ⟨⟨%herr, %hfs⟩, #Herr, #Hterm⟩)
   · subst herr
     wp_auto
     wp_apply HCheck lg r rs (DFrac.own 1) $$ [Hrs] as %ws ⟨Hrs, %wl, %hsel, Hws⟩
@@ -84,7 +96,12 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.readWALNames.wp_proof
     try wp_auto
     ihave %Hwl := ownSlice_len _ _ _ $$ Hws
     wp_if_destruct
-    · try wp_auto
+    · have hnil : wl = [] := by
+        apply List.eq_nil_of_length_eq_zero
+        simp at Hwl Hif
+        word
+      subst hnil
+      try wp_auto
       iapply HΦ
       iframe
       iright
@@ -92,6 +109,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.readWALNames.wp_proof
       isplitr
       · ipureintro; rfl
       iframe Hfok Hfterm
+      ipureintro
+      exact Or.inr (walNames_none_of hex hout hsel)
     · have hne : wl ≠ [] := by
         intro he; subst he; apply Hif; simp at Hwl; word
       try wp_auto
@@ -130,7 +149,10 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.readWALNames.wp_proof
     · iexact Herr2
     ihave #Herrs : isPkgInit (PROP := IProp GF) pkg_id.errors $$ []
     · iPkgInit
-    iapply (errIsTerm_of_tree (GoInterface.ok err2)) $$ Herrs Ht2
+    isplitl []
+    · iapply (errIsTerm_of_tree (GoInterface.ok err2)) $$ Herrs Ht2
+    ipureintro
+    exact Or.inl hfs
 
 end proof
 

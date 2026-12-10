@@ -319,25 +319,6 @@ theorem os.OpenFile.wp_dirS (p : GoString) (perm : w32) (R : Roots) (j : Ino) (d
       iright
       ipureintro; exact ⟨(fun h => by cases h), rfl⟩
 
-/-- `os.Open(p)` of the directory `j`, the error explicit: `OpenFile(p, O_RDONLY, 0)`. -/
-theorem os.Open.wp_dirErrS (p : GoString) (R : Roots) (j : Ino) (dq : DFrac) (qc : Qp) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R p dq j ∗ osCallPerm (callKey R p) qc }}
-      (App (Val (@! os.Open)) (Val #p))
-    {{ (f : Loc) (err : GoInterface), RET (PairV #f #err); osPathS R p dq j ∗ osCallPerm (callKey R p) qc ∗
-        ((∃ fd : w64, ⌜err = interface.nil⌝ ∗ os.ownFile f fd p (DFrac.own 1) ∗
-            os.ownOff f (W64 0) ∗ osDirFdS fd j .idle) ∨
-         (∃ e : w64, ⌜e ≠ 0 ∧ f = null⌝ ∗ os.errnoPathErr err e)) }} := by
-  wp_start as ⟨#Hinv, #Hsi, Hp, Hperm⟩
-  ihave #Hsys0 : isPkgInit (PROP := IProp GF) pkg_id.syscall $$ []
-  · iPkgInit
-  ihave #Hsys := syscall.errnoOk_of_isPkgInit $$ Hsys0
-  try wp_auto
-  wp_apply os.OpenFile.wp_dirErrS p (W32 0) R j dq qc $$ [Hinv Hsi Hp Hperm] as %f %err Hr
-  · iframe; (repeat' isplitl []) <;> iassumption
-  try wp_auto
-  iapply HΦ
-  iexact Hr
-
 /-- `os.Open(p)` of the directory `j`: `OpenFile(p, O_RDONLY, 0)`. -/
 theorem os.Open.wp_dirS (p : GoString) (R : Roots) (j : Ino) (dq : DFrac) (qc : Qp) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R p dq j ∗ osCallPerm (callKey R p) qc }}
@@ -398,23 +379,27 @@ theorem os.File.Close.wp_dirS (f : Loc) (fd : w64) (name : GoString) (j : Ino) (
     · iexact Hk
 
 /-- `f.Readdirnames(n)`, `n ≤ 0`, of a shared directory fd not yet read, with a fraction of a claim
-on names `N` of its directory: every name returned is valid; a name of `N` is returned iff it is
-there, at most once; or an error. -/
+on names `N` of its directory and a spine to it (`osPathS`, given back: the directory is in the tree,
+so no `ENOENT`): every name returned is valid; a name of `N` is returned iff it is there, at most
+once; or an error, only where the file system may fail on some inode (`¬ FsNoErrIno`; hNS H7,
+N1-b). -/
 theorem os.File.Readdirnames.wp_dirS (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac)
-    (R : Roots) (j : Ino) (N : NameSet) (dq : DFrac) (h : NamesH) (n : w64) (hn : sint.Z n ≤ 0) :
+    (R : Roots) (dqp : DFrac) (j : Ino) (N : NameSet) (dq : DFrac) (h : NamesH) (n : w64)
+    (hn : sint.Z n ≤ 0) :
     {{ osInv (GF := GF) ∗ osSharedInv R ∗ os.ownFile (GF := GF) f fd name dqf ∗
-        os.ownOff (GF := GF) f (W64 0) ∗ osDirFdS fd j .idle ∗ osNames j N dq h }}
+        os.ownOff (GF := GF) f (W64 0) ∗ osDirFdS fd j .idle ∗ osNames j N dq h ∗
+        osPathS R name dqp j }}
       (App (Val (f @!! go.GoType.PointerType os.File.ty @!! go!"Readdirnames")) (Val #n))
     {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err); os.ownFile f fd name dqf ∗
-        osNames j N dq h ∗
+        osNames j N dq h ∗ osPathS R name dqp j ∗
         ((∃ names : List GoString, ⌜err = interface.nil ∧ (∀ b ∈ names, NameOk b) ∧
               (∀ b, N.Mem b → ((h.cur !! b).isSome ↔ b ∈ names)) ∧
               (∀ b, N.Mem b → names.count b ≤ 1) ∧ names.length ≤ 2 ^ 44⌝ ∗ sl ↦* names ∗
             osDirFdS fd j .done) ∨
-         ((∃ e : w64, ⌜e ≠ 0⌝ ∗ os.errnoPathErr err e) ∗
+         ((∃ e : w64, ⌜e ≠ 0⌝ ∗ os.errnoPathErr err e ∗ ⌜¬ FsNoErrIno⌝) ∗
             ∃ r0 rs, osDirFdS fd j (.reading N r0 rs))) }} := by
   unfold os.ownFile os.ownOff
-  wp_start as ⟨#Hinv, #Hsi, ⟨%inner, #Hf, Hfd, #Hn, #Hnb, #Hap, #Hsys⟩, ⟨%inner', #Hf', Hoff⟩, Hosfd, Hcl⟩
+  wp_start as ⟨#Hinv, #Hsi, ⟨%inner, #Hf, Hfd, #Hn, #Hnb, #Hap, #Hsys⟩, ⟨%inner', #Hf', Hoff⟩, Hosfd, Hcl, Hpth⟩
   ihave #Hf2 := Hf
   iStructNamed Hf2
   try wp_auto
@@ -446,14 +431,17 @@ theorem os.File.Readdirnames.wp_dirS (f : Loc) (fd : w64) (name : GoString) (dqf
   · ipureintro; subst hrs hfresh; simp
   clear hfresh hrs hsl0
   wp_for_bind
-  iloeb as IH generalizing %fresh %rs %r0 %sl0 Hp Hosfd Hsl Hcap Hcl
+  iloeb as IH generalizing %fresh %rs %r0 %sl0 Hp Hosfd Hsl Hcap Hcl Hpth
   wp_for_step
   icases Hp with %Hp
   obtain ⟨hfr, hr0, hin, hcnt, hlen⟩ := Hp
   try wp_auto
   wp_stub os.fsDirReadNext.impl
-  wp_apply wp_osDirReadNextS R fd j N r0 rs fresh dq h hfr hr0 CoPset.subseteq_top
-    CoPset.subseteq_top $$ Hinv Hsi Hosfd Hcl as %v Hcl ⟨%r0', %hr1, %hr2, Hv⟩
+  wp_apply wp_osDirReadNextGenS' R fd j N r0 rs fresh dq h (osPathS R name dqp j)
+    (fun st => st.lookup name = some (.dir j)) False
+    (fun st Γn hR hcoh => osPathS_lookup hR hcoh name dqp j)
+    (fun st _ hl hr => hr (reach_of_lookup hl)) hfr hr0 CoPset.subseteq_top
+    CoPset.subseteq_top $$ Hinv Hsi Hosfd Hcl Hpth as %v Hcl Hpth ⟨%r0', %hr1, %hr2, Hv⟩
   icases Hv with (⟨%b, %hv, Hosfd⟩ | ⟨%hv, Hosfd⟩ | ⟨%e, %hv, Hosfd⟩)
   · obtain ⟨rfl, hb, hbr⟩ := hv
     try wp_auto
@@ -477,7 +465,7 @@ theorem os.File.Readdirnames.wp_dirS (f : Loc) (fd : w64) (name : GoString) (dqf
     try wp_auto
     wp_for_post
     inext
-    iapply IH $$ %false %(b :: rs) %r0' %sl' [] [Hosfd] [Hsl] Hcap Hcl HΦ Hfd [$] [$] [$] [$]
+    iapply IH $$ %false %(b :: rs) %r0' %sl' [] [Hosfd] [Hsl] Hcap Hcl Hpth HΦ Hfd [$] [$] [$] [$]
     · ipureintro
       refine ⟨fun h => absurd h Bool.false_ne_true, fun _ => ?_, ?_, ?_, ?_⟩
       · cases fresh
@@ -513,14 +501,14 @@ theorem os.File.Readdirnames.wp_dirS (f : Loc) (fd : w64) (name : GoString) (dqf
     · rw [List.mem_reverse]
       exact ⟨hall x hx, fun hm => (hin x hm).2 hx⟩
     · rw [List.count_reverse]; exact hcnt x hx
-  · obtain ⟨he, rfl⟩ := hv
+  · obtain ⟨he, rfl, hgn, hio⟩ := hv
     try wp_auto
     by_cases he4 : e = W64 4
     · rw [decide_eq_true he4]
       try wp_auto
       wp_for_post
       inext
-      iapply IH $$ %false %rs %r0' %sl0 [] [Hosfd] Hsl Hcap Hcl HΦ Hfd [$] [$] [$] [$]
+      iapply IH $$ %false %rs %r0' %sl0 [] [Hosfd] Hsl Hcap Hcl Hpth HΦ Hfd [$] [$] [$] [$]
       · ipureintro
         refine ⟨fun h => absurd h Bool.false_ne_true, fun _ => ?_, hin, hcnt, hlen⟩
         cases fresh
@@ -539,7 +527,7 @@ theorem os.File.Readdirnames.wp_dirS (f : Loc) (fd : w64) (name : GoString) (dqf
       · (repeat' isplitl []) <;> iassumption
       iright
       isplitr
-      · iexists e; iframe Herr; ipureintro; exact he
+      · iexists e; iframe Herr; ipureintro; exact ⟨he, fun hni => hgn (hio hni)⟩
       iexists r0', rs
       iexact Hosfd
 

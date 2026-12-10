@@ -11,12 +11,14 @@ backend's open, `bootstrap.go:102`; `blank` at `wal.Create`'s success, `:233`→
 instantiated from the slot. `bootstrapContractK` is its restatement over the slot (the draft's §1 walks the Go code
 with the slot step at each line):
 
-* **pre**, in place of `wal.bootRes cfg`: the callee's side of the leftovers (`wal.bootResLeftK`), the slot at the
+* **pre**, in place of `wal.bootRes cfg`: the callee's side of the leftovers at the witness's WAL area (`wal.bootResLeftKA kp.h.toWalA`), the slot at the
   generation `L` with code's half of its phase at `.first false false false`; the caller's witness `kp` (its caller
   fields, `srvKPayEq`; the key holds of every witness agreeing with it), `γc` pending and the payload's initial
   resource `Ki`; the crash-mode open's mode (`srvFirstMd`, at every inode the open names or creates) with its payload
   step law, saved certificate predicate and certificate law; the caller's laws (O1)-(O3) (`srvOpenKbLaw`,
-  `srvRehandleKbLaw`, `srvPreImgLaw`), which turn the open's outputs into the slot's backend keep;
+  `srvRehandleKbLaw`, `srvPreImgLaw`), which turn the open's outputs into the slot's backend keep; (hNS H7, N4 T4
+  rev. 2, 2026-12-08) the crashed-side token `token γt` at the key's `γo` and the leftover law (O4) `srvOpenLeftLaw`,
+  which the slot's `db` row holds from the open's commit point to the `e` flip (`dbOpenF`);
 * **post**: on success the record at the crash-mode open's tag `some k.i0` and the created WAL `h` (`bootOkK`, six
   rows lent: the WAL's history handle and crash token, the name `db` and the data directory's other halves stay in the
   slot), the witness `k`, the open's commit invariant at the caller's mode, `γc` shot, and code's phase half at
@@ -66,10 +68,14 @@ server's payload (`bkImage.srvKBF`, T1) reads only these; the backend open fixes
 snapshot hook `νk.sd` (the names `νk` are bound at the `n` flip, where `newRaftNode` allocates them), and the WAL
 area (the key `srvKeyF` pins it). (hNS H4 (4b), 2026-12-08; G7 (A)) And raft's arm `νk.x` (the key pins it; the
 caller takes `kp.νk.x` the vacancy's arm, which `newRaftNode`'s allocation gives the names at the flip). (d6 (C),
-2026-12-08) And the payload's floors `γq`, `γpf`. -/
+2026-12-08) And the payload's floors `γq`, `γpf`; (hNS H7, N4 T4 rev. 2, 2026-12-08) and the open's crashed-side
+token name `γo` (allocated with the slot); (hNS H7, (d)+F1 amendment (α), 2026-12-09) and the WAL row's state ghost
+`γw` (allocated with the slot); (hNS H7, (d)+F1 amendment (u)) and the backend file's one-shot `γk`; (hNS H7, T4 rev. 4)
+and the data row's state ghost `γdr` (allocated with the slot). -/
 def srvKPayEq (k kp : SrvKN GF) : Prop :=
   k.γ = kp.γ ∧ k.ρo = kp.ρo ∧ k.νk.sd = kp.νk.sd ∧ k.νk.x = kp.νk.x ∧ k.γd = kp.γd ∧ k.γm = kp.γm ∧ k.γc = kp.γc ∧ k.γi = kp.γi ∧
-    k.h.toWalA = kp.h.toWalA ∧ k.γq = kp.γq ∧ k.γpf = kp.γpf
+    k.γo = kp.γo ∧ k.h.toWalA = kp.h.toWalA ∧ k.γq = kp.γq ∧ k.γpf = kp.γpf ∧ k.γw = kp.γw ∧ k.γk = kp.γk ∧
+    k.γdr = kp.γdr
 
 end witness
 
@@ -136,7 +142,10 @@ variable [MemStorReg GF]
 proves from `bootstrap`'s cores): `bootstrapContractF` with `wal.bootRes cfg` replaced by the leftovers and the slot,
 the caller's witness, mode and laws added to the pre, and the slot's step to `.first false false true` in the post, at
 the slot's generation `L`, extension instances `X`, phase name `γph`, crashed-side token name `γt0`, key `kr` and keeps
-`KbL`/`KbcL` (`SrvCustody.gen`'s). -/
+`KbL`/`KbcL` (`SrvCustody.gen`'s). (hNS H7, T1, 2026-12-08, coordinator-E #84 7503115653; ledger "hNS H7 T1") The
+slot's generation `L` is the wp's own up to the Go context (as `NewServer.arm.law`'s instance `hG := ⟨G, atCtx L⟩`):
+the contract moves the slot's phase, which opening the slot needs `notCrashed` of `L` for, and code has `notCrashed`
+of its own generation only. -/
 def bootstrapContractK (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (ctxs : List (List w8)) (N : Nat) (dir : w64 → List GoString)
     (X : SrvKeepCtx) (L : GooseLocalGS GF) (γph γt0 : GName) (kr : SrvKeepKey GF)
@@ -148,7 +157,12 @@ def bootstrapContractK (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.Se
       -- the snapshot directory's map, the caller's witness, the open's mode and the payload's initial resource
       (γd : GName) (kp : SrvKN GF) (KB : Data → Data → IProp GF) (hKB : ∀ Dl Dn, Timeless (KB Dl Dn))
       (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout γt : GName) (Ki : IProp GF),
-    ⌜γ.snapLoc id = some γd ∧ ∀ k : SrvKN GF, srvKPayEq k kp → ∀ ph, kr ph k⌝ -∗
+    ⌜γ.snapLoc id = some γd ∧ (∀ k : SrvKN GF, srvKPayEq k kp → ∀ ph, kr ph k) ∧
+      -- (hNS H7, T1) the slot is the code's generation's: `bootstrap` moves it (`srvKeepInv_acc` needs `notCrashed`
+      -- of `L`); dist's instance `hG = ⟨G, atCtx L⟩` meets it by `rfl`
+      hG.goose_localGS = { L with goose_go_local_context := hG.goose_localGS.goose_go_local_context } ∧
+      -- (hNS H7, N4 T4 rev. 2) the open's crashed-side token is the slot's (the key's `γo`)
+      γt = kp.γo⌝ -∗
     -- (d6 4a′) the row moves up along the stored index (what the hooks need)
     ⌜bootQMono Q⌝ -∗
     ({{ R ∗ ⌜bootCfgOk cfg ∧ bootCfgFresh cfg U ∧ N + 7 + bootWB ≤ backend.wbInit ∧ storage.dbOpensOk⌝ ∗
@@ -156,21 +170,34 @@ def bootstrapContractK (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.Se
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗
         bootCfgRO cfg U ∗ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
-        -- in place of `wal.bootRes cfg`: the leftovers' callee side, the slot and code's half of its phase
-        wal.bootResLeftK cfg ∗
+        -- in place of `wal.bootRes cfg`: the leftovers' callee side, the slot and code's half of its phase; (hNS H7 (p),
+        -- coordinator-E #84 7542353326) the leftovers at the witness's WAL area
+        wal.bootResLeftKA kp.h.toWalA cfg ∗
         srvKeepInv (lctx := hG.goose_localGS.goose_go_local_context) γ id cfg.DataDir' γd RaftState.init
           (KbL L) (KbcL L) kr γph γt0 L ∗
         srvKeepPh γph (1 : Qp).half (.first false false false) ∗
         -- (T2, T3; Q3) the witness's `γc`, pending (the slot's row holds it from the open on), and the payload's initial
         -- resource (dist: `γi`'s pending half)
         dghostVar kp.γc (DFrac.own 1) (none : Option SrvOpenKeyT) ∗ Ki ∗
+        -- (hNS H7, (d)+F1 amendment (u), coordinator-E #84 7543997377) the backend file's one-shot, pending; (T4 rev. 3,
+        -- G-F2, #84 7547214090) code's half (the row's `dbKeepF` arm holds the other; the open's commit joins and shoots
+        -- it at the open's inode)
+        dghostVar kp.γk (DFrac.own (1 : Qp).half) (none : Option Fs.Ino) ∗
+        -- (hNS H7, (d)+F1 amendment (α), coordinator-E #84 7542444690) code's half of the WAL row's state ghost
+        (∃ (i : Nat) (o : Option WalDur), ghostVar kp.γw (1 : Qp).half (WalRowSt.own i o)) ∗
+        -- (hNS H7, T4 rev. 4 (G-S7b, G-S13; G3), coordinator-E #84 7549400583, 7549709927) code's half of the data
+        -- row's state ghost; (G-S7c (a), coordinator-E #84 7551321537) its snapshot claim has written only `.touch`
+        (∃ x : Fs.Ino × DirCl × DataSub × bbolt.Data, ⌜dataJsTouchOnly x⌝ ∗ ghostVar kp.γdr (1 : Qp).half x) ∗
+        -- (hNS H7, N4: `token γt`, F-N4-5 (a); allocated with the slot, N4 T4 rev. 2) the open's crashed-side token
+        token γt ∗
         -- the crash-mode open: the payload's step law, the saved certificate predicate, the certificate law at every
         -- inode the open names or creates
         kbStepI KB IC ∗ kbSyncI KB Out ∗ savedPredOwn gic DFrac.discard (fun p : Data × Data => IC p.1 p.2) ∗
         savedPredOwn gout DFrac.discard Out ∗
         □ (∀ i0 : Fs.Ino, bootIcLaw γ.cl (bootP (storage.openLimit cfg)) (srvFirstMd KB hKB IC Out gic gout γt i0) Q) ∗
         -- the caller's laws
-        srvPreImgLaw KB Ki ∗ srvOpenKbLaw (KbL L) kp KB IC Out gic gout γt ∗ srvRehandleKbLaw (KbL L) ∗
+        srvPreImgLaw KB Ki ∗ srvOpenLeftLaw KB kp.γc ∗ srvOpenKbLaw (KbL L) kp KB IC Out gic gout γt ∗
+        srvRehandleKbLaw (KbL L) ∗
         srvTermPos γ.cl ∗
         -- (d6 4a′) the row at a first start's stored index `0`
         Lk.B ∗ (∀ γB : backend.BNames, Ir γB) ∗ (∀ γB : backend.BNames, Q γB (W64 0)) }}

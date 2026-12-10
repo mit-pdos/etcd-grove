@@ -59,7 +59,9 @@ variable [MemStorReg GF]
 /-- **`bootstrap.spec` at `etcd_safe`'s deployment shape** (see the file header): one peer URL per
 initial-cluster entry, at most `etcd_dist.typed.maxMembers` entries, this member's peer URLs its entry's, one client URL, and the
 round-tripper contract `bootRTOk` for the other members' peer URLs, and (B4, interim) a first start's leftovers
-`wal.bootResLeftD` in place of `wal.bootRes`; otherwise `bootstrap.spec`'s premises, precondition and post. -/
+`wal.bootResLeftD` in place of `wal.bootRes`; otherwise `bootstrap.spec`'s premises, precondition and post, its
+last conjunct `∃ H, bootNetOk H cfg U` included (hNS H7 (n), 2026-12-09, the ledger's entry of that date: N5 had added
+it to `bootstrap.spec` only; the dist callers derive it from `bootRTOk`, `etcd_dist.bootNetOk_of_bootRTOk`). -/
 abbrev bootstrap.specDist [π : Net.NetProtoGS] : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (N : Nat)
     (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
@@ -91,7 +93,11 @@ abbrev bootstrap.specDist [π : Net.NetProtoGS] : Prop :=
       -- (d6 §13.10, 2026-12-05) the caller's link (its boot part) and row (at every backend's names):
       -- `bootstrap` puts the link into the apply protocol's invariant and the row into the boot backend's
       -- batch-lock resource
-      Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
+      Lk.B ∗ (∀ γB : backend.BNames, Ir γB) ∗
+      -- (hNS H7, N5, 2026-12-08, the ledger's entry of that date) the other members' peer addresses set up on some
+      -- network (`bootNetOk`), to which `isMemberBootstrapped` sends `GET /members` (`bootstrapCluster.spec`'s
+      -- first-start arm); vacuous for a one-member cluster (`bootNetOk_lone`)
+      (∃ H : http.HttpNet GF, bootNetOk H cfg U) }}
     (App (Val (@! bootstrap)) (Val #cfg))
   {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
       ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗

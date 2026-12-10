@@ -2381,6 +2381,20 @@ inductive BMode (hlc : HasLC) (GF : BundledGFunctors) where
       (gic gout : GName) (γt : GName)
       (hlc_eq : hlc = HasLC.hasLC) (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn)) : BMode hlc GF
 
+/-- (hNS H7, N4, 2026-12-08) **A backend open's mode before the file's inode is known**: `BMode` without the crash
+mode's inode, which the open fixes (the file the name holds, or the one `os.OpenFile` creates). `at i0`: the mode at
+the inode. -/
+inductive BModeF (hlc : HasLC) (GF : BundledGFunctors) where
+  | plain : BModeF hlc GF
+  | crash (KB : Data → Data → IProp GF) (IC : Data → Data → IProp GF) (Out : Data → IProp GF)
+      (gic gout : GName) (γt : GName) (hlc_eq : hlc = HasLC.hasLC) (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn)) :
+      BModeF hlc GF
+
+/-- The mode at the inode `i0`. -/
+def BModeF.at : BModeF hlc GF → Fs.Ino → BMode hlc GF
+  | .plain, _ => .plain
+  | .crash KB IC Out gic gout γt h hK, i0 => .crash i0 KB IC Out gic gout γt h hK
+
 /-- **The commit invariant's content in crash mode**: the record at the committed data `Dc` (fallback `Dl`) with
 the payload, the readers' lower bound and the registrations, as `cmtBody`'s; or the backend stopped, the record
 kept (for `Close`), and once `Close` took the record (bbolt's W5), the token back with the payload and the durable

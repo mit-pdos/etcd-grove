@@ -93,15 +93,17 @@ theorem wp_nodesLitE {s : Stuckness} {E : CoPset} (ns : List GoString) (Ψ : val
   subst Hvs
   iapply H $$ Hsl
 
-/-- **The deployment's literal evaluates, with six later credits** (P4-21, B4R-10): `deploymentLit d` evaluates,
+/-- **The deployment's literal evaluates, with ten later credits** (P4-21, B4R-10): `deploymentLit d` evaluates,
 without panicking, to a Go value holding `d` (`deploymentRepr`, persistent), and six of its pure steps give a
 later credit each (P4's generation slot: the boot strips `memberGen`'s later, allocates the keep slot, with two
-for the restart keep's closed arm, and closes the slot with them). -/
-theorem wp_deploymentLit_lc {s : Stuckness} {E : CoPset} (d : Deployment) (Φ : val → IProp GF) :
-    iprop(∀ v : deployment.Deployment, deploymentRepr v d -∗ £ 6 -∗ Φ #v) ⊢
+for the restart keep's closed arm, and closes the slot with them; #92 F10, 2026-12-09: four more for the robust
+scaffold's crash law, `crashCredits`, deposited in the generation slot's booted arm). -/
+theorem wp_deploymentLit_lc10 {s : Stuckness} {E : CoPset} (d : Deployment) (Φ : val → IProp GF) :
+    iprop(∀ v : deployment.Deployment, deploymentRepr v d -∗ £ 10 -∗ Φ #v) ⊢
       WP (deploymentLit d) @ s; E {{ Φ }} := by
   iintro HΦ
   simp only [deploymentLit]
+  wp_pure_lc Hl9
   wp_pures
   -- `Members`
   wp_bind (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType deployment.Member.ty))))
@@ -114,6 +116,8 @@ theorem wp_deploymentLit_lc {s : Stuckness} {E : CoPset} (d : Deployment) (Φ : 
   imod (ownSlice_persist _ _ _) $$ Hm with Hm
   wp_pure_lc Hl5
   wp_pure_lc Hl6
+  wp_pure_lc Hl7
+  wp_pure_lc Hl10
   wp_pures
   -- `Workloads`
   wp_bind (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType deployment.Workload.ty))))
@@ -125,6 +129,7 @@ theorem wp_deploymentLit_lc {s : Stuckness} {E : CoPset} (d : Deployment) (Φ : 
   subst Hwvs
   imod (ownSlice_persist _ _ _) $$ Hw with Hw
   wp_pure_lc Hl4
+  wp_pure_lc Hl8
   wp_pures
   -- `Nodes`
   wp_bind (App (Val (GoInstruction (CompositeLiteral
@@ -138,8 +143,12 @@ theorem wp_deploymentLit_lc {s : Stuckness} {E : CoPset} (d : Deployment) (Φ : 
   wp_pure_lc Hl2
   wp_pure_lc Hl3
   wp_pures
-  ihave Hlc : £ 6 $$ [Hl1 Hl2 Hl3 Hl4 Hl5 Hl6]
-  · iapply (lc_split (n := 5) (m := 1)).2; iframe Hl6
+  ihave Hlc : £ 10 $$ [Hl1 Hl2 Hl3 Hl4 Hl5 Hl6 Hl7 Hl8 Hl9 Hl10]
+  · iapply (lc_split (n := 9) (m := 1)).2; iframe Hl10
+    iapply (lc_split (n := 8) (m := 1)).2; iframe Hl9
+    iapply (lc_split (n := 7) (m := 1)).2; iframe Hl8
+    iapply (lc_split (n := 6) (m := 1)).2; iframe Hl7
+    iapply (lc_split (n := 5) (m := 1)).2; iframe Hl6
     iapply (lc_split (n := 4) (m := 1)).2; iframe Hl5
     iapply (lc_split (n := 3) (m := 1)).2; iframe Hl4
     iapply (lc_split (n := 2) (m := 1)).2; iframe Hl3
@@ -154,6 +163,18 @@ theorem wp_deploymentLit_lc {s : Stuckness} {E : CoPset} (d : Deployment) (Φ : 
   iframe Hw
   iexists ss
   iframe
+
+/-- **The deployment's literal evaluates, with six later credits** (P4-21, B4R-10; `wp_deploymentLit_lc10` with four
+dropped): `deploymentLit d` evaluates, without panicking, to a Go value holding `d` (`deploymentRepr`, persistent), and
+six of its pure steps give a later credit each (P4's generation slot). -/
+theorem wp_deploymentLit_lc {s : Stuckness} {E : CoPset} (d : Deployment) (Φ : val → IProp GF) :
+    iprop(∀ v : deployment.Deployment, deploymentRepr v d -∗ £ 6 -∗ Φ #v) ⊢
+      WP (deploymentLit d) @ s; E {{ Φ }} := by
+  iintro HΦ
+  iapply wp_deploymentLit_lc10
+  iintro %v #Hr Hlc
+  icases (lc_split (n := 6) (m := 4)).1 $$ Hlc with ⟨Hlc, -⟩
+  iapply HΦ $$ Hr Hlc
 
 /-- **The deployment's literal evaluates**: `deploymentLit d` evaluates, without panicking, to a Go
 value holding `d` (`deploymentRepr`, persistent); `wp_deploymentLit_lc` without its credits. -/

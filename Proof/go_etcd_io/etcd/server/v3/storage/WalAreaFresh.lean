@@ -29,7 +29,7 @@ none of which names an entry. What a faithful `bootstrap` makes the backend's an
 (`bootOk`'s `Hpath`, `Hsfree`: their claims are in this root's tree, `config.backendPathOf d`). Allocated with
 the WAL area (`etcdWalAreasInit`). (2026-11-23, claim #34, approved by the owner via the coordinator) Also the
 dispenser of the call permission above the roots (`Fs.osAboveInv`, persistent, the mode switch's): `bootstrap`'s
-`TouchDirAll(DataDir)` syncs the root's parent, above the roots (`TouchDirAll.specExisting`); and `d` shorter
+`TouchDirAll(DataDir)` syncs the root's parent, above the roots (`TouchDirAll.spec` (`.dir`)); and `d` shorter
 than `PATH_MAX` (4096 bytes: `IsDirWriteable`'s `filepath.Join` bound; the members' `memberDataDir`s are, by
 their WAL directories' `Fs.DirFits`).
 -/
@@ -75,6 +75,29 @@ theorem walAreaFreshA_facts (a : WalA GF) (dir : GoString) :
   iunfold walAreaFreshA
   iframe Hr
   ipureintro; exact hp
+
+/-- **The fresh WAL area `a` without its crash token and disk fragment** (hNS H7, N6: `wal.Create.specSrv`'s pre, whose
+client keeps `WalFs.walCrashTok` and `WalFs.walAbsent a.dir` itself; `walAreaFreshA`'s other rows). -/
+def walAreaFreshAK (a : WalA GF) (dir : GoString) : IProp GF :=
+  iprop(⌜a.dir = dir ∧ WalFs.InArea a.r a.dir go!"wal" ∧ cleanAbsPath a.r ∧ a.Sio.path a.dir⌝ ∗
+    (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+     iprop(WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r ∗ WalFs.dirDurable a.r ∗
+      Fs.osPathS a.R a.r (DFrac.own 1) a.jr ∗ WalFs.walAreaRes a.jr ∗
+      Fs.osCallPerm (Fs.callKey a.R a.r) 1 ∗ WalFs.walUnlockedTok)))
+
+/-- `walAreaFreshA` is `walAreaFreshAK` with the crash token and the disk fragment (hNS H7, N6). -/
+theorem walAreaFreshA_iffK (a : WalA GF) (dir : GoString) :
+    walAreaFreshA a dir ⊣⊢ walAreaFreshAK a dir ∗
+      (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+       iprop(WalFs.walCrashTok ∗ WalFs.walAbsent a.dir)) := by
+  unfold walAreaFreshA walAreaFreshAK
+  constructor
+  · iintro ⟨%hp, Ho, Hd, Hp, Hr, Hc, Hu, Hk, Ha⟩
+    iframe Ho Hd Hp Hr Hc Hu Hk Ha
+    ipureintro; exact hp
+  · iintro ⟨⟨%hp, Ho, Hd, Hp, Hr, Hc, Hu⟩, Hk, Ha⟩
+    iframe Ho Hd Hp Hr Hc Hu Hk Ha
+    ipureintro; exact hp
 
 /-- **A fresh WAL area whose WAL directory is `dir`** (see the file header): `walAreaFreshA` at some area
 (definitionally T1's text). -/

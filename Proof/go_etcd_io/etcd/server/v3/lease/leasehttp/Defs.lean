@@ -65,7 +65,10 @@ one at any body on the keep-alive path (`LeasePrefix`) and at a `leaseTTLBodyOk`
 2026-12-04: what a forwarding member's `leaseTimeToLive` decodes; was: any body), and the
 headers the handler commits are the protocol's: none, then `Content-Type` set to anything, and the
 server's own `Connection: close` (`http.MaxBytesReader` past its limit,
-`notes/axiom-review/http-connclose.md`). -/
+`notes/axiom-review/http-connclose.md`). (lease 7(b) Phase A, 2026-12-09, coordinator-E #84 7554378994) And its
+request knowledge of a `POST` to the time-to-live path gives a body with the time-to-live request set
+(`rafthttp`'s `raftLeaseReqOk`): what the handler's `nil`-request arm needs
+(`nonissues/etcd-leasehttp-internal-nil-ttlreq-panic.md`). -/
 def leaseProtoOk (P : http.Proto GF) : Prop :=
   ∀ R : http.HReq, leasePath R →
     ¬ P.streamed R ∧
@@ -74,7 +77,8 @@ def leaseProtoOk (P : http.Proto GF) : Prop :=
     (∀ (γk : GName) (w : List w8), leaseTTLBodyOk w → ⊢ P.resp R γk (W64 200) w) ∧
     P.rhdr R [] ∧
     (∀ hs v, P.rhdr R hs → P.rhdr R (http.hdrSet hs go!"Content-Type" v)) ∧
-    (∀ hs, P.rhdr R hs → P.rhdr R (http.hdrSet hs go!"Connection" go!"close"))
+    (∀ hs, P.rhdr R hs → P.rhdr R (http.hdrSet hs go!"Connection" go!"close")) ∧
+    (∀ γk : GName, P.req R γk ⊢ ⌜raftLeaseReqOk R⌝)
 
 /-- **`waitch()` returns a broadcast channel** (persistent). -/
 def waitchOk (wc : GoFunc) : IProp GF :=
@@ -205,7 +209,7 @@ theorem raftProto_leaseProtoOk (Rh : RaftHttp GF) : leaseProtoOk (raftProto Rh) 
       exact hstr h.2
   refine ⟨fun h => hsnap h.2.1, fun γk st w hst => ?_, fun γk w hp => ?_, fun γk w hw => ?_,
     verHdrOk_nil, fun hs v h => verHdrOk_set hs _ v (by decide) h,
-    fun hs h => verHdrOk_set hs _ _ (by decide) h⟩
+    fun hs h => verHdrOk_set hs _ _ (by decide) h, fun γk => raftProto_req_leaseInternal Rh R γk⟩
   · have h200 : st ≠ W64 200 := by
       intro h; subst h; simp [leaseErrStatuses] at hst
     have h403 : st ≠ W64 403 := by

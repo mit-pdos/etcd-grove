@@ -262,7 +262,8 @@ abbrev txnReadAns (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log)
 /-- **A successful writing `Txn` of `t`, at the handler's level** (`txnAppliedOk` but the
 header's fields): the request the proposed data decode to, applied by the apply thread at `x`,
 the response the transaction's, the header's revision `r` its write revision; (#81 D12kv, 2026-12-05) the reply's runtime cells (`txn.txnRespRt`,
-`txnAppliedOk`'s). -/
+`txnAppliedOk`'s); (2026-12-09, `txn.Commit.spec`'s lease) `txnAppliedOk`'s lease liveness of a transaction that
+committed (`PathsLeaseOk` at the table `lt`). -/
 def txnAppliedAns (E : apply.AEnv GF) (γw : ReadNames) (F : mvcc.Log) (t : TxnModel)
     (Q : KVState → IProp GF) (resp : Loc) (r : w64) : IProp GF :=
   iprop(∃ (tw : txn.TxnModelW) (hm : apply.HeaderModel) (rq' : apply.IRRModel) (t' : TxnModel)
@@ -278,7 +279,9 @@ def txnAppliedAns (E : apply.AEnv GF) (γw : ReadNames) (F : mvcc.Log) (t : TxnM
     apply.txnOutcomeIs x.log t' skip resp GoInterface.nil (.applied l false) ∗ txn.txnRespRt resp ∗
     srvApi.kvLogLb E.γs x'.log ∗ revMinted E x.log x'.log ∗ appliedWit γw x'.log ∗
     E.Nx x'.log ∗ ⧖ (mvcc.logCh x'.log) ∗ ⌜mvcc.LogWf' x'.log ∧ x'.log.length + 3 ≤ 2 ^ 63⌝ ∗
-    (∃ lt, ⌜γw.kv.lm = .none → lt = []⌝ ∗ Q (kvStateOf x.log lt)))
+    (∃ lt : LeaseTable, ⌜(γw.kv.lm = .none → lt = []) ∧
+        (l ≠ x.log → txn.PathsLeaseOk (mvcc.stateAfter x.log) lt.ids
+          (t'.branch (txn.txnOk (mvcc.stateAfter x.log) t')))⌝ ∗ Q (kvStateOf x.log lt)))
 
 /-- **A client's update, deposited with a call** (2026-10-14, unit T1; 2026-10-15, unit T2: over
 the whole state): none, a write's update for the KV operation `o` with result `Q` (`kvOpAu`: a

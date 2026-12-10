@@ -158,7 +158,7 @@ theorem memberFirstCrashFTP_law_holds (C : etcd_dist.MemberCl)
   obtain ⟨⟨r', hγ⟩, hdir, hmd, -, -, hkjd, hr, -⟩ := hk
   -- the WAL area's file-system instance is the program's (`HasExt`'s `sem_eq`)
   obtain ⟨γk, ρo, ⟨⟨ext, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, rt, dir, fits, covP⟩, inj, w, γw, md, γh⟩,
-    νk, cid, γb, ki0, Dl, Dn, J, γd', γm, jd, γc, γi, γq, γpf⟩ := k
+    νk, cid, γb, ki0, Dl, Dn, J, γd', γm, jd, γc, γi, γo, γq, γpf, γrw, γrk, γrdr⟩ := k
   have hS : Sf = ext := Hf.sem_eq.symm.trans has.sem_eq
   subst hS
   simp only at hγ hdir hmd hkjd hr
@@ -182,11 +182,11 @@ theorem memberFirstCrashFTP_law_holds (C : etcd_dist.MemberCl)
   icases HKb with ⟨-, HKB⟩
   imod hBF ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩ V' _ Q hA1 $$ HKB Hcr Hrest
     with ⟨%i0, %D', %hdb, Hrest, Hfile, -, -⟩
-  ihave Hdbl : dbLeft (hG := ⟨G, etcd_dist.atCtx ⟨fl', lc', nh', gs', th', cr'⟩⟩) i0 true $$ [Hfile]
-  · iunfold dbLeft
+  ihave Hdbl : dbLeftK (hG := ⟨G, etcd_dist.atCtx ⟨fl', lc', nh', gs', th', cr'⟩⟩) i0 true $$ [Hfile]
+  · iunfold dbLeftK
     icases Hfile with (Hf | ⟨-, Hf⟩)
-    · iright; iright; iexists D'; iframe Hf; ipureintro; exact Or.inl rfl
-    · iright; ileft; iexact Hf
+    · iright; iexists D'; iright; iframe Hf; ipureintro; rfl
+    · ileft; iexact Hf
   have hDw : ∀ i ∈ [i0], ¬ WalFs.InAreaDir V'.now jr i := by
     intro i hi
     simp only [List.mem_singleton] at hi
@@ -208,11 +208,11 @@ theorem memberFirstCrashFTP_law_holds (C : etcd_dist.MemberCl)
   letI : CrashGS GF := (⟨fl, lc', nh, gs, th, cr⟩ : GooseLocalGS GF).goose_crashGS
   imod memberAreas_crashLeftGR (G := G) ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩
     ⟨⟨Sf, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, rt, dir, fits, covP⟩, inj, w, γw, md, γh⟩ true true
-    iprop(⌜(cfg.DataDir', jd) ∈ R ∧ walk V'.now (.dir jd) [go!"member", go!"snap"] = some (.dir J) ∧
-      V'.now.entry J go!"db" = some (.file i0)⌝ ∗ dbLeft (hG := ⟨G, etcd_dist.atCtx ⟨fl', lc', nh', gs', th', cr'⟩⟩) i0 true)
+    γc γo γrk γrdr iprop(⌜(cfg.DataDir', jd) ∈ R ∧ walk V'.now (.dir jd) [go!"member", go!"snap"] = some (.dir J) ∧
+      V'.now.entry J go!"db" = some (.file i0)⌝ ∗ dbLeftK (hG := ⟨G, etcd_dist.atCtx ⟨fl', lc', nh', gs', th', cr'⟩⟩) i0 true)
     _ _ cfg.DataDir' ⟨hdir, hin, hcl, hsio⟩ Q hQ V' [i0] hDw hDd hr hrb walSrvMr_encState_lt ⊤
     CoPset.subseteq_top CoPset.subseteq_top
-    (fun jd' ms n Dx hjd hR => dbStep_true Q _ _ V' ⊤ R cfg.DataDir' jd' jd J i0 ms n true Dx hjd hR)
+    (fun jd' ms n Dd Dx hjd hR => dbStep_true Q _ _ V' ⊤ R cfg.DataDir' jd' jd J i0 ms n true Dd γc γo γrk Dx hjd hR)
     (fun W' => walRow_fresh_crash (hG := hG) _ id νk _ W' cid hmd)
     $$ Hwk [Hinv Hlc2 Htk Hst Hvw] Hdk [Hdbl] Hcr Hosi Hrest
     with ⟨%D1, Hareas, -, -, -, -, -, -, HrS⟩

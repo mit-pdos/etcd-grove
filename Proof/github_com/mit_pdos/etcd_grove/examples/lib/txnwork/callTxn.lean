@@ -195,7 +195,7 @@ theorem callTxn.wp_proof (hWT : context.WithTimeoutBackground.spec (GF := GF) (h
       simp only [zOut]
       iapply ownSlice_nil
     · ipureintro
-      exact ⟨hok, hrel, hrev, hfits, hlog, hlog', hnr, hnone⟩
+      exact ⟨hok, hrel, hrev, hfits, hlog, hlog', hnr, hnone.2⟩
   · obtain ⟨Hne, Hnull⟩ := Herr
     ispecialize Hd $$ %trivial
     iunfold kvErr at Hke

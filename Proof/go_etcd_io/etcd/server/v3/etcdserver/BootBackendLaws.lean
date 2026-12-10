@@ -6,7 +6,12 @@ as the server carries it (`bootstrapBackend.metaSnap.rows`). Lean-first.
 -/
 module
 
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackend
+-- (hNS H7, N4) the spec's vocabulary, not the spec: `bootstrapBackend.spec`'s module imports `BootKB`, which imports this
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootParts
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootBackendR
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.recoverSnapshot
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BuildLemmas
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootLeft
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapApplyDefs
 
 @[expose] public section

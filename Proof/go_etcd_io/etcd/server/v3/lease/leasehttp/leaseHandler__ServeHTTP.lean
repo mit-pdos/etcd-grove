@@ -168,20 +168,23 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clock
     ihave #Heof0 := io.eof_of_init $$ Hio
     iunfold errors.newVar at Heof0
     icases Heof0 with ⟨%xe, #Heof, -⟩
-    ihave #Hrk := http.bodyReader_readerOkUntil hBodyRead ri R
+    -- (lease 7(b)) the body's reader at the error predicate with `EOF` only at the whole body
+    ihave #Hrk := http.bodyReader_readerOkUntilEOF hBodyRead ri R
       (interface.mkOk (go.GoType.PointerType errors.errorString.ty) #xe) $$ [Heof]
     · unfold http.ioEOF; iexact Heof
     ihave #Hro := http.readerOkUntil_mono io.keepOut io.scratchOut _ _ _ _ io.keepOut_scratchOut $$ Hrk
     wp_apply hMBR (GoInterface.ok wi) ri (http.bodyReader (GoInterface.ok ri) R)
         (fun r => iprop(http.bodyReader (GoInterface.ok ri) R r ∨ http.bodyFailed (GoInterface.ok ri) R r))
-        (fun _ e => http.mbErrTree e) (W64 65536) [] $$ [$Hro $Hbody $Hhd]
+        (fun r e => iprop(http.mbErrTree e ∗
+          ⌜e = interface.mkOk (go.GoType.PointerType errors.errorString.ty) #xe → r = R.body⌝))
+        (W64 65536) [] $$ [$Hro $Hbody $Hhd]
       as %lr ⟨%S', %HS'b, #Hlr, HS', #Hback⟩
-    · iintro !> %r0 %e0 He; iexact He
+    · iintro !> %r0 %e0 ⟨He, -⟩; iexact He
     have hbnd : ∀ r', S' r' ⊢ ⌜r'.length < 2 ^ 60⌝ := fun r' =>
       (HS'b r').trans (pure_mono (fun h => by
         have : sint.nat (W64 65536) = 65536 := rfl
         omega))
-    wp_apply hRA lr S' (fun _ e => http.mbErrTree e) [] _ hbnd $$ [$HS'] as %sl %err ⟨%ys, Hsl, HS', Hres⟩
+    wp_apply hRA lr S' _ [] _ hbnd $$ [$HS'] as %sl %err ⟨%ys, Hsl, HS', Hres⟩
     · iframe #
     -- the body's reader and the header map back (`Connection: close` set if the limit was hit)
     ihave ⟨%r', %hs', %Hpre', Hbody, Hhd, %Hhs'⟩ := Hback $$ HS'
@@ -194,9 +197,11 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clock
     have Hrdy : (H.proto a).rhdr R hs' ∧ http.respHdrsOk hs' := by
       rcases Hhs' with rfl | rfl
       · exact ⟨Hrh0, http.respHdrsOk_nil⟩
-      · refine ⟨(Hproto R Hpath).2.2.2.2.2.2 _ Hrh0, ?_⟩
+      · refine ⟨(Hproto R Hpath).2.2.2.2.2.2.1 _ Hrh0, ?_⟩
         exact http.respHdrsOk_hdrSet _ _ _ http.respHdrsOk_nil (by decide) (by decide)
     icases Hres with (⟨%Herr, #HEe⟩ | ⟨%Herr, #HEe⟩)
+    -- (lease 7(b)) read whole (`EOF`): the bytes are the body
+    all_goals icases HEe with ⟨#HEe, #HEof⟩
     · -- the body read whole: the `switch` on the path
       subst Herr
       ihave Hlh : (go_etcd_io.etcd.server.v3.lease.leasehttp.leasehttpInit : IProp GF) $$ []
@@ -394,7 +399,7 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clock
             iframe Htok
             unfold http.handlerDone; ileft; iexists _, _; iexact Hw
           | nil =>
-          ihave ⟨%c, Hc, -⟩ := Hdec $$ %rfl
+          ihave ⟨%c, Hc, %Hcw⟩ := Hdec $$ %rfl
           -- `select { case <-h.waitch(): case <-time.After(applyTimeout): 408 }`
           iunfold leasehttp.waitchOk at Hwc
           wp_auto_lc 2
@@ -418,7 +423,24 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clock
             iunfold EtcdPb.leaseIntReqOwnP at Hc
             icases Hc with ⟨%sc, %ph, %qv, Hq, %Hqv, #Hopt, -⟩
             cases hreq : c.ttlReq with
-            | none => sorry -- see `nonissues/etcd-leasehttp-internal-nil-ttlreq-panic.md`
+            | none =>
+              -- (lease 7(b)) unreachable: the body is the request's (`EOF` at the whole body), which `a`'s protocol
+              -- gives a time-to-live request (`leaseProtoOk`'s request clause, `□ req`), and decoding gives it back
+              -- the bytes read are the body (`EOF` from the body's reader, through `MaxBytesReader`)
+              ihave ⟨-, %Hwhole⟩ := HEof $$ %(interface.mkOk (go.GoType.PointerType errors.errorString.ty) #xe) [] %rfl
+              · unfold http.ioEOF; iexact Heof
+              -- the request knowledge of `a`'s protocol: a time-to-live request in the body
+              ihave %Hlr := (Hproto R Hpath).2.2.2.2.2.2.2 γk $$ Hrq
+              exfalso
+              have hys : ys = R.body := by simpa using Hwhole
+              have hm : R.meth = go!"POST" := by assumption
+              obtain ⟨c', hc', hu', hs'⟩ := Hlr ⟨hm, by assumption⟩
+              obtain ⟨-, -, -, huniq⟩ := Hcw
+              have hcc : c = c' :=
+                huniq c' trivial ((EtcdPb.pbLeaseIntReqC_ufValid c').2 hu') (by rw [hys, hc']; rfl)
+              rw [hcc] at hreq
+              rw [hreq] at hs'
+              exact absurd hs' (by decide)
             | some o =>
             iunfold EtcdPb.optTtlReq at Hopt
             iunfold EtcdPb.leaseTTLReqRoC at Hopt
