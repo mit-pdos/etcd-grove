@@ -664,6 +664,12 @@ theorem leaseEnts_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
 -- END LEASE2
 
 -- BEGIN LAW
+/-- **In lease mode `.none` the lease table names no lessor** (Condition L in Lean, hServe 2026-12-10): its entries
+are `LeaseLeases` at `etcdLeaseLeasesSpecAnyW` and `LeaseTimeToLive` at `etcdLeaseTTLSpecV`, neither of which reads
+`γl` (`etcdLeaseSvc`, `S2Interim.lean`). -/
+theorem etcdLeaseSvc_none_indep (γl γl' : GName) :
+    etcdLeaseSvc (GF := GF) γl .none = etcdLeaseSvc γl' .none := rfl
+
 /-- **`Serve_dist.servesOff.law`** (see the file header): the table's entries by kind, the KV entries from
 `kvNR.law` (`kvEnts_served`), the Lease entries from the member's run contracts in its mode
 (`leaseEnts_served`), the `Watch` entry from the watch chain (`watchEnt_served`) at the member id the peer
@@ -751,9 +757,13 @@ theorem Serve_dist.servesOff_law_holds [ExtSemantics clockExt] [ClockSemOk] [Has
       rw [hl] at he
       have he' := Option.some.inj he
       subst he'
-      rw [← hls] at hl
+      -- the member's lessor where the table reads it; in mode `.none` the table names none
+      have hl' : etcdLeaseSvc (GF := GF) (mvcc.api.mvccLeases E.γ) Γ.kv.lm name = some e := by
+        by_cases hnone : Γ.kv.lm = .none
+        · rw [hnone] at hl ⊢; rw [etcdLeaseSvc_none_indep _ (Γ.ls mid)]; exact hl
+        · rw [hls hnone]; exact hl
       iapply Hlse
-      ipureintro; exact hl
+      ipureintro; exact hl'
     | none =>
       rw [hl] at he
       unfold etcdWatchSvc at he

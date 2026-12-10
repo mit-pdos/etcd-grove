@@ -102,6 +102,36 @@ abbrev Serve_dist.specCanon : Prop :=
       (Val #a))
   {{ (err : GoInterface), RET #err; True }}
 
+/-- **`Serve(s, a)` on an auth-off member in lease mode `.none` with no workload: theorem A's instance of
+`Serve_dist.specCanon`** (hServe, coordinator-E #92 7587361108; ledger 2026-12-10). Theorem A (`member_crash_boot_R`,
+`member_crash_boot`) serves only there: the cluster view `c.view false` (auth off), its lease mode `.none`
+(`memberClOk`), workload `none`, keep mode `K = true` at a crash boot, and the lessor name its `NewServer` step chose.
+`specCanon` stays the one canonical spec: this is its instance (`Serve_dist.specCanon_instOffNone`), with the auth
+setting, the lease mode and the workload premises in place of substitutions, so the text is `specCanon`'s, and with two
+deployment premises its auth-off arm lacks, both from the top level's `EtcdEnv` (`repliesFit`, `leasePeers`):
+* `grpcRepliesFit` unconditionally (E's ruling 2, option (ii)): the auth-off route builds `grpcServeTokAt` from it;
+  it leaves this precondition once `grpcRepliesBounded` is proved for the auth-off table (#81 W8, FIT steps 5-6);
+* `leasePeersOk` (#92 7587456267): the `.none` table keeps `LeaseTimeToLive`, and a follower's `leaseTimeToLive`
+  forwards to the leader's peer URLs in every lease mode (`server/etcdserver/v3_server.go:637-697` at the fork
+  `94728676f`), the path `leasePeersOk` covers (`issues/etcd-leasehttp-timetolive-nil-response-panic.md`).
+The lessor name `γl` is free: Condition L's gate is vacuous here (`Γ.auth = false`, `Γ.kv.lm = .none`), and the `.none`
+lease entries name no lessor (`etcdLeaseSvc_none_indep`). -/
+abbrev Serve_dist.specCanonOffNone : Prop :=
+  ∀ [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF (2 ^ 48)]
+    [π : NetProtoGS] (s : Loc) (a : GoString) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
+    (mid : w64) (Γ : DistView) (γl : GName) (K : Bool),
+  Γ.auth = false → Γ.kv.lm = .none → leasePeersOk →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
+      zapLoggerOk lg ∗
+      ⌜v3rpc.ServerMethodSets ∧ apply.backendUnderQuota ∧ grpcRepliesFit ∧ srvLevels (GF := GF) ∧
+        kvCongr ρ.rd.kv Γ.kv⌝ ∗
+      etcdstart.memberUpLK K s ρ E₀ lg γn mid Γ.kv.lm γl ∗
+      kvWlIsM Γ.auth Γ.kv none ∗
+      etcdAddrAtW (Gg := hG.goose_globalGS) a Γ none mid }}
+    (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Serve)) (Val #s))
+      (Val #a))
+  {{ (err : GoInterface), RET #err; True }}
+
 end spec
 
 section corollaries
@@ -131,6 +161,29 @@ theorem Serve_dist.specCanon_inst (h : Serve_dist.specCanon (GF := GF) (hG := hG
       iapply etcdstart.memberUpL_K $$ Hm
     · simp only [↓reduceIte]
       iexact Hm
+  iintro !> %err -
+  iapply HΦ
+  ipureintro; trivial
+
+/-- **Theorem A's `Serve` is the canonical one at auth off, lease mode `.none`, no workload** (the gate and the
+auth-on names' premise are vacuous; the guarded `grpcRepliesFit` is given; `leasePeersOk` unused). -/
+theorem Serve_dist.specCanon_instOffNone (h : Serve_dist.specCanon (GF := GF) (hG := hG)) :
+    Serve_dist.specCanonOffNone (GF := GF) (hG := hG) := by
+  intro _ _ π s a ρ E₀ lg γn mid Γ γl K hA hlm _
+  wp_start_folded as Hpre
+  icases Hpre with ⟨Hz, %Hp, Hm, #Hpin, Ha⟩
+  iapply (h s a ρ E₀ lg γn mid Γ none γl K
+    (fun h' => False.elim (h'.elim (fun h'' => by rw [hA] at h''; cases h'') (fun h'' => h'' hlm)))
+    (fun h' => by rw [hA] at h'; cases h')) $$ [Hz Hm Ha]
+  · isplitr; · iassumption
+    iframe Hz Ha Hpin
+    isplitr
+    · ipureintro
+      obtain ⟨h1, h2, h3, h4, h5⟩ := Hp
+      exact ⟨h1, h2, fun _ => h3, h4, h5, Or.inl hA⟩
+    rw [hA]
+    simp only [Bool.false_eq_true, ↓reduceIte]
+    iexact Hm
   iintro !> %err -
   iapply HΦ
   ipureintro; trivial
