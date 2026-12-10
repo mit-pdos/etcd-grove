@@ -34517,3 +34517,25 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   `xWall` gives the seconds, `59453308800 + 2^33 > wallLimitSec + 62135596800`; the nanoseconds are not yet kept, and
   `xWall` is not kept for every record: non-primary, and the piled `hwall` of r42/r43, which waits on S3's wall floor).
 - **Decision:** within the brief (#90 r51: "use `Sub`'s new wall post for gap 2"); strengthened posts only.
+
+## 2026-12-10 r52: a stripped refresh's nanoseconds below a second, kept in `xWall` (gap 2 (a) of the §10 `sorry`)
+
+- **Spec:** `time.Time.Add.monoSpec` (`Spec/time/Time__AddMono.lean`), `lease.Lease.refresh.spec`,
+  `lease.Lease.refreshKeepLater.spec` (`Spec/go_etcd_io/etcd/server/v3/lease/`); the invariant's `lease.xWall`
+  (`Proof/.../lease/InvLessor.lean`, a definition of `lessorTimeMuT`'s `xWallOn`). The local `time.Time.addSec_strong`
+  (`Proof/time/AddMonoInterim.lean`, not a spec) gains Perennial's `addSec.spec` nanoseconds post.
+  SpecPlan: no counterpart (the clock is stage B's).
+- **Defect:** r51's `xWallT e` (what `time.Until`'s wall branch needs of a no-mono record) asks for nanoseconds below a
+  second, but no post said anything of a refreshed expiry's nanoseconds: `Add.monoSpec` was silent on them, so
+  `Lease.refresh.spec`'s wall post gave only the seconds, and `xWall` kept only the seconds.
+- **Evidence:** Go: `Time.Add` normalizes `nsec` into `[0, 1e9)` (`time.go`, `nsec := t.nsec() + int32(d%1e9)` and the
+  two carries), `addSec` and `stripMono` keep `wall`'s low 30 bits; Perennial's `time.Time.Add.spec` states it
+  (`sint.Z t'.nsecOf = (nsec + d) % 1e9`, for `t`'s below a second); `Now()`'s are below a second (`Now.atomicSpec`,
+  r51).
+- **Change (before → after):** `Add.monoSpec` post `+ ∧ (sint.Z t.nsecOf < 1000000000 → sint.Z t'.nsecOf < 1000000000)`
+  (last). `Lease.refresh.spec`'s and `refreshKeepLater.spec`'s last post `… → 59453308800 + 2 ^ 33 ≤ sint.Z e'.ext'` →
+  `… → 59453308800 + 2 ^ 33 ≤ sint.Z e'.ext' ∧ sint.Z e'.nsecOf < 1000000000` (strictly stronger posts). `xWall v` `+ ∧
+  sint.Z (W32 (uint.Z (v.1 &&& W64 1073741823)) : w32) < 1000000000` (`Time.nsecOf` of a time whose wall word is `v.1`).
+  What is left of gap 2: (b) `xWall` for a non-primary lessor's records, (c) `Promote:887`'s piled refresh.
+- **Decision:** within the brief (#90 r51 (a), "thread the nanoseconds from `Now` through `Add`/`addSec`'s posts into
+  `Lease.refresh.spec`'s wall post"); strengthened posts only.

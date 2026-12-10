@@ -58,7 +58,7 @@ abbrev lease.Lease.refreshKeepLater.spec : Prop :=
           xv n ≠ xv (zero_val _root_.Perennial.time.Time)⌝ ∗
         ⌜ClockStepSat Clock.ReadingCond → 0 ≤ sint.Z (if 0 < sint.Z r then r else t) → n.hasMono = false →
           sint.Z a.mono - sint.Z a.s + ttlDurationZ (sint.Z (if 0 < sint.Z r then r else t)) < 2 ^ 63 →
-          59453308800 + 2 ^ 33 ≤ sint.Z n.ext'⌝ }}
+          59453308800 + 2 ^ 33 ≤ sint.Z n.ext' ∧ sint.Z n.nsecOf < 1000000000⌝ }}
 
 end spec
 

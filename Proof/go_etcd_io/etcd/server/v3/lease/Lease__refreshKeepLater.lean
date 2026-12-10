@@ -84,7 +84,7 @@ theorem lease.Lease.refreshKeepLater.wp_proof
   -- the clock read: the caller's update, and the reading noted
   wp_apply (hNow mono0
       (fun τ' mono => iprop(Q τ' mono ∗ Clock.bootReading (mono, τ') ∗ realTimeLb τ')))
-      $$ [$Htime $Hlb0 HAU] as %now ⟨%mono, %s, %τ', ⟨HQ, #Hb, #Hτ⟩, #Hlb, %Hrm, #Hs, %Hmono, %sec, %Hwin, %Hws, %HSn, %-⟩
+      $$ [$Htime $Hlb0 HAU] as %now ⟨%mono, %s, %τ', ⟨HQ, #Hb, #Hτ⟩, #Hlb, %Hrm, #Hs, %Hmono, %sec, %Hwin, %Hws, %HSn, %HnsNow⟩
   · iapply Clock.readAU_reading
     iapply refreshKeepLater.readAU_from_min
     iexact HAU
@@ -92,7 +92,7 @@ theorem lease.Lease.refreshKeepLater.wp_proof
   subst Hss
   (try wp_auto)
   wp_apply hAdd as %ne %Hadd
-  obtain ⟨Hadd, Hkeep, Hpos, Hstrip⟩ := Hadd
+  obtain ⟨Hadd, Hkeep, Hpos, Hstrip, HnsAdd⟩ := Hadd
   ihave #Han : leaseAnchor (GF := GF) (some ⟨mono, τ', s⟩) $$ []
   · iapply leaseAnchor_some_intro
     iframe Hlb Hτ Hs Hb
@@ -148,8 +148,9 @@ theorem lease.Lease.refreshKeepLater.wp_proof
       exact absurd hc (by decide)
   have P4 : ClockStepSat Clock.ReadingCond → 0 ≤ sint.Z (if 0 < sint.Z r then r else t) → ne.hasMono = false →
       sint.Z mono - sint.Z s + ttlDurationZ (sint.Z (if 0 < sint.Z r then r else t)) < 2 ^ 63 →
-      59453308800 + 2 ^ 33 ≤ sint.Z ne.ext' := by
+      59453308800 + 2 ^ 33 ≤ sint.Z ne.ext' ∧ sint.Z ne.nsecOf < 1000000000 := by
     intro hS ht0 hnm' hsum
+    refine ⟨?_, HnsAdd HnsNow⟩
     obtain ⟨hwin, -, hp, hm⟩ := HSn hS
     have hm0 : mono ≠ W64 0 := by
       intro h0; rw [h0] at hp; exact absurd hp (by decide)

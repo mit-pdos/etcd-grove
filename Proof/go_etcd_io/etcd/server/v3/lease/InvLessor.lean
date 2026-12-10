@@ -1226,8 +1226,11 @@ def xTieAt (s : Int) (ε : Nat) (pr : Prop) (t : Int) (ov : Option (w64 × w64))
 /-- (#90 r24 item 2 (b)) **A record's wall is past Go's window**: its seconds since year 1 (the `ext` word of a time
 without a monotonic reading) at least `wallToInternal + 2^33` (Unix seconds `≥ 5907646592`, after 2157): what
 `addSec`'s strip leaves (`Lease.refresh.spec`'s r23 post, when the monotonic sum did not overflow). No time with a
-monotonic reading is `After` it (`after_wall_false`), so `Renew` never replaces it. -/
-def xWall (v : w64 × w64) : Prop := 59453308800 + 2 ^ 33 ≤ sint.Z v.2
+monotonic reading is `After` it (`after_wall_false`), so `Renew` never replaces it. (#90 r52) And its nanoseconds
+(`wall`'s low 30 bits, `Time.nsecOf`) below a second: with the seconds, what `xWallT` (`time.Until`'s wall branch)
+asks of it. -/
+def xWall (v : w64 × w64) : Prop :=
+  59453308800 + 2 ^ 33 ≤ sint.Z v.2 ∧ sint.Z (W32 (uint.Z (v.1 &&& W64 1073741823)) : w32) < 1000000000
 
 /-- (#90 r24 item 2 (b)) **Under S3, every record of the leases `Z` without a monotonic reading has its wall past Go's
 window** (`forever` aside). What `le.mu` keeps of a started epoch (`epochEsMuW`), and `Promote`'s appends of the

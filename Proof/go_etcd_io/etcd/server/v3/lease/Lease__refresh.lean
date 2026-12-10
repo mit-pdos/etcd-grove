@@ -84,7 +84,7 @@ theorem lease.Lease.refresh.wp_proof
   wp_tick Hm
   wp_apply +noauto (hNow rm
       (fun τ' mono => iprop(Q τ' mono ∗ Clock.bootReading (mono, τ') ∗ realTimeLb τ')))
-      $$ [$Htime $Hlbm0 HAU] as %now ⟨%mono, %s, %τ', ⟨HQ, #Hb, #Hτ⟩, #Hlb, %Hrm, #Hs, %Hmono, %sec, %Hwin, %Hws, %HSn, %-⟩
+      $$ [$Htime $Hlbm0 HAU] as %now ⟨%mono, %s, %τ', ⟨HQ, #Hb, #Hτ⟩, #Hlb, %Hrm, #Hs, %Hmono, %sec, %Hwin, %Hws, %HSn, %HnsNow⟩
   · iapply Clock.readAU_reading
     iapply readAU_from_min
     iexact HAU
@@ -93,7 +93,7 @@ theorem lease.Lease.refresh.wp_proof
   have Hr0 : sint.Z mono0 ≤ sint.Z mono := Int.le_trans hrm0 Hrm
   wp_tick Hm
   wp_apply +noauto hAdd as %e' %Hadd
-  obtain ⟨Hadd, Hkeep, Hpos, Hstrip⟩ := Hadd
+  obtain ⟨Hadd, Hkeep, Hpos, Hstrip, HnsAdd⟩ := Hadd
   wp_tick Hm
   wp_alloc_auto
   wp_pures
@@ -173,6 +173,7 @@ theorem lease.Lease.refresh.wp_proof
   -- (#90 r23) a stripped expiry whose sum did not overflow: its wall past the window (`Add`'s `addSec` strip)
   · ipureintro
     intro hS hd0 ht0 hnm' hsum
+    refine ⟨?_, HnsAdd HnsNow⟩
     obtain ⟨hwin, -, hp, hm⟩ := HSn hS
     have hm0 : mono ≠ W64 0 := by
       intro h0; rw [h0] at hp; exact absurd hp (by decide)

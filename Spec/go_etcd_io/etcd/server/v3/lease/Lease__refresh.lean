@@ -47,7 +47,8 @@ expiry's words are never the zero `Time`'s (`forever`): with a monotonic reading
 one its seconds since year 1 are positive (`Time.Add.monoSpec`). What `lessorTimeMuT`'s primacy conjunct takes of
 `Grant`'s and `Promote`'s refreshes. (#90 r23, ledger) Under S3, with `extend` and the TTL added not negative, a new
 expiry without a monotonic reading whose monotonic sum did not overflow (`a.mono − s + sum < 2^63`) has its wall past
-Go's window (at least `wallToInternal + 2^33` seconds since year 1, after 2157: `Add`'s `addSec` strip): what
+Go's window (at least `wallToInternal + 2^33` seconds since year 1, after 2157: `Add`'s `addSec` strip), (#90 r52,
+ledger 2026-12-10 r52) its nanoseconds below a second (`Now`'s, normalized by `Add`): what
 `Promote`'s class condition (no refresh overflowed its monotonic sum) gives the tie of a record without one. (#90 r24,
 ledger) The persistent time receipt `⧖ m` is passed on raised by 20, the counted Go instructions the proof claims
 (`Promote`'s count of its first loop; other callers pass `m = 0`). -/
@@ -80,7 +81,7 @@ abbrev lease.Lease.refresh.spec : Prop :=
           e'.hasMono = false →
           sint.Z a.mono - sint.Z a.s +
               addDurationSatZ (sint.Z d) (ttlDurationZ (sint.Z (if 0 < sint.Z r then r else t))) < 2 ^ 63 →
-          59453308800 + 2 ^ 33 ≤ sint.Z e'.ext'⌝ }}
+          59453308800 + 2 ^ 33 ≤ sint.Z e'.ext' ∧ sint.Z e'.nsecOf < 1000000000⌝ }}
 
 end spec
 

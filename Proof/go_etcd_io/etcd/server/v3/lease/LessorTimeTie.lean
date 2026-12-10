@@ -116,7 +116,7 @@ theorem after_wall_false (n e : _root_.Perennial.time.Time) (hn : n.hasMono = tr
   have hse : e.secOf = e.ext' := by
     simp only [_root_.Perennial.time.Time.secOf, he, Bool.false_eq_true, ↓reduceIte]
   have hlt : sint.Z n.secOf < 59453308800 + 2 ^ 33 := by rw [hsn]; word
-  have hw' : 59453308800 + 2 ^ 33 ≤ sint.Z e.secOf := by rw [hse]; exact hw
+  have hw' : 59453308800 + 2 ^ 33 ≤ sint.Z e.secOf := by rw [hse]; exact hw.1
   simp only [_root_.Perennial.time.Time.after, _root_.Perennial.time.Time.before, he, hn, Bool.false_and,
     Bool.and_false, Bool.false_eq_true, ↓reduceIte, decide_eq_false_iff_not, not_or, not_and]
   refine ⟨by omega, fun h => ?_⟩
