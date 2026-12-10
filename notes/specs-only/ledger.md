@@ -35388,3 +35388,24 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   `⌜c.claim' ≠ 0⌝ → ∃ τc, stampOkK γk c.claim' τc` (pg39 reads it as added to the proposal's `⌜γk.lm = .revocable⌝ -∗`
   guard, which the ruling's text does not repeat: the stamp is only derivable under it); the `□` on `leaseFreshRead.spec`'s registration (`∀ c ∈ S, ∃ P, …`) is fine.
 
+
+## 2026-12-11 pg39 (S7b): ruling 1's threading reaches `leasePromote.spec` (stopped)
+
+- **Spec:** `EtcdServer.leasePromote.spec`'s premise `srvLeaseConfInv s` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/
+  EtcdServer__leasePromote.lean:49`). Not a `TopLevelRobustness` statement, `Link` hypothesis or axiom text.
+- **Defect:** ruling 1 (pg37's entry, #84 7601674157) threads `srvLeaseConfInv γk s` through five specs; a sixth names
+  it: `leasePromote.spec` takes `srvLeaseConfInv s` to pass to `kickLeasePrimary` (its proof's `hK`), whose spec
+  gets the binder `γk` by ruling 1. So `leasePromote.spec`'s premise must name `γk` too, a text the approved list does
+  not include. (Its other users are defs or proofs: `ReadOn`, `InvRead`, `InvRunRes`, `InvGoAttach`'s `srvGoResLp`,
+  `InvApplier`'s `srvLeaseFacts`, `LrLend`, `ModeSpecs`, `LeasePrimaryOps`, `run`, `start`, `leasePrimaryLoop`,
+  `ApplyLeasePrimary`.) No import cycle: `LeaseTimeInv`'s closure does not contain `InvLeasePrimary`.
+- **Evidence:** pg39's grep of `srvLeaseConfInv` over `Spec/` (three specs: `kickLeasePrimary`, `applyAll`,
+  `leasePromote`), `EtcdServer__leasePromote.lean` (proof) `hK : EtcdServer.kickLeasePrimary.spec`.
+- **Proposed change (for E):** (A) `leasePromote.spec`'s premise `srvLeaseConfInv γk s`, at the spec's existing
+  binder `γk` (that of `lessorOk γk lg on l`, the server's KV names at its caller `leasePrimaryLoop`): parameter-only,
+  no new binder; or (B) split the wake-up channel out of `srvLeaseConfInv` (`srvLeaseKickInv s`, no `γk`), named by
+  `kickLeasePrimary.spec` and `leasePromote.spec` instead (both texts change, ruling 1's `kickLeasePrimary` binder
+  dropped). (A) recommended (smaller, the binder is already there).
+- **Status:** stopped (pg39) before any Lean edit of step 4 (the threading, the guarded conjunct, `confirmLeaseClaim`
+  storing `Hstamp`).
+- **Decision:** pending (coordinator-E).

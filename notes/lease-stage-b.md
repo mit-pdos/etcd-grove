@@ -3403,3 +3403,20 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   `kickLeasePrimary`, `leasePrimaryLoop`, `applyAll`, `apply`), `confirmLeaseClaim` storing its `Hstamp`; the cone
   (`tmp/pg38/full.sh LOG REV`).
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom, no `sorry` in the tree.
+
+## pg39 (2026-12-11, promise ghost session 39: S7b's registration green; ruling 1's threading reaches `leasePromote.spec`)
+
+- **Fixed:** `AppliedPrefix.lean`'s `srvIdxOkW_fits` (`List.eq_nil_or_concat` gives `L.concat m`: `simp only
+  [List.length_concat]`). Built: green (VM, the leaves of `etc/importers.py --git 222ab0f769 --leaves`, 100, with the temporary `sorry` at `lessor__Promote.lean:895`, off in the tree; `tmp/pg38/b2.log`): `AppliedPrefix`, `leaseFreshRead`, `confirmLeaseClaim`, `LeaseClaimCurrent`,
+  `Link`. `etc/tier-check.py --check`: ok; `etc/gen-link.py --server --check`: 0. The WIP branch
+  `lease-promise-ghost-s7b-wip/2026-12-11` fast-forwarded into `lease-promise-ghost/2026-12-10` (`b5ae802079`) and
+  deleted (local and remote).
+- **Ruling** (coordinator-E, #84 7602090655, recorded in pg38's ledger decision line): `confPtrOk`'s conjunct guarded
+  by `c.claim' ≠ 0`; the `□` on `leaseFreshRead`'s registration fine. (The ruling's text omits the proposal's
+  `⌜γk.lm = .revocable⌝ -∗` guard; pg39 reads it as kept, since the stamp is only derivable under it: to confirm.)
+- **Stopped before step 4** (ledger "2026-12-11 pg39 (S7b)", for E): ruling 1's `srvLeaseConfInv γk s` reaches a
+  sixth spec, `leasePromote.spec` (its premise, passed to `kickLeasePrimary`). Proposed: its existing binder `γk`.
+- **Left (pg40):** on E's decision, ruling 1's threading (`InvLeasePrimary`'s `confPtrOk γk`/`srvLeaseConfInv γk`,
+  importing `LeaseTimeInv`; the ripple listed in pg38; `leasePromote.spec`), the guarded conjunct, `confirmLeaseClaim`
+  storing `Hstamp`, `start` at `c.claim' = 0`; the cone (~3056 modules, `tmp/pg38/full.sh LOG REV`).
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom, no `sorry` in the tree.
