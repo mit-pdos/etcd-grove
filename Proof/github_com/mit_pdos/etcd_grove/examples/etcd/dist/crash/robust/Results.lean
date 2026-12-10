@@ -11,7 +11,11 @@ The robust scaffold's (#92) results, as tcb roots, so that `etc/tcb-report.py` s
   `SCAFFOLD.md`;
 - `I_comp_lawsPK` (M5): `I_comp_laws` at `P := compPK`, with `newServerR.law`, `newServerF.law` and `memBootFK.law`
   discharged by `RestartGlue.lean`'s glues over `specCaseComp (compK …)`, `bootRestartK.law`/`bootFirstK.law` and
-  `compSWAlloc.law`, at theorem A's deployment facts.
+  `compSWAlloc.law`, at theorem A's deployment facts;
+- `I_comp_lawsPK1` (M5 W1, `CompPKLinked.lean`): `I_comp_lawsPK` at the member's WAL area `compWalAOf`, with
+  `compWalA_first.law`, `compWalA_crash.law`, raft's crash law and the boot log's marshalling discharged;
+- `etcdBootCOff_comp` (M5 W5, `CompThmALinked.lean`): theorem A over the component realization at the member custody,
+  over the laws still undischarged there (`CompPKLaws`). A tracked root, not a top-level statement.
 
 Each is restated with its own statement (`type_of%`), under `Robust.Results`. A linking module.
 -/
@@ -21,6 +25,8 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robu
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.SlotRealize
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.CompLaws
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.RestartGlue
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.CompPKLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.CompThmALinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.bootonly.BootOnlyRobust
 
 @[expose] public section
@@ -52,6 +58,12 @@ theorem I_comp_laws : type_of% @Robust.I_comp_laws := @Robust.I_comp_laws
 /-- M5: the component realization's laws at `P := compPK`, the glues applied. -/
 theorem I_comp_lawsPK : type_of% @Robust.I_comp_lawsPK := @Robust.I_comp_lawsPK
 
+/-- M5 W1: `I_comp_lawsPK` at the member's WAL area, four more laws discharged. -/
+theorem I_comp_lawsPK1 : type_of% @Robust.I_comp_lawsPK1 := @Robust.I_comp_lawsPK1
+
+/-- M5 W5: theorem A over the component realization at the member custody, over `CompPKLaws` (not top-level). -/
+theorem etcdBootCOff_comp : type_of% @Robust.etcdBootCOff_comp := @Robust.etcdBootCOff_comp
+
 end Results
 end Robust
 end etcd_dist
@@ -67,3 +79,5 @@ end
 #print axioms Perennial.EtcdGrove.etcd_dist.Robust.Results.I_slot_laws
 #print axioms Perennial.EtcdGrove.etcd_dist.Robust.Results.I_comp_laws
 #print axioms Perennial.EtcdGrove.etcd_dist.Robust.Results.I_comp_lawsPK
+#print axioms Perennial.EtcdGrove.etcd_dist.Robust.Results.I_comp_lawsPK1
+#print axioms Perennial.EtcdGrove.etcd_dist.Robust.Results.etcdBootCOff_comp
