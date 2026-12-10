@@ -516,14 +516,15 @@ crash token `nodeCrashTok C.γ.cl id x` of the vacancy the custody's `.fresh` di
 every arm of `compSrvCrash.law` gives a crash token, which a slot allocated from nothing could not hold. (Finding 12)
 It takes the slot's half of the generation's not-born mark (`walUnbornH n.γbn`, `compWalStore_first` gives it), which
 arm (iii) holds: the generation's marks refute it (`compSrvBorn.law`); (R3) and the slot's quarter of the unchosen
-handle (`walHdlQ n.γhw`, the WAL store's allocation gives it). -/
+handle (`walHdlQ n.γhw`, the WAL store's allocation gives it). (S0a) A later credit: a slot shared by the keep and
+code is an invariant, whose content a credit takes out from under the later at the crash (`S0Witness.lean`). -/
 abbrev compSWAlloc.law (C : MemberCl) (id : w64)
     (srvK : GooseLocalGS etcdDistGF → CompN → CompRN etcdDistGF → IProp etcdDistGF)
     (SW : GooseLocalGS etcdDistGF → GName → IProp etcdDistGF) : Prop :=
   ∀ (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF) (x : CrashNames),
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
     (⊢ nodeCrashTok C.γ.cl id x -∗ Perennial.EtcdGrove.Robust.walUnbornH n.γbn -∗
-      Perennial.EtcdGrove.Robust.walHdlQ n.γhw ={⊤ \ ↑memberRobustN}=∗
+      Perennial.EtcdGrove.Robust.walHdlQ n.γhw -∗ £ 1 ={⊤ \ ↑memberRobustN}=∗
       ∃ γs : GName, srvK L N { n with γs := γs } ∗ token (GF := etcdDistGF) γs ∗ SW L γs)
 
 -- `newServerR_of_specCaseComp` (M4-C2): proved in `RestartGlue.lean`.
