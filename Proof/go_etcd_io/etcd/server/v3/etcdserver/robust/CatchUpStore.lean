@@ -106,7 +106,7 @@ theorem length_filter_not_add {α : Type} (p : α → Bool) (l : List α) :
     (l.filter (fun k => !p k)).length + (l.filter p).length = l.length := by
   induction l with
   | nil => rfl
-  | cons x l ih => cases hx : p x <;> simp [List.filter_cons, hx] <;> omega
+  | cons x l ih => cases hx : p x <;> simp [hx] <;> omega
 
 end pure
 
@@ -806,6 +806,65 @@ theorem catchUpStore_kit (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG :=
       iapply (catchUpStore_reopen hStep hC cfgS cfg h.toWalA X γw γk γhw γhw2 γnm γds tok o σ md cl ci ciTerm D Qa
         CIf ⟨d0, hf0⟩ hrf hσ hi hc hct hdirS hnf hdir hAF hdne hX2 be kb Wb Pk bk hbk bw.w' h.γ qp sp c d3)
       iframe Hpk Hai Hzap HCI HisB HnoC Hsnap HQc Hsy3 Hunl Hcpd Hcpr Hao' Hpool Htt Hown
+
+/-- (4(b) steps 5-6, A3) **The restart store's instance of `bootRestartG.lensA`**: `bootRestartG.lens_storeR`, with
+`PostWg := catchUpPostWg`, `PostWA := catchUpPostWA`, `Kr :=` the caller's state at `walRestartHist o.Hs`, its hook,
+the slot's quarter of `γhw2`, the package's init and the area's invariants, `KrB := catchUpBk D`, and the kit's posts
+`catchUpQsv`/`catchUpQsn`/`catchUpQcl`/`catchUpKB`. Its hypotheses beyond `lens_storeR`'s, for A6: the read's fact
+pins the read to the contract's `(i, t)` (`hCI`); the raft-term view gives a nonzero certified term (`hV`); the
+original files' facts (`hHf`, R12-2: the store's closed rows have them); `i` within the index bound (`hi`); the
+area's facts; the extra body survives case (B)'s `Close` (`hX2`, from `walGrowStable`); fewer than `2^32` members in
+`D` (`hDm`, P13-2 (ii)). -/
+def bootRestartG.lensA_storeR (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG := hG))
+    (hC : bootRestartG.callees (GF := GF) (hG := hG))
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF)
+    (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (hX : walDropStable X) (γw γk γhw γhw2 γnm γds : GName)
+    (tok : IProp GF) [Timeless tok]
+    (o : WalRPh) (σ : StorContents) (md : WalMeta) (c : StorContents) (H : List StorContents) (m : Nat)
+    (ho : o.w = .made md (c :: H) m) (hdr : o.dr = false) (hσ : walRead o.Hs = some σ) (hc : 0 < σ.commit)
+    (hrf : walReadFacts σ) (hdir : a.dir = cfg.DedicatedWALDir')
+    (cl : Cluster) (i t : w64) (D : backend.Data) (Qa : WalHist → IProp GF)
+    (CIf : MetaCI → IProp GF) (ViewR : Option (w64 × w64) → IProp GF)
+    (hCI : ∀ m, CIf m ⊢ ⌜m = (i, t)⌝)
+    (hV : ∀ ci rt : w64, ViewR (some (ci, rt)) ⊢ |={⊤}=> ⌜rt ≠ W64 0⌝ ∗ □ srvRtCert cl ci rt)
+    (hHf : ∃ d, walFilesFactsC o.ic.1 o.ic.2 σ o.Hs d) (hi : uint.nat i ≤ 2 ^ 61 - 1)
+    (hAF : walAreaFacts a) (hdne : a.dir ≠ [])
+    (hX2 : ∀ (Hs2 : WalHist) (c2 : StorContents) (H2 : List StorContents),
+      (∃ (rt : w64) (cs : ConfStateM) (al : Bool), Hs2 = (catchUpRes σ o.Hs i t rt cs al).2) →
+      ¬ catchUpInLogσ σ (uint.nat i) t → c2 :: H2 = walReadsOf Hs2 →
+      X o.drop.w ⊢ X (o.closedAt md Hs2 c2 H2).w)
+    (hDm : ∀ (bk : GMap GoString backend.BktData) (keys : List w64), membership.membersDecode bk →
+      (D.lookup go!"members").getD ∅ = (bk.lookup go!"members").getD ∅ →
+      (∀ k, k ∈ keys ↔ ((membership.membersOfBk bk).1 !! k).isSome) → keys.Nodup → keys.length < 2 ^ 32) :
+    bootRestartG.lensA (GF := GF) (hG := hG) walStoreN (walRWQ γw γk γhw γhw2) (walClosedRowsX a X)
+      (fun _ => iprop(True))
+      iprop(walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w)) tok ∗
+        walAreaInv a) a o.ic.1 o.ic.2 o.iw σ o.Hs o o.drop
+      (bootWalPostG cfg a o.ic.1 o.ic.2 σ o.Hs (walRestartPostR a X γw γk γhw γhw2 γnm γds tok o md))
+      iprop(Qa (walRestartHist o.Hs) ∗ catchUpHook cl σ i t D Qa ∗ walHdlQ γhw2 ∗
+        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ walAreaInv a)
+      (catchUpBk D) ViewR CIf :=
+  { bootRestartG.lens_storeR hStep cfg a X hX γw γk γhw γhw2 γnm γds tok o σ md c H m ho hdr hσ hc hrf hdir with
+    PostWA := catchUpPostWA cfg a X γw γk γhw γhw2 γnm γds tok o σ md cl i t D Qa
+    PostWg := catchUpPostWg cfg a X γw γk γhw γhw2 γnm γds tok o σ md
+    hγ := fun w => catchUpStore_hγ cfg a X γw γk γhw γhw2 γnm γds tok o σ md w
+    hsame := fun w γs => catchUpStore_hsame cfg a X γw γk γhw γhw2 γnm γds tok o σ md cl i t D Qa w γs
+    Qsv := fun w γs be qp => catchUpQsv a X γw γk γhw γhw2 γnm γds tok o σ md cl i t D Qa w γs be qp
+    Qsn := fun w γs _ qp => catchUpQsn a X γw γk γhw γhw2 γnm γds tok o σ md i t D Qa w γs qp
+    Qcl := fun w γs _ qp => catchUpQcl a X γw γk γhw γhw2 γnm γds tok o σ md cl i t D Qa w γs qp
+    KB := fun _ _ be qp => catchUpKB cfg a X γw γk γhw γhw2 γnm γds tok o σ md cl i t D Qa CIf be qp
+    hkit := fun inj w γs cfg' bw be sdq so esL ents ci ciTerm rt qp hw hc' hct hp he hnf hdir' =>
+      catchUpStore_kit hStep hC cfg a X γw γk γhw γhw2 γnm γds tok o σ md cl i t D Qa CIf ViewR hCI hV hHf hrf hσ hi
+        hdir hAF hdne hX2 hDm inj w γs cfg' bw be sdq so esL ents ci ciTerm rt qp hw hc' hct hp he hnf hdir'
+    hA := fun inj w γs bw be so ents ci ciTerm rt qp d hw hc' _ hp he hin =>
+      catchUpStore_hA (inj := inj) cfg a X γw γk γhw γhw2 γnm γds tok o σ md cl i t D Qa CIf hCI hHf hrf hσ hi hdir
+        w γs bw be so ents ci ciTerm rt qp d hw hc' hp he hin
+    hB := fun w γs be qp w' hp esl sp' mp => by
+      unfold catchUpKB
+      iintro H
+      imodintro
+      iexact H
+    hclose := fun inj w γs => catchUpStore_close (inj := inj) cfg a X γw γk γhw γhw2 γnm γds tok o σ md _ w γs }
 
 end lens
 
