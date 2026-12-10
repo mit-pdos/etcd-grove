@@ -1386,6 +1386,157 @@ theorem kvInv_grantIds_nodup (γ : ServerRaftNames) (γk : KVNames) (P : List En
   rw [List.filterMap_append] at Hnd
   exact Hnd.sublist (List.sublist_append_left _ _)
 
+/-- (S5c of the promise ghost, ledger 2026-12-10 pg19, L1p) **The claim above the start reads only the requested
+entries**: `claimAfter` is a fold of `claimStepLE` over them (as `kvRaftOfOn_ops`). -/
+theorem claimAfter_ops (c₀ : w64) :
+    ∀ (c : w64) (A : List EntryModel), (∀ m ∈ A, uint.Z c₀ < uint.Z m.index) →
+      claimAfter c₀ c A = (opsOf (A.map EntryModel.toLE)).foldl claimStepLE c
+  | _, [], _ => rfl
+  | c, m :: A, h => by
+    have hA : ∀ m' ∈ A, uint.Z c₀ < uint.Z m'.index := fun m' hm' => h m' (List.mem_cons_of_mem _ hm')
+    have hm := h m (List.mem_cons_self ..)
+    have hfold : claimAfter c₀ c (m :: A) = claimAfter c₀ (claimStep c₀ c m) A := rfl
+    rw [hfold]
+    by_cases hn : m.toLE.isFiller ∨ m.toLE.isEmptyV2
+    · have hno : m.data = [] ∨ m.typ ≠ W32 0 := by
+        rcases hn with ⟨hd, -⟩ | ⟨hd, -⟩
+        · exact Or.inl hd
+        · exact Or.inl hd
+      rw [(claimStep_of_noop (c₀ := c₀) (c := c) hno).1]
+      have e1 : opsOf ((m :: A).map EntryModel.toLE) = opsOf (A.map EntryModel.toLE) := by
+        rcases hn with h' | h' <;> simp [opsOf, h']
+      rw [e1]
+      exact claimAfter_ops c₀ c A hA
+    · have hf : ¬ m.toLE.isFiller := fun h' => hn (Or.inl h')
+      have hv : ¬ m.toLE.isEmptyV2 := fun h' => hn (Or.inr h')
+      have e1 : opsOf ((m :: A).map EntryModel.toLE) = m.toLE :: opsOf (A.map EntryModel.toLE) := by
+        simp [opsOf, hf, hv]
+      rw [e1, List.foldl_cons, ← claimStep_above c₀ c m hm]
+      exact claimAfter_ops c₀ _ A hA
+
+/-- (S5c, ledger 2026-12-10 pg19) **The claim of two logs with the same requested entries** is the same (`kvFold_eqv`'s
+for `kvClaim`). -/
+theorem kvClaim_eqv (γ : ServerRaftNames) (γk : KVNames) (A B : List EntryModel)
+    (h : srvEqv γ A B) (hc : uint.Z γk.c0 ≤ uint.Z γ.ai0) : kvClaim γk A = kvClaim γk B := by
+  obtain ⟨hA, hB, hops⟩ := h
+  unfold kvClaim
+  rw [claimAfter_ops _ _ A (srvIdxOkW_above _ _ A hA hc), claimAfter_ops _ _ B (srvIdxOkW_above _ _ B hB hc), hops]
+
+/-- A log whose requested entries end with `x` splits at the entry that is `x`. -/
+theorem opsOf_split_last (x : LogEntry) (os : List LogEntry) (L : List EntryModel)
+    (h : opsOf (L.map EntryModel.toLE) = os ++ [x]) :
+    ∃ (P : List EntryModel) (e : EntryModel) (R : List EntryModel), L = P ++ e :: R ∧ e.toLE = x ∧
+      opsOf (P.map EntryModel.toLE) = os := by
+  rw [← List.reverse_reverse L] at h ⊢
+  generalize L.reverse = K at h ⊢
+  induction K with
+  | nil => simp [opsOf] at h
+  | cons n K ih =>
+    rw [List.reverse_cons] at h ⊢
+    have hs : opsOf ((K.reverse ++ [n]).map EntryModel.toLE) =
+        opsOf (K.reverse.map EntryModel.toLE) ++ opsOf [n.toLE] := by
+      simp [opsOf, List.filter_append]
+    rw [hs] at h
+    have h1 : opsOf [n.toLE] = [n.toLE] ∨ opsOf [n.toLE] = [] := by
+      unfold opsOf
+      simp only [List.filter_cons, List.filter_nil]
+      split
+      · exact Or.inl rfl
+      · exact Or.inr rfl
+    rcases h1 with h1 | h1
+    · rw [h1] at h
+      obtain ⟨h2, h3⟩ := List.append_inj' h rfl
+      refine ⟨K.reverse, n, [], by simp, ?_, h2⟩
+      simpa using h3
+    · rw [h1, List.append_nil] at h
+      obtain ⟨P, e, R, hL, he, hP⟩ := ih h
+      exact ⟨P, e, R ++ [n], by rw [hL]; simp, he, hP⟩
+
+open Iris.ProofMode in
+/-- (S5c of the promise ghost, ledger 2026-12-10 pg19, L1) **The claim's prefix at the KV invariant**: for a committed
+lease-primary entry `m` after `A` (a lower bound of raft's committed log through it), a committed prefix `Pc` of the
+requested log (a lower bound of `γk.rlog`) that ends with the claim's entry (`kvClaim γk A + 1`), among whose claims is
+the claim of `m`'s member, and whose lease table is that of `A ++ [m]`. What the producer of the server's claim evidence
+(`srvLPEv`) builds it from. -/
+theorem kv_claimPfx_on (γ : ServerRaftNames) (γk : KVNames) (A : List EntryModel) (m : EntryModel)
+    (rq : apply.IRRModel) (hdec : apply.irrDecode m.data = some rq)
+    (hk : apply.dispatchKind rq = .leasePrimary) (ht : m.typ = W32 0) (hd : m.data ≠ [])
+    (hnw : uint.Z (kvClaim γk A) + 1 < 2 ^ 64) :
+    ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ (A ++ [m]) ={⊤}=∗
+      ∃ Pc : List EntryModel, monoListLbOwn γk.rlog Pc ∗ ⌜lastIsClaim γk Pc (uint.nat (kvClaim γk A + W64 1)) ∧
+        (∀ mid, rq.leasePrimary = some mid → ∃ j, (uint.nat (kvClaim γk A + W64 1), mid, j) ∈ claimsOf γk Pc) ∧
+        kvLeases γk Pc = kvLeases γk (A ++ [m])⌝ := by
+  iintro #Hinv #Hr #HA
+  imod (srvReqLogLb_of_rlogLb γ ⊤ (fun _ _ => CoPset.mem_full) (A ++ [m])) $$ Hr HA with ⟨%L₀, #HL0, %Heqv⟩
+  iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, -⟩
+  have HkvM := kvMainN_sub
+  iinv Hinv with >Hi Hclose
+  icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG, Heo⟩
+  imod Hclose $$ [HL Hσ Hh HG Heo] with -
+  · inext; iexists L; iframe HL Hσ Hh Hw HG Heo; ipureintro; exact Hok
+  imodintro
+  -- (L1p) the pure core: `Pc` ends at the entry of `L₀` that is `m`'s (`opsOf_split_last`), the claim and the table
+  -- moved across `srvEqv` (`kvClaim_eqv`, `kvModel_eqv`)
+  have hc : uint.Z γk.c0 ≤ uint.Z γ.ai0 := Hok.2.2.2.1
+  obtain ⟨Pc, hpfx, h1, h2, h3⟩ : ∃ Pc, Pc <+: L₀ ∧ lastIsClaim γk Pc (uint.nat (kvClaim γk A + W64 1)) ∧
+      (∀ mid, rq.leasePrimary = some mid → ∃ j, (uint.nat (kvClaim γk A + W64 1), mid, j) ∈ claimsOf γk Pc) ∧
+      kvLeases γk Pc = kvLeases γk (A ++ [m]) := by
+    obtain ⟨hA', hL₀, hops⟩ := Heqv
+    have hmf : ¬ m.toLE.isFiller := fun h => hd h.1
+    have hmv : ¬ m.toLE.isEmptyV2 := fun h => hd h.1
+    have hopsA : opsOf ((A ++ [m]).map EntryModel.toLE) = opsOf (A.map EntryModel.toLE) ++ [m.toLE] := by
+      simp [opsOf, List.filter_append, hmf, hmv]
+    obtain ⟨P, e, R, hL, he, hP⟩ := opsOf_split_last m.toLE _ L₀ (by rw [← hops, hopsA])
+    have hpfx : P ++ [e] <+: L₀ := ⟨R, by rw [hL]; simp⟩
+    have hidxPc := srvIdxOkW_prefix _ _ _ hL₀ hpfx
+    have hidxP := srvIdxOkW_prefix _ P _ hidxPc (List.prefix_append _ _)
+    have hidxA := srvIdxOkW_prefix _ A _ hA' (List.prefix_append _ _)
+    have hef : ¬ e.toLE.isFiller := by rw [he]; exact hmf
+    have hev : ¬ e.toLE.isEmptyV2 := by rw [he]; exact hmv
+    have hopsPc : opsOf ((P ++ [e]).map EntryModel.toLE) = opsOf (P.map EntryModel.toLE) ++ [e.toLE] := by
+      simp [opsOf, List.filter_append, hef, hev]
+    have hEq1 : srvEqv γ (P ++ [e]) (A ++ [m]) := ⟨hidxPc, hA', by rw [hopsPc, hP, he, hopsA]⟩
+    have hEq0 : srvEqv γ P A := ⟨hidxP, hidxA, hP⟩
+    have hcl1 := kvClaim_eqv γ γk _ _ hEq1 hc
+    have hcl0 := kvClaim_eqv γ γk _ _ hEq0 hc
+    have hmidx : uint.Z γk.c0 < uint.Z m.index := srvIdxOkW_above _ _ _ hA' hc m (by simp)
+    have hstep : kvClaim γk (A ++ [m]) = kvClaim γk A + W64 1 := by
+      rw [kvClaim_snoc]
+      unfold claimStep
+      rw [if_pos ⟨ht, hd, hmidx⟩, hdec]
+      simp only [hk, ↓reduceIte]
+    have hZ : uint.Z (kvClaim γk A + W64 1) = uint.Z (kvClaim γk A) + 1 := by word
+    have hne : kvClaim γk A + W64 1 ≠ kvClaim γk A := by
+      intro h
+      have h' : uint.Z (kvClaim γk A + W64 1) = uint.Z (kvClaim γk A) := by rw [h]
+      omega
+    have hed : e.data = m.data := by
+      have := congrArg LogEntry.data he
+      simpa [EntryModel.toLE] using this
+    refine ⟨P ++ [e], hpfx, ⟨by rw [hcl1, hstep], P, e, rfl, ?_⟩, ?_, ?_⟩
+    · rw [hcl0]
+      have h0 : (0 : Int) ≤ uint.Z (kvClaim γk A) := by word
+      have : (uint.nat (kvClaim γk A + W64 1) : Int) = (uint.nat (kvClaim γk A) : Int) + 1 := by
+        simp only [uint.nat]
+        push_cast
+        rw [← hZ]
+      omega
+    · intro mid hmid
+      refine ⟨e.index, ?_⟩
+      rw [claimsOf_snoc, List.mem_append]
+      right
+      unfold claimEntry
+      rw [if_pos (by rw [hcl1, hcl0, hstep]; exact hne), hed, hdec]
+      simp only [hmid, hcl1, hstep, List.mem_singleton]
+    · exact (kvModel_eqv γ γk _ _ hEq1 hc).2
+  iexists Pc
+  isplitr
+  · rw [Hok.2.2.2.2.2.2.1]
+    iunfold srvReqLogLb at HL0
+    iapply monoListLbOwn_le _ hpfx $$ HL0
+  · ipureintro; exact ⟨h1, h2, h3⟩
+
 /-- The requested entries of the requested entries are themselves. -/
 theorem opsOf_opsOf (a : List LogEntry) : opsOf (opsOf a) = opsOf a := by
   unfold opsOf; rw [List.filter_filter]; congr 1; funext e; simp [Bool.and_self]

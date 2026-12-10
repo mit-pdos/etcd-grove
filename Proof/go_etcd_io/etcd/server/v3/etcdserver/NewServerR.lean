@@ -1004,7 +1004,7 @@ theorem NewServer.wp_proofRG
       hperm.symm hrem0 hrecB Hmtb)
     $$ [Hopen Hwl Hrbo Hlslot]
     as %l ⟨Hopen, Hrbo, %lp, %Hl, #Hlinv, #Hlmode, #Hlcfg, -, #Hlexp, #Hlgd, Hlrd, HlPA, Hlown, HlWt, HlEv,
-      Hlrvk, Hro, HleOn, #Hlbe, Hlstop, #HlReq, ⟨%ls, %Hls, HlAt0⟩, Hleh, -, #Hlpins⟩
+      Hlrvk, Hro, HleOn, #Hlbe, Hlstop, #HlReq, ⟨%ls, %Hls, HlAt0⟩, Hleh, #Hlee, #Hlpins⟩
   · iframe HB Hclok
     iunfold backend.rbOwn at Hrbo
     icases Hlslot with ⟨Hlhalf, Hlsl⟩
@@ -3117,7 +3117,11 @@ theorem NewServer.wp_proofRG
           isplitl [HokO]
           · iexists 0; iunfold backend.okOwn at HokO; first | iexact HokO | (iExactEq HokO; rfl)
           -- (ruling 1) the apply thread's half of the lessor's epoch, `NewLessor`'s at `0`
-          · iapply (srvLessorEpoch_intro s lp ρ.rd.kv (mvcc.api.mvccLeases γm) 0 _ (Nat.zero_le _)); rw [Hγl]; iframe lessor Hlinv Hleh Hlpins HlPool
+          · iapply (srvLessorEpoch_intro s lp ρ.rd.kv (mvcc.api.mvccLeases γm) 0 _ (Nat.zero_le _)); rw [Hγl]
+            iframe lessor Hlinv Hleh Hlpins HlPool Hlee
+            -- (S5c of the promise ghost, ledger 2026-12-10 pg19) a restart is not revocable (`Hlmr`)
+            iintro %hlm
+            exact absurd hlm Hlmr
       iapply (srvRestM_restart _ ρ.rd A D d M bc.cl' (srvObjsOn alst astl lp bc.cl' d.be)
         (W64 0) γ.boot rfl hpre Hc0 (by rw [HρRaft]) HbkR
         (fun h => Hng h))

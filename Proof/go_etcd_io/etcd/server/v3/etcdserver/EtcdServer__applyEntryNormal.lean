@@ -2170,12 +2170,42 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
         ihave #Hgpq := apply.v3Gate true _ $$ Hgpq
         -- (fix8) a lease-primary request's second write-back token, from the entry's unused admin tokens
         ihave Hlw := apply.lpWT_of_adminWTs E rq (kvClaim γr.kv A) true (fun _ => hnwA) $$ Hawt
-        -- (S5c, ledger 2026-12-10 pg19) the claim's evidence (`lpEv`): none but for a lease-primary claim
+        -- (S5c, ledger 2026-12-10 pg19) the claim's evidence (`lpEv`), the server's (`srvLpFix.lpev`): L1
+        -- `kv_claimPfx_on` gives the prefix `Pc` through the claim, `kvInv_grantIds_nodup` its `Nodup`, `kvInv_claimSpend`
+        -- the spend, `γlt`'s halves the inclusion (the rest buckets' table, which the entry keeps;
+        -- `notes/lease-promise-ghost-s5c.md` §2.4); `True` off the revocable mode
+        imod kv_claimPfx_on γr.raft γr.kv A m rq hdec hl.1 Htyp hdata hnwA $$ HkI' HrI' HAm with ⟨%Pc, #HPc, %hPc⟩
+        imod kvInv_grantIds_nodup γr.raft γr.kv Pc ⊤ (fun _ _ => CoPset.mem_full) $$ HkI' HPc with %hnd
+        have hfixL : E.LPEv = srvLPEv γr.kv E.lg := by
+          have HEo2 := HEo
+          obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hfix⟩ := HEo2
+          rw [hfix.lpev, ← Hrd]
         ihave Hle : apply.lpEv E rq (kvClaim γr.kv A) (srvIds E (appliedTableM γr A).ids) true $$ []
-        · -- (S5c) in a revocable deployment the server's evidence (`srvLpFix.lpev`): L1 `kv_claimPfx_on` gives the prefix
-          -- `Pc` through the claim, `kvInv_grantIds_nodup` its `Nodup`, `kvInv_claimSpend` the spend, `γlt`'s halves the
-          -- inclusion (`notes/lease-promise-ghost-s5c.md` §2.4); `True` otherwise
-          fail "pg19 (S5c step 3, WIP): the producer needs L1 `kv_claimPfx_on` (notes/lease-promise-ghost-s5c.md §2.4, §4)"
+        · unfold apply.lpEv
+          rw [if_pos ⟨hl.1, rfl⟩]
+          iintro %member %hmem
+          rw [hfixL]
+          unfold srvLPEv
+          by_cases hrev : γr.kv.lm = .revocable
+          · rw [if_pos hrev]
+            have hlg : E.lg = true := apply.AEnv.lg_true_of_lm (by rw [← hlmE, hrev]; decide)
+            obtain ⟨hlast, hcl, htab⟩ := hPc
+            obtain ⟨j, hj⟩ := hcl member hmem
+            ihave #Hsp := kvInv_claimSpend γr.raft γr.kv Pc _ member j hrev hj $$ HkI' HPc
+            iframe Hsp
+            isplitr
+            · ipureintro; exact hlg
+            iexists Pc
+            iframe HPc
+            ipureintro
+            refine ⟨hlast, hnd, ?_⟩
+            intro id hid
+            rw [srvIds_lg E _ hlg, appliedTableM_true, hpreE, List.nil_append] at hid
+            rw [htab, kvLeases_snoc_nonwrite γr.kv A m (Or.inr (Or.inr fun rq' h => by
+              rw [hdec] at h; cases h; exact primaryPropOk_nonwrite rq hl))]
+            exact hid
+          · rw [if_neg hrev]
+            itrivial
         wp_apply Apply_specRec_win hA fv.lg e m ua fv.w true E wn
             iprop(applyThread γ st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf ρ.lw false ∗
               ⌜st.pending = false ∧ m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧

@@ -724,7 +724,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   ihave Hle : srvLessorEpoch (GF := GF) s ρ.kv (mvcc.api.mvccLeases E.γ) cw $$ [Hle]
   · rw [← hfixE.le]; iexact Hle
   iunfold srvLessorEpoch at Hle
-  icases Hle with ⟨%lE, %εE, #HlE, HepE, #HpoolE, %HεE⟩
+  icases Hle with ⟨%lE, %εE, #HlE, HepE, #HpoolE, %HεE, HrvE⟩
   ihave %HlEq := typedPointsto_agree_wand _ _ _ _ _ $$ HlE Hlpf
   subst HlEq
   ihave HepE : lessorEpochO ρ.kv (lease.lessorIface lp) (some (mvcc.api.mvccLeases E.γ, εE)) $$ [HepE]
@@ -815,17 +815,27 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     have := kvClaim_mono_prefix γr.kv A A' hAA' hlen
     rw [hcwA]; unfold srvClaimM; word
   -- (#90 r36) the epoch half back into `E.LE`
-  ihave Hle : E.LE (srvClaimM γr A') $$ [HehE]
+  ihave Hle : E.LE (srvClaimM γr A') $$ [HehE HrvE]
   · rw [hfixE.le]
     iunfold srvLessorEpoch
     iexists lease.lessorIface lp, εE
     iframe Hlpf HpoolE
-    isplitl
+    isplitl [HehE]
     · iunfold lessorEpoch
       iexists lpE
       iframe HinvE HehE HpinsE
       ipureintro; exact HlpE
+    isplitr
     · ipureintro; omega
+    -- (S5c of the promise ghost, ledger 2026-12-10 pg19) the epoch ended (`Demote`'s), the row kept (its floor at most
+    -- the old claim, at most the image's)
+    iintro %hlm
+    ihave ⟨-, %mid, %γa, %f0, #Hm, Hr, %hf⟩ := HrvE $$ %hlm
+    isplitl []
+    · ileft; iexact HeeE
+    iexists mid, γa, f0
+    iframe Hm Hr
+    ipureintro; omega
   ipersist s
   ihave HnRB : backend.rbOwnIn d'.γB (fun _ => True)
       ((backend.rbData d.P D).insert go!"lease" (((backend.rbData d.P D).lookup go!"lease").getD ∅))

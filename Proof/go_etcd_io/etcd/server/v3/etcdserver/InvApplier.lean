@@ -889,10 +889,19 @@ name `mvcc.api.mvccLeases E.γ` (`srvLpFix`: the name `isApplyLessor`'s clauses 
 which `leasePromote` puts in the own claim's tie (`claimMineTie`) for `revokeExpiredLease`. (#90 r47, ledger 2026-12-09
 r47) At the apply thread's latest claim `c` (`apply.claimHalf`'s), which bounds the epoch: `ε ≤ uint.nat c` (a promotion
 happens at a claim and raises the epoch to it, `Demote` keeps it, claims only grow, a restart starts at `0`), so that
-`ApplyLeasePrimary`'s promotion at the next claim `c + 1` raises the epoch to exactly that claim. -/
+`ApplyLeasePrimary`'s promotion at the next claim `c + 1` raises the epoch to exactly that claim.
+(S5c of the promise ghost, ledger 2026-12-10 pg19; `notes/lease-promise-ghost-s5c.md` §3.3, S6 §3.1 guarded) In a
+revocable deployment, the epoch ended or primary at the claim `c` with a committed prefix through its entry, and the
+apply thread's spender row (`spRow`, of the member in `memberID`), its floor at most the claim. -/
 def srvLessorEpoch (s : Loc) (γk : KVNames) (γl : GName) (c : w64) : IProp GF :=
   iprop(∃ (l : GoInterface) (ε : Nat), srvLessorAddr s ↦□ l ∗ lessorEpoch γk l γl ε ∗ lease.lessorRdPool γl ∗
-    ⌜ε ≤ uint.nat c⌝)
+    ⌜ε ≤ uint.nat c⌝ ∗
+    (⌜γk.lm = .revocable⌝ -∗
+      -- (S5) the epoch is ended, or primary at the claim `c` with the prefix through its entry
+      (lease.epochEnded γl ε ∨ ⌜ε = uint.nat c⌝ ∗ ∃ Pc : List EntryModel, monoListLbOwn γk.rlog Pc ∗
+        ⌜lastIsClaim γk Pc ε⌝) ∗
+      -- (S6) the apply thread's spender row, its floor at most the claim
+      ∃ (mid : w64) (γa : GName) (f : Nat), srvMemberIDAddr s ↦□ mid ∗ spRow γk mid γa f ∗ ⌜f ≤ uint.nat c⌝))
 
 /-- (the claim tie's ghost) **The environment's lease-primary resource is the server's** (`srvEnvOk`'s); (lease stage
 B, ruling 1, ledger 2026-12-08) and its lessor-epoch resource (`E.LE`, in `apply.claimHalf`) the server's
@@ -903,20 +912,29 @@ def srvLpFix (s : Loc) (γk : KVNames) (E : apply.AEnv GF) : Prop :=
     (srvLR s γk E.γcl E.γbe E.γlv E.lg, srvLessorEpoch s γk (mvcc.api.mvccLeases E.γ), srvLPEv γk E.lg)
 
 /-- `srvLessorEpoch` from the lessor field, the lessor's invariant and its epoch half, at a claim `c` at least the
-epoch. -/
+epoch; (S5c, ledger 2026-12-10 pg19) in a revocable deployment with the epoch ended (`NewLessor`'s at `0`) and the
+member's spender row below the claim (the registration's, `kvInv_spRegisterW`). -/
 theorem srvLessorEpoch_intro (s lp : Loc) (γk : KVNames) (γl : GName) (ε : Nat) (c : w64) (hc : ε ≤ uint.nat c) :
     srvLessorAddr s ↦□ lease.lessorIface lp ∗ lease.lessorInv (GF := GF) lp γl ∗ lease.epochHalf γl ε ∗
-      srvWPins γk γl ∗ lease.lessorRdPool γl ⊢ srvLessorEpoch s γk γl c := by
-  iintro ⟨#Hl, #Hinv, Heh, #Hpins, #Hpool⟩
+      srvWPins γk γl ∗ lease.lessorRdPool γl ∗ lease.epochEnded γl ε ∗
+      (⌜γk.lm = .revocable⌝ -∗ ∃ (mid : w64) (γa : GName) (f : Nat), srvMemberIDAddr s ↦□ mid ∗ spRow γk mid γa f ∗
+        ⌜f ≤ uint.nat c⌝) ⊢ srvLessorEpoch s γk γl c := by
+  iintro ⟨#Hl, #Hinv, Heh, #Hpins, #Hpool, #Hee, Hrow⟩
   iunfold srvLessorEpoch
   iexists lease.lessorIface lp, ε
   iframe Hl Hpool
-  isplitl
+  isplitl [Heh]
   · iunfold lessorEpoch
     iexists lp
     iframe Hinv Heh Hpins
     ipureintro; rfl
+  isplitr
   · ipureintro; exact hc
+  iintro %hlm
+  ihave Hr := Hrow $$ %hlm
+  isplitl []
+  · ileft; iexact Hee
+  iexact Hr
 
 /-- (Ruling 1 (b)) **The server's lessor-epoch resource lends its half** (`apply.leLend`'s body at `srvLessorEpoch`): the
 half at its epoch, `Wg` of every id there (`srvWPins_wg`), and back from the half at that epoch (#90 r47: which keeps
@@ -926,7 +944,7 @@ theorem srvLeLend (s : Loc) (γk : KVNames) (γl : GName) :
       (∀ id : w64, lease.lessorWg γl id ε) ∗ (lease.epochHalf γl ε -∗ srvLessorEpoch s γk γl c)) := by
   iintro !> %c Hse
   iunfold srvLessorEpoch at Hse
-  icases Hse with ⟨%l, %ε, #Hl, Hep, #Hpool, %Hc⟩
+  icases Hse with ⟨%l, %ε, #Hl, Hep, #Hpool, %Hc, Hrv⟩
   iunfold lessorEpoch at Hep
   icases Hep with ⟨%lp, %Hlp, #Hinv, Heh, #Hpins⟩
   iexists ε
@@ -937,7 +955,7 @@ theorem srvLeLend (s : Loc) (γk : KVNames) (γl : GName) :
   iintro Heh'
   iunfold srvLessorEpoch
   iexists l, ε
-  iframe Hl Hpool
+  iframe Hl Hpool Hrv
   isplitl
   · iunfold lessorEpoch
     iexists lp

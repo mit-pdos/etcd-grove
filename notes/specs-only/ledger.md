@@ -34882,6 +34882,6 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   `lpOk`'s triple asks more of its caller (premise-weakening in the 4 axioms of the design's §7, R-c accepted);
   the server's evidence is real in a revocable deployment and `True` otherwise.
 - **Status:** in progress (pg19): the apply package's and the server's texts made, on `lease-promise-ghost-5c-wip/2026-12-10`;
-  the producer (L1) and §3.2/§3.3 left.
+  the producer (L1) and §3.2/§3.3 left. (pg20) L1 and the producer built green; §3.2/§3.3 written, unbuilt.
 - **Decision:** approved, coordinator-E #84 7593847685 (all of R-a; R-c accepted; `E.LPEv` not pinned in
   `isServerReadM`).

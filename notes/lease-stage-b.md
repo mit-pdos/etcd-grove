@@ -2910,3 +2910,36 @@ Left (in order, `notes/lease-promise-ghost-s6.md` §5):
   temporary `sorry` at `lessor__Promote:895`), fast-forward and delete the WIP branch.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom, no `sorry` (the `fail` above is
   on the WIP branch only). The `sorry` at `lessor__Promote.lean:895` is OFF in the tree.
+
+## pg20 (2026-12-10, promise ghost session 20: S5c step 5c, L1 and the producer green; §3.2/§3.3 written, unbuilt; WIP)
+
+- **On the WIP branch `lease-promise-ghost-5c-wip/2026-12-10`** (texts of `notes/lease-promise-ghost-s5c.md`, ledger
+  "2026-12-10 pg19 (5c)"):
+  - **L1** (`KVAuthModel.lean`, after `kvInv_grantIds_nodup`): `claimAfter_ops` (the claim above the start is a fold of
+    `claimStepLE` over the requested entries), `kvClaim_eqv` (the claim across `srvEqv`), `opsOf_split_last`, and
+    `kv_claimPfx_on` (from `srvReqLogLb_of_rlogLb`'s `L₀`: the prefix `Pc` of `L₀` ending at the entry that is `m`'s,
+    `lastIsClaim … (kvClaim γk A + 1)`, the member's claim among `claimsOf γk Pc` (stated `∀ mid, rq.leasePrimary = some
+    mid → ∃ j, …`, so the producer needs no member before `lpEv`'s), and `kvLeases γk Pc = kvLeases γk (A ++ [m])`).
+    L1p is inlined in `kv_claimPfx_on`'s proof (a separate pure theorem got stuck on the section's instance variables).
+    **L3** is `kvLeases_snoc_nonwrite` with `primaryPropOk_nonwrite`: no new lemma. Built green on the VM.
+  - **The producer** (§2.4): `applyEntryNormal`'s lease-primary arm builds `apply.lpEv` (`srvLpFix.lpev` from `HEo`,
+    `ρ.rd = γr`; L1, `kvInv_grantIds_nodup`, `kvInv_claimSpend`; the inclusion from `srvIds_lg`, `appliedTableM_true`,
+    `hpreE` and L3); the `fail` is gone. **`EtcdServer__applyEntryNormal` built green on the VM** (9619 jobs, before the
+    §3.2/§3.3 edits below).
+  - **§3.2 and §3.3, written, NOT built** (the coordinator stopped the session at its token budget):
+    `leasePromote.spec` (binders `mid γa f`, `srvLPEv γk lg mid index L` and the guarded row in the pre, the guarded
+    row at `index` and the `eo` record in the post) and its proof (the spend through `claimSpend` before `Promote`);
+    `srvLessorEpoch`'s guarded S5/S6 arm (`InvApplier.lean`), `srvLessorEpoch_intro` (now takes `epochEnded γl ε` and the
+    guarded row), `srvLeLend` (keeps the arm); `ApplyLeasePrimary`'s proof (own claim: the row from the arm, `memberID`'s
+    agreement, `leasePromote` with it, the arm rebuilt primary from the evidence's `Pc`; foreign claim: `leaseDemote` now
+    lends the epoch (`some (γl, ε)`) and the arm is `epochEnded`); `SnapApplyWalk` (the arm through `Demote`'s
+    `epochEnded`); `NewServer` (`NewLessor`'s `epochEnded` kept as `Hlee`, the registration's row `Hspw` threaded into
+    the splits down to `srvLessorEpoch_intro`) and `NewServerR` (vacuous by `Hlmr`).
+- **Left:** build the edited modules (first `InvApplier`, `EtcdServer__leasePromote`, `EtcdServer__ApplyLeasePrimary`,
+  `SnapApplyWalk`, `NewServer`, `NewServerR`), fix what fails (likely spots: `Hif`'s name and orientation in
+  `ApplyLeasePrimary`'s own branch, `rw [if_pos hlm]` on the unfolded `srvLPEv` hypothesis, `Hspw` lost in an earlier
+  split of `NewServer`); then the cone (`etc/importers.py --git lease-promise-ghost/2026-12-10 --leaves`: 106 leaves,
+  `tmp/pg20-leaves.txt`; build by file with `tmp/pg20-bf.sh` because the shell filter refuses the paths) with the
+  temporary uncommitted `sorry` at `lessor__Promote.lean:895`; then fast-forward `lease-promise-ghost/2026-12-10` and
+  delete the WIP branch.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom, no `sorry`, no `fail`.
