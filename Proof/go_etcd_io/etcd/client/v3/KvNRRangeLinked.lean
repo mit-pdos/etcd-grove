@@ -380,7 +380,7 @@ theorem etcd_rangeMethodNRMd (q : Loc) (S : IProp GF) (ics : List GoFunc) (Rs : 
   iapply (wp_unaryHandlerNRMd (V := etcdserverpb.RangeRequest)
     (pkg := pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb) etcdserverpb._KV_Range_Handler
     etcdserverpb.KVServer.ty etcdserverpb.RangeRequest.ty etcdserverpb.RangeResponse.ty go!"Range"
-    go!"/etcdserverpb.KV/Range" pbRangeRequest pbRangeResponse Spec
+    go!"/etcdserverpb.KV/Range" (by decide) pbRangeRequest pbRangeResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty, #q⟩
     S ics Rs v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl v3rpc.QuotaKVServerIsKVServer.is_kv)
     $$ [HS HRs HSpec]

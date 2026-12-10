@@ -689,7 +689,7 @@ theorem etcd_txnMethodNRMd (q : Loc) (S : IProp GF) (ics : List GoFunc) (Rs : Li
   iapply (wp_unaryHandlerNRMd (V := etcdserverpb.TxnRequest)
     (pkg := pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb) etcdserverpb._KV_Txn_Handler
     etcdserverpb.KVServer.ty etcdserverpb.TxnRequest.ty etcdserverpb.TxnResponse.ty go!"Txn"
-    go!"/etcdserverpb.KV/Txn" pbTxnRequest pbTxnResponse Spec
+    go!"/etcdserverpb.KV/Txn" (by decide) pbTxnRequest pbTxnResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty, #q⟩
     S ics Rs v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl v3rpc.QuotaKVServerIsKVServer.is_kv)
     $$ [HS HRs HSpec]

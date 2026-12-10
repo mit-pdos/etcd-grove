@@ -1,5 +1,5 @@
 /-
-`(*authClient).RoleGrantPermission(ctx, name, key, rangeEnd, permType)` across machines, auth on, at the cluster view (F7, `notes/etcd-dist-f7.md`; an interim trust-boundary axiom until #24's S2
+`(*authClient).RoleGrantPermission(ctx, name, key, rangeEnd, permType)` across machines, auth on, at the cluster view (F7, `notes/etcd-dist-f7.md`; proved 2026-12-10 (#92 authd stage A), formerly an interim trust-boundary axiom until #24's S2
 client side: `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/AuthRoleGrantPermissionDist.lean`). Moved from the drafts of `AuthViewDist.lean`, whose definitions it is
 written in. Lean-first (no Rocq counterpart).
 -/
@@ -35,7 +35,7 @@ rangeEnd, permType)` across machines** (mirrors `authClient.RoleGrantPermission.
 `etcdRoleGrantPermissionSpecW`, as `Auth_UserAdd_dist`, at `irrRoleGrantPermission name (some w)` with
 `w = ⟨permType, key, rangeEnd⟩`; the client's key bound and the server's name bound premises).
 
-An interim trust-boundary axiom (F7, the lead's approval #50 2026-11-26T06:08Z;
+Proved 2026-12-10 over the client's generic spec (#92 authd stage A); until then an interim trust-boundary axiom (F7, the lead's approval #50 2026-11-26T06:08Z;
 `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/AuthRoleGrantPermissionDist.lean`). Reviews (`notes/axiom-review/`): `f7-b.md` (`d946f6cbda`) SOUND, `f7-rerev-a.md` (`6d9d9fd662`) SOUND. Unchanged since (`f7-changed-since-review.md`). -/
 abbrev Auth_RoleGrantPermission_dist.spec : Prop :=
   ∀ [NetProtoGS] (cl ap : Loc) (eps : List GoString) (V : WEnv GF) (Γ : DistView)

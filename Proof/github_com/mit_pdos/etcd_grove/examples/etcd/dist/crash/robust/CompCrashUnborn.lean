@@ -111,7 +111,7 @@ theorem dataBodyAt_unbornPh [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsEx
     icases Hbody with ⟨%jd, %J, %i0, %Dl, %Dc, %x, %no, -, Hb, -⟩
     iapply dataBorn_fresh c.γf q b $$ [Hb Hf]
     iframe Hb Hf
-  | ropen γo =>
+  | ropen γo n =>
     iexfalso
     simp only [Perennial.EtcdGrove.Robust.dataBodyAt]
     icases Hbody with ⟨%jd, %J, %i0, %Dl, %Dc, %x, -, Hb, -⟩
@@ -123,6 +123,17 @@ theorem dataBodyAt_unbornPh [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsEx
     icases Hbody with ⟨%jd, %J, %i0, %is, %Ka, %Kb, %Dn, %Ds, %x, %xr, %er, -, Hb, -⟩
     iapply dataBorn_fresh c.γf q b $$ [Hb Hf]
     iframe Hb Hf
+  | live j dur m =>
+    iexfalso
+    cases dur
+    · simp only [Perennial.EtcdGrove.Robust.dataBodyAt]
+      icases Hbody with ⟨%jd, %J, %i0, %is, %Dl, %Dc, %Ds, %x, %xs, %xr, %er, %n, -, Hb, -⟩
+      iapply dataBorn_fresh c.γf q b $$ [Hb Hf]
+      iframe Hb Hf
+    · simp only [Perennial.EtcdGrove.Robust.dataBodyAt]
+      icases Hbody with ⟨%jd, %J, %is, %Ds, %x, -, Hb, -⟩
+      iapply dataBorn_fresh c.γf q b $$ [Hb Hf]
+      iframe Hb Hf
 
 /-- (#92 item 4, gap 5) **The data body before the birth names a data directory other than its WAL root** (`dataDirs`'
 `c.dd ≠ c.rw`, at all three pre-birth phases): what the next generation's `compDiskF` states. -/

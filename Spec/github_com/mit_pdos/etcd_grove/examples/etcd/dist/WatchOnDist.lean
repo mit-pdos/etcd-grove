@@ -60,8 +60,8 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 statement with the auth row; mirrors `watcher.Watch.spec`, server side `v3rpc.watchSpec` and its create check
 `isWatchPermitted`). A watch of a range (any of `isRangeWatchP`'s options) from a revision `rev ≥ 1`, with the
 caller's persistent read update of the cluster's KV state, by a client of the endpoints `eps` whose principal is
-its configured user (`principalOf cfg`; no context of the watch's stream key sends an issued token, `outTokOkS`),
-given a floor above `L₀` at every endpoint's member (`watchFloorsD`), returns an SPSC channel whose `i`-th
+its configured user (`principalOf cfg`; no context of the watch's stream key sends an issued token, `outTokOkS`;
+its own tokens the log's for that user, `watchUserAt`, C1 since 2026-12-10), given a floor above `L₀` at every endpoint's member (`watchFloorsD`), returns an SPSC channel whose `i`-th
 response is one firing of the update and a read of that state from the cursor's position `i` to `i + 1`
 (`watchStateRespOkP`), whose compaction revision is the cluster's permit (`cmpOkOf Γ.kv`), and which, when it
 has events, carries the check of its stream's create (`watchCheckedD`): some member of the endpoints passed it
@@ -77,8 +77,8 @@ abbrev WatchOn_dist.spec : Prop :=
   Γ.auth = true → γR.raft.log = Γ.kv.rlog → outTokOkS (principalOf cfg) om →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
-      isPkgInit (PROP := IProp GF) pkg_id.context ∗ watchClientAt cl w eps V Γ ∗
-      clientF cl go!"cfg" ↦□ cfg ∗ ⌜cfg.Token' = []⌝ ∗ watchFloorsD eps Γ γR L₀ ∗
+      isPkgInit (PROP := IProp GF) pkg_id.context ∗ watchUserAt cl w eps V Γ cfg ∗
+      watchFloorsD eps Γ γR L₀ ∗
       EtcdGrove.context.watchCtx ctx ctx_desc ∗ metadata.outMD ctx om ∗ optsAt opts_sl opts ∗
       ⌜(opWatchModel key opts).isRangeWatchP rev = true ∧ ¬ opWatchPanics key opts ∧
         1 ≤ sint.Z rev ∧ watchSizeOk (opWatchModel key opts)⌝ ∗
