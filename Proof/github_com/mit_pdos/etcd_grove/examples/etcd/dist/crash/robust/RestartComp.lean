@@ -242,6 +242,27 @@ abbrev newServerR.law (RP : RestartP) (c : ClusterNames) (d : Deployment) (boot 
       server.MainLogger.nsStepC true (fun _ => True) cv lg (d.members.map peerOf)
         (memberNet c.net (dirD d) c.γ) (memberIdD d i) .none (c.view false))
 
+/-- **`NewServer`'s first start over the components** (`newServerR.law`'s twin at `.fresh`, H7-restcrash 2026-12-09,
+ledger "`newServerF.law`"): `newServer.law`'s `.fresh` case at `compCode` (no restart form: the store at `walRepR`'s
+fresh arm). Discharged at `compPK` by `newServerF_of_specCaseComp` (`RestartGlue.lean`), from `specCaseComp (compK …)
+(.fresh cs)` and `bootFirstK.law`. -/
+abbrev newServerF.law (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat)
+    (P : CompP etcdDistGF) : Prop :=
+  ∀ (L : GooseLocalGS etcdDistGF) (γm : GName)
+    (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (lg : Loc),
+    L.goose_go_local_context = lctx →
+    @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
+    letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+    EtcdVerifyOff (GF := etcdDistGF) →
+    (⊢ isPkgInit (PROP := IProp etcdDistGF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server -∗
+      zapLoggerOk lg -∗ configRepr cv d i -∗
+      memberDistFacts c d boot i -∗
+      etcdstart.clusterFacts (memberClD c d boot).γ (memberClD c d boot).γk (memberClD c d boot).issued
+        (memberClD c d boot).cnt (memberClD c d boot).wn (memberClD c d boot).fs (memberClD c d boot).gen -∗
+      compCode (memberClD c d boot) (memberCfgD d i) (memberIdD d i) P γm L .fresh -∗
+      server.MainLogger.nsStepC true (fun _ => True) cv lg (d.members.map peerOf)
+        (memberNet c.net (dirD d) c.γ) (memberIdD d i) .none (c.view false))
+
 /-- **(4) newServer's `.image w` arm** (`I_comp_newServer_image`'s statement at `compCodeX`), from `newServerR.law`. -/
 theorem I_comp_newServer_image_X (RP : RestartP) (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat)
     (P : CompP etcdDistGF) (hNS : newServerR.law RP c d boot i P) (w : DiskImage) (L : GooseLocalGS etcdDistGF)
