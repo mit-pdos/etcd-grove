@@ -73,6 +73,14 @@ theorem srvDurKeep_unborn (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : W
     · iexfalso; iapply token_exclusive $$ Htk Htk'
   · iexfalso; iapply token_exclusive $$ Hst Hst'
 
+/-- **The not-born arm's resource, unfolded** (`compX.unborn`). -/
+theorem compX_unborn_split (C : MemberCl) (id : w64) (c : Perennial.EtcdGrove.Robust.DataN)
+    (g : Perennial.EtcdGrove.Robust.DataG) :
+    (compX (GF := GF) C id c g).unborn ⊢ raftState C.γ.cl id RaftState.init ∗
+      ∃ γd : GName, ⌜C.γ.snapLoc id = some γd⌝ ∗
+        (ghostMapAuth γd 1 (∅ : GMap w64 Unit) ∨ ∃ γk : GName, Perennial.EtcdGrove.Robust.dataPin g.γps γk) :=
+  .rfl
+
 /-- **The not-born arm's raft state** (`compX.unborn`'s first conjunct; the snapshot map's part dropped). -/
 theorem compX_unborn_raft (C : MemberCl) (id : w64) (c : Perennial.EtcdGrove.Robust.DataN)
     (g : Perennial.EtcdGrove.Robust.DataG) :
@@ -486,6 +494,7 @@ theorem compCrash_unbornF (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
         (∃ (i : Nat) (md : WalMeta), Perennial.EtcdGrove.Robust.walUnnTornAt h.toWalA i md) ={⊤}=∗
         compRowOut (hG := ⟨G, atCtx L'⟩) P.cl.C { h.toWalA with W := W' } N.c.dd) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+    letI : CrashGS etcdDistGF := (atCtx L).goose_crashGS;
     ⊢ memberCrash.memberClusterFacts (hG := ⟨G, atCtx L⟩) C -∗ crashed (hC := (atCtx L).goose_crashGS) -∗
       Fs.osInv (L := atCtx L') -∗
       Fs.crashRest etcdCQ (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) [] false V' -∗
@@ -500,6 +509,7 @@ theorem compCrash_unbornF (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
       nodeCrashTok C.γ.cl id x ={⊤}=∗
       ∃ γm' : GName, compDiskF C cfg id P L' ∗ slotProtoF (hG := ⟨G, atCtx L'⟩) C id γm' := by
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  letI : CrashGS etcdDistGF := (atCtx L).goose_crashGS
   obtain ⟨hdd, hwa, hR', hgeo, hγbn, hγpn⟩ := hN
   rw [← ha] at hwa hR' hgeo
   have hgeo0 := hgeo
@@ -683,18 +693,9 @@ theorem compCrash_unbornF (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
     · iexact Hf1
     · iexact Hf2
   -- raft's vacancy
-  letI : CrashGS etcdDistGF := (atCtx L).goose_crashGS
-  ihave Htok : nodeCrashTok C.γ.cl id x $$ [Htok]
-  · iexact Htok
-  ihave #Hcl2 : isCluster (GF := etcdDistGF) C.γ.cl srvClusterN $$ []
-  · iexact Hcl
-  imod nodeCrash (GF := etcdDistGF) C.γ.cl srvClusterN id x ⊤ CoPset.subseteq_top $$ Hcl2 Hcr Htok with Hnv
+  imod nodeCrash (GF := etcdDistGF) C.γ.cl srvClusterN id x ⊤ CoPset.subseteq_top $$ Hcl Hcr Htok with Hnv
   -- raft's initial state and the snapshot map
-  ihave Hun' : iprop(raftState C.γ.cl id RaftState.init ∗
-      ∃ γd : GName, ⌜C.γ.snapLoc id = some γd⌝ ∗
-        (ghostMapAuth γd 1 (∅ : GMap w64 Unit) ∨ ∃ γk : GName, Perennial.EtcdGrove.Robust.dataPin n.g.γps γk)) $$ [Hun]
-  · iexact Hun
-  icases Hun' with ⟨Hrs, %γd, %hsl2, Hm⟩
+  icases compX_unborn_split C id N.c n.g $$ Hun with ⟨Hrs, %γd, %hsl2, Hm⟩
   obtain rfl : γd = N.c.γd := Option.some.inj (hsl2.symm.trans hsl)
   ihave Hmap : iprop(ghostMapAuth N.c.γd 1 (∅ : GMap w64 Unit)) $$ [Hm Huo]
   · icases Hm with (Hm | ⟨%γk, #Hpin⟩)
