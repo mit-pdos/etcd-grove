@@ -1524,7 +1524,7 @@ theorem bootstrapBackend.wp_proofFirstGen
     (hVal : schema.Validate.spec (GF := GF) (hG := hG))
     (hErr : zap.Logger.Error.spec (GF := GF) (hG := hG))
     (hZE : zap.Error.spec (GF := GF) (hG := hG))
-    (hClose : backend.backend.Close.spec (GF := GF) (hG := hG)) : :
+    (hClose : backend.backend.Close.spec (GF := GF) (hG := hG)) :
     bootstrapBackend.specFirstGen (GF := GF) (hG := hG) := by
   intro _ _ cfg N cl Lk Ir Fx mf D0 Qc0 Qo0 xb hdd hcfg hN hdbo hEx
   try dsimp only
@@ -1936,7 +1936,7 @@ theorem bootstrapBackend.wp_proofFirst
     (hVal : schema.Validate.spec (GF := GF) (hG := hG))
     (hErr : zap.Logger.Error.spec (GF := GF) (hG := hG))
     (hZE : zap.Error.spec (GF := GF) (hG := hG))
-    (hClose : backend.backend.Close.spec (GF := GF) (hG := hG)) : :
+    (hClose : backend.backend.Close.spec (GF := GF) (hG := hG)) :
     bootstrapBackend.specFirst (GF := GF) (hG := hG) :=
   bootstrapBackend.specFirst_of_gen
     (bootstrapBackend.wp_proofFirstGen hBP hNCI hNBH hOB hSB hBT hCMB hCIg hInfo hU64 hOn hSave hPut hUR hID hName hSafe hWA hMS hSize hSIU hHB hI64 hStr hVal hErr hZE hClose)
