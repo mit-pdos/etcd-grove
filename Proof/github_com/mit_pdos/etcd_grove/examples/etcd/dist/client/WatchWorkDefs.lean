@@ -17,7 +17,9 @@ cluster's KV `Γ.kv` instead of the members' server facts:
   the KV `γk`, without the client facts (`kvWatcherW_of_dist`, from `watchClientAt` and the interim
   contract `Watch_dist` taken as a hypothesis). `isEtcdWatcher_of_kmW` is `client.isEtcdWatcher_of_km`
   over it (the same proof: the read update after the floor the caller knows, `km_read_au`, and each
-  response the cache's etcd response at the adapter's model, `etcdWatchElem_of_km`), so that the
+  response the cache's etcd response at the adapter's model, `etcdWatchElem_of_km`, which reads the
+  update's firing only on a progress notification or a response with events: `Watch_dist`'s element,
+  `watchStateElemPD`), so that the
   single-process `Collect` plan (`etcdstart.wp_Collect_plan`, each response by
   `etcd_partition.resp_km`) applies unchanged. The single-process bridge is the same statement over
   `isKvWatcher` and the linked `watcher.wp_Watch` (`KMWatch.lean`, a linking module); both rest on
@@ -114,7 +116,7 @@ def kvWatcherW (w : Loc) (γk : KVNames) : IProp GF :=
       (App (App (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.watcher.ty @!!
           go!"Watch")) (Val #(GoInterface.ok ctx))) (Val #key)) (Val #opts_sl))
     {{ (ch : Loc) (γw : EtcdWatchNames), RET #ch;
-        isSpsc γw.spsc ch (watchStateElemP γk γw (opWatchModel key opts).watchNorm Q iprop(True))
+        isSpsc γw.spsc ch (watchStateElemPD γk γw (opWatchModel key opts).watchNorm Q iprop(True))
           (fun _ => iprop(True)) ∗
         spscConsumer γw.spsc ([] : List go_etcd_io.etcd.client.v3.WatchResponse) ∗
         monoListIdxOwn γw.cur 0 (rev - W64 1) }})
@@ -180,10 +182,9 @@ theorem isEtcdWatcher_of_kmR (w : Loc) (γ : KMNames) (pfx : GoString) (hp : pfx
   iapply HΦ
   isplitr
   · unfold isEtcdWatchChan
-    iexists watchStateElemP _ γw (opWatchModel key gs) (kmSeenQ γ l0) _
+    iexists watchStateElemPD _ γw (opWatchModel key gs) (kmSeenQ γ l0) _
     iframe Hs
     iintro !> %i %v H
-    ihave H := watchStateElemP_elem _ γw (opWatchModel key gs) (kmSeenQ γ l0) _ i v $$ H
     imodintro
     iapply etcdWatchElem_of_km γ l0 pfx hp (opWatchModel key gs) rev hkey hend hr _ γw _ i v
       $$ [Hreach H]

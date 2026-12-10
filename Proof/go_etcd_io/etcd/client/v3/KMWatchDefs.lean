@@ -472,18 +472,22 @@ theorem watchRespOk_of_km (γ : KMNames) (l0 : List (List Change)) (pfx : GoStri
     (hp : pfx ≠ []) (o : OpFull) (rev : w64)
     (hk : o.key = pfx) (he : o.base.rangeEnd = prefixRangeEnd pfx) (hrev : o.base.rev = rev)
     (σ : KVState) (c c' : w64) (v : go_etcd_io.etcd.client.v3.WatchResponse) (r : RespModel) :
-    kmSeenQ (GF := GF) γ l0 σ ∗ etcdReached (EM := etcdModelOfKV γ) (rev - W64 1) ∗
+    □ (⌜¬ watchErr v ∧ (r.events ≠ [] ∨ r.isProgressNotify = true)⌝ → □ kmSeenQ (GF := GF) γ l0 σ) ∗
+      etcdReached (EM := etcdModelOfKV γ) (rev - W64 1) ∗
       watchStateRespOk o σ c c' v r ⊢ watchRespOk (EM := etcdModelOfKV γ) pfx c c' v r := by
   have hcov := pfxRange_cov pfx hp
-  iintro ⟨#HQ, #Hr0, #Hok⟩
-  iunfold kmSeenQ at HQ
-  icases HQ with ⟨#Hlb, -⟩
+  iintro ⟨#HQg, #Hr0, #Hok⟩
   unfold watchStateRespOk watchRespOk
   icases Hok with (⟨%H, #Hs0⟩ | %H | %H | ⟨%H, #Hev⟩)
   · ihave #Hs := closeErrOk_status _ $$ Hs0
     ileft; iframe Hs; ipureintro; exact H
   · iright; ileft; ipureintro; exact H
   · iright; iright; ileft
+    -- a progress notification carries the state: the update fired
+    ihave #HQ : □ kmSeenQ γ l0 σ $$ []
+    · iapply HQg; ipureintro; exact ⟨H.1, Or.inr H.2.1⟩
+    iunfold kmSeenQ at HQ
+    icases HQ with ⟨#Hlb, -⟩
     obtain ⟨hne, hpn, hc0, hch, hc', hle, hnil, hok⟩ := H
     -- past the cursor (or at it): the state's log through its revision
     obtain ⟨hl, hrc⟩ := kvLogOkTo_len hok
@@ -524,6 +528,10 @@ theorem watchRespOk_of_km (γ : KMNames) (l0 : List (List Change)) (pfx : GoStri
       (Int.le_of_eq (congrArg sint.Z hWh.symm)) $$ Hre
   · -- events: the state log's, a chain of steps
     iright; iright; iright
+    ihave #HQ : □ kmSeenQ γ l0 σ $$ []
+    · iapply HQg; ipureintro; exact ⟨H.1, Or.inl H.2.1⟩
+    iunfold kmSeenQ at HQ
+    icases HQ with ⟨#Hlb, -⟩
     obtain ⟨hne, hev0, hc0, hcc, hle, hlast, hok⟩ := H
     obtain ⟨hl, hrc⟩ := kvLogOkTo_len hok
     have hr1 := hok.2.1
@@ -567,18 +575,23 @@ theorem watchRespOk_of_km (γ : KMNames) (l0 : List (List Change)) (pfx : GoStri
     iframe HL Hev
 
 /-- **The `i`-th response of a prefix watch with the adapter's read update is etcd's** (the
-cache's channel element, `etcdWatchElem`). -/
+cache's channel element, `etcdWatchElem`), from `Watch_dist`'s element (`watchStateElemPD`; the
+in-process one gives it, `watchStateElemP_D`). -/
 theorem etcdWatchElem_of_km (γ : KMNames) (l0 : List (List Change)) (pfx : GoString)
     (hp : pfx ≠ []) (o : OpFull) (rev : w64)
     (hk : o.key = pfx) (he : o.base.rangeEnd = prefixRangeEnd pfx) (hrev : o.base.rev = rev)
     (γk : KVNames) (γw : EtcdWatchNames) (Au : IProp GF) (i : Int)
     (v : go_etcd_io.etcd.client.v3.WatchResponse) :
     etcdReached (EM := etcdModelOfKV γ) (rev - W64 1) ∗
-        watchStateElem (GF := GF) γk γw o (kmSeenQ γ l0) Au i v ⊢
+        watchStateElemPD (GF := GF) γk γw o (kmSeenQ γ l0) Au i v ⊢
       etcdWatchElem (EM := etcdModelOfKV γ) γw pfx i v := by
   iintro ⟨#Hr0, H⟩
-  iunfold watchStateElem at H
-  icases H with ⟨%r, %σ, %c, %c', #Hra, #HQ, Hi, Hi', #Hok, -⟩
+  iunfold watchStateElemPD at H
+  icases H with ⟨%r, %σ, %c, %c', #HraP, #HQ, Hi, Hi', #HokP, -⟩
+  iunfold respAtP at HraP
+  icases HraP with ⟨#Hra, -⟩
+  iunfold watchStateRespOkP at HokP
+  icases HokP with ⟨#Hok, -⟩
   unfold etcdWatchElem
   iexists r, c, c'
   iframe Hra Hi Hi'

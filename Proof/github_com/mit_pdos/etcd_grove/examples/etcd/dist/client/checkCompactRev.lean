@@ -5,7 +5,7 @@ Proof of `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/checkCom
 compactwatch's `checkCompactRev` proof at the cluster's view: the client's `Watcher` (`watchClient_of_new`),
 the watch's context (`WithTimeout(Background(), readTimeout)` with no metadata, `wp_WithTimeout_bgMd`), the
 watch from revision 2 over `Watch_dist` with compact's read update (`cwReadAu`), `CompactRev` on its channel
-(`isRespChan_of_state_cmp`); a compaction response's revision is the cluster's permit (`cmpOkOf_permit`: its
+(`isRespChan_of_state_cmpD`); a compaction response's revision is the cluster's permit (`cmpOkOf_permit`: its
 revision plus the retention `1` reached), which the KV invariant turns into a lower bound of the shared
 history (`kvPfx_seen`); the latest `Get` from that bound (`wp_cliGetR`, `cwSeen`) reads at a revision at
 least the compaction's plus one, so the check does not panic.
@@ -121,7 +121,7 @@ theorem checkCompactRev.wp_proof
     isplitr
     · iapply EtcdGrove.context.watchCtx_of_isContext; isplitl [] <;> iassumption
     ipureintro; exact cw_watch_ok key hkl
-  ihave #Hwch := etcdstart.isRespChan_of_state_cmp wch Γ.kv γw _
+  ihave #Hwch := etcdstart.isRespChan_of_state_cmpD wch Γ.kv γw _
     (fun σ => iprop(⌜cwSeen σ₀ l0 key σ⌝)) iprop(True) $$ Hsp
   (try wp_auto)
   ihave Hcons : etcdWatchConsumer γw 0 (W64 2 - W64 1) $$ [Hcons Hcur]
@@ -140,7 +140,7 @@ theorem checkCompactRev.wp_proof
     iapply HΦ; iframe Hlt
   (try wp_auto)
   ihave ⟨%c', %v, %r, Hok, %Hv⟩ := Hcr $$ %rfl
-  iunfold etcdstart.stateCmpOk at Hok
+  iunfold etcdstart.stateCmpOkD at Hok
   icases Hok with ⟨-, #Hcmp0⟩
   ihave #Hcmp : cmpOkOf Γ.kv crev $$ []
   · rw [← Hv.1]; iexact Hcmp0
