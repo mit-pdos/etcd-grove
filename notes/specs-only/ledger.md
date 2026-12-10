@@ -64,6 +64,26 @@ One entry per defect, newest first, in this format:
   code's `γdr` half (which refutes the leftover), the unused `dataCodeF_o` is gone. `dataBootF_snapLeft` proved; the spine
   arm's steps are SCAFFOLD's open rows (hTM's and hSS's spine cases, "record only `.touch`/`db` in the raw form").
 
+## 2026-12-10: #92 item 7: `fileutil.TouchDirAll.spec`'s `.dir` arm exports the parent's commit bound, and `bootstrapSnapshot.spec`'s `.lent` post drops amendment A1 (text posted to coordinator-E, #84 7575693099; approved, #84 7578014135)
+
+- **Specs.** `Spec/go_etcd_io/etcd/client/pkg/v3/fileutil/TouchDirAll.lean`: `TouchAt.dir (J : Ino) (nl : Nat)`; the
+  `.dir` pre gains `osLogLb nl`; the `.dir` post gains `(⌜err = interface.nil ∧ FsNoErrAt d ∧ ∀ j, (d, j) ∉ R⌝ -∗
+  osCommitLb nl)`. `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapSnapshot.lean`, `.lent` post: BEFORE
+  `(sn = none → hm'.next ≤ n) ∧ (∀ p, sn = some p → hm' = hm)`; AFTER `hm'.next ≤ n ∧ (∀ p, sn = some p → hm' = hm)`.
+- **Defect.** Too weak: A1 (2026-12-09, entry "N2 B2-lent") dropped the member claim's bound at a found snapshot
+  directory because `TouchDirAll`'s `.dir` post exported none, though the Go code (`client/pkg/fileutil/fileutil.go:61`
+  at the pin `94728676f`) does `syncDir` the parent of an existing directory.
+- **Evidence.** The bound is provable only with two premises: `FsNoErrAt d` (otherwise the first `Stat` may fail and
+  the loop's succeed, `created = []`, no `syncDir`, a `nil` return: `fileutil.go:64-86`,
+  `nonissues/etcd-fork-touchdirall-stat-error-no-parent-sync.md`, the entry of 2026-11-14 below) and `d` not a root
+  (otherwise the parent is above the roots: `syncDir.specAboveRoot`). `bootstrapSnapshot`'s proof has both:
+  `backend.onFs`'s `FsNoErrAll`, and `member/snap` is a child of a spined directory (`bootSnap.osPathS_child_notRoot`).
+- **Change.** As above; the `.dir` callers `BootRestartFs.lean`, `BootFsLaws.lean` pass `nl := 0` and drop the new
+  conjunct; `bootstrapSnapshot`'s found-directory arm passes `nl := hm.next` (`osNames_next` of the member claim).
+  Theorems only, no axiom: `.dir` pre needs a persistent log bound (`osLogLb_0` gives one), posts claim more.
+- **SpecPlan.** No `SpecPlan/` spec of `TouchDirAll` states a commit bound; nothing to converge with.
+- **Decision.** Approved by coordinator-E (#84 7578014135): "proved specs, generalized in place, conditional on `tcb --check`
+  showing no row move"; the VM round at c631ca161f moved no row (rows identical to l2 5898e06371's).
 ## 2026-12-09: hNS H7 snap-lend hTM: `mkNew` (`os.Mkdir.specS`/`specSnc`, `os.MkdirAll`'s step) also gives the new directory's crash value, absent (`∀ K, K x → ∀ b, hJ.valAfter J K b = none`)
 
 - **Spec.** `Spec/os/Mkdir.lean` `mkNew` (the new directory's claim after the outcome, in `os.Mkdir.specS`/`specSnc`
@@ -30695,3 +30715,104 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   `hUC` for D10's guard at an unsaved WAL lost by the crash, which `compCrash_unbornF` discharges by its existing OPEN
   `hUnsCarry` (`sorry`) and `compCrashCreated_holds` vacuously (its row crashes unsaved, `Pn = False`).
 - **Decision:** approved, coordinator-E #84 7583522533.
+### 2026-12-10 #92 tornwin: `walRepCF .none` admits the unnamed, not-clean WAL (`hTornWin`, tornstore task (i))
+- **Spec:** `walRepCF` (CompRealize.lean) at `.none`, the fresh disk's WAL row inside `compDiskF`/`compRowOut`. `walRepC`
+  is unchanged.
+- **Defect:** `hTornWin` (the `have` in `I_comp_crash`, CompLaws.lean) is unprovable as stated:
+  - `wal.Discard`'s window on a torn WAL (`walUnnTornAt`) crosses a crash to `walNoneT` (`walUnnTornAt_crash`).
+  - `walNoneT`'s third outcome is the WAL kept at incarnation 0, unnamed and not known clean.
+  - That outcome fits no `walRepCF` arm:
+    - `.none` wants absent or clean;
+    - `.made md [] 0` wants clean or `walFilesK`, which holds `walNamed`.
+- **Evidence (Go, fork `ffcd2bf`):** the window is `os.Rename(dir, dir.tmp)` (`unsaved.go:114`) up to the parent's fsync
+  (`:117`), after `removeBackendDurably` (`bootstrap.go:93`, `:302-320`). After a crash there:
+  - **The rename is visible:** `Exist` is false, the member bootstraps fresh, and `Create` removes `dir.tmp`
+    (`wal.go:141-147`).
+  - **The rename is reverted:** `Unsaved` is `(true, nil)` again and `Discard` runs again (`bootstrap.go:86-88`).
+  - **After a kill, a later power loss can still revert it:** the trusted `walCrash` keeps `named` for this
+    (`GooseLang/Ext/AbsDisk/Impl.lean:212-214`). If the bytes then differ, the result is the liveness-only error or
+    `Fatal` already in `nonissues/` (mid-sector, type-byte).
+  - `TestBootstrapDiscardWindowCrash` passes at `ffcd2bf` (go1.27.3) with the rename both lost and kept:
+    `notes/keepguard-optD/cindex2/bootstrap_discard_window_test.go.txt`.
+  - So this is a spec/proof gap, not an etcd bug.
+- **Change (before → after):**
+  - `walRepCF C b a .none := walRepC a .none` → `walNoneT a`, which is `walRepC .none`'s body with a third disjunct: the
+    WAL present, unnamed.
+  - `walRepCF_none` (`walRepC .none ⊢ walRepCF .none`) still holds; it is no longer `rfl`.
+  - `walRepCF_C` (no users) is deleted.
+  - `walRepCF_boot` (CompFirst) gains a third disjunct, `w = .none` with the unnamed WAL (`walNoneU`).
+    `compWalStore_first` (proved, no users) now takes `walRepCF_boot`'s first two disjuncts, not `walRepCF`.
+  - The boot over the third disjunct is the boot cascade (stage 2: `Exist`/`Unsaved`/the dirty `Discard` and
+    `Create`'s pin at `.none`). It is `I_comp_boot_fresh`'s, which is already a `sorry`, and is a separate item.
+  - `I_comp_restCrash_fresh`'s `.none` arm crosses the third disjunct through `memberWal_crashUnnT`, so it stays
+    sorry-free.
+  - `hTornWin` is proved by `compTornWinRow_crash` (CompCrashUnborn). `compCrash_unbornF` no longer takes it as a
+    hypothesis, and `walFreshK_row`'s window disjunct carries `dirDurable`. Both are proof-internal.
+  - No spec, axiom or law text changes (`I_comp_laws`'s hypotheses and the slot are untouched), so no axiom moves.
+- **Open, not this entry:** the window's phase step (`k = unsaved md` to `k' = .none`) still goes through `hUnsNamed`,
+  which the theorem-A review found false (#92 7580989515, finding 6; F12's to fix).
+- **Decision:** coordinator-E, #92 7581036089 ("`hTornWin` can only loosen `.none`, per the review. Take that into the
+  design you started"), on the design #92 7580605866. This supersedes the H7 lead's narrowed ruling in "#92
+  H7-tornstore" for `walRepCF .none` only.
+
+### 2026-12-10 #92 tornwin stage 2: the fresh WAL store's boot over the unnamed, not-clean WAL at `.none`
+
+**Spec.** None. The definitions of the fresh WAL store (`WalRestart.lean`, `WalFreshOps.lean`, `BtFWalOps.lean`), and
+one defs-tier law, `walDiscDirtyF.law`.
+
+**Defect.** Stage 1 (the entry above) lets the fresh disk's WAL row at `.none` hold the unnamed, not-clean WAL that a
+crash in `wal.Discard`'s window leaves (`walNoneU`). `I_comp_boot_fresh` builds the fresh store from that row
+(`compWalStore_first`), and the store has no state for it:
+- the unpinned arm (`walUnpinC`) is `walRepC`;
+- the probed contents (`walProbeC`) and the checked pin (`walFreshPin`) admit a WAL that is not clean only at `.made`
+  (`walWinTag`, area D's files).
+
+**Evidence.** `notes/keepguard-optD/cindex2/bootstrap_discard_window_test.go.txt` (`TestBootstrapDiscardWindowCrash`, both subtests
+pass at fork `ffcd2bf`).
+- With the rename lost: `Exist` is true, `Unsaved` is `(true, nil)`, `Discard` runs again, and the member boots fresh.
+- With the rename kept: `Exist` is false and `Create` boots fresh.
+- The WAL specs already admit the view: `ExistFalseOk` covers an unnamed `H = []` WAL, `Unsaved` runs with `cl :=
+  false`, `Discard.spec` has its not-clean disjunct, and `Create` takes any `Pv`.
+
+**Change (definitions and proofs; no spec, axiom, `I_comp_laws` or slot text).**
+- `walUnpinC` gains a third disjunct: the mark unminted and, at `w = .none`, the unnamed WAL with nothing saved
+  (`walUnnAt`).
+- The new tag `ic = (2, 0)` holds the same content in two places:
+  - the probed phase (`walProbeC a i true (2, 0)`);
+  - the checked pin (`walFreshPin`'s third conjunct).
+  `walProbeC_rest`, `walFreshPin_rest` and the restart-side iff lemmas (`walRestAt`, `walRepC_restAt`) do not see it.
+  Their crash goes to `walNoneU` (`walFreshK_rest`).
+- The probe from the unpinned arm goes to `(2, 0)`. `Exist`'s commit on that content pins at `(2, 0)` (the view is
+  always `Exist`'s `false` view). On `true`, the store goes back to the probe at `(2, 0)`, which `Unsaved` reads.
+  - `walExistOut`'s probed `true` and `walWu` admit `ic = (2, 0)`.
+  - `walWh` (`Unsaved`'s `false` or error: Go keeps the WAL) already admits it.
+- `walWinTag` admits `w = .none` (`Discard`'s window from the `.none` source).
+- **`walDiscDirtyF.law` gains the `.none` source state.** Its source is code's half `ghostVar γw ½ w` with `w = .none ∨
+  w = .made md [] 0`, where it was `.made md [] 0` only. At `.none` the payload's update is not fired (`X .none` stays).
+  It is a hypothesis of `walDiscardF_holds` only, proved by `walDiscDirtyF_holds`.
+- `Create`'s rename from the checked pin at `(2, 0)`.
+
+**Decision.** coordinator-E, #92 7582769145 (scope approved, including the `walDiscDirtyF.law` change), on the plan
+#92 7582737708.
+### 2026-12-10 #84 F12 (zeldovich-proving-2): `bootClusterImageR.spec` ties no log to the boot log (false at `L = []`)
+- **Spec:** `bootClusterImageR.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootClusterImageR.lean`), a `?` law
+  of the server `Link` (`h_etcdserver_bootClusterImageR`) and a field of `robust/BootRestartG.lean`'s
+  `bootRestartG.callees`; used by `bootstrapRestartBranch` (both crash-contract cases) for `Finalize`'s restart arm.
+- **Defect:** nothing relates `L` (or `i`) to the boot log. At `L = []`, `i = boot.length` every premise holds
+  (`restModel 0 boot []` is `restBoot boot`, so the peer-URL premise is trivial), and the conclusion claims
+  `clusterImageOk` of `memBoot boot` (every boot member) over `restBootBk`'s empty `members` bucket. `clusterBuiltR` is
+  satisfiable, so the law is false and every result taking it rests on a false premise. Also: `P.has` (the table)
+  does not make the buckets tracked (`P.RB`), and `rbData` drops untracked ones: false at any `P` with `RB "members" = false`.
+  `notes/axiom-review/bootclusterimager-log-tie.md`. Found proving (A4) (#84 7579347796).
+- **Evidence:** `InvImage.lean:216` (`imageRestAt`: no length or prefix tie), `InvRest.lean:360-397` (`memBoot`,
+  `restBoot`, `restModel`), `InvRest.lean:843` (`memBucketsOk`'s first clause). The same defect
+  `clusterImageOk_restModel.spec` had until crk-noax (2026-12-05), fixed there by `srvRaftLogInv`/`srvRLogLb`.
+- **Proposed change:** the same fix: premises `γr.pre = []`, `γr.raft.boot = boot`, `uint.nat i = L.length`,
+  `srvRaftLogInv γr`, `srvRLogLb γr L`; the conclusion under `|={⊤}=>`; then PROVED (`restModel_clusterImageOk` after
+  `srvRLogLb_prefix`, `srv_committed_ccBoot`, the image's bucket equation, as `restart_imageConf`), the hypothesis
+  retired. The crash contract's two cases gain the same premises for their `L`/`Ls`, supplied by the restart's callers
+  from `srvCrashImageAt`'s `srvRLogLb` and `uint.Z i = ai0 + |A|`.
+- **Decision:** approved, coordinator-E #84 7579604207 (independent sub-batch, before F12). As done: the hypothesis is
+  retired outright (spec deleted); the contracts' pure premise gains the rest model's own image (with `clusterVerLogOk`),
+  which `NewServerR` proves (`restart_clusterImageOk`); the restart branch transfers it to the image
+  (`image_clusterImageOk`). See the axiom-review note's last section.

@@ -8,6 +8,7 @@ public import Spec.os.File__Fd
 public import Spec.syscall.Fdatasync
 public import Spec.os.CrashSt
 public import Proof.github_com.mit_pdos.etcd_grove.examples.osfs.bboltfs.Writer
+public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 
 @[expose] public section
 
@@ -359,7 +360,7 @@ theorem DB.init.wp_proof (wp_initPages : initPages.spec (GF := GF) (hG := hG))
   wp_apply syscall.Fdatasync.spec_run wp_Fdatasync fd dq ⟨i, true, true, none, some true⟩ (pwPost m2 0 D0.length D0.length) 0
       (ys3 ++ B.drop 4096) (OsMeta.covers_whole _ (by
         show _ = pwSize m2.size 0 D0.length
-        rw [hS3]; simp only [List.length_append, List.length_drop, hys3l, hBl]; omega))
+        rw [hS3]; simp only [List.length_append, List.length_drop, hys3l, hBl]; omega_only []))
       $$ [Hinv Hfd Hm Hb] as %e ⟨Hfd, Hs⟩
   · iframe; iframe #
   icases Hs with (⟨%He, Hm, Hb⟩ | ⟨%He, Hm, -⟩)
@@ -393,10 +394,10 @@ theorem DB.init.wp_proof (wp_initPages : initPages.spec (GF := GF) (hG := hG))
         have h1 : m1.cz = pwCz m 0 16384 16384 := by rw [← hm1', ← hF]; rfl
         obtain ⟨z1, hz1, hz1s⟩ : ∃ z, m1.zf = some z ∧ m1.size ≤ z := hm1' ▸ synced_zf_ge _
         have h2 : m2.cz = m1.cz := by
-          rw [← hm2']; exact pwCz_eq_of_lt hz1 (by rw [hD1l]; omega)
+          rw [← hm2']; exact pwCz_eq_of_lt hz1 (by rw [hD1l]; omega_only [hm1s, hz1s])
         obtain ⟨z2, hz2, hz2s⟩ : ∃ z, m2.zf = some z ∧ m2.size ≤ z := hm2' ▸ synced_zf_ge _
         show pwCz m2 0 D0.length D0.length = _
-        rw [pwCz_eq_of_lt hz2 (by rw [hD0l]; omega), h2, h1])
+        rw [pwCz_eq_of_lt hz2 (by rw [hD0l]; omega_only [hm2s, hz2s]), h2, h1])
   have hsz64 : sint.Z (W64 (m.size : Int)) = m.size := by
     have : (m.size : Int) < 2 ^ 63 := by omega
     word

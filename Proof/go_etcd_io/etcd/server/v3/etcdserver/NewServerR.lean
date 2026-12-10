@@ -20,6 +20,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.KVBuild
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerShared
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BuiltRestart
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerRFacts
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootClusterImage
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.NewServerR
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerRAt
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvLinkClose
@@ -420,10 +421,15 @@ theorem NewServer.wp_proofRG
       imod restart_voters ρ.rd.raft ρ.rd.kv A₀ (by rw [HρRaft]) $$ HkvI Hsrl [] with %Hvot
       · rw [HρRaft]; iexact HA0
       rw [HρRaft] at Hvot
+      -- (F12, 2026-12-10, #84 7579604207) the rest model's buckets at `A₀` an image of its members
+      -- (`restart_clusterImageOk`: `A₀` is the committed log from the start, past the boot log)
+      imod restart_clusterImageOk ⟨γ, [], W64 0⟩ A₀ rfl
+          (by show γ.boot.length ≤ A₀.length; rw [← HiA, ← HbLen']; exact Hbl) Hcvl $$ [HsrlG HA0] with %Hcio
+      · iframe HsrlG HA0
       ihave Hc1 := Hboot1 $$ %Hs %aw %γd %γt %ct₀ %(srvLink γ ρ.lw) %(fun _ => iprop(True)) [] [] []
       · ipureintro
         exact ⟨Hsb, Hsw.2, Hwrf, Nat.le_trans Hbl Hsw.2, HB4, Hbl, Hbp', HbLen', Hbco, Hfnc, Hdwd, Hdisk.1, Hdisk.2,
-          Hbwb, Hpurl, Hvot, Hcvl, Hterm i₀ Hsw.2, Hbnd⟩
+          Hbwb, Hpurl, Hvot, ⟨Hcvl, Hcio⟩, Hterm i₀ Hsw.2, Hbnd⟩
       · iexists ρo.rd.kv, A₀, u₀
         iframe Hmvi
         ipureintro; exact ⟨Himr.2, Himg, Hist⟩
@@ -550,12 +556,15 @@ theorem NewServer.wp_proofRG
       imod restart_voters ρ.rd.raft ρ.rd.kv A' (by rw [HρRaft]) $$ HkvI Hsrl [] with %HvotJ
       · rw [HρRaft]; iexact HA'
       rw [HρRaft] at HvotJ
+      -- (F12, 2026-12-10) the rest model's buckets at `A'` an image of its members
+      imod restart_clusterImageOk ⟨γ, [], W64 0⟩ A' rfl Hboot0 HcvlJ $$ [Hsrl0 HA'] with %HcioJ
+      · iframe Hsrl0 HA'
       have Hjc : uint.nat j ≤ σ.commit := by rw [Hj.1]; exact Hwrf.2.2.1
       ihave Hc2 := Hboot2 $$ %Hs %j %A' %Ds %(iprop(True) : IProp GF) %aw %γd %γt %(uint.nat j + 1) %(srvLink γ ρ.lw)
         %(fun _ => iprop(True)) [] [] [] []
       · ipureintro
         exact ⟨Hj.2, Hj.1, imageRestAt_metaIs Himg, Hwrf, by omega, HbLen', by have := Hj.2; omega, HB4, Hbco, Hfnc,
-          Hdwd, Hdisk.1, Hdisk.2, Hbwb, HpurlJ, HvotJ, HcvlJ, Hterm j Hjc, imageRestAt_ne_empty Himg, Hbnd⟩
+          Hdwd, Hdisk.1, Hdisk.2, Hbwb, HpurlJ, HvotJ, ⟨HcvlJ, HcioJ⟩, Hterm j Hjc, imageRestAt_ne_empty Himg, Hbnd⟩
       · iexact Hpair
       · iexists ρo.rd.kv, A', u'
         iframe HmviS

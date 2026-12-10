@@ -6,6 +6,7 @@ module
 
 public import Proof.go_etcd_io.bbolt.internal.freelist.Lemmas.Own
 public import Proof.go_etcd_io.bbolt.internal.freelist.Lemmas.ArrayLemmas
+public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 
 @[expose] public section
 
@@ -113,8 +114,8 @@ theorem arrayImpl_allocate' (a : Loc) : (arrayImpl (GF := GF) a).AllocateSpec :=
       have Hnk : sint.nat n ≤ sint.nat k + 1 := Hfound.1
       have e4 : sint.nat (ids.len - n) =
           fl.free.length - (sint.nat k + 1 - (sint.nat k + 1 - sint.nat n)) := by word
-      have e1 : sint.nat (k - n + W64 1) = sint.nat k + 1 - sint.nat n := by word
-      have e3 : sint.nat (k + W64 1) = sint.nat k + 1 := by word
+      have e1 : sint.nat (k - n + W64 1) = sint.nat k + 1 - sint.nat n := by (clear_props_except [Hk, Hn]; word)
+      have e3 : sint.nat (k + W64 1) = sint.nat k + 1 := by (clear_props_except [Hif, Hk]; word)
       have e2 : sint.nat ids.len = fl.free.length := by word
       try wp_auto
       wp_join iprop(∃ (ids' : GoSlice), "Hidsf" ∷ structFieldRef array' go!"ids" a ↦ ids' ∗
@@ -132,7 +133,7 @@ theorem arrayImpl_allocate' (a : Loc) : (arrayImpl (GF := GF) a).AllocateSpec :=
         rw [show sint.nat k + 1 - sint.nat (k + W64 1) = 0 by word, List.take_zero, List.nil_append,
           show sint.nat k + 1 = sint.nat (k + W64 1) by word]
         iframe
-      · rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by word, by word, by word⟩)]
+      · rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by (clear_props_except [Hk, Hn, Hnk]; word), by (clear_props_except [Hfl, Hk, Hn]; word), by word⟩)]
         try wp_auto
         rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by word, by word, by word⟩)]
         try wp_auto

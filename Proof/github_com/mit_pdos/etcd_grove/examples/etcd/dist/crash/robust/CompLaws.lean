@@ -5,7 +5,7 @@
 `I_comp_boot_image_X`/`I_comp_newServer_image_X` at `compRP` (P-C1: the keep's and code's WAL store over `walRepR`), so
 `I_comp_laws` takes `RestartComp.lean`'s four named restart laws; (4)'s `.fresh` arm is `RestartComp.lean`'s
 `newServerF.law`; (2)'s `.fresh` arm is proved (#92 item 4; `DataBootF.lean`'s open case `dataBootF_snapLeft` under it),
-(3) rests on two parked `sorry` haves (`hTornWin`, `hKBnone`; M′ retired `hgap`; F12 T6 removed `hUnsNamed` and `hB2`, now
+(3) rests on one parked `sorry` have (`hKBnone`; M′ retired `hgap`; #92 tornwin proved `hTornWin`, `compTornWinRow_crash`; F12 T6 removed `hUnsNamed` and `hB2`, now
 the member invariant's unsaved WAL's tie and the named law `compCrashPreRaft.law`) and `compCrash_unbornF`'s open
 `hUnsCarry`, and (5) is proved (owners in `SCAFFOLD.md`, "I_comp").
 
@@ -526,7 +526,8 @@ theorem I_comp_boot_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
   imod token_alloc (GF := etcdDistGF) with ⟨%γwt, Hwt⟩
   imod compWalStore_first P.cl.C b a N.γwf γwt (⊤ \ ↑memberRobustN) w k hk hnp $$ [Hrep Htk Hf1]
     with ⟨%γbn, %γpn, %γtw, %γw, %γk, %γhw, %γnm, %γds, #Hws, Htw, Hrw, Htie, Hrn, Hub, Hhq⟩
-  · iframe Hrep Htk Hf1
+  · iframe Htk Hf1
+    iapply walRepCF_boot P.cl.C b a w $$ Hrep
   -- (F12 T6) the tie twice: for the member invariant's unsaved WAL's tie (5) and the custody's (6)
   have hdup : ∀ T : Prop, iprop(⌜T⌝ ∨ ∃ i : Nat, Perennial.EtcdGrove.Robust.walNamedMark (GF := etcdDistGF) γnm i) ⊢
       iprop((⌜T⌝ ∨ ∃ i : Nat, Perennial.EtcdGrove.Robust.walNamedMark (GF := etcdDistGF) γnm i) ∗
@@ -823,7 +824,7 @@ theorem I_comp_crash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) 
     have hnp : ∀ md, k ≠ .pending md := by
       rintro md rfl
       exact hpb (Or.inl ⟨md, hk⟩)
-    -- (#92 item 4, gap 2, E's ruling on #84 7576504844; SCAFFOLD's parked `hKBnone`, beside `hTornWin`) the payload's
+    -- (#92 item 4, gap 2, E's ruling on #84 7576504844; SCAFFOLD's parked `hKBnone`) the payload's
     -- `.none` witness at `k = .none`, for `compCrash_unbornF`'s carry normalization and (E #84
     -- 7584265282) `compCrashCreated_holds`': at `compPK`, the custody's
     -- `wal.Create` one-shot `γc` unshot.
@@ -903,21 +904,9 @@ theorem I_comp_crash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) 
       { toWalA := n.a, inj := inferInstance, w := default, γ := ⟨default, default, 0⟩, md := [], γh := default }
     -- (gap 4(b), point 5 / F12 (E)) `phaseOk C .none b` at an unsaved WAL the crash may drop to `.none`: the member
     -- invariant's unsaved WAL's tie (F12 T6, F2, #84 7579284874), `Hrs`/`Hti`, passed to `compCrash_unbornF`.
-    -- (tornstore task (i), lands with vse-final) `Discard`'s window on a torn WAL (`walFreshK_row`'s `walUnnTornAt`
-    -- disjunct) across the crash: its crash is `walNoneT`, not `walRepC .none`, until the `.none` loosening.
-    have hTornWin : ∀ W' : WalFs.WalGS etcdDistGF, letI := h.ext; letI := h.semOk; letI := h.has;
-        ⊢ WalFs.walCrashWal h.W W' -∗ WalFs.walUnlockedTok (W := W') -∗ WalFs.walCrashTok (W := W') -∗
-          WalFs.walAreaOk (L := atCtx ⟨fl', lctx, nh', gs', th', cr'⟩) (W := W') walCodec walSrvMr h.R h.jr h.r -∗
-          WalFs.walAreaRes (L := atCtx ⟨fl', lctx, nh', gs', th', cr'⟩) (W := W') h.jr -∗
-          Fs.osPathS (L := atCtx ⟨fl', lctx, nh', gs', th', cr'⟩) h.R h.r (DFrac.own 1) h.jr -∗
-          Fs.osCallPerm (L := atCtx ⟨fl', lctx, nh', gs', th', cr'⟩) (Fs.callKey h.R h.r) 1 -∗
-          (∃ (i : Nat) (md : Perennial.EtcdGrove.Robust.WalMeta),
-            Perennial.EtcdGrove.Robust.walUnnTornAt h.toWalA i md) ={⊤}=∗
-          compRowOut (hG := ⟨G, atCtx ⟨fl', lctx, nh', gs', th', cr'⟩⟩) P.cl.C { h.toWalA with W := W' } N.c.dd := by
-      sorry
     ihave HKn := hKBnone
     imod compCrash_unbornF (memberClD c d boot) (memberCfgD d i) (memberIdD d i) P ⟨fl, lctx, nh, gs, th, cr⟩
-        ⟨fl', lctx, nh', gs', th', cr'⟩ (hWA _ _) hRB V' N n h rfl w k b s da ph x hN hk hnp hph hTornWin
+        ⟨fl', lctx, nh', gs', th', cr'⟩ (hWA _ _) hRB V' N n h rfl w k b s da ph x hN hk hnp hph
         $$ Hcf Hcr Hos Hrest Hic Hl3 Hfk Hai Hf1 Hf2 Hdf Hun Hrl Hrs Hti Hunb Hids Hbody HH HKn Htk
       with ⟨%γm', Hd, Hp⟩
     imodintro
@@ -1115,11 +1104,19 @@ theorem I_comp_restCrash_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
         (⌜o = none⌝ ∨ WalFs.walCleanI (W := h.W) h.dir i) ∗
         (⌜blank = false⌝ ∨ (⌜blank = true⌝ ∗ WalFs.walNamed (W := h.W) h.dir i))))) ∨
       (∃ md : Perennial.EtcdGrove.Robust.WalMeta, (∃ (i : Nat) (σ : StorContents) (id cid : w64),
-        walFilesK h.toWalA id cid i σ [] false ∗ ⌜md = walMetaEnc id cid⌝))) $$ [Hw]
+        walFilesK h.toWalA id cid i σ [] false ∗ ⌜md = walMetaEnc id cid⌝)) ∨
+      (⌜Perennial.EtcdGrove.Robust.phaseOk P.cl.C .none b⌝ ∗ Perennial.EtcdGrove.Robust.walNoneU h.toWalA)) $$ [Hw]
   · rcases w with _ | ⟨md, _ | ⟨c0, H⟩, m⟩
     · simp only [Perennial.EtcdGrove.Robust.WalAbs.fresh?, Option.some.injEq] at hk
       subst hk
-      isimp only [walRepCF, Perennial.EtcdGrove.Robust.walRepC] at Hw
+      isimp only [walRepCF] at Hw
+      icases Perennial.EtcdGrove.Robust.walNoneT_split (hG := ⟨G, atCtx ⟨fl, lctx, nh, gs, th, cr⟩⟩) h.toWalA $$ Hw with (Hw | Hw)
+      rotate_right
+      · -- (#92 tornwin) the unnamed WAL a crash in `Discard`'s window leaves
+        iright; iright
+        iframe Hw
+        ipureintro; exact hph
+      isimp only [Perennial.EtcdGrove.Robust.walRepC] at Hw
       icases Hw with ⟨%i, %o, Hd, %ho, Hcl⟩
       ileft
       iexists false, i, o
@@ -1133,7 +1130,7 @@ theorem I_comp_restCrash_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
       isimp only [walRepCF] at Hw
       icases Hw with ⟨%hm, (⟨%i, %d0, Hd, #Hcl, %hnd, Hnm⟩ | Htorn)⟩
       rotate_right
-      · iright; iexists md; iexact Htorn
+      · iright; ileft; iexists md; iexact Htorn
       ileft
       iunfold WalFs.walDiskAtI at Hd
       icases Hnm with (#Hn | %hph0)
@@ -1170,7 +1167,7 @@ theorem I_comp_restCrash_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
         Fs.osCallPerm (L := atCtx ⟨fl', lctx, nh', gs', th', cr'⟩) r' 1) ∗
       Fs.crashRest etcdCQ (Fs.gooseOsGS (L := atCtx ⟨fl, lctx, nh, gs, th, cr⟩)) (Fs.gooseOsGS (L := atCtx ⟨fl', lctx, nh', gs', th', cr'⟩))
         (D' ++ []) true V') $$ [Hrow Hk Hrest]
-  · icases Hrow with (⟨%blank, %i, %o, ⟨%ho, %hbo, %hbf⟩, Hrw⟩ | ⟨%md, Htorn⟩)
+  · icases Hrow with (⟨%blank, %i, %o, ⟨%ho, %hbo, %hbf⟩, Hrw⟩ | ⟨%md, Htorn⟩ | ⟨%hph0, Hun⟩)
     · imod memberCrash.memberWal_crashLeftR ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩ h blank
         (srvWalDirOf N.c.dd) _ iprop(True) hpa etcdCQ (fun _ _ h => h.2) V' [] (by simp) hr hrb
         walSrvMr_encState_lt ⊤ (by simp) (by simp)
@@ -1210,6 +1207,19 @@ theorem I_comp_restCrash_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
       iframe HJs Hsh' Hperms Hrest
       iexists WalAbs.made md [] 0, Perennial.EtcdGrove.Robust.WalFresh.unsaved md
       isplitr; · ipureintro; exact ⟨rfl, ⟨(by intro md h; cases h), ⟨trivial, rfl⟩⟩⟩
+      iframe Hrep Hai' Ht'
+      iunfold compLeftAK; iright; iright; iright; iexact Hak'
+    · -- (#92 tornwin) the unnamed WAL at `.none`: `memberWal_crashUnnT`, to `.none` again
+      imod memberWal_crashUnnT ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩ h (srvWalDirOf N.c.dd) P.cl.C b
+          hpa etcdCQ (fun _ _ h => h.2) V' [] (by simp) hr hrb walSrvMr_encState_lt ⊤ (by simp) (by simp)
+          $$ Hk Hdur Hun Hcr Hos Hrest
+        with ⟨%W', %D', Hrep, #Hai', Hak', Ht', -, HJs, #Hsh', -, Hperms, %hpw, Hrest⟩
+      imodintro
+      iexists W', D'
+      isplitr; · ipureintro; exact hpw
+      iframe HJs Hsh' Hperms Hrest
+      iexists WalAbs.none, Perennial.EtcdGrove.Robust.WalFresh.none
+      isplitr; · ipureintro; exact ⟨rfl, ⟨(by intro md h; cases h), ⟨hph0, rfl⟩⟩⟩
       iframe Hrep Hai' Ht'
       iunfold compLeftAK; iright; iright; iright; iexact Hak'
   imod Hwal with ⟨%W', %D', %hpw, Hw', HJs, #Hsh', Hperms, Hrest⟩
