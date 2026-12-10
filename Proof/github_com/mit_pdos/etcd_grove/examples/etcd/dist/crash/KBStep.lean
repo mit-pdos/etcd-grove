@@ -581,8 +581,8 @@ theorem srvOpen1Lent (Nk : Namespace) (Wt : RowPh → IProp GF) (γ : SrvRaft) (
   · -- after the open: code's quarter from the commit and the open's part join into code's half on the renamed name
     iintro %x %oc
     rcases oc with _ | ⟨y, s, i⟩
-    · simp only [osCrOutO, crOut, ocDur]
-      iintro %_ ⟨HW, %h', Hq'⟩ Hout -
+    · simp only [osCrOutO, crOut]
+      iintro %_ ⟨HW, %h', Hq'⟩ Hout
       icases osNames_agree B.J (.only [go!"db"]) _ _ h' h $$ Hq' Hout with %hh
       subst hh
       ihave Hn := (hsplit h').2 $$ [Hq' Hout]
@@ -594,7 +594,7 @@ theorem srvOpen1Lent (Nk : Namespace) (Wt : RowPh → IProp GF) (γ : SrvRaft) (
       iframe Hinv Hsh Hp2 Hc2 Hn
       ipureintro; exact ⟨hpath, hb, hi, hfit⟩
     · simp only [osCrOutO, crOut]
-      iintro - - ⟨%hc, -⟩ -
+      iintro - - ⟨%hc, -⟩
       exact absurd (hi.symm.trans hc.1) (Option.some_ne_none _)
   iapply osAUnc_coiter _ _ _ iprop(osNames B.J (.only [go!"db"]) (DFrac.own Qp.quarter) h ∗
       Wt ⟨w, .renamed j⟩ ∗ token B.γt1)
@@ -784,8 +784,8 @@ theorem srvOpen0Lent (Nk : Namespace) (Wt : RowPh → IProp GF) (γ : SrvRaft) (
   · -- after the open: code's quarter from the commit and the open's part join into code's half at the name's file
     iintro %x %oc
     rcases oc with _ | ⟨y, s, i⟩
-    · simp only [osCrOutO, crOut, ocDur]
-      iintro %hcr ⟨HW, %h', Hq'⟩ Hout -
+    · simp only [osCrOutO, crOut]
+      iintro %hcr ⟨HW, %h', Hq'⟩ Hout
       have hx : x.2 = B.i0 := by
         simp only [crIno] at hcr
         rw [hi] at hcr
@@ -803,7 +803,7 @@ theorem srvOpen0Lent (Nk : Namespace) (Wt : RowPh → IProp GF) (γ : SrvRaft) (
       iframe Hinv Hsh Hp2 Hc2 Hn
       ipureintro; exact ⟨hpath, hb, hi, hfit⟩
     · simp only [osCrOutO, crOut]
-      iintro - - ⟨%hc, -⟩ -
+      iintro - - ⟨%hc, -⟩
       exact absurd (hi.symm.trans hc.1) (Option.some_ne_none _)
   iapply osAUnc_coiter _ _ _ iprop(osNames B.J (.only [go!"db"]) (DFrac.own Qp.quarter) h ∗ Wt ⟨w, .settled⟩)
       ((((⊤ : CoPset) \ ↑(dbNs dst)) \ ↑osN) \ ↑osShN)
