@@ -13,7 +13,9 @@
   `BootLeft.lean`; B4 S1 widening, 2026-12-04, **interim**: retired by #85's proof of the first-start path over
   `bootResLeftD`; F12 (D1), 2026-12-10, coordinator-E #84 7580423727: also the blank WAL whose first `Save` may be torn,
   `memberAreasLeft`'s case (D), `walAreaTornA`, where Go discards the WAL, returns an error or `Fatal`s before
-  `catchUpWithBackend`), so the first-start branch: the restart branch is not covered (`ForceNewCluster` is read
+  `catchUpWithBackend`; F12 (D1) dfix, coordinator-E #84 7594476060: in (D) the data directory's `db` absent or a
+  durable database whose meta keys are well formed with a pair `0` or committed at `γ.cl`, `bootLeft.dataAreaLeftAD`,
+  as Go's `bootstrapBackend(cfg, true)` reads it without panicking), so the first-start branch: the restart branch is not covered (`ForceNewCluster` is read
   only there); no proof of `etcd_safe`'s line takes `bootstrap`'s restart or crash contract
   (`CrashInterim.lean`'s laws are statements no proof uses);
 * the precondition gains the round-tripper contract `etcd_dist.bootRTOk` (`S5Interim.lean`): every other
@@ -86,8 +88,9 @@ abbrev bootstrap.specDist [π : Net.NetProtoGS] : Prop :=
       (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
       ⌜EtcdVerifyOff (GF := GF)⌝ ∗ bootCfgRO cfg U ∗ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
       -- (B4 S1, 2026-12-04) a first start's leftovers: the WAL area fresh or holding Create's blank WAL, the data
-      -- directory holding what a crash inside an earlier first start left (`BootLeft.lean`)
-      wal.bootResLeftD cfg ∗
+      -- directory holding what a crash inside an earlier first start left (`BootLeft.lean`); (F12 (D1) dfix,
+      -- 2026-12-10) in case (D) a `db` absent or well formed at the cluster `γ.cl` (`bootLeft.dbWF`)
+      wal.bootResLeftD cfg γ.cl ∗
       -- (keepfix (c), 2026-11-28) a committed entry of the cluster has a non-zero term (`srvTermPos`, from
       -- raft's `isCommittedLogLb_term_pos` at the caller's `isCluster`): what the backend hooks `bootstrap`
       -- builds need to keep the batch lock's resource `metaTMR γ.cl` across a save
