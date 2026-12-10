@@ -114,7 +114,7 @@ theorem bootstrapBackend.specRestartAt_R (h : bootstrapBackend.spec (GF := GF) (
   intro _ _ cfg N cl a id cid σ Hs qp D m0 Ds ms R' Rk Lk Ir h1 h2 h3 h4 _
   iintro %Φ ⟨#Hpkg, #Hzlg, Hfg, #Hvoff, #Htp, %hprem, Hfile, #Hpr0, Hfiles, Harea, HRS, #HRSp, -, HRk, -, HLB, HIr⟩ HΦ
   wp_apply (h cfg true (some ⟨a, id, cid, σ, Hs, qp, D, m0, Ds, ms, R'⟩) N cl Lk Ir iprop(True) .plain ∅
-      (fun _ => iprop(True)) (fun _ => iprop(True)) False h1 h2 h3 h4 (fun h => nomatch h))
+      (fun _ => iprop(True)) (fun _ => iprop(True)) (fun _ => iprop(True)) False h1 h2 h3 h4 (fun h => nomatch h))
     $$ [Hfg Hfile Hfiles Harea HRS HLB HIr] as %bkl %err Hr
   · try dsimp only
     iframe Hfg Hfile Hfiles Harea HRS HLB HIr; try iframe #
