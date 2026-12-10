@@ -44,7 +44,7 @@ def authnLogSpec (Γ : DistView) : GrpcSpec (GF := GF) pbAuthenticateRequest pbA
 /-- `etcdSvcOn`'s `Authenticate` entry. -/
 theorem etcdSvcOn_authn (Γ : DistView) (mid : w64) :
     etcdSvcOn (GF := GF) Γ mid EtcdGrove.authnMethod =
-      some (.unary ⟨pbAuthenticateRequest.wire, pbAuthenticateResponse.wire, etcdAuthenticateSpecV Γ mid, false⟩) := by
+      some (.unary ⟨(pbAuthenticateRequest (GF := GF)).wire, (pbAuthenticateResponse (GF := GF)).wire, etcdAuthenticateSpecV (GF := GF) Γ mid, false⟩) := by
   unfold etcdSvcOn EtcdGrove.authnMethod
   rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide),
     if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos rfl]
