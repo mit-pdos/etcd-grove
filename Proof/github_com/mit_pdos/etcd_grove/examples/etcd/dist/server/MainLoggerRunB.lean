@@ -13,6 +13,7 @@ Defs tier (lemmas over specs taken as hypotheses).
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainLoggerRun
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerStocks
 
 @[expose] public section
 
@@ -78,7 +79,9 @@ theorem MainLogger.nsStepC_eq_B (K : Bool) (Pl : GName → Prop)
 /-- **The start law at a built row `Bt`** (I-F, I-R; `etcdserver/server.go:531` `EtcdServer.Start`): from `Bt` and the
 thread token, `s.Start()` gives the started member `memberUpLK K …` and what `memberBuiltLK_split` gives before `Start`
 at the plain row (the ready channel's receiver share, the member's network entry and the peer handler's serving
-resources). At the plain row it is `wp_Start_builtLK` after the split (`MainLogger.startB_builtLK`, the facade). -/
+resources: the HTTP server's `httpProcSlots` stock, named once by its owner, `srvServeSlots`, `NewServerStocks.lean`;
+`notes/bounds-plan.md`). At the plain row it is `wp_Start_builtLK` after the split (`MainLogger.startB_builtLK`, the
+facade). -/
 abbrev MainLogger.startB (Bt : Loc → ReqNames → apply.AEnv GF → GName → IProp GF) (K : Bool) (lg : Loc)
     (γn : NetNames GF) (idm : w64) (lm : lease.Mode) : Prop :=
   ∀ (srv : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (γl : GName),
@@ -86,7 +89,7 @@ abbrev MainLogger.startB (Bt : Loc → ReqNames → apply.AEnv GF → GName → 
       (App (Val (srv @!! go.GoType.PointerType EtcdServer.ty @!! go!"Start")) (Val #()))
     {{ RET #(); memberUpLK K srv ρ E₀ lg γn idm lm γl ∗ srvReadyRecv srv ∗
         ∃ τ : SrvTr GF, srvNetMember γn srv idm τ ∗
-          [∗list] _x ∈ List.replicate http.httpProcSlots (), srvServeRes γn τ }}
+          srvServeSlots γn τ }}
 
 /-- **The start law at the plain row** (`memberBuiltLK_split`, then `wp_Start_builtLK` at the served row). -/
 theorem MainLogger.startB_builtLK (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG)) (K : Bool) (lg : Loc)
@@ -110,6 +113,7 @@ theorem MainLogger.startB_builtLK (wp_Start : EtcdServer.Start.spec (GF := GF) (
   iexists τ'
   isplitr
   · iexact Hnm'
+  unfold srvServeSlots
   iexact Hsr
 
 /-- **The start law at an existential row** (a member built at some names `x`, as a caller's `NewServer` step that opens
@@ -219,6 +223,7 @@ theorem MainLogger.wp_runB
   · isplitl [Hmb]
     · iexact Hmb
     iexact Htok
+  iunfold srvServeSlots at Hsr
   (try wp_auto)
   -- `net.Listen("tcp", c.Peer)`: at the member's own peer address
   ihave #HnetPk : isPkgInit (PROP := IProp GF) pkg_id.net $$ []
