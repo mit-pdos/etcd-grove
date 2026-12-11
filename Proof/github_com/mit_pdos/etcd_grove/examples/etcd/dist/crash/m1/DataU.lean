@@ -670,9 +670,11 @@ instance snapU_persistent (c : DataNU) (img : w64 → backend.Data → IProp GF)
   unfold snapU; infer_instance
 
 /-- **`openCertU`** (`DataUI`; row D5, finding D5: a premise, `bootCert.law`): the open's certificate law at the
-generation's mode `mfU g` (`openCertDefU`), for the server's cluster `cl` and the open's batch limit `lim`. -/
-def openCertU (cl : Cluster) (lim : w64) (γd : GName) : IProp GF :=
-  iprop(∃ g : DataGU, ⌜gnAt g γd⌝ ∗ openCertDefU cl lim g)
+generation's mode `mfU g` (`openCertDefU`), for the server's cluster `cl`, at every batch limit `lim` (D3-5, the lead's
+decision 2026-12-11: the open's limit is `storage.openLimit cfg` at the call's `cfg`, which `R.cfgOk` (directories only)
+does not fix). -/
+def openCertU (cl : Cluster) (γd : GName) : IProp GF :=
+  iprop(∃ g : DataGU, ⌜gnAt g γd⌝ ∗ □ ∀ lim : w64, openCertDefU cl lim g)
 
 /-- **The client mask** (`DataUI.M`): the file extension's update mask without the store's invariant. -/
 def dataMU : CoPset := Fs.osAuMask \ ↑dataN
@@ -881,7 +883,7 @@ variable [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 
 /-- **`ImgR.FD`** (row D1): the boot-stage data store of the member whose names are `c`, at the server's parameters `p`
-and the open's batch limit `lim` (`storage.openLimit cfg` of the open's `cfg`), in generation `L`, at the program's local context
+and a batch limit `lim` (unused since D3-5: `openCertU` holds at every limit), in generation `L`, at the program's local context
 (`Robust.atCtxD L`, as `RestDU`'s rows and the WAL helper's `FW`). -/
 def FDU (c : DataNU) (img : w64 → backend.Data → IProp GF) (p : BackendPU GF) (lim : w64) (L : GooseLocalGS GF) : DataUI GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
@@ -892,7 +894,8 @@ def FDU (c : DataNU) (img : w64 → backend.Data → IProp GF) (p : BackendPU GF
     backendU := backendU c img p
     backendHoU := backendHoU c img
     snapU := snapU c img
-    openCertU := openCertU p.cl lim
+    openCertU := openCertU p.cl
+    cl := p.cl
     finU := finU p
     M := dataMU }
 

@@ -114,7 +114,7 @@ theorem bootOnly_specs [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [H
     iframe Hw' Hd'
     ipureintro; exact hh
   protoCrash := by
-    intro L L' w d m γr hm
+    intro L L' w d m γw γr hm
     dsimp only [ImgR.bootOnly]
     iintro HX - -
     iexfalso; iexact HX
@@ -137,7 +137,7 @@ theorem bootOnly_specs [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [H
     iintro ⟨%hh, -⟩ - -
     exact absurd hh hne
   raftOpen := by
-    intro L E x
+    intro L E x γw
     dsimp only [ImgR.bootOnly]
     iintro HP
     iexfalso; iexact HP
@@ -148,7 +148,7 @@ handover at `EtcdServer.Start` (`fresh_handover`), which the boot-only program n
 after `NewServer`, `examples/etcd/dist/server/server.go:125-127`): unreachable there. -/
 theorem bootOnly_runCrash [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt] (R : ImgR GF)
     (Q : Fs.OsState → Fs.OsState → Prop) : ImgR.runCrash.law (ImgR.bootOnly R) Q := by
-  intro L L' V' γm RH' RU' γr hRH γw γd γc γt γa k WK tokW DS tokD _ _ hW hD
+  intro L L' V' γm RH' RU' γw γr hRH γd γc γt γa k WK tokW DS tokD _ _ hW hD
   iintro - - HWK - - HtW - - #Hcr - - -
   imod hW $$ HWK HtW Hcr with ⟨%w, %w', %C, %A, -, -, -, -, HP⟩
   iexfalso
