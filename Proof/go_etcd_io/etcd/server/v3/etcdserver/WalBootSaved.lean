@@ -182,6 +182,80 @@ theorem walBootSaved_catchUpB {b : Nat} {H : WalHist} {σ : StorContents} {m : S
   rw [phsNext_ne _ _ hne]
   omega
 
+/-! ## From a synced mark on (the crash-aware durability's form, as `CrashReadsHold`) -/
+
+/-- **`walBootSaved` for the prefixes a crash may keep** (from the synced mark `n` on): what `rnDurInvK`'s body keeps
+(a restart allocates it at `n = |Hs|` from the read alone, `walBootSavedFrom_restart`). -/
+def walBootSavedFrom (b n : Nat) (H : WalHist) : Prop :=
+  ∀ j, n ≤ j → j ≤ H.length → walHasSave (H.take j) → b ≤ uint.nat (walLastHS (H.take j)).Commit'
+
+theorem walBootSaved_from {b : Nat} {H : WalHist} (hb : walBootSaved b H) (n : Nat) : walBootSavedFrom b n H :=
+  fun j _ hj hs => hb j hj hs
+
+theorem walBootSavedFrom_nil (b n : Nat) : walBootSavedFrom b n [] :=
+  walBootSaved_from (walBootSaved_nil b) n
+
+/-- A raised synced mark keeps it (the *enter*). -/
+theorem walBootSavedFrom_raise {b n n' : Nat} {H : WalHist} (hb : walBootSavedFrom b n H) (hn : n ≤ n') :
+    walBootSavedFrom b n' H :=
+  fun j hj hjl hs => hb j (Nat.le_trans hn hj) hjl hs
+
+/-- **A restart allocates it at its whole history** (synced to its end), from the read's commit. -/
+theorem walBootSavedFrom_restart {b : Nat} {H : WalHist} {σ : StorContents} (hr : walRead H = some σ)
+    (hc : walHasSave H → b ≤ σ.commit) : walBootSavedFrom b H.length H := by
+  intro j hj hjl hs
+  have e : j = H.length := Nat.le_antisymm hjl hj
+  subst e
+  rw [List.take_length] at hs ⊢
+  have := hc hs
+  unfold StorContents.commit at this
+  rw [walRead_hs hr] at this
+  exact this
+
+/-- **The crash keeps it at the prefix it keeps** (`rnDurK_crash.law`'s post): a prefix `j` from the mark on, holding a
+`Save`, reads with its commit at least `b`. -/
+theorem walBootSavedFrom_crash {b n j : Nat} {H : WalHist} {σ : StorContents} (hb : walBootSavedFrom b n H)
+    (hj : n ≤ j) (hjl : j ≤ H.length) (hr : walRead (H.take j) = some σ) (hs : walHasSave (H.take j)) :
+    b ≤ σ.commit := by
+  have := hb j hj hjl hs
+  unfold StorContents.commit
+  rw [walRead_hs hr]
+  exact this
+
+/-- A `Save` at a cumulative commit at least `b` keeps it (the raft loop's `Save`, `rnDurK_save.law`). -/
+theorem walBootSavedFrom_snoc_save {b n : Nat} {H : WalHist} {h : HardStateM} {es : List EntryM}
+    (hb : walBootSavedFrom b n H) (hc : b ≤ uint.nat (phsNext (walLastHS H) h).Commit') :
+    walBootSavedFrom b n (H ++ [WalOpG.save h es]) := by
+  intro j hj hjl hs
+  by_cases hjH : j ≤ H.length
+  · rw [List.take_append_of_le_length hjH] at hs ⊢
+    exact hb j hj hjH hs
+  · have e : j = H.length + 1 := by simp at hjl; omega
+    subst e
+    rw [List.take_of_length_le (by simp), walLastHS_snoc_saveP]
+    exact hc
+
+/-- A record that is not a `Save` and keeps the last saved hard state keeps it (`SaveSnap`, the drop record). -/
+theorem walBootSavedFrom_snoc_keep {b n : Nat} {H : WalHist} {o : WalOp} (hb : walBootSavedFrom b n H)
+    (hn : n ≤ H.length) (ho : ∀ h es, o ≠ WalOpG.save h es) (hl : walLastHS (H ++ [o]) = walLastHS H) :
+    walBootSavedFrom b n (H ++ [o]) := by
+  intro j hj hjl hs
+  by_cases hjH : j ≤ H.length
+  · rw [List.take_append_of_le_length hjH] at hs ⊢
+    exact hb j hj hjH hs
+  · have e : j = H.length + 1 := by simp at hjl; omega
+    subst e
+    rw [List.take_of_length_le (by simp)] at hs ⊢
+    rw [hl]
+    have := hb H.length hn (Nat.le_refl _)
+      (by rw [List.take_length]; exact walHasSave_snoc_nonSave ho hs)
+    rw [List.take_length] at this
+    exact this
+
+theorem walBootSavedFrom_snoc_snap {b n : Nat} {H : WalHist} {m : SnapshotMetadataM} {al : Bool}
+    (hb : walBootSavedFrom b n H) (hn : n ≤ H.length) : walBootSavedFrom b n (H ++ [WalOpG.snap m al]) :=
+  walBootSavedFrom_snoc_keep hb hn (fun _ _ h => by cases h) (walLastHS_snoc_snapP H m al)
+
 end pure
 
 end EtcdGrove
