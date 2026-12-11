@@ -35779,3 +35779,132 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   `ρ.kv.lt.D`, `γr.kv.lt.D`). The fingerprint walk is run at landing (fpwalk at landing). Applied pg52
   (`LeaseClaimCurrent.spec` takes `D` as a binder after `γcl`: its caller `srv_lpOk` has no tie between its `γk`
   and the applied invariant's `γr`).
+
+## 2026-12-11 pg53 (S8c): the TTL record's exact texts; the tie in `srvWg` is unprovable as ruled (stopped before any Lean edit)
+
+- **Spec:** S8c with 5e (design `notes/lease-promise-ghost-s78.md` §2.2, §2.4, §3; 5e texts 1-4 approved exact,
+  #84 7597332174; route (A) of pg50, #84 7605693646: "the pin's exact text comes with S8c's `srvWlg`"). Definitions:
+  `lease.ttlRec` (new), `srvWg`, `srvWp`, `srvWPins`, `kvInv`'s body, `LeaseTimeNames`; specs `lease.lessor.Grant`,
+  `lease.lessor.Renew`, `lease.lessor.Recover`, `lease.NewLessor`, `EtcdServer.LeaseGrant`. Not a `TopLevelRobustness`
+  statement, `Link` hypothesis or axiom text. SpecPlan: no counterpart.
+- **Defect (found before any Lean edit):**
+  1. **The tie as ruled cannot be produced for `Wg`.** The ruled text adds to `srvWg` (and `srvWp`), at their prefix
+     `P`, `∀ t, lease.ttlRec γl id t -∗ ∃ tr, ⌜(id, tr) ∈ kvLeases γk P ∧ t = sint.Z (lease.grantTTL γk.lt.mt tr)⌝`.
+     `srvWg γk γl id ε` is built *before* the lessor's `Grant` runs: its producer is `applyEntryNormal`'s grant arm
+     (text 4's `srvGrantEv`), carried through `grantPre` and `leLend` (text 3) into `Grant`'s pre payload (text 1a),
+     which the lessor stores in the `.grant` entry. The record `ttlRec γl id t` is minted *by that `Grant`*. A
+     persistent wand proved before the mint, about every record of `id` the lessor will ever make, has nothing to
+     constrain `t` with: no resource the producer holds controls the lessor's later mints.
+  2. **`srvWp`'s producer has no source either.** `leasePromote` builds `srvWp` for the live ids from `srvLPEv`'s
+     prefix `Pc` (ids only: `ltHalf_agree` equates the live list with `(kvLeases γk Pc).ids`, no TTLs). Nothing in the
+     server ties the lessor's TTLs to the log's requests (no invariant relates `lsF go!"ttl"` to `kvLeases`).
+  3. **A record keyed by `id` is not functional at the lessor.** The wand form's consumer needs `ttlRec_agree`
+     (`ttlRec γl id t ∗ ttlRec γl id t' ⊢ ⌜t = t'⌝`). `Grant` alone keeps ids fresh (`leaseEver`, `¬ everIn hs id`,
+     as `grant_hist` mints `leaseReqIs`), but `Recover` (snapshot install) re-creates leases of ids the lessor had, at
+     the backend's TTL (`LessorHist.lean`: one `*Lease` per id, "which `Recover` breaks"; `reqOk` keeps only `r ≤ t`).
+     A ghost map `id ↪[γt.tt]□ t` cannot be re-minted there at another TTL.
+  4. **Every route needs a restart tie.** At recovery (`lessor_rd_alloc`, the ruled restart arm) the recovered leases'
+     TTLs are the backend's (`lsF go!"ttl" p.2 ↦□ grantTTL mt p.1.2.1`). For a renewal of a recovered lease the
+     server must know that TTL is `grantTTL γk.lt.mt tr` for `id`'s committed request `tr`: a fact about the backend's
+     lease bucket against the applied prefix at `NewServer` (and at `applySnapshot` for `Recover`), which no invariant
+     of the tree states as far as pg53 found (to check: the backend/consistent-index invariants of
+     `NewServer`/`NewServerR`).
+- **Proposed change (for E): (B, recommended) the record carries the server's evidence, as `W`/`Wp`/`Wg` do.** No
+  tie in `srvWp`/`srvWg` (they stay as in the tree and as text 4 has them); a fourth pinned predicate `Wt`:
+  ```lean
+  -- LessorTimeNames (LessorTime.lean) gains, last:
+    /-- (#90 pg53, S8c) the TTL pin: a saved predicate over `(γl, id, t)` (`ttlRec`). -/
+    wt : GName
+
+  -- InvLessor.lean, after `lessorTimePins`:
+  /-- (#90 pg53, S8c; route (A) of ledger pg50, #84 7605693646) **The lessor `γl`'s lease `id` has TTL `t`**
+  (seconds; persistent): the lessor's TTL pin holds of the `ttl` field it wrote for `id` (`Grant`, `NewLessor`'s
+  recovery, `Recover`), kept for every live lease and returned by `Renew`. Not one per id: the pin is the tie. -/
+  def ttlRec (γl : GName) (id : w64) (t : Int) : IProp GF :=
+    iprop(∃ (γt : LessorTimeNames) (Φ : GName × w64 × Int → IProp GF), lessorPinT γl γt ∗
+      savedPredOwn γt.wt DFrac.discard Φ ∗ □ Φ (γl, id, t))
+
+  /-- **The lessor `γl`'s TTL pin is `Wt`** (persistent; `NewLessor` pins it). -/
+  def lessorTtlPin (γl : GName) (Wt : GName → w64 → Int → IProp GF) : IProp GF :=
+    iprop(∃ γt : LessorTimeNames, lessorPinT γl γt ∗
+      savedPredOwn γt.wt DFrac.discard (fun a : GName × w64 × Int => Wt a.1 a.2.1 a.2.2))
+
+  -- the server (LeaseTimeGhost.lean, beside srvWlp):
+  /-- (#90 pg53, S8c) **The server's TTL pin**: in a revocable deployment `t` is the lessors' TTL of `id`'s committed
+  request (`ttlK`'s content); `True` otherwise. -/
+  def srvWlt (γk : KVNames) (γl : GName) (id : w64) (t : Int) : IProp GF :=
+    if γk.lm = .revocable then
+      iprop(∃ (P : List EntryModel) (tr : w64), monoListLbOwn γk.rlog P ∗
+        ⌜(id, tr) ∈ kvLeases γk P ∧ t = sint.Z (lease.grantTTL γk.lt.mt tr)⌝)
+    else iprop(True)
+  ```
+  Laws: `ttlRec_of_pin : lessorTtlPin γl Wt ∗ □ Wt γl id t ⊢ ttlRec γl id t`; `ttlRec_pin : lessorTtlPin γl Wt ∗
+  ttlRec γl id t ⊢ ▷ □ Wt γl id t` (saved-predicate agreement, as `lessorWv`'s); the server's `ttlK_of_ttlRec :
+  lessorTtlPin γl (srvWlt γk) ∗ ttlRec γl id (sint.Z ttl) ⊢ ▷ (⌜γk.lm = .revocable⌝ -∗ ttlK γk id ttl)`.
+  Spec texts:
+  - `lease.NewLessor.spec`: binder `(Wt : GName → w64 → Int → IProp GF)`; pre `+ □ (∀ (γl : GName) (id tr : w64),
+    ⌜(id, tr) is a lease record of the backend it recovers⌝ -∗ Wt γl id (sint.Z (lease.grantTTL mt tr)))` (the
+    record's predicate to be named from `lessor__initAndRecover`'s scan, the one `recSnap mt xs` is built from);
+    post `+ lease.lessorTtlPin γl Wt`. The server passes `srvWlt ρ.rd.kv`; its proof of the pre is defect 4's tie.
+  - `lease.lessor.Grant.spec` (text 1a's payload unchanged): pre `+ □ (⌜id ≠ W64 0 ∧ sint.Z ttl ≤ 946080000 ∧ id ∉
+    L⌝ -∗ ∀ mt : w64, lease.lF go!"minLeaseTTL" lp ↦□ mt -∗ lease.ttlRec γl id (sint.Z (lease.grantTTL mt ttl)))`;
+    no post change (the lessor keeps the record with the lease).
+  - apply's `isApplyLessor` `Grant` triple (text 1b's payload unchanged): pre `+ □ (⌜grantIdsOk L id ttl⌝ -∗ ∀ mt :
+    w64, (the lessor's `minLeaseTTL` cell) ↦□ mt -∗ lease.ttlRec (mvccLeases γ) id (sint.Z (lease.grantTTL mt ttl)))`,
+    carried as text 3's `GrantEv`: a second carrier field `GrantTtlEv : w64 → w64 → IProp GF` (default `True`) beside
+    `GrantEv` in `AEnv`, `grantPre` `+ (⌜grantIdsOk T g.id g.ttl⌝ -∗ E.GrantTtlEv g.id g.ttl)`, `leLend`'s right arm
+    `+ □ (∀ id ttl, E.GrantTtlEv id ttl -∗ ∀ mt, … -∗ lease.ttlRec (mvccLeases E.γ) id (sint.Z (lease.grantTTL mt
+    ttl)))`, `srvLpFix` pinning it to `srvGrantTtlEv ρ.rd.kv`:
+    ```lean
+    def srvGrantTtlEv (γk : KVNames) (id ttl : w64) : IProp GF :=
+      if γk.lm = .revocable then
+        iprop(∃ P : List EntryModel, monoListLbOwn γk.rlog P ∗ ⌜(id, ttl) ∈ kvLeases γk P⌝)
+      else iprop(True)
+    ```
+    (produced with text 4's `srvGrantEv`, from the same prefix `P`).
+  - `lease.lessor.Renew.spec`'s nil arm (pg46 (A), applied pg49): `+ lease.ttlRec γl id (sint.Z ttl)` inside the
+    `⌜xS3⌝ -∗ ∃ …` (beside `x.t = sint.Z ttl`).
+  - `lease.lessor.Recover.spec`: pre `+` the same backend-record wand as `NewLessor`'s, at the lessor's `γl` (the
+    server's `applySnapshot` proves it from the snapshot's KV state).
+  - The lessor's reader invariant: `ttlTie σ`'s per-lease conjunct `∃ t, ⌜σ.2.2.lookup id = some t⌝ ∗ lsF go!"ttl" l
+    ↦□ t` gains `∗ ttlRec γl id (sint.Z t)` (`ttlTie` gains the parameter `γl`).
+  **(A, as ruled) the tie in the pins:** `srvWg`'s and `srvWp`'s prefix conjunct gains `∗ □ (∀ t : Int, lease.ttlRec
+  γl id t -∗ ∃ tr : w64, ⌜(id, tr) ∈ kvLeases γk P ∧ t = sint.Z (lease.grantTTL γk.lt.mt tr)⌝)` (`□`: the pins are
+  persistent), with `ttlRec γl id t := ∃ γt, lessorPinT γl γt ∗ id ↪[γt.tt]□ t` (a new ghost map, field `tt`,
+  authority in `lessorRdBody` beside `Q`). Not provable: defects 1-3 (for `Wg` at all; for `Wp` only with a new
+  apply-thread conjunct holding each live lease's record at its committed TTL, and with `Recover` excluded).
+- **Also needed for S8c, not given exactly by the approved texts:**
+  - `kvInv`'s grant stamps (§2.4 gives the list; the authorities "`eoInvK`'s pattern" in prose), beside `eoInvK`:
+    ```lean
+    def gsInvK (γk : KVNames) (L : List EntryModel) : IProp GF :=
+      if γk.lm = .revocable then
+        iprop(∃ (G : GMap w64 Rat) (O : GMap w64 GName), ghostMapAuth γk.lt.gs 1 G ∗ ghostMapAuth γk.lt.go 1 O ∗
+          ⌜∀ id, G.lookup id ≠ none ↔ id ∈ logRevGrantIds γk.lm L⌝ ∗
+          ⌜∀ id, O.lookup id ≠ none ↔ id ∈ logRevGrantIds γk.lm L⌝ ∗
+          [∗list] id ∈ logRevGrantIds γk.lm L, ∃ τ0 : Rat, id ↪[γk.lt.gs]□ τ0)
+      else iprop(True)
+    ```
+    allocated empty by `kvInvOn_alloc_boot`'s three callers (as `eoInvK`).
+  - `realTimeLbKO` (§2.4 names it): `def realTimeLbKO (γk : KVNames) (oτ0 : Option Nat) : IProp GF := match oτ0 with
+    | none => iprop(True) | some τ0 => realTimeLbK γk ((τ0 : Nat) : Rat)`.
+  - `EtcdServer.LeaseGrant.spec` (§2.4 in prose: "leaseGrantedResp's id", "ttl answered", "kvClaim at the grant"):
+    binder `(oτ0 : Option Nat)` after `n`; pre `+ realTimeLbKO ρ.kv oτ0`; success arm `+`
+    ```lean
+          (⌜ρ.kv.lm = .revocable⌝ -∗ ∃ (gid t c : w64),
+            structFieldRef etcdserverpb.LeaseGrantResponse go!"ID" resp ↦□ gid ∗
+            structFieldRef etcdserverpb.LeaseGrantResponse go!"TTL" resp ↦□ t ∗ grantedOnceK ρ.kv gid ∗
+            (∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ validUntilUnderK ρ.kv gid c (promiseUntilK ((τ0 : Nat) : Rat) t)))
+    ```
+    (`c` the grant's claim, `kvClaim ρ.kv L` at the commit; no `xS3` guard: the grant mint reads no clock, design §0
+    finding 3). Its callers (the dist layer's `Lease` service) pass `none` until `grantPromise.law`'s proof.
+- **Polarity.** (B): `ttlRec`, `lessorTtlPin`, `srvWlt`, `srvGrantTtlEv` are new and reached by no axiom.
+  `NewLessor`/`Grant`/`Recover`/`Renew`: pres ask more and posts claim more of the lessor, true of Go (the lessor
+  writes `ttl` once per lease, from `Grant`'s argument or the backend's record, and `Renew` reads that lease's field).
+  `isApplyLessor`'s triple is reached by the 4 axioms of text 1b's rows (`EtcdServer.leaseTimeToLive`, `rangeStream`,
+  `etcd_dist.NewPeerHandler_dist`, `Serve_dist`), premise side (`isServerReadM`), none of whose paths calls `Grant`:
+  they rely on more. `gsInvK` in `kvInv`: the 24 axioms of `kvInv`, premise side, as §2.5's row (the stamps change only
+  at a grant's commit, on the `LeaseGrant` path, ghost-only). `LeaseGrant.spec`, `realTimeLbKO`: no axiom (fpwalk 0,
+  §2.5). (A): `srvWp`/`srvWg` reached by no axiom (fpwalk 0). To confirm by the fingerprint walk at landing.
+- **Status:** stopped (pg53) before any Lean edit of S8c; pg53's phase 2 (5e texts 1-4) is in
+  `notes/lease-stage-b.md` pg53.
+- **Decision:** pending (coordinator-E).

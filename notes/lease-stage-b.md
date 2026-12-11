@@ -3835,3 +3835,33 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   guarded record stay pg44's: `promote_finishQ`, `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`,
   `leasePromote.spec`, `ApplyLeasePrimary` (drops it). The first consumer stays S9's.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` in the tree.
+
+## pg53 (2026-12-11, promise ghost session 53: S8c's texts; stopped before any Lean edit, ledger pg53)
+
+- **Read:** pg50/pg52's "S8c (with 5e) needs next", `notes/lease-promise-ghost-s78.md` (§2.2, §2.4, §3),
+  `notes/lease-promise-ghost-s5c.md`, the ledger's pg22/pg23 and pg50, #84 7597332174 (5e texts 1-4 approved exact:
+  the design's §3 texts, text 4 in its existential-`Pc` form, `srvWlg` included) and #84 7605693646 (route (A)).
+  Lean read: `srvW`/`srvWp`/`srvWg`/`srvWl`/`srvWlp` (`LeaseTimeGhost.lean`), `ttlK` (`LeaseTimeInv.lean`), the
+  lessor's pins (`InvLessor.lean`: `lessorWv`, `lessorTimePins`), its request records (`leaseReqIs`, `grant_hist`,
+  `LessorLemmas.lean`), `ttlTie`/`reqOk`/`lessorRdBody`, the recovery (`NewLessorGhost.lean`), `Grant.spec`,
+  `LeaseGrant.spec`.
+- **Phase 1, stopped (ledger "2026-12-11 pg53 (S8c)", decision pending):** the ruled tie (`∀ t, ttlRec γl id t -∗ ∃
+  tr, …` in `srvWg`/`srvWp`) is unprovable for `Wg`: `srvWg` is built (text 4's `srvGrantEv`, at `applyEntryNormal`)
+  before the lessor's `Grant` mints the record, and nothing the producer holds constrains a later mint. For `Wp` the
+  server has no source of the live leases' TTLs (`ltHalf_agree` carries ids only), and an id-keyed record is not
+  functional across `Recover` (which re-creates leases of known ids at the backend's TTL). Proposed (B): `ttlRec`
+  carries the server's evidence through a fourth pinned predicate (`lessorTtlPin γl Wt`, server pin `srvWlt`, a
+  carrier `GrantTtlEv`/`srvGrantTtlEv` beside text 3's `GrantEv`, `Grant`/`NewLessor`/`Recover` pres, `Renew`'s nil
+  arm), no tie in `srvWp`/`srvWg`. Every route needs a restart tie (the recovered leases' TTLs against the applied
+  prefix's requests at `NewServer`/`applySnapshot`), which pg53 found in no invariant. Also proposed exactly: `gsInvK`
+  (the `gs`/`go` authorities and stamps in `kvInv`), `realTimeLbKO`, `LeaseGrant.spec`'s success arm.
+- **Phase 2 not started.** `ttlRec` is not unambiguous from (A) (defects 1-3), so it waits for the ruling. 5e's texts
+  1a, 1b and 2 do not depend on the ruling and can be done alone. Texts 3 and 4 cannot: text 4's producer needs the
+  `gs` stamp in `kvInv` (`gsInvK`, pending), and the carrier needs the producer (pg19's lesson, design §5).
+- **Next:** (once E rules) 5e texts 1a, 1b, 2 (independent of the ruling); `gsInvK` and the grant commit's
+  stamp/registration/mint/token; texts 3, 4 and `srvWlg`; the ruled `ttlRec` route; then `leaseRenewAsPrimary`'s mint.
+- **¬leasesNoExpiry consumers** (for E's statement packet): still none. pg53 adds none. The pass-throughs of the
+  guarded record stay pg44's: `promote_finishQ`, `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`,
+  `leasePromote.spec`, `ApplyLeasePrimary` (drops it). The first consumer stays S9's.
+- No Lean file changed; no `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no
+  `sorry` in the tree.
