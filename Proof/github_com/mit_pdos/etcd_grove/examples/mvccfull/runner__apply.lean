@@ -605,6 +605,9 @@ theorem runner.apply.wp_proof
     · iunfold isInc at Hisinc; icases Hisinc with ⟨-, #H, -⟩; iexact H
     ihave %Hkvs := hsh.1 v.kv v.ι.kv $$ Hmv
     obtain ⟨kty, kvv, hkveq, -, -, hKRev, -⟩ := Hkvs
+    -- (M6b-1) `KV.Rev`/`FirstRev` at a reader token (`revRd_false`)
+    replace hKRev := fun γ' Q => hKRev γ' false Q
+    simp only [mvcc.api.revRd_false] at hKRev
     ihave #Hmv' : isMvcc (interface.mkOk kty kvv) v.ι.kv $$ []
     · rw [← hkveq]; iexact Hmv
     rw [hkveq]

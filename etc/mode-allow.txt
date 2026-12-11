@@ -144,7 +144,7 @@ lit-mode unmoved ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/authN/run\.
 # mode-generic lemmas' `cases on` branches
 match-mode model ::(srvRestM|srvRestRM|srvRestRpM|appliedTableM|imageLeasesAtM)::
 lit-mode model ::(appliedTableM|srvRestM|srvRestRM|srvRestRpM|imageLeasesAtM|kvModelM|kvStM)(\s*\(GF := GF\))? (true|false)$  # the KV model and its lease table at a case's mode (auth-lease S3a §4-§6)
-match-mode unmoved ^Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__applySnapshot\.lean::EtcdServer\.applySnapshot\.specSnapM::  # (auth-lease S3a rev 5 §5, frozen) `hnl`'s auth-on/off text
+match-mode unmoved ^Proof/go_etcd_io/etcd/server/v3/etcdserver/SnapApplyDefs\.lean::snapImageLeasesOk::  # (auth-lease S3a rev 5 §5, frozen) `applySnapshot.specSnapM`'s `hnl` auth-on/off text (M6b-6: named once for both arms)
 
 # (#84 part 2, AO3, 2026-12-05) the distributed Serve split by auth mode (`Serve_dist.spec` =
 # `specOff` ∧ `specOn`, `notes/p2-serve.md` T3/T4) and the auth-on arm's views

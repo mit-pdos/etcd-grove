@@ -178,7 +178,7 @@ def isServerRunCL (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : Apply
     "Hlr" ∷ srvLgReader s ∗
     "#HWB" ∷ (∃ γp : WTNames, srvWTPool E γp ∗ srvWTAt γp.cnt ai₀ ∗
       dghostVar γp.reg DFrac.discard (some γg.run)) ∗
-    "#Hsnapb" ∷ (∃ γt : GName, srvSnapRO s ci E γr γt) ∗
+    "#Hsnapb" ∷ srvSnapROM lent s ci E γr ∗
     "#Hsncfg" ∷ (∃ sc scu : w64, srvCfgFieldAddr s go!"SnapshotCount" ↦□ sc ∗
       srvCfgFieldAddr s go!"SnapshotCatchUpEntries" ↦□ scu) ∗
     "Hskeep" ∷ srvStop.slotL lent s E γn Er)
@@ -276,7 +276,7 @@ theorem isServerBuiltC_of_gapL (L : SrvLent GF) (i0 : Fs.Ino) (f : Bool) (γa : 
     (Er : RNEnv GF) (γn : RNNames GF) (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
     (hC : E.authMode = (AuthC.on γa).mode) :
     srvBuiltGL (some i0) s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N ∗ srvBuildGap s γn γr.cursor ai₀ at₀ ∗
-        rnWalViewKF γn.walK rnViewK0 f ∗
+        rnWalViewKF γn.walK rnViewK0 f ∗ srvSnapROL L.Rm s ci E γr ∗
         (∀ (db : backend.DBNames) (p : GoString) (J : Fs.Ino), backend.bPathQ db p srvRowShare J -∗
           backend.bPathQ db p srvRowShare J ∗ L.Tk i0 J (W64 0)) ∗
         srvStop.slotL (some L) s E γn Er ⊢
@@ -290,14 +290,14 @@ theorem isServerBuiltC_of_gapL (L : SrvLent GF) (i0 : Fs.Ino) (f : Bool) (γa : 
       #Hcci, #Hwci, Hw, Haw, Htpp, Hdone, Hstop, Hstopping,
       Hctx, Hcancel, Hread, Hlc, Hsc, Hscu, Hwg, HwgMu, Hcomm, Hnot, Happ, Hlr, Hlrl, Hfcr,
       ⟨%kv, #Hkv, #HisKV, %HkvE⟩, HWB, #HNR, #Hcv, %Hbound, #Hrvkb,
-      ⟨%ua, Hua, #HuB, #Hfor, Hakv⟩, Hwtok, Hsnapb⟩, Hsnap, Hview, Htk, Hsk⟩
+      ⟨%ua, Hua, #HuB, #Hfor, Hakv⟩, Hwtok, Hsnapb⟩, Hsnap, Hview, #HroL, Htk, Hsk⟩
   obtain ⟨h1, h2, h3, h4a, h4b⟩ := HEr
   -- the loop's token from the parked view (D6)
   ihave Hloop := rnLoopTok_of_preKF γn f $$ [Hloop Hview]
   · iframe Hloop Hview
   -- the snapshot path's rows at the mode, with the ticket
   ihave Hsnapb := srvSnapBootL_of_M L i0 s ci E γr γ $$ [Hsnapb Htk]
-  · iframe Hsnapb Htk
+  · iframe Hsnapb HroL Htk
   -- the apply thread's resources (`isServerBuilt_of_gapOn`'s, then `isServerBuiltM_C`'s)
   ihave %Hrw := srvKVInvsM_rows true s E γr $$ Hkvi
   ihave Happ : applyBuiltOn s γ ci b E γr ai₀ c₀ x₀ ρ.lw $$ [Happ Hua Hakv]

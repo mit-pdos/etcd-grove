@@ -195,7 +195,7 @@ theorem runner.open.wp_proof
     wp_apply (wp_mNew lg _ _ (etcdStorage (mvccfull.rcKB γB bnb gx (limOf cfg))) iprop(True) γl
         func.nil σ u (leasesAfter ks ops n) (DFrac.own (1 : Qp).half) func.nil iprop(True)
         iprop(True) iprop(True) iprop(True) iprop(True)) $$ [Hsf Hlrd1 Hrdo Hlown Hpl2]
-      as %wsl ⟨%γk, %Hγl, #Hkvm, Hσ, Hopn, Hmb, Hrdrs, ⟨%rd, Hrdo, Hdel⟩, Hlown, -, Hhkp⟩
+      as %wsl ⟨%γk, %Hγl, #Hkvm, Hσ, Hopn, Hmb, Hrdrs, -, ⟨%rd, Hrdo, Hdel⟩, Hlown, -, Hhkp⟩
     · iframe #; iframe
       isplitr
       · ipureintro
@@ -235,6 +235,9 @@ theorem runner.open.wp_proof
     -- `check(m.kv.Rev() == m.rev)`, at the state the writer holds
     ihave %Hkvs := hsh.1 _ γk $$ Hkvm
     obtain ⟨kty, kvv, hkveq, hKR, -, hKRev, -, -, -, -, -, -, -, -, -⟩ := Hkvs
+    -- (M6b-1) `KV.Rev`/`FirstRev` at a reader token (`revRd_false`)
+    replace hKRev := fun γ' Q => hKRev γ' false Q
+    simp only [mvcc.api.revRd_false] at hKRev
     obtain ⟨rfl, rfl⟩ : _ = kty ∧ _ = kvv := by
       simp only [interface.mkOk, GoInterface.ok.injEq, GoInterfaceOk.mk.injEq] at hkveq; exact hkveq
     have hN1 : 1 ≤ mvccReaderN := by

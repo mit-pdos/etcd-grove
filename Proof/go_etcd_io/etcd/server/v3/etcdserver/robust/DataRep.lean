@@ -1786,7 +1786,8 @@ name is gone in every crash from here on). -/
 theorem dataFloorLR_dur (c : DataN) (cl : DataCl GF) (g : DataG) (x : Nat) (j : w64) (is : Ino) (Ds : backend.Data)
     (xr : Nat) (er : Fs.LogEntry) (x0 : Nat) :
     dataFloorLR (GF := GF) c cl g x j is Ds xr er ∗ dataTakeLive g x0 j Ds ⊢
-      |==> (⌜uint.nat j ≤ cl.idx Ds⌝ ∗ dataFloorT c cl g (uint.nat j) noRec ∗ dataTakeFree g (uint.nat j)) := by
+      |==> (⌜uint.nat j ≤ cl.idx Ds⌝ ∗ dataFloorT c cl g (uint.nat j) noRec ∗ dataTakeFree g (uint.nat j) ∗
+        monoNatLbOwn c.γrm (uint.nat j + 1)) := by
   unfold dataFloorLR
   iintro ⟨⟨Hx, %n, %x1, %Js, Hn, %hn, Hlv, Hreg, Hrec⟩, Ht⟩
   iunfold dataRenRec at Hrec
@@ -1798,9 +1799,10 @@ theorem dataFloorLR_dur (c : DataN) (cl : DataCl GF) (g : DataG) (x : Nat) (j : 
   subst hag
   obtain ⟨hn1, hx1, hxj⟩ := hn
   imod mono_nat_own_update (γ := c.γix) (uint.nat j) (by omega) $$ Hx with ⟨Hx, -⟩
-  imod mono_nat_own_update (γ := c.γrm) (uint.nat j + 1) (by omega) $$ Hn with ⟨Hn, -⟩
+  imod mono_nat_own_update (γ := c.γrm) (uint.nat j + 1) (by omega) $$ Hn with ⟨Hn, #Hlb⟩
   imod dghostVar_update_halves ((none, uint.nat j, none) : DataTk) g.γtk _ _ $$ Hlv Ht with ⟨Hlv, Ht⟩
   imodintro
+  iframe Hlb
   isplitr; · ipureintro; exact hjD
   isplitl [Hx Hn Hlv Hreg]
   · unfold dataFloorT

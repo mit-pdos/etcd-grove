@@ -57,7 +57,7 @@ theorem isKeyBackendGR_of_G {RO : IProp GF} (bi : GoInterfaceOk) (View : Qp → 
       SRh MW HN RO := by
   iintro ⟨#H, #HR⟩
   iunfold isKeyBackendG at H
-  icases H with ⟨%bi', %hb, #HC, -, #HB, #HFC, #HS, #HSU, #HWk, #HCmp⟩
+  icases H with ⟨%bi', %hb, #HC, -, #HB, #HFC, #HS, #HSU, #HWk, #HCmp, #Hbare⟩
   have hb' : bi' = bi := by injection hb with h; exact h.symm
   subst hb'
   iunfold isKeyBackendGR
@@ -65,7 +65,7 @@ theorem isKeyBackendGR_of_G {RO : IProp GF} (bi : GoInterfaceOk) (View : Qp → 
   iexists bi'
   isplitr
   · ipureintro; rfl
-  iframe HC HR HB HFC HS HSU HWk HCmp
+  iframe HC HR HB HFC HS HSU HWk HCmp Hbare
 
 /-- **The held read transaction at the records, of a snapshot** (`rt_lockedR` without the clean
 buffer: the records' meta clause, `rt_metaRecs`, does not need it). -/
@@ -191,6 +191,8 @@ theorem storeBackendTR_of_backendC [package_sem : go_etcd_io.etcd.server.v3.stor
     (hrRL : backend.readTx.RLock.spec (GF := GF) (hG := hG))
     (hrRU : backend.readTx.RUnlock.spec (GF := GF) (hG := hG))
     (hrUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG))
+    (hrRLB : backend.readTx.RLock.specBare (GF := GF) (hG := hG))
+    (hrRUB : backend.readTx.RUnlock.specBare (GF := GF) (hG := hG))
     (hLI : backend.batchTxBuffered.LockInsideApply.spec (GF := GF) (hG := hG))
     (hLO : backend.batchTxBuffered.LockOutsideApply.spec (GF := GF) (hG := hG))
     (hSP : backend.batchTxBuffered.UnsafeSeqPut.spec (GF := GF) (hG := hG))
@@ -208,16 +210,16 @@ theorem storeBackendTR_of_backendC [package_sem : go_etcd_io.etcd.server.v3.stor
     (r : CmpRecs) (hpos : recsSign r) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
-      isBackend d.γB d.P (lateW d.gx) Pk d.be ∗ keySized d.γB d.P d.be ∗
+      isBackend d.γB d.P (lateW d.gx) Pk d.be ∗ backend.rdPool d.γB d.P d.be ∗ keySized d.γB d.P d.be ∗
         storeDlReg d.γB γi ∗ fkV d.γB true ⊢
       ∀ (s : Loc) (γ : StoreNames), ⌜γ.bucket = γb ∧ γ.kb = some d ∧ γ.idx = γi⌝ →
         storeBackendTR
           (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
             #d.be) s γ Pk r := by
-  iintro ⟨#Hpkg, #Hsch, #Hb, #Hsz, #Hreg, #Hfv⟩ %s %γ %hγ
-  ihave #HT := storeBackendT_of_backendC hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR
+  iintro ⟨#Hpkg, #Hsch, #Hb, #Hrp, #Hsz, #Hreg, #Hfv⟩ %s %γ %hγ
+  ihave #HT := storeBackendT_of_backendC hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hrRLB hrRUB
     hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe hLSR hUSR hUP d hP Pk γb γi
-    $$ [$Hpkg $Hsch $Hb $Hsz $Hreg $Hfv] %s %γ %hγ
+    $$ [$Hpkg $Hsch $Hb $Hrp $Hsz $Hreg $Hfv] %s %γ %hγ
   obtain ⟨-, hk, hi⟩ := hγ
   have hreg : storeDlReg (GF := GF) d.γB γi = storeDlReg d.γB γ.idx := by rw [hi]
   rw [hreg] at *

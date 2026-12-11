@@ -347,6 +347,12 @@ theorem runner.restore.wp_proof
     · iunfold isInc at Hisinc1; icases Hisinc1 with ⟨-, #H, -⟩; iexact H
     ihave %Hkvs := hsh.1 v1.kv v1.ι.kv $$ Hmv1
     obtain ⟨kty, kvv, hkveq, hKR, hKW, hKRev, hKFR, -, -, -, -, -, hKRest, -, -⟩ := Hkvs
+    -- (M6b-1) `KV.Rev`/`FirstRev` at a reader token (`revRd_false`)
+    replace hKRev := fun γ' Q => hKRev γ' false Q
+    simp only [mvcc.api.revRd_false] at hKRev
+    -- (M6b-1) `KV.Rev`/`FirstRev` at a reader token (`revRd_false`)
+    replace hKFR := fun γ' Q => hKFR γ' false Q
+    simp only [mvcc.api.revRd_false] at hKFR
     ihave #Hdel : mvccDeleter rd v1.ι.kv $$ []
     · iapply api.mvccDeleter_intro
       isplitr

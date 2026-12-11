@@ -198,7 +198,7 @@ theorem EtcdServer.start.wp_proof {lent : Option (SrvLent GF)} {IL : SrvLent GF 
   -- (R2c-4) the stop's: the configuration's data directory (the slot's), the right's claim
   iunfold srvStop.slotL at Hskeep
   icases Hskeep with ⟨%cfgk, %γk, Hkeep, %hSTk⟩
-  icases srvStop.dataDirFieldL lent s cfgk E γn γk $$ Hkeep with ⟨#Hddf, Hkeep⟩
+  icases srvStop.dataDirFieldL lent s cfgk E γn γk _ $$ Hkeep with ⟨#Hddf, Hkeep⟩
   imod token_alloc with ⟨%cs, Hcs⟩
   -- `s.done`, `s.stop`, `s.stopping`: `done`'s close announces the stopped server's image,
   -- escrowed for the claim (`srvDoneInv`; R2c-4: until then `True`)

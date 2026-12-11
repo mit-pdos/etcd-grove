@@ -524,14 +524,14 @@ instance srvDoneInv_persistent (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : G
 
 /-- **The stop's scope** (2026-11-05, the restart plan's R2c-2; the user's Q2 (b)): the servers
 whose `run`'s deferred shutdown can stop with an image: auth off (with auth on, `Cleanup`'s auth closer
-is the apply thread's, not threaded; and a restart's image after `AuthEnable` is the open gap H) and
-the auto-compactor off, the server's configured retention `AutoCompactionRetention` 0: `NewServer`
-makes a compactor only at a nonzero retention (`server.go`, `num != 0`; `srvStop.censusPart`), so no
-compactor holds a reader of the store at `Cleanup`, which closes the backend before it stops the
-compactor, whose `Stop` does not wait (a stop with a running compactor: the `cmp` removal's Stage C,
-F-d). A fact about the server (its configuration's field, read-only), which `NewServer`'s stop slot
-gives (`srvStop.retention`). Carried in the stop request (`srvStopReq`), not in `run`'s precondition,
-so that every started server's `run` has one spec. (The `cmp` removal's Stage A, 2026-12-06, #84
+is the apply thread's, not threaded; and a restart's image after `AuthEnable` is the open gap H), at
+any compaction retention (M6b-1, 2026-12-10, packet approved by coordinator-E, #84 7580368226: a
+running compactor holds the store's `Rev` right, `mvccRevTok`, persistent, and no reader token, so
+`Cleanup` can close the backend before it stops the compactor, whose `Stop` does not wait, and the
+compactor's later `Rev()` takes only the store's lock; until then also the auto-compactor off, the
+server's configured retention `AutoCompactionRetention` 0, a fact about the server that `NewServer`'s
+stop slot gave, `srvStop.retention`). Carried in the stop request (`srvStopReq`), not in `run`'s
+precondition, so that every started server's `run` has one spec. (The `cmp` removal's Stage A, 2026-12-06, #84
 7448388749: until then `E.authOn = false ∧ E.cmp = false`, no compaction mode, which also excluded a
 store whose clients compacted; the image needs no mode, `apply.cmpOwn` being mode-free. No-mode N3
 m5a, 2026-12-06, design (c), OK coordinator-E #84 7462969780: until then auth off, `E.authOn = false`;
@@ -539,7 +539,7 @@ every server is now built with auth on, `E.authMode = .on γa`, and the scope is
 setting `false`, `ρ.rd.kv.au = false`, under which the auth store never records an enabled state and
 `Cleanup` can close its backend share with no reader in: `auth.authRd_abandon_off`, `stop_authOpen`.) -/
 def srvStop.scope (s : Loc) (ρ : ReqNames) : IProp GF :=
-  iprop(⌜ρ.rd.kv.au = false⌝ ∗ srvCfgFieldAddr s go!"AutoCompactionRetention" ↦□ W64 0)
+  iprop(⌜ρ.rd.kv.au = false⌝)
 
 instance srvStop.scope_persistent (s : Loc) (ρ : ReqNames) :
     Persistent (srvStop.scope (GF := GF) s ρ) := by
@@ -597,11 +597,10 @@ theorem srvStopReqK_wait (K : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames
 the serving readers. -/
 theorem srvStopReq_intro (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (dd : GoString)
     (hoff : ρ.rd.kv.au = false) :
-    srvBootApplied ρ ∗ srvCfgFieldAddr s go!"AutoCompactionRetention" ↦□ W64 0 ∗ srvDataDir s dd ∗
-      srvStopReaders E ⊢ srvStopReq (GF := GF) s E ρ dd := by
+    srvBootApplied ρ ∗ srvDataDir s dd ∗ srvStopReaders E ⊢ srvStopReq (GF := GF) s E ρ dd := by
   unfold srvStopReq srvStop.scope
-  iintro ⟨#Hb, #Hret, #Hdd, Hr⟩
-  iframe Hb Hret Hdd Hr
+  iintro ⟨#Hb, #Hdd, Hr⟩
+  iframe Hb Hdd Hr
   ipureintro; exact hoff
 
 /-- The escrow names only the request names' read side (`ρ.rd`) (R2c-4). -/

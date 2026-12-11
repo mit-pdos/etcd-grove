@@ -18,7 +18,8 @@ So the general image `imageRestAtG` differs from `imageRestAt` in the auth conju
 
 **The graceful stop reaches it at any auth setting** (`stop_imageAtG`): `stop_imageAt` without its premise
 `γr.kv.au = false`, which it used only to turn the applied auth state into `srvAuthSt0`. The stop itself is proved
-only in its scope (`srvStop.scope`: auth off, retention 0); widening that scope is M6b and later (#92 7554054006).
+only in its scope (`srvStop.scope`: auth off, at any retention since M6b-1, 2026-12-10; until then retention 0);
+widening it further is M6b and later (#92 7554054006).
 
 Nothing here is reached by a `Link`/`Results`; no `sorry`, no axiom.
 -/
