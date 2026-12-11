@@ -1026,6 +1026,21 @@ theorem wal.bootOkL_bundle (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
   isplitr; · ipureintro; exact Hg
   iexists qp; iexact Ha
 
+/-- (d4-hsc core, 2026-12-10) **`wal.bootOkL`'s parts**: what a lent first start's `NewServer` uses of the lent WAL
+(`wal.bootOk_startK`'s outputs but for the history handle, its synced mark and the area's crash token, which the lender
+holds): the open WAL at `w`, its metadata, the purge's right, its directory and root geometry. The converse of
+`wal.bootOkL_intro`. -/
+theorem wal.bootOkL_elim (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id cid : w64)
+    (w : Loc) (h : WalH GF) :
+    wal.bootOkL (GF := GF) cfg id cid w h ⊢
+      ⌜h.w = w⌝ ∗ storage.walOpen h 1 ∗ walMetaIs h id cid ∗ walPurgeRight h ∗ ⌜h.dir = cfg.DedicatedWALDir'⌝ ∗
+        ⌜(∃ jd, (cfg.DataDir', jd) ∈ h.R) ∧ cfg.DataDir' ≠ h.r ∧ IsUnder h.r h.dir ∧
+          cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝ := by
+  unfold wal.bootOkL
+  iintro ⟨%Hw, Ho, -, Hm, %Hd, Hp, %Hg⟩
+  iframe Ho Hm Hp
+  ipureintro; exact ⟨Hw, Hd, Hg⟩
+
 /-- **The read's pure facts** (I1-I4; the slot kept). -/
 theorem wal.restartOk_facts (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id cid : w64)
     (w : Loc) (σ : StorContents) (Hs : WalHist) :
