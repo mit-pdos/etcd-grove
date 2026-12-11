@@ -1113,7 +1113,7 @@ theorem dataSnap_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
       (config.snapDirOf c.dd) c.γd (dataImgG (hG := ⟨G, atCtxD L⟩) c cl g) cl.imgC
       (dataRmG (hG := ⟨G, atCtxD L⟩) c g) (fun i : w64 => monoNatLbOwn c.γrm (uint.nat i + 1)) ko hlkJ hDs hDt
       $$ Hc2 Hkeep Hcr HW [] Hkept Hsi Hr Hraw Hslots Hkit with ⟨%D4, Hkeep', Hr⟩
-  · iintro !> %j %Dt H; iunfold dataImgG at H; icases H with ⟨-, H⟩; iexact H
+  · iintro !> %j %Dt H; iunfold dataImgG at H; iexact H
   imodintro
   iexists D4
   iframe Hkeep' Hr
