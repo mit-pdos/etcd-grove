@@ -68,7 +68,6 @@ client's half before `Create`'s commit, `k = false`; the store's mark after it, 
 pieces, both stores at rest in the next generation. -/
 theorem walData_crashK (hcore : dataCrashCoreU.law (GF := GF)) (cl : Cluster) (ℓ : WalU.WalLoc) (c : DataNU)
     (img : w64 → backend.Data → IProp GF) (hdd : c.dd = ℓ.dd) (hfs : ∃ cx, theFs GF = some cx)
-    (hrb : ReceiptBoundLe GF (2 ^ 62)) (henc : ∀ hs, (walSrvMr.encState hs).length < 2 ^ 32)
     (L L' : GooseLocalGS GF) (V' : Hist) (γw γd : GName) (q : Qp) (k : Bool) (w : WalAbs) (dd : DA) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
     ⊢ WalU.walInvU ℓ γw -∗ dataInvU c img γd -∗ WalU.preW γw -∗ PreDU L γd -∗ WalU.walKeyU γw k w -∗
@@ -94,7 +93,7 @@ theorem walData_crashK (hcore : dataCrashCoreU.law (GF := GF)) (cl : Cluster) (�
     iexists g.R
     iframe Hsi
     ipureintro; exact hne.2
-  imod WalU.walU_crashGlue L L' ℓ etcdCQ (fun st st' h => h.2) V' R hrb henc γw k w
+  imod WalU.walU_crashGlue L L' ℓ etcdCQ (fun st st' h => h.2) V' R γw k w
       $$ Hwi Hpw Hk Hcr Hos Hsh Hrest with ⟨%w0, %w', %hw, Hwr, Hin⟩
   ihave Hlc : £ (2 + 2) $$ Hlc
   icases lc_split.1 $$ Hlc with ⟨Hlc, -⟩
@@ -113,7 +112,6 @@ theorem walData_crashK (hcore : dataCrashCoreU.law (GF := GF)) (cl : Cluster) (�
 /-- **`FreshSpecs.crashU`'s store part** (before `Create`'s commit): the WAL's state crosses by `walAbsCrash`. -/
 theorem walData_crashU (hcore : dataCrashCoreU.law (GF := GF)) (cl : Cluster) (ℓ : WalU.WalLoc) (c : DataNU)
     (img : w64 → backend.Data → IProp GF) (hdd : c.dd = ℓ.dd) (hfs : ∃ cx, theFs GF = some cx)
-    (hrb : ReceiptBoundLe GF (2 ^ 62)) (henc : ∀ hs, (walSrvMr.encState hs).length < 2 ^ 32)
     (L L' : GooseLocalGS GF) (V' : Hist) (γw γd : GName) (q : Qp) (w : WalAbs) (dd : DA) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
     ⊢ WalU.walInvU ℓ γw -∗ dataInvU c img γd -∗ WalU.preW γw -∗ PreDU L γd -∗
@@ -126,7 +124,7 @@ theorem walData_crashU (hcore : dataCrashCoreU.law (GF := GF)) (cl : Cluster) (�
         WalU.walRestW (hG := ⟨G, atCtx L'⟩) ℓ w' ∗ RestDU c img L' d' := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   iintro #Hwi #Hdi Hpw Hpd Hw Hda Hlc #Hcr Hrest Hic #Hos
-  imod walData_crashK hcore cl ℓ c img hdd hfs hrb henc L L' V' γw γd q false w dd
+  imod walData_crashK hcore cl ℓ c img hdd hfs L L' V' γw γd q false w dd
       $$ Hwi Hdi Hpw Hpd [Hw] Hda Hlc Hcr Hrest Hic Hos with ⟨%w0, %w', %d', %h, Hwr, Hdr⟩
   · iunfold WalU.walKeyU; simp only [Bool.false_eq_true, ↓reduceIte]; iexact Hw
   obtain ⟨hc, h0, -, hd⟩ := h
@@ -140,7 +138,6 @@ theorem walData_crashU (hcore : dataCrashCoreU.law (GF := GF)) (cl : Cluster) (�
 `made md [] 0` (a created WAL with no `Save` crashes to itself, `walAbsCrash_unsaved`). -/
 theorem walData_crashR (hcore : dataCrashCoreU.law (GF := GF)) (cl : Cluster) (ℓ : WalU.WalLoc) (c : DataNU)
     (img : w64 → backend.Data → IProp GF) (hdd : c.dd = ℓ.dd) (hfs : ∃ cx, theFs GF = some cx)
-    (hrb : ReceiptBoundLe GF (2 ^ 62)) (henc : ∀ hs, (walSrvMr.encState hs).length < 2 ^ 32)
     (L L' : GooseLocalGS GF) (V' : Hist) (γw γd : GName) (q : Qp) (dd : DA) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
     ⊢ WalU.walInvU ℓ γw -∗ dataInvU c img γd -∗ WalU.preW γw -∗ PreDU L γd -∗ WalU.walHandedU (GF := GF) γw -∗
@@ -152,7 +149,7 @@ theorem walData_crashR (hcore : dataCrashCoreU.law (GF := GF)) (cl : Cluster) (�
         WalU.walRestW (hG := ⟨G, atCtx L'⟩) ℓ (.made md [] 0) ∗ RestDU c img L' d' := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   iintro #Hwi #Hdi Hpw Hpd Hw Hda Hlc #Hcr Hrest Hic #Hos
-  imod walData_crashK hcore cl ℓ c img hdd hfs hrb henc L L' V' γw γd q true .none dd
+  imod walData_crashK hcore cl ℓ c img hdd hfs L L' V' γw γd q true .none dd
       $$ Hwi Hdi Hpw Hpd [Hw] Hda Hlc Hcr Hrest Hic Hos with ⟨%w0, %w', %d', %h, Hwr, Hdr⟩
   · iunfold WalU.walKeyU; simp only [↓reduceIte]; iexact Hw
   obtain ⟨hc, -, h1, hd⟩ := h

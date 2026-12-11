@@ -32,6 +32,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robu
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.TreeSplitK
 public import GooseLang.Ext.Fs.TreeSharedRoots
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateFree
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.RaftModel.Srv
 
 @[expose] public section
 
@@ -190,6 +191,23 @@ theorem walAreaFreshAK_facts (a : WalA GF) (dir : GoString) :
   iframe Hr
   ipureintro; exact hp
 
+/-- The area's receipt bound (`walAreaOk`'s). -/
+theorem walAreaFreshAK_rb (a : WalA GF) (dir : GoString) :
+    walAreaFreshAK a dir ⊢ ⌜ReceiptBoundLe GF (2 ^ 62)⌝ ∗ walAreaFreshAK a dir := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iintro Ha
+  iunfold walAreaFreshAK at Ha
+  icases Ha with ⟨%hp, #Hok, Hr⟩
+  ihave %hrb : ⌜ReceiptBoundLe GF (2 ^ 62)⌝ $$ [Hok]
+  · iunfold WalFs.walAreaOk at Hok
+    icases Hok with ⟨-, -, -, %h, -⟩
+    ipureintro; exact h
+  isplitr
+  · ipureintro; exact hrb
+  iunfold walAreaFreshAK
+  iframe Hok Hr
+  ipureintro; exact hp
+
 /-- **The area's at-rest rows** (`walAreaFreshAK`'s, the area invariants, the crash token) at `dir`, with F3. -/
 def walAreaRest (a : WalA GF) (ℓ : WalLoc) : IProp GF :=
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
@@ -286,7 +304,8 @@ def walSeenU (ℓ : WalLoc) (γw : GName) : IProp GF :=
 
 /-- **`walInvU`** (`WalUI`): the store's persistent part, what the keep holds for a crash. -/
 def walInvU (ℓ : WalLoc) (γw : GName) : IProp GF :=
-  iprop(∃ a : WalA GF, ⌜ℓ.ok a ∧ (letI := a.ext; Fs.FsNoErr) ∧ areaFacts a⌝ ∗ storeInv a γw ∗ walAreaInv a)
+  iprop(∃ a : WalA GF, ⌜ℓ.ok a ∧ (letI := a.ext; Fs.FsNoErr) ∧ areaFacts a ∧ ReceiptBoundLe GF (2 ^ 62)⌝ ∗
+    storeInv a γw ∗ walAreaInv a)
 
 instance walInvU_persistent (ℓ : WalLoc) (γw : GName) : Persistent (walInvU (GF := GF) ℓ γw) := by
   unfold walInvU; infer_instance
@@ -412,6 +431,7 @@ theorem walU_alloc (ℓ : WalLoc) (w : WalAbs) (E : CoPset) :
   iunfold walAreaRest at Har
   icases Har with ⟨%hp, #Hai, Hak, Hct⟩
   icases walAreaFreshAK_facts a ℓ.dir $$ Hak with ⟨%hfa, Hak⟩
+  icases walAreaFreshAK_rb a ℓ.dir $$ Hak with ⟨%hrb, Hak⟩
   imod token_alloc (GF := GF) with ⟨%γt, Ht⟩
   ihave Hrun := walRunRep_of_rest a w $$ Hrep
   icases Hrun with ⟨%i, %pr, Hrun⟩
@@ -459,7 +479,7 @@ theorem walU_alloc (ℓ : WalLoc) (w : WalAbs) (E : CoPset) :
   · iunfold walInvU
     iexists a
     iframe Hinv Hai
-    ipureintro; exact ⟨hp.1, hp.2, hfa⟩
+    ipureintro; exact ⟨hp.1, hp.2, hfa, hrb⟩
   · iunfold preW; rw [hx]; iexact Ht
 
 end alloc
@@ -642,9 +662,7 @@ token, the root's durability carried, `dirDurable_crash_keep`), and the represen
 the rest of the tree, the data root's, goes to the data side (`dataIn`). -/
 theorem walU_crashGlue (L L' : GooseLocalGS GF) (ℓ : WalLoc) (Q : Fs.OsState → Fs.OsState → Prop)
     (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st') (V' : Fs.Hist)
-    (Rd : Fs.Roots)
-    (hrb : ReceiptBoundLe GF (2 ^ 62)) (henc : ∀ hs, (walSrvMr.encState hs).length < 2 ^ 32)
-    (γw : GName) (k : Bool) (w : WalAbs) :
+    (Rd : Fs.Roots) (γw : GName) (k : Bool) (w : WalAbs) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
     ⊢ walInvU ℓ γw -∗ preW γw -∗ walKeyU γw k w -∗
       crashed (hC := (atCtx L).goose_crashGS) -∗ Fs.osInv (L := atCtx L') -∗
@@ -679,7 +697,8 @@ theorem walU_crashGlue (L L' : GooseLocalGS GF) (ℓ : WalLoc) (Q : Fs.OsState �
       ipureintro; exact ⟨fun h => (by cases h), fun _ => hcc he.symm⟩
   imod Hclose $$ [Hpre] with -
   · inext; iright; iframe Hcr Hpre
-  obtain ⟨hloc, hfne, hfa⟩ := hp
+  obtain ⟨hloc, hfne, hfa, hrb⟩ := hp
+  have henc := walSrvMr_encState_lt
   obtain ⟨hdir0, hr0, jd, hd⟩ := hloc
   have hne := ℓ.dd_ne
   have hloc : ℓ.ok a := ⟨hdir0, hr0, jd, hd⟩
