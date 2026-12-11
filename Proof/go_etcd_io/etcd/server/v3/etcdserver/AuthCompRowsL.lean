@@ -178,7 +178,7 @@ def isServerRunCL (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : Apply
     "Hlr" ∷ srvLgReader s ∗
     "#HWB" ∷ (∃ γp : WTNames, srvWTPool E γp ∗ srvWTAt γp.cnt ai₀ ∗
       dghostVar γp.reg DFrac.discard (some γg.run)) ∗
-    "#Hsnapb" ∷ (∃ γt : GName, srvSnapRO s ci E γr γt) ∗
+    "#Hsnapb" ∷ (∃ γt : GName, srvSnapROLent lent s ci E γr γt) ∗
     "#Hsncfg" ∷ (∃ sc scu : w64, srvCfgFieldAddr s go!"SnapshotCount" ↦□ sc ∗
       srvCfgFieldAddr s go!"SnapshotCatchUpEntries" ↦□ scu) ∗
     "Hskeep" ∷ srvStop.slotL lent s E γn Er)
