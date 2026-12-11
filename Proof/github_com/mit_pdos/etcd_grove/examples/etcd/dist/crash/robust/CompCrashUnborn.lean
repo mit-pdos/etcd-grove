@@ -153,7 +153,7 @@ theorem dataBodyAt_unbornRw [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsEx
       ipureintro; exact h.2.1
     · iunfold Perennial.EtcdGrove.Robust.dataFirstLeft at HL
       icases HL with ⟨%blank, %jd, %js, %hs, %b, %hp, -⟩
-      ipureintro; exact hp.2.2.2.1
+      ipureintro; exact hp.2.2.1
   · simp only [Perennial.EtcdGrove.Robust.dataBodyAt]
     iintro ⟨%blank, %jd, %cd, %ms, %n, %Dd, %i0, %Dl, %Dc, %b, %x, -, -, -, Hd, -⟩
     iunfold Perennial.EtcdGrove.Robust.dataDirs at Hd
