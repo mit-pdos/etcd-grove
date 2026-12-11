@@ -42,6 +42,41 @@ def walNoSnapH (H0 : List (WalOpG WalEnt)) : Prop :=
 
 theorem walNoSnapH_nil : walNoSnapH [] := by simp [walNoSnapH]
 
+/-- (#92 D22, local form; pending E) **A lone snapshot record**: a snapshot record of `H` is its last op, at an index above
+0, and every op before it is a `Save` of no entries committing below that index. What a history at synced mark 0 can
+hold (`SaveSnapshot` syncs before returning, wal.go:1588; a `Save` of entries syncs, wal.go:1513/1540), and what keeps
+`ValidSnapshotEntries`' torn result at the base pair (`walValidSnaps_lone`). -/
+def snapLone {E : Type} (H : List (WalOpG E)) : Prop :=
+  ∀ k m al, H[k]? = some (WalOpG.snap m al) → k + 1 = H.length ∧ 0 < uint.nat m.Index' ∧
+    ∀ o ∈ H.take k, ∃ h, o = WalOpG.save h [] ∧ uint.nat h.Commit' < uint.nat m.Index'
+
+theorem snapLone_nil {E : Type} : snapLone ([] : List (WalOpG E)) := by
+  intro k m al hk; simp at hk
+
+theorem snapLone_of_noSnap {H : List (WalOpG WalEnt)} (h : walNoSnapH H) : snapLone H := by
+  intro k m al hk
+  exact absurd rfl (h _ (List.mem_iff_getElem?.2 ⟨k, hk⟩) m al)
+
+/-- `snapLone` of a durable history from its server view's. -/
+theorem snapLone_of_srv [GooseExts] {H : List (WalOpG WalEnt)} (hs : snapLone (walSrvHist H)) : snapLone H := by
+  intro k m al hk
+  have hk' : (walSrvHist H)[k]? = some (WalOpG.snap m al) := by
+    simp [walSrvHist, List.getElem?_map, hk, WalOpG.toM, walOpMapE]
+  obtain ⟨h1, h2, h3⟩ := hs k m al hk'
+  refine ⟨by simpa [walSrvHist] using h1, h2, fun o ho => ?_⟩
+  have ho' : walOpMapE walEntUnwrap o.toM ∈ (walSrvHist H).take k := by
+    unfold walSrvHist
+    rw [← List.map_take, ← List.map_take]
+    exact List.mem_map_of_mem (List.mem_map_of_mem ho)
+  obtain ⟨h, he, hc⟩ := h3 _ ho'
+  cases o with
+  | save h' es =>
+    simp only [WalOpG.toM, walOpMapE, WalOpG.save.injEq, List.map_eq_nil_iff] at he
+    obtain ⟨rfl, rfl⟩ := he
+    exact ⟨h', rfl, hc⟩
+  | snap m' al' => simp [WalOpG.toM, walOpMapE] at he
+  | drop h' => simp [WalOpG.toM, walOpMapE] at he
+
 section crash
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]

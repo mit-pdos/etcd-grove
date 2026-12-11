@@ -70,6 +70,118 @@ theorem tornOp_noSnap {H0 : List (WalOpG WalEnt)} (hH : walNoSnapH H0) {k : Nat}
   | snap m' al' => exact hH _ hm m' al' rfl
   | drop h => simp [walOpVse, WalOpG.toM, normOp] at he
 
+/-- (#92 D22, local form) **The last saved hard state is the zero one or a `Save`'s.** -/
+theorem walLastHS_mem (I : WalHist) :
+    walLastHS I = hsZero ∨ ∃ h es, WalOpG.save h es ∈ I ∧ walLastHS I = h := by
+  unfold walLastHS
+  suffices H : ∀ (I : WalHist) (p : HardStateM),
+      I.foldl (fun p o => match o with | .save h _ => phsNext p h | .snap _ _ => p | .drop _ => p) p = p ∨
+      ∃ h es, WalOpG.save h es ∈ I ∧
+        I.foldl (fun p o => match o with | .save h _ => phsNext p h | .snap _ _ => p | .drop _ => p) p = h from
+    H I hsZero
+  intro I
+  induction I with
+  | nil => intro p; left; rfl
+  | cons o I ih =>
+    intro p
+    simp only [List.foldl_cons]
+    cases o with
+    | save h es =>
+      rcases ih (phsNext p h) with e | ⟨h', es', hm, e⟩
+      · by_cases hc : h.Term' = W64 0 ∧ h.Vote' = W64 0 ∧ h.Commit' = W64 0
+        · have e1 : phsNext p h = p := phsNext_empty p h hc
+          left; exact e.trans e1
+        · have e1 : phsNext p h = h := by unfold phsNext; rw [if_neg hc]
+          right; exact ⟨h, es, List.mem_cons_self, e.trans e1⟩
+      · right; exact ⟨h', es', List.mem_cons_of_mem _ hm, e⟩
+    | snap m al =>
+      rcases ih p with e | ⟨h', es', hm, e⟩
+      · left; exact e
+      · right; exact ⟨h', es', List.mem_cons_of_mem _ hm, e⟩
+    | drop h =>
+      rcases ih p with e | ⟨h', es', hm, e⟩
+      · left; exact e
+      · right; exact ⟨h', es', List.mem_cons_of_mem _ hm, e⟩
+
+theorem walLive_sub : ∀ (I : WalHist), ∀ o ∈ walLive I, o ∈ I
+  | [], o, ho => by simp [walLive] at ho
+  | .drop h :: I, o, ho => by
+    simp only [walLive] at ho
+    exact List.mem_cons_of_mem _ (walLive_sub I o ho)
+  | .snap m al :: I, o, ho => by
+    simp only [walLive] at ho
+    split at ho
+    · exact List.mem_cons_of_mem _ (walLive_sub I o ho)
+    · rcases List.mem_cons.1 ho with rfl | ho
+      · exact List.mem_cons_self
+      · exact List.mem_cons_of_mem _ (walLive_sub I o ho)
+  | .save h es :: I, o, ho => by
+    simp only [walLive] at ho
+    rcases List.mem_cons.1 ho with rfl | ho
+    · exact List.mem_cons_self
+    · exact List.mem_cons_of_mem _ (walLive_sub I o ho)
+
+/-- (#92 D22, local form) **A history whose only snapshot is `m`, at an index above every saved commit, read from its
+start, gives the base pair alone** (generalises `walValidSnaps_noSnap`). -/
+theorem walValidSnaps_lone (I : WalHist) (m : SnapshotMetadataM) (hm : 0 < uint.nat m.Index')
+    (hsn : ∀ o ∈ I, ∀ m' al, o = WalOpG.snap m' al → m' = m)
+    (hsv : ∀ o ∈ I, ∀ h es, o = WalOpG.save h es → uint.nat h.Commit' < uint.nat m.Index') :
+    walValidSnaps I 0 = [(W64 0, W64 0)] := by
+  unfold walValidSnaps
+  simp only [List.drop_zero]
+  rw [List.filterMap_eq_nil_iff.2]
+  · rfl
+  intro o ho
+  have hoI := walLive_sub I o ho
+  cases o with
+  | save h es => rfl
+  | drop h => rfl
+  | snap m' al =>
+    have e := hsn _ hoI m' al rfl
+    subst e
+    simp only
+    rw [if_neg]
+    intro hle
+    rcases walLastHS_mem I with e | ⟨h, es, hmem, e⟩
+    · rw [e] at hle; simp [hsZero] at hle; omega
+    · rw [e] at hle; have := hsv _ hmem h es rfl; omega
+
+/-- (#92 D22, local form) **A torn operation standing for an operation of a history with a lone snapshot `m`** is `m`'s
+record or a `Save` committing below `m`'s index. -/
+theorem tornOp_lone {H0 : List (WalOpG WalEnt)} (hL : snapLone H0) {k0 : Nat} {m : SnapshotMetadataM} {al : Bool}
+    (h0 : H0[k0]? = some (WalOpG.snap m al)) {k : Nat} {o : WalOp}
+    (ho : ∃ o' ∈ (walNzH H0).drop k, ∃ p, walOpVse o = walOpVse (normOp p o'.toM)) :
+    (∀ m' al', o = WalOpG.snap m' al' → m' = m) ∧
+    (∀ h es, o = WalOpG.save h es → uint.nat h.Commit' < uint.nat m.Index') := by
+  obtain ⟨o', ho', p, he⟩ := ho
+  have hm : o' ∈ H0 := (List.mem_filter.1 (List.mem_of_mem_drop ho')).1
+  obtain ⟨hlast, hpos, hpre⟩ := hL k0 m al h0
+  obtain ⟨j, hj⟩ := List.mem_iff_getElem?.1 hm
+  have hjl : j < H0.length := (List.getElem?_eq_some_iff.1 hj).1
+  by_cases hjk : j = k0
+  · subst hjk
+    rw [h0] at hj
+    cases hj
+    cases o with
+    | save h es => simp [walOpVse, WalOpG.toM, normOp] at he
+    | snap m' al' =>
+      simp only [walOpVse, WalOpG.toM, normOp, WalOpG.snap.injEq] at he
+      refine ⟨fun m'' al'' e => ?_, fun h'' es' e => ?_⟩
+      · injection e with e1 e2; rw [← e1]; exact he.1
+      · cases e
+    | drop h => simp [walOpVse, WalOpG.toM, normOp] at he
+  · have hjk' : j < k0 := by omega
+    have hmt : o' ∈ H0.take k0 := List.mem_iff_getElem?.2 ⟨j, by rw [List.getElem?_take]; simp [hjk', hj]⟩
+    obtain ⟨h, rfl, hc⟩ := hpre o' hmt
+    cases o with
+    | save h' es =>
+      simp [walOpVse, WalOpG.toM, normOp] at he
+      refine ⟨fun m'' al'' e => ?_, fun h'' es' e => ?_⟩
+      · cases e
+      · injection e with e1 e2; rw [← e1, he]; exact hc
+    | snap m' al' => simp [walOpVse, WalOpG.toM, normOp] at he
+    | drop h' => simp [walOpVse, WalOpG.toM, normOp] at he
+
 end pure
 
 section law
