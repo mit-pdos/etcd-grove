@@ -140,7 +140,8 @@ side at that row (`dataCodeFxU`) gives the snapshotter and code's side at a row 
 theorem dataBootSnapLentU [FsNoErrAll] (hBS : bootstrapSnapshot.spec (GF := GF) (hG := hG))
     (c : DataNU) (img : w64 → backend.Data → IProp GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdd : c.dd = cfg.DataDir')
-    (g : DataGU) (γd : GName) (jd : Ino) (cd : DirCl) (jm : Ino) (cm : DirCl) (Dd : backend.Data) :
+    (g : DataGU) (γd : GName) (jd : Ino) (cd : DirCl) (jm : Ino) (cm : DirCl) (Dd : backend.Data)
+    (hD : cd.val jd (fun _ => True) go!".touch" = none) (hM : cm.val jm (fun _ => True) go!".touch" = none) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
         dataStoreInvU c img g γd ∗
         dataCodeFxU c img g ((jd, cd, (some (jm, cm, none) : DataSub), Dd) : Ino × DirCl × DataSub × backend.Data) }}
@@ -315,7 +316,11 @@ theorem dataBootSnapLentU [FsNoErrAll] (hBS : bootstrapSnapshot.spec (GF := GF) 
   · iunfold dataRowCU
     iexists h1, h2d, hm', h2
     iframe Hed Hem Hsp
-    ipureintro; exact ⟨rfl, rfl⟩
+    ipureintro
+    refine ⟨rfl, rfl, ?_, by rw [htm']; exact hM⟩
+    rw [← hc2.2 (fun _ => True) (fun _ _ => trivial) go!".touch" (by simp [NameSet.Mem]), ← splitM_val_touch jd _ h1,
+      hval]
+    exact hD
   isplitl [Hdb]
   · iunfold dataDbClaimCU; iexact Hdb
   isplitl [HtD]
@@ -388,12 +393,12 @@ theorem dataU.bootstrapSnapshot_holds [go.BasicIntoValInj] (c : DataNU) (img : w
   iunfold dataCodePreUM at Hpre
   icases Hpre with ⟨(⟨%x, %hxm, Hfx⟩ | Hfs), Hfin, Hct, Hrm⟩
   · obtain ⟨jd, cd, ms, Dd⟩ := x
-    obtain ⟨jm, cm, ss, hms⟩ := hxm
+    obtain ⟨⟨jm, cm, ss, hms⟩, hD, hM⟩ := hxm
     dsimp only at hms
     subst hms
     rcases ss with _ | ⟨js, hs⟩
     · -- `member` without `member/snap`: the `.lent` step
-      have hL := dataBootSnapLentU hspec c img cfg hdd g γd jd cd jm cm Dd
+      have hL := dataBootSnapLentU hspec c img cfg hdd g γd jd cd jm cm Dd hD (hM jm cm none rfl)
       rw [← hdd] at hL
       wp_apply hL $$ [Hfx] as %ss ⟨#Hss, %x', %hmade, Hfx'⟩
       · iframe Hz Hs Hfx
@@ -433,13 +438,17 @@ theorem dataU.bootstrapSnapshot_holds [go.BasicIntoValInj] (c : DataNU) (img : w
         iframe Hs Hss
         iexists γk; iframe Hpin Hh
   · -- the spine arm: the `.restart` mode over the prefix or the handle
-    iunfold dataCodeFSU at Hfs
-    icases Hfs with ⟨%jd, %J, %i0, Hv, Hp, Hsp, Hcp, Hk, Hsd, #Hph⟩
+    iunfold dataCodeFSUT at Hfs
+    icases Hfs with ⟨%jd, %J, %i0, Hv, Hp, ⟨%jm, %js, %hd, %hm, %hs, #Hsp1, #HsM, Hed, Hem, Hdb, Hdr, Hnc0, HT⟩,
+      Hcp, Hk, #Hph⟩
+    iunfold dataFSTouchUM at HT
+    icases HT with ⟨Hsd, %ht⟩
+    iunfold dataSnapDirHU at Hsd
     icases Hph with ⟨%γk, #Hpin, #Hh⟩
     wp_apply hS1 $$ [Hsd] as %ss ⟨#Hss, #HinvH⟩
     · iframe Hz Hab Hsd
     iapply HΦ
-    isplitl [Hv Hp Hsp Hcp Hk Hfin Hct Hrm]
+    isplitl [Hv Hp Hsp1 HsM Hed Hem Hdb Hdr Hnc0 Hcp Hk Hfin Hct Hrm]
     · iunfold isDataStoreU
       iexists g
       isplitr; · ipureintro; exact hg
@@ -447,11 +456,14 @@ theorem dataU.bootstrapSnapshot_holds [go.BasicIntoValInj] (c : DataNU) (img : w
       iunfold dataCodePreU
       iframe Hfin Hct Hrm
       iright
-      iunfold dataCodeFSU
+      iunfold dataCodeFSU; iunfold dataCodeFSUT
       iexists jd, J, i0
-      iframe Hv Hp Hsp Hcp Hk
-      isplitr
-      · iright; iexact HinvH
+      iframe Hv Hp Hcp Hk
+      isplitl [Hed Hem Hdb Hdr Hnc0]
+      · iexists jm, js, hd, hm, hs
+        iframe Hsp1 HsM Hed Hem Hdb Hdr Hnc0
+        iunfold dataFSTouchU
+        iright; iframe HinvH; ipureintro; exact ht
       iexists γk; iframe Hpin Hh
     · iunfold snapU
       iexists g

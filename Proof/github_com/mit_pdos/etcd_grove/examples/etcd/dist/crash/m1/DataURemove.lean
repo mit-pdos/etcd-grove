@@ -1437,9 +1437,9 @@ theorem dataRemoveFS_wp [go.BasicIntoValInj] (hspec : EtcdGrove.removeBackendDur
   iintro %Φ ⟨#Hpkg, #Hz, #Hs, #Hpin, Hfs, Hwc, Hau⟩ HΦ
   icases dataStoreInvU_parts c img g γd $$ Hs with ⟨#Hinv, #Hos, #Hsi, %hfs⟩
   obtain ⟨hne, hfit⟩ := hfs
-  iunfold dataCodeFSU at Hfs
-  icases Hfs with ⟨%jd, %J0, %i0, Hv, Hpd, ⟨%jm, %js, %hd, %hm, %hs, #Hsp, #Hsdm, Hcd, Htd, Hcm, Htm, Hcl, Hx, %nc, #Hnc0,
-    %hset⟩, ⟨%q, Hq⟩, Hk, Hpre, #Hph⟩
+  iunfold dataCodeFSU at Hfs; iunfold dataCodeFSUT at Hfs
+  icases Hfs with ⟨%jd, %J0, %i0, Hv, Hpd, ⟨%jm, %js, %hd, %hm, %hs, #Hsp, #Hsdm, Hcd, Hcm, Hcl, Hx, ⟨%nc, #Hnc0,
+    %hset⟩, Htd⟩, ⟨%q, Hq⟩, Hk, #Hph⟩
   iunfold osPathS at Hpd
   icases Hpd with ⟨%r, %j0, %cs, %hp, Hspn⟩
   have hRok := hp.1
@@ -1505,25 +1505,24 @@ theorem dataRemoveFS_wp [go.BasicIntoValInj] (hspec : EtcdGrove.removeBackendDur
     iapply HΦ
     isplitr; · ipureintro; exact he
     isplitr [HQ Hwc]
-    · iunfold dataCodeFSU
+    · iunfold dataCodeFSU; iunfold dataCodeFSUT
       iexists jd, J0, i0
       isplitl [Hv]; · iexact Hv
       isplitl [Hpd]; · iexact Hpd
-      isplitl [Hcd Htd Hcm Htm Hcl Hx]
+      isplitl [Hcd Htd Hcm Hcl Hx]
       · iexists jm, js, hd, hm, hs
         isplitr; · iexact Hsp
         isplitr; · iexact Hsdm
         isplitl [Hcd]; · iexact Hcd
-        isplitl [Htd]; · iexact Htd
         isplitl [Hcm]; · iexact Hcm
-        isplitl [Htm]; · iexact Htm
         isplitl [Hcl]; · iexact Hcl
         isplitl [Hx]; · iexact Hx
-        iexists nc; isplitr; · iexact Hnc0
-        ipureintro; exact hset
+        isplitr [Htd]
+        · iexists nc; isplitr; · iexact Hnc0
+          ipureintro; exact hset
+        iexact Htd
       isplitl [Hq]; · iexists q; iapply osCallPerm_congr q hck $$ Hq
       isplitl [Hk]; · iexact Hk
-      isplitl [Hpre]; · iexact Hpre
       iexact Hph
     · iframe HQ Hwc
   · -- `db` names the file `i`: the unlink lent from the store, then the commit at the sync's bound
@@ -1559,25 +1558,24 @@ theorem dataRemoveFS_wp [go.BasicIntoValInj] (hspec : EtcdGrove.removeBackendDur
     iapply HΦ
     isplitr; · ipureintro; exact he
     isplitr [HQ Hwc]
-    · iunfold dataCodeFSU
+    · iunfold dataCodeFSU; iunfold dataCodeFSUT
       iexists jd, J0, i0
       isplitl [Hv]; · iexact Hv
       isplitl [Hpd]; · iexact Hpd
-      isplitl [Hcd Htd Hcm Htm Hcl Hx]
+      isplitl [Hcd Htd Hcm Hcl Hx]
       · iexists jm, js, hd, hm, (rmOutHoU js i hs (some (y, s)))
         isplitr; · iexact Hsp
         isplitr; · iexact Hsdm
         isplitl [Hcd]; · iexact Hcd
-        isplitl [Htd]; · iexact Htd
         isplitl [Hcm]; · iexact Hcm
-        isplitl [Htm]; · iexact Htm
         isplitl [Hcl]; · iexact Hcl
         isplitl [Hx]; · iexact Hx
-        iexists (max nc n); isplitr; · iexact HN
-        ipureintro; exact hset'
+        isplitr [Htd]
+        · iexists (max nc n); isplitr; · iexact HN
+          ipureintro; exact hset'
+        iexact Htd
       isplitl [Hq]; · iexists q; iapply osCallPerm_congr q hck $$ Hq
       isplitl [Hk]; · iexact Hk
-      isplitl [Hpre]; · iexact Hpre
       iexact Hph
     · iframe HQ Hwc
 

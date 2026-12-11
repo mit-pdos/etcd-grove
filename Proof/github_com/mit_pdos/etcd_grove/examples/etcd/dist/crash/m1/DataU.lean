@@ -517,11 +517,16 @@ theorem dataSnapInvCU_noSnap (c : DataNU) (img : w64 → backend.Data → IProp 
 def dataCallCU (g : DataGU) (c : DataNU) (ms : DataSub) : IProp GF :=
   if Robust.DataSub.snapMade ms then iprop(∃ q : Qp, osCallPerm (callKey g.R c.dd) q) else osCallPerm (callKey g.R c.dd) 1
 
-/-- (option (a), 2026-12-11) **Code's claims at the row**: `dataRowC` before `member/snap` is made; after it, the `.except` halves of the data and member directories' claims split at `member`/`snap`, with `member/snap` in the durable spine (code's `.only` halves went to the snapshot directory's invariant and the spine at `bootstrapSnapshot`'s return, `bootstrap.go:69`, after `TouchDirAll`'s parent sync, `client/pkg/fileutil/fileutil.go:57-62`). -/
+/-- (option (a), 2026-12-11) **Code's claims at the row**: `dataRowC` before `member/snap` is made; after it, the `.except` halves of the data and member directories' claims split at `member`/`snap`, with `member/snap` in the durable spine (code's `.only` halves went to the snapshot directory's invariant and the spine at `bootstrapSnapshot`'s return, `bootstrap.go:69`, after `TouchDirAll`'s parent sync, `client/pkg/fileutil/fileutil.go:57-62`).
+(D3-10/D3-12, 2026-12-11) And the two directories' probe name `.touch` naming nothing on those halves: `bootstrap` runs
+`bootstrapSnapshot` only after `TouchDirAll(cfg.DataDir)` and `TouchDirAll(cfg.MemberDir())` returned `nil`
+(`bootstrap.go:63-69`), each of whose `IsDirWriteable` removed the probe it wrote (`client/pkg/fileutil/fileutil.go:36-45`),
+and nothing after them writes `.touch`; `bootstrapBackend` hands these halves to the server (`dataHalfKA`). -/
 def dataRowCU (x : Ino × DirCl × DataSub × backend.Data) : IProp GF :=
   match x with
   | (jd, cd, some (jm, cm, some (js, _)), _) => iprop(∃ (h1 hd h2 hm : NamesH),
-      ⌜cd = DirCl.split go!"member" h1 hd ∧ cm = DirCl.split go!"snap" h2 hm⌝ ∗
+      ⌜cd = DirCl.split go!"member" h1 hd ∧ cm = DirCl.split go!"snap" h2 hm ∧
+        hd.cur !! go!".touch" = none ∧ hm.cur !! go!".touch" = none⌝ ∗
       osNames jd (.except [go!"member"]) (DFrac.own (1 : Qp).half) hd ∗
       osNames jm (.except [go!"snap"]) (DFrac.own (1 : Qp).half) hm ∗ osSpineDur jd [go!"member", go!"snap"] js)
   | _ => dataRowC x
@@ -555,28 +560,57 @@ theorem dataRowCU_noSnap (x : Ino × DirCl × DataSub × backend.Data) (h : Robu
   · exact .rfl
   · simp [Robust.DataSub.snapMade] at h
 
-/-- **Code's side at a boot from a `member/snap` a crashed first start left** (`Robust.dataCodeFS` without the abstract
-state's half). (F-D4-3, (E)) `TouchDirAll(dd)`, `TouchDirAll(member)` and `bootstrapSnapshot` run over the existing
-directories (`bootstrap.go:63-69`): the data and member directories' claims off the spine (idle arm 3's,
-`robust/DataRep.lean:2727-2729`), code's half of the claim on `member/snap/db` (`dataFirstLeftU` holds the other), and
-the snapshot directory's prefix handle (`snapDirPre`, `snapDirRaw_alloc`'s): `bootstrapSnapshot` runs at the restart
-mode, over the snapshot directory's invariant and its prefix. (F-D4-3, choice (a)) Code holds half of the two
-directories' claims (`dataFirstLeftU` the other half) and their probe leftovers whole (`touchLeft`, `IsDirWriteable`'s
-`.touch`, `client/pkg/fileutil/fileutil.go:36-45`), the view at `.run false` (the spine marker, `dataFirstLeftU`), and
-(D2 finding 11) a commit bound past every unlink it logged on `db` (`settledBelowU js hs nc`), so that a body in
-`removeBackendDurably`'s window at a call's entry stays closable. (D4 task 4, 2026-12-11) And the store's pin with its
-handle (the spine arm's, registered at the alloc): `snapU` at `bootstrapSnapshot`'s `.restart`, where no credit reads the registry. -/
-def dataCodeFSU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) : IProp GF :=
+/-- **Code's side at a boot from a `member/snap` a crashed first start left, at the probe state `T`** (`Robust.dataCodeFS`
+without the abstract state's half). (F-D4-3, (E)) `TouchDirAll(dd)`, `TouchDirAll(member)` and `bootstrapSnapshot` run
+over the existing directories (`bootstrap.go:63-69`): the data and member directories' claims off the spine (idle arm
+3's, `robust/DataRep.lean:2727-2729`), code's half of the claim on `member/snap/db` (`dataFirstLeftU` holds the other).
+(F-D4-3, choice (a)) Code holds half of the two directories' claims (`dataFirstLeftU` the other half), the view at
+`.run false` (the spine marker, `dataFirstLeftU`), and (D2 finding 11) a commit bound past every unlink it logged on
+`db` (`settledBelowU js hs nc`), so that a body in `removeBackendDurably`'s window at a call's entry stays closable.
+(D4 task 4, 2026-12-11) And the store's pin with its handle (the spine arm's, registered at the alloc): `snapU` at
+`bootstrapSnapshot`'s `.restart`, where no credit reads the registry. (D3-10/D3-12, 2026-12-11) `T hd hm` at the two
+claims' histories: the snapshot directory's handle (its prefix `snapDirPre`, `snapDirRaw_alloc`'s, before
+`bootstrapSnapshot`; its invariant `snapDirInvH` after) and the probe name `.touch` of the two directories, which the
+handle of each stage records (`dataFSTouchU`, `dataFSTouchUD`, `dataFSTouchUM`). -/
+def dataCodeFSUT (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (T : NamesH → NamesH → IProp GF) :
+    IProp GF :=
   iprop(∃ (jd J i0 : Ino), dataView g.toG (.run false, J, i0) ∗ osPathS g.R c.dd (DFrac.own 1) jd ∗
     (∃ (jm js : Ino) (hd hm hs : NamesH), osSpineDur jd [go!"member", go!"snap"] js ∗ osSpineDur jd [go!"member"] jm ∗
-      osNames jd (.except [go!"member"]) (DFrac.own (1 : Qp).half) hd ∗ touchLeft hd ∗
-      osNames jm (.except [go!"snap"]) (DFrac.own (1 : Qp).half) hm ∗ touchLeft hm ∗
+      osNames jd (.except [go!"member"]) (DFrac.own (1 : Qp).half) hd ∗
+      osNames jm (.except [go!"snap"]) (DFrac.own (1 : Qp).half) hm ∗
       osNames js (.only [go!"db"]) (DFrac.own (1 : Qp).half) hs ∗ ghostVar g.γdr (1 : Qp).half (spineRowU js hs jm hm jd hd) ∗
-      ∃ nc : Nat, osCommitLb nc ∗ ⌜settledBelowU js hs nc⌝) ∗
+      (∃ nc : Nat, osCommitLb nc ∗ ⌜settledBelowU js hs nc⌝) ∗ T hd hm) ∗
     (∃ q : Qp, osCallPerm (callKey g.R c.dd) q) ∗
     dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗
-    (snapDirPre (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm) ∨ snapDirInvH (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm)) ∗
     (∃ γk : GName, dataPin g.γps γk ∗ snapHandleU c img g γk))
+
+/-- The snapshot directory's handle at either stage (`bootstrapSnapshot`'s `.restart` pre). -/
+def dataSnapDirHU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) : IProp GF :=
+  iprop(snapDirPre (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm) ∨ snapDirInvH (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm))
+
+/-- (D3-10/D3-12) **The spine arm's probe state at `isDataStoreU`**: before `bootstrapSnapshot` (the alloc's, and the
+two `TouchDirAll`s' pre), the snapshot directory's prefix with the two directories' probe leftovers whole (`touchLeft`,
+`IsDirWriteable`'s `.touch`, `client/pkg/fileutil/fileutil.go:36-45`: a crash between its write and its remove leaves
+the file); after it, the snapshot directory's invariant with `.touch` naming nothing in both (both `TouchDirAll`s
+returned `nil` before it, `bootstrap.go:63-69`). -/
+def dataFSTouchU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (hd hm : NamesH) : IProp GF :=
+  iprop((snapDirPre (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm) ∗ touchLeft hd ∗ touchLeft hm) ∨
+    (snapDirInvH (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm) ∗
+      ⌜hd.cur !! go!".touch" = none ∧ hm.cur !! go!".touch" = none⌝))
+
+/-- (D3-10/D3-12) **The spine arm's probe state after `TouchDirAll(cfg.DataDir)` returned `nil`** (`bootstrap.go:63`):
+the data directory's `.touch` names nothing; the member directory's leftover whole. -/
+def dataFSTouchUD (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (hd hm : NamesH) : IProp GF :=
+  iprop(dataSnapDirHU c img g ∗ ⌜hd.cur !! go!".touch" = none⌝ ∗ touchLeft hm)
+
+/-- (D3-10/D3-12) **The spine arm's probe state after `TouchDirAll(cfg.MemberDir())` returned `nil`**
+(`bootstrap.go:67`): `.touch` names nothing in either directory. -/
+def dataFSTouchUM (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (hd hm : NamesH) : IProp GF :=
+  iprop(dataSnapDirHU c img g ∗ ⌜hd.cur !! go!".touch" = none ∧ hm.cur !! go!".touch" = none⌝)
+
+/-- **Code's side at a boot from a crashed first start's `member/snap`, at `isDataStoreU`** (`dataFSTouchU`). -/
+def dataCodeFSU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) : IProp GF :=
+  dataCodeFSUT c img g (dataFSTouchU c img g)
 
 /-- (E1, the data helper's decision 2026-12-11) **The open backend's names `Finalize`'s stage records**: the open
 token's names (`bOpen γ q` reads only `γ.opn`, `γ.cls`), so that `backendU`'s `Close` pieces and `finU`'s rows, split by
@@ -628,11 +662,39 @@ instance dataStoreInvU_persistent (c : DataNU) (img : w64 → backend.Data → I
 def isDataStoreU (c : DataNU) (img : w64 → backend.Data → IProp GF) (γd : GName) : IProp GF :=
   iprop(∃ g : DataGU, ⌜gnAt g γd⌝ ∗ dataStoreInvU c img g γd ∗ dataCodePreU c img g)
 
+/-- (D3-10/D3-12) **The data directory's probe name `.touch` names nothing** at the row `x` (read at every entry,
+`fun _ => True`: the claims' current names), as `TouchDirAll(cfg.DataDir)`'s success leaves it (`bootstrap.go:63`;
+`IsDirWriteable` removes the probe it wrote, `client/pkg/fileutil/fileutil.go:36-45`). -/
+def dataTouchD (x : Ino × DirCl × DataSub × backend.Data) : Prop :=
+  x.2.1.val x.1 (fun _ => True) go!".touch" = none
+
+/-- (D3-10/D3-12) **The member directory's probe name `.touch` names nothing** at the row `x`, once it names the
+member directory, as `TouchDirAll(cfg.MemberDir())`'s success leaves it (`bootstrap.go:67`). -/
+def dataTouchM (x : Ino × DirCl × DataSub × backend.Data) : Prop :=
+  ∀ jm cm ss, x.2.2.1 = some (jm, cm, ss) → cm.val jm (fun _ => True) go!".touch" = none
+
+/-- (D3-12) **Code's side before the open, the data directory touched** (`TouchDirAll(cfg.DataDir)` returned `nil`,
+`bootstrap.go:63`): `dataCodePreU` with the dataDirs arm's row recording the data directory's `.touch` naming nothing
+(`dataTouchD`), or the spine arm at `dataFSTouchUD`. -/
+def dataCodePreUD (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) : IProp GF :=
+  iprop(((∃ x : Ino × DirCl × DataSub × backend.Data, ⌜dataTouchD x⌝ ∗ dataCodeFxU c img g x) ∨
+      dataCodeFSUT c img g (dataFSTouchUD c img g)) ∗
+    ghostVar g.γfin 1 ((false, none) : Bool × Option (GName × GName)) ∗ token g.γct ∗
+    monoNatAuthOwn g.γrm (1 : Qp).half 0 ∗ ghostVar g.γwin ((1 : Qp).half) false)
+
+/-- **`isDataStoreUD`** (`DataUI`, D3-12): the store at `γd` before the backend's open, the data directory touched
+(`touchData`'s success; `touchMember`'s pre). -/
+def isDataStoreUD (c : DataNU) (img : w64 → backend.Data → IProp GF) (γd : GName) : IProp GF :=
+  iprop(∃ g : DataGU, ⌜gnAt g γd⌝ ∗ dataStoreInvU c img g γd ∗ dataCodePreUD c img g)
+
 /-- (F-D4-6) **Code's side before the open, `member` made**: `dataCodePreU` with the dataDirs arm's row naming the member
-directory (`TouchDirAll(cfg.MemberDir())` returned, `bootstrap.go:67`), or the spine arm (which has it). -/
+directory (`TouchDirAll(cfg.MemberDir())` returned, `bootstrap.go:67`), or the spine arm (which has it). (D3-12) Both
+directories touched: the row records `.touch` naming nothing in each (`dataTouchD`, `dataTouchM`), the spine arm is at
+`dataFSTouchUM`. -/
 def dataCodePreUM (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) : IProp GF :=
   iprop(((∃ x : Ino × DirCl × DataSub × backend.Data,
-      ⌜∃ jm cm ss, x.2.2.1 = some (jm, cm, ss)⌝ ∗ dataCodeFxU c img g x) ∨ dataCodeFSU c img g) ∗
+      ⌜(∃ jm cm ss, x.2.2.1 = some (jm, cm, ss)) ∧ dataTouchD x ∧ dataTouchM x⌝ ∗ dataCodeFxU c img g x) ∨
+      dataCodeFSUT c img g (dataFSTouchUM c img g)) ∗
     ghostVar g.γfin 1 ((false, none) : Bool × Option (GName × GName)) ∗ token g.γct ∗
     monoNatAuthOwn g.γrm (1 : Qp).half 0 ∗ ghostVar g.γwin ((1 : Qp).half) false)
 
@@ -640,17 +702,6 @@ def dataCodePreUM (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : Da
 (`touchMember`'s success; `bootstrapSnapshot`'s pre). -/
 def isDataStoreUM (c : DataNU) (img : w64 → backend.Data → IProp GF) (γd : GName) : IProp GF :=
   iprop(∃ g : DataGU, ⌜gnAt g γd⌝ ∗ dataStoreInvU c img g γd ∗ dataCodePreUM c img g)
-
-theorem isDataStoreUM_U (c : DataNU) (img : w64 → backend.Data → IProp GF) (γd : GName) :
-    isDataStoreUM (GF := GF) c img γd ⊢ isDataStoreU c img γd := by
-  unfold isDataStoreUM isDataStoreU dataCodePreUM dataCodePreU
-  iintro ⟨%g, %hg, #Hs, (⟨%x, -, Hx⟩ | Hx), Hfin, Hct, Hrm⟩
-  · iexists g; iframe Hs Hfin Hct Hrm
-    isplitr; · ipureintro; exact hg
-    ileft; iexists x; iexact Hx
-  · iexists g; iframe Hs Hfin Hct Hrm
-    isplitr; · ipureintro; exact hg
-    iright; iexact Hx
 
 /-- **`isDataStoreO`** (`DataUI`, C): the store at `γd` after the backend's open. -/
 def isDataStoreO (c : DataNU) (img : w64 → backend.Data → IProp GF) (γd : GName) : IProp GF :=
@@ -911,9 +962,7 @@ and a batch limit `lim` (unused since D3-5: `openCertU` holds at every limit), i
 def FDU (c : DataNU) (img : w64 → backend.Data → IProp GF) (p : BackendPU GF) (lim : w64) (L : GooseLocalGS GF) : DataUI GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   { isDataStoreU := isDataStoreU c img
-    -- (D3-12, PROVISIONAL 2026-12-11: the store after `touchData`; the data lead's text recording the data
-    -- directory's `.touch` absence replaces this on d4-m1-data-touch)
-    isDataStoreUD := isDataStoreU c img
+    isDataStoreUD := isDataStoreUD c img
     isDataStoreUM := isDataStoreUM c img
     isDataStoreO := isDataStoreO c img
     dataInvU := dataInvU c img

@@ -223,16 +223,18 @@ theorem dirCl_snap_touch (h2 hm h' : NamesH) :
   simp only [DirCl.touchN, DirCl.touchH, DirCl.setTouch, hne, ↓reduceIte]
   exact ⟨trivial, trivial, trivial⟩
 
-/-- Code's claims at a row, the data directory's `.touch` claim apart (`TouchDirAll(dataDir)`'s probe). -/
+/-- Code's claims at a row, the data directory's `.touch` claim apart (`TouchDirAll(dataDir)`'s probe), given back at a
+history whose `.touch` names nothing (the probe's success; D3-10: a made row records it). -/
 theorem dataRowCU_touchD (jd : Ino) (cd : DirCl) (ms : DataSub) (Dd : backend.Data) :
     dataRowCU (GF := GF) (jd, cd, ms, Dd) ⊢ osNames jd cd.touchN (DFrac.own (1 : Qp).half) cd.touchH ∗
-      ∀ h' : NamesH, osNames jd cd.touchN (DFrac.own (1 : Qp).half) h' -∗ dataRowCU (jd, cd.setTouch h', ms, Dd) := by
+      ∀ h' : NamesH, ⌜h'.cur !! go!".touch" = none⌝ -∗ osNames jd cd.touchN (DFrac.own (1 : Qp).half) h' -∗
+        dataRowCU (jd, cd.setTouch h', ms, Dd) := by
   rcases ms with _ | ⟨jm, cm, _ | ⟨js, hs⟩⟩
   · simp only [dataRowCU, dataRowC]
     iintro ⟨Hcd, Hms⟩
     icases (DirCl.own_touch jd (1 : Qp).half cd).1 $$ Hcd with ⟨Hn, Hrest⟩
     iframe Hn
-    iintro %h' Hn
+    iintro %h' - Hn
     ihave Hcd := (DirCl.own_setTouch jd (1 : Qp).half cd h').2 $$ [Hn Hrest]
     · iframe Hn Hrest
     iframe Hcd Hms
@@ -240,21 +242,21 @@ theorem dataRowCU_touchD (jd : Ino) (cd : DirCl) (ms : DataSub) (Dd : backend.Da
     iintro ⟨Hcd, Hms⟩
     icases (DirCl.own_touch jd (1 : Qp).half cd).1 $$ Hcd with ⟨Hn, Hrest⟩
     iframe Hn
-    iintro %h' Hn
+    iintro %h' - Hn
     ihave Hcd := (DirCl.own_setTouch jd (1 : Qp).half cd h').2 $$ [Hn Hrest]
     · iframe Hn Hrest
     iframe Hcd Hms
   · simp only [dataRowCU]
     iintro ⟨%h1, %hd, %h2, %hm, %he, Hd, Hm, #Hsp⟩
-    obtain ⟨rfl, rfl⟩ := he
+    obtain ⟨rfl, rfl, -, hmt⟩ := he
     obtain ⟨e1, e2, -⟩ := dirCl_member_touch h1 hd hd
     rw [e1, e2]
     iframe Hd
-    iintro %h' Hd
+    iintro %h' %ht' Hd
     rw [(dirCl_member_touch h1 hd h').2.2]
     iexists h1, h', h2, hm
     iframe Hd Hm Hsp
-    ipureintro; exact ⟨rfl, rfl⟩
+    ipureintro; exact ⟨rfl, rfl, ht', hmt⟩
 
 /-- The spine arm's view is at `.run false`: code's view at `first` refutes it. -/
 theorem dataFirstLeftU_view (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (d : DA) (Jv iv : Ino) :
@@ -519,8 +521,9 @@ theorem dataU.touchData_first (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := 
         dataStoreInvU c img g γd ∗ dataCodeFxU c img g x }}
       (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll)) (Val #cfg.Logger'))
         (Val #cfg.DataDir'))
-    {{ (err : GoInterface), RET #err; (⌜err = GoInterface.nil⌝ ∨ ⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err) ∗
-        ∃ x' : Ino × DirCl × DataSub × backend.Data, dataCodeFxU c img g x' }} := by
+    {{ (err : GoInterface), RET #err; (⌜err = GoInterface.nil⌝ ∗
+          ∃ x' : Ino × DirCl × DataSub × backend.Data, ⌜dataTouchD x'⌝ ∗ dataCodeFxU c img g x') ∨
+        (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err) }} := by
   iintro %Φ ⟨#Hpkg, #Hlg, #Hs, Hc⟩ HΦ
   ihave #Hs' := Hs
   iunfold dataStoreInvU at Hs'
@@ -570,21 +573,26 @@ theorem dataU.touchData_first (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := 
     ⟨Hnc, Hvw, Hdr, %blank, %n, %a, %hp, Hcd2, Hdr2, Hback⟩
   imod Hback $$ %(cd.setTouch h') %hp Hcd2 Hdr2 with -
   have hmt' : dataMsTie jd (cd.setTouch h') ms := hp.2.2.1
-  ihave Hcd := Hrest $$ %h' Hn
-  ihave Hcp := Hcpb $$ Hcp
   imodintro
   iframe Hnc
   iapply HΦ
-  isplitl []
-  · cases terr with
-    | ok e =>
-      iright
-      isplitr
-      · ipureintro; intro hc; cases hc
-      iapply fmtErrorOkOrNil_ne _ (by intro hc; cases hc) $$ Hfe
-    | nil =>
-      ileft; ipureintro; rfl
+  cases terr with
+  | ok e =>
+    iright
+    isplitr
+    · ipureintro; intro hc; cases hc
+    iapply fmtErrorOkOrNil_ne _ (by intro hc; cases hc) $$ Hfe
+  | nil =>
+  ileft
+  isplitr; · ipureintro; rfl
+  have ht' : h'.cur !! go!".touch" = none := hpo.1 rfl
+  ihave Hcd := Hrest $$ %h' %ht' Hn
+  ihave Hcp := Hcpb $$ Hcp
   iexists ((jd, cd.setTouch h', ms, Dd) : Ino × DirCl × DataSub × backend.Data)
+  isplitr
+  · ipureintro
+    show (cd.setTouch h').val jd (fun _ => True) go!".touch" = none
+    rw [hv']; exact ht'
   iunfold dataCodeFxU
   iexists jd, Jv, iv
   iframe Hvw Hp Hcp Hk Hdr Hdbc HtM Hsic

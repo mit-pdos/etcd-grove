@@ -397,21 +397,32 @@ theorem dataU.touchData_spine (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := 
         dataStoreInvU c img g γd ∗ dataCodeFSU c img g }}
       (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll)) (Val #cfg.Logger'))
         (Val #cfg.DataDir'))
-    {{ (err : GoInterface), RET #err; (⌜err = GoInterface.nil⌝ ∨ ⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err) ∗
-        dataCodeFSU c img g }} := by
+    {{ (err : GoInterface), RET #err; (⌜err = GoInterface.nil⌝ ∗ dataCodeFSUT c img g (dataFSTouchUD c img g)) ∨
+        (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err) }} := by
   iintro %Φ ⟨#Hpkg, #Hlg, #Hs, Hc⟩ HΦ
   ihave #Hs' := Hs
   iunfold dataStoreInvU at Hs'
   icases Hs' with ⟨-, #HH, -, %hfs⟩
   iunfold dataHU at HH
   icases HH with ⟨#Hos, #Hab, #Hsi, -⟩
-  iunfold dataCodeFSU at Hc
-  icases Hc with ⟨%jd, %J0, %i0, Hv, Hp, ⟨%jm, %js, %hd, %hm, %hs, #Hsp, #HsM, Hed, Htd, Hem, Htm, Hdb, Hdr, Hnc0⟩,
-    ⟨%q, Hcp⟩, Hk, Hsd, #Hph⟩
+  iunfold dataCodeFSU at Hc; iunfold dataCodeFSUT at Hc
+  icases Hc with ⟨%jd, %J0, %i0, Hv, Hp, ⟨%jm, %js, %hd, %hm, %hs, #Hsp, #HsM, Hed, Hem, Hdb, Hdr, Hnc0, HT⟩,
+    ⟨%q, Hcp⟩, Hk, #Hph⟩
   ihave #Hph' := Hph
   icases Hph' with ⟨%γk0, #Hpin, -⟩
   have hlen' : c.dd.length < 2 ^ 60 := by have := hfs.2.1; omega
   rw [← hdd]
+  -- the probe state: the snapshot directory's handle (either stage) and the two leftovers
+  ihave Hsd : dataSnapDirHU c img g ∗ touchLeft hd ∗ touchLeft hm $$ [HT]
+  · iunfold dataFSTouchU at HT
+    iunfold dataSnapDirHU
+    icases HT with (⟨Hpre, Htd, Htm⟩ | ⟨Hinv, %ht⟩)
+    · iframe Htd Htm; ileft; iexact Hpre
+    · isplitl [Hinv]; · iright; iexact Hinv
+      iunfold touchLeft
+      isplitl; · ileft; ipureintro; exact ht.1
+      ileft; ipureintro; exact ht.2
+  icases Hsd with ⟨Hsd, Htd, Htm⟩
   icases touchLeft_tmpS hd $$ Htd with ⟨-, Htd⟩
   ihave #HL := dataSpineLendDU c img g γd γk0 js hs jm hm jd J0 i0 $$ [Hs Hpin]
   · iframe Hs Hpin
@@ -427,23 +438,25 @@ theorem dataU.touchData_spine (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := 
     iframe Hdr Hk Hv
   iunfold dataLdSpU at HLd
   icases HLd with ⟨Hdr, Hk, Hv⟩
-  ihave Htd' := tmp_touchLeftU h' $$ Htd'
   iapply HΦ
-  isplitl []
-  · cases terr with
-    | ok e =>
-      iright
-      isplitr
-      · ipureintro; intro hc; cases hc
-      iapply fmtErrorOkOrNil_ne _ (by intro hc; cases hc) $$ Hfe
-    | nil =>
-      ileft; ipureintro; rfl
-  iunfold dataCodeFSU
+  cases terr with
+  | ok e =>
+    iright
+    isplitr
+    · ipureintro; intro hc; cases hc
+    iapply fmtErrorOkOrNil_ne _ (by intro hc; cases hc) $$ Hfe
+  | nil =>
+  ileft
+  isplitr; · ipureintro; rfl
+  iunfold dataCodeFSUT
   iexists jd, J0, i0
-  iframe Hv Hp Hk Hsd Hph
-  isplitl [Hed Htd' Hem Htm Hdb Hdr Hnc0]
+  iframe Hv Hp Hk Hph
+  isplitl [Hed Hsd Hem Htm Hdb Hdr Hnc0]
   · iexists jm, js, h', hm, hs
-    iframe Hsp HsM Hed Htd' Hem Htm Hdb Hdr Hnc0
+    iframe Hsp HsM Hed Hem Hdb Hdr Hnc0
+    iunfold dataFSTouchUD
+    iframe Hsd Htm
+    ipureintro; exact hpo.1 rfl
   iexists q; iexact Hcp
 
 /-- **`TouchDirAll(cfg.MemberDir())` over a crashed first start's spine** (`bootstrap.go:67-68`): the member directory
@@ -454,20 +467,22 @@ theorem dataU.touchMember_spine (hT : fileutil.TouchDirAll.spec (GF := GF) (hG :
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdd : c.dd = cfg.DataDir')
     (g : DataGU) (γd : GName) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ zapLoggerOk cfg.Logger' ∗
-        dataStoreInvU c img g γd ∗ dataCodeFSU c img g }}
+        dataStoreInvU c img g γd ∗ dataCodeFSUT c img g (dataFSTouchUD c img g) }}
       (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll)) (Val #cfg.Logger'))
         (Val #(path.joinModel [cfg.DataDir', go!"member"])))
-    {{ (err : GoInterface), RET #err; (⌜err = GoInterface.nil⌝ ∨ ⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err) ∗
-        dataCodeFSU c img g }} := by
+    {{ (err : GoInterface), RET #err; (⌜err = GoInterface.nil⌝ ∗ dataCodeFSUT c img g (dataFSTouchUM c img g)) ∨
+        (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err) }} := by
   iintro %Φ ⟨#Hpkg, #Hlg, #Hs, Hc⟩ HΦ
   ihave #Hs' := Hs
   iunfold dataStoreInvU at Hs'
   icases Hs' with ⟨-, #HH, -, %hfs⟩
   iunfold dataHU at HH
   icases HH with ⟨#Hos, #Hab, #Hsi, -⟩
-  iunfold dataCodeFSU at Hc
-  icases Hc with ⟨%jd, %J0, %i0, Hv, Hp, ⟨%jm, %js, %hd, %hm, %hs, #Hsp, #HsM, Hed, Htd, Hem, Htm, Hdb, Hdr, Hnc0⟩,
-    ⟨%q, Hcp⟩, Hk, Hsd, #Hph⟩
+  iunfold dataCodeFSUT at Hc
+  icases Hc with ⟨%jd, %J0, %i0, Hv, Hp, ⟨%jm, %js, %hd, %hm, %hs, #Hsp, #HsM, Hed, Hem, Hdb, Hdr, Hnc0, HT⟩,
+    ⟨%q, Hcp⟩, Hk, #Hph⟩
+  iunfold dataFSTouchUD at HT
+  icases HT with ⟨Hsd, %htd, Htm⟩
   ihave #Hph' := Hph
   icases Hph' with ⟨%γk0, #Hpin, -⟩
   -- the data directory is a root (the body's fact), so its path at `discard` beside code's
@@ -501,24 +516,26 @@ theorem dataU.touchMember_spine (hT : fileutil.TouchDirAll.spec (GF := GF) (hG :
     iframe #
   iunfold dataLdSpU at HLd
   icases HLd with ⟨Hdr, Hk, Hv⟩
-  ihave Htm' := tmp_touchLeftU h' $$ Htm'
   icases Fs.osCallPerm_unchild g.R c.dd go!"member" _ jd q $$ HpD Hcp with ⟨-, Hcp⟩
   iapply HΦ
-  isplitl []
-  · cases terr with
-    | ok e =>
-      iright
-      isplitr
-      · ipureintro; intro hc; cases hc
-      iapply fmtErrorOkOrNil_ne _ (by intro hc; cases hc) $$ Hfe
-    | nil =>
-      ileft; ipureintro; rfl
-  iunfold dataCodeFSU
+  cases terr with
+  | ok e =>
+    iright
+    isplitr
+    · ipureintro; intro hc; cases hc
+    iapply fmtErrorOkOrNil_ne _ (by intro hc; cases hc) $$ Hfe
+  | nil =>
+  ileft
+  isplitr; · ipureintro; rfl
+  iunfold dataCodeFSUT
   iexists jd, J0, i0
-  iframe Hv Hp Hk Hsd Hph
-  isplitl [Hed Htd Hem Htm' Hdb Hdr Hnc0]
+  iframe Hv Hp Hk Hph
+  isplitl [Hed Hsd Hem Hdb Hdr Hnc0]
   · iexists jm, js, hd, h', hs
-    iframe Hsp HsM Hed Htd Hem Htm' Hdb Hdr Hnc0
+    iframe Hsp HsM Hed Hem Hdb Hdr Hnc0
+    iunfold dataFSTouchUM
+    iframe Hsd
+    ipureintro; exact ⟨htd, hpo.1 rfl⟩
   iexists q; iexact Hcp
 
 end wp
@@ -548,28 +565,28 @@ theorem dataU.touchData_holds [go.BasicIntoValInj] (c : DataNU) (img : w64 → b
   icases Hst with ⟨%g, %hg, #Hs, Hpre⟩
   iunfold dataCodePreU at Hpre
   icases Hpre with ⟨(⟨%x, Hfx⟩ | Hfs), Hfin, Hct, Hrm⟩
-  · wp_apply (dataU.touchData_first hT c img cfg hdd g γd x) $$ [Hfx] as %err ⟨Her, %x', Hfx'⟩
+  · wp_apply (dataU.touchData_first hT c img cfg hdd g γd x) $$ [Hfx] as %err Her
     · iframe Hz Hs Hfx
     iapply HΦ
-    icases Her with (%he | ⟨%he, Hfe⟩)
+    icases Her with (⟨%he, %x', %hD, Hfx'⟩ | ⟨%he, Hfe⟩)
     · ileft
       isplitr; · ipureintro; exact he
-      iunfold isDataStoreU; iexists g
+      iunfold isDataStoreUD; iexists g
       isplitr; · ipureintro; exact hg
-      iframe Hs; iunfold dataCodePreU; iframe Hfin Hct Hrm
-      ileft; iexists x'; iexact Hfx'
+      iframe Hs; iunfold dataCodePreUD; iframe Hfin Hct Hrm
+      ileft; iexists x'; iframe Hfx'; ipureintro; exact hD
     · iright
       isplitr; · ipureintro; exact he
       iframe Hfe
-  · wp_apply (dataU.touchData_spine hT c img cfg hdd g γd) $$ [Hfs] as %err ⟨Her, Hfs'⟩
+  · wp_apply (dataU.touchData_spine hT c img cfg hdd g γd) $$ [Hfs] as %err Her
     · iframe Hz Hs Hfs
     iapply HΦ
-    icases Her with (%he | ⟨%he, Hfe⟩)
+    icases Her with (⟨%he, Hfs'⟩ | ⟨%he, Hfe⟩)
     · ileft
       isplitr; · ipureintro; exact he
-      iunfold isDataStoreU; iexists g
+      iunfold isDataStoreUD; iexists g
       isplitr; · ipureintro; exact hg
-      iframe Hs; iunfold dataCodePreU; iframe Hfin Hct Hrm
+      iframe Hs; iunfold dataCodePreUD; iframe Hfin Hct Hrm
       iright; iexact Hfs'
     · iright
       isplitr; · ipureintro; exact he
@@ -588,27 +605,27 @@ theorem dataU.touchMember_holds [go.BasicIntoValInj] (c : DataNU) (img : w64 →
   intro γd
   simp only [FDU]
   iintro %Φ ⟨#Hpkg, #Hz, Hst⟩ HΦ
-  iunfold isDataStoreU at Hst
+  iunfold isDataStoreUD at Hst
   icases Hst with ⟨%g, %hg, #Hs, Hpre⟩
-  iunfold dataCodePreU at Hpre
-  icases Hpre with ⟨(⟨%x, Hfx⟩ | Hfs), Hfin, Hct, Hrm⟩
-  · wp_apply (dataU.touchMember_first hT c img cfg hdd g γd x) $$ [Hfx] as %err ⟨Her, %x', Hfx', %hmem⟩
+  iunfold dataCodePreUD at Hpre
+  icases Hpre with ⟨(⟨%x, %hD, Hfx⟩ | Hfs), Hfin, Hct, Hrm⟩
+  · wp_apply (dataU.touchMember_first hT c img cfg hdd g γd x hD) $$ [Hfx] as %err Her
     · iframe Hz Hs Hfx
     iapply HΦ
-    icases Her with (%he | ⟨%he, Hfe⟩)
+    icases Her with (⟨%he, %x', %hx', Hfx'⟩ | ⟨%he, Hfe⟩)
     · ileft
       isplitr; · ipureintro; exact he
       iunfold isDataStoreUM; iexists g
       isplitr; · ipureintro; exact hg
       iframe Hs; iunfold dataCodePreUM; iframe Hfin Hct Hrm
-      ileft; iexists x'; iframe Hfx'; ipureintro; exact hmem he
+      ileft; iexists x'; iframe Hfx'; ipureintro; exact hx'
     · iright
       isplitr; · ipureintro; exact he
       iframe Hfe
-  · wp_apply (dataU.touchMember_spine hT c img cfg hdd g γd) $$ [Hfs] as %err ⟨Her, Hfs'⟩
+  · wp_apply (dataU.touchMember_spine hT c img cfg hdd g γd) $$ [Hfs] as %err Her
     · iframe Hz Hs Hfs
     iapply HΦ
-    icases Her with (%he | ⟨%he, Hfe⟩)
+    icases Her with (⟨%he, Hfs'⟩ | ⟨%he, Hfe⟩)
     · ileft
       isplitr; · ipureintro; exact he
       iunfold isDataStoreUM; iexists g
