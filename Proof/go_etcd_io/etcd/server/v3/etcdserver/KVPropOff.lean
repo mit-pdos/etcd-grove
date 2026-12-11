@@ -399,13 +399,14 @@ invariant stepped the state whole through the share invariant, no client's updat
 theorem kv_prop_au_leaseC_off (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq : apply.IRRModel)
     (hd : d ≠ []) (hdec : apply.irrDecode d = some rq) (hk : apply.irrPutsLe etcdKeyMax rq)
     (id : w64) (γf : GName) (hid : apply.irrId rq = some id) (E : CoPset) (hE : ↑kvN ⊆ E)
-    (hau : γk.au = false) (op : KVOp) (Q : KVState → IProp GF) (γc : GName)
+    (hau : γk.au = false) (op : KVOp) (Q : KVState → IProp GF) (γc γg : GName) (τ0 : Rat)
     (hform : (grantPropOk γk.lm rq ∨ (revokePropOk γk.lm rq ∧ rq.leaseRevokeClaim = W64 0)) ∧
       rqShape γk.lm rq)
     (hop : reqKVOp rq = some op) :
-    ⊢ kvInv (GF := GF) γ γk -∗ idClaim γk.ids id d γf -∗ idRegd γk.ids id -∗ grantIdOwn γk rq -∗
+    ⊢ kvInv (GF := GF) γ γk -∗ idClaim γk.ids id d γf -∗ idRegd γk.ids id -∗
+      (⌜rqRevGrantId γk.lm rq ≠ none⌝ → realTimeLbK γk τ0) -∗ grantIdOwn γk rq -∗
       grantDepOwn γk rq -∗ kvAu1 γk (kvOpStep op) Q ={E}=∗
-      srvPropAu1 γ d (fun L => kvRes γc Q (kvModelSt γk L)) := by
+      srvPropAu1 γ d (fun L => iprop(kvRes γc Q (kvModelSt γk L) ∗ grantOutK γk rq τ0 γg L)) := by
   have Hdisj := kvN_raftN
   have hkk : apply.dispatchKind rq = .leaseGrant ∨ apply.dispatchKind rq = .leaseRevoke := by
     rcases hform.1 with hg | hr
@@ -421,14 +422,21 @@ theorem kv_prop_au_leaseC_off (γ : ServerRaftNames) (γk : KVNames) (d : List w
     · left; rw [hg.2.1]; decide
     · exact Or.inr hr.2
   have hdepE := kvDepN_sub_main (⊤ \ ↑srvRaftN) Hdisj
-  iintro #Hinv #Hcl #Hreg Hgo Hdep Hau
+  have hk0 : apply.dispatchKind rq = .leaseGrant → ∀ g, rq.leaseGrant = some g → g.id ≠ W64 0 := by
+    intro hk
+    rcases hform.1 with hg | hr
+    · exact hg.2.2.2.2
+    · exact absurd hk (by rw [hr.1.2.1]; decide)
+  iintro #Hinv #Hcl #Hreg #Hτ Hgo Hdep Hau
   iunfold kvAu1 at Hau
   imodintro
   unfold srvPropAu1
   iauintro
   unfold atomic_acc
   iunfold kvInv at Hinv
-  icases Hinv with ⟨#Hinv, #Hdi, -⟩
+  icases Hinv with ⟨#Hinv, #Hdi, #Hlt, -⟩
+  iunfold leaseTimeInvK at Hlt
+  icases Hlt with ⟨-, #Hpr, -⟩
   have HkvM' := kvMainN_sub_of kvN_raftN
   iinv Hinv with >Hi Hclose
   all_goals try exact HkvM'
@@ -486,6 +494,7 @@ theorem kv_prop_au_leaseC_off (γ : ServerRaftNames) (γk : KVNames) (d : List w
     iunfold kvDepHalf at HD
     imod kvDep_client γk rq op (kvModelSt γk L) _ hdepE hop hkk $$ Hdi HD Hdep with HD
     ihave HG := kvGrantIds_snoc γk L e d rq het hed hdec $$ HG Hgo
+    ihave ⟨%hnd, HG⟩ := kvGrantIds_nodup γk (L ++ [e]) $$ HG
     ihave HG' : kvGrantDepM γk (L ++ [e]) $$ [HG HD]
     · iapply (kvGrantDepM_off γk _ hau).2
       iunfold kvGrantDep
@@ -510,13 +519,22 @@ theorem kv_prop_au_leaseC_off (γ : ServerRaftNames) (γk : KVNames) (d : List w
         (reqInW_of_kind w rq (by rcases hkk with hkk | hkk <;> rw [hkk] <;> decide)
           (by rcases hkk with hkk | hkk <;> rw [hkk] <;> decide)
           (by rcases hkk with hkk | hkk <;> rw [hkk] <;> decide))) $$ Hw Hecl
-    imod (eoGsInvK_snocK (GF := GF) γk L e Hok.2.2.2.2.2.2.2.1) $$ Heo with Heo
-    imod Hclose $$ [HL Hσ Hh HG' Heo] with -
+    -- (#90 pg67, pg69) the grant's commit output
+    have hme : entryRevGrantId γk.lm e = rqRevGrantId γk.lm rq := by
+      unfold entryRevGrantId; rw [if_pos het, hed, hdec]; rfl
+    have hT : kvLeases γk (L ++ [e]) = (kvOpStep op (kvModelSt γk L)).leases := by
+      rw [show kvLeases γk (L ++ [e]) = (kvModelSt γk (L ++ [e])).leases from rfl, hst, ← Hag]; try rfl
+    icases Heo with ⟨Heo, Hgs⟩
+    imod (eoGsInvK_snocK_grant (GF := GF) γk γ L e rq τ0 γg _ promoN_sub_main Hok.2.2.2.2.2.2.2.1
+      (fun P Pr h => kvClaim_eqv γ γk P Pr h Hok.2.2.2.1) Hok.2.2.2.2.2.2.1 hme hnd
+      (grant_lease_in γk L e rq op Hok.2.2.2.2.2.1.2 hop hT hme hnd hk0)) $$ Hpr Hτ HL Heo Hgs
+      with ⟨HL, Heo, Hgs, #Hout⟩
+    imod Hclose $$ [HL Hσ Hh HG' Heo Hgs] with -
     · inext
       iexists L ++ [e]
       rw [show kvStateOf (kvModel γk (L ++ [e])) (kvLeases γk (L ++ [e])) = kvOpStep op σ from hst,
         admStates_snoc_noadmin γk L e rq (by rw [hed]; exact hdec) hna]
-      iframe HL Hσ Hh Hw' HG' Heo
+      iframe HL Hσ Hh Hw' HG' Heo Hgs
       ipureintro
       exact kvInvOn_facts_snoc γ γk L e Hok hidx'
         (commitOkOn_L _ _ _ _ L e d rq hed hdec hwp)
@@ -526,6 +544,7 @@ theorem kv_prop_au_leaseC_off (γ : ServerRaftNames) (γk : KVNames) (d : List w
           rcases hkk with hkk | hkk <;> rw [hkk] <;> decide)
     imodintro
     iintro !>
+    iframe Hout
     rw [show kvModelSt γk L = σ from Hag]
     iexact HQ
 
@@ -771,12 +790,12 @@ theorem kv_prop_au_off (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq 
     iapply (kv_prop_au_cmp_on γ γk d rq hdec hk id γf hid ha E hE r hr ⟨hcp, hs⟩)
       $$ Hinv Hcl Hreg Hr
   · iunfold reqPropOkL at Hgo
-    icases Hgo with (⟨%op, %Q, %γc, %Hg, Hgo, Hdep, Hau⟩ | ⟨%Hx, Hev⟩)
+    icases Hgo with (⟨%op, %Q, %γc, %γg, %τ0, %Hg, #Hτ, Hgo, Hdep, Hau⟩ | ⟨%Hx, Hev⟩)
     · -- (#90) a client's grant or revocation
       obtain ⟨hg, hs, hop, hQ⟩ := Hg
       subst hQ
-      iapply (kv_prop_au_leaseC_off γ γk d rq hd hdec hk id γf hid E hE hau op Q γc ⟨hg, hs⟩ hop)
-        $$ Hinv Hcl Hreg Hgo Hdep Hau
+      iapply (kv_prop_au_leaseC_off γ γk d rq hd hdec hk id γf hid E hE hau op Q γc γg τ0 ⟨hg, hs⟩ hop)
+        $$ Hinv Hcl Hreg Hτ Hgo Hdep Hau
     · -- the server's expiry revocation
       obtain ⟨hr, hcl, hs, hQ⟩ := Hx
       subst hQ

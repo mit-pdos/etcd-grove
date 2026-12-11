@@ -230,6 +230,7 @@ theorem stampOkK_rec (γk : KVNames) (γs : ServerRaftNames) (E : CoPset) (hE : 
   have hcS : c ∉ S := fun hc => absurd (hS c hc) (Int.not_le.2 hkc)
   exact hinv _ hmem c (τp, γl) HRc hcS
 
+omit package_sem in
 /-- (#90 pg27, S7b; design `notes/lease-promise-ghost-s78.md` §1.1 (b)) **A registration**: a reached real time `τ`
 registered with the claims recorded so far (`S`, the records' domain); each listed claim committed (the prefix of
 its record). No clock read: the reached time is `realTimeLbK γk τ`. -/
@@ -284,6 +285,21 @@ theorem register_mint (γk : KVNames) (γs : ServerRaftNames) (E : CoPset) (hE :
   ipureintro
   exact hP
 
+omit package_sem in
+/-- (#90 pg71) The promotion records' namespace is outside the server's raft and the KV namespaces (a grant's commit
+opens it with the KV invariant open). -/
+theorem promoN_sub_kv : (↑promoN : CoPset) ⊆ (⊤ \ ↑srvRaftN) \ ↑kvN := by
+  have h1 : (↑promoN : CoPset) ⊆ ⊤ \ ↑srvRaftN := mask_ndot_ne' nroot "lease_promo" "raft_commit" (by decide)
+  have h2 : (↑promoN : CoPset) ⊆ ⊤ \ ↑kvN := mask_ndot_ne' nroot "lease_promo" "server_kv" (by decide)
+  intro p hp
+  rw [Iris.Std.LawfulSet.mem_diff]
+  exact ⟨h1 p hp, (Iris.Std.LawfulSet.mem_diff.1 (h2 p hp)).2⟩
+
+omit package_sem in
+theorem promoN_sub_main : (↑promoN : CoPset) ⊆ (⊤ \ ↑srvRaftN) \ ↑kvMainN :=
+  fun p hp => kvN_diff_main _ p (promoN_sub_kv p hp)
+
+omit package_sem in
 /-- (#90 pg71) **A registration's claims are at most the claim of the requested log** `A` (its authority held):
 each listed claim is of a committed prefix `P` tied to a lower bound `Pr` of the requested log (`register_mint`'s
 post), so a prefix of `A` (`kvClaim_eqv`, passed as `heqv`; `kvClaim_mono_prefix`). -/
@@ -315,6 +331,7 @@ theorem regs_le_claim (γk : KVNames) (γ : ServerRaftNames) (q : Qp) (A : List 
       exact kvClaim_mono_prefix γk Pr A hv.2 hA
     · exact ih c' hc'
 
+omit package_sem in
 /-- (#90 pg71) **A grant entry leaves the claim** (only a `LeasePrimary` entry moves it). -/
 theorem kvClaim_snoc_grant (γk : KVNames) (L : List EntryModel) (m : EntryModel) (id : w64)
     (h : entryRevGrantId γk.lm m = some id) : kvClaim γk (L ++ [m]) = kvClaim γk L := by
@@ -340,6 +357,7 @@ theorem kvClaim_snoc_grant (γk : KVNames) (L : List EntryModel) (m : EntryModel
       · rfl
   · rw [if_neg ht] at h; cases h
 
+omit package_sem in
 /-- (#90 S8c, pg67, pg69) **The commit of a grant's entry** at the KV invariant's two ghost-only conjuncts of the log
 (`eoGsInvK_snocK`'s, with the grant's output): at a revocable grant of `id`, its stamp at the proposer's `τ0`
 (`gsInvK_snoc`), `τ0` registered under the requested log's authority (`register_mint`, the registration's claims

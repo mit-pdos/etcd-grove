@@ -233,6 +233,57 @@ theorem kvStateOf_grant_fresh (γk : KVNames) (L : List EntryModel)
   rw [hrev] at hg
   exact hg (he ▸ mem_logRevGrantIds_claimMask this)
 
+/-- (#90 pg71) **A grant's id is fresh in the lease table before its entry**: at the revocable mode, every lease of
+the fold's table is one of the log's grant ids (`histLeasesIn`'s first part). -/
+theorem kvLeases_grant_fresh (γk : KVNames) (L : List EntryModel) (h0 : mvcc.LogNoLease γk.log0)
+    (hrev : γk.lm = .revocable) (g : w64) (hg : g ∉ logRevGrantIds γk.lm L) : g ∉ (kvLeases γk L).ids := by
+  intro hin
+  have H := histLeasesIn_kvRaftOfOn γk.c0 γk.ch0 (claimMask γk.c0 L) [] _ (histLeasesIn_start γk.log0 h0)
+  rw [List.nil_append] at H
+  have := H.1 g (by unfold kvLeases kvFold at hin; exact hin)
+  rw [hrev] at hg
+  exact hg (mem_logRevGrantIds_claimMask this)
+
+/-- (#90 pg71) **A revocable grant's lease is in the table through its entry**, at a TTL the apply accepts: the
+entry steps the table by the grant (`hT`), whose id is not `0` and fresh (the log's grant ids distinct, `hnd`;
+`kvLeases_grant_fresh`), so `leaseGrantOk` holds (`eoGsInvK_snocK_grant`'s `hls`). -/
+theorem grant_lease_in (γk : KVNames) (L : List EntryModel) (m : EntryModel) (rq : apply.IRRModel) (op : KVOp)
+    (h0 : mvcc.LogNoLease γk.log0) (hop : reqKVOp rq = some op)
+    (hT : kvLeases γk (L ++ [m]) = (kvOpStep op (kvModelSt γk L)).leases)
+    (hm : entryRevGrantId γk.lm m = rqRevGrantId γk.lm rq)
+    (hnd : (logRevGrantIds γk.lm (L ++ [m])).Nodup)
+    (hk0 : apply.dispatchKind rq = .leaseGrant → ∀ g, rq.leaseGrant = some g → g.id ≠ W64 0) :
+    ∀ (id : w64) (g : apply.LeaseGrantModel), rqRevGrantId γk.lm rq = some id → rq.leaseGrant = some g →
+      sint.Z g.ttl ≤ maxLeaseTTL → (id, g.ttl) ∈ kvLeases γk (L ++ [m]) := by
+  intro id g hr hg httl
+  have hr' := hr
+  unfold rqRevGrantId at hr'
+  split at hr'
+  · rename_i hrk
+    rw [hg] at hr'
+    have hid : g.id = id := Option.some.inj hr'
+    subst hid
+    have hop' : op = .leaseGrant g.id g.ttl := by
+      unfold reqKVOp at hop
+      rw [hrk.2, hg] at hop
+      exact (Option.some.inj hop).symm
+    subst hop'
+    have hm' : entryRevGrantId γk.lm m = some g.id := by rw [hm, hr]
+    have e1 : List.filterMap (entryRevGrantId γk.lm) [m] = [g.id] := by simp [hm']
+    have hnd' : (logRevGrantIds γk.lm L ++ [g.id]).Nodup := by
+      have h := hnd
+      unfold logRevGrantIds at h ⊢
+      rw [List.filterMap_append, e1] at h
+      exact h
+    have hfresh : g.id ∉ logRevGrantIds γk.lm L := fun hin =>
+      (List.pairwise_append.1 hnd').2.2 g.id hin g.id (List.mem_singleton_self _) rfl
+    have hnot : g.id ∉ (kvModelSt γk L).leases.ids := kvLeases_grant_fresh γk L h0 hrk.1 g.id hfresh
+    rw [hT]
+    simp only [kvOpStep]
+    rw [if_pos ⟨hk0 hrk.2 g hg, httl, hnot⟩]
+    exact List.mem_append_right _ (List.mem_singleton_self _)
+  · cases hr'
+
 end pure
 
 section defs
