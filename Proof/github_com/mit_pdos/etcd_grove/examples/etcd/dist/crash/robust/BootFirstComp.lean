@@ -142,7 +142,9 @@ structure BtFData.ok (S : BtFData GF) : Prop where
   /-- (#92 7563300177) the pre-image at the open's input (no longer at every name: `D0` is code's data) -/
   hPre : ∀ cfg dc cl g γt (d : DataAbs), dc.dd = cfg.DataDir' →
     S.Fx cfg dc cl g γt d ⊢ ⌜bkImage.bkPreImage (S.D0 cfg dc cl g γt d)⌝
-  hOpen : ∀ cfg dc cl g γt, dc.dd = cfg.DataDir' →
+  /-- (#92 P14, 7608654309) at `fsync` on: `--unsafe-no-fsync` is outside theorem A, and the consumer has it
+  (`bootCfgOk`'s last conjunct). -/
+  hOpen : ∀ cfg dc cl g γt, dc.dd = cfg.DataDir' → cfg.UnsafeNoFsync' = false →
     ⊢ ∀ (d : DataAbs), S.Fx cfg dc cl g γt d -∗ ∀ (P : backend.BParams) (W Pk : backend.BNames → IProp GF),
       backend.newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' (S.D0 cfg dc cl g γt d)
         (S.Qc0 cfg dc cl g γt d) (S.Qo0 cfg dc cl g γt d) P W Pk (S.mf cfg dc cl g γt)
@@ -667,7 +669,7 @@ theorem bootFirstS_holds (S : BtFData GF) (T : BtFWal GF)
   iapply wp_fupd
   imod (hS.hFd cfg dc cl g γt a γnm γds d hdd hpend) $$ Htie Hds Hdc with Hd
   ihave #Hpl := hS.hPath cfg dc cl g γt hdd
-  ihave Hop := hS.hOpen cfg dc cl g γt hdd
+  ihave Hop := hS.hOpen cfg dc cl g γt hdd hnf
   ihave HK : btfKit S a X γw γk γhw γhw2 γnm γds γtw dc cl g d $$ [Hhq]
   · unfold btfKit
     iframe Hu Hhq Hs Hai Hpm Htie

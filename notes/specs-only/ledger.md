@@ -31815,3 +31815,7 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   law holds). *Change:* `bootFirstS`'s pure premises gain `∀ D, bkPreImage D → cl.C.preCreate D`; at M5's
   `cl.C.preCreate := bkPreImage` it is `id` (`btfPreCreate_of_eq`). *Evidence:* #92 7608745923,
   `notes/hsc-countermodels.md`. *Decision:* E, #92 7608759900.
+- **P14.** *Defect:* `BtFData.ok.hOpen` gives the create open's mode at every `cfg.UnsafeNoFsync'`, but with
+  `--unsafe-no-fsync` the backend's commits are not durable, so the crash-mode open's law cannot hold there.
+  *Change:* `hOpen` takes `cfg.UnsafeNoFsync' = false →`. `bootFirstS_holds` passes `bootCfgOk`'s conjunct. The flag
+  is outside theorem A. *Evidence:* #92 7608633444. *Decision:* E, #92 7608654309.
