@@ -12,7 +12,6 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Alloc3
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.AllocN
-import all Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.StartRes
 
 @[expose] public section
 
