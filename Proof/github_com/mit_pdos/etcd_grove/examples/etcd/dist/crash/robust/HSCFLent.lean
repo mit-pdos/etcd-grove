@@ -147,8 +147,160 @@ theorem specCaseComp_lentFresh (L : GooseLocalGS etcdDistGF)
   imodintro
   isplitl [Hnc]
   · iexact Hnc
-  trace_state
-  sorry
+  -- the kit
+  let K : NSLentKit etcdDistGF :=
+    { Pb := iprop(compLeftAK n.a N.c.dd ∗ walRWF n.γw n.γk n.γhw n.γhw2 w none ∗ btfSlotAcc n.a n.γhw ∗
+          (∃ d : DataAbs, ⌜d.pend = none⌝ ∗
+            (⌜d.db = none ∨ ∃ D, d.db = some D ∧ bkImage.bkPreImage D⌝ ∨ iprop(∃ i : Nat, walNamedMark n.γnm i)) ∗
+            dataCodeF N.c n.g d) ∗
+          ghostVar (s0PhN n.γs) (1 : Qp).half (S0Ph.fresh x))
+      Qb := fun i0 h => iprop(⌜h.toWalA = n.a⌝ ∗
+          walCreatedS n.γw n.γhw h (walMetaEnc id (bootGo.cid U cfg.InitialClusterToken')) ∗
+          (∃ d' : DataAbs, S.Qk cfg N.c cl n.g γt d' i0) ∗ S.Fr cfg N.c cl n.g γt ∗
+          (∃ γd : GName, ⌜γ.snapLoc id = some γd⌝ ∗ ghostMapAuth γd 1 (∅ : GMap w64 Unit)) ∗
+          ghostVar (s0PhN n.γs) (1 : Qp).half (S0Ph.fresh x))
+      Eb := iprop(True)
+      x := x
+      Qr := fun h => s0PhL L n x h
+      Qa := fun _ νk => iprop(rnWalViewKF νk rnViewK0 true ∗ s0SW' C id walA L n.γs)
+      Qk := fun i0 h => iprop((∃ d' : DataAbs, S.Qk cfg N.c cl n.g γt d' i0) ∗ S.Fr cfg N.c cl n.g γt ∗
+          ghostMapAuth N.c.γd 1 (∅ : GMap w64 Unit) ∗ walHdlS n.γhw h ∗ ⌜h.toWalA = n.a⌝)
+      RD := RD
+      Qs := fun i0 h => iprop(Qs i0 h ∗ walHdlS n.γhw h ∗ ⌜h.toWalA = n.a⌝) }
+  have h' := hNS cfg U γ id cs ρ E₀ Nb (fun _ => srvFloorFact E₀) γn dir N.c.γd m γl γa R K
+    HρRaft Hrule Hnsc Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hblen
+    Hpfx rfl Hfgp Hdirok HpU HfU HfC Hrnc Hrdirs Hatok Hlbc Hbco Hbcf Hbwb
+  -- `bootstrap`'s contract at the kit, from the first-start branch `bootFirstS`
+  ihave #HbL : bootContractL K R cfg U γ id cs Nb dir $$ []
+  · iunfold bootContractL
+    imodintro
+    iintro %Lk %Ir %Φ' !> ⟨HR', ⟨Hleft', Hw', Hsa', Hd', Hph'⟩, Htok', %hc, #Hz, #Hfg', %Hv, #Hro, Hra, #Htp, HLB,
+      HIr⟩ HΦ'
+    iunfold bootFirstS at Hbf
+    ihave Htr := Hbf $$ %n.a %(compWalLife N.γwf n.γbn n.γpn n.g.γwt) %n.γw %n.γk %n.γhw %n.γhw2 %n.γnm %n.γds %γtw
+      %w %N.c %cl %n.g %γt %Lk %Ir
+    ispecialize Htr $$ %(⟨hc.1, hc.2.1, hc.2.2.1, hc.2.2.2, hidr, hune, hplain, hfips, hinit, hvs, hbl, hmb,
+      Nat.le_trans Hbnd (by decide), Nat.le_trans Hrb (by decide), hidg, hcs, hdirg, hadir, Hdwd, hNdd,
+      fun _ => inferInstance, hext, hjd, hsl⟩)
+    wp_apply Htr $$ [Htok' Hleft' Hw' Hsa' Hd' Hra HLB HIr] as %b %err Hpost
+    · rw [hPm]
+      iframe; iframe Hzlg Hro Hai Hcu Hpmx Hds Htp Hws
+      isplitr
+      · iexact Hfg'
+      isplitr
+      · ipureintro; exact Hv
+      iexists H; iexact Hbn
+    iapply HΦ'
+    iframe HR'
+    icases Hpost with ⟨Htok', (%Herr | ⟨%Herr, %i0, %h, Hok, %hh, Hcre, Hqk, Hfr, Hsd⟩)⟩
+    · iframe Htok'; ileft; iframe %Herr
+    · iframe Htok'; iright; isplitr; · ipureintro; exact Herr
+      iexists i0, h
+      simp only [K]
+      iframe Hok Hqk Hfr Hsd Hph'
+      isplitr
+      · ipureintro; exact hh
+      iExactEq Hcre; rfl
+  -- the lend at the phase's arm (`compLend`), and what `bootstrap` left after it
+  ihave Hlend : (∀ (i0 : Fs.Ino) (h : WalH etcdDistGF), K.Qb i0 h ={⊤}=∗
+      rnFreshLendK γ id h K.x (fun _ => iprop(True)) (K.Qr h) (K.Qa h) ∗ K.Qk i0 h) $$ []
+  · iintro %i0 %h HQb
+    simp only [K, walCreatedS]
+    icases HQb with ⟨%hh, ⟨#Hhs, -⟩, Hqk, Hfr, ⟨%γd', %hsl', Hgm⟩, Hph⟩
+    have hγd : γd' = N.c.γd := by rw [hsl] at hsl'; exact (Option.some.inj hsl').symm
+    subst hγd
+    ihave Hlnd := compLend C id walA L N n cl.C γtm γtw γ x h (fun _ => iprop(True)) hcl (hwalA n.a harR hadir) hh
+      $$ Hsk Hmi Hws [Hph]
+    · unfold s0PhL; iframe Hph Hhs
+    imodintro
+    iframe Hlnd Hqk Hfr Hgm Hhs
+    ipureintro; exact hh
+  -- the snapshot directory's law at the kit (`btfSnapDirF.law`)
+  ihave Hsdir : (∀ (i0 : Fs.Ino) (h : WalH etcdDistGF), dataHalfK cfg.DataDir' ∗ K.Qk i0 h ={⊤}=∗
+      snap.snapDirOwn (snap.snapDBPath (config.snapDirOf cfg.DataDir')) ∗
+      snapFreeAll (snap.snapDBPath (config.snapDirOf cfg.DataDir')) ∗
+      ghostMapAuth N.c.γd 1 (∅ : GMap w64 Unit) ∗ K.RD ∗ K.Qs i0 h) $$ []
+  · iintro %i0 %h ⟨Hdh, HQk⟩
+    simp only [K]
+    icases HQk with ⟨⟨%d', Hqk⟩, Hfr, Hgm, #Hhs, %hh⟩
+    imod (hSD cfg N.c cl n.g γt d' i0 h hNdd) $$ [Hdh Hqk Hfr] with ⟨Hso, Hsf, Hrd, Hqs⟩
+    · iframe Hdh Hqk Hfr
+    imodintro
+    iframe Hso Hsf Hgm Hrd Hqs Hhs
+    ipureintro; exact hh
+  ihave HPb : K.Pb $$ [Hleft Hw Hsa Hdat Hph]
+  · simp only [K]
+    iframe Hleft Hw Hsa Hdat Hph
+  ihave Hnboot : (nodeBoot γ.cl srvClusterN γ.vs cs id ∗ nodeVacantA γ.cl id K.x) $$ [Hns Hvac]
+  · iframe Hns Hvac
+  iapply h' $$ [-HΦ]
+  · simp only [K]
+    isplitl [Hγa]
+    · iexact Hγa
+    isplitl [Hlslot]
+    · iexact Hlslot
+    iframe
+    iframe %Hγn
+    iframe %hsl
+    iframe %Hvoff
+    iframe %Hbuq
+    iframe %Hdisk
+    iframe %Hmmap
+    iframe #
+  inext
+  iintro %srv %err ⟨HR, Hpost⟩
+  iapply HΦ
+  iframe HR
+  icases Hpost with (⟨%He, Htok⟩ | ⟨%He, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %i0, %h, %Hq, HQa, HQs, Hsdk,
+    Hss, Hwb, Hbuilt, Hgap, Hsb, Hsv, Hmc, Hrc, Hnm, Htt, Hres, #Hli, Httl, #Hcc, #Hao, Hkeep⟩)
+  · ileft
+    isplitr
+    · ipureintro; exact He
+    iframe Htok
+    simp only [compK]
+    itrivial
+  iright
+  isplitr
+  · ipureintro; exact He
+  iframe Htok
+  iexists γA, ci, TM, E, γrn, b, γk, τ, (W64 0), ([] : List EntryModel), (∅ : backend.Data)
+  obtain ⟨hq1, hq2, hq3, hwh, -⟩ := Hq
+  simp only [compK, MemberDir.srvBuiltSK, MemberDir.srvKeepK, K, s0LentK]
+  isplitr
+  · ipureintro; exact ⟨hq1, hq2, hq3, rfl, rfl⟩
+  isplitl [Hbuilt Hgap]
+  · isplitr
+    · ipureintro; first | rfl | trivial
+    iexists i0
+    unfold MemberDir.srvBuiltSL
+    iframe Hbuilt Hgap
+  isplitl [Hss Hwb Hsb Hsv Hmc Hrc]
+  · iunfold MemberDir.srvServed
+    iframe Hss Hwb Hsb Hsv Hmc Hrc Hcc Hao
+  isplitl [Hnm Htt Hres]
+  · iunfold MemberDir.netUp
+    iframe Hnm Htt
+    iExactEq Hres; rfl
+  isplitl [Httl]
+  · iapply srvLeaseRun_fresh srv E m γ.vs cs $$ [Httl]
+    iframe Hli Httl
+  isplitl [Hkeep]
+  · iexact Hkeep
+  icases HQa with ⟨Hview, Hsw'⟩
+  icases HQs with ⟨Hqs, #Hhs, %hh⟩
+  icases Hsdk with ⟨%γt', Hsdk⟩
+  iframe Hsw'
+  isplitr
+  · iexists h
+    iframe Hhs
+    ipureintro; exact ⟨hh, hwh⟩
+  iframe Hview
+  isplitl [Hqs]
+  · iexists i0
+    rw [hwh]
+    iexact Hqs
+  iexists γn.N.img, γt'
+  iexact Hsdk
 
 end lent
 
