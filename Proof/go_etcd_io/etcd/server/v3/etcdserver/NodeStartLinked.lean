@@ -372,8 +372,9 @@ theorem raftNode_of_RestartNode
       iframe Hcb
       isplitr
       · ipureintro; exact hseed
-      iunfold rnRestartVac
-      iframe Hvac HrS
+      simp only [rnRestartVac]
+      iframe HrS
+      iexact Hvac
     | some l =>
       iunfold rnRestartVac at Hvac
       icases Hvac with ⟨Hvac, #Hcb, %hseed⟩
@@ -381,7 +382,7 @@ theorem raftNode_of_RestartNode
       iframe Hcb
       isplitr
       · ipureintro; exact hseed
-      iunfold rnRestartVac
+      simp only [rnRestartVac]
       iframe Hvac Hcb
       ipureintro; exact hseed
   imod Hfx with ⟨#Hcb, %hseed, Hvac⟩
@@ -547,7 +548,7 @@ theorem raftNode_of_RestartNode
         ihave Hwview' : rnWalViewK γw.walK ((⟨S, σ.hs, none, srvLE ⟨γr, [], W64 0⟩ (A₀.take σ.b)⟩ : WalView), none) $$ [Hwview]
         · iunfold rnWalViewK; iexists false; iExactEq Hwview; first | rfl | simp [RNBoot.view, RNBoot.isFresh]
         iframe Hdrv Hncfg Hrun1 Hprod Hcons Hcum Hcum0 Hfz Hwview'
-      iunfold rnRestartOwn
+      simp only [rnRestartOwn]
       iframe Hloop Happly Hwstop
     | some l =>
       iunfold rnBootOwn at Hown
@@ -558,7 +559,7 @@ theorem raftNode_of_RestartNode
         $$ [Hdrv Hncfg Hrun1 Hprod Hcons Hcum Hcum0]
       · rw [Hsrv, Hwnode, Hwnl, Hwms, Hwγs]
         iframe Hdrv Hncfg Hrun1 Hprod Hcons Hcum Hcum0 Hfz
-      iunfold rnRestartOwn
+      simp only [rnRestartOwn]
       iframe Happly Hqa
       isplitl [Hloop]
       · iExactEq Hloop; rw [Hsrv]
