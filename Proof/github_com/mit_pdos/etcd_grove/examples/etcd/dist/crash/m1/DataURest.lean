@@ -18,6 +18,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataUBase
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.DataRestCrash
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataUSnapDbU
 public import Proof.go_etcd_io.etcd.pkg.v3.idutil.PfxCrash
 
 @[expose] public section
@@ -82,7 +83,9 @@ path; (F-D4-9) and `osSpineDur jd [member] jm`, the path's `member` is `jm`, `bo
 authority, at the network's image certificate `img` (the realization's, the member's `γn.N.img`; the lead's decision
 2026-12-11, replacing `clImgU`) and removal facts `False` (no `ReleaseSnapDBs` runs
 before the birth). (The first arm's `touchLeft h` and `touchLeft hm` are at the claims' histories in arms 1-2; in arm 3
-`h` and `hm` only record the path's names.) -/
+`h` and `hm` only record the path's names.) (D3-19, the data lead's decision (a) 2026-12-11) The file at `db` is
+`dataSnapDbIdleHU` (I-F: a crash leaves the backend file settled and, unless `init`'s leftover, a non-empty bolt
+image, `dbKeepFS_crashDU`), what the next first start's crash-mode `Open` takes (`bootstrap.go:101`, `:326`). -/
 def dataMemberIdleU (L : GooseLocalGS GF) (c : Robust.DataN) (img : w64 → backend.Data → IProp GF) (jd : Ino) (h : NamesH) (jm : Ino)
     (hm : NamesH) (blank : Bool) (o : Option backend.Data) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
@@ -96,7 +99,7 @@ def dataMemberIdleU (L : GooseLocalGS GF) (c : Robust.DataN) (img : w64 → back
          osNames (L := Robust.atCtxD L) jd (.except [go!"member"]) (DFrac.own 1) hd' ∗ touchLeft hd' ∗
          osNames (L := Robust.atCtxD L) jm (.except [go!"snap"]) (DFrac.own 1) hm' ∗ touchLeft hm') ∗
        osSpineDur jd [go!"member", go!"snap"] js ∗ Robust.dataSnapCall L c ∗
-       osNames (L := Robust.atCtxD L) js (.only [go!"db"]) (DFrac.own 1) hs ∗ Robust.dataSnapDbIdle L hs blank o ∗
+       osNames (L := Robust.atCtxD L) js (.only [go!"db"]) (DFrac.own 1) hs ∗ dataSnapDbIdleHU hs blank o ∗
        snapCrash.snapDirRaw c.R (config.snapDirOf c.dd) c.γd img
          (fun _ : w64 => iprop(False))))
 
