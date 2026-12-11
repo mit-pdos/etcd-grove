@@ -279,7 +279,7 @@ theorem dataAllocU_core (c : DataNU) (L : GooseLocalGS GF) (d : DA) (E : CoPset)
         isplitl [Hk2]; · iexact Hk2
         isplitr
         · ipureintro
-          refine ⟨dataJsTouchOnly_of_nil _ (fun jm cm js hs he => ?_), rfl⟩
+          refine ⟨dataJsTouchOrRm_of _ (dataJsTouchOnly_of_nil _ (fun jm cm js hs he => ?_)), rfl⟩
           simp only at he
           subst he
           simp [Robust.DataSub.snapMade] at hsm
