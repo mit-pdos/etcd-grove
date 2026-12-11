@@ -237,7 +237,7 @@ abbrev DataClF.at {GF : BundledGFunctors} [AllG GF] (F : DataClF GF) (γ : GName
   hKNt := F.hKNt γ
   Rk0 := iprop(False)
   hRk0t := by infer_instance
-  KBrekey0 := fun _ => by iintro ⟨-, -, H⟩; iexact H
+  KBrekey0 := fun _ => by iintro ⟨-, -, H⟩; iexfalso; iexact H
   KBexcl := fun _ => by iintro ⟨H, -⟩; iexact H
 
 /-- (#92 D28 (1) (k2b), E #92 7612653221) **The component's client of one generation, at the run's names `κ`**: `.at γ`

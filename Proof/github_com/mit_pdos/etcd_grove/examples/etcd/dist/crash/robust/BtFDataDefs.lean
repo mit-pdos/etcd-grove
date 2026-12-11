@@ -329,11 +329,11 @@ theorem dataDiscardUpd (X : WalAbs → IProp GF) (dc : DataN) (cl : DataCl GF) (
     (γt γnm γhw γds : GName) (d : DataAbs) (E : CoPset) (hmE : ↑memberN ⊆ E) (hdE : ↑dataN ⊆ E)
     (hmd : ↑memberN ## (↑dataN : CoPset)) (hdb : d.db = none) (hp : d.pend = none) (md : WalMeta) :
     memberInvX X cl dc g γnm γhw γds ⊢ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ isDataStore dc cl g γt -∗
-      ghostVar g.γa (1 : Qp).half d -∗ X (.made md [] 0) ={E}=∗
-      notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ ghostVar g.γa (1 : Qp).half d ∗ X .none := by
+      ghostVar g.γa (1 : Qp).half d -∗ X (.made md [] 0) -∗ cl.Rk0 ={E}=∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ ghostVar g.γa (1 : Qp).half d ∗ X .none ∗ cl.Rk0 := by
   unfold memberInvX memberInvR compX
   dsimp only
-  iintro ⟨%Cm, %id, %γwf, %γt', %γrl, %KBs, %hKB, %hX, #Hmi⟩ Hnc #Hds Hγ HX
+  iintro ⟨%Cm, %id, %γwf, %γt', %γrl, %KBs, %hKB, %hX, #Hmi⟩ Hnc #Hds Hγ HX HR
   obtain ⟨hKBt, hKBr, -⟩ := hKB
   haveI := hKBt
   haveI := cl.hKNt
@@ -369,21 +369,21 @@ theorem dataDiscardUpd (X : WalAbs → IProp GF) (dc : DataN) (cl : DataCl GF) (
         haveI := ht
         imod Hti
         isimp only [phaseTie] at Hti
-        ihave HKn : iprop(|==> (dataBodyAt dc cl g d ph ∗ cl.KBnone)) $$ [Hb Hti]
+        ihave HKn : iprop(|==> (dataBodyAt dc cl g d ph ∗ cl.Rk0 ∗ cl.KBnone)) $$ [Hb Hti HR]
         · icases Hti with (⟨-, -, HKs⟩ | ⟨-, HKs⟩ | ⟨-, HKn⟩)
           · iapply dataBody_absent_own dc cl g d ph cl.KBnone hdb hp
-            iframe Hb
+            iframe Hb HR
             iintro Ho
             iapply hKBr
             iframe Ho HKs
           · iapply dataBody_absent_own dc cl g d ph cl.KBnone hdb hp
-            iframe Hb
+            iframe Hb HR
             iintro Ho
             iapply hKBr
             iframe Ho HKs
           · imodintro
-            iframe Hb HKn
-        imod HKn with ⟨Hb, HKn⟩
+            iframe Hb HR HKn
+        imod HKn with ⟨Hb, HR, HKn⟩
         imod Perennial.EtcdGrove.Robust.walFresh_update γwf _ _ .none $$ [Hwf Hwm] with ⟨Hwf, Hwm⟩
         · isplitl [Hwf]
           · iexact Hwf
@@ -419,6 +419,7 @@ theorem dataDiscardUpd (X : WalAbs → IProp GF) (dc : DataN) (cl : DataCl GF) (
         · iexact Hnc
         isplitl [Hγ]
         · iexact Hγ
+        iframe HR
         ileft
         iexists WalFresh.none
         isplitr
@@ -446,8 +447,8 @@ theorem dataDiscardUpd_disc (X : WalAbs → IProp GF) (dc : DataN) (cl : DataCl 
     (hdE : ↑dataN ⊆ WalFs.walAuMask \ ↑walStoreN)
     (hmd : ↑memberN ## (↑dataN : CoPset)) (hdb : d.db = none) (hp : d.pend = none) (md : WalMeta) :
     memberInvX X cl dc g γnm γhw γds ⊢ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ isDataStore dc cl g γt -∗
-      ghostVar g.γa (1 : Qp).half d -∗ X (.made md [] 0) ={WalFs.walAuMask \ ↑walStoreN}=∗
-      notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ ghostVar g.γa (1 : Qp).half d ∗ X .none :=
+      ghostVar g.γa (1 : Qp).half d -∗ X (.made md [] 0) -∗ cl.Rk0 ={WalFs.walAuMask \ ↑walStoreN}=∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ ghostVar g.γa (1 : Qp).half d ∗ X .none ∗ cl.Rk0 :=
   dataDiscardUpd X dc cl g γt γnm γhw γds d _ hmE hdE hmd hdb hp md
 
 
@@ -482,36 +483,9 @@ theorem memberN_disj_dataN : (↑memberN : CoPset) ## (↑dataN : CoPset) := ndo
 theorem dataDiscardUpd_disc' (X : WalAbs → IProp GF) (dc : DataN) (cl : DataCl GF) (g : DataG)
     (γt γnm γhw γds : GName) (d : DataAbs) (hdb : d.db = none) (hp : d.pend = none) (md : WalMeta) :
     memberInvX X cl dc g γnm γhw γds ⊢ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ isDataStore dc cl g γt -∗
-      ghostVar g.γa (1 : Qp).half d -∗ X (.made md [] 0) ={WalFs.walAuMask \ ↑walStoreN}=∗
-      notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ ghostVar g.γa (1 : Qp).half d ∗ X .none :=
+      ghostVar g.γa (1 : Qp).half d -∗ X (.made md [] 0) -∗ cl.Rk0 ={WalFs.walAuMask \ ↑walStoreN}=∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ ghostVar g.γa (1 : Qp).half d ∗ X .none ∗ cl.Rk0 :=
   dataDiscardUpd X dc cl g γt γnm γhw γds d _ memberN_sub_disc dataN_sub_disc memberN_disj_dataN hdb hp md
-
-/-- **`dataDiscardUpdF.law`** (MR10's text) for any data side whose `Pm` is `memberInvX` and whose `Fx` is `btfFx R`. -/
-theorem dataDiscardUpdF_holds (S : BtFData GF) (R : DataN → DataAbs → IProp GF)
-    (hPm : ∀ X C dc g γnm γhw γds, S.Pm X C dc g γnm γhw γds = memberInvX X C dc g γnm γhw γds)
-    (hFx : ∀ cfg dc cl g γt d, S.Fx cfg dc cl g γt d = btfFx R dc cl g γt d) :
-    dataDiscardUpdF.law S := by
-  intro cfg X dc cl g γt γnm γhw γds d _ hdb
-  simp only [hPm, hFx, btfDiscUpd]
-  unfold btfFx dataCodeFo
-  iintro #Hm %md Hnc ⟨#Hds, ⟨Hγ, Hrest⟩, %hpd, HR, Hpin⟩ HX
-  imod dataDiscardUpd_disc' X dc cl g γt γnm γhw γds d hdb hpd.1 md $$ Hm Hnc Hds Hγ HX with ⟨Hnc, Hγ, HX⟩
-  imodintro
-  isplitl [Hnc]
-  · iexact Hnc
-  isplitr [HX]
-  · isplitr
-    · iexact Hds
-    isplitl [Hγ Hrest]
-    · isplitl [Hγ]
-      · iexact Hγ
-      · iexact Hrest
-    isplitr
-    · ipureintro; exact hpd
-    isplitl [HR]
-    · iexact HR
-    · iexact Hpin
-  · iexact HX
 
 /-- (W1 rev., H7-d11 2026-12-09) **The removal's unlink, the abstract ghost step** (in `removeBackendDurably`'s AU at
 the unlink, independent of the file-level claim): the data store's `.first` body at rest with a backend `D` moves to
@@ -584,10 +558,11 @@ phase `k`, the lent half goes back to the store and the window token back to the
 lifecycle moves to `absent`, the abstract state to nothing pending, the payload is dropped. -/
 theorem dataFirstLife_closeK (cl : DataCl GF) (g : DataG) (γf : GName) (d : DataAbs) (b : DbFresh) (D : backend.Data)
     (k : WalFresh) (hw : dataWinTie cl.C d b D) (hnp : ∀ md, k ≠ .pending md) :
-    dataFirstLife cl g d b ∗ dataFresh γf (1 : Qp).half b ∗ dataFresh γf (1 : Qp).half b ∗ compPendK g.γpn g.γwt k ==∗
+    dataFirstLife cl g d b ∗ dataFresh γf (1 : Qp).half b ∗ dataFresh γf (1 : Qp).half b ∗ compPendK g.γpn g.γwt k ∗
+        cl.Rk0 ==∗
       dataFirstLife cl g { d with pend := none } .absent ∗ dataFresh γf (1 : Qp).half .absent ∗
-        dataFresh γf (1 : Qp).half .absent ∗ compPendK g.γpn g.γwt k := by
-  iintro ⟨Hl, Hf1, Hf2, Hk⟩
+        dataFresh γf (1 : Qp).half .absent ∗ compPendK g.γpn g.γwt k ∗ cl.Rk0 := by
+  iintro ⟨Hl, Hf1, Hf2, Hk, HR⟩
   iunfold dataFirstLife at Hl
   icases Hl with (⟨%hf, -, -⟩ | ⟨%D', %hw', HKL, Hh⟩)
   · iexfalso; ipureintro
@@ -601,15 +576,16 @@ theorem dataFirstLife_closeK (cl : DataCl GF) (g : DataG) (γf : GName) (d : Dat
       · iexact Hh
     unfold dataFresh
     imod dghostVar_update_halves (some DbFresh.absent : Option DbFresh) γf _ _ $$ Hf1 Hf2 with ⟨Hf1, Hf2⟩
+    ihave ⟨HKL, HR⟩ := dataKBLeftU_out cl g (d' := { d with pend := none }) (.inr (by simp [hw'.1])) $$ [HKL HR]
+    · iframe HKL HR
     imodintro
+    iframe HR
     isplitl [Ht HKL]
     · iunfold dataFirstLife
       ileft
       isplitr
       · ipureintro; exact ⟨hw'.1, rfl⟩
-      isplitr [Ht]
-      · iapply dataKBLeftU_out cl g (.inr (by simp [hw'.1])) $$ HKL
-      · iexact Ht
+      iframe HKL Ht
     isplitl [Hf1]
     · iexact Hf1
     isplitl [Hf2]
@@ -1188,26 +1164,27 @@ half back to the WAL store (`compPendK_return`). -/
 theorem dataFirstLife_closeAll (cl : DataCl GF) (g : DataG) (γf : GName) (d1 : DataAbs) (b bm : DbFresh)
     (k : WalFresh) (hnp : ∀ md, k ≠ .pending md) :
     dataFirstLife cl g d1 b ∗ compPendK g.γpn g.γwt k ∗ dataFresh γf (1 : Qp).half b ∗
-        dataFresh γf (1 : Qp).half bm ==∗
+        dataFresh γf (1 : Qp).half bm ∗ cl.Rk0 ==∗
       dataFirstLife cl g { d1 with db := none, pend := none } .absent ∗ compPendK g.γpn g.γwt k ∗
-        dataFresh γf (1 : Qp).half .absent ∗ dataFresh γf (1 : Qp).half .absent := by
-  iintro ⟨Hl, Hk, Hfr, Hm⟩
+        dataFresh γf (1 : Qp).half .absent ∗ dataFresh γf (1 : Qp).half .absent ∗ cl.Rk0 := by
+  iintro ⟨Hl, Hk, Hfr, Hm, HR⟩
   ihave Hkt : iprop(compPendK g.γpn g.γwt k ∗ token g.γwt ∗
-      dataKBLeftU cl g { d1 with db := none, pend := none }) $$ [Hl Hk]
+      (dataKBLeftU cl g { d1 with db := none, pend := none } ∗ cl.Rk0)) $$ [Hl Hk HR]
   · iunfold dataFirstLife at Hl
     icases Hl with (⟨-, HKL, Ht⟩ | ⟨%D', -, HKL, Hh⟩)
     · iframe Hk Ht
-      iapply dataKBLeftU_out cl g (.inr rfl) $$ HKL
+      iapply dataKBLeftU_out cl g (.inr rfl); iframe HKL HR
     · ihave ⟨Hk, Ht⟩ := compPendK_return g.γpn g.γwt k hnp $$ [Hk Hh]
       · isplitl [Hk]
         · iexact Hk
         · iexact Hh
       iframe Hk Ht
-      iapply dataKBLeftU_out cl g (.inr rfl) $$ HKL
-  icases Hkt with ⟨Hk, Ht, Ho⟩
+      iapply dataKBLeftU_out cl g (.inr rfl); iframe HKL HR
+  icases Hkt with ⟨Hk, Ht, Ho, HR⟩
   unfold dataFresh
   imod dghostVar_update_halves (some DbFresh.absent : Option DbFresh) γf _ _ $$ Hfr Hm with ⟨Hfr, Hm⟩
   imodintro
+  iframe HR
   isplitl [Ht Ho]
   · iunfold dataFirstLife
     ileft
@@ -1235,13 +1212,13 @@ theorem dataFirst_closeRm (c : DataN) (cl : DataCl GF) (g : DataG) (d1 : DataAbs
     (hx : x1.2.2.1 = some (jm, cm, some (J, h1))) (hnp : ∀ md, k ≠ .pending md)
     (hnone : ∀ K : Nat → Prop, (∀ y e E, (y, e, E) ∈ h1.ents → y < N → K y) → h1.valAfter J K go!"db" = none) :
     dataPin g.γps γk ∗ dataBodyAt c cl g d1 .first ∗ ghostVar g.γdr (1 : Qp).half x1 ∗ osCommitLb N ∗ dataFresh c.γf (1 : Qp).half bm ∗
-        compPendK g.γpn g.γwt k ==∗
+        compPendK g.γpn g.γwt k ∗ cl.Rk0 ==∗
       dataBodyAt c cl g { d1 with db := none, pend := none } .first ∗
         ghostVar g.γdr (1 : Qp).half (x1.1, x1.2.1, x1.2.2.1, (∅ : backend.Data)) ∗ compPendK g.γpn g.γwt k ∗
-        dataFresh c.γf (1 : Qp).half .absent := by
+        dataFresh c.γf (1 : Qp).half .absent ∗ cl.Rk0 := by
   simp only [dataBodyAt]
   iintro ⟨#Hpin, (⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %w, %htie, Hfr, Hl, Hfl, Hdirs, Hdbf, Hsn, Hdb⟩ | HL), Hx, #HN,
-    Hm, Hk⟩
+    Hm, Hk, HR⟩
   rotate_left
   · iexfalso; iapply dataFirstLeft_rowC c cl g d1 x1
     isplitl [HL]; · iexact HL
@@ -1266,15 +1243,18 @@ theorem dataFirst_closeRm (c : DataN) (cl : DataCl GF) (g : DataG) (d1 : DataAbs
     fun K hK => hnone K (fun y e E hm hy => hK y e E hm (Nat.lt_of_lt_of_le hy (Nat.le_max_right n N)))
   imod dbKeepF_blankOff J h1 (max n N) hnone' with Hkf
   -- the lifecycle: both halves to `absent`; the window's lent half back
-  imod dataFirstLife_closeAll cl g c.γf d1 b bm k hnp $$ [Hl Hk Hfr Hm] with ⟨Hl, Hk, Hfr, Hm⟩
+  imod dataFirstLife_closeAll cl g c.γf d1 b bm k hnp $$ [Hl Hk Hfr Hm HR] with ⟨Hl, Hk, Hfr, Hm, HR⟩
   · isplitl [Hl]
     · iexact Hl
     isplitl [Hk]
     · iexact Hk
     isplitl [Hfr]
     · iexact Hfr
+    isplitl [Hm]
     · iexact Hm
+    · iexact HR
   imodintro
+  iframe HR
   isplitl [Hfr Hl Hfl Hcd Hsr Hdr Hkf Hγk Hv Hsn Hdb]
   · ileft
     iexists false, jd, cd, (some (jm, cm, some (J, h1)) : DataSub), max n N, (∅ : backend.Data), DbFresh.absent, false
@@ -1358,14 +1338,14 @@ theorem dataCloseRm (X : WalAbs → IProp GF) (c : DataN) (cl : DataCl GF) (g : 
       walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w)) (token γtw) -∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ ghostVar g.γa (1 : Qp).half d1 -∗
       dataView g (.first, J0, i0) -∗ ghostVar g.γdr (1 : Qp).half x1 -∗ osCommitLb N -∗
-      ghostVar γw (1 : Qp).half w ={⊤}=∗
+      ghostVar γw (1 : Qp).half w -∗ cl.Rk0 ={⊤}=∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
         ghostVar g.γa (1 : Qp).half { d1 with db := none, pend := none } ∗ dataView g (.first, J0, i0) ∗
         ghostVar g.γdr (1 : Qp).half (x1.1, x1.2.1, x1.2.2.1, (∅ : backend.Data)) ∗ ghostVar γw (1 : Qp).half w ∗
-        walRmShot γds := by
+        walRmShot γds ∗ cl.Rk0 := by
   unfold memberInvX memberInvR compX
   dsimp only
-  iintro ⟨%Cm, %id, %γwf, %γt', %γrl, %KBs, %hKB, %hX, #Hmi⟩ #Hpin #Hds #Hws Hnc Ha Hv Hx #HN Hw
+  iintro ⟨%Cm, %id, %γwf, %γt', %γrl, %KBs, %hKB, %hX, #Hmi⟩ #Hpin #Hds #Hws Hnc Ha Hv Hx #HN Hw HR
   obtain ⟨hKBt, hKBr, -⟩ := hKB
   haveI := hKBt
   haveI := cl.hKNt
@@ -1415,7 +1395,8 @@ theorem dataCloseRm (X : WalAbs → IProp GF) (c : DataN) (cl : DataCl GF) (g : 
   imod Hdm
   icases walFresh_agreeK γwf _ _ _ _ $$ Hwm Hwf with %hkm
   subst km
-  imod dataFirst_closeRm c cl g d1 x1 jm cm J h1 N k bm γp hx hnp hnone $$ [Hb Hx Hdm Hpk] with ⟨Hb, Hx, Hpk, Hdm⟩
+  imod dataFirst_closeRm c cl g d1 x1 jm cm J h1 N k bm γp hx hnp hnone $$ [Hb Hx Hdm Hpk HR]
+    with ⟨Hb, Hx, Hpk, Hdm, HR⟩
   · isplitr
     · iexact Hpin
     isplitl [Hb]
@@ -1426,7 +1407,9 @@ theorem dataCloseRm (X : WalAbs → IProp GF) (c : DataN) (cl : DataCl GF) (g : 
     · iexact HN
     isplitl [Hdm]
     · iexact Hdm
+    isplitl [Hpk]
     · iexact Hpk
+    · iexact HR
   imod ghostVar_update_halves { d1 with db := none, pend := none } g.γa _ _ $$ Ha Ha0 with ⟨Ha, Ha0⟩
   -- (F12 T6, F2) the backend removed: the generation's flag shot, the unsaved WAL's tie at `phaseOk .none .absent`
   icases Hrest with ⟨-, Hrs, Hti, Hpc, Hu⟩
@@ -1438,39 +1421,40 @@ theorem dataCloseRm (X : WalAbs → IProp GF) (c : DataN) (cl : DataCl GF) (g : 
   simp only [compX] at ht
   haveI := ht
   imod Hti
-  ihave HT : iprop(|==> (dataBodyAt c cl g { d1 with db := none, pend := none } .first ∗
-      phaseTie (compX Cm id c g γrl) cl.C cl.KBnone KBs γnm γhw true k DbFresh.absent)) $$ [Hb Hti]
+  ihave HT : iprop(|==> (dataBodyAt c cl g { d1 with db := none, pend := none } .first ∗ cl.Rk0 ∗
+      phaseTie (compX Cm id c g γrl) cl.C cl.KBnone KBs γnm γhw true k DbFresh.absent)) $$ [Hb Hti HR]
   · cases k with
     | none =>
       isimp only [phaseTie] at Hti
       imodintro
-      iframe Hb
+      iframe Hb HR
       simp only [phaseTie]; iexact Hti
     | pending md => exact absurd rfl (hnp md)
     | unsaved md =>
       isimp only [phaseTie] at Hti
-      ihave HKn : iprop(|==> (dataBodyAt c cl g { d1 with db := none, pend := none } .first ∗ cl.KBnone)) $$ [Hb Hti]
+      ihave HKn : iprop(|==> (dataBodyAt c cl g { d1 with db := none, pend := none } .first ∗ cl.Rk0 ∗ cl.KBnone))
+        $$ [Hb Hti HR]
       · icases Hti with (⟨-, -, HKs⟩ | ⟨-, HKs⟩ | ⟨-, HKn⟩)
         · iapply dataBody_absent_own c cl g _ .first cl.KBnone rfl rfl
-          iframe Hb
+          iframe Hb HR
           iintro Ho
           iapply hKBr
           iframe Ho HKs
         · iapply dataBody_absent_own c cl g _ .first cl.KBnone rfl rfl
-          iframe Hb
+          iframe Hb HR
           iintro Ho
           iapply hKBr
           iframe Ho HKs
         · imodintro
-          iframe Hb HKn
-      imod HKn with ⟨Hb, HKn⟩
+          iframe Hb HR HKn
+      imod HKn with ⟨Hb, HR, HKn⟩
       imodintro
-      iframe Hb
+      iframe Hb HR
       simp only [phaseTie]
       iright; iright
       iframe HKn
       ipureintro; simp [phaseOk]
-  imod HT with ⟨Hb, Hti⟩
+  imod HT with ⟨Hb, HR, Hti⟩
   imod Hmcl $$ [Hwm Hdm Hrs Hpc Hu Hti] with -
   · inext
     ileft
@@ -1528,7 +1512,8 @@ theorem dataCloseRm (X : WalAbs → IProp GF) (c : DataN) (cl : DataCl GF) (g : 
   · iexact Hx
   isplitl [Hw]
   · iexact Hw
-  · iexact Hshot
+  iframe HR
+  iexact Hshot
 
 
 /-! ### The assembly (H7-data2, 2026-12-09; `dataRemoveF.law`'s step 3) -/
@@ -1600,175 +1585,6 @@ theorem btfFx_close (R : DataN → DataAbs → IProp GF) (dc : DataN) (cl : Data
   isplitl [HR]
   · iexact HR
   · iexact Hpin
-
-open Fs in
-/-- (H7-data2 2026-12-09) **`dataRemoveF.law`** (MR8′'s text) for the data side whose `Pm` is `memberInvX`, `Fx0`
-`btfFx0 R0` and `Fx` `btfFx R`, over code's removal rows (`btfRmRows.law`), `Wu`'s lens (`walUnsavedLensF.law`),
-`removeBackendDurably.spec` and no file-system error (`hne`: the deployment's, `etcdFsNoErr`; it rules out the spec's
-`nil` after an unlink that is not durable, or not done, which only a file-system fault allows). `db` names nothing:
-no unlink, the close at `dataCodeFx0`'s committed bound `n` (the claim coherent, `h.next ≤ n`: every entry is kept). `db` names a file: the unlink's
-`osAUnc` (`dataRmAU`), then the close at the sync's bound (`dataCloseRm`); the open's input at `{d with db := none}`. -/
-theorem dataRemoveF_holds [go.BasicIntoValInj] (S : BtFData GF) (T : BtFWal GF)
-    (R0 : DataN → Ino × DirCl × DataSub × backend.Data → DataAbs → IProp GF) (R : DataN → DataAbs → IProp GF)
-    (hPm : ∀ X C dc g γnm γhw γds, S.Pm X C dc g γnm γhw γds = memberInvX X C dc g γnm γhw γds)
-    (hFx0 : ∀ cfg dc cl g γt d, S.Fx0 cfg dc cl g γt d = btfFx0 R0 dc cl g γt d)
-    (hFx : ∀ cfg dc cl g γt d, S.Fx cfg dc cl g γt d = btfFx R dc cl g γt d)
-    (hRm : btfRmRows.law R0 R) (hL : walUnsavedLensF.law T)
-    (hspec : removeBackendDurably.spec (GF := GF) (hG := hG)) (hne : FsNoErr) :
-    dataRemoveF.law S T := by
-  intro cfg a X hXt γw γk γhw γhw2 γnm γds γtw dc cl g γt d hadir hwd hdd
-  simp only [hPm, hFx0, hFx]
-  iintro %Φ ⟨#Hpkg, #Hz, #Hws, #Hpm, Hwu, Hfx0⟩ HΦ
-  ihave Hxe : iprop(⌜∃ γwf, X = compWalLife γwf g.γbn g.γpn g.γwt⌝) $$ []
-  · iunfold memberInvX at Hpm
-    icases Hpm with ⟨%Cm, %id, %γwf, %γt', %γrl, %KBs, -, %hX, -⟩
-    ipureintro; exact ⟨γwf, hX⟩
-  icases Hxe with %hXe
-  obtain ⟨γwf, hXe⟩ := hXe
-  subst hXe
-  iunfold btfFx0 at Hfx0
-  icases Hfx0 with ⟨#Hds, %x, Hcx, %hp, HR0, %γp, #Hpin⟩
-  obtain ⟨hpn, jm, cm, J, h, hx⟩ := hp
-  icases hRm dc x d jm cm J h hx $$ HR0 with ⟨%dq, %qc, %hf, #Hos, #Hsi, HpJ, Hperm, Hn, Hback⟩
-  obtain ⟨hfit, hdbf⟩ := hf
-  iunfold dataCodeFx0 at Hcx
-  icases Hcx with ⟨Ha, %jd, %J0, %i0, Hv, HpD, HcD, Hγk, %hxj, ⟨%nb, Hnb, %hnb⟩, Hx⟩
-  icases hL cfg a (compWalLife γwf g.γbn g.γpn g.γwt) γw γk γhw γhw2 γnm γds γtw hadir hwd $$ Hwu
-    with ⟨%w, Hw, %hwk, HwBack⟩
-  obtain ⟨k, hk, hnp⟩ : ∃ k : WalFresh, w.fresh? = some k ∧ ∀ md, k ≠ .pending md := by
-    rcases hwk with hw | ⟨md, hw⟩
-    · exact ⟨_, hw, fun _ h => by cases h⟩
-    · exact ⟨_, hw, fun _ h => by cases h⟩
-  have hmem : (NameSet.only [go!"db"]).Mem go!"db" := by simp [NameSet.Mem]
-  have hS := hspec cfg dc.R J (.only [go!"db"]) dq qc (1 : Qp).half (1 : Qp).half h
-  rw [← hdd] at hS
-  have hne' : FsNoErrOn (backendPathsOf dc.dd) := hne.on
-  iapply wp_ncfupd_post _ _ rfl
-  rcases hdbf with hdb | ⟨i, hi⟩
-  · -- `db` names nothing: no unlink
-    wp_apply (hS (fun _ => iprop(True)) hmem (Qp.half_add_half 1) hfit) $$ [HpJ Hperm Hn]
-      as %err ⟨Hz', HpJ, Hperm, %herr, Hpost⟩
-    · iframe Hz Hos Hsi HpJ Hperm Hn
-      ileft; ipureintro; exact hdb
-    have he : err = interface.nil := herr.resolve_right (fun hh => hh hne')
-    icases Hpost with (⟨-, Hn⟩ | ⟨%i', %o, %hi', -, -, -⟩)
-    rotate_left
-    · rw [hdb] at hi'; cases hi'
-    iintro Hnc
-    imod osNames_histCoh dc.R J (.only [go!"db"]) _ h CoPset.subseteq_top $$ Hsi Hn with ⟨Hn, %hcoh⟩
-    have hbn : h.next ≤ nb := hnb jm cm J h hx
-    have hnone : ∀ K : Nat → Prop, (∀ y e E, (y, e, E) ∈ h.ents → y < nb → K y) →
-        h.valAfter J K go!"db" = none := by
-      intro K hK
-      rw [hcoh.2 K (fun xe hxe => hK xe.1 xe.2.1 xe.2.2 hxe (Nat.lt_of_lt_of_le (hcoh.1 xe hxe) hbn)) _ hmem, hdb]
-    imod dataCloseRm (compWalLife γwf g.γbn g.γpn g.γwt) dc cl g γt d x jm cm J J0 i0 h nb a γw γk γhw γhw2 γnm γds γtw w k
-      γp hx hk hnp hnone $$ Hpm Hpin Hds Hws Hnc Ha Hv Hx Hnb Hw with ⟨Hnc, Ha, Hv, Hx, Hw, #Hshot⟩
-    rw [noRm_eq hpn]
-    ihave HR := Hback $$ %h %hdb HpJ Hperm Hn
-    imodintro
-    isplitl [Hnc]
-    · iexact Hnc
-    iapply HΦ
-    iright
-    isplitr
-    · ipureintro; exact he
-    isplitl [HwBack Hw]
-    · iapply HwBack; iexact Hw
-    isplitr
-    · iexact Hshot
-    iapply btfFx_close R dc cl g γt d jd J0 i0 (x.1, x.2.1, x.2.2.1, (∅ : backend.Data)) hpn hxj
-    isplitr
-    · iexact Hds
-    isplitl [Ha]
-    · iexact Ha
-    isplitl [Hv]
-    · iexact Hv
-    isplitl [HpD]
-    · iexact HpD
-    isplitl [HcD]
-    · iexact HcD
-    isplitl [Hγk]
-    · iexact Hγk
-    isplitl [Hx]
-    · iexact Hx
-    isplitl [HR]
-    · iexact HR
-    · iexists γp; iexact Hpin
-  · -- `db` names the file `i`: the lent unlink, then the close at the sync's bound
-    ihave Hau := dataRmAU dc cl g γt d x jm cm J J0 i0 h i a γwf γw γk γhw γhw2 γnm γds γtw w k γp hx hpn hk hnp
-      $$ Hpin Hds Hws Ha Hv Hx Hw
-    wp_apply (hS _ hmem (Qp.half_add_half 1) hfit) $$ [HpJ Hperm Hn Hau]
-      as %err ⟨Hz', HpJ, Hperm, %herr, Hpost⟩
-    · iframe Hz Hos Hsi HpJ Hperm Hn
-      iright; iexists i; iframe Hau; ipureintro; exact hi
-    have he : err = interface.nil := herr.resolve_right (fun hh => hh hne')
-    icases Hpost with (⟨%h0, -⟩ | ⟨%i', %o, %hi', ⟨Ha, Hv, Hx, Hw⟩, Hout, Hb⟩)
-    · rw [hi] at h0; cases h0
-    rw [hi] at hi'
-    cases hi'
-    ihave Hb := Hb $$ %hne'
-    icases Hb with ⟨%n, #Hn', %ho⟩
-    obtain ⟨y, s, rfl, hy⟩ := ho
-    ihave Hn := rmFileOutN_claimO J i h _ _ $$ Hout
-    have hcur : (rmOutHo J i h (some (y, s))).cur !! go!"db" = none := by
-      simp only [rmOutHo, NamesH.log]
-      rw [restrictN_lookup _ _ _ hmem]
-      exact GMap.lookup_delete_eq _ _
-    iintro Hnc
-    imod dataCloseRm (compWalLife γwf g.γbn g.γpn g.γwt) dc cl g γt (rmWin d)
-      (x.1, x.2.1, (some (jm, cm, some (J, rmOutHo J i h (some (y, s)))) : DataSub), x.2.2.2) jm cm J J0 i0
-      (rmOutHo J i h (some (y, s))) n a γw γk γhw γhw2 γnm γds γtw w k γp rfl hk hnp (rmOutHo_gone J i h y s n hy)
-      $$ Hpm Hpin Hds Hws Hnc Ha Hv Hx Hn' Hw with ⟨Hnc, Ha, Hv, Hx, Hw, #Hshot⟩
-    rw [rmClose_eq hpn]
-    ihave HR := Hback $$ %(rmOutHo J i h (some (y, s))) %hcur HpJ Hperm Hn
-    imodintro
-    isplitl [Hnc]
-    · iexact Hnc
-    iapply HΦ
-    iright
-    isplitr
-    · ipureintro; exact he
-    isplitl [HwBack Hw]
-    · iapply HwBack; iexact Hw
-    isplitr
-    · iexact Hshot
-    iapply btfFx_close R dc cl g γt d jd J0 i0
-      (x.1, x.2.1, (some (jm, cm, some (J, rmOutHo J i h (some (y, s)))) : DataSub), (∅ : backend.Data)) hpn hxj
-    isplitr
-    · iexact Hds
-    isplitl [Ha]
-    · iexact Ha
-    isplitl [Hv]
-    · iexact Hv
-    isplitl [HpD]
-    · iexact HpD
-    isplitl [HcD]
-    · iexact HcD
-    isplitl [Hγk]
-    · iexact Hγk
-    isplitl [Hx]
-    · iexact Hx
-    isplitl [HR]
-    · iexact HR
-    · iexists γp; iexact Hpin
-
-
-open Fs in
-/-- (H7-data2 2026-12-09) **`dataRemoveF_holds` at the deployment's premise**: `hne` from `backend.FsNoErrAll`, the
-premise `bootFirstS_holds'` already takes (`hnf`, `etcdFsNoErr`), as its `hfe` is derived: no new premise up the chain. -/
-theorem dataRemoveF_holds_nf [go.BasicIntoValInj] (S : BtFData GF) (T : BtFWal GF)
-    (R0 : DataN → Ino × DirCl × DataSub × backend.Data → DataAbs → IProp GF) (R : DataN → DataAbs → IProp GF)
-    (hPm : ∀ X C dc g γnm γhw γds, S.Pm X C dc g γnm γhw γds = memberInvX X C dc g γnm γhw γds)
-    (hFx0 : ∀ cfg dc cl g γt d, S.Fx0 cfg dc cl g γt d = btfFx0 R0 dc cl g γt d)
-    (hFx : ∀ cfg dc cl g γt d, S.Fx cfg dc cl g γt d = btfFx R dc cl g γt d)
-    (hRm : btfRmRows.law R0 R) (hL : walUnsavedLensF.law T)
-    (hspec : removeBackendDurably.spec (GF := GF) (hG := hG)) (hnf : backend.FsNoErrAll) :
-    dataRemoveF.law S T :=
-  dataRemoveF_holds S T R0 R hPm hFx0 hFx hRm hL hspec
-    (by obtain ⟨Sio, h1, h2, h3, h4⟩ := hnf.ok; exact ⟨Sio, h1, h3, h4, h2⟩)
-
-
-/-! ### The Torn steps' data frame (H7-data2, 2026-12-09; `walTornDataBridge.law`) -/
 
 /-- (H7-data2 2026-12-09) **The data side's frame on the `haveWAL` paths** (`S.Fxh` and `S.Fxh2`, one frame: the
 directory probe touches no data): `wp_tornLentG`'s backend part at the record `bkl` (`walTornBk`) and the leftovers
@@ -1845,28 +1661,6 @@ theorem walTornHB_of_open [go_etcd_io.etcd.server.v3.storage.wal.Assumptions] (S
   intro cfg a X _ γw γk γhw γhw2 γnm γds γtw dc cl g γt d had hwd hdd hU
   simp only [hWh, hWh1, hFx0, hFxh]
   exact hO cfg a X γw γk γhw γhw2 γnm γds γtw dc cl g γt d had hwd hdd hU
-
-open Fs in
-/-- (H7-data2 2026-12-09) **`bootFirstS_holds` at the data side `btfFx0 R0`/`btfFx R`/`memberInvX`**: `hRm` is no
-longer a hypothesis. It is `dataRemoveF_holds_nf`, over code's removal rows (`btfRmRows.law`), `Wu`'s lens
-(`walUnsavedLensF.law`), `removeBackendDurably.spec` and the same `hnf` (`backend.FsNoErrAll`) `bootFirstS_holds`
-takes. -/
-theorem bootFirstS_holds_btf [go.BasicIntoValInj] (S : BtFData GF) (T : BtFWal GF)
-    (R0 : DataN → Ino × DirCl × DataSub × backend.Data → DataAbs → IProp GF) (R : DataN → DataAbs → IProp GF)
-    (hC : ∀ [MemStorReg GF], bootFirstG.callees (GF := GF) (hG := hG))
-    (hS : BtFData.ok (GF := GF) S)
-    (hPm : ∀ X C dc g γnm γhw γds, S.Pm X C dc g γnm γhw γds = memberInvX X C dc g γnm γhw γds)
-    (hFx0 : ∀ cfg dc cl g γt d, S.Fx0 cfg dc cl g γt d = btfFx0 R0 dc cl g γt d)
-    (hFx : ∀ cfg dc cl g γt d, S.Fx cfg dc cl g γt d = btfFx R dc cl g γt d)
-    (hRmRows : btfRmRows.law R0 R) (hL : walUnsavedLensF.law T)
-    (hspec : removeBackendDurably.spec (GF := GF) (hG := hG))
-    (hDU : dataDiscardUpdF.law (GF := GF) S)
-    (hEx : walExistF.law (GF := GF) T) (hUn : walUnsavedF.law (GF := GF) T)
-    (hTorn : walTornF.law (GF := GF) S T) (hHErr : walHaveErrF.law (GF := GF) S T)
-    (hDis : walDiscardF.law (GF := GF) T) (hnf : backend.FsNoErrAll) :
-    bootFirstK.law (GF := GF) (hG := hG) (fun R' cfg U γ id N dir cs => bootFirstS S T R' cfg U γ id N dir cs) :=
-  bootFirstS_holds S T hC hS (dataRemoveF_holds_nf S T R0 R hPm hFx0 hFx hRmRows hL hspec hnf) hDU hEx hUn hTorn
-    hHErr hDis hnf
 
 end defs
 

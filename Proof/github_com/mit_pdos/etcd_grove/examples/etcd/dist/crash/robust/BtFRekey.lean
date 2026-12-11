@@ -162,14 +162,16 @@ theorem dataBodyFirst_life (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs
     ipureintro; exact ht
   · iright; iexact HL
 
-/-- **The re-key at the lifecycle's rest** (C6 (b2)): with `wal.Create`'s witness, a carried payload `KBc0 D D` is
-re-keyed (`DataCl.KBrekey0`) and the generation's mark shot; a keyed one stays; at `∅` nothing moves. Out: the shot, or
-the data reading as `∅`. -/
+/-- **The re-key at the lifecycle's rest** (C6 (b2)): with `wal.Create`'s witness, a carried payload `KBc0 D D` at
+non-empty data is re-keyed (`DataCl.KBrekey0`, spending code's first payload's input `cl.Rk0`) and the generation's mark
+shot; a keyed one stays; at `∅` nothing moves and `cl.Rk0` is given back (P15 Rk0 route, the lead 2026-12-11: the open's
+fresh payload spends it). Out: the shot at non-empty data, or `cl.Rk0` at the data reading as `∅`. -/
 theorem dataFirstLife_rekey (cl : DataCl GF) (g : DataG) (d : DataAbs) (b : DbFresh) (hp : d.pend = none) :
-    dataFirstLife (GF := GF) cl g d b ∗ cl.KBnone ⊢
-      |==> (dataFirstLife cl g d b ∗ cl.KBnone ∗ (dataUkShot g ∨ ⌜d.db.getD ∅ = ∅⌝)) := by
+    dataFirstLife (GF := GF) cl g d b ∗ cl.KBnone ∗ cl.Rk0 ⊢
+      |==> (dataFirstLife cl g d b ∗ cl.KBnone ∗
+        ((dataUkShot g ∗ ⌜d.db.getD ∅ ≠ ∅⌝) ∨ (⌜d.db.getD ∅ = ∅⌝ ∗ cl.Rk0))) := by
   unfold dataFirstLife dataKBLeftU
-  iintro ⟨(⟨%ht, Hk, Ht⟩ | ⟨%D, %hw, -, -⟩), Hn⟩
+  iintro ⟨(⟨%ht, Hk, Ht⟩ | ⟨%D, %hw, -, -⟩), Hn, HR⟩
   rotate_left
   · iexfalso; ipureintro; rw [hw.2.1] at hp; cases hp
   icases Hk with (⟨#Hs, Hkk⟩ | ⟨Hu, Hkl⟩)
@@ -181,7 +183,9 @@ theorem dataFirstLife_rekey (cl : DataCl GF) (g : DataG) (d : DataAbs) (b : DbFr
       isplitr; · ipureintro; exact ht
       ileft
       iframe Hs Hkk
-    · ileft; iexact Hs
+    · by_cases h0 : d.db.getD ∅ = ∅
+      · iright; iframe HR; ipureintro; exact h0
+      · ileft; iframe Hs; ipureintro; exact h0
   · unfold dataKBLeft
     icases Hkl with (⟨%he, Ho⟩ | ⟨%D, %hd, Hc0⟩)
     · imodintro
@@ -195,9 +199,24 @@ theorem dataFirstLife_rekey (cl : DataCl GF) (g : DataG) (d : DataAbs) (b : DbFr
         ileft
         iframe Ho
         ipureintro; exact he
-      · iright; ipureintro; exact he
-    · imod (cl.KBrekey0 D) $$ [Hc0 Hn] with ⟨Hc, Hn⟩
-      · iframe Hc0 Hn
+      · iright; iframe HR; ipureintro; exact he
+    · have hg : d.db.getD ∅ = D := by rw [hd]; rfl
+      by_cases h0 : D = ∅
+      · imodintro
+        iframe Hn
+        isplitl [Hu Hc0 Ht]
+        · ileft
+          iframe Ht
+          isplitr; · ipureintro; exact ht
+          iright
+          iframe Hu
+          iright
+          iexists D
+          iframe Hc0
+          ipureintro; exact hd
+        · iright; iframe HR; ipureintro; rw [hg]; exact h0
+      imod (cl.KBrekey0 D) $$ [Hc0 Hn HR] with ⟨Hc, Hn⟩
+      · iframe Hc0 Hn HR
       imod dghostVar_update true g.γuk false $$ Hu with Hu
       imod dghostVar_persist g.γuk 1 true $$ Hu with #Hs
       imodintro
@@ -211,13 +230,16 @@ theorem dataFirstLife_rekey (cl : DataCl GF) (g : DataG) (d : DataAbs) (b : DbFr
         iright
         iexists D
         iframe Hc
-        ipureintro; exact hd
-      · ileft; unfold dataUkShot; iexact Hs
+        ipureintro; exact hg
+      · ileft
+        isplitr; · unfold dataUkShot; iexact Hs
+        ipureintro; rw [hg]; exact h0
 
 /-- **The re-key at `wal.Exist`'s `false`** (C6 (b2), the instance's `hNoWal`): the data store, code's half of its state
 at `d` (nothing pending) and its view at `.first` and row state `x`, the member's fact, the WAL store and code's checked
 witness at the `Exist` pin give, under `notCrashed`, the body re-keyed (`dataFirstLife_rekey`) and code's half
-of the outcome: the generation's mark shot, or the data reading as `∅`. -/
+of the outcome: the generation's mark shot at non-empty data, or code's first payload's input `cl.Rk0` given back
+at the data reading as `∅` (P15 Rk0 route). -/
 theorem btfRekeyNoWal (X : WalAbs → IProp GF) (cl : DataCl GF) (dc : DataN) (g : DataG) (γt γnm γhw γds : GName)
     (a : WalA GF) (γw γk γhw2 γtw : GName) (w' : WalAbs) (i : Nat) (ic : w64 × w64)
     (hw' : w' = .none ∨ ∃ md, w' = .made md [] 0) (hic : ic.2 = W64 0) (d : DataAbs) (hp : d.pend = none)
@@ -226,12 +248,13 @@ theorem btfRekeyNoWal (X : WalAbs → IProp GF) (cl : DataCl GF) (dc : DataN) (g
       walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w))
         (token γtw) ∗
       walRWF γw γk γhw γhw2 w' (some (i, true, ic)) ∗ isDataStore dc cl g γt ∗ ghostVar g.γa (1 : Qp).half d ∗
-      dataView g (.first, J, i0) ∗ ghostVar g.γdr (1 : Qp).half x ∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) ⊢
+      dataView g (.first, J, i0) ∗ ghostVar g.γdr (1 : Qp).half x ∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
+      cl.Rk0 ⊢
     |={⊤}=> (notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ walRWF γw γk γhw γhw2 w' (some (i, true, ic)) ∗
       ghostVar g.γa (1 : Qp).half d ∗ dataView g (.first, J, i0) ∗ ghostVar g.γdr (1 : Qp).half x ∗
-      (dataUkShot g ∨ ⌜d.db.getD ∅ = ∅⌝)) := by
+      ((dataUkShot g ∗ ⌜d.db.getD ∅ ≠ ∅⌝) ∨ (⌜d.db.getD ∅ = ∅⌝ ∗ cl.Rk0))) := by
   unfold memberInvX memberInvR
-  iintro ⟨⟨%Cm, %id, %γwf, %γt', %γrl, %KBs, %hKB, %hX, #Hmi⟩, #Hws, Hw, #Hds, Ha, Hv, Hdr, Hnc⟩
+  iintro ⟨⟨%Cm, %id, %γwf, %γt', %γrl, %KBs, %hKB, %hX, #Hmi⟩, #Hws, Hw, #Hds, Ha, Hv, Hdr, Hnc, HR⟩
   obtain ⟨hKBt, -, -⟩ := hKB
   haveI := hKBt
   haveI := cl.hKNt
@@ -282,8 +305,8 @@ theorem btfRekeyNoWal (X : WalAbs → IProp GF) (cl : DataCl GF) (dc : DataN) (g
       γw γk γhw γhw2 γnm γds s k' b1 w' i ic hk hnp hic _ walStoreN_sub_dm $$ [Hti Hw Hnc]
       with ⟨HKn, Hback, Hw, Hnc⟩
     · iframe Hti Hws Hw Hnc
-    imod dataFirstLife_rekey cl g d b hp $$ [Hl HKn] with ⟨Hl, HKn, Hout⟩
-    · iframe Hl HKn
+    imod dataFirstLife_rekey cl g d b hp $$ [Hl HKn HR] with ⟨Hl, HKn, Hout⟩
+    · iframe Hl HKn HR
     imod Hcm $$ [Hwm Hdm Hph Hrs Hback HKn Hpc0 Hu] with -
     · inext
       ileft
@@ -301,11 +324,7 @@ theorem btfRekeyNoWal (X : WalAbs → IProp GF) (cl : DataCl GF) (dc : DataN) (g
       iexists DataPh.first
       iapply Hbk; iexact Hl
     imodintro
-    iframe Hnc Hw Ha Hv Hdr
-    icases Hout with (#Hs | %he)
-    · ileft; iexact Hs
-    · iright; ipureintro
-      cases h : d.db <;> simp only [h, Option.getD] at he ⊢ <;> exact he
+    iframe Hnc Hw Ha Hv Hdr Hout
   · isimp only [compX] at Hs
     imod Hs
     imod compStore_notBornWG a γw γk γhw γhw2 γnm γds γwf g.γbn g.γpn g.γwt (token γtw) md2 w' k hk _

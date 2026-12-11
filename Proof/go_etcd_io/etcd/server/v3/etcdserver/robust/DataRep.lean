@@ -1505,14 +1505,18 @@ instance dataUkShot_timeless (g : DataG) : Timeless (dataUkShot (GF := GF) g) :=
 unshot) as the crash leftover `dataKBLeft`. The first start's re-key, in `wal.Exist`'s false branch (`hNoWal`'s update,
 `DataCl.KBrekey0`), moves the unkeyed arm to the keyed one and shoots the mark; the producers of `dataFirstLife`
 (`dataBootF`, the removal and its abort, `wal.Discard`'s update) keep the mark unshot with the unkeyed arm. Weaker
-than nothing a consumer needs: `dataKBLeftU_left` (`KBc_0`). -/
+than nothing a consumer needs: `dataKBLeftU_left` (`KBc_0`). (#92 P15 Rk0 amendment, E #92 7616683280) The keyed arm
+may sit at `∅`: the owner's side with the first payload's input `cl.Rk0`, or a keyed payload at the data `getD ∅`
+(`∅` at no backend: an aborted first open's lend given back, `dataKBLeftU_lendE`); a removal of a keyed payload is
+refuted by code's `Rk0` (`DataCl.KBexcl`, `dataKBLeftU_out`). -/
 def dataKBLeftU (cl : DataCl GF) (g : DataG) (d : DataAbs) : IProp GF :=
-  iprop((dataUkShot g ∗ ((⌜d.db.getD ∅ = ∅⌝ ∗ cl.KBown) ∨ ∃ D, ⌜d.db = some D⌝ ∗ cl.KBc D D)) ∨
+  iprop((dataUkShot g ∗ ((⌜d.db.getD ∅ = ∅⌝ ∗ cl.KBown ∗ cl.Rk0) ∨ ∃ D, ⌜d.db.getD ∅ = D⌝ ∗ cl.KBc D D)) ∨
     (dghostVar g.γuk (DFrac.own 1) false ∗ dataKBLeft cl d))
 
 instance dataKBLeftU_timeless (cl : DataCl GF) (g : DataG) (d : DataAbs) :
     Timeless (dataKBLeftU (GF := GF) cl g d) := by
   haveI := cl.hKOt
+  haveI := cl.hRk0t
   haveI := fun D => cl.hKBt D D
   unfold dataKBLeftU; infer_instance
 
@@ -1520,9 +1524,15 @@ instance dataKBLeftU_timeless (cl : DataCl GF) (g : DataG) (d : DataAbs) :
 theorem dataKBLeftU_left (cl : DataCl GF) (g : DataG) (d : DataAbs) :
     dataKBLeftU (GF := GF) cl g d ⊢ dataKBLeft cl d := by
   unfold dataKBLeftU
-  iintro (⟨-, (⟨%h, Ho⟩ | ⟨%D, %hD, HK⟩)⟩ | ⟨-, HL⟩)
+  iintro (⟨-, (⟨%h, Ho, -⟩ | ⟨%D, %hD, HK⟩)⟩ | ⟨-, HL⟩)
   · iapply dataKBLeft_gone cl h $$ Ho
-  · iapply dataKBLeft_some cl hD $$ HK
+  · rcases hdb : d.db with _ | D'
+    · have h0 : D = ∅ := by rw [hdb] at hD; exact hD.symm
+      iapply dataKBLeft_gone cl (by rw [hdb]; rfl)
+      iapply cl.KBdrop D D $$ HK
+    · have h0 : D' = D := by rw [hdb] at hD; exact hD
+      subst h0
+      iapply dataKBLeft_some cl hdb $$ HK
   · iexact HL
 
 /-- (C6) **The unkeyed arm** (the producers': the mark unshot with the leftover). -/
@@ -1531,40 +1541,41 @@ theorem dataKBLeftU_un (cl : DataCl GF) (g : DataG) (d : DataAbs) :
   unfold dataKBLeftU
   iintro H; iright; iexact H
 
-/-- (C6) **The payload at the same backend, or dropped** (`dataKBLeft_out` in either arm; the keyed payload drops to the
-owner's side, `DataCl.KBdrop`). -/
+/-- (C6) **The payload at the same backend, or dropped** (`dataKBLeft_out` in the unkeyed arm). (#92 P15 Rk0
+amendment, E #92 7616683280) Dropped, the keyed owner's arm stays; a keyed payload is refuted by code's first payload's
+input `cl.Rk0` (`DataCl.KBexcl`: the removal runs on `wal.Exist`'s `true` branch, the re-key on its `false` one,
+bootstrap.go:76-99), which is given back. -/
 theorem dataKBLeftU_out (cl : DataCl GF) (g : DataG) {d d' : DataAbs} (h : d'.db = d.db ∨ d'.db.getD ∅ = ∅) :
-    dataKBLeftU (GF := GF) cl g d ⊢ dataKBLeftU cl g d' := by
+    dataKBLeftU (GF := GF) cl g d ∗ cl.Rk0 ⊢ dataKBLeftU cl g d' ∗ cl.Rk0 := by
   unfold dataKBLeftU
-  iintro (⟨#Hs, HK⟩ | ⟨Hu, HL⟩)
-  · ileft
-    iframe Hs
-    rcases h with h | h
-    · rw [h]; iexact HK
-    · ileft
-      isplitr; · ipureintro; exact h
-      icases HK with (⟨-, Ho⟩ | ⟨%D, -, HK⟩)
-      · iexact Ho
-      · iapply cl.KBdrop D D $$ HK
-  · iright
+  iintro ⟨(⟨#Hs, HK⟩ | ⟨Hu, HL⟩), HR⟩
+  · rcases h with h | h
+    · iframe HR; ileft; iframe Hs; rw [h]; iexact HK
+    · icases HK with (⟨-, Ho, HR0⟩ | ⟨%D, -, HK⟩)
+      · iframe HR; ileft; iframe Hs; ileft; iframe Ho HR0; ipureintro; exact h
+      · iexfalso; iapply cl.KBexcl D; iframe HR HK
+  · iframe HR
+    iright
     iframe Hu
     iapply dataKBLeft_out cl h $$ HL
 
-/-- (C6) **The owner's side borrowed at no backend** (`dataFirstLife_own`'s): an update on `cl.KBown` runs in either arm. -/
+/-- (C6) **The owner's side borrowed at no backend** (`dataFirstLife_own`'s): an update on `cl.KBown` runs in either
+arm. (#92 P15 Rk0 amendment) A keyed payload at no backend is refuted by code's `cl.Rk0` (`DataCl.KBexcl`), given back. -/
 theorem dataKBLeftU_own (cl : DataCl GF) (g : DataG) (d : DataAbs) (Q : IProp GF) (hdb : d.db = none) :
-    dataKBLeftU (GF := GF) cl g d ∗ (cl.KBown -∗ |==> (Q ∗ cl.KBown)) ⊢ |==> (dataKBLeftU cl g d ∗ Q) := by
+    dataKBLeftU (GF := GF) cl g d ∗ cl.Rk0 ∗ (cl.KBown -∗ |==> (Q ∗ cl.KBown)) ⊢
+      |==> (dataKBLeftU cl g d ∗ cl.Rk0 ∗ Q) := by
   unfold dataKBLeftU dataKBLeft
-  iintro ⟨(⟨#Hs, (⟨%h0, Ho⟩ | ⟨%D, %hD, -⟩)⟩ | ⟨Hm, (⟨%h0, Ho⟩ | ⟨%D, %hD, -⟩)⟩), Hu⟩
+  iintro ⟨(⟨#Hs, (⟨%h0, Ho, HR0⟩ | ⟨%D, %hD, HK⟩)⟩ | ⟨Hm, (⟨%h0, Ho⟩ | ⟨%D, %hD, -⟩)⟩), HR, Hu⟩
   · imod Hu $$ Ho with ⟨HQ, Ho⟩
     imodintro
-    iframe HQ
+    iframe HQ HR
     ileft
     iframe Hs
-    ileft; iframe Ho; ipureintro; exact h0
-  · iexfalso; ipureintro; rw [hdb] at hD; cases hD
+    ileft; iframe Ho HR0; ipureintro; exact h0
+  · iexfalso; iapply cl.KBexcl D; iframe HR HK
   · imod Hu $$ Ho with ⟨HQ, Ho⟩
     imodintro
-    iframe HQ
+    iframe HQ HR
     iright
     iframe Hm
     ileft; iframe Ho; ipureintro; exact h0
@@ -1872,11 +1883,11 @@ not pending (the lent half refutes `.pending`, `walPendG_noPendH`), the lifecycl
 (`dataKBLeft`'s `∅` arm), and the lent half goes back to the WAL store. -/
 theorem dataFirstLife_close (cl : DataCl GF) (g : DataG) (γf : GName) (d : DataAbs) (b : DbFresh) (D : backend.Data)
     (hw : dataWinTie cl.C d b D) :
-    dataFirstLife cl g d b ∗ dataFresh γf (1 : Qp).half b ∗ dataFresh γf (1 : Qp).half b ∗ token g.γwt ==∗
+    dataFirstLife cl g d b ∗ dataFresh γf (1 : Qp).half b ∗ dataFresh γf (1 : Qp).half b ∗ token g.γwt ∗ cl.Rk0 ==∗
       dataFirstLife cl g { d with pend := none } .absent ∗ dataFresh γf (1 : Qp).half .absent ∗
-        dataFresh γf (1 : Qp).half .absent ∗ walNoPendH g.γpn := by
+        dataFresh γf (1 : Qp).half .absent ∗ walNoPendH g.γpn ∗ cl.Rk0 := by
   unfold dataFirstLife
-  iintro ⟨(⟨%hf, -⟩ | ⟨%D', %hw', HKL, Hh⟩), Hf1, Hf2, Ht⟩
+  iintro ⟨(⟨%hf, -⟩ | ⟨%D', %hw', HKL, Hh⟩), Hf1, Hf2, Ht, HR⟩
   · exfalso
     obtain ⟨h1, h2, -⟩ := hw
     cases b with
@@ -1884,14 +1895,14 @@ theorem dataFirstLife_close (cl : DataCl GF) (g : DataG) (γf : GName) (d : Data
     | stage _ => have := hf.1; rw [h1] at this; cases this
   · unfold dataFresh
     imod dghostVar_update_halves (some DbFresh.absent : Option DbFresh) γf _ _ $$ Hf1 Hf2 with ⟨Hf1, Hf2⟩
+    ihave ⟨HKL, HR⟩ := dataKBLeftU_out cl g (d' := { d with pend := none }) (.inr (by simp [hw'.1])) $$ [HKL HR]
+    · iframe HKL HR
     imodintro
-    iframe Hf1 Hf2 Hh
+    iframe Hf1 Hf2 Hh HR
     ileft
     isplitr
     · ipureintro; exact ⟨hw'.1, rfl⟩
-    isplitr [Ht]
-    · iapply dataKBLeftU_out cl g (.inr (by simp [hw'.1])) $$ HKL
-    · iexact Ht
+    iframe HKL Ht
 
 /-- (W1) At a not-pending phase the window's stage moves to `absent`: `phaseOk` holds there. -/
 theorem phaseOk_absent_notPend (C : CoupleCtx) (k : WalFresh) (hk : ∀ md, k ≠ .pending md) :
@@ -3033,13 +3044,14 @@ theorem dataBody_absent (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (
 member invariant's tie re-armed at `wal.Discard`, `dataDiscardUpd`). -/
 theorem dataFirstLife_own (cl : DataCl GF) (g : DataG) (d : DataAbs) (b : DbFresh) (Q : IProp GF)
     (hdb : d.db = none) (hp : d.pend = none) :
-    dataFirstLife cl g d b ∗ (cl.KBown -∗ |==> (Q ∗ cl.KBown)) ⊢ |==> (dataFirstLife cl g d b ∗ Q) := by
+    dataFirstLife cl g d b ∗ cl.Rk0 ∗ (cl.KBown -∗ |==> (Q ∗ cl.KBown)) ⊢
+      |==> (dataFirstLife cl g d b ∗ cl.Rk0 ∗ Q) := by
   unfold dataFirstLife
-  iintro ⟨(⟨%hf, HKL, Ht⟩ | ⟨%D, %hw, -, -⟩), Hu⟩
-  · imod dataKBLeftU_own cl g d Q hdb $$ [HKL Hu] with ⟨HKL, HQ⟩
-    · iframe HKL Hu
+  iintro ⟨(⟨%hf, HKL, Ht⟩ | ⟨%D, %hw, -, -⟩), HR, Hu⟩
+  · imod dataKBLeftU_own cl g d Q hdb $$ [HKL HR Hu] with ⟨HKL, HR, HQ⟩
+    · iframe HKL HR Hu
     imodintro
-    iframe HQ
+    iframe HQ HR
     ileft
     iframe Ht HKL
     ipureintro; exact hf
@@ -3047,25 +3059,26 @@ theorem dataFirstLife_own (cl : DataCl GF) (g : DataG) (d : DataAbs) (b : DbFres
 
 theorem dataBody_absent_own (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (ph : DataPh) (Q : IProp GF)
     (hdb : d.db = none) (hp : d.pend = none) :
-    dataBodyAt c cl g d ph ∗ (cl.KBown -∗ |==> (Q ∗ cl.KBown)) ⊢ |==> (dataBodyAt c cl g d ph ∗ Q) := by
+    dataBodyAt c cl g d ph ∗ cl.Rk0 ∗ (cl.KBown -∗ |==> (Q ∗ cl.KBown)) ⊢
+      |==> (dataBodyAt c cl g d ph ∗ cl.Rk0 ∗ Q) := by
   cases ph with
   | first =>
     simp only [dataBodyAt]
-    iintro ⟨(⟨%blank, %jd, %cd, %ms, %n, %Dd, %b0, %w, %htie, Hfr, Hl, Hr⟩ | HL), Hu⟩
-    · imod dataFirstLife_own cl g d b0 Q hdb hp $$ [Hl Hu] with ⟨Hl, HQ⟩
-      · iframe Hl Hu
+    iintro ⟨(⟨%blank, %jd, %cd, %ms, %n, %Dd, %b0, %w, %htie, Hfr, Hl, Hr⟩ | HL), HR, Hu⟩
+    · imod dataFirstLife_own cl g d b0 Q hdb hp $$ [Hl HR Hu] with ⟨Hl, HR, HQ⟩
+      · iframe Hl HR Hu
       imodintro
-      iframe HQ
+      iframe HQ HR
       ileft
       iexists blank, jd, cd, ms, n, Dd, b0, w
       isplitr; · ipureintro; exact htie
       iframe Hfr Hl Hr
     · unfold dataFirstLeft
       icases HL with ⟨%blank, %jd, %js, %hs, %b0, %hpu, Hfr, Hl, Hr⟩
-      imod dataFirstLife_own cl g d b0 Q hdb hp $$ [Hl Hu] with ⟨Hl, HQ⟩
-      · iframe Hl Hu
+      imod dataFirstLife_own cl g d b0 Q hdb hp $$ [Hl HR Hu] with ⟨Hl, HR, HQ⟩
+      · iframe Hl HR Hu
       imodintro
-      iframe HQ
+      iframe HQ HR
       iright
       iexists blank, jd, js, hs, b0
       isplitr; · ipureintro; exact hpu

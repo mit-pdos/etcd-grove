@@ -78,10 +78,11 @@ def btfDataC (P : BtFDataP GF) : BtFData GF where
   Fd := P.Fd
   Fd' := P.Fd'
   Fsn := P.Fsn
-  Fx0 := fun cfg dc cl g γt d => iprop(btfFx0 P.R0 dc cl g γt d ∗ btfOpenE cfg cl g)
+  -- (#92 P15 Rk0 route, the lead 2026-12-11; E #92 7616683280) code's first payload's input `cl.Rk0` beside the rows
+  Fx0 := fun cfg dc cl g γt d => iprop((btfFx0 P.R0 dc cl g γt d ∗ cl.Rk0) ∗ btfOpenE cfg cl g)
   -- (#92 C6 (b2), E #92 7614541191) and the generation's mark shot at `wal.Exist`'s `false` (`btfRekeyNoWal`: the
-  -- carried payload re-keyed), or the data reading as `∅`
-  Fx := fun cfg dc cl g γt d => iprop(btfFxR P.R dc cl g γt d ∗ btfOpenE cfg cl g ∗ (dataUkShot g ∨ ⌜btfD0 d = ∅⌝))
+  -- carried payload re-keyed) at non-empty data, or `cl.Rk0` at the data reading as `∅` (`btfRkOut`)
+  Fx := fun cfg dc cl g γt d => iprop((btfFxR P.R dc cl g γt d ∗ btfRkOut cl g d) ∗ btfOpenE cfg cl g)
   Fr := P.Fr
   mf := btfMf
   D0 := fun _ _ _ _ _ d => btfD0 d
@@ -174,6 +175,14 @@ def btfDataCx (P : BtFDataP GF) : BtFData GF :=
     Fx0 := fun _ dc cl g γt d => btfFx0 P.R0 dc cl g γt d
     Fx := fun _ dc cl g γt d => btfFxR P.R dc cl g γt d }
 
+/-- (P15 Rk0 route) `btfDataC` less the open's inputs, with code's first payload's input: what the removal and
+`wal.Discard`'s update are stated at (`dataRemoveF_holds_nfR`, `dataDiscardUpdF_holdsR`). -/
+def btfDataCxR (P : BtFDataP GF) : BtFData GF :=
+  { btfDataC P with
+    Pm := memberInvX
+    Fx0 := fun _ dc cl g γt d => iprop(btfFx0 P.R0 dc cl g γt d ∗ cl.Rk0)
+    Fx := fun _ dc cl g γt d => iprop(btfFxR P.R dc cl g γt d ∗ btfRkOut cl g d) }
+
 /-- **`dataCreateUpdF.law` at `btfDataC`**: `dataCreateUpdX` through `memberInvXs_x`. -/
 theorem btfDataC_createUpd (P : BtFDataP GF) : dataCreateUpdF.law (btfDataC P) := by
   intro X dc cl g γnm γhw γds
@@ -183,9 +192,9 @@ theorem btfDataC_createUpd (P : BtFDataP GF) : dataCreateUpdF.law (btfDataC P) :
 /-- **`dataDiscardUpdF.law` at `btfDataC`**: `dataDiscardUpdF_holds` through `memberInvXs_x`. -/
 theorem btfDataC_discardUpd (P : BtFDataP GF) : dataDiscardUpdF.law (btfDataC P) := by
   intro cfg X dc cl g γt γnm γhw γds d hdd hdb
-  have h := dataDiscardUpdF_holdsR (btfDataCx P) P.R (fun _ _ _ _ _ _ _ => rfl) (fun _ _ _ _ _ _ => rfl)
+  have h := dataDiscardUpdF_holdsR (btfDataCxR P) P.R (fun _ _ _ _ _ _ _ => rfl) (fun _ _ _ _ _ _ => rfl)
     cfg X dc cl g γt γnm γhw γds d hdd hdb
-  simp only [btfDataCx, btfDataC] at h ⊢
+  simp only [btfDataCxR, btfDataC] at h ⊢
   refine (memberInvXs_x X cl dc g γnm γhw γds).trans (h.trans ?_)
   iintro Hu %md Hnc ⟨Hf, HE⟩ HX
   imod Hu $$ %md Hnc Hf HX with ⟨Hnc, Hf, HX⟩
@@ -231,9 +240,9 @@ theorem btfDataC_remove [go.BasicIntoValInj] (P : BtFDataP GF) (T : BtFWal GF)
     (hspec : removeBackendDurably.spec (GF := GF) (hG := hG)) (hnf : backend.FsNoErrAll) :
     dataRemoveF.law (btfDataC P) T := by
   intro cfg a X hXt γw γk γhw γhw2 γnm γds γtw dc cl g γt d had hwd hdd
-  have h := dataRemoveF_holds_nfR (btfDataCx P) T P.R0 P.R (fun _ _ _ _ _ _ _ => rfl) (fun _ _ _ _ _ _ => rfl)
+  have h := dataRemoveF_holds_nfR (btfDataCxR P) T P.R0 P.R (fun _ _ _ _ _ _ _ => rfl) (fun _ _ _ _ _ _ => rfl)
     (fun _ _ _ _ _ _ => rfl) hRm hL hspec hnf cfg a X γw γk γhw γhw2 γnm γds γtw dc cl g γt d had hwd hdd
-  simp only [btfDataCx, btfDataC] at h ⊢
+  simp only [btfDataCxR, btfDataC] at h ⊢
   have h' := bootFirstG.rmBackend.frame cfg _ _ (btfOpenE cfg cl g) h
   refine bootFirstG.rmBackend.post cfg _ _ _ ?_ (bootFirstG.rmBackend.mono cfg _ _ _ ?_ h')
   · iintro ⟨⟨Hu, Hs, %d', %hd, Hx⟩, HE⟩
@@ -241,7 +250,6 @@ theorem btfDataC_remove [go.BasicIntoValInj] (P : BtFDataP GF) (T : BtFWal GF)
     iexists d'
     isplitr; · ipureintro; exact hd
     iframe Hx HE
-    iright; ipureintro; simp only [btfD0, hd, Option.getD_none]
   · iintro ⟨Hs, Hm, Hu, Hx, HE⟩
     iframe Hs Hu Hx HE
     iapply memberInvXs_x
@@ -258,7 +266,7 @@ theorem btfDataC_hPre (P : BtFDataP GF) :
       (btfDataC P).Fx cfg dc cl g γt d ⊢ ⌜bkImage.bkPreImage ((btfDataC P).D0 cfg dc cl g γt d)⌝ :=
   fun _ dc cl g γt d _ => by
     simp only [btfDataC]
-    iintro ⟨H, -⟩
+    iintro ⟨⟨H, -⟩, -⟩
     iapply btfFxR_pre
     iexact H
 
@@ -286,7 +294,7 @@ theorem btfDataC_noWal [go_etcd_io.etcd.server.v3.storage.wal.Assumptions] (P : 
     cfg dc cl g γt a X γw γk γhw γhw2 γnm γds γtw d w' i ic hdd hdir hw' hic
   simp only [btfDataCx, btfDataC] at h ⊢
   unfold ncfupd at h ⊢
-  iintro ⟨#Hs, #Hm, Ht, Hp, Hw, Hx, HE⟩ Hnc
+  iintro ⟨#Hs, #Hm, Ht, Hp, Hw, ⟨Hx, HR⟩, HE⟩ Hnc
   ihave #Hmx := memberInvXs_x $$ Hm
   imod h $$ [Ht Hp Hw Hx] Hnc with ⟨Hnc, Hp, Hw, Hx⟩
   · iframe Hs Hmx Ht Hp Hw Hx
@@ -296,8 +304,8 @@ theorem btfDataC_noWal [go_etcd_io.etcd.server.v3.storage.wal.Assumptions] (P : 
   iunfold dataCodeFoR at Hc
   icases Hc with ⟨Ha, %jd, %J, %i0, Hv, HpD, HcD, Hk, %hxj, Hdr⟩
   imod btfRekeyNoWal X cl dc g γt γnm γhw γds a γw γk γhw2 γtw w' i ic hw' hic d hpx.1 J i0 x
-    $$ [Hw Ha Hv Hdr Hnc] with ⟨Hnc, Hw, Ha, Hv, Hdr, Hor⟩
-  · iframe Hmx Hs Hw Hds Ha Hv Hdr Hnc
+    $$ [Hw Ha Hv Hdr Hnc HR] with ⟨Hnc, Hw, Ha, Hv, Hdr, Hor⟩
+  · iframe Hmx Hs Hw Hds Ha Hv Hdr Hnc HR
   imodintro
   iframe Hnc Hp Hw HE
   isplitr [Hor]
@@ -312,7 +320,7 @@ theorem btfDataC_noWal [go_etcd_io.etcd.server.v3.storage.wal.Assumptions] (P : 
       iframe Hv HpD HcD Hk Hdr
       ipureintro; exact hxj
     · ipureintro; exact hpx
-  · unfold btfD0; iexact Hor
+  · unfold btfRkOut btfD0; iexact Hor
 
 /-- **`hOpen`** at `btfDataC`: bopen's `btfOpenR` at the open's rows (`hR`), with `btfOpenE`'s facts. -/
 theorem btfDataC_hOpen [go.BasicIntoValInj] (P : BtFDataP GF) (hR : ∀ dc x d, P.R dc x d ⊢ btfRowsR dc x d) :
@@ -325,10 +333,10 @@ theorem btfDataC_hOpen [go.BasicIntoValInj] (P : BtFDataP GF) (hR : ∀ dc x d, 
         ((btfDataC P).mf cfg dc cl g γt fo) := by
   intro cfg dc cl g γt fo hdd hnf hpc hsy hI hO
   simp only [btfDataC]
-  iintro Hlc #Hfo %d ⟨Hx, Hres, #Hor⟩
+  iintro Hlc #Hfo %d ⟨⟨Hx, Hrk⟩, Hres⟩
   iunfold btfOpenE at Hres
   iapply (btfOpenR P.R hR cfg dc cl g γt hdd hnf hpc hsy fo ⟨hI, hO⟩ d)
-  iframe Hx Hres Hlc Hfo Hor
+  iframe Hx Hrk Hres Hlc Hfo
 
 /-- **`hPath`** at `btfDataC`: bopen's `btfPathR`. -/
 theorem btfDataC_hPath [go.BasicIntoValInj] (P : BtFDataP GF) :

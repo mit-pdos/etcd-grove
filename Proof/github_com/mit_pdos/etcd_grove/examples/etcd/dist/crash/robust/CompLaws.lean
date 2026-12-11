@@ -637,7 +637,7 @@ theorem I_comp_boot_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
     iexists N.c.γd
     isplitr; · ipureintro; exact hsl
     iexact Hmap
-  ihave Hti := compTie_first C id N.c g γrl P.cl.C ((P.cl.at N.γkb).KBnone) (P.cl.KBshot N.γkb) γnm γhw w k b hk0 $$ Htie0
+  ihave Hti := compTie_first C id N.c g γrl P.cl.C ((P.cl.at N.γkb).KBnone) (P.cl.KBshot N.γkb) γnm γhw w k b hk0 hnp $$ Htie0
   imod compMemberInv_first (compX C id N.c g γrl) P.cl.C ((P.cl.at N.γkb).KBnone) (P.cl.KBshot N.γkb) N.γwf N.c.γf γnm γhw γds (⊤ \ ↑memberRobustN) k b hph hnp
       $$ [Hf2 Hdf Hun Hrn Hti] with ⟨%γtm, Hmi, Htm⟩
   · isplitl [Hf2]; · iExactEq Hf2; rfl

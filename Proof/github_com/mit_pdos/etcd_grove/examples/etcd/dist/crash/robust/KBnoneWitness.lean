@@ -107,6 +107,9 @@ def kbRunC (γrun : GName) (Dl Dc : Data) : IProp GF := iprop(∃ c : SrvCKey, k
 instance kbBorn_timeless (c : SrvCKey) (D : Data) : Timeless (kbBorn (GF := GF) c D) := by
   unfold kbBorn; infer_instance
 
+instance kbBorn_persistent (c : SrvCKey) (D : Data) : Persistent (kbBorn (GF := GF) c D) := by
+  unfold kbBorn; infer_instance
+
 instance kbArm_timeless (γc : GName) (c : SrvCKey) (p : Nat) (Dl Dc : Data) :
     Timeless (kbArm (GF := GF) γc c p Dl Dc) := by
   unfold kbArm; infer_instance
@@ -132,7 +135,7 @@ theorem kbArm_unshot (γc : GName) (c : SrvCKey) (p : Nat) (Dl Dc : Data) :
 theorem kbArm_at (γc : GName) (c : SrvCKey) (p : Nat) (Dl Dc D : Data) (hD : D = Dl ∨ D = Dc) :
     kbArm (GF := GF) γc c p Dl Dc ⊢ kbArm γc c p D D := by
   unfold kbArm
-  iintro (%h | ⟨#Hk, (%h | ⟨%h, Hl, Hc⟩)⟩)
+  iintro (%h | ⟨#Hk, (%h | ⟨%h, #Hl, #Hc⟩)⟩)
   · ileft; ipureintro
     rcases hD with rfl | rfl
     · exact ⟨h.1, h.2.1, h.2.1, id⟩
@@ -143,12 +146,12 @@ theorem kbArm_at (γc : GName) (c : SrvCKey) (p : Nat) (Dl Dc D : Data) (hD : D 
     · exact ⟨h.1, h.2.2.1, h.2.2.1, id⟩
   · iright; iframe Hk; iright
     rcases hD with rfl | rfl
-    · isplitr [Hl Hc]; · ipureintro; exact ⟨h.1, kbOrd_refl _⟩
-      isplitl [Hl]
+    · isplitr; · ipureintro; exact ⟨h.1, kbOrd_refl _⟩
+      isplitr
       · iexact Hl
       · iexact Hl
-    · isplitr [Hl Hc]; · ipureintro; exact ⟨h.1, kbOrd_refl _⟩
-      isplitl [Hc]
+    · isplitr; · ipureintro; exact ⟨h.1, kbOrd_refl _⟩
+      isplitr
       · iexact Hc
       · iexact Hc
 
@@ -204,7 +207,8 @@ theorem kbRunC_KBord (γrun : GName) (Dl Dc : Data) :
       (Robust.dbLive Dl → Robust.dbLive Dc)⌝ := by
   unfold kbRunC kbRunK
   iintro ⟨%c, %γc, %p, %pf, -, -, -, -, HA⟩
-  iapply kbArm_ord γc c p Dl Dc $$ HA
+  ihave %h := kbArm_ord γc c p Dl Dc $$ HA
+  ipureintro; exact h
 
 /-- **The allocation** (a member's first start): a fresh pin at a fresh `γc`, unshot; the witness, and the owner's
 half. -/
@@ -384,8 +388,8 @@ theorem kbRunK_step (γrun : GName) (c : SrvCKey) : ⊢ kbStepI (kbRunK (GF := G
   ihave %hIC : ⌜uint.nat (metaIdxOf Dn) ≤ uint.nat (metaIdxOf S) ∧ (Robust.dbLive Dn → Robust.dbLive S)⌝ $$ [HI]
   · unfold kbIC srvICKc
     icases HI with (%h | ⟨-, %h⟩ | ⟨-, ⟨-, %h1, -⟩, %h2⟩)
-    · ipureintro; exact ⟨by rw [kbIdx0_pre h.1, kbIdx0_pre h.2.1], h.2.2⟩
-    · ipureintro; exact ⟨by rw [kbIdx0_boot h.1, kbIdx0_boot h.2.1], h.2.2⟩
+    · ipureintro; exact ⟨Nat.le_of_eq (by rw [kbIdx0_pre h.1, kbIdx0_pre h.2.1]), h.2.2⟩
+    · ipureintro; exact ⟨Nat.le_of_eq (by rw [kbIdx0_boot h.1, kbIdx0_boot h.2.1]), h.2.2⟩
     · ipureintro; exact ⟨h1, h2⟩
   unfold kbRunK
   icases HK with ⟨%γc, %p, %pf, Hp, Hph, Hpf, %hpf, HA⟩
@@ -398,8 +402,8 @@ theorem kbRunK_step (γrun : GName) (c : SrvCKey) : ⊢ kbStepI (kbRunK (GF := G
   have hord : ∀ (_ : kbOrd Dl Dn), kbOrd (if S = Dn then Dl else Dn) S := by
     intro ho
     by_cases h : S = Dn
-    · subst h; simp only [if_true]; exact ho
-    · simp only [h, if_false]; exact hIC
+    · subst h; simp only [ite_true]; exact ho
+    · simp only [h, ite_false]; exact hIC
   unfold kbArm
   icases HA with (%h0 | ⟨#Hk, (%h1 | ⟨%h2, Hbl, Hbn⟩)⟩)
   · -- phase 0: only the pre-image disjunct
@@ -520,7 +524,7 @@ theorem kbRun_rekeyF (γrun : GName) (γr : SrvRaft) (ρ : ReqNames) (q p ph : G
   iunfold kbArm at HA
   icases HA with (%h0 | ⟨#Hk, -⟩)
   · iexfalso
-    iapply bkImgAny_not_fresh γr ρ D h0.2.1 $$ Hi
+    iapply (bkImgAny_not_fresh (GF := GF) (hG := hG) (sem := sem) γr ρ D h0.2.1) $$ Hi
   ihave #Hl' : iprop(bkImgAny (srvCKeyγ ((γr.cl, γr.boot), ρ, q, p, ph)) ρ D) $$ []
   · iExactEq Hi; unfold srvCKeyγ bkImgAny bkImg; rfl
   imod mono_nat_own_update (GF := GF) (γ := ph) 2 (by omega) $$ Hph with ⟨Hph, -⟩

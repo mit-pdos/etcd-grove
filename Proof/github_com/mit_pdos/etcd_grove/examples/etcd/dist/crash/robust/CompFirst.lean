@@ -347,7 +347,7 @@ theorem compMemberInv_first (X : CompExports GF) (C : Perennial.EtcdGrove.Robust
   imod inv_alloc memberN E iprop(
     (∃ (k : WalFresh) (b : DbFresh) (s : Bool), X.walFresh γw (1 : Qp).half k ∗ X.dataFresh γd (1 : Qp).half b ∗
         ⌜phaseOk C k b⌝ ∗ X.walRmSt γds s ∗ phaseTie X C KBn KBs γnm γhw s k b ∗ pendingCerts X γw γd k ∗ X.unborn) ∨
-    (∃ md, X.walSaved γw md ∗ X.dataBorn γd) ∨
+    (∃ md, X.walSaved γw md ∗ X.dataBorn γd ∗ KBs) ∨
     (crashed ∗ token (GF := GF) γt)) $$ [Hw Hd Hu Hrs Hti] with Hinv
   · inext; ileft
     iexists k, b, false
@@ -364,7 +364,7 @@ theorem compMemberInv_first (X : CompExports GF) (C : Perennial.EtcdGrove.Robust
 `compWalStore_first`'s: the backend at a phase `.none` admits, or the store's named mark minted at this boot. -/
 theorem compTie_first (C : MemberCl) (id : w64) (c : DataN) (g : Perennial.EtcdGrove.Robust.DataG) (γrl : GName)
     (Cc : Perennial.EtcdGrove.Robust.CoupleCtx) (KBn KBs : IProp GF) (γnm γhw : GName) (w : WalAbs) (k : WalFresh)
-    (b : DbFresh) (hk0 : ∀ md, k = .unsaved md → w = .made md [] 0) :
+    (b : DbFresh) (hk0 : ∀ md, k = .unsaved md → w = .made md [] 0) (hnp : ∀ md, k ≠ .pending md) :
     ((⌜∃ md, k = .unsaved md⌝ ∗ (∃ i : Nat, Perennial.EtcdGrove.Robust.walNamedMark (GF := GF) γnm i) ∗ KBs) ∨
         (⌜(∃ md, w = .made md [] 0) → phaseOk Cc .none b⌝ ∗ KBn)) ⊢
       phaseTie (compX C id c g γrl) Cc KBn KBs γnm γhw false k b := by
@@ -384,7 +384,7 @@ theorem compTie_first (C : MemberCl) (id : w64) (c : DataN) (g : Perennial.EtcdG
     · iright; iright
       iframe HKn
       ipureintro; exact h ⟨md, hk0 md rfl⟩
-  | pending md => iintro -; simp only [phaseTie]; iempintro
+  | pending md => exact absurd rfl (hnp md)
 
 end minv
 

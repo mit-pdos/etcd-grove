@@ -144,57 +144,54 @@ theorem dataFresh_updH (γ : GName) (b1 b2 b : DbFresh) :
   unfold dataFresh
   exact dghostVar_update_halves (some b) γ (some b1) (some b2)
 
-/-- (#92 C6 (b2); P15 fix, the lead 2026-12-11) **The payload at `(D0, D0)` out of what is left**: keyed by the
-generation's mark, the lifecycle's payload; at `∅` (the shot arm's empty data, or the unkeyed arm at `∅`, whose
-`KBc0 ∅ ∅` is dropped to the owner's side, `KBdrop0`), the payload made from the arm's own owner side `cl.KBown` by
-`KBfresh` (`□ (cl.KBown ==∗ cl.KBc ∅ ∅)`, the open's input until E rules on P15 (iii); was a separate `cl.KBc ∅ ∅`,
-false: the lineage's pin has only two halves, the member invariant's and the one every arm of `dataKBLeftU` holds).
-The return gives `dataKBLeftU` back (at `∅` through `KBc_0` and, in the owner arms, `KBdrop0`). The unkeyed arm at a
-non-empty `D0` is refuted by the shot. -/
+/-- (#92 C6 (b2); P15 fix, the lead 2026-12-11; Rk0 amendment, E #92 7616683280) **The payload at `(D0, D0)` out of
+what is left**: keyed by the generation's mark, the lifecycle's payload (at the data `getD ∅`, `∅` included); at `∅`
+from the keyed owner's arm with its own first payload's input, or from the unkeyed arm with code's `cl.Rk0` (whose
+`KBc0 ∅ ∅` is dropped to the owner's side, `KBdrop0`), the payload made by the open's fresh law
+`□ (cl.KBown ∗ cl.Rk0 ==∗ cl.KBc ∅ ∅)` (`btfOpenRes`), the generation's mark shot. The return gives `dataKBLeftU` back
+keyed (an aborted open's lend: code's loop then holds the shot, `dataUkShot g`, so that its retry needs no `Rk0`). The
+unkeyed arm with code's shot is refuted. -/
 theorem dataKBLeftU_lendE (cl : DataCl GF) (g : DataG) (d : DataAbs) (D0 : backend.Data) (hD0 : d.db.getD ∅ = D0) :
-    dataKBLeftU cl g d ∗ □ (cl.KBown ==∗ cl.KBc ∅ ∅) ∗ (dataUkShot g ∨ ⌜D0 = ∅⌝) ⊢
-      |==> (cl.KBc D0 D0 ∗ (cl.KBc D0 D0 -∗ dataKBLeftU cl g d)) := by
+    dataKBLeftU cl g d ∗ □ (cl.KBown ∗ cl.Rk0 ==∗ cl.KBc ∅ ∅) ∗ (dataUkShot g ∨ (⌜D0 = ∅⌝ ∗ cl.Rk0)) ⊢
+      |==> (cl.KBc D0 D0 ∗ dataUkShot g ∗ (cl.KBc D0 D0 -∗ dataKBLeftU cl g d)) := by
   unfold dataKBLeftU
-  iintro ⟨(⟨#Hs, (⟨%he, Hown⟩ | ⟨%Dk, %hk, HK⟩)⟩ | ⟨Hu, HL⟩), #Hfr, Hor⟩
+  iintro ⟨(⟨#Hs, (⟨%he, Hown, HR0⟩ | ⟨%Dk, %hk, HK⟩)⟩ | ⟨Hu, HL⟩), #Hfr, Hor⟩
   · have h0 : D0 = ∅ := hD0.symm.trans he
     subst h0
-    imod Hfr $$ Hown with HK
+    imod Hfr $$ [Hown HR0] with HK
+    · iframe Hown HR0
     imodintro
-    iframe HK
+    iframe HK Hs
     iintro HK
-    ihave HK := cl.KBc_0 ∅ ∅ $$ HK
-    ihave Hown := cl.KBdrop0 ∅ ∅ $$ HK
-    ileft; iframe Hs; ileft; iframe Hown; ipureintro; exact he
-  · have h0 : Dk = D0 := by rw [hk] at hD0; exact hD0
+    ileft; iframe Hs; iright; iexists ∅; iframe HK; ipureintro; exact he
+  · have h0 : Dk = D0 := hk.symm.trans hD0
     subst h0
     imodintro
-    iframe HK
+    iframe HK Hs
     iintro HK
     ileft; iframe Hs; iright; iexists Dk; iframe HK; ipureintro; exact hk
-  · icases Hor with (#Hs | %h0)
+  · icases Hor with (#Hs | ⟨%h0, HR⟩)
     · iexfalso
       unfold dataUkShot
       ihave %Hv := dghostVar_valid_2 g.γuk false (DFrac.own 1) true DFrac.discard $$ Hu Hs
       exfalso; exact absurd Hv.2 (by decide)
     · subst h0
-      unfold dataKBLeft
-      icases HL with (⟨%he, Hown⟩ | ⟨%D, %hD, HK0⟩)
-      · imod Hfr $$ Hown with HK
-        imodintro
-        iframe HK
-        iintro HK
-        ihave HK := cl.KBc_0 ∅ ∅ $$ HK
-        ihave Hown := cl.KBdrop0 ∅ ∅ $$ HK
-        iright; iframe Hu; ileft; iframe Hown; ipureintro; exact he
-      · have hD : D = ∅ := by rw [hD] at hD0; exact hD0
-        subst hD
-        ihave Hown := cl.KBdrop0 ∅ ∅ $$ HK0
-        imod Hfr $$ Hown with HK
-        imodintro
-        iframe HK
-        iintro HK
-        ihave HK := cl.KBc_0 ∅ ∅ $$ HK
-        iright; iframe Hu; iright; iexists ∅; iframe HK; ipureintro; exact hD
+      ihave Hown : iprop(cl.KBown) $$ [HL]
+      · unfold dataKBLeft
+        icases HL with (⟨-, Hown⟩ | ⟨%D, -, HK0⟩)
+        · iexact Hown
+        · iapply cl.KBdrop0 D D $$ HK0
+      imod Hfr $$ [Hown HR] with HK
+      · iframe Hown HR
+      imod dghostVar_update true g.γuk false $$ Hu with Hu
+      imod dghostVar_persist g.γuk 1 true $$ Hu with #Hs
+      imodintro
+      iframe HK
+      isplitr; · unfold dataUkShot; iexact Hs
+      iintro HK
+      ileft
+      isplitr; · unfold dataUkShot; iexact Hs
+      iright; iexists ∅; iframe HK; ipureintro; exact hD0
 
 /-- `crOut` at `.only [db]` is the claim at `crOutHA`, `db` absent before a create. -/
 theorem crOut_dbA (J : Ino) (h : NamesH) (q : DFrac) (oc : Option (Nat × Nat × Ino)) :
@@ -260,7 +257,8 @@ theorem btfOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : D
     (hfs : ∃ cf, theFs GF = some cf) (hpc : cl.C.preCreate ∅) (Qu : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
     (hQu : ∀ (y : Option (Nat × Nat × Fs.Ino) × Fs.Ino) (x' : Fs.Ino × DirCl × DataSub × backend.Data),
       dataFOpenW c cl g γt (dStep d) x' J y.2 D0 ⊢ Qu y) :
-    dataFOpenIn c cl g γt d x J0 i1 ∗ □ (cl.KBown ==∗ cl.KBc ∅ ∅) ∗ (dataUkShot g ∨ ⌜D0 = ∅⌝) ∗ memberInvX X cl c g γnm γhw γds ⊢
+    dataFOpenIn c cl g γt d x J0 i1 ∗ □ (cl.KBown ∗ cl.Rk0 ==∗ cl.KBc ∅ ∅) ∗ (dataUkShot g ∨ (⌜D0 = ∅⌝ ∗ cl.Rk0)) ∗
+      memberInvX X cl c g γnm γhw γds ⊢
       dataOpenUpdC (dataBkPath cfg) J h0 D0 (dataKB g.o cl) (dataICw g.o cl.IC) (dataOutw g.o cl.Out) fo.gic fo.gout g.γfo Qu (dataFPn J) := by
   obtain ⟨cf, hcf0⟩ := hfs
   haveI hneF : FsNoErrAll := by
@@ -272,13 +270,14 @@ theorem btfOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : D
   unfold memberInvX memberInvR compX
   dsimp only
   simp only [dataOpenUpdC, dataFOpenIn, onFs_eq]
-  iintro ⟨⟨Hs, Ha, Hvw, Hk, Hdr, Ht, Hlc, %γp, #Hsp⟩, #Hfr, #Hor, ⟨%Cm, %id, %γwf, %γt', %γrl, %KBs, -, -, #Hmi⟩⟩ %P %W %Pk HPn
+  iintro ⟨⟨Hs, Ha, Hvw, Hk, Hdr, Ht, Hlc, %γp, #Hsp⟩, #Hfr, Hor, ⟨%Cm, %id, %γwf, %γt', %γrl, %KBs, -, -, #Hmi⟩⟩ %P %W %Pk HPn
   iunfold dataFPn at HPn
   icases HPn with ⟨%hcoh, %n', #Hcl, %hwb⟩
   iapply Fs.osAUnc_coiter _ _ _ iprop(isDataStore c cl g γt ∗ ghostVar g.γa (1 : Qp).half d ∗
       dataView g (.first, J0, i1) ∗ dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Fs.Ino) ∗
-      ghostVar g.γdr (1 : Qp).half x ∗ token g.γfo ∗ £ 3) _ $$ [] [$Hs $Ha $Hvw $Hk $Hdr $Ht $Hlc]
-  iintro !> ⟨#Hs, Ha, Hvw, Hk, Hdr, Ht, Hlc⟩
+      ghostVar g.γdr (1 : Qp).half x ∗ token g.γfo ∗ £ 3 ∗ (dataUkShot g ∨ (⌜D0 = ∅⌝ ∗ cl.Rk0))) _ $$ []
+      [$Hs $Ha $Hvw $Hk $Hdr $Ht $Hlc $Hor]
+  iintro !> ⟨#Hs, Ha, Hvw, Hk, Hdr, Ht, Hlc, Hor⟩
   unfold Fs.osAUncPre
   iintro Hnc
   iunfold isDataStore at Hs
@@ -346,7 +345,7 @@ theorem btfOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : D
   · iframe Hfr Hdm
   subst hb1
   -- the payload at `(D0, D0)`: the lifecycle's, or the one beside it at `∅`
-  imod dataKBLeftU_lendE cl g d Dd hD0 $$ [HKL Hor] with ⟨HKc, HKback⟩
+  imod dataKBLeftU_lendE cl g d Dd hD0 $$ [HKL Hor] with ⟨HKc, #Hush, HKback⟩
   · iframe HKL Hfr Hor
   -- the row's file, lent
   isimp only [dataDbFirstF, dataDbFirst] at Hdbf
@@ -421,8 +420,10 @@ theorem btfOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : D
     imodintro
     try dsimp only
     iframe Ha Hvw Hk Hdr Ht Hlc
-    iunfold isDataStore
-    iframe Hinv HH
+    isplitr
+    · iunfold isDataStore
+      iframe Hinv HH
+    ileft; iexact Hush
   · -- commit: the record pinned, the body at `.opened` at the outcome
     iintro %xx
     rcases xx with ⟨oc, i'⟩
@@ -567,7 +568,7 @@ store's.) (#92 P15, E #92 7615595371) The three credits and the sync law are no 
 `bootFirstS` (its pre's `£ 3`, its premise `⊢ kbSyncI cl.KBc cl.Out`); the step law and `KBfresh` wait on P15's option
 2 + 3. -/
 def btfOpenRes (cl : DataCl GF) (g : DataG) : IProp GF :=
-  iprop(token g.γfo ∗ kbStepI cl.KBc cl.IC ∗ □ (cl.KBown ==∗ cl.KBc ∅ ∅))
+  iprop(token g.γfo ∗ kbStepI cl.KBc cl.IC ∗ □ (cl.KBown ∗ cl.Rk0 ==∗ cl.KBc ∅ ∅))
 
 /-- **The open's update output** (`Qc0`): code's witness after the commit at the outcome's inode, at the abstract
 state `dStep d`. -/
@@ -626,7 +627,7 @@ theorem btfOpenR (R : DataN → Fs.Ino × DirCl × DataSub × backend.Data → D
     (hdd : dc.dd = cfg.DataDir') (hnf : cfg.UnsafeNoFsync' = false)
     (hpc : ∀ D, bkImage.bkPreImage D → cl.C.preCreate D) (hsy : ⊢ kbSyncI cl.KBc cl.Out) (fo : DataFO GF)
     (hfo : fo.IC = cl.IC ∧ fo.Out = cl.Out) (d : DataAbs) :
-    btfFxR R dc cl g γt d ∗ (dataUkShot g ∨ ⌜btfD0 d = ∅⌝) ∗ btfOpenRes cl g ∗ £ 3 ∗ dataFOIn g fo ⊢
+    btfFxR R dc cl g γt d ∗ btfRkOut cl g d ∗ btfOpenRes cl g ∗ £ 3 ∗ dataFOIn g fo ⊢
       ∀ (P : backend.BParams) (W Pk : backend.BNames → IProp GF),
         backend.newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' (btfD0 d)
           (btfQc0R cfg dc cl g γt d) (btfQo0R cfg dc cl g γt d) P W Pk (btfMf cfg dc cl g γt fo) := by
@@ -640,7 +641,12 @@ theorem btfOpenR (R : DataN → Fs.Ino × DirCl × DataSub × backend.Data → D
     icases HR with ⟨%jm, %cm, %J, %h, -, Hpre, -⟩
     simp only [bootstrapBackend.existHalfPre, onFs_none hfs]
     iexfalso; iexact Hpre
-  iintro ⟨⟨#Hds, %x, Hc, %hp, HR, ⟨%X, %γnm, %γhw, %γds, #Hmi⟩, Hpin⟩, #Hor, Hres, Hlc, #Hsv, #Hso⟩
+  iintro ⟨⟨#Hds, %x, Hc, %hp, HR, ⟨%X, %γnm, %γhw, %γds, #Hmi⟩, Hpin⟩, Hrk, Hres, Hlc, #Hsv, #Hso⟩
+  ihave Hor : iprop(dataUkShot g ∨ (⌜btfD0 d = ∅⌝ ∗ cl.Rk0)) $$ [Hrk]
+  · unfold btfRkOut
+    icases Hrk with (⟨#Hs, -⟩ | H)
+    · ileft; iexact Hs
+    · iright; iexact H
   ihave HR := hR dc x d $$ HR
   iunfold btfRowsR at HR
   icases HR with ⟨%jm, %cm, %J, %h, %ht, Hpre, #HPn⟩
@@ -652,7 +658,7 @@ theorem btfOpenR (R : DataN → Fs.Ino × DirCl × DataSub × backend.Data → D
   ihave #Hsy := hsy
   ihave Hupd := btfOpenGlue cfg dc cl g fo γt d x J J0 i1 (btfD0 d) jm cm h X γnm γhw γds hx rfl hp.1 hfile hnone
     ⟨cf, hfs⟩ (hpc ∅ (.inl rfl)) (btfQc0R cfg dc cl g γt d)
-    (fun y x' => by unfold btfQc0R; iintro H; iexists x', J; iexact H) $$ [Hds Ha Hvw Hk Hdr Ht Hlc Hmi Hpin]
+    (fun y x' => by unfold btfQc0R; iintro H; iexists x', J; iexact H) $$ [Hds Ha Hvw Hk Hdr Ht Hlc Hmi Hpin Hor]
   · unfold dataFOpenIn
     iframe Hfr Hmi Hor
     iframe Hds Ha Hvw Hk Hdr Ht Hlc Hpin

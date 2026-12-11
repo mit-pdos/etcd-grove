@@ -181,7 +181,7 @@ theorem btfDataC_hSS (hnf : backend.FsNoErrAll) (hBS : bootstrapSnapshot.spec (G
       iprop(((dataFsnM dc cl g γt d ∗ dataOpenTok cl g ∗ (Fs.osInv ∗ Fs.osAboveInv)) ∨ btfFsnS dc cl g γt d) ∗
         E cfg dc cl g γt d))
     (hE : ∀ cfg dc cl g γt d, dataOpenTok cl g ∗ E cfg dc cl g γt d ⊢
-      ⌜d.pend = none ∧ Fs.DirFits dc.dd⌝ ∗ btfOpenE cfg cl g)
+      ⌜d.pend = none ∧ Fs.DirFits dc.dd⌝ ∗ cl.Rk0 ∗ btfOpenE cfg cl g)
     (hSSs : ∀ cfg dc cl g γt (a : WalA GF) (X : WalAbs → IProp GF) (γw γk γhw γhw2 γnm γds γtw : GName)
       (w : WalAbs) (d : DataAbs), dc.dd = cfg.DataDir' →
       bootFirstG.snap.law cfg
@@ -189,7 +189,7 @@ theorem btfDataC_hSS (hnf : backend.FsNoErrAll) (hBS : bootstrapSnapshot.spec (G
           walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w))
             (token γtw) ∗
           walRWF γw γk γhw γhw2 w none)
-        iprop((btfFx0 btfRowsC dc cl g γt d ∗ btfOpenE cfg cl g) ∗ walRWF γw γk γhw γhw2 w none)
+        iprop(((btfFx0 btfRowsC dc cl g γt d ∗ cl.Rk0) ∗ btfOpenE cfg cl g) ∗ walRWF γw γk γhw γhw2 w none)
         iprop(P.Fr cfg dc cl g γt))
     (hR0 : P.R0 = btfRowsC)
     (hFr : ∀ cfg dc cl g γt, snapDirInvH (config.snapDirOf dc.dd) dc.γd (dataImgG dc cl g) (dataRmG dc g) ⊢
@@ -215,7 +215,7 @@ theorem btfDataC_hSS (hnf : backend.FsNoErrAll) (hBS : bootstrapSnapshot.spec (G
     iapply HΦ; iexact Hpost
   ihave HE := hE cfg dc cl g γt d $$ [Htok HE]
   · iframe Htok HE
-  icases HE with ⟨%hpe, HoE⟩
+  icases HE with ⟨%hpe, HRk, HoE⟩
   obtain ⟨hpn, hfit⟩ := hpe
   iunfold memberInvXs at Hpm
   icases Hpm with ⟨%Cm, %id, %γwf, %γt', %γrl, %KBs, -, %hXs, #Hmi⟩
@@ -262,7 +262,7 @@ theorem btfDataC_hSS (hnf : backend.FsNoErrAll) (hBS : bootstrapSnapshot.spec (G
   · iunfold walRWF
     iframe Hγw Hh1 Hh2 Hk
     ipureintro; exact ⟨kf, hkf⟩
-  iframe HoE
+  iframe HoE HRk
   iunfold btfFx0
   iframe Hds
   iexists x'
@@ -334,7 +334,7 @@ theorem btfDataC_okC (P : BtFDataP GF) (hR0 : P.R0 = btfRowsC) (hR : P.R = btfRo
       ⊢ |==> E cfg dc cl g γt d)
     (hnf : backend.FsNoErrAll) (hBS : bootstrapSnapshot.spec (GF := GF) (hG := hG))
     (hE : ∀ cfg dc cl g γt d, dataOpenTok cl g ∗ E cfg dc cl g γt d ⊢
-      ⌜d.pend = none ∧ Fs.DirFits dc.dd⌝ ∗ btfOpenE cfg cl g)
+      ⌜d.pend = none ∧ Fs.DirFits dc.dd⌝ ∗ cl.Rk0 ∗ btfOpenE cfg cl g)
     (hSSs : ∀ cfg dc cl g γt (a : WalA GF) (X : WalAbs → IProp GF) (γw γk γhw γhw2 γnm γds γtw : GName)
       (w : WalAbs) (d : DataAbs), dc.dd = cfg.DataDir' →
       bootFirstG.snap.law cfg
@@ -342,7 +342,7 @@ theorem btfDataC_okC (P : BtFDataP GF) (hR0 : P.R0 = btfRowsC) (hR : P.R = btfRo
           walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w))
             (token γtw) ∗
           walRWF γw γk γhw γhw2 w none)
-        iprop((btfFx0 btfRowsC dc cl g γt d ∗ btfOpenE cfg cl g) ∗ walRWF γw γk γhw γhw2 w none)
+        iprop(((btfFx0 btfRowsC dc cl g γt d ∗ cl.Rk0) ∗ btfOpenE cfg cl g) ∗ walRWF γw γk γhw γhw2 w none)
         iprop(P.Fr cfg dc cl g γt))
     (hFr : ∀ cfg dc cl g γt, snapDirInvH (config.snapDirOf dc.dd) dc.γd (dataImgG dc cl g) (dataRmG dc g) ⊢
       P.Fr cfg dc cl g γt) :

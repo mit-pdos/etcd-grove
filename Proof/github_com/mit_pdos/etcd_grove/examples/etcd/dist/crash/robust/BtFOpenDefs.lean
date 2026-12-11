@@ -60,6 +60,29 @@ def btfFxR (R : DataN → Fs.Ino × DirCl × DataSub × backend.Data → DataAbs
     (∃ (X : WalAbs → IProp GF) (γnm γhw γds : GName), memberInvX X cl dc g γnm γhw γds) ∗
     ∃ γk : GName, dataPin g.γps γk)
 
+/-- (#92 P15 Rk0 route, the lead 2026-12-11; amendment E #92 7616683280) **Code's first payload's input at the
+open's data**: past the first start's re-key, the generation's mark shot at non-empty data; or, at the empty data, the
+first payload's input `cl.Rk0`, which the open's fresh payload spends (`btfOpenRes`'s `KBfresh`) and which refutes a
+removal of a keyed payload (`dataKBLeftU_out`). Go (etcd fork `ffcd2bf6`, `bootstrap.go:76-99`): one `wal.Exist` per run,
+the re-key on its `false` branch, the removal and `wal.Discard` on its `true` branch. -/
+def btfRkOut (cl : DataCl GF) (g : DataG) (d : DataAbs) : IProp GF :=
+  iprop((dataUkShot g ∗ ⌜btfD0 d ≠ ∅⌝) ∨ (⌜btfD0 d = ∅⌝ ∗ cl.Rk0))
+
+instance btfRkOut_timeless (cl : DataCl GF) (g : DataG) (d : DataAbs) : Timeless (btfRkOut (GF := GF) cl g d) := by
+  haveI := cl.hRk0t
+  unfold btfRkOut; infer_instance
+
+/-- At no backend, the first payload's input. -/
+theorem btfRkOut_none (cl : DataCl GF) (g : DataG) (d : DataAbs) (hdb : d.db = none) :
+    btfRkOut (GF := GF) cl g d ⊣⊢ cl.Rk0 := by
+  have h0 : btfD0 d = ∅ := by simp only [btfD0, hdb, Option.getD_none]
+  unfold btfRkOut
+  constructor
+  · iintro (⟨-, %h⟩ | ⟨-, H⟩)
+    · exact absurd h0 h
+    · iexact H
+  · iintro H; iright; iframe H; ipureintro; exact h0
+
 /-- Code's side after the snapshot step, at its row state, is the open's (touch-only dropped). -/
 theorem dataCodeFx_oR (c : DataN) (g : DataG) (d : DataAbs) (x : Fs.Ino × DirCl × DataSub × backend.Data) :
     dataCodeFx0 (GF := GF) c g d x ⊢ dataCodeFoR (GF := GF) c g d x := by

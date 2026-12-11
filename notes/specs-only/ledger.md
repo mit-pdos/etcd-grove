@@ -33045,7 +33045,8 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
 - **Implemented (2026-12-11, branch `d4-hsc-swap/2026-12-11`):** as written; `kbRun_rekeyF` and `compRestIAt_img`
   proved. One shape detail: `KBrekeyF` names `monoNatLbOwn`/`monoNatAuthOwn`, so `DataClF`, `CompP` and `CompPKArgs` take
   `[AllG GF]` (the ghost-state instance, at the member the global context's); no statement's content changes by it.
-- **Merged with P15 2 + 3 (2026-12-11, d4-hsc-p15):** `KBrekeyF : KBc γ D D ∗ □ Img γr ρ D ∗ monoNatLbOwn q (idx D) ∗
+- **Merged with P15 2 + 3 (2026-12-11, d4-hsc-p15; E OK #92 7616850091, with `Ph` removed and `srvBuiltSK`'s lent arms at
+  `∃ Rm` for lean's 3-field `SrvLent`):** `KBrekeyF : KBc γ D D ∗ □ Img γr ρ D ∗ monoNatLbOwn q (idx D) ∗
   monoNatAuthOwn p 1 0 ∗ monoNatAuthOwn ph 1 0 ⊢ |==> KBk γ (keyOf γr ρ q p ph) D D` (the payload's phase authority at the
   fresh key; witness `kbRun_rekeyF` over `kbRunK`, born at phase 2); `compK`'s `.crashed` floors gain `∗ monoNatAuthOwn
   n.γph 1 0` (`memBootR.law` takes it, P15).
