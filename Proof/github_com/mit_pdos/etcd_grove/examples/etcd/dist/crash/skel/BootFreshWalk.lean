@@ -74,14 +74,14 @@ theorem walDiscard_member (W : WalUI GF) (cfg : go_etcd_io.etcd.server.v3.config
     (hS : walU.Discard.spec W cfg) (hdi : IF_discard.law K) (hM : (↑memberUN : CoPset) ⊆ W.M) (d0 : DA)
     (hd0 : d0.db = .none ∧ d0.pend = .none) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk cfg.Logger' ∗
-        W.isWalStoreU γw ∗ W.walSeenU γw ∗ memberInvU K RH WH cl id γw γd γc γt γa ∗ bootPreU γd γc d0 }}
+        W.walSeenU γw ∗ memberInvU K RH WH cl id γw γd γc γt γa ∗ bootPreU γd γc d0 }}
       (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Discard)) (Val #cfg.Logger'))
         (Val #cfg.DedicatedWALDir'))
     {{ (err : GoInterface), RET #err;
         ⌜err = GoInterface.nil⌝ ∗ W.isWalStoreU γw ∗ bootPreU γd γc d0 }} := by
-  iintro %Φ ⟨#Hpkg, #Hz, Hs, Hseen, #Hmi, Hb⟩ HΦ
-  iapply (hS γw (fun _ _ => bootPreU (GF := GF) γd γc d0)) $$ [Hs Hseen Hb]
-  · iframe Hpkg Hz Hs Hseen
+  iintro %Φ ⟨#Hpkg, #Hz, Hseen, #Hmi, Hb⟩ HΦ
+  iapply (hS γw (fun _ _ => bootPreU (GF := GF) γd γc d0)) $$ [Hseen Hb]
+  · iframe Hpkg Hz Hseen
     iapply memberU_discardUpd K hdi RH WH cl id γw γd γc γt γa d0 hd0 W.M hM $$ Hmi Hb
   · inext
     iintro %err ⟨%he, Hs, %w, Hb⟩
@@ -98,7 +98,7 @@ theorem bootstrapBackend_member (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3
         D.isDataStoreU γd ∗ memberInvU K RH WH cl id γw γd γc γt γa ∗ bootPreU γd γc d0 }}
       (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #false))
     {{ (bk : Loc) (err : GoInterface), RET (PairV #bk #err);
-        ⌜err = GoInterface.nil⌝ ∗ D.backendU γd bk ∗ bootPreU γd γc (openStep d0) }} := by
+        ⌜err = GoInterface.nil⌝ ∗ D.isDataStoreU γd ∗ D.backendU γd bk ∗ bootPreU γd γc (openStep d0) }} := by
   iintro %Φ ⟨#Hpkg, #Hz, Hs, #Hmi, Hb⟩ HΦ
   iapply (hS γd (fun _ _ => bootPreU (GF := GF) γd γc (openStep d0))) $$ [Hs Hb]
   · iframe Hpkg Hz Hs
@@ -106,9 +106,9 @@ theorem bootstrapBackend_member (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3
     · iapply (hcert γd)
     iapply memberU_dataUpd K RH WH cl id γw γd γc γt γa d0 openStep hop D.M hM $$ Hmi Hb
   · inext
-    iintro %bk %err ⟨%he, Hbk, %d, Hb⟩
+    iintro %bk %err ⟨%he, Hs, Hbk, %d, Hb⟩
     iapply HΦ
-    iframe Hbk Hb
+    iframe Hs Hbk Hb
     ipureintro; exact he
 
 /-- **`wal.Create` at the member** (I-W, I-F, I-S; `bootstrapNewWAL`, `wal.go:102-283`, committed at `pdir.Close`'s
