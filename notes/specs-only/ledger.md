@@ -32885,7 +32885,8 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
 
 ### 2026-12-11 #92 P15 option 2 + 3 (the payload's certificate per key: a phase name, `kbIC`, `KBstep`/`KBfresh`/`KBout`)
 - **Spec:** `DataClF` (CompRealize: `keyOf` gains a fifth name; new fields `Pk`, `Ph`, `KBfresh`, `KBstep`, `KBout`;
-  `KBrekeyN` takes `Pk c`, `KBrekeyI` takes `Ph c`); `CompRN` (new name `γph`); `DataCl` (DataRep: new field `Rk0`,
+  `KBrekeyN` takes `Pk c`, `KBrekeyI` takes `Ph c`; after S3's merge, `KBrekeyF` takes the phase authority
+  `monoNatAuthOwn ph 1 0` at the key `keyOf γr ρ q p ph`, and `Ph` is gone); `CompRN` (new name `γph`); `DataCl` (DataRep: new field `Rk0`,
   taken by `KBrekey0`); the first-start instance's `Fx`, re-key and open lend (BtFRekey, BtFOpenC: `Rk0`); `memBootFK.law` (CompLaws: a `monoNatAuthOwn
   n.γph 1 0` authority beside γq/γpf's); `memBootR.law` (RestartComp: the re-key's `Ph κn`); the witness
   (KBnoneWitness: `SrvCKey` with γph, `kbRunK`, `kbBorn`, `kbIC`, `ICk := kbIC`).
@@ -32917,8 +32918,7 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   bootstrap.go:76-99): there is one `wal.Exist` per run (:76); the removal and Discard happen only on its true branch
   with an unsaved WAL (:89-99); the re-key happens only on its false branch (`hNoWal`); and g is per boot
   (`dataBootF_rows`, CompLaws:616). Code knows which branch it is on, so it keeps `Rk0` for whichever of the re-key or
-  the fresh open runs. Amendment (the lead OK 2026-12-11, posted to E as an amendment to the Rk0 notice; landing
-  waits for E's ack): the open's retry loop (`btfOpenGlue`'s `Fs.osAUnc_coiter`) hands an aborted lend back through
+  the fresh open runs. Amendment (E OK #92 7616683280, superseding 7616410017's "`dataKBLeftU` unchanged"): the open's retry loop (`btfOpenGlue`'s `Fs.osAUnc_coiter`) hands an aborted lend back through
   `dataKBLeftU_lendE`'s return, and a one-shot `Rk0` spent on the first try is gone at the retry. So `dataKBLeftU`'s
   keyed arm may sit at ∅: `dataUkShot g ∗ ((⌜getD ∅ = ∅⌝ ∗ KBown ∗ Rk0) ∨ ∃ D, ⌜getD ∅ = D⌝ ∗ KBc D D)`; an aborted
   lend returns its `KBc ∅ ∅` keyed (shooting γuk from the unkeyed arm), and code's loop resource becomes
@@ -33045,3 +33045,7 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
 - **Implemented (2026-12-11, branch `d4-hsc-swap/2026-12-11`):** as written; `kbRun_rekeyF` and `compRestIAt_img`
   proved. One shape detail: `KBrekeyF` names `monoNatLbOwn`/`monoNatAuthOwn`, so `DataClF`, `CompP` and `CompPKArgs` take
   `[AllG GF]` (the ghost-state instance, at the member the global context's); no statement's content changes by it.
+- **Merged with P15 2 + 3 (2026-12-11, d4-hsc-p15):** `KBrekeyF : KBc γ D D ∗ □ Img γr ρ D ∗ monoNatLbOwn q (idx D) ∗
+  monoNatAuthOwn p 1 0 ∗ monoNatAuthOwn ph 1 0 ⊢ |==> KBk γ (keyOf γr ρ q p ph) D D` (the payload's phase authority at the
+  fresh key; witness `kbRun_rekeyF` over `kbRunK`, born at phase 2); `compK`'s `.crashed` floors gain `∗ monoNatAuthOwn
+  n.γph 1 0` (`memBootR.law` takes it, P15).
