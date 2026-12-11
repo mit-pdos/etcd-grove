@@ -1522,20 +1522,58 @@ theorem dataSplitM0 (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (Jv i
   rw [← hval]
   exact (hmt' jm cm _ rfl).1
 
+/-- `dataFirstAcc` with code's half of the abstract state: the body opened is at that state. -/
+theorem dataFirstAccA (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (E : CoPset) (hE : ↑dataN ⊆ E)
+    (Jv iv : Ino) (d : DataAbs) :
+    ⊢ isDataStore c cl g γt -∗ notCrashed -∗ dataView g (DataPh.first, Jv, iv) -∗ ghostVar g.γa (1 : Qp).half d
+      ={E, E \ ↑dataN}=∗
+      notCrashed ∗ dataView g (DataPh.first, Jv, iv) ∗ ghostVar g.γa (1 : Qp).half d ∗ dataBodyAt c cl g d .first ∗
+        (dataBodyAt c cl g d .first ={E \ ↑dataN, E}=∗ True) := by
+  iintro #Hs Hnc Hvw Ha
+  iunfold isDataStore at Hs
+  icases Hs with ⟨#Hinv, -⟩
+  imod inv_acc hE $$ Hinv with ⟨Hi, Hclose⟩
+  imod Hi with (Hrep | ⟨#Hcr, -⟩)
+  rotate_left
+  · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+  iunfold dataRep at Hrep
+  icases Hrep with ⟨%d', Hw, %ph, Hbody⟩
+  icases ghostVar_agree g.γa _ _ _ _ $$ Ha Hw with %hd
+  subst hd
+  icases dataBody_view c cl g d ph $$ Hbody with ⟨%bv, %hph, Hbv, Hbk⟩
+  icases dataView_agree g _ bv $$ Hvw Hbv with %hv
+  subst hv
+  ihave Hbody := Hbk $$ Hbv
+  simp only at hph
+  subst hph
+  imodintro
+  iframe Hnc Hvw Ha Hbody
+  iintro Hb
+  iapply Hclose
+  inext
+  ileft
+  iunfold dataRep
+  iexists d
+  iframe Hw
+  iexists DataPh.first
+  iexact Hb
+
 /-- (hSS, after the return) **The made row's crash promise, read**: at a row naming the snapshot directory with the pin
-set (`dataSnapsW_pinned`: out of the window), the body's `dataMkDur` at its commit bound `n`, with `osCommitLb n`; the
-store unchanged. What `crashLeaves_member_of_mkDur`/`crashLeaves_snap_of_mkDur` turn into the spine's crash promises. -/
+set (`dataSnapsW_pinned`: out of the window), the body's `dataMkDur` at its commit bound `n`, with `osCommitLb n`, and the body's `dataGoneTie` at code's
+abstract state `d`; the store unchanged. What `crashLeaves_member_of_mkDur`/`crashLeaves_snap_of_mkDur` turn into the spine's crash promises. -/
 theorem dataMkDurP (c : DataN) (cl : DataCl GF) (g : DataG) (γt γk : GName) (Jv iv jd : Ino) (cd : DirCl) (jm : Ino)
-    (cm : DirCl) (js : Ino) (hs : NamesH) (Dd : backend.Data) :
+    (cm : DirCl) (js : Ino) (hs : NamesH) (Dd : backend.Data) (d : DataAbs) :
     ⊢ isDataStore c cl g γt -∗ notCrashed -∗ dataView g (DataPh.first, Jv, iv) -∗ dataPin g.γps γk -∗
+      ghostVar g.γa (1 : Qp).half d -∗
       ghostVar g.γdr (1 : Qp).half
         ((jd, cd, (some (jm, cm, some (js, hs)) : DataSub), Dd) : Ino × DirCl × DataSub × backend.Data) ={⊤}=∗
-      notCrashed ∗ dataView g (DataPh.first, Jv, iv) ∗
+      notCrashed ∗ dataView g (DataPh.first, Jv, iv) ∗ ghostVar g.γa (1 : Qp).half d ∗
       ghostVar g.γdr (1 : Qp).half
         ((jd, cd, (some (jm, cm, some (js, hs)) : DataSub), Dd) : Ino × DirCl × DataSub × backend.Data) ∗
-      ∃ n : Nat, osCommitLb n ∗ ⌜dataMkDur jd cd (some (jm, cm, some (js, hs))) n⌝ := by
-  iintro #Hs Hnc Hvw #Hpin Hdr
-  imod dataFirstAcc c cl g γt ⊤ CoPset.subseteq_top Jv iv $$ Hs Hnc Hvw with ⟨Hnc, Hvw, %d, Hb, Hcl⟩
+      ∃ n : Nat, osCommitLb n ∗ ⌜dataMkDur jd cd (some (jm, cm, some (js, hs))) n ∧
+        dataGoneTie jd cd (some (jm, cm, some (js, hs))) n d⌝ := by
+  iintro #Hs Hnc Hvw #Hpin Ha Hdr
+  imod dataFirstAccA c cl g γt ⊤ CoPset.subseteq_top Jv iv d $$ Hs Hnc Hvw Ha with ⟨Hnc, Hvw, Ha, Hb, Hcl⟩
   icases dataFirst_openW c cl g d _ $$ Hb Hdr with
     ⟨Hdr, %blank, %jdb, %cdb, %msb, %n, %Ddb, %w, %hp, Hcdb, Hsr, #Hcn, Hdr2, Hdbf, Hsnaps, Hback⟩
   icases ghostVar_agree g.γdr _ _ _ _ $$ Hdr Hdr2 with %hxe
@@ -1556,10 +1594,10 @@ theorem dataMkDurP (c : DataN) (cl : DataCl GF) (g : DataG) (γt γk : GName) (J
     Hcdb Hsr Hcn Hdr2 Hdbf Hsnaps
   imod Hcl $$ Hbody with -
   imodintro
-  iframe Hnc Hvw Hdr
+  iframe Hnc Hvw Ha Hdr
   iexists n
   iframe Hcn
-  ipureintro; exact hmk0
+  ipureintro; exact ⟨hmk0, hgone⟩
 
 /-- (the return, D30 (1)) **The durable spine `member/snap` from discarded claims**: `codeSpine_discard` with code's
 claims already discarded (the call's paths used shares of them first). -/
@@ -1620,7 +1658,8 @@ theorem dataSnapStepS [FsNoErrAll] (hBS : bootstrapSnapshot.spec (GF := GF) (hG 
         (∃ q : Qp, osCallPerm (callKey c.R c.dd) q) ∗
         ∃ x' : Ino × DirCl × DataSub × backend.Data, ghostVar g.γdr (1 : Qp).half x' ∗
           ∃ (jm : Ino) (cm : DirCl) (J : Ino) (h : NamesH),
-          ⌜x'.1 = jd ∧ x'.2.2.1 = some (jm, cm, some (J, h)) ∧ h.cur !! go!"db" = none⌝ ∗
+          ⌜x'.1 = jd ∧ x'.2.2.1 = some (jm, cm, some (J, h)) ∧ h.cur !! go!"db" = none ∧
+            (d.db.getD ∅ = ∅ ∨ d.pend = some ∅)⌝ ∗
           (∃ n : Nat, osCommitLb n ∗ ⌜h.next ≤ n⌝) ∗
           osPathS c.R (config.snapDirOf c.dd) DFrac.discard J ∗
           (∃ qc : Qp, osCallPerm (callKey c.R (config.snapDirOf c.dd)) qc) ∗
@@ -1745,7 +1784,21 @@ theorem dataSnapStepS [FsNoErrAll] (hBS : bootstrapSnapshot.spec (GF := GF) (hG 
     $$ Hs Hnc Hos Hlb HLdJ Hjs Hsn HpS HcS Htake with ⟨Hnc, Hvw, Hsn, HQt, %γk, #Hpin, Hh, Hdr, Hdb⟩
   -- the made row's crash promise, and the spine
   imod dataMkDurP c cl g γt γk Jv iv jd (DirCl.split go!"member" h1 h2d) jm (DirCl.split go!"snap" hm' h2m) js
-      (hs.restrict js (.only [go!"db"])) Dd $$ Hs Hnc Hvw Hpin Hdr with ⟨Hnc, Hvw, Hdr, %nb, #Hcnb, %hmk⟩
+      (hs.restrict js (.only [go!"db"])) Dd d $$ Hs Hnc Hvw Hpin Ha Hdr
+    with ⟨Hnc, Hvw, Ha, Hdr, %nb, #Hcnb, %hmkg⟩
+  obtain ⟨hmk, hgone⟩ := hmkg
+  -- (btfs3) the abstract `db` at the return: the made row's `db` names nothing, so the gone tie at "keep all"
+  imod Fs.osNames_histCoh c.R js (.only [go!"db"]) _ (hs.restrict js (.only [go!"db"])) CoPset.subseteq_top
+    $$ Hsi Hdb with ⟨Hdb, %hcdb⟩
+  have hdbC : (hs.restrict js (.only [go!"db"])).cur !! go!"db" = none := by
+    show restrictN (.only [go!"db"]) hs.cur !! go!"db" = none
+    rw [restrictN_lookup _ _ _ (by simp [NameSet.Mem]), hJdb']
+  have hdb0 : d.db.getD ∅ = ∅ ∨ d.pend = some ∅ := by
+    refine hgone (fun _ => True) (fun _ _ _ _ _ _ _ => trivial) ?_
+    show _ ∨ _ ∨ _
+    right; right
+    rw [hcdb.2 (fun _ => True) (fun _ _ => trivial) go!"db" (by simp [NameSet.Mem])]
+    exact hdbC
   imod crashK.osNames_persist jd (.only [go!"member"]) _ _ $$ Hmb with #Hd1
   imod crashK.osNames_persist jm (.only [go!"snap"]) _ _ $$ HsB with #Hd2
   ihave #Hsp := codeSpine_disc jd jm js h1 hm' nb hmj hJ1 (crashLeaves_member_of_mkDur hmk)
@@ -1784,9 +1837,7 @@ theorem dataSnapStepS [FsNoErrAll] (hBS : bootstrapSnapshot.spec (GF := GF) (hG 
   iframe HpSD Hdb
   isplitr
   · ipureintro
-    refine ⟨rfl, rfl, ?_⟩
-    show restrictN (.only [go!"db"]) hs.cur !! go!"db" = none
-    rw [restrictN_lookup _ _ _ (by simp [NameSet.Mem]), hJdb']
+    exact ⟨rfl, rfl, hdbC, hdb0⟩
   isplitr
   · iexists n; iframe Hlb; ipureintro; exact restrictDb_next hw
   iexists (1 : Qp).half.half; iexact HcS2
@@ -1809,7 +1860,8 @@ theorem dataSnapStepS_fsnM [FsNoErrAll] (hBS : bootstrapSnapshot.spec (GF := GF)
         (∃ q : Qp, osCallPerm (callKey c.R c.dd) q) ∗
         ∃ x' : Ino × DirCl × DataSub × backend.Data, ghostVar g.γdr (1 : Qp).half x' ∗
           ∃ (jm : Ino) (cm : DirCl) (J : Ino) (h : NamesH),
-          ⌜x'.1 = jd ∧ x'.2.2.1 = some (jm, cm, some (J, h)) ∧ h.cur !! go!"db" = none⌝ ∗
+          ⌜x'.1 = jd ∧ x'.2.2.1 = some (jm, cm, some (J, h)) ∧ h.cur !! go!"db" = none ∧
+            (d.db.getD ∅ = ∅ ∨ d.pend = some ∅)⌝ ∗
           (∃ n : Nat, osCommitLb n ∗ ⌜h.next ≤ n⌝) ∗
           osPathS c.R (config.snapDirOf c.dd) DFrac.discard J ∗
           (∃ qc : Qp, osCallPerm (callKey c.R (config.snapDirOf c.dd)) qc) ∗
