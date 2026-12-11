@@ -55,7 +55,9 @@ theorem walRunRep_view (a : WalA GF) (i : Nat) (p : Bool) (x : Option (List w8))
     (w : Perennial.EtcdGrove.Robust.WalAbs) :
     walRunRep a i p false x w ⊢ (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
       iprop(∃ o : Option WalDur, WalFs.walDirIsI a.dir i o ∗
-        ⌜o.isSome = p ∧ ∀ d, o = some d → walNoSaveD d⌝ ∗ (⌜o = none⌝ ∨ WalFs.walCleanI a.dir i) ∗
+        ⌜o.isSome = p ∧ (∀ d, o = some d → walNoSaveD d) ∧
+          (walIsMade w = true → x.isSome = true → ∀ d, o = some d → d.named = true)⌝ ∗
+        (⌜o = none⌝ ∨ WalFs.walCleanI a.dir i) ∗
         (WalFs.walDirIsI a.dir i o -∗ walRunRep a i p false x w))) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
@@ -64,7 +66,7 @@ theorem walRunRep_view (a : WalA GF) (i : Nat) (p : Bool) (x : Option (List w8))
     iexists o
     iframe Hd Hcl
     isplitr
-    · ipureintro; exact ⟨ho.2.1, ho.1⟩
+    · ipureintro; exact ⟨ho.2.1, ho.1, fun h => by cases h⟩
     iintro Hd
     iexists o
     iframe Hd Hcl
@@ -77,7 +79,8 @@ theorem walRunRep_view (a : WalA GF) (i : Nat) (p : Bool) (x : Option (List w8))
     iunfold WalFs.walDiskAtI at Hd
     iframe Hd
     isplitr
-    · ipureintro; exact ⟨hm.2 ▸ rfl, fun d' h => by cases h; exact hd.1⟩
+    · ipureintro
+      exact ⟨hm.2 ▸ rfl, fun d' h => by cases h; exact hd.1, fun _ hx d' h => by cases h; exact hd.2.2 hx⟩
     isplitr
     · iright; iexact Hcl
     iintro Hd
@@ -104,7 +107,8 @@ variable [sem : go.Semantics] [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.A
 /-- What a read's update gives back: the pin and the handed bit's halves, and the view's facts. -/
 def viewQ (γw : GName) (i : Nat) (p m : Bool) (x : Option (List w8)) (o : Option WalDur) : IProp GF :=
   iprop(ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half (i, p, m, x) ∗
-    ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half false ∗ ⌜o.isSome = p ∧ ∀ d, o = some d → walNoSaveD d⌝)
+    ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half false ∗ ⌜o.isSome = p ∧ (∀ d, o = some d → walNoSaveD d) ∧
+      (m = true → x.isSome = true → ∀ d, o = some d → d.named = true)⌝)
 
 /-- **A read's update served by the store** (I-F; the crash-aware shape of `wal.Exist.spec`/`wal.Unsaved.spec`): at
 the pinned incarnation `i`, the view is the representation's (`walRunRep_view`, the store not handed), unchanged. -/
@@ -219,6 +223,106 @@ theorem walStore_clean (a : WalA GF) (γw : GName) (i : Nat) (m : Bool) (x : Opt
 
 end viewau
 
+section raise
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics] [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
+
+/-- `walN` is outside the store's invariant. -/
+theorem walN_sub_notStore : (↑WalFs.walN : CoPset) ⊆ (⊤ : CoPset) \ ↑walStoreUN := by
+  have h : (↑walStoreUN : CoPset) ## ↑WalFs.walN := ndot_ne_disjoint nroot (by decide)
+  intro q hq
+  exact Iris.Std.LawfulSet.mem_diff.2 ⟨CoPset.mem_full, fun hn => h q ⟨hn, hq⟩⟩
+
+/-- **`Exist`'s probe** (finding 3): at a created state, the store's view of the WAL is raised to named
+(`walDirIsI_raiseNamed`, from the durable name), and the pin's `x` set, which records it; so `Exist`'s `false` (an
+unnamed view, `wal.ExistFalseOk`) refutes the created state. -/
+theorem walStore_raise (a : WalA GF) (γw : GName) (i : Nat) (p m : Bool) (x : Option (List w8)) :
+    storeInv a γw -∗ Perennial.EtcdGrove.Robust.walAreaInv a -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+      ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half (i, p, m, x) -∗
+      ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half false ={⊤}=∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ ∃ x' : Option (List w8), ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half (i, p, m, x') ∗
+        ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half false ∗ ⌜m = true → p = true ∧ x'.isSome = true⌝ := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iintro #Hsi #Hai Hnc Hpin Hhd
+  iunfold storeInv at Hsi
+  imod inv_acc (show (↑walStoreUN : CoPset) ⊆ ⊤ from CoPset.subseteq_top) $$ Hsi with ⟨Hi, Hclose⟩
+  imod Hi with (Hb | ⟨#Hcr, -⟩)
+  rotate_left
+  · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+  iunfold storeBody at Hb
+  icases Hb with ⟨Hb, Hl⟩
+  iunfold storeCore at Hb
+  icases Hb with ⟨%w, %i', %p', %c, %x', Hw, Hrep, Hct, Hs, Hhs, %hc⟩
+  icases ghostVar_agree (auxOf γw).2.1 _ _ _ _ $$ Hpin Hs with %he
+  simp only [Prod.mk.injEq] at he
+  obtain ⟨rfl, rfl, hm, rfl⟩ := he
+  subst hm
+  icases ghostVar_agree (auxOf γw).2.2.1 _ _ _ _ $$ Hhd Hhs with %he
+  subst he
+  rcases w with _ | ⟨md, _ | ⟨c', H⟩, k⟩
+  · imod Hclose $$ [Hw Hrep Hct Hs Hhs Hl] with -
+    · inext; ileft
+      iunfold storeBody
+      isplitr [Hl]
+      · iunfold storeCore
+        iexists Perennial.EtcdGrove.Robust.WalAbs.none, i, p, false, x
+        iframe Hw Hrep Hct Hs Hhs
+        ipureintro; exact hc
+      · iexact Hl
+    imodintro
+    iframe Hnc
+    iexists x
+    iframe Hpin Hhd
+    ipureintro; intro h; cases h
+  · irevert Hrep
+    simp only [walRunRep]
+    iintro ⟨%hk, (⟨%d, Hd, #Hcl, #Hn, %hd⟩ | ⟨%hc', -⟩)⟩
+    rotate_left
+    · cases hc'
+    obtain ⟨rfl, rfl⟩ := hk
+    iunfold Perennial.EtcdGrove.Robust.walAreaInv at Hai
+    icases Hai with ⟨#Hinv, -, -⟩
+    iunfold WalFs.walDiskAtI at Hd
+    imod WalFs.walDirIsI_raiseNamed (L := hG.goose_localGS) walCodec walSrvMr a.R a.jr a.r ((⊤ : CoPset) \ ↑walStoreUN)
+      walN_sub_notStore a.dir i d $$ Hinv Hnc Hn Hd with ⟨Hnc, Hd⟩
+    imod ghostVar_update_halves (GF := GF)
+        ((i, true, true, some []) : Nat × Bool × Bool × Option (List w8)) (auxOf γw).2.1 _ _ $$ Hpin Hs
+      with ⟨Hpin, Hs⟩
+    imod Hclose $$ [Hw Hd Hct Hs Hhs Hl] with -
+    · inext; ileft
+      iunfold storeBody
+      isplitr [Hl]
+      · iunfold storeCore
+        iexists Perennial.EtcdGrove.Robust.WalAbs.made md [] 0, i, true, false, some ([] : List w8)
+        iframe Hw Hct Hhs
+        isplitl [Hd]
+        · simp only [walRunRep]
+          isplitr
+          · ipureintro; simp
+          ileft
+          iexists { d with named := true }
+          iunfold WalFs.walDiskAtI
+          iframe Hd Hcl Hn
+          ipureintro; exact ⟨hd.1, hd.2.1, fun _ => rfl⟩
+        isplitl [Hs]
+        · rw [show walIsMade (Perennial.EtcdGrove.Robust.WalAbs.made md [] 0) = true from rfl]; iexact Hs
+        ipureintro; exact hc
+      · iexact Hl
+    imodintro
+    iframe Hnc
+    iexists some ([] : List w8)
+    iframe Hhd
+    isplitl [Hpin]
+    · rw [show walIsMade (Perennial.EtcdGrove.Robust.WalAbs.made md [] 0) = true from rfl]; iexact Hpin
+    ipureintro; intro _; exact ⟨rfl, rfl⟩
+  · irevert Hrep
+    simp only [walRunRep]
+    iintro H; iexfalso; iexact H
+
+end raise
+
 /-! ## `Exist` (C2) -/
 
 section exist
@@ -234,22 +338,27 @@ theorem walU_exist
     (hEx : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF],
       wal.Exist.spec (GF := GF) walCodec walSrvMr)
     (ℓ : WalLoc) (dir : GoString) (hdir : dir = ℓ.dir) (γw : GName) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ isWalStoreU ℓ γw }}
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ walProbeU ℓ γw }}
       (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Exist)) (Val #dir))
     {{ (b : Bool), RET #b; (⌜b = false⌝ ∗ isWalStoreU ℓ γw) ∨ (⌜b = true⌝ ∗ walSeenU ℓ γw) }} := by
   subst hdir
   iintro %Φ ⟨#Hpkg, Hst⟩ HΦ
-  iunfold isWalStoreU at Hst
+  iunfold walProbeU at Hst
   icases Hst with ⟨%v, Hat, Hhd, Hk⟩
-  obtain ⟨i, p, m, x⟩ := v
+  obtain ⟨i, p, m, x0⟩ := v
   iunfold walStoreAt at Hat
   icases Hat with ⟨%a, %hp, #Hsi, #Hai, Hak, Hpin⟩
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iunfold walAreaFreshAK at Hak
   icases Hak with ⟨%hpa, #Hao, #Hdd, Hpath, Hres, Hcp, Htok⟩
   obtain ⟨hdir, hia, hca, hsp⟩ := hpa
-  ihave Hau := walStore_viewAU a γw i p m x $$ Hsi Hpin Hhd
   rw [← hdir]
+  iapply (wp_notCrashed_acc _ _ rfl)
+  iintro Hnc
+  imod walStore_raise a γw i p m x0 $$ Hsi Hai Hnc Hpin Hhd with ⟨Hnc, %x, Hpin, Hhd, %hx⟩
+  imodintro
+  iframe Hnc
+  ihave Hau := walStore_viewAU a γw i p m x $$ Hsi Hpin Hhd
   wp_apply (hEx a.R a.jr a.r a.dir go!"wal" (1 : Qp) (viewQ γw i p m x) i hia nameOk_wal)
     $$ [Hpath Hres Hcp Htok Hau] as %b ⟨Hpath, Hres, Hcp, Htok, %o, HQ, %hb, %hnb⟩
   · iframe; iframe #
@@ -258,11 +367,23 @@ theorem walU_exist
   iapply HΦ
   cases b with
   | false =>
+    have hm : m = false := by
+      cases m with
+      | false => rfl
+      | true =>
+        obtain ⟨hpt, hxs⟩ := hx rfl
+        obtain ⟨d, rfl⟩ : ∃ d, o = some d := Option.isSome_iff_exists.1 (ho.1.trans hpt)
+        rcases hb rfl with h | ⟨d', h, -, hn⟩
+        · cases h
+        · cases h
+          have := ho.2.2 rfl hxs _ rfl
+          rw [hn] at this; cases this
+    subst hm
     ileft
     isplitr
     · ipureintro; rfl
     iunfold isWalStoreU
-    iexists (i, p, m, x)
+    iexists i, p, x
     iframe Hhd Hk
     iunfold walStoreAt
     iexists a
@@ -335,7 +456,7 @@ theorem walU_unsaved
   iunfold viewQ at HQ
   icases HQ with ⟨Hpin, Hhd, %ho⟩
   have hd : ∃ d : WalDur, o = some d ∧ d.H = [] ∧ d.cut = 0 ∧ d.pur = 0 := by
-    obtain ⟨hs, hns⟩ := ho
+    obtain ⟨hs, hns, -⟩ := ho
     cases o with
     | none => simp at hs
     | some d =>
@@ -502,7 +623,7 @@ theorem walU_discAU1 (a : WalA GF) (γw : GName) (i : Nat) (m : Bool) (x : Optio
           · ipureintro
             refine ⟨fun d' hd' => ?_, rfl, fun _ h => by cases h⟩
             cases hd'
-            obtain ⟨h1, h2, h3, h4, h5⟩ := ho.2 d rfl
+            obtain ⟨h1, h2, h3, h4, h5⟩ := ho.2.1 d rfl
             exact ⟨h1, h2, h3, h4, h5⟩
           iright; iexact Hcl1
         isplitl [Hs]
@@ -653,7 +774,7 @@ theorem walU_discard
     isplitr
     · ipureintro; exact he
     iunfold isWalStoreU
-    iexists (i + 2, false, false, (none : Option (List w8)))
+    iexists i + 2, false, (none : Option (List w8))
     iframe Hhd Hk
     iunfold walStoreAt
     iexists a

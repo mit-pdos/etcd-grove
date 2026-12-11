@@ -89,12 +89,12 @@ theorem walNoSaveD_fresh (id cid : w64) : walNoSaveD (walDurFresh (walMetaEnc id
 /-- **The rename's update served by the store** (`wal.Create.spec`'s `walCreateU`, at `wal.go:227`; I-W, I-F): from
 the pinned view, the fresh WAL unnamed at the pinned incarnation, its metadata pinned; the client's update aborted
 (committed at the end), or, at a created state, committed here. -/
-theorem walU_createU (a : WalA GF) (γw : GName) (i : Nat) (p m : Bool) (x : Option (List w8)) (id cid : w64)
+theorem walU_createU (a : WalA GF) (γw : GName) (i : Nat) (p : Bool) (x : Option (List w8)) (id cid : w64)
     (Q : Perennial.EtcdGrove.Robust.WalAbs → Unit → IProp GF) :
     storeInv a γw ⊢ (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-      iprop(□ (createU γw (i, p, m, x) (walMetaEnc id cid) Q -∗
+      iprop(□ (createU γw (i, p, false, x) (walMetaEnc id cid) Q -∗
         walCreateU a.dir (walMetaEnc id cid) (fun _ => True) (createQ1 γw (walMetaEnc id cid) Q)
-          (createU γw (i, p, m, x) (walMetaEnc id cid) Q)))) := by
+          (createU γw (i, p, false, x) (walMetaEnc id cid) Q)))) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro #Hsi !> HU
   iunfold createU at HU
@@ -113,7 +113,6 @@ theorem walU_createU (a : WalA GF) (γw : GName) (i : Nat) (p m : Bool) (x : Opt
   icases ghostVar_agree (auxOf γw).2.1 _ _ _ _ $$ Hpin Hs with %he
   simp only [Prod.mk.injEq] at he
   obtain ⟨rfl, rfl, hm, rfl⟩ := he
-  subst hm
   icases ghostVar_agree (auxOf γw).2.2.1 _ _ _ _ $$ Hhd Hhs with %he
   subst he
   ihave Hacc := Fs.osAUncX_unfold _ _ _ _ $$ Hc
@@ -193,51 +192,8 @@ theorem walU_createU (a : WalA GF) (γw : GName) (i : Nat) (p m : Bool) (x : Opt
       · iexact Hc
       iframe Hhd
       iexact Hpin
-    · -- a created state: the client's update committed at the rename
-      icases Hnm with (%hf | #Hnm)
-      · simp_all
-      iunfold walAbsU at Hα Hw
-      imod ghostVar_update_halves (GF := GF) (Perennial.EtcdGrove.Robust.WalAbs.made (walMetaEnc id cid) [] 0)
-        γw _ _ $$ Hα Hw with ⟨Hα, Hw⟩
-      imod ghostVar_update_halves (GF := GF) true (auxOf γw).2.2.1 _ _ $$ Hhd Hhs with ⟨Hhd, Hhs⟩
-      imod ghostVar_update_halves (GF := GF)
-          ((i, true, true, some (walMetaEnc id cid)) : Nat × Bool × Bool × Option (List w8)) (auxOf γw).2.1 _ _
-          $$ Hpin Hs with ⟨Hpin, Hs⟩
-      icases Hccl with ⟨-, Hco⟩
-      imod Hco $$ %u [Hα Hhd] with HQ
-      · iunfold walHandedU
-        isplitl [Hα]
-        · iunfold walAbsU; iexact Hα
-        · iexact Hhd
-      imod Hclose $$ [Hw Hd' Hct Hs Hhs Hl] with -
-      · inext; ileft
-        iunfold storeBody
-        isplitr [Hl]
-        · iunfold storeCore
-          iexists Perennial.EtcdGrove.Robust.WalAbs.made (walMetaEnc id cid) [] 0, i, true, true,
-            some (walMetaEnc id cid)
-          iframe Hct Hhs
-          isplitl [Hw]
-          · iunfold walAbsU; iexact Hw
-          isplitl [Hd']
-          · simp only [walRunRep]
-            isplitr
-            · ipureintro; simp
-            ileft
-            iexists walDurFresh (walMetaEnc id cid)
-            iframe Hd' Hcl' Hnm
-            ipureintro; exact ⟨walNoSaveD_fresh id cid, rfl⟩
-          isplitl [Hs]
-          · rw [show walIsMade (Perennial.EtcdGrove.Robust.WalAbs.made (walMetaEnc id cid) [] 0) = true from rfl]
-            iexact Hs
-          ipureintro; intro _; exact ⟨_, rfl⟩
-        · iexact Hl
-      imodintro
-      iunfold createQ1
-      iright
-      isplitl [HQ]
-      · iexists x0; iexact HQ
-      iexact Hpin
+    · -- a created state: refuted by the pin (`isWalStoreU`: examined, not created)
+      rw [← hm] at hwm; cases hwm
 
 /-- The fresh WAL the rename left, at the pinned metadata `md`. -/
 theorem walRunRep_none_md (a : WalA GF) (i : Nat) (c : Bool) (md : List w8) :

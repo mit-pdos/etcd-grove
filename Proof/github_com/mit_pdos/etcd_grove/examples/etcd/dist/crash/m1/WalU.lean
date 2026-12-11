@@ -116,7 +116,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 
 /-- **The WAL at rest over the area `a`** (I-W, I-F; see the file header): at `none` no WAL or a blank clean one
-(`walRepC`'s first arm); at `made md [] 0` a blank clean WAL of metadata `md`, named durably (`walNamed`: a crash keeps it, `walNamed_crash_keep`); nothing else (no `Save` in
+(`walRepC`'s first arm); at `made md [] 0` a blank clean WAL of metadata `md`, named durably (`walNamed`: a crash keeps it, `walNamed_crash_keep`; its view named once the pin's `x` is set, `Exist`'s probe); nothing else (no `Save` in
 milestone 1). -/
 def walRestRep (a : WalA GF) : WalAbs → IProp GF
   | .none => walRepC a .none
@@ -137,7 +137,7 @@ def walRunRep (a : WalA GF) (i : Nat) (p c : Bool) (x : Option (List w8)) : WalA
         (⌜o = none⌝ ∨ WalFs.walCleanI a.dir i))
   | .made md [] m => letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
       iprop(⌜m = 0 ∧ p = true⌝ ∗ ((∃ d : WalDur, WalFs.walDiskAtI a.dir i d ∗ WalFs.walCleanI a.dir i ∗
-          WalFs.walNamed a.dir i ∗ ⌜walNoSaveD d ∧ d.metadata = md⌝) ∨
+          WalFs.walNamed a.dir i ∗ ⌜walNoSaveD d ∧ d.metadata = md ∧ (x.isSome = true → d.named = true)⌝) ∨
         (⌜c = true⌝ ∗ ∃ h : WalH GF, walHistH h [] true ∗ WalFs.walCleanI a.dir h.γ.inc ∗
           ⌜h.toWalA = a ∧ h.γ.inc = i ∧ h.md = md ∧ ∃ id cid : w64, md = walMetaEnc id cid⌝)))
   | .made _ (_ :: _) _ => iprop(False)
@@ -161,11 +161,12 @@ theorem walRunRep_of_rest (a : WalA GF) (w : WalAbs) : walRestRep a w ⊢ ∃ i 
     iframe Hd Hc
     ipureintro; exact ⟨ho, rfl, fun _ h => by cases h⟩
   · simp only [walRestRep, walRunRep]
-    iintro ⟨%hm, %i, %d, H⟩
+    iintro ⟨%hm, %i, %d, Hd, #Hcl, #Hn, %hd⟩
     iexists i, true
     isplitr
     · ipureintro; exact ⟨hm, rfl⟩
-    ileft; iexists d; iexact H
+    ileft; iexists d; iframe Hd Hcl Hn
+    ipureintro; exact ⟨hd.1, hd.2, fun h => by cases h⟩
   · simp only [walRestRep, walRunRep]
     iintro H; iexfalso; iexact H
 
@@ -241,10 +242,16 @@ def walStoreAt (ℓ : WalLoc) (γw : GName) (v : Nat × Bool × Bool × Option (
   iprop(∃ a : WalA GF, ⌜ℓ.ok a ∧ (letI := a.ext; Fs.FsNoErr)⌝ ∗ storeInv a γw ∗ walAreaInv a ∗
     walAreaFreshAK a ℓ.dir ∗ ghostVar (auxOf γw).2.1 (1 : Qp).half v)
 
-/-- **`isWalStoreU`** (`WalUI`): the store before `Create`, at any pin, with the handed bit's other half (clear:
-`Create` sets it) and the one-shot lend token. -/
-def isWalStoreU (ℓ : WalLoc) (γw : GName) : IProp GF :=
+/-- **`walProbeU`** (`WalUI`; WAL r2's finding 3): the store as `alloc` hands it out, not yet examined, at any pin,
+with the handed bit's other half (clear: `Create` sets it) and the one-shot lend token. -/
+def walProbeU (ℓ : WalLoc) (γw : GName) : IProp GF :=
   iprop(∃ v, walStoreAt ℓ γw v ∗ ghostVar (auxOf γw).2.2.1 (1 : Qp).half false ∗
+    token (GF := GF) (auxOf γw).2.2.2.1)
+
+/-- **`isWalStoreU`** (`WalUI`): the store examined and not created (`Exist`'s `false`, `Discard`'s return; what
+`Create` takes): the pin's made bit clear. -/
+def isWalStoreU (ℓ : WalLoc) (γw : GName) : IProp GF :=
+  iprop(∃ i p x, walStoreAt ℓ γw (i, p, false, x) ∗ ghostVar (auxOf γw).2.2.1 (1 : Qp).half false ∗
     token (GF := GF) (auxOf γw).2.2.2.1)
 
 /-- **`walSeenU`** (`WalUI`; the linear-seen shape of the fix of 2026-12-11): the store after `Exist`'s `true`, its pin
@@ -317,7 +324,8 @@ generation's names in the deployment's Go context (`atCtx L`, where the code run
 `go.Semantics`'s). -/
 def FW (ℓ : WalLoc) (L : GooseLocalGS GF) : WalUI GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
-  { isWalStoreU := isWalStoreU ℓ
+  { walProbeU := walProbeU ℓ
+    isWalStoreU := isWalStoreU ℓ
     walInvU := walInvU ℓ
     walSeenU := walSeenU ℓ
     walHandleU := fun γw w =>
@@ -366,7 +374,7 @@ the names encoding them (`ghostVar_alloc_strong`), the store's invariant over th
 bits clear), and the client's half, the store, its persistent part and its pre-handover token. -/
 theorem walU_alloc (ℓ : WalLoc) (w : WalAbs) (E : CoPset) :
     ⊢ walRestW (GF := GF) ℓ w ={E}=∗
-      ∃ γw : GName, walAbsU (GF := GF) γw (1 : Qp).half w ∗ isWalStoreU ℓ γw ∗ walInvU ℓ γw ∗ preW γw := by
+      ∃ γw : GName, walAbsU (GF := GF) γw (1 : Qp).half w ∗ walProbeU ℓ γw ∗ walInvU ℓ γw ∗ preW γw := by
   letI : Pos.Countable WalAbs := Perennial.EtcdGrove.Skel.Model.walAbs_countable
   iintro Hr
   iunfold walRestW at Hr
@@ -408,7 +416,7 @@ theorem walU_alloc (ℓ : WalLoc) (w : WalAbs) (E : CoPset) :
   isplitl [Hw2]
   · iunfold walAbsU; iexact Hw2
   isplitl [Hak Hs2 Hc2 Hk]
-  · iunfold isWalStoreU
+  · iunfold walProbeU
     rw [hx]
     iexists (i, pr, walIsMade w, (none : Option (List w8)))
     iframe Hc2 Hk
@@ -513,7 +521,7 @@ theorem walRunRep_crash (L2 : GooseLocalGS GF) (a : WalA GF) (W' : WalFs.WalGS G
       obtain ⟨hI0, hns⟩ := walNoSaveD_crash d hd.1 I k hIk.1 hIk.2
       iexists 0, { d with H := I, cut := k, unl := min d.unl I.length, pur := min d.pur I.length }
       iframe Hd' Hcl' Hn'
-      ipureintro; exact ⟨hns, hd.2⟩
+      ipureintro; exact ⟨hns, hd.2.1⟩
     · -- open as `h` at `Create`'s empty history
       obtain ⟨ha, -, hmd, id, cid, hid⟩ := hh
       subst ha
