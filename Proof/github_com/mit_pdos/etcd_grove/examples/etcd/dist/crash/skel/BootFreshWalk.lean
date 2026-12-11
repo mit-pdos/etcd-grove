@@ -100,7 +100,7 @@ theorem walDiscard_member (W : WalUI GF) (cfg : go_etcd_io.etcd.server.v3.config
       ipureintro; exact he
 
 /-- **`bootstrapBackend(cfg, false)` at the member** (I-F, I-B; `bootstrap.go:103`, `:322-345`; `IF_open.law`; the
-open's certificate from `bootCert.law`). -/
+open's certificate from `bootCert.law`). Error arm: the walk's exit (`dataU.bootstrapBackend.spec`'s note). -/
 theorem bootstrapBackend_member (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (hS : dataU.bootstrapBackend.spec D cfg) (hop : IF_open.law K) (hcert : bootCert.law D)
     (hM : (↑memberUN : CoPset) ⊆ D.M) (d0 : DA) (Lk : TLink GF) (Ir : backend.BNames → IProp GF) :
@@ -109,7 +109,8 @@ theorem bootstrapBackend_member (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3
         Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
       (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #false))
     {{ (bk : Loc) (err : GoInterface), RET (PairV #bk #err);
-        ⌜err = GoInterface.nil⌝ ∗ D.isDataStoreO γd ∗ D.backendU γd bk Lk Ir ∗ bootPreU γd γc (openStep d0) }} := by
+        (⌜err = GoInterface.nil⌝ ∗ D.isDataStoreO γd ∗ D.backendU γd bk Lk Ir ∗ bootPreU γd γc (openStep d0)) ∨
+        ⌜err ≠ GoInterface.nil⌝ }} := by
   iintro %Φ ⟨#Hpkg, #Hz, Hs, #Hmi, Hb, HLk, HIr⟩ HΦ
   iapply (hS γd (fun _ _ => bootPreU (GF := GF) γd γc (openStep d0)) Lk Ir) $$ [Hs Hb HLk HIr]
   · iframe Hpkg Hz Hs HLk HIr
@@ -117,10 +118,14 @@ theorem bootstrapBackend_member (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3
     · iapply (hcert γd)
     iapply memberU_dataUpd K RH WH cl id γw γd γc γt γa d0 openStep hop D.M hM $$ Hmi Hb
   · inext
-    iintro %bk %err ⟨%he, Hs, Hbk, %d, Hb⟩
+    iintro %bk %err Hr
     iapply HΦ
-    iframe Hs Hbk Hb
-    ipureintro; exact he
+    icases Hr with (⟨%he, Hs, Hbk, %d, Hb⟩ | %he)
+    · ileft
+      iframe Hs Hbk Hb
+      ipureintro; exact he
+    · iright
+      ipureintro; exact he
 
 /-- **`wal.Create` at the member** (I-W, I-F, I-S; `bootstrapNewWAL`, `wal.go:102-283`, committed at `pdir.Close`'s
 success after `:269`): the code's share and the store's mark deposited into arm `R` (`IF_createMOk.law`, the pin's
