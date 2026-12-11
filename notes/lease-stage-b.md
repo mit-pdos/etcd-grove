@@ -4688,3 +4688,28 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   primary arm). The first consumer stays S9's.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` (the temporary one
   at `lessor__Promote.lean` off).
+
+## pg78 (2026-12-11, promise ghost session 78: `leaseRenewAsPrimary`'s mint stopped at the lessor's pins; ledger pg78)
+
+- **Read:** pg77; ledger pg46, pg50, pg51, pg53 (the renewal mint's approved texts), pg77; design
+  `notes/lease-promise-ghost-s78.md` §2.3. pg77's (a)-(d) approved by E (#84 7613089422; condition: `lease.minTTLCfg_D_pos`
+  proved, not assumed), recorded in ledger pg77's decision line.
+- **Stopped (ledger pg78, decision pending), before any Lean edit:** the mint (`promiseOkK_renew`, `promiseK_mint`)
+  needs `srvWPins γr.kv γl` to read `Renew`'s `lessorWv γl k ids ε` as `srvW`/`srvWp`/`srvWg` (the `eo` record,
+  `promiseWitK`) and its `ttlRec` as `ttlK` (`ttlK_of_ttlRec`). The pins are only in the apply thread's
+  `lessorEpoch` (`E.LE`), never in the reader's view (`isServerReadM`, `srvLessorRd`). Proposed (A): `claimMineTie γk s
+  m`'s right arm `+ srvWPins γk γl` (produced by `leasePromote`, which holds them), `srvLeaseClaimInv s γcl γk` in
+  place of `D` (`D := γk.lt.D`), `srvWPins` moved down to `LeaseTimeGhost.lean`; the proof calls `Renew` at the tie's
+  `lp, γl` with `c := claim` (as `revokeExpiredLease`). fpwalk: `claimMineTie`, `srvLeaseClaimInv` 4 rows each
+  (`leaseTimeToLive`, `rangeStream`, `NewPeerHandler_dist`, `Serve_dist`), premise side; the specs 0.
+- **pg77's items here:** neither (c) (`E.mt`: `srvWlt` is at `γr.kv.lt.mt`) nor (d) (`promiseOkK_renew` has no
+  `hD`) is needed by the renewal mint; pg78 is a different item. `minTTLCfg_D_pos` checked provable from
+  `minTTLCfg`'s text (`leaseD` positive by its `if`). (a)-(d) not implemented (E: next session).
+- **Not done:** the approved `leaseRenewAsPrimary.spec` text (its post is unprovable without the pins), `oτ0` to
+  `waitLeaseAckWindow`, `LeaseRenew`.
+- **Builds:** none (no Lean edit). The tree is `aa541aa3b6`'s Lean (green per pg76).
+- **¬leasesNoExpiry consumers:** unchanged from pg58 (none discharges the guard; pass-throughs `promote_finishQ`,
+  `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`, `ApplyLeasePrimary`, `srvLessorEpoch`'s
+  primary arm). The first consumer stays S9's.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` (the temporary one
+  at `lessor__Promote.lean` off).

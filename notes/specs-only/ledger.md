@@ -36661,4 +36661,88 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   approved arm with the promise at `lease.grantTTL ρ.kv.lt.mt ttl` instead of the response's `t`: needs only (d) and
   the guard, but the client's promise must be at the TTL it reads (`TTL ↦□ t`); not proposed.
 - **Status:** stopped (pg77) before any Lean edit of step 4; `leaseRenewAsPrimary`'s mint (S8b) not started.
+- **Decision:** (a)-(d) approved (coordinator-E #84 7613089422, recorded pg78). E's condition on (d): `lease.minTTLCfg_D_pos`
+  is a **proved** lemma from `minTTLCfg`'s text, not an assumed law; if it cannot be proved, stop and write it up.
+
+## 2026-12-11 pg78 (S8b): `leaseRenewAsPrimary`'s mint has no route from the reader's view to the lessor's pins (stopped before any Lean edit)
+
+- **Spec:** S8b, `EtcdServer.leaseRenewAsPrimary.spec` (pg46 (A), approved #84 7604536531: binder `oτ0`, pre `+
+  lease.realTimeLbX oτ0`, nil arm `⌜err = nil⌝ ∗ (⌜γr.kv.lm = .revocable⌝ -∗ ⌜lease.xS3⌝ -∗ ∀ τ0 : Nat, ⌜oτ0 = some
+  τ0⌝ -∗ ∃ e : w64, validUntilUnderK γr.kv id e (promiseUntilK (τ0 : Rat) ttl))`), proof per design
+  `notes/lease-promise-ghost-s78.md` §2.3 ("`srvW`'s witness (`Renew`'s `□ lessorW` through the pins)", "`ttlK`
+  from the prefix", `promiseOkK_renew`, `promiseK_mint`). Fpwalk (`tmp/pg24/tcb.json`): the spec 0 rows (§2.5).
+  Not a `TopLevelRobustness` statement, `Link` hypothesis or axiom text. SpecPlan: no counterpart.
+- **What the mint needs and has.** `promiseOkK_renew γr.kv γl id ε claim …` (`LeaseTimeGhost.lean:863`) takes
+  `promiseWitK γr.kv id ε`, `uint.nat ε ↪[γr.kv.lt.eo]□ some γl`, `renewTok γl id (uint.nat ε) n x`, `stampOkK γr.kv
+  claim τc`, `ttlK γr.kv id ttl`, `uint.Z claim ≤ uint.Z ε`, `promiseUntilK τ0 ttl ≤ x.E`, `τ0 ≤ τc + D/(1+ρ)`.
+  `Renew`'s nil arm (applied pg49/pg76) gives `renewTok γl id ε n x`, `lessorWv γl k ids ε` with `id ∈ ids`, `c ≤ ε`
+  (at its `epochLb γl c`), `ttlRec γl id (sint.Z ttl)` and the `x.E` bound; `waitLeaseAckWindow`'s (pg52) gives
+  `stampOkK γr.kv claim τc` and the `τ0` bound (`claim ≠ 0` from the `claim == 0` check); `kvInv γr.raft γr.kv`
+  (`srvKVInvs`, in the reader's view) gives `inv promiseN` and the prefix's `Nodup` (`kvInv_grantIds_nodup`).
+- **Defect (found before any Lean edit): the lessor's pins at `γr.kv` reach no hypothesis of the proof.** Turning
+  `lessorWv γl k ids ε` into `srvW`/`srvWp`/`srvWg` (the `eo` record and `promiseWitK`'s prefix), and `ttlRec γl id
+  (sint.Z ttl)` into `ttlK γr.kv id ttl` (`ttlK_of_ttlRec`), needs `srvWPins γr.kv γl`
+  (`lessorTimePins γl (srvWl γr.kv) (srvWlp γr.kv) (srvWlg γr.kv) ∗ lessorTtlPin γl (srvWlt γr.kv)`, saved-predicate
+  agreement). The pins live only in `lessorEpoch γk l γl ε` (`InvApplier.lean:771`), inside `srvLessorEpoch`, the
+  apply thread's `E.LE` (in `apply.claimHalf`): exclusive, never in the reader's view. The spec's pre has
+  `isServerReadM au s E γr` (`srvReadFieldsAtM`: no pin), `srvLessorRd s γl` (`lessorInv lp γl`, no KV names) and
+  `lessorRdPoolB γl`. Second, smaller: `Renew`'s `c ≤ ε` needs `epochLb γl (uint.nat claim)` at the spec's `γl`;
+  the load's `claimMineTie s claim` gives `epochLb γl' (uint.nat claim)` at the tie's `γl'` (with the same `lp`,
+  by the `lessor` field), and nothing equates `γl'` with `γl` (`lessorPin γl lp` maps a name to a location, not
+  back). `revokeExpiredLease` meets the second by calling the lessor at the tie's `γl'`; the same works here
+  (`Renew`'s pool and `epochLb` from the tie, the bound from `lessorRdPoolB_elim`), so only the pins are missing.
+- **Not pg77's items.** The `E.mt` tie (pg77 (c)) is not needed: `ttlK_of_ttlRec` reads `srvWlt γr.kv`, at
+  `γr.kv.lt.mt` itself, so no apply environment's `mt` enters. `0 ≤ D` (pg77 (d)) is not needed:
+  `promiseOkK_renew` has no `hD`. `ttlK` from `ttlRec` is fine given the pin. (For the next session: (d)'s
+  `lease.minTTLCfg_D_pos` is provable from `minTTLCfg`'s text: its third conjunct is `sint.Z (config.leaseD x) =
+  D`, and `config.leaseD x = if 0 < sint.Z x then x else W64 1000000000` (`config/LeaseWindow.lean:30`).)
+- **Proposed change (for E): (A, recommended) the own claim's tie carries the server's pins at the KV names.**
+  ```lean
+  -- InvLeasePrimary.lean:108: `claimMineTie` gains the KV names and, in its right arm, the pins
+  def claimMineTie (γk : KVNames) (s : Loc) (m : w64) : IProp GF :=
+    iprop(⌜m = W64 0⌝ ∨ ∃ (lp : Loc) (γl : GName),
+      structFieldRef EtcdServer go!"lessor" s ↦□ lease.lessorIface lp ∗ lease.lessorInv lp γl ∗
+        lease.lessorRdPool γl ∗ lease.epochLb γl (uint.nat m) ∗ srvWPins γk γl)
+  -- InvLeasePrimary.lean:125: `srvLeaseClaimInv` takes the KV names in place of `D` (`D := γk.lt.D`)
+  def srvLeaseClaimInv (s : Loc) (γcl : GName) (γk : KVNames) : IProp GF :=
+    iprop(inv srvLeasePrimaryN iprop(∃ (pl : Loc) (m c : w64),
+        sync.atomic.ownPointer (T' := leaseClaim) (srvClaimLatestAddr s) (DFrac.own 1) pl ∗ claimPtrAt pl c ∗
+        dghostVar γcl (DFrac.own (1 : Qp).half) c ∗
+        sync.atomic.ownUint64 (srvClaimMineAddr s) (DFrac.own 1) m ∗ claimMineTie γk s m) ∗
+      sync.isMutex (srvLeasePrimaryMuAddr s) iprop(True) ∗
+      ∃ x : w64, srvLeaseExtAddr s ↦□ x ∗ ⌜config.leaseExtOk x ∧ sint.Z (config.leaseD x) = γk.lt.D⌝)
+  ```
+  `srvWPins` (and `srvWPins_revocable`) move down from `InvApplier.lean` to `LeaseTimeGhost.lean` beside `srvWlt`
+  (names and statements unchanged), and `InvLeasePrimary.lean` imports `LeaseTimeGhost` (its direct importers are
+  `LeasePrimaryCtx`, `LeasePrimaryOps(B)`, `InvApplier`, `ClaimKeyTie`; `LeaseTimeGhost` imports `InvRequest`,
+  `LeaseTimeInv`, `LessorTimeTie`: to confirm no cycle). Uses: every `srvLeaseClaimInv s γcl X.lt.D` becomes `… X`
+  (`ReadOn.lean:88`, `InvRead.lean:124`, `FieldsOn.lean:47,57`, `InvBuild.lean:301`, `InvStart.lean:98`,
+  `LrLend.lean:37`, `InvApplier.lean:926,1282`, the specs `leasePromote`, `leaseDemote`, `loadLeaseClaim`,
+  `revokeExpiredLease`); `LeaseClaimCurrent.spec`'s binder `D : Int` becomes `γk : KVNames` (pg52 gave it `D`
+  because its caller `srv_lpOk` has no tie between its `γk` and the applied invariant's `γr`: the caller passes its
+  own `γk`, as for `D`; to check). Producers of the tie's right arm: `leasePromote` only (it holds `lessorEpoch γk l
+  γl ε`'s `srvWPins γk γl`, `EtcdServer__leasePromote.lean:136`); `NewServer`/`NewServerR`/`leaseDemote` build the
+  left arm (`m = 0`), unchanged. Consumers: `revokeExpiredLease` (drops the new conjunct), `leaseRenewAsPrimary`
+  (uses it). `leaseRenewAsPrimary`'s proof then calls `Renew` at the tie's `lp, γl` with `c := uint.nat claim`
+  (as `revokeExpiredLease`), gets `ε`'s `eo` record and `promiseWitK` from `lessorWv` through the pins (a lease-side
+  agreement lemma `lessorWv_pin : lessorTimePins γl W Wp Wg ∗ lessorWv γl k ids ε ⊢ ▷ □ wvPred W Wp Wg (k, γl, ids,
+  ε)`, as `ttlRec_pin`; the three arms `srvW`/`srvWp`/`srvWg` each give `eo` and a prefix with the claim `ε` and
+  `id` live, `Nodup` from `kvInv_grantIds_nodup` where `srvW` lacks it), `ttlK` from `ttlK_of_ttlRec`, and mints
+  with two later credits (the pins' `▷`, `promiseK_mint`). The spec's `srvLessorRd s γl ∗ lessorRdPoolB γl` stay
+  (the bound; `levelTok`).
+  **(B)** `leaseRenewAsPrimary.spec`'s pre `+ srvWPins γr.kv γl` and `claimMineTie`'s `γl` pinned to the spec's
+  (an agreement `lessorInv lp γl ∗ lessorInv lp γl' ⊢ ⌜γl = γl'⌝`, which needs a new lessor-side key `lp ↪ γl`):
+  a pre change rippling to `LeaseRenew`, `LeaseHandler` and their callers up to the dist layer (who holds
+  `srvWPins` there: only `NewServer`'s post, through the apply thread); not recommended.
+- **Polarity / rows (fpwalk, `tmp/pg24/tcb.json`):** `claimMineTie`: 4 axioms
+  (`EtcdServer.leaseTimeToLive.wp_proof`, `EtcdServer.rangeStream.wp_proof`, `etcd_dist.NewPeerHandler_dist.wp_proof`,
+  `etcd_dist.Serve_dist.wp_proof`); `srvLeaseClaimInv`: the same 4. Premise side: through `isServerReadM` in their
+  pres (`srvReadFieldsAtM`'s `srvLeaseClaimInv`), an `inv`'s content: its producer (`leasePromote`, from the apply
+  thread's own `lessorEpoch`) owes more, which is ghost and true of Go (the stored claim is the lessor's promoted
+  epoch, whose pins `NewServer` made); its readers learn more. `srvLeaseClaimInv`'s `D → γk` is a reparametrisation
+  (the conjunct reads `γk.lt.D`, as every use passes today). `leaseRenewAsPrimary.spec`, `LeaseRenew.spec`,
+  `LeaseHandler.spec`, `lessor.Renew.spec`: 0 rows. (The json is pg24's; re-walk at landing.)
+- **Status:** stopped (pg78) before any Lean edit of `leaseRenewAsPrimary`'s mint (the approved spec text not
+  applied either: its post is unprovable without the pins). pg77's (a)-(d) approved meanwhile (#84 7613089422,
+  recorded in ledger pg77); not implemented (the renewal mint needs neither (c) nor (d)).
 - **Decision:** pending.
