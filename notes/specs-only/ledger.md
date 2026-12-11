@@ -32610,3 +32610,16 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
 - **Decision:** posted (#92 7612889079); E OK (#92 7612904163). C4: `memBootFK.law` takes `monoNatAuthOwn n.γq 1 0 ∗
   monoNatAuthOwn n.γpf 1 0`, allocated in `I_comp_boot_fresh` (the first start's payload's image arm, an M5 obligation,
   reads `γpf`'s authority): posted (#92 7612929174); E OK (#92 7612950559).
+
+### 2026-12-11 #92 D28 (1) amendment C5 (the restart's re-key at its first open, a generation mark)
+- **Spec:** `dataBootR.law` (RestartComp); `bootRestartS.kept`/`.recover`'s pre (BootRestartComp).
+- **Defect:** C3's re-key input to `dataBootR.law` (`□ ∀ D, KBc0 D D ==∗ KBk γkb κ D D`) cannot be supplied by
+  `I_comp_boot_image_X`: `P` is abstract there, and the only route, `KBrekeyI` at `RK κ D`, needs `srvKB`'s authorities,
+  which exist only once the member boot's rows do.
+- **Evidence:** RestartComp:198-209 (allocation order); BackendKeep.lean:89-96 (`srvKB` holds `monoNatAuthOwn k.γm/γf/γpf`).
+- **Change:** `dataBootR.law` keeps `∀ κ`, drops the re-key input; the restart contract's pre (`.kept`, `.recover`) gains
+  the one-shot `dataRekeyAt cl E0 D` beside `dataOpenIn`; the data store's `run false` holds the carried payload unkeyed
+  with the generation's unkeyed mark (`DataG`), spent by the restart's first open. Obligations recorded in hsc-laws:
+  `compK`'s `.crashed` `rows` carry `P.cl.RK κn ws.D` (M4); the `BtFData` instance's `S.Fx` carries the first open's
+  one-shot re-key (Gap 2). Each shown discharged when its instance is built.
+- **Decision:** posted (#92 7613073300); E OK (#92 7613082197).
