@@ -32852,3 +32852,15 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
 - **Change:** add `↑Ns ## ↑srvClusterN` to the pure pre of both. Polarity: stronger for the caller (S0 discharges it by
   `lendMask_clusterSlot`'s argument); no axiom names `bootRestartS`.
 - **Decision:** posted by the lead to E as a notice (#92 7617527455), awaiting ack.
+### 2026-12-11 #92 (C) route (ii): `walDanglingValid` at `o.Hs` in `bootRestartS`'s pre (branch `d4-hsc-bootfix/2026-12-11`)
+- **Spec:** `bootRestartS.kept`/`.recover` (BootRestartComp): pre and post.
+- **Defect:** the post agreed with the compLendR helper carries `walDanglingValid γ.cl (γ.snapLoc id) Hs'` at the
+  caught-up history (for `rnRestartWal`), but nothing in the pre mentions dangling snapshot records. `walNoDangling`
+  covers only live records, and `walDanglingValid` reads the dropped ones too.
+- **Evidence:** InvWalCrash.lean:290 (`walDanglingValid`); Go at ffcd2bf6: raft.go:269 `SaveSnap` before :276 `Save`
+  (a crash in between leaves a snapshot record above the saved commit); catch-up (bootstrap.go:816, :826-829) writes
+  none above its own commit. `walDanglingValid_catchUp` (BrHistLaws.lean, proved): the pre row at `o.Hs` gives the post
+  row. A spec/proof gap (contract shape), not an etcd bug.
+- **Change:** the pre of both gains `walDanglingValid γ.cl (γ.snapLoc id) o.Hs`. Polarity: stronger for the caller.
+  Its comp-level producer is open (n4b, `I_comp_boot_image`, proving-2; notes/hsc-laws.md). No axiom names `bootRestartS`.
+- **Decision:** posted by the lead as a caller obligation (#92 7618284017), awaiting ack.
