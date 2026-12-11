@@ -60,10 +60,17 @@ theorem btfDataC_ok (P : BtFDataP GF)
     (E : go_etcd_io.etcd.server.v3.config.ServerConfig → DataN → DataCl GF → DataG → GName → DataAbs → IProp GF)
     (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
     (hEx : bootstrapBackend.existHalf.law (GF := GF) (hG := hG))
-    (hFdE : ∀ cfg dc cl g γt d, P.Fd cfg dc cl g γt d = iprop(btfFdX dc cl g γt d ∗ E cfg dc cl g γt d))
-    (hFdT : ∀ cfg dc cl g γt d, P.Fd' cfg dc cl g γt d = iprop(btfFdT dc cl g γt d ∗ E cfg dc cl g γt d))
-    (hFsn : ∀ cfg dc cl g γt d, (dataFsnM dc cl g γt d ∗ dataOpenTok cl g ∗ (Fs.osInv ∗ Fs.osAboveInv)) ∗
-      E cfg dc cl g γt d ⊢ P.Fsn cfg dc cl g γt d)
+    (hFdE : ∀ cfg dc cl g γt d, P.Fd cfg dc cl g γt d =
+      iprop((btfFdX dc cl g γt d ∨ btfFdS dc cl g γt d) ∗ E cfg dc cl g γt d))
+    (hFdT : ∀ cfg dc cl g γt d, P.Fd' cfg dc cl g γt d =
+      iprop((btfFdT dc cl g γt d ∨ btfFdST dc cl g γt d) ∗ E cfg dc cl g γt d))
+    (hFsnE : ∀ cfg dc cl g γt d, P.Fsn cfg dc cl g γt d =
+      iprop(((dataFsnM dc cl g γt d ∗ dataOpenTok cl g ∗ (Fs.osInv ∗ Fs.osAboveInv)) ∨ btfFsnS dc cl g γt d) ∗
+        E cfg dc cl g γt d))
+    (hTDs : ∀ cfg (c : DataN) cl g γt d (Fa : IProp GF), c.dd = cfg.DataDir' →
+      bootFirstG.touchD.law cfg iprop(Fa ∗ btfFdS c cl g γt d) iprop(Fa ∗ btfFdST c cl g γt d))
+    (hTMs : ∀ cfg (c : DataN) cl g γt d (Fa : IProp GF), c.dd = cfg.DataDir' →
+      bootFirstG.touchM.law cfg iprop(Fa ∗ btfFdST c cl g γt d) Fa (btfFsnS c cl g γt d))
     (hRX : ∀ dc x d, P.R dc x d ⊢ btfRowsX dc x d ∗ (btfRowsX dc x d -∗ P.R dc x d))
     (hRR : ∀ dc x d, P.R dc x d ⊢ btfRowsR dc x d)
     (hK : btfKeepR.law P.R0 P.R)
@@ -84,8 +91,8 @@ theorem btfDataC_ok (P : BtFDataP GF)
     BtFData.ok (btfDataC P) where
   hPm := btfDataC_hPm P
   hFd := hFd
-  hTD := btfDataC_hTD hT P E hFdE hFdT
-  hTM := btfDataC_hTM hT P E hFdT hFsn
+  hTD := btfDataC_hTD hT P E hTDs hFdE hFdT
+  hTM := btfDataC_hTM hT P E hTMs hFdT hFsnE
   hSS := hSS
   hNoWal := btfDataC_noWal P hK
   hBEx := btfDataC_hBEx P hEx hRX hxb
@@ -165,9 +172,19 @@ theorem btfDataC_hSS (hnf : backend.FsNoErrAll) (hBS : bootstrapSnapshot.spec (G
     (P : BtFDataP GF)
     (E : go_etcd_io.etcd.server.v3.config.ServerConfig → DataN → DataCl GF → DataG → GName → DataAbs → IProp GF)
     (hFsnE : ∀ cfg dc cl g γt d, P.Fsn cfg dc cl g γt d =
-      iprop((dataFsnM dc cl g γt d ∗ dataOpenTok cl g ∗ (Fs.osInv ∗ Fs.osAboveInv)) ∗ E cfg dc cl g γt d))
+      iprop(((dataFsnM dc cl g γt d ∗ dataOpenTok cl g ∗ (Fs.osInv ∗ Fs.osAboveInv)) ∨ btfFsnS dc cl g γt d) ∗
+        E cfg dc cl g γt d))
     (hE : ∀ cfg dc cl g γt d, dataOpenTok cl g ∗ E cfg dc cl g γt d ⊢
       ⌜d.pend = none ∧ Fs.DirFits dc.dd⌝ ∗ btfOpenE cfg cl g)
+    (hSSs : ∀ cfg dc cl g γt (a : WalA GF) (X : WalAbs → IProp GF) (γw γk γhw γhw2 γnm γds γtw : GName)
+      (w : WalAbs) (d : DataAbs), dc.dd = cfg.DataDir' →
+      bootFirstG.snap.law cfg
+        iprop((btfFsnS dc cl g γt d ∗ E cfg dc cl g γt d) ∗ memberInvXs X cl dc g γnm γhw γds ∗
+          walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w))
+            (token γtw) ∗
+          walRWF γw γk γhw γhw2 w none)
+        iprop((btfFx0 btfRowsC dc cl g γt d ∗ btfOpenE cfg cl g) ∗ walRWF γw γk γhw γhw2 w none)
+        iprop(P.Fr cfg dc cl g γt))
     (hR0 : P.R0 = btfRowsC)
     (hFr : ∀ cfg dc cl g γt, snapDirInvH (config.snapDirOf dc.dd) dc.γd (dataImgG dc cl g) (dataRmG dc g) ⊢
       P.Fr cfg dc cl g γt) :
@@ -183,7 +200,13 @@ theorem btfDataC_hSS (hnf : backend.FsNoErrAll) (hBS : bootstrapSnapshot.spec (G
   haveI := hnf
   intro cfg dc cl g γt a X γw γk γhw γhw2 γnm γds γtw w d hdd
   simp only [btfDataC, hFsnE, hR0]
-  iintro %Φ ⟨#Hpkg, #Hzl, ⟨⟨HF, Htok, #Hos, #Hab⟩, HE⟩, #Hpm, #Hws, Hrw⟩ HΦ
+  iintro %Φ ⟨#Hpkg, #Hzl, ⟨HFsn, HE⟩, #Hpm, #Hws, Hrw⟩ HΦ
+  icases HFsn with (⟨HF, Htok, #Hos, #Hab⟩ | HS)
+  rotate_left
+  · -- the spine arm (item 4): `hSSs`
+    wp_apply (hSSs cfg dc cl g γt a X γw γk γhw γhw2 γnm γds γtw w d hdd) $$ [HS HE Hrw] as %ss Hpost
+    · iframe HS HE Hrw; iframe #
+    iapply HΦ; iexact Hpost
   ihave HE := hE cfg dc cl g γt d $$ [Htok HE]
   · iframe Htok HE
   icases HE with ⟨%hpe, HoE⟩
@@ -290,22 +313,47 @@ theorem btfDataC_okC (P : BtFDataP GF) (hR0 : P.R0 = btfRowsC) (hR : P.R = btfRo
     (E : go_etcd_io.etcd.server.v3.config.ServerConfig → DataN → DataCl GF → DataG → GName → DataAbs → IProp GF)
     (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
     (hEx : bootstrapBackend.existHalf.law (GF := GF) (hG := hG))
-    (hFdE : ∀ cfg dc cl g γt d, P.Fd cfg dc cl g γt d = iprop(btfFdX dc cl g γt d ∗ E cfg dc cl g γt d))
-    (hFdT : ∀ cfg dc cl g γt d, P.Fd' cfg dc cl g γt d = iprop(btfFdT dc cl g γt d ∗ E cfg dc cl g γt d))
-(hFsnE : ∀ cfg dc cl g γt d, P.Fsn cfg dc cl g γt d =
-      iprop((dataFsnM dc cl g γt d ∗ dataOpenTok cl g ∗ (Fs.osInv ∗ Fs.osAboveInv)) ∗ E cfg dc cl g γt d))
-    (hFd : ∀ cfg dc cl g γt (a : WalA GF) (γnm γds : GName) (d : DataAbs), dc.dd = cfg.DataDir' → d.pend = none →
-      ⊢ (⌜d.db = none ∨ ∃ D, d.db = some D ∧ bkImage.bkPreImage D⌝ ∨
-          iprop(∃ i : Nat, Perennial.EtcdGrove.Robust.walNamedMark γnm i)) -∗
-        isDataStore dc cl g γt -∗ dataCodeF dc cl g d ==∗ (btfDataC P).Fd cfg dc cl g γt d)
+    (hFdE : ∀ cfg dc cl g γt d, P.Fd cfg dc cl g γt d =
+      iprop((btfFdX dc cl g γt d ∨ btfFdS dc cl g γt d) ∗ E cfg dc cl g γt d))
+    (hFdT : ∀ cfg dc cl g γt d, P.Fd' cfg dc cl g γt d =
+      iprop((btfFdT dc cl g γt d ∨ btfFdST dc cl g γt d) ∗ E cfg dc cl g γt d))
+    (hFsnE : ∀ cfg dc cl g γt d, P.Fsn cfg dc cl g γt d =
+      iprop(((dataFsnM dc cl g γt d ∗ dataOpenTok cl g ∗ (Fs.osInv ∗ Fs.osAboveInv)) ∨ btfFsnS dc cl g γt d) ∗
+        E cfg dc cl g γt d))
+    (hTDs : ∀ cfg (c : DataN) cl g γt d (Fa : IProp GF), c.dd = cfg.DataDir' →
+      bootFirstG.touchD.law cfg iprop(Fa ∗ btfFdS c cl g γt d) iprop(Fa ∗ btfFdST c cl g γt d))
+    (hTMs : ∀ cfg (c : DataN) cl g γt d (Fa : IProp GF), c.dd = cfg.DataDir' →
+      bootFirstG.touchM.law cfg iprop(Fa ∗ btfFdST c cl g γt d) Fa (btfFsnS c cl g γt d))
+    (hE0 : ∀ cfg (dc : DataN) cl g γt (d : DataAbs), dc.dd = cfg.DataDir' → d.pend = none →
+      ⊢ |==> E cfg dc cl g γt d)
     (hnf : backend.FsNoErrAll) (hBS : bootstrapSnapshot.spec (GF := GF) (hG := hG))
     (hE : ∀ cfg dc cl g γt d, dataOpenTok cl g ∗ E cfg dc cl g γt d ⊢
       ⌜d.pend = none ∧ Fs.DirFits dc.dd⌝ ∗ btfOpenE cfg cl g)
+    (hSSs : ∀ cfg dc cl g γt (a : WalA GF) (X : WalAbs → IProp GF) (γw γk γhw γhw2 γnm γds γtw : GName)
+      (w : WalAbs) (d : DataAbs), dc.dd = cfg.DataDir' →
+      bootFirstG.snap.law cfg
+        iprop((btfFsnS dc cl g γt d ∗ E cfg dc cl g γt d) ∗ memberInvXs X cl dc g γnm γhw γds ∗
+          walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w))
+            (token γtw) ∗
+          walRWF γw γk γhw γhw2 w none)
+        iprop((btfFx0 btfRowsC dc cl g γt d ∗ btfOpenE cfg cl g) ∗ walRWF γw γk γhw γhw2 w none)
+        iprop(P.Fr cfg dc cl g γt))
     (hFr : ∀ cfg dc cl g γt, snapDirInvH (config.snapDirOf dc.dd) dc.γd (dataImgG dc cl g) (dataRmG dc g) ⊢
       P.Fr cfg dc cl g γt) :
     BtFData.ok (btfDataC P) :=
-  btfDataC_ok P E hT hEx hFdE hFdT (fun cfg dc cl g γt d => (hFsnE cfg dc cl g γt d).symm ▸ .rfl) (fun dc x d => by rw [hR]; exact btfRowsC_X dc x d)
-    (fun dc x d => by rw [hR]; exact btfRowsC_R dc x d) (fun dc x d => by rw [hR0, hR]) hxb hFd (btfDataC_hSS hnf hBS P E hFsnE hE hR0 hFr)
+  btfDataC_ok P E hT hEx hFdE hFdT hFsnE hTDs hTMs (fun dc x d => by rw [hR]; exact btfRowsC_X dc x d)
+    (fun dc x d => by rw [hR]; exact btfRowsC_R dc x d) (fun dc x d => by rw [hR0, hR]) hxb
+    (fun cfg dc cl g γt a γnm γds d hdd hpn => by
+      simp only [btfDataC, hFdE]
+      iintro _ #Hs Hc
+      imod (hE0 cfg dc cl g γt d hdd hpn) with HE
+      imodintro
+      iframe HE
+      iunfold dataCodeF at Hc
+      icases Hc with (⟨%x, Hx, HxE⟩ | HS)
+      · ileft; iunfold btfFdX; iframe Hs; iexists x; iframe Hx HxE
+      · iright; iunfold btfFdS; iframe Hs HS)
+    (btfDataC_hSS hnf hBS P E hFsnE hE hSSs hR0 hFr)
 
 end ok
 

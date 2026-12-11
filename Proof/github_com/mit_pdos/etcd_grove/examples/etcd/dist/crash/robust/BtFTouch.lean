@@ -484,57 +484,145 @@ theorem bootFirstG.touchM.conseq (cfg : go_etcd_io.etcd.server.v3.config.ServerC
     · iframe Hw Hsn
     iframe Hr; ipureintro; exact Heq
 
-/-- **hTD at the instance**: `Fd` is `btfFdX` and a rest `E` (what the later laws read, carried through the touch). -/
+open Fs in
+/-- (item 4, #92 hFd's spine arm) **Code's spine side after `TouchDirAll(cfg.DataDir)`** (`Fd'`'s spine arm):
+`dataCodeFS` with the data directory's probe name `.touch` naming nothing (the call's success post, TouchDirAll.lean:102;
+its leftover taken), `member`'s probe as before. -/
+def dataCodeFSd (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) : IProp GF :=
+  iprop(ghostVar g.γa (1 : Qp).half d ∗
+    ∃ (jd J i0 : Ino), dataView g (.first, J, i0) ∗ osPathS c.R c.dd (DFrac.own 1) jd ∗
+      (∃ js : Ino, osSpineDur jd [go!"member", go!"snap"] js) ∗ (∃ q : Qp, osCallPerm (callKey c.R c.dd) q) ∗
+      dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗
+      snapDirPre (config.snapDirOf c.dd) c.γd (dataImgG c cl g) (dataRmG c g) ∗
+      osInv ∗ osAboveInv ∗ token g.γfo ∗
+      ∃ (jm : Ino) (hd hm : NamesH), ⌜namesIn hd [go!".touch", go!"member"] ∧ namesIn hm [go!".touch", go!"snap"] ∧
+          hd.cur !! go!".touch" = none⌝ ∗
+        osSpineDur jd [go!"member"] jm ∗ osNames jd (.except [go!"member"]) (DFrac.own (1 : Qp).half) hd ∗
+        osNames jm (.except [go!"snap"]) (DFrac.own (1 : Qp).half) hm ∗ WalFs.tmpEnt (hm.cur !! go!".touch"))
+
+/-- (item 4) **`Fd`'s spine arm**: the store beside `dataCodeF`'s spine arm. -/
+def btfFdS (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) : IProp GF :=
+  iprop(isDataStore c cl g γt ∗ dataCodeFS c cl g d)
+
+/-- (item 4) **`Fd'`'s spine arm**: the store beside `dataCodeFSd`. -/
+def btfFdST (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) : IProp GF :=
+  iprop(isDataStore c cl g γt ∗ dataCodeFSd c cl g d)
+
+/-- (item 4) **`Fsn`'s spine arm**: the store beside `dataCodeFSt` (`DataSnapLend.lean`, what `dataSnapStepSS` takes). -/
+def btfFsnS (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) : IProp GF :=
+  iprop(isDataStore c cl g γt ∗ dataCodeFSt c cl g d)
+
+/-- `touchD.law` by cases on its input. -/
+theorem bootFirstG.touchD.or (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (F0 F0' G0 G0' : IProp GF)
+    (hF : bootFirstG.touchD.law cfg F0 F0') (hG : bootFirstG.touchD.law cfg G0 G0') :
+    bootFirstG.touchD.law cfg iprop(F0 ∨ G0) iprop(F0' ∨ G0') := by
+  intro lg
+  iintro %Φ ⟨Hp, Hz, (H0 | H0)⟩ HΦ
+  · wp_apply (hF lg) $$ [Hp Hz H0] as %err Hq
+    · iframe Hp Hz H0
+    iapply HΦ
+    icases Hq with (⟨%Hne, Hf⟩ | ⟨%Heq, H1⟩)
+    · ileft; iframe Hf; ipureintro; exact Hne
+    · iright; isplitr
+      · ipureintro; exact Heq
+      ileft; iexact H1
+  · wp_apply (hG lg) $$ [Hp Hz H0] as %err Hq
+    · iframe Hp Hz H0
+    iapply HΦ
+    icases Hq with (⟨%Hne, Hf⟩ | ⟨%Heq, H1⟩)
+    · ileft; iframe Hf; ipureintro; exact Hne
+    · iright; isplitr
+      · ipureintro; exact Heq
+      iright; iexact H1
+
+/-- `touchM.law` by cases on its input, at a common `Fw`. -/
+theorem bootFirstG.touchM.or (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (F0 G0 Fw Fsn Gsn : IProp GF)
+    (hF : bootFirstG.touchM.law cfg F0 Fw Fsn) (hG : bootFirstG.touchM.law cfg G0 Fw Gsn) :
+    bootFirstG.touchM.law cfg iprop(F0 ∨ G0) Fw iprop(Fsn ∨ Gsn) := by
+  intro lg
+  iintro %Φ ⟨Hp, Hz, (H0 | H0)⟩ HΦ
+  · wp_apply (hF lg) $$ [Hp Hz H0] as %err Hq
+    · iframe Hp Hz H0
+    iapply HΦ
+    icases Hq with (⟨%Hne, Hf⟩ | ⟨%Heq, Hw, Hsn⟩)
+    · ileft; iframe Hf; ipureintro; exact Hne
+    · iright; iframe Hw; isplitr
+      · ipureintro; exact Heq
+      ileft; iexact Hsn
+  · wp_apply (hG lg) $$ [Hp Hz H0] as %err Hq
+    · iframe Hp Hz H0
+    iapply HΦ
+    icases Hq with (⟨%Hne, Hf⟩ | ⟨%Heq, Hw, Hsn⟩)
+    · ileft; iframe Hf; ipureintro; exact Hne
+    · iright; iframe Hw; isplitr
+      · ipureintro; exact Heq
+      iright; iexact Hsn
+
+/-- **hTD at the instance**: `Fd` is `btfFdX` or its spine arm `btfFdS`, beside a rest `E` (what the later laws read,
+carried through the touch); the first arm by `btfTouchD_holds`, the spine arm by `hTDs` (item 4: the spine touch's
+lend from the leftover body waits on the arm discrimination, hss7's design batch). -/
 theorem btfDataC_hTD (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := hG)) (P : BtFDataP GF)
     (E : go_etcd_io.etcd.server.v3.config.ServerConfig → DataN → DataCl GF → DataG → GName → DataAbs → IProp GF)
+    (hTDs : ∀ cfg (c : DataN) cl g γt d (Fa : IProp GF), c.dd = cfg.DataDir' →
+      bootFirstG.touchD.law cfg iprop(Fa ∗ btfFdS c cl g γt d) iprop(Fa ∗ btfFdST c cl g γt d))
     (hFd : ∀ cfg dc cl g γt d, P.Fd cfg dc cl g γt d =
-      iprop(btfFdX dc cl g γt d ∗ E cfg dc cl g γt d))
+      iprop((btfFdX dc cl g γt d ∨ btfFdS dc cl g γt d) ∗ E cfg dc cl g γt d))
     (hFd' : ∀ cfg dc cl g γt d, P.Fd' cfg dc cl g γt d =
-      iprop(btfFdT dc cl g γt d ∗ E cfg dc cl g γt d)) :
+      iprop((btfFdT dc cl g γt d ∨ btfFdST dc cl g γt d) ∗ E cfg dc cl g γt d)) :
     ∀ cfg dc cl g γt (a : WalA GF) (d : DataAbs), dc.dd = cfg.DataDir' →
       bootFirstG.touchD.law cfg iprop(compLeftAK a dc.dd ∗ (btfDataC P).Fd cfg dc cl g γt d)
         iprop(compLeftAK a dc.dd ∗ (btfDataC P).Fd' cfg dc cl g γt d) := by
   intro cfg dc cl g γt a d hdd
   simp only [btfDataC, hFd, hFd']
   refine bootFirstG.touchD.iff cfg _
-    iprop((compLeftAK a dc.dd ∗ E cfg dc cl g γt d) ∗ btfFdX dc cl g γt d) _
-    iprop((compLeftAK a dc.dd ∗ E cfg dc cl g γt d) ∗ btfFdT dc cl g γt d) ?_ ?_
-    (btfTouchD_holds hT cfg dc cl g γt d _ hdd)
+    iprop(((compLeftAK a dc.dd ∗ E cfg dc cl g γt d) ∗ btfFdX dc cl g γt d) ∨
+      ((compLeftAK a dc.dd ∗ E cfg dc cl g γt d) ∗ btfFdS dc cl g γt d)) _
+    iprop(((compLeftAK a dc.dd ∗ E cfg dc cl g γt d) ∗ btfFdT dc cl g γt d) ∨
+      ((compLeftAK a dc.dd ∗ E cfg dc cl g γt d) ∗ btfFdST dc cl g γt d)) ?_ ?_
+    (bootFirstG.touchD.or cfg _ _ _ _ (btfTouchD_holds hT cfg dc cl g γt d _ hdd) (hTDs cfg dc cl g γt d _ hdd))
   · constructor
-    · iintro ⟨Ha, HF, HE⟩
-      iframe Ha HF HE
-    · iintro ⟨⟨Ha, HE⟩, HF⟩
-      iframe Ha HF HE
+    · iintro ⟨Ha, (HF | HF), HE⟩
+      · ileft; iframe Ha HF HE
+      · iright; iframe Ha HF HE
+    · iintro (⟨⟨Ha, HE⟩, HF⟩ | ⟨⟨Ha, HE⟩, HF⟩)
+      · iframe Ha HE; ileft; iexact HF
+      · iframe Ha HE; iright; iexact HF
   · constructor
-    · iintro ⟨Ha, HF, HE⟩
-      iframe Ha HF HE
-    · iintro ⟨⟨Ha, HE⟩, HF⟩
-      iframe Ha HF HE
+    · iintro ⟨Ha, (HF | HF), HE⟩
+      · ileft; iframe Ha HF HE
+      · iright; iframe Ha HF HE
+    · iintro (⟨⟨Ha, HE⟩, HF⟩ | ⟨⟨Ha, HE⟩, HF⟩)
+      · iframe Ha HE; ileft; iexact HF
+      · iframe Ha HE; iright; iexact HF
 
-/-- **hTM at the instance**: `Fd` as for `btfDataC_hTD`, and `Fsn` anything `dataFsnM`, the file-system invariants and
-the rest `E` give. -/
+/-- **hTM at the instance**: `Fd'` as `btfDataC_hTD` leaves it; `Fsn` the first arm's output (`dataFsnM`, the first
+open's token, the file-system invariants) or the spine arm's `btfFsnS`, beside the rest `E`; the spine arm by `hTMs`
+(item 4, as `hTDs`). -/
 theorem btfDataC_hTM (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := hG)) (P : BtFDataP GF)
     (E : go_etcd_io.etcd.server.v3.config.ServerConfig → DataN → DataCl GF → DataG → GName → DataAbs → IProp GF)
+    (hTMs : ∀ cfg (c : DataN) cl g γt d (Fa : IProp GF), c.dd = cfg.DataDir' →
+      bootFirstG.touchM.law cfg iprop(Fa ∗ btfFdST c cl g γt d) Fa (btfFsnS c cl g γt d))
     (hFd' : ∀ cfg dc cl g γt d, P.Fd' cfg dc cl g γt d =
-      iprop(btfFdT dc cl g γt d ∗ E cfg dc cl g γt d))
-    (hFsn : ∀ cfg dc cl g γt d, (dataFsnM dc cl g γt d ∗ dataOpenTok cl g ∗ (Fs.osInv ∗ Fs.osAboveInv)) ∗
-      E cfg dc cl g γt d ⊢ P.Fsn cfg dc cl g γt d) :
+      iprop((btfFdT dc cl g γt d ∨ btfFdST dc cl g γt d) ∗ E cfg dc cl g γt d))
+    (hFsn : ∀ cfg dc cl g γt d, P.Fsn cfg dc cl g γt d =
+      iprop(((dataFsnM dc cl g γt d ∗ dataOpenTok cl g ∗ (Fs.osInv ∗ Fs.osAboveInv)) ∨ btfFsnS dc cl g γt d) ∗
+        E cfg dc cl g γt d)) :
     ∀ cfg dc cl g γt (a : WalA GF) (d : DataAbs), dc.dd = cfg.DataDir' →
       bootFirstG.touchM.law cfg iprop(compLeftAK a dc.dd ∗ (btfDataC P).Fd' cfg dc cl g γt d) (compLeftAK a dc.dd)
         ((btfDataC P).Fsn cfg dc cl g γt d) := by
   intro cfg dc cl g γt a d hdd
-  simp only [btfDataC, hFd']
+  simp only [btfDataC, hFd', hFsn]
   refine bootFirstG.touchM.conseq cfg _
-    iprop((compLeftAK a dc.dd ∗ E cfg dc cl g γt d) ∗ btfFdT dc cl g γt d) _
+    iprop(((compLeftAK a dc.dd ∗ E cfg dc cl g γt d) ∗ btfFdT dc cl g γt d) ∨
+      ((compLeftAK a dc.dd ∗ E cfg dc cl g γt d) ∗ btfFdST dc cl g γt d)) _
     iprop(compLeftAK a dc.dd ∗ E cfg dc cl g γt d) _
-    iprop(dataFsnM dc cl g γt d ∗ dataOpenTok cl g ∗ (Fs.osInv ∗ Fs.osAboveInv)) ?_ ?_
-    (btfTouchM_holds hT cfg dc cl g γt d _ hdd)
-  · iintro ⟨Ha, HF, HE⟩
-    iframe Ha HF HE
+    iprop((dataFsnM dc cl g γt d ∗ dataOpenTok cl g ∗ (Fs.osInv ∗ Fs.osAboveInv)) ∨ btfFsnS dc cl g γt d) ?_ ?_
+    (bootFirstG.touchM.or cfg _ _ _ _ _ (btfTouchM_holds hT cfg dc cl g γt d _ hdd) (hTMs cfg dc cl g γt d _ hdd))
+  · iintro ⟨Ha, (HF | HF), HE⟩
+    · ileft; iframe Ha HF HE
+    · iright; iframe Ha HF HE
   · iintro ⟨⟨Ha, HE⟩, Hsn⟩
-    iframe Ha
-    iapply hFsn cfg dc cl g γt d
-    iframe Hsn HE
+    iframe Ha Hsn HE
 
 end iris
 
