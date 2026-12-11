@@ -771,17 +771,20 @@ theorem memBootFK_compPK (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.
   isplitl [Hsw]
   · iexact Hsw
   -- (P1) the custody's persistent context at the stores' names
-  iunfold compKCtx
-  iexists γt, γtw, γtm
-  isplitr
-  · iExactEq Hdst; rfl
-  isplitr
-  · iExactEq Hws; rfl
-  isplitr
-  · iExactEq Hai; rfl
-  isplitr
-  · iExactEq Hmi; rfl
-  iexact Hk
+  isplitl [Hk]
+  · iunfold compKCtx
+    iexists γt, γtw, γtm
+    isplitr
+    · iExactEq Hdst; rfl
+    isplitr
+    · iExactEq Hws; rfl
+    isplitr
+    · iExactEq Hai; rfl
+    isplitr
+    · iExactEq Hmi; rfl
+    iexact Hk
+  -- (#92 D8/P8) the tie, vacuous at the plain custody (`Ln = none`)
+  ipureintro; intro h; exact absurd h (by simp)
 
 /-- **M5: `I_comp`'s laws at `P := compPK`** (item 3 of the 12-09 handoff): `I_comp_laws` at the member's parameters
 with the custody `compK`, at member `i`'s id and data directory. The three laws on `P` that the glues discharge are no
