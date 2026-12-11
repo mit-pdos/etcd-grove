@@ -67,7 +67,7 @@ abbrev backend.newBackend.spec : Prop :=
         kbIcM P W Pk (md.at i0) γ) ∗
       threadTok }}
     (App (Val (@! newBackend)) (Val #cfg))
-  {{ (r : val), RET r; (∃ (b : Loc) (γ : BNames) (i0 : Fs.Ino), ⌜r = #b⌝ ∗ newPostKM γ P W Pk K b D (md.at i0).tagOf ∗
+  {{ (r : val), RET r; (∃ (b : Loc) (γ : BNames) (i0 : Fs.Ino), ⌜r = #b⌝ ∗ newPostKMIn γ P W Pk K b D (md.at i0).tagOf ∗
         hooksAt b cfg.Hooks' ∗ bFile γ cfg.Path' ∗ threadTok ∗
         -- (G1 (β)) in crash mode, the commit invariant, `Qc` and the name's directory side; plain, (S5,
         -- 2026-11-18) the claim on the file's name (`bPath`) and (KC-15) `dbOpts` when it syncs

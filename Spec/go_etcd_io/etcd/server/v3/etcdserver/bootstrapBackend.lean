@@ -85,6 +85,19 @@ theorem bootBackendNew_M (cl : Cluster) (N : Nat) (γA : ApplyNames) (d : mvcc.K
     (Ir : backend.BNames → IProp GF) :
     bootBackendNew (GF := GF) cl N γA d D Ir = bootBackendNewM cl N γA d D none Ir := rfl
 
+/-- (4(b) G1 (i), N′, coordinator-E #84 7605822332) **`bootBackendNewM` with the tracked buckets idle**
+(`backend.newPostKMIn`): `bootstrapBackend.specRestartAtM`'s kept backend, what `bootRestartG.walMid` takes. -/
+def bootBackendNewMIn (cl : Cluster) (N : Nat) (γA : ApplyNames) (d : mvcc.KBReal) (D : backend.Data)
+    (tg : Option Fs.Ino) (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) : IProp GF :=
+  backend.newPostKMIn d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
+    (fun γB => batchLockInv γA (metaTMR cl γA.ph γB d.P (Ir γB))) (bootLeft N) d.be D tg
+
+theorem bootBackendNewMIn_M (cl : Cluster) (N : Nat) (γA : ApplyNames) (d : mvcc.KBReal) (D : backend.Data)
+    (tg : Option Fs.Ino) (Ir : backend.BNames → IProp GF) :
+    bootBackendNewMIn (GF := GF) cl N γA d D tg Ir ⊢ bootBackendNewM cl N γA d D tg Ir := by
+  unfold bootBackendNewMIn bootBackendNewM
+  exact backend.newPostKMIn_KM _ _ _ _ _ _ _ _
+
 /-- (4(b) G1 (ii), coordinator-E #84 7605433117) **The constructor's post with its reader slots pooled and the
 members buckets' claim tokens given up** (what catch-up's case (B) read takes, before `Finalize`): `bootNewPoolM` at
 `bootBackendNewM`'s resources. What `bootRestartG.walMid` returns and `Finalize.spec` takes at `pooled = true`. -/

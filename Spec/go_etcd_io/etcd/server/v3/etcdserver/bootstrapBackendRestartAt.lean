@@ -345,7 +345,8 @@ abbrev bootstrapBackend.specRestartAtM (nt : Bool)
               -- (`bootstrapBackend.metaSnap.law`'s conclusion, kept): the robust core's catch-up reads the raft term
               -- through it
               bootMetaAtR cl γA d.γB d.P d.be bk.be' ∗
-              bootBackendNewM cl N γA d Dn (md0.at i0).tagOf (Ir := Ir) ∗
+              -- (4(b) G1 (i), N′, coordinator-E #84 7605822332) the tracked buckets idle
+              bootBackendNewMIn cl N γA d Dn (md0.at i0).tagOf (Ir := Ir) ∗
               (⌜uint.Z m0.1 < uint.Z σ.base.index'⌝ -∗
                 ∃ js : Fs.Ino, snapHeldQ (snap.snapDBPath (config.snapDirOf cfg.DataDir') σ.base.index') c1 js F R')) ∨
            (⌜uint.Z m0.1 < uint.Z σ.base.index' ∧ Dn = Ds ∧ γA.m0 = ms⌝ ∗ R' ∗
@@ -505,6 +506,7 @@ theorem bootstrapBackend.specRestartAt_of_M (nt : Bool)
     icases Hc with (⟨%hk, -, Hrows, -, Hnew, Hs⟩ | ⟨%hr, HR', Hren, %is, %i1, Hrows, Hnew⟩)
     · try simp only [BModeF.at, BMode.tagOf]
       rw [bootBackendRowsR_X cfg bk γA cil d cl Lk, bootBackendNew_M]
+      ihave Hnew := bootBackendNewMIn_M _ _ _ _ _ _ _ $$ Hnew
       iframe Hnew
       isplitl [Hrows]
       · iapply bootBackendRowsRX_mono

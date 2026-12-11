@@ -75,7 +75,7 @@ theorem storage.OpenBackend.wp_proof
   imod start_handshake (V := GoInterface) ch
     (fun v => iprop(∃ (b : Loc) (γB : BNames) (i0 : Fs.Ino),
       ⌜v = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b⌝ ∗
-      newPostKM γB P W Pk K b D (md.at i0).tagOf ∗ hooksAt b h ∗
+      newPostKMIn γB P W Pk K b D (md.at i0).tagOf ∗ hooksAt b h ∗
       bFile γB (config.backendPathOf cfg.DataDir') ∗
       openOutM (config.backendPathOf cfg.DataDir') γB P W Pk cfg.UnsafeNoFsync' Qo i0 md))
     iprop(True) γ $$ Hch Hoc with #Hhs

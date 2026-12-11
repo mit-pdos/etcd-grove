@@ -409,7 +409,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
   -- (hNS H7, N4 (k)) the open's output pinned to the kept file's inode `ik`
   icases openOutM_pin $$ Hpath with ⟨%htag, Hpath⟩
   rw [htag]
-  iunfold backend.newPostKM at Hnew
+  iunfold backend.newPostKMIn at Hnew
   icases Hnew with ⟨#HnB, #HnSC, HnK, HnV, HnH, HnRB, HnRd, HnDl, HnFk, HnSr, HnTok⟩
   ihave #HnTag := isStopChansM_tagIno _ _ _ _ _ _ $$ HnSC
   iunfold snapOpenKR at HnK
@@ -920,8 +920,8 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
             hclP'⟩
         isplitr
         · iExactEq HmBR; rfl
-        · iunfold bootBackendNewM
-          iunfold backend.newPostKM
+        · iunfold bootBackendNewMIn
+          iunfold backend.newPostKMIn
           rw [bootKB_P_eq]
           iframe HnB HnSC HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok
           iunfold bootLeft
@@ -1066,8 +1066,8 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
             hclP'⟩
         isplitr
         · iExactEq HmBR; rfl
-        · iunfold bootBackendNewM
-          iunfold backend.newPostKM
+        · iunfold bootBackendNewMIn
+          iunfold backend.newPostKMIn
           rw [bootKB_P_eq]
           iframe HnB HnSC HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok
           iunfold bootLeft
@@ -1715,6 +1715,7 @@ theorem bootstrapBackend.wp_proof
       iapply (bootIcLaw_fresh cl (bootP (storage.openLimit cfg)) mf D0 γ0 π0 gx Ir
         (snapOpenK cl γ0 π0 (bootP (storage.openLimit cfg)) Ir)) $$ HicL0 Hcreate
     (try wp_auto)
+    ihave Hnew := backend.newPostKMIn_KM _ _ _ _ _ _ _ _ $$ Hnew
     iunfold backend.newPostKM at Hnew
     icases Hnew with ⟨#HnB, #HnSC, HnK, HnV, HnH, HnRB, HnRd, HnDl, HnFk, HnSr, HnTok⟩
     iunfold snapOpenK at HnK

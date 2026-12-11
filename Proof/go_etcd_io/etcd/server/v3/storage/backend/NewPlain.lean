@@ -63,7 +63,7 @@ theorem backend.New.spec_plain (h : backend.New.spec (GF := GF) (hG := hG))
     isplitr
     · ipureintro; exact Hr
     rw [newPostK_eq]
-    iexact Hp
+    iapply newPostKMIn_KM $$ Hp
   · iright; iexact Hbad
 
 

@@ -490,6 +490,20 @@ theorem bootBackendNewM_tagIno (cl : Cluster) (N : Nat) (γA : ApplyNames) (d : 
     iframe Hn HB HSC
   · iapply bootRestartG.isStopChansM_tagIno $$ HSC
 
+/-- `bootBackendNewM_tagIno` at the idle form (4(b) G1 (i), N′). -/
+theorem bootBackendNewMIn_tagIno (cl : Cluster) (N : Nat) (γA : ApplyNames) (d : mvcc.KBReal) (D : backend.Data)
+    (tg : Option Fs.Ino) (Ir : backend.BNames → IProp GF) :
+    bootBackendNewMIn (GF := GF) cl N γA d D tg Ir ⊢ bootBackendNewMIn cl N γA d D tg Ir ∗ tagIno d.γB.db tg := by
+  iintro Hn
+  iunfold bootBackendNewMIn at Hn
+  iunfold backend.newPostKMIn at Hn
+  icases Hn with ⟨#HB, #HSC, Hn⟩
+  isplitl
+  · iunfold bootBackendNewMIn
+    iunfold backend.newPostKMIn
+    iframe Hn HB HSC
+  · iapply bootRestartG.isStopChansM_tagIno $$ HSC
+
 /-- (4(b) G1 (ii), coordinator-E #84 7605433117) **The constructor's post, pooled for a restart**: its reader slots
 split for the boot (`bootRdToks_split`: the pool, a spare slot, the auth share, the stock) and the members buckets'
 claim tokens given up for good (`rbClaimToks_noClaim`), as `bootRestartG.confState_wp` does after `Finalize`; what
@@ -839,7 +853,7 @@ def bootRestartG.walMid (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c
       W0 ∗ Sl ∗ walFilesH a ∗ walAreaHeld a qp ∗
       bootBackendRowsRX cfg bk γA cil d cl (bootPathRow cfg d.γB.db (some i0)) Lk ∗
       bootMetaAtR cl γA d.γB d.P d.be bk.be' ∗
-      bootBackendNewM cl N γA d D (some i0) Ir ∗ threadTok }}
+      bootBackendNewMIn cl N γA d D (some i0) Ir ∗ threadTok }}
     (App (App (Val (@! bootstrapWALFromSnapshot)) (Val #cfg)) (Val #bkl))
   {{ (bwl : Loc) (err : GoInterface), RET (PairV #bwl #err); threadTok ∗
       ((⌜err ≠ GoInterface.nil⌝ ∗ bkl ↦ bk ∗ bootBackendPoolM cl N γA d D (some i0) Ir) ∨
@@ -890,6 +904,7 @@ theorem bootRestartG.walMid_le (hC : bootRestartG.callees (GF := GF) (hG := hG))
       (fun σ' Hs' => σ' = σ ∧ Hs' = Hs) (fun _ _ => PostH) := by
   intro bkl bk co qp γA cil d hm0 hbD
   iintro %Φ ⟨#Hpkg, #Hzlg, #HrtC, Hbk, Hsnap, Hw, #HSl, Hfh, Harea, Hrows, -, Hnew, Htok⟩ HΦ
+  ihave Hnew := bootBackendNewMIn_M cl N γA d D (some i0) Ir $$ Hnew
   have hle : uint.nat γA.m0.1 ≤ uint.nat σ.hs.Commit' := by rw [hm0]; exact hic
   iapply wp_fupd
   wp_apply (bootRestartG.walFromSnap_wp hC Nk Wt RowsT RowsP Sl a id cid iw σ Hs o0 o1 PostW hL cfg bkl bk co qp
@@ -1303,7 +1318,7 @@ theorem bootstrap.wp_restartKeptCore (hC : bootRestartG.callees (GF := GF) (hG :
     · rfl
   try simp only [BModeF.at, BMode.tagOf]
   -- the record's path row from the kept open's output (`bootPathLaw`), with the open's tag
-  icases bootBackendNewM_tagIno γ.cl N γA d D (some i0) Ir $$ Hnew with ⟨Hnew, #Htag⟩
+  icases bootBackendNewMIn_tagIno γ.cl N γA d D (some i0) Ir $$ Hnew with ⟨Hnew, #Htag⟩
   iunfold bootBackendRowsRX at Hrows
   iNamed Hrows
   iunfold bootPathLaw at HpathL
