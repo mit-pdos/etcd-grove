@@ -27,6 +27,8 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.D
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataUSnap
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataURemoveWp
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.Link
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapSnapDirClean
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapSnapshot
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.Link
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ImageOn
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataUFinalize
@@ -75,6 +77,17 @@ theorem m1_walkCallees [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [H
     config.ServerConfig.wp_PeerDialTimeout, rafthttp.wp_NewRoundTripper, go_humanize.wp_Bytes, zap.Logger.wp_Warn,
     zap.wp_Error, zap.Logger.wp_Info, zap.wp_Uint, zap.wp_String, zap.wp_Int', fmt.wp_ErrorfWrap, wp_marshalWALMetadata,
     membership.RaftCluster.wp_IDFrac⟩
+
+/-- `bootstrapSnapDirClean`, linked here (the pending-callees helper's text, d4-m1-callees-bsnap 08381162e2; kept out of
+the etcdserver Link, whose new imports break `dist/bootonly/BootOnlyRobust.lean`). -/
+theorem m1_wp_bootstrapSnapDirClean [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    bootstrapSnapDirClean.spec (GF := GF) (hG := hG) :=
+  bootstrapSnapDirClean.wp_proof _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_Exist _root_.Perennial.EtcdGrove.walfs.filepath.wp_Clean _root_.Perennial.EtcdGrove.walfs.filepath.wp_Dir _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_CheckDirPermission zap.wp_Error zap.Logger.wp_Warn _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_syncDir _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_syncDirAboveRoot _root_.Perennial.EtcdGrove.walfs.os.wp_StatAboveRoot _root_.Perennial.EtcdGrove.walfs.filepath.wp_Join _root_.Perennial.EtcdGrove.walfs.filepath.wp_Abs _root_.Perennial.EtcdGrove.walfs.os.File.wp_Close _root_.Perennial.sort.wp_Strings _root_.Perennial.EtcdGrove.walfs.filepath.wp_Ext _root_.Perennial.EtcdGrove.walfs.fmt.wp_ErrorfStrs zap.wp_String zap.Logger.wp_Error
+
+/-- **`bootstrapSnapshot` at a first start** (`specPre`, `BootSnapPre.lean`), linked here (as above). -/
+theorem m1_wp_bootstrapSnapshotPre [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    bootstrapSnapshot.specPre (GF := GF) (hG := hG) :=
+  bootstrapSnapshot.wp_proofPre config.ServerConfig.wp_SnapDir _root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAll _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_RemoveMatchFile snap.wp_New zap.Logger.wp_Fatal zap.Logger.wp_Error zap.Logger.wp_Info zap.wp_String zap.wp_Error m1_wp_bootstrapSnapDirClean strings.wp_ToLower _root_.Perennial.strings.wp_HasPrefix _root_.Perennial.strings.wp_HasSuffix
 
 end callees
 
@@ -149,10 +162,6 @@ structure M1Left (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : N
   /-- pending in the etcdserver Link (`config.go`'s `advertiseMatchesCluster`; `bootstrapCluster`'s one pending callee) -/
   adv : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
     config.ServerConfig.advertiseMatchesCluster.spec (GF := etcdDistGF)
-  /-- `bootstrapSnapshot` at a first start (its `.lent` and `.restart`-at-`snapDirPre` cases, `BootSnapPre.lean`; the
-  data row D4's callee; pending in the etcdserver Link) -/
-  bsnapPre : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-    EtcdGrove.bootstrapSnapshot.specPre (GF := etcdDistGF)
   /-- row D3 (`bootstrapBackend`, data D3b) -/
   bb : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx → ∀ cfg, (m1R c d bl i).cfgOk cfg →
     dataU.bootstrapBackend.spec (hG := ⟨G, atCtx L⟩) ((m1R c d bl i).FD L) cfg
@@ -194,7 +203,10 @@ theorem m1_walkHyps (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i 
   rm := fun cfg hcfg => dataU.removeBackendDurably.wp_proof (memberDataNU c d bl i) (m1Img c d) _ 0 L cfg hcfg.1.symm
     (wp_removeBackendDurably (hG := ⟨G, atCtx L⟩))
   bb := h.bb L hL
-  sn := fun cfg hcfg => dataU.bootstrapSnapshot_holdsPre (memberDataNU c d bl i) (m1Img c d) _ 0 L cfg hcfg.1.symm (h.bsnapPre L)
+  sn := fun cfg hcfg => by
+   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+   exact dataU.bootstrapSnapshot_holdsPre (memberDataNU c d bl i) (m1Img c d) _ 0 L cfg hcfg.1.symm
+    m1_wp_bootstrapSnapshotPre
   td := fun cfg hcfg => dataU.touchData_holds (memberDataNU c d bl i) (m1Img c d) _ 0 L cfg hcfg.1.symm
     (_root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAll (hG := ⟨G, atCtx L⟩))
   tm := fun cfg hcfg => dataU.touchMember_holds (memberDataNU c d bl i) (m1Img c d) _ 0 L cfg hcfg.1.symm
