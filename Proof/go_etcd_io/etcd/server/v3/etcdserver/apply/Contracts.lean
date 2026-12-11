@@ -437,7 +437,8 @@ holds exactly): given back at `rs` on an error, at `rs` with the lease's record 
 lease's read-only `ttl` field `t`, the TTL of its record, at least the requested `ttl`
 (`lease.grantTTL_ge`). (S2–S4, Q-S8) And the lease's request `ttl` (`lease.leaseReqIs`), as
 `lease.lessor.Grant.spec`. (Lease stage B, #90 ruling 1 (b), ledger 2026-12-08) And, as `lease.lessor.Grant.spec`,
-the apply thread's half of the lessor's epoch `ε` (given back) and the grant's payload `Wg` (or the epoch ended). -/
+the apply thread's half of the lessor's epoch `ε` (given back) and the grant's payload `Wg` (or the epoch ended);
+(#90 pg54, 5e text 1b) the payload only for a grant that succeeds (`grantIdsOk`, `lease.lessor.Grant.spec`'s guard). -/
 def isApplyLessor (le : GoInterface) (γ : MvccName) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc)
     (BT : mvcc.KBReal → IProp GF) (RO : RestM → IProp GF) (RW : IProp GF) : IProp GF :=
   iprop(txn.isTxnLessor le (mvccLeases γ) ∗ ∃ li : GoInterfaceOk, ⌜le = GoInterface.ok li⌝ ∗
@@ -451,7 +452,7 @@ def isApplyLessor (le : GoInterface) (γ : MvccName) (Pk : mvcc.KBReal → IProp
           lease.leaseGranted (mvccLeases γ) id ∗ RO rs ∗ lease.leaseEver (mvccLeases γ) U ∗
           (lease.lessorModeIs (mvccLeases γ) true ∨ ⌜id ∉ U⌝) ∗
           lease.epochHalf (mvccLeases γ) ε ∗
-          (lease.epochEnded (mvccLeases γ) ε ∨ □ lease.lessorWg (mvccLeases γ) id ε) }}
+          (lease.epochEnded (mvccLeases γ) ε ∨ □ (⌜grantIdsOk L id ttl⌝ -∗ lease.lessorWg (mvccLeases γ) id ε)) }}
         (App (App (Val #(methods li.ty go!"Grant" li.v)) (Val #id)) (Val #ttl))
       {{ (l : Loc) (err : GoInterface), RET (PairV #l #err); bkRT B ∗ BT B ∗ applyErrIs err ∗
           lease.epochHalf (mvccLeases γ) ε ∗

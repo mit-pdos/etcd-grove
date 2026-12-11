@@ -58,8 +58,9 @@ theorem apply.applierV3backend.LeaseGrant.wp_proof
   iunfold apply.leLend at Hlend
   icases Hlend $$ %cl HLE with ⟨%ε, Heh, #Hwg, Hback⟩
   ihave #Hwg1 := Hwg $$ %g.id
-  ihave Hpay : iprop(lease.epochEnded (mvcc.api.mvccLeases E.γ) ε ∨ □ lease.lessorWg (mvcc.api.mvccLeases E.γ) g.id ε) $$ []
-  · iright; imodintro; iexact Hwg1
+  ihave Hpay : iprop(lease.epochEnded (mvcc.api.mvccLeases E.γ) ε ∨
+      □ (⌜grantIdsOk L g.id g.ttl⌝ -∗ lease.lessorWg (mvcc.api.mvccLeases E.γ) g.id ε)) $$ []
+  · iright; imodintro; iintro -; iexact Hwg1
   icases Hle with ⟨-, %li, %Hli, #HGrant, -⟩
   ihave #Hr' := Hr
   iunfold apply.leaseGrantIs at Hr'

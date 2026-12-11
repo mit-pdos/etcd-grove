@@ -49,7 +49,9 @@ with `lean`'s on 2026-11-06.)
 (auth-lease S4 item 7b, 2026-11-17) In any window `w` of the owner (`leaseOwnW`), passed through: the snapshot
 it pushes keeps the item map. (Lease stage B, #90 ruling 1 (b), ledger 2026-12-08) The apply thread's half of the
 lessor's epoch `ε` (`epochHalf`, given back), and the grant's payload `Wg γl id ε` (or the epoch ended: a grant by a
-lessor that is not primary records no entry). -/
+lessor that is not primary records no entry). (#90 pg54, 5e text 1a, ledger 2026-12-10 pg22/pg23) The payload only
+for a grant that succeeds (`id ≠ 0`, the TTL at most `MaxLeaseTTL`, `id` not live): a failing grant appends no entry,
+and the caller's payload (`srvWg`) holds only of a granted id. -/
 abbrev lease.lessor.Grant.spec : Prop :=
   ∀ (lp : Loc) (γl : GName) (id ttl : w64) (L : List w64) (I : GMap go_etcd_io.etcd.server.v3.lease.LeaseItem w64)
     (P : IProp GF) (f : GoFunc) (T Ln R : IProp GF) (Rb : GMap GoString backend.BktData → IProp GF)
@@ -58,7 +60,8 @@ abbrev lease.lessor.Grant.spec : Prop :=
       lease.lessorCfg lp ∗ lease.lessorBackend lp P #f T Ln R Rb ∗ lease.leaseOwnW γl L I w ∗
       lease.leaseRevokers γl L ∗ csContractA P f Pre Q Post ∗ T ∗ Ln ∗ R ∗ Rb rb ∗
       lease.leaseGranted γl id ∗ lease.leaseEver γl U ∗ (lease.lessorModeIs γl true ∨ ⌜id ∉ U⌝) ∗
-      lease.epochHalf γl ε ∗ (lease.epochEnded γl ε ∨ □ lease.lessorWg γl id ε) }}
+      lease.epochHalf γl ε ∗
+      (lease.epochEnded γl ε ∨ □ (⌜id ≠ W64 0 ∧ sint.Z ttl ≤ 946080000 ∧ id ∉ L⌝ -∗ lease.lessorWg γl id ε)) }}
     (App (App (Val (lp @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.lease.lessor.ty
       @!! go!"Grant")) (Val #id)) (Val #ttl))
   {{ (l : Loc) (err : GoInterface), RET (PairV #l #err); R ∗ Ln ∗ lease.epochHalf γl ε ∗

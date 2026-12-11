@@ -284,9 +284,11 @@ theorem lease.lessor.Grant.wp_proof
         imod L $$ [$Htm $Httl] with ⟨Htm, Hxe⟩
         imodintro; iframe
       · subst hoa
-        icases Hwgd with (#Hend | #Hwg)
+        icases Hwgd with (#Hend | #Hwgw)
         · ihave %hnil := lessorTimeMuT_ended (GF := GF) γl M dc ε $$ [$Htm $Heh $Hend]
           exact absurd hnil hdcP
+        have hok : id ≠ W64 0 ∧ sint.Z ttl ≤ 946080000 ∧ id ∉ L := ⟨hid0, httl, hnot⟩
+        ihave #Hwg := Hwgw $$ %hok
         ihave #Hst2 := Hstr
         icases Hst2 with ⟨-, #Hmtt, -⟩
         iunfold lessorMtTie at Hmtt

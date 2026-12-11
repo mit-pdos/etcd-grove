@@ -35907,4 +35907,81 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   §2.5). (A): `srvWp`/`srvWg` reached by no axiom (fpwalk 0). To confirm by the fingerprint walk at landing.
 - **Status:** stopped (pg53) before any Lean edit of S8c; pg53's phase 2 (5e texts 1-4) is in
   `notes/lease-stage-b.md` pg53.
-- **Decision:** pending (coordinator-E).
+- **Decision:** coordinator-E, #84 7606540027: (B) for `ttlRec` approved, and the other S8c texts above (`gsInvK`,
+  `realTimeLbKO`, `LeaseGrant.spec`'s success arm) approved, subject to the open restart-tie check (ledger pg54) and
+  to `LeaseGrant`'s success arm being provable without the `xS3` guard (else the guard is added and noted here).
+
+## 2026-12-11 pg54 (S8c restart tie): the recovered leases' TTLs are not tied to their committed requests (read-only check)
+
+- **Spec:** the restart tie pg53's defect 4 asks for, at `lessor_rd_alloc` (`NewServer`/`NewServerR`'s `NewLessor`)
+  and at `Recover` in `applySnapshot`: is a recovered lease's TTL `lease.grantTTL γk.lt.mt tr` for its committed
+  request `tr`? Definitions: `leaseTTLsGeReq` and the places that state the lease bucket against the applied log
+  (`srvRestAt`, `bkRestAtL`, `imageLeasesAt`/`imageLeasesAtT`), apply's `isApplyLessor` `Grant` triple. Not a
+  `TopLevelRobustness` statement, `Link` hypothesis or axiom text. SpecPlan: no counterpart.
+- **Answer: missing.** Every invariant that relates the `lease` bucket to the applied KV state states only a lower
+  bound (the request) and the maximum, never the TTL itself:
+  - `leaseTTLsGeReq T f := ∀ p ∈ T, sint.Z p.2 ≤ sint.Z (f p.1) ∧ sint.Z (f p.1) ≤ maxLeaseTTL`
+    (`Proof/go_etcd_io/etcd/server/v3/etcdserver/KVModelDefs.lean:412-413`) is the only TTL fact of `srvRestAt`'s
+    leased arm (`InvRest.lean:966-969`, the apply thread's rest buckets), `bkRestAtL` (`RestLeased.lean:28-31`, the
+    image certificate's), `imageLeasesAt`/`imageLeasesAtT` (`ImageLeases.lean:51-62`, what `Recover` reads in
+    `applySnapshot`, `EtcdServer__applySnapshot.lean:141,184`), the auth-on image's `bkRestAtNAL`
+    (`InvImage.lean:195-198`, the same `∃ f, leaseTTLsGeReq T f ∧ …`) and the restart's `imageLeasesOn_recs`
+    (`RestartLeasesOn.lean:73-81`, from `bkRestAtNAL`: `tableReq … x.1 ≤ x.2.1` only). `membership.clusterImageOk`
+    (`InvRest.lean:863-866`, E's other suggestion) is the three membership buckets only (`memBucketsOk`), no lease
+    bucket.
+  - Its producer, apply's `Grant` triple, forgets the TTL: `∃ t, lsF go!"ttl" l ↦□ t ∗ ⌜sint.Z ttl ≤ sint.Z t ∧
+    sint.Z t ≤ maxLeaseTTL⌝` (`apply/Contracts.lean:465-466`), although `lease.lessor.Grant.spec` gives `lsF go!"ttl"
+    l ↦□ lease.grantTTL mt ttl` with `lF go!"minLeaseTTL" lp ↦□ mt` (`Spec/.../lease/lessor__Grant.lean:71-74`).
+  - The consumers take only `≤`: `lessor_rd_alloc`'s `hrq : ∀ p ∈ xs, sint.Z (rq p.1.1) ≤ sint.Z p.1.2.1`
+    (`lease/NewLessorGhost.lean:400`; the recovered field `lsF go!"ttl" p.2 ↦□ grantTTL mt p.1.2.1`, `:402`), and
+    `lease.lessor.Recover.spec`'s `reqOf`, "at most its TTL" (`Spec/.../lease/lessor__Recover.lean:61`; `reqOk` keeps
+    `r ≤ t`).
+  So in the model a recovered lease's TTL `grantTTL mt (f id)` may exceed `grantTTL mt tr`. **Go makes the equality
+  true**: `mt` is cluster-wide (`LeaseTimeNames.mt`, `InvRequest.lean:199-200`; each member's `lease.minTTLCfg`
+  states it equal), `Grant` persists `l.ttl = grantTTL mt ttl` (`persistTo`), `Renew`/`Checkpoint` never change
+  `l.ttl`, `initAndRecover`/`Recover` raise to `mt` (idempotent on `grantTTL mt _`), and a snapshot's bucket is
+  another member's, at the same `mt`.
+- **Smallest fact needed** (for E; not applied):
+  ```lean
+  -- KVModelDefs.lean, beside leaseTTLsGeReq:
+  /-- (#90 pg54) **The records' TTLs are their grants'**: each lease's record has the TTL a lessor of minimum TTL
+  `mt` gives its request. -/
+  def leaseTTLsMt (mt : w64) (T : LeaseTable) (f : w64 → w64) : Prop :=
+    ∀ p ∈ T, f p.1 = lease.grantTTL mt p.2
+  ```
+  conjoined to `leaseTTLsGeReq` (`⌜leaseTTLsGeReq T f ∧ leaseTTLsMt mt T f⌝`) in `srvRestAt` (its `mt`: a new
+  `AEnv` field `mt : w64 := W64 2`, the server's environments `mt := ρ.rd.kv.lt.mt`), `bkRestAtL` (`γk.lt.mt`),
+  `bkRestAtNAL` (a parameter `mt`) and `imageLeasesAtT`/`imageLeasesAt` (`γr.kv.lt.mt`); produced by apply's `Grant` triple's success post gaining
+  `⌜t = lease.grantTTL mt ttl⌝` (`isApplyLessor` gains a parameter `mt`; the server's instance from the lessor's
+  `minLeaseTTL` cell and `lease.minTTLCfg`); consumed with a new pure lemma `lease.grantTTL_idem : grantTTL mt
+  (grantTTL mt t) = grantTTL mt t` at `lessor_rd_alloc` and `Recover` (their premises `hrq`/`reqOf` would then be
+  stated as the equality, or the server derives it beside them). Polarity: `srvRestAt`/`bkRestAtL`/`imageLeasesAt`
+  are premise side for the axioms that read `srvRest`/`imageAt` (to list by the fingerprint walk); the conjunct asks
+  more of them, true of Go (above). `isApplyLessor`: text 1b's 4 rows, premise side, none calls `Grant`: they rely
+  on more.
+- **5e text 2 is unprovable as approved (found pg54, stopped before editing it).** Text 2 (design
+  `notes/lease-promise-ghost-s78.md` §3) puts `∃ (τp τs : Rat) (ms D : Int), promoRecK γk c τp γl ∗ lease.epochRec γl
+  ε τs ms D ∗ ⌜τp ≤ τs⌝` unguarded in `srvLessorEpoch`'s primary arm. Its only source, `EtcdServer.leasePromote.spec`'s
+  post (`Spec/.../etcdserver/EtcdServer__leasePromote.lean`, S7c's text, pg42-44), gives the epoch record only under
+  `⌜lease.xS3 ∧ ¬ lease.leasesNoExpiry⌝ -∗` (the guard ruled at S7c; the design's §3 predates it). Proposed text 2′
+  (the post's own shape; the `eo` record, which `srvWg` needs, unchanged):
+  ```lean
+      (lease.epochEnded γl ε ∨ ⌜ε = uint.nat c⌝ ∗ ε ↪[γk.lt.eo]□ (some γl : Option GName) ∗
+        (∃ τp : Rat, promoRecK γk c τp γl ∗
+          (⌜lease.xS3 ∧ ¬ lease.leasesNoExpiry⌝ -∗
+            ∃ (τs : Rat) (ms D : Int), lease.epochRec γl ε τs ms D ∗ ⌜τp ≤ τs⌝)) ∗
+        ∃ Pc : List EntryModel, monoListLbOwn γk.rlog Pc ∗ ⌜lastIsClaim γk Pc ε⌝) ∗
+  ```
+  Rows: as text 2 (fpwalk 0). It adds a pass-through of the guarded record (`srvLessorEpoch`, beside pg44's list); S9,
+  the record's reader, is where the guard is discharged either way. Alternative: text 2 with only the `eo` record (the
+  record part deferred to S9).
+- **E's condition on `LeaseGrant`'s success arm (pg53's text, no `xS3` guard), checked by reading:** the grant mint's
+  ingredients carry no clock read and no `xS3`: `promiseK_mint` (`LeaseTimeGhost.lean:416`) from `promiseOkK`, made by
+  `promiseOkK_grant` (`:616`) of `promiseWitK` (the committed prefix through the grant), the `gs` stamp, `stampOkK`
+  (`register_mint`, `:236`, from `realTimeLbK γk τ0`, which `realTimeLbKO ρ.kv (some τ0)` gives; at `none` nothing is
+  minted) and `ttlK` (from `kvLeases γk P` at the commit, `γk.lt.mt`); none of `promiseOkK`, `stampOkK`, `ttlK`,
+  `validUntilUnderK` mentions `xS3` (`LeaseTimeInv.lean:110-134`, `InvRequest.lean:1497-1510`). So no guard is
+  needed by what the texts say; to be confirmed when the commit step is proved (it needs `inv promoN` on
+  `LeaseGrant`'s path).
+- **Status:** read-only check (pg54); no Lean edited for it. Text 2 not applied (above).
+- **Decision:** pending (coordinator-E): the restart tie's text; text 2′.
