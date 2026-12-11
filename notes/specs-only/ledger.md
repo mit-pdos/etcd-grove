@@ -8,6 +8,33 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-10: i85-zapnamed (option (g)): `zap.nopLogger` gains a name bound and three fields, a new `zapLoggerN`, `zap.Logger.Named.spec` proved over the code, `NewRaftLoggerZap.spec`'s pre weakened to `zapLoggerN` (coordinator-E, #85 7589287168 route (i); 7597023365 go-ahead; 7597331824 ruling (g))
+
+- **Spec.** `Spec/go_uber_org/zap/Defs.lean` (`zap.nopLogger`, new `zap.nopLoggerB`, `zapLoggerN`),
+  `Spec/go_uber_org/zap/Logger__Named.lean` (`zap.Logger.Named.spec`, until now the server Link's pending hypothesis
+  `h_zap_Logger__Named`; an axiom on i85-bootdist), `Spec/go_etcd_io/etcd/server/v3/etcdserver/NewRaftLoggerZap.lean`
+  (`NewRaftLoggerZap.spec`, the statement of the axiom `NewRaftLoggerZap.wp_proof`). SpecPlan: none.
+- **Defect.** `Named.spec` (pre `zapLoggerOk l`, post `zapLoggerOk l'`) is not provable over zap's code: `Named` on a
+  named logger calls `strings.Join([]string{name, s}, ".")`, whose proved spec (Perennial) needs the output shorter than
+  `2^61` (Go's `Join` panics on output-length overflow, `strings/strings.go:478-485`), and neither `s` nor the logger's
+  `name` is bounded (model GoStrings carry no length bound). A spec/proof gap of the model, not an etcd bug: Go's
+  strings fit in memory, and etcd's callers pass literals (`raftConfig`'s `Named("raft")`). Also `clone` (`*log`)
+  loads the whole struct, and `nopLogger` gave `↦□` of only seven of its ten fields.
+- **Evidence.** zap v1.28.0 `logger.go:154-165` (`Named`), `:317-320` (`clone`); sizing
+  `/shared/tmp/etcd-grove-d4/i85/bdZap/SIZING.md` (options (c) and (g)); `NewRaftLoggerZap` (`zap_raft.go:39-42` at the
+  fork pin: `lg.WithOptions(zap.AddCallerSkip(1))` and `.Sugar()`, which never read the name).
+- **Change (before -> after).**
+  - `zap.nopLogger l`: name `∃ n, ↦□ n` -> `∃ n, ↦□ n ∗ ⌜n.length < 2^40⌝`, and `errorOutput`, `addStack`, `callerSkip`
+    each `∃ v, ↦□ v` (stated as `zap.nopLoggerB (2^40) l`, the same fields at a name bound `B`). Stronger: an axiom that
+    takes `zapLoggerOk` in a premise claims less; no axiom produces it (`NewNop` is a theorem, name `""`).
+    `zapLoggerOk`'s text unchanged.
+  - New `zapLoggerN l := ⌜l ≠ null⌝ ∗ □ zap.nopLoggerB (2^41) l`, with `zapLoggerOk_N : zapLoggerOk l ⊢ zapLoggerN l`.
+  - `zap.Logger.Named.spec`: pre `isPkgInit zap ∗ zapLoggerOk l` -> `... ∗ zapLoggerOk l ∗ ⌜s.length < 2^20⌝`; post
+    `zapLoggerOk l'` -> `zapLoggerN l'`. Proved (`Proof/go_uber_org/zap/Logger__Named.lean`), retiring the hypothesis.
+  - `NewRaftLoggerZap.spec`: pre `zapLoggerOk lg` -> `zapLoggerN lg`. **Claims more** (weaker premise of an axiom):
+    the only claim-more row, approved by E (7597331824), for Frans. Justification: the body is `WithOptions` and
+    `Sugar` (`zap_raft.go:39-42`), and a nop core never encodes the name.
+- **Decision.** Approved, coordinator-E #85 7597331824 (option (g)).
 ## 2026-12-10: #85 fsCtx: the interim bootstrap axioms' success arms yield `FsNoErrAll` (through `backend.onFs`) with no premise for it; premise `bootFs.fsCtx.law` added (etcd-grove-d4 helper bdFs, branch `i85-fsctx/2026-12-10`)
 
 - **Spec.** `bootstrap.specOne` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapOne.lean`, axiom
