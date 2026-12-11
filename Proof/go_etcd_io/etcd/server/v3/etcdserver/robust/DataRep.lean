@@ -1655,13 +1655,14 @@ def dataSubTouch : DataSub → Option Node
   | none => none
 
 /-- (P15 (ii) and P19, #92 7608654309, 7608713869, approved by E) **What code's side at `first` carries besides
-`dataCodeFx`**: the first open's token and its saved certificate and output predicates at the client's `cl.IC`/`cl.Out`
+`dataCodeFx`**: (P23, approved by E, #92 7609028534) the file system's invariants `osInv ∗ osAboveInv` (what the two
+`TouchDirAll`s take; `dataBootF` gets them from the boot's disk), the first open's token and its saved certificate and output predicates at the client's `cl.IC`/`cl.Out`
 (`dataBootF` allocates them; the open, `hOpen`, takes them), and whatever a crashed first start left at the probe
 names `.touch` of the data directory and of `member` (at the row state `x`; nothing, or a regular file given whole:
 `IsDirWriteable`'s `WriteFile` then `Remove`, client/pkg/fileutil/fileutil.go:36-45), which the two `TouchDirAll`s
 take (`hTD`, `hTM`). -/
 def dataCodeFxE (cl : DataCl GF) (g : DataG) (x : Ino × DirCl × DataSub × backend.Data) : IProp GF :=
-  iprop(token g.γfo ∗
+  iprop(osInv ∗ osAboveInv ∗ token g.γfo ∗
     savedPredOwn g.γfic DFrac.discard (fun p : backend.Data × backend.Data => cl.IC p.1 p.2) ∗
     savedPredOwn g.γfout DFrac.discard cl.Out ∗
     WalFs.tmpEnt (x.2.1.val x.1 (fun _ => True) go!".touch") ∗

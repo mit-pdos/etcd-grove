@@ -415,6 +415,17 @@ theorem osNames_walA [GoGlobalContext] [G : GooseGlobalGS HasLC.hasLC GF] (a : W
   exact .rfl
 
 
+/-- `osAboveInv` at a WAL area's file-extension instances is the program's (P23′, for `compDiskF`). -/
+theorem osAboveInv_walA [GoGlobalContext] [G : GooseGlobalGS HasLC.hasLC GF] (a : WalA GF) (h : a.ext = Sf)
+    (L : GooseLocalGS GF) :
+    (letI := a.ext; letI := a.semOk; letI := a.has; Fs.osAboveInv (L := L)) ⊢ Fs.osAboveInv (L := L) := by
+  obtain ⟨ext, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, r, dir, fits, covP⟩ := a
+  simp only at h ⊢
+  subst h
+  obtain rfl : semOk = Of := Subsingleton.elim _ _
+  obtain rfl : has = Hf := Subsingleton.elim _ _
+  exact .rfl
+
 /-- **The leftovers' split at boot** (H7-first; the H7 lead's ruling 2026-12-09): `compDiskF`'s last disjunct, either
 way the disk was made, is the area's crash token (for the WAL store's fresh arm, `compWalStore_first`), the data
 directory's path claim and call permission (for `dataBootF`; (α), 2026-12-09: or, at a crash-made disk whose
@@ -566,8 +577,9 @@ theorem I_comp_first_X (c : ClusterNames) (d : Deployment) (boot : List LogEntry
   obtain ⟨hdir, hin, hrcl, hsio⟩ := hfa
   icases compWalNone_of_freshA a _ $$ Hfa with ⟨Hrc, #Hai, Hak, Htok⟩
   have hext : a.ext = etcdFsSemStall := a.has.sem_eq.symm.trans etcdNetExts_hasFs.sem_eq
-  icases Hdd with ⟨-, -, -, Hpath, Hcp, Hnm⟩
+  icases Hdd with ⟨-, -, #Hab, Hpath, Hcp, Hnm⟩
   ihave Hnm := osNames_walA a hext _ jd hn $$ Hnm
+  ihave #Hab := osAboveInv_walA a hext _ $$ Hab
   -- the slice
   simp only [memberClD, memberClOf, memberIdD, clusterFactsOf, memberSliceOf]
   iunfold etcdstart.memberSlice at Hslice
@@ -607,7 +619,7 @@ theorem I_comp_first_X (c : ClusterNames) (d : Deployment) (boot : List LogEntry
           · -- (gap 2) nothing at rest, the stage absent
             exact ⟨rfl, rfl⟩
         ihave Hrc := walRepCF_none P.cl.C DbFresh.absent a $$ Hrc
-        iframe Hrc Hai Hw1 Hw2 Hdi Hdc Hdf
+        iframe Hrc Hai Hos Hab Hw1 Hw2 Hdi Hdc Hdf
         isplitl [Hp Hkf Hw Hst Hcok Hrev Ht]
         · iunfold compRestF
           iexists 0, xsOf d.ids c.idx (idPfxOf (W16 (uint.Z (d.ids.getD i (W64 0))))),

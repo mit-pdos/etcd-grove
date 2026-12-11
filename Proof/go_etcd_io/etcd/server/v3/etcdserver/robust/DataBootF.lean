@@ -136,12 +136,13 @@ theorem dataBootF (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : DataAb
       iprop(dataIdle L c cl false d -∗ dataCarry L c cl false d -∗ dataFresh c.γf (1 : Qp).half b -∗
         -- (gap 1, #92 7575710053) the snapshot map's authority, `compX.unborn`'s left arm
         ghostMapAuth c.γd 1 (∅ : GMap w64 Unit) -∗
-        osSharedInv (L := atCtxD L) c.R -∗ osCallPerm (L := atCtxD L) (callKey c.R c.dd) 1 -∗ token γwt ={E}=∗
+        osSharedInv (L := atCtxD L) c.R -∗ osCallPerm (L := atCtxD L) (callKey c.R c.dd) 1 -∗
+        osInv (L := atCtxD L) -∗ osAboveInv (L := atCtxD L) -∗ token γwt ={E}=∗
       ∃ (γt : GName) (g : DataG), ⌜g.γbn = γbn ∧ g.γpn = γpn ∧ g.γwt = γwt⌝ ∗
         isDataStore c cl g γt ∗ token γt ∗ dataCodeF c cl g d ∗ dataFresh c.γf (1 : Qp).half b ∗
         ghostMapAuth c.γd 1 (∅ : GMap w64 Unit) ∗ ⌜d.pend = none⌝)) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-  iintro Hidle Hcarry Hfm Hauth #Hsi Hcp Hwt
+  iintro Hidle Hcarry Hfm Hauth #Hsi Hcp #Hosi #Hab Hwt
   iunfold dataIdle at Hidle
   icases Hidle with ⟨%hpend, Hidle⟩
   isimp only [Bool.false_eq_true, ↓reduceIte] at Hidle
@@ -359,7 +360,7 @@ theorem dataBootF (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : DataAb
     rotate_left
     · iunfold dataCodeFxE
       dsimp only
-      iframe Hfo Hfic Hfout HtD HtM
+      iframe Hosi Hab Hfo Hfic Hfout HtD HtM
     iunfold dataCodeFx
     iframe Ha2
     iexists jd, jd, jd
@@ -601,12 +602,12 @@ theorem dataBootF_rows (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : D
         ghostMapAuth c.γd 1 (∅ : GMap w64 Unit) -∗ osSharedInv (L := atCtxD L) c.R -∗
         (∃ jd : Ino, osPathS (L := atCtxD L) c.R c.dd (DFrac.own 1) jd ∗
           (osCallPerm (L := atCtxD L) (callKey c.R c.dd) 1 ∨ ∃ js : Ino, osSpineDur jd [go!"member", go!"snap"] js)) -∗
-        token γwt ={E}=∗ dataBootFOut L c cl d b γbn γpn γwt)) := by
+        osInv (L := atCtxD L) -∗ osAboveInv (L := atCtxD L) -∗ token γwt ={E}=∗ dataBootFOut L c cl d b γbn γpn γwt)) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-  iintro Hidle Hcar Hf Ha #Hsi Hr Hwt
+  iintro Hidle Hcar Hf Ha #Hsi Hr #Hosi #Hab Hwt
   icases Hr with ⟨%jd, Hp, (Hcp | ⟨%js, Hsp⟩)⟩
   · iunfold dataBootFOut
-    iapply (dataBootF L c cl d b E γbn γpn γwt hE hrw hclean hlen htie) $$ Hidle Hcar Hf Ha Hsi Hcp Hwt
+    iapply (dataBootF L c cl d b E γbn γpn γwt hE hrw hclean hlen htie) $$ Hidle Hcar Hf Ha Hsi Hcp Hosi Hab Hwt
   · iapply (dataBootF_snapLeft L c cl d b E γbn γpn γwt hE hrw hclean hlen htie) $$ Hidle Hcar Hf Ha Hsi [Hp Hsp] Hwt
     iexists jd, js
     iframe Hp Hsp

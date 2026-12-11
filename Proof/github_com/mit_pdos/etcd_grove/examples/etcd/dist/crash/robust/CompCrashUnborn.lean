@@ -1083,7 +1083,7 @@ theorem compCrash_unbornTail (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.con
       Perennial.EtcdGrove.Robust.dataIdle L' N.c P.cl born d' ∗
       Perennial.EtcdGrove.Robust.dataCarryAt L' N.c P.cl n.g ph born d' ∗
       (if born then iprop(True) else compDdRow L' h N.c.dd) ∗
-      Fs.osSharedInv (L := atCtx L') N.c.R ∗
+      Fs.osSharedInv (L := atCtx L') N.c.R ∗ Fs.osAboveInv (L := atCtx L') ∗
       Fs.crashRest etcdCQ (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) D2 true V')
       $$ [Hk Hrow Hrest Hc1 Hc2 Hc3 Hbody Hui]
   · rcases hph3 with rfl | rfl | rfl
@@ -1096,7 +1096,7 @@ theorem compCrash_unbornTail (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.con
     · iapply compCrash_dataLeftM L L' h hext etcdCQ (fun _ _ h => h.2) (fun _ _ h => h.1) V' N.c P.cl n.g d .moved
         ⟨(fun e => by cases e), (fun e => by cases e)⟩ hR' hne hr hia hsd hfit hfs hrb walSrvMr_encState_lt _ _ hW
         $$ Hk Hrow Hcr Hos Hrest Hc1 Hc2 Hc3 HH Hbody Hui
-  imod Hres with ⟨%W', %d', %born, %D2, %hWR, Hout, %hdc, Huo, Hidle, Hcar, Hddr, #Hsh', Hrest⟩
+  imod Hres with ⟨%W', %d', %born, %D2, %hWR, Hout, %hdc, Huo, Hidle, Hcar, Hddr, #Hsh', #Hab', Hrest⟩
   cases born with
   | true =>
     -- a born outcome: the carry's `dataBorn` against the member's `dataFresh` half
@@ -1214,6 +1214,8 @@ theorem compCrash_unbornTail (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.con
     · ispecialize Hrep $$ %b'
       iexact Hrep
     isplitr; · iexact Hai3
+    isplitr; · iexact Hos
+    isplitr; · iexact Hab'
     isplitl [Hf1]; · iexact Hf1
     isplitl [Hf2]; · iexact Hf2
     isplitl [Hidle]; · iexact Hidle
