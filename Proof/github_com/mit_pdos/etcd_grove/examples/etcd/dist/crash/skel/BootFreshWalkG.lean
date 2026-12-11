@@ -90,7 +90,7 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
     (hFin : dataU.Finalize.spec D cfg)
     (hClose : dataU.backendClose.spec D) (hSnL : dataU.snapIs.law D cfg)
     (hem : IF_removed.law K) (hdi : IF_discard.law K) (hop : IF_open.law K) (hcert : bootCert.law D)
-    (hmk : IF_createMOk.law K) (hMW : (↑memberUN : CoPset) ⊆ W.M) (hMD : (↑memberUN : CoPset) ⊆ D.M)
+    (hmk : IF_createMOk.law K) (hMW : (↑memberUN : CoPset) ⊆ W.M) (hMD : (↑memberUN : CoPset) ⊆ D.M) (hDcl : D.cl = γ.cl)
     -- `bootstrap.spec`'s premises
     (Hidr : bootGo.idRaftOk cfg U) (Hune : bootGo.urlsNe U)
     (HU : bootGo.bootURLsPlain U) (Hfips : crypto.fips140.GodebugFips140Off)
@@ -343,9 +343,10 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
   · iapply (lc_split (n := 2) (m := 1)).2; iframe Hl3
     iapply (lc_split (n := 1) (m := 1)).2; iframe
   -- `bootstrapBackend(cfg, false)`
-  wp_apply (bootstrapBackend_member K RH (W.walHandedU γw) RU cl id γw γd γc γt γa D cfg hBB hop hcert hMD d1 Lk Ir γ.cl)
+  wp_apply (bootstrapBackend_member K RH (W.walHandedU γw) RU cl id γw γd γc γt γa D cfg hBB hop hcert hMD d1 Lk Ir)
     $$ [Hds Hb HLB HIr Hlc3] as %bkl %berr Hbb
-  · iframe Hds Hb HLB HIr Hfg Htp Hlc3; try iframe #
+  · rw [hDcl]
+    iframe Hds Hb HLB HIr Hfg Htp Hlc3; try iframe #
     ipureintro; exact ⟨Hcok, Hev⟩
   icases Hbb with (⟨%Hbe, Hds, Hbk, Hb⟩ | %Hne)
   rotate_left
@@ -481,14 +482,14 @@ structure walkF.hyps (R : ImgR GF) (L : GooseLocalGS GF) : Prop where
 families, raft's mark `RHf`, the store's mark `R.WH` (`whEq`). -/
 theorem bootstrap.specFresh_holds (R : ImgR GF) (L : GooseLocalGS GF)
     (h : walkF.hyps R L) : bootstrap.specFresh R L := by
-  intro cfg U γ N Lk Ir γw γd γc γt γa γp γs d0 hcfg hok
+  intro cfg U γ N Lk Ir γw γd γc γt γa γp γs d0 hcfg hcl hok
   obtain ⟨Hidr, Hune, HU, Hfips, HiOk, Hvs, Hlog, Hwd⟩ := hok
   have hw := h.wh γw
   rw [← hw]
   letI : MemStorReg GF := ⟨γ.reg⟩
   exact bootstrap.wp_freshWalk (hG := ⟨G, atCtx L⟩) (h.callees γ.reg) cfg U γ N Lk Ir R.K (RHf R L γw γp γs) (R.U L γw) R.cl R.id
     γw γd γc γt γa d0 (R.FW L) (R.FD L) (h.ex cfg hcfg) (h.un cfg hcfg) (h.dis cfg hcfg) (h.cr cfg hcfg) (h.rm cfg hcfg)
-    (h.bb cfg hcfg) (h.sn cfg hcfg) (h.td cfg hcfg) (h.tm cfg hcfg) (h.fin cfg hcfg) h.close (h.snapIs cfg hcfg) h.em h.di h.op h.cert h.cmk h.mW h.mD
+    (h.bb cfg hcfg) (h.sn cfg hcfg) (h.td cfg hcfg) (h.tm cfg hcfg) (h.fin cfg hcfg) h.close (h.snapIs cfg hcfg) h.em h.di h.op h.cert h.cmk h.mW h.mD hcl
     Hidr Hune HU Hfips HiOk Hvs Hlog Hwd
 
 end real
