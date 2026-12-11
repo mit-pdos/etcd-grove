@@ -174,8 +174,10 @@ into the handle (`walHandleU γw h`, with `walHanded`); the store keeps `walAbsU
 blank WAL's representation for the crash (M1: no live representation). At the member's WAL directory
 `cfg.DedicatedWALDir'` (batch 3 item 2: `bootstrapNewWAL` calls `wal.Create(cfg.Logger, cfg.WALDir(), …)`; a store is
 one directory). Error arms (batch 3): before the rename (`wal.go:102-226`) the store's handle comes back with the update
-not run; after the rename, before `pdir.Close` (`:227-283`), the handle is gone and the update is still pending (a
-crash may or may not keep the WAL, which `none` and `made` both admit, F1/F5). `wal.Create.spec` gives no
+not run; after the rename, before `pdir.Close` (`:227-283`), the handle is gone and nothing comes back: the update may
+have been committed or not (the layer-1 rename update may open at any view, so at a store already `made` it
+commits; a crash may or may not keep the WAL, which `none` and `made` both admit, F1/F5); the walk's error exit
+needs nothing of it (lead, 2026-12-11, WAL r2's report). `wal.Create.spec` gives no
 `fmtErrorOk`, so the arms carry none. -/
 abbrev walU.Create.spec (W : WalUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
   ∀ (lg : Loc) (mp : GoSlice) (id cid : w64) (γw : GName) (Q : WalAbs → Unit → IProp GF),
@@ -192,10 +194,7 @@ abbrev walU.Create.spec (W : WalUI GF) (cfg : go_etcd_io.etcd.server.v3.config.S
         Fs.osAUncX (L := hG.goose_localGS) (fun w => walAbsU (GF := GF) γw (1 : Qp).half w)
           (fun _ _ => iprop(walAbsU (GF := GF) γw (1 : Qp).half (.made (walMetaEnc id cid) [] 0) ∗ W.walHandedU γw))
           Q W.M) ∨
-      (⌜err ≠ GoInterface.nil⌝ ∗
-        Fs.osAUncX (L := hG.goose_localGS) (fun w => walAbsU (GF := GF) γw (1 : Qp).half w)
-          (fun _ _ => iprop(walAbsU (GF := GF) γw (1 : Qp).half (.made (walMetaEnc id cid) [] 0) ∗ W.walHandedU γw))
-          Q W.M) }}
+      ⌜err ≠ GoInterface.nil⌝ }}
 
 /-- **`removeBackendDurably(cfg)`** (I-F, I-B; `bootstrap.go:302-320`): the client's update `d ↦ d.removed`,
 committed at the directory's fsync (`:314`); before it the abstract state is unchanged (the unlink alone may not

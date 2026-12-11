@@ -152,7 +152,7 @@ theorem walCreate_member (W : WalUI GF) (cfg : go_etcd_io.etcd.server.v3.config.
   · inext
     iintro %h %err Hr
     iapply HΦ
-    icases Hr with (⟨%he, Hh, %w, Hw⟩ | ⟨%he, Hs, -⟩ | ⟨%he, -⟩)
+    icases Hr with (⟨%he, Hh, %w, Hw⟩ | ⟨%he, Hs, -⟩ | %he)
     · ileft
       iframe Hh Hw
       ipureintro; exact he
