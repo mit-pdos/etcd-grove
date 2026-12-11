@@ -86,14 +86,33 @@ variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
   facts); `ProtoX L w`: raft's crashed durable state over the WAL state `w`, before it is the next generation's;
 - `RecRel ds m`: the facade's abstract state `ds` is K1's recovered `m` (K3: `rsOf`, `dataOf`);
 - `WH L γw`: the WAL store's mark (K2-boot's `walHandedU γw`); `RH L`: raft's handover (I-R);
-- `CodeW`, `CodeD`, `CodeR`: what the boot program gets (the open WAL, the open backend, raft's restart state);
+- `CodeW`, `CodeD`, `CodeR`: what the boot program gets at a restart (the open WAL, `walOpen`; the open backend,
+  `dataOpen`; raft's restart state, `raftOpen`); `CodeR L .fresh` is also the started node of a first start
+  (`raftStart`, `bootstrap.go:677`);
+- `CodeWF L γw h`, `CodeDF L γd bk`: what the code of a first start gets at `Start`'s handover (`fresh_handover`): the
+  live WAL at the handle `h` `Create` returned (`bootstrap.go:894`) and the live data store at the backend `bk`
+  `bootstrapBackend` returned (`bootstrap.go:103`), indexed by the handle (one meaning per name: `CodeW`/`CodeD` keep
+  the restart's);
 - `FW L`, `FD L`: the unborn stores' interfaces at a first start (`skel/Specs/BootOps.lean`; Tasks 1-2: I-W, I-F; I-B,
   I-F), whose crash parts a fresh boot keeps (`keepFresh`) and whose handles its code gets (`codeFresh`);
-- `PreW L γw`, `PreD L γd`: the unborn stores' **pre-handover parts** (I-W, I-B, I-F; design §3 "the one-way handover
-  at `Create`'s return"): exclusive, timeless (`FreshSpecs.preT`), given by the stores' allocation (`FreshSpecs.alloc`),
-  kept in the fresh keep's cell (`freshCell`) until the handover consumes them (`ImgR.walHandover.spec`,
-  `ImgR.dataHandover.spec`, `FacadeFresh.lean`); the unborn stores' crash (`FreshSpecs.crashU`/`crashR`) takes them,
-  so it is only ever claimed of a store not handed over (before any `Save` and any apply, `raft.go:240-296`);
+- `PreW L γw`, `PreD L γd`: the unborn stores' **pre-handover parts** (I-W, I-B, I-F; design §3 "the one-way
+  handover", moved on 2026-12-11 from `Create`'s return to `EtcdServer.Start`, `server.go:531`: the raft loop that
+  `Save`s and applies is started there, `server.go:601` `go s.run()` → `:805` `s.r.start(rh)` → `raft.go:182`):
+  exclusive, timeless (`FreshSpecs.preT`), given by the stores' allocation (`FreshSpecs.alloc`), kept in the fresh
+  keep's cell (`freshCell`) until the handover consumes them (`ImgR.walHandover.spec`, `ImgR.dataHandover.spec`,
+  `FacadeFresh.lean`); the unborn stores' crash (`FreshSpecs.crashU`/`crashR`) takes them, so it is only ever claimed
+  of a store not handed over (before any `Save` and any apply, `raft.go:252`, `:269`, `:276`, which run only in the
+  goroutine `Start` starts);
+- `PreR L`: raft's **pre-handover part** (I-R; raft `node.go` `StartNode` at `bootstrap.go:677`, inside `NewServer`,
+  before `Start`): exclusive, timeless (`FreshSpecs.preRT`), given by `StartNode`'s handover (`ImgR.raftStart.spec`),
+  kept in the cell beside `PreW`/`PreD` until `Start`'s handover drops it; with raft's mark it crashes back to raft's
+  initial state (`FreshSpecs.raftCrashPre`: nothing of raft is durable before the first `Ready` is `Save`d,
+  `raft.go:276`);
+- `Run L`: the generation's **per-run exclusive parts** for `NewServer` (I-N, I-B; `server.go:328`
+  `idutil.NewGenerator`, a time-seeded generator: request ids unique per generation; `mvcc.New`'s fresh store log): at
+  the cluster's maps, this generation's request-id key's entry, its wait token, its key fact at the store log and the
+  store log's authority (`idWaitTokAt`, `idKeyFactAt`, `monoListAuthOwn`; row G2). Allocated by each generation's boot
+  (`FreshSpecs.runAlloc`, law (2)), never kept across a crash (the start's share's copies are dropped by `first`);
 - `rows L`: the member's kept rows (its directories, fixed functions of `cfg.DataDir`, `server/config/config.go:300-352`;
   its snapshot directory, `:309`; its raft bootstrap facts, I-R, raft `bootstrap.go:77`): persistent, carried by the
   protocol state `ProtoP` at `.fresh` (`FreshSpecs.protoOut`/`protoIn`, `FacadeFresh.lean`). -/
@@ -111,10 +130,14 @@ structure ImgR (GF : BundledGFunctors) where
   CodeW : GooseLocalGS GF → GName → IProp GF
   CodeD : GooseLocalGS GF → GName → IProp GF
   CodeR : GooseLocalGS GF → MemberDur → IProp GF
+  CodeWF : GooseLocalGS GF → GName → Loc → IProp GF
+  CodeDF : GooseLocalGS GF → GName → Loc → IProp GF
   FW : GooseLocalGS GF → WalUI GF
   FD : GooseLocalGS GF → DataUI GF
   PreW : GooseLocalGS GF → GName → IProp GF
   PreD : GooseLocalGS GF → GName → IProp GF
+  PreR : GooseLocalGS GF → IProp GF
+  Run : GooseLocalGS GF → IProp GF
   rows : GooseLocalGS GF → IProp GF
 
 variable (R : ImgR GF)
@@ -142,36 +165,38 @@ abbrev freshCellN : Namespace := nroot .@ "etcdFreshCell"
 
 /-- **Raft's handover mark in a fresh-booted member invariant** (I-R; raft `node.go:271` `StartNode`, `bootstrap.go:677`
 `newRaftNode`): raft's mark `RH` with the StartNode token `γp`. The token is in the handover cell's pre-handover arm until
-the WAL's handover gives it to the code (`fresh_handover`), so `StartNode`'s handover (`fresh_startNode`) comes after the
-WAL's, as in Go (`bootstrapNewWAL`'s `Create` in `bootstrap()`, then `NewServer`'s `newRaftNode`); a crash in the
-pre-handover arm refutes `RH` with it, so it never turns `RH` into `raftState … init` (risk 4: one `RH` family for both
-boot paths, and no claim that `RH` gives the initial state). -/
+`StartNode`'s handover (`fresh_startNode`) swaps it for raft's pre-handover part `PreR` (with the code's one-shot token
+`γs`). So a crash in the pre-handover arm that finds `RHf` finds `PreR` in the cell, and only then turns `RH` into
+`raftState … init` (`FreshSpecs.raftCrashPre`); a restart's `RH` (`raftOpen`) has no `PreR`, so no law turns it into the
+initial state (risk 4). -/
 def RHf (L : GooseLocalGS GF) (γp : GName) : IProp GF := iprop(R.RH L ∗ token (GF := GF) γp)
 
-/-- **The fresh keep's handover cell** (design §3, "the one-way handover at `Create`'s return (first start)"; I-W, I-B,
-I-R, I-S). Three arms:
-* pre-handover: the unborn stores' pre-handover parts `PreW`, `PreD` (their crash is `FreshSpecs.crashU`/`crashR`) and
-  the StartNode token `γp` (`RHf`);
-* live (from `Create`'s return on, `fresh_handover`): the WAL's live keep `WK` (`walLiveInv`, design §3) and the data
+/-- **The fresh keep's handover cell** (design §3, "the one-way handover", at `EtcdServer.Start`, `server.go:531`; I-W,
+I-B, I-R, I-S). Three arms:
+* pre-handover (all of `bootstrap` and `NewServer`: `Create`, `StartNode`, the constructors' commits at the boot stage):
+  the unborn stores' pre-handover parts `PreW`, `PreD` (their crash is `FreshSpecs.crashU`/`crashR`) and either the
+  StartNode token `γp` (before `StartNode`) or raft's pre-handover part `PreR` with the code's one-shot token `γs`
+  (after it, `fresh_startNode`; its crash is `FreshSpecs.raftCrashPre`);
+* live (from `Start` on, `fresh_handover`): the WAL's live keep `WK` (`walLiveInv`, design §3) and the data
   store's run-time representation `DS`, with their tokens and crash laws (`walKeep_crash.spec`, `dataStoreR_crash.spec`:
   the restart's `keepImg` has the same), the receipt of `Create`'s index-0 record (`wal.go:181`; it refutes arm `U` of
   the member invariant), and the code's handover token `γh`;
 * crashed: `crashed ∗ token γl` (the crash handler's token).
-Every `Save` (`raft.go:264-296`) and every apply commit (`raft.go:240`, I-L) runs on the live representations, so after
-the first of them the cell is live and a crash goes through `member_crash` to the disk at an image (or fresh, if no
+Every `Save` (`raft.go:269-276`) and every apply (`raft.go:252`, I-L) runs in the goroutine `raftNode.start` starts
+(`raft.go:182`), reached only from `Start` (`server.go:601`, `:805`), so after the first of them the cell is live and a crash goes through `member_crash` to the disk at an image (or fresh, if no
 `Save` ran: K1's `recover_ok`). -/
-def freshCell (L : GooseLocalGS GF) (γw γd γa γh γp γl : GName) : IProp GF :=
+def freshCell (L : GooseLocalGS GF) (γw γd γa γh γp γl γs : GName) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
   inv freshCellN iprop(
-    (R.PreW L γw ∗ R.PreD L γd ∗ token (GF := GF) γp) ∨
+    (R.PreW L γw ∗ R.PreD L γd ∗ (token (GF := GF) γp ∨ R.PreR L ∗ token (GF := GF) γs)) ∨
     (∃ (WK tokW DS tokD : IProp GF),
       ⌜Persistent WK ∧ Persistent DS ∧ walKeep_crash.spec R.K γa WK tokW (R.RestW L) (R.ProtoX L) ∧
         dataStoreR_crash.spec R.K γd DS tokD (R.RestD L)⌝ ∗
       WK ∗ DS ∗ tokW ∗ tokD ∗ snapAvailR γa 0 ∗ token (GF := GF) γh) ∨
     (crashed (hC := L.goose_crashGS) ∗ token (GF := GF) γl))
 
-instance freshCell_persistent (L : GooseLocalGS GF) (γw γd γa γh γp γl : GName) :
-    Persistent (freshCell R L γw γd γa γh γp γl) := by
+instance freshCell_persistent (L : GooseLocalGS GF) (γw γd γa γh γp γl γs : GName) :
+    Persistent (freshCell R L γw γd γa γh γp γl γs) := by
   unfold freshCell; infer_instance
 
 /-- **What a running generation keeps, booted fresh** (design §2 "I-F, revised", §3; `bootstrap.go:52-158`, then
@@ -181,32 +206,40 @@ the crash handler's token `γl`: pre-handover, or the live WAL and data keeps), 
 (raft's `nodeCrash` needs it). -/
 def keepFresh (L : GooseLocalGS GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
-  iprop(∃ (γw γd γc γt γa γh γp γl : GName),
+  iprop(∃ (γw γd γc γt γa γh γp γl γs : GName),
     memberInvU R.K (RHf R L γp) (R.WH L γw) R.cl R.id γw γd γc γt γa ∗ token (GF := GF) γt ∗
-    (R.FW L).walInvU γw ∗ (R.FD L).dataInvU γd ∗ freshCell R L γw γd γa γh γp γl ∗ token (GF := GF) γl ∗
+    (R.FW L).walInvU γw ∗ (R.FD L).dataInvU γd ∗ freshCell R L γw γd γa γh γp γl γs ∗ token (GF := GF) γl ∗
     R.rows L ∗ isCluster R.cl srvClusterN)
 
 /-- **What a running generation keeps** (the facade's `keep`): booted at an image, or fresh. -/
 def keepI (L : GooseLocalGS GF) : IProp GF := iprop(keepImg R L ∨ keepFresh R L)
 
-/-- **The boot program's side at an image** (consumed by the facade's (4) `newServer`, a hypothesis). -/
-def codeImg (L : GooseLocalGS GF) (ds : MemberDur) : IProp GF :=
-  iprop(∃ γw γd : GName, R.CodeW L γw ∗ R.CodeD L γd ∗ R.CodeR L ds)
+/-- **The boot program's side at an image** (consumed by the facade's (4) `newServer`, a hypothesis; the restart,
+`bootstrap.go:847-891` and `RestartNode`, `:675`): the open WAL, the open backend, raft's restart state. Only a boot at
+an image gives it (`imgR_bootImage`); at `.fresh` it is empty, so (4) at `.fresh` sees only `codeFresh`. -/
+def codeImg (L : GooseLocalGS GF) : MemberDur → IProp GF
+  | .image x => iprop(∃ γw γd : GName, R.CodeW L γw ∗ R.CodeD L γd ∗ R.CodeR L (.image x))
+  | .fresh => iprop(False)
 
 /-- **The boot program's side at a first start** (I-F, I-R; `bootstrap.go:52-158`, `newRaftNode` → `StartNode`): the
 unborn stores' handles, the member invariant, the boot thread's share at the data's state (`bootPreU`), the handover
-cell with the code's handover token `γh` (for `fresh_handover` at `Create`'s return), the armed vacancy (for
-`StartNode`), a registry, the rows. -/
+cell with the code's handover token `γh` (for `fresh_handover` at `Start`) and its one-shot StartNode token `γs` (for
+`fresh_startNode`), the armed vacancy (for `StartNode`), a registry, the generation's per-run parts (`Run`), the
+rows. -/
 def codeFresh (L : GooseLocalGS GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
-  iprop(∃ (γw γd γc γt γa γh γp γl γr : GName) (x : CrashNames) (d : DA),
+  iprop(∃ (γw γd γc γt γa γh γp γl γs γr : GName) (x : CrashNames) (d : DA),
     (R.FW L).isWalStoreU γw ∗ (R.FD L).isDataStoreU γd ∗
     memberInvU R.K (RHf R L γp) (R.WH L γw) R.cl R.id γw γd γc γt γa ∗ bootPreU γd γc d ∗
-    freshCell R L γw γd γa γh γp γl ∗ token (GF := GF) γh ∗
-    nodeVacantA R.cl R.id x ∗ ghostMapAuth γr 1 (∅ : GMap Loc MemStorNamesRec) ∗ R.rows L)
+    freshCell R L γw γd γa γh γp γl γs ∗ token (GF := GF) γh ∗ token (GF := GF) γs ∗
+    nodeVacantA R.cl R.id x ∗ ghostMapAuth γr 1 (∅ : GMap Loc MemStorNamesRec) ∗ R.Run L ∗ R.rows L)
 
-/-- **The boot program's side** (the facade's `code`): at an image, or at a first start. -/
-def codeI (L : GooseLocalGS GF) (ds : MemberDur) : IProp GF := iprop(codeImg R L ds ∨ codeFresh R L)
+/-- **The boot program's side** (the facade's `code`), by the disk's state: at an image the restart's (`codeImg`), at a
+first start `codeFresh` (2026-12-11: by `ds`, so (4) `newServer` at an image never sees a first start's code, nor at
+`.fresh` a restart's). -/
+def codeI (L : GooseLocalGS GF) : MemberDur → IProp GF
+  | .image x => codeImg R L (.image x)
+  | .fresh => codeFresh R L
 
 /-- **The realization** (`robust/Facade.lean`'s `MemberDiskI`; the member's ghost name is unused: the names are
 inside). -/
@@ -324,7 +357,8 @@ abbrev ImgR.freshCrash.law [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt
       Fs.osInv (L := L') ={⊤}=∗
       ∃ (γm' : GName) (ds' : MemberDur), diskI R L' ds' ∗ R.ProtoP L' ds')
 
-/-- **(3) crash of a running member** (I-R … I-F; the restart's keep, and the fresh keep after its handover): the
+/-- **(3) crash of a running member** (I-R … I-F; the restart's keep, and the fresh keep after its handover at
+`Start`): the
 member invariant (arm `R`, at a raft mark `RH'` that gives `RH`: `R.RH L` itself, or `RHf`), a receipt, the WAL's keep
 and the data store with their tokens and crash laws, one credit and the crash resources give the next generation's
 disk and protocol state. K1's `NodeInv_of_slices_crash` (through `member_crash`) and `recover_ok` at the crash,
@@ -491,7 +525,7 @@ theorem imgR_bootImage (hS : R.Specs) (L : GooseLocalGS GF) (x : DiskImage) (E :
   · iapply Hr; ipureintro; exact (hL 0).2 (List.mem_append_right _ (by simp))
   imodintro
   isplitl [HcW HcD HcR]
-  · iunfold codeI; ileft; iunfold codeImg; iexists γw, γd; iframe HcW HcD HcR
+  · simp only [codeI, codeImg]; iexists γw, γd; iframe HcW HcD HcR
   · iunfold keepI; ileft; iunfold keepImg
     iexists γw, γd, γc, γt, γa, 0, WK, tokW, DS, tokD
     iframe Hm H0 HWK HDS Ht HtW HtD

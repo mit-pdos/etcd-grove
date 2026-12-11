@@ -67,7 +67,7 @@ raft @ `d2c16c55`.
 | C5 | `walU.Create.spec`, via G1 | `none ↦ made md [] 0` with the mark, after the parent fsync | wal.go:131-287 (:269, :283) | I-W, I-F | W/Create:535, `walStoreF_rename`/`createEnd`, `btfCreUpd` (C/BtFCreateC, archive); adapt | 600-900 |
 | C6 | `FreshSpecs.crashU`/`crashR`, WAL conjunct | unborn store crashes to `walAbsCrash`, or to `made md [] 0` once Created; both take the pre-handover parts `PreW`/`PreD` (only claimed of a store not handed over) | wal.go:131-287 | I-W | `walRep_crash` first two arms, `walUnn_crash_none` (R/WalStoreCrash); adapt. Risk 1 fixed: claimed only before the handover (no Save, no apply) | 400-700 |
 | C13 | `ImgR.PreW`/`PreD` + `FreshSpecs.preT` (K/FacadeImage, K/FacadeFresh) | the unborn stores' exclusive, timeless pre-handover tokens; `alloc` returns them | wal.go:131-287; bootstrap.go:302-345 | I-W, I-B, I-F | new (a token in each store's unborn invariant) | 20-60 |
-| C14 | `ImgR.walHandover.spec` (K/FacadeFresh), inside G1 | at `Create`'s return: the handle, the code's `walAbsU ½ w` and `PreW` give the WAL's live keep (`walLiveInv`, `walAbsU 1`), its crash law (`walKeep_crash.spec`) and `CodeW`; the unborn invariant keeps only the mark | bootstrap.go `bootstrapNewWAL` after wal.go:102-283 | I-W, I-R, I-S | `walLive_alloc` (K/WalLive, done) + the store's handover (Task 1's `walRepU` without the lend); `walOpen` at a first start; new | 300-600 |
+| C14 | `ImgR.walHandover.spec` (K/FacadeFresh), at `Start` (since `d4-skel-fix`; was inside G1) | at `EtcdServer.Start` (`server.go:531`; until `d4-skel-fix`, `Create`'s return): the handle, the code's `walAbsU ½ w` and `PreW` give the WAL's live keep (`walLiveInv`, `walAbsU 1`), its crash law (`walKeep_crash.spec`) and `CodeW`; the unborn invariant keeps only the mark | bootstrap.go `bootstrapNewWAL` after wal.go:102-283 | I-W, I-R, I-S | `walLive_alloc` (K/WalLive, done) + the store's handover (Task 1's `walRepU` without the lend); `walOpen` at a first start; new | 300-600 |
 | C7 | `FreshSpecs.alloc`, WAL part | `RestW` gives the store and `walAbsU ½` | — | I-W | `compWalNone_of_freshA` (C/CompFirst); adapt | 150-300 |
 | C8 | `ImgR.Specs.restTransfer`, WAL part | closed WAL files cross `Fs.crashRest` | — | I-W | `walDiskAt_crash_keep` (W/Crash:1204); adapt | 150-300 |
 | C9 | `ImgR.Specs.walOpen` | from `RestW`, `Clb`, `WOk`, receipts: the WAL keep, mark `WH`, `CodeW` | bootstrap.go:847-891; wal.go:414, 561, 973 | I-W, I-R, I-S | `walStoreR_alloc` etc. (R/WalRestart*), `walLive_alloc` (K/WalLive, done); re-prove | 1500-2500 |
@@ -81,7 +81,7 @@ raft @ `d2c16c55`.
 | D4 | `dataU.bootstrapSnapshot.spec` (+ 2 `TouchDirAll`), via G1 | no abstract change; snapshotter handle | bootstrap.go:63-70, :242-286; fileutil.go:36-84 | I-S | DataTouchM, DataBootF; `TouchDirAll.specTouchDir` (branch `d4-hsc-m5b`, done); `DataSnapLend` (archive); adapt | 300-400 |
 | D5 | `bootCert.law` (K/Specs/BootOps), via G1 | opener's `kbIcLaw` at bootStage (cindex 0 at boot) | bootstrap.go:324; hooks.go:45; schema cindex.go:97-101 | I-B, I-F | `kbIcLaw` (InvBackend:2217), D/crash/KBStep; new (risk 6) | 150-400 |
 | D6 | `FreshSpecs.crashU`/`crashR`, data conjunct (`dataCrashP`) | data crash keeps `snaps`; each backend bootStage or already held | tx.go:615-624 | I-B, I-F | `dataBody_crash` first/opened/moved/run (R/DataCrash:2142-3560), `dbKeepF_crashD`; re-prove without KB | 500-800 |
-| D15 | `ImgR.dataHandover.spec` (K/FacadeFresh), inside G1 | at `Create`'s return, before `NewServer`'s constructors commit and before the first apply: the boot-stage store, the open backend and `PreD` give the run-time store (`dataStoreR_crash.spec`) and `CodeD` | bootstrap.go:322-345 → server.go NewServer; raft.go:240 | I-B, I-L | `dataOpen` (D9) at a first start; D10's crash law; new | 300-600 |
+| D15 | `ImgR.dataHandover.spec` (K/FacadeFresh), at `Start` (since `d4-skel-fix`) | at `EtcdServer.Start`, after `NewServer`'s constructors' boot-stage commits and before the first apply (`raft.go:252`): the boot-stage store, the open backend and `PreD` give the run-time store (`dataStoreR_crash.spec`) and `CodeD` | bootstrap.go:322-345 → server.go NewServer; raft.go:240 | I-B, I-L | `dataOpen` (D9) at a first start; D10's crash law; new | 300-600 |
 | D7 | `FreshSpecs.alloc`, data part | `RestD` gives the store and `dataAbsU ½` | — | I-B | `compDataIdle_fresh` (C/CompFirst); adapt | 150-300 |
 | D8 | `ImgR.Specs.restTransfer`, data part | closed data files cross a crash at rest | — | I-B | `snapDir_crash_law_holds` (S/SnapDirCrash:742), R/DataRestCrash; adapt | 150-300 |
 | D9 | `ImgR.Specs.dataOpen` | at a restart, `RestD` + `dataAbsU ½` gives the run-time store, its crash law, `CodeD` | bootstrap.go:322-345, :525-583 | I-B, I-L | DataRestart, DataRestartOpen; re-prove | 800-1500 |
@@ -174,7 +174,7 @@ with the new keep; first fix risk 1.
    - live: the WAL's keep `WK` and the data store `DS`, with their tokens and crash laws, the receipt of index 0, and the
      code's `γh`;
    - crashed.
-   `fresh_handover` (K/FacadeFresh, proved over C14 and D15) moves the cell to live at `Create`'s return. `imgR_freshCrash`
+   `fresh_handover` (K/FacadeFresh, proved over C14 and D15) moves the cell to live, at `EtcdServer.Start` since `d4-skel-fix` (see "Vacuity audit"; it was at `Create`'s return). `imgR_freshCrash`
    opens the cell. If it is pre-handover, the crash is the old one (C6, D6 with the pre-handover parts). If it is live, the
    crash is `ImgR.runCrash.law` (E11): `member_crash`, `recover_ok`, `protoCrash`, `restTransfer`, to `diskI` at `.fresh`
    if no Save ran and at an image otherwise. No `Save` or apply is possible before the handover: both run on the live
@@ -219,3 +219,84 @@ with the new keep; first fix risk 1.
 - Iris ghost values stay concrete and countable, mapped into K1 by αw/αd; the committed log enters through a persistent
   lower bound `Clb`; K1 exports per-operation slices (`Model/Slices.lean`) rather than `step_inv` being applied per op.
 - The fresh boot window had no crash law in `ImgR.I`; fixed by `keepI := keepImg ∨ keepFresh` with K1's `armU_nodeInv`.
+
+## Vacuity audit (skeleton FIX helper, `d4-skel-fix/2026-12-11`, 2026-12-11)
+
+**Why.** `ImgR.bootOnly` (`9a900a975e`..`74aaceec11`) set `CodeW`/`CodeD`/`CodeR`/`ProtoX := False`, so `walHandover`,
+`dataHandover`, `fresh_handover` and `raftStart` were unprovable at it, yet Go reaches `wal.Create` and `StartNode` in the
+boot-only program (`bootstrap.go:894`, `:677`): the skeleton had closed vacuously on a reachable path. Found by the WAL
+(C14), data (D15) and facade (E9) helpers. **Fix (`d4-skel-fix`, lead's decision "handover moves to Start"):** the fresh
+keep hands over at `EtcdServer.Start` (`server.go:531`), not at `Create`'s return. Every `Save` and apply runs in the
+goroutine `Start` starts (`server.go:601` `go s.run()` → `:805` `s.r.start(rh)` → `raft.go:182`; apply `raft.go:252`,
+`SaveSnap :269`, `Save :276`), so before `Start` every crash recovers `fresh` (I-F). `NewServer` (`Create`, `StartNode`,
+the constructors' boot-stage commits) is wholly pre-handover in both theorems; `StartNode` is served from the pre-handover
+arm (`PreR`, `raftCrashPre`, `fresh_startNode`). The boot-only program, `MainBootOnly`
+(`examples/etcd/dist/server/server.go:107-128`), returns after `NewServer` (`:124`) and never calls `Start`: that is
+the Go evidence for every (a) below marked **[no Start]**. Rejected alternatives (DECISIONS.md, 2026-12-11): live
+families in boot-only with the handover at `Create` (needs the run-time data crash law, M2); a "no `Save`" fact on the
+live WAL keep (does not exclude apply commits at ci > 0: the fork applies before `Save`, `raft.go:252` vs `:276`, F-R2).
+
+**Verdicts.** (a) vacuous, because Go cannot reach it on that path (evidence given); (b) a gap (fix given; **fixed** if
+done here). Kinds: V = vacuous instance (`False`, a premise never met); L = lost exclusive resource (consumed, not
+returned, on a path that needs it later); D = duplicable capability that should be linear; C = realization constraint.
+`K/` = `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/skel/`. Lines at `d4-skel-fix`'s head.
+
+| # | file:line | item | instance | path | kind | verdict | evidence / fix |
+|---|---|---|---|---|---|---|---|
+| V1 | K/FacadeBootOnly:63-65 | `ProtoP L (.image _)` | `False` | boot-only | V | (a) | an image is read only from a WAL with a `Save` (K1 `recover`, `hist_ne_of_image`); no `Save` runs [no Start] |
+| V2 | K/FacadeBootOnly:66 | `ProtoX` | `False` | boot-only | V | (a) | raft's crashed live-WAL state exists only in the cell's live arm or `keepImg`; the live arm is entered at `Start`'s handover [no Start]; `keepImg` only at an image (V1) |
+| V3 | K/FacadeBootOnly:68-69 | `CodeW`, `CodeD` | `False` | boot-only | V | (a) | the restart's code handles (`walOpen`/`dataOpen`, `bootstrap.go:847-891`, `:322-345` at a restart) need an image (V1) |
+| V4 | K/FacadeBootOnly:70-72 | `CodeR` | `.fresh ↦ R.CodeR L .fresh`, `.image ↦ False` | boot-only | V | (a) at `.image` (`RestartNode`, `bootstrap.go:675`, needs a WAL with a `Save`); **(b) fixed** at `.fresh`: was `False`, but `StartNode` runs in `NewServer` (`bootstrap.go:677`, from `server.go:321`) and `raftStart.spec` gives `CodeR L .fresh` | now `R`'s |
+| V5 | K/FacadeBootOnly:73-74 | `CodeWF`, `CodeDF` (new) | `False` | boot-only | V | (a) | the code's live handles exist only after `fresh_handover` at `Start` [no Start]; `walHandover`/`dataHandover`/`fresh_handover` are therefore never needed at `ImgR.bootOnly` |
+| V6 | K/FacadeBootOnly:67 | `RecRel` | `ds = .fresh ∧ m = .fresh` | boot-only | V | (a) | K1 `recover` is `fresh` at `mhist (αw w) = []` (`recover_ok`), which the boot-only `RestW` carries (V7) |
+| V7 | K/FacadeBootOnly:62 | `RestW` | `⌜mhist (αw w) = []⌝ ∗ R.RestW L w` | boot-only | V | (a) (a true invariant, not vacuous) | no `Save` [no Start]; `first`, `crashU`, `crashR`, `restTransfer` must give it (B7: unborn ↦ unborn) |
+| V8 | K/FacadeBootOnly:116-143 | `bootOnly_specs`: `protoCrash`, `dataOpen`, `walOpen`, `raftOpen` | premise refuted (`ProtoX`, `mhist ≠ []`, `ProtoP (.image _)`) | boot-only | V | (a) | V1, V2, V7 |
+| V9 | K/FacadeBootOnly:121-128 | `protoRest` at `.image` | `False` premise | boot-only | V | (a) | V1 |
+| V10 | K/FacadeBootOnly:147-156 | `bootOnly_runCrash` (`ImgR.runCrash.law`) | `ProtoX := False` | boot-only | V | (a) | the fresh keep's live arm is entered only at `Start` [no Start] |
+| V11 | K/FacadeBootOnly:162-178 | `bootOnly_crash`, `keepImg` branch | `ProtoX := False` | boot-only | V | (a) | `keepImg` is made only by `imgR_bootImage` at an image (V1) |
+| V12 | K/FacadeImage:188-200 | `freshCell`'s live arm at `ImgR.bootOnly` | `walKeep_crash.spec … ProtoX` over `False` | boot-only | V | (a) | [no Start] |
+| V13 | K/FacadeImage:220-243 | `codeImg` at `.fresh`; `codeI` | `codeImg L .fresh := False`; `codeI` by `ds` (new) | both | V | (a) | only `imgR_bootImage` makes `codeImg`, at an image. Was `codeImg ds ∨ codeFresh` for every `ds`: (4) at `.fresh` had a spurious restart disjunct and at `.image` a spurious first-start one; now `codeI (.fresh) = codeFresh`, `codeI (.image x) = codeImg (.image x)` |
+| V14 | K/FacadeBootOnly:205 | `BootHyps.newServer` at `ds = .image x` | `code = codeImg (.image x)`, `False` at `bootOnly` | boot-only | V | (a) | V3 |
+| V15 | K/FacadeFresh:525-546 | `walHandover.spec`, `dataHandover.spec` at `ImgR.bootOnly` | post `CodeWF`/`CodeDF = False` | boot-only | V | (a) | not hypotheses of `BootHyps`; used only by `fresh_handover` at `Start` [no Start]. In theorem A they are real (M2) |
+| V16 | K/FacadeFresh:553-560 | `raftStart.spec` | was `memberRaftU ={E}=∗ RH ∗ False` at `bootOnly` | both | V | **(b) fixed** | now `memberRaftU ={E}=∗ R.RH L ∗ R.PreR L ∗ R.CodeR L .fresh`, all real at `bootOnly` (V4); `fresh_startNode` runs it pre-handover |
+| V17 | K/FacadeFresh:272-275 | `raftCrashPre` (new) | real | both (crash after `StartNode`, before `Start`) | V | real obligation | reachable in boot-only: `StartNode` is in `NewServer` (`bootstrap.go:677`); raft's `rnDurK_crash_fresh` (`D/crash/MemberFirstFT:41`) |
+| V18 | K/Model (`d4-m1-maps` @ `abfe920f60`, `skelP`) | K1 `Params` for M1: `KV := Unit`, `Conf := Unit`, `kvEq`, `kvEq_apply`, `sessions_zero`, `compactStep_eq`, `createMeta_eq` trivial | trivial | boot-only | V | (a) | rows B2-B6 are about applied entries; apply runs only in `raftNode.start`'s goroutine (`raft.go:252`) [no Start]. I-F keeps its content (ci is the meta bucket's real `consistent_index`). **Theorem A must use a real `Params` (M2)** |
+| V19 | K/FacadeImage:271-299 | `ImgR.Specs` (theorem A) | real, image fields premised on an image (F6) | theorem A | V | real (M2) | `walOpen`/`dataOpen` at `mhist ≠ []`, `raftOpen` at `.image`, `protoCrash` at `recover = some m`: premises met on a restart |
+| V20 | K/FacadeBootOnly:91-101 | `BootRest.restTransfer` at `mhist = []`, `protoRest` at `.fresh` | real, restricted | boot-only | V | real | the only states a boot-only disk reaches (V7); crash at rest is reachable (`restCrash`) |
+| V21 | K/BootOnlyImgLinked:48-57 | `ImgOpenLaws`'s new premises `d.WellFormed`, the class, `receiptBound ≤ etcdSteps` | met | boot-only | V | real (premises met) | `etcd_bootonly_robust_img` calls it only on `Hgood` (`:116-119`); outside the class `MainBootOnly` returns at once (`server.go:108-117`, `bootOnlyBadWp`) |
+| V22 | K/BootOnlyImgLinked:57 | `StartOk → BootHyps` | met | both | V | real | `StartOk` is the start's (`clusterStartDCC`) |
+| V23 | K/Specs/BootOps:117-127 | `walU.Unsaved.spec` post `b = true` | real only on an unborn store | both | V | (a) for the other answer | the unborn store is allocated only at a `.fresh` disk (`FreshSpecs.alloc` from `RestW` at `.fresh`, `mhist = []`), so `Unsaved` is `true` (`unsaved.go`); a WAL with a `Save` is read on the restart path (G3, M2), not through `FW` |
+| V24 | K/Specs/BootOps:109-160 | `Exist`, `Unsaved`, `Discard`, `Create`, `removeBackendDurably`, `bootstrapBackend` with no error arm | premise F3 (`FsNoErrAt` on the member's directories) | both | V | real (deployment premise) | `BootFirstComp`'s F3; carried by the stores' handles |
+| V25 | K/FacadeImage:155-162 | `memberInvU`'s parameters in `keepImg`: `RH := R.RH L`, `WH := R.WH L γw` | real | theorem A | V | real (M2) | `raftOpen`, `walOpen` |
+| V26 | K/FacadeImage:207-213 | `memberInvU`'s parameters in `keepFresh`/`codeFresh`: `RH := RHf R L γp`, `WH := R.WH L γw`; receipts `snapAvailR γa` | real | both | V | real | `whEq` (`FW.walHandedU = WH`, deposited at `Create`'s commit, `walCreate_member`); `RHf` from `fresh_startNode`; receipt 0 minted at `Create`'s commit (`wal.go:181`) |
+| V27 | K/MemberU:89-97 | `SkelK` (`P`, `αw`, `αd`, `Clb`) | real (`P` trivial at M1: V18) | both | V | real | B7-B9 |
+| V28 | K/Specs/BootOps:56-82 | `WalUI`, `DataUI` (opaque) | real | both | V | real | Tasks 1-2 realize them; new field `walHistLendU` (G2) |
+| V29 | K/FacadeFresh:264-269 | `FreshSpecs.alloc` | real | both | V | real | C7/D7 |
+| V30 | K/FacadeFresh:247-255 | `FreshSpecs.first` | real; drops the share's per-run copies | both | V | **(b) fixed** (facade F3) | the share's key-0 entry, `idWaitTokAt`, `newServerStoreFreshA`, `cok`/`rev`/`reg` maps cannot be given back after a crash; now each generation's boot allocates the per-run parts (`Run`, `runAlloc`, K/FacadeFresh:299-303); `idPfxTok`, the snapshot directory's receipts' authority go to `RestD` (`facade_restFirst.law`, K/FacadeFresh:313) |
+| L1 | K/Specs/BootOps:176-187 | `dataU.bootstrapBackend.spec` | post had `backendU` but not `isDataStoreU` | both | L | **(b) fixed** (F4) | `dataHandover` (at `Start`) takes `isDataStoreU ∗ backendU ∗ PreD`; the post now returns `isDataStoreU γd`; `bootstrapBackend_member` follows |
+| L2 | K/Specs/BootOps:109-145 | `Exist`/`Unsaved`/`Discard` | — | both | L | ok | `Exist`'s `false` returns `isWalStoreU`; `true` gives `walSeenU`, `Discard` gives `isWalStoreU` back, which `Create` takes; no other path needs the handle (`Unsaved` `false`: restart, M2) |
+| L3 | K/Specs/BootOps:146-158 | `walU.Create.spec` | `isWalStoreU` → `walHandleU γw h` | both | L | ok | `walHandover` takes `walHandleU` |
+| L4 | K/Specs/BootOps:160-200 | `removeBackendDurably`, `bootstrapSnapshot` | return `isDataStoreU` | both | L | ok | |
+| L5 | K/Specs/BootOps:201-251 | `touchData`, `touchMember`, `Finalize`, `backendClose`, `snapIs` (new, F2) | return `isDataStoreU` (and `backendU`, `snapU`) | both | L | ok | `backendClose` consumes `backendU` on `bootstrap`'s error arms only (`bootstrap.go:113`, `:120`, `:127`), after which `NewServer` returns an error and no handover follows |
+| L6 | G2's `walU.serverRows.law` (draft, `NewServerFresh.lean` @ `6faa76077b`) | `walHandleU γw h ⊢ ∃ hw, … ∗ walHistLendU γw hw` | consumes `walHandleU` | theorem A | L | **(b), for G2** | `walHandover` at `Start` takes `walHandleU γw h`: the law must return it (or its residue that `walHandover` takes instead) |
+| L7 | G2's `dataU.serverRows.law` (draft) | `isDataStoreU ∗ backendU ∗ snapU ={⊤}=∗ rows ∗ isDataStoreU` | consumes `backendU` | theorem A | L | **(b), for G2** | `dataHandover` at `Start` takes `backendU γd bk`: return it |
+| L8 | K/FacadeImage:229-235 | `codeFresh`'s `token γh`, cell, handles | carried to `NewServer`, not out of it | theorem A | L | **(b), facade (open)** | law (4)'s post (`MainLogger.nsStepC`'s `memberBuiltLK true …`, `robust/NewServerFacade.lean:94-114`) has no place for the realization's Start kit (`token γh`, `freshCell`, `walHandleU`, `isDataStoreU`/`backendU`, `walAbsU ½`, `Clb`, receipt 0), so theorem A cannot call `fresh_handover` at `Start`. Fix (proposed, theorem A / M2): a `MemberDiskI` family `started γm L srv` in law (4)'s post and in the `Serve` hypothesis's pre (G4). Boot-only drops them (no `Start`) |
+| D1 | K/Specs/BootOps:109-115 | `walSeenU` | was returned beside `isWalStoreU` | both | D | **(b) fixed** (F5) | `Exist, Exist, Discard(seen1), Unsaved(seen2)` gave `(true, nil)`; Go answers `(false, ENOENT)` (`unsaved.go`'s `readWALNames` after `Discard`'s rename). Now `walSeenU` replaces `isWalStoreU` (linear) |
+| D2 | K/Specs/BootOps:264 | `bootCert.law : ⊢ D.openCertU γd` | duplicable | both | D | ok | a fact of the server's hooks at boot (ci 0 writes no index), not a capability |
+| D3 | K/MemberU:172; K/MemberU:93 | `snapAvailR` (receipts), `Clb` | persistent | both | D | ok | receipts and committed-log bounds are facts by design (I-S, I-R) |
+| D4 | K/FacadeFresh:242 | `rows` | persistent | both | D | ok | `rowsP`; directories and bootstrap facts are fixed (`config.go:300-352`) |
+| C1 | K/FacadeFresh:553 | `raftStart.spec`'s realization | lend-shaped `CodeR L .fresh` | both | C | constraint | `StartNode` reads raft's state (`bootstrap.go:677`) and the durability is allocated later (`:679-692`); a crash in between must keep `raftState … init`: `CodeR L .fresh` realized as `rnFreshLendK` (`InvNodeStart.lean:306`, `newRaftNode`'s `RNLend`), its `Qr`/`Qa` reachable from `RH L ∗ PreR L` (G2's finding) |
+| C2 | K/FacadeFresh:299 | `runAlloc` | `Run` realized as the four per-run parts | both | C | constraint | G2: `key ↪[cnt] ([], none) ∗ idWaitTokAt wn key ∗ idKeyFactAt fs key slog ∗ monoListAuthOwn slog 1 [[],[]]` |
+| C3 | K/FacadeFresh:270-271 | `preT`, `preRT` | `PreW`, `PreD`, `PreR` timeless | both | C | constraint | the crash opens the cell with no credit in its pre-handover arm |
+
+**Counts.** 46 items: 21 verdict (a) (V1-V3, V4 at `.image`, V5-V15, V18, V23, and the ok rows L2-L5, D2-D4); 13 real
+obligations or met premises (V17, V19-V22, V24-V29); 9 verdict (b): fixed here V4 (`CodeR .fresh`), V16 (`raftStart`),
+V30 (`first`/per-run parts), L1 (F4), D1 (F5); open, outside this branch's files: L6, L7 (G2's draft laws must return
+`walHandleU`/`backendU`), L8 (law (4)'s post must carry the Start kit, theorem A only); 3 realization constraints
+(C1-C3).
+
+Addendum (lead, from the data group, `d4-m1-data` @ `998b770163`, `DataURest.lean`'s `clImgU`):
+
+| # | file:line | item | instance | path | kind | verdict | evidence / fix |
+|---|---|---|---|---|---|---|---|
+| V31 | `d4-m1-data` `DataURest.lean` (`clImgU`) | a `DataCl` carrier with `imgC := False`, to reuse `dataIdleFresh`/`dataMemberIdle` at rest (`robust/DataRep.lean:2717-2745`), which read only `cl.imgC` as `snapDirRaw`'s image predicate (`SnapDirRaw.lean:111-113`: `img i D` for every `<i>.snap.db`) | `False`: "no `.snap.db` file" | boot-only | V | (a); **flag: overlay carrier still imported (`DataCl`), replace with a `DataCl`-free at-rest predicate before M1 lands**; M2 needs the real certificate | only `Snapshotter.SaveDBFrom` writes one (`api/snap/db.go:39-80`); its only caller is rafthttp's snapshot handler (`api/rafthttp/http.go:279`), mounted only by the peer server; `MainBootOnly` (`server.go:107-128`) calls only `NewServer`, whose `tr.Start`/`AddPeer` start outgoing streams only; the first generation's directory is empty and crashes keep files |
