@@ -23,6 +23,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MemberBuiltK
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerLentDefs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootNet
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Specs.BootFreshRows
 
 @[expose] public section
 
@@ -82,8 +83,12 @@ abbrev NewServer.specFresh [sem : go.Semantics] [package_sem : go_etcd_io.etcd.s
     lease.bootCfg (GF := GF) ρ.rd.kv.lm m ρ.rd.kv.au →
     bootCfgOk cfg → bootCfgFresh cfg U → (2 ^ 48 - 1) + 7 + bootWB ≤ backend.wbInit →
     R.cl = γ.cl → R.id = id →
+    -- (G1's contract) the walk's premises, and `bootstrap`'s computed names are the server's
+    bootFreshOk cfg U γ → id = bootGo.id cfg U → ctxs = bootGo.ctxs U cfg.InitialClusterToken' →
+    dir = bootGo.dir U cfg.InitialClusterToken' →
     letI : MemStorReg GF := ⟨γ.reg⟩
     {{ "Hγa" ∷ srvAuthNamesFresh γa ∗
+        "#Hbnet" ∷ (∃ H : http.HttpNet GF, bootNetOk H cfg U) ∗
         "Hlslot" ∷ (ghostMapAuth γl (1 : Qp).half (∅ : GMap Bool lease.LessorGV) ∗ lease.lessorSlot γl) ∗
         "#Hpkg" ∷ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         "Htok" ∷ threadTok ∗
@@ -149,8 +154,11 @@ abbrev bootFreshK.law (L : GooseLocalGS GF) : Prop :=
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (id : w64)
     (ctxs : List (List w8)) (N : Nat) (dir : w64 → List GoString) (Lk : TLink GF)
     (Ir : backend.BNames → IProp GF) (γw γd γc γt γa γp γs : GName) (d0 : DA),
+  bootFreshOk cfg U γ → id = bootGo.id cfg U → ctxs = bootGo.ctxs U cfg.InitialClusterToken' →
+  dir = bootGo.dir U cfg.InitialClusterToken' →
   letI : MemStorReg GF := ⟨γ.reg⟩
-  {{ threadTok ∗ (R.FW L).isWalStoreU γw ∗ (R.FD L).isDataStoreU γd ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ threadTok ∗
+      (∃ H : http.HttpNet GF, bootNetOk H cfg U) ∗ (R.FW L).isWalStoreU γw ∗ (R.FD L).isDataStoreU γd ∗
       memberInvU R.K (RHf (G := hG.goose_globalGS) R L γp γs) (R.WH L γw) R.cl R.id γw γd γc γt γa ∗ bootPreU γd γc d0 ∗
       ⌜bootCfgOk cfg ∧ bootCfgFresh cfg U ∧ N + 7 + bootWB ≤ backend.wbInit ∧ storage.dbOpensOk⌝ ∗
       zapLoggerOk cfg.Logger' ∗
