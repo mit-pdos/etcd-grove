@@ -1,0 +1,296 @@
+/- Lean-first (no Rocq counterpart).
+
+**Skeleton K2-restart (d4, 2026-12-11): a created member's crash, and the restart's entry into arm `R`** (design
+§1-§3; I-R, I-W, I-B, I-S, I-CU, I-F). The crash composition behind the facade's law (3):
+- the member invariant `memberInvU` is opened with the generation's `crashed` and the crash handler's token `γt`.
+  Its arm `R` is taken out and replaced by the crashed side; a receipt the handler keeps refutes arm `U`.
+- the data store's crash law (`dataStoreR_crash.spec`, K3; finding S2-c's obligation) gives the current data `dcur`,
+  at a longer committed bound with `MOk`, and its crash `d'`;
+- the WAL's live representation's crash law (`walLive_crash.spec`, `Specs/WalLive.lean`) gives `w` with its slice
+  `WOk` and receipts, and its crash `w'`;
+- the WAL's receipts are among the member's (`rcpts_sub`), the two committed bounds are comparable, and K1's
+  `NodeInv_of_slices_crash` (`Model/Slices.lean`) reassembles `NodeInv` of the crashed node at rest, where K1's
+  `recover_ok` (`Model/Recover.lean`) applies: `fresh` with no `Save`, else an image (`member_crash_recover`).
+
+The restart's entry (`memberR_alloc_restart`): from a disk at rest whose K1 node is `NodeInv` with the WAL's records
+in `A0`, arm `R` is allocated with the receipts of `A0` (`MOk` from `NodeInv`'s fields: `MOk_of_NodeInv`, the converse
+of K1's `NodeInv_of_slices`).
+
+Defs tier: lemmas over hypotheses, no proof of a Go function. -/
+module
+
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.MemberR
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+set_option linter.unusedVariables false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace etcd_dist
+namespace Skel
+
+open Iris Iris.BI Iris.ProofMode go_etcd_io.raft.v3 Perennial.EtcdGrove.Robust
+open Perennial.EtcdGrove.Skel.Model (Params DataAbs Data WalAbsG RS IF MOk WOk MOk_prefix MOk_sub WOk_prefix WOk_sup
+  NodeInv NodeInv_of_slices_crash Node hist)
+
+section pure
+variable {P : Params}
+
+/-- **I-F at a created WAL from `MOk`** (I-F; K1's `IF` and `IF_unborn`): an unsaved WAL's I-F is `MOk`'s I-B, a saved
+one's is trivial. -/
+theorem IF_of_MOk {C : List P.Ent} {w : WalAbsG P.Md (RS P)} {d : DataAbs P} {A : List Nat}
+    (hne : w ≠ .none) (hM : MOk C d A) : IF P C w d := by
+  rcases w with _ | ⟨md, _ | ⟨σ, H⟩, m⟩
+  · exact absurd rfl hne
+  · exact Perennial.EtcdGrove.Skel.Model.IF_unborn md m hM.1
+  · trivial
+
+/-- **Every snapshot record of a WAL history** (I-S: what `NodeInv.iS` ranges over; the receipts a restart starts
+with). -/
+def allRecs (H : List (RS P)) : List Nat := H.flatMap (fun σ => σ.recs)
+
+theorem mem_allRecs {H : List (RS P)} {j : Nat} : j ∈ allRecs H ↔ ∃ σ ∈ H, j ∈ σ.recs := by
+  simp [allRecs]
+
+end pure
+
+section crash
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable (K : SkelK GF) [hCP : ∀ C, Persistent (K.Clb C)] [hCT : ∀ C, Timeless (K.Clb C)]
+
+/-- **The WAL's receipts are among the member's** (I-S): each receipt is in the authority's map. -/
+theorem rcpts_sub (γa : GName) (A : GMap Nat Unit) :
+    ∀ A2 : List Nat, ⊢ rcpts (snapAvailR (GF := GF) γa) A2 -∗ ghostMapAuth γa 1 A -∗
+      ⌜∀ j ∈ A2, j ∈ A.domList⌝
+  | [] => by iintro - -; ipureintro; intro j hj; cases hj
+  | j :: A2 => by
+    iintro #Hr Ha
+    iunfold rcpts at Hr
+    ihave Hj := Hr $$ %j
+    ihave Hj2 := Hj $$ []
+    · ipureintro; exact List.mem_cons_self
+    iunfold snapAvailR at Hj2
+    ihave %h1 := ghost_map_lookup $$ Ha Hj2
+    ihave Hr' : rcpts (snapAvailR (GF := GF) γa) A2 $$ []
+    · iunfold rcpts; iintro !> %x %hx; iapply Hr; ipureintro; exact List.mem_cons_of_mem _ hx
+    ihave %h2 := rcpts_sub γa A A2 $$ Hr' Ha
+    ipureintro
+    intro x hx
+    rcases List.mem_cons.mp hx with rfl | hx
+    · exact (GMap.mem_dom_list A x).2 (by show (A.lookup x).isSome; rw [h1]; rfl)
+    · exact h2 x hx
+
+/-- **The data store's crash law** (K3; I-B, I-L, I-S; finding S2-c). The store's invariant `DS` (persistent), the
+member's half at the frozen `d` with its slice `MOk C (αd d) A`, the store's token and the generation's `crashed` give
+the current data `dcur` (the frozen `d` moved by the payload's commits since the open or the last refreeze: K1's
+`MOk_commitWrite`/`MOk_commitSync` chain, the stored index only growing between installs, `RunInv.dle`) with its slice
+at a longer committed bound, its crash `d'` (`dataAbsCrash`, at rest), and the next generation's at-rest
+representation `RestD d'`. Sources: `R/DataCrash.lean`'s `dataBody_crash` with the KB payload replaced by I-L. -/
+abbrev dataStoreR_crash.spec (γd : GName) (DS tokD : IProp GF) (RestD : DA → IProp GF) : Prop :=
+  ∀ (d : DA) (C : List K.P.Ent) (A : List Nat), MOk C (K.αd d) A →
+    ⊢ DS -∗ dataAbsU (GF := GF) γd (1 : Qp).half d -∗ tokD -∗ crashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗
+      ∃ (dcur d' : DA) (C' : List K.P.Ent), K.Clb C' ∗
+        ⌜C <+: C' ∧ MOk C' (K.αd dcur) A ∧ Perennial.EtcdGrove.Skel.Model.dataAbsCrash K.P (K.αd dcur) (K.αd d')⌝ ∗
+        RestD d'
+
+/-- **The WAL's keep's crash law** (K3; I-R, I-W, I-S). `WK` is what a running generation keeps of its WAL: before
+`Open`'s handover the closed WAL at rest, after it the live representation (`walLiveInv`, whose crash law
+`walLive_crash.spec` is this one's main case). It gives a created WAL state `w` with K1's slice and its receipts, its
+crash `w'`, the next generation's at-rest representation (`RestW w'`) and raft's crashed state (`Proto w'`). -/
+abbrev walKeep_crash.spec (γa : GName) (WK tokW : IProp GF) (RestW Proto : WalAbs → IProp GF) : Prop :=
+  ⊢ WK -∗ tokW -∗ crashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗
+      ∃ (w w' : WalAbs) (C : List K.P.Ent) (A : List Nat),
+        ⌜K.αw w ≠ .none ∧ WOk C (K.αw w) A ∧ Perennial.EtcdGrove.Skel.Model.walAbsCrashG (K.αw w) (K.αw w')⌝ ∗
+        K.Clb C ∗ rcpts (snapAvailR (GF := GF) γa) A ∗ RestW w' ∗ Proto w'
+
+/-- The live representation's crash law is a keep's. -/
+theorem walKeep_of_live (γa : GName) (Nw : Namespace) (γw : GName) (RaftD : WalAbs → IProp GF) (tokW : IProp GF)
+    (RestW Proto : WalAbs → IProp GF)
+    (h : walLive_crash.spec K.P K.αw K.Clb (snapAvailR (GF := GF) γa) Nw γw RaftD tokW RestW Proto) :
+    walKeep_crash.spec K γa (walLiveInv K.P K.αw K.Clb (snapAvailR (GF := GF) γa) Nw γw RaftD tokW) tokW RestW Proto :=
+  h
+
+/-- **A created member's crash** (the facade's law (3), component level; I-R, I-W, I-B, I-S, I-F). From the member
+invariant (arm `R`; the handler's token `γt` and a receipt), the WAL's keep (`walKeep_crash.spec`) and the data store with
+their tokens, and `crashed`: the next generation's at-rest WAL and data `w'`, `d'`, a committed bound `C` at which
+K1's crashed node `⟨C, αw w', αd d', none⟩` is `NodeInv` (so `recover_ok` applies), raft's crashed state `Proto w'`,
+and raft's part of arm `R` (`memberRaftU` if `StartNode` had not run: the crash keeps `raftState … init`). Uses K1's
+`NodeInv_of_slices_crash`, `MOk_prefix`, `WOk_prefix`, `WOk_sup`, `MOk_sub`, `IF_unborn`. -/
+theorem member_crash (hcmp : Clb_cmp.law K.P K.Clb) (RH WH : IProp GF) (cl : Cluster) (id : w64)
+    (γw γd γc γt γa : GName) (k : Nat) (WK tokW : IProp GF)
+    (RestW : WalAbs → IProp GF) (Proto : WalAbs → IProp GF) (DS tokD : IProp GF) (RestD : DA → IProp GF)
+    [hDS : Persistent DS] [hWK : Persistent WK]
+    (hW : walKeep_crash.spec K γa WK tokW RestW Proto)
+    (hD : dataStoreR_crash.spec K γd DS tokD RestD) :
+    ⊢ memberInvU (GF := GF) K RH WH cl id γw γd γc γt γa -∗ snapAvailR γa k -∗
+      WK -∗ DS -∗
+      token (GF := GF) γt -∗ tokW -∗ tokD -∗ crashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗
+      ∃ (w' : WalAbs) (d' : DA) (C : List K.P.Ent),
+        ⌜NodeInv K.P ⟨C, K.αw w', K.αd d', none⟩ ∧ (K.αd d').ren = none⌝ ∗ K.Clb C ∗ RestW w' ∗ RestD d' ∗
+        Proto w' ∗ ▷ (memberRaftU cl id ∨ RH) := by
+  iintro #Hm #Hk #Hw #Hds Ht HtW HtD #Hcr
+  unfold memberInvU
+  imod inv_acc (show (↑memberUN : CoPset) ⊆ ⊤ from CoPset.subseteq_top) $$ Hm with ⟨Hi, Hclose⟩
+  icases Hi with (⟨%w, %d, %C, -, -, -, -, Ha, -⟩ | ⟨%d, %A, %C0, Hd, Ha, Hrs, Hc0, Hmk, -, -, Hr⟩ | ⟨-, Ht2⟩)
+  · imod Ha
+    iexfalso; iapply snapAvailR_empty $$ Hk Ha
+  rotate_left
+  · imod Ht2
+    iexfalso; iapply token_exclusive $$ Ht Ht2
+  imod Hclose $$ [Ht] with -
+  · inext; iright; iright; iframe Hcr Ht
+  imod Hd
+  imod Ha
+  imod Hc0 with #Hc0
+  imod Hmk with %hmk
+  imod hD d C0 A.domList hmk $$ Hds Hd HtD Hcr with ⟨%dcur, %d', %C1, #Hc1, %hd, HRd⟩
+  obtain ⟨hC01, hm1, hdc⟩ := hd
+  imod hW $$ Hw HtW Hcr with ⟨%w, %w', %C2, %A2, %hw, #Hc2, #Hr2, HRw, HP⟩
+  obtain ⟨hne, hwok, hwc⟩ := hw
+  ihave %hsub := rcpts_sub γa A A2 $$ Hr2 Ha
+  ihave %hcmp12 := hcmp C1 C2 $$ Hc1 Hc2
+  have hm2 : MOk C1 (K.αd dcur) A2 := MOk_sub hsub hm1
+  have hjoin : ∃ C, (C = C1 ∨ C = C2) ∧ MOk C (K.αd dcur) A2 ∧ WOk C (K.αw w) A2 := by
+    rcases hcmp12 with h | h
+    · exact ⟨C2, .inr rfl, MOk_prefix h hm2, hwok⟩
+    · exact ⟨C1, .inl rfl, hm2, WOk_prefix h hwok⟩
+  obtain ⟨C, hC, hmC, hwC⟩ := hjoin
+  have hinv : NodeInv K.P ⟨C, K.αw w', K.αd d', none⟩ :=
+    NodeInv_of_slices_crash hmC hwC (IF_of_MOk hne hmC) (fun h => absurd h hne) hwc hdc
+  ihave #HC : K.Clb C $$ []
+  · rcases hC with rfl | rfl
+    · iexact Hc1
+    · iexact Hc2
+  imodintro
+  iexists w', d', C
+  iframe HC HRw HRd HP Hr
+  ipureintro
+  exact ⟨hinv, (Perennial.EtcdGrove.Skel.Model.crash_rest (n := ⟨C, K.αw w, K.αd dcur, none⟩) hdc).2⟩
+
+/-! ## The restart's entry -/
+
+/-- **`MOk` from `NodeInv` at a stopped node** (I-B, I-S; the converse of K1's `NodeInv_of_slices`, for the records
+`A` of the WAL's history). -/
+theorem MOk_of_NodeInv {C : List K.P.Ent} {w : WalAbsG K.P.Md (RS K.P)} {d : DataAbs K.P}
+    (h : NodeInv K.P ⟨C, w, d, none⟩) (hne : Perennial.EtcdGrove.Skel.Model.hist w ≠ []) (hren : d.ren = none) :
+    MOk C d (allRecs (Perennial.EtcdGrove.Skel.Model.hist w)) := by
+  refine ⟨⟨h.iB, fun j D hD => (h.iBs j D hD).1⟩, fun j D hD => (h.iBs j D hD).2, h.born hne, fun j hj => ?_,
+    fun k hk => by simp [hren] at hk⟩
+  obtain ⟨σ, hσ, hj⟩ := mem_allRecs.1 hj
+  exact h.iS σ hσ j hj
+
+/-- **Minting a list of receipts** (I-S): the authority grows by `L`, with every receipt of its domain. -/
+theorem mint_list (γa : GName) :
+    ∀ (L : List Nat) (A : GMap Nat Unit), ⊢ ghostMapAuth (GF := GF) γa 1 A -∗
+      (□ ∀ k, ⌜k ∈ A.domList⌝ → snapAvailR (GF := GF) γa k) ==∗
+      ∃ A' : GMap Nat Unit, ghostMapAuth γa 1 A' ∗ (□ ∀ k, ⌜k ∈ A'.domList⌝ → snapAvailR (GF := GF) γa k) ∗
+        ⌜∀ x, x ∈ A'.domList ↔ x ∈ A.domList ∨ x ∈ L⌝
+  | [], A => by
+    iintro Ha #Hr
+    imodintro; iexists A; iframe Ha Hr; ipureintro; intro x; simp
+  | j :: L, A => by
+    iintro Ha #Hr
+    by_cases hj : (A !! j).isSome
+    · imod mint_list γa L A $$ Ha Hr with ⟨%A', Ha', #Hr', %hA'⟩
+      imodintro; iexists A'; iframe Ha' Hr'; ipureintro
+      intro x; rw [hA']
+      constructor
+      · rintro (h | h)
+        · exact .inl h
+        · exact .inr (List.mem_cons_of_mem _ h)
+      · rintro (h | h)
+        · exact .inl h
+        · rcases List.mem_cons.mp h with rfl | h
+          · exact .inl ((GMap.mem_dom_list A x).2 hj)
+          · exact .inr h
+    · have hnone : A.lookup j = none := by
+        cases h : A.lookup j with
+        | none => rfl
+        | some u => exact absurd (by show (A.lookup j).isSome; rw [h]; rfl) hj
+      imod ghost_map_insert_persist (GF := GF) (γ := γa) j () hnone $$ Ha with ⟨Ha, #Hj⟩
+      ihave #Hr1 : (□ ∀ k, ⌜k ∈ (A.insert j ()).domList⌝ → snapAvailR (GF := GF) γa k) $$ []
+      · iintro !> %x %hx
+        by_cases e : j = x
+        · subst e; iunfold snapAvailR; iexact Hj
+        · iapply Hr; ipureintro
+          have := (GMap.mem_dom_list _ x).1 hx
+          rw [GMap.lookup_insert_eq_iff] at this
+          simp [e] at this
+          exact (GMap.mem_dom_list A x).2 this
+      imod mint_list γa L (A.insert j ()) $$ Ha Hr1 with ⟨%A', Ha', #Hr', %hA'⟩
+      imodintro; iexists A'; iframe Ha' Hr'; ipureintro
+      intro x; rw [hA']
+      have hins : x ∈ (A.insert j ()).domList ↔ x ∈ A.domList ∨ x = j := by
+        rw [GMap.mem_dom_list, GMap.mem_dom_list, GMap.lookup_insert_eq_iff]
+        by_cases e : j = x
+        · subst e; simp
+        · simp [e, Ne.symm e]
+      rw [hins]
+      constructor
+      · rintro ((h | rfl) | h)
+        · exact .inl h
+        · exact .inr List.mem_cons_self
+        · exact .inr (List.mem_cons_of_mem _ h)
+      · rintro (h | h)
+        · exact .inl (.inl h)
+        · rcases List.mem_cons.mp h with rfl | h
+          · exact .inl (.inr rfl)
+          · exact .inr h
+
+/-- **The restart's entry into arm `R`** (I-B, I-S; `bootstrap.go:73-76`: `Exist` true, `Unsaved` false). From the
+member's half of the data directory at `d` with K1's slice `MOk C (αd d) L` at a committed bound (`MOk_of_NodeInv` of
+the disk's node, `L` the WAL's records), the WAL store's mark and raft's handover (`RH`: on a restart raft's state
+goes to the code with the facade's `proto` and to the WAL's live representation at `Open`'s handover, never into the
+member invariant), arm `R` is allocated with a fresh code token, the crash handler's token `γt`, and the receipts of
+`L` (for the live representation's allocation, `walLive_alloc`). -/
+theorem memberR_alloc_restart (RH WH : IProp GF) (cl : Cluster) (id : w64) (γw γd : GName) (E : CoPset)
+    (d : DA) (C : List K.P.Ent) (L : List Nat) (hM : MOk C (K.αd d) L) :
+    ⊢ dataAbsU (GF := GF) γd (1 : Qp).half d -∗ K.Clb C -∗ WH -∗ RH ={E}=∗
+      ∃ γc γt γa, memberInvU (GF := GF) K RH WH cl id γw γd γc γt γa ∗ token (GF := GF) γt ∗
+        rcpts (snapAvailR (GF := GF) γa) L := by
+  iintro Hd #Hc Hwh Hrh
+  imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Unit) with ⟨%γa, Ha⟩
+  ihave #Hr0 : (□ ∀ k, ⌜k ∈ (∅ : GMap Nat Unit).domList⌝ → snapAvailR (GF := GF) γa k) $$ []
+  · iintro !> %x %hx
+    have := (GMap.mem_dom_list _ x).1 hx
+    simp at this
+  imod mint_list γa L ∅ $$ Ha Hr0 with ⟨%A, Ha, #Hr, %hA⟩
+  imod token_alloc (GF := GF) with ⟨%γc, Hc'⟩
+  imod token_alloc (GF := GF) with ⟨%γt, Ht⟩
+  have hL : ∀ x, x ∈ A.domList ↔ x ∈ L := by
+    intro x; rw [hA x]
+    constructor
+    · rintro (h | h)
+      · have := (GMap.mem_dom_list _ x).1 h; simp at this
+      · exact h
+    · exact .inr
+  imod inv_alloc memberUN E (iprop(
+      (∃ (w : WalAbs) (d : DA) (C : List K.P.Ent), walAbsU γw (1 : Qp).half w ∗ dataAbsU γd qQ d ∗ K.Clb C ∗
+        ⌜K.armU C w d⌝ ∗ ghostMapAuth γa 1 (∅ : GMap Nat Unit) ∗ memberRaftU cl id) ∨
+      (∃ (d : DA) (A : GMap Nat Unit) (C : List K.P.Ent), dataAbsU γd (1 : Qp).half d ∗ ghostMapAuth γa 1 A ∗
+        □ (∀ k, ⌜k ∈ A.domList⌝ → snapAvailR γa k) ∗ K.Clb C ∗ ⌜Perennial.EtcdGrove.Skel.Model.MOk C (K.αd d) A.domList⌝ ∗ WH ∗
+        token (GF := GF) γc ∗ (memberRaftU cl id ∨ RH)) ∨
+      (crashed (hC := hG.goose_localGS.goose_crashGS) ∗ token (GF := GF) γt))) $$ [Hd Ha Hwh Hrh Hc'] with #Hinv
+  · inext; iright; ileft; iexists d, A, C; iframe Hd Ha Hr Hc Hwh Hc'
+    isplitr
+    · ipureintro; exact MOk_sub (fun x hx => (hL x).1 hx) hM
+    · iright; iexact Hrh
+  imodintro
+  iexists γc, γt, γa
+  iframe Ht
+  isplitr
+  · unfold memberInvU; iexact Hinv
+  · iunfold rcpts; iintro !> %x %hx; iapply Hr; ipureintro; exact (hL x).2 hx
+
+end crash
+
+end Skel
+end etcd_dist
+end EtcdGrove
+end Perennial
