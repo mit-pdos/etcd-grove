@@ -233,7 +233,7 @@ save the stored index lags, which is why the obligation is only at `□ Sv S`. -
 def rowImgAtSave.law (cl : Cluster) (γA' : ApplyNames) (π : ApplyPhys) (bk : mvcc.KBReal) (γw γl : GName)
     (γp : mvcc.KBReal → GName) (κ : SrvCKey) (Sv : Data → IProp GF) : Prop :=
   ⊢ □ ∀ (S : Data) (X : VData) (L : mvcc.Log) (c : Int) (u : Bool) (A : List EntryModel),
-    obsInX bk.γB bk.P (mvcc.api.mvccW bk.gx) (srvLk cl γA' π bk γw γl γp κ) S X -∗ □ Sv S -∗
+    obsInX (GF := GF) bk.γB bk.P (mvcc.api.mvccW bk.gx) (srvLk cl γA' π bk γw γl γp κ) S X -∗ □ Sv S -∗
       srvRLogLb κ.2.1.rd.raft A -∗ ⌜kvModel κ.2.1.rd.kv A = L⌝ -∗ □ mvcc.api.mvccImage S L c u -∗
       |={cmtMask bk}=> obsInX bk.γB bk.P (mvcc.api.mvccW bk.gx) (srvLk cl γA' π bk γw γl γp κ) S X ∗
         □ srvRowImg κ S L c
@@ -244,12 +244,12 @@ key's names (`bkImgAny (srvCKeyγ κ) κ.2.1 S`), at a non-zero index. -/
 theorem srvImg_at_save (cl : Cluster) (γA' : ApplyNames) (π : ApplyPhys) (bk : mvcc.KBReal) (γw γl : GName)
     (γp : mvcc.KBReal → GName) (κ : SrvCKey) (Sv : Data → IProp GF)
     (hKV : ⊢ □ ∀ (S : Data) (X : VData),
-      obsInX bk.γB bk.P (mvcc.api.mvccW bk.gx) (srvLk cl γA' π bk γw γl γp κ) S X -∗
+      obsInX (GF := GF) bk.γB bk.P (mvcc.api.mvccW bk.gx) (srvLk cl γA' π bk γw γl γp κ) S X -∗
         |={cmtMask bk}=> obsInX bk.γB bk.P (mvcc.api.mvccW bk.gx) (srvLk cl γA' π bk γw γl γp κ) S X ∗
           □ srvIcKVd κ.2.1.rd.raft.raft γw S)
     (hN : rowNames.law (GF := GF) γw κ) (hR : rowImgAtSave.law (GF := GF) cl γA' π bk γw γl γp κ Sv) :
     ⊢ □ ∀ (S : Data) (X : VData),
-      obsInX bk.γB bk.P (mvcc.api.mvccW bk.gx) (srvLk cl γA' π bk γw γl γp κ) S X -∗ □ Sv S -∗
+      obsInX (GF := GF) bk.γB bk.P (mvcc.api.mvccW bk.gx) (srvLk cl γA' π bk γw γl γp κ) S X -∗ □ Sv S -∗
         |={cmtMask bk}=> obsInX bk.γB bk.P (mvcc.api.mvccW bk.gx) (srvLk cl γA' π bk γw γl γp κ) S X ∗
           □ bkImgAny (srvCKeyγ κ) κ.2.1 S ∗ ⌜metaIdxOf S ≠ W64 0⌝ := by
   iintro !> %S %X Ho #Hsv
@@ -292,15 +292,15 @@ half. Published row only (`hKV` is `srvIcKV_law` at a published flag); the pendi
 theorem srvLentICkS_of (cl : Cluster) (γA' : ApplyNames) (π : ApplyPhys) (bk : mvcc.KBReal) (hP : ciKeys bk.P)
     (γw γl : GName) (γp : mvcc.KBReal → GName) (κ : SrvCKey) (γrun : GName) (Sv : Data → IProp GF)
     (hKV : ⊢ □ ∀ (S : Data) (X : VData),
-      obsInX bk.γB bk.P (mvcc.api.mvccW bk.gx) (srvLk cl γA' π bk γw γl γp κ) S X -∗
+      obsInX (GF := GF) bk.γB bk.P (mvcc.api.mvccW bk.gx) (srvLk cl γA' π bk γw γl γp κ) S X -∗
         |={cmtMask bk}=> obsInX bk.γB bk.P (mvcc.api.mvccW bk.gx) (srvLk cl γA' π bk γw γl γp κ) S X ∗
           □ srvIcKVd κ.2.1.rd.raft.raft γw S)
     (hN : rowNames.law (GF := GF) γw κ) (hR : rowImgAtSave.law (GF := GF) cl γA' π bk γw γl γp κ Sv)
     (hShot : ⊢ □ ∀ (S : Data) (X : VData),
-      obsInX bk.γB bk.P (mvcc.api.mvccW bk.gx) (srvLk cl γA' π bk γw γl γp κ) S X -∗ ⌜¬ bkPreImage S⌝ -∗
+      obsInX (GF := GF) bk.γB bk.P (mvcc.api.mvccW bk.gx) (srvLk cl γA' π bk γw γl γp κ) S X -∗ ⌜¬ bkPreImage S⌝ -∗
       |={cmtMask bk}=> (obsInX bk.γB bk.P (mvcc.api.mvccW bk.gx) (srvLk cl γA' π bk γw γl γp κ) S X ∗
         ∀ Q : IProp GF, (kbRunShot γrun ==∗ kbRunShot γrun ∗ Q) -∗ |={cmtMask bk}=> Q)) :
-    ⊢ kbIcLawS bk.γB bk.P (mvcc.api.mvccW bk.gx) (srvLk cl γA' π bk γw γl γp κ) (kbRunK γrun κ) (kbIC κ) Sv := by
+    ⊢ kbIcLawS (GF := GF) bk.γB bk.P (mvcc.api.mvccW bk.gx) (srvLk cl γA' π bk γw γl γp κ) (kbRunK γrun κ) (kbIC κ) Sv := by
   have hF := crashK.kbIcLaw_floor cl γA' π bk.γB bk.P hP (mvcc.api.mvccW bk.gx)
     (srvRow κ.2.1.rd.raft.raft γw γl γp bk) κ.q
     (fun Dl Dn => iprop(kbRunK γrun κ Dl Dn ∗ monoNatLbOwn κ.q (uint.nat (metaIdxOf Dn))))
