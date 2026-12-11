@@ -124,23 +124,27 @@ after `StartNode`'s lend (`bootstrap.go:677-681`) and before `EtcdServer.Start` 
 it, I-F). From the lent token `walLentR` (the store's not-lent token refutes its unlent arm; its area's persistent part),
 the store's crash token `PreW`, and raft's lender's arm `B` output (the durability invariant at `h`, closed crashed by
 `rnDurK_crash_freshS`, with the stop's token, which refutes its taken arm, and the loop's half of the view at the fresh
-flag, which pins its history empty), one credit (the durability's later): the store closes crashed, the area crashes
-(`walU_crashArea`), and the history read from the durability's body crashes blank (`walHistH_crash_blank_clean`, which
-gives it back to the body). The WAL is at rest at `made md [] 0`. -/
+flag, which pins its history empty), and the durability's crash token `tk` (which refutes the body's crashed side),
+one credit (the durability's later): the store closes crashed, the area crashes (`walU_crashAreaP`), and in the one
+open of the durability (the hSC lead's credit decision (ii), 2026-12-11: it does `rnDurK_crash_freshS`'s work too) the
+history read from the body crashes blank (`walHistH_crash_blank_clean`, which gives it back to the body), raft's
+initial state comes out (the view at `rnViewK0`: nothing was saved, I-F, `raft.go:276`), and the body closes at its
+crashed side with `tk`. The WAL is at rest at `made md [] 0`; raft is at its initial state. -/
 theorem walU_lentCore (L L' : GooseLocalGS GF) (ℓ : WalLoc) (Q : Fs.OsState → Fs.OsState → Prop)
     (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st') (V' : Fs.Hist) (Rd : Fs.Roots) (γw : GName)
     (γ : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH GF) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
     letI := srvStor (GF := GF) γ;
-    ⊢ preW γw -∗ walLentR ℓ γw h -∗ rnDurInvK γ id νk h -∗ token (GF := GF) νk.ν.stop -∗
+    ⊢ preW γw -∗ walLentR ℓ γw h -∗ rnDurInvK γ id νk h -∗ token (GF := GF) νk.tk -∗ token (GF := GF) νk.ν.stop -∗
       ghostVar (GF := GF) νk.ν.view (1 : Qp).half (rnViewK0, true) -∗ £ 1 -∗
       crashed (hC := (atCtx L).goose_crashGS) -∗ Fs.osInv (L := atCtx L') -∗
       Fs.osSharedInv (L := atCtx L) Rd -∗
       Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) [] false V' ={⊤}=∗
+      raftState γ.cl id RaftState.init ∗
       ∃ md, walRestW (hG := ⟨G, atCtx L'⟩) ℓ (.made md [] 0) ∗ dataIn L L' Q Rd ℓ.dd V' := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   letI := srvStor (GF := GF) γ
-  iintro Hpre Hlr #Hd Hst Hv Hlc #Hcr #Hos #Hshd Hrest
+  iintro Hpre Hlr #Hd Htk Hst Hv Hlc #Hcr #Hos #Hshd Hrest
   iunfold walLentR at Hlr
   icases Hlr with ⟨Hn, Hq, #Hsi, #Hkp⟩
   ihave #Hsi' := Hsi
@@ -166,8 +170,9 @@ theorem walU_lentCore (L L' : GooseLocalGS GF) (ℓ : WalLoc) (Q : Fs.OsState �
   irevert Hcl
   rw [hinc]
   iintro #Hcl
-  imod walU_crashArea L L' ℓ Q hQ V' Rd h.toWalA (.made h.md [] 0) $$ Hkp Hct [Hst Hv Hlc] Hcr Hos Hshd Hrest
-    with ⟨%w', %hwc, Hr, Hin⟩
+  imod walU_crashAreaP L L' ℓ Q hQ V' Rd h.toWalA (.made h.md [] 0) (raftState γ.cl id RaftState.init)
+      $$ Hkp Hct [Htk Hst Hv Hlc] Hcr Hos Hshd Hrest
+    with ⟨%w', %hwc, Hr, Hin, Hrs⟩
   · iintro %W' Hcw
     iunfold rnDurInvK at Hd
     icases Hd with ⟨-, #Hinv⟩
@@ -179,23 +184,36 @@ theorem walU_lentCore (L L' : GooseLocalGS GF) (ℓ : WalLoc) (Q : Fs.OsState �
     iunfold rnDurBodyK at Hb
     icases Hb with ⟨%vk, %σ, %Hs, %n, %fv, Hv0, Hcm, Htn, HH, %Hhh, #Hsc, #Hsy, #Hhc, #Hlb, #Hbr, %Hp, Hraft⟩
     icombine Hv Hv0 gives %Hag
+    have hvk : rnViewK0 = vk := (Prod.mk.inj Hag.2).1
     have hfv : true = fv := (Prod.mk.inj Hag.2).2
     subst hfv
     obtain ⟨hHs, -⟩ := Hhh rfl
-    subst hHs
+    subst hHs hvk
+    icases Hraft with (⟨HrS, -⟩ | ⟨-, Htk'⟩)
+    rotate_left
+    · iexfalso; iapply token_exclusive $$ Htk Htk'
     icases walHistH_crash_blank_clean h W' $$ [Hcw HH Hcl] with ⟨HH, %d', Hd', %hd', #Hn', #Hcl'⟩
     · iframe Hcw HH Hcl
-    imod Hclose $$ [Hv0 Hcm Htn HH Hraft] with -
+    imod Hclose $$ [Hv0 Hcm Htn HH Htk] with -
     · inext; ileft; iunfold rnDurBodyK
-      iexists vk, σ, [], n, true
-      iframe Hv0 Hcm Htn HH Hsc Hsy Hhc Hlb Hbr Hraft
+      iexists rnViewK0, σ, [], n, true
+      iframe Hv0 Hcm Htn HH Hsc Hsy Hhc Hlb Hbr
       isplitr
       · ipureintro; exact Hhh
-      ipureintro; exact Hp
+      isplitr
+      · ipureintro; exact Hp
+      iright; iframe Hcr Htk
     imodintro
+    have e : durOf rnViewK0 = RaftState.init := rfl
+    irevert HrS
+    rw [e]
+    iintro HrS
     iexists .made h.md [] 0
     isplitr
     · ipureintro; exact ⟨0, Nat.le_refl _, Nat.le_refl _, rfl⟩
+    isplitr [HrS]
+    rotate_left
+    · iexact HrS
     simp only [walRestRep]
     isplitr
     · ipureintro; trivial
@@ -207,6 +225,7 @@ theorem walU_lentCore (L L' : GooseLocalGS GF) (ℓ : WalLoc) (Q : Fs.OsState �
   have e := walAbsCrash_unsaved (.inr ⟨h.md, rfl⟩) hwc
   subst e
   imodintro
+  iframe Hrs
   iexists h.md
   iframe Hr Hin
 

@@ -67,7 +67,7 @@ structure MemberExtra (GF : BundledGFunctors) where
   ProtoI : GooseLocalGS GF → Robust.DiskImage → IProp GF
   ProtoX : GooseLocalGS GF → Robust.WalAbs → IProp GF
   RecRel : Robust.MemberDur → Skel.Model.MemberDur skelP → Prop
-  RH : GooseLocalGS GF → GName → IProp GF
+  RH : GooseLocalGS GF → GName → GName → IProp GF
   CodeW : GooseLocalGS GF → GName → IProp GF
   CodeD : GooseLocalGS GF → GName → IProp GF
   CodeR : GooseLocalGS GF → Robust.MemberDur → IProp GF

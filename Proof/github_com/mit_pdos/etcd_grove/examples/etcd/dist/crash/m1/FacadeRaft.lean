@@ -4,7 +4,7 @@
 realization constraint C1). These are the families `RH`, `PreR` and `CodeR L .fresh` of the realization, through a
 **lender invariant** (`raftLendInv`), with:
 * `StartNode`'s handover (`raftStartR`: `ImgR.raftStart.spec`'s body);
-* its crash (`raftCrashPreR`: `FreshSpecs.raftCrashPre`'s body, in the `£ 2` form the lead agreed);
+* its crash (`raftCrashPreR`: `FreshSpecs.raftCrashPre`'s body, one credit; arm `B`'s kit goes to the WAL's lent core);
 * the lend `newRaftNode` takes (`codeR_lendR`: `rnFreshLendK`, `InvNodeStart.lean:306`).
 
 Go: `newRaftNode` (`bootstrap.go:670-694` at the fork pin) calls raft's `StartNode` (raft `node.go:271`), which reads
@@ -14,13 +14,14 @@ history. A crash at any point before `EtcdServer.Start` (`server.go:531`; the ra
 must give raft's initial state back.
 * Before the allocation, the state is the lender's (arm `A`).
 * After it, the lender keeps the durability's crash kit (arm `B`): the invariant, its crash token, the stop's token
-  and the loop's half of the view at the fresh flag. `rnDurK_crash_freshS` (a copy of `rnDurK_crash_fresh`,
-  `D/crash/MemberFirstFT.lean:41`) turns the kit into raft's initial state at a crash.
+  and the loop's half of the view at the fresh flag. At a crash the kit goes to the WAL's lent crash core
+  (`walU_lentCore`), whose one open of the durability reads the WAL's history and takes raft's initial state out
+  (the hSC lead's credit decision (ii), 2026-12-11).
 * Crashed (arm `C`).
 The code's token `γB` refutes arm `B` before the give, and `notCrashed` refutes arm `C`. The crash's token `γK`
 refutes arm `C`.
 
-Why two credits: one strips the lender's later, the other `rnDurInvK`'s. `raftState` is not timeless
+Credits: one strips the lender's later here; the lent core's one strips `rnDurInvK`'s. `raftState` is not timeless
 (`raftStateU`'s `inv budgetN`, `InvApi.lean:2077`).
 
 Defs tier: definitions and lemmas; no proof of a Go function. -/
@@ -114,73 +115,23 @@ theorem raftStartR (γ : SrvRaft) (id : w64) (E : CoPset) (U : GName → IProp G
   iexists γB, γK, x
   iframe Hinv Htok HK HB
 
-/-- **Raft's durability at a crash at the fresh flag** (a copy of `rnDurK_crash_fresh`,
-`D/crash/MemberFirstFT.lean:41`, whose module is the slot overlay's): the invariant, one credit, `crashed`, the
-durability's crash token and the stop's token, with the loop's half of the view at the fresh flag, give raft's initial
-state, and the stop's token back (used only to refute the taken arm; the WAL's lent crash core takes it with the
-invariant to read the body's empty history, the lead's crashRS contract of 2026-12-11). The invariant is closed at its
-crashed side. -/
-theorem rnDurK_crash_freshS (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH GF) (E : CoPset)
-    (hE : ↑rnDurKN ⊆ E) :
-    letI := srvStor (GF := GF) γn;
-    ⊢ rnDurInvK γn id νk h -∗ £ 1 -∗ crashed -∗ token νk.tk -∗ token νk.ν.stop -∗
-      rnWalViewKF νk rnViewK0 true ={E}=∗ raftState γn.cl id RaftState.init ∗ token νk.ν.stop ∗
-        ghostVar νk.ν.view (1 : Qp).half (rnViewK0, true) := by
-  letI := srvStor (GF := GF) γn
-  iintro #Hinv Hlc #Hcr Htk Hst Hvw
-  iunfold rnDurInvK at Hinv
-  icases Hinv with ⟨-, #Hinv⟩
-  imod inv_acc (E := E) hE $$ Hinv with ⟨Hi, Hclose⟩
-  imod lc_fupd_elim_later $$ Hlc Hi with Hi
-  icases Hi with (Hb | ⟨Hst', -, -, -⟩)
-  rotate_left
-  · iexfalso; iapply token_exclusive $$ Hst Hst'
-  iunfold rnDurBodyK at Hb
-  icases Hb with ⟨%vk, %σ, %Hs, %n, %fv, Hv0, Hcm, Htn, Hr, %Hhh, #Hsc, #Hsy, #Hhc, #Hlb, #Hbr, %Hp, Hraft⟩
-  iunfold rnWalViewKF at Hvw
-  icases Hvw with ⟨Hv, -⟩
-  icombine Hv Hv0 gives %Hag
-  have hvk : rnViewK0 = vk := (Prod.mk.inj Hag.2).1
-  have hfv : true = fv := (Prod.mk.inj Hag.2).2
-  subst hfv
-  obtain ⟨hHs, -⟩ := Hhh rfl
-  subst hHs hvk
-  icases Hraft with (⟨HrS, -⟩ | ⟨-, Htk'⟩)
-  rotate_left
-  · iexfalso; iapply token_exclusive $$ Htk Htk'
-  imod Hclose $$ [Hv0 Hcm Htn Hr Htk] with -
-  · inext; ileft; iunfold rnDurBodyK
-    iexists rnViewK0, σ, [], n, true
-    iframe Hv0 Hcm Htn Hr Hsc Hsy Hhc Hlb Hbr
-    isplitr
-    · ipureintro; exact Hhh
-    isplitr
-    · ipureintro; exact Hp
-    iright; iframe Hcr Htk
-  imodintro
-  have e : durOf rnViewK0 = RaftState.init := rfl
-  irevert HrS
-  rw [e]
-  iintro HrS
-  iframe HrS Hst Hv
-
-/-- **A first start's raft at a crash before `Start`** (`FreshSpecs.raftCrashPre`'s body, `£ 2` form; I-R). From the
-lender and the crash's part, two credits, the cluster and `crashed`: raft's initial state (arm `A`'s, or out of the
-durability by `rnDurK_crash_freshS` in arm `B`; the lender is closed crashed), the vacancy (`nodeCrash`), and in arm
-`B` the WAL's lent token with the durability invariant and the stop's token (for the WAL's lent crash core, which reads
-the body's empty history). -/
+/-- **A first start's raft at a crash before `Start`** (`FreshSpecs.raftCrashPre`'s body; I-R). From the lender and the
+crash's part, one credit (the lender's later), the cluster and `crashed`: the vacancy (`nodeCrash`), and either arm
+`A`'s raft initial state with the WAL's unlent evidence, or arm `B`'s durability crash kit with the WAL's lent token
+(the hSC lead's credit decision (ii), 2026-12-11: the WAL's lent crash core `walU_lentCore` opens the durability once,
+reading the WAL's history and taking raft's initial state out). The lender is closed crashed. -/
 theorem raftCrashPreR (γ : SrvRaft) (id : w64) (γB γK : GName) (U : GName → IProp GF)
     (lentR : GName → WalH GF → IProp GF) (γw : GName) (x : CrashNames) :
     letI := srvStor (GF := GF) γ;
     ⊢ isCluster (GF := GF) γ.cl srvClusterN -∗ crashed (hC := hG.goose_localGS.goose_crashGS) -∗
-      raftLendInv γ id γB γK U lentR γw -∗ nodeCrashTok γ.cl id x -∗ token (GF := GF) γK -∗ £ 2 ={⊤}=∗
-      raftState γ.cl id RaftState.init ∗ nodeVacant γ.cl id ∗
-      (U γw ∨ ∃ (νk : WalNamesK GF) (h : WalH GF), lentR γw h ∗ rnDurInvK γ id νk h ∗ token (GF := GF) νk.ν.stop ∗
+      raftLendInv γ id γB γK U lentR γw -∗ nodeCrashTok γ.cl id x -∗ token (GF := GF) γK -∗ £ 1 ={⊤}=∗
+      nodeVacant γ.cl id ∗
+      ((raftState γ.cl id RaftState.init ∗ U γw) ∨ ∃ (νk : WalNamesK GF) (h : WalH GF), lentR γw h ∗
+        rnDurInvK γ id νk h ∗ token (GF := GF) νk.tk ∗ token (GF := GF) νk.ν.stop ∗
         ghostVar νk.ν.view (1 : Qp).half (rnViewK0, true)) := by
   letI := srvStor (GF := GF) γ
-  iintro #Hcl #Hcr #Hinv Htok HK Hlc
+  iintro #Hcl #Hcr #Hinv Htok HK Hl1
   imod nodeCrash γ.cl srvClusterN id x ⊤ CoPset.subseteq_top $$ Hcl Hcr Htok with Hvac
-  icases (lc_split (n := 1) (m := 1)).1 $$ Hlc with ⟨Hl1, Hl2⟩
   iunfold raftLendInv at Hinv
   imod inv_acc (show (↑raftLendN : CoPset) ⊆ ⊤ from CoPset.subseteq_top) $$ Hinv with ⟨Hi, Hclose⟩
   imod lc_fupd_elim_later $$ Hl1 Hi with Hi
@@ -188,16 +139,17 @@ theorem raftCrashPreR (γ : SrvRaft) (id : w64) (γB γK : GName) (U : GName →
   · imod Hclose $$ [HK] with -
     · inext; iright; iright; iframe Hcr HK
     imodintro
-    iframe Hrs Hvac
-    ileft; iexact HU
-  · imod rnDurK_crash_freshS γ id νk h (⊤ \ ↑raftLendN) raftLendN_rnDurKN $$ Hd Hl2 Hcr Htk Hst Hvw with ⟨Hrs, Hst, Hv⟩
-    imod Hclose $$ [HK] with -
+    iframe Hvac
+    ileft; iframe Hrs HU
+  · imod Hclose $$ [HK] with -
     · inext; iright; iright; iframe Hcr HK
+    iunfold rnWalViewKF at Hvw
+    icases Hvw with ⟨Hv, -⟩
     imodintro
-    iframe Hrs Hvac
+    iframe Hvac
     iright
     iexists νk, h
-    iframe HL Hd Hst Hv
+    iframe HL Hd Htk Hst Hv
   · iexfalso; iapply token_exclusive $$ HK HK2
 
 /-- **The lender's read** (`rnFreshLendK`'s first part, as an accessor; `CompLendFresh.lean`'s `rnLendRead`, copied: its

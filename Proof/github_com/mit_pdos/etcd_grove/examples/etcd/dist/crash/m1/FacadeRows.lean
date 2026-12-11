@@ -111,7 +111,7 @@ structure ImgR.Parts (GF : BundledGFunctors) where
   ProtoI : GooseLocalGS GF → DiskImage → IProp GF
   ProtoX : GooseLocalGS GF → WalAbs → IProp GF
   RecRel : MemberDur → Skel.Model.MemberDur skelP → Prop
-  RH : GooseLocalGS GF → GName → IProp GF
+  RH : GooseLocalGS GF → GName → GName → IProp GF
   CodeW : GooseLocalGS GF → GName → IProp GF
   CodeD : GooseLocalGS GF → GName → IProp GF
   CodeR : GooseLocalGS GF → MemberDur → IProp GF
@@ -429,7 +429,7 @@ theorem facade_freshSpecs [π : NetProtoGS] (Hd : d.WellFormed) (Hauth : d.cfg.a
       L.goose_go_local_context = lctx → L'.goose_go_local_context = lctx →
       letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩;
       (⊢ ((ImgR.bootOnly (ImgR.ofParts Q c d bl i)).FW L).walInvU γw -∗ ((ImgR.bootOnly (ImgR.ofParts Q c d bl i)).FD L).dataInvU γd -∗ (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).PreW L γw -∗ (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).PreD L γd -∗ (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).WH L γw -∗
-        dataAbsU γd q dd -∗ (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).RH L γs -∗ (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).PreR L γs -∗ isCluster (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).cl srvClusterN -∗ £ 4 -∗
+        dataAbsU γd q dd -∗ (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).RH L γw γs -∗ (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).PreR L γs -∗ isCluster (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).cl srvClusterN -∗ £ 4 -∗
         crashed (hC := L.goose_crashGS) -∗
         Fs.crashRest etcdCQ (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' -∗
         idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) -∗
