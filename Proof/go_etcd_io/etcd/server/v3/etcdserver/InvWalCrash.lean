@@ -704,7 +704,10 @@ abbrev rnDurK_enter.law : Prop :=
         ((∃ hs0, walOpAt h pos (WalOpG.save hs0 [])) ∗
           ⌜∀ σ, ImgOk v.S v.l σ → σ.commit ≤ uint.nat v'.hs.Commit' → ImgOk v'.S v'.l σ⌝)) ={⊤}=∗
       notCrashed ∗ rnWalViewK νk (v', none) ∗ nodeDriver n γn.cl srvClusterN st' ∗
-        readyMsgs γn.cl srvClusterN id ms ∗ nodeRunning n γn.cl srvClusterN q)
+        readyMsgs γn.cl srvClusterN id ms ∗ nodeRunning n γn.cl srvClusterN q ∗
+        -- (#92 D22, local form) a non-empty handed log has the first record synced (`histOk_idle_nil`): the
+        -- notifyc payload (`rnWalHanded`)
+        (⌜v'.l = []⌝ ∨ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc 1)))
 
 /-- **The apply thread's own `SaveSnap`** (`rnDur_ownSnap_au` with the crash side): at an index of a
 handed log `l` it learned, at the term `l` has there; every complete prefix keeps holding the state

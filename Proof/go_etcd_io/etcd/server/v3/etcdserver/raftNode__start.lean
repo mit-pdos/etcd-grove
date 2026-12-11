@@ -795,7 +795,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
           unfold ncfupd
           iintro Hnc
           imod rnDurK_enter_law_holds γ.node γ.id γ.walK γ.wal.h _ _ γb Hs.length γ.nl _ _ qms (1 : Qp).half
-              $$ Hdur Hnc Hlc1 Hlc2 Hwv Hsp [Hsynced] with ⟨Hnc, Hwv, Hbdrv, #Hsent, Hrun⟩
+              $$ Hdur Hnc Hlc1 Hlc2 Hwv Hsp [Hsynced] with ⟨Hnc, Hwv, Hbdrv, #Hsent, Hrun, #HhSy⟩
           · ileft; iexact Hsynced
           ihave Hwv : rnWalView γ _ $$ [Hwv]
           · iunfold rnWalView; iexact Hwv
@@ -1009,7 +1009,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
               -- `close(raftAdvancedC)`, with the applied index and the frozen dummy entry
               -- (R2b-1 stage 5) the snapshot's log handed at the `Save`
               ihave #Hwh : rnWalHanded γ (γ.pre ++ A').length $$ []
-              · iapply rnWalHanded_intro γ A' $$ Hwlb; rw [HbA]; iexact HcL
+              · iapply rnWalHanded_intro γ A' $$ Hwlb [] HhSy; rw [HbA]; iexact HcL
               wp_apply wp_stop_chan_close ac γac _ $$ [$Hacp] as -
               · -- (persistent: `nodeCommitLb` from `rn_storDL`, the frozen dummy from
                 -- `ApplySnapshot`'s)
@@ -1062,7 +1062,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
               -- `close(raftAdvancedC)`, with the applied index and the frozen dummy entry
               -- (R2b-1 stage 5) the snapshot's log handed at the `Save`
               ihave #Hwh : rnWalHanded γ (γ.pre ++ A').length $$ []
-              · iapply rnWalHanded_intro γ A' $$ Hwlb; rw [HbA]; iexact HcL
+              · iapply rnWalHanded_intro γ A' $$ Hwlb [] HhSy; rw [HbA]; iexact HcL
               wp_apply wp_stop_chan_close ac γac _ $$ [$Hacp] as -
               · -- (persistent: `nodeCommitLb` from `rn_storDL`, the frozen dummy from
                 -- `ApplySnapshot`'s)
@@ -1621,7 +1621,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
             rw [HSeq, hes, Hp']
             exact imgOk_commitOnly hms Hsv.2 ht hv HwStep.2.1
         imod rnDurK_enter_law_holds γ.node γ.id γ.walK γ.wal.h _ _ γb Hs.length γ.nl _ _ qms (1 : Qp).half
-            $$ Hdur Hnc Hlc1 Hlc2 Hwv Hsp Hcase with ⟨Hnc, Hwv, Hbusy, #Hsent, Hrun⟩
+            $$ Hdur Hnc Hlc1 Hlc2 Hwv Hsp Hcase with ⟨Hnc, Hwv, Hbusy, #Hsent, Hrun, #HhSy⟩
         ihave Hbusy : rnBusyN γ L' ce es p' S' r' $$ [Hbusy]
         · iunfold rnBusyN; iexact Hbusy
         ihave Hwv : rnWalView γ ⟨S', p', none, srvLE γ.srv (L' ++ ce)⟩ $$ [Hwv]
@@ -1786,7 +1786,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
             -- `close(raftAdvancedC)`, with the floor's witness
             -- (R2b-1 stage 5) the batch's log handed at the `Save`
             ihave #Hwh : rnWalHanded γ (γ.pre ++ L' ++ ce).length $$ []
-            · rw [List.append_assoc]; iapply rnWalHanded_intro γ (L' ++ ce) $$ Hwlb
+            · rw [List.append_assoc]; iapply rnWalHanded_intro γ (L' ++ ce) $$ Hwlb [] HhSy
               iapply deliveredLogLb_committed $$ Hdlb
             wp_apply wp_stop_chan_close ac γac _ $$ [$Hacp] as -
             · imodintro; iframe Hfl Hfr Hft Hwh
@@ -1852,7 +1852,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
               -- `close(raftAdvancedC)`, with the floor's witness
               -- (R2b-1 stage 5) the batch's log handed at the `Save`
               ihave #Hwh : rnWalHanded γ (γ.pre ++ L' ++ ce).length $$ []
-              · rw [List.append_assoc]; iapply rnWalHanded_intro γ (L' ++ ce) $$ Hwlb
+              · rw [List.append_assoc]; iapply rnWalHanded_intro γ (L' ++ ce) $$ Hwlb [] HhSy
                 iapply deliveredLogLb_committed $$ Hdlb
               wp_apply wp_stop_chan_close ac γac _ $$ [$Hacp] as -
               · imodintro; iframe Hfl Hfr Hft Hwh
@@ -1932,7 +1932,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
             -- `close(raftAdvancedC)`, with the floor's witness
             -- (R2b-1 stage 5) the batch's log handed at the `Save`
             ihave #Hwh : rnWalHanded γ (γ.pre ++ L' ++ ce).length $$ []
-            · rw [List.append_assoc]; iapply rnWalHanded_intro γ (L' ++ ce) $$ Hwlb
+            · rw [List.append_assoc]; iapply rnWalHanded_intro γ (L' ++ ce) $$ Hwlb [] HhSy
               iapply deliveredLogLb_committed $$ Hdlb
             wp_apply wp_stop_chan_close ac γac _ $$ [$Hacp] as -
             · imodintro; iframe Hfl Hfr Hft Hwh
@@ -1992,7 +1992,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
               -- `close(raftAdvancedC)`, with the floor's witness
               -- (R2b-1 stage 5) the batch's log handed at the `Save`
               ihave #Hwh : rnWalHanded γ (γ.pre ++ L' ++ ce).length $$ []
-              · rw [List.append_assoc]; iapply rnWalHanded_intro γ (L' ++ ce) $$ Hwlb
+              · rw [List.append_assoc]; iapply rnWalHanded_intro γ (L' ++ ce) $$ Hwlb [] HhSy
                 iapply deliveredLogLb_committed $$ Hdlb
               wp_apply wp_stop_chan_close ac γac _ $$ [$Hacp] as -
               · imodintro; iframe Hfl Hfr Hft Hwh

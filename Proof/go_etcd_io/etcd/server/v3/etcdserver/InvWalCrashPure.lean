@@ -1082,6 +1082,66 @@ theorem histOk_restart {Hs : WalHist} {σ : StorContents} {v : WalView} (hrd : w
 theorem histOk_fresh {v : WalView} (hok : ImgOk v.S v.l walFresh) : HistOkK (v, none) [] 0 :=
   ⟨histOk0_fresh hok, fun _ k o hk => by simp at hk⟩
 
+/-- Folding `Save`s of no entries keeps the records' entries and base. -/
+theorem walFoldChkFrom_saves_nil : ∀ (L : WalHist) (σ σ' : StorContents) (d : Bool),
+    (∀ o ∈ L, ∃ h, o = WalOpG.save h []) → walFoldChkFrom σ L d = some σ' →
+      σ'.ents = σ.ents ∧ σ'.base = σ.base
+  | [], σ, σ', d, _, hf => by simp only [walFoldChkFrom, Option.some.injEq] at hf; subst hf; exact ⟨rfl, rfl⟩
+  | o :: L, σ, σ', d, hL, hf => by
+    obtain ⟨h, rfl⟩ := hL o List.mem_cons_self
+    have := walFoldChkFrom_saves_nil L { σ with hs := phsNext σ.hs h } σ' d
+      (fun o ho => hL o (List.mem_cons_of_mem _ ho)) (by simpa [walFoldChkFrom] using hf)
+    exact this
+
+/-- (#92 D22, local form) **At synced mark 0 the idle view's handed log is empty**: the history then holds
+`Save`s of no entries and at most the pending received snapshot, above every saved commit, so the records
+read at the last commit have no entries, and the handed log is within their commit (`ViewOk`). What the
+*enter* gives the apply thread for its own snapshot (`rnDurK_enter.law`'s post). -/
+theorem histOk_idle_nil {v : WalView} {σ : StorContents} {Hs : WalHist} (h : HistOkK (v, none) Hs 0)
+    (hv : ViewOk v σ) (hr : HistReadsK v σ Hs) : v.l = [] := by
+  have hhs := histReadsK_hs hr
+  obtain ⟨h1, h2⟩ := hr (uint.nat (walLastHS Hs).Commit') (Nat.le_refl _)
+  have hσc : σ.commit = uint.nat (walLastHS Hs).Commit' := by
+    simp only [StorContents.commit]; rw [hhs]
+  have hrec : recsAt v σ (uint.nat (walLastHS Hs).Commit') = σ := by
+    cases hm : v.pend with
+    | none => simp only [recsAt, hm]
+    | some m =>
+      have := hv.2.2.2.2.2 m hm
+      simp only [recsAt, hm]; rw [if_neg (by omega)]
+  rw [hrec] at h1
+  have hL : ∀ o ∈ (walLive Hs).filter (walKeep (uint.nat (walLastHS Hs).Commit')), ∃ h, o = WalOpG.save h [] := by
+    intro o ho
+    obtain ⟨ho1, ho2⟩ := List.mem_filter.1 ho
+    obtain ⟨k, hk⟩ := List.mem_iff_getElem?.1 (walLive_sub Hs o ho1)
+    rcases h.2 rfl k o hk with h1' | ⟨-, ⟨_, _, hq⟩, -⟩ | ⟨m, al, rfl, -, hlast, hpos, hpre⟩
+    · exact h1'
+    · simp at hq
+    · exfalso
+      simp only [walKeep, decide_eq_true_eq] at ho2
+      have hkl : k < Hs.length := (List.getElem?_eq_some_iff.1 hk).1
+      rcases walLastHS_mem Hs with e | ⟨h', es', hmem, e⟩
+      · rw [e] at ho2; simp [hsZero] at ho2; omega
+      · rw [e] at ho2
+        obtain ⟨j, hj⟩ := List.mem_iff_getElem?.1 hmem
+        have hjl : j < Hs.length := (List.getElem?_eq_some_iff.1 hj).1
+        by_cases hjk : j < k
+        · have hmt : WalOpG.save h' es' ∈ Hs.take k :=
+            List.mem_iff_getElem?.2 ⟨j, by rw [List.getElem?_take, if_pos hjk]; exact hj⟩
+          have := hpre _ hmt h' es' rfl; omega
+        · have hj' : j = k := by omega
+          subst hj'; rw [hk] at hj; cases hj
+  unfold walReadAt at h1
+  obtain ⟨he, hb⟩ := walFoldChkFrom_saves_nil _ walFresh σ false hL h1
+  have hcl := hr (uint.nat (walLastHS Hs).Commit') (Nat.le_refl _)
+  have hcle := hcl.2 ((walLive Hs).filter (walKeep (uint.nat (walLastHS Hs).Commit'))).length σ
+    (by rw [List.take_length]; rw [hrec] at hcl; unfold walReadAt at hcl; exact hcl.1)
+  have hlen := hv.2.2.2.1
+  have : σ.last = 0 := by
+    simp [StorContents.last, StorContents.b, he, hb, walFresh]
+  apply List.eq_nil_of_length_eq_zero
+  omega
+
 /-- **A crash at mark 0 leaves a lone snapshot record at most** (the crash law's callback fact). -/
 theorem snapLone_of_histOk {vk : WalViewK} {Hs : WalHist} (h : HistOkK vk Hs 0) : snapLone Hs := by
   intro k m al hk

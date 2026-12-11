@@ -70,57 +70,6 @@ theorem tornOp_noSnap {H0 : List (WalOpG WalEnt)} (hH : walNoSnapH H0) {k : Nat}
   | snap m' al' => exact hH _ hm m' al' rfl
   | drop h => simp [walOpVse, WalOpG.toM, normOp] at he
 
-/-- (#92 D22, local form) **The last saved hard state is the zero one or a `Save`'s.** -/
-theorem walLastHS_mem (I : WalHist) :
-    walLastHS I = hsZero ∨ ∃ h es, WalOpG.save h es ∈ I ∧ walLastHS I = h := by
-  unfold walLastHS
-  suffices H : ∀ (I : WalHist) (p : HardStateM),
-      I.foldl (fun p o => match o with | .save h _ => phsNext p h | .snap _ _ => p | .drop _ => p) p = p ∨
-      ∃ h es, WalOpG.save h es ∈ I ∧
-        I.foldl (fun p o => match o with | .save h _ => phsNext p h | .snap _ _ => p | .drop _ => p) p = h from
-    H I hsZero
-  intro I
-  induction I with
-  | nil => intro p; left; rfl
-  | cons o I ih =>
-    intro p
-    simp only [List.foldl_cons]
-    cases o with
-    | save h es =>
-      rcases ih (phsNext p h) with e | ⟨h', es', hm, e⟩
-      · by_cases hc : h.Term' = W64 0 ∧ h.Vote' = W64 0 ∧ h.Commit' = W64 0
-        · have e1 : phsNext p h = p := phsNext_empty p h hc
-          left; exact e.trans e1
-        · have e1 : phsNext p h = h := by unfold phsNext; rw [if_neg hc]
-          right; exact ⟨h, es, List.mem_cons_self, e.trans e1⟩
-      · right; exact ⟨h', es', List.mem_cons_of_mem _ hm, e⟩
-    | snap m al =>
-      rcases ih p with e | ⟨h', es', hm, e⟩
-      · left; exact e
-      · right; exact ⟨h', es', List.mem_cons_of_mem _ hm, e⟩
-    | drop h =>
-      rcases ih p with e | ⟨h', es', hm, e⟩
-      · left; exact e
-      · right; exact ⟨h', es', List.mem_cons_of_mem _ hm, e⟩
-
-theorem walLive_sub : ∀ (I : WalHist), ∀ o ∈ walLive I, o ∈ I
-  | [], o, ho => by simp [walLive] at ho
-  | .drop h :: I, o, ho => by
-    simp only [walLive] at ho
-    exact List.mem_cons_of_mem _ (walLive_sub I o ho)
-  | .snap m al :: I, o, ho => by
-    simp only [walLive] at ho
-    split at ho
-    · exact List.mem_cons_of_mem _ (walLive_sub I o ho)
-    · rcases List.mem_cons.1 ho with rfl | ho
-      · exact List.mem_cons_self
-      · exact List.mem_cons_of_mem _ (walLive_sub I o ho)
-  | .save h es :: I, o, ho => by
-    simp only [walLive] at ho
-    rcases List.mem_cons.1 ho with rfl | ho
-    · exact List.mem_cons_self
-    · exact List.mem_cons_of_mem _ (walLive_sub I o ho)
-
 /-- (#92 D22, local form) **A history whose only snapshot is `m`, at an index above every saved commit, read from its
 start, gives the base pair alone** (generalises `walValidSnaps_noSnap`). -/
 theorem walValidSnaps_lone (I : WalHist) (m : SnapshotMetadataM) (hm : 0 < uint.nat m.Index')
