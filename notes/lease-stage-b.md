@@ -4424,3 +4424,37 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   primary arm). The first consumer stays S9's.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` (the temporary one
   at `lessor__Promote.lean` off).
+
+## pg70 (2026-12-11, promise ghost session 70: pg68 approved; S8c steps 2-3 stopped at text 4's `srvGrantEv`; ledger pg70)
+
+- **Read:** pg66, pg68, pg69; ledger pg22/pg23 (5e texts 3/4), pg53 ((B)), pg68 (3′ and (B′), approved by coordinator-E
+  #84 7610365747, recorded in ledger pg68's decision line), pg69 (pending, not implemented). Lean read: `AEnv`,
+  `lpEv`, `grantPre`, `leLend`, `backendOptsOk` (`apply/Chain.lean`), `isApplyLessor` (`apply/Contracts.lean:444`),
+  `Grant.spec`, `srvWPins`/`srvWPins_wg`/`srvLessorEpoch`/`srvLpFix`/`srvLeLend` (`InvApplier.lean`), `srvW`/`srvWp`/
+  `srvWg`/`srvLPEv`/`srvWlt`/`srv_wvLawT` (`LeaseTimeGhost.lean`), `applyEntryNormal`'s grant and lease-primary arms,
+  `kv_claimPfx_on`, `kvInv_grantIds_nodup` (`KVAuthModel.lean`), `kv_entry_grantFresh_on` (`RestOn.lean`), `gsInvK`,
+  `kvClaim`, `grantKindOk`, `snap_backendOptsOk`.
+- **Stopped (ledger pg70, decision pending), before any Lean edit:** text 4's `srvGrantEv` is unprovable at a grant
+  applied before any claim: the producer (`applyEntryNormal`'s grant arm, `cl = kvClaim γk A`, `0` before the first
+  claim entry; nothing orders a claim before a grant) must give `srvGrantEv γk id 0`, whose revocable arm asks
+  `lastIsClaim γk Pc 0` (`kvClaim P' + 1 = 0`): false. Proposed text 4′: the revocable arm under `γk.lm = .revocable ∧
+  ε ≠ 0` (the consumer, `srvLeLend`'s primary arm, has `ε ≠ 0` from its own `lastIsClaim`).
+- **For E with it (readings, no text change):** (1) `grantEv` carries `E.GrantTtlEv g.id g.ttl` beside `E.GrantEv`
+  (pg53 says "carried as text 3's", text 3's `grantEv` names only `GrantEv`); (2) (B′)'s conjunct is outside `E.LE c
+  -∗`, so `srvLeLend`/`srvLpFix.leLend` take the lessor's TTL pin as a premise: `NewServer.lean:3096`,
+  `NewServerR.lean:2988` (`HltPin`), `snap_backendOptsOk` a new hypothesis from `SnapApplyPost.lean:236`'s `srvWPins`.
+- **The order once E rules (unchanged from pg68 but for the above):** `AEnv.GrantEv`/`GrantTtlEv`, `grantEv`,
+  `grantPre`, `leLend` (3′/B′), `dispatch.spec`/`Apply.spec`/`Apply.specRec`, the four `LeaseGrant` appliers (decide
+  `grantIdsOk`, then the wands), `isApplyLessor`'s (B′) wand, `Grant.spec`'s TTL wand, `LessorDerive`, mvccfull's
+  `Grant` (`lessorEpochOff`'s pin); server: `srvGrantEv` (4′), `srvGrantTtlEv`, `srvWlg`, `srvWPins` (`srvWPins_wg`
+  → `srvWPins ∗ srvWlg ⊢ lessorWg`, `srv_wvLawT` restated at `srvWlg`), `srvLpFix` 6-tuple and its projections, the
+  literal environments, `srvLeLend` with the pin; the producer: a new `kv_grantPfx_on` (`kv_claimPfx_on`'s pattern
+  for a grant entry: `P` through it with `kvLeases γk P = kvLeases γk (A ++ [m])` and `kvClaim γk P = kvClaim γk A`,
+  `Pc` the claim prefix below it), the stamp from `gsInvK`, `Nodup` by `kvInv_grantIds_nodup`; `grantEv_nonGrant` at
+  the other arms (`applyEntryNormal.lean:1089,2195,2356,2618`). Then pg66's step 2 (`ttlTie γl`), `Renew`'s nil arm.
+- **Builds:** none (no Lean edit). The tree is `ba0b78e7d6`'s Lean (green per pg66).
+- **¬leasesNoExpiry consumers:** unchanged from pg58 (none discharges the guard; pass-throughs `promote_finishQ`,
+  `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`, `ApplyLeasePrimary`, `srvLessorEpoch`'s
+  primary arm). The first consumer stays S9's.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` (the temporary one
+  at `lessor__Promote.lean` off).

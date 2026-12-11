@@ -36476,7 +36476,10 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   `srvLessorEpoch`, `srvLeLend`: not reached.
 - **Status:** stopped (pg68) before any Lean edit of steps 2-3 (both go through `leLend`). Step 3 (pg66's step 2,
   `ttlTie γl` with the record) needs `Grant.spec`'s TTL wand, hence the carrier: not started.
-- **Decision:** pending (coordinator-E).
+- **Decision:** coordinator-E, #84 7610365747: approved, 3′ and (B′) as proposed (`leLend`'s right arm `□ (∀ id,
+  E.GrantEv id (uint.nat c) -∗ lessorWg id ε)`, no `⌜ε = c⌝`; the separate TTL conjunct at `E.mt`; apply's triple's
+  wand at its `mt`; `srvWlg = True` outside the revocable primary arm). Implementation (pg70) stopped at text 4's
+  producer: ledger pg70.
 
 ## 2026-12-11 pg69 (S8c step 1, pg67 applied): `grantOutK`'s lease facts are unprovable at a grant the apply rejects (TTL above `maxLeaseTTL`) (stopped before any Lean edit)
 
@@ -36528,4 +36531,53 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
 - **Status:** stopped (pg69) before any Lean edit of pg67. Only `grantOutK`'s text and its producer
   `eoGsInvK_snocK_grant` depend on the guard; the move of `stampOkK`/`ttlK` could go first, not done (one build for
   nothing to use it).
+- **Decision:** pending (coordinator-E).
+
+## 2026-12-11 pg70 (S8c steps 2-3, pg68 approved): text 4's `srvGrantEv` is unprovable at a grant applied before any claim (stopped before any Lean edit)
+
+- **Spec:** 5e text 4 (`notes/lease-promise-ghost-s78.md` §3, approved exact #84 7597332174): `srvGrantEv`, the
+  server's `E.GrantEv` (`srvLpFix`), which `applyEntryNormal`'s grant arm must produce for `grantPre`'s `⌜grantIdsOk T
+  g.id g.ttl⌝ -∗ E.GrantEv g.id (uint.nat cl)` (text 3, unchanged by 3′) through text 3's `grantEv`. Not a
+  `TopLevelRobustness` statement, `Link` hypothesis or axiom text. SpecPlan: no counterpart.
+- **Defect.** The producer runs at every applied grant, at the apply thread's claim `cl = kvClaim γk A`
+  (`EtcdServer__applyEntryNormal.lean:1871`, the `cl` passed to `Apply_specRec_win`). `kvClaim γk [] = 0`
+  (`InvRequest.lean:432`: `claimAfter γk.c0 (W64 0)`), and nothing orders a lease-primary claim before a grant: the
+  proposal admits a revocable grant at any point (`grantKindOk`, `apply/Chain.lean:355`: kind, no admin, `id ≠ 0`), and
+  `gsInvK` (`LeaseTimeInv.lean:621`) stamps every grant id without a claim. So a revocable deployment's first grant,
+  applied before any claim entry, with `grantIdsOk` (a fresh id, `ttl ≤ maxLeaseTTL`), needs `srvGrantEv γk id 0`,
+  whose revocable arm asks `Pc` with `lastIsClaim γk Pc 0`, i.e. `uint.nat (kvClaim γk P') + 1 = 0` (Nat): false.
+  The consumer never needs that case: `srvLeLend` reads `srvGrantEv` only in `srvLessorEpoch`'s primary arm, whose own
+  `lastIsClaim γk Pc ε` gives `ε ≠ 0` (the ended arm needs no payload: text 3's "at the ended arm the payload is not
+  needed").
+- **Proposed change (for E): text 4′**, the revocable arm only at a claim past `0`:
+  ```lean
+  def srvGrantEv (γk : KVNames) (id : w64) (ε : Nat) : IProp GF :=
+    if γk.lm = .revocable ∧ ε ≠ 0 then
+      iprop((∃ (P Pc : List EntryModel), monoListLbOwn γk.rlog P ∗
+          ⌜uint.nat (kvClaim γk P) = ε ∧ Pc <+: P ∧ lastIsClaim γk Pc ε ∧ id ∉ (kvLeases γk Pc).ids ∧
+            id ∈ (kvLeases γk P).ids ∧ (logRevGrantIds γk.lm P).Nodup⌝) ∗
+        ∃ τ0 : Rat, id ↪[γk.lt.gs]□ τ0)
+    else iprop(True)
+  ```
+  (`srvLeLend`: in the primary arm `ε = c` and `lastIsClaim γk Pc ε` give `ε ≠ 0`, so the `if` takes its first branch;
+  `srvWlg`, `srvWPins`, 3′ and (B′) unchanged.) Alternative: guard at the apply level (`grantPre`'s and `grantEv`'s
+  `⌜grantIdsOk … ∧ cl ≠ 0⌝`): touches text 3 and the 4 rows of text 1b's premise side; not recommended.
+- **Polarity (fpwalk):** `srvGrantEv` is new (no row; `srvLpFix`, `srvLeLend` reached by no axiom, ledger pg68). The
+  guard asks less of the producer; the consumer's use is unchanged.
+- **Also for E (not a text change; to confirm the reading):**
+  1. **The TTL carrier through `grantEv`.** (B)/(B′) give `AEnv.GrantTtlEv`, `grantPre`'s `(⌜grantIdsOk T g.id g.ttl⌝
+     -∗ E.GrantTtlEv g.id g.ttl)` and `srvGrantTtlEv`, "carried as text 3's `GrantEv`", but text 3's `grantEv` (the
+     dispatch-level carrier, beside `lpEv` in `dispatch.spec`/`Apply.spec`/`Apply.specRec`) names only `E.GrantEv`.
+     Proposed reading: `grantEv`'s body `… -∗ ⌜grantIdsOk T g.id g.ttl⌝ -∗ E.GrantEv g.id (uint.nat cl) ∗
+     E.GrantTtlEv g.id g.ttl` (one carrier; a second `grantTtlEv` beside it would double the threading).
+  2. **(B′)'s conjunct needs the TTL pin where `leLend` is proved.** The conjunct is outside `E.LE c -∗`, so the
+     server's proof cannot take the pin from `srvLessorEpoch`'s `srvWPins`: `srvLeLend`/`srvLpFix.leLend` take
+     `lease.lessorTtlPin (mvccLeases E.γ) (srvWlt γk)` as a premise (proof plumbing: theorems), supplied at
+     `NewServer.lean:3096` and `NewServerR.lean:2988` (the new lessor's `HltPin`) and by `snap_backendOptsOk`
+     (`SnapApplyOpts.lean:150`) from a new hypothesis its caller (`SnapApplyPost.lean:236`) gives from the lessor's
+     `srvWPins` (`lessorEpoch`'s, as pg66's walk does).
+- **Not affected by the defect:** `srvGrantTtlEv` (no claim), (B′), `Grant.spec`'s TTL wand, `LessorDerive`, mvccfull's
+  `Grant`; but every step goes through `srvLpFix`'s 6-tuple and the grant arm's producer of `grantEv`, which carries
+  both, so none builds green alone (pg70 made no Lean edit).
+- **Status:** stopped (pg70) before any Lean edit; steps 2-4 not started.
 - **Decision:** pending (coordinator-E).
