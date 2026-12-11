@@ -36798,4 +36798,28 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   ids = [id]⌝` (the same content, longer).
 - **Status:** stopped (pg80) before `leaseRenewAsPrimary.spec`'s edit (the approved text needs the mint, the mint
   needs this). pg78 (A) applied (green); `srvWv_claimPrefix`, `renewWit_of_pins` proved for the mint.
+- **Decision:** (A) approved (coordinator-E #84 7614186216, recorded pg81): the nil arm at the singleton,
+  `lessorWv γl k [id] ε`, no `ids`. Applied pg81 (`Renew.spec`, `renew_mintPost`).
+
+## 2026-12-11 pg81 (S8b): `LeaseRenew.spec`'s `oτ0` "for its local-primary path only" has no exact text (stopped)
+
+- **Spec:** `EtcdServer.LeaseRenew.spec` (design `notes/lease-promise-ghost-s78.md` §2.3, "Callers": "gains `oτ0` for
+  its local-primary path only"; approved with the S8b texts, #84 7604536531, as that sentence, not as a text). Fpwalk
+  (`tmp/pg24/tcb.json`): 0 rows. Not a `TopLevelRobustness` statement, `Link` hypothesis or axiom text. SpecPlan: no
+  counterpart.
+- **Defect:** the approved fragment fixes the binder and the pre (`(oτ0 : Option Nat)`, `+ lease.realTimeLbX oτ0`)
+  but not the post: `LeaseRenew`'s nil arm is reached by the local primary (`leaseRenewAsPrimary`, which now mints,
+  pg81) and by the forwarding loop (`leasehttp.RenewHTTP`, an axiom whose post carries no promise: design §2.3, "Not
+  in S8"). A post stating the promise unconditionally is false on the forwarded path; one stating it under a
+  disjunction needs a name for the path, which the post does not have.
+- **Evidence:** `EtcdServer__LeaseRenew.lean`'s `renew_leader_tail` (the local path, `hRAP`) and its forwarding loop
+  (`RenewHTTP`); `Spec/…/EtcdServer__LeaseRenew.lean`'s nil arm `⌜err = nil⌝ ∗ leaseCheckFrom …`.
+- **Proposed change (for E):** **(A, recommended)** defer: `LeaseRenew` passes `none` to `leaseRenewAsPrimary` (as
+  `LeaseHandler`, design §2.3) and its spec is unchanged until `RenewHTTP` carries `oτ0` and the promise
+  (`keepAliveOnce.law`'s proof, an axiom text change, for E/Upamanyu); then both paths give the same arm. (Applied
+  pg81 as the interim: `none`, the spec unchanged.) **(B)** binder `oτ0`, pre `+ lease.realTimeLbX oτ0`, nil arm `+
+  ((⌜ρ.kv.lm = .revocable⌝ -∗ ⌜lease.xS3⌝ -∗ ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ ∃ e : w64, validUntilUnderK ρ.kv id e
+  (promiseUntilK (τ0 : Rat) ttl)) ∨ ⌜forwardedRenew⌝)` with a new marker for the forwarded answer (a text to write;
+  its value to the keep-alive's client is nil until (A)'s axiom change).
+- **Status:** stopped (pg81) before `LeaseRenew.spec`'s edit; `LeaseRenew` and `LeaseHandler` pass `none` (green).
 - **Decision:** pending.

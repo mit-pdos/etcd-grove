@@ -4774,3 +4774,35 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   primary arm). The first consumer stays S9's.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` (the temporary one
   at `lessor__Promote.lean` off).
+
+## pg81 (2026-12-11, promise ghost session 81: `Renew`'s singleton arm and `leaseRenewAsPrimary`'s mint green; ledger pg81)
+
+- **Read:** pg78, pg80; ledger pg80 ((A) approved, coordinator-E #84 7614186216: recorded in its decision line), pg46
+  (A) (the S8b texts); design `notes/lease-promise-ghost-s78.md` §2.3.
+- **Walk (fpwalk, `tmp/pg24/tcb.json`):** `lease.lessor.Renew.spec`, `EtcdServer.leaseRenewAsPrimary.spec`,
+  `EtcdServer.waitLeaseAckWindow.spec`, `EtcdServer.LeaseRenew.spec`, `EtcdServer.LeaseHandler.spec`: 0 rows each. No
+  post-side row.
+- **Done (pg80 (A), exact):** `lease.lessor.Renew.spec`'s nil arm `∃ (ε n k : Nat) (x : XEntry), renewTok γl id ε n x
+  ∗ lessorWv γl k [id] ε ∗ ⌜c ≤ ε ∧ x.t = sint.Z ttl⌝ ∗ …` (`ids`, `id ∈ ids` dropped); `renew_mintPost` and the
+  proof's local likewise.
+- **Done (pg46 (A), exact):** `EtcdServer.leaseRenewAsPrimary.spec`: binder `oτ0` after `id`, pre `+
+  lease.realTimeLbX oτ0`, nil arm `⌜err = nil⌝ ∗ (⌜γr.kv.lm = .revocable⌝ -∗ ⌜lease.xS3⌝ -∗ ∀ τ0, ⌜oτ0 = some τ0⌝ -∗
+  ∃ e, validUntilUnderK γr.kv id e (promiseUntilK τ0 ttl))`. Proof (route pg78 (A)): the claim tie
+  (`claimMineTie γr.kv s claim`, from `srvLeaseClaimInv`) gives the lessor `lp` (agreeing with `srvLessorRd`'s by the
+  field), its name `γlT`, pool, `epochLb γlT claim` and `srvWPins γr.kv γlT`; both `Renew`s at `lp γlT id oτ0
+  (uint.nat claim)` (`renew_split`: the error persistent, the mint kept); `waitLeaseAckWindow` at `oτ0`; on `nil`
+  `renewAsPrimary_mint` (in the proof file: `renewWit_of_pins`, a later credit, `kvInv_grantIds_nodup` from the
+  reader view's `srvKVInvsU` → `srvKVCore`, `promiseOkK_renew`, `promiseK_mint` with the second credit; the credits
+  from `wp_auto_lc 2` before the window's call). The pool handle `lessorRdPoolB γl` gives only the thread bound now.
+- **Callers:** `LeaseHandler` passes `none` (design §2.3); `LeaseRenew` passes `none` too, its spec unchanged.
+- **Stopped (ledger pg81, decision pending):** `LeaseRenew.spec`'s "`oτ0` for its local-primary path only" has no exact
+  post: its nil arm is also the forwarded path's (`RenewHTTP`, an axiom with no promise). Proposed (A): defer until
+  `RenewHTTP` carries `oτ0` (`keepAliveOnce.law`); (B) a disjunction with a forwarded marker (a text to write).
+- **Builds:** VM narrow green (`tmp/pg44/pg81-n2.log`; `pg81-n1.log` red only at `swap`, not a tactic here:
+  `rotate_left`); cone against `e822ee19f2` green (36 leaves, `tmp/pg44/pg81-c1.log`), the temporary `sorry` toggled on
+  for the build and off after; `etc/tier-check.py --check` ok (191 known).
+- **¬leasesNoExpiry consumers:** unchanged from pg58 (none discharges the guard; pass-throughs `promote_finishQ`,
+  `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`, `ApplyLeasePrimary`, `srvLessorEpoch`'s
+  primary arm). The first consumer stays S9's.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` (the temporary one
+  at `lessor__Promote.lean` off).

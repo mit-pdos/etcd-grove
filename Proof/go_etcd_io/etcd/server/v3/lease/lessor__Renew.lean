@@ -49,8 +49,8 @@ theorem renew_mintPost (γl : GName) (id : w64) (oτ0 : Option Nat) (c : Nat) (t
         ⌜c ≤ ε ∧ x.t = sint.Z t ∧ (xS3 → ∀ τ0 : Rat, τ0 ≤ (aτ : Rat) →
           τ0 + ((sint.Z t * 1000000000 : Int) : Rat) / (1 + Clock.rho) ≤ x.E)⌝) ∗
       ▷ ttlRec γl id (sint.Z t) ⊢
-      |={⊤}=> (⌜xS3⌝ -∗ ∃ (ε n k : Nat) (x : XEntry) (ids : List w64),
-          renewTok γl id ε n x ∗ lessorWv γl k ids ε ∗ ⌜id ∈ ids ∧ c ≤ ε ∧ x.t = sint.Z t⌝ ∗
+      |={⊤}=> (⌜xS3⌝ -∗ ∃ (ε n k : Nat) (x : XEntry),
+          renewTok γl id ε n x ∗ lessorWv γl k [id] ε ∗ ⌜c ≤ ε ∧ x.t = sint.Z t⌝ ∗
           ttlRec γl id (sint.Z t) ∗
           (∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ ⌜promiseUntilK (τ0 : Rat) t ≤ x.E⌝)) := by
   iintro ⟨Hlc, ⟨%ε, %n, %x, #Htok, Hw, %hx⟩, #HtR⟩
@@ -58,10 +58,10 @@ theorem renew_mintPost (γl : GName) (id : w64) (oτ0 : Option Nat) (c : Nat) (t
   imod (lc_fupd_elim_later (E := ⊤)) $$ Hlc Hw2 with ⟨⟨%k, #Hw⟩, #HtR⟩
   imodintro
   iintro %hS
-  iexists ε, n, k, x, [id]
+  iexists ε, n, k, x
   iframe Htok Hw HtR
   isplitr
-  · ipureintro; exact ⟨by simp, hx.1, hx.2.1⟩
+  · ipureintro; exact ⟨hx.1, hx.2.1⟩
   iintro %τ0 %hτ0
   ipureintro
   unfold promiseUntilK
@@ -532,8 +532,8 @@ theorem lease.lessor.Renew.wp_proof
       · iexists γrh, hsh; iframe Hprh Hhh; ipureintro; exact Hlasth
       ihave Hupd : |={⊤}=> lessorTimeMuT (GF := GF) γl M dc 1 ∗
           xexpFrag γl id 1 (xv (if _root_.Perennial.time.Time.after ne e then ne else e)) ∗
-          (⌜xS3⌝ -∗ ∃ (ε n k : Nat) (x : XEntry) (ids : List w64),
-            renewTok γl id ε n x ∗ lessorWv γl k ids ε ∗ ⌜id ∈ ids ∧ c ≤ ε ∧ x.t = sint.Z t⌝ ∗
+          (⌜xS3⌝ -∗ ∃ (ε n k : Nat) (x : XEntry),
+            renewTok γl id ε n x ∗ lessorWv γl k [id] ε ∗ ⌜c ≤ ε ∧ x.t = sint.Z t⌝ ∗
             ttlRec γl id (sint.Z t) ∗
             (∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ ⌜promiseUntilK (τ0 : Rat) t ≤ x.E⌝)) $$ [Hmode Hxe]
       · by_cases hS : xS3
