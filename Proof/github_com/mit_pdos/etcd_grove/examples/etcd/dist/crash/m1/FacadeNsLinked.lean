@@ -31,6 +31,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.wal.Link
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ImageOn
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataUFinalize
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataUClose
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataUServerRows
 
 @[expose] public section
 
@@ -100,7 +101,7 @@ store's client mask without the member invariant's namespace). -/
 theorem walStoreUN_sub_dataMU : (↑WalU.walStoreUN : CoPset) ⊆ dataMU \ ↑memberUN := by
   have h1 : (↑WalU.walStoreUN : CoPset) ## (↑Fs.osN : CoPset) := by unfold WalU.walStoreUN Fs.osN; exact ndot_ne_disjoint nroot (by decide)
   have h2 : (↑WalU.walStoreUN : CoPset) ## (↑Fs.osShN : CoPset) := by unfold WalU.walStoreUN Fs.osShN; exact ndot_ne_disjoint nroot (by decide)
-  have h3 : (↑WalU.walStoreUN : CoPset) ## (↑dataN : CoPset) := by unfold WalU.walStoreUN dataN; exact ndot_ne_disjoint nroot (by decide)
+  have h3 : (↑WalU.walStoreUN : CoPset) ## (↑Robust.dataN : CoPset) := by unfold WalU.walStoreUN Robust.dataN; exact ndot_ne_disjoint nroot (by decide)
   have h4 : (↑WalU.walStoreUN : CoPset) ## (↑(ndot nroot "etcdBackendDb") : CoPset) := by
     unfold WalU.walStoreUN; exact ndot_ne_disjoint nroot (by decide)
   have h5 : (↑WalU.walStoreUN : CoPset) ## (↑memberUN : CoPset) := by
@@ -217,7 +218,7 @@ theorem m1_walkHyps (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i 
   cert := h.cert L hL
   cmk := skelK_IF_createMOk _
   mW := memberUN_sub_walMU
-  mD := FDU_M _ _ _ _ _
+  mD := FDU_M (memberDataNU c d bl i) (m1Img c d) _ 0 L
   wh := fun _ => rfl
 
 /-- **`walU.serverRows.law` at member `i`'s realization** (row C, `walU_serverRows` at `memberWalLoc`; I-W,
@@ -228,6 +229,7 @@ theorem m1_walRows (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i :
   obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
   simp only at hL
   subst lc
+  letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx ⟨fl, lctx, nh, gs, th, cr⟩⟩
   intro cfg id cid γw w hok
   obtain ⟨hdd, hwd⟩ := hok
   simp only [ImgR.bootOnly, ImgR.ofParts, m1Parts, memberParts, WalU.FW]
