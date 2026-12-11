@@ -121,7 +121,7 @@ theorem compLendR_facts (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistG
   icases ghostVar_agree (s0PhN n.γs) _ _ _ _ $$ Hph Hp with %he
   subst he
   unfold s0ArmAt s0Arm2At
-  icases Ha with ⟨⟨%x, HrS, Htk, Hw, Hrl⟩, Hsv⟩
+  icases Ha with ⟨⟨%x, #Hm, HrS, Htk, Hw, Hrl⟩, Hsv⟩
   imod raftState_cmtBefore C.γ.cl srvClusterN (⊤ \ ↑s0SlotN) lendMask_clusterSlot id S l $$ [$HrS $Hcl $Hl]
     with ⟨HrS, #Hcb⟩
   imod replaySeed_factsE C.γ.cl id srvClusterN S σ l holds hc (⊤ \ ↑s0SlotN) lendMask_clusterSlot
@@ -137,7 +137,7 @@ theorem compLendR_facts (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistG
     dsimp only
     iframe Hsv
     iexists x
-    iframe HrS Htk Hw Hrl
+    iframe Hm HrS Htk Hw Hrl
   imodintro
   iframe Hph Hnc Hcb
   ipureintro; exact hseed
