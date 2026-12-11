@@ -3,14 +3,14 @@
 **Skeleton K2-restart (d4, 2026-12-11): Theorem A's first class over the K1-based realization** (design §4, §7;
 `robust/ThmA.lean`'s `etcdBootCOff_R`). The member-disk interface of each member is `ImgR.I` (`FacadeImage.lean`,
 the disk at rest over K1's node), its laws (2), (3), (5) are proved there (`imgR_boot`, `imgR_crash`,
-`imgR_restCrash`) from the components' K3 obligations (`ImgR.Specs`) and K1's lemmas; (1) `first`, (4) `newServer`,
-(2) at a fresh disk (K2-boot's path) and the relation of the facade's image to K1's (`RecRel`) are the hypotheses
-left. `laws_imgR` assembles `MemberDiskI.Laws`; `etcdBootCOff_img` is A's body for the first class over it.
+`imgR_restCrash`) from the components' K3 obligations (`ImgR.Specs`) and K1's lemmas; (1), (2) at a fresh disk and
+(3) of a fresh-booted generation from the fresh path's (`FreshSpecs`, `FacadeFresh.lean`); (4) `newServer` and the
+relation of the facade's image to K1's (`RecRel`) are the hypotheses left. `laws_imgR` assembles `MemberDiskI.Laws`; `etcdBootCOff_img` is A's body for the first class over it.
 
 Linking (a `*Linked` module): it applies `ThmA`'s linking theorem `etcdBootCOff_R`. -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.FacadeImage
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.FacadeFresh
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.ThmA
 
 @[expose] public section
@@ -35,8 +35,8 @@ attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNe
   etcdNetExts_hasReflect etcdNetExts_hasClock etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS etcdFsSemOk
 
 /-- **What member `i`'s realization needs besides its components' K3 obligations** (the hypotheses of A's instance):
-the components' specs and the committed-log law; the facade's image is K1's (`hRel`); (1) `first`; (2) at a fresh
-disk (K2-boot's fresh path, the law's text at `.fresh`); (4) `newServer`. -/
+the components' specs at an image and the committed-log law; the facade's image is K1's (`rel`); the fresh path's
+specs (`FreshSpecs`: (1), (2) at `.fresh`, (3) of a fresh-booted generation); (4) `newServer`. -/
 structure ImgR.Hyps [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
     [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
@@ -45,21 +45,10 @@ structure ImgR.Hyps [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantic
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
     (R : ImgR etcdDistGF) (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat) : Prop where
   specs : R.Specs
-  clbP : ∀ C, Persistent (R.K.Clb C)
-  clbT : ∀ C, Timeless (R.K.Clb C)
   cmp : Clb_cmp.law R.K.P R.K.Clb
   rel : ∀ x m, R.RecRel (.image x) m → ∃ σ D, m = .image σ D
-  first : Robust.MemberDiskI.first.law (ImgR.I R) c d bl i
-  fresh : ∀ (L : GooseLocalGS etcdDistGF) (γm : GName),
-    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-    (⊢ isPkgInit (PROP := IProp etcdDistGF) pkg_id.google_golang_org.protobuf.proto -∗
-      etcdstart.clusterFacts (memberClD c d bl).γ (memberClD c d bl).γk (memberClD c d bl).issued
-        (memberClD c d bl).cnt (memberClD c d bl).wn (memberClD c d bl).fs (memberClD c d bl).gen -∗
-      nodeBootG (memberClD c d bl).γ.cl srvClusterN (memberClD c d bl).ps (memberClD c d bl).ctxs (memberIdD d i)
-        (memberClD c d bl).bl -∗
-      (ImgR.I R).disk γm L .fresh -∗ (ImgR.I R).proto γm L .fresh -∗ £ 4 -∗
-      notCrashed (hC := L.goose_crashGS) ={⊤ \ ↑Robust.memberRobustN}=∗
-      notCrashed (hC := L.goose_crashGS) ∗ (ImgR.I R).code γm L .fresh ∗ (ImgR.I R).keep γm L)
+  /-- (1), (2) at a fresh disk and (3) of a fresh-booted generation: K2-boot's fresh path (`FacadeFresh.lean`). -/
+  fr : FreshSpecs R c d bl i
   newServer : Robust.MemberDiskI.newServer.law (ImgR.I R) c d bl i
 
 /-- **The interface's laws for the realization** (`MemberDiskI.Laws`): (2) `imgR_boot`, (3) `imgR_crash`, (5)
@@ -72,12 +61,10 @@ theorem laws_imgR [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
     (R : ImgR etcdDistGF) (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
     (h : ImgR.Hyps R c d bl i) : Robust.MemberDiskI.Laws (ImgR.I R) c d bl i := by
-  haveI := h.clbP
-  haveI := h.clbT
   exact {
-    first := h.first
-    boot := imgR_boot R h.specs (memberClD c d bl) (memberIdD d i) h.rel h.fresh
-    crash := imgR_crash R h.specs h.cmp etcdCQ
+    first := imgR_first R c d bl i h.fr
+    boot := imgR_boot R h.specs (memberClD c d bl) (memberIdD d i) h.rel (imgR_bootFresh R c d bl i h.fr)
+    crash := imgR_crash R h.specs h.cmp etcdCQ (imgR_freshCrash R c d bl i h.fr)
     restCrash := imgR_restCrash R h.specs (memberClD c d bl) etcdCQ
     newServer := h.newServer }
 
