@@ -87,8 +87,12 @@ structure WalUI [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] (GF
   opened/moved arms, without the database file's claim, which the open backend holds; what `Finalize`, the backend's
   `Close` and `dataHandover` take and give back (one `isDataStoreU` cannot serve both sides: after the open,
   `removeBackendDurably`'s commit `d ↦ d.removed` could not close the opened arms);
+* `isDataStoreUM γd`: the store's handle once the member directory is made (data F-D4-6, lead 2026-12-11):
+  `touchMember`'s success gives it, `bootstrapSnapshot` takes it (whose layer-1 modes need `member` made; Go's walk
+  calls `TouchDirAll(cfg.MemberDir())` first, `bootstrap.go:67` before `:69`) and gives `isDataStoreU` back;
 * `dataInvU γd`: its persistent part, what the run keeps for a crash;
-* `backendU γd bk Lk Ir`: the open backend's record `bk` (`isBackend` in crash mode at the payload `bootStage`), after
+* `backendU γd bk Lk Ir fin`: (staged by `Finalize`, `fin`; data D3-3, lead 2026-12-11: an unstaged `Finalize` returning
+  its own pre is unprovable, its callee spending a write-back token from a finite budget) the open backend's record `bk` (`isBackend` in crash mode at the payload `bootStage`), after
   `bootstrapBackend`, at the link `Lk` and row `Ir` its open allocated the consistent index's and the commit
   invariants at (batch 3 item 8, G2's F-Lk: G2's `serverRows` must say at which link/row the backend's rows are);
 * `backendHoU γd bk Lk Ir`: the open backend's handover part (data helper's D3 finding, lead 2026-12-11; the WAL's
@@ -107,9 +111,10 @@ structure WalUI [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] (GF
 * `M`: the client mask, holding `memberUN`. -/
 structure DataUI [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] (GF : BundledGFunctors) where
   isDataStoreU : GName → IProp GF
+  isDataStoreUM : GName → IProp GF
   isDataStoreO : GName → IProp GF
   dataInvU : GName → IProp GF
-  backendU : GName → Loc → TLink GF → (backend.BNames → IProp GF) → IProp GF
+  backendU : GName → Loc → TLink GF → (backend.BNames → IProp GF) → Bool → IProp GF
   backendHoU : GName → Loc → TLink GF → (backend.BNames → IProp GF) → IProp GF
   snapU : GName → Loc → IProp GF
   finU : GName → Loc → Loc → TLink GF → (backend.BNames → IProp GF) → IProp GF
@@ -239,7 +244,7 @@ abbrev dataU.bootstrapBackend.spec (D : DataUI GF) (cfg : go_etcd_io.etcd.server
         (fun d _ => dataAbsU (GF := GF) γd (1 : Qp).half (openStep d)) Q D.M }}
     (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #false))
   {{ (bk : Loc) (err : GoInterface), RET (PairV #bk #err);
-      (⌜err = GoInterface.nil⌝ ∗ D.isDataStoreO γd ∗ D.backendU γd bk Lk Ir ∗ ∃ d, Q d ()) ∨
+      (⌜err = GoInterface.nil⌝ ∗ D.isDataStoreO γd ∗ D.backendU γd bk Lk Ir false ∗ ∃ d, Q d ()) ∨
       ⌜err ≠ GoInterface.nil⌝ }}
 
 /-- **`bootstrapSnapshot(cfg)`** (I-S; `bootstrap.go:69`, after the two `TouchDirAll`s, `:62-68`, which change no
@@ -248,7 +253,7 @@ received, `snaps = ∅`). -/
 abbrev dataU.bootstrapSnapshot.spec (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
   ∀ γd : GName,
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
-      D.isDataStoreU γd }}
+      D.isDataStoreUM γd }}
     (App (Val (@! bootstrapSnapshot)) (Val #cfg))
   {{ (ss : Loc), RET #ss; D.isDataStoreU γd ∗ D.snapU γd ss }}
 
@@ -280,7 +285,7 @@ abbrev dataU.touchMember.spec (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.c
     (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll)) (Val #cfg.Logger'))
       (Val #(path.joinModel [cfg.DataDir', go!"member"])))
   {{ (err : GoInterface), RET #err;
-      (⌜err = GoInterface.nil⌝ ∗ D.isDataStoreU γd) ∨ (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err ∗ D.isDataStoreU γd) }}
+      (⌜err = GoInterface.nil⌝ ∗ D.isDataStoreUM γd) ∨ (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err ∗ D.isDataStoreU γd) }}
 
 /-- **`c.Finalize(cfg, s)` at a first start, its data-store part** (I-B, I-F; `bootstrap.go:584-599`: `SetID`, then
 `SetBackend(NewMembershipBackend(…, s.backend.be))`, `:588`, whose `MustCreateBackendBuckets` commits the membership
@@ -288,7 +293,7 @@ buckets in one batch, at consistent index 0, so the payload stays a boot stage (
 `ValidateMaxLearnerConfig`, `:598`, which may fail). The open backend `bk` (`s.backend`) and the store's handle are
 given back on both arms (the error arm closes the backend, `bootstrap.go:126-128`); on success, also the cluster's
 rows at the real backend `be` (`bootClusterDone`, `BootParts.lean:463`, from `bootstrapCluster`'s `clusterBuilt`) and
-the buckets' part `finU`. No abstract change (S2: the abstract state is frozen at the open; the commit moves only the
+the buckets' part `finU`. Both arms give the stage `true` (data D3-4: the only first-start error, `ValidateMaxLearnerConfig`, comes after the buckets' commit; Go then only closes the backend). No abstract change (S2: the abstract state is frozen at the open; the commit moves only the
 payload). -/
 abbrev dataU.Finalize.spec (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
   ∀ (U : BootURLs) (c s : Loc) (bc : bootstrappedCluster) (sto : bootstrappedStorage) (bw : bootstrappedWAL)
@@ -296,20 +301,21 @@ abbrev dataU.Finalize.spec (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.conf
   sto.backend' = bkl → bw.haveWAL' = false → bootGo.membersOk cfg U →
   bootGo.initMapOk U cfg.InitialClusterToken' → bc.nodeID' = bootGo.id cfg U →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
-      c ↦ bc ∗ s ↦ sto ∗ sto.wal' ↦ bw ∗ clusterBuilt bc.cl' U cfg ∗ D.isDataStoreO γd ∗ D.backendU γd bkl Lk Ir }}
+      c ↦ bc ∗ s ↦ sto ∗ sto.wal' ↦ bw ∗ clusterBuilt bc.cl' U cfg ∗ D.isDataStoreO γd ∗ D.backendU γd bkl Lk Ir false }}
     (App (App (Val (c @!! go.GoType.PointerType bootstrappedCluster.ty @!! go!"Finalize")) (Val #cfg)) (Val #s))
-  {{ (err : GoInterface), RET #err; c ↦ bc ∗ s ↦ sto ∗ sto.wal' ↦ bw ∗ D.isDataStoreO γd ∗ D.backendU γd bkl Lk Ir ∗
-      (⌜err ≠ GoInterface.nil⌝ ∨
-       ⌜err = GoInterface.nil⌝ ∗ ∃ be : Loc, bootClusterDone U cfg bc.cl' be ∗ D.finU γd bkl be Lk Ir) }}
+  {{ (err : GoInterface), RET #err; c ↦ bc ∗ s ↦ sto ∗ sto.wal' ↦ bw ∗ D.isDataStoreO γd ∗
+      ((⌜err ≠ GoInterface.nil⌝ ∗ D.backendU γd bkl Lk Ir true) ∨
+       ⌜err = GoInterface.nil⌝ ∗ D.backendU γd bkl Lk Ir true ∗
+         ∃ be : Loc, bootClusterDone U cfg bc.cl' be ∗ D.finU γd bkl be Lk Ir) }}
 
 /-- **`backend.Close()` on `bootstrap`'s error arms** (I-B, I-F; `bootstrap.go:113`, `:120`, `:127`;
 `bootstrappedBackend.Close`, `:180-182`, `s.be.Close()`, its error dropped): the backend's open token goes back to the
 store, whose abstract state is unchanged (S2; a crash-mode backend's `Close` commits nothing new: its pending batch is
 at consistent index 0, a boot stage). The opened store's handle `isDataStoreO` is given back. -/
 abbrev dataU.backendClose.spec (D : DataUI GF) : Prop :=
-  ∀ (γd : GName) (bk : Loc) (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
+  ∀ (γd : GName) (bk : Loc) (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (fin : Bool),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ D.isDataStoreO γd ∗
-      D.backendU γd bk Lk Ir }}
+      D.backendU γd bk Lk Ir fin }}
     (App (Val (bk @!! go.GoType.PointerType bootstrappedBackend.ty @!! go!"Close")) (Val #()))
   {{ RET #(); D.isDataStoreO γd }}
 
