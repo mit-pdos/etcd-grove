@@ -53,23 +53,24 @@ variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 /-- **The member's fact with its snapshot location** (`btfDataC`'s `Pm`): `memberInvX`, and the member's snapshot
 location is the data store's `dc.γd` (the map `compX.unborn` holds is at `dc.γd`, so the snapshot step can hand it out
 there, `compX_takeSnapMapG`'s `hd`). Persistent. -/
-def memberInvXs (X : WalAbs → IProp GF) (C : CoupleCtx) (dc : DataN) (g : DataG) (γnm γhw γds : GName) : IProp GF :=
-  iprop(∃ (Cm : MemberCl) (id : w64) (γwf γt γrl : GName),
+def memberInvXs (X : WalAbs → IProp GF) (cl : DataCl GF) (dc : DataN) (g : DataG) (γnm γhw γds : GName) : IProp GF :=
+  iprop(∃ (Cm : MemberCl) (id : w64) (γwf γt γrl : GName) (KBs : IProp GF),
+    ⌜Timeless KBs ∧ (cl.KBown ∗ KBs ⊢ |==> (cl.KBnone ∗ cl.KBown))⌝ ∗
     ⌜X = compWalLife γwf g.γbn g.γpn g.γwt ∧ Cm.γ.snapLoc id = some dc.γd⌝ ∗
-      memberInvR (compX Cm id dc g γrl) C γwf dc.γf γt γnm γhw γds)
+      memberInvR (compX Cm id dc g γrl) cl.C cl.KBnone KBs γwf dc.γf γt γnm γhw γds)
 
-instance memberInvXs_persistent (X : WalAbs → IProp GF) (C : CoupleCtx) (dc : DataN) (g : DataG)
-    (γnm γhw γds : GName) : Persistent (memberInvXs (GF := GF) X C dc g γnm γhw γds) := by
+instance memberInvXs_persistent (X : WalAbs → IProp GF) (cl : DataCl GF) (dc : DataN) (g : DataG)
+    (γnm γhw γds : GName) : Persistent (memberInvXs (GF := GF) X cl dc g γnm γhw γds) := by
   unfold memberInvXs memberInvR; infer_instance
 
 /-- `memberInvXs` forgets its tie. -/
-theorem memberInvXs_x (X : WalAbs → IProp GF) (C : CoupleCtx) (dc : DataN) (g : DataG) (γnm γhw γds : GName) :
-    memberInvXs (GF := GF) X C dc g γnm γhw γds ⊢ memberInvX X C dc g γnm γhw γds := by
+theorem memberInvXs_x (X : WalAbs → IProp GF) (cl : DataCl GF) (dc : DataN) (g : DataG) (γnm γhw γds : GName) :
+    memberInvXs (GF := GF) X cl dc g γnm γhw γds ⊢ memberInvX X cl dc g γnm γhw γds := by
   unfold memberInvXs memberInvX
-  iintro ⟨%Cm, %id, %γwf, %γt, %γrl, %h, Hm⟩
-  iexists Cm, id, γwf, γt, γrl
+  iintro ⟨%Cm, %id, %γwf, %γt, %γrl, %KBs, %hK, %h, Hm⟩
+  iexists Cm, id, γwf, γt, γrl, KBs
   iframe Hm
-  ipureintro; exact h.1
+  ipureintro; exact ⟨hK, h.1⟩
 
 /-- **The data side's fields not yet fixed** (a parameter of `btfDataC` until their laws are proved): code's rows after
 the snapshot step `R0` and at the open's input `R`, and the `BtFData` fields of the same names. -/
@@ -140,7 +141,7 @@ def btfWalC (Q : BtFWalP GF) : BtFWal GF where
   Wh := walWh
   Wh1 := Q.Wh1
   Wh2 := Q.Wh2
-  We := walWh
+  We := walWe
   We1 := Q.We1
   We2 := Q.We2
 
@@ -191,9 +192,9 @@ def btfDataCx (P : BtFDataP GF) : BtFData GF :=
 
 /-- **`dataCreateUpdF.law` at `btfDataC`**: `dataCreateUpdX` through `memberInvXs_x`. -/
 theorem btfDataC_createUpd (P : BtFDataP GF) : dataCreateUpdF.law (btfDataC P) := by
-  intro X C dc g γnm γhw γds
-  refine (memberInvXs_x X C dc g γnm γhw γds).trans ?_
-  exact dataCreateUpdF_holds (btfDataCx P) (fun _ _ _ _ _ _ _ => rfl) X C dc g γnm γhw γds
+  intro X dc cl g γnm γhw γds
+  refine (memberInvXs_x X cl dc g γnm γhw γds).trans ?_
+  exact dataCreateUpdF_holds (btfDataCx P) (fun _ _ _ _ _ _ _ => rfl) X dc cl g γnm γhw γds
 
 /-- **`dataDiscardUpdF.law` at `btfDataC`**: `dataDiscardUpdF_holds` through `memberInvXs_x`. -/
 theorem btfDataC_discardUpd (P : BtFDataP GF) : dataDiscardUpdF.law (btfDataC P) := by
@@ -201,7 +202,7 @@ theorem btfDataC_discardUpd (P : BtFDataP GF) : dataDiscardUpdF.law (btfDataC P)
   have h := dataDiscardUpdF_holdsR (btfDataCx P) P.R (fun _ _ _ _ _ _ _ => rfl) (fun _ _ _ _ _ _ => rfl)
     cfg X dc cl g γt γnm γhw γds d hdd hdb
   simp only [btfDataCx, btfDataC] at h ⊢
-  refine (memberInvXs_x X cl.C dc g γnm γhw γds).trans (h.trans ?_)
+  refine (memberInvXs_x X cl dc g γnm γhw γds).trans (h.trans ?_)
   iintro Hu %md Hnc ⟨Hf, HE⟩ HX
   imod Hu $$ %md Hnc Hf HX with ⟨Hnc, Hf, HX⟩
   imodintro
@@ -288,7 +289,7 @@ theorem btfDataC_noWal [go_etcd_io.etcd.server.v3.storage.wal.Assumptions] (P : 
       (w' : WalAbs) (i : Nat) (ic : w64 × w64), dc.dd = cfg.DataDir' → a.dir = srvWalDirOf cfg.DataDir' →
       (w' = .none ∨ ∃ md, w' = .made md [] 0) → ic.2 = W64 0 →
     walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w)) (token γtw) ∗
-      (btfDataC P).Pm X cl.C dc g γnm γhw γds ∗
+      (btfDataC P).Pm X cl dc g γnm γhw γds ∗
       (⌜d.db = none ∨ ∃ D, d.db = some D ∧ bkImage.bkPreImage D⌝ ∨
         iprop(∃ i : Nat, Perennial.EtcdGrove.Robust.walNamedMark γnm i)) ∗
       bootFs.walPartK cfg a ∗ walRWF γw γk γhw γhw2 w' (some (i, true, ic)) ∗ (btfDataC P).Fx0 cfg dc cl g γt d ⊢

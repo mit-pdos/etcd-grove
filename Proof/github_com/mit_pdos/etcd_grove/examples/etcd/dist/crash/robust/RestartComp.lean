@@ -534,7 +534,7 @@ def compK (C : MemberCl) (N : CompN) (cl : DataClF GF) (n : CompRN GF) (srvK : C
               -- (#92 H7-gnm, fix (A), applied by H7 2026-12-09) the WAL disjunct: the store's named mark (`walBootF`
               -- mints it on a durably named blank WAL), which `Exist`'s `false` pin refutes (`walCheckedF_noMark`)
               iprop(∃ i : Nat, Perennial.EtcdGrove.Robust.walNamedMark n.γnm i)) ∗
-            Perennial.EtcdGrove.Robust.dataCodeF N.c cl n.g d) ∗
+            Perennial.EtcdGrove.Robust.dataCodeF N.c (cl.at N.γkb) n.g d) ∗
           SW n.γs ∗ compKCtx C id N cl n srvK ∗
           -- (#92 D8/P8) at a lent first start, the call's raft names are the member's: `newRaftNode`'s lent start
           -- (`compLend`'s `γr.cl = C.γ.cl`) and `NewServer`'s snapshot directory (`wp_proofLent`'s

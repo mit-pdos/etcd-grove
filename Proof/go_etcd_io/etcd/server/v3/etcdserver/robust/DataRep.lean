@@ -2035,11 +2035,12 @@ def dataFirstRowAt (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (w : B
   iprop(∃ (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) (Dd : backend.Data) (b : DbFresh),
       ⌜dataFirstTie d Dd ∧ dataGoneTie jd cd ms n d ∧ d.snaps = ∅⌝ ∗ dataFresh c.γf (1 : Qp).half b ∗
       dataFirstLife cl g d b ∗
-      (∃ x : Nat, (dataFloorA c x ∗ dataTakeFree g 0 ∗ dataTakeFree g 0) ∗
+      (∃ x : Nat, (dataFloorA c x ∗ dataTakeFree g 0 ∗ dataTakeFree g 0 ∗ dataLiveReg g 0 none) ∗
         ⌜x = 0 ∧ ∀ D, (d.db.getD ∅ = D ∨ d.pend = some D) → x ≤ cl.idx D⌝) ∗
       dataDirsF c g w blank jd cd ms n Dd ∗ dataDbFirst c g blank ms n Dd ∗
       dataSnapsB c g (DataSub.snapMade ms && !w) d ∗
-      ∃ p : backend.Data × backend.Data, ghostVar g.γdb 1 p ∗ ∃ w : Nat × backend.Data, ghostVar g.γdt 1 w)
+      ∃ p : backend.Data × backend.Data, ghostVar g.γdb 1 p ∗ ∃ w : Nat × backend.Data, ghostVar g.γdt 1 w ∗
+        dataLive g.o)
 
 theorem dataBodyAt_first_rows (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) :
     dataBodyAt c cl g d .first ⊣⊢ (∃ w, dataFirstRowAt c cl g d w) ∨ dataFirstLeft c cl g d := by
@@ -2115,8 +2116,8 @@ names `.touch` of the data directory and of `member` (at the row state `x`; noth
 take (`hTD`, `hTM`). -/
 def dataCodeFxE (cl : DataCl GF) (g : DataG) (x : Ino × DirCl × DataSub × backend.Data) : IProp GF :=
   iprop(osInv ∗ osAboveInv ∗ token g.γfo ∗
-    savedPredOwn g.γfic DFrac.discard (fun p : backend.Data × backend.Data => cl.IC p.1 p.2) ∗
-    savedPredOwn g.γfout DFrac.discard cl.Out ∗
+    savedPredOwn g.γfic DFrac.discard (fun p : backend.Data × backend.Data => dataICw g.o cl.IC p.1 p.2) ∗
+    savedPredOwn g.γfout DFrac.discard (dataOutw g.o cl.Out) ∗
     WalFs.tmpEnt (x.2.1.val x.1 (fun _ => True) go!".touch") ∗
     WalFs.tmpEnt (dataSubTouch x.2.2.1))
 
@@ -2510,13 +2511,13 @@ theorem dataBody_absent_own (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAb
   cases ph with
   | first =>
     simp only [dataBodyAt]
-    iintro ⟨(⟨%blank, %jd, %cd, %ms, %n, %Dd, %b0, %htie, Hfr, Hl, Hr⟩ | HL), Hu⟩
+    iintro ⟨(⟨%blank, %jd, %cd, %ms, %n, %Dd, %b0, %w, %htie, Hfr, Hl, Hr⟩ | HL), Hu⟩
     · imod dataFirstLife_own cl g d b0 Q hdb hp $$ [Hl Hu] with ⟨Hl, HQ⟩
       · iframe Hl Hu
       imodintro
       iframe HQ
       ileft
-      iexists blank, jd, cd, ms, n, Dd, b0
+      iexists blank, jd, cd, ms, n, Dd, b0, w
       isplitr; · ipureintro; exact htie
       iframe Hfr Hl Hr
     · unfold dataFirstLeft
