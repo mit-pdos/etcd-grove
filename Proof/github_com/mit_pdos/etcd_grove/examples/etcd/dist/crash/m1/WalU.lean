@@ -577,13 +577,13 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **What the crash leaves the data root** (`dataIn`; the data side's input, `dataIdleFresh_crash12`'s and the born
 arms' `crash3`'s; agreed with the hSC lead 2026-12-11): the new generation's claims on every directory outside the WAL
-area (`bootRest`), with the data root `dd` and its `member` among them, the shared mode's invariant at both
+area (`bootRest`), with every directory under the data root `dd` among them, the shared mode's invariant at both
 generations, the call-permission dispenser above the roots at the new one (`osAboveInv`, F-D4-4), the data root's call permission at the new one, and the crash's rest (its deleted files `D` none under
 the data root). -/
 def dataIn (L L' : GooseLocalGS GF) (Q : Fs.OsState → Fs.OsState → Prop) (R : Fs.Roots) (dd : GoString)
     (V' : Fs.Hist) : IProp GF :=
   iprop(∃ (D Js : List Fs.Ino), ⌜V'.2 = [] ∧ Fs.TreeWf R V'.now ∧
-      (∀ jd, (dd, jd) ∈ R → jd ∈ Js ∧ ∀ jm, V'.now.entry jd go!"member" = some (.dir jm) → jm ∈ Js) ∧
+      (∀ jd, (dd, jd) ∈ R → ∀ j, WalFs.TDesc V'.now jd j → j ∈ Js) ∧
       (∀ jd, (dd, jd) ∈ R → ∀ i ∈ D, ∀ j b, WalFs.TDesc V'.now jd j → V'.now.entry j b ≠ some (.file i))⌝ ∗
     Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) D true V' ∗
     Fs.osSharedInv (L := atCtx L) R ∗ Fs.osSharedInv (L := atCtx L') R ∗
@@ -695,12 +695,10 @@ theorem walU_crashGlue (L L' : GooseLocalGS GF) (ℓ : WalLoc) (Q : Fs.OsState �
     · iexists jd; iframe Hpd; ipureintro; exact hd
     ipureintro
     refine ⟨hV2, hwf, ?_, ?_⟩
-    · intro jd' hjd'
-      rw [hroot jd' hjd']
+    · intro jd' hjd' j hj
+      rw [hroot jd' hjd'] at hj
       have hjd : jd ∈ V'.now := hwf.1 jd (.root dd jd hd)
-      refine ⟨crashK.mem_bootRest_desc hwf hr hd hjne .refl hjd, fun jm h1 => ?_⟩
-      have hjm : jm ∈ V'.now := (hwf.2.2.1 jd _ _ h1).2 jm (by simp [Fs.Node.dirIno])
-      exact crashK.mem_bootRest_desc hwf hr hd hjne (.step _ _ _ .refl h1) hjm
+      exact crashK.mem_bootRest_desc hwf hr hd hjne hj (WalFs.tDesc_mem hwf hjd hj)
     · intro jd' hjd' i hi j b' hdesc hx'
       rw [hroot jd' hjd'] at hdesc
       rw [List.append_nil] at hi
