@@ -39,19 +39,27 @@ section ifaces
 * `isWalStoreU γw`: the store at `γw`, exclusive: the invariant `inv ((∃ w, walAbsU γw ½ w ∗ walRepU w) ∨ crashed ∗ tok)`
   and the area's per-call resources (F2 (i): `osPathS`, `walAreaRes`, `osCallPerm`, `walUnlockedTok`);
 * `walInvU γw`: its persistent part (the invariant), what the run keeps for a crash;
-* `walSeenU γw`: `Exist`'s `true` answer (F1: a WAL directory is there, durably named or not), which `Unsaved` takes;
+* `walSeenU γw`: `Exist`'s `true` answer (F1: a WAL directory is there, durably named or not), exclusive: it replaces
+  `isWalStoreU γw` (F5, 2026-12-11: a duplicable answer let a client `Discard` and then call `Unsaved` on the stale
+  answer, which Go answers `(false, ENOENT)`, `unsaved.go`'s `readWALNames`); `Unsaved` keeps it, `Discard` turns it
+  back into `isWalStoreU γw`;
 * `walHandleU γw h`: what `Create` gives at the handle `h` (the persistent `walHanded γw h` and the handle's volatile
   points-to, design §3);
 * `walHandedU γw`: the store's mark that `Create` committed (design §3's `walHanded`), handed to the client at the
   commit, which deposits it in the member invariant's arm `R`: from then on the store's abstract state is `made`,
   and a crash leaves it `made md [] _`;
+* `walHistLendU γw hw`: the created WAL's empty history `walHistH hw [] true` as the store lends it to raft's durable
+  invariant at `StartNode`'s durability allocation (`newRaftNode`, `bootstrap.go:677-681` at the fork pin `ffcd2bf6`; G2: `walU.histLend.law`,
+  `walU.serverRows.law`, stated in G2's own specs file), the store keeping its files and `walAbsU ½` for its crash
+  (I-W, I-R);
 * `M`: the mask the store serves its clients' updates at, holding `memberUN`. -/
-structure WalUI (GF : BundledGFunctors) where
+structure WalUI [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] (GF : BundledGFunctors) where
   isWalStoreU : GName → IProp GF
   walInvU : GName → IProp GF
   walSeenU : GName → IProp GF
   walHandleU : GName → Loc → IProp GF
   walHandedU : GName → IProp GF
+  walHistLendU : GName → WalH GF → IProp GF
   M : CoPset
 
 /-- **The data component's interface at boot stages** (I-B, I-F; design §7 Task 2, shape S2; `bootstrap.go:302-345`,
@@ -95,32 +103,34 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- **`wal.Exist(cfg.WALDir())`** (I-F; `bootstrap.go:75`, `wal/util.go` Exist): a read; `true` gives `walSeenU`
-(F1: at abstract `none` a named blank WAL may be there, so the answer says nothing of `w` the boot path needs). -/
+/-- **`wal.Exist(cfg.WALDir())`** (I-F; `bootstrap.go:75`, `wal/util.go` Exist): a read; `true` turns the store's handle
+into `walSeenU` (F1: at abstract `none` a named blank WAL may be there, so the answer says nothing of `w` the boot path
+needs; F5: linear). -/
 abbrev walU.Exist.spec (W : WalUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
   ∀ γw : GName,
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ W.isWalStoreU γw }}
     (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Exist)) (Val #cfg.DedicatedWALDir'))
-  {{ (b : Bool), RET #b; W.isWalStoreU γw ∗ (⌜b = false⌝ ∨ ⌜b = true⌝ ∗ W.walSeenU γw) }}
+  {{ (b : Bool), RET #b; (⌜b = false⌝ ∗ W.isWalStoreU γw) ∨ (⌜b = true⌝ ∗ W.walSeenU γw) }}
 
 /-- **`wal.Unsaved(cfg.Logger, cfg.WALDir())`** (I-F; `bootstrap.go:89`, `unsaved.go`): after `Exist`'s `true`, in M1
 (no `Save` ever runs, so every WAL is blank) and with no file-system error (F3), `(true, nil)`. A read. -/
 abbrev walU.Unsaved.spec (W : WalUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
   ∀ γw : GName,
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk cfg.Logger' ∗
-      W.isWalStoreU γw ∗ W.walSeenU γw }}
+      W.walSeenU γw }}
     (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Unsaved)) (Val #cfg.Logger'))
       (Val #cfg.DedicatedWALDir'))
   {{ (b : Bool) (err : GoInterface), RET (PairV #b #err);
-      ⌜b = true ∧ err = GoInterface.nil⌝ ∗ W.isWalStoreU γw ∗ W.walSeenU γw }}
+      ⌜b = true ∧ err = GoInterface.nil⌝ ∗ W.walSeenU γw }}
 
 /-- **`wal.Discard(cfg.Logger, cfg.WALDir())`** (I-F; `bootstrap.go:96`, `unsaved.go:107-120`): the client's update
 `w ↦ none` (from `made md [] 0`, or `none → none`, F1), committed at the first rename (`unsaved.go:114`); a crash
-before `syncDir` (`:117`) may bring the named WAL back, which abstract `none` admits (F1). No error (F3). -/
+before `syncDir` (`:117`) may bring the named WAL back, which abstract `none` admits (F1). No error (F3). It takes
+`Exist`'s answer `walSeenU` and gives the store's handle back (F5). -/
 abbrev walU.Discard.spec (W : WalUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
   ∀ (γw : GName) (Q : WalAbs → Unit → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk cfg.Logger' ∗
-      W.isWalStoreU γw ∗ W.walSeenU γw ∗
+      W.walSeenU γw ∗
       Fs.osAUncX (L := hG.goose_localGS) (fun w => walAbsU (GF := GF) γw (1 : Qp).half w)
         (fun _ _ => walAbsU (GF := GF) γw (1 : Qp).half .none) Q W.M }}
     (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Discard)) (Val #cfg.Logger'))
@@ -161,7 +171,8 @@ abbrev dataU.removeBackendDurably.spec (D : DataUI GF) (cfg : go_etcd_io.etcd.se
 at `syncBackendDir`'s fsync (missing backend) or at the open (existing one, no change); the open backend `backendU`
 in crash mode at the payload `bootStage`. Its premise `openCertU γd` is the open's certificate law (Task 2's Finding 1),
 given by `bootCert.law`, not by the store.
-The defrag threshold is 0 (deployment premise), so `maybeDefragBackend` does not run. No error (F3). -/
+The defrag threshold is 0 (deployment premise), so `maybeDefragBackend` does not run. No error (F3). The store's
+handle is given back (F4, 2026-12-11: the handover at `Start`, `ImgR.dataHandover.spec`, takes it with `backendU`). -/
 abbrev dataU.bootstrapBackend.spec (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
   ∀ (γd : GName) (Q : DA → Unit → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
@@ -170,7 +181,7 @@ abbrev dataU.bootstrapBackend.spec (D : DataUI GF) (cfg : go_etcd_io.etcd.server
         (fun d _ => dataAbsU (GF := GF) γd (1 : Qp).half (openStep d)) Q D.M }}
     (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #false))
   {{ (bk : Loc) (err : GoInterface), RET (PairV #bk #err);
-      ⌜err = GoInterface.nil⌝ ∗ D.backendU γd bk ∗ ∃ d, Q d () }}
+      ⌜err = GoInterface.nil⌝ ∗ D.isDataStoreU γd ∗ D.backendU γd bk ∗ ∃ d, Q d () }}
 
 /-- **`bootstrapSnapshot(cfg)`** (I-S; `bootstrap.go:69`, after the two `TouchDirAll`s, `:62-68`, which change no
 abstract state): the snapshotter over the member's `snap` directory; no abstract change (M1: no `.snap.db` is
@@ -181,6 +192,61 @@ abbrev dataU.bootstrapSnapshot.spec (D : DataUI GF) (cfg : go_etcd_io.etcd.serve
       D.isDataStoreU γd }}
     (App (Val (@! bootstrapSnapshot)) (Val #cfg))
   {{ (ss : Loc), RET #ss; D.isDataStoreU γd ∗ D.snapU γd ss }}
+
+/-! ### The walk's other data-store calls (F2 of the walk helper, 2026-12-11): no abstract change -/
+
+/-- **`fileutil.TouchDirAll(cfg.Logger, cfg.DataDir)`** (I-F; `bootstrap.go:63`, `fileutil.go:36-84`): the data
+directory exists after it (it is probed, `IsDirWriteable`, and left empty); no abstract change of the data directory's
+state (`DA` names no file of the data directory itself). The store's handle is given back. No error (F3). -/
+abbrev dataU.touchData.spec (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
+  ∀ γd : GName,
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ zapLoggerOk cfg.Logger' ∗
+      D.isDataStoreU γd }}
+    (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll)) (Val #cfg.Logger'))
+      (Val #cfg.DataDir'))
+  {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ D.isDataStoreU γd }}
+
+/-- **`fileutil.TouchDirAll(cfg.Logger, cfg.MemberDir())`** (I-F; `bootstrap.go:67`, `fileutil.go:36-84`): the member
+directory exists after it (made if absent, `MkdirAll` and the parent's fsync); no abstract change (`DA`'s backend,
+pending file and received images are below it and untouched). The store's handle is given back. No error (F3). -/
+abbrev dataU.touchMember.spec (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
+  ∀ γd : GName,
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ zapLoggerOk cfg.Logger' ∗
+      D.isDataStoreU γd }}
+    (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll)) (Val #cfg.Logger'))
+      (Val #(path.joinModel [cfg.DataDir', go!"member"])))
+  {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ D.isDataStoreU γd }}
+
+/-- **`c.Finalize(cfg, s)` at a first start, its data-store part** (I-B, I-F; `bootstrap.go:584-599`: `SetID`, then
+`SetBackend(NewMembershipBackend(…, s.backend.be))`, `:588`, whose `MustCreateBackendBuckets` commits the membership
+buckets in one batch, at consistent index 0, so the payload stays a boot stage (`bootCert.law`); then
+`ValidateMaxLearnerConfig`, `:598`, which may fail). The open backend `bk` (`s.backend`) and the store's handle are
+given back on both arms (the error arm closes the backend, `bootstrap.go:126-128`). No abstract change (S2: the abstract
+state is frozen at the open; the commit moves only the payload). The cluster's rows are code-level (G1:
+`bootstrappedCluster.Finalize.spec`'s first-start arm). -/
+abbrev dataU.Finalize.spec (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
+  ∀ (γd : GName) (c s bk : Loc),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
+      D.isDataStoreU γd ∗ D.backendU γd bk }}
+    (App (App (Val (c @!! go.GoType.PointerType bootstrappedCluster.ty @!! go!"Finalize")) (Val #cfg)) (Val #s))
+  {{ (err : GoInterface), RET #err; D.isDataStoreU γd ∗ D.backendU γd bk }}
+
+/-- **`backend.Close()` on `bootstrap`'s error arms** (I-B, I-F; `bootstrap.go:113`, `:120`, `:127`;
+`bootstrappedBackend.Close`, `:180-182`, `s.be.Close()`, its error dropped): the backend's open token goes back to the
+store, whose abstract state is unchanged (S2; a crash-mode backend's `Close` commits nothing new: its pending batch is
+at consistent index 0, a boot stage). The store's handle is given back. -/
+abbrev dataU.backendClose.spec (D : DataUI GF) : Prop :=
+  ∀ (γd : GName) (bk : Loc),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ D.isDataStoreU γd ∗ D.backendU γd bk }}
+    (App (Val (bk @!! go.GoType.PointerType bootstrappedBackend.ty @!! go!"Close")) (Val #()))
+  {{ RET #(); D.isDataStoreU γd }}
+
+/-- **The snapshotter `bootstrapSnapshot` returns is etcd's** (I-S; `bootstrap.go:252`, `snap.New(cfg.Logger,
+cfg.SnapDir())`): the store's snapshotter handle gives `isSnapshotter` at the member's snapshot directory (what
+`NewServer`'s later code, `snap.Snapshotter`'s methods, need), and is kept. -/
+abbrev dataU.snapIs.law (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
+  ∀ (γd : GName) (ss : Loc),
+  ⊢ D.snapU γd ss -∗ □ snap.isSnapshotter ss (config.snapDirOf cfg.DataDir') ∗ D.snapU γd ss
 
 end specs
 
