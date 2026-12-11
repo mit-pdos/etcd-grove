@@ -33361,4 +33361,13 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   (3) `Unsaved.spec`'s U1: `(⌜b = false → (err = nil ∨ FsNoErrOn (fun p => p = dir ∨ IsUnder dir p)) → (∃ d, o = some d ∧ d.H = [] ∧
   d.cut = 0 ∧ d.pur = 0) → False⌝ ∨ walTornI dir ic)`. (4) VSE, `Repair`, the torn registry at `TailBad`. (5) `btfWalC.We := walWh`,
   `hHErr` from `walTornF_holds`.
-- **Decision.** The hSC lead chose R-a (2026-12-11); steps 1-3 to be checked, then the lead posts to coordinator-E. Not applied yet.
+- **Decision.** The hSC lead chose R-a (2026-12-11); steps 1-3 to be checked, then the lead posts to coordinator-E.
+- **Applied (steps 1 and 1b, 2026-12-11, herr r3, lead's instruction; claims more of proved specs, no trust change).**
+  (1) `proto.UnmarshalWalRecord(E).spec`'s error arm is `walCodec.decRec bs = none` (`recDecodeC_none_decRec`). (1b) `UFail` is gone;
+  `RecFail` is at `C.decRec (data.take rb) = none`, so `GoFail` is `goDecode`'s own `badRec` stop (`recFail_decRecStep`,
+  `goFail_goDecode`; `readerRun_det`: the readers' loop ends at `rdRest`'s records and stop, `WalEncDecoder.lean`). `decPostB`'s `.stop`
+  arm carries `stopUe ueof s err` (`DecDefs.lean`): at `.tooLarge` and `.crcErr true`, `ueTrue err ueof` (`errors.Is(err,
+  io.ErrUnexpectedEOF)` answers `true`), from the new proved `fmt.ErrorfErrsWrap.spec` (`Spec/fmt/ErrorfErrsWrap.lean`: `ErrorfErrsNot`'s
+  call, the result's `*fmt.wrapError` `err` cell kept) and `wp_Is_wrap_true` (`Proof/errors/WrapTrue.lean`) through `ueTrue_wrap`
+  (`DecTerm.lean`); `decodeRecord.wp_proof` takes `fmt.ErrorfErrsWrap.spec`. `decUe` is unchanged. Steps (2)-(5) not applied: (2) widens
+  `walTornI` and waits on the d4 coordinator's ruling under the freeze (scratch on `herr-scratch/2026-12-11`).
