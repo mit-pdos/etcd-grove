@@ -33343,3 +33343,18 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   (c) `rmOpt_of_floor` passes it on; (d) `snapshot.wp_proof` runs the supply before `CreateSnapshot` with `wp_auto_lc 1`
   (spec unchanged).
 - **Decision:** posted (#92 7618352225); E OK (#92 7618405276); store side applied by btfs3 (e19a1ae825), 2026-12-11.
+
+### 2026-12-11 rmopt2: P15 (b) (C) (c1)/(p2): code's half of `γco` through the lent `applySnapshot` (branch `d4-hsc-rmopt2/2026-12-11`)
+- **Spec:** `applySnapshot.specSnapM (some _)`'s crash arm through its defs: `srvLiveTaken` (pre) and `srvSnapAppliedCrash`
+  (post), `snapWalkPostCrash`, `SrvLentAt` (the tie `SrvLent.Tie` reads), `srvLentOf`, `MemberDir.srvBuiltSK`'s restart arm.
+- **Defect:** after revlive's γco correction (E #92 7617365909/7617378841, 7617400540) `dataLive_dur` takes code's
+  `dataCurOwn g o` and `dataPostRunL` returns `dataCurOwn g m`; the crash arm's rows had neither, and the lent mode's
+  `L.Bk` (E 7617223469, the floor law's input, ported from rmopt 4877334371/e0e375ee19) was untied to the store for a
+  generic `L`. A proof gap of the γco correction's server side, not an etcd bug.
+- **Evidence:** integ b76317cb4a: `SnapApplyWalkCrash.lean:477` had no `dataCurOwn` for `dataLiveRecOpen`.
+- **Change (rmopt2):** `srvLentBk S γB i` (SnapLiveDefs) is `L.Bk` at the member (`SrvLentAt`'s new last row,
+  `srvLentOf.Bk := srvLentBk S`); `srvLiveTaken` gains `∃ o, dataCurOwn S.g o` (from `L.Bk`); `snapWalkPostCrash` and
+  `srvSnapAppliedCrash` gain `srvLentBk S d'.γB is` (the new open `m`); `srvBuiltSK`'s restart arm quantifies `Bk` with
+  the other fields. Code's half is in one place outside the install (the mode's `L.Bk`), as the floor law
+  (`rmOpt_of_floor`) reads it.
+- **Decision:** the lead's plan (rmopt-handoff-r2.md (c1)/(p2), lead message 2026-12-11: "start (c1) now").
