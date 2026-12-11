@@ -2086,6 +2086,7 @@ theorem epochRec_ws (γl : GName) (ε : Nat) (τs : Rat) (ms D : Int) (E : CoPse
   ihave Hwss := (BigSepM.bigSepM_later (PROP := IProp GF)).1 $$ Hwss
   icases (BigSepM.bigSepM_lookup_acc HSE).1 $$ Hwss with ⟨#Hw1, Hwacc⟩
   ihave Hwss := Hwacc $$ []
+  · iexact Hw1
   ihave Hwss := (BigSepM.bigSepM_later (PROP := IProp GF)).2 $$ Hwss
   imod Hclose $$ [Hxh Hsl Hee Hes Hfz Hbs Hsls Hwss] with -
   · inext
@@ -2318,13 +2319,15 @@ theorem lessorTimeMuT_seal (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q qv 
           exact ⟨by simp [hid], fun _ => by simp [HSE]⟩
         · rw [GMap.lookup_insert_ne _ _ hkk] at hk
           exact HSlH k x hk
-      iapply (BigSepM.bigSepM_insert (M := GMap (w64 × Nat × Nat))
-        (Φ := fun (k : w64 × Nat × Nat) (x : XEntry) => iprop((k ↪[(lrnTime γr).sl]□ x : IProp GF) ∗
-          xClockPast x.m ∗ ⌜¬ leasesNoExpiry ∧ x.m < 2 ^ 62⌝)) Hsk).2
-      iframe Hsls Hwss Hel
-      rw [hym0]
-      iframe Hcp
-      ipureintro; exact ⟨hnx, h62⟩
+      isplitr [Hwss]
+      · iapply (BigSepM.bigSepM_insert (M := GMap (w64 × Nat × Nat))
+          (Φ := fun (k : w64 × Nat × Nat) (x : XEntry) => iprop((k ↪[(lrnTime γr).sl]□ x : IProp GF) ∗
+            xClockPast x.m ∗ ⌜¬ leasesNoExpiry ∧ x.m < 2 ^ 62⌝)) Hsk).2
+        iframe Hsls Hel
+        rw [hym0]
+        iframe Hcp
+        ipureintro; exact ⟨hnx, h62⟩
+      iexact Hwss
     ihave Hhs := Hacc $$ [Hm]
     · iunfold xhistMu; iframe He; iexists h1; iframe Hm; ipureintro; exact Htie
     imodintro
