@@ -26,6 +26,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapTakeRestart
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.CompCrashCreated
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.DataBootF
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.BootFixTie
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.BrHist
 
 @[expose] public section
 
@@ -138,14 +139,11 @@ every term the member externalized: raising past it with no vote drops no vote t
 def compArmII [HeapGS .hasLC etcdDistGF] (C : MemberCl) (id : w64) (n : CompRN etcdDistGF) (S : RaftState) :
     IProp etcdDistGF :=
   -- opened, at the current handle (the first open's, or catch-up's reopen's, `γhw2`)
-  iprop((∃ h : WalH etcdDistGF, ⌜h.toWalA = n.a⌝ ∗ Perennial.EtcdGrove.Robust.walHdlCur n.γhw n.γhw2 h ∗
-      srvWalKeep h ∗
-      ∃ (Hs : WalHist) (m0 : Nat), walHistH h Hs true ∗
-        (letI := h.ext; letI := h.semOk; letI := h.has; WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc m0) ∗
-        ⌜Perennial.EtcdGrove.Robust.walOkFrom m0 Hs⌝ ∗
-        (∀ j : Nat, ⌜m0 ≤ j ∧ j ≤ Hs.length⌝ -∗
-          ∃ σ0 : StorContents, ⌜walRead (Hs.take j) = some σ0⌝ ∗
-            (wal.crashImageR C.γ.cl S σ0 ∨ bootFixOf C.γ.cl S σ0))) ∨
+  -- (#92 (C), E OK 7615988469) the history, its synced mark and the tie in the crash-stable `brHInv` (`BrHist.lean`),
+  -- with its token: catch-up's records reach it from the WAL ops' atomic updates, which give no `notCrashed`
+  iprop((∃ (h : WalH etcdDistGF) (γH γtk : GName), ⌜h.toWalA = n.a⌝ ∗
+      Perennial.EtcdGrove.Robust.walHdlCur n.γhw n.γhw2 h ∗ srvWalKeep h ∗
+      brHInv C.γ.cl S h γH γtk ∗ token (GF := etcdDistGF) γtk) ∨
     -- (4(b), the Close-to-reopen window, bootstrap.go:812-817) catch-up's case (B) closed the first handle `h` after
     -- its `Sync`: the whole history `Hs` is synced and kept (the store's open arm at `h`, `walRep h` at its closed
     -- disjunct), the tie at `Hs`, the second one-shot unshot (the slot's quarter)

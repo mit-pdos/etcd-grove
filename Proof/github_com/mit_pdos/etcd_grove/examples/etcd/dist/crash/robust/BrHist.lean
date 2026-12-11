@@ -1,0 +1,110 @@
+/- Lean-first (no Rocq counterpart).
+
+# The restart's WAL history, crash-stable (#92 (C), route (ii); E OK #92 7615988469)
+
+Between a restart's first open (`bootstrap.go:695`, `openWALFromSnapshot`) and `newRaftNode` (`:670-676`, etcd fork
+`ffcd2bf6`) the WAL's history `walHistH` must be held by something a crash reaches (the crash learns the kept prefix
+from it: `walRepR_born_crash`, `walHistH_crashK`), and catch-up's records (`catchUpWithBackend`, `:782-833`) must reach
+it from inside the WAL ops' atomic updates, which give no `notCrashed`. So it lives in its own invariant `brHInv`, with
+no crashed side (the pattern of raft's `rnDurInvK`, `InvWalCrash.lean`): the history, its synced mark `m0`, and the tie
+of every prefix a crash may keep (`m0 ≤ j ≤ |Hs|`) to raft's state `S` (`wal.crashImageR`) or to the state raft's boot
+law moves `S` to (`bootFixOf`). Code holds the history ghost's other half (`brHView`). Its token side `token γtk` is the
+taken state: whoever holds the token (the slot's arm (ii), `compArmII`) takes the body out by swapping the token in
+(`newRaftNode`'s lend; the boot-fix move, which re-allocates at the moved state). Ledger 2026-12-11 "#92 (C) brSlotAcc".
+
+Defs tier: definitions and lemmas, no proof of a Go function.
+-/
+module
+
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.BootFixTie
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalStore
+public import Proof.go_etcd_io.etcd.server.v3.storage.WalRecsH
+
+@[expose] public section
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace etcd_dist
+namespace Robust
+
+open Iris Iris.BI go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
+
+/-- The restart history's invariant namespace (disjoint from the slot's, the store's, raft's and the member's: a name
+of its own under `nroot`). -/
+abbrev brHN : Namespace := nroot .@ "etcdBrHist"
+
+theorem brHN_disj_srvCluster : (↑brHN : CoPset) ## ↑srvClusterN := by
+  intro p ⟨h1, h2⟩
+  exact ndot_ne_disjoint nroot (by decide : "etcdBrHist" ≠ "raft_commit") p ⟨h1, srvClusterN_sub p h2⟩
+
+section defs
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+
+/-- The WAL's crash image is persistent. -/
+instance wal_crashImageR_persistent (cl : Cluster) (S : RaftState) (σ : StorContents) :
+    Persistent (wal.crashImageR (GF := GF) cl S σ) := by
+  unfold wal.crashImageR; infer_instance
+
+/-- **Code's half of the restart history's ghost**: the history `Hs` and its synced mark `m0`. -/
+def brHView (γH : GName) (Hs : WalHist) (m0 : Nat) : IProp GF :=
+  ghostVar γH (1 : Qp).half (Hs, m0)
+
+instance brHView_timeless (γH : GName) (Hs : WalHist) (m0 : Nat) : Timeless (brHView (GF := GF) γH Hs m0) := by
+  unfold brHView; infer_instance
+
+/-- **The restart history's body** at raft's state `S` and the open WAL `h`: the history `Hs` (`walHistH`, sized), the
+ghost's other half, the synced mark `m0` (within `Hs`, with the prefixes' crash facts from it on, `walOkFrom`), and the
+tie at every prefix a crash may keep (`compArmII`'s, before #92 (C) held by the arm itself). -/
+def brHBody (cl : Cluster) (S : RaftState) (h : WalH GF) (γH : GName) : IProp GF :=
+  iprop(∃ (Hs : WalHist) (m0 : Nat), walHistH h Hs true ∗ brHView γH Hs m0 ∗
+    (letI := h.ext; letI := h.semOk; letI := h.has; WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc m0) ∗
+    ⌜m0 ≤ Hs.length ∧ Perennial.EtcdGrove.Robust.walOkFrom m0 Hs⌝ ∗
+    (∀ j : Nat, ⌜m0 ≤ j ∧ j ≤ Hs.length⌝ -∗ ∃ σ0 : StorContents, ⌜walRead (Hs.take j) = some σ0⌝ ∗
+      (wal.crashImageR cl S σ0 ∨ bootFixOf cl S σ0)))
+
+/-- **The restart history's invariant** (no crashed side): the body, or taken (the token `γtk`). -/
+def brHInv (cl : Cluster) (S : RaftState) (h : WalH GF) (γH γtk : GName) : IProp GF :=
+  inv brHN iprop(brHBody cl S h γH ∨ token γtk)
+
+instance brHInv_persistent (cl : Cluster) (S : RaftState) (h : WalH GF) (γH γtk : GName) :
+    Persistent (brHInv (GF := GF) cl S h γH γtk) := by
+  unfold brHInv; infer_instance
+
+/-- The two halves agree. -/
+theorem brHView_agree (γH : GName) (Hs Hs' : WalHist) (m0 m0' : Nat) :
+    brHView (GF := GF) γH Hs m0 ∗ brHView γH Hs' m0' ⊢ ⌜Hs = Hs' ∧ m0 = m0'⌝ := by
+  unfold brHView
+  iintro ⟨H1, H2⟩
+  icases ghostVar_agree γH _ _ _ _ $$ H1 H2 with %e
+  ipureintro
+  exact Prod.mk.inj e
+
+/-- Both halves move together. -/
+theorem brHView_update (γH : GName) (Hs Hs' Hn : WalHist) (m0 m0' mn : Nat) :
+    ⊢ brHView (GF := GF) γH Hs m0 -∗ brHView γH Hs' m0' ==∗ brHView γH Hn mn ∗ brHView γH Hn mn := by
+  unfold brHView
+  iintro H1 H2
+  iapply ghostVar_update_halves (Hn, mn) γH (Hs, m0) (Hs', m0') $$ H1 H2
+
+/-- A fresh ghost, both halves at `(Hs, m0)`. -/
+theorem brHView_alloc (Hs : WalHist) (m0 : Nat) :
+    ⊢ |==> ∃ γH : GName, brHView (GF := GF) γH Hs m0 ∗ brHView γH Hs m0 := by
+  unfold brHView
+  iintro
+  imod ghostVar_alloc (GF := GF) (Hs, m0) with ⟨%γH, H⟩
+  icases (ghostVar_split_half (GF := GF) γH (1 : Qp) (Hs, m0)).1 $$ H with ⟨H1, H2⟩
+  imodintro
+  iexists γH
+  iframe H1 H2
+
+end defs
+
+end Robust
+end etcd_dist
+end EtcdGrove
+end Perennial
