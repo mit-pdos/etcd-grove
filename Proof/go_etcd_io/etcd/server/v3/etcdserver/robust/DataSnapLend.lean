@@ -787,19 +787,21 @@ theorem codeSpine_discard (jd jm js : Ino) (h1 h2 : NamesH) (n : Nat)
   imod crashK.osNames_persist jd (.only [go!"member"]) _ _ $$ H1 with #H1
   imod crashK.osNames_persist jm (.only [go!"snap"]) _ _ $$ H2 with #H2
   imodintro
-  rw [osSpineDur_cons, osSpineDur_cons, osSpineDur_nil]
+  rw [osSpineDur_cons]
   iexists h1, jm
   iframe H1
   isplitr
   · ipureintro; exact hc1
   isplitr
   · iunfold nameCrash; iexists n; iframe Hlb; ipureintro; exact hl1
+  rw [osSpineDur_cons]
   iexists h2, js
   iframe H2
   isplitr
   · ipureintro; exact hc2
   isplitr
   · iunfold nameCrash; iexists n; iframe Hlb; ipureintro; exact hl2
+  rw [osSpineDur_nil]
   ipureintro; rfl
 
 /-- (the return) **The new snapshot directory carved with its `db` claim kept**: as `bootSnap.snapDir_carve`, but the
