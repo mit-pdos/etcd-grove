@@ -60,13 +60,15 @@ and independent of the generation:
 * raft's boot fact `nodeBootG` (I-R): the member's raft bootstrap log is the cluster's bootstrap configuration,
   fixed per member (raft `bootstrap.go:77`; etcd `bootstrapRaftFromCluster`);
 * the member's snapshot directory's name (I-S): `snapLoc id` is defined (`config.go:309`, fixed per member);
-* the request-id row's global part (`reqIdRowG`).
+* the request-id row's global part (`reqIdRowG`), and its prefix good (`idPfxOk`: the member id's 16 low bits are
+  not `0`, `Deployment.WellFormed`'s `idsLow`), for each generation's fresh key (`runAlloc`).
 The member's directories are fixed functions of `cfg.DataDir` (`config.go:300-352`), read off the deployment, so
 they need no row. -/
 def memberRowsD (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat) : IProp GF :=
   iprop(nodeBootG (memberClD c d bl).γ.cl srvClusterN (memberClD c d bl).ps (memberClD c d bl).ctxs
       (memberIdD d i) (memberClD c d bl).bl ∗
-    ⌜∃ γd, (memberClD c d bl).γ.snapLoc (memberIdD d i) = some γd⌝ ∗
+    ⌜(∃ γd, (memberClD c d bl).γ.snapLoc (memberIdD d i) = some γd) ∧
+      idPfxOk (idPfxOf (W16 (uint.Z (memberIdD d i))))⌝ ∗
     reqIdRowG (memberClD c d bl).fs (memberClD c d bl).gen (idPfxOf (W16 (uint.Z (memberIdD d i))))
       (xsOf d.ids c.idx (idPfxOf (W16 (uint.Z (memberIdD d i))))))
 
@@ -78,6 +80,19 @@ instance memberRowsD_persistent (c : ClusterNames) (d : Deployment) (bl : List L
 (raft node.go:271 `StartNode` takes both; before it, nothing in raft runs), with the member's rows. -/
 def protoFresh (cl : Cluster) (id : w64) (rows : IProp GF) : IProp GF :=
   iprop(raftState cl id RaftState.init ∗ nodeVacant cl id ∗ rows)
+
+/-- **The generation's per-run parts** (`ImgR.Run`, realization constraint C2; I-N; `server.go:328`
+`idutil.NewGenerator`, time-seeded: request ids unique per generation; `mvcc.New`'s fresh store log): a fresh request-id
+key `(pfx, inc)` of the member's prefix at the cluster's maps (its empty entry, its wait token, its key fact at the
+store log `slog`) and the store log's authority at the empty log. -/
+def runPartsD [hG : HeapGS HasLC.hasLC GF] (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat) :
+    IProp GF :=
+  iprop(∃ (inc : Nat) (slog : GName),
+    (idPfxOf (W16 (uint.Z (memberIdD d i))), inc) ↪[(memberClD c d bl).cnt]
+      ((([] : List w64), (none : Option Loc)) : IdKeyEntry) ∗
+    idWaitTokAt (memberClD c d bl).wn (idPfxOf (W16 (uint.Z (memberIdD d i))), inc) ∗
+    idKeyFactAt (memberClD c d bl).fs (idPfxOf (W16 (uint.Z (memberIdD d i))), inc) slog ∗
+    monoListAuthOwn slog 1 ([[], []] : mvcc.Log))
 
 end rows
 
@@ -100,10 +115,13 @@ structure ImgR.Parts (GF : BundledGFunctors) where
   CodeW : GooseLocalGS GF → GName → IProp GF
   CodeD : GooseLocalGS GF → GName → IProp GF
   CodeR : GooseLocalGS GF → MemberDur → IProp GF
+  CodeWF : GooseLocalGS GF → GName → Loc → IProp GF
+  CodeDF : GooseLocalGS GF → GName → Loc → IProp GF
   FW : GooseLocalGS GF → WalUI GF
   FD : GooseLocalGS GF → DataUI GF
   PreW : GooseLocalGS GF → GName → IProp GF
   PreD : GooseLocalGS GF → GName → IProp GF
+  PreR : GooseLocalGS GF → IProp GF
 
 /-- **The realization from the parts, with the facade's own families** for member `i` (F1: `cl`, `id`; F2:
 `rows`; E1: `ProtoP` at `.fresh`; F4: `WH`). -/
@@ -124,10 +142,14 @@ def ImgR.ofParts (Q : ImgR.Parts GF) (c : ClusterNames) (d : Deployment) (bl : L
   CodeW := Q.CodeW
   CodeD := Q.CodeD
   CodeR := Q.CodeR
+  CodeWF := Q.CodeWF
+  CodeDF := Q.CodeDF
   FW := Q.FW
   FD := Q.FD
   PreW := Q.PreW
   PreD := Q.PreD
+  PreR := Q.PreR
+  Run := fun L => runPartsD (hG := ⟨G, L⟩) c d bl i
   rows := fun _ => memberRowsD c d bl i
 
 end parts
@@ -228,33 +250,64 @@ theorem facade_protoRest : ∀ (L0 L L' : GooseLocalGS etcdDistGF),
   imodintro
   iexact Hp
 
-/-- (K3, the stores' groups: C1/D1 at a first start; F3's hand-off) **The stores' first representation at rest**
-(I-W, I-B, I-F; `etcdmain` start, `bootstrap.go:63-70`): the machine's file start resources (`fsStartResG` of a
-machine with `ServerStart`'s files: the data directory and the WAL area empty), the member's snapshot directory's
-map (`snapLoc`, I-S) and its request-id prefix's fresh names (`idPfxTok`, which the data store's at-rest
-representation turns into `idPfxInv` at the generation: the lead's R1) give the WAL at rest at `none` and the data
-directory at rest at `DA.fresh`. -/
-abbrev facade_restFirst.law (Q : ImgR.Parts etcdDistGF) (c : ClusterNames) (d : Deployment) (bl : List LogEntry)
-    (i : Nat) : Prop :=
+theorem idClusterN_robustMask : (↑idClusterN : CoPset) ⊆ ⊤ \ ↑Robust.memberRobustN := by
+  unfold idClusterN Robust.memberRobustN
+  intro p hp
+  rw [Iris.Std.LawfulSet.mem_diff]
+  exact ⟨CoPset.mem_full, fun h' => ndot_ne_disjoint nroot
+    (show "idutil_cluster" ≠ "etcdMemberRobust" by decide) p ⟨hp, h'⟩⟩
+
+/-- `FreshSpecs.runAlloc` (C2; I-N; `server.go:328`): each generation's per-run parts, from the cluster's id claims
+(`clusterFacts`' `idClusterInv`) and the rows' good prefix: a fresh store log (`mono_list_own_alloc`) and a fresh key of
+the member's prefix above every key the cluster has (`idIncarnation_alloc`), its facts at the store log. -/
+theorem facade_runAlloc : ∀ (L : GooseLocalGS etcdDistGF),
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩;
+    (⊢ etcdstart.clusterFacts (memberClD c d bl).γ (memberClD c d bl).γk (memberClD c d bl).issued
+        (memberClD c d bl).cnt (memberClD c d bl).wn (memberClD c d bl).fs (memberClD c d bl).gen -∗
+      (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).rows L ={⊤ \ ↑Robust.memberRobustN}=∗
+      (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).Run L) := by
+  intro L
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩
+  show ⊢ etcdstart.clusterFacts (memberClD c d bl).γ (memberClD c d bl).γk (memberClD c d bl).issued
+        (memberClD c d bl).cnt (memberClD c d bl).wn (memberClD c d bl).fs (memberClD c d bl).gen -∗
+      memberRowsD c d bl i ={⊤ \ ↑Robust.memberRobustN}=∗ runPartsD c d bl i
+  iintro #Hcf #Hrows
+  iunfold etcdstart.clusterFacts at Hcf
+  icases Hcf with ⟨-, #Hidc, -⟩
+  iunfold memberRowsD at Hrows
+  icases Hrows with ⟨-, %hr, -⟩
+  imod (mono_list_own_alloc (GF := etcdDistGF) ([[], []] : mvcc.Log)) with ⟨%slog, Hsl, -⟩
+  imod (idIncarnation_alloc (GF := etcdDistGF) _ _ _ _ _ srvFloorFacts (idPfxOf (W16 (uint.Z (memberIdD d i)))) slog
+      (⊤ \ ↑Robust.memberRobustN) idClusterN_robustMask hr.2) $$ Hidc with ⟨%inc, Hent, Hwt, Hkf⟩
+  imodintro
+  iunfold runPartsD
+  iexists inc, slog
+  iframe Hent Hwt Hkf Hsl
+
+/-- (K3, the stores' groups: C1/D1 at a first start; F3's hand-off) **The machine's files at a first start, split**
+(I-W, I-B, I-F; `etcdmain` start, `bootstrap.go:63-70`): the machine's file start resources (`fsStartResG` of a machine
+with `ServerStart`'s files: the data directory and the WAL area empty) give the WAL at rest at `none` and the empty data
+directory's part `RD0` (the input of the skeleton's `facade_restFirst.law`). Proved in a linking module
+(`walAreas_upd` is a linking module's) from the WAL's and the data's representations. -/
+abbrev facade_files.law (Q : ImgR.Parts etcdDistGF) (RD0 : GooseLocalGS etcdDistGF → IProp etcdDistGF) : Prop :=
   ∀ (L : GooseLocalGS etcdDistGF) (m : Member) (σ : state),
     L.goose_go_local_context = lctx → d.members[i]? = some m → ServerStart m σ →
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-    (⊢ Net.fsStartResG L (extLocal Fs.fsExt σ.world) -∗
-      (∃ γd : GName, ⌜c.γ.snapLoc (memberIdD d i) = some γd⌝ ∗ ghostMapAuth γd 1 (∅ : GMap w64 Unit)) -∗
-      idPfxTok c.gen (idPfxOf (W16 (uint.Z (memberIdD d i)))) ={⊤}=∗
-      Q.RestW (atCtx L) .none ∗ Q.RestD (atCtx L) DA.fresh)
+    (⊢ Net.fsStartResG L (extLocal Fs.fsExt σ.world) ={⊤}=∗ Q.RestW (atCtx L) .none ∗ RD0 L)
 
 /-- `FreshSpecs.first` (F3; I-R, I-W, I-B; `memberFirst_of_share_law_holds`'s shape, crash/MemberFirstShare.lean):
 member `i`'s share of the start gives:
 * the cluster's facts (auth off: `Hauth`);
 * the address facts, and raft's boot fact out of the slice;
-* the stores' first representation at rest (`hRest`, the stores' groups);
+* the stores' first representation at rest (`hFiles`, then the data's `hRest`, the stores' groups);
 * the empty committed log's bound (`skelClb_nil`, the maps' `Clb`);
 * the protocol state at `.fresh`: raft's initial state, the vacancy and the rows.
 The WAL at rest is unsaved (B7: `walOf none = none`). The slice's per-run exclusive names are dropped, as the
 facade rows review decided ("DROP: allocate per run"): key 0's entry and wait token, the store's fresh names, the
 `cok`/`rev`/`reg` maps. -/
-theorem facade_first [π : NetProtoGS] (Hauth : d.cfg.auth = false) (hRest : facade_restFirst.law Q c d bl i) :
+theorem facade_first [π : NetProtoGS] (Hd : d.WellFormed) (Hauth : d.cfg.auth = false)
+    (RD0 : GooseLocalGS etcdDistGF → IProp etcdDistGF) (hFiles : facade_files.law (Q := Q) (d := d) (i := i) RD0)
+    (hRest : facade_restFirst.law (ImgR.bootOnly (ImgR.ofParts Q c d bl i)) c d bl i RD0) :
     ∀ (L : GooseLocalGS etcdDistGF) (m : Member) (σ : state),
       L.goose_go_local_context = lctx → d.members[i]? = some m → ServerStart m σ →
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
@@ -284,18 +337,27 @@ theorem facade_first [π : NetProtoGS] (Hauth : d.cfg.auth = false) (hRest : fac
   iunfold etcdstart.memberSlice at Hslice
   icases Hslice with ⟨⟨-, #Hkf, ⟨#Hnbg, Hrs, Hv⟩, Hsd⟩, -, -, Ht⟩
   icases Hsd with ⟨%γd, %hsl, Hsa⟩
-  ihave Hsd : (∃ γd : GName, ⌜c.γ.snapLoc (memberIdD d i) = some γd⌝ ∗
-      ghostMapAuth γd 1 (∅ : GMap w64 Unit)) $$ [Hsa]
+  ihave Hsd : (∃ γsd : GName, ⌜c.γ.snapLoc (memberIdD d i) = some γsd⌝ ∗
+      ghostMapAuth γsd 1 (∅ : GMap w64 Unit)) $$ [Hsa]
   · iexists γd; iframe Hsa; ipureintro; exact hsl
   iunfold idPfxTok at Ht
   icases Ht with ⟨%γip, #Hgp, Hga⟩
   ihave Ht : idPfxTok (GF := etcdDistGF) c.gen (idPfxOf (W16 (uint.Z (memberIdD d i)))) $$ [Hga]
   · iunfold idPfxTok; iexists γip; iframe Hgp Hga
-  imod hRest L m σ hL hm Hσ $$ Hfs Hsd Ht with ⟨Hw, Hd⟩
+  imod hFiles L m σ hL hm Hσ $$ Hfs with ⟨Hw, H0⟩
+  have hR := hRest L
+  simp only [memberClD, memberClOf, ImgR.bootOnly, ImgR.ofParts] at hR
+  imod hR $$ H0 Ht Hsd with HdR
+  -- the member's prefix is good (`Deployment.WellFormed`'s `idsLow`)
+  have hpok : idPfxOk (idPfxOf (W16 (uint.Z (memberIdD d i)))) := by
+    have hidmem : d.ids.getD i (W64 0) ∈ d.ids := by
+      rw [ids_getD d i m hm]; exact List.mem_of_getElem? (ids_getElem? d i m hm)
+    obtain ⟨-, hok, -⟩ := idPfxsOf_ok d.ids Hd.idsLow.1 Hd.idsLow.2
+    exact hok _ (by unfold idPfxsOf; exact List.mem_map_of_mem hidmem)
   ihave #HC := skelClb_nil (GF := etcdDistGF) (memberClD c d bl).γ.cl
   imodintro
   simp only [memberClD, memberClOf, memberIdD]
-  iframe Hcf Hpeers Haddr Hnbg Hw Hd HC
+  iframe Hcf Hpeers Haddr Hnbg Hw HdR HC
   isplitr
   · ipureintro; rfl
   iunfold protoFresh
@@ -305,7 +367,7 @@ theorem facade_first [π : NetProtoGS] (Hauth : d.cfg.auth = false) (hRest : fac
   isplitl
   · iexact Hnbg
   isplitl
-  · ipureintro; exact ⟨γd, hsl⟩
+  · ipureintro; exact ⟨⟨γd, hsl⟩, hpok⟩
   iunfold reqIdRowG
   iframe Hkf
   iexists γip
@@ -313,13 +375,15 @@ theorem facade_first [π : NetProtoGS] (Hauth : d.cfg.auth = false) (hRest : fac
 
 /-- **The fresh path's hypotheses, assembled** (`FreshSpecs` at the boot-only realization over
 `ImgR.ofParts Q c d bl i`; the integration point). Discharged here: `rowsP`, `relFresh`, `clEq`, `idEq`, `whEq`,
-`protoOut` and `protoIn` (E2), and `first` (F3, `facade_first`). The rest are hypotheses, each owed by a group:
+`protoOut` and `protoIn` (E2), `first` (F3, `facade_first`) and `runAlloc` (C2, `facade_runAlloc`). The rest are hypotheses, each owed by a group:
 * the maps' laws (A1-A3): `hIfFirst`, `hIfCrashU`, `hIfCrashR`;
-* the WAL and data groups (C1, C6, C7, C13, D1, D6, D7, F3's hand-off): `hRest`, `hAlloc`, `hPreT`, `hCrashU`,
-  `hCrashR`;
+* the WAL and data groups (C1, C6, C7, C13, D1, D6, D7, F3's hand-off): `hFiles` (the split, a linking module),
+  `hRest` (the data's), `hAlloc`, `hPreT`, `hCrashU`, `hCrashR`;
+* raft's (E9, being restated by the skeleton FIX): `hPreRT`, `hRaftCrashPre`;
 * the class (`ImgOpenLaws`' premise after the F3 fix): `Hauth`. -/
-theorem facade_freshSpecs [π : NetProtoGS] (Hauth : d.cfg.auth = false)
-    (hRest : facade_restFirst.law Q c d bl i)
+theorem facade_freshSpecs [π : NetProtoGS] (Hd : d.WellFormed) (Hauth : d.cfg.auth = false)
+    (RD0 : GooseLocalGS etcdDistGF → IProp etcdDistGF) (hFiles : facade_files.law (Q := Q) (d := d) (i := i) RD0)
+    (hRest : facade_restFirst.law (ImgR.bootOnly (ImgR.ofParts Q c d bl i)) c d bl i RD0)
     (hIfFirst : (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).K.armU [] .none DA.fresh)
     (hAlloc : ∀ (L : GooseLocalGS etcdDistGF) (w : WalAbs) (dd : DA) (E : CoPset),
       letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩;
@@ -350,14 +414,19 @@ theorem facade_freshSpecs [π : NetProtoGS] (Hauth : d.cfg.auth = false)
         Fs.osInv (L := L') ={⊤}=∗
         ∃ (md : Perennial.EtcdGrove.Robust.WalMeta) (d' : DA), ⌜dataCrashP (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).K dd d'⌝ ∗
           (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).RestW L' (.made md [] 0) ∗ (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).RestD L' d'))
-    (hIfCrashU : IF_crashU.law (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).K) (hIfCrashR : IF_crashR.law (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).K) :
+    (hIfCrashU : IF_crashU.law (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).K) (hIfCrashR : IF_crashR.law (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).K)
+    (hPreRT : ∀ L, Timeless ((ImgR.bootOnly (ImgR.ofParts Q c d bl i)).PreR L))
+    (hRaftCrashPre : ∀ (L : GooseLocalGS etcdDistGF),
+      letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩;
+      (⊢ isCluster (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).cl srvClusterN -∗ crashed (hC := L.goose_crashGS) -∗ (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).RH L -∗ (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).PreR L ={⊤}=∗
+        raftState (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).cl (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).id RaftState.init ∗ nodeVacant (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).cl (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).id)) :
     FreshSpecs (ImgR.bootOnly (ImgR.ofParts Q c d bl i)) c d bl i where
   rowsP := facade_rowsP Q c d bl i
   relFresh := facade_relFresh Q c d bl i
   clEq := facade_clEq Q c d bl i
   idEq := facade_idEq Q c d bl i
   whEq := facade_whEq Q c d bl i
-  first := facade_first Q c d bl i Hauth hRest
+  first := facade_first Q c d bl i Hd Hauth RD0 hFiles hRest
   ifFirst := hIfFirst
   protoOut := facade_protoOut Q c d bl i
   protoIn := facade_protoIn Q c d bl i
@@ -367,6 +436,9 @@ theorem facade_freshSpecs [π : NetProtoGS] (Hauth : d.cfg.auth = false)
   crashR := hCrashR
   ifCrashU := hIfCrashU
   ifCrashR := hIfCrashR
+  preRT := hPreRT
+  raftCrashPre := hRaftCrashPre
+  runAlloc := facade_runAlloc Q c d bl i
 
 /-- **The boot-only hypotheses, assembled** (`ImgR.BootHyps` over `ImgR.ofParts Q c d bl i`): the fresh path's
 (`facade_freshSpecs`'s output, `hfr`), the at-rest crash (`BootRest`: `restTransfer` from the WAL and data groups,
