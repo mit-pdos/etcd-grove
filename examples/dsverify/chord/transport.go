@@ -47,12 +47,12 @@ func (lt *LocalTransport) get(vn *Vnode) (VnodeRPC, bool) {
 
 func (lt *LocalTransport) ListVnodes(host string) ([]*Vnode, error) {
 	// Check if this is a local host
+	lt.lock.RLock()
 	if host == lt.host {
 		// Generate all the local clients
 		res := make([]*Vnode, 0, len(lt.local))
 
 		// Build list
-		lt.lock.RLock()
 		for _, v := range lt.local {
 			res = append(res, v.vnode)
 		}
@@ -60,6 +60,7 @@ func (lt *LocalTransport) ListVnodes(host string) ([]*Vnode, error) {
 
 		return res, nil
 	}
+	lt.lock.RUnlock()
 
 	// Pass onto remote
 	return lt.remote.ListVnodes(host)

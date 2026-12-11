@@ -4,19 +4,26 @@ import (
 	"math/big"
 )
 
+// The iterator reads copies of the vnode's successors and fingers (FindSuccessors's), never the
+// vnode's own lists, which stabilization and RPCs change concurrently.
 type closestPreceedingVnodeIterator struct {
 	key           []byte
 	vn            *localVnode
+	successors    []*Vnode
+	finger        []*Vnode
 	finger_idx    int
 	successor_idx int
 	yielded       map[string]struct{}
 }
 
-func (cp *closestPreceedingVnodeIterator) init(vn *localVnode, key []byte) {
+func (cp *closestPreceedingVnodeIterator) init(vn *localVnode, successors, finger []*Vnode,
+	key []byte) {
 	cp.key = key
 	cp.vn = vn
-	cp.successor_idx = len(vn.successors) - 1
-	cp.finger_idx = len(vn.finger) - 1
+	cp.successors = successors
+	cp.finger = finger
+	cp.successor_idx = len(successors) - 1
+	cp.finger_idx = len(finger) - 1
 	cp.yielded = make(map[string]struct{})
 }
 
@@ -29,14 +36,14 @@ func (cp *closestPreceedingVnodeIterator) Next() *Vnode {
 	vn := cp.vn
 	var i int
 	for i = cp.successor_idx; i >= 0; i-- {
-		if vn.successors[i] == nil {
+		if cp.successors[i] == nil {
 			continue
 		}
-		if _, ok := cp.yielded[vn.successors[i].String()]; ok {
+		if _, ok := cp.yielded[cp.successors[i].String()]; ok {
 			continue
 		}
-		if between(vn.Id, cp.key, vn.successors[i].Id) {
-			successor_node = vn.successors[i]
+		if between(vn.Id, cp.key, cp.successors[i].Id) {
+			successor_node = cp.successors[i]
 			break
 		}
 	}
@@ -44,14 +51,14 @@ func (cp *closestPreceedingVnodeIterator) Next() *Vnode {
 
 	// Scan to find the next finger
 	for i = cp.finger_idx; i >= 0; i-- {
-		if vn.finger[i] == nil {
+		if cp.finger[i] == nil {
 			continue
 		}
-		if _, ok := cp.yielded[vn.finger[i].String()]; ok {
+		if _, ok := cp.yielded[cp.finger[i].String()]; ok {
 			continue
 		}
-		if between(vn.Id, cp.key, vn.finger[i].Id) {
-			finger_node = vn.finger[i]
+		if between(vn.Id, cp.key, cp.finger[i].Id) {
+			finger_node = cp.finger[i]
 			break
 		}
 	}

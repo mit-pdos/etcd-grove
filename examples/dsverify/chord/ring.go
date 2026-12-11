@@ -64,10 +64,20 @@ func (r *Ring) schedule() {
 
 // Wait for all the vnodes to shutdown
 func (r *Ring) stopVnodes() {
-	r.shutdown = make(chan bool, r.config.NumVnodes)
+	sd := make(chan bool, r.config.NumVnodes)
+	r.mu.Lock()
+	r.shutdown = sd
+	r.mu.Unlock()
 	for i := 0; i < r.config.NumVnodes; i++ {
-		<-r.shutdown
+		<-sd
 	}
+}
+
+// The shutdown channel, once stopVnodes has made it (nil before)
+func (r *Ring) shutdownCh() chan bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.shutdown
 }
 
 // Stops the delegate handler
@@ -84,9 +94,11 @@ func (r *Ring) setLocalSuccessors() {
 	numV := len(r.vnodes)
 	numSuc := min(r.config.NumSuccessors, numV-1)
 	for idx, vnode := range r.vnodes {
+		vnode.mu.Lock()
 		for i := 0; i < numSuc; i++ {
 			vnode.successors[i] = &r.vnodes[(idx+i+1)%numV].Vnode
 		}
+		vnode.mu.Unlock()
 	}
 }
 

@@ -8,6 +8,7 @@ import (
 	"crypto/sha1"
 	"fmt"
 	"hash"
+	"sync"
 	"time"
 )
 
@@ -74,10 +75,12 @@ type Vnode struct {
 	Host string // Host identifier
 }
 
-// Represents a local Vnode
+// Represents a local Vnode. Its Vnode and ring are set before it is registered and never
+// change; mu guards the rest (stabilization and RPCs run on goroutines of their own).
 type localVnode struct {
 	Vnode
 	ring        *Ring
+	mu          sync.Mutex
 	successors  []*Vnode
 	finger      []*Vnode
 	last_finger int
@@ -92,6 +95,7 @@ type Ring struct {
 	transport  Transport
 	vnodes     []*localVnode
 	delegateCh chan func()
+	mu         sync.Mutex // guards shutdown
 	shutdown   chan bool
 }
 
@@ -155,11 +159,13 @@ func Join(conf *Config, trans Transport, existing string) (*Ring, error) {
 		}
 
 		// Assign the successors
+		vn.mu.Lock()
 		for idx, s := range succs {
 			if idx < len(vn.successors) {
 				vn.successors[idx] = s
 			}
 		}
+		vn.mu.Unlock()
 	}
 
 	// Start delegate handler

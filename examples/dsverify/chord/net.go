@@ -228,6 +228,7 @@ func (t *TCPTransport) ListVnodes(host string) ([]*Vnode, error) {
 		resp := tcpBodyVnodeListError{}
 		if err := out.dec.Decode(&resp); err != nil {
 			errChan <- err
+			return
 		}
 
 		// Return the connection
@@ -686,10 +687,10 @@ func (t *TCPTransport) handleConn(conn *net.TCPConn) {
 			}
 
 			// Generate all the local clients
+			t.lock.RLock()
 			res := make([]*Vnode, 0, len(t.local))
 
 			// Build list
-			t.lock.RLock()
 			for _, v := range t.local {
 				res = append(res, v.vnode)
 			}

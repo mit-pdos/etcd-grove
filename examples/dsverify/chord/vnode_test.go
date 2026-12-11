@@ -111,16 +111,13 @@ func TestVnodeKnownSucc(t *testing.T) {
 	}
 }
 
-// Checks panic if no successors
+// Checks the error if no successors (the fork: an error, not a panic)
 func TestVnodeCheckNewSuccAlivePanic(t *testing.T) {
-	defer func() {
-		if r := recover(); r == nil {
-			t.Fatalf("expected panic!")
-		}
-	}()
 	vn1 := makeVnode()
 	vn1.init(1)
-	vn1.checkNewSuccessor()
+	if err := vn1.checkNewSuccessor(); err == nil {
+		t.Fatalf("expected an error!")
+	}
 }
 
 // Checks pinging a live successor with no changes
