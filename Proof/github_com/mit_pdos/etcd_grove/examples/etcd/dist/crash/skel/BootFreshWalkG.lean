@@ -394,7 +394,7 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
   -- `cluster.Finalize(cfg, s)`
   wp_apply (hFin U c sl bc sto bw γd bkl Lk Ir hstob hhw Hbc.2.2 HiOk Hbc.1)
     $$ [Hc Hs Hbw Hds Hbk Hfu Hclg Hlid Hcid Hcbe Hmu Hver Hmem0 Hrm Hrmm Hdg Hdgv Hml Hvc]
-    as %ferr ⟨Hc, Hs, Hbw, Hds, Hfin⟩
+    as %ferr ⟨Hc, Hs, Hbw, Hds, -, Hfin⟩
   · iframe Hc Hs Hbw Hds Hbk Hfu; iframe #
     iunfold clusterBuilt
     iexists ms, lgc, rp, dp
