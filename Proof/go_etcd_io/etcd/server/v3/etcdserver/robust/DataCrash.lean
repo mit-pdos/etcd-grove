@@ -1118,32 +1118,29 @@ theorem dataSnap_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
   iexists D4
   iframe Hkeep' Hr
 
-/-- ((a′), H7-d11 2026-12-09) **A not-born raw directory at the guarded images gives the snapshot map's authority
-back**: the unborn mark refutes every image and removal fact (`walBornG_unborn`), so the maps are empty
-(`snapCrash.snapDirRaw_splitNA`). -/
-theorem dataRaw_splitUnborn (L' : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (g : DataG) :
+/-- (D6, d26b 2026-12-11; (a′) H7-d11 2026-12-09's `dataRaw_splitUnborn` before) **A not-born raw directory keeps its
+files and its authority**: the unborn mark refutes every removal fact (`walBornG_unborn`: no `ReleaseSnapDBs` before
+the birth), so every saved index has its file (`snapCrash.snapDirRaw_refuteRm`); the images stay (bare `cl.imgC`: a
+peer's snapshot saved before the birth is certified). -/
+theorem dataRaw_unbornRm (L' : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (g : DataG) :
     ⊢ walUnbornG (GF := GF) g.γbn -∗
       snapCrash.snapDirRaw (hG := ⟨G, atCtxD L'⟩) c.R (config.snapDirOf c.dd) c.γd
         (dataImgG c cl g) (dataRmG (hG := ⟨G, atCtxD L'⟩) c g) -∗
-      snapCrash.snapDirRawNA (hG := ⟨G, atCtxD L'⟩) c.R (config.snapDirOf c.dd) ∗
-        ghostMapAuth (GF := GF) c.γd 1 (∅ : GMap w64 Unit) ∗ walUnbornG (GF := GF) g.γbn := by
+      snapCrash.snapDirRaw (hG := ⟨G, atCtxD L'⟩) c.R (config.snapDirOf c.dd) c.γd cl.imgC
+        (fun _ : w64 => iprop(False)) ∗ walUnbornG (GF := GF) g.γbn := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L'⟩
   iintro HU Hraw
-  iapply snapCrash.snapDirRaw_splitNA c.R (config.snapDirOf c.dd) c.γd (dataImgG c cl g) (dataRmG c g)
-    (walUnbornG g.γbn) $$ [] [] HU Hraw
-  · iintro !> %i %D HU Hi
-    iunfold dataImgG at Hi
-    icases Hi with ⟨#Hb, -⟩
-    iapply walBornG_unborn g.γbn $$ [HU]
-    iframe Hb HU
-  · iintro !> %i HU Hi
-    iunfold dataRmG at Hi
-    icases Hi with ⟨#Hb, -⟩
-    iapply walBornG_unborn g.γbn $$ [HU]
-    iframe Hb HU
+  iapply snapCrash.snapDirRaw_refuteRm c.R (config.snapDirOf c.dd) c.γd cl.imgC (dataRmG c g)
+    (walUnbornG g.γbn) $$ [] HU Hraw
+  iintro !> %i HU Hi
+  iunfold dataRmG at Hi
+  icases Hi with ⟨#Hb, -⟩
+  iapply walBornG_unborn g.γbn $$ [HU]
+  iframe Hb HU
 
-/-- ((a′)) **`dataSnap_crash` before the birth**: the directory's crash at the guarded images, then the snapshot map's
-authority given back (`dataRaw_splitUnborn`); the idle keeps `snapDirRawNA`. -/
+/-- ((a′); D6, d26b 2026-12-11) **`dataSnap_crash` before the birth**: the directory's crash at the bare images, then
+its removal facts refuted by the unborn mark (`dataRaw_unbornRm`); the idle keeps the raw directory with its files and
+the snapshot map's authority. -/
 theorem dataSnap_crashU (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (Dx : List Ino) (tt : Bool)
     (V' : Hist) (c : DataN) (cl : DataCl GF) (g : DataG) (js : Ino) (nec : FsNoErrAll)
     (hV2 : V'.2 = []) (hlkJ : lookupH c.R V' (config.snapDirOf c.dd) = some (.dir js))
@@ -1156,9 +1153,8 @@ theorem dataSnap_crashU (Q : OsState → OsState → Prop) (L L' : GooseLocalGS 
       ([∗list] i ∈ snap.allW64, snapCrash.slotR (hG := ⟨G, atCtxD L'⟩) c.R (config.snapDirOf c.dd) js V' i) -∗
       crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) Dx tt V' -∗
       walUnbornG (GF := GF) g.γbn ={⊤}=∗
-      ∃ D4 : List Ino, snapCrash.snapDirRawNA (hG := ⟨G, atCtxD L'⟩) c.R (config.snapDirOf c.dd) ∗
-        iprop(walUnbornG (GF := GF) g.γbn ∗
-          ∀ γk : GName, dataPin (hG := ⟨G, atCtxD L⟩) g.γps γk -∗ ghostMapAuth (GF := GF) c.γd 1 (∅ : GMap w64 Unit)) ∗
+      ∃ D4 : List Ino, snapCrash.snapDirRaw (hG := ⟨G, atCtxD L'⟩) c.R (config.snapDirOf c.dd) c.γd cl.imgC
+          (fun _ : w64 => iprop(False)) ∗ walUnbornG (GF := GF) g.γbn ∗
         crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) (D4 ++ Dx) tt V' := by
   have hcx := backend.theFs_eq GF (S := Sf) (ok := Of) (has := Hf) (ne := nec)
   iintro Hc1 Hc2 #Hcr Hkept #HH Hsnaps Hraw Hslots Hr HU
@@ -1183,12 +1179,10 @@ theorem dataSnap_crashU (Q : OsState → OsState → Prop) (L L' : GooseLocalGS 
     iapply HA $$ %j %hj.1
   · iintro !> %j %Dt H; unfold dataImgG; iexact H
   · unfold snapCrash.reviveG; iempintro
-  icases dataRaw_splitUnborn L' c cl g $$ HU Hkeep' with ⟨Hna, Ha, HU⟩
+  icases dataRaw_unbornRm L' c cl g $$ HU Hkeep' with ⟨Hraw, HU⟩
   imodintro
   iexists D4
-  iframe Hna Hr HU
-  iintro %γk' _
-  iexact Ha
+  iframe Hraw Hr HU
 
 /-- ((a′), H7-d11 2026-12-09) **Before the birth, when the crash lost the snapshot directory**: the unborn mark back, and the snapshot map's authority to the holder of the
 pin's receipt: if the directory was made, out of its old invariant (`snapCrash.snapDirKeep_takeAuth`: the handle read
@@ -1575,20 +1569,14 @@ theorem dataSnapOpen (L' : GooseLocalGS GF) (c : DataN) (V' : Hist) (hV2 : V'.2 
   iframe Hinv
   iexists (1 : Qp).half; iexact Hcc
 
-/-- **A fresh member's data directory at rest crosses a crash, `member/snap` present** (the fresh-rows lemma's arm 3,
-H7-restcrash 2026-12-09): from `dataIdleFresh_crash12`'s third disjunct (the durable spine `member/snap` at `js`, the
-settled claim on `db` and its file, the snapshot directory raw less its authority) with the new generation's whole
-claims `Js` and the snapshot directory's rights `dataSnapOwnJ` (the data directory's whole call permission: the
-directory's spine is durable, so compLeftRows' (α) takes the spine instead), the made idle arm at `L'`, with the
-spine. The spine resolves at the crashed tree (`osSpineDur_crash`), so the snapshot directory is kept
-(`snapDirKeptR_of`); the `db` file crosses in its own form (`fileInitC_crash`, `fileHoldsMDurC_crash`,
-`fileHoldsMDurS_crash`); the raw snapshot directory crosses at an authority allocated empty here
-(`snapDirRaw_joinNA`, `snapDirRaw_crash` at no images, `snapDirRaw_splitNA`). The arm's records of the data and member
-directories' names (`h`, `hm`) are not tied to its claims (which are on the path's complements), so the new ones are
-the settled records of the path's names. -/
-theorem dataIdleFresh_crash3 (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (D : List Ino) (tt : Bool)
+/-- (D6, d26b 2026-12-11) **`dataIdleFresh_crash3`, the snapshot directory's crash the caller's**: the wand crosses
+the directory into the new generation's raw form, given the crashed tree's lookup, the crash's files outside it, T7's
+`snapDirKeptF` and the new generation's claims on it (from `dataSnapOpen`); the raw idle's crash
+(`dataIdleFresh_crash3`: `snapDirRaw_crash`) or the leftover body's (`dataBody_crash_firstLeft`: its invariant,
+`dataSnap_crashU`). -/
+theorem dataIdleFresh_crash3W (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (D : List Ino) (tt : Bool)
     (V' : Hist) (Js : List Ino) (c : DataN) (cl : DataCl GF) (o : Option backend.Data)
-    (jd js : Ino) (hs : NamesH) (blank : Bool)
+    (jd js : Ino) (hs : NamesH) (blank : Bool) (P : IProp GF)
     (hrd : (c.dd, jd) ∈ c.R) (hss : namesSettled js hs)
     (hfs : ∃ cx, theFs GF = some cx) (hV2 : V'.2 = []) (hw : TreeWf c.R V'.now)
     (hJs : ∀ jm J, V'.now.entry jd go!"member" = some (.dir jm) → V'.now.entry jm go!"snap" = some (.dir J) →
@@ -1602,8 +1590,17 @@ theorem dataIdleFresh_crash3 (Q : OsState → OsState → Prop) (L L' : GooseLoc
       dataSnapOwnJ L' c -∗
       osSpineDur (hG := ⟨G, atCtxD L⟩) jd [go!"member", go!"snap"] js -∗
       osNames (L := atCtxD L) js (.only [go!"db"]) (DFrac.own 1) hs -∗ dataSnapDbIdle L hs blank o -∗
-      snapCrash.snapDirRawNA (hG := ⟨G, atCtxD L⟩) c.R (config.snapDirOf c.dd) ={⊤}=∗
-      ∃ D' : List Ino, dataIdleFresh L' c cl o ∗
+      (∀ Dx : List Ino, ⌜lookupH c.R V' (config.snapDirOf c.dd) = some (.dir js)⌝ -∗
+        ⌜∀ x ∈ Dx, (∀ i, V'.now.entry js (snap.snapDBName i) ≠ some (.file x)) ∧
+          V'.now.entry js go!".touch" ≠ some (.file x)⌝ -∗
+        crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) Dx tt V' -∗
+        snapCrash.snapDirKeptF (hG := ⟨G, atCtxD L⟩) c.R V' (config.snapDirOf c.dd) -∗
+        snapCrash.dirOwnRawR (hG := ⟨G, atCtxD L'⟩) c.R (config.snapDirOf c.dd) js V' -∗
+        ([∗list] i ∈ snap.allW64, snapCrash.slotR (hG := ⟨G, atCtxD L'⟩) c.R (config.snapDirOf c.dd) js V' i) ={⊤}=∗
+        ∃ D4 : List Ino, snapCrash.snapDirRaw (hG := ⟨G, atCtxD L'⟩) c.R (config.snapDirOf c.dd) c.γd cl.imgC
+            (fun _ : w64 => iprop(False)) ∗ P ∗
+          crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) (D4 ++ Dx) tt V') ={⊤}=∗
+      ∃ D' : List Ino, dataIdleFresh L' c cl o ∗ P ∗
         osSpineDur (hG := ⟨G, atCtxD L'⟩) jd [go!"member", go!"snap"] js ∗
         crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) (D' ++ D) tt V' := by
   obtain ⟨⟨Sc, okc, hasc, nec⟩, hcx⟩ := id hfs
@@ -1723,30 +1720,15 @@ theorem dataIdleFresh_crash3 (Q : OsState → OsState → Prop) (L L' : GooseLoc
       isplitr; · ipureintro; exact hi'
       iright; iunfold dataDbLeftAt; iright; iframe Hf; ipureintro; exact hb
   imod Hdb with ⟨%Dd, %hDd, Hdbi', Hr⟩
-  -- the snapshot directory, raw, across the crash at an empty authority
-  imod (ghost_map_alloc_empty (K := w64) (V := Unit) (GF := GF)) with ⟨%γ0, Ha⟩
-  ihave Hraw := snapCrash.snapDirRaw_joinNA (hG := ⟨G, atCtxD L⟩) c.R (config.snapDirOf c.dd) γ0
-    (fun _ _ => iprop(False)) (fun _ => iprop(False)) $$ Hna Ha
+  -- the snapshot directory across the crash (the caller's: its raw form, or its invariant)
   ihave #Hk : iprop(snapCrash.snapDirKeptF (hG := ⟨G, atCtxD L⟩) c.R V' (config.snapDirOf c.dd)) $$ []
   · iunfold snapCrash.snapDirKeptF; iunfold memberCrash.snapDirKeptR at Hkr; iexact Hkr
-  imod snapCrash.snapDirRaw_crash (nec := nec) Q (atCtxD L) (atCtxD L') (Dd ++ D) tt V' hV2 c.R js
-      (config.snapDirOf c.dd) γ0 (fun _ _ => iprop(False)) (fun _ _ => iprop(False))
-      (fun _ => iprop(False)) (fun _ => iprop(False)) hJ (fun x hx => (hDd x hx).1) (fun x hx => (hDd x hx).2)
-      $$ Hraw Hsi [] [] Hk Hr Hdo Hslots
-      with ⟨%D4, Hraw', Hr⟩
-  · iintro !> %j H; iexact H
-  · iintro !> %j %Dt H; iexact H
-  icases snapCrash.snapDirRaw_splitNA (hG := ⟨G, atCtxD L'⟩) c.R (config.snapDirOf c.dd) γ0
-      (fun _ _ => iprop(False)) (fun _ => iprop(False)) iprop(emp) $$ [] [] [] Hraw'
-    with ⟨Hna', -, -⟩
-  · iintro !> %i %Dt - H; iexact H
-  · iintro !> %i - H; iexact H
-  · iempintro
+  imod Hna $$ %(Dd ++ D) %hJ %hDd Hr Hk Hdo Hslots with ⟨%D4, Hna', HP, Hr⟩
   -- the made idle arm at `L'`
   imodintro
   iexists D4 ++ Dd
   rw [List.append_assoc]
-  iframe Hr Hsp'
+  iframe Hr Hsp' HP
   iunfold dataIdleFresh
   iexists jd, (⟨(∅ : Ents).insert go!"member" (.dir jm), [], (∅ : Ents).insert go!"member" (.dir jm)⟩ : NamesH), blank
   isplitr
@@ -1779,12 +1761,66 @@ theorem dataIdleFresh_crash3 (Q : OsState → OsState → Prop) (L L' : GooseLoc
     iframe Hjd' Hjm'
   iframe Hsp' Hcall' HdbN Hdbi' Hna'
 
+
+/-- **A fresh member's data directory at rest crosses a crash, `member/snap` present** (the fresh-rows lemma's arm 3,
+H7-restcrash 2026-12-09): from `dataIdleFresh_crash12`'s third disjunct (the durable spine `member/snap` at `js`, the
+settled claim on `db` and its file, the snapshot directory raw with its authority) with the new generation's whole
+claims `Js` and the snapshot directory's rights `dataSnapOwnJ` (the data directory's whole call permission: the
+directory's spine is durable, so compLeftRows' (α) takes the spine instead), the made idle arm at `L'`, with the
+spine. The spine resolves at the crashed tree (`osSpineDur_crash`), so the snapshot directory is kept
+(`snapDirKeptR_of`); the `db` file crosses in its own form (`fileInitC_crash`, `fileHoldsMDurC_crash`,
+`fileHoldsMDurS_crash`); the raw snapshot directory crosses with its files and authority (`snapDirRaw_crash` at the bare images, D6
+d26b 2026-12-11; until then at an authority allocated empty here, `snapDirRaw_joinNA`/`splitNA`). The arm's records of the data and member
+directories' names (`h`, `hm`) are not tied to its claims (which are on the path's complements), so the new ones are
+the settled records of the path's names. -/
+theorem dataIdleFresh_crash3 (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (D : List Ino) (tt : Bool)
+    (V' : Hist) (Js : List Ino) (c : DataN) (cl : DataCl GF) (o : Option backend.Data)
+    (jd js : Ino) (hs : NamesH) (blank : Bool)
+    (hrd : (c.dd, jd) ∈ c.R) (hss : namesSettled js hs)
+    (hfs : ∃ cx, theFs GF = some cx) (hV2 : V'.2 = []) (hw : TreeWf c.R V'.now)
+    (hJs : ∀ jm J, V'.now.entry jd go!"member" = some (.dir jm) → V'.now.entry jm go!"snap" = some (.dir J) →
+      jd ∈ Js ∧ jm ∈ Js ∧ J ∈ Js)
+    (hsd : config.snapDirOf c.dd = joinPath c.dd [go!"member", go!"snap"])
+    (hfit : ∀ i, PathFits (snap.snapDBPath (config.snapDirOf c.dd) i))
+    (hD : ∀ i ∈ D, ∀ j b, WalFs.TDesc V'.now jd j → V'.now.entry j b ≠ some (.file i)) :
+    ⊢ crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) D tt V' -∗
+      osSharedInv (L := atCtxD L) c.R -∗ osSharedInv (L := atCtxD L') c.R -∗
+      ([∗list] j ∈ Js, osNames (L := atCtxD L') j (.except []) (DFrac.own 1) (namesOf V' j (.except []))) -∗
+      dataSnapOwnJ L' c -∗
+      osSpineDur (hG := ⟨G, atCtxD L⟩) jd [go!"member", go!"snap"] js -∗
+      osNames (L := atCtxD L) js (.only [go!"db"]) (DFrac.own 1) hs -∗ dataSnapDbIdle L hs blank o -∗
+      snapCrash.snapDirRaw (hG := ⟨G, atCtxD L⟩) c.R (config.snapDirOf c.dd) c.γd cl.imgC
+        (fun _ : w64 => iprop(False)) ={⊤}=∗
+      ∃ D' : List Ino, dataIdleFresh L' c cl o ∗
+        osSpineDur (hG := ⟨G, atCtxD L'⟩) jd [go!"member", go!"snap"] js ∗
+        crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) (D' ++ D) tt V' := by
+  obtain ⟨⟨Sc, okc, hasc, nec⟩, hcx⟩ := id hfs
+  have hSc : Sf = Sc := Hf.sem_eq.symm.trans hasc.sem_eq
+  subst hSc
+  obtain rfl : okc = Of := Subsingleton.elim _ _
+  obtain rfl : hasc = Hf := Subsingleton.elim _ _
+  iintro Hr #Hsi #Hsi' HJs Hown #Hsp Hdbn Hdbi Hraw
+  imod dataIdleFresh_crash3W Q L L' D tt V' Js c cl o jd js hs blank iprop(emp) hrd hss hfs hV2 hw hJs hsd hfit hD
+    $$ Hr Hsi Hsi' HJs Hown Hsp Hdbn Hdbi [Hraw] with ⟨%D', Hidle, -, Hsp', Hr⟩
+  · iintro %Dx %hJ %hDx Hr #Hk Hdo Hslots
+    imod snapCrash.snapDirRaw_crash (nec := nec) Q (atCtxD L) (atCtxD L') Dx tt V' hV2 c.R js
+        (config.snapDirOf c.dd) c.γd cl.imgC cl.imgC (fun _ => iprop(False)) (fun _ => iprop(False)) hJ
+        (fun x hx => (hDx x hx).1) (fun x hx => (hDx x hx).2)
+        $$ Hraw Hsi [] [] Hk Hr Hdo Hslots with ⟨%D4, Hraw', Hr⟩
+    · iintro !> %j H; iexact H
+    · iintro !> %j %Dt H; iexact H
+    imodintro; iexists D4; iframe Hraw' Hr
+  imodintro; iexists D'; iframe Hidle Hsp' Hr
+
 /-- (#92 item 4 gap 4) **`first` at a `member/snap` a crashed first start left** (`dataFirstLeft`): the idle's arm-3
 rest crash (`dataIdleFresh_crash3`). The spine resolves at the crashed tree, so the snapshot directory's path resolves
 (the crash's premise `hlk`) and `dataSnapNew` gives the new generation's rights on it and its whole claim, which joins
 `Js`; the abstract state is at rest (`d.pend = none`), so the crash outcome is `d`; the images were never set
 (`dataSnapsB … false`), so the unborn mark and the snapshot map's authority come back as at the lost directory
-(`dataSnaps_unbornLost`); the carry is `first`'s (`dataCarry_first`); the returned idle's tie is the spine. -/
+(`dataSnaps_unbornLost`); the carry is `first`'s (`dataCarry_first`); the returned idle's tie is the spine. (Arm 3, D6
+d26b 2026-12-11) The boot allocated the directory's invariant and set the pin, so the directory crosses from its
+invariant (`dataSnap_crashU`, one-shot keep from T7's `snapDirKeptF` of the durable spine) into the idle's raw form with
+its files and authority; the unborn mark comes back through it. -/
 theorem dataBody_crash_firstLeft (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (D : List Ino) (tt : Bool)
     (V' : Hist) (Js : List Ino) (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs)
     (hfs : ∃ cx, theFs GF = some cx) (hV2 : V'.2 = []) (hw : TreeWf c.R V'.now)
@@ -1812,7 +1848,8 @@ theorem dataBody_crash_firstLeft (Q : OsState → OsState → Prop) (L L' : Goos
   simp only [dataUnbornIn, dataUnbornOut, dataCarryAt]
   iintro Hr #Hcr #Hsi' Hc1 Hc2 HJs Hsn #HH Hb Hun
   iunfold dataFirstLeft at Hb
-  icases Hb with ⟨%blank, %jd, %js, %hs, %b, %hp, Hfr, HKL, ⟨%x, ⟨Hix, -⟩, %hfl⟩, #Hsp, Hdbn, Hdbi, Hna, -, -, -,
+  icases Hun with ⟨Hun, -⟩
+  icases Hb with ⟨%blank, %jd, %js, %hs, %b, %hp, Hfr, HKL, ⟨%x, ⟨Hix, -⟩, %hfl⟩, #Hsp, Hdbn, Hdbi, -, -, -,
     Hsnaps, -⟩
   obtain ⟨hpn, hrd, -, -, -, hss⟩ := hp
   obtain ⟨hxz, -⟩ := hfl
@@ -1842,9 +1879,19 @@ theorem dataBody_crash_firstLeft (Q : OsState → OsState → Prop) (L L' : Goos
   · iapply BigSepL.bigSepL_cons.2
     iframe HJn HJs
   ihave Hdbi := dataSnapDbIdleH_idle L hs blank d.db $$ Hdbi
-  imod dataIdleFresh_crash3 Q L L' D tt V' (js :: Js) c cl d.db jd js hs blank hrd hss hfs hV2 hw hJs' hsd hfit
-    (hD jd hrd) $$ Hr Hsi Hsi' HJs2 Hown Hsp Hdbn Hdbi Hna with ⟨%D', Hidle, #Hsp', Hr⟩
-  imod dataSnaps_unbornLost L c cl g false nec $$ Hc1 Hc2 Hcr HH Hun Hsnaps with Hout
+  imod dataIdleFresh_crash3W Q L L' D tt V' (js :: Js) c cl d.db jd js hs blank (walUnbornG (GF := GF) g.γbn) hrd hss
+    hfs hV2 hw hJs' hsd hfit (hD jd hrd) $$ Hr Hsi Hsi' HJs2 Hown Hsp Hdbn Hdbi [Hc1 Hc2 Hsnaps Hun]
+    with ⟨%D', Hidle, Hout, #Hsp', Hr⟩
+  · iintro %Dx %hJ' %hDx Hr #Hk Hdo Hslots
+    ihave Hkept : iprop(dataKeptW L c V') $$ []
+    · iunfold dataKeptW
+      iintro %dq %j Hp
+      iunfold snapCrash.snapDirKeptF at Hk
+      ihave %h := Hk $$ Hp
+      imodintro; iframe Hp; ipureintro; exact h
+    imod dataSnap_crashU Q L L' Dx tt V' c cl g js nec hV2 hJ' (fun x hx => (hDx x hx).1) (fun x hx => (hDx x hx).2)
+      $$ Hc1 Hc2 Hcr Hkept HH Hsnaps Hdo Hslots Hr Hun with ⟨%D4, Hraw, Hun, Hr⟩
+    imodintro; iexists D4; iframe Hraw Hun Hr
   have hc : dataAbsCrash d d := .inl (by cases d; simp_all)
   imodintro
   iexists d, false, D'
