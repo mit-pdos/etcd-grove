@@ -37468,3 +37468,52 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
 - **State:** no Lean edit; `revokeExpiredLease.lean:230`'s committed `sorry` (`Hinc`) stays. No `Spec/**`, `TopLevelRobustness`,
   `Link` hypothesis or axiom text changed.
 - **Decision:** T-pg103a APPROVED (E, #84 7622687404), recorded 2026-12-11 (pg104): `xPayload`'s `.promote` arm `lessorWp γl id x.ep ∗ ∃ (i : Nat) (σ : LSnap), lessorAt γl i σ ∗ ⌜(σ.1.lookup id).isSome⌝`.
+
+## 2026-12-11 R2: RenewHTTP proved over ClientDo (D2, E #84 7637478512) (stopped: needs `memberNet` on the request path)
+
+- **Spec:** `leasehttp.RenewHTTP.spec` (`Spec/.../lease/leasehttp/RenewHTTP.lean`), the axiom `RenewHTTP.wp_proof`; with
+  it `EtcdServer.LeaseRenew.spec` (pg81 option A), `leasehttp.renewFnOk`, `raftProto`, `http.namesOnlyReq`,
+  `NetNames`/`NetPayload`, and the axiom `etcd_dist.NewPeerHandler_dist.wp_proof` (through `raftHttpNet`). Design:
+  `/shared/tmp/lease-renew-r2.md` (branch `lease-timing-renew/2026-12-11`). SpecPlan: no counterpart of the promise.
+- **Defect:** `RenewHTTP` is an axiom whose nil arm carries no promise, so `LeaseRenew`'s forwarded path cannot give
+  the renewal promise `leaseRenewAsPrimary` now mints (pg81, deferred as option A).
+- **Blocker (found first, before any Lean edit).** `RenewHTTP` over `ClientDo` takes `http.httpProtoAt host P` of the
+  leader's host (as `TimeToLiveHTTP.spec`); its one caller `LeaseRenew` can get it only from `peerAddrsOk γn`
+  (`rafthttp/MemberNet.lean:50`), which today is only inside `rafthttp.memberNet` (`NewServer.specCase`): the request
+  path has `srvPeerUrlsPlain` (`srvPeersOk`) and `transport.peerRtOk` (`srvPeerRt`), neither an address fact. This is
+  "lease 7(b)" Phase B (2026-12-09, #84 7554089587) and T5(b)'s δ ("held until `memberNet`"). Proving `RenewHTTP`
+  alone (exported, unlinked, as `TimeToLiveHTTP`) does not retire the axiom. Per the brief: stopped, no R1 fallback.
+- **Proposed texts (for when Phase B lands; none edited):**
+  1. `NetNames` gains `rnw : GName`; `renewSent Rh γk oτ0 := ghostMapElem Rh.γrnw γk DFrac.discard oτ0` (persistent);
+     `renewRegInv Rh := inv renewRegN (∃ m : GMap GName (Option Nat), ghostMapAuth Rh.γrnw 1 m)`, in `netHttpOk`.
+  2. `NetPayload` gains `renewP : w64 → Rat → w64 → IProp GF` (persistent); `srvNet` sets `renewP id τ0 ttl :=
+     iprop(⌜γk.lm = .revocable⌝ -∗ ⌜lease.xS3⌝ -∗ ∃ e : w64, validUntilUnderK γk id e (promiseUntilK τ0 ttl))` at the
+     cluster's KV names `γk` (`srvNet`'s `SrvRaft` does not carry them today: a parameter or field, to decide).
+  3. `raftProto Rh`'s `req` gains `(⌜R.meth = go!"POST" ∧ R.path = go!"/leases"⌝ → ∃ oτ0 : Option Nat, renewSent Rh γk
+     oτ0 ∗ lease.realTimeLbX oτ0)`; its `resp` gains `(⌜R.meth = go!"POST" ∧ R.path = go!"/leases" ∧ st = W64 200⌝ → □
+     ∀ (c : EtcdPb.LeaseKARespC) (oτ0 : Option Nat), ⌜w = EtcdPb.leaseKARespEnc c ∧ EtcdPb.leaseKARespUfValid c⌝ -∗
+     renewSent Rh γk oτ0 -∗ ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ Rh.γn.N.renewP c.id (τ0 : Rat) c.ttl)` (`realTimeLbX` moved
+     down where rafthttp sees it, text unchanged).
+  4. `http.namesOnlyReq` gains `∧ ¬ (R.meth = go!"POST" ∧ R.path = go!"/leases")` (`RenewHTTP`'s request is of the
+     names-only shape; the `/leases/internal` precedent).
+  5. `leasehttp.RenewHTTP.spec`: binders `+ (host : GoString) (γn : NetNames GF) (oτ0 : Option Nat)`; premises `url =
+     http.urlOf host go!"/leases" → http.urlHostOk host →` (replacing `⌜∃ u, url = u ++ go!"/leases" ∧
+     types.plainPeerURL u⌝`); pre `transport.peerRtOk rt ∗ http.httpProtoAt host (raftProto (netRh γn)) ∗ renewRegInv
+     (netRh γn) ∗ lease.realTimeLbX oτ0` (replacing the `*http.Transport` type fact); nil arm `⌜err = GoInterface.nil⌝ ∗
+     ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ γn.N.renewP id (τ0 : Rat) ttl`; error arms unchanged. Proved over `ClientDo`; the
+     axiom retires (−1).
+  6. `leasehttp.renewFnOk X rf` takes `N` and `oτ0`: pre `+ lease.realTimeLbX oτ0`, post `+ (⌜err = GoInterface.nil⌝ -∗
+     ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ N.renewP id (τ0 : Rat) ttl)`; `LeaseHandler` passes the request's `oτ0` to
+     `leaseRenewAsPrimary` (today `none`).
+  7. `EtcdServer.LeaseRenew.spec` (pg81 (A)): binder `(oτ0 : Option Nat)`, pre `+ lease.realTimeLbX oτ0`, nil arm `+
+     (⌜ρ.kv.lm = .revocable⌝ -∗ ⌜lease.xS3⌝ -∗ ∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ ∃ e : w64, validUntilUnderK ρ.kv id e
+     (promiseUntilK (τ0 : Rat) ttl))`, from both paths.
+- **Axiom texts and exemptions.** `NewPeerHandler_dist.wp_proof`: its post `http.handlerOk (raftHttpNet (netRh γn)) pa
+  …` claims more (decodable `/leases` `200`s carry `γn.N.renewP`) for more request knowledge, and needs `γn.N = srvNet
+  …` at the server's KV names in its pre (`srvNetMember`); its claim is the proved lease route's
+  (`NewPeerHandlerDistProof.lean`). `namesOnlyReq`'s narrowing (text 4) touches every axiom naming it (`Serve_ok`/
+  `Serve_dist`, `goose_adequacy_start`, `bootstrap`'s, `versionHandler.wp_proofRaft`, `peerMemberPromoteHandler`'s raft
+  form, `promoteHTTPOk`): each remaining names-only sender to be shown not to `POST /leases`. `raftProto`'s and
+  `NetNames`/`NetPayload`'s changes reach every dist statement through `httpProtoAt`/`raftHttpNet`.
+- **Status:** stopped (R2, 2026-12-11) before any Lean edit: needs `memberNet` (Phase B).
+- **Decision:** pending (coordinator-E).
