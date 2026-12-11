@@ -322,7 +322,7 @@ commit of the backend `bootstrapBackend` opens is a boot stage, because its cons
 (`bootstrap.go:323`: `cindex.NewConsistentIndex(nil)`; the hooks write no index while it is 0,
 `schema.UnsafeUpdateConsistentIndex`), so the certificate law `kbIcLaw … (fun _ S => ⌜bootStage S⌝)` holds at the
 backend's fresh names. A fact of the server's hooks at boot, not of the data store. -/
-abbrev bootCert.law [GooseExts] {GF : BundledGFunctors} (D : DataUI GF) : Prop :=
+abbrev bootCert.law [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] {GF : BundledGFunctors} (D : DataUI GF) : Prop :=
   ∀ γd, ⊢ D.openCertU γd
 
 end Skel
