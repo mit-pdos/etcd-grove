@@ -53,6 +53,28 @@ theorem srvLentOf_tie (RD : IProp GF) (S : SrvData GF) (c0 : Nat) (s : Loc) :
   rintro s' γr nid c0' ⟨rfl, rfl, h⟩
   exact ⟨S, h⟩
 
+/-- **The member's ticket is monotone in the applied index** (`srvLiveTk`'s ceiling bound `x0 ≤ max c0 ai` weakens with
+`ai`; the other rows do not name it). -/
+theorem srvLiveTkS_mono (s : Loc) (S : SrvData GF) (c0 : Nat) (i J : Fs.Ino) (a a' : w64)
+    (h : uint.Z a ≤ uint.Z a') :
+    srvLiveTkS (GF := GF) s S c0 i J a ⊢ srvLiveTkS s S c0 i J a' := by
+  unfold srvLiveTkS srvLiveTk
+  iintro ⟨Hdd, ⟨%Hr, Hst, Hb, Hwb, Hro, Ha, Hv, ⟨%x0, Ht, %hx0⟩, Hsd, Hstep, Hsync⟩, Himg⟩
+  iframe Hdd Hst Hb Hwb Hro Ha Hv Hsd Hstep Hsync Himg
+  isplitr
+  · ipureintro; exact Hr
+  iexists x0
+  iframe Ht
+  ipureintro
+  have : uint.nat a ≤ uint.nat a' := by word
+  omega
+
+/-- The canonical lent mode's ticket is monotone (`SrvLent.TkMono`, what `applyAll.wp_proofBatch (some L)` takes). -/
+theorem srvLentOf_tkMono (RD : IProp GF) (S : SrvData GF) (c0 : Nat) (s : Loc) :
+    (srvLentOf RD S c0 s).TkMono := by
+  intro i J a a' h
+  exact srvLiveTkS_mono s S c0 i J a a' h
+
 end defs
 
 end EtcdGrove
