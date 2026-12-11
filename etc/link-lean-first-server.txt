@@ -1178,7 +1178,12 @@ bootstrappedCluster__databaseFileMissing: semver_v3_New v3_Version__LessThan
 # (bootstrap restart S4-B, 2026-12-02) one spec of `Finalize` for both cases (moved here from above, after
 # `databaseFileMissing`): the restart's `Recover` on the cluster not yet shared, the PROPOSED folded spec of
 # `Recover` (a hypothesis), the cluster's `Version` (for `databaseFileMissing`'s `clusterVersionMono`)
-membership_RaftCluster__Recover+Folded: ?
+# (d4 M1 recF, 2026-12-11) `Recover` for both its callers: the shared case `Recover.spec`, the owned one on the
+# caller's reader slot (`UnsafeLoad`, `MustReadMembersFromBackend`, `readMembersFromBackend` with `+Tok`)
+schema_membershipBackend__readMembersFromBackend+Tok: backend__ReadTx readTx__RLock readTx__RUnlock readTx__UnsafeForEach schema_UnsafeReadMembers schema_mustParseMemberIDFromBytes schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket
+schema_membershipBackend__MustReadMembersFromBackend+Tok: schema_membershipBackend__readMembersFromBackend+Tok
+membership_RaftCluster__UnsafeLoad+Tok: schema_membershipBackend__ClusterVersionFromBackend schema_membershipBackend__MustReadMembersFromBackend+Tok schema_membershipBackend__DowngradeInfoFromBackend
+membership_RaftCluster__Recover+Folded: membership_RaftCluster__Recover membership_RaftCluster__UnsafeLoad+Tok membership_RaftCluster__buildMembershipMetric v3_MustParse version_MustDetectDowngrade api_UpdateCapability setIsLearnerMetric types_ID__String_ptr zap_Logger__Info zap_String zap_Strings zap_Bool Version__String version_Cluster prometheus_GaugeVec__With
 bootstrappedCluster__Finalize: membership_RaftCluster__ID+O membership_RaftCluster__SetID schema_NewMembershipBackend membership_RaftCluster__SetBackend+Fresh RaftCluster__Members membership_ValidateMaxLearnerConfig RaftCluster__IsIDRemoved etcdserver_bootClusterRows membership_RaftCluster__Recover+Folded RaftCluster__Version bootstrappedCluster__databaseFileMissing
 # (bootstrap restart S3, 2026-11-30) the haveWAL branch's raft record over `MemoryStorage`'s restart arm, and
 # the owned cluster's `Members()` (`bootstrapClusterWithWAL`'s, before any lock invariant). Not linked here:
