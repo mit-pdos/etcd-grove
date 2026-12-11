@@ -30,6 +30,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.WalAreaFresh
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalRestart
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.CompCrashClosed
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.TreeSplitK
+public import GooseLang.Ext.Fs.TreeSharedRoots
 
 @[expose] public section
 
@@ -50,21 +51,22 @@ open Perennial.EtcdGrove.Robust (WalAbs walRepC walAreaInv walAbsCrash)
 /-! ## Auxiliary names -/
 
 /-- The code of the auxiliary names `x` at the index `k` (an injective map into the names). -/
-def auxCode (x : GName × GName × GName) (k : Nat) : GName := (Pos.Countable.encode (x, k)).toNat
+def auxCode (x : GName × GName × GName × GName) (k : Nat) : GName := (Pos.Countable.encode (x, k)).toNat
 
-theorem auxCode_inj {x y : GName × GName × GName} {k l : Nat} (h : auxCode x k = auxCode y l) : x = y ∧ k = l := by
+theorem auxCode_inj {x y : GName × GName × GName × GName} {k l : Nat} (h : auxCode x k = auxCode y l) : x = y ∧ k = l := by
   have h1 : (x, k) = (y, l) := Pos.encode_inj (Pos.Pos_toNat_inj h)
   exact ⟨congrArg Prod.fst h1, congrArg Prod.snd h1⟩
 
 /-- The names that encode the auxiliary names `x`: infinitely many (`encodes_infinite`). -/
-def encodes (x : GName × GName × GName) (γw : GName) : Prop := ∃ k, γw = auxCode x k
+def encodes (x : GName × GName × GName × GName) (γw : GName) : Prop := ∃ k, γw = auxCode x k
 
 open Classical in
-/-- The auxiliary names a store's name `γw` encodes: the crash token's, the seen bit's, the handed bit's. -/
-def auxOf (γw : GName) : GName × GName × GName :=
-  if h : ∃ x, encodes x γw then Classical.choose h else (0, 0, 0)
+/-- The auxiliary names a store's name `γw` encodes: the crash token's, the seen bit's, the handed bit's, the history
+lend's (one-shot, `walHistLendU`). -/
+def auxOf (γw : GName) : GName × GName × GName × GName :=
+  if h : ∃ x, encodes x γw then Classical.choose h else (0, 0, 0, 0)
 
-theorem auxOf_of_encodes {x : GName × GName × GName} {γw : GName} (h : encodes x γw) : auxOf γw = x := by
+theorem auxOf_of_encodes {x : GName × GName × GName × GName} {γw : GName} (h : encodes x γw) : auxOf γw = x := by
   have he : ∃ x, encodes x γw := ⟨x, h⟩
   unfold auxOf
   rw [dite_eq_left_of_eq_true (eq_true he)]
@@ -72,7 +74,7 @@ theorem auxOf_of_encodes {x : GName × GName × GName} {γw : GName} (h : encode
   obtain ⟨l, hl⟩ := Classical.choose_spec he
   exact (auxCode_inj (hl.symm.trans hk)).1
 
-theorem encodes_infinite (x : GName × GName × GName) : PredInfinite (encodes x) := by
+theorem encodes_infinite (x : GName × GName × GName × GName) : PredInfinite (encodes x) := by
   intro xs
   refine Classical.byContradiction fun hne => ?_
   have hsub : ((List.range (xs.length + 1)).map (auxCode x)) ⊆ xs := by
@@ -89,18 +91,17 @@ theorem encodes_infinite (x : GName × GName × GName) : PredInfinite (encodes x
 
 /-! ## The member's WAL location -/
 
-/-- **The member's WAL location** (fixed for the member's life: the start's area, kept by every crash,
-`walInv_crash`'s `W'.roots = R`): its WAL directory, the roots, the WAL area's root and its inode
-(`server/config/config.go:300-352`, `srvWalDirOf`). -/
+/-- **The member's WAL location** (fixed for the member's life: its WAL directory, `srvWalDirOf cfg.DataDir`,
+`server/config/config.go:300-352`). The area's roots, root and root inode are the generation's
+(`memberAreasFresh0`'s existential area; a crash keeps them, `walInv_crash`'s `W'.roots = R`), recorded only as the
+root's membership. -/
 structure WalLoc where
   dir : GoString
-  R : Fs.Roots
-  r : GoString
-  jr : Fs.Ino
 
-/-- The area `a` is at the location `ℓ`. -/
-def WalLoc.ok [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] {GF : BundledGFunctors} (ℓ : WalLoc) (a : WalA GF) : Prop :=
-  a.dir = ℓ.dir ∧ a.R = ℓ.R ∧ a.r = ℓ.r ∧ a.jr = ℓ.jr
+/-- The area `a` is at the location `ℓ`, its root one of its roots. -/
+def WalLoc.ok [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] {GF : BundledGFunctors} (ℓ : WalLoc)
+    (a : WalA GF) : Prop :=
+  a.dir = ℓ.dir ∧ (a.r, a.jr) ∈ a.R
 
 /-! ## The representations -/
 
@@ -193,7 +194,7 @@ bit `b`, the area's crash token, the two bits' halves, and the handed bit's fact
 def storeBody (a : WalA GF) (γw : GName) : IProp GF :=
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iprop(∃ (w : WalAbs) (b c : Bool), walAbsU (GF := GF) γw (1 : Qp).half w ∗ walRunRep a b w ∗ WalFs.walCrashTok ∗
-    ghostVar (auxOf γw).2.1 (1 : Qp).half b ∗ ghostVar (auxOf γw).2.2 (1 : Qp).half c ∗
+    ghostVar (auxOf γw).2.1 (1 : Qp).half b ∗ ghostVar (auxOf γw).2.2.1 (1 : Qp).half c ∗
     ⌜c = true → ∃ md, w = .made md [] 0⌝)
 
 instance storeBody_timeless (a : WalA GF) (γw : GName) : Timeless (storeBody a γw) := by
@@ -215,12 +216,12 @@ def walStoreAt (ℓ : WalLoc) (γw : GName) (b : Bool) : IProp GF :=
 /-- **`isWalStoreU`** (`WalUI`): the store before `Exist`'s `true`, with the handed bit's other half (clear: `Create`
 sets it). -/
 def isWalStoreU (ℓ : WalLoc) (γw : GName) : IProp GF :=
-  iprop(walStoreAt ℓ γw false ∗ ghostVar (auxOf γw).2.2 (1 : Qp).half false)
+  iprop(walStoreAt ℓ γw false ∗ ghostVar (auxOf γw).2.2.1 (1 : Qp).half false ∗ token (GF := GF) (auxOf γw).2.2.2)
 
 /-- **`walSeenU`** (`WalUI`; the linear-seen shape of the fix of 2026-12-11): the store after `Exist`'s `true` (a WAL is
 there, `bootstrap.go:75-89`). -/
 def walSeenU (ℓ : WalLoc) (γw : GName) : IProp GF :=
-  iprop(walStoreAt ℓ γw true ∗ ghostVar (auxOf γw).2.2 (1 : Qp).half false)
+  iprop(walStoreAt ℓ γw true ∗ ghostVar (auxOf γw).2.2.1 (1 : Qp).half false ∗ token (GF := GF) (auxOf γw).2.2.2)
 
 /-- **`walInvU`** (`WalUI`): the store's persistent part, what the keep holds for a crash. -/
 def walInvU (ℓ : WalLoc) (γw : GName) : IProp GF :=
@@ -230,7 +231,7 @@ instance walInvU_persistent (ℓ : WalLoc) (γw : GName) : Persistent (walInvU (
   unfold walInvU; infer_instance
 
 /-- **`walHandedU`** (`WalUI`; design §3's mark): the handed bit's half, set (`Create`'s commit). -/
-def walHandedU (γw : GName) : IProp GF := ghostVar (GF := GF) (auxOf γw).2.2 (1 : Qp).half true
+def walHandedU (γw : GName) : IProp GF := ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half true
 
 instance walHandedU_timeless (γw : GName) : Timeless (walHandedU (GF := GF) γw) := by
   unfold walHandedU; infer_instance
@@ -242,6 +243,13 @@ def walHandleU (ℓ : WalLoc) (γw : GName) (w : Loc) : IProp GF :=
     (letI := h.ext; letI := h.semOk; letI := h.has; letI := h.W
      iprop(Fs.osPathS h.R h.r (DFrac.own 1) h.jr ∗ WalFs.walAreaRes h.jr ∗
        Fs.osCallPerm (Fs.callKey h.R h.r) (1 : Qp).half)))
+
+/-- **`walHistLendU`** (`WalUI`; G2's one-shot lend of the created WAL's history to raft's durable invariant at
+`StartNode`, `bootstrap.go:677-681`; the hSC lead's option (i) of 2026-12-11): the lend's token `γk`, at the open
+WAL `hw` of the member's directory. (Its law, `walU.histLend.law`, and the store's lent arm are still to be written:
+the lent arm's crash needs raft's crash tokens, see the handoff.) -/
+def walHistLendU (ℓ : WalLoc) (γw : GName) (hw : WalH GF) : IProp GF :=
+  iprop(token (GF := GF) (auxOf γw).2.2.2 ∗ ⌜ℓ.ok hw.toWalA⌝)
 
 /-- **`PreW`** (C13; I-W, I-F): the store's crash token `γt`, exclusive and timeless; the handover cell keeps it
 until the handover, the crash spends it closing the store's invariant. -/
@@ -280,6 +288,7 @@ def FW (ℓ : WalLoc) (L : GooseLocalGS GF) : WalUI GF :=
       letI : HeapGS HasLC.hasLC GF := ⟨G, { L with goose_go_local_context := lctx }⟩
       walHandleU ℓ γw w
     walHandedU := walHandedU
+    walHistLendU := walHistLendU ℓ
     M := WalFs.walAuMask \ ↑walStoreUN }
 
 /-- **`ImgR.RestW`** (C1). -/
@@ -329,7 +338,8 @@ theorem walU_alloc (ℓ : WalLoc) (w : WalAbs) (E : CoPset) :
   imod token_alloc (GF := GF) with ⟨%γt, Ht⟩
   imod (ghostVar_alloc (GF := GF) false) with ⟨%γs, Hs⟩
   imod (ghostVar_alloc (GF := GF) false) with ⟨%γc, Hc⟩
-  imod (ghostVar_alloc_strong (GF := GF) w (encodes (γt, γs, γc)) (encodes_infinite (γt, γs, γc))) with ⟨%γw, %hγ, Hw⟩
+  imod token_alloc (GF := GF) with ⟨%γk, Hk⟩
+  imod (ghostVar_alloc_strong (GF := GF) w (encodes (γt, γs, γc, γk)) (encodes_infinite (γt, γs, γc, γk))) with ⟨%γw, %hγ, Hw⟩
   have hx := auxOf_of_encodes hγ
   icases (ghostVar_split_half (GF := GF) γs 1 false).1 $$ Hs with ⟨Hs1, Hs2⟩
   icases (ghostVar_split_half (GF := GF) γc 1 false).1 $$ Hc with ⟨Hc1, Hc2⟩
@@ -352,10 +362,10 @@ theorem walU_alloc (ℓ : WalLoc) (w : WalAbs) (E : CoPset) :
   iexists γw
   isplitl [Hw2]
   · iunfold walAbsU; iexact Hw2
-  isplitl [Hak Hs2 Hc2]
+  isplitl [Hak Hs2 Hc2 Hk]
   · iunfold isWalStoreU
     rw [hx]
-    iframe Hc2
+    iframe Hc2 Hk
     iunfold walStoreAt
     iexists a
     rw [hx]
@@ -531,7 +541,8 @@ def dataIn (L L' : GooseLocalGS GF) (Q : Fs.OsState → Fs.OsState → Prop) (R 
       (∀ jd, (dd, jd) ∈ R → ∀ i ∈ D, ∀ j b, WalFs.TDesc V'.now jd j → V'.now.entry j b ≠ some (.file i))⌝ ∗
     Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) D true V' ∗
     Fs.osSharedInv (L := atCtx L) R ∗ Fs.osSharedInv (L := atCtx L') R ∗
-    Fs.osCallPerm (L := atCtx L') (Fs.callKey R dd) 1 ∗
+    Fs.osCallPerm (L := atCtx L') (Fs.callKey R dd) 1 ∗ Fs.osInv (L := atCtx L') ∗
+    (∃ jd, ⌜(dd, jd) ∈ R⌝ ∗ Fs.osPathS (L := atCtx L') R dd (DFrac.own 1) jd) ∗
     [∗list] j ∈ Js, Fs.osNames (L := atCtx L') j (.except []) (DFrac.own 1) (Fs.namesOf V' j (.except [])))
 
 /-- **The crash glue** (C6's and C8's file-system step; I-W, I-F; adapted from `compCrash_treeClosed`,
@@ -543,16 +554,17 @@ token, the root's durability carried, `dirDurable_crash_keep`), and the represen
 the rest of the tree, the data root's, goes to the data side (`dataIn`). -/
 theorem walU_crashGlue (L L' : GooseLocalGS GF) (ℓ : WalLoc) (Q : Fs.OsState → Fs.OsState → Prop)
     (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st') (V' : Fs.Hist) (dd : GoString) (jd : Fs.Ino)
-    (hd : (dd, jd) ∈ ℓ.R) (hne : dd ≠ ℓ.r) (hr : (ℓ.r, ℓ.jr) ∈ ℓ.R)
+    (Rd : Fs.Roots) (hd : (dd, jd) ∈ Rd) (hne : ∀ r, WalFs.InArea r ℓ.dir go!"wal" → dd ≠ r)
     (hrb : ReceiptBoundLe GF (2 ^ 62)) (henc : ∀ hs, (walSrvMr.encState hs).length < 2 ^ 32)
     (γw : GName) (w : WalAbs) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
     ⊢ walInvU ℓ γw -∗ preW γw -∗ walAbsU (GF := GF) γw (1 : Qp).half w -∗
       crashed (hC := (atCtx L).goose_crashGS) -∗ Fs.osInv (L := atCtx L') -∗
+      Fs.osSharedInv (L := atCtx L) Rd -∗
       Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) [] false V' ={⊤}=∗
-      ∃ w', ⌜walAbsCrash w w'⌝ ∗ walRestW (hG := ⟨G, atCtx L'⟩) ℓ w' ∗ dataIn L L' Q ℓ.R dd V' := by
+      ∃ w', ⌜walAbsCrash w w'⌝ ∗ walRestW (hG := ⟨G, atCtx L'⟩) ℓ w' ∗ dataIn L L' Q Rd dd V' := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
-  iintro #Hwi Hpre Hw #Hcr #Hos Hrest
+  iintro #Hwi Hpre Hw #Hcr #Hos #Hshd Hrest
   iunfold walInvU at Hwi
   icases Hwi with ⟨%a, %hp, #Hsi, #Hai⟩
   iunfold storeInv at Hsi
@@ -570,34 +582,40 @@ theorem walU_crashGlue (L L' : GooseLocalGS GF) (ℓ : WalLoc) (Q : Fs.OsState �
   obtain ⟨hloc, hfne, hfa⟩ := hp
   have hext : a.ext = Sf := a.has.sem_eq.symm.trans Hf.sem_eq
   obtain ⟨ext, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, r, dir, fits, covP⟩ := a
-  obtain ⟨hdir, hR, hr', hjr⟩ := hloc
-  simp only at hdir hR hr' hjr hext hfa
-  subst hdir hR hr' hjr hext
+  obtain ⟨hdir, hr⟩ := hloc
+  simp only at hdir hr hext hfa
+  subst hdir hext
+  have hne := hne r hfa.1
   iunfold Perennial.EtcdGrove.Robust.walAreaInv at Hai
   icases Hai with ⟨#Hinv, #Hsh, #Hdd⟩
-  imod Fs.osSharedInv_rootsOk (L := atCtx L) ℓ.R (E := ⊤) (by simp) $$ Hsh with %hRok
-  imod WalFs.walInv_crash walCodec walCodec_ok walSrvMr Q hQ ⟨G.gooseAllG⟩ (atCtx L) (atCtx L') W ℓ.R ℓ.jr ℓ.r V' []
+  imod Fs.osSharedInv_roots (L := atCtx L) R ⊤ (by simp) $$ Hsh with Hro1
+  imod Fs.osSharedInv_roots (L := atCtx L) Rd ⊤ (by simp) $$ Hshd with Hro2
+  icases Fs.osRoots_agree (L := atCtx L) R Rd $$ Hro1 Hro2 with %hRd
+  subst hRd
+  imod Fs.osSharedInv_rootsOk (L := atCtx L) R (E := ⊤) (by simp) $$ Hsh with %hRok
+  imod WalFs.walInv_crash walCodec walCodec_ok walSrvMr Q hQ ⟨G.gooseAllG⟩ (atCtx L) (atCtx L') W R jr r V' []
     (by simp) ⊤ (by simp) (by simp) $$ Hinv Hcr Hct Hsh Hrest
     with ⟨%W', %s', %D', Hcw, %hp, Hst, -, Hu, Hct', Hbf, Hrest⟩
-  icases WalFs.dirDurable_crash_keep W W' ℓ.r $$ Hcw Hdd with ⟨Hcw, #Hdd'⟩
+  icases WalFs.dirDurable_crash_keep W W' r $$ Hcw Hdd with ⟨Hcw, #Hdd'⟩
   obtain ⟨hWR, -, -, hbd, hdr, hwf, hx, hfr, hD'⟩ := hp
-  imod Fs.crashRest_treeS' Q (atCtx L) (atCtx L') (D' ++ []) V' ℓ.R ⊤ (by simp) $$ Hsh Hrest
+  imod Fs.crashRest_treeS' Q (atCtx L) (atCtx L') (D' ++ []) V' R ⊤ (by simp) $$ Hsh Hrest
     with ⟨%hV2, Hsh', Hrest⟩
   iunfold Fs.osShared at Hsh'
   icases Hsh' with ⟨#Hsh1, #Hab, Hperms, -, Hall⟩
-  imod WalFs.walBootCrash walCodec walCodec_ok walSrvMr (atCtx L') W' ℓ.R ℓ.jr ℓ.r s' V' hV2 hRok hr hwf
+  imod WalFs.walBootCrash walCodec walCodec_ok walSrvMr (atCtx L') W' R jr r s' V' hV2 hRok hr hwf
     hbd hdr (WalFs.bootFo_of hx hfr) hrb henc hWR ⊤ (by simp) $$ Hos Hsh1 Hab Hst Hbf Hall
     with ⟨#Hok', Hres, -, Hall⟩
-  have hjne : jd ≠ ℓ.jr := by
+  have hjne : jd ≠ jr := by
     intro e; subst e
     exact hne (congrArg Prod.fst (FromMathlib.inj_on_of_nodup_map hRok.2.1 hd hr rfl))
-  have hroot : ∀ jd', (dd, jd') ∈ ℓ.R → jd' = jd := fun jd' h' =>
+  have hroot : ∀ jd', (dd, jd') ∈ R → jd' = jd := fun jd' h' =>
     congrArg Prod.snd (FromMathlib.inj_on_of_nodup_map hRok.1 h' hd rfl)
-  icases memberCrash.osCallPerms_two (hG := ⟨G, atCtx L'⟩) ℓ.R dd ℓ.r dd ℓ.r jd ℓ.jr hRok hd hr hne (.inl rfl)
+  icases memberCrash.osCallPerms_two (hG := ⟨G, atCtx L'⟩) R dd r dd r jd jr hRok hd hr hne (.inl rfl)
     (.inl rfl) $$ Hperms with ⟨Hcd, Hcr'⟩
-  imod Fs.osPathS_root (L := atCtx L') ℓ.R ℓ.r ℓ.jr (DFrac.own 1) hr (E := ⊤) (by simp) $$ Hsh1 with Hps
+  imod Fs.osPathS_root (L := atCtx L') R r jr (DFrac.own 1) hr (E := ⊤) (by simp) $$ Hsh1 with Hps
+  imod Fs.osPathS_root (L := atCtx L') R dd jd (DFrac.own 1) hd (E := ⊤) (by simp) $$ Hsh1 with Hpd
   -- the representation at the new generation
-  icases walRunRep_crash (atCtx L') ⟨_, semOk, has, W, Sio, sat, satL, cov, satM, ℓ.R, ℓ.jr, ℓ.r, ℓ.dir, fits, covP⟩ W' b w
+  icases walRunRep_crash (atCtx L') ⟨_, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, r, ℓ.dir, fits, covP⟩ W' b w
     $$ [Hcw Hrep] with ⟨%w', %hwc, Hrep'⟩
   · iframe Hcw Hrep
   imodintro
@@ -606,24 +624,27 @@ theorem walU_crashGlue (L L' : GooseLocalGS GF) (ℓ : WalLoc) (Q : Fs.OsState �
   · ipureintro; exact hwc
   isplitl [Hrep' Hct' Hres Hcr' Hps Hu]
   · iunfold walRestW
-    iexists ⟨_, semOk, has, W', Sio, sat, satL, cov, satM, ℓ.R, ℓ.jr, ℓ.r, ℓ.dir, fits, covP⟩
+    iexists ⟨_, semOk, has, W', Sio, sat, satL, cov, satM, R, jr, r, ℓ.dir, fits, covP⟩
     isplitr [Hrep']
     rotate_left
     · iexact Hrep'
     iunfold walAreaRest
     iframe Hct'
     isplitr
-    · ipureintro; exact ⟨⟨rfl, rfl, rfl, rfl⟩, hfne⟩
+    · ipureintro; exact ⟨⟨rfl, hr⟩, hfne⟩
     isplitr
     · iapply Perennial.EtcdGrove.etcd_dist.Robust.walAreaInv_of_ok L'
-        ⟨_, semOk, has, W', Sio, sat, satL, cov, satM, ℓ.R, ℓ.jr, ℓ.r, ℓ.dir, fits, covP⟩
+        ⟨_, semOk, has, W', Sio, sat, satL, cov, satM, R, jr, r, ℓ.dir, fits, covP⟩
       iframe Hok' Hdd'
     iunfold walAreaFreshAK
     iframe Hok' Hdd' Hres Hcr' Hps Hu
     ipureintro; exact ⟨rfl, hfa⟩
   · iunfold dataIn
-    iexists D' ++ [], WalFs.bootRest V'.now ℓ.jr
-    iframe Hrest Hsh Hsh1 Hcd Hall
+    iexists D' ++ [], WalFs.bootRest V'.now jr
+    iframe Hrest Hsh Hsh1 Hcd Hall Hos
+    isplitr [Hpd]
+    rotate_left
+    · iexists jd; iframe Hpd; ipureintro; exact hd
     ipureintro
     refine ⟨hV2, hwf, ?_, ?_⟩
     · intro jd' hjd'
