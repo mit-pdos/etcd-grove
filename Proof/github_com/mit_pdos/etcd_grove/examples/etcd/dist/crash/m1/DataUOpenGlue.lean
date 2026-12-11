@@ -188,14 +188,16 @@ theorem dbKeepFS_lendD0 (js : Ino) (hs : NamesH) (n : Nat) (blank : Bool) (Dd D0
 /-- **What code brings into the open's update** (`dataFOpenIn` without the overlay): the store's handle, code's halves
 of the view at `first`, of `γk` (unshot) and of the row state `x`, half of the window flag `γwin` at `false` (`dataCodePreU`'s, D3-9),
 the commit invariant's crashed-side token `g.γct` (the mode `mfU g`'s), three later credits, the snapshot directory's
-pin (`snapU`'s), and the client's update `d ↦ openStep d` (I-B, I-F; `bootstrap.go:322-345`). -/
+pin (`snapU`'s), and the client's update `d ↦ openStep d` (I-B, I-F; `bootstrap.go:322-345`), whose opening also
+gives the client's fact `Pα d` on the state (D3-13: `bkPreImageU` of the held backend). -/
 def dataOpenInU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (γd : GName)
-    (x : Ino × DirCl × DataSub × backend.Data) (J0 i1 : Ino) (γk0 : GName) (Q : DA → Unit → IProp GF) : IProp GF :=
+    (x : Ino × DirCl × DataSub × backend.Data) (J0 i1 : Ino) (γk0 : GName) (Pα : DA → Prop)
+    (Q : DA → Unit → IProp GF) : IProp GF :=
   iprop(dataStoreInvU c img g γd ∗ dataView g.toG (.first, J0, i1) ∗
     dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗ ghostVar g.γdr (1 : Qp).half x ∗
     ghostVar g.γwin ((1 : Qp).half) false ∗ token g.γct ∗ £ 3 ∗
     Robust.dataPin g.γps γk0 ∗
-    osAUncX (L := hG.goose_localGS) (fun d => dataAbsU (GF := GF) γd (1 : Qp).half d)
+    osAUncX (L := hG.goose_localGS) (fun d => iprop(dataAbsU (GF := GF) γd (1 : Qp).half d ∗ ⌜Pα d⌝))
       (fun d (_ : Unit) => dataAbsU (GF := GF) γd (1 : Qp).half (openStep d)) Q dataMU)
 
 /-- **Code's witness after the open's commit** (I-B): the store's handle, code's halves of the view at
@@ -208,14 +210,14 @@ def dataOpenWU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataG
 /-- **The open's update at the store** (see the file header). -/
 theorem dataOpenGlueU (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataNU)
     (img : w64 → backend.Data → IProp GF) (g : DataGU) (γd γk0 : GName) (x : Ino × DirCl × DataSub × backend.Data)
-    (J J0 i1 : Ino) (jm : Ino) (cm : DirCl) (h0 : NamesH) (D0 : backend.Data) (Q : DA → Unit → IProp GF)
+    (J J0 i1 : Ino) (jm : Ino) (cm : DirCl) (h0 : NamesH) (D0 : backend.Data) (Pα : DA → Prop) (Q : DA → Unit → IProp GF)
     (hx : x.2.2.1 = some (jm, cm, some (J, h0))) (hcd : ∀ h, x.2.1 ≠ DirCl.whole h)
     (hfile : h0.cur !! go!"db" = none ∨ ∃ i, h0.cur !! go!"db" = some (.file i))
     (hD0n : h0.cur !! go!"db" = none → D0 = ∅) (hD0f : (∃ i, h0.cur !! go!"db" = some (.file i)) → D0 = x.2.2.2)
     (hfs : ∃ cf, theFs GF = some cf) (Qu : Option (Nat × Nat × Ino) × Ino → IProp GF)
     (hQu : ∀ (y : Option (Nat × Nat × Ino) × Ino) (x' : Ino × DirCl × DataSub × backend.Data),
       dataOpenWU c img g γd x' J y.2 Q ⊢ Qu y) :
-    dataOpenInU c img g γd x J0 i1 γk0 Q ⊢
+    dataOpenInU c img g γd x J0 i1 γk0 Pα Q ⊢
       dataOpenUpdC (dataBkPath cfg) J h0 D0 KBu ICu Outu g.γgic g.γgout g.γct Qu (dataFPn J) := by
   obtain ⟨cf, hcf0⟩ := hfs
   -- the program's instances are the ones in scope (`FsCtx` is a subsingleton)
@@ -229,7 +231,7 @@ theorem dataOpenGlueU (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
   iintro Hin %P %W %Pk HPn
   iunfold dataFPn at HPn
   icases HPn with ⟨%hcoh, %n', #Hcl, %hwb⟩
-  iapply Fs.osAUnc_coiter _ _ _ (dataOpenInU c img g γd x J0 i1 γk0 Q) _ $$ [] Hin
+  iapply Fs.osAUnc_coiter _ _ _ (dataOpenInU c img g γd x J0 i1 γk0 Pα Q) _ $$ [] Hin
   iintro !> Hin
   unfold Fs.osAUncPre
   iintro Hnc
@@ -308,7 +310,7 @@ theorem dataOpenGlueU (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
   imod (fupd_mask_subseteq (dataMU_sub_openU (dataBkPath cfg))) with Hmc
   ihave Hacc := osAUncX_unfold _ _ _ dataMU $$ Hau
   unfold osAUncXPre
-  imod Hacc $$ Hnc with ⟨%d0, Hα, Hnc, Hcl⟩
+  imod Hacc $$ Hnc with ⟨%d0, ⟨Hα, %hpα⟩, Hnc, Hcl⟩
   icases dataAbsU_agree γd _ _ _ _ $$ Hα Hw with %hd0
   subst hd0
   -- the row's file, lent; the payload `KBu` at `D0` (a boot stage)
@@ -327,7 +329,10 @@ theorem dataOpenGlueU (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
     iintro ⟨Hn2, Hf, -⟩
     imod Hback $$ Hf with Hkf
     icases Hcl with ⟨Hab, -⟩
-    imod Hab $$ Hα with Hau
+    imod Hab $$ [Hα] with Hau
+    · try simp only
+      isplitl [Hα]; · iexact Hα
+      ipureintro; exact hpα
     imod Hmc with -
     imod Hclose $$ [Hw Hrm Hcd Hcm Hn2 Hdr2 Hkf Hγk Hvb Hsn Hau' Hwb] with -
     · inext; ileft

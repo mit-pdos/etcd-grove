@@ -158,18 +158,19 @@ theorem existHalfPre_openU [FsNoErrAll] (cfg : go_etcd_io.etcd.server.v3.config.
 (`dataOpenGlueU`) and code's claim in the open's form, through `dataOpen0KC` at the boot-stage mode. -/
 theorem dataBkNewFileU [FsNoErrAll] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataNU)
     (img : w64 → backend.Data → IProp GF) (g : DataGU) (γd γk0 : GName) (x : Ino × DirCl × DataSub × backend.Data)
-    (J0 i1 jm : Ino) (cm : DirCl) (js : Ino) (hs : NamesH) (D0 : backend.Data) (Q : DA → Unit → IProp GF)
+    (J0 i1 jm : Ino) (cm : DirCl) (js : Ino) (hs : NamesH) (D0 : backend.Data) (Pα : DA → Prop)
+    (Q : DA → Unit → IProp GF)
     (hx : x.2.2.1 = some (jm, cm, some (js, hs))) (hcd : ∀ h, x.2.1 ≠ DirCl.whole h)
     (hfile : hs.cur !! go!"db" = none ∨ ∃ i, hs.cur !! go!"db" = some (.file i))
     (hD0n : hs.cur !! go!"db" = none → D0 = ∅) (hD0f : (∃ i, hs.cur !! go!"db" = some (.file i)) → D0 = x.2.2.2)
     (hfs : ∃ cf, theFs GF = some cf) (hnf : cfg.UnsafeNoFsync' = false) :
-    dataOpenInU c img g γd x J0 i1 γk0 Q ∗ dataStoreInvU c img g γd ∗ □ dataFPn js hs ⊢
+    dataOpenInU c img g γd x J0 i1 γk0 Pα Q ∗ dataStoreInvU c img g γd ∗ □ dataFPn js hs ⊢
       bootstrapBackend.existHalfPre (dataBkPath cfg) (.only [go!"db"]) js (1 : Qp).half hs -∗
       ∀ (P : BParams) (W Pk : BNames → IProp GF),
         newFileM (dataBkPath cfg) cfg.UnsafeNoFsync' D0 (bkQuU c img g γd Q js) (bkQoU cfg c img g γd Q js)
           P W Pk (mfU g) := by
   iintro ⟨Hin, #Hs, #HPn⟩ Hpre
-  ihave Hupd := dataOpenGlueU cfg c img g γd γk0 x js J0 i1 jm cm hs D0 Q hx hcd hfile hD0n hD0f hfs
+  ihave Hupd := dataOpenGlueU cfg c img g γd γk0 x js J0 i1 jm cm hs D0 Pα Q hx hcd hfile hD0n hD0f hfs
     (bkQuU c img g γd Q js) (fun y x' => by unfold bkQuU bkAU; iintro H; iexists x'; iexact H) $$ Hin
   ihave Hn0 := existHalfPre_openU cfg js hs (dataFPn js) hfile $$ [Hpre]
   · iframe Hpre HPn
@@ -184,6 +185,126 @@ theorem dataBkNewFileU [FsNoErrAll] (cfg : go_etcd_io.etcd.server.v3.config.Serv
     (config.snapDirOf cfg.DataDir') hnf rfl (bkAU c img g γd Q js) (bkQuU c img g γd Q js) (bkQoU cfg c img g γd Q js)
     (fun _ => by unfold bkQuU; exact .rfl) (fun _ => by unfold bkQoU; exact .rfl) (dataFPn js)
   iframe Hn0 Hst Hsy Hgic Hgout Hupd
+
+theorem dataMU_sub_topU : dataMU ⊆ (⊤ : CoPset) \ ↑Robust.dataN := by
+  intro q hq
+  exact Iris.Std.LawfulSet.mem_diff.2 ⟨CoPset.mem_full, fun hn => dataN_disj_dataMU q ⟨hn, hq⟩⟩
+
+/-- **The held backend is a pre-`Create` image, read at the entry** (I-F, D3-13/D3-15; `bootstrap.go:101`, no WAL): the
+client's update, peeked at a `notCrashed` step and aborted, says every backend of the state (`db` or pending) is a
+pre-image (`hPα`); the body at `first` (code's `γk` half refutes `opened`/`moved`, the view the spine arm, the pin
+`bootstrapSnapshot`'s window, code's `γwin` half `removeBackendDurably`'s: the body's state is the abstract one) ties the
+row's data `x.2.2.2` to it (`dataFirstTie`: `db`'s data, `∅` at none, or the pending one). Read only. -/
+theorem dataBkPreEntryU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (γd γk0 : GName)
+    (x : Ino × DirCl × DataSub × backend.Data) (J0 i1 : Ino) (Pα : DA → Prop) (Q : DA → Unit → IProp GF)
+    (hPα : ∀ d, Pα d → ∀ D0, (d.db = some D0 ∨ d.pend = some D0) → bkImage.bkPreImage D0) :
+    ⊢ dataStoreInvU c img g γd -∗ Robust.dataPin g.γps γk0 -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+      dataView g.toG (.first, J0, i1) -∗
+      dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) -∗ ghostVar g.γdr (1 : Qp).half x -∗
+      ghostVar g.γwin ((1 : Qp).half) false -∗
+      osAUncX (L := hG.goose_localGS) (fun d => iprop(dataAbsU (GF := GF) γd (1 : Qp).half d ∗ ⌜Pα d⌝))
+        (fun d (_ : Unit) => dataAbsU (GF := GF) γd (1 : Qp).half (openStep d)) Q dataMU ={⊤}=∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ dataView g.toG (.first, J0, i1) ∗
+      dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗ ghostVar g.γdr (1 : Qp).half x ∗
+      ghostVar g.γwin ((1 : Qp).half) false ∗
+      osAUncX (L := hG.goose_localGS) (fun d => iprop(dataAbsU (GF := GF) γd (1 : Qp).half d ∗ ⌜Pα d⌝))
+        (fun d (_ : Unit) => dataAbsU (GF := GF) γd (1 : Qp).half (openStep d)) Q dataMU ∗
+      ⌜bkImage.bkPreImage x.2.2.2⌝ := by
+  iintro #Hs #Hpin Hnc Hvw Hk Hdr Hwin0 Hau
+  ihave #Hs' := Hs
+  iunfold dataStoreInvU at Hs'
+  icases Hs' with ⟨#Hinv, -, -, -⟩
+  imod inv_acc CoPset.subseteq_top $$ Hinv with ⟨Hi, Hclose⟩
+  imod Hi with (Hrep | ⟨#Hcr, -⟩)
+  rotate_left
+  · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+  iunfold dataRepU at Hrep
+  icases Hrep with ⟨%d, Hw, Hrest⟩
+  iunfold dataRestU at Hrest
+  icases Hrest with ⟨%hok, Hrm, %ph, Hb⟩
+  rcases ph with _ | _ | _ | _ | _ | _ | _
+  rotate_left
+  · simp only [dataBodyU]
+    icases Hb with ⟨%blank, %jd, %cd, %ms, %n, %Dd, %i0, %Dl, %Dc, -, -, Hop, -⟩
+    rcases ms with _ | ⟨jm', cm', _ | ⟨js', hs'⟩⟩
+    · simp only [Robust.dataDbOpened]; iexfalso; iexact Hop
+    · simp only [Robust.dataDbOpened]; iexfalso; iexact Hop
+    · simp only [Robust.dataDbOpened]
+      icases Hop with ⟨-, %γo, -, -, -, -, Hk', -⟩
+      icases dghostVar_agree g.γk _ _ _ _ $$ Hk Hk' with %he
+      cases he
+  · simp only [dataBodyU]
+    icases Hb with ⟨%blank, %jd, %cd, %ms, %n, %Dd, %J', %i0, %Dl, %Dc, -, -, -, -, -, Hk', -⟩
+    icases dghostVar_agree g.γk _ _ _ _ $$ Hk Hk' with %he
+    cases he
+  all_goals try (simp only [dataBodyU]; iexfalso; iexact Hb)
+  simp only [dataBodyU]
+  icases Hb with (⟨%blank, %jd, %cd, %ms, %n, %Dd, %a, %w, %htie, Hdirs, Hdbf, Hsn, Hau', Hwin⟩ | HL)
+  rotate_left
+  · iexfalso
+    iunfold dataFirstLeftU at HL
+    icases HL with ⟨%blank, %jd, %js, %hs, %a, %n, %hs0, -, -, -, -, -, -, -, ⟨%J, %i0, Hv⟩, -⟩
+    icases Robust.dataView_agree g.toG _ _ $$ Hvw Hv with %hv
+    simp at hv
+  rcases w with _ | _
+  rotate_left
+  · iexfalso
+    isimp only [dataSnapsWU, ↓reduceIte] at Hsn
+    iapply dataPinQU_pinned g.γps γk0
+    iframe Hpin Hsn
+  -- `removeBackendDurably`'s window closed: the body's state is the abstract one
+  iunfold dataWinU at Hwin
+  icases Hwin with ⟨%wf, Hwb, %hwf⟩
+  icases ghostVar_agree g.γwin _ _ _ _ $$ Hwin0 Hwb with %hwe
+  subst hwe
+  have haa := hwf rfl
+  iunfold dataDirsFU at Hdirs
+  icases Hdirs with ⟨%hdirs, Hcd, Hsr, #Hcn, Hdr2, %hmt⟩
+  icases ghostVar_agree g.γdr _ _ _ _ $$ Hdr Hdr2 with %hxe
+  -- the client's fact, peeked
+  imod (fupd_mask_subseteq dataMU_sub_topU) with Hmc
+  ihave Hacc := osAUncX_unfold _ _ _ dataMU $$ Hau
+  unfold osAUncXPre
+  imod Hacc $$ Hnc with ⟨%d0, ⟨Hα, %hpα⟩, Hnc, Hcl⟩
+  icases dataAbsU_agree γd _ _ _ _ $$ Hα Hw with %hd0
+  subst hd0
+  icases Hcl with ⟨Hab, -⟩
+  imod Hab $$ [Hα] with Hau
+  · try simp only
+    isplitl [Hα]; · iexact Hα
+    ipureintro; exact hpα
+  imod Hmc with -
+  have hpre : bkImage.bkPreImage Dd := by
+    have hft := htie.2.1
+    rw [haa] at hft
+    rcases hft with ⟨h1, -⟩ | ⟨-, h2⟩
+    · simp only [DA.toAbs] at h1
+      rcases hdb : d0.db with _ | D'
+      · rw [hdb] at h1; simp only [Option.getD_none] at h1; subst h1; exact .inl rfl
+      · rw [hdb] at h1; simp only [Option.getD_some] at h1; subst h1; exact hPα d0 hpα _ (.inl hdb)
+    · exact hPα d0 hpα _ (.inr h2)
+  imod Hclose $$ [Hw Hrm Hcd Hsr Hdr2 Hdbf Hsn Hau' Hwb] with -
+  · inext; ileft
+    iunfold dataRepU; iexists d0; iframe Hw
+    iunfold dataRestU
+    isplitr; · ipureintro; exact hok
+    iframe Hrm
+    iexists DataPh.first
+    simp only [dataBodyU]
+    ileft
+    iexists blank, jd, cd, ms, n, Dd, a, false
+    isplitr; · ipureintro; exact htie
+    iframe Hdbf Hsn Hau'
+    isplitl [Hcd Hsr Hdr2]
+    · iunfold dataDirsFU
+      iframe Hcd Hsr Hcn Hdr2
+      ipureintro; exact ⟨hdirs, hmt⟩
+    iunfold dataWinU; iexists false; iframe Hwb; ipureintro; exact hwf
+  imodintro
+  iframe Hnc Hvw Hk Hdr Hwin0 Hau
+  ipureintro
+  subst hxe
+  exact hpre
 
 end input
 
