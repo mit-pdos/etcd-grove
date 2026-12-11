@@ -38,7 +38,7 @@ namespace Robust
 
 open Iris Iris.BI Net go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
 open Perennial.EtcdGrove.Robust (walBootF CoupleCtx walUnbornG_alloc walNoPendG_alloc walRepR walHdlP walStoreN walStore WalAbs DataAbs DataN DataCl WalFresh DbFresh phaseOk freshTie walRepC dataFresh
-  dataIdle dataIdleFresh dataCarry dataKBLeft dataSnapsC)
+  dataIdle dataIdleFresh dataCarry dataKBLeft)
 
 /-! ## The WAL area at a first start -/
 
@@ -456,9 +456,8 @@ theorem compLife_alloc (L : GooseLocalGS GF) (cl : DataCl GF) (R : Fs.Roots) (rw
   · rw [DFrac.op_own, Qp.half_add_half]; iexact Hf
   imod mono_nat_own_alloc (GF := GF) 0 with ⟨%γix, Hix, -⟩
   imod mono_nat_own_alloc (GF := GF) 0 with ⟨%γrm, Hrm, -⟩
-  imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := backend.Data) with ⟨%γs, Hs⟩
   imodintro
-  iexists ⟨⟨R, rw, dd, γs, γd, γf, γix, γrm⟩, γwf, γkb⟩
+  iexists ⟨⟨R, rw, dd, γd, γf, γix, γrm⟩, γwf, γkb⟩
   isplitr
   · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl⟩
   iframe Hw1 Hw2
@@ -474,24 +473,14 @@ theorem compLife_alloc (L : GooseLocalGS GF) (cl : DataCl GF) (R : Fs.Roots) (rw
       ipureintro
       exact ⟨DbFresh.absent, ⟨rfl, rfl⟩, fun _ h _ => h⟩ -- (D10 carry guard, applied by H7)
     iapply Perennial.EtcdGrove.Robust.dataKBLeft_gone cl (d := DataAbs.empty) rfl $$ Ho
+  iexists 0
   isplitl [Hix Hrm]
-  · iexists 0
-    isplitl [Hix Hrm]
-    · unfold Perennial.EtcdGrove.Robust.dataFloorA
-      iframe Hix
-      iexists 0
-      iframe Hrm
-      ipureintro; exact Nat.zero_le _
-    ipureintro; exact ⟨(fun D hD => by simp [DataAbs.empty] at hD), (fun _ => Nat.zero_le _), (fun _ => rfl)⟩
-  iunfold dataSnapsC
-  ileft
-  iexists (∅ : GMap w64 backend.Data)
-  iframe Hs
-  isplitr
-  · ipureintro; intro i D hD; simp [DataAbs.empty] at hD
-  simp only [DataAbs.empty]
-  iapply BigSepM.bigSepM_empty.2
-  iempintro
+  · unfold Perennial.EtcdGrove.Robust.dataFloorA
+    iframe Hix
+    iexists 0
+    iframe Hrm
+    ipureintro; exact Nat.zero_le _
+  ipureintro; exact ⟨(fun D hD => by simp [DataAbs.empty] at hD), (fun _ => Nat.zero_le _), (fun _ => rfl)⟩
 
 end data
 

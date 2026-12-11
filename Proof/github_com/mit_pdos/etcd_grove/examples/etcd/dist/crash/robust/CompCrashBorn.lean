@@ -300,14 +300,14 @@ theorem dataCarry_bornRows (C : MemberCl) (id : w64) (L L' : GooseLocalGS GF) (c
       ∃ D : backend.Data, ⌜d'.db = some D⌝ ∗ □ (∃ γm : GName, compRestD (hG := ⟨G, atCtx L⟩) C id γm D) := by
   unfold Perennial.EtcdGrove.Robust.dataCarry
   simp only [↓reduceIte]
-  iintro ⟨⟨#Hb, %D, %hD, Hkb⟩, Hx, Hs⟩
+  iintro ⟨⟨#Hb, %D, %hD, Hkb⟩, Hx⟩
   icases sep_keep_pers (hG := ⟨G, atCtx L⟩) (hKB D D) $$ Hkb with ⟨Hkb, #Hr⟩
-  isplitl [Hkb Hx Hs]
+  isplitl [Hkb Hx]
   · isplitl [Hkb]
     · isplitr; · iexact Hb
       iexists D; isplitr; · ipureintro; exact hD
       iexact Hkb
-    iframe Hx Hs
+    iexact Hx
   · iexists D; isplitr; · ipureintro; exact hD.1
     iexact Hr
 

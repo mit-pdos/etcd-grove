@@ -286,8 +286,8 @@ def bootRestartS.recover (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.
       a.dir = srvWalDirOf cfg.DataDir' ∧
       (∀ w, Timeless (X w)) ∧ walDropStable X ∧
       -- the data store's backend at `D`, and the WAL snapshot's image `Ds` live, its data index not below the
-      -- backend's (`dataRecLaw`'s premises, DATA-REC; D13 (1a), applied by H7: the image's registry fact
-      -- `dataRegAt` in the pre, in place of `d.snaps !! j = some Ds`)
+      -- backend's (`dataRecLaw`'s premises, DATA-REC; D13 (1a), applied by H7; D26 (b) D3, #92 7609291060,
+      -- 2026-12-11: the registry fact `dataRegAt` is gone from the pre, with the registry `γs`)
       d.db = some D ∧ dbLive Ds ∧ cl.idx D ≤ cl.idx Ds ∧
       -- (#92 H7-lend2 2026-12-09, ledger "bootRestartS.kept/.recover tie the data store") the data store is the member's:
       -- its directory `cfg.DataDir'` and its snapshot directory's invariant at the member's location (`dataRevTake`'s
@@ -317,8 +317,6 @@ def bootRestartS.recover (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.
         dataKp g cl IC1 Out1 gic1 gout1 γo1 ∗
         -- the client's payload move to the image (`dataRecLaw`'s, from the image's certificate)
         dataKBRen cl Ds ∗
-        -- (D13 (1a), applied by H7) the image `Ds` in the data component's registry at `j` (the snapshot take's)
-        dataRegAt dc j Ds ∗
         (□ ∀ i : Fs.Ino, bootIcLaw γ.cl (bootP (storage.openLimit cfg))
           (.crash i cl.KBc IC0 Out0 gic0 gout0 γo rfl cl.hKBt)) ∗
         (□ ∀ i : Fs.Ino, bootIcLaw γ.cl (bootP (storage.openLimit cfg))
@@ -482,8 +480,9 @@ snapshot directory's bare handle at the data store's images `dataImgG` and remov
 and birth certificate, and the generation's take token at its boot floor `cn ≤ idx D ≤ i < j` (`Rk`; (β′),
 H7-restcrash 2026-12-09, applied by H7: was the member's counter `γm`), the take inside the store (`dataSnapTake`:
 the token's half pins the store's floor, the removal counter raised past `j` inside the store), the generation's birth
-mark (`dataRmG`'s guard) and the client's payload move `dataKBRev`: the image's registry fragment and certificate
-(`dataImgG_parts`), the latter at `srvImageM γ` (`dataClAt`) giving the meta keys and the committed pair
+mark (`dataRmG`'s guard) and the client's payload move `dataKBRev`: the image's certificate
+(`dataImgG_parts`; D26 (b) D3, #92 7609291060, 2026-12-11: the registry fragment is gone, the take's mark carries
+the image's data), at `srvImageM γ` (`dataClAt`) giving the meta keys and the committed pair
 (`srvImageM_meta`) and, at `j ≠ 0`, `dbLive` and the index (`dataImgRec_of_srvImageM`), so `dataRecLaw` at `(j, Dj)`. -/
 theorem dataRevTake (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (dc : DataN) (cl : DataCl GF)
     (g : DataG) (γt : GName) (d : DataAbs) (J i0 : Fs.Ino) (D : backend.Data)
@@ -513,7 +512,7 @@ theorem dataRevTake (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : 
   -- (M′ C2) the lent take: the mark at the store's directory, code's half of the name's claim (`snapHeldQ … ½`)
   imod dataSnapTake dc cl g γt j cn hcj $$ Hlc Hds Hbo Hbn Hsb' Hsv Htf Hnc
     with ⟨Hnc, %Dj, %js, %ii, #Hmk, Hheld, #HimgJ⟩
-  ihave ⟨#Hreg, #Hc⟩ := dataImgG_parts dc cl g j Dj $$ HimgJ
+  ihave #Hc := dataImgG_parts dc cl g j Dj $$ HimgJ
   have hj0 : j ≠ W64 0 := by
     intro h
     have h1 := hj.1
@@ -532,7 +531,7 @@ theorem dataRevTake (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : 
   -- (D10 R1) no `idx D ≤ idx Dj` for the move any more: its bound is at the payload's current data (`hTie`)
   ihave #Hrec := dataRecLawL cfg dc cl g γt d J i0 D IC0 IC1 Out0 Out1 gic0 gout0 γo gic1 gout1 γo1 j Dj
     (config.snapDirOf cfg.DataDir') js (fun i' => iprop(⌜i' = ii⌝)) hnf (backendPath_child cfg) hdd.symm hdb hrec.1
-    hjD hDj (fun D' m hm => by rw [hx D', bkImage.metaIdxOf_encMeta hm.1]) $$ [$Hmv $Hreg $Hmk]
+    hjD hDj (fun D' m hm => by rw [hx D', bkImage.metaIdxOf_encMeta hm.1]) $$ [$Hmv $Hmk]
   imodintro
   iframe Hnc
   iexists Dj, iprop(True), (1 : Qp).half, some (1 : Qp).half, js, (fun i' => iprop(⌜i' = ii⌝))
@@ -990,7 +989,7 @@ theorem bootRestartS.recover_holds
   iintro %Φ
   ihave Hc2 := Hc $$ %(fun v => iprop(|NC={⊤}=> Φ v))
   icases Hc2 with #Hc2
-  iintro !> ⟨Hzap, Hfg, Hvoff, Hro, Hreg, Hw, Hq, Hq2, #Hst, #Hai, Hfh, Harea, #Htp, Hsh, Hcl, Hin, HKp, HKB, #HrgJ, #Hl0, #Hl1, Hdirs,
+  iintro !> ⟨Hzap, Hfg, Hvoff, Hro, Hreg, Hw, Hq, Hq2, #Hst, #Hai, Hfh, Harea, #Htp, Hsh, Hcl, Hin, HKp, HKB, #Hl0, #Hl1, Hdirs,
     ⟨%hsd, Hpre, Hγm⟩, #Hbn, #Hkr, Htok⟩ HΦ
   ihave Hw : walRWQ γw γk γhw γhw2 o $$ [Hw Hq]
   · iunfold walRWQ; iframe Hw Hq
@@ -1005,7 +1004,7 @@ theorem bootRestartS.recover_holds
   ihave #Hstop := dataStop cfg dc cl g γt d J i0 D γo
   ihave #Hrec := dataRecLaw cfg dc cl g γt d J i0 D IC0 IC1 Out0 Out1 gic0 gout0 γo gic1 gout1 γo1 j Ds
     (config.snapDirOf cfg.DataDir') hnf (backendPath_child cfg) hdb hDs hidx
-    (fun D' m hm => by rw [hcl.2 D', bkImage.metaIdxOf_encMeta hm.1]) $$ [$HKB $HrgJ]
+    (fun D' m hm => by rw [hcl.2 D', bkImage.metaIdxOf_encMeta hm.1]) $$ HKB
   iapply wp_ncfupd_post _ _ rfl
   iapply Hc2 $$ [Hzap Hfg Hvoff Hro Hreg HMc Hw Hfh Harea Hsh Hcl Hin HKp Hdirs Hpre Hγm Htake Htok]
   · iframe Hzap Hfg Hvoff Hro Hreg HMc Hw Hfh Harea Htp Hsh HKp Hdirs Htok Hγm

@@ -334,29 +334,27 @@ not-born arm's resource `compX.unborn` and the data body's images before `member
 hold together, built from one allocation of raft's snapshot map `γd` (`C.γ.snapLoc id`, whole and empty: what
 `slotProtoF` gives the member), the images' map allocated fresh, the snapshot directory's pin fresh and unset (its other
 half returned, the handles' registry's). Non-vacuity of the pair since `dataSnapsB … false` holds no authority on `c.γd`;
-before item (5) both held `ghostMapAuth γd 1 ∅`, so no state had both. -/
+before item (5) both held `ghostMapAuth γd 1 ∅`, so no state had both. (D26 (b) D4, #92 7609291060, 2026-12-11) No
+images' map any more: `dataSnapsB … false` is the unset pin alone, and `c` is `c0`. -/
 theorem compX_unborn_snapsB (C : MemberCl) (id : w64) (c0 : Perennial.EtcdGrove.Robust.DataN)
     (g0 : Perennial.EtcdGrove.Robust.DataG) (γrl : GName) (hd : C.γ.snapLoc id = some c0.γd) :
     ⊢ raftState C.γ.cl id RaftState.init -∗ ghostMapAuth c0.γd 1 (∅ : GMap w64 Unit) ==∗
       ∃ (c : Perennial.EtcdGrove.Robust.DataN) (g : Perennial.EtcdGrove.Robust.DataG),
         ⌜c.γd = c0.γd ∧ c.R = c0.R ∧ c.dd = c0.dd⌝ ∗
         Perennial.EtcdGrove.Robust.dataPinNone GName g.γps ∗
-        Perennial.EtcdGrove.Robust.dataSnapsB c g false DataAbs.empty ∗ (compX C id c g γrl).unborn := by
+        Perennial.EtcdGrove.Robust.dataSnapsB c g false ∗ (compX C id c g γrl).unborn := by
   iintro Hr Hd
-  imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := backend.Data) with ⟨%γs, Hs⟩
   imod dghostVar_alloc (GF := GF) (none : Option GName) with ⟨%γps, Hp⟩
   icases dghostVar_split γps (none : Option GName) (DFrac.own (1 : Qp).half) (DFrac.own (1 : Qp).half) $$ [Hp]
     with ⟨Hp1, Hp2⟩
   · rw [DFrac.op_own, Qp.half_add_half]; iexact Hp
   imodintro
-  iexists { c0 with γs := γs }, { g0 with γps := γps }
+  iexists c0, { g0 with γps := γps }
   isplitr; · ipureintro; exact ⟨rfl, rfl, rfl⟩
   isplitl [Hp1]; · unfold Perennial.EtcdGrove.Robust.dataPinNone; iexact Hp1
-  isplitl [Hp2 Hs]
+  isplitl [Hp2]
   · simp only [Perennial.EtcdGrove.Robust.dataSnapsB, Bool.false_eq_true, ↓reduceIte]
-    isplitr; · ipureintro; rfl
-    isplitl [Hp2]; · unfold Perennial.EtcdGrove.Robust.dataPinNone; iexact Hp2
-    iexists ∅; iexact Hs
+    unfold Perennial.EtcdGrove.Robust.dataPinNone; iexact Hp2
   simp only [compX]
   isplitl [Hr]; · ileft; iexact Hr
   iexists c0.γd
