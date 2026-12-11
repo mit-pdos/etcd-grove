@@ -662,6 +662,50 @@ theorem dataRmAUFx [go.BasicIntoValInj] (c : DataNU) (img : w64 → backend.Data
     · iexact Hx
     · iexact Hk
 
+
+/-- **After `bootstrapSnapshot` the row names `member/snap`** (the `dataDirs` arm; D2 finding 5): the snapshotter's
+pinned snapshot directory (`snapU`'s `dataPin`) refutes the body's unset pin (`dataSnapsB … false`), and code's half
+of `γdr` agrees with the body's row; code's view at `first` refutes the spine arm. -/
+theorem dataFirstU_made (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (d : DA)
+    (x : Ino × DirCl × DataSub × backend.Data) (J0 i0 : Ino) (γk : GName) :
+    dataBodyU (GF := GF) c img g d .first ∗ ghostVar g.γdr (1 : Qp).half x ∗ dataView g.toG (.first, J0, i0) ∗
+        Robust.dataPin g.γps γk ⊢
+      ⌜∃ jm cm J h, x.2.2.1 = some (jm, cm, some (J, h))⌝ ∗ dataBodyU c img g d .first ∗
+        ghostVar g.γdr (1 : Qp).half x ∗ dataView g.toG (.first, J0, i0) := by
+  simp only [dataBodyU]
+  iintro ⟨(⟨%blank, %jd, %cd, %ms, %n, %Dd, %a, %htie, Hdirs, Hdbf, Hsn, Hau⟩ | HL), Hx, Hv, #Hpin⟩
+  · iunfold dataDirs at Hdirs
+    icases Hdirs with ⟨%hdirs, Hcd, Hsr, Hn, Hdr, %hmt⟩
+    icases ghostVar_agree g.γdr _ _ _ _ $$ Hx Hdr with %hxe
+    subst hxe
+    have hmade : ∃ jm cm J h, ms = some (jm, cm, some (J, h)) ∨ Robust.DataSub.snapMade ms = false := by
+      rcases ms with _ | ⟨jm, cm, _ | ⟨J, h⟩⟩
+      · exact ⟨0, .whole ⟨∅, [], ∅⟩, 0, ⟨∅, [], ∅⟩, .inr rfl⟩
+      · exact ⟨0, .whole ⟨∅, [], ∅⟩, 0, ⟨∅, [], ∅⟩, .inr rfl⟩
+      · exact ⟨jm, cm, J, h, .inl rfl⟩
+    obtain ⟨jm, cm, J, h, hms | hsm⟩ := hmade
+    · isplitr; · ipureintro; exact ⟨jm, cm, J, h, hms⟩
+      iframe Hx Hv
+      ileft
+      iexists blank, jd, cd, ms, n, Dd, a
+      isplitr; · ipureintro; exact htie
+      iframe Hdbf Hsn Hau
+      iunfold dataDirs
+      iframe Hcd Hsr Hn Hdr
+      ipureintro; exact ⟨hdirs, hmt⟩
+    · iexfalso
+      rw [hsm] at *
+      simp only [dataSnapsB, Bool.false_eq_true, ↓reduceIte]
+      iunfold Robust.dataPinNone at Hsn
+      iunfold Robust.dataPin at Hpin
+      icases dghostVar_agree g.γps _ _ _ _ $$ Hpin Hsn with %he
+      cases he
+  · iexfalso
+    iunfold dataFirstLeftU at HL
+    icases HL with ⟨%blank, %jd, %js, %hs, %a, %n, %hs0, -, -, -, -, -, -, -, -, ⟨%J', %i0', Hv'⟩, -, -⟩
+    icases Robust.dataView_agree _ _ _ $$ Hv Hv' with %he
+    simp at he
+
 end bodyFx
 
 
@@ -1430,7 +1474,127 @@ theorem dataRemoveFS_wp [go.BasicIntoValInj] (hspec : EtcdGrove.removeBackendDur
       iexact Hpre
     · iexact HQ
 
+
+/-- **`removeBackendDurably` in the `dataDirs` arm, at the snapshotter's pin**: `dataRemoveFx_wp` after reading off the
+body that the row names `member/snap` (`dataFirstU_made`). -/
+theorem dataRemoveFxPin_wp [go.BasicIntoValInj] (hspec : EtcdGrove.removeBackendDurably.spec (GF := GF) (hG := hG))
+    (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (γd : GName)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdd : c.dd = cfg.DataDir')
+    (x : Ino × DirCl × DataSub × backend.Data) (γk : GName) (Q : DA → Unit → IProp GF) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
+        dataStoreInvU c img g γd ∗ Robust.dataPin g.γps γk ∗ dataCodeFxU c img g x ∗
+        osAUncX (L := hG.goose_localGS) (fun d => dataAbsU (GF := GF) γd (1 : Qp).half d)
+          (fun d (_ : Unit) => dataAbsU (GF := GF) γd (1 : Qp).half d.removed) Q dataMU }}
+      (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.removeBackendDurably)) (Val #cfg))
+    {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗
+        (∃ x' : Ino × DirCl × DataSub × backend.Data, dataCodeFxU c img g x') ∗ ∃ d, Q d () }} := by
+  iintro %Φ ⟨#Hpkg, #Hz, #Hs, #Hpin, Hfx, Hau⟩ HΦ
+  iapply wp_notCrashed_acc _ _ rfl
+  iintro Hnc
+  icases dataStoreInvU_parts c img g γd $$ Hs with ⟨#Hinv, -, -, -⟩
+  iunfold dataCodeFxU at Hfx
+  icases Hfx with ⟨%jd, %J0, %i0, Hv, Hpd, Hcp, Hk, %hxj, Hnc0, Hdr, Hrc, Hdbc, Ht1, Ht2⟩
+  imod inv_acc CoPset.subseteq_top $$ Hinv with ⟨Hi, Hclose⟩
+  imod Hi with (Hrep | ⟨#Hcr, -⟩)
+  rotate_left
+  · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+  iunfold dataRepU at Hrep
+  icases Hrep with ⟨%d0, Hd, Hrest⟩
+  iunfold dataRestU at Hrest
+  icases Hrest with ⟨%hok, Hrm0, %ph, Hb⟩
+  icases dataBodyU_first_keep c img g d0 ph $$ [Hb Hk] with ⟨%hph, Hb, Hk⟩
+  · iframe Hb Hk
+  subst hph
+  icases dataFirstU_made c img g d0 x J0 i0 γk $$ [Hb Hdr Hv] with ⟨%hmade, Hb, Hdr, Hv⟩
+  · iframe Hb Hdr Hv Hpin
+  obtain ⟨jm, cm, J, h, hx⟩ := hmade
+  imod Hclose $$ [Hd Hrm0 Hb] with -
+  · inext; ileft
+    iunfold dataRepU; iexists d0; iframe Hd
+    iunfold dataRestU
+    isplitr; · ipureintro; exact hok
+    isplitl [Hrm0]; · iexact Hrm0
+    iexists DataPh.first; iexact Hb
+  imodintro
+  iframe Hnc
+  iapply (dataRemoveFx_wp hspec c img g γd cfg hdd x jm cm J h hx Q) $$ [Hv Hpd Hcp Hk Hnc0 Hdr Hrc Hdbc Ht1 Ht2 Hau] HΦ
+  · iframe Hpkg Hz Hs Hau
+    iunfold dataCodeFxU
+    iexists jd, J0, i0
+    iframe Hv Hpd Hcp Hk Hnc0 Hdr Hrc Hdbc Ht1 Ht2
+    ipureintro; exact hxj
+
 end mainFS
+
+
+/-! ## Row D2 at the realization `FDU` -/
+
+section top
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
+variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
+
+/-- **Row D2: `removeBackendDurably(cfg)` at the boot-stage data store** (`skel/Specs/BootOps.lean`'s
+`dataU.removeBackendDurably.spec` at `FDU`; `bootstrap.go:302-320` at the fork `ffcd2bf6e`): the client's update
+`d ↦ d.removed`, committed after the call's directory fsync (`:314`), over the low-level `removeBackendDurably.spec`
+(the callee's proof, `Proof/go_etcd_io/etcd/server/v3/etcdserver/removeBackendDurably.lean`). The store at the
+configuration's data directory (`hdd`); the file system's no-error premise and the directory's length bound are the
+store's (`dataStoreInvU`). Code's side is in the `dataDirs` arm (`dataRemoveFx_wp`, the row naming `member/snap` by
+`snapU`'s pin) or the spine arm (`dataRemoveFS_wp`). -/
+theorem dataU.removeBackendDurably.wp_proof [go.BasicIntoValInj] (c : DataNU) (img : w64 → backend.Data → IProp GF)
+    (p : BackendPU GF) (lim : w64) (L : GooseLocalGS GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (hdd : c.dd = cfg.DataDir')
+    (hspec : letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
+      EtcdGrove.removeBackendDurably.spec (GF := GF)) :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
+    dataU.removeBackendDurably.spec (FDU c img p lim L) cfg := by
+  letI hG : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
+  intro γd ss Q
+  simp only [FDU]
+  iintro %Φ ⟨#Hpkg, #Hz, Hst, #Hsnap, Hau⟩ HΦ
+  iunfold isDataStoreU at Hst
+  icases Hst with ⟨%g, %hg, #Hs, Hpre⟩
+  iunfold dataCodePreU at Hpre
+  icases Hpre with ⟨(⟨%x, Hfx⟩ | Hfs), Hfin, Hct, Hrm⟩
+  · -- the `dataDirs` arm: the row names `member/snap` (the snapshotter's pin), then the arm's triple
+    ihave #Hsnap' := Hsnap
+    iunfold snapU at Hsnap'
+    icases Hsnap' with ⟨%g', %hg', -, -, %γk, #Hpin, -⟩
+    have hgg := gnAt_agree hg hg'
+    subst hgg
+    iapply (dataRemoveFxPin_wp hspec c img g γd cfg hdd x γk Q) $$ [Hfx Hau]
+    · iframe Hpkg Hz Hs Hpin Hfx Hau
+    · inext
+      iintro %err ⟨%he, ⟨%x', Hfx'⟩, HQ⟩
+      iapply HΦ
+      isplitr; · ipureintro; exact he
+      iframe HQ Hsnap
+      iunfold isDataStoreU
+      iexists g
+      isplitr; · ipureintro; exact hg
+      iframe Hs
+      iunfold dataCodePreU
+      iframe Hfin Hct Hrm
+      ileft; iexists x'; iexact Hfx'
+  · -- the spine arm
+    iapply (dataRemoveFS_wp hspec c img g γd cfg hdd Q) $$ [Hfs Hau]
+    · iframe Hpkg Hz Hs Hfs Hau
+    · inext
+      iintro %err ⟨%he, Hfs', HQ⟩
+      iapply HΦ
+      isplitr; · ipureintro; exact he
+      iframe HQ Hsnap
+      iunfold isDataStoreU
+      iexists g
+      isplitr; · ipureintro; exact hg
+      iframe Hs
+      iunfold dataCodePreU
+      iframe Hfin Hct Hrm
+      iright; iexact Hfs'
+
+end top
 
 end Skel
 end etcd_dist
