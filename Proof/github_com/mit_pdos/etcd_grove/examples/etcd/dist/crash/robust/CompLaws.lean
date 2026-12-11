@@ -804,7 +804,7 @@ theorem I_comp_crash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) 
         · iexact Hl3
       imodintro
       iexists γm', MemberDur.image ws
-      simp only [compDisk, slotProto]
+      simp only [compDisk, compProto]
       isplitl [Hd]
       · iexact Hd
       · iexact Hp
@@ -882,7 +882,7 @@ theorem I_comp_crash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) 
         with ⟨%γm', Hd, Hp⟩
       imodintro
       iexists γm', MemberDur.fresh
-      simp only [compDisk, slotProto]
+      simp only [compDisk, compProto]
       isplitl [Hd]
       · iexact Hd
       · iexact Hp
@@ -913,7 +913,7 @@ theorem I_comp_crash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) 
       with ⟨%γm', Hd, Hp⟩
     imodintro
     iexists γm', MemberDur.fresh
-    simp only [compDisk, slotProto]
+    simp only [compDisk, compProto]
     isplitl [Hd]
     · iexact Hd
     · iexact Hp
@@ -934,7 +934,7 @@ theorem I_comp_restCrash_image (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
       idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) -∗
       Fs.osInv (L := L') ={⊤}=∗
       ∃ (γm' : GName) (ds' : MemberDur), compDisk C cfg id P γm' L' ds' ∗
-        slotProto (hG := ⟨G, atCtx L'⟩) C id γm' ds') := by
+        compProto (hG := ⟨G, atCtx L'⟩) C id γm' ds') := by
   obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
   obtain ⟨fl', lc', nh', gs', th', cr'⟩ := L'
   simp only at hL hL'
@@ -971,7 +971,7 @@ theorem I_comp_restCrash_image (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
   icases Hpr with ⟨Hrs, Hv, -⟩
   imodintro
   iexists γm', MemberDur.image ws
-  simp only [compDisk, slotProto]
+  simp only [compDisk, compProto]
   isplitl [Hrep Ht' Hai' Hidle' Hcar' Hsv Hborn Hd' Hci]
   · iunfold compDiskI
     iexists N, { a with W := W' }, WalAbs.made md' (c0 :: H) m, d, md
@@ -1024,9 +1024,9 @@ theorem compRestF_crash (L L' : GooseLocalGS etcdDistGF) (C : MemberCl) (id : w6
   iexact H8'
 
 /-- The first start's protocol state is ghost. -/
-theorem slotProtoF_gen (L L' : GooseLocalGS etcdDistGF) (C : MemberCl) (id : w64) (γm : GName) :
-    slotProtoF (hG := ⟨G, atCtx L⟩) C id γm ⊢ slotProtoF (hG := ⟨G, atCtx L'⟩) C id γm := by
-  unfold slotProtoF; exact .rfl
+theorem compProtoF_gen (L L' : GooseLocalGS etcdDistGF) (C : MemberCl) (id : w64) (γm : GName) :
+    compProtoF (hG := ⟨G, atCtx L⟩) C id γm ⊢ compProtoF (hG := ⟨G, atCtx L'⟩) C id γm := by
+  unfold compProtoF; exact .rfl
 
 /-- The data component's carry is ghost. -/
 theorem dataCarry_gen (L L' : GooseLocalGS etcdDistGF) (c : Perennial.EtcdGrove.Robust.DataN)
@@ -1049,13 +1049,13 @@ theorem I_comp_restCrash_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
     (L L' : GooseLocalGS etcdDistGF) (V' : Fs.Hist) (hL : L.goose_go_local_context = lctx)
     (hL' : L'.goose_go_local_context = lctx) (γm : GName) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩;
-    (⊢ compDiskF C cfg id P (atCtx L) -∗ slotProtoF (hG := ⟨G, atCtx L⟩) C id γm -∗
+    (⊢ compDiskF C cfg id P (atCtx L) -∗ compProtoF (hG := ⟨G, atCtx L⟩) C id γm -∗
       crashed (hC := L.goose_crashGS) -∗
       Fs.crashRest etcdCQ (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) -∗
       Fs.osInv (L := L') ={⊤}=∗
       ∃ (γm' : GName) (ds' : MemberDur), compDisk C cfg id P γm' L' ds' ∗
-        slotProto (hG := ⟨G, atCtx L'⟩) C id γm' ds') := by
+        compProto (hG := ⟨G, atCtx L'⟩) C id γm' ds') := by
   obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
   obtain ⟨fl', lc', nh', gs', th', cr'⟩ := L'
   simp only at hL hL'
@@ -1342,10 +1342,10 @@ theorem I_comp_restCrash_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
       dataFresh (hG := ⟨G, atCtx ⟨fl', lctx, nh', gs', th', cr'⟩⟩) N.c.γf (1 : Qp).half b := .rfl
   ihave Hdf := hdf $$ Hdf
   imod compRestF_crash ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩ C id $$ Hrf Hic with Hrf
-  ihave Hpr := slotProtoF_gen ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩ C id γm $$ Hpr
+  ihave Hpr := compProtoF_gen ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩ C id γm $$ Hpr
   imodintro
   iexists γm, MemberDur.fresh
-  simp only [compDisk, slotProto]
+  simp only [compDisk, compProto]
   isplitr [Hpr]
   · iunfold compDiskF
     iexists N, { h.toWalA with W := W' }, w', d, k', b
@@ -1391,7 +1391,7 @@ theorem I_comp_restCrash (c : ClusterNames) (d : Deployment) (boot : List LogEnt
     have h1 : (I_compD c d boot i P).disk γm (atCtx L) .fresh ⊢
         compDiskF (memberClD c d boot) (memberCfgD d i) (memberIdD d i) P (atCtx L) := .rfl
     have h2 : (I_compD c d boot i P).proto γm (atCtx L) .fresh ⊢
-        slotProtoF (hG := ⟨G, atCtx L⟩) (memberClD c d boot) (memberIdD d i) γm := .rfl
+        compProtoF (hG := ⟨G, atCtx L⟩) (memberClD c d boot) (memberIdD d i) γm := .rfl
     ihave Hd := h1 $$ Hd
     ihave Hp := h2 $$ Hp
     iapply (I_comp_restCrash_fresh (memberClD c d boot) (memberCfgD d i) (memberIdD d i) P hWA hRB L L' V' hL hL'
