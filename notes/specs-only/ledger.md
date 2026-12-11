@@ -35983,5 +35983,6 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   `validUntilUnderK` mentions `xS3` (`LeaseTimeInv.lean:110-134`, `InvRequest.lean:1497-1510`). So no guard is
   needed by what the texts say; to be confirmed when the commit step is proved (it needs `inv promoN` on
   `LeaseGrant`'s path).
-- **Status:** read-only check (pg54); no Lean edited for it. Text 2 not applied (above).
+- **Status:** read-only check (pg54); no Lean edited for it. 5e texts 1a and 1b (approved, #84 7597332174) applied in
+  pg54 exactly; text 2 not applied (above).
 - **Decision:** pending (coordinator-E): the restart tie's text; text 2′.

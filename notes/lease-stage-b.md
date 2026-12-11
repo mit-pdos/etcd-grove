@@ -3865,3 +3865,40 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   `leasePromote.spec`, `ApplyLeasePrimary` (drops it). The first consumer stays S9's.
 - No Lean file changed; no `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no
   `sorry` in the tree.
+
+## pg54 (2026-12-11, promise ghost session 54: S8c's restart-tie check; 5e texts 1a and 1b; text 2 stopped)
+
+- **Read:** pg53, ledger pg53, pg22/pg23, `notes/lease-promise-ghost-s5c.md`, design `notes/lease-promise-ghost-s78.md`
+  §3. coordinator-E #84 7606540027: (B) for `ttlRec` and pg53's other S8c texts (`gsInvK`, `realTimeLbKO`,
+  `LeaseGrant.spec`) approved, subject to the restart-tie check; recorded in ledger pg53's decision line.
+- **Restart tie (ledger "2026-12-11 pg54 (S8c restart tie)", decision pending): missing.** Every invariant relating
+  the `lease` bucket to the applied log has only `leaseTTLsGeReq` (`KVModelDefs.lean:412`: the request a lower bound,
+  `maxLeaseTTL` an upper one): `srvRestAt` (`InvRest.lean:966-969`), `bkRestAtL` (`RestLeased.lean:28-31`),
+  `bkRestAtNAL` (`InvImage.lean:195-198`), `imageLeasesAt`/`T` (`ImageLeases.lean:51-62`), `imageLeasesOn_recs`
+  (`RestartLeasesOn.lean:73-81`); `membership.clusterImageOk` is the membership buckets only. Its producer, apply's
+  `Grant` triple, forgets `grantTTL mt ttl` (`apply/Contracts.lean:465-466`); `lessor_rd_alloc`'s `hrq` and
+  `Recover`'s `reqOf` take `≤` only. True of Go (`mt` cluster-wide, `l.ttl` written once). Smallest fact:
+  `leaseTTLsMt mt T f := ∀ p ∈ T, f p.1 = lease.grantTTL mt p.2`, conjoined in those five places (an `AEnv.mt` for
+  `srvRestAt`), produced by apply's `Grant` post `⌜t = lease.grantTTL mt ttl⌝`, consumed with `grantTTL_idem`.
+- **5e text 1a** (`lease.lessor.Grant.spec`: the payload `□ (⌜id ≠ W64 0 ∧ sint.Z ttl ≤ 946080000 ∧ id ∉ L⌝ -∗
+  lessorWg γl id ε)`) and **text 1b** (apply's `isApplyLessor` `Grant`: `□ (⌜grantIdsOk L id ttl⌝ -∗ …)`): applied
+  exactly. Proofs: `lessor__Grant` applies the wand on the primary branch (`hid0`, `httl`, `hnot`);
+  `applierV3backend__LeaseGrant` weakens `leLend`'s `∀ id, Wg` (`iintro -`); `LessorDerive` unchanged (passes it).
+  Narrow build green (`tmp/pg44/pg54-n1.log`); the cone (`tmp/pg45/cone.sh` against `039e600ec9`, 106 leaves, with the
+  temporary `sorry`) green on the VM (`tmp/pg44/pg54-c1.log`); `etc/tier-check.py --check` ok (191 known).
+- **5e text 2 stopped (ledger pg54, decision pending):** its unguarded `epochRec` part has no source:
+  `leasePromote.spec`'s post gives it only under `⌜lease.xS3 ∧ ¬ lease.leasesNoExpiry⌝ -∗` (S7c's ruled guard, later
+  than the design's §3). Proposed text 2′, the post's own shape (the `eo` record unchanged).
+- **E's condition on `LeaseGrant`'s success arm (no `xS3` guard):** by reading, none of `promiseOkK`, `stampOkK`,
+  `ttlK`, `validUntilUnderK`, `register_mint`, `promiseOkK_grant`, `promiseK_mint` involves `xS3` or a clock read;
+  no guard needed by the texts; to confirm when the commit step is proved (ledger pg54).
+- **Next:** E's rulings on text 2′ and the restart tie's `leaseTTLsMt`; then text 2′; then (B) for `ttlRec` (approved:
+  `lessorTtlPin`, `srvWlt`, `GrantTtlEv`, the `Grant`/`NewLessor`/`Recover` pres, `Renew`'s nil arm), `gsInvK` and the
+  grant commit's stamp/registration/mint/token, `realTimeLbKO`, `LeaseGrant.spec`; texts 3, 4 and `srvWlg`; then
+  `leaseRenewAsPrimary`'s mint. Not started here: (B), `gsInvK`.
+- **¬leasesNoExpiry consumers** (for E's statement packet): still none. pg54 adds none. The pass-throughs of the
+  guarded record stay pg44's (`promote_finishQ`, `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`,
+  `leasePromote.spec`, `ApplyLeasePrimary` (drops it)); text 2′ would add `srvLessorEpoch`. The first consumer stays
+  S9's.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` in the tree (the
+  temporary one at `lessor__Promote.lean` toggled by text for the builds, off).
