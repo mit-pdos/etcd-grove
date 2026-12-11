@@ -195,7 +195,7 @@ def compRPb (L : GooseLocalGS etcdDistGF) (C : MemberCl) (id0 : w64)
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   iprop(nodeVacantA γ.cl id x ∗
     Perennial.EtcdGrove.Robust.walRW n.γw n.γk n.γhw n.γhw2 n.o ∗ walFilesH n.a ∗
-    rows γ ρ id dd w ∗ s0SW C id0 walA L n.γs ∗ compKCtx C id N cl n (s0SrvK C id0 walA L) ∗
+    rows N n γ ρ id dd w ∗ s0SW C id0 walA L n.γs ∗ compKCtx C id N cl n (s0SrvK C id0 walA L) ∗
     monoNatLbOwn n.γq (cl.idx w.D) ∗ monoNatAuthOwn n.γpf 1 0 ∗ monoNatAuthOwn n.γph 1 0)
 
 /-- **The lent restart's kit at compK** (see the file header). -/
@@ -258,9 +258,9 @@ theorem specCaseComp_lentRestart (L : GooseLocalGS etcdDistGF)
     -- (P-HSC 3a, the registry) the image rows hold the empty storage registry at the call's `γ.reg` beside the rest
     -- `rowsR` (compK's `.crashed` arm has no registry; `NewServer` and `bootstrap` take it)
     (rowsR : ImgRowsK etcdDistGF)
-    (hReg : ∀ γ ρ id dd w, rows γ ρ id dd w ⊢ (letI : MemStorReg etcdDistGF := ⟨γ.reg⟩;
+    (hReg : ∀ γ ρ id dd w, rows N n γ ρ id dd w ⊢ (letI : MemStorReg etcdDistGF := ⟨γ.reg⟩;
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; memStorRegAuth (∅ : GMap Loc MemStorNamesRec)) ∗
-      rowsR γ ρ id dd w)
+      rowsR N n γ ρ id dd w)
     (hK : compRKit.law L C id0 walA N cl n rowsR RDr)
     (w : DirImage) :
     NewServer.specCaseComp (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
