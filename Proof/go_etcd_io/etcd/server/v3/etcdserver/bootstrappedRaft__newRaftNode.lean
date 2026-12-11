@@ -308,6 +308,8 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
         imod rnRestartAllocKE ∅ γr cv.ID' l.x sdK hw σ S' (srvLE ⟨γr, [], W64 0⟩ (A₀.take σ.b)) Hvw
             $$ Hwr Hwc Hwd Hwl0' HrS
           with ⟨%νk, %Hνk, #Hdur, Hwv, Hwst, Hwap, #Hwlb, Htk⟩
+        ihave Hwv : rnWalViewKF νk ((RNBoot.restart σ cs S' a m A₀).view γr, none) false $$ [Hwv]
+        · iExactEq Hwv; rfl
         imod Hclose $$ %νk %Hνk Hdur Hwv Htk Hwst with Hqa
         imodintro
         iframe Hnc
