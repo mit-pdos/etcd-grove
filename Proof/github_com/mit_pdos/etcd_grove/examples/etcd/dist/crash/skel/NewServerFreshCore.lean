@@ -393,6 +393,7 @@ theorem NewServer.wp_proofFreshCore
     R.cl = γ.cl → R.id = id →
     Perennial.EtcdGrove.etcd_dist.Skel.bootFreshOk cfg U γ → id = bootGo.id cfg U → ctxs = bootGo.ctxs U cfg.InitialClusterToken' →
     dir = bootGo.dir U cfg.InitialClusterToken' →
+    memBoot γ.boot = bootGo.memMap U cfg.InitialClusterToken' → bootGo.membersOk cfg U →
     letI : MemStorReg GF := ⟨γ.reg⟩
     {{ "#Hbnet" ∷ (∃ H : http.HttpNet GF, bootNetOk H cfg U) ∗ -- (#50 F7 S2, P-A1; no-mode N3 m5a: every server) `γa`'s fresh authorities (`srvAuthNamesFresh`)
         "Hγa" ∷ srvAuthNamesFresh γa ∗
@@ -462,7 +463,7 @@ theorem NewServer.wp_proofFreshCore
   haveI := Hp.1
   letI : GooseLocalGS GF := hG.goose_localGS
   intro cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl γa γw γds γc γmt γma γh γp γcl γst x dd0 HρRaft Hrule Hscum Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto Hcb HNx0
-    Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hdirs Hauthcfg Hlbc Hbco Hbcf Hbwb HRcl HRid HbFok Hid0 Hctx0 Hdir0
+    Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hdirs Hauthcfg Hlbc Hbco Hbcf Hbwb HRcl HRid HbFok Hid0 Hctx0 Hdir0 Hmem0 Hok0
   -- (2026-11-04, the lease-expiry plan's Part C) what the construction takes of the lease slot
   have Hslg : ∃ m' : lease.Mode, lease.runCfg (GF := GF) ρ.rd.kv.lm m' := ⟨m, lease.bootCfg_run Hlbc⟩
   replace Hbnd : threadBound GF ≤ 2 ^ 28 := Hbnd
@@ -496,7 +497,7 @@ theorem NewServer.wp_proofFreshCore
   · iapply (srvRaftLogInv_termPos hTermPos ⟨γ, [], W64 0⟩)
     rw [← HρRaft]; iexact Hsrl
   -- (G2) `bootstrap` by the seam law (the walk's contract with the stores' laws), at the server's link and trivial row
-  wp_apply (hBoot cfg U γ id ctxs N dir (srvLink γ ρ.lw) (fun _ => iprop(True)) γn.N.img γd γw γds γc γmt γma γp γst dd0 HbFok Hid0 Hctx0 Hdir0)
+  wp_apply (hBoot cfg U γ id ctxs N dir (srvLink γ ρ.lw) (fun _ => iprop(True)) γn.N.img γd γw γds γc γmt γma γp γst dd0 HbFok Hid0 Hctx0 Hdir0 Hmem0 Hok0)
     $$ [Htok Hws Hds Hbpre Hrauth HlwB] as %b %err Hpost
   · rw [srvLink_B]
     iframe; iframe Hbnet Hcfgro Hzlg Hvoff Hmi

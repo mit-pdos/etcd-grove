@@ -86,6 +86,7 @@ abbrev NewServer.specFresh [sem : go.Semantics] [package_sem : go_etcd_io.etcd.s
     -- (G1's contract) the walk's premises, and `bootstrap`'s computed names are the server's
     bootFreshOk cfg U γ → id = bootGo.id cfg U → ctxs = bootGo.ctxs U cfg.InitialClusterToken' →
     dir = bootGo.dir U cfg.InitialClusterToken' →
+    memBoot γ.boot = bootGo.memMap U cfg.InitialClusterToken' → bootGo.membersOk cfg U →
     letI : MemStorReg GF := ⟨γ.reg⟩
     {{ "Hγa" ∷ srvAuthNamesFresh γa ∗
         "#Hbnet" ∷ (∃ H : http.HttpNet GF, bootNetOk H cfg U) ∗
@@ -157,6 +158,8 @@ abbrev bootFreshK.law (L : GooseLocalGS GF) : Prop :=
     (γw γd γc γt γa γp γs : GName) (d0 : DA),
   bootFreshOk cfg U γ → id = bootGo.id cfg U → ctxs = bootGo.ctxs U cfg.InitialClusterToken' →
   dir = bootGo.dir U cfg.InitialClusterToken' →
+  -- (`bootOkK_of_partsF`'s) the bootstrap log's members the initial cluster's, and the initial cluster accepted
+  memBoot γ.boot = bootGo.memMap U cfg.InitialClusterToken' → bootGo.membersOk cfg U →
   letI : MemStorReg GF := ⟨γ.reg⟩
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ threadTok ∗
       (∃ H : http.HttpNet GF, bootNetOk H cfg U) ∗ (R.FW L).isWalStoreU γw ∗ (R.FD L).isDataStoreU γd ∗
