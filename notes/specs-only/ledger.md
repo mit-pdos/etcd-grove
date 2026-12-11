@@ -32886,7 +32886,7 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
 ### 2026-12-11 #92 P15 option 2 + 3 (the payload's certificate per key: a phase name, `kbIC`, `KBstep`/`KBfresh`/`KBout`)
 - **Spec:** `DataClF` (CompRealize: `keyOf` gains a fifth name; new fields `Pk`, `Ph`, `KBfresh`, `KBstep`, `KBout`;
   `KBrekeyN` takes `Pk c`, `KBrekeyI` takes `Ph c`); `CompRN` (new name `γph`); `DataCl` (DataRep: new field `Rk0`,
-  taken by `KBrekey0`); `dataKBLeftU`'s unkeyed arm (carries `cl.Rk0`); `memBootFK.law` (CompLaws: a `monoNatAuthOwn
+  taken by `KBrekey0`); the first-start instance's `Fx`, re-key and open lend (BtFRekey, BtFOpenC: `Rk0`); `memBootFK.law` (CompLaws: a `monoNatAuthOwn
   n.γph 1 0` authority beside γq/γpf's); `memBootR.law` (RestartComp: the re-key's `Ph κn`); the witness
   (KBnoneWitness: `SrvCKey` with γph, `kbRunK`, `kbBorn`, `kbIC`, `ICk := kbIC`).
 - **Defect:** the design E approved first (#92 7615595371, "2 + 3": a lineage-owned phase mark, birth needing γi's
@@ -32906,8 +32906,18 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   is unchanged. New `DataClF` fields: `Pk c` (γph and γpf authorities at 0), `Ph c` (γph's at 0), `KBfresh : KBown γ ∗
   Pk c ⊢ |==> KBk γ c ∅ ∅`, `KBstep : ⊢ kbStepI (KBk γ c) (ICk c)`, `KBout : KBk γ c Dl Dc ∗ Outk c D ⊢ ⌜idx D ≤ idx Dl ∧
   idx D ≤ idx Dc⌝`. `KBrekeyN`/`KBfresh` take `Pk c`, `KBrekeyI` takes `Ph c` (inputs: weaker laws, callers supply
-  them). `DataCl.Rk0` (`.at`: `emp`; `atK γ κ`: `F.Pk κ`) is carried by `dataKBLeftU`'s unkeyed arm and spent by
-  `KBrekey0`. Allocation: `I_comp_boot_fresh` allocates γph; `memBootFK.law` takes its authority; `memBootR.law`'s
+  them). `DataCl.Rk0` (`.at`: `emp`; `atK γ κ`: `F.Pk κ`) is
+  spent by `KBrekey0` and by the first open's fresh payload. It is code's resource, not the store's (route change, the
+  lead OK 2026-12-11, E FYI #92 7616410017; the approved text had `dataKBLeftU`'s unkeyed arm carry it). Code holds it
+  in the first-start instance's `Fx`. The re-key takes it and gives it back at no data (`(dataUkShot g ∗ ⌜db ≠ ∅⌝) ∨
+  (⌜db = ∅⌝ ∗ Rk0)`). The open's payload lend takes `(dataUkShot g ∗ ⌜D0 ≠ ∅⌝) ∨ (⌜D0 = ∅⌝ ∗ Rk0)`, and `btfOpenRes`'s
+  fresh law is `□ (KBown ∗ Rk0 ==∗ KBc ∅ ∅)`. Why: in the store, a keyed payload that the removal drops to `KBown`
+  (`dataKBLeftU_out`) leaves no `Pk κ` for a later open at `∅`. The dropped payload's γpf may have grown, so no
+  authority at 0 can be rebuilt. Go never re-keys and then removes in one generation (etcd fork ffcd2bf6,
+  bootstrap.go:76-99): there is one `wal.Exist` per run (:76); the removal and Discard happen only on its true branch
+  with an unsaved WAL (:89-99); the re-key happens only on its false branch (`hNoWal`); and g is per boot
+  (`dataBootF_rows`, CompLaws:616). Code knows which branch it is on, so it keeps `Rk0` for whichever of the re-key or
+  the fresh open runs. `dataKBLeftU` is unchanged. Allocation: `I_comp_boot_fresh` allocates γph; `memBootFK.law` takes its authority; `memBootR.law`'s
   re-key gets `Ph κn`. The γc mark (`monoNatLbOwn γph 1`) is minted by M5's `kbIcLaw` discharge (opening memberN, pin
   agreement with `KBshot`): an obligation of that open law, not of this change. `KBstep`, `KBsync`, `KBout`,
   `KBfresh` are proved at the witness. No axiom reaches a changed definition.
