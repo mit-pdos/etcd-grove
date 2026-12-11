@@ -33,9 +33,9 @@ axiom backend.newBoltLoggerZap.wp_proof 5374120538201924906
 axiom bcrypt.CompareHashAndPassword.wp_proof 13242314595407377901
 axiom bcrypt.GenerateFromPassword.wp_proof 12530634971599229037
 axiom binary.WriteUint8.wp_proof 13110954387036021724
-axiom bootstrap.wp_proofOne 18270157593001712512
-axiom bootstrap.wp_proofRestart 4307359567997877537
-axiom bootstrap.wp_proofUnserved 14223854181640929535
+axiom bootstrap.wp_proofOne 13803160579273705434
+axiom bootstrap.wp_proofRestart 9421991237639152391
+axiom bootstrap.wp_proofUnserved 6925514820800764713
 axiom context.WithValue.wp_proof 13744561784143388721
 axiom dataDirAbsent 9693417785279362440
 axiom dataDirFresh 17186240341461054813

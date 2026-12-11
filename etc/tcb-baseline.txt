@@ -74,10 +74,10 @@ axiom backend.newBoltLoggerZap.wp_proof 5374120538201924906
 axiom bcrypt.CompareHashAndPassword.wp_proof 13242314595407377901
 axiom bcrypt.GenerateFromPassword.wp_proof 12530634971599229037
 axiom binary.WriteUint8.wp_proof 13110954387036021724
-axiom bootstrap.wp_proofOne 18270157593001712512
-axiom bootstrap.wp_proofRestart 4307359567997877537
-axiom bootstrap.wp_proofUnserved 14223854181640929535
-axiom bootstrap.wp_proof_dist 16643115448586465430
+axiom bootstrap.wp_proofOne 13803160579273705434
+axiom bootstrap.wp_proofRestart 9421991237639152391
+axiom bootstrap.wp_proofUnserved 6925514820800764713
+axiom bootstrap.wp_proof_dist 7372080387591597648
 axiom bridge.New.wp_proof 11478272971276595358
 axiom bridge.bridge.Blackhole.wp_proof 4285648123956199385
 axiom bridge.bridge.DropConnections.wp_proof 10989733706734314121
@@ -97,9 +97,9 @@ axiom dataDirAbsent 9693417785279362440
 axiom dataDirFresh 17186240341461054813
 axiom dataDirsApart 3467063195919918155
 axiom encoding.json.Marshal.wp_proof 8220924598357446967
-axiom etcd_dist.NewPeerHandler_dist.wp_proof 10997053275187587305
+axiom etcd_dist.NewPeerHandler_dist.wp_proof 1178670591263754688
 axiom etcd_dist.RequestProgress_dist.wp_proof 10392046701862294544
-axiom etcd_dist.Serve_dist.wp_proof 16127115430868258656
+axiom etcd_dist.Serve_dist.wp_proof 14432521704682986633
 axiom etcd_dist.Watch_dist.wp_proof 14643837505222823382
 axiom etcd_dist.authd.Lease_GrantOn_dist.wp_proof 3018823030875767434
 axiom etcd_dist.authd.Lease_LeasesOn_dist.wp_proof 15004313853681833492
