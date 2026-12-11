@@ -62,8 +62,9 @@ def srvBuiltSK (lent : Option (IProp GF)) (fr : Bool) (γa : auth.AuthNames) (sr
   | none, _ => srvBuiltS γa srv γA ci TM E ρ E₀ id γn γk γrn b at₀ A' N LW
   | some _, true => iprop(⌜at₀ = W64 0⌝ ∗ ∃ i0 : Fs.Ino, srvBuiltSL i0 srv γA ci TM E ρ E₀ id γn γk γrn b N)
   -- (#92 S2, E OK 7615424385) a lent restart: `srvBuiltS` at P10's lent mode (`srvBuiltRCL`), at the restart's start
-  -- point `at₀`/`A'`, some ticket `Tk`
-  | some RD, false => iprop(∃ Tk : Fs.Ino → Fs.Ino → w64 → IProp GF,
+  -- point `at₀`/`A'`, some ticket `Tk`, monotone in the applied index (amendment (i), E OK 7616536106: the lent
+  -- `Start` reads `L.TkMono`)
+  | some RD, false => iprop(∃ Tk : Fs.Ino → Fs.Ino → w64 → IProp GF, ⌜SrvLent.TkMono ⟨RD, Tk⟩⌝ ∗
       srvBuiltRCL (some ⟨RD, Tk⟩) (.on γa) srv γA ci TM E ρ ρ.rd
         (srvErM ρ E₀ (W64 0) (W64 0) (startKV ρ.rd.kv A') id (srvTrKey γn γk) (srvTrStopK γk))
         γrn b (W64 0) at₀ (W64 0) (startKV ρ.rd.kv A') N LW)

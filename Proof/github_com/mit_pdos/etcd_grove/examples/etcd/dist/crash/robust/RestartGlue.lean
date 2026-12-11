@@ -331,7 +331,7 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
   -- `srvBuiltSK (some RDr) false` is `srvBuiltRCL (some ⟨RDr, Tk⟩)` at some ticket `Tk`
   isimp only [MemberDir.srvKeepK, compK] at Hkeep
   isimp only [MemberDir.srvBuiltSK, compK] at Hbuilt
-  icases Hbuilt with ⟨%Tk, Hbuilt⟩
+  icases Hbuilt with ⟨%Tk, %_hTk, Hbuilt⟩
   ihave Hsb : isServerBuiltCL (some ⟨RDr ⟨fl, lctx, nh, gs, th, cr⟩, Tk⟩) (.on γa) srv γA ci TM E ρ ρ.rd
       (srvErM ρ E₀ (W64 0) (W64 0) (MemberDir.startKV ρ.rd.kv A') (memberIdD d i)
         (srvTrKey (memberNet (hG := hG) c.net (dirD d) c.γ) γk') (srvTrStopK γk'))
