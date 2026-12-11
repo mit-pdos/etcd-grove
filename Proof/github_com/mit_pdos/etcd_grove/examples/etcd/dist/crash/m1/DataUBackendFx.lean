@@ -17,6 +17,7 @@ Defs tier: lemmas; the callee specs are hypotheses. -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataUOpenGlue
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataUOpen
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackend
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackendExistHalf
 
@@ -33,7 +34,7 @@ namespace etcd_dist
 namespace Skel
 
 open Iris Iris.BI Iris.ProofMode Fs backend storage go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.raft.v3
-open Perennial.EtcdGrove.Robust (dataFPn dataBkPath)
+open Perennial.EtcdGrove.Robust (dataFPn dataBkPath dataView DataPh)
 
 /-! ## The open's frames -/
 
@@ -305,6 +306,116 @@ theorem dataBkPreEntryU (c : DataNU) (img : w64 → backend.Data → IProp GF) (
   ipureintro
   subst hxe
   exact hpre
+
+/-- **Code's side at a made row, taken for the open** (`dataSnapBorrowU` without the give-back; I-F, `bootstrap.go:101`,
+after `bootstrapSnapshot`, `:69`): the store opened once to read the root, the path's shape and the row's leftovers
+(`dataLeftHA` at the crash keeping everything: the data and member directories name only their probe `.touch` and their
+child); code's view, `γk` and row-state halves; the snapshot directory's path at discard with half of code's call
+permission moved down the spine; code's half of the claim on `db` (coherent, `db` nothing or a file, its writes below
+code's commit bound); code's share of the data and member directories with the spine (`dataHalfKA`, the other half of
+the call permission); the snapshot directory's opened invariant and pin (`dataSnapInvCU`). -/
+theorem dataBkTakeU [FsNoErrAll] (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (γd : GName)
+    (x : Ino × DirCl × DataSub × backend.Data) (jm : Ino) (cm : DirCl) (js : Ino) (hs : NamesH)
+    (hx : x.2.2.1 = some (jm, cm, some (js, hs))) :
+    ⊢ dataStoreInvU c img g γd -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ dataCodeFxU c img g x ={⊤}=∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ ∃ (Jv iv : Ino) (qc : Qp) (nc : Nat),
+        ⌜(∀ h, x.2.1 ≠ DirCl.whole h) ∧ HistCoh hs js (.only [go!"db"]) ∧
+          (hs.cur !! go!"db" = none ∨ ∃ i, hs.cur !! go!"db" = some (.file i)) ∧ dbWritesBelow js hs nc⌝ ∗
+        dataView g.toG (.first, Jv, iv) ∗ dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗
+        ghostVar g.γdr (1 : Qp).half x ∗
+        osPathS g.R (config.snapDirOf c.dd) DFrac.discard js ∗ osCallPerm (callKey g.R (config.snapDirOf c.dd)) qc ∗
+        osNames js (.only [go!"db"]) (DFrac.own (1 : Qp).half) hs ∗ osCommitLb nc ∗
+        dataHalfKA c.dd ∗ dataSnapInvCU c img g x.2.2.1 := by
+  iintro #Hs Hnc Hc
+  obtain ⟨jx, cd, ms, Dd⟩ := x
+  dsimp only at hx
+  subst hx
+  ihave #Hs' := Hs
+  iunfold dataStoreInvU at Hs'
+  icases Hs' with ⟨-, #HH, -, -⟩
+  iunfold dataHU at HH
+  icases HH with ⟨#Hos, #Hab, #Hsi, -, -, -, -⟩
+  iunfold dataCodeFxU at Hc
+  icases Hc with ⟨%jd, %Jv, %iv, Hvw, Hp, Hcp, Hk, %hxx, Hnc0, Hdr, Hrc, Hdbc, -, -, #Hsic⟩
+  obtain ⟨hjd, hmt⟩ := hxx
+  dsimp only at hjd hmt
+  subst jx
+  ihave #Hpin := dataSnapInvCU_pinCU c img g _ $$ Hsic
+  -- the root, the path's shape and the leftovers, read from the body
+  imod dataFirstAccDU2 c img g γd ⊤ CoPset.subseteq_top Jv iv
+    ((jd, cd, (some (jm, cm, some (js, hs)) : DataSub), Dd) : Ino × DirCl × DataSub × backend.Data)
+    $$ Hs Hpin Hnc Hvw Hdr with ⟨Hnc, Hvw, Hdr, %blank, %n, %a, %hp, Hcdb, Hsr, #Hcn, Hdr2, Hdbf, Hsnaps, Hauth, Hback⟩
+  have ⟨hgone, hL, hmt', hmk, hR, hcl, hlen⟩ := hp
+  imod Hback $$ %cd %(some (jm, cm, some (js, hs))) %n %(And.intro hgone (And.intro hL (And.intro hmt' hmk)))
+    Hcdb Hsr Hcn Hdr2 Hdbf Hsnaps Hauth with -
+  icases (dataRowCU_made jd cd jm cm js hs Dd).1 $$ Hrc with ⟨%h1, %hd, %h2, %hm, %he, Hd, Hm, #Hsp⟩
+  obtain ⟨hcd, hcm, htd, htm⟩ := he
+  -- the claims' coherence
+  ihave Hdbc := (dataDbClaimCU_some jm cm js hs).1 $$ Hdbc
+  imod osNames_histCoh g.R jd _ _ hd CoPset.subseteq_top $$ Hsi Hd with ⟨Hd, %hcohd⟩
+  imod osNames_histCoh g.R jm _ _ hm CoPset.subseteq_top $$ Hsi Hm with ⟨Hm, %hcohm⟩
+  imod osNames_histCoh g.R js (.only [go!"db"]) _ hs CoPset.subseteq_top $$ Hsi Hdbc with ⟨Hdbc, %hcohs⟩
+  have hA := hL (fun _ => True) (fun _ _ _ _ _ _ _ => trivial)
+  have hmJ := (hmt jm cm (some (js, hs)) rfl).1
+  have hmS := (hmt jm cm (some (js, hs)) rfl).2 js hs rfl
+  obtain ⟨hA1, -, hA3⟩ := hA
+  rcases hA3 with ⟨h3, -⟩ | ⟨jm', cm', ss, hms, hcdm, hB1, -, hB3⟩
+  · rw [hmJ] at h3; cases h3
+  simp only [Option.some.injEq, Prod.mk.injEq] at hms
+  obtain ⟨rfl, rfl, rfl⟩ := hms
+  have hdb : hs.cur !! go!"db" = none ∨ ∃ i, hs.cur !! go!"db" = some (.file i) := by
+    have hmem : (NameSet.only [go!"db"]).Mem go!"db" := by simp [NameSet.Mem]
+    rw [← hcohs.2 (fun _ => True) (fun _ _ => trivial) go!"db" hmem]
+    rcases hB3 with ⟨h6, -⟩ | ⟨js', hs', hss, -, h9⟩
+    · rw [hmS] at h6; cases h6
+    simp only [Option.some.injEq, Prod.mk.injEq] at hss
+    obtain ⟨rfl, rfl⟩ := hss
+    exact h9
+  have hdN : ∀ b, (hd.cur !! b).isSome → b ∈ [go!".touch", go!"member"] := by
+    intro b hb
+    by_cases hbm : b = go!"member"
+    · subst hbm; simp
+    apply hA1 b
+    have hmem : (NameSet.except [go!"member"]).Mem b := by simp [NameSet.Mem, hbm]
+    subst hcd
+    simp only [DirCl.val, hbm, ↓reduceIte]
+    rw [hcohd.2 (fun _ => True) (fun _ _ => trivial) b hmem]
+    exact hb
+  have hmN : ∀ b, (hm.cur !! b).isSome → b ∈ [go!".touch", go!"snap"] := by
+    intro b hb
+    by_cases hbm : b = go!"snap"
+    · subst hbm; simp
+    apply hB1 b
+    have hmem : (NameSet.except [go!"snap"]).Mem b := by simp [NameSet.Mem, hbm]
+    subst hcm
+    simp only [DirCl.val, hbm, ↓reduceIte]
+    rw [hcohm.2 (fun _ => True) (fun _ _ => trivial) b hmem]
+    exact hb
+  -- the paths and the call permission: half down the spine, half for `dataHalfKA`
+  have hcl' := bootSnap.cleanAbs_of_cleanAbsPath hcl
+  icases spinePathsU g.R c.dd (DFrac.own 1) jd js hR $$ Hp Hsp with ⟨Hp, %jm', #HpM, #HpS⟩
+  icases dataCallCU_take g c _ $$ Hcp with ⟨%q, Hcp, -⟩
+  icases (Fs.osCallPerm_halves (callKey g.R c.dd) q).1 $$ Hcp with ⟨Hcp1, Hcp2⟩
+  icases Fs.osCallPerm_child g.R c.dd go!"member" _ jd _ $$ Hp Hcp1 with ⟨Hp, Hcp1⟩
+  icases Fs.osCallPerm_child g.R (child c.dd go!"member") go!"snap" _ jm' _ $$ HpM Hcp1 with ⟨-, Hcp1⟩
+  icases Hnc0 with ⟨%nc, #Hlb, %hjs⟩
+  imodintro
+  iframe Hnc
+  iexists Jv, iv, q.half, nc
+  isplitr
+  · ipureintro
+    refine ⟨fun h0 e0 => (by rw [hcd] at e0; cases e0), hcohs, hdb, fun xe hxe hw => ?_⟩
+    exact hjs jm cm js hs rfl xe hxe go!"db" (by decide) hw
+  iframe Hvw Hk Hdr Hdbc Hlb Hsic
+  rw [config.snapDirOf_cleanAbs hcl']
+  iframe HpS Hcp1
+  -- `dataHalfKA`
+  unfold dataHalfKA
+  rw [onFs_eq]
+  iexists g.R, DFrac.own 1, q.half, jd, jm, js, hd, hm
+  iframe Hos Hsi Hab Hp Hcp2 Hd Hm Hsp
+  ipureintro
+  exact ⟨by omega, htd, hdN, htm, hmN⟩
 
 end input
 
