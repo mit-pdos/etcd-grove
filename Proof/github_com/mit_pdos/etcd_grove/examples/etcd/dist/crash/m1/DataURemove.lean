@@ -19,9 +19,8 @@ Proof tier: `removeBackendDurably.spec` taken as a hypothesis. -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataU
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataUSnap
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataUOpen
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Specs.BootOps
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvKeepDbOff
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.removeBackendDurably
 
 @[expose] public section
@@ -44,6 +43,22 @@ open Perennial.EtcdGrove.Robust (DataPh dataDirs dataDbFirst dataSnapsB dataView
 
 section rmPure
 variable [GooseExts]
+
+
+/-- `valAfter` of a claim with an entry logged that the crash drops or that does not write the name: as before
+(`SrvKeepDbOff.lean`'s, copied: that module and `DataHalves.lean` declare the same names). -/
+theorem valAfter_log_skipU (h : NamesH) (x : Nat) (e : Fs.LogEntry) (c : Ents) (j : Ino) (K : Nat → Prop)
+    (b : GoString) (hn : ¬ (K x ∧ e.op.Writes j b)) : (h.log x e c).valAfter j K b = h.valAfter j K b := by
+  classical
+  unfold NamesH.valAfter NamesH.log
+  simp [List.filter_append, hn]
+
+/-- `valAfter` of a claim with an entry logged that the crash keeps and that writes the name: the entry's. -/
+theorem valAfter_log_lastU (h : NamesH) (x : Nat) (e : Fs.LogEntry) (c : Ents) (j : Ino) (K : Nat → Prop)
+    (b : GoString) (hK : K x) (hw : e.op.Writes j b) : (h.log x e c).valAfter j K b = c !! b := by
+  classical
+  unfold NamesH.valAfter NamesH.log
+  simp [List.filter_append, hK, hw]
 
 /-- The claim on `.only [db]` of `js` after the unlink's outcome `o` (`rmFileOutN`'s `claimOut`). -/
 def rmOutHoU (js i : Ino) (hs : NamesH) : Option (Nat × Nat) → NamesH
@@ -70,10 +85,10 @@ theorem rmOutHoU_valAfter (js i : Ino) (hs : NamesH) (o : Option (Nat × Nat)) (
     subst hb
     by_cases hK : K x
     · right; refine ⟨rfl, ?_⟩
-      rw [NamesH.valAfter_log_last' _ _ _ _ _ _ _ hK hw, restrictN_lookup _ _ _ (by simp [NameSet.Mem])]
+      rw [valAfter_log_lastU _ _ _ _ _ _ _ hK hw, restrictN_lookup _ _ _ (by simp [NameSet.Mem])]
       exact GMap.lookup_delete_eq _ _
-    · left; exact NamesH.valAfter_log_skip' _ _ _ _ _ _ _ (fun h => hK h.1)
-  · left; exact NamesH.valAfter_log_skip' _ _ _ _ _ _ _ (fun h => hw h.2)
+    · left; exact valAfter_log_skipU _ _ _ _ _ _ _ (fun h => hK h.1)
+  · left; exact valAfter_log_skipU _ _ _ _ _ _ _ (fun h => hw h.2)
 
 theorem rmOutHoU_ents (js i : Ino) (hs : NamesH) (o : Option (Nat × Nat)) :
     ∀ xe ∈ hs.ents, xe ∈ (rmOutHoU js i hs o).ents := by
@@ -234,12 +249,12 @@ theorem settledBelowU_rm (js i : Ino) (hs0 : NamesH) (n n' x s : Nat)
   · have hKx : K x := hK x (rmFileEnt js go!"db" i s)
       (restrictN (.only [go!"db"]) (GMap.delete go!"db" hs0.cur)) (by simp [rmOutHoU, NamesH.log]) hx
     simp only [rmOutHoU]
-    rw [NamesH.valAfter_log_last' _ _ _ _ _ _ _ hKx hw]
+    rw [valAfter_log_lastU _ _ _ _ _ _ _ hKx hw]
     rfl
   · have hb : b ≠ go!"db" := fun hb => hw (hb ▸ rmFileEnt_writes_db js i s)
     have hnm : ¬ (NameSet.only [go!"db"]).Mem b := by simp [NameSet.Mem, hb]
     simp only [rmOutHoU]
-    rw [NamesH.valAfter_log_skip' _ _ _ _ _ _ _ (fun h => hw h.2), hset K hK0 b, ← hcur]
+    rw [valAfter_log_skipU _ _ _ _ _ _ _ (fun h => hw h.2), hset K hK0 b, ← hcur]
     simp only [NamesH.log]
     rw [restrictN_lookup_not _ _ _ hnm, restrictN_lookup_not _ _ _ hnm]
 
@@ -253,6 +268,34 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
+
+
+/-- `db` gone from every crash below `n`: the `db` row at `blank = false`, a fresh state `none`
+(`SrvKeepDbOff.lean`'s `dbKeepF_blankOff`, copied). -/
+theorem dbKeepF_blankOffU (js : Ino) (hs : NamesH) (n : Nat)
+    (hnone : ∀ K : Nat → Prop, (∀ y e E, (y, e, E) ∈ hs.ents → y < n → K y) → hs.valAfter js K go!"db" = none) :
+    ⊢ |==> dbKeepF (G := hG.goose_globalGS) (L := hG.goose_localGS) js hs n false ∅ := by
+  imod ghostVar_alloc (GF := GF) (none : CState) with ⟨%γk, Hv⟩
+  icases (ghostVar_split_half γk (1 : Qp) (none : CState)).1 $$ Hv with ⟨Hv1, Hv2⟩
+  imodintro
+  unfold dbKeepF
+  iexists γk, none
+  iframe Hv1
+  simp only [invResS, dbStOk, thrResS, dbIdle, CsWf]
+  isplitr
+  · iempintro
+  isplitr
+  · ipureintro; trivial
+  isplitr
+  · ipureintro
+    intro K hK i hv
+    rw [hnone K hK] at hv; cases hv
+  iframe Hv2
+  isplitr
+  · iempintro
+  isplitr
+  · ipureintro; trivial
+  ipureintro; trivial
 
 /-- **Code before the open pins the body at `first`**: `opened` and `moved` hold the backend file's one-shot shot
 (`γk` discarded at `some i0`), which code's unshot half refutes; the born sub-states are `False`. -/
@@ -277,7 +320,7 @@ theorem dataBodyU_first_of_k (c : DataNU) (img : w64 → backend.Data → IProp 
   all_goals (simp only [dataBodyU]; iintro ⟨%hf, -⟩; exact hf.elim)
 
 /-- `dataFirstLeftU` holds the row state's ghost whole: code's half refutes it. -/
-theorem dataFirstLeftU_rowC (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (d : DA)
+theorem dataFirstLeftU_rowCx (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (d : DA)
     (x : Ino × DirCl × DataSub × backend.Data) (hx : x.2.2.1 ≠ none) :
     dataFirstLeftU (GF := GF) c img g d ∗ ghostVar g.γdr (1 : Qp).half x ⊢ False := by
   unfold dataFirstLeftU
@@ -303,7 +346,7 @@ theorem dataFirstU_rmLend (c : DataNU) (img : w64 → backend.Data → IProp GF)
   simp only [dataBodyU]
   iintro ⟨(⟨%blank, %jd, %cd, %ms, %n, %Dd, %a, %htie, Hdirs, Hdbf, Hsn, Hau⟩ | HL), Hx⟩
   rotate_left
-  · iexfalso; iapply dataFirstLeftU_rowC c img g d x (by rw [hx]; simp)
+  · iexfalso; iapply dataFirstLeftU_rowCx c img g d x (by rw [hx]; simp)
     isplitl [HL]; · iexact HL
     iexact Hx
   iunfold dataDirs at Hdirs
@@ -411,7 +454,7 @@ theorem dataFirstU_closeRm (c : DataNU) (img : w64 → backend.Data → IProp GF
   simp only [dataBodyU]
   iintro ⟨(⟨%blank, %jd, %cd, %ms, %n, %Dd, %a, %htie, Hdirs, Hdbf, Hsn, Hau⟩ | HL), Hx, #HN⟩
   rotate_left
-  · iexfalso; iapply dataFirstLeftU_rowC c img g d x (by rw [hx]; simp)
+  · iexfalso; iapply dataFirstLeftU_rowCx c img g d x (by rw [hx]; simp)
     isplitl [HL]; · iexact HL
     iexact Hx
   iunfold dataDirs at Hdirs
@@ -427,7 +470,7 @@ theorem dataFirstU_closeRm (c : DataNU) (img : w64 → backend.Data → IProp GF
   have hnone' : ∀ K : Nat → Prop, (∀ y e E, (y, e, E) ∈ h.ents → y < max n N → K y) →
       h.valAfter J K go!"db" = none :=
     fun K hK => hnone K (fun y e E hm hy => hK y e E hm (Nat.lt_of_lt_of_le hy (Nat.le_max_right n N)))
-  imod dbKeepF_blankOff J h (max n N) hnone' with Hkf
+  imod dbKeepF_blankOffU J h (max n N) hnone' with Hkf
   imodintro
   isplitl [Hcd Hsr Hdr Hkf Hγk Hv Hsn Hau]
   · ileft
@@ -490,7 +533,7 @@ theorem dataFirstU_dbCur (c : DataNU) (img : w64 → backend.Data → IProp GF) 
   simp only [dataBodyU]
   iintro ⟨(⟨%blank, %jd, %cd, %ms, %n, %Dd, %a, %htie, Hdirs, Hdbf, Hsn, Hau⟩ | HL), Hx⟩
   rotate_left
-  · iexfalso; iapply dataFirstLeftU_rowC c img g d ((jd0, cd0, some (jm, cm, some (J, h)), Dd0) :
+  · iexfalso; iapply dataFirstLeftU_rowCx c img g d ((jd0, cd0, some (jm, cm, some (J, h)), Dd0) :
       Ino × DirCl × DataSub × backend.Data) (by simp)
     isplitl [HL]; · iexact HL
     iexact Hx
@@ -673,8 +716,8 @@ file (at rest, `dataSnapDbIdleH`; in the window, the unlink removed it). -/
 theorem dataLeftU_entry (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (d : DA) (js : Ino)
     (hs : NamesH) :
     dataFirstLeftU (GF := GF) c img g d ∗ ghostVar g.γdr (1 : Qp).half (spineRowU js hs) ⊢
-      ⌜(∃ jd, (c.dd, jd) ∈ g.R) ∧ cleanAbsPath c.dd ∧
-        (hs.cur !! go!"db" = none ∨ ∃ i, hs.cur !! go!"db" = some (.file i))⌝ ∗
+      ⌜cleanAbsPath c.dd ∧ (hs.cur !! go!"db" = none ∨ ∃ i, hs.cur !! go!"db" = some (.file i))⌝ ∗
+      (∃ jd, ⌜(c.dd, jd) ∈ g.R⌝ ∗ osSpineDur jd [go!"member", go!"snap"] js) ∗
       dataFirstLeftU c img g d ∗ ghostVar g.γdr (1 : Qp).half (spineRowU js hs) := by
   unfold dataFirstLeftU
   iintro ⟨⟨%blank, %jd, %js', %hs', %a, %n, %hs0, %hp, #Hn, %hw, #Hsp, Hcl, Hidle, Hdr, Hk, Hv, Hsn, Hdirs⟩, Hx⟩
@@ -692,7 +735,8 @@ theorem dataLeftU_entry (c : DataNU) (img : w64 → backend.Data → IProp GF) (
       simp only [NamesH.log]
       rw [restrictN_lookup _ _ _ (by simp [NameSet.Mem])]
       exact GMap.lookup_delete_eq _ _
-  isplitr; · ipureintro; exact ⟨⟨jd, hp.2.1⟩, hp.2.2.2.1, hcur⟩
+  isplitr; · ipureintro; exact ⟨hp.2.2.2.1, hcur⟩
+  isplitr; · iexists jd; iframe Hsp; ipureintro; exact hp.2.1
   isplitr [Hx]
   · iexists blank, jd, js, hs, a, n, hs0
     iframe Hn Hsp Hcl Hidle Hdr Hk Hv Hsn Hdirs
@@ -912,37 +956,33 @@ theorem dataMTouchU_ss (jm : Ino) (cm : DirCl) (ss ss' : Option (Ino × NamesH))
     dataMTouchU (GF := GF) (some (jm, cm, ss)) ⊢ dataMTouchU (some (jm, cm, ss')) := by
   simp only [dataMTouchU]; exact .rfl
 
-/-- **`removeBackendDurably` in the `dataDirs` arm**: code's side at the row naming `member/snap` at `J` with `h`
-(the snapshot directory's path and a call permission lent by the caller), the store, the client's update. The entry
-reads the row's `db` entry (nothing or a file) off the body; the callee's unlink (if any) is served from the store
-(`dataRmAUFx`); at the return, the unlink durable (no file-system error: the store's `FsNoErr`), the client commits
-(`dataFx_finalU`) and code's side is at the row with the new history and the `db` row at `∅`. -/
+/-- **`removeBackendDurably` in the `dataDirs` arm**: code's side at the row `x` naming `member/snap` at `J` with `h`,
+the store, the client's update. The entry borrows the snapshot directory's path, half its call permission, code's half
+of the claim on `db` and its row/`γk` halves (`dataSnapBorrowU`, opening the store once) and reads the row's `db` entry
+(nothing or a file) off the body; the callee's unlink (if any) is served from the store (`dataRmAUFx`); at the return,
+the unlink durable (no file-system error: the store's `FsNoErr`), the client commits (`dataFx_finalU`) and code's side
+is given back at the row with the new history and the `db` row at `∅`. -/
 theorem dataRemoveFx_wp [go.BasicIntoValInj] (hspec : EtcdGrove.removeBackendDurably.spec (GF := GF) (hG := hG))
-    (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (γd : GName) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
-    (hdd : c.dd = cfg.DataDir')
-    (jd0 : Ino) (cd0 : DirCl) (jm : Ino) (cm : DirCl) (J : Ino) (h : NamesH) (Dd0 : backend.Data)
-    (dq : DFrac) (qc : Qp) (Q : DA → Unit → IProp GF) :
+    (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (γd : GName)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdd : c.dd = cfg.DataDir')
+    (x : Ino × DirCl × DataSub × backend.Data) (jm : Ino) (cm : DirCl) (J : Ino) (h : NamesH)
+    (hx : x.2.2.1 = some (jm, cm, some (J, h))) (Q : DA → Unit → IProp GF) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
-        dataStoreInvU c img g γd ∗
-        dataCodeFxU c img g ((jd0, cd0, some (jm, cm, some (J, h)), Dd0) : Ino × DirCl × DataSub × backend.Data) ∗
-        osPathS g.R (config.snapDirOf c.dd) dq J ∗ osCallPerm (callKey g.R (config.snapDirOf c.dd)) qc ∗
+        dataStoreInvU c img g γd ∗ dataCodeFxU c img g x ∗
         osAUncX (L := hG.goose_localGS) (fun d => dataAbsU (GF := GF) γd (1 : Qp).half d)
           (fun d (_ : Unit) => dataAbsU (GF := GF) γd (1 : Qp).half d.removed) Q dataMU }}
       (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.removeBackendDurably)) (Val #cfg))
     {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗
-        (∃ h' : NamesH, dataCodeFxU c img g ((jd0, cd0, some (jm, cm, some (J, h')), (∅ : backend.Data)) :
-          Ino × DirCl × DataSub × backend.Data)) ∗
-        osPathS g.R (config.snapDirOf c.dd) dq J ∗ osCallPerm (callKey g.R (config.snapDirOf c.dd)) qc ∗
-        ∃ d, Q d () }} := by
-  iintro %Φ ⟨#Hpkg, #Hz, #Hs, Hfx, HpJ, Hperm, Hau⟩ HΦ
+        (∃ x' : Ino × DirCl × DataSub × backend.Data, dataCodeFxU c img g x') ∗ ∃ d, Q d () }} := by
+  iintro %Φ ⟨#Hpkg, #Hz, #Hs, Hfx, Hau⟩ HΦ
   icases dataStoreInvU_parts c img g γd $$ Hs with ⟨#Hinv, #Hos, #Hsi, %hfs⟩
   obtain ⟨hne, hfit⟩ := hfs
-  iunfold dataCodeFxU at Hfx
-  icases Hfx with ⟨%jd, %J0, %i0, Hv, Hpd, Hcp, Hk, %hxj, ⟨%nc, #Hnc0, %hbelow⟩, Hdr, Hrc, Hdbc, Ht1, Ht2⟩
-  isimp only [dataDbClaimCU] at Hdbc
-  -- the entry: the row's `db` entry, off the body
   iapply wp_notCrashed_acc _ _ rfl
   iintro Hnc
+  -- the borrow: the snapshot directory's path, the claims, code's row halves
+  imod dataSnapBorrowU c img g γd x jm cm J h hx $$ Hs Hnc Hfx
+    with ⟨Hnc, %cd', %cm', %q0, HpJ, Hperm, Hdbc, Hdr, Hk, ⟨%nc, #Hnc0, %hbelow⟩, Hback⟩
+  -- the entry: the row's `db` entry, off the body
   imod inv_acc CoPset.subseteq_top $$ Hinv with ⟨Hi, Hclose⟩
   imod Hi with (Hrep | ⟨#Hcr, -⟩)
   rotate_left
@@ -954,7 +994,7 @@ theorem dataRemoveFx_wp [go.BasicIntoValInj] (hspec : EtcdGrove.removeBackendDur
   icases dataBodyU_first_keep c img g d0 ph $$ [Hb Hk] with ⟨%hph, Hb, Hk⟩
   · iframe Hb Hk
   subst hph
-  icases dataFirstU_dbCur c img g d0 jd0 cd0 jm cm J h Dd0 $$ [Hb Hdr] with ⟨%hv, Hb, Hdr⟩
+  icases dataFirstU_dbCur c img g d0 x.1 cd' jm cm' J h x.2.2.2 $$ [Hb Hdr] with ⟨%hv, Hb, Hdr⟩
   · iframe Hb Hdr
   imod Hclose $$ [Hd Hrm Hb] with -
   · inext; ileft
@@ -970,7 +1010,7 @@ theorem dataRemoveFx_wp [go.BasicIntoValInj] (hspec : EtcdGrove.removeBackendDur
   imodintro
   iframe Hnc
   iapply wp_ncfupd_post _ _ rfl
-  have hS := hspec cfg g.R J (.only [go!"db"]) dq qc (1 : Qp).half (1 : Qp).half h
+  have hS := hspec cfg g.R J (.only [go!"db"]) (DFrac.own q0) (1 : Qp).half (1 : Qp).half (1 : Qp).half h
   rw [← hdd] at hS
   have hne' : FsNoErrOn (backendPathsOf c.dd) := hne.on
   rcases hcur with hdb | ⟨i, hi⟩
@@ -984,27 +1024,18 @@ theorem dataRemoveFx_wp [go.BasicIntoValInj] (hspec : EtcdGrove.removeBackendDur
     rotate_left
     · rw [hdb] at hi'; cases hi'
     iintro Hnc
-    imod dataFx_finalU c img g γd jd0 cd0 jm cm J h Dd0 nc Q hdb hbelow $$ Hnc Hs Hnc0 Hdr Hk Hdbc Hau
+    imod dataFx_finalU c img g γd x.1 cd' jm cm' J h x.2.2.2 nc Q hdb hbelow $$ Hnc Hs Hnc0 Hdr Hk Hdbc Hau
       with ⟨Hnc, Hdr, Hk, Hdbc, HQ⟩
     imodintro
     iframe Hnc
     iapply HΦ
     isplitr; · ipureintro; exact he
-    iframe HpJ Hperm HQ
-    iexists h
-    iunfold dataCodeFxU
-    iexists jd, J0, i0
-    iframe Hv Hpd Hcp Hk
-    isplitr; · ipureintro; exact hxj
-    isplitr
-    · iexists nc; iframe Hnc0; ipureintro; exact hbelow
-    isplitl [Hdr]; · iexact Hdr
-    isplitl [Hrc]; · iapply dataRowC_ss $$ Hrc
-    isplitl [Hdbc]; · simp only [dataDbClaimCU]; iexact Hdbc
-    isplitl [Ht1]; · iexact Ht1
-    · iapply dataMTouchU_ss $$ Ht2
+    iframe HQ
+    iexists ((x.1, cd', some (jm, cm', some (J, h)), ∅) : Ino × DirCl × DataSub × backend.Data)
+    iapply Hback $$ %h %∅ HpJ Hperm Hdbc Hdr Hk
+    iexists nc; iframe Hnc0; ipureintro; exact hbelow
   · -- `db` names the file `i`: the unlink lent from the store, then the commit at the sync's bound
-    ihave Hau1 := dataRmAUFx c img g γd jd0 cd0 jm cm J h Dd0 i $$ Hs Hdr Hk
+    ihave Hau1 := dataRmAUFx c img g γd x.1 cd' jm cm' J h x.2.2.2 i $$ Hs Hdr Hk
     wp_apply (hS _ hmem (Qp.half_add_half 1) hfit) $$ [HpJ Hperm Hdbc Hau1]
       as %err ⟨-, HpJ, Hperm, %herr, Hpost⟩
     · iframe Hz Hos Hsi HpJ Hperm Hdbc
@@ -1022,8 +1053,8 @@ theorem dataRemoveFx_wp [go.BasicIntoValInj] (hspec : EtcdGrove.removeBackendDur
       simp only [rmOutHoU, NamesH.log]
       rw [restrictN_lookup _ _ _ hmem]
       exact GMap.lookup_delete_eq _ _
-    have hbelow' := dataJsTouchOrRmBelow_rm ((jd0, cd0, some (jm, cm, some (J, h)), Dd0) :
-        Ino × DirCl × DataSub × backend.Data) jm cm J i h nc (max nc n) (some (y, s)) rfl hbelow
+    have hbelow' := dataJsTouchOrRmBelow_rm ((x.1, cd', some (jm, cm', some (J, h)), x.2.2.2) :
+        Ino × DirCl × DataSub × backend.Data) jm cm' J i h nc (max nc n) (some (y, s)) rfl hbelow
       (Nat.le_max_left nc n)
       (fun y' s' he' => by
         simp only [Option.some.injEq, Prod.mk.injEq] at he'
@@ -1034,27 +1065,216 @@ theorem dataRemoveFx_wp [go.BasicIntoValInj] (hspec : EtcdGrove.removeBackendDur
       · rw [Nat.max_eq_right hle]; iexact Hn'
       · rw [Nat.max_eq_left hle]; iexact Hnc0
     iintro Hnc
-    imod dataFx_finalU c img g γd jd0 cd0 jm cm J (rmOutHoU J i h (some (y, s))) Dd0 (max nc n) Q hcur' hbelow'
-      $$ Hnc Hs HN Hdr Hk Hdbc Hau with ⟨Hnc, Hdr, Hk, Hdbc, HQ⟩
+    imod dataFx_finalU c img g γd x.1 cd' jm cm' J (rmOutHoU J i h (some (y, s))) x.2.2.2 (max nc n) Q hcur'
+      hbelow' $$ Hnc Hs HN Hdr Hk Hdbc Hau with ⟨Hnc, Hdr, Hk, Hdbc, HQ⟩
     imodintro
     iframe Hnc
     iapply HΦ
     isplitr; · ipureintro; exact he
-    iframe HpJ Hperm HQ
-    iexists (rmOutHoU J i h (some (y, s)))
-    iunfold dataCodeFxU
-    iexists jd, J0, i0
-    iframe Hv Hpd Hcp Hk
-    isplitr; · ipureintro; exact ⟨hxj.1, Robust.dataMsTie_hs hxj.2⟩
-    isplitr
-    · iexists (max nc n); iframe HN; ipureintro; exact hbelow'
-    isplitl [Hdr]; · iexact Hdr
-    isplitl [Hrc]; · iapply dataRowC_ss $$ Hrc
-    isplitl [Hdbc]; · simp only [dataDbClaimCU]; iexact Hdbc
-    isplitl [Ht1]; · iexact Ht1
-    · iapply dataMTouchU_ss $$ Ht2
+    iframe HQ
+    iexists ((x.1, cd', some (jm, cm', some (J, rmOutHoU J i h (some (y, s)))), ∅) :
+      Ino × DirCl × DataSub × backend.Data)
+    iapply Hback $$ %(rmOutHoU J i h (some (y, s))) %∅ HpJ Hperm Hdbc Hdr Hk
+    iexists (max nc n); iframe HN; ipureintro; exact hbelow'
 
 end mainFx
+
+
+/-! ## The spine arm's paths and update -/
+
+section spineAU
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
+
+/-- **The snapshot directory's path at a root data directory and a durable spine** (`dataSnapPathU`'s construction,
+without code's path): at discard, from the roots' well-formedness and the spine's discarded claims. -/
+theorem snapPathOfRootU (R : Roots) (dd : GoString) (jd js : Ino) (hR : RootsOk R) (hr : (dd, jd) ∈ R)
+    (hcl : cleanAbsPath dd) :
+    osSpineDur (GF := GF) jd [go!"member", go!"snap"] js ⊢ osPathS R (config.snapDirOf dd) DFrac.discard js := by
+  simp only [osSpineDur_cons, osSpineDur_nil]
+  rw [show config.snapDirOf dd = child (child dd go!"member") go!"snap" from
+      config.snapDirOf_cleanAbs (bootSnap.cleanAbs_of_cleanAbsPath hcl)]
+  iintro ⟨%h1, %J1, #Hn1, %hc1, -, %h2, %J2, #Hn2, %hc2, -, %he⟩
+  subst he
+  ihave Hd : osPathS R dd DFrac.discard jd $$ []
+  · unfold osPathS
+    iexists dd, jd, []
+    rw [osSpine_nil]
+    ipureintro
+    exact ⟨⟨hR, hr, by simp, by simp [joinPath]⟩, rfl⟩
+  ihave Hm := Fs.osPathS_child R dd go!"member" DFrac.discard jd J1 h1 (by unfold NameOk; decide) hc1 $$ Hd Hn1
+  iapply Fs.osPathS_child R (child dd go!"member") go!"snap" DFrac.discard J1 J2 h2
+    (by unfold NameOk; decide) hc2 $$ Hm Hn2
+
+/-- The snapshot directory's calls have the data directory's key (a root of `R`). -/
+theorem callKey_snapDirOfU (R : Roots) (dd : GoString) (jd : Ino) (hR : RootsOk R) (hr : (dd, jd) ∈ R)
+    (hcl : cleanAbsPath dd) : callKey R (config.snapDirOf dd) = callKey R dd := by
+  rw [show config.snapDirOf dd = joinPath dd [go!"member", go!"snap"] by
+      rw [config.snapDirOf_cleanAbs (bootSnap.cleanAbs_of_cleanAbsPath hcl),
+        show [go!"member", go!"snap"] = ([] ++ [go!"member"]) ++ [go!"snap"] from rfl,
+        joinPath_snoc, joinPath_snoc]
+      simp [joinPath],
+    callKey_eq hR hr (isUnder_joinPath dd _),
+    callKey_eq hR hr (by have := isUnder_joinPath dd []; simpa [joinPath] using this)]
+
+/-- **The unlink's `osAUnc`** (the spine arm): code's half of `γdr` at the row value naming `J` with code's history
+`h` (where `db` names the file `i`), its unshot half of `γk` and its view at the spine marker, with the store's
+invariant, give the update: the store opened inside (`osAuMask`), the body's half lent (`dataLeftU_rmLend`). -/
+theorem dataRmAUFS [go.BasicIntoValInj] (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (γd : GName)
+    (J : Ino) (h : NamesH) (i J0 i0 : Ino) (hi : h.cur !! go!"db" = some (.file i)) :
+    ⊢ dataStoreInvU (GF := GF) c img g γd -∗ ghostVar g.γdr (1 : Qp).half (spineRowU J h) -∗
+      dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) -∗ dataView g.toG (.run false, J0, i0) -∗
+      osAUnc (L := hG.goose_localGS) (osNames J (.only [go!"db"]) (DFrac.own (1 : Qp).half) h)
+        (rmFileOutN J (.only [go!"db"]) go!"db" i h (DFrac.own (1 : Qp).half))
+        (fun o => iprop(ghostVar g.γdr (1 : Qp).half (spineRowU J (rmOutHoU J i h o)) ∗
+          dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗ dataView g.toG (.run false, J0, i0))) := by
+  iintro #Hs Hx Hk Hv
+  iunfold dataStoreInvU at Hs
+  icases Hs with ⟨#Hinv, -⟩
+  iapply osAUnc_coiter _ _ _
+    (iprop(ghostVar g.γdr (1 : Qp).half (spineRowU J h) ∗
+      dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗ dataView g.toG (.run false, J0, i0)))
+    osAuMask $$ [] [Hx Hk Hv]
+  rotate_left
+  · iframe Hx Hk Hv
+  iintro !> ⟨Hx, Hk, Hv⟩
+  unfold osAUncPre
+  iintro Hnc
+  imod inv_acc dataN_sub_osAu $$ Hinv with ⟨Hi, Hcl⟩
+  imod Hi with (Hrep | ⟨#Hcr, -⟩)
+  rotate_left
+  · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+  iunfold dataRepU at Hrep
+  icases Hrep with ⟨%d, Hd, Hrest⟩
+  iunfold dataRestU at Hrest
+  icases Hrest with ⟨%hok, Hrm, %ph, Hb⟩
+  icases dataBodyU_first_keep c img g d ph $$ [Hb Hk] with ⟨%hph, Hb, Hk⟩
+  · iframe Hb Hk
+  subst hph
+  icases dataBodyU_first_spine c img g d J0 i0 $$ [Hb Hv] with ⟨Hb, Hv⟩
+  · iframe Hb Hv
+  icases dataLeftU_rmLend c img g d J h i hi $$ [Hb Hx] with ⟨Hsr, Hx, Hback⟩
+  · iframe Hb Hx
+  iapply fupd_mask_intro Iris.Std.LawfulSet.empty_subset
+  iintro Hclose
+  isplitl [Hsr]
+  · iexact Hsr
+  isplitl [Hnc]
+  · iexact Hnc
+  isplit
+  · iintro Hsr
+    icases Hback with ⟨Hab, -⟩
+    imod Hclose with -
+    ihave Hb := Hab $$ Hsr
+    imod Hcl $$ [Hd Hrm Hb] with -
+    · inext; ileft
+      iunfold dataRepU; iexists d; iframe Hd
+      iunfold dataRestU
+      isplitr; · ipureintro; exact hok
+      isplitl [Hrm]; · iexact Hrm
+      iexists DataPh.first
+      simp only [dataBodyU]
+      iright; iexact Hb
+    imodintro
+    try dsimp only
+    isplitl [Hx]; · iexact Hx
+    isplitl [Hk]; · iexact Hk
+    · iexact Hv
+  · iintro %o Ho
+    icases Hback with ⟨-, Hco⟩
+    imod Hclose with -
+    ihave Hsr := rmFileOutN_claimOU J i h (DFrac.own (1 : Qp).half) o $$ Ho
+    imod Hco $$ %o Hsr Hx with ⟨Hb, Hx⟩
+    imod Hcl $$ [Hd Hrm Hb] with -
+    · inext; ileft
+      iunfold dataRepU; iexists d; iframe Hd
+      iunfold dataRestU
+      isplitr; · ipureintro; exact hok
+      isplitl [Hrm]; · iexact Hrm
+      iexists DataPh.first
+      simp only [dataBodyU]
+      iright; iexact Hb
+    imodintro
+    try dsimp only
+    isplitl [Hx]; · iexact Hx
+    isplitl [Hk]; · iexact Hk
+    · iexact Hv
+
+end spineAU
+
+section mainFS
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
+
+/-- **The client's commit at the call's return** (the spine arm): `db` durably gone from code's claim (no current
+entry, settled below the committed `N`), the body closes at `d.removed` (`dataLeftU_closeRm`) and the client's update
+commits. -/
+theorem dataFS_finalU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (γd : GName) (J : Ino)
+    (h : NamesH) (J0 i0 : Ino) (N : Nat) (Q : DA → Unit → IProp GF)
+    (hcur : h.cur !! go!"db" = none) (hset : settledBelowU J h N) :
+    ⊢ notCrashed (GF := GF) -∗ dataStoreInvU c img g γd -∗ osCommitLb N -∗
+      ghostVar g.γdr (1 : Qp).half (spineRowU J h) -∗
+      dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) -∗ dataView g.toG (.run false, J0, i0) -∗
+      osAUncX (L := hG.goose_localGS) (fun d => dataAbsU (GF := GF) γd (1 : Qp).half d)
+        (fun d (_ : Unit) => dataAbsU (GF := GF) γd (1 : Qp).half d.removed) Q dataMU -∗
+      |={⊤}=> notCrashed ∗ ghostVar g.γdr (1 : Qp).half (spineRowU J h) ∗
+        dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗ dataView g.toG (.run false, J0, i0) ∗
+        ∃ d, Q d () := by
+  iintro Hnc #Hs #HN Hx Hk Hv Hau
+  icases dataStoreInvU_parts c img g γd $$ Hs with ⟨#Hinv, -, -, -⟩
+  imod inv_acc CoPset.subseteq_top $$ Hinv with ⟨Hi, Hclose⟩
+  imod Hi with (Hrep | ⟨#Hcr, -⟩)
+  rotate_left
+  · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+  iunfold dataRepU at Hrep
+  icases Hrep with ⟨%d, Hd, Hrest⟩
+  iunfold dataRestU at Hrest
+  icases Hrest with ⟨%hok, Hrm, %ph, Hb⟩
+  icases dataBodyU_first_keep c img g d ph $$ [Hb Hk] with ⟨%hph, Hb, Hk⟩
+  · iframe Hb Hk
+  subst hph
+  icases dataBodyU_first_spine c img g d J0 i0 $$ [Hb Hv] with ⟨Hb, Hv⟩
+  · iframe Hb Hv
+  icases dataLeftU_closeRm c img g d J h N hcur hset $$ [Hb Hx] with ⟨Hb, Hx⟩
+  · iframe Hb Hx HN
+  ihave Hacc := osAUncX_unfold _ _ _ dataMU $$ Hau
+  unfold osAUncXPre
+  imod (fupd_mask_subseteq dataMU_sub_top) with Hmc
+  imod Hacc $$ Hnc with ⟨%x0, Hα, Hnc, Hcl⟩
+  icases dataAbsU_agree γd _ _ _ _ $$ Hα Hd with %hx0
+  subst hx0
+  iunfold dataAbsU at Hα Hd
+  imod ghostVar_update_halves x0.removed γd _ _ $$ Hα Hd with ⟨Hα, Hd⟩
+  icases Hcl with ⟨-, Hco⟩
+  imod Hco $$ %() [Hα] with HQ
+  · iunfold dataAbsU; iexact Hα
+  imod Hmc with -
+  imod Hclose $$ [Hd Hrm Hb] with -
+  · inext; ileft
+    iunfold dataRepU; iexists x0.removed
+    isplitl [Hd]; · iunfold dataAbsU; iexact Hd
+    iunfold dataRestU
+    isplitr
+    · ipureintro
+      refine ⟨fun D hD => ?_, hok.2.1, rfl⟩
+      simp [DA.dbOut, DA.removed] at hD
+    isplitl [Hrm]; · iexact Hrm
+    iexists DataPh.first
+    simp only [dataBodyU]
+    iright; iexact Hb
+  imodintro
+  isplitl [Hnc]; · iexact Hnc
+  isplitl [Hx]; · iexact Hx
+  isplitl [Hk]; · iexact Hk
+  isplitl [Hv]; · iexact Hv
+  iexists x0; iexact HQ
+
+end mainFS
 
 end Skel
 end etcd_dist
