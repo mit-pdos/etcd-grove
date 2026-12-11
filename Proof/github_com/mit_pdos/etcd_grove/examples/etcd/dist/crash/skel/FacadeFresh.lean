@@ -280,7 +280,7 @@ structure FreshSpecs (R : ImgR etcdDistGF) (c : ClusterNames) (d : Deployment) (
   crashU : ∀ (L L' : GooseLocalGS etcdDistGF) (V' : Fs.Hist) (γw γd : GName) (q : Qp) (w : WalAbs) (dd : DA),
     L.goose_go_local_context = lctx → L'.goose_go_local_context = lctx →
     letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩;
-    (⊢ (R.FW L).walInvU γw -∗ (R.FD L).dataInvU γd -∗ R.PreW L γw -∗ R.PreD L γd -∗
+    (⊢ (R.FW L).walInvU γw -∗ (R.FD L).dataInvU γd -∗ R.PreW L γw -∗ R.PreD L γd -∗ R.U L γw -∗
       walAbsU γw (1 : Qp).half w -∗ dataAbsU γd q dd -∗ £ 4 -∗
       crashed (hC := L.goose_crashGS) -∗
       Fs.crashRest etcdCQ (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' -∗
@@ -462,8 +462,8 @@ theorem imgR_freshCrash (h : FreshSpecs R c d bl i) (hRun : ImgR.runCrash.law R 
     icases (lc_split (n := 1) (m := 4)).1 $$ Hlc with ⟨Hl1, Hl4⟩
     imod memberInvU_crash R.K _ _ _ R.cl R.id γw γd γc γt γa $$ Hmi Ht Hcr Hl1
       with (⟨%w, %dd, %C, Hw, Hd, #HC, %hU, Hr⟩ | ⟨%dd, %A, %C, Hd, #HC, %hM, Hwh, Hr⟩)
-    · icases Hr with ⟨Hr, -⟩
-      imod h.crashU L L' V' γw γd qQ w dd hL hL' $$ Hwi Hdi HPw HPd Hw Hd Hl4 Hcr Hrest Hid Hos
+    · icases Hr with ⟨Hr, HU⟩
+      imod h.crashU L L' V' γw γd qQ w dd hL hL' $$ Hwi Hdi HPw HPd HU Hw Hd Hl4 Hcr Hrest Hid Hos
         with ⟨%w', %d', %hc, Hw', Hd'⟩
       imod memberRaftU_crash R.cl R.id $$ Hcl Hcr Hr with ⟨Hrs, Hvac⟩
       imod h.protoIn L L' $$ Hrows Hrs Hvac with Hp
