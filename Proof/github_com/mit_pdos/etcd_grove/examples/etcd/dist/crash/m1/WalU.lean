@@ -161,6 +161,7 @@ instance walRunRep_timeless (a : WalA GF) (i : Nat) (p : Bool) (c : HandV) (x : 
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩ <;> simp only [walRunRep] <;> infer_instance
 
+omit sem wal_sem in
 /-- The rest representation is a running one, at some pin, not handed. -/
 theorem walRunRep_of_rest (a : WalA GF) (w : WalAbs) : walRestRep a w ⊢ ∃ i p, walRunRep a i p (none : HandV) none w := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
@@ -184,6 +185,7 @@ theorem walRunRep_of_rest (a : WalA GF) (w : WalAbs) : walRestRep a w ⊢ ∃ i 
 def areaFacts (a : WalA GF) : Prop :=
   WalFs.InArea a.r a.dir go!"wal" ∧ cleanAbsPath a.r ∧ a.Sio.path a.dir
 
+omit sem wal_sem in
 theorem walAreaFreshAK_facts (a : WalA GF) (dir : GoString) :
     walAreaFreshAK a dir ⊢ ⌜areaFacts a⌝ ∗ walAreaFreshAK a dir := by
   iintro Ha
@@ -195,6 +197,7 @@ theorem walAreaFreshAK_facts (a : WalA GF) (dir : GoString) :
   iframe Hr
   ipureintro; exact hp
 
+omit sem wal_sem in
 /-- The area's receipt bound (`walAreaOk`'s). -/
 theorem walAreaFreshAK_rb (a : WalA GF) (dir : GoString) :
     walAreaFreshAK a dir ⊢ ⌜ReceiptBoundLe GF (2 ^ 62)⌝ ∗ walAreaFreshAK a dir := by
@@ -480,6 +483,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 
+omit sem wal_sem in
 /-- **The store's allocation from the WAL at rest** (C7; I-W, I-F; design §3): the auxiliary names, then `γw` among
 the names encoding them (`ghostVar_alloc_strong`), the store's invariant over the rest representation (seen and handed
 bits clear), and the client's half, the store, its persistent part and its pre-handover token. -/
