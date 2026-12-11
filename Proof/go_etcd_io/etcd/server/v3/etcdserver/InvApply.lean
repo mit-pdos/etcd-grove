@@ -158,6 +158,11 @@ structure ApplyNames where
   lock's half of the stored index's mirror in the invariant, so that no hook of theirs runs again:
   `bootRest`); the invariant's authority, `bootIdx`'s lower bound -/
   dn : GName
+  /-- (applyOn scratch, D5, 2026-12-11) `dghostVar Bool`: the apply phase: whole at `false` (`applyPend`)
+  until the server may apply entries; `true`, discarded (`applyOn`), from then on. A stored non-zero index
+  needs it (`batchLockInv`): the in-memory consistent index is 0 until the first apply (or a load of a
+  backend's non-zero index, at a restart), `cindex.go:142-157`, `server.go:1990,2056,2495` -/
+  ao : GName
   /-- the physical names these names are at (the current backend's for the apply thread) -/
   ph : ApplyPhys
 
@@ -173,7 +178,7 @@ abbrev ApplyNames.rk0 (γ : ApplyNames) : Option (w64 × w64) := γ.ph.rk0
 
 /-- **The names `γ` at the physical names `π`** (S7f): `γ`'s logical names. -/
 abbrev ApplyNames.withPh (γ : ApplyNames) (π : ApplyPhys) : ApplyNames :=
-  ⟨γ.ci, γ.st, γ.fz, γ.cur, γ.reg, γ.fut, γ.bt, γ.dn, π⟩
+  ⟨γ.ci, γ.st, γ.fz, γ.cur, γ.reg, γ.fut, γ.bt, γ.dn, γ.ao, π⟩
 
 /-- The consistent index as an index of the backend: while `ci` is 0 (unloaded) the stored
 meta index, which then is still the one the backend was opened with; else `ci`. -/
@@ -214,6 +219,66 @@ instance wrDone_persistent (γ : ApplyNames) : Persistent (wrDone (GF := GF) γ)
 
 instance wrDone_timeless (γ : ApplyNames) : Timeless (wrDone (GF := GF) γ) := by
   unfold wrDone; infer_instance
+
+/-- (applyOn scratch, D5, 2026-12-11) **The apply phase is on** (persistent): `γ.ao`'s `true`, discarded. Minted
+when the server may apply (`applyPend_shoot`); what a stored non-zero index needs (`batchLockInv`). -/
+def applyOn (γ : ApplyNames) : IProp GF := dghostVar γ.ao DFrac.discard true
+
+instance applyOn_persistent (γ : ApplyNames) : Persistent (applyOn (GF := GF) γ) := by
+  unfold applyOn; infer_instance
+
+instance applyOn_timeless (γ : ApplyNames) : Timeless (applyOn (GF := GF) γ) := by
+  unfold applyOn; infer_instance
+
+/-- (applyOn scratch) **The apply phase is not on yet** (exclusive): `γ.ao` whole at `false`. Its holder knows no
+stored index is non-zero (`applyPend_applyOn_false`). -/
+def applyPend (γ : ApplyNames) : IProp GF := dghostVar γ.ao (DFrac.own 1) false
+
+instance applyPend_timeless (γ : ApplyNames) : Timeless (applyPend (GF := GF) γ) := by
+  unfold applyPend; infer_instance
+
+/-- (applyOn scratch) The pending phase refutes the on phase. -/
+theorem applyPend_applyOn_false (γ : ApplyNames) :
+    applyPend (GF := GF) γ ∗ applyOn γ ⊢ False := by
+  unfold applyPend applyOn
+  iintro ⟨H1, H2⟩
+  icases dghostVar_agree γ.ao false _ true _ $$ H1 H2 with %H
+  exact absurd H (by decide)
+
+/-- (applyOn scratch) Turning the phase on. -/
+theorem applyPend_shoot (γ : ApplyNames) : ⊢ applyPend (GF := GF) γ ==∗ applyOn γ := by
+  unfold applyPend applyOn
+  iintro H
+  imod dghostVar_update true $$ H with H
+  iapply dghostVar_persist $$ H
+
+/-- (applyOn scratch) **A stored index allowed in the current phase** (persistent): `0`, or the apply phase is on. -/
+def aoOk (γ : ApplyNames) (k : w64) : IProp GF := iprop(⌜k = W64 0⌝ ∨ applyOn γ)
+
+instance aoOk_persistent (γ : ApplyNames) (k : w64) : Persistent (aoOk (GF := GF) γ k) := by
+  unfold aoOk; infer_instance
+
+instance aoOk_timeless (γ : ApplyNames) (k : w64) : Timeless (aoOk (GF := GF) γ k) := by
+  unfold aoOk; infer_instance
+
+/-- (applyOn scratch) The phase is a logical name: the same at every physical names. -/
+theorem aoOk_withPh (γ : ApplyNames) (π : ApplyPhys) (k : w64) :
+    aoOk (GF := GF) (γ.withPh π) k = aoOk γ k := rfl
+
+theorem aoOk_withPh_ent (γ : ApplyNames) (π : ApplyPhys) (k : w64) :
+    aoOk (GF := GF) γ k ⊢ aoOk (γ.withPh π) k := by
+  unfold aoOk applyOn; exact .rfl
+
+theorem applyOn_withPh (γ : ApplyNames) (π : ApplyPhys) :
+    applyOn (GF := GF) (γ.withPh π) = applyOn γ := rfl
+
+/-- (applyOn scratch) With the pending phase, an allowed index is `0`. -/
+theorem aoOk_pend (γ : ApplyNames) (k : w64) :
+    aoOk (GF := GF) γ k ∗ applyPend γ ⊢ ⌜k = W64 0⌝ := by
+  unfold aoOk
+  iintro ⟨(%h | #Ho), Hp⟩
+  · ipureintro; exact h
+  · iexfalso; iapply applyPend_applyOn_false γ $$ [$Hp $Ho]
 
 /-- The invariant's record of whether the meta keys have been written since the backend was opened
 (J8a-4, 2026-11-01): unwritten, `γ.wr` whole at `false`; written, `wrDone` (until then a
@@ -715,7 +780,9 @@ backend is retired; (D22 receiver epochs, S8b, 2026-10-24) or their announcement
 `applySnapshot`'s new backend's lock is made at its open, before its names are registered. -/
 def batchLockInv (γ : ApplyNames) (TM : MetaCI → IProp GF) : IProp GF :=
   iprop(∃ mm : MetaCI, ghostVar γ.mt (1 : Qp).half mm.1 ∗ TM mm ∗ token γ.pend ∗ applyRegdF γ ∗
-    (⌜mm.2 = γ.m0.2⌝ ∨ wrDone γ))
+    (⌜mm.2 = γ.m0.2⌝ ∨ wrDone γ) ∗
+    -- (applyOn scratch, D5) a stored non-zero index only once the apply phase is on
+    aoOk γ mm.1)
 
 /-- The batch lock's stored term after a commit's `UnsafeSave` of `k` (`metaAfterSave`): the
 term is the initial one, or the keys are written; a save of `k ≠ 0` writes them. -/
@@ -1796,10 +1863,10 @@ entry's index), which `ci_swap_au` takes when it registers the names. -/
 theorem ci_announce (γ : ApplyNames) (π : ApplyPhys) (γB : backend.BNames) (TM : MetaCI → IProp GF)
     (mm : MetaCI) (hwb : γB.wb = π.bwb) (hopn : γB.opn = π.bopn) (htm : mm.2 = π.m0.2) (Lk : TLink GF := TLink.triv) :
     inv applyN (consInv (GF := GF) γ Rw Lk) ⊢ backend.bFresh γB -∗ token π.pend -∗
-      ghostVar π.mt (1 : Qp).half mm.1 -∗ TM mm -∗
+      ghostVar π.mt (1 : Qp).half mm.1 -∗ TM mm -∗ aoOk γ mm.1 -∗
       |={⊤}=> batchLockInv (γ.withPh π) TM ∗ ghostVar γB.cls 1 () ∗
         ∃ (j : Nat) (γc : GName), token γc ∗ monoListIdxOwn γ.fut j (π, γc) := by
-  iintro #Hinv Hfr Hpend Hmt HTM
+  iintro #Hinv Hfr Hpend Hmt HTM #Hao
   iunfold backend.bFresh at Hfr
   iunfold backend.bOpen at Hfr
   icases Hfr with ⟨Htoks, Hop, Hcls⟩
@@ -1842,8 +1909,10 @@ theorem ci_announce (γ : ApplyNames) (π : ApplyPhys) (γB : backend.BNames) (T
       iunfold applyFut
       iexists M.length, γc
       iexact Hidx
-    ileft
-    ipureintro; exact htm
+    isplitr
+    · ileft
+      ipureintro; exact htm
+    iapply aoOk_withPh_ent γ π mm.1 $$ Hao
   iexists M.length, γc
   iframe Htc Hidx
 
@@ -2130,12 +2199,12 @@ its registration. (bootstrap restart S4-A, 2026-12-02) The registry's and the de
 are allocated before (`greg`, `gdn`: the server's pair predicate `srvCIP`, fixed at
 `NewConsistentIndex`, names them), empty; the protocol starts in the boot, the booting thread's
 token returned (`bootTok`). -/
-theorem consInv_allocR (γci : CINames) (greg gdn : GName) (m0 : MetaCI) (bwb bopn bcls : GName)
+theorem consInv_allocR (γci : CINames) (greg gdn gao : GName) (m0 : MetaCI) (bwb bopn bcls : GName)
     (Ms : CoPset) (rk0 : Option (w64 × w64) := none) (Lk : TLink GF := TLink.triv) :
     ⊢ □ Rw.IR (W64 0) m0.1 -∗ ciIdx (GF := GF) γci (W64 0) -∗
       monoListAuthOwn greg 1 ([] : List ApplyPhys) -∗ monoNatAuthOwn gdn 1 0 -∗ Lk.B -∗
       |={Ms}=> ∃ γ : ApplyNames,
-      ⌜γ.ci = γci ∧ γ.m0 = m0 ∧ γ.rk0 = rk0 ∧ γ.reg = greg ∧ γ.dn = gdn⌝ ∗
+      ⌜γ.ci = γci ∧ γ.m0 = m0 ∧ γ.rk0 = rk0 ∧ γ.reg = greg ∧ γ.dn = gdn ∧ γ.ao = gao⌝ ∗
       inv applyN (consInv γ Rw Lk) ∗ applyThread γ ⟨W64 0, m0.1, W64 0, false⟩ ∗
       ghostVar γ.mt (1 : Qp).half m0.1 ∗ token γ.pend ∗ applyRegd γ ∗ bootTok γ := by
   iintro #Hir Hk Ha0 Hdn HB
@@ -2159,14 +2228,14 @@ theorem consInv_allocR (γci : CINames) (greg gdn : GName) (m0 : MetaCI) (bwb bo
   ihave Hbt' : dghostVar γbt (DFrac.own (1 : Qp).half • DFrac.own (1 : Qp).half) false $$ [Hbt]
   · rw [DFrac.op_own, Qp.half_add_half]; iexact Hbt
   icases dghostVar_split γbt false _ _ $$ Hbt' with ⟨Hbt1, Hbt2⟩
-  iexists (⟨γci, γst, γfz, γcur, greg, γfut, γbt, gdn, ⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0⟩⟩ : ApplyNames)
+  iexists (⟨γci, γst, γfz, γcur, greg, γfut, γbt, gdn, gao, ⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0⟩⟩ : ApplyNames)
   -- (d6 §13.10) the caller's link, in its boot part
   ihave HL : consLk (GF := GF)
-      (⟨γci, γst, γfz, γcur, greg, γfut, γbt, gdn, ⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0⟩⟩ : ApplyNames) Lk
+      (⟨γci, γst, γfz, γcur, greg, γfut, γbt, gdn, gao, ⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0⟩⟩ : ApplyNames) Lk
       (⟨W64 0, m0.1, W64 0, false⟩ : ApplyState) $$ [HB]
   · iunfold consLk; ileft; iexact HB
   isplitr
-  · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+  · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
   isplitl [Hk Hst1 Hmt1 Hwr Hfz Hcur1 Ha Haf Hdn Hbt1 HL]
   · iapply inv_alloc applyN Ms
     inext
@@ -2240,17 +2309,17 @@ theorem ci_swap_au (γ : ApplyNames) (s s' : ApplyState) (π' : ApplyPhys) (j : 
   iapply ci_swap_auR (Rw := TRow.triv) γ s s' π' j γc Φ hk' hps' hok hle $$ Hinv Ht
 
 /-- `consInv_allocR` at the trivial image row. -/
-theorem consInv_alloc (γci : CINames) (greg gdn : GName) (m0 : MetaCI) (bwb bopn bcls : GName)
+theorem consInv_alloc (γci : CINames) (greg gdn gao : GName) (m0 : MetaCI) (bwb bopn bcls : GName)
     (Ms : CoPset) (rk0 : Option (w64 × w64) := none) (Lk : TLink GF := TLink.triv) :
     ciIdx (GF := GF) γci (W64 0) ⊢ monoListAuthOwn greg 1 ([] : List ApplyPhys) -∗
       monoNatAuthOwn gdn 1 0 -∗ Lk.B -∗ |={Ms}=> ∃ γ : ApplyNames,
-      ⌜γ.ci = γci ∧ γ.m0 = m0 ∧ γ.rk0 = rk0 ∧ γ.reg = greg ∧ γ.dn = gdn⌝ ∗
+      ⌜γ.ci = γci ∧ γ.m0 = m0 ∧ γ.rk0 = rk0 ∧ γ.reg = greg ∧ γ.dn = gdn ∧ γ.ao = gao⌝ ∗
       inv applyN (consInv γ TRow.triv Lk) ∗ applyThread γ ⟨W64 0, m0.1, W64 0, false⟩ ∗
       ghostVar γ.mt (1 : Qp).half m0.1 ∗ token γ.pend ∗ applyRegd γ ∗ bootTok γ := by
   iintro Hk Ha Hd HB
   ihave #Ht : iprop(□ (True : IProp GF)) $$ []
   · imodintro; itrivial
-  iapply consInv_allocR (Lk := Lk) (Rw := TRow.triv) γci greg gdn m0 bwb bopn bcls Ms rk0 $$ Ht Hk Ha Hd HB
+  iapply consInv_allocR (Lk := Lk) (Rw := TRow.triv) γci greg gdn gao m0 bwb bopn bcls Ms rk0 $$ Ht Hk Ha Hd HB
 
 /-! ## The boot window (bootstrap restart S4-A, 2026-12-02) -/
 

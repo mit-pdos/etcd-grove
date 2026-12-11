@@ -372,11 +372,11 @@ theorem ciLoadSup_k (cl : Cluster) (γ : ApplyNames) (st st' : ApplyState) (h : 
     · rw [if_neg hk]
   · iright; iexact Hs
 
-/-- **A load's supply** (`ci_get_au`'s, at the pair predicate `srvCIP cl γ.reg γ.dn`, at any raft
+/-- **A load's supply** (`ci_get_au`'s, at the pair predicate `srvCIP cl γ.reg γ.dn γ.ao`, at any raft
 term `rt`): from `ciLoadSup`. -/
 theorem ciLoadSup_get (cl : Cluster) (γ : ApplyNames) (st : ApplyState) (rt : w64) :
     ciLoadSup (GF := GF) cl γ st ⊢
-      ⌜st.k = W64 0 → γ.m0.1 = W64 0⌝ ∨ □ srvCIP cl γ.reg γ.dn γ.m0.1 γ.m0.2 rt := by
+      ⌜st.k = W64 0 → γ.m0.1 = W64 0⌝ ∨ □ srvCIP cl γ.reg γ.dn γ.ao γ.m0.1 γ.m0.2 rt := by
   iunfold ciLoadSup
   iintro (%hl | ⟨#Hp, #Hb⟩)
   · ileft; ipureintro; exact stLoaded_self_k0 γ st hl

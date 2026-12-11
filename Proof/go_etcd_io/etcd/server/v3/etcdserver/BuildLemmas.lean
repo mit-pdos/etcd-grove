@@ -104,7 +104,7 @@ theorem backend_server_hooks_of
         ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty,
           #ci⟩ lgh ∗
       backend.isBackendNH γ P W (batchLockInv γA (metaTMR cl γA.ph γ P)) b (storage.hooksIface bh) ∗
-      isCI ci γA.ci (srvCIP cl γA.reg γA.dn) ∗ srvTermPos cl ∗ inv applyN (consInv γA Rw) ∗ regdOrLink γA γ ⊢
+      isCI ci γA.ci (srvCIP cl γA.reg γA.dn γA.ao) ∗ srvTermPos cl ∗ inv applyN (consInv γA Rw) ∗ regdOrLink γA γ ⊢
       backend.isBackend γ P W (batchLockInv γA (metaTMR cl γA.ph γ P)) b := by
   iintro ⟨#Hspkg, #Hbpkg, #Hsch, #Hcpkg, #Hh, #Hnh, #Hci, #Htp, #Hinv, #Hrl⟩
   iapply isBackend_backendHooks hOn γ P W
@@ -142,7 +142,7 @@ theorem hooksOk_server_fut
       storage.isBackendHooks bh
         ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty,
           #ci⟩ lgh ∗
-      isCI ci γA.ci (srvCIP cl γA.reg γA.dn) ∗ srvTermPos cl ∗ inv applyN (consInv γA Rw Lk) ⊢
+      isCI ci γA.ci (srvCIP cl γA.reg γA.dn γA.ao) ∗ srvTermPos cl ∗ inv applyN (consInv γA Rw Lk) ⊢
       backend.hooksOk P W
         (fun γB => batchLockInv (γA.withPh (futPhys π0 γB)) (metaTMR cl (futPhys π0 γB) γB P (Ir γB)))
         (storage.hooksIface bh) := by

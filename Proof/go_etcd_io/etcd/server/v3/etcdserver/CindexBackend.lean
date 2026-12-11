@@ -849,7 +849,7 @@ variable [cindex_sem : go_etcd_io.etcd.server.v3.etcdserver.cindex.Assumptions]
 /- (T10 session 10) Generic over the apply protocol's image row `Rw` (`consInv γA Rw`). -/
 variable {Rw : TRow GF}
 
--- (keepfix (c)) The server's cluster: the consistent index keeps the pair predicate `srvCIP cl γA.reg γA.dn` (S4-A), and the
+-- (keepfix (c)) The server's cluster: the consistent index keeps the pair predicate `srvCIP cl γA.reg γA.dn γA.ao` (S4-A), and the
 -- batch lock's resource is `metaTMR cl`; the hooks take `srvTermPos cl` (a committed entry's term is not 0).
 variable (cl : Cluster)
 
@@ -861,34 +861,44 @@ theorem hook_pairP (γA : ApplyNames) (mm : MetaCI) (k tm rtm : w64)
     (hge : uint.Z γA.m0.1 ≤ uint.Z mm.1) (hmono : k ≠ W64 0 → uint.Z mm.1 ≤ uint.Z k) (Lk : TLink GF := TLink.triv) :
     inv applyN (consInv γA Rw Lk) ⊢ applyRegd γA -∗
       ghostVar γA.mt (1 : Qp).half (if k = W64 0 then mm.1 else k) -∗
-      (⌜k = W64 0⌝ ∨ □ srvCIP cl γA.reg γA.dn k tm rtm) ={⊤}=∗
+      (⌜k = W64 0⌝ ∨ □ srvCIP cl γA.reg γA.dn γA.ao k tm rtm) -∗ aoOk γA mm.1 ={⊤}=∗
       ghostVar γA.mt (1 : Qp).half (if k = W64 0 then mm.1 else k) ∗
       (⌜k = W64 0⌝ ∨ □ srvCIPair cl k tm) ∗
-      ⌜k ≠ W64 0 → rtm = W64 0 → k = γA.ph.m0.1 ∧ mm.1 = k⌝ := by
-  iintro #Hinv #Hreg Hmt #HP
+      ⌜k ≠ W64 0 → rtm = W64 0 → k = γA.ph.m0.1 ∧ mm.1 = k⌝ ∗
+      aoOk γA (if k = W64 0 then mm.1 else k) := by
+  iintro #Hinv #Hreg Hmt #HP #Hao
   icases HP with (%h0 | #HP)
   · imodintro
     iframe Hmt
     isplitr
     · ileft; ipureintro; exact h0
-    ipureintro; intro h; exact absurd h0 h
+    isplitr
+    · ipureintro; intro h; exact absurd h0 h
+    rw [if_pos h0]; iexact Hao
   iunfold srvCIP at HP
-  icases HP with ⟨#Hpair, (%Hrt | #Hbi)⟩
+  icases HP with ⟨#Hpair, (⟨%Hrt, #Ho⟩ | #Hbi)⟩
   · imodintro
     iframe Hmt
     isplitr
     · iright; iexact Hpair
-    ipureintro; intro _ h; exact absurd h Hrt
+    isplitr
+    · ipureintro; intro _ h; exact absurd h Hrt
+    unfold aoOk applyOn; iright; iexact Ho
   imod regd_bootIdx (Lk := Lk) γA _ k $$ Hinv Hreg Hmt Hbi with ⟨Hmt, %Hle⟩
   imodintro
   iframe Hmt
   isplitr
   · iright; iexact Hpair
-  ipureintro
-  intro hk _
-  have h1 := hmono hk
-  simp only [ApplyNames.m0] at Hle hge
-  refine ⟨?_, ?_⟩ <;> word
+  have hfin : k ≠ W64 0 → k = γA.ph.m0.1 ∧ mm.1 = k := by
+    intro hk
+    have h1 := hmono hk
+    simp only [ApplyNames.m0] at Hle hge
+    refine ⟨?_, ?_⟩ <;> word
+  isplitr
+  · ipureintro; intro hk _; exact hfin hk
+  by_cases hk : k = W64 0
+  · rw [if_pos hk]; iexact Hao
+  · rw [if_neg hk, ← (hfin hk).2]; iexact Hao
 
 /-- **The consistent index's pre-commit hook over the real backend**, with the run's facts
 (`hookRun`: what the server's hook needs for its `confState` put): `ci.UnsafeSave(t)`, by the
@@ -910,7 +920,7 @@ theorem ci_hook_backend_run (hSave : consistentIndex.UnsafeSave.spec (GF := GF) 
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
-      isBackend γ P W Pk b ∗ bF go!"batchTx" b ↦□ t ∗ isCI ci γA.ci (srvCIP cl γA.reg γA.dn) ∗ srvTermPos cl ∗ inv applyN (consInv γA Rw Lk) ∗
+      isBackend γ P W Pk b ∗ bF go!"batchTx" b ↦□ t ∗ isCI ci γA.ci (srvCIP cl γA.reg γA.dn γA.ao) ∗ srvTermPos cl ∗ inv applyN (consInv γA Rw Lk) ∗
       applyRegd γA ⊢
       {{ batchLocked γ P b st ∗ batchLockInv γA (metaTMR cl γA.ph γ P Ir Q) ∗ ⌜hookPre P st⌝ }}
         (App (Val (ci @!! go.GoType.PointerType consistentIndex.ty @!! go!"UnsafeSave"))
@@ -940,7 +950,7 @@ theorem ci_hook_backend_run (hSave : consistentIndex.UnsafeSave.spec (GF := GF) 
     ipureintro; exact ⟨Hmm, by trivial, hookRun_refl P st⟩
   imod regd_mt_ge (Lk := Lk) γA mm.1 $$ Hinv Hreg Hmt with ⟨Hmt, %Hge⟩
   iapply wp_fupd
-  iapply (hSave ci γA.ci (srvCIP cl γA.reg γA.dn) (btIface t) (hookTM γ P b st γi γt γr) (token γi) (token γt)
+  iapply (hSave ci γA.ci (srvCIP cl γA.reg γA.dn γA.ao) (btIface t) (hookTM γ P b st γi γt γr) (token γi) (token γt)
     (token γr) mm (metaRaftTermOf st.S)) $$
     [HTM Hti Htt Htr] [Hmt Hpend HΦ HIr]
   · iframe Hcpkg Hci Hw Hwr HTM Hti Htt Htr
@@ -988,7 +998,7 @@ theorem ci_hook_backend (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (hG 
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
-      isBackend γ P W Pk b ∗ bF go!"batchTx" b ↦□ t ∗ isCI ci γA.ci (srvCIP cl γA.reg γA.dn) ∗ srvTermPos cl ∗ inv applyN (consInv γA Rw Lk) ∗
+      isBackend γ P W Pk b ∗ bF go!"batchTx" b ↦□ t ∗ isCI ci γA.ci (srvCIP cl γA.reg γA.dn γA.ao) ∗ srvTermPos cl ∗ inv applyN (consInv γA Rw Lk) ∗
       applyRegd γA ⊢
       {{ batchLocked γ P b st ∗ batchLockInv γA (metaTMR cl γA.ph γ P Ir Q) ∗ ⌜hookPre P st⌝ }}
         (App (Val (ci @!! go.GoType.PointerType consistentIndex.ty @!! go!"UnsafeSave"))
@@ -1052,7 +1062,7 @@ theorem ci_hookFnSpec (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (hG :=
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
-      isBackend γ P W Pk b ∗ bF go!"batchTx" b ↦□ t ∗ isCI ci γA.ci (srvCIP cl γA.reg γA.dn) ∗ srvTermPos cl ∗ inv applyN (consInv γA Rw Lk) ∗
+      isBackend γ P W Pk b ∗ bF go!"batchTx" b ↦□ t ∗ isCI ci γA.ci (srvCIP cl γA.reg γA.dn γA.ao) ∗ srvTermPos cl ∗ inv applyN (consInv γA Rw Lk) ∗
       regdOrLink γA γ ∗
       □ (∀ (v : val) (Ψ : val → IProp GF),
           WP (App (Val (ci @!! go.GoType.PointerType consistentIndex.ty @!! go!"UnsafeSave"))
@@ -1103,7 +1113,7 @@ theorem ci_saveSpec (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (hG := h
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
-      isBackend γ P W Pk b ∗ bF go!"batchTx" b ↦□ t ∗ isCI ci γA.ci (srvCIP cl γA.reg γA.dn) ∗ srvTermPos cl ∗ inv applyN (consInv γA Rw Lk) ∗
+      isBackend γ P W Pk b ∗ bF go!"batchTx" b ↦□ t ∗ isCI ci γA.ci (srvCIP cl γA.reg γA.dn γA.ao) ∗ srvTermPos cl ∗ inv applyN (consInv γA Rw Lk) ∗
       regdOrLink γA γ ⊢
       storage.saveSpec γ P (batchLockInv γA (metaTMR cl γA.ph γ P Ir Q)) b t
         ⟨go.GoType.PointerType consistentIndex.ty, #ci⟩ := by
@@ -1140,7 +1150,7 @@ theorem ci_hook_freeze_run (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
-      isBackend γ P W Pk b ∗ bF go!"batchTx" b ↦□ t ∗ isCI ci γA.ci (srvCIP cl γA.reg γA.dn) ∗ srvTermPos cl ∗ inv applyN (consInv γA Rw Lk) ⊢
+      isBackend γ P W Pk b ∗ bF go!"batchTx" b ↦□ t ∗ isCI ci γA.ci (srvCIP cl γA.reg γA.dn γA.ao) ∗ srvTermPos cl ∗ inv applyN (consInv γA Rw Lk) ⊢
       {{ batchLocked γ P b st ∗ batchLockInv γA (metaTMR cl γA.ph γ P (iprop(True)) Q) ∗ applyThread γA s ∗
           ⌜hookPre P st⌝ }}
         (App (Val (ci @!! go.GoType.PointerType consistentIndex.ty @!! go!"UnsafeSave"))
@@ -1171,7 +1181,7 @@ theorem ci_hook_freeze_run (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (
   imod applyRegd_of_thread (Rw := Rw) γA s Lk $$ Hinv Hst with ⟨Hst, #Hrg⟩
   imod regd_mt_ge (Rw := Rw) γA mm.1 Lk $$ Hinv Hrg Hmt with ⟨Hmt, %Hge⟩
   iapply wp_fupd
-  iapply (hSave ci γA.ci (srvCIP cl γA.reg γA.dn) (btIface t) (hookTM γ P b st γi γt γr) (token γi) (token γt)
+  iapply (hSave ci γA.ci (srvCIP cl γA.reg γA.dn γA.ao) (btIface t) (hookTM γ P b st γi γt γr) (token γi) (token γt)
     (token γr) mm (metaRaftTermOf st.S)) $$
     [HTM Hti Htt Htr] [Hmt Hpend Hst HΦ HIr]
   · iframe Hcpkg Hci Hw Hwr HTM Hti Htt Htr
@@ -1216,7 +1226,7 @@ theorem ci_saveFreeze (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (hG :=
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
-      isBackend γ P W Pk b ∗ bF go!"batchTx" b ↦□ t ∗ isCI ci γA.ci (srvCIP cl γA.reg γA.dn) ∗ srvTermPos cl ∗ inv applyN (consInv γA Rw Lk) ⊢
+      isBackend γ P W Pk b ∗ bF go!"batchTx" b ↦□ t ∗ isCI ci γA.ci (srvCIP cl γA.reg γA.dn γA.ao) ∗ srvTermPos cl ∗ inv applyN (consInv γA Rw Lk) ⊢
       storage.saveReq γ P (batchLockInv γA (metaTMR cl γA.ph γ P (iprop(True)) Q)) b t
         ⟨go.GoType.PointerType consistentIndex.ty, #ci⟩ (applyThread γA s) (freezeY γA s) := by
   iintro #H

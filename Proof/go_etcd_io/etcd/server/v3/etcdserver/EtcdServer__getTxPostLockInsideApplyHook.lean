@@ -57,7 +57,7 @@ theorem EtcdServer.getTxPostLockInsideApplyHook.wp_proof
   -- the batch lock's token, which the load's unlocked reads hold (`applyMeta`)
   iunfold batchLockInv at HL
   icases HL with ⟨%mm, Hmt, HTM, Htok, #Hreg⟩
-  wp_apply_core (wp_ci_unsafeGet (Rw := TRow.triv) hU (srvCIP cl γ.reg γ.dn) γ ci b rt st hp (srvLink γr γw)
+  wp_apply_core (wp_ci_unsafeGet (Rw := TRow.triv) hU (srvCIP cl γ.reg γ.dn γ.ao) γ ci b rt st hp (srvLink γr γw)
       (lkMoveK_srvLink γ γr γw))
       $$ [Hst Hbe Hrt Htok] [HΦ Hmt HTM Happ Hlh applyingIdx applyingTerm]
   · iframe Hcipkg Hci Hinv Hst Hbe Hrt Htok
@@ -69,7 +69,7 @@ theorem EtcdServer.getTxPostLockInsideApplyHook.wp_proof
   wp_if_destruct
   · have hlst : (stLoaded γ st).pending = false ∧ i = (stLoaded γ st).p + 1 := by
       unfold stLoaded; split <;> exact ⟨hp, hi⟩
-    wp_apply_core (wp_ci_hookSet (Rw := TRow.triv) hS (srvCIP cl γ.reg γ.dn) γ ci (stLoaded γ st) i t rt hlst.1
+    wp_apply_core (wp_ci_hookSet (Rw := TRow.triv) hS (srvCIP cl γ.reg γ.dn γ.ao) γ ci (stLoaded γ st) i t rt hlst.1
         hlst.2 (by unfold stLoaded; split <;> exact hlt) (srvLink γr γw) (lendHalf γw false)
         (lkStepR_srvLink_hook γ γr γw (stLoaded γ st) i)) $$ [Hst Htok Hrt Hlh] [HΦ Hmt HTM Happ Hbe]
     · iframe Hcipkg Hci Hinv Hst Htok Hrt Hlh

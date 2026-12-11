@@ -270,7 +270,7 @@ def bootBackendRowsRAtX (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (b
     (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (cl : Cluster) (t : w64) (Hp : IProp GF)
     (Lk : TLink GF := TLink.triv) : IProp GF :=
   iprop("%Hci" ∷ ⌜bk.ci' = ciIface cil⌝ ∗
-    "#HisCI" ∷ isCI cil γA.ci (srvCIP cl γA.reg γA.dn) ∗ "#HbtEnd" ∷ bootEnded γA ∗
+    "#HisCI" ∷ isCI cil γA.ci (srvCIP cl γA.reg γA.dn γA.ao) ∗ "#HbtEnd" ∷ bootEnded γA ∗
     "#Hcons" ∷ inv applyN (consInv γA TRow.triv Lk) ∗
     "#Hbh" ∷ (∃ lgh : Loc, storage.isBackendHooks bk.beHooks'
       ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty, #cil⟩
@@ -447,8 +447,8 @@ theorem bootRestartG.walFromSnap_wp (hC : bootRestartG.callees (GF := GF) (hG :=
   have hs : bootWinSt γA ⟨k, γA.m0.1, W64 0, false⟩ := ⟨rfl, hk.symm⟩
   ihave #Hmb := bootMetaAt_gate γA d.γB d.P d.be bk.be' ⟨k, γA.m0.1, W64 0, false⟩ hs (Lk := Lk) $$ Hcons HbootM
   ihave #Hopen := pureMeta_open_le (GF := GF) γA.m0 σ.hs.Commit' hle (⊤ \ ↑applyN)
-  ihave #Hmono : iprop(□ (∀ k : w64, ∀ t : w64, srvCIP (GF := GF) cl γA.reg γA.dn k t (W64 0) -∗
-      srvCIP cl γA.reg γA.dn k t (rtMax (W64 0) σ.hs.Term'))) $$ []
+  ihave #Hmono : iprop(□ (∀ k : w64, ∀ t : w64, srvCIP (GF := GF) cl γA.reg γA.dn γA.ao k t (W64 0) -∗
+      srvCIP cl γA.reg γA.dn γA.ao k t (rtMax (W64 0) σ.hs.Term'))) $$ []
   · iintro !> %k' %t Hp
     iapply srvCIP_rt0_mono $$ Hp
   icases bootBackendNewM_metaSlot cl N γA d Dn tg Ir $$ Hnew with ⟨Hslot, Hback⟩
@@ -467,7 +467,7 @@ theorem bootRestartG.walFromSnap_wp (hC : bootRestartG.callees (GF := GF) (hG :=
       (some ⟨none, some ⟨co, some σ.base.index', some σ.base.term', []⟩, []⟩) qp (⊤ \ ↑applyN)
       (pureMeta γA.m0) iprop(metaSlot d.γB d.P d.be ∗ applyThread γA ⟨k, γA.m0.1, W64 0, false⟩)
       iprop(iprop(token γA.pend ∗ metaSlot d.γB d.P d.be) ∗ applyThread γA ⟨k, γA.m0.1, W64 0, false⟩)
-      cil γA.ci (srvCIP cl γA.reg γA.dn) (W64 0) hL.hNk hf hns hdir hdne hia hca hpf Hci)
+      cil γA.ci (srvCIP cl γA.reg γA.dn γA.ao) (W64 0) hL.hNk hf hns hdir hdne hia hca hpf Hci)
     $$ [Hbk Hsnap Hfh Hw Harea Hslot Hat Hrt]
     as %bw %w %hp %esl %mp ⟨Hbw, Hbk, Hsnap, ⟨Hslot, Hat⟩, Hrt, Hpr, Hmp, Hhs, Hrest⟩
   · simp only [snapOptCC]

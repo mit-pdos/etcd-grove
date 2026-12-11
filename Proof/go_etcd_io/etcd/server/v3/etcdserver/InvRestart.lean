@@ -877,7 +877,7 @@ def bootOkRK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft
     "%Hci" ∷ ⌜bk.ci' = ciIface cil⌝ ∗
     -- (keepfix (c), step 1) the certificate-free triple predicate (step 2: `srvCITriple`); (bootstrap restart
     -- S4-A, 2026-12-02) the pair predicate `srvCIP` (a boot index at raft term 0), the boot ended
-    "#HisCI" ∷ isCI cil γA.ci (srvCIP γ.cl γA.reg γA.dn) ∗ "#HbtEnd" ∷ bootEnded γA ∗
+    "#HisCI" ∷ isCI cil γA.ci (srvCIP γ.cl γA.reg γA.dn γA.ao) ∗ "#HbtEnd" ∷ bootEnded γA ∗
     "#Hcons" ∷ inv applyN (consInv γA Rw Lk) ∗
     -- (D43 M5e, 2026-10-26, the user's decision) the backend's hooks, as `NewBackendHooks(cfg.Logger,
     -- ci)` makes them (`bootstrapBackend`, `bootstrap.go:258`): the server's `s.beHooks`, whose

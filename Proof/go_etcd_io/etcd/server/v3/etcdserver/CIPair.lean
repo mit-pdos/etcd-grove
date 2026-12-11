@@ -85,7 +85,7 @@ instance srvCITriple0_persistent (cl : Cluster) (k t rt : w64) :
   unfold srvCITriple0; infer_instance
 
 /-- (bootstrap restart S4-A, 2026-12-02) **The server's consistent-index pair predicate**, what
-`isCI ci γA.ci (srvCIP cl γA.reg γA.dn)` keeps of every stored non-zero index `k` (`ciPairInv`):
+`isCI ci γA.ci (srvCIP cl γA.reg γA.dn γA.ao)` keeps of every stored non-zero index `k` (`ciPairInv`):
 `(k, t)` a committed entry (`srvCIPair`), and the raft term `rt` saved with it non-zero, or, at a
 load during the boot (raft term 0: `bootstrapBackend`'s `ci.ConsistentIndex()` log line, the
 restart's later loads before `SetRaftTerm`), `k` the opened index of a registered backend every
@@ -95,20 +95,22 @@ saves its own backend's opened index (`regd_bootIdx`), whose raft-term key is th
 with (`metaTMR_after_saveP`). Until then `srvCITriple0 cl` (`rt ≠ 0` only), which no restart that
 loads a non-zero index at raft term 0 could supply. At booted states `srvCITriple0` stands as before
 (`srvCIP_of_triple0`). -/
-def srvCIP (cl : Cluster) (greg gdn : GName) (k t rt : w64) : IProp GF :=
-  iprop(srvCIPair cl k t ∗ (⌜rt ≠ W64 0⌝ ∨ bootIdx greg gdn k))
+def srvCIP (cl : Cluster) (greg gdn gao : GName) (k t rt : w64) : IProp GF :=
+  iprop(srvCIPair cl k t ∗ ((⌜rt ≠ W64 0⌝ ∗ dghostVar gao DFrac.discard true) ∨ bootIdx greg gdn k))
 
-instance srvCIP_persistent (cl : Cluster) (greg gdn : GName) (k t rt : w64) :
-    Persistent (srvCIP (GF := GF) cl greg gdn k t rt) := by
+instance srvCIP_persistent (cl : Cluster) (greg gdn gao : GName) (k t rt : w64) :
+    Persistent (srvCIP (GF := GF) cl greg gdn gao k t rt) := by
   unfold srvCIP; infer_instance
 
-/-- (S4-A) The certificate-free triple is the pair predicate's booted case. -/
-theorem srvCIP_of_triple0 (cl : Cluster) (greg gdn : GName) (k t rt : w64) :
-    srvCITriple0 (GF := GF) cl k t rt ⊢ srvCIP cl greg gdn k t rt := by
-  unfold srvCITriple0 srvCIP
-  iintro ⟨#Hp, %Hrt⟩
+/-- (S4-A) The certificate-free triple is the pair predicate's booted case; (applyOn scratch, D5) once the apply
+phase is on (`applyOn γ`, at `γ.ao`). -/
+theorem srvCIP_of_triple0 (cl : Cluster) (γ : ApplyNames) (k t rt : w64) :
+    srvCITriple0 (GF := GF) cl k t rt ⊢ applyOn γ -∗ srvCIP cl γ.reg γ.dn γ.ao k t rt := by
+  unfold srvCITriple0 srvCIP applyOn
+  iintro ⟨#Hp, %Hrt⟩ #Ho
   iframe Hp
-  ileft; ipureintro; exact Hrt
+  ileft; iframe Ho; ipureintro; exact Hrt
+
 
 end defs
 

@@ -47,13 +47,13 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
 /-- **The pair predicate at raft term `0` holds at every term** (at `0` it carries the boot index). -/
-theorem srvCIP_rt0_mono (cl : Cluster) (greg gdn : GName) (k t r : w64) :
-    srvCIP (GF := GF) cl greg gdn k t (W64 0) ⊢ srvCIP cl greg gdn k t r := by
+theorem srvCIP_rt0_mono (cl : Cluster) (greg gdn gao : GName) (k t r : w64) :
+    srvCIP (GF := GF) cl greg gdn gao k t (W64 0) ⊢ srvCIP cl greg gdn gao k t r := by
   unfold srvCIP
   iintro ⟨#Hp, Hor⟩
   isplitr
   · iexact Hp
-  icases Hor with (%h | #Hb)
+  icases Hor with (⟨%h, -⟩ | #Hb)
   · exact (h rfl).elim
   · iright; iexact Hb
 
@@ -148,8 +148,8 @@ theorem bootRestart.walFromSnap_wp [inj : go.BasicIntoValInj]
   have hs : bootWinSt γA ⟨k, γA.m0.1, W64 0, false⟩ := ⟨rfl, hk.symm⟩
   ihave #Hmb := bootMetaAt_gate γA d.γB d.P d.be bk.be' ⟨k, γA.m0.1, W64 0, false⟩ hs (Lk := Lk) $$ Hcons HbootM
   ihave #Hopen := pureMeta_open_le (GF := GF) γA.m0 σ.hs.Commit' hle (⊤ \ ↑applyN)
-  ihave #Hmono : iprop(□ (∀ k : w64, ∀ t : w64, srvCIP (GF := GF) cl γA.reg γA.dn k t (W64 0) -∗
-      srvCIP cl γA.reg γA.dn k t (rtMax (W64 0) σ.hs.Term'))) $$ []
+  ihave #Hmono : iprop(□ (∀ k : w64, ∀ t : w64, srvCIP (GF := GF) cl γA.reg γA.dn γA.ao k t (W64 0) -∗
+      srvCIP cl γA.reg γA.dn γA.ao k t (rtMax (W64 0) σ.hs.Term'))) $$ []
   · iintro !> %k' %t Hp
     iapply srvCIP_rt0_mono $$ Hp
   icases bootBackendNew_metaSlot cl N γA d Dn Ir $$ Hnew with ⟨Hslot, Hback⟩
@@ -159,7 +159,7 @@ theorem bootRestart.walFromSnap_wp [inj : go.BasicIntoValInj]
       (some ⟨none, some ⟨co, some σ.base.index', some σ.base.term', []⟩, []⟩) a id cid σ Hs qp (⊤ \ ↑applyN)
       (pureMeta γA.m0) iprop(metaSlot d.γB d.P d.be ∗ applyThread γA ⟨k, γA.m0.1, W64 0, false⟩)
       iprop(iprop(token γA.pend ∗ metaSlot d.γB d.P d.be) ∗ applyThread γA ⟨k, γA.m0.1, W64 0, false⟩)
-      cil γA.ci (srvCIP cl γA.reg γA.dn) (W64 0) hf hns hdir hdne hia hca hpf Hci)
+      cil γA.ci (srvCIP cl γA.reg γA.dn γA.ao) (W64 0) hf hns hdir hdne hia hca hpf Hci)
     $$ [Hbk Hsnap Hfs Harea Hslot Hat Hrt]
     as %bw %w %hp %esl %mp ⟨Hbw, Hbk, Hsnap, ⟨Hslot, Hat⟩, Hrt, Hpr, Hmp, Hhs, Hrest⟩
   · rw [hpair]

@@ -63,7 +63,7 @@ What this rests on: a `/members` answer from anything but etcd's peer handler, w
 addresses, and their loopback form (the premise `netAddrLit`) excludes a proxy.
 
 **The consistent index's rows** (bootstrap restart S4-A, 2026-12-02; reviewed by etcd-grove-03, #50
-7360750935). The post's index is at the pair predicate `srvCIP cl γA.reg γA.dn` (until then `srvCITriple0 cl`),
+7360750935). The post's index is at the pair predicate `srvCIP cl γA.reg γA.dn γA.ao` (until then `srvCITriple0 cl`),
 which admits a pair at raft term `0` only when the index is a boot index, with the boot ended (`bootEnded γA`)
 and the protocol's names carrying the boot flag and dead count (`ApplyNames.bt`, `.dn`). Why it holds of Go:
 - every load of the index in `bootstrap` runs before `SetRaftTerm` (`bootstrap.go:273`, `:491`, `:629`), at

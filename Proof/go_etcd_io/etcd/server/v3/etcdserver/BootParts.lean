@@ -496,7 +496,7 @@ def bootBackendNew (cl : Cluster) (N : Nat) (γA : ApplyNames) (d : mvcc.KBReal)
 /-- **The rows of `bootOk` that `bootstrapBackend` makes, but `Hnew`** (`bootstrap.go:259-309`):
 `Hci HisCI HbtEnd Hcons Hbh Hthr Happ Hown Hrt HmetaB HγB HmetaSnap Hbe HhkAt Hlate Hpath Hbfile`, verbatim (keepfix (c): at
 the cluster `cl`, the raft-term mirror `Hrt`; bootstrap restart S4-A, 2026-12-02: the pair predicate
-`srvCIP cl γA.reg γA.dn`, until then `srvCITriple0 cl`, and the boot ended, `HbtEnd`). (hNS H7, N4) The backend path's
+`srvCIP cl γA.reg γA.dn γA.ao`, until then `srvCITriple0 cl`, and the boot ended, `HbtEnd`). (hNS H7, N4) The backend path's
 row `Hp` a parameter, by default the plain open's `bPath` (a crash-mode first start leaves the open's output there,
 `bootstrapBackend.spec`'s first-start arm, as `bootBackendRowsRX`). -/
 def bootBackendRows (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bk : bootstrappedBackend)
@@ -504,7 +504,7 @@ def bootBackendRows (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bk : 
     (Rw : TRow GF := TRow.triv) (Lk : TLink GF := TLink.triv)
     (Hp : IProp GF := backend.bPath d.γB.db (config.backendPathOf cfg.DataDir')) : IProp GF :=
   iprop("%Hci" ∷ ⌜bk.ci' = ciIface cil⌝ ∗
-    "#HisCI" ∷ isCI cil γA.ci (srvCIP cl γA.reg γA.dn) ∗ "#HbtEnd" ∷ bootEnded γA ∗
+    "#HisCI" ∷ isCI cil γA.ci (srvCIP cl γA.reg γA.dn γA.ao) ∗ "#HbtEnd" ∷ bootEnded γA ∗
     "#Hcons" ∷ inv applyN (consInv γA Rw Lk) ∗
     "#Hbh" ∷ (∃ lgh : Loc, storage.isBackendHooks bk.beHooks'
       ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty, #cil⟩

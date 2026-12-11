@@ -393,7 +393,7 @@ theorem snap_isConsistentIndexer
   · iapply (wp_frame_step_l' (by rfl) Std.LawfulSet.subset_refl)
     iframe HΦ'
     icases Hpre with ⟨Hcst, Hcb, Hcrt⟩
-    iapply (wp_ci_get (Rw := TRow.triv) hCIg (srvCIP cl γ.reg γ.dn) γ ci cb crt cst hcp (srvLink γs γw)
+    iapply (wp_ci_get (Rw := TRow.triv) hCIg (srvCIP cl γ.reg γ.dn γ.ao) γ ci cb crt cst hcp (srvLink γs γw)
       (lkMoveK_srvLink γ γs γw)) $$ [Hcst Hcb Hcrt]
     · iframe Hcipkg Hcons HisCI; iframe Hcst Hcb Hcrt
       ileft; ipureintro; exact stLoaded_self_k0 γ cst hld

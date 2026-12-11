@@ -89,7 +89,7 @@ variable [sem : go.Semantics]
 link `Lk` (`consInv γ Rw Lk`; every user at the default `TLink.triv` until step a5 passes the server's `srvLink`). -/
 def isServerCI (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster)
     (Rw : TRow GF := TRow.triv) (Lk : TLink GF := TLink.triv) : IProp GF :=
-  iprop(srvCIAddr s ↦□ ciIface ci ∗ isCI ci γ.ci (srvCIP cl γ.reg γ.dn) ∗ inv applyN (consInv γ Rw Lk) ∗
+  iprop(srvCIAddr s ↦□ ciIface ci ∗ isCI ci γ.ci (srvCIP cl γ.reg γ.dn γ.ao) ∗ inv applyN (consInv γ Rw Lk) ∗
     bootEnded γ)
 
 instance isServerCI_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (Rw : TRow GF)
@@ -470,12 +470,12 @@ theorem wp_ci_setRaftTerm (hR : consistentIndex.SetRaftTerm.spec (GF := GF) (hG 
     (cl : Cluster) (γ : ApplyNames) (ci : Loc) (rt r : w64) :
     ⊢ ∀ Φ : val → IProp GF,
       (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
-      isCI ci γ.ci (srvCIP cl γ.reg γ.dn) ∗ ciRaftTerm γ.ci rt) -∗
+      isCI ci γ.ci (srvCIP cl γ.reg γ.dn γ.ao) ∗ ciRaftTerm γ.ci rt) -∗
       ▷ (ciRaftTerm γ.ci (rtMax rt r) -∗ Φ #()) -∗
       WP (App (Val (ci @!! go.GoType.PointerType consistentIndex.ty @!! go!"SetRaftTerm"))
         (Val #r)) {{ Φ }} := by
   iintro %Φ ⟨#Hpkg, #Hci, Hrt⟩ HΦ
-  iapply (hR ci γ.ci (srvCIP cl γ.reg γ.dn) rt r) $$ [Hrt] HΦ
+  iapply (hR ci γ.ci (srvCIP cl γ.reg γ.dn γ.ao) rt r) $$ [Hrt] HΦ
   iframe Hpkg Hci Hrt
   imodintro
   iintro %k %t #Hp
