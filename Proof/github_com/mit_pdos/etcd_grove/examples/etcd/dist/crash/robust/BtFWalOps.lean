@@ -506,7 +506,7 @@ theorem walWh_vse (hT : wal.ValidSnapshotEntries.tornLawF.law (GF := GF)) [go.Ba
   icases Hpl with ⟨%H0, #Hp0, %hH0⟩
   wp_apply (hT walStoreN (walTWt γw γk γhw γhw2 w i t ic) (walTRows a γnm γds w i t ic) walTRowsP .handle lg a i id cid
       EtcdGrove.walFresh 1 cfg.DataDir' H0 had hia hca hP walStoreN_sub_walAuMask
-      (walRowUnl_mono (walTRows a γnm γds w i t ic) a i _ _ .handle (fun d h => h.1)
+      (walRowUnl_mono (walTRows a γnm γds w i t ic) a i _ _ .handle (fun d h => ⟨h.1, h.2.1⟩)
         (walTRows_unl a γnm γds w i t ic .handle id cid harm hids)) hH0)
     $$ [Hfh Hw Hheld] as %sl %err ⟨Hheld, Hfh, Hw, Hres⟩
   · iframe; iframe #
