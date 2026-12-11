@@ -921,7 +921,7 @@ theorem dataFirst_rmLend (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs)
           exact ⟨hdirs.1, hdirs.2.1, hdirs.2.2.1, hdirs.2.2.2.1,
             dataLeftHA_rmOut jd cd jm cm J i h n blank o hdirs.2.2.2.2⟩
         isplitl [Hcd]
-        · iexact Hcd
+        · iapply (dataRowOwn_congr (some (jm, cm, some (J, h))) _ jd cd rfl).1; iexact Hcd
         isplitl [Hcm Hsr]
         · simp only [dataSubRowA, Bool.false_eq_true, ↓reduceIte]
           isplitl [Hcm]
