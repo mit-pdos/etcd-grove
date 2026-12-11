@@ -60,7 +60,7 @@ theorem rmOpt_of_floor (RD : IProp GF) (S : SrvData GF) (c0 : Nat) (s0 : Loc)
   unfold srvRmSup
   rw [srvSnapResL.eq_2]
   dsimp only [srvLentOf]
-  iintro !> Hsy Hlc Rt
+  iintro !> Hsy Hlc Rt Hnc
   iunfold srvKVSyncedAt at Hsy
   icases Hsy with ⟨%B, %D, %k, %t, %HB, #Hsync⟩
   obtain ⟨HBt, Hmeta, Hk⟩ := HB
@@ -68,7 +68,8 @@ theorem rmOpt_of_floor (RD : IProp GF) (S : SrvData GF) (c0 : Nat) (s0 : Loc)
   have hBd : B = d := srvBkTie_inj B d (HBt.symm.trans Htie)
   subst hBd
   ihave #Htag := srvStopChansM_tag _ _ _ _ $$ Hsc
-  iunfold srvLiveTkS srvLiveTk at Htk
+  iunfold srvLiveTkS at Htk
+  iunfold srvLiveTk at Htk
   icases Htk with ⟨#Hdd', ⟨%Hr, #Hst, #Hb, #Hwb, Hro, Ha, Hv, ⟨%x0, Ht, %hx0⟩, #Hsd, #Hstep, #Hsyn⟩, #Himg⟩
   icases HBk with ⟨%o, %gout, #Hgout, #Hsp, Hcur⟩
   ihave Hco : dataCurO S.g (.run true) o $$ [Hcur]
@@ -81,21 +82,23 @@ theorem rmOpt_of_floor (RD : IProp GF) (S : SrvData GF) (c0 : Nat) (s0 : Loc)
     rw [hidx D (k, t) Hmeta]
     simp only
     word
-  imod (hfl hKB S.c S.g S.γt (.run true) J i o D ai x0 _ gout hle) $$ Hlc Hst Hv Hco Hwb Hsync Htag Hgout Hsp Ht
-    with ⟨Hv, Hco, Ht, #Hlb, #Hrm⟩
+  imod (hfl hKB S.c S.g S.γt (.run true) J i o D ai x0 _ gout hle) $$ Hlc Hst Hv Hco Hwb Hsync Htag Hgout Hsp Ht Hnc
+    with ⟨Hnc, Hv, Hco, Ht, #Hlb, #Hrm⟩
   iunfold dataCurO at Hco
   icases Hco with (⟨-, Hcur⟩ | %Hlv)
   rotate_left
   · obtain ⟨j, hj⟩ := Hlv
     cases hj
   imodintro
+  iframe Hnc
   isplitl [Hbo Hp Hbf Hro Ha Hv Ht Hcur]
   · iexists i, J, _, al, dd
     isplitr
     · ipureintro; exact Htie
     iframe Hsc Hbo Hal Hdd Hp Hbf
     isplitl [Hro Ha Hv Ht]
-    · iunfold srvLiveTkS srvLiveTk
+    · iunfold srvLiveTkS
+      iunfold srvLiveTk
       iframe Hdd' Hst Hb Hwb Hro Ha Hv Hsd Hstep Hsyn Himg
       isplitr
       · ipureintro; exact Hr
@@ -112,6 +115,14 @@ theorem rmOpt_of_floor (RD : IProp GF) (S : SrvData GF) (c0 : Nat) (s0 : Loc)
   iapply Hrm
   ipureintro
   word
+
+/-- `rmOpt_of_floor` with the index reader from the member's tie (`SrvLentAt`'s last row), as the link has it. -/
+theorem rmOpt_of_floorAt (RD : IProp GF) (S : SrvData GF) (c0 : Nat) (s0 : Loc) (γr : ReadNames) (nid : w64)
+    (hfl : dataFloorDur.law S.cl)
+    (hKB : ∀ Dl Dc D, S.cl.KBc Dl Dc ∗ S.cl.Out D ⊢ ⌜S.cl.idx D ≤ S.cl.idx Dl ∧ S.cl.idx D ≤ S.cl.idx Dc⌝)
+    (hAt : SrvLentAt (srvLiveTkS s0 S c0) (dataRmG S.c S.g) s0 γr nid c0 S) :
+    SrvLent.rmOpt (some (srvLentOf RD S c0 s0)) :=
+  rmOpt_of_floor RD S c0 s0 hfl hKB hAt.2.2.2.2
 
 end proof
 
