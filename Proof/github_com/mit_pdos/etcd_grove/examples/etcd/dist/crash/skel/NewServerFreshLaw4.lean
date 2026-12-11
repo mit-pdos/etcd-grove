@@ -64,9 +64,9 @@ theorem newServer_law_bootOnly (R : ImgR etcdDistGF) (c : ClusterNames) (d : Dep
     (hSO : Robust.MemberDiskI.StartOk c d bl)
     (hCore : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       bootFreshK.law (ImgR.bootOnly R) L → codeR_lend.law (ImgR.bootOnly R) L → NewServer.specFreshK (ImgR.bootOnly R) L)
-    (hW : ∀ L : GooseLocalGS etcdDistGF, bootstrap.specFresh (ImgR.bootOnly R) L)
-    (hDs : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; dataU.serverRows.law (ImgR.bootOnly R) L)
-    (hWs : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; walU.serverRows.law (ImgR.bootOnly R) L)
+    (hW : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx → bootstrap.specFresh (ImgR.bootOnly R) L)
+    (hDs : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx → letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; dataU.serverRows.law (ImgR.bootOnly R) L)
+    (hWs : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx → letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; walU.serverRows.law (ImgR.bootOnly R) L)
     (hLend : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; codeR_lend.law (ImgR.bootOnly R) L)
     (hMarsh : ∀ L : GooseLocalGS etcdDistGF,
@@ -268,7 +268,7 @@ theorem newServer_law_bootOnly (R : ImgR etcdDistGF) (c : ClusterNames) (d : Dep
     · iexact Hpeers
     iexact Hnp
   -- the core's triple, at the seam's law and raft's lend
-  have hB := bootFreshK_of_walk (ImgR.bootOnly R) ⟨fl, lctx, nh, gs, th, cr⟩ (hW _) (hDs _) (hWs _)
+  have hB := bootFreshK_of_walk (ImgR.bootOnly R) ⟨fl, lctx, nh, gs, th, cr⟩ (hW _ rfl) (hDs _ rfl) (hWs _ rfl)
     ((hDataCl _).trans hClId.1.symm)
   have hNS := hCore ⟨fl, lctx, nh, gs, th, cr⟩ hB (hLend _ rfl)
   have HbFok : bootFreshOk (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
