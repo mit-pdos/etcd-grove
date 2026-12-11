@@ -399,18 +399,18 @@ theorem facade_freshSpecs [π : NetProtoGS] (Hd : d.WellFormed) (Hauth : d.cfg.a
         ∃ γw γd : GName, walAbsU γw (1 : Qp).half w ∗ ((ImgR.bootOnly (ImgR.ofParts Q c d bl i)).FW L).walProbeU γw ∗ ((ImgR.bootOnly (ImgR.ofParts Q c d bl i)).FW L).walInvU γw ∗
           dataAbsU γd (1 : Qp).half dd ∗ ((ImgR.bootOnly (ImgR.ofParts Q c d bl i)).FD L).isDataStoreU γd ∗ ((ImgR.bootOnly (ImgR.ofParts Q c d bl i)).FD L).dataInvU γd ∗
           (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).PreW L γw ∗ (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).PreD L γd ∗
-          (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).U L γw))
+          (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).U L γw ∗ ((ImgR.bootOnly (ImgR.ofParts Q c d bl i)).FD L).preFinU γd))
     (hPreT : ∀ L γw γd, Timeless ((ImgR.bootOnly (ImgR.ofParts Q c d bl i)).PreW L γw) ∧ Timeless ((ImgR.bootOnly (ImgR.ofParts Q c d bl i)).PreD L γd))
     (hCrashU : ∀ (L L' : GooseLocalGS etcdDistGF) (V' : Fs.Hist) (γw γd : GName) (q : Qp) (w : WalAbs) (dd : DA),
       L.goose_go_local_context = lctx → L'.goose_go_local_context = lctx →
       letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩;
       (⊢ ((ImgR.bootOnly (ImgR.ofParts Q c d bl i)).FW L).walInvU γw -∗ ((ImgR.bootOnly (ImgR.ofParts Q c d bl i)).FD L).dataInvU γd -∗ (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).PreW L γw -∗ (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).PreD L γd -∗
-        (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).U L γw -∗ walAbsU γw (1 : Qp).half w -∗ dataAbsU γd q dd -∗ £ 4 -∗
+        (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).U L γw -∗ ((ImgR.bootOnly (ImgR.ofParts Q c d bl i)).FD L).preFinU γd -∗ walAbsU γw (1 : Qp).half w -∗ dataAbsU γd q dd -∗ £ 4 -∗
         crashed (hC := L.goose_crashGS) -∗
         Fs.crashRest etcdCQ (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' -∗
         idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) -∗
         Fs.osInv (L := L') ={⊤}=∗
-        ∃ (w' : WalAbs) (d' : DA), ⌜Perennial.EtcdGrove.Robust.walAbsCrash w w' ∧ dataCrashP (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).K dd d'⌝ ∗
+        ∃ (w' : WalAbs) (d' : DA), ⌜Perennial.EtcdGrove.Robust.walAbsCrash w w' ∧ dataCrashPU (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).K dd d'⌝ ∗
           (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).RestW L' w' ∗ (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).RestD L' d'))
     (hCrashR : ∀ (L L' : GooseLocalGS etcdDistGF) (V' : Fs.Hist) (γw γd : GName) (q : Qp) (dd : DA),
       L.goose_go_local_context = lctx → L'.goose_go_local_context = lctx →
