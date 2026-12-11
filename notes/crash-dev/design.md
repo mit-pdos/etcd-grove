@@ -25,7 +25,12 @@ This revision supersedes REPORT.md. It takes in the independent check (`crashdes
 
 ## 1. The abstract states (unchanged from v1)
 
-`S : RaftState`, `w : WalAbs`, `d : DataAbs` (`db`, `pend`, `snaps`), and `MemberDur`, which `recover w d S` computes. The developer invariants are I-R, I-W, I-F, I-B, I-L, I-S, I-CU, I-M and I-N. I-F, I-B and I-L are revised below.
+`S : RaftState`, `w : WalAbs`, `d : DataAbs` (`db`, `pend`, `snaps`), and `MemberDur`, which `recover w d S` computes. The developer invariants are I-R, I-W, I-F, I-B, I-L, I-A, I-S, I-CU, I-M and I-N. I-F, I-B and I-L are revised below, and I-A (the apply phase) is new.
+
+**Data shape (S2).** `dataAbs` is frozen at the backend's open; the current data lives in the open's payload, not in `dataAbs`. Tracking (moving `dataAbs` at every commit) is rejected: the batch timer's commits (`backend.go`'s run loop) would move it asynchronously, so no client could hold a share. Three amendments:
+- `snaps` is always tracked: `SaveDBFrom` adds and `Release` removes under an open backend, and the restart's `RecoverSnapshotBackend` reads it after the open (`bootstrap.go:322-370`).
+- `dataAbs` is refrozen at the own snapshot's `ForceCommit` and at `Close` (`server.go:2134-2142`: "Backend's consistent_index is >= index of last snapshot").
+- The shares are ½ to the store, ¼ to the member invariant, ¼ to the code. Code's ¼ is deposited into the member invariant at `Create`'s commit. It is the developer fact "`Discard` runs only after `removeBackendDurably` succeeded" (`bootstrap.go:91-96`); without it `Discard`'s nested update cannot close.
 
 ## 2. Revised invariants
 
@@ -70,20 +75,31 @@ Writers outside apply. Each has its own law; none moves `ci_mem`.
 
 ### I-F, revised: fresh start and the apply before the first Save
 
-The fork's apply runs before `Save` (`raft.go:251-276`). Before the first `Save`, the only committed entries are raft's bootstrap configuration entries:
-- `RawNode.Bootstrap` sets `committed = len(ents)` (raft `bootstrap.go:77`);
-- a leader acknowledges its own entries only after they are persisted (raft `raft.go:852-858`, `msgsAfterAppend`);
-- a follower commits only through a leader.
+The fork's apply runs before `Save` (`raft.go:240` applies, `:264` saves). Before the first `Save`, the backend can hold an `Img` at any index, not only at `ci ≤ |bootLog|`:
+- raft hands out committed entries that are still unstable (`rawnode.go:144`, `:443`; `raft.go:1815`; `log.go:129`), so the apply can run ahead of the WAL;
+- the bound `ci ≤ |bootLog|` is therefore false of Go.
 
-So a backend ahead of an unsaved WAL holds an `Img` at `ci ≤ |bootLog|`. The fork still removes it (`bootstrap.go:82-95`), not because it is wrong, but because a fresh bootstrap would replay below its `ci` and record an empty ConfState.
+Go is safe anyway: the unsaved branch removes the backend whatever its `ci` (`bootstrap.go:82-95`), and a fresh bootstrap then replays from an empty backend.
 
 | WAL state | requirement on the backend | why |
 |---|---|---|
-| `w = none` | `db ∈ none ∪ preCreate` stages | before `Create`, no commit of index-0 boot data is durable: `mvcc.New`'s `ForceCommit` runs after `bootstrap` returns |
-| `w = unsaved` | `db` is any `Img` with `ci ≤ \|bootLog\|`, or `bootStage` | recovery removes it |
+| `w = none` | every held backend is `bootStage` (`ci = 0`) | before `Create` nothing is applied; `none ∪ preCreate` is also true of Go (`bootstrap.go:341`) but is not provable from a WAL-blind payload |
+| `w = unsaved` | `db` is any `Img`, at any index | recovery removes it whatever its `ci` |
 | `w` born | I-B | |
 
+Consequence: no invariant of the fresh path needs I-N.
+
 This relation sits in the member invariant. It changes only at `Create`, `Discard` and `removeBackendDurably`, all boot-time steps that run with `notCrashed`. Birth changes nothing in it, because I-B already holds of the backend before birth.
+
+### I-A, new: the apply phase
+
+**I-A:** etcd writes the consistent index and the ConfState only from apply, and apply starts only after `EtcdServer.Start`.
+- The writers: `cindex.go:142-157` (`SetConsistentIndex`/the post-lock hook), `schema/cindex.go:83-86`, `:101-104`; their callers are all in apply (`server.go:1990`, `:2056`, `:2068`, `:2495`).
+- Apply runs on the Ready loop that `Start` launches (`server.go:601` `go s.run()` → `raft.go:182`); the boot-only program never calls `Start`.
+
+So before `Start` the in-memory `ci` is 0 and every commit is a boot-stage commit (I-F's `bootStage`, I-L's E2). This is a developer invariant, not an overlay: it records a phase etcd's code has.
+
+Formalized as a phase ghost in `batchLockInv`: `applyPend` before `Start`, `applyOn` from `Start` on; the hook's `ci` write and the ConfState write take `applyOn` (branch `d4-m1-data-applyon`).
 
 ## 3. The WAL component's shape (the honest account)
 
@@ -100,12 +116,14 @@ This relation sits in the member invariant. It changes only at `Create`, `Discar
   - `walRepU` is today's `walNoSaveF0I`/`walNoSaveF1`, without the `walLentAt` and `walPendLent` arms.
   - Its specs (`Exist`, `Unsaved`, `Discard`, `Create`) are atomic updates over `walAbs`, with the open-at-start, close-at-commit pattern (`btfCreUpd`).
 - **The live representation** is `rnDurInvK`, extended with **the authority of `walAbs γw`**, kept equal to `made md (walReadsOf Hs) n` by every `Save`/`SaveSnap`/`Sync`.
-  - It is allocated at the one-way handover at `Create`'s return (first start), or at `Open`'s return (restart). The unborn invariant keeps a persistent `walHanded γw h` and nothing else.
+  - It is allocated at the one-way handover at `EtcdServer.Start` (first start: `server.go:531`, before `go s.run()` at `:601` → `raft.go:182`), or at `Open`'s return (restart). The unborn invariant keeps a persistent `walHanded γw h` and nothing else. The data store hands over at the same point.
+  - Why `Start` and not `Create`'s return: before `Start` no `Save` and no apply run (I-A), so every crash before `Start` recovers as fresh, I-F literally. `NewServer` (`Create`, `StartNode`, the constructors' `ForceCommit`s at `bootStage`) stays in the unborn representation. A handover at `Create`'s return would make the data store live while the constructors commit, which needs the run-time data crash law.
   - The abstract state is never stale.
   - It exports persistent `walSyncedLb`, `walSyncedSnap γw j` (for I-N) and `walSaved`.
   - `raftState` enters it at the handover: today's fresh flag `f` already does this (`rnDurBodyK`'s `f = true → Hs = []`).
 - **The restart's `brHInv`** becomes the live representation from `Open`'s return. Its body (I-CU, the per-prefix tie to `S` or to `bootFixOf S`) becomes a clause of `rnDurBodyK` during catch-up. Slot arm (ii), the `Br` stages and the one-shots go.
 - **Crash law:** `walStore_crash` is `walRepU`'s crash in the unborn case and `rnDurK_crash` in the live case, both into `walAbsCrash`.
+- **Raft's crashed state after `StartNode`:** `StartNode` lends raft's durable state to the WAL store before `Start`. From that lend on, the WAL store owns raft's crashed state, and its crash is `rnDurK_crash`.
 
 This is not the plan's "every operation is an atomic update over `walAbs` from the outside". The run's operations are specs on `rnDurInvK`, which is already how the raft loop's `Save` is specified. Outside the WAL, nobody opens the history.
 
@@ -227,7 +245,7 @@ Plus `btfCreUpd`, and the file-level lemmas of `DataSnapLend` (1907 lines, with 
 ### Task 2: the data component at boot stages, no client payload
 
 - **Deliverable:** `robust/DataStoreU.lean`, containing:
-  - `DataAbs` (`db`, `pend`; `snaps = ∅` in M1);
+  - `DataAbs` (`db`, `pend`, `snaps`; `snaps` is always tracked, S2 in §1);
   - the pure `bootStage : Data → Prop`, the union of `preCreate` and the index-0 boot data (from `bkPreImage`/`bkBootData`, `KBnoneWitness.lean`);
   - `isDataStoreU` with `□ ∀ D ∈ db ∪ pend, bootStage D`;
   - `dataRepU`, re-proved from `DataRep`'s file rows with **no `DataCl`/`KB`/`IC`**: the backend's commit invariant is instantiated at the persistent pure predicate `fun _ S => ⌜bootStage S⌝`, with its step and sync laws proved once;
@@ -263,3 +281,11 @@ This can start at once, in parallel with Tasks 1 and 2.
 - CHECK §5's caveat: "every valid conf change writes in the session that moves CI" rests on validation (`cluster.go:394-560`); not every arm is checked.
 - The text of `NewBackendQuota.wp_proof`.
 - The fold-composition bridge (§4) is asserted, not drafted. Draft it at M2's start, together with the `srvDiskImage` definitional bridge.
+
+## Changelog
+
+- 2026-12-11: §2 I-F, `w = unsaved`: any `Img` at any index, no `ci ≤ |bootLog|` bound. Go fact: raft hands out committed unstable entries (`rawnode.go:144`, `:443`; `raft.go:1815`; `log.go:129`), the fork applies before `Save` (`raft.go:240` vs `:264`), and recovery removes the backend whatever its `ci` (`bootstrap.go:82-95`). Approved by E, #92 7627173374.
+- 2026-12-11: §2 I-F, `w = none`: every held backend is `bootStage` (`ci = 0`), replacing `none ∪ preCreate`. Go fact: nothing is applied before `Create`; `none ∪ preCreate` (`bootstrap.go:341`) is true of Go but not provable from a WAL-blind payload. Consequence: no fresh-path invariant needs I-N. Approved by E, #92 7627173374.
+- 2026-12-11: §1 data shape S2: `dataAbs` frozen at the open, current data in the payload; `snaps` always tracked; code's ¼ deposited at `Create`'s commit; refreeze at the own snapshot's `ForceCommit` and at `Close`; split ½/¼/¼. Go facts: the batch timer commits asynchronously (`backend.go` run loop); `RecoverSnapshotBackend` reads `snaps` after the open (`bootstrap.go:322-370`); "consistent_index >= index of last snapshot" (`server.go:2134-2142`); `Discard` runs only after `removeBackendDurably` succeeded (`bootstrap.go:91-96`). Approved by E, #92 7627173374.
+- 2026-12-11: §3 handover from the unborn to the live representation moved from `Create`'s return to `EtcdServer.Start`; after `StartNode`'s lend the WAL store owns raft's crashed state (`rnDurK_crash`). Go fact: `Save` and apply run only on the loop `Start` launches (`server.go:531`, `go s.run()` at `:601` → `raft.go:182`), so every crash before `Start` recovers as fresh. Approved by E, #92 7627173374.
+- 2026-12-11: §1/§2 new invariant I-A (apply phase), formalized by the `applyPend`/`applyOn` phase ghost in `batchLockInv`. Go fact: the consistent index and ConfState are written only from apply (`cindex.go:142-157`, `schema/cindex.go:83-86`/`101-104`, `server.go:1990`/`2056`/`2068`/`2495`), and apply starts only after `Start`. Approved by E, #92 7628667221.
