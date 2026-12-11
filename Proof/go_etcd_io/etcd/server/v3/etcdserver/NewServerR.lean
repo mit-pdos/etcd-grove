@@ -783,7 +783,7 @@ theorem NewServer.wp_proofRG
     $$ [Hbv Hc Hrest Hpeers Hvac HrS Hwrec]
     as %r ⟨%γrn, %rvr, %Hrnames, #Hsws, Hrd1, Hrd2, Hr, Hrtm, #HstepI, Happly, Hrunh, Hinst, Hbv, -, #Hminv,
       Hmsmeta, Hmsnone, Hrsc, #Hdur, Hwapp, Hown⟩
-  · simp only [rnRestartVac]
+  · simp only [rnRestartVac, named]
     iframe Hbv Hc Hrest Hpeers Hvac HrS Hwrec
     iframe #
     ipureintro
