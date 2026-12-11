@@ -1200,7 +1200,7 @@ theorem dataFirst_closeRm (c : DataN) (cl : DataCl GF) (g : DataG) (d1 : DataAbs
     iexists false, jd, cd, (some (jm, cm, some (J, h1)) : DataSub), max n N, (∅ : backend.Data), DbFresh.absent
     isplitr
     · ipureintro
-      exact ⟨.inl ⟨rfl, .inl rfl⟩, fun _ _ _ => .inl rfl, htie.2.2⟩
+      exact ⟨.inl ⟨rfl, .inl rfl⟩, fun _ _ _ => .inl rfl⟩
     isplitl [Hfr]
     · iexact Hfr
     isplitl [Hl]
