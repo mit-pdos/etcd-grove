@@ -613,6 +613,33 @@ theorem grantTTLOk_of (rq : IRRModel) (g : LeaseGrantModel) (t : w64) (hg : rq.l
     grantTTLOk rq t := by
   intro g' hg'; rw [hg] at hg'; cases hg'; exact ⟨h, h'⟩
 
+/-- (#90 pg56) **An applied grant's record TTL is the lessor's** (`leaseTTLsMt`'s one-request form): the `t`
+`grantRest` puts at an applied v3 grant is `grantTTL mt` of the request; vacuous at any other request or outcome
+(whose `t` `grantRest` does not use). -/
+def grantTTLMt (mt : w64) (rq : IRRModel) (v3 : Bool) (o : Outcome) (t : w64) : Prop :=
+  dispatchKind rq = .leaseGrant → v3 = true → (∃ l ns, o = .applied l ns) →
+    ∀ g : LeaseGrantModel, rq.leaseGrant = some g → t = lease.grantTTL mt g.ttl
+
+/-- `grantTTLMt` at a request that is not a grant. -/
+theorem grantTTLMt_kind (mt : w64) (rq : IRRModel) (v3 : Bool) (o : Outcome) (t : w64)
+    (h : dispatchKind rq ≠ .leaseGrant) : grantTTLMt mt rq v3 o t :=
+  fun hk => absurd hk h
+
+/-- `grantTTLMt` at a rejection. -/
+theorem grantTTLMt_rejected (mt : w64) (rq : IRRModel) (v3 : Bool) (e : RejectKind) (t : w64) :
+    grantTTLMt mt rq v3 (.rejected e) t := by
+  rintro - - ⟨l, ns, h⟩; cases h
+
+/-- `grantTTLMt` off the v3 path. -/
+theorem grantTTLMt_v2 (mt : w64) (rq : IRRModel) (o : Outcome) (t : w64) :
+    grantTTLMt mt rq false o t := by
+  rintro - h; cases h
+
+/-- `grantTTLMt` of the lessor's TTL. -/
+theorem grantTTLMt_of (mt : w64) (rq : IRRModel) (g : LeaseGrantModel) (v3 : Bool) (o : Outcome)
+    (hg : rq.leaseGrant = some g) : grantTTLMt mt rq v3 o (lease.grantTTL mt g.ttl) := by
+  intro _ _ _ g' hg'; rw [hg] at hg'; cases hg'; rfl
+
 theorem grantIds_rejected (rq : IRRModel) (v3 : Bool) (e : RejectKind) (L : List w64) :
     grantIds rq v3 (.rejected e) L = L := by
   unfold grantIds; split <;> rfl
@@ -900,6 +927,10 @@ structure AEnv (GF : BundledGFunctors) where
   `T` (the rest buckets' half of `γlt`, `ltHalf`), what `ApplyLeasePrimary` promotes with (the server's `srvLPEv`:
   the claim's spend, the committed prefix through it, the live set within its lease table); `True` by default -/
   LPEv : w64 → w64 → List w64 → IProp GF := fun _ _ _ => iprop(True)
+  /-- (#90 pg54, `leaseTTLsMt`, approved #84 7606839405) the cluster's minimum lease TTL (`LeaseTimeNames.mt`, every
+  member's `minLeaseTTL`, `lease.minTTLCfg`), at which an applied grant's record TTL is `lease.grantTTL mt` of its
+  request (`grantTTLMt`, `srvRestAt`'s `leaseTTLsMt`); the server's `ρ.rd.kv.lt.mt` -/
+  mt : w64 := W64 2
 
 /-- **The apply thread's ghost channel through a write's commit** (d6 a5 P1, round (B) B1, 2026-12-08; ledger "d6 a5
 P1 (envAus argument)"): what the end builder of `envAus` takes from the commit's caller (`I x`) and gives back after

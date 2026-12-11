@@ -96,6 +96,14 @@ theorem grantTTL_ge (mt ttl : w64) : sint.Z ttl ≤ sint.Z (grantTTL mt ttl) := 
 theorem grantTTL_pos (mt ttl : w64) (h : 1 ≤ sint.Z ttl) : 1 ≤ sint.Z (grantTTL mt ttl) :=
   by have := grantTTL_ge mt ttl; omega
 
+/-- (#90 pg54, `leaseTTLsMt`'s consumer) **Raising twice is raising once**: a lessor of minimum `mt` recovering a
+record it (or a lessor of the same minimum) granted keeps its TTL (`initAndRecover`'s raise, `lessor.go:925-926`). -/
+theorem grantTTL_idem (mt ttl : w64) : grantTTL mt (grantTTL mt ttl) = grantTTL mt ttl := by
+  unfold grantTTL
+  by_cases h : sint.Z ttl < sint.Z mt
+  · rw [if_pos h, if_neg (Int.lt_irrefl _)]
+  · rw [if_neg h, if_neg h]
+
 end lease
 
 namespace mvcc

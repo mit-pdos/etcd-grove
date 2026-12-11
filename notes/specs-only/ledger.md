@@ -36065,5 +36065,58 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   none calls `Grant` or dispatches an entry) only through the applier's environment, as before; to confirm by the
   fingerprint walk with `bkRestAtNAL`'s. True of Go (ledger pg55's evidence: `Grant` writes `l.ttl =
   max(ttl, minLeaseTTL)`, `lessor.go:311,320-321`).
-- **Status:** stopped (pg56) before any edit of `leaseTTLsMt`; text 2′ applied in pg56 (approved, independent).
+- **Fingerprint walk (pg57, before any edit; `tmp/fpwalk.py`, `tmp/fppath.py` on `tmp/pg24/tcb.json`):**
+  `dispatch.spec`, `Apply.spec`: reached by no axiom (not in the deep-fingerprint graph). `grantPost`: 4 axioms, all
+  premise side (none claim-more):
+  | axiom | path | side |
+  |---|---|---|
+  | `EtcdServer.leaseTimeToLive.wp_proof` | `grantPost ← applierTriples ← applierSpec ← applierSpecW ← uberOwn ← uberKVC ← srvUberOn ← srvKVInvsU ← srvReadFieldsAtM ← isServerReadM ← leaseTimeToLive.spec` | pre (`isServerReadM`), the post of a triple the axiom is given: relies on more |
+  | `EtcdServer.rangeStream.wp_proof` | the same through `isServerReadM ← rangeStream.spec` | pre: relies on more |
+  | `etcd_dist.NewPeerHandler_dist.wp_proof` | the same through `isServerReadM ← srvPeerServeOk ← NewPeerHandler_dist.spec` | pre (`srvPeerServeOk`): relies on more |
+  | `etcd_dist.Serve_dist.wp_proof` | the same through `isServerReadM ← etcdstart.memberUpL ← Serve_dist.spec` | pre (`memberUpL`): relies on more |
+  The same four rows as text 1b's `isApplyLessor` (ledger pg53's polarity), none of whose paths dispatches an entry.
+- **Status:** stopped (pg56) before any edit of `leaseTTLsMt`; text 2′ applied in pg56 (approved, independent). pg57:
+  the walk above; the pure pieces applied (`grantTTLMt` with its vacuity lemmas, `leaseTTLsMt` with `nil`/`sub`/
+  `congr`, `lease.grantTTL_idem`, `AEnv.mt := W64 2`); the three posts, `isApplyLessor`'s `mt` and the five places not
+  yet (`notes/lease-stage-b.md` pg57).
+- **Decision:** coordinator-E, #84 7607356144: approved (`grantTTLMt` as written, conjoined as `⌜grantTTLOk rq t ∧
+  grantTTLMt E.mt rq v3 o t⌝` in `grantPost`, `dispatch.spec` and `Apply.spec`).
+
+## 2026-12-11 pg57 (S8c): `isApplyLessor`'s `mt` has no source at the server (stopped before editing the posts)
+
+- **Spec:** `leaseTTLsMt`'s producer as approved (ledger pg54, pg56: `isApplyLessor` gains `mt`, its `Grant` post
+  `⌜t = lease.grantTTL mt ttl⌝`, instantiated at `E.mt` in the chain, "the server's instance from the lessor's
+  `minLeaseTTL` cell and `lease.minTTLCfg`"). Definitions: `apply.isApplyLessor`, `apply.backendOptsOk`,
+  `apply.authIs`, the server's `srvLpFix`; theorems `apply.isApplyLessor_of_lessorInv`, `snap_isApplyLessor`,
+  `lessor_apply_contract` (`Results.lean`, an exported result); spec `EtcdServer.applySnapshot.spec` (its pre's
+  `lease.lessorCfg lp`). Not a `TopLevelRobustness` statement, `Link` hypothesis or axiom text. SpecPlan: no
+  counterpart.
+- **Defect (found pg57, before editing the posts):** the chain's producer (`applierV3backend.LeaseGrant`) can give
+  `grantTTLMt E.mt` only if `isApplyLessor`'s `mt` is `E.mt`, and its three producers (`NewServer.lean:2017`,
+  `NewServerR.lean:2153`, `SnapApplyOpts.lean:128`, all through `snap_isApplyLessor`, from
+  `isApplyLessor_of_lessorInv`) can prove that only from the lessor's cell `lease.lF go!"minLeaseTTL" lp ↦□ E.mt`.
+  Nothing in the server carries that cell's value: `NewLessor`'s post gives `lF "minLeaseTTL" lp ↦□
+  cfg.MinLeaseTTL'`, which `NewServer`'s proof drops; `lease.minTTLCfg_mt` (`LeaseCfgApi.lean:89`) is used nowhere;
+  the server's predicates and `applySnapshot.spec`'s pre hold `lease.lessorCfg lp` (the cell at some `mt0 ≤
+  MaxLeaseTTL`) only; and no server environment sets `AEnv.mt` (default `W64 2`, not `ρ.rd.kv.lt.mt` for an
+  arbitrary `ρ`).
+- **Proposed change (for E):**
+  1. `isApplyLessor le γ mt Pk f BT RO RW` (`mt` after `γ`); its `Grant` success post `∃ t, lsF "ttl" l ↦□ t ∗
+     ⌜sint.Z ttl ≤ sint.Z t ∧ sint.Z t ≤ maxLeaseTTL ∧ t = lease.grantTTL mt ttl⌝ ∗ RO (restGrantT id t rs)`;
+     `backendOptsOk`/`authIs` at `E.mt`; `isApplyLessorAny` quantifies it beside `RO`. (Approved in substance.)
+  2. `isApplyLessor_of_lessorInv`, `snap_isApplyLessor`, `lessor_apply_contract`: premise `+ lease.lF
+     go!"minLeaseTTL" lp ↦□ mt` (agreement with `lessorCfg`'s cell, as the proof already does with the `Grant`
+     post's). `lessor_apply_contract` is an exported result of `Results.lean`: its premise list grows by one.
+  3. **New text:** the server keeps the cell at the cluster's minimum. `srvLpFix s γk E` gains `E.mt = γk.lt.mt`
+     (`(E.LR, E.LE, E.LPEv, E.mt) = (…, γk.lt.mt)`), the server's environments set `mt := ρ.rd.kv.lt.mt`; and
+     `applySnapshot.spec`'s pre (and its source, the apply thread's lessor facts beside `lessorCfg lp`) gains
+     `lease.lF go!"minLeaseTTL" lp ↦□ ρ.rd.kv.lt.mt`, produced at `NewServer`/`NewServerR` from `NewLessor`'s post
+     with `cfg.MinLeaseTTL' = lease.minTTLSecsOf scfg` (the code's `int64(math.Ceil(minTTL.Seconds()))`,
+     `LeaseCfgApi.lean`'s definition) and `lease.minTTLCfg_mt`.
+- **Polarity:** (1)/(2) as pg54/pg56 (the 4 premise-side rows of text 1b). (3) `srvLpFix` and `applySnapshot.spec`'s
+  pre ask more of the server, true of Go (ledger pg55's evidence: `minLeaseTTL` set once from the member's
+  `TickMs`/`ElectionTicks`, `lessor.go:250`, `server.go:354,358-359`); their axioms to list by the fingerprint walk
+  before the edit (`srvLpFix` is reached through the server's applier invariants).
+- **Status:** stopped (pg57) before editing `isApplyLessor`, the posts and the five places; the pure pieces are in
+  (`grantTTLMt` and its lemmas, `leaseTTLsMt` and its lemmas, `lease.grantTTL_idem`, `AEnv.mt`).
 - **Decision:** pending.

@@ -3964,3 +3964,40 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   first consumer stays S9's.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` in the tree (the
   temporary one at `lessor__Promote.lean` toggled by text for the builds, off).
+
+## pg57 (2026-12-11, promise ghost session 57: S8c's `leaseTTLsMt` pure pieces; the posts stopped, ledger pg57)
+
+- **Read:** pg56, ledger pg53 ((B) approved), pg54 (`leaseTTLsMt` approved), pg55 (rows), pg56 (`grantTTLMt`'s path).
+  coordinator-E #84 7607356144: pg56 approved (`grantTTLMt` as written, conjoined in `grantPost`, `dispatch.spec`,
+  `Apply.spec`); recorded in ledger pg56's decision line.
+- **Walk (before any edit; `tmp/fpwalk.py`, `tmp/fppath.py` on `tmp/pg24/tcb.json`), rows in ledger pg56:**
+  `dispatch.spec`, `Apply.spec`: no axiom reaches them. `grantPost`: 4 axioms, all premise side (the post of the
+  applier's `LeaseGrant` triple, inside `isServerReadM`/`srvPeerServeOk`/`memberUpL` in their pres): `EtcdServer.
+  leaseTimeToLive`, `EtcdServer.rangeStream`, `etcd_dist.NewPeerHandler_dist`, `etcd_dist.Serve_dist` (text 1b's
+  rows). No claim-more row.
+- **Done (approved texts, exact):** `apply.grantTTLMt` (`apply/Chain.lean`, after `grantTTLOk_of`) with
+  `grantTTLMt_kind`/`_rejected`/`_v2`/`_of`; `leaseTTLsMt` (`KVModelDefs.lean`, after `leaseTTLsGeReq_congr`) with
+  `_nil`/`_of_ids_nil`/`_sub`/`_congr`; `lease.grantTTL_idem` (`lease/LeaseRecord.lean`); `AEnv.mt : w64 := W64 2`
+  (last field). Nothing uses them yet.
+- **Stopped (ledger "2026-12-11 pg57 (S8c)", decision pending):** before editing the three posts. The chain's producer
+  (`applierV3backend.LeaseGrant`) needs `isApplyLessor`'s `mt` to be `E.mt`, and its producers (`snap_isApplyLessor`
+  at `NewServer.lean:2017`, `NewServerR.lean:2153`, `SnapApplyOpts.lean:128`) need the lessor's cell `lF
+  "minLeaseTTL" lp ↦□ E.mt`, which no server predicate carries (`NewLessor`'s post cell is dropped; `applySnapshot.spec`
+  takes `lessorCfg lp` only; `lease.minTTLCfg_mt` unused; no server env sets `AEnv.mt`). Proposed: `isApplyLessor`'s
+  `mt` (approved in substance), the cell as a premise of `isApplyLessor_of_lessorInv`/`snap_isApplyLessor`/
+  `lessor_apply_contract` (an exported result of `Results.lean`), and, new, `srvLpFix`'s `E.mt = γk.lt.mt` with
+  `applySnapshot.spec`'s pre (and its source) keeping the cell at `ρ.rd.kv.lt.mt`, produced at
+  `NewServer`/`NewServerR` from `NewLessor`'s post, `cfg.MinLeaseTTL' = lease.minTTLSecsOf scfg` and `minTTLCfg_mt`.
+- **Builds:** VM narrow green (`tmp/pg44/pg57-n2.log`); the cone against `f8be30a731` (`tmp/pg44/pg57-c1.log`, with
+  the temporary `sorry`): green (106 leaves); `etc/tier-check.py --check`: ok (191 known).
+- **Next:** E's ruling on pg57; then the three posts (`grantTTLMt`), `isApplyLessor`'s `mt` and its server source;
+  the five places (`srvRestAt` at `E.mt`, `bkRestAtL`, `bkRestAtNAL`, `imageLeasesAt`/`T`), the restart consumers
+  with `grantTTL_idem`; then (B) whole (`LessorTimeNames.wt`, `lease.ttlRec`, `lessorTtlPin`, `srvWlt`, the three
+  laws, `Grant`'s TTL wand, `Renew`'s nil arm, `GrantTtlEv`, the `NewLessor`/`Recover` arms); the grant commit step
+  and `LeaseGrant.spec`; texts 3, 4, `srvWlg`; `leaseRenewAsPrimary`'s mint.
+- **¬leasesNoExpiry consumers** (for E's statement packet): still none that discharges the guard. The pass-throughs of
+  the guarded record stay pg56's: `promote_finishQ`, `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`,
+  `leasePromote.spec`, `ApplyLeasePrimary` (keeps it), `srvLessorEpoch`'s primary arm (text 2′). The first consumer
+  stays S9's.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` in the tree (the
+  temporary one at `lessor__Promote.lean` toggled by text for the builds, off).
