@@ -786,7 +786,9 @@ theorem walUnnP_view (a : WalA GF) (i : Nat) (t : WalOp) (w : WalAbs) :
   isplitr
   · ipureintro; exact hd.1
   isplitr
-  · ipureintro; exact hd.2
+  · ipureintro; exact hd.2.1
+  isplitr
+  · ipureintro; exact hd.2.2
   iexact Hpl
 
 /-- (#92 tornwin stage 2) **`Exist`'s pin on the `(2, 0)` probe's view**: the checked pin at `(2, 0)` (`walWinTag`). -/
