@@ -1129,6 +1129,7 @@ theorem dataRaw_unbornRm (L' : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (g 
       snapCrash.snapDirRaw (hG := ⟨G, atCtxD L'⟩) c.R (config.snapDirOf c.dd) c.γd cl.imgC
         (fun _ : w64 => iprop(False)) ∗ walUnbornG (GF := GF) g.γbn := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L'⟩
+  rw [show dataImgG c cl g = cl.imgC from rfl]
   iintro HU Hraw
   iapply snapCrash.snapDirRaw_refuteRm c.R (config.snapDirOf c.dd) c.γd cl.imgC (dataRmG c g)
     (walUnbornG g.γbn) $$ [] HU Hraw
@@ -1184,54 +1185,24 @@ theorem dataSnap_crashU (Q : OsState → OsState → Prop) (L L' : GooseLocalGS 
   iexists D4
   iframe Hraw Hr HU
 
-/-- ((a′), H7-d11 2026-12-09) **Before the birth, when the crash lost the snapshot directory**: the unborn mark back, and the snapshot map's authority to the holder of the
-pin's receipt: if the directory was made, out of its old invariant (`snapCrash.snapDirKeep_takeAuth`: the handle read
-with one credit, the invariant opened with the other, the images refuted by the unborn mark); if not, the body's
-unset pin refutes the receipt. -/
-theorem dataSnaps_unbornLost (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (g : DataG) (made : Bool)
-    (nec : FsNoErrAll) :
-    ⊢ £ 1 -∗ £ 1 -∗ crashed (hC := (atCtxD L).goose_crashGS) -∗ dataH (hG := ⟨G, atCtxD L⟩) c cl g -∗
-      walUnbornG (GF := GF) g.γbn -∗ dataSnapsB (hG := ⟨G, atCtxD L⟩) c g made ={⊤}=∗
-        iprop(walUnbornG (GF := GF) g.γbn ∗
-          ∀ γk : GName, dataPin (hG := ⟨G, atCtxD L⟩) g.γps γk -∗ ghostMapAuth (GF := GF) c.γd 1 (∅ : GMap w64 Unit)) := by
+/-- (D6, d26b 2026-12-11; (a′) H7-d11 2026-12-09's `dataSnaps_unbornLost` before) **Before the birth, with the pin
+unset**: the not-born snapshot map the member invariant lent the crash (`dataUnbornIn`'s second part) is its authority,
+the pin's receipt being refuted by the body's unset pin. A crash that lost the directory with the pin set does not
+happen: the made rows' `dataMkDur` keeps it ((b′), D29). -/
+theorem dataSnaps_unbornAuth (L : GooseLocalGS GF) (c : DataN) (g : DataG) (made : Bool) (hm : made = false) :
+    ⊢ dataSnapsB (hG := ⟨G, atCtxD L⟩) c g made -∗
+      (ghostMapAuth (GF := GF) c.γd 1 (∅ : GMap w64 Unit) ∨ ∃ γk : GName, dataPin (hG := ⟨G, atCtxD L⟩) g.γps γk) -∗
+      ghostMapAuth (GF := GF) c.γd 1 (∅ : GMap w64 Unit) := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-  iintro Hc1 Hc2 #Hcr #HH HU Hsnaps
-  cases made
-  · isimp only [dataSnapsB, Bool.false_eq_true, ↓reduceIte] at Hsnaps
-    icases Hsnaps with Hpn
-    imodintro
-    iframe HU
-    iintro %γk Hp
-    iexfalso
-    iunfold dataPin at Hp
-    iunfold dataPinNone at Hpn
-    icases dghostVar_agree g.γps _ _ _ _ $$ Hp Hpn with %h'
-    cases h'
-  · isimp only [dataSnapsB, ↓reduceIte] at Hsnaps
-    icases Hsnaps with ⟨%γk, #Hpin, Htok⟩
-    imod dataHB_snap c cl g γk $$ Hc1 HH Hpin with #Hsh
-    ihave Hkeep : iprop(snapDirKeep (config.snapDirOf c.dd) c.γd (dataImgG c cl g) (dataRmG c g)) $$ [Htok]
-    · iunfold snapHandle at Hsh
-      icases Hsh with ⟨%γl, %γh, #Hinv⟩
-      iunfold snapDirKeep
-      iexists γk, γl, γh
-      iframe Hinv Htok
-    imod snapCrash.snapDirKeep_takeAuth (nec := nec) (atCtxD L) (config.snapDirOf c.dd) c.γd (dataImgG c cl g) (dataRmG c g)
-        (walUnbornG g.γbn) $$ Hc2 Hkeep Hcr [] [] HU with ⟨Ha, HU⟩
-    · iintro !> %i %D HU Hi
-      iunfold dataImgG at Hi
-      icases Hi with ⟨#Hb, -⟩
-      iapply walBornG_unborn g.γbn $$ [HU]
-      iframe Hb HU
-    · iintro !> %i HU Hi
-      iunfold dataRmG at Hi
-      icases Hi with ⟨#Hb, -⟩
-      iapply walBornG_unborn g.γbn $$ [HU]
-      iframe Hb HU
-    imodintro
-    iframe HU
-    iintro %γk' _
-    iexact Ha
+  subst hm
+  iintro Hsnaps (Ha | ⟨%γk, Hp⟩)
+  · iexact Ha
+  isimp only [dataSnapsB, Bool.false_eq_true, ↓reduceIte] at Hsnaps
+  iexfalso
+  iunfold dataPin at Hp
+  iunfold dataPinNone at Hsnaps
+  icases dghostVar_agree g.γps _ _ _ _ $$ Hp Hsnaps with %h'
+  cases h'
 
 /-- **The open backend's crash from the pinned handle** (`memberBackend_law_KeepB`'s first phase over the component's
 payload): the commit invariant opened with the body's credit and closed on its crashed side with the token; bbolt's
@@ -1932,7 +1903,7 @@ theorem dataBody_crash_first : dataBodyCrashAt (GF := GF) (G := G) .first := by
   simp only [dataUnbornIn, dataUnbornOut, dataCarryAt]
   imod osSharedInv_rootsOk (L := atCtxD L') c.R (E := ⊤) (by simp) $$ Hsi' with %hRok
   icases Hb with ⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %htie, Hfr, HKL, ⟨%x, ⟨Hix, -⟩, %hfl⟩, Hdirs, Hdb, Hsnaps, -⟩
-  obtain ⟨hft, hgone⟩ := htie
+  obtain ⟨hft, hgone, hmk⟩ := htie
   obtain ⟨hxz, -⟩ := hfl
   iunfold dataDirs at Hdirs
   icases Hdirs with ⟨%hdirs, Hcd, Hsub, #Hlb, -⟩
@@ -1968,12 +1939,18 @@ theorem dataBody_crash_first : dataBodyCrashAt (GF := GF) (G := G) .first := by
     obtain ⟨d', hc, hp', hz'⟩ := first_out_gone hft hz
     ihave HH : iprop(dataH (hG := ⟨G, atCtxD L⟩) c cl g) $$ []
     · iunfold dataH; iframe Hsi Hreg
-    imod dataSnaps_unbornLost L c cl g (DataSub.snapMade ms) nec $$ Hc1 Hc2 Hcr HH Hun Hsnaps with Hout
+    have hmf : DataSub.snapMade ms = false := by
+      rcases ms with _ | ⟨jm, cm, _ | ⟨js, hs⟩⟩ <;> try rfl
+      exfalso
+      have h := (hmk rfl K hKc jm cm js hs rfl).1
+      rw [hmn] at h; cases h
+    icases Hun with ⟨Hout, Hua⟩
+    ihave Ha := dataSnaps_unbornAuth L c g _ hmf $$ Hsnaps Hua
     imodintro
     iexists d', false, D1
     isplitr; · ipureintro; exact .inl hc
     isplitl [Hout]; · iexact Hout
-    isplitl [Hjd Ht1]
+    isplitl [Hjd Ht1 Ha]
     · unfold dataIdle dataIdleFresh
       simp only [Bool.false_eq_true, ↓reduceIte]
       isplitr; · ipureintro; exact hp'
@@ -1981,7 +1958,7 @@ theorem dataBody_crash_first : dataBodyCrashAt (GF := GF) (G := G) .first := by
       isplitr; · ipureintro; exact ⟨hrd, namesOf_nil_settled V' hV2 jd _⟩
       isplitr; · ipureintro; exact hnI
       iframe Ht1
-      ileft; iframe Hjd; ipureintro; exact ⟨by rw [namesOf_except_cur', eD]; exact hmn, hbl, hz'⟩
+      ileft; iframe Hjd Ha; ipureintro; exact ⟨by rw [namesOf_except_cur', eD]; exact hmn, hbl, hz'⟩
     isplitl [Hfr Hix HKL]
     · iapply dataCarry_first L L' c cl g hc hft x hxz
       iframe HKL Hfr Hix
@@ -2013,13 +1990,19 @@ theorem dataBody_crash_first : dataBodyCrashAt (GF := GF) (G := G) .first := by
     obtain ⟨d', hc, hp', hz'⟩ := first_out_gone hft hz
     ihave HH : iprop(dataH (hG := ⟨G, atCtxD L⟩) c cl g) $$ []
     · iunfold dataH; iframe Hsi Hreg
-    imod dataSnaps_unbornLost L c cl g (DataSub.snapMade (some (jm, cm, ss))) nec $$ Hc1 Hc2 Hcr HH Hun Hsnaps
-      with Hout
+    have hmf : DataSub.snapMade (some (jm, cm, ss)) = false := by
+      rcases ss with _ | ⟨js, hs⟩
+      · rfl
+      exfalso
+      have h := (hmk rfl K hKc jm cm js hs rfl).2
+      rw [hsn0] at h; cases h
+    icases Hun with ⟨Hout, Hua⟩
+    ihave Ha := dataSnaps_unbornAuth L c g _ hmf $$ Hsnaps Hua
     imodintro
     iexists d', false, D2 ++ D1
     isplitr; · ipureintro; exact .inl hc
     isplitl [Hout]; · iexact Hout
-    isplitl [Hjd Ht1 Hjm Ht2]
+    isplitl [Hjd Ht1 Hjm Ht2 Ha]
     · unfold dataIdle dataIdleFresh
       simp only [Bool.false_eq_true, ↓reduceIte]
       isplitr; · ipureintro; exact hp'
@@ -2032,7 +2015,7 @@ theorem dataBody_crash_first : dataBodyCrashAt (GF := GF) (G := G) .first := by
       unfold dataMemberIdle
       isplitr; · ipureintro; exact hnM
       iframe Ht2
-      ileft; iframe Hjd Hjm; ipureintro; exact ⟨by rw [namesOf_except_cur', eM]; exact hsn0, hbl, hz'⟩
+      ileft; iframe Hjd Hjm Ha; ipureintro; exact ⟨by rw [namesOf_except_cur', eM]; exact hsn0, hbl, hz'⟩
     isplitl [Hfr Hix HKL]
     · iapply dataCarry_first L L' c cl g hc hft x hxz
       iframe HKL Hfr Hix
@@ -2176,10 +2159,8 @@ theorem dataBody_crash_first : dataBodyCrashAt (GF := GF) (G := G) .first := by
     iapply HA $$ %j %hj.1
   · iintro !> %j %Dt H; unfold dataImgG; iexact H
   · unfold snapCrash.reviveG; iempintro
-  icases dataRaw_splitUnborn L' c cl g $$ Hun Hkeep' with ⟨Hkeep', Ha, Hun⟩
-  ihave Hout : iprop(walUnbornG (GF := GF) g.γbn ∗
-      ∀ γk : GName, dataPin (hG := ⟨G, atCtxD L⟩) g.γps γk -∗ ghostMapAuth (GF := GF) c.γd 1 (∅ : GMap w64 Unit)) $$ [Hun Ha]
-  · iframe Hun; iintro %γk' _; iexact Ha
+  icases Hun with ⟨Hun, -⟩
+  icases dataRaw_unbornRm L' c cl g $$ Hun Hkeep' with ⟨Hkeep', Hout⟩
   imodintro
   iexists d', false, D4 ++ (D3 ++ (D2 ++ D1))
   isplitr; · ipureintro; exact .inl hc
