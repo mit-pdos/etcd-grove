@@ -554,10 +554,13 @@ instance walHandedK_persistent (νk : WalNamesK GF) (γw : GName) (md : Robust.W
 
 /-- (C11, 2026-12-11; ledger "the WAL's live representation is `rnDurInvK` with a WAL slot"; design §3) **The WAL
 slot** of the body at the history `Hs` and synced lower bound `n`: unhanded (a first start before `Start`, and every
-user that never hands over), or handed at `γw`, `md`: the WAL's whole abstract state, recomputed from the history
+user that never hands over), never to be handed (the mark discarded unhanded, at a history past the fresh one: the
+crash's, so that the slot's facts are persistent, `walSlotK_facts`; a handover needs the fresh flag, hence `Hs = []`),
+or handed at `γw`, `md`: the WAL's whole abstract state, recomputed from the history
 (`walAbsOfHist`: no second copy), and I-W of every read of the history (`walReadsCommitted`). -/
 def walSlotK (cl : Cluster) (νk : WalNamesK GF) (Hs : WalHist) (n : Nat) : IProp GF :=
   iprop(dghostVar νk.γu (DFrac.own 1) (none : Option (GName × Robust.WalMeta)) ∨
+    (⌜Hs ≠ []⌝ ∗ dghostVar νk.γu DFrac.discard (none : Option (GName × Robust.WalMeta))) ∨
     (∃ (γw : GName) (md : Robust.WalMeta), walHandedK νk γw md ∗
       ghostVar γw 1 (Robust.walAbsOfHist md Hs n) ∗ walReadsCommitted cl 0 Hs))
 
@@ -651,17 +654,18 @@ theorem walReadsCommitted_snoc_map (cl : Cluster) (k : Nat) (Hs : WalHist) (o : 
 
 open Iris.ProofMode in
 /-- (C11) **The slot moved to a new history and synced bound**, the reads' committedness carried by `Hw`. -/
-theorem walSlotK_update (cl : Cluster) (νk : WalNamesK GF) (Hs Hs' : WalHist) (n n' : Nat) :
+theorem walSlotK_update (cl : Cluster) (νk : WalNamesK GF) (Hs Hs' : WalHist) (n n' : Nat) (hne : Hs' ≠ []) :
     ⊢ walSlotK cl νk Hs n -∗ (walReadsCommitted cl 0 Hs -∗ walReadsCommitted cl 0 Hs') ==∗
       walSlotK cl νk Hs' n' := by
   iintro Hs Hw
   iunfold walSlotK at Hs
   iunfold walSlotK
-  icases Hs with (Hu | ⟨%γw, %md, #Hh, Hg, #Hr⟩)
+  icases Hs with (Hu | ⟨-, #Hd⟩ | ⟨%γw, %md, #Hh, Hg, #Hr⟩)
   · imodintro; ileft; iexact Hu
+  · imodintro; iright; ileft; iframe Hd; ipureintro; exact hne
   · imod (ghostVar_update (Robust.walAbsOfHist md Hs' n') γw _) $$ Hg with Hg
     ihave #Hr' := Hw $$ Hr
-    imodintro; iright; iexists γw, md; iframe Hh Hg Hr'
+    imodintro; iright; iright; iexists γw, md; iframe Hh Hg Hr'
 
 /-- **The live body** (see the file header) at the WAL `h`: the crash-aware view `vk` (half; the
 other the loop's), the handed log's authority, the history `Hs` (`walHistH`) and the records `σ` it reads
@@ -997,6 +1001,60 @@ def walSlotFacts (cl : Cluster) (νk : WalNamesK GF) (Hs : WalHist) : IProp GF :
 instance walSlotFacts_persistent (cl : Cluster) (νk : WalNamesK GF) (Hs : WalHist) :
     Persistent (walSlotFacts (GF := GF) cl νk Hs) := by
   unfold walSlotFacts; infer_instance
+
+theorem walRead_nil' : walRead [] = some walFresh := by
+  first | rfl | simp [walRead, walLive, walFoldChkFrom]
+
+open Iris.ProofMode in
+/-- (C11) **The fresh history's reads are committed** (in the empty log). -/
+theorem walReadsCommitted_nil (cl : Cluster) (k : Nat) : ⊢ walReadsCommitted (GF := GF) cl k [] := by
+  iunfold walReadsCommitted
+  imodintro
+  iintro %j %σ %hj
+  obtain ⟨-, hj0, hr⟩ := hj
+  simp only [List.take_nil, walRead_nil', Option.some.injEq] at hr
+  subst hr
+  iexists []
+  isplitl
+  · iapply isCommittedLogLb_nil
+  · ipureintro
+    refine ⟨Nat.le_refl _, Nat.le_refl _, fun i hi hic => ?_⟩
+    simp [walFresh, StorContents.b, StorContents.commit] at hi hic; omega
+
+open Iris.ProofMode in
+/-- (C11) **The slot's facts** (`walSlotFacts`), the slot kept: an unhanded slot past the fresh history is marked
+never to be handed (its mark discarded), so that no handover contradicts the facts. -/
+theorem walSlotK_facts (cl : Cluster) (νk : WalNamesK GF) (Hs : WalHist) (n : Nat) :
+    ⊢ walSlotK cl νk Hs n ==∗ walSlotK cl νk Hs n ∗ walSlotFacts cl νk Hs := by
+  iintro Hs
+  iunfold walSlotK at Hs
+  icases Hs with (Hu | ⟨%hne, #Hd⟩ | ⟨%γw, %md, #Hh, Hg, #Hr⟩)
+  · by_cases hne : Hs = []
+    · subst hne
+      imodintro
+      isplitl [Hu]
+      · iunfold walSlotK; ileft; iexact Hu
+      · iunfold walSlotFacts; imodintro; iintro %_ %_ _
+        iapply walReadsCommitted_nil
+    · imod (dghostVar_persist νk.γu 1 _) $$ Hu with #Hd
+      imodintro
+      isplitl
+      · iunfold walSlotK; iright; ileft; iframe Hd; ipureintro; exact hne
+      · iunfold walSlotFacts; imodintro; iintro %γw %md #Hh
+        iunfold walHandedK at Hh
+        icombine Hd Hh gives %H
+        cases H.2
+  · imodintro
+    isplitl
+    · iunfold walSlotK; iright; ileft; iframe Hd; ipureintro; exact hne
+    · iunfold walSlotFacts; imodintro; iintro %γw' %md' #Hh'
+      iunfold walHandedK at Hh'
+      icombine Hd Hh' gives %H
+      cases H.2
+  · imodintro
+    isplitl [Hg]
+    · iunfold walSlotK; iright; iright; iexists γw, md; iframe Hh Hg Hr
+    · iunfold walSlotFacts; imodintro; iintro %_ %_ _; iexact Hr
 
 /-- (C11, 2026-12-11; ledger "the WAL's live representation is `rnDurInvK` with a WAL slot", item 5, option (a))
 **The crash, with the WAL slot's facts** (`rnDurK_crash.law`, whose callback also gets `walSlotFacts` at the history
