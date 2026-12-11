@@ -45,14 +45,33 @@ variable {GF : BundledGFunctors}
 theorem dataRows_walA [GoGlobalContext] [G : GooseGlobalGS HasLC.hasLC GF] (a : WalA GF) (h : a.ext = Sf)
     (L : GooseLocalGS GF) (dd : GoString) (jd : Fs.Ino) (hn : Fs.NamesH) :
     (letI := a.ext; letI := a.semOk; letI := a.has;
-      iprop(Fs.osSharedInv (L := L) a.R ∗ Fs.osPathS (L := L) a.R dd (DFrac.own 1) jd ∗
+      iprop(Fs.osInv (L := L) ∗ Fs.osAboveInv (L := L) ∗
+        Fs.osSharedInv (L := L) a.R ∗ Fs.osPathS (L := L) a.R dd (DFrac.own 1) jd ∗
         Fs.osCallPerm (L := L) (Fs.callKey a.R dd) 1 ∗ Fs.osNames (L := L) jd (.except []) (DFrac.own 1) hn)) ⊢
+      Fs.osInv (L := L) ∗ Fs.osAboveInv (L := L) ∗
       Fs.osSharedInv (L := L) a.R ∗ Fs.osPathS (L := L) a.R dd (DFrac.own 1) jd ∗
         Fs.osCallPerm (L := L) (Fs.callKey a.R dd) 1 ∗ Fs.osNames (L := L) jd (.except []) (DFrac.own 1) hn := by
   cases a
   simp only at h
   subst h
   exact .rfl
+
+/-- A member's data directory is not the root of its WAL directory's area (`/tmp/etcd-grove-data/...` against
+`/tmp/etcd-grove-wal/...`: their 17th bytes differ; `config.go:300-352` with the examples' `DataBase`/`WALBase`,
+`examples/lib/etcdstart`). `WalU.WalLoc.dd_ne` at the member's directories. -/
+theorem memberDataDir_ne_walRoot (n : GoString) :
+    ∀ r, WalFs.InArea r (srvWalDirOf (memberDataDir n)) go!"wal" → memberDataDir n ≠ r := by
+  rintro r ⟨-, h⟩ e
+  subst e
+  rw [srvWalDirOf, walAreaOf_memberDataDir] at h
+  unfold memberDataDir at h
+  have := congrArg (List.take 17) h
+  simp [List.append_assoc] at this
+
+/-- **The member's WAL location** (I-W; `server/config/config.go:300-352`, `cfg.WALDir()` = `DedicatedWALDir`, the
+examples' `WALBase + "/" + name + ".etcd/wal"`): the WAL directory of the member `n` and its data directory. -/
+def memberWalLoc (n : GoString) : WalU.WalLoc :=
+  ⟨srvWalDirOf (memberDataDir n), memberDataDir n, memberDataDir_ne_walRoot n⟩
 
 end bridge
 
@@ -71,12 +90,13 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
 at `none` at the member's WAL directory, and the empty data directory's part `RD0U` at the member's data directory. -/
 theorem facade_files_split (d : Deployment) (i : Nat) (Hd : d.WellFormed)
     (Hrb : receiptBound etcdDistGF ≤ etcdSteps) (c : DataNU)
-    (hcdd : c.dd = memberDataDir (d.members.getD i ⟨go!"", go!"", go!""⟩).name) :
+    (hcdd : c.dd = memberDataDir (d.members.getD i ⟨go!"", go!"", go!""⟩).name) (ℓ : WalU.WalLoc)
+    (hℓ : ℓ.dir = srvWalDirOf c.dd ∧ ℓ.dd = c.dd) :
     ∀ (L : GooseLocalGS etcdDistGF) (m : Member) (σ : state),
       L.goose_go_local_context = lctx → d.members[i]? = some m → ServerStart m σ →
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       (⊢ Net.fsStartResG L (extLocal Fs.fsExt σ.world) ={⊤}=∗
-        RestW ⟨srvWalDirOf c.dd⟩ (atCtx L) .none ∗ RD0U c L) := by
+        RestW ℓ (atCtx L) .none ∗ RD0U c L) := by
   intro L m σ hL hm Hσ
   obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
   simp only at hL
@@ -89,7 +109,8 @@ theorem facade_files_split (d : Deployment) (i : Nat) (Hd : d.WellFormed)
   have hgetD : d.members.getD i ⟨go!"", go!"", go!""⟩ = m := by
     rw [List.getD_eq_getElem?_getD, hm]; rfl
   have hdd : c.dd = memberDataDir m.name := by rw [hcdd, hgetD]
-  rw [hdd]
+  obtain ⟨hℓd, hℓdd⟩ := hℓ
+  rw [hdd] at hℓd hℓdd
   unfold Net.fsStartResG
   iintro Hfs
   icases Hfs with ⟨#Hos, -, Htree⟩
@@ -106,10 +127,10 @@ theorem facade_files_split (d : Deployment) (i : Nat) (Hd : d.WellFormed)
   obtain ⟨hdir, hin, hrcl, hsio⟩ := hfa
   icases Robust.compWalNone_of_freshA a _ $$ Hfa with ⟨Hrc, #Hai, Hak, Htok⟩
   have hext : a.ext = etcdFsSemStall := a.has.sem_eq.symm.trans etcdNetExts_hasFs.sem_eq
-  icases Hdd with ⟨-, Hsh, -, Hpath, Hcp, Hnm⟩
-  ihave Hdr := dataRows_walA a hext _ (memberDataDir m.name) jd hn $$ [Hsh Hpath Hcp Hnm]
-  · iframe Hsh Hpath Hcp Hnm
-  icases Hdr with ⟨#Hsh, Hpath, Hcp, Hnm⟩
+  icases Hdd with ⟨Hoi, Hsh, Hab, Hpath, Hcp, Hnm⟩
+  ihave Hdr := dataRows_walA a hext _ (memberDataDir m.name) jd hn $$ [Hoi Hab Hsh Hpath Hcp Hnm]
+  · iframe Hoi Hab Hsh Hpath Hcp Hnm
+  icases Hdr with ⟨#Hoi, #Hab, #Hsh, Hpath, Hcp, Hnm⟩
   have hnoerr : (letI := a.ext; Fs.FsNoErr) := by
     rw [hext]
     exact @Fs.fsNoErr_of etcdFsSemStall allIo etcdFsExts_sat etcdFsExts_satL (fun _ _ => trivial) (fun _ => trivial)
@@ -119,17 +140,19 @@ theorem facade_files_split (d : Deployment) (i : Nat) (Hd : d.WellFormed)
     iunfold walRestW
     iexists a
     iunfold walAreaRest
+    rw [hℓd]
     isplitr [Hrc]
     · iframe Hai Hak Htok
       ipureintro
-      refine ⟨⟨?_, hrR⟩, hnoerr⟩
-      exact hdir
+      refine ⟨⟨?_, hrR, jd, ?_⟩, hnoerr⟩
+      · rw [hℓd]; exact hdir
+      · rw [hℓdd]; exact hdR
     · simp only [walRestRep]
       iexact Hrc
   · iunfold RD0U
     iexists a.R, jd, hn
     rw [hdd]
-    iframe Hnm Hsh Hpath Hcp
+    iframe Hnm Hoi Hab Hsh Hpath Hcp
     isplitr
     · ipureintro
       refine ⟨hdR, hs, ?_, he _⟩

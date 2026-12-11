@@ -70,18 +70,20 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **The lender invariant of raft's state at a first start** (I-R; see the file header). Its arms:
 * `A`: raft's initial state;
-* `B`: after `newRaftNode`'s allocation, the durability's crash kit, with the code's token `γB`;
+* `B`: after `newRaftNode`'s allocation, the durability's crash kit, with the code's token `γB` and the WAL's lent
+  token `lentR γw` (the lead's crashRS contract, 2026-12-11: the WAL's history lend closes into it; the WAL realizes it
+  as an exclusive token, which its lent crash core takes);
 * `C`: crashed, with the crash's token `γK`. -/
-def raftLendInv (γ : SrvRaft) (id : w64) (γB γK : GName) : IProp GF :=
+def raftLendInv (γ : SrvRaft) (id : w64) (γB γK : GName) (lentR : GName → IProp GF) (γw : GName) : IProp GF :=
   letI := srvStor (GF := GF) γ
   inv raftLendN iprop(
     raftState γ.cl id RaftState.init ∨
     (∃ (νk : WalNamesK GF) (h : WalH GF), rnDurInvK γ id νk h ∗ token (GF := GF) νk.tk ∗
-      token (GF := GF) νk.ν.stop ∗ rnWalViewKF νk rnViewK0 true ∗ token (GF := GF) γB) ∨
+      token (GF := GF) νk.ν.stop ∗ rnWalViewKF νk rnViewK0 true ∗ token (GF := GF) γB ∗ lentR γw) ∨
     (crashed (hC := hG.goose_localGS.goose_crashGS) ∗ token (GF := GF) γK))
 
-instance raftLendInv_persistent (γ : SrvRaft) (id : w64) (γB γK : GName) :
-    Persistent (raftLendInv (GF := GF) γ id γB γK) := by
+instance raftLendInv_persistent (γ : SrvRaft) (id : w64) (γB γK : GName) (lentR : GName → IProp GF) (γw : GName) :
+    Persistent (raftLendInv (GF := GF) γ id γB γK lentR γw) := by
   unfold raftLendInv; infer_instance
 
 /-- **`StartNode`'s handover** (`ImgR.raftStart.spec`'s body; E9). Raft's initial state and the node's crash token
@@ -89,15 +91,15 @@ instance raftLendInv_persistent (γ : SrvRaft) (id : w64) (γB γK : GName) :
 * the lender, holding the state;
 * the crash's part (the lender, the node's crash token, the token `γK`);
 * the code's part (the lender, the token `γB`). -/
-theorem raftStartR (γ : SrvRaft) (id : w64) (E : CoPset) :
+theorem raftStartR (γ : SrvRaft) (id : w64) (E : CoPset) (lentR : GName → IProp GF) (γw : GName) :
     ⊢ memberRaftU (GF := GF) γ.cl id ={E}=∗ ∃ (γB γK : GName) (x : CrashNames),
-      raftLendInv γ id γB γK ∗ nodeCrashTok γ.cl id x ∗ token (GF := GF) γK ∗ token (GF := GF) γB := by
+      raftLendInv γ id γB γK lentR γw ∗ nodeCrashTok γ.cl id x ∗ token (GF := GF) γK ∗ token (GF := GF) γB := by
   iintro Hr
   iunfold memberRaftU at Hr
   icases Hr with ⟨Hrs, %x, Htok⟩
   imod token_alloc (GF := GF) with ⟨%γB, HB⟩
   imod token_alloc (GF := GF) with ⟨%γK, HK⟩
-  ihave Hinv : |={E}=> raftLendInv (GF := GF) γ id γB γK $$ [Hrs]
+  ihave Hinv : |={E}=> raftLendInv (GF := GF) γ id γB γK lentR γw $$ [Hrs]
   · iunfold raftLendInv
     iapply inv_alloc
     inext
@@ -157,12 +159,14 @@ theorem rnDurK_crash_freshS (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h :
 
 /-- **A first start's raft at a crash before `Start`** (`FreshSpecs.raftCrashPre`'s body, `£ 2` form; I-R). From the
 lender and the crash's part, two credits, the cluster and `crashed`: raft's initial state (arm `A`'s, or out of the
-durability by `rnDurK_crash_freshS` in arm `B`; the lender is closed crashed) and the vacancy (`nodeCrash`). -/
-theorem raftCrashPreR (γ : SrvRaft) (id : w64) (γB γK : GName) (x : CrashNames) :
+durability by `rnDurK_crash_freshS` in arm `B`; the lender is closed crashed), the vacancy (`nodeCrash`), and in arm
+`B` the WAL's lent token (for the WAL's lent crash core). -/
+theorem raftCrashPreR (γ : SrvRaft) (id : w64) (γB γK : GName) (lentR : GName → IProp GF) (γw : GName)
+    (x : CrashNames) :
     letI := srvStor (GF := GF) γ;
     ⊢ isCluster (GF := GF) γ.cl srvClusterN -∗ crashed (hC := hG.goose_localGS.goose_crashGS) -∗
-      raftLendInv γ id γB γK -∗ nodeCrashTok γ.cl id x -∗ token (GF := GF) γK -∗ £ 2 ={⊤}=∗
-      raftState γ.cl id RaftState.init ∗ nodeVacant γ.cl id := by
+      raftLendInv γ id γB γK lentR γw -∗ nodeCrashTok γ.cl id x -∗ token (GF := GF) γK -∗ £ 2 ={⊤}=∗
+      raftState γ.cl id RaftState.init ∗ nodeVacant γ.cl id ∗ (emp ∨ lentR γw) := by
   letI := srvStor (GF := GF) γ
   iintro #Hcl #Hcr #Hinv Htok HK Hlc
   imod nodeCrash γ.cl srvClusterN id x ⊤ CoPset.subseteq_top $$ Hcl Hcr Htok with Hvac
@@ -170,16 +174,18 @@ theorem raftCrashPreR (γ : SrvRaft) (id : w64) (γB γK : GName) (x : CrashName
   iunfold raftLendInv at Hinv
   imod inv_acc (show (↑raftLendN : CoPset) ⊆ ⊤ from CoPset.subseteq_top) $$ Hinv with ⟨Hi, Hclose⟩
   imod lc_fupd_elim_later $$ Hl1 Hi with Hi
-  icases Hi with (Hrs | ⟨%νk, %h, #Hd, Htk, Hst, Hvw, -⟩ | ⟨-, HK2⟩)
+  icases Hi with (Hrs | ⟨%νk, %h, #Hd, Htk, Hst, Hvw, -, HL⟩ | ⟨-, HK2⟩)
   · imod Hclose $$ [HK] with -
     · inext; iright; iright; iframe Hcr HK
     imodintro
     iframe Hrs Hvac
+    ileft; iempintro
   · imod rnDurK_crash_freshS γ id νk h (⊤ \ ↑raftLendN) raftLendN_rnDurKN $$ Hd Hl2 Hcr Htk Hst Hvw with Hrs
     imod Hclose $$ [HK] with -
     · inext; iright; iright; iframe Hcr HK
     imodintro
     iframe Hrs Hvac
+    iright; iexact HL
   · iexfalso; iapply token_exclusive $$ HK HK2
 
 /-- **The lender's read** (`rnFreshLendK`'s first part, as an accessor; `CompLendFresh.lean`'s `rnLendRead`, copied: its
@@ -232,11 +238,12 @@ theorem rnFreshLendK_ofS (γr : SrvRaft) (id : w64) (h : WalH GF) (x : CrashName
 /-- (the WAL group's, K3) **The created WAL's empty history, lent at the durability's allocation** (`walU.histLend.law`
 as the lead stated it, 2026-12-11, at a namespace `Nw` of the WAL store, `WalUI.walHistLendU`): the lend opens the
 store (`E` to `E \ Nw`) and gives the history under a later; the allocated durability (persistent) closes it. -/
-abbrev walHistLendS.law (lend : GName → WalH GF → IProp GF) (γ : SrvRaft) (id : w64) (Nw : Namespace) : Prop :=
+abbrev walHistLendS.law (lend : GName → WalH GF → IProp GF) (lentR : GName → IProp GF) (γ : SrvRaft) (id : w64)
+    (Nw : Namespace) : Prop :=
   ∀ (γw : GName) (h : WalH GF) (E : CoPset), ↑Nw ⊆ E →
     letI := srvStor (GF := GF) γ;
     ⊢ lend γw h ={E, E \ ↑Nw}=∗ ▷ walHistH h [] true ∗
-      ∀ νk : WalNamesK GF, ▷ rnDurInvK γ id νk h ={E \ ↑Nw, E}=∗ True
+      ∀ νk : WalNamesK GF, ▷ rnDurInvK γ id νk h ={E \ ↑Nw, E}=∗ lentR γw
 
 /-- **The code's lend** (`codeR_lend.law`'s core, for G2's `newRaftNode` at `ln = some l`; constraint C1). The lender
 with the code's token `γB` and the WAL's lend give `rnFreshLendK` at any arm `x` and snapshot hook `sd`, with
@@ -244,10 +251,10 @@ with the code's token `γB` and the WAL's lend give `rnFreshLendK` at any arm `x
 * the read: arm `A`'s state under its later, given back (arm `B` refuted by `γB`, arm `C` by `notCrashed`);
 * the give: the WAL's history out (`hHL`), the state out of arm `A`, and the allocated durability's crash kit into arm
   `B` with `γB`. -/
-theorem codeR_lendR (lend : GName → WalH GF → IProp GF) (γ : SrvRaft) (id : w64) (Nw : Namespace)
-    (hHL : walHistLendS.law lend γ id Nw) (hN : (↑raftLendN : CoPset) ⊆ ⊤ \ ↑Nw)
+theorem codeR_lendR (lend : GName → WalH GF → IProp GF) (lentR : GName → IProp GF) (γ : SrvRaft) (id : w64)
+    (Nw : Namespace) (hHL : walHistLendS.law lend lentR γ id Nw) (hN : (↑raftLendN : CoPset) ⊆ ⊤ \ ↑Nw)
     (γB γK γw : GName) (h : WalH GF) (x : CrashNames) (sd : w64 → IProp GF) :
-    ⊢ raftLendInv γ id γB γK -∗ token (GF := GF) γB -∗ lend γw h -∗
+    ⊢ raftLendInv γ id γB γK lentR γw -∗ token (GF := GF) γB -∗ lend γw h -∗
       rnFreshLendK γ id h x sd iprop(token (GF := GF) γB ∗ lend γw h) (fun _ => iprop(True)) := by
   letI := srvStor (GF := GF) γ
   iintro #Hinv HB Hl
@@ -271,7 +278,7 @@ theorem codeR_lendR (lend : GName → WalH GF → IProp GF) (γ : SrvRaft) (id :
       iframe Hnc HB Hl
     · ihave Hf : ▷ (False : IProp GF) $$ [Hb HB]
       · inext
-        icases Hb with ⟨%νk, %h', -, -, -, -, HB2⟩
+        icases Hb with ⟨%νk, %h', -, -, -, -, HB2, -⟩
         iapply token_exclusive $$ HB HB2
       imod Hf
       iexfalso; iexact Hf
@@ -284,25 +291,27 @@ theorem codeR_lendR (lend : GName → WalH GF → IProp GF) (γ : SrvRaft) (id :
   · -- the give
     iunfold rnLendGiveS
     iintro ⟨HB, Hl⟩ Hnc
-    imod hHL γw h ⊤ CoPset.subseteq_top $$ Hl with ⟨Hhist, Hwc⟩
+    have hNw : (↑Nw : CoPset) ⊆ ⊤ \ ↑raftLendN := raftLend_subDiff CoPset.subseteq_top (fun p h1 h2 =>
+      (Iris.Std.LawfulSet.mem_diff.1 (hN p h2)).2 h1)
     iunfold raftLendInv at Hinv
-    imod inv_acc hN $$ Hinv with ⟨Hi, Hclose⟩
+    imod inv_acc (show (↑raftLendN : CoPset) ⊆ ⊤ from CoPset.subseteq_top) $$ Hinv with ⟨Hi, Hclose⟩
+    imod hHL γw h (⊤ \ ↑raftLendN) hNw $$ Hl with ⟨Hhist, Hwc⟩
     icases Hi with (Hrs | Hb | Hc)
-    · imod (fupd_mask_subseteq (show (∅ : CoPset) ⊆ (⊤ \ ↑Nw) \ ↑raftLendN from
+    · imod (fupd_mask_subseteq (show (∅ : CoPset) ⊆ (⊤ \ ↑raftLendN) \ ↑Nw from
         Std.LawfulSet.empty_subset)) with Hmk
       imodintro
       iframe Hnc Hrs Hhist
       iintro %νk %hνk #Hd Hvw Htk Hst
       imod Hmk
-      imod Hclose $$ [Hd Hvw Htk Hst HB] with -
-      · inext; iright; ileft; iexists νk, h; iframe Hd Hvw Htk Hst HB
-      imod Hwc $$ %νk [Hd] with -
+      imod Hwc $$ %νk [] with HL
       · inext; iexact Hd
+      imod Hclose $$ [Hd Hvw Htk Hst HB HL] with -
+      · inext; iright; ileft; iexists νk, h; iframe Hd Hvw Htk Hst HB HL
       imodintro
       itrivial
     · ihave Hf : ▷ (False : IProp GF) $$ [Hb HB]
       · inext
-        icases Hb with ⟨%νk, %h', -, -, -, -, HB2⟩
+        icases Hb with ⟨%νk, %h', -, -, -, -, HB2, -⟩
         iapply token_exclusive $$ HB HB2
       imod Hf
       iexfalso; iexact Hf

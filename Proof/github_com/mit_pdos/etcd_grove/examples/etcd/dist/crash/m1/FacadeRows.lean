@@ -122,6 +122,9 @@ structure ImgR.Parts (GF : BundledGFunctors) where
   PreW : GooseLocalGS GF → GName → IProp GF
   PreD : GooseLocalGS GF → GName → IProp GF
   PreR : GooseLocalGS GF → GName → IProp GF
+  BuiltC : GooseLocalGS GF → Loc → ReqNames → apply.AEnv GF → Loc → NetNames GF → w64 → lease.Mode → GName → IProp GF
+  cfgOk : go_etcd_io.etcd.server.v3.config.ServerConfig → Prop
+  dataNamesOk : Cluster → Nat → (w64 → backend.Data → IProp GF) → GName → Prop
 
 /-- **The realization from the parts, with the facade's own families** for member `i` (F1: `cl`, `id`; F2:
 `rows`; E1: `ProtoP` at `.fresh`; F4: `WH`). -/
@@ -149,6 +152,9 @@ def ImgR.ofParts (Q : ImgR.Parts GF) (c : ClusterNames) (d : Deployment) (bl : L
   PreW := Q.PreW
   PreD := Q.PreD
   PreR := Q.PreR
+  BuiltC := Q.BuiltC
+  cfgOk := Q.cfgOk
+  dataNamesOk := Q.dataNamesOk
   Run := fun L => runPartsD (hG := ⟨G, L⟩) c d bl i
   rows := fun _ => memberRowsD c d bl i
 
@@ -388,7 +394,7 @@ theorem facade_freshSpecs [π : NetProtoGS] (Hd : d.WellFormed) (Hauth : d.cfg.a
     (hAlloc : ∀ (L : GooseLocalGS etcdDistGF) (w : WalAbs) (dd : DA) (E : CoPset), (↑Fs.osShN : CoPset) ⊆ E →
       letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩;
       (⊢ (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).RestW L w -∗ (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).RestD L dd ={E}=∗
-        ∃ γw γd : GName, walAbsU γw (1 : Qp).half w ∗ ((ImgR.bootOnly (ImgR.ofParts Q c d bl i)).FW L).isWalStoreU γw ∗ ((ImgR.bootOnly (ImgR.ofParts Q c d bl i)).FW L).walInvU γw ∗
+        ∃ γw γd : GName, walAbsU γw (1 : Qp).half w ∗ ((ImgR.bootOnly (ImgR.ofParts Q c d bl i)).FW L).walProbeU γw ∗ ((ImgR.bootOnly (ImgR.ofParts Q c d bl i)).FW L).walInvU γw ∗
           dataAbsU γd (1 : Qp).half dd ∗ ((ImgR.bootOnly (ImgR.ofParts Q c d bl i)).FD L).isDataStoreU γd ∗ ((ImgR.bootOnly (ImgR.ofParts Q c d bl i)).FD L).dataInvU γd ∗
           (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).PreW L γw ∗ (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).PreD L γd))
     (hPreT : ∀ L γw γd, Timeless ((ImgR.bootOnly (ImgR.ofParts Q c d bl i)).PreW L γw) ∧ Timeless ((ImgR.bootOnly (ImgR.ofParts Q c d bl i)).PreD L γd))
@@ -460,7 +466,7 @@ theorem facade_bootHyps [π : NetProtoGS]
         idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) -∗ Fs.osInv (L := L') ={⊤}=∗
         (ImgR.ofParts Q c d bl i).RestW L' w ∗ (ImgR.ofParts Q c d bl i).RestD L' dd)
     (hfr : FreshSpecs (ImgR.bootOnly (ImgR.ofParts Q c d bl i)) c d bl i)
-    (hNS : Robust.MemberDiskI.newServer.law (ImgR.I (ImgR.bootOnly (ImgR.ofParts Q c d bl i))) c d bl i) :
+    (hNS : Robust.MemberDiskI.newServer.law (ImgR.IB (ImgR.bootOnly (ImgR.ofParts Q c d bl i))) c d bl i) :
     ImgR.BootHyps (ImgR.ofParts Q c d bl i) c d bl i where
   rest := { restTransfer := hRT, protoRest := facade_protoRest Q c d bl i }
   fr := hfr
