@@ -169,7 +169,7 @@ theorem lease.sorter_byExpiryGap
     (hSwap : lease.leasesByExpiry.Swap.spec (GF := GF) (hG := hG))
     (γl : GName) (sl : GoSlice) (ls0 : List (Loc × w64)) (hb : threadBound GF ≤ 2 ^ 30 - 1)
     (q : DFrac) (E : w64 → _root_.Perennial.time.Time) (s : w64) (T0 : Int)
-    (hne : ¬ leasesNoExpiry) (hS3 : xS3)
+    (hS3 : xS3)
     (hE : ∀ p ∈ ls0, (E p.2).hasMono = true ∧ 0 ≤ lease.expiryKey s E p) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗
       ([∗list] p ∈ ls0.map Prod.fst, isLeaseObj γl p) ∗
@@ -209,8 +209,7 @@ theorem lease.sorter_byExpiryGap
     have hea : ea = E a.2 := (Hea (q, E a.2) (by simp only [lease.oeOf, ha, Option.map_some])).symm
     have heb : eb = E b.2 := (Heb (q, E b.2) (by simp only [lease.oeOf, hb', Option.map_some])).symm
     subst hea heb
-    icases Hans with (%Hne | ⟨%sa, %sb, %u, %v, %da, %db, #Hsa, #Hsb, #Hv, %H⟩)
-    · exact absurd Hne hne
+    icases Hans with ⟨%sa, %sb, %u, %v, %da, %db, #Hsa, #Hsb, #Hv, %H⟩
     icombine Hs0 Hsa gives %Ea
     icombine Hs0 Hsb gives %Eb
     subst Ea Eb
@@ -339,10 +338,10 @@ instance lease.sorterGapSpec_persistent {E : Type} (x : GoInterfaceOk) (R : List
 
 /-! ### `Promote`'s sort: one sorter state, the premise decided classically (#90 r16) -/
 
-/-- **The keyed sort's premises** (`sorter_byExpiryGap`'s): the deployment premise `leasesNoExpiry` false, the clock
-under S3, and every lent expiry monotonic with a positive key at most `T0 + pileB` (the second loop's `pileRange`). -/
+/-- **The keyed sort's premises** (`sorter_byExpiryGap`'s): the clock under S3 (nx, D1: until 2026-12-11 also the
+deployment premise `leasesNoExpiry` false, which `Less`'s clock-only post no longer asks), and every lent expiry monotonic with a positive key at most `T0 + pileB` (the second loop's `pileRange`). -/
 def lease.promoteSortC (ls : List (Loc × w64)) (s : w64) (E : w64 → _root_.Perennial.time.Time) (T0 : Int) : Prop :=
-  ¬ leasesNoExpiry ∧ xS3 ∧
+  xS3 ∧
     ∀ p ∈ ls, (E p.2).hasMono = true ∧ 0 < lease.expiryKey s E p ∧ lease.expiryKey s E p ≤ T0 + pileB
 
 open Classical in
@@ -366,8 +365,8 @@ theorem lease.sorter_promote
   iintro ⟨#Hpkg, #Hls, #Hs0⟩
   by_cases hC : lease.promoteSortC ls0 s E T0
   · rw [lease.promoteSortG, if_pos hC]
-    iapply (lease.sorter_byExpiryGap hLen hLess hSwap γl sl ls0 hb q E s T0 hC.1 hC.2.1
-      (fun p hp => ⟨(hC.2.2 p hp).1, Int.le_of_lt (hC.2.2 p hp).2.1⟩))
+    iapply (lease.sorter_byExpiryGap hLen hLess hSwap γl sl ls0 hb q E s T0 hC.1
+      (fun p hp => ⟨(hC.2 p hp).1, Int.le_of_lt (hC.2 p hp).2.1⟩))
     iframe Hpkg Hls Hs0
   · rw [lease.promoteSortG, if_neg hC]
     iapply (lease.sorter_byExpiryRE hLen hLess hSwap γl sl ls0 hb q E)
@@ -392,12 +391,12 @@ theorem lease.sortStart_promote (ls0 : List (Loc × w64)) (s : w64) (E : w64 →
     ipureintro; exact hlen
 
 /-- **A `Remaining()` read, as a clock bound** (`Promote`'s second loop, #90 r17): the caller's bound `r`, or the read's
-`mono` (at least `r`), and without the premise `leasesNoExpiry`, under S3, for a monotonic expiry, the reading in `(0,
+`mono` (at least `r`), and (the read at `nx = false`; nx, D1) under S3, for a monotonic expiry, the reading in `(0,
 2^62)` and the result exact (`remainingAt`, `startNano` the caller's `s0`). -/
 theorem lease.remainingAt_clk (e : _root_.Perennial.time.Time) (r d s0 : w64) :
-    globalAddr _root_.Perennial.time.startNano ↦□ s0 ∗ machineClockLb r ∗ remainingAt (GF := GF) e r d ⊢
+    globalAddr _root_.Perennial.time.startNano ↦□ s0 ∗ machineClockLb r ∗ remainingAt (GF := GF) false e r d ⊢
       ∃ m : w64, machineClockLb m ∗ ⌜sint.Z r ≤ sint.Z m⌝ ∗
-        ⌜¬ leasesNoExpiry → xS3 → e.hasMono = true → (0 < sint.Z m ∧ sint.Z m < 2 ^ 62) ∧
+        ⌜xS3 → e.hasMono = true → (0 < sint.Z m ∧ sint.Z m < 2 ^ 62) ∧
           sint.Z d = max (sint.Z e.ext' + sint.Z s0 - sint.Z m) minI64⌝ := by
   iintro ⟨#Hs0, #Hr, #Hat⟩
   iunfold remainingAt at Hat
@@ -405,13 +404,13 @@ theorem lease.remainingAt_clk (e : _root_.Perennial.time.Time) (r d s0 : w64) :
   · iexists r
     iframe Hr
     ipureintro
-    exact ⟨Int.le_refl _, fun h => absurd Hne h⟩
+    exact absurd Hne (by decide)
   · icombine Hs Hs0 gives %Hss
     subst Hss
     iexists mono
     iframe Hm
     ipureintro
-    exact ⟨h1, fun _ hS hm => ⟨h2 hS hm, h3 hS hm⟩⟩
+    exact ⟨h1, fun hS hm => ⟨h2 hS hm, h3 hS hm⟩⟩
 
 /-- **What `Promote`'s sort gives back**, either arm (#90 r17): a bound `m` of the clock and, under the keyed premise,
 the sort's end `T1 ∈ [T0, m]` with its output near-sorted by the keys within `T1 − T0`. -/
@@ -444,12 +443,12 @@ theorem lease.sortOut_promote (ls ls' : List (Loc × w64)) (s : w64) (E : w64 �
 result exactly the lease's key less `m` (`inclass_rem`). -/
 theorem lease.promote_rem_exact {ls : List (Loc × w64)} {s : w64} {E : w64 → _root_.Perennial.time.Time}
     {T0 : Int} {a : Loc × w64} {m rem : w64} (hC : lease.promoteSortC ls s E T0) (ha : a ∈ ls)
-    (h : ¬ leasesNoExpiry → xS3 → (E a.2).hasMono = true → (0 < sint.Z m ∧ sint.Z m < 2 ^ 62) ∧
+    (h : xS3 → (E a.2).hasMono = true → (0 < sint.Z m ∧ sint.Z m < 2 ^ 62) ∧
       sint.Z rem = max (sint.Z (E a.2).ext' + sint.Z s - sint.Z m) minI64) :
     0 < sint.Z m ∧ sint.Z m < 2 ^ 62 ∧ sint.Z rem = lease.expiryKey s E a - sint.Z m := by
-  obtain ⟨hne, hS, hall⟩ := hC
+  obtain ⟨hS, hall⟩ := hC
   obtain ⟨hm, hk0, -⟩ := hall a ha
-  obtain ⟨⟨h1, h2⟩, h3⟩ := h hne hS hm
+  obtain ⟨⟨h1, h2⟩, h3⟩ := h hS hm
   exact ⟨h1, h2, inclass_rem (K := lease.expiryKey s E a) hk0 h2 h3⟩
 
 /-- A lent share, as the points-to. -/
@@ -462,7 +461,7 @@ theorem lease.expiryFrag_some (l : Loc) (q : DFrac) (e : _root_.Perennial.time.T
 theorem lease.pileRange_of_sortC {ls ls' : List (Loc × w64)} {s : w64} {E : w64 → _root_.Perennial.time.Time}
     {T0 sE : Int} (hC : lease.promoteSortC ls s E T0) (hp : ls'.Perm ls) (h1 : 1 ≤ sE) (h2 : sE ≤ T0) :
     pileRange (lease.expiryKey s E) ls' sE T0 :=
-  ⟨h1, h2, fun x hx => ⟨(hC.2.2 x (hp.mem_iff.1 hx)).2.1, (hC.2.2 x (hp.mem_iff.1 hx)).2.2⟩⟩
+  ⟨h1, h2, fun x hx => ⟨(hC.2 x (hp.mem_iff.1 hx)).2.1, (hC.2 x (hp.mem_iff.1 hx)).2.2⟩⟩
 
 /-- **The second loop's pure invariant** (`Promote`, `ls:573-593`; #90 r18), after `n` leases at the clock bound `τ`:
 for every epoch start `1 ≤ sE ≤ T0`, under the keyed premise (`promoteSortC`, the sort's start `T0`) and an in-class
@@ -474,7 +473,7 @@ def lease.promoteLoopInv (ls ls' : List (Loc × w64)) (s : w64) (E : w64 → _ro
 
 /-- What `remainingAt_clk` gives of a lent expiry's `Remaining()` at the reading `m`. -/
 abbrev lease.remFact (s : w64) (e : _root_.Perennial.time.Time) (m rem : w64) : Prop :=
-  ¬ leasesNoExpiry → xS3 → e.hasMono = true → (0 < sint.Z m ∧ sint.Z m < 2 ^ 62) ∧
+  xS3 → e.hasMono = true → (0 < sint.Z m ∧ sint.Z m < 2 ^ 62) ∧
     sint.Z rem = max (sint.Z e.ext' + sint.Z s - sint.Z m) minI64
 
 /-- **Before the loop** (`baseWindow := leases[0].Remaining()`, read at `τ0`, after the sort's end). -/
@@ -1299,23 +1298,23 @@ theorem lease.leaseMeta_lendP (γl : GName) (P : w64 → _root_.Perennial.time.T
     · rw [hE' q hq]; exact HE q hq
 
 /-- **The bridge** (#90 r16 (d) (4)): after `Promote`'s first loop, with every lent expiry meeting its lease's first
-fact at the sort's start `T0`, S3, `leasesNoExpiry` false, and the class (the extension and every lease's added TTL in
+fact at the sort's start `T0`, S3, and the class (the extension and every lease's added TTL in
 range), the keyed sort's premises hold. -/
 theorem lease.promote_bridge {ls : List (Loc × w64)} {s : w64} {E : w64 → _root_.Perennial.time.Time}
     {T0 D : Int} {Rm T : w64 → w64} (hF : ∀ p ∈ ls, lease.firstFact s D (Rm p.2) (T p.2) T0 (E p.2))
-    (hne : ¬ leasesNoExpiry) (hS : xS3) (hD0 : 0 ≤ D) (hD1 : D ≤ promoteDMax)
+    (hS : xS3) (hD0 : 0 ≤ D) (hD1 : D ≤ promoteDMax)
     (hC : ∀ p ∈ ls, 0 ≤ addedTTL (sint.Z (Rm p.2)) (sint.Z (T p.2)) ∧
       addedTTL (sint.Z (Rm p.2)) (sint.Z (T p.2)) ≤ maxLeaseTTLZ) :
     lease.promoteSortC ls s E T0 :=
-  ⟨hne, hS, fun p hp => let h := hF p hp hS hD0 hD1 (hC p hp).1 (hC p hp).2; ⟨h.1, h.2.1, h.2.2.1⟩⟩
+  ⟨hS, fun p hp => let h := hF p hp hS hD0 hD1 (hC p hp).1 (hC p hp).2; ⟨h.1, h.2.1, h.2.2.1⟩⟩
 
 /-- **The bridge from `xClass`** (the class over the leases' TTLs and remaining TTLs as maps). -/
 theorem lease.promote_bridge_class {ls : List (Loc × w64)} {s : w64} {E : w64 → _root_.Perennial.time.Time}
     {T0 D mt rr : Int} {Rm T : w64 → w64} (hF : ∀ p ∈ ls, lease.firstFact s D (Rm p.2) (T p.2) T0 (E p.2))
-    (hne : ¬ leasesNoExpiry) (hS : xS3)
+    (hS : xS3)
     (hC : xClass mt rr D (fun id => some (sint.Z (T id))) (fun id => some (sint.Z (Rm id)))) :
     lease.promoteSortC ls s E T0 :=
-  lease.promote_bridge hF hne hS hC.2.2.1.1 hC.2.2.1.2 (fun p _ => hC.2.2.2 p.2 _ _ rfl rfl)
+  lease.promote_bridge hF hS hC.2.2.1.1 hC.2.2.1.2 (fun p _ => hC.2.2.2 p.2 _ _ rfl rfl)
 
 end lemmas
 

@@ -87,7 +87,9 @@ theorem lease.lessor.findExpiredLeases.wp_proof
   ihave #Hlo := BigSepM.bigSepM_lookup (Φ := fun _ x => isLeaseObj (GF := GF) γl x) hid $$ Hlos
   icases (leaseMeta_at γl id l q).1 $$ Hml with ⟨%e, %oa, Hml, Hxe⟩
   imod (machineClockLb_min (L := hG.goose_localGS)) with #Hmin0
-  wp_apply (hExp γl l id q e oa clockMinReading _ (.inl rfl)) $$ [$Hmin0 $Hpkg $Hlo $Hml $Htt] as %b ⟨Hml, Htt, %Hb, -⟩
+  -- (nx, D1) `expired()` at the bit the deployment premise decides (classically): its true answer refutes it
+  wp_apply (hExp (@decide leasesNoExpiry (Classical.propDecidable _)) (fun h => of_decide_eq_true h)
+      γl l id q e oa clockMinReading _ (.inl rfl)) $$ [$Hmin0 $Hpkg $Hlo $Hml $Htt] as %b ⟨Hml, Htt, %Hb, -⟩
   · ipureintro; exact Htb
   ihave Hml : leaseMeta (GF := GF) γl id l q $$ [Hml Hxe]
   · iapply (leaseMeta_at γl id l q).2; iexists e, oa; iframe Hml Hxe
@@ -99,7 +101,7 @@ theorem lease.lessor.findExpiredLeases.wp_proof
     (try iexists s, ps)
     (try iframe)
     ipureintro; exact Hps
-  have hNE : ¬ leasesNoExpiry := Hb rfl
+  have hNE : ¬ leasesNoExpiry := of_decide_eq_false (Hb rfl)
   have Hps' : ((ps ++ [l]) ≠ [] → ¬ leasesNoExpiry) ∧ ∀ p ∈ ps ++ [l], ∃ id, M.lookup id = some p := by
     refine ⟨fun _ => hNE, fun p hp => ?_⟩
     rcases List.mem_append.1 hp with hp | hp

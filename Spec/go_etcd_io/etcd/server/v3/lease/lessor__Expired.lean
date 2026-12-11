@@ -34,7 +34,7 @@ pool's, so `Lease.expired` borrows the lease's expiry slot with the loan, `lease
 `notes/lease-fix5-race.md` "Levels"), and the thread bound. The result:
 * `false`, or the lease map of an index no earlier than `m` has a lease `l` of `id`
   (`leaseLiveFrom`), as `Lookup`'s second disjunct;
-* if `true`, the deployment premise `leasesNoExpiry` is false (`Lease.expired`'s first fact), and
+* if `true`, the lessor's no-expiry bit `nx` (`lessorNx γl nx`) is false (`Lease.expired`'s first fact; nx, D1), and
   real time has reached some `τn` (`realTimeLb τn`) at or past that lease's real-time expiry bound
   as the lessor held it at the read (`leaseMetaAt id l q e oa`, `realExpiry e oa`), where the clock's readings
   satisfy S3's condition (`ClockStepSat Clock.ReadingCond`), as `Lease.expired`'s; the read's `e`
@@ -53,13 +53,13 @@ pool's, so `Lease.expired` borrows the lease's expiry slot with the loan, `lease
   `.grant` of `ε` (`□ lessorWg` at a bound `τ0` of its reading's real time, #90 pg89, ledger pg85 G1). (#90 pg91, ledger pg90 U2)
 The seal's and the grant's TTL records (`ttlRec`), and under S3 the grant's deadline (its reading plus its TTL). -/
 abbrev lease.lessor.Expired.spec : Prop :=
-  ∀ (lp : Loc) (γl : GName) (id : w64) (m c : Nat),
+  ∀ (nx : Bool), (nx = true → leasesNoExpiry) → ∀ (lp : Loc) (γl : GName) (id : w64) (m c : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗ lessorInv lp γl ∗
       lessorRd lp γl ∗ lessorLb γl m ∗ lessorLoan γl ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗
-      epochLb γl c ∗ £ 1 }}
+      epochLb γl c ∗ £ 1 ∗ lessorNx γl nx }}
     (App (Val (lp @!! go.GoType.PointerType lessor.ty @!! go!"Expired")) (Val #id))
   {{ (b : Bool), RET #b; lessorRd lp γl ∗ lessorLoan γl ∗
-      ⌜b = true → ¬ leasesNoExpiry⌝ ∗
+      ⌜b = true → nx = false⌝ ∗
       (⌜b = false⌝ ∨ ∃ l : Loc, isLeaseObj γl l ∗ leaseLiveFrom γl m id l ∗
         ∃ (τn : Nat) (e : _root_.Perennial.time.Time) (oa : Option Clock.ClockAnchor),
           realTimeLb τn ∗ ⌜ClockStepSat Clock.ReadingCond → ∀ E, realExpiry e oa = some E → E ≤ (τn : Rat)⌝ ∗

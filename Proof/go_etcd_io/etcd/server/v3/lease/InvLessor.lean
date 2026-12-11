@@ -2823,6 +2823,24 @@ theorem lessorNx_pinT (γl : GName) (γt : LessorTimeNames) (b : Bool) :
   ihave %E := lessorPinT_agree γl γt γt' $$ [$Hp $Hp']
   ipureintro; subst E; exact Hb
 
+/-- (nx) **Two readings of the lessor's no-expiry bit agree**. -/
+theorem lessorNx_agree (γl : GName) (a b : Bool) :
+    lessorNx (GF := GF) γl a ∗ lessorNx γl b ⊢ ⌜a = b⌝ := by
+  iintro ⟨#Ha, #Hb⟩
+  iunfold lessorNx at Ha
+  icases Ha with ⟨%γt, #Hp, %ha⟩
+  ihave %hb := lessorNx_pinT γl γt b $$ [$Hp $Hb]
+  ipureintro; rw [← ha, hb]
+
+/-- (nx) **The lessor's read invariant reads its no-expiry bit** (the pinned time names'). -/
+theorem lessorRdInv_nx (γl : GName) : lessorRdInv (GF := GF) γl ⊢ ∃ b : Bool, lessorNx γl b := by
+  unfold lessorRdInv lessorNx lessorPinT
+  iintro ⟨%γr, #Hp, -, -, -⟩
+  iexists (lrnTime γr).nx, lrnTime γr
+  isplitl []
+  · iexists γr; iframe Hp; ipureintro; rfl
+  · ipureintro; rfl
+
 /-- (#90 pg53, S8c) **A TTL record from the pin**: what the pin `Wt` holds of `(γl, id, t)` is a record. -/
 theorem ttlRec_of_pin (γl : GName) (Wt : GName → w64 → Int → IProp GF) (id : w64) (t : Int) :
     lessorTtlPin (GF := GF) γl Wt ∗ □ Wt γl id t ⊢ ttlRec γl id t := by

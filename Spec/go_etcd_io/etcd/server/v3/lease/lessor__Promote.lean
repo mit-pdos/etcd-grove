@@ -75,7 +75,8 @@ lessor's map is in `L`, and `Wp` of each id of `L`; until then `Wp` of every id 
 (S7c of the promise ghost, #90, design `notes/lease-promise-ghost-s78.md` §1.2, coordinator-E #84 7597332174, rulings
 #84 7602833783 (1) and 7603320159; ledger 2026-12-11 pg41, pg42) A bound `X` real time has reached at the call
 (`reachedBy X`) or a non-positive one, and the new epoch's start recorded at or after it (`epochRec`, `X ≤ τs`), under
-the class the lessor's floor facts are proved in (`xS3 ∧ ¬ leasesNoExpiry`): the start is a reading made after the
+the class the lessor's floor facts are proved in (S3, and the lessor's no-expiry bit false, `lessorNx γl false`; nx,
+D1: until 2026-12-11 `xS3 ∧ ¬ leasesNoExpiry`): the start is a reading made after the
 call began. Until then the post gave no record.
 (#90 pg86, W4; coordinator-E #84 7616100597, ledger pg86) And the caller's start pin's fact of the new epoch from its
 start's record at or after `X` (`lessorWs`, through the pin `NewLessor` fixed): `Promote` records it with the start,
@@ -90,7 +91,7 @@ abbrev lease.lessor.Promote.spec : Prop :=
       □ (∀ τs : Rat, ∀ ms : Int, epochRec γl n τs ms (sint.Z d) -∗ ⌜X ≤ τs⌝ -∗ lessorWs γl n) }}
     (App (Val (lp @!! go.GoType.PointerType lessor.ty @!! go!"Promote")) (Val #d))
   {{ RET #(); levelTok lessorLvl ∗ epochHalf γl n ∗ leaseLiveList γl q L ∗
-      (⌜xS3 ∧ ¬ leasesNoExpiry⌝ -∗ ∃ (τs : Rat) (ms D : Int), epochRec γl n τs ms D ∗ ⌜X ≤ τs⌝) }}
+      (⌜xS3⌝ -∗ lessorNx γl false -∗ ∃ (τs : Rat) (ms D : Int), epochRec γl n τs ms D ∗ ⌜X ≤ τs⌝) }}
 
 end spec
 

@@ -38009,6 +38009,27 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
 - **Not changed:** any axiom's text, any `TopLevelRobustness` statement, any `Link` hypothesis.
 - **State (2026-12-11, branch `lease-timing-nx/2026-12-11`):** the four definitions, `LessorTimeNames.nx`, `lessorNx`,
   `lessorNx_pinT` written; the spec texts above not yet (the next session writes them, in that order).
+- **Session 2 (2026-12-11): texts as written, where they differ from the plan above.** `Remaining`'s spec at
+  `nx = false` is provable whatever the deployment (its proof's `false` arm reads the clock, never `¬ leasesNoExpiry`),
+  so a caller with no bit to report calls it there:
+  - `lease.leasesByExpiry.Less.spec`: NO `nx` parameter; the post's first arm `⌜leasesNoExpiry⌝ ∨` is dropped (both
+    `Remaining` calls at `nx = false`; a stronger post, no premise added). The sort follows: `promoteSortC` loses its
+    `¬ leasesNoExpiry` conjunct, `sorter_byExpiryGap`, `promote_bridge(_class)` lose `hne`, `remainingAt_clk` is at
+    `remainingAt false`, `remFact`/`promote_rem_exact` lose the `¬ leasesNoExpiry →`.
+  - `lease.lessor.findExpiredLeases.spec`: UNCHANGED (`ps ≠ [] → ¬ leasesNoExpiry`): its proof calls `Lease.expired` at
+    the bit the premise decides classically (`decide leasesNoExpiry`). So `ExpiredLeasesC.spec`, `lessorExpiredC` and
+    `start_bag`'s payload stay `⌜¬ leasesNoExpiry⌝` (they reach no axiom: `ltnx-direct.py`).
+  - `lessor.Renew`: no spec change; its two `Remaining` calls at `nx = false`; `lessorTimeMuT_peek`'s sealed arm no longer
+    reports `¬ leasesNoExpiry`; `seal_notExpired_false` is over `notExpiredLb false` (no premise).
+  - `LessorTimeTie` (lemmas, not specs): `lessorTimeMuT_wallAny`/`_wall`/`_seal`/`_sealP` take `lessorNx γl false` (a
+    resource, persistent) for `¬ leasesNoExpiry`; `lessorTimeMuP_finish` takes `(nx : Bool) (hSC : xS3 → nx = false → C)`
+    and `lessorNx γl nx`. `InvLessor`: `lessorNx_agree`, `lessorRdInv_nx` (the bit read off the read invariant's pin).
+  - `lease.lessor.Promote.spec`: post `⌜xS3⌝ -∗ lessorNx γl false -∗ ∃ …` as planned; its proof's class is
+    `xS3 ∧ nx = false` at the bit `lessorRdInv_nx` reads.
+  - `lease.lessor.Expired.spec`: as planned (`∀ nx, (nx = true → leasesNoExpiry) →`, pre `lessorNx γl nx`, post
+    `b = true → nx = false`).
+  - INTERIM, not a spec: `NewLessorAlloc` allocates the bit `false` (`γws, false⟩`), until `NewLessor`'s `nx` is threaded
+    (`newLessor_alloc(_at)`, `newLessor.spec(At)`, `NewLessor.spec(At)`, post `lessorNx γl nx`, then the server).
 ## 2026-12-10 r55: the landing's revoke contract: an expiry revocation carries no expiry evidence, as on `lean` (the revoke half of the Grant ripple reverted for the landing)
 
 - **Spec:** `revokeEvOwn` and `depositAU` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvRequest.lean`), `kvRevokeDep`

@@ -31,8 +31,9 @@ le[j].Remaining()`, read off the clock. (Lease timing stage B, §2.2, 2026-12-09
 may lend shares of the leases' `expiry` (`oe k` for the lease at index `k`: then the expiries read are those, `ea`
 and `eb`) and holds a bound `t` of the clock; the answer compares the two `Remaining()` results `da`, `db`, read at
 `t ≤ u ≤ v` (the second call is passed the first's reading), each, under S3 (`xS3`), its expiry's monotonic value
-less its reading (`remainingAt`'s value, saturated at `MinInt64`), or the deployment premise `leasesNoExpiry`
-holds (`Remaining` then reads no clock). -/
+less its reading (`remainingAt`'s value, saturated at `MinInt64`). (nx, D1, 2026-12-11: both calls are `Remaining`'s
+spec at `nx = false`, which reads the clock whatever the deployment; until then the post had a second arm, the
+deployment premise `leasesNoExpiry`, which no caller used.) -/
 abbrev lease.leasesByExpiry.Less.spec : Prop :=
   ∀ (γl : GName) (sl : GoSlice) (ls : List Loc) (dq : DFrac) (i j : w64) (a b : Loc)
     (oe : Nat → Option (DFrac × _root_.Perennial.time.Time)) (t : w64),
@@ -44,7 +45,7 @@ abbrev lease.leasesByExpiry.Less.spec : Prop :=
   {{ (r : Bool), RET #r; sl ↦*{dq} ls ∗ levelTok leaseLvl ∗ ([∗list] k ↦ x ∈ ls, expiryFrag x (oe k)) ∗
       ∃ ea eb : _root_.Perennial.time.Time,
         ⌜∀ p, oe (sint.nat i) = some p → p.2 = ea⌝ ∗ ⌜∀ p, oe (sint.nat j) = some p → p.2 = eb⌝ ∗
-        (⌜leasesNoExpiry⌝ ∨ ∃ sa sb u v da db : w64,
+        (∃ sa sb u v da db : w64,
           globalAddr _root_.Perennial.time.startNano ↦□ sa ∗
           globalAddr _root_.Perennial.time.startNano ↦□ sb ∗ machineClockLb v ∗
           ⌜sint.Z t ≤ sint.Z u ∧ sint.Z u ≤ sint.Z v ∧ r = decide (sint.Z da < sint.Z db) ∧
