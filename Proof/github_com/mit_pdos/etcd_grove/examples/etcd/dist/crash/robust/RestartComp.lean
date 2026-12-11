@@ -149,7 +149,7 @@ abbrev memBootR.law (RP : RestartP) (C : MemberCl) (cfg : go_etcd_io.etcd.server
     (⊢ isPkgInit (PROP := IProp etcdDistGF) pkg_id.google_golang_org.protobuf.proto -∗
       etcdstart.clusterFacts C.γ C.γk C.issued C.cnt C.wn C.fs C.gen -∗
       nodeBootG C.γ.cl srvClusterN C.ps C.ctxs id C.bl -∗
-      compRestI C id γm ws.σ ws.D ws.S -∗ slotProto C id γm (.image ws) -∗
+      compRestI C id γm ws.σ ws.D ws.S -∗ compProto C id γm (.image ws) -∗
       walSaved N.γwf md -∗ dataBorn N.c.γf -∗ RP.Wc n.a n.γk n.γhw n.γhw2 n.γw n.o w -∗ RP.Dc N.c n.g γt d -∗
       -- (#92 7607355847, P1) the two stores and the WAL area, persistent, for the custody's `.crashed` arm
       -- (`compKCtx`), which names them beside the member invariant and the slot this law allocates

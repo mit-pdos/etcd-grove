@@ -32623,3 +32623,103 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   `compK`'s `.crashed` `rows` carry `P.cl.RK κn ws.D` (M4); the `BtFData` instance's `S.Fx` carries the first open's
   one-shot re-key (Gap 2). Each shown discharged when its instance is built.
 - **Decision:** posted (#92 7613073300); E OK (#92 7613082197).
+### 2026-12-11 #92 D29 (d26b, hSC): D26 (2a) does not cover the not-born crash that loses a made snapshot directory
+- **Spec:** D26 route (b) part (2a) (#92 7609291060, approved with S1 by E 7610259402): `dataImgG` bare `cl.imgC`; the
+  store's not-born rows keep `snapDirRaw … cl.imgC Rm` with the snapshot map's authority; `I_comp.proto`'s `.fresh` arm
+  without the empty map. P17's `btfSnapDirF.law` (branch `d4-hsc-p17ns`, `HSCFLent.lean:65`) hands the first start
+  `snapDirInvH … dc.γd cl.imgC (dataRmG dc g)` before the birth.
+- **Defect:** the not-born crash at which the crash loses the made directory (`dataSnaps_unbornLost` with `made = true`,
+  `DataCrash.lean` :1924, :1969 (`.first`), :2222 (`member` lost), :2268 (`member/snap` lost) at `origin/lean`
+  `1a8fd06e60`) took `ghostMapAuth γd 1 ∅` out of the old invariant (`snapCrash.snapDirKeep_takeAuth`) by refuting every
+  image with the unborn mark. With the image bare, only `E ∖ M` is refuted (`dataRmG`'s guard); a saved index whose file
+  is in `M` (durably named in a directory whose own name was not yet durable: `TouchDirAll` syncs no parent) is not.
+  The authority is then at some `E ≠ ∅` with persistent `snapSaved γd i`, which cannot be reset, and the next first
+  start's fresh directory cannot hold such an `E` (`snapDirBody` needs `Rm i` for `i ∈ E ∖ M`, and the next generation's
+  `dataRmG` is guarded by its own birth mark). In the logic such saves exist: the handle (at `cl.imgC`) is out before
+  the birth.
+- **Evidence (Go):** no save precedes the birth: `bootstrapNewWAL`/`wal.Create` (fork `94728676f`, `wal.go:269`
+  `Fsync(pdir)`, which also makes `member/snap`'s name durable) runs in `bootstrap`, before `tr.Start`
+  (`server.go`); `SaveDBFrom` is only reached from the transport's snapshot handler. A proof gap, not an etcd bug.
+- **Rejected:** (B) a third disjunct of `dataRmG`, "lost before the birth at `i`" (a persistent per-member mark): the
+  two takes (`dataLiveTake`, `DataLive.lean:346`; the revival take, `DataRestartOpen.lean:2332`) discharge
+  `snapDir_takeQ_mask`'s `R -∗ Rm i -∗ False` (`rafthttp/Net.lean:905`) from store-local state, and a later generation
+  may save and take the same index again; the mark cannot be refuted. Raising the counter `γrm` past the stale indices
+  fails at the first start's floor `x = 0`. (D) keeping the guard in the invariant: P17's law needs the invariant at
+  `cl.imgC = γn.N.img` before the birth. (C) tying the transport's handle to the birth: the handle is persistent.
+- **Closure (rule #8) of `dataRmG`:** no axiom; through `snapHandle` → `dataHB` → `dataH` → `isDataStore`:
+  `compCrashCreated.law`, `compCrashPreRaft.law`, `compCrashLent.law`, `dataBootR.law`, `newServerF.law`,
+  `newServerR.law`, `btfTornOpen.law`, `CompPKLaws`, `bootFirstS`, `bootRestartS` (`.recover` names it directly),
+  `btfFx`/`btfFx0` (BtFData's `Fx`/`Fx0`), `I_comp`/`I_compD`; P17's `btfSnapDirF.law`. Outside the store `Rm` is
+  opaque (the receiver supplies it at `ReleaseSnapDBs`); only the store destructs it (`dataRmW_*`, the two takes).
+- **Also rejected:** (U) a law that no durable save enters a not-born generation's directory before the birth: no ghost
+  producer, and a law cannot land without its discharge.
+- **Refuted (D+T)** (the guard kept, the bare handle converted once born, E's yes 7610707769 withdrawn by the hSC lead):
+  in the proof the birth is the first WAL `Save`'s write and sync (`walFresh_birth`; `compWalLife`), not `wal.Create`
+  (after which the WAL is `made md [] 0`, unsaved, `walCreatedS`), so `walBornG` is not held at `Transport.Start`; and
+  in Go a peer's snapshot is saved before the birth: `tr.Start` (`server.go:426`) precedes the first `Save`
+  (`raft.go:276`, in `raftNode.start`, from `s.start()`, `server.go:532`), and rafthttp's snapshot handler calls
+  `SaveDBFrom` (`api/rafthttp/http.go:279`) before `Process` (:307). Certified leftovers before the birth are real (D26's
+  `TestBootFreshSnapDirLeftovers`); the guard never excluded them, it made the transport's pre-birth save unprovable.
+- **The lost directory in Go:** the fork's `fileutil.TouchDirAll` syncs the parent of each directory it makes, and of an
+  existing one (`client/pkg/fileutil/fileutil.go:57-62, :80-84`; fork 71f99a4bf; `nonissues/
+  etcd-fileutil-touchdirall-parent-unsynced.md`, `etcd-member-dir-not-synced.md`), and `bootstrap` calls it on the data,
+  member and snapshot directories (`bootstrap.go:63, :67, :243`) before it returns: no save lands in a directory whose
+  path a crash can lose. The proof has the commit bound (`fileutil.TouchDirAll.spec`'s `.dir` arm, #92 item 7); the
+  store's lost cases are reachable only because it sets the pin (and the directory's invariant) at the mkdir inside
+  `TouchDirAll`, before the parent's sync.
+- **Proposed change (b′):** the store sets the pin and allocates the directory's invariant at `TouchDirAll(SnapDir)`'s
+  return, after the parent's sync; its rows from then on hold the durable spine (as `.moved`/`.run` do), so the
+  `made = true` lost cases are refuted by the file system; a crash between the mkdir and the return is the `made =
+  false` case (the unset pin refutes the receipt). D6 as designed (bare `dataImgG`; the kept not-born directory whole
+  with the authority in the store's rows) and S1 as approved; `dataRmG` keeps its guard (no Release before the birth);
+  `btfSnapDirF.law` (P17) unchanged. No other law text.
+- **Alternative (D+T′), kept for the record:** the image's guard a life-long persistent mark "the path is durable"
+  (`dataImgG := spineDurG c ∗ cl.imgC`, a new `DataN.γsp`, minted at `TouchDirAll(SnapDir)`'s return or at a crash
+  that keeps the path, carried by the durable rows, its unminted token the not-durable rows' refuter); the bare handle
+  at `Transport.Start` by `snapDirInvH_iff` (a proved lemma, `inv_iff`). Also needs D6/S1 for the kept case; adds the
+  name, about 15 carrying rows and a text change (`btfSnapDirF.law`'s post at the guarded handle). The fallback if (b′)
+  proves infeasible.
+- **Decision:** (b′) chosen by the hSC lead within E's approval of D6/S1 (#92 7610259402); E approved D29's route (#92 7610843631): (D+T) withdrawn, D6/S1 stand. Go lines at the pinned fork (`git -C .lake/go-src/etcd show ffcd2bf6:<path>`).
+### 2026-12-11 #92 D6 + S1 + (b′), implemented (d26b, hSC; branch `d4-hsc-d26b/2026-12-11`)
+- **Spec:** D26 (2a)'s D6 and S1 (E #92 7610259402), D29's (b′) (E 7610843631), arm 3 (the hSC lead). One line per law
+  text, as E asked:
+  - `compCrashPreRaft.law` (`CompLaws.lean`): post `∃ γm', compDiskF … ∗ slotProtoF C id γm'` → `… ∗ compProtoF C id γm'`.
+  - `compCrashLent.law` (`CompLaws.lean`): post `compDisk … ∗ slotProto C id γm' ds'` → `… ∗ compProto C id γm' ds'`.
+  - `compCrashCreated.law` (`CompCrashCreated.lean`): post `∃ γm', compDiskF … ∗ slotProtoF C id γm'` → `… ∗ compProtoF C id γm'`.
+  - `memBootR.law` (`RestartComp.lean`): premise `slotProto C id γm (.image ws)` → `compProto C id γm (.image ws)`
+    (the same resource: `compProto`'s `.image` arm is `slotProtoI … w.S`).
+  `compProto`/`compProtoF` (`SlotDefs.lean`, robust-only; `slotProtoF` unchanged for `I_slot`): `compProtoF` is
+  `slotProtoF` less the empty snapshot map (`raftState init ∗ nodeVacant ∗ ghostMapAuth γm 1 ∅`). `I_comp.proto :=
+  compProto`. No other law, `compX`/`CompCustody`/`bootFirstS` text or `BtFData.ok` field changes (`compX.unborn`'s
+  text stays: `auth ∨ pin` at `snapLoc id`).
+- **Definitions changed (not law texts):** `dataImgG` bare `cl.imgC`; `dataUnbornIn c g` gains the map's part (`auth ∨
+  ∃γk, dataPin`), `dataUnbornOut` only `walUnbornG`; the not-born idle rows hold the authority (no-member and no-snap
+  arms `ghostMapAuth c.γd 1 ∅`; the snap arm `snapDirRaw … cl.imgC (fun _ => False)`); `dataFirstLeft` holds
+  `dataSnapsB … true` (arm 3: `dataBootF_snapLeft` allocates the directory's invariant and sets the pin), without
+  `snapDirRawNA`; `dataBootFOut`'s map `auth ∨ pin`; `dataMkDur` ((b′): the made directories' names durable), in
+  `.first`'s main tie (when made) and `.opened`'s. `memberBootNM`/`memberBootNM_ofK` (`crash/robust/MemberBootNM.lean`):
+  robust-local copies of etcdstart's `memberBoot`/`memberBoot_ofK` without the map (the hSC lead's (i); no etcdstart
+  statement changes), for `compCodeRows_first`.
+- **`s0_gate`:** rebuilt after the four texts (see the branch's STATUS entry).
+- **Decision:** E #92 7610259402 (D6/S1), 7610843631 (D29's route); memberBootNM: the hSC lead (proof-internal).
+
+### 2026-12-11 #92 D22, local form: raft's durability invariant's `SnapLoneK` (branch `d4-hsc-tornL/2026-12-11`)
+
+- Specs: `rnDurK_crash.law`, `rnDurK_save.law`, `rnDurK_enter.law`, `rnDurK_ownSnap.law` and `HistOkK`
+  (`InvWalCrash.lean`); `rnWalHanded` (`InvRaftNode.lean`). Defect: `wal.ValidSnapshotEntries.tornLawF.law`'s torn
+  arm needs a fact of the pre-crash history at synced mark 0 that nothing provided; the earlier approved fix (1)
+  (a snapshot record in the history implies mark at least 1) is false of Go: a received snapshot's `SaveSnapshot`
+  writes its record before its sync (wal.go:1552-1590 at the fork's `94728676f`, sync at :1588), so a crash at mark 0
+  can leave `[..., SaveSnapshot(i)]`. Evidence: wal.go:1588 (`SaveSnapshot` syncs before returning), :1513/:1540 (a
+  `Save` of entries syncs; an entry-less one only on `MustSync`). Change: `HistOkK` gains `SnapLoneK` (at mark 0:
+  entry-less `Save`s, the pending batch's `Save` last, or the view's pending received snapshot last, above every
+  saved commit), whence `snapLone` (`storage/WalHist.lean`) of a crash at mark 0; the crash law's callback takes
+  `⌜n = 0 → snapLone Hs⌝`; `rnDurK_save.law` takes the pending received snapshot's record synced (`SaveSnap`'s post,
+  which the loop dropped) and its COMM gives the `Save`'s record (`walOpAt`, `WalRecsH.lean`); `rnDurK_enter.law`'s
+  unsynced case takes that record entry-less (`¬ walMustSync`, raftNode__start) and its post gives
+  `⌜v'.l = []⌝ ∨ walSyncedLb 1` (`histOk_idle_nil`), which `rnWalHanded` carries to the apply thread's own
+  `SaveSnap`; `rnDurK_ownSnap.law` takes `walSyncedLb 1`. Internal laws and predicates; no trusted spec or axiom
+  changed. `tornLawF.law` at `snapLone H0` and its proof follow on `d4-hsc-torn` (they need `d4-hsc-walpre`'s
+  `walPreH_crash`). Decision: coordinator-E #92 7609771475 (items 1-5), 7609929119 (`walOpAt`); `SnapLoneK`'s clause 2
+  saying the pending record is a `Save`, and the payload's form (`rnWalHanded`'s row from the enter's post), recorded
+  with E by the d4-hSC lead as proof-internal refinements.

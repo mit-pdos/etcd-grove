@@ -158,7 +158,7 @@ the same rows at `L'` at the same `db` `o`: the old claims settled, so the crash
 (the WAL area's crash gives them, `memberWal_crashLeft`'s `bootRest`), each probe's file from the crash rest
 (`touch_crash`). Nothing of the data directory's call permission is used: the caller keeps it whole. In the third arm
 (`member/snap` present) nothing is taken and the rows the crash needs come back (the durable spine, the claim on `db`
-and its file, the snapshot directory raw), for `dataIdleFresh_crash3`. -/
+and its file, the snapshot directory raw with its authority, D6 d26b 2026-12-11), for `dataIdleFresh_crash3`. -/
 theorem dataIdleFresh_crash12 (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (D : List Ino) (tt : Bool)
     (V' : Hist) (Js : List Ino) (c : DataN) (cl : DataCl GF) (o : Option backend.Data)
     (hV2 : V'.2 = []) (hw : TreeWf c.R V'.now)
@@ -175,14 +175,15 @@ theorem dataIdleFresh_crash12 (Q : OsState → OsState → Prop) (L L' : GooseLo
         ∃ (jd js : Ino) (hs : NamesH) (blank : Bool), ⌜(c.dd, jd) ∈ c.R ∧ namesSettled js hs⌝ ∗
           osSpineDur (hG := ⟨G, atCtxD L⟩) jd [go!"member", go!"snap"] js ∗
           osNames (L := atCtxD L) js (.only [go!"db"]) (DFrac.own 1) hs ∗ dataSnapDbIdle L hs blank o ∗
-          snapCrash.snapDirRawNA (hG := ⟨G, atCtxD L⟩) c.R (config.snapDirOf c.dd)) := by
+          snapCrash.snapDirRaw (hG := ⟨G, atCtxD L⟩) c.R (config.snapDirOf c.dd) c.γd cl.imgC
+            (fun _ : w64 => iprop(False))) := by
   iintro Hr #Hsi HJs Hidle
   iunfold dataIdleFresh at Hidle
   icases Hidle with ⟨%jd, %h, %blank, %hjd, %hnI, Ht, Hm⟩
   obtain ⟨hrd, hset⟩ := hjd
   have hJd := hJs jd hrd
   imod (osCommitLb_zero (L := atCtxD L)) with #Hlb
-  icases Hm with (⟨Hjd0, %hm0⟩ | ⟨%jm, %hm, %hjm, Hmi⟩)
+  icases Hm with (⟨Hjd0, %hm0, Ha⟩ | ⟨%jm, %hm, %hjm, Hmi⟩)
   · -- arm 1: no `member`
     ihave Htp : iprop(⌜h.cur !! go!".touch" = none ∨ ∃ i, h.cur !! go!".touch" = some (.file i)⌝) $$ [Ht]
     · iunfold touchLeft at Ht
@@ -212,10 +213,10 @@ theorem dataIdleFresh_crash12 (Q : OsState → OsState → Prop) (L L' : GooseLo
     isplitr; · ipureintro; exact ⟨hrd, namesOf_nil_settled V' hV2 jd _⟩
     isplitr; · ipureintro; intro b hb; rw [namesOf_except_cur', eD] at hb; exact hnI b hb
     iframe Ht1
-    ileft; iframe Hjd; ipureintro; exact ⟨by rw [namesOf_except_cur', eD]; exact hm0.1, hm0.2.1, hm0.2.2⟩
+    ileft; iframe Hjd Ha; ipureintro; exact ⟨by rw [namesOf_except_cur', eD]; exact hm0.1, hm0.2.1, hm0.2.2⟩
   iunfold dataMemberIdle at Hmi
   icases Hmi with ⟨%hnM, Htm, Hs⟩
-  icases Hs with (⟨Hjd0, Hjm0, %hs0⟩ | Hs3)
+  icases Hs with (⟨Hjd0, Hjm0, %hs0, Ha⟩ | Hs3)
   rotate_left
   · -- arm 3: its crash-relevant rows given back
     icases Hs3 with ⟨%js, %hs, ⟨-, %hss⟩, -, #Hsp, -, Hdbn, Hdbi, Hna⟩
@@ -281,7 +282,7 @@ theorem dataIdleFresh_crash12 (Q : OsState → OsState → Prop) (L L' : GooseLo
   iunfold dataMemberIdle
   isplitr; · ipureintro; intro b hb; rw [namesOf_except_cur', eM] at hb; exact hnM b hb
   iframe Ht2
-  ileft; iframe Hjd Hjm; ipureintro; exact ⟨by rw [namesOf_except_cur', eM]; exact hs0.1, hs0.2.1, hs0.2.2⟩
+  ileft; iframe Hjd Hjm Ha; ipureintro; exact ⟨by rw [namesOf_except_cur', eM]; exact hs0.1, hs0.2.1, hs0.2.2⟩
 
 /-- The fresh idle rows name the data directory's root. -/
 theorem dataIdleFresh_root (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (o : Option backend.Data) :
