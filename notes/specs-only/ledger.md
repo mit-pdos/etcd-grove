@@ -2238,6 +2238,28 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
     the only claim-more row, approved by E (7597331824), for Frans. Justification: the body is `WithOptions` and
     `Sugar` (`zap_raft.go:39-42`), and a nop core never encodes the name.
 - **Decision.** Approved, coordinator-E #85 7597331824 (option (g)).
+## 2026-12-11: the low-level `bootstrapBackend.spec`'s first-start error arm `err ≠ nil ∧ xb` over-approximates Go; no change, the skeleton's `dataU.bootstrapBackend.spec` gets an error arm instead (etcd-grove-d4 M1 data D3 sub-helper, branch `d4-m1-data-d3/2026-12-11`)
+
+- **Spec.** `bootstrapBackend.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapBackend.lean:151`, proved), its
+  `haveWAL = false` arm (`:198`), over `schema.Validate.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/schema/Validate.lean:55-61`,
+  proved, post `RET #err; RT`). Consumer: the skeleton's `dataU.bootstrapBackend.spec`
+  (`Proof/.../dist/crash/skel/Specs/BootOps.lean:225-233`), which had no error arm. SpecPlan: none.
+- **Defect.** When the backend file exists (`Exist` true, so `xb`), the low-level spec admits an error from
+  `schema.Validate`. Go returns nil there in milestone 1: `unsafeValidate` returns nil when
+  `UnsafeDetectSchemaVersion` fails (`server/storage/schema/schema.go:35-43` at the fork `ffcd2bf6e`), which it does with no
+  `storageVersion` key and stored term 0 (`:95-109`); before `Start` nothing writes `storageVersion` (its writer
+  `UnsafeMigrate` runs from the server, `server/etcdserver/adapters.go:84`). The case is reachable: a crash after
+  `bootstrapBackend` (`bootstrap.go:102`) and before `bootstrapNewWAL` (`:128`, `:231-233`) leaves the backend with no
+  WAL, and the next start runs `Validate` (`:359-368`). So the skeleton's no-error statement was unprovable from its
+  callee (our spec gap, not an etcd bug).
+- **Evidence.** The D3 sub-helper's finding (`/shared/tmp/etcd-grove-d4/hsc/m1-data-d3-handoff.md`, Finding D3-1).
+- **Change (before → after).** None to the low-level specs. The skeleton's `dataU.bootstrapBackend.spec` gains an
+  error arm `⌜err ≠ nil⌝` that gives nothing back (`d4-skel` a9809a2481); the store's invariant stays valid through the
+  deferred `be.Close()` (`bootstrap.go:327-331`), the body in `opened`/`moved` with the commit invariant on its closed
+  side, which the crash (D6) accepts. Strengthening `schema.Validate.spec` (option (a)) was dropped: it would tie
+  milestone 1 to the `monitorStorageVersion` axiom, still under review.
+- **Decision:** lead, 2026-12-11, option (b).
+
 ## 2026-12-10: #85 fsCtx: the interim bootstrap axioms' success arms yield `FsNoErrAll` (through `backend.onFs`) with no premise for it; premise `bootFs.fsCtx.law` added (etcd-grove-d4 helper bdFs, branch `i85-fsctx/2026-12-10`)
 
 - **Spec.** `bootstrap.specOne` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapOne.lean`, axiom

@@ -19,7 +19,7 @@ The post is G2's `bootstrap.specFresh` (`skel/Specs/NewServerFresh.lean`, `d4-m1
 `bootRaftRows`/`bootClusterRows` (`skel/Specs/BootFreshRows.lean`) at the names `bootstrap` computes, `Finalize`'s
 tie of the cluster to the backend with the data store's part `finU` (`dataU.Finalize.spec`), the stores' handles, the
 WAL's half and receipt 0, the thread token; on an error, the thread token. The error exits (batch 3): the two
-`TouchDirAll`s, `Discard` (both arms), `NewRoundTripper`, `bootstrapCluster`, `Finalize`; `wal.Create` has none
+`TouchDirAll`s, `Discard` (both arms), `NewRoundTripper`, `bootstrapBackend` (data D3), `bootstrapCluster`, `Finalize`; `wal.Create` has none
 (`bootstrapNewWAL` panics on its error, `bootstrap.go:717-720`, so the skeleton keeps `walU.Create` success-only). The link `Lk.B ∗ ∀ γB, Ir γB` goes to the
 open (`dataU.bootstrapBackend.spec` takes it, d4-skel `0161d45ffb`).
 
@@ -114,7 +114,7 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
           b ↦ bs ∗ bs.storage' ↦ sto ∗ sto.wal' ↦ bw ∗ bs.cluster' ↦ bc ∗ bs.raft' ↦ bv ∗
           ⌜sto.backend' = bkl ∧ bootWalRecF cfg bw h ∧ bs.ss' = ss⌝ ∗ transport.peerRtOk bs.prt' ∗
           bootRaftRows cfg U γ bv ∗ bootClusterRows cfg U bc ∗ clusterBeOn bc.cl' be ∗ D.finU γd bkl be Lk Ir ∗
-          D.isDataStoreO γd ∗ D.backendU γd bkl Lk Ir ∗ D.snapU γd ss ∗
+          D.isDataStoreO γd ∗ D.backendU γd bkl Lk Ir true ∗ D.snapU γd ss ∗
           snap.isSnapshotter ss (config.snapDirOf cfg.DataDir') ∗
           W.walHandleU γw h ∗
           walAbsU γw (1 : Qp).half
@@ -338,8 +338,17 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
   wp_auto
   -- `bootstrapBackend(cfg, false)`
   wp_apply (bootstrapBackend_member K RH (W.walHandedU γw) cl id γw γd γc γt γa D cfg hBB hop hcert hMD d1 Lk Ir)
-    $$ [Hds Hb HLB HIr] as %bkl %berr ⟨%Hbe, Hds, Hbk, Hb⟩
+    $$ [Hds Hb HLB HIr] as %bkl %berr Hbb
   · iframe Hds Hb HLB HIr; try iframe #
+  icases Hbb with (⟨%Hbe, Hds, Hbk, Hb⟩ | %Hne)
+  rotate_left
+  · -- the open's error (`Validate` at an existing backend, data D3): `bootstrap` returns it (`bootstrap.go:78-80`)
+    obtain ⟨bi, rfl⟩ : ∃ bi, berr = GoInterface.ok bi := by
+      cases berr with
+      | nil => exact absurd rfl Hne
+      | ok bi => exact ⟨bi, rfl⟩
+    wp_auto
+    iapply HΦ; iframe Htt; ileft; ipureintro; exact Hne
   subst Hbe
   wp_auto
   -- `bootstrapCluster(cfg, nil, prt)`
@@ -353,7 +362,7 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
       | nil => exact absurd rfl Hne
       | ok ci => exact ⟨ci, rfl⟩
     wp_auto
-    wp_apply (hClose γd bkl Lk Ir) $$ [Hds Hbk] as -
+    wp_apply (hClose γd bkl Lk Ir false) $$ [Hds Hbk] as -
     · iframe Hds Hbk; try iframe #
     iapply HΦ; iframe Htt; ileft; ipureintro; exact Hne
   subst Heq
@@ -375,18 +384,18 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
   -- `cluster.Finalize(cfg, s)`
   wp_apply (hFin U c sl bc sto bw γd bkl Lk Ir hstob hhw Hbc.2.2 HiOk Hbc.1)
     $$ [Hc Hs Hbw Hds Hbk Hclg Hlid Hcid Hcbe Hmu Hver Hmem0 Hrm Hrmm Hdg Hdgv Hml Hvc]
-    as %ferr ⟨Hc, Hs, Hbw, Hds, Hbk, Hfin⟩
+    as %ferr ⟨Hc, Hs, Hbw, Hds, Hfin⟩
   · iframe Hc Hs Hbw Hds Hbk; iframe #
     iunfold clusterBuilt
     iexists ms, lgc, rp, dp
     iframe Hclg Hlid Hcid Hcbe Hmu Hver Hmem0 Hrm Hrmm Hdg Hdgv Hml Hvc Hlgok
-  icases Hfin with (%Hne | ⟨%Heq, %be, Hdone, HFP⟩)
+  icases Hfin with (⟨%Hne, Hbk⟩ | ⟨%Heq, Hbk, %be, Hdone, HFP⟩)
   · obtain ⟨fi, rfl⟩ : ∃ fi, ferr = GoInterface.ok fi := by
       cases ferr with
       | nil => exact absurd rfl Hne
       | ok fi => exact ⟨fi, rfl⟩
     wp_auto
-    wp_apply (hClose γd bkl Lk Ir) $$ [Hds Hbk] as -
+    wp_apply (hClose γd bkl Lk Ir true) $$ [Hds Hbk] as -
     · iframe Hds Hbk; try iframe #
     iapply HΦ; iframe Htt; ileft; ipureintro; exact Hne
   subst Heq

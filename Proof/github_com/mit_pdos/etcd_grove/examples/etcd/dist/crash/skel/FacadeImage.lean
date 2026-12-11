@@ -266,7 +266,8 @@ def ImgR.I : Robust.MemberDiskI GF where
   token `γh`, the receipt of `Create`'s index-0 record (`wal.go:181`), a committed lower bound `Clb C` at which the WAL's
   state `w` (born: `αw w ≠ none`) is K1's slice (`WOk C (αw w) [0]`), the WAL handle's handover part `walHandleHoU`
   (`Create`'s handle, `bootstrap.go:894`, after G2's `serverRows` took the lend), the WAL's `walAbsU ½ w`, the opened data
-  store `isDataStoreO` and its open backend `backendU` (`bootstrapBackend`'s, `bootstrap.go:103`);
+  store `isDataStoreO` and its open backend's handover part `backendHoU` (`bootstrapBackend`'s, `bootstrap.go:103`,
+  after G2's `serverRows` lent its open token to `NewServer`'s core);
 * at an image: the plain-mode row `memberBuiltLK true … (2^48-1) false …` (the restart's (4) and (6) are M2's, as today's
   `I_slot`'s). -/
 def builtI [go.Semantics] [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
@@ -285,7 +286,7 @@ def builtI [go.Semantics] [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
         ⌜R.K.αw w ≠ .none ∧ WOk C (R.K.αw w) [0]⌝ ∗
         freshCell R L γw γd γa γh γp γk γs ∗ token (GF := GF) γh ∗ snapAvailR (GF := GF) γa 0 ∗ R.K.Clb C ∗
         (R.FW L).walHandleHoU γw h ∗ walAbsU (GF := GF) γw (1 : Qp).half w ∗
-        (R.FD L).isDataStoreO γd ∗ (R.FD L).backendU γd bk Lk Ir)
+        (R.FD L).isDataStoreO γd ∗ (R.FD L).backendHoU γd bk Lk Ir)
 
 /-- **The realization with its built row** (skeleton batch 3, L8): `ImgR.I` with `builtO := builtI` (what (4)
 `newServer` gives and (6) `start` consumes). -/
