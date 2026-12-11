@@ -219,7 +219,7 @@ theorem walPhC_discView (a : WalA GF) (v : Nat × WalHist × Bool × (w64 × w64
     cases o with
     | none => exact absurd rfl (hic (by rw [h1]; decide))
     | some d =>
-      icases Hcl with (%hn | #Hcl | %ht)
+      icases Hcl with (%hn | #Hcl | ⟨%ht, -⟩)
       · cases hn
       rotate_left
       · exfalso
