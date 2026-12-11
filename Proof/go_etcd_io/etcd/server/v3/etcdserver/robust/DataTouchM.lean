@@ -138,6 +138,46 @@ theorem dataGoneTie_mkdirM (jd J : Ino) (cd cd' : DirCl) (hJ : NamesH) (n : Nat)
   intro _ _ _
   exact hG (fun _ => True) (fun _ _ _ _ _ _ _ => trivial) trivial
 
+/-- (window) The claim on `snap` after its `mkdir` of `J` (`mkOutN`'s at `.only [snap]`). -/
+abbrev mkSnapH (jm J : Ino) (s x : Nat) (h : NamesH) : NamesH :=
+  h.log x (mkEnt jm go!"snap" J s) (restrictN (.only [go!"snap"]) (<[go!"snap" := .dir J]> h.cur))
+
+/-- (window, the lead's (c): the `mkdir` side) **The lent `mkdir` of `member/snap` makes `dataWinK`**: before it,
+every crash keeping the entries below `n` and `member` finds `snap` absent (`dataLeftHA` at no snapshot directory);
+a crash dropping the `mkdir` (`¬ K x`) reads `snap` as before (`hh'`), so one finding `snap` at `J` kept `x`. -/
+theorem dataWinK_mkdirS (jd jm J : Ino) (cd : DirCl) (h h' h2 hJ : NamesH) (n x : Nat) (blank : Bool)
+    (hL : dataLeftHA jd cd (some (jm, .split go!"snap" h h2, none)) n blank)
+    (hh' : ∀ K : Nat → Prop, ¬ K x → h'.valAfter jm K go!"snap" = h.valAfter jm K go!"snap")
+    (hsub : ∀ y ∈ h.ents, y ∈ h'.ents) :
+    dataWinK jd cd (some (jm, .split go!"snap" h' h2, some (J, hJ))) n x := by
+  intro K hK jm' cm' js hs he hm hs'
+  simp only [Option.some.injEq, Prod.mk.injEq] at he
+  obtain ⟨rfl, rfl, rfl, rfl⟩ := he
+  by_contra hx
+  have hK0 : ∀ c ∈ dataHs cd (some (jm, .split go!"snap" h h2, none)), ∀ y e E, (y, e, E) ∈ c.ents → y < n → K y := by
+    intro c hc y e E hy hyn
+    simp only [dataHs, DirCl.hs, List.mem_append, List.mem_cons, List.mem_nil_iff, or_false] at hc
+    rcases hc with hc | hc | hc
+    · exact hK c (by simp [dataHs, hc]) y e E hy hyn
+    · subst hc; exact hK h' (by simp [dataHs, DirCl.hs]) y e E (hsub _ hy) hyn
+    · subst hc; exact hK h2 (by simp [dataHs, DirCl.hs]) y e E hy hyn
+  obtain ⟨-, -, h3⟩ := hL K hK0
+  rcases h3 with ⟨hn, -⟩ | ⟨jm2, cm2, ss, he2, -, -, -, h5⟩
+  · rw [hn] at hm; cases hm
+  · simp only [Option.some.injEq, Prod.mk.injEq] at he2
+    obtain ⟨rfl, rfl, rfl⟩ := he2
+    rcases h5 with ⟨hsn, -⟩ | ⟨js2, hs2, hss, -⟩
+    · simp only [DirCl.val, ↓reduceIte] at hs' hsn
+      rw [hh' K hx, hsn] at hs'
+      cases hs'
+    · cases hss
+
+/-- (window) `mkSnapH` satisfies `dataWinK_mkdirS`'s history premises. -/
+theorem mkSnapH_prem (jm J : Ino) (s x : Nat) (h : NamesH) :
+    (∀ K : Nat → Prop, ¬ K x → (mkSnapH jm J s x h).valAfter jm K go!"snap" = h.valAfter jm K go!"snap") ∧
+    ∀ y ∈ h.ents, y ∈ (mkSnapH jm J s x h).ents :=
+  ⟨fun K hx => valAfter_log_of_not _ _ _ _ _ _ _ hx, fun y hy => by simp [mkSnapH, NamesH.log, hy]⟩
+
 end pure
 
 /-! ## Part 2: the pure carries -/
