@@ -32723,3 +32723,24 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   `walPreH_crash`). Decision: coordinator-E #92 7609771475 (items 1-5), 7609929119 (`walOpAt`); `SnapLoneK`'s clause 2
   saying the pending record is a `Save`, and the payload's form (`rnWalHanded`'s row from the enter's post), recorded
   with E by the d4-hSC lead as proof-internal refinements.
+
+### 2026-12-11 #92 D28 (1) amendment C6 (b2) (the first start's re-key at `wal.Exist`'s false branch)
+- **Spec:** `dataFirstLife` (DataRep; inside `dataBodyAt .first`/`dataRep`/`isDataStore`); `DataCl` (new field
+  `KBrekey0`); `compCrashPreRaft.law`/`memBootR.law`-adjacent kit `Pb` texts (CompLaws:421, RestartComp:548,
+  HSCFLent:217: the data client `dataCodeF N.c (P.cl.at N.γkb) n.g d`).
+- **Defect:** the first open's code at `atK` needs the keyed `KBc D D`, but the first start's body holds only the unkeyed
+  payload: the merge of texts into btfs (`440794db31`) fails at BtFOpenC.lean:160 (`dataKBLeft_lendE`, "cannot frame
+  cl.KBc0 Dk Dk"). texts' `dataRekeyW` sat on `dataFirstOpen0`/`dataFirstOpenGlue`, which are dead (the live open is
+  `btfOpenGlue`).
+- **Evidence:** Go (ffcd2bf6) server/etcdserver/bootstrap.go:76-104: `bootstrapBackend` (:102) runs only when
+  `wal.Exist` is false (:76) or after `removeBackendDurably` + `wal.Discard` (:93-98, D0 = ∅). A proof gap, not an etcd
+  bug.
+- **Change:** (1) `dataKBLeftU cl g d := (dataUkShot g ∗ ((⌜d.db.getD ∅ = ∅⌝ ∗ cl.KBown) ∨ ∃ D, ⌜d.db = some D⌝ ∗
+  cl.KBc D D)) ∨ (dghostVar g.γuk (DFrac.own 1) false ∗ dataKBLeft cl d)` replaces `dataKBLeft cl ·` in both arms of
+  `dataFirstLife` (stronger; `dataKBLeftU ⊢ dataKBLeft` by `cl.KBc_0`; producers keep γuk unshot with the unkeyed arm);
+  (2) `DataCl.KBrekey0 : ∀ D, KBc0 D D ∗ KBnone ⊢ |==> (KBc D D ∗ KBnone)`, discharged at `.at` (trivial) and `atK`
+  (`KBrekeyN`); (3) the three kit `Pb` texts at the code's client `P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf)`;
+  (4) `dataRekeyW`, `dataFirstOpen0`, `dataFirstOpenGlue` deleted. The re-key itself happens in the instance, inside
+  `hNoWal`'s update (`KBrekey0`, then γuk shot); the instance's `Fx` gains `(dataUkShot g ∨ ⌜d.db.getD ∅ = ∅⌝)`. No axiom
+  or law weakens.
+- **Decision:** posted (#92 7614522950); E OK (#92 7614541191).
