@@ -2270,6 +2270,19 @@ theorem epochStart_rec (γl : GName) (ε : Nat) (τs : Rat) (ms D : Int) :
   iintro ⟨%γt, #Hp, #He, -⟩
   iexists γt; iframe Hp He
 
+/-- (#90 pg101, S9's close; the revoke path's `D`) **An epoch's recorded start and a record of it agree** (the
+starts' map `es` holds one element per epoch). -/
+theorem epochStart_rec_agree (γl : GName) (ε : Nat) (τs : Rat) (ms D : Int) (τs' : Rat) (ms' D' : Int) :
+    epochStart (GF := GF) γl ε τs ms D ∗ epochRec γl ε τs' ms' D' ⊢ ⌜τs = τs' ∧ ms = ms' ∧ D = D'⌝ := by
+  unfold epochStart epochRec
+  iintro ⟨⟨%γt, #Hp, #He, -⟩, ⟨%γt', #Hp', #He'⟩⟩
+  ihave %Eγ := lessorPinT_agree γl γt γt' $$ [$Hp $Hp']
+  subst Eγ
+  ihave %Hv := ghostMapElem_agree ε γt.es DFrac.discard DFrac.discard _ _ $$ He He'
+  ipureintro
+  simp only [Prod.mk.injEq] at Hv
+  exact Hv
+
 theorem epochRec_start (γl : GName) (ε : Nat) (τs : Rat) (ms D : Int) (a : w64 × Nat)
     (ha : (a.2 : Rat) = τs ∧ sint.Z a.1 = ms) :
     epochRec (GF := GF) γl ε τs ms D ∗ xAnchor a ⊢ epochStart γl ε τs ms D := by
@@ -2909,6 +2922,50 @@ theorem renewTok_other_seg (γl : GName) (id : w64) (ε n n' : Nat) (h : List XE
   icases Hgp with ⟨⟨%τ0, -, #Hwg⟩, -⟩
   iexists τ0
   iframe Hpp Hwg
+
+/-- (#90 pg101, S9's close; `closeOkK_of_seal`'s `hgr`, the grant arm) **An entry of a lower bound of the history is
+`entryOk`**, read off the time invariant without a credit (as `renewTok_le_seal` reads `sealOk`: the fact is pure, so
+the update strips its later). -/
+theorem xhistLb_entryOk (γl : GName) (id : w64) (h : List XEntry) (x : XEntry) (E : CoPset) (hE : ↑lessorTimeN ⊆ E)
+    (hx : x ∈ h) :
+    lessorRdInv (GF := GF) γl ∗ xhistLb γl id h ⊢ |={E}=> ⌜entryOk x⌝ := by
+  unfold lessorRdInv xhistLb
+  iintro ⟨⟨%γr, #HpR, -, -, #Hti⟩, ⟨%γt, %γh, #Hp, #He, #Hlb⟩⟩
+  ihave %Eγ := lessorPinR_T γl γr γt $$ [$HpR $Hp]
+  subst Eγ
+  iinv Hti with Hb Hclose
+  all_goals (try exact hE)
+  iunfold lessorTimeInv at Hb
+  icases Hb with ⟨%H, %Sl, %Ee, %Es, %f, >Hxh, >Hsl, >Hee, >Hes, >Hfz, Hbs, >%HSlH, Hsls, Hwss⟩
+  ihave %HH := ghost_map_lookup $$ Hxh He
+  ihave Hbs := (BigSepM.bigSepM_later (PROP := IProp GF)).1 $$ Hbs
+  icases (BigSepM.bigSepM_lookup_acc HH).1 $$ Hbs with ⟨Hb, Hacc⟩
+  icases Hb with ⟨%hc, >Hi, Hok, >%Hslf⟩
+  ihave %Hpre := mono_list_auth_lb_valid γh _ hc h $$ Hi Hlb
+  iunfold xhistOk at Hok
+  icases Hok with ⟨>%Hpure, #Hl, Hsa⟩
+  ihave Hx := (later_mono (BigSepL.bigSepL_mem_acc (Φ := fun y => iprop(⌜entryOk y⌝ ∗ xAnchor (GF := GF) y.a ∗
+      xPayload γl id y ∗ ttlRec γl id y.t)) (Hpre.2.subset hx))) $$ Hl
+  icases Hx with ⟨Hx0, -⟩
+  icases Hx0 with ⟨>%Hxe, -⟩
+  ihave Hbs := Hacc $$ [Hi Hsa]
+  · inext
+    iexists hc
+    iframe Hi
+    isplitl [Hsa]
+    · iunfold xhistOk
+      isplitr
+      · ipureintro; exact Hpure
+      iframe Hl Hsa
+    ipureintro; exact Hslf
+  imod Hclose $$ [Hxh Hsl Hee Hes Hfz Hbs Hsls Hwss] with -
+  · inext
+    iunfold lessorTimeInv
+    iexists H, Sl, Ee, Es, f
+    iframe Hxh Hsl Hee Hes Hfz Hbs Hsls Hwss
+    ipureintro; exact HSlH
+  imodintro
+  ipureintro; exact Hxe
 /-- (#90 r22) **A history's state during `Promote`'s appends**: once the lease is done (`dn`, its `.promote` entry
 appended), the tie at the new epoch `ε` and `promoteFacts`; before, no entry of `ε`. (#90 r25, r26) Once done, the
 last entry is a `.promote` entry of `ε` (`Promote`'s, the last append), whose anchor reading is at most `mb` under
