@@ -33328,3 +33328,37 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   (`dataQu0`, `dataQc0`, the recovery's `Qu`/`Qc`, `dataKeptK`, …: unchanged up to unfolding); the live open's pre
   loses the shot (weaker pre, weaker witness; `dataPostRunL` dropped it).
 - **Decision:** E OK (#92 7618405276; posted as 7618379473).
+
+## 2026-12-11 — herr (F16, hSCF's `hHErr : walHaveErrF.law`): the WAL specs lose "a tail `Unsaved` rejects is rejected by `ReadAll`" (G1-G4; route R-a, branch `d4-hsc-herr/2026-12-11`, scratch `herr-scratch/2026-12-11`)
+
+- **Specs.** `wal.Unsaved.spec` (error arm), `WAL.ReadAll.spec` (R1: failure only at `walTornI`), `proto.UnmarshalWalRecord.spec`/
+  `UnmarshalWalRecordE.spec` (error arm `UFail`), the WAL decoder's `decoder.Decode.spec`/`decodeRecord.spec` (`decUe`: on the
+  decoder's own errors only `errors.Is` termination; `GoFail`).
+- **Defect.** `hHErr` (`BootFirstComp.lean:314`) is true of Go and unprovable over these specs: after `Unsaved`'s error at area D's
+  blank WAL, bootstrap keeps the WAL and `openWALFromSnapshot` must end in `Fatal`, but (G1) the error arm says nothing; (G2) `ReadAll`
+  is known to fail only at a type-0 record; (G3) the model's `Unmarshal` may fail on a non-canonical frame in one call and succeed in
+  the next (`UFail`), so a run where `Unsaved` stops at `.crcRec` and `ReadAll` at `.badRec true` (unexpected EOF -> `Repair` ->
+  success) exists in the model; (G4) at the decoder's two stops that wrap `io.ErrUnexpectedEOF` (`.tooLarge`, `.crcErr true`) the
+  model leaves `errors.Is(err, io.ErrUnexpectedEOF)` unanswered, so `Unsaved` may err there (Go answers `true` and discards), and
+  `openWALFromSnapshot`'s own `errors.Is` may answer `true` -> `Repair` -> `ReadAll` succeeds. G4's reason (this ledger, 2026-11-14,
+  "no `errors.Is(_, io.ErrUnexpectedEOF)` termination": "`true` ... is false of Perennial's `fmt.Errorf` model, `errors.New(format)`")
+  is obsolete: since fmtmodel (2026-11-20) the pinned Perennial's `fmt.Errorf` returns Go's `*fmt.wrapError` for `%w`
+  (`Perennial/Spec/fmt/Errorf.lean`; `Spec/fmt/ErrorfWrap.lean`'s header). Spec gaps of ours; no etcd bug (Go's behaviour is
+  `nonissues/etcd-wal-torn-tail-mid-sector.md`, liveness only).
+- **Evidence.** Go (fork `ffcd2bf6`): bootstrap.go:89-113, :861-869; unsaved.go:64-67, :89-90, :93-94; wal.go:696-721, :758, :783;
+  decoder.go:115-116, :150. Model: `Unsaved.lean` ~630 (`cases b2`: the error arm at an unanswered `errors.Is`), `DecDefs.lean:262`
+  (`stopErr`), `WalEncDecoder.lean:313,341` (`UFail`, `GoFail`). All of `UnmarshalWalRecord(E)`, `modelUnmarshalRecord`, walpb
+  `Record.PbModelUnmarshal`, `decoder.Decode` are proved (`#print axioms`: std only; `herr-scratch` `.herr/AxCheck.lean`), so no change
+  below is a trust change. Callers of `UnmarshalWalRecord(E)`: only the WAL's `decodeRecord`.
+- **Proposed change (R-a; each claims more of a proved spec unless said).**
+  (1) `UnmarshalWalRecord(E).spec`'s error arm: `walCodec.decRec bs = none` in place of `UFail walCodec bs` (scratch `DetScratch.lean`:
+  the proof's error branch has `recDecodeC bs = none`, which gives it). (1b) `decodeRecord`/`Decode`: `GoFail` at `decRec = none`
+  (then the model's own `badRec` stop), and `decUe` answers `errors.Is(err, io.ErrUnexpectedEOF) = true` at `.tooLarge` and
+  `.crcErr true` (scratch `IsTrueScratch.lean`, `wp_Is_wrap_true`: `errors.Is` of a `*fmt.wrapError` of a leaf `*errorString` at it
+  answers `true`, through `errors.Is.spec` at exact relations; checks). (2) `TailBad` beside `TailTorn` in `tornIn` (the last segment's
+  reader, after the history's frames and a pending entry run, stops other than `.eof` and not unexpected-EOF), so `walTornI` records
+  "the incarnation's reader fails" (an existing ghost name, wider meaning: flagged for the freeze review); `ReadAll`'s R1 fails there.
+  (3) `Unsaved.spec`'s U1: `(⌜b = false → (err = nil ∨ FsNoErrOn (fun p => p = dir ∨ IsUnder dir p)) → (∃ d, o = some d ∧ d.H = [] ∧
+  d.cut = 0 ∧ d.pur = 0) → False⌝ ∨ walTornI dir ic)`. (4) VSE, `Repair`, the torn registry at `TailBad`. (5) `btfWalC.We := walWh`,
+  `hHErr` from `walTornF_holds`.
+- **Decision.** The hSC lead chose R-a (2026-12-11); steps 1-3 to be checked, then the lead posts to coordinator-E. Not applied yet.
