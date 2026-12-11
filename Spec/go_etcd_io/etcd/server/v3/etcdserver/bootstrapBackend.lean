@@ -115,6 +115,37 @@ def bootIcLaw (cl : Cluster) (P : backend.BParams) (md : backend.BMode HasLC.has
     backend.kbIcM P (fun _ => mvcc.api.mvccW gx)
       (fun γB => batchLockInv (γA.withPh (futPhys π γB)) (metaTMR cl (futPhys π γB) γB P (Ir' γB))) md γB)
 
+/-- (#92 P27, coordinator-E #92 7609818870) **The first start's certificate law at its caller's row `Ir`**: `bootIcLaw`
+at the one row the first start's open uses (`bootstrapBackend.wp_proof`'s `Ir`). A first start's row may record what is
+committed before `wal.Create` (only `CreateMetaBucket` (bootstrap.go:319) and its defrag (:321) precede `wal.Create`
+(:871)), which a crash-mode open's certificate needs (D24/D27). The restart keeps `bootIcLaw` (every row): its opens use
+the law at its caller's row and at `True` (`bootstrapBackend.wp_proofRestartAtM`'s `Ir0`/`IrN`, and the snapshot
+opens'). -/
+def bootIcLawAt (cl : Cluster) (P : backend.BParams) (md : backend.BMode HasLC.hasLC GF)
+    (Ir : backend.BNames → IProp GF) : IProp GF :=
+  iprop(□ ∀ (γA : ApplyNames) (π : ApplyPhys) (γB : backend.BNames) (gx : GName),
+    backend.kbIcM P (fun _ => mvcc.api.mvccW gx)
+      (fun γB => batchLockInv (γA.withPh (futPhys π γB)) (metaTMR cl (futPhys π γB) γB P (Ir γB))) md γB)
+
+/-- (#92 P27) `bootIcLaw` gives the law at any one row. -/
+theorem bootIcLaw_at (cl : Cluster) (P : backend.BParams) (md : backend.BMode HasLC.hasLC GF)
+    (Ir : backend.BNames → IProp GF) : bootIcLaw cl P md ⊢ bootIcLawAt cl P md Ir := by
+  unfold bootIcLaw bootIcLawAt
+  iintro #H !> %γA %π %γB %gx
+  iapply H
+
+/-- (#92 P27) `bootIcLaw_at` at every inode an open may report. -/
+theorem bootIcLaw_atI (cl : Cluster) (P : backend.BParams) (md : Fs.Ino → backend.BMode HasLC.hasLC GF)
+    (Ir : backend.BNames → IProp GF) :
+    (□ ∀ i0 : Fs.Ino, bootIcLaw cl P (md i0)) ⊢ □ ∀ i0 : Fs.Ino, bootIcLawAt cl P (md i0) Ir := by
+  iintro #H !> %i0
+  iapply bootIcLaw_at
+  iapply H
+
+instance bootIcLawAt_persistent (cl : Cluster) (P : backend.BParams) (md : backend.BMode HasLC.hasLC GF)
+    (Ir : backend.BNames → IProp GF) : Iris.BI.Persistent (bootIcLawAt (GF := GF) cl P md Ir) := by
+  unfold bootIcLawAt; infer_instance
+
 /-- **`bootstrapBackend(cfg, haveWAL)`**, one spec for Go's two cases, split on `haveWAL` (with the restart's
 arguments `rp`: `none` at a first start, `some` at a restart; a mismatch has the precondition `False`).
 
@@ -198,7 +229,7 @@ abbrev bootstrapBackend.spec : Prop :=
       | false, none => iprop(⌜bkImage.bkPreImage D0⌝ ∗ Fx ∗
           (Fx -∗ ∀ (P : backend.BParams) (W Pk : backend.BNames → IProp GF),
             backend.newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D0 Qc0 Qo0 P W Pk mf) ∗
-          □ (∀ i0 : Fs.Ino, bootIcLaw cl (bootP (storage.openLimit cfg)) (mf.at i0)) ∗
+          □ (∀ i0 : Fs.Ino, bootIcLawAt cl (bootP (storage.openLimit cfg)) (mf.at i0) Ir) ∗
           bootSyncLaw mf Qo0 Qs0)
       | true, some ⟨a, id, cid, σ, Hs, qp, D, m0, Ds, ms, R'⟩ => iprop(
         ⌜a.dir = cfg.DedicatedWALDir' ∧ a.dir ≠ [] ∧ WalFs.InArea a.r a.dir go!"wal" ∧ cleanAbsPath a.r ∧
@@ -309,8 +340,8 @@ theorem bootstrapBackend.spec_fresh (h : bootstrapBackend.spec (GF := GF) (hG :=
       iapply fileHolds_of_fileFree $$ Hf
     isplitr
     · iintro !> %_
-      iunfold bootIcLaw
-      iintro !> %_ %_ %_ %_ %_
+      iunfold bootIcLawAt
+      iintro !> %_ %_ %_ %_
       simp only [BModeF.at, kbIcM]
       itrivial
     simp only [bootSyncLaw]

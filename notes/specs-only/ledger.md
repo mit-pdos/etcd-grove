@@ -32137,7 +32137,21 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   `IC γ Dn S` can name them; or the names `γ`, `ρo`, `γq` member-wide. Spec/proof gap, not an etcd bug (Go's commit
   certificates are per open of one file). *Evidence:* KBnoneWitness.lean (`kbRunC`, `kbRunClF`'s `IC := IC`, the
   caller's); BackendKeep.lean (`srvICK`, `srvICKF`). *Decision:* E, #92 7609354561 (`IC : GName → Data → Data →
-  IProp`, the pin over the run's names).
+  IProp`, the pin over the run's names). Superseded by E #92 7609778194: option (i), the certificate per run (`KBk γ k := ghostVar γ ½
+  k.γc ∗ srvKBF k`, `IC := srvICKF k`, `KBc γ ⊣⊢ ∃ k, KBk γ k`, the open choosing `k`), since a ghost variable cannot pin
+  `k.γ : SrvRaft`/`k.ρo` (no `Countable`) and a persistent `IC γ` cannot agree with the payload's current run.
+- **P27 (revised).** *Defect:* `bootIcLaw` quantifies the caller's row `Ir'`, so a first start's open needs the
+  certificate law at every row, while it uses it at one (`bootstrapBackend.wp_proof`'s `Ir`, bootstrapBackend.lean:1850);
+  a row recording what precedes `wal.Create` (D24/D27) cannot be a producer's at every row. The restart uses the law at
+  its caller's row and at `True` (`wp_proofRestartAtM`'s `Ir0`/`IrN`, :368-375, used at :455/:723; the snapshot opens'
+  at `True`, :906), so it keeps `bootIcLaw`. *Change:* `bootIcLawAt cl P md Ir` (the law at one row) with
+  `bootIcLaw_at : bootIcLaw ⊢ bootIcLawAt … Ir` and `bootIcLaw_atI` (every inode) (Spec/…/bootstrapBackend.lean); the
+  first-start arms take it: `bootstrapBackend.spec`'s `false, none` arm, `FirstContractK`, `E/BootFirstKOpen`,
+  `robust/BootFirstG`, `robust/BootFirstComp` (`bootFirstS`'s pre, at `bootstrap`'s `Ir`); `bootIcLaw_freshAt`
+  (bootstrapBackend.lean) at `wp_proof`'s open. The producers (`btfIcF.law`, at every row) are converted by
+  `bootIcLaw_atI` (HSCFLent.lean). Weaker premises of proved theorems only; no axiom statement mentions either law
+  (`etc/tcb-collections/d6-4a-metaTMR.txt`). Spec/proof gap, not an etcd bug. *Decision:* E, #92 7609818870.
+  *Applied:* branch `d4-hsc-texts/2026-12-10`, full VM build green.
 ## 2026-12-10 — C1 entered (the 2026-12-05 entry "`New_user_dist`'s post drops the client's token binding"), and `New_user_dist`'s unread Authenticate-outcome conjunct dropped (S2) (branch `robust-authd/2026-12-10`; coordinator-E #92 7591008498)
 
 - **Specs.**

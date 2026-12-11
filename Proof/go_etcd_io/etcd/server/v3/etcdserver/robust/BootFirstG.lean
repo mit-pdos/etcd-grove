@@ -326,7 +326,7 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
         -- the backend open's wand and certificate law (`bootstrapBackend.spec`'s first-start arm) and the path law
         (∀ k, Fx k -∗ ∀ (P : backend.BParams) (W Pk : backend.BNames → IProp GF),
           backend.newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' (D0 k) (Qc0 k) (Qo0 k) P W Pk mf) ∗
-        □ (∀ i0 : Fs.Ino, bootIcLaw γ.cl (bootP (storage.openLimit cfg)) (mf.at i0)) ∗
+        □ (∀ i0 : Fs.Ino, bootIcLawAt γ.cl (bootP (storage.openLimit cfg)) (mf.at i0) Ir) ∗
         -- (#92 item 8) the open's sync law, and the path law at the frame the open leaves (`bootQoS`)
         (∀ k, bootSyncLaw mf (Qo0 k) (Qs0 k)) ∗
         (∀ k (be : Bool) (i0 : Fs.Ino), bootPathLaw cfg (bootQoS be (Qo0 k) (Qs0 k)) i0 mf (Qk k i0)) ∗

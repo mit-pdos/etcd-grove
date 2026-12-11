@@ -230,6 +230,8 @@ theorem specCaseComp_lentFresh (L : GooseLocalGS etcdDistGF)
     have hIc' := hIc cfg N.c n.g γt
     rw [← hcl] at hIc'
     ihave #Hic := hIc'
+    -- (#92 P27) `bootFirstS` takes the law at `bootstrap`'s row `Ir` (`bootIcLawAt`); the member's law is at every row
+    ihave #Hic := bootIcLaw_atI _ _ (fun i0 => (S.mf cfg N.c (cl.at N.γkb) n.g γt).at i0) Ir $$ Hic
     wp_apply Htr $$ [Htok' Hleft' Hw' Hsa' Hd' Hra HLB HIr] as %b %err Hpost
     · rw [hPm]
       iframe; iframe Hzlg Hro Hai Hcu Hsh Hpmx Hds Htp Hws Hic

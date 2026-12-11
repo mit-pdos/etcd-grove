@@ -190,7 +190,7 @@ def bootstrapContractK (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.Se
         -- inode the open names or creates
         kbStepI KB IC ∗ kbSyncI KB Out ∗ savedPredOwn gic DFrac.discard (fun p : Data × Data => IC p.1 p.2) ∗
         savedPredOwn gout DFrac.discard Out ∗
-        □ (∀ i0 : Fs.Ino, bootIcLaw γ.cl (bootP (storage.openLimit cfg)) (srvFirstMd KB hKB IC Out gic gout γt i0)) ∗
+        □ (∀ i0 : Fs.Ino, bootIcLawAt γ.cl (bootP (storage.openLimit cfg)) (srvFirstMd KB hKB IC Out gic gout γt i0) Ir) ∗
         -- the caller's laws
         srvPreImgLaw KB Ki ∗ srvOpenLeftLaw KB kp.γc ∗ srvOpenKbLaw (KbL L) kp KB IC Out gic gout γt ∗
         srvRehandleKbLaw (KbL L) ∗

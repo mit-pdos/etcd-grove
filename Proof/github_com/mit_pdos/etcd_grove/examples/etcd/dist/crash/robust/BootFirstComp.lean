@@ -406,7 +406,7 @@ def bootFirstS (S : BtFData GF) (T : BtFWal GF) (R : IProp GF) (cfg : go_etcd_io
           dataCodeF dc g d) ∗ isDataStore dc cl g γt ∗
         -- (#92 P13, 7608547864, D13) the open's certificate law at the cluster `γ.cl`, as the restart contract takes
         -- it (`BootRestartComp`'s pre); was `BtFData.ok.hIc`, false at `cl.IC := False`
-        (□ ∀ i0 : Fs.Ino, bootIcLaw γ.cl (bootP (storage.openLimit cfg)) ((S.mf cfg dc cl g γt).at i0)) ∗
+        (□ ∀ i0 : Fs.Ino, bootIcLawAt γ.cl (bootP (storage.openLimit cfg)) ((S.mf cfg dc cl g γt).at i0) Ir) ∗
         srvTermPos γ.cl ∗ (∃ H : http.HttpNet GF, bootNetOk H cfg U) ∗
         -- (#92 7607355847) the caller's link and row
         Lk.B ∗ (∀ γB : backend.BNames, Ir γB) ∗

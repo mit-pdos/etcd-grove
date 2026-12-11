@@ -784,8 +784,8 @@ theorem bootFirstK_step10 [ne : FsNoErrAll] [ThreadBoundLe GF (2 ^ 29)] [Receipt
         zapLoggerOk cfg.Logger' ∗
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos cl ∗ Lk.B ∗ (∀ γB : BNames, Ir γB) ∗
-        □ (∀ i0 : Fs.Ino, bootIcLaw cl (bootP (storage.openLimit cfg))
-          ((BModeF.crash KB IC Out gic gout kp.γo rfl hKB : BModeF HasLC.hasLC GF).at i0)) ∗
+        □ (∀ i0 : Fs.Ino, bootIcLawAt cl (bootP (storage.openLimit cfg))
+          ((BModeF.crash KB IC Out gic gout kp.γo rfl hKB : BModeF HasLC.hasLC GF).at i0) Ir) ∗
         srvKeepInv (lctx := hG.goose_localGS.goose_go_local_context) γ id dd γd RaftState.init Kb Kbc kr γph γt
           hG.goose_localGS ∗
         osCommitLb n0 ∗ srvOpenLeftLaw KB kp.γc ∗ srvPreImgLaw KB Ki ∗ Ki ∗
