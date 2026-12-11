@@ -3624,3 +3624,25 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   pass-throughs of the guarded record stay pg44's: `promote_finishQ`, `Promote.spec`, `lessorOk`,
   `lessorOk_of_lessorInv`, `leasePromote.spec`, `ApplyLeasePrimary` (drops it). The first consumer stays S9's.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` in the tree.
+
+## pg47 (2026-12-11, promise ghost session 47: S8a proper, the `validUntilK` swap; S8b's texts approved)
+
+- **Ruling recorded:** coordinator-E #84 7604536531 approved pg46's four S8b texts ((A): `realTimeLbX` as defined;
+  `lessorWv γl k ids ε`, `k` existential; the `(τ0 : Rat)` cast and `promiseUntilK` **moved** into the lease package with
+  the same text; `γr.kv` in `waitLeaseAckWindow`/`leaseRenewAsPrimary`), in pg46's ledger decision line.
+- **Done (S8a, the swap; ledger "2026-12-11 pg47 (S8a)"):** `validUntilK γk id X := ∃ c, validUntilUnderK γk id c X`
+  (`InvRequest.lean`); `validUntilUnderK`, `promiseWitK`, `PEv`, `pevOk` moved down to `InvRequest.lean` (names and
+  statements unchanged); `validUntilKP`/`expiryEvKP` deleted; `expiryEvKP_of_commit` is now `expiryEvK_of_commit`
+  (concludes `expiryEvK`; nothing calls it yet: its caller is 5e's commit arm). The `unfold` lists: `kvInv_congr`
+  (+ `validUntilUnderK promiseWitK kvClaim`), `kvLeaseRight_kvCongr` (`LeaseReqOn.lean`: + the moved names, `kvClaim`,
+  `kvLeases`, `kvFold` and the `c0`/`ch0`/`log0`/`rlog` equations), `NewServerAlloc`'s `kvInv` congruence, `NodeRight`'s
+  `ltOwnEnt_timeless`. VM, temporary `sorry` toggled by text (off in the tree): narrow (`InvRequest`, `LeaseTimeInv`,
+  `LeaseTimeGhost`, `LeaseReqOn`, `NewServerAlloc`, `NodeRight`) green first time (`tmp/pg44/pg47-b1.log`); the cone
+  since `92f3c6ff71` (`tmp/pg45/cone.sh`, 104 leaves, `tmp/pg44/pg47-cone1.log`): green (104 leaves). `etc/tier-check.py
+  --check` ok.
+- **Left:** S8b (now unblocked: the four texts approved); S8c+5e.
+- **¬leasesNoExpiry consumers** (for E's statement packet): still none. pg47 adds none (the swap changes what
+  `expiryEvK` quantifies over; its producer, `expiryEvK_of_commit`, has no caller until 5e). The pass-throughs of the
+  guarded record stay pg44's: `promote_finishQ`, `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`,
+  `leasePromote.spec`, `ApplyLeasePrimary` (drops it). The first consumer stays S9's.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` in the tree.
