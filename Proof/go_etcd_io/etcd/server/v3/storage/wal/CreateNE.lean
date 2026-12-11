@@ -27,7 +27,8 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CutName
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.OpenNames
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.PipeLemmas
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateSeg
-public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateNETmp
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateSegNE
+public import Proof.os.OffNE
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateLocked
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateFree
 public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.Preallocate
@@ -571,7 +572,7 @@ theorem wal.Create.wp_proofNE (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn
       isplitl
       · iexact Ht1
       isplitr
-      · simp only [recBytes, recOf, metadataType, crcType]
+      · simp only [recBytes]
         isplitr
         · ipureintro; exact hmp
         iexact Hmd
