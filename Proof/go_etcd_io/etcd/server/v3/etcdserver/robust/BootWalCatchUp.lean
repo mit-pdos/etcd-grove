@@ -452,6 +452,73 @@ theorem catchUpPostWA_post (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     · iright; iexact Hsh
     ipureintro; exact ⟨hinc, hmd, hmd'⟩
 
+/-- (4(b) A4, G1 (iii)) **The kept backend lent to catch-up's case (B) read, and given back pooled**: from the
+constructor's idle post (`bootBackendNewMIn`) and the thread's token, the members buckets' idle part, the reader
+pool (`bootRdToks_split` + `bkRPool_intro`) and the members buckets' `rbNoClaim` (`rbClaimToks_noClaim`, given up for
+good) as catch-up's `catchUpBkAt` (what `buildConfStateFromV3store` takes), the spare slot with an open share as the
+meta reader's `metaSlot`; both back give the pooled post (`bootBackendPoolM`, what `bootRestartG.walMid` returns) and
+the thread's token. `bootRestartG.confState_wp`'s steps up to the pool, and back. -/
+theorem bootBackendNewMIn_lend (hT : threadBound GF ≤ backend.rdPoolN) (E : CoPset) (cl : Cluster) (N : Nat)
+    (γA : ApplyNames) (d : mvcc.KBReal) (D : backend.Data) (tg : Option Fs.Ino) (Ir : backend.BNames → IProp GF)
+    (be : GoInterface)
+    (hpure : be = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #d.be ∧
+      membership.membersDecode (backend.rbData d.P D) ∧
+      (membership.membersOfBk (backend.rbData d.P D)).1 ≠ ∅ ∧ d.P.has mvcc.membersBI ∧
+      d.P.has mvcc.membersRemovedBI ∧
+      (D.lookup go!"members").getD ∅ = ((backend.rbData d.P D).lookup go!"members").getD ∅) :
+    bootBackendNewMIn (GF := GF) cl N γA d D tg Ir ∗ threadTok ⊢ |={E}=>
+      Robust.catchUpBkAt D d (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR cl γA.ph d.γB d.P (Ir d.γB)))
+        (backend.rbData d.P D) be ∗ metaSlot d.γB d.P d.be ∗
+      (Robust.catchUpBkAt D d (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR cl γA.ph d.γB d.P (Ir d.γB)))
+          (backend.rbData d.P D) be -∗ metaSlot d.γB d.P d.be -∗
+        bootBackendPoolM cl N γA d D tg Ir ∗ threadTok) := by
+  iintro ⟨Hn, Htok⟩
+  iunfold bootBackendNewMIn at Hn
+  iunfold backend.newPostKMIn at Hn
+  icases Hn with ⟨#HB, HSC, HK, HV, HH, HRB, HRd, HDl, HFk, HSr, HCl⟩
+  icases (backend.rbOwnIn_split_compl d.γB membership.memberBkts (backend.rbData d.P D)).1 $$ HRB
+    with ⟨HRm, HRo⟩
+  imod bootRdToks_split hT E d.γB d.P d.be $$ HRd with ⟨#HPool, HrT, HrA, HrS⟩
+  iunfold bootLeft at HK
+  icases HK with ⟨Hwb, HO⟩
+  icases (backend.bOpen_one_pool d.γB).1 $$ HO with ⟨HOh, HOp, HOs⟩
+  icases backend.bkRPool_intro d.γB d.P d.be $$ [HOp] with ⟨HkP, HO1, HO2⟩
+  · iframe HOp; iexact HPool
+  ihave HCl := (backend.rbClaimToks_set d.γB d.P (fun _ => True)
+    (fun n => membership.memberBkts n ∨ ¬ membership.memberBkts n)
+    (fun n => ⟨fun _ => Classical.em _, fun _ => trivial⟩)).1 $$ HCl
+  icases (backend.rbClaimToks_split d.γB d.P membership.memberBkts (fun n => ¬ membership.memberBkts n)
+    (fun _ h1 h2 => h2 h1)).1 $$ HCl with ⟨HClM, HCl⟩
+  imod backend.rbClaimToks_noClaim d.γB d.P membership.memberBkts E $$ HClM with #HnNC
+  imodintro
+  isplitl [HkP Htok HRm]
+  · iunfold Robust.catchUpBkAt
+    iframe HB HkP Htok HnNC HRm
+    ipureintro; exact hpure
+  isplitl [HrT HO1]
+  · iunfold metaSlot; iframe HrT HO1
+  iintro Hbk Hm
+  iunfold Robust.catchUpBkAt at Hbk
+  icases Hbk with ⟨-, -, HkP, Htok, -, HRm⟩
+  iunfold metaSlot at Hm
+  icases Hm with ⟨HrT, HO1⟩
+  icases backend.bkRPool_shares d.γB d.P d.be $$ [HkP HO1 HO2] with ⟨-, HOp⟩
+  · iframe HkP HO1 HO2
+  ihave HO : backend.bOpen d.γB 1 $$ [HOh HOp HOs]
+  · iapply (backend.bOpen_one_pool d.γB).2
+    iframe HOh HOp HOs
+  ihave HRB : backend.rbOwn d.γB (backend.rbData d.P D) $$ [HRm HRo]
+  · iapply (backend.rbOwn_split d.γB membership.memberBkts (backend.rbData d.P D)).2
+    isplitl [HRm]
+    · iapply backend.rbOwnIn_part $$ HRm
+    · iapply backend.rbOwnIn_part $$ HRo
+  iframe Htok
+  iunfold bootBackendPoolM
+  iunfold bootNewPoolM
+  iframe HB HSC HV HH HRB HPool HrT HrA HrS HDl HFk HSr HCl HnNC
+  iunfold bootLeft
+  iframe Hwb HO
+
 end spec
 
 section ahead
