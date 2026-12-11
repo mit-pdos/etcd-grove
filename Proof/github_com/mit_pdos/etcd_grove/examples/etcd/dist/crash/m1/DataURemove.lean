@@ -221,6 +221,28 @@ theorem dataJsTouchOrRmBelow_db (x : Ino × DirCl × DataSub × backend.Data) (j
     ∀ xe ∈ h.ents, xe.2.1.op.Writes J go!"db" → xe.1 < N :=
   fun xe hxe hw => (hb jm cm J h hx xe hxe go!"db" (by decide) hw).2.2
 
+
+/-- **The spine arm's claim after the unlink, settled once the unlink is committed**: the pre-unlink history settled
+below `n`, its names only `db` (`osNames_restrictCur`), the unlink's entry below the bound `n' ≥ n`. -/
+theorem settledBelowU_rm (js i : Ino) (hs0 : NamesH) (n n' x s : Nat)
+    (hcur : restrictN (.only [go!"db"]) hs0.cur = hs0.cur) (hset : settledBelowU js hs0 n) (hn : n ≤ n')
+    (hx : x < n') : settledBelowU js (rmOutHoU js i hs0 (some (x, s))) n' := by
+  intro K hK b
+  have hK0 : ∀ y e E, (y, e, E) ∈ hs0.ents → y < n → K y :=
+    fun y e E hm hy => hK y e E (rmOutHoU_ents js i hs0 _ _ hm) (Nat.lt_of_lt_of_le hy hn)
+  by_cases hw : (rmFileEnt js go!"db" i s).op.Writes js b
+  · have hKx : K x := hK x (rmFileEnt js go!"db" i s)
+      (restrictN (.only [go!"db"]) (GMap.delete go!"db" hs0.cur)) (by simp [rmOutHoU, NamesH.log]) hx
+    simp only [rmOutHoU]
+    rw [NamesH.valAfter_log_last' _ _ _ _ _ _ _ hKx hw]
+    rfl
+  · have hb : b ≠ go!"db" := fun hb => hw (hb ▸ rmFileEnt_writes_db js i s)
+    have hnm : ¬ (NameSet.only [go!"db"]).Mem b := by simp [NameSet.Mem, hb]
+    simp only [rmOutHoU]
+    rw [NamesH.valAfter_log_skip' _ _ _ _ _ _ _ (fun h => hw h.2), hset K hK0 b, ← hcur]
+    simp only [NamesH.log]
+    rw [restrictN_lookup_not _ _ _ hnm, restrictN_lookup_not _ _ _ hnm]
+
 end rmPure
 
 
