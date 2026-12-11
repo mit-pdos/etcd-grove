@@ -1295,7 +1295,62 @@ theorem dataReturnS [FsNoErrAll] (c : DataN) (cl : DataCl GF) (g : DataG) (γt :
   iexists γk
   iframe Hpin Hh Hdr Hdb2
 
+
+/-- (D30 (1), the return's second step) **The data directory's claims split at `member`** (after `dataReturnS`): as
+`dataPrepS` for `jd` at `member`. The body's half and code's half of `cd` are joined and split at `member`
+(`dirCl_toName`, the crash facts carried by `DirCl.Same`). The row goes to `cd := .split member h1 h2`, and code gets
+the halves of `(jd, .only [member])`, where `member` names the row's member directory (`dataMsTie`), and of
+`(jd, .except [member])`: the former for `codeSpine_discard`, the latter for `dataHalfKA`. -/
+theorem dataSplitMS (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (Jv iv jd : Ino) (cd : DirCl) (jm : Ino)
+    (cm : DirCl) (ss : Option (Ino × NamesH)) (Dd : backend.Data) :
+    ⊢ isDataStore c cl g γt -∗ notCrashed -∗ dataView g (DataPh.first, Jv, iv) -∗
+      ghostVar g.γdr (1 : Qp).half ((jd, cd, (some (jm, cm, ss) : DataSub), Dd) : Ino × DirCl × DataSub × backend.Data) -∗
+      cd.own jd (1 : Qp).half ={⊤}=∗
+      notCrashed ∗ dataView g (DataPh.first, Jv, iv) ∗ ∃ h1 h2 : NamesH,
+        ghostVar g.γdr (1 : Qp).half ((jd, DirCl.split go!"member" h1 h2, (some (jm, cm, ss) : DataSub), Dd) :
+          Ino × DirCl × DataSub × backend.Data) ∗
+        osNames jd (.only [go!"member"]) (DFrac.own (1 : Qp).half) h1 ∗
+        osNames jd (.except [go!"member"]) (DFrac.own (1 : Qp).half) h2 ∗
+        ⌜h1.cur !! go!"member" = some (.dir jm)⌝ := by
+  iintro #Hs Hnc Hvw Hdr Hcd
+  ihave #Hsi := isDataStore_sharedInv c cl g γt $$ Hs
+  imod dataFirstAcc c cl g γt ⊤ CoPset.subseteq_top Jv iv $$ Hs Hnc Hvw with ⟨Hnc, Hvw, %d, Hb, Hcl⟩
+  icases dataFirst_open c cl g d _ $$ Hb Hdr with
+    ⟨Hdr, %blank, %jdb, %cdb, %msb, %n, %Ddb, %w, %hp, Hcdb, Hsr, Hdr2, Hdbf, Hsnaps, Hback⟩
+  icases ghostVar_agree g.γdr _ _ _ _ $$ Hdr Hdr2 with %hxe
+  simp only [Prod.mk.injEq] at hxe
+  obtain ⟨e1, e2, e3, e4⟩ := hxe
+  subst jdb cdb msb Ddb
+  obtain ⟨hgone, hL, hmt, -, -, -, hW, hmk⟩ := hp
+  imod dirCl_toName c.R jd go!"member" cd osShN_sub_noDataT $$ Hsi Hcdb Hcd with ⟨%h1, %h2, Hcdb, Hm, He, %hS⟩
+  imod Fs.osNames_histCoh c.R jd (.only [go!"member"]) _ h1 osShN_sub_noDataT $$ Hsi Hm with ⟨Hm, %hcoh⟩
+  imod ghostVar_update_halves ((jd, DirCl.split go!"member" h1 h2, (some (jm, cm, ss) : DataSub), Dd) :
+    Ino × DirCl × DataSub × backend.Data) g.γdr _ _ $$ Hdr Hdr2 with ⟨Hdr, Hdr2⟩
+  have hS' := hS n
+  have hmt' := dataMsTie_cd hS' hmt
+  have hp4 : dataGoneTie jd (DirCl.split go!"member" h1 h2) (some (jm, cm, ss)) n d ∧
+      dataLeftHA jd (DirCl.split go!"member" h1 h2) (some (jm, cm, ss)) n blank ∧
+      dataMsTie jd (DirCl.split go!"member" h1 h2) (some (jm, cm, ss)) ∧
+      (w = true → dataWinH jd (DirCl.split go!"member" h1 h2) (some (jm, cm, ss)) n) :=
+    ⟨dataGoneTie_cd hS' hgone, dataLeftHA_cd hS' hL, hmt', fun hw => dataWinH_cd hS' (hW hw)⟩
+  ihave Hdbf := dataDbFirstF_cd w c g blank jd cd (DirCl.split go!"member" h1 h2) _ n Dd
+    (fun _ => dataWinK_cd hS') $$ Hdbf
+  ihave Hbody := Hback $$ %(DirCl.split go!"member" h1 h2) %(some (jm, cm, ss)) %hp4
+    %(fun hw h => dataMkDur_cd hS' (hmk hw h)) Hcdb Hsr Hdr2 Hdbf Hsnaps
+  imod Hcl $$ Hbody with -
+  imodintro
+  iframe Hnc Hvw
+  iexists h1, h2
+  iframe Hdr Hm He
+  ipureintro
+  have hval : (DirCl.split go!"member" h1 h2).val jd (fun _ => True) go!"member" = h1.cur !! go!"member" := by
+    simp only [DirCl.val, ↓reduceIte]
+    exact hcoh.2 (fun _ => True) (fun _ _ => trivial) go!"member" (by simp [NameSet.Mem])
+  rw [← hval]
+  exact (hmt' jm cm ss rfl).1
+
 end iris
+
 
 end Robust
 end EtcdGrove
