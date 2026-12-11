@@ -189,7 +189,7 @@ theorem dataFirstAccDU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g
   iunfold dataRepU at Hrep
   icases Hrep with ⟨%d, Hw, Hrest⟩
   iunfold dataRestU at Hrest
-  icases Hrest with ⟨%hok, %ph, Hb⟩
+  icases Hrest with ⟨%hok, Hrm, %ph, Hb⟩
   rcases ph with _ | _ | _ | _ | _ | _ | _
   rotate_left
   · -- opened
@@ -242,6 +242,7 @@ theorem dataFirstAccDU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g
   iunfold dataRestU
   isplitr
   · ipureintro; exact hok
+  iframe Hrm
   iexists DataPh.first
   simp only [dataBodyU]
   ileft
