@@ -24,6 +24,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Mem
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerLentDefs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootNet
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Specs.BootFreshRows
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Specs.NewServerFreshBuilt
 
 @[expose] public section
 
@@ -173,7 +174,7 @@ abbrev bootFreshK.law (L : GooseLocalGS GF) : Prop :=
   {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
       ((⌜err ≠ GoInterface.nil⌝) ∨
        ⌜err = GoInterface.nil⌝ ∗ ∃ (i0 : Fs.Ino) (h : WalH GF) (cid : w64),
-        bootOkK cfg γ id ctxs N dir b (some i0) (Lk := Lk) (Ir := Ir) (hw := some h) ∗
+        bootOkKP cfg γ id ctxs N dir b (some i0) (Lk := Lk) (Ir := Ir) (hw := some h) ∗
         (R.FW L).walHistLendU γw h ∗ (R.FD L).isDataStoreO γd ∗
         -- (L6, L7: the vacuity audit) the WAL handle's handover part and the backend handle, for the handover at `Start`
         (∃ hl bkl : Loc, (R.FW L).walHandleHoU γw hl ∗ (R.FD L).backendU γd bkl Lk Ir) ∗
@@ -202,7 +203,7 @@ abbrev codeR_lend.law (L : GooseLocalGS GF) : Prop :=
 /-- (D, the data helper's; G2 item 4, with the lead's B1/B2/F-B2/F-Lk rulings) **The server's rows of the open backend
 after `Finalize`** (`bootstrap.go:302-345`, `:584-599`, `:63-70`): from the data store's code side after the walk
 (`isDataStoreU`, `backendU`, `finU`, `snapU`), `bootOkK`'s backend rows at the crash tag `some i0` (`bootOkK_of_partsF`'s
-inputs, `robust/BootFirstG.lean:196`: the record `bkl ↦ bk`, `bootBackendRows` with code's share of the path's claim,
+inputs, `robust/BootFirstG.lean:196`: the record's field read-only `bkl ↦□ bk` (the store keeps it), `bootBackendRows` with code's share of the path's claim,
 `newPostKM … (some i0)` over `Finalize`'s data, code's halves `dataHalfK`), the snapshot directory's open handle at the
 realization's image predicate `img` and the store's removal counter `γrm` with half its authority (F-B2, revised: the
 other half stays with the store until the handover at `Start`), and the handles back for that handover (L7).
@@ -214,7 +215,7 @@ abbrev dataU.serverRows.law (L : GooseLocalGS GF) : Prop :=
     ⊢ (R.FD L).isDataStoreO γd -∗ (R.FD L).backendU γd bkl Lk Ir -∗ (R.FD L).finU γd bkl be Lk Ir -∗
       (R.FD L).snapU γd ss ={⊤}=∗
       ∃ (bk : bootstrappedBackend) (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (D : backend.Data) (i0 : Fs.Ino),
-        ⌜be = d.be ∧ bootBackendData γA d D⌝ ∗ bkl ↦ bk ∗
+        ⌜be = d.be ∧ bootBackendData γA d D⌝ ∗ bkl ↦□ bk ∗
         bootBackendRows cfg bk γA cil d γ.cl (Lk := Lk)
           (Hp := iprop(∃ J : Fs.Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J)) ∗
         backend.newPostKM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)

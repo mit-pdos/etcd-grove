@@ -996,7 +996,6 @@ theorem NewServer.wp_proofFreshCore
       iframe Hopen HoPs Hshares
     ipersist Hb
     ipersist Hsto
-    ipersist Hbk
     wp_apply (hBSCM b bs sto bk d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P))
       d.be (some i0)) $$ [HoO1]
     · iframe Hb Hsto Hbk HB HSC HoO1
@@ -1524,7 +1523,6 @@ theorem NewServer.wp_proofFreshCore
     · iframe Hcld Hrds HmB
     ipersist Hb
     ipersist Hsto
-    ipersist Hbk
     wp_apply (hBSCM b bs sto bk d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P))
       d.be (some i0)) $$ [HoO1]
     · iframe Hb Hsto Hbk HB HSC HoO1

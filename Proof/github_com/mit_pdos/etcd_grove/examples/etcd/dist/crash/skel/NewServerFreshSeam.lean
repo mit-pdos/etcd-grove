@@ -25,6 +25,98 @@ namespace Skel
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
 
+section parts
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable [MemStorReg GF]
+
+/-- **`bootOkK_of_partsF` at `bootOkKP`** (`robust/BootFirstG.lean:196`, copied; the backend record's field read-only). -/
+theorem bootOkKP_of_partsF (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
+    (γ : SrvRaft) (N : Nat) (b : Loc) (bs : bootstrappedServer) (sto : bootstrappedStorage)
+    (bk : bootstrappedBackend) (bw : bootstrappedWAL) (bc : bootstrappedCluster)
+    (bv : bootstrappedRaft) (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (D : backend.Data) (i0 : Fs.Ino)
+    (h : WalH GF)
+    (hvs : γ.vs = bootGo.ps U cfg.InitialClusterToken')
+    (hlog : srvBootLogOk (bootGo.ps U cfg.InitialClusterToken') γ.boot)
+    (hmem : memBoot γ.boot = bootGo.memMap U cfg.InitialClusterToken')
+    (hok : bootGo.membersOk cfg U) (hid : bc.nodeID' = bootGo.id cfg U)
+    (hrm : bc.remotes' = slice.nil) (hD : bootBackendData γA d D) (Lk : TLink GF)
+    (Ir : backend.BNames → IProp GF) :
+    (b ↦ bs : IProp GF) ∗ bs.storage' ↦ sto ∗ sto.backend' ↦□ bk ∗ sto.wal' ↦ bw ∗ bs.cluster' ↦ bc ∗
+      bs.raft' ↦ bv ∗
+      transport.peerRtOk bs.prt' ∗
+      wal.bootOkL cfg (bootGo.id cfg U) (bootGo.cid U cfg.InitialClusterToken') bw.w' h ∗
+      walAreaHeld h.toWalA 1 ∗
+      snap.isSnapshotter bs.ss' (config.snapDirOf cfg.DataDir') ∗
+      bootRaftBuilt cfg U bv ∗ bootClusterDone U cfg bc.cl' d.be ∗
+      bootBackendRows cfg bk γA cil d γ.cl (Lk := Lk)
+        (Hp := iprop(∃ J : Fs.Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J)) ∗
+      backend.newPostKM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
+        (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) (bootLeft N) d.be (bootGo.withMemBkts D)
+        (some i0) ∗
+      dataHalfK cfg.DataDir' ⊢
+    bootOkKP cfg γ (bootGo.id cfg U) (bootGo.ctxs U cfg.InitialClusterToken') N
+      (bootGo.dir U cfg.InitialClusterToken') b (some i0) (Lk := Lk) (Ir := Ir) (hw := some h) := by
+  obtain ⟨hm0, hrk0, hkv, hdr, hme⟩ := bootBackendData_withMemBkts γA d D hD
+  obtain ⟨-, hnd, hnz, hin⟩ := hok
+  iintro ⟨Hb, Hsto, #Hbk, Hbw, Hbc, Hbv, #Hprt, HwL, Harea, #Hss, Hr, Hcl, Hbe, Hnew, HrDirs⟩
+  iunfold bootRaftBuilt at Hr
+  iNamed Hr
+  iunfold bootClusterDone at Hcl
+  iNamed Hcl
+  iunfold bootBackendRows at Hbe
+  iNamed Hbe
+  ihave #Hrms : bc.remotes' ↦*□ ([] : List Loc) $$ []
+  · rw [hrm]; iapply ownSlice_nil
+  ihave Hwal : iprop(∃ h' : WalH GF, ⌜(some h : Option (WalH GF)) = none ∨ some h = some h'⌝ ∗
+      wal.bootOkL cfg (bootGo.id cfg U) (bootGo.cid U cfg.InitialClusterToken') bw.w' h' ∗
+      (∃ qp, walAreaHeld h'.toWalA qp)) $$ [HwL Harea]
+  · iexists h; iframe HwL; isplitr
+    · ipureintro; exact Or.inr rfl
+    · iexists 1; iexact Harea
+  iunfold bootOkKP
+  iexists bs, sto, bk, bw, bc, bv, cv, lok, γs, pv, bootGo.ps U cfg.InitialClusterToken', [],
+    bootGo.cid U cfg.InitialClusterToken', cil, γA, d, bootGo.withMemBkts D
+  rw [hmem]
+  iunfold srvMembersDir at Hmembers
+  iframe Hb Hsto Hbk Hbw Hbc Hbv Hwal Hss Hc Hlok Hreg Hrauth Hmlock Hlog0 Hend Hsnone
+    Hfresh Hpeers Hctx Hcl Hrc Hrcd Hcid Hclg Hvcn Hrms Hmembers HclBe Hmem HisCI HbtEnd
+    Hcons Hbh Hthr Happ Hown Hrt HmetaB HmetaSnap HhkAt Hnew Hlate Hpath Hbfile Hsmeta HrDirs
+  obtain ⟨hcfg, hhb, hlg, hcid⟩ := Hraft
+  isplitr
+  · iexact Hprt
+  isplitr
+  · ipureintro
+    exact ⟨hcfg, hhb, hlg, hcid, hnd, hnz, by rw [hcid]; exact hin, hvs, hlog⟩
+  isplitr
+  · ipureintro; exact Hγsz
+  isplitr
+  · ipureintro; exact hid
+  isplitr
+  · iapply BigSepL.bigSepL_nil.2; itrivial
+  isplitr
+  · ipureintro; rfl
+  isplitr
+  · ipureintro; exact Hclnn
+  isplitr
+  · ipureintro; exact Hci
+  isplitr
+  · ipureintro; exact HγB
+  isplitr
+  · ipureintro; exact Hbe
+  isplitr
+  · ipureintro; exact ⟨hm0, hrk0⟩
+  isplitr
+  · ipureintro; exact hkv
+  isplitr
+  · ipureintro; exact hdr
+  ipureintro; exact hme
+
+end parts
+
 section seam
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
@@ -81,7 +173,7 @@ theorem bootFreshK_of_walk (R : ImgR GF) (L : GooseLocalGS GF) (hW : bootstrap.s
   · iexists h, bkl; iframe Hho Hbk
   obtain ⟨-, -, Hw', -⟩ := Hwrec
   rw [← Hbkl, ← Hssq] at *
-  iapply (bootOkK_of_partsF cfg U γ N b bs sto bk bw bc bv γA cil d D i0 hw Hvs hlog hmem hok Hnid Hrm HbD Lk Ir)
+  iapply (bootOkKP_of_partsF cfg U γ N b bs sto bk bw bc bv γA cil d D i0 hw Hvs hlog hmem hok Hnid Hrm HbD Lk Ir)
   rw [Hw']
   iframe Hb Hsto Hbkpt Hbw Hbc Hbv Hprt HwL Harea Hss Hrb Hrows Hnew HrDirs
   iunfold bootClusterDone
