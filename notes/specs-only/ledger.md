@@ -31667,3 +31667,48 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   - 16 axiom rows move, all through `cmtBodyK`, `recTok`, `recTokD` and `recTokF` (`recClosed` → `recClosedAt`). They are a subset of the 27 E approved as SAME (#92 7599191778); the other 11 axioms have since left lean.
   - No axiom, `sorry` or opaque added. `RecTokL2` is the evidence; its `import-all` allow line is approved, and it is to be deleted when `recTokD` next changes.
 - **Decision:** E #92 7594156605 (form), 7599191778 (rows, allow line).
+
+### 2026-12-11 #92 D29 (d26b, hSC): D26 (2a) does not cover the not-born crash that loses a made snapshot directory
+- **Spec:** D26 route (b) part (2a) (#92 7609291060, approved with S1 by E 7610259402): `dataImgG` bare `cl.imgC`; the
+  store's not-born rows keep `snapDirRaw … cl.imgC Rm` with the snapshot map's authority; `I_comp.proto`'s `.fresh` arm
+  without the empty map. P17's `btfSnapDirF.law` (branch `d4-hsc-p17ns`, `HSCFLent.lean:65`) hands the first start
+  `snapDirInvH … dc.γd cl.imgC (dataRmG dc g)` before the birth.
+- **Defect:** the not-born crash at which the crash loses the made directory (`dataSnaps_unbornLost` with `made = true`,
+  `DataCrash.lean` :1924, :1969 (`.first`), :2222 (`member` lost), :2268 (`member/snap` lost) at `origin/lean`
+  `1a8fd06e60`) took `ghostMapAuth γd 1 ∅` out of the old invariant (`snapCrash.snapDirKeep_takeAuth`) by refuting every
+  image with the unborn mark. With the image bare, only `E ∖ M` is refuted (`dataRmG`'s guard); a saved index whose file
+  is in `M` (durably named in a directory whose own name was not yet durable: `TouchDirAll` syncs no parent) is not.
+  The authority is then at some `E ≠ ∅` with persistent `snapSaved γd i`, which cannot be reset, and the next first
+  start's fresh directory cannot hold such an `E` (`snapDirBody` needs `Rm i` for `i ∈ E ∖ M`, and the next generation's
+  `dataRmG` is guarded by its own birth mark). In the logic such saves exist: the handle (at `cl.imgC`) is out before
+  the birth.
+- **Evidence (Go):** no save precedes the birth: `bootstrapNewWAL`/`wal.Create` (fork `94728676f`, `wal.go:269`
+  `Fsync(pdir)`, which also makes `member/snap`'s name durable) runs in `bootstrap`, before `tr.Start`
+  (`server.go`); `SaveDBFrom` is only reached from the transport's snapshot handler. A proof gap, not an etcd bug.
+- **Rejected:** (B) a third disjunct of `dataRmG`, "lost before the birth at `i`" (a persistent per-member mark): the
+  two takes (`dataLiveTake`, `DataLive.lean:346`; the revival take, `DataRestartOpen.lean:2332`) discharge
+  `snapDir_takeQ_mask`'s `R -∗ Rm i -∗ False` (`rafthttp/Net.lean:905`) from store-local state, and a later generation
+  may save and take the same index again; the mark cannot be refuted. Raising the counter `γrm` past the stale indices
+  fails at the first start's floor `x = 0`. (D) keeping the guard in the invariant: P17's law needs the invariant at
+  `cl.imgC = γn.N.img` before the birth. (C) tying the transport's handle to the birth: the handle is persistent.
+- **Closure (rule #8) of `dataRmG`:** no axiom; through `snapHandle` → `dataHB` → `dataH` → `isDataStore`:
+  `compCrashCreated.law`, `compCrashPreRaft.law`, `compCrashLent.law`, `dataBootR.law`, `newServerF.law`,
+  `newServerR.law`, `btfTornOpen.law`, `CompPKLaws`, `bootFirstS`, `bootRestartS` (`.recover` names it directly),
+  `btfFx`/`btfFx0` (BtFData's `Fx`/`Fx0`), `I_comp`/`I_compD`; P17's `btfSnapDirF.law`. Outside the store `Rm` is
+  opaque (the receiver supplies it at `ReleaseSnapDBs`); only the store destructs it (`dataRmW_*`, the two takes).
+- **Also rejected:** (U) a law that no durable save enters a not-born generation's directory before the birth: no ghost
+  producer, and a law cannot land without its discharge.
+- **Proposed change (D+T):** the store's invariant keeps the guarded image (`dataImgG = walBornG g.γbn ∗ cl.imgC`, as on
+  `lean`), so both not-born crashes stay refuted by the guard (no D6 redefinition); the handle at the bare `cl.imgC` is
+  made only once the generation is born, from the guarded one, by `rafthttp.snapDirInvH_iff` (`Net.lean`, proved:
+  `□ (∀ i D, img i D ∗-∗ img' i D) -∗ snapDirInvH sd γd img Rm -∗ snapDirInvH sd γd img' Rm`, over `snapDirInvK_mono`,
+  `snapDirBody_mono` and Iris's `inv_iff`). Text: `btfSnapDirF.law` (`HSCFLent.lean:65-71`, branch `d4-hsc-p17ns`), its
+  post at `(dataImgG dc cl g)` in place of `cl.imgC`; the kit's `Hsdir` (`HSCFLent.lean:273`, a proof) converts with
+  `walBornG n.g.γbn` carried by the kit's `Qk` (defined in that proof) from the lend after `wal.Create`. Generic texts
+  unchanged (`NewServerLentSpec.lean:226`, `Transport__Start.lean:58`). Nothing before `Transport.Start` takes the bare
+  handle: `NewServerLent.lean` applies `Hsdir` at :1328, just before `Transport.Start` (:1347), after `bootstrap` and
+  `newRaftNode` (whose spec takes no handle); Go: `bootstrapNewWAL` `bootstrap.go:201` inside `bootstrap()`
+  (`server.go:296`), `tr.Start` `server.go:425`. With the guard kept, D6 and S1 (the reshaped idle rows, `compProto`,
+  the four law texts) are not needed: the found directory at a first start is empty of images in the logic, as in Go.
+- **Decision:** pending, (D+T) and the addendum (S1's four texts unchanged; no `compProto`, idle reshape or arm 3) posted to E
+  on #92 by the hSC lead. Landed now: the lemmas only; T's text edit waits for E, on `d4-hsc-p17ns`.
