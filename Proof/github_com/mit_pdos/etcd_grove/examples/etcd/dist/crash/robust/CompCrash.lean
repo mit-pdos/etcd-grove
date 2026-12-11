@@ -67,7 +67,7 @@ theorem compCrash_open (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Se
         compMemOut (compX C id N.c n.g n.γrl) P.cl.C ((P.cl.at N.γkb).KBnone) (P.cl.KBshot N.γkb) N.γwf N.c.γf n.γnm n.γhw n.γds ∗
         (∃ w : WalAbs, walRepR n.a n.γk n.γhw n.γhw2 n.γnm n.γds w ∗ compWalLife N.γwf n.γbn n.γpn n.g.γwt w) ∗ Perennial.EtcdGrove.Robust.walAreaInv n.a ∗
         compIdsK C id N.c.γd n.γbn L ∗
-        (∃ (d : DataAbs) (ph : DataPh), dataBodyAt N.c (P.cl.at N.γkb) n.g d ph) ∗ dataH N.c (P.cl.at N.γkb) n.g ∗
+        (∃ (d : DataAbs) (ph : DataPh), dataBodyAt N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf)) n.g d ph) ∗ dataH N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf)) n.g ∗
         P.srvK L N n ∗ token (GF := GF) n.γs := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   iintro Hk Hlc #Hcr
@@ -105,7 +105,7 @@ theorem compCrash_open (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Se
   icases Hds with ⟨#Hdi, #Hdh⟩
   imod inv_acc CoPset.subseteq_top $$ Hdi with ⟨Hi, Hclose⟩
   imod Hi with Hi
-  ihave HD : iprop((∃ (d : DataAbs) (ph : DataPh), dataBodyAt N.c (P.cl.at N.γkb) n.g d ph) ∗ token (GF := GF) γt) $$ [Hi Htd]
+  ihave HD : iprop((∃ (d : DataAbs) (ph : DataPh), dataBodyAt N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf)) n.g d ph) ∗ token (GF := GF) γt) $$ [Hi Htd]
   · icases Hi with (Hrep | ⟨-, Htd'⟩)
     · iframe Htd
       iunfold dataRep at Hrep

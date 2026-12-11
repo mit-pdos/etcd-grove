@@ -139,11 +139,11 @@ theorem specCaseComp_lentFresh (L : GooseLocalGS etcdDistGF)
     (C : MemberCl) (id0 : w64) (dd0 : GoString) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
     (hwalA : ∀ a : WalA etcdDistGF, (a.r, a.jr) ∈ a.R → a.dir = srvWalDirOf dd0 → walA L a)
     (N : CompN) (cl : DataClF etcdDistGF)
-    -- (#92 P13) the open's certificate law at the member's client and cluster (`btfIcF_of_client`)
-    (hIc : btfIcF.law L S (cl.at N.γkb) C.γ.cl)
     -- (#92 P20) the client's pre-birth class contains the pre-images (`btfPreCreate_of_eq` at M5's)
     (hPCi : ∀ D, Perennial.EtcdGrove.bkImage.bkPreImage D → cl.C.preCreate D)
     (n : CompRN etcdDistGF) (rows : ImgRowsK etcdDistGF)
+    -- (#92 P13) the open's certificate law at the member's client and cluster (#92 D28 (1): the generation's, `atK` at the run's key) (`btfIcF_of_client`)
+    (hIc : btfIcF.law L S (cl.atK N.γkb (cl.keyOf C.γ n.ρo n.γq n.γpf)) C.γ.cl)
     (Bt : IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs → SrvRaft → w64 → Nat →
       (w64 → List GoString) → DirImage → IProp etcdDistGF)
     (cs : List (List w8)) :
@@ -181,7 +181,7 @@ theorem specCaseComp_lentFresh (L : GooseLocalGS etcdDistGF)
   obtain ⟨Hγn1, Hγn2, Hdirok, Hrdirs⟩ := hn
   have Hγn : γn.N = srvNet γ ∧ γn.dir = dir := ⟨Hγn1, Hγn2⟩
   -- the member fact at the store's payload (`memberInvXs`, the data side's `Pm`), and `Create`'s accessor
-  ihave #Hpmx : memberInvXs (compWalLife N.γwf n.γbn n.γpn n.g.γwt) (cl.at N.γkb) N.c n.g n.γnm n.γhw n.γds $$ []
+  ihave #Hpmx : memberInvXs (compWalLife N.γwf n.γbn n.γpn n.g.γwt) (cl.atK N.γkb (cl.keyOf C.γ n.ρo n.γq n.γpf)) N.c n.g n.γnm n.γhw n.γds $$ []
   · iunfold memberInvXs
     iexists C, id, N.γwf, γtm, n.γrl, cl.KBshot N.γkb
     isplitr
@@ -201,7 +201,7 @@ theorem specCaseComp_lentFresh (L : GooseLocalGS etcdDistGF)
   -- (#92 D28 (2), E #92 7610301042) the first open's inputs: the client's certificate and output, their saved
   -- predicates at fresh names (allocated here, under the generation's update: an `imod` inside `bootContractL`'s
   -- bullet, at its `wp` goal, sent the kernel into a blow-up)
-  imod (dataFOIn_allocV n.g (cl.at N.γkb).IC (cl.at N.γkb).Out) with ⟨%fo, ⟨%hfoI, %hfoO⟩, #Hfo⟩
+  imod (dataFOIn_allocV n.g (cl.atK N.γkb (cl.keyOf C.γ n.ρo n.γq n.γpf)).IC (cl.atK N.γkb (cl.keyOf C.γ n.ρo n.γq n.γpf)).Out) with ⟨%fo, ⟨%hfoI, %hfoO⟩, #Hfo⟩
   ihave %hx := s0ArmMark_agree n.γs x x' $$ [Hmk Hmk']
   · iframe Hmk Hmk'
   subst hx
@@ -214,17 +214,17 @@ theorem specCaseComp_lentFresh (L : GooseLocalGS etcdDistGF)
     { Pb := iprop(compLeftAK n.a N.c.dd ∗ walRWF n.γw n.γk n.γhw n.γhw2 w none ∗ btfSlotAcc n.a n.γhw ∗
           (∃ d : DataAbs, ⌜d.pend = none⌝ ∗
             (⌜d.db = none ∨ ∃ D, d.db = some D ∧ bkImage.bkPreImage D⌝ ∨ iprop(∃ i : Nat, walNamedMark n.γnm i)) ∗
-            dataCodeF N.c (cl.at N.γkb) n.g d) ∗
+            dataCodeF N.c (cl.atK N.γkb (cl.keyOf C.γ n.ρo n.γq n.γpf)) n.g d) ∗
           ghostVar (s0PhN n.γs) (1 : Qp).half (S0Ph.fresh x))
       Qb := fun i0 h => iprop(⌜h.toWalA = n.a⌝ ∗
           walCreatedS n.γw n.γhw h (walMetaEnc id (bootGo.cid U cfg.InitialClusterToken')) ∗
-          (∃ d' : DataAbs, S.Qk cfg N.c (cl.at N.γkb) n.g γt d' i0) ∗ S.Fr cfg N.c (cl.at N.γkb) n.g γt ∗
+          (∃ d' : DataAbs, S.Qk cfg N.c (cl.atK N.γkb (cl.keyOf C.γ n.ρo n.γq n.γpf)) n.g γt d' i0) ∗ S.Fr cfg N.c (cl.atK N.γkb (cl.keyOf C.γ n.ρo n.γq n.γpf)) n.g γt ∗
           ghostVar (s0PhN n.γs) (1 : Qp).half (S0Ph.fresh x))
       Eb := iprop(True)
       x := x
       Qr := fun h => s0PhL L n x h
       Qa := fun _ νk => iprop(rnWalViewKF νk rnViewK0 true ∗ s0SW' C id walA L n.γs)
-      Qk := fun i0 h => iprop((∃ d' : DataAbs, S.Qk cfg N.c (cl.at N.γkb) n.g γt d' i0) ∗ S.Fr cfg N.c (cl.at N.γkb) n.g γt ∗
+      Qk := fun i0 h => iprop((∃ d' : DataAbs, S.Qk cfg N.c (cl.atK N.γkb (cl.keyOf C.γ n.ρo n.γq n.γpf)) n.g γt d' i0) ∗ S.Fr cfg N.c (cl.atK N.γkb (cl.keyOf C.γ n.ρo n.γq n.γpf)) n.g γt ∗
           walHdlS n.γhw h ∗ ⌜h.toWalA = n.a⌝)
       RD := RD
       Qs := fun i0 h => iprop(Qs i0 h ∗ walHdlS n.γhw h ∗ ⌜h.toWalA = n.a⌝)
@@ -242,7 +242,7 @@ theorem specCaseComp_lentFresh (L : GooseLocalGS etcdDistGF)
       HIr⟩ HΦ'
     iunfold bootFirstS at Hbf
     ihave Htr := Hbf $$ %n.a %(compWalLife N.γwf n.γbn n.γpn n.g.γwt) %n.γw %n.γk %n.γhw %n.γhw2 %n.γnm %n.γds %γtw
-      %w %N.c %(cl.at N.γkb) %n.g %γt %fo %Lk %Ir
+      %w %N.c %(cl.atK N.γkb (cl.keyOf C.γ n.ρo n.γq n.γpf)) %n.g %γt %fo %Lk %Ir
     ispecialize Htr $$ %(⟨hc.1, hc.2.1, hc.2.2.1, hc.2.2.2, hidr, hune, hplain, hfips, hinit, hvs, hbl, hmb,
       Nat.le_trans Hbnd (by decide), Nat.le_trans Hrb (by decide), hidg, hcs, hdirg, hadir, Hdwd, hNdd,
       fun _ => inferInstance, hext, hjd, hsl, hPCi⟩)
@@ -250,10 +250,10 @@ theorem specCaseComp_lentFresh (L : GooseLocalGS etcdDistGF)
     rw [← hcl] at hIc'
     ihave #Hic := hIc'
     -- (#92 P27) `bootFirstS` takes the law at `bootstrap`'s row `Ir` (`bootIcLawAt`); the member's law is at every row
-    ihave #Hic := bootIcLaw_atI _ _ (fun i0 => (S.mf cfg N.c (cl.at N.γkb) n.g γt fo).at i0) Ir $$ Hic
+    ihave #Hic := bootIcLaw_atI _ _ (fun i0 => (S.mf cfg N.c (cl.atK N.γkb (cl.keyOf C.γ n.ρo n.γq n.γpf)) n.g γt fo).at i0) Ir $$ Hic
     wp_apply Htr $$ [Htok' Hleft' Hw' Hsa' Hd' Hra HLB HIr] as %b %err Hpost
     · rw [hPm]
-      have hfo : fo.IC = (cl.at N.γkb).IC ∧ fo.Out = (cl.at N.γkb).Out := ⟨hfoI, hfoO⟩
+      have hfo : fo.IC = (cl.atK N.γkb (cl.keyOf C.γ n.ρo n.γq n.γpf)).IC ∧ fo.Out = (cl.atK N.γkb (cl.keyOf C.γ n.ρo n.γq n.γpf)).Out := ⟨hfoI, hfoO⟩
       iframe; iframe Hzlg Hro Hai Hcu Hsh Hpmx Hds Htp Hws Hic Hfo
       iframe %hfo
       isplitr
@@ -293,7 +293,7 @@ theorem specCaseComp_lentFresh (L : GooseLocalGS etcdDistGF)
   · iintro %i0 %h ⟨Hdh, HQk⟩
     simp only [K, dataHalfKSel, ↓reduceIte]
     icases HQk with ⟨⟨%d', Hqk⟩, Hfr, #Hhs, %hh⟩
-    imod (hSD cfg N.c (cl.at N.γkb) n.g γt d' i0 h hNdd) $$ [Hdh Hqk Hfr] with ⟨#Hsh, Hrd, Hqs⟩
+    imod (hSD cfg N.c (cl.atK N.γkb (cl.keyOf C.γ n.ρo n.γq n.γpf)) n.g γt d' i0 h hNdd) $$ [Hdh Hqk Hfr] with ⟨#Hsh, Hrd, Hqs⟩
     · iframe Hdh Hqk Hfr
     imodintro
     rw [← himgN]

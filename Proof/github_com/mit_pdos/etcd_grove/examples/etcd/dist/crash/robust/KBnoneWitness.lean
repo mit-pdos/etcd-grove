@@ -176,16 +176,22 @@ theorem kbRun_allocO : ⊢ |==> ∃ γrun : GName, kbRunNone (GF := GF) γrun �
   iexists γc
   iexact Ho
 
-/-- (#92 D28 (1)) **A run's certificate names**: the image map's raft and request names, the stored index's lower bounds
-`γq` and the persisted-index floor `γpf` (what `srvICK`, `srvOutK` and `srvKB`'s bounds are written in). -/
-abbrev SrvCKey : Type 1 := SrvRaft × ReqNames × GName × GName
+/-- (#92 D28 (1); C2, E #92 7612904163) **A run's certificate names**: the cluster and boot log of raft's names (all the
+image map `bkImgAny` reads of them: not the registry `reg`, which a restart allocates after its data store), the request
+names, the stored index's lower bounds `γq` and the persisted-index floor `γpf` (what `srvICK`, `srvOutK` and `srvKB`'s
+bounds are written in). -/
+abbrev SrvCKey : Type 1 := (Cluster × List EntryM) × ReqNames × GName × GName
 
 /-- (#92 D28 (1)) the run's names of `k` -/
-abbrev srvCKeyOf (k : SrvKN GF) : SrvCKey := (k.γ, k.ρo, k.γq, k.γpf)
+abbrev srvCKeyOf (k : SrvKN GF) : SrvCKey := ((k.γ.cl, k.γ.boot), k.ρo, k.γq, k.γpf)
 
-/-- (#92 D28 (1)) `k` with its certificate names at `c` (the other names kept) -/
+/-- (#92 D28 (1)) `k` with its certificate names at `c` (the other names kept; raft's names but their cluster and boot
+log) -/
 abbrev srvKNAt (k : SrvKN GF) (c : SrvCKey) : SrvKN GF :=
-  { k with γ := c.1, ρo := c.2.1, γq := c.2.2.1, γpf := c.2.2.2 }
+  { k with γ := { k.γ with cl := c.1.1, boot := c.1.2 }, ρo := c.2.1, γq := c.2.2.1, γpf := c.2.2.2 }
+
+/-- (#92 D28 (1) C2) raft's names a key's image map is read at (only their cluster and boot log matter) -/
+abbrev srvCKeyγ (c : SrvCKey) : SrvRaft := { c.2.1.rd.raft.raft with cl := c.1.1, boot := c.1.2 }
 
 theorem srvCKeyOf_at (k : SrvKN GF) (c : SrvCKey) : srvCKeyOf (srvKNAt k c) = c := rfl
 
@@ -202,6 +208,17 @@ theorem kbRunK_c (γrun : GName) (c : SrvCKey) (Dl Dc : Data) : kbRunK (GF := GF
   iexists k
   iframe Hp HK
 
+/-- (#92 D28 (1) (k2b)) **`DataClF.KBkat` at the member's payload** (`srvKBF_at`, at the run's names kept). -/
+theorem kbRunK_at (γrun : GName) (c : SrvCKey) (Dl Dc D : Data) (hD : D = Dl ∨ D = Dc) :
+    kbRunK (GF := GF) γrun c Dl Dc ⊢ kbRunK γrun c D D := by
+  unfold kbRunK
+  iintro ⟨%k, %hk, Hp, HK⟩
+  iexists k
+  isplitr
+  · ipureintro; exact hk
+  iframe Hp
+  iapply srvKBF_at k Dl Dc D hD $$ HK
+
 theorem kbRunC_k (γrun : GName) (Dl Dc : Data) : kbRunC (GF := GF) γrun Dl Dc ⊢ ∃ c, kbRunK γrun c Dl Dc := by
   unfold kbRunK kbRunC
   iintro ⟨%k, Hp, HK⟩
@@ -211,11 +228,11 @@ theorem kbRunC_k (γrun : GName) (Dl Dc : Data) : kbRunC (GF := GF) γrun Dl Dc 
 
 /-- (#92 D28 (1)) **The commit certificate at names `c`** (`srvICKF` at `c`'s fields). -/
 def srvICKc (c : SrvCKey) (Dn S : Data) : IProp GF :=
-  iprop((□ bkImgAny c.1 c.2.1 S ∗ ⌜uint.nat (metaIdxOf Dn) ≤ uint.nat (metaIdxOf S)⌝ ∗
+  iprop((□ bkImgAny (srvCKeyγ c) c.2.1 S ∗ ⌜uint.nat (metaIdxOf Dn) ≤ uint.nat (metaIdxOf S)⌝ ∗
     monoNatLbOwn c.2.2.1 (uint.nat (metaIdxOf S))) ∗ ⌜Robust.dbLive Dn → Robust.dbLive S⌝)
 
 theorem srvICKc_eq (k : SrvKN GF) : srvICKc (srvCKeyOf k) = srvICKF k := by
-  funext Dn S; unfold srvICKc srvICKF srvICK srvCKeyOf; rfl
+  funext Dn S; unfold srvICKc srvICKF srvICK srvCKeyOf srvCKeyγ bkImgAny bkImg; rfl
 
 /-- (#92 D28 (1)) **The sync output at names `c`** (`srvOutK` at `c`'s floor). -/
 def srvOutKc (c : SrvCKey) (D : Data) : IProp GF := monoNatLbOwn c.2.2.2 (uint.nat (metaIdxOf D))
@@ -338,6 +355,9 @@ def kbRunClF (imgC : w64 → Data → IProp GF) (hImgT : ∀ i D, Timeless (imgC
   hKBkt := fun γ c Dl Dc => kbRunK_timeless γ c Dl Dc
   KBk_c := fun γ c Dl Dc => kbRunK_c γ c Dl Dc
   KBc_k := fun γ Dl Dc => kbRunC_k γ Dl Dc
+  KBkat := fun γ c Dl Dc D hD => kbRunK_at γ c Dl Dc D hD
+  -- (#92 D28 (1) C2) the key of a run: raft's cluster and boot log, the image's writer, the two floors
+  keyOf := fun γ ρ q p => ((γ.cl, γ.boot), ρ, q, p)
   ICk := srvICKc
   Outk := srvOutKc
   RK := srvRK

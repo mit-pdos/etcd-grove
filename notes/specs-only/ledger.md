@@ -32609,6 +32609,55 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   - No axiom, `sorry` or opaque added. `RecTokL2` is the evidence; its `import-all` allow line is approved, and it is to be deleted when `recTokD` next changes.
 - **Decision:** E #92 7594156605 (form), 7599191778 (rows, allow line).
 
+### 2026-12-11 #92 D32 (d4-hSC texts): the first open's inputs tied to the client's certificate and output
+- **Spec:** `bootFirstS`'s pre (`robust/BootFirstComp.lean`), as D28 (2) left it (`7d8bf0a0bb`): `… ∗ dataFOIn g fo ∗ …` at every `fo : DataFO`.
+- **Defect:** `BtFData.ok.hOpen` (`∀ fo, ⊢ dataFOIn g fo -∗ … newFileM … (S.mf … fo)`) cannot be proved at the data side's instance (`btfDataC`, d4-hsc-btfs): the open at `dataMd g cl fo.IC fo.Out …` needs `kbStepI cl.KBc fo.IC ∗ kbSyncI cl.KBc fo.Out`, false for an `fo` unrelated to the client (`fo.IC := True`). `bootFirstS_holds` applies `hOpen` at `bootFirstS`'s own `fo`, so the tie must come from `bootFirstS`'s caller; the store cannot use its own `fo'`, since the pre's certificate row and the open's mode are at `fo`.
+- **Evidence:** btfs's port of `7d8bf0a0bb` (agent report, 2026-12-11); `dataFirstOpen0`'s hypotheses `kbStepI cl.KBc fo.IC ∗ kbSyncI cl.KBc fo.Out`.
+- **Change:** `bootFirstS`'s pre `⌜fo.IC = cl.IC ∧ fo.Out = cl.Out⌝ ∗ dataFOIn g fo ∗`; `BtFData.ok.hOpen` takes `fo.IC = cl.IC → fo.Out = cl.Out →` (internal). Discharged at `specCaseComp_lentFresh` from `dataFOIn_allocV`'s equations. Under D28 (1) the tie becomes `fo.IC = cl.ICk c ∧ fo.Out = cl.Outk c` at the open's key. No Spec or axiom change.
+- **Decision:** posted as D32 (#92 7612207565); E OK (#92 7612231743), with its discharge.
+
+### 2026-12-11 #92 D28 (1) (k2b)+(α) (d4-hSC texts): the store's client per generation, keyed by the run's names
+- **Spec:** the composition's data custody, `compKeep`/`compCode` (`robust/CompRealize.lean`), `CompCrash`'s body row, `RestartComp`'s laws (78, 93, 156, 431), `CompRN`; `DataCl` (`DataRep.lean`).
+- **Defect:** the open's step law `kbStepI (dataKB o cl) (dataICw o IC)` is false at the member's lineage client (`kbRunC := ∃ k, …`, any run) for a certificate fixed at one run's names (`srvICKF k`); the store keeps one `cl` for every run of the member. Keying per open (route (h)) fails at the restart's recovery open: the payload passes through the body (`ren j`, DataRep.lean:1955-1960) between the stale open and the recovery, and the recovery's mode (fixed at the call) would need the body's key to agree with the caller's (a `Type 1` key is not ghost-storable; (h′) fails the same way).
+- **Evidence:** read-only surveys, 2026-12-11 (reports to the lead): `bkImgAny` reads `ρ`'s data (BackendImage.lean:65-96), so no countable key; the crash laws read the payload's image at the keep's `ρo` (CrashImageKRFHolds.lean:586-612), so `∃ ρ` fails; the commit step runs at an AU's commit with no `▷` (CommitK.lean:117-119), so a later per step is not free; first start: γq/γpf are not allocated in the robust chain (only SrvRowsFromImage.lean:115-116), and step 3's named-unsaved arm (CompLaws.lean:573-612) has no `KBnone` at the generation's creation.
+- **Change:**
+  - `DataClF.atK γ κ : DataCl` (`.at γ` with `KBc := KBk γ κ`, `IC := ICk κ`, `Out := Outk κ`, the order/pre/drop through `KBk_c`); one new law `DataClF.KBkat` (discharged at `kbRunClF` by `srvKBF_at`).
+  - (α) `DataCl.KBc0` (the carried, not-yet-opened payload, `clF.KBc γ` at `atK`, with `KBc ⊢ KBc0`): `dataKBLeft`, `dataFirstLife` and the body arms holding a carried payload, and the crash leftovers, at `KBc0`; the opens re-key `KBc0 → KBc` (the first open by the caller's update from memberInvR's `KBnone`, Gap 2; the restart's first open by `RK κ D`); the recovery open and live installs at the generation's `KBc`.
+  - `CompRN` gains `γq γpf : GName`, allocated with `n` (`I_comp_boot_fresh` before `dataBootF_rows`; the restart's from SrvRowsFromImage).
+  - The running generation's store at `P.cl.atK N.γkb (C.γ, ρ, n.γq, n.γpf)`: `compKeep` (its `∃` gains `ρ : ReqNames`), `compCode` (its existing `ρ`), CompCrash.lean:70, RestartComp.lean:78/93/156/431; leftovers and `memberInvR`'s `KBnone` stay at `.at`.
+  - Unchanged: `bootFirstS`, `BtFData`, `btfIcF.law`, the restart contract, D32's tie (`cl.IC := ICk κ`), `s0SrvK`, `CompP.dirC`'s type. No Spec or axiom change.
+- **Decision:** posted (#92 7612612573, addendum 7612634000: `s0SrvK` unchanged, the M3 ρ obligation); E OK (#92 7612653221).
+
+### 2026-12-11 #92 D28 (1) (k2b)+(α) amendment C1-C3 (store key names, restart allocation order)
+- **Spec:** `CompRN`; `DataClF` (`keyOf`); compKeep/compCode/compKeepX/compCodeX, `compKCtx`, `compCrash_open`'s post;
+  `memBootR.law`, `dataBootR.law` (RestartComp).
+- **Defect:** the approved κ `(C.γ, ρ, n.γq, n.γpf)` with compCode's `∃ ρ` cannot be fixed at a restart: the data store is
+  allocated (dataBootR, RestartComp:198-209) before memBootR returns the run's `ρ` and registry `r`, while the key is an
+  exact equality `srvCKeyOf k = κ` with `k.γ = {γ with reg := r}`; and nothing in the comp chain allocated the restart's
+  `γq`/`γpf` (SrvRowsFromImage:115-116 is the old crashK path).
+- **Evidence:** SrvKeep.lean:533 (`srvKNOk`), :582-585 (`srvKeyF`: `k.ρo = ρ` at a first start); BackendImage.lean:65-100
+  (the payload reads `γ.cl`, `γ.boot` only); CompRealize.lean:225 (`compRestI`'s `∃ ρo`).
+- **Change:** C1 `CompRN` gains `ρo` (first start: the run's `ρ`; restart: `compRestI`'s `ρo`), `γq`, `γpf`; C2
+  `SrvCKey := (Cluster × boot) × ReqNames × GName × GName`, `DataClF.keyOf` (a definition field), κ :=
+  `P.cl.keyOf C.γ n.ρo n.γq n.γpf`; C3 `γq`/`γpf` allocated in `I_comp_boot_image_X`, `memBootR.law` takes
+  `monoNatAuthOwn n.γq 1 (uint.nat (metaIdxOf ws.D)) ∗ monoNatAuthOwn n.γpf 1 0`, `dataBootR.law` gains `∀ κ` and the
+  carried payload's re-key input, its store at `P.cl.atK γkb κ`. No axiom or Spec moves.
+- **Decision:** posted (#92 7612889079); E OK (#92 7612904163). C4: `memBootFK.law` takes `monoNatAuthOwn n.γq 1 0 ∗
+  monoNatAuthOwn n.γpf 1 0`, allocated in `I_comp_boot_fresh` (the first start's payload's image arm, an M5 obligation,
+  reads `γpf`'s authority): posted (#92 7612929174); E OK (#92 7612950559).
+
+### 2026-12-11 #92 D28 (1) amendment C5 (the restart's re-key at its first open, a generation mark)
+- **Spec:** `dataBootR.law` (RestartComp); `bootRestartS.kept`/`.recover`'s pre (BootRestartComp).
+- **Defect:** C3's re-key input to `dataBootR.law` (`□ ∀ D, KBc0 D D ==∗ KBk γkb κ D D`) cannot be supplied by
+  `I_comp_boot_image_X`: `P` is abstract there, and the only route, `KBrekeyI` at `RK κ D`, needs `srvKB`'s authorities,
+  which exist only once the member boot's rows do.
+- **Evidence:** RestartComp:198-209 (allocation order); BackendKeep.lean:89-96 (`srvKB` holds `monoNatAuthOwn k.γm/γf/γpf`).
+- **Change:** `dataBootR.law` keeps `∀ κ`, drops the re-key input; the restart contract's pre (`.kept`, `.recover`) gains
+  the one-shot `dataRekeyAt cl E0 D` beside `dataOpenIn`; the data store's `run false` holds the carried payload unkeyed
+  with the generation's unkeyed mark (`DataG`), spent by the restart's first open. Obligations recorded in hsc-laws:
+  `compK`'s `.crashed` `rows` carry `P.cl.RK κn ws.D` (M4); the `BtFData` instance's `S.Fx` carries the first open's
+  one-shot re-key (Gap 2). Each shown discharged when its instance is built.
+- **Decision:** posted (#92 7613073300); E OK (#92 7613082197).
 ### 2026-12-11 #92 D29 (d26b, hSC): D26 (2a) does not cover the not-born crash that loses a made snapshot directory
 - **Spec:** D26 route (b) part (2a) (#92 7609291060, approved with S1 by E 7610259402): `dataImgG` bare `cl.imgC`; the
   store's not-born rows keep `snapDirRaw … cl.imgC Rm` with the snapshot map's authority; `I_comp.proto`'s `.fresh` arm

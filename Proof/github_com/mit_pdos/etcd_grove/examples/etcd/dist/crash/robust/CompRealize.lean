@@ -104,6 +104,14 @@ structure CompRN (GF : BundledGFunctors) where
   `raftState init`; `newRaftNode` lends that state to raft's node (`rnDurK_alloc_fresh`) and sets the receipt `true`,
   one half in `compX.unborn` in place of the state, the other in arm (i)'s not-born form. -/
   γrl : GName
+  /-- (#92 D28 (1) C1, E #92 7612904163) **The writer of the image the generation's payload reads** (the keep slot's
+  `k.ρo`): at a first start the run's own names (`srvKeyF`), at a restart the image's writer (`compRestI`'s). -/
+  ρo : ReqNames
+  /-- (#92 D28 (1) C1/C3/C4, E #92 7612904163, 7612950559) **The run's floors**: the stored index's lower bounds `γq`
+  and the persisted-index floor `γpf` (what the payload's commit certificate and sync output are written in), allocated
+  with `n` (their authorities go to the member boot, `memBootR.law`/`memBootFK.law`). -/
+  γq : GName
+  γpf : GName
 
 /-- (hKBnone (C′), coordinator-E #84 7589932522, 7589978449, 7590109487, 7590119775, 7590302125, 7590316133; ledger
 "hKBnone") **The data client as a family over a lineage name `γ`**: `DataCl`'s fields, the payload `KBc` and the
@@ -150,6 +158,14 @@ structure DataClF (GF : BundledGFunctors) where
   hKBkt : ∀ γ c Dl Dc, Timeless (KBk γ c Dl Dc)
   KBk_c : ∀ γ c Dl Dc, KBk γ c Dl Dc ⊢ KBc γ Dl Dc
   KBc_k : ∀ γ Dl Dc, KBc γ Dl Dc ⊢ ∃ c, KBk γ c Dl Dc
+  /-- (#92 D28 (1) (k2b), E #92 7612653221) **The keyed payload read at either of its data** (`KBat` at the run's
+  names): the generation client's `KBat` (`atK`). Witness: `kbRunK_at` (`srvKBF_at`). -/
+  KBkat : ∀ γ c (Dl Dc D : backend.Data), D = Dl ∨ D = Dc → KBk γ c Dl Dc ⊢ KBk γ c D D
+  /-- (#92 D28 (1) C2, E #92 7612904163) **The key of a generation's run** (a definition, not a law): from raft's names,
+  the writer of the image the generation's payload reads (`CompRN.ρo`), and the run's two floors (`CompRN.γq`,
+  `CompRN.γpf`). At the member: `((γ.cl, γ.boot), ρo, γq, γpf)` (the registry `reg` is not read by the payload, and a
+  restart allocates it after its data store). -/
+  keyOf : SrvRaft → ReqNames → GName → GName → Key
   /-- (#92 D28 (1)) an open's commit certificate and sync output at the run's names `c` -/
   ICk : Key → backend.Data → backend.Data → IProp GF
   Outk : Key → backend.Data → IProp GF
@@ -175,12 +191,41 @@ abbrev DataClF.at {GF : BundledGFunctors} (F : DataClF GF) (γ : GName) : DataCl
   C := F.C
   IC := F.IC
   Out := F.Out
+  KBc0 := F.KBc γ
+  hKBc0t := F.hKBt γ
+  KBc_0 := fun _ _ => .rfl
   KBord := F.KBord γ
   KBnone := F.KBnone γ
-  KBpre := F.KBpre γ
+  KBpre0 := F.KBpre γ
   KBown := F.KBown γ
   hKOt := F.hKOt γ
-  KBdrop := F.KBdrop γ
+  KBdrop0 := F.KBdrop γ
+  hKNt := F.hKNt γ
+
+/-- (#92 D28 (1) (k2b), E #92 7612653221) **The component's client of one generation, at the run's names `κ`**: `.at γ`
+with the payload keyed (`KBc := KBk γ κ`) and the open's certificate and sync output at `κ` (`ICk κ`, `Outk κ`), so that
+every open of the generation (the first, the restart's, the recovery's, the live installs) steps one payload at one
+run's names; the carried payload `KBc0` stays the lineage's `KBc γ` (what a crash leaves and the next generation
+re-keys at its opens, `KBrekeyN`/`KBrekeyI`). Order, pre-image and drop through `KBk_c`. -/
+abbrev DataClF.atK {GF : BundledGFunctors} (F : DataClF GF) (γ : GName) (κ : F.Key) : DataCl GF where
+  KBc := F.KBk γ κ
+  imgC := F.imgC
+  idx := F.idx
+  hKBt := F.hKBkt γ κ
+  hImgT := F.hImgT
+  KBat := F.KBkat γ κ
+  KBc0 := F.KBc γ
+  hKBc0t := F.hKBt γ
+  KBc_0 := F.KBk_c γ κ
+  C := F.C
+  IC := F.ICk κ
+  Out := F.Outk κ
+  KBord := fun Dl Dc => (F.KBk_c γ κ Dl Dc).trans (F.KBord γ Dl Dc)
+  KBnone := F.KBnone γ
+  KBpre0 := F.KBpre γ
+  KBown := F.KBown γ
+  hKOt := F.hKOt γ
+  KBdrop0 := F.KBdrop γ
   hKNt := F.hKNt γ
 
 /-- **The member's parameters of the components**: the data component's client (`cl`), the WAL area of a generation
@@ -766,6 +811,20 @@ def compDiskF (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
     dataIdle L N.c (P.cl.at N.γkb) false d ∗ dataCarry L N.c (P.cl.at N.γkb) false d ∗ dataFresh N.c.γf (1 : Qp).half b ∗
     compRestF C id ∗ (compFirstRows a N.c.dd ∨ compLeftRows a N.c.dd))
 
+/-- (#92 D28 (1) (α)) **What a crash carries reads no generation key**: the carry, the idle rows and the window's carry
+read the client's carried payload `KBc0`, its index, lifecycle context and owner side, the same at `atK γ κ` as at
+`.at γ` (definitionally). -/
+theorem dataCarry_atK (F : DataClF GF) (γ : GName) (κ : F.Key) (L : GooseLocalGS GF) (c : DataN) (b : Bool)
+    (d : DataAbs) : dataCarry L c (F.atK γ κ) b d ⊣⊢ dataCarry L c (F.at γ) b d := .rfl
+
+theorem dataIdle_atK (F : DataClF GF) (γ : GName) (κ : F.Key) (L : GooseLocalGS GF) (c : DataN) (b : Bool)
+    (d : DataAbs) : dataIdle L c (F.atK γ κ) b d ⊣⊢ dataIdle L c (F.at γ) b d := .rfl
+
+theorem dataCarryAt_atK (F : DataClF GF) (γ : GName) (κ : F.Key) (L : GooseLocalGS GF) (c : DataN) (g : DataG)
+    (ph : Perennial.EtcdGrove.Robust.DataPh) (b : Bool) (d : DataAbs) :
+    Perennial.EtcdGrove.Robust.dataCarryAt L c (F.atK γ κ) g ph b d ⊣⊢
+      Perennial.EtcdGrove.Robust.dataCarryAt L c (F.at γ) g ph b d := .rfl
+
 /-- **The disk at an image `ws`**: the components at rest with `absOf ws.S … = .image ws` (the WAL's saved arm, the
 data at rest for a born member), the birth's persistent exports, and the image's non-area rows at `ws`. The data
 component's roots are the WAL area's (`N.c.R = a.R`, as `compDiskF`). (Ruling (A), applied by H7-walarm 2026-12-09)
@@ -836,7 +895,7 @@ def compKeep (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
   iprop(memberCrash.memberClusterFacts C ∗
     ∃ (N : CompN) (n : CompRN GF) (γt γtw γtm : GName),
       ⌜N.c.dd = cfg.DataDir' ∧ P.walA L n.a ∧ N.c.R = n.a.R ∧ compGeo N.c n.a ∧ n.g.γbn = n.γbn ∧ n.g.γpn = n.γpn⌝ ∗
-      isDataStore N.c (P.cl.at N.γkb) n.g γt ∗ token (GF := GF) γt ∗
+      isDataStore N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf)) n.g γt ∗ token (GF := GF) γt ∗
       walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(walRepR n.a n.γk n.γhw n.γhw2 n.γnm n.γds w ∗ compWalLife N.γwf n.γbn n.γpn n.g.γwt w))
         (token (GF := GF) γtw) ∗ Perennial.EtcdGrove.Robust.walAreaInv n.a ∗ compIdsK C id N.c.γd n.γbn L ∗ token (GF := GF) γtw ∗
       memberInvR (compX C id N.c n.g n.γrl) P.cl.C ((P.cl.at N.γkb).KBnone) (P.cl.KBshot N.γkb) N.γwf N.c.γf γtm n.γnm n.γhw n.γds ∗ token (GF := GF) γtm ∗
@@ -851,7 +910,7 @@ def compCode (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
   iprop(∃ (N : CompN) (n : CompRN GF) (γt γtw r : GName) (dsd : DirState) (ρ : ReqNames) (E₀ : apply.AEnv GF),
     ⌜N.c.dd = cfg.DataDir' ∧ slotDirOf C.ctxs ds dsd ∧ memberNmOk C.γk ρ ∧ srvModeOk dsd ρ.rd.kv ∧
       ρ.rd.raft = ⟨{ C.γ with reg := r }, [], W64 0⟩ ∧ ρ.rd.kv.au = false⌝ ∗
-    isDataStore N.c (P.cl.at N.γkb) n.g γt ∗
+    isDataStore N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf)) n.g γt ∗
     walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(walRepR n.a n.γk n.γhw n.γhw2 n.γnm n.γds w ∗ compWalLife N.γwf n.γbn n.γpn n.g.γwt w))
       (token (GF := GF) γtw) ∗ Perennial.EtcdGrove.Robust.walAreaInv n.a ∗
     P.dirC L N n ρ dsd ∗

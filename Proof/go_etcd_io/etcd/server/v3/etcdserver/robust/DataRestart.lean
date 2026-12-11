@@ -131,7 +131,8 @@ theorem dataDbName_share (L : GooseLocalGS GF) (c : DataN) (jd J i0 : Ino) (hjd 
   iexact Hn2
 
 /-- **`dataBoot_born`**: at the next generation `L`, from the crash law's born output at `d` (`dataIdle … true d`,
-`dataCarry … true d`, which carries the client's payload at the backend's data `D`, D1), the generation's shared
+`dataCarry … true d`, which carries the client's payload at the backend's data `D`, D1, unkeyed: `KBc0`; #92 D28 (1)
+(α): re-keyed by the restart's first open, `dataBkClosed_key`), the generation's shared
 invariant (the carry's `dbLive D`, D7, 2026-12-09: until then a premise `D ≠ ∅`; it refutes `dataBkLeft`'s torn-`init`
 arm), allocate the
 data store of a new generation `g` at `run false` (the backend closed; `g` holds the payload pair `γdb` and the shot `γk`, D2;
@@ -231,6 +232,8 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
   imod ghostVar_alloc (GF := GF) ((x, D) : Nat × backend.Data) with ⟨%γdt, Hdt⟩
   icases ghostVar_split_half γdt (1 : Qp) ((x, D) : Nat × backend.Data) $$ Hdt with ⟨Hdt1, Hdt2⟩
   imod dghostVar_alloc (GF := GF) false with ⟨%γrt, Hrt⟩
+  -- (#92 D28 (1) C5) the unkeyed mark, unshot, in the closed payload (the restart's first open shoots it)
+  imod dghostVar_alloc (GF := GF) false with ⟨%γuk, Huk⟩
   imod dghostVar_alloc (GF := GF) (some i0 : Option Ino) with ⟨%γk', Hk⟩
   imod dghostVar_persist γk' 1 (some i0 : Option Ino) $$ Hk with #Hk
   imod dghostVar_alloc (GF := GF) (some γk : Option GName) with ⟨%γps, Hps⟩
@@ -249,7 +252,7 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
     with ⟨%γdr, -⟩
   -- (H7-dataB) a first start's open names: fresh, unused at a restart
   imod token_alloc (GF := GF) with ⟨%γfo, -⟩
-  let g : DataG := ⟨γps, γpr, γpk, γk', γdb, γa, γv, γdr, γbn, γpn, γwt, γtk, γfo, γdt, γrt, γlt⟩
+  let g : DataG := ⟨γps, γpr, γpk, γk', γdb, γa, γv, γdr, γbn, γpn, γwt, γtk, γfo, γdt, γrt, γlt, γuk⟩
   -- the born arm's floor (`dataFloorT`) from the carry's strict one
   icases dataFloorA_T c cl g x x noRec (Nat.le_refl x) $$ [Hx Htb Hlt] with Hx
   · iframe Hx
@@ -278,7 +281,7 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
       iapply BigSepM.bigSepM_empty.2; iempintro
   -- the store
   imod inv_alloc dataN E iprop(dataRep c cl g ∨ (crashed (hC := (atCtxD L).goose_crashGS) ∗ token γt))
-    $$ [Hx Hsp Hdn Hv1 Hf HKB Hdb Hdt1 Hdt2 Htk Ha1 Hrt] with #Hst
+    $$ [Hx Hsp Hdn Hv1 Hf HKB Hdb Hdt1 Hdt2 Htk Ha1 Hrt Huk] with #Hst
   · inext
     ileft
     iunfold dataRep
@@ -296,13 +299,20 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
       iframe Hdn
       iunfold dataView
       iexact Hv1
-    isplitl [Hf HKB Hdb Hdt2]
+    isplitl [Hf HKB Hdb Hdt2 Huk]
     · simp only [dataBkRun, Bool.false_eq_true, ↓reduceIte]
       isplitr; · ipureintro; simp
       iunfold dataBkClosed
       iframe Hf
-      iapply dataKB_intro g.o cl x D hxD
-      iframe Hdb HKB Hdt2
+      -- (#92 D28 (1) C5) the carried payload unkeyed, with the unshot mark
+      iright
+      iunfold dataKBun
+      iframe Hdb HKB Huk
+      iunfold dataKBTie
+      iexists (x, D)
+      iframe Hdt2
+      ipureintro
+      exact ⟨hxD, hxD, fun h => ⟨h, h⟩⟩
     isplitl [Hdt1]
     · iexact Hdt1
     isplitl [Htk]
@@ -375,7 +385,7 @@ keep (`dataBkOpen`: the commit invariant's pin, its token and a credit), is the 
 state (the open changes no durable state). -/
 theorem dataRunOpen_split (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) :
     dataBodyAt c cl g d (.run false) ⊢
-      ∃ (J i0 : Ino) (Dl : backend.Data), ⌜d.db = some Dl⌝ ∗ dataBkClosed g.o cl i0 Dl ∗
+      ∃ (J i0 : Ino) (Dl : backend.Data), ⌜d.db = some Dl⌝ ∗ dataBkClosed g g.o cl i0 Dl ∗
         dataView g (.run false, J, i0) ∗
         (dataBkOpen g g.o i0 -∗ dataView g (.run true, J, i0) -∗ dataBodyAt c cl g d (.run true)) := by
   simp only [dataBodyAt]

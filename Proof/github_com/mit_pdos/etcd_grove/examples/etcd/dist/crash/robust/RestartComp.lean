@@ -75,7 +75,7 @@ def compKeepX (RP : RestartP) (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.co
   iprop(memberCrash.memberClusterFacts C ∗
     ∃ (N : CompN) (n : CompRN etcdDistGF) (γt γtw γtm : GName),
       ⌜N.c.dd = cfg.DataDir' ∧ P.walA L n.a ∧ N.c.R = n.a.R ∧ compGeo N.c n.a ∧ n.g.γbn = n.γbn ∧ n.g.γpn = n.γpn⌝ ∗
-      isDataStore N.c (P.cl.at N.γkb) n.g γt ∗ token (GF := etcdDistGF) γt ∗
+      isDataStore N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf)) n.g γt ∗ token (GF := etcdDistGF) γt ∗
       walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(RP.Rw L n.a n.γk n.γhw n.γhw2 n.γnm n.γds w ∗ compWalLife N.γwf n.γbn n.γpn n.g.γwt w))
         (token (GF := etcdDistGF) γtw) ∗ Perennial.EtcdGrove.Robust.walAreaInv n.a ∗ compIdsK C id N.c.γd n.γbn L ∗
         token (GF := etcdDistGF) γtw ∗
@@ -90,7 +90,7 @@ def compCodeX (RP : RestartP) (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.co
       (E₀ : apply.AEnv etcdDistGF),
     ⌜N.c.dd = cfg.DataDir' ∧ slotDirOf C.ctxs ds dsd ∧ memberNmOk C.γk ρ ∧ srvModeOk dsd ρ.rd.kv ∧
       ρ.rd.raft = ⟨{ C.γ with reg := r }, [], W64 0⟩ ∧ ρ.rd.kv.au = false⌝ ∗
-    isDataStore N.c (P.cl.at N.γkb) n.g γt ∗
+    isDataStore N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf)) n.g γt ∗
     walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(RP.Rw L n.a n.γk n.γhw n.γhw2 n.γnm n.γds w ∗ compWalLife N.γwf n.γbn n.γpn n.g.γwt w))
       (token (GF := etcdDistGF) γtw) ∗ Perennial.EtcdGrove.Robust.walAreaInv n.a ∗
     P.dirC L N n ρ dsd ∗
@@ -124,12 +124,12 @@ abbrev walBootR.law (RP : RestartP) : Prop :=
 and `notCrashed` give `isDataStore` with its token and the client's side; the generation's birth mark `walBornG γbn`
 (`walBootR.law`'s export) names the store's guard `g.γbn` ((a′), H7-d11 2026-12-09). -/
 abbrev dataBootR.law (RP : RestartP) (P : CompP etcdDistGF) : Prop :=
-  ∀ (L : GooseLocalGS etcdDistGF) (c : DataN) (γkb : GName) (d : DataAbs) (γbn γpn γwt : GName),
+  ∀ (L : GooseLocalGS etcdDistGF) (c : DataN) (γkb : GName) (κ : P.cl.Key) (d : DataAbs) (γbn γpn γwt : GName),
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
     (⊢ dataIdle L c (P.cl.at γkb) true d -∗ dataCarry L c (P.cl.at γkb) true d -∗ £ 1 -∗ notCrashed (hC := L.goose_crashGS) -∗
       Perennial.EtcdGrove.Robust.walBornG γbn ={⊤ \ ↑memberRobustN}=∗
       notCrashed (hC := L.goose_crashGS) ∗ ∃ (g : DataG) (γt : GName), ⌜g.γbn = γbn ∧ g.γpn = γpn ∧ g.γwt = γwt⌝ ∗
-        isDataStore c (P.cl.at γkb) g γt ∗ token (GF := etcdDistGF) γt ∗ RP.Dc c g γt d)
+        isDataStore c (P.cl.atK γkb κ) g γt ∗ token (GF := etcdDistGF) γt ∗ RP.Dc c g γt d)
 
 /-- **(member level) The member's boot at an image** (`slot_boot`'s `.image` arm without the keep slot, plus the
 member invariant at its born arm): (2)'s premises, the image rows, the protocol state, the birth's exports, the stores'
@@ -153,7 +153,7 @@ abbrev memBootR.law (RP : RestartP) (C : MemberCl) (cfg : go_etcd_io.etcd.server
       walSaved N.γwf md -∗ dataBorn N.c.γf -∗ RP.Wc n.a n.γk n.γhw n.γhw2 n.γw n.o w -∗ RP.Dc N.c n.g γt d -∗
       -- (#92 7607355847, P1) the two stores and the WAL area, persistent, for the custody's `.crashed` arm
       -- (`compKCtx`), which names them beside the member invariant and the slot this law allocates
-      isDataStore N.c (P.cl.at N.γkb) n.g γt -∗
+      isDataStore N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf)) n.g γt -∗
       walStore (L := atCtx L) walStoreN n.γw (fun w' => iprop(RP.Rw L n.a n.γk n.γhw n.γhw2 n.γnm n.γds w' ∗
         compWalLife N.γwf n.γbn n.γpn n.g.γwt w')) (token (GF := etcdDistGF) γtw) -∗
       Perennial.EtcdGrove.Robust.walAreaInv n.a -∗ £ 2 -∗
@@ -162,7 +162,10 @@ abbrev memBootR.law (RP : RestartP) (C : MemberCl) (cfg : go_etcd_io.etcd.server
       Perennial.EtcdGrove.Robust.walHdlQ n.γhw -∗ Perennial.EtcdGrove.Robust.walHdlQ n.γhw2 -∗
       -- (finding 9 (a), coordinator-E #84 7584437000) the not-born raft state's receipt, whole and unlent, for the
       -- slot's arm (ii) (the boot allocates it)
-      ghostVar n.γrl (1 : Qp) false
+      ghostVar n.γrl (1 : Qp) false -∗
+      -- (#92 D28 (1) C3, E #92 7612904163) the run's floors' authorities (the boot allocates them with `n`): the
+      -- stored index's at the image's index, the persisted index's at `0`
+      monoNatAuthOwn n.γq 1 (uint.nat (Perennial.EtcdGrove.bkImage.metaIdxOf ws.D)) -∗ monoNatAuthOwn n.γpf 1 0
       ={⊤ \ ↑memberRobustN}=∗
       ∃ (r γtm γs : GName) (dsd : DirState) (ρ : ReqNames) (E₀ : apply.AEnv etcdDistGF),
         ⌜slotDirOf C.ctxs (.image ws) dsd ∧ memberNmOk C.γk ρ ∧ srvModeOk dsd ρ.rd.kv ∧
@@ -196,18 +199,26 @@ theorem I_comp_boot_image_X (RP : RestartP) (C : MemberCl) (cfg : go_etcd_io.etc
   imod token_alloc (GF := etcdDistGF) with ⟨%γwt, -⟩
   imod (hW L a wa N.γwf md γwt) $$ Hwr Hct Hai Hws Hl1 Hnc
     with ⟨Hnc, -, %γk, %γhw, %γhw2, %γnm, %γds, %γwa, %γtw, %γbn, %γpn, %o, #Hwst, Htw, Hwc, #Hbn, Hhq, Hhq2⟩
-  imod (hD L N.c N.γkb da γbn γpn γwt) $$ Hdi Hdc Hl1' Hnc Hbn with ⟨Hnc, %g, %γt, %hgbn, #Hdst, Htt, Hdcl⟩
+  -- (#92 D28 (1) C1/C3) the generation's key: the image's writer (`compRestI`'s `ρo`) and the run's floors, fresh
+  iunfold compRestI at Hrest
+  icases Hrest with ⟨%ρo, Hrest⟩
+  ihave Hrest : iprop(compRestI C id γm w.σ w.D w.S) $$ [Hrest]
+  · iunfold compRestI; iexists ρo; iexact Hrest
+  imod mono_nat_own_alloc (GF := etcdDistGF) (uint.nat (Perennial.EtcdGrove.bkImage.metaIdxOf w.D)) with ⟨%γq, Hqa, -⟩
+  imod mono_nat_own_alloc (GF := etcdDistGF) 0 with ⟨%γpf, Hpfa, -⟩
+  imod (hD L N.c N.γkb (P.cl.keyOf C.γ ρo γq γpf) da γbn γpn γwt) $$ Hdi Hdc Hl1' Hnc Hbn
+    with ⟨Hnc, %g, %γt, %hgbn, #Hdst, Htt, Hdcl⟩
   obtain ⟨hgb, hgp, hgw⟩ := hgbn
-  rcases g with ⟨g1, g2, g3, g4, g5, g6, g7, g8, γbn', γpn', γwt', γtk', g13, g16, g17, g18⟩ -- (H7-dataB's open names; D10 γdt, applied by H7)
+  rcases g with ⟨g1, g2, g3, g4, g5, g6, g7, g8, γbn', γpn', γwt', γtk', g13, g16, g17, g18, g19⟩ -- (H7-dataB's open names; D10 γdt, applied by H7)
   simp only at hgb hgp hgw
   subst hgw
-  let g : DataG := ⟨g1, g2, g3, g4, g5, g6, g7, g8, γbn', γpn', γwt', γtk', g13, g16, g17, g18⟩ -- (H7-dataB's open names; D10 γdt, applied by H7)
+  let g : DataG := ⟨g1, g2, g3, g4, g5, g6, g7, g8, γbn', γpn', γwt', γtk', g13, g16, g17, g18, g19⟩ -- (H7-dataB's open names; D10 γdt, applied by H7)
   -- the stores' names (P-C2); the slot's name `γs` is the member boot's (`memBootR.law` allocates it)
   -- (finding 9 (a)) the not-born raft state's receipt, allocated whole and unlent
   imod ghostVar_alloc (GF := etcdDistGF) false with ⟨%γrl, Hrl⟩
-  let n0 : CompRN etcdDistGF := ⟨a, γwa, γk, γhw, γhw2, γnm, γds, o, g, γwa, γbn, γpn, γrl⟩
+  let n0 : CompRN etcdDistGF := ⟨a, γwa, γk, γhw, γhw2, γnm, γds, o, g, γwa, γbn, γpn, γrl, ρo, γq, γpf⟩
   imod (hM L γm w N n0 wa da md γt γtw hdd habs) $$ Hpp Hcf Hnb Hrest Hp Hws Hdb Hwc Hdcl Hdst Hwst Hai Hl2 Hhq Hhq2
-    Hrl
+    Hrl Hqa Hpfa
     with ⟨%r, %γtm, %γs, %dsd, %ρ, %E₀, %hpure, Hminv, Htm, Hsk, Hts, Hdir, #Hsrl, Hids, Hkv⟩
   imodintro
   iframe Hnc
@@ -428,7 +439,7 @@ is persistent at the instance, `s0SrvK`; `memBootFK_compPK` takes that as `hSKp`
 def compKCtx (C : MemberCl) (id : w64) (N : CompN) (cl : DataClF GF) (n : CompRN GF)
     (srvK : CompN → CompRN GF → IProp GF) : IProp GF :=
   -- (#92 P8 extension, 7608547864) the data store's snapshot map is the member's at `C.γ` (`compDiskI`'s), at both arms
-  iprop(⌜C.γ.snapLoc id = some N.c.γd⌝ ∗ ∃ γt γtw γtm : GName, isDataStore N.c (cl.at N.γkb) n.g γt ∗
+  iprop(⌜C.γ.snapLoc id = some N.c.γd⌝ ∗ ∃ γt γtw γtm : GName, isDataStore N.c (cl.atK N.γkb (cl.keyOf C.γ n.ρo n.γq n.γpf)) n.g γt ∗
     walStore (L := hG.goose_localGS) walStoreN n.γw (fun w => iprop(Perennial.EtcdGrove.Robust.walRepR n.a n.γk n.γhw
         n.γhw2 n.γnm n.γds w ∗ compWalLife N.γwf n.γbn n.γpn n.g.γwt w)) (token γtw) ∗
     Perennial.EtcdGrove.Robust.walAreaInv n.a ∗
@@ -534,7 +545,7 @@ def compK (C : MemberCl) (N : CompN) (cl : DataClF GF) (n : CompRN GF) (srvK : C
               -- (#92 H7-gnm, fix (A), applied by H7 2026-12-09) the WAL disjunct: the store's named mark (`walBootF`
               -- mints it on a durably named blank WAL), which `Exist`'s `false` pin refutes (`walCheckedF_noMark`)
               iprop(∃ i : Nat, Perennial.EtcdGrove.Robust.walNamedMark n.γnm i)) ∗
-            Perennial.EtcdGrove.Robust.dataCodeF N.c (cl.at N.γkb) n.g d) ∗
+            Perennial.EtcdGrove.Robust.dataCodeF N.c (cl.atK N.γkb (cl.keyOf C.γ n.ρo n.γq n.γpf)) n.g d) ∗
           SW n.γs ∗ compKCtx C id N cl n srvK ∗
           -- (#92 D8/P8) at a lent first start, the call's raft names are the member's: `newRaftNode`'s lent start
           -- (`compLend`'s `γr.cl = C.γ.cl`) and `NewServer`'s snapshot directory (`wp_proofLent`'s

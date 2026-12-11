@@ -146,7 +146,7 @@ theorem dataIdle_crash_born (Q : OsState → OsState → Prop) (L L' : GooseLoca
     iframe Hsp' Hdn' Hcall' Hraw'
     unfold dataBkLeft; ileft; iexact Hf
   isplitl [Hborn HKB Hx]
-  · iapply dataCarry_born L L' c cl (d' := d) hD0 hlive x hx.1
+  · iapply dataCarry_born0 L L' c cl (d' := d) hD0 hlive x hx.1
     iframe Hborn HKB Hx
   simp only [List.append_assoc, List.singleton_append]; iexact Hr
 

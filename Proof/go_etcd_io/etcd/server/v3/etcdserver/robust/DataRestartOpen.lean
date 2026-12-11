@@ -106,8 +106,15 @@ def dataFx (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataN) (cl
 a restart's opens at the generation's `g.o`, a live install's at its new open's. -/
 def dataROpenW (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) (J i0 : Fs.Ino) (D : backend.Data)
     (γo : GName) (n : DataO) : IProp GF :=
-  iprop(isDataStore c cl g γt ∗ dataBorn c.γf ∗ ghostVar g.γa (1 : Qp).half d ∗ dataView g (.ropen γo n, J, i0) ∗
-    dataPinK g.γpr (i0, D, γo, n) ∗ ⌜d.pend = none ∨ d.pend = d.db⌝)
+  iprop(isDataStore c cl g γt ∗ dataBorn c.γf ∗ dataUkShot g ∗ ghostVar g.γa (1 : Qp).half d ∗
+    dataView g (.ropen γo n, J, i0) ∗ dataPinK g.γpr (i0, D, γo, n) ∗ ⌜d.pend = none ∨ d.pend = d.db⌝)
+
+/-- (#92 D28 (1) C5, E #92 7613082197) **The restart's first open's key input**: code's one-shot re-key of the boot's
+unkeyed payload at the backend's data `D` (the restart contract's `dataRekeyAt`), or the generation's shot once spent
+(the recovery's second open, from `dataQrJ`). -/
+abbrev dataUkIn (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (cl : DataCl GF) (g : DataG)
+    (D : backend.Data) : IProp GF :=
+  iprop(dataRekeyAt cl (((((⊤ : CoPset) \ ↑(dbNs (dataBkPath cfg))) \ ↑Fs.osN) \ ↑Fs.osShN) \ ↑dataN) D ∨ dataUkShot g)
 
 /-- **The first open's update output** (`specRestartAtM`'s `Qu0`; `srvCodeQc`'s analogue): the witness and a quarter of
 the claim on `db` of `J`. -/
@@ -138,7 +145,7 @@ commits included (`dataRen_step`): `dataRecD` forgets it. (D26 (b) D3, #92 76092
 fragment `dataRegAt c j Ds` is gone with the registry `γs`: a lent take's mark carries the image's data. -/
 def dataQrJ (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) (J : Fs.Ino) (j : w64)
     (Ds : backend.Data) (is : Fs.Ino) : IProp GF :=
-  iprop(isDataStore c cl g γt ∗ dataBorn c.γf ∗
+  iprop(isDataStore c cl g γt ∗ dataBorn c.γf ∗ dataUkShot g ∗
     (∃ Dn : backend.Data, ghostVar g.γa (1 : Qp).half (dataRenPend { d with db := some Dn } Ds)) ∗
     dataView g (.ren j, J, is))
 
@@ -746,7 +753,7 @@ theorem dataOpenGlueG (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
     (hQu : ∀ x : Option (Nat × Nat × Fs.Ino) × Fs.Ino, x.2 = i0 → dataQu0 c cl g γt d J i0 D γo x ⊢ Qu x)
     (Pn : Fs.NamesH → IProp GF) :
     isDataStore c cl g γt ∗ ghostVar g.γa (1 : Qp).half d ∗ dataBorn c.γf ∗ dataView g (.run false, J, i0) ∗
-      token γo ∗ £ 3 ⊢
+      token γo ∗ £ 3 ∗ dataUkIn cfg cl g D ⊢
       dataOpenUpdG (dataBkPath cfg) J i0 D (dataKB g.o cl) (dataICw g.o IC) (dataOutw g.o Out) gic gout γo Qu Pn := by
   obtain ⟨cf, hcf0⟩ := hfs
   -- the program's instances are the ones in scope (`FsCtx` is a subsingleton)
@@ -763,11 +770,11 @@ theorem dataOpenGlueG (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
     rw [threeQuarters_half']
     exact Fs.osNames_frac (L := hG.goose_localGS) J (.only [go!"db"]) (1 : Qp).half Qp.quarter hh
   simp only [dataOpenUpdG, onFs_eq]
-  iintro ⟨Hs, Ha, Hb, Hvw, Ht, Hlc⟩ %h %P %W %Pk %hi - Hq
+  iintro ⟨Hs, Ha, Hb, Hvw, Ht, Hlc, Huk⟩ %h %P %W %Pk %hi - Hq
   iapply Fs.osAUnc_coiter _ _ _ iprop(isDataStore c cl g γt ∗ ghostVar g.γa (1 : Qp).half d ∗ dataBorn c.γf ∗
-      dataView g (.run false, J, i0) ∗ token γo ∗ £ 3 ∗
-      Fs.osNames J (.only [go!"db"]) (DFrac.own Qp.quarter) h) _ $$ [] [$Hs $Ha $Hb $Hvw $Ht $Hlc $Hq]
-  iintro !> ⟨#Hs, Ha, #Hb, Hvw, Ht, Hlc, Hq⟩
+      dataView g (.run false, J, i0) ∗ token γo ∗ £ 3 ∗ dataUkIn cfg cl g D ∗
+      Fs.osNames J (.only [go!"db"]) (DFrac.own Qp.quarter) h) _ $$ [] [$Hs $Ha $Hb $Hvw $Ht $Hlc $Huk $Hq]
+  iintro !> ⟨#Hs, Ha, #Hb, Hvw, Ht, Hlc, Huk, Hq⟩
   unfold Fs.osAUncPre
   iintro Hnc
   iunfold isDataStore at Hs
@@ -806,6 +813,9 @@ theorem dataOpenGlueG (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
     rw [hdb] at h1
     exact (Option.some.inj h1).symm
   subst hDl
+  -- (#92 D28 (1) C5) the closed payload keyed: the boot's unkeyed payload by code's one-shot, which leaves the shot
+  imod dataBkClosed_key g g.o cl _ _ $$ [HK Huk] with ⟨HK, #Hsh⟩
+  · iframe HK Huk
   iunfold dataDbName at Hdn
   icases Hdn with ⟨%hfs', %h', Hn2, #Hcrn⟩
   icases Fs.osNames_agree J (.only [go!"db"]) _ _ h' h $$ Hn2 Hq with %hh
@@ -847,12 +857,16 @@ theorem dataOpenGlueG (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
       isimp only [dataBkRun, Bool.false_eq_true, ↓reduceIte]
       isplitr; · ipureintro; simp
       iunfold dataBkClosed
-      iframe Hf HK
+      iframe Hf
+      ileft
+      iframe HK Hsh
     imodintro
     try dsimp only
     iframe Ha Hvw Ht Hlc Hq Hb
     iunfold isDataStore
     iframe Hinv HH
+    iright
+    iexact Hsh
   · -- commit: the record pinned, the body at `ropen`
     iintro %xx
     rcases xx with ⟨_ | ⟨y, s, ii⟩, i'⟩
@@ -905,7 +919,7 @@ theorem dataOpenGlueG (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
       isplitl [Ha Hvw]
       · iunfold dataROpenW
         iunfold isDataStore
-        iframe Hinv HH Hb Ha Hvw Hpin
+        iframe Hinv HH Hb Hsh Ha Hvw Hpin
         ipureintro
         rcases htie.1.2 with ⟨hp, -⟩ | hp
         · exact Or.inl hp
@@ -922,7 +936,7 @@ theorem dataOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : 
     (Out : backend.Data → IProp GF) (gic gout γo : GName) (hdb : d.db = some D)
     (hfs : ∃ cf, theFs GF = some cf) :
     isDataStore c cl g γt ∗ ghostVar g.γa (1 : Qp).half d ∗ dataBorn c.γf ∗ dataView g (.run false, J, i0) ∗
-      token γo ∗ £ 3 ⊢
+      token γo ∗ £ 3 ∗ dataUkIn cfg cl g D ⊢
       dataOpenUpd cfg c cl g γt d J i0 D IC Out gic gout γo :=
   dataOpenGlueG cfg c cl g γt d J i0 D IC Out gic gout γo hdb hfs _ (fun _ _ => .rfl) _
 
@@ -932,12 +946,12 @@ theorem dataOpen0 (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : Dat
     (γt : GName) (d : DataAbs) (J i0 : Fs.Ino) (D : backend.Data) (IC : backend.Data → backend.Data → IProp GF)
     (Out : backend.Data → IProp GF) (gic gout γo : GName) (dsn : GoString)
     (hnf : cfg.UnsafeNoFsync' = false) (hdst : dataBkPath cfg = child dsn go!"db") (hdb : d.db = some D) :
-    dataFx cfg c cl g γt d J i0 IC Out gic gout γo ⊢
+    dataFx cfg c cl g γt d J i0 IC Out gic gout γo ∗ dataUkIn cfg cl g D ⊢
       ∀ (P : BParams) (W Pk : BNames → IProp GF),
         newFileM (dataBkPath cfg) cfg.UnsafeNoFsync' D (dataQu0 c cl g γt d J i0 D γo)
           (fun x => iprop(⌜x.2 = i0⌝ ∗ dataQc0 cfg c cl g γt d J i0 D γo)) P W Pk
           (dataMd g cl IC Out gic gout γo) := by
-  iintro Hfx
+  iintro ⟨Hfx, Huk⟩
   iunfold dataFx at Hfx
   icases Hfx with ⟨Hcl, Hin⟩
   iunfold dataClientR at Hcl
@@ -948,8 +962,8 @@ theorem dataOpen0 (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : Dat
   · iintro %P %W %Pk
     isimp only [nameAtFQJ, onFs_none hfs] at Hn
     iexfalso; iexact Hn
-  ihave Hupd := dataOpenGlue cfg c cl g γt d J i0 D IC Out gic gout γo hdb ⟨cf, hfs⟩ $$ [Hs Ha Hb Hvw Ht Hlc]
-  · iframe Hs Ha Hb Hvw Ht Hlc
+  ihave Hupd := dataOpenGlue cfg c cl g γt d J i0 D IC Out gic gout γo hdb ⟨cf, hfs⟩ $$ [Hs Ha Hb Hvw Ht Hlc Huk]
+  · iframe Hs Ha Hb Hvw Ht Hlc Huk
   iapply dataOpen0_of cfg c cl g γt d J i0 D IC Out gic gout γo dsn hnf hdst
   iframe Hn Hstep Hsync Hsv Hso Hupd
 
@@ -1103,12 +1117,13 @@ between the body and the payload's tie (D10). -/
 theorem dataRen_done (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) (Dq : backend.Data)
     (J is : Fs.Ino) (j : w64)
     (Ds : backend.Data) (q : Qp) (h : Fs.NamesH) (E : CoPset) (hE : (↑dataN : CoPset) ⊆ E) :
-    ⊢ isDataStore c cl g γt -∗ ghostVar g.γa (1 : Qp).half (dataRenPend { d with db := some Dq } Ds) -∗ dataView g (.ren j, J, is) -∗
+    ⊢ isDataStore c cl g γt -∗ dataUkShot g -∗
+      ghostVar g.γa (1 : Qp).half (dataRenPend { d with db := some Dq } Ds) -∗ dataView g (.ren j, J, is) -∗
       Fs.osNames J (.only [go!"db"]) (DFrac.own q) h -∗ nameCrash h J go!"db" (durNamed is) -∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ={E}=∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ ghostVar g.γa (1 : Qp).half (dataRecD d Ds) ∗
         dataView g (.run false, J, is) ∗ Fs.osNames J (.only [go!"db"]) (DFrac.own q) h := by
-  iintro #Hs Ha Hv Hq #Hcr Hnc
+  iintro #Hs #Hsh Ha Hv Hq #Hcr Hnc
   iunfold isDataStore at Hs
   icases Hs with ⟨#Hinv, #HH⟩
   imod inv_acc hE $$ Hinv with ⟨Hi, Hclose⟩
@@ -1169,7 +1184,9 @@ theorem dataRen_done (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d :
     · isimp only [dataBkRun, Bool.false_eq_true, ↓reduceIte]
       isplitr; · ipureintro; simp
       iunfold dataBkClosed
-      iframe Hfs HK
+      iframe Hfs
+      ileft
+      iframe HK Hsh
     iframe Hd1 Hlv
     iexact Hsn
   imodintro
@@ -1216,7 +1233,7 @@ theorem dataRen_step (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : 
   ihave #Hrc := recClosed_of_at γB D0 $$ HrcA
   iright
   iunfold dataROpenW at HW
-  icases HW with ⟨#Hs, #Hborn, Ha, Hv, #Hpin, %hpend⟩
+  icases HW with ⟨#Hs, #Hborn, #Hsh, Ha, Hv, #Hpin, %hpend⟩
   iintro %R %dd %bs %bt %is %i0' %h %h' %l1 %l2 %hp #_ H1 H2 HF
   obtain ⟨-, hdst', -, hbt, -, -⟩ := hp
   have hbdb : bt = go!"db" := by
@@ -1415,7 +1432,7 @@ theorem dataRen_step (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : 
       iframe Hlog H1 H2
       iintro -
       iunfold dataQrJ
-      iframe Hborn Hv
+      iframe Hborn Hsh Hv
       isplitr
       · iunfold isDataStore; iframe Hinv HH
       iexists Dn'
@@ -1457,7 +1474,7 @@ theorem dataRen_stepL (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
   ihave #Hrc := recClosed_of_at γB D0 $$ HrcA
   iright
   iunfold dataROpenW at HW
-  icases HW with ⟨#Hs, #Hborn, Ha, Hv, #Hpin, %hpend⟩
+  icases HW with ⟨#Hs, #Hborn, #Hsh, Ha, Hv, #Hpin, %hpend⟩
   iintro %R %dd %bs %bt %is %i0' %h %h' %l1 %l2 %hp #_ H1 H2 -
   obtain ⟨hsrc', hdst', hbs, hbt, hcs, -⟩ := hp
   have hbdb : bt = go!"db" := by
@@ -1702,7 +1719,7 @@ theorem dataRen_stepL (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
       iframe Hlog H1 H2
       iintro -
       iunfold dataQrJ
-      iframe Hborn Hv
+      iframe Hborn Hsh Hv
       isplitr
       · iunfold isDataStore; iframe Hinv HH
       iexists Dn'
@@ -1733,7 +1750,7 @@ theorem dataRecOpen (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : D
   isimp only [fileAtID, onFs_eq] at Hf
   icases Hf with ⟨Hn, Hq⟩
   iunfold dataQrJ at Hq
-  icases Hq with ⟨#Hs, #Hb, ⟨%Dq, Ha⟩, Hv⟩
+  icases Hq with ⟨#Hs, #Hb, #Huks, ⟨%Dq, Ha⟩, Hv⟩
   iunfold dataKp at Hkp
   icases Hkp with ⟨Hin, -⟩
   iunfold dataOpenIn at Hin
@@ -1777,7 +1794,7 @@ theorem dataRecOpen (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : D
   iapply osAUnc_preStep _ _ _ _ iprop(ghostVar g.γa (1 : Qp).half (dataRecD d Ds) ∗ dataView g (.run false, J, is) ∗
       Fs.osNames J (.only [go!"db"]) (DFrac.own Qp.quarter) h') $$ [Ha Hv Hq] [Ht Hlc]
   · iintro Hnc
-    iapply dataRen_done c cl g γt d Dq J is j Ds Qp.quarter h' _ (dataN_sub_openMask _) $$ Hs Ha Hv Hq HPn Hnc
+    iapply dataRen_done c cl g γt d Dq J is j Ds Qp.quarter h' _ (dataN_sub_openMask _) $$ Hs Huks Ha Hv Hq HPn Hnc
   iintro ⟨Ha, Hv, Hq⟩
   ihave Hupd := dataOpenGlueG cfg c cl g γt (dataRecD d Ds) J is Ds IC1 Out1 gic1 gout1 γo1 hrd ⟨cf, hfs⟩
     (dataQuJ c cl g γt d J γo1 j)
@@ -1791,6 +1808,8 @@ theorem dataRecOpen (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : D
       iframe HW Hq)
     (fun h => nameCrash h J go!"db" (durNamed is)) $$ [Ha Hv Ht Hlc]
   · iframe Hs Ha Hb Hv Ht Hlc
+    iright
+    iexact Huks
   isimp only [dataOpenUpdG, onFs_eq] at Hupd
   iapply Hupd $$ %h' %P %W %Pk %hi HPn Hq
 
@@ -1962,7 +1981,7 @@ theorem dataPostRun (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : 
   iunfold dataKeptK at HK
   icases HK with ⟨HW, #Hbk⟩
   iunfold dataROpenW at HW
-  icases HW with ⟨#Hs, #Hborn, Ha, Hv, -⟩
+  icases HW with ⟨#Hs, #Hborn, -, Ha, Hv, -⟩
   ihave #HH : dataH c cl g $$ [Hs]
   · iunfold isDataStore at Hs
     icases Hs with ⟨-, HH⟩
@@ -2038,9 +2057,10 @@ theorem dataRestartModes_of (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
     dataClientR cfg c cl g γt d J i0 ∗ dataOpenIn g cl IC0 Out0 gic0 gout0 γo ∗
       dataKp g cl IC1 Out1 gic1 gout1 γo1 ∗ dataKBRen cl Ds ∗
       (□ ∀ i : Fs.Ino, bootIcLaw clr (bootP (storage.openLimit cfg)) (.crash i cl.KBc IC0 Out0 gic0 gout0 γo rfl cl.hKBt)) ∗
-      (□ ∀ i : Fs.Ino, bootIcLaw clr (bootP (storage.openLimit cfg)) (.crash i cl.KBc IC1 Out1 gic1 gout1 γo1 rfl cl.hKBt)) ⊢
+      (□ ∀ i : Fs.Ino, bootIcLaw clr (bootP (storage.openLimit cfg)) (.crash i cl.KBc IC1 Out1 gic1 gout1 γo1 rfl cl.hKBt)) ∗
+      dataUkIn cfg cl g D ⊢
     dataRestartModes cfg clr c cl g γt d J i0 D IC0 IC1 Out0 Out1 gic0 gout0 γo gic1 gout1 γo1 j Ds := by
-  iintro ⟨Hc, Hin, Hkp, #Hmv, #Hl0, #Hl1⟩
+  iintro ⟨Hc, Hin, Hkp, #Hmv, #Hl0, #Hl1, Huk⟩
   iunfold dataRestartModes
   ihave #HI0 := dataIcLaw clr (bootP (storage.openLimit cfg)) g cl IC0 Out0 gic0 gout0 γo $$ Hl0
   ihave #HI1 := dataIcLaw clr (bootP (storage.openLimit cfg)) g cl IC1 Out1 gic1 gout1 γo1 $$ Hl1
@@ -2050,9 +2070,10 @@ theorem dataRestartModes_of (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
   iframe Hkp Hst Hrec HI0
   isplitl [Hc Hin]
   · iunfold dataFx; iframe Hc Hin
-  isplitr
+  isplitl [Huk]
   · iintro Hfx
-    iapply dataOpen0 cfg c cl g γt d J i0 D IC0 Out0 gic0 gout0 γo dsn hnf hdst hdb $$ Hfx
+    iapply dataOpen0 cfg c cl g γt d J i0 D IC0 Out0 gic0 gout0 γo dsn hnf hdst hdb $$ [Hfx Huk]
+    iframe Hfx Huk
   iintro !> %j' %Dj %is %i
   iapply HI1
 

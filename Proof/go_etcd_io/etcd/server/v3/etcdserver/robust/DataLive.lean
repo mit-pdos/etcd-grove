@@ -69,7 +69,7 @@ theorem dataLiveOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (
     (hQu : ∀ x : Option (Nat × Nat × Fs.Ino) × Fs.Ino, x.2 = is → dataLQu0 c cl g γt d J is D γo m x ⊢ Qu x)
     (Pn : Fs.NamesH → IProp GF) :
     isDataStore c cl g γt ∗ ghostVar g.γa (1 : Qp).half d ∗ dataBorn c.γf ∗ dataView g (.live j true m, J, is) ∗
-      token γo ∗ £ 3 ⊢
+      token γo ∗ £ 3 ∗ dataUkShot g ⊢
       dataOpenUpdG (dataBkPath cfg) J is D (dataKB m cl) (dataICw m IC) (dataOutw m Out) gic gout γo Qu Pn := by
   obtain ⟨cf, hcf0⟩ := hfs
   -- the program's instances are the ones in scope (`FsCtx` is a subsingleton)
@@ -86,7 +86,7 @@ theorem dataLiveOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (
     rw [threeQuarters_half']
     exact Fs.osNames_frac (L := hG.goose_localGS) J (.only [go!"db"]) (1 : Qp).half Qp.quarter hh
   simp only [dataOpenUpdG, onFs_eq]
-  iintro ⟨Hs, Ha, Hb, Hvw, Ht, Hlc⟩ %h %P %W %Pk %hi - Hq
+  iintro ⟨Hs, Ha, Hb, Hvw, Ht, Hlc, #Hsh⟩ %h %P %W %Pk %hi - Hq
   iapply Fs.osAUnc_coiter _ _ _ iprop(isDataStore c cl g γt ∗ ghostVar g.γa (1 : Qp).half d ∗ dataBorn c.γf ∗
       dataView g (.live j true m, J, is) ∗ token γo ∗ £ 3 ∗
       Fs.osNames J (.only [go!"db"]) (DFrac.own Qp.quarter) h) _ $$ [] [$Hs $Ha $Hb $Hvw $Ht $Hlc $Hq]
@@ -216,7 +216,7 @@ theorem dataLiveOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (
       isplitl [Ha Hvw]
       · iunfold dataROpenW
         iunfold isDataStore
-        iframe Hinv HH Hb Ha Hvw Hpin
+        iframe Hinv HH Hb Hsh Ha Hvw Hpin
         ipureintro; exact Or.inl hpn
       iexists h'
       iexact Hq
@@ -238,14 +238,14 @@ theorem dataLive_open (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
     (hdb : d.db = some D) :
     isDataStore c cl g γt ∗ ghostVar g.γa (1 : Qp).half d ∗ dataBorn c.γf ∗
       onFs (nameAtFQJ (dataBkPath cfg) srvRowShare is J) ∗ dataView g (.live j true m, J, is) ∗
-      token γo ∗ £ 3 ∗ kbStepI cl.KBc IC ∗ kbSyncI cl.KBc Out ∗
+      token γo ∗ £ 3 ∗ dataUkShot g ∗ kbStepI cl.KBc IC ∗ kbSyncI cl.KBc Out ∗
       savedPredOwn gic DFrac.discard (fun p : backend.Data × backend.Data => dataICw m IC p.1 p.2) ∗
       savedPredOwn gout DFrac.discard (dataOutw m Out) ⊢
     ∀ (P : BParams) (W Pk : BNames → IProp GF),
       newFileM (dataBkPath cfg) cfg.UnsafeNoFsync' D (dataLQu0 c cl g γt d J is D γo m)
         (fun x => iprop(⌜x.2 = is⌝ ∗ dataLQc0 cfg c cl g γt d J is D γo m)) P W Pk
         (dataMdO m cl IC Out gic gout γo) := by
-  iintro ⟨Hs, Ha, Hb, Hn, Hvw, Ht, Hlc, Hst, Hsy, Hsv, Hso⟩
+  iintro ⟨Hs, Ha, Hb, Hn, Hvw, Ht, Hlc, #Hsh, Hst, Hsy, Hsv, Hso⟩
   ihave ⟨Hst, Hsy⟩ := dataKBStep_holds m cl IC Out $$ [Hst Hsy]
   · iframe Hst Hsy
   rcases hfs : theFs GF with _ | cf
@@ -254,7 +254,7 @@ theorem dataLive_open (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
     iexfalso; iexact Hn
   ihave Hupd := dataLiveOpenGlue cfg c cl g γt d j m J is D IC Out gic gout γo hdb ⟨cf, hfs⟩ _ (fun _ _ => .rfl)
     (fun _ => iprop(True)) $$ [Hs Ha Hb Hvw Ht Hlc]
-  · iframe Hs Ha Hb Hvw Ht Hlc
+  · iframe Hs Ha Hb Hvw Ht Hlc Hsh
   unfold dataMdO
   iapply dataOpen0K cfg J is D (dataKB m cl) (fun Dl Dc => dataKB_timeless m cl Dl Dc) (dataICw m IC) (dataOutw m Out)
     gic gout γo dsn hnf hdst (dataROpenW c cl g γt d J is D γo m) _ _

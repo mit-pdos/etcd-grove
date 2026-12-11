@@ -123,6 +123,33 @@ theorem walHistH_synced0 (h : WalH GF) (Hs : WalHist) (sized : Bool) :
     · exact Or.inl ⟨hi, d', hd, Nat.zero_le _⟩
     · exact Or.inr hlt
 
+/-- (4(b), c10, coordinator-E #84 7595595651) **The WAL `h`'s files were closed at the history `Hs`** (persistent):
+a lower bound of `h`'s history records reading `Hs`, and the whole of `Hs` synced. What catch-up's case (B) keeps of
+the first handle after its `Sync` and `Close(.shared)` (bootstrap.go:812-817), for the slot's Close-to-reopen window
+arm (`compArmII`). -/
+def walClosedAt (h : WalH GF) (Hs : WalHist) : IProp GF :=
+  letI := h.W
+  iprop(∃ H0 : List (WalOpG WalEnt), monoListLbOwn h.γh H0 ∗ ⌜walSrvHist H0 = Hs⌝ ∗
+    WalFs.walSyncedLb h.dir h.γ.inc Hs.length)
+
+instance walClosedAt_persistent (h : WalH GF) (Hs : WalHist) : Persistent (walClosedAt (GF := GF) h Hs) := by
+  unfold walClosedAt; infer_instance
+
+instance walClosedAt_timeless (h : WalH GF) (Hs : WalHist) : Timeless (walClosedAt (GF := GF) h Hs) := by
+  unfold walClosedAt; infer_instance
+
+/-- The history held and synced to its end gives `walClosedAt`. -/
+theorem walHistH_closedAt (h : WalH GF) (Hs : WalHist) (sized : Bool) :
+    walHistH (GF := GF) h Hs sized ∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc Hs.length) ⊢
+      walHistH h Hs sized ∗ walClosedAt h Hs := by
+  letI := h.W
+  unfold walHistH walClosedAt
+  iintro ⟨⟨%d, Hd, Ha, #Hn, %hf⟩, #Hsy⟩
+  ihave #Hl := monoListLbOwn_get h.γh 1 d.H $$ Ha
+  isplitl [Hd Ha]
+  · iexists d; iframe Hd Ha Hn; ipureintro; exact hf
+  · iexists d.H; iframe Hl Hsy; ipureintro; exact hf.2.2.2.1
+
 /-- (#92 D22, local form, E 7609929119) **The WAL `h`'s history holds `o` at `pos`** (persistent): a lower bound
 of `h`'s history records whose server view has `o` there. What the loop keeps of its `Save`'s record for the
 *enter*'s unsynced case (`rnDurK_enter.law`: the record a `Save` of no entries). -/
@@ -159,33 +186,6 @@ theorem walHistH_opAt_agree (h : WalH GF) (Hs : WalHist) (sized : Bool) (pos : N
     have hpre : walSrvHist H0 <+: walSrvHist d.H := by
       unfold walSrvHist; exact (hv.2.map _).map _
     exact prefix_getElem? hpre hp
-
-/-- (4(b), c10, coordinator-E #84 7595595651) **The WAL `h`'s files were closed at the history `Hs`** (persistent):
-a lower bound of `h`'s history records reading `Hs`, and the whole of `Hs` synced. What catch-up's case (B) keeps of
-the first handle after its `Sync` and `Close(.shared)` (bootstrap.go:812-817), for the slot's Close-to-reopen window
-arm (`compArmII`). -/
-def walClosedAt (h : WalH GF) (Hs : WalHist) : IProp GF :=
-  letI := h.W
-  iprop(∃ H0 : List (WalOpG WalEnt), monoListLbOwn h.γh H0 ∗ ⌜walSrvHist H0 = Hs⌝ ∗
-    WalFs.walSyncedLb h.dir h.γ.inc Hs.length)
-
-instance walClosedAt_persistent (h : WalH GF) (Hs : WalHist) : Persistent (walClosedAt (GF := GF) h Hs) := by
-  unfold walClosedAt; infer_instance
-
-instance walClosedAt_timeless (h : WalH GF) (Hs : WalHist) : Timeless (walClosedAt (GF := GF) h Hs) := by
-  unfold walClosedAt; infer_instance
-
-/-- The history held and synced to its end gives `walClosedAt`. -/
-theorem walHistH_closedAt (h : WalH GF) (Hs : WalHist) (sized : Bool) :
-    walHistH (GF := GF) h Hs sized ∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc Hs.length) ⊢
-      walHistH h Hs sized ∗ walClosedAt h Hs := by
-  letI := h.W
-  unfold walHistH walClosedAt
-  iintro ⟨⟨%d, Hd, Ha, #Hn, %hf⟩, #Hsy⟩
-  ihave #Hl := monoListLbOwn_get h.γh 1 d.H $$ Ha
-  isplitl [Hd Ha]
-  · iexists d; iframe Hd Ha Hn; ipureintro; exact hf
-  · iexists d.H; iframe Hl Hsy; ipureintro; exact hf.2.2.2.1
 
 /-- (4(b) steps 5-6, A3) **The history's durable state, after the handle is gone** (catch-up's case (B): after
 `Close(.shared)`, the files the store keeps closed, `walFilesK`): `walHistH`'s durable state at the handle's
