@@ -4,7 +4,7 @@
 
 The bugs with a valid failing Go test (format: [README.md](README.md)); the findings without one are in [../nonissues/](../nonissues/INDEX.md).
 
-## Not reported (111)
+## Not reported (114)
 
 | Issue | Blocks proof | Upstream links |
 |---|---|---|
@@ -29,6 +29,9 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [wal: Sync races with ReleaseLockTo on a follower that receives a snapshot while it takes its own](etcd-wal-sync-releaselockto-race.md) | yes |  |
 | [watch: a progress notification requested before a watch is created can reach that watch before its events](etcd-watch-progress-before-created.md) | yes | etcd-io/etcd#15220 issue closed; etcd-io/etcd#15237 pr merged; etcd-io/etcd#20229 pr merged |
 | [clientv3: after a reconnect, a watch from a future revision can deliver events below its start revision](etcd-watch-resume-below-start-revision.md) | yes | etcd-io/etcd#20221 issue closed; etcd-io/etcd#20229 pr merged; etcd-io/etcd#20263 pr closed; etcd-io/etcd#15248 pr merged |
+| [TCPTransport: joining through a node that has not created or joined its ring yet crashes that node](go-chord-join-starting-node-panic.md) | yes |  |
+| [Join: a lookup that reaches a node while it is joining crashes that node](go-chord-joining-node-panic.md) | yes |  |
+| [TCPTransport: a Ping on a reused connection runs as the connection's previous request](go-chord-tcp-ping-misdispatched.md) | yes | armon/go-chord#10 issue closed; armon/go-chord#9 pr merged |
 | [go-vsr: `IPv4Port.Less` compares only the first two bytes of different IPs, so the sorted members (and replica IDs) depend on the order they are listed in](go-vsr-ipv4port-less-16bit.md) | yes |  |
 | [raft: a deposed leader's replication sends an AppendEntries that mixes its old and its new log, and two servers apply different commands at one index](hraft-deposed-leader-mixed-append.md) | yes | hashicorp/raft#695 issue open; hashicorp/raft#753 pr open; hashicorp/raft#84 issue closed |
 | [raft: a deposed leader sends a newer snapshot under its old term, and a late AppendEntries then leaves never-committed entries below a follower's applied index](hraft-deposed-leader-sends-snapshot.md) | yes | hashicorp/raft#721 issue open; hashicorp/raft#761 issue open; hashicorp/raft#118 pr merged |
@@ -138,7 +141,7 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [cache: the cache never becomes ready again after a compaction cancels its upstream watch](cache-ready-after-retry.md) | no | etcd-io/etcd#22614 issue open; etcd-io/etcd#22618 pr open; etcd-io/etcd#22408 pr open; etcd-io/etcd#21536 issue closed; etcd-io/etcd#20691 pr merged |
 | [Go: `x.(T)` and `==` fail on an interface value read through a `*I1` to `*I2` conversion](go-itab-reinterpret-assert.md) | no | golang/go#82470 issue open; golang/go#18595 issue closed; golang/go#26094 issue closed |
 
-## Reported by others (36)
+## Reported by others (37)
 
 | Issue | Blocks proof | Upstream links |
 |---|---|---|
@@ -154,6 +157,7 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [wal: a member restarted after its own snapshot can vote out a committed write](etcd-wal-own-snapshot-resurrects-truncated-tail.md) | yes | etcd-io/etcd#22442 issue open; etcd-io/etcd#22443 pr open |
 | [clientv3: a progress notification right after a watch is canceled can crash the client with "send on closed channel"](etcd-watch-progress-closed-substream.md) | yes | etcd-io/etcd#21969 issue closed; etcd-io/etcd#22191 pr open; etcd-io/etcd#21981 pr closed |
 | [clientv3: a reconnect right after a watch is canceled can crash the client with "send on closed channel"](etcd-watch-resume-closing-substream.md) | yes | etcd-io/etcd#21969 issue closed; etcd-io/etcd#22191 pr open |
+| [localVnode: successors, predecessor and fingers are read and written concurrently without synchronization](go-chord-vnode-state-data-race.md) | yes | armon/go-chord#13 issue closed; armon/go-chord#2 issue closed |
 | [raft: a crash inside `InstallSnapshot` keeps the log the install was to discard, and a restarted leader replicates conflicting entries](hraft-installsnapshot-crash-keeps-log.md) | yes | hashicorp/raft#721 issue open; hashicorp/raft#735 pr open |
 | [raft: a follower installs a snapshot older than what its FSM has applied, and its FSM goes back](hraft-installsnapshot-stale-rollback.md) | yes | hashicorp/raft#767 issue open; hashicorp/raft#85 issue open; hashicorp/raft#721 issue open |
 | [raft: a crash between the two writes of a vote lets the server vote, after its restart, for a candidate whose log is behind its own](hraft-persistvote-torn-vote.md) | yes | hashicorp/raft#746 issue open; hashicorp/raft#747 pr open; hashicorp/raft#661 issue closed |
