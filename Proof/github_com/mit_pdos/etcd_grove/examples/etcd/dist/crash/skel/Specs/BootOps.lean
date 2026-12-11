@@ -144,6 +144,12 @@ structure DataUI [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] (G
   preFinU : GName → IProp GF
   /-- `preFinU` is timeless (a ghost token: arm `U` hands it to the code at `Create`'s commit, under no credit). -/
   preFinU_timeless : ∀ γd, Timeless (preFinU γd)
+  /-- `Finalize` has fired (data D3-16, lead 2026-12-11, provisional pending E on #92 7633786493): persistent; given by
+  `Finalize`'s post on both arms. The open's certificate (`bootCert.law`) certifies at each commit a boot stage and either
+  this shot or a pre-`Create` payload (`bkPreImageU`): before `Finalize` (`bootstrap.go:126`) the only writes are
+  `CreateMetaBucket` (`:269-270`) and the ci-0 hook, which writes nothing (`schema/cindex.go:101-104`). -/
+  finShotU : GName → IProp GF
+  finShotU_persistent : ∀ γd, Persistent (finShotU γd)
   cl : Cluster
   M : CoPset
 
@@ -352,7 +358,7 @@ abbrev dataU.Finalize.spec (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.conf
       c ↦ bc ∗ s ↦ sto ∗ sto.wal' ↦ bw ∗ clusterBuilt bc.cl' U cfg ∗ D.isDataStoreO γd ∗ D.backendU γd bkl Lk Ir cfg false ∗
       D.preFinU γd }}
     (App (App (Val (c @!! go.GoType.PointerType bootstrappedCluster.ty @!! go!"Finalize")) (Val #cfg)) (Val #s))
-  {{ (err : GoInterface), RET #err; c ↦ bc ∗ s ↦ sto ∗ sto.wal' ↦ bw ∗ D.isDataStoreO γd ∗
+  {{ (err : GoInterface), RET #err; c ↦ bc ∗ s ↦ sto ∗ sto.wal' ↦ bw ∗ D.isDataStoreO γd ∗ D.finShotU γd ∗
       ((⌜err ≠ GoInterface.nil⌝ ∗ D.backendU γd bkl Lk Ir cfg true) ∨
        ⌜err = GoInterface.nil⌝ ∗ D.backendU γd bkl Lk Ir cfg true ∗
          ∃ be : Loc, bootClusterDone U cfg bc.cl' be ∗ D.finU γd bkl be Lk Ir cfg) }}
