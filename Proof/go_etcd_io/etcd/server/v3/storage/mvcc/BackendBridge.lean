@@ -44,6 +44,7 @@ backend whose parameters `P` have schema's buckets and whose hook's buckets are 
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.UnlockBare
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.RdPool
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvStore
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ContractLaws
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.ReadLemmas
@@ -2373,7 +2374,8 @@ theorem bk_size (hSz : backend.backend.Size.spec (GF := GF) (hG := hG))
             go!"Size" #b)) (Val #()))
         {{ (n : w64), RET #n; True }}) := by
   iintro ⟨#Hpkg, #Hb⟩ !> %Φ !> - HΦ
-  wp_apply (hSz γ P W Pk b) $$ [$Hb] as %n -
+  ihave #Hm := metricsInv_of_isBackend γ P W Pk b $$ Hb
+  wp_apply (hSz b) $$ [$Hm] as %n -
   iapply HΦ; itrivial
 
 /-- The backend's `SizeInUse()`: some number. -/
@@ -2509,8 +2511,8 @@ theorem bt_unlockOAt (hUL : backend.batchTxBuffered.Unlock.spec (GF := GF) (hG :
 theorem batchLocked_dls (γ : BNames) (P : BParams) (b : Loc) (st : BSess) (X : VData) :
     batchLocked (GF := GF) γ P b st ∗ dlsOwn γ X ⊢
       batchLocked γ P b st ∗ dlsOwn γ X ∗ ⌜X = dlR P st.dl⌝ := by
-  unfold batchLocked batchLockedAt batchGhost batchGhostAt fkHalf dlsOwn
-  iintro ⟨⟨%t, %db, #Ht, Hown, Hph, ⟨Hv, %n0, %w, %u, Hr, Ha, Hm, Hu, Ho, Hk, ⟨Hfk, Hd, Hx⟩, #Hbr, %Hok⟩,
+  unfold batchLocked batchLockedAt batchGhost batchGhostAt fkHalf fkHalfF dlsOwn
+  iintro ⟨⟨%t, %db, #Ht, Hown, Hph, ⟨Hv, %n0, %w, %u, Hr, Ha, Hm, Hu, Ho, Hk, ⟨⟨Hfk, Hd, Hx⟩, Hokh⟩, #Hbr, %Hok⟩,
     %Hwf⟩, Hc⟩
   icombine Hc Hx gives %Heq
   iframe Hc
@@ -3402,6 +3404,40 @@ theorem bt_rangeC (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG
     ipureintro; exact hW
   iapply HΦ'; itrivial
 
+/-- **The real backend's lock-only read** (M6b-1, 2026-12-10; `bareRdC`): a thread's level-`0` token
+borrows a reader slot from the backend's pool (`backend.rdPool`, at level `0`: `rdTok_borrowL0`) at the
+`ReadTx()` call, whose step strips the slot's later (no later credit: any `HasLC`), and the lock-only `RLock` (`readTx.RLock.specBare`) holds it;
+`RUnlock` (`specBare`) gives the slot back and the pool the token (`rdTok_giveBackL0`). No open share:
+the pool and the lock serve after the backend's `Close`. -/
+theorem bareRdC_of_pool
+    (hRT : backend.backend.ReadTx.spec (GF := GF) (hG := hG))
+    (hrRLB : backend.readTx.RLock.specBare (GF := GF) (hG := hG))
+    (hrRUB : backend.readTx.RUnlock.specBare (GF := GF) (hG := hG))
+    (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
+      isBackend γ P W Pk b ∗ backend.rdPool γ P b ⊢
+      bareRdC (GF := GF) ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty, #b⟩ := by
+  iintro ⟨#Hpkg, #Hb, #Hp⟩
+  iunfold bareRdC
+  iintro !> %Φ !> Ht HΦ
+  imod backend.rdTok_borrowL0 γ P b ⊤ (fun _ _ => CoPset.mem_full) $$ [$Hp $Ht] with ⟨Hr, Hl⟩
+  wp_apply (hRT γ P W Pk b) $$ [$Hb] as %rt #Hrtf
+  iapply HΦ
+  iexists iprop(backend.rdTok γ P b ∗ backend.rdLoanL0 γ P b),
+    iprop(backend.rtBare γ P b ∗ backend.rdLoanL0 γ P b)
+  iframe Hr Hl
+  isplitr
+  · iintro !> %Φ' !> ⟨⟨Hr, Hl⟩, -⟩ HΦ'
+    wp_apply (hrRLB γ P W Pk b rt) $$ [$Hb $Hrtf $Hr] as Hbare
+    iapply HΦ'
+    iframe Hbare Hl
+  · iintro !> %Φ' !> ⟨Hbare, Hl⟩ HΦ'
+    iapply wp_fupd
+    wp_apply (hrRUB γ P W Pk b rt) $$ [$Hb $Hrtf $Hbare] as Hr
+    imod backend.rdTok_giveBackL0 γ P b ⊤ (fun _ _ => CoPset.mem_full) $$ [$Hl $Hr] with Ht
+    imodintro
+    iapply HΦ' $$ Ht
+
 /-- **The bridge with the compaction** (the backend-compaction stage, `notes/backend-cmp-plan.md`
 section 2; Draft, 2026-10-28): the bridge at the compaction condition `Cmp` (a parameter since stage
 R4-4, 2026-10-29: `isKeyBackendG_of_backend` is its instance at `Cmp := False`, weakened under
@@ -3433,6 +3469,8 @@ theorem isKeyBackendG_of_backendC
     (hrRL : backend.readTx.RLock.spec (GF := GF) (hG := hG))
     (hrRU : backend.readTx.RUnlock.spec (GF := GF) (hG := hG))
     (hrUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG))
+    (hrRLB : backend.readTx.RLock.specBare (GF := GF) (hG := hG))
+    (hrRUB : backend.readTx.RUnlock.specBare (GF := GF) (hG := hG))
     (hLI : backend.batchTxBuffered.LockInsideApply.spec (GF := GF) (hG := hG))
     (hLO : backend.batchTxBuffered.LockOutsideApply.spec (GF := GF) (hG := hG))
     (hSP : backend.batchTxBuffered.UnsafeSeqPut.spec (GF := GF) (hG := hG))
@@ -3454,14 +3492,14 @@ theorem isKeyBackendG_of_backendC
     (γ : BNames) (W Pk : IProp GF) (b : Loc) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
-      isBackend γ P W Pk b ∗ keySized γ P b ∗ fkV γ true ⊢
+      isBackend γ P W Pk b ∗ backend.rdPool γ P b ∗ keySized γ P b ∗ fkV γ true ⊢
       isKeyBackendG
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)
         (bkView γ) (bkRTx γ P b) (wbTok γ) (bkNoCmpF γ) keyPutOk (bkDel γ) W W iprop(True) Cmp Pk
         (bkHookIs γ) (bkReq γ P b) (bSynced γ) (fun r => iprop(rbPart γ (· = leaseName) r ∗ ⌜leaseParams P⌝))
         (bkBt b) (backend.srSlot b) (backend.srHeld b) (bkMW γ)
         (fun dq => plHookAt γ dq func.nil) (bOpen γ rdOpen) := by
-  iintro ⟨#Hpkg, #Hsch, #Hb, #Hsafe, #Hfv⟩
+  iintro ⟨#Hpkg, #Hsch, #Hb, #Hrp, #Hsafe, #Hfv⟩
   iunfold isKeyBackendG
   iexists ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty, #b⟩
   isplitr
@@ -3566,6 +3604,10 @@ theorem isKeyBackendG_of_backendC
     wp_apply (hrRU γ P W Pk b rt rtx rv) $$ [$Hb $Hrtf $Hh] as Hrd
     iapply HΦ''
     iexact Hrd
+  -- (M6b-1) the lock-only read, from the backend's pool at level `0` (`bareRdC_of_pool`)
+  isplitr
+  rotate_left
+  · iapply bareRdC_of_pool hRT hrRLB hrRUB γ P W Pk b $$ [$Hpkg $Hb $Hrp]
   -- `LockForSafeRangeDelete`/`UnlockForSafeRangeDelete` over the slot (3.4), and `ReadTx` of the
   -- `Meta` keys (3.3)
   iintro !> %hc
@@ -3654,6 +3696,8 @@ theorem isKeyBackendG_of_backend
     (hrRL : backend.readTx.RLock.spec (GF := GF) (hG := hG))
     (hrRU : backend.readTx.RUnlock.spec (GF := GF) (hG := hG))
     (hrUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG))
+    (hrRLB : backend.readTx.RLock.specBare (GF := GF) (hG := hG))
+    (hrRUB : backend.readTx.RUnlock.specBare (GF := GF) (hG := hG))
     (hLI : backend.batchTxBuffered.LockInsideApply.spec (GF := GF) (hG := hG))
     (hLO : backend.batchTxBuffered.LockOutsideApply.spec (GF := GF) (hG := hG))
     (hSP : backend.batchTxBuffered.UnsafeSeqPut.spec (GF := GF) (hG := hG))
@@ -3668,16 +3712,16 @@ theorem isKeyBackendG_of_backend
     (Del : GoString → IProp GF) (Cmp : Prop) (hC : ¬ Cmp) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
-      isBackend γ P W Pk b ∗ keySized γ P b ∗ backend.dlNoDel γ ∗ fkV γ true ⊢
+      isBackend γ P W Pk b ∗ backend.rdPool γ P b ∗ keySized γ P b ∗ backend.dlNoDel γ ∗ fkV γ true ⊢
       isKeyBackendG
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)
         (bkView γ) (bkRTx γ P b) (wbTok γ) (bkNoCmpF γ) keyPutOk Del W W iprop(True) Cmp Pk
         (bkHookIs γ) (bkReq γ P b) (bSynced γ) (fun r => iprop(rbPart γ (· = leaseName) r ∗ ⌜leaseParams P⌝))
         (bkBt b) (MW := bkMW γ) (HN := fun dq => plHookAt γ dq func.nil) (RO := bOpen γ rdOpen) := by
-  iintro ⟨#Hpkg, #Hsch, #Hb, #Hsafe, #Hnd, #Hfv⟩
-  ihave #HC := isKeyBackendG_of_backendC hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR
+  iintro ⟨#Hpkg, #Hsch, #Hb, #Hrp, #Hsafe, #Hnd, #Hfv⟩
+  ihave #HC := isKeyBackendG_of_backendC hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hrRLB hrRUB
     hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe False False.elim False.elim False.elim hP
-    False.elim False.elim γ W Pk b $$ [$Hpkg $Hsch $Hb $Hsafe $Hfv]
+    False.elim False.elim γ W Pk b $$ [$Hpkg $Hsch $Hb $Hrp $Hsafe $Hfv]
   iapply isKeyBackendG_weaken_noDel (hC := hC)
   isplitl
   · iexact HC
@@ -3707,6 +3751,8 @@ theorem storeBackendT_of_backend
     (hrRL : backend.readTx.RLock.spec (GF := GF) (hG := hG))
     (hrRU : backend.readTx.RUnlock.spec (GF := GF) (hG := hG))
     (hrUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG))
+    (hrRLB : backend.readTx.RLock.specBare (GF := GF) (hG := hG))
+    (hrRUB : backend.readTx.RUnlock.specBare (GF := GF) (hG := hG))
     (hLI : backend.batchTxBuffered.LockInsideApply.spec (GF := GF) (hG := hG))
     (hLO : backend.batchTxBuffered.LockOutsideApply.spec (GF := GF) (hG := hG))
     (hSP : backend.batchTxBuffered.UnsafeSeqPut.spec (GF := GF) (hG := hG))
@@ -3720,7 +3766,7 @@ theorem storeBackendT_of_backend
     (d : KBReal) (hP : bridgeParams d.P) (hcm : d.cm = false) (Pk : IProp GF) (γb : GName) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
-      isBackend d.γB d.P (lateW d.gx) Pk d.be ∗ keySized d.γB d.P d.be ∗
+      isBackend d.γB d.P (lateW d.gx) Pk d.be ∗ backend.rdPool d.γB d.P d.be ∗ keySized d.γB d.P d.be ∗
         backend.dlNoDel d.γB ∗ fkV d.γB true ⊢
       ∀ (s : Loc) (γ : StoreNames), ⌜γ.bucket = γb ∧ γ.kb = some d⌝ →
         storeBackendT
@@ -3761,7 +3807,7 @@ theorem storeBackendT_of_backend
     (SR := iprop(True)) (SRh := iprop(True)) (MW := bkMW d.γB)
     (HN := fun dq => plHookAt d.γB dq func.nil) (hC := hc)
   isplitl
-  · iapply isKeyBackendG_of_backend hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hLI hLO
+  · iapply isKeyBackendG_of_backend hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hrRLB hrRUB hLI hLO
       hSP hUL hbUR hCB hDel hID hName hSafe hP d.γB (lateW d.gx) Pk d.be (delKey γ) False id $$ H
   iintro !> %k Hk
   iexact Hk
@@ -3844,6 +3890,8 @@ theorem storeBackendT_of_backendC
     (hrRL : backend.readTx.RLock.spec (GF := GF) (hG := hG))
     (hrRU : backend.readTx.RUnlock.spec (GF := GF) (hG := hG))
     (hrUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG))
+    (hrRLB : backend.readTx.RLock.specBare (GF := GF) (hG := hG))
+    (hrRUB : backend.readTx.RUnlock.specBare (GF := GF) (hG := hG))
     (hLI : backend.batchTxBuffered.LockInsideApply.spec (GF := GF) (hG := hG))
     (hLO : backend.batchTxBuffered.LockOutsideApply.spec (GF := GF) (hG := hG))
     (hSP : backend.batchTxBuffered.UnsafeSeqPut.spec (GF := GF) (hG := hG))
@@ -3860,13 +3908,13 @@ theorem storeBackendT_of_backendC
     (d : KBReal) (hP : bridgeParams d.P) (Pk : IProp GF) (γb : GName) (γi : IdxNames) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
-      isBackend d.γB d.P (lateW d.gx) Pk d.be ∗ keySized d.γB d.P d.be ∗
+      isBackend d.γB d.P (lateW d.gx) Pk d.be ∗ backend.rdPool d.γB d.P d.be ∗ keySized d.γB d.P d.be ∗
         storeDlReg d.γB γi ∗ fkV d.γB true ⊢
       ∀ (s : Loc) (γ : StoreNames), ⌜γ.bucket = γb ∧ γ.kb = some d ∧ γ.idx = γi⌝ →
         storeBackendT
           (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
             #d.be) s γ Pk := by
-  iintro ⟨#Hpkg, #Hsch, #Hb, #Hsz, #Hreg, #Hfv⟩ %s %γ %hγ
+  iintro ⟨#Hpkg, #Hsch, #Hb, #Hrp, #Hsz, #Hreg, #Hfv⟩ %s %γ %hγ
   obtain ⟨-, hk, hi⟩ := hγ
   have hv : bucketView (GF := GF) γ = bkView d.γB := by
     funext q m; unfold bucketView kbView; rw [hk]
@@ -3900,10 +3948,10 @@ theorem storeBackendT_of_backendC
   iunfold storeBackendT
   rw [hv, hrt, hro, hwt, hpo, hw, hhf, hrq, hsy, hrb, hbt, hsr, hsrh, hmw, hnc, hwi, hhn]
   -- the new bridge at the store's compaction condition, over the backend's deletable keys
-  ihave #HC := isKeyBackendG_of_backendC hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR
+  ihave #HC := isKeyBackendG_of_backendC hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hrRLB hrRUB
     hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe (storeCmp γ) (fun _ => hLSR) (fun _ => hUSR)
     (fun _ => hUP) hP (fun _ k h => KBReal_P_HK d k h) (fun _ _ => Iff.rfl) d.γB (lateW d.gx) Pk d.be
-    $$ [$Hpkg $Hsch $Hb $Hsz]
+    $$ [$Hpkg $Hsch $Hb $Hrp $Hsz]
   · iexact Hfv
   -- the backend's deletable keys are the store's (the registration, `storeDlReg_congr`)
   have hreg : storeDlReg (GF := GF) d.γB γi = storeDlReg d.γB γ.idx := by rw [hi]
@@ -3928,6 +3976,8 @@ theorem storeBackend_of_backendC
     (hrRL : backend.readTx.RLock.spec (GF := GF) (hG := hG))
     (hrRU : backend.readTx.RUnlock.spec (GF := GF) (hG := hG))
     (hrUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG))
+    (hrRLB : backend.readTx.RLock.specBare (GF := GF) (hG := hG))
+    (hrRUB : backend.readTx.RUnlock.specBare (GF := GF) (hG := hG))
     (hLI : backend.batchTxBuffered.LockInsideApply.spec (GF := GF) (hG := hG))
     (hLO : backend.batchTxBuffered.LockOutsideApply.spec (GF := GF) (hG := hG))
     (hSP : backend.batchTxBuffered.UnsafeSeqPut.spec (GF := GF) (hG := hG))
@@ -3944,14 +3994,14 @@ theorem storeBackend_of_backendC
     (d : KBReal) (hP : bridgeParams d.P) (Pk : IProp GF) (γb : GName) (γi : IdxNames) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
-      isBackend d.γB d.P (lateW d.gx) Pk d.be ∗ keySized d.γB d.P d.be ∗
+      isBackend d.γB d.P (lateW d.gx) Pk d.be ∗ backend.rdPool d.γB d.P d.be ∗ keySized d.γB d.P d.be ∗
         storeDlReg d.γB γi ∗ fkV d.γB true ⊢
       ∀ (s : Loc) (γ : StoreNames), ⌜γ.bucket = γb ∧ γ.kb = some d ∧ γ.idx = γi⌝ →
         storeBackend
           (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
             #d.be) s γ Pk := by
   iintro #H %s %γ %hγ
-  ihave #HT := (storeBackendT_of_backendC hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hLI
+  ihave #HT := (storeBackendT_of_backendC hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hrRLB hrRUB hLI
     hLO hSP hUL hbUR hCB hDel hID hName hSafe hLSR hUSR hUP d hP Pk γb γi) $$ H %s %γ %hγ
   iunfold storeBackendT at HT
   iunfold storeBackend
@@ -4014,6 +4064,8 @@ theorem storeBackend_of_backend
     (hrRL : backend.readTx.RLock.spec (GF := GF) (hG := hG))
     (hrRU : backend.readTx.RUnlock.spec (GF := GF) (hG := hG))
     (hrUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG))
+    (hrRLB : backend.readTx.RLock.specBare (GF := GF) (hG := hG))
+    (hrRUB : backend.readTx.RUnlock.specBare (GF := GF) (hG := hG))
     (hLI : backend.batchTxBuffered.LockInsideApply.spec (GF := GF) (hG := hG))
     (hLO : backend.batchTxBuffered.LockOutsideApply.spec (GF := GF) (hG := hG))
     (hSP : backend.batchTxBuffered.UnsafeSeqPut.spec (GF := GF) (hG := hG))
@@ -4027,14 +4079,14 @@ theorem storeBackend_of_backend
     (d : KBReal) (hP : bridgeParams d.P) (hcm : d.cm = false) (Pk : IProp GF) (γb : GName) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
-      isBackend d.γB d.P (lateW d.gx) Pk d.be ∗ keySized d.γB d.P d.be ∗
+      isBackend d.γB d.P (lateW d.gx) Pk d.be ∗ backend.rdPool d.γB d.P d.be ∗ keySized d.γB d.P d.be ∗
         backend.dlNoDel d.γB ∗ fkV d.γB true ⊢
       ∀ (s : Loc) (γ : StoreNames), ⌜γ.bucket = γb ∧ γ.kb = some d⌝ →
         storeBackend
           (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
             #d.be) s γ Pk := by
   iintro #H %s %γ %hγ
-  ihave #HT := (storeBackendT_of_backend hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hLI
+  ihave #HT := (storeBackendT_of_backend hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hrRLB hrRUB hLI
     hLO hSP hUL hbUR hCB hDel hID hName hSafe d hP hcm Pk γb) $$ H %s %γ %hγ
   iunfold storeBackendT at HT
   iunfold storeBackend

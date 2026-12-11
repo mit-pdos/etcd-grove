@@ -77,6 +77,8 @@ abbrev txn.Txn.specSole : Prop :=
             (txn.txnLeased t → ¬ (txn.PathsIgnOk (mvcc.stateAfter log)
               (t.branch (txn.txnOk (mvcc.stateAfter log) t)) ∧ txn.PathsLeaseOk (mvcc.stateAfter log)
               L (t.branch (txn.txnOk (mvcc.stateAfter log) t))))⌝ ∗ txn.checkErrIs err ∗
+          (txn.errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrKeyNotFound err -∗
+            ⌜¬ txn.PathsIgnOk (mvcc.stateAfter log) (t.branch (txn.txnOk (mvcc.stateAfter log) t))⌝) ∗
           Pre ∗ Qr σr ∗
           lease.lessorUserW (mvccLeases γ) L (mvcc.leaseItemsOf (mvcc.stateAfter log)) w ∗
           (∃ (t' : Loc) (te' : Bool), traceutil.ownTrace t' te' ∗

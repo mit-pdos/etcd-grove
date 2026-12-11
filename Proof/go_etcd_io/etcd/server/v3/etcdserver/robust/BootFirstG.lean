@@ -216,12 +216,16 @@ theorem bootOkK_of_partsF (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
       backend.newPostKM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
         (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) (bootLeft N) d.be (bootGo.withMemBkts D)
         (some i0) ∗
+      -- (claim tie step 4) the apply thread's half of the backend's claim ghost, at `D`'s claim (`bootOkK`'s `Hck`)
+      dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) (claimOfP d.P D) ∗
       dataHalfK cfg.DataDir' ⊢
     bootOkK cfg γ (bootGo.id cfg U) (bootGo.ctxs U cfg.InitialClusterToken') N
       (bootGo.dir U cfg.InitialClusterToken') b (some i0) (Lk := Lk) (Ir := Ir) (hw := some h) := by
   obtain ⟨hm0, hrk0, hkv, hdr, hme⟩ := bootBackendData_withMemBkts γA d D hD
   obtain ⟨-, hnd, hnz, hin⟩ := hok
-  iintro ⟨Hb, Hsto, Hbk, Hbw, Hbc, Hbv, #Hprt, HwL, Harea, #Hss, Hr, Hcl, Hbe, Hnew, HrDirs⟩
+  iintro ⟨Hb, Hsto, Hbk, Hbw, Hbc, Hbv, #Hprt, HwL, Harea, #Hss, Hr, Hcl, Hbe, Hnew, Hck, HrDirs⟩
+  ihave Hck : dghostVar (GF := GF) γA.ph.ck (DFrac.own (1 : Qp).half) (W64 0) $$ [Hck]
+  · rw [claimOfP_none (bootBackendData_claim0 hD)]; iexact Hck
   iunfold bootRaftBuilt at Hr
   iNamed Hr
   iunfold bootClusterDone at Hcl
@@ -243,7 +247,7 @@ theorem bootOkK_of_partsF (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
   iunfold srvMembersDir at Hmembers
   iframe Hb Hsto Hbk Hbw Hbc Hbv Hwal Hss Hc Hlok Hreg Hrauth Hmlock Hlog0 Hend Hsnone
     Hfresh Hpeers Hctx Hcl Hrc Hrcd Hcid Hclg Hvcn Hrms Hmembers HclBe Hmem HisCI HbtEnd
-    Hcons Hbh Hthr Happ Hown Hrt HmetaB HmetaSnap HhkAt Hnew Hlate Hpath Hbfile Hsmeta HrDirs
+    Hcons Hbh Hthr Happ Hown Hrt HmetaB HmetaSnap HhkAt Hnew Hck Hlate Hpath Hbfile Hsmeta HrDirs
   obtain ⟨hcfg, hhb, hlg, hcid⟩ := Hraft
   isplitr
   · iexact Hprt
@@ -303,7 +307,9 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
     -- (#92 7563300177) indexed by `κ` (the data state the open finds: `removeBackendDurably`'s path reaches another one
     -- than `Exist`'s `false`), each index's pre-image a consequence of its input `Fx k`
     (mf : BModeF HasLC.hasLC GF) (D0 : κ → backend.Data)
-    (Qc0 Qo0 : κ → Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (xb : κ → Prop) (Qk : κ → Fs.Ino → IProp GF)
+    -- (#92 item 8) `Qs0` the open's frame once the backend's directory is synced (`bootstrapBackend`'s `!beExist`)
+    (Qc0 Qo0 Qs0 : κ → Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (xb : κ → Prop)
+    (Qk : κ → Fs.Ino → IProp GF)
     (hBEx : ∀ k, bootFirstG.backendExist.law cfg (Fx k) (D0 k) (xb k))
     (hPre : ∀ k, Fx k ⊢ ⌜bkImage.bkPreImage (D0 k)⌝)
     (hmd : ∀ i : Fs.Ino, (mf.at i).tagOf = some i)
@@ -325,7 +331,9 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
         (∀ k, Fx k -∗ ∀ (P : backend.BParams) (W Pk : backend.BNames → IProp GF),
           backend.newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' (D0 k) (Qc0 k) (Qo0 k) P W Pk mf) ∗
         □ (∀ i0 : Fs.Ino, bootIcLaw γ.cl (bootP (storage.openLimit cfg)) (mf.at i0)) ∗
-        (∀ k (i0 : Fs.Ino), bootPathLaw cfg (Qo0 k) i0 mf (Qk k i0)) ∗
+        -- (#92 item 8) the open's sync law, and the path law at the frame the open leaves (`bootQoS`)
+        (∀ k, bootSyncLaw mf (Qo0 k) (Qs0 k)) ∗
+        (∀ k (be : Bool) (i0 : Fs.Ino), bootPathLaw cfg (bootQoS be (Qo0 k) (Qs0 k)) i0 mf (Qk k i0)) ∗
         srvTermPos γ.cl ∗ Lk.B ∗ (∀ γB : backend.BNames, Ir γB) ∗
         (∃ H : http.HttpNet GF, bootNetOk H cfg U) }}
       (App (Val (@! bootstrap)) (Val #cfg))
@@ -338,7 +346,7 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
   have hClus := bootstrapCluster.spec_fresh hC.hClus
   have hRaft := bootstrapRaft.spec_fresh hC.hRaft
   have hStor := bootstrapStorage.spec_freshK hC.hStor
-  wp_start as ⟨%Hpure, #Hzlg, Hfg, Hvoff, #Hro, Hrauth, HF0, Hopen, #Hic, #Hpl, #Htp, HLB, HIr, #Hnet⟩
+  wp_start as ⟨%Hpure, #Hzlg, Hfg, Hvoff, #Hro, Hrauth, HF0, Hopen, #Hic, Hsync, #Hpl, #Htp, HLB, HIr, #Hnet⟩
   icases Hnet with ⟨%Hn, #Hnet⟩
   obtain ⟨Hcok, Hfresh, Hwb, Hdb⟩ := Hpure
   wp_auto
@@ -580,13 +588,16 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
     icases HFx with ⟨%k, HFx⟩
     icases persistent_entails_left (hPre k) $$ HFx with ⟨HFx, %Hpre⟩
     ispecialize Hopen $$ %k
-    have hBk := hC.hBack cfg false none N γ.cl Lk Ir (Fx k) mf (D0 k) (Qc0 k) (Qo0 k) (xb k) Hlen Hcok Hwb Hdb
-      (fun _ => hBEx k)
+    ispecialize Hsync $$ %k
+    ihave HQt : iprop(∀ γB : backend.BNames, (iprop(True) : IProp GF)) $$ []
+    · iintro %_; itrivial
+    have hBk := hC.hBack cfg false none N γ.cl Lk Ir (fun _ _ => iprop(True)) (Fx k) mf (D0 k) (Qc0 k) (Qo0 k)
+      (Qs0 k) (xb k) Hlen Hcok Hwb Hdb bootQMono_true (fun _ => hBEx k)
     simp only at hBk
     wp_apply hBk
-      $$ [Hfg Hvoff HFx Hopen HLB HIr] as %bkl %berr Hb
-    · iframe Hfg Hvoff HLB HIr; iframe #
-      iframe HFx Hopen; iframe #
+      $$ [Hfg Hvoff HFx Hopen Hsync HLB HIr HQt] as %bkl %berr Hb
+    · iframe Hfg Hvoff HLB HIr HQt; iframe #
+      iframe HFx Hopen Hsync; iframe #
       ipureintro; exact Hpre
     icases Hb with (⟨%Hne, -⟩ | ⟨%Heq, %bk, %γA, %cil, %d, %D, %i0, Hbk, %Hbk0, Hrows, Hnew, Hwbt⟩)
     · obtain ⟨bi, rfl⟩ : ∃ bi, berr = GoInterface.ok bi := by
@@ -603,7 +614,7 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
     iNamed Hrows
     -- the record's path row from the open's output (`bootPathLaw`), with the open's tag
     icases bootBackendNewM_tagIno γ.cl N γA d D (some i0) Ir $$ Hnew with ⟨Hnew, #Htag⟩
-    ihave HpL := Hpl $$ %k %i0
+    ihave HpL := Hpl $$ %k %(bk.beExist') %i0
     iunfold bootPathLaw at HpL
     ihave Hpp := HpL $$ %d.γB %d.P %(fun _ => mvcc.api.mvccW d.gx)
       %(fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) [Hpath] [Htag]
@@ -625,6 +636,7 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
         | ok ci => exact ⟨ci, rfl⟩
       wp_auto
       iunfold bootBackendNewM at Hnew
+      icases Hnew with ⟨Hnew, -⟩
       iunfold backend.newPostKM at Hnew
       icases Hnew with ⟨#HB, #HSC, Hleft, -⟩
       iunfold bootLeft at Hleft
@@ -650,9 +662,11 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
     obtain ⟨hstob, hbwlg, hhw, hst, hents, hsnap, hmeta⟩ := Hsto
     ihave Hbk : (sto.backend' ↦ bk : IProp GF) $$ [Hbk]
     · rw [hstob]; iexact Hbk
+    iunfold bootBackendNewM at Hnew
+    icases Hnew with ⟨Hnew, Hck⟩
     have hF := hC.hFin cfg U c sl bc sto bk bw d (fun _ => mvcc.api.mvccW d.gx)
       (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) N D (DFrac.own 1) (DFrac.own 1)
-      (DFrac.own 1) (DFrac.own 1) (W64 0) (W64 0) ∅ (some i0)
+      (DFrac.own 1) (DFrac.own 1) (W64 0) (W64 0) ∅ (fun _ => none) (some i0)
       (fun _ => ⟨Hbc.2.2, HiOk, Hbc.1⟩) (fun ht => absurd (hhw.symm.trans ht) Bool.false_ne_true)
       Hbe.1 Hbe.2.2.2.2.2.2.2.2.2.2.2.1 Hbe.2.2.2.2.2.2.2.2.2.2.2.2.1 Hbe.2.2.2.2.2.2.2.2.2.2.2.2.2
     simp only [hhw, Bool.false_eq_true, ↓reduceIte] at hF
@@ -663,7 +677,6 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
       · iunfold clusterBuilt
         iexists ms, lgc, rp, dp
         iframe Hclg Hlid Hcid Hcbe Hmu Hver Hmem0 Hrm Hrmm Hdg Hdgv Hml Hvc Hlgok
-      iunfold bootBackendNewM at Hnew
       iexact Hnew
     ihave Hnew := bootNewPostIn_newPostK _ _ _ _ _ _ _ _ $$ [Hnew HtM]
     · iframe Hnew HtM
@@ -745,6 +758,8 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
       ipureintro; exact ⟨Hci, HγB, Hbe⟩
     isplitl [Hnew]
     · iexact Hnew
+    isplitl [Hck]
+    · iexact Hck
     iexact Hhalf
   subst Hb
   wp_auto
@@ -752,13 +767,16 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
   icases HFx with ⟨%k, HFx⟩
   icases persistent_entails_left (hPre k) $$ HFx with ⟨HFx, %Hpre⟩
   ispecialize Hopen $$ %k
-  have hBk := hC.hBack cfg false none N γ.cl Lk Ir (Fx k) mf (D0 k) (Qc0 k) (Qo0 k) (xb k) Hlen Hcok Hwb Hdb
-    (fun _ => hBEx k)
+  ispecialize Hsync $$ %k
+  ihave HQt : iprop(∀ γB : backend.BNames, (iprop(True) : IProp GF)) $$ []
+  · iintro %_; itrivial
+  have hBk := hC.hBack cfg false none N γ.cl Lk Ir (fun _ _ => iprop(True)) (Fx k) mf (D0 k) (Qc0 k) (Qo0 k)
+    (Qs0 k) (xb k) Hlen Hcok Hwb Hdb bootQMono_true (fun _ => hBEx k)
   simp only at hBk
   wp_apply hBk
-    $$ [Hfg Hvoff HFx Hopen HLB HIr] as %bkl %berr Hb
-  · iframe Hfg Hvoff HLB HIr; iframe #
-    iframe HFx Hopen; iframe #
+    $$ [Hfg Hvoff HFx Hopen Hsync HLB HIr HQt] as %bkl %berr Hb
+  · iframe Hfg Hvoff HLB HIr HQt; iframe #
+    iframe HFx Hopen Hsync; iframe #
     ipureintro; exact Hpre
   icases Hb with (⟨%Hne, -⟩ | ⟨%Heq, %bk, %γA, %cil, %d, %D, %i0, Hbk, %Hbk0, Hrows, Hnew, Hwbt⟩)
   · obtain ⟨bi, rfl⟩ : ∃ bi, berr = GoInterface.ok bi := by
@@ -775,7 +793,7 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
   iNamed Hrows
   -- the record's path row from the open's output (`bootPathLaw`), with the open's tag
   icases bootBackendNewM_tagIno γ.cl N γA d D (some i0) Ir $$ Hnew with ⟨Hnew, #Htag⟩
-  ihave HpL := Hpl $$ %k %i0
+  ihave HpL := Hpl $$ %k %(bk.beExist') %i0
   iunfold bootPathLaw at HpL
   ihave Hpp := HpL $$ %d.γB %d.P %(fun _ => mvcc.api.mvccW d.gx)
     %(fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) [Hpath] [Htag]
@@ -797,6 +815,7 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
       | ok ci => exact ⟨ci, rfl⟩
     wp_auto
     iunfold bootBackendNewM at Hnew
+    icases Hnew with ⟨Hnew, -⟩
     iunfold backend.newPostKM at Hnew
     icases Hnew with ⟨#HB, #HSC, Hleft, -⟩
     iunfold bootLeft at Hleft
@@ -822,9 +841,11 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
   obtain ⟨hstob, hbwlg, hhw, hst, hents, hsnap, hmeta⟩ := Hsto
   ihave Hbk : (sto.backend' ↦ bk : IProp GF) $$ [Hbk]
   · rw [hstob]; iexact Hbk
+  iunfold bootBackendNewM at Hnew
+  icases Hnew with ⟨Hnew, Hck⟩
   have hF := hC.hFin cfg U c sl bc sto bk bw d (fun _ => mvcc.api.mvccW d.gx)
     (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) N D (DFrac.own 1) (DFrac.own 1)
-    (DFrac.own 1) (DFrac.own 1) (W64 0) (W64 0) ∅ (some i0)
+    (DFrac.own 1) (DFrac.own 1) (W64 0) (W64 0) ∅ (fun _ => none) (some i0)
     (fun _ => ⟨Hbc.2.2, HiOk, Hbc.1⟩) (fun ht => absurd (hhw.symm.trans ht) Bool.false_ne_true)
     Hbe.1 Hbe.2.2.2.2.2.2.2.2.2.2.2.1 Hbe.2.2.2.2.2.2.2.2.2.2.2.2.1 Hbe.2.2.2.2.2.2.2.2.2.2.2.2.2
   simp only [hhw, Bool.false_eq_true, ↓reduceIte] at hF
@@ -835,7 +856,6 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
     · iunfold clusterBuilt
       iexists ms, lgc, rp, dp
       iframe Hclg Hlid Hcid Hcbe Hmu Hver Hmem0 Hrm Hrmm Hdg Hdgv Hml Hvc Hlgok
-    iunfold bootBackendNewM at Hnew
     iexact Hnew
   ihave Hnew := bootNewPostIn_newPostK _ _ _ _ _ _ _ _ $$ [Hnew HtM]
   · iframe Hnew HtM
@@ -917,6 +937,8 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
     ipureintro; exact ⟨Hci, HγB, Hbe⟩
   isplitl [Hnew]
   · iexact Hnew
+  isplitl [Hck]
+  · iexact Hck
   iexact Hhalf
 
 end spec

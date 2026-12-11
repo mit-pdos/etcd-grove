@@ -44,7 +44,7 @@ set_option maxHeartbeats 4000000 in
 modes, at the split index (until the swap two proofs, `wp_proofSnap` off and `wp_proofSnapM` on,
 over the first-start statement). -/
 theorem EtcdServer.applyAll.wp_proofSnapM
-    (hASnap : EtcdServer.applySnapshot.specSnapM (GF := GF) (hG := hG))
+    (hASnap : EtcdServer.applySnapshot.specSnapM (GF := GF) (hG := hG) none)
     (hAE : EtcdServer.applyEntries.specNil (GF := GF) (hG := hG))
     (hBk : EtcdServer.Backend.spec (GF := GF) (hG := hG))
     (hLg : EtcdServer.Logger.spec (GF := GF) (hG := hG))
@@ -73,7 +73,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
     -- (keepfix (c) step 1) the raft term's guard and `SetRaftTerm`
     (hIES : IsEmptySnap.spec (GF := GF) (hG := hG))
     (hSRT : consistentIndex.SetRaftTerm.spec (GF := GF) (hG := hG)) :
-    EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) := by
+    EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) none := by
   intro s γ ci TM E ρ γr b ep ap es sn sv rac nc st ai at0 a t cs x A mst γs γp γnc w nid nk q γn rt n
     sa ag r0 rtm hrtP hany hag hgi hi61 hboot hAL hcia hpg hpeers hraft hc0 hch hlog0 hγn hnI hbase hns
   have hai : uint.Z ai < uint.Z sv.Metadata'.Index' := by omega
@@ -175,7 +175,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
     ipureintro; exact ⟨He0, Hch0⟩
   have HxA : x.log = kvModel γr.kv A ∧ x.crev = crevOf γr.kv A := by
     refine ⟨?_, Hch0.2⟩
-    unfold kvModel kvFold; rw [← He0]
+    unfold kvModel; rw [← He0]
   -- the KV's ghost state jumps to the image's log
   imod snapRecv_kv_jumpOn E γr A A' x _ Hif.pre (by have := Hif.hst.2; omega) $$ Hkvi Hka HA'
     with ⟨%Hxch, HkaL⟩
@@ -224,17 +224,18 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   icases Hgr with ⟨HgrW, HthT⟩
   have hposS : 0 < uint.Z sv.Metadata'.Index' := by have := hai; word
   imod snap_csIdCount γr.raft sv hposS hi61 hsz20 $$ Hrli Hcert with %hcsz
-  have hS := hASnap s ep ap sn sv γ ci TM E ρ γr ai at0 sd0 nc
+  have hS := hASnap hrb s ep ap sn sv γ ci TM E ρ γr ai at0 sd0 nc
       { cfg with SnapshotCount' := sc, SnapshotCatchUpEntries' := scu } ss hk hai hcsz d D lgh hkb
       hdbo hsop ⟨hwf, hlim, hci, hhk⟩ hmm hdd tI hmeta st b (by omega) (by omega)
       al ast lp cl x A r0 hRO A' u HxA Hif.hst
-      (by first | exact Hif.nolease | (rw [hon]; exact Hif.nolease)) hbr hlp γp hrb stp γd γt
+      (by first | exact Hif.nolease | (unfold snapImageLeasesOk; rw [hon]; exact Hif.nolease)) hbr hlp γp stp γd γt
       (srvImageOn γr.raft.raft) (uint.nat sv.Metadata'.Index' + 1) (Nat.le_refl _) Hif.halarm
       halbi hmbP Hif.hmemb _ Hif.himg Hpeer Hvot γN tl c prs γN.dir ps' _ rfl Hdk.1 Hdk.2.1 Hcl sm0 cs
       cfg.ServerFeatureGate' cfg.QuotaBackendBytes' cfg.WarningApplyDuration' hbuq
       Hif.pre (by
         have h0 : γr.raft.ai0 = W64 0 := by rw [hraft]
         have := Hif.len; rw [h0, show uint.Z (W64 0) = 0 from rfl]; omega)
+      (by rw [Hif.hclaim, srvClaimM_pre_nil _ _ (by rw [hraft])])
       (by first | exact Hif.hA' | (rw [hon]; exact Hif.hA')) (by first | exact Hif.hlease | (rw [hon]; exact Hif.hlease)) (by rw [hraft]) Hmo hany
       (by rw [hM]; exact ⟨⟨halbi.2.1, halbi.2.2.1, halbi.2.2.2⟩, Hif.hauthI,
         by have := Hif.len; omega⟩)
@@ -284,10 +285,10 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   -- the apply thread's reader token, at the new environment's store (`beSucc` keeps it)
   ihave Hrdk : mvcc.api.mvccReaders (GF := GF) E'.γ 1 $$ [Hrdk]
   · iapply (show mvcc.api.mvccReaders (GF := GF) E.γ 1 ⊢ mvcc.api.mvccReaders E'.γ 1 by
-      obtain ⟨-, _, _, _, _, _, _, _, hE⟩ := hbs; rw [hE]; exact .rfl)
+      obtain ⟨-, _, _, _, _, _, _, _, _, _, hE⟩ := hbs; rw [hE]; exact .rfl)
     iexact Hrdk
   have hM' : E'.authMode = auth.AuthMode.on γa := by
-    obtain ⟨-, _, _, _, _, _, _, _, hE⟩ := hbs; rw [hE]; exact hM
+    obtain ⟨-, _, _, _, _, _, _, _, _, _, hE⟩ := hbs; rw [hE]; exact hM
   ihave HKV : srvApplyKVOn s E' ρ.wait γ' ρ.lw x' (kvAuth γr.kv A') $$ [HKV]
   · rw [← srvApplyKVM_true]; iexact HKV
   -- `s.applyEntries(ep, apply)`: no entries
@@ -295,7 +296,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   · iframe #
   (try wp_auto)
   -- `backend.VerifyBackendConsistency(s.Backend(), s.Logger(), true, schema.AllBuckets...)`
-  wp_apply hBk s E.γbe E.γlv $$ [Hbr] as %be ⟨Hbr, %dB, -, #HbRO⟩
+  wp_apply hBk s E.γbe E.γlv none $$ [Hbr] as %be ⟨Hbr, -, %dB, -, #HbRO⟩
   · iframe #; iframe Hbr
   -- (sweep repairs 1, B4) `ETCD_VERIFY` off, the backend's
   ihave #Hvoff := srvBeRO_etcdVerifyOff dB $$ HbRO
@@ -544,11 +545,11 @@ theorem EtcdServer.applyAll.wp_proofSnapM
           (try wp_auto)
           -- Installing this snapshot already established the backend index at the apply cursor.
           ihave #HW' : srvWTPool E' γp $$ []
-          · obtain ⟨-, p, P, f, cc, RO, RW, γl, hE⟩ := hbs
+          · obtain ⟨-, p, P, f, cc, RO, RW, γl, γk, γo, hE⟩ := hbs
             rw [hE]
             iunfold srvWTPool at HW
             unfold srvWTPool
-            rw [show (E.onBe p P f cc RO RW γl).γbe = E.γbe from rfl]
+            rw [show (E.onBe p P f cc RO RW γl γk γo).γbe = E.γbe from rfl]
             iexact HW
           icases srvApplyKVOn_coreA s E' ρ.wait x' _ $$ HKV with ⟨%ua, HKVc, HAr, HKVk⟩
           -- (#7-on) the auth row lends the auth buckets to the window

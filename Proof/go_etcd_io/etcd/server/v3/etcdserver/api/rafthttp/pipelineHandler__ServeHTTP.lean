@@ -71,7 +71,7 @@ theorem rafthttp.pipelineHandler.ServeHTTP.wp_proof
   wp_pures
   ihave #HR0 := HR
   iunfold http.reqAt at HR
-  icases HR with ⟨#HMeth, ⟨%u, #HU, #HUP⟩, ⟨%hm, %hs, #HHm, #Hhs, %Hview⟩, ⟨%ra, #HRA, %Hra⟩, #HB, %Hrdnn⟩
+  icases HR with ⟨#HMeth, ⟨%u, #HU, #HUP⟩, ⟨%hm, %hs, #HHm, #Hhs, %Hview⟩, ⟨%ra, #HRA, %Hra⟩, #HB, %Hrdnn, -⟩
   iStructNamed Hhv
   wp_auto
   wp_if_destruct

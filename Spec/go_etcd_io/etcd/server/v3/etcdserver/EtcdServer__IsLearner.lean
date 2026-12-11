@@ -47,15 +47,16 @@ theorem EtcdServer.IsLearner.spec_static (h : EtcdServer.IsLearner.spec (GF := G
       srvClusterAddr s ↦□ c ∗ membership.isRaftCluster c }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"IsLearner")) (Val #()))
   {{ RET #false; True }} := by
-  rw [(membership.isRaftCluster_static c).to_eq]
-  iintro %Φ Hpre HΦ
-  iapply (h s c membership.rcStatic (fun _ _ mem => membership.allVoters mem)
+  iintro %Φ ⟨Hp, Hs, Hrc⟩ HΦ
+  ihave ⟨%U, Hrc⟩ := membership.isRaftCluster_staticG c $$ Hrc
+  iapply (h s c (membership.rcStatic U) (fun _ _ mem => membership.allVoters mem)
     (fun lid ms mem rm => by
       unfold membership.rcStatic
       iintro %H
       isplitr <;> ipureintro
       · exact H.2.2
-      · exact H)) $$ Hpre
+      · exact H)) $$ [Hp Hs Hrc]
+  · iframe
   iintro %b %Hb
   obtain ⟨lid, ms, mem, Hv, Hb⟩ := Hb
   rw [membership.learnerOf_allVoters mem lid Hv] at Hb

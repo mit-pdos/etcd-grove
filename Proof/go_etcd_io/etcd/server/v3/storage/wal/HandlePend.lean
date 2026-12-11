@@ -38,9 +38,9 @@ def TailMetaR (m : Fs.OsMeta) (bs : List Fs.ByteG) : Prop :=
 /-- **`TailMetaR`, and the tail is not torn at its write position** (W1 Type bytes §15.4,
 `ZeroToEnd.specWalTail`'s pre): the reader, from the write position `o0` at the chain value `c`,
 accepts no record of type 0 (`ReadAll` read the tail and its loop, which errs on a `Type`-0 record,
-succeeded). -/
+succeeded), and it ends at no hard stop (`HardRd`; F12 (D1): the loop ended at `io.EOF`). -/
 def TailMetaRT [GooseExts] (c : w32) (o0 : Nat) (m : Fs.OsMeta) (bs : List Fs.ByteG) : Prop :=
-  TailMetaR m bs ∧ ¬ TornAt walCodec (bs.map (·.1)) o0 c
+  TailMetaR m bs ∧ ¬ TornAt walCodec (bs.map (·.1)) o0 c ∧ ¬ HardRd walCodec (bs.map (·.1)) o0 c
 
 /-- **The tail after `ZeroToEnd`** (until the fdatasync after it): all its bytes, no mappings, and the
 page cache known zero from the size to the end of its page (`ZeroToEnd.specAu`'s `pageEnd m.size ≤ m'.cz`),

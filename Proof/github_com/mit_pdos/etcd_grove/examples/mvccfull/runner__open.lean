@@ -114,31 +114,38 @@ theorem runner.open.wp_proof
     wp_apply wp_Version as %v %Hv
     iapply HΦ'
     ileft; ipureintro; exact Hv
-  obtain ⟨recs, hrecs1, hrecs2, hrecs3⟩ := Hrec
+  obtain ⟨recs, hrecs1, hrecs2, hrecs3, hrecs4⟩ := Hrec
   iunfold bkKeep at Hbkn
   icases Hbkn with ⟨%HnP, #Hnisb, #Hnsc, Hnbf, Hnbp, Hnoh, HnRT, Hntoks, Hncen⟩
   simp only [mvccfull.rcKB_P]
   have hreq : ∀ x ∈ recs, sint.Z ((fun _ : w64 => W64 3600) x.1) ≤ sint.Z x.2.1 := by
-    intro x hx; have := hrecs3 x hx
+    intro x hx; have := (hrecs3 x hx).1
     have h36 : sint.Z (W64 3600) = 3600 := by decide
     simp only []; rw [h36]; exact this
   wp_apply (wp_NewLessor lg _ _ (mvccfull.rcKB γB bnb gx (limOf cfg)) (mvccW gx) iprop(True)
       (1 : Qp).half (fun _ => iprop(True)) (· = leaseName)
       (backend.rbData (mvccfull.rcP (limOf cfg)) D) false recs (fun _ => W64 3600)
-      (leasesAfter ks ops n) rfl (mvccfull.rcP_lease _) hrecs1 hreq (by rw [hrecs2]))
+      (leasesAfter ks ops n)
+      (fun _ _ _ => iprop(True)) (fun _ _ _ => iprop(True)) (fun _ _ _ => iprop(True)) rfl (mvccfull.rcP_lease _) hrecs1 hreq (by rw [hrecs2])
+      (fun x hx => (hrecs3 x hx).2) hrecs4
+      -- (2026-12-09, r40) the literal's `MinLeaseTTL: 1` in `[0, MaxLeaseTTL]`
+      (by dsimp only; decide))
     $$ [Hnoh Hwb1 Hrbn]
-    as %l ⟨Hnoh, Hrbn, %lp, %γl, %Hl, #Hlinv, #Hmode, #Hlcfg, -, -, #Hguard, Hlrds, Hlown, -, Hever,
-      Hrvk, Hrdo, Hbeon, #Happly, Hstop, #HreqN, -⟩
+    as %l ⟨Hnoh, Hrbn, %lp, %γl, %Hl, #Hlinv, #Hmode, #Hlcfg, #Hmt1, -, #Hguard, Hlrds, HlPA, Hlown, -, Hever,
+      Hrvk, Hrdo, Hbeon, #Happly, Hstop, #HreqN, -, Hleh, #Hlend, -⟩
   · rw [mvccfull.rcKB_P, mvccfull.rcKB_γB, mvccfull.rcKB_be]
     iframe #; iframe
     isplitr
-    · ipureintro; simp only; exact Int.le_refl _
+    · ipureintro; simp only; exact Or.inl rfl
     isplitr
     · imodintro
       iapply (BigSepL.bigSepL_intro (P := (iprop(emp) : IProp GF)) (fun _ _ _ => BI.true_intro))
       iempintro
     ipureintro; exact ThreadBoundLe.le_of (2 ^ 28) (by decide)
   subst Hl
+  -- (lease stage B, 2026-12-08) the epoch half `Grant` takes, at `NewLessor`'s ended epoch `0`
+  ihave Hoff : lessorEpochOff γl $$ [Hleh]
+  · iunfold lessorEpochOff; iexists 0; iframe Hleh Hlend
   (try wp_auto)
   -- the model's facts at `n`
   iunfold runnerKeys at Hkeys
@@ -157,7 +164,7 @@ theorem runner.open.wp_proof
     have h2 := hnl
     rw [sync.rwmutex.actualMaxReaders_unseal] at h2
     omega
-  imod lease.lessorRdPool_init γl ⊤ nl hTB $$ Hlrdp with #Hpool
+  imod lease.lessorRdPool_init γl ⊤ nl hTB $$ [$HlPA $Hlrdp] with #Hpool
   rw [List.replicate_succ, List.replicate_one]
   icases BigSepL.bigSepL_cons.1 $$ Hlrd2 with ⟨Hlrd1, Hlrd2⟩
   ihave Hlrd2 := (BigSepL.bigSepL_singleton (PROP := IProp GF)).1 $$ Hlrd2
@@ -188,7 +195,7 @@ theorem runner.open.wp_proof
     wp_apply (wp_mNew lg _ _ (etcdStorage (mvccfull.rcKB γB bnb gx (limOf cfg))) iprop(True) γl
         func.nil σ u (leasesAfter ks ops n) (DFrac.own (1 : Qp).half) func.nil iprop(True)
         iprop(True) iprop(True) iprop(True) iprop(True)) $$ [Hsf Hlrd1 Hrdo Hlown Hpl2]
-      as %wsl ⟨%γk, %Hγl, #Hkvm, Hσ, Hopn, Hmb, Hrdrs, ⟨%rd, Hrdo, Hdel⟩, Hlown, -, Hhkp⟩
+      as %wsl ⟨%γk, %Hγl, #Hkvm, Hσ, Hopn, Hmb, Hrdrs, -, ⟨%rd, Hrdo, Hdel⟩, Hlown, -, Hhkp⟩
     · iframe #; iframe
       isplitr
       · ipureintro
@@ -228,6 +235,9 @@ theorem runner.open.wp_proof
     -- `check(m.kv.Rev() == m.rev)`, at the state the writer holds
     ihave %Hkvs := hsh.1 _ γk $$ Hkvm
     obtain ⟨kty, kvv, hkveq, hKR, -, hKRev, -, -, -, -, -, -, -, -, -⟩ := Hkvs
+    -- (M6b-1) `KV.Rev`/`FirstRev` at a reader token (`revRd_false`)
+    replace hKRev := fun γ' Q => hKRev γ' false Q
+    simp only [mvcc.api.revRd_false] at hKRev
     obtain ⟨rfl, rfl⟩ : _ = kty ∧ _ = kvv := by
       simp only [interface.mkOk, GoInterface.ok.injEq, GoInterfaceOk.mk.injEq] at hkveq; exact hkveq
     have hN1 : 1 ≤ mvccReaderN := by
@@ -285,7 +295,7 @@ theorem runner.open.wp_proof
     have hrecsOk : leaseRecsOk ((backend.rbData (mvccfull.rcP (limOf cfg)) D).insert go!"lease"
         (((backend.rbData (mvccfull.rcP (limOf cfg)) D).lookup go!"lease").getD ∅))
         (leasesAfter ks ops n) :=
-      leaseRecsOk_insert _ _ ⟨recs, hrecs1, hrecs2, hrecs3⟩
+      leaseRecsOk_insert _ _ ⟨recs, hrecs1, hrecs2, hrecs3, hrecs4⟩
     have hUg : ∀ id ∈ recs.map (·.1), id ∈ grantedAfter ks ops n := by
       intro id hid; rw [hrecs2] at hid; exact ((logOk_leases ks Hksl ops hlog n).2.1 id hid).2
     ihave Hlrd := lessorRd_of' lp (mvccLeases ι.kv) $$ [Hlrd2]
@@ -301,7 +311,7 @@ theorem runner.open.wp_proof
         go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #wsl, n,
         mvccfull.rcKB γB bnb gx (limOf cfg), ι, recs.map (·.1), b⟩ 1 mvccReaderN
         (sint.Z cfg.Ops').toNat $$ [HhookOk Hpath Hbe Hle Hkv Hrev Hcmp Hleases Hret Hσw Hbw Hopn Hmb
-          Hrdrs Hr1 Hnbf Hnbp Hnoh HnRT Hntoks Hncen Hlrd Hlown Hrvk Hever Hrdo Hdel Hbeon Hrbp Hstop]
+          Hrdrs Hr1 Hnbf Hnbp Hnoh HnRT Hntoks Hncen Hlrd Hlown Hrvk Hever Hrdo Hdel Hbeon Hrbp Hstop Hoff]
     · iunfold memCore
       dsimp only
       try simp only [mvccfull.rcKB_be]

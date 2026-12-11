@@ -120,19 +120,27 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 /-- **The backend's pool of reader slots** (persistent; decision 2, the Bounds rule): a thread
 token borrows one slot (`rdTok`: a slot of `readTx.mu`, of `txMu`, and a reader's budget token)
 for one read and gives it back after (`rdTok_borrow`, `rdTok_giveBack`), so a reader holds its
-thread token between reads and no pre-split share of the slots. -/
+thread token between reads and no pre-split share of the slots. (M6b-1, 2026-12-10: a level-`0`
+pool, `isThreadPoolL`: a thread's level-`0` token alone borrows a slot, `rdTok_borrowL0`, so that a
+thread holding a loan of another pool at level `1` borrows one too: mvcc's `Rev` pool. The
+whole-token borrow keeps its statement, the loan holding the token's other levels.) -/
 def rdPool (γ : BNames) (P : BParams) (b : Loc) : IProp GF :=
-  iprop(∃ γp : GName, threadPool.isThreadPool rdPoolNs γp (rdTok (GF := GF) γ P b))
+  iprop(∃ γp : GName, threadPool.isThreadPoolL rdPoolNs 0 γp (rdTok (GF := GF) γ P b))
 
 instance rdPool_persistent (γ : BNames) (P : BParams) (b : Loc) :
     Persistent (rdPool (GF := GF) γ P b) := by
   unfold rdPool; infer_instance
 
-/-- A reader slot lent out by the backend's pool, for which the pool holds the borrower's thread
-token. -/
-def rdLoan (γ : BNames) (P : BParams) (b : Loc) : IProp GF :=
-  iprop(∃ γp : GName, threadPool.isThreadPool rdPoolNs γp (rdTok (GF := GF) γ P b) ∗
+/-- A reader slot lent out by the backend's pool to a level-`0` token, for which the pool holds
+that token (`rdTok_borrowL0`). -/
+def rdLoanL0 (γ : BNames) (P : BParams) (b : Loc) : IProp GF :=
+  iprop(∃ γp : GName, threadPool.isThreadPoolL rdPoolNs 0 γp (rdTok (GF := GF) γ P b) ∗
     threadPool.ownThreadLoan γp)
+
+/-- A reader slot lent out by the backend's pool, for which the pool holds the borrower's thread
+token (its level-`0` token in the pool, its other levels here). -/
+def rdLoan (γ : BNames) (P : BParams) (b : Loc) : IProp GF :=
+  iprop(rdLoanL0 γ P b ∗ threadTokFrom 1)
 
 /-- The auth store's share of the reader slots (N4, 2026-11-03). -/
 def rdAuth (γ : BNames) (P : BParams) (b : Loc) : IProp GF :=
@@ -163,26 +171,48 @@ theorem rdPool_init (γ : BNames) (P : BParams) (b : Loc) (E : CoPset) (n : Nat)
     (hn : threadBound GF ≤ n + 1) :
     ([∗list] _x ∈ List.replicate n (), rdTok (GF := GF) γ P b) ⊢ |={E}=> rdPool γ P b := by
   iintro Hs
-  imod threadPool.init rdPoolNs (rdTok (GF := GF) γ P b) E n hn $$ Hs with ⟨%γp, #Hp⟩
+  imod threadPool.initL rdPoolNs 0 (rdTok (GF := GF) γ P b) E n hn $$ Hs with ⟨%γp, #Hp⟩
   imodintro
   unfold rdPool
   iexists γp
   iexact Hp
+
+/-- **Borrow a reader slot with a level-`0` token** (M6b-1, 2026-12-10). -/
+theorem rdTok_borrowL0 (γ : BNames) (P : BParams) (b : Loc) (E : CoPset)
+    (hE : ↑rdPoolNs ⊆ E) :
+    rdPool (GF := GF) γ P b ∗ levelTok 0 ⊢ |={E}=> ▷ rdTok γ P b ∗ rdLoanL0 γ P b := by
+  iintro ⟨Hp, Ht⟩
+  unfold rdPool
+  icases Hp with ⟨%γp, #Hp⟩
+  imod threadPool.borrowL rdPoolNs 0 γp (rdTok (GF := GF) γ P b) E hE $$ [Hp Ht] with ⟨Hr, Hl⟩
+  · iframe Ht; iframe #
+  imodintro
+  iframe Hr
+  unfold rdLoanL0
+  iexists γp
+  iframe Hl; iframe #
+
+/-- **Give a slot borrowed at level `0` back, for the level-`0` token** (M6b-1, 2026-12-10). -/
+theorem rdTok_giveBackL0 (γ : BNames) (P : BParams) (b : Loc) (E : CoPset)
+    (hE : ↑rdPoolNs ⊆ E) :
+    rdLoanL0 (GF := GF) γ P b ∗ rdTok γ P b ⊢ |={E}=> levelTok 0 := by
+  iintro ⟨Hl, Hr⟩
+  unfold rdLoanL0
+  icases Hl with ⟨%γp, #Hp, Hl⟩
+  iapply threadPool.giveBackL rdPoolNs 0 γp (rdTok (GF := GF) γ P b) E hE
+  iframe Hl Hr; iframe #
 
 /-- **Borrow a reader slot with a thread token.** -/
 theorem rdTok_borrow (γ : BNames) (P : BParams) (b : Loc) (E : CoPset)
     (hE : ↑rdPoolNs ⊆ E) :
     rdPool (GF := GF) γ P b ∗ threadTok ⊢ |={E}=> ▷ rdTok γ P b ∗ rdLoan γ P b := by
   iintro ⟨Hp, Ht⟩
-  unfold rdPool
-  icases Hp with ⟨%γp, #Hp⟩
-  imod threadPool.borrow rdPoolNs γp (rdTok (GF := GF) γ P b) E hE $$ [Hp Ht] with ⟨Hr, Hl⟩
-  · iframe Ht; iframe #
+  icases (threadTok_level0 (GF := GF)).1 $$ Ht with ⟨Ht0, Ht1⟩
+  imod rdTok_borrowL0 γ P b E hE $$ [$Hp $Ht0] with ⟨Hr, Hl⟩
   imodintro
   iframe Hr
   unfold rdLoan
-  iexists γp
-  iframe Hl; iframe #
+  iframe Hl Ht1
 
 /-- **Give a borrowed reader slot back, for the thread token.** -/
 theorem rdTok_giveBack (γ : BNames) (P : BParams) (b : Loc) (E : CoPset)
@@ -190,9 +220,11 @@ theorem rdTok_giveBack (γ : BNames) (P : BParams) (b : Loc) (E : CoPset)
     rdLoan (GF := GF) γ P b ∗ rdTok γ P b ⊢ |={E}=> threadTok := by
   iintro ⟨Hl, Hr⟩
   unfold rdLoan
-  icases Hl with ⟨%γp, #Hp, Hl⟩
-  iapply threadPool.giveBack rdPoolNs γp (rdTok (GF := GF) γ P b) E hE
-  iframe Hl Hr; iframe #
+  icases Hl with ⟨Hl, Ht1⟩
+  imod rdTok_giveBackL0 γ P b E hE $$ [$Hl $Hr] with Ht0
+  imodintro
+  iapply (threadTok_level0 (GF := GF)).2
+  iframe Ht0 Ht1
 
 /-- **The whole open token is the constructors' half, the pool's shares and the stock's**
 (2026-11-02, the backend-auth-split stage): `bOpen_one_shares` with the readers' shares split at
@@ -360,9 +392,10 @@ theorem newPost_pool (hT : threadBound GF ≤ rdPoolN) (E : CoPset)
 auth store's realization does, with the auth buckets' reader slots). -/
 theorem newPostK_pool (hT : threadBound GF ≤ rdPoolN) (E : CoPset)
     (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) (b : Loc) (D : Data) :
-    newPostK γ P W Pk K b D ⊢ |={E}=> newPostKP γ P W Pk K b D ∗ rbClaimToks γ P (fun _ => True) := by
+    newPostK γ P W Pk K b D ⊢ |={E}=> newPostKP γ P W Pk K b D ∗ rbClaimToks γ P (fun _ => True) ∗
+      okCl γ P D := by
   unfold newPostK newPostKM newPostKP
-  iintro ⟨Hb, Hs, Hk, Hv, Hh, Hr, Hrd, Hdl, Hfk, Hsr, Htok⟩
+  iintro ⟨Hb, Hs, Hk, Hv, Hh, Hr, Hrd, Hdl, Hfk, Hsr, Htok, Hok⟩
   imod rdToks_pool hT E γ P b $$ Hrd with ⟨Hp, Ha, Hst⟩
   imodintro
   iframe
@@ -388,9 +421,9 @@ thread's meta reader's slot of a backend it opens. -/
 theorem newPostK_poolM (hT : threadBound GF ≤ rdPoolN) (E : CoPset)
     (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) (b : Loc) (D : Data) :
     newPostK γ P W Pk K b D ⊢ |={E}=> newPostKP γ P W Pk K b D ∗ rbClaimToks γ P (fun _ => True) ∗
-      rdTok γ P b := by
+      rdTok γ P b ∗ okCl γ P D := by
   unfold newPostK newPostKM newPostKP
-  iintro ⟨Hb, Hs, Hk, Hv, Hh, Hr, Hrd, Hdl, Hfk, Hsr, Htok⟩
+  iintro ⟨Hb, Hs, Hk, Hv, Hh, Hr, Hrd, Hdl, Hfk, Hsr, Htok, Hok⟩
   imod rdToks_poolM hT E γ P b $$ Hrd with ⟨Hp, Ha, Hst, H1⟩
   imodintro
   iframe

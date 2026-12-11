@@ -1,6 +1,6 @@
 ---
 upstream: none
-checked: 2026-12-04
+checked: 2026-12-09
 links: []
 blocks-proof: no
 ---
@@ -13,19 +13,17 @@ POSIX makes a new name durable only by an `fsync` of its directory, so after a c
 file may be gone, with every commit acknowledged before the crash: a first boot's database whose
 `Update`s all returned nil can come back as no database at all.
 
-**Why not an issue:** behavior etcd does not observe in practice: on journaled ext4
-(`data=ordered`, the default) and on xfs, an `fsync`/`fdatasync` of a newly created file commits
-the journal transaction that created its directory entry, so the name survives with the file's
-first synced commit. etcd's directories are created by `fileutil.TouchDirAll`
-(`server/etcdserver/bootstrap.go:64-68, 211`), which syncs nothing (`os.MkdirAll` and a written and
-removed `.touch` file, `client/pkg/v3/fileutil/fileutil.go:36-68`), so etcd relies on the same file
-system behavior for its member directory too (`etcd-member-dir-not-synced.md`, found 2026-11-09).
-Other file systems (and POSIX as written) do not promise it. No test here: it needs a crash
-simulation of the directory (found by reading OsFs's model, D4 of `notes/osfs-ext-plan.md`, where
-a created file's name is not durable until its directory is synced). A first boot whose database
-vanishes is recovered by etcd from its WAL (the consistent index restarts at 0), so etcd's
-correctness does not rest on it, but only before the member's first local snapshot: after one, the
-restart panics (`etcd-backend-name-lost-restart-panic.md`, found 2026-11-09).
+**Why not an issue:** the directory is the caller's to sync: bbolt's `Open` documents no durability of
+the name, and a client that needs it syncs the directory after `Open` (etcdapi's and netscw's `Server`,
+2026-12-09) or creates the file and syncs the directory before it. Without that, bbolt relies on behavior
+`fsync(2)` disclaims ("Calling fsync() does not necessarily ensure that the entry in the directory
+containing the file has also reached disk. For that an explicit fsync() on a file descriptor for the
+directory is also needed."); not observed on C (measured below: on ext4 the file's `fdatasync` commits the
+journal transaction that created its name). etcd's own reliance on it for `member/snap/db` is
+`etcd-backend-name-lost-restart-panic.md` (fixed in the goosed fork, 2026-12-09), for its member directory
+`etcd-member-dir-not-synced.md`. No test fails: on C the name survives, and a fault-injecting file system
+that drops it would need a device-mapper or FUSE target (`/dev`), outside what this repository's tests may
+touch.
 
 ## Proof
 
@@ -57,12 +55,9 @@ extension's model, whose `Fsync` of a file "committed no name", which made `nets
 unprovable over the model without the program syncing the directory itself
 (`notes/bbolt-netscw-proof-plan.md`, F2).
 
-**The model now matches C** (decided by Upamanyu, 2026-12-04; pending the review of the trusted
-change): a successful `fsync`/`fdatasync` of a file commits the file's own creation (`Fsync`'s
-`OsState.commitCreated` in `GooseLang/Ext/Fs/Impl.lean`; `examples/osfs/semantics/meta_file_fsync.go`),
-measured at every crash point under dm-log-writes (`notes/axiom-review/fs-newname/results.md`: the
-new name with all its bytes at the sync's own flush, 5 runs each of `fsync`, `fdatasync`, an empty
-file and a file in an unsynced new directory; never without a sync). So bbolt's `Open` of a new file,
-whose first `fdatasync` follows the create, makes the name durable in the model too; the statement
-of the "Proof" section above (`named = false` until the client syncs the directory) is now weaker
-than the model allows, and the netscw proof may use the creation's commit instead.
+**Superseded 2026-12-09 (PI: no file-system promise that fsync(2) disclaims).** From 2026-12-04 to
+2026-12-09 the Linux file extension let a file's `fsync` commit its own creation (`OsState.commitCreated`),
+to match the measurement above; that promise is disclaimed by fsync(2), so it was removed
+(`examples/osfs/semantics/meta_file_fsync.go`, ledger 2026-12-09): a file's `Fsync` commits no name, and
+the "Proof" section above holds as written (`named = false` until the client syncs the directory). The
+measurement stays as evidence that C behaves better than the model, not as a promise.

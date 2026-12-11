@@ -151,7 +151,7 @@ crash (P4-1's gap 2). Over named hypotheses only:
 * `hNSF`, `hNSC`: `NewServer`'s gated law `NewServer.arm.law` at the slot, its `fresh` and `crashed` cases (hNS H1; until
   then `hNS`, every case; until M3 the crash-aware `NewServer` law `NewServer.crashAware_dist.law`, CS-8; discharged by the crash-aware
   canonical proof (A)) at the member's slot keeps;
-* `hServe`: the canonical dist `Serve` (`Serve_dist.specCanon`, the lessor name a binder: lessor option (3), at a
+* `hServe`: the canonical dist `Serve` at auth off, `.none`, no workload (`Serve_dist.specCanonOffNone`, `specCanon`'s instance; the lessor name a binder: lessor option (3), at a
   fresh `γl` from `lease.lessorSlot_alloc`);
 * `hCrashC` (P4-33): `bootstrap`'s crash contract at a restart, `bootstrap.specCrashContract` (until M-1 the interim law `bootstrapCrashContract.law`)
   (C-I2), which S5 proved (`bootstrap`'s proof over the restart branch).
@@ -200,7 +200,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
         (.gen ⟨inferInstance, inferInstance, inferInstance⟩ L γph γt kr
           (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc))
         (.crashed w))
-    (hServe : ∀ L : GooseLocalGS etcdDistGF, Serve_dist.specCanon (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
+    (hServe : ∀ L : GooseLocalGS etcdDistGF, Serve_dist.specCanonOffNone (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     (wp_MarshalBoot : ∀ L : GooseLocalGS etcdDistGF,
       proto.MarshalBootConfChange.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     -- (hNS H3, 2026-12-07) `bootstrap`'s first-start crash-mode contract at the dist shape, for the first start's
@@ -314,22 +314,20 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
       · rw [hγn]
         iapply (peerFactAt c.net c.γ d (memberIdD d i) m.peer Hdir)
         iexact Hpaf
-      -- the `Serve` step from `Serve_dist.specCanon` at `K = true` and every lessor name `γl` (P4-33: the
+      -- the `Serve` step from `Serve_dist.specCanonOffNone` (`specCanon`'s instance) at `K = true` and every lessor name `γl` (P4-33: the
       -- `NewServer` step chooses it: fresh at a first start, the recovered lessor's at a restart)
       have hServeC : ∀ γl : GName, True → server.MainLogger.serveStepC (GF := etcdDistGF) (hG := hG) true γl lg m
           (memberIdD d i) .none (c.view false) := by
         intro γl _ s ρ' E₀' γn' Hcg'
         wp_start_folded as ⟨#Hz, Hup, #Hpin, #Ha⟩
-        wp_apply ((hServe ⟨fl, lctx, nh, gs, th, cr⟩) s m.client ρ' E₀' lg γn' (memberIdD d i) (c.view false) none γl
-            true (fun h => False.elim (h.elim (fun h' => Bool.false_ne_true h') (fun h' => h' Hlm)))
-            (fun h => absurd h Bool.false_ne_true)) $$ [Hup] as %serr -
+        wp_apply ((hServe ⟨fl, lctx, nh, gs, th, cr⟩) s m.client ρ' E₀' lg γn' (memberIdD d i) (c.view false) γl
+            true rfl Hlm Henv.leasePeers) $$ [Hup] as %serr -
         · isplitr
           · iexact Hz
           isplitr
-          · ipureintro; exact ⟨inferInstance, Henv.underQuota, fun _ => Henv.repliesFit, HLv, Hcg', Or.inl rfl⟩
+          · ipureintro; exact ⟨inferInstance, Henv.underQuota, Henv.repliesFit, HLv, Hcg'⟩
           isplitl [Hup]
-          · simp only [ClusterNames.view, Bool.false_eq_true, ↓reduceIte]
-            rw [show c.γk.lm = .none from Hlm]
+          · rw [Hlm]
             iexact Hup
           isplitr
           · iapply kvWlIsM_none; iexact Hpin
@@ -574,12 +572,12 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
                     (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
                   ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩ { (memberClD c d boot).γ with reg := r }
                   (memberIdD d i) (dirD d) ρ .none (2 ^ 48 - 1)
-                  (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl)
+                  (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl)
                   ⟨rfl, discoveryZero_len, HU8, dirFits_memberDataDir m.name HnL⟩
                   (show mvcc.batchLimitOk (W64 0) from ⟨by simp, by simp [mvcc.rangeLimitMax]⟩)
                   (show v3rpc.etcdMaxRequestBytesOk (uint.nat (W64 1572864)) by
                     simp [v3rpc.etcdMaxRequestBytesOk, v3rpc.etcdMaxRecvMsgSize, v3rpc.grpcOverheadBytes])
-                  v3rpc.maxTxnOpsOk_default (raftNode.bootCfg_of _ rfl) (storage.openMmapOk_of_quota_zero _ rfl rfl)
+                  v3rpc.maxTxnOpsOk_default (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl) (storage.openMmapOk_of_quota_zero _ rfl rfl)
                   rfl hwd (fun h => absurd h Hnsn) ⟨fgp, Hfgp, rfl⟩
                   (v3compactor.bootCfg_off _ _ _ Hret)
                   (memberCfg_tokenOk _ _ _ _ _ _)
@@ -697,7 +695,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             subst hcfgv
             iintro !> %srv %err Hres
             -- the post: the error arm as is; on success, `isServerBuiltC` from the built part at the start point
-            -- (`srvBuiltS`: at a first start `A' = []`, so `startKV false _ [] = bootKV`) and the stop's slot
+            -- (`srvBuiltS`: at a first start `A' = []`, so `startKV _ [] = bootKV`) and the stop's slot
             -- (`srvStop.slot_intro`), into `memberBuiltLK true` (the keep's phase half and row facts dropped)
             icases Hres with ⟨-, (⟨⟨%Hsn, %Herr⟩, Htok, -⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ,
               %at₀, %A', %D', %HE, Hbuilt, Hserved, Hnetup, Hlrun, Hkeep, -⟩)⟩
@@ -1025,12 +1023,12 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
                     (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
                   ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩ { (memberClD c d boot).γ with reg := r }
                   (memberIdD d i) (dirD d) ρ .none (2 ^ 48 - 1)
-                  (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl)
+                  (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl)
                   ⟨rfl, discoveryZero_len, HU8, dirFits_memberDataDir m.name HnL⟩
                   (show mvcc.batchLimitOk (W64 0) from ⟨by simp, by simp [mvcc.rangeLimitMax]⟩)
                   (show v3rpc.etcdMaxRequestBytesOk (uint.nat (W64 1572864)) by
                     simp [v3rpc.etcdMaxRequestBytesOk, v3rpc.etcdMaxRecvMsgSize, v3rpc.grpcOverheadBytes])
-                  v3rpc.maxTxnOpsOk_default (raftNode.bootCfg_of _ rfl) (storage.openMmapOk_of_quota_zero _ rfl rfl)
+                  v3rpc.maxTxnOpsOk_default (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl) (storage.openMmapOk_of_quota_zero _ rfl rfl)
                   rfl hwd (fun h => absurd h Hnsn) ⟨fgp, Hfgp, rfl⟩
                   (v3compactor.bootCfg_off _ _ _ Hret)
                   (memberCfg_tokenOk _ _ _ _ _ _)
@@ -1126,8 +1124,8 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             subst hcfgv
             iintro !> %srv %err Hres
             -- the post: the error arm as is; on success, `isServerBuiltC` from the built part at the start point
-            -- (`srvBuiltS` at `startKV false _ A'`) and the stop's slot (`srvStop.slot_intro`), into
-            -- `memberBuiltLK true` (its `x₀` is `startKV false ρ.rd.kv A'`)
+            -- (`srvBuiltS` at `startKV _ A'`) and the stop's slot (`srvStop.slot_intro`), into
+            -- `memberBuiltLK true` (its `x₀` is `startKV ρ.rd.kv A'`)
             icases Hres with ⟨-, (⟨⟨%Hsn, %Herr⟩, Htok, -⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ,
               %at₀, %A', %D', %HE, Hbuilt, Hserved, Hnetup, Hlrun, Hkeep, -⟩)⟩
             · iapply HΦ'

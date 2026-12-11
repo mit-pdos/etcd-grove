@@ -6,7 +6,7 @@ what the auth-on entries of `etcdSvcOn Γ mid` are written in, at the view's nam
 
 - `hdrBindV γl tok hm`: a stamped header's user at the view. The empty user, or the call's token `tok` is
   `token` and either bound to the user by the log (`tokLogD γl`, C1's binding), or of the simple shape at index
-  `0` (`¬ tokIdxPos`: `authStore.WithRoot`'s internal root token, which R1 restated leaves to the member). No TLS
+  `0` (`¬ auth.tokIdxPos`: `authStore.WithRoot`'s internal root token, which R1 restated leaves to the member). No TLS
   identity (`T := False`): nothing of a member's names.
 - `histAuV`, `adminRepliedV`: `histAu` and `v3rpc.adminReplied` at the view (the requested log `γl` in place of
   the member's `ServerRaftNames`; the member's publication `pubAfterM` dropped).
@@ -18,7 +18,7 @@ The bridges, each taking the member fact it needs as a NAMED hypothesis (never a
 chosen name):
 
 - **Server side** (member ⊢ view): `hdrBindV_of_T` (from `□ (T -∗ False)`, `memberUpOn`'s, and `R1At`, R1
-  restated: `tokIssued γa t u ∗ ⌜tokIdxPos t⌝ ⊢ tokLogD γl t u`); `authHistAuT_of_V`; `adminReplied_V` (also
+  restated: `tokIssued γa t u ∗ ⌜auth.tokIdxPos t⌝ ⊢ tokLogD γl t u`); `authHistAuT_of_V`; `adminReplied_V` (also
   `srvRaftLogInv`: the member's committed log converted to the requested one, `srvReqLogLb_of_rlogLb`, so an
   update; and the start's index bound `hc`).
 - **Client side** (view ⊢ `authd`'s posts): `userOk_of_bindV` (from `tokAttV` and `outTokOk`), `histAuV_of_D`,
@@ -51,9 +51,10 @@ open authd
 section pure
 variable [GooseExts]
 
-/-- The KV fold as `adminDoneM`/`adminPropRes` spell it. -/
+/-- The KV fold as `adminDoneM`/`adminPropRes` spell it (lease timing S5 stage B: over the claim-masked
+log, `kvFold`'s definition). -/
 theorem kvRaftOfOn_kvFold (γk : KVNames) (L : List EntryModel) :
-    kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L = kvFold γk L := rfl
+    kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (claimMask γk.c0 L) = kvFold γk L := rfl
 
 /-- **An admin request's success at two logs with the same fold** (the member's committed log and the view's
 requested one; congruent names). -/
@@ -200,7 +201,7 @@ theorem hdrBindV_of_T (T : IProp GF) (M : auth.AuthMode) (γa : auth.AuthNames) 
     isplitl []
     · ipureintro; exact ht
     ihave %Hsh := auth.tokIssued_shape γa tk hm.username $$ Hk
-    by_cases hpos : tokIdxPos tk
+    by_cases hpos : auth.tokIdxPos tk
     · iright
       iapply HR $$ Hk
       ipureintro; exact hpos
@@ -237,7 +238,7 @@ theorem adminReplied_V (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : R
   obtain ⟨rfl, hd⟩ := Hp
   imod srvReqLogLb_of_rlogLb ρ.raft ⊤ hE0 L $$ Hinv HL with ⟨%L₀, #HL0, %Heq⟩
   have hf : kvFold ρ.kv L = kvFold γk L₀ :=
-    (kvRaftOfOn_eqv ρ.raft ρ.kv.c0 ρ.kv.ch0 _ L L₀ Heq hc).trans (kvFold_kvCongr hk L₀)
+    (kvFold_eqv ρ.raft ρ.kv L L₀ Heq hc).trans (kvFold_kvCongr hk L₀)
   have hs : admStates ρ.kv L = admStates γk L₀ :=
     (admStates_eqv ρ.raft ρ.kv L L₀ Heq hc).trans (admStates_kvCongr hk L₀)
   imodintro

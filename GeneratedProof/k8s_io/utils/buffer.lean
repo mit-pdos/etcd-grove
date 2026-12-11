@@ -26,83 +26,83 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : k8s_io.utils.buffer.Assumptions]
 
-noncomputable instance TypedRingFixed_typed_pointsto {T' : Type} [TypedPointsto (GF := GF) T'] :
-    TypedPointsto (GF := GF) (k8s_io.utils.buffer.TypedRingFixed T') where
+noncomputable instance TypedRingFixed_typed_pointsto {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] :
+    TypedPointsto (GF := GF) (k8s_io.utils.buffer.TypedRingFixed «T#tp'») where
   typedPointstoDef l v dq := iprop(
-    "data" ∷ typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingFixed T') go!"data" l) v.data' dq ∗
-    "size" ∷ typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingFixed T') go!"size" l) v.size' dq ∗
-    "writeCursor" ∷ typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingFixed T') go!"writeCursor" l) v.writeCursor' dq ∗
-    "written" ∷ typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingFixed T') go!"written" l) v.written' dq ∗
+    "data" ∷ typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingFixed «T#tp'») go!"data" l) v.data' dq ∗
+    "size" ∷ typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingFixed «T#tp'») go!"size" l) v.size' dq ∗
+    "writeCursor" ∷ typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingFixed «T#tp'») go!"writeCursor" l) v.writeCursor' dq ∗
+    "written" ∷ typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingFixed «T#tp'») go!"written" l) v.written' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
   typedPointsto_agree := by solve_typed_pointsto_agree
 
-noncomputable instance TypedRingFixed_into_val_typed (T : go.GoType) {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T'] [IntoValTyped (GF := GF) T' T] :
-    IntoValTypedUnderlying (GF := GF) (k8s_io.utils.buffer.TypedRingFixed T') (k8s_io.utils.buffer.TypedRingFixed.underlying T) := by
+noncomputable instance TypedRingFixed_into_val_typed («T#tp» : go.GoType) {«T#tp'» : Type} [ZeroVal «T#tp'»] [TypedPointsto (GF := GF) «T#tp'»] [IntoValTyped (GF := GF) «T#tp'» «T#tp»] :
+    IntoValTypedUnderlying (GF := GF) (k8s_io.utils.buffer.TypedRingFixed «T#tp'») (k8s_io.utils.buffer.TypedRingFixed.underlying «T#tp») := by
   solve_into_val_typed_struct
 
-noncomputable instance TypedRingFixed_access_load_data {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.utils.buffer.TypedRingFixed T')) (dq : DFrac) :
+noncomputable instance TypedRingFixed_access_load_data {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.utils.buffer.TypedRingFixed «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingFixed T') go!"data" l) v.data' dq)
-      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingFixed T') go!"data" l) v.data' dq)
+      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingFixed «T#tp'») go!"data" l) v.data' dq)
+      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingFixed «T#tp'») go!"data" l) v.data' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedRingFixed_access_store_data {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.utils.buffer.TypedRingFixed T')) (data' : GoSlice) :
+noncomputable instance TypedRingFixed_access_store_data {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.utils.buffer.TypedRingFixed «T#tp'»)) (data' : GoSlice) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingFixed T') go!"data" l) v.data' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingFixed T') go!"data" l) data' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with data' := data' } : (k8s_io.utils.buffer.TypedRingFixed T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingFixed «T#tp'») go!"data" l) v.data' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingFixed «T#tp'») go!"data" l) data' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with data' := data' } : (k8s_io.utils.buffer.TypedRingFixed «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedRingFixed_access_load_size {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.utils.buffer.TypedRingFixed T')) (dq : DFrac) :
+noncomputable instance TypedRingFixed_access_load_size {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.utils.buffer.TypedRingFixed «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingFixed T') go!"size" l) v.size' dq)
-      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingFixed T') go!"size" l) v.size' dq)
+      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingFixed «T#tp'») go!"size" l) v.size' dq)
+      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingFixed «T#tp'») go!"size" l) v.size' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedRingFixed_access_store_size {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.utils.buffer.TypedRingFixed T')) (size' : w64) :
+noncomputable instance TypedRingFixed_access_store_size {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.utils.buffer.TypedRingFixed «T#tp'»)) (size' : w64) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingFixed T') go!"size" l) v.size' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingFixed T') go!"size" l) size' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with size' := size' } : (k8s_io.utils.buffer.TypedRingFixed T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingFixed «T#tp'») go!"size" l) v.size' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingFixed «T#tp'») go!"size" l) size' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with size' := size' } : (k8s_io.utils.buffer.TypedRingFixed «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedRingFixed_access_load_writeCursor {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.utils.buffer.TypedRingFixed T')) (dq : DFrac) :
+noncomputable instance TypedRingFixed_access_load_writeCursor {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.utils.buffer.TypedRingFixed «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingFixed T') go!"writeCursor" l) v.writeCursor' dq)
-      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingFixed T') go!"writeCursor" l) v.writeCursor' dq)
+      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingFixed «T#tp'») go!"writeCursor" l) v.writeCursor' dq)
+      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingFixed «T#tp'») go!"writeCursor" l) v.writeCursor' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedRingFixed_access_store_writeCursor {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.utils.buffer.TypedRingFixed T')) (writeCursor' : w64) :
+noncomputable instance TypedRingFixed_access_store_writeCursor {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.utils.buffer.TypedRingFixed «T#tp'»)) (writeCursor' : w64) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingFixed T') go!"writeCursor" l) v.writeCursor' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingFixed T') go!"writeCursor" l) writeCursor' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with writeCursor' := writeCursor' } : (k8s_io.utils.buffer.TypedRingFixed T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingFixed «T#tp'») go!"writeCursor" l) v.writeCursor' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingFixed «T#tp'») go!"writeCursor" l) writeCursor' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with writeCursor' := writeCursor' } : (k8s_io.utils.buffer.TypedRingFixed «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedRingFixed_access_load_written {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.utils.buffer.TypedRingFixed T')) (dq : DFrac) :
+noncomputable instance TypedRingFixed_access_load_written {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.utils.buffer.TypedRingFixed «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingFixed T') go!"written" l) v.written' dq)
-      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingFixed T') go!"written" l) v.written' dq)
+      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingFixed «T#tp'») go!"written" l) v.written' dq)
+      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingFixed «T#tp'») go!"written" l) v.written' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedRingFixed_access_store_written {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.utils.buffer.TypedRingFixed T')) (written' : w64) :
+noncomputable instance TypedRingFixed_access_store_written {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.utils.buffer.TypedRingFixed «T#tp'»)) (written' : w64) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingFixed T') go!"written" l) v.written' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingFixed T') go!"written" l) written' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with written' := written' } : (k8s_io.utils.buffer.TypedRingFixed T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingFixed «T#tp'») go!"written" l) v.written' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingFixed «T#tp'») go!"written" l) written' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with written' := written' } : (k8s_io.utils.buffer.TypedRingFixed «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
@@ -157,83 +157,83 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : k8s_io.utils.buffer.Assumptions]
 
-noncomputable instance TypedRingGrowing_typed_pointsto {T' : Type} [TypedPointsto (GF := GF) T'] :
-    TypedPointsto (GF := GF) (k8s_io.utils.buffer.TypedRingGrowing T') where
+noncomputable instance TypedRingGrowing_typed_pointsto {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] :
+    TypedPointsto (GF := GF) (k8s_io.utils.buffer.TypedRingGrowing «T#tp'») where
   typedPointstoDef l v dq := iprop(
-    "data" ∷ typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingGrowing T') go!"data" l) v.data' dq ∗
-    "n" ∷ typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingGrowing T') go!"n" l) v.n' dq ∗
-    "beg" ∷ typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingGrowing T') go!"beg" l) v.beg' dq ∗
-    "readable" ∷ typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingGrowing T') go!"readable" l) v.readable' dq ∗
+    "data" ∷ typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingGrowing «T#tp'») go!"data" l) v.data' dq ∗
+    "n" ∷ typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingGrowing «T#tp'») go!"n" l) v.n' dq ∗
+    "beg" ∷ typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingGrowing «T#tp'») go!"beg" l) v.beg' dq ∗
+    "readable" ∷ typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingGrowing «T#tp'») go!"readable" l) v.readable' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
   typedPointsto_agree := by solve_typed_pointsto_agree
 
-noncomputable instance TypedRingGrowing_into_val_typed (T : go.GoType) {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T'] [IntoValTyped (GF := GF) T' T] :
-    IntoValTypedUnderlying (GF := GF) (k8s_io.utils.buffer.TypedRingGrowing T') (k8s_io.utils.buffer.TypedRingGrowing.underlying T) := by
+noncomputable instance TypedRingGrowing_into_val_typed («T#tp» : go.GoType) {«T#tp'» : Type} [ZeroVal «T#tp'»] [TypedPointsto (GF := GF) «T#tp'»] [IntoValTyped (GF := GF) «T#tp'» «T#tp»] :
+    IntoValTypedUnderlying (GF := GF) (k8s_io.utils.buffer.TypedRingGrowing «T#tp'») (k8s_io.utils.buffer.TypedRingGrowing.underlying «T#tp») := by
   solve_into_val_typed_struct
 
-noncomputable instance TypedRingGrowing_access_load_data {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.utils.buffer.TypedRingGrowing T')) (dq : DFrac) :
+noncomputable instance TypedRingGrowing_access_load_data {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.utils.buffer.TypedRingGrowing «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingGrowing T') go!"data" l) v.data' dq)
-      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingGrowing T') go!"data" l) v.data' dq)
+      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingGrowing «T#tp'») go!"data" l) v.data' dq)
+      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingGrowing «T#tp'») go!"data" l) v.data' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedRingGrowing_access_store_data {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.utils.buffer.TypedRingGrowing T')) (data' : GoSlice) :
+noncomputable instance TypedRingGrowing_access_store_data {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.utils.buffer.TypedRingGrowing «T#tp'»)) (data' : GoSlice) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingGrowing T') go!"data" l) v.data' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingGrowing T') go!"data" l) data' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with data' := data' } : (k8s_io.utils.buffer.TypedRingGrowing T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingGrowing «T#tp'») go!"data" l) v.data' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingGrowing «T#tp'») go!"data" l) data' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with data' := data' } : (k8s_io.utils.buffer.TypedRingGrowing «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedRingGrowing_access_load_n {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.utils.buffer.TypedRingGrowing T')) (dq : DFrac) :
+noncomputable instance TypedRingGrowing_access_load_n {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.utils.buffer.TypedRingGrowing «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingGrowing T') go!"n" l) v.n' dq)
-      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingGrowing T') go!"n" l) v.n' dq)
+      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingGrowing «T#tp'») go!"n" l) v.n' dq)
+      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingGrowing «T#tp'») go!"n" l) v.n' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedRingGrowing_access_store_n {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.utils.buffer.TypedRingGrowing T')) (n' : w64) :
+noncomputable instance TypedRingGrowing_access_store_n {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.utils.buffer.TypedRingGrowing «T#tp'»)) (n' : w64) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingGrowing T') go!"n" l) v.n' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingGrowing T') go!"n" l) n' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with n' := n' } : (k8s_io.utils.buffer.TypedRingGrowing T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingGrowing «T#tp'») go!"n" l) v.n' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingGrowing «T#tp'») go!"n" l) n' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with n' := n' } : (k8s_io.utils.buffer.TypedRingGrowing «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedRingGrowing_access_load_beg {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.utils.buffer.TypedRingGrowing T')) (dq : DFrac) :
+noncomputable instance TypedRingGrowing_access_load_beg {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.utils.buffer.TypedRingGrowing «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingGrowing T') go!"beg" l) v.beg' dq)
-      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingGrowing T') go!"beg" l) v.beg' dq)
+      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingGrowing «T#tp'») go!"beg" l) v.beg' dq)
+      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingGrowing «T#tp'») go!"beg" l) v.beg' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedRingGrowing_access_store_beg {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.utils.buffer.TypedRingGrowing T')) (beg' : w64) :
+noncomputable instance TypedRingGrowing_access_store_beg {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.utils.buffer.TypedRingGrowing «T#tp'»)) (beg' : w64) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingGrowing T') go!"beg" l) v.beg' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingGrowing T') go!"beg" l) beg' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with beg' := beg' } : (k8s_io.utils.buffer.TypedRingGrowing T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingGrowing «T#tp'») go!"beg" l) v.beg' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingGrowing «T#tp'») go!"beg" l) beg' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with beg' := beg' } : (k8s_io.utils.buffer.TypedRingGrowing «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedRingGrowing_access_load_readable {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.utils.buffer.TypedRingGrowing T')) (dq : DFrac) :
+noncomputable instance TypedRingGrowing_access_load_readable {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.utils.buffer.TypedRingGrowing «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingGrowing T') go!"readable" l) v.readable' dq)
-      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingGrowing T') go!"readable" l) v.readable' dq)
+      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingGrowing «T#tp'») go!"readable" l) v.readable' dq)
+      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingGrowing «T#tp'») go!"readable" l) v.readable' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance TypedRingGrowing_access_store_readable {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.utils.buffer.TypedRingGrowing T')) (readable' : w64) :
+noncomputable instance TypedRingGrowing_access_store_readable {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.utils.buffer.TypedRingGrowing «T#tp'»)) (readable' : w64) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingGrowing T') go!"readable" l) v.readable' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingGrowing T') go!"readable" l) readable' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with readable' := readable' } : (k8s_io.utils.buffer.TypedRingGrowing T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingGrowing «T#tp'») go!"readable" l) v.readable' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.utils.buffer.TypedRingGrowing «T#tp'») go!"readable" l) readable' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with readable' := readable' } : (k8s_io.utils.buffer.TypedRingGrowing «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
@@ -305,49 +305,49 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : k8s_io.utils.buffer.Assumptions]
 
-noncomputable instance Ring_typed_pointsto {T' : Type} [TypedPointsto (GF := GF) T'] :
-    TypedPointsto (GF := GF) (k8s_io.utils.buffer.Ring T') where
+noncomputable instance Ring_typed_pointsto {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] :
+    TypedPointsto (GF := GF) (k8s_io.utils.buffer.Ring «T#tp'») where
   typedPointstoDef l v dq := iprop(
-    "growing" ∷ typedPointsto (structFieldRef (k8s_io.utils.buffer.Ring T') go!"growing" l) v.growing' dq ∗
-    "normalSize" ∷ typedPointsto (structFieldRef (k8s_io.utils.buffer.Ring T') go!"normalSize" l) v.normalSize' dq ∗
+    "growing" ∷ typedPointsto (structFieldRef (k8s_io.utils.buffer.Ring «T#tp'») go!"growing" l) v.growing' dq ∗
+    "normalSize" ∷ typedPointsto (structFieldRef (k8s_io.utils.buffer.Ring «T#tp'») go!"normalSize" l) v.normalSize' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
   typedPointsto_agree := by solve_typed_pointsto_agree
 
-noncomputable instance Ring_into_val_typed (T : go.GoType) {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T'] [IntoValTyped (GF := GF) T' T] :
-    IntoValTypedUnderlying (GF := GF) (k8s_io.utils.buffer.Ring T') (k8s_io.utils.buffer.Ring.underlying T) := by
+noncomputable instance Ring_into_val_typed («T#tp» : go.GoType) {«T#tp'» : Type} [ZeroVal «T#tp'»] [TypedPointsto (GF := GF) «T#tp'»] [IntoValTyped (GF := GF) «T#tp'» «T#tp»] :
+    IntoValTypedUnderlying (GF := GF) (k8s_io.utils.buffer.Ring «T#tp'») (k8s_io.utils.buffer.Ring.underlying «T#tp») := by
   solve_into_val_typed_struct
 
-noncomputable instance Ring_access_load_growing {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.utils.buffer.Ring T')) (dq : DFrac) :
+noncomputable instance Ring_access_load_growing {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.utils.buffer.Ring «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.utils.buffer.Ring T') go!"growing" l) v.growing' dq)
-      (typedPointsto (structFieldRef (k8s_io.utils.buffer.Ring T') go!"growing" l) v.growing' dq)
+      (typedPointsto (structFieldRef (k8s_io.utils.buffer.Ring «T#tp'») go!"growing" l) v.growing' dq)
+      (typedPointsto (structFieldRef (k8s_io.utils.buffer.Ring «T#tp'») go!"growing" l) v.growing' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance Ring_access_store_growing {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.utils.buffer.Ring T')) (growing' : (k8s_io.utils.buffer.TypedRingGrowing T')) :
+noncomputable instance Ring_access_store_growing {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.utils.buffer.Ring «T#tp'»)) (growing' : (k8s_io.utils.buffer.TypedRingGrowing «T#tp'»)) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.utils.buffer.Ring T') go!"growing" l) v.growing' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.utils.buffer.Ring T') go!"growing" l) growing' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with growing' := growing' } : (k8s_io.utils.buffer.Ring T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.utils.buffer.Ring «T#tp'») go!"growing" l) v.growing' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.utils.buffer.Ring «T#tp'») go!"growing" l) growing' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with growing' := growing' } : (k8s_io.utils.buffer.Ring «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance Ring_access_load_normalSize {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.utils.buffer.Ring T')) (dq : DFrac) :
+noncomputable instance Ring_access_load_normalSize {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.utils.buffer.Ring «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.utils.buffer.Ring T') go!"normalSize" l) v.normalSize' dq)
-      (typedPointsto (structFieldRef (k8s_io.utils.buffer.Ring T') go!"normalSize" l) v.normalSize' dq)
+      (typedPointsto (structFieldRef (k8s_io.utils.buffer.Ring «T#tp'») go!"normalSize" l) v.normalSize' dq)
+      (typedPointsto (structFieldRef (k8s_io.utils.buffer.Ring «T#tp'») go!"normalSize" l) v.normalSize' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance Ring_access_store_normalSize {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (k8s_io.utils.buffer.Ring T')) (normalSize' : w64) :
+noncomputable instance Ring_access_store_normalSize {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (k8s_io.utils.buffer.Ring «T#tp'»)) (normalSize' : w64) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (k8s_io.utils.buffer.Ring T') go!"normalSize" l) v.normalSize' (DFrac.own 1))
-      (typedPointsto (structFieldRef (k8s_io.utils.buffer.Ring T') go!"normalSize" l) normalSize' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with normalSize' := normalSize' } : (k8s_io.utils.buffer.Ring T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (k8s_io.utils.buffer.Ring «T#tp'») go!"normalSize" l) v.normalSize' (DFrac.own 1))
+      (typedPointsto (structFieldRef (k8s_io.utils.buffer.Ring «T#tp'») go!"normalSize" l) normalSize' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with normalSize' := normalSize' } : (k8s_io.utils.buffer.Ring «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 

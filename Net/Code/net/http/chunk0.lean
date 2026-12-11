@@ -279,13 +279,13 @@ noncomputable def CookieJar.ty [GooseExts] [GoGlobalContext] : go.GoType :=
 
 attribute [irreducible] CookieJar.ty
 
-noncomputable def mapping.ty [GooseExts] [GoGlobalContext] (K : go.GoType) (V : go.GoType) : go.GoType :=
-  (go.GoType.Named go!"net/http.mapping" [K, V])
+noncomputable def mapping.ty [GooseExts] [GoGlobalContext] («K#tp» : go.GoType) («V#tp» : go.GoType) : go.GoType :=
+  (go.GoType.Named go!"net/http.mapping" [«K#tp», «V#tp»])
 
 attribute [irreducible] mapping.ty
 
-noncomputable def entry.ty [GooseExts] [GoGlobalContext] (K : go.GoType) (V : go.GoType) : go.GoType :=
-  (go.GoType.Named go!"net/http.entry" [K, V])
+noncomputable def entry.ty [GooseExts] [GoGlobalContext] («K#tp» : go.GoType) («V#tp» : go.GoType) : go.GoType :=
+  (go.GoType.Named go!"net/http.entry" [«K#tp», «V#tp»])
 
 attribute [irreducible] entry.ty
 
@@ -2864,51 +2864,51 @@ noncomputable def isToken.impl [GooseExts] [GoGlobalContext] : val :=
 /-- add adds a key-value pair to the mapping.
 
     go: mapping.go:25:25 -/
-noncomputable def mapping.add.impl [GooseExts] [GoGlobalContext] (K V : go.GoType) : val :=
+noncomputable def mapping.add.impl [GooseExts] [GoGlobalContext] («K#tp» «V#tp» : go.GoType) : val :=
   (LamV "h"
   (Lam "k"
   (Lam "v"
   (Seq (App (Val exceptionDo)
-  (Let "h" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (mapping.ty K V))))) (Var "h"))
-  (Let "v" (App (Val (GoInstruction (GoAlloc V))) (Var "v"))
-  (Let "k" (App (Val (GoInstruction (GoAlloc K))) (Var "k"))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoOp GoEquals (go.GoType.MapType K V)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.MapType K V)))) (App (Val (GoInstruction (StructFieldRef (mapping.ty K V) go!"m"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (mapping.ty K V))))) (Var "h")))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.MapType K V)))) (Val UntypedNil)))) (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (entry.ty K V))))) (App (Val (GoInstruction (StructFieldRef (mapping.ty K V) go!"s"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (mapping.ty K V))))) (Var "h"))))
-  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (entry.ty K V))]))) (Val #())) (Var "$a0"))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (GlobalVarAddr maxSlice))) (Val #()))))) (Val #false)))
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (entry.ty K V))))) (App (Val (GoInstruction (StructFieldRef (mapping.ty K V) go!"s"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (mapping.ty K V))))) (Var "h"))))
-  (Let "$a1" (Let "$sl0" (Let "$v0" (App (Val (GoInstruction (GoLoad K))) (Var "k"))
-  (Let "$v1" (App (Val (GoInstruction (GoLoad V))) (Var "v"))
-  (App (Val (GoInstruction (CompositeLiteral (entry.ty K V)))) (LiteralValue [(KeyedElement none (ElementExpression K (Var "$v0"))), (KeyedElement none (ElementExpression V (Var "$v1")))]))))
-  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType (entry.ty K V))))) (LiteralValue [(KeyedElement none (ElementExpression (entry.ty K V) (Var "$sl0")))])))
-  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType (entry.ty K V))]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "h" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (mapping.ty «K#tp» «V#tp»))))) (Var "h"))
+  (Let "v" (App (Val (GoInstruction (GoAlloc «V#tp»))) (Var "v"))
+  (Let "k" (App (Val (GoInstruction (GoAlloc «K#tp»))) (Var "k"))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoOp GoEquals (go.GoType.MapType «K#tp» «V#tp»)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.MapType «K#tp» «V#tp»)))) (App (Val (GoInstruction (StructFieldRef (mapping.ty «K#tp» «V#tp») go!"m"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (mapping.ty «K#tp» «V#tp»))))) (Var "h")))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.MapType «K#tp» «V#tp»)))) (Val UntypedNil)))) (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (entry.ty «K#tp» «V#tp»))))) (App (Val (GoInstruction (StructFieldRef (mapping.ty «K#tp» «V#tp») go!"s"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (mapping.ty «K#tp» «V#tp»))))) (Var "h"))))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (entry.ty «K#tp» «V#tp»))]))) (Val #())) (Var "$a0"))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (GlobalVarAddr maxSlice))) (Val #()))))) (Val #false)))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (entry.ty «K#tp» «V#tp»))))) (App (Val (GoInstruction (StructFieldRef (mapping.ty «K#tp» «V#tp») go!"s"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (mapping.ty «K#tp» «V#tp»))))) (Var "h"))))
+  (Let "$a1" (Let "$sl0" (Let "$v0" (App (Val (GoInstruction (GoLoad «K#tp»))) (Var "k"))
+  (Let "$v1" (App (Val (GoInstruction (GoLoad «V#tp»))) (Var "v"))
+  (App (Val (GoInstruction (CompositeLiteral (entry.ty «K#tp» «V#tp»)))) (LiteralValue [(KeyedElement none (ElementExpression «K#tp» (Var "$v0"))), (KeyedElement none (ElementExpression «V#tp» (Var "$v1")))]))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType (entry.ty «K#tp» «V#tp»))))) (LiteralValue [(KeyedElement none (ElementExpression (entry.ty «K#tp» «V#tp») (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType (entry.ty «K#tp» «V#tp»))]))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType (entry.ty K V))))) (Pair (App (Val (GoInstruction (StructFieldRef (mapping.ty K V) go!"s"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (mapping.ty K V))))) (Var "h"))) (Var "$r0")))))
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType (entry.ty «K#tp» «V#tp»))))) (Pair (App (Val (GoInstruction (StructFieldRef (mapping.ty «K#tp» «V#tp») go!"s"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (mapping.ty «K#tp» «V#tp»))))) (Var "h"))) (Var "$r0")))))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad V))) (Var "v"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad «V#tp»))) (Var "v"))
   (App (Val doExecute)
-  (App (App (App (Val (map.insert K)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType K V)))) (App (Val (GoInstruction (StructFieldRef (mapping.ty K V) go!"m"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (mapping.ty K V))))) (Var "h"))))) (App (Val (GoInstruction (GoLoad K))) (Var "k"))) (Var "$r0"))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.MapType K V)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.MapType K V)))) (App (Val (GoInstruction (StructFieldRef (mapping.ty K V) go!"m"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (mapping.ty K V))))) (Var "h")))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.MapType K V)))) (Val UntypedNil)))))
-  (Let "$r0" (App (Val (GoInstruction (CompositeLiteral (go.GoType.MapType K V)))) (LiteralValue []))
+  (App (App (App (Val (map.insert «K#tp»)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType «K#tp» «V#tp»)))) (App (Val (GoInstruction (StructFieldRef (mapping.ty «K#tp» «V#tp») go!"m"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (mapping.ty «K#tp» «V#tp»))))) (Var "h"))))) (App (Val (GoInstruction (GoLoad «K#tp»))) (Var "k"))) (Var "$r0"))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.MapType «K#tp» «V#tp»)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.MapType «K#tp» «V#tp»)))) (App (Val (GoInstruction (StructFieldRef (mapping.ty «K#tp» «V#tp») go!"m"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (mapping.ty «K#tp» «V#tp»))))) (Var "h")))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.MapType «K#tp» «V#tp»)))) (Val UntypedNil)))))
+  (Let "$r0" (App (Val (GoInstruction (CompositeLiteral (go.GoType.MapType «K#tp» «V#tp»)))) (LiteralValue []))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType (entry.ty K V))))) (Val UntypedNil))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType (entry.ty «K#tp» «V#tp»))))) (Val UntypedNil))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType (entry.ty K V))))) (Pair (App (Val (GoInstruction (StructFieldRef (mapping.ty K V) go!"s"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (mapping.ty K V))))) (Var "h"))) (Var "$r0")))))))
-  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (entry.ty K V))))) (App (Val (GoInstruction (StructFieldRef (mapping.ty K V) go!"s"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (mapping.ty K V))))) (Var "h"))))
-  (Let "e" (App (Val (GoInstruction (GoAlloc (entry.ty K V)))) (App (Val (GoInstruction (GoZeroVal (entry.ty K V)))) (Val #())))
-  (App (App (Val (slice.forRange (entry.ty K V))) (Var "$range"))
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType (entry.ty «K#tp» «V#tp»))))) (Pair (App (Val (GoInstruction (StructFieldRef (mapping.ty «K#tp» «V#tp») go!"s"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (mapping.ty «K#tp» «V#tp»))))) (Var "h"))) (Var "$r0")))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (entry.ty «K#tp» «V#tp»))))) (App (Val (GoInstruction (StructFieldRef (mapping.ty «K#tp» «V#tp») go!"s"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (mapping.ty «K#tp» «V#tp»))))) (Var "h"))))
+  (Let "e" (App (Val (GoInstruction (GoAlloc (entry.ty «K#tp» «V#tp»)))) (App (Val (GoInstruction (GoZeroVal (entry.ty «K#tp» «V#tp»)))) (Val #())))
+  (App (App (Val (slice.forRange (entry.ty «K#tp» «V#tp»))) (Var "$range"))
   (Lam "$key"
   (Lam "$value"
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad V))) (App (Val (GoInstruction (StructFieldRef (entry.ty K V) go!"value"))) (Var "e")))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad «V#tp»))) (App (Val (GoInstruction (StructFieldRef (entry.ty «K#tp» «V#tp») go!"value"))) (Var "e")))
   (App (Val doExecute)
-  (App (App (App (Val (map.insert K)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType K V)))) (App (Val (GoInstruction (StructFieldRef (mapping.ty K V) go!"m"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (mapping.ty K V))))) (Var "h"))))) (App (Val (GoInstruction (GoLoad K))) (App (Val (GoInstruction (StructFieldRef (entry.ty K V) go!"key"))) (Var "e")))) (Var "$r0"))))))
+  (App (App (App (Val (map.insert «K#tp»)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType «K#tp» «V#tp»)))) (App (Val (GoInstruction (StructFieldRef (mapping.ty «K#tp» «V#tp») go!"m"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (mapping.ty «K#tp» «V#tp»))))) (Var "h"))))) (App (Val (GoInstruction (GoLoad «K#tp»))) (App (Val (GoInstruction (StructFieldRef (entry.ty «K#tp» «V#tp») go!"key"))) (Var "e")))) (Var "$r0"))))))
   (App (Val doExecute)
   (Var "$key")))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (entry.ty K V)))) (Pair (Var "e") (Var "$value")))))))))))))
+  (App (Val (GoInstruction (GoStore (entry.ty «K#tp» «V#tp»)))) (Pair (Var "e") (Var "$value")))))))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.MapType K V)))) (Pair (App (Val (GoInstruction (StructFieldRef (mapping.ty K V) go!"m"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (mapping.ty K V))))) (Var "h"))) (Var "$r0"))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.MapType «K#tp» «V#tp»)))) (Pair (App (Val (GoInstruction (StructFieldRef (mapping.ty «K#tp» «V#tp») go!"m"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (mapping.ty «K#tp» «V#tp»))))) (Var "h"))) (Var "$r0"))))))
   (App (Val doExecute)
   (Val #())))))))))
   (Val #())))))
@@ -2918,20 +2918,20 @@ noncomputable def mapping.add.impl [GooseExts] [GoGlobalContext] (K V : go.GoTyp
     with that key.
 
     go: mapping.go:43:25 -/
-noncomputable def mapping.find.impl [GooseExts] [GoGlobalContext] (K V : go.GoType) : val :=
+noncomputable def mapping.find.impl [GooseExts] [GoGlobalContext] («K#tp» «V#tp» : go.GoType) : val :=
   (LamV "h"
   (Lam "k"
-  (Let "v" (App (Val (GoInstruction (GoAlloc V))) (App (Val (GoInstruction (GoZeroVal V))) (Val #())))
+  (Let "v" (App (Val (GoInstruction (GoAlloc «V#tp»))) (App (Val (GoInstruction (GoZeroVal «V#tp»))) (Val #())))
   (Let "$res0" (Var "v")
   (Let "found" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
   (Let "$res1" (Var "found")
   (Seq (App (Val exceptionDo)
-  (Let "h" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (mapping.ty K V))))) (Var "h"))
-  (Let "k" (App (Val (GoInstruction (GoAlloc K))) (Var "k"))
+  (Let "h" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (mapping.ty «K#tp» «V#tp»))))) (Var "h"))
+  (Let "k" (App (Val (GoInstruction (GoAlloc «K#tp»))) (Var "k"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad V))) (Var "v"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad «V#tp»))) (Var "v"))
   (Let "$r1" (Val #false)
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -2940,16 +2940,16 @@ noncomputable def mapping.find.impl [GooseExts] [GoGlobalContext] (K V : go.GoTy
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res1") (Var "$r1")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore V))) (Pair (Var "$res0") (Var "$r0")))))))))
-  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (entry.ty K V))))) (App (Val (GoInstruction (StructFieldRef (mapping.ty K V) go!"s"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (mapping.ty K V))))) (Var "h"))))
-  (Let "e" (App (Val (GoInstruction (GoAlloc (entry.ty K V)))) (App (Val (GoInstruction (GoZeroVal (entry.ty K V)))) (Val #())))
-  (App (App (Val (slice.forRange (entry.ty K V))) (Var "$range"))
+  (App (Val (GoInstruction (GoStore «V#tp»))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (entry.ty «K#tp» «V#tp»))))) (App (Val (GoInstruction (StructFieldRef (mapping.ty «K#tp» «V#tp») go!"s"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (mapping.ty «K#tp» «V#tp»))))) (Var "h"))))
+  (Let "e" (App (Val (GoInstruction (GoAlloc (entry.ty «K#tp» «V#tp»)))) (App (Val (GoInstruction (GoZeroVal (entry.ty «K#tp» «V#tp»)))) (Val #())))
+  (App (App (Val (slice.forRange (entry.ty «K#tp» «V#tp»))) (Var "$range"))
   (Lam "$key"
   (Lam "$value"
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals K))) (Pair (App (Val (GoInstruction (GoLoad K))) (App (Val (GoInstruction (StructFieldRef (entry.ty K V) go!"key"))) (Var "e"))) (App (Val (GoInstruction (GoLoad K))) (Var "k")))))
-  (Let "$r0" (App (Val (GoInstruction (GoLoad V))) (App (Val (GoInstruction (StructFieldRef (entry.ty K V) go!"value"))) (Var "e")))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals «K#tp»))) (Pair (App (Val (GoInstruction (GoLoad «K#tp»))) (App (Val (GoInstruction (StructFieldRef (entry.ty «K#tp» «V#tp») go!"key"))) (Var "e"))) (App (Val (GoInstruction (GoLoad «K#tp»))) (Var "k")))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad «V#tp»))) (App (Val (GoInstruction (StructFieldRef (entry.ty «K#tp» «V#tp») go!"value"))) (Var "e")))
   (Let "$r1" (Val #true)
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -2958,22 +2958,22 @@ noncomputable def mapping.find.impl [GooseExts] [GoGlobalContext] (K V : go.GoTy
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res1") (Var "$r1")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore V))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val (GoInstruction (GoStore «V#tp»))) (Pair (Var "$res0") (Var "$r0")))))))
   (App (Val doExecute)
   (Val #())))))
   (App (Val doExecute)
   (Var "$key")))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (entry.ty K V)))) (Pair (Var "e") (Var "$value")))))))))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.MapType K V)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.MapType K V)))) (App (Val (GoInstruction (StructFieldRef (mapping.ty K V) go!"m"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (mapping.ty K V))))) (Var "h")))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.MapType K V)))) (Val UntypedNil))))))
-  (Let "__p" (App (App (Val (map.lookup2 K V)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType K V)))) (App (Val (GoInstruction (StructFieldRef (mapping.ty K V) go!"m"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (mapping.ty K V))))) (Var "h"))))) (App (Val (GoInstruction (GoLoad K))) (Var "k")))
+  (App (Val (GoInstruction (GoStore (entry.ty «K#tp» «V#tp»)))) (Pair (Var "e") (Var "$value")))))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.MapType «K#tp» «V#tp»)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.MapType «K#tp» «V#tp»)))) (App (Val (GoInstruction (StructFieldRef (mapping.ty «K#tp» «V#tp») go!"m"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (mapping.ty «K#tp» «V#tp»))))) (Var "h")))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.MapType «K#tp» «V#tp»)))) (Val UntypedNil))))))
+  (Let "__p" (App (App (Val (map.lookup2 «K#tp» «V#tp»)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType «K#tp» «V#tp»)))) (App (Val (GoInstruction (StructFieldRef (mapping.ty «K#tp» «V#tp») go!"m"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (mapping.ty «K#tp» «V#tp»))))) (Var "h"))))) (App (Val (GoInstruction (GoLoad «K#tp»))) (Var "k")))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
   (Let "$r0" (Var "$ret0")
   (Let "$r1" (Var "$ret1")
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad V))) (Var "v"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad «V#tp»))) (Var "v"))
   (Let "$r1" (App (Val (GoInstruction (GoLoad go.bool))) (Var "found"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -2982,15 +2982,15 @@ noncomputable def mapping.find.impl [GooseExts] [GoGlobalContext] (K V : go.GoTy
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res1") (Var "$r1")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore V))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoStore «V#tp»))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "found") (Var "$r1")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore V))) (Pair (Var "v") (Var "$r0"))))))))))
+  (App (Val (GoInstruction (GoStore «V#tp»))) (Pair (Var "v") (Var "$r0"))))))))))
   (App (Val doExecute)
   (Val #()))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType (mapping.ty K V))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (mapping.ty K V))))) (Var "h")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType (mapping.ty K V))))) (Val UntypedNil)))))
-  (Let "$r0" (App (Val (GoInstruction (GoLoad V))) (Var "v"))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType (mapping.ty «K#tp» «V#tp»))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (mapping.ty «K#tp» «V#tp»))))) (Var "h")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType (mapping.ty «K#tp» «V#tp»))))) (Val UntypedNil)))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad «V#tp»))) (Var "v"))
   (Let "$r1" (Val #false)
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -2999,52 +2999,52 @@ noncomputable def mapping.find.impl [GooseExts] [GoGlobalContext] (K V : go.GoTy
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res1") (Var "$r1")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore V))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val (GoInstruction (GoStore «V#tp»))) (Pair (Var "$res0") (Var "$r0")))))))
   (App (Val doExecute)
   (Val #())))))))
-  (Pair (App (Val (GoInstruction (GoLoad V))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res1"))))))))))
+  (Pair (App (Val (GoInstruction (GoLoad «V#tp»))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res1"))))))))))
 
 /-- eachPair calls f for each pair in the mapping.
     If f returns false, pairs returns immediately.
 
     go: mapping.go:61:25 -/
-noncomputable def mapping.eachPair.impl [GooseExts] [GoGlobalContext] (K V : go.GoType) : val :=
+noncomputable def mapping.eachPair.impl [GooseExts] [GoGlobalContext] («K#tp» «V#tp» : go.GoType) : val :=
   (LamV "h"
   (Lam "f"
   (Seq (App (Val exceptionDo)
-  (Let "h" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (mapping.ty K V))))) (Var "h"))
-  (Let "f" (App (Val (GoInstruction (GoAlloc (go.GoType.FunctionType (go.signature.Signature [K, V] false [go.bool]))))) (Var "f"))
+  (Let "h" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (mapping.ty «K#tp» «V#tp»))))) (Var "h"))
+  (Let "f" (App (Val (GoInstruction (GoAlloc (go.GoType.FunctionType (go.signature.Signature [«K#tp», «V#tp»] false [go.bool]))))) (Var "f"))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.MapType K V)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.MapType K V)))) (App (Val (GoInstruction (StructFieldRef (mapping.ty K V) go!"m"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (mapping.ty K V))))) (Var "h")))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.MapType K V)))) (Val UntypedNil))))))
-  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.MapType K V)))) (App (Val (GoInstruction (StructFieldRef (mapping.ty K V) go!"m"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (mapping.ty K V))))) (Var "h"))))
-  (Let "v" (App (Val (GoInstruction (GoAlloc V))) (App (Val (GoInstruction (GoZeroVal V))) (Val #())))
-  (Let "k" (App (Val (GoInstruction (GoAlloc K))) (App (Val (GoInstruction (GoZeroVal K))) (Val #())))
-  (App (App (Val (map.forRange K V)) (Var "$range"))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.MapType «K#tp» «V#tp»)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.MapType «K#tp» «V#tp»)))) (App (Val (GoInstruction (StructFieldRef (mapping.ty «K#tp» «V#tp») go!"m"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (mapping.ty «K#tp» «V#tp»))))) (Var "h")))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.MapType «K#tp» «V#tp»)))) (Val UntypedNil))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.MapType «K#tp» «V#tp»)))) (App (Val (GoInstruction (StructFieldRef (mapping.ty «K#tp» «V#tp») go!"m"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (mapping.ty «K#tp» «V#tp»))))) (Var "h"))))
+  (Let "v" (App (Val (GoInstruction (GoAlloc «V#tp»))) (App (Val (GoInstruction (GoZeroVal «V#tp»))) (Val #())))
+  (Let "k" (App (Val (GoInstruction (GoAlloc «K#tp»))) (App (Val (GoInstruction (GoZeroVal «K#tp»))) (Val #())))
+  (App (App (Val (map.forRange «K#tp» «V#tp»)) (Var "$range"))
   (Lam "$key"
   (Lam "$value"
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad K))) (Var "k"))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad V))) (Var "v"))
-  (App (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [K, V] false [go.bool]))))) (Var "f")) (Var "$a0")) (Var "$a1")))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad «K#tp»))) (Var "k"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad «V#tp»))) (Var "v"))
+  (App (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [«K#tp», «V#tp»] false [go.bool]))))) (Var "f")) (Var "$a0")) (Var "$a1")))))
   (App (Val doReturn)
   (Val #()))
   (App (Val doExecute)
   (Val #())))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore K))) (Pair (Var "k") (Var "$key")))))))
+  (App (Val (GoInstruction (GoStore «K#tp»))) (Pair (Var "k") (Var "$key")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore V))) (Pair (Var "v") (Var "$value")))))))))))
-  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (entry.ty K V))))) (App (Val (GoInstruction (StructFieldRef (mapping.ty K V) go!"s"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (mapping.ty K V))))) (Var "h"))))
-  (Let "e" (App (Val (GoInstruction (GoAlloc (entry.ty K V)))) (App (Val (GoInstruction (GoZeroVal (entry.ty K V)))) (Val #())))
-  (App (App (Val (slice.forRange (entry.ty K V))) (Var "$range"))
+  (App (Val (GoInstruction (GoStore «V#tp»))) (Pair (Var "v") (Var "$value")))))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (entry.ty «K#tp» «V#tp»))))) (App (Val (GoInstruction (StructFieldRef (mapping.ty «K#tp» «V#tp») go!"s"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (mapping.ty «K#tp» «V#tp»))))) (Var "h"))))
+  (Let "e" (App (Val (GoInstruction (GoAlloc (entry.ty «K#tp» «V#tp»)))) (App (Val (GoInstruction (GoZeroVal (entry.ty «K#tp» «V#tp»)))) (Val #())))
+  (App (App (Val (slice.forRange (entry.ty «K#tp» «V#tp»))) (Var "$range"))
   (Lam "$key"
   (Lam "$value"
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad K))) (App (Val (GoInstruction (StructFieldRef (entry.ty K V) go!"key"))) (Var "e")))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad V))) (App (Val (GoInstruction (StructFieldRef (entry.ty K V) go!"value"))) (Var "e")))
-  (App (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [K, V] false [go.bool]))))) (Var "f")) (Var "$a0")) (Var "$a1")))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad «K#tp»))) (App (Val (GoInstruction (StructFieldRef (entry.ty «K#tp» «V#tp») go!"key"))) (Var "e")))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad «V#tp»))) (App (Val (GoInstruction (StructFieldRef (entry.ty «K#tp» «V#tp») go!"value"))) (Var "e")))
+  (App (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [«K#tp», «V#tp»] false [go.bool]))))) (Var "f")) (Var "$a0")) (Var "$a1")))))
   (App (Val doReturn)
   (Val #()))
   (App (Val doExecute)
@@ -3052,8 +3052,8 @@ noncomputable def mapping.eachPair.impl [GooseExts] [GoGlobalContext] (K V : go.
   (App (Val doExecute)
   (Var "$key")))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (entry.ty K V)))) (Pair (Var "e") (Var "$value")))))))))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType (mapping.ty K V))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (mapping.ty K V))))) (Var "h")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType (mapping.ty K V))))) (Val UntypedNil)))))
+  (App (Val (GoInstruction (GoStore (entry.ty «K#tp» «V#tp»)))) (Pair (Var "e") (Var "$value")))))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType (mapping.ty «K#tp» «V#tp»))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (mapping.ty «K#tp» «V#tp»))))) (Var "h")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType (mapping.ty «K#tp» «V#tp»))))) (Val UntypedNil)))))
   (App (Val doReturn)
   (Val #()))
   (App (Val doExecute)
@@ -13901,27 +13901,27 @@ abbrev Handler [GooseExts] : Type := GoInterface
 @[reducible] noncomputable def Handler.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"ServeHTTP" (go.signature.Signature [ResponseWriter.ty, (go.GoType.PointerType Request.ty)] false []))])
 
-structure mapping [GooseExts] (K V : Type) where
+structure mapping [GooseExts] («K#tp» «V#tp» : Type) where
   mk ::
   s' : GoSlice
   m' : GoMap
 
-noncomputable instance mapping.zero_val [GooseExts] {K V : Type} [ZeroVal K] [ZeroVal V] : ZeroVal (mapping K V) :=
+noncomputable instance mapping.zero_val [GooseExts] {«K#tp» «V#tp» : Type} [ZeroVal «K#tp»] [ZeroVal «V#tp»] : ZeroVal (mapping «K#tp» «V#tp») :=
   ⟨mapping.mk zeroValDef zeroValDef⟩
 
-@[reducible] noncomputable def mapping.fieldsUnsealed [GooseExts] [GoGlobalContext] (K V : go.GoType) : List go.field_decl :=
-  [(go.field_decl.FieldDecl go!"s" (go.GoType.SliceType (entry.ty K V))),
-(go.field_decl.FieldDecl go!"m" (go.GoType.MapType K V))]
+@[reducible] noncomputable def mapping.fieldsUnsealed [GooseExts] [GoGlobalContext] («K#tp» «V#tp» : go.GoType) : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"s" (go.GoType.SliceType (entry.ty «K#tp» «V#tp»))),
+(go.field_decl.FieldDecl go!"m" (go.GoType.MapType «K#tp» «V#tp»))]
 
-@[irreducible] noncomputable def mapping.fields [GooseExts] [GoGlobalContext] (K V : go.GoType) : List go.field_decl :=
-  (mapping.fieldsUnsealed K V)
+@[irreducible] noncomputable def mapping.fields [GooseExts] [GoGlobalContext] («K#tp» «V#tp» : go.GoType) : List go.field_decl :=
+  (mapping.fieldsUnsealed «K#tp» «V#tp»)
 
-noncomputable instance equals_unfold_mapping [GooseExts] [GoGlobalContext] (K V : go.GoType) :
-    EqualsUnfold (mapping.fields K V) (mapping.fieldsUnsealed K V) :=
+noncomputable instance equals_unfold_mapping [GooseExts] [GoGlobalContext] («K#tp» «V#tp» : go.GoType) :
+    EqualsUnfold (mapping.fields «K#tp» «V#tp») (mapping.fieldsUnsealed «K#tp» «V#tp») :=
   ⟨by unfold mapping.fields; rfl⟩
 
-@[reducible] noncomputable def mapping.underlying [GooseExts] [GoGlobalContext] (K : go.GoType) (V : go.GoType) : go.GoType :=
-  (go.GoType.StructType (mapping.fields K V))
+@[reducible] noncomputable def mapping.underlying [GooseExts] [GoGlobalContext] («K#tp» : go.GoType) («V#tp» : go.GoType) : go.GoType :=
+  (go.GoType.StructType (mapping.fields «K#tp» «V#tp»))
 
 structure routingNode [GooseExts] where
   mk ::
@@ -14530,27 +14530,27 @@ abbrev http2Configer [GooseExts] : Type := GoInterface
 @[reducible] noncomputable def http2Configer.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"HTTP2Config" (go.signature.Signature [] false [HTTP2Config.ty]))])
 
-structure entry [GooseExts] (K V : Type) where
+structure entry [GooseExts] («K#tp» «V#tp» : Type) where
   mk ::
-  key' : K
-  value' : V
+  key' : «K#tp»
+  value' : «V#tp»
 
-noncomputable instance entry.zero_val [GooseExts] {K V : Type} [ZeroVal K] [ZeroVal V] : ZeroVal (entry K V) :=
+noncomputable instance entry.zero_val [GooseExts] {«K#tp» «V#tp» : Type} [ZeroVal «K#tp»] [ZeroVal «V#tp»] : ZeroVal (entry «K#tp» «V#tp») :=
   ⟨entry.mk zeroValDef zeroValDef⟩
 
-@[reducible] noncomputable def entry.fieldsUnsealed [GooseExts] [GoGlobalContext] (K V : go.GoType) : List go.field_decl :=
-  [(go.field_decl.FieldDecl go!"key" K),
-(go.field_decl.FieldDecl go!"value" V)]
+@[reducible] noncomputable def entry.fieldsUnsealed [GooseExts] [GoGlobalContext] («K#tp» «V#tp» : go.GoType) : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"key" «K#tp»),
+(go.field_decl.FieldDecl go!"value" «V#tp»)]
 
-@[irreducible] noncomputable def entry.fields [GooseExts] [GoGlobalContext] (K V : go.GoType) : List go.field_decl :=
-  (entry.fieldsUnsealed K V)
+@[irreducible] noncomputable def entry.fields [GooseExts] [GoGlobalContext] («K#tp» «V#tp» : go.GoType) : List go.field_decl :=
+  (entry.fieldsUnsealed «K#tp» «V#tp»)
 
-noncomputable instance equals_unfold_entry [GooseExts] [GoGlobalContext] (K V : go.GoType) :
-    EqualsUnfold (entry.fields K V) (entry.fieldsUnsealed K V) :=
+noncomputable instance equals_unfold_entry [GooseExts] [GoGlobalContext] («K#tp» «V#tp» : go.GoType) :
+    EqualsUnfold (entry.fields «K#tp» «V#tp») (entry.fieldsUnsealed «K#tp» «V#tp») :=
   ⟨by unfold entry.fields; rfl⟩
 
-@[reducible] noncomputable def entry.underlying [GooseExts] [GoGlobalContext] (K : go.GoType) (V : go.GoType) : go.GoType :=
-  (go.GoType.StructType (entry.fields K V))
+@[reducible] noncomputable def entry.underlying [GooseExts] [GoGlobalContext] («K#tp» : go.GoType) («V#tp» : go.GoType) : go.GoType :=
+  (go.GoType.StructType (entry.fields «K#tp» «V#tp»))
 
 structure pattern [GooseExts] where
   mk ::

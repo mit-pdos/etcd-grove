@@ -168,6 +168,8 @@ theorem wp_Start_builtLK (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG)
   iunfold srvServeBuilt at Hserve
   icases Hserve with ⟨#Hsf, Hbemu, Hlg1, Hlg2⟩
   have h' := wp_Start K s γA ci TM γa E ρ ρ.rd Er γrn b (W64 0) at₀ c₀ x₀ N
+  -- (P10) `Start.spec` at the plain mode: the construction premise and the stop right as before
+  simp only [isServerBuiltCL_none, srvStopImgL_none, ← srvStopRight_eq_G] at h'
   -- the server's member id is the member's (`srvNetMember`'s)
   icases isServerBuiltC_mid (.on γa) s γA ci TM E ρ ρ.rd Er γrn b (W64 0) at₀ c₀ x₀ N
     (rnWalTokLM K γrn (srvRAddr s)) $$ Hsb with ⟨Hsb, #HmidS, -⟩

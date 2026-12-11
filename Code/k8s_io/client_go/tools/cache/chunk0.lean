@@ -105,13 +105,13 @@ noncomputable def Object.ty [GooseExts] [GoGlobalContext] : go.GoType :=
 
 attribute [irreducible] Object.ty
 
-noncomputable def TypedResourceEventHandler.ty [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.Named go!"k8s.io/client-go/tools/cache.TypedResourceEventHandler" [T])
+noncomputable def TypedResourceEventHandler.ty [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.Named go!"k8s.io/client-go/tools/cache.TypedResourceEventHandler" [«T#tp»])
 
 attribute [irreducible] TypedResourceEventHandler.ty
 
-noncomputable def DeletedObject.ty [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.Named go!"k8s.io/client-go/tools/cache.DeletedObject" [T])
+noncomputable def DeletedObject.ty [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.Named go!"k8s.io/client-go/tools/cache.DeletedObject" [«T#tp»])
 
 attribute [irreducible] DeletedObject.ty
 
@@ -120,8 +120,8 @@ noncomputable def ResourceEventHandlerFuncs.ty [GooseExts] [GoGlobalContext] : g
 
 attribute [irreducible] ResourceEventHandlerFuncs.ty
 
-noncomputable def TypedResourceEventHandlerFuncs.ty [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.Named go!"k8s.io/client-go/tools/cache.TypedResourceEventHandlerFuncs" [T])
+noncomputable def TypedResourceEventHandlerFuncs.ty [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.Named go!"k8s.io/client-go/tools/cache.TypedResourceEventHandlerFuncs" [«T#tp»])
 
 attribute [irreducible] TypedResourceEventHandlerFuncs.ty
 
@@ -130,8 +130,8 @@ noncomputable def ResourceEventHandlerDetailedFuncs.ty [GooseExts] [GoGlobalCont
 
 attribute [irreducible] ResourceEventHandlerDetailedFuncs.ty
 
-noncomputable def TypedResourceEventHandlerDetailedFuncs.ty [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.Named go!"k8s.io/client-go/tools/cache.TypedResourceEventHandlerDetailedFuncs" [T])
+noncomputable def TypedResourceEventHandlerDetailedFuncs.ty [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.Named go!"k8s.io/client-go/tools/cache.TypedResourceEventHandlerDetailedFuncs" [«T#tp»])
 
 attribute [irreducible] TypedResourceEventHandlerDetailedFuncs.ty
 
@@ -140,8 +140,8 @@ noncomputable def FilteringResourceEventHandler.ty [GooseExts] [GoGlobalContext]
 
 attribute [irreducible] FilteringResourceEventHandler.ty
 
-noncomputable def TypedFilteringResourceEventHandler.ty [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.Named go!"k8s.io/client-go/tools/cache.TypedFilteringResourceEventHandler" [T])
+noncomputable def TypedFilteringResourceEventHandler.ty [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.Named go!"k8s.io/client-go/tools/cache.TypedFilteringResourceEventHandler" [«T#tp»])
 
 attribute [irreducible] TypedFilteringResourceEventHandler.ty
 
@@ -320,18 +320,18 @@ noncomputable def Indices.ty [GooseExts] [GoGlobalContext] : go.GoType :=
 
 attribute [irreducible] Indices.ty
 
-noncomputable def TypedIndexers.ty [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.Named go!"k8s.io/client-go/tools/cache.TypedIndexers" [T])
+noncomputable def TypedIndexers.ty [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.Named go!"k8s.io/client-go/tools/cache.TypedIndexers" [«T#tp»])
 
 attribute [irreducible] TypedIndexers.ty
 
-noncomputable def TypedIndexFunc.ty [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.Named go!"k8s.io/client-go/tools/cache.TypedIndexFunc" [T])
+noncomputable def TypedIndexFunc.ty [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.Named go!"k8s.io/client-go/tools/cache.TypedIndexFunc" [«T#tp»])
 
 attribute [irreducible] TypedIndexFunc.ty
 
-noncomputable def TypedIndexer.ty [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.Named go!"k8s.io/client-go/tools/cache.TypedIndexer" [T])
+noncomputable def TypedIndexer.ty [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.Named go!"k8s.io/client-go/tools/cache.TypedIndexer" [«T#tp»])
 
 attribute [irreducible] TypedIndexer.ty
 
@@ -640,23 +640,23 @@ noncomputable def SharedIndexInformer.ty [GooseExts] [GoGlobalContext] : go.GoTy
 
 attribute [irreducible] SharedIndexInformer.ty
 
-noncomputable def TypedSharedIndexInformer.ty [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.Named go!"k8s.io/client-go/tools/cache.TypedSharedIndexInformer" [T])
+noncomputable def TypedSharedIndexInformer.ty [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.Named go!"k8s.io/client-go/tools/cache.TypedSharedIndexInformer" [«T#tp»])
 
 attribute [irreducible] TypedSharedIndexInformer.ty
 
-noncomputable def typedSharedIndexInformer.ty [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.Named go!"k8s.io/client-go/tools/cache.typedSharedIndexInformer" [T])
+noncomputable def typedSharedIndexInformer.ty [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.Named go!"k8s.io/client-go/tools/cache.typedSharedIndexInformer" [«T#tp»])
 
 attribute [irreducible] typedSharedIndexInformer.ty
 
-noncomputable def typedResourceEventHandler.ty [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.Named go!"k8s.io/client-go/tools/cache.typedResourceEventHandler" [T])
+noncomputable def typedResourceEventHandler.ty [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.Named go!"k8s.io/client-go/tools/cache.typedResourceEventHandler" [«T#tp»])
 
 attribute [irreducible] typedResourceEventHandler.ty
 
-noncomputable def typedIndexer.ty [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.Named go!"k8s.io/client-go/tools/cache.typedIndexer" [T])
+noncomputable def typedIndexer.ty [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.Named go!"k8s.io/client-go/tools/cache.typedIndexer" [«T#tp»])
 
 attribute [irreducible] typedIndexer.ty
 
@@ -1567,30 +1567,30 @@ noncomputable def controller.processLoop.impl [GooseExts] [GoGlobalContext] : va
     name without a namespace.
 
     go: controller.go:347:27 -/
-noncomputable def DeletedObject.GetObjectName.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def DeletedObject.GetObjectName.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "d"
   (Lam BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc ObjectName.ty))) (App (Val (GoInstruction (GoZeroVal ObjectName.ty))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "d" (App (Val (GoInstruction (GoAlloc (DeletedObject.ty T)))) (Var "d"))
+  (Let "d" (App (Val (GoInstruction (GoAlloc (DeletedObject.ty «T#tp»)))) (Var "d"))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "null" (App (Val (GoInstruction (GoAlloc T))) (App (Val (GoInstruction (GoZeroVal T))) (Val #())))
+  (Let "null" (App (Val (GoInstruction (GoAlloc «T#tp»))) (App (Val (GoInstruction (GoZeroVal «T#tp»))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$v0" (App (App (Val (GoInstruction (MethodResolve T go!"GetName"))) (App (Val (GoInstruction (GoLoad T))) (App (Val (GoInstruction (StructFieldRef (DeletedObject.ty T) go!"OptionalObj"))) (Var "d")))) (Val #()))
+  (Let "$r0" (Let "$v0" (App (App (Val (GoInstruction (MethodResolve «T#tp» go!"GetName"))) (App (Val (GoInstruction (GoLoad «T#tp»))) (App (Val (GoInstruction (StructFieldRef (DeletedObject.ty «T#tp») go!"OptionalObj"))) (Var "d")))) (Val #()))
   (App (Val (GoInstruction (CompositeLiteral ObjectName.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Name")) (ElementExpression go.string (Var "$v0")))])))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore ObjectName.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve T go!"GetNamespace"))) (App (Val (GoInstruction (GoLoad T))) (App (Val (GoInstruction (StructFieldRef (DeletedObject.ty T) go!"OptionalObj"))) (Var "d")))) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve «T#tp» go!"GetNamespace"))) (App (Val (GoInstruction (GoLoad «T#tp»))) (App (Val (GoInstruction (StructFieldRef (DeletedObject.ty «T#tp») go!"OptionalObj"))) (Var "d")))) (Val #()))
   (Let "namespace" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "namespace"))
   (App (App (Val (GoInstruction (FuncResolve go.len [go.string]))) (Val #())) (Var "$a0"))) (Val #(W64 0)))))
   (Let "$r0" (Let "$v0" (App (Val (GoInstruction (GoLoad go.string))) (Var "namespace"))
-  (Let "$v1" (App (App (Val (GoInstruction (MethodResolve T go!"GetName"))) (App (Val (GoInstruction (GoLoad T))) (App (Val (GoInstruction (StructFieldRef (DeletedObject.ty T) go!"OptionalObj"))) (Var "d")))) (Val #()))
+  (Let "$v1" (App (App (Val (GoInstruction (MethodResolve «T#tp» go!"GetName"))) (App (Val (GoInstruction (GoLoad «T#tp»))) (App (Val (GoInstruction (StructFieldRef (DeletedObject.ty «T#tp») go!"OptionalObj"))) (Var "d")))) (Val #()))
   (App (Val (GoInstruction (CompositeLiteral ObjectName.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Namespace")) (ElementExpression go.string (Var "$v0"))), (KeyedElement (some (KeyField go!"Name")) (ElementExpression go.string (Var "$v1")))]))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
@@ -1601,7 +1601,7 @@ noncomputable def DeletedObject.GetObjectName.impl [GooseExts] [GoGlobalContext]
   (Val #())))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "namespace") (Var "$r0"))))))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals T))) (Pair (App (Val (GoInstruction (GoLoad T))) (App (Val (GoInstruction (StructFieldRef (DeletedObject.ty T) go!"OptionalObj"))) (Var "d"))) (App (Val (GoInstruction (GoLoad T))) (Var "null")))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals «T#tp»))) (Pair (App (Val (GoInstruction (GoLoad «T#tp»))) (App (Val (GoInstruction (StructFieldRef (DeletedObject.ty «T#tp») go!"OptionalObj"))) (Var "d"))) (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "null")))))
   (Let "$r0" (App (Val (GoInstruction (CompositeLiteral ObjectName.ty))) (LiteralValue []))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
@@ -1610,8 +1610,8 @@ noncomputable def DeletedObject.GetObjectName.impl [GooseExts] [GoGlobalContext]
   (App (Val (GoInstruction (GoStore ObjectName.ty))) (Pair (Var "$res0") (Var "$r0"))))))
   (App (Val doExecute)
   (Val #())))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType DeletedFinalStateUnknown.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType DeletedFinalStateUnknown.ty)))) (App (Val (GoInstruction (StructFieldRef (DeletedObject.ty T) go!"FinalStateUnknown"))) (Var "d"))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType DeletedFinalStateUnknown.ty)))) (Val UntypedNil))))))
-  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef DeletedFinalStateUnknown.ty go!"Key"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType DeletedFinalStateUnknown.ty)))) (App (Val (GoInstruction (StructFieldRef (DeletedObject.ty T) go!"FinalStateUnknown"))) (Var "d")))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType DeletedFinalStateUnknown.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType DeletedFinalStateUnknown.ty)))) (App (Val (GoInstruction (StructFieldRef (DeletedObject.ty «T#tp») go!"FinalStateUnknown"))) (Var "d"))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType DeletedFinalStateUnknown.ty)))) (Val UntypedNil))))))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef DeletedFinalStateUnknown.ty go!"Key"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType DeletedFinalStateUnknown.ty)))) (App (Val (GoInstruction (StructFieldRef (DeletedObject.ty «T#tp») go!"FinalStateUnknown"))) (Var "d")))))
   (Let "$a1" (Val #(go!"/"))
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.strings.Cut []))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (Let "$ret0" (Fst (Fst (Var "__p")))
@@ -1660,13 +1660,13 @@ noncomputable def DeletedObject.GetObjectName.impl [GooseExts] [GoGlobalContext]
     struct.
 
     go: controller.go:378:27 -/
-noncomputable def DeletedObject.GetName.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def DeletedObject.GetName.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "d"
   (Lam BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "d" (App (Val (GoInstruction (GoAlloc (DeletedObject.ty T)))) (Var "d"))
-  (Let "$r0" (App (Val (GoInstruction (StructFieldGet ObjectName.ty go!"Name"))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (DeletedObject.ty T)) go!"GetObjectName"))) (Var "d")) (Val #())))
+  (Let "d" (App (Val (GoInstruction (GoAlloc (DeletedObject.ty «T#tp»)))) (Var "d"))
+  (Let "$r0" (App (Val (GoInstruction (StructFieldGet ObjectName.ty go!"Name"))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (DeletedObject.ty «T#tp»)) go!"GetObjectName"))) (Var "d")) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -1677,13 +1677,13 @@ noncomputable def DeletedObject.GetName.impl [GooseExts] [GoGlobalContext] (T : 
 /-- GetNamespace returns the namespace if there is one, otherwise the empty string.
 
     go: controller.go:383:27 -/
-noncomputable def DeletedObject.GetNamespace.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def DeletedObject.GetNamespace.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "d"
   (Lam BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "d" (App (Val (GoInstruction (GoAlloc (DeletedObject.ty T)))) (Var "d"))
-  (Let "$r0" (App (Val (GoInstruction (StructFieldGet ObjectName.ty go!"Namespace"))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (DeletedObject.ty T)) go!"GetObjectName"))) (Var "d")) (Val #())))
+  (Let "d" (App (Val (GoInstruction (GoAlloc (DeletedObject.ty «T#tp»)))) (Var "d"))
+  (Let "$r0" (App (Val (GoInstruction (StructFieldGet ObjectName.ty go!"Namespace"))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (DeletedObject.ty «T#tp»)) go!"GetObjectName"))) (Var "d")) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -1697,28 +1697,28 @@ noncomputable def DeletedObject.GetNamespace.impl [GooseExts] [GoGlobalContext] 
     which cannot fail because T is guaranteed to have a name and namespace.
 
     go: controller.go:391:27 -/
-noncomputable def DeletedObject.GetKey.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def DeletedObject.GetKey.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "d"
   (Lam BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "d" (App (Val (GoInstruction (GoAlloc (DeletedObject.ty T)))) (Var "d"))
+  (Let "d" (App (Val (GoInstruction (GoAlloc (DeletedObject.ty «T#tp»)))) (Var "d"))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "null" (App (Val (GoInstruction (GoAlloc T))) (App (Val (GoInstruction (GoZeroVal T))) (Val #())))
+  (Let "null" (App (Val (GoInstruction (GoAlloc «T#tp»))) (App (Val (GoInstruction (GoZeroVal «T#tp»))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve T go!"GetName"))) (App (Val (GoInstruction (GoLoad T))) (App (Val (GoInstruction (StructFieldRef (DeletedObject.ty T) go!"OptionalObj"))) (Var "d")))) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve «T#tp» go!"GetName"))) (App (Val (GoInstruction (GoLoad «T#tp»))) (App (Val (GoInstruction (StructFieldRef (DeletedObject.ty «T#tp») go!"OptionalObj"))) (Var "d")))) (Val #()))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve T go!"GetNamespace"))) (App (Val (GoInstruction (GoLoad T))) (App (Val (GoInstruction (StructFieldRef (DeletedObject.ty T) go!"OptionalObj"))) (Var "d")))) (Val #()))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve «T#tp» go!"GetNamespace"))) (App (Val (GoInstruction (GoLoad «T#tp»))) (App (Val (GoInstruction (StructFieldRef (DeletedObject.ty «T#tp») go!"OptionalObj"))) (Var "d")))) (Val #()))
   (Let "namespace" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "namespace"))
   (App (App (Val (GoInstruction (FuncResolve go.len [go.string]))) (Val #())) (Var "$a0"))) (Val #(W64 0)))))
-  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "namespace")) (Val #(go!"/")))) (App (App (Val (GoInstruction (MethodResolve T go!"GetName"))) (App (Val (GoInstruction (GoLoad T))) (App (Val (GoInstruction (StructFieldRef (DeletedObject.ty T) go!"OptionalObj"))) (Var "d")))) (Val #()))))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "namespace")) (Val #(go!"/")))) (App (App (Val (GoInstruction (MethodResolve «T#tp» go!"GetName"))) (App (Val (GoInstruction (GoLoad «T#tp»))) (App (Val (GoInstruction (StructFieldRef (DeletedObject.ty «T#tp») go!"OptionalObj"))) (Var "d")))) (Val #()))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -1728,7 +1728,7 @@ noncomputable def DeletedObject.GetKey.impl [GooseExts] [GoGlobalContext] (T : g
   (Val #())))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "namespace") (Var "$r0"))))))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals T))) (Pair (App (Val (GoInstruction (GoLoad T))) (App (Val (GoInstruction (StructFieldRef (DeletedObject.ty T) go!"OptionalObj"))) (Var "d"))) (App (Val (GoInstruction (GoLoad T))) (Var "null")))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals «T#tp»))) (Pair (App (Val (GoInstruction (GoLoad «T#tp»))) (App (Val (GoInstruction (StructFieldRef (DeletedObject.ty «T#tp») go!"OptionalObj"))) (Var "d"))) (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "null")))))
   (Let "$r0" (Val #(go!""))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
@@ -1737,8 +1737,8 @@ noncomputable def DeletedObject.GetKey.impl [GooseExts] [GoGlobalContext] (T : g
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))
   (App (Val doExecute)
   (Val #())))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType DeletedFinalStateUnknown.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType DeletedFinalStateUnknown.ty)))) (App (Val (GoInstruction (StructFieldRef (DeletedObject.ty T) go!"FinalStateUnknown"))) (Var "d"))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType DeletedFinalStateUnknown.ty)))) (Val UntypedNil))))))
-  (Let "$r0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef DeletedFinalStateUnknown.ty go!"Key"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType DeletedFinalStateUnknown.ty)))) (App (Val (GoInstruction (StructFieldRef (DeletedObject.ty T) go!"FinalStateUnknown"))) (Var "d")))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType DeletedFinalStateUnknown.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType DeletedFinalStateUnknown.ty)))) (App (Val (GoInstruction (StructFieldRef (DeletedObject.ty «T#tp») go!"FinalStateUnknown"))) (Var "d"))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType DeletedFinalStateUnknown.ty)))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef DeletedFinalStateUnknown.ty go!"Key"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType DeletedFinalStateUnknown.ty)))) (App (Val (GoInstruction (StructFieldRef (DeletedObject.ty «T#tp») go!"FinalStateUnknown"))) (Var "d")))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -1805,51 +1805,51 @@ noncomputable def ResourceEventHandlerFuncs.OnDelete.impl [GooseExts] [GoGlobalC
   (Val #()))))
 
 /-- go: controller.go:449:44 -/
-noncomputable def TypedResourceEventHandlerFuncs.OnAdd.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def TypedResourceEventHandlerFuncs.OnAdd.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "r"
   (Lam "obj"
   (Lam "isInInitialList"
   (Seq (App (Val exceptionDo)
-  (Let "r" (App (Val (GoInstruction (GoAlloc (TypedResourceEventHandlerFuncs.ty T)))) (Var "r"))
+  (Let "r" (App (Val (GoInstruction (GoAlloc (TypedResourceEventHandlerFuncs.ty «T#tp»)))) (Var "r"))
   (Let "isInInitialList" (App (Val (GoInstruction (GoAlloc go.bool))) (Var "isInInitialList"))
-  (Let "obj" (App (Val (GoInstruction (GoAlloc T))) (Var "obj"))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.FunctionType (go.signature.Signature [T] false []))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [T] false []))))) (App (Val (GoInstruction (StructFieldRef (TypedResourceEventHandlerFuncs.ty T) go!"AddFunc"))) (Var "r"))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.FunctionType (go.signature.Signature [T] false []))))) (Val UntypedNil))))))
+  (Let "obj" (App (Val (GoInstruction (GoAlloc «T#tp»))) (Var "obj"))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.FunctionType (go.signature.Signature [«T#tp»] false []))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [«T#tp»] false []))))) (App (Val (GoInstruction (StructFieldRef (TypedResourceEventHandlerFuncs.ty «T#tp») go!"AddFunc"))) (Var "r"))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.FunctionType (go.signature.Signature [«T#tp»] false []))))) (Val UntypedNil))))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (GoLoad T))) (Var "obj"))
-  (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [T] false []))))) (App (Val (GoInstruction (StructFieldRef (TypedResourceEventHandlerFuncs.ty T) go!"AddFunc"))) (Var "r"))) (Var "$a0"))))
+  (Let "$a0" (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "obj"))
+  (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [«T#tp»] false []))))) (App (Val (GoInstruction (StructFieldRef (TypedResourceEventHandlerFuncs.ty «T#tp») go!"AddFunc"))) (Var "r"))) (Var "$a0"))))
   (App (Val doExecute)
   (Val #())))))))
   (Val #())))))
 
 /-- go: controller.go:455:44 -/
-noncomputable def TypedResourceEventHandlerFuncs.OnUpdate.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def TypedResourceEventHandlerFuncs.OnUpdate.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "r"
   (Lam "oldObj"
   (Lam "newObj"
   (Seq (App (Val exceptionDo)
-  (Let "r" (App (Val (GoInstruction (GoAlloc (TypedResourceEventHandlerFuncs.ty T)))) (Var "r"))
-  (Let "newObj" (App (Val (GoInstruction (GoAlloc T))) (Var "newObj"))
-  (Let "oldObj" (App (Val (GoInstruction (GoAlloc T))) (Var "oldObj"))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.FunctionType (go.signature.Signature [T, T] false []))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [T, T] false []))))) (App (Val (GoInstruction (StructFieldRef (TypedResourceEventHandlerFuncs.ty T) go!"UpdateFunc"))) (Var "r"))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.FunctionType (go.signature.Signature [T, T] false []))))) (Val UntypedNil))))))
+  (Let "r" (App (Val (GoInstruction (GoAlloc (TypedResourceEventHandlerFuncs.ty «T#tp»)))) (Var "r"))
+  (Let "newObj" (App (Val (GoInstruction (GoAlloc «T#tp»))) (Var "newObj"))
+  (Let "oldObj" (App (Val (GoInstruction (GoAlloc «T#tp»))) (Var "oldObj"))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.FunctionType (go.signature.Signature [«T#tp», «T#tp»] false []))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [«T#tp», «T#tp»] false []))))) (App (Val (GoInstruction (StructFieldRef (TypedResourceEventHandlerFuncs.ty «T#tp») go!"UpdateFunc"))) (Var "r"))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.FunctionType (go.signature.Signature [«T#tp», «T#tp»] false []))))) (Val UntypedNil))))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (GoLoad T))) (Var "oldObj"))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad T))) (Var "newObj"))
-  (App (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [T, T] false []))))) (App (Val (GoInstruction (StructFieldRef (TypedResourceEventHandlerFuncs.ty T) go!"UpdateFunc"))) (Var "r"))) (Var "$a0")) (Var "$a1")))))
+  (Let "$a0" (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "oldObj"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "newObj"))
+  (App (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [«T#tp», «T#tp»] false []))))) (App (Val (GoInstruction (StructFieldRef (TypedResourceEventHandlerFuncs.ty «T#tp») go!"UpdateFunc"))) (Var "r"))) (Var "$a0")) (Var "$a1")))))
   (App (Val doExecute)
   (Val #())))))))
   (Val #())))))
 
 /-- go: controller.go:461:44 -/
-noncomputable def TypedResourceEventHandlerFuncs.OnDelete.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def TypedResourceEventHandlerFuncs.OnDelete.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "r"
   (Lam "obj"
   (Seq (App (Val exceptionDo)
-  (Let "r" (App (Val (GoInstruction (GoAlloc (TypedResourceEventHandlerFuncs.ty T)))) (Var "r"))
-  (Let "obj" (App (Val (GoInstruction (GoAlloc (DeletedObject.ty T)))) (Var "obj"))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.FunctionType (go.signature.Signature [(DeletedObject.ty T)] false []))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [(DeletedObject.ty T)] false []))))) (App (Val (GoInstruction (StructFieldRef (TypedResourceEventHandlerFuncs.ty T) go!"DeleteFunc"))) (Var "r"))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.FunctionType (go.signature.Signature [(DeletedObject.ty T)] false []))))) (Val UntypedNil))))))
+  (Let "r" (App (Val (GoInstruction (GoAlloc (TypedResourceEventHandlerFuncs.ty «T#tp»)))) (Var "r"))
+  (Let "obj" (App (Val (GoInstruction (GoAlloc (DeletedObject.ty «T#tp»)))) (Var "obj"))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.FunctionType (go.signature.Signature [(DeletedObject.ty «T#tp»)] false []))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [(DeletedObject.ty «T#tp»)] false []))))) (App (Val (GoInstruction (StructFieldRef (TypedResourceEventHandlerFuncs.ty «T#tp») go!"DeleteFunc"))) (Var "r"))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.FunctionType (go.signature.Signature [(DeletedObject.ty «T#tp»)] false []))))) (Val UntypedNil))))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (GoLoad (DeletedObject.ty T)))) (Var "obj"))
-  (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [(DeletedObject.ty T)] false []))))) (App (Val (GoInstruction (StructFieldRef (TypedResourceEventHandlerFuncs.ty T) go!"DeleteFunc"))) (Var "r"))) (Var "$a0"))))
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (DeletedObject.ty «T#tp»)))) (Var "obj"))
+  (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [(DeletedObject.ty «T#tp»)] false []))))) (App (Val (GoInstruction (StructFieldRef (TypedResourceEventHandlerFuncs.ty «T#tp») go!"DeleteFunc"))) (Var "r"))) (Var "$a0"))))
   (App (Val doExecute)
   (Val #()))))))
   (Val #()))))
@@ -1912,52 +1912,52 @@ noncomputable def ResourceEventHandlerDetailedFuncs.OnDelete.impl [GooseExts] [G
   (Val #()))))
 
 /-- go: controller.go:505:52 -/
-noncomputable def TypedResourceEventHandlerDetailedFuncs.OnAdd.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def TypedResourceEventHandlerDetailedFuncs.OnAdd.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "r"
   (Lam "obj"
   (Lam "isInInitialList"
   (Seq (App (Val exceptionDo)
-  (Let "r" (App (Val (GoInstruction (GoAlloc (TypedResourceEventHandlerDetailedFuncs.ty T)))) (Var "r"))
+  (Let "r" (App (Val (GoInstruction (GoAlloc (TypedResourceEventHandlerDetailedFuncs.ty «T#tp»)))) (Var "r"))
   (Let "isInInitialList" (App (Val (GoInstruction (GoAlloc go.bool))) (Var "isInInitialList"))
-  (Let "obj" (App (Val (GoInstruction (GoAlloc T))) (Var "obj"))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.FunctionType (go.signature.Signature [T, go.bool] false []))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [T, go.bool] false []))))) (App (Val (GoInstruction (StructFieldRef (TypedResourceEventHandlerDetailedFuncs.ty T) go!"AddFunc"))) (Var "r"))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.FunctionType (go.signature.Signature [T, go.bool] false []))))) (Val UntypedNil))))))
+  (Let "obj" (App (Val (GoInstruction (GoAlloc «T#tp»))) (Var "obj"))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.FunctionType (go.signature.Signature [«T#tp», go.bool] false []))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [«T#tp», go.bool] false []))))) (App (Val (GoInstruction (StructFieldRef (TypedResourceEventHandlerDetailedFuncs.ty «T#tp») go!"AddFunc"))) (Var "r"))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.FunctionType (go.signature.Signature [«T#tp», go.bool] false []))))) (Val UntypedNil))))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (GoLoad T))) (Var "obj"))
+  (Let "$a0" (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "obj"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.bool))) (Var "isInInitialList"))
-  (App (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [T, go.bool] false []))))) (App (Val (GoInstruction (StructFieldRef (TypedResourceEventHandlerDetailedFuncs.ty T) go!"AddFunc"))) (Var "r"))) (Var "$a0")) (Var "$a1")))))
+  (App (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [«T#tp», go.bool] false []))))) (App (Val (GoInstruction (StructFieldRef (TypedResourceEventHandlerDetailedFuncs.ty «T#tp») go!"AddFunc"))) (Var "r"))) (Var "$a0")) (Var "$a1")))))
   (App (Val doExecute)
   (Val #())))))))
   (Val #())))))
 
 /-- go: controller.go:511:52 -/
-noncomputable def TypedResourceEventHandlerDetailedFuncs.OnUpdate.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def TypedResourceEventHandlerDetailedFuncs.OnUpdate.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "r"
   (Lam "oldObj"
   (Lam "newObj"
   (Seq (App (Val exceptionDo)
-  (Let "r" (App (Val (GoInstruction (GoAlloc (TypedResourceEventHandlerDetailedFuncs.ty T)))) (Var "r"))
-  (Let "newObj" (App (Val (GoInstruction (GoAlloc T))) (Var "newObj"))
-  (Let "oldObj" (App (Val (GoInstruction (GoAlloc T))) (Var "oldObj"))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.FunctionType (go.signature.Signature [T, T] false []))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [T, T] false []))))) (App (Val (GoInstruction (StructFieldRef (TypedResourceEventHandlerDetailedFuncs.ty T) go!"UpdateFunc"))) (Var "r"))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.FunctionType (go.signature.Signature [T, T] false []))))) (Val UntypedNil))))))
+  (Let "r" (App (Val (GoInstruction (GoAlloc (TypedResourceEventHandlerDetailedFuncs.ty «T#tp»)))) (Var "r"))
+  (Let "newObj" (App (Val (GoInstruction (GoAlloc «T#tp»))) (Var "newObj"))
+  (Let "oldObj" (App (Val (GoInstruction (GoAlloc «T#tp»))) (Var "oldObj"))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.FunctionType (go.signature.Signature [«T#tp», «T#tp»] false []))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [«T#tp», «T#tp»] false []))))) (App (Val (GoInstruction (StructFieldRef (TypedResourceEventHandlerDetailedFuncs.ty «T#tp») go!"UpdateFunc"))) (Var "r"))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.FunctionType (go.signature.Signature [«T#tp», «T#tp»] false []))))) (Val UntypedNil))))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (GoLoad T))) (Var "oldObj"))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad T))) (Var "newObj"))
-  (App (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [T, T] false []))))) (App (Val (GoInstruction (StructFieldRef (TypedResourceEventHandlerDetailedFuncs.ty T) go!"UpdateFunc"))) (Var "r"))) (Var "$a0")) (Var "$a1")))))
+  (Let "$a0" (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "oldObj"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "newObj"))
+  (App (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [«T#tp», «T#tp»] false []))))) (App (Val (GoInstruction (StructFieldRef (TypedResourceEventHandlerDetailedFuncs.ty «T#tp») go!"UpdateFunc"))) (Var "r"))) (Var "$a0")) (Var "$a1")))))
   (App (Val doExecute)
   (Val #())))))))
   (Val #())))))
 
 /-- go: controller.go:517:52 -/
-noncomputable def TypedResourceEventHandlerDetailedFuncs.OnDelete.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def TypedResourceEventHandlerDetailedFuncs.OnDelete.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "r"
   (Lam "obj"
   (Seq (App (Val exceptionDo)
-  (Let "r" (App (Val (GoInstruction (GoAlloc (TypedResourceEventHandlerDetailedFuncs.ty T)))) (Var "r"))
-  (Let "obj" (App (Val (GoInstruction (GoAlloc (DeletedObject.ty T)))) (Var "obj"))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.FunctionType (go.signature.Signature [(DeletedObject.ty T)] false []))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [(DeletedObject.ty T)] false []))))) (App (Val (GoInstruction (StructFieldRef (TypedResourceEventHandlerDetailedFuncs.ty T) go!"DeleteFunc"))) (Var "r"))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.FunctionType (go.signature.Signature [(DeletedObject.ty T)] false []))))) (Val UntypedNil))))))
+  (Let "r" (App (Val (GoInstruction (GoAlloc (TypedResourceEventHandlerDetailedFuncs.ty «T#tp»)))) (Var "r"))
+  (Let "obj" (App (Val (GoInstruction (GoAlloc (DeletedObject.ty «T#tp»)))) (Var "obj"))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.FunctionType (go.signature.Signature [(DeletedObject.ty «T#tp»)] false []))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [(DeletedObject.ty «T#tp»)] false []))))) (App (Val (GoInstruction (StructFieldRef (TypedResourceEventHandlerDetailedFuncs.ty «T#tp») go!"DeleteFunc"))) (Var "r"))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.FunctionType (go.signature.Signature [(DeletedObject.ty «T#tp»)] false []))))) (Val UntypedNil))))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (GoLoad (DeletedObject.ty T)))) (Var "obj"))
-  (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [(DeletedObject.ty T)] false []))))) (App (Val (GoInstruction (StructFieldRef (TypedResourceEventHandlerDetailedFuncs.ty T) go!"DeleteFunc"))) (Var "r"))) (Var "$a0"))))
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (DeletedObject.ty «T#tp»)))) (Var "obj"))
+  (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [(DeletedObject.ty «T#tp»)] false []))))) (App (Val (GoInstruction (StructFieldRef (TypedResourceEventHandlerDetailedFuncs.ty «T#tp») go!"DeleteFunc"))) (Var "r"))) (Var "$a0"))))
   (App (Val doExecute)
   (Val #()))))))
   (Val #()))))
@@ -2052,21 +2052,21 @@ noncomputable def FilteringResourceEventHandler.OnDelete.impl [GooseExts] [GoGlo
 /-- OnAdd calls the nested handler only if the filter succeeds
 
     go: controller.go:573:48 -/
-noncomputable def TypedFilteringResourceEventHandler.OnAdd.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def TypedFilteringResourceEventHandler.OnAdd.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "r"
   (Lam "obj"
   (Lam "isInInitialList"
   (Seq (App (Val exceptionDo)
-  (Let "r" (App (Val (GoInstruction (GoAlloc (TypedFilteringResourceEventHandler.ty T)))) (Var "r"))
+  (Let "r" (App (Val (GoInstruction (GoAlloc (TypedFilteringResourceEventHandler.ty «T#tp»)))) (Var "r"))
   (Let "isInInitialList" (App (Val (GoInstruction (GoAlloc go.bool))) (Var "isInInitialList"))
-  (Let "obj" (App (Val (GoInstruction (GoAlloc T))) (Var "obj"))
+  (Let "obj" (App (Val (GoInstruction (GoAlloc «T#tp»))) (Var "obj"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (GoLoad T))) (Var "obj"))
+  (Let "$a0" (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "obj"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.bool))) (Var "isInInitialList"))
-  (App (App (App (Val (GoInstruction (MethodResolve (TypedResourceEventHandler.ty T) go!"OnAdd"))) (App (Val (GoInstruction (GoLoad (TypedResourceEventHandler.ty T)))) (App (Val (GoInstruction (StructFieldRef (TypedFilteringResourceEventHandler.ty T) go!"Handler"))) (Var "r")))) (Var "$a0")) (Var "$a1")))))))
-  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad T))) (Var "obj"))
-  (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [T] false [go.bool]))))) (App (Val (GoInstruction (StructFieldRef (TypedFilteringResourceEventHandler.ty T) go!"FilterFunc"))) (Var "r"))) (Var "$a0"))))
+  (App (App (App (Val (GoInstruction (MethodResolve (TypedResourceEventHandler.ty «T#tp») go!"OnAdd"))) (App (Val (GoInstruction (GoLoad (TypedResourceEventHandler.ty «T#tp»)))) (App (Val (GoInstruction (StructFieldRef (TypedFilteringResourceEventHandler.ty «T#tp») go!"Handler"))) (Var "r")))) (Var "$a0")) (Var "$a1")))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "obj"))
+  (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [«T#tp»] false [go.bool]))))) (App (Val (GoInstruction (StructFieldRef (TypedFilteringResourceEventHandler.ty «T#tp») go!"FilterFunc"))) (Var "r"))) (Var "$a0"))))
   (App (Val doReturn)
   (Val #()))
   (App (Val doExecute)
@@ -2076,38 +2076,38 @@ noncomputable def TypedFilteringResourceEventHandler.OnAdd.impl [GooseExts] [GoG
 /-- OnUpdate ensures the proper handler is called depending on whether the filter matches
 
     go: controller.go:581:48 -/
-noncomputable def TypedFilteringResourceEventHandler.OnUpdate.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def TypedFilteringResourceEventHandler.OnUpdate.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "r"
   (Lam "oldObj"
   (Lam "newObj"
   (Seq (App (Val exceptionDo)
-  (Let "r" (App (Val (GoInstruction (GoAlloc (TypedFilteringResourceEventHandler.ty T)))) (Var "r"))
-  (Let "newObj" (App (Val (GoInstruction (GoAlloc T))) (Var "newObj"))
-  (Let "oldObj" (App (Val (GoInstruction (GoAlloc T))) (Var "oldObj"))
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad T))) (Var "newObj"))
-  (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [T] false [go.bool]))))) (App (Val (GoInstruction (StructFieldRef (TypedFilteringResourceEventHandler.ty T) go!"FilterFunc"))) (Var "r"))) (Var "$a0")))
+  (Let "r" (App (Val (GoInstruction (GoAlloc (TypedFilteringResourceEventHandler.ty «T#tp»)))) (Var "r"))
+  (Let "newObj" (App (Val (GoInstruction (GoAlloc «T#tp»))) (Var "newObj"))
+  (Let "oldObj" (App (Val (GoInstruction (GoAlloc «T#tp»))) (Var "oldObj"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "newObj"))
+  (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [«T#tp»] false [go.bool]))))) (App (Val (GoInstruction (StructFieldRef (TypedFilteringResourceEventHandler.ty «T#tp») go!"FilterFunc"))) (Var "r"))) (Var "$a0")))
   (Let "newer" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad T))) (Var "oldObj"))
-  (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [T] false [go.bool]))))) (App (Val (GoInstruction (StructFieldRef (TypedFilteringResourceEventHandler.ty T) go!"FilterFunc"))) (Var "r"))) (Var "$a0")))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "oldObj"))
+  (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [«T#tp»] false [go.bool]))))) (App (Val (GoInstruction (StructFieldRef (TypedFilteringResourceEventHandler.ty «T#tp») go!"FilterFunc"))) (Var "r"))) (Var "$a0")))
   (Let "older" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$sw" (Val #true)
   (If (App (Val (GoInstruction (GoOp GoEquals go.bool))) (Pair (Var "$sw") (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "newer")) (App (Val (GoInstruction (GoLoad go.bool))) (Var "older")) (Val #false))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (GoLoad T))) (Var "oldObj"))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad T))) (Var "newObj"))
-  (App (App (App (Val (GoInstruction (MethodResolve (TypedResourceEventHandler.ty T) go!"OnUpdate"))) (App (Val (GoInstruction (GoLoad (TypedResourceEventHandler.ty T)))) (App (Val (GoInstruction (StructFieldRef (TypedFilteringResourceEventHandler.ty T) go!"Handler"))) (Var "r")))) (Var "$a0")) (Var "$a1")))))
+  (Let "$a0" (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "oldObj"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "newObj"))
+  (App (App (App (Val (GoInstruction (MethodResolve (TypedResourceEventHandler.ty «T#tp») go!"OnUpdate"))) (App (Val (GoInstruction (GoLoad (TypedResourceEventHandler.ty «T#tp»)))) (App (Val (GoInstruction (StructFieldRef (TypedFilteringResourceEventHandler.ty «T#tp») go!"Handler"))) (Var "r")))) (Var "$a0")) (Var "$a1")))))
   (If (App (Val (GoInstruction (GoOp GoEquals go.bool))) (Pair (Var "$sw") (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "newer")) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "older"))) (Val #false))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (GoLoad T))) (Var "newObj"))
+  (Let "$a0" (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "newObj"))
   (Let "$a1" (Val #false)
-  (App (App (App (Val (GoInstruction (MethodResolve (TypedResourceEventHandler.ty T) go!"OnAdd"))) (App (Val (GoInstruction (GoLoad (TypedResourceEventHandler.ty T)))) (App (Val (GoInstruction (StructFieldRef (TypedFilteringResourceEventHandler.ty T) go!"Handler"))) (Var "r")))) (Var "$a0")) (Var "$a1")))))
+  (App (App (App (Val (GoInstruction (MethodResolve (TypedResourceEventHandler.ty «T#tp») go!"OnAdd"))) (App (Val (GoInstruction (GoLoad (TypedResourceEventHandler.ty «T#tp»)))) (App (Val (GoInstruction (StructFieldRef (TypedFilteringResourceEventHandler.ty «T#tp») go!"Handler"))) (Var "r")))) (Var "$a0")) (Var "$a1")))))
   (If (App (Val (GoInstruction (GoOp GoEquals go.bool))) (Pair (Var "$sw") (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "newer"))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "older")) (Val #false))))
   (App (Val doExecute)
-  (Let "$a0" (Let "$v0" (App (Val (GoInstruction (GoLoad T))) (Var "oldObj"))
-  (App (Val (GoInstruction (CompositeLiteral (DeletedObject.ty T)))) (LiteralValue [(KeyedElement (some (KeyField go!"OptionalObj")) (ElementExpression T (Var "$v0")))])))
-  (App (App (Val (GoInstruction (MethodResolve (TypedResourceEventHandler.ty T) go!"OnDelete"))) (App (Val (GoInstruction (GoLoad (TypedResourceEventHandler.ty T)))) (App (Val (GoInstruction (StructFieldRef (TypedFilteringResourceEventHandler.ty T) go!"Handler"))) (Var "r")))) (Var "$a0"))))
+  (Let "$a0" (Let "$v0" (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "oldObj"))
+  (App (Val (GoInstruction (CompositeLiteral (DeletedObject.ty «T#tp»)))) (LiteralValue [(KeyedElement (some (KeyField go!"OptionalObj")) (ElementExpression «T#tp» (Var "$v0")))])))
+  (App (App (Val (GoInstruction (MethodResolve (TypedResourceEventHandler.ty «T#tp») go!"OnDelete"))) (App (Val (GoInstruction (GoLoad (TypedResourceEventHandler.ty «T#tp»)))) (App (Val (GoInstruction (StructFieldRef (TypedFilteringResourceEventHandler.ty «T#tp») go!"Handler"))) (Var "r")))) (Var "$a0"))))
   (App (Val doExecute)
   (Val #()))))))))
   (App (Val doExecute)
@@ -2122,18 +2122,18 @@ noncomputable def TypedFilteringResourceEventHandler.OnUpdate.impl [GooseExts] [
     having a valid state must handle that case itself.
 
     go: controller.go:600:48 -/
-noncomputable def TypedFilteringResourceEventHandler.OnDelete.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def TypedFilteringResourceEventHandler.OnDelete.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "r"
   (Lam "obj"
   (Seq (App (Val exceptionDo)
-  (Let "r" (App (Val (GoInstruction (GoAlloc (TypedFilteringResourceEventHandler.ty T)))) (Var "r"))
-  (Let "obj" (App (Val (GoInstruction (GoAlloc (DeletedObject.ty T)))) (Var "obj"))
+  (Let "r" (App (Val (GoInstruction (GoAlloc (TypedFilteringResourceEventHandler.ty «T#tp»)))) (Var "r"))
+  (Let "obj" (App (Val (GoInstruction (GoAlloc (DeletedObject.ty «T#tp»)))) (Var "obj"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (GoLoad (DeletedObject.ty T)))) (Var "obj"))
-  (App (App (Val (GoInstruction (MethodResolve (TypedResourceEventHandler.ty T) go!"OnDelete"))) (App (Val (GoInstruction (GoLoad (TypedResourceEventHandler.ty T)))) (App (Val (GoInstruction (StructFieldRef (TypedFilteringResourceEventHandler.ty T) go!"Handler"))) (Var "r")))) (Var "$a0"))))))
-  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad T))) (App (Val (GoInstruction (StructFieldRef (DeletedObject.ty T) go!"OptionalObj"))) (Var "obj")))
-  (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [T] false [go.bool]))))) (App (Val (GoInstruction (StructFieldRef (TypedFilteringResourceEventHandler.ty T) go!"FilterFunc"))) (Var "r"))) (Var "$a0"))))
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (DeletedObject.ty «T#tp»)))) (Var "obj"))
+  (App (App (Val (GoInstruction (MethodResolve (TypedResourceEventHandler.ty «T#tp») go!"OnDelete"))) (App (Val (GoInstruction (GoLoad (TypedResourceEventHandler.ty «T#tp»)))) (App (Val (GoInstruction (StructFieldRef (TypedFilteringResourceEventHandler.ty «T#tp») go!"Handler"))) (Var "r")))) (Var "$a0"))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad «T#tp»))) (App (Val (GoInstruction (StructFieldRef (DeletedObject.ty «T#tp») go!"OptionalObj"))) (Var "obj")))
+  (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [«T#tp»] false [go.bool]))))) (App (Val (GoInstruction (StructFieldRef (TypedFilteringResourceEventHandler.ty «T#tp») go!"FilterFunc"))) (Var "r"))) (Var "$a0"))))
   (App (Val doReturn)
   (Val #()))
   (App (Val doExecute)
@@ -8819,13 +8819,13 @@ noncomputable def MetaNamespaceIndexFunc.impl [GooseExts] [GoGlobalContext] : va
     the conversion is done automatically.
 
     go: index.go:117:6 -/
-noncomputable def TypedIndexersToIndexers.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def TypedIndexersToIndexers.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "indexers"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc Indexers.ty))) (App (Val (GoInstruction (GoZeroVal Indexers.ty))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "indexers" (App (Val (GoInstruction (GoAlloc (TypedIndexers.ty T)))) (Var "indexers"))
-  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [Indexers.ty]))) (Val #())) (Let "$a0" (App (Val (GoInstruction (GoLoad (TypedIndexers.ty T)))) (Var "indexers"))
-  (App (App (Val (GoInstruction (FuncResolve go.len [(TypedIndexers.ty T)]))) (Val #())) (Var "$a0"))))
+  (Let "indexers" (App (Val (GoInstruction (GoAlloc (TypedIndexers.ty «T#tp»)))) (Var "indexers"))
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [Indexers.ty]))) (Val #())) (Let "$a0" (App (Val (GoInstruction (GoLoad (TypedIndexers.ty «T#tp»)))) (Var "indexers"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(TypedIndexers.ty «T#tp»)]))) (Val #())) (Var "$a0"))))
   (Let "untyped" (App (Val (GoInstruction (GoAlloc Indexers.ty))) (App (Val (GoInstruction (GoZeroVal Indexers.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -8835,22 +8835,22 @@ noncomputable def TypedIndexersToIndexers.impl [GooseExts] [GoGlobalContext] (T 
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore Indexers.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (Let "$range" (App (Val (GoInstruction (GoLoad (TypedIndexers.ty T)))) (Var "indexers"))
-  (Let "indexer" (App (Val (GoInstruction (GoAlloc (TypedIndexFunc.ty T)))) (App (Val (GoInstruction (GoZeroVal (TypedIndexFunc.ty T)))) (Val #())))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (TypedIndexers.ty «T#tp»)))) (Var "indexers"))
+  (Let "indexer" (App (Val (GoInstruction (GoAlloc (TypedIndexFunc.ty «T#tp»)))) (App (Val (GoInstruction (GoZeroVal (TypedIndexFunc.ty «T#tp»)))) (Val #())))
   (Let "i" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
-  (App (App (Val (map.forRange go.string (TypedIndexFunc.ty T))) (Var "$range"))
+  (App (App (Val (map.forRange go.string (TypedIndexFunc.ty «T#tp»))) (Var "$range"))
   (Lam "$key"
   (Lam "$value"
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (TypedIndexFunc.ty T)))) (Var "indexer"))
-  (App (App (Val (GoInstruction (FuncResolve TypedIndexerFuncToIndexerFunc [T]))) (Val #())) (Var "$a0")))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (TypedIndexFunc.ty «T#tp»)))) (Var "indexer"))
+  (App (App (Val (GoInstruction (FuncResolve TypedIndexerFuncToIndexerFunc [«T#tp»]))) (Val #())) (Var "$a0")))
   (App (Val doExecute)
   (App (App (App (Val (map.insert go.string)) (App (Val (GoInstruction (GoLoad Indexers.ty))) (Var "untyped"))) (App (Val (GoInstruction (GoLoad go.string))) (Var "i"))) (Var "$r0"))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "i") (Var "$key")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (TypedIndexFunc.ty T)))) (Pair (Var "indexer") (Var "$value"))))))))))))))
+  (App (Val (GoInstruction (GoStore (TypedIndexFunc.ty «T#tp»)))) (Pair (Var "indexer") (Var "$value"))))))))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore Indexers.ty))) (Pair (Var "untyped") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad Indexers.ty))) (Var "$res0")))))
@@ -8862,18 +8862,18 @@ noncomputable def TypedIndexersToIndexers.impl [GooseExts] [GoGlobalContext] (T 
     the conversion is done automatically.
 
     go: index.go:130:6 -/
-noncomputable def TypedIndexerFuncToIndexerFunc.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def TypedIndexerFuncToIndexerFunc.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "indexer"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc IndexFunc.ty))) (App (Val (GoInstruction (GoZeroVal IndexFunc.ty))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "indexer" (App (Val (GoInstruction (GoAlloc (TypedIndexFunc.ty T)))) (Var "indexer"))
+  (Let "indexer" (App (Val (GoInstruction (GoAlloc (TypedIndexFunc.ty «T#tp»)))) (Var "indexer"))
   (Let "$r0" (Lam "obj"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.string)))) (Val #())))
   (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "obj" (App (Val (GoInstruction (GoAlloc go.any))) (Var "obj"))
-  (Let "__p" (Let "$a0" (App (Val (GoInstruction (TypeAssert T))) (App (Val (GoInstruction (GoLoad go.any))) (Var "obj")))
-  (App (App (Val (GoInstruction (GoLoad (TypedIndexFunc.ty T)))) (Var "indexer")) (Var "$a0")))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (TypeAssert «T#tp»))) (App (Val (GoInstruction (GoLoad go.any))) (Var "obj")))
+  (App (App (Val (GoInstruction (GoLoad (TypedIndexFunc.ty «T#tp»)))) (Var "indexer")) (Var "$a0")))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
   (Let "$r0" (Var "$ret0")
@@ -15550,7 +15550,7 @@ noncomputable def isUnsupportedTableListObject.impl [GooseExts] [GoGlobalContext
     This is intentional because we want to catch it in the CI.
 
     go: reflector_data_consistency_detector.go:36:6 -/
-noncomputable def checkWatchListDataConsistencyIfRequested.impl [GooseExts] [GoGlobalContext] (T U : go.GoType) : val :=
+noncomputable def checkWatchListDataConsistencyIfRequested.impl [GooseExts] [GoGlobalContext] («T#tp» «U#tp» : go.GoType) : val :=
   (LamV "ctx"
   (Lam "identity"
   (Lam "lastSyncedResourceVersion"
@@ -15558,9 +15558,9 @@ noncomputable def checkWatchListDataConsistencyIfRequested.impl [GooseExts] [GoG
   (Lam "listItemTransformFunc"
   (Lam "retrieveItemsFn"
   (Seq (App (Val exceptionDo)
-  (Let "retrieveItemsFn" (App (Val (GoInstruction (GoAlloc (_root_.Perennial.k8s_io.client_go.util.consistencydetector.RetrieveItemsFunc.ty U)))) (Var "retrieveItemsFn"))
+  (Let "retrieveItemsFn" (App (Val (GoInstruction (GoAlloc (_root_.Perennial.k8s_io.client_go.util.consistencydetector.RetrieveItemsFunc.ty «U#tp»)))) (Var "retrieveItemsFn"))
   (Let "listItemTransformFunc" (App (Val (GoInstruction (GoAlloc (go.GoType.FunctionType (go.signature.Signature [(go.GoType.InterfaceType [])] false [(go.GoType.InterfaceType []), go.error]))))) (Var "listItemTransformFunc"))
-  (Let "listFn" (App (Val (GoInstruction (GoAlloc (_root_.Perennial.k8s_io.client_go.util.consistencydetector.ListFunc.ty T)))) (Var "listFn"))
+  (Let "listFn" (App (Val (GoInstruction (GoAlloc (_root_.Perennial.k8s_io.client_go.util.consistencydetector.ListFunc.ty «T#tp»)))) (Var "listFn"))
   (Let "lastSyncedResourceVersion" (App (Val (GoInstruction (GoAlloc go.string))) (Var "lastSyncedResourceVersion"))
   (Let "identity" (App (Val (GoInstruction (GoAlloc go.string))) (Var "identity"))
   (Let "ctx" (App (Val (GoInstruction (GoAlloc _root_.Perennial.context.Context.ty))) (Var "ctx"))
@@ -15569,11 +15569,11 @@ noncomputable def checkWatchListDataConsistencyIfRequested.impl [GooseExts] [GoG
   (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "ctx"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "identity"))
   (Let "$a2" (App (Val (GoInstruction (GoLoad go.string))) (Var "lastSyncedResourceVersion"))
-  (Let "$a3" (App (Val (GoInstruction (GoLoad (_root_.Perennial.k8s_io.client_go.util.consistencydetector.ListFunc.ty T)))) (Var "listFn"))
+  (Let "$a3" (App (Val (GoInstruction (GoLoad (_root_.Perennial.k8s_io.client_go.util.consistencydetector.ListFunc.ty «T#tp»)))) (Var "listFn"))
   (Let "$a4" (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [(go.GoType.InterfaceType [])] false [(go.GoType.InterfaceType []), go.error]))))) (Var "listItemTransformFunc"))
   (Let "$a5" (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.k8s_io.apimachinery.pkg.apis.«meta».v1.ListOptions.ty))) (LiteralValue []))
-  (Let "$a6" (App (Val (GoInstruction (GoLoad (_root_.Perennial.k8s_io.client_go.util.consistencydetector.RetrieveItemsFunc.ty U)))) (Var "retrieveItemsFn"))
-  (App (App (App (App (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.k8s_io.client_go.util.consistencydetector.CheckDataConsistency [T, U]))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4")) (Var "$a5")) (Var "$a6"))))))))))))
+  (Let "$a6" (App (Val (GoInstruction (GoLoad (_root_.Perennial.k8s_io.client_go.util.consistencydetector.RetrieveItemsFunc.ty «U#tp»)))) (Var "retrieveItemsFn"))
+  (App (App (App (App (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.k8s_io.client_go.util.consistencydetector.CheckDataConsistency [«T#tp», «U#tp»]))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4")) (Var "$a5")) (Var "$a6"))))))))))))
   (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.k8s_io.client_go.util.consistencydetector.IsDataConsistencyDetectionForWatchListEnabled []))) (Val #())) (Val #())))
   (App (Val doReturn)
   (Val #()))
@@ -15848,37 +15848,37 @@ noncomputable def retryWithDeadlineImpl.ShouldRetry.impl [GooseExts] [GoGlobalCo
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
 /-- go: shared_informer.go:325:6 -/
-noncomputable def NewTypedSharedIndexInformer.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def NewTypedSharedIndexInformer.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "informer"
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc (TypedSharedIndexInformer.ty T)))) (App (Val (GoInstruction (GoZeroVal (TypedSharedIndexInformer.ty T)))) (Val #())))
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (TypedSharedIndexInformer.ty «T#tp»)))) (App (Val (GoInstruction (GoZeroVal (TypedSharedIndexInformer.ty «T#tp»)))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "informer" (App (Val (GoInstruction (GoAlloc SharedIndexInformer.ty))) (Var "informer"))
-  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType (typedSharedIndexInformer.ty T)) (TypedSharedIndexInformer.ty T)))) (App (Val (GoInstruction (GoAlloc (typedSharedIndexInformer.ty T)))) (Let "$v0" (App (Val (GoInstruction (GoLoad SharedIndexInformer.ty))) (Var "informer"))
-  (App (Val (GoInstruction (CompositeLiteral (typedSharedIndexInformer.ty T)))) (LiteralValue [(KeyedElement (some (KeyField go!"SharedIndexInformer")) (ElementExpression SharedIndexInformer.ty (Var "$v0")))])))))
+  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType (typedSharedIndexInformer.ty «T#tp»)) (TypedSharedIndexInformer.ty «T#tp»)))) (App (Val (GoInstruction (GoAlloc (typedSharedIndexInformer.ty «T#tp»)))) (Let "$v0" (App (Val (GoInstruction (GoLoad SharedIndexInformer.ty))) (Var "informer"))
+  (App (Val (GoInstruction (CompositeLiteral (typedSharedIndexInformer.ty «T#tp»)))) (LiteralValue [(KeyedElement (some (KeyField go!"SharedIndexInformer")) (ElementExpression SharedIndexInformer.ty (Var "$v0")))])))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (TypedSharedIndexInformer.ty T)))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (App (Val (GoInstruction (GoLoad (TypedSharedIndexInformer.ty T)))) (Var "$res0")))))
+  (App (Val (GoInstruction (GoStore (TypedSharedIndexInformer.ty «T#tp»)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad (TypedSharedIndexInformer.ty «T#tp»)))) (Var "$res0")))))
 
 /-- go: shared_informer.go:333:38 -/
-noncomputable def typedSharedIndexInformer.AddTypedEventHandler.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def typedSharedIndexInformer.AddTypedEventHandler.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "s"
   (Lam "handler"
   (Lam "options"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc ResourceEventHandlerRegistration.ty))) (App (Val (GoInstruction (GoZeroVal ResourceEventHandlerRegistration.ty))) (Val #())))
   (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "s" (App (Val (GoInstruction (GoAlloc (typedSharedIndexInformer.ty T)))) (Var "s"))
+  (Let "s" (App (Val (GoInstruction (GoAlloc (typedSharedIndexInformer.ty «T#tp»)))) (Var "s"))
   (Let "options" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType HandlerOptions.ty)))) (Var "options"))
-  (Let "handler" (App (Val (GoInstruction (GoAlloc (TypedResourceEventHandler.ty T)))) (Var "handler"))
+  (Let "handler" (App (Val (GoInstruction (GoAlloc (TypedResourceEventHandler.ty «T#tp»)))) (Var "handler"))
   (Let "o" (App (Val (GoInstruction (GoAlloc HandlerOptions.ty))) (App (Val (GoInstruction (GoZeroVal HandlerOptions.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "__p" (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.PointerType (typedResourceEventHandler.ty T)) ResourceEventHandler.ty))) (App (Val (GoInstruction (GoAlloc (typedResourceEventHandler.ty T)))) (Let "$v0" (App (Val (GoInstruction (GoLoad (TypedResourceEventHandler.ty T)))) (Var "handler"))
-  (App (Val (GoInstruction (CompositeLiteral (typedResourceEventHandler.ty T)))) (LiteralValue [(KeyedElement none (ElementExpression (TypedResourceEventHandler.ty T) (Var "$v0")))])))))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.PointerType (typedResourceEventHandler.ty «T#tp»)) ResourceEventHandler.ty))) (App (Val (GoInstruction (GoAlloc (typedResourceEventHandler.ty «T#tp»)))) (Let "$v0" (App (Val (GoInstruction (GoLoad (TypedResourceEventHandler.ty «T#tp»)))) (Var "handler"))
+  (App (Val (GoInstruction (CompositeLiteral (typedResourceEventHandler.ty «T#tp»)))) (LiteralValue [(KeyedElement none (ElementExpression (TypedResourceEventHandler.ty «T#tp») (Var "$v0")))])))))
   (Let "$a1" (App (Val (GoInstruction (GoLoad HandlerOptions.ty))) (Var "o"))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (typedSharedIndexInformer.ty T)) go!"AddEventHandlerWithOptions"))) (Var "s")) (Var "$a0")) (Var "$a1"))))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (typedSharedIndexInformer.ty «T#tp»)) go!"AddEventHandlerWithOptions"))) (Var "s")) (Var "$a0")) (Var "$a1"))))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
   (Let "$r0" (Var "$ret0")
@@ -15917,16 +15917,16 @@ noncomputable def typedSharedIndexInformer.AddTypedEventHandler.impl [GooseExts]
   (Pair (App (Val (GoInstruction (GoLoad ResourceEventHandlerRegistration.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))
 
 /-- go: shared_informer.go:345:38 -/
-noncomputable def typedSharedIndexInformer.AddTypedIndexers.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def typedSharedIndexInformer.AddTypedIndexers.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "s"
   (Lam "indexers"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "s" (App (Val (GoInstruction (GoAlloc (typedSharedIndexInformer.ty T)))) (Var "s"))
-  (Let "indexers" (App (Val (GoInstruction (GoAlloc (TypedIndexers.ty T)))) (Var "indexers"))
-  (Let "$r0" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad (TypedIndexers.ty T)))) (Var "indexers"))
-  (App (App (Val (GoInstruction (FuncResolve TypedIndexersToIndexers [T]))) (Val #())) (Var "$a0")))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (typedSharedIndexInformer.ty T)) go!"AddIndexers"))) (Var "s")) (Var "$a0")))
+  (Let "s" (App (Val (GoInstruction (GoAlloc (typedSharedIndexInformer.ty «T#tp»)))) (Var "s"))
+  (Let "indexers" (App (Val (GoInstruction (GoAlloc (TypedIndexers.ty «T#tp»)))) (Var "indexers"))
+  (Let "$r0" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad (TypedIndexers.ty «T#tp»)))) (Var "indexers"))
+  (App (App (Val (GoInstruction (FuncResolve TypedIndexersToIndexers [«T#tp»]))) (Val #())) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (typedSharedIndexInformer.ty «T#tp»)) go!"AddIndexers"))) (Var "s")) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -15935,63 +15935,63 @@ noncomputable def typedSharedIndexInformer.AddTypedIndexers.impl [GooseExts] [Go
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
 /-- go: shared_informer.go:349:38 -/
-noncomputable def typedSharedIndexInformer.GetTypedIndexer.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def typedSharedIndexInformer.GetTypedIndexer.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "s"
   (Lam BAnon
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc (TypedIndexer.ty T)))) (App (Val (GoInstruction (GoZeroVal (TypedIndexer.ty T)))) (Val #())))
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (TypedIndexer.ty «T#tp»)))) (App (Val (GoInstruction (GoZeroVal (TypedIndexer.ty «T#tp»)))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "s" (App (Val (GoInstruction (GoAlloc (typedSharedIndexInformer.ty T)))) (Var "s"))
-  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType (typedIndexer.ty T)) (TypedIndexer.ty T)))) (App (Val (GoInstruction (GoAlloc (typedIndexer.ty T)))) (Let "$v0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (typedSharedIndexInformer.ty T)) go!"GetIndexer"))) (Var "s")) (Val #()))
-  (App (Val (GoInstruction (CompositeLiteral (typedIndexer.ty T)))) (LiteralValue [(KeyedElement none (ElementExpression Indexer.ty (Var "$v0")))])))))
+  (Let "s" (App (Val (GoInstruction (GoAlloc (typedSharedIndexInformer.ty «T#tp»)))) (Var "s"))
+  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType (typedIndexer.ty «T#tp»)) (TypedIndexer.ty «T#tp»)))) (App (Val (GoInstruction (GoAlloc (typedIndexer.ty «T#tp»)))) (Let "$v0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (typedSharedIndexInformer.ty «T#tp»)) go!"GetIndexer"))) (Var "s")) (Val #()))
+  (App (Val (GoInstruction (CompositeLiteral (typedIndexer.ty «T#tp»)))) (LiteralValue [(KeyedElement none (ElementExpression Indexer.ty (Var "$v0")))])))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (TypedIndexer.ty T)))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (App (Val (GoInstruction (GoLoad (TypedIndexer.ty T)))) (Var "$res0"))))))
+  (App (Val (GoInstruction (GoStore (TypedIndexer.ty «T#tp»)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad (TypedIndexer.ty «T#tp»)))) (Var "$res0"))))))
 
 /-- go: shared_informer.go:361:40 -/
-noncomputable def typedResourceEventHandler.OnAdd.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def typedResourceEventHandler.OnAdd.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "h"
   (Lam "obj"
   (Lam "isInitialList"
   (Seq (App (Val exceptionDo)
-  (Let "h" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (typedResourceEventHandler.ty T))))) (Var "h"))
+  (Let "h" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (typedResourceEventHandler.ty «T#tp»))))) (Var "h"))
   (Let "isInitialList" (App (Val (GoInstruction (GoAlloc go.bool))) (Var "isInitialList"))
   (Let "obj" (App (Val (GoInstruction (GoAlloc go.any))) (Var "obj"))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (TypeAssert T))) (App (Val (GoInstruction (GoLoad go.any))) (Var "obj")))
+  (Let "$a0" (App (Val (GoInstruction (TypeAssert «T#tp»))) (App (Val (GoInstruction (GoLoad go.any))) (Var "obj")))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.bool))) (Var "isInitialList"))
-  (App (App (App (Val (GoInstruction (MethodResolve (TypedResourceEventHandler.ty T) go!"OnAdd"))) (App (Val (GoInstruction (GoLoad (TypedResourceEventHandler.ty T)))) (App (Val (GoInstruction (StructFieldRef (typedResourceEventHandler.ty T) go!"handler"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (typedResourceEventHandler.ty T))))) (Var "h"))))) (Var "$a0")) (Var "$a1")))))))))
+  (App (App (App (Val (GoInstruction (MethodResolve (TypedResourceEventHandler.ty «T#tp») go!"OnAdd"))) (App (Val (GoInstruction (GoLoad (TypedResourceEventHandler.ty «T#tp»)))) (App (Val (GoInstruction (StructFieldRef (typedResourceEventHandler.ty «T#tp») go!"handler"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (typedResourceEventHandler.ty «T#tp»))))) (Var "h"))))) (Var "$a0")) (Var "$a1")))))))))
   (Val #())))))
 
 /-- go: shared_informer.go:365:40 -/
-noncomputable def typedResourceEventHandler.OnUpdate.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def typedResourceEventHandler.OnUpdate.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "h"
   (Lam "oldObj"
   (Lam "newObj"
   (Seq (App (Val exceptionDo)
-  (Let "h" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (typedResourceEventHandler.ty T))))) (Var "h"))
+  (Let "h" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (typedResourceEventHandler.ty «T#tp»))))) (Var "h"))
   (Let "newObj" (App (Val (GoInstruction (GoAlloc go.any))) (Var "newObj"))
   (Let "oldObj" (App (Val (GoInstruction (GoAlloc go.any))) (Var "oldObj"))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (TypeAssert T))) (App (Val (GoInstruction (GoLoad go.any))) (Var "oldObj")))
-  (Let "$a1" (App (Val (GoInstruction (TypeAssert T))) (App (Val (GoInstruction (GoLoad go.any))) (Var "newObj")))
-  (App (App (App (Val (GoInstruction (MethodResolve (TypedResourceEventHandler.ty T) go!"OnUpdate"))) (App (Val (GoInstruction (GoLoad (TypedResourceEventHandler.ty T)))) (App (Val (GoInstruction (StructFieldRef (typedResourceEventHandler.ty T) go!"handler"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (typedResourceEventHandler.ty T))))) (Var "h"))))) (Var "$a0")) (Var "$a1")))))))))
+  (Let "$a0" (App (Val (GoInstruction (TypeAssert «T#tp»))) (App (Val (GoInstruction (GoLoad go.any))) (Var "oldObj")))
+  (Let "$a1" (App (Val (GoInstruction (TypeAssert «T#tp»))) (App (Val (GoInstruction (GoLoad go.any))) (Var "newObj")))
+  (App (App (App (Val (GoInstruction (MethodResolve (TypedResourceEventHandler.ty «T#tp») go!"OnUpdate"))) (App (Val (GoInstruction (GoLoad (TypedResourceEventHandler.ty «T#tp»)))) (App (Val (GoInstruction (StructFieldRef (typedResourceEventHandler.ty «T#tp») go!"handler"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (typedResourceEventHandler.ty «T#tp»))))) (Var "h"))))) (Var "$a0")) (Var "$a1")))))))))
   (Val #())))))
 
 /-- go: shared_informer.go:369:40 -/
-noncomputable def typedResourceEventHandler.OnDelete.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def typedResourceEventHandler.OnDelete.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "h"
   (Lam "obj"
   (Seq (App (Val exceptionDo)
-  (Let "h" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (typedResourceEventHandler.ty T))))) (Var "h"))
+  (Let "h" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (typedResourceEventHandler.ty «T#tp»))))) (Var "h"))
   (Let "obj" (App (Val (GoInstruction (GoAlloc go.any))) (Var "obj"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
-  (Let "$a0" (Let "$v0" (App (Val (GoInstruction (TypeAssert T))) (App (Val (GoInstruction (GoLoad go.any))) (Var "obj")))
-  (App (Val (GoInstruction (CompositeLiteral (DeletedObject.ty T)))) (LiteralValue [(KeyedElement (some (KeyField go!"OptionalObj")) (ElementExpression T (Var "$v0")))])))
-  (App (App (Val (GoInstruction (MethodResolve (TypedResourceEventHandler.ty T) go!"OnDelete"))) (App (Val (GoInstruction (GoLoad (TypedResourceEventHandler.ty T)))) (App (Val (GoInstruction (StructFieldRef (typedResourceEventHandler.ty T) go!"handler"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (typedResourceEventHandler.ty T))))) (Var "h"))))) (Var "$a0"))))))
+  (Let "$a0" (Let "$v0" (App (Val (GoInstruction (TypeAssert «T#tp»))) (App (Val (GoInstruction (GoLoad go.any))) (Var "obj")))
+  (App (Val (GoInstruction (CompositeLiteral (DeletedObject.ty «T#tp»)))) (LiteralValue [(KeyedElement (some (KeyField go!"OptionalObj")) (ElementExpression «T#tp» (Var "$v0")))])))
+  (App (App (Val (GoInstruction (MethodResolve (TypedResourceEventHandler.ty «T#tp») go!"OnDelete"))) (App (Val (GoInstruction (GoLoad (TypedResourceEventHandler.ty «T#tp»)))) (App (Val (GoInstruction (StructFieldRef (typedResourceEventHandler.ty «T#tp») go!"handler"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (typedResourceEventHandler.ty «T#tp»))))) (Var "h"))))) (Var "$a0"))))))
   (Let "__p" (App (Val (GoInstruction (TypeAssert2 DeletedFinalStateUnknown.ty))) (App (Val (GoInstruction (GoLoad go.any))) (Var "obj")))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
@@ -16007,18 +16007,18 @@ noncomputable def typedResourceEventHandler.OnDelete.impl [GooseExts] [GoGlobalC
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
-  (Let "$a0" (Let "$v0" (App (Val (GoInstruction (TypeAssert T))) (App (Val (GoInstruction (GoLoad (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (StructFieldRef DeletedFinalStateUnknown.ty go!"Obj"))) (Var "tomb"))))
+  (Let "$a0" (Let "$v0" (App (Val (GoInstruction (TypeAssert «T#tp»))) (App (Val (GoInstruction (GoLoad (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (StructFieldRef DeletedFinalStateUnknown.ty go!"Obj"))) (Var "tomb"))))
   (Let "$v1" (Var "tomb")
-  (App (Val (GoInstruction (CompositeLiteral (DeletedObject.ty T)))) (LiteralValue [(KeyedElement (some (KeyField go!"OptionalObj")) (ElementExpression T (Var "$v0"))), (KeyedElement (some (KeyField go!"FinalStateUnknown")) (ElementExpression (go.GoType.PointerType DeletedFinalStateUnknown.ty) (Var "$v1")))]))))
-  (App (App (Val (GoInstruction (MethodResolve (TypedResourceEventHandler.ty T) go!"OnDelete"))) (App (Val (GoInstruction (GoLoad (TypedResourceEventHandler.ty T)))) (App (Val (GoInstruction (StructFieldRef (typedResourceEventHandler.ty T) go!"handler"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (typedResourceEventHandler.ty T))))) (Var "h"))))) (Var "$a0")))))))
+  (App (Val (GoInstruction (CompositeLiteral (DeletedObject.ty «T#tp»)))) (LiteralValue [(KeyedElement (some (KeyField go!"OptionalObj")) (ElementExpression «T#tp» (Var "$v0"))), (KeyedElement (some (KeyField go!"FinalStateUnknown")) (ElementExpression (go.GoType.PointerType DeletedFinalStateUnknown.ty) (Var "$v1")))]))))
+  (App (App (Val (GoInstruction (MethodResolve (TypedResourceEventHandler.ty «T#tp») go!"OnDelete"))) (App (Val (GoInstruction (GoLoad (TypedResourceEventHandler.ty «T#tp»)))) (App (Val (GoInstruction (StructFieldRef (typedResourceEventHandler.ty «T#tp») go!"handler"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (typedResourceEventHandler.ty «T#tp»))))) (Var "h"))))) (Var "$a0")))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.InterfaceType [])))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (StructFieldRef DeletedFinalStateUnknown.ty go!"Obj"))) (Var "tomb"))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.InterfaceType [])))) (Val UntypedNil)))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
   (Let "$a0" (Let "$v0" (Var "tomb")
-  (App (Val (GoInstruction (CompositeLiteral (DeletedObject.ty T)))) (LiteralValue [(KeyedElement (some (KeyField go!"FinalStateUnknown")) (ElementExpression (go.GoType.PointerType DeletedFinalStateUnknown.ty) (Var "$v0")))])))
-  (App (App (Val (GoInstruction (MethodResolve (TypedResourceEventHandler.ty T) go!"OnDelete"))) (App (Val (GoInstruction (GoLoad (TypedResourceEventHandler.ty T)))) (App (Val (GoInstruction (StructFieldRef (typedResourceEventHandler.ty T) go!"handler"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (typedResourceEventHandler.ty T))))) (Var "h"))))) (Var "$a0")))))
+  (App (Val (GoInstruction (CompositeLiteral (DeletedObject.ty «T#tp»)))) (LiteralValue [(KeyedElement (some (KeyField go!"FinalStateUnknown")) (ElementExpression (go.GoType.PointerType DeletedFinalStateUnknown.ty) (Var "$v0")))])))
+  (App (App (Val (GoInstruction (MethodResolve (TypedResourceEventHandler.ty «T#tp») go!"OnDelete"))) (App (Val (GoInstruction (GoLoad (TypedResourceEventHandler.ty «T#tp»)))) (App (Val (GoInstruction (StructFieldRef (typedResourceEventHandler.ty «T#tp») go!"handler"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (typedResourceEventHandler.ty «T#tp»))))) (Var "h"))))) (Var "$a0")))))
   (App (Val doExecute)
   (Val #()))))
   (App (Val doExecute)
@@ -16030,19 +16030,19 @@ noncomputable def typedResourceEventHandler.OnDelete.impl [GooseExts] [GoGlobalC
   (Val #()))))
 
 /-- go: shared_informer.go:385:26 -/
-noncomputable def typedIndexer.TypedIndex.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def typedIndexer.TypedIndex.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "i"
   (Lam "indexName"
   (Lam "obj"
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType T)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType T)))) (Val #())))
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType «T#tp»)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType «T#tp»)))) (Val #())))
   (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "i" (App (Val (GoInstruction (GoAlloc (typedIndexer.ty T)))) (Var "i"))
-  (Let "obj" (App (Val (GoInstruction (GoAlloc T))) (Var "obj"))
+  (Let "i" (App (Val (GoInstruction (GoAlloc (typedIndexer.ty «T#tp»)))) (Var "i"))
+  (Let "obj" (App (Val (GoInstruction (GoAlloc «T#tp»))) (Var "obj"))
   (Let "indexName" (App (Val (GoInstruction (GoAlloc go.string))) (Var "indexName"))
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "indexName"))
-  (Let "$a1" (App (Val (GoInstruction (Convert T (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoLoad T))) (Var "obj")))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (typedIndexer.ty T)) go!"Index"))) (Var "i")) (Var "$a0")) (Var "$a1"))))
+  (Let "$a1" (App (Val (GoInstruction (Convert «T#tp» (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "obj")))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (typedIndexer.ty «T#tp»)) go!"Index"))) (Var "i")) (Var "$a0")) (Var "$a1"))))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
   (Let "$r0" (Var "$ret0")
@@ -16052,12 +16052,12 @@ noncomputable def typedIndexer.TypedIndex.impl [GooseExts] [GoGlobalContext] (T 
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.SliceType T)]))) (Val #())) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Var "untyped"))
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.SliceType «T#tp»)]))) (Val #())) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Var "untyped"))
   (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.InterfaceType []))]))) (Val #())) (Var "$a0"))))
-  (Let "typed" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType T)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType T)))) (Val #())))
+  (Let "typed" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType «T#tp»)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType «T#tp»)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType T)))) (Var "typed"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType «T#tp»)))) (Var "typed"))
   (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -16066,7 +16066,7 @@ noncomputable def typedIndexer.TypedIndex.impl [GooseExts] [GoGlobalContext] (T 
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType T)))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType «T#tp»)))) (Pair (Var "$res0") (Var "$r0")))))))))
   (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Var "untyped"))
   (Let "obj" (App (Val (GoInstruction (GoAlloc (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoZeroVal (go.GoType.InterfaceType [])))) (Val #())))
   (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
@@ -16075,17 +16075,17 @@ noncomputable def typedIndexer.TypedIndex.impl [GooseExts] [GoGlobalContext] (T 
   (Lam "$value"
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (TypeAssert T))) (App (Val (GoInstruction (GoLoad (go.GoType.InterfaceType [])))) (Var "obj")))
+  (Let "$r0" (App (Val (GoInstruction (TypeAssert «T#tp»))) (App (Val (GoInstruction (GoLoad (go.GoType.InterfaceType [])))) (Var "obj")))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore T))) (Pair (App (Val (GoInstruction (IndexRef (go.GoType.SliceType T)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType T)))) (Var "typed")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))) (Var "$r0")))))))
+  (App (Val (GoInstruction (GoStore «T#tp»))) (Pair (App (Val (GoInstruction (IndexRef (go.GoType.SliceType «T#tp»)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType «T#tp»)))) (Var "typed")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))) (Var "$r0")))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$key")))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.InterfaceType [])))) (Pair (Var "obj") (Var "$value"))))))))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType T)))) (Pair (Var "typed") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType «T#tp»)))) (Pair (Var "typed") (Var "$r0")))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
-  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType T)))) (Val UntypedNil))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType «T#tp»)))) (Val UntypedNil))
   (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -16094,29 +16094,29 @@ noncomputable def typedIndexer.TypedIndex.impl [GooseExts] [GoGlobalContext] (T 
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType T)))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType «T#tp»)))) (Pair (Var "$res0") (Var "$r0")))))))
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Pair (Var "untyped") (Var "$r0"))))))))))))))))
-  (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType T)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))
+  (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType «T#tp»)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))
 
 /-- go: shared_informer.go:397:26 -/
-noncomputable def typedIndexer.ByTypedIndex.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def typedIndexer.ByTypedIndex.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "i"
   (Lam "indexName"
   (Lam "indexedValue"
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType T)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType T)))) (Val #())))
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType «T#tp»)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType «T#tp»)))) (Val #())))
   (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "i" (App (Val (GoInstruction (GoAlloc (typedIndexer.ty T)))) (Var "i"))
+  (Let "i" (App (Val (GoInstruction (GoAlloc (typedIndexer.ty «T#tp»)))) (Var "i"))
   (Let "indexedValue" (App (Val (GoInstruction (GoAlloc go.string))) (Var "indexedValue"))
   (Let "indexName" (App (Val (GoInstruction (GoAlloc go.string))) (Var "indexName"))
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "indexName"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "indexedValue"))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (typedIndexer.ty T)) go!"ByIndex"))) (Var "i")) (Var "$a0")) (Var "$a1"))))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (typedIndexer.ty «T#tp»)) go!"ByIndex"))) (Var "i")) (Var "$a0")) (Var "$a1"))))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
   (Let "$r0" (Var "$ret0")
@@ -16126,12 +16126,12 @@ noncomputable def typedIndexer.ByTypedIndex.impl [GooseExts] [GoGlobalContext] (
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.SliceType T)]))) (Val #())) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Var "untyped"))
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.SliceType «T#tp»)]))) (Val #())) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Var "untyped"))
   (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.InterfaceType []))]))) (Val #())) (Var "$a0"))))
-  (Let "typed" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType T)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType T)))) (Val #())))
+  (Let "typed" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType «T#tp»)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType «T#tp»)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType T)))) (Var "typed"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType «T#tp»)))) (Var "typed"))
   (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -16140,7 +16140,7 @@ noncomputable def typedIndexer.ByTypedIndex.impl [GooseExts] [GoGlobalContext] (
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType T)))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType «T#tp»)))) (Pair (Var "$res0") (Var "$r0")))))))))
   (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Var "untyped"))
   (Let "obj" (App (Val (GoInstruction (GoAlloc (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoZeroVal (go.GoType.InterfaceType [])))) (Val #())))
   (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
@@ -16149,17 +16149,17 @@ noncomputable def typedIndexer.ByTypedIndex.impl [GooseExts] [GoGlobalContext] (
   (Lam "$value"
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (TypeAssert T))) (App (Val (GoInstruction (GoLoad (go.GoType.InterfaceType [])))) (Var "obj")))
+  (Let "$r0" (App (Val (GoInstruction (TypeAssert «T#tp»))) (App (Val (GoInstruction (GoLoad (go.GoType.InterfaceType [])))) (Var "obj")))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore T))) (Pair (App (Val (GoInstruction (IndexRef (go.GoType.SliceType T)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType T)))) (Var "typed")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))) (Var "$r0")))))))
+  (App (Val (GoInstruction (GoStore «T#tp»))) (Pair (App (Val (GoInstruction (IndexRef (go.GoType.SliceType «T#tp»)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType «T#tp»)))) (Var "typed")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))) (Var "$r0")))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$key")))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.InterfaceType [])))) (Pair (Var "obj") (Var "$value"))))))))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType T)))) (Pair (Var "typed") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType «T#tp»)))) (Pair (Var "typed") (Var "$r0")))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
-  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType T)))) (Val UntypedNil))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType «T#tp»)))) (Val UntypedNil))
   (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -16168,49 +16168,49 @@ noncomputable def typedIndexer.ByTypedIndex.impl [GooseExts] [GoGlobalContext] (
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType T)))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType «T#tp»)))) (Pair (Var "$res0") (Var "$r0")))))))
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.InterfaceType []))))) (Pair (Var "untyped") (Var "$r0"))))))))))))))))
-  (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType T)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))
+  (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType «T#tp»)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))
 
 /-- go: shared_informer.go:409:26 -/
-noncomputable def typedIndexer.AddTypedIndexers.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def typedIndexer.AddTypedIndexers.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "i"
   (Lam "newIndexers"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "i" (App (Val (GoInstruction (GoAlloc (typedIndexer.ty T)))) (Var "i"))
-  (Let "newIndexers" (App (Val (GoInstruction (GoAlloc (TypedIndexers.ty T)))) (Var "newIndexers"))
-  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [Indexers.ty]))) (Val #())) (Let "$a0" (App (Val (GoInstruction (GoLoad (TypedIndexers.ty T)))) (Var "newIndexers"))
-  (App (App (Val (GoInstruction (FuncResolve go.len [(TypedIndexers.ty T)]))) (Val #())) (Var "$a0"))))
+  (Let "i" (App (Val (GoInstruction (GoAlloc (typedIndexer.ty «T#tp»)))) (Var "i"))
+  (Let "newIndexers" (App (Val (GoInstruction (GoAlloc (TypedIndexers.ty «T#tp»)))) (Var "newIndexers"))
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [Indexers.ty]))) (Val #())) (Let "$a0" (App (Val (GoInstruction (GoLoad (TypedIndexers.ty «T#tp»)))) (Var "newIndexers"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(TypedIndexers.ty «T#tp»)]))) (Val #())) (Var "$a0"))))
   (Let "untyped" (App (Val (GoInstruction (GoAlloc Indexers.ty))) (App (Val (GoInstruction (GoZeroVal Indexers.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad Indexers.ty))) (Var "untyped"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (typedIndexer.ty T)) go!"AddIndexers"))) (Var "i")) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType (typedIndexer.ty «T#tp»)) go!"AddIndexers"))) (Var "i")) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (Let "$range" (App (Val (GoInstruction (GoLoad (TypedIndexers.ty T)))) (Var "newIndexers"))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (TypedIndexers.ty «T#tp»)))) (Var "newIndexers"))
   (Let "i" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
-  (App (App (Val (map.forRange go.string (TypedIndexFunc.ty T))) (Var "$range"))
+  (App (App (Val (map.forRange go.string (TypedIndexFunc.ty «T#tp»))) (Var "$range"))
   (Lam "$key"
   (Lam "$value"
-  (Let "indexer" (App (Val (GoInstruction (GoAlloc (TypedIndexFunc.ty T)))) (Var "$value"))
+  (Let "indexer" (App (Val (GoInstruction (GoAlloc (TypedIndexFunc.ty «T#tp»)))) (Var "$value"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Lam "obj"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.string)))) (Val #())))
   (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "obj" (App (Val (GoInstruction (GoAlloc go.any))) (Var "obj"))
-  (Let "__p" (Let "$a0" (App (Val (GoInstruction (TypeAssert T))) (App (Val (GoInstruction (GoLoad go.any))) (Var "obj")))
-  (App (App (Val (GoInstruction (GoLoad (TypedIndexFunc.ty T)))) (Var "indexer")) (Var "$a0")))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (TypeAssert «T#tp»))) (App (Val (GoInstruction (GoLoad go.any))) (Var "obj")))
+  (App (App (Val (GoInstruction (GoLoad (TypedIndexFunc.ty «T#tp»)))) (Var "indexer")) (Var "$a0")))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
   (Let "$r0" (Var "$ret0")
@@ -24327,32 +24327,32 @@ instance Object.nonempty : Nonempty Object := Object.nonempty_type.property
 opaque Object.zero_val : ZeroVal Object := ⟨Classical.ofNonempty⟩
 attribute [instance] Object.zero_val
 
-abbrev TypedResourceEventHandler [GooseExts] (T : Type) : Type := GoInterface
+abbrev TypedResourceEventHandler [GooseExts] («T#tp» : Type) : Type := GoInterface
 
-@[reducible] noncomputable def TypedResourceEventHandler.underlying [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"OnAdd" (go.signature.Signature [T, go.bool] false [])), (go.InterfaceElem.MethodElem go!"OnDelete" (go.signature.Signature [(DeletedObject.ty T)] false [])), (go.InterfaceElem.MethodElem go!"OnUpdate" (go.signature.Signature [T, T] false []))])
+@[reducible] noncomputable def TypedResourceEventHandler.underlying [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"OnAdd" (go.signature.Signature [«T#tp», go.bool] false [])), (go.InterfaceElem.MethodElem go!"OnDelete" (go.signature.Signature [(DeletedObject.ty «T#tp»)] false [])), (go.InterfaceElem.MethodElem go!"OnUpdate" (go.signature.Signature [«T#tp», «T#tp»] false []))])
 
-structure DeletedObject [GooseExts] (T : Type) where
+structure DeletedObject [GooseExts] («T#tp» : Type) where
   mk ::
-  OptionalObj' : T
+  OptionalObj' : «T#tp»
   FinalStateUnknown' : Loc
 
-noncomputable instance DeletedObject.zero_val [GooseExts] {T : Type} [ZeroVal T] : ZeroVal (DeletedObject T) :=
+noncomputable instance DeletedObject.zero_val [GooseExts] {«T#tp» : Type} [ZeroVal «T#tp»] : ZeroVal (DeletedObject «T#tp») :=
   ⟨DeletedObject.mk zeroValDef zeroValDef⟩
 
-@[reducible] noncomputable def DeletedObject.fieldsUnsealed [GooseExts] [GoGlobalContext] (T : go.GoType) : List go.field_decl :=
-  [(go.field_decl.FieldDecl go!"OptionalObj" T),
+@[reducible] noncomputable def DeletedObject.fieldsUnsealed [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"OptionalObj" «T#tp»),
 (go.field_decl.FieldDecl go!"FinalStateUnknown" (go.GoType.PointerType DeletedFinalStateUnknown.ty))]
 
-@[irreducible] noncomputable def DeletedObject.fields [GooseExts] [GoGlobalContext] (T : go.GoType) : List go.field_decl :=
-  (DeletedObject.fieldsUnsealed T)
+@[irreducible] noncomputable def DeletedObject.fields [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : List go.field_decl :=
+  (DeletedObject.fieldsUnsealed «T#tp»)
 
-noncomputable instance equals_unfold_DeletedObject [GooseExts] [GoGlobalContext] (T : go.GoType) :
-    EqualsUnfold (DeletedObject.fields T) (DeletedObject.fieldsUnsealed T) :=
+noncomputable instance equals_unfold_DeletedObject [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) :
+    EqualsUnfold (DeletedObject.fields «T#tp») (DeletedObject.fieldsUnsealed «T#tp») :=
   ⟨by unfold DeletedObject.fields; rfl⟩
 
-@[reducible] noncomputable def DeletedObject.underlying [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.StructType (DeletedObject.fields T))
+@[reducible] noncomputable def DeletedObject.underlying [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.StructType (DeletedObject.fields «T#tp»))
 
 structure ResourceEventHandlerFuncs [GooseExts] where
   mk ::
@@ -24378,29 +24378,29 @@ noncomputable instance equals_unfold_ResourceEventHandlerFuncs [GooseExts] [GoGl
 @[reducible] noncomputable def ResourceEventHandlerFuncs.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.StructType ResourceEventHandlerFuncs.fields)
 
-structure TypedResourceEventHandlerFuncs [GooseExts] (T : Type) where
+structure TypedResourceEventHandlerFuncs [GooseExts] («T#tp» : Type) where
   mk ::
   AddFunc' : GoFunc
   UpdateFunc' : GoFunc
   DeleteFunc' : GoFunc
 
-noncomputable instance TypedResourceEventHandlerFuncs.zero_val [GooseExts] {T : Type} [ZeroVal T] : ZeroVal (TypedResourceEventHandlerFuncs T) :=
+noncomputable instance TypedResourceEventHandlerFuncs.zero_val [GooseExts] {«T#tp» : Type} [ZeroVal «T#tp»] : ZeroVal (TypedResourceEventHandlerFuncs «T#tp») :=
   ⟨TypedResourceEventHandlerFuncs.mk zeroValDef zeroValDef zeroValDef⟩
 
-@[reducible] noncomputable def TypedResourceEventHandlerFuncs.fieldsUnsealed [GooseExts] [GoGlobalContext] (T : go.GoType) : List go.field_decl :=
-  [(go.field_decl.FieldDecl go!"AddFunc" (go.GoType.FunctionType (go.signature.Signature [T] false []))),
-(go.field_decl.FieldDecl go!"UpdateFunc" (go.GoType.FunctionType (go.signature.Signature [T, T] false []))),
-(go.field_decl.FieldDecl go!"DeleteFunc" (go.GoType.FunctionType (go.signature.Signature [(DeletedObject.ty T)] false [])))]
+@[reducible] noncomputable def TypedResourceEventHandlerFuncs.fieldsUnsealed [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"AddFunc" (go.GoType.FunctionType (go.signature.Signature [«T#tp»] false []))),
+(go.field_decl.FieldDecl go!"UpdateFunc" (go.GoType.FunctionType (go.signature.Signature [«T#tp», «T#tp»] false []))),
+(go.field_decl.FieldDecl go!"DeleteFunc" (go.GoType.FunctionType (go.signature.Signature [(DeletedObject.ty «T#tp»)] false [])))]
 
-@[irreducible] noncomputable def TypedResourceEventHandlerFuncs.fields [GooseExts] [GoGlobalContext] (T : go.GoType) : List go.field_decl :=
-  (TypedResourceEventHandlerFuncs.fieldsUnsealed T)
+@[irreducible] noncomputable def TypedResourceEventHandlerFuncs.fields [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : List go.field_decl :=
+  (TypedResourceEventHandlerFuncs.fieldsUnsealed «T#tp»)
 
-noncomputable instance equals_unfold_TypedResourceEventHandlerFuncs [GooseExts] [GoGlobalContext] (T : go.GoType) :
-    EqualsUnfold (TypedResourceEventHandlerFuncs.fields T) (TypedResourceEventHandlerFuncs.fieldsUnsealed T) :=
+noncomputable instance equals_unfold_TypedResourceEventHandlerFuncs [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) :
+    EqualsUnfold (TypedResourceEventHandlerFuncs.fields «T#tp») (TypedResourceEventHandlerFuncs.fieldsUnsealed «T#tp») :=
   ⟨by unfold TypedResourceEventHandlerFuncs.fields; rfl⟩
 
-@[reducible] noncomputable def TypedResourceEventHandlerFuncs.underlying [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.StructType (TypedResourceEventHandlerFuncs.fields T))
+@[reducible] noncomputable def TypedResourceEventHandlerFuncs.underlying [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.StructType (TypedResourceEventHandlerFuncs.fields «T#tp»))
 
 structure ResourceEventHandlerDetailedFuncs [GooseExts] where
   mk ::
@@ -24426,29 +24426,29 @@ noncomputable instance equals_unfold_ResourceEventHandlerDetailedFuncs [GooseExt
 @[reducible] noncomputable def ResourceEventHandlerDetailedFuncs.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.StructType ResourceEventHandlerDetailedFuncs.fields)
 
-structure TypedResourceEventHandlerDetailedFuncs [GooseExts] (T : Type) where
+structure TypedResourceEventHandlerDetailedFuncs [GooseExts] («T#tp» : Type) where
   mk ::
   AddFunc' : GoFunc
   UpdateFunc' : GoFunc
   DeleteFunc' : GoFunc
 
-noncomputable instance TypedResourceEventHandlerDetailedFuncs.zero_val [GooseExts] {T : Type} [ZeroVal T] : ZeroVal (TypedResourceEventHandlerDetailedFuncs T) :=
+noncomputable instance TypedResourceEventHandlerDetailedFuncs.zero_val [GooseExts] {«T#tp» : Type} [ZeroVal «T#tp»] : ZeroVal (TypedResourceEventHandlerDetailedFuncs «T#tp») :=
   ⟨TypedResourceEventHandlerDetailedFuncs.mk zeroValDef zeroValDef zeroValDef⟩
 
-@[reducible] noncomputable def TypedResourceEventHandlerDetailedFuncs.fieldsUnsealed [GooseExts] [GoGlobalContext] (T : go.GoType) : List go.field_decl :=
-  [(go.field_decl.FieldDecl go!"AddFunc" (go.GoType.FunctionType (go.signature.Signature [T, go.bool] false []))),
-(go.field_decl.FieldDecl go!"UpdateFunc" (go.GoType.FunctionType (go.signature.Signature [T, T] false []))),
-(go.field_decl.FieldDecl go!"DeleteFunc" (go.GoType.FunctionType (go.signature.Signature [(DeletedObject.ty T)] false [])))]
+@[reducible] noncomputable def TypedResourceEventHandlerDetailedFuncs.fieldsUnsealed [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"AddFunc" (go.GoType.FunctionType (go.signature.Signature [«T#tp», go.bool] false []))),
+(go.field_decl.FieldDecl go!"UpdateFunc" (go.GoType.FunctionType (go.signature.Signature [«T#tp», «T#tp»] false []))),
+(go.field_decl.FieldDecl go!"DeleteFunc" (go.GoType.FunctionType (go.signature.Signature [(DeletedObject.ty «T#tp»)] false [])))]
 
-@[irreducible] noncomputable def TypedResourceEventHandlerDetailedFuncs.fields [GooseExts] [GoGlobalContext] (T : go.GoType) : List go.field_decl :=
-  (TypedResourceEventHandlerDetailedFuncs.fieldsUnsealed T)
+@[irreducible] noncomputable def TypedResourceEventHandlerDetailedFuncs.fields [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : List go.field_decl :=
+  (TypedResourceEventHandlerDetailedFuncs.fieldsUnsealed «T#tp»)
 
-noncomputable instance equals_unfold_TypedResourceEventHandlerDetailedFuncs [GooseExts] [GoGlobalContext] (T : go.GoType) :
-    EqualsUnfold (TypedResourceEventHandlerDetailedFuncs.fields T) (TypedResourceEventHandlerDetailedFuncs.fieldsUnsealed T) :=
+noncomputable instance equals_unfold_TypedResourceEventHandlerDetailedFuncs [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) :
+    EqualsUnfold (TypedResourceEventHandlerDetailedFuncs.fields «T#tp») (TypedResourceEventHandlerDetailedFuncs.fieldsUnsealed «T#tp») :=
   ⟨by unfold TypedResourceEventHandlerDetailedFuncs.fields; rfl⟩
 
-@[reducible] noncomputable def TypedResourceEventHandlerDetailedFuncs.underlying [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.StructType (TypedResourceEventHandlerDetailedFuncs.fields T))
+@[reducible] noncomputable def TypedResourceEventHandlerDetailedFuncs.underlying [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.StructType (TypedResourceEventHandlerDetailedFuncs.fields «T#tp»))
 
 structure FilteringResourceEventHandler [GooseExts] where
   mk ::
@@ -24472,27 +24472,27 @@ noncomputable instance equals_unfold_FilteringResourceEventHandler [GooseExts] [
 @[reducible] noncomputable def FilteringResourceEventHandler.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.StructType FilteringResourceEventHandler.fields)
 
-structure TypedFilteringResourceEventHandler [GooseExts] (T : Type) where
+structure TypedFilteringResourceEventHandler [GooseExts] («T#tp» : Type) where
   mk ::
   FilterFunc' : GoFunc
-  Handler' : (TypedResourceEventHandler T)
+  Handler' : (TypedResourceEventHandler «T#tp»)
 
-noncomputable instance TypedFilteringResourceEventHandler.zero_val [GooseExts] {T : Type} [ZeroVal T] : ZeroVal (TypedFilteringResourceEventHandler T) :=
+noncomputable instance TypedFilteringResourceEventHandler.zero_val [GooseExts] {«T#tp» : Type} [ZeroVal «T#tp»] : ZeroVal (TypedFilteringResourceEventHandler «T#tp») :=
   ⟨TypedFilteringResourceEventHandler.mk zeroValDef zeroValDef⟩
 
-@[reducible] noncomputable def TypedFilteringResourceEventHandler.fieldsUnsealed [GooseExts] [GoGlobalContext] (T : go.GoType) : List go.field_decl :=
-  [(go.field_decl.FieldDecl go!"FilterFunc" (go.GoType.FunctionType (go.signature.Signature [T] false [go.bool]))),
-(go.field_decl.FieldDecl go!"Handler" (TypedResourceEventHandler.ty T))]
+@[reducible] noncomputable def TypedFilteringResourceEventHandler.fieldsUnsealed [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"FilterFunc" (go.GoType.FunctionType (go.signature.Signature [«T#tp»] false [go.bool]))),
+(go.field_decl.FieldDecl go!"Handler" (TypedResourceEventHandler.ty «T#tp»))]
 
-@[irreducible] noncomputable def TypedFilteringResourceEventHandler.fields [GooseExts] [GoGlobalContext] (T : go.GoType) : List go.field_decl :=
-  (TypedFilteringResourceEventHandler.fieldsUnsealed T)
+@[irreducible] noncomputable def TypedFilteringResourceEventHandler.fields [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : List go.field_decl :=
+  (TypedFilteringResourceEventHandler.fieldsUnsealed «T#tp»)
 
-noncomputable instance equals_unfold_TypedFilteringResourceEventHandler [GooseExts] [GoGlobalContext] (T : go.GoType) :
-    EqualsUnfold (TypedFilteringResourceEventHandler.fields T) (TypedFilteringResourceEventHandler.fieldsUnsealed T) :=
+noncomputable instance equals_unfold_TypedFilteringResourceEventHandler [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) :
+    EqualsUnfold (TypedFilteringResourceEventHandler.fields «T#tp») (TypedFilteringResourceEventHandler.fieldsUnsealed «T#tp») :=
   ⟨by unfold TypedFilteringResourceEventHandler.fields; rfl⟩
 
-@[reducible] noncomputable def TypedFilteringResourceEventHandler.underlying [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.StructType (TypedFilteringResourceEventHandler.fields T))
+@[reducible] noncomputable def TypedFilteringResourceEventHandler.underlying [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.StructType (TypedFilteringResourceEventHandler.fields «T#tp»))
 
 abbrev Indexers [GooseExts] : Type := GoMap
 
@@ -25108,20 +25108,20 @@ abbrev Indices [GooseExts] : Type := GoMap
 @[reducible] noncomputable def Indices.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.MapType go.string index.ty)
 
-abbrev TypedIndexers [GooseExts] (T : Type) : Type := GoMap
+abbrev TypedIndexers [GooseExts] («T#tp» : Type) : Type := GoMap
 
-@[reducible] noncomputable def TypedIndexers.underlying [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.MapType go.string (TypedIndexFunc.ty T))
+@[reducible] noncomputable def TypedIndexers.underlying [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.MapType go.string (TypedIndexFunc.ty «T#tp»))
 
-abbrev TypedIndexFunc [GooseExts] (T : Type) : Type := GoFunc
+abbrev TypedIndexFunc [GooseExts] («T#tp» : Type) : Type := GoFunc
 
-@[reducible] noncomputable def TypedIndexFunc.underlying [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.FunctionType (go.signature.Signature [T] false [(go.GoType.SliceType go.string), go.error]))
+@[reducible] noncomputable def TypedIndexFunc.underlying [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.FunctionType (go.signature.Signature [«T#tp»] false [(go.GoType.SliceType go.string), go.error]))
 
-abbrev TypedIndexer [GooseExts] (T : Type) : Type := GoInterface
+abbrev TypedIndexer [GooseExts] («T#tp» : Type) : Type := GoInterface
 
-@[reducible] noncomputable def TypedIndexer.underlying [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"Add" (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.error])), (go.InterfaceElem.MethodElem go!"AddIndexers" (go.signature.Signature [Indexers.ty] false [go.error])), (go.InterfaceElem.MethodElem go!"AddTypedIndexers" (go.signature.Signature [(TypedIndexers.ty T)] false [go.error])), (go.InterfaceElem.MethodElem go!"Bookmark" (go.signature.Signature [go.string] false [])), (go.InterfaceElem.MethodElem go!"ByIndex" (go.signature.Signature [go.string, go.string] false [(go.GoType.SliceType (go.GoType.InterfaceType [])), go.error])), (go.InterfaceElem.MethodElem go!"ByTypedIndex" (go.signature.Signature [go.string, go.string] false [(go.GoType.SliceType T), go.error])), (go.InterfaceElem.MethodElem go!"Delete" (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.error])), (go.InterfaceElem.MethodElem go!"Get" (go.signature.Signature [(go.GoType.InterfaceType [])] false [(go.GoType.InterfaceType []), go.bool, go.error])), (go.InterfaceElem.MethodElem go!"GetByKey" (go.signature.Signature [go.string] false [(go.GoType.InterfaceType []), go.bool, go.error])), (go.InterfaceElem.MethodElem go!"GetIndexers" (go.signature.Signature [] false [Indexers.ty])), (go.InterfaceElem.MethodElem go!"Index" (go.signature.Signature [go.string, (go.GoType.InterfaceType [])] false [(go.GoType.SliceType (go.GoType.InterfaceType [])), go.error])), (go.InterfaceElem.MethodElem go!"IndexKeys" (go.signature.Signature [go.string, go.string] false [(go.GoType.SliceType go.string), go.error])), (go.InterfaceElem.MethodElem go!"LastStoreSyncResourceVersion" (go.signature.Signature [] false [go.string])), (go.InterfaceElem.MethodElem go!"List" (go.signature.Signature [] false [(go.GoType.SliceType (go.GoType.InterfaceType []))])), (go.InterfaceElem.MethodElem go!"ListIndexFuncValues" (go.signature.Signature [go.string] false [(go.GoType.SliceType go.string)])), (go.InterfaceElem.MethodElem go!"ListKeys" (go.signature.Signature [] false [(go.GoType.SliceType go.string)])), (go.InterfaceElem.MethodElem go!"Replace" (go.signature.Signature [(go.GoType.SliceType (go.GoType.InterfaceType [])), go.string] false [go.error])), (go.InterfaceElem.MethodElem go!"Resync" (go.signature.Signature [] false [go.error])), (go.InterfaceElem.MethodElem go!"TypedIndex" (go.signature.Signature [go.string, T] false [(go.GoType.SliceType T), go.error])), (go.InterfaceElem.MethodElem go!"Update" (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.error]))])
+@[reducible] noncomputable def TypedIndexer.underlying [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"Add" (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.error])), (go.InterfaceElem.MethodElem go!"AddIndexers" (go.signature.Signature [Indexers.ty] false [go.error])), (go.InterfaceElem.MethodElem go!"AddTypedIndexers" (go.signature.Signature [(TypedIndexers.ty «T#tp»)] false [go.error])), (go.InterfaceElem.MethodElem go!"Bookmark" (go.signature.Signature [go.string] false [])), (go.InterfaceElem.MethodElem go!"ByIndex" (go.signature.Signature [go.string, go.string] false [(go.GoType.SliceType (go.GoType.InterfaceType [])), go.error])), (go.InterfaceElem.MethodElem go!"ByTypedIndex" (go.signature.Signature [go.string, go.string] false [(go.GoType.SliceType «T#tp»), go.error])), (go.InterfaceElem.MethodElem go!"Delete" (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.error])), (go.InterfaceElem.MethodElem go!"Get" (go.signature.Signature [(go.GoType.InterfaceType [])] false [(go.GoType.InterfaceType []), go.bool, go.error])), (go.InterfaceElem.MethodElem go!"GetByKey" (go.signature.Signature [go.string] false [(go.GoType.InterfaceType []), go.bool, go.error])), (go.InterfaceElem.MethodElem go!"GetIndexers" (go.signature.Signature [] false [Indexers.ty])), (go.InterfaceElem.MethodElem go!"Index" (go.signature.Signature [go.string, (go.GoType.InterfaceType [])] false [(go.GoType.SliceType (go.GoType.InterfaceType [])), go.error])), (go.InterfaceElem.MethodElem go!"IndexKeys" (go.signature.Signature [go.string, go.string] false [(go.GoType.SliceType go.string), go.error])), (go.InterfaceElem.MethodElem go!"LastStoreSyncResourceVersion" (go.signature.Signature [] false [go.string])), (go.InterfaceElem.MethodElem go!"List" (go.signature.Signature [] false [(go.GoType.SliceType (go.GoType.InterfaceType []))])), (go.InterfaceElem.MethodElem go!"ListIndexFuncValues" (go.signature.Signature [go.string] false [(go.GoType.SliceType go.string)])), (go.InterfaceElem.MethodElem go!"ListKeys" (go.signature.Signature [] false [(go.GoType.SliceType go.string)])), (go.InterfaceElem.MethodElem go!"Replace" (go.signature.Signature [(go.GoType.SliceType (go.GoType.InterfaceType [])), go.string] false [go.error])), (go.InterfaceElem.MethodElem go!"Resync" (go.signature.Signature [] false [go.error])), (go.InterfaceElem.MethodElem go!"TypedIndex" (go.signature.Signature [go.string, «T#tp»] false [(go.GoType.SliceType «T#tp»), go.error])), (go.InterfaceElem.MethodElem go!"Update" (go.signature.Signature [(go.GoType.InterfaceType [])] false [go.error]))])
 
 structure noopInformerMetricsProvider [GooseExts] where
   mk ::
@@ -25977,70 +25977,70 @@ abbrev SharedIndexInformer [GooseExts] : Type := GoInterface
 @[reducible] noncomputable def SharedIndexInformer.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"AddEventHandler" (go.signature.Signature [ResourceEventHandler.ty] false [ResourceEventHandlerRegistration.ty, go.error])), (go.InterfaceElem.MethodElem go!"AddEventHandlerWithOptions" (go.signature.Signature [ResourceEventHandler.ty, HandlerOptions.ty] false [ResourceEventHandlerRegistration.ty, go.error])), (go.InterfaceElem.MethodElem go!"AddEventHandlerWithResyncPeriod" (go.signature.Signature [ResourceEventHandler.ty, _root_.Perennial.time.Duration.ty] false [ResourceEventHandlerRegistration.ty, go.error])), (go.InterfaceElem.MethodElem go!"AddIndexers" (go.signature.Signature [Indexers.ty] false [go.error])), (go.InterfaceElem.MethodElem go!"GetController" (go.signature.Signature [] false [Controller.ty])), (go.InterfaceElem.MethodElem go!"GetIndexer" (go.signature.Signature [] false [Indexer.ty])), (go.InterfaceElem.MethodElem go!"GetStore" (go.signature.Signature [] false [Store.ty])), (go.InterfaceElem.MethodElem go!"HasSynced" (go.signature.Signature [] false [go.bool])), (go.InterfaceElem.MethodElem go!"HasSyncedChecker" (go.signature.Signature [] false [DoneChecker.ty])), (go.InterfaceElem.MethodElem go!"IsStopped" (go.signature.Signature [] false [go.bool])), (go.InterfaceElem.MethodElem go!"LastSyncResourceVersion" (go.signature.Signature [] false [go.string])), (go.InterfaceElem.MethodElem go!"RemoveEventHandler" (go.signature.Signature [ResourceEventHandlerRegistration.ty] false [go.error])), (go.InterfaceElem.MethodElem go!"Run" (go.signature.Signature [(go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType []))] false [])), (go.InterfaceElem.MethodElem go!"RunWithContext" (go.signature.Signature [_root_.Perennial.context.Context.ty] false [])), (go.InterfaceElem.MethodElem go!"SetShardSelector" (go.signature.Signature [_root_.Perennial.k8s_io.apimachinery.pkg.sharding.Selector.ty] false [go.error])), (go.InterfaceElem.MethodElem go!"SetTransform" (go.signature.Signature [TransformFunc.ty] false [go.error])), (go.InterfaceElem.MethodElem go!"SetWatchErrorHandler" (go.signature.Signature [WatchErrorHandler.ty] false [go.error])), (go.InterfaceElem.MethodElem go!"SetWatchErrorHandlerWithContext" (go.signature.Signature [WatchErrorHandlerWithContext.ty] false [go.error]))])
 
-abbrev TypedSharedIndexInformer [GooseExts] (T : Type) : Type := GoInterface
+abbrev TypedSharedIndexInformer [GooseExts] («T#tp» : Type) : Type := GoInterface
 
-@[reducible] noncomputable def TypedSharedIndexInformer.underlying [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"AddEventHandler" (go.signature.Signature [ResourceEventHandler.ty] false [ResourceEventHandlerRegistration.ty, go.error])), (go.InterfaceElem.MethodElem go!"AddEventHandlerWithOptions" (go.signature.Signature [ResourceEventHandler.ty, HandlerOptions.ty] false [ResourceEventHandlerRegistration.ty, go.error])), (go.InterfaceElem.MethodElem go!"AddEventHandlerWithResyncPeriod" (go.signature.Signature [ResourceEventHandler.ty, _root_.Perennial.time.Duration.ty] false [ResourceEventHandlerRegistration.ty, go.error])), (go.InterfaceElem.MethodElem go!"AddIndexers" (go.signature.Signature [Indexers.ty] false [go.error])), (go.InterfaceElem.MethodElem go!"AddTypedEventHandler" (go.signature.Signature [(TypedResourceEventHandler.ty T), (go.GoType.SliceType HandlerOptions.ty)] true [ResourceEventHandlerRegistration.ty, go.error])), (go.InterfaceElem.MethodElem go!"AddTypedIndexers" (go.signature.Signature [(TypedIndexers.ty T)] false [go.error])), (go.InterfaceElem.MethodElem go!"GetController" (go.signature.Signature [] false [Controller.ty])), (go.InterfaceElem.MethodElem go!"GetIndexer" (go.signature.Signature [] false [Indexer.ty])), (go.InterfaceElem.MethodElem go!"GetStore" (go.signature.Signature [] false [Store.ty])), (go.InterfaceElem.MethodElem go!"GetTypedIndexer" (go.signature.Signature [] false [(TypedIndexer.ty T)])), (go.InterfaceElem.MethodElem go!"HasSynced" (go.signature.Signature [] false [go.bool])), (go.InterfaceElem.MethodElem go!"HasSyncedChecker" (go.signature.Signature [] false [DoneChecker.ty])), (go.InterfaceElem.MethodElem go!"IsStopped" (go.signature.Signature [] false [go.bool])), (go.InterfaceElem.MethodElem go!"LastSyncResourceVersion" (go.signature.Signature [] false [go.string])), (go.InterfaceElem.MethodElem go!"RemoveEventHandler" (go.signature.Signature [ResourceEventHandlerRegistration.ty] false [go.error])), (go.InterfaceElem.MethodElem go!"Run" (go.signature.Signature [(go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType []))] false [])), (go.InterfaceElem.MethodElem go!"RunWithContext" (go.signature.Signature [_root_.Perennial.context.Context.ty] false [])), (go.InterfaceElem.MethodElem go!"SetShardSelector" (go.signature.Signature [_root_.Perennial.k8s_io.apimachinery.pkg.sharding.Selector.ty] false [go.error])), (go.InterfaceElem.MethodElem go!"SetTransform" (go.signature.Signature [TransformFunc.ty] false [go.error])), (go.InterfaceElem.MethodElem go!"SetWatchErrorHandler" (go.signature.Signature [WatchErrorHandler.ty] false [go.error])), (go.InterfaceElem.MethodElem go!"SetWatchErrorHandlerWithContext" (go.signature.Signature [WatchErrorHandlerWithContext.ty] false [go.error]))])
+@[reducible] noncomputable def TypedSharedIndexInformer.underlying [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"AddEventHandler" (go.signature.Signature [ResourceEventHandler.ty] false [ResourceEventHandlerRegistration.ty, go.error])), (go.InterfaceElem.MethodElem go!"AddEventHandlerWithOptions" (go.signature.Signature [ResourceEventHandler.ty, HandlerOptions.ty] false [ResourceEventHandlerRegistration.ty, go.error])), (go.InterfaceElem.MethodElem go!"AddEventHandlerWithResyncPeriod" (go.signature.Signature [ResourceEventHandler.ty, _root_.Perennial.time.Duration.ty] false [ResourceEventHandlerRegistration.ty, go.error])), (go.InterfaceElem.MethodElem go!"AddIndexers" (go.signature.Signature [Indexers.ty] false [go.error])), (go.InterfaceElem.MethodElem go!"AddTypedEventHandler" (go.signature.Signature [(TypedResourceEventHandler.ty «T#tp»), (go.GoType.SliceType HandlerOptions.ty)] true [ResourceEventHandlerRegistration.ty, go.error])), (go.InterfaceElem.MethodElem go!"AddTypedIndexers" (go.signature.Signature [(TypedIndexers.ty «T#tp»)] false [go.error])), (go.InterfaceElem.MethodElem go!"GetController" (go.signature.Signature [] false [Controller.ty])), (go.InterfaceElem.MethodElem go!"GetIndexer" (go.signature.Signature [] false [Indexer.ty])), (go.InterfaceElem.MethodElem go!"GetStore" (go.signature.Signature [] false [Store.ty])), (go.InterfaceElem.MethodElem go!"GetTypedIndexer" (go.signature.Signature [] false [(TypedIndexer.ty «T#tp»)])), (go.InterfaceElem.MethodElem go!"HasSynced" (go.signature.Signature [] false [go.bool])), (go.InterfaceElem.MethodElem go!"HasSyncedChecker" (go.signature.Signature [] false [DoneChecker.ty])), (go.InterfaceElem.MethodElem go!"IsStopped" (go.signature.Signature [] false [go.bool])), (go.InterfaceElem.MethodElem go!"LastSyncResourceVersion" (go.signature.Signature [] false [go.string])), (go.InterfaceElem.MethodElem go!"RemoveEventHandler" (go.signature.Signature [ResourceEventHandlerRegistration.ty] false [go.error])), (go.InterfaceElem.MethodElem go!"Run" (go.signature.Signature [(go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType []))] false [])), (go.InterfaceElem.MethodElem go!"RunWithContext" (go.signature.Signature [_root_.Perennial.context.Context.ty] false [])), (go.InterfaceElem.MethodElem go!"SetShardSelector" (go.signature.Signature [_root_.Perennial.k8s_io.apimachinery.pkg.sharding.Selector.ty] false [go.error])), (go.InterfaceElem.MethodElem go!"SetTransform" (go.signature.Signature [TransformFunc.ty] false [go.error])), (go.InterfaceElem.MethodElem go!"SetWatchErrorHandler" (go.signature.Signature [WatchErrorHandler.ty] false [go.error])), (go.InterfaceElem.MethodElem go!"SetWatchErrorHandlerWithContext" (go.signature.Signature [WatchErrorHandlerWithContext.ty] false [go.error]))])
 
-structure typedSharedIndexInformer [GooseExts] (T : Type) where
+structure typedSharedIndexInformer [GooseExts] («T#tp» : Type) where
   mk ::
   SharedIndexInformer' : SharedIndexInformer
 
-noncomputable instance typedSharedIndexInformer.zero_val [GooseExts] {T : Type} [ZeroVal T] : ZeroVal (typedSharedIndexInformer T) :=
+noncomputable instance typedSharedIndexInformer.zero_val [GooseExts] {«T#tp» : Type} [ZeroVal «T#tp»] : ZeroVal (typedSharedIndexInformer «T#tp») :=
   ⟨typedSharedIndexInformer.mk zeroValDef⟩
 
-@[reducible] noncomputable def typedSharedIndexInformer.fieldsUnsealed [GooseExts] [GoGlobalContext] (T : go.GoType) : List go.field_decl :=
+@[reducible] noncomputable def typedSharedIndexInformer.fieldsUnsealed [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : List go.field_decl :=
   [(go.field_decl.EmbeddedField go!"SharedIndexInformer" SharedIndexInformer.ty)]
 
-@[irreducible] noncomputable def typedSharedIndexInformer.fields [GooseExts] [GoGlobalContext] (T : go.GoType) : List go.field_decl :=
-  (typedSharedIndexInformer.fieldsUnsealed T)
+@[irreducible] noncomputable def typedSharedIndexInformer.fields [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : List go.field_decl :=
+  (typedSharedIndexInformer.fieldsUnsealed «T#tp»)
 
-noncomputable instance equals_unfold_typedSharedIndexInformer [GooseExts] [GoGlobalContext] (T : go.GoType) :
-    EqualsUnfold (typedSharedIndexInformer.fields T) (typedSharedIndexInformer.fieldsUnsealed T) :=
+noncomputable instance equals_unfold_typedSharedIndexInformer [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) :
+    EqualsUnfold (typedSharedIndexInformer.fields «T#tp») (typedSharedIndexInformer.fieldsUnsealed «T#tp») :=
   ⟨by unfold typedSharedIndexInformer.fields; rfl⟩
 
-@[reducible] noncomputable def typedSharedIndexInformer.underlying [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.StructType (typedSharedIndexInformer.fields T))
+@[reducible] noncomputable def typedSharedIndexInformer.underlying [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.StructType (typedSharedIndexInformer.fields «T#tp»))
 
-structure typedResourceEventHandler [GooseExts] (T : Type) where
+structure typedResourceEventHandler [GooseExts] («T#tp» : Type) where
   mk ::
-  handler' : (TypedResourceEventHandler T)
+  handler' : (TypedResourceEventHandler «T#tp»)
 
-noncomputable instance typedResourceEventHandler.zero_val [GooseExts] {T : Type} [ZeroVal T] : ZeroVal (typedResourceEventHandler T) :=
+noncomputable instance typedResourceEventHandler.zero_val [GooseExts] {«T#tp» : Type} [ZeroVal «T#tp»] : ZeroVal (typedResourceEventHandler «T#tp») :=
   ⟨typedResourceEventHandler.mk zeroValDef⟩
 
-@[reducible] noncomputable def typedResourceEventHandler.fieldsUnsealed [GooseExts] [GoGlobalContext] (T : go.GoType) : List go.field_decl :=
-  [(go.field_decl.FieldDecl go!"handler" (TypedResourceEventHandler.ty T))]
+@[reducible] noncomputable def typedResourceEventHandler.fieldsUnsealed [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"handler" (TypedResourceEventHandler.ty «T#tp»))]
 
-@[irreducible] noncomputable def typedResourceEventHandler.fields [GooseExts] [GoGlobalContext] (T : go.GoType) : List go.field_decl :=
-  (typedResourceEventHandler.fieldsUnsealed T)
+@[irreducible] noncomputable def typedResourceEventHandler.fields [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : List go.field_decl :=
+  (typedResourceEventHandler.fieldsUnsealed «T#tp»)
 
-noncomputable instance equals_unfold_typedResourceEventHandler [GooseExts] [GoGlobalContext] (T : go.GoType) :
-    EqualsUnfold (typedResourceEventHandler.fields T) (typedResourceEventHandler.fieldsUnsealed T) :=
+noncomputable instance equals_unfold_typedResourceEventHandler [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) :
+    EqualsUnfold (typedResourceEventHandler.fields «T#tp») (typedResourceEventHandler.fieldsUnsealed «T#tp») :=
   ⟨by unfold typedResourceEventHandler.fields; rfl⟩
 
-@[reducible] noncomputable def typedResourceEventHandler.underlying [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.StructType (typedResourceEventHandler.fields T))
+@[reducible] noncomputable def typedResourceEventHandler.underlying [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.StructType (typedResourceEventHandler.fields «T#tp»))
 
-structure typedIndexer [GooseExts] (T : Type) where
+structure typedIndexer [GooseExts] («T#tp» : Type) where
   mk ::
   Indexer' : Indexer
 
-noncomputable instance typedIndexer.zero_val [GooseExts] {T : Type} [ZeroVal T] : ZeroVal (typedIndexer T) :=
+noncomputable instance typedIndexer.zero_val [GooseExts] {«T#tp» : Type} [ZeroVal «T#tp»] : ZeroVal (typedIndexer «T#tp») :=
   ⟨typedIndexer.mk zeroValDef⟩
 
-@[reducible] noncomputable def typedIndexer.fieldsUnsealed [GooseExts] [GoGlobalContext] (T : go.GoType) : List go.field_decl :=
+@[reducible] noncomputable def typedIndexer.fieldsUnsealed [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : List go.field_decl :=
   [(go.field_decl.EmbeddedField go!"Indexer" Indexer.ty)]
 
-@[irreducible] noncomputable def typedIndexer.fields [GooseExts] [GoGlobalContext] (T : go.GoType) : List go.field_decl :=
-  (typedIndexer.fieldsUnsealed T)
+@[irreducible] noncomputable def typedIndexer.fields [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : List go.field_decl :=
+  (typedIndexer.fieldsUnsealed «T#tp»)
 
-noncomputable instance equals_unfold_typedIndexer [GooseExts] [GoGlobalContext] (T : go.GoType) :
-    EqualsUnfold (typedIndexer.fields T) (typedIndexer.fieldsUnsealed T) :=
+noncomputable instance equals_unfold_typedIndexer [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) :
+    EqualsUnfold (typedIndexer.fields «T#tp») (typedIndexer.fieldsUnsealed «T#tp») :=
   ⟨by unfold typedIndexer.fields; rfl⟩
 
-@[reducible] noncomputable def typedIndexer.underlying [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.StructType (typedIndexer.fields T))
+@[reducible] noncomputable def typedIndexer.underlying [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.StructType (typedIndexer.fields «T#tp»))
 
 structure SharedIndexInformerOptions [GooseExts] where
   mk ::

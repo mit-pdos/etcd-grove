@@ -201,7 +201,7 @@ theorem bootstrapContract_of_spec [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF
   iintro %Lk %Ir %Φ !> Hpre HΦ
   icases Hpre with ⟨%Hpure, Hrest⟩
   have hnf : cfg.UnsafeNoFsync' = false := by
-    obtain ⟨⟨-, -, -, -, -, -, h⟩, -⟩ := Hpure; exact h
+    obtain ⟨⟨-, -, -, -, -, -, h, -⟩, -⟩ := Hpure; exact h
   iapply (hb cfg U γ N Lk Ir hnf hidr hune hplain hfips hiok hvs hbl hmem)
     $$ [Hrest] HΦ
   isplitr

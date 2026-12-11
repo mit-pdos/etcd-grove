@@ -41,6 +41,7 @@ public import GeneratedProof.go_etcd_io.etcd.client.pkg.v3.fileutil
 public import Proof.bufio.Defs
 public import Perennial.Proof.sync.Base
 public import Spec.fmt.ErrorfErrsNot
+public import Spec.fmt.ErrorfWraps
 public import Perennial.Proof.encoding.binary.Base
 public import Spec.go_etcd_io.etcd.pkg.v3.crc.digest__Write
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalEncDecoder
@@ -279,7 +280,8 @@ variable [bufio_sem : _root_.Perennial.bufio.Assumptions]
 `io.ErrUnexpectedEOF` at `eof`/`ueof`, `errors.Is(_, io.EOF)` on the readers' errors
 (`isEofOk`), the WAL's CRC table, `walpb.ErrCRCMismatch` (read by `Record.Validate`) and
 protobuf's `proto` initialized (`proto.Unmarshal`). `errors.Is(ErrCRCMismatch, io.EOF)` is false
-(`errTreeNot`; two `errors.New` allocations, a client obligation as `isEofOk`), and `errors.Is` on it
+(`errTreeNot`; two `errors.New` allocations, a client obligation as `isEofOk`), and so is
+`errors.Is(ErrCRCMismatch, io.ErrUnexpectedEOF)` (since 2026-12-10, F12 (D1): a non-torn CRC mismatch is a hard stop), and `errors.Is` on it
 returns for every pointer target (`errTreeTerm`: a leaf; 2026-11-14, `wal-vsnap3`). As error trees since
 2026-11-22, which `Record.Validate`'s `fmt.Errorf` needs (ledger 2026-11-22, "`fmt.ErrorfErrsNot.spec`/
 `fmt.ErrorfErrsTerm.spec` -- premises no proof can use"). -/
@@ -292,13 +294,30 @@ def decEnv (IoE : GoInterface → Prop) (eof ueof : GoInterface) : IProp GF :=
     isEofOk IoE eof ueof ∗ walCrcTable ∗
     (∃ e : GoInterfaceOk,
       globalAddr go_etcd_io.etcd.server.v3.storage.wal.walpb.ErrCRCMismatch ↦□ GoInterface.ok e ∗
-      errOk e ∗ errTreeNot (GoInterface.ok e) eof ∗ errTreeTerm (GoInterface.ok e)) ∗
+      errOk e ∗ errTreeNot (GoInterface.ok e) eof ∗ errTreeNot (GoInterface.ok e) ueof ∗
+      errTreeTerm (GoInterface.ok e)) ∗
     isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto)
 
 instance decEnv_persistent (IoE : GoInterface → Prop) (eof ueof : GoInterface) :
     Persistent (decEnv (GF := GF) IoE eof ueof) := by
   unfold decEnv; infer_instance
 
+
+/-- **`errors.Is(err, io.ErrUnexpectedEOF)` by the stop `s`** (persistent; F12 (D1), 2026-12-10, ledger "the WAL reader's
+soft-stop hole"): at a stop whose error Go's `errors.Is` takes for `io.ErrUnexpectedEOF` (`s.unexpectedEOF`: a short
+length word or frame and a torn bad record return `ueof` itself, a frame too large and a torn CRC mismatch
+`fmt.Errorf("%w...", io.ErrUnexpectedEOF)`) the call answers `true` (`errIsYes`); at any other stop but the end (a
+`proto` failure, a CRC mismatch, `fmt.Errorf("%w...", ErrCRCMismatch)`) the error is in a tree with no `ueof` and no
+`Is` answering `true` (`errTreeNot`), so it answers `false`. -/
+def decUeS (ueof : GoInterface) (s : WalStop) (err : GoInterface) : IProp GF :=
+  if s.unexpectedEOF then errIsYes err ueof
+  else if s = .eof then iprop(True) else errTreeNot err ueof
+
+instance decUeS_persistent (ueof : GoInterface) (s : WalStop) (err : GoInterface) :
+    Persistent (decUeS (GF := GF) ueof s err) := by
+  unfold decUeS; split
+  · infer_instance
+  · split <;> infer_instance
 
 /-- **What `Decode` (and `decodeRecord`) returns from the live decoder `(fs, off, c)`**: what
 `goDecode` says (a record in `*rp` and the decoder live at the next frame; or the stop's error,
@@ -308,7 +327,8 @@ before it given back (`fs.take k`); or an I/O error of `IoE`
 again a suffix of `fs` and the streams before it given back (since 2026-11-14, `wal-vsnap2`; ledger,
 "the I/O arm loses the files' streams"); or
 `proto.Unmarshal` failed on a frame (`GoFail`: bytes that are no record's encoding), the decoder
-no longer live and the record not given back. (The body of `decPost`.) -/
+no longer live and the record not given back. At a stop, `errors.Is(err, io.ErrUnexpectedEOF)`'s answer by its kind
+(`decUeS`; F12 (D1), 2026-12-10). (The body of `decPost`.) -/
 def decPostB (C : WalCodec) (d rp : Loc) (IoE : GoInterface → Prop) (eof ueof : GoInterface)
     (fs : List (DecFile GF)) (off : Nat) (c : w32) (err : GoInterface) : IProp GF :=
   iprop((∃ k : Nat, ([∗list] F ∈ fs.take k, ∃ q, F.S q) ∗ match goDecode C (fs.map (·.bs)) off c with
@@ -316,14 +336,14 @@ def decPostB (C : WalCodec) (d rp : Loc) (IoE : GoInterface → Prop) (eof ueof 
         ⌜err = GoInterface.nil ∧ (fs.drop k).map (·.bs) = fs'⌝ ∗ ownRec rp r ∗
           ownDecoder d IoE eof (fs.drop k) off' c' true
       | .stop s fs' off' c' =>
-        ⌜stopErr eof ueof s err ∧ (fs.drop k).map (·.bs) = fs'⌝ ∗ ownRecAny rp ∗
+        ⌜stopErr eof ueof s err ∧ (fs.drop k).map (·.bs) = fs'⌝ ∗ decUeS ueof s err ∗ ownRecAny rp ∗
           ownDecoder d IoE eof (fs.drop k) off' c' (decide (s = .eof))) ∨
     (⌜IoE err⌝ ∗ notUeof err ∗ ownRecAny rp ∗
       ∃ (k : Nat) (off' : Nat) (c' : w32), ([∗list] F ∈ fs.take k, ∃ q, F.S q) ∗
         ownDecoder d IoE eof (fs.drop k) off' c' false) ∨
     (∃ (k : Nat) (s : WalStop) (off' : Nat) (c' : w32),
       ⌜GoFail C (fs.map (·.bs)) off c s ((fs.drop k).map (·.bs)) off' c' ∧ stopErr eof ueof s err⌝ ∗
-      ([∗list] F ∈ fs.take k, ∃ q, F.S q) ∗ ownDecoder d IoE eof (fs.drop k) off' c' false))
+      decUeS ueof s err ∗ ([∗list] F ∈ fs.take k, ∃ q, F.S q) ∗ ownDecoder d IoE eof (fs.drop k) off' c' false))
 
 /-- **`errors.Is(err, io.ErrUnexpectedEOF)` returns** (persistent): `err` is `nil`, or `errors.Is(err, _)`
 returns on every pointer target (`errIsTerm`: `Decode`'s own errors), or answers `false` on

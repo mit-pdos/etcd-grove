@@ -153,9 +153,12 @@ theorem bootCfgOk_of (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (htls : transport.tlsEmpty cfg.PeerTLSInfo')
     (hnf : cfg.UnsafeNoFsync' = false)
     -- (KC-15, 2026-12-02) `MemoryMlock` off, the literal's zero value (`openMmapOk`'s)
-    (hml : cfg.MemoryMlock' = false) : bootCfgOk cfg := by
+    (hml : cfg.MemoryMlock' = false)
+    -- (lease timing S5 stage B, 2026-12-06) the lessor's handover slack unset (the default, one second)
+    (hlpe : cfg.LeasePromoteExtension' = W64 0) : bootCfgOk cfg := by
   have hl : storage.openLimit cfg = W64 10000 := by unfold storage.openLimit; rw [if_pos hbl]
-  refine ⟨storage.openMmapOk_of_quota_zero cfg hq hml, ?_, ?_, hdf, ?_, htls, hnf⟩
+  refine ⟨storage.openMmapOk_of_quota_zero cfg hq hml, ?_, ?_, hdf, ?_, htls, hnf,
+    Or.inl (by rw [hlpe]; decide)⟩
   · rw [hl]; decide
   · rw [hl]; decide
   · rw [het]; decide
@@ -724,6 +727,7 @@ def grpcUpMAt (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : R
     (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
     srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
     srvInterceptorNR iu (levelTok 0) v3rpc.learnerReqOk ∗
+    (□ ∀ Q : GoInterface → IProp GF, srvInterceptorNR il (srvLgReader s) Q) ∗
     srvStreamInterceptorOk ims iprop(True) ∗ srvStreamInterceptorWOk is (levelTok 0) ∗
     srvLgReader s ∗ srvBemuReader s ∗ srvGoRes s ∗
     netListenerOpen lis addr ∗ grpcLeaseUp s C.A regs ∗

@@ -286,7 +286,10 @@ theorem srvCrashImageAt_disk (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoS
     ⟨%γd, %γm, %c, %Hsl, Hrow, Hsdi, Hpre, Hmn⟩⟩, Hrt, Hsh, Hrd⟩
   -- (D3, 2026-12-07) the image's index is past the bootstrap log, so not `0`: the image has all its buckets
   replace Himp : uint.Z i = uint.Z ρ.rd.raft.ai0 + A.length ∧
-      imageRestAt ρ.rd.kv γ.boot i (ρ.rd.raft.pre ++ A) D ∧ imageStOk (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A) := by
+      imageRestAt ρ.rd.kv γ.boot i (ρ.rd.raft.pre ++ A) D ∧ imageStOk (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A) ∧
+      claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+        go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) =
+        kvClaim ρ.rd.kv (ρ.rd.raft.pre ++ A) := by
     obtain ⟨h1, h2 | ⟨h0, -⟩, h3⟩ := Himp
     · exact ⟨h1, h2, h3⟩
     · subst h0; simp at hbl; omega
@@ -294,8 +297,11 @@ theorem srvCrashImageAt_disk (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoS
   -- at `i` and `i + 1` are both the boot one
   ihave Hcs : |={E}=> ⌜∀ cs, v3ConfStateIs D cs → confStateIs cs m⌝ $$ [Hcrow]
   · iunfold confRowW at Hcrow
-    icases Hcrow with (%H | ⟨%m', #Hm', %H⟩)
+    icases Hcrow with (%H | ⟨%m', #Hm', %H⟩ | %H)
     · imodintro; ipureintro; exact H
+    rotate_left
+    · -- (F12) the boot-pending case: refuted by `bootLen ≤ i`
+      iexfalso; ipureintro; have := H.1; omega
     icases confAt_committed γ.cl (uint.nat i) m $$ Hconf with ⟨%l, #Hl1, %Hl1⟩
     icases confAt_committed γ.cl (uint.nat i + 1) m' $$ Hm' with ⟨%l', #Hl2, %Hl2⟩
     imod srv_confAt_eq_simple ⟨γ, [], W64 0⟩ l (uint.nat i) m Hl1 E hC hL $$ [$Hsrl $Hl1 $Hconf] with %Hm
@@ -394,7 +400,9 @@ abbrev NewServer.specRAt : Prop :=
   mvcc.batchLimitOk cfg.CompactionBatchLimit' →
   v3rpc.etcdMaxRequestBytesOk (uint.nat cfg.MaxRequestBytes') →
   v3rpc.maxTxnOpsOk (sint.Z cfg.MaxTxnOps') →
-  cfg.AutoCompactionRetention' = W64 0 →
+  -- the auto-compactor's configuration against the cluster's retention (`v3compactor.bootCfg`: off, or on in
+  -- revision or periodic mode; M6b-1 step 4, 2026-12-10: until then off, retention 0)
+  v3compactor.bootCfg cfg.AutoCompactionMode' cfg.AutoCompactionRetention' ρ.rd.kv.cret →
   E₀.Nx = srvApi.kvNx ρ.rd →
   threadBound GF ≤ backend.rdPoolN →
   receiptBound GF ≤ 2 ^ 48 → receiptBound GF ≤ N + 1 →
@@ -406,7 +414,7 @@ abbrev NewServer.specRAt : Prop :=
   peerURLsDir dir id U.peer →
   -- (fmt stage 1, 2026-11-24) the URLs within etcd's URL bounds (`NewServer.spec`'s)
   etcdURLsFit U.peer → etcdURLsFit U.client →
-  raftNode.bootCfg cfg → rafthttp.bootCfg dir γ.vs →
+  raftNode.bootCfg cfg → lease.minTTLCfg cfg → rafthttp.bootCfg dir γ.vs →
   -- (no-mode N3 m5a) the auth store's token configuration, as `NewServer.specGAt`'s with auth on (every server
   -- runs the auth applier); `time.Duration(cfg.TokenTTL) * time.Second`
   cfg.AuthToken' = go!"simple" ∧ 0 < uint.Z cfg.TokenTTL' ∧ uint.Z cfg.TokenTTL' < 2 ^ 32 →
@@ -494,7 +502,7 @@ theorem NewServer.specR_of_RAt (h : NewServer.specRAt (GF := GF) (hG := hG)) :
     NewServer.specR (GF := GF) (hG := hG) := by
   -- ("M2 decisions" (b)) the lessor's slot allocated first (`lease.lessorSlot_alloc`), as `NewServer.wp_proofG`'s
   intro cfg U γ id ρ ρo E₀ N Φs γn dir m S σ i A D mb M γa HρRaft HrN Hrule Hnsm Hc0 Hch0 Hau Hlmr Hlog0 Hcbl
-    Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hdirs Hauthcfg Hlbc Hbco Hfnc
+    Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hfnc
     Hdwd Hbwb
   letI : MemStorReg GF := ⟨γ.reg⟩
   iintro %Φ Hpre HΦ
@@ -504,7 +512,7 @@ theorem NewServer.specR_of_RAt (h : NewServer.specRAt (GF := GF) (hG := hG)) :
     lease.lessorSlot_alloc (Gg := hG.goose_globalGS) ⊤ []
   imod hA with ⟨%γl, -, Hl, Hslot⟩
   have h' := h cfg U γ id ρ ρo E₀ N Φs γn dir m S σ i A D mb M γl γa HρRaft HrN Hrule Hnsm Hc0 Hch0 Hau Hlmr Hlog0
-    Hcbl Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hdirs Hauthcfg Hlbc
+    Hcbl Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hmtc Hdirs Hauthcfg Hlbc
     Hbco Hfnc Hdwd Hbwb
   ihave #HbootA := bootstrapAtR_of_restart cfg U γ id N dir σ i A D M $$ HbootR
   iapply h' $$ [-HΦ]

@@ -57,7 +57,7 @@ theorem mvcc.newWatchableStore.wp_proof
       $Hlo $Hifresh $Hok0 $Hcert0 $Hfin $Hcrv $Hres $Hsup] as %st
     ⟨%γs, ⟨%hγb, %hγl, %hγk, %hγw, %hγi, %hγok, %hγcm⟩, #Hst, ⟨%rd1, Hro, -⟩, Hok, #HhookP, Hviews,
       Hreaders, #Hcert, HlogQ, Hsclose, Hcrh, Hfw, Hwsd, Hfrag, Hret, #HcpIs, #Hwreg,
-      ⟨%pr, %hpr, Hnc⟩, Hlo, Hrb, Hlc⟩
+      ⟨%pr, %hpr, Hnc⟩, Hlo, Hrb, Hlc, HrevL⟩
   · iframe #; ipureintro; exact ⟨Hpre, Hpend⟩
   -- (M2, the storage side, P3) the frozen fact by the mode: off, the compaction revision's half
   -- `NewStore` returns frozen; on, nothing (the closer by the mode, `storeCloserM`, holds the right)
@@ -241,14 +241,14 @@ theorem mvcc.newWatchableStore.wp_proof
   · iunfold mvcc.watchToks; iexact Htw
   isplitl [Hok]
   · iexact Hok
-  isplitr [Hstop Hab Hpn Hcr2 Hcr4 Htok Hnl Hlc Hrdk]
+  isplitr [Hstop Hab Hpn Hcr2 Hcr4 Htok Hnl Hlc Hrdk HrevL]
   · have hjr : mvcc.nJobRd (some d) ≤ mvcc.nReaders := by
       have := mvcc.nReaders_val; have := mvcc.nJobRd_le (some d); omega
     ihave Hmus := mvcc.rep_nReaders _ $$ Hmus
     icases mvcc.rep_sub _ (mvcc.nJobRd (some d)) _ hjr $$ Hmus with ⟨Hmus, -⟩
     iapply mvcc.watchReaders_of «$r0_ptr» st γ
     iframe Hreaders Hmus
-  iframe HcpIs Hwreg Hlc
+  iframe HcpIs Hwreg Hlc HrevL
   isplitl [Hstop]
   · iexists stc
     iframe stopc

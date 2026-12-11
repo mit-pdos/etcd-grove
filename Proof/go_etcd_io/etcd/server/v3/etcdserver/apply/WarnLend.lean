@@ -39,7 +39,7 @@ twelve admin kinds with a frozen reply. The grant's reply is `grantRes`'s, `Auth
 `adminDone`'s. -/
 def warnKind : ReqKind → Bool
   | .put | .deleteRange | .range | .txn | .compaction | .leaseRevoke
-  | .clusterVersionSet | .clusterMemberAttrSet | .downgradeInfoSet | .downgradeVersionTest
+  | .clusterVersionSet | .clusterMemberAttrSet | .downgradeInfoSet | .downgradeVersionTest | .leasePrimary
   | .authEnable | .authDisable | .authStatus | .authUserAdd | .authUserDelete | .authUserChangePassword
   | .authUserGrantRole | .authUserRevokeRole | .authRoleAdd | .authRoleGrantPermission
   | .authRoleRevokePermission | .authRoleDelete => true
@@ -218,7 +218,7 @@ theorem warnLend_ans (hW : warnLend.law (GF := GF) (hG := hG)) (E : AEnv GF) (rq
   cases hd : dispatchKind rq <;> simp only [hd, warnKind, reduceCtorEq, Bool.false_eq_true] at hk <;>
     simp only [revokeAnsR, dispatchResult, dispatchAnswer, hd, reduceCtorEq, false_and, true_and,
       _root_.or_true, eq_self_iff_true, ↓reduceIte, ne_eq, hn, not_false_eq_true]
-  case clusterVersionSet | clusterMemberAttrSet | downgradeInfoSet | downgradeVersionTest =>
+  case clusterVersionSet | clusterMemberAttrSet | downgradeInfoSet | downgradeVersionTest | leasePrimary =>
     refine warnLent_persA _ _ _ ?_
     iintro ⟨#Har, -, -, %v', #Hv', %Hans, -⟩
     ihave %e := typedPointsto_agree_wand _ _ _ _ _ $$ Har Hv'
@@ -435,10 +435,29 @@ theorem warnLend_ans (hW : warnLend.law (GF := GF) (hG := hG)) (E : AEnv GF) (rq
   case leaseRevoke =>
     obtain ⟨x, hx⟩ := Option.isSome_iff_exists.mp (leaseRevoke_some_of rq hd)
     simp only [revokeAnswer, hx]
-    iintro ⟨#Har, ⟨%v2, #Hv2, %r, %hr, Hra⟩, %Hn, %v', #Hv', Hans, HeI⟩
+    iintro ⟨#Har, ⟨%v2, #Hv2, Hra⟩, %Hn, %v', #Hv', Hans, HeI⟩
     ihave %e1 := typedPointsto_agree_wand _ _ _ _ _ $$ Har Hv2
     ihave %e2 := typedPointsto_agree_wand _ _ _ _ _ $$ Har Hv'
     subst e1 e2
+    icases Hra with (⟨%r, %hr, Hra⟩ | ⟨%hcl, #Hnp⟩)
+    rotate_left
+    · -- (lease timing S5 stage B) skipped by the claim check: no response, nothing lent
+      iexists iprop(True)
+      isplitl []
+      · itrivial
+      isplitl []
+      · rw [hcl.2]; iapply warnRespOk_nil
+      iintro -
+      isplitr
+      · iexists v
+        iframe Har
+        iright
+        iframe Hnp
+        ipureintro; exact hcl
+      isplitr
+      · ipureintro; exact Hn
+      iexists v
+      iframe Har Hans HeI
     icases Hra with (⟨%he, Hok⟩ | ⟨%he, (%hrn | Hok)⟩)
     · icases apply.revokeRespIs_lent E r $$ Hok with ⟨%c, Hl, Hback⟩
       iexists _
@@ -451,7 +470,7 @@ theorem warnLend_ans (hW : warnLend.law (GF := GF) (hG := hG)) (E : AEnv GF) (rq
       isplitl [Hok]
       · iexists v
         iframe Har
-        iexists r
+        ileft; iexists r
         isplitr
         · ipureintro; exact hr
         ileft
@@ -470,7 +489,7 @@ theorem warnLend_ans (hW : warnLend.law (GF := GF) (hG := hG)) (E : AEnv GF) (rq
       isplitr
       · iexists v
         iframe Har
-        iexists r
+        ileft; iexists r
         isplitr
         · ipureintro; exact hr
         iright
@@ -492,7 +511,7 @@ theorem warnLend_ans (hW : warnLend.law (GF := GF) (hG := hG)) (E : AEnv GF) (rq
       isplitl [Hok]
       · iexists v
         iframe Har
-        iexists r
+        ileft; iexists r
         isplitr
         · ipureintro; exact hr
         iright
@@ -611,7 +630,7 @@ theorem warnRespOk_authnOut (hW : warnLend.law (GF := GF) (hG := hG)) (γa : aut
   have hro := warnRespOk_roC hSz pbAuthenticateRespC hAu etcdserverpb.AuthenticateResponse.ty rfl resp
   simp only [pbAuthenticateRespC_roC] at hro
   unfold authnOut
-  iintro (⟨%h, He⟩ | ⟨%h, %c, #Hro, %Huf, Htok⟩)
+  iintro (⟨%h, He⟩ | ⟨%h, %c, #Hro, %Huf, Htok, %Htip⟩)
   · ihave #Hd := warnRespOk_null etcdserverpb.AuthenticateResponse.ty resp iprop(True) h.2
     iframe Hd
     ileft
@@ -624,7 +643,7 @@ theorem warnRespOk_authnOut (hW : warnLend.law (GF := GF) (hG := hG)) (γa : aut
     · ipureintro; exact h
     iexists c
     iframe Hro Htok
-    ipureintro; exact Huf
+    ipureintro; exact ⟨Huf, Htip⟩
 
 end lemmas
 

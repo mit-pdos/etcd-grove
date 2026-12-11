@@ -87,14 +87,14 @@ theorem StartMemberAuth.wp_proof
       (etcdURLsFit_httpURL peerAddr Hpf) (etcdURLsFit_httpURL client Hcf)
       -- (2026-11-03, the final whole-`bootOk` review) the raft node's and the transport's slots: the
       -- literal's clock, the directory of the peers
-      (raftNode.bootCfg_of _ rfl) (by rw [hvs]; exact Hdirps)
+      (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl) (by rw [hvs]; exact Hdirps)
       ⟨rfl, by word, by word⟩
       -- (2026-11-04, the lease-expiry plan's Part C) the lease slot; (auth-lease S4) at the member's
       -- mode, with auth on no lease expiring in the revocable mode (`memberBootOn`'s row)
       (lease.bootCfg_of_run hslg (fun _ => hlgf))
       -- (2026-11-03, the whole-`bootOk` review) `bootstrap`'s configuration conditions, from the
       -- literal, and the write budget
-      (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl)
+      (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl)
       ⟨rfl, discoveryZero_len, HU8, dirFits_memberDataDir name HnL⟩
       HwbN)
     $$ [Htok Hnboot Hids Hwtok Hidx Hcok Hrev Hnk Hlw Hreg Hsdir Hfresh] as %srv %err Hres
@@ -193,6 +193,8 @@ theorem StartMemberAuth.wp_proof
   · iframe Hsb
     iapply (srvStop.slot_intro (γk := γk) (Er := Er) (h := by rw [hEr]; rfl)) $$ Hkeep
   have h' := wp_Start false srv γA ci TM γa E ρ ρ.rd Er γrn b (W64 0) (W64 0) (W64 0) x₀ N
+  -- (P10) `Start.spec` at the plain mode: the construction premise and the stop right as before
+  simp only [isServerBuiltCL_none, srvStopImgL_none, ← srvStopRight_eq_G] at h'
   -- (no-mode N3 m5a) the views at the deployment's auth setting, on (`memberBootOn`'s)
   simp only [srvStopReqK, rnWalTokLM, cond_false, hau] at h'
   wp_apply h' $$ [Hsb Htok Hlg1 Hlg2 Hsv Hlgm Hrc] as ⟨%γw, #Hreq, #Hrd, #Hlb, Hgo, Hlg3, Hsr, -⟩

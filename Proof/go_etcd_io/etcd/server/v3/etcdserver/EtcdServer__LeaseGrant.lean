@@ -166,6 +166,8 @@ theorem EtcdServer.LeaseGrant.wp_proof
   ipersist LeaseRevoke
   ipersist Alarm
   ipersist LeaseCheckpoint
+  ipersist LeaseRevokeClaim
+  ipersist LeasePrimary
   ipersist AuthEnable
   ipersist AuthDisable
   ipersist AuthStatus
@@ -222,14 +224,14 @@ theorem EtcdServer.LeaseGrant.wp_proof
       isplitr
       · have h0 : (W64 0 : w64) = 0 := by decide
         rw [h0]; iexact ID
-      repeat (isplitr; · iexists _; iframe #; try (ipureintro; first | exact hr | simp))
+      repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; first | exact hr | simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
       iexists _; iframe #; try (ipureintro; first | exact hr | simp)
     -- every `unknownFields` (F1's fix): the request's own, then each field's
     iunfold apply.irrUfNoHdrIs
     simp only [rq, irrLeaseGrant, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField, apply.leaseGrantIs]
     isplitr
     · iexact Hpu0
-    repeat (isplitr; · iexists _; iframe #; try (ipureintro; first | exact hr | simp))
+    repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; first | exact hr | simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
     iexists _; iframe #; try (ipureintro; first | exact hr | simp)
   imod monoListLbOwn_nil (GF := GF) E.γs.slog with #HF0
   ihave #HF : srvApi.kvLogLb E.γs [] $$ []
@@ -239,28 +241,45 @@ theorem EtcdServer.LeaseGrant.wp_proof
     rw [hon] at hRR
     ihave #HtokR : □ (⌜false = true⌝ → auth.ctxToken (GoInterface.ok ctx1) tok) $$ []
     · iintro !> %h; cases h
+    -- (#90, the deposited-update design) the client's update at the id the loop fixed, fired at the
+    -- commit, its result left at a token; in the revocable mode the lease's deposited revocation
+    imod kvResTok_alloc (GF := GF) with ⟨%γc, Htok⟩
+    iunfold leaseGrantPermitM at Hperm
+    ispecialize Hperm $$ %i
+    icases Hperm with ⟨Hau, Hdep⟩
+    ihave Hdo : grantDepOwn ρ.kv rq $$ [Hdep]
+    · by_cases hm : ρ.kv.lm = .revocable
+      · have hr : rqRevGrantId ρ.kv.lm rq = some i := by
+          unfold rqRevGrantId; rw [if_pos ⟨hm, Hk⟩]; rfl
+        iapply (grantDepOwn_some ρ.kv rq i hr).2
+        iapply Hdep; ipureintro; exact hm
+      · iclear Hdep; iapply grantDepOwn_nonRev ρ.kv rq hm
+    have hop : reqKVOp rq = some (.leaseGrant i ttl) := by
+      unfold reqKVOp; rw [Hk]; rfl
     imod Hcred with Hc
-    wp_apply hRR ctx1 _ tok «$a1_ptr» rq (fun _ _ => iprop(True)) [] rfl
+    wp_apply hRR ctx1 _ tok «$a1_ptr» rq (fun _ L => kvRes γc (Q i) (kvModelSt ρ.kv L)) [] rfl
         (apply.irrDepthOk_of_txnW_none rfl)
-        $$ [Hlt Hrd Hc Header Hgo] as %resp %err ⟨Hlt, Hrd, Hres⟩
+        $$ [Hlt Hrd Hc Header Hgo Hdo Hau] as %resp %err ⟨Hlt, Hrd, Hres⟩
     · iframe # Hlt Hrd Hc
-      isplitl [Hgo]
+      isplitl [Hgo Hdo Hau]
       · iunfold reqPropOkM
         try dsimp only
         isplitl
         rotate_left
         · ipureintro; exact attrIdOk_of_kind _ rq (by rw [Hgk.1]; intro hk; cases hk)
-        iexists (fun _ => iprop(True))
+        iexists (fun L => kvRes γc (Q i) (kvModelSt ρ.kv L))
         isplitl
         · iunfold reqPropOk
-          iright; iright
-          isplitr
-          · ipureintro; exact ⟨Or.inl Hgp, Hshape, rfl⟩
-          iexact Hgo
+          iright; iright; ileft
+          iunfold reqPropOkL
+          ileft
+          iexists .leaseGrant i ttl, Q i, γc
+          iframe Hgo Hdo Hau
+          ipureintro; exact ⟨Or.inl Hgp, Hshape, hop, rfl⟩
         ipureintro; rfl
       iexists _; iexact Header
     (try wp_auto)
-    icases Hres with (⟨%Herr, %hm, %rq', %Lq, %Hwire, -, Hok, -, -, -⟩ | ⟨%Hre, #HaE, -⟩)
+    icases Hres with (⟨%Herr, %hm, %rq', %Lq, %Hwire, -, Hok, -, #HQq, -⟩ | ⟨%Hre, #HaE, -⟩)
     · subst Herr
       have Hrq : rq' = apply.withHeader rq hm := Hwire
       subst Hrq
@@ -282,6 +301,9 @@ theorem EtcdServer.LeaseGrant.wp_proof
       icases Hri with ⟨%Hrn, #Hid', ⟨%t, #Ht⟩, ⟨%e, #He⟩, ⟨%log, Hhdr⟩, #Hrpb⟩
       iunfold apply.grantHdr at Hhdr
       icases Hhdr with ⟨Hown, %hh, %rv, #Hh, #Hrv, #Hic, #Hcok, %Hrvl, #Hhpb⟩
+      wp_auto_lc 1
+      -- (#90) the client's result, with its token
+      imod kvRes_take γc (Q i) _ ⊤ CoPset.subseteq_top $$ HQq Htok Hlc1 with HQ
       (try wp_auto)
       wp_apply HEnd
       (try wp_auto)
@@ -312,7 +334,9 @@ theorem EtcdServer.LeaseGrant.wp_proof
       · iexact Hae
       isplitr
       · iexact Hfr
-      iunfold leaseGrantResM; itrivial
+      iunfold leaseGrantResM
+      iexists i, Lq
+      iframe Hid' HQ
     · obtain ⟨rfl, Hne⟩ := Hre
       (try wp_auto)
       rcases err with ei | _

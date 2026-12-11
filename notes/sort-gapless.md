@@ -5,7 +5,8 @@ Written for**Proved (2026-12-08):** `sort.«Sort».wp_gapLess : sort.«Sort».ga
 `etc/tcb-collections/sort-gap.txt`: Lean's three axioms only), over the translation of Go's `sort.Sort`
 (pdqsort). The spec is the one `sort.Sort` spec, generalized in place in `Spec/sort/SortAnyLess.lean` (§3's
 text; `anyLessSpec` is *defined* as its `none` instance, and `sort.«Sort».wp_anyLess` is `wp_gapLess` at
-`none`). No axiom, no `sorry`. The lease proof's pile-up floor uses it at `some g`. The proof's design (the
+`none`). No axiom, no `sorry`. The lease proof's pile-up floor uses it at `some g`. Generalized in place
+(2026-12-08) to a `true` answer right up to ties, for the lessor's two classes of key: §6. The proof's design (the
 accounting, the global invariant over unsorted ranges, each helper) is `notes/sort-gap-proof.md`; §5 below
 lists the files.
 
@@ -271,3 +272,28 @@ the floor's inequality (§1) is not proved, the nonissue flips to `blocks-proof:
 expiry below `s + D + TTL` on real Go (a Go test at upstream `ea8b59433`), for Upamanyu to report. Until
 either outcome, the lease results stay conditional on the named open hypothesis on the lease branches; landing
 them in that form is Upamanyu's decision (#90 7507205933).
+
+## 6. Generalized: a `true` answer right up to ties (2026-12-08, #90 7515839447)
+
+**Why.** `Promote`'s keys come in two classes (`notes/lease-stage-b.md` §6 point 5, N4). `Remaining()` is
+`time.Until(expiry)`, and `Sub`/`Until` (go1.27.3 `time.go:1198-1212, 1237-1243`) use the monotonic readings only when
+both times carry one, else the wall clocks. A lease whose expiry kept its reading (class M) answers `e − u` on the
+monotonic clock, as in §2. One whose expiry lost it (class N: wall seconds past Go's 2157 window, `addSec`) answers
+its wall expiry minus a wall reading below 2125, at least `W ≈ 1.0·10^18` ns, while fix12's TTL cap keeps every
+class-M remaining time below `W`. So `Less(M, N)` is always `true`, `Less(N, M)` always `false`, and `Less(N, N)` is
+arbitrary: two wall readings, and the wall clock may step. No key satisfies §3's `true → key a < key b` on `N, N`.
+
+**The change** (in place, the ledger's entry of 2026-12-08): `sorterGapSpec`'s `some g` arm says
+`r = true → g.key a ≤ g.key b` (was `<`). Nothing else moves: `sortGapStart`, `sortGapOut`, the `none` arm
+(`anyLessSpec`) and its callers. The proof carried `<` only into bounds of the form `f x ≤ f y + d` with `d ≥ 0`, which a
+non-strict step keeps: the change to `Proof/sort/` is `<` → `≤` on the facts a `true` answer gives (the swap lemma's
+inverted pair, `partition`'s and `partitionEqual`'s sides of the pivot, `siftDown`'s child), with no proof step changed.
+The strict text is kept as an instance, `sort.«Sort».gapLessStrictSpec` (with the sorter `sorterGapStrictSpec`), from
+`gapLessSpec` by `sort.«Sort».gapLessStrictSpec_of` (`sorterGapStrictSpec_gap`: a strict sorter is one).
+
+**The lease's instance.** `key l := e_l` for class M and `key l := K` for class N, one constant above every class-M key
+plus the clock's range (`K > e + (T1 − T0)` for every class-M `e`; `2^64` does). Then `Less(N, N)`: `true → K ≤ K`,
+`false → K ≤ K + (v − u)`; `Less(M, N) = true`: `e ≤ K`; `Less(N, M) = false`: `e ≤ K + (v − u)`. From the output's
+`nearSorted key (T1 − T0)`: the class-M leases are near-sorted within `T1 − T0` as before, and an N before an M would
+give `K ≤ e + (T1 − T0)`, so every class-N lease comes after every class-M one. The floor's case 2 (§1) then has `b`,
+`p` both in class M (near-order) or `p` in class N (`rem_p ≥ W > rem_b` directly); `b` in N and `p` in M is excluded.

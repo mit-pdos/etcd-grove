@@ -151,7 +151,7 @@ theorem v3rpc.newUnaryInterceptor.wp_proof
     iframe Hs
     ipureintro; rfl
   unfold srvInterceptorNR
-  iintro !> %ci %cd %req %info %h %Ψ HR #Hctx #Hrc #Hinfo #HQ Hk
+  iintro !> %ci %cd %req %info %h %Ψ HR #Hctx #Hrc #Hinfo #- #HQ Hk
   iunfold srvInterceptorCall
   wp_auto
   wp_apply wp_IsCap $$ [HR] as %b HR

@@ -113,7 +113,7 @@ def authApplyOkM (M : auth.AuthMode) (stl : Loc) (RD : IProp GF) : IProp GF :=
     apply.isAuthStore (auth.authIface stl) (fun _ => Pk) f (srvBkTie d) RD M RW)
 
 /-- **The auth store `stl`'s apply contract on whichever backend it is on** (persistent; S7c;
-`auth.NewAuthStore.spec`'s, the trust boundary), with the reader resource `RD`: as
+`auth.NewAuthStore.spec`'s, the trust boundary, until that dead axiom's deletion, 2026-12-10), with the reader resource `RD`: as
 `alarmApplyOk`, its writes pinned to the backend by the user's half of `st.be` (`authBeOn`); its
 admin clauses vacuous (`apply.adminAdmitted`, #89 step 1d.0, 2026-12-05). -/
 def authApplyOk (stl : Loc) (RD : IProp GF) : IProp GF :=
@@ -315,7 +315,7 @@ instance authApplyOk_persistent (stl : Loc) (RD : IProp GF) :
 
 /-- **The auth store `ast`'s `Recover` on a new backend** (persistent; D22 J1a, 2026-10-26: the
 body of S8d's named premise `srvAuthRecoverOk`, moved beside the stores' apply contracts and given by
-`auth.NewAuthStore.spec`, the trust boundary, in its mode `off`): for any later backend `dn` with its
+`auth.NewAuthStore.spec`, the trust boundary, in its mode `off`, until its deletion, 2026-12-10): for any later backend `dn` with its
 contract, an open share, a pooled reader's resource and the caller's thread token
 (`backend.bkRPool`, `threadTok`), and **the idle part of its auth buckets** at `authBoot`/empty
 (`rbOwnIn dn.γB auth.authBkts r`, what `Recover`'s read transaction sees: the Go basis),
@@ -363,7 +363,7 @@ instance authCloser_persistent (ast : Loc) (K : IProp GF) :
   unfold authCloser; infer_instance
 
 /-- **The disabled auth store `ast`'s `Close`** (persistent; R2b-3d stage 5b, 2026-11-05, the user's
-decision; `auth.NewAuthStore.spec`'s, the trust boundary): a closer at no resource
+decision; `auth.NewAuthStore.spec`'s, the trust boundary, until its deletion, 2026-12-10): a closer at no resource
 (`authCloser ast True`). -/
 def authCloseOk (ast : Loc) : IProp GF := authCloser ast iprop(True)
 
@@ -543,7 +543,7 @@ theorem srvSnapRO_succ {γ γ' : ApplyNames} {E E' : apply.AEnv GF} (s ci : Loc)
     srvSnapRO s ci E γr γt ∗ srvAlarmStoreAddr s ↦□ al ∗ srvAuthStoreAddr s ↦□ auth.authIface ast ∗
       srvLessorAddr s ↦□ lease.lessorIface lp ∗ srvClusterAddr s ↦□ cl ⊢
     srvSnapRO s ci E' γr γt := by
-  obtain ⟨-, b, P, f, c, RO, RW, γl, rfl⟩ := hb
+  obtain ⟨-, b, P, f, c, RO, RW, γl, γk, γo, rfl⟩ := hb
   iintro ⟨#H, #Hal, #Hau, #Hle, #Hcl⟩
   iunfold srvSnapRO at H
   icases H with ⟨%cfg, %ss, %hk, %lgh, %stp, %γd, %idm, %al0, %ast0, %lp0, %cl0, %ps, %dir, %d0,
@@ -570,11 +570,11 @@ theorem srvSnapRO_succ {γ γ' : ApplyNames} {E E' : apply.AEnv GF} (s ci : Loc)
   · ipureintro
     refine ⟨hkb', hdbo, hmm, hbuq, hsl, hdir, hsop, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
       hRO, hrb, hdd⟩ <;> rw [hP] <;> assumption
-  have e5 : (E.onBe b P f c RO RW γl).authMode = E.authMode := rfl
-  have e6 : (E.onBe b P f c RO RW γl).RD = E.RD := rfl
-  have e7 : (E.onBe b P f c RO RW γl).γ = E.γ := rfl
-  have e8 : (E.onBe b P f c RO RW γl).kv = E.kv := rfl
-  have e9 : (E.onBe b P f c RO RW γl).lm = E.lm := rfl
+  have e5 : (E.onBe b P f c RO RW γl γk γo).authMode = E.authMode := rfl
+  have e6 : (E.onBe b P f c RO RW γl γk γo).RD = E.RD := rfl
+  have e7 : (E.onBe b P f c RO RW γl γk γo).γ = E.γ := rfl
+  have e8 : (E.onBe b P f c RO RW γl γk γo).kv = E.kv := rfl
+  have e9 : (E.onBe b P f c RO RW γl γk γo).lm = E.lm := rfl
   rw [e5, e6, e7, e8, e9, hP]
   iframe #
 

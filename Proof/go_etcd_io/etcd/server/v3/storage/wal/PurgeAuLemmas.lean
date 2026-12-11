@@ -125,8 +125,9 @@ theorem walTailsRes_purge (C : WalCodec) (Mr : WalMarshal) (s s' : AbsDiskState)
       iframe Hv
       ipureintro
       exact ⟨hd', by rw [GMap.lookup_insert_ne _ _ (Ne.symm e)]; exact hl', hg1, hZ', hB'⟩
-  · iapply walLentRes_tt (W := W) (tt := tornClean C Mr s' Ls) (tornClean C Mr s' (<[dir := purgeLayP lay g0]> Ls)) (tornIn_lay (lay' := purgeLayP lay g0) hl rfl rfl rfl
-      (fun _ h => TornHandle.congr_lay (lay := lay) (lay' := purgeLayP lay g0) rfl rfl hg h))
+  · iapply walLentRes_tt (W := W) (tt := tornClean C Mr s' Ls) (tornClean C Mr s' (<[dir := purgeLayP lay g0]> Ls)) (tornClean_lay (lay' := purgeLayP lay g0) hl rfl rfl rfl
+      (fun _ h => TornHandle.congr_lay (lay := lay) (lay' := purgeLayP lay g0) rfl rfl hg h)
+      (fun _ h => HardHandle.congr_lay (lay := lay) (lay' := purgeLayP lay g0) rfl rfl hg h))
       (cleanZ_lay (lay' := purgeLayP lay g0) hl rfl rfl)
     iapply walLentRes_insert_same T _ dir lay (purgeLayP lay g0) hl rfl id
       (fun _ h => Or.inr (repOld_purgeLayP hg h)) (fun _ h => h)

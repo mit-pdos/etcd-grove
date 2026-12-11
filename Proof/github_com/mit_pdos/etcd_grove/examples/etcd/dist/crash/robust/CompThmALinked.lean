@@ -41,15 +41,15 @@ attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNe
 (`compRP`), the data client `cl`, the image rows `rows`, the `bootstrap` contracts `Bt`/`BtF` and the run's keep slot
 `srvK` with its writers `SW`/`SW'`. The WAL area is fixed (`compWalAOf`, `CompPKLinked.lean`). -/
 structure CompPKArgs where
-  Wc : WalA etcdDistGF → GName → GName → GName → WalAbs → IProp etcdDistGF
+  Wc : WalA etcdDistGF → GName → GName → GName → Perennial.EtcdGrove.Robust.WalRPh → WalAbs → IProp etcdDistGF
   Dc : DataN → DataG → GName → DataAbs → IProp etcdDistGF
-  cl : DataCl etcdDistGF
+  cl : DataClF etcdDistGF
   rows : GooseLocalGS etcdDistGF → ImgRowsK etcdDistGF
   Bt : GooseLocalGS etcdDistGF → IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs →
     SrvRaft → w64 → Nat → (w64 → List GoString) → DirImage → IProp etcdDistGF
   BtF : GooseLocalGS etcdDistGF → IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs →
     SrvRaft → w64 → Nat → (w64 → List GoString) → List (List w8) → IProp etcdDistGF
-  srvK : GooseLocalGS etcdDistGF → CompN → GName → IProp etcdDistGF
+  srvK : GooseLocalGS etcdDistGF → CompN → CompRN etcdDistGF → IProp etcdDistGF
   SW : GooseLocalGS etcdDistGF → GName → IProp etcdDistGF
   SW' : GooseLocalGS etcdDistGF → GName → IProp etcdDistGF
 
@@ -82,10 +82,23 @@ structure CompPKLaws (A : CompPKArgs) (c : ClusterNames) (d : Deployment) (boot 
       (compK (hG := ⟨G, atCtx L⟩) cN n (A.rows L) (A.Bt L) (A.BtF L) (A.SW L) (A.SW' L)) (.fresh cs)
   hBt : ∀ L : GooseLocalGS etcdDistGF, bootRestartK.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (A.Bt L)
   hBtF : ∀ L : GooseLocalGS etcdDistGF, bootFirstK.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (A.BtF L)
-  hSWA : compSWAlloc.law A.srvK A.SW
+  hSWA : compSWAlloc.law (memberClD c d boot) (memberIdD d i) A.srvK A.SW
   hS : compSrvCrash.law (memberClD c d boot) (memberIdD d i) (A.P d i)
   hKB : compKBRows.law (memberClD c d boot) (memberIdD d i) (A.P d i)
   hSB : compSrvBorn.law (memberClD c d boot) (memberIdD d i) (A.P d i)
+  /-- (F12 T6 (B-ii)) a born member's crash before `newRaftNode`. -/
+  hPR : compCrashPreRaft.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i) (A.P d i)
+  /-- (#92 item 4, E's OK #84 7576504844) the custody client's pre-birth class (M5: `cl.C.preCreate := bkPreImage`). -/
+  hPC : compPreCreate.law (A.P d i)
+  /-- (T6 premise, coordinator-E #84 7583160309) the data rows before `newRaftNode` (owner M5). -/
+  hKP : compKBRowsPre.law (memberClD c d boot) (memberIdD d i) (A.P d i)
+  /-- (S0 lazy tie, coordinator-E #84 7587415329) raft's boot law, crash form (owner d4 law3 lead: `raftBootFixC_law`,
+  `Proof/go_etcd_io/raft/v3/BootFixFacts.lean`). -/
+  hBF : ∀ L0 : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L0⟩;
+    letI : CrashGS etcdDistGF := (atCtx L0).goose_crashGS; raftBootFixC.law (GF := etcdDistGF)
+  /-- (finding 9 (a), coordinator-E #84 7584437000) a not-born member's crash after `newRaftNode` (owner F12 lead,
+  M5). -/
+  hCL : compCrashLent.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i) (A.P d i)
 
 /-- `I_comp_lawsPK1` at the bundled arguments and laws. -/
 theorem I_comp_lawsPK2 (A : CompPKArgs) (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat)
@@ -95,7 +108,7 @@ theorem I_comp_lawsPK2 (A : CompPKArgs) (c : ClusterNames) (d : Deployment) (boo
     (hb : receiptBound etcdDistGF ≤ etcdSteps) :
     MemberDiskI.Laws (I_compD c d boot i (A.P d i)) c d boot i :=
   I_comp_lawsPK1 A.Wc A.Dc c d boot i A.cl A.rows A.Bt A.BtF A.srvK A.SW A.SW' hL.hW hL.hD hL.hM hL.hSC hL.hSCF
-    hL.hBt hL.hBtF hL.hSWA hL.hS hL.hKB hL.hSB hok Hd Hcls Henv Hfips hb
+    hL.hBt hL.hBtF hL.hSWA hL.hS hL.hKB hL.hSB hL.hPR hok Hd Hcls Henv Hfips hb hL.hPC hL.hKP hL.hBF hL.hCL
 
 end compA
 
@@ -126,7 +139,7 @@ theorem etcdBootCOff_comp [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
     (∀ [π : NetProtoGS] (boot : List LogEntry) (c : ClusterNames) (i : Nat), Robust.MemberDiskI.StartOk c d boot →
       CompPKLaws (A π boot c i) c d boot i) →
     (∀ [π : NetProtoGS] (L : GooseLocalGS etcdDistGF),
-      Serve_dist.specCanon (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) →
+      Serve_dist.specCanonOffNone (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) →
       ⊢ ([∗list] a ∈ d.addrs, Net.addrUnset a) ={⊤}=∗
         ∃ (Pc : Nat → GooseLocalGS etcdDistGF → IProp etcdDistGF) (Ps : Nat → IProp etcdDistGF),
           ⌜∀ (i : Nat) (m : Expr × state), (servers d σs)[i]? = some m →

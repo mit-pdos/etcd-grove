@@ -50,9 +50,12 @@ def bootP (lim : w64) : backend.BParams :=
     HK := fun n k => decide (n = go_etcd_io.etcd.server.v3.storage.schema.metaName ∧
       (k = go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes ∨
         k = go_etcd_io.etcd.server.v3.storage.schema.termKeyBytes ∨
-        k = go_etcd_io.etcd.server.v3.storage.schema.raftTermKeyBytes)),
+        k = go_etcd_io.etcd.server.v3.storage.schema.raftTermKeyBytes ∨
+        k = go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes)),
     RB := fun n => decide (n ∈ mvcc.restBuckets), hookMax := 4, limit := lim,
-    FV := mvcc.metaRevVal, KV := mvcc.bucketKeyOk, HV := mvcc.kbHV }
+    FV := mvcc.metaRevVal, KV := mvcc.bucketKeyOk, HV := mvcc.kbHV,
+    -- (claim tie step 4, G1(a) part 2) `KBReal.P`'s open-value key
+    OK := true }
 
 theorem bootKB_P_eq (γB : backend.BNames) (be : Loc) (gx : GName) (lim : w64) :
     (bootKB γB be gx lim).P = bootP lim := rfl
@@ -137,6 +140,55 @@ theorem fileHolds_of_fileFree (p : GoString) :
     ipureintro; exact ⟨hi, rfl⟩
 
 end files
+
+section sync
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+
+/-- (#92 item 8, 2026-12-10) **The caller's sync law of a crash-mode open's output** (`bootstrapBackend.spec`'s first
+start): the open's frame `Qo` gives a lower bound `n` of the log, and, once `n` is committed, the synced frame `Qs`.
+`bootstrapBackend` calls `syncBackendDir` when the open created the file (`!beExist`, the fork's ffcd2bf,
+`bootstrap.go:332-340`), whose `osCommitLb n` the law turns into `Qs`; a caller holding the claim on the file's name
+takes `n` at the claim's `next` and gets the name durable (`backend.nameAtFQJ_syncLaw`). `emp` in plain mode (the
+plain open's `bPath` holds the claim; nothing is exported), and without the file extension (no crash-mode open). -/
+def bootSyncLaw (mf : backend.BModeF HasLC.hasLC GF) (Qo Qs : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) :
+    IProp GF :=
+  match mf, backend.theFs GF with
+  | .crash .., some c =>
+    letI := c.S; letI := c.ok; letI := c.has
+    iprop(∀ x, Qo x ={⊤}=∗ ∃ n : Nat, Fs.osLogLb n ∗ (Fs.osCommitLb n -∗ Qs x))
+  | _, _ => iprop(emp)
+
+/-- (#92 item 8) **The frame `bootstrapBackend`'s first start leaves on the open's output**: the open's `Qo` when the
+file existed (no sync), the synced `Qs` when the open created it. -/
+def bootQoS (beExist : Bool) (Qo Qs : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) :
+    Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF :=
+  fun x => if beExist then Qo x else Qs x
+
+/-- (#92 item 8) Without a synced frame of its own, the open's frame stays. -/
+theorem bootQoS_self (beExist : Bool) (Q : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) :
+    bootQoS beExist Q Q = Q := by
+  funext x; unfold bootQoS; split <;> rfl
+
+/-- (#92 item 8) **The trivial sync law** (`Qs := Qo`, the bound at `0`): for a caller that exports nothing. -/
+theorem bootSyncLaw_self (mf : backend.BModeF HasLC.hasLC GF) (Q : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) :
+    ⊢ bootSyncLaw mf Q Q := by
+  unfold bootSyncLaw
+  split
+  · rename_i c _
+    letI := c.S; letI := c.ok; letI := c.has
+    iintro %x HQ
+    imod Fs.osLogLb_0 (L := hG.goose_localGS) with #Hlb
+    imodintro
+    iexists 0
+    iframe Hlb
+    iintro -
+    iexact HQ
+  · iempintro
+
+end sync
 
 end EtcdGrove
 end Perennial

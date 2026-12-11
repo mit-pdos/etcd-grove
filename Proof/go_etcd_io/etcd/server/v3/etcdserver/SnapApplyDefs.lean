@@ -68,6 +68,15 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
+/-- **The image's leases** (`applySnapshot.specSnapM`'s `hnl`, both arms; auth-lease S3a, Draft rev 5 §5,
+frozen; M6b-6: named once for the two arms): a key the image's history attaches to a lease attaches it to a live one
+of the mode's table (`keysLeasesLive`). (#90, ledger 2026-12-08, "real auth-off leased transactions") In either auth
+mode: with auth off too, since the auth-off log admits leased writes at the revocable mode (until then
+`LogNoLease` with auth off). -/
+abbrev snapImageLeasesOk (E : apply.AEnv GF) (γr : ReadNames) (A' : List EntryModel) : Prop :=
+  ∀ k id, mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γr.kv A')) !! ⟨k⟩ = some id →
+    id ∈ (appliedTableM γr A').ids
+
 theorem kbP_mk (d : mvcc.KBReal) (a : backend.BNames) (b : Loc) (g : GName) :
     ({ d with γB := a, be := b, gx := g, cm := false } : mvcc.KBReal).P = d.P := rfl
 theorem kbgx_mk (d : mvcc.KBReal) (a : backend.BNames) (b : Loc) (g : GName) :
@@ -288,7 +297,8 @@ def snapWalkPost (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc) (E :
     -- (2026-11-01, J8a) the old KV's reader resource of the auth store (`NewUberApplier` takes none)
     E.RD ∗
     -- (d6 round (B) B2) the new applier at the new names' channel (`srvChan` reads the current physical names)
-    (∀ E1 : apply.AEnv GF, apply.backendOptsOk E1 (srvApi.srvChan (γ.withPh (futPhys π0 d'.γB)) ρ.lw) opts' -∗
+    (∀ (E1 : apply.AEnv GF) (γ1 : ApplyNames) (ci1 : Loc) (cl1 : Cluster), apply.backendOptsOk E1 (srvApi.srvChan (γ.withPh (futPhys π0 d'.γB)) ρ.lw) opts' -∗
+      srvLpCtx s γ1 ci1 cl1 E1 -∗
       apply.uberIs E1 (srvApi.srvChan (γ.withPh (futPhys π0 d'.γB)) ρ.lw) up' opts' ∗
         apply.uberOwn E1 (srvApi.srvChan (γ.withPh (futPhys π0 d'.γB)) ρ.lw) up' (apply.alarmChain E1.authOn false false)) ∗
     srvUberApplyAddr s ↦ (interface.mkOk apply.uberApplier.ty.PointerType #up' : GoInterface) ∗
@@ -298,6 +308,12 @@ def snapWalkPost (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc) (E :
     revAuth E x.log ∗
     snapAuthRowM E.authMode s E (srvApi.srvChan γ ρ.lw) ua ast γr A' d'
       (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) g ∗
+    -- (claim tie step 4, ledger 2026-12-08) the apply thread's half of the new backend's claim ghost, at the image's
+    -- claim
+    dghostVar π0.ck (DFrac.own (1 : Qp).half) (claimOfP d.P D) ∗
+    -- (G1(a) part 2, ledger 2026-12-08) the client's half of the new backend's open-value keys' flag, at `0` (back
+    -- from the loader's reader)
+    backend.okOwn d'.γB 0 ∗
     RD0 ∗ apply.uberOwn E (srvApi.srvChan γ ρ.lw) up x.chain)
     -- (the mvcc merge) `lean`'s post also held the watchable store's own closer's parts (`wsk`'s
     -- `stopc`, `mvcc.stopCloser`, `mvcc.wsWaiter`, from `restorePre_of_apply`): over the API the

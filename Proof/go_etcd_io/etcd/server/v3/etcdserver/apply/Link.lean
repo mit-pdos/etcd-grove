@@ -101,8 +101,11 @@ public import Proof.google_golang_org.protobuf.proto.modelOfTyped
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.quotaApplierV3__LeaseGrant
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.quotaApplierV3__Put
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.quotaApplierV3__Txn
+public import Proof.go_etcd_io.etcd.server.v3.storage.BackendQuota__Available
 public import Proof.go_etcd_io.etcd.server.v3.storage.BackendQuota__Cost
 public import Proof.go_etcd_io.etcd.server.v3.storage.NewBackendQuota
+public import Proof.go_etcd_io.etcd.server.v3.storage.passthroughQuota__Available
+public import Proof.go_etcd_io.etcd.server.v3.storage.passthroughQuota__Cost
 public import Proof.strconv.FormatUint
 public import Proof.strconv.Itoa
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.EnsureTrace
@@ -128,6 +131,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.WarnLendLinked
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbInternalRaftRequestUnmarshalDecLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.Link
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.Link
 
 @[expose] public section
 
@@ -289,6 +293,14 @@ theorem errors.wp_Is :
 theorem zap.internal.pool.Pool.wp_Get :
     EtcdGrove.zap.internal.pool.Pool.Get.spec (GF := GF) (hG := hG) :=
   EtcdGrove.zap.internal.pool.Pool.Get.wp_proof
+
+theorem storage.passthroughQuota.wp_Available :
+    EtcdGrove.storage.passthroughQuota.Available.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.storage.passthroughQuota.Available.wp_proof
+
+theorem storage.passthroughQuota.wp_Cost :
+    EtcdGrove.storage.passthroughQuota.Cost.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.storage.passthroughQuota.Cost.wp_proof
 
 theorem txn.wp_WarnOfExpensiveRequest :
     EtcdGrove.txn.WarnOfExpensiveRequest.spec (GF := GF) (hG := hG) :=
@@ -608,6 +620,10 @@ theorem wp_NewUberApplier [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 theorem wp_checkTxnReqsPermission :
     EtcdGrove.apply.checkTxnReqsPermission.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.checkTxnReqsPermission.wp_proof wp_checkPutAuth wp_checkTxnPermission
+
+theorem storage.BackendQuota.wp_Available :
+    EtcdGrove.storage.BackendQuota.Available.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.storage.BackendQuota.Available.wp_proof storage.BackendQuota.wp_Cost backend.backend.wp_Size
 
 theorem uberApplier.wp_Alarm :
     EtcdGrove.apply.uberApplier.Alarm.spec (GF := GF) (hG := hG) :=

@@ -129,8 +129,11 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
   imod (etcdstart.alloc1W hne id ctxs boot Hbf (leaseexpiryDir id)
       (dirOne_member id _) (by omega) (by omega) 0 .revocable .revocable
       (lease.runCfg_revocable (srvRevokeLevels_of_srvLevels Hlev) hrev)) $$ Hmarsh
-    with ⟨%γ, %ρ, %E₀, %Φs, %γn, #Hpin, %Hal, Hmb, #Hnet, -⟩
+    with ⟨%γ, %ρ, %E₀, %Φs, %γn, #Hpin, %Hal, Hmb, #Hnet, Hetcd⟩
   obtain ⟨hvs, hrule, hboot, hγn1, hγn2, -, -, hlgρ⟩ := Hal
+  -- (#90, step 3) the client's KV half in the clients' invariant: the lease right
+  imod (kvHalfInv_alloc ρ.rd.kv _ ⊤) $$ Hetcd with #Hci
+  ihave #HKR := kvLeaseRight_of_inv ρ.rd.kv $$ Hci
   have hblen : (LogEntry.toEntries boot 0).length ≤ 2 ^ 60 := by
     simp [LogEntry.toEntries, hblen0]
   -- `StartServer("leaseexpiry", peerAddr, clientAddr, lg)`
@@ -240,11 +243,15 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
   -- `cli.Lease.Grant(gctx, grantTTL)`, `Q`: the lease live in the history from an index, its
   -- request `1`
   wp_apply (wp_Grant lp [go!"127.0.0.1:23976"]
-      (etcdLeaseGrantSpecLive (EM := v3rpc.etcdModelOfServer E ρ.rd false) (mvcc.api.mvccLeases E.γ))
+      (leaseRightPre ρ.rd.kv
+        (etcdLeaseGrantSpecLive (EM := v3rpc.etcdModelOfServer E ρ.rd false) (mvcc.api.mvccLeases E.γ)))
       (fun m => iprop(∃ (i : Nat) (l : Loc), lease.leaseLiveFrom (mvcc.api.mvccLeases E.γ) i m.id l ∗
         lease.leaseReqIs (mvcc.api.mvccLeases E.γ) m.id (W64 1))) gctx gcd) $$ [$Hlt] as %gr %gerr ⟨Hlt, Hgr⟩
   · iframe #
     imodintro; inext
+    iunfold leaseRightPre
+    isplitl []
+    · iexact HKR
     iunfold etcdLeaseGrantSpecLive, etcdLeaseGrantSpecLiveW
     iunfold etcdLeaseGrantSpecGRW
     iunfold etcdLeaseGrantSpecGW

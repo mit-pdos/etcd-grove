@@ -47,18 +47,27 @@ handle's `Close`" scenario is dropped until the lock model). The boolean claims 
 tree's. On `false` the token may be lost (`notes/specs-only/ledger.md`, 2026-11-14, "the `false` arm after a
 failed `Truncate` or `Fsync`"; plan §6 Q6): after a failed truncate or fsync of the last segment the
 truncate's window stays open and the tail `Repair` registered cannot be unregistered; every client stops on
-`false` (the WAL tester's `restartRead`, etcd's `openWALFromSnapshot`: `lg.Fatal`). -/
+`false` (the WAL tester's `restartRead`, etcd's `openWALFromSnapshot`: `lg.Fatal`).
+
+*`hard`* (F12 (D1), `notes/specs-only/ledger.md` 2026-12-10, coordinator-E #84 7589433193): with the incarnation's
+hard-stop witness (`walDecStopI dir ic`, minted by `Unsaved`'s pin), `Repair` returns `false`: its decoder over the
+last segment meets the hard stop (an error that is neither `io.EOF` nor `io.ErrUnexpectedEOF` by `errors.Is`), or an
+earlier CRC failure or I/O error, all of which return `false` before any write (S/repair.go:56-57, 101-103); the
+truncating arm (`io.ErrUnexpectedEOF`, :67-99) and the `io.EOF` arm (:63-65) are not reached. Every caller but
+`openWALFromSnapshot`'s D1 path passes `false`. -/
 abbrev wal.Repair.spec (Mr : WalMarshal) : Prop :=
-  ∀ (lg : Loc) (R : Roots) (jr : Ino) (r dir nm : GoString) (qp : Qp) (Q : Option WalDur → IProp GF) (ic : Nat),
+  ∀ (hard : Bool) (lg : Loc) (R : Roots) (jr : Ino) (r dir nm : GoString) (qp : Qp) (Q : Option WalDur → IProp GF)
+    (ic : Nat),
   InArea r dir nm → NameOk nm → cleanAbsPath r → PathFits dir →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
       WalFs.walAreaOk walCodec Mr R jr r ∗ osPathS R r (DFrac.own qp) jr ∗ walAreaRes jr ∗
       osCallPerm (callKey R r) 1 ∗ WalFs.walUnlockedTok ∗
       (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ AU <{ ∃∃ o : Option WalDur, WalFs.walDirIsI dir ic o }> @ walAuMask, ∅
-        <{ WalFs.walDirIsI dir ic o, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q o }>) }}
+        <{ WalFs.walDirIsI dir ic o, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q o }>) ∗
+      (if hard then WalFs.walDecStopI dir ic else (True : IProp GF)) }}
     (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Repair)) (Val #lg)) (Val #dir))
   {{ (b : Bool), RET #b; osPathS R r (DFrac.own qp) jr ∗ walAreaRes jr ∗ osCallPerm (callKey R r) 1 ∗
-      (WalFs.walUnlockedTok ∨ ⌜b = false⌝) ∗ ∃ o : Option WalDur, Q o }}
+      (WalFs.walUnlockedTok ∨ ⌜b = false⌝) ∗ (∃ o : Option WalDur, Q o) ∗ ⌜hard = true → b = false⌝ }}
 
 /-- **`Repair(lg, dir)` while the last segment's lock is held** through another open file description
 (2026-11-15, the lock semantics; `notes/wal-units/locks.md`, item 5; the user's decision of 2026-11-15: the

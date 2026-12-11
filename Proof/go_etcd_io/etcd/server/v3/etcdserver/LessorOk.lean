@@ -72,6 +72,23 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
+/-- (Lease stage B step 4, #90 r7 (P1)) At the server's pins, `Wp` holds of every id at every epoch (as
+`srvWPins_wg`): `Promote`'s payload. -/
+theorem srvWPins_wp (γl : GName) (ε : Nat) : srvWPins (GF := GF) γl ⊢ □ (∀ id : w64, lease.lessorWp γl id ε) := by
+  unfold srvWPins lease.lessorTimePins lease.lessorWp lease.lessorWv
+  iintro #Hp
+  icases Hp with ⟨%γt, #Hpin, #Hsv⟩
+  imodintro
+  iintro %id
+  iexists γt, (lease.wvPred (GF := GF) (fun _ _ _ => iprop(True)) (fun _ _ _ => iprop(True))
+    (fun _ _ _ => iprop(True)))
+  iframe Hpin Hsv
+  isplitr
+  · ipureintro; intro _ _ _ _ _; exact .rfl
+  rw [show lease.wvPred (GF := GF) (fun _ _ _ => iprop(True)) (fun _ _ _ => iprop(True))
+    (fun _ _ _ => iprop(True)) (1, γl, [id], ε) = iprop(True) from rfl]
+  imodintro; ipureintro; trivial
+
 /-- **The server's lessor contract, of the real lessor** at `lp`, (its grant guard the server's,
 `srvGrantGuard lg on`: the lease-grant plan's D1; until then `False`, D45): `expiredC`'s payload is
 `lessorOk`'s (the lease-expiry plan's X4, 2026-11-04: until then the guard refuted it and the bag was
@@ -80,30 +97,76 @@ theorem lessorOk_of_lessorInv
     (hPromote : lease.lessor.Promote.spec (GF := GF) (hG := hG))
     (hDemote : lease.lessor.Demote.spec (GF := GF) (hG := hG))
     (hExp : lease.lessor.ExpiredLeasesC.spec (GF := GF) (hG := hG))
-    (hb : threadBound GF ≤ 2 ^ 30 - 1) (hr : receiptBound GF ≤ 2 ^ 62)
+    (hb : threadBound GF ≤ 2 ^ 30 - 1) (hr : receiptBound GF ≤ 2 ^ 48)
     (lp : Loc) (γl : GName) (lg on : Bool) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗
-      lease.lessorInv lp γl ∗ lease.lessorCfg lp ∗ lease.lessorExpiredC lp (srvGrantGuard lg on) ⊢
+      lease.lessorInv lp γl ∗ lease.lessorCfg lp ∗ lease.lessorExpiredC lp (srvGrantGuard lg on) ∗
+      lease.lessorRdPool γl ⊢
       lessorOk lg on (lease.lessorIface lp) := by
-  iintro ⟨#Hpkg, #Hinv, #Hcfg, #Hexp⟩
+  iintro ⟨#Hpkg, #Hinv, #Hcfg, #Hexp, #Hpool⟩
   iunfold lessorOk
   iexists (interface.mk (go.GoType.PointerType lease.lessor.ty) #lp)
   isplitr
   · ipureintro; rfl
   isplitr
-  · iintro !> %d %Φ !> Htt HΦ
+  · -- (ruling 1) the apply thread's epoch half names its own lessor name `γe`: `Promote` at it
+    iintro !> %d %γe %ε %n %Φ !> ⟨Htt, Hep, %Hεn, %Hd0⟩ HΦ
+    iunfold lessorEpoch at Hep
+    icases Hep with ⟨%lp', %Hl', #Hinv', Heh, #Hpins⟩
+    have hlp : lp' = lp := by
+      simp only [lease.lessorIface, interface.mkOk, GoInterface.ok.injEq, GoInterfaceOk.mk.injEq] at Hl'
+      exact (go.intoVal_inj Hl'.2).symm
+    subst hlp
     icases (threadTok_level0 (GF := GF)).1 $$ Htt with ⟨H0, Htt⟩
-    iapply (hPromote lp γl d) $$ [H0]
-    · iframe #; iframe H0; ipureintro; exact ⟨hb, hr⟩
+    ihave #HWp := srvWPins_wp γe n $$ Hpins
+    iapply (hPromote lp' γe d ε n) $$ [H0 Heh]
+    · iframe #; iframe H0 Heh; ipureintro; exact ⟨Hεn, hb, hr, Hd0.1, Hd0.2⟩
     inext
-    iintro H0
+    iintro ⟨H0, Heh⟩
     iapply HΦ
-    iapply (threadTok_level0 (GF := GF)).2
-    iframe
+    isplitl [H0 Htt]
+    · iapply (threadTok_level0 (GF := GF)).2
+      iframe
+    iunfold lessorEpoch
+    iexists lp'
+    iframe Hinv' Heh Hpins
+    ipureintro; rfl
   isplitr
-  · iintro !> %Φ !> - HΦ
-    iapply (hDemote lp γl) $$ [] HΦ
-    iframe #
+  · -- (#90 r36) with the apply thread's epoch half (`some`): `Demote` at its name, the epoch ended
+    iintro !> %oγ %Φ !> Hep HΦ
+    cases oγ with
+    | none =>
+      wp_apply (hDemote lp γl none) as -
+      · iframe #; simp only [lease.epochHalfO]; itrivial
+      iapply HΦ
+      isplitr
+      · simp only [lessorEpochO]; itrivial
+      iintro %γl' %ε' %Hn
+      cases Hn
+    | some p =>
+      obtain ⟨γe, ε⟩ := p
+      simp only [lessorEpochO]
+      iunfold lessorEpoch at Hep
+      icases Hep with ⟨%lp', %Hl', #Hinv', Heh, #Hpins⟩
+      have hlp : lp' = lp := by
+        simp only [lease.lessorIface, interface.mkOk, GoInterface.ok.injEq, GoInterfaceOk.mk.injEq] at Hl'
+        exact (go.intoVal_inj Hl'.2).symm
+      subst hlp
+      wp_apply (hDemote lp' γe (some ε)) $$ [Heh] as ⟨Heh, Hend⟩
+      · iframe #; simp only [lease.epochHalfO]; iexact Heh
+      simp only [lease.epochHalfO]
+      iapply HΦ
+      isplitl [Heh]
+      · iunfold lessorEpoch
+        iexists lp'
+        iframe Hinv' Heh Hpins
+        ipureintro; rfl
+      iintro %γl' %ε' %Hs
+      simp only [Option.some.injEq, Prod.mk.injEq] at Hs
+      obtain ⟨rfl, rfl⟩ := Hs
+      iapply Hend
+      ipureintro; rfl
+  isplitr
   · iintro !> %Φ !> - HΦ
     iapply (hExp lp (srvGrantGuard lg on)) $$ []
     · iframe #
@@ -111,6 +174,9 @@ theorem lessorOk_of_lessorInv
     iapply HΦ
     iexists γc
     iexact Hb
+  · iexists lp, γl
+    iframe Hinv Hpool
+    ipureintro; exact ⟨rfl, hb⟩
 
 end proof
 

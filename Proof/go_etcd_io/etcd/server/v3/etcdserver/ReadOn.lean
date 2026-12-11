@@ -3,10 +3,11 @@
 "E3r of the auth plan"). A reader deposits its update with the read index (`kvDep`), and the read
 loop fires every deposited update at the state of the committed log (`readCompose`); the read side
 is generic in the state function `F` of the deposits (`kvDep`, `regOk`, `readInv`, `isReadNotify`,
-... take it, by default the mode `off`'s, `kvStOff`). With auth on the KV invariant's state is the
-mode-`on` model's (`kvInv`), so the deposits are at `kvModelSt`.
+... take it, by default `kvModelSt`). The KV invariant's state is the model's whole state in both
+auth settings (`kvInv`), so the deposits are at `kvModelSt` (#90, 2026-12-07: until then the lease-free
+`kvStOff` with auth off).
 
-- `kvModelSt`, `kvStM`: the state function of the mode (`kvStM false` is `kvStOff`);
+- `kvModelSt`, `kvStM`: the state function of the mode (`kvModelSt` in both since #90);
 - `kv_read_compose_on`: the read loop's update from `kvInv` (`kv_read_compose`'s);
 - `srvReadFieldsAtM`, `isServerReadM`: the reader's view with the read notifier at the mode's
   state function, the applied index's invariant and the KV invariants of the mode (`srvReadFieldsAt`,
@@ -56,14 +57,11 @@ variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
-/-- **The deposits' state function in the auth mode `on`**: `kvStOff` at `false`, `kvModelSt` from the
-server's start state `srvAuthSt0` at `true`. -/
-def kvStM (on : Bool) (γk : KVNames) : List EntryModel → KVState :=
-  match on with
-  | false => kvStOff γk
-  | true => kvModelSt γk
+/-- **The deposits' state function in the auth mode `on`**: the model's whole state `kvModelSt`, in both
+modes (#90, 2026-12-07, ledger of that date: until then the lease-free `kvStOff` at `false`). -/
+def kvStM (_on : Bool) (γk : KVNames) : List EntryModel → KVState := kvModelSt γk
 
-theorem kvStM_false (γk : KVNames) : kvStM false γk = kvStOff γk := rfl
+theorem kvStM_false (γk : KVNames) : kvStM false γk = kvModelSt γk := rfl
 theorem kvStM_true (γk : KVNames) : kvStM true γk = kvModelSt γk := rfl
 
 /-- **The server, as a reader sees it, in the auth mode `on`** (`srvReadFieldsAt` with the read
@@ -86,6 +84,8 @@ def srvReadFieldsAtM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
     □ (⌜E.authMode.isOn = true⌝ → isReqAuthBound v.auth E.RD E.authMode) ∗
     -- (srvloops2, 2026-11-21) what the leadership check reads (`ensureLeadership`)
     srvLeadCheckOk s ∗
+    -- (lease timing S5 stage B, 2026-12-06) the lease-primary fields (`InvLeasePrimary.lean`)
+    srvLeaseClaimInv s E.γcl ∗ srvLeaseConfInv s ∗
     -- (no-mode N3 m5a, 2026-12-06) the view's key: the deployment's auth setting; and the store
     -- runs (every built server is at `.on γa`, never `.any`)
     ⌜γr.kv.au = on ∧ ∃ γa : auth.AuthNames, E.authMode = .on γa⌝)
@@ -102,6 +102,19 @@ def isServerReadM (au : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : 
 instance isServerReadM_persistent (au : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     Persistent (isServerReadM (GF := GF) au s E γr) := by
   unfold isServerReadM; infer_instance
+
+/-- **The lease-primary fields, from the reader's view** (lease timing S5 stage B: `srvReadFieldsAtM`'s
+last two conjuncts). -/
+theorem isServerReadM_leasePrimary (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
+    isServerReadM (GF := GF) on s E γr ⊢ srvLeaseClaimInv s E.γcl ∗ srvLeaseConfInv s := by
+  iintro #H
+  iunfold isServerReadM at H
+  icases H with ⟨%v, #Hv⟩
+  iunfold srvReadFieldsAtM at Hv
+  icases Hv with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hc, #Hf, -⟩
+  isplitl
+  · iexact Hc
+  · iexact Hf
 
 /-- **The store's range check at a reader's lower bound, as the server keeps it** (the auth plan's
 E3s, 2026-10-27; persistent): the server's `authStore` field and `authStoreLbM` of it (with auth on,
@@ -532,7 +545,7 @@ theorem isServerReadM_au (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNa
   iunfold isServerReadM at Hsrd
   icases Hsrd with ⟨%v, Hsrd⟩
   iunfold srvReadFieldsAtM at Hsrd
-  icases Hsrd with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, %Hau⟩
+  icases Hsrd with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, %Hau⟩
   ipureintro; exact Hau.1
 
 /-- The read view's store runs: the environment's mode is `.on γa` (no-mode N3 m5a). -/
@@ -542,20 +555,21 @@ theorem isServerReadM_authOn (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : Re
   iunfold isServerReadM at Hsrd
   icases Hsrd with ⟨%v, Hsrd⟩
   iunfold srvReadFieldsAtM at Hsrd
-  icases Hsrd with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, %Hau⟩
+  icases Hsrd with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, %Hau⟩
   ipureintro; exact Hau.2
 
 /-- **At the lease mode `none`, a committed raft log's lease table is empty** (auth-lease
-S3a, rev 6: the read side of the guard `on = false ∨ lm = none → lt = []`; `kv_log_plain_on`,
-`kvLeasesOn_none`). -/
+S3a, rev 6: the read side of the guard `lm = none → lt = []`; `kv_log_plain_on`, `kvLeasesOn_none`;
+#90, ported from `lease-kvswitch` 2026-12-08: in either auth setting, the guard's `on = false` disjunct
+dropped). -/
 theorem srvKVCoreM_leases_none (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (L : List EntryModel) :
     ⊢ srvKVCore E γr -∗ srvRLogLb γr.raft L ={⊤}=∗
-      ⌜on = true → γr.kv.lm = .none → kvLeases γr.kv L = []⌝ := by
+      ⌜γr.kv.lm = .none → kvLeases γr.kv L = []⌝ := by
   rw [srvKVCoreM_true]
   iintro ⟨#HkI, -, #HrI, -⟩ #HL
   imod kv_log_plain_on γr.raft γr.kv L $$ HkI HrI HL with %Hpc
   imodintro; ipureintro
-  intro _ hlm
+  intro hlm
   exact kvLeasesOn_none _ _ (hlm ▸ Hpc.1)
 
 /-- **A read deposit's result row with the guard** (`srvKVCoreM_leases_none` under the row's
@@ -567,7 +581,7 @@ theorem depQ_leases_none (on b : Bool) (E : apply.AEnv GF) (γr : ReadNames) (lo
         ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModel γr.kv L = log⌝ ∗ □ Q L) ={⊤}=∗
       (if b then iprop(True) else
         ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModel γr.kv L = log⌝ ∗
-          ⌜on = true → γr.kv.lm = .none → kvLeases γr.kv L = []⌝ ∗ □ Q L) := by
+          ⌜γr.kv.lm = .none → kvLeases γr.kv L = []⌝ ∗ □ Q L) := by
   cases b
   · simp only [Bool.false_eq_true, ite_false]
     iintro #Hc ⟨%L, #HL, %Hm, #HQ⟩
@@ -584,8 +598,10 @@ theorem depQ_leases_none (on b : Bool) (E : apply.AEnv GF) (γr : ReadNames) (lo
 (`E.Nx L`), the caller's persistent read update of `γ`'s state (the KV invariant's state variable)
 fires at the committed state, the state of a log `C` that `L` is a prefix of: `L` is the model of a
 committed raft prefix (the witness, tied to the model by the KV core; `srvRLog_lb`). With auth off
-(`γr.kv.au = false`, the view's key) the client's half refutes a granting cluster (the share
-invariant, `kvSt_client_lg`), so the table is empty. (Strict M1, 2026-11-06: over the witness in
+(#90, ported from `lease-kvswitch`, 2026-12-08: the clients hold the other half of the state in every
+lease mode, so the update fires at the model's whole state, its lease table empty at the lease mode
+`none`; until then with auth off the client's half refuted a granting cluster through the share
+invariant.) (Strict M1, 2026-11-06: over the witness in
 place of mvcc's `certOk` and the sealed logs, whose short case is gone. No-mode N3 m5a, 2026-12-06:
 over the one `kvInv`, `on` the deployment's auth setting.) -/
 theorem srvKVCoreM_fire (on : Bool)
@@ -594,7 +610,7 @@ theorem srvKVCoreM_fire (on : Bool)
     ⊢ srvKVCore E γr -∗ E.Nx L -∗
       □ (AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
         <{ etcdKV γ σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) ={⊤}=∗
-      ∃ (C : mvcc.Log) (lt : LeaseTable), ⌜on = false ∨ γr.kv.lm = .none → lt = []⌝ ∗
+      ∃ (C : mvcc.Log) (lt : LeaseTable), ⌜γr.kv.lm = .none → lt = []⌝ ∗
         □ Q (kvStateOf C lt) ∗ ⌜L <+: C⌝ := by
   have Hsub : ((⊤ \ ↑srvRaftN) \ ↑kvN : CoPset) ⊆ ⊤ \ ↑kvN := by
     intro p hp
@@ -610,7 +626,7 @@ theorem srvKVCoreM_fire (on : Bool)
   icases Hc with ⟨%A, #HA, %hA⟩
   obtain ⟨hA, -⟩ := hA
   iunfold kvInv at HkI
-  icases HkI with ⟨#HkI, #HkISh0⟩
+  icases HkI with ⟨#HkI, -⟩
   iinv HkI with >Hi Hclose
   icases Hi with ⟨%Lf, HLf, Hσ', Hh, %Hok', #Hw, HG⟩
   -- `L` is a prefix of the committed log's model
@@ -618,75 +634,37 @@ theorem srvKVCoreM_fire (on : Bool)
     Lf A $$ HrI HLf HA with ⟨HLf, %Hp⟩
   ihave %HAi := srvRLogLb_idx γr.raft A $$ HA
   have HpL : L <+: kvModel γr.kv Lf := by
-    obtain ⟨L', hL', hAL⟩ := kvRaftOfOn_of_lb γr.raft γr.kv.c0 γr.kv.ch0
-      (srvAuthSt0, γr.kv.log0, []) A Lf Hok'.2.2.2.1 HAi Hp.1 (fun m hm => (Hp.2.1 m hm).1) Hp.2.2
-    rw [← hA]
-    unfold kvModel kvFold
-    rw [hAL]
-    exact kvRaftOfOn_prefix _ _ _ L' Lf hL'
-  cases on
-  · -- auth off: the client's half refutes a granting cluster
-    ihave #HkISh : □ (⌜γr.kv.lg = true⌝ → kvShareInv γr.kv) $$ []
-    · iintro !> %h; iapply HkISh0; ipureintro; exact ⟨h, hau⟩
-    imod kvShare_open γr.kv ⊤ (fun _ _ => CoPset.mem_full) $$ HkISh with ⟨Hso, Hsb⟩
-    imod (fupd_mask_subseteq Hsub) with Hback
-    ihave Hacc := aupd_aacc $$ Hau
-    unfold atomic_acc
-    imod Hacc with Hacc
-    isimp only [texist_cons, texist_nil, Std.Tele.app, ULift.down] at Hacc
-    icases Hacc with ⟨%σ, Hc', Hucl⟩
-    iunfold etcdKV at Hc'
-    ihave Hc2 : ghostVar (GF := GF) γr.kv.st (1 : Qp).half σ $$ [Hc']
-    · rw [← hst]; iexact Hc'
-    ihave %Hag := ghostVar_agree γr.kv.st _ _ _ _ $$ Hσ' Hc2
-    ihave %Hlg := kvSt_client_lg γr.kv _ _ $$ Hso Hσ' Hc2
-    icases Hucl with ⟨-, Hcommit⟩
-    isimp only [tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hcommit
-    imod Hcommit $$ [Hc2] with #HQ0
-    · iunfold etcdKV; rw [hst]; isplitl [Hc2]
-      · iexact Hc2
-      · ipureintro; rw [← Hag]; exact kvRoom_modelOn γr.kv Lf Hok'.2.2.2.2.2.2.2.1
-    imod Hback with -
-    imod Hsb $$ Hso with -
-    imod Hclose $$ [HLf Hσ' Hh HG] with -
-    · inext; iexists Lf; iframe HLf Hσ' Hh Hw HG; ipureintro; exact Hok'
-    imodintro
-    iexists kvModel γr.kv Lf, kvLeases γr.kv Lf
-    rw [Hag]
-    iframe HQ0
-    ipureintro
-    exact ⟨fun _ => kvLeasesOn_none _ _ (KVNames.lm_of_lg_false Hlg ▸ Hok'.1), HpL⟩
-  · -- auth on
-    have Hsub' : ((⊤ \ ↑srvRaftN) \ ↑kvN : CoPset) ⊆ ⊤ \ ↑kvMainN :=
-      fun p hp => kvN_diff_main ⊤ p (Hsub p hp)
-    imod (fupd_mask_subseteq Hsub') with Hback
-    ihave Hacc := aupd_aacc $$ Hau
-    unfold atomic_acc
-    imod Hacc with Hacc
-    isimp only [texist_cons, texist_nil, Std.Tele.app, ULift.down] at Hacc
-    icases Hacc with ⟨%σ, Hc', Hucl⟩
-    iunfold etcdKV at Hc'
-    ihave Hc2 : ghostVar (GF := GF) γr.kv.st (1 : Qp).half σ $$ [Hc']
-    · rw [← hst]; iexact Hc'
-    ihave %Hag := ghostVar_agree γr.kv.st _ _ _ _ $$ Hσ' Hc2
-    icases Hucl with ⟨-, Hcommit⟩
-    isimp only [tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hcommit
-    imod Hcommit $$ [Hc2] with #HQ0
-    · iunfold etcdKV; rw [hst]; isplitl [Hc2]
-      · iexact Hc2
-      · ipureintro; rw [← Hag]; exact kvRoom_modelOn γr.kv Lf Hok'.2.2.2.2.2.2.2.1
-    imod Hback with -
-    imod Hclose $$ [HLf Hσ' Hh HG] with -
-    · inext; iexists Lf; iframe HLf Hσ' Hh Hw HG; ipureintro; exact Hok'
-    imodintro
-    iexists kvModel γr.kv Lf, kvLeases γr.kv Lf
-    rw [Hag]
-    iframe HQ0
-    ipureintro
-    refine ⟨fun h => ?_, HpL⟩
-    rcases h with h | h
-    · cases h
-    · exact kvLeasesOn_none _ _ (h ▸ Hok'.1)
+    obtain ⟨A', hA'L, hA'⟩ := srv_eqv_prefix γr.raft A Lf HAi Hp.1 Hp.2.1 Hp.2.2
+    rw [← hA, (kvModel_eqv γr.raft γr.kv A A' hA' Hok'.2.2.2.1).1]
+    exact kvModel_prefix γr.kv A' Lf hA'L
+  -- (#90, ported from `lease-kvswitch`) in either auth setting the client fires at the model's whole state
+  have Hsub' : ((⊤ \ ↑srvRaftN) \ ↑kvN : CoPset) ⊆ ⊤ \ ↑kvMainN :=
+    fun p hp => kvN_diff_main ⊤ p (Hsub p hp)
+  imod (fupd_mask_subseteq Hsub') with Hback
+  ihave Hacc := aupd_aacc $$ Hau
+  unfold atomic_acc
+  imod Hacc with Hacc
+  isimp only [texist_cons, texist_nil, Std.Tele.app, ULift.down] at Hacc
+  icases Hacc with ⟨%σ, Hc', Hucl⟩
+  iunfold etcdKV at Hc'
+  ihave Hc2 : ghostVar (GF := GF) γr.kv.st (1 : Qp).half σ $$ [Hc']
+  · rw [← hst]; iexact Hc'
+  ihave %Hag := ghostVar_agree γr.kv.st _ _ _ _ $$ Hσ' Hc2
+  icases Hucl with ⟨-, Hcommit⟩
+  isimp only [tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hcommit
+  imod Hcommit $$ [Hc2] with #HQ0
+  · iunfold etcdKV; rw [hst]; isplitl [Hc2]
+    · iexact Hc2
+    · ipureintro; rw [← Hag]; exact kvRoom_modelOn γr.kv Lf Hok'.2.2.2.2.2.2.2.1
+  imod Hback with -
+  imod Hclose $$ [HLf Hσ' Hh HG] with -
+  · inext; iexists Lf; iframe HLf Hσ' Hh Hw HG; ipureintro; exact Hok'
+  imodintro
+  iexists kvModel γr.kv Lf, kvLeases γr.kv Lf
+  rw [Hag]
+  iframe HQ0
+  ipureintro
+  exact ⟨fun h => kvLeasesOn_none _ _ (h ▸ Hok'.1), HpL⟩
 
 /-- **A committed raft prefix's KV model has short keys** (R8, 2026-11-07:
 `srvKVCoreM_keys` at a raft prefix `A` in place of the witness, which now carries the key bound:
@@ -816,8 +794,8 @@ theorem readQs_qinv_on (γ : ServerRaftNames) (γk : KVNames)
   imod Hclose $$ [HL Hσ Hh HG] with -
   · inext; iexists L; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
   ihave HB := readQs_eqv γk (kvModelSt γk) A B
-    (by simp only [kvModelSt, kvModel, kvFold, kvLeases,
-      kvRaftOfOn_eqv γ γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) A B Hab Hok.2.2.2.1]) gs $$ Hgs HA
+    (by simp only [kvModelSt, (kvModel_eqv γ γk A B Hab Hok.2.2.2.1).1,
+      (kvModel_eqv γ γk A B Hab Hok.2.2.2.1).2]) gs $$ Hgs HA
   imodintro
   inext
   iintro !>
@@ -869,78 +847,20 @@ theorem kv_read_compose_on (γ : ServerRaftNames) (γk : KVNames)
     iexact HQs
 
 /-- The clients' results are ones the server's two logs agree on, at the deposits' state function
-`kvStOff` (`readQs_qinv`'s over the one `kvInv`, through `kvRaftOfOn_eqv`). -/
+(`readQs_qinv`'s over the one `kvInv`; #90, ported from `lease-kvswitch`: the default `kvModelSt`, the
+mode `on`'s, so `readQs_qinv_on`). -/
 theorem readQs_qinv_off (γ : ServerRaftNames) (γk : KVNames) (gs : List GName) :
-    ⊢ kvInv (GF := GF) γ γk -∗ ([∗list] g ∈ gs, regOk γk g) -∗ srvQInv γ (readQs gs) := by
-  iintro #Hinv #Hgs
-  iunfold srvQInv
-  iintro !> %A %B %Hab #HA
-  iunfold kvInv at Hinv
-  icases Hinv with ⟨#Hinv, -⟩
-  have HkvM := kvMainN_sub
-  iinv Hinv with >Hi Hclose
-  icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
-  imod Hclose $$ [HL Hσ Hh HG] with -
-  · inext; iexists L; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
-  ihave HB := readQs_eqv γk (kvStOff γk) A B
-    (by simp only [kvStOff, kvModel, kvFold,
-      kvRaftOfOn_eqv γ γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) A B Hab Hok.2.2.2.1]) gs $$ Hgs HA
-  imodintro
-  inext
-  iintro !>
-  iexact HB
+    ⊢ kvInv (GF := GF) γ γk -∗ ([∗list] g ∈ gs, regOk γk g) -∗ srvQInv γ (readQs gs) :=
+  readQs_qinv_on γ γk gs
 
 /-- **One read update for the registered clients `gs`, from the KV invariant with auth off**
-(no-mode N3 m5a, 2026-12-06: `kv_read_compose`'s over the one `kvInv`, the deposits at `kvStOff`):
-with auth off (`γk.au = false`) the share invariant is there, and a client's half refutes a granting
-cluster (`kv_fire_reads`), so the model's state is `kvStOff`'s. -/
-theorem kv_read_compose_off (γ : ServerRaftNames) (γk : KVNames) (hau : γk.au = false)
+(no-mode N3 m5a, 2026-12-06: `kv_read_compose`'s over the one `kvInv`; #90, ported from
+`lease-kvswitch`, 2026-12-08: the deposits at the model's whole state `kvModelSt` in both auth settings,
+the clients holding the other half of the state, so `kv_read_compose_on`'s). -/
+theorem kv_read_compose_off (γ : ServerRaftNames) (γk : KVNames) (_hau : γk.au = false)
     (gs : List GName) :
-    ⊢ kvInv (GF := GF) γ γk -∗ ([∗list] g ∈ gs, regOk γk g) -∗ srvReadAu γ (readQs gs) := by
-  have Hdisj := kvN_raftN
-  iintro #Hinv #Hgs
-  unfold srvReadAu
-  isplitr
-  rotate_left
-  · iapply readQs_qinv_off γ γk gs $$ Hinv Hgs
-  iintro !>
-  iauintro
-  unfold atomic_acc
-  iunfold kvInv at Hinv
-  icases Hinv with ⟨#Hinv, #HinvSh0⟩
-  ihave #HinvSh : □ (⌜γk.lg = true⌝ → kvShareInv γk) $$ []
-  · iintro !> %h; iapply HinvSh0; ipureintro; exact ⟨h, hau⟩
-  have HkvM := kvMainN_sub
-  iinv Hinv with >Hi Hclose
-  icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
-  rw [show kvStateOf (kvModel γk L) (kvLeases γk L) = kvModelSt γk L from rfl]
-  imod kvShare_open γk (⊤ \ ↑srvRaftN) Hdisj $$ HinvSh with ⟨Hso, Hsb⟩
-  imod kv_fire_reads γk L
-    (fun h => by
-      show kvStateOf (kvModel γk L) (kvLeases γk L) = kvStateOf (kvModel γk L)
-      rw [kvLeasesOn_none γk L (KVNames.lm_of_lg_false h ▸ Hok.1)])
-    (kvRoom_modelOn γk L Hok.2.2.2.2.2.2.2.1) gs $$ Hso Hσ Hgs with ⟨Hso, Hσ, #HQs⟩
-  isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
-  iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
-  iintro Hmask
-  iexists L
-  iframe HL
-  isplit
-  · iintro HL
-    imod Hmask with -
-    imod Hsb $$ Hso with -
-    imod Hclose $$ [HL Hσ Hh HG] with -
-    · inext; iexists L; rw [show kvStateOf (kvModel γk L) (kvLeases γk L) = kvModelSt γk L from rfl]; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
-    imodintro
-    itrivial
-  · iintro HL
-    imod Hmask with -
-    imod Hsb $$ Hso with -
-    imod Hclose $$ [HL Hσ Hh HG] with -
-    · inext; iexists L; rw [show kvStateOf (kvModel γk L) (kvLeases γk L) = kvModelSt γk L from rfl]; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
-    imodintro
-    iintro !>
-    iexact HQs
+    ⊢ kvInv (GF := GF) γ γk -∗ ([∗list] g ∈ gs, regOk γk g) -∗ srvReadAu γ (readQs gs) :=
+  kv_read_compose_on γ γk gs
 
 /-- **The reader's view with auth on holds the auth history's tie** (H5; authkv's read half,
 2026-10-30): the KV invariants of the mode `on` (`srvKVInvsU`), with the raft log's invariant,
@@ -1141,11 +1061,9 @@ theorem kv_read_logOn (γr : ReadNames) (E : CoPset) (i : w64) (L₀ l : mvcc.Lo
     iframe HA'
     ipureintro
     exact ⟨hA', by have := h.length_le; omega⟩
-  · have hk := kvRaftOfOn_prefix γr.kv.c0 γr.kv.ch0 (srvAuthSt0, γr.kv.log0, []) A' AR h
+  · have hk := kvModel_prefix γr.kv A' AR h
     have hk' : l <+: L₀ := by
       have hR2 : L₀ = kvModel γr.kv AR := HR.2
-      unfold kvModel kvFold at hR2
-      unfold kvModel kvFold at hA'
       rw [hA', ← hR2] at hk; exact hk
     have heq : L₀ = l := hp.eq_of_length (Nat.le_antisymm hp.length_le hk'.length_le)
     iexists AR

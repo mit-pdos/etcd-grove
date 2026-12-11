@@ -110,8 +110,11 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
   have hblen0 : boot.length = 1 := by rw [Hbf.boot.1]; rfl
   imod (etcdstart.alloc1W hne id ctxs boot Hbf (leasegrantDir id)
       (dirOne_member id _) (by omega) (by omega) 0 .mono .mono (lease.runCfg_mono HnE)) $$ Hmarsh
-    with ⟨%γ, %ρ, %E₀, %Φs, %γn, #Hpin, %Hal, Hmb, #Hnet, -⟩
+    with ⟨%γ, %ρ, %E₀, %Φs, %γn, #Hpin, %Hal, Hmb, #Hnet, Hetcd⟩
   obtain ⟨hvs, hrule, hboot, hγn1, hγn2, -, -, hlgρ⟩ := Hal
+  -- (#90, step 3) the client's KV half in the clients' invariant: the lease right
+  imod (kvHalfInv_alloc ρ.rd.kv _ ⊤) $$ Hetcd with #Hci
+  ihave #HKR := kvLeaseRight_of_inv ρ.rd.kv $$ Hci
   have hblen : (LogEntry.toEntries boot 0).length ≤ 2 ^ 60 := by
     simp [LogEntry.toEntries, hblen0]
   -- `StartServer("leasegrant", peerAddr, clientAddr, lg)`
@@ -207,10 +210,14 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
   (try wp_auto)
   -- `cli.Lease.Grant(gctx, grantTTL)`, `Q`: the reply's lease granted at an index of the history
   wp_apply (wp_Grant lp [go!"127.0.0.1:23956"]
-      (etcdLeaseGrantSpec (EM := v3rpc.etcdModelOfServer E ρ.rd false) (mvcc.api.mvccLeases E.γ))
+      (leaseRightPre ρ.rd.kv
+        (etcdLeaseGrantSpec (EM := v3rpc.etcdModelOfServer E ρ.rd false) (mvcc.api.mvccLeases E.γ)))
       (fun m => iprop(∃ i : Nat, lease.leaseGrantedAt (mvcc.api.mvccLeases E.γ) i m.id)) gctx gcd) $$ [$Hlt] as %gr %gerr ⟨Hlt, Hgr⟩
   · iframe #
     imodintro; inext
+    iunfold leaseRightPre
+    isplitl []
+    · iexact HKR
     iunfold etcdLeaseGrantSpec, etcdLeaseGrantSpecW
     iintro %m - - Hgi
     iexact Hgi

@@ -63,7 +63,7 @@ theorem noAuth.wp_proof
   · iframe #
   ihave #Hlu' := Hlu
   iunfold leaseUserAt at Hlu'
-  icases Hlu' with ⟨#Hlc, -, %Htok⟩
+  icases Hlu' with ⟨#Hlc, -, %Htok, -⟩
   iunfold view.leaseClientAt at Hlc
   icases Hlc with ⟨-, -, #Hlf, -⟩
   have hout : outTokOk (principalOf cfg) (reqMd who) := outTokOk_reqMd _ who (fun _ => hP)
@@ -72,7 +72,7 @@ theorem noAuth.wp_proof
   wp_apply (wp_reqCtx who hAs) as %c %cancel ⟨#Hcancel, %ci, %cd, %Hc, #Hctx, #Hce, #Hout⟩
   subst Hc
   (try wp_auto)
-  wp_apply (wp_Grant cl lp addr V Γ mid cfg γR L₀ n₀ ci cd (reqMd who) (W64 9000000000) Qg Hau Hls Hauth
+  wp_apply (wp_Grant cl lp addr V Γ mid cfg γR L₀ n₀ ci cd (reqMd who) (W64 946080000) Qg Hau Hls Hauth
       Hrev HγR hout) $$ [$Hlt] as %r %err ⟨Hlt, Hr⟩
   · iframe #
   (try wp_auto)

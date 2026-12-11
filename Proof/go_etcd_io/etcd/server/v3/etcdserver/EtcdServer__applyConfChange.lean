@@ -64,18 +64,20 @@ theorem ownConfChange_context_acc' (p : Loc) (dq : DFrac) (m : ConfChangeM) :
   iframe
   iframe #
 
-/-- An insert of a voter keeps the static side condition (the local member still in the map; #84
-(ii), 2026-12-05: the members all voters). -/
-theorem rcStatic_insert (k : w64) (l : Loc) (mm : apply.MemberM) (hmm : mm.isLearner = false) :
-    ∀ lid ms mem rm, membership.rcStatic (GF := GF) lid ms mem rm ⊢
-      membership.rcStatic lid (GMap.insert k l ms) (GMap.insert k mm mem) rm := by
+/-- An insert of a voter keeps the static side condition (the local member still in the cluster,
+`localIn`, and in the map once inserted; #84 (ii), 2026-12-05: the members all voters). -/
+theorem rcStatic_insert (U : w64 → Option (List GoString)) (k : w64) (l : Loc) (mm : apply.MemberM)
+    (hmm : mm.isLearner = false) :
+    ∀ lid ms mem rm, membership.rcStatic (GF := GF) U lid ms mem rm ⊢
+      membership.rcStatic U lid (GMap.insert k l ms) (GMap.insert k mm mem) rm := by
   intro lid ms mem rm
   unfold membership.rcStatic
   iintro %h
   ipureintro
   refine ⟨?_, h.2.1, membership.allVoters_insert mem k mm h.2.2 hmm⟩
+  unfold membership.localIn
   by_cases hk : k = lid
-  · subst hk; rw [GMap.lookup_insert]; simp
+  · subst hk; left; rw [GMap.lookup_insert]; simp
   · rw [GMap.lookup_insert_ne _ _ hk]; exact h.1
 
 /-- An insert keeps the dynamic side condition (it says nothing of the map). -/
@@ -303,19 +305,19 @@ local macro "succ_tail" : tactic => `(tactic| (
     iframe
   simp only [ccMembRes]
   icases Hmr with ⟨#Hrc, %γn, %c, %ps, %Hcl, Hlive, #Hmd, %Hdk⟩
-  ihave #HrcG := (membership.isRaftCluster_static cl).1 $$ Hrc
+  ihave ⟨%Uc, #HrcG⟩ := membership.isRaftCluster_staticG cl $$ Hrc
   ihave Hrb := (clusterBkts_split d.γB rs.bk).2 $$ [Hmb Hcv]
   · isplitl [Hmb]
     · iexact Hmb
     iexact Hcv
   ihave Hrb := backend.rbOwnIn_part (GF := GF) _ _ _ $$ Hrb
-  wp_apply (hAdd cl membership.rcStatic rs.mem _ (DFrac.own 1) (membership.ccMemberAt m) true lgc cid
+  wp_apply (hAdd cl (membership.rcStatic Uc) rs.mem _ (DFrac.own 1) (membership.ccMemberAt m) true lgc cid
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.schema.membershipBackend.ty, #mbl⟩
     iprop(Pre ∗ (Q ={⊤}=∗ E.Pk d ∗ Post) ∗ apply.bkWT d ∗ apply.bkRT d ∗
       backend.rbPart d.γB membership.clusterBkts rs.bk)
     iprop(Post ∗ apply.bkRT d ∗ backend.rbOwnIn d.γB membership.clusterBkts (apply.bkPut rs.bk go!"members"
       (apply.memberKey m.nodeId) (apply.memberEnc (membership.ccMemberAt m))))
-    (rcStatic_insert _ _ _ (ccMemberAt_voter Hok hctx)) (Hsz hty0) (fun _ => HUrlc rfl hty0 hv))
+    (rcStatic_insert _ _ _ _ (ccMemberAt_voter Hok hctx)) (Hsz hty0) (fun _ => HUrlc rfl hty0 hv))
     $$ [Hcm Hm Hbef Hpre Hupd Hwt Hrt Hrb]
     as ⟨Hbef, Hpost⟩
   · iframe #; iframe
@@ -606,9 +608,9 @@ theorem EtcdServer.applyConfChange.wp_proof
       -- cluster's lock; no `AddPeer`
       simp only [ccMembRes]
       icases Hmr with ⟨#Hrc, %γn, %c, %ps, %Hcl', Hlive, #Hmd, %Hdk⟩
-      ihave #HrcG := (membership.isRaftCluster_static cl).1 $$ Hrc
+      ihave ⟨%Uc, #HrcG⟩ := membership.isRaftCluster_staticG cl $$ Hrc
       wsteps
-      wp_apply (hPromote cl membership.rcStatic _ lgc cid) $$ []
+      wp_apply (hPromote cl (membership.rcStatic Uc) _ lgc cid) $$ []
       · iframe #
       wsteps
       iapply HΦ
@@ -638,11 +640,11 @@ theorem EtcdServer.applyConfChange.wp_proof
       iframe
     simp only [ccMembRes]
     icases Hmr with ⟨#Hrc, %γn, %c, %ps, %Hcl', Hlive, #Hmd, %Hdk⟩
-    ihave #HrcG := (membership.isRaftCluster_static cl).1 $$ Hrc
+    ihave ⟨%Uc, #HrcG⟩ := membership.isRaftCluster_staticG cl $$ Hrc
     -- `AddMember(&ctx.Member, false)`: only a log line, under the cluster's lock
-    wp_apply (hAdd cl membership.rcStatic rs.mem _ (DFrac.own 1) (membership.ccMemberAt m) false lgc
+    wp_apply (hAdd cl (membership.rcStatic Uc) rs.mem _ (DFrac.own 1) (membership.ccMemberAt m) false lgc
       cid ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.schema.membershipBackend.ty, #mbl⟩
-      iprop(True) iprop(True) (rcStatic_insert _ _ _ (ccMemberAt_voter Hok hctx)) (Hsz hty0)
+      iprop(True) iprop(True) (rcStatic_insert _ _ _ _ (ccMemberAt_voter Hok hctx)) (Hsz hty0)
       (fun h => absurd h Bool.false_ne_true)) $$ [Hcm Hm Hbef]
       as ⟨Hbef, Hpost⟩
     · iframe #; iframe

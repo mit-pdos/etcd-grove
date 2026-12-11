@@ -44,14 +44,14 @@ theorem lease.lessor.checkpointScheduledLeases.wp_proof
   icases HR with ⟨%lm, %im, %M, %I', %rd0, %L', Hlm, HM, Him, HI, Hrdf, Ha, Hg, %HL, #Hsz, #Hls, Hx,
     Hhist⟩
   iunfold lessorExtra at Hx
-  icases Hx with ⟨%dc, %np, %h, %hx, %bl, Hdc, Hnp, Hns, Hh, Hhq, Hcp, Hmeta, Hbl, Hdt, #Hstr⟩
+  icases Hx with ⟨%dc, %np, %h, %hx, %bl, Hdc, Hnp, Hns, Hh, Hhq, Hcp, Hmeta, Hbl, Hdt, #Hstr, Htm⟩
   (try wp_auto)
   wp_apply (hPrim lp dc _) $$ [$Hpkg $Hdc] as Hdc
   by_cases hdc : dc = chan.nil
   · simp only [hdc, decide_true, Bool.not_true]
     (try wp_auto)
     wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hlk Hlm HM Him HI Hrdf Ha Hg Hdc Hnp Hns Hh Hhq Hcp Hmeta
-        Hbl Hdt Hhist]
+        Hbl Hdt Htm Hhist]
     · iframe #
       inext
       iunfold lessorMu
@@ -73,7 +73,7 @@ theorem lease.lessor.checkpointScheduledLeases.wp_proof
     wp_apply (hDue lp _ _) $$ [$Hpkg $Hcp] as Hcp
     (try wp_auto)
     wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hlk Hlm HM Him HI Hrdf Ha Hg Hdc Hnp Hns Hh Hhq Hcp Hmeta
-        Hbl Hdt Hhist]
+        Hbl Hdt Htm Hhist]
     · iframe #
       inext
       iunfold lessorMu

@@ -65,6 +65,29 @@ theorem mvcc.metricsTxnWrite.Rev.wp_proof
     iframe Hmw Htrc
     iapply mvcc.storeTxnWriteIs_join tw s γ ilog pend chs ps crev Z $$ [$Htw $Hchs $Hkvs]
 
+theorem mvcc.metricsTxnWrite.Rev.wp_proofBare
+    (hRev : mvcc.storeTxnCommon.Rev.spec (GF := GF) (hG := hG)) :
+    mvcc.metricsTxnWrite.Rev.specBare (GF := GF) (hG := hG) := by
+  intro trace mw s γ log rev crev
+  wp_start as Htx
+  iunfold mvcc.isTxnBare at Htx
+  iNamed Htx
+  ihave #HtrT := Htr
+  iunfold mvcc.storeTxnReadIs at HtrT
+  iNamedSuffix HtrT "T"
+  (try wp_auto)
+  rw [method_unfold (t := go.GoType.PointerType txnReadWrite.ty) (m := go!"Rev")]; wp_call
+  (try wp_auto)
+  rw [method_unfold (t := go.GoType.PointerType storeTxnRead.ty) (m := go!"Rev")]; wp_call
+  (try wp_auto)
+  wp_apply (hRev (mvcc.txCommon tr) _) $$ [$HrevT]
+  (try wp_auto)
+  iapply HΦ
+  iunfold mvcc.isTxnBare
+  iexists p, trw, tr, ti, rt, ranges, H
+  iframe
+  iframe #
+
 end proof
 
 end EtcdGrove

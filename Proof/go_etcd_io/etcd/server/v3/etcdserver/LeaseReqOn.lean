@@ -1,8 +1,8 @@
 /-
 **The server's lease requests in either auth mode** (auth-lease S3b, `notes/auth-lease-s3b-draft.md`
 §2, §4.2, §4.3): what `EtcdServer.LeaseGrant`/`LeaseRevoke` need and give at the environment's auth
-mode. Off, nothing (the off KV invariant owns the whole state where the cluster grants or revokes, no
-client is told); on, the client's update fired at the commit (a KV write's, `kvAu1G … writeGrantG`,
+mode. Off (#90, the deposited-update design, ledger 2026-12-07), the client's update fired at the
+commit and, for a grant at the revocable mode, the lease's deposited revocation (`depositAU`); on, the client's update fired at the commit (a KV write's, `kvAu1G … writeGrantG`,
 F3 of the S3a Draft) and, on success, its result at the state the committed prefix before the entry
 reached.
 
@@ -70,24 +70,177 @@ variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
-/-- **What `LeaseGrant` of TTL `ttl` needs, in the auth mode `on`**: off nothing (the off `kvInvOff`
-holds the whole state where the cluster grants, no client); on, its client's update at whichever id
-the member fixes (`∀ id`: the generated id is not known to the caller), told its grant at the
+/-- **What `LeaseGrant` of TTL `ttl` needs, in the auth mode `on`**: its client's update at whichever id
+the member fixes (`∀ id`: the generated id is not known to the caller); off (#90, the deposited-update
+design, ledger 2026-12-07) with, in the revocable mode, the lease's deposited
+revocation (`depositAU`), which the server fires when the lease expires; on, told its grant at the
 caller's binding `Gb` and its lower bound `L₀` of the requested log (`writeGrantG`). -/
 def leaseGrantPermitM (on : Bool) (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
     (ttl : w64) (Q : w64 → KVState → IProp GF) : IProp GF :=
   match on with
-  | false => iprop(True)
+  | false => iprop(∀ id : w64, kvAu1 γk (kvOpStep (.leaseGrant id ttl)) (Q id) ∗
+      (⌜γk.lm = .revocable⌝ → depositAU γk id))
   | true => iprop(∀ id : w64, ∃ L₀ : List EntryModel, srvReqLogLb γ L₀ ∗
       kvAu1G γk (kvOpStep (.leaseGrant id ttl)) (writeGrantG γk Gb (irrLeaseGrant id ttl) L₀) (Q id))
 
-/-- **What `LeaseRevoke` of the lease `id` needs, in the auth mode `on`** (`leaseGrantPermitM`'s). -/
+/-- **What `LeaseRevoke` of the lease `id` needs, in the auth mode `on`** (`leaseGrantPermitM`'s; off its
+client's update, #90, ledger 2026-12-07). -/
 def leaseRevokePermitM (on : Bool) (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
     (id : w64) (Q : KVState → IProp GF) : IProp GF :=
   match on with
-  | false => iprop(True)
+  | false => kvAu1 γk (kvOpStep (.leaseRevoke id)) Q
   | true => iprop(∃ L₀ : List EntryModel, srvReqLogLb γ L₀ ∗
       kvAu1G γk (kvOpStep (.leaseRevoke id)) (writeGrantG γk Gb (irrLeaseRevoke id) L₀) Q)
+
+/-- **Lease `id`'s persistent deposit** (#90, ledger 2026-12-08, the guarded right): a client's update of the
+revocation of `id`, persistent (a deposit is cut from it for every grant of `id`, `kvRevokeDep_depositAU`: grpc may
+retry a grant), its result the client's choice `Q` (the server drops it). (Ledger 2026-12-10, the landing's revoke
+contract: told nothing when it fires, as on `lean`; it was told the expiry evidence `expiryEvK`, which S9 restores on
+`lease-promise-ghost`.) -/
+def kvRevokeDep (γk : KVNames) (id : w64) : IProp GF :=
+  iprop(∃ Q : KVState → IProp GF,
+    □ kvAu1 γk (kvOpStep (.leaseRevoke id)) Q)
+
+instance kvRevokeDep_persistent (γk : KVNames) (id : w64) : Persistent (kvRevokeDep (GF := GF) γk id) := by
+  unfold kvRevokeDep; infer_instance
+
+/-- **An auth-off client's right to grant leases** (#90, ledger 2026-12-08; revised the same day, the guarded
+right): persistent updates of every grant, at no result, and, at the revocable mode only, every lease's persistent
+deposit (`kvRevokeDep`). What a client holding the KV half (in its
+invariant) gives the off grant permit (`leaseGrantPermitM_false_of_right`: the grant's update and its lease's deposited
+revocation, `kvRevokeDep_depositAU`); persistent, since grpc may retry a request. It holds no unguarded revocation: a
+client's own `LeaseRevoke` carries its own per-request update (`leaseRevokePermitM false`,
+`leaseRevokePermitM_false`). -/
+def kvLeaseRight (γk : KVNames) : IProp GF :=
+  iprop((∀ id : w64, ∀ ttl : w64, kvOpAu γk (.leaseGrant id ttl) (fun _ => iprop(True))) ∗
+    □ (⌜γk.lm = .revocable⌝ → ∀ id : w64, kvRevokeDep γk id))
+
+instance kvLeaseRight_persistent (γk : KVNames) : Persistent (kvLeaseRight (GF := GF) γk) := by
+  unfold kvLeaseRight; infer_instance
+
+omit raftAsm in
+/-- **The lease right is the same at names `kvCongr` relates** (their state variable, lease mode, promises and
+clock: a member's KV names and the view's). -/
+theorem kvLeaseRight_kvCongr {γk γk' : KVNames} (h : kvCongr γk γk') :
+    kvLeaseRight (GF := GF) γk = kvLeaseRight γk' := by
+  obtain ⟨hst, -, -, -, -, -, -, -, hlm, -, -, -, -, hlp, -, hclk⟩ := h
+  simp only [kvLeaseRight, kvRevokeDep, kvOpAu, kvAu, kvAu1, etcdKV, expiryEvK, validUntilK, realTimeLbK,
+    hst, hlm, hlp, hclk]
+
+omit raftAsm in
+/-- **A persistent revocation update is a lease's persistent deposit**. -/
+theorem kvOpAu_kvRevokeDep (γk : KVNames) (id : w64) (Q : KVState → IProp GF) :
+    kvOpAu (GF := GF) γk (.leaseRevoke id) Q ⊢ kvRevokeDep γk id := by
+  have h1 : kvOpAu (GF := GF) γk (.leaseRevoke id) Q ⊢
+      kvAu1 γk (kvOpStep (.leaseRevoke id)) (fun σ => iprop(□ Q σ)) := by
+    unfold kvOpAu kvAu kvAu1
+    exact intuitionistically_elim
+  unfold kvRevokeDep
+  iintro #H
+  iexists (fun σ => iprop(□ Q σ))
+  imodintro
+  iapply h1
+  iexact H
+
+omit raftAsm in
+/-- **A persistent deposit gives a grant's deposited revocation** (`depositAU`). -/
+theorem kvRevokeDep_depositAU (γk : KVNames) (id : w64) :
+    kvRevokeDep (GF := GF) γk id ⊢ depositAU γk id := by
+  unfold kvRevokeDep depositAU
+  iintro ⟨%Q, #H⟩
+  iexists Q
+  iexact H
+
+/-- **A gRPC spec whose caller also hands in its lease right** (#90, ledger 2026-12-08): what an auth-off
+`LeaseGrant` handler needs of its caller (the off permit, `leaseGrantPermitM_false_of_right`). -/
+def leaseRightPre {Q R : Type} (γk : KVNames) (S : Q → (R → IProp GF) → IProp GF) :
+    Q → (R → IProp GF) → IProp GF :=
+  fun q Φ => iprop(kvLeaseRight γk ∗ S q Φ)
+
+/-- The namespace of the clients' KV-half invariant (`kvHalfInv`), outside raft's commit and the KV invariant's:
+a client's atomic update, at `(⊤ \ ↑srvRaftN) \ ↑kvN`, opens it. -/
+def kvHalfN : Namespace := nroot .@ "kv_half"
+
+omit raftAsm in
+theorem kvHalfN_mask : (↑kvHalfN : CoPset) ⊆ (⊤ \ ↑srvRaftN) \ ↑kvN :=
+  Perennial.mask_ndot_ne2 nroot _ _ _ (by decide) (by decide)
+
+/-- **The clients' KV half in an invariant** (#90, ledger 2026-12-08, step 3): what a workload of a granting cluster
+does with the start's `etcdKV` (no workload reads the KV state there, the user's (C)), so that every client's update
+fires on it (`kvOpAu_of_inv`), the lease right among them (`kvLeaseRight_of_inv`). -/
+def kvHalfInv (γk : KVNames) : IProp GF := inv kvHalfN iprop(∃ σ : KVState, etcdKV γk σ)
+
+instance kvHalfInv_persistent (γk : KVNames) : Persistent (kvHalfInv (GF := GF) γk) := by
+  unfold kvHalfInv; infer_instance
+
+omit raftAsm in
+/-- `kvHalfInv_alloc` over `GooseGlobalGS` (the dist start's instance). -/
+theorem kvHalfInv_allocG (γk : KVNames) (σ : KVState) (E : CoPset) :
+    etcdKV (GF := GF) γk σ ={E}=∗ kvHalfInv γk := by
+  iintro Hk
+  iunfold kvHalfInv
+  iapply inv_alloc kvHalfN E
+  inext
+  iexists σ
+  iexact Hk
+
+omit raftAsm in
+/-- **Every client update at no result fires on the clients' invariant.**
+Never in a server-side proof: it gives any update, the unguarded revocation included, so only a workload's
+own proof (which put its KV half in `kvHalfInv`) may use it (#90 review 7503765041, item 5). -/
+theorem kvOpAu_of_inv (γk : KVNames) (op : KVOp) :
+    kvHalfInv (GF := GF) γk ⊢ kvOpAu γk op (fun _ => iprop(True)) := by
+  have Hm := kvHalfN_mask
+  iintro #Hinv
+  unfold kvOpAu kvAu
+  imodintro
+  iunfold kvHalfInv at Hinv
+  iauintro
+  unfold atomic_acc
+  iinv Hinv with >Hi Hclose
+  icases Hi with ⟨%σ, Hσ⟩
+  iapply fupd_mask_intro (show (∅ : CoPset) ⊆ ((⊤ \ ↑srvRaftN) \ ↑kvN) \ ↑kvHalfN from
+    Std.LawfulSet.empty_subset)
+  iintro Hclose2
+  isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+  iexists σ
+  iframe Hσ
+  isplit
+  · iintro Hσ
+    imod Hclose2 with -
+    imod Hclose $$ [Hσ] with -
+    · inext; iexists σ; iexact Hσ
+    imodintro
+    itrivial
+  · iintro ⟨Hσ, -⟩
+    imod Hclose2 with -
+    imod Hclose $$ [Hσ] with -
+    · inext; iexists _; iexact Hσ
+    imodintro
+    imodintro
+    itrivial
+
+omit raftAsm in
+/-- **The clients' invariant gives the lease right** (#90, step 3): its deposits ignore the evidence they are told
+(a workload of a granting cluster keeps no lease fact in it). -/
+theorem kvLeaseRight_of_inv (γk : KVNames) : kvHalfInv (GF := GF) γk ⊢ kvLeaseRight γk := by
+  iintro #Hinv
+  iunfold kvLeaseRight
+  isplit
+  · iintro %id %ttl
+    iapply kvOpAu_of_inv
+    iexact Hinv
+  · iintro !> - %id
+    iapply kvOpAu_kvRevokeDep _ _ (fun _ => iprop(True))
+    iapply kvOpAu_of_inv
+    iexact Hinv
+
+omit raftAsm in
+/-- **The clients' invariant is the same at names with the same state variable** (`kvSame`'s first conjunct: the
+members of one cluster). -/
+theorem kvHalfInv_st {γk γk' : KVNames} (h : γk.st = γk'.st) :
+    kvHalfInv (GF := GF) γk = kvHalfInv γk' := by
+  simp only [kvHalfInv, etcdKV, h]
 
 end defsHF
 
@@ -98,14 +251,57 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
+omit raftAsm in
+/-- Allocate the clients' KV-half invariant (`kvHalfInv`) from the start's `etcdKV` (stated over
+`HeapGS`, the callers' instance, so their `imod` eliminates the update). -/
+theorem kvHalfInv_alloc (γk : KVNames) (σ : KVState) (E : CoPset) :
+    etcdKV (GF := GF) γk σ ={E}=∗ kvHalfInv γk := by
+  iintro Hk
+  iunfold kvHalfInv
+  iapply inv_alloc kvHalfN E
+  inext
+  iexists σ
+  iexact Hk
+
 
 theorem leaseGrantPermitM_false (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
-    (ttl : w64) (Q : w64 → KVState → IProp GF) : ⊢ leaseGrantPermitM (GF := GF) false γ γk Gb ttl Q := by
-  unfold leaseGrantPermitM; istart; itrivial
+    (ttl : w64) (Q : w64 → KVState → IProp GF) :
+    leaseGrantPermitM (GF := GF) false γ γk Gb ttl Q ⊣⊢ ∀ id : w64,
+      kvAu1 γk (kvOpStep (.leaseGrant id ttl)) (Q id) ∗ (⌜γk.lm = .revocable⌝ → depositAU γk id) := by
+  unfold leaseGrantPermitM; exact .rfl
 
 theorem leaseRevokePermitM_false (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
-    (id : w64) (Q : KVState → IProp GF) : ⊢ leaseRevokePermitM (GF := GF) false γ γk Gb id Q := by
-  unfold leaseRevokePermitM; istart; itrivial
+    (id : w64) (Q : KVState → IProp GF) :
+    leaseRevokePermitM (GF := GF) false γ γk Gb id Q ⊣⊢ kvAu1 γk (kvOpStep (.leaseRevoke id)) Q := by
+  unfold leaseRevokePermitM; exact .rfl
+
+/-- A persistent update fires once, its result persistent (`kvOpAu_one`). -/
+theorem kvOpAu_kvAu1 (γk : KVNames) (op : KVOp) (Q : KVState → IProp GF) :
+    kvOpAu (GF := GF) γk op Q ⊢ kvAu1 γk (kvOpStep op) (fun σ => iprop(□ Q σ)) :=
+  kvOpAu_one γk op Q
+
+/-- **A persistent revocation update is the lease's deposit** (`depositAU`, its evidence dropped). -/
+theorem kvOpAu_depositAU (γk : KVNames) (id : w64) (Q : KVState → IProp GF) :
+    kvOpAu (GF := GF) γk (.leaseRevoke id) Q ⊢ depositAU γk id := by
+  unfold depositAU
+  iintro H
+  iexists (fun σ => iprop(□ Q σ))
+  iapply kvOpAu_kvAu1 $$ H
+
+/-- **The off grant permit, from the client's lease right** (at no result). -/
+theorem leaseGrantPermitM_false_of_right (γ : ServerRaftNames) (γk : KVNames)
+    (Gb : apply.HeaderModel → IProp GF) (ttl : w64) :
+    kvLeaseRight (GF := GF) γk ⊢ leaseGrantPermitM false γ γk Gb ttl (fun _ _ => iprop(□ True)) := by
+  unfold kvLeaseRight
+  iintro ⟨#Hg, #Hr⟩
+  iapply (leaseGrantPermitM_false (GF := GF) γ γk Gb ttl (fun _ _ => iprop(□ True))).2
+  iintro %id
+  isplitl []
+  · iapply kvOpAu_kvAu1
+    iapply Hg
+  · iintro %hm
+    iapply kvRevokeDep_depositAU
+    iapply Hr $$ %hm
 
 theorem leaseGrantPermitM_true (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
     (ttl : w64) (Q : w64 → KVState → IProp GF) :
@@ -126,7 +322,7 @@ theorem leaseGrantPermitM_mono (on : Bool) (γ : ServerRaftNames) (γk : KVNames
     (hb : ∀ hm, Gb' hm ⊢ Gb hm) :
     leaseGrantPermitM (GF := GF) on γ γk Gb ttl Q ⊢ leaseGrantPermitM on γ γk Gb' ttl Q := by
   cases on
-  · unfold leaseGrantPermitM; iintro -; itrivial
+  · unfold leaseGrantPermitM; exact .rfl
   unfold leaseGrantPermitM
   iintro H %id
   icases H $$ %id with ⟨%L₀, #HL₀, Hau⟩
@@ -141,7 +337,7 @@ theorem leaseRevokePermitM_mono (on : Bool) (γ : ServerRaftNames) (γk : KVName
     (hb : ∀ hm, Gb' hm ⊢ Gb hm) :
     leaseRevokePermitM (GF := GF) on γ γk Gb id Q ⊢ leaseRevokePermitM on γ γk Gb' id Q := by
   cases on
-  · unfold leaseRevokePermitM; iintro -; itrivial
+  · unfold leaseRevokePermitM; exact .rfl
   unfold leaseRevokePermitM
   iintro ⟨%L₀, #HL₀, Hau⟩
   iexists L₀
@@ -156,7 +352,7 @@ theorem leaseGrantPermitM_mono_with (on : Bool) (γ : ServerRaftNames) (γk : KV
     (P : IProp GF) [Persistent P] (hb : ∀ hm, P ∗ Gb' hm ⊢ Gb hm) :
     P ∗ leaseGrantPermitM (GF := GF) on γ γk Gb ttl Q ⊢ leaseGrantPermitM on γ γk Gb' ttl Q := by
   cases on
-  · unfold leaseGrantPermitM; iintro -; itrivial
+  · unfold leaseGrantPermitM; exact sep_elim_right
   unfold leaseGrantPermitM
   iintro ⟨#HP, H⟩ %id
   icases H $$ %id with ⟨%L₀, #HL₀, Hau⟩
@@ -173,7 +369,7 @@ theorem leaseRevokePermitM_mono_with (on : Bool) (γ : ServerRaftNames) (γk : K
     (P : IProp GF) [Persistent P] (hb : ∀ hm, P ∗ Gb' hm ⊢ Gb hm) :
     P ∗ leaseRevokePermitM (GF := GF) on γ γk Gb id Q ⊢ leaseRevokePermitM on γ γk Gb' id Q := by
   cases on
-  · unfold leaseRevokePermitM; iintro -; itrivial
+  · unfold leaseRevokePermitM; exact sep_elim_right
   unfold leaseRevokePermitM
   iintro ⟨#HP, %L₀, #HL₀, Hau⟩
   iexists L₀
@@ -212,7 +408,7 @@ theorem leaseGrantPermit_reqPropOk (γ : ServerRaftNames) (γk : KVNames)
       fun hm => grantedRes γk (apply.withHeader (irrLeaseGrant id ttl) hm) γc (Q id) := rfl
   rw [hq]
   iapply reqPropOkM_true_writeL γ γk Gb' (irrLeaseGrant id ttl) (.leaseGrant id ttl) (Q id) γc L₀
-    (Or.inr (Or.inl hg)) hop (rqShape_grant _ _ hg) $$ [$HL₀ $Hau $Hgo]
+    (Or.inr (Or.inl hg)) hop (rqShape_grant _ _ hg) rfl $$ [$HL₀ $Hau $Hgo]
 
 /-- **A revocation's permit is its proposal in the mode `on`.** -/
 theorem leaseRevokePermit_reqPropOk (γ : ServerRaftNames) (γk : KVNames)
@@ -232,28 +428,30 @@ theorem leaseRevokePermit_reqPropOk (γ : ServerRaftNames) (γk : KVNames)
   rw [hq]
   ihave Hgo := grantIdOwn_nonGrant (GF := GF) γk (irrLeaseRevoke id) (by rw [hk]; decide)
   iapply reqPropOkM_true_writeL γ γk Gb' (irrLeaseRevoke id) (.leaseRevoke id) Q γc L₀
-    (Or.inr (Or.inr hr)) hop (rqShape_revoke _ _ hr) $$ [$HL₀ $Hau $Hgo]
+    (Or.inr (Or.inr hr)) hop (rqShape_revoke _ _ hr) rfl $$ [$HL₀ $Hau $Hgo]
 
-/-- **A grant's success, in the auth mode `on`**: off nothing; on, for the lease `id` the response
-names (`ID`), the header `hm` the server stamped bound to the context, the grant of `id` stamped with
+/-- **A grant's success, in the auth mode `on`**: off (#90, ledger 2026-12-07) the
+response's lease `id` and the client's result `Q id` at the state of a committed prefix `L` before the
+grant's entry; on, for the lease `id` the response names (`ID`), the header `hm` the server stamped bound to the context, the grant of `id` stamped with
 `hm` committed right after the prefix `L` with the auth state after it published (`pubAfterM`), and
 the client's result `Q id` at the state of `L`. -/
 def leaseGrantResM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
     (ttl : w64) (resp : Loc) (Q : w64 → KVState → IProp GF) : IProp GF :=
   match on with
-  | false => iprop(True)
+  | false => iprop(∃ (id : w64) (L : List EntryModel),
+      structFieldRef etcdserverpb.LeaseGrantResponse go!"ID" resp ↦□ id ∗ Q id (kvModelSt ρ.kv L))
   | true => iprop(∃ (id : w64) (hm : apply.HeaderModel) (L : List EntryModel),
       structFieldRef etcdserverpb.LeaseGrantResponse go!"ID" resp ↦□ id ∗
       hdrBoundM true s E tok hm ∗
       pubAfterM true E ρ (apply.withHeader (irrLeaseGrant id ttl) hm) L ∗
       Q id (kvStateOf (kvModel ρ.kv L) (kvLeases ρ.kv L)))
 
-/-- **A revocation's success, in the auth mode `on`** (`leaseGrantResM`'s, and the revocation granted
-at `L`, `grantedAt`: the auth layer let it through). -/
+/-- **A revocation's success, in the auth mode `on`** (`leaseGrantResM`'s, and on the revocation granted
+at `L`, `grantedAt`: the auth layer let it through; off the client's result at a prefix `L`, #90). -/
 def leaseRevokeResM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
     (id : w64) (Q : KVState → IProp GF) : IProp GF :=
   match on with
-  | false => iprop(True)
+  | false => iprop(∃ L : List EntryModel, Q (kvModelSt ρ.kv L))
   | true => iprop(∃ (hm : apply.HeaderModel) (L : List EntryModel),
       hdrBoundM true s E tok hm ∗
       ⌜grantedAt ρ.kv (apply.withHeader (irrLeaseRevoke id) hm) L⌝ ∗
@@ -262,11 +460,12 @@ def leaseRevokeResM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (t
 
 theorem leaseGrantResM_false (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
     (ttl : w64) (resp : Loc) (Q : w64 → KVState → IProp GF) :
-    leaseGrantResM (GF := GF) false s E ρ tok ttl resp Q ⊣⊢ iprop(True) := .rfl
+    leaseGrantResM (GF := GF) false s E ρ tok ttl resp Q ⊣⊢ ∃ (id : w64) (L : List EntryModel),
+      structFieldRef etcdserverpb.LeaseGrantResponse go!"ID" resp ↦□ id ∗ Q id (kvModelSt ρ.kv L) := .rfl
 
 theorem leaseRevokeResM_false (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
     (id : w64) (Q : KVState → IProp GF) :
-    leaseRevokeResM (GF := GF) false s E ρ tok id Q ⊣⊢ iprop(True) := .rfl
+    leaseRevokeResM (GF := GF) false s E ρ tok id Q ⊣⊢ ∃ L : List EntryModel, Q (kvModelSt ρ.kv L) := .rfl
 
 theorem leaseGrantResM_true (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
     (ttl : w64) (resp : Loc) (Q : w64 → KVState → IProp GF) :

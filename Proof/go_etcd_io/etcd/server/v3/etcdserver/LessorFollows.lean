@@ -153,7 +153,8 @@ theorem srvKVCoreM_st (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (σ : KV
   ipureintro
   refine ⟨kvModel γr.kv Lf, kvLeases γr.kv Lf, Hag.symm, fun hlm => ?_⟩
   unfold kvModel kvFold
-  exact (kvRaftOfOn_restorable _ _ (srvAuthSt0, γr.kv.log0, []) Lf (hlm ▸ Hok'.1)
+  exact (kvRaftOfOn_restorable _ _ (srvAuthSt0, γr.kv.log0, []) (claimMask γr.kv.c0 Lf)
+    (claimMaskFrom_forall (hlm ▸ Hok'.1) (fun _ _ _ hd => absurd rfl hd))
     Hok'.2.2.2.2.2.1.2).1
 
 /-- **A witnessed log is under the clients' KV state** (S5): with the KV core in the mode `on`, two logs with the
@@ -190,16 +191,13 @@ theorem srvKVCoreM_nx_st (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (L1 L
       L <+: kvModel γr.kv Lf ∧ L ≠ [] := by
     intro A L hA hAi hp
     refine ⟨?_, ?_⟩
-    · obtain ⟨L', hL', hAL⟩ := kvRaftOfOn_of_lb γr.raft γr.kv.c0 γr.kv.ch0
-        (srvAuthSt0, γr.kv.log0, []) A Lf Hok'.2.2.2.1 hAi hp.1 (fun m hm => (hp.2.1 m hm).1) hp.2.2
-      rw [← hA]
-      unfold kvModel kvFold
-      rw [hAL]
-      exact kvRaftOfOn_prefix _ _ _ L' Lf hL'
+    · -- (lease timing S5 stage B) over the claim-masked fold: an equivalent prefix of `Lf`
+      obtain ⟨A', hA'L, hA'⟩ := srv_eqv_prefix γr.raft A Lf hAi hp.1 hp.2.1 hp.2.2
+      rw [← hA, (kvModel_eqv γr.raft γr.kv A A' hA' Hok'.2.2.2.1).1]
+      exact kvModel_prefix γr.kv A' Lf hA'L
     · intro h0
-      have hx := kvRaftOfOn_extends γr.kv.c0 γr.kv.ch0 (srvAuthSt0, γr.kv.log0, []) A
-      have : (kvRaftOfOn γr.kv.c0 γr.kv.ch0 (srvAuthSt0, γr.kv.log0, []) A).2.1 = L := hA
-      rw [this, h0] at hx
+      have hx := kvModel_extends γr.kv A
+      rw [hA, h0] at hx
       exact Hok'.2.2.2.2.2.1.1 (List.prefix_nil.1 hx)
   obtain ⟨hq1, hn1⟩ := hpre A1 L1 hA1.1 HAi1 Hp1
   obtain ⟨hq2, hn2⟩ := hpre A2 L2 hA2.1 HAi2 Hp2

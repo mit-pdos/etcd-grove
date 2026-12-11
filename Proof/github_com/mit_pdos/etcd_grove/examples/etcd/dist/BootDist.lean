@@ -121,6 +121,7 @@ conditions, given the package's initialization and the round tripper's contract 
 theorem bootstrapContract_of_specDist [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     [MemStorReg GF]
     (hb : _root_.Perennial.EtcdGrove.bootstrap.specDist (GF := GF) (hG := hG))
+    (hC : bootFs.fsCtx.law (GF := GF))
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (N : Nat)
     (h1 : ∀ k, (U.initMap.lookup k).isSome → (U.initURLs k).length = 1)
     (h64 : GMap.size U.initMap ≤ typed.maxMembers) (hpeer : U.peer = U.initURLs cfg.Name')
@@ -142,8 +143,8 @@ theorem bootstrapContract_of_specDist [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundL
   iintro %Lk %Ir %Φ !> Hpre HΦ
   icases Hpre with ⟨%Hpure, Hz, Hfg, Hv, Hro, Hms, Hwal, Htp, HLB, HIr⟩
   have hnf : cfg.UnsafeNoFsync' = false := by
-    obtain ⟨⟨-, -, -, -, -, -, h⟩, -⟩ := Hpure; exact h
-  iapply (hb cfg U γ N Lk Ir h1 h64 hpeer hcl hnf hidr hune hplain hfips hiok hvs hbl hmem) $$
+    obtain ⟨⟨-, -, -, -, -, -, h, -⟩, -⟩ := Hpure; exact h
+  iapply (hb hC cfg U γ N Lk Ir h1 h64 hpeer hcl hnf hidr hune hplain hfips hiok hvs hbl hmem) $$
     [Hz Hfg Hv Hro Hms Hwal Htp HLB HIr] HΦ
   isplitr
   · iexact Hrt
@@ -173,6 +174,7 @@ node API's log of `ps` and `ctxs` (`BootLog`); the id not one of raft's local ta
 setting off (`bootstrap.spec`'s). As `etcdstart.bootPremise_of_spec`. -/
 theorem bootPremiseDist_of_specDist [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     (hb : ∀ [MemStorReg GF], _root_.Perennial.EtcdGrove.bootstrap.specDist (GF := GF) (hG := hG))
+    (hC : bootFs.fsCtx.law (GF := GF))
     (N : Nat) (ps : List w64) (bootLog : List EntryM) (ctxs : List (List w8))
     (dir : w64 → List GoString) (token name : GoString) (Uok : BootURLs → Prop) (id : w64)
     (hfips : crypto.fips140.GodebugFips140Off)
@@ -195,7 +197,7 @@ theorem bootPremiseDist_of_specDist [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe 
   have hmem : memBoot γ.boot = bootGo.memMap U cfg.InitialClusterToken' := by
     rw [hbl0]; exact memBoot_bootLog U _ bl hplain hnp hbl
   iapply (letI : MemStorReg GF := ⟨γ.reg⟩
-    bootstrapContract_of_specDist hb cfg U γ N h1 h64 hpeer hcl
+    bootstrapContract_of_specDist hb hC cfg U γ N h1 h64 hpeer hcl
       (by unfold bootGo.idRaftOk; exact hidr) hune hplain hfips hiok hvs ⟨bl, hbl, hbl0⟩ hmem)
   all_goals first | iexact Hpkg | iexact Hrt
 

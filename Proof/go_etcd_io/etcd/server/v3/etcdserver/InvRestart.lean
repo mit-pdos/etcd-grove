@@ -397,7 +397,10 @@ def srvDiskImageAt (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (S 
     ⌜ρ.rd.raft.raft = γ ∧ ρ.rd.kv.c0 = W64 0⌝ ∗ srvRLogLb ρ.rd.raft A ∗
     ⌜uint.Z i = uint.Z ρ.rd.raft.ai0 + A.length ∧
       imageRestAt ρ.rd.kv γ.boot i (ρ.rd.raft.pre ++ A) D ∧
-      imageStOk (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A)⌝ ∗
+      imageStOk (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A) ∧
+      -- (claim tie A3 G2(a), 2026-12-08) the stored claim is its log's (beside `imageRestAt`)
+      claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+        go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρ.rd.kv (ρ.rd.raft.pre ++ A)⌝ ∗
     (∃ u : Bool, mvcc.api.mvccImage D (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A) u) ∗
     -- (keepfix (c) step 1, (b), 2026-11-28) the stored pair is a committed entry, or the index 0: what the
     -- stopped backend's lock resource said of its meta keys (`metaTMR`'s S5 row), the restart contracts' premise
@@ -521,14 +524,14 @@ instance srvDoneInv_persistent (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : G
 
 /-- **The stop's scope** (2026-11-05, the restart plan's R2c-2; the user's Q2 (b)): the servers
 whose `run`'s deferred shutdown can stop with an image: auth off (with auth on, `Cleanup`'s auth closer
-is the apply thread's, not threaded; and a restart's image after `AuthEnable` is the open gap H) and
-the auto-compactor off, the server's configured retention `AutoCompactionRetention` 0: `NewServer`
-makes a compactor only at a nonzero retention (`server.go`, `num != 0`; `srvStop.censusPart`), so no
-compactor holds a reader of the store at `Cleanup`, which closes the backend before it stops the
-compactor, whose `Stop` does not wait (a stop with a running compactor: the `cmp` removal's Stage C,
-F-d). A fact about the server (its configuration's field, read-only), which `NewServer`'s stop slot
-gives (`srvStop.retention`). Carried in the stop request (`srvStopReq`), not in `run`'s precondition,
-so that every started server's `run` has one spec. (The `cmp` removal's Stage A, 2026-12-06, #84
+is the apply thread's, not threaded; and a restart's image after `AuthEnable` is the open gap H), at
+any compaction retention (M6b-1, 2026-12-10, packet approved by coordinator-E, #84 7580368226: a
+running compactor holds the store's `Rev` right, `mvccRevTok`, persistent, and no reader token, so
+`Cleanup` can close the backend before it stops the compactor, whose `Stop` does not wait, and the
+compactor's later `Rev()` takes only the store's lock; until then also the auto-compactor off, the
+server's configured retention `AutoCompactionRetention` 0, a fact about the server that `NewServer`'s
+stop slot gave, `srvStop.retention`). Carried in the stop request (`srvStopReq`), not in `run`'s
+precondition, so that every started server's `run` has one spec. (The `cmp` removal's Stage A, 2026-12-06, #84
 7448388749: until then `E.authOn = false ∧ E.cmp = false`, no compaction mode, which also excluded a
 store whose clients compacted; the image needs no mode, `apply.cmpOwn` being mode-free. No-mode N3
 m5a, 2026-12-06, design (c), OK coordinator-E #84 7462969780: until then auth off, `E.authOn = false`;
@@ -536,7 +539,7 @@ every server is now built with auth on, `E.authMode = .on γa`, and the scope is
 setting `false`, `ρ.rd.kv.au = false`, under which the auth store never records an enabled state and
 `Cleanup` can close its backend share with no reader in: `auth.authRd_abandon_off`, `stop_authOpen`.) -/
 def srvStop.scope (s : Loc) (ρ : ReqNames) : IProp GF :=
-  iprop(⌜ρ.rd.kv.au = false⌝ ∗ srvCfgFieldAddr s go!"AutoCompactionRetention" ↦□ W64 0)
+  iprop(⌜ρ.rd.kv.au = false⌝)
 
 instance srvStop.scope_persistent (s : Loc) (ρ : ReqNames) :
     Persistent (srvStop.scope (GF := GF) s ρ) := by
@@ -594,11 +597,10 @@ theorem srvStopReqK_wait (K : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames
 the serving readers. -/
 theorem srvStopReq_intro (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (dd : GoString)
     (hoff : ρ.rd.kv.au = false) :
-    srvBootApplied ρ ∗ srvCfgFieldAddr s go!"AutoCompactionRetention" ↦□ W64 0 ∗ srvDataDir s dd ∗
-      srvStopReaders E ⊢ srvStopReq (GF := GF) s E ρ dd := by
+    srvBootApplied ρ ∗ srvDataDir s dd ∗ srvStopReaders E ⊢ srvStopReq (GF := GF) s E ρ dd := by
   unfold srvStopReq srvStop.scope
-  iintro ⟨#Hb, #Hret, #Hdd, Hr⟩
-  iframe Hb Hret Hdd Hr
+  iintro ⟨#Hb, #Hdd, Hr⟩
+  iframe Hb Hdd Hr
   ipureintro; exact hoff
 
 /-- The escrow names only the request names' read side (`ρ.rd`) (R2c-4). -/
@@ -739,7 +741,8 @@ def bootOkRK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft
     (N : Nat) (dir : w64 → List GoString) (σ : StorContents) (Hs : WalHist) (i : w64) (L : List EntryModel)
     (D : backend.Data) (M : GMap Loc MemStorNamesRec) (b : Loc) (t : Option Fs.Ino)
     (Rw : TRow GF := TRow.triv) (Lk : TLink GF := TLink.triv)
-    (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) (hw : Option (WalH GF) := none) : IProp GF :=
+    (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) (hw : Option (WalH GF) := none)
+    (Q : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
   iprop(∃ (bs : bootstrappedServer) (sto : bootstrappedStorage) (bk : bootstrappedBackend)
       (bw : bootstrappedWAL) (bc : bootstrappedCluster) (bv : bootstrappedRaft) (cv : Config)
       (lok : GoInterfaceOk) (γs : MemStorNames) (pv : List Peer) (ps : List w64)
@@ -929,9 +932,9 @@ def bootOkRK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft
         ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn⌝ -∗
         backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
         backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
-        ∀ (Ir' : IProp GF) (W : IProp GF) (b : Loc),
+        ∀ (Ir' : IProp GF) (Q' : w64 → IProp GF) (W : IProp GF) (b : Loc),
           -- (keepfix (c), R1e) the server's meta-keys resource with the raft-term key
-          backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTMR γ.cl π γB P Ir')) b -∗ metaSlot γB P b -∗
+          backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTMR γ.cl π γB P Ir' Q')) b -∗ metaSlot γB P b -∗
           applyMetaAt (γA.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) ∗
     -- the backend of the real instance, with the server's hooks (2026-11-01, J8a-1, approved: and
@@ -973,7 +976,10 @@ def bootOkRK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft
     -- (`backend.newPostK`), from which `NewServer` built the pool (`boot_storageR`)
     -- (B4-R R4 point 3, Q4) at the open's mode tag `t` (`none` plain, `bootOkR`; `some i0` the crash-mode open's)
     "Hnew" ∷ bootNewPoolM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
-      (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) (bootLeft N) d.be D t ∗
+      (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB) (Q γB))) (bootLeft N) d.be D t ∗
+    -- (claim tie step 4, ledger 2026-12-08) the apply thread's half of the backend's claim ghost, at `D`'s claim
+    "Hck" ∷ dghostVar γA.ph.ck (DFrac.own (1 : Qp).half)
+      (claimOfP d.P D) ∗
     -- [R2c] the file is the image (`srvDiskImage`), at the consistent index `i`
     -- (2026-11-01, the user's decision, "bootOk's boot metadata") the boot data's meta keys are the
     -- protocol's initial ones: the consistent index and term stored in `D`'s `Meta` bucket are

@@ -204,7 +204,8 @@ def isKeyBackendGR (b : GoInterface) (View : Qp → Bucket → IProp GF) (RT WT 
       □ ({{ SRh }} (App (Val #(methods bi.ty go!"UnlockForSafeRangeDelete" bi.v)) (Val #()))
         {{ RET #(); SR }}) ∗
       □ ({{ True }} (App (Val #(methods bi.ty go!"ReadTx" bi.v)) (Val #()))
-        {{ (rt : GoInterfaceOk), RET #(GoInterface.ok rt); metaReadTx rt RT }})))
+        {{ (rt : GoInterfaceOk), RET #(GoInterface.ok rt); metaReadTx rt RT }})) ∗
+    bareRdC bi)
 
 instance isKeyBackendGR_persistent {RO : IProp GF} (b : GoInterface) (View : Qp → Bucket → IProp GF)
     (RT WT NC : IProp GF) (r : CmpRecs) (PutOk : Bucket → Puts → GoString → GoString → Prop)
@@ -237,9 +238,9 @@ theorem isKeyBackendGR_noNil {RO : IProp GF} (b : GoInterface) (View : Qp → Bu
   iintro #H
   iunfold isKeyBackendGR at H
   iunfold isKeyBackendGR
-  icases H with ⟨%bi, %Hbi, #Hcrt, #Hrt, #Hbt, #Hfc, #Hsz, #Hszu, #Hwk, #Hcmp⟩
+  icases H with ⟨%bi, %Hbi, #Hcrt, #Hrt, #Hbt, #Hfc, #Hsz, #Hszu, #Hwk, #Hcmp, #Hbare⟩
   iexists bi
-  iframe Hcrt Hrt Hfc Hsz Hszu Hwk Hcmp
+  iframe Hcrt Hrt Hfc Hsz Hszu Hwk Hcmp Hbare
   isplitr
   · ipureintro; exact Hbi
   iintro !> %Φ !> Hpre HΦ
@@ -295,9 +296,9 @@ theorem isKeyBackendGR_ncFalse {RO : IProp GF} (b : GoInterface) (View : Qp → 
   iintro #H
   iunfold isKeyBackendGR at H
   iunfold isKeyBackendG
-  icases H with ⟨%bi, %Hbi, #Hcrt, #Hrt, #Hbt, #Hfc, #Hsz, #Hszu, #Hwk, #Hcmp⟩
+  icases H with ⟨%bi, %Hbi, #Hcrt, #Hrt, #Hbt, #Hfc, #Hsz, #Hszu, #Hwk, #Hcmp, #Hbare⟩
   iexists bi
-  iframe Hbt Hfc Hsz Hszu Hwk Hcmp
+  iframe Hbt Hfc Hsz Hszu Hwk Hcmp Hbare
   isplitr
   · ipureintro; exact Hbi
   isplitr
@@ -402,7 +403,8 @@ def restoreDone (s : Loc) (b : GoInterface) (ti : Loc) (q1 : Qp) (dqb dqi dqc : 
     s.[store, go!"compactMainRev"] ↦{dqc} (r.fin.getD (W64 (-1))) ∗
     s.[store, go!"b"] ↦{dqb} b ∗
     s.[store, go!"kvindex"] ↦{dqi}
-      (interface.mkOk (go.GoType.PointerType treeIndex.ty) #ti : GoInterface))
+      (interface.mkOk (go.GoType.PointerType treeIndex.ty) #ti : GoInterface) ∗
+    pendCost L' [])
 
 /-- **The resume, as `restore()`'s caller provides it**: if the records resume a compaction,
 `s.compactLockfree(sched)` from `Done` ends in `Fin`, whatever it returns (`restore()` only logs the

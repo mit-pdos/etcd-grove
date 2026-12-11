@@ -414,6 +414,255 @@ theorem restModel_clusterImageOk (ps : List w64) (boot : List EntryM) (R : List 
     rw [hl]; rfl
   · rw [hrm]; simp
 
+/-! ## A restart inside the bootstrap batch (F12 (A2), 2026-12-10, coordinator-E #84 7579347796)
+
+`restModelAt c0 b k L` starts from the first `k` boot members (`restBootAt`). The boot entries in `L` validate in turn
+(`boot_valid`, on a shadow state with `boot_step`'s invariant and the same buckets: the buckets of a conf entry are a
+function of the buckets) and put back the boot member at their node, so after the first `n` boot entries the members
+are the first `max k n` boot members' (`restModelAt_window`), and once `L` holds the boot log `restModelAt` is
+`restModel` (`restModelAt_catch`). -/
+
+/-- The boot facts of a prefix of the boot log. -/
+theorem srvBootLogOk_take (ps : List w64) (b : List EntryM) (n : Nat) (h : srvBootLogOk ps b) :
+    srvBootLogOk (ps.take n) (b.take n) := by
+  obtain ⟨hlen, hlt, hk⟩ := h
+  unfold srvBootLogOk
+  refine ⟨by simp [List.length_take, hlen], ?_, fun k e he => ?_⟩
+  · have := Nat.min_le_right n b.length
+    rw [List.length_take]; omega
+  · rw [List.getElem?_take] at he
+    split at he
+    · next hkn =>
+      obtain ⟨h1, h2, h3, m, hd, hm, hp⟩ := hk k e he
+      refine ⟨h1, h2, h3, m, hd, hm, ?_⟩
+      rw [List.getElem?_take, if_pos hkn]; exact hp
+    · cases he
+
+/-- The boot members' URL facts of a prefix of the boot log. -/
+theorem bootURLsOk_take (b : List EntryM) (n : Nat) (h : bootURLsOk b) : bootURLsOk (b.take n) := by
+  have hs : List.Sublist (bootMembers (b.take n)) (bootMembers b) := by
+    unfold bootMembers; exact (List.take_sublist n b).filterMap _
+  unfold bootURLsOk at h ⊢
+  exact ⟨fun mm hmm => h.1 mm (hs.subset hmm), h.2.sublist hs⟩
+
+/-- A boot member is a boot entry's change's member, under its node. -/
+theorem memBoot_some_saved (ps : List w64) (T : List EntryM)
+    (hbcc : ∀ e ∈ T, ∀ cc, ccDecodeV1 e.Data' = some cc → ccAddOk (GMap.listToSet ps) cc)
+    (f : w64) (mm : apply.MemberM) (hl : (memBoot T).lookup f = some mm) :
+    ∃ e ∈ T, ∃ cc, ccDecodeV1 e.Data' = some cc ∧ cc.nodeId = f ∧ mm = membership.ccMemberAt cc := by
+  obtain ⟨e, he, cc, hd, rfl⟩ := memBoot_lookup_some T f mm hl
+  exact ⟨e, he, cc, hd, (memOk_memBoot ps T hbcc f _ hl).1, rfl⟩
+
+/-- The boot members of a sub-list are the list's, its saved ids distinct. -/
+theorem memBoot_mono (ps : List w64) (T T' : List EntryM) (hsub : ∀ e ∈ T', e ∈ T)
+    (hndT : ((bootSaved T).map (·.id)).Nodup)
+    (hbcc : ∀ e ∈ T', ∀ cc, ccDecodeV1 e.Data' = some cc → ccAddOk (GMap.listToSet ps) cc)
+    (f : w64) (mm : apply.MemberM) (hl : (memBoot T').lookup f = some mm) :
+    (memBoot T).lookup f = some mm := by
+  obtain ⟨e, he, cc, hd, rfl, rfl⟩ := memBoot_some_saved ps T' hbcc f mm hl
+  exact memBoot_lookup T hndT e (hsub e he) cc hd
+
+/-- A boot member's id is a saved one. -/
+theorem memBoot_some_mem (ps : List w64) (T : List EntryM)
+    (hbcc : ∀ e ∈ T, ∀ cc, ccDecodeV1 e.Data' = some cc → ccAddOk (GMap.listToSet ps) cc)
+    (f : w64) (mm : apply.MemberM) (hl : (memBoot T).lookup f = some mm) :
+    f ∈ (bootSaved T).map (·.id) := by
+  obtain ⟨e, he, cc, hd, rfl, -⟩ := memBoot_some_saved ps T hbcc f mm hl
+  exact List.mem_map.2 ⟨membership.ccMemberAt cc, List.mem_filterMap.2 ⟨e, he, by simp [hd]⟩, rfl⟩
+
+/-- The first start's buckets, with no member: `bootInv` before any boot entry. -/
+theorem bootInv_start (ps : List w64) : bootInv ps [] (⟨restBootBk, ∅⟩ : apply.RestM) := by
+  refine ⟨fun id mm h => by simp at h, fun k v => ?_, ?_⟩
+  · simp [memBktOf, restBootBk, GMap.lookup_insert_eq_iff, bootSaved]
+  · simp [restBootBk, GMap.lookup_insert_eq_iff]
+
+/-- **The boot entries `Q` after `P` bring a restart's members to the boot members of `T`**: from members that are
+`T`'s except at nodes `Q` adds (absent there), each boot `AddNode` validates (`boot_valid` on the shadow `r1`, which has
+`boot_step`'s invariant and the same buckets) and puts back `T`'s member at its node. -/
+theorem bootFold_at (ps : List w64) (T : List EntryM) (hndT : ((bootSaved T).map (·.id)).Nodup)
+    (P Q : List EntryM) (hQT : ∀ e ∈ Q, e ∈ T)
+    (hall : ∀ e ∈ Q, e.Type' = W32 1 ∧ 0 < uint.Z e.Index' ∧
+      ∃ cc, ccDecodeV1 e.Data' = some cc ∧ ccAddOk (GMap.listToSet ps) cc)
+    (hnd : ((bootSaved (P ++ Q)).map (·.id)).Nodup) (hurl : bootURLsOk (P ++ Q))
+    (r1 r2 : apply.RestM) (h1 : bootInv ps P r1) (hbk : r2.bk = r1.bk)
+    (hm : ∀ f, r2.mem.lookup f = (memBoot T).lookup f ∨
+      (r2.mem.lookup f = none ∧ f ∈ (bootSaved Q).map (·.id))) :
+    (Q.foldl (fun r e => restEntry (W64 0) (EntryModel.ofM e) r) r2).bk =
+        (Q.foldl (fun r e => restEntry (W64 0) (EntryModel.ofM e) r) r1).bk ∧
+      ∀ f, (Q.foldl (fun r e => restEntry (W64 0) (EntryModel.ofM e) r) r2).mem.lookup f =
+        (memBoot T).lookup f := by
+  induction Q generalizing P r1 r2 with
+  | nil =>
+    refine ⟨hbk, fun f => ?_⟩
+    rcases hm f with h | ⟨-, h⟩
+    · exact h
+    · simp [bootSaved] at h
+  | cons e Q ih =>
+    simp only [List.foldl_cons]
+    obtain ⟨hty, hidx, cc, hd, hok⟩ := hall e List.mem_cons_self
+    -- `boot_fold`'s facts about what is saved before `e`
+    have hPe : P ++ e :: Q = (P ++ [e]) ++ Q := by simp
+    have hsv : bootSaved (P ++ e :: Q) = bootSaved P ++ membership.ccMemberAt cc :: bootSaved Q := by
+      rw [hPe, bootSaved_append, bootSaved_append, bootSaved_single e cc hd]; simp
+    have hnd0 := hnd
+    have hurl0 := hurl
+    rw [hsv, List.map_append, List.map_cons] at hnd
+    have hndP : ((bootSaved P).map (·.id)).Nodup := (List.nodup_append.1 hnd).1
+    have hnew : cc.nodeId ∉ (bootSaved P).map (·.id) := by
+      intro hm'
+      exact (List.nodup_append.1 hnd).2.2 _ hm' _ List.mem_cons_self rfl
+    obtain ⟨hu, hpw⟩ := hurl
+    have hpw' : ((bootSaved (P ++ e :: Q)).map (·.peerURLs)).Pairwise
+        (fun a b => ∀ u ∈ a, u ∉ b) := by
+      rw [bootSaved_peerURLs, List.pairwise_map]; exact hpw
+    have huS : ∀ mm ∈ bootSaved (P ++ e :: Q), ∀ u ∈ mm.peerURLs, utf8Valid u := by
+      intro mm hmm u hu'
+      have : mm.peerURLs ∈ (bootMembers (P ++ e :: Q)).map (·.peerURLs) := by
+        rw [← bootSaved_peerURLs]; exact List.mem_map.2 ⟨mm, hmm, rfl⟩
+      obtain ⟨mm', hmm', he⟩ := List.mem_map.1 this
+      exact hu mm' hmm' u (he ▸ hu')
+    rw [hsv, List.map_append, List.map_cons, List.pairwise_append] at hpw'
+    have hu0 : ∀ mm ∈ bootSaved P, ∀ u ∈ mm.peerURLs, utf8Valid u :=
+      fun mm hmm => huS mm (by rw [hsv]; exact List.mem_append_left _ hmm)
+    have hdisj : ∀ mm ∈ bootSaved P, ∀ u ∈ mm.peerURLs,
+        u ∉ (membership.ccMemberOf cc.context).peerURLs :=
+      fun mm hmm u hu' => hpw'.2.2 _ (List.mem_map.2 ⟨mm, hmm, rfl⟩) _ List.mem_cons_self u hu'
+    have hv : membership.ccValidOn r1.bk cc = true := boot_valid ps P r1 h1 cc hok hnew hndP hu0 hdisj
+    have hv2 : membership.ccValidOn r2.bk cc = true := by rw [hbk]; exact hv
+    -- `e`'s step on a state whose buckets it validates on: its member put in
+    have hstep : ∀ r : apply.RestM, membership.ccValidOn r.bk cc = true →
+        restEntry (W64 0) (EntryModel.ofM e) r =
+          ({ r with mem := r.mem.insert cc.nodeId (membership.ccMemberAt cc) } : apply.RestM).putIn
+            go!"members" (apply.memberKey cc.nodeId) (apply.memberEnc (membership.ccMemberAt cc)) := by
+      intro r hvr
+      have htyne : (EntryModel.ofM e).typ ≠ W32 0 := by
+        simp only [EntryModel.ofM, hty]; decide
+      have hv3 : decide (uint.Z (W64 0) < uint.Z (EntryModel.ofM e).index) = true := by
+        simp only [EntryModel.ofM]; simpa using hidx
+      unfold restEntry
+      rw [if_neg htyne]
+      simp only [EntryModel.ofM, hd]
+      unfold ccRest
+      rw [if_pos ⟨hv3, hvr⟩, if_pos hok.1]
+    refine ih (P ++ [e]) (fun e' he' => hQT e' (List.mem_cons_of_mem _ he'))
+      (fun e' he' => hall e' (List.mem_cons_of_mem _ he')) (hPe ▸ hnd0) (hPe ▸ hurl0) _ _
+      (boot_step ps P e r1 h1 hty hidx cc hd hok hnew hndP hu0 hdisj) ?_ ?_
+    · rw [hstep r1 hv, hstep r2 hv2]
+      simp only [apply.RestM.putIn_bk, hbk]
+    · intro f
+      rw [hstep r2 hv2, apply.RestM.putIn_mem]
+      simp only [GMap.lookup_insert_eq_iff]
+      split
+      · next hf =>
+        left; rw [← hf, memBoot_lookup T hndT e (hQT e List.mem_cons_self) cc hd]
+      · next hf =>
+        rcases hm f with h | ⟨hn, hin⟩
+        · exact Or.inl h
+        · refine Or.inr ⟨hn, ?_⟩
+          have hsvc : bootSaved (e :: Q) = membership.ccMemberAt cc :: bootSaved Q := by
+            simp [bootSaved, hd]
+          rw [hsvc, List.map_cons] at hin
+          rcases List.mem_cons.1 hin with h | h
+          · exact absurd h.symm hf
+          · exact h
+
+/-- The boot log's entries, from `srvBootLogOk` and the boot policy. -/
+theorem srvBootLog_all (ps : List w64) (b : List EntryM) (hps : srvBootLogOk ps b)
+    (hbcc : ∀ e ∈ b, ∀ cc, ccDecodeV1 e.Data' = some cc → ccAddOk (GMap.listToSet ps) cc) :
+    ∀ e ∈ b, e.Type' = W32 1 ∧ 0 < uint.Z e.Index' ∧
+      ∃ cc, ccDecodeV1 e.Data' = some cc ∧ ccAddOk (GMap.listToSet ps) cc := by
+  intro e he
+  obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem he
+  obtain ⟨-, -, hkk⟩ := hps
+  obtain ⟨-, hix, hty, cc, hd, -, -⟩ := hkk k _ (List.getElem?_eq_getElem hk)
+  exact ⟨hty, by rw [hix]; omega, cc, hd, hbcc _ he cc hd⟩
+
+/-- The saved ids of a prefix of the boot log are distinct. -/
+theorem bootSaved_take_nodup (b : List EntryM) (j : Nat) (h : ((bootSaved b).map (·.id)).Nodup) :
+    ((bootSaved (b.take j)).map (·.id)).Nodup := by
+  have hs : List.Sublist (bootSaved (b.take j)) (bootSaved b) := by
+    unfold bootSaved; exact (List.take_sublist j b).filterMap _
+  exact h.sublist (hs.map _)
+
+/-- (F12 (A2)) **The members inside the bootstrap batch**: after the first `n` boot entries, from the first `k` boot
+members, the in-memory members are the first `max k n` boot members'. -/
+theorem restModelAt_window (ps : List w64) (b : List EntryM) (k n : Nat)
+    (hps : srvBootLogOk ps b) (hnd : ps.Nodup) (hurl : bootURLsOk b)
+    (hbcc : ∀ e ∈ b, ∀ cc, ccDecodeV1 e.Data' = some cc → ccAddOk (GMap.listToSet ps) cc) :
+    (restModelAt (W64 0) b k ((b.take n).map EntryModel.ofM)).mem = memBoot (b.take (max k n)) := by
+  have hndS : ((bootSaved b).map (·.id)).Nodup := by rw [bootSaved_ids ps b hps]; exact hnd
+  have hall := srvBootLog_all ps b hps hbcc
+  have hbt : ∀ j, ∀ e ∈ b.take j, ∀ cc, ccDecodeV1 e.Data' = some cc → ccAddOk (GMap.listToSet ps) cc :=
+    fun j e he => hbcc e (List.mem_of_mem_take he)
+  have hm : ∀ f, (restBootAt b k).mem.lookup f = (memBoot (b.take (max k n))).lookup f ∨
+      ((restBootAt b k).mem.lookup f = none ∧ f ∈ (bootSaved (b.take n)).map (·.id)) := by
+    intro f
+    rw [show (restBootAt b k).mem = memBoot (b.take k) from rfl]
+    cases hl : (memBoot (b.take k)).lookup f with
+    | some mm =>
+      exact Or.inl (memBoot_mono ps _ _
+        (fun e he => (List.take_sublist_take_left (Nat.le_max_left k n)).subset he)
+        (bootSaved_take_nodup b _ hndS) (hbt k) f mm hl).symm
+    | none =>
+      cases hl' : (memBoot (b.take (max k n))).lookup f with
+      | none => exact Or.inl rfl
+      | some mm =>
+        refine Or.inr ⟨rfl, ?_⟩
+        have hin := memBoot_some_mem ps _ (hbt _) f mm hl'
+        by_cases hkn : k ≤ n
+        · rwa [Nat.max_eq_right hkn] at hin
+        · rw [Nat.max_eq_left (by omega : n ≤ k), hl] at hl'
+          cases hl'
+  obtain ⟨-, hmem⟩ := bootFold_at ps (b.take (max k n)) (bootSaved_take_nodup b _ hndS) [] (b.take n)
+    (fun e he => (List.take_sublist_take_left (Nat.le_max_right k n)).subset he)
+    (fun e he => hall e (List.mem_of_mem_take he))
+    (by rw [List.nil_append]; exact bootSaved_take_nodup b n hndS)
+    (by rw [List.nil_append]; exact bootURLsOk_take b n hurl)
+    ⟨restBootBk, ∅⟩ (restBootAt b k) (bootInv_start ps) rfl hm
+  apply GMap.ext
+  intro f
+  unfold restModelAt
+  rw [List.foldl_map]
+  exact hmem f
+
+/-- (F12 (A2)) **Once the log holds the boot log, `restModelAt` is `restModel`** (whatever `k`), under the boot log's
+facts (each boot entry validates in turn and puts back its boot member). -/
+theorem restModelAt_catch (ps : List w64) (b : List EntryM) (k : Nat) (R : List EntryModel)
+    (hps : srvBootLogOk ps b) (hnd : ps.Nodup) (hurl : bootURLsOk b)
+    (hbcc : ∀ e ∈ b, ∀ cc, ccDecodeV1 e.Data' = some cc → ccAddOk (GMap.listToSet ps) cc) :
+    restModelAt (W64 0) b k (b.map EntryModel.ofM ++ R) = restModel (W64 0) b (b.map EntryModel.ofM ++ R) := by
+  have hndS : ((bootSaved b).map (·.id)).Nodup := by rw [bootSaved_ids ps b hps]; exact hnd
+  have hall := srvBootLog_all ps b hps hbcc
+  have hext : ∀ x y : apply.RestM, x.bk = y.bk → x.mem = y.mem → x = y := by
+    intro x y h1 h2
+    obtain ⟨a, m1⟩ := x
+    obtain ⟨c, m2⟩ := y
+    change a = c at h1
+    change m1 = m2 at h2
+    subst h1; subst h2; rfl
+  have hmAt : ∀ f, (restBootAt b k).mem.lookup f = (memBoot b).lookup f ∨
+      ((restBootAt b k).mem.lookup f = none ∧ f ∈ (bootSaved b).map (·.id)) := by
+    intro f
+    rw [show (restBootAt b k).mem = memBoot (b.take k) from rfl]
+    cases hl : (memBoot (b.take k)).lookup f with
+    | some mm =>
+      exact Or.inl (memBoot_mono ps b _ (fun e he => List.mem_of_mem_take he) hndS
+        (fun e he => hbcc e (List.mem_of_mem_take he)) f mm hl).symm
+    | none =>
+      cases hl' : (memBoot b).lookup f with
+      | none => exact Or.inl rfl
+      | some mm => exact Or.inr ⟨rfl, memBoot_some_mem ps b hbcc f mm hl'⟩
+  have hnd' : ((bootSaved ([] ++ b)).map (·.id)).Nodup := by rw [List.nil_append]; exact hndS
+  have hurl' : bootURLsOk ([] ++ b) := by rw [List.nil_append]; exact hurl
+  obtain ⟨hb1, hm1⟩ := bootFold_at ps b hndS [] b (fun e he => he) hall hnd' hurl'
+    ⟨restBootBk, ∅⟩ (restBootAt b k) (bootInv_start ps) rfl hmAt
+  obtain ⟨hb2, hm2⟩ := bootFold_at ps b hndS [] b (fun e he => he) hall hnd' hurl'
+    ⟨restBootBk, ∅⟩ (restBoot b) (bootInv_start ps) rfl (fun f => Or.inl rfl)
+  unfold restModelAt restModel
+  rw [List.foldl_append, List.foldl_append, List.foldl_map, List.foldl_map]
+  congr 1
+  exact hext _ _ (hb1.trans hb2.symm) (GMap.ext fun f => (hm1 f).trans (hm2 f).symm)
+
 /-- **`membership.clusterImageOk_restModel.spec`, proved** (crk-noax, 2026-12-05; a trust-boundary
 axiom until then): the committed log extends the boot log (`srvRaftLogInv`'s `srvRLogLb` of it, the
 lengths), so it is `boot ++ R` with `R`'s entries above `0` (`srvIdxOkW`), and

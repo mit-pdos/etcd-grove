@@ -1325,3 +1325,9 @@ D30. **`Net.dbIn` names its receiver** (F4): `Net.dbIn : w64 → w64 → IProp G
    `recvd ν id m`, `raftOk ν id`'s `Process`, `saveOk ν lid sd`, `trCfg`, `net_alloc`,
    `recvChanAt`, `newSnapshotHandler` follow, and `EtcdServer.Process` takes the member's own
    `recvd`. Generation-independent (made at `SaveDBFrom`'s directory fsync). (`repair5-crash.md` F4.)
+D31. **mvcc's `Rev` pool on main's slot partition** (M6b-1, coordinator-E #84 7580368226): SpecPlan's carve of `mvccRevN`
+   storage slots out of the store's readers (`mvccReaderN_eq = mvccTokN + mvccOwnN + mvccRevN`, `kbBareSlot`, the Restore
+   swap) does not fit main's partition, which has the backend's `2 ^ 28` thread pool and the auth share: the carve is 138
+   readers short of the server's `srvRevokePoolN + 2`. Main realizes `mvccRevTok` with the store's spare `s.mu`/`s.revMu`
+   slots and a per-call loan of `readTx.mu` from the backend's `rdPool` (level 0), `mvccClosed_rest.law` unchanged.
+   SpecPlan converges to that (option (ii)) when its mvcc API is next revised.

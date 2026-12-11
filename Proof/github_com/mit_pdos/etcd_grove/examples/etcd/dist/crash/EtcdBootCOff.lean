@@ -58,7 +58,8 @@ quantified over the protocol registry `π` and the bootstrap log `boot` the proo
   cases (hNS H1, 2026-12-07: until then one hypothesis `hNS` over every directory state; its `stopped` case is proved,
   `NewServer.arm_law_gen_stopped`; one-spec M3, 2026-12-06; until then `NewServer.crashAware_dist.law`) (law now,
   crash-aware later: the user's decision);
-* `hServe`: `Serve_dist.specCanon` (a draft definition: no axiom or proof asserts it yet);
+* `hServe`: `Serve_dist.specCanonOffNone` (`Serve_dist.specCanon`'s instance at auth off, `.none`, no workload; proved
+  over `kvNR.law` by `Serve_dist.specCanonOffNone_of_kvNR`);
 * `hCrashC`: `bootstrap.specCrashContract` (proved by S5, the server Link's `wp_bootstrapCrashContract`);
 * `hBK`: `bootstrap.firstK.law` (hNS H3, 2026-12-07; coordinator-E #84 7469560227 Q1), the first start's crash-mode
   contract over the keep slot at the dist shape, for `(gen, fresh)`'s `bootContract` (`bootstrapContractK`); open law,
@@ -101,7 +102,7 @@ theorem etcdBootCOff_holds [GoGlobalContext] [lctx : GoLocalContext] [sem : go.S
           (memberCrash.memberKbcOf (memberIdD d i) (bkImage.KeepBc (G := G))))
         (.crashed w)) →
     (∀ [π : NetProtoGS] (L : GooseLocalGS etcdDistGF),
-      Serve_dist.specCanon (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) →
+      Serve_dist.specCanonOffNone (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) →
     (∀ (L : GooseLocalGS etcdDistGF), ∀ [MemStorReg etcdDistGF],
       bootstrap.specCrashContract (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) →
     (∀ [π : NetProtoGS] (L : GooseLocalGS etcdDistGF), ∀ [MemStorReg etcdDistGF],
@@ -158,7 +159,7 @@ theorem etcdBootCOff_holds [GoGlobalContext] [lctx : GoLocalContext] [sem : go.S
       ⟨hlog, by rw [hlmc, hlm], hcmpc, hcret, hinj⟩) $$ Hreg [Hcf] [Hetcd] [Hcs] [Hsl] Hn
     with ⟨%ρ, HO, HN⟩
   · iexact Hcf
-  · rw [hlm]; simp only [ne_eq, not_true_eq_false, decide_false, Bool.false_eq_true, ↓reduceIte]; iexact Hetcd
+  · iexact Hetcd
   · iexact Hcs
   · iexact Hsl
   have hsl : (servers d σs).length = d.members.length := by simp [servers, Hσs.1]

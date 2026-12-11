@@ -645,13 +645,13 @@ theorem setup_reply_enable (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (conn :
     isplitr
     · ipureintro; exact ⟨hLs, hLr⟩
     have hx : (kvRaftOfOn ρ.kv.c0 ρ.kv.ch0 (srvAuthSt0, ρ.kv.log0, []) (L ++ [e])).1 = setupSt r := by
-      show kvAuth ρ.kv (L ++ [e]) = _
+      rw [← kvAuth_unmasked]
       rw [hsnoc]; refine hset.trans ?_; rw [hr]
     isplitl []
     · rw [← hx]; iexact Hst
     iexists L ++ [e]
     iframe HLe
-    ipureintro; exact hx
+    ipureintro; rw [kvAuth_unmasked]; exact hx
   · imod (setup_reply_like ρ γz L Ek h1 h2 hen) $$ Hc Hn Hlb with Hl
     icases Hl with %hl
     have hsame : adminNext (apply.withHeader irrAuthEnable hm) (kvAuth ρ.kv L) =

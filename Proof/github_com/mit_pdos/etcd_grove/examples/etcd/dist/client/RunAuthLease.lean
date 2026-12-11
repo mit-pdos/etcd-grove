@@ -167,7 +167,7 @@ theorem RunAuthLease.wp_proof
   (try wp_auto)
   wp_apply (wp_newClient _ [a0] V Htb (plainEndpoints_singleton _ (hpe a0 hx0m))) $$ [$Hlt] as %cl %cerr ⟨Hlt, Hcl⟩
   · iframe #
-  icases Hcl with (⟨%Hcerr, #Hnc, #Hnp, #Hcfg⟩ | %Hcfail)
+  icases Hcl with (⟨%Hcerr, #Hnc, #Htk, #Hnp, #Hcfg⟩ | %Hcfail)
   rotate_left
   · obtain ⟨Hcerr, -⟩ := Hcfail
     cases cerr with
@@ -178,7 +178,7 @@ theorem RunAuthLease.wp_proof
     (try wp_auto)
     iapply HΦ; iframe Hlt
   subst Hcerr
-  ihave ⟨%cfg0, #Hu0, %hP0⟩ := anonCli_of_new cl a0 V $$ [Hnc Hnp Hcfg]
+  ihave ⟨%cfg0, #Hu0, %hP0⟩ := anonCli_of_new cl a0 V Γ $$ [Hnc Htk Hnp Hcfg]
   · iframe #
   (try wp_auto)
   -- `auth.SetUp(cli)` through `a0`, the set-up puts offered from the cell
@@ -274,7 +274,7 @@ theorem RunAuthLease.wp_proof
   (try wp_auto)
   wp_apply (wp_newClient _ [au] V Htb (plainEndpoints_singleton _ (hpe au hxum))) $$ [$Hlt] as %bcl %berr ⟨Hlt, Hbc⟩
   · iframe #
-  icases Hbc with (⟨%Hberr, #Hbnc, #Hbnp, #Hbcfg⟩ | %Hbfail)
+  icases Hbc with (⟨%Hberr, #Hbnc, #Hbtk, #Hbnp, #Hbcfg⟩ | %Hbfail)
   rotate_left
   · obtain ⟨Hberr, -⟩ := Hbfail
     cases berr with
@@ -285,7 +285,7 @@ theorem RunAuthLease.wp_proof
     (try wp_auto)
     iapply HΦ; iframe Hlt
   subst Hberr
-  ihave ⟨%bcfg, #Hbu, %hPb⟩ := anonCli_of_new bcl au V $$ [Hbnc Hbnp Hbcfg]
+  ihave ⟨%bcfg, #Hbu, %hPb⟩ := anonCli_of_new bcl au V Γ $$ [Hbnc Hbtk Hbnp Hbcfg]
   · iframe #
   (try wp_auto)
   -- `lz, ok := grantPut(root, zKey)`: root's lease `Lz` on `z/lease` at `a0` (`fixZD`)
@@ -300,7 +300,7 @@ theorem RunAuthLease.wp_proof
   · iunfold authFloorD at Hfdu; icases Hfdu with ⟨#H, -⟩; iexact H
   ihave #Hpubv : auth.authPubLbM (.on (Γ.au midv)) mv $$ []
   · iunfold authFloorD at Hfdv; icases Hfdv with ⟨#H, -⟩; iexact H
-  ihave #Hgor := cell_grantWriteAuD Γ.kv γc (principalOf rcfg) (W64 9000000000) Lset (by decide) hlm $$ Hinv
+  ihave #Hgor := cell_grantWriteAuD Γ.kv γc (principalOf rcfg) (W64 946080000) Lset (by decide) hlm $$ Hinv
   ihave HFz := fixZD Γ.kv γc (principalOf rcfg) Lset $$ [Hinv Hp0]
   · iframe #
   wp_apply (wp_grantPut rcl a0 zK V Γ mid0 rcfg γR Lset m0 (gsHas γc) (fun _ => psAtLeast γc 1)
@@ -321,7 +321,7 @@ theorem RunAuthLease.wp_proof
   -- `lu, ok := grantPut(ucli, aKey)`: u's lease `Lu` on `a/lease` at `au` (`fixAD`)
   iunfold psAtLeast at HpsZ
   icases HpsZ with ⟨%ps1, #Hps1, %hps1⟩
-  ihave #Hgou := cell_grantWriteAuD Γ.kv γc (principalOf ucfg) (W64 9000000000) Lset (by decide) hlm $$ Hinv
+  ihave #Hgou := cell_grantWriteAuD Γ.kv γc (principalOf ucfg) (W64 946080000) Lset (by decide) hlm $$ Hinv
   ihave HFa := fixAD Γ.kv γc γz hs Lset rr hadm hst lz hlz0 ps1 hps1 $$ [Hinv Hps1 Hfz]
   · iframe #
   wp_apply (wp_grantPut ucl au aK V Γ midu ucfg γR Lset mu (gsHas γc) (fun _ => psAtLeast γc 2)
@@ -400,7 +400,7 @@ theorem RunAuthLease.wp_proof
     simp [TxnModel.empty, leaseTxn]
   (try wp_auto)
   wp_apply (wp_Commit ucl uapi tp [au] V Γ ucfg γR Lset tctx tcd none ⟨leaseTxn tK lu, false, true, false⟩
-      (psAtLeast γc 3) hau hauth hγR (outTokOk_none _)) $$ [$Hlt Hobj] as %tresp %terr ⟨Hlt, Ht⟩
+      (psAtLeast γc 3) hauth hγR (outTokOk_none _)) $$ [$Hlt Hobj] as %tresp %terr ⟨Hlt, Ht⟩
   · iframe Hobj; iframe #
     isplitl []
     · ipureintro; exact htin
@@ -434,7 +434,7 @@ theorem RunAuthLease.wp_proof
   (try wp_auto)
   -- `ownLease(vcli)`: v's own lease at `av`, holding no key (its grant recorded in the cell's `gs` only); its
   -- lessor lower bound at v's member is what `foreign`'s calls there take
-  ihave #Hgov := cell_grantWriteAuD Γ.kv γc (principalOf vcfg) (W64 9000000000) Lset (by decide) hlm $$ Hinv
+  ihave #Hgov := cell_grantWriteAuD Γ.kv γc (principalOf vcfg) (W64 946080000) Lset (by decide) hlm $$ Hinv
   wp_apply (wp_ownLease vcl av V Γ midv vcfg γR Lset mv (gsHas γc) hau hls hauth hlm hγR hAs) $$ [$Hlt]
     as %okv ⟨Hlt, Hov⟩
   · iframe #
@@ -466,7 +466,7 @@ theorem RunAuthLease.wp_proof
   ihave ⟨%mu', -, #Hlbu, -⟩ := lease.leaseLiveFrom_lb (Γ.ls midu) iu lu lul $$ Hlvu
   ihave #HnoA := noAuth_refutesD Γ γR mid0 Lset m0 γz hs rr hadm hst $$ HkvI Hfz Hfd0
   ihave #HnoB := noAuth_refutesD Γ γR midu Lset mu γz hs rr hadm hst $$ HkvI Hfz Hfdu
-  ihave #HgoN := cell_grantWriteAuD Γ.kv γc none (W64 9000000000) Lset (by decide) hlm $$ Hinv
+  ihave #HgoN := cell_grantWriteAuD Γ.kv γc none (W64 946080000) Lset (by decide) hlm $$ Hinv
   ihave #HrvA := revokeLu_updateD Γ.kv γc γz hs Lset Lset rr none go!"anon" lz lu ps3 hps3 hlu0
     (List.prefix_refl _) hadm hst (userOk_none_akUser _) (Or.inl rfl) $$ [Hinv HlbU Hps3 Hfz]
   · iframe #
@@ -583,7 +583,7 @@ theorem RunAuthLease.wp_proof
     simp [TxnModel.empty, leaseTxn]
   (try wp_auto)
   wp_apply (wp_Commit ucl uapi tp3 [au] V Γ ucfg γR Lset xctx xcd none ⟨leaseTxn xK lz, false, true, false⟩
-      (fun _ => iprop(False)) hau hauth hγR (outTokOk_none _)) $$ [$Hlt Hobj3] as %xresp %xerr ⟨Hlt, Hx⟩
+      (fun _ => iprop(False)) hauth hγR (outTokOk_none _)) $$ [$Hlt Hobj3] as %xresp %xerr ⟨Hlt, Hx⟩
   · iframe Hobj3; iframe #
     isplitl []
     · ipureintro; exact htin'
@@ -700,7 +700,7 @@ theorem RunAuthLease.wp_proof
   ihave #Hnil := optsAt_nil (GF := GF)
   ihave Hres := optsAt_res slice.nil [] iprop(True) $$ Hnil
   wp_apply (wp_Get rcl rapi [a0] V Γ rcfg γR Lset gctx gcd none zK slice.nil [] iprop(True) (cellSeen γc ps1 0)
-      hau hauth hγR (outTokOk_none _)) $$ [$Hlt $Hres] as %gresp %gerr ⟨Hlt, -, Hgo⟩
+      hauth hγR (outTokOk_none _)) $$ [$Hlt $Hres] as %gresp %gerr ⟨Hlt, -, Hgo⟩
   · iframe #
     isplitl []
     · itrivial

@@ -74,8 +74,8 @@ theorem kvMember_elim (ρ : ReqNames) (E₀ : apply.AEnv GF) :
 theorem srvDirErr_solo : ⊢ srvDirErr (GF := GF) .solo := by
   unfold srvDirErr; exact .rfl
 
-theorem srvDirRun_solo (γ : SrvRaft) (id : w64) (dd : GoString) (γrn : RNNames GF) :
-    ⊢ srvDirRun (GF := GF) .solo γ id dd γrn := by
+theorem srvDirRun_solo (ds : DirState) (γ : SrvRaft) (id : w64) (dd : GoString) (γrn : RNNames GF) :
+    ⊢ srvDirRun (GF := GF) .solo ds γ id dd γrn := by
   unfold srvDirRun; exact .rfl
 
 /-- `startKV` is `restartKV` at every applied log, under `kvMember`'s facts. -/
@@ -133,7 +133,7 @@ theorem NewServer.wp_proof_stopped (hR : NewServer.specRAt (GF := GF) (hG := hG)
   obtain ⟨Hvoff, Hbnd, Hrb, Hbuq, Hdisk⟩ := henv
   iunfold MemberDir.cfgOk at Hcfg
   icases Hcfg with ⟨%hc1, %hc2, %hc3, %hc4, #Hfg, #Hlcp, #Hzlg, #Hcfgro⟩
-  obtain ⟨Hbco, -, Hcbl, Hmrb, Hmto, Hrnc, Hmmap, Hfnc, Hdwd, -, Hfgp⟩ := hc1
+  obtain ⟨Hbco, -, Hcbl, Hmrb, Hmto, Hrnc, Hmtc, Hmmap, Hfnc, Hdwd, -, Hfgp⟩ := hc1
   obtain ⟨Hcb, Hatok, Hlbc⟩ := hc2
   rw [Hau] at Hlbc
   obtain ⟨HρRaft, Hrule, Hblen, HpU, HfU, HfC⟩ := hc3
@@ -154,10 +154,10 @@ theorem NewServer.wp_proof_stopped (hR : NewServer.specRAt (GF := GF) (hG := hG)
   have h' := hR cfg U γ id ρ w.ρo E₀ N (fun _ => srvFloorFact E₀) γn dir m w.S w.σ w.i w.A w.D w.mb w.M γl γa
     HρRaft HrN Hrule Hnsm Hc0 Hch0 Hau Hlmr Hlog0 Hcbl Hmrb Hmto
     -- (the `cmp` removal's Stage A1) the auto-compactor off: a stop's image restarts with retention 0
-    -- (`bootContract`'s stopped case, Stage B′)
-    Hret0
+    -- (`bootContract`'s stopped case, Stage B′); the restart takes the compactor's slot (M6b-1 step 4)
+    (v3compactor.bootCfg_off _ _ _ Hret0)
     HNx0 Hbnd Hrb HrbN Hblen
-    Hpfx rfl Hfgp Hdirok HpU HfU HfC Hrnc Hrdirs Hatok Hlbc Hbco Hfnc Hdwd Hbwb
+    Hpfx rfl Hfgp Hdirok HpU HfU HfC Hrnc Hmtc Hrdirs Hatok Hlbc Hbco Hfnc Hdwd Hbwb
   iapply h' $$ [-HΦ HR]
   · isplitl [Hlslot]
     · iexact Hlslot
@@ -202,7 +202,7 @@ theorem NewServer.wp_proof_stopped (hR : NewServer.specRAt (GF := GF) (hG := hG)
   · iapply srvLeaseRun_stopped srv E m γ.vs w D' $$ Hls
   isplitl [Hsk]
   · iexact Hsk
-  iapply (srvDirRun_solo (GF := GF) γ id cfg.DataDir' γrn)
+  iapply (srvDirRun_solo (GF := GF) _ γ id cfg.DataDir' γrn)
 
 /-! ### The proof -/
 
@@ -306,7 +306,7 @@ theorem NewServer.wp_proof_fresh (hF : NewServer.specGAtA (GF := GF) (hG := hG))
   obtain ⟨Hvoff, Hbnd, Hrb, Hbuq, Hdisk⟩ := henv
   iunfold MemberDir.cfgOk at Hcfg
   icases Hcfg with ⟨%hc1, %hc2, %hc3, %hc4, #Hfg, #Hlcp, #Hzlg, #Hcfgro⟩
-  obtain ⟨Hbco, Hbcf, Hcbl, Hmrb, Hmto, Hrnc, Hmmap, -, Hdwd, Hnsc, Hfgp⟩ := hc1
+  obtain ⟨Hbco, Hbcf, Hcbl, Hmrb, Hmto, Hrnc, Hmtc, Hmmap, -, Hdwd, Hnsc, Hfgp⟩ := hc1
   obtain ⟨Hcb, Hatok, Hlbc⟩ := hc2
   obtain ⟨HρRaft, Hrule, Hblen, HpU, HfU, HfC⟩ := hc3
   obtain ⟨HrbN, Hbwb⟩ := hc4
@@ -326,7 +326,7 @@ theorem NewServer.wp_proof_fresh (hF : NewServer.specGAtA (GF := GF) (hG := hG))
   have Hγn : γn.N = srvNet γ ∧ γn.dir = dir := ⟨Hγn1, Hγn2⟩
   have h' := hF cfg U γ id ctxs ρ E₀ N (fun _ => srvFloorFact E₀) γn dir γd m γl γa R
     HρRaft Hrule Hnsc Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hblen
-    Hpfx rfl Hfgp Hdirok HpU HfU HfC Hrnc Hrdirs Hatok Hlbc Hbco Hbcf Hbwb
+    Hpfx rfl Hfgp Hdirok HpU HfU HfC Hrnc Hmtc Hrdirs Hatok Hlbc Hbco Hbcf Hbwb
   iapply h' $$ [-HΦ]
   · isplitl [Hγa]
     · iexact Hγa
@@ -374,7 +374,7 @@ theorem NewServer.wp_proof_fresh (hF : NewServer.specGAtA (GF := GF) (hG := hG))
     iframe Hli Httl
   isplitl [Hsk]
   · iexact Hsk
-  iapply (srvDirRun_solo (GF := GF) γ id cfg.DataDir' γrn)
+  iapply (srvDirRun_solo (GF := GF) _ γ id cfg.DataDir' γrn)
 
 /-- **The one triple** (§1.4): the cores' cases (`(solo, fresh)`: `hF`, `NewServer.wp_proofGAtA`'s spec;
 `(solo, stopped)`: `hR`, `NewServer.wp_proofRG`'s), `False` at `(gen, stopped)`, the gated law `hU` elsewhere. -/

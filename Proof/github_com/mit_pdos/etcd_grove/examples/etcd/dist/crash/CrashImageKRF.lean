@@ -154,19 +154,21 @@ theorem imageRowsK (γ : SrvRaft) (ρo : ReqNames) (r : GName) (i : w64) (A : Li
           (imageRestAt ρo.rd.kv γ.boot i ([] ++ A) D ∨
             (i = W64 0 ∧ D.lookup go!"alarm" = none ∧
               imageRestAt ρo.rd.kv γ.boot i ([] ++ A) (D.insert go!"alarm" ∅))) ∧
-          imageStOk (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) ∧ bkTermRow A D⌝ ∗
+          imageStOk (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) ∧
+          claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+        go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv ([] ++ A) ∧ bkTermRow A D⌝ ∗
         (∃ u : Bool, mvcc.api.mvccImage D (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) u) ∗
         (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) ∗
         confAt γ.cl (uint.nat i) m ∗ confRowW γ.cl i D m) := by
   unfold bkImg
   rw [hρ]
   iintro ⟨#HA, %hi, Hmv, #Hconf, Hcw⟩
-  obtain ⟨hi1, hi2, hi3, hi4⟩ := hi
+  obtain ⟨hi1, hi2, hi3, hcl, hi4⟩ := hi
   ihave #Hpair := bkTermRow_pair ⟨γ, [], W64 0⟩ A D i rfl rfl hi1 hi4 $$ HA
   have e1 : srvRLogLb (GF := GF) ⟨γ, [], W64 0⟩ A ⊢ srvRLogLb ⟨{ γ with reg := r }, [], W64 0⟩ A := .rfl
   isplitr; · ipureintro; exact ⟨rfl, hc0⟩
   isplitr; · iapply e1; iexact HA
-  isplitr; · ipureintro; exact ⟨hi1, hi2, hi3, hi4⟩
+  isplitr; · ipureintro; exact ⟨hi1, hi2, hi3, hcl, hi4⟩
   isplitl [Hmv]; · iexact Hmv
   isplitr; · iexact Hpair
   isplitr; · iexact Hconf

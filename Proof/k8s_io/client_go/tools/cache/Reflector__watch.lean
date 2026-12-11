@@ -199,13 +199,13 @@ theorem Reflector.watch.wp_proof
     wp_auto
     wp_apply (wp_Now c) $$ [$Hclk] as %t -
     (try wp_auto)
-    wp_apply (wp_Seconds_ptr _ mn) $$ [$Htime $Hmn] as %f1 Hmn
+    wp_apply (wp_Seconds_ptr _ mn) $$ [$Htime $Hmn] as %f1 ⟨Hmn, -⟩
     (try wp_auto)
     wp_apply wp_Float64 as %f2 -
     (try wp_auto)
-    wp_apply (wp_Seconds_ptr _ mx) $$ [$Htime $Hmx] as %f3 Hmx
+    wp_apply (wp_Seconds_ptr _ mx) $$ [$Htime $Hmx] as %f3 ⟨Hmx, -⟩
     (try wp_auto)
-    wp_apply (wp_Seconds_ptr _ mn) $$ [$Htime $Hmn] as %f4 Hmn
+    wp_apply (wp_Seconds_ptr _ mn) $$ [$Htime $Hmn] as %f4 ⟨Hmn, -⟩
     (try wp_auto)
     -- the timeout's `int64(...)` of a `float64`: an arbitrary `int64` (Perennial's
     -- `Float64Semantics.convert_float64_to_integer`), after the float steps

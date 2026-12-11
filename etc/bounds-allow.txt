@@ -12,11 +12,12 @@ stock ^Proof/go_etcd_io/etcd/server/v3/storage/backend/BmStock\.lean$  # (backen
 # The lessor's reader pool, made of its lock's spare slots by the lock's owner, the lease package
 # (the lease-src plan, 2026-11-02).
 stock ^Proof/go_etcd_io/etcd/server/v3/lease/RdPool\.lean$
+stock ^Proof/go_etcd_io/etcd/server/v3/lease/InvLessor\.lean$ decl=^lessorRdPool_make$  # (lease-timing 2026-12-08) `RdPool`'s stocking, moved beside the pool's invariant
 # (prove-ps2-newlessor3, 2026-11-21) The lessor's constructor and its expiry loop (`runLoop`,
 # `revokeExpiredLeases`, `findExpiredLeases`, `Lease.expired`): the constructor's forked loop (`runLoop`'s
 # `findExpiredLeases`) calls `l.expired()` → `Remaining()`, borrowing from the leases' `expiryMu` pools
-# (`isLeaseObj`'s, which exist under `threadBound GF ≤ 2^30 - 1`): the pools' owner's own use.
-spec-thread ^Spec/go_etcd_io/etcd/server/v3/lease/(NewLessor|newLessor|Lease__expired|Lease__Demoted|lessor__(findExpiredLeases|revokeExpiredLeases|runLoop))\.lean$
+# (`isLeaseObj`'s, which exist under `threadBound GF ≤ 2^30 - 1`): the pools' owner's own use. (lease-fix5, 2026-12-08) `lessor.Expired`, which calls `l.expired()` the same way.
+spec-thread ^Spec/go_etcd_io/etcd/server/v3/lease/(NewLessor|newLessor|Lease__expired|Lease__Demoted|lessor__(Expired|findExpiredLeases|revokeExpiredLeases|runLoop))\.lean$
 # (#85, 2026-12-04) `Lease.Demoted` (as `Remaining`) borrows from its lease's `expiryMu` pool: the pools' owner's own use.
 # The peer lease handler (#85, 2026-12-04; follow-up: hold the bound in the lessor's handle, `lessorRdPool`, so that
 # no client spec takes it): `leasehttp.NewHandler` takes the lease package's `threadBound GF ≤ 2^30 - 1` once, into
@@ -39,6 +40,9 @@ stock ^(Spec|Proof)/go_etcd_io/etcd/server/v3/storage/mvcc/watchableStore__Close
 # tokens (`NewStoreR`), and `s.mu`'s lock is made from its write-locked memory with every slot
 # (`RWMutexWLocked`'s `init_RWMutex_wlocked`, the lock's construction, as `sync.init_RWMutex`).
 stock ^Proof/go_etcd_io/etcd/server/v3/storage/mvcc/(NewStoreR|RWMutexWLocked)\.lean$
+# The store's `Rev` pool, by its owner (M6b-1, 2026-12-10): `NewStore` sets `revPoolN` of its locks' reader slots
+# aside (`revSlotsAll`), which `mvccRevTok_of` makes a level-1 thread pool (`revTokI`).
+stock ^Proof/go_etcd_io/etcd/server/v3/storage/mvcc/RevPool\.lean$
 # The store's late readers, by their owner, the readers' pool (the late-reader stage, 2026-12-05,
 # notes/late-reader-plan.md): `readerPool_detach` moves a slot and its open share into the current
 # epoch's `lateBody`, `readerPool_lateIn` takes them back for a thread token.
@@ -313,3 +317,11 @@ spec-thread ^Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapRestartBranch\.l
 # exists below `threadTokFrom 1`), coordinator-E #88 7454063464, discharged once at the top level (W4) from the
 # statement's `2^30 - 1`: the levels' owner's own use, not a client's.
 spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/(Server|server__(view|shared|oneShot|serveSession|serve))\.lean$
+# (C′, #90, 2026-12-09, coordinator-E #84 7547154897) The lessor's item map is bounded by the receipts its keys' writers
+# paid (`lease.itemCostRcpt`): `Attach` takes the new map's cost below `receiptBound GF` and `receiptBound GF ≤ 2^62`,
+# which mvcc's writer gives from `string(key)`'s receipt and the store's bound (`isStore`'s `≤ 2^48`); restore
+# (mvcc-internal) takes the bound with the lessor, from `NewStoreR`'s `ReceiptBoundLe` and `store.Restore`'s `isStore`.
+# owner: the lessor's `itemCost` budget ((C′))
+spec-receipt ^Spec/go_etcd_io/etcd/server/v3/lease/lessor__Attach\.lean$
+# owner: the store's `ReceiptBoundLe` ((C′))
+spec-receipt ^Spec/go_etcd_io/etcd/server/v3/storage/mvcc/store__restore\.lean$

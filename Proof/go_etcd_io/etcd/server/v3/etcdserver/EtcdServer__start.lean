@@ -75,7 +75,7 @@ set_option maxHeartbeats 0 in
 component `C`; until then `wp_proofOff` and `wp_proofOn`, one per mode): the views at `C.isOn`,
 the read side from the component's row (`acRes_read`), the compactor's run with auth off only
 (`compactorRun`), `run` from `isServerRunC C`. -/
-theorem EtcdServer.start.wp_proof
+theorem EtcdServer.start.wp_proof {lent : Option (SrvLent GF)} {IL : SrvLent GF → ReadNames → RNNames GF → GoString → IProp GF}
     (hLg : EtcdServer.Logger.spec (GF := GF) (hG := hG))
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (hZS : zap.String.spec (GF := GF) (hG := hG))
@@ -93,7 +93,7 @@ theorem EtcdServer.start.wp_proof
     (hVS : semver.Version.String.spec (GF := GF) (hG := hG))
     (hVC : version.Cluster.spec (GF := GF) (hG := hG))
     (hGW : prometheus.GaugeVec.With.spec (GF := GF) (hG := hG))
-    (hRun : EtcdServer.run.spec (GF := GF) (hG := hG))
+    (hRun : EtcdServer.run.spec (GF := GF) (hG := hG) lent IL)
     (hAW : EtcdServer.ApplyWait.spec (GF := GF) (hG := hG))
     (hDone : EtcdServer.Done.spec (GF := GF) (hG := hG))
     (hStop : EtcdServer.Stopping.spec (GF := GF) (hG := hG))
@@ -106,23 +106,24 @@ theorem EtcdServer.start.wp_proof
     (hRI : raftNode.ReadIndex.spec (GF := GF) (hG := hG))
     -- (srvloops2, 2026-11-21) raft's `node.Status`, for the leadership check's view (`srvLeadCheckOk`)
     (hSt : ∀ γr : SrvRaft, letI := srvStor (GF := GF) γr; node.Status.spec (GF := GF) (hG := hG)) :
-    EtcdServer.start.spec (GF := GF) (hG := hG) := by
+    EtcdServer.start.spec (GF := GF) (hG := hG) lent IL := by
   intro K s γ ci TM γa E ρ γr Er γn b ai₀ at₀ c₀ x₀ N
   let C : AuthC := .on γa
   wp_start as ⟨%hC, Hb⟩
   obtain ⟨hm, hRB, Hrb, Hai0⟩ := hC
   have hm : E.authMode = C.mode := hm
   have hon : E.authOn = true := by rw [apply.AEnv.authOn_eq, hm]; rfl
-  iunfold isServerBuiltC at Hb
+  iunfold isServerBuiltCL at Hb
   icases Hb with ⟨Hb, Hskeep⟩
-  iunfold srvBuiltRC at Hb
+  iunfold srvBuiltRCL at Hb
   iNamed Hb
   irename Hcancel => Hcancel0
   ihave #Hfb' := Hfb
   icases Hfb' with ⟨%fv, #Hfv⟩
   ihave #Hfv' := Hfv
   iunfold srvFieldsBuilt at Hfv'
-  icases Hfv' with ⟨#Hlgf, #Hlgn, -, %HenvF, -, -, -, #Hfcf, -, #Hclf, -, -, -, #Hmidf, -, -, -, -, -⟩
+  icases Hfv' with ⟨#Hlgf, #Hlgn, -, %HenvF, -, -, -, #Hfcf, -, #Hclf, -, -, -, #Hmidf, -, -, -, -, -, -,
+    #Hlci⟩
   -- the cluster's id (the request path's view of the same `s.cluster`)
   ihave #Hreqb' := Hreqb
   icases Hreqb' with ⟨%vq0, #Hvq0⟩
@@ -195,14 +196,14 @@ theorem EtcdServer.start.wp_proof
   ihave #Hwt := isWaitTime_of_timeList hTLW hTLT tl (appliedAtLeast γr) $$ [$Hpwait $Htl]
   imod (srvTpPend_fire s E.authMode _ (appliedAtLeast γr)) $$ [$Htpp $Haw $Hwt $Hlc1] with #Hrdy
   -- (R2c-4) the stop's: the configuration's data directory (the slot's), the right's claim
-  iunfold srvStop.slot at Hskeep
+  iunfold srvStop.slotL at Hskeep
   icases Hskeep with ⟨%cfgk, %γk, Hkeep, %hSTk⟩
-  icases srvStop.dataDirField s cfgk E γn γk $$ Hkeep with ⟨#Hddf, Hkeep⟩
+  icases srvStop.dataDirFieldL lent s cfgk E γn γk _ $$ Hkeep with ⟨#Hddf, Hkeep⟩
   imod token_alloc with ⟨%cs, Hcs⟩
   -- `s.done`, `s.stop`, `s.stopping`: `done`'s close announces the stopped server's image,
   -- escrowed for the claim (`srvDoneInv`; R2c-4: until then `True`)
   wp_apply chan.wp_make1 (V := Unit) as %dch %γd ⟨#Hdch, %Hdcap, Hdo⟩
-  imod alloc_broadcast_chan (E := ⊤) (srvDoneInv ρ.rd.raft.raft ρ γn.id cfgk.DataDir' cs) γd dch
+  imod alloc_broadcast_chan (E := ⊤) (srvDoneInvG (srvStopImgL IL lent ρ γn cfgk.DataDir') cs) γd dch
     $$ Hdch Hdo with Hdc
   icases Hdone with ⟨%d0, Hdone⟩
   wp_auto
@@ -238,21 +239,21 @@ theorem EtcdServer.start.wp_proof
   -- `s.read = read.NewRead(s, &s.r)`
   icases ownBroadcastChan_open _ _ _ _ $$ Hdc with ⟨%γdi, #Hdint, Hdtok⟩
   ihave #HdcU : ownBroadcastChan (GF := GF) dch γd
-      (srvDoneInv ρ.rd.raft.raft ρ γn.id cfgk.DataDir' cs) .Unknown $$ []
+      (srvDoneInvG (srvStopImgL IL lent ρ γn cfgk.DataDir') cs) .Unknown $$ []
   · iapply ownBroadcastChan_close _ _ _ _ γdi; iframe Hdint
   ihave Hdc := ownBroadcastChan_close _ _ _ .Pending γdi $$ [$Hdint $Hdtok]
   -- (R2c-4) the right to stop the server: the channels, the claim, the data directory's field
-  ihave Hright : iprop(∃ dd : GoString, srvStopRight (GF := GF) s E ρ.rd.raft.raft ρ γn.id dd
+  ihave Hright : iprop(∃ dd : GoString, srvStopRightG (GF := GF) s E ρ dd (srvStopImgL IL lent ρ γn dd)
       (srvStopReqK K s E ρ dd γn.wal.stop))
       $$ [Hcs]
   · iexists cfgk.DataDir'
-    iunfold srvStopRight
+    iunfold srvStopRightG
     iexists stc, dch, γst, γd, cs
     iframe Hcs
     iframe #
   -- the stop's slot, for `run`'s shutdown
-  ihave Hskeep : srvStop.slot (GF := GF) s E γn Er $$ [Hkeep]
-  · iunfold srvStop.slot
+  ihave Hskeep : srvStop.slotL (GF := GF) lent s E γn Er $$ [Hkeep]
+  · iunfold srvStop.slotL
     iexists cfgk, γk
     iframe Hkeep
     ipureintro; exact hSTk
@@ -282,9 +283,57 @@ theorem EtcdServer.start.wp_proof
   ihave #Hpnot : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.notify $$ []
   · iPkgInit
   wp_apply hNN as %lcn ⟨#Hlcn, Hlcslots⟩
-  icases Hlc with ⟨%lc0, Hlc⟩
+  icases Hlc with ⟨⟨%lc0, Hlc⟩, Hlso⟩
   wp_auto
   ipersist Hlc
+  -- (lease timing S5 stage B, 2026-12-06) `s.leasePrimaryKickC = make(chan struct{}, 1)`: a buffered
+  -- channel nothing closes (`kickStateOk`)
+  iunfold srvLeaseStartOwn at Hlso
+  icases Hlso with ⟨⟨%kc0, Hkick⟩, ⟨%pc0, Hconf⟩⟩
+  wp_apply chan.wp_make2 (V := Unit) (W64 1) as %kc %γk ⟨#Hkc, %Hkcap, Hkown⟩
+  · ipureintro; word
+  imod (inv_alloc srvLeasePrimaryN ⊤ iprop(∃ st : ChanState Unit, ownChan γk Unit st ∗ ⌜kickStateOk st⌝))
+    $$ [Hkown] with #Hkinv
+  · inext; iexists _; iframe Hkown; ipureintro
+    by_cases h : (W64 1) = W64 0 <;> simp [h, kickStateOk]
+  (try wp_auto)
+  ipersist Hkick
+  -- `s.leaseConf.Store(&leaseConfirmation{done: make(chan struct{})})`: a fresh confirmation, its `done`
+  -- a close-once channel with its token (`confPtrOk`, as `confirmLeaseClaim`'s)
+  wp_apply +noauto chan.wp_make1 (V := Unit) as %dc %γc ⟨#Hch, -, Hown⟩
+  imod (token_alloc (GF := GF)) with ⟨%γt, Htok⟩
+  imod (inv_alloc lease.onceChanN ⊤ (lease.onceChanInv γc γt)) $$ [Hown] with #Hoi
+  · inext; iunfold lease.onceChanInv; iexists .Idle; dsimp only; iframe Hown
+  ihave #Hrecv : lease.onceRecv (GF := GF) dc γt $$ []
+  · iunfold lease.onceRecv; iexists γc; iframe Hch Hoi
+  (try wp_auto)
+  -- the confirmation, allocated by `wp_auto` (goose binds it to `$a0`)
+  irename «$a0» => Hp
+  ipersist Hp
+  (try wp_auto)
+  ihave #Hpatomic : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+  · iPkgInit
+  wp_apply_core (sync.atomic.Pointer.wp_Store (T' := leaseConfirmation) leaseConfirmation.ty _ _) $$ [] [-]
+  · iexact Hpatomic
+  iapply fupd_mask_intro Std.LawfulSet.empty_subset
+  iintro Hmask
+  inext
+  iexists _
+  iframe Hconf
+  iintro Hconf
+  imod Hmask with _
+  imodintro
+  imod (inv_alloc srvLeasePrimaryN ⊤ iprop(∃ pc : Loc,
+      sync.atomic.ownPointer (T' := leaseConfirmation) (srvLeaseConfAddr s) (DFrac.own 1) pc ∗ confPtrOk pc))
+    $$ [Hconf Htok] with #Hcinv
+  · inext; iexists «$a0_ptr»; iframe Hconf
+    iunfold confPtrOk; iright; iexists _, γt; iframe Hp Htok; iexact Hrecv
+  ihave #Hlcf : srvLeaseConfInv (GF := GF) s $$ []
+  · iunfold srvLeaseConfInv
+    iframe Hcinv
+    iexists kc, γk
+    iframe Hkick Hkc Hkinv
+  (try wp_auto)
   -- the start's log line (and the cluster version gauge, if the version is known)
   ihave #Hcv' := Hcv
   iunfold clusterVersionOk at Hcv'
@@ -293,7 +342,7 @@ theorem EtcdServer.start.wp_proof
   subst Hclveq
   -- (AR-8) the apply thread's share of the cluster's version slot, borrowed from its built resources
   -- (the apply loop not started yet) for the three `ClusterVersion()` calls, given back after them
-  ihave ⟨Hva, HBrBack⟩ := srvBuiltRestartR_verApp HenvF _ _ _ _ _ _ _ _ $$ HBr
+  ihave ⟨Hva, HBrBack⟩ := srvBuiltRestartRL_verApp HenvF _ _ _ _ _ _ _ _ _ $$ HBr
   iunfold membership.rcVerApp at Hva
   icases Hva with ⟨%γv, %bv, Htok⟩
   ihave Htok : membership.rcVerTok (GF := GF) fv.cluster (some (γv, bv)) $$ [Htok]
@@ -486,13 +535,13 @@ theorem EtcdServer.start.wp_proof
   ihave #Hrf : srvRunFieldsAt s γr γg γcx ⟨vr.errorc, stc, dch, cancel, vr.compactor, vr.stats, lcn⟩
       (srvStopReqK K s E ρ cfgk.DataDir' γn.wal.stop) $$ []
   · iunfold srvRunFieldsAt
-    iframe Hltg Hstf Hssi Hcpo Hcpf Herb Herf Hgok Hlc Hlcn Hcancel0 Hstop Hdone Hstb Hci'
+    iframe Hltg Hstf Hssi Hcpo Hcpf Herb Herf Hgok Hlc Hlcn Hcancel0 Hstop Hdone Hstb Hci' Hlcf
     iunfold context.cancelSpec
     iexact Hcancel
   -- the apply thread's resources
   -- (restart S4) the restart point: `P`, the storage's snapshot at `|P|`, the tokens at `P`, the apply
   -- thread's resources at the backend's ghost log `γn.a0`, Go's index `|P|`
-  iunfold srvBuiltRestartR at HBr
+  iunfold srvBuiltRestartRL at HBr
   icases HBr with ⟨%P, %HPa, ⟨%ms, #Hms, Hsnap⟩, Hloop, Happly, Happ, Hso⟩
   iunfold applyBuiltR at Happ
   icases Happ with ⟨%st₀, %a, %t, %f, %g₀, %sa₀, Hth, %Hlo, Hbe, Hca, Hrt, Halg, Hbm, Hrdk, Hbo,
@@ -502,12 +551,12 @@ theorem EtcdServer.start.wp_proof
   -- (D22 J1b) the snapshot path's resources to the apply thread, its persistent bundle to `run`
   -- (restart S6, CP2: from the restart point's `srvSnapOwn`, route (C) at the ghost index
   -- `ai₀ + |γn.a0| = g₀`)
-  icases srvSnapOwn_ro s ci E γr γ _ $$ Hso with ⟨Hso, #Hsnapb⟩
+  icases srvSnapOwnL_ro lent s ci E γr γ _ $$ Hso with ⟨Hso, #Hsnapb⟩
   have hg₀ : ai₀ + W64 γn.a0.length = g₀ := by obtain ⟨-, -, h⟩ := Hlo; word
   rw [hg₀]
-  ihave Hstart : srvRestartAtR C s γ ci b E γr ai₀ c₀ x₀ γw γn.a0 (W64 P.length) γn.t0 ρ.lw $$
+  ihave Hstart : srvRestartAtRL lent C s γ ci b E γr ai₀ c₀ x₀ γw γn.a0 (W64 P.length) γn.t0 ρ.lw $$
       [Hth Hbe Hca Hrt Halg Hbm Hrdk Hbo Hua Hkv HRA Hres Hrdat Hao Hkr Hrest Hap Hfs Htok Hwg1 HRD Hso]
-  · iunfold srvRestartAtR
+  · iunfold srvRestartAtRL
     iexists st₀, a, t, f, g₀, sa₀
     iframe Hth Hbe Hca Hrt Halg Hbm Hrdk Hao Hso Hfs Hwg1 Hlog Hkr Hrest Hap Htok Hsup
     isplitr
@@ -609,6 +658,10 @@ theorem EtcdServer.start.wp_proof
     · iapply readBound_of_read C s E vd.auth hm $$ [$HaR $R6 $Hrdy]
     isplitr
     · iexact Hlck
+    isplitr
+    · iexact Hlci
+    isplitr
+    · iexact Hlcf
     ipureintro; exact ⟨rfl, γa, hm⟩
   -- `go s.run()`, with the write budget backed by time receipts (D19b; made by `NewServer` since
   -- M2's item 15, stage B3)
@@ -686,9 +739,9 @@ theorem EtcdServer.start.wp_proof
   -- ghost log `γn.a0`, rows 6 and 7 from row 8 in the raft node (Q38 (a), `srvRunRows_of_rn`)
   ihave %Hrows := srvRunRows_of_rn Er γn (srvRAddr s) $$ Hrn
   ihave %Hrmode := isRaftNode_mode Er γn (srvRAddr s) $$ Hrn
-  ihave HRr : srvRunRestartR C s γ ci b E { ρ with wait := γw } γr Er γn ai₀ at₀ c₀ x₀ γw
+  ihave HRr : srvRunRestartRL lent C s γ ci b E { ρ with wait := γw } γr Er γn ai₀ at₀ c₀ x₀ γw
       $$ [Hsnap Hstart Hloop Happly]
-  · iunfold srvRunRestartR
+  · iunfold srvRunRestartRL
     iexists γn.a0, P
     iframe Hstart Hloop Happly
     isplitr
@@ -706,9 +759,9 @@ theorem EtcdServer.start.wp_proof
       ⟨vr.errorc, stc, dch, cancel, vr.compactor, vr.stats, lcn⟩ b ai₀ at₀ c₀ x₀ cfgk.DataDir' cs
       $$ [HRr Hsend Hrdone Hcomm Hdc Hclose Hlr Hrunh Hwth Hwtl Hskeep Htok]
       as Htok
-    · simp only [srvStopReqK_wait, srvDoneInv_wait]
+    · simp only [srvStopReqK_wait, srvStopImgL_wait]
       iframe Htok
-      iunfold isServerRunC
+      iunfold isServerRunCL
       iframe
       iframe Hrf Hrvk Hsa Hsrv Hrn Hmid HmetaSnap
       isplitr
@@ -749,7 +802,7 @@ theorem EtcdServer.start.wp_proof
   icases replicate_take1 _ _ (by have := sync.actualMaxReaders_ge_2; omega) $$ Hlcslots with ⟨Hlc1, Hlcslots⟩
   ihave HWBx : iprop(∃ (γp : WTNames) (γg : GoNames), srvWTPool (GF := GF) E γp ∗
       dghostVar γp.reg DFrac.discard (some γg.run) ∗ srvWgReaderAt s γg ∗
-      ∃ dd : GoString, srvStopRight (GF := GF) s E ρ.rd.raft.raft ρ γn.id dd
+      ∃ dd : GoString, srvStopRightG (GF := GF) s E ρ dd (srvStopImgL IL lent ρ γn dd)
         (srvStopReqK K s E ρ dd γn.wal.stop)) $$ [Hwg2 Hright]
   · iexists γp, γg; iframe HWB HWreg Hwg2 Hright
   iapply HΦ
@@ -772,6 +825,10 @@ theorem EtcdServer.start.wp_proof
     iframe Hfcr
     iexists lcn
     iframe Hlc Hlc1
+  -- (lease timing S5 stage B, 2026-12-07) one slot for the lease-primary loop (`srvStarted`'s `Hlrd`)
+  have hrsL : 1 ≤ Int.toNat sync.rwmutex.actualMaxReaders - srvRevokePoolN := by
+    rw [sync.rwmutex.actualMaxReaders_unseal]; simp only [srvRevokePoolN, backend.rdPoolN]; omega
+  icases replicate_take1 _ _ hrsL $$ Hrslots with ⟨HrsL, Hrslots⟩
   isplitl [Hrslots]
   · -- (the count's name, `srvStartReadN`, unfolded in this conjunct's goal only)
     unfold srvStartReadN
@@ -780,6 +837,8 @@ theorem EtcdServer.start.wp_proof
     iunfold srvReadReader
     iexists rd
     iframe Hr Hslot
+  isplitl [HrsL]
+  · iunfold srvReadReader; iexists rd; iframe Hread HrsL
   iapply replicate_map _ _ (srvLeaderChangedAddr s ↦□ lcn) $$ [$Hlc $Hlcslots]
   iintro ⟨#Hl, Hslot⟩
   iexists lcn

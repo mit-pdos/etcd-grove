@@ -50,17 +50,30 @@ files are unchanged: `Repair.spec`'s update commits `o`) and again; on success `
 drop), then `unmarshalWALMetadata(wmetadata)` of `walMetaEnc id cid` (the etcd fork `d60ae0595`).
 
 **Not yet `bootstrapRestartContract`'s WAL half** (`wal.restartOk`): see `OpenWalDefs.lean`'s header for the two
-bridges it needs (the shared handle's fresh room; the read as `walRead Hs`). -/
+bridges it needs (the shared handle's fresh room; the read as `walRead Hs`).
+
+(F12 (D1), 2026-12-10, coordinator-E #84 7589517042) **At `hard`** (a first start's torn blank WAL,
+`memberAreasLeft`'s case (D)), the files carry `walDecStopI` at their incarnation (`walFilesSnapTH true`) and the call
+does not return: `ReadAll` fails at the hard stop or the `Type`-0 record (`WAL.ReadAll.spec` at `hard`); then
+`errors.Is(err, io.ErrUnexpectedEOF)` is false and the code `Fatal`s, or it is true, `Repair` runs and the next
+`ReadAll` fails again, and the code `Fatal`s as already repaired (bootstrap.go:840-860;
+`TestTornFirstSaveMidSector`, WT-1). (F12 (D1e), coordinator-E #84 7592991592) The witness at `hard` may instead be
+`walTornI` (a crash-recorded `Type`-0 record): `ReadAll` fails there ("unexpected block type", S/wal.go:756;
+`WAL.ReadAll.spec`'s R1, `Pt := False`), `errors.Is(err, io.ErrUnexpectedEOF)` is false and the code `Fatal`s; were it
+true, `Repair` keeps the incarnation and the next `ReadAll` fails the same way. At `hard = false` this is the text before (`walFilesSnapTH false ⊣⊢
+walFilesSnapT`). -/
 abbrev openWALFromSnapshot.spec : Prop :=
-  ∀ [inj : go.BasicIntoValInj] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (sp : Loc) (dq : DFrac)
+  ∀ (hard : Bool) [inj : go.BasicIntoValInj] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (sp : Loc) (dq : DFrac)
     (so : Option SnapC) (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) (qp : Qp),
   cfg.UnsafeNoFsync' = false → a.dir = cfg.DedicatedWALDir' → a.dir ≠ [] →
   WalFs.InArea a.r a.dir go!"wal" → cleanAbsPath a.r → Fs.PathFits a.dir →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
-      snapOptCC sp dq so ∗ walFilesSnapT a id cid σ Hs (snapPairOf (so.map SnapC.model)) ∗ walAreaHeld a qp }}
+      snapOptCC sp dq so ∗ walFilesSnapTH hard a id cid σ Hs (snapPairOf (so.map SnapC.model)) ∗
+      walAreaHeld a qp }}
     (App (App (Val (@! openWALFromSnapshot)) (Val #cfg)) (Val #sp))
   {{ (w hp : Loc) (esl : GoSlice) (sp' mp : Loc),
       RET (PairV (PairV (PairV (PairV #w #hp) #esl) #sp') #mp);
+      if hard then False else
       ⌜sp' = sp⌝ ∗ snapOptCC sp dq so ∗
       (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
        iprop(Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗ WalFs.walAreaRes a.jr)) ∗

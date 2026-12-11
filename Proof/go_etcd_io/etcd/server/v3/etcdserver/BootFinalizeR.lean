@@ -3,7 +3,7 @@
 restart S4-B, 2026-12-02; GitHub #34's restart plan). Lean-first. A defs module: the vocabulary of
 `bootstrappedCluster.Finalize.spec`'s restart case and lemmas of its proof.
 
-- `bootClusterDoneR c be cid mem`: the rows of `bootOkR` (`InvRestart.lean`) that `Finalize` makes of the
+- `bootClusterDoneR c be cid mem U`: the rows of `bootOkR` (`InvRestart.lean`) that `Finalize` makes of the
   cluster on a restart: `Hcl Hrc Hcid Hclg Hvcn HclBe Hmem` (the members `mem` those `Recover` read from
   the backend). Not `Hmembers` (`srvMembersDir`) nor `Hisc` (`clusterApplyRest`): at a first start
   `Finalize` takes them from the law `bootClusterRows.spec`, over the boot members; a restart's needs its
@@ -62,10 +62,12 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- **The cluster `c` after a restart's `Finalize`, as `bootOkR` names it** (see the file header): its
 rows `Hcl Hrc Hcid Hclg Hvcn HclBe Hmem`, at the cluster id `cid`, on the backend at `be`, its in-memory
 members `mem`. -/
-def bootClusterDoneR (c be : Loc) (cid : w64) (mem : GMap w64 apply.MemberM) : IProp GF :=
+def bootClusterDoneR (c be : Loc) (cid : w64) (mem : GMap w64 apply.MemberM)
+    (U : w64 → Option (List GoString)) : IProp GF :=
   iprop("#Hcl" ∷ rnClusterOk c ∗ "#Hrc" ∷ membership.isRaftCluster c ∗
-    -- (lease 7(b), 2026-12-09) at the members' peer URLs (the lock invariant's `U`)
-    "#Hrcu" ∷ membership.isRaftClusterU c (membership.memUrls mem) ∗
+    -- (lease 7(b), 2026-12-09) at the members' peer URLs (the lock invariant's `U`); (F12 F-1, 2026-12-10,
+    -- ledger) at the restart's URL map `U` (`Finalize`'s `Ur`; until then `membership.memUrls mem`)
+    "#Hrcu" ∷ membership.isRaftClusterU c U ∗
     "#Hcid" ∷ membership.clusterCid c cid ∗
     "#Hclg" ∷ (∃ lgc : Loc, membership.rcLgAddr c ↦□ lgc ∗ zapLoggerOk lgc) ∗
     "Hvcn" ∷ (∃ v : Loc, membership.rcVersionChangedAddr c ↦ v) ∗
@@ -86,7 +88,9 @@ def bootNewPostIn (γ : backend.BNames) (P : backend.BParams) (W Pk K : backend.
     backend.rbOwnIn γ (fun _ => True) (backend.rbData P D) ∗
     ([∗list] _x ∈ List.replicate backend.rdSlotsN (), backend.rdTok γ P b) ∗
     backend.dlInit γ ∗ backend.fkCl γ P D ∗ backend.srSlot b ∗
-    backend.rbClaimToks γ P (fun n => ¬ membership.memberBkts n))
+    backend.rbClaimToks γ P (fun n => ¬ membership.memberBkts n) ∗
+    -- (claim tie step 4, G1(a) part 2, ledger 2026-12-08) the client's half of the open-value keys' flag
+    backend.okCl γ P D)
 
 theorem bootNewPostIn_newPostK (γ : backend.BNames) (P : backend.BParams) (W Pk K : backend.BNames → IProp GF)
     (b : Loc) (D : backend.Data) (tg : Option Fs.Ino) :
@@ -94,13 +98,13 @@ theorem bootNewPostIn_newPostK (γ : backend.BNames) (P : backend.BParams) (W Pk
       backend.newPostKM γ P W Pk K b D tg := by
   iunfold bootNewPostIn
   iunfold backend.newPostKM
-  iintro ⟨⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11⟩, HM⟩
+  iintro ⟨⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12⟩, HM⟩
   ihave H11 := (backend.rbClaimToks_split γ P membership.memberBkts (fun n => ¬ membership.memberBkts n)
     (fun _ h1 h2 => h2 h1)).2 $$ [HM H11]
   · iframe HM H11
   ihave H11 := (backend.rbClaimToks_set γ P (fun n => membership.memberBkts n ∨ ¬ membership.memberBkts n)
     (fun _ => True) (fun n => ⟨fun _ => trivial, fun _ => Classical.em _⟩)).1 $$ H11
-  iframe H1 H2 H3 H4 H5 H7 H8 H9 H10 H11
+  iframe H1 H2 H3 H4 H5 H7 H8 H9 H10 H11 H12
   iunfold backend.rbOwn
   iapply backend.rbOwnIn_part
   iexact H6

@@ -1,0 +1,253 @@
+// Copyright 2026 The etcd Authors
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package etcdserver
+
+import (
+	"encoding/binary"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"go.uber.org/zap/zaptest"
+	"google.golang.org/protobuf/proto"
+
+	bolt "go.etcd.io/bbolt"
+	"go.etcd.io/etcd/client/pkg/v3/types"
+	"go.etcd.io/etcd/server/v3/config"
+	"go.etcd.io/etcd/server/v3/storage/wal"
+	"go.etcd.io/etcd/server/v3/storage/wal/walpb"
+	"go.etcd.io/raft/v3/raftpb"
+)
+
+// Evidence for notes/specs-only/ledger.md, "#92 tornwin" (etcd-grove; not an upstream test). Copy
+// into server/etcdserver at the fork's ffcd2bf and run
+//   go test ./etcdserver/ -run TestBootstrapDiscardWindowCrash
+// (go1.27.3): it passes.
+//
+// A crash inside wal.Discard's window (after its rename of the WAL directory onto dir.tmp,
+// before the fsync of the parent) on a WAL whose first Save was torn leaves one of two disks:
+// the rename lost (the torn WAL still at member/wal) or kept (at member/wal.tmp). The backend
+// is gone either way (removeBackendDurably ran and synced before Discard). Both restarts
+// bootstrap as a member with no WAL.
+func TestBootstrapDiscardWindowCrash(t *testing.T) {
+	for _, renameKept := range []bool{false, true} {
+		t.Run(map[bool]string{false: "rename-lost", true: "rename-kept"}[renameKept], func(t *testing.T) {
+			urls, err := types.NewURLs([]string{"http://127.0.0.1:2380"})
+			require.NoError(t, err)
+			cluster, err := types.NewURLsMap("node0=http://127.0.0.1:2380")
+			require.NoError(t, err)
+			cfg := config.ServerConfig{
+				Name:                "node0",
+				DataDir:             t.TempDir(),
+				PeerURLs:            urls,
+				InitialPeerURLsMap:  cluster,
+				InitialClusterToken: "tornwin",
+				NewCluster:          true,
+				BackendFreelistType: bolt.FreelistArrayType,
+				TickMs:              100,
+				ElectionTicks:       10,
+				Logger:              zaptest.NewLogger(t),
+			}
+			boot := func() *bootstrappedServer {
+				b, err := bootstrap(cfg)
+				require.NoError(t, err)
+				return b
+			}
+
+			// First boot: creates the WAL and the backend.
+			b := boot()
+			require.False(t, b.storage.wal.haveWAL)
+			id := uint64(b.cluster.nodeID)
+			ctx := b.raft.peers[0].Context
+			require.NoError(t, b.storage.wal.w.Close())
+			b.Close()
+
+			// A torn first Save: its entry records written and synced, the state record not.
+			w, err := wal.Open(cfg.Logger, cfg.WALDir(), &walpb.Snapshot{})
+			require.NoError(t, err)
+			_, _, _, err = w.ReadAll()
+			require.NoError(t, err)
+			cc := &raftpb.ConfChange{Type: raftpb.ConfChangeAddNode.Enum(), NodeId: new(id), Context: ctx}
+			data, err := proto.Marshal(cc)
+			require.NoError(t, err)
+			ent := &raftpb.Entry{Type: raftpb.EntryConfChange.Enum(), Term: new(uint64(1)), Index: new(uint64(1)), Data: data}
+			require.NoError(t, w.Save(&raftpb.HardState{}, []*raftpb.Entry{ent}))
+			require.NoError(t, w.Close())
+			tearLastFrame(t, cfg.WALDir())
+			unsaved, err := wal.Unsaved(cfg.Logger, cfg.WALDir())
+			require.NoError(t, err)
+			require.True(t, unsaved)
+
+			// The crash in Discard's window: the backend removed durably, the rename lost or kept.
+			require.NoError(t, os.Remove(cfg.BackendPath()))
+			if renameKept {
+				require.NoError(t, os.Rename(cfg.WALDir(), cfg.WALDir()+".tmp"))
+				require.False(t, wal.Exist(cfg.WALDir()))
+			} else {
+				require.True(t, wal.Exist(cfg.WALDir()))
+			}
+
+			// The restart bootstraps as a member with no WAL.
+			b = boot()
+			assert.False(t, b.storage.wal.haveWAL)
+			assert.Len(t, b.raft.peers, 1, "raft not bootstrapped with its peers")
+			_, err = os.Stat(cfg.WALDir() + ".tmp")
+			assert.True(t, os.IsNotExist(err), "dir.tmp left behind")
+			require.NoError(t, b.storage.wal.w.Close())
+			b.Close()
+			unsaved, err = wal.Unsaved(cfg.Logger, cfg.WALDir())
+			require.NoError(t, err)
+			assert.True(t, unsaved, "the new WAL holds saved state")
+		})
+	}
+}
+
+// TestBootstrapDiscardWindowSecondTear: the second tear (#92 tornwin-md, (B)). Between the boot whose
+// Unsaved answered (true, nil) and the crash in Discard's window nothing writes or syncs a WAL segment
+// (bootstrap.go:76-99, unsaved.go:105-121), so a second crash can only drop bytes the first one left
+// dirty: with whole sectors (configuration C), any set of the sectors after Create's records back to the
+// preallocated zeros. Every such image answers Unsaved (true, nil) or an error, never (false, nil): a
+// tear cannot add a state, drop or snapshot record, nor a record after an entry record.
+func TestBootstrapDiscardWindowSecondTear(t *testing.T) {
+	urls, err := types.NewURLs([]string{"http://127.0.0.1:2380"})
+	require.NoError(t, err)
+	cluster, err := types.NewURLsMap("node0=http://127.0.0.1:2380")
+	require.NoError(t, err)
+	cfg := config.ServerConfig{
+		Name: "node0", DataDir: t.TempDir(), PeerURLs: urls, InitialPeerURLsMap: cluster,
+		InitialClusterToken: "tornwin", NewCluster: true, BackendFreelistType: bolt.FreelistArrayType,
+		TickMs: 100, ElectionTicks: 10, Logger: zaptest.NewLogger(t),
+	}
+	b, err := bootstrap(cfg)
+	require.NoError(t, err)
+	id := uint64(b.cluster.nodeID)
+	ctx := b.raft.peers[0].Context
+	require.NoError(t, b.storage.wal.w.Close())
+	b.Close()
+
+	// The first Save, its entries large enough to span several sectors, its last frame torn.
+	w, err := wal.Open(cfg.Logger, cfg.WALDir(), &walpb.Snapshot{})
+	require.NoError(t, err)
+	_, _, _, err = w.ReadAll()
+	require.NoError(t, err)
+	var ents []*raftpb.Entry
+	for i := uint64(1); i <= 8; i++ {
+		cc := &raftpb.ConfChange{Type: raftpb.ConfChangeAddNode.Enum(), NodeId: new(id), Context: append(ctx, make([]byte, 700)...)}
+		data, err := proto.Marshal(cc)
+		require.NoError(t, err)
+		ents = append(ents, &raftpb.Entry{Type: raftpb.EntryConfChange.Enum(), Term: new(uint64(1)), Index: new(i), Data: data})
+	}
+	require.NoError(t, w.Save(&raftpb.HardState{}, ents))
+	require.NoError(t, w.Close())
+	tearLastFrame(t, cfg.WALDir())
+	unsaved, err := wal.Unsaved(cfg.Logger, cfg.WALDir())
+	require.NoError(t, err)
+	require.True(t, unsaved)
+
+	p := filepath.Join(cfg.WALDir(), "0000000000000000-0000000000000000.wal")
+	orig, err := os.ReadFile(p)
+	require.NoError(t, err)
+	start, end := frameSpan(t, orig)
+	const sector = 512
+	first, last := start/sector, (end+sector-1)/sector
+	require.Greater(t, last-first, 2, "the entries span several sectors")
+	check := func(name string, img []byte) {
+		require.NoError(t, os.WriteFile(p, img, 0o600))
+		u, uerr := wal.Unsaved(cfg.Logger, cfg.WALDir())
+		assert.False(t, uerr == nil && !u, "%s: Unsaved answered (false, nil)", name)
+	}
+	// every single sector lost, and every suffix of sectors lost
+	for s := first; s < last; s++ {
+		img := append([]byte(nil), orig...)
+		lo := max(s*sector, start)
+		for i := lo; i < (s+1)*sector && i < len(img); i++ {
+			img[i] = 0
+		}
+		check("sector", img)
+		img = append([]byte(nil), orig...)
+		for i := lo; i < end; i++ {
+			img[i] = 0
+		}
+		check("suffix", img)
+	}
+	// every pair of sectors lost
+	for s1 := first; s1 < last; s1++ {
+		for s2 := s1 + 1; s2 < last; s2++ {
+			img := append([]byte(nil), orig...)
+			for _, s := range []int{s1, s2} {
+				for i := max(s*sector, start); i < (s+1)*sector && i < len(img); i++ {
+					img[i] = 0
+				}
+			}
+			check("pair", img)
+		}
+	}
+}
+
+// frameSpan returns the byte range of the first segment's frames after Create's records (from the
+// first entry frame to the end of the last frame).
+func frameSpan(t *testing.T, b []byte) (int, int) {
+	t.Helper()
+	off, start := 0, -1
+	for off+8 <= len(b) {
+		lw := binary.LittleEndian.Uint64(b[off : off+8])
+		if lw == 0 {
+			break
+		}
+		n := int(lw & ((1 << 56) - 1))
+		pad := 0
+		if lw&(1<<63) != 0 {
+			pad = int((lw >> 56) & 0x7)
+		}
+		var rec walpb.Record
+		if start < 0 && proto.Unmarshal(b[off+8:off+8+n], &rec) == nil && rec.GetType() == wal.EntryType {
+			start = off
+		}
+		off += 8 + n + pad
+	}
+	require.GreaterOrEqual(t, start, 0)
+	return start, off
+}
+
+// tearLastFrame zeroes the last frame of the WAL's first segment (the fork's Save ends with a
+// state record): what a crash leaves when the Save's entry frames reached the disk and its last
+// frame did not (the preallocated segment's zeros in its place).
+func tearLastFrame(t *testing.T, dir string) {
+	t.Helper()
+	p := filepath.Join(dir, "0000000000000000-0000000000000000.wal")
+	b, err := os.ReadFile(p)
+	require.NoError(t, err)
+	off, last := 0, -1
+	for off+8 <= len(b) {
+		lw := binary.LittleEndian.Uint64(b[off : off+8])
+		if lw == 0 {
+			break
+		}
+		n := int(lw & ((1 << 56) - 1))
+		pad := 0
+		if lw&(1<<63) != 0 {
+			pad = int((lw >> 56) & 0x7)
+		}
+		last = off
+		off += 8 + n + pad
+	}
+	require.GreaterOrEqual(t, last, 0)
+	for i := last; i < off; i++ {
+		b[i] = 0
+	}
+	require.NoError(t, os.WriteFile(p, b, 0o600))
+}

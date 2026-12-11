@@ -73,14 +73,14 @@ theorem srvRestAt_verApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv 
     iframe Hro
     ipureintro; exact Hf
 
-/-- `roVerApp` through `srvRestT`. -/
-theorem srvRestT_verApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc}
+/-- `roVerApp` through `srvRestTB`. -/
+theorem srvRestTB_verApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc}
     (hE : srvEnvOk s γ ci E cl γr0 lw) (γr : ReadNames) (T : LeaseTable) (A : List EntryModel) :
-    srvRestT E γr T A ⊢ membership.rcVerApp cl ∗ (membership.rcVerApp cl -∗ srvRestT E γr T A) := by
+    srvRestTB E γr T A ⊢ membership.rcVerApp cl ∗ (membership.rcVerApp cl -∗ srvRestTB E γr T A) := by
   cases hlg : E.lg
-  · simp only [srvRestT, hlg, Bool.false_eq_true, ↓reduceIte]
+  · simp only [srvRestTB, hlg, Bool.false_eq_true, ↓reduceIte]
     exact roVerApp hE _
-  · simp only [srvRestT, hlg, ↓reduceIte]
+  · simp only [srvRestTB, hlg, ↓reduceIte]
     iintro ⟨Hat, Hev⟩
     ihave ⟨Hva, Hback⟩ := srvRestAt_verApp hE _ _ $$ Hat
     iframe Hva
@@ -88,14 +88,26 @@ theorem srvRestT_verApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv G
     iframe Hev
     iapply Hback $$ Hva
 
+/-- `roVerApp` through `srvRestT` (the claim half kept). -/
+theorem srvRestT_verApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc}
+    (hE : srvEnvOk s γ ci E cl γr0 lw) (γr : ReadNames) (T : LeaseTable) (c : w64) (A : List EntryModel) :
+    srvRestT E γr T c A ⊢ membership.rcVerApp cl ∗ (membership.rcVerApp cl -∗ srvRestT E γr T c A) := by
+  unfold srvRestT
+  iintro ⟨H, Hc⟩
+  ihave ⟨Hva, Hback⟩ := srvRestTB_verApp hE γr T A $$ H
+  iframe Hva
+  iintro Hva
+  iframe Hc
+  iapply Hback $$ Hva
+
 /-- `roVerApp` through `srvRestM`. -/
 theorem srvRestM_verApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc}
     (hE : srvEnvOk s γ ci E cl γr0 lw) (on : Bool) (γr : ReadNames) (A : List EntryModel) :
     srvRestM E γr A ⊢
       membership.rcVerApp cl ∗ (membership.rcVerApp cl -∗ srvRestM E γr A) := by
   cases on
-  · exact srvRestT_verApp hE γr _ A
-  · exact srvRestT_verApp hE γr _ A
+  · exact srvRestT_verApp hE γr _ _ A
+  · exact srvRestT_verApp hE γr _ _ A
 
 /-- `roVerApp` through `applyBuiltR`. -/
 theorem applyBuiltR_verApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc}

@@ -52,6 +52,7 @@ variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions
 /-- **`Run`'s named premises from `bootstrap.specOne` and `bootstrap.specRestart`** (see the file header). -/
 theorem premises_of_specs [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     (hb1 : ∀ [MemStorReg GF], _root_.Perennial.EtcdGrove.bootstrap.specOne (GF := GF) (hG := hG))
+    (hC : bootFs.fsCtx.law (GF := GF))
     (hbR : ∀ [MemStorReg GF], _root_.Perennial.EtcdGrove.bootstrap.specRestart (GF := GF) (hG := hG))
     (N : Nat) (id : w64) (ctxs : List (List w8)) (boot : List LogEntry)
     (hfips : crypto.fips140.GodebugFips140Off) (hf : BootGo id ctxs boot) :
@@ -60,7 +61,7 @@ theorem premises_of_specs [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60
   iintro #Hpkg
   iunfold premises
   isplitl []
-  · iapply (etcdstart.premises_of_specOne hb1 name peerAddr clientAddr N id ctxs boot name_plain hfips hf)
+  · iapply (etcdstart.premises_of_specOne hb1 hC name peerAddr clientAddr N id ctxs boot name_plain hfips hf)
     iexact Hpkg
   · iapply (etcdstart.bootPremiseR_one hbR name peerAddr clientAddr N id ctxs boot name_plain hfips hf)
     iexact Hpkg

@@ -30,48 +30,6 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.authwork.Assumptions]
 
-/-- `opRespsMsg` element by element. -/
-theorem opRespsMsg_getElem' (ps : List Loc) (ms : List OpRespM) :
-    opRespsMsg (GF := GF) ps ms ⊢
-      ⌜ps.length = ms.length⌝ ∗ □ ∀ (k : Nat) (p : Loc) (m : OpRespM), ⌜ps[k]? = some p⌝ -∗
-        ⌜ms[k]? = some m⌝ -∗ opRespMsg p m := by
-  induction ps generalizing ms with
-  | nil =>
-    cases ms with
-    | nil =>
-      iintro -
-      isplitr
-      · ipureintro; rfl
-      imodintro
-      iintro %k %p %m %Hp
-      simp at Hp
-    | cons m ms =>
-      unfold opRespsMsg
-      iintro %H
-      exact H.elim
-  | cons p ps ih =>
-    cases ms with
-    | nil =>
-      unfold opRespsMsg
-      iintro %H
-      exact H.elim
-    | cons m ms =>
-      show opRespMsg p m ∗ opRespsMsg ps ms ⊢ _
-      iintro ⟨#Hp, Hr⟩
-      ihave ⟨%Hl, #Hall⟩ := ih ms $$ Hr
-      isplitr
-      · ipureintro; simp [Hl]
-      imodintro
-      iintro %k %p' %m' %Hp' %Hm'
-      cases k with
-      | zero =>
-        simp only [List.getElem?_cons_zero, Option.some.injEq] at Hp' Hm'
-        subst Hp' Hm'
-        iexact Hp
-      | succ k =>
-        simp only [List.getElem?_cons_succ] at Hp' Hm'
-        iapply Hall $$ %k %p' %m' %Hp' %Hm'
-
 theorem checkTxnReads.wp_proof (wp_checkKVs : checkKVs.spec (GF := GF) (hG := hG)) :
     checkTxnReads.spec (GF := GF) (hG := hG) := by
   intro who sl ps ms Hok
@@ -79,7 +37,7 @@ theorem checkTxnReads.wp_proof (wp_checkKVs : checkKVs.spec (GF := GF) (hG := hG
   ihave #Ppb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb $$ []
   · iPkgInit
   ihave %Hsl := ownSlice_len $$ Hps
-  ihave ⟨%Hml, #Hm⟩ := opRespsMsg_getElem' ps ms $$ Hms
+  ihave ⟨%Hml, #Hm⟩ := opRespsMsg_at ps ms $$ Hms
   wp_auto
   ihave HI : (∃ (j : w64) (p0 : Loc),
       "i" ∷ i_ptr ↦ j ∗ "op" ∷ op_ptr ↦ p0 ∗

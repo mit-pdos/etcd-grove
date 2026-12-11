@@ -175,6 +175,30 @@ theorem histLeasesIn_start (log₀ : mvcc.Log) (h : mvcc.LogNoLease log₀) :
   refine mvcc.stateAfter_leaseZero (log₀.take (r + 1)) (fun cs hcs => h cs (List.mem_of_mem_take hcs))
     kv hkv
 
+/-- **An entry with no data grants no lease** (its decoding, if any, is the empty request). -/
+theorem entryRevGrantId_noData (lm : lease.Mode) (m : EntryModel) (h : m.data = []) :
+    entryRevGrantId lm m = none := by
+  unfold entryRevGrantId
+  split
+  · rw [h]
+    cases hd : apply.irrDecode [] with
+    | none => rfl
+    | some rq =>
+      obtain ⟨c, hc, -, rfl⟩ := apply.irrDecode_eq_some hd
+      simp [EtcdPb.irrDecodeC, EtcdPb.irrDecodeD, Wire.decode_nil, EtcdPb.irrFold] at hc
+      subst hc
+      simp [rqRevGrantId, apply.irrOfC, EtcdPb.irrEmpty]
+  · rfl
+
+/-- **The masked log's grant ids are the log's** (a masked entry has no data; lease timing S5 stage B). -/
+theorem mem_logRevGrantIds_claimMask {lm : lease.Mode} {c₀ c : w64} {L : List EntryModel} {x : w64}
+    (h : x ∈ logRevGrantIds lm (claimMaskFrom c₀ c L)) : x ∈ logRevGrantIds lm L := by
+  unfold logRevGrantIds at *
+  obtain ⟨m, hm, hx⟩ := List.mem_filterMap.1 h
+  rcases mem_claimMaskFrom hm with hm' | ⟨m', -, rfl⟩
+  · exact List.mem_filterMap.2 ⟨m, hm', hx⟩
+  · rw [entryRevGrantId_noData lm _ rfl] at hx; cases hx
+
 /-- **Every lease attached at any revision of the mode-`on` model of `A` is one of `A`'s
 revocable-mode grant ids** (from a start whose log attaches no key to a lease). -/
 theorem kvRaftOfOn_hist_leases (c₀ : w64) (ch : apply.Chain) (log₀ : mvcc.Log)
@@ -200,14 +224,14 @@ theorem kvStateOf_grant_fresh (γk : KVNames) (L : List EntryModel)
   intro r hr kv hkv hk0 he
   rw [kvStateOf_rev] at hr
   have hlen : 0 < (kvModel γk L).length := by
-    have h1 := (kvRaftOfOn_extends γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L).length_le
+    have h1 := (kvRaftOfOn_extends γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (claimMask γk.c0 L)).length_le
     have h2 := List.length_pos_iff.2 hne
     unfold kvModel kvFold; simp only at h1; omega
   rw [kvStateOf_at_kvs _ r hr] at hkv
-  have := kvRaftOfOn_hist_leases γk.c0 γk.ch0 γk.log0 L h0 r (by unfold kvModel kvFold at hr hlen; omega)
-    kv hkv hk0
+  have := kvRaftOfOn_hist_leases γk.c0 γk.ch0 γk.log0 (claimMask γk.c0 L) h0 r
+    (by unfold kvModel kvFold at hr hlen; omega) kv hkv hk0
   rw [hrev] at hg
-  exact hg (he ▸ this)
+  exact hg (he ▸ mem_logRevGrantIds_claimMask this)
 
 end pure
 

@@ -31,7 +31,7 @@ in the server's `Link.lean`, but used by no closed theorem: S7/S8 link it throug
 earlier incarnation left at a graceful stop (`HardStop.spec`'s `srvDiskImage`, at its witnesses: the
 stopped incarnation's request names `ρo`, the durable raft state `S`, the WAL's records `σ`, the
 consistent index `i`, the applied log `A`, the backend file's data `D`, the membership `mb` at `i`,
-the storage registry `M`), in the stop's scope: auth off, no compaction mode (`srvStop.scope`).
+the storage registry `M`), in the stop's scope: auth off (`srvStop.scope`), at any compaction retention (M6b-1, 2026-12-10).
 `NewServer.specG false false` with these changes:
 * binders: `ρo` and the image's witnesses; no `ctxs` (a restart has no peers, `RestartNode`) and no
   `γd` (the snapshot directory's invariant is the first start's, in the image);
@@ -82,7 +82,9 @@ abbrev NewServer.specR : Prop :=
   mvcc.batchLimitOk cfg.CompactionBatchLimit' →
   v3rpc.etcdMaxRequestBytesOk (uint.nat cfg.MaxRequestBytes') →
   v3rpc.maxTxnOpsOk (sint.Z cfg.MaxTxnOps') →
-  cfg.AutoCompactionRetention' = W64 0 →
+  -- the auto-compactor's configuration against the cluster's retention (`v3compactor.bootCfg`: off, or on in
+  -- revision or periodic mode; M6b-1 step 4, 2026-12-10: until then off, retention 0)
+  v3compactor.bootCfg cfg.AutoCompactionMode' cfg.AutoCompactionRetention' ρ.rd.kv.cret →
   E₀.Nx = srvApi.kvNx ρ.rd →
   threadBound GF ≤ backend.rdPoolN →
   receiptBound GF ≤ 2 ^ 48 → receiptBound GF ≤ N + 1 →
@@ -94,7 +96,7 @@ abbrev NewServer.specR : Prop :=
   peerURLsDir dir id U.peer →
   -- (fmt stage 1, 2026-11-24) the URLs within etcd's URL bounds (`NewServer.spec`'s)
   etcdURLsFit U.peer → etcdURLsFit U.client →
-  raftNode.bootCfg cfg → rafthttp.bootCfg dir γ.vs →
+  raftNode.bootCfg cfg → lease.minTTLCfg cfg → rafthttp.bootCfg dir γ.vs →
   -- (no-mode N3 m5a) the auth store's token configuration, as `NewServer.specGAt`'s with auth on (every server
   -- runs the auth applier); `time.Duration(cfg.TokenTTL) * time.Second`
   cfg.AuthToken' = go!"simple" ∧ 0 < uint.Z cfg.TokenTTL' ∧ uint.Z cfg.TokenTTL' < 2 ^ 32 →

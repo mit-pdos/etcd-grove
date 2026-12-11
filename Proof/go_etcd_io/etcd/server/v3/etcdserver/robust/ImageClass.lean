@@ -18,7 +18,8 @@ So the general image `imageRestAtG` differs from `imageRestAt` in the auth conju
 
 **The graceful stop reaches it at any auth setting** (`stop_imageAtG`): `stop_imageAt` without its premise
 `γr.kv.au = false`, which it used only to turn the applied auth state into `srvAuthSt0`. The stop itself is proved
-only in its scope (`srvStop.scope`: auth off, retention 0); widening that scope is M6b and later (#92 7554054006).
+only in its scope (`srvStop.scope`: auth off, at any retention since M6b-1, 2026-12-10; until then retention 0);
+widening it further is M6b and later (#92 7554054006).
 
 Nothing here is reached by a `Link`/`Results`; no `sorry`, no axiom.
 -/
@@ -149,8 +150,8 @@ theorem stop_imageAtG (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IP
       iframe HA Hhi Hc
       ipureintro; exact Hl
     ipureintro; exact Hch'
-  have hxl : x.log = kvModel γr.kv A := by unfold kvModel kvFold; rw [← Hl]
-  have hsa : sa = kvAuth γr.kv A := by unfold kvAuth kvFold; rw [← Hl]
+  have hxl : x.log = kvModel γr.kv A := by show x.log = (kvFold γr.kv A).2.1; rw [← Hl]
+  have hsa : sa = kvAuth γr.kv A := by show sa = (kvFold γr.kv A).1; rw [← Hl]
   have hpre : γr.raft.pre = [] := by rw [hraft]
   rw [hM] at hrest
   have hT : (if E.lg then appliedTableM γr A else []) =
@@ -172,7 +173,7 @@ theorem stop_imageAtG (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IP
         · exact Or.inr ⟨hc, hna⟩)
       simpa [hpre] using h
     · rw [hpre, List.nil_append, ← hsa]; exact hab
-    · rw [← hxl, ← Hch'.2]; exact hre
+    · rw [← hxl, ← Hch'.2]; exact hre.1
   isplitr
   · iexists u
     rw [← hxl, ← Hch'.2]

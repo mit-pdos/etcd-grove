@@ -98,7 +98,7 @@ theorem EtcdServer.applyAll.wp_proofBatch
     q γn rt n rp g rtm hrtP
   simp only [srvRunH_applyAll_specBatch]
   wp_start as ⟨Hrtm, %hP, #HsrvC, #Hsa, #Hbw, #Hes, #Hrac, #Hracc, #Hsn, #Hnc, #Hncb, Hnrc, #Hesl, #Hentsat, Hai, Hat, Hcs, #Hcv,
-    Hss, Hst, Hbe, Happ, Hlr, Hgr, Hmr, Hbr, HKV, Hao, #Hlog, #Hbc, #HW, #HWA, Hka, HRS, #Hkb, Hdv, #Hdvr, HAR, Hrun, #Hsd, #Hkv, #Hmsi, HwalT, #Hrtf, #HreplayField, #Hrt, #Hmerge, Hcursor, HbootField, Hso, HtokR, #Hsup⟩
+    Hss, Hst, Hbe, Happ, Hlr, Hgr, Hmr, Hbr, #Hlci, HKV, Hao, #Hlog, #Hbc, #HW, #HWA, Hka, HRS, #Hkb, Hdv, #Hdvr, HAR, Hrun, #Hsd, #Hkv, #Hmsi, HwalT, #Hrtf, #HreplayField, #Hrt, #Hmerge, Hcursor, HbootField, Hso, HtokR, #Hsup⟩
   iunfold epReplayCfg at HbootField
   icases HbootField with ⟨%boot, HbootField, #HbootCfg⟩
   obtain ⟨hM, hRB, Hms, Hai1, Hok, hEok, hEpk, hdv, hAL, hAT, Hdisk, hciA, hcia, hg0, hγn, hpre, hnA, hbase, hbootLog, hnsw⟩ := hP
@@ -193,14 +193,22 @@ theorem EtcdServer.applyAll.wp_proofBatch
       (if ms.isEmpty then rtm else rtMax rtm rt)
       (by rw [hM]; cases C <;> simp [AuthC.mode])
       hRB Hms Hai1 Hok
+      -- (authnPos P2) the applied index at most the consistent index: `ai = |A| ≤ |ghostOf rp A| ≤ g ≤ ciEff`
+      (by have h1 := hGl A; have : 0 ≤ uint.Z γr.raft.ai0 := by word
+          omega)
       (by (try rw [hon]); exact hEok) hEpk hdv hg0 hrtE
     (try rw [hon] at hAE1)
     simp only [srvRunH_applyEntries_spec] at hAE1
+    -- (the claim tie's ghost) the apply thread's resources for the lease-primary applier (`srvGoResLp`)
+    ihave Hgr : srvGoResLp s E $$ [Hgr Hbr]
+    · iunfold srvGoResLp; iframe Hgr Hbr Hlci
     wp_apply hAE1
       $$ [Hrtm Hai Hat Hcs Hcv Hst Hbe Happ Hlr Hgr Hmr HKV Hao Hfs Hka HRS Hdv Hrun HAR HtokR]
       as ⟨Hfs, Hrtm, Hdv, Hrun, HAR, %st', %ai', %at', %a', %t', %cs', %g', Hai, Hat, Hcs, #Hcv', Hst, HtokR, Hbe, Happ, Hlr, Hgr, Hmr, Hao, #HWA',
         ⟨%x', %sa', HKV, %Hx', #Hlog', Hka, HRS⟩, #Hsup', %Hpost⟩
     · iframe #; iframe
+    iunfold srvGoResLp at Hgr
+    icases Hgr with ⟨Hgr, Hbr, -⟩
     iunfold srvFS at Hfs
     icases Hfs with ⟨%sf1, Hsf1⟩
     obtain ⟨hg', hok', hai', hlen', hci', hat'⟩ := Hpost
@@ -227,6 +235,7 @@ theorem EtcdServer.applyAll.wp_proofBatch
       have hm : (ghostOf rp A).length ≤ (ghostOf rp (A ++ unapplied ai ms)).length := by
         have h1 := hGl A; have h2 := hGl (A ++ unapplied ai ms); omega
       omega
+    ihave Hso := srvSnapOwnL_none_to s ci E γr _ g $$ Hso
     ihave Hso := srvSnapOwn_mono s ci E γr _ g g' Hgg' $$ Hso
     -- (restart S6a) the removal counter raised to the new applied index (`snapshot`'s `Release`),
     -- staying at most the ghost index plus one (`ai' ≤ g'`)
@@ -236,12 +245,13 @@ theorem EtcdServer.applyAll.wp_proofBatch
     ihave #Hsdir := srvSnapDir_of_RO s ci E γr γm $$ Hsro
     ihave Hso : srvSnapOwn s ci E γr γ g' $$ [Hγm Hsres]
     · iunfold srvSnapOwn; iexists γm, c'; iframe Hsro Hγm Hsres; ipureintro; exact Hc'
+    ihave Hso := srvSnapOwnL_none_of s ci E γr γ g' $$ Hso
     ihave Hss : srvSnapState s ep mst γs ai' (W64 0) $$ [Hsd0 Hsm0 Hsf1]
     · iunfold srvSnapState; iexists _, _, _; iframe Hsd0 Hsm0 Hsf1 Hmst Hslb0
       ipureintro; exact ⟨by have := Hdm0.1; omega, by have := Hdm0.2; omega⟩
     (try wp_auto)
     -- `backend.VerifyBackendConsistency(s.Backend(), s.Logger(), true, schema.AllBuckets...)`
-    wp_apply hBk s E.γbe E.γlv $$ [Hbr] as %be ⟨Hbr, %dB, -, #HbRO⟩
+    wp_apply hBk s E.γbe E.γlv none $$ [Hbr] as %be ⟨Hbr, -, %dB, -, #HbRO⟩
     · iframe #; iframe Hbr
     -- (sweep repairs 1, B4) `ETCD_VERIFY` off, the backend's
     ihave #Hvoff := srvBeRO_etcdVerifyOff dB $$ HbRO
