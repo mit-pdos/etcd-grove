@@ -9,14 +9,14 @@
 roots ^Proof/go_etcd_io/etcd/client/v3/experimental/recipes/(Link|Results)\.lean$
 axiom fmt.Sscanf.wp_proof 11889587505916394951
 axiom grpc.ClientConn.Invoke.wp_proof 16850812393244008285
-axiom pbDeleteRangeRequestT_reg 1971757799260546108
-axiom pbDeleteRangeResponseT_reg 14508058920520748332
-axiom pbPutRequestT_reg 11690079831687230938
-axiom pbPutResponseT_reg 13553412588752404343
+axiom pbDeleteRangeRequestT_reg 16976528564264494080
+axiom pbDeleteRangeResponseT_reg 7409490869152864787
+axiom pbPutRequestT_reg 15458087354548748996
+axiom pbPutResponseT_reg 15615434814767575098
 axiom pbRangeRequestT_reg 15182432202141484587
-axiom pbRangeResponseT_reg 14239445879226828924
-axiom pbTxnRequestT_reg 10751193911411234473
-axiom pbTxnResponseT_reg 1459838471625885256
+axiom pbRangeResponseT_reg 17903387546231624408
+axiom pbTxnRequestT_reg 12247192514994455738
+axiom pbTxnResponseT_reg 16181741790156947692
 axiom proto.EqualStatus.wp_proof 7395344603139587556
 opaque grpcCliPI
 opaque grpcRepModelOf
