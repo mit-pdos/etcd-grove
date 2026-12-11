@@ -273,6 +273,14 @@ instance lessorPinR_persistent (γl : GName) (γr : LessorRdNames) :
     Persistent (lessorPinR (GF := GF) γl γr) := by
   unfold lessorPinR; infer_instance
 
+/-- The time names `γt` are the lessor `γl`'s (persistent). -/
+def lessorPinT (γl : GName) (γt : LessorTimeNames) : IProp GF :=
+  iprop(∃ γr : LessorRdNames, lessorPinR γl γr ∗ ⌜lrnTime γr = γt⌝)
+
+instance lessorPinT_persistent (γl : GName) (γt : LessorTimeNames) :
+    Persistent (lessorPinT (GF := GF) γl γt) := by
+  unfold lessorPinT; infer_instance
+
 end defsHF
 
 section defs
@@ -792,26 +800,64 @@ def reqOk (hs : List LSnap) (Q : GMap w64 w64) : Prop :=
     σ.2.2.lookup id = some t → Q.lookup id = some r → sint.Z r ≤ sint.Z t) ∧
   ∀ (id r : w64), Q.lookup id = some r → everIn hs id
 
+/-- (#90 pg53, S8c; route (A) of ledger pg50, #84 7605693646) **The lessor `γl`'s lease `id` has TTL `t`**
+(seconds; persistent): the lessor's TTL pin holds of the `ttl` field it wrote for `id` (`Grant`, `NewLessor`'s
+recovery, `Recover`), kept for every live lease and returned by `Renew`. Not one per id: the pin is the tie. -/
+def ttlRec (γl : GName) (id : w64) (t : Int) : IProp GF :=
+  iprop(∃ (γt : LessorTimeNames) (Φ : GName × w64 × Int → IProp GF), lessorPinT γl γt ∗
+    savedPredOwn γt.wt DFrac.discard Φ ∗ □ Φ (γl, id, t))
+
+instance ttlRec_persistent (γl : GName) (id : w64) (t : Int) : Persistent (ttlRec (GF := GF) γl id t) := by
+  unfold ttlRec; infer_instance
+
 /-- **The snapshot `σ`'s TTLs are its leases' `ttl` fields** (the lease-expiry plan's R5,
 2026-11-04; persistent): it has a TTL exactly for its live ids, and each live lease's `ttl` field
 holds it, read-only (`Grant` and `Recover` write the field before the lease enters the map, nothing
-after). -/
-def ttlTie (σ : LSnap) : IProp GF :=
+after); (#90 pg53 (B), S8c) and the lessor `γl`'s TTL record of the lease at it (`ttlRec`). -/
+def ttlTie (γl : GName) (σ : LSnap) : IProp GF :=
+  iprop(⌜∀ id : w64, (σ.2.2.lookup id).isSome ↔ (σ.1.lookup id).isSome⌝ ∗
+    [∗map] id ↦ l ∈ σ.1, ∃ t : w64, ⌜σ.2.2.lookup id = some t⌝ ∗ lsF go!"ttl" l ↦□ t ∗
+      ttlRec γl id (sint.Z t))
+
+instance ttlTie_persistent (γl : GName) (σ : LSnap) : Persistent (ttlTie (GF := GF) γl σ) := by
+  unfold ttlTie; infer_instance
+
+/-- **`ttlTie`'s heap part** (timeless; #90 pg76): `ttlTie` without the TTL records, what the openings of the
+readers' invariant read under its later (`ttlTies_heap`). -/
+def ttlTieH (σ : LSnap) : IProp GF :=
   iprop(⌜∀ id : w64, (σ.2.2.lookup id).isSome ↔ (σ.1.lookup id).isSome⌝ ∗
     [∗map] id ↦ l ∈ σ.1, ∃ t : w64, ⌜σ.2.2.lookup id = some t⌝ ∗ lsF go!"ttl" l ↦□ t)
 
-instance ttlTie_persistent (σ : LSnap) : Persistent (ttlTie (GF := GF) σ) := by
-  unfold ttlTie; infer_instance
+instance ttlTieH_persistent (σ : LSnap) : Persistent (ttlTieH (GF := GF) σ) := by
+  unfold ttlTieH; infer_instance
 
-instance ttlTie_timeless (σ : LSnap) : Timeless (ttlTie (GF := GF) σ) := by
-  unfold ttlTie
+instance ttlTieH_timeless (σ : LSnap) : Timeless (ttlTieH (GF := GF) σ) := by
+  unfold ttlTieH
   have : Timeless (iprop([∗map] id ↦ l ∈ σ.1, ∃ t : w64, ⌜σ.2.2.lookup id = some t⌝ ∗
       lsF go!"ttl" l ↦□ t) : IProp GF) :=
     BigSepM.bigSepM_timeless fun {_} {_} _ => inferInstance
   infer_instance
 
-instance ttlTies_timeless (hs : List LSnap) : Timeless ([∗list] σ ∈ hs, ttlTie (GF := GF) σ) :=
+instance ttlTiesH_timeless (hs : List LSnap) : Timeless ([∗list] σ ∈ hs, ttlTieH (GF := GF) σ) :=
   BigSepL.bigSepL_timeless fun _ => inferInstance
+
+/-- **The timeless projection of a tie** (#90 pg76): its heap part. -/
+theorem ttlTie_heap (γl : GName) (σ : LSnap) : ttlTie (GF := GF) γl σ ⊢ ttlTieH σ := by
+  unfold ttlTie ttlTieH
+  iintro ⟨%H, #Hm⟩
+  isplitr
+  · ipureintro; exact H
+  iapply (BigSepM.bigSepM_mono (Φ := fun i x => (iprop(∃ t : w64, ⌜σ.2.2.lookup i = some t⌝ ∗
+    lsF go!"ttl" x ↦□ t ∗ ttlRec γl i (sint.Z t)) : IProp GF)) ?_) $$ Hm
+  intro i x _
+  iintro ⟨%t, %ht, #H, -⟩
+  iexists t; iframe H; ipureintro; exact ht
+
+/-- **The history's ties under the readers' invariant's later give their heap parts** (#90 pg76): what
+the openings that read the `ttl` fields strip (`#>`). -/
+theorem ttlTies_heap (γl : GName) (hs : List LSnap) :
+    (▷ [∗list] σ ∈ hs, ttlTie (GF := GF) γl σ) ⊢ ▷ [∗list] σ ∈ hs, ttlTieH σ :=
+  later_mono (BigSepL.bigSepL_mono_of_forall (ttlTie_heap γl _))
 
 /-- **The lessor's windows in its reader-side invariant** (auth-lease S4 item 7b, 2026-11-17): half of the windows'
 list's authority, the list agreeing with the history `hs` (`winsOk`), and every snapshot's items on live leases. -/
@@ -838,13 +884,13 @@ authority of the requested TTLs' map `Q`, which bounds the history's TTLs from b
 (auth-lease S4 item 7b, 2026-11-17) half of the windows' list's authority (`lessorWinBody`: the owner holds a
 quarter, `leaseClosers`, and the tie a quarter, `lessorWinTie`), which agrees with the history (`winsOk`), and every
 snapshot's items on live leases (`itemsLive`). -/
-def lessorRdBody (γr : LessorRdNames) : IProp GF :=
+def lessorRdBody (γl : GName) (γr : LessorRdNames) : IProp GF :=
   iprop(∃ (hs : List LSnap) (Sm : GMap Loc (GMap LeaseItem Unit)),
     monoListAuthOwn γr.1 Qp.quarter hs ∗ ghostMapAuth γr.2.1 (1 : Qp).half Sm ∗
     ⌜setsOk hs Sm ∧ histOk (receiptBound GF) hs⌝ ∗ ⌜γr.2.2.1 = true → histMono hs⌝ ∗
     (∃ U : List w64, dghostVar γr.2.2.2.1 (DFrac.own (1 : Qp).half) U ∗
       ⌜histOnce hs ∧ histIn hs U ∧ histCover hs U⌝) ∗
-    ([∗list] σ ∈ hs, ttlTie σ) ∗
+    ([∗list] σ ∈ hs, ttlTie γl σ) ∗
     ([∗map] l ↦ _S ∈ Sm, ∃ id : w64, lsF go!"ID" l ↦□ id) ∗ lessorWinBody γr hs ∗
     ∃ Q : GMap w64 w64, ghostMapAuth γr.2.2.2.2.1 (1 : Qp) Q ∗ ⌜reqOk hs Q⌝)
 
@@ -894,14 +940,6 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [Gg : GooseGlobalGS hlc GF] [GoLo
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
 attribute [local instance] GooseGlobalGS.gooseInvGS
-
-/-- The time names `γt` are the lessor `γl`'s (persistent). -/
-def lessorPinT (γl : GName) (γt : LessorTimeNames) : IProp GF :=
-  iprop(∃ γr : LessorRdNames, lessorPinR γl γr ∗ ⌜lrnTime γr = γt⌝)
-
-instance lessorPinT_persistent (γl : GName) (γt : LessorTimeNames) :
-    Persistent (lessorPinT (GF := GF) γl γt) := by
-  unfold lessorPinT; infer_instance
 
 /-- **The apply thread's half of the lessor `γl`'s epoch**, at `ε` (exclusive). -/
 def epochHalf (γl : GName) (ε : Nat) : IProp GF :=
@@ -1008,16 +1046,6 @@ def lessorTimePins (γl : GName) (W : GName → List w64 → Nat → IProp GF)
 instance lessorTimePins_persistent (γl : GName) (W : GName → List w64 → Nat → IProp GF)
     (Wp Wg : GName → w64 → Nat → IProp GF) : Persistent (lessorTimePins (GF := GF) γl W Wp Wg) := by
   unfold lessorTimePins; infer_instance
-
-/-- (#90 pg53, S8c; route (A) of ledger pg50, #84 7605693646) **The lessor `γl`'s lease `id` has TTL `t`**
-(seconds; persistent): the lessor's TTL pin holds of the `ttl` field it wrote for `id` (`Grant`, `NewLessor`'s
-recovery, `Recover`), kept for every live lease and returned by `Renew`. Not one per id: the pin is the tie. -/
-def ttlRec (γl : GName) (id : w64) (t : Int) : IProp GF :=
-  iprop(∃ (γt : LessorTimeNames) (Φ : GName × w64 × Int → IProp GF), lessorPinT γl γt ∗
-    savedPredOwn γt.wt DFrac.discard Φ ∗ □ Φ (γl, id, t))
-
-instance ttlRec_persistent (γl : GName) (id : w64) (t : Int) : Persistent (ttlRec (GF := GF) γl id t) := by
-  unfold ttlRec; infer_instance
 
 /-- **The lessor `γl`'s TTL pin is `Wt`** (persistent; `NewLessor` pins it). -/
 def lessorTtlPin (γl : GName) (Wt : GName → w64 → Int → IProp GF) : IProp GF :=
@@ -1245,7 +1273,7 @@ allocated and the two are the same; and the proofs that open it through `lessorR
 count its loans and level-0 tokens, never take or give an `R`. (Lease timing stage B, 2026-12-08) And the
 lessor's time invariant (`lessorTimeInv`). -/
 def lessorRdInv (γl : GName) : IProp GF :=
-  iprop(∃ γr : LessorRdNames, lessorPinR γl γr ∗ inv lessorRdN (lessorRdBody γr) ∗
+  iprop(∃ γr : LessorRdNames, lessorPinR γl γr ∗ inv lessorRdN (lessorRdBody γl γr) ∗
     (∃ R : IProp GF, inv lessorPoolN (lessorPoolBody (lrnPool γr) (lrnStock γr) R)) ∗
     inv lessorTimeN (lessorTimeInv γl (lrnTime γr)))
 
@@ -1630,23 +1658,24 @@ def tieSub (τ σ : LSnap) : Prop :=
   ∀ id : w64, (σ.2.2.lookup id).isSome ↔ (σ.1.lookup id).isSome
 
 /-- **A snapshot keeping a tied snapshot's leases at their TTLs is tied.** -/
-theorem ttlTie_sub {τ σ : LSnap} (h : tieSub τ σ) : ttlTie (GF := GF) τ ⊢ ttlTie σ := by
+theorem ttlTie_sub (γl : GName) {τ σ : LSnap} (h : tieSub τ σ) : ttlTie (GF := GF) γl τ ⊢ ttlTie γl σ := by
   unfold ttlTie
   iintro ⟨-, #Hm⟩
   isplitr
   · ipureintro; exact h.2
   have key : (iprop(□ ([∗map] id ↦ l ∈ τ.1, ∃ t : w64, ⌜τ.2.2.lookup id = some t⌝ ∗
-      lsF go!"ttl" l ↦□ t)) : IProp GF) ⊢
-      [∗map] id ↦ l ∈ σ.1, ∃ t : w64, ⌜σ.2.2.lookup id = some t⌝ ∗ lsF go!"ttl" l ↦□ t := by
+      lsF go!"ttl" l ↦□ t ∗ ttlRec γl id (sint.Z t))) : IProp GF) ⊢
+      [∗map] id ↦ l ∈ σ.1, ∃ t : w64, ⌜σ.2.2.lookup id = some t⌝ ∗ lsF go!"ttl" l ↦□ t ∗
+        ttlRec γl id (sint.Z t) := by
     apply BigSepM.bigSepM_intro
     intro id l hl
     obtain ⟨hτ, heq⟩ := h.1 id l hl
     refine intuitionistically_elim.trans ?_
     refine (BigSepM.bigSepM_lookup (Φ := fun id l => (iprop(∃ t : w64,
-      ⌜τ.2.2.lookup id = some t⌝ ∗ lsF go!"ttl" l ↦□ t) : IProp GF))
+      ⌜τ.2.2.lookup id = some t⌝ ∗ lsF go!"ttl" l ↦□ t ∗ ttlRec γl id (sint.Z t)) : IProp GF))
       (show Iris.Std.PartialMap.get? τ.1 id = some l from hτ)).trans ?_
-    iintro ⟨%t, %ht, #H⟩
-    iexists t; iframe H; ipureintro; rw [heq]; exact ht
+    iintro ⟨%t, %ht, #H, #Hr⟩
+    iexists t; iframe H Hr; ipureintro; rw [heq]; exact ht
   iapply key
   imodintro
   iexact Hm
@@ -1671,34 +1700,35 @@ theorem tieSub_items (M : GMap w64 Loc) (I I' : GMap LeaseItem w64) (T : GMap w6
   ⟨fun _ _ h => ⟨h, rfl⟩, hT⟩
 
 /-- A tied snapshot has a TTL exactly for its live ids. -/
-theorem ttlTie_dom (σ : LSnap) :
-    ttlTie (GF := GF) σ ⊢ ⌜∀ id : w64, (σ.2.2.lookup id).isSome ↔ (σ.1.lookup id).isSome⌝ := by
+theorem ttlTie_dom (γl : GName) (σ : LSnap) :
+    ttlTie (GF := GF) γl σ ⊢ ⌜∀ id : w64, (σ.2.2.lookup id).isSome ↔ (σ.1.lookup id).isSome⌝ := by
   unfold ttlTie
   iintro ⟨%H, -⟩
   ipureintro; exact H
 
-/-- **A lease joining a tied snapshot at its `ttl` field's value** (R5: `Grant`'s snapshot). -/
-theorem ttlTie_insert (M : GMap w64 Loc) (I I' : GMap LeaseItem w64) (T : GMap w64 w64) (id : w64)
-    (l : Loc) (t : w64) (hid : M.lookup id = none) :
-    ttlTie (GF := GF) (M, I, T) ∗ lsF go!"ttl" l ↦□ t ⊢
-      ttlTie ((M.insert id l, I', T.insert id t) : LSnap) := by
+/-- **A lease joining a tied snapshot at its `ttl` field's value** (R5: `Grant`'s snapshot), with (#90 pg53 (B))
+its TTL record. -/
+theorem ttlTie_insert (γl : GName) (M : GMap w64 Loc) (I I' : GMap LeaseItem w64) (T : GMap w64 w64)
+    (id : w64) (l : Loc) (t : w64) (hid : M.lookup id = none) :
+    ttlTie (GF := GF) γl (M, I, T) ∗ lsF go!"ttl" l ↦□ t ∗ ttlRec γl id (sint.Z t) ⊢
+      ttlTie γl ((M.insert id l, I', T.insert id t) : LSnap) := by
   unfold ttlTie
-  iintro ⟨⟨%Hd, #Hm⟩, #Ht⟩
+  iintro ⟨⟨%Hd, #Hm⟩, #Ht, #Hr⟩
   isplitr
   · ipureintro
     intro x
     simp only [GMap.lookup_insert_is_Some]
     rw [Hd x]
   iapply (BigSepM.bigSepM_insert (Φ := fun i x => (iprop(∃ t' : w64,
-    ⌜(T.insert id t).lookup i = some t'⌝ ∗ lsF go!"ttl" x ↦□ t') : IProp GF))
+    ⌜(T.insert id t).lookup i = some t'⌝ ∗ lsF go!"ttl" x ↦□ t' ∗ ttlRec γl i (sint.Z t')) : IProp GF))
     (show Iris.Std.PartialMap.get? M id = none from hid)).2
   isplitr
-  · iexists t; iframe Ht; ipureintro; simp [GMap.lookup_insert_eq_iff]
+  · iexists t; iframe Ht Hr; ipureintro; simp [GMap.lookup_insert_eq_iff]
   iapply (BigSepM.bigSepM_mono (Φ := fun i x => (iprop(∃ t' : w64,
-    ⌜T.lookup i = some t'⌝ ∗ lsF go!"ttl" x ↦□ t') : IProp GF)) ?_) $$ Hm
+    ⌜T.lookup i = some t'⌝ ∗ lsF go!"ttl" x ↦□ t' ∗ ttlRec γl i (sint.Z t')) : IProp GF)) ?_) $$ Hm
   intro i x hx
-  iintro ⟨%t', %ht', #H⟩
-  iexists t'; iframe H; ipureintro
+  iintro ⟨%t', %ht', #H, #H2⟩
+  iexists t'; iframe H H2; ipureintro
   have hne : id ≠ i := by
     rintro rfl; have : M.lookup id = some x := hx; rw [hid] at this; cases this
   rw [GMap.lookup_insert_ne _ _ hne]; exact ht'
@@ -2878,10 +2908,12 @@ theorem leaseLiveFrom_ttl (γl : GName) (m : Nat) (id : w64) (l : Loc) (t : w64)
   subst H2
   iinv Hinv with Hb Hclose
   iunfold lessorRdBody at Hb
-  icases Hb with ⟨%hs, %Sm, >Ha, >HS, >%Hok, >%Hmono, HU, #>Htie, Hids⟩
+  icases Hb with ⟨%hs, %Sm, >Ha, >HS, >%Hok, >%Hmono, HU, #Htie, Hids⟩
+  ihave HtieH := ttlTies_heap γl hs $$ Htie
+  icases HtieH with #>HtieH
   ihave %Hhs := mono_list_auth_idx_lookup γr.1 _ hs i σ $$ Ha Hidx
-  ihave #Hσ := BigSepL.bigSepL_lookup (Φ := fun _ σ => ttlTie (GF := GF) σ) Hhs $$ Htie
-  iunfold ttlTie at Hσ
+  ihave #Hσ := BigSepL.bigSepL_lookup (Φ := fun _ σ => ttlTieH (GF := GF) σ) Hhs $$ HtieH
+  iunfold ttlTieH at Hσ
   icases Hσ with ⟨-, #Hm⟩
   ihave ⟨%t', %Ht', #Ht2⟩ := BigSepM.bigSepM_lookup (Φ := fun i x => (iprop(∃ t' : w64,
     ⌜σ.2.2.lookup i = some t'⌝ ∗ lsF go!"ttl" x ↦□ t') : IProp GF))
@@ -2912,7 +2944,9 @@ theorem lessorAt_empty (γl : GName) (E : CoPset) (hE : ↑lessorRdN ⊆ E) :
   subst H2
   iinv Hinv with Hb Hclose
   iunfold lessorRdBody at Hb
-  icases Hb with ⟨%hs, %Sm, >Ha, >HS, >%Hok, >%Hmono, >HU, #>Htie, Hids⟩
+  icases Hb with ⟨%hs, %Sm, >Ha, >HS, >%Hok, >%Hmono, >HU, #Htie, Hids⟩
+  ihave HtieH := ttlTies_heap γl hs $$ Htie
+  icases HtieH with #>HtieH
   icases HU with ⟨%U0, HU, %HUi⟩
   ihave %HUe := dghostVar_agree γr.2.2.2.1 _ _ _ _ $$ HUo HU
   subst HUe
@@ -2920,8 +2954,8 @@ theorem lessorAt_empty (γl : GName) (E : CoPset) (hE : ↑lessorRdN ⊆ E) :
     cases hs with
     | nil => exact absurd rfl Hok.2.1
     | cons σ _ => exact ⟨σ, rfl⟩
-  ihave #Hσ := BigSepL.bigSepL_lookup (Φ := fun _ σ => ttlTie (GF := GF) σ) hσ $$ Htie
-  iunfold ttlTie at Hσ
+  ihave #Hσ := BigSepL.bigSepL_lookup (Φ := fun _ σ => ttlTieH (GF := GF) σ) hσ $$ HtieH
+  iunfold ttlTieH at Hσ
   icases Hσ with ⟨%Htt, -⟩
   have h1 : ∀ k, σ.1.lookup k = none := fun k => by
     cases h : σ.1.lookup k with

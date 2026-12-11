@@ -111,10 +111,17 @@ theorem lease.lessor.Recover.wp_proof
   · rw [hids, BigSepL.bigSepL_map (fun x : w64 × w64 × w64 => x.1)
       (Φ := fun _ id => iprop(⌜id ∉ U⌝ ∨ leaseReqIs (GF := GF) γl id (reqOf id)))]
     iexact Hrq
+  -- (#90 pg76, S8c's (B)) the recovered leases' TTL records, from `Recover.spec`'s wand at the lessor's minimum
+  ihave #HttlRs : iprop(□ (∀ p : (w64 × w64 × w64) × Loc, ⌜p ∈ recs.zip ls⌝ -∗
+      ttlRec (GF := GF) γl p.1.1 (sint.Z (grantTTL mt p.1.2.1)))) $$ []
+  · iintro !> %p %hp
+    have hmem : (p.1.1, p.1.2.1) ∈ recs.map (fun x => (x.1, x.2.1)) :=
+      List.mem_map.2 ⟨p.1, (List.of_mem_zip hp).1, rfl⟩
+    iapply HTtl $$ %(p.1.1) %(p.1.2.1) %hmem %mt Hmt
   imod closers_recover γl lp lp L M C I I' mono mt (recs.zip ls) im' γga γcl ⊤
       (fun _ _ => CoPset.mem_full) HL hnd hmono' U (by rw [hids]; exact hU) reqOf
       (fun p hp => hrq p.1 (List.of_mem_zip hp).1) (fun p hp => hrem0 p.1 (List.of_mem_zip hp).1)
-    $$ [$Hrd $Hmode $HUo $Hrq' $Ha $Hg $Hown $Hp $Hcs $Hch $Hhist $Hrvk $Himw' $HI'' $Hgr' $Hrl]
+    $$ [$Hrd $Hmode $HUo $Hrq' $Ha $Hg $Hown $Hp $Hcs $Hch $Hhist $Hrvk $Himw' $HI'' $Hgr' $HttlRs $Hrl]
     with ⟨Ha, Hg, Hown, Hrvk, Hhist, #Hlos, Hmetas, HUo, #HrqOut, #Httls, %i, #Hat⟩
   -- (#90 r38) the recovered leases' TTLs in `ttlInv` (the records' in the cap, `hcap`)
   ihave #Htts := lessorTtls_rec lp mt (recs.zip ls) hnd (fun p hp => hcap p.1 (List.of_mem_zip hp).1) $$ [$Httls $Hmt]

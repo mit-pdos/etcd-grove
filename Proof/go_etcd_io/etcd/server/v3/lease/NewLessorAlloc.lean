@@ -81,7 +81,9 @@ theorem newLessor_alloc_at (γl : GName) (lp lm im np : Loc) (h : GoSlice) (hx :
       lF go!"doneC" lp ↦□ dc ∗ isChan dc γdc Unit ∗ ownChan γdc Unit ChanState.Idle ∗
       ([∗list] p ∈ recs.zip ls, recLease mt p.1 p.2) ∗ ⧖ recs.length ∗
       □ ([∗list] id ∈ recs.map (·.1), GA id) ∗ globalAddr _root_.Perennial.time.startNano ↦□ s ∗
-      lF go!"minLeaseTTL" lp ↦□ mt ⊢
+      lF go!"minLeaseTTL" lp ↦□ mt ∗
+      □ (∀ (γl' : GName) (id tr : w64), ⌜(id, tr) ∈ recs.map (fun x => (x.1, x.2.1))⌝ -∗
+        Wt γl' id (sint.Z (grantTTL mt tr))) ⊢
     |={⊤}=> lessorInv lp γl ∗ lessorModeIs γl mono ∗ lessorExpiredC lp GA ∗
       lessorGuard γl GA ∗
       ([∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders) (), lessorRd lp γl) ∗
@@ -92,7 +94,7 @@ theorem newLessor_alloc_at (γl : GName) (lp lm im np : Loc) (h : GoSlice) (hx :
       ownBroadcastChan dc γdc iprop(True) .Pending ∗
       epochHalf γl 0 ∗ epochEnded γl 0 ∗ lessorTimePins γl Wl Wlp Wlg ∗ lessorTtlPin γl Wt := by
   iintro ⟨⟨Hhalf, #Hslot⟩, Hmu, Hdem, Hlm, HM, Him, HI, Hrd, Hcp, Hb, Hnf, Hnot, Hh, Hhq, #Hecf, #Hec, Heco,
-    #Hscf, #Hsc, Hsco, #Hdcf, #Hdc, Hdco, Hrl, #Hr, #HGA, #Hsn, #Hmt⟩
+    #Hscf, #Hsc, Hsco, #Hdcf, #Hdc, Hdco, Hrl, #Hr, #HGA, #Hsn, #Hmt, #HWt⟩
   -- the recovered leases, as `xs`
   have hfst : (recs.zip ls).map Prod.fst = recs := List.map_fst_zip (by omega)
   have hids : (recs.zip ls).map (·.1.1) = recs.map (·.1) := by
@@ -156,7 +158,7 @@ theorem newLessor_alloc_at (γl : GName) (lp lm im np : Loc) (h : GoSlice) (hx :
   imod lessor_rd_alloc lp np mt (recs.zip ls) mono reqOf γS Sm ⟨γep, γxh, γsl, γee, γes, γwv, γxe, γfz, γwt⟩ hndx H4 hSm
       hSm2 hrqx
     $$ [$HSa $Hids $Httls $Hnf2 $Hnot]
-    with ⟨%γr, ⟨%HγS, %Hmono, %Hγt⟩, #Hrinv, #Hninv, #Hdinv, Hho, Hhm, #Hidx, HSo, HUo, #HQe, Hwo, Hwt,
+    with ⟨%γr, ⟨%HγS, %Hmono, %Hγt⟩, Hrinv, #Hninv, #Hdinv, Hho, Hhm, #Hidx, HSo, HUo, #HQe, Hwo, Hwt,
       Hdm, Hx, Hy, Hlpa, Hls⟩
   subst HγS
   -- the grant guard, the closers' map, the lessor's ghost map
@@ -223,6 +225,20 @@ theorem newLessor_alloc_at (γl : GName) (lp lm im np : Loc) (h : GoSlice) (hx :
     iapply (BigSepM.bigSepM_empty (PROP := IProp GF)).2; itrivial
   ihave #HpinT : lessorPinT (GF := GF) γl ⟨γep, γxh, γsl, γee, γes, γwv, γxe, γfz, γwt⟩ $$ []
   · iunfold lessorPinT; iexists γr; iframe HpinR; ipureintro; exact Hγt
+  -- (#90 pg76, S8c's (B)) the recovered leases' TTL records, from the caller's wand through the pin; then the
+  -- readers' invariant, at `γl`
+  ihave #HtPin : lessorTtlPin (GF := GF) γl Wt $$ []
+  · iunfold lessorTtlPin; iexists ⟨γep, γxh, γsl, γee, γes, γwv, γxe, γfz, γwt⟩; iframe HpinT HwtP
+  ihave #HttlRs : iprop([∗list] p ∈ recs.zip ls, ttlRec (GF := GF) γl p.1.1 (sint.Z (grantTTL mt p.1.2.1))) $$ []
+  · iapply (BigSepL.bigSepL_impl (PROP := IProp GF)) $$ Httls
+    iintro !> %k %p %hk -
+    have hmem : (p.1.1, p.1.2.1) ∈ recs.map (fun x => (x.1, x.2.1)) :=
+      List.mem_map.2 ⟨p.1, (List.of_mem_zip (List.mem_of_getElem? hk)).1, rfl⟩
+    iapply ttlRec_of_pin γl Wt
+    iframe HtPin
+    imodintro
+    iapply HWt $$ %γl %(p.1.1) %(p.1.2.1) %hmem
+  imod Hrinv $$ %γl %(⊤ \ ↑lessorSlotN) HttlRs with #Hrinv
   ihave #Hrdinv : lessorRdInv (GF := GF) γl $$ []
   · iunfold lessorRdInv; iexists γr; iframe HpinR Hrinv HtInv; iexists (lessorRdOf (GF := GF) γl); iexact HlpInv
   ihave #Hguard : lessorGuard (GF := GF) γl GA $$ []
@@ -433,7 +449,7 @@ theorem newLessor_alloc_at (γl : GName) (lp lm im np : Loc) (h : GoSlice) (hx :
   · iunfold epochEnded; iexists ⟨γep, γxh, γsl, γee, γes, γwv, γxe, γfz, γwt⟩; iframe HpinT Hee0
   isplitr
   · iunfold lessorTimePins; iexists ⟨γep, γxh, γsl, γee, γes, γwv, γxe, γfz, γwt⟩; iframe HpinT Hwv
-  iunfold lessorTtlPin; iexists ⟨γep, γxh, γsl, γee, γes, γwv, γxe, γfz, γwt⟩; iframe HpinT HwtP
+  iexact HtPin
 
 /-- **The fresh lessor at `lp`, its ghost state allocated** (see the file header): the lessor's
 fields after `initAndRecover` (the recovered leases `recs.zip ls`, the minimum TTL `mt`), the
@@ -459,7 +475,9 @@ theorem newLessor_alloc (lp lm im np : Loc) (h : GoSlice) (hx : List (Loc × w64
       lF go!"doneC" lp ↦□ dc ∗ isChan dc γdc Unit ∗ ownChan γdc Unit ChanState.Idle ∗
       ([∗list] p ∈ recs.zip ls, recLease mt p.1 p.2) ∗ ⧖ recs.length ∗
       □ ([∗list] id ∈ recs.map (·.1), GA id) ∗ globalAddr _root_.Perennial.time.startNano ↦□ s ∗
-      lF go!"minLeaseTTL" lp ↦□ mt ⊢
+      lF go!"minLeaseTTL" lp ↦□ mt ∗
+      □ (∀ (γl' : GName) (id tr : w64), ⌜(id, tr) ∈ recs.map (fun x => (x.1, x.2.1))⌝ -∗
+        Wt γl' id (sint.Z (grantTTL mt tr))) ⊢
     |={⊤}=> ∃ γl : GName, lessorInv lp γl ∗ lessorModeIs γl mono ∗ lessorExpiredC lp GA ∗
       lessorGuard γl GA ∗
       ([∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders) (), lessorRd lp γl) ∗

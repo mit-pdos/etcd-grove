@@ -108,7 +108,7 @@ theorem lease.newLessor.wp_proofAt
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #d.be)
       cfg.MinLeaseTTL' ec sc dc γec γsc γdc GA mono recs ls reqOf Lr Wl Wlp Wlg Wt Hnn Hlen hnd hrq hLr hrem hcap s0)
     $$ [$Hhalf $Hslot $mu $demotec $Hlm $HM $itemMap $HI $rd $cp $Hb $Hnp $Hnot $Hh $Hhq $expiredC $Hec $Heco $stopC
-      $Hsc $Hsco $doneC $Hdc $Hdco $Hrl $Hr $HGA $Hs0 $minLeaseTTL]
+      $Hsc $Hsco $doneC $Hdc $Hdco $Hrl $Hr $HGA $Hs0 $minLeaseTTL $HWt]
     with ⟨#Hinv, #Hmode, #Hexp, #Hguard, Hrds, Hown, Hwt, Hever, Hrvk, Hrdo, Hbh, Hstop, #Hstr,
       #Hreq, #Hat, Hntok, Hlpa, Hdone, Hep, #Hee0, #Hpins, #HtPin⟩
   ihave #Hcfg : lessorCfg (GF := GF) lp $$ [Hlg]

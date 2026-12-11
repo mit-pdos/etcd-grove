@@ -35,7 +35,8 @@ lessor's slot is given back), which it returns: a TTL and
 lease's revocation, or the checkpointer's refusal) or `ErrLeaseNotFound` (no lease of `id`, or it
 was revoked while waiting). (#90 pg49, S8b: `notes/lease-promise-ghost-s78.md` §2.3, ledger "2026-12-11 pg46 (S8b)")
 On `nil`, under S3 (`xS3`), the renewal's mint: a refresh's token `x` of an epoch `ε` at least the caller's lower
-bound `c` (`epochLb γl c`), with the returned TTL, the live-set witness `lessorWv γl k ids ε` of the lease's segment
+bound `c` (`epochLb γl c`), with the returned TTL, (#90 pg76, ledger pg53 (B)) the lessor's TTL record of the lease at
+it (`lease.ttlRec`), the live-set witness `lessorWv γl k ids ε` of the lease's segment
 (its first entry's: `Wp` or `Wg`), and, if the caller gave a send time `τ0` real time has reached (`realTimeLbX
 oτ0`), the promise `promiseUntilK τ0 ttl` within the token's bound `x.E` (the refresh reads the clock after `τ0`).
 
@@ -71,6 +72,7 @@ abbrev lease.lessor.Renew.spec : Prop :=
   {{ (ttl : w64) (err : GoInterface), RET (PairV #ttl #err); levelTok lessorLvl ∗
       ((⌜err = GoInterface.nil⌝ ∗ (⌜xS3⌝ -∗ ∃ (ε n k : Nat) (x : XEntry) (ids : List w64),
           renewTok γl id ε n x ∗ lessorWv γl k ids ε ∗ ⌜id ∈ ids ∧ c ≤ ε ∧ x.t = sint.Z ttl⌝ ∗
+          lease.ttlRec γl id (sint.Z ttl) ∗
           (∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ ⌜promiseUntilK (τ0 : Rat) ttl ≤ x.E⌝))) ∨
       (∃ e : GoInterfaceOk, globalAddr ErrNotPrimary ↦□ GoInterface.ok e ∗
         ⌜err = GoInterface.ok e⌝) ∨

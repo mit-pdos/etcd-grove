@@ -640,7 +640,7 @@ theorem lessorAt_absent_stays (γl : GName) (i k j : Nat) (σ ρ τ : LSnap) (id
   subst H1; subst H2; subst H3
   iinv Hinv with Hb Hclose
   iunfold lessorRdBody at Hb
-  icases Hb with ⟨%hs, %Sm, >Ha, >HS, >%Hok, >%Hmono, >HU, #>Htie, Hids⟩
+  icases Hb with ⟨%hs, %Sm, >Ha, >HS, >%Hok, >%Hmono, >HU, #Htie, Hids⟩
   icases HU with ⟨%U, HU, %HUi⟩
   ihave %Hhi := mono_list_auth_idx_lookup γr.1 _ hs i σ $$ Ha Hi
   ihave %Hhk := mono_list_auth_idx_lookup γr.1 _ hs k ρ $$ Ha Hk
@@ -673,12 +673,14 @@ theorem leaseTTLAt_ge_req (γl : GName) (j : Nat) (id r t : w64) (E : CoPset)
   subst H1; subst H2
   iinv Hinv with Hb Hclose
   iunfold lessorRdBody at Hb
-  icases Hb with ⟨%hs, %Sm, >Ha, >HS, >%Hok, >%Hmono, >HU, #>Htie, Hids, >HW, >HQ⟩
+  icases Hb with ⟨%hs, %Sm, >Ha, >HS, >%Hok, >%Hmono, >HU, #Htie, Hids, >HW, >HQ⟩
   icases HQ with ⟨%Q, HQ, %HQo⟩
   ihave %Hhj := mono_list_auth_idx_lookup γr.1 _ hs j τ $$ Ha Hj
   ihave %Hqr := ghost_map_lookup $$ HQ Hq
-  ihave #Hτt := BigSepL.bigSepL_lookup (Φ := fun _ σ => ttlTie (GF := GF) σ) Hhj $$ Htie
-  iunfold ttlTie at Hτt
+  ihave HtieH := ttlTies_heap γl hs $$ Htie
+  icases HtieH with #>HtieH
+  ihave #Hτt := BigSepL.bigSepL_lookup (Φ := fun _ σ => ttlTieH (GF := GF) σ) Hhj $$ HtieH
+  iunfold ttlTieH at Hτt
   icases Hτt with ⟨%Hdom, -⟩
   imod Hclose $$ [Ha HS HU Hids HW HQ] with -
   · inext; iunfold lessorRdBody; iexists hs, Sm; iframe Ha HS HU Htie Hids HW

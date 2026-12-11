@@ -47,16 +47,19 @@ theorem renew_mintPost (γl : GName) (id : w64) (oτ0 : Option Nat) (c : Nat) (t
     £ 1 ∗ (∃ (ε n : Nat) (x : XEntry), renewTok (GF := GF) γl id ε n x ∗
         ▷ (∃ k : Nat, lessorWv (GF := GF) γl k [id] ε) ∗
         ⌜c ≤ ε ∧ x.t = sint.Z t ∧ (xS3 → ∀ τ0 : Rat, τ0 ≤ (aτ : Rat) →
-          τ0 + ((sint.Z t * 1000000000 : Int) : Rat) / (1 + Clock.rho) ≤ x.E)⌝) ⊢
+          τ0 + ((sint.Z t * 1000000000 : Int) : Rat) / (1 + Clock.rho) ≤ x.E)⌝) ∗
+      ▷ ttlRec γl id (sint.Z t) ⊢
       |={⊤}=> (⌜xS3⌝ -∗ ∃ (ε n k : Nat) (x : XEntry) (ids : List w64),
           renewTok γl id ε n x ∗ lessorWv γl k ids ε ∗ ⌜id ∈ ids ∧ c ≤ ε ∧ x.t = sint.Z t⌝ ∗
+          ttlRec γl id (sint.Z t) ∗
           (∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ ⌜promiseUntilK (τ0 : Rat) t ≤ x.E⌝)) := by
-  iintro ⟨Hlc, %ε, %n, %x, #Htok, Hw, %hx⟩
-  imod (lc_fupd_elim_later (E := ⊤)) $$ Hlc Hw with ⟨%k, #Hw⟩
+  iintro ⟨Hlc, ⟨%ε, %n, %x, #Htok, Hw, %hx⟩, #HtR⟩
+  ihave Hw2 := later_sep.2 $$ [$Hw $HtR]
+  imod (lc_fupd_elim_later (E := ⊤)) $$ Hlc Hw2 with ⟨⟨%k, #Hw⟩, #HtR⟩
   imodintro
   iintro %hS
   iexists ε, n, k, x, [id]
-  iframe Htok Hw
+  iframe Htok Hw HtR
   isplitr
   · ipureintro; exact ⟨by simp, hx.1, hx.2.1⟩
   iintro %τ0 %hτ0
@@ -520,10 +523,18 @@ theorem lease.lessor.Renew.wp_proof
       -- record without a monotonic reading has its wall past Go's window (`lessorTimeMuT_wall`), which the
       -- refresh keeps (`after_wall_false`); a sealed one was refuted by the re-check; a frozen one gets the
       -- renewal's entry (`lessorTimeMuT_renew`)
+      -- (#90 pg76, S8c (B)) the lease's TTL record (the last snapshot's tie), under the readers' later
+      icases Hhist with ⟨%γrh, %hsh, #Hprh, Hhh, %Hlasth⟩
+      imod (lessor_ttlRec (GF := GF) γl γrh _ hsh M I id l' t ⊤ (fun _ _ => CoPset.mem_full) Hlasth hM')
+        $$ [$Hrdi $Hprh $Hhh $Httl] with ⟨Hhh, #HtR⟩
+      ihave Hhist : iprop(∃ (γr : LessorRdNames) (hs : List LSnap), lessorPinR (GF := GF) γl γr ∗
+          monoListAuthOwn γr.1 (1 : Qp).half.half hs ∗ ⌜∃ T, hs.getLast? = some (M, I, T)⌝) $$ [Hhh]
+      · iexists γrh, hsh; iframe Hprh Hhh; ipureintro; exact Hlasth
       ihave Hupd : |={⊤}=> lessorTimeMuT (GF := GF) γl M dc 1 ∗
           xexpFrag γl id 1 (xv (if _root_.Perennial.time.Time.after ne e then ne else e)) ∗
           (⌜xS3⌝ -∗ ∃ (ε n k : Nat) (x : XEntry) (ids : List w64),
             renewTok γl id ε n x ∗ lessorWv γl k ids ε ∗ ⌜id ∈ ids ∧ c ≤ ε ∧ x.t = sint.Z t⌝ ∗
+            ttlRec γl id (sint.Z t) ∗
             (∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ ⌜promiseUntilK (τ0 : Rat) t ≤ x.E⌝)) $$ [Hmode Hxe]
       · by_cases hS : xS3
         rotate_left
@@ -595,7 +606,7 @@ theorem lease.lessor.Renew.wp_proof
                 (fun _ _ => CoPset.mem_full) hM' hdc hS (fun h => absurd hem h) hw hlater
                 (by rw [if_pos hwm]; rfl) (sint.Z t) Htc.1 Htc.2 hs0 (fun _ h => absurd hwm h) c hnw)
               $$ [$Hrdi $Hf $Hxe $Httl $Hra $Hc] with ⟨Htm, Hxe, Hmint⟩
-            imod (renew_mintPost (GF := GF) γl id oτ0 c t ra.τ Hτ) $$ [$Hlc $Hmint] with Hmint
+            imod (renew_mintPost (GF := GF) γl id oτ0 c t ra.τ Hτ) $$ [$Hlc $Hmint $HtR] with Hmint
             imodintro
             iframe
           · -- (#90 r39) frozen without a monotonic reading: replaced only when the refresh is `After` it, so its wall
@@ -616,7 +627,7 @@ theorem lease.lessor.Renew.wp_proof
                   (fun _ _ => CoPset.mem_full) hM' hdc hS (fun _ => hW) hw (fun h => absurd h hem)
                   (by rw [if_pos hwm]; rfl) (sint.Z t) Htc.1 Htc.2 hs0 (fun _ h => absurd hwm h) c hnw)
                 $$ [$Hrdi $Hf $Hxe $Httl $Hra $Hc] with ⟨Htm, Hxe, Hmint⟩
-              imod (renew_mintPost (GF := GF) γl id oτ0 c t ra.τ Hτ) $$ [$Hlc $Hmint] with Hmint
+              imod (renew_mintPost (GF := GF) γl id oτ0 c t ra.τ Hτ) $$ [$Hlc $Hmint $HtR] with Hmint
               imodintro
               iframe
             · -- (#90 pg49) kept: the record stays, the history gets a `.renew` entry anyway (its mint)
@@ -624,7 +635,7 @@ theorem lease.lessor.Renew.wp_proof
               imod (lessorTimeMuT_renewKeepMint (GF := GF) γl M dc id l' t (xv e) ra ⊤
                   (fun _ _ => CoPset.mem_full) hM' hdc hS hem Htc.1 c)
                 $$ [$Hrdi $Hf $Hxe $Httl $Hra $Hc] with ⟨Htm, Hxe, Hmint⟩
-              imod (renew_mintPost (GF := GF) γl id oτ0 c t ra.τ Hτ) $$ [$Hlc $Hmint] with Hmint
+              imod (renew_mintPost (GF := GF) γl id oτ0 c t ra.τ Hτ) $$ [$Hlc $Hmint $HtR] with Hmint
               imodintro
               iframe
       iapply fupd_wp
