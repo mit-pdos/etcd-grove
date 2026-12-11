@@ -112,6 +112,56 @@ def walRepC (a : WalA GF) : WalAbs → IProp GF
       iprop(∃ (i : Nat) (σ : StorContents) (id cid : w64) (Hs : WalHist), walFilesK a id cid i σ Hs false ∗
         walFilesH a ∗ ⌜md = walMetaEnc id cid ∧ m = Hs.length ∧ c :: H = walReadsOf Hs⌝)
 
+/-- (#92 n4b, route (c)) **`walRepC` with a row at its saved history**: `walRepC`, whose saved arm (`made md (c :: H) m`)
+also holds `Pd Hs` at the history `Hs` its files hold (the `∃ Hs` the reads do not determine). The member's disk at an
+image (`compDiskI`) holds it at `Pd := walDanglingValid C.γ.cl (C.γ.snapLoc id)`, the dangling snapshot records' row
+at the history the restart pins (`walBootR.law`'s `o.Hs`). -/
+def walRepCD (a : WalA GF) (Pd : WalHist → IProp GF) : WalAbs → IProp GF
+  | .none => walRepC a .none
+  | .made md [] m => walRepC a (.made md [] m)
+  | .made md (c :: H) m =>
+      iprop(∃ (i : Nat) (σ : StorContents) (id cid : w64) (Hs : WalHist), walFilesK a id cid i σ Hs false ∗
+        walFilesH a ∗ Pd Hs ∗ ⌜md = walMetaEnc id cid ∧ m = Hs.length ∧ c :: H = walReadsOf Hs⌝)
+
+/-- `walRepCD` less its row is `walRepC`. -/
+theorem walRepCD_C (a : WalA GF) (Pd : WalHist → IProp GF) (w : WalAbs) : walRepCD a Pd w ⊢ walRepC a w := by
+  rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
+  · exact .rfl
+  · exact .rfl
+  · unfold walRepCD walRepC
+    iintro ⟨%i, %σ, %id, %cid, %Hs, HK, Hh, -, %h⟩
+    iexists i, σ, id, cid, Hs
+    iframe HK Hh
+    ipureintro; exact h
+
+/-- `walRepCD`'s row is monotone. -/
+theorem walRepCD_mono (a : WalA GF) (P Q : WalHist → IProp GF) (hPQ : ∀ Hs, P Hs ⊢ Q Hs) (w : WalAbs) :
+    walRepCD a P w ⊢ walRepCD a Q w := by
+  rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
+  · exact .rfl
+  · exact .rfl
+  · unfold walRepCD
+    iintro ⟨%i, %σ, %id, %cid, %Hs, HK, Hh, HP, %h⟩
+    iexists i, σ, id, cid, Hs
+    iframe HK Hh
+    isplitl [HP]
+    · iapply hPQ Hs $$ HP
+    ipureintro; exact h
+
+/-- **A row at a named history fills the tag**: `walRepCD` tagged with its history `Hc` (`⌜Hs = Hc⌝`) and `Q Hc` give
+`walRepCD` at `Q` (off the saved arm, `Q Hc` is dropped). -/
+theorem walRepCD_tag (a : WalA GF) (Q : WalHist → IProp GF) (Hc : WalHist) (w : WalAbs) :
+    walRepCD a (fun Hs => iprop(⌜Hs = Hc⌝)) w ∗ Q Hc ⊢ walRepCD a Q w := by
+  rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
+  · simp only [walRepCD]; iintro ⟨H, -⟩; iexact H
+  · simp only [walRepCD]; iintro ⟨H, -⟩; iexact H
+  · unfold walRepCD
+    iintro ⟨⟨%i, %σ, %id, %cid, %Hs, HK, Hh, %he, %h⟩, HQ⟩
+    subst he
+    iexists i, σ, id, cid, Hs
+    iframe HK Hh HQ
+    ipureintro; exact h
+
 /-- (Area D, #92 H7, 2026-12-09; ledger "Area D") **The WAL area `a`, whose WAL directory is `dir`, holding a named
 blank WAL that may be torn**, without its crash token: the area's exclusive rows (`walAreaBlankAK`'s body without
 `walFilesRK`) and the files' code-held part `walFilesH a` (the lock token and the WAL directory's half call

@@ -104,18 +104,22 @@ applied by H7-walarm 2026-12-09) The pre also takes the area's crash token `walC
 `walStoreR_alloc`, which keeps it in the closed arm `walClosedK`) and the area's invariants `walAreaInv a`, both from
 `compDiskI`; the post gives `walAreaInv a` back, for `compKeepX`/`compCodeX`. (walBornG, H7-walarm) The lifecycle half
 is at the generation's birth mark `γbn` the law allocates (`walStoreR_alloc` mints `walBornG γbn`: the image is born),
-exported ((a′), H7-d11 2026-12-09: persistent, no resource spent) for the data store's guard (`dataBootR.law`). -/
+exported ((a′), H7-d11 2026-12-09: persistent, no resource spent) for the data store's guard (`dataBootR.law`).
+(#92 n4b, route (c)) The WAL at rest carries a row `Pd` at its files' history (`walRepCD`; `compDiskI`'s is the dangling
+snapshot records' `walDanglingValid`), and the post gives it at the history the restart pins, `o.Hs` (the discharge,
+`walStoreR_alloc`, pins γk at the saved arm's `Hs`). -/
 abbrev walBootR.law (RP : RestartP) : Prop :=
-  ∀ (L : GooseLocalGS etcdDistGF) (a : WalA etcdDistGF) (w : WalAbs) (γwf : GName) (md : List w8) (γwt : GName),
+  ∀ (L : GooseLocalGS etcdDistGF) (a : WalA etcdDistGF) (w : WalAbs) (γwf : GName) (md : List w8) (γwt : GName)
+    (Pd : WalHist → IProp etcdDistGF),
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-    (⊢ walRepC a w -∗ (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashTok (W := a.W)) -∗
+    (⊢ Perennial.EtcdGrove.Robust.walRepCD a Pd w -∗ (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashTok (W := a.W)) -∗
       Perennial.EtcdGrove.Robust.walAreaInv a -∗ walSaved γwf md -∗ £ 1 -∗
       notCrashed (hC := L.goose_crashGS) ={⊤ \ ↑memberRobustN}=∗
       notCrashed (hC := L.goose_crashGS) ∗ Perennial.EtcdGrove.Robust.walAreaInv a ∗
       ∃ (γk γhw γhw2 γnm γds γwa γtw γbn γpn : GName) (o : Perennial.EtcdGrove.Robust.WalRPh),
         walStore (L := atCtx L) walStoreN γwa (fun w => iprop(RP.Rw L a γk γhw γhw2 γnm γds w ∗ compWalLife γwf γbn γpn γwt w))
           (token (GF := etcdDistGF) γtw) ∗
-        token (GF := etcdDistGF) γtw ∗ RP.Wc a γk γhw γhw2 γwa o w ∗ Perennial.EtcdGrove.Robust.walBornG γbn ∗
+        token (GF := etcdDistGF) γtw ∗ RP.Wc a γk γhw γhw2 γwa o w ∗ Pd o.Hs ∗ Perennial.EtcdGrove.Robust.walBornG γbn ∗
         -- (S0 reshape R3) the run's keep slot's quarter of the unchosen handle (`memBootR.law` takes it); (4(b), H1)
         -- and of the second one-shot
         Perennial.EtcdGrove.Robust.walHdlQ γhw ∗ Perennial.EtcdGrove.Robust.walHdlQ γhw2)
@@ -155,7 +159,10 @@ abbrev memBootR.law (RP : RestartP) (C : MemberCl) (cfg : go_etcd_io.etcd.server
       -- (#92 P15 (i-a), E #92 7616260380) the lineage's shot side, carried from the born member's crash (the image
       -- disk's row): the member invariant's born arm keeps it
       P.cl.KBshot N.γkb -∗
-      RP.Wc n.a n.γk n.γhw n.γhw2 n.γw n.o w -∗ RP.Dc N.c n.g γt d -∗
+      RP.Wc n.a n.γk n.γhw n.γhw2 n.γw n.o w -∗
+      -- (#92 n4b, route (c)) the dangling snapshot records' row at the pinned history (`walBootR.law`'s), for the
+      -- custody's `.crashed` dir (`compK`), whence `bootRestartS`'s pre
+      walDanglingValid C.γ.cl (C.γ.snapLoc id) n.o.Hs -∗ RP.Dc N.c n.g γt d -∗
       -- (#92 7607355847, P1) the two stores and the WAL area, persistent, for the custody's `.crashed` arm
       -- (`compKCtx`), which names them beside the member invariant and the slot this law allocates
       isDataStore N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf n.γph)) n.g γt -∗
@@ -205,8 +212,8 @@ theorem I_comp_boot_image_X (RP : RestartP) (C : MemberCl) (cfg : go_etcd_io.etc
   -- (W1 rev.) the removal window's token's name: the stores' payload and the data store agree on it (no window at a
   -- restart: the token is dropped)
   imod token_alloc (GF := etcdDistGF) with ⟨%γwt, -⟩
-  imod (hW L a wa N.γwf md γwt) $$ Hwr Hct Hai Hws Hl1 Hnc
-    with ⟨Hnc, -, %γk, %γhw, %γhw2, %γnm, %γds, %γwa, %γtw, %γbn, %γpn, %o, #Hwst, Htw, Hwc, #Hbn, Hhq, Hhq2⟩
+  imod (hW L a wa N.γwf md γwt (walDanglingValid C.γ.cl (C.γ.snapLoc id))) $$ Hwr Hct Hai Hws Hl1 Hnc
+    with ⟨Hnc, -, %γk, %γhw, %γhw2, %γnm, %γds, %γwa, %γtw, %γbn, %γpn, %o, #Hwst, Htw, Hwc, Hdg, #Hbn, Hhq, Hhq2⟩
   -- (#92 D28 (1) C1/C3) the generation's key: the image's writer (`compRestI`'s `ρo`) and the run's floors, fresh
   iunfold compRestI at Hrest
   icases Hrest with ⟨%ρo, Hrest⟩
@@ -225,7 +232,7 @@ theorem I_comp_boot_image_X (RP : RestartP) (C : MemberCl) (cfg : go_etcd_io.etc
   -- (finding 9 (a)) the not-born raft state's receipt, allocated whole and unlent
   imod ghostVar_alloc (GF := etcdDistGF) false with ⟨%γrl, Hrl⟩
   let n0 : CompRN etcdDistGF := ⟨a, γwa, γk, γhw, γhw2, γnm, γds, o, g, γwa, γbn, γpn, γrl, ρo, γq, γpf, γph⟩
-  imod (hM L γm w N n0 wa da md γt γtw hdd habs) $$ Hpp Hcf Hnb Hrest Hp Hws Hdb HKs Hwc Hdcl Hdst Hwst Hai Hl2 Hhq Hhq2
+  imod (hM L γm w N n0 wa da md γt γtw hdd habs) $$ Hpp Hcf Hnb Hrest Hp Hws Hdb HKs Hwc Hdg Hdcl Hdst Hwst Hai Hl2 Hhq Hhq2
     Hrl Hqa Hpfa Hpha
     with ⟨%r, %γtm, %γs, %dsd, %ρ, %E₀, %hpure, Hminv, Htm, Hsk, Hts, Hdir, #Hsrl, Hids, Hkv⟩
   imodintro
@@ -547,6 +554,8 @@ def compK (C : MemberCl) (N : CompN) (cl : DataClF GF) (n : CompRN GF) (srvK : C
           -- (`L.Vx`), as `.fresh`'s
           | some L => iprop(∃ x, nodeVacantA γ.cl id x ∗ L.Vx n x)) ∗
         Perennial.EtcdGrove.Robust.walRW n.γw n.γk n.γhw n.γhw2 n.o ∗ walFilesH n.a ∗
+        -- (#92 n4b, route (c)) the dangling snapshot records' row at code's pinned history (`bootRestartS`'s pre)
+        walDanglingValid γ.cl (γ.snapLoc id) n.o.Hs ∗
         rows N n γ ρ id dd w ∗ SW n.γs ∗ compKCtx C id N cl n srvK ∗
         -- (#92 S3 (4), E OK 7615536705) the run's floors for the first open's re-key (`DataClF.KBrekeyF` at `(C.γ,
         -- n.ρo, n.γq, n.γpf, n.γph)`): the stored index's lower bound at the image's, the persisted index's authority at

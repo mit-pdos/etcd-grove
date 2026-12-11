@@ -186,7 +186,8 @@ theorem walStoreR_handle (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG :=
       Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗ WalFs.walAreaRes a.jr ⊢
     |={E}=> notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
       ∃ (h : WalH GF) (σ : StorContents), walHdlS γhw h ∗
-        ⌜h.toWalA = a ∧ h.γ.inc = o.iw ∧ h.md = md ∧ md = walMetaEnc o.ic.1 o.ic.2 ∧ walRead o.Hs = some σ⌝ ∗
+        ⌜h.toWalA = a ∧ h.γ.inc = o.iw ∧ h.md = md ∧ md = walMetaEnc o.ic.1 o.ic.2 ∧ walRead o.Hs = some σ ∧
+          walOkFrom (walRestartHist o.Hs).length (walRestartHist o.Hs)⌝ ∗
         walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w)) tok ∗
         ghostVar γw (1 : Qp).half o.w ∗ walHdlP γhw2 ∗ ghostVar γk (1 : Qp).half (o.iw, o.Hs, o.dr, o.ic) ∗
         walHistH h (walRestartHist o.Hs) true ∗ srvWalKeep h ∗ wal.restartOkL cfg o.ic.1 o.ic.2 w h σ o.Hs ∗
@@ -268,7 +269,11 @@ theorem walStoreR_handle (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG :=
   iexists h, σ
   iframe HS HH Hkeep Hok Hrest
   isplitr
-  · ipureintro; exact ⟨ha, hinc, hhmd.trans hmd.symm, hmd, hread⟩
+  · ipureintro
+    refine ⟨ha, hinc, hhmd.trans hmd.symm, hmd, hread, ?_⟩
+    have hok := walOkFrom_restartHist (Hs := o.Hs) (by rw [hfc.2.1]; rfl) hfc.2.2.1 hfc.2.2.2.1 hfc.2.2.2.2.1
+    intro j h1 h2
+    exact hok j (Nat.le_trans (walRestartHist_length_ge o.Hs) h1) h2
   iexact Hinv
 
 /-- (4(b), H1) **The store at the second one-shot's handle**: once `γhw2` is shot at `h` (after the first at `h0`),

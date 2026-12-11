@@ -89,7 +89,7 @@ theorem walStoreR_openStep (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG 
   unfold walOpenPost
   iexists h, σ'
   iframe HS Hst' Hg Hp2 Hk HH Hkeep Hok
-  ipureintro; exact hh
+  ipureintro; exact ⟨hh.1, hh.2.1, hh.2.2.1, hh.2.2.2.1, hh.2.2.2.2.1⟩
 
 /-- The run's WAL keep depends only on the handle's area. -/
 theorem srvWalKeep_eq (h h' : WalH GF) (e : h.toWalA = h'.toWalA) : srvWalKeep h = srvWalKeep h' := by
@@ -109,7 +109,7 @@ theorem walFilesK_false_true (a : WalA GF) (id cid : w64) (iw : Nat) (σ : StorC
 second open, bootstrap.go:812-817): the second one-shot shot at the new handle `h` (after the first at some `h0`), so
 the store is at `walRep h` for good (`walStoreR_pin2`); the caller's half at the phase `o`, the reopened WAL's history,
 the run's keep and `wal.restartOkL` at `h`. -/
-def walOpenPost2 (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF) (X : WalAbs → IProp GF)
+def walOpenPost2H (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF) (X : WalAbs → IProp GF)
     (γw γhw γhw2 : GName) (tok : IProp GF) (o : WalRPh) (md : WalMeta) (w : Loc) : IProp GF :=
   iprop(∃ (h : WalH GF) (σ : StorContents), (∃ h0 : WalH GF, walHdlS γhw h0 ∗ walHdlS γhw2 h) ∗
     ⌜h.toWalA = a ∧ h.γ.inc = o.iw ∧ h.md = md ∧ md = walMetaEnc o.ic.1 o.ic.2 ∧ walRead o.Hs = some σ⌝ ∗
@@ -129,29 +129,30 @@ theorem walStoreR_reopenStep (hStep : bootstrap.walHandleStepK.law (GF := GF) (h
     (h : WalH GF) (ha : h.toWalA = a) (o2 : WalRPh) (σ2 : StorContents) (md : WalMeta) (c : StorContents)
     (H : List StorContents) (m : Nat)
     (ho : o2.w = .made md (c :: H) m) (hdr : o2.dr = false) (hσ : walRead o2.Hs = some σ2) (hrf : walReadFacts σ2)
-    (hnd : walRestartHist o2.Hs = o2.Hs) (hdir : a.dir = cfg.DedicatedWALDir') :
+    (hnd : walRestartHist o2.Hs = o2.Hs) (hdir : a.dir = cfg.DedicatedWALDir') (E : CoPset)
+    (hE : (↑walStoreN : CoPset) ⊆ E) :
     ∀ (w : Loc) (qp : Qp), (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
     iprop(walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w)) tok ∗
-      walAreaInv a) ∗ walRWQ2 γw γk γhw γhw2 h o2 ∗ srvWalKeep h ∗
+      walAreaInv a) ∗ walRWQ2 γw γk γhw γhw2 h o2 ∗ walHdlQ γhw2 ∗ srvWalKeep h ∗
     notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
     WalFs.walOpenWFI walSrvP walSrvMr w a.dir o2.iw ∗ WalFs.walPurgeW w a.dir ∗
     WalFs.walSyncedLb a.dir o2.iw o2.Hs.length ∗ WalFs.walLenLb w a.dir o2.iw o2.Hs.length ∗
     WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r ∗ Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half ∗
     Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗ WalFs.walAreaRes a.jr ⊢
-    |={⊤}=> notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ walOpenPost2 cfg a X γw γhw γhw2 tok o2 md w ∗
+    |={E}=> notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ walOpenPost2H cfg a X γw γhw γhw2 tok o2 md w ∗
       (Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half ∗ Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗
         WalFs.walAreaRes a.jr)) := by
   intro w qp
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-  iintro ⟨⟨#Hinv, #Hai⟩, Hw, Hkeep, Hnc, Hwf, Hpur, #Hsy, Hlen, #Hao, Hcp, Hpath, Hres⟩
+  iintro ⟨⟨#Hinv, #Hai⟩, Hw, Hq2, Hkeep, Hnc, Hwf, Hpur, #Hsy, Hlen, #Hao, Hcp, Hpath, Hres⟩
   iunfold walRWQ2 at Hw
-  icases Hw with ⟨Hg, Hk, #HS, Hp2, Hq2⟩
+  icases Hw with ⟨Hg, Hk, #HS, Hp2⟩
   ihave #Hst : walStore (L := hG.goose_localGS) walStoreN γw
     (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w)) tok $$ []
   · iexact Hinv
   unfold walStore
   dsimp only
-  imod inv_acc (E := ⊤) (N := walStoreN) CoPset.subseteq_top $$ Hinv with ⟨Hi, Hclose⟩
+  imod inv_acc (E := E) (N := walStoreN) hE $$ Hinv with ⟨Hi, Hclose⟩
   imod Hi with (⟨%w', Hw', Hrep, HX⟩ | ⟨#Hcr, -⟩)
   rotate_left
   · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
@@ -197,7 +198,7 @@ theorem walStoreR_reopenStep (hStep : bootstrap.walHandleStepK.law (GF := GF) (h
   · rw [hnd]; iexact Hsy
   ihave Hlen' : WalFs.walLenLb w a.dir o2.iw (walRestartHist o2.Hs).length $$ [Hlen]
   · rw [hnd]; iexact Hlen
-  imod hStep cfg a o2.ic.1 o2.ic.2 o2.iw w σ o2.Hs qp (⊤ \ ↑walStoreN) hdir hrf
+  imod hStep cfg a o2.ic.1 o2.ic.2 o2.iw w σ o2.Hs qp (E \ ↑walStoreN) hdir hrf
     $$ [HK Hwf Hpur Hlen' Hcp Hpath Hres] with ⟨%h', HH, %hh, Hok, Hrest⟩
   · iframe HK Hwf Hpur Hsy' Hlen' Hao Hcp Hpath Hres
   obtain ⟨ha', hinc, hhmd'⟩ := hh
@@ -230,7 +231,7 @@ theorem walStoreR_reopenStep (hStep : bootstrap.walHandleStepK.law (GF := GF) (h
     rw [ho]; iexact Hrep
   imodintro
   iframe Hnc Hrest
-  unfold walOpenPost2
+  unfold walOpenPost2H
   iexists h', σ
   isplitr
   · iexists h; iframe HS HS'

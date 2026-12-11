@@ -283,6 +283,7 @@ theorem specCaseComp_lentFresh (L : GooseLocalGS etcdDistGF)
     simp only [K, walCreatedS]
     icases HQb with ⟨%hh, ⟨#Hhs, -⟩, Hqk, Hfr, Hph⟩
     ihave Hlnd := compLend C id walA L N n cl.C ((cl.at N.γkb).KBnone) (cl.KBshot N.γkb) γtm γtw γ x h (fun _ => iprop(True)) hcl (hwalA n.a harR hadir) hh
+      (hsl.trans hslC.symm)
       $$ Hsk Hmi Hws [Hph]
     · unfold s0PhL; iframe Hph Hhs
     imodintro

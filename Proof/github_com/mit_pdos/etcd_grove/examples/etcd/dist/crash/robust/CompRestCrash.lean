@@ -32,7 +32,7 @@ namespace etcd_dist
 namespace Robust
 
 open Iris Iris.BI Net go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
-open Perennial.EtcdGrove.Robust (walRepC walAbsCrash WalAbs WalMeta DataAbs dataIdle dataCarry)
+open Perennial.EtcdGrove.Robust (walRepC walRepCD walAbsCrash WalAbs WalMeta DataAbs dataIdle dataCarry)
 
 section rest
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -88,6 +88,36 @@ theorem walAreaInv_shared (L : GooseLocalGS GF) (a : WalA GF) (hext : a.ext = Sf
   iintro ⟨-, #H, -⟩
   iexact H
 
+/-- (#92 n4b) **A born WAL at rest with its row is the restart's closed arm at its history** (`walRepC_born_rest`,
+`walRepC_closed` and `walClosedC_split` at once, keeping the row `Pd Hs` at the closed arm's `Hs`; the files' code-held
+part dropped). -/
+theorem walRepCD_closedK (L : GooseLocalGS GF) (a : WalA GF) (Pd : WalHist → IProp GF) (md : WalMeta)
+    (c0 : StorContents) (H : List StorContents) (m : Nat) :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
+    walRepCD a Pd (.made md (c0 :: H) m) ∗
+      (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashTok (W := a.W)) ⊢
+      ∃ (iw : Nat) (Hs : WalHist) (ic : w64 × w64),
+        Perennial.EtcdGrove.Robust.walClosedK a iw Hs false ic (.made md (c0 :: H) m) ∗ Pd Hs ∗
+        ⌜m = (c0 :: H).length⌝ := by
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  simp only [walRepCD, Perennial.EtcdGrove.Robust.walClosedK]
+  iintro ⟨⟨%i, %σ, %id, %cid, %Hs, HK, -, HP, %hp⟩, Ht⟩
+  iunfold walFilesK at HK
+  icases HK with ⟨%d, Hd, Hn, Hsy, %hf⟩
+  iexists i, Hs, (id, cid)
+  iframe HP
+  isplitl [Hd Hn Hsy Ht]
+  · iexists d, σ
+    iframe Hd Hn Hsy Ht
+    ipureintro
+    obtain ⟨hmd, hm, hH⟩ := hp
+    simp only [Bool.false_eq_true, ↓reduceIte] at hf ⊢
+    exact ⟨hf.1, hf.2.1, hf.2.2, hmd, hm, hH⟩
+  ipureintro
+  obtain ⟨-, hm, hH⟩ := hp
+  rw [hH, Perennial.EtcdGrove.Robust.walReadsOf_length]; exact hm
+
 /-- **The image's area and data rows across a crash at rest** (see the file header): from the area's invariants, the
 crash, the born WAL at rest and the area's crash token, the next generation's `osInv`, the crash rest, and the data
 directory at rest with its carry: at a new generation `W'` of the WAL's names, the same born WAL at rest, the token and
@@ -101,25 +131,22 @@ theorem compRestCrash_rowsI (L L' : GooseLocalGS GF) (a : WalA GF) (hext : a.ext
     (hfit : ∀ i, Fs.PathFits (snap.snapDBPath (config.snapDirOf c.dd) i))
     (hfs : ∃ cx, backend.theFs GF = some cx)
     (hrb : ReceiptBoundLe GF (2 ^ 62)) (henc : ∀ hs, (walSrvMr.encState hs).length < 2 ^ 32)
-    (md : WalMeta) (c0 : StorContents) (H : List StorContents) (m : Nat) :
+    (md : WalMeta) (c0 : StorContents) (H : List StorContents) (m : Nat) (Pd : WalHist → IProp GF) :
     ⊢ Perennial.EtcdGrove.Robust.walAreaInv (hG := ⟨G, atCtx L⟩) a -∗
       crashed (hC := (atCtx L).goose_crashGS) -∗
-      walRepC (hG := ⟨G, atCtx L⟩) a (.made md (c0 :: H) m) -∗
+      walRepCD (hG := ⟨G, atCtx L⟩) a Pd (.made md (c0 :: H) m) -∗
       (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashTok (W := a.W)) -∗
       Fs.osInv (L := atCtx L') -∗
       Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) [] false V' -∗
       dataIdle L c cl true d -∗ dataCarry L c cl true d ={⊤}=∗
       ∃ (W' : WalFs.WalGS GF) (D2 : List Fs.Ino), ⌜W'.roots = a.R⌝ ∗
-        walRepC (hG := ⟨G, atCtx L'⟩) { a with W := W' } (.made md (c0 :: H) m) ∗
+        walRepCD (hG := ⟨G, atCtx L'⟩) { a with W := W' } Pd (.made md (c0 :: H) m) ∗
         (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashTok (W := W')) ∗
         Perennial.EtcdGrove.Robust.walAreaInv (hG := ⟨G, atCtx L'⟩) { a with W := W' } ∗
         dataIdle L' c cl true d ∗ dataCarry L' c cl true d ∗
         Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) D2 true V' := by
   iintro #Hai #Hcr Hw Ht #Hos Hrest Hidle Hcar
-  icases walRepC_born_rest L a md c0 H m $$ Hw with ⟨Hw, %hm⟩
-  ihave Hw := Perennial.EtcdGrove.Robust.walRepC_closed (hG := ⟨G, atCtx L⟩) a md c0 H m $$ Hw
-  icases Perennial.EtcdGrove.Robust.walClosedC_split (hG := ⟨G, atCtx L⟩) a md c0 H m $$ [Hw Ht]
-    with ⟨%iw, %Hs, %ic, Hk, -⟩
+  icases walRepCD_closedK L a Pd md c0 H m $$ [Hw Ht] with ⟨%iw, %Hs, %ic, Hk, HP, %hm⟩
   · isplitl [Hw]
     · iexact Hw
     · iexact Ht
@@ -134,6 +161,12 @@ theorem compRestCrash_rowsI (L L' : GooseLocalGS GF) (a : WalA GF) (hext : a.ext
   obtain ⟨hV2, hwf, hcov, hlk, hD⟩ := hp
   have hw' : w' = .made md (c0 :: H) m := Perennial.EtcdGrove.Robust.walAbsCrash_of_rest hm hW.2
   subst hw'
+  -- (#92 n4b) the kept history is the closed one (`dr = false`): the row goes back at it
+  ihave Hrep := Perennial.EtcdGrove.Robust.walRepCD_mono (hG := ⟨G, atCtx L'⟩) { a with W := W' } _
+    (fun Hc => iprop(⌜Hc = Hs⌝))
+    (fun Hc => pure_mono (Perennial.EtcdGrove.Robust.walClosedKept_false (Hs := Hs) (Hc := Hc))) _ $$ Hrep
+  ihave Hrep := Perennial.EtcdGrove.Robust.walRepCD_tag (hG := ⟨G, atCtx L'⟩) { a with W := W' } Pd Hs _ $$ [Hrep HP]
+  · iframe Hrep HP
   imod Perennial.EtcdGrove.Robust.dataIdle_crash_born Q L L' (D' ++ []) true V' Js c cl d hfs hV2 hwf hcov hlk
       hsd hfit hD $$ Hrest HshL Hsh' HJs Hkept Hsn Hidle Hcar
     with ⟨%D2, Hidle, Hcar, Hrest⟩

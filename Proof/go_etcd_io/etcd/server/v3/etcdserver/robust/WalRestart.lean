@@ -1712,7 +1712,7 @@ first open's handle `h` (after `Close(.shared)`): code's half of the abstract st
 one-shot's shot at `h`, code's half of the second one-shot and the slot's quarter of it (unshot). -/
 def walRWQ2 (γw γk γhw γhw2 : GName) (h : WalH GF) (o : WalRPh) : IProp GF :=
   iprop(ghostVar γw (1 : Qp).half o.w ∗ ghostVar γk (1 : Qp).half (o.iw, o.Hs, o.dr, o.ic) ∗ walHdlS γhw h ∗
-    walHdlP γhw2 ∗ walHdlQ γhw2)
+    walHdlP γhw2)
 
 /-- (4(b), H1/P4) **The reopen's lent rows** at the phase `o`: the open arm's body at `h` at `o`'s pins (`walRepPin`:
 at `o.dr = false` the files `Close` left), with the store's extra body. -/
@@ -1732,7 +1732,7 @@ theorem walStoreR_lentRe (a : WalA GF) (X : WalAbs → IProp GF) [hX : ∀ w, Ti
   imodintro
   iintro %E %o %hE Hw Hnc
   iunfold walRWQ2 at Hw
-  icases Hw with ⟨Hw, Hk, #HS, Hp2, Hq2⟩
+  icases Hw with ⟨Hw, Hk, #HS, Hp2⟩
   unfold walStore
   dsimp only
   imod inv_acc hE $$ Hinv with ⟨Hi, Hclose⟩
@@ -1782,7 +1782,7 @@ theorem walStoreR_lentRe (a : WalA GF) (X : WalAbs → IProp GF) [hX : ∀ w, Ti
     iframe Hk' Hr
   imodintro
   unfold walRWQ2
-  iframe Hw Hk HS Hp2 Hq2
+  iframe Hw Hk HS Hp2
 
 /-- **A lens fact framed**: rows that hold the WAL (`walRowUnl`) still do with a frame `F` beside them. -/
 theorem walRowUnl_frame {Ph : Type} (R F : Ph → IProp GF) (a : WalA GF) (iw : Nat) (P : WalDur → Prop) (o : Ph)
@@ -1967,10 +1967,10 @@ theorem walStoreR_closeMove (a : WalA GF) (X : WalAbs → IProp GF) [hX : ∀ w,
     walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w)) tok ∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ walHdlS γhw h ∗
       ghostVar γw (1 : Qp).half o.drop.w ∗ ghostVar γk (1 : Qp).half (o.iw, o.Hs, true, o.ic) ∗
-      walHdlP γhw2 ∗ walHdlQ γhw2 ∗ walFilesK a o.ic.1 o.ic.2 o.iw σ2 Hs2 false ⊢
+      walHdlP γhw2 ∗ walFilesK a o.ic.1 o.ic.2 o.iw σ2 Hs2 false ⊢
       |={E}=> notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
         walRWQ2 γw γk γhw γhw2 h (o.closedAt md Hs2 c2 H2) := by
-  iintro ⟨#Hinv, Hnc, #HS, Hw, Hk, Hp2, Hq2, HK⟩
+  iintro ⟨#Hinv, Hnc, #HS, Hw, Hk, Hp2, HK⟩
   unfold walStore
   dsimp only
   imod inv_acc hE $$ Hinv with ⟨Hi, Hclose⟩
@@ -2020,7 +2020,7 @@ theorem walStoreR_closeMove (a : WalA GF) (X : WalAbs → IProp GF) [hX : ∀ w,
   imodintro
   iframe Hnc
   unfold walRWQ2
-  iframe Hw Hk HS Hp2 Hq2
+  iframe Hw Hk HS Hp2
 
 /-- (4(b) A3, run 14) **No drop pending, no drop record**: a history the restart's drop leaves alone has none
 pending. -/

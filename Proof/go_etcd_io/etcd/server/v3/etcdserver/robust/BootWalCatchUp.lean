@@ -369,23 +369,25 @@ theorem bootstrapWALFromSnapshot.wp_filesLentA (hC : bootRestartG.callees (GF :=
   ipureintro; exact hpure
 
 open Robust in
-/-- (4(b) A6, sweep19 Table 5) **The restart's open-WAL post at catch-up's continuation point** (`PostH` of
-`bootstrap.wp_restartKeptCore` in the store's ahead instance): the caller's state at the new history `Hs'`, and either
-case (A)'s handle (`walRestartPostRA` at `Hs'`, with the slot's quarter of `γhw2` to settle it), or case (B)'s reopened
-handle, already settled (`walRestartPostH2` at the closed phase of `Hs'`). -/
+/-- (4(b) A6, sweep19 Table 5; #92 (C) route (ii)) **The restart's open-WAL post at catch-up's continuation point**
+(`PostH` of `bootstrap.wp_restartKeptCore` in the store's ahead instance): either case (A)'s handle (`walRestartPostRA`
+at the new history `Hs'`: code's view `Qa h Hs'` and its synced mark; settled by `walHistLaws`' (settle)), or case
+(B)'s reopened handle, already settled (`walRestartPostH2` at the closed phase of `Hs'`), with code's view of `Hs'` and
+its synced mark. -/
 def catchUpPostH (a : WalA GF) (X : WalAbs → IProp GF) (γw γk γhw γhw2 γnm γds : GName) (tok : IProp GF) (o : WalRPh)
-    (md : WalMeta) (Qa : WalHist → IProp GF) (σ' : StorContents) (Hs' : WalHist) (h : WalH GF) : IProp GF :=
-  iprop(Qa Hs' ∗
-    ((Robust.walRestartPostRA a X γw γk γhw γhw2 γnm γds tok o Hs' md h ∗ walHdlQ γhw2) ∨
+    (md : WalMeta) (Qa : WalH GF → WalHist → IProp GF) (σ' : StorContents) (Hs' : WalHist) (h : WalH GF) :
+    IProp GF :=
+  iprop(Robust.walRestartPostRA a X γw γk γhw γhw2 γnm γds tok Qa o Hs' md h ∨
      (∃ (c2 : StorContents) (H2 : List StorContents), ⌜c2 :: H2 = walReadsOf Hs' ∧ walRead Hs' = some σ'⌝ ∗
-       walRestartPostH2 X γw γhw γhw2 tok (o.closedAt md Hs' c2 H2) md h)))
+       walRestartPostH2 X γw γhw γhw2 tok (o.closedAt md Hs' c2 H2) md h ∗ Qa h Hs' ∗
+       Robust.walHSyncedLb h Hs'.length))
 
 open Robust in
 /-- (4(b) A4, G7) **What catch-up's `PostWA` says when the continuation point moved** (read without consuming it):
 the ahead arm's raft term `rt`, nonzero and certified at `i`, its conf state of `D` and `catchUpRes`. -/
 theorem catchUpPostWA_facts (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF)
     (X : WalAbs → IProp GF) (γw γk γhw γhw2 γnm γds : GName) (tok : IProp GF) (o : WalRPh) (σ : StorContents)
-    (md : WalMeta) (cl : Cluster) (i t : w64) (D : backend.Data) (Qa : WalHist → IProp GF) (w : Loc)
+    (md : WalMeta) (cl : Cluster) (i t : w64) (D : backend.Data) (Qa : WalH GF → WalHist → IProp GF) (w : Loc)
     (σ' : StorContents) (Hs' : WalHist) (hne : σ' ≠ σ) :
     Robust.catchUpPostWA cfg a X γw γk γhw γhw2 γnm γds tok o σ md cl i t D Qa w σ' Hs' ⊢
       (∃ (rt : w64) (cs : ConfStateM) (al : Bool),
@@ -393,14 +395,14 @@ theorem catchUpPostWA_facts (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
       Robust.catchUpPostWA cfg a X γw γk γhw γhw2 γnm γds tok o σ md cl i t D Qa w σ' Hs' := by
   iintro HP
   iunfold Robust.catchUpPostWA at HP
-  icases HP with (⟨%he, -⟩ | ⟨%rt, %cs, %al, %hp, #Hc, HQ, Har⟩)
+  icases HP with (⟨%he, -⟩ | ⟨%rt, %cs, %al, %hp, #Hc, Har⟩)
   · exact absurd he.1 hne
   isplitr
   · iexists rt, cs, al; iframe Hc; ipureintro; exact hp
   iunfold Robust.catchUpPostWA
   iright
   iexists rt, cs, al
-  iframe Hc HQ Har
+  iframe Hc Har
   ipureintro; exact hp
 
 open Robust in
@@ -409,14 +411,14 @@ continuation point moved: case (A)'s handle as it is, case (B)'s reopen settled 
 and the reopen's history needs no drop, `catchUpRes_restartHist`). -/
 theorem catchUpPostWA_post (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF)
     (X : WalAbs → IProp GF) (γw γk γhw γhw2 γnm γds : GName) (tok : IProp GF) (o : WalRPh) (σ : StorContents)
-    (md : WalMeta) (cl : Cluster) (i t : w64) (D : backend.Data) (Qa : WalHist → IProp GF) (w : Loc)
+    (md : WalMeta) (cl : Cluster) (i t : w64) (D : backend.Data) (Qa : WalH GF → WalHist → IProp GF) (w : Loc)
     (σ' : StorContents) (Hs' : WalHist) (hne : σ' ≠ σ) (hσ : walRead o.Hs = some σ) (hc : σ.commit < uint.nat i)
     (hrd : walRead Hs' = some σ') :
     Robust.catchUpPostWA cfg a X γw γk γhw γhw2 γnm γds tok o σ md cl i t D Qa w σ' Hs' ⊢
       bootWalPostG cfg a o.ic.1 o.ic.2 σ' Hs' (catchUpPostH a X γw γk γhw γhw2 γnm γds tok o md Qa σ' Hs') w := by
   iintro HP
   iunfold Robust.catchUpPostWA at HP
-  icases HP with (⟨%he, -⟩ | ⟨%rt, %cs, %al, %hp, -, HQ, Har⟩)
+  icases HP with (⟨%he, -⟩ | ⟨%rt, %cs, %al, %hp, -, Har⟩)
   · exact absurd he.1 hne
   obtain ⟨-, -, hres⟩ := hp
   have hnd : walRestartHist Hs' = Hs' := by
@@ -424,13 +426,12 @@ theorem catchUpPostWA_post (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     rw [← hres] at h; exact h
   unfold bootWalPostG catchUpPostH
   iunfold walOpenPost2 at Har
-  icases Har with (⟨⟨%h, %ha, Hok, HRA⟩, Hq2⟩ | ⟨%c2, %H2, %hc2, %h, %σ0, Hsh, %hh, Hst, Hg, HH, Hk, Hok⟩)
+  icases Har with (⟨%h, %ha, Hok, HRA⟩ | ⟨%c2, %H2, %hc2, %h, %σ0, Hsh, %hh, Hst, Hg, HQ, Hsy, Hok⟩)
   · iexists h
     iframe Hok
     isplitr
     · ipureintro; exact ha
-    iframe HQ
-    ileft; iframe HRA Hq2
+    ileft; iframe HRA
   · obtain ⟨ha, hinc, hmd, hmd', hσ0⟩ := hh
     have he : σ0 = σ' := Option.some.inj (hσ0.symm.trans hrd)
     subst he
@@ -438,16 +439,22 @@ theorem catchUpPostWA_post (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     iframe Hok
     isplitr
     · ipureintro; exact ha
-    iframe HQ
     iright
     iexists c2, H2
     isplitr
     · ipureintro; exact ⟨hc2, hrd⟩
+    have hnd' : walRestartHist (o.closedAt md Hs' c2 H2).Hs = Hs' := hnd
+    isplitl [Hsh Hst Hg]
+    rotate_left
+    · iapply (show Qa h (walRestartHist (o.closedAt md Hs' c2 H2).Hs) ∗
+          Robust.walHSyncedLb h (walRestartHist (o.closedAt md Hs' c2 H2).Hs).length ⊢
+          Qa h Hs' ∗ Robust.walHSyncedLb h Hs'.length by rw [hnd'] <;> exact BIBase.Entails.rfl)
+      iframe HQ Hsy
     unfold walRestartPostH2
     have hdw : (o.closedAt md Hs' c2 H2).drop.w = (o.closedAt md Hs' c2 H2).w :=
       walAbsDrop_of_restartHist hnd (o.closedAt md Hs' c2 H2).w
     rw [hdw]
-    iframe Hst Hg HH Hk
+    iframe Hst Hg
     isplitl [Hsh]
     · iright; iexact Hsh
     ipureintro; exact ⟨hinc, hmd, hmd'⟩
@@ -591,7 +598,8 @@ theorem bootRestartG.walMid_ahead (hStep : bootstrap.walHandleStepK.law (GF := G
     (o : WalRPh) (σ : StorContents) (md : WalMeta) (c : StorContents) (H : List StorContents) (m : Nat)
     (ho : o.w = .made md (c :: H) m) (hdr : o.dr = false) (hσ : walRead o.Hs = some σ) (hc : 0 < σ.commit)
     (hrf : walReadFacts σ) (hdir : a.dir = cfg.DedicatedWALDir') (hdne : a.dir ≠ [])
-    (cl : Cluster) (N : Nat) (i : w64) (D : backend.Data) (Qa : WalHist → IProp GF)
+    (cl : Cluster) (N : Nat) (i : w64) (D : backend.Data) (Qa : WalH GF → WalHist → IProp GF)
+    (Ns : Namespace) (Pc : IProp GF) (Pshut : WalHist → IProp GF) (hNs : (↑walStoreN : CoPset) ⊆ ⊤ \ ↑Ns)
     (hHf : ∃ d, walFilesFactsC o.ic.1 o.ic.2 σ o.Hs d) (hi : uint.nat i ≤ 2 ^ 61 - 1)
     (hX2 : ∀ (Hs2 : WalHist) (c2 : StorContents) (H2 : List StorContents),
       (∃ (rt : w64) (cs : ConfStateM) (al : Bool), Hs2 = (catchUpRes σ o.Hs i (metaTermOf D) rt cs al).2) →
@@ -607,14 +615,14 @@ theorem bootRestartG.walMid_ahead (hStep : bootstrap.walHandleStepK.law (GF := G
     (hb0 : σ.b = 0 → σ.base.term' = W64 0) (hahead : σ.commit < uint.nat i)
     (hT : threadBound GF ≤ backend.rdPoolN) :
     bootRestartG.walMid (GF := GF) (hG := hG) cfg cl N i D σ o.Hs
-      iprop(walRWQ γw γk γhw γhw2 o ∗
-        (Qa (walRestartHist o.Hs) ∗ catchUpHook cl σ i (metaTermOf D) D Qa ∗ walHdlQ γhw2 ∗
+      iprop(walRWB γw γk γhw γhw2 iprop(Pc ∗ walHistLaws Ns a γhw γhw2 o.Hs cl σ i (metaTermOf D) D Pc Pshut Qa) o ∗
+        (walHistLaws Ns a γhw γhw2 o.Hs cl σ i (metaTermOf D) D Pc Pshut Qa ∗
           isCluster cl srvClusterN ∗ srvCIPair cl i (metaTermOf D)))
       iprop(walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w)) tok ∗
         walAreaInv a) a o.ic.1 o.ic.2 i0 Lk Ir
       (catchUpRel σ o.Hs i (metaTermOf D) D) (catchUpPostH a X γw γk γhw γhw2 γnm γds tok o md Qa) := by
   intro bkl bk co qp γA cil d hm0 hbD
-  iintro %Φ ⟨#Hpkg, #Hzlg, #HrtC, Hbk, Hsnap, ⟨Hw, HQa, #Hhook, Hq2, #HisC, #Hpair⟩, #HSl, Hfh, Harea, Hrows,
+  iintro %Φ ⟨#Hpkg, #Hzlg, #HrtC, Hbk, Hsnap, ⟨Hw, #HHL, #HisC, #Hpair⟩, #HSl, Hfh, Harea, Hrows,
     #HmR, Hnew, Htok⟩ HΦ
   icases HSl with ⟨#Hst, #Hai⟩
   icases walAreaHeld_facts a qp $$ Harea with ⟨Harea, %har⟩
@@ -646,31 +654,33 @@ theorem bootRestartG.walMid_ahead (hStep : bootstrap.walHandleStepK.law (GF := G
     ⟨hbe, (hbkF d).1, (hbkF d).2, hmb, hmrb, rbData_members d D⟩ $$ [Hnew Htok] with ⟨HKrB, Hslot, Hback⟩
   · iframe Hnew Htok
   -- the store's lens at the kept backend's names
-  obtain ⟨hL, hLP⟩ : ∃ hL : bootRestartG.lensA (GF := GF) (hG := hG) walStoreN (walRWQ γw γk γhw γhw2)
+  obtain ⟨hL, hLP⟩ : ∃ hL : bootRestartG.lensA (GF := GF) (hG := hG) walStoreN
+      (walRWB γw γk γhw γhw2 iprop(Pc ∗ walHistLaws Ns a γhw γhw2 o.Hs cl σ i (metaTermOf D) D Pc Pshut Qa))
       (walClosedRowsX a X) (fun _ => iprop(True))
       iprop(walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w)) tok ∗
         walAreaInv a) a o.ic.1 o.ic.2 o.iw σ o.Hs o o.drop
-      (bootWalPostG cfg a o.ic.1 o.ic.2 σ o.Hs (walRestartPostR a X γw γk γhw γhw2 γnm γds tok o md))
-      iprop(Qa (walRestartHist o.Hs) ∗ catchUpHook cl σ i (metaTermOf D) D Qa ∗ walHdlQ γhw2 ∗
+      (bootWalPostG cfg a o.ic.1 o.ic.2 σ o.Hs (walRestartPostR a X γw γk γhw γhw2 γnm γds tok Qa o md))
+      iprop(walHistLaws Ns a γhw γhw2 o.Hs cl σ i (metaTermOf D) D Pc Pshut Qa ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ walAreaInv a)
       (catchUpBkAt D d (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR cl γA.ph d.γB d.P (Ir d.γB)))
         (backend.rbData d.P D))
       (rkCert cl) (fun m => iprop(⌜m = γA.m0⌝)),
       hL.PostWA = catchUpPostWA cfg a X γw γk γhw γhw2 γnm γds tok o σ md cl i (metaTermOf D) D Qa := ⟨bootRestartG.lensA_storeR hStep hC cfg a X hX γw γk γhw γhw2 γnm γds tok o σ md c H m ho hdr hσ hc hrf
     hdir cl i (metaTermOf D) D d (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR cl γA.ph d.γB d.P (Ir d.γB)))
-    (backend.rbData d.P D) Qa (fun m => iprop(⌜m = γA.m0⌝)) (rkCert cl)
+    (backend.rbData d.P D) Qa (fun m => iprop(⌜m = γA.m0⌝)) (rkCert cl) Ns Pc Pshut hNs
     (fun m => by iintro %h; ipureintro; rw [h, hm0])
     (fun ci rt => by
       change iprop(⌜rt ≠ W64 0⌝ ∗ srvRtCert cl ci rt) ⊢ _
       iintro ⟨%h, #Hc⟩; imodintro; iframe Hc; ipureintro; exact h)
     hHf hi ⟨hia, hca, hpf⟩ hdne hX2 hDm, rfl⟩
   iapply wp_fupd
-  wp_apply (bootstrapWALFromSnapshot.wp_filesLentA hC walStoreN (walRWQ γw γk γhw γhw2) (walClosedRowsX a X)
+  wp_apply (bootstrapWALFromSnapshot.wp_filesLentA hC walStoreN
+      (walRWB γw γk γhw γhw2 iprop(Pc ∗ walHistLaws Ns a γhw γhw2 o.Hs cl σ i (metaTermOf D) D Pc Pshut Qa)) (walClosedRowsX a X)
       (fun _ => iprop(True))
       iprop(walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w)) tok ∗
         walAreaInv a) a o.ic.1 o.ic.2 o.iw σ o.Hs o o.drop
-      (bootWalPostG cfg a o.ic.1 o.ic.2 σ o.Hs (walRestartPostR a X γw γk γhw γhw2 γnm γds tok o md))
-      iprop(Qa (walRestartHist o.Hs) ∗ catchUpHook cl σ i (metaTermOf D) D Qa ∗ walHdlQ γhw2 ∗
+      (bootWalPostG cfg a o.ic.1 o.ic.2 σ o.Hs (walRestartPostR a X γw γk γhw γhw2 γnm γds tok Qa o md))
+      iprop(walHistLaws Ns a γhw γhw2 o.Hs cl σ i (metaTermOf D) D Pc Pshut Qa ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ walAreaInv a)
       (catchUpBkAt D d (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR cl γA.ph d.γB d.P (Ir d.γB)))
         (backend.rbData d.P D))
@@ -679,7 +689,7 @@ theorem bootRestartG.walMid_ahead (hStep : bootstrap.walHandleStepK.law (GF := G
       (pureMeta γA.m0) iprop(metaSlot d.γB d.P d.be ∗ applyThread γA ⟨k, γA.m0.1, W64 0, false⟩)
       iprop(iprop(token γA.pend ∗ metaSlot d.γB d.P d.be) ∗ applyThread γA ⟨k, γA.m0.1, W64 0, false⟩)
       cil γA.ci (srvCIP cl γA.reg γA.dn) (W64 0) iprop(True) hF hU hdir hdne hia hca hpf Hci rfl hrf)
-    $$ [Hbk Hsnap Hfh Hw Harea Hslot Hat Hrt HKrB HQa Hq2]
+    $$ [Hbk Hsnap Hfh Hw Harea Hslot Hat Hrt HKrB]
     as %bwl %err Hp
   · simp only [snapOptCC]
     iframe Hbk Hsnap Hfh Hw Harea Hzlg HisCI Hrt HKrB
@@ -693,8 +703,8 @@ theorem bootRestartG.walMid_ahead (hStep : bootstrap.walHandleStepK.law (GF := G
     · iintro !>; iexact Hrd
     isplitr
     · iintro !> %_ _ _; ipureintro; exact hDD
-    isplitl [HQa Hq2]
-    · iframe HQa Hhook Hq2 Hpkg Hai
+    isplitr
+    · iframe HHL Hpkg Hai
     -- `SetRaftTerm`'s raise, at catch-up's final term
     iintro %w %σ' %Hs' HPA HCIr %kk %tt HRT HP
     icases HCIr with (⟨%mm, %hmm, %hle⟩ | ⟨%ci', %ciT, %rt', %hcf, %hcc⟩)
