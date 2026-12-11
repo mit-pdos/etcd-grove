@@ -21,10 +21,10 @@ tie of the cluster to the backend, the stores' handles, the WAL's half and recei
 untouched (the lead's choice (c) (i): `dataU.serverRows.law` consumes it), the thread token; on an error, the thread
 token.
 
-**PENDING (d4-skel-fix, the lead's F2/F4).** Four specs are local abbrevs here (`walkP.*`) until the FIX helper's
-texts land in `BootOps`: `Finalize` and the backend's `Close` over `backendU`, the snapshotter's law of `snapU`, and
-`bootstrapBackend`'s spec returning `isDataStoreU` (F4). The `TouchDirAll` calls use `BootFirstG`'s laws at the data
-store's handle.
+**PENDING (d4-skel-fix).** `Finalize`'s spec is a local abbrev here (`walkP.Finalize.spec`) until the FIX helper's
+text with the cluster's rows and the data store's tie (`D.finU`) lands in `BootOps`: `BootOps`' `dataU.Finalize.spec`
+(landed `f3f6e3569f`) owns neither the cluster record nor its rows, so it cannot be applied to the Go call (its post
+gives no `bootClusterDone`, which `bootstrapRaft` and `NewServer` need). The other store calls use `BootOps`' specs.
 
 Defs tier: lemmas over the callees' specs, taken as hypotheses. -/
 module
@@ -57,18 +57,6 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- (PENDING F4) **`bootstrapBackend(cfg, false)`** as `dataU.bootstrapBackend.spec`, the store's handle given back
-(`ImgR.dataHandover.spec` takes it beside `backendU`). -/
-abbrev walkP.bootstrapBackend.spec (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
-  ∀ (γd : GName) (Q : DA → Unit → IProp GF),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
-      D.isDataStoreU γd ∗ D.openCertU γd ∗
-      Fs.osAUncX (L := hG.goose_localGS) (fun d => dataAbsU (GF := GF) γd (1 : Qp).half d)
-        (fun d _ => dataAbsU (GF := GF) γd (1 : Qp).half (openStep d)) Q D.M }}
-    (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #false))
-  {{ (bk : Loc) (err : GoInterface), RET (PairV #bk #err);
-      ⌜err = GoInterface.nil⌝ ∗ D.isDataStoreU γd ∗ D.backendU γd bk ∗ ∃ d, Q d () }}
-
 /-- (PENDING F2) **`cluster.Finalize(cfg, s)` at a first start, on the data store** (`bootstrap.go:584-599`): the
 cluster's id set, its backend the open one (`SetBackend`), the learners checked; `FinP γd bkl be` is the data store's
 tie of the record `bkl` to the backend `be` the cluster now names (`clusterBeOn`). -/
@@ -79,25 +67,12 @@ abbrev walkP.Finalize.spec (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.conf
   sto.backend' = bkl → bw.haveWAL' = false → bootGo.membersOk cfg U → bootGo.initMapOk U cfg.InitialClusterToken' →
   bc.nodeID' = bootGo.id cfg U →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
-      c ↦ bc ∗ s ↦ sto ∗ sto.wal' ↦ bw ∗ clusterBuilt bc.cl' U cfg ∗ D.backendU γd bkl }}
+      c ↦ bc ∗ s ↦ sto ∗ sto.wal' ↦ bw ∗ clusterBuilt bc.cl' U cfg ∗ D.isDataStoreU γd ∗ D.backendU γd bkl }}
     (App (App (Val (c @!! go.GoType.PointerType bootstrappedCluster.ty @!! go!"Finalize")) (Val #cfg)) (Val #s))
   {{ (err : GoInterface), RET #err;
-      c ↦ bc ∗ s ↦ sto ∗ sto.wal' ↦ bw ∗ D.backendU γd bkl ∗
+      c ↦ bc ∗ s ↦ sto ∗ sto.wal' ↦ bw ∗ D.isDataStoreU γd ∗ D.backendU γd bkl ∗
       (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
         ∃ be : Loc, bootClusterDone U cfg bc.cl' be ∗ FinP γd bkl be) }}
-
-/-- (PENDING F2) **`backend.Close()` on an error arm after the open** (`bootstrap.go:120, :130`). -/
-abbrev walkP.backendClose.spec (D : DataUI GF) : Prop :=
-  ∀ (γd : GName) (bkl : Loc),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ D.backendU γd bkl }}
-    (App (Val (bkl @!! go.GoType.PointerType bootstrappedBackend.ty @!! go!"Close")) (Val #()))
-  {{ RET #(); True }}
-
-/-- (PENDING F2) **The snapshotter `bootstrapSnapshot` returns** (`bootstrap.go:242-286`): in the data directory's
-`snap` directory. -/
-abbrev walkP.snapU.law (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
-  ∀ (γd : GName) (ss : Loc),
-    D.snapU γd ss ⊢ □ snap.isSnapshotter ss (config.snapDirOf cfg.DataDir') ∗ D.snapU γd ss
 
 end pending
 
@@ -128,29 +103,6 @@ structure walkF.callees : Prop where
   hMeta : marshalWALMetadata.spec (GF := GF) (hG := hG)
   hID : membership.RaftCluster.ID.specFrac (GF := GF) (hG := hG)
 
-/-- (PENDING F4) **`bootstrapBackend(cfg, false)` at the member** (`BootFreshWalk.bootstrapBackend_member` over
-`walkP.bootstrapBackend.spec`). -/
-theorem bootstrapBackend_memberF (K : SkelK GF) (RH WH : IProp GF) (cl : Cluster) (id : w64)
-    (γw γd γc γt γa : GName) (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
-    (hS : walkP.bootstrapBackend.spec D cfg) (hop : IF_open.law K) (hcert : bootCert.law D)
-    (hM : (↑memberUN : CoPset) ⊆ D.M) (d0 : DA) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
-        D.isDataStoreU γd ∗ memberInvU K RH WH cl id γw γd γc γt γa ∗ bootPreU γd γc d0 }}
-      (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #false))
-    {{ (bk : Loc) (err : GoInterface), RET (PairV #bk #err);
-        ⌜err = GoInterface.nil⌝ ∗ D.isDataStoreU γd ∗ D.backendU γd bk ∗ bootPreU γd γc (openStep d0) }} := by
-  iintro %Φ ⟨#Hpkg, #Hz, Hs, #Hmi, Hb⟩ HΦ
-  iapply (hS γd (fun _ _ => bootPreU (GF := GF) γd γc (openStep d0))) $$ [Hs Hb]
-  · iframe Hpkg Hz Hs
-    isplitr [Hb]
-    · iapply (hcert γd)
-    iapply memberU_dataUpd K RH WH cl id γw γd γc γt γa d0 openStep hop D.M hM $$ Hmi Hb
-  · inext
-    iintro %bk %err ⟨%he, Hs, Hbk, %d, Hb⟩
-    iapply HΦ
-    iframe Hs Hbk Hb
-    ipureintro; exact he
-
 /-- **`bootstrap`'s first start over the unborn stores** (row G1; see the file header). -/
 theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
     [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
@@ -162,12 +114,11 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
     (W : WalUI GF) (D : DataUI GF)
     (hEx : walU.Exist.spec W cfg) (hUn : walU.Unsaved.spec W cfg) (hDis : walU.Discard.spec W cfg)
     (hCr : walU.Create.spec W)
-    (hRm : dataU.removeBackendDurably.spec D cfg) (hBB : walkP.bootstrapBackend.spec D cfg)
+    (hRm : dataU.removeBackendDurably.spec D cfg) (hBB : dataU.bootstrapBackend.spec D cfg)
     (hSn : dataU.bootstrapSnapshot.spec D cfg)
-    (hTD : ∀ γd, bootFirstG.touchD.law cfg (D.isDataStoreU γd))
-    (hTM : ∀ γd, bootFirstG.touchM.law cfg (D.isDataStoreU γd) (D.isDataStoreU γd) iprop(True))
+    (hTD : dataU.touchData.spec D cfg) (hTM : dataU.touchMember.spec D cfg)
     (FinP : GName → Loc → Loc → IProp GF) (hFin : walkP.Finalize.spec D cfg FinP)
-    (hClose : walkP.backendClose.spec D) (hSnL : walkP.snapU.law D cfg)
+    (hClose : dataU.backendClose.spec D) (hSnL : dataU.snapIs.law D cfg)
     (hem : IF_removed.law K) (hdi : IF_discard.law K) (hop : IF_open.law K) (hcert : bootCert.law D)
     (hmk : IF_createMOk.law K) (hMW : (↑memberUN : CoPset) ⊆ W.M) (hMD : (↑memberUN : CoPset) ⊆ D.M)
     -- `bootstrap.spec`'s premises
@@ -243,26 +194,8 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
   ihave #Hrpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp $$ []
   · iPkgInit
   -- `TouchDirAll(cfg.DataDir)`
-  wp_apply (hTD γd cfg.Logger') $$ [Hds] as %terr Ht
+  wp_apply (hTD γd) $$ [Hds] as %terr ⟨%Heq, Hds⟩
   · iframe Hds; try iframe #
-  icases Ht with (⟨%Hne, #Hte⟩ | ⟨%Heq, Hds⟩)
-  · obtain ⟨ti, rfl⟩ : ∃ ti, terr = GoInterface.ok ti := by
-      cases terr with
-      | nil => exact absurd rfl Hne
-      | ok ti => exact ⟨ti, rfl⟩
-    wp_auto
-    wp_apply wp_slice_literal
-    isplitr
-    · ipureintro; rfl
-    iintro %asl ⟨Hasl, -⟩
-    wp_auto
-    rw [show (go!"cannot access data directory: %w" : GoString) =
-      go!"cannot access data directory: " ++ go!"%w" from rfl]
-    wp_apply (hC.hWrap go!"cannot access data directory: " _ ti (DFrac.own 1) (by decide))
-      $$ [$Hasl $Hte] as %e0 -
-    iapply HΦ
-    iframe Htt
-    ileft; ipureintro; exact fun h => nomatch h
   subst Heq
   have Hfits : Fs.DirFits cfg.DataDir' := Hfresh.2.2.2
   have Hlen : cfg.DataDir'.length < 2 ^ 60 := by have := Hfits.1; omega
@@ -270,26 +203,8 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
   -- `TouchDirAll(cfg.MemberDir())`
   wp_apply (hC.hMemberDir cfg_ptr DFrac.discard cfg.DataDir' Hlen) as #HDD
   · iframe DataDirF
-  wp_apply (hTM γd cfg.Logger') $$ [Hds] as %terr Ht
+  wp_apply (hTM γd) $$ [Hds] as %terr ⟨%Heq, Hds⟩
   · iframe Hds; try iframe #
-  icases Ht with (⟨%Hne, #Hte⟩ | ⟨%Heq, Hds, -⟩)
-  · obtain ⟨ti, rfl⟩ : ∃ ti, terr = GoInterface.ok ti := by
-      cases terr with
-      | nil => exact absurd rfl Hne
-      | ok ti => exact ⟨ti, rfl⟩
-    wp_auto
-    wp_apply wp_slice_literal
-    isplitr
-    · ipureintro; rfl
-    iintro %asl ⟨Hasl, -⟩
-    wp_auto
-    rw [show (go!"cannot access member directory: %w" : GoString) =
-      go!"cannot access member directory: " ++ go!"%w" from rfl]
-    wp_apply (hC.hWrap go!"cannot access member directory: " _ ti (DFrac.own 1) (by decide))
-      $$ [$Hasl $Hte] as %e0 -
-    iapply HΦ
-    iframe Htt
-    ileft; ipureintro; exact fun h => nomatch h
   subst Heq
   wp_auto
   -- `bootstrapSnapshot(cfg)`
@@ -314,20 +229,24 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
     rw [Hwd]; unfold srvWalDirOf; simp
   wp_apply (hC.hWALDir cfg_ptr DFrac.discard cfg.DedicatedWALDir' Hwne) as #HWD
   · iframe DedicatedWALDirF
-  wp_apply (hEx γw) $$ [Hws] as %hb ⟨Hws, Hex⟩
+  wp_apply (hEx γw) $$ [Hws] as %hb Hex
   · iframe Hws; try iframe #
   try wp_auto
   -- `if haveWAL { … }`: on a named blank WAL, `Unsaved` → `(true, nil)`, `removeBackendDurably`, `Discard`,
   -- `haveWAL = false`; both paths join at `haveWAL` false, the data at some state
   wp_join (iprop(∃ d1 : DA, haveWAL_ptr ↦ false ∗ W.isWalStoreU γw ∗ D.isDataStoreU γd ∗ bootPreU γd γc d1))
-    with [haveWAL Hws Hds Hb Hex] as ⟨%d1, haveWAL, Hws, Hds, Hb⟩
-  · icases Hex with (%Hb0 | ⟨%Hb1, Hseen⟩)
+    with [haveWAL Hds Hb Hex] as ⟨%d1, haveWAL, Hws, Hds, Hb⟩
+  · icases Hex with (⟨%Hb0, Hws⟩ | ⟨%Hb1, Hseen⟩)
+    · iexists d0
+      iframe
+    · exact absurd Hb1 (by simp_all)
+  · icases Hex with (⟨%Hb0, -⟩ | ⟨%Hb1, Hseen⟩)
     · exact absurd Hb0 (by simp_all)
     try subst Hb1
     wp_apply (hC.hWALDir cfg_ptr DFrac.discard cfg.DedicatedWALDir' Hwne) as #HWD2
     · iframe DedicatedWALDirF
-    wp_apply (hUn γw) $$ [Hws Hseen] as %ub %uerr ⟨%Hu, Hws, Hseen⟩
-    · iframe Hws Hseen; try iframe #
+    wp_apply (hUn γw) $$ [Hseen] as %ub %uerr ⟨%Hu, Hseen⟩
+    · iframe Hseen; try iframe #
     obtain ⟨rfl, rfl⟩ := Hu
     wp_auto
     wp_apply (removeBackendDurably_member (K := K) (RH := RH) (WH := W.walHandedU γw) (cl := cl) (id := id)
@@ -340,14 +259,14 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
     · iframe DedicatedWALDirF
     wp_apply (walDiscard_member (K := K) (RH := RH) (WH := W.walHandedU γw) (cl := cl) (id := id)
         (γw := γw) (γd := γd) (γc := γc) (γt := γt) (γa := γa) W cfg hDis hdi hMW d0.removed
-        ⟨rfl, rfl⟩) $$ [Hws Hseen Hb]
+        ⟨rfl, rfl⟩) $$ [Hseen Hb]
       as %derr ⟨%Hde, Hws, Hb⟩
-    · iframe Hws Hseen Hb; try iframe #
+    · iframe Hseen Hb; try iframe #
     subst Hde
     wp_auto
     wp_join_done
   -- `bootstrapBackend(cfg, false)`
-  wp_apply (bootstrapBackend_memberF K RH (W.walHandedU γw) cl id γw γd γc γt γa D cfg hBB hop hcert hMD d1)
+  wp_apply (bootstrapBackend_member K RH (W.walHandedU γw) cl id γw γd γc γt γa D cfg hBB hop hcert hMD d1)
     $$ [Hds Hb] as %bkl %berr ⟨%Hbe, Hds, Hbk, Hb⟩
   · iframe Hds Hb; try iframe #
   subst Hbe
@@ -363,8 +282,8 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
       | nil => exact absurd rfl Hne
       | ok ci => exact ⟨ci, rfl⟩
     wp_auto
-    wp_apply (hClose γd bkl) $$ [Hbk]
-    · iframe Hbk; try iframe #
+    wp_apply (hClose γd bkl) $$ [Hds Hbk] as -
+    · iframe Hds Hbk; try iframe #
     iapply HΦ; iframe Htt; ileft; ipureintro; exact Hne
   subst Heq
   wp_auto
@@ -384,9 +303,9 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
   obtain ⟨hbwlg, hhw, hbww, hst, hents, hsnap, hmeta⟩ := hbw'
   -- `cluster.Finalize(cfg, s)`
   wp_apply (hFin U c sl bc sto bw γd bkl hstob hhw Hbc.2.2 HiOk Hbc.1)
-    $$ [Hc Hs Hbw Hbk Hclg Hlid Hcid Hcbe Hmu Hver Hmem0 Hrm Hrmm Hdg Hdgv Hml Hvc]
-    as %ferr ⟨Hc, Hs, Hbw, Hbk, Hfin⟩
-  · iframe Hc Hs Hbw Hbk; iframe #
+    $$ [Hc Hs Hbw Hds Hbk Hclg Hlid Hcid Hcbe Hmu Hver Hmem0 Hrm Hrmm Hdg Hdgv Hml Hvc]
+    as %ferr ⟨Hc, Hs, Hbw, Hds, Hbk, Hfin⟩
+  · iframe Hc Hs Hbw Hds Hbk; iframe #
     iunfold clusterBuilt
     iexists ms, lgc, rp, dp
     iframe Hclg Hlid Hcid Hcbe Hmu Hver Hmem0 Hrm Hrmm Hdg Hdgv Hml Hvc Hlgok
@@ -396,8 +315,8 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
       | nil => exact absurd rfl Hne
       | ok fi => exact ⟨fi, rfl⟩
     wp_auto
-    wp_apply (hClose γd bkl) $$ [Hbk]
-    · iframe Hbk; try iframe #
+    wp_apply (hClose γd bkl) $$ [Hds Hbk] as -
+    · iframe Hds Hbk; try iframe #
     iapply HΦ; iframe Htt; ileft; ipureintro; exact Hne
   subst Heq
   wp_auto
