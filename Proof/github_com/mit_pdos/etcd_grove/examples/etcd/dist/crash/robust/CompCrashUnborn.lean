@@ -68,7 +68,7 @@ theorem srvDurKeep_unborn (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : W
   imod lc_fupd_elim_later $$ Hlc Hi with Hi
   icases Hi with (Hb | ⟨Hst', -, -, -⟩)
   · iunfold rnDurBodyK at Hb
-    icases Hb with ⟨%vk, %σ, %Hs, %n, %fv, -, -, -, -, -, -, -, -, -, -, -, (⟨HS', -⟩ | ⟨-, Htk'⟩)⟩
+    icases Hb with ⟨%vk, %σ, %Hs, %n, %fv, -, -, -, -, -, -, -, -, -, -, -, -, (⟨HS', -⟩ | ⟨-, Htk'⟩)⟩
     · imod raftState_excl γn.cl srvClusterN id S _ (⊤ \ ↑rnDurKN) srvClusterN_rnDurKN $$ Hcl HS HS' with %hF
       exact hF.elim
     · iexfalso; iapply token_exclusive $$ Htk Htk'

@@ -55,7 +55,7 @@ theorem rnDurK_crash_fresh (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : 
   rotate_left
   · iexfalso; iapply token_exclusive $$ Hst Hst'
   iunfold rnDurBodyK at Hb
-  icases Hb with ⟨%vk, %σ, %Hs, %n, %fv, Hv0, Hcm, Htn, Hr, %Hhh, #Hsc, #Hsy, #Hhc, #Hlb, #Hbr, %Hp, Hraft⟩
+  icases Hb with ⟨%vk, %σ, %Hs, %n, %fv, Hv0, Hcm, Htn, Hr, %Hhh, #Hsc, #Hsy, #Hhc, #Hlb, #Hbr, %Hp, -, Hraft⟩
   iunfold rnWalViewKF at Hvw
   icases Hvw with ⟨Hv, -⟩
   icombine Hv Hv0 gives %Hag
@@ -76,6 +76,8 @@ theorem rnDurK_crash_fresh (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : 
     · ipureintro; exact Hhh
     isplitr
     · ipureintro; exact Hp
+    isplitr
+    · ipureintro; exact fun _ => walBootSavedFrom_nil _ _
     iright; iframe Hcr Htk
   imodintro
   iframe HP
