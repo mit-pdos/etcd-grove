@@ -8,7 +8,7 @@ proved once (`wp_bind`), its result telling, when true, the cached read's output
 discharges. Otherwise the entry is dropped and the acquisition runs: `t0 := time.Now()` (its reading kept as the new
 anchor, `readAU_reading`), `Grant` (`grantPromise.law` at `oτ = some τ0`: the promise `validUntil Γ L 0 (promiseUntil
 τ0 ttl)`, the revoke right, `grantedOnce`), then the Txn `aTxn` (`CacheTxn.lean`) at the leased arm of `Commit`
-(`commitLeased.law`: its success names live leases), its update `ltNode_acqAu`. Refused, the read output at `k`'s value
+(`commitLeased.law`, from `txn.Commit.spec`: its success names live leases), its update `ltNode_acqAu`. Refused, the read output at `k`'s value
 (`aTxn_else`); applied, `k`'s value (`aTxn_then`), R2's element (the lease live: `PathsLeaseOk`), and the deadline
 `guaranteed(t0, TTL)`, covered by the promise from `t0`'s anchor (`deadlineOk_grant`). An error of `Grant` or `Commit`
 answers the unknown output.
@@ -227,7 +227,7 @@ macro_rules
       ihave Hau := ltNode_acqAu γ γn Γ x hk0 hin m.id Hid0 go!"" (txnWireOf (aTxn x.Key' m.id))
         (by rw [aTxn_wire]; exact ⟨_, rfl⟩) (by rw [aTxn_wire]; exact ⟨_, rfl⟩)
         (fun σ h => aTxn_guard σ x.Key' m.id h) Ψ $$ Hinv HL Hgo
-      wp_apply (wp_Commit tp addrs api Γ.kv tctx tcd ⟨aTxn x.Key' m.id, true, true, true⟩
+      wp_apply (commitLeased_law_holds wp_Commit tp addrs api Γ.kv tctx tcd ⟨aTxn x.Key' m.id, true, true, true⟩
           (fun σ => iprop(Ψ (acqOut (txn.txnOk σ.kvs (txnWireOf (aTxn x.Key' m.id))) (kvVal σ x.Key')) ∗
             (⌜txn.txnOk σ.kvs (txnWireOf (aTxn x.Key' m.id)) = true ∧ m.id ∈ σ.leases.ids⌝ -∗
               m.id ↪[γn.o] (some (x.Key', kvVal σ x.Key') : Option (GoString × GoString))))))
@@ -392,7 +392,7 @@ theorem cache.get.wp_proof
     (wp_Now : time.Now.atomicSpec (GF := GF) (hG := hG))
     (wp_Before : time.Time.Before.spec (GF := GF) (hG := hG))
     (wp_Grant : grantPromise.law (GF := GF) (hG := hG))
-    (wp_Commit : commitLeased.law (GF := GF) (hG := hG)) :
+    (wp_Commit : EtcdGrove.txn.Commit.spec (GF := GF) (hG := hG)) :
     cache.get.spec (GF := GF) (hG := hG) := by
   intro π γ c Γ x Ψ hvok hS3 hk0
   obtain ⟨hauth, hlm, hinj, hAs⟩ := hvok

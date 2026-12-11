@@ -5,13 +5,14 @@ Lean-first (no Rocq counterpart).
 live leases"): `txn.Commit.spec`'s leased arm (ledger 2026-12-08) at the cache's client (no workload restriction,
 writes sent once), with a success post that also says the taken branch's puts name no lease or a live one of the
 state the update fired at (`txn.PathsLeaseOk`), as etcd's `checkTxn` does before applying (`ErrLeaseNotFound`
-otherwise, an error: the server's `txn.Txn.spec` already states `PathsLeaseOk` of an applied transaction). The
-spec's success post omits it, so a reply could say `Succeeded` of an acquisition whose lease was gone (the update then
+otherwise, an error: the server's `txn.Txn.spec` already states `PathsLeaseOk` of an applied transaction). Until
+2026-12-09 the spec's success post omitted it, so a reply could say `Succeeded` of an acquisition whose lease was gone (the update then
 committing nothing, `kvOpStep`): `get`'s owned entry needs the lease live to claim R2's element (`ltNode_acqAu`).
 
-Stated as a law (`abbrev commitLeased.law : Prop`, as `ClientLaws.lean`'s), taken by `cache.get.wp_proof` until
-`txn.Commit.spec`'s success post states the conjunct (the ledger entry's proposed change); its post keeps only what
-`get` reads (weaker than the spec's), its pre the spec's leased arm.
+Stated as a law (`abbrev commitLeased.law : Prop`, as `ClientLaws.lean`'s): its post keeps only what `get` reads
+(weaker than the spec's), its pre the spec's leased arm. Since `txn.Commit.spec`'s success post states the conjunct
+(the ledger entry's change, coordinator-E #84 7554780481) the law is a consequence of the spec alone,
+`commitLeased_law_holds` (here, defs tier: no linked result), and `cache.get.wp_proof` takes the spec.
 
 Defs tier.
 -/
@@ -62,6 +63,42 @@ abbrev commitLeased.law : Prop :=
             (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs (txnWireOf b.model)).2.2 m.resps ∧
           txn.PathsLeaseOk σ.kvs σ.leases.ids ((txnWireOf b.model).branch m.succeeded)⌝) ∨
       ⌜err ≠ GoInterface.nil ∧ resp = null⌝) }}
+
+/-- `commitLeased.law` from `txn.Commit.spec`: its leased arm at `wl = none`, `dup = false` (`KVOp.inWO_none`), the
+success post weakened to what the law keeps (a writing transaction's `Q σ` and `PathsLeaseOk`). -/
+theorem commitLeased_law_holds (wp_Commit : EtcdGrove.txn.Commit.spec (GF := GF) (hG := hG)) :
+    commitLeased.law (GF := GF) (hG := hG) := by
+  intro tp addr kv γ ci cd b Q
+  iintro %Φ ⟨#Pc, Hlt, Hobj, Hkt, Hkv, %Hp, %Hl, HkL, Hu, %Hsz⟩ HΦ
+  have hro := Hl.1
+  iapply (wp_Commit tp addr kv γ none false ci cd b Q) $$ [Hlt Hobj Hkt Hkv HkL Hu]
+  · iframe Pc Hlt Hobj Hkt Hkv
+    isplitl []
+    · ipureintro; exact Hp
+    isplitl []
+    · ipureintro; exact fun _ => KVOp.inWO_none _
+    isplitl [HkL Hu]
+    · iright
+      simp only [BI.intuitionisticallyIf]
+      iright; iright; iright
+      iframe HkL Hu
+      ipureintro; exact Hl
+    · ipureintro; exact Hsz
+  inext
+  iintro %resp %err ⟨Hlt, Hout⟩
+  iapply HΦ
+  iframe Hlt
+  simp only [hro, Bool.false_eq_true, ↓reduceIte]
+  icases Hout with (⟨%He, %m, %σ, Hm, HQ, %Hr, -⟩ | ⟨%He, -⟩)
+  · ileft
+    isplitr
+    · ipureintro; exact He
+    iexists m, σ
+    iframe Hm HQ
+    ipureintro
+    exact ⟨Hr.1, Hr.2.1, Hr.2.2.2.2.2.2.2.1 trivial⟩
+  · iright
+    ipureintro; exact He
 
 end law
 

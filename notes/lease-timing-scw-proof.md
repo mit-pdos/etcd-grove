@@ -785,3 +785,13 @@ carries the clock instances".
   instance resolution (the three clock instances at `etcdNetExts`) is the thing to watch once the WIP errors close.
 - **Not done** (as instructed): NodeMain's kind-11 arm at `Node.specSvc` (with `ltNodeShare_tie`), `Node.spec`'s
   `sorry`: S3's source awaits Upamanyu's ruling (Session 14); `commitLeased.law` likewise.
+
+**Session 18 (2026-12-11): `commitLeased.law` proved from `txn.Commit.spec`** (branch `lease-timing-thm/2026-12-11`, off
+`lease-promise-ghost/2026-12-10`). `txn.Commit.spec`'s success post now states `txn.PathsLeaseOk σ.kvs σ.leases.ids
+((txnWireOf b.model).branch m.succeeded)` for a writing transaction (the ledger 2026-12-09 change, coordinator-E #84
+7554780481), so the law is a pure consequence of the spec: `commitLeased_law_holds (wp_Commit : txn.Commit.spec) :
+commitLeased.law` (`leasetiming/CommitLaw.lean`, defs tier, no linked result): the spec at `wl = none`, `dup = false`
+(`KVOp.inWO_none`), its leased arm (the fourth disjunct under `□?false`), the success post weakened to `Q σ`, the
+verdict, the responses and `PathsLeaseOk`. `cache.get.wp_proof` now takes `wp_Commit : txn.Commit.spec` (no law
+hypothesis left), so the link passes the linked `Commit`. VM: `CommitLaw` and `cache__get` green. No axiom, `sorry`,
+`Spec/` or `TopLevelRobustness` text changed. Left for `Node.spec`'s `sorry`: S3's source and the kind-11 arm.
