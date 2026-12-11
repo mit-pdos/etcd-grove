@@ -3319,7 +3319,10 @@ authority in `compX.unborn`; its invariant `snapDirKeep`, which a crash at rest 
 credit). Without `member/snap` the authority alone (D6: the member invariant's not-born map, through the crash).
 (T1, E #92 7610309490; X1, E 7613606960; X4, the records settled, pending E) At `member/snap` the two claims beside the spine carry what is left at their probe
 names `.touch` (`touchLeft`, which the next start's `TouchDirAll`s take through `dataCodeFS`) and their name shapes
-(`namesIn`); the producers put the arm's top-level records `h`/`hm` at the spine's names only. -/
+(`namesIn`); the producers put the arm's top-level records `h`/`hm` at the spine's names only. (#92 R1′, E 7615873257)
+Beside them, a quarter of the claims on the spine's names (`(jd, .only [member])`, `(jm, .only [snap])`, settled: the
+crash's `dataSnapOpen` splits them), which the boot gives the made row's `DirCl.ownX`; and the claim on `db` with an
+empty history (E 7616905037: the crash's fresh generation), whence the made row's `dbDurOk` at the commit bound `0`. -/
 def dataMemberIdle (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (jd : Ino) (h : NamesH) (jm : Ino)
     (hm : NamesH) (blank : Bool) (o : Option backend.Data) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩

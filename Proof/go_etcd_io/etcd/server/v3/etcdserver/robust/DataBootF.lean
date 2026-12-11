@@ -13,8 +13,8 @@ What it takes as hypotheses, not from `compDiskF` (so that the comp boot's assem
   handed back (D26 (b) D4, #92 7609291060, 2026-12-11: with `d.snaps` gone it refutes nothing here; D6 revisits it);
 - the whole call permission of the data directory's key (`compLeft_split`'s first arm, `dataCodeF`'s), which refutes
   `dataIdleFresh`'s third arm (`member/snap` left by a crash: its `dataSnapCall` holds a share of the same key). That
-  arm, `compLeft_split`'s spine arm, is `dataBootF_snapLeft` (#92 "gap 4": the store at `.first`'s leftover body
-  `dataFirstLeft`, code's side `dataCodeF`'s spine arm `dataCodeFS`; proving-2 #92 7577585910); `dataBootF_rows` takes
+  arm, `compLeft_split`'s spine arm, is `dataBootF_snapLeft` (#92 "gap 4": the store at `.first`'s ordinary body at a
+  made row (R1′, #92 7615873257), code's side `dataCodeF`'s spine arm `dataCodeFS`; proving-2 #92 7577585910); `dataBootF_rows` takes
   either.
 -/
 module
