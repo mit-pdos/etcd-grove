@@ -134,6 +134,12 @@ structure DataClF (GF : BundledGFunctors) where
   hKSt : ∀ γ, Timeless (KBshot γ)
   KBdrop : ∀ γ Dl Dc, KBc γ Dl Dc ⊢ KBown γ
   KBreset : ∀ γ, KBown γ ∗ KBshot γ ⊢ |==> (KBnone γ ∗ KBown γ)
+  /-- (#92 P24′ re-scope, KBshoot; coordinator-E #92 7609354561) **`wal.Create`'s shot**: the witness becomes the shot
+  side. Spent at `Create`'s end (wal.go:269, after `Fsync(pdir)`), where the member invariant's unsaved tie moves from
+  its unnamed-window disjunct (`phaseOk C .none b ∗ KBn`) to `walCreated γhw ∗ KBs` (`btfCreShoot`). Go: the run's
+  `wal.Create` happens once per attempt (bootstrap.go:871); a discard (:96) re-arms through `KBreset`. Witness:
+  `kbRun_shoot`. -/
+  KBshoot : ∀ γ, KBnone γ ⊢ |==> KBshot γ
   KBalloc : ⊢ |==> ∃ γ, KBnone γ ∗ KBown γ
 
 /-- **The component's client at the lineage `γ`.** -/

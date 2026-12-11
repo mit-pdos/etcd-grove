@@ -179,7 +179,7 @@ theorem kbRun_allocO : ⊢ |==> ∃ γrun : GName, kbRunNone (GF := GF) γrun �
 /-- **The member's data client family** (`DataClF`, hKBnone (C′)): the payload `kbRunC` and the witnesses `kbRunNone`,
 `kbRunShot`, `kbRunOwn` at a lineage `γrun`, the index `metaIdxOf`, the pre-`wal.Create` class `bkPreImage`; the image
 certificate and the open's certificate and output are the caller's. Every field proved: S0's satisfiability witness of
-the family's laws (`KBpre`, `KBreset`, `KBalloc`). -/
+the family's laws (`KBpre`, `KBreset`, `KBshoot`, `KBalloc`). -/
 def kbRunClF (imgC : w64 → Data → IProp GF) (hImgT : ∀ i D, Timeless (imgC i D)) (IC : Data → Data → IProp GF)
     (Out : Data → IProp GF) : etcd_dist.Robust.DataClF GF where
   KBc := kbRunC
@@ -201,6 +201,8 @@ def kbRunClF (imgC : w64 → Data → IProp GF) (hImgT : ∀ i D, Timeless (imgC
   hKSt := fun γ => by unfold kbRunShot; infer_instance
   KBdrop := fun γ Dl Dc => kbRun_drop γ Dl Dc
   KBreset := fun γ => Iris.BI.wand_entails (kbRun_resetO γ)
+  -- (#92 KBshoot) `wal.Create`'s shot at any key (the payload's image arm reads only that `γc` is shot)
+  KBshoot := fun γ => Iris.BI.wand_entails (kbRun_shoot γ default)
   KBalloc := kbRun_allocO
 
 end kbrun

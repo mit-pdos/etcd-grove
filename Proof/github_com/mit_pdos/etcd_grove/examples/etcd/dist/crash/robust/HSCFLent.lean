@@ -7,7 +7,7 @@ custody's rows:
 * `bootstrap`'s contract `bootContractL` from compK's `boot` at a lent first start (P11b: `bootFirstS S T` with the
   `bootGo` ties and the peers' network), the WAL and data rows of compK's `.fresh` `dir` passed through as the kit's
   `Pb`, with the keep slot's accessor `btfSlotAcc` (P7's `s0_btfSlotAcc`, from the creation token `s0SW_fresh` hands
-  code), `Create`'s accessor `btfCreUpd` (`dataCreateUpdX`, the data side's `Pm` being `memberInvX`) and code's phase
+  code), `Create`'s accessor `btfCreUpd` (`dataCreateUpdX`, over `memberInvX`, which the data side's `Pm = memberInvXs` gives) and code's phase
   half (P7), framed;
 * the lend from `compLend` (P7) at the phase's arm, which is the vacancy's (P12: `s0ArmMark_agree`);
 * the snapshot directory's law from the data side's `btfSnapDirF.law` (a hypothesis on `S`, open until the data side's
@@ -116,13 +116,13 @@ theorem lent_storeSlot : (↑walStoreN : CoPset) ⊆ ⊤ \ ↑s0SlotN :=
 /-- **`hSCF` at a lent first start** (#92 7607355847, P1-P12): `NewServer.specCaseComp` at the component custody
 `compK … (some (s0LentK RD Qs id0 dd0)) (.fresh cs)` at S0's keep slot and writers (`s0SrvK`, `s0SW`, `s0SW'` at the
 member's `id0` and WAL area `walA`) and the first-start branch `bootFirstS S T`, from `NewServer.wp_proofLent`'s
-statement (`hNS`). The data side `S` enters through its member fact `Pm = memberInvX` (`hPm`, the instance's pin) and its
+statement (`hNS`). The data side `S` enters through its member fact `Pm = memberInvXs` (`hPm`, the instance's pin: `memberInvX` with the snapshot location's tie, from `hsl`) and its
 snapshot directory's law (`hSD`); `walA` holds at the member's area (`hwalA`, `compWalAOf`'s membership). -/
 theorem specCaseComp_lentFresh (L : GooseLocalGS etcdDistGF)
     (hNS : NewServer.specLent (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     (S : BtFData etcdDistGF (hG := ⟨G, atCtx L⟩)) (T : BtFWal etcdDistGF (hG := ⟨G, atCtx L⟩))
     (hPm : ∀ X Cc dc g γnm γhw γds, BtFData.Pm (hG := ⟨G, atCtx L⟩) S X Cc dc g γnm γhw γds =
-      memberInvX (hG := ⟨G, atCtx L⟩) X Cc dc g γnm γhw γds)
+      memberInvXs (hG := ⟨G, atCtx L⟩) X Cc dc g γnm γhw γds)
     (RD : IProp etcdDistGF) (Qs : Fs.Ino → WalH etcdDistGF → IProp etcdDistGF)
     (hSD : btfSnapDirF.law L S RD Qs)
     (C : MemberCl) (id0 : w64) (dd0 : GoString) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
@@ -169,16 +169,19 @@ theorem specCaseComp_lentFresh (L : GooseLocalGS etcdDistGF)
   icases rafthttp.memberNet_elim γn (srvNet γ) γ.vs id dir $$ Hnet with ⟨#Hnet, -, %hn⟩
   obtain ⟨Hγn1, Hγn2, Hdirok, Hrdirs⟩ := hn
   have Hγn : γn.N = srvNet γ ∧ γn.dir = dir := ⟨Hγn1, Hγn2⟩
-  -- the member fact at the store's payload (`memberInvX`, the data side's `Pm`), and `Create`'s accessor
-  ihave #Hpmx : memberInvX (compWalLife N.γwf n.γbn n.γpn n.g.γwt) (cl.at N.γkb) N.c n.g n.γnm n.γhw n.γds $$ []
-  · iunfold memberInvX
+  -- the member fact at the store's payload (`memberInvXs`, the data side's `Pm`), and `Create`'s accessor
+  ihave #Hpmx : memberInvXs (compWalLife N.γwf n.γbn n.γpn n.g.γwt) (cl.at N.γkb) N.c n.g n.γnm n.γhw n.γds $$ []
+  · iunfold memberInvXs
     iexists C, id, N.γwf, γtm, n.γrl, cl.KBshot N.γkb
     isplitr
-    · ipureintro; exact ⟨cl.hKSt N.γkb, cl.KBreset N.γkb⟩
+    · ipureintro; exact ⟨cl.hKSt N.γkb, cl.KBreset N.γkb, cl.KBshoot N.γkb⟩
     isplitr
-    · ipureintro; rw [hbn, hpn]
+    · ipureintro; rw [hbn, hpn]; exact ⟨rfl, hslC⟩
     iexact Hmi
-  ihave #Hcu := dataCreateUpdX _ _ _ _ _ _ _ $$ Hpmx
+  ihave #Hpmx0 := memberInvXs_x _ _ _ _ _ _ _ $$ Hpmx
+  ihave #Hcu := dataCreateUpdX _ _ _ _ _ _ _ $$ Hpmx0
+  -- (#92 KBshoot) the member's shot at `Create`'s end, from the same fact
+  ihave #Hsh := dataCreateShootX _ _ _ _ _ _ _ $$ Hpmx0
   -- the generation runs: code's writer at the fresh phase, its creation token and arm mark
   iapply (wp_notCrashed_acc (G := HeapGS.goose_globalGS) (L := HeapGS.goose_localGS) _ _ rfl)
   iintro Hnc
@@ -196,7 +199,7 @@ theorem specCaseComp_lentFresh (L : GooseLocalGS etcdDistGF)
     { Pb := iprop(compLeftAK n.a N.c.dd ∗ walRWF n.γw n.γk n.γhw n.γhw2 w none ∗ btfSlotAcc n.a n.γhw ∗
           (∃ d : DataAbs, ⌜d.pend = none⌝ ∗
             (⌜d.db = none ∨ ∃ D, d.db = some D ∧ bkImage.bkPreImage D⌝ ∨ iprop(∃ i : Nat, walNamedMark n.γnm i)) ∗
-            dataCodeF N.c n.g d) ∗
+            dataCodeF N.c (cl.at N.γkb) n.g d) ∗
           ghostVar (s0PhN n.γs) (1 : Qp).half (S0Ph.fresh x))
       Qb := fun i0 h => iprop(⌜h.toWalA = n.a⌝ ∗
           walCreatedS n.γw n.γhw h (walMetaEnc id (bootGo.cid U cfg.InitialClusterToken')) ∗
@@ -230,7 +233,7 @@ theorem specCaseComp_lentFresh (L : GooseLocalGS etcdDistGF)
     ihave #Hic := hIc'
     wp_apply Htr $$ [Htok' Hleft' Hw' Hsa' Hd' Hra HLB HIr] as %b %err Hpost
     · rw [hPm]
-      iframe; iframe Hzlg Hro Hai Hcu Hpmx Hds Htp Hws Hic
+      iframe; iframe Hzlg Hro Hai Hcu Hsh Hpmx Hds Htp Hws Hic
       isplitr
       · iexact Hfg'
       isplitr
