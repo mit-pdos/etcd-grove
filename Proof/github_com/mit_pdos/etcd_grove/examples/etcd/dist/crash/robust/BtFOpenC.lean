@@ -380,7 +380,8 @@ theorem btfOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : D
         iframe Hkf Hγk
         isplitr; · ipureintro; exact hok
         iexists Jv, iv; iexact Hvb
-      iframe Hsnaps
+      isplitl [Hsnaps]
+      · iapply dataSnapsW_of_B; iexact Hsnaps
       iexists ((Dd, Dd) : backend.Data × backend.Data); iframe Hdb
       iexists ((xf, Dd) : Nat × backend.Data); iframe Hdt Hlive
     imodintro
