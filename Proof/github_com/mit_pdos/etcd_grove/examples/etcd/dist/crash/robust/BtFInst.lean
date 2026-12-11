@@ -17,7 +17,7 @@ laws proved over `memberInvX` hold over it (`memberInvXs_x`).
 Defs tier: definitions and lemmas, no proof of a Go function. -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.BtFDataDefs
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.BtFFxR
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.BtFWalOps
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.BtFWalDirty
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.BtFSnapMap
@@ -71,7 +71,7 @@ theorem memberInvXs_x (X : WalAbs → IProp GF) (C : CoupleCtx) (dc : DataN) (g 
 the snapshot step `R0` and at the open's input `R`, and the `BtFData` fields of the same names. -/
 structure BtFDataP (GF : BundledGFunctors) [hG : HeapGS HasLC.hasLC GF] where
   R0 : DataN → Fs.Ino × DirCl × DataSub × backend.Data → DataAbs → IProp GF
-  R : DataN → DataAbs → IProp GF
+  R : DataN → Fs.Ino × DirCl × DataSub × backend.Data → DataAbs → IProp GF
   Fd : go_etcd_io.etcd.server.v3.config.ServerConfig → DataN → DataCl GF → DataG → GName → DataAbs → IProp GF
   Fsn : go_etcd_io.etcd.server.v3.config.ServerConfig → DataN → DataCl GF → DataG → GName → DataAbs → IProp GF
   Fr : go_etcd_io.etcd.server.v3.config.ServerConfig → DataN → DataCl GF → DataG → GName → IProp GF
@@ -85,14 +85,14 @@ structure BtFDataP (GF : BundledGFunctors) [hG : HeapGS HasLC.hasLC GF] where
   Fxh : go_etcd_io.etcd.server.v3.config.ServerConfig → DataN → DataCl GF → DataG → GName → DataAbs → Loc → IProp GF
   Fxh2 : go_etcd_io.etcd.server.v3.config.ServerConfig → DataN → DataCl GF → DataG → GName → DataAbs → Loc → IProp GF
 
-/-- **The data store's first-start side** (`BtFData` at the real store): the open's input `btfFx P.R`, the backend
+/-- **The data store's first-start side** (`BtFData` at the real store): the open's input `btfFxR P.R` (bopen's, `BtFOpenDefs.lean`), the backend
 file's side after the snapshot `btfFx0 P.R0`, the open's data `btfD0`, the mode `btfMf` (`dataMdG`), the member's fact
 `memberInvXs`; the rest `P`'s. -/
 def btfDataC (P : BtFDataP GF) : BtFData GF where
   Fd := P.Fd
   Fsn := P.Fsn
   Fx0 := fun _ dc cl g γt d => btfFx0 P.R0 dc cl g γt d
-  Fx := fun _ dc cl g γt d => btfFx P.R dc cl g γt d
+  Fx := fun _ dc cl g γt d => btfFxR P.R dc cl g γt d
   Fr := P.Fr
   mf := btfMf
   D0 := fun _ _ _ _ _ d => btfD0 d
@@ -190,7 +190,7 @@ theorem btfDataC_createUpd (P : BtFDataP GF) : dataCreateUpdF.law (btfDataC P) :
 theorem btfDataC_discardUpd (P : BtFDataP GF) : dataDiscardUpdF.law (btfDataC P) := by
   intro cfg X dc cl g γt γnm γhw γds d hdd hdb
   refine (memberInvXs_x X cl.C dc g γnm γhw γds).trans ?_
-  exact dataDiscardUpdF_holds (btfDataCx P) P.R (fun _ _ _ _ _ _ _ => rfl) (fun _ _ _ _ _ _ => rfl)
+  exact dataDiscardUpdF_holdsR (btfDataCx P) P.R (fun _ _ _ _ _ _ _ => rfl) (fun _ _ _ _ _ _ => rfl)
     cfg X dc cl g γt γnm γhw γds d hdd hdb
 
 /-- `rmBackend.law` is antitone in its input. -/
@@ -204,13 +204,13 @@ theorem bootFirstG.rmBackend.mono (cfg : go_etcd_io.etcd.server.v3.config.Server
   iexact Hq
 
 /-- **`dataRemoveF.law` at `btfDataC`**: `dataRemoveF_holds_nf` through `memberInvXs_x`, over code's removal rows
-(`btfRmRows.law P.R0 P.R`), `Wu`'s lens, `removeBackendDurably.spec` and no file-system error. -/
+(`btfRmRowsR.law P.R0 P.R`), `Wu`'s lens, `removeBackendDurably.spec` and no file-system error. -/
 theorem btfDataC_remove [go.BasicIntoValInj] (P : BtFDataP GF) (T : BtFWal GF)
-    (hRm : btfRmRows.law P.R0 P.R) (hL : walUnsavedLensF.law T)
+    (hRm : btfRmRowsR.law P.R0 P.R) (hL : walUnsavedLensF.law T)
     (hspec : removeBackendDurably.spec (GF := GF) (hG := hG)) (hnf : backend.FsNoErrAll) :
     dataRemoveF.law (btfDataC P) T := by
   intro cfg a X hXt γw γk γhw γhw2 γnm γds γtw dc cl g γt d had hwd hdd
-  have h := dataRemoveF_holds_nf (btfDataCx P) T P.R0 P.R (fun _ _ _ _ _ _ _ => rfl) (fun _ _ _ _ _ _ => rfl)
+  have h := dataRemoveF_holds_nfR (btfDataCx P) T P.R0 P.R (fun _ _ _ _ _ _ _ => rfl) (fun _ _ _ _ _ _ => rfl)
     (fun _ _ _ _ _ _ => rfl) hRm hL hspec hnf cfg a X γw γk γhw γhw2 γnm γds γtw dc cl g γt d had hwd hdd
   simp only [btfDataCx, btfDataC] at h ⊢
   refine bootFirstG.rmBackend.mono cfg _ _ _ ?_ h
@@ -228,16 +228,16 @@ theorem btfDataC_hPm (P : BtFDataP GF) :
 theorem btfDataC_hPre (P : BtFDataP GF) :
     ∀ cfg dc cl g γt (d : DataAbs), dc.dd = cfg.DataDir' →
       (btfDataC P).Fx cfg dc cl g γt d ⊢ ⌜bkImage.bkPreImage ((btfDataC P).D0 cfg dc cl g γt d)⌝ :=
-  fun _ dc cl g γt d _ => btfFx_pre P.R dc cl g γt d
+  fun _ dc cl g γt d _ => btfFxR_pre P.R dc cl g γt d
 
 /-- **`hmd`** at `btfDataC`. -/
 theorem btfDataC_hmd (P : BtFDataP GF) :
     ∀ cfg dc cl g γt (i : Fs.Ino), (((btfDataC P).mf cfg dc cl g γt).at i).tagOf = some i :=
   fun cfg dc cl g γt i => btfMf_tagOf cfg dc cl g γt i
 
-/-- **`hNoWal`** at `btfDataC`, over code's rows with no removal (`btfKeep.law P.R0 P.R`). -/
+/-- **`hNoWal`** at `btfDataC`, over code's rows with no removal (`btfKeepR.law P.R0 P.R`). -/
 theorem btfDataC_noWal [go_etcd_io.etcd.server.v3.storage.wal.Assumptions] (P : BtFDataP GF)
-    (hK : btfKeep.law P.R0 P.R) :
+    (hK : btfKeepR.law P.R0 P.R) :
     ∀ cfg dc cl g γt (a : WalA GF) (X : WalAbs → IProp GF) (γw γk γhw γhw2 γnm γds γtw : GName) (d : DataAbs)
       (w' : WalAbs) (i : Nat) (ic : w64 × w64), dc.dd = cfg.DataDir' → a.dir = srvWalDirOf cfg.DataDir' →
       (w' = .none ∨ ∃ md, w' = .made md [] 0) → ic.2 = W64 0 →
@@ -249,7 +249,8 @@ theorem btfDataC_noWal [go_etcd_io.etcd.server.v3.storage.wal.Assumptions] (P : 
       |NC={⊤}=> (bootFs.walPartK cfg a ∗ walRWF γw γk γhw γhw2 w' (some (i, true, ic)) ∗
         (btfDataC P).Fx cfg dc cl g γt d) := by
   intro cfg dc cl g γt a X γw γk γhw γhw2 γnm γds γtw d w' i ic hdd hdir hw' hic
-  have h := hNoWal_none (btfDataCx P) P.R0 P.R (fun _ _ _ _ _ _ => rfl) (fun _ _ _ _ _ _ => rfl) hK
+  have h := hNoWal_noneR (btfDataCx P) P.R0 P.R (fun _ _ _ _ _ _ => rfl) (fun _ _ _ _ _ _ => rfl)
+    (fun _ _ _ _ _ _ _ => rfl) hK
     cfg dc cl g γt a X γw γk γhw γhw2 γnm γds γtw d w' i ic hdd hdir hw' hic
   simp only [btfDataCx, btfDataC] at h ⊢
   refine BIBase.Entails.trans ?_ h
