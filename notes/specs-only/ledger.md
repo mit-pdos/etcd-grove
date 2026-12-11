@@ -25,6 +25,21 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-12-11: K1's `Params.confAt` is the membership `cl.Recover` reads back (skeleton B1/B8, `Model/Base.lean`)
+
+- **Spec.** `Params.confAt`'s docstring ("raft's ConfState after the prefix", `SetConfState`) and `Img`'s conf row
+  (`D.conf` the one at `ci`, or at `ci+1`).
+- **Defect.** Finding (2) of the entry below: `Conf` is now the membership `cl.Recover` reads back (`skel/MemConf.lean`),
+  which raft's ConfState does not determine (member records, removed set, cluster version, downgrade record; the
+  bootstrap batch's boot-member prefix), and which is exact at `ci` (every membership write is a `LockInsideApply`
+  session, whose post-lock hook moves `ci`).
+- **Evidence.** `cluster.go:256-260`; `schema/membership.go:50-61, 83-116, 190-206`; `server.go:2043-2110`.
+- **Proposed change.** `confAt`'s docstring: "the membership `cl.Recover` reads back after the prefix", the realization
+  instantiating it by `memConfAt boot` (kveq's `skelPB MemConf (memConfAt boot)`). `Img`'s `ci+1` arm kept as optional
+  (it only weakens `Img`; the membership never needs it) with its docstring saying so; no statement change to `Img`.
+  Scope: `memConfAt` matches Go under S-DG (`notes/crash-dev/scope-S-DG.md`).
+- **Decision.** Accepted (coordinator, 2026-12-11); applied on `raftcrash/2026-12-11` (docstrings only).
+
 ## 2026-12-11: K1's `Data` drops what the restart reads back from the backend (skeleton B8, `dataOf`)
 
 - **Spec.** `skel/Model/Base.lean`'s `Data` (`ci`, `kv : P.KV`, `conf : P.Conf`) and `skel/Maps.lean`'s `dataOf D :=

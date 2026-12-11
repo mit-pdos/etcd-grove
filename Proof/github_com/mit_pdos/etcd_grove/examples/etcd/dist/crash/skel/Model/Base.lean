@@ -29,8 +29,10 @@ raft, used by the invariants I-B/I-L (design §2, "Img"); each law's docstring s
   ConfStates, the WAL's metadata (`wal.Create`'s bytes).
 - `applyE`: the effect of applying one committed entry (`server.go:1935-1991` → `apply.Apply`), in full.
 - `kvEq`: the image equivalence ≈ of design §2 "Img" (a): compaction freedom (`kvstore_compaction.go:50-96`).
-- `confAt A`: raft's ConfState after the prefix `A` (what `SetConfState(ep.confState)` stores, `server.go:2068`;
-  I-M).
+- `confAt A`: the membership `cl.Recover` reads back after the prefix `A` (the `members`, `members_removed` and
+  `cluster` buckets, `cluster.go:256-260`; I-M), instantiated by `skel/MemConf.lean`'s `memConfAt boot` (2026-12-11,
+  coordinator's ruling; ledger "K1's `Params.confAt` is the membership `cl.Recover` reads back"; until then raft's
+  ConfState, which the restart does not read back; scope S-DG, `notes/crash-dev/scope-S-DG.md`).
 - `sessions e`: the number of batch-lock sessions applying `e` takes (I-L, `batch_tx.go:111-121`): 0 for an entry that
   writes nothing (CI moved outside the lock, `server.go:1985-1991, 2054-2057`), 1 for every single-session entry,
   one per checkpoint for `LeaseCheckpoint` (`apply/backend.go:99-107`, `lessor.go:367-375`).
@@ -98,9 +100,13 @@ structure Data where
 def img (A : List P.Ent) : P.KV := A.foldl P.applyE P.kv0
 
 /-- **`Img C D`** (design §2 "Img", I-B): `D` is ≈ the image of the committed log `C` up to `D`'s consistent
-index; its ConfState is the one at `ci` or at `ci+1` ((b): `server.go:2068` sets it before the session that moves
-CI; `nonissues/etcd-confstate-ahead-of-consistent-index.md`); at `ci = 0` (c) the stored ConfState is not read
-(the boot stages: `bootstrap.go:130, 588`). `C` is the cluster's committed log so far (`isCommittedLogLb`). -/
+index; its membership is the one at `ci`, or (an optional arm, kept because it only weakens `Img`) at `ci+1`. The
+membership buckets never need the second arm: every membership write is a `LockInsideApply` session, whose post-lock
+hook moves `ci` with it (`schema/membership.go:50-61`); the arm was the meta ConfState's ((b): `server.go:2068` sets it
+before the session that moves CI; `nonissues/etcd-confstate-ahead-of-consistent-index.md`), which `Conf` no longer
+holds (2026-12-11, ledger "K1's `Params.confAt` is the membership `cl.Recover` reads back"). At `ci = 0` (c) the
+membership is not constrained (the boot stages: `bootstrap.go:130, 588`). `C` is the cluster's committed log so far
+(`isCommittedLogLb`). -/
 def Img (C : List P.Ent) (D : Data P) : Prop :=
   D.ci ≤ C.length ∧ P.kvEq D.kv (img P (C.take D.ci)) ∧
     (0 < D.ci → D.conf = P.confAt (C.take D.ci) ∨ (D.ci < C.length ∧ D.conf = P.confAt (C.take (D.ci + 1))))
