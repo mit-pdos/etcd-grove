@@ -157,7 +157,7 @@ theorem member_crash_boot_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.
         iexact Hpaf
       -- the `Serve` step from `Serve_dist.specCanonOffNone` (`specCanon`'s instance) at `K = true` and every lessor name `γl` (P4-33: the
       -- `NewServer` step chooses it: fresh at a first start, the recovered lessor's at a restart)
-      have hServeC : ∀ (γl : GName) (lent : Option (SrvLent etcdDistGF)), True → Pm lent →
+      have hServeC : ∀ (γl : GName) (lent : Option (SrvLent etcdDistGF)), True → Pm ⟨fl, lctx, nh, gs, th, cr⟩ lent →
           server.MainLogger.serveStepC (GF := etcdDistGF) (hG := hG) true γl lent lg m
           (memberIdD d i) .none (c.view false) := by
         intro γl lent _ _ s ρ' E₀' γn' Hcg'
@@ -194,7 +194,7 @@ theorem member_crash_boot_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.
       -- the `NewServer` step: at the step, with `notCrashed`, open the generation slot; the booted arm is excluded by
       -- the run's token `γb`, the crashed arm by `notCrashed`; the unbooted arm's later stripped by a credit, then (2)
       -- `boot` at `⊤ \ memberRobustN`, the slot closed at its booted arm with the keep, then (4) `newServer`
-      ihave HNS : server.MainLogger.nsStepC (GF := etcdDistGF) (hG := hG) true (fun _ => True) Pm cv lg
+      ihave HNS : server.MainLogger.nsStepC (GF := etcdDistGF) (hG := hG) true (fun _ => True) (Pm ⟨fl, lctx, nh, gs, th, cr⟩) cv lg
           (d.members.map peerOf) γn (memberIdD d i) .none (c.view false) $$ [Hslot' Htkb Hlc4]
       · iunfold server.MainLogger.nsStepC
         iintro %cfg %cluster %M %pu %cu %fgp %Φ' Hpre HΦ'
@@ -230,7 +230,7 @@ theorem member_crash_boot_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.
         · imod Hcr with Hcr
           iexfalso
           iapply notCrashed_crashed (GF := etcdDistGF) $$ Hnc Hcr
-      iapply (server.MainLogger.wp_runC Pm (server.proxyEnvSet.wp_proof os.Getenv.wp_linked)
+      iapply (server.MainLogger.wp_runC (Pm ⟨fl, lctx, nh, gs, th, cr⟩) (server.proxyEnvSet.wp_proof os.Getenv.wp_linked)
           server.inCluster.wp_proof (server.serverConfig.wp_proof etcdstart.features.wp_NewDefaultServerFeatureGate)
           (hStl ⟨fl, lctx, nh, gs, th, cr⟩) (net.Listen.wp_proofProto _root_.Perennial.net.Listen.wp_proof)
           NewPeerHandler_dist.wp_proof PeerServe_dist.wp_proofG EtcdServer.ReadyNotify.wp_proof

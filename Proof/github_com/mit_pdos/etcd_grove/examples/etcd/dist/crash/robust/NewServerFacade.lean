@@ -100,7 +100,7 @@ abbrev MemberDiskI.newServer.law [GoGlobalContext] [lctx : GoLocalContext] [sem 
     [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
     (I : MemberDiskI etcdDistGF) (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat)
-    (Pm : Option (SrvLent etcdDistGF) → Prop) : Prop :=
+    (Pm : GooseLocalGS etcdDistGF → Option (SrvLent etcdDistGF) → Prop) : Prop :=
   ∀ (L : GooseLocalGS etcdDistGF) (γm : GName) (ds : MemberDur)
     (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (lg : Loc),
     L.goose_go_local_context = lctx →
@@ -113,7 +113,7 @@ abbrev MemberDiskI.newServer.law [GoGlobalContext] [lctx : GoLocalContext] [sem 
       etcdstart.clusterFacts (memberClD c d boot).γ (memberClD c d boot).γk (memberClD c d boot).issued
         (memberClD c d boot).cnt (memberClD c d boot).wn (memberClD c d boot).fs (memberClD c d boot).gen -∗
       I.code γm L ds -∗
-      server.MainLogger.nsStepC true (fun _ => True) Pm cv lg (d.members.map peerOf)
+      server.MainLogger.nsStepC true (fun _ => True) (Pm L) cv lg (d.members.map peerOf)
         (memberNet c.net (dirD d) c.γ) (memberIdD d i) .none (c.view false))
 
 /-- **What the start gives of the names** the laws are required at (item 6, `SlotRealize.lean` R4): the member's
@@ -142,8 +142,9 @@ structure MemberDiskI.Laws [GoGlobalContext] [lctx : GoLocalContext] [sem : go.S
   boot : MemberDiskI.boot.law I (memberClD c d bl) (memberIdD d i)
   crash : MemberDiskI.crash.law I etcdCQ
   restCrash : MemberDiskI.restCrash.law I (memberClD c d bl) etcdCQ
-  newServer : ∃ Pm : Option (SrvLent etcdDistGF) → Prop, MemberDiskI.newServer.law I c d bl i Pm ∧
-    ∀ (L : GooseLocalGS etcdDistGF) (lent : Option (SrvLent etcdDistGF)), Pm lent →
+  newServer : ∃ Pm : GooseLocalGS etcdDistGF → Option (SrvLent etcdDistGF) → Prop,
+    MemberDiskI.newServer.law I c d bl i Pm ∧
+    ∀ (L : GooseLocalGS etcdDistGF) (lent : Option (SrvLent etcdDistGF)), Pm L lent →
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; EtcdServer.Start.spec (GF := etcdDistGF) lent srvStopLeft
 
 end laws

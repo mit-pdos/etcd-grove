@@ -480,10 +480,17 @@ theorem NewServer.wp_proofRLent
   icases Hpath with ⟨%J, Hpath⟩
   ihave Hlc := lc4_of $$ Hlc1 Hlc2 Hlc3 Hlc4
   iunfold nsrLendLaw at Hlend
-  imod Hlend $$ %i0 %hw %σ %Hs %i %A %D %d.γB.db %J HQb HrDirs Hpath Hlc with
-    ⟨%S, %Qr, Hwsi, %Hlf, #HcatS, Hvac, #Hcmb, Hlnd, Hpath, HTki, ⟨%γd, %γt, %ct, %Hsl, #Hsdir, Hγt⟩, HRD, HQs⟩
+  -- (#92 P-HSC P2) the law borrows the generation's `notCrashed`, before the next step
+  iapply (wp_notCrashed_acc (G := HeapGS.goose_globalGS) (L := HeapGS.goose_localGS) _ _ rfl)
+  iintro Hnc
+  imod Hlend $$ %i0 %hw %σ %Hs %i %A %D %d.γB.db %J HQb HrDirs Hpath Hlc Hnc with
+    ⟨Hnc, %S, %Qr, Hwsi, %Hlf, #HcatS, Hvac, #Hcmb, Hlnd, Hpath, HTki, ⟨%γd, %Hsloc, #Hsdir⟩, HRD, HQs⟩
+  imodintro
+  isplitl [Hnc]
+  · iexact Hnc
   obtain ⟨Hwvok, Hpw, Hplw, Hdag⟩ := Hlf
-  obtain ⟨Hsloc, Hct⟩ := Hsl
+  -- (#92 P-HSC P1) the removal counter `srvSnapOwnL` names, fresh at `0` (`srvSnapROL` does not read it)
+  imod (mono_nat_own_alloc (GF := GF) 0) with ⟨%γt, Hγt, -⟩
   icases wal.stopImage_elim _ _ _ _ $$ Hwsi with ⟨%Hsw, #Hcert, -⟩
   ihave Hvac : nodeVacantA γ.cl cv.ID' KL.x $$ [Hvac]
   · rw [Hrid]; iexact Hvac
@@ -1355,7 +1362,7 @@ theorem NewServer.wp_proofRLent
   -- invariant over the directory string, which the snapshotter's `isSnapshotter` names; until then
   -- reused through the paths, `snapDirInv_ss_congr` and `Hssp`), and the member's removal counter, at
   -- most one past the image's index (in place of `snapDir_init` and a fresh counter at `0`)
-  ihave #Hsdir : snapDirInvH (config.snapDirOf cfg.DataDir') γd γn.N.img (snapRmM γt) $$ []
+  ihave #Hsdir : snapDirInvH (config.snapDirOf cfg.DataDir') γd γn.N.img KL.Rm $$ []
   · rw [Hγn.1]; iExactEq Hsdir; rfl
   ihave #Hprocok : srvProcOk γn s id γd $$ []
   · iunfold srvProcOk
@@ -1382,7 +1389,7 @@ theorem NewServer.wp_proofRLent
     intro f; simp [List.mem_filter]
   have Hturls : trURLsOk (netRh γn) id U.peer :=
     trURLsOk_of_dir γn dir Hγn.2 Hdirok ps Hdirps.1 id (Hrid ▸ Hrmem) U.peer HpU HfU
-  wp_apply (h38 γn t _ (srvLgReader s) γd (snapRmM γt) (config.snapDirOf cfg.DataDir') U.peer (ps.filter (· ≠ id)))
+  wp_apply (h38 γn t _ (srvLgReader s) γd KL.Rm (config.snapDirOf cfg.DataDir') U.peer (ps.filter (· ≠ id)))
     $$ [«$r0» Hlsf] as %terr Htres
   · iframe «$r0»
     simp only
@@ -2006,14 +2013,15 @@ theorem NewServer.wp_proofRLent
       (({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd, Pk := fun _ => batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnH M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be), RW := srvRestRWH d.γB (srvObjsOn alst astl lp bc.cl' d.be), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpOk ρ.rd.kv, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half.half, NxT := srvNxT γ ρ.lw } : apply.AEnv GF) : apply.AEnv GF)
       ρ.rd γA (W64 0 + W64 A.length) $$ [Hγt Hopen Hpath HTki]
   · iunfold srvSnapOwnL
-    iexists γt, ct
+    iexists γt, 0
     iframe Hγt
     isplitr [Hopen Hpath HTki]
     · icases Hbh with ⟨%lgh, #Hbh'⟩
       ihave #Hfix' := Hfix
       iunfold rnFixed at Hfix'
       iNamed Hfix'
-      iunfold srvSnapRO
+      simp only [srvSnapROLent]
+      iunfold srvSnapROL
       imodintro
       iexists cfg, bs.ss', bk.beHooks', lgh, stp, γd, bc.nodeID', alst, astl, lp, bc.cl', ps, dir, ({ d with cm := true } : mvcc.KBReal)
       simp only

@@ -281,7 +281,7 @@ abbrev newServerR.law (RP : RestartP) (c : ClusterNames) (d : Deployment) (boot 
       etcdstart.clusterFacts (memberClD c d boot).γ (memberClD c d boot).γk (memberClD c d boot).issued
         (memberClD c d boot).cnt (memberClD c d boot).wn (memberClD c d boot).fs (memberClD c d boot).gen -∗
       compCodeX RP (memberClD c d boot) (memberCfgD d i) (memberIdD d i) P γm L (.image w) -∗
-      server.MainLogger.nsStepC true (fun _ => True) (fun _ => True) cv lg (d.members.map peerOf)
+      server.MainLogger.nsStepC true (fun _ => True) SrvLent.startOk cv lg (d.members.map peerOf)
         (memberNet c.net (dirD d) c.γ) (memberIdD d i) .none (c.view false))
 
 /-- **`NewServer`'s first start over the components** (`newServerR.law`'s twin at `.fresh`, H7-restcrash 2026-12-09,
@@ -302,7 +302,7 @@ abbrev newServerF.law (c : ClusterNames) (d : Deployment) (boot : List LogEntry)
       etcdstart.clusterFacts (memberClD c d boot).γ (memberClD c d boot).γk (memberClD c d boot).issued
         (memberClD c d boot).cnt (memberClD c d boot).wn (memberClD c d boot).fs (memberClD c d boot).gen -∗
       compCode (memberClD c d boot) (memberCfgD d i) (memberIdD d i) P γm L .fresh -∗
-      server.MainLogger.nsStepC true (fun _ => True) (fun _ => True) cv lg (d.members.map peerOf)
+      server.MainLogger.nsStepC true (fun _ => True) SrvLent.startOk cv lg (d.members.map peerOf)
         (memberNet c.net (dirD d) c.γ) (memberIdD d i) .none (c.view false))
 
 /-- **(4) newServer's `.image w` arm** (`I_comp_newServer_image`'s statement at `compCodeX`), from `newServerR.law`. -/
@@ -319,7 +319,7 @@ theorem I_comp_newServer_image_X (RP : RestartP) (c : ClusterNames) (d : Deploym
       etcdstart.clusterFacts (memberClD c d boot).γ (memberClD c d boot).γk (memberClD c d boot).issued
         (memberClD c d boot).cnt (memberClD c d boot).wn (memberClD c d boot).fs (memberClD c d boot).gen -∗
       compCodeX RP (memberClD c d boot) (memberCfgD d i) (memberIdD d i) P γm L (.image w) -∗
-      server.MainLogger.nsStepC true (fun _ => True) (fun _ => True) cv lg (d.members.map peerOf)
+      server.MainLogger.nsStepC true (fun _ => True) SrvLent.startOk cv lg (d.members.map peerOf)
         (memberNet c.net (dirD d) c.γ) (memberIdD d i) .none (c.view false)) :=
   hNS w L γm cv lg hL hT
 
@@ -347,6 +347,9 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+-- (#92 P-HSC 7) the lent restart's built part names `SrvLent.Tie` (`MemberDir.srvBuiltSK`)
+variable [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 
 /-- **A component custody** (F-C1 (ii)): the five rows `NewServer.specCase` reads of `SrvCustody`, and (#92 7607355847,
 P5/P6) the first start's mode `lent`, which selects the post's built part and stop keep (`MemberDirLent.lean`):
@@ -432,8 +435,11 @@ variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 
 /-- **The member-level image rows `NewServer`'s restart reads** beside the stores (today's `srvCrashImageRest` less its
 file rows: the image's KV, configuration and log facts at the writer's names; a parameter until the member-level split
-of `srvCrashImageRest` is written, `memBootR.law`'s output). -/
-abbrev ImgRowsK (GF : BundledGFunctors) := SrvRaft → ReqNames → w64 → GoString → DirImage → IProp GF
+of `srvCrashImageRest` is written, `memBootR.law`'s output). (#92 P-M5a, E OK 7623167748) At the stores' names
+`(N, n)`: the restart's data-store inputs are at `n.g`, as the kit's removal facts (`dataRmG N.c n.g`) and `compKCtx`'s
+store are (M5's rows: `m5Rin`). -/
+abbrev ImgRowsK (GF : BundledGFunctors) :=
+  CompN → CompRN GF → SrvRaft → ReqNames → w64 → GoString → DirImage → IProp GF
 
 /-- (#92 7607355847, P1) **The custody's persistent context at the stores' names `n`**, in each live `dir` arm of
 `compK`: the data store (`isDataStore`, at the client `cl`), the WAL store at its payload (`walRepR` with the lifecycle
@@ -544,7 +550,7 @@ def compK (C : MemberCl) (N : CompN) (cl : DataClF GF) (n : CompRN GF) (srvK : C
           -- (`L.Vx`), as `.fresh`'s
           | some L => iprop(∃ x, nodeVacantA γ.cl id x ∗ L.Vx n x)) ∗
         Perennial.EtcdGrove.Robust.walRW n.γw n.γk n.γhw n.γhw2 n.o ∗ walFilesH n.a ∗
-        rows γ ρ id dd w ∗ SW n.γs ∗ compKCtx C id N cl n srvK ∗
+        rows N n γ ρ id dd w ∗ SW n.γs ∗ compKCtx C id N cl n srvK ∗
         -- (#92 S3 (4), E OK 7615536705) the run's floors for the first open's re-key (`DataClF.KBrekeyF` at `(C.γ,
         -- n.ρo, n.γq, n.γpf, n.γph)`): the stored index's lower bound at the image's, the persisted index's authority at
         -- `0`; (#92 P15 option 2 + 3, E #92 7615977442) and the key's phase authority at `0`
@@ -619,8 +625,11 @@ server package's initialization (as today's `hCCi` from `hCrashC`). `Bt` is the 
 abbrev bootRestartK.law
     (Bt : IProp GF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs → SrvRaft → w64 → Nat →
       (w64 → List GoString) → DirImage → IProp GF) : Prop :=
-  ∀ R cfg U γ id N dir w, isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ⊢
-    Bt R cfg U γ id N dir w
+  ∀ R cfg U γ id N dir w,
+    -- (#92 P-HSC 3f, E notice 7618235256) at a configuration with the compactor off (the lent restart's
+    -- `NewServer.specRLent` premise, which compK's `Bt` carries: `bootRestartS ∗ ⌜cfg.AutoCompactionRetention' = W64 0⌝`)
+    cfg.AutoCompactionRetention' = W64 0 →
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ⊢ Bt R cfg U γ id N dir w
 
 /-- (P-C6) **`bootstrap`'s first-start branch over the stores holds** (hypothesis, `bootRestartK.law`'s twin): its
 contract `BtF` at every call shape and contexts `cs`, from the server package's initialization. `BtF` is the
