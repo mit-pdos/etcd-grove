@@ -332,6 +332,10 @@ structure DataG where
   (`dataUkShot`, persistent) beside the keyed one. The restart's first open spends its one-shot re-key
   (`dataRekeyAt`) on the unkeyed payload and shoots it (`dataBkClosed_key`); the shot refutes the unkeyed payload after. -/
   γuk : GName
+  /-- (#92 P15 (b) (C), E 7617400540, 2026-12-11) **the generation's current open** (`ghostVar γco _ o`, `dataCurOwn`):
+  whole in the body before `run true` and at `.run false`, `ropen` and `live j true m`; halves at `.run true` and
+  `.live j false m` (code's the other: its tie to the open `dataFloorDur.law` reads the sync output of) -/
+  γco : GName
 
 /-- (liveinst T2) **The generation's first open's names** (a first start's open, a restart's opens: the recovery's
 rename takes the stopped open's payload back, so its second open reuses them). A live install's new open has names of
@@ -664,6 +668,23 @@ theorem dataLive_retire (o : DataO) : dataLive (GF := GF) o ⊢ |==> dataRetired
   iintro H
   imod dghostVar_update true o.γrt false $$ H with H
   iapply dghostVar_persist o.γrt 1 true $$ H
+
+/-- (#92 P15 (b) (C), E 7617223469 and 7617400540, 2026-12-11) **Code's half of the generation's current open**
+(`γco`): at `run true` code holds one half and the body the other at its open `n` (agreement: code's `o` is `n`, so the
+body's `dataLive n` refutes `dataRetired o`, `dataFloorDur.law`); the body holds it whole elsewhere, and moves it to the
+new open at the live install's durable rename (`dataLive_dur`, code's half its pre). -/
+def dataCurOwn (g : DataG) (o : DataO) : IProp GF := ghostVar g.γco (1 : Qp).half o
+
+instance dataCurOwn_timeless (g : DataG) (o : DataO) : Timeless (dataCurOwn (GF := GF) g o) := by
+  unfold dataCurOwn; infer_instance
+
+/-- (P15 (b) (C)) **Code's tie to the store's current open** at the phase `ph`: at `run true` code's half of `γco`, at
+`live j true o` the phase names it. -/
+def dataCurO (g : DataG) (ph : DataPh) (o : DataO) : IProp GF :=
+  iprop((⌜ph = .run true⌝ ∗ dataCurOwn g o) ∨ ⌜∃ j, ph = .live j true o⌝)
+
+instance dataCurO_timeless (g : DataG) (ph : DataPh) (o : DataO) : Timeless (dataCurO (GF := GF) g ph o) := by
+  unfold dataCurO; infer_instance
 
 /-- (D10, H7-D10e 2026-12-09, ledger "D10") **The payload's tie**: the open's constants `w = (x, D0)` (the body's floor
 and the data at the open, the half of `γdt` the body's other half agrees with at a crash), and the pair above the floor
@@ -1257,6 +1278,35 @@ instance dataLMark_persistent (g : DataG) (j : w64) : Persistent (dataLMark (GF 
 
 instance dataLMark_timeless (g : DataG) (j : w64) : Timeless (dataLMark (GF := GF) g j) := by
   unfold dataLMark; infer_instance
+
+/-- (#92 d4 hSC revival live-install, Option U, 2026-12-11, `notes/hsc-laws.md` "a revival generation has no later live
+install") **The revival take made at `j`, a half of its ticket**: a half of `g.γtk` at `(some (j, Js, Dj), x0, none)`,
+owned (`dataTakeMark`'s value, not discarded), so the token can be freed again. Code's half is the revival's ticket
+(out of `dataSnapTake`, through the lent rename `dataRen_stepL` into `dataRen_done`, which frees the token at `j` and gives
+code its free half back); the floor's is `dataFloorT`'s revival disjunct. It disagrees with `dataTakeFree` and with
+`dataTakeLive` (so neither a live take nor a free half meets a revival ticket). -/
+def dataTakeRev (g : DataG) (x0 : Nat) (j : w64) (Js : Ino) (Dj : backend.Data) : IProp GF :=
+  dghostVar g.γtk (DFrac.own (1 : Qp).half) ((some (uint.nat j, Js, Dj), x0, none) : DataTk)
+
+instance dataTakeRev_timeless (g : DataG) (x0 : Nat) (j : w64) (Js : Ino) (Dj : backend.Data) :
+    Timeless (dataTakeRev (GF := GF) g x0 j Js Dj) := by
+  unfold dataTakeRev; infer_instance
+
+/-- The two halves of a revival ticket agree: the ceiling, the index, the directory and the image. -/
+theorem dataTakeRev_agree (g : DataG) (x0 x1 : Nat) (j j' : w64) (Js Js' : Ino) (Dj Dj' : backend.Data) :
+    dataTakeRev (GF := GF) g x0 j Js Dj ∗ dataTakeRev g x1 j' Js' Dj' ⊢
+      dataTakeRev (GF := GF) g x0 j Js Dj ∗ dataTakeRev g x1 j' Js' Dj' ∗ ⌜x0 = x1 ∧ j = j' ∧ Js = Js' ∧ Dj = Dj'⌝ := by
+  unfold dataTakeRev
+  iintro ⟨H1, H2⟩
+  icases dghostVar_agree g.γtk _ _ _ _ $$ H1 H2 with %hag
+  simp only [Prod.mk.injEq, Option.some.injEq] at hag
+  obtain ⟨⟨hj, hJs, hDj⟩, hx, -⟩ := hag
+  have hjj : j = j' := by
+    apply BitVec.eq_of_toNat_eq
+    simp only [uint.nat, W64] at hj ⊢
+    omega
+  iframe H1 H2
+  ipureintro; exact ⟨hx, hjj, hJs, hDj⟩
 
 end takeG
 
@@ -2083,8 +2133,9 @@ flight, `dataLend`: the store keeps the file until the live rename commits, whic
 def dataFloorT (c : DataN) (cl : DataCl GF) (g : DataG) (x : Nat) (Rc : w64 → Ino → IProp GF) : IProp GF :=
   iprop(monoNatAuthOwn c.γix 1 x ∗ ∃ n : Nat, monoNatAuthOwn c.γrm 1 n ∗ ⌜n ≤ x + 1⌝ ∗
     ((∃ x0 : Nat, dataTakeFree g x0 ∗ ⌜x ≤ x0⌝ ∗ dataLiveReg g n none) ∨
-      (∃ (j : w64) (Js : Ino) (Dj : backend.Data), dataTakeMark g j Js Dj ∗ dataLiveReg g n none ∗
-        (dataLend c cl g j Js Dj ∨ ⌜uint.nat j + 1 ≤ n⌝ ∨ Rc j Js)) ∨
+      (∃ (x0 : Nat) (j : w64) (Js : Ino) (Dj : backend.Data), dataTakeRev g x0 j Js Dj ∗
+        ((dataLiveReg g n (some j) ∗ (dataLend c cl g j Js Dj ∨ Rc j Js)) ∨
+          (dataLiveReg g n none ∗ ⌜uint.nat j + 1 ≤ n⌝))) ∨
       ∃ (x0 : Nat) (j : w64) (Js : Ino) (Dj : backend.Data), dataTakeLive g x0 j Dj ∗ ⌜x ≤ x0 ∧ x0 < uint.nat j⌝ ∗
         dataLiveReg g n (some j) ∗ dataLend c cl g j Js Dj))
 
@@ -2127,15 +2178,14 @@ theorem dataFloorT_mono (c : DataN) (cl : DataCl GF) (g : DataG) (x : Nat) (Rc R
   iintro ⟨Hx, %n, Hn, %hn, Hor⟩
   iframe Hx; iexists n; iframe Hn
   isplitr; · ipureintro; exact hn
-  icases Hor with (Hf | ⟨%j, %Js, %Dj, #Hm, Hreg, Hk⟩ | Hlv)
+  icases Hor with (Hf | ⟨%x0, %j, %Js, %Dj, Hm, Hk⟩ | Hlv)
   · ileft; iexact Hf
-  · iright; ileft; iexists j, Js, Dj
-    isplitr; · iexact Hm
-    isplitl [Hreg]; · iexact Hreg
-    icases Hk with (Hl | %hj | Hr)
-    · ileft; iexact Hl
-    · iright; ileft; ipureintro; exact hj
-    · iright; iright; iapply h; iexact Hr
+  · iright; ileft; iexists x0, j, Js, Dj
+    isplitl [Hm]; · iexact Hm
+    icases Hk with (⟨Hreg, (Hl | Hr)⟩ | Hd)
+    · ileft; iframe Hreg; ileft; iexact Hl
+    · ileft; iframe Hreg; iright; iapply h; iexact Hr
+    · iright; iexact Hd
   · iright; iright; iexact Hlv
 
 /-- (β′) **The take's opening of the floor**: with code's half of the take token at `x0`, the body's floor is untaken
@@ -2148,7 +2198,7 @@ theorem dataFloorT_open (c : DataN) (cl : DataCl GF) (g : DataG) (x x0 : Nat) (R
         dataTakeFree g x0 ∗ dataTakeFree g x0 := by
   unfold dataFloorT
   iintro ⟨⟨Hx, %n, Hn, %hn, Hor⟩, Ht⟩
-  icases Hor with (⟨%x1, Hb, %hx1, Hreg⟩ | ⟨%j, %Js, %Dj, Hm, -⟩ | ⟨%x1, %j, %Js, %Dj, Hlv, -⟩)
+  icases Hor with (⟨%x1, Hb, %hx1, Hreg⟩ | ⟨%x2, %j, %Js, %Dj, Hm, -⟩ | ⟨%x1, %j, %Js, %Dj, Hlv, -⟩)
   · unfold dataTakeFree
     icases dghostVar_agree g.γtk _ _ _ _ $$ Hb Ht with %hag
     simp at hag
@@ -2162,99 +2212,90 @@ theorem dataFloorT_open (c : DataN) (cl : DataCl GF) (g : DataG) (x x0 : Nat) (R
       iexact Hreg
     isplitl [Hb]; · iexact Hb
     iexact Ht
-  · unfold dataTakeMark dataTakeFree
-    icases Hm with ⟨%x1, Hm⟩
+  · unfold dataTakeRev dataTakeFree
     icases dghostVar_agree g.γtk _ _ _ _ $$ Hm Ht with %hag
     simp at hag
   · unfold dataTakeLive dataTakeFree
     icases dghostVar_agree g.γtk _ _ _ _ $$ Hlv Ht with %hag
     simp at hag
 
-/-- (#92 d4 M′ C2, 2026-12-10) **The take's closing of the floor, lent**: the authorities (the counter not raised: the take
-lends, it does not remove), the mark the take's update minted, the registry with nothing in flight and the lend record
-at its directory give the lent floor. -/
-theorem dataFloorT_lend (c : DataN) (cl : DataCl GF) (g : DataG) (x n : Nat) (Rc : w64 → Ino → IProp GF) (j : w64)
-    (Js : Ino) (Dj : backend.Data) (hn : n ≤ x + 1) :
-    monoNatAuthOwn (GF := GF) c.γix 1 x ∗ monoNatAuthOwn c.γrm 1 n ∗ dataTakeMark g j Js Dj ∗ dataLiveReg g n none ∗
-      dataLend c cl g j Js Dj ⊢ dataFloorT c cl g x Rc := by
-  iintro ⟨Hx, Hn, #Hmk, Hreg, Hl⟩
+/-- (#92 d4 hSC revival live-install, Option U, 2026-12-11) **The revival take's closing of the floor, lent** (the take,
+and the lent rename's abort): the authorities (the counter not raised: the take lends, it does not remove), the floor's
+half of the revival ticket, the registry with `j` in flight (the take's removal fact is its live-take mark,
+`dataLMark g j`) and the lend record give the lent floor. -/
+theorem dataFloorT_revLend (c : DataN) (cl : DataCl GF) (g : DataG) (x n x0 : Nat) (Rc : w64 → Ino → IProp GF)
+    (j : w64) (Js : Ino) (Dj : backend.Data) (hn : n ≤ x + 1) :
+    monoNatAuthOwn (GF := GF) c.γix 1 x ∗ monoNatAuthOwn c.γrm 1 n ∗ dataTakeRev g x0 j Js Dj ∗
+      dataLiveReg g n (some j) ∗ dataLend c cl g j Js Dj ⊢ dataFloorT c cl g x Rc := by
+  iintro ⟨Hx, Hn, Hm, Hreg, Hl⟩
   unfold dataFloorT
   iframe Hx; iexists n; iframe Hn
   isplitr; · ipureintro; exact hn
-  iright; ileft; iexists j, Js, Dj
-  isplitr; · iexact Hmk
-  isplitl [Hreg]; · iexact Hreg
-  ileft; iexact Hl
+  iright; ileft; iexists x0, j, Js, Dj
+  isplitl [Hm]; · iexact Hm
+  ileft; iframe Hreg; ileft; iexact Hl
 
-/-- (#92 d4 M′ C2 step 2, 2026-12-10) **The lent rename's opening of the floor**: an arm's floor with no committed state
-(`noRec`), below the take's index (`x < j`: the opened backend's data is below the revived image's), with the take's
-mark at `j` in `Js`, is lent at `j` in `Js`: the authorities, the registry and the lend record (a free take or a live
-one disagrees with the mark; a done one would have the floor at `j`). (D26 (b) D1) The lend record at the mark's image
-`Dj` (the marks agree on it). -/
-theorem dataFloorT_takeLend (c : DataN) (cl : DataCl GF) (g : DataG) (x : Nat) (j : w64) (Js : Ino) (Dj : backend.Data)
-    (hx : x < uint.nat j) :
-    dataFloorT (GF := GF) c cl g x noRec ∗ dataTakeMark g j Js Dj ⊢
-      monoNatAuthOwn c.γix 1 x ∗ (∃ n : Nat, monoNatAuthOwn c.γrm 1 n ∗ ⌜n ≤ x + 1⌝ ∗ dataLiveReg g n none) ∗
-        dataLend c cl g j Js Dj := by
+/-- (Option U) **The lent rename's opening of the floor**: with code's half of the revival ticket, an arm's floor with
+no committed state (`noRec`), below the take's index (`x < j`: the opened backend's data is below the revived image's),
+is lent at the ticket's take (a free floor or a live take disagrees with the ticket; the halves agree on the take; a
+done one would have the floor at `j`): the authorities, the registry, the floor's half and the lend record, and code's
+half back. -/
+theorem dataFloorT_revOpen (c : DataN) (cl : DataCl GF) (g : DataG) (x x0 : Nat) (j : w64) (Js : Ino)
+    (Dj : backend.Data) (hx : x < uint.nat j) :
+    dataFloorT (GF := GF) c cl g x noRec ∗ dataTakeRev g x0 j Js Dj ⊢
+      monoNatAuthOwn c.γix 1 x ∗ (∃ n : Nat, monoNatAuthOwn c.γrm 1 n ∗ ⌜n ≤ x + 1⌝ ∗ dataLiveReg g n (some j) ∗
+        dataTakeRev g x0 j Js Dj) ∗ dataLend c cl g j Js Dj ∗ dataTakeRev g x0 j Js Dj := by
   unfold dataFloorT
-  iintro ⟨⟨Hx, %n, Hn, %hn, Hor⟩, #Hm⟩
-  icases Hor with (⟨%x1, Hb, -⟩ | ⟨%j', %Js', %Dj', #Hm', Hreg, Hk⟩ | ⟨%x1, %j', %Js', %Dj', Hlv, -⟩)
-  · unfold dataTakeMark dataTakeFree
-    icases Hm with ⟨%x2, Hm⟩
-    icases dghostVar_agree g.γtk _ _ _ _ $$ Hm Hb with %hag
+  iintro ⟨⟨Hx, %n, Hn, %hn, Hor⟩, Ht⟩
+  icases Hor with (⟨%x1, Hb, -⟩ | ⟨%x1, %j', %Js', %Dj', Hm, Hk⟩ | ⟨%x1, %j', %Js', %Dj', Hlv, -⟩)
+  · unfold dataTakeFree dataTakeRev
+    icases dghostVar_agree g.γtk _ _ _ _ $$ Hb Ht with %hag
     simp at hag
   rotate_left
-  · unfold dataTakeMark dataTakeLive
-    icases Hm with ⟨%x2, Hm⟩
-    icases dghostVar_agree g.γtk _ _ _ _ $$ Hm Hlv with %hag
+  · unfold dataTakeLive dataTakeRev
+    icases dghostVar_agree g.γtk _ _ _ _ $$ Hlv Ht with %hag
     simp at hag
-  icases dataTakeMark_agree g j j' Js Js' Dj Dj' $$ [Hm Hm'] with %hag
-  · iframe Hm Hm'
-  obtain ⟨hj, hJs, hDj⟩ := hag
-  have hjj : j' = j := by
-    apply BitVec.eq_of_toNat_eq
-    simp only [uint.nat, W64] at hj ⊢
-    omega
-  subst hjj hJs hDj
-  icases Hk with (Hl | %hd | Hr)
+  icases dataTakeRev_agree g x1 x0 j' j Js' Js Dj' Dj $$ [Hm Ht] with ⟨Hm, Ht, %hag⟩
+  · iframe Hm Ht
+  obtain ⟨rfl, rfl, rfl, rfl⟩ := hag
+  icases Hk with (⟨Hreg, (Hl | Hr)⟩ | ⟨-, %hd⟩)
   · isplitl [Hx]; · iexact Hx
-    isplitl [Hn Hreg]
+    isplitl [Hn Hreg Hm]
     · iexists n
       isplitl [Hn]; · iexact Hn
       isplitr; · ipureintro; exact hn
-      iexact Hreg
-    iexact Hl
-  · exfalso; omega
+      iframe Hreg Hm
+    iframe Hl Ht
   · unfold noRec; iexfalso; iexact Hr
+  · exfalso; omega
 
-/-- (#92 d4 M′ C2 step 2) **The lent rename's commit closes the floor**: the authorities, the take's mark, the registry
-and the committed record `Rc` (the `ren j` arm's `dataRenRec`) give the floor. -/
-theorem dataFloorT_commit (c : DataN) (cl : DataCl GF) (g : DataG) (x n : Nat) (Rc : w64 → Ino → IProp GF) (j : w64)
-    (Js : Ino) (Dj : backend.Data) (hn : n ≤ x + 1) :
-    monoNatAuthOwn (GF := GF) c.γix 1 x ∗ monoNatAuthOwn c.γrm 1 n ∗ dataTakeMark g j Js Dj ∗ dataLiveReg g n none ∗
-      Rc j Js ⊢ dataFloorT c cl g x Rc := by
-  iintro ⟨Hx, Hn, #Hmk, Hreg, Hr⟩
+/-- (Option U) **The lent rename's commit closes the floor**: the authorities, the floor's half of the revival ticket,
+the registry with `j` in flight and the committed record `Rc` (the `ren j` arm's `dataRenRec`) give the floor. -/
+theorem dataFloorT_revCommit (c : DataN) (cl : DataCl GF) (g : DataG) (x n x0 : Nat) (Rc : w64 → Ino → IProp GF)
+    (j : w64) (Js : Ino) (Dj : backend.Data) (hn : n ≤ x + 1) :
+    monoNatAuthOwn (GF := GF) c.γix 1 x ∗ monoNatAuthOwn c.γrm 1 n ∗ dataTakeRev g x0 j Js Dj ∗
+      dataLiveReg g n (some j) ∗ Rc j Js ⊢ dataFloorT c cl g x Rc := by
+  iintro ⟨Hx, Hn, Hm, Hreg, Hr⟩
   unfold dataFloorT
   iframe Hx; iexists n; iframe Hn
   isplitr; · ipureintro; exact hn
-  iright; ileft; iexists j, Js, Dj
-  isplitr; · iexact Hmk
-  isplitl [Hreg]; · iexact Hreg
-  iright; iright; iexact Hr
+  iright; ileft; iexists x0, j, Js, Dj
+  isplitl [Hm]; · iexact Hm
+  ileft; iframe Hreg; iright; iexact Hr
 
-/-- (#92 d4 M′ C2 step 4, 2026-12-10, ledger "#92 d4 M′ C2/C3") **The rename durable: the floor's committed state done**
-(`ren j → run false`, `dataRen_done`): the `ren j` arm's floor at the image `Ds` (`x ≤ cl.idx Ds`) becomes the run arm's
-at a floor `x' ≤ cl.idx Ds`. A committed record (the lent rename, whose index the image reaches) raises the floor to
-`j` and the removal counter to `j + 1` (the source's claim dropped: the name is gone in every crash from here on, `db`
-naming the file); every other state is kept (liveinst T1: a lent live take here is a state no step makes, kept
-harmlessly). -/
-theorem dataFloorT_done (c : DataN) (cl : DataCl GF) (g : DataG) (x : Nat) (jr : w64) (is : Ino) (Ds : backend.Data)
+/-- (#92 d4 M′ C2 step 4, 2026-12-10; Option U, 2026-12-11) **The rename durable, no revival ticket** (`ren j → run
+false` of the recovery's rename, `dataRen_done` at `j = b`): the `ren j` arm's floor at the image `Ds` (`x ≤ cl.idx Ds`)
+becomes the run arm's at a floor `x' ≤ cl.idx Ds`. A committed revival record (a state no step of the recovery makes,
+handled since no ticket refutes it) raises the floor to `j`, the removal counter to `j + 1`, resolves the registry and
+leaves the floor's half of the ticket alone (a revival ticket's other half meets it only at `dataRen_stepL`, whose data
+is below `j`, or at `dataFloorT_doneR`); every other state is kept. -/
+theorem dataFloorT_doneL (c : DataN) (cl : DataCl GF) (g : DataG) (x : Nat) (jr : w64) (is : Ino) (Ds : backend.Data)
     (xr : Nat) (er : Fs.LogEntry) (hx : x ≤ cl.idx Ds) :
     dataFloorT (GF := GF) c cl g x (dataRenRec c cl g jr is Ds xr er) ⊢
       |==> ∃ x' : Nat, ⌜x' ≤ cl.idx Ds⌝ ∗ dataFloorT c cl g x' noRec := by
   unfold dataFloorT
   iintro ⟨Hx, %n, Hn, %hn, Hor⟩
-  icases Hor with (Hf | ⟨%j, %Js, %Dj, #Hm, Hreg, Hk⟩ | Hlv)
+  icases Hor with (Hf | ⟨%x0, %j, %Js, %Dj, Hm, Hk⟩ | Hlv)
   · iexists x
     isplitr; · ipureintro; exact hx
     iframe Hx; iexists n; iframe Hn
@@ -2266,23 +2307,22 @@ theorem dataFloorT_done (c : DataN) (cl : DataCl GF) (g : DataG) (x : Nat) (jr :
     iframe Hx; iexists n; iframe Hn
     isplitr; · ipureintro; exact hn
     iright; iright; iexact Hlv
-  icases Hk with (Hl | %hj | Hr)
+  icases Hk with (⟨Hreg, (Hl | Hr)⟩ | Hd)
   · iexists x
     isplitr; · ipureintro; exact hx
     iframe Hx; iexists n; iframe Hn
     isplitr; · ipureintro; exact hn
-    iright; ileft; iexists j, Js, Dj
-    isplitr; · iexact Hm
-    isplitl [Hreg]; · iexact Hreg
-    ileft; iexact Hl
+    iright; ileft; iexists x0, j, Js, Dj
+    isplitl [Hm]; · iexact Hm
+    ileft; iframe Hreg; ileft; iexact Hl
+  rotate_left
   · iexists x
     isplitr; · ipureintro; exact hx
     iframe Hx; iexists n; iframe Hn
     isplitr; · ipureintro; exact hn
-    iright; ileft; iexists j, Js, Dj
-    isplitr; · iexact Hm
-    isplitl [Hreg]; · iexact Hreg
-    iright; ileft; ipureintro; exact hj
+    iright; ileft; iexists x0, j, Js, Dj
+    isplitl [Hm]; · iexact Hm
+    iright; iexact Hd
   iunfold dataRenRec at Hr
   icases Hr with ⟨-, %hjr, -⟩
   obtain ⟨-, hjD⟩ := hjr
@@ -2293,11 +2333,58 @@ theorem dataFloorT_done (c : DataN) (cl : DataCl GF) (g : DataG) (x : Nat) (jr :
   isplitr; · ipureintro; omega
   iframe Hx; iexists max n (uint.nat j + 1); iframe Hn
   isplitr; · ipureintro; omega
-  iright; ileft; iexists j, Js, Dj
-  isplitr; · iexact Hm
+  iright; ileft; iexists x0, j, Js, Dj
+  isplitl [Hm]; · iexact Hm
+  iright
   isplitl [Hreg]
-  · iapply dataLiveReg_mono g n (max n (uint.nat j + 1)) none (Nat.le_max_left _ _); iexact Hreg
-  iright; ileft; ipureintro; omega
+  · iapply dataLiveReg_done g n (max n (uint.nat j + 1)) j (Nat.le_max_left _ _) (Nat.le_max_right _ _); iexact Hreg
+  ipureintro; omega
+
+/-- (Option U, 2026-12-11) **The revival's rename durable, with code's ticket** (`ren j → run false`, `dataRen_done` at
+the revival's take `j`): the floor's half of the ticket agrees with code's (a free floor or a live take disagrees), so
+the floor is the revival's (lent, committed or done), at the ticket's `j`; with both halves the token is freed at the
+new floor `x' = max x j ≤ cl.idx Ds` (the image reaches `j`, `hjD`), the counter raised past `j`, the registry's take
+resolved, the lend or record dropped (the rename is durable: the source's name is gone in every crash from here on),
+and code's half is free at `x'`: the generation can take again (a later live install). -/
+theorem dataFloorT_doneR (c : DataN) (cl : DataCl GF) (g : DataG) (x : Nat) (Rc : w64 → Ino → IProp GF)
+    (Ds : backend.Data) (x0 : Nat) (jr : w64) (Js : Ino) (Dj : backend.Data) (hx : x ≤ cl.idx Ds)
+    (hjD : uint.nat jr ≤ cl.idx Ds) :
+    dataFloorT (GF := GF) c cl g x Rc ∗ dataTakeRev g x0 jr Js Dj ⊢
+      |==> ∃ x' : Nat, ⌜x' ≤ cl.idx Ds⌝ ∗ dataFloorT c cl g x' noRec ∗ dataTakeFree g x' := by
+  unfold dataFloorT
+  iintro ⟨⟨Hx, %n, Hn, %hn, Hor⟩, Ht⟩
+  icases Hor with (⟨%x1, Hb, -⟩ | ⟨%x1, %j, %Js', %Dj', Hm, Hk⟩ | ⟨%x1, %j, %Js', %Dj', Hlv, -⟩)
+  · unfold dataTakeFree dataTakeRev
+    icases dghostVar_agree g.γtk _ _ _ _ $$ Hb Ht with %hag
+    simp at hag
+  rotate_left
+  · unfold dataTakeLive dataTakeRev
+    icases dghostVar_agree g.γtk _ _ _ _ $$ Hlv Ht with %hag
+    simp at hag
+  icases dataTakeRev_agree g x1 x0 j jr Js' Js Dj' Dj $$ [Hm Ht] with ⟨Hm, Ht, %hag⟩
+  · iframe Hm Ht
+  obtain ⟨-, rfl, -, -⟩ := hag
+  -- the registry resolved at the counter past `j`, whichever revival state
+  ihave Hreg : iprop(dataLiveReg g (max n (uint.nat j + 1)) none) $$ [Hk]
+  · icases Hk with (⟨Hreg, -⟩ | ⟨Hreg, -⟩)
+    · iapply dataLiveReg_done g n (max n (uint.nat j + 1)) j (Nat.le_max_left _ _) (Nat.le_max_right _ _)
+      iexact Hreg
+    · iapply dataLiveReg_mono g n (max n (uint.nat j + 1)) none (Nat.le_max_left _ _); iexact Hreg
+  imod mono_nat_own_update (γ := c.γix) (max x (uint.nat j)) (Nat.le_max_left _ _) $$ Hx with ⟨Hx, -⟩
+  imod mono_nat_own_update (γ := c.γrm) (max n (uint.nat j + 1)) (Nat.le_max_left _ _) $$ Hn with ⟨Hn, -⟩
+  unfold dataTakeRev
+  imod dghostVar_update_halves ((none, max x (uint.nat j), none) : DataTk) g.γtk _ _ $$ Hm Ht with ⟨Hm, Ht⟩
+  imodintro
+  iexists max x (uint.nat j)
+  isplitr; · ipureintro; omega
+  isplitl [Hx Hn Hm Hreg]
+  · iframe Hx; iexists max n (uint.nat j + 1); iframe Hn
+    isplitr; · ipureintro; omega
+    ileft; iexists max x (uint.nat j)
+    isplitl [Hm]; · unfold dataTakeFree; iexact Hm
+    isplitr; · ipureintro; exact Nat.le_refl _
+    iexact Hreg
+  · unfold dataTakeFree; iexact Ht
 
 /-- (liveinst T1, D-T1.4′, 2026-12-10) **The live take's closing of the floor, lent**: the authorities, the floor's half
 of the take token at the live take, the registry with `j` in flight and the lend record. -/
@@ -2327,12 +2414,11 @@ theorem dataFloorT_liveOpen (c : DataN) (cl : DataCl GF) (g : DataG) (x x0 : Nat
         dataLend c cl g j Js Dj) ∗ dataTakeLive g x0 j Dj := by
   unfold dataFloorT
   iintro ⟨⟨Hx, %n, Hn, %hn, Hor⟩, Ht⟩
-  icases Hor with (⟨%x1, Hb, -⟩ | ⟨%j', %Js, %Dj', Hm, -⟩ | ⟨%x1, %j', %Js, %Dj', Hlv, %hx, Hreg, Hl⟩)
+  icases Hor with (⟨%x1, Hb, -⟩ | ⟨%x2, %j', %Js, %Dj', Hm, -⟩ | ⟨%x1, %j', %Js, %Dj', Hlv, %hx, Hreg, Hl⟩)
   · unfold dataTakeFree dataTakeLive
     icases dghostVar_agree g.γtk _ _ _ _ $$ Hb Ht with %hag
     simp at hag
-  · unfold dataTakeMark dataTakeLive
-    icases Hm with ⟨%x2, Hm⟩
+  · unfold dataTakeRev dataTakeLive
     icases dghostVar_agree g.γtk _ _ _ _ $$ Hm Ht with %hag
     simp at hag
   unfold dataTakeLive
@@ -2919,7 +3005,7 @@ instance noRec_timeless (j : w64) (Js : Ino) : Timeless (noRec (GF := GF) j Js) 
 
 instance dataFloorT_timeless (c : DataN) (cl : DataCl GF) (g : DataG) (x : Nat) (Rc : w64 → Ino → IProp GF)
     [∀ j Js, Timeless (Rc j Js)] : Timeless (dataFloorT (GF := GF) c cl g x Rc) := by
-  unfold dataFloorT dataTakeMark dataTakeFree; infer_instance
+  unfold dataFloorT dataTakeRev dataTakeFree; infer_instance
 
 /-- The closed backend's durable file (`fileHoldsMDur`: the file extension's points-to facts). -/
 instance dataBkClosed_timeless (g : DataG) (o : DataO) (cl : DataCl GF) (i0 : Ino) (Dn : backend.Data) :

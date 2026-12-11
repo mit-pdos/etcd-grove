@@ -971,6 +971,50 @@ theorem dataRmW_live (L : GooseLocalGS GF) (c : DataN) (g : DataG) (x0 n : Nat) 
   · iintro !> %h
     exact absurd h.1 hS
 
+/-- (Option U, 2026-12-11) **A revival take of `j`** (the floor's half of its ticket): a revival mark (none is minted
+any more) agrees with it, so is at `j`; the registry gives every live mark but `j` the counter past it; `j` itself is
+the revived index, or the counter is past it (done, or the rename kept). -/
+theorem dataRmW_rev (L : GooseLocalGS GF) (c : DataN) (g : DataG) (x0 n : Nat) (j : w64) (Js : Ino)
+    (Dj : backend.Data) (lo : Option w64) (ko : Option (w64 × backend.Data)) (hlo : lo = none ∨ lo = some j) :
+    ⊢ dataTakeRev (GF := GF) g x0 j Js Dj -∗ dataLiveReg g n lo -∗ monoNatLbOwn c.γrm n -∗
+      (⌜snapCrash.kidx ko = some j⌝ ∨ monoNatLbOwn c.γrm (uint.nat j + 1)) -∗ dataRmW L c g ko := by
+  iintro HU Hreg #Hlbn #Hk
+  unfold dataRmW
+  iintro %S #HA %i
+  by_cases hS : S i
+  · ihave #Hi := HA $$ %i %hS
+    iunfold dataRmG at Hi
+    icases Hi with ⟨-, (#Hlb | ⟨%Js', %Dm, #Hm⟩ | #Hl)⟩
+    · iintro !> -; iexact Hlb
+    · unfold dataTakeMark dataTakeRev
+      icases Hm with ⟨%x1, Hm⟩
+      icases dghostVar_agree g.γtk _ _ _ _ $$ Hm HU with %hag
+      simp only [Prod.mk.injEq, Option.some.injEq] at hag
+      have hji : i = j := w64_eq_of_nat hag.1.1
+      subst hji
+      iintro !> %hi
+      icases Hk with (%hk | #Hlbj)
+      · exfalso; exact hi.2 hk
+      · iexact Hlbj
+    · icases dataLiveReg_mark g n lo i $$ [Hreg Hl] with ⟨-, %hr⟩
+      · isplitl [Hreg]
+        · iexact Hreg
+        · iexact Hl
+      rcases hr with hr | hr
+      · have hji : j = i := by
+          rcases hlo with h | h
+          · rw [h] at hr; cases hr
+          · rw [h] at hr; exact Option.some.inj hr
+        subst hji
+        iintro !> %hi
+        icases Hk with (%hk | #Hlbj)
+        · exfalso; exact hi.2 hk
+        · iexact Hlbj
+      iintro !> -
+      iapply monoNatLbOwn_le (γ := c.γrm) (uint.nat i + 1) hr $$ Hlbn
+  · iintro !> %h
+    exact absurd h.1 hS
+
 /-- **The floor at a crash, with what the take left for the snapshot directory**: the strict floor, and either a
 revival kit with the removal facts' weakening (no take, lent: the lend record's file, whose name the crash keeps, or
 done; liveinst T1: a live take in flight, lent, as the lent revival), or the committed record `Rc` with its mark, the
@@ -984,13 +1028,13 @@ theorem dataFloor_crashK (Q : OsState → OsState → Prop) (L L' : GooseLocalGS
       ((∃ ko : Option (w64 × backend.Data),
           snapCrash.reviveG (hG := ⟨G, atCtxD L⟩) c.R (config.snapDirOf c.dd) V'
             (dataImgG c cl g) ko ∗ dataRmW L c g ko) ∨
-        ∃ (j : w64) (Js : Ino) (Dj : backend.Data) (n : Nat), dataTakeMark (GF := GF) g j Js Dj ∗ Rc j Js ∗
-          dataLiveReg g n none ∗ monoNatLbOwn c.γrm n) := by
+        ∃ (x0 : Nat) (j : w64) (Js : Ino) (Dj : backend.Data) (n : Nat), dataTakeRev (GF := GF) g x0 j Js Dj ∗
+          Rc j Js ∗ dataLiveReg g n (some j) ∗ monoNatLbOwn c.γrm n) := by
   iintro #Hsi Hr Hfl
   unfold dataFloorT
   icases Hfl with ⟨Hx, %n, Hn, %hn, Hor⟩
   ihave #Hlbn := monoNatLbOwn_get c.γrm 1 n $$ Hn
-  icases Hor with (⟨%x0, Hb, -, Hreg⟩ | ⟨%j, %Js, %Dj, #Hm, Hreg, Hk⟩ | ⟨%x0, %j, %Js, %Dj, Hlv, -, Hreg, Hl⟩)
+  icases Hor with (⟨%x0, Hb, -, Hreg⟩ | ⟨%x0, %j, %Js, %Dj, Hm, Hk⟩ | ⟨%x0, %j, %Js, %Dj, Hlv, -, Hreg, Hl⟩)
   · imodintro
     iframe Hr
     isplitl [Hx Hn]
@@ -1025,7 +1069,7 @@ theorem dataFloor_crashK (Q : OsState → OsState → Prop) (L L' : GooseLocalGS
       ipureintro; exact hv
     iapply dataRmW_live L c g x0 n j Dj (some (j, Dj)) $$ Hlv Hreg Hlbn
     ileft; ipureintro; simp [snapCrash.kidx]
-  icases Hk with (Hl | %hj | Hrc)
+  icases Hk with (⟨Hreg, (Hl | Hrc)⟩ | ⟨Hreg, %hj⟩)
   · -- lent: the lend record's name read across the crash
     iunfold dataLend at Hl
     icases Hl with ⟨-, %b, %h, %i, %hp, #Hp, Hnl, #Hnc, Hfh, #Himg⟩
@@ -1048,8 +1092,19 @@ theorem dataFloor_crashK (Q : OsState → OsState → Prop) (L L' : GooseLocalGS
       iexists Js, DFrac.discard, h, i
       iframe Hp Hnl Hfh Himg
       ipureintro; exact hv
-    iapply dataRmW_mark L c g j Js Dj Dj n $$ Hm Hreg Hlbn
-  · -- done: the counter past the mark's index
+    iapply dataRmW_rev L c g x0 n j Js Dj (some j) (some (j, Dj)) (.inr rfl) $$ Hm Hreg Hlbn
+    ileft; ipureintro; simp [snapCrash.kidx]
+  · imodintro
+    iframe Hr
+    isplitl [Hx Hn]
+    · unfold dataFloorA; iframe Hx; iexists n; iframe Hn; ipureintro; exact hn
+    iright
+    iexists x0, j, Js, Dj, n
+    isplitl [Hm]; · iexact Hm
+    isplitl [Hrc]; · iexact Hrc
+    isplitl [Hreg]; · iexact Hreg
+    iexact Hlbn
+  · -- done: the counter past the take's index
     ihave #Hlbj := monoNatLbOwn_le (γ := c.γrm) (uint.nat j + 1) hj $$ Hlbn
     imodintro
     iframe Hr
@@ -1059,17 +1114,8 @@ theorem dataFloor_crashK (Q : OsState → OsState → Prop) (L L' : GooseLocalGS
     iexists none
     isplitr
     · unfold snapCrash.reviveG; iempintro
-    iapply dataRmW_done L c g j Js Dj n $$ Hm Hreg Hlbn Hlbj
-  · imodintro
-    iframe Hr
-    isplitl [Hx Hn]
-    · unfold dataFloorA; iframe Hx; iexists n; iframe Hn; ipureintro; exact hn
-    iright
-    iexists j, Js, Dj, n
-    isplitr; · iexact Hm
-    isplitl [Hrc]; · iexact Hrc
-    isplitl [Hreg]; · iexact Hreg
-    iexact Hlbn
+    iapply dataRmW_rev L c g x0 n j Js Dj none none (.inl rfl) $$ Hm Hreg Hlbn
+    iright; iexact Hlbj
 
 /-- **The lent rename's two names across the crash, one region** (`crashLeaves_ren_pair`): the committed record's half
 claim on the source `<j>.snap.db` (its history logging the rename's entry) and `db`'s (the same entry), read against
@@ -2945,7 +2991,7 @@ theorem dataBody_crash_run (o : Bool) : dataBodyCrashAt (GF := GF) (G := G) (.ru
   ihave Hkept := dataKeptW_of_kept L c V' nec $$ Hkept
   -- (#92 d4 M′ C3) what the take left: a revival kit and the removal facts' weakening (no committed record here)
   imod dataFloor_crashK Q L L' (i0 :: D) tt V' c cl g x noRec $$ Hsi Hr Hix with ⟨Hr, Hix, Hfl⟩
-  icases Hfl with (⟨%ko, Hkit, HW⟩ | ⟨%j', %Js', %Dj', %n', -, Hrc, -⟩)
+  icases Hfl with (⟨%ko, Hkit, HW⟩ | ⟨%x0', %j', %Js', %Dj', %n', -, Hrc, -⟩)
   rotate_left
   · unfold noRec; iexfalso; iexact Hrc
   imod dataSnap_crash Q L L' (i0 :: D) tt V' c cl g J ko nec hV2 hlkJ hDs hDt
@@ -3041,7 +3087,7 @@ theorem dataBody_crash_ropen (γo : GName) (n : DataO) : dataBodyCrashAt (GF := 
   ihave Hkept := dataKeptW_of_kept L c V' nec $$ Hkept
   -- (#92 d4 M′ C3) what the take left: a revival kit and the removal facts' weakening (no committed record here)
   imod dataFloor_crashK Q L L' (i0 :: D) tt V' c cl g x noRec $$ Hsi Hr Hix with ⟨Hr, Hix, Hfl⟩
-  icases Hfl with (⟨%ko, Hkit, HW⟩ | ⟨%j', %Js', %Dj', %n', -, Hrc, -⟩)
+  icases Hfl with (⟨%ko, Hkit, HW⟩ | ⟨%x0', %j', %Js', %Dj', %n', -, Hrc, -⟩)
   rotate_left
   · unfold noRec; iexfalso; iexact Hrc
   imod dataSnap_crash Q L L' (i0 :: D) tt V' c cl g J ko nec hV2 hlkJ hDs hDt
@@ -3105,7 +3151,7 @@ theorem dataBody_crash_ren (j : w64) : dataBodyCrashAt (GF := GF) (G := G) (.ren
       dataFloorA (GF := GF) c x' ∗
       snapCrash.reviveG (hG := ⟨G, atCtxD L⟩) c.R (config.snapDirOf c.dd) V'
         (dataImgG c cl g) ko ∗ dataRmW L c g ko) $$ [Hf0 Hfs Hr Hix Hfl Hn]
-  · icases Hfl with (⟨%ko, Hkit, HW⟩ | ⟨%j', %Js, %Dm, %nr, #Hm, Hrc, Hreg, #Hlbn⟩)
+  · icases Hfl with (⟨%ko, Hkit, HW⟩ | ⟨%x0', %j', %Js, %Dm, %nr, Hm, Hrc, Hreg, #Hlbn⟩)
     · -- no committed record: `db` read alone
       rcases hdb0 with hdb | hdb
       · have hi : i0 ∉ D := fun hm => hD jd hrd i0 hm J _ tDJ hdb
@@ -3146,7 +3192,8 @@ theorem dataBody_crash_ren (j : w64) : dataBodyCrashAt (GF := GF) (G := G) (.ren
           iexists Js, DFrac.discard, hs, is
           iframe Hp Hns Hfs Himg
           ipureintro; exact hsrc
-        iapply dataRmW_mark L c g j' Js Ds Dm nr $$ Hm Hreg Hlbn
+        iapply dataRmW_rev L c g x0' nr j' Js Dm (some j') (some (j', Ds)) (.inr rfl) $$ Hm Hreg Hlbn
+        ileft; ipureintro; simp [snapCrash.kidx]
       · -- kept: `db` the image's file; the floor raised to `j`, the removal counter to `j + 1`
         have hi : is ∉ D := fun hm => hD jd hrd is hm J _ tDJ hdb
         icases bbolt.fileHoldsMDurC_crash Q (atCtxD L) (atCtxD L') D tt V' is hi ⟨J, go!"db", hdb⟩ Ds $$ Hr Hfs
@@ -3171,7 +3218,8 @@ theorem dataBody_crash_ren (j : w64) : dataBodyCrashAt (GF := GF) (G := G) (.ren
           ipureintro; omega
         isplitr
         · unfold snapCrash.reviveG; iempintro
-        iapply dataRmW_done L c g j' Js Dm nr $$ Hm Hreg Hlbn Hlbj
+        iapply dataRmW_rev L c g x0' nr j' Js Dm (some j') none (.inr rfl) $$ Hm Hreg Hlbn
+        iright; iexact Hlbj
   imod Hfile with ⟨%i0', %D', %d', %x', %ko, %hfo, Hfile, Hr, Hix, Hkit, HW⟩
   obtain ⟨hdb, hc, hp', hdd, hxD, hK, hlD⟩ := hfo
   ihave HKc := cl.KBat Ka Kb D' hK $$ HK
@@ -3297,7 +3345,7 @@ theorem dataBody_crash_live_dur (j : w64) (m : DataO) : dataBodyCrashAt (GF := G
   ihave Hkept := dataKeptW_of_kept L c V' nec $$ Hkept
   -- (#92 d4 M′ C3) what the take left: a revival kit and the removal facts' weakening (no committed record here)
   imod dataFloor_crashK Q L L' (i0 :: D) tt V' c cl g x noRec $$ Hsi Hr Hix with ⟨Hr, Hix, Hfl⟩
-  icases Hfl with (⟨%ko, Hkit, HW⟩ | ⟨%j', %Js', %Dj', %n', -, Hrc, -⟩)
+  icases Hfl with (⟨%ko, Hkit, HW⟩ | ⟨%x0', %j', %Js', %Dj', %n', -, Hrc, -⟩)
   rotate_left
   · unfold noRec; iexfalso; iexact Hrc
   imod dataSnap_crash Q L L' (i0 :: D) tt V' c cl g J ko nec hV2 hlkJ hDs hDt

@@ -33050,3 +33050,52 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   monoNatAuthOwn p 1 0 ∗ monoNatAuthOwn ph 1 0 ⊢ |==> KBk γ (keyOf γr ρ q p ph) D D` (the payload's phase authority at the
   fresh key; witness `kbRun_rekeyF` over `kbRunK`, born at phase 2); `compK`'s `.crashed` floors gain `∗ monoNatAuthOwn
   n.γph 1 0` (`memBootR.law` takes it, P15).
+### 2026-12-11 #92 P15 (b) (C): the store's floor at a durable commit, tied to the current open
+- **Spec:** new `dataFloorDur.law` (store; consumed by the server's `rmOpt_of_floor`); new store defs `dataLiveH`,
+  `dataCurO`; DataRep's body arms `.run o` (code's half of the open's one-shot, the guard) and `.live j false m`;
+  `dataRunC` (code's half); `dataLive_dur`'s pre; the server's `SrvLent.Bk`, `srvSnapResL (some L)`'s row,
+  `srvSnapBootL_of_M`/`isServerBuiltC_of_gapL`'s premise, `applySnapshot.specSnapM (some _)`'s crash pre and post
+  (`srvSnapAppliedCrash`). Replaces the approved (C)'s `SrvLent.Out` field.
+- **Defect:** (C) as approved cannot be produced at the member: the backend's saved sync output is
+  `dataOutw o cl.Out = dataRetired o ∨ cl.Out D` per open `o`, so the law's `□ cl.Out D` needs the store to refute
+  `dataRetired o` for the current open, and nothing names the current open at `run true` (it is `g.o` after boot, `m`
+  after a live install: `live j true m → ropen γo m → run true`). Keying the commit pin by `γB` does not work
+  (`bkHandle`'s `γb` and `Out` are existential; `boltIno` is not exclusive per inode). Separately, the floor raise
+  needs the `.run o` arm's `x ≤ idx Dl ∧ x ≤ idx Dc` relaxed at `o = true` (the payload's tie holds the bound at the
+  current pair), and then the live start cannot build `.live j false m`'s copy of it. A spec/proof gap, not an etcd bug.
+- **Evidence:** Go at ffcd2bf6: server.go:2144 (the snapshot's commit on the current backend), :1092
+  (`SetBackend(newbe)`), storage/backend.go:71-77 (rename and syncDir before the open). Store: `dataMdO`'s output
+  (DataRestartOpen:63), `dataLive`/`dataRetired` (DataRep:629-655), DataLive:5-8 (the live install's path),
+  DataLive:687 (`dataLive_dur` retires `n`); `.live j false m`'s bounds unused by its consumers (DataCrash:3388,
+  DataLive:721); `dataBody_crash_run` reads the run arm's bound only at `o = false`.
+- **Change:** store: `dataLiveH o := dghostVar o.γrt (own ½) false` (code's half of the current open's one-shot at
+  `run true`; any own fraction disagrees with `dataRetired o`); `dataCurO g ph o := (⌜ph = .run true⌝ ∗ dataLiveH o) ∨
+  ⌜∃ j, ph = .live j true o⌝`; the `.run o` arm holds `dataLiveH n` (producers `dataPostRun`, DataBirth's `moved → run
+  true`, the live install's `ropen m → run true`: the half to code in `dataRunC`); `dataLive_dur` takes `dataLiveH n`;
+  the `.run o` guard `(o = false → x ≤ idx Dl) ∧ (o = false → x ≤ idx Dc)` and `.live j false m` without its two
+  bounds; the law (free half in, `dataTakeFree g (max x0 ai)` out, premises `dataCurO g ph o`, `bSynced γB D`,
+  `bModeTag γB (some i0)`, `bModeGout γB gout`, `savedPredOwn gout discard (dataOutw o cl.Out)`, KBout as a Lean premise,
+  `|NC={⊤}=>`; the store does the agreement and the `▷`). Server (rmopt): `SrvLent.Bk` (not persistent), at the member
+  `∃ o gout, bModeGout γB gout ∗ savedPredOwn gout discard (dataOutw o S.cl.Out) ∗ dataLiveH o`; (p1), (p2), (c1) as in
+  the post. Polarity: `dataRunC`'s post stronger, `dataLive_dur`'s pre stronger, the body weaker; no axiom names any of
+  them.
+- **Decision:** posted (#92 7617211485); E OK (#92 7617223469); store side applied by btfs3, 2026-12-11.
+
+### 2026-12-11 #92 P15 (b) (C) amendment: the current open by a generation name `γco`, not code's half of `γrt`
+- **Spec:** the (C) row above: `dataLiveH` replaced by a new `DataG` field `γco` and `dataCurOwn g o := ghostVar g.γco ½
+  o`; `dataCurO g ph o := (⌜ph = .run true⌝ ∗ dataCurOwn g o) ∨ ⌜∃ j, ph = .live j true o⌝`; `dataLive_dur`'s pre
+  `dataCurOwn g n` (the moved (c1)); the server's `srvLentOf.Bk`'s last conjunct `dataCurOwn S.g o`.
+- **Defect:** with code holding half of `n.γrt`, `dataLive_dur` (DataLive:687) must take code's half to retire `n`, but
+  nothing proves code's `o` is the body's `n` (halves of different names agree on nothing; `n` is existential in the
+  run arm and the view does not name it). Found implementing the approved text (btfs3's own part). A spec/proof gap,
+  not an etcd bug.
+- **Evidence:** the scratch check `robust/DataCurOScratch.lean` (WIP, revlive), all proved: `scr_dur` (code's half and
+  the body's agree, `o = n`, `n` retired by the body's whole `dataLive n`, γco moved to `m` whole), `scr_split` (the
+  give-back at `ropen m → run true`: `dataPostRun`, the server's `dataPostRunL`; the birth), `scr_law` (agreement, the
+  body's `dataLive n` refutes `▷ dataRetired o`, KBout gives the bound), `scr_crash`/`scr_alloc` (per generation:
+  allocated with the generation's names, `DataBootF`'s and `DataRestart`'s `DataG`; a crash drops both halves).
+- **Change:** `DataG.γco` (per generation, allocated whole at the boot at the first open); the body holds it whole in
+  the pre-run arms, `.run false`, `ropen` and `live j true m`, half at `.run true` and `.live j false m` (code the
+  other); split at `dataPostRun`/the birth/`ropen m → run true`, joined and moved to `m` at `dataLive_dur`; the body
+  keeps `dataLive n` whole (the retirement is its own). The law and the server rows as amended.
+- **Decision:** posted (#92 7617365909, addendum 7617378841); E OK (#92 7617400540); applied by btfs3, 2026-12-11.
