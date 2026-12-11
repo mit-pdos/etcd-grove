@@ -347,10 +347,9 @@ theorem specCaseComp_lentFresh (L : GooseLocalGS etcdDistGF)
     iframe Hhs
     ipureintro; exact ⟨hh, hwh⟩
   iframe Hview
-  isplitl [Hqs]
-  · iexists i0
-    rw [hwh]
-    iexact Hqs
+  iexists i0
+  rw [hwh]
+  iexact Hqs
 
 end lent
 
