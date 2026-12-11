@@ -188,6 +188,9 @@ def bootRestartS.kept (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.Ser
     (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) -∗
     -- (keepfix (c) step 2, T5/T6) the files' hard state's term certifies its commit, the raft-term key its index
     (⌜σ.hs.Commit' = W64 0⌝ ∨ □ srvRtCert γ.cl σ.hs.Commit' σ.hs.Term') -∗ rkCert γ.cl (metaRaftTermOf D) -∗
+    -- (4(b) P17-1, coordinator-E #84 7604878009) the cluster (catch-up's SetRaftTerm raise certifies its term through
+    -- `srvCIPair_rtCert_termLe`); satisfiable: `bootRestartS.kept_isCluster`, from the member's cluster facts
+    isCluster γ.cl srvClusterN -∗
     {{ zapLoggerOk cfg.Logger' ∗
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗
@@ -225,6 +228,21 @@ def bootRestartS.kept (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.Ser
           dataKeptK dc cl g γt d J i0 D γo ∗
           dataTakeFree g cn ∗
           snapDirInvH (config.snapDirOf cfg.DataDir') γd (dataImgG dc cl g) (dataRmG dc g)) }})
+
+/-- (4(b) P17-1, coordinator-E #84 7604878009) **`bootRestartS.kept`'s cluster premise is satisfiable**: a member's
+cluster facts give `isCluster` at its cluster's raft names (`memberClusterFacts` → `srvRaftLogInv` → `srvClusterOk`, the
+derivation of `CompLaws.lean`). Obligation: `.kept`'s comp-level caller, when written, discharges the premise by this. -/
+theorem bootRestartS.kept_isCluster (C : MemberCl) :
+    memberCrash.memberClusterFacts (GF := GF) C ⊢ isCluster C.γ.cl srvClusterN := by
+  iintro #Hcf
+  iunfold memberCrash.memberClusterFacts at Hcf
+  iunfold etcdstart.clusterFacts at Hcf
+  icases Hcf with ⟨#Hsrl, -⟩
+  iunfold srvRaftLogInv at Hsrl
+  icases Hsrl with ⟨-, Hok, -⟩
+  iunfold srvClusterOk at Hok
+  icases Hok with ⟨Hc, -⟩
+  iexact Hc
 
 /-- **The restart branch over the stores, the `.snap.db` recovery** (`bootstrapCrashContractK.recover` over the
 stores; the data store's received image `j ↦ Ds`). -/
@@ -538,7 +556,7 @@ theorem bootRestartS.kept_holds
   iintro #Hpkg
   unfold bootRestartS.kept
   iintro !> %σ %i %L %D %M %γd %γm %cn %a %X %γw %γk %γhw %γhw2 %γnm %γds %γtw %o %md %Qa %c0 %H %m %dc %cl %g %γt %d %J %i0 %IC0
-    %Out0 %gic0 %gout0 %γo %IC1 %Out1 %gic1 %gout1 %γo1 %Hp Himg Hpair HrtC HrkC
+    %Out0 %gic0 %gout0 %γo %IC1 %Out1 %gic1 %gout1 %γo1 %Hp Himg Hpair HrtC HrkC #HisC
   obtain ⟨Hbi, Hrf, Hbc, Hb32, Hb0, Hbi', Hbl, Hbeq, Hcok, Hfnc, Hwd, Hdb, Hso, Hwb, Hst, Hvot, Hcv, Hit, HM, Hbnd,
     Hrb, Hvsb, Hpsne, Hpsnd, Hps0, Hidps, Hlog, Hid, HidOk, Hdir, ho, hdr, hσ, hoid, Hadir, hXt, hX, _hXg, hdd, hsl, hdb, hcl⟩ := Hp
   -- (P13-2 (ii)) N1's old bound, from the new one

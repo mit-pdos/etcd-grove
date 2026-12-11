@@ -31611,6 +31611,18 @@ pass at fork `ffcd2bf`).
   - (run 17, R16-3, noted by coordinator-E #84 7604489483) `bootstrapWALFromSnapshot.wp_filesLentA`'s post: the
     snapshot disjunct `⌜sp' = bb.snapshot'⌝` becomes `⌜sp' = bb.snapshot' ∧ σ'.base = σ.base⌝` (both producers, the
     not-ahead branch and case (A), keep the base). Internal.
+  - (run 18, P17-1, coordinator-E #84 7604878009) `bootRestartS.kept` takes `isCluster γ.cl srvClusterN` as a
+    persistent premise, a wand beside `HrtC`/`HrkC`: the ahead branch's SetRaftTerm raise needs
+    `srvCIPair_rtCert_termLe` (to certify the catch-up term `t` through `t ≤ rt'`), which takes it, and nothing in
+    `.kept`'s context gives it. `kept_holds`' not-ahead branch ignores it. `.kept` has no caller yet; obligation (E's
+    condition): the comp-level caller, when written, discharges it first, from the member's cluster facts
+    (`memberClusterFacts` → `srvRaftLogInv` → `srvClusterOk`, as `CompLaws.lean`'s derivation). Evidence:
+    `/shared/tmp/ps2/s0/4b-round17.md` R17-1.
+  - (run 18, P17-2, coordinator-E #84 7604878009) `bootstrapWALFromSnapshot.wp_filesLentA`'s `HPm` also receives A1's
+    read disjunct (`#HCIr`: the not-ahead `∃ m, □ CIf m ∗ ⌜m.1 ≤ σ.commit ∧ σ' = σ ∧ Hs' = Hs⌝` or the catch-up
+    `∃ ci' ciTerm rt', □ CIf (ci', ciTerm) ∗ ⌜σ.commit < ci' ∧ ciTerm ≠ 0 ∧ (σ', Hs') = catchUpRes …⌝`), after
+    `PostWA`: A4 refutes the not-ahead arm (where no certificate for the boot index exists) with `CIf m := ⌜m = (i,
+    t)⌝` and `σ.commit < i`. Internal A1 shape. Evidence: `/shared/tmp/ps2/s0/4b-round17.md` R17-2.
 - **Evidence:** `/shared/tmp/ps2/s0/4b-steps56.md` §3; open points R6-1/R6-2/R6-3 in `/shared/tmp/ps2/s0/4b-round6.md`.
 - **Decision:** steps 5-6 design approved, coordinator-E #84 7599535008 (item 2); internal additions, ledgered as made.
 

@@ -50,7 +50,7 @@ include walpb_sem raftpb_sem in
 lens** (`bootstrapWALFromSnapshot.wp_filesLentG` with `catchUpWithBackend.spec` itself): the backend's meta view
 `View` with its raft-term reads `ViewR`, the caller's fact `CIf` of the pairs `ReadConsistentIndex` can return
 (`readCIAU`), the `DataDir` bound when ahead, the caller's `Kr` and the backend's resources `KrB be` (the lens's), and
-the `SetRaftTerm` raise at the final hard state's term (`HPm`, over `PostWA`). Post: catch-up's error, with the WAL
+the `SetRaftTerm` raise at the final hard state's term (`HPm`, over `PostWA` and the read's disjunct, P17-2). Post: catch-up's error, with the WAL
 closed and the backend's resources back; or `nil` at a continuation point `σ'`/`Hs'`: the not-ahead pair (`CIf m`,
 `m.1 ≤` the commit, nothing moved) or the read's pair (`CIf (ci, ciTerm)`, `catchUpRes`), the WAL record with its
 snapshot pointer `sp'` (the old one at the old base, R16-3, or the reopen's, `snapCCcs`), the entries, the area frame, `PostWA w σ' Hs'` and
@@ -76,6 +76,10 @@ theorem bootstrapWALFromSnapshot.wp_filesLentA (hC : bootRestartG.callees (GF :=
         □ (∀ m : MetaCI, □ CIf m -∗ ⌜uint.nat σ.hs.Commit' < uint.nat m.1⌝ -∗ ⌜cfg.DataDir'.length < 2 ^ 60⌝) ∗
         Kr ∗ KrB bb.be' ∗ isCI ci γ P ∗ ciRaftTerm γ rt ∗
         (∀ (w : Loc) (σ' : StorContents) (Hs' : WalHist), hL.PostWA w σ' Hs' -∗
+          -- (P17-2, coordinator-E #84 7604878009) the read's disjunct, as the post's
+          ((∃ m : MetaCI, □ CIf m ∗ ⌜uint.nat m.1 ≤ uint.nat σ.hs.Commit' ∧ σ' = σ ∧ Hs' = Hs⌝) ∨
+           (∃ ci' ciTerm rt' : w64, □ CIf (ci', ciTerm) ∗ ⌜uint.nat σ.hs.Commit' < uint.nat ci' ∧ ciTerm ≠ W64 0 ∧
+             ∃ (cs : ConfStateM) (al : Bool), (σ', Hs') = catchUpRes σ Hs ci' ciTerm rt' cs al⌝)) -∗
           ∀ k : w64, ∀ t : w64, RT -∗ (⌜k = W64 0⌝ ∨ □ P k t rt) -∗
             |={⊤}=> ((⌜k = W64 0⌝ ∨ □ P k t (rtMax rt σ'.hs.Term')) ∗ RT ∗ R ∗ hL.PostWA w σ' Hs')) }}
       (App (App (Val (@! bootstrapWALFromSnapshot)) (Val #cfg)) (Val #bp))
@@ -323,7 +327,7 @@ theorem bootstrapWALFromSnapshot.wp_filesLentA (hC : bootRestartG.callees (GF :=
   try wp_auto
   rw [hci]
   try wp_auto
-  ihave HPm := HPm $$ %w' %σ' %Hs' HPA
+  ihave HPm := HPm $$ %w' %σ' %Hs' HPA HCIr
   wp_apply (hC.hSRT ci γ P rt σ'.hs.Term' iprop(RT ∗ R ∗ hL.PostWA w' σ' Hs')) $$ [Hrt HPm HRT]
     as ⟨Hrt, HRT, HR, HPA⟩
   · iframe HisCI Hrt
