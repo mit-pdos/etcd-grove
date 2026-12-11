@@ -282,7 +282,7 @@ theorem specCaseComp_lentRestart (L : GooseLocalGS etcdDistGF)
     isplitr
     · ipureintro; exact hTk
     rw [hsk]
-    iexact Hbuilt
+    iExactEq Hbuilt; rfl
   isplitl [Hss Hwb Hsb Hsv Hmc Hrc]
   · iunfold MemberDir.srvServed
     iframe Hss Hwb Hsb Hsv Hmc Hrc Hcc Hao
