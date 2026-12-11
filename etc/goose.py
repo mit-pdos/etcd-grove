@@ -700,7 +700,12 @@ PROJECTS = [
         # directory after creating the backend file (`syncBackendDir`, when `!beExist`). One pin for both.
         # Then (2026-12-10, lease-timing landing, #90) 8b012706e, branch `lease-landing-merge/2026-12-10`: the
         # lease fixes' e1c6e849a with ffcd2bf6e merged in (both on 94728676f, no conflict). One pin for both lines.
-        rev="8b012706e4ed5e5ceee5e41ab985c8f7ee0d4ede",
+        # Then (2026-12-11, E's ruling on #92 (1), Frans via etcd-grove-03; crash-dev kveq) 1e4f4bfe8, branch
+        # `goose-lean-compact-zero-restore` (on 8b012706e): `restore()` resumes a scheduled compaction by
+        # `UnsafeReadScheduledCompact`'s found flag, not by its value, so a crash during `Compact(0)` no
+        # longer leaves the restarted member at compaction revision -1 beside peers at 0
+        # (issues/etcd-restore-scheduled-compact-zero.md's fix.patch; `TestCompactZeroCrashDataDiverges`).
+        rev="1e4f4bfe811be8eb87160023eb130354095cd900",
         # grpc-go v1.84.0 (etcd's go.mod) from its model, models/grpc (the same API; its transport
         # and connection management replaced: models/README.md, "The grpc model"), so that grpc's
         # specs can be proved over the model's bodies (notes/phase7-plan.md, S0)
