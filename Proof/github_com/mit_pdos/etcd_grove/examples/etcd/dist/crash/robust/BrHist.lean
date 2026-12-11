@@ -39,6 +39,9 @@ theorem brHN_disj_srvCluster : (↑brHN : CoPset) ## ↑srvClusterN := by
   intro p ⟨h1, h2⟩
   exact ndot_ne_disjoint nroot (by decide : "etcdBrHist" ≠ "raft_commit") p ⟨h1, srvClusterN_sub p h2⟩
 
+section brst
+variable [GooseExts]
+
 /-- (#92 (C), E OK 7615988469 Q2) **Arm (ii)'s WAL stage**, a ghost of its own (half in the slot's arm (ii), half with
 code): `.closed`, the WAL not opened yet (the boot's read history tied); `.opened γH`, open, its history in `brHInv`
 with code's view at `γH`; `.shut Hs`, catch-up's case (B) Close-to-reopen window (`bootstrap.go:812-817`) at the
@@ -56,6 +59,8 @@ instance BrSt.countable : Pos.Countable BrSt :=
       · rfl
       · rw [h]
       · rw [h])
+
+end brst
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
