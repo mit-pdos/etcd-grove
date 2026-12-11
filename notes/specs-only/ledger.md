@@ -32803,3 +32803,27 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   does (RestartComp:540). The give agrees code's mark with the slot's (`s0ArmMark_agree`). Polarity: the slot holds more
   (producers `s0_allocII`, `compBootFixR`, which keeps `x`); its consumers drop it; no axiom names these defs.
 - **Decision:** posted by the lead (#92 7616046560 item 2); E OK (#92 7616101108).
+### 2026-12-11 #92 S1: `newRaftNode`'s restart lend (`rnRestartLendK`)
+- **Spec:** `bootstrappedRaft.newRaftNode.spec` through `rnBootPre`/`rnBootWal` (InvNodeStart.lean) at `(some l, .restart …)`;
+  `NodeStartSpecR` (NodeStart.lean) gains `ln`.
+- **Defect:** a restart could not be lent: `rnBootPre (some _) (.restart ..)` was `False` (and `rnBootWal` `emp`), so a
+  caller whose raft durable state and WAL handover sit in a lender's invariant (the hSC restart's keep slot) could not
+  call `newRaftNode` at a restart; only the first start had a lend (`rnFreshLendK`).
+- **Evidence:** Go (ffcd2bf6) server/etcdserver/bootstrap.go:673-676: with no peers, `replayTermsFromStorage(b.storage)`
+  then `raft.RestartNode(b.config)`; `RestartNode.spec` (Spec/go_etcd_io/raft/v3/RestartNode.lean:135-137) is already
+  crash-aware (`notCrashed -∗ AU <{∃∃ S, ▷ raftState …}> … <{…, COMM notCrashed ∗ Q S}>`). A spec gap, not an etcd bug.
+- **Change:** a new def `rnRestartLendK γr id h σ S v x sd Qr Qa` beside `rnFreshLendK`: `RestartNode`'s update at `S`
+  closing with `Qr`, and `Qr -∗ |NC={⊤,∅}=> ▷ raftState … S ∗ ▷ rnRestartWal … ∗ ∀ νk, … -∗ rnDurInvK -∗
+  rnWalViewKF νk (v, none) false -∗ token νk.tk -∗ token νk.ν.stop ={∅,⊤}=∗ Qa νk`. `rnBootPre (some l) (.restart …)`:
+  the `none` arm without `raftState`, its vacancy at `nodeVacantA … l.x`; `rnBootWal (some l) (.restart …)`:
+  `⌜ViewOkB v σ⌝ ∗ walSnapCert ∗ isCommittedLogLb v.l ∗ walSnapDur sd σ ∗ rnRestartLendK … l.x sd l.Qr l.Qa` with `v`
+  the boot's view. `NodeStartSpecR` gains `ln` (`Hvac`/`HrS`/`Hwrec` at the mode). The pre at `(some, .restart)` goes
+  from `False` to satisfiable (stronger spec); the existing arms are textually unchanged. A new theorem
+  `rnRestartAllocKE` (InvWalCrashSteps.lean, as `rnDurK_alloc_freshE`, keeps `token νk.tk`); no law, no wp_proof
+  hypothesis, no axiom.
+- **Decision:** posted (#92 7615400544); E OK (#92 7615424385).
+- **Deferred (2026-12-11, the hSC lead's option (b)):** `NodeStartSpecR`'s `ln` is not in this change. As approved it is
+  unprovable at `some l`: its post keeps `rnLoopTok … ∗ token γw.wal.stop`, whose loop view and stop token go to the lender
+  (`rnRestartLendK`'s closer), and its proof (NodeStartLinked.lean, `raftState_cmtBefore`/`replaySeed_facts`) reads
+  `raftState` before the call, which a lent caller does not own. An amendment (a post mode `rnRestartOwn`, pre premises
+  `□ cmtBefore … S.term (A₀.map toLE)` and the seed facts at `some l`) goes to E separately.
