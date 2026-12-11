@@ -42,7 +42,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- (#90 S8c, ledger pg53/pg77) **A revocable grant's promise, from its commit's output** (`grantOutK`) and the
 answer's TTL (`apply.grantRespIs`'s, at the KV names' minimum, `isServerReqM_mt`): the grant-once token taken
-(`kvRes_take`), the promise justified at the grant's claim (`promiseOkK_grant`, `0 ≤ D` from `kvInv_D`) and minted
+(`kvRes_take`) with (#90 D3) the revoke right, the promise justified at the grant's claim (`promiseOkK_grant`, `0 ≤ D` from `kvInv_D`) and minted
 (`promiseK_mint`). -/
 theorem grantOut_mint (γs : ServerRaftNames) (γk : KVNames) (rq : apply.IRRModel) (i ttl t : w64)
     (oτ0 : Option Nat) (γg : GName) (L : List EntryModel) (r : Loc)
@@ -53,7 +53,7 @@ theorem grantOut_mint (γs : ServerRaftNames) (γk : KVNames) (rq : apply.IRRMod
       structFieldRef etcdserverpb.LeaseGrantResponse go!"TTL" r ↦□ t -∗
       |={⊤}=> (⌜γk.lm = .revocable⌝ -∗ ∃ (gid t c : w64),
         structFieldRef etcdserverpb.LeaseGrantResponse go!"ID" r ↦□ gid ∗
-        structFieldRef etcdserverpb.LeaseGrantResponse go!"TTL" r ↦□ t ∗ grantedOnceK γk gid ∗
+        structFieldRef etcdserverpb.LeaseGrantResponse go!"TTL" r ↦□ t ∗ grantedOnceK γk gid ∗ revokeTokK γk gid ∗
         (∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ validUntilUnderK γk gid c (promiseUntilK ((τ0 : Nat) : Rat) t))) := by
   obtain ⟨h1, h2, h3⟩ := htt
   subst h3
@@ -77,8 +77,10 @@ theorem grantOut_mint (γs : ServerRaftNames) (γk : KVNames) (rq : apply.IRRMod
     iintro %_
     iexists i, lease.grantTTL γk.lt.mt ttl, kvClaim γk L
     iframe HID HTTL
-    isplitl [Hgo]
-    · iunfold grantedOnceK; iexact Hgo
+    icases Hgo with ⟨%γt, #Ho, Ht, Hrt⟩
+    isplitl [Ht]
+    · iunfold grantedOnceK; iexists γt; iframe Ho Ht
+    iframe Hrt
     iintro %τ0 %hτ
     have hq : (((oτ0.getD 0 : Nat) : Rat)) = ((τ0 : Nat) : Rat) := by rw [hτ]; rfl
     rw [← hq]

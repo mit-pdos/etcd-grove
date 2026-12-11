@@ -375,8 +375,10 @@ theorem srvClusterBoot_allocGW (ps : List w64) (ctxs : List (List w8)) (boot : L
   -- (#90 pg55, S8c) the grant stamps' map and the grant-once tokens' names, empty (`gsInvK_init`)
   imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := Rat) with ⟨%γgs, Hgs⟩
   imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := GName) with ⟨%γgo, Hgo⟩
+  -- (#90 D3) the revoke rights' map, empty (`gsInvK_init`)
+  imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := Unit) with ⟨%γrt, Hrt⟩
   let lt1 : LeaseTimeNames := { γk0.lt with pr := γpr, rg := γrg, eo := γeo, sp := γsp, gs := γgs, go := γgo }
-  let γk : KVNames := { γk0 with st := γst, dep := γdep, lp := γlp, lt := lt1 }
+  let γk : KVNames := { γk0 with st := γst, dep := γdep, lp := γlp, rt := γrt, lt := lt1 }
   imod (leaseTimeInvK_alloc (GF := GF) γk ⟨γ, [], W64 0⟩ ⊤) $$ Htie Hlp Hpr Hrg with #Hlti
   -- (#90 pg11) the members' registration rights, minted with the cluster's names
   imod (spRights_alloc (GF := GF) γk ps ∅ Hnd (fun _ _ => rfl)) $$ Hsp with ⟨%S, Hsp, Hspr⟩
@@ -400,7 +402,7 @@ theorem srvClusterBoot_allocGW (ps : List w64) (ctxs : List (List w8)) (boot : L
         simp only [γk, γk0, γk00, List.mem_cons, List.not_mem_nil, _root_.or_false] at hcs
         rcases hcs with rfl | rfl <;> (intro k v l h; simp at h))
       (hwlau := fun h => nomatch h) (hmt := hmtγ.symm) (hD := hD))
-    $$ [HL] [Hstv] Hh Hpin Hdepv Hlti Heo Hsp Hgs Hgo with ⟨#Hkv, Hetcd, -⟩
+    $$ [HL] [Hstv] Hh Hpin Hdepv Hlti Heo Hsp Hgs Hgo Hrt with ⟨#Hkv, Hetcd, -⟩
   · simp only [hbt]; iexact HL
   · rw [hm]; iexact Hstv
   -- the clients' half: `kvModelSt`'s form (no lease at the boot log, `kvModelSt_boot`)

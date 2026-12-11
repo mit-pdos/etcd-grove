@@ -57,6 +57,13 @@ allow-mention etcd_dist.Serve_dist.wp_proof validUntil
 # consumed by Revoke's, so `Serve_dist` alone may mention it.
 nomention revokeTok
 allow-mention etcd_dist.Serve_dist.wp_proof revokeTok
+# (#90 D3, coordinator-E #84 7637848599; ledger 2026-12-11 "D3") the KV-level right and grant-once token the server
+# mints at a grant's commit, which `revokeTok`/`grantedOnce` are by definition: handed to the auth-off table's
+# `LeaseGrant` continuation, so `Serve_dist` alone may mention them.
+nomention revokeTokK
+allow-mention etcd_dist.Serve_dist.wp_proof revokeTokK
+nomention grantedOnceK
+allow-mention etcd_dist.Serve_dist.wp_proof grantedOnceK
 # The clock's stall semantics stays internal to the proof (Upamanyu's condition approving S3, #90 7510106289):
 # no axiom of the trust base may mention S2's restricted semantics or its step restriction.
 nomention clockSemStall

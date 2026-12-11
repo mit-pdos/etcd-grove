@@ -603,23 +603,27 @@ theorem spRights_alloc (γk : KVNames) (ps : List w64) :
 grant stamps' invariant**, a conjunct of `kvMainN`'s body beside `eoInvK`, at the committed log `L`: in a revocable
 deployment the authorities of the grant stamps (`gs`, `id ↦ τ0`) and of the grant-once tokens' names (`go`, `id ↦ γt`)
 over exactly the log's revocable grant ids, and each such id's stamp (persistent); `True` otherwise. (#90 pg89, ledger
-pg88 T1, coordinator-E #84 7617283391) Each stamp with real time past it (`realTimeLbK`, the commit's bound). -/
+pg88 T1, coordinator-E #84 7617283391) Each stamp with real time past it (`realTimeLbK`, the commit's bound). (#90 D3,
+coordinator-E #84 7637848599) The revoke rights' authority (`rt`, `id ↦ ()`, `revokeTokK`) over the same ids: each
+grant's commit mints its id's right, owned whole, so a consumed right stays consumed. -/
 def gsInvK (γk : KVNames) (L : List EntryModel) : IProp GF :=
   if γk.lm = .revocable then
     iprop(∃ (G : GMap w64 Rat) (O : GMap w64 GName), ghostMapAuth γk.lt.gs 1 G ∗ ghostMapAuth γk.lt.go 1 O ∗
       ⌜∀ id, G.lookup id ≠ none ↔ id ∈ logRevGrantIds γk.lm L⌝ ∗
       ⌜∀ id, O.lookup id ≠ none ↔ id ∈ logRevGrantIds γk.lm L⌝ ∗
+      (∃ R : GMap w64 Unit, ghostMapAuth γk.rt 1 R ∗ ⌜∀ id, R.lookup id ≠ none ↔ id ∈ logRevGrantIds γk.lm L⌝) ∗
       [∗list] id ∈ logRevGrantIds γk.lm L, ∃ τ0 : Rat, id ↪[γk.lt.gs]□ τ0 ∗ realTimeLbK γk τ0)
   else iprop(True)
 
 instance gsInvK_timeless (γk : KVNames) (L : List EntryModel) : Timeless (gsInvK (GF := GF) γk L) := by
   unfold gsInvK; split <;> infer_instance
 
-/-- (S8c) **The grant stamps' invariant at a log of no grant**, from the authorities of `gs` and `go`, empty. -/
+/-- (S8c) **The grant stamps' invariant at a log of no grant**, from the authorities of `gs`, `go` and (D3) `rt`,
+empty. -/
 theorem gsInvK_init (γk : KVNames) (L : List EntryModel) (hL : logRevGrantIds γk.lm L = []) :
     ⊢ ghostMapAuth (GF := GF) γk.lt.gs 1 (∅ : GMap w64 Rat) -∗ ghostMapAuth γk.lt.go 1 (∅ : GMap w64 GName) -∗
-      gsInvK γk L := by
-  iintro HG HO
+      ghostMapAuth γk.rt 1 (∅ : GMap w64 Unit) -∗ gsInvK γk L := by
+  iintro HG HO HR
   unfold gsInvK
   split
   · iexists ∅, ∅
@@ -629,6 +633,10 @@ theorem gsInvK_init (γk : KVNames) (L : List EntryModel) (hL : logRevGrantIds �
     · ipureintro; intro id; simp
     isplitr
     · ipureintro; intro id; simp
+    isplitl [HR]
+    · iexists ∅
+      iframe HR
+      ipureintro; intro id; simp
     · iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2; itrivial
   · itrivial
 
@@ -639,27 +647,33 @@ theorem gsInvK_snoc (γk : KVNames) (L : List EntryModel) (m : EntryModel) (τ0 
     (⌜γk.lm = .revocable ∧ entryRevGrantId γk.lm m ≠ none⌝ → realTimeLbK (GF := GF) γk τ0) ∗
       gsInvK (GF := GF) γk L ⊢ |==> (gsInvK γk (L ++ [m]) ∗
       (∀ id : w64, ⌜γk.lm = .revocable ∧ entryRevGrantId γk.lm m = some id ∧ id ∉ logRevGrantIds γk.lm L⌝ -∗
-        id ↪[γk.lt.gs]□ τ0 ∗ ∃ γt : GName, id ↪[γk.lt.go]□ γt ∗ token γt)) := by
+        id ↪[γk.lt.gs]□ τ0 ∗ ∃ γt : GName, id ↪[γk.lt.go]□ γt ∗ token γt ∗ revokeTokK γk id)) := by
   unfold gsInvK
   split
   · rename_i hlm
-    iintro ⟨Hτ, %G, %O, HG, HO, %HdG, %HdO, #Hl⟩
+    iintro ⟨Hτ, %G, %O, HG, HO, %HdG, %HdO, ⟨%R, HR, %HdR⟩, #Hl⟩
     rw [logRevGrantIds_snoc]
     cases he : entryRevGrantId γk.lm m with
     | none =>
       simp only [Option.toList_none, List.append_nil]
       imodintro
-      isplitl [HG HO]
+      isplitl [HG HO HR]
       · iexists G, O
         iframe HG HO Hl
-        ipureintro; exact ⟨HdG, HdO⟩
+        isplitr
+        · ipureintro; exact HdG
+        isplitr
+        · ipureintro; exact HdO
+        iexists R
+        iframe HR
+        ipureintro; exact HdR
       · iintro %x %hx
         exact absurd hx.2.1 (by simp)
     | some id =>
       simp only [Option.toList_some]
       by_cases hin : id ∈ logRevGrantIds γk.lm L
       · imodintro
-        isplitl [HG HO]
+        isplitl [HG HO HR]
         · iexists G, O
           iframe HG HO
           have hsame : ∀ x, x ∈ logRevGrantIds γk.lm L ++ [id] ↔ x ∈ logRevGrantIds γk.lm L := by
@@ -674,6 +688,10 @@ theorem gsInvK_snoc (γk : KVNames) (L : List EntryModel) (m : EntryModel) (τ0 
           · ipureintro; intro x; rw [hsame x]; exact HdG x
           isplitr
           · ipureintro; intro x; rw [hsame x]; exact HdO x
+          isplitl [HR]
+          · iexists R
+            iframe HR
+            ipureintro; intro x; rw [hsame x]; exact HdR x
           · iapply (BigSepL.bigSepL_snoc (PROP := IProp GF)).2
             isplitl []
             · iexact Hl
@@ -691,11 +709,16 @@ theorem gsInvK_snoc (γk : KVNames) (L : List EntryModel) (m : EntryModel) (τ0 
           cases h : O.lookup id with
           | none => rfl
           | some v => exact absurd ((HdO id).1 (by rw [h]; simp)) hin
+        have hR : R.lookup id = none := by
+          cases h : R.lookup id with
+          | none => rfl
+          | some v => exact absurd ((HdR id).1 (by rw [h]; simp)) hin
         have hrv' : γk.lm = .revocable ∧ some id ≠ none := ⟨hlm, by simp⟩
         ihave #Hlb := Hτ $$ %hrv'
         imod (ghost_map_insert_persist (GF := GF) (γ := γk.lt.gs) id τ0 hG) $$ HG with ⟨HG, #Hs⟩
         imod token_alloc (GF := GF) with ⟨%γt, Ht⟩
         imod (ghost_map_insert_persist (GF := GF) (γ := γk.lt.go) id γt hO) $$ HO with ⟨HO, #Ho⟩
+        imod (ghost_map_insert (GF := GF) (γ := γk.rt) id () hR) $$ HR with ⟨HR, Hrt⟩
         have hdom : ∀ {V : Type} (M : GMap w64 V) (v : V),
             (∀ x, M.lookup x ≠ none ↔ x ∈ logRevGrantIds γk.lm L) →
             ∀ x, (M.insert id v).lookup x ≠ none ↔ x ∈ logRevGrantIds γk.lm L ++ [id] := by
@@ -712,13 +735,17 @@ theorem gsInvK_snoc (γk : KVNames) (L : List EntryModel) (m : EntryModel) (τ0 
               · exact h
               · exact absurd h.symm hx
         imodintro
-        isplitl [HG HO]
+        isplitl [HG HO HR]
         · iexists (G.insert id τ0), (O.insert id γt)
           iframe HG HO
           isplitr
           · ipureintro; exact hdom G τ0 HdG
           isplitr
           · ipureintro; exact hdom O γt HdO
+          isplitl [HR]
+          · iexists (R.insert id ())
+            iframe HR
+            ipureintro; exact hdom R () HdR
           · iapply (BigSepL.bigSepL_snoc (PROP := IProp GF)).2
             isplitl []
             · iexact Hl
@@ -730,6 +757,8 @@ theorem gsInvK_snoc (γk : KVNames) (L : List EntryModel) (m : EntryModel) (τ0 
           iframe Hs
           iexists γt
           iframe Ho Ht
+          iunfold revokeTokK
+          iexact Hrt
   · iintro ⟨-, -⟩
     imodintro
     isplitr

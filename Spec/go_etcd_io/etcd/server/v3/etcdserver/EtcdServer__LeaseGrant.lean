@@ -78,7 +78,7 @@ never reads enabled (an `enabledVerdictFrom … true` is refuted), which `requir
 disabled store and which the request view alone cannot give (it has no tie to the auth history; the
 read view has, and `revokeExpiredLeases` takes it from there).
 (#90 S8c, ledger pg53, approved #84 7606540027) In the revocable mode a success also answers the lease's promise: the
-response's id and TTL, the lease's grant-once token (`grantedOnceK`) and, for a caller that sent the request at real
+response's id and TTL, the lease's grant-once token (`grantedOnceK`), (#90 D3) its revoke right (`revokeTokK`) and, for a caller that sent the request at real
 time `τ0` or later (`oτ0 = some τ0`, `realTimeLbKO`), the lease valid until `promiseUntilK τ0 t` under the grant's
 claim `c`. -/
 abbrev EtcdServer.LeaseGrant.spec : Prop :=
@@ -105,6 +105,7 @@ abbrev EtcdServer.LeaseGrant.spec : Prop :=
           (⌜ρ.kv.lm = .revocable⌝ -∗ ∃ (gid t c : w64),
             structFieldRef etcdserverpb.LeaseGrantResponse go!"ID" resp ↦□ gid ∗
             structFieldRef etcdserverpb.LeaseGrantResponse go!"TTL" resp ↦□ t ∗ grantedOnceK ρ.kv gid ∗
+            revokeTokK ρ.kv gid ∗
             (∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ validUntilUnderK ρ.kv gid c (promiseUntilK ((τ0 : Nat) : Rat) t)))) ∨
        (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err)) }}
 

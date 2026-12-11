@@ -18,8 +18,14 @@ The promises and the revoke right are per grant (`validUntil Γ L g X`, `revokeT
 `Grant`'s success names: `0`, since the laws are at `.revocable`, where an id is granted once (ledger 2026-12-09,
 "`grantPromise.law` names ordinal `0`"; etcd grants an id again once its lease is gone only for explicit ids, which our
 clients never send). `KeepAliveOnce` and `Revoke` name only the id: what they say of a grant `g` is stated for any `g` the caller
-names (its own, in the workload). The remaining hazard (an id re-granted while an earlier grant's holder still acts on
-it by id) is the docstrings' of `keepAliveOnce.law` and `revoke.law`.
+names (its own, in the workload). The re-grant hazard (an id re-granted while an earlier grant's holder still acts on
+it by id) does not arise (#90 D3, ledger 2026-12-11, coordinator-E #84 7637848599): at `.revocable` the committed log's
+grant ids are distinct (`kvGrantIds_nodup`, `GrantFresh.lean`) and a revoked lease is in no later prefix's table
+(`kvLeases_revoked_gone`), so an id is granted at most once in the cluster's history.
+
+(#90 D3) `revokeTok Γ L g` and `grantedOnce Γ L` are the KV level's `revokeTokK Γ.kv L` and `grantedOnceK Γ.kv L`
+(`LeaseValidUntil.lean`), which the server mints at the grant's commit. Until D3 `revokeTok` was a token at `Γ.rt L g`,
+a constant name, so `grantPromise.law`'s post was unsatisfiable after a second grant (`notes/lease-stage-b.md`, "D3").
 
 Not here (stopped, #90: with auth off at `.revocable` no client KV update is satisfiable today): the leased
 `txn.Commit` (law (a)) and the `own/k` law (law (e)).
@@ -28,7 +34,7 @@ Not here (stopped, #90: with auth off at `.revocable` no client KV update is sat
 ledger "the client's promise vocabulary is the KV level's, per id"): so `grantPromise.law`'s and `keepAliveOnce.law`'s
 success posts give `validUntilK Γ.kv L (promiseUntil τ0 t)`, the promise the server's expiry evidence `expiryEvK Γ.kv L`
 is about (`validUntil_eq_K`), and the `g` of `validUntil` indexes nothing (at `.revocable` an id is granted once:
-`kvGrantIds`). `promiseUntil`, `revokeTok` (`LeaseValidUntil.lean`) stay as they were.
+`kvGrantIds`). `promiseUntil` is the KV level's `promiseUntilK` (`promiseUntil_eq_K`).
 
 Defs tier (no proof but `validUntil_eq_K`, a `rfl`).
 -/
@@ -92,7 +98,9 @@ owner's own `Revoke`). The success also mints `grantedOnce Γ m.id` (ledger 2026
 `grantPromise.law` mints `grantedOnce`", coordinator-E #84 7550084672): an exclusive per-id token that no law consumes,
 from the same fact (the id is granted once at `.revocable`), so that a holder keeping it knows that no later grant
 returns `m.id` (the re-grant sequence of `notes/lease-timing-scw-proof.md`, Phase 5, "Session 6"). Not covered: a
-client sending explicit lease ids at `.revocable` (E3's scope). -/
+client sending explicit lease ids at `.revocable` (E3's scope). (#90 D3) The pre holds the clock mirror's invariant
+`clockTieInv Γ.kv` (persistent; the workload's, `ltNodeShare_tie`), which raises the caller's `realTimeLbO oτ` to the
+KV level's `realTimeLbKO Γ.kv oτ` that `Lease_GrantLive_dist.spec` takes (`clockTieInv_raise`). -/
 abbrev grantPromise.law : Prop :=
   ∀ [π : NetProtoGS] (cl lp : Loc) (eps : List GoString) (V : WEnv GF) (Γ : DistView) (M : w64 → Prop)
     (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (ttl : w64) (oτ : Option Nat),
@@ -100,7 +108,7 @@ abbrev grantPromise.law : Prop :=
   Γ.auth = false →
   (∀ a b : w64, Γ.ls a = Γ.ls b → a = b) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
-      leaseClientAtL cl lp eps V Γ M ∗ ctxOk ctx cd ∗ ctxErrClient ctx cd ∗ realTimeLbO oτ ∗
+      leaseClientAtL cl lp eps V Γ M ∗ ctxOk ctx cd ∗ ctxErrClient ctx cd ∗ realTimeLbO oτ ∗ clockTieInv Γ.kv ∗
       -- (#90, ledger 2026-12-08) the client's lease right at the view's KV names (`Lease_GrantLive_dist`'s): grants,
       -- and revocations only when told the expiry evidence (the guarded right); the workload builds it from its own
       -- invariant over the KV half, not from `kvHalfInv` (ledger 2026-12-08, "the guarded right", (iii))
@@ -153,12 +161,13 @@ abbrev keepAliveOnce.law : Prop :=
 (2), with `R := revokeTok Γ id g`): the caller's update of the KV by the revocation (`kvAu1`, boxed: the client may send
 it more than once), and the revoke right of the caller's grant `g` of `id`, consumed (the right goes with the
 revocation). The request names only the id: the law is sound only if the id's live grant, if any, is `g` when the
-revocation applies, which a re-grant of the id after `g` expired breaks (the revocation would end another client's
-grant `g'` before its promises; open, `notes/lease-timing-scw-proof.md`, "Per-grant rights"). `nil` and the reply,
+revocation applies, which a re-grant of the id after `g` expired would break (the revocation would end another
+client's grant `g'` before its promises); at `.revocable` there is no re-grant (#90 D3: the log's grant ids are
+distinct, `kvGrantIds_nodup`, and a revoked lease is in no later table, `kvLeases_revoked_gone`). `nil` and the reply,
 and the update's result at the state it fired at; or an error and no reply. A client revoking a lease it did not grant
 (Go allows it; no workload of ours does) is outside what this law covers: it holds no right to give. The KV update in the
-pre is the blocked part (#90: no client KV update is satisfiable at auth off/`.revocable` today); the workload's
-`release` takes it from its caller. -/
+pre is the workload's (its `release` takes it from its caller). (#90 D3) `Lease_RevokeLive_dist.spec` with the right
+dropped. -/
 abbrev revoke.law : Prop :=
   ∀ [π : NetProtoGS] (cl lp : Loc) (eps : List GoString) (V : WEnv GF) (Γ : DistView) (M : w64 → Prop)
     (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (id : w64) (g : Nat) (Q : KVState → IProp GF),

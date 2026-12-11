@@ -5591,3 +5591,26 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   `srvLessorEpoch`'s primary arm).
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no new `sorry`; the temporary one at
   `lessor__Promote.lean` off.
+
+## D3 (2026-12-11): `grantPromise.law` was unsound; `revokeTok`/`grantedOnce` moved to the KV level
+
+**Where.** `grantPromise.law` (`Proof/.../examples/etcd/dist/leasetiming/ClientLaws.lean`), through its vocabulary in
+`dist/LeaseValidUntil.lean`: `revokeTok Γ L g := token (Γ.rt L g)`, and its success post minted `revokeTok Γ m.id 0`.
+
+**Why it was unsound.** Every start sets the view's `Γ.rt` to a constant (`ClusterNames.view`, `dist/ClusterStart.lean`:
+`fun _ _ => 0`; `DistViewDef.lean`, "the starts set it to a constant"). So every successful grant minted the same
+`token 0`, and two grants give `token 0 ∗ token 0 ⊢ False` (`token_exclusive`): the law's post is unsatisfiable after a
+second grant, by any server, and a workload proof assuming the law could derive `False` after two `Grant`s. Not
+reachable before D3 only because the law was a hypothesis, never discharged; discharging it as stated was impossible.
+`grantedOnce` had a milder defect: it was a token at `Γ.kv.lp`'s element, a map S8 never mints into (S8 mints the
+grant-once token at `γk.lt.go`, `grantedOnceK`).
+
+**The fix (coordinator-E #84 7637848599; ledger 2026-12-11, "D3").** `revokeTok Γ L _ := revokeTokK Γ.kv L` (the KV
+level's ghost map `γk.rt`, element owned whole) and `grantedOnce Γ L` the text of `grantedOnceK Γ.kv L`
+(`grantedOnce_eq_K`, `revokeTok_eq_K`). The server mints the right at the grant's commit: `gsInvK` holds the `rt`
+authority over exactly the log's revocable grant ids (beside `go`'s), `gsInvK_snoc` inserts `id ↦ ()` at a fresh id,
+`grantOutK`'s token payload carries `revokeTokK γk id`, and `EtcdServer.LeaseGrant.spec`'s revocable post gives
+`revokeTokK ρ.kv gid` beside `grantedOnceK`. The three starts allocate the `rt` authority empty (`NewServerAlloc`,
+`NewServerAllocOn` twice; `kvInvOn_alloc_boot`, `gsInvK_init`). Since at `.revocable` the log's grant ids are distinct
+(`kvGrantIds_nodup`), each grant mints a different id's right, so the two-grant contradiction is gone.
+`grantPromise.law`'s pre also gains `clockTieInv Γ.kv` (to raise its `realTimeLbO oτ` to the KV level's).

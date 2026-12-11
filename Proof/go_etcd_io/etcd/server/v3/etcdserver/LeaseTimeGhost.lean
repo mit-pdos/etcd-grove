@@ -424,7 +424,8 @@ omit package_sem in
 (`gsInvK_snoc`), `τ0` registered under the requested log's authority (`register_mint`, the registration's claims
 at most the grant's claim: `regs_le_claim`), at a TTL the apply accepts the lease's witness and TTL at the log
 through the entry (its table holds the lease, `hls`; a grant leaves the claim, `kvClaim_snoc_grant`), and the
-grant-once token left at `γg` (`kvRes_alloc`). `grantOutK` is `True` for any other request. -/
+grant-once token and (#90 D3) the revoke right left at `γg` (`kvRes_alloc`). `grantOutK` is `True` for any other
+request. -/
 theorem eoGsInvK_snocK_grant (γk : KVNames) (γ : ServerRaftNames) (L : List EntryModel) (m : EntryModel)
     (rq : apply.IRRModel) (τ0 : Rat) (γg : GName) (E : CoPset) (hE : ↑promoN ⊆ E)
     (h : kvLogSmall γk L) (heqv : ∀ P Pr : List EntryModel, srvEqv γ P Pr → kvClaim γk P = kvClaim γk Pr)
@@ -462,7 +463,8 @@ theorem eoGsInvK_snocK_grant (γk : KVNames) (γ : ServerRaftNames) (L : List En
             ttlK γk id (lease.grantTTL γk.lt.mt g.ttl)) ∗
           □ (∀ Pc : List EntryModel, monoListLbOwn γk.rlog Pc -∗
             ⌜Pc.length < 2 ^ 64 → lastIsClaim γk Pc (uint.nat (kvClaim γk L)) → id ∉ (kvLeases γk Pc).ids⌝) ∗
-          kvRes γg (fun _ => iprop(∃ γt : GName, id ↪[γk.lt.go]□ γt ∗ token γt)) (kvModelSt γk L)) := by
+          kvRes γg (fun _ => iprop(∃ γt : GName, id ↪[γk.lt.go]□ γt ∗ token γt ∗ revokeTokK γk id))
+            (kvModelSt γk L)) := by
         unfold grantOutK; rw [hr, hg]
       rw [e]
       have hm' : entryRevGrantId γk.lm m = some id := by rw [hm, hr]
@@ -471,7 +473,7 @@ theorem eoGsInvK_snocK_grant (γk : KVNames) (γ : ServerRaftNames) (L : List En
       replace hnd' : (logRevGrantIds γk.lm L ++ [id]).Nodup := hnd'
       have hfresh : id ∉ logRevGrantIds γk.lm L := fun hin =>
         (List.pairwise_append.1 hnd').2.2 id hin id (List.mem_singleton_self id) rfl
-      ihave ⟨#Hs, %γt, #Ho, Ht⟩ := Hnew $$ %id %(And.intro hrk.1 (And.intro hm' hfresh))
+      ihave ⟨#Hs, %γt, #Ho, Ht, Hrt⟩ := Hnew $$ %id %(And.intro hrk.1 (And.intro hm' hfresh))
       ihave #Hτ0 := Hτ $$ %(Option.some_ne_none id)
       imod (register_mint (GF := GF) γk γ E hE τ0) $$ Hpr Hτ0 with ⟨%i, %S, #Hi, #HS⟩
       have hlen : (L ++ [m]).length < 2 ^ 64 := by
@@ -479,9 +481,9 @@ theorem eoGsInvK_snocK_grant (γk : KVNames) (γ : ServerRaftNames) (L : List En
       iunfold srvRLog at HL
       ihave %hS := regs_le_claim (GF := GF) γk γ _ (L ++ [m]) hlen heqv hrl S $$ HL HS
       ihave #Hlb := monoListLbOwn_get (GF := GF) γ.raft.log _ (L ++ [m]) $$ HL
-      imod kvRes_alloc (GF := GF) γg (fun _ => iprop(∃ γt : GName, id ↪[γk.lt.go]□ γt ∗ token γt))
-        (kvModelSt γk L) E $$ [Ht] with #Hres
-      · iexists γt; iframe Ho Ht
+      imod kvRes_alloc (GF := GF) γg (fun _ => iprop(∃ γt : GName, id ↪[γk.lt.go]□ γt ∗ token γt ∗ revokeTokK γk id))
+        (kvModelSt γk L) E $$ [Ht Hrt] with #Hres
+      · iexists γt; iframe Ho Ht Hrt
       have hcl := kvClaim_snoc_grant γk L m id hm'
       imodintro
       iunfold srvRLog

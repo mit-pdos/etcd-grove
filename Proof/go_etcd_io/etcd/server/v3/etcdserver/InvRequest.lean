@@ -2328,7 +2328,7 @@ theorem kvRevLb_same (γk γk' : KVNames) (h : kvSame γk γk') (r : w64) :
 
 /-- (#90 S8c, pg67, pg69) **A revocable grant's commit output**, at the log `L` before its entry: the grant id's stamp
 at `τ0`, `τ0` registered and validated for the grant's claim, (pg69) at a TTL the apply accepts the lease's witness
-and TTL under that claim, and its grant-once token, left at the token `γg` (`kvRes`: the proposer's to take); `True`
+and TTL under that claim, and its grant-once token with (#90 D3) its revoke right (`revokeTokK`), left at the token `γg` (`kvRes`: the proposer's to take); `True`
 for any other request. -/
 def grantOutK (γk : KVNames) (rq : apply.IRRModel) (τ0 : Rat) (γg : GName) (L : List EntryModel) : IProp GF :=
   match rqRevGrantId γk.lm rq, rq.leaseGrant with
@@ -2337,7 +2337,7 @@ def grantOutK (γk : KVNames) (rq : apply.IRRModel) (τ0 : Rat) (γg : GName) (L
         ttlK γk id (lease.grantTTL γk.lt.mt g.ttl)) ∗
       □ (∀ Pc : List EntryModel, monoListLbOwn γk.rlog Pc -∗
           ⌜Pc.length < 2 ^ 64 → lastIsClaim γk Pc (uint.nat (kvClaim γk L)) → id ∉ (kvLeases γk Pc).ids⌝) ∗
-      kvRes γg (fun _ => iprop(∃ γt : GName, id ↪[γk.lt.go]□ γt ∗ token γt)) (kvModelSt γk L))
+      kvRes γg (fun _ => iprop(∃ γt : GName, id ↪[γk.lt.go]□ γt ∗ token γt ∗ revokeTokK γk id)) (kvModelSt γk L))
   | _, _ => iprop(True)
 
 instance grantOutK_persistent (γk : KVNames) (rq : apply.IRRModel) (τ0 : Rat) (γg : GName)

@@ -37468,3 +37468,58 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
 - **State:** no Lean edit; `revokeExpiredLease.lean:230`'s committed `sorry` (`Hinc`) stays. No `Spec/**`, `TopLevelRobustness`,
   `Link` hypothesis or axiom text changed.
 - **Decision:** T-pg103a APPROVED (E, #84 7622687404), recorded 2026-12-11 (pg104): `xPayload`'s `.promote` arm `lessorWp γl id x.ep ∗ ∃ (i : Nat) (σ : LSnap), lessorAt γl i σ ∗ ⌜(σ.1.lookup id).isSome⌝`.
+
+## 2026-12-11 D3: change sets (2),(3), revokeTok/grantedOnce at KV level (E #84 7637848599, approved)
+
+- **Spec:** `grantPromise.law`, `revoke.law` (`dist/leasetiming/ClientLaws.lean`), their vocabulary `revokeTok`,
+  `grantedOnce` (`dist/LeaseValidUntil.lean`), the auth-off lease table entries (`dist/S2Interim.lean`,
+  `etcdLeaseGrantSpecLiveV`, new `etcdLeaseRevokeSpecV`), `Lease_GrantLive_dist.spec`, new `Lease_RevokeLive_dist.spec`,
+  and the server's `grantOutK`, `gsInvK`, `EtcdServer.LeaseGrant.spec`'s post, `v3rpc.leaseRevokeResT`'s off arm.
+  Packet: `/shared/tmp/lease-d3-changesets.md` (against `lease-promise-ghost/2026-12-10`); request #84 7636981699.
+- **Defect (our own law, unsound):** `revokeTok Γ L g := token (Γ.rt L g)` and every start sets `Γ.rt` to a constant
+  (`ClusterStart.lean`'s `ClusterNames.view`, `fun _ _ => 0`): two successful grants give `token 0 ∗ token 0 ⊢ False`, so
+  `grantPromise.law`'s post is unsatisfiable after a second grant and a proof holding the law could derive `False`. Not
+  reachable yet (the law was a hypothesis, not discharged). `grantedOnce` was over `Γ.kv.lp` while S8 mints at `γk.lt.go`.
+- **Approved texts (applied as written):**
+  - (3c) `def revokeTok (Γ : DistView) (L : w64) (_g : Nat) : IProp GF := revokeTokK Γ.kv L`;
+    `def grantedOnce (Γ : DistView) (L : w64) : IProp GF := grantedOnceK Γ.kv L`; `revokeTok_exclusive` from
+    `revokeTokK_exclusive`, `grantedOnce_excl` at `lt.go`; `theorem promiseUntil_eq_K (τ0 : Rat) (t : w64) :
+    promiseUntil τ0 t = promiseUntilK τ0 t`. `grantPromise.law`'s text unchanged but its pre gains `clockTieInv Γ.kv`.
+  - (3d) `grantOutK`'s token payload `kvRes γg (fun _ => iprop(∃ γt : GName, id ↪[γk.lt.go]□ γt ∗ token γt ∗ revokeTokK
+    γk id)) (kvModelSt γk L)`; `gsInvK` gains `∃ R : GMap w64 Unit, ghostMapAuth γk.rt 1 R ∗ ⌜∀ id, R.lookup id ≠ none ↔ id ∈
+    logRevGrantIds γk.lm L⌝` (the commit inserts `id ↦ ()` beside `go`'s; the allocation a third empty authority);
+    `EtcdServer.LeaseGrant.spec`'s revocable post `… ∗ grantedOnceK ρ.kv gid ∗ revokeTokK ρ.kv gid ∗ (∀ τ0, …)`.
+  - (3a) the table entry:
+    ```lean
+    def etcdLeaseGrantSpecLiveV (γl : GName) (γk : KVNames) : w64 × w64 → (LeaseGrantRespM → IProp GF) → IProp GF :=
+      fun (req : w64 × w64) (Φ : LeaseGrantRespM → IProp GF) =>
+        iprop(kvLeaseRight γk ∗ ⌜req.2 = W64 0⌝ ∗ ∃ oτ : Option Nat, realTimeLbKO γk oτ ∗
+          ∀ m : LeaseGrantRespM, ⌜m.id ≠ W64 0⌝ -∗
+            (∃ (i : Nat) (l : Loc), lease.leaseLiveFrom γl i m.id l ∗ lease.leaseReqIs γl m.id req.1) -∗
+            grantedOnceK γk m.id -∗ revokeTokK γk m.id -∗
+            (∀ τ0 : Nat, ⌜oτ = some τ0⌝ -∗ validUntilK γk m.id (promiseUntilK (τ0 : Rat) m.ttl)) -∗ Φ m)
+    ```
+  - (3b) `Lease_GrantLive_dist.spec`: binder `(oτ : Option Nat)`, pre `realTimeLbKO Γ.kv oτ`, success arm after
+    `lease.leaseReqIs (Γ.ls mid) m.id ttl`: `∗ grantedOnceK Γ.kv m.id ∗ revokeTokK Γ.kv m.id ∗ (∀ τ0 : Nat, ⌜oτ = some τ0⌝ -∗
+    validUntilK Γ.kv m.id (promiseUntilK (τ0 : Rat) m.ttl))`; `view.leaseGrantLiveM` as (3a).
+  - (2a) the table entry, `etcdLeaseSvc`'s new branch at `go!"/etcdserverpb.Lease/LeaseRevoke"`, `.revocable` only:
+    `some (.unary ⟨leaseRevokeReqWire, leaseRevokeRespWire, leaseSpecMd (etcdLeaseRevokeSpecV γk), false⟩)`, with
+    ```lean
+    def etcdLeaseRevokeSpecV (γk : KVNames) : w64 → (LeaseRevokeRespM → IProp GF) → IProp GF :=
+      fun (id : w64) (Φ : LeaseRevokeRespM → IProp GF) =>
+        iprop(∃ Q : KVState → IProp GF, kvAu1 γk (kvOpStep (.leaseRevoke id)) Q ∗
+          ∀ m : LeaseRevokeRespM, (∃ σ : KVState, Q σ) -∗ Φ m)
+    ```
+  - (2b) `Lease_RevokeLive_dist.spec` (new `Spec/.../dist/LeaseRevokeLiveDist.lean`), the packet's §2 text verbatim (pre
+    `□ kvAu1 Γ.kv (kvOpStep (.leaseRevoke id)) Q`, no `R` frame; post `nil` and `leaseRevokeRespMsg resp m ∗ ∃ σ, Q σ`, or an
+    error and `resp = null`). `revoke.law` unchanged (it drops `revokeTok Γ id g`).
+  - (2c) `v3rpc.leaseRevokeResT`'s off arm `∃ L : List EntryModel, Q (kvModelSt ρ.kv L)` (was `True`).
+  - `etc/tcb-collections/lease-timing.txt`: `nomention revokeTokK`, `nomention grantedOnceK`, each with `allow-mention
+    etcd_dist.Serve_dist.wp_proof`.
+- **The re-grant hazard (ledger 2026-12-07 :2014-2019): closed.** At `.revocable` the committed log's grant ids are distinct
+  (`kvGrantIds_nodup`, `GrantFresh.lean`; from E3's `id0 = 0`, `idIssueExt`'s uniqueness and `kvPfxOk`), and a revoked lease
+  is in no later prefix's table (`kvLeases_revoked_gone`): an id is granted at most once in the cluster's history, so no
+  `g'` exists. No new premise or axiom.
+- **Walk (packet §3):** the table entries are reached by 8 axioms, all through an address fact in a pre; no post-side row.
+- **Decision:** APPROVED (coordinator-E, #84 7637848599), recorded 2026-12-11. Implementation: branch
+  `lease-timing-cs/2026-12-11`.
