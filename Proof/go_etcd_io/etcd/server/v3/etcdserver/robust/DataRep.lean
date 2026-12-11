@@ -1860,7 +1860,7 @@ theorem dataFirstLeft_rowC (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs
     (x : Ino × DirCl × DataSub × backend.Data) :
     dataFirstLeft c cl g d ∗ ghostVar g.γdr (1 : Qp).half x ⊢ False := by
   unfold dataFirstLeft
-  iintro ⟨⟨%blank, %jd, %js, %hs, %b, -, -, -, -, -, -, -, -, ⟨%y, H1⟩, -⟩, H2⟩
+  iintro ⟨⟨%blank, %jd, %js, %hs, %b, -, -, -, -, -, -, -, ⟨%y, H1⟩, -⟩, H2⟩
   ihave %h := ghostVar_valid_2 g.γdr y 1 x (1 : Qp).half $$ H1 H2
   exfalso
   have h1 := h.1
@@ -1874,14 +1874,14 @@ theorem dataFirstLeft_view (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs
     dataFirstLeft c cl g d ⊢
       ∃ v : DataView, ⌜v.1 = .first⌝ ∗ dataView g v ∗ (dataView g v -∗ dataFirstLeft c cl g d) := by
   unfold dataFirstLeft
-  iintro ⟨%blank, %jd, %js, %hs, %b, %hp, H1, H2, H3, H4, H5, H6, H7, H8, H9, ⟨%J, %i0, Hv⟩, H11, H12⟩
+  iintro ⟨%blank, %jd, %js, %hs, %b, %hp, H1, H2, H3, H4, H5, H6, H7, H8, ⟨%J, %i0, Hv⟩, H11, H12⟩
   iexists (DataPh.first, J, i0)
   iframe Hv
   isplitr; · ipureintro; rfl
   iintro Hv
   iexists blank, jd, js, hs, b
   isplitr; · ipureintro; exact hp
-  iframe H1 H2 H3 H4 H5 H6 H7 H8 H9 H11 H12
+  iframe H1 H2 H3 H4 H5 H6 H7 H8 H11 H12
   iexists J, i0; iexact Hv
 
 /-- (#92 gap 4) **The leftover body holds the lifecycle's fresh half** (so a born certificate refutes it). -/
@@ -1983,7 +1983,7 @@ theorem dataBody_noPayload (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs
   iintro ⟨(⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, -, -, -, -, -, -, -, %p1, H1, -⟩ | HL), H2⟩
   · iapply hq p1 p $$ [$H1 $H2]
   · unfold dataFirstLeft
-    icases HL with ⟨%blank, %jd, %js, %hs, %b, -, -, -, -, -, -, -, -, -, -, -, -, %p1, H1, -⟩
+    icases HL with ⟨%blank, %jd, %js, %hs, %b, -, -, -, -, -, -, -, -, -, -, -, %p1, H1, -⟩
     iapply hq p1 p $$ [$H1 $H2]
 
 /-- ((P), H7-d11 2026-12-09) **Code's side at code's row state `x`, at the whole call permission** (`dataCodeF`'s first
@@ -2861,7 +2861,7 @@ abbrev dataBodyCrashAt (ph : DataPh) : Prop :=
       (if ph.preMove then iprop(True) else snapCrash.snapDirKept (hG := ⟨G, atCtxD L⟩) c.R V' (config.snapDirOf c.dd)) -∗
       dataSnapNew L' c V' -∗
       dataH (hG := ⟨G, atCtxD L⟩) c cl g -∗ dataBodyAt (hG := ⟨G, atCtxD L⟩) c cl g d ph -∗
-      dataUnbornIn (hG := ⟨G, atCtxD L⟩) g ph ={⊤}=∗
+      dataUnbornIn (hG := ⟨G, atCtxD L⟩) c g ph ={⊤}=∗
       ∃ (d' : DataAbs) (born : Bool) (D' : List Ino), ⌜dataAbsCrashP ph d d'⌝ ∗
         dataUnbornOut (hG := ⟨G, atCtxD L⟩) c g ph ∗
         dataIdle L' c cl born d' ∗ dataCarryAt L' c cl g ph born d' ∗ dataSnapIdleTie L' c V' born ∗
