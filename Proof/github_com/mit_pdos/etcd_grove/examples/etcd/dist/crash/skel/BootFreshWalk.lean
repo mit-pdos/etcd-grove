@@ -109,7 +109,7 @@ theorem bootstrapBackend_member (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3
         Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
       (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #false))
     {{ (bk : Loc) (err : GoInterface), RET (PairV #bk #err);
-        (⌜err = GoInterface.nil⌝ ∗ D.isDataStoreO γd ∗ D.backendU γd bk Lk Ir false ∗ bootPreU γd γc (openStep d0)) ∨
+        (⌜err = GoInterface.nil⌝ ∗ D.isDataStoreO γd ∗ D.backendU γd bk Lk Ir cfg false ∗ bootPreU γd γc (openStep d0)) ∨
         ⌜err ≠ GoInterface.nil⌝ }} := by
   iintro %Φ ⟨#Hpkg, #Hz, Hs, #Hmi, Hb, HLk, HIr⟩ HΦ
   iapply (hS γd (fun _ _ => bootPreU (GF := GF) γd γc (openStep d0)) Lk Ir) $$ [Hs Hb HLk HIr]
