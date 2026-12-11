@@ -34,6 +34,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CIPairLog
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StopReadFacts
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StopAuthOff
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthSrv
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapOwnL
 
 @[expose] public section
 
@@ -126,6 +127,32 @@ def applyResStopR (K : AuthC) (C : ApplyCtx GF) (rp : RestartPt) (A : List Entry
       (∀ m ∈ rp.A₀, m.typ = W32 0 ∨ m.typ = W32 1) ∧
       uint.Z C.ai₀ + rp.A₀.length ≤ uint.Z (ciEff B.γ st.k) ∧
       uint.Z C.ai₀ + rp.A₀.length + 1 < 2 ^ 64⌝)
+
+/-- **`applyResStopR` at the start mode** (`applyResStopRL_none`). -/
+def applyResStopRL (lent : Option (SrvLent GF)) (K : AuthC) (C : ApplyCtx GF) (rp : RestartPt) (A : List EntryModel) : IProp GF :=
+  iprop(∃ (B : ApplyBe GF) (st : ApplyState) (ai at' a t : w64) (cs : Loc) (x : apply.ApplyKV)
+      (sa : auth.AuthState) (g : w64),
+    ⌜beSucc C.γ C.E B.γ B.E⌝ ∗ isServerC K C.s B.γ C.ci B.TM B.E C.ρ C.γr ∗
+    epAppliedIAddr C.ep ↦ ai ∗ epAppliedTAddr C.ep ↦ at' ∗ epConfState C.ep cs ∗
+    epCsAt C.ρ.raft (ghostOf rp A) cs ∗
+    srvSnapState C.s C.ep C.ms C.γs ai (W64 0) ∗ applyThread B.γ st ∗ applyBackend B.γ C.ci B.b ∗ ciApplying C.ci a t ∗
+    srvLgReader C.s ∗ srvBemuReaderAt C.s C.E.γbe C.E.γlv ∗ srvWgReader C.s ∗ mvcc.api.mvccReaders B.E.γ 1 ∗
+    srvApplyKVC K C.s B.E C.γw B.γ C.ρ.lw x sa ∗
+    srvAppliedOwn C.γr g ∗ appliedLogAt C.γr g x.log ∗ kvRunM C.γr C.ai₀ C.c₀ (ghostOf rp A) x sa ∗
+    srvRestRM B.E C.γr rp A ∗ srvRLogLb C.ρ.raft rp.A₀ ∗
+    (∃ kv : GoInterface, srvKVAddr C.s ↦□ kv ∗ □ mvcc.api.isMvcc kv B.E.γ ∗ ⌜kv = B.E.kv⌝) ∗
+    (∃ w : Nat, srvWTTaken C.wt.cnt w) ∗ acTok K (ciEff B.γ st.k) ∗
+    srvSnapOwnL lent C.s C.ci B.E C.γr B.γ g ∗
+    ⌜loopOk B.γ st ai ∧ uint.Z ai = uint.Z C.ai₀ + A.length ∧ ciJ (ciEff B.γ st.k) C.c₀ g ∧
+      uint.Z g ≤ uint.Z (ciEff B.γ st.k) ∧
+      lastTermIs A at' ∧
+      uint.Z g = uint.Z C.ai₀ + (ghostOf rp A).length ∧ rp.b ≤ A.length ∧
+      (∀ m ∈ rp.A₀, m.typ = W32 0 ∨ m.typ = W32 1) ∧
+      uint.Z C.ai₀ + rp.A₀.length ≤ uint.Z (ciEff B.γ st.k) ∧
+      uint.Z C.ai₀ + rp.A₀.length + 1 < 2 ^ 64⌝)
+
+theorem applyResStopRL_none (K : AuthC) (C : ApplyCtx GF) (rp : RestartPt) (A : List EntryModel) :
+    applyResStopRL (GF := GF) none K C rp A = applyResStopR K C rp A := rfl
 
 /-- `kvRunM`'s log is committed (`r2d-prime`'s `kvRunM_lb`, `RunWindow.lean:212`). -/
 theorem kvRunM_lbR (on : Bool) (γr : ReadNames) (ai₀ c₀ : w64) (A : List EntryModel)
@@ -340,7 +367,7 @@ distinct, are `srvRaftLogInv`'s. Besides: the write budget's invariant (the stor
 read token, `stop_monitorRT`), `isServerApplyAll` (the KV names' start log), two later credits, and
 (H2, 2026-11-05) the budget's register at `GoAttach`'s receipts' name and `Wait`'s `goWaited` (which
 rule the monitor's open session out). A `Prop`, so that `run`'s proof takes it as a hypothesis. -/
-abbrev stopCleanupImage.spec : Prop :=
+abbrev stopCleanupImage.spec (lent : Option (SrvLent GF) := none) (IL : SrvLent GF → ReadNames → RNNames GF → GoString → IProp GF := srvImgNone) : Prop :=
   ∀ (K : AuthC) (C : ApplyCtx GF) (rp : RestartPt) (A : List EntryModel) (Er : RNEnv GF)
     (γg : GoNames) (γcx : context.ContextNames) (v : RunFields) (SP : IProp GF)
     (TM : MetaCI → IProp GF)
@@ -356,8 +383,10 @@ abbrev stopCleanupImage.spec : Prop :=
         -- snapshot directory is at raft's names for it
         srvMemberIDAddr C.s ↦□ C.rn.id ∗
         srvRunFieldsAt C.s C.γr γg γcx v SP ∗
-        applyResStopR K C rp A ∗
-        srvStop.cleanupPart C.s C.E ∗ srvStop.censusPart C.s C.E cfg ∗ srvStop.imagePart C.s cfg C.rn ∗
+        applyResStopRL lent K C rp A ∗
+        -- (P10, 2026-12-11) the stop's slot past `raftNode.stop`'s claim, at the mode (`srvStop.restL_none`: at the
+        -- plain mode the cleanup, census and image parts)
+        srvStop.restL lent C.s cfg C.E C.rn ∗
         srvDataDir C.s dd ∗ srvStopReaders C.E ∗
         srvBootApplied C.ρ ∗
         (∃ x, nodeVacantA C.rn.node.cl C.rn.id x) ∗
@@ -374,7 +403,7 @@ abbrev stopCleanupImage.spec : Prop :=
         -- (H2, 2026-11-05) the budget's register at `GoAttach`'s receipts, and `Wait` returned
         dghostVar C.wt.reg DFrac.discard (some γg.run) ∗ goWaited γg }}
       (App (Val (C.s @!! go.GoType.PointerType EtcdServer.ty @!! go!"Cleanup")) (Val #()))
-    {{ RET #(); srvDiskImage C.ρ.rd.raft.raft C.ρ C.rn.id dd }}
+    {{ RET #(); srvStopImgL IL lent C.ρ C.rn dd }}
 
 /-- `kvRunM`'s auth state is the committed log's, of revision at least 1 (`srvAuthAtLog_rev_pos`). -/
 theorem kvRunM_rev (γr : ReadNames) (ai₀ c₀ : w64) (A : List EntryModel) (x : apply.ApplyKV)
@@ -444,7 +473,8 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
     (hAC : auth.authStore.Close.spec (GF := GF) (hG := hG)) :
     stopCleanupImage.spec (GF := GF) (hG := hG) := by
   intro K C rp A Er γg γcx v SP TM cfg dd hM hoff hEr hdisk
-  iintro %Φ ⟨#Hpkg, #Hsrv0, #Hrn, #Hmidr, #Hrf, Hres, Hclp, Hcsp, Himp, #Hdd, Hrds, #Hba, Hvac,
+  rw [srvStop.restL_none, applyResStopRL_none, srvStopImgL_none]
+  iintro %Φ ⟨#Hpkg, #Hsrv0, #Hrn, #Hmidr, #Hrf, Hres, ⟨Hclp, Hcsp, Himp⟩, #Hdd, Hrds, #Hba, Hvac,
     ⟨%S, %σ, Hrst, Hwc, %hσ, #Hbi, #Hσc, #Hdag⟩, #Hpool, #Hsa, Hlc, #Hreg, Hwd⟩ HΦ
   -- (no-mode N3 m5a) every server's auth applier is on (`isServerC`'s), so the component is `on`
   ihave %hon : ⌜C.E.authMode.isOn = true⌝ $$ [Hsrv0]
