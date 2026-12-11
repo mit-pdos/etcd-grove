@@ -148,7 +148,7 @@ handover at `EtcdServer.Start` (`fresh_handover`), which the boot-only program n
 after `NewServer`, `examples/etcd/dist/server/server.go:125-127`): unreachable there. -/
 theorem bootOnly_runCrash [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt] (R : ImgR GF)
     (Q : Fs.OsState → Fs.OsState → Prop) : ImgR.runCrash.law (ImgR.bootOnly R) Q := by
-  intro L L' V' γm RH' γr hRH γw γd γc γt γa k WK tokW DS tokD _ _ hW hD
+  intro L L' V' γm RH' RU' γr hRH γw γd γc γt γa k WK tokW DS tokD _ _ hW hD
   iintro - - HWK - - HtW - - #Hcr - - -
   imod hW $$ HWK HtW Hcr with ⟨%w, %w', %C, %A, -, -, -, -, HP⟩
   iexfalso
