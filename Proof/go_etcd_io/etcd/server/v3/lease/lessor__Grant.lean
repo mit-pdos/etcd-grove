@@ -191,7 +191,9 @@ theorem lease.lessor.Grant.wp_proof
               (xS3 → 0 ≤ sint.Z (grantTTL mt ttl) → xv e ≠ xvForever) ∧
               (xS3 → 0 ≤ sint.Z (grantTTL mt ttl) → ¬ xvMono (xv e) →
                 sint.Z a.mono - sint.Z a.s + addDurationSatZ 0 (ttlDurationZ (sint.Z (grantTTL mt ttl))) <
-                  2 ^ 63 → xWall (xv e)))⌝)
+                  2 ^ 63 → xWall (xv e)) ∧
+              (xS3 → 0 ≤ sint.Z (grantTTL mt ttl) → sint.Z (grantTTL mt ttl) ≤ 946080000 → xvMono (xv e) ∧
+                sint.Z (xv e).2 + sint.Z a.s = sint.Z a.mono + sint.Z (grantTTL mt ttl) * 1000000000))⌝)
       with [l Hrem Hexp] as ⟨l, Hrem, %e, %oa, Hexp, #Hanc, %Hjf⟩
     · (try wp_auto)
       wp_apply (hForever l _) $$ [$Hpkg $Hexp $HexG] as Hexp
@@ -209,20 +211,37 @@ theorem lease.lessor.Grant.wp_proof
       wp_apply (hRefresh l (W64 0) (W64 0) (grantTTL mt ttl) (DFrac.own 1) DFrac.discard _ clockMinReading
         (fun τ' _ => iprop(⌜τ0 ≤ (τ' : Rat)⌝)) 0) $$
         [$Hpkg $Hz0 $Hrem $Httl $Hexp $HexG $Hmin0]
-        as ⟨-, Hrem, -, %e', %ra, Hexp, #Hra, %HXa, -, -, -, -, %p5, %p6⟩
+        as ⟨-, Hrem, -, %e', %ra, Hexp, #Hra, %HXa, -, -, %p2, %p3, %p5, %p6⟩
       · iapply reachedBy_readAU; iexact Hrb
       wp_join_done
       iframe l Hrem
       iexists e', some ra
       iframe Hexp Hra
       ipureintro
-      refine Or.inr ⟨hdcP, ra, rfl, HXa, fun hS ht => ?_, fun hS ht hn hsum => ?_⟩
+      refine Or.inr ⟨hdcP, ra, rfl, HXa, fun hS ht => ?_, fun hS ht hn hsum => ?_, fun hS ht0 ht1 => ?_⟩
       · exact p5 (hS _) (by simpa using ht)
       · have hm : e'.hasMono = false := by
           cases hb : e'.hasMono
           · rfl
           · exact absurd ((xvMono_xv e').2 hb) hn
         exact p6 (hS _) (by simp) (by simpa using ht) hm (by simpa using hsum)
+      · -- (#90 pg91, U1) under S3 the refresh's expiry is its reading plus the TTL (`Grant`'s `hnw`)
+        have hr : (if 0 < sint.Z (W64 0 : w64) then (W64 0 : w64) else grantTTL mt ttl) = grantTTL mt ttl := by
+          have h0 : sint.Z (W64 0 : w64) = 0 := by decide
+          simp
+        rw [hr] at p2 p3
+        have hz : sint.Z (W64 0 : w64) = 0 := by decide
+        have hm : e'.hasMono = true := p3 (hS _) (by rw [hz]; exact Int.le_refl 0) (by rw [hz]; unfold promoteDMax; omega) ht0 ht1
+        have hT : ttlDurationZ (sint.Z (grantTTL mt ttl)) = sint.Z (grantTTL mt ttl) * 1000000000 := by
+          simp only [ttlDurationZ, clampI64, maxI64, minI64]; omega
+        have hA : addDurationSatZ (sint.Z (W64 0 : w64)) (sint.Z (grantTTL mt ttl) * 1000000000) =
+            sint.Z (grantTTL mt ttl) * 1000000000 := by
+          have h0 : sint.Z (W64 0 : w64) = 0 := by decide
+          have h1 := addDurationSatZ_cases 0 (sint.Z (grantTTL mt ttl) * 1000000000)
+          rw [h0]; simp only [maxI64, minI64] at *; omega
+        have he := (p2 (hS _) hm).1
+        rw [hT, hA] at he
+        exact ⟨(xvMono_xv e').2 hm, he⟩
     wp_apply (wp_mapInsert LeaseID.ty lm M id l) $$ HM as HM
     -- the live set grows; the lessor's state and its history with the new lease
     iapply fupd_wp
@@ -281,7 +300,7 @@ theorem lease.lessor.Grant.wp_proof
     -- the TTL in the cap, `lessorMtTie`)
     ihave Hupd : |={⊤}=> (lessorTimeMuT (GF := GF) γl (M.insert id l) dc 1 ∗ xexpFrag γl id 1 (xv e) ∗
         epochHalf γl ε) $$ [Htm Heh Hwgd]
-    · rcases Hjf with ⟨hdcN, -, he⟩ | ⟨hdcP, a, hoa, hτa, hw5, hw6⟩
+    · rcases Hjf with ⟨hdcN, -, he⟩ | ⟨hdcP, a, hoa, hτa, hw5, hw6, hw7⟩
       · have L := lessorTimeMuT_insert_forever (GF := GF) γl M dc id l (grantTTL mt ttl) hM hdcN
         rw [show (xvForever : w64 × w64) = xv e from by rw [he]; rfl] at L
         imod L $$ [$Htm $Httl] with ⟨Htm, Hxe⟩
@@ -292,6 +311,9 @@ theorem lease.lessor.Grant.wp_proof
           exact absurd hnil hdcP
         have hok : id ≠ W64 0 ∧ sint.Z ttl ≤ 946080000 ∧ id ∉ L := ⟨hid0, httl, hnot⟩
         ihave #Hwg := Hwgw $$ %hok
+        ihave #HttlG0 := HttlW $$ %hok Hmt
+        ihave #HttlG : ▷ ttlRec (GF := GF) γl id (sint.Z (grantTTL mt ttl)) $$ []
+        · inext; iexact HttlG0
         ihave #Hst2 := Hstr
         icases Hst2 with ⟨-, #Hmtt, -⟩
         iunfold lessorMtTie at Hmtt
@@ -314,8 +336,9 @@ theorem lease.lessor.Grant.wp_proof
             (if xvMono (xv e) then sint.Z (xv e).2 + sint.Z a.s else 2 ^ 62) ⊤ (fun _ _ => CoPset.mem_full)
             hM hdcP (fun hS => hw5 hS ht0) (by by_cases hv : xvMono (xv e) <;> simp [hv])
             (sint.Z (grantTTL mt ttl)) ht0 ht1 hs0 (fun hS hn hsum => hw6 hS ht0 hn hsum)
-            (fun _ => ⟨ht0, ht1⟩) τ0 hτa)
-          $$ [$Hrd $Htm $Heh $Hwg $Httl $Hanc] with ⟨Htm, Hxe, Heh, -⟩
+            (fun _ => ⟨ht0, ht1⟩) τ0 hτa
+            (fun hS => by obtain ⟨hm7, he7⟩ := hw7 hS ht0 ht1; rw [if_pos hm7]; omega))
+          $$ [$Hrd $Htm $Heh $Hwg $Httl $Hanc $HttlG] with ⟨Htm, Hxe, Heh, -⟩
         imodintro; iframe
     iapply fupd_wp
     imod Hupd with ⟨Htm, Hxe, Heh⟩

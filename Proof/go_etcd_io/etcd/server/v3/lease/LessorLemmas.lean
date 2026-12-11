@@ -1076,6 +1076,45 @@ theorem lessor_ttlRec (γl : GName) (γr : LessorRdNames) (q : Qp) (hs : List LS
   imodintro
   iframe Ho Hrec
 
+/-- (#90 pg91, ledger pg90 U1) **Every lease of the lessor's current map has its TTL record** (`lessor_ttlRec` for all
+of them at once, persistent): what `Promote`'s appends give their entries (`xhistOk`'s `ttlRec`). -/
+theorem lessor_ttlRecs (γl : GName) (γr : LessorRdNames) (q : Qp) (hs : List LSnap) (M : GMap w64 Loc)
+    (I : GMap LeaseItem w64) (E : CoPset) (hE : ↑lessorRdN ⊆ E)
+    (hlast : ∃ T, hs.getLast? = some (M, I, T)) :
+    lessorRdInv (GF := GF) γl ∗ lessorPinR γl γr ∗ monoListAuthOwn γr.1 q hs ⊢
+      |={E}=> monoListAuthOwn γr.1 q hs ∗
+        □ (∀ id : w64, ∀ l : Loc, ∀ t : w64, ⌜M.lookup id = some l⌝ -∗ lsF go!"ttl" l ↦□ t -∗
+          ▷ ttlRec γl id (sint.Z t)) := by
+  unfold lessorRdInv
+  iintro ⟨⟨%γr1, #Hp1, #Hinv, -⟩, #Hp, Ho⟩
+  ihave %H1 := lessorPinR_agree γl γr γr1 $$ [$Hp $Hp1]
+  subst H1
+  obtain ⟨T, hT⟩ := hlast
+  iinv Hinv with Hb Hclose
+  iunfold lessorRdBody at Hb
+  icases Hb with ⟨%hs0, %Sm0, >Hh, >HS, >%Hok, >%Hmono, >HU, #Htie, #>Hids, >HW, >HQ⟩
+  ihave %Hh := monoListAuthOwn_agree γr.1 _ _ hs hs0 $$ Ho Hh
+  obtain ⟨-, rfl⟩ := Hh
+  ihave #Hτ := ties_last γl hT $$ Htie
+  imod Hclose $$ [Hh HS HU HQ HW] with -
+  · inext; iunfold lessorRdBody; iexists hs, Sm0; iframe Hh HS HU Htie Hids HQ HW
+    isplitr
+    · ipureintro; exact Hok
+    ipureintro; exact Hmono
+  imodintro
+  iframe Ho
+  imodintro
+  iintro %id %l %t %hM #Httl
+  inext
+  iunfold ttlTie at Hτ
+  icases Hτ with ⟨-, #Hm⟩
+  ihave ⟨%t', %Ht', #Ht2, #Hr⟩ := BigSepM.bigSepM_lookup (Φ := fun i x => (iprop(∃ t' : w64,
+    ⌜T.lookup i = some t'⌝ ∗ lsF go!"ttl" x ↦□ t' ∗ ttlRec γl i (sint.Z t')) : IProp GF))
+    (show Iris.Std.PartialMap.get? M id = some l from hM) $$ Hm
+  icombine Httl Ht2 gives %Heq
+  subst Heq
+  iexact Hr
+
 end lemmas
 
 section closeLemmas

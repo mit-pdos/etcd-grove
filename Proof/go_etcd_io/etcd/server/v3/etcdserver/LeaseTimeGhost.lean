@@ -883,7 +883,7 @@ reached time `τp` and lessor `γl`, and, in the class the lessor's floor facts 
 at or after `τp`. What the revoke path reads off `Expired`'s `epochStart` through the start pin (`srvWls`). -/
 def promoStartK (γk : KVNames) (γl : GName) (ε : Nat) : IProp GF :=
   iprop(∃ (k : w64) (τp : Rat), ⌜uint.nat k = ε⌝ ∗ promoRecK γk k τp γl ∗
-    □ (⌜lease.xS3 ∧ ¬ lease.leasesNoExpiry⌝ -∗ ∃ (τs : Rat) (ms D : Int), lease.epochRec γl ε τs ms D ∗ ⌜τp ≤ τs⌝))
+    □ (⌜lease.xS3 ∧ ¬ lease.leasesNoExpiry⌝ -∗ ∃ (τs : Rat) (ms : Int), lease.epochRec γl ε τs ms γk.lt.D ∗ ⌜τp ≤ τs⌝))
 
 instance promoStartK_persistent (γk : KVNames) (γl : GName) (ε : Nat) :
     Persistent (promoStartK (GF := GF) γk γl ε) := by

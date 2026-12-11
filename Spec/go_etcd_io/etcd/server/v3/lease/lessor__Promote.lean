@@ -79,14 +79,15 @@ the class the lessor's floor facts are proved in (`xS3 ∧ ¬ leasesNoExpiry`): 
 call began. Until then the post gave no record.
 (#90 pg86, W4; coordinator-E #84 7616100597, ledger pg86) And the caller's start pin's fact of the new epoch from its
 start's record at or after `X` (`lessorWs`, through the pin `NewLessor` fixed): `Promote` records it with the start,
-under the write lock (`promote_finishQ`, `promote_finish0`), so every started epoch carries it (`epochRec_ws`). -/
+under the write lock (`promote_finishQ`, `promote_finish0`), so every started epoch carries it (`epochRec_ws`). (#90 pg91, ledger pg90 U3) The pin's fact is asked at the epoch's
+`D`, `d` (the value `Promote` records), so that the caller can record it. -/
 abbrev lease.lessor.Promote.spec : Prop :=
   ∀ (lp : Loc) (γl : GName) (d : _root_.Perennial.time.Duration) (ε n : Nat) (q : Qp) (L : List w64) (X : Rat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗ lessorInv lp γl ∗
       lessorCfg lp ∗ levelTok lessorLvl ∗ epochHalf γl ε ∗ ⌜ε < n⌝ ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗
       ⌜receiptBound GF ≤ 2 ^ 48⌝ ∗ ⌜0 ≤ sint.Z d⌝ ∗ ⌜sint.Z d ≤ promoteDMax⌝ ∗ leaseLiveList γl q L ∗
       ([∗list] id ∈ L, □ lessorWp γl id n) ∗ (reachedBy X ∨ ⌜X ≤ 0⌝) ∗
-      □ (∀ τs : Rat, ∀ ms : Int, ∀ D : Int, epochRec γl n τs ms D -∗ ⌜X ≤ τs⌝ -∗ lessorWs γl n) }}
+      □ (∀ τs : Rat, ∀ ms : Int, epochRec γl n τs ms (sint.Z d) -∗ ⌜X ≤ τs⌝ -∗ lessorWs γl n) }}
     (App (Val (lp @!! go.GoType.PointerType lessor.ty @!! go!"Promote")) (Val #d))
   {{ RET #(); levelTok lessorLvl ∗ epochHalf γl n ∗ leaseLiveList γl q L ∗
       (⌜xS3 ∧ ¬ leasesNoExpiry⌝ -∗ ∃ (τs : Rat) (ms D : Int), epochRec γl n τs ms D ∗ ⌜X ≤ τs⌝) }}

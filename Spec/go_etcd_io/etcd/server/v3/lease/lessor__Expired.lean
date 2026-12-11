@@ -50,7 +50,8 @@ pool's, so `Lease.expired` borrows the lease's expiry slot with the loan, `lease
   `expired()`'s reading, both readings of this boot, `entry_reach_le`); and the
   segment's first entry `x0` is the epoch's first, a `.promote` (the lease was live when `ε` began: `□ lessorWp`,
   the epoch's recorded start `epochStart` with its reading, and the seal at least the start's floor), or a
-  `.grant` of `ε` (`□ lessorWg` at a bound `τ0` of its reading's real time, #90 pg89, ledger pg85 G1). -/
+  `.grant` of `ε` (`□ lessorWg` at a bound `τ0` of its reading's real time, #90 pg89, ledger pg85 G1). (#90 pg91, ledger pg90 U2)
+The seal's and the grant's TTL records (`ttlRec`), and under S3 the grant's deadline (its reading plus its TTL). -/
 abbrev lease.lessor.Expired.spec : Prop :=
   ∀ (lp : Loc) (γl : GName) (id : w64) (m c : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗ lessorInv lp γl ∗
@@ -64,14 +65,16 @@ abbrev lease.lessor.Expired.spec : Prop :=
           realTimeLb τn ∗ ⌜ClockStepSat Clock.ReadingCond → ∀ E, realExpiry e oa = some E → E ≤ (τn : Rat)⌝ ∗
           (⌜¬ xS3⌝ ∨
             ∃ (ε : Nat) (x : XEntry) (h : List XEntry), ⌜c ≤ ε⌝ ∗ sealed γl id ε (segIdx h ε) x ∗
-              xhistLb γl id h ∗ ⌜lastInEpoch h ε = some x⌝ ∗ ⌜x.E ≤ (τn : Rat)⌝ ∗
+              xhistLb γl id h ∗ ⌜lastInEpoch h ε = some x⌝ ∗ ⌜x.E ≤ (τn : Rat)⌝ ∗ ttlRec γl id x.t ∗
               (∃ s0 : w64, globalAddr _root_.Perennial.time.startNano ↦□ s0 ∗
                 ⌜x.m = sint.Z e.ext' + sint.Z s0⌝) ∗
               ∃ x0 : XEntry, ⌜segFirst h ε = some x0⌝ ∗
                 ((∃ (τs : Rat) (ms D : Int),
                     ⌜x0.kind = .promote ∧ firstInEpoch h ε = some x0 ∧ floorOk τs D x⌝ ∗
                     □ lessorWp γl id ε ∗ epochStart γl ε τs ms D) ∨
-                  (∃ τ0 : Rat, ⌜x0.kind = .grant ∧ τ0 ≤ (x0.a.2 : Rat)⌝ ∗ □ lessorWg γl id ε τ0)))) }}
+                  (∃ τ0 : Rat, ⌜x0.kind = .grant ∧ τ0 ≤ (x0.a.2 : Rat) ∧
+                      (xS3 → sint.Z x0.a.1 + x0.t * 1000000000 ≤ x0.m)⌝ ∗
+                    □ lessorWg γl id ε τ0 ∗ ttlRec γl id x0.t)))) }}
 
 end spec
 

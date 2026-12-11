@@ -728,7 +728,7 @@ record at `X` (in a revocable deployment), the new epoch's start recorded at or 
 `srvWls` (`promoStartK`); trivially otherwise. What `leasePromote` gives `Promote`. -/
 theorem srvWPins_promoStart (γk : KVNames) (γl : GName) (index : w64) (X : Rat) :
     srvWPins (GF := GF) γk γl ∗ (⌜¬ γk.lm = .revocable⌝ ∨ promoRecK γk index X γl) ⊢
-      □ (∀ τs : Rat, ∀ ms : Int, ∀ D : Int, lease.epochRec γl (uint.nat index) τs ms D -∗ ⌜X ≤ τs⌝ -∗
+      □ (∀ τs : Rat, ∀ ms : Int, lease.epochRec γl (uint.nat index) τs ms γk.lt.D -∗ ⌜X ≤ τs⌝ -∗
         lease.lessorWs γl (uint.nat index)) := by
   unfold srvWPins
   by_cases hrv : γk.lm = .revocable
@@ -737,7 +737,7 @@ theorem srvWPins_promoStart (γk : KVNames) (γl : GName) (index : w64) (X : Rat
     iintro ⟨⟨-, -, #Hsp⟩, #Hr⟩
     icases Hr with (%hn | #Hr)
     · iexfalso; ipureintro; exact hn hrv
-    iintro !> %τs %ms %D #Hrec %hX
+    iintro !> %τs %ms #Hrec %hX
     iapply (lease.lessorWs_of_pin (GF := GF) γl (srvWls γk) (uint.nat index))
     iframe Hsp
     rw [e]
@@ -748,13 +748,13 @@ theorem srvWPins_promoStart (γk : KVNames) (γl : GName) (index : w64) (X : Rat
     isplitr
     · ipureintro; rfl
     iintro !> %_
-    iexists τs, ms, D
+    iexists τs, ms
     iframe Hrec
     ipureintro; exact hX
   · have e : srvWls (GF := GF) γk γl (uint.nat index) = iprop(True) := by
       unfold srvWls; rw [if_neg hrv]
     iintro ⟨⟨-, -, #Hsp⟩, -⟩
-    iintro !> %τs %ms %D - %_
+    iintro !> %τs %ms - %_
     iapply (lease.lessorWs_of_pin (GF := GF) γl (srvWls γk) (uint.nat index))
     iframe Hsp
     rw [e]
@@ -830,7 +830,7 @@ def lessorOk (γk : KVNames) (lg on : Bool) (l : GoInterface) : IProp GF :=
       {{ threadTok ∗ lessorEpoch γk l γl ε ∗ ⌜ε < n⌝ ∗ ⌜0 ≤ sint.Z d ∧ sint.Z d ≤ config.leaseDMax⌝ ∗
           lease.leaseLiveList γl q L ∗ ([∗list] id ∈ L, □ lease.lessorWp γl id n) ∗
           (lease.reachedBy X ∨ ⌜X ≤ 0⌝) ∗
-          □ (∀ τs : Rat, ∀ ms : Int, ∀ D : Int, lease.epochRec γl n τs ms D -∗ ⌜X ≤ τs⌝ -∗ lease.lessorWs γl n) }}
+          □ (∀ τs : Rat, ∀ ms : Int, lease.epochRec γl n τs ms (sint.Z d) -∗ ⌜X ≤ τs⌝ -∗ lease.lessorWs γl n) }}
         (App (Val #(methods li.ty go!"Promote" li.v)) (Val #d))
       {{ RET #(); threadTok ∗ lessorEpoch γk l γl n ∗ lease.leaseLiveList γl q L ∗
           (⌜lease.xS3 ∧ ¬ lease.leasesNoExpiry⌝ -∗

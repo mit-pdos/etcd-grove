@@ -366,9 +366,9 @@ theorem xhist_append_coreR (γl : GName) (γt : LessorTimeNames) (H : GMap w64 G
     (hren : x.kind = .renew → ∃ y ∈ h1, y.ep = x.ep) :
     lessorRdInv (GF := GF) γl ∗ lessorPinT γl γt ∗ ghostMapAuth γt.xh (1 : Qp).half H ∗
       monoListAuthOwn γh (1 : Qp).half h1 ∗ dghostVar γt.fz (DFrac.own (1 : Qp).half) f0 ∗
-      ghostMapAuth γt.es (1 : Qp).half Es0 ∗
-      (([∗list] y ∈ h1, ⌜entryOk y⌝ ∗ xAnchor y.a ∗ xPayload γl id y) -∗
-        ([∗list] y ∈ h1, ⌜entryOk y⌝ ∗ xAnchor y.a ∗ xPayload γl id y) ∗ xAnchor x.a ∗ xPayload γl id x ∗
+      ghostMapAuth γt.es (1 : Qp).half Es0 ∗ ▷ ttlRec γl id x.t ∗
+      (([∗list] y ∈ h1, ⌜entryOk y⌝ ∗ xAnchor y.a ∗ xPayload γl id y ∗ ttlRec γl id y.t) -∗
+        ([∗list] y ∈ h1, ⌜entryOk y⌝ ∗ xAnchor y.a ∗ xPayload γl id y ∗ ttlRec γl id y.t) ∗ xAnchor x.a ∗ xPayload γl id x ∗
         ⌜entryOk x ∧ (∀ S, Es0.lookup x.ep = some S → x.kind ≠ .grant → ∀ y, lastInEpoch h1 x.ep = some y →
             y.E ≤ x.E) ∧
           ∀ (τs : Rat) (ms D : Int), Es0.lookup x.ep = some (τs, ms, D) →
@@ -379,7 +379,7 @@ theorem xhist_append_coreR (γl : GName) (γt : LessorTimeNames) (H : GMap w64 G
         monoListLbOwn γh (h1 ++ [x]) ∗ dghostVar γt.fz (DFrac.own (1 : Qp).half) (none : Option w64) ∗
         ghostMapAuth γt.es (1 : Qp).half Es0 ∗ ⌜R⌝ := by
   unfold lessorRdInv
-  iintro ⟨⟨%γr, #HpR, -, -, #Hti⟩, #Hp, Hxh, Hm, Hfz, Hes0, Hx, Hns⟩
+  iintro ⟨⟨%γr, #HpR, -, -, #Hti⟩, #Hp, Hxh, Hm, Hfz, Hes0, #Httl, Hx, Hns⟩
   ihave %Eγ := lessorPinR_T γl γr γt $$ [$HpR $Hp]
   subst Eγ
   iinv Hti with Hb Hclose
@@ -434,7 +434,7 @@ theorem xhist_append_coreR (γl : GName) (γt : LessorTimeNames) (H : GMap w64 G
   -- the freeze lifted
   imod (dghostVar_update_halves (GF := GF) (none : Option w64) (lrnTime γr).fz f0 f0) $$ Hfz Hfz'
     with ⟨Hfz, Hfz'⟩
-  ihave Hr : ▷ (([∗list] y ∈ h1, ⌜entryOk y⌝ ∗ xAnchor y.a ∗ xPayload γl id y) ∗ xAnchor x.a ∗
+  ihave Hr : ▷ (([∗list] y ∈ h1, ⌜entryOk y⌝ ∗ xAnchor y.a ∗ xPayload γl id y ∗ ttlRec γl id y.t) ∗ xAnchor x.a ∗
       xPayload γl id x ∗
       ⌜entryOk x ∧ (∀ S, Es0.lookup x.ep = some S → x.kind ≠ .grant → ∀ y, lastInEpoch h1 x.ep = some y →
           y.E ≤ x.E) ∧
@@ -471,7 +471,7 @@ theorem xhist_append_coreR (γl : GName) (γt : LessorTimeNames) (H : GMap w64 G
         isplitl [Hl Ha Hpl]
         · iapply (BigSepL.bigSepL_snoc (PROP := IProp GF)).2
           iframe Hl
-          iframe Ha Hpl
+          iframe Ha Hpl Httl
           ipureintro; exact hx
         iapply (BigSepL.bigSepL_snoc (PROP := IProp GF)).2
         iframe Hsa
@@ -498,9 +498,9 @@ theorem xhist_append_core (γl : GName) (γt : LessorTimeNames) (H : GMap w64 GN
     (hren : x.kind = .renew → ∃ y ∈ h1, y.ep = x.ep) :
     lessorRdInv (GF := GF) γl ∗ lessorPinT γl γt ∗ ghostMapAuth γt.xh (1 : Qp).half H ∗
       monoListAuthOwn γh (1 : Qp).half h1 ∗ dghostVar γt.fz (DFrac.own (1 : Qp).half) f0 ∗
-      ghostMapAuth γt.es (1 : Qp).half Es0 ∗
-      (([∗list] y ∈ h1, ⌜entryOk y⌝ ∗ xAnchor y.a ∗ xPayload γl id y) -∗
-        ([∗list] y ∈ h1, ⌜entryOk y⌝ ∗ xAnchor y.a ∗ xPayload γl id y) ∗ xAnchor x.a ∗ xPayload γl id x ∗
+      ghostMapAuth γt.es (1 : Qp).half Es0 ∗ ▷ ttlRec γl id x.t ∗
+      (([∗list] y ∈ h1, ⌜entryOk y⌝ ∗ xAnchor y.a ∗ xPayload γl id y ∗ ttlRec γl id y.t) -∗
+        ([∗list] y ∈ h1, ⌜entryOk y⌝ ∗ xAnchor y.a ∗ xPayload γl id y ∗ ttlRec γl id y.t) ∗ xAnchor x.a ∗ xPayload γl id x ∗
         ⌜entryOk x ∧ (∀ S, Es0.lookup x.ep = some S → x.kind ≠ .grant → ∀ y, lastInEpoch h1 x.ep = some y →
             y.E ≤ x.E) ∧
           ∀ (τs : Rat) (ms D : Int), Es0.lookup x.ep = some (τs, ms, D) →
@@ -510,8 +510,8 @@ theorem xhist_append_core (γl : GName) (γt : LessorTimeNames) (H : GMap w64 GN
       |={E}=> ghostMapAuth γt.xh (1 : Qp).half H ∗ monoListAuthOwn γh (1 : Qp).half (h1 ++ [x]) ∗
         monoListLbOwn γh (h1 ++ [x]) ∗ dghostVar γt.fz (DFrac.own (1 : Qp).half) (none : Option w64) ∗
         ghostMapAuth γt.es (1 : Qp).half Es0 := by
-  iintro ⟨Hri, Hp, Hxh, Hm, Hfz, Hes0, Hx, Hns⟩
-  imod (xhist_append_coreR γl γt H id γh h1 x E hE hid f0 hfz Es0 True hpE hren) $$ [$Hri $Hp $Hxh $Hm $Hfz $Hes0 Hx Hns]
+  iintro ⟨Hri, Hp, Hxh, Hm, Hfz, Hes0, Httl, Hx, Hns⟩
+  imod (xhist_append_coreR γl γt H id γh h1 x E hE hid f0 hfz Es0 True hpE hren) $$ [$Hri $Hp $Hxh $Hm $Hfz $Hes0 $Httl Hx Hns]
     with ⟨Hxh, Hm, Hlb, Hfz, Hes0, -⟩
   · isplitl [Hx]
     · iintro Hl

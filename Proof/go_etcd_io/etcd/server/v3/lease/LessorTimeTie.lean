@@ -1125,7 +1125,8 @@ theorem xAnchor_mono_lt (a : w64 × Nat) :
     exact h
 
 theorem xPayload_grant (γl : GName) (id : w64) (x : XEntry) (hk : x.kind = .grant) :
-    xPayload (GF := GF) γl id x = iprop(∃ τ0 : Rat, ⌜τ0 ≤ (x.a.2 : Rat)⌝ ∗ lessorWg γl id x.ep τ0) := by
+    xPayload (GF := GF) γl id x = iprop(∃ τ0 : Rat, ⌜τ0 ≤ (x.a.2 : Rat) ∧
+      (xS3 → sint.Z x.a.1 + x.t * 1000000000 ≤ x.m)⌝ ∗ lessorWg γl id x.ep τ0) := by
   unfold xPayload; rw [hk]
 
 theorem xPayload_renew (γl : GName) (id : w64) (x : XEntry) (hk : x.kind = .renew) :
@@ -1156,12 +1157,13 @@ theorem lessorTimeMuT_grant (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id :
     (tt : Int) (ht0 : 0 ≤ tt) (ht : tt ≤ 946080000) (hs0 : 0 ≤ sint.Z a.s)
     (hstrip : xS3 → ¬ xvMono w →
       sint.Z a.mono - sint.Z a.s + addDurationSatZ 0 (ttlDurationZ tt) < 2 ^ 63 → xWall w)
-    (htw : xS3 → 0 ≤ sint.Z tw ∧ sint.Z tw ≤ 946080000) (τ0 : Rat) (hτ0 : τ0 ≤ (a.τ : Rat)) :
+    (htw : xS3 → 0 ≤ sint.Z tw ∧ sint.Z tw ≤ 946080000) (τ0 : Rat) (hτ0 : τ0 ≤ (a.τ : Rat))
+    (hnw : xS3 → sint.Z a.mono + sint.Z tw * 1000000000 ≤ m) :
     lessorRdInv (GF := GF) γl ∗ lessorTimeMuT γl M dc 1 ∗ epochHalf γl ε ∗ lessorWg γl id ε τ0 ∗
-      lsF go!"ttl" l ↦□ tw ∗ leaseAnchor (some a) ⊢
+      lsF go!"ttl" l ↦□ tw ∗ leaseAnchor (some a) ∗ ▷ ttlRec γl id (sint.Z tw) ⊢
       |={E}=> lessorTimeMuT γl (M.insert id l) dc 1 ∗ xexpFrag γl id 1 w ∗ epochHalf γl ε ∗
         ∃ h : List XEntry, xhistLb γl id (h ++ [grantEntry ε (a.mono, a.τ) m (sint.Z tw)]) := by
-  iintro ⟨#Hri, Hmu, Hhalf, #Hwg, #Htw, #Han⟩
+  iintro ⟨#Hri, Hmu, Hhalf, #Hwg, #Htw, #Han, #Httl⟩
   icases (leaseAnchor_xAnchor (GF := GF) a) $$ Han with ⟨#Hax, #Hsa⟩
   ihave %Hmo := xAnchor_mono_lt (GF := GF) (a.mono, a.τ) $$ Hax
   have hwall : xS3 → ¬ xvMono w → xWall w := fun hS => refresh_wall (Hmo hS).2 hs0 ht0 ht (hstrip hS)
@@ -1193,9 +1195,11 @@ theorem lessorTimeMuT_grant (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id :
   icases Hb with ⟨-, %h1, Hm, %Hφ1⟩
   iunfold epochEsMuW at Hes
   icases Hes with ⟨%Es0, Hes, %HEs0, %HW0, HeeM, #Hst⟩
+  ihave #Httlx : ▷ ttlRec (GF := GF) γl id (grantEntry ε (a.mono, a.τ) m (sint.Z tw)).t $$ []
+  · iexact Httl
   imod (xhist_append_core γl γt H id γh h1 (grantEntry ε (a.mono, a.τ) m (sint.Z tw)) E hE hid none (Or.inl rfl) Es0
       (fun h => by cases h) (fun h => by cases h))
-    $$ [$Hri $Hp $Hxh $Hm $Hfz $Hes] with ⟨Hxh, Hm, #Hlb, Hfz, Hes⟩
+    $$ [$Hri $Hp $Hxh $Hm $Hfz $Hes $Httlx] with ⟨Hxh, Hm, #Hlb, Hfz, Hes⟩
   · isplitl []
     · iintro Hl
       isplitl [Hl]
@@ -1206,7 +1210,7 @@ theorem lessorTimeMuT_grant (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id :
       · rw [xPayload_grant γl id (grantEntry ε (a.mono, a.τ) m (sint.Z tw)) rfl]
         iexists τ0
         isplitl []
-        · ipureintro; exact hτ0
+        · ipureintro; exact ⟨hτ0, hnw⟩
         · iexact Hwg
       ipureintro
       have g := grant_ok h1 ε (a.mono, a.τ) m (sint.Z tw)
@@ -1623,9 +1627,9 @@ theorem xhist_firstW (γl : GName) (γt : LessorTimeNames) (H : GMap w64 GName) 
   iunfold xhistOk at Hok
   icases Hok with ⟨>%Hpure, Hl, Hsa⟩
   ihave Hl := (later_mono (BigSepL.bigSepL_mem_acc (Φ := fun y => iprop(⌜entryOk y⌝ ∗ xAnchor (GF := GF) y.a ∗
-      xPayload γl id y)) hx0h)) $$ Hl
+      xPayload γl id y ∗ ttlRec γl id y.t)) hx0h)) $$ Hl
   icases Hl with ⟨Hx0, Hlacc⟩
-  icases Hx0 with ⟨Hx0e, #Hx0a, #Hpay⟩
+  icases Hx0 with ⟨Hx0e, #Hx0a, #Hpay, #Hx0t⟩
   ihave Hbs := Hacc $$ [Hi Hlacc Hx0e Hsa]
   · inext
     iexists h1
@@ -1636,7 +1640,7 @@ theorem xhist_firstW (γl : GName) (γt : LessorTimeNames) (H : GMap w64 GName) 
       · ipureintro; exact Hpure
       isplitl [Hlacc Hx0e]
       · iapply Hlacc
-        iframe Hx0e Hx0a Hpay
+        iframe Hx0e Hx0a Hpay Hx0t
       iexact Hsa
     ipureintro; exact Hslf
   ihave Hbs := (BigSepM.bigSepM_later (PROP := IProp GF)).2 $$ Hbs
@@ -1680,13 +1684,13 @@ theorem lessorTimeMuT_renew (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id :
     (hstrip : xS3 → ¬ xvMono w →
       sint.Z a.mono - sint.Z a.s + addDurationSatZ 0 (ttlDurationZ tt) < 2 ^ 63 → xWall w) (c : Nat) :
     lessorRdInv (GF := GF) γl ∗ lessorTimeMuF γl M dc id ∗ xexpFrag γl id 1 v ∗ lsF go!"ttl" l ↦□ tw ∗
-      leaseAnchor (some a) ∗ epochLb γl c ⊢
+      leaseAnchor (some a) ∗ epochLb γl c ∗ ▷ ttlRec γl id (sint.Z tw) ⊢
       |={E}=> lessorTimeMuT γl M dc 1 ∗ xexpFrag γl id 1 w ∗
         ∃ (ε : Nat) (x : XEntry) (h : List XEntry), xhistLb γl id (h ++ [x]) ∗
           ▷ (∃ k : Nat, lessorWv γl k [id] ε) ∗
           ⌜x.ep = ε ∧ x.kind = .renew ∧ x.m = m ∧ x.t = sint.Z tw ∧
             Clock.reachBound (a.mono, a.τ) m ≤ x.E ∧ c ≤ ε⌝ := by
-  iintro ⟨#Hri, Hmu, Hx, #Htw, #Han, #Hc⟩
+  iintro ⟨#Hri, Hmu, Hx, #Htw, #Han, #Hc, #Httl⟩
   icases (leaseAnchor_xAnchor (GF := GF) a) $$ Han with ⟨#Hax, #Hsa⟩
   ihave %Hmo := xAnchor_mono_lt (GF := GF) (a.mono, a.τ) $$ Hax
   have hwall : xS3 → ¬ xvMono w → xWall w := fun hS => refresh_wall (Hmo hS).2 hs0 ht0 ht (hstrip hS)
@@ -1731,20 +1735,22 @@ theorem lessorTimeMuT_renew (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id :
   obtain ⟨y, hy, hyep, hcase⟩ := hY
   have hyS : y ∈ segIn h1 ε := lastInEpoch_mem_segIn (by rw [← hyep]; exact lastInEpoch_of_getLast hy)
   imod (xhist_firstW γl γt H id γh h1 ε y hyS E hE hid) $$ [$Hri $Hp $Hxh $Hm] with ⟨Hxh, Hm, #Hwv⟩
+  ihave #Httlx : ▷ ttlRec (GF := GF) γl id (renewEntry ε y (a.mono, a.τ) m (sint.Z tw)).t $$ []
+  · iexact Httl
   imod (xhist_append_core γl γt H id γh h1 (renewEntry ε y (a.mono, a.τ) m (sint.Z tw)) E hE hid (some id)
       (Or.inr ⟨rfl, fun _ => ⟨y, hy, hyep⟩⟩) Es0 (fun h => by cases h)
       (fun _ => ⟨y, List.mem_of_getLast? hy, hyep⟩))
-    $$ [$Hri $Hp $Hxh $Hm $Hfz $Hes] with ⟨Hxh, Hm, #Hlb, Hfz, Hes⟩
+    $$ [$Hri $Hp $Hxh $Hm $Hfz $Hes $Httlx] with ⟨Hxh, Hm, #Hlb, Hfz, Hes⟩
   · isplitl []
     · iintro Hl
       icases (BigSepL.bigSepL_mem_acc (Φ := fun y => iprop(⌜entryOk y⌝ ∗ xAnchor (GF := GF) y.a ∗
-          xPayload γl id y)) (List.mem_of_getLast? hy)) $$ Hl with ⟨⟨%hyE, #Hya, #Hyp⟩, Hacc⟩
+          xPayload γl id y ∗ ttlRec γl id y.t)) (List.mem_of_getLast? hy)) $$ Hl with ⟨⟨%hyE, #Hya, #Hyp, #Hyt⟩, Hacc⟩
       ihave Hl := Hacc $$ []
       · isplitr
         · ipureintro; exact hyE
         isplitr
         · iexact Hya
-        iexact Hyp
+        iframe Hyp Hyt
       isplitl [Hl]
       · iexact Hl
       isplitr
@@ -1868,13 +1874,13 @@ theorem lessorTimeMuT_grantMint (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (
     (htw : xS3 → 0 ≤ sint.Z tw ∧ sint.Z tw ≤ 946080000)
     (hnw : xS3 → sint.Z a.mono + sint.Z tw * 1000000000 ≤ m) (τg : Rat) (hτg : τg ≤ (a.τ : Rat)) :
     lessorRdInv (GF := GF) γl ∗ lessorTimeMuT γl M dc 1 ∗ epochHalf γl ε ∗ lessorWg γl id ε τg ∗
-      lsF go!"ttl" l ↦□ tw ∗ leaseAnchor (some a) ⊢
+      lsF go!"ttl" l ↦□ tw ∗ leaseAnchor (some a) ∗ ▷ ttlRec γl id (sint.Z tw) ⊢
       |={E}=> lessorTimeMuT γl (M.insert id l) dc 1 ∗ xexpFrag γl id 1 w ∗ epochHalf γl ε ∗
         ∃ (n : Nat) (x : XEntry), renewTok γl id ε n x ∗ ⌜x.kind = .grant ∧ x.t = sint.Z tw ∧
           (xS3 → ∀ τ0 : Rat, τ0 ≤ (a.τ : Rat) →
             τ0 + ((sint.Z tw * 1000000000 : Int) : Rat) / (1 + Clock.rho) ≤ x.E)⌝ := by
   iintro H
-  imod (lessorTimeMuT_grant γl M dc id l tw ε w a m E hE hM hdc hw hm tt ht0 ht hs0 hstrip htw τg hτg) $$ H with
+  imod (lessorTimeMuT_grant γl M dc id l tw ε w a m E hE hM hdc hw hm tt ht0 ht hs0 hstrip htw τg hτg hnw) $$ H with
     ⟨Hmu, Hx, Hh, %h, #Hlb⟩
   ihave Hm := grantMint (GF := GF) γl id ε h tw (a.mono, a.τ) m hnw $$ Hlb
   imodintro
@@ -1893,7 +1899,7 @@ theorem lessorTimeMuT_renewMint (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (
       sint.Z a.mono - sint.Z a.s + addDurationSatZ 0 (ttlDurationZ tt) < 2 ^ 63 → xWall w) (c : Nat)
     (hnw : xS3 → sint.Z a.mono + sint.Z tw * 1000000000 ≤ m) :
     lessorRdInv (GF := GF) γl ∗ lessorTimeMuF γl M dc id ∗ xexpFrag γl id 1 v ∗ lsF go!"ttl" l ↦□ tw ∗
-      leaseAnchor (some a) ∗ epochLb γl c ⊢
+      leaseAnchor (some a) ∗ epochLb γl c ∗ ▷ ttlRec γl id (sint.Z tw) ⊢
       |={E}=> lessorTimeMuT γl M dc 1 ∗ xexpFrag γl id 1 w ∗
         ∃ (ε n : Nat) (x : XEntry), renewTok γl id ε n x ∗ ▷ (∃ k : Nat, lessorWv γl k [id] ε) ∗
           ⌜c ≤ ε ∧ x.t = sint.Z tw ∧
@@ -1926,13 +1932,13 @@ theorem lessorTimeMuT_renewKeepMint (γl : GName) (M : GMap w64 Loc) (dc : GoCha
     (hMl : M.lookup id = some l) (hdc : dc ≠ chan.nil) (hS : xS3) (hv : ¬ xvMono v)
     (ht0 : 0 ≤ sint.Z tw) (c : Nat) :
     lessorRdInv (GF := GF) γl ∗ lessorTimeMuF γl M dc id ∗ xexpFrag γl id 1 v ∗ lsF go!"ttl" l ↦□ tw ∗
-      leaseAnchor (some a) ∗ epochLb γl c ⊢
+      leaseAnchor (some a) ∗ epochLb γl c ∗ ▷ ttlRec γl id (sint.Z tw) ⊢
       |={E}=> lessorTimeMuT γl M dc 1 ∗ xexpFrag γl id 1 v ∗
         ∃ (ε n : Nat) (x : XEntry), renewTok γl id ε n x ∗ ▷ (∃ k : Nat, lessorWv γl k [id] ε) ∗
           ⌜c ≤ ε ∧ x.t = sint.Z tw ∧
           (xS3 → ∀ τ0 : Rat, τ0 ≤ (a.τ : Rat) →
             τ0 + ((sint.Z tw * 1000000000 : Int) : Rat) / (1 + Clock.rho) ≤ x.E)⌝ := by
-  iintro ⟨#Hri, Hmu, Hx, #Htw, #Han, #Hc⟩
+  iintro ⟨#Hri, Hmu, Hx, #Htw, #Han, #Hc, #Httl⟩
   icases (leaseAnchor_xAnchor (GF := GF) a) $$ Han with ⟨#Hax, #Hsa⟩
   ihave %Hmo := xAnchor_mono_lt (GF := GF) (a.mono, a.τ) $$ Hax
   iunfold lessorTimeMuF at Hmu
@@ -1973,20 +1979,22 @@ theorem lessorTimeMuT_renewKeepMint (γl : GName) (M : GMap w64 Loc) (dc : GoCha
     · exact ⟨y.m + (sint.Z tw - y.t) * 1000000000, by omega, by omega, by omega⟩
   have hyS : y ∈ segIn h1 ε := lastInEpoch_mem_segIn (by rw [← hyep]; exact lastInEpoch_of_getLast hy)
   imod (xhist_firstW γl γt H id γh h1 ε y hyS E hE hid) $$ [$Hri $Hp $Hxh $Hm] with ⟨Hxh, Hm, #Hwv⟩
+  ihave #Httlx : ▷ ttlRec (GF := GF) γl id (renewEntry ε y (a.mono, a.τ) m (sint.Z tw)).t $$ []
+  · iexact Httl
   imod (xhist_append_core γl γt H id γh h1 (renewEntry ε y (a.mono, a.τ) m (sint.Z tw)) E hE hid (some id)
       (Or.inr ⟨rfl, fun _ => ⟨y, hy, hyep⟩⟩) Es0 (fun h => by cases h)
       (fun _ => ⟨y, List.mem_of_getLast? hy, hyep⟩))
-    $$ [$Hri $Hp $Hxh $Hm $Hfz $Hes] with ⟨Hxh, Hm, #Hlb, Hfz, Hes⟩
+    $$ [$Hri $Hp $Hxh $Hm $Hfz $Hes $Httlx] with ⟨Hxh, Hm, #Hlb, Hfz, Hes⟩
   · isplitl []
     · iintro Hl
       icases (BigSepL.bigSepL_mem_acc (Φ := fun y => iprop(⌜entryOk y⌝ ∗ xAnchor (GF := GF) y.a ∗
-          xPayload γl id y)) (List.mem_of_getLast? hy)) $$ Hl with ⟨⟨%hyE, #Hya, #Hyp⟩, Hacc⟩
+          xPayload γl id y ∗ ttlRec γl id y.t)) (List.mem_of_getLast? hy)) $$ Hl with ⟨⟨%hyE, #Hya, #Hyp, #Hyt⟩, Hacc⟩
       ihave Hl := Hacc $$ []
       · isplitr
         · ipureintro; exact hyE
         isplitr
         · iexact Hya
-        iexact Hyp
+        iframe Hyp Hyt
       isplitl [Hl]
       · iexact Hl
       isplitr
@@ -2636,10 +2644,10 @@ theorem lessorTimeMuQ_promote (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (ε
     (hwall : C → xS3 → v ≠ xvForever → ¬ xvMono v → xWall v) (h0 : List XEntry) :
     lessorRdInv (GF := GF) γl ∗ lessorTimeMuQ γl M dc ε C τs D mb Dn ∗ xexpFrag γl id 1 v ∗
       lsF go!"ttl" l ↦□ tw ∗ globalAddr _root_.Perennial.time.startNano ↦□ s0 ∗ xAnchor a ∗ lessorWp γl id ε ∗
-      xhistLb γl id h0 ⊢
+      xhistLb γl id h0 ∗ ▷ ttlRec γl id (sint.Z tw) ⊢
       |={E}=> lessorTimeMuQ γl M dc ε C τs D mb' (fun k => k = id ∨ Dn k) ∗ xexpFrag γl id 1 v ∗
         ∃ h : List XEntry, xhistLb γl id (h ++ [x]) := by
-  iintro ⟨#Hri, Hmu, Hx, #Htw, #Hs0, #Hax, #Hwp, #Hlb0⟩
+  iintro ⟨#Hri, Hmu, Hx, #Htw, #Hs0, #Hax, #Hwp, #Hlb0, #Httl⟩
   iunfold lessorTimeMuQ at Hmu
   icases Hmu with ⟨%γt, %X, %H, %s, %T, #Hp, Hep, HX, %HXM, Hxh, Hhs, %HXH, %HPF, HT, #Hs, Hpt, Hfz, Hes⟩
   icombine Hs Hs0 gives %Es
@@ -2668,9 +2676,11 @@ theorem lessorTimeMuQ_promote (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (ε
     cases h : Es0.lookup ε with
     | none => rfl
     | some S => exact absurd (HEs0 ε S h) (Nat.lt_irrefl ε)
+  ihave #Httlx : ▷ ttlRec (GF := GF) γl id x.t $$ []
+  · rw [hxt]; iexact Httl
   imod (xhist_append_core γl γt H id γh h1 x E hE hid none (Or.inl rfl) Es0 (fun _ => by rw [hxe]; exact hfresh)
       (fun h => by rw [hxk] at h; cases h))
-    $$ [$Hri $Hp $Hxh $Hm $Hfz $Hes] with ⟨Hxh, Hm, #Hlb, Hfz, Hes⟩
+    $$ [$Hri $Hp $Hxh $Hm $Hfz $Hes $Httlx] with ⟨Hxh, Hm, #Hlb, Hfz, Hes⟩
   · isplitl []
     · iintro Hl
       isplitl [Hl]
@@ -3225,10 +3235,11 @@ theorem lessorTimeMuQ_repromote (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (
     (hwall : C → xS3 → v ≠ xvForever → ¬ xvMono v → xWall v)
     (hC3 : C → xS3) (hv0 : C → xvMono v0 ∧ sint.Z v0.2 + sint.Z s0 ≤ x.m) :
     lessorRdInv (GF := GF) γl ∗ lessorTimeMuQ γl M dc ε C τs D mb Dn ∗ xexpFrag γl id 1 v0 ∗
-      lsF go!"ttl" l ↦□ tw ∗ globalAddr _root_.Perennial.time.startNano ↦□ s0 ∗ xAnchor a ∗ lessorWp γl id ε ⊢
+      lsF go!"ttl" l ↦□ tw ∗ globalAddr _root_.Perennial.time.startNano ↦□ s0 ∗ xAnchor a ∗ lessorWp γl id ε ∗
+      ▷ ttlRec γl id (sint.Z tw) ⊢
       |={E}=> lessorTimeMuQ γl M dc ε C τs D mb' Dn ∗ xexpFrag γl id 1 v ∗
         ∃ h : List XEntry, xhistLb γl id (h ++ [x]) := by
-  iintro ⟨#Hri, Hmu, Hx, #Htw, #Hs0, #Hax, #Hwp⟩
+  iintro ⟨#Hri, Hmu, Hx, #Htw, #Hs0, #Hax, #Hwp, #Httl⟩
   iunfold lessorTimeMuQ at Hmu
   icases Hmu with ⟨%γt, %X, %H, %s, %T, #Hp, Hep, HX, %HXM, Hxh, Hhs, %HXH, %HPF, HT, #Hs, Hpt, Hfz, Hes⟩
   icombine Hs Hs0 gives %Es
@@ -3261,19 +3272,21 @@ theorem lessorTimeMuQ_repromote (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (
     cases h : Es0.lookup ε with
     | none => rfl
     | some S => exact absurd (HEs0 ε S h) (Nat.lt_irrefl ε)
+  ihave #Httlx : ▷ ttlRec (GF := GF) γl id x.t $$ []
+  · rw [hxt]; iexact Httl
   imod (xhist_append_coreR γl γt H id γh h1 x E hE hid none (Or.inl rfl) Es0 (C → z.E ≤ x.E)
       (fun _ => by rw [hxe]; exact hfresh) (fun h => by rw [hxk] at h; cases h))
-    $$ [$Hri $Hp $Hxh $Hm $Hfz $Hes] with ⟨Hxh, Hm, #Hlb, Hfz, Hes, %Hzx⟩
+    $$ [$Hri $Hp $Hxh $Hm $Hfz $Hes $Httlx] with ⟨Hxh, Hm, #Hlb, Hfz, Hes, %Hzx⟩
   · isplitl []
     · iintro Hl1
       icases (BigSepL.bigSepL_mem_acc (Φ := fun y => iprop(⌜entryOk y⌝ ∗ xAnchor (GF := GF) y.a ∗
-          xPayload γl id y)) (List.mem_of_getLast? hz)) $$ Hl1 with ⟨⟨%hzE, #Hza, #Hzp⟩, Hacc⟩
+          xPayload γl id y ∗ ttlRec γl id y.t)) (List.mem_of_getLast? hz)) $$ Hl1 with ⟨⟨%hzE, #Hza, #Hzp, #Hzt⟩, Hacc⟩
       ihave Hl1 := Hacc $$ []
       · isplitr
         · ipureintro; exact hzE
         isplitr
         · iexact Hza
-        iexact Hzp
+        iframe Hzp Hzt
       ihave %Hpair := xAnchor_pairOkX (GF := GF) z.a a $$ [$Hza $Hax]
       isplitl [Hl1]
       · iexact Hl1
@@ -3372,7 +3385,7 @@ second entry `y`'s bound and anchor (`entryOk`, `xAnchor`: the seal's `x.E ≤ �
 theorem xhist_entry_read (γl : GName) (id : w64) (h : List XEntry) (x y : XEntry) (τs : Rat) (ms D : Int)
     (E : CoPset) (hE : ↑lessorTimeN ⊆ E) (hx : x ∈ h) (hy : y ∈ h) :
     lessorRdInv (GF := GF) γl ∗ £ 1 ∗ xhistLb γl id h ∗ epochRec γl x.ep τs ms D ⊢
-      |={E}=> ⌜entryOk y⌝ ∗ xAnchor y.a ∗ xPayload γl id x ∗
+      |={E}=> ⌜entryOk y⌝ ∗ xAnchor y.a ∗ xPayload γl id x ∗ ttlRec γl id x.t ∗ ttlRec γl id y.t ∗
         (⌜x.kind ≠ .promote⌝ ∨ epochStart γl x.ep τs ms D) := by
   unfold lessorRdInv xhistLb epochRec
   iintro ⟨⟨%γr, #HpR, -, -, #Hti⟩, Hlc, ⟨%γt, %γh, #Hp, #He, #Hlb⟩, ⟨%γt2, #Hp2, #HS⟩⟩
@@ -3396,13 +3409,13 @@ theorem xhist_entry_read (γl : GName) (id : w64) (h : List XEntry) (x y : XEntr
   iunfold xhistOk at Hok
   icases Hok with ⟨%Hok1, Hl, Hsa⟩
   icases (BigSepL.bigSepL_mem_acc (Φ := fun y => iprop(⌜entryOk y⌝ ∗ xAnchor (GF := GF) y.a ∗
-      xPayload γl id y)) hxc) $$ Hl with ⟨⟨%hxE, #Hxa, #Hxp⟩, Hlacc⟩
+      xPayload γl id y ∗ ttlRec γl id y.t)) hxc) $$ Hl with ⟨⟨%hxE, #Hxa, #Hxp, #Hxt⟩, Hlacc⟩
   ihave Hl := Hlacc $$ []
-  · iframe Hxa Hxp; ipureintro; exact hxE
+  · iframe Hxa Hxp Hxt; ipureintro; exact hxE
   icases (BigSepL.bigSepL_mem_acc (Φ := fun y => iprop(⌜entryOk y⌝ ∗ xAnchor (GF := GF) y.a ∗
-      xPayload γl id y)) hyc) $$ Hl with ⟨⟨%hyE, #Hya, #Hyp⟩, Hlacc⟩
+      xPayload γl id y ∗ ttlRec γl id y.t)) hyc) $$ Hl with ⟨⟨%hyE, #Hya, #Hyp, #Hyt⟩, Hlacc⟩
   ihave Hl := Hlacc $$ []
-  · iframe Hya Hyp; ipureintro; exact hyE
+  · iframe Hya Hyp Hyt; ipureintro; exact hyE
   icases (BigSepL.bigSepL_mem_acc (Φ := fun y => xStartA (GF := GF) Es y) hxc) $$ Hsa with ⟨#Hxs, Hsacc⟩
   ihave Hsa := Hsacc $$ Hxs
   ihave Hbs := Hacc $$ [Hi Hl Hsa]
@@ -3418,7 +3431,7 @@ theorem xhist_entry_read (γl : GName) (id : w64) (h : List XEntry) (x y : XEntr
   imodintro
   isplitr
   · ipureintro; exact hyE
-  iframe Hya Hxp
+  iframe Hya Hxp Hxt Hyt
   iunfold xStartA at Hxs
   icases Hxs with (%hn | ⟨%τs', %ms', %D', %a, %ha, #Ha⟩)
   · rcases hn with hn | hn
@@ -3444,11 +3457,12 @@ theorem lessorTimeMuT_sealP (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q qv
         globalAddr _root_.Perennial.time.startNano ↦□ s0 ∗ xClockPast (sint.Z v.2 + sint.Z s0) ⊢
       |={E}=> lessorTimeMuT γl M dc q ∗ xexpFrag γl id qv v ∗
         ∃ (ε : Nat) (x : XEntry) (h : List XEntry), ⌜c ≤ ε⌝ ∗ sealed γl id ε (segIdx h ε) x ∗ xhistLb γl id h ∗
-          ⌜lastInEpoch h ε = some x ∧ x.m = sint.Z v.2 + sint.Z s0⌝ ∗ ⌜entryOk x⌝ ∗ xAnchor x.a ∗
+          ⌜lastInEpoch h ε = some x ∧ x.m = sint.Z v.2 + sint.Z s0⌝ ∗ ⌜entryOk x⌝ ∗ xAnchor x.a ∗ ttlRec γl id x.t ∗
           ∃ (τs : Rat) (ms D : Int) (x0 : XEntry), epochRec γl ε τs ms D ∗ ⌜segFirst h ε = some x0⌝ ∗
             ((⌜x0.kind = .promote ∧ firstInEpoch h ε = some x0 ∧ floorOk τs D x⌝ ∗ □ lessorWp γl id ε ∗
                 epochStart γl ε τs ms D) ∨
-              (∃ τ0 : Rat, ⌜x0.kind = .grant ∧ τ0 ≤ (x0.a.2 : Rat)⌝ ∗ □ lessorWg γl id ε τ0)) := by
+              (∃ τ0 : Rat, ⌜x0.kind = .grant ∧ τ0 ≤ (x0.a.2 : Rat) ∧
+                  (xS3 → sint.Z x0.a.1 + x0.t * 1000000000 ≤ x0.m)⌝ ∗ □ lessorWg γl id ε τ0 ∗ ttlRec γl id x0.t)) := by
   iintro ⟨#Hri, Hlc, Hmu, Hx, #Hc, #Hs0, #Hcp⟩
   imod (lessorTimeMuT_seal γl M dc q qv id v s0 c E hE hS hv hnx h62) $$ [$Hri $Hmu $Hx $Hc $Hs0 $Hcp] with
     ⟨Hmu, Hx, %ε, %x, %h, %hcε, #Hsl, #Hlb, %hl, %τs, %ms, %D, %x0, #Hrec, %hx0⟩
@@ -3461,7 +3475,7 @@ theorem lessorTimeMuT_sealP (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q qv
   · rw [hx0e]; iexact Hrec
   have hxh : x ∈ h := (List.mem_filter.1 (List.mem_of_getLast? hl.1)).1
   imod (xhist_entry_read γl id h x0 x τs ms D E hE hx0h hxh) $$ [$Hri $Hlc $Hlb $Hrec'] with
-    ⟨%hxE, #Hxa, #Hpl, Hst⟩
+    ⟨%hxE, #Hxa, #Hpl, #Ht0, #Htx, Hst⟩
   imodintro
   iframe Hmu Hx
   iexists ε, x, h
@@ -3472,6 +3486,8 @@ theorem lessorTimeMuT_sealP (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q qv
   · ipureintro; exact hl
   isplitr
   · ipureintro; exact hxE
+  isplitr
+  · iexact Htx
   iexists τs, ms, D, x0
   iframe Hrec
   isplitr
@@ -3479,15 +3495,18 @@ theorem lessorTimeMuT_sealP (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q qv
   rcases hk with hk | ⟨hk, hfi⟩
   · iright
     have e : xPayload (GF := GF) γl id x0 =
-        iprop(∃ τ0 : Rat, ⌜τ0 ≤ (x0.a.2 : Rat)⌝ ∗ lessorWg γl id ε τ0) := by
+        iprop(∃ τ0 : Rat, ⌜τ0 ≤ (x0.a.2 : Rat) ∧ (xS3 → sint.Z x0.a.1 + x0.t * 1000000000 ≤ x0.m)⌝ ∗ lessorWg γl id ε τ0) := by
       unfold xPayload; rw [hk, hx0e]
-    ihave #Hw : (∃ τ0 : Rat, ⌜τ0 ≤ (x0.a.2 : Rat)⌝ ∗ lessorWg (GF := GF) γl id ε τ0) $$ [Hpl]
+    ihave #Hw : (∃ τ0 : Rat, ⌜τ0 ≤ (x0.a.2 : Rat) ∧ (xS3 → sint.Z x0.a.1 + x0.t * 1000000000 ≤ x0.m)⌝ ∗
+        lessorWg (GF := GF) γl id ε τ0) $$ [Hpl]
     · rw [← e]; iexact Hpl
     icases Hw with ⟨%τ0, %hτ0, #Hw⟩
     iexists τ0
     isplitr
-    · ipureintro; exact ⟨hk, hτ0⟩
-    imodintro; iexact Hw
+    · ipureintro; exact ⟨hk, hτ0.1, hτ0.2⟩
+    isplitr
+    · imodintro; iexact Hw
+    iexact Ht0
   · ileft
     icases Hst with (%hn | #Hst)
     · exact absurd hk hn

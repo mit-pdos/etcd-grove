@@ -605,7 +605,7 @@ theorem lease.lessor.Renew.wp_proof
                 (sint.Z (if _root_.Perennial.time.Time.after ne e then ne else e).ext' + sint.Z ra.s) ⊤
                 (fun _ _ => CoPset.mem_full) hM' hdc hS (fun h => absurd hem h) hw hlater
                 (by rw [if_pos hwm]; rfl) (sint.Z t) Htc.1 Htc.2 hs0 (fun _ h => absurd hwm h) c hnw)
-              $$ [$Hrdi $Hf $Hxe $Httl $Hra $Hc] with ⟨Htm, Hxe, Hmint⟩
+              $$ [$Hrdi $Hf $Hxe $Httl $Hra $Hc $HtR] with ⟨Htm, Hxe, Hmint⟩
             imod (renew_mintPost (GF := GF) γl id oτ0 c t ra.τ Hτ) $$ [$Hlc $Hmint $HtR] with Hmint
             imodintro
             iframe
@@ -626,7 +626,7 @@ theorem lease.lessor.Renew.wp_proof
                   (sint.Z (if _root_.Perennial.time.Time.after ne e then ne else e).ext' + sint.Z ra.s) ⊤
                   (fun _ _ => CoPset.mem_full) hM' hdc hS (fun _ => hW) hw (fun h => absurd h hem)
                   (by rw [if_pos hwm]; rfl) (sint.Z t) Htc.1 Htc.2 hs0 (fun _ h => absurd hwm h) c hnw)
-                $$ [$Hrdi $Hf $Hxe $Httl $Hra $Hc] with ⟨Htm, Hxe, Hmint⟩
+                $$ [$Hrdi $Hf $Hxe $Httl $Hra $Hc $HtR] with ⟨Htm, Hxe, Hmint⟩
               imod (renew_mintPost (GF := GF) γl id oτ0 c t ra.τ Hτ) $$ [$Hlc $Hmint $HtR] with Hmint
               imodintro
               iframe
@@ -634,7 +634,7 @@ theorem lease.lessor.Renew.wp_proof
               rw [if_neg haf]
               imod (lessorTimeMuT_renewKeepMint (GF := GF) γl M dc id l' t (xv e) ra ⊤
                   (fun _ _ => CoPset.mem_full) hM' hdc hS hem Htc.1 c)
-                $$ [$Hrdi $Hf $Hxe $Httl $Hra $Hc] with ⟨Htm, Hxe, Hmint⟩
+                $$ [$Hrdi $Hf $Hxe $Httl $Hra $Hc $HtR] with ⟨Htm, Hxe, Hmint⟩
               imod (renew_mintPost (GF := GF) γl id oτ0 c t ra.τ Hτ) $$ [$Hlc $Hmint $HtR] with Hmint
               imodintro
               iframe

@@ -130,8 +130,12 @@ theorem EtcdServer.leasePromote.wp_proof
   · iframe #
   (try wp_auto)
   ihave #HP := HPromote $$ %(config.leaseD x) %γl %ε %(uint.nat index) %q %L %X
+  -- (#90 pg91, ledger pg90 U3) the start pin's fact at the lessor's `D`, `config.leaseD x`'s (`srvLeaseClaimInv`)
+  ihave #HWsD : iprop(□ (∀ τs : Rat, ∀ ms : Int, lease.epochRec (GF := GF) γl (uint.nat index) τs ms
+      (sint.Z (config.leaseD x)) -∗ ⌜X ≤ τs⌝ -∗ lease.lessorWs γl (uint.nat index))) $$ []
+  · rw [Hxok.2]; iexact HWs
   wp_apply HP $$ [$Htk $Hep $HLL] as ⟨Htk, Hep, HLL, Hrec⟩
-  · iframe HWp HX HWs
+  · iframe HWp HX HWsD
     isplitr
     · ipureintro; exact Hn.1
     ipureintro; exact config.leaseD_range x Hxok.1

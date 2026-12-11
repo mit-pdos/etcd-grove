@@ -1155,11 +1155,21 @@ instance xClockPast_persistent (m : Int) : Persistent (xClockPast (GF := GF) m) 
   refine BI.exists_persistent (h := fun hX => ?_) _
   infer_instance
 
+/-- **S3, the clock's step restriction, as one proposition** (lease timing stage B, r7; coordinator-E #84
+7532176176 Q1): every reading of the program's clock satisfies `Clock.ReadingCond` (`ClockStepSat`), stated
+without the clock's instances in scope, for every semantics of the clock the program has (`HasExt` pins it,
+`HasExt.sem_eq`: at the instances in scope it is `ClockStepSat ReadingCond`, `xS3_iff`). The one hypothesis
+`Remaining`'s and `expired`'s posts (`remainingOf`, `remainingAt`) and the expiry tie are conditional on. -/
+def xS3 : Prop :=
+  ∀ (S : ExtSemantics clockExt) [ClockSemOk] [HasExt clockExt], ClockStepSat Clock.ReadingCond
+
 /-- **An entry's payload**: a grant entry of epoch `ε` carries `Wg γl id ε τ0` at a bound `τ0` of its reading's real
-time (#90 pg89, ledger pg85 G1), a promote entry `Wp γl id ε`. -/
+time (#90 pg89, ledger pg85 G1) and (#90 pg91, ledger pg90 U1) under S3 its deadline `Grant`'s `hnw` (its reading's
+monotonic value plus its TTL at most `m`), a promote entry `Wp γl id ε`. -/
 def xPayload (γl : GName) (id : w64) (x : XEntry) : IProp GF :=
   match x.kind with
-  | .grant => iprop(∃ τ0 : Rat, ⌜τ0 ≤ (x.a.2 : Rat)⌝ ∗ lessorWg γl id x.ep τ0)
+  | .grant => iprop(∃ τ0 : Rat, ⌜τ0 ≤ (x.a.2 : Rat) ∧ (xS3 → sint.Z x.a.1 + x.t * 1000000000 ≤ x.m)⌝ ∗
+      lessorWg γl id x.ep τ0)
   | .promote => lessorWp γl id x.ep
   | .renew => iprop(True)
 
@@ -1192,7 +1202,8 @@ the payload; (#90 r29) a `.promote` entry's recorded start anchored, `xStartA`).
 def xhistOk (γl : GName) (id : w64) (h : List XEntry) (Es : GMap Nat (Rat × Int × Int)) : IProp GF :=
   iprop(⌜epochMonoS Es h ∧ (∀ (ε : Nat) (τs : Rat) (ms D : Int), Es.lookup ε = some (τs, ms, D) →
       epochFloor h ε τs D) ∧ epochFirstOk h⌝ ∗
-    ([∗list] x ∈ h, ⌜entryOk x⌝ ∗ xAnchor x.a ∗ xPayload γl id x) ∗ [∗list] x ∈ h, xStartA Es x)
+    ([∗list] x ∈ h, ⌜entryOk x⌝ ∗ xAnchor x.a ∗ xPayload γl id x ∗ ttlRec γl id x.t) ∗
+    [∗list] x ∈ h, xStartA Es x)
 
 /-- The namespace of the lessor's time invariant. -/
 def lessorTimeN : Namespace := nroot .@ "lessor_time"
@@ -1321,14 +1332,6 @@ end defs
 
 section tieDefs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
-
-/-- **S3, the clock's step restriction, as one proposition** (lease timing stage B, r7; coordinator-E #84
-7532176176 Q1): every reading of the program's clock satisfies `Clock.ReadingCond` (`ClockStepSat`), stated
-without the clock's instances in scope, for every semantics of the clock the program has (`HasExt` pins it,
-`HasExt.sem_eq`: at the instances in scope it is `ClockStepSat ReadingCond`, `xS3_iff`). The one hypothesis
-`Remaining`'s and `expired`'s posts (`remainingOf`, `remainingAt`) and the expiry tie are conditional on. -/
-def xS3 : Prop :=
-  ∀ (S : ExtSemantics clockExt) [ClockSemOk] [HasExt clockExt], ClockStepSat Clock.ReadingCond
 
 /-- **The expiry words `v` carry a monotonic reading**: the wall word's `hasMonotonic` flag (`Time.hasMono`). -/
 def xvMono (v : w64 × w64) : Prop := v.1 &&& W64 9223372036854775808 ≠ W64 0

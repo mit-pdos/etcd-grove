@@ -37153,4 +37153,6 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   keeps the guard; pass-throughs from pg58: `promote_finishQ`, `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`,
   `leasePromote.spec`, `ApplyLeasePrimary`, `srvLessorEpoch`'s primary arm).
 - **Status:** stopped (pg90) before any Lean edit; `lease-promise-ghost/2026-12-10` at `786a4981ce` plus this notes commit.
-- **Decision:** pending.
+- **Decision:** APPROVED by E (#84 7618348204): U1-U3 as proposed; U4 = (a), the exclusive "grant once" pin `Wo` (one per
+  `.grant` history entry, held by the lessor's history, taken by `Grant.spec`; the server's `Wo` is an exclusive element of a
+  new `KVNames.lt` field map, minted once per id at the revocable grant's commit).
