@@ -10,7 +10,7 @@ What it takes as hypotheses, not from `compDiskF` (so that the comp boot's assem
 - the lifecycle's tie at the member's stage, `freshTie cl.C d b` (gap 2: the carry gives a `b'` with the tie, which the
   member moves the lifecycle to only behind the `.none` guard);
 - the snapshot directory's map authority at `c.γd`, whole and empty (gap 1: `compDiskF` has no `snapLoc = some c.γd`),
-  which refutes received images (`d.snaps = ∅`) and is handed back;
+  handed back (D26 (b) D4, #92 7609291060, 2026-12-11: with `d.snaps` gone it refutes nothing here; D6 revisits it);
 - the whole call permission of the data directory's key (`compLeft_split`'s first arm, `dataCodeF`'s), which refutes
   `dataIdleFresh`'s third arm (`member/snap` left by a crash: its `dataSnapCall` holds a share of the same key). That
   arm, `compLeft_split`'s spine arm, is `dataBootF_snapLeft` (#92 "gap 4": the store at `.first`'s leftover body
@@ -47,66 +47,6 @@ theorem touchLeft_touchP' (h : NamesH) : touchLeft (GF := GF) h ⊢ ⌜touchP (f
   · ipureintro; exact .inl h0
   · ipureintro; exact .inr ⟨i, hi⟩
 
-/-- **No received image against the empty map authority** (`compX.unborn`'s left arm): the carry's images are each
-saved at `c.γd` (`dataSnapsC`), so with the authority whole at `∅` there are none; the authority is kept. -/
-theorem dataSnapsC_empty (c : DataN) (d : DataAbs) :
-    ghostMapAuth (GF := GF) c.γd 1 (∅ : GMap w64 Unit) ∗ dataSnapsC c d ⊢
-      ghostMapAuth c.γd 1 (∅ : GMap w64 Unit) ∗ ⌜d.snaps = ∅⌝ ∗
-        ∃ S : GMap w64 backend.Data, ghostMapAuth c.γs 1 S := by
-  unfold dataSnapsC
-  by_cases h : d.snaps = ∅
-  · iintro ⟨Ha, (⟨%S, HS, -, -⟩ | ⟨-, HS⟩)⟩
-    · iframe Ha; isplitr; · ipureintro; exact h
-      iexists S; iexact HS
-    · iframe Ha; isplitr; · ipureintro; exact h
-      iexists ∅; iexact HS
-  · have hk : ∃ k, d.snaps !! k ≠ none := by
-      rw [GMap.mapEmpty] at h
-      exact Classical.not_forall.1 h
-    obtain ⟨k, hk⟩ := hk
-    obtain ⟨v, hv⟩ := Option.ne_none_iff_exists'.1 hk
-    iintro ⟨Ha, (⟨%S, -, -, Hm⟩ | ⟨%he, -⟩)⟩
-    · ihave Hk := (BigSepM.bigSepM_lookup (Φ := fun (i : w64) (_D : backend.Data) => snapSaved (GF := GF) c.γd i)
-        hv) $$ Hm
-      iunfold snapSaved at Hk
-      ihave %hl := ghost_map_lookup $$ Ha Hk
-      exfalso
-      simp at hl
-    · iexfalso; ipureintro; exact h he
-
-/-- The `db` row of a first start before `member/snap` is made: no file, the data `∅`. -/
-theorem dataDbFirst_noSnap (c : DataN) (g : DataG) (blank : Bool) (ms : DataSub) (n : Nat)
-    (h : DataSub.snapMade ms = false) :
-    dghostVar (GF := GF) g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗
-      (∃ J i0 : Ino, dataView g (.first, J, i0)) ⊢ dataDbFirst c g blank ms n ∅ := by
-  rcases ms with _ | ⟨jm, cm, _ | ⟨js, hs⟩⟩
-  · simp only [dataDbFirst]
-    iintro ⟨Hk, Hv⟩; iframe Hk Hv
-  · simp only [dataDbFirst]
-    iintro ⟨Hk, Hv⟩; iframe Hk Hv
-  · simp [DataSub.snapMade] at h
-
-end helpers
-
-section bootF
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
-variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
-variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
-variable [Sf : ExtSemantics fsExt] [Of : FsSemOk] [Hf : HasExt fsExt] [go.BasicIntoValInj]
-variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
-
-/-- A root's whole call permission excludes any other share of its key. -/
-theorem osCallPerm_one_excl (L : GooseLocalGS GF) (r : GoString) (q : Qp) :
-    osCallPerm (L := L) r 1 ∗ osCallPerm (L := L) r q ⊢ False := by
-  iintro H
-  ihave H := (osCallPerm_split (L := L) r 1 q).2 $$ H
-  ihave %hv := osCallPerm_valid (L := L) r (1 + q) $$ H
-  exfalso
-  have hq := q.2
-  rw [Qp.le_iff] at hv
-  simp only [Qp.val_add, Qp.val_one] at hv
-  grind
-
 /-- **The data store allocated at `first`** (`dataBootF`; see the file header): from the idle directory and the carry
 of a fresh member (`dataIdleFresh`'s first two arms: no `member`, or `member` without `snap`; the third is refuted by
 the whole call permission), the store at `.first` with the generation's names (`g.γbn`/`g.γpn`/`g.γwt` the WAL store's)
@@ -140,7 +80,7 @@ theorem dataBootF (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : DataAb
   -- the carry: the lifecycle's half (at the member's stage), the payload left, the floor at `0`, the images
   iunfold dataCarry at Hcarry
   isimp only [Bool.false_eq_true, ↓reduceIte] at Hcarry
-  icases Hcarry with ⟨⟨⟨%b0, Hf0, %_hb0⟩, HKL⟩, ⟨%x, Hx, %hx⟩, HsC⟩
+  icases Hcarry with ⟨⟨⟨%b0, Hf0, %_hb0⟩, HKL⟩, %x, Hx, %hx⟩
   have hx0 : x = 0 := hx.2.2 (by trivial)
   subst hx0
   iunfold dataFresh at Hf0 Hfm
@@ -148,8 +88,6 @@ theorem dataBootF (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : DataAb
   obtain ⟨-, hbb⟩ := hbb
   injection hbb with hbb
   subst b0
-  icases dataSnapsC_empty c d $$ [Hauth HsC] with ⟨Hauth, %hsn, HS⟩
-  · iframe Hauth HsC
   -- the rows: the data directory's (and `member`'s) claims in halves, the shape at the bound `0`; `member/snap`
   -- refuted by the whole call permission
   ihave Hrows : iprop(∃ (cd : DirCl) (ms : DataSub), ⌜dataLeftHA jd cd ms 0 false ∧ dataMsTie jd cd ms ∧
@@ -278,7 +216,7 @@ theorem dataBootF (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : DataAb
       iapply BigSepM.bigSepM_empty.2; iempintro
   -- the store, at `first`
   imod inv_alloc dataN E iprop(dataRep c cl g ∨ (crashed (hC := (atCtxD L).goose_crashGS) ∗ token γt))
-    $$ [Ha1 Hf0 HKL Hwt Hx Htk1 Htk2 Hlt Hcd Hsub Hlb Hdr1 Hk1 Hv1 Hps1 HS Hdb Hdt Hrt] with #Hst
+    $$ [Ha1 Hf0 HKL Hwt Hx Htk1 Htk2 Hlt Hcd Hsub Hlb Hdr1 Hk1 Hv1 Hps1 Hdb Hdt Hrt] with #Hst
   · inext
     ileft
     iunfold dataRep
@@ -290,7 +228,7 @@ theorem dataBootF (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : DataAb
     iexists false, jd, cd, ms, 0, ∅, b
     isplitr
     · ipureintro
-      exact ⟨.inl ⟨hdb0, .inl hpend⟩, fun _ _ _ => .inl hdb0, hsn⟩
+      exact ⟨.inl ⟨hdb0, .inl hpend⟩, fun _ _ _ => .inl hdb0⟩
     isplitl [Hf0]; · iunfold dataFresh; iexact Hf0
     isplitl [HKL Hwt]
     · iunfold dataFirstLife; ileft
@@ -316,13 +254,10 @@ theorem dataBootF (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : DataAb
     · iapply dataDbFirst_noSnap c g false ms 0 hsm
       iframe Hk1
       iexists jd, jd; iunfold dataView; iexact Hv1
-    isplitl [Hps1 HS]
+    isplitl [Hps1]
     · rw [hsm]
       simp only [dataSnapsB, Bool.false_eq_true, ↓reduceIte]
-      isplitr; · ipureintro; exact hsn
-      isplitl [Hps1]
-      · iunfold dataPinNone; iexact Hps1
-      iexact HS
+      iunfold dataPinNone; iexact Hps1
     iexists ((∅ : backend.Data), (∅ : backend.Data))
     iframe Hdb
     iexists ((0, (∅ : backend.Data)) : Nat × backend.Data)
@@ -455,7 +390,7 @@ theorem dataBootF_snapLeft (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d
   -- the carry: the lifecycle's half (at the member's stage), the payload left, the floor at `0`, the images
   iunfold dataCarry at Hcarry
   isimp only [Bool.false_eq_true, ↓reduceIte] at Hcarry
-  icases Hcarry with ⟨⟨⟨%b0, Hf0, %_hb0⟩, HKL⟩, ⟨%x, Hx, %hx⟩, HsC⟩
+  icases Hcarry with ⟨⟨⟨%b0, Hf0, %_hb0⟩, HKL⟩, %x, Hx, %hx⟩
   have hx0 : x = 0 := hx.2.2 (by trivial)
   subst hx0
   iunfold dataFresh at Hf0 Hfm
@@ -463,8 +398,6 @@ theorem dataBootF_snapLeft (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d
   obtain ⟨-, hbb⟩ := hbb
   injection hbb with hbb
   subst b0
-  icases dataSnapsC_empty c d $$ [Hauth HsC] with ⟨Hauth, %hsn, HS⟩
-  · iframe Hauth HsC
   -- fresh names
   imod ghostVar_alloc (GF := GF) (((∅ : backend.Data), (∅ : backend.Data)) : backend.Data × backend.Data)
     with ⟨%γdb, Hdb⟩
@@ -513,7 +446,7 @@ theorem dataBootF_snapLeft (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d
       iapply BigSepM.bigSepM_empty.2; iempintro
   -- the store, at `first`, the leftover body
   imod inv_alloc dataN E iprop(dataRep c cl g ∨ (crashed (hC := (atCtxD L).goose_crashGS) ∗ token γt))
-    $$ [Ha1 Hf0 HKL Hwt Hx Htk1 Htk2 Hlt Hdbn Hdbi Hna Hdr Hk1 Hv1 Hps1 HS Hdb Hdt Hrt] with #Hst
+    $$ [Ha1 Hf0 HKL Hwt Hx Htk1 Htk2 Hlt Hdbn Hdbi Hna Hdr Hk1 Hv1 Hps1 Hdb Hdt Hrt] with #Hst
   · inext
     ileft
     iunfold dataRep
@@ -525,7 +458,7 @@ theorem dataBootF_snapLeft (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d
     iunfold dataFirstLeft
     iexists blank, jd0, js, hs, b
     isplitr
-    · ipureintro; exact ⟨hpend, hsn, hjd, hrw, hclean, hlen, hss⟩
+    · ipureintro; exact ⟨hpend, hjd, hrw, hclean, hlen, hss⟩
     isplitl [Hf0]; · iunfold dataFresh; iexact Hf0
     isplitl [HKL Hwt]
     · iunfold dataFirstLife; ileft
@@ -546,12 +479,9 @@ theorem dataBootF_snapLeft (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d
     iframe Hdbn Hdbi Hna Hk1
     isplitl [Hdr]; · iexists _; iexact Hdr
     isplitl [Hv1]; · iexists jd0, jd0; iunfold dataView; iexact Hv1
-    isplitl [Hps1 HS]
+    isplitl [Hps1]
     · simp only [dataSnapsB, Bool.false_eq_true, ↓reduceIte]
-      isplitr; · ipureintro; exact hsn
-      isplitl [Hps1]
-      · iunfold dataPinNone; iexact Hps1
-      iexact HS
+      iunfold dataPinNone; iexact Hps1
     iexists ((∅ : backend.Data), (∅ : backend.Data))
     iframe Hdb
     iexists ((0, (∅ : backend.Data)) : Nat × backend.Data)
