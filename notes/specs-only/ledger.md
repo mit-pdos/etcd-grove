@@ -32805,8 +32805,14 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   wal.crashImageR cl S σ0`, (reopen) `∃ S γtk, brHInv cl S h γH γtk ∗ brSView cl S`; `brSView cl S` is the persistent part
   of `raftState_logViewE`'s post (without its `Pairwise` conjunct), taken at the shot. Polarity: the slot's provider owes
   more (`s0_brSlotAcc`), code gets more; the takers' texts are unchanged. No axiom names these defs.
-- **Decision:** posted by the lead (#92); E OK K1 and K2's shape (#92 7616850091). `brRecTie`'s restated text
-  (7616867854) awaits E.
+  (brRecTie) after K2 its only row is case (B)'s record certificate, the rest coming from the pre (`srvCIPair`), the
+  kit's view (`□ srvRtCert`) and (open)'s handouts: `brRecTie cl σ i t D := □ ∀ cs, ⌜σ.commit < uint.nat i ∧
+  ¬ catchUpInLogσ σ (uint.nat i) t ∧ v3ConfStateIs D cs⌝ -∗ snapshotValid cl (SnapshotM.mk [] (catchUpMeta cs i t))`
+  (premise naming the case-(B) branch: weakest for the caller; open under (1′), hsc-laws Q3). (WIP, to E) (open) also
+  takes `£ 1` (raft's state is under the slot's later and not timeless; `raftState_logViewE` needs it), so
+  `bootRestartS.kept`/`.recover`'s pre carries one.
+- **Decision:** posted by the lead (#92); E OK K1 and K2's shape (#92 7616850091), brRecTie and K2's exact output
+  (#92 7616905037). (open)'s `£ 1`: pending E.
 ### 2026-12-11 #92 P-SlotR (a)-(c) (the restart arm's mark; branch `d4-hsc-slotr/2026-12-11`)
 - **Spec:** `s0Arm2At` (S0Witness, arm (ii) at `S`), `s0_allocII`'s post; S2's compK `.crashed` lent row (text shape).
 - **Defect:** `compLendR`'s give (the restart's `rnRestartLendK`, second part) must close the slot at arm (i), whose

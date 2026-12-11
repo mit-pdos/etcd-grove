@@ -59,7 +59,8 @@ theorem brH_realloc (cl : Cluster) (S : RaftState) (h : WalH GF) (Hs : WalHist) 
   iintro HH #Hsy #Hci
   imod token_alloc (GF := GF) with ⟨%γtk, Htk⟩
   imod brHView_alloc (GF := GF) Hs Hs.length with ⟨%γH, Hv1, Hv2⟩
-  ihave Hal := inv_alloc brHN E iprop(brHBody cl S h γH ∨ token γtk)
+  ihave Hal := inv_alloc brHN E iprop(brHBody cl S h γH ∨
+    (token γtk ∗ ∃ (Hs Hs' : WalHist) (m0 m0' : Nat), brHView γH Hs m0 ∗ brHView γH Hs' m0'))
   imod Hal $$ [HH Hv1] with #Hi
   · inext
     ileft
@@ -98,17 +99,17 @@ theorem brH_bootFix (hBF : raftBootFix.law (GF := GF)) (cl : Cluster) (id : w64)
   iunfold brHInv at Hinv
   imod inv_acc hE $$ Hinv with ⟨Hb, Hclose⟩
   imod lc_fupd_elim_later (E := E \ ↑brHN) $$ Hlc Hb with Hb
-  icases Hb with (Hb | Htk')
+  icases Hb with (Hb | ⟨Htk', -⟩)
   rotate_left
   · iexfalso; iapply token_exclusive $$ Htk Htk'
-  imod Hclose $$ [Htk] with -
-  · inext; iright; iexact Htk
   iunfold brHBody at Hb
   icases Hb with ⟨%Hs', %m0', HH, Hv', #Hsy0, %hp, Htie⟩
-  icases brHView_agree γH Hs Hs' m0 m0' $$ [Hv Hv'] with %he
+  icases brHView_agreeK γH Hs Hs' m0 m0' $$ [Hv Hv'] with ⟨%he, Hv, Hv'⟩
   · iframe Hv Hv'
   obtain ⟨e1, e2⟩ := he
   subst e1 e2
+  imod Hclose $$ [Htk Hv Hv'] with -
+  · inext; iright; iframe Htk; iexists Hs, Hs, m0, m0; iframe Hv Hv'
   obtain ⟨hm0, hok⟩ := hp
   ihave Ht := Htie $$ %Hs.length %(And.intro hm0 (Nat.le_refl Hs.length))
   icases Ht with ⟨%σ0, %hr, Ht⟩

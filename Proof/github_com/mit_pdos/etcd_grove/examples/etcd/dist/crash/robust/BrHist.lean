@@ -73,6 +73,11 @@ instance wal_crashImageR_persistent (cl : Cluster) (S : RaftState) (σ : StorCon
     Persistent (wal.crashImageR (GF := GF) cl S σ) := by
   unfold wal.crashImageR; infer_instance
 
+/-- The WAL's crash image is timeless (its parts: pure facts, the snapshot certificate, a committed-log bound). -/
+instance wal_crashImageR_timeless (cl : Cluster) (S : RaftState) (σ : StorContents) :
+    Timeless (wal.crashImageR (GF := GF) cl S σ) := by
+  unfold wal.crashImageR walSnapCert; infer_instance
+
 /-- **Code's half of the restart history's ghost**: the history `Hs` and its synced mark `m0`. -/
 def brHView (γH : GName) (Hs : WalHist) (m0 : Nat) : IProp GF :=
   ghostVar γH (1 : Qp).half (Hs, m0)
@@ -90,9 +95,12 @@ def brHBody (cl : Cluster) (S : RaftState) (h : WalH GF) (γH : GName) : IProp G
     (∀ j : Nat, ⌜m0 ≤ j ∧ j ≤ Hs.length⌝ -∗ ∃ σ0 : StorContents, ⌜walRead (Hs.take j) = some σ0⌝ ∗
       (wal.crashImageR cl S σ0 ∨ bootFixOf cl S σ0)))
 
-/-- **The restart history's invariant** (no crashed side): the body, or taken (the token `γtk`). -/
+/-- **The restart history's invariant** (no crashed side): the body, or taken (the token `γtk`, and both remaining
+halves of the history ghost: whoever takes the body holds code's view and leaves both, so code's half refutes this
+side, K1, E OK #92 7616850091). -/
 def brHInv (cl : Cluster) (S : RaftState) (h : WalH GF) (γH γtk : GName) : IProp GF :=
-  inv brHN iprop(brHBody cl S h γH ∨ token γtk)
+  inv brHN iprop(brHBody cl S h γH ∨
+    (token γtk ∗ ∃ (Hs Hs' : WalHist) (m0 m0' : Nat), brHView γH Hs m0 ∗ brHView γH Hs' m0'))
 
 instance brHInv_persistent (cl : Cluster) (S : RaftState) (h : WalH GF) (γH γtk : GName) :
     Persistent (brHInv (GF := GF) cl S h γH γtk) := by
@@ -106,6 +114,26 @@ theorem brHView_agree (γH : GName) (Hs Hs' : WalHist) (m0 m0' : Nat) :
   icases ghostVar_agree γH _ _ _ _ $$ H1 H2 with %e
   ipureintro
   exact Prod.mk.inj e
+
+/-- The two halves agree, both kept. -/
+theorem brHView_agreeK (γH : GName) (Hs Hs' : WalHist) (m0 m0' : Nat) :
+    brHView (GF := GF) γH Hs m0 ∗ brHView γH Hs' m0' ⊢
+      ⌜Hs = Hs' ∧ m0 = m0'⌝ ∗ (brHView γH Hs m0 ∗ brHView γH Hs' m0') :=
+  persistent_entails_right (brHView_agree γH Hs Hs' m0 m0')
+
+/-- Three halves cannot exist (code's view refutes `brHInv`'s taken side). -/
+theorem brHView_three (γH : GName) (Hs1 Hs2 Hs3 : WalHist) (m1 m2 m3 : Nat) :
+    brHView (GF := GF) γH Hs1 m1 ∗ brHView γH Hs2 m2 ∗ brHView γH Hs3 m3 ⊢ False := by
+  unfold brHView
+  iintro ⟨H1, H2, H3⟩
+  icombine H1 H2 gives %H12
+  obtain ⟨-, e⟩ := H12
+  obtain ⟨rfl, rfl⟩ := Prod.mk.inj e
+  ihave Hfull := (ghostVar_split_half γH 1 _).2 $$ [H1 H2]
+  · iframe
+  icombine Hfull H3 gives %Hv
+  exfalso
+  exact Qp_one_add_not_le _ Hv.1
 
 /-- Both halves move together. -/
 theorem brHView_update (γH : GName) (Hs Hs' Hn : WalHist) (m0 m0' mn : Nat) :
