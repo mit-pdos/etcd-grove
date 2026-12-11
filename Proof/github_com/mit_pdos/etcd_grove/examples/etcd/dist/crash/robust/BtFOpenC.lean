@@ -15,8 +15,9 @@ The open's inputs that `btfFxR` does not hold, taken as hypotheses (the proposal
 P20, 2026-12-10):
 * `cfg.UnsafeNoFsync' = false` (P14: the crash mode needs it, `InvNew.newFileM`);
 * `btfOpenRes cl g` (P15): the open token `g.γfo` and three credits (as `dataFOpenIn`), the mode's saved predicates,
-  the client's step and sync laws, and the client's payload at `(∅, ∅)` (used only when the data is `∅`: the
-  lifecycle's `dataKBLeft` holds no payload there);
+  the client's step and sync laws, and the step `□ (cl.KBown ==∗ cl.KBc ∅ ∅)` (P15 fix, the lead 2026-12-11; `KBfresh`
+  until E rules) that makes the payload at `(∅, ∅)` from the left owner side (used only when the data is `∅`; a
+  separate `cl.KBc ∅ ∅` was false: the lineage's pin has two halves, both held elsewhere);
 * `∀ D, bkPreImage D → cl.C.preCreate D` (P20, approved by E, #92 7608759900), at `∅`;
 * the rows law `R dc x d ⊢ btfRowsR dc x d`: code's half of the claim in `existHalf`'s form, its facts `dataFPn`, and
   the tie of the claim to code's row state `x` and to the data (no file: the data is `∅`).
@@ -143,26 +144,32 @@ theorem dataFresh_updH (γ : GName) (b1 b2 b : DbFresh) :
   unfold dataFresh
   exact dghostVar_update_halves (some b) γ (some b1) (some b2)
 
-/-- (#92 C6 (b2), E #92 7614541191) **The lifecycle's payload at the open's data, lent, by the generation's mark**: keyed
-(the mark shot at `wal.Exist`'s `false`, `btfRekeyNoWal`), its own at `D0`, or at `∅` the one beside it; unkeyed, the
-data reads as `∅` (code's disjunct: the shot refutes the unkeyed arm) and the one beside it is lent, the lifecycle's
-kept. The wand puts both back. -/
+/-- (#92 C6 (b2); P15 fix, the lead 2026-12-11) **The payload at `(D0, D0)` out of what is left**: keyed by the
+generation's mark, the lifecycle's payload; at `∅` (the shot arm's empty data, or the unkeyed arm at `∅`, whose
+`KBc0 ∅ ∅` is dropped to the owner's side, `KBdrop0`), the payload made from the arm's own owner side `cl.KBown` by
+`KBfresh` (`□ (cl.KBown ==∗ cl.KBc ∅ ∅)`, the open's input until E rules on P15 (iii); was a separate `cl.KBc ∅ ∅`,
+false: the lineage's pin has only two halves, the member invariant's and the one every arm of `dataKBLeftU` holds).
+The return gives `dataKBLeftU` back (at `∅` through `KBc_0` and, in the owner arms, `KBdrop0`). The unkeyed arm at a
+non-empty `D0` is refuted by the shot. -/
 theorem dataKBLeftU_lendE (cl : DataCl GF) (g : DataG) (d : DataAbs) (D0 : backend.Data) (hD0 : d.db.getD ∅ = D0) :
-    dataKBLeftU cl g d ∗ cl.KBc ∅ ∅ ∗ (dataUkShot g ∨ ⌜D0 = ∅⌝) ⊢
-      cl.KBc D0 D0 ∗ (cl.KBc D0 D0 -∗ dataKBLeftU cl g d ∗ cl.KBc ∅ ∅) := by
+    dataKBLeftU cl g d ∗ □ (cl.KBown ==∗ cl.KBc ∅ ∅) ∗ (dataUkShot g ∨ ⌜D0 = ∅⌝) ⊢
+      |==> (cl.KBc D0 D0 ∗ (cl.KBc D0 D0 -∗ dataKBLeftU cl g d)) := by
   unfold dataKBLeftU
-  iintro ⟨(⟨#Hs, (⟨%he, Hown⟩ | ⟨%Dk, %hk, HK⟩)⟩ | ⟨Hu, HL⟩), He, Hor⟩
+  iintro ⟨(⟨#Hs, (⟨%he, Hown⟩ | ⟨%Dk, %hk, HK⟩)⟩ | ⟨Hu, HL⟩), #Hfr, Hor⟩
   · have h0 : D0 = ∅ := hD0.symm.trans he
     subst h0
-    iframe He
-    iintro HK
+    imod Hfr $$ Hown with HK
+    imodintro
     iframe HK
+    iintro HK
+    ihave HK := cl.KBc_0 ∅ ∅ $$ HK
+    ihave Hown := cl.KBdrop0 ∅ ∅ $$ HK
     ileft; iframe Hs; ileft; iframe Hown; ipureintro; exact he
   · have h0 : Dk = D0 := by rw [hk] at hD0; exact hD0
     subst h0
+    imodintro
     iframe HK
     iintro HK
-    iframe He
     ileft; iframe Hs; iright; iexists Dk; iframe HK; ipureintro; exact hk
   · icases Hor with (#Hs | %h0)
     · iexfalso
@@ -170,10 +177,24 @@ theorem dataKBLeftU_lendE (cl : DataCl GF) (g : DataG) (d : DataAbs) (D0 : backe
       ihave %Hv := dghostVar_valid_2 g.γuk false (DFrac.own 1) true DFrac.discard $$ Hu Hs
       exfalso; exact absurd Hv.2 (by decide)
     · subst h0
-      iframe He
-      iintro HK
-      iframe HK
-      iright; iframe Hu HL
+      unfold dataKBLeft
+      icases HL with (⟨%he, Hown⟩ | ⟨%D, %hD, HK0⟩)
+      · imod Hfr $$ Hown with HK
+        imodintro
+        iframe HK
+        iintro HK
+        ihave HK := cl.KBc_0 ∅ ∅ $$ HK
+        ihave Hown := cl.KBdrop0 ∅ ∅ $$ HK
+        iright; iframe Hu; ileft; iframe Hown; ipureintro; exact he
+      · have hD : D = ∅ := by rw [hD] at hD0; exact hD0
+        subst hD
+        ihave Hown := cl.KBdrop0 ∅ ∅ $$ HK0
+        imod Hfr $$ Hown with HK
+        imodintro
+        iframe HK
+        iintro HK
+        ihave HK := cl.KBc_0 ∅ ∅ $$ HK
+        iright; iframe Hu; iright; iexists ∅; iframe HK; ipureintro; exact hD
 
 /-- `crOut` at `.only [db]` is the claim at `crOutHA`, `db` absent before a create. -/
 theorem crOut_dbA (J : Ino) (h : NamesH) (q : DFrac) (oc : Option (Nat × Nat × Ino)) :
@@ -239,7 +260,7 @@ theorem btfOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : D
     (hfs : ∃ cf, theFs GF = some cf) (hpc : cl.C.preCreate ∅) (Qu : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
     (hQu : ∀ (y : Option (Nat × Nat × Fs.Ino) × Fs.Ino) (x' : Fs.Ino × DirCl × DataSub × backend.Data),
       dataFOpenW c cl g γt (dStep d) x' J y.2 D0 ⊢ Qu y) :
-    dataFOpenIn c cl g γt d x J0 i1 ∗ cl.KBc ∅ ∅ ∗ (dataUkShot g ∨ ⌜D0 = ∅⌝) ∗ memberInvX X cl c g γnm γhw γds ⊢
+    dataFOpenIn c cl g γt d x J0 i1 ∗ □ (cl.KBown ==∗ cl.KBc ∅ ∅) ∗ (dataUkShot g ∨ ⌜D0 = ∅⌝) ∗ memberInvX X cl c g γnm γhw γds ⊢
       dataOpenUpdC (dataBkPath cfg) J h0 D0 (dataKB g.o cl) (dataICw g.o cl.IC) (dataOutw g.o cl.Out) fo.gic fo.gout g.γfo Qu (dataFPn J) := by
   obtain ⟨cf, hcf0⟩ := hfs
   haveI hneF : FsNoErrAll := by
@@ -251,13 +272,13 @@ theorem btfOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : D
   unfold memberInvX memberInvR compX
   dsimp only
   simp only [dataOpenUpdC, dataFOpenIn, onFs_eq]
-  iintro ⟨⟨Hs, Ha, Hvw, Hk, Hdr, Ht, Hlc, %γp, #Hsp⟩, Hke, #Hor, ⟨%Cm, %id, %γwf, %γt', %γrl, %KBs, -, -, #Hmi⟩⟩ %P %W %Pk HPn
+  iintro ⟨⟨Hs, Ha, Hvw, Hk, Hdr, Ht, Hlc, %γp, #Hsp⟩, #Hfr, #Hor, ⟨%Cm, %id, %γwf, %γt', %γrl, %KBs, -, -, #Hmi⟩⟩ %P %W %Pk HPn
   iunfold dataFPn at HPn
   icases HPn with ⟨%hcoh, %n', #Hcl, %hwb⟩
   iapply Fs.osAUnc_coiter _ _ _ iprop(isDataStore c cl g γt ∗ ghostVar g.γa (1 : Qp).half d ∗
       dataView g (.first, J0, i1) ∗ dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Fs.Ino) ∗
-      ghostVar g.γdr (1 : Qp).half x ∗ token g.γfo ∗ £ 3 ∗ cl.KBc ∅ ∅) _ $$ [] [$Hs $Ha $Hvw $Hk $Hdr $Ht $Hlc $Hke]
-  iintro !> ⟨#Hs, Ha, Hvw, Hk, Hdr, Ht, Hlc, Hke⟩
+      ghostVar g.γdr (1 : Qp).half x ∗ token g.γfo ∗ £ 3) _ $$ [] [$Hs $Ha $Hvw $Hk $Hdr $Ht $Hlc]
+  iintro !> ⟨#Hs, Ha, Hvw, Hk, Hdr, Ht, Hlc⟩
   unfold Fs.osAUncPre
   iintro Hnc
   iunfold isDataStore at Hs
@@ -325,8 +346,8 @@ theorem btfOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : D
   · iframe Hfr Hdm
   subst hb1
   -- the payload at `(D0, D0)`: the lifecycle's, or the one beside it at `∅`
-  icases dataKBLeftU_lendE cl g d Dd hD0 $$ [HKL Hke Hor] with ⟨HKc, HKback⟩
-  · iframe HKL Hke Hor
+  imod dataKBLeftU_lendE cl g d Dd hD0 $$ [HKL Hor] with ⟨HKc, HKback⟩
+  · iframe HKL Hfr Hor
   -- the row's file, lent
   isimp only [dataDbFirstF, dataDbFirst] at Hdbf
   icases Hdbf with ⟨%hok, Hkf, Hγk, %Jv, %iv, Hvb⟩
@@ -358,7 +379,7 @@ theorem btfOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : D
     subst hw2
     ihave Hdt := (ghostVar_split_half (A := Nat × backend.Data) g.γdt 1 _).2 $$ [Hdt1 Hw2]
     · iframe Hdt1 Hw2
-    icases HKback $$ HKc with ⟨HKL, Hke⟩
+    ihave HKL := HKback $$ HKc
     imod Hmcl0 with -
     imod Hmcl $$ [Hwm Hdm Hrest] with -
     · inext; ileft; iexists k, b, s
@@ -399,7 +420,7 @@ theorem btfOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : D
       iexists ((xf, Dd) : Nat × backend.Data); iframe Hdt Hlive
     imodintro
     try dsimp only
-    iframe Ha Hvw Hk Hdr Ht Hlc Hke
+    iframe Ha Hvw Hk Hdr Ht Hlc
     iunfold isDataStore
     iframe Hinv HH
   · -- commit: the record pinned, the body at `.opened` at the outcome
@@ -544,7 +565,7 @@ client's step and sync laws at `cl.IC`/`cl.Out`, and the client's payload at `(�
 predicates are the open's inputs `dataFOIn g fo`, not the store's)
 (the payload the open takes at the empty data, where the lifecycle holds none). -/
 def btfOpenRes (cl : DataCl GF) (g : DataG) : IProp GF :=
-  iprop(token g.γfo ∗ £ 3 ∗ kbStepI cl.KBc cl.IC ∗ kbSyncI cl.KBc cl.Out ∗ cl.KBc ∅ ∅)
+  iprop(token g.γfo ∗ £ 3 ∗ kbStepI cl.KBc cl.IC ∗ kbSyncI cl.KBc cl.Out ∗ □ (cl.KBown ==∗ cl.KBc ∅ ∅))
 
 /-- **The open's update output** (`Qc0`): code's witness after the commit at the outcome's inode, at the abstract
 state `dStep d`. -/
@@ -625,12 +646,12 @@ theorem btfOpenR (R : DataN → Fs.Ino × DirCl × DataSub × backend.Data → D
   iunfold dataCodeFoR at Hc
   icases Hc with ⟨Ha, %jd, %J0, %i1, Hvw, -, -, Hk, -, Hdr⟩
   iunfold btfOpenRes at Hres
-  icases Hres with ⟨Ht, Hlc, #Hst, #Hsy, Hke⟩
+  icases Hres with ⟨Ht, Hlc, #Hst, #Hsy, #Hfr⟩
   ihave Hupd := btfOpenGlue cfg dc cl g fo γt d x J J0 i1 (btfD0 d) jm cm h X γnm γhw γds hx rfl hp.1 hfile hnone
     ⟨cf, hfs⟩ (hpc ∅ (.inl rfl)) (btfQc0R cfg dc cl g γt d)
-    (fun y x' => by unfold btfQc0R; iintro H; iexists x', J; iexact H) $$ [Hds Ha Hvw Hk Hdr Ht Hlc Hke Hmi Hpin]
+    (fun y x' => by unfold btfQc0R; iintro H; iexists x', J; iexact H) $$ [Hds Ha Hvw Hk Hdr Ht Hlc Hmi Hpin]
   · unfold dataFOpenIn
-    iframe Hke Hmi Hor
+    iframe Hfr Hmi Hor
     iframe Hds Ha Hvw Hk Hdr Ht Hlc Hpin
   ihave Hn0 := existHalfPre_open cfg (config.backendPathOf dc.dd) (by rw [hdd]) J h (dataFPn J) hfile $$ [Hpre]
   · iframe Hpre HPn
