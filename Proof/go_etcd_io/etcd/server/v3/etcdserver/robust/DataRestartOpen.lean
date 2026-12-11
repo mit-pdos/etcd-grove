@@ -392,7 +392,7 @@ theorem dataBody_ropen_run (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs
   obtain ⟨-, rfl, rfl⟩ := he
   isplitl; rotate_left; · itrivial
   iexists jd, J', i1, Dl, Dc, x, g.o
-  isplitr; · ipureintro; exact htie
+  isplitr; · ipureintro; exact ⟨htie.1, htie.2.1, fun _ => htie.2.2.1, fun _ => htie.2.2.2.1, htie.2.2.2.2⟩
   iframe Hborn Hx Hsp Hγ Hsn Hlv
   isplitl [Hdn Hv]
   · iunfold dataDbNameV; iframe Hdn Hv
@@ -920,7 +920,7 @@ theorem dataOpenGlueG (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
       · inext; ileft; iunfold dataRep; iexists d; iframe Hw; iexists (DataPh.ropen γo g.o)
         isimp only [dataBodyAt]
         iexists jd, J, i0, Dc, Dc, x
-        isplitr; · ipureintro; exact htie
+        isplitr; · ipureintro; exact ⟨htie.1, htie.2.1, htie.2.2.1 trivial, htie.2.2.2.1 trivial, htie.2.2.2.2⟩
         iframe Hborn Hx Hsp Hγ Hsn Hlv
         isplitl [Hn2 Hv]
         · iunfold dataDbNameV; iunfold dataDbName
