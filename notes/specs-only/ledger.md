@@ -25,6 +25,66 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-12-11: the WAL's live representation is `rnDurInvK` with a WAL slot (C9-C11; design §3)
+
+The coordinator approved the design (2026-12-11; `/shared/tmp/zeldovich-proving-3/raftcrash/C10-SKETCH.md`), with
+ledger entries first for every statement change. These are the five changes, one per item.
+
+1. **`skel/Specs/WalLive.lean`** (K2).
+   - **Spec.** `walLiveInv` (a second invariant holding `walAbsU γw 1 w` with a raft part `RaftD w` stepped at mask
+     `∅`); `walStepAU`/`walOp.spec` (`walSave`, `walSaveSnap`, `walSync`, `walCatchUp`); `walLive_serves`;
+     `walLive_crash.spec`.
+   - **Defect.** It cannot be realized without a second copy of raft's durable state and the WAL history. Raft's
+     state and the history live in `rnDurInvK`, whose laws open it inside the WAL contract's own update over
+     `walHistH`; a raft part stepped at mask `∅` cannot reach it.
+   - **Proposed change.** The keep `WK := rnDurInvK γn id νk h`. The writes are the existing `rnDurK_*.law`s.
+     `walLiveInv`, `walLiveBody`, `walStepAU`, `walOp.spec` and the four write specs, and `walLive_serves` go.
+     `walLive_crash.spec` is restated over `rnDurInvK` and the slot. `walKeep_crash.spec` and `member_crash` are
+     unchanged; they are generic in `WK`. The pure relations `saveRel`/`syncRel`/`WriteOk` stay.
+2. **`rnDurBodyK`/`WalNamesK`** (`InvWalCrash.lean`).
+   - **Proposed change, the names.** `WalNamesK` gains:
+     - `γw`, the WAL's abstract state (`ghostVar`, the skeleton's `walAbsU`);
+     - `γu`, the handover mark;
+     - `md`, the WAL's metadata;
+     - `Rw : WalHist → IProp GF`, the rows of the history a restart opened at, persistent; `True` for every old
+       user.
+   - **Proposed change, the body's new conjunct `walSlotK νk Hs n`.** Either unhanded (`dghostVar γu (own 1) ()`), or
+     handed. The handed arm holds:
+     - `dghostVar γu discard ()`;
+     - `ghostVar γw 1 (walAbsOfHist md Hs n)` (`robust/WalReads.lean`: the abstract state recomputed from the history,
+       no second copy);
+     - `∃ k ≤ |Hs|`, `Rw (Hs.take k)` and `walReadsCommitted cl k Hs`.
+   - **I-W, stated at raft's level.** `walReadsCommitted cl k Hs`: every successful read of a prefix `j ≥ k` is
+     committed up to its commit index (a committed log `l` with `σ.b ≤ σ.commit ≤ |l|`, and the entries in between
+     are `l`'s).
+   - **Receipts (I-S)** need no new conjunct: the dist instance chooses `sd` (already a field, `walHistCertsK`'s) to
+     include the member's receipt `snapAvailR γa`.
+   - **Evidence.** Design §3 ("the live representation is `rnDurInvK`, extended with the authority of `walAbs γw`, kept
+     equal to `made md (walReadsOf Hs) n`").
+3. **The `rnDurK` laws.**
+   - **Unchanged statements:** save, saveSnap, enter, ownSnap, take, alloc and `rnRestartAllocK`. Their proofs keep
+     the slot; an old allocation's slot is unhanded forever, with `Rw := True` and arbitrary `γw`/`md`.
+   - **New laws:**
+     - `rnDurK_allocW.law`: a first start's allocation at given `γw md Rw`, unhanded.
+     - `rnRestartAllocKW.law`: the restart's allocation at given `γw md Rw`, handed. It takes
+       `ghostVar γw 1 (walAbsOfHist md Hs |Hs|)`, `Rw Hs` and `walReadsCommitted cl |Hs| Hs`; the last holds
+       trivially at `k = |Hs|` once the read is committed (`ViewOkB`).
+   - **Why add, not change:** old users stay word for word.
+4. **The `Start` handover** (`FacadeFresh`'s `fresh_handover`, design §3): a new law `rnDurK_handover.law`. From
+   `rnDurInvK` and the loop's half at the fresh flag `true` (which gives `Hs = []`, `n = 0`), it turns
+   `ghostVar γw 1 (made md [] 0)` (`= walAbsOfHist md [] 0`) and `Rw []` into the handed slot and returns the
+   persistent mark `dghostVar γu discard ()` (`walHandedK`). The handover moves the authority into `rnDurInvK`, not
+   into a new invariant.
+5. **Option (a) on `rnDurK_crash.law`'s callback.** A new law `rnDurK_crashW.law`, the same as `rnDurK_crash.law` but
+   with the callback also given the slot `walSlotK νk Hs n`. The old law is derived from it (its callback drops the
+   slot), so its many callers (`robust/Comp*`, `MemberCrash`) stay unchanged.
+
+- **Trust base.** Before C11 is built, `etc/tcb-report.py --check` on a build with only these definition and statement
+  changes (proofs of the changed laws left as they fail, on a local probe branch). If an axiom fingerprint moves, a
+  per-axiom polarity table goes to the coordinator first.
+- **Decision.** Accepted in design (coordinator, 2026-12-11); the statements above pending the trust-base
+  measurement.
+
 ## 2026-12-11: K1's `Params.confAt` is the membership `cl.Recover` reads back (skeleton B1/B8, `Model/Base.lean`)
 
 - **Spec.** `Params.confAt`'s docstring ("raft's ConfState after the prefix", `SetConfState`) and `Img`'s conf row
