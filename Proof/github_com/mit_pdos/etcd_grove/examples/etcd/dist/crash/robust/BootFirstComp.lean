@@ -119,7 +119,9 @@ structure BtFData.ok (S : BtFData GF) : Prop where
           (token γtw) ∗
         walRWF γw γk γhw γhw2 w none)
       iprop(S.Fx0 cfg dc cl g γt d ∗ walRWF γw γk γhw γhw2 w none)
-      iprop(S.Fr cfg dc cl g γt ∗ ghostMapAuth dc.γd 1 (∅ : GMap w64 Unit))
+      -- (#92 P17 route (A), 7608668884) the map stays in the store's snapshot-directory invariant, allocated at the
+      -- mkdir: the post no longer hands it out
+      iprop(S.Fr cfg dc cl g γt)
   /-- no WAL, or one whose name is not durable (`wal.Exist`'s `false`), joint with the WAL side's output (#92
   7563300177: the custody's tie `tie ∨ walNamed` is decided by refuting `walNamed` with the WAL's `false` output):
   the backend file's side is the open's input at the same state `d`. (#92 7564015274) With the WAL store's invariant
@@ -407,9 +409,9 @@ def bootFirstS (S : BtFData GF) (T : BtFWal GF) (R : IProp GF) (cfg : go_etcd_io
         (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
           ∃ (i0 : Fs.Ino) (h : WalH GF), bootOkK cfg γ id cs N dir b (some i0) (Lk := Lk) (Ir := Ir) (hw := some h) ∗
             ⌜h.toWalA = a⌝ ∗ walCreatedS γw γhw h (walMetaEnc id (bootGo.cid U cfg.InitialClusterToken')) ∗
-            (∃ d' : DataAbs, S.Qk cfg dc cl g γt d' i0) ∗ S.Fr cfg dc cl g γt ∗
-            -- (#92 7607355847) the member's snapshot map, whole and empty (`hSS`'s), for `NewServer`'s `snapDir_init`
-            (∃ γd : GName, ⌜γ.snapLoc id = some γd⌝ ∗ ghostMapAuth γd 1 (∅ : GMap w64 Unit))) }})
+            -- (#92 P17 route (A), 7608668884: the snapshot map of 7607355847 is no longer handed out, it stays in the
+            -- store's snapshot-directory invariant)
+            (∃ d' : DataAbs, S.Qk cfg dc cl g γt d' i0) ∗ S.Fr cfg dc cl g γt) }})
 
 instance bootFirstS_persistent (S : BtFData GF) (T : BtFWal GF) (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (U : BootURLs) (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (cs : List (List w8)) :
@@ -681,7 +683,7 @@ theorem bootFirstS_holds (S : BtFData GF) (T : BtFWal GF)
   try imodintro
   iapply HΦ
   iframe Htok
-  icases Hb with (%Hne | ⟨%Heq, %i0, %h, Hok, %ha, Hc, Hk, Hr, Hmap⟩)
+  icases Hb with (%Hne | ⟨%Heq, %i0, %h, Hok, %ha, Hc, Hk, Hr⟩)
   · ileft; ipureintro; exact Hne
   · iright
     isplitr
@@ -695,12 +697,7 @@ theorem bootFirstS_holds (S : BtFData GF) (T : BtFWal GF)
     · iexact Hc
     isplitl [Hk]
     · iexact Hk
-    isplitl [Hr]
-    · iexact Hr
-    iexists dc.γd
-    isplitr
-    · ipureintro; exact hsl
-    iexact Hmap
+    iexact Hr
 
 end proof
 

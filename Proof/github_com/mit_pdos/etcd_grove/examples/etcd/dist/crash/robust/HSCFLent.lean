@@ -66,7 +66,10 @@ abbrev btfSnapDirF.law (L : GooseLocalGS etcdDistGF) (S : BtFData etcdDistGF (hG
     (γt : GName) (d' : DataAbs) (i0 : Fs.Ino) (h : WalH etcdDistGF), dc.dd = cfg.DataDir' →
     dataHalfK cfg.DataDir' ∗ S.Qk cfg dc cl g γt d' i0 ∗ S.Fr cfg dc cl g γt ⊢ |={⊤}=>
       snap.snapDirOwn (snap.snapDBPath (config.snapDirOf cfg.DataDir')) ∗
-      snapFreeAll (snap.snapDBPath (config.snapDirOf cfg.DataDir')) ∗ RD ∗ Qs i0 h
+      snapFreeAll (snap.snapDBPath (config.snapDirOf cfg.DataDir')) ∗
+      -- (#92 P17 route (A), interim until P21) the snapshot map `NewServer.specLent`'s `snapDir_init` takes, which
+      -- `bootFirstS`'s post no longer hands out; P21 replaces this row by the store's `snapHandle`
+      ghostMapAuth dc.γd 1 (∅ : GMap w64 Unit) ∗ RD ∗ Qs i0 h
 
 /-- (#92 P13, 7608547864, D13) **The open's certificate law at the data side's create mode, at the member's client
 `cl` and cluster `clr`** (`bootFirstS`'s pre row, which was `BtFData.ok.hIc` at every client: false at `cl.IC :=
@@ -196,14 +199,13 @@ theorem specCaseComp_lentFresh (L : GooseLocalGS etcdDistGF)
       Qb := fun i0 h => iprop(⌜h.toWalA = n.a⌝ ∗
           walCreatedS n.γw n.γhw h (walMetaEnc id (bootGo.cid U cfg.InitialClusterToken')) ∗
           (∃ d' : DataAbs, S.Qk cfg N.c cl n.g γt d' i0) ∗ S.Fr cfg N.c cl n.g γt ∗
-          (∃ γd : GName, ⌜γ.snapLoc id = some γd⌝ ∗ ghostMapAuth γd 1 (∅ : GMap w64 Unit)) ∗
           ghostVar (s0PhN n.γs) (1 : Qp).half (S0Ph.fresh x))
       Eb := iprop(True)
       x := x
       Qr := fun h => s0PhL L n x h
       Qa := fun _ νk => iprop(rnWalViewKF νk rnViewK0 true ∗ s0SW' C id walA L n.γs)
       Qk := fun i0 h => iprop((∃ d' : DataAbs, S.Qk cfg N.c cl n.g γt d' i0) ∗ S.Fr cfg N.c cl n.g γt ∗
-          ghostMapAuth N.c.γd 1 (∅ : GMap w64 Unit) ∗ walHdlS n.γhw h ∗ ⌜h.toWalA = n.a⌝)
+          walHdlS n.γhw h ∗ ⌜h.toWalA = n.a⌝)
       RD := RD
       Qs := fun i0 h => iprop(Qs i0 h ∗ walHdlS n.γhw h ∗ ⌜h.toWalA = n.a⌝) }
   have h' := hNS cfg U γ id cs ρ E₀ Nb (fun _ => srvFloorFact E₀) γn dir N.c.γd m γl γa R K
@@ -234,12 +236,12 @@ theorem specCaseComp_lentFresh (L : GooseLocalGS etcdDistGF)
       iexists H; iexact Hbn
     iapply HΦ'
     iframe HR'
-    icases Hpost with ⟨Htok', (%Herr | ⟨%Herr, %i0, %h, Hok, %hh, Hcre, Hqk, Hfr, Hsd⟩)⟩
+    icases Hpost with ⟨Htok', (%Herr | ⟨%Herr, %i0, %h, Hok, %hh, Hcre, Hqk, Hfr⟩)⟩
     · iframe Htok'; ileft; iframe %Herr
     · iframe Htok'; iright; isplitr; · ipureintro; exact Herr
       iexists i0, h
       simp only [K]
-      iframe Hok Hqk Hfr Hsd Hph'
+      iframe Hok Hqk Hfr Hph'
       isplitr
       · ipureintro; exact hh
       iExactEq Hcre; rfl
@@ -248,14 +250,12 @@ theorem specCaseComp_lentFresh (L : GooseLocalGS etcdDistGF)
       rnFreshLendK γ id h K.x (fun _ => iprop(True)) (K.Qr h) (K.Qa h) ∗ K.Qk i0 h) $$ []
   · iintro %i0 %h HQb
     simp only [K, walCreatedS]
-    icases HQb with ⟨%hh, ⟨#Hhs, -⟩, Hqk, Hfr, ⟨%γd', %hsl', Hgm⟩, Hph⟩
-    have hγd : γd' = N.c.γd := by rw [hsl] at hsl'; exact (Option.some.inj hsl').symm
-    subst hγd
+    icases HQb with ⟨%hh, ⟨#Hhs, -⟩, Hqk, Hfr, Hph⟩
     ihave Hlnd := compLend C id walA L N n cl.C γtm γtw γ x h (fun _ => iprop(True)) hcl (hwalA n.a harR hadir) hh
       $$ Hsk Hmi Hws [Hph]
     · unfold s0PhL; iframe Hph Hhs
     imodintro
-    iframe Hlnd Hqk Hfr Hgm Hhs
+    iframe Hlnd Hqk Hfr Hhs
     ipureintro; exact hh
   -- the snapshot directory's law at the kit (`btfSnapDirF.law`)
   ihave Hsdir : (∀ (i0 : Fs.Ino) (h : WalH etcdDistGF), dataHalfK cfg.DataDir' ∗ K.Qk i0 h ={⊤}=∗
@@ -264,8 +264,8 @@ theorem specCaseComp_lentFresh (L : GooseLocalGS etcdDistGF)
       ghostMapAuth N.c.γd 1 (∅ : GMap w64 Unit) ∗ K.RD ∗ K.Qs i0 h) $$ []
   · iintro %i0 %h ⟨Hdh, HQk⟩
     simp only [K]
-    icases HQk with ⟨⟨%d', Hqk⟩, Hfr, Hgm, #Hhs, %hh⟩
-    imod (hSD cfg N.c cl n.g γt d' i0 h hNdd) $$ [Hdh Hqk Hfr] with ⟨Hso, Hsf, Hrd, Hqs⟩
+    icases HQk with ⟨⟨%d', Hqk⟩, Hfr, #Hhs, %hh⟩
+    imod (hSD cfg N.c cl n.g γt d' i0 h hNdd) $$ [Hdh Hqk Hfr] with ⟨Hso, Hsf, Hgm, Hrd, Hqs⟩
     · iframe Hdh Hqk Hfr
     imodintro
     iframe Hso Hsf Hgm Hrd Hqs Hhs
