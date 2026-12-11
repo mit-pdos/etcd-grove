@@ -647,7 +647,7 @@ abbrev NewServer.specCase (κ : SrvCustody GF) (ds : DirState) : Prop :=
           MemberDir.netUp γn srv id τ ∗
           MemberDir.srvLeaseRun srv E m γ.vs ds D' ∗
           srvStop.keep srv cfg E γrn γk ∗
-          srvDirRun κ γ id cfg.DataDir' γrn) }}
+          srvDirRun κ ds γ id cfg.DataDir' γrn) }}
 
 /-- **`NewServer(cfg)`** (the one-spec plan, `notes/etcd-one-spec-plan.md` §1): for every custody `κ`, data
 directory state `ds`, the case `NewServer.specCase κ ds` (`NewServer.wp_proof`, by

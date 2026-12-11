@@ -2,7 +2,7 @@
 
 # What `openLast` hands `Repair` (W7 of `notes/wal-fsext-plan.md`; the W7-W12 log, eighth session)
 
-`walLastOpen C Mr R jr dir lf`: the pin of the WAL's last segment (`walPinLast`'s resources, `RepairPin.lean`,
+`walLastOpen C Mr R jr dir hard lf`: the pin of the WAL's last segment (`walPinLast`'s resources, `RepairPin.lean`,
 with the segment named), a kept path to the WAL directory (`walInv_dirPath`'s) with its loan record
 (`walHLoans dir none [qd]`, P6b fix A: returned before the lock), and the last segment's file
 opened read-write and locked (`fileutil.LockFile(last, O_RDWR, 0600)`: the `*LockedFile` `lf`, its
@@ -31,14 +31,14 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [W : WalGS GF]
 variable [sem : go.Semantics]
 
 /-- See the file header. -/
-def walLastOpen (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (dir : GoString) (lf : Loc) :
-    IProp GF :=
+def walLastOpen (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (dir : GoString) (hard : Bool)
+    (lf : Loc) : IProp GF :=
   iprop(∃ (d : WalDur) (lay : WalLay) (X : List GoString) (hj : NamesH) (gL : SegG) (f : Loc)
       (fd : w64) (qd : Qp) (lo lk : Option Bool) (I : GMap GoString Nat),
     ⌜lay.jr = jr ∧ (∀ b ∈ X, walNameP b = false) ∧
       ClaimCoh hj lay.j (.except X) ∧ WalAbsD C Mr d lay hj.cur ∧ TailIdle C Mr d lay ∧
       (lay.segs.map (·.ino)).Nodup ∧ SegsNamed lay.segs hj.cur ∧ lay.segs.getLast? = some gL ∧
-      0 ≤ fd.toInt ∧ NameOk gL.name⌝ ∗
+      0 ≤ fd.toInt ∧ NameOk gL.name ∧ (hard = true → TailHard C Mr d lay ∧ HardHandle C Mr d lay)⌝ ∗
     walDirKey (W := W) dir (incOf I dir) lay.j X ∗ walLockedTokI (W := W) I ∗
     (walTailsFrag (W := W) ∅ ∗ walHLoans (W := W) dir none [qd]) ∗
     walOutFrag (W := W) ⟨[gL.ino], [(lay.j, .except X)], []⟩ ∗

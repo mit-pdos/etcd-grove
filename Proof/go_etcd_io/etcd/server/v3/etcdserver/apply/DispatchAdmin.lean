@@ -81,10 +81,11 @@ def apply.adminExtra (E : apply.AEnv GF) (γa : auth.AuthNames) (rq : apply.IRRM
   | none => iprop(True)
 
 /-- An `Authenticate`'s `adminExtra`: an index `x` that `ConsistentIndex()` reads under what it
-borrows from `Pre`, and the right to its token at `x`. -/
+borrows from `Pre`, and the right to its token at `x`, which is positive (`hx`; #84 part 2 authnPos A′). -/
 theorem apply.adminExtra_authenticate (E : apply.AEnv GF) (γa : auth.AuthNames)
     (rq : apply.IRRModel) (hs : List auth.AuthState) (Pre : IProp GF) (am : apply.AuthenticateModel)
-    (x : w64) (hk : apply.dispatchKind rq = .authenticate) (ha : rq.authenticate = some am) :
+    (x : w64) (hk : apply.dispatchKind rq = .authenticate) (ha : rq.authenticate = some am)
+    (hx : 1 ≤ uint.Z x) :
     apply.ciSplitAt E Pre x ∗ auth.tokFresh γa (auth.simpleTok am.simpleToken x) ⊢
       apply.adminExtra E γa rq hs Pre := by
   iintro ⟨#H, Hf⟩
@@ -92,6 +93,7 @@ theorem apply.adminExtra_authenticate (E : apply.AEnv GF) (γa : auth.AuthNames)
   simp only [hk, ha, Option.map_some, apply.AdminReq.extraPre]
   iexists x
   iframe H Hf
+  ipureintro; exact hx
 
 /-- Of a request that is none of the six (`adminReqOf rq = none`), `adminExtra` is free. -/
 theorem apply.adminExtra_of_none (E : apply.AEnv GF) (γa : auth.AuthNames) (rq : apply.IRRModel)

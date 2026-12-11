@@ -18,6 +18,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.scw.Init
 public import Proof.go_etcd_io.bbolt.Init
 public import Proof.go_etcd_io.bbolt.errors.Init
 public import Proof.net.Init
+public import Proof.os.Init
 
 @[expose] public section
 

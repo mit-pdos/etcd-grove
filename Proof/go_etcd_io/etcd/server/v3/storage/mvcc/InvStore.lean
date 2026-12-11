@@ -243,7 +243,7 @@ structure StoreNames where
   M1, no scaffold") the API's ghost names (`api.AbsNames`: the client's view, the pending revision,
   the compaction authority, the share token, the frozen flag), which the slots (`slotX`, `slotY`,
   `slotF`, `slotFr`, `slotFl`) hold; logical, `withPhys` keeps it -/
-  api : api.AbsNames := ⟨0, 0, 0, 0, 0, 0, 0, 0, 0⟩
+  api : api.AbsNames := ⟨0, 0, 0, 0, 0, 0, 0, 0, 0, 0⟩
   /-- (the snapshot image's (c), 2026-11-05; physical) the meta keys' records' compaction revision
   (`ghostVar Int`, a compacting real backend's): half in the batch lock's resource (`compactRes`'s
   `cmpTrack`, at the records' `CmpRecs.crev`), half in the writer's slot (`slotY`, at its view's
@@ -1083,6 +1083,21 @@ def keyWalkTx (rt : GoInterfaceOk) (RT RO : IProp GF) : IProp GF :=
 instance keyWalkTx_persistent (rt : GoInterfaceOk) (RT RO : IProp GF) :
     Persistent (keyWalkTx (GF := GF) rt RT RO) := by
   unfold keyWalkTx; infer_instance
+
+/-- **The backend's lock-only read** (M6b-1, 2026-12-10; `notes/specs-only/ledger.md`, "`KV.Rev`/`KV.FirstRev`
+over `revRd γ rt`"): from a thread's level-`0` token, `ReadTx()` returns a read transaction whose `RLock`
+(with a later credit) takes the token's part `K` to a held lock `H` and whose `RUnlock` gives the token
+back; nothing is read under it. What the store's `Rev()`/`FirstRev()` take of their backend with the
+`Rev` right (`mvcc.api.mvccRevTok`), which reads no storage: the real backend's is a reader slot borrowed
+from its pool at level `0` (`BackendBridge.lean`, `bareRdC_of_pool`), which serves after its `Close`. -/
+def bareRdC (bi : GoInterfaceOk) : IProp GF :=
+  iprop(□ ({{ levelTok 0 }} (App (Val #(methods bi.ty go!"ReadTx" bi.v)) (Val #()))
+    {{ (rt : GoInterfaceOk), RET #(GoInterface.ok rt); ∃ K H : IProp GF, K ∗
+        □ ({{ K ∗ £ 1 }} (App (Val #(methods rt.ty go!"RLock" rt.v)) (Val #())) {{ RET #(); H }}) ∗
+        □ ({{ H }} (App (Val #(methods rt.ty go!"RUnlock" rt.v)) (Val #())) {{ RET #(); levelTok 0 }}) }}))
+
+instance bareRdC_persistent (bi : GoInterfaceOk) : Persistent (bareRdC (GF := GF) bi) := by
+  unfold bareRdC; infer_instance
 
 /-- **Two readers of one read transaction** (the restore plan's R5b): its token splits into a
 part that ranges and reads (`TokA`) and one that reads (`TokB`: `restore`'s goroutine reads the
@@ -1984,7 +1999,8 @@ def isKeyBackendG (b : GoInterface) (View : Qp → Bucket → IProp GF) (RT WT N
       □ ({{ SRh }} (App (Val #(methods bi.ty go!"UnlockForSafeRangeDelete" bi.v)) (Val #()))
         {{ RET #(); SR }}) ∗
       □ ({{ True }} (App (Val #(methods bi.ty go!"ReadTx" bi.v)) (Val #()))
-        {{ (rt : GoInterfaceOk), RET #(GoInterface.ok rt); metaReadTx rt RT }})))
+        {{ (rt : GoInterfaceOk), RET #(GoInterface.ok rt); metaReadTx rt RT }})) ∗
+    bareRdC bi)
 
 instance isKeyBackendG_persistent {RO : IProp GF} (b : GoInterface) (View : Qp → Bucket → IProp GF)
     (RT WT NC : IProp GF) (PutOk : Bucket → Puts → GoString → GoString → Prop)
@@ -2025,9 +2041,9 @@ theorem isKeyBackendG_noNil {RO : IProp GF} (b : GoInterface) (View : Qp → Buc
   iintro #H
   iunfold isKeyBackendG at H
   iunfold isKeyBackendG
-  icases H with ⟨%bi, %Hbi, #Hcrt, #Hrt, #Hbt, #Hfc, #Hsz, #Hszu, #Hwk, #Hcmp⟩
+  icases H with ⟨%bi, %Hbi, #Hcrt, #Hrt, #Hbt, #Hfc, #Hsz, #Hszu, #Hwk, #Hcmp, #Hbare⟩
   iexists bi
-  iframe Hcrt Hrt Hfc Hsz Hszu Hwk Hcmp
+  iframe Hcrt Hrt Hfc Hsz Hszu Hwk Hcmp Hbare
   isplitr
   · ipureintro; exact Hbi
   iintro !> %Φ !> Hpre HΦ
@@ -2474,9 +2490,9 @@ theorem isKeyBackendG_wand {RO : IProp GF} {b : GoInterface} {View : Qp → Buck
   ihave #H := isKeyBackendG_noNil (RO := RO) b View RT WT NC PutOk Del W Wi Dep Cmp P HF (storeReq γ) (storeSyn γ)
     Rb Bt SR SRh MW HN $$ H
   unfold isKeyBackendG
-  icases H with ⟨%bi, %Hbi, #H1, #H2, #H3, #HFc, #H5, #H6, #Hwk, #H7⟩
+  icases H with ⟨%bi, %Hbi, #H1, #H2, #H3, #HFc, #H5, #H6, #Hwk, #H7, #Hbare⟩
   iexists bi
-  iframe H1 H2 H3 H5 H6 Hwk H7
+  iframe H1 H2 H3 H5 H6 Hwk H7 Hbare
   isplitr
   · ipureintro; exact Hbi
   iintro !> %X %Y %Φ !> ⟨Hrt, Hwt, HX, #Hw⟩ HΦ

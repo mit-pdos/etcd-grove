@@ -31,8 +31,8 @@ in the server's `Link.lean`, but used by no closed theorem: S7/S8 link it throug
 earlier incarnation left at a graceful stop (`HardStop.spec`'s `srvDiskImage`, at its witnesses: the
 stopped incarnation's request names `ρo`, the durable raft state `S`, the WAL's records `σ`, the
 consistent index `i`, the applied log `A`, the backend file's data `D`, the membership `mb` at `i`,
-the storage registry `M`), in the stop's scope: auth off, no compaction mode (`srvStop.scope`).
-`NewServer.specG false` with these changes:
+the storage registry `M`), in the stop's scope: auth off (`srvStop.scope`), at any compaction retention (M6b-1, 2026-12-10).
+`NewServer.specG false false` with these changes:
 * binders: `ρo` and the image's witnesses; no `ctxs` (a restart has no peers, `RestartNode`) and no
   `γd` (the snapshot directory's invariant is the first start's, in the image);
 * pure premises: `restartNames ρo ρ` (the restarted names agree with the stopped ones where the cluster
@@ -82,7 +82,9 @@ abbrev NewServer.specR : Prop :=
   mvcc.batchLimitOk cfg.CompactionBatchLimit' →
   v3rpc.etcdMaxRequestBytesOk (uint.nat cfg.MaxRequestBytes') →
   v3rpc.maxTxnOpsOk (sint.Z cfg.MaxTxnOps') →
-  cfg.AutoCompactionRetention' = W64 0 →
+  -- the auto-compactor's configuration against the cluster's retention (`v3compactor.bootCfg`: off, or on in
+  -- revision or periodic mode; M6b-1 step 4, 2026-12-10: until then off, retention 0)
+  v3compactor.bootCfg cfg.AutoCompactionMode' cfg.AutoCompactionRetention' ρ.rd.kv.cret →
   E₀.Nx = srvApi.kvNx ρ.rd →
   threadBound GF ≤ backend.rdPoolN →
   receiptBound GF ≤ 2 ^ 48 → receiptBound GF ≤ N + 1 →

@@ -4,6 +4,7 @@
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvStore
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.TxnBare
 
 @[expose] public section
 
@@ -35,6 +36,20 @@ abbrev mvcc.storeTxnRead.End.spec : Prop :=
       sync.ownRWMutex (mvcc.revMuAddr s) (mvcc.revMuInv s γ) ∗ mvcc.idxReader ti γ.idx }}
     (App (Val (tr @!! go.GoType.PointerType storeTxnRead.ty @!! go!"End")) (Val #()))
   {{ RET #(); mvcc.storeReaderC s γ ∗ □ Z }}
+
+/-- **`End()` of a lock-only read transaction** (M6b-1, 2026-12-10; `TxnBare.lean`): the read
+transaction's lock held (`H`) is unlocked by its `RUnlock`, back to the level-`0` token, and `s.mu`'s
+part, with the writer's deposit ghost's part whole (no slot of the readers' pool was out), goes back
+to `s.mu`; its slot is returned. -/
+abbrev mvcc.storeTxnRead.End.specBare : Prop :=
+  ∀ (tr s trace ti : Loc) (rt : GoInterfaceOk) (γ : mvcc.StoreNames) (log : mvcc.Log) (rev : w64)
+    (crev : Int) (H : IProp GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
+      mvcc.storeTxnReadIs tr s rt trace γ log rev crev iprop(True) ∗ H ∗
+      mvcc.bareUnlock rt H ∗
+      mvcc.muHeld s γ crev ti ∗ ghostVar γ.wr sync.rfrac () }}
+    (App (Val (tr @!! go.GoType.PointerType storeTxnRead.ty @!! go!"End")) (Val #()))
+  {{ RET #(); sync.ownRWMutex (mvcc.muAddr s) (mvcc.muInv s γ) ∗ levelTok 0 }}
 
 end spec
 

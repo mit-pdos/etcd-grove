@@ -618,7 +618,7 @@ theorem isRaftNodeIfc_of_isNode (E : RNEnv GF) (γ : RNNames GF) (s : Loc) (issu
     iintro !> %d %A' %es %p %l %S %r %Φ !> ⟨Hbusy, Hrc, #Hcert, Hrun⟩ HΦ
     iunfold rnBusyS at Hbusy
     icases Hbusy with ⟨Hdrv, Hcv, %Hsn⟩
-    obtain ⟨hA', hd, hdl, hpos, h61, hwa⟩ := Hsn
+    obtain ⟨hA', hd, hdl, hpos, h61, hwa, -⟩ := Hsn
     iunfold rnCfgAt at Hcv
     -- (R2d'a A6) at a restart, the snapshot at or above the backend's log (R2d'a's A8,
     -- derived since S1, `rnRestartOk_winAbove`, recorded at the receive: `rnBusyS`'s pure, R2d'a task 4)

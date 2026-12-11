@@ -5592,6 +5592,123 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no new `sorry`; the temporary one at
   `lessor__Promote.lean` off.
 
+## r55 (2026-12-10, s4lease session 25: the landing per coordinator-E #84 7585141191, (1) + (2b); does NOT build yet, one error)
+
+r55 (on `lease-s4lease-swap2-wip/2026-12-09`): **kind 11 off the landing, and lean's revoke contract.** Kind 11's wiring, the
+workload's Lean proofs and translation, and the revoke evidence (`expiryEvK` in `revokeEvOwn`/`depositAU`/`kvRevokeDep`)
+live on `lease-promise-ghost/2026-12-10`.
+
+(1) **Kind 11 reverted.**
+- The Go deployment and driver are lean's (`examples/etcd/dist/{client/client.go,client/nodes.go,deploy.go,
+  deployment/deployment.go,dist_test.go}`). `client/authlease.go` keeps lease-fix12's `lease.MaxLeaseTTL`.
+- The translations were regenerated (`goose.py --project putget-dist`): `deployment` is lean's, and `client` differs only
+  by authlease.
+- These are lean's versions: `DeploymentClass`, `DeploymentDefs`, `DeploymentLit`, `TopLevelDefs`, `client/{Base,
+  DispatchLinked,NodeMain,NodeDeployment}`, `Spec/.../client/{NodeMain,NodeDeployment}` (the Session 17 clock instances
+  gone) and `deployment/*`.
+- `client/RunLeaseTimingSvc` (Proof and Spec) is deleted.
+- `Shares` and `MainReady` are lean's plus the Grant ripple's grant half (`leaseGrantShare`).
+- `Start` keeps the grant half (`lease_arm`'s right, Ls's `kvHalfInv`, `hlease7`). It loses class T, `Htie`,
+  `clusterStartDC_tie` and the clock variables.
+- `StartAuth` and `EtcdBootCOff` lose the clock pieces.
+- `server/ClusterStartD`'s `clusterStartDCK` stays, unused.
+- The generated `client/{Init,InitLinked,PkgTable}`, k8s/dist `PkgTable` and SpecPlan `PkgInit` were rerun.
+- The leasetiming package's Lean (`Proof/` and `Spec/.../dist/leasetiming/`) and its translation (`./leasetiming` dropped
+  from `goose.py`) are removed, because (2b) breaks its `NodeRight`. Its Go code stays, and nothing links it. Its
+  bounds-allow lines are gone.
+
+(2b) **Lean's revoke contract** (ledger 2026-12-10 r55).
+- `revokeEvOwn`'s `some` arm is now `£ 1`.
+- `depositAU` and `kvRevokeDep` are now `kvAu1`, which is told nothing.
+- The commit arms in `KVLemmas` and `KVPropOff` fire the deposit without evidence.
+- `revokeExpiredLease` no longer has a `sorry`.
+- `kvInv_congr`'s `unfold` lists were adjusted in `InvRequest` and `NewServerAlloc`.
+
+**Check so far.**
+- `goose.py --check` passes (`tmp/s25-goose-check.log`).
+- The full VM build with the temporary `:887` sorry (`tmp/s25-full.sh`, log `tmp/s25-full1.log`) fails in one place only:
+  `LeaseReqOn.lean:125`, `kvLeaseRight_kvCongr`. Its `simp only` leaves a goal because the deposit no longer mentions
+  `lp`/`clk`. Every module that imports `LeaseReqOn` is unchecked behind it.
+- Next: read the goal at :125 and close it (probably fold back to `kvAu1`, or a `congr` on `hst`/`hlm`), then rebuild.
+
+**Left.**
+- The build.
+- `tcb-report --check` (output to `tmp/s25-tcb.txt`).
+- `--roots` for `etcd_safe_nocrash`, `etcd_kv_safe_nocrash`, `k8s_safe_nocrash` and the `*BootNC*_holds` (output to
+  `tmp/s25-roots.txt`; the template is `tmp/s24-roots.sh`).
+- The source gates.
+- The dist Go tests, one at a time.
+- lean is 27 commits ahead and not merged.
+
+No axiom, and no committed `sorry` (`:887` stays a `fail` in the committed tree).
+
+## r56 (2026-12-10, s4lease session 26: the landing branch builds; lean merged; roots, tcb and gates run)
+
+r56 (on `lease-s4lease-swap2-wip/2026-12-09`): **r55's landing builds, with `origin/lean` merged.**
+
+**The build's fixes** (`ae214845e5`). They are proof fixes only, and no spec text changed.
+- `LeaseReqOn.kvLeaseRight_kvCongr`: the `simp only` now unfolds `kvAu1`. The deposit is `kvAu1` and no longer mentions
+  `lp`/`clk`.
+- `PremiseWitness` (`pwDeployment`, `witnessDeployment`) and `kvremote/TopLevelWitness` (`kvDeployment`): back to lean's
+  three-field workloads. Kind 11's two extra fields were left over.
+- `crash/robust/ThmA.etcdBootCOff_R`: the `etcd_start_stable` call is lean's again, without kind 11's clock-mirror argument
+  `[]`. Its KV goal is now a plain `iexact Hetcd`, because `Start`'s KV premise is unconditional (the Grant ripple's grant
+  half, r55).
+
+**The merge** (`0df1330ed3`): `origin/lean` (27 commits) merged with no conflict.
+- STATUS: the merge driver kept one copy of every entry (checked against both sides), with ten on the line. lean's seven new
+  entries went to the end of `status-history.md`.
+- The ledger keeps both sides (every line of lean's is present).
+- `git diff origin/lean -- examples/etcd/dist` is `client/authlease.go` (lease-fix12's `lease.MaxLeaseTTL`) and the unlinked
+  `leasetiming/` Go package. There is no kind 11 in the deployment or the driver.
+
+**Build.** The full VM build is green (75507 jobs, `tmp/s26-full1.log`), with `lessor__Promote:887` a temporary, uncommitted
+`sorry`. The same holds before the merge (`tmp/s25-full3.log`).
+
+**Checks.** They ran on the VM with the same temporary `sorry`, which was reverted afterwards (`tmp/s26/vm.sh`, log
+`tmp/s26-vm.log`).
+- **Roots** (`tmp/s25-roots.txt`), from `--roots etcd_safe_nocrash etcd_kv_safe_nocrash k8s_safe_nocrash 'BootNC.*_holds'`.
+  - 11 roots match.
+  - The only `sorry` they reach is `lease.lessor.Promote.wp_proof` (the temporary one), reached by 8:
+    - `etcd_safe_nocrash`;
+    - `etcd_kv_safe_nocrash`;
+    - `k8s_safe_nocrash`;
+    - `etcdAuthBootNC_holds`;
+    - `etcdAuthLeaseBootNC_holds`;
+    - `etcdBootNCOffAuth_holds`;
+    - `etcdBootNCOff_holds`;
+    - `etcdKvBootNC_holds`.
+  - The three `_of_*` reductions reach none.
+- **tcb `--check`** (`tmp/s25-tcb.txt`, not updated) exits 1.
+  - 71 CHANGED fingerprints (the dist and server axioms, as in r50).
+  - NEW axioms: `http.MaxBytesReader_ok`, `http.ReqBodyClose_ok` and `http.ReqContext_isContext_interim`.
+  - NEW opaques: `http.srvHandedRaw` and `http.srvReqCtxRaw`.
+  - NEW `sorry`: `lease.lessor.Promote.wp_proof` only. r50's `EtcdServer.revokeExpiredLease` and `leasetiming.Node` are gone.
+  - `lease.leasesNoExpiryUntil.wp_proof` has no fingerprint.
+  - Nothing is REMOVED.
+- **Collections**: 60 match and 27 differ, as in r50 (`tmp/s26-coll.txt`).
+- **Source gates** (local, `tmp/s26-src-gates.log`): tier, bounds, links, gen-init, mode, issues, dist-axiom-diff and its
+  selftest, featuregate, ufwrite and its selftest, log-new, cachedsize, iris-premise, the merge-status selftest, exit,
+  errdesc, lease-order and recursive groups are all ok.
+- **VM gates**: axiom-tok ok (306 walked, 256 pass, 50 by an entry or pair) and reader-slot ok. In `etc/gates.sh` on the VM,
+  every generator and check that does not need git is ok (goose, gomodels, gen-raft-tla, copy-part, api, import-all, ...).
+  The ones that need git, and premisefix and the k8s Go tests (`go: creating work dir: mkdir /shared/...: permission
+  denied`), fail for the VM's environment, as in session 19.
+- **`etc/goose.py --check`** (local): every project is up to date, rc 0 (`tmp/s26-goose-check.log`).
+- **`examples/etcd/dist` Go tests**, run one at a time (`tmp/s26-go-*.log`), all pass:
+  - `go vet`;
+  - the unit tests;
+  - `leasetiming`;
+  - `client`;
+  - `TestDist` with `DIST_RUN=1`, `-short`, for `DIST_WANT=authLease`, `leaseCatchup` and `leaseExpiry`, and one random round.
+
+**Left.**
+- `:887` (S3's floor, Upamanyu's question (1)).
+- The tcb and collection `--update`s (approval).
+- The land request with the roots check.
+
+No axiom, and no committed `sorry`.
+
 ## D3 (2026-12-11): `grantPromise.law` was unsound; `revokeTok`/`grantedOnce` moved to the KV level
 
 **Where.** `grantPromise.law` (`Proof/.../examples/etcd/dist/leasetiming/ClientLaws.lean`), through its vocabulary in

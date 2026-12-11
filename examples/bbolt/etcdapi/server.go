@@ -45,13 +45,19 @@ type server struct {
 // Server is the server's machine: it opens the database d.Dir/db with etcd's options and serves the
 // checker's requests at d.Server, each connection in a goroutine of its own. It never returns once
 // it serves; after a crash the machine runs Server again, which reopens the database. It returns at
-// once if d is not well formed, or if the database cannot be opened or the address listened at.
+// once if d is not well formed, or if the database cannot be opened, its directory synced or the address
+// listened at.
 func Server(d Deployment) {
 	if !WellFormed(d) {
 		return
 	}
 	db, err := bolt.Open(d.Dir+"/db", 0o600, etcdOptions())
 	if err != nil {
+		return
+	}
+	// Open may have created d.Dir/db, and its fdatasync of the new file does not make the name
+	// durable (fsync(2): the directory needs an fsync of its own): sync d.Dir before serving.
+	if syncDir(d.Dir) != nil {
 		return
 	}
 	s := &server{dir: d.Dir, db: db}

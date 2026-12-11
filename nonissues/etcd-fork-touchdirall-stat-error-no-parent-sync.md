@@ -25,3 +25,7 @@ from `syncDir(nm.tmp)` and the later fsync of the WAL directory's parent); the s
 `fileutil.CreateDirAll.specTmp`, drops the commit bound (`notes/specs-only/ledger.md`, 2026-11-14,
 "the commit bound on an existing directory"). A fix would sync `filepath.Dir(dir)` whenever `created` is
 empty.
+
+2026-12-10 (#92 item 7): `fileutil.TouchDirAll.spec`'s `.dir` arm exports the parent's commit bound only under
+`FsNoErrAt d` (and `d` not a root), the premise that rules this path out; `bootstrapSnapshot` discharges it from the
+backend's `FsNoErrAll` (ledger, 2026-12-10).

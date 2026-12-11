@@ -265,7 +265,7 @@ theorem EtcdServer.Authenticate.wp_proof
       · iframe #; iframe Hlt Hrd Hid
         iexists _; iexact Header
       (try wp_auto)
-      icases Hout with (⟨%He, %rp, %v, %Hresp, Hrp, %Hvu, #Ht⟩ | ⟨⟨%Hre, %Hne⟩, #HnER, #HaIR⟩)
+      icases Hout with (⟨%He, %rp, %v, %Hresp, Hrp, %Hvu, #Ht, %Htip⟩ | ⟨⟨%Hre, %Hne⟩, #HnER, #HaIR⟩)
       · subst He
         wp_auto
         wp_apply hAS s (GoInterface.ok ast) $$ []
@@ -291,7 +291,7 @@ theorem EtcdServer.Authenticate.wp_proof
           isplitl [Hrp]
           · iexists v
             iframe Hrp Ht
-            ipureintro; exact Hvu
+            ipureintro; exact ⟨Hvu, Htip⟩
           iexists rev
           rw [← hγa]
           iexact Hpc
