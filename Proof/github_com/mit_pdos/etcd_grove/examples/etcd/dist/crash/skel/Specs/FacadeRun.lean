@@ -116,9 +116,10 @@ abbrev cfgOk.law (d : Deployment) (i : Nat) : Prop :=
 
 /-- (K3, facade; row G2e) **The data store's realization constants are the server's** (`R.dataNamesOk`, which
 `dataU.serverRows.law` assumes): member `i`'s cluster, the open's write-back budget `2 ^ 48 - 1` (`NewServer`'s
-lifetime bound), the network's received-image predicate and the member's snapshot location. -/
-abbrev dataNamesOk.law (cl : Cluster) (img : w64 → backend.Data → IProp GF) (γsd : GName) : Prop :=
-  R.dataNamesOk cl (2 ^ 48 - 1) img γsd
+lifetime bound), the network's received-image predicate and the member's snapshot location, at generation `L` (the
+image is the generation's: `srvImageM` reads its heap; lead 2026-12-11). -/
+abbrev dataNamesOk.law (L : GooseLocalGS GF) (cl : Cluster) (img : w64 → backend.Data → IProp GF) (γsd : GName) : Prop :=
+  R.dataNamesOk L cl (2 ^ 48 - 1) img γsd
 
 end laws
 

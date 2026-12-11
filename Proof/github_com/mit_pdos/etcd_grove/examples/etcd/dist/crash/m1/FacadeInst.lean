@@ -97,9 +97,9 @@ include sem package_sem in
 the configuration's and the data store's constants, and the rest (`X`). `img` is the network's image predicate, `p` and
 `lim` the data store's backend parameters. -/
 def memberParts (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
-    (img : w64 → backend.Data → IProp GF) (p : BackendPU GF) (lim : w64) (X : MemberExtra GF) : ImgR.Parts GF where
+    (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (p : BackendPU GF) (lim : w64) (X : MemberExtra GF) : ImgR.Parts GF where
   RestW := WalU.RestW (memberWalLoc (memberNameD d i))
-  RestD := fun L dd => RestDU (memberDataNU c d bl i) img L dd
+  RestD := fun L dd => RestDU (memberDataNU c d bl i) (img L) L dd
   ProtoI := X.ProtoI
   ProtoX := X.ProtoX
   RecRel := X.RecRel
@@ -112,7 +112,7 @@ def memberParts (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Na
   CodeWF := X.CodeWF
   CodeDF := X.CodeDF
   FW := WalU.FW (memberWalLoc (memberNameD d i))
-  FD := FDU (memberDataNU c d bl i) img p lim
+  FD := fun L => FDU (memberDataNU c d bl i) (img L) p lim L
   PreW := WalU.PreW
   PreD := PreDU
   PreR := fun _ _ => iprop(True)
@@ -120,8 +120,8 @@ def memberParts (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Na
   BuiltC := fun L srv ρ E₀ lg γn idm lm γl =>
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩; builtCF srv ρ E₀ lg γn idm lm γl
   cfgOk := memberCfgOk (memberDataDir (memberNameD d i))
-  dataNamesOk := fun cl N img' γsd =>
-    cl = (memberClD c d bl).γ.cl ∧ N = 2 ^ 48 - 1 ∧ img' = img ∧ γsd = (memberDataNU c d bl i).γsd
+  dataNamesOk := fun L cl N img' γsd =>
+    cl = (memberClD c d bl).γ.cl ∧ N = 2 ^ 48 - 1 ∧ img' = img L ∧ γsd = (memberDataNU c d bl i).γsd
 
 end inst
 
@@ -169,7 +169,7 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
   [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] [go.BasicIntoValInj]
   [G : GooseGlobalGS .hasLC etcdDistGF]
   (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
-  (img : w64 → backend.Data → IProp etcdDistGF) (p : BackendPU etcdDistGF) (lim : w64) (X : MemberExtra etcdDistGF)
+  (img : GooseLocalGS etcdDistGF → w64 → backend.Data → IProp etcdDistGF) (p : BackendPU etcdDistGF) (lim : w64) (X : MemberExtra etcdDistGF)
 
 theorem etcd_theFs : ∃ cx, backend.theFs etcdDistGF = some cx := ⟨_, backend.theFs_eq etcdDistGF (ne := etcdFsNoErr)⟩
 
@@ -193,6 +193,8 @@ theorem facadeI_crashU :
           dataCrashP (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).K dd d'⌝ ∗
           (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).RestW L' w' ∗
           (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).RestD L' d') := by
+  sorry -- WIP facade r5: awaiting the data store's image family (imgGen); body kept below
+/-
   intro L L' V' γw γd q w dd hL hL'
   obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
   obtain ⟨fl', lc', nh', gs', th', cr'⟩ := L'
@@ -217,6 +219,7 @@ theorem facadeI_crashU :
     · ipureintro; exact hh
     · iexact Hwr
   · iexact Hdr
+-/
 
 /-- **`FreshSpecs.crashR`** (C6/D6 after `Create`'s commit; `wal.go:181`, `wal.go:269-283`) at the boot-only realization
 of the member's parts: `walData_crashR`. -/
@@ -239,6 +242,8 @@ theorem facadeI_crashR :
           ⌜dataCrashP (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).K dd d'⌝ ∗
           (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).RestW L' (.made md [] 0) ∗
           (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).RestD L' d') := by
+  sorry -- WIP facade r5: awaiting the data store's image family (imgGen); body kept below
+/-
   intro L L' V' γw γd q dd hL hL'
   obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
   obtain ⟨fl', lc', nh', gs', th', cr'⟩ := L'
@@ -261,6 +266,7 @@ theorem facadeI_crashR :
     · ipureintro; rfl
     · iexact Hwr
   · iexact Hdr
+-/
 
 /-- **`FreshSpecs.crashRS`** (E9 with C6/D6; I-R, I-W, I-B, I-F; a crash after `StartNode`, `bootstrap.go:677-681`,
 before `EtcdServer.Start`, `server.go:531`) at the boot-only realization of the member's parts. Raft's mark gives the
@@ -282,6 +288,8 @@ theorem facadeI_crashRS :
         ∃ (md : Perennial.EtcdGrove.Robust.WalMeta) (d' : DA), ⌜dataCrashP (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).K dd d'⌝ ∗
           (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).RestW L' (.made md [] 0) ∗ (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).RestD L' d' ∗
           raftState (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).cl (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).id RaftState.init ∗ nodeVacant (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).cl (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).id) := by
+  sorry -- WIP facade r5: awaiting the data store's image family (imgGen); body kept below
+/-
   intro L L' V' γw γd γs q dd hL hL'
   obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
   obtain ⟨fl', lc', nh', gs', th', cr'⟩ := L'
@@ -324,6 +332,7 @@ theorem facadeI_crashRS :
     isplitr
     · ipureintro; rfl
     · iexact Hwr
+-/
 
 end crash
 

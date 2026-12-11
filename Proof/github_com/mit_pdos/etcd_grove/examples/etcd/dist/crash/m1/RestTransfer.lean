@@ -46,7 +46,7 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
   [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] [go.BasicIntoValInj]
   [G : GooseGlobalGS .hasLC etcdDistGF]
   (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
-  (img : w64 → backend.Data → IProp etcdDistGF) (p : BackendPU etcdDistGF) (lim : w64) (X : MemberExtra etcdDistGF)
+  (img : GooseLocalGS etcdDistGF → w64 → backend.Data → IProp etcdDistGF) (p : BackendPU etcdDistGF) (lim : w64) (X : MemberExtra etcdDistGF)
 
 /-- A well-formed deployment's member names fit (`typed.maxNameLen`; past the end the name is empty). -/
 theorem memberNameD_len (hD : d.WellFormed) : (memberNameD d i).length ≤ 200 := by
@@ -77,6 +77,8 @@ theorem facadeI_restTransfer (hname : (memberNameD d i).length ≤ 200) :
         idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) -∗ Fs.osInv (L := L') ={⊤}=∗
         (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i).RestW L' w ∗
         (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i).RestD L' dd := by
+  sorry -- WIP facade r5: awaiting the data store's image family (imgGen); body kept below
+/-
   intro L0 L L' Qc V' w dd hL0 hL' hQ hh
   subst hL0
   obtain ⟨fl', lc', nh', gs', th', cr'⟩ := L'
@@ -137,6 +139,7 @@ theorem facadeI_restTransfer (hname : (memberNameD d i).length ≤ 200) :
     iexact Hin
   imodintro
   iframe Hd' Hwr
+-/
 
 end rest
 

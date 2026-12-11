@@ -80,7 +80,7 @@ theorem newServer_law_bootOnly (R : ImgR etcdDistGF) (c : ClusterNames) (d : Dep
     (hBuilt : builtC.law (ImgR.bootOnly R)) (hClb : clbNil.law (ImgR.bootOnly R)) (hMade : αwMadeNil.law (ImgR.bootOnly R))
     (hCfg : cfgOk.law (ImgR.bootOnly R) d i)
     (hDn : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      dataNamesOk.law (ImgR.bootOnly R) c.γ.cl (memberNet c.net (dirD d) c.γ).N.img γsd) :
+      dataNamesOk.law (ImgR.bootOnly R) L c.γ.cl (memberNet c.net (dirD d) c.γ).N.img γsd) :
     Robust.MemberDiskI.newServer.law (ImgR.IB (ImgR.bootOnly R)) c d bl i := by
   intro L γm ds cv lg hL h3
   obtain ⟨fl, lc, nh, gs, th, cr⟩ := L

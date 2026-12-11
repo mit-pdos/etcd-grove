@@ -86,7 +86,7 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
   [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] [go.BasicIntoValInj]
   [G : GooseGlobalGS .hasLC etcdDistGF]
   (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
-  (img : w64 → backend.Data → IProp etcdDistGF) (p : BackendPU etcdDistGF) (lim : w64) (X : MemberExtra etcdDistGF)
+  (img : GooseLocalGS etcdDistGF → w64 → backend.Data → IProp etcdDistGF) (p : BackendPU etcdDistGF) (lim : w64) (X : MemberExtra etcdDistGF)
 
 /-- **`codeR_lend.law` at the boot-only realization of the member's parts** (E9; I-R, I-W; `bootstrap.go:677-681`), at
 the generation `L` the heap is at (`hG := ⟨G, atCtx L⟩`), at the deployment's local context (as `crashU`/`crashR`). See the module's docstring. -/

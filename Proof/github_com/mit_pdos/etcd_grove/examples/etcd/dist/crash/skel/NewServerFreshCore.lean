@@ -394,7 +394,7 @@ theorem NewServer.wp_proofFreshCore
     lease.bootCfg (GF := GF) ρ.rd.kv.lm m ρ.rd.kv.au →
     bootCfgOk cfg → bootCfgFresh cfg U → N + 7 + bootWB ≤ backend.wbInit →
     R.cl = γ.cl → R.id = id →
-    R.cfgOk cfg → R.dataNamesOk γ.cl N γn.N.img γd → Perennial.EtcdGrove.etcd_dist.Skel.bootFreshOk cfg U γ → id = bootGo.id cfg U → ctxs = bootGo.ctxs U cfg.InitialClusterToken' →
+    R.cfgOk cfg → R.dataNamesOk L γ.cl N γn.N.img γd → Perennial.EtcdGrove.etcd_dist.Skel.bootFreshOk cfg U γ → id = bootGo.id cfg U → ctxs = bootGo.ctxs U cfg.InitialClusterToken' →
     dir = bootGo.dir U cfg.InitialClusterToken' →
     memBoot γ.boot = bootGo.memMap U cfg.InitialClusterToken' →
     letI : MemStorReg GF := ⟨γ.reg⟩

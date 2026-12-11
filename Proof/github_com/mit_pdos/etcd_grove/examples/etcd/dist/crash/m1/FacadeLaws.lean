@@ -41,7 +41,7 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
   [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] [go.BasicIntoValInj]
   [G : GooseGlobalGS .hasLC etcdDistGF]
   (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
-  (img : w64 → backend.Data → IProp etcdDistGF) (p : BackendPU etcdDistGF) (lim : w64) (X : MemberExtra etcdDistGF)
+  (img : GooseLocalGS etcdDistGF → w64 → backend.Data → IProp etcdDistGF) (p : BackendPU etcdDistGF) (lim : w64) (X : MemberExtra etcdDistGF)
 
 /-- **G2c, `cfgOk.law`** (`config.go:300-352`; `memberCfg`, `server/MemberDefs.lean:136-137`): the configuration
 `NewServer` runs at names member `i`'s data directory and its dedicated WAL directory. -/
@@ -57,9 +57,9 @@ theorem facadeL_cfgOk :
 
 /-- **G2e, `dataNamesOk.law`**: at member `i`'s cluster, `NewServer`'s budget, the realization's image predicate and
 the member's snapshot location. -/
-theorem facadeL_dataNamesOk :
-    dataNamesOk.law (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i))
-      (memberClD c d bl).γ.cl img (memberDataNU c d bl i).γsd :=
+theorem facadeL_dataNamesOk (L : GooseLocalGS etcdDistGF) :
+    dataNamesOk.law (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)) L
+      (memberClD c d bl).γ.cl (img L) (memberDataNU c d bl i).γsd :=
   ⟨rfl, rfl, rfl, rfl⟩
 
 /-- **F1, `clId.law`**. -/

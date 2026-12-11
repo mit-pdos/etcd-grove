@@ -104,11 +104,13 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
   [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
   [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
   [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
-  [G : GooseGlobalGS .hasLC etcdDistGF]
+  [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
 
-/-- The network's image predicate (law (4)'s `dataNamesOk` fixes the store's to it). -/
-abbrev m1Img (c : ClusterNames) (d : Deployment) : w64 → backend.Data → IProp etcdDistGF :=
-  (memberNet c.net (dirD d) c.γ).N.img
+/-- The network's image predicate at generation `L` (law (4)'s `dataNamesOk` fixes the store's to it; I-S: the snapshot
+directory holds images the network's peers sent, `srvImageM`, read at the generation's heap `⟨G, atCtx L⟩`,
+`ImageOn.lean:116`). -/
+abbrev m1Img (c : ClusterNames) (d : Deployment) : GooseLocalGS etcdDistGF → w64 → backend.Data → IProp etcdDistGF :=
+  fun L => letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; (memberNet c.net (dirD d) c.γ).N.img
 
 /-- Member `i`'s boot-only realization at the network's image predicate. -/
 abbrev m1R (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat) : ImgR etcdDistGF :=
@@ -158,17 +160,17 @@ theorem m1_walkHyps (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i 
     (fun L0 => by intros; exact _root_.Perennial.EtcdGrove.walfs.wal.wp_Discard walSrvMr)
     (memberWalLoc (memberNameD d i)) L hL cfg hcfg.2
   cr := fun cfg hcfg => WalU.walU_create_specL h.wWrite h.wRemove (memberWalLoc (memberNameD d i)) L hL cfg hcfg.2
-  rm := fun cfg hcfg => dataU.removeBackendDurably.wp_proof (memberDataNU c d bl i) (m1Img c d) _ 0 L cfg hcfg.1.symm
+  rm := fun cfg hcfg => dataU.removeBackendDurably.wp_proof (memberDataNU c d bl i) (m1Img c d L) _ 0 L cfg hcfg.1.symm
     (wp_removeBackendDurably (hG := ⟨G, atCtx L⟩))
   bb := h.bb L hL
-  sn := fun cfg hcfg => dataU.bootstrapSnapshot_holds (memberDataNU c d bl i) (m1Img c d) _ 0 L cfg hcfg.1.symm (h.bsnap L)
-  td := fun cfg hcfg => dataU.touchData_holds (memberDataNU c d bl i) (m1Img c d) _ 0 L cfg hcfg.1.symm
+  sn := fun cfg hcfg => dataU.bootstrapSnapshot_holds (memberDataNU c d bl i) (m1Img c d L) _ 0 L cfg hcfg.1.symm (h.bsnap L)
+  td := fun cfg hcfg => dataU.touchData_holds (memberDataNU c d bl i) (m1Img c d L) _ 0 L cfg hcfg.1.symm
     (_root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAll (hG := ⟨G, atCtx L⟩))
-  tm := fun cfg hcfg => dataU.touchMember_holds (memberDataNU c d bl i) (m1Img c d) _ 0 L cfg hcfg.1.symm
+  tm := fun cfg hcfg => dataU.touchMember_holds (memberDataNU c d bl i) (m1Img c d L) _ 0 L cfg hcfg.1.symm
     (_root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAll (hG := ⟨G, atCtx L⟩))
   fin := h.fin L hL
   close := h.close L hL
-  snapIs := fun cfg hcfg => dataU.snapIs_holds (memberDataNU c d bl i) (m1Img c d) _ 0 L cfg hcfg.1.symm
+  snapIs := fun cfg hcfg => dataU.snapIs_holds (memberDataNU c d bl i) (m1Img c d L) _ 0 L cfg hcfg.1.symm
   em := skelK_IF_removed _
   di := skelK_IF_discard _
   op := skelK_IF_open _
@@ -178,7 +180,83 @@ theorem m1_walkHyps (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i 
   mD := FDU_M _ _ _ _ _
   wh := fun _ => rfl
 
+/-- **`walU.serverRows.law` at member `i`'s realization** (row C, `walU_serverRows` at `memberWalLoc`; I-W,
+`wal.go:102-283`): the configuration's directories are the member's (`memberCfgOk`). -/
+theorem m1_walRows (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
+    (L : GooseLocalGS etcdDistGF) (hL : L.goose_go_local_context = lctx) :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; walU.serverRows.law (m1R c d bl i) L := by
+  obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
+  simp only at hL
+  subst lc
+  intro cfg id cid γw w hok
+  obtain ⟨hdd, hwd⟩ := hok
+  simp only [ImgR.bootOnly, ImgR.ofParts, m1Parts, memberParts, WalU.FW]
+  exact WalU.walU_serverRows (memberWalLoc (memberNameD d i)) cfg id cid γw w hdd hwd (hdd ▸ hwd)
+
+/-- **Law (4) at member `i`'s realization** (`ImgR.BootHyps.newServer`, rows G1, G2): G2's wrapper
+`newServer_law_bootOnly_linked` with the walk's contract (`bootstrap.specFresh_holds` over `m1_walkHyps`), the stores'
+server rows (`dataU.serverRows_holds`, `m1_walRows`), raft's lend (`facadeI_codeRLend`) and the facade's laws, from
+`M1Left`. -/
+theorem m1_ns (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
+    (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
+    (hb : receiptBound etcdDistGF ≤ etcdSteps) (Henv : EtcdEnv d) (Hfips : crypto.fips140.GodebugFips140Off)
+    (h : M1Left c d bl i) (hSO : Robust.MemberDiskI.StartOk c d bl) :
+    Robust.MemberDiskI.newServer.law (ImgR.IB (m1R c d bl i)) c d bl i :=
+  newServer_law_bootOnly_linked (ImgR.ofParts (m1Parts c d bl i (m1Img c d)) c d bl i) c d bl i
+    (memberDataNU c d bl i).γsd Hd Hcls hb Henv Hfips hSO
+    (fun L hL => bootstrap.specFresh_holds _ L (m1_walkHyps c d bl i h L hL))
+    (fun L hL => dataU.serverRows_holds _ (memberDataNU c d bl i) (m1Img c d L) _ 0 L rfl
+      (fun _ hcfg => hcfg.1) (fun _ _ _ _ hn => hn))
+    (fun L hL => m1_walRows c d bl i L hL)
+    (fun L hL => facadeI_codeRLend c d bl i (m1Img c d) _ 0 m1Extra L hL)
+    (facadeL_run c d bl i (m1Img c d) _ 0 m1Extra)
+    (fun L => facadeL_rowsSnap c d bl i (m1Img c d) _ 0 m1Extra L)
+    (facadeL_dataPfx c d bl i (m1Img c d) _ 0 m1Extra)
+    (facadeL_clId c d bl i (m1Img c d) _ 0 m1Extra)
+    (facadeL_dataCl c d bl i (m1Img c d) _ 0 m1Extra rfl)
+    (facadeL_builtC c d bl i (m1Img c d) _ 0 m1Extra)
+    (facadeL_clbNil c d bl i (m1Img c d) _ 0 m1Extra)
+    (fun md C A => walOf_madeNil md C A)
+    (facadeL_cfgOk c d bl i (m1Img c d) _ 0 m1Extra)
+    (fun L => facadeL_dataNamesOk c d bl i (m1Img c d) _ 0 m1Extra L)
+
 end ns
+
+section top
+
+attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
+  etcdNetExts_hasReflect etcdNetExts_hasClock etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall
+  GooseGlobalGS.gooseInvGS etcdFsSemOk
+
+/-- **What milestone 1 still owes, at every member** (`M1Open`'s binders and premises, the image predicate fixed to the
+network's, `m1Img`): `M1Left`. -/
+def M1LeftOpen : Prop :=
+  ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+    [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
+    [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
+    [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
+    [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions] [go_etcd_io.etcd.cache.v3.Assumptions]
+    (d : Deployment) (boot : List LogEntry),
+    letI := etcdNetExtsCrashInterpD4b
+    ∀ [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (c : ClusterNames) (i : Nat),
+      d.WellFormed → (d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0) →
+      receiptBound etcdDistGF ≤ etcdSteps → EtcdEnv d → crypto.fips140.GodebugFips140Off →
+      M1Left c d boot i
+
+theorem m1Open_of_left (h : M1LeftOpen) : M1Open := by
+  intro _ _ _ _ _ _ _ _ _ d boot G π c i Hd Hcls Hrb Henv Hfips
+  exact ⟨m1Img c d, fun hSO => ⟨m1_ns c d boot i Hd Hcls Hrb Henv Hfips (h d boot c i Hd Hcls Hrb Henv Hfips) hSO⟩⟩
+
+end top
+
+/-- **Milestone 1's boot-only robustness theorem** (`etcd_bootonly_robust.spec`) from `M1Left` at every member: what
+is left is the Go callees still pending in the etcdserver Link (`advertiseMatchesCluster`, `bootstrapSnapshot`), the data
+store's backend rows (D3: `bootstrapBackend`, `Finalize`, `Close`), the boot certificate (D5) and the two #92 model gaps
+of `os` (`File.Write` of no bytes, `RemoveAll` below a directory). -/
+theorem etcd_bootonly_robust_m1 (h : M1LeftOpen) : etcd_bootonly_robust.spec :=
+  etcd_bootonly_robust_m1Open (m1Open_of_left h)
+
+#print axioms etcd_bootonly_robust_m1
 
 end Skel
 end etcd_dist

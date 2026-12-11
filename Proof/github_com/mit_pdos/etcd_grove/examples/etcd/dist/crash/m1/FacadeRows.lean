@@ -125,7 +125,7 @@ structure ImgR.Parts (GF : BundledGFunctors) where
   U : GooseLocalGS GF → GName → IProp GF
   BuiltC : GooseLocalGS GF → Loc → ReqNames → apply.AEnv GF → Loc → NetNames GF → w64 → lease.Mode → GName → IProp GF
   cfgOk : go_etcd_io.etcd.server.v3.config.ServerConfig → Prop
-  dataNamesOk : Cluster → Nat → (w64 → backend.Data → IProp GF) → GName → Prop
+  dataNamesOk : GooseLocalGS GF → Cluster → Nat → (w64 → backend.Data → IProp GF) → GName → Prop
 
 /-- **The realization from the parts, with the facade's own families** for member `i` (F1: `cl`, `id`; F2:
 `rows`; E1: `ProtoP` at `.fresh`; F4: `WH`). -/

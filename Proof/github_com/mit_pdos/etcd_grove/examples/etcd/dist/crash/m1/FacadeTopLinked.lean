@@ -6,9 +6,9 @@ K3 integration). The realization per member: `ImgR.ofParts (m1Parts c d bl i) c 
 fixes; `M1Open` lets its prover choose it), the backend parameters at the member's cluster and `NewServer`'s
 write-back budget `2 ^ 48 - 1`, `bootstrap.go:302-345`; the image-side families `False`, which `ImgR.bootOnly`
 replaces). `imgOpen_of_m1` builds `Skel.ImgOpenLaws` from `M1Open`, the hypotheses still owed:
-* `ns`: law (4) `newServer` (G2's `newServer_law_bootOnly_linked`, pending);
+* `ns`: law (4) `newServer`, discharged in `FacadeNsLinked.lean` (`m1_ns`, over `M1Left`);
 Discharged here: `rt` (`facadeI_restTransfer`, C8/D8), `alloc` (`facadeI_alloc`, C1/D1: `walU_alloc`, `dataAllocU`, the paths from `d.WellFormed`), `preT` (`m1_preT`), the first files and data representation (`m1_files`), `crashU`/`crashR`/`crashRS` (`facadeI_*`), the maps' laws (`skelK_ifFirst`, `skelK_IF_crashU/R`),
-`preRT` (`PreR := True`). `etcd_bootonly_robust_m1 : M1Open → etcd_bootonly_robust.spec`.
+`preRT` (`PreR := True`). `etcd_bootonly_robust_m1Open : M1Open → etcd_bootonly_robust.spec`.
 
 Linking tier (applies `etcd_bootonly_robust_img`). -/
 module
@@ -63,19 +63,19 @@ def m1Extra : MemberExtra etcdDistGF where
 
 /-- **Member `i`'s parts** (see the module's docstring). -/
 def m1Parts (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
-    (img : w64 → backend.Data → IProp etcdDistGF) : ImgR.Parts etcdDistGF :=
+    (img : GooseLocalGS etcdDistGF → w64 → backend.Data → IProp etcdDistGF) : ImgR.Parts etcdDistGF :=
   memberParts c d bl i img ⟨(memberClD c d bl).γ.cl, 2 ^ 48 - 1⟩ 0 m1Extra
 
 /-- **What milestone 1 still owes for member `i`** (see the module's docstring), at the realization over
 `m1Parts c d bl i img`. -/
 structure M1Hyps [π : NetProtoGS] (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
-    (img : w64 → backend.Data → IProp etcdDistGF) : Prop where
+    (img : GooseLocalGS etcdDistGF → w64 → backend.Data → IProp etcdDistGF) : Prop where
   ns : Robust.MemberDiskI.newServer.law (ImgR.IB (ImgR.bootOnly (ImgR.ofParts (m1Parts c d bl i img) c d bl i))) c d bl i
 
 /-- **`FreshSpecs.preT`** (C13; I-W, I-B): the stores' crash tokens are tokens, timeless (`WalU.preW_timeless`,
 `PreDU_timeless`). -/
 theorem m1_preT (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
-    (img : w64 → backend.Data → IProp etcdDistGF) :
+    (img : GooseLocalGS etcdDistGF → w64 → backend.Data → IProp etcdDistGF) :
     ∀ L γw γd, Timeless ((ImgR.bootOnly (ImgR.ofParts (m1Parts c d bl i img) c d bl i)).PreW L γw) ∧ Timeless ((ImgR.bootOnly (ImgR.ofParts (m1Parts c d bl i img) c d bl i)).PreD L γd) := by
   intro L γw γd
   dsimp only [ImgR.bootOnly, ImgR.ofParts, m1Parts, memberParts, WalU.PreW]
@@ -85,7 +85,7 @@ theorem m1_preT (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Na
 `bootstrap.go:63-70`): `facade_files_split` (the WAL at rest at `none`, the empty data directory's part `RD0U`) and
 `restFirstU` (the data directory's first at-rest representation, at the member's snapshot location's map). -/
 theorem m1_files (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
-    (img : w64 → backend.Data → IProp etcdDistGF) (Hd : d.WellFormed) (Hrb : receiptBound etcdDistGF ≤ etcdSteps) :
+    (img : GooseLocalGS etcdDistGF → w64 → backend.Data → IProp etcdDistGF) (Hd : d.WellFormed) (Hrb : receiptBound etcdDistGF ≤ etcdSteps) :
     facade_files.law (Q := m1Parts c d bl i img) (d := d) (i := i) (RD0U (memberDataNU c d bl i)) ∧
       facade_restFirst.law (ImgR.bootOnly (ImgR.ofParts (m1Parts c d bl i img) c d bl i)) c d bl i (RD0U (memberDataNU c d bl i)) := by
   refine ⟨?_, ?_⟩
@@ -100,17 +100,17 @@ theorem m1_files (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : N
     rw [← e]
     iintro Ha
     dsimp only [ImgR.bootOnly, ImgR.ofParts, m1Parts, memberParts]
-    have hR : RestDU (G := G) (memberDataNU c d bl i) img (atCtx L) DA.fresh =
-        RestDU (G := G) (memberDataNU c d bl i) img L DA.fresh := rfl
+    have hR : RestDU (G := G) (memberDataNU c d bl i) (img (atCtx L)) (atCtx L) DA.fresh =
+        RestDU (G := G) (memberDataNU c d bl i) (img (atCtx L)) L DA.fresh := rfl
     rw [hR]
-    iapply restFirstU (memberDataNU c d bl i) img L $$ H0 [Ht] Ha
+    iapply restFirstU (memberDataNU c d bl i) (img (atCtx L)) L $$ H0 [Ht] Ha
     dsimp only [memberDataNU]
     iexact Ht
 
 /-- **`ImgR.BootHyps` from what milestone 1 still owes** (`facade_bootHyps` over `facade_freshSpecs`, with the crash
 laws `facadeI_crashU/R/RS`, the maps' laws and `PreR`'s timelessness discharged). -/
 theorem m1_bootHyps [π : NetProtoGS] (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
-    (img : w64 → backend.Data → IProp etcdDistGF) (Hd : d.WellFormed) (Hauth : d.cfg.auth = false)
+    (img : GooseLocalGS etcdDistGF → w64 → backend.Data → IProp etcdDistGF) (Hd : d.WellFormed) (Hauth : d.cfg.auth = false)
     (Hrb : receiptBound etcdDistGF ≤ etcdSteps) (h : M1Hyps c d bl i img) : ImgR.BootHyps (ImgR.ofParts (m1Parts c d bl i img) c d bl i) c d bl i := by
   obtain ⟨hf, hr⟩ := m1_files c d bl i img Hd Hrb
   refine facade_bootHyps (m1Parts c d bl i img) c d bl i
@@ -143,7 +143,7 @@ def M1Open : Prop :=
     ∀ [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (c : ClusterNames) (i : Nat),
       d.WellFormed → (d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0) →
       receiptBound etcdDistGF ≤ etcdSteps → EtcdEnv d → crypto.fips140.GodebugFips140Off →
-      ∃ img : w64 → backend.Data → IProp etcdDistGF, Robust.MemberDiskI.StartOk c d boot → M1Hyps c d boot i img
+      ∃ img : GooseLocalGS etcdDistGF → w64 → backend.Data → IProp etcdDistGF, Robust.MemberDiskI.StartOk c d boot → M1Hyps c d boot i img
 
 theorem imgOpen_of_m1 (h : M1Open) : ImgOpenLaws := by
   intro _ _ _ _ _ _ _ _ _ d boot G π c i Hd Hcls Hrb Henv Hfips
@@ -153,10 +153,10 @@ theorem imgOpen_of_m1 (h : M1Open) : ImgOpenLaws := by
 end m1open
 
 /-- **The boot-only robustness theorem, from what milestone 1 still owes** (`M1Open`). -/
-theorem etcd_bootonly_robust_m1 (h : M1Open) : etcd_bootonly_robust.spec :=
+theorem etcd_bootonly_robust_m1Open (h : M1Open) : etcd_bootonly_robust.spec :=
   etcd_bootonly_robust_img (imgOpen_of_m1 h)
 
-#print axioms etcd_bootonly_robust_m1
+#print axioms etcd_bootonly_robust_m1Open
 
 end Skel
 end etcd_dist

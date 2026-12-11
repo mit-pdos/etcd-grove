@@ -109,7 +109,7 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
 `memberWalLoc` (the history-free side of `bootOnly`'s `RestW` dropped) and `dataAllocU` at `memberDataNU`, its path
 premises from `d.WellFormed` (`memberDataNU_paths`). -/
 theorem facadeI_alloc (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
-    (img : w64 → backend.Data → IProp etcdDistGF) (p : BackendPU etcdDistGF) (lim : w64) (X : MemberExtra etcdDistGF)
+    (img : GooseLocalGS etcdDistGF → w64 → backend.Data → IProp etcdDistGF) (p : BackendPU etcdDistGF) (lim : w64) (X : MemberExtra etcdDistGF)
     (Hd : d.WellFormed) :
     ∀ (L : GooseLocalGS etcdDistGF) (w : Robust.WalAbs) (dd : DA) (E : CoPset), (↑Fs.osShN : CoPset) ⊆ E →
       letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩;
@@ -130,7 +130,7 @@ theorem facadeI_alloc (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (
   simp only [ImgR.bootOnly, ImgR.ofParts, memberParts, WalU.FW, WalU.PreW, WalU.RestW]
   iintro ⟨-, Hw⟩ Hd
   imod WalU.walU_alloc (memberWalLoc (memberNameD d i)) w E $$ Hw with ⟨%γw, Hwa, Hpr, Hwi, Hpw, HU⟩
-  imod dataAllocU (memberDataNU c d bl i) img p lim L dd E hE etcd_theFs hc hdf $$ Hd with ⟨%γd, Hda, Hs, Hdi, Hpd⟩
+  imod dataAllocU (memberDataNU c d bl i) (img L) p lim L dd E hE etcd_theFs hc hdf $$ Hd with ⟨%γd, Hda, Hs, Hdi, Hpd⟩
   imodintro
   iexists γw, γd
   iframe Hwa Hpr Hwi Hda Hs Hdi Hpw Hpd

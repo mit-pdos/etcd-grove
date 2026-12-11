@@ -60,7 +60,7 @@ theorem newServer_law_bootOnly_linked (R : ImgR etcdDistGF) (c : ClusterNames) (
     (hBuilt : builtC.law (ImgR.bootOnly R)) (hClb : clbNil.law (ImgR.bootOnly R)) (hMade : αwMadeNil.law (ImgR.bootOnly R))
     (hCfg : cfgOk.law (ImgR.bootOnly R) d i)
     (hDn : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      dataNamesOk.law (ImgR.bootOnly R) c.γ.cl (memberNet c.net (dirD d) c.γ).N.img γsd) :
+      dataNamesOk.law (ImgR.bootOnly R) L c.γ.cl (memberNet c.net (dirD d) c.γ).N.img γsd) :
     Robust.MemberDiskI.newServer.law (ImgR.IB (ImgR.bootOnly R)) c d bl i  :=
   newServer_law_bootOnly R c d bl i γsd Hd Hcls hb Henv Hfips hSO
     (fun L hB hL => NewServer.wp_specFreshK (hG := ⟨G, atCtx L⟩) L (ImgR.bootOnly R) hB hL)
