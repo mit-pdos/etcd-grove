@@ -19,6 +19,8 @@ exempt (^|/)(Link|MainLinked|Results|Adequacy\w*)\.lean$
 # crash line's `dist/crash/MemberBootHolds` (linking tier, `etc/tier-linking.txt`: `memberGen_boot.law`'s proof)
 # imports it, which the check reports as a warning, as for the other non-`Link`-named linking importers
 exempt (^|/)storage/mvcc/ApiResults\.lean$
+# (d4-hSC, 2026-12-10) `StorageOpenMLinked`: the tagged open laws, linked; a linking file beside `ApiResults`
+exempt (^|/)storage/mvcc/StorageOpenMLinked\.lean$
 # the Go package's module path: a spec's name is the file's path below it (`__` as `.`)
 root go_etcd_io.etcd.server.v3.storage.mvcc
 
