@@ -498,9 +498,8 @@ theorem bootRestartS.kept_holds
     %Out0 %gic0 %gout0 %γo %IC1 %Out1 %gic1 %gout1 %γo1 %Hp Himg Hpair
   obtain ⟨Hbi, Hic, Hrf, Hbc, Hb0, Hbl, Hbeq, Hcok, Hfnc, Hwd, Hdb, Hso, Hwb, Hst, Hvot, Hcv, Hit, HM, Hbnd,
     Hrb, Hvsb, Hpsne, Hpsnd, Hps0, Hidps, Hlog, Hid, HidOk, Hdir, ho, hdr, hσ, hoid, Hadir, hXt, hX, hdd, hsl, hdb, hcl⟩ := Hp
-  -- (#84 item 3 (b)) the bootstrap-log bounds at this boot member (`id ∈ γ.vs`, the guard's)
+  -- (#84 item 3 (b)) the bootstrap-log bound at this boot member (`id ∈ γ.vs`, the guard's)
   replace Hbc := Hbc Hidps
-  replace Hbi' := Hbi' Hidps
   -- the backend's stored index is `i` (the image's meta keys): the revival's index bound
   icases Himg with ⟨%γkk, %A, %u, %hIm, Hmv⟩
   have hD : cl.idx D ≤ uint.nat i := by
