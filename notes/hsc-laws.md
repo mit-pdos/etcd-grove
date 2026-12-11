@@ -1,0 +1,17 @@
+# hSC/hSCF: the laws this work takes, and where each is discharged
+
+The coordinator's rule (d4-hSC, 2026-12-10): no `.law` lands without its discharge on the same branch. This is the one
+running list of the laws the hSCF instance at a lent first start (`robust/HSCFLent.lean`) adds or takes as
+hypotheses, so that the data side's instance (`d4-hsc-btfs`) can discharge them all in one place. Status: **proved**
+(discharged, site given), **open** (a hypothesis, with what it waits for), **defect** (false or unsatisfiable as
+stated). Paths are under `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/robust/`.
+
+| Law | Statement (short) | Taken by | Discharge | Status |
+|---|---|---|---|---|
+| `dataCreateUpdF.law S` | `S.Pm X … ⊢ btfCreUpd X` | (not taken: the instance assumes `S.Pm = memberInvX`, `hPm`) | `dataCreateUpdF_holds` (`BtFCreateUpd.lean`), at `S.Pm = memberInvX` | proved |
+| `compPmK.law S` | `memberInvR (compX C id N.c n.g n.γrl) … ⊢ S.Pm (compWalLife N.γwf n.γbn n.γpn n.g.γwt) …` | (not taken) | inline in `specCaseComp_lentFresh`, from `hPm` and the P11a tie `n.g.γbn = n.γbn ∧ n.g.γpn = n.γpn` (the same names at `compPK`, `compDiskF`'s) | proved |
+| `hPm` | `S.Pm = memberInvX` (pointwise) | `specCaseComp_lentFresh` | the data side's instance is pinned to `Pm := memberInvX` (`d4-hsc-btfs`) | open: awaits the S instance |
+| `btfSnapDirF.law L S RD Qs` | `dataHalfK dd ∗ S.Qk … i0 ∗ S.Fr … ⊢ |={⊤}=> snapDirOwn ∗ snapFreeAll ∗ RD ∗ Qs i0 h` | `specCaseComp_lentFresh` | the data side's instance (its `Qk`/`Fr` concrete) | open: awaits the S instance |
+| `s0VacAgree.law` | the lent vacancy's arm is the slot's | (dropped) | replaced by P12: the slot's persistent arm mark `s0ArmMark` (`S0Witness.lean`), `s0ArmMark_agree` | proved (gone) |
+| `NewServer.specLent` | `NewServer.wp_proofLent`'s statement | `specCaseComp_lentFresh` (tiers: a defs module) | `NewServer.wp_proofLent` (`NewServerLent.lean`), applied in the linking module | proved |
+| P10's laws (`memberBuiltLK`/`srvStop.slot` tag-indexed) | `newServerF.law` from a lent start | — | the lead's P10 text | open: P10 pending E |

@@ -96,7 +96,7 @@ section pureW
 variable [GooseExts]
 
 /-- A WAL state at a fresh phase is not born (`fresh?` is `none` on every born state). -/
-theorem walAbs_fresh_not_born {w : WalAbs} {k : WalFresh} (hk : w.fresh? = some k) : ¬ w.born := by
+theorem lend_walAbs_fresh_not_born {w : WalAbs} {k : WalFresh} (hk : w.fresh? = some k) : ¬ w.born := by
   cases w with
   | none => simp [WalAbs.born]
   | made md H m =>
@@ -311,7 +311,7 @@ theorem compStore_notBornW (L : GooseLocalGS etcdDistGF) (n : CompRN etcdDistGF)
       unfold Perennial.EtcdGrove.Robust.walFresh Perennial.EtcdGrove.Robust.walSaved
       icases dghostVar_agree γwf _ _ _ _ $$ Hwf Hsv with %hh
       cases hh
-    · exact absurd hb (walAbs_fresh_not_born hk)
+    · exact absurd hb (lend_walAbs_fresh_not_born hk)
   · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
 
 /-- **The slot's half of the not-born mark back to the WAL store** (at `newRaftNode`, before raft's first `Save`:
@@ -651,7 +651,8 @@ theorem s0SW_fresh (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF →
       Perennial.EtcdGrove.Robust.walRWF n.γw n.γk n.γhw n.γhw2 w p -∗
       s0SW C id walA L n.γs ={E}=∗
       notCrashed (hC := L.goose_crashGS) ∗ Perennial.EtcdGrove.Robust.walRWF n.γw n.γk n.γhw n.γhw2 w p ∗
-        ∃ x : CrashNames, ghostVar (s0PhN n.γs) (1 : Qp).half (S0Ph.fresh x) ∗ token (GF := etcdDistGF) (s0CrN n.γs) := by
+        ∃ x : CrashNames, ghostVar (s0PhN n.γs) (1 : Qp).half (S0Ph.fresh x) ∗ token (GF := etcdDistGF) (s0CrN n.γs) ∗
+          s0ArmMark n.γs x := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   iintro #Hsl #Hws Hnc Hw Hsw
   unfold s0SW
