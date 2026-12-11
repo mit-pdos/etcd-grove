@@ -2413,18 +2413,6 @@ theorem dataFloorLR_dur (c : DataN) (cl : DataCl GF) (g : DataG) (x : Nat) (j : 
   · unfold dataTakeFree; iexact Ht
 
 
-/-- (#92 gap 4, `dataFirstLeft`) **The snapshot directory's `db` name at rest, at the body's local context**
-(`dataSnapDbIdle` stated at the body's `hG`, with `init`'s leftover as `fileHoldsMDurCI _ ∅`, which is timeless:
-`dataSnapDbIdle_H`, `dataSnapDbIdleH_idle` convert): no file, or a file holding `init`'s leftover or the data `o`
-holds (settled, at `∅` or the meta bucket alone; at `blank = true` any settled image). -/
-def dataSnapDbIdleH (hs : NamesH) (blank : Bool) (o : Option backend.Data) : IProp GF :=
-  iprop(⌜hs.cur !! go!"db" = none ∧ o.getD ∅ = ∅⌝ ∨
-    ∃ i, ⌜hs.cur !! go!"db" = some (.file i)⌝ ∗
-      ((⌜o.getD ∅ = ∅⌝ ∗ bbolt.fileHoldsMDurCI i ∅) ∨
-        (bbolt.fileHoldsMDurC i (o.getD ∅) ∗
-          ⌜o.getD ∅ = ∅ ∨ o.getD ∅ = (∅ : bbolt.Data).insert go_etcd_io.etcd.server.v3.storage.schema.metaName ∅⌝) ∨
-        (⌜blank = true⌝ ∗ bbolt.fileHoldsMDurS i (o.getD ∅))))
-
 /-- **The component's body at the abstract state `d`, in the sub-state `ph`** (see the file header): today's rows with
 every invariant moved to the handles (P4), the lifecycle's half (`dataFresh` while fresh, `dataBorn` once born) and the
 index floor's authority. (D10, H7-D10e 2026-12-09, ledger "D10"; was D12') The payload pair `γdb` is whole in `first`
@@ -2883,10 +2871,6 @@ instance dataBkRun_timeless (c : DataN) (cl : DataCl GF) (g : DataG) (o : Bool) 
     Timeless (dataBkRun (GF := GF) c cl g o n i0 Dl Dc) := by
   unfold dataBkRun; cases o <;> simp only [Bool.false_eq_true, ite_false, ite_true] <;> infer_instance
 
-instance dataSnapDbIdleH_timeless (hs : NamesH) (blank : Bool) (o : Option backend.Data) :
-    Timeless (dataSnapDbIdleH (GF := GF) hs blank o) := by
-  unfold dataSnapDbIdleH; infer_instance
-
 set_option synthInstance.maxSize 4096 in
 set_option synthInstance.maxHeartbeats 1000000 in
 instance dataBodyAt_timeless (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (ph : DataPh) :
@@ -3123,12 +3107,14 @@ variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go.BasicIntoValInj]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 
 /-- **The backend file `i` left durable at the data `D`**: `dbLeftK`'s second arm at a given `D` (settled, at `∅` or
-the meta bucket alone; or, at `blank = true`, any durable image, settled after the crash: D1b, 2026-12-09,
-`fileHoldsMDurS`, which `dataBkLeft` holds and a crash leaves, until then `fileHoldsMDur`, which loses it). -/
+the meta bucket alone; or, at `blank = true`, any durable image, settled after the crash: D1b, 2026-12-09). Settled and
+not empty (`fileHoldsMDurC`; #92 R1′ P4, 2026-12-11, until then `fileHoldsMDurS`, which forgets an empty file's
+`initMeta` pages): an empty file a crash leaves is `init`'s leftover (`bbolt.initImgC_empty`), which the arms of
+`dataSnapDbIdle` hold beside this one. -/
 def dataDbLeftAt (L : GooseLocalGS GF) (i : Ino) (blank : Bool) (D : bbolt.Data) : IProp GF :=
   iprop((bbolt.fileHoldsMDurC (hG := ⟨G, L⟩) i D ∗
       ⌜D = ∅ ∨ D = (∅ : bbolt.Data).insert go_etcd_io.etcd.server.v3.storage.schema.metaName ∅⌝) ∨
-    (⌜blank = true⌝ ∗ bbolt.fileHoldsMDurS (hG := ⟨G, L⟩) i D))
+    (⌜blank = true⌝ ∗ bbolt.fileHoldsMDurC (hG := ⟨G, L⟩) i D))
 
 theorem dataDbLeftAt_K (L : GooseLocalGS GF) (i : Ino) (blank : Bool) (D : bbolt.Data) :
     dataDbLeftAt L i blank D ⊢ dbLeftK (hG := ⟨G, L⟩) i blank := by
@@ -3139,9 +3125,9 @@ theorem dataDbLeftAt_K (L : GooseLocalGS GF) (i : Ino) (blank : Bool) (D : bbolt
   · ileft; iexact H
   · iright
     isplitr; · ipureintro; exact hb
-    unfold bbolt.fileHoldsMDurS bbolt.fileHoldsMDur
+    unfold bbolt.fileHoldsMDurC bbolt.fileHoldsMDur
     icases H with ⟨%m, %bs, Hm, Hb, %h, Hr⟩
-    obtain ⟨h1, h2, h3, h4, -, -, h7, h8⟩ := h
+    obtain ⟨h1, h2, h3, h4, -, -, -, h7, h8⟩ := h
     iexists m, bs
     iframe Hm Hb Hr
     ipureintro; exact ⟨h1, h2, h3, h4, h7, h8⟩
@@ -3185,14 +3171,13 @@ theorem dbKeepFAt_crashD (Q : OsState → OsState → Prop) (L L' : GooseLocalGS
     iframe Hm' Hb'
     ipureintro; exact bbolt.initImgC_crash hini.1 hseen
   · -- `dbIdle`'s image arm: the crash keeps the bytes `bs`, at `Dk`
-    iright
     subst hx
     obtain ⟨-, -, hlo, hhi, himg, hlen⟩ := hm
     have hcon : f.contents = bs := durSt_crashed hlo hhi hfc
     subst hcon
     unfold dataDbLeftAt
     rcases hst with ⟨hpos, -, -, hD⟩ | hbl
-    · ileft
+    · iright; ileft
       isplitl [Hm' Hb' Hrc]
       · unfold bbolt.fileHoldsMDurC
         iexists initMeta f, f.contents
@@ -3203,14 +3188,27 @@ theorem dbKeepFAt_crashD (Q : OsState → OsState → Prop) (L L' : GooseLocalGS
             rw [List.mem_singleton] at hx; rw [hx]; exact hfs⟩, himg, hlen⟩
         iapply bbolt.boltImageRcpt_gen G L L' f.contents $$ Hrc
       ipureintro; exact hD
-    · iright
+    · -- (#92 R1′ P4) an empty file is `init`'s leftover, a non-empty one settled
+      by_cases h0 : f.contents = []
+      · have hDk : Dk = ∅ := Classical.byContradiction fun hne => by
+          have := bbolt.boltImage_pos himg hne
+          rw [h0] at this; exact absurd this (Nat.lt_irrefl 0)
+        iclear Hrc
+        ileft
+        isplitr; · ipureintro; exact hDk
+        iapply (bbolt.fileInitC_iff (hG := ⟨G, L'⟩) i).2
+        iexists initMeta f, f.contents
+        iframe Hm' Hb'
+        ipureintro; exact bbolt.initImgC_empty f h0
+      iright
+      iright
       isplitr; · ipureintro; exact hbl
-      unfold bbolt.fileHoldsMDurS
+      unfold bbolt.fileHoldsMDurC
       iexists initMeta f, f.contents
       iframe Hm' Hb'
       isplitr
       · ipureintro
-        exact ⟨rfl, hfs, hfs, hfs, rfl, ⟨[f.size], rfl, fun x hx => by
+        exact ⟨rfl, hfs, hfs, hfs, List.length_pos_iff.2 h0, rfl, ⟨[f.size], rfl, fun x hx => by
           rw [List.mem_singleton] at hx; rw [hx]; exact hfs⟩, himg, hlen⟩
       iapply bbolt.boltImageRcpt_gen G L L' f.contents $$ Hrc
 
@@ -3264,47 +3262,6 @@ def dataSnapDbIdle (L : GooseLocalGS GF) (hs : NamesH) (blank : Bool) (o : Optio
     ∃ i, ⌜hs.cur !! go!"db" = some (.file i)⌝ ∗
       ((⌜o.getD ∅ = ∅⌝ ∗ bbolt.fileInitC (hG := ⟨G, atCtxD L⟩) i) ∨
         dataDbLeftAt (atCtxD L) i blank (o.getD ∅)))
-
-/-- (#92 gap 4) `dataSnapDbIdle` in the body's form (`dataFirstLeft`'s, at the boot). -/
-theorem dataSnapDbIdle_H (L : GooseLocalGS GF) (hs : NamesH) (blank : Bool) (o : Option backend.Data) :
-    dataSnapDbIdle L hs blank o ⊢ dataSnapDbIdleH (hG := ⟨G, atCtxD L⟩) hs blank o := by
-  unfold dataSnapDbIdle dataSnapDbIdleH dataDbLeftAt
-  iintro (%h | ⟨%i, %hi, ((⟨%ho, Hf⟩) | (Hf | Hf))⟩)
-  · ileft; ipureintro; exact h
-  · iright; iexists i
-    isplitr; · ipureintro; exact hi
-    ileft; isplitr; · ipureintro; exact ho
-    unfold bbolt.fileHoldsMDurCI; iright; isplitr; · ipureintro; rfl
-    iexact Hf
-  · iright; iexists i
-    isplitr; · ipureintro; exact hi
-    iright; ileft; iexact Hf
-  · iright; iexists i
-    isplitr; · ipureintro; exact hi
-    iright; iright; iexact Hf
-
-/-- (#92 gap 4) The body's form of `dataSnapDbIdle` back (`dataFirstLeft`'s crash). -/
-theorem dataSnapDbIdleH_idle (L : GooseLocalGS GF) (hs : NamesH) (blank : Bool) (o : Option backend.Data) :
-    dataSnapDbIdleH (hG := ⟨G, atCtxD L⟩) hs blank o ⊢ dataSnapDbIdle L hs blank o := by
-  unfold dataSnapDbIdle dataSnapDbIdleH dataDbLeftAt
-  iintro (%h | ⟨%i, %hi, ((⟨%ho, Hf⟩) | (Hf | Hf))⟩)
-  · ileft; ipureintro; exact h
-  · iright; iexists i
-    isplitr; · ipureintro; exact hi
-    unfold bbolt.fileHoldsMDurCI
-    icases Hf with (Hf | ⟨-, Hf⟩)
-    · iright; ileft
-      isplitl [Hf]
-      · have e : o.getD ∅ = (∅ : bbolt.Data) := ho
-        rw [e]; iexact Hf
-      ipureintro; exact .inl ho
-    · ileft; iframe Hf; ipureintro; exact ho
-  · iright; iexists i
-    isplitr; · ipureintro; exact hi
-    iright; ileft; iexact Hf
-  · iright; iexists i
-    isplitr; · ipureintro; exact hi
-    iright; iright; iexact Hf
 
 /-- (D8, 2026-12-09) **The snapshot directory's path rights at rest** (beside the idle's whole claim on `db`, for code's
 share of it at a boot, `nameAtFQJ`): the file system's invariant, a share of the call permission at the snapshot

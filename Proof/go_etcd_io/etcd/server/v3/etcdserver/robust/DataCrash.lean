@@ -2009,8 +2009,7 @@ theorem dataIdleFresh_crash3W (Q : OsState → OsState → Prop) (L L' : GooseLo
       iright; iexists i
       isplitr; · ipureintro; exact hi'
       iright; iunfold dataDbLeftAt; ileft; iframe Hf; ipureintro; exact hD0
-    · ihave Hf := bbolt.fileHoldsMDurS_dur (hG := ⟨G, atCtxD L⟩) i (o.getD ∅) $$ Hf
-      icases fileHoldsMDurS_crash Q (atCtxD L) (atCtxD L') D0 tt V' i hiD ⟨js, go!"db", hdb⟩ (o.getD ∅)
+    · icases bbolt.fileHoldsMDurC_crash Q (atCtxD L) (atCtxD L') D0 tt V' i hiD ⟨js, go!"db", hdb⟩ (o.getD ∅)
         $$ Hr Hf with ⟨Hf, Hr⟩
       imodintro
       iexists [i]
@@ -2606,7 +2605,7 @@ theorem dataBody_crash_opened : dataBodyCrashAt (GF := GF) (G := G) .opened := b
         icases Hfile with (Hf | ⟨%h0, Hf⟩)
         · iright; unfold dataDbLeftAt; iright
           isplitr; · ipureintro; rfl
-          iapply bbolt.fileHoldsMDurC_S (hG := ⟨G, atCtxD L'⟩) i0 D' $$ Hf
+          iexact Hf
         · ileft; iframe Hf; ipureintro; exact h0
       isplitl [HKc]
       · by_cases hz : D' = ∅
@@ -2820,7 +2819,7 @@ theorem dataBody_crash_moved : dataBodyCrashAt (GF := GF) (G := G) .moved := by
     icases Hfile with (Hf | ⟨%h0, Hf⟩)
     · iright; unfold dataDbLeftAt; iright
       isplitr; · ipureintro; rfl
-      iapply bbolt.fileHoldsMDurC_S (hG := ⟨G, atCtxD L'⟩) i0 D' $$ Hf
+      iexact Hf
     · ileft; iframe Hf; ipureintro; exact h0
   isplitl [Hfr Hix HKc]
   · iapply dataCarry_freshP L L' c cl (freshTie_pay hdbt hfrt hD'.2 hdb' hp') x
@@ -3566,7 +3565,7 @@ theorem dataBirthCrash (L' : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d' :
     iunfold dataBkLeft
     icases Hf with (⟨Hc, -⟩ | ⟨-, Hs'⟩)
     · iright; unfold bbolt.fileHoldsMDurCI; ileft; iexact Hc
-    · ileft; iexact Hs'
+    · ileft; iapply bbolt.fileHoldsMDurC_S (hG := ⟨G, atCtxD L'⟩) i D $$ Hs'
   imod osCommitLb_zero (L := atCtxD L') with #Hlb
   -- (D6) the raw directory, its removal facts weakened from `False`
   ihave Hkeep := snapCrash.snapDirRaw_mono (hG := ⟨G, atCtxD L'⟩) c.R (config.snapDirOf c.dd) c.γd

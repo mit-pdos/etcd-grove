@@ -32919,4 +32919,4 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
 - **Change (P4):** arm 2 becomes `⌜blank = true⌝ ∗ fileHoldsMDurC i D` (the idle stronger). Producers: an empty crashed
   file goes to the init arm (`⌜D = ∅⌝ ∗ fileInitC i`, `D = ∅` by `boltImage_pos`), else C; the idle's own crash uses
   `fileHoldsMDurC_crash`; the C → S weakenings go. No Spec, law or axiom names `dataDbLeftAt` (grep).
-- **Decision:** the hSC lead approved P4 (2026-12-11), FYI to E on #92.
+- **Decision:** the hSC lead approved P4 (2026-12-11); E acked, no objection (#92 7616536106).
