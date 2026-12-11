@@ -10,9 +10,9 @@
   `d.db`), and the request-id prefix's invariant at `L` (`idPfxInv`, decision R1: the generator's generation-local
   invariant travels with the data store, `idutil/Defs.lean:644`).
   `dataIdleFresh` is stated over a client record `DataCl` but reads only its image certificate `imgC` (the raw snapshot
-  directory's certified leftovers); `clImgU` sets it to `False` (no image is received in M1), so the at-rest crash lemmas
-  (`dataIdleFresh_crash12`, `dataIdleFresh_crash3`, generic in the record) apply as they are. Its other fields are
-  never read by `dataIdleFresh` and are set vacuously (`KBc := False`).
+  directory's certified leftovers); `clImgU` sets it to `False`, the true claim that no `.snap.db` is on disk in
+  milestone 1 (see `clImgU`), so the at-rest crash lemmas (`dataIdleFresh_crash12`, `dataIdleFresh_crash3`, generic in
+  the record) apply as they are.
 * `PreDU γd` (design §3, the one-way handover; `FreshSpecs.preT`): the generation's exclusive pre-handover token, at the
   names `γd` carries (`gnAt`).
 
@@ -56,7 +56,22 @@ section clImg
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors}
 
-/-- **The image-certificate carrier** for `dataIdleFresh` (see the header): `imgC := False`; the rest vacuous. -/
+/-- **The image-certificate carrier** for `dataIdleFresh` (audit justification, 2026-12-11; to be replaced by a
+`DataCl`-free copy of the at-rest rows, the lead's option (a)).
+* Which field is read: `dataIdleFresh`/`dataMemberIdle` (`robust/DataRep.lean:2717-2745`) read only `cl.imgC`, as the
+  image predicate of `snapCrash.snapDirRaw` (`SnapDirRaw.lean:111-113`), whose body (`bodyG`, `:77-80`) holds, for every
+  `<i>.snap.db` file the raw snapshot directory has, `img i D`. Every other field of the record is set vacuously and is
+  never read by them.
+* What `imgC := False` claims: the snapshot directory at rest holds no `<i>.snap.db` file. It is a claim about the
+  files, not a vacuous premise. It is true on every reachable path of milestone 1:
+  - a `.snap.db` is written only by `Snapshotter.SaveDBFrom` (fork `ffcd2bf6e`, `server/etcdserver/api/snap/db.go:39-80`);
+  - its only caller is rafthttp's snapshot handler (`api/rafthttp/http.go:279`), mounted only by the peer server that
+    serves `EtcdServer.RaftHandler()`;
+  - the boot-only program `MainBootOnly` (`examples/etcd/dist/server/server.go:107-128`) calls only `NewServer` and
+    returns: "the server is not started and nothing is served". `NewServer`'s `tr.Start()`/`AddPeer`
+    (`server.go:426-437`) start outgoing streams only; they receive no snapshot;
+  - the first generation's directory is empty (`FreshSpecs.first`), and the at-rest and boot crashes keep the files.
+  Milestone 2 (theorem A, where a peer's snapshot can land before the birth) needs the real certificate here. -/
 def clImgU : Robust.DataCl GF where
   KBc := fun _ _ => iprop(False)
   imgC := fun _ _ => iprop(False)
