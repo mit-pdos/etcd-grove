@@ -29,24 +29,21 @@ theorem RequestOp.GetRequestTxn.wp_proof : RequestOp.GetRequestTxn.spec (GF := G
   wp_start as #Hp
   cases op
   case txn cs ts es =>
-    iunfold txn.requestOpIs0 at Hp
-    icases Hp with ⟨%Hnn, %w, %r, #Hreq, #Hrt, %Hrnn, #Hf⟩
+    ihave #⟨%Hnn, %w, %r, #Hreq, #Hrt, #Hf⟩ := txn.requestOpIsW_txn p cs ts es $$ Hp
     wp_auto
     wp_if_destruct
     · exact absurd rfl Hnn
     · try wp_auto
       iapply HΦ
-      iunfold txn.txnFieldsIs0
-      iframe Hf
-      ipureintro; exact Hrnn
+      iexact Hf
   all_goals
-    iunfold txn.requestOpIs0 at Hp
-    icases Hp with ⟨%Hnn, %u, %w, %r, %o', #Hreq, Hc⟩
-    icases Hc with (⟨%Hu, #Hw, #Hr⟩ | ⟨%Hu, #Hw, #Hr⟩ | ⟨%Hu, #Hw, #Hr⟩) <;>
-      (obtain ⟨Hu, Hop⟩ := Hu; subst Hu) <;>
-      (wp_auto; wp_if_destruct; (try exact absurd rfl Hnn)) <;>
-      (try wp_auto) <;>
-      (iapply HΦ; ipureintro; rfl)
+    iunfold txn.requestOpIsW at Hp
+    icases Hp with ⟨%Hnn, %w, %r, #Hreq, -⟩
+    wp_auto
+    wp_if_destruct
+    · exact absurd rfl Hnn
+    · try wp_auto
+      iapply HΦ; ipureintro; rfl
 
 end proof
 

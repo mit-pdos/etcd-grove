@@ -6,7 +6,7 @@ what the auth-on entries of `etcdSvcOn Γ mid` are written in, at the view's nam
 
 - `hdrBindV γl tok hm`: a stamped header's user at the view. The empty user, or the call's token `tok` is
   `token` and either bound to the user by the log (`tokLogD γl`, C1's binding), or of the simple shape at index
-  `0` (`¬ tokIdxPos`: `authStore.WithRoot`'s internal root token, which R1 restated leaves to the member). No TLS
+  `0` (`¬ auth.tokIdxPos`: `authStore.WithRoot`'s internal root token, which R1 restated leaves to the member). No TLS
   identity (`T := False`): nothing of a member's names.
 - `histAuV`, `adminRepliedV`: `histAu` and `v3rpc.adminReplied` at the view (the requested log `γl` in place of
   the member's `ServerRaftNames`; the member's publication `pubAfterM` dropped).
@@ -18,7 +18,7 @@ The bridges, each taking the member fact it needs as a NAMED hypothesis (never a
 chosen name):
 
 - **Server side** (member ⊢ view): `hdrBindV_of_T` (from `□ (T -∗ False)`, `memberUpOn`'s, and `R1At`, R1
-  restated: `tokIssued γa t u ∗ ⌜tokIdxPos t⌝ ⊢ tokLogD γl t u`); `authHistAuT_of_V`; `adminReplied_V` (also
+  restated: `tokIssued γa t u ∗ ⌜auth.tokIdxPos t⌝ ⊢ tokLogD γl t u`); `authHistAuT_of_V`; `adminReplied_V` (also
   `srvRaftLogInv`: the member's committed log converted to the requested one, `srvReqLogLb_of_rlogLb`, so an
   update; and the start's index bound `hc`).
 - **Client side** (view ⊢ `authd`'s posts): `userOk_of_bindV` (from `tokAttV` and `outTokOk`), `histAuV_of_D`,
@@ -201,7 +201,7 @@ theorem hdrBindV_of_T (T : IProp GF) (M : auth.AuthMode) (γa : auth.AuthNames) 
     isplitl []
     · ipureintro; exact ht
     ihave %Hsh := auth.tokIssued_shape γa tk hm.username $$ Hk
-    by_cases hpos : tokIdxPos tk
+    by_cases hpos : auth.tokIdxPos tk
     · iright
       iapply HR $$ Hk
       ipureintro; exact hpos

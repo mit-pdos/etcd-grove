@@ -198,6 +198,20 @@ theorem kbIcLaw_floor (cl : Cluster) (γA' : ApplyNames) (π : ApplyPhys) (γB :
   iintro !>
   iexact Hic
 
+/-- (M5kb, 2026-12-10) **The stored index's authority moves with every save** (`metaTMR_after_save`'s mover `hQ` at
+`Q := monoNatAuthOwn γq 1 ∘ idx`, `kbIcLaw_floor`'s resource): a save stores an index not below the stored one (the
+premise `hk` of `metaTMR_after_save`, which the hook theorems discharge from `commit_save_auR`'s `Hmono`: the
+non-decreasing callers of `schema.UnsafeUpdateConsistentIndex`), so the authority follows it. With 4a's hook theorems
+(`ci_hook_backend` …, taking `Q`/`hQ`) and `kbIcLaw_floor` this is the certificate's order half once the server's opens
+hand the batch lock `γq`'s authority (4a′, open). -/
+theorem monoNatAuth_hQ (γq : GName) :
+    ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗
+      monoNatAuthOwn (GF := GF) γq 1 (uint.nat a) ==∗ monoNatAuthOwn γq 1 (uint.nat b)) := by
+  iintro !> %a %b %hab Ha
+  imod mono_nat_own_update (uint.nat b) (by word) $$ Ha with ⟨Ha, -⟩
+  imodintro
+  iexact Ha
+
 end kb
 
 section renStepRow
@@ -366,7 +380,7 @@ theorem srvRenStepLent (Nk : Namespace) (hNk : (↑Nk : CoPset) ⊆ osAuMask)
   icases HT with ⟨HWal, -, ⟨%h0, Hn0, #Hc0⟩, Hl1, Hl2, Htok, Hv, Hv1, Hpend⟩
   -- the old backend's file and payload taken (code's `recClosed`, the row's token)
   imod cmtKc_take γo P W Pk B.i0 (srvKBWF γ B.ρo B.γm B.γf B.γq B.γpf B.γr B.Dn) IC Out gic gout B.γt (osAuMask \ ↑Nk)
-      (fun _ _ => inferInstance) hcmt $$ [$Hinv $Hrc $Htok $Hnc] with ⟨Hnc, #Hst, %Dl, %Dn, Hfd, HK⟩
+      (fun _ _ => inferInstance) hcmt $$ [$Hinv $Hrc $Htok $Hnc] with ⟨Hnc, #Hst, %Dl, %Dn, Hfd, HK, #Hra⟩
   -- the row's half of `db`'s claim joins code's lent one ((J1): the same directory)
   icases osNames_agree B.J (.only [go!"db"]) _ _ h0 h' $$ Hn0 H2 with %hh
   subst hh
@@ -383,7 +397,7 @@ theorem srvRenStepLent (Nk : Namespace) (hNk : (↑Nk : CoPset) ⊆ osAuMask)
     imod Hmcl with -
     icases (osNames_frac B.J (.only [go!"db"]) l2 srvRowShare h0).1 $$ H2 with ⟨H2, Hn0⟩
     imod cmtKc_untake γo P W Pk B.i0 (srvKBWF γ B.ρo B.γm B.γf B.γq B.γpf B.γr B.Dn) IC Out gic gout B.γt (osAuMask \ ↑Nk) Dl Dn
-      hcmt hfs' $$ [$Hinv $Hst $Hrc $Hfd $HK] with Htok
+      hcmt hfs' $$ [$Hinv $Hst $Hra $Hfd $HK] with Htok
     imod Hcl $$ %(⟨w, .stopped⟩ : RowPh) %(Std.IsPreorder.le_refl _) [HWal Hn0 Hl1 Hl2 Htok Hv Hv1 Hpend] [] with HW
     · isimp only [srvRowsT, srvBkRowT, onFs_some hfs, bkNameHQ]
       iframe HWal Hl1 Hl2 Htok Hv Hv1 Hpend
@@ -406,7 +420,7 @@ theorem srvRenStepLent (Nk : Namespace) (hNk : (↑Nk : CoPset) ⊆ osAuMask)
       icases Hβ with ⟨-, H1, H2⟩
       icases (osNames_frac B.J (.only [go!"db"]) l2 srvRowShare h0).1 $$ H2 with ⟨H2, Hn0⟩
       imod cmtKc_untake γo P W Pk B.i0 (srvKBWF γ B.ρo B.γm B.γf B.γq B.γpf B.γr B.Dn) IC Out gic gout B.γt (osAuMask \ ↑Nk) Dl Dn
-        hcmt hfs' $$ [$Hinv $Hst $Hrc $Hfd $HK] with Htok
+        hcmt hfs' $$ [$Hinv $Hst $Hra $Hfd $HK] with Htok
       imod Hcl $$ %(⟨w, .stopped⟩ : RowPh) %(Std.IsPreorder.le_refl _) [HWal Hn0 Hl1 Hl2 Htok Hv Hv1 Hpend] []
         with -
       · isimp only [srvRowsT, srvBkRowT, onFs_some hfs, bkNameHQ]

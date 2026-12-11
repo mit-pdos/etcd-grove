@@ -13,7 +13,8 @@
   at `i` in the store) and the client's payload update `Q w0 ==∗ Q (.made md [] 0)`.
 - `walStoreF_createEnd`: from the renamed phase, the end update's `AU` (lent the fresh WAL's disk fragment, given the
   opened WAL's history `walHistH h [] true` at the commit), which moves the store from the fresh arm to the open arm at
-  `h` with its history lent (`walLentAt h md 0`), shoots the one-shot at `h` with code's half and the store's, lends the
+  `h` with its history lent (`walLentAt h md 0`), shoots the one-shot at `h` with code's half, the store's quarter and the run's keep slot's quarter (a premise: S0
+  reshape R3), lends the
   area's crash token to the run's `srvWalKeep h`, and hands out B3's lent history (`walCreatedF`).
 
 Defs tier: definitions and lemmas only.
@@ -98,9 +99,9 @@ fresh WAL `walDurFresh md` at the store's incarnation `i'` (`walFreshPin … fal
 `made md [] 0`, the payload updated, and code's witness renamed at `i'` (`Q1 i'`). An abort leaves everything as it
 was. -/
 theorem walStoreF_rename (a : WalA GF) (Q : WalAbs → IProp GF) [hQt : ∀ w, Timeless (Q w)] (tok : IProp GF)
-    [Timeless tok] (γw γk γhw γnm : GName) {w0 : WalAbs} (i : Nat) (ic : w64 × w64) (id cid : w64) :
+    [Timeless tok] (γw γk γhw γnm γds : GName) {w0 : WalAbs} (i : Nat) (ic : w64 × w64) (id cid : w64) :
     (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-    (⊢ walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm w ∗ Q w)) tok -∗
+    (⊢ walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm γds w ∗ Q w)) tok -∗
       walRWF γw γk γhw w0 (some (i, true, ic)) -∗
       (Q w0 ==∗ Q (.made (walMetaEnc id cid) [] 0)) -∗
       walCreateX a.dir (walMetaEnc id cid) wal.ExistFalseOk
@@ -193,7 +194,7 @@ theorem walStoreF_rename (a : WalA GF) (Q : WalAbs → IProp GF) [hQt : ∀ w, T
       γk _ _ $$ Hk2 Hk24 with ⟨Hk2, Hk24⟩
     icases (ghostVar_split_half γk (1 : Qp).half _).1 $$ Hk24 with ⟨Hk4, Hk⟩
     imod Hmc with -
-    imod Hclose $$ [Hw' HQ Hp' Ht Hk2 Hk4 Hd Hcl2] with -
+    imod Hclose $$ [Hw' HQ Hp' Ht Hk2 Hk4 Hd Hcl2 Hm] with -
     · inext; ileft; iexists WalAbs.made (walMetaEnc id cid) [] 0
       simp only []
       iframe Hw' HQ
@@ -214,7 +215,7 @@ theorem walStoreF_rename (a : WalA GF) (Q : WalAbs → IProp GF) [hQt : ∀ w, T
         isplitl [Hd]
         · iexact Hd
         iexact Hcl2
-      iapply walNmC_pin1 a γnm i false (id, cid) _ (Or.inl rfl)
+      iapply walNmC_pin_move a γnm γds i i true false ic (id, cid) w0 _ (Or.inl rfl) $$ Hm
     imodintro
     iapply (walRWF_some γw γk γhw _ i false (id, cid)).2
     iframe Hg Hp Hk
@@ -229,6 +230,13 @@ def walCreatedF (γw γhw : GName) (h : WalH GF) (md : WalMeta) : IProp GF :=
       (letI := h.ext; letI := h.semOk; letI := h.has; WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc m0) ∗
       ⌜walOkFrom m0 Hs⌝)
 
+/-- (#92 d4 M′, finding 8) `Create`'s history: every prefix of the empty history is it. -/
+theorem walReadFrom_nil : walReadFrom 0 [] (walRead []) := by
+  intro j _ hj
+  have : j = 0 := Nat.le_zero.mp hj
+  subst this
+  rfl
+
 theorem walOkFrom_nil : walOkFrom 0 [] := by
   intro j _ hj
   have : j = 0 := Nat.le_zero.mp hj
@@ -240,22 +248,24 @@ theorem walOkFrom_nil : walOkFrom 0 [] := by
 /-- **`wal.Create`'s end, served from the store** (the end update's `AU` of `wal.Create.specSrv` at code's `i` and `h`,
 with `Q2 h := walCreatedF γw γhw h md`): from code's renamed witness, the store's fresh arm lends the fresh WAL's disk
 fragment; at the commit, given the opened WAL's history `walHistH h [] true`, the store moves to the open arm at `h`
-with the history lent (`walLentAt h md 0`), the one-shot is shot at `h` (code's half and the store's), the store's crash
-token goes to `srvWalKeep h`, and code gets `walCreatedF`. An abort leaves everything as it was. -/
+with the history lent (`walLentAt h md 0`), the one-shot is shot at `h` (code's half, the store's quarter and the run's
+keep slot's quarter `walHdlQ γhw`, a premise: S0 reshape R3, `walHdl_shootQ`), the store's crash token goes to
+`srvWalKeep h`, and code gets `walCreatedF`. An abort leaves everything as it was. -/
 theorem walStoreF_createEnd (a : WalA GF) (Q : WalAbs → IProp GF) [hQt : ∀ w, Timeless (Q w)] (tok : IProp GF)
-    [Timeless tok] (γw γk γhw γnm : GName) (id cid : w64) (i : Nat) (h : WalH GF)
+    [Timeless tok] (γw γk γhw γnm γds : GName) (id cid : w64) (i : Nat) (h : WalH GF)
     (hh : h.toWalA = a ∧ h.γ.inc = i ∧ h.md = walMetaEnc id cid) :
     (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-    (⊢ walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm w ∗ Q w)) tok -∗
+    (⊢ walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γnm γds w ∗ Q w)) tok -∗
       walAreaInv a -∗
       walRWF γw γk γhw (.made (walMetaEnc id cid) [] 0) (some (i, false, (id, cid))) -∗
+      walHdlQ γhw -∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
       AU <{ WalFs.walDiskAtI a.dir i (walDurFresh (walMetaEnc id cid)) }> @ WalFs.walAuMask, ∅
         <{ walHistH h [] true,
           COMM (notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ walCreatedF γw γhw h (walMetaEnc id cid)) }>)) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   obtain ⟨ha, hinc, hmd⟩ := hh
-  iintro #Hinv #Hai Hw Hnc
+  iintro #Hinv #Hai Hw Hq Hnc
   icases (walRWF_some γw γk γhw _ i false (id, cid)).1 $$ Hw with ⟨Hg, Hp, %hfr, Hk⟩
   iauintro
   unfold atomic_acc
@@ -312,12 +322,12 @@ theorem walStoreF_createEnd (a : WalA GF) (Q : WalAbs → IProp GF) [hQt : ∀ w
       · iexact Hd
       iexact Hcl
     imodintro
-    iframe Hg Hp Hk Hnc
+    iframe Hg Hp Hk Hq Hnc
   · -- commit: the open arm at `h`, the history lent
     iintro HH
     icases walHistH_synced0 h [] true $$ HH with ⟨HH, #Hsy⟩
-    imod walHdl_shoot γhw h $$ [Hp Hp'] with #HS
-    · iframe Hp Hp'
+    imod walHdl_shootQ γhw h $$ [Hp Hp' Hq] with #HS
+    · iframe Hp Hp' Hq
     ihave Hkeep := srvWalKeep_of_area h a ha $$ [Hai Ht]
     · iframe Hai Ht
     imod Hmc with -

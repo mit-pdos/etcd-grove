@@ -157,10 +157,17 @@ def wal.crashImageR (cl : Cluster) (S : RaftState) (σ : StorContents) : IProp G
 can be one conf change ahead of its stored index"): the backend's stored `confState` is the
 configuration at the stored index `i`, or at `i + 1` (a conf change's `SetConfState` runs before the
 change's `LockInsideApply` moves the consistent index; a commit in between, from the backend's timer,
-stores the new `confState` with the old index; `nonissues/etcd-confstate-ahead-of-consistent-index.md`). -/
+stores the new `confState` with the old index; `nonissues/etcd-confstate-ahead-of-consistent-index.md`).
+(F12, 2026-12-10, #84 7579148389, approved by coordinator-E; ledger "`confRowW` misses the bootstrap batch") or,
+inside the bootstrap batch (`i < bootLen`), the boot-pending prefix `bootPfx cl i` (as raft's bp8): Go applies the
+bootstrap log one `AddMember` per conf entry (`applyConfChange`, `server.go`), each in its own `LockInsideApply`
+cycle, so a commit between two of them (the backend's timer) stores a `members` bucket holding only the first `i`
+boot voters (`restBootBk`'s bucket is empty at `i = 0`); raft's configuration at every index is the whole boot
+configuration, so neither case above holds there. -/
 def confRowW (cl : Cluster) (i : w64) (D : backend.Data) (m : Membership) : IProp GF :=
   iprop(⌜∀ cs, v3ConfStateIs D cs → confStateIs cs m⌝ ∨
-    ∃ m' : Membership, confAt cl (uint.nat i + 1) m' ∗ ⌜∀ cs, v3ConfStateIs D cs → confStateIs cs m'⌝)
+    (∃ m' : Membership, confAt cl (uint.nat i + 1) m' ∗ ⌜∀ cs, v3ConfStateIs D cs → confStateIs cs m'⌝) ∨
+    ⌜uint.nat i < cl.bootLen ∧ ∀ cs, v3ConfStateIs D cs → confStateIs cs (bootPfx cl (uint.nat i))⌝)
 
 /-- **Member `id`'s data directory after a crash, at the request names `ρ` of the incarnation that
 wrote it** (D6; see the file header): `srvDiskImageAt` with the id's vacancy unarmed, the WAL's slot
@@ -1145,12 +1152,15 @@ def bootstrapCrashContract.kept (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
     -- (row 3's F2, 2026-11-28) the backend's index at or below the WAL's commit: above it, the fork's
     -- `catchUpWithBackend` writes a `Save` (or a `SaveSnapshot` and a `Save`) during `bootstrap`, so the
     -- history would not pass through to `bootOkR`'s `wal.restartOk`
-    ⌜σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit ∧ walReadFacts σ ∧ γ.cl.bootLen ≤ σ.commit ∧
+    ⌜σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit ∧ walReadFacts σ ∧
+      -- (#84 7592074441 item 3 (b), 7592429692, 2026-12-10) the bootstrap-log bounds for a boot member (`id ∈ γ.vs`):
+      -- a member added later may save `Commit: 0` before it catches up (ledger 2026-12-10 "crash restart bounds")
+      (id ∈ γ.vs → γ.cl.bootLen ≤ σ.commit) ∧
       -- (B4, bootstrap restart S5, 2026-12-03) a base at index 0 has term 0 (`bootstrapRaft`'s; see the docstring)
       (σ.b = 0 → σ.base.term' = W64 0) ∧
       -- (AR-11, bootstrap restart S5, 2026-12-03, #50 7363636702/7363659020; etcd-grove-03's fix on lean) the
       -- bootstrap log applied: below it Go's `Members()` returns only the backend's prefix of the members
-      γ.cl.bootLen ≤ uint.nat i ∧
+      (id ∈ γ.vs → γ.cl.bootLen ≤ uint.nat i) ∧
       -- (G13, bootstrap restart S5, 2026-12-03, the coordinator's decision) the bootstrap log not empty (see the
       -- docstring): `wal.Exist`/`wal.Unsaved` answer as a restart needs only on files whose commit is above `0`
       0 < γ.cl.bootLen ∧
@@ -1223,12 +1233,15 @@ def bootstrapCrashContract.recover (cfg : go_etcd_io.etcd.server.v3.config.Serve
       -- (G14, bootstrap restart S5, 2026-12-03, the coordinator's decision) the old backend's meta keys at its stored
       -- term (see the docstring): `bootstrapBackend` opens it, and reads its pair, before the recovery replaces it
       metaIs D (i, metaTermOf D) ∧
-      walReadFacts σ ∧ γ.cl.bootLen ≤ σ.commit ∧
+      walReadFacts σ ∧
+      -- (#84 7592074441 item 3 (b), 7592429692, 2026-12-10) the bootstrap-log bounds for a boot member (`id ∈ γ.vs`):
+      -- a member added later may save `Commit: 0` before it catches up (ledger 2026-12-10 "crash restart bounds")
+      (id ∈ γ.vs → γ.cl.bootLen ≤ σ.commit) ∧
       -- (G12c, S6, 2026-12-03, provisional, asked on #50) as case 1's
       γ.cl.bootLen = γ.boot.length ∧
       -- (G12b, S6, 2026-12-03, approved, coordinator-E #50 17:25) the bootstrap log inside the snapshot (see the
       -- docstring): the image tie (`bootClusterImageR`, retired F12 2026-12-10) holds only at an image past the bootstrap log
-      γ.cl.bootLen ≤ σ.b ∧
+      (id ∈ γ.vs → γ.cl.bootLen ≤ σ.b) ∧
       -- (B4, bootstrap restart S5, 2026-12-03) as case 1's
       (σ.b = 0 → σ.base.term' = W64 0) ∧
       bootCfgOk cfg ∧ cfg.ForceNewCluster' = false ∧ cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' ∧
@@ -1308,6 +1321,11 @@ cases (conjuncts):
   `Save` and before the backend's first commit (`notes/axiom-review/ar-11-crash-bootlen.md`). The images
   with `i < bootLen` are not covered by either case (CS-26, on S5's case list). `bootLen ≤ σ.commit` is
   now implied (by `bootLen ≤ i ≤ σ.commit`), kept as stated.
+  (#84 7592074441 item 3 (b), 7592429692, 2026-12-10) In both cases the three bootstrap-log bounds (`bootLen ≤ σ.commit`,
+  `bootLen ≤ i`, `bootLen ≤ σ.b`) are asked of a boot member only (`id ∈ γ.vs → …`): a member added later
+  (`bootstrapExistingClusterNoWAL` → `RestartNode` on an empty storage) starts at commit 0 and may save
+  `HardState{Term: t, Commit: 0}` before it catches up. Every producer (`bootstrap.specCrashContract`) takes `id ∈ ps`;
+  an added member's restart has no contract (future work: ledger 2026-12-10).
 * **The `.snap.db` recovery** (T10, 2026-11-25, B2: `i < σ.b`, the received-snapshot window):
   `recoverSnapshot` finds the backend's stored index `i` below the WAL's snapshot `j = σ.b` and opens
   `<j>.snap.db` in its place (`OpenSnapshotBackend`), so the caller gives that file too (holding `Ds`,
@@ -1326,8 +1344,9 @@ both.
 `Hs` (`srvFilesCH`; F1, the reader's fold's commit-le `walCommitLe`, in `walFilesC`) and pass it through to `bootOkR`'s
 `wal.restartOk` (the reader's records, `walRead Hs = some σ`). (F2) `bootstrap` must then write no record:
 the fork's `catchUpWithBackend` (`bootstrap.go:761-818`) writes one when the backend's index is above the
-WAL's commit, so the first case now asks `i ≤ σ.commit` (the only instance used, `bootstrapAtR_of_crash`,
-has it; a crash image with the backend ahead is returned with its reason, `NewServer.specC`). The second
+WAL's commit, so the first case now asks `i ≤ σ.commit` (a crash image with the backend ahead is returned with
+its reason, `NewServer.specC`). (b) is a coverage gap, not a discharged premise: the restart covers only the
+not-ahead image (`NewServerRAt.lean:16`); the ahead image is L1 (finding 1, `bootFixOf` and law 3). The second
 case needs no premise: its backend is the snapshot's file at `j = σ.b ≤ σ.commit` (`walReadFacts`), so
 `catchUpWithBackend` returns at once.
 

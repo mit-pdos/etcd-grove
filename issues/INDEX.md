@@ -4,7 +4,7 @@
 
 The bugs with a valid failing Go test (format: [README.md](README.md)); the findings without one are in [../nonissues/](../nonissues/INDEX.md).
 
-## Not reported (114)
+## Not reported (115)
 
 | Issue | Blocks proof | Upstream links |
 |---|---|---|
@@ -70,6 +70,7 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [epaxos: recovering a command committed on the fast path can commit it again with other dependencies, and replicas diverge](epaxos-optimized-fast-quorum-recovery-diverges.md) | no |  |
 | [epaxos: a replica that recovers its own slow instance can execute a put that the other replicas commit as a no-op](epaxos-own-instance-recovery-loses-put.md) | no |  |
 | [epaxos: with three replicas, a recovery can commit one instance with two dependency lists, and replicas execute conflicting puts in different orders](epaxos-three-replicas-slow-path-lowers-promise.md) | no |  |
+| [etcdserver: an Alarm request with an unknown action crashes the member that receives it](etcd-alarm-unknown-action-nil-response-panic.md) | no |  |
 | [server: the alarms gauge counts an alarm activated twice twice, and stays at 1 after it is disarmed](etcd-apply-alarm-gauge-reactivate.md) | no |  |
 | [clientv3: `Maintenance.Status` panics after `SetEndpoints()` with no endpoint, and races `SetEndpoints`](etcd-client-dial-empty-endpoints.md) | no |  |
 | [clientv3: `SetEndpoints` races the client's first RPC (resolver `Build` vs `SetEndpoints`)](etcd-client-resolver-build-race.md) | no | etcd-io/etcd#22710 issue open; etcd-io/etcd#13201 issue closed |

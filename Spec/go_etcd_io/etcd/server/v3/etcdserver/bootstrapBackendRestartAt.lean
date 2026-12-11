@@ -205,12 +205,16 @@ giving the new open's file input in the mode `bm is` of the renamed inode, for t
 H7-restcrash 2026-12-09, ledger "M′") `bkRecPartsQ`: the update adds the caller's share `s1` of the snapshot file's
 name claim and receives what the caller lent of the file, `F` (`OpenSnapshotBackend.spec`'s); `bkRecParts` (its text
 unchanged) is it at `none` and the settled durable file. ((a‴), #92 H7-lend 2026-12-09) The snapshot file's
-directory `js` (its token's, `snapHeldQ … js`): the update is given `js = J` (`OpenSnapshotBackend.spec`'s). -/
+directory `js` (its token's, `snapHeldQ … js`): the update is given `js = J` (`OpenSnapshotBackend.spec`'s).
+(T+B1, #92 H7-D10e 2026-12-09, ledger "T") The update receives the data `D0` the old backend closed with (`Close`'s witness at it, `recClosedAtM γo t D0`) and that its
+stored consistent index is below the snapshot's `j` (`metaIs D0 m`, `m.1 < j`): `RecoverSnapshotBackend` recovers
+only when the snapshot index is above the index it read (`backend.go:109-111`), and nothing writes the index between
+the read and `Close` (`:116`). -/
 def bkRecPartsQ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (j : w64) (Dj : Data) (γo : BNames)
     (t : Option Fs.Ino) (s1 : Option Qp) (js : Fs.Ino) (F : Fs.Ino → IProp GF) (c2 : Qp) (s2 : Option Qp) (bm : Fs.Ino → BModeF HasLC.hasLC GF)
     (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (Qr : Fs.Ino → IProp GF) (P : BParams) (W Pk : BNames → IProp GF) : IProp GF :=
   iprop(∃ J : Fs.Ino, bPathQ γo.db (config.backendPathOf cfg.DataDir') c2 J ∗
-    (recClosedM γo t -∗ ⌜js = J⌝ -∗
+    (∀ D0 : Data, recClosedAtM γo t D0 -∗ ⌜∃ m : MetaCI, metaIs D0 m ∧ uint.Z m.1 < uint.Z j⌝ -∗ ⌜js = J⌝ -∗
       renStep (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) (config.backendPathOf cfg.DataDir') γo.db s1 s2 J
         F Qr) ∗
     (∀ is : Fs.Ino, fileAtID (config.backendPathOf cfg.DataDir') c2 is J Qr -∗
@@ -375,7 +379,7 @@ theorem bkRecParts_plain (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (
   iexists J
   iframe Hpath
   isplitr
-  · iintro - %_
+  · iintro %_ - - %_
     iapply renStep_plain
   · iintro %is Hf -
     simp only [newFileM]

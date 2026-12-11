@@ -16,6 +16,29 @@ noncomputable section
 
 namespace go_etcd_io.etcd.server.v3.etcdserver
 
+class replayTermRun.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying replayTermRun.underlying replayTermRun
+  underlying : go.UnderlyingDirectedEq replayTermRun.ty replayTermRun.underlying
+  get_first : ∀ (x : replayTermRun), go.IsGoStepPureDetTagged under (StructFieldGet replayTermRun.underlying go!"first") #x (Val #(x.first'))
+  set_first : ∀ (x : replayTermRun) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet replayTermRun.underlying go!"first") (PairV #x #y) (Val #(({ x with first' := y } : replayTermRun)))
+  get_last : ∀ (x : replayTermRun), go.IsGoStepPureDetTagged under (StructFieldGet replayTermRun.underlying go!"last") #x (Val #(x.last'))
+  set_last : ∀ (x : replayTermRun) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet replayTermRun.underlying go!"last") (PairV #x #y) (Val #(({ x with last' := y } : replayTermRun)))
+  get_term : ∀ (x : replayTermRun), go.IsGoStepPureDetTagged under (StructFieldGet replayTermRun.underlying go!"term") #x (Val #(x.term'))
+  set_term : ∀ (x : replayTermRun) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet replayTermRun.underlying go!"term") (PairV #x #y) (Val #(({ x with term' := y } : replayTermRun)))
+  method_set : go.MethodSetIs replayTermRun.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType replayTermRun.ty) []
+
+attribute [instance] replayTermRun.TypeAssumptions.type_repr
+  replayTermRun.TypeAssumptions.underlying
+  replayTermRun.TypeAssumptions.get_first
+  replayTermRun.TypeAssumptions.set_first
+  replayTermRun.TypeAssumptions.get_last
+  replayTermRun.TypeAssumptions.set_last
+  replayTermRun.TypeAssumptions.get_term
+  replayTermRun.TypeAssumptions.set_term
+  replayTermRun.TypeAssumptions.method_set
+  replayTermRun.TypeAssumptions.ptr_method_set
+
 class RaftKV.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   underlying : go.UnderlyingDirectedEq RaftKV.ty RaftKV.underlying
   method_set : go.MethodSetIs RaftKV.ty [(go!"Compact", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.CompactionRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.CompactionResponse.ty), go.error]))), (go!"DeleteRange", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse.ty), go.error]))), (go!"Put", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.PutRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.PutResponse.ty), go.error]))), (go!"Range", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse.ty), go.error]))), (go!"RangeStream", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.ty), _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.KV_RangeStreamServer.ty] false [go.error]))), (go!"Txn", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.TxnRequest.ty)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.TxnResponse.ty), go.error])))]

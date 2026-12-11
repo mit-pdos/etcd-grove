@@ -12,6 +12,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.MetaReadAnyBackend
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__loadLeaseClaim
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ClusterLaws
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.DataDir
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerStocks
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.NewServer
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RestMemId
 public import Spec.github_com.prometheus.client_golang.prometheus.GaugeVec__With
@@ -173,22 +174,6 @@ private theorem rep_cons1 (P : IProp GF) (a : Nat) :
   rw [List.replicate_succ]
   iapply BigSepL.bigSepL_cons.2
   iframe H Ha
-
-/-- (R8) `n` of the store's reader tokens are `n` single ones (`mvccReaders_split.law`). -/
-private theorem mvccReaders_rep (hRS : mvcc.api.mvccReaders_split.law (GF := GF))
-    (γ : mvcc.api.MvccName) :
-    ∀ n, mvcc.api.mvccReaders (GF := GF) γ n ⊢
-      [∗list] _x ∈ List.replicate n (), mvcc.api.mvccReaders γ 1
-  | 0 => by
-    rw [List.replicate_zero]
-    iintro -
-    iapply BigSepL.bigSepL_nil.2
-    itrivial
-  | n + 1 => by
-    iintro H
-    icases (hRS γ n 1).1 $$ H with ⟨H, H1⟩
-    ihave Hs := mvccReaders_rep hRS γ n $$ H
-    iapply rep_cons1 _ _ $$ Hs H1
 
 /-- `a` copies of `P` are `b`, at `a = b` (the premise after the copies, so that `a` is known when
 it is proved). -/
@@ -962,9 +947,6 @@ theorem NewServer.wp_proofGAtA_keeps
     · iframe HbkP HoX HoB
     icases HbkP with ⟨-, HoPs⟩
     imod hSR _ _ _ _ _ $$ HstoF with Hst
-    ihave Hst : iprop([∗list] _x ∈ List.replicate (backend.rdStockN - 2) (),
-        backend.bOpen (GF := GF) d.γB backend.rdOpen) $$ [Hst]
-    · iExactEq Hst; rw [mvcc.api.etcdStorage_rest]
     iunfold apply.bkRT at HrtA
     icases HrtA with ⟨-, HoA⟩
     imod srvWTPool_reclaim ({ E₀ with γbe := γbe } : apply.AEnv GF) γp _ _ $$ [Hlc1 HWreg HγbA]
@@ -976,7 +958,9 @@ theorem NewServer.wp_proofGAtA_keeps
     ihave HoW : backend.bOpen (GF := GF) d.γB backend.rdOpen $$ [HoW]
     · iExactEq HoW; rfl
     have hS := backend.rdStockN_val
-    ihave Hshares := rep_cons1 _ _ $$ Hst HoA
+    ihave Hshares := rep_cons1 (backend.bOpen (GF := GF) d.γB backend.rdOpen) (backend.rdStockN - 2)
+      $$ [Hst] HoA
+    · iExactEq Hst; rw [mvcc.api.etcdStorage_rest]
     ihave Hshares := rep_cons1 _ _ $$ Hshares HoW
     ihave Hshares := rep_cast _ _ backend.rdStockN $$ Hshares []
     · ipureintro; omega

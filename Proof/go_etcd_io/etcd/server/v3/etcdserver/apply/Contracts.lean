@@ -794,9 +794,7 @@ theorem quotaBackend_of_isBackend (γ : backend.BNames) (P : backend.BParams)
     backend.isBackend γ P W Pk b ⊢ quotaBackend
       (interface.mkOk (go.GoType.PointerType storage.backend.backend.ty) #b) := by
   iintro #Hb
-  iunfold backend.isBackend at Hb
-  iunfold backend.isBackendX at Hb
-  icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hm, -⟩
+  ihave #Hm := backend.metricsInv_of_isBackend γ P W Pk b $$ Hb
   iunfold quotaBackend
   iexists b
   iframe Hm

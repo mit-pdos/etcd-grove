@@ -1159,7 +1159,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
       subst h1; simp [authBkts, auth.authBkts] at h2)).1 $$ HnTok with ⟨HnTokA, HnTok⟩
   wp_apply hAR al d.be abl sfv.lg d'.be d'.γB d.P (mvcc.api.mvccW d'.gx)
       (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) (1 : Qp).half
-      (fun _ => True) ((backend.rbData d.P D).insert go!"lease" lb) trivial
+      (fun _ => True) ((backend.rbData d.P D).insert go!"lease" lb) [] trivial
       (by simp [mvcc.KBReal.P, mvcc.restBuckets]) halbi.1
     $$ [HoAl HnOh Hwba Hwa2 HnRB HnPl HthT HnTokA]
     as %aerr ⟨%Haerr, HnAl, HnOh, HnPl, HthT, HnRB, -⟩
@@ -1174,7 +1174,10 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     · iunfold backend.wbTok; iexact Hwa2
     ipureintro
     rw [GMap.lookup_insert_ne _ _ (by decide)]
-    exact halarm
+    exact ⟨halarm, List.nodup_nil⟩
+  rw [alarmBk_nil]
+  ihave HnAl : alarmEmpty al d'.be $$ [HnAl]
+  · iunfold alarmEmpty; iexact HnAl
   subst Haerr
   (try wp_auto)
   -- `s.authStore.Recover(schema.NewAuthBackend(lg, newbe))` (the named premise)
