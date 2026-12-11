@@ -39,7 +39,7 @@ theorem lease.Lease.Remaining.wp_proof
     (hUntil : time.Until.atomicSpec (GF := GF) (hG := hG))
     (hNoExp : lease.leasesNoExpiryUntil.spec (GF := GF) (hG := hG)) :
     lease.Lease.Remaining.spec (GF := GF) (hG := hG) := by
-  intro γl l oe oa r T hT
+  intro nx hnx γl l oe oa r T hT
   wp_start as ⟨#Hlo, Htt, %Hb, Hfrag, #Hanc, #Hr0⟩
   iunfold isLeaseObj at Hlo
   icases Hlo with ⟨%Hnn, -, -, #HexG, -, #Hpe⟩
@@ -96,9 +96,10 @@ theorem lease.Lease.Remaining.wp_proof
     · ipureintro; intro _ _ _; decide
     ileft; ipureintro; exact hnm
   · -- the expiry set: the time until it, a clock read
-    by_cases hNE : leasesNoExpiry
-    · -- under the premise: positive
-      wp_apply (hNoExp hNE l _ e) $$ [$Htime $He] as %d ⟨He, %Hd⟩
+    cases hNE : nx
+    case true =>
+      -- under the premise: positive
+      wp_apply (hNoExp (hnx hNE) l _ e) $$ [$Htime $He] as %d ⟨He, %Hd⟩
       · ipureintro; exact Hif
       iapply wp_fupd
       wp_apply (sync.RWMutex.wp_RUnlock (lsF go!"expiryMu" l) (leaseExpiry l)) $$ [$Hlk He] as Hslot
@@ -114,9 +115,10 @@ theorem lease.Lease.Remaining.wp_proof
       isplitr
       · iunfold remainingOf; ileft; ipureintro; exact Hd
       isplitr
-      · iunfold remainingLb; ileft; ipureintro; exact hNE
-      iunfold remainingAt; ileft; ipureintro; exact hNE
-    · -- otherwise: the read, within the drift bound of the anchor
+      · iunfold remainingLb; ileft; ipureintro; first | exact hNE | rfl
+      iunfold remainingAt; ileft; ipureintro; first | exact hNE | rfl
+    case false =>
+      -- otherwise: the read, within the drift bound of the anchor
       imod leaseAnchor_bound oa $$ Hanc with #Hlb0
       -- the larger of the anchor's bound and the caller's
       ihave ⟨%rm1, #Hlb1, %hmx1, %hmx2⟩ : ∃ rm : w64, machineClockLb rm ∗
@@ -154,14 +156,14 @@ theorem lease.Lease.Remaining.wp_proof
         · icases leaseAnchor_some_elim a $$ Hanc with ⟨-, -, #Ha⟩
           icombine Hs Ha gives %Heq
           ipureintro; intro a' h; cases h; exact Heq
-      ihave #Hlbd : remainingLb e r d $$ []
+      ihave #Hlbd : remainingLb false e r d $$ []
       · iunfold remainingLb; iright; iexists s; iframe Hs
         icombine Hs Hs0 gives %Hss
         ipureintro
         intro hp hm
         subst Hss
         exact until_pos_lt (Hd hm) hp hs0 (by omega)
-      ihave #Hat : remainingAt e r d $$ []
+      ihave #Hat : remainingAt false e r d $$ []
       · iunfold remainingAt; iright; iexists s, mono; iframe Hs Hlbm
         icombine Hs Hs0 gives %Hss
         ihave #Han : leaseAnchor (GF := GF) (some ⟨mono, τ', s⟩) $$ []
@@ -203,7 +205,7 @@ theorem lease.Lease.Remaining.wp_proof
       · ileft; ipureintro; exact hpos
       · iright
         isplitr
-        · ipureintro; exact hNE
+        · ipureintro; first | exact hNE | rfl
         iexists τ'
         iframe Hτ
         ipureintro

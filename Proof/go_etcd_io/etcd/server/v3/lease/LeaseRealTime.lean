@@ -209,8 +209,8 @@ anchor `oa` (S2's `realTimeLb`, with the clock extension): `d > 0`, or the deplo
 reached some `τn`, past `e`'s real-time expiry bound (`realExpiry e oa`) if it has one and the clock's readings
 satisfy S3's condition (`xS3`, the clock's step restriction: the drift bound between
 the anchor and this reading, `Clock.readingDrift`). -/
-def remainingOf [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (e : _root_.Perennial.time.Time) (oa : Option ClockAnchor) (d : w64) : IProp GF :=
-  iprop(⌜0 < sint.Z d⌝ ∨ (⌜¬ leasesNoExpiry⌝ ∗
+def remainingOf [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (nx : Bool) (e : _root_.Perennial.time.Time) (oa : Option ClockAnchor) (d : w64) : IProp GF :=
+  iprop(⌜0 < sint.Z d⌝ ∨ (⌜nx = false⌝ ∗
     ∃ τn : Nat, realTimeLb τn ∗
       ⌜xS3 → ∀ E, realExpiry e oa = some E → E ≤ (τn : Rat)⌝))
 
@@ -225,8 +225,8 @@ the reading is a reading of this boot at a real time `τ` real time has reached 
 expiry without a monotonic reading at or past 2125 (`xWallT`) has a positive result (`time.Until`'s wall branch); (#90 r53)
 so has the zero time (`forever`: `Remaining`'s `IsZero` branch, `MaxInt64`). -/
 def remainingAt [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (e : _root_.Perennial.time.Time)
-    (r d : w64) : IProp GF :=
-  iprop(⌜leasesNoExpiry⌝ ∨ ∃ s mono : w64, globalAddr _root_.Perennial.time.startNano ↦□ s ∗
+    (nx : Bool) (r d : w64) : IProp GF :=
+  iprop(⌜nx = true⌝ ∨ ∃ s mono : w64, globalAddr _root_.Perennial.time.startNano ↦□ s ∗
     machineClockLb mono ∗ ⌜sint.Z r ≤ sint.Z mono⌝ ∗
     ⌜xS3 → e.hasMono = true → 0 < sint.Z mono ∧ sint.Z mono < 2 ^ 62⌝ ∗
     ⌜xS3 → e.hasMono = true → sint.Z d = max (sint.Z e.ext' + sint.Z s - sint.Z mono) minI64⌝ ∗
@@ -234,7 +234,7 @@ def remainingAt [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (e : _roo
     (⌜e.hasMono = false⌝ ∨ ∃ τ : Nat, realTimeLb τ ∗ Clock.bootReading (GF := GF) (mono, τ)))
 
 instance remainingAt_persistent [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
-    (e : _root_.Perennial.time.Time) (r d : w64) : Persistent (remainingAt (GF := GF) e r d) := by
+    (nx : Bool) (e : _root_.Perennial.time.Time) (r d : w64) : Persistent (remainingAt (GF := GF) nx e r d) := by
   unfold remainingAt; infer_instance
 
 /-- **What a positive `Remaining()` says of an earlier bound `r` of the clock** (lease timing stage B, the
@@ -242,26 +242,26 @@ bound form): the deployment premise `leasesNoExpiry` holds (`Remaining` then rea
 `startNano` `s` (non-negative: Perennial's `time.nanoOf_pred_nonneg` over `time.isPkgInit_startNano`), if
 `d > 0` and the expiry `e` has a monotonic reading, then `r` is below `e`'s
 monotonic value `e.ext + s` (`until_pos_lt`). -/
-def remainingLb (e : _root_.Perennial.time.Time) (r d : w64) : IProp GF :=
-  iprop(⌜leasesNoExpiry⌝ ∨ ∃ s : w64, globalAddr _root_.Perennial.time.startNano ↦□ s ∗
+def remainingLb (nx : Bool) (e : _root_.Perennial.time.Time) (r d : w64) : IProp GF :=
+  iprop(⌜nx = true⌝ ∨ ∃ s : w64, globalAddr _root_.Perennial.time.startNano ↦□ s ∗
     ⌜0 < sint.Z d → e.hasMono = true → sint.Z r < sint.Z e.ext' + sint.Z s⌝)
 
-instance remainingLb_persistent (e : _root_.Perennial.time.Time) (r d : w64) :
-    Persistent (remainingLb (GF := GF) e r d) := by
+instance remainingLb_persistent (nx : Bool) (e : _root_.Perennial.time.Time) (r d : w64) :
+    Persistent (remainingLb (GF := GF) nx e r d) := by
   unfold remainingLb; infer_instance
 
 /-- **What a lease not found expired says of an earlier bound `r` of the clock** (`Lease.expired`'s false arm,
 lease timing stage B): `remainingLb` at a positive result. -/
-def notExpiredLb (e : _root_.Perennial.time.Time) (r : w64) : IProp GF :=
-  iprop(⌜leasesNoExpiry⌝ ∨ ∃ s : w64, globalAddr _root_.Perennial.time.startNano ↦□ s ∗
+def notExpiredLb (nx : Bool) (e : _root_.Perennial.time.Time) (r : w64) : IProp GF :=
+  iprop(⌜nx = true⌝ ∨ ∃ s : w64, globalAddr _root_.Perennial.time.startNano ↦□ s ∗
     ⌜e.hasMono = true → sint.Z r < sint.Z e.ext' + sint.Z s⌝)
 
-instance notExpiredLb_persistent (e : _root_.Perennial.time.Time) (r : w64) :
-    Persistent (notExpiredLb (GF := GF) e r) := by
+instance notExpiredLb_persistent (nx : Bool) (e : _root_.Perennial.time.Time) (r : w64) :
+    Persistent (notExpiredLb (GF := GF) nx e r) := by
   unfold notExpiredLb; infer_instance
 
-theorem remainingLb_pos {e : _root_.Perennial.time.Time} {r d : w64} (hd : 0 < sint.Z d) :
-    remainingLb (GF := GF) e r d ⊢ notExpiredLb e r := by
+theorem remainingLb_pos {nx : Bool} {e : _root_.Perennial.time.Time} {r d : w64} (hd : 0 < sint.Z d) :
+    remainingLb (GF := GF) nx e r d ⊢ notExpiredLb nx e r := by
   unfold remainingLb notExpiredLb
   iintro (%h | ⟨%s, #Hs, %H⟩)
   · ileft; ipureintro; exact h

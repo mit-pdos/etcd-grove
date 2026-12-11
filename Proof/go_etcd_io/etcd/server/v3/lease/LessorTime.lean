@@ -117,6 +117,12 @@ structure LessorTimeNames where
   /-- (#90 pg86, W4; coordinator-E #84 7616100597) the epochs' start pin: a saved predicate over `(γl, ε)`
   (`lessorWs`), recorded per started epoch. -/
   ws : GName
+  /-- (nx, D1, coordinator-E #84 7637478512) **The lessor's no-expiry bit**, static: `true` only for a lessor whose
+  deployment premise is that no lease expires (the monotone mode, and the revocable mode with auth on). Where the
+  lessor's ghost held `¬ leasesNoExpiry` (the seals, `epochEsMuW`, `lessorTimeMuX`'s start class), it holds
+  `nx = false`; the opaque `leasesNoExpiry` is reached only at `Remaining`'s spec premise `nx = true →
+  leasesNoExpiry`. -/
+  nx : Bool
 
 /-! ### Histories -/
 

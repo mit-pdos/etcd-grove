@@ -37468,3 +37468,39 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
 - **State:** no Lean edit; `revokeExpiredLease.lean:230`'s committed `sorry` (`Hinc`) stays. No `Spec/**`, `TopLevelRobustness`,
   `Link` hypothesis or axiom text changed.
 - **Decision:** T-pg103a APPROVED (E, #84 7622687404), recorded 2026-12-11 (pg104): `xPayload`'s `.promote` arm `lessorWp γl id x.ep ∗ ∃ (i : Nat) (σ : LSnap), lessorAt γl i σ ∗ ⌜(σ.1.lookup id).isSome⌝`.
+
+## 2026-12-11 nx (D1, E #84 7637478512): the lessor's no-expiry bit in place of `leasesNoExpiry` in the lessor's ghost
+
+- **Defect:** the opaque `lease.leasesNoExpiry` is mentioned by 11 axioms of `etc/tcb-collections/lease-timing.txt`
+  (premise side), through four definitions only (the dh graph of `pg105/tcb.json`, direct dependants of the opaque
+  reached by an axiom): `lessorTimeInv` (its seals' `¬ leasesNoExpiry`), `epochEsMuW` (`¬ leasesNoExpiry → P`),
+  `lessorTimeMuX` (the start class `xS3 ∧ ¬ leasesNoExpiry ∧ dc ≠ nil`), `promoStartK` (its guard). `bootCfg`,
+  `runCfg`, `srvGrantGuard`, `lessorExpiredC`, `lessorOk`, `srvLessorEpoch` reach no axiom.
+- **Change (approved, D1):** a static per-lessor bit `nx : Bool`, the field `LessorTimeNames.nx` (fixed by `NewLessor`
+  through the pin; `lessorNx γl b`, persistent, reads it), `true` only for the monotone mode and the revocable mode
+  with auth on (`nxOf m on`). Definitions (not specs; texts as written):
+  - `lessorTimeInv`'s seal fact `⌜¬ leasesNoExpiry ∧ x.m < 2 ^ 62⌝` becomes `⌜γt.nx = false ∧ x.m < 2 ^ 62⌝`;
+  - `epochEsMuW`'s `(¬ leasesNoExpiry → P)` becomes `(γt.nx = false → P)`;
+  - `lessorTimeMuX`'s class `xS3 ∧ ¬ leasesNoExpiry ∧ dc ≠ chan.nil` becomes `xS3 ∧ γt.nx = false ∧ dc ≠ chan.nil`;
+  - `promoStartK`'s `□ (⌜lease.xS3 ∧ ¬ lease.leasesNoExpiry⌝ -∗ …)` becomes `□ (⌜lease.xS3⌝ -∗ lease.lessorNx γl false -∗ …)`.
+- **Spec texts of proved functions (to be written in this order; the opaque stays only at `Remaining`):**
+  - `remainingOf`, `remainingLb`, `remainingAt`, `notExpiredLb` (`LeaseRealTime.lean`) take `(nx : Bool)` first:
+    `⌜¬ leasesNoExpiry⌝` becomes `⌜nx = false⌝`, the arm `⌜leasesNoExpiry⌝` becomes `⌜nx = true⌝`.
+  - `lease.Lease.Remaining.spec`: `∀ (nx : Bool), (nx = true → leasesNoExpiry) → ∀ (γl …)`, its post at `nx`
+    (`remainingOf nx e oa d ∗ remainingLb nx e r d ∗ remainingAt nx e r d`); the proof splits on `nx` (was
+    `by_cases leasesNoExpiry`): `true` calls `leasesNoExpiryUntil.wp_proof` (the 12th mention, kept), `false` reads the clock.
+    `Link.lean`'s caller keeps passing `leasesNoExpiryUntil.wp_proof`.
+  - `lease.Lease.expired.spec`: `∀ (nx : Bool), (nx = true → leasesNoExpiry) → …`; `⌜b = true → ¬ leasesNoExpiry⌝`
+    becomes `⌜b = true → nx = false⌝`, `notExpiredLb e r` becomes `notExpiredLb nx e r`.
+  - `lease.lessor.Expired.spec`: `∀ (nx : Bool), (nx = true → leasesNoExpiry) → ∀ (lp …)`, pre `… ∗ lessorNx γl nx`,
+    post `⌜b = true → nx = false⌝` (was `¬ leasesNoExpiry`).
+  - `lease.lessor.findExpiredLeases.spec`: as `Expired` (`ps ≠ [] → nx = false`), `ExpiredLeasesC.spec`/`lessorExpiredC`:
+    the payload `⌜nx = false⌝` with `nx` a parameter (`lessorExpiredC lp nx GA`).
+  - `lease.lessor.Promote.spec` and `lessorOk`'s/`leasePromote`'s copy: post `⌜xS3⌝ -∗ lessorNx γl false -∗ ∃ …`
+    (was `⌜xS3 ∧ ¬ leasesNoExpiry⌝ -∗ …`); `srvLessorEpoch` likewise.
+  - `lease.NewLessor.spec`: `∀ (nx : Bool), (nx = true → leasesNoExpiry) → …`, post `lessorNx γl nx`; `NewServer(R)`
+    choose `nx := nxOf m on`, whose premise is `bootCfg`'s `m = .mono → leasesNoExpiry` and
+    `on = true → m = .revocable → leasesNoExpiry` (`bootCfg`'s text unchanged: it reaches no axiom).
+- **Not changed:** any axiom's text, any `TopLevelRobustness` statement, any `Link` hypothesis.
+- **State (2026-12-11, branch `lease-timing-nx/2026-12-11`):** the four definitions, `LessorTimeNames.nx`, `lessorNx`,
+  `lessorNx_pinT` written; the spec texts above not yet (the next session writes them, in that order).

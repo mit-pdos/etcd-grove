@@ -988,11 +988,12 @@ theorem ttlK_of_ttlRec (γk : KVNames) (γl : GName) (id ttl : w64) :
 
 /-- (#90 pg86, W4; pg82's T2 text, ruling (2) of #84 7614652907, coordinator-E #84 7616100597) **The epoch `ε` of the
 lessor `γl` started from a promotion record** (persistent): a claim `k` (`ε` itself) with its promotion record at the
-reached time `τp` and lessor `γl`, and, in the class the lessor's floor facts are proved in, the epoch's start recorded
+reached time `τp` and lessor `γl`, and, in the class the lessor's floor facts are proved in (`xS3` and the lessor's
+no-expiry bit `false`, `lessorNx γl false`; nx, D1, until 2026-12-11 `xS3 ∧ ¬ leasesNoExpiry`), the epoch's start recorded
 at or after `τp`. What the revoke path reads off `Expired`'s `epochStart` through the start pin (`srvWls`). -/
 def promoStartK (γk : KVNames) (γl : GName) (ε : Nat) : IProp GF :=
   iprop(∃ (k : w64) (τp : Rat), ⌜uint.nat k = ε⌝ ∗ promoRecK γk k τp γl ∗
-    □ (⌜lease.xS3 ∧ ¬ lease.leasesNoExpiry⌝ -∗ ∃ (τs : Rat) (ms : Int), lease.epochRec γl ε τs ms γk.lt.D ∗ ⌜τp ≤ τs⌝))
+    □ (⌜lease.xS3⌝ -∗ lease.lessorNx γl false -∗ ∃ (τs : Rat) (ms : Int), lease.epochRec γl ε τs ms γk.lt.D ∗ ⌜τp ≤ τs⌝))
 
 instance promoStartK_persistent (γk : KVNames) (γl : GName) (ε : Nat) :
     Persistent (promoStartK (GF := GF) γk γl ε) := by

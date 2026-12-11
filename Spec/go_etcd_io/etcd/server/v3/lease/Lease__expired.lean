@@ -29,9 +29,10 @@ variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
 the lock's share of the lease, at its expiry `e` and anchor `oa`): `Remaining()` (`lease.go:117-124`,
 which read-locks `l.expiryMu` with a slot of the lease's pool: a right to one, `T`, and the thread bound,
 as `Remaining.spec`) compared with `0`. If the result is `true`:
-* the deployment premise `leasesNoExpiry` is false (`true` means the clock is past the lease's
+* the caller's no-expiry bit `nx` is false (`true` means the clock is past the lease's
   expiry while the program runs, which `leasesNoExpiry` excludes: its trust boundary,
-  `lease.leasesNoExpiryUntil.spec`);
+  `lease.leasesNoExpiryUntil.spec`, at `Remaining`'s premise `nx = true → leasesNoExpiry`; nx, D1, ledger
+  2026-12-11 nx: until then `leasesNoExpiry` false);
 * (S5 stage A, 2026-12-06) real time has reached some `τn` (`realTimeLb τn`, persistent) at or past
   the lease's real-time expiry bound `realExpiry e oa` (`τ_a + (e.ext + s − mono_a)/(1 + ρ)` for the
   anchor reading `mono_a` at `τ_a`, `startNano` `s`), if it has one: the clock read that found the lease expired was at `τn`.
@@ -47,20 +48,20 @@ wall clock (`¬ xWallT e`: `time.Until`'s wall branch), (#90 r53, ledger 2026-12
 (`IsZero`: `Remaining` returns `MaxInt64`).
 If the result is `false` (lease timing stage B, 2026-12-08: the bound form, for `Renew`'s re-check and the
 seal): for a bound `r` of the clock the caller holds (`machineClockLb r`), `notExpiredLb e r` (`r` is below the
-expiry's monotonic value `e.ext + startNano`, if it has one; or the premise `leasesNoExpiry`).
+expiry's monotonic value `e.ext + startNano`, if it has one; or the bit `nx` is `true`).
 
 Proved (`Proof/go_etcd_io/etcd/server/v3/lease/Lease__expired.lean`) over `Remaining.spec`; until
 S5 stage A an axiom, whose clock content `time.Until.atomicSpec` now gives
 (`notes/axiom-review/lease-expired-payload.md`). -/
 abbrev lease.Lease.expired.spec : Prop :=
-  ∀ (γl : GName) (l : Loc) (id : w64) (q : Qp) (e : _root_.Perennial.time.Time)
+  ∀ (nx : Bool), (nx = true → leasesNoExpiry) → ∀ (γl : GName) (l : Loc) (id : w64) (q : Qp) (e : _root_.Perennial.time.Time)
     (oa : Option Clock.ClockAnchor) (r : w64) (T : IProp GF), leaseSlotRight γl T →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗ isLeaseObj γl l ∗
       leaseMetaAt id l q e oa ∗ T ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗ machineClockLb r }}
     (App (Val (l @!! go.GoType.PointerType Lease.ty @!! go!"expired")) (Val #()))
   {{ (b : Bool), RET #b; leaseMetaAt id l q e oa ∗ T ∗
-      ⌜b = true → ¬ leasesNoExpiry⌝ ∗
-      ((⌜b = false⌝ ∗ notExpiredLb e r) ∨ ∃ τn : Nat, realTimeLb τn ∗
+      ⌜b = true → nx = false⌝ ∗
+      ((⌜b = false⌝ ∗ notExpiredLb nx e r) ∨ ∃ τn : Nat, realTimeLb τn ∗
         ⌜ClockStepSat Clock.ReadingCond → ∀ E, realExpiry e oa = some E → E ≤ (τn : Rat)⌝ ∗
         ∃ s mono : w64, globalAddr _root_.Perennial.time.startNano ↦□ s ∗ machineClockLb mono ∗
           ⌜xS3 → e.hasMono = true → sint.Z e.ext' + sint.Z s ≤ sint.Z mono ∧ sint.Z mono < 2 ^ 62⌝ ∗
