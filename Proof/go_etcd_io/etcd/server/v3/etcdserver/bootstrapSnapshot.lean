@@ -349,9 +349,9 @@ theorem bootSnap.lentArm
     (hPre : _root_.Perennial.strings.HasPrefix.spec (GF := GF) (hG := hG))
     (hSuf : _root_.Perennial.strings.HasSuffix.spec (GF := GF) (hG := hG))
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (R : Fs.Roots) (jm : Fs.Ino) (qm : Qp) (hm : Fs.NamesH)
-    (sn : Option (Fs.Ino × Fs.NamesH)) (q r : Qp) (Ld : Fs.NamesH → IProp GF)
+    (sn : Option (Fs.Ino × Fs.NamesH)) (nl : Nat) (q r : Qp) (Ld : Fs.NamesH → IProp GF)
     (LdJ : Fs.Ino → Fs.NamesH → IProp GF) :
-    bootstrapSnapshot.specAt (GF := GF) (hG := hG) cfg (.lent R jm qm hm sn q r Ld LdJ) := by
+    bootstrapSnapshot.specAt (GF := GF) (hG := hG) cfg (.lent R jm qm hm sn nl q r Ld LdJ) := by
   intro Hlen0 Hfits
   have Hfits' : Fs.DirFits cfg.DataDir' := Hfits
   rcases hfs : backend.theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
@@ -361,7 +361,7 @@ theorem bootSnap.lentArm
   simp only [backend.onFs_some hfs]
   rcases sn with _ | ⟨js0, hs0⟩
   · -- a new snapshot directory: `TouchDirAll`'s `.absent` arm under the lent `mkdir`
-    wp_start as ⟨#Hzlg, %hqr, #Hinv, #Hsh, #Hab, Hp, Hc, Hm, HLd, #HLm, Hpre⟩
+    wp_start as ⟨#Hzlg, %hqr, #Hinv, #Hsh, #Hab, Hp, Hc, Hm, HLd, #HLm, Hpre, #Hnl⟩
     isimp only [bootSnapPre] at Hpre
     icases Hpre with %hnone
     wp_auto
@@ -388,12 +388,12 @@ theorem bootSnap.lentArm
     wp_apply (hSnapDir cfg_ptr DFrac.discard cfg.DataDir' Hlen) as #HDD
     · iframe DataDirF
     have hT1 := hTouch cfg.Logger' R (config.snapDirOf cfg.DataDir')
-      (.absent jm (path.joinModel [cfg.DataDir', go!"member"]) go!"snap") (DFrac.own qm) 1 (.only [go!"snap"])
+      (.absent jm (path.joinModel [cfg.DataDir', go!"member"]) go!"snap" nl) (DFrac.own qm) 1 (.only [go!"snap"])
       q r hm Ld LdJ Hslen hqr ⟨hsd, bootSnap.nameOk_snap, rfl, hnone, qm, rfl⟩
     simp only [TouchAt.ino, TouchAt.base] at hT1
     wp_apply hT1 $$ [Hp Hc Hm HLd] as %terr ⟨-, Hp, Hc, %h', Hm, HLd, Hr⟩
     · iframe Hp Hc Hm HLd; iframe #
-    icases Hr with (⟨%Hne, -⟩ | ⟨%Heq, %hJ, %J, %n, ⟨%hJ1, -, %hn', %hJ3, %hJ4⟩, HJ, HLdJ, #Hcm⟩)
+    icases Hr with (⟨%Hne, -⟩ | ⟨%Heq, %hJ, %J, %n, ⟨%hJ1, -, %hn', %hnl', %hJ3, %hJ4⟩, HJ, HLdJ, #Hcm⟩)
     · obtain ⟨ti, rfl⟩ : ∃ ti, terr = GoInterface.ok ti := by
         cases terr with
         | nil => exact absurd rfl Hne
@@ -522,11 +522,11 @@ theorem bootSnap.lentArm
     iexists _, J, hJ, n
     iframe Hinv Hsh Hab Hp Hc Hm HLd HJ HLdJ Hcm
     ipureintro
-    refine ⟨hJ'', (fun _ hp => nomatch hp), hn', (fun _ hp => nomatch hp), (fun _ => hJ4), hJn _,
+    refine ⟨hJ'', (fun _ hp => nomatch hp), hn', hnl', (fun _ hp => nomatch hp), (fun _ => hJ4), hJn _,
       (fun b hb => ?_), hJn _⟩
     rw [hJn b] at hb; simp at hb
   · -- a found snapshot directory: `TouchDirAll`'s `.dir` arm, the probe lent by `LdJ`
-    wp_start as ⟨#Hzlg, %hqr, #Hinv, #Hsh, #Hab, Hp, Hc, Hm, HLd, #HLm, Hpre⟩
+    wp_start as ⟨#Hzlg, %hqr, #Hinv, #Hsh, #Hab, Hp, Hc, Hm, HLd, #HLm, Hpre, #Hnl⟩
     isimp only [bootSnapPre] at Hpre
     icases Hpre with ⟨%hpre, HJ0, HLdJ0, Htmp⟩
     obtain ⟨hjs, honly, -⟩ := hpre
@@ -549,7 +549,12 @@ theorem bootSnap.lentArm
     have hsd := bootSnap.snapDirOf_child' hcl
     -- (#92 item 7) the member claim's log bound, which `TouchDirAll`'s parent `syncDir` commits; `member/snap` is not
     -- a root, and the file system cannot fail on it (`theFs`'s `FsNoErrAll`)
-    imod Fs.osNames_next R jm _ _ hm CoPset.subseteq_top $$ Hsh Hm with ⟨Hm, #Hlbm⟩
+    imod Fs.osNames_next R jm _ _ hm CoPset.subseteq_top $$ Hsh Hm with ⟨Hm, #Hlbm1⟩
+    -- (D31) and the caller's log bound `nl`
+    ihave #Hlbm : Fs.osLogLb (max nl hm.next) $$ []
+    · rcases Nat.le_total nl hm.next with hle | hle
+      · rw [Nat.max_eq_right hle]; iexact Hlbm1
+      · rw [Nat.max_eq_left hle]; iexact Hnl
     icases bootSnap.osPathS_child_notRoot R _ go!"snap" _ jm $$ Hp with ⟨Hp, %hnr⟩
     rw [← hsd] at hnr
     have hfne : Fs.FsNoErrAt (config.snapDirOf cfg.DataDir') := by
@@ -574,7 +579,7 @@ theorem bootSnap.lentArm
     -- `TouchDirAll(cfg.Logger, cfg.SnapDir())`
     wp_apply (hSnapDir cfg_ptr DFrac.discard cfg.DataDir' Hlen) as #HDD
     · iframe DataDirF
-    have hT1 := hTouch cfg.Logger' R (config.snapDirOf cfg.DataDir') (.dir js0 hm.next) (DFrac.own c) 1 (.except [])
+    have hT1 := hTouch cfg.Logger' R (config.snapDirOf cfg.DataDir') (.dir js0 (max nl hm.next)) (DFrac.own c) 1 (.except [])
       (1 : Qp).half (1 : Qp).half hs0 (LdJ js0) (fun _ _ => iprop(True)) Hslen (Qp.half_add_half 1)
       (by simp [Fs.NameSet.Mem])
     simp only [TouchAt.ino, TouchAt.base] at hT1
@@ -752,10 +757,11 @@ theorem bootSnap.lentArm
     ihave Hm := (Fs.osNames_frac (GF := GF) jm (.only [go!"snap"]) c q2 _).2 $$ [Hmc Hm2]
     · iframe
     rw [hq2, hqm2]
-    iexists _, js0, h', _
+    iexists _, js0, h', max nl hm.next
     iframe Hinv Hsh Hab Hp Hc Hm HLd HJ HLdJ Hcm
     ipureintro
-    refine ⟨hJ'', (fun p hp => by cases hp; rfl), Nat.le_refl _, (fun _ _ => rfl), (fun hp => nomatch hp),
+    refine ⟨hJ'', (fun p hp => by cases hp; rfl), Nat.le_max_right _ _, Nat.le_max_left _ _, (fun _ _ => rfl),
+      (fun hp => nomatch hp),
       htouch, (fun b hb => ?_), hrest go!"db" (by decide)⟩
     by_cases ht : b = go!".touch"
     · rw [ht] at hb; rw [htouch] at hb; simp at hb
@@ -784,9 +790,9 @@ theorem bootstrapSnapshot.wp_proof
   cases m with
   | restart γd img Rm =>
     exact bootSnap.restartArm hSnapDir hNew hFatal hError hInfo hStr hErr hClean hCleanO hLower hPre hSuf cfg γd img Rm
-  | lent R jm qm hm sn q r Ld LdJ =>
+  | lent R jm qm hm sn nl q r Ld LdJ =>
     exact bootSnap.lentArm hSnapDir hTouch hRemove hNew hFatal hError hInfo hStr hErr hLower hPre hSuf cfg R jm qm hm
-      sn q r Ld LdJ
+      sn nl q r Ld LdJ
 
 end proof
 

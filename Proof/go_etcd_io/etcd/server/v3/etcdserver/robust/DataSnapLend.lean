@@ -337,25 +337,25 @@ theorem valAfter_restrictS (h : NamesH) (j : Ino) (M : NameSet) (K : Nat → Pro
   unfold NamesH.valAfter NamesH.restrict
   simp only
   rw [List.filter_map, List.filter_filter]
-  have e : ((fun xe : Nat × LogEntry × Ents => decide (K xe.1 ∧ xe.2.1.op.Writes j b)) ∘
-      (fun xe : Nat × LogEntry × Ents => (xe.1, xe.2.1, restrictN M xe.2.2))) =
-      (fun xe : Nat × LogEntry × Ents => decide (K xe.1 ∧ xe.2.1.op.Writes j b)) := rfl
+  have e : ((fun xe : Nat × Fs.LogEntry × Ents => decide (K xe.1 ∧ xe.2.1.op.Writes j b)) ∘
+      (fun xe : Nat × Fs.LogEntry × Ents => (xe.1, xe.2.1, restrictN M xe.2.2))) =
+      (fun xe : Nat × Fs.LogEntry × Ents => decide (K xe.1 ∧ xe.2.1.op.Writes j b)) := rfl
   rw [e]
-  have e2 : (h.ents.filter (fun xe : Nat × LogEntry × Ents => decide (K xe.1 ∧ xe.2.1.op.Writes j b) &&
+  have e2 : (h.ents.filter (fun xe : Nat × Fs.LogEntry × Ents => decide (K xe.1 ∧ xe.2.1.op.Writes j b) &&
       decide (∃ b', M.Mem b' ∧ xe.2.1.op.Writes j b'))) =
-      h.ents.filter (fun xe : Nat × LogEntry × Ents => decide (K xe.1 ∧ xe.2.1.op.Writes j b)) := by
+      h.ents.filter (fun xe : Nat × Fs.LogEntry × Ents => decide (K xe.1 ∧ xe.2.1.op.Writes j b)) := by
     refine List.filter_congr (fun xe _ => ?_)
     by_cases hw : K xe.1 ∧ xe.2.1.op.Writes j b
     · simp only [hw, decide_true, Bool.true_and]
       exact decide_eq_true ⟨b, hb, hw.2⟩
     · simp only [hw, decide_false, Bool.false_and]
   rw [e2, List.getLast?_map]
-  cases (h.ents.filter (fun xe : Nat × LogEntry × Ents => decide (K xe.1 ∧ xe.2.1.op.Writes j b))).getLast? with
+  cases (h.ents.filter (fun xe : Nat × Fs.LogEntry × Ents => decide (K xe.1 ∧ xe.2.1.op.Writes j b))).getLast? with
   | none => exact restrictN_lookup M _ b hb
   | some xe => exact restrictN_lookup M _ b hb
 
 /-- An entry of a claim writing one of the names `M` is, with the same index and log entry, its restriction's. -/
-theorem mem_restrictS {h : NamesH} {j : Ino} {M : NameSet} {x : Nat} {e : LogEntry} {E : Ents}
+theorem mem_restrictS {h : NamesH} {j : Ino} {M : NameSet} {x : Nat} {e : Fs.LogEntry} {E : Ents}
     (hx : (x, e, E) ∈ h.ents) {b : GoString} (hb : M.Mem b) (hw : e.op.Writes j b) :
     (x, e, restrictN M E) ∈ (h.restrict j M).ents := by
   classical
@@ -1231,10 +1231,16 @@ theorem dataReturnS [FsNoErrAll] (c : DataN) (cl : DataCl GF) (g : DataG) (γt :
   ihave Hdbf := dataDbFirstF_ret c g blank jd cd jm (DirCl.split go!"snap" hm' h2) js hs nb n Dd hwdb $$ Hdbf
   ihave Hsnaps := dataSnapsW_set c g γk $$ [Htok]
   · iframe Hpin Htok
+  have hp' : dataGoneTie jd cd (some (jm, DirCl.split go!"snap" hm' h2, some (js, hs.restrict js (.only [go!"db"]))))
+        n d ∧
+      dataLeftHA jd cd (some (jm, DirCl.split go!"snap" hm' h2, some (js, hs.restrict js (.only [go!"db"])))) n blank ∧
+      dataMsTie jd cd (some (jm, DirCl.split go!"snap" hm' h2, some (js, hs.restrict js (.only [go!"db"])))) ∧
+      (false = true → dataWinH jd cd
+        (some (jm, DirCl.split go!"snap" hm' h2, some (js, hs.restrict js (.only [go!"db"])))) n) :=
+    ⟨dataGoneTie_ret hcd hcm hwdb hgone, dataLeftHA_ret hcd hcm hwdb hL, dataMsTie_hs hmt, fun h => by cases h⟩
   ihave Hbody := Hback $$ %false %cd
     %(some (jm, DirCl.split go!"snap" hm' h2, some (js, hs.restrict js (.only [go!"db"]))))
-    %n %⟨dataGoneTie_ret hcd hcm hwdb hgone, dataLeftHA_ret hcd hcm hwdb hL, dataMsTie_hs hmt,
-      fun h => by cases h⟩ Hcdb Hsr Hlb Hdr2 Hdbf Hsnaps
+    %n %hp' Hcdb Hsr Hlb Hdr2 Hdbf Hsnaps
   imod Hcl $$ Hbody with -
   imodintro
   iframe Hnc Hvw Hm HQt

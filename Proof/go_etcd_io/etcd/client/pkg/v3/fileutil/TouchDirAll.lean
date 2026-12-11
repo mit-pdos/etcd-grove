@@ -124,14 +124,14 @@ private theorem touchAbsent
     (hSync : go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir.spec (GF := GF) (hG := hG))
     (hSyncAbove : go_etcd_io.etcd.client.pkg.v3.fileutil.syncDir.specAboveRoot (GF := GF) (hG := hG))
     (hStatAbove : os.Stat.specAboveRoot (GF := GF) (hG := hG))
-    (lg : Loc) (R : Roots) (jp : Ino) (d parent name : GoString) (qp q r : Qp) (h : NamesH)
+    (lg : Loc) (R : Roots) (jp : Ino) (d parent name : GoString) (nl : Nat) (qp q r : Qp) (h : NamesH)
     (Ld : NamesH → IProp GF) (LdJ : Ino → NamesH → IProp GF)
     (hd : d = child parent name) (hname : NameOk name) (hlen : d.length < 2 ^ 60) (hnone : h.cur !! name = none)
     (hqr : q + r = 1) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗
         zapLoggerOk (GF := GF) lg ∗ osInv ∗ osSharedInv R ∗ osAboveInv ∗
         osPathS R parent (DFrac.own qp) jp ∗ osCallPerm (callKey R parent) 1 ∗
-        osNames jp (.only [name]) (DFrac.own q) h ∗ Ld h ∗ osNamesLendMk jp (.only [name]) r name Ld LdJ }}
+        osNames jp (.only [name]) (DFrac.own q) h ∗ Ld h ∗ (osNamesLendMk jp (.only [name]) r name Ld LdJ ∗ osLogLb nl) }}
       (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll)) (Val #lg)) (Val #d))
     {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗ osPathS R parent (DFrac.own qp) jp ∗
         osCallPerm (callKey R parent) 1 ∗
@@ -140,9 +140,10 @@ private theorem touchAbsent
               tmpSubQ LdJ (h'.cur !! name)) ∨
             (⌜err = interface.nil⌝ ∗ ∃ (hJ : NamesH) (J : Ino) (n : Nat),
               ⌜h'.cur !! name = some (.dir J) ∧ (∀ b, b ≠ name → h'.cur !! b = h.cur !! b) ∧ h'.next ≤ n ∧
+                nl ≤ n ∧
                 hJ.cur = ∅ ∧ ∀ xe ∈ hJ.ents, ∀ b, b ≠ go!".touch" → xe.2.1.op.Writes J b → xe.1 < n⌝ ∗
               osNames J (.except []) (DFrac.own (1 : Qp).half) hJ ∗ LdJ J hJ ∗ osCommitLb n)) }} := by
-  wp_start as ⟨#Hlg, #Hinv, #Hsi, #Hab, Hp, Hperm, Hn, HLd, #HLm⟩
+  wp_start as ⟨#Hlg, #Hinv, #Hsi, #Hab, Hp, Hperm, Hn, HLd, #HLm, #Hnl⟩
   wp_auto
   ihave %hlgnn := zapLoggerOk_ne_null lg $$ Hlg
   simp only [hlgnn, decide_false, Bool.not_false]
@@ -318,7 +319,12 @@ private theorem touchAbsent
     have hcur1' : ∀ c, c ≠ name → h1.cur !! c = h.cur !! c := by
       intro c hcn; subst hh1; simp only [NamesH.log]; exact GMap.lookup_insert_ne _ _ (Ne.symm hcn)
     have hn1 : h1.next = x + 1 := by subst hh1; simp [NamesH.next, NamesH.log]
-    imod osNames_next R jp _ _ h1 CoPset.subseteq_top $$ Hsi Hn1 with ⟨Hn1, #Hlb⟩
+    imod osNames_next R jp _ _ h1 CoPset.subseteq_top $$ Hsi Hn1 with ⟨Hn1, #Hlb1⟩
+    -- (D31) the sync's bound: the parent claim's next index and the caller's log bound `nl`
+    ihave #Hlb : osLogLb (max nl h1.next) $$ []
+    · rcases Nat.le_total nl h1.next with hle | hle
+      · rw [Nat.max_eq_right hle]; iexact Hlb1
+      · rw [Nat.max_eq_left hle]; iexact Hnl
     ihave Hs := (os.osPathS_joinPath R (joinPath [] rcs) j0 cs (DFrac.own qp) jp hR hm hcs).1 $$ Hp
     ihave %Hlen := ownSlice_len _ _ _ $$ Hsl
     have hCl := touchC_length full j
@@ -326,7 +332,7 @@ private theorem touchAbsent
     ihave IH : iprop(∃ (i : w64) (dv : GoString),
         "i" ∷ i_ptr ↦ i ∗ "d" ∷ d_ptr ↦ dv ∗ "err" ∷ err_ptr ↦ GoInterface.nil ∗
         "Hs" ∷ osSpine j0 cs (DFrac.own qp) jp ∗ "Hperm" ∷ osCallPerm (callKey R (joinPath [] rcs)) 1 ∗
-        "Hc" ∷ (⌜sint.nat i < (touchC full j).length⌝ ∨ osCommitLb h1.next) ∗
+        "Hc" ∷ (⌜sint.nat i < (touchC full j).length⌝ ∨ osCommitLb (max nl h1.next)) ∗
         "%Hi" ∷ ⌜0 ≤ sint.Z i ∧ sint.nat i ≤ (touchC full j).length⌝) $$ [i d err Hs Hperm]
     · iexists W64 0, _
       iframe
@@ -353,7 +359,7 @@ private theorem touchAbsent
       have hk' : j + sint.nat i - 1 ≤ (rcs ++ cs).length := by omega
       rw [show full.take (j + sint.nat i - 1) = (rcs ++ cs).take (j + sint.nat i - 1) by
         rw [hfull, List.take_append_of_le_length hk']]
-      wp_apply wp_syncDirAnc hSync hSyncAbove R rcs cs j0 jp (DFrac.own qp) 1 h1.next (j + sint.nat i - 1)
+      wp_apply wp_syncDirAnc hSync hSyncAbove R rcs cs j0 jp (DFrac.own qp) 1 (max nl h1.next) (j + sint.nat i - 1)
         hR hm hrcs hcs hk' $$ [Hs Hperm] as %e ⟨#Hfe, Hs, Hperm, Hr⟩
       · iframe; iframe #
       cases e with
@@ -452,10 +458,11 @@ private theorem touchAbsent
         iright
         isplitr
         · ipureintro; rfl
-        iexists hT, J, h''.next
+        iexists hT, J, max nl h''.next
         iframe HJ HLJ Hcm
         ipureintro
-        refine ⟨hcur1, hcur1', Nat.le_refl _, ?_, hPT⟩
+        refine ⟨hcur1, hcur1', Nat.le_max_right _ _, Nat.le_max_left _ _, ?_,
+          fun xe hxe b hb hw => Nat.lt_of_lt_of_le (hPT xe hxe b hb hw) (Nat.le_max_right _ _)⟩
         apply GMap.ext; intro c
         by_cases hc : c = go!".touch"
         · subst hc; rw [hpost.1 rfl]; simp
@@ -805,10 +812,10 @@ theorem fileutil.TouchDirAll.wp_proof
     fileutil.TouchDirAll.spec (GF := GF) := by
   intro lg R d t dq qc N q r h Ld LdJ hlen hqr hpre
   cases t with
-  | absent jp parent name =>
+  | absent jp parent name nl =>
     obtain ⟨hd, hname, rfl, hnone, qd, rfl⟩ := hpre
     exact touchAbsent wp_Exist wp_Clean wp_Dir wp_MkdirAll wp_IsDirWriteable hSync hSyncAbove hStatAbove
-      lg R jp d parent name qd q r h Ld LdJ hd hname hlen hnone hqr
+      lg R jp d parent name nl qd q r h Ld LdJ hd hname hlen hnone hqr
   | dir J nl =>
     exact touchDir wp_Exist wp_Clean wp_Dir wp_CheckDirPermission wp_ZError wp_Warn wp_IsDirWriteable hSync
       hSyncAbove hStatAbove lg R J nl d dq qc N q r h Ld hlen hpre hqr
@@ -823,7 +830,8 @@ theorem fileutil.CreateDirAll.wp_proof (hT : fileutil.TouchDirAll.spec (GF := GF
   imod osNames_restrictCur R jp (.only [name]) _ h CoPset.subseteq_top $$ Hsi Hn with ⟨Hn, %hc⟩
   icases (osNames_join jp _ _ _ h (Qp.half_add_half 1)).2 $$ Hn with ⟨Hq, Hr⟩
   ihave #HLm := osNamesLendMk_own (GF := GF) jp (.only [name]) (1 : Qp).half name (by simp [NameSet.Mem])
-  wp_apply hT lg R d (.absent jp parent name) (DFrac.own qp) 1 (.only [name]) (1 : Qp).half (1 : Qp).half h
+  imod (Fs.osLogLb_0 (L := hG.goose_localGS)) with #Hlb0
+  wp_apply hT lg R d (.absent jp parent name 0) (DFrac.own qp) 1 (.only [name]) (1 : Qp).half (1 : Qp).half h
       (fun h' => iprop(osNames jp (.only [name]) (DFrac.own (1 : Qp).half) h' ∗
         ⌜restrictN (.only [name]) h'.cur = h'.cur⌝))
       (fun J hJ => osNames J (.except []) (DFrac.own (1 : Qp).half) hJ) hlen (Qp.half_add_half 1)
@@ -881,7 +889,7 @@ theorem fileutil.CreateDirAll.wp_proof (hT : fileutil.TouchDirAll.spec (GF := GF
       apply List.eq_nil_iff_forall_not_mem.2
       intro b hb
       have := (hnm b (by simp [NameSet.Mem])).2 hb
-      rw [hf.2.2.2.1] at this; simp at this
+      rw [hf.2.2.2.2.1] at this; simp at this
     subst hnames
     obtain ⟨srt, hperm, -, hrs⟩ := hout
     have hsrt : srt = [] := (List.Perm.nil_eq hperm).symm
@@ -901,7 +909,7 @@ theorem fileutil.CreateDirAll.wp_proof (hT : fileutil.TouchDirAll.spec (GF := GF
     iexists h'', hJ, J, n
     iframe
     isplitl []
-    · ipureintro; exact ⟨hf.1, hf.2.2.1, hf.2.2.2.1⟩
+    · ipureintro; exact ⟨hf.1, hf.2.2.1, hf.2.2.2.2.1⟩
     iexact Hc
   · cases e with
     | nil => exact absurd rfl he.1
@@ -913,7 +921,7 @@ theorem fileutil.CreateDirAll.wp_proof (hT : fileutil.TouchDirAll.spec (GF := GF
       isplitr
       · ipureintro; intro hc; cases hc
       iexists h''
-      iapply tmpDirH_dirE jp name h'' J hJ hf.1 hf.2.2.2.1 $$ [Hn HJ]
+      iapply tmpDirH_dirE jp name h'' J hJ hf.1 hf.2.2.2.2.1 $$ [Hn HJ]
       iframe
 
 end proof
