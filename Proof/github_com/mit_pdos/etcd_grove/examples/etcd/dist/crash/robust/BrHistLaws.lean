@@ -54,11 +54,15 @@ theorem catchUpHS_bootFix (S : RaftState) (hs : HardStateM) (ci : Nat) (i t rt :
       (if uint.Z S.term < uint.Z (if uint.Z t ≤ uint.Z rt then rt else t) then
         (if uint.Z t ≤ uint.Z rt then rt else t) else S.term) := by
     unfold raftBootFix; dsimp only
-    by_cases hp : plogTermAt S.base S.ents (W64 ↑ci) = some t <;> simp [hp]
+    by_cases hp : plogTermAt S.base S.ents (W64 ↑ci) = some t
+    · rw [if_pos hp] <;> rfl
+    · rw [if_neg hp] <;> rfl
   have hVe : (raftBootFix S ci t rt).vote =
       (if uint.Z S.term < uint.Z (if uint.Z t ≤ uint.Z rt then rt else t) then W64 0 else S.vote) := by
     unfold raftBootFix; dsimp only
-    by_cases hp : plogTermAt S.base S.ents (W64 ↑ci) = some t <;> simp [hp]
+    by_cases hp : plogTermAt S.base S.ents (W64 ↑ci) = some t
+    · rw [if_pos hp] <;> rfl
+    · rw [if_neg hp] <;> rfl
   rw [hTe, hVe]
   unfold catchUpHS
   rw [hT, hV]
@@ -262,7 +266,7 @@ theorem brRec_newTie (cl : Cluster) (S : RaftState) (σ : StorContents) (Ho : Wa
     ihave #HV := Htie $$ %cs %hpv
     iright
     iapply (bootFixOf_catchupB cl S (catchUpMeta cs i t) (catchUpHS σ.hs i t rt) rt c (by rw [hmI]; omega) hB hcB
-      (by rw [hmI]; exact hle') hrt ⟨by rw [catchUpHS_commit], hst.1, hst.2⟩) $$ HV Hct
+      (by rw [hmI]; exact hle') hrt ⟨by rw [catchUpHS_commit, hmI], hst.1, hst.2⟩) $$ HV Hct
 
 /-- **(rec)'s update inside `brHN`** (the history is code's view's; the commit moves both halves past the record and
 extends the tie with the record's read, tied). -/
@@ -509,7 +513,7 @@ theorem brSlotAcc_walHistLaws (cl : Cluster) (Ns : Namespace) (a : WalA GF) (γh
     iunfold brQa at HQ
     icases HQ with ⟨%γH, %m0, %S, %γtk, HBr, Hv, -, -, -⟩
     have hE3 : (↑Ns : CoPset) ⊆ ⊤ ∧ (↑brHN : CoPset) ⊆ ⊤ \ ↑Ns ∧ h.toWalA = a := ⟨CoPset.subseteq_top, hBN, ha⟩
-    iapply (Hcl $$ %⊤ %h %γH %Hc %m0 %hE3 HBr Hv HS Hp2 Hsy Hlc Hnc)
+    iapply Hcl $$ %⊤ %h %γH %Hc %m0 %hE3 HBr Hv HS Hp2 Hsy Hlc Hnc
   · -- (reopen)
     iintro !> %Hs HBr Hlc Hnc
     imod Hre $$ %⊤ %Hs %hE HBr Hlc Hnc with ⟨Hnc, Hq2, Hold, Hk⟩
