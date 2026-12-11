@@ -118,7 +118,8 @@ theorem boot_storageM
   imod (hopen d0 Pk (fun _ => iprop(True)) D mvcc.api.mvccStart.log mvcc.api.mvccStart.crev false t
       hbp hlp hcm) $$ [Hsz Him HPKP Hreg Hwa Hwb Hsup Hos]
     with ⟨Hsto, Hrest, HrtA, HrtX⟩
-  · iframe Hsz Him HPKP Hreg Hsup Hos
+  · rw [mvcc.api.etcdStorage_rest]
+    iframe Hsz Him HPKP Hreg Hsup Hos
     unfold backend.wbTok
     iframe Hwa Hwb
   ihave ⟨-, -, HnH, HnRB, #HnPool, HnRA⟩ := hrest d0.γB d0.P _ d0.be D t $$ Hrest
@@ -224,7 +225,8 @@ theorem boot_storageRM
   imod (hopen d0 Pk (fun _ => iprop(True)) D L c u t
       hbp hlp hcm) $$ [Hsz Him HPKP Hreg Hwa Hwb Hsup Hos]
     with ⟨Hsto, Hrest, HrtA, HrtX⟩
-  · iframe Hsz Him HPKP Hreg Hsup Hos
+  · rw [mvcc.api.etcdStorage_rest]
+    iframe Hsz Him HPKP Hreg Hsup Hos
     unfold backend.wbTok
     iframe Hwa Hwb
   ihave ⟨-, -, HnH, HnRB, #HnPool, HnRA⟩ := hrest d0.γB d0.P _ d0.be D t $$ Hrest
