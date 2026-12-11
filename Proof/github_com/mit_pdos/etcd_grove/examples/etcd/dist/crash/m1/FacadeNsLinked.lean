@@ -203,7 +203,7 @@ theorem m1_walkHyps (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i 
      rw [h3]; unfold etcdThreads; omega⟩
    have hR : ReceiptBoundLe etcdDistGF (2 ^ 60) := ⟨by unfold etcdSteps at hb; omega⟩
    exact dataU.bootstrapBackend_holds (memberDataNU c d bl i) (m1Img c d) _ 0 L cfg hcfg.1.symm
-    (by unfold bootWB backend.wbInit; omega) trivial hT hR
+    (show (2 ^ 48 - 1) + 7 + bootWB ≤ backend.wbInit by unfold bootWB backend.wbInit; omega) trivial hT hR
     (bootstrapBackend.wp_proof config.ServerConfig.wp_BackendPath wp_bootstrapBackendExistFree wp_NewConsistentIndex
       storage.wp_NewBackendHooks storage.wp_OpenBackend consistentIndex.wp_SetBackend backend.backend.wp_BatchTx
       schema.wp_CreateMetaBucket consistentIndex.wp_ConsistentIndex zap.Logger.wp_Info zap.wp_Uint64
