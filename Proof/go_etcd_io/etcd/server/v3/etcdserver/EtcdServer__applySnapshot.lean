@@ -13,6 +13,7 @@ public import Spec.go_etcd_io.raft.v3.IsEmptySnap
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapApplyWalk
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapApplyPost
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ImageLeasesOn
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerRFacts
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__Recover
 
 public import Spec.go_etcd_io.etcd.server.v3.lease.lessor__Revoke
@@ -183,7 +184,24 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
       iunfold srvReqs at HRq2
       -- the image's records (`imageLeasesAt_recs`) and their TTLs
       -- (2026-12-09) and the records' TTLs at most `maxLeaseTTL` (`hrecB`, for the lessor's floor)
-      obtain ⟨recs, hbe, hperm', hrem0, hge, hrecB, -⟩ := imageLeasesAtT_recs (appliedTableM_nodup γr A') hleaseI
+      obtain ⟨recs, hbe, hperm', hrem0, hge, hrecB, hrecT⟩ :=
+        imageLeasesAtT_recs (appliedTableM_nodup γr A') hleaseI
+      -- (#90 pg66, S8c's (B), ledger pg65 (R1)) the records' TTLs at the server's TTL pin (`srvWlt`), as at a restart
+      -- (`restart_ttlPin` at the image's log `A'`), for `Recover`'s wand
+      ihave %hργ : ⌜ρ.rd = γr⌝ $$ []
+      · ihave #HsrvR := Hsrv
+        iunfold isServerM at HsrvR
+        icases HsrvR with ⟨%h, -⟩
+        ipureintro; exact h
+      ihave #HkOt := HkM
+      iunfold srvKVInvsU at HkOt
+      icases HkOt with ⟨#HkOt, -⟩
+      iunfold srvKVInvs at HkOt
+      icases HkOt with ⟨#HkIt, -, #HrIt, -⟩
+      imod restart_ttlPin γr A' hpre0 γr.kv.lt.mt rfl recs hperm' hrecT $$ HkIt HrIt HAlb with #HWltRg
+      ihave #HWltR : □ (∀ (γl : GName) (id tr : w64), ⌜(id, tr) ∈ recs.map (fun x => (x.1, x.2.1))⌝ -∗
+          srvWlt ρ.kv γl id (sint.Z (lease.grantTTL ρ.kv.lt.mt tr))) $$ []
+      · imodintro; iExactEq HWltRg; subst hργ; rfl
       obtain ⟨f, hfT, hfb⟩ := hleaseI
       have hnT' : (appliedTableM γr A').ids.Nodup := appliedTableM_nodup γr A'
       have hmodes : E.lm = .mono ∨ E.lm = .revocable := by
@@ -365,6 +383,12 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
       intro n hn
       rw [hids, apply.restLeasesWith_nil, hlease]
       exact snapRestImgM_bk E.authMode γr d.P D A' hany hon hA'.1 n hn
+    -- (#90 pg66) no record: the walk's TTL wand holds vacuously
+    ihave #HWltR0 : □ (∀ (γl : GName) (id tr : w64),
+        ⌜(id, tr) ∈ ([] : List (w64 × w64 × w64)).map (fun x => (x.1, x.2.1))⌝ -∗
+        srvWlt ρ.kv γl id (sint.Z (lease.grantTTL ρ.kv.lt.mt tr))) $$ []
+    · iintro !> %_ %_ %_ %hm
+      exfalso; simp at hm
     iapply wp_fupd
     iapply (applySnapshot_walk hIES hLg hInfo hLLC hLD hRTx hrRL hrRU hrUR hU64 hGI hGT hOSB hOn hSave hPut hBUR hID hName hSafe Hp hsh hWA hOpen hRest hj s ep ap sn sv γ ci TM E ρ γr ai at0 dsi nc cfg ss hk hi d D lgh hkb hdbo hsop hP hmmap hdd tI hmeta hSB st b hle hp hLR al ast lp cl x A hRO hany hon (fun _ => authRecoverOn_glue hRec) false [] [] (fun _ => 0) [] []
       hbe0 (fun h => by cases h) (by simp) (fun h => by cases h) (by simp) List.Perm.nil (by simp) (by simp)

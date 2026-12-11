@@ -546,7 +546,7 @@ theorem runner.apply.wp_proof
     have hninU : o.id ∉ v.U := by
       intro h; have := hidg _ (HU _ h); omega
     iunfold lessorEpochOff at Hoff
-    icases Hoff with ⟨%εo, Heh, #Hee⟩
+    icases Hoff with ⟨%εo, Heh, #Hee, #Htp⟩
     wp_apply (wp_Grant v.lp (mvccLeases v.ι.kv) o.id (W64 3600) (leasesAfter ks ops v.ops)
       (pendItems (σOf ks ops v.ops).log []) iprop(True) f (backend.wbTok v.bk.γB)
       (lease.lessorBeOn v.lp v.bk.be) (apply.bkRT v.bk) (backend.rbPart v.bk.γB (· = leaseName)) r
@@ -569,7 +569,7 @@ theorem runner.apply.wp_proof
       · iright; ipureintro; exact hninU
       ileft; iexact Hee
     ihave Hoff : lessorEpochOff (mvccLeases v.ι.kv) $$ [Heh]
-    · iunfold lessorEpochOff; iexists εo; iframe Heh Hee
+    · iunfold lessorEpochOff; iexists εo; iframe Heh Hee Htp
     icases Hres with (⟨%Hbad, -⟩ | ⟨%Hok, Hlo, Hrvk, Hpost, -, -, Hmt⟩)
     · exfalso
       rcases Hbad.2 with h | h | h

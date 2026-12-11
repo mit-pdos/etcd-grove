@@ -32,7 +32,7 @@ theorem lease.lessor.Recover.wp_proof
     (hIR : lease.lessor.initAndRecover.spec (GF := GF) (hG := hG)) :
     lease.lessor.Recover.spec (GF := GF) (hG := hG) := by
   intro lp γl oldbe d W Pk qo S r rd rd0 L I mono recs U reqOf Lr ε hS hLp hrecs hmono hU hrq hLr hrem0 hcap
-  wp_start as ⟨#Hinv, #Hcfg, #Hmode, HUo, #Hrq, Hbo, Hown, Hrvk, Hro, #Hgr, #HB, Ho, Htoks, Hrb, Heh, #Hee⟩
+  wp_start as ⟨#Hinv, #Hcfg, #Hmode, HUo, #Hrq, #HTtl, Hbo, Hown, Hrvk, Hro, #Hgr, #HB, Ho, Htoks, Hrb, Heh, #Hee⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   ihave #Hinv' := Hinv

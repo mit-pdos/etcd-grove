@@ -308,6 +308,11 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
        -- (2026-11-04, the lease-expiry plan's step 2) the lessor's configuration (`minLeaseTTL`, for
        -- `Recover`'s TTLs)
        lease.lessorCfg lp ∗
+       -- (#90 pg66, S8c's (B), ledger pg65 (R1)) the lessor's minimum TTL, the cluster's, and the records' TTLs the
+       -- server's TTL pin's (`srvWlt`; `applySnapshot`'s `snap_ttlPin` at the image's log), for `Recover`'s wand
+       lease.lF go!"minLeaseTTL" lp ↦□ ρ.kv.lt.mt ∗
+       □ (∀ (γl : GName) (id tr : w64), ⌜(id, tr) ∈ recs.map (fun x => (x.1, x.2.1))⌝ -∗
+         srvWlt ρ.kv γl id (sint.Z (lease.grantTTL ρ.kv.lt.mt tr))) ∗
        -- (strict M1, 2026-11-06) the KV the store's handle, mvcc's image of the image's model, its
        -- compaction revision's permit (until then the KV's closer, its close right now `mvccOpen E.γ`; the
        -- watchable store, `certOk`, the restored log's receipt, the permits at the records)
@@ -359,7 +364,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     {{ RET #(); snapWalkPost s ep sv γ ci E ρ γr d D A A' x ss (config.backendPathOf cfg.DataDir') hk γt γn t c rs idm lp al ast cl memI
         quota wad Lr recs U reqOf ∗ notifyRcvN γnc 1 ∗ threadTok ∗ epReplayConfAddr ep ↦ (null : Loc) ∗ rnWalTokA γw (srvRAddr s) q ∗
         ciRaftTerm γ.ci rt ∗ (dghostVar E.γcl (DFrac.own (1 : Qp).half.half) (srvClaimM γr A') ∗ E.LE (srvClaimM γr A')) }} := by
-  wp_start as ⟨⟨Hclh, Hle⟩, Hrtm, #HcpI, #Hsrv, #Hsn, #Hsnap, #Hnc, #Hncb, HwT, Hrcv, Hai, Hat, Hdsi, Hlr, Hbr, #Hcfg, #Hcfgl, #Hssf, #Hhkf, #Hiss, Hfile, Hpath, #Hfg, #Hvoff, #Hbh, Hst, Hab, HKV, HRS, HL0, HEv0, #HRqs, #HGrs, #Hlinv, #Hlpf, #Hlrev, #Hlcfg, #Hkvf, #Him, HCp, #HkSz, #HWP, #Hstpf, #Hsws, #Hsdinv, #Half, #HisAl, #Haustf, #Hclf, #Hirc, #Hclgz, #Hcidc, #Htrf, Htlive, #Hmidf, #Hmembers, Hmsi, Hcs0, ⟨%boot, Hboot⟩, #Hfgf, #Hfgok, #Hqbf, #Hwadf, #HoSC, HoOh, HthT, HauR, #HA', #HmetaB⟩
+  wp_start as ⟨⟨Hclh, Hle⟩, Hrtm, #HcpI, #Hsrv, #Hsn, #Hsnap, #Hnc, #Hncb, HwT, Hrcv, Hai, Hat, Hdsi, Hlr, Hbr, #Hcfg, #Hcfgl, #Hssf, #Hhkf, #Hiss, Hfile, Hpath, #Hfg, #Hvoff, #Hbh, Hst, Hab, HKV, HRS, HL0, HEv0, #HRqs, #HGrs, #Hlinv, #Hlpf, #Hlrev, #Hlcfg, #HlMtW, #HWltR, #Hkvf, #Him, HCp, #HkSz, #HWP, #Hstpf, #Hsws, #Hsdinv, #Half, #HisAl, #Haustf, #Hclf, #Hirc, #Hclgz, #Hcidc, #Htrf, Htlive, #Hmidf, #Hmembers, Hmsi, Hcs0, ⟨%boot, Hboot⟩, #Hfgf, #Hfgok, #Hqbf, #Hwadf, #HoSC, HoOh, HthT, HauR, #HA', #HmetaB⟩
   ihave #Hsrv' := Hsrv
   iunfold isServerM at Hsrv'
   icases Hsrv' with ⟨-, -, -, ⟨%sfv, #Hfl⟩, #Hatm, -⟩
@@ -816,6 +821,20 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
       · isplitl
         · iapply apply.everOwn_of_lg E U hl $$ HEv0
         · itrivial
+  -- (#90 pg66, S8c's (B), ledger pg65 (R1)) the records' TTL records, from the server's TTL pin (`srvWPins`'s) and
+  -- `srvWlt` of each record at the cluster's minimum, the lessor's cell's
+  ihave #HpinsE2 := HpinsE
+  icases HpinsE2 with ⟨-, #HtpE⟩
+  ihave #HTtlR : □ (∀ (id tr : w64), ⌜(id, tr) ∈ recs.map (fun x => (x.1, x.2.1))⌝ -∗ ∀ mt : w64,
+      lease.lF go!"minLeaseTTL" lp ↦□ mt -∗
+      lease.ttlRec (mvccLeases E.γ) id (sint.Z (lease.grantTTL mt tr))) $$ []
+  · iintro !> %id %tr %hm %mt #Hc
+    ihave %Hmt := typedPointsto_agree_wand _ _ _ _ _ $$ Hc HlMtW
+    subst Hmt
+    iapply lease.ttlRec_of_pin (mvccLeases E.γ) (srvWlt ρ.kv)
+    isplitl []
+    · iexact HtpE
+    · imodintro; iapply HWltR $$ %(mvccLeases E.γ) %id %tr %hm
   wp_apply hLR lp (mvccLeases E.γ) d.be d' (mvcc.api.mvccW d'.gx)
       (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) (1 : Qp).half
       (fun _ => True) (backend.rbData d.P D) _ rd0 Ll _ mono recs U reqOf Lr εE

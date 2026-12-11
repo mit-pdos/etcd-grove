@@ -700,13 +700,15 @@ theorem srvGrantGuard_expired_off (lg on : Bool) (ls : GoSlice) :
 7595910631, ledger 2026-12-10 pg23) `W` and `Wp` the server's (`srvWl`, `srvWlp`): in a revocable deployment
 `lessorTimePins γl (srvW γk) (srvWp γk) (fun _ _ _ => True)` (`srvWPins_revocable`), trivial otherwise. **The grant
 slot `Wg` is `True` until S8's `gs` stamp** (`notes/lease-promise-ghost-s6.md` §3.1's `srvWg`, step 5e): until then the
-promise ghost's claims do not include the grant-side promise. -/
+promise ghost's claims do not include the grant-side promise. (#90 pg66, S8c's (B), ledger pg65 (R1)) And the lessor's
+TTL pin at the server's (`srvWlt`, `NewLessor`'s), from which `applySnapshot` gives `Recover` its records' TTL records. -/
 abbrev srvWPins (γk : KVNames) (γl : GName) : IProp GF :=
-  lease.lessorTimePins γl (srvWl γk) (srvWlp γk) (fun _ _ _ => iprop(True))
+  iprop(lease.lessorTimePins γl (srvWl γk) (srvWlp γk) (fun _ _ _ => iprop(True)) ∗ lease.lessorTtlPin γl (srvWlt γk))
 
 /-- In a revocable deployment the server's pins are `srvW`, `srvWp` and (until S8) a trivial `Wg`. -/
 theorem srvWPins_revocable (γk : KVNames) (γl : GName) (h : γk.lm = .revocable) :
-    srvWPins (GF := GF) γk γl = lease.lessorTimePins γl (srvW γk) (srvWp γk) (fun _ _ _ => iprop(True)) := by
+    srvWPins (GF := GF) γk γl = iprop(lease.lessorTimePins γl (srvW γk) (srvWp γk) (fun _ _ _ => iprop(True)) ∗
+      lease.lessorTtlPin γl (srvWlt γk)) := by
   have h1 : srvWl (GF := GF) γk = srvW γk := by
     funext a b c; simp only [srvWl, if_pos h]
   have h2 : srvWlp (GF := GF) γk = srvWp γk := by
@@ -717,7 +719,7 @@ theorem srvWPins_revocable (γk : KVNames) (γl : GName) (h : γk.lm = .revocabl
 theorem srvWPins_wg (γk : KVNames) (γl : GName) (id : w64) (ε : Nat) : srvWPins (GF := GF) γk γl ⊢ lease.lessorWg γl id ε := by
   unfold srvWPins lease.lessorTimePins lease.lessorWg lease.lessorWv
   iintro #Hp
-  icases Hp with ⟨%γt, #Hpin, #Hsv⟩
+  icases Hp with ⟨⟨%γt, #Hpin, #Hsv⟩, -⟩
   iexists γt, (lease.wvPred (GF := GF) (srvWl γk) (srvWlp γk) (fun _ _ _ => iprop(True)))
   iframe Hpin Hsv
   isplitr
@@ -731,7 +733,7 @@ theorem srvWPins_wp (γk : KVNames) (γl : GName) (id : w64) (ε : Nat) :
     srvWPins (GF := GF) γk γl ∗ srvWlp γk γl id ε ⊢ lease.lessorWp γl id ε := by
   unfold srvWPins lease.lessorTimePins lease.lessorWp lease.lessorWv
   iintro ⟨#Hp, #Hw⟩
-  icases Hp with ⟨%γt, #Hpin, #Hsv⟩
+  icases Hp with ⟨⟨%γt, #Hpin, #Hsv⟩, -⟩
   iexists γt, (lease.wvPred (GF := GF) (srvWl γk) (srvWlp γk) (fun _ _ _ => iprop(True)))
   iframe Hpin Hsv
   isplitr

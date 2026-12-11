@@ -2874,8 +2874,12 @@ theorem NewServer.wp_proofGAtA_keeps
           isplitl [HokO]
           · iexists 0; iunfold backend.okOwn at HokO; first | iexact HokO | (iExactEq HokO; rfl)
           -- (ruling 1) the apply thread's half of the lessor's epoch, `NewLessor`'s at `0`
-          · iapply (srvLessorEpoch_intro s lp ρ.rd.kv (mvcc.api.mvccLeases γm) 0 _ (Nat.zero_le _)); rw [Hγl]
-            iframe lessor Hlinv Hleh Hlpins HlPool Hlee
+          · ihave #HlpinsW : srvWPins (GF := GF) ρ.rd.kv γl $$ []
+            · isplitl []
+              · iexact Hlpins
+              · iexact HltPin
+            iapply (srvLessorEpoch_intro s lp ρ.rd.kv (mvcc.api.mvccLeases γm) 0 _ (Nat.zero_le _)); rw [Hγl]
+            iframe lessor Hlinv Hleh HlpinsW HlPool Hlee
             -- (S5c of the promise ghost, ledger 2026-12-10 pg19) and in a revocable deployment the member's spender
             -- row at floor `0`, the registration's (`kvInv_spRegisterW`)
             iintro %hlm

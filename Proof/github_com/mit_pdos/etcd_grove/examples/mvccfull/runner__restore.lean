@@ -376,7 +376,16 @@ theorem runner.restore.wp_proof
       simp only []; rw [h36]; exact this
     -- (#90 r36) the lessor's epoch, ended (`lessorEpochOff`), lent to `Recover` and given back
     iunfold lessorEpochOff at Hoff1
-    icases Hoff1 with ⟨%εo, Heh1, #Hee1⟩
+    icases Hoff1 with ⟨%εo, Heh1, #Hee1, #Htp1⟩
+    -- (#90 pg66, S8c's (B)) the records' TTL records, from the lessor's TTL pin (trivial `Wt`)
+    ihave #HTtl1 : □ (∀ (id tr : w64), ⌜(id, tr) ∈ recs.map (fun x => (x.1, x.2.1))⌝ -∗ ∀ mt : w64,
+        lease.lF go!"minLeaseTTL" v1.lp ↦□ mt -∗
+        lease.ttlRec (mvccLeases v1.ι.kv) id (sint.Z (lease.grantTTL mt tr))) $$ []
+    · iintro !> %id %tr %_ %mt #_
+      iapply lease.ttlRec_of_pin (mvccLeases v1.ι.kv) (fun _ _ _ => iprop(True))
+      isplitl []
+      · iexact Htp1
+      · imodintro; itrivial
     wp_apply (wp_Recover v1.lp (mvccLeases v1.ι.kv) v1.bk.be (mvccfull.rcKB γB bnb gx (limOf cfg))
         (mvccW gx) iprop(True) (1 : Qp).half (· = leaseName)
         (backend.rbData (mvccfull.rcP (limOf cfg)) D) rd rd0 (leasesAfter ks ops v1.ops)
@@ -615,7 +624,7 @@ theorem runner.restore.wp_proof
     icases HhookOk1 with ⟨%Hf1, #Hf1run⟩
     ihave Hrbn' := backend.rbOwnIn_part γB _ _ $$ Hrbn
     ihave Hoff1 : lessorEpochOff (mvccLeases v1.ι.kv) $$ [Heh1]
-    · iunfold lessorEpochOff; iexists εo; iframe Heh1 Hee1
+    · iunfold lessorEpochOff; iexists εo; iframe Heh1 Hee1 Htp1
     ihave Hc1n : memCore ks γ.h ops 1 mp1 γ.m1 f1
         ⟨vb'.path, v1.lp, v1.kv, v0.ops, mvccfull.rcKB γB bnb gx (limOf cfg), v1.ι, U', b4⟩ qw1 nw1
         (sint.Z cfg.Ops').toNat $$ [Hpath1 Hbe1 Hle1 Hkv1 Hrev1 Hcmp1 Hlf1 Hlsln Hlcapn Hret1 Hσw1

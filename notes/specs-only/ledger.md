@@ -36332,4 +36332,4 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
 - **Status:** `NewLessor`'s half applied and green (pg65); `Recover`'s wand, `Grant`'s TTL wand, `Renew`'s nil arm,
   `GrantTtlEv` and `ttlTie` not started (`Grant`'s and the carrier's producer need text 4's `srvGrantEv`, not in the
   tree; `Renew`'s needs `ttlTie`, which needs `Recover`'s).
-- **Decision:** pending (coordinator-E).
+- **Decision:** coordinator-E, #84 7609725506: (R1) approved; re-check the 21 `ttlTie` rows against lean at landing.
