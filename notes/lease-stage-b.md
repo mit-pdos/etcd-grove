@@ -3930,3 +3930,37 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`, `ApplyLeasePrimary` (drops it)).
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` in the tree (the
   temporary one at `lessor__Promote.lean` toggled by text for the builds, off).
+
+## pg56 (2026-12-11, promise ghost session 56: S8c's Go evidence and text 2′; `leaseTTLsMt` stopped at the chain's posts)
+
+- **Read:** pg55's "Not started" (the order: `leaseTTLsMt`, (B) whole, text 2′), ledger pg53 (approved: (B), `gsInvK`,
+  `realTimeLbKO`, `LeaseGrant.spec`), pg54 (approved: `leaseTTLsMt`, text 2′; #84 7606839405), pg55 (the fpwalk rows).
+- **Go evidence** for `bkRestAtNAL`'s claim-more row, in ledger pg55 (the fork's `e1c6e849a`, the etcd project's pin):
+  `server/lease/lessor.go:188-190,219,250` (`minLeaseTTL`, set once from `LessorConfig.MinLeaseTTL`), its one source
+  `server/etcdserver/server.go:326,354,358-359` (from the member's `TickMs` and `ElectionTicks`); `l.ttl` written by
+  `NewLease` (`lease.go:42-45`), `Grant` (`lessor.go:311,320-321`, persisted `:330`, `lease.go:55-56`) and
+  `initAndRecover` (`lessor.go:916-931`, via `Recover` `:708-717`), only read elsewhere (`:333,503,902`);
+  `Checkpoint` (`:386-401`) writes `remainingTTL` only.
+- **Text 2′ applied (approved, exact):** `srvLessorEpoch`'s primary arm (`InvApplier.lean`) holds `ε ↪[γk.lt.eo]□ some
+  γl`, `∃ τp, promoRecK γk c τp γl ∗ (⌜xS3 ∧ ¬ leasesNoExpiry⌝ -∗ ∃ τs ms D, epochRec γl ε τs ms D ∗ ⌜τp ≤ τs⌝)`; its
+  producer `ApplyLeasePrimary` keeps them from `leasePromote`'s post (dropped until now); the consumers
+  (`SnapApplyWalk`, `NewUberApplier`) drop the arm as before.
+- **`leaseTTLsMt` stopped before any edit (ledger "2026-12-11 pg56 (S8c)", decision pending):** the approved texts name
+  its producer (apply's `Grant` post) and its consumer (`srvRestAt`), but the path between them goes through `grantPost`,
+  `dispatch.spec` and `Apply.spec`, whose only TTL fact is `grantTTLOk rq t` (no `mt`, no outcome; a rejected grant's `t`
+  is the request). Proposed: `apply.grantTTLMt E.mt rq v3 o t` (vacuous but at an applied v3 grant, where `t =
+  grantTTL mt g.ttl`) conjoined in those three posts.
+- **(B) for `ttlRec` not started:** its restart arms (`NewLessor`'s backend wand, proved by the server from
+  `leaseTTLsMt` with `grantTTL_idem`) and `Renew`'s nil arm (through `ttlTie`'s `ttlRec` for every live lease, which
+  the restart arms make) depend on `leaseTTLsMt`; its other pieces alone (`wt`, `lessorTtlPin` without a pin at
+  `NewLessor`) would be unused.
+- **Builds:** VM narrow green (`tmp/pg44/pg56-n1.log`); the cone against `e17abff508` (`tmp/pg44/pg56-c1.log`, 100 leaves, with the temporary `sorry`): green; `etc/tier-check.py --check` ok (191 known).
+- **Next:** E's ruling on pg56; then `leaseTTLsMt` (the five places, `AEnv.mt`, apply's `Grant` post, the chain's
+  `grantTTLMt`, `grantTTL_idem`); then (B) whole; then the grant commit step and `LeaseGrant.spec`; texts 3, 4,
+  `srvWlg`; `leaseRenewAsPrimary`'s mint.
+- **¬leasesNoExpiry consumers** (for E's statement packet): still none that discharges the guard. Text 2′ makes
+  `srvLessorEpoch`'s primary arm a pass-through of the guarded record, beside pg44's (`promote_finishQ`,
+  `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`, `ApplyLeasePrimary` (now keeps it)). The
+  first consumer stays S9's.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` in the tree (the
+  temporary one at `lessor__Promote.lean` toggled by text for the builds, off).
