@@ -4336,3 +4336,28 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   primary arm). The first consumer stays S9's.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed beyond the approved rows; no axiom; no new
   `sorry` (the temporary one at `lessor__Promote.lean` off).
+
+## pg67 (2026-12-11, promise ghost session 67: S8c step 1, the grant commit step, stopped at its text; ledger pg67)
+
+- **Read:** pg55, pg65, pg66; ledger pg22/pg23 (5e texts 1-4), pg53 ((B), `gsInvK`, `realTimeLbKO`, `LeaseGrant.spec`,
+  approved); `notes/lease-promise-ghost-s5c.md`, `notes/lease-promise-ghost-s78.md` §2.2, §2.4, §3.
+- **Stopped (ledger pg67, decision pending), before any Lean edit:** step 1 (the grant's commit step on `LeaseGrant`'s
+  path: stamp at the client's `τ0`, the grant-once token kept for `LeaseGrant`'s post) has no approved text. §2.4
+  gives it in prose; the commit (`kv_prop_auW_off`/`kv_prop_au_on`'s grant arms, `KVPropOff.lean:250,335`,
+  `ProposeOn.lean:933,1014`) returns only its `Qr L`, which `reqPropOkL`'s client arm (off) and `reqPropOkOn`'s second
+  arm (on) fix to the client's `kvRes`/`grantedRes`, and `raftRequest.spec` returns persistently (`□ Qh hm L`); no `τ0`
+  reaches the commit; and `promiseOkK_grant`'s `stampOkK` at the grant's claim needs `register_mint` inside the commit
+  (a registration before proposing is not ordered before the commit's log). Proposed: a new `grantOutK γk rq τ0 γg L`
+  (the stamp, `stampOkK`/`promiseWitK`/`ttlK` at `kvClaim γk L`, the token left at `γg` by `kvRes`) conjoined to
+  both arms' `Qr`, with binders `γg τ0` and the guarded bound `⌜rqRevGrantId … ≠ none⌝ → realTimeLbK γk τ0`
+  (`stampOkK`, `ttlK` moved down to `InvRequest.lean`). fpwalk: `reqPropOkL`, `grantedRes` reached by 1 axiom,
+  `monitorClusterVersions.wp_proof`, premise side (its proposals take the first arm).
+- **Not started (the order):** steps 2-4. Steps 2-3 (text 4's `srvGrantEv`, text 3's `GrantEv`, `srvWlg`; (B)'s
+  `GrantTtlEv`, `Grant.spec`'s TTL wand) do not depend on pg67 (their stamp is `gsInvK`'s `∃ τ0`) and could go first if
+  E reorders; step 4 (`LeaseGrant.spec`'s success arm) needs pg67.
+- **Builds:** none (no Lean edit). The tree is `ba0b78e7d6`'s (green per pg66).
+- **¬leasesNoExpiry consumers:** unchanged from pg58 (none discharges the guard; pass-throughs `promote_finishQ`,
+  `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`, `ApplyLeasePrimary`, `srvLessorEpoch`'s
+  primary arm). The first consumer stays S9's.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` (the temporary one
+  at `lessor__Promote.lean` off).

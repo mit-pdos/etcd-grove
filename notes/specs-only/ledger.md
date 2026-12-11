@@ -36333,3 +36333,91 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   `GrantTtlEv` and `ttlTie` not started (`Grant`'s and the carrier's producer need text 4's `srvGrantEv`, not in the
   tree; `Renew`'s needs `ttlTie`, which needs `Recover`'s).
 - **Decision:** coordinator-E, #84 7609725506: (R1) approved; re-check the 21 `ttlTie` rows against lean at landing.
+
+## 2026-12-11 pg67 (S8c step 1): the grant's commit step on `LeaseGrant`'s path has no approved text (stopped before any Lean edit)
+
+- **Spec:** S8c step 1, design `notes/lease-promise-ghost-s78.md` §2.4 ("The commit step": `register_mint` at `τ0`,
+  the stamp, `g.id ↪[go]□ γt` and `token γt`, handed to `LeaseGrant`'s post), ledger pg53 (`gsInvK`, `realTimeLbKO`,
+  `LeaseGrant.spec`'s success arm: approved exact). §2.4 gives the commit step in prose only; pg55 left it at
+  `eoGsInvK_snocK` (stamp `0`, token dropped) at all thirteen commit sites. Definitions: `reqPropOkL`
+  (`InvRequest.lean:2268`), `reqPropOkOn` (`ProposeOn.lean:588`), proof-side `grantQhOn` (`LeaseReqOn.lean:390`), a new
+  `grantOutK`. Not a `TopLevelRobustness` statement, `Link` hypothesis or axiom text. SpecPlan: no counterpart.
+- **Defect (found before any Lean edit): the commit cannot hand anything to `LeaseGrant` under the current texts.**
+  1. *Nothing goes out.* The commit (`kv_prop_auW_off`/`kv_prop_au_on`'s grant arms, `KVPropOff.lean:250,335`,
+     `ProposeOn.lean:933,1014`) returns only `Qr L` (`srvPropAu1 γ d Qr`), and `raftRequest.spec` returns it as
+     `□ Qh hm L` (persistent). `reqPropOkL`'s client arm fixes `Qr = fun L => kvRes γc Q (kvModelSt γk L)` (off) and
+     `reqPropOkOn`'s second arm (`ProposeOn.lean:598`) to `grantedRes …` (on): no room for the stamp, and a token (not persistent) can only travel
+     inside an invariant taken by a token, as the client's result does (`kvRes`, `kvRes_take`).
+  2. *Nothing comes in.* The commit has no `τ0`: `reqPropOkL`'s arm carries no time; `LeaseGrant.spec`'s new
+     `realTimeLbKO ρ.kv oτ0` stays in its proof.
+  3. *The registration must be at the commit.* `promiseOkK_grant` needs `stampOkK γk c τ0` at the grant's claim `c =
+     kvClaim γk L` (`L` the log before the entry). `register_mint`'s `S` holds claims of prefixes reached when it
+     runs; registered by `LeaseGrant` before proposing, nothing orders that prefix before `L` (two lower bounds of
+     the log are comparable, but the registration's may be the longer). Registered inside the commit (the log's
+     authority held), every claim of `S` is `≤ kvClaim γk L` (claims monotone along the log).
+- **Proposed change (for E):**
+  ```lean
+  -- InvRequest.lean, beside kvRes (new); `stampOkK`, `ttlK` move down from LeaseTimeInv.lean (names and texts
+  -- unchanged; `promiseWitK` is already here):
+  /-- (#90 S8c, pg67) **A revocable grant's commit output**, at the log `L` before its entry: the grant id's stamp at
+  `τ0`, `τ0` registered and validated for the grant's claim, the lease's witness and TTL under that claim, and its
+  grant-once token, left at the token `γg` (`kvRes`: the proposer's to take); `True` for any other request. -/
+  def grantOutK (γk : KVNames) (rq : apply.IRRModel) (τ0 : Rat) (γg : GName) (L : List EntryModel) : IProp GF :=
+    match rqRevGrantId γk.lm rq, rq.leaseGrant with
+    | some id, some g => iprop(id ↪[γk.lt.gs]□ τ0 ∗ stampOkK γk (kvClaim γk L) τ0 ∗
+        promiseWitK γk id (kvClaim γk L) ∗ ttlK γk id (lease.grantTTL γk.lt.mt g.ttl) ∗
+        kvRes γg (fun _ => iprop(∃ γt : GName, id ↪[γk.lt.go]□ γt ∗ token γt)) (kvModelSt γk L))
+    | _, _ => iprop(True)
+
+  -- reqPropOkL's client arm, before:
+    (∃ (op : KVOp) (Q : KVState → IProp GF) (γc : GName),
+        ⌜(grantPropOk γk.lm rq ∨ …) ∧ rqShape γk.lm rq ∧
+          reqKVOp rq = some op ∧ Qr = fun L => kvRes γc Q (kvModelSt γk L)⌝ ∗
+        grantIdOwn γk rq ∗ grantDepOwn γk rq ∗ kvAu1 γk (kvOpStep op) Q)
+  -- after:
+    (∃ (op : KVOp) (Q : KVState → IProp GF) (γc γg : GName) (τ0 : Rat),
+        ⌜(grantPropOk γk.lm rq ∨ …) ∧ rqShape γk.lm rq ∧
+          reqKVOp rq = some op ∧ Qr = fun L => iprop(kvRes γc Q (kvModelSt γk L) ∗ grantOutK γk rq τ0 γg L)⌝ ∗
+        (⌜rqRevGrantId γk.lm rq ≠ none⌝ → realTimeLbK γk τ0) ∗ grantIdOwn γk rq ∗ grantDepOwn γk rq ∗ kvAu1 γk (kvOpStep op) Q)
+
+  -- reqPropOkOn's second arm (ProposeOn.lean:594, the on form; plain writes share it, `grantOutK` is `True` for them),
+  -- before:
+    (∃ (op : KVOp) (Q : KVState → IProp GF) (γc : GName) (L₀ : List EntryModel),
+      ⌜(…) ∧ reqKVOp (apply.withHeader rq₀ hm) = some op ∧ rqShape γk.lm (apply.withHeader rq₀ hm) ∧
+        Qr = grantedRes γk (apply.withHeader rq₀ hm) γc Q ∧ (apply.withHeader rq₀ hm).leaseRevokeClaim = W64 0⌝ ∗
+      srvReqLogLb γ L₀ ∗ kvAu1G γk (kvOpStep op) (writeGrantG γk Gb rq₀ L₀) Q ∗ grantIdOwn γk (apply.withHeader rq₀ hm))
+  -- after:
+    (∃ (op : KVOp) (Q : KVState → IProp GF) (γc γg : GName) (τ0 : Rat) (L₀ : List EntryModel),
+      ⌜(…) ∧ reqKVOp (apply.withHeader rq₀ hm) = some op ∧ rqShape γk.lm (apply.withHeader rq₀ hm) ∧
+        Qr = (fun L => iprop(grantedRes γk (apply.withHeader rq₀ hm) γc Q L ∗
+          grantOutK γk (apply.withHeader rq₀ hm) τ0 γg L)) ∧
+        (apply.withHeader rq₀ hm).leaseRevokeClaim = W64 0⌝ ∗
+      (⌜rqRevGrantId γk.lm (apply.withHeader rq₀ hm) ≠ none⌝ → realTimeLbK γk τ0) ∗ srvReqLogLb γ L₀ ∗ kvAu1G γk (kvOpStep op) (writeGrantG γk Gb rq₀ L₀) Q ∗
+      grantIdOwn γk (apply.withHeader rq₀ hm))
+  -- (proof-side only: `grantQhOn` gains `γg τ0` and the same conjunct; `leaseGrantPermit_reqPropOk` the `realTimeLbK`;
+  -- every other proposer of this arm (the plain writes) picks `γg` free and `τ0 := 0`, the guarded bound vacuous.)
+  ```
+  The commit sites: the grant arms (`KVPropOff.lean:250,335`, `ProposeOn.lean:933,1014`) call a new
+  `eoGsInvK_snocK_grant` (`gsInvK_snoc` at `τ0`, then `register_mint` at `τ0` under the log's authority, the token
+  left by `kvRes_alloc`-style `inv_alloc` at `γg`) instead of `eoGsInvK_snocK`; the other nine sites unchanged.
+  `LeaseGrant`'s proof: allocates `γg` (`kvResTok_alloc`), passes `τ0 := oτ0.getD 0`'s cast and its `realTimeLbKO`
+  (for `none`: `realTimeLbK γk 0`, from any `realTimeLbG` the request view holds, to check; a revocable grant only), takes the token with a
+  second later credit (`wp_auto_lc 2`), and mints the post's `validUntilUnderK` after the call (`promiseOkK_grant`,
+  `promiseK_mint` at `⊤`, a third credit).
+  To check when applied: `register_mint`'s mask (`promoN`) inside the commit's (`⊤ \ srvRaftN`, `kvN` open); the
+  ids' freshness at the commit (`grantIdOwn` → `id ∉ logRevGrantIds γk.lm L`, `kvGrantDepM_snoc_off`'s argument).
+- **Polarity.** fpwalk (`tmp/pg24/tcb.json`): `reqPropOkL`, `grantedRes` (so `reqPropOkOn`) are
+  reached by 1 axiom, `EtcdServer.monitorClusterVersions.wp_proof` (`reqPropOkL ← reqPropOk ← reqPropOkM ←
+  srvMonitorPermitM ← monitorClusterVersions.spec`, and `grantedRes ← reqPropOkOn ← reqPropOkM ← …`), premise side:
+  its proposals are cluster-version updates, `plainReq` (the first arm), which the changed arms do not admit; the
+  time bound is guarded by `rqRevGrantId … ≠ none`, vacuous for every proposal but a revocable grant. `grantQhOn`: not in the graph
+  (proof only). pg55's `kvInv` row covers the commit (ghost-only). The arm's pre asks more of the proposer (a time
+  bound, a free name) and its result claims more (persistent ghost facts and an invariant): both on the proposer's
+  side; no Go behaviour is claimed (the stamp and the token are ghost). `grantOutK` new. 
+- **Alternative kept:** (b) only the stamp and the token in `grantOutK` (no `stampOkK`/`promiseWitK`/`ttlK`), the
+  promise's facts then built by `LeaseGrant` from the apply answer: blocked by defect 3 (no order between a
+  pre-proposal registration and `L`).
+- **Status:** stopped (pg67) before any Lean edit of step 1. Steps 2-3 (text 4's `srvGrantEv`, text 3's carrier,
+  `srvWlg`; (B)'s `GrantTtlEv`) do not depend on it (their stamp is `gsInvK`'s `∃ τ0`); not started (the session's
+  order).
+- **Decision:** pending (coordinator-E).
