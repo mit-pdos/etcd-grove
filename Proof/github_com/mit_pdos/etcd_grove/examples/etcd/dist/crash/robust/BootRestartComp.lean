@@ -163,7 +163,7 @@ def bootRestartS.kept (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.Ser
       -- a member added later may save `Commit: 0` before it catches up (ledger 2026-12-10 "crash restart bounds")
       (id ∈ γ.vs → γ.cl.bootLen ≤ σ.commit) ∧ γ.cl.bootLen < 2 ^ 32 ∧
       (σ.b = 0 → σ.base.term' = W64 0) ∧
-      (id ∈ γ.vs → γ.cl.bootLen ≤ uint.nat i) ∧ 0 < γ.cl.bootLen ∧ γ.cl.bootLen = γ.boot.length ∧
+      0 < γ.cl.bootLen ∧ γ.cl.bootLen = γ.boot.length ∧
       bootCfgOk cfg ∧ cfg.ForceNewCluster' = false ∧ cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' ∧
       storage.dbOpensOk ∧ storage.snapOpensOk ∧ N + 7 + bootWB ≤ backend.wbInit ∧
       (∀ f, ((restModel (W64 0) γ.boot L).mem.lookup f).map apply.MemberM.peerURLs =
@@ -599,12 +599,11 @@ theorem bootRestartS.kept_holds
   unfold bootRestartS.kept
   iintro !> %σ %i %L %D %M %γd %γm %cn %a %X %γw %γk %γhw %γhw2 %γnm %γds %γtw %o %md %Ns %Br %c0 %H %m %dc %cl %g %γt %d %J %i0 %IC0
     %Out0 %gic0 %gout0 %γo %IC1 %Out1 %gic1 %gout1 %γo1 %Lk %Ir %Hp Himg #Hpair HrtC HrkC #HisC
-  obtain ⟨Hbi, Hrf, Hbc, Hb32, Hb0, Hbi', Hbl, Hbeq, Hcok, Hfnc, Hwd, Hdb, Hso, Hwb, Hst, Hvot, Hcv, Hit, HM, Hbnd,
+  obtain ⟨Hbi, Hrf, Hbc, Hb32, Hb0, Hbl, Hbeq, Hcok, Hfnc, Hwd, Hdb, Hso, Hwb, Hst, Hvot, Hcv, Hit, HM, Hbnd,
     Hrb, Hvsb, Hpsne, Hpsnd, Hps0, Hidps, Hlog, Hid, HidOk, Hdir, ho, hdr, hσ, hoid, Hadir, hNs1, hNs2, hNs3, hXt, hX, _hXg, hdd, hsl, hdb, hcl⟩ := Hp
   obtain ⟨hNs, hClu, hBN, hsub⟩ := brNs_masks hNs1 hNs2 hNs3
   -- (#84 item 3 (b)) the bootstrap-log bounds at this boot member (`id ∈ γ.vs`, the guard's)
   replace Hbc := Hbc Hidps
-  replace Hbi' := Hbi' Hidps
   -- (P13-2 (ii)) N1's old bound, from the new one
   have Hb60 : γ.cl.bootLen ≤ 2 ^ 60 := by omega
   -- the backend's stored index is `i` (the image's meta keys): the revival's index bound
@@ -738,7 +737,7 @@ theorem bootRestartS.kept_holds
       (fun j => dataQcJ cfg dc cl g γt d J γo1 j) (fun j Ds => dataQrJ dc cl g γt d J j Ds) srvRowShare_fracRest (dataMd_tagOf g cl IC0 Out0 gic0 gout0 γo i0)
       (dataFx_exist hEx cfg dc cl g γt d J i0 IC0 Out0 gic0 gout0 γo D) hWFS
       rfl Hvsb Hpsne Hpsnd Hps0 Hidps Hlog Hbl Hbeq Hid HidOk Hdir
-      ⟨Hbi, Hrf, Hbc, Hb0, Hbi', Hcok, Hfnc, Hwd, Hdb, Hwb, Hst, Hvot, Hcv, Hit, Hbnd, Hadir⟩
+      ⟨Hbi, Hrf, Hbc, Hb0, Hcok, Hfnc, Hwd, Hdb, Hwb, Hst, Hvot, Hcv, Hit, Hbnd, Hadir⟩
       (fun _ => Hso)
     ihave Hc := hcore $$ Hpkg [Hmv] Hpair HrtC HrkC
     · iexists γkk, A, u
@@ -919,7 +918,7 @@ theorem bootRestartS.kept_holds
     (fun j => dataQcJ cfg dc cl g γt d J γo1 j) (fun j Ds => dataQrJ dc cl g γt d J j Ds) srvRowShare_fracRest (dataMd_tagOf g cl IC0 Out0 gic0 gout0 γo i0)
     (dataFx_exist hEx cfg dc cl g γt d J i0 IC0 Out0 gic0 gout0 γo D)
     rfl Hvsb Hpsne Hpsnd Hps0 Hidps Hlog Hbl Hbeq Hid HidOk Hdir
-    ⟨Hbi, Hic, Hrf, Hbc, Hb0, Hbi', Hcok, Hfnc, Hwd, Hdb, Hwb, Hst, Hvot, Hcv, Hit, Hbnd, Hadir⟩
+    ⟨Hbi, Hic, Hrf, Hbc, Hb0, Hcok, Hfnc, Hwd, Hdb, Hwb, Hst, Hvot, Hcv, Hit, Hbnd, Hadir⟩
     (fun _ => Hso)
   ihave Hc := hcore $$ Hpkg [Hmv] Hpair HrtC HrkC
   · iexists γkk, A, u
