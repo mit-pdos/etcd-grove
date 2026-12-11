@@ -163,12 +163,13 @@ instance dataFPn_persistent (J : Fs.Ino) (h : Fs.NamesH) : Persistent (dataFPn (
   unfold dataFPn; infer_instance
 
 /-- **Code's side the first open takes** (`btfFx0`'s `dataCodeFx` parts the glue moves): the store, the abstract
-state's half, the view at `.first`, the one-shot's half, the row state's half `x`, the open's token, three credits. -/
+state's half, the view at `.first`, the one-shot's half, the row state's half `x`, the open's token, three credits, and
+the snapshot directory's pin (set at `bootstrapSnapshot`'s return, `btfFx0`'s: it refutes the window, `dataSnapsB_pinned`). -/
 def dataFOpenIn (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs)
     (x : Fs.Ino × DirCl × DataSub × backend.Data) (J0 i1 : Fs.Ino) : IProp GF :=
   iprop(isDataStore c cl g γt ∗ ghostVar g.γa (1 : Qp).half d ∗ dataView g (.first, J0, i1) ∗
     dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Fs.Ino) ∗ ghostVar g.γdr (1 : Qp).half x ∗
-    token g.γfo ∗ £ 3)
+    token g.γfo ∗ £ 3 ∗ ∃ γp : GName, dataPin g.γps γp)
 
 /-- **Code's witness after the first open's commit**: the store, the abstract state's half, the view at
 `(.opened, J, i0)`, the row state's half, the record's pin at `(i0, D0, g.γfo)`. -/
@@ -355,7 +356,7 @@ theorem dataFirstOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
     rw [threeQuarters_halfF]
     exact Fs.osNames_frac (L := hG.goose_localGS) J (.only [go!"db"]) (1 : Qp).half Qp.quarter hh
   simp only [dataOpenUpdG, dataFOpenIn, onFs_eq]
-  iintro ⟨Hs, Ha, Hvw, Hk, Hdr, Ht, Hlc⟩ %h %P %W %Pk %hi HPn Hq
+  iintro ⟨Hs, Ha, Hvw, Hk, Hdr, Ht, Hlc, %γp, #Hsp⟩ %h %P %W %Pk %hi HPn Hq
   iunfold dataFPn at HPn
   icases HPn with ⟨%hcoh, %n', #Hcl, %hwb⟩
   iapply Fs.osAUnc_coiter _ _ _ iprop(isDataStore c cl g γt ∗ ghostVar g.γa (1 : Qp).half d ∗
@@ -390,6 +391,11 @@ theorem dataFirstOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
     isplitl [HL]; · iexact HL
     iexact Hdr
   obtain ⟨hft, hgone, hsn⟩ := htie
+  -- code's pin: past the window (`w = false`)
+  icases dataSnapsB_pinned c g d γp _ $$ [Hsnaps] with ⟨%hwm, Hsnaps⟩
+  · iframe Hsp Hsnaps
+  obtain rfl := dataWin_false hwm
+  ihave Hdirs := (dataDirsF_false c g blank jd cd ms n Dd).1 $$ Hdirs
   -- the row state: code's `x`, so the snapshot directory `J` and the claim's history `h0`
   iunfold dataDirs at Hdirs
   icases Hdirs with ⟨%hdirs, Hcd, Hsr, Hcn, Hdr2, %hmt⟩
@@ -471,7 +477,7 @@ theorem dataFirstOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
     · inext; ileft; iunfold dataRep; iexists d; iframe Hw; iexists DataPh.first
       isimp only [dataBodyAt]
       ileft
-      iexists blank, jd, cd, (some (jm, cm, some (J, h0)) : DataSub), n, D0, b
+      iexists blank, jd, cd, (some (jm, cm, some (J, h0)) : DataSub), n, D0, b, false
       isplitr; · ipureintro; exact ⟨hft, hgone, hsn⟩
       iframe Hfr
       isplitl [HKc Hwt]
@@ -484,7 +490,8 @@ theorem dataFirstOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
       isplitl [Hfl]
       · iexists xf; iframe Hfl; ipureintro; exact hxf
       isplitl [Hcd Hcm Hn2 Hcn Hdr2]
-      · iunfold dataDirs
+      · iapply (dataDirsF_false c g blank jd cd _ _ _).2
+        iunfold dataDirs
         isplitr; · ipureintro; exact hdirs
         iframe Hcd Hcn Hdr2
         isplitl [Hcm Hn2]
@@ -552,7 +559,7 @@ theorem dataFirstOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
       · rcases Nat.le_total n n' with hle | hle
         · rw [Nat.max_eq_right hle]; iexact Hcl
         · rw [Nat.max_eq_left hle]; iexact Hcn
-      isimp only [DataSub.snapMade] at Hsnaps
+      isimp only [DataSub.snapMade, Bool.not_false, Bool.and_true] at Hsnaps
       imod Hclose $$ [Hw Hfr Hfl Hcd Hcm Hn2 Hcn' Hdr2 Hvb Ht Hl2 Hl3 Hdt1 Hsnaps] with -
       · inext; ileft; iunfold dataRep; iexists d; iframe Hw; iexists DataPh.opened
         isimp only [dataBodyAt]
