@@ -482,7 +482,8 @@ theorem I_dev_restCrash_at (C : MemberCl) (id : w64) (P : DevP etcdDistGF) (hrow
     · iexists w', d', Cl
       iframe Hw' Hd' HC Hrows'
       ipureintro; exact hIU Cl w w' d d' hU hc.1 hc.2
-    · iunfold compProtoF at Hp ⊢
+    · iunfold compProtoF at Hp
+      iunfold compProtoF
       iexact Hp
 
 theorem I_dev_restCrash (C : MemberCl) (id : w64) (P : DevP etcdDistGF) (hrows : rows_persistent.law P)
