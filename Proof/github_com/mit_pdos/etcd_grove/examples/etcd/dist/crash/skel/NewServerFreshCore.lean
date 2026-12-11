@@ -409,7 +409,7 @@ theorem NewServer.wp_proofFreshCore
         -- (G2) `codeFresh`'s pieces (the unborn stores, the member invariant, the boot share, the fresh cell, the code's tokens)
         "Hws" ∷ (R.FW L).walProbeU γw ∗ "Hds" ∷ (R.FD L).isDataStoreU γds ∗
         "#Hmi" ∷ Perennial.EtcdGrove.etcd_dist.Skel.memberInvU R.K
-          (Perennial.EtcdGrove.etcd_dist.Skel.RHf (G := hG.goose_globalGS) R L γw γp γst) (R.WH L γw) (R.U L γw) R.cl R.id γw γds γc γmt γma ∗
+          (Perennial.EtcdGrove.etcd_dist.Skel.RHf (G := hG.goose_globalGS) R L γw γp γst) (R.WH L γw) (R.U L γw) ((R.FD L).preFinU γds) R.cl R.id γw γds γc γmt γma ∗
         "Hbpre" ∷ Perennial.EtcdGrove.etcd_dist.Skel.bootPreU γds γc dd0 ∗
         "#Hcell" ∷ Perennial.EtcdGrove.etcd_dist.Skel.freshCell (G := hG.goose_globalGS) R L γw γds γma γh γp γcl γst ∗
         "Hth" ∷ token (GF := GF) γh ∗ "Hts" ∷ token (GF := GF) γst ∗

@@ -106,7 +106,7 @@ theorem facadeI_codeRLend (L : GooseLocalGS etcdDistGF) (hL : L.goose_go_local_c
   · -- arm `U`: refuted by receipt 0
     ihave Hf : ▷ (False : IProp etcdDistGF) $$ [Hu]
     · inext
-      icases Hu with ⟨%w, %dd, %C, -, -, -, -, Ha, -⟩
+      icases Hu with ⟨%w, %dd, %C, -, -, -, -, Ha, -, -⟩
       iapply snapAvailR_empty $$ H0 Ha
     imod Hf
     iexfalso; iexact Hf
