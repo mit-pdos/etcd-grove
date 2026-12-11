@@ -85,7 +85,7 @@ abbrev NewServer.specFresh [sem : go.Semantics] [package_sem : go_etcd_io.etcd.s
     bootCfgOk cfg → bootCfgFresh cfg U → (2 ^ 48 - 1) + 7 + bootWB ≤ backend.wbInit →
     R.cl = γ.cl → R.id = id →
     -- (G1's contract) the walk's premises, and `bootstrap`'s computed names are the server's
-    R.cfgOk cfg → bootFreshOk cfg U γ → id = bootGo.id cfg U → ctxs = bootGo.ctxs U cfg.InitialClusterToken' →
+    R.cfgOk cfg → R.dataNamesOk γ.cl (2 ^ 48 - 1) γn.N.img γsd → bootFreshOk cfg U γ → id = bootGo.id cfg U → ctxs = bootGo.ctxs U cfg.InitialClusterToken' →
     dir = bootGo.dir U cfg.InitialClusterToken' →
     memBoot γ.boot = bootGo.memMap U cfg.InitialClusterToken' →
     letI : MemStorReg GF := ⟨γ.reg⟩
@@ -157,7 +157,7 @@ abbrev bootFreshK.law (L : GooseLocalGS GF) : Prop :=
     (ctxs : List (List w8)) (N : Nat) (dir : w64 → List GoString) (Lk : TLink GF)
     (Ir : backend.BNames → IProp GF) (img : w64 → backend.Data → IProp GF) (γsd : GName)
     (γw γd γc γt γa γp γs : GName) (d0 : DA),
-  R.cfgOk cfg → bootFreshOk cfg U γ → id = bootGo.id cfg U → ctxs = bootGo.ctxs U cfg.InitialClusterToken' →
+  R.cfgOk cfg → R.dataNamesOk γ.cl N img γsd → bootFreshOk cfg U γ → id = bootGo.id cfg U → ctxs = bootGo.ctxs U cfg.InitialClusterToken' →
   dir = bootGo.dir U cfg.InitialClusterToken' →
   -- (`bootOkK_of_partsF`'s) the bootstrap log's members the initial cluster's, and the walk's post gives the initial cluster accepted (`membersOk`)
   memBoot γ.boot = bootGo.memMap U cfg.InitialClusterToken' →
@@ -210,16 +210,17 @@ other half stays with the store until the handover at `Start`), and the backend'
 `Lk`/`Ir` are the open's (F-Lk: `backendU`/`finU` indexed by them, batch 3 item 8). -/
 abbrev dataU.serverRows.law (L : GooseLocalGS GF) : Prop :=
   letI : GooseLocalGS GF := hG.goose_localGS
-  ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (N : Nat) (Lk : TLink GF)
+  ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (cl : Cluster) (N : Nat) (Lk : TLink GF)
     (Ir : backend.BNames → IProp GF) (img : w64 → backend.Data → IProp GF) (γsd γd : GName) (bkl be ss : Loc),
+    R.cfgOk cfg → R.dataNamesOk cl N img γsd →
     ⊢ (R.FD L).isDataStoreO γd -∗ (R.FD L).backendU γd bkl Lk Ir true -∗ (R.FD L).finU γd bkl be Lk Ir -∗
       (R.FD L).snapU γd ss ={⊤}=∗
       ∃ (bk : bootstrappedBackend) (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (D : backend.Data) (i0 : Fs.Ino),
         ⌜be = d.be ∧ bootBackendData γA d D⌝ ∗ bkl ↦□ bk ∗
-        bootBackendRows cfg bk γA cil d γ.cl (Lk := Lk)
+        bootBackendRows cfg bk γA cil d cl (Lk := Lk)
           (Hp := iprop(∃ J : Fs.Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J)) ∗
         backend.newPostKM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
-          (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) (bootLeft N) d.be (bootGo.withMemBkts D)
+          (fun γB => batchLockInv γA (metaTMR cl γA.ph γB d.P (Ir γB))) (bootLeft N) d.be (bootGo.withMemBkts D)
           (some i0) ∗
         dataHalfK cfg.DataDir' ∗
         (∃ γrm : GName, □ snapDirInvH (config.snapDirOf cfg.DataDir') γsd img (snapRmM γrm) ∗
@@ -233,6 +234,7 @@ to raft's durability (`walHistLendU`, one-shot) and the handle's handover part (
 abbrev walU.serverRows.law (L : GooseLocalGS GF) : Prop :=
   letI : GooseLocalGS GF := hG.goose_localGS
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id cid : w64) (γw : GName) (w : Loc),
+    R.cfgOk cfg →
     ⊢ (R.FW L).walHandleU γw w -∗ walAbsU (GF := GF) γw (1 : Qp).half (.made (walMetaEnc id cid) [] 0) ={⊤}=∗
       ∃ h : WalH GF, wal.bootOkL cfg id cid w h ∗ walAreaHeld h.toWalA 1 ∗ (R.FW L).walHistLendU γw h ∗
         (R.FW L).walHandleHoU γw w ∗ walAbsU (GF := GF) γw (1 : Qp).half (.made (walMetaEnc id cid) [] 0)

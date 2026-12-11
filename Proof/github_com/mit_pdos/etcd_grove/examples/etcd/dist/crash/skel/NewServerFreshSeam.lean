@@ -132,7 +132,7 @@ theorem bootFreshK_of_walk (R : ImgR GF) (L : GooseLocalGS GF) (hW : bootstrap.s
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩; bootFreshK.law R L := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   letI : GooseLocalGS GF := atCtx L
-  intro cfg U γ id ctxs N dir Lk Ir img γsd γw γd γc γt γa γp γs d0 hcfg hF hid hctx hdir hmem
+  intro cfg U γ id ctxs N dir Lk Ir img γsd γw γd γc γt γa γp γs d0 hcfg hdn hF hid hctx hdir hmem
   subst hid hctx hdir
   letI : MemStorReg GF := ⟨γ.reg⟩
   iintro %Φ ⟨#Hpkg, Htok, #Hnet, Hws, Hds, #Hmi, Hbp, %Hpure, #Hzlg, Hfg, %Hvoff, #Hro, Hrauth, #Htp, HLB, HIr⟩ HΦ
@@ -149,11 +149,11 @@ theorem bootFreshK_of_walk (R : ImgR GF) (L : GooseLocalGS GF) (hW : bootstrap.s
     iframe Htok
     ileft; ipureintro; exact Herr
   obtain ⟨Hbkl, Hwrec, Hssq, hok⟩ := Hrec
-  imod (hD cfg γ N Lk Ir img γsd γd bkl be ss) $$ Hds Hbk Hfin Hsn with
+  imod (hD cfg γ.cl N Lk Ir img γsd γd bkl be ss hcfg hdn) $$ Hds Hbk Hfin Hsn with
     ⟨%bk, %γA, %cil, %d, %D, %i0, %Hdd, Hbkpt, Hrows, Hnew, HrDirs, Hsnap, Hds, Hbk⟩
   obtain ⟨Hbe, HbD⟩ := Hdd
   subst Hbe
-  imod (hWl cfg (bootGo.id cfg U) (bootGo.cid U cfg.InitialClusterToken') γw h) $$ Hwh HwA with
+  imod (hWl cfg (bootGo.id cfg U) (bootGo.cid U cfg.InitialClusterToken') γw h hcfg) $$ Hwh HwA with
     ⟨%hw, HwL, Harea, Hlend, Hho, HwA⟩
   iunfold bootRaftRows at Hrr
   icases Hrr with ⟨Hrb, %Hvs, %hlog⟩

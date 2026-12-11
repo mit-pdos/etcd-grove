@@ -92,6 +92,12 @@ abbrev cfgOk.law (d : Deployment) (i : Nat) : Prop :=
   ∀ (m : Member) (cl : GoSlice) (lg cluster : Loc) (pu cu : GoSlice) (fg : GoInterface),
     d.members[i]? = some m → R.cfgOk (memberCfg (configOf d m cl) lg cluster pu cu fg)
 
+/-- (K3, facade; row G2e) **The data store's realization constants are the server's** (`R.dataNamesOk`, which
+`dataU.serverRows.law` assumes): member `i`'s cluster, the open's write-back budget `2 ^ 48 - 1` (`NewServer`'s
+lifetime bound), the network's received-image predicate and the member's snapshot location. -/
+abbrev dataNamesOk.law (cl : Cluster) (img : w64 → backend.Data → IProp GF) (γsd : GName) : Prop :=
+  R.dataNamesOk cl (2 ^ 48 - 1) img γsd
+
 end laws
 
 end Skel
