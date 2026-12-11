@@ -848,11 +848,13 @@ def FDU (c : DataNU) (img : w64 → backend.Data → IProp GF) (p : BackendPU GF
     isDataStoreUM := isDataStoreUM c img
     isDataStoreO := isDataStoreO c img
     dataInvU := dataInvU c img
-    backendU := backendU c img p
-    backendHoU := backendHoU c img
+    -- (interim, 2026-12-11: skel 0e61152986 indexes the backend handles by the open's `cfg`; until the backend
+    -- section is re-indexed by it (D3 sub-helper), the handles hold at the realization's `p.cfg` only)
+    backendU := fun γd bk Lk Ir cfg fin => iprop(⌜cfg = p.cfg⌝ ∗ backendU c img p γd bk Lk Ir fin)
+    backendHoU := fun γd bk Lk Ir cfg => iprop(⌜cfg = p.cfg⌝ ∗ backendHoU c img γd bk Lk Ir)
     snapU := snapU c img
     openCertU := openCertU p.cl lim
-    finU := finU p
+    finU := fun γd bk be Lk Ir cfg => iprop(⌜cfg = p.cfg⌝ ∗ finU p γd bk be Lk Ir)
     M := dataMU }
 
 theorem FDU_M (c : DataNU) (img : w64 → backend.Data → IProp GF) (p : BackendPU GF) (lim : w64) (L : GooseLocalGS GF) :
