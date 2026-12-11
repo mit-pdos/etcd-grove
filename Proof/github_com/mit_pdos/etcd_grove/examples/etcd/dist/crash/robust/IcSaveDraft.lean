@@ -182,6 +182,16 @@ abbrev srvLk (cl : Cluster) (γA' : ApplyNames) (π : ApplyPhys) (bk : mvcc.KBRe
     (γp : mvcc.KBReal → GName) (κ : SrvCKey) : IProp GF :=
   p15Lock cl γA' π bk.γB bk.P (srvRow κ.2.1 γw γl γp bk) κ
 
+/-- **R1's discharge at a first start**: the server publishes its own read names `ρ.rd`, and the key's request names
+are the run's own (`compK`'s `n.ρo` at `.fresh`). -/
+theorem rowNamesOk_self (ρ : ReqNames) : rowNamesOk ρ ρ.rd :=
+  ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, Iff.rfl⟩
+
+/-- **R1's discharge at a restart**: the key's request names are the image's writer `ρo` (`compK`'s `n.ρo`), and
+`compK`'s `.crashed` arm gives `restartNames ρo ρ` for the server's `ρ`: raft's names equal, the KV names congruent. -/
+theorem rowNamesOk_restart {ρo ρ : ReqNames} (h : restartNames ρo ρ) : rowNamesOk ρo ρ.rd :=
+  ⟨h.1, h.2.1⟩
+
 /-- The commit point's mask. -/
 abbrev cmtMask (bk : mvcc.KBReal) : CoPset := (⊤ \ ↑bk.γB.db.ns) \ ↑cmtN
 
