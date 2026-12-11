@@ -240,7 +240,9 @@ abbrev NewServer.specRLent : Prop :=
           (A' : List EntryModel) (D' : backend.Data) (i0 : Fs.Ino) (h : WalH GF),
           ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧
             ((A', D') = (A₀, D₀) ∨ (A₀ <+: A' ∧ A₀.length < A'.length)) ∧ mvcc.api.mvccLeases E.γ = γl ∧
-            γrn.wal.h = h ∧ γrn.walK.x = K.x⌝ ∗
+            γrn.wal.h = h ∧ γrn.walK.x = K.x ∧
+            -- (#92 P-HSC 8) raft's member id is the call's (the post mode's `SrvLent.Mem` names it)
+            γrn.id = id⌝ ∗
           -- (P-NSR) the lender's take-back at the durability's names and what the lend law left
           K.Qa h γrn.walK ∗ K.Qs i0 h ∗
           srvServeStock srv E ∗
