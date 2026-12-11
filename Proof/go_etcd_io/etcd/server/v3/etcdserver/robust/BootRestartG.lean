@@ -286,8 +286,8 @@ def bootBackendRowsRAtX (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (b
         ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn⌝ -∗
         backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
         backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
-        ∀ (Ir' : IProp GF) (W : IProp GF) (b : Loc),
-          backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTMR cl π γB P Ir')) b -∗ metaSlot γB P b -∗
+        ∀ (Ir' : IProp GF) (Q' : w64 → IProp GF) (W : IProp GF) (b : Loc),
+          backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTMR cl π γB P Ir' Q')) b -∗ metaSlot γB P b -∗
           applyMetaAt (γA.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) ∗
     "%Hbe" ∷ ⌜bk.be' = interface.mkOk
@@ -334,13 +334,15 @@ theorem bootBackendRowsRAtX_mono (cfg : go_etcd_io.etcd.server.v3.config.ServerC
 
 /-- `bootBackendNew_metaSlot` at the open's tag. -/
 theorem bootBackendNewM_metaSlot (cl : Cluster) (N : Nat) (γA : ApplyNames) (d : mvcc.KBReal) (D : backend.Data)
-    (tg : Option Fs.Ino) (Ir : backend.BNames → IProp GF) :
-    bootBackendNewM (GF := GF) cl N γA d D tg Ir ⊢
-      metaSlot d.γB d.P d.be ∗ (metaSlot d.γB d.P d.be -∗ bootBackendNewM cl N γA d D tg Ir) := by
+    (tg : Option Fs.Ino) (Ir : backend.BNames → IProp GF)
+    (Q : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True)) :
+    bootBackendNewM (GF := GF) cl N γA d D tg Ir Q ⊢
+      metaSlot d.γB d.P d.be ∗ (metaSlot d.γB d.P d.be -∗ bootBackendNewM cl N γA d D tg Ir Q) := by
   iintro Hn
   iunfold bootBackendNewM at Hn
+  icases Hn with ⟨Hn, Hck⟩
   iunfold backend.newPostKM at Hn
-  icases Hn with ⟨#HB, HSC, HK, HV, HH, HRB, HRd, HDl, HFk, HSr, HCl⟩
+  icases Hn with ⟨#HB, HSC, HK, HV, HH, HRB, HRd, HDl, HFk, HSr, HCl, HOk⟩
   iunfold bootLeft at HK
   icases HK with ⟨Hwb, HO⟩
   icases (backend.bigSepL_replicate_pred _ _ backend.rdSlotsN_pos).1 $$ HRd with ⟨HRd, Hslot⟩
@@ -367,8 +369,9 @@ theorem bootBackendNewM_metaSlot (cl : Cluster) (N : Nat) (γA : ApplyNames) (d 
     · iexact HOh
     · iexact HOs
   iunfold bootBackendNewM
+  iframe Hck
   iunfold backend.newPostKM
-  iframe HB HSC HV HH HRB HRd HDl HFk HSr HCl
+  iframe HB HSC HV HH HRB HRd HDl HFk HSr HCl HOk
   iunfold bootLeft
   iframe Hwb HO
 
@@ -392,14 +395,17 @@ theorem walAreaHeld_parts (a : WalA GF) (qp : Qp) :
 
 /-- **The constructor's post at a tag holds the tag** (its stop channels', `bootRestartG.isStopChansM_tagIno`). -/
 theorem bootBackendNewM_tagIno (cl : Cluster) (N : Nat) (γA : ApplyNames) (d : mvcc.KBReal) (D : backend.Data)
-    (tg : Option Fs.Ino) (Ir : backend.BNames → IProp GF) :
-    bootBackendNewM (GF := GF) cl N γA d D tg Ir ⊢ bootBackendNewM cl N γA d D tg Ir ∗ tagIno d.γB.db tg := by
+    (tg : Option Fs.Ino) (Ir : backend.BNames → IProp GF)
+    (Q : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True)) :
+    bootBackendNewM (GF := GF) cl N γA d D tg Ir Q ⊢ bootBackendNewM cl N γA d D tg Ir Q ∗ tagIno d.γB.db tg := by
   iintro Hn
   iunfold bootBackendNewM at Hn
+  icases Hn with ⟨Hn, Hck⟩
   iunfold backend.newPostKM at Hn
   icases Hn with ⟨#HB, #HSC, Hn⟩
   isplitl
   · iunfold bootBackendNewM
+    iframe Hck
     iunfold backend.newPostKM
     iframe Hn HB HSC
   · iapply bootRestartG.isStopChansM_tagIno $$ HSC
@@ -530,7 +536,7 @@ theorem bootRestartG.confState_wp [mvcc_sem : go_etcd_io.etcd.server.v3.storage.
           cs.Learners' ↦* (keys.filter (membership.learnerOfBk (backend.rbData d.P D))) }} := by
   iintro %Φ ⟨#Hpkg, %Hlg, Htok, Hn, #HnNC⟩ HΦ
   iunfold bootNewPostIn at Hn
-  icases Hn with ⟨#HB, HSC, HK, HV, HH, HRB, HRd, HDl, HFk, HSr, HCl⟩
+  icases Hn with ⟨#HB, HSC, HK, HV, HH, HRB, HRd, HDl, HFk, HSr, HCl, HOk⟩
   icases (backend.rbOwnIn_split_compl d.γB membership.memberBkts (backend.rbData d.P D)).1 $$ HRB
     with ⟨HRm, HRo⟩
   iapply wp_fupd
@@ -562,7 +568,7 @@ theorem bootRestartG.confState_wp [mvcc_sem : go_etcd_io.etcd.server.v3.storage.
   · iExactEq Hcs
     rfl
   iunfold bootNewPoolM
-  iframe HB HSC HV HH HRB HPool HrT HrA HrS HDl HFk HSr HCl HnNC
+  iframe HB HSC HV HH HRB HPool HrT HrA HrS HDl HFk HSr HCl HnNC HOk
   iunfold bootLeft
   iframe Hwb HO
 
@@ -579,8 +585,11 @@ theorem bootRestartG.okRK [inj : go.BasicIntoValInj]
     (ps : List w64) (h : WalH GF) (i0 : Fs.Ino)
     (hM : M.lookup bv.storage' = none)
     (hps : ps ≠ [] ∧ ps.Nodup ∧ W64 0 ∉ ps ∧ id ∈ ps ∧ γ.vs = ps ∧ srvBootLogOk ps γ.boot)
-    (hsort : membership.idsSorted (restModel (W64 0) γ.boot L).mem ps)
-    (hdir : ∀ f ∈ ps, ((restModel (W64 0) γ.boot L).mem.lookup f).map apply.MemberM.peerURLs = some (dir f))
+    -- (F12 (A3), 2026-12-10) at the applied boot prefix (`k = min i bootLen`)
+    (hsort : membership.idsSorted (restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) L).mem (ps.take (min (uint.nat i) γ.boot.length)))
+    (hdir : ∀ f ∈ ps.take (min (uint.nat i) γ.boot.length),
+      ((restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) L).mem.lookup f).map apply.MemberM.peerURLs = some (dir f))
+    {U : w64 → Option (List GoString)} (hU : ∀ k us, U k = some us → us = dir k)
     (hid : bc.nodeID' = id) (hrm : bc.remotes' = slice.nil) (hcs : v3ConfStateIs D cs)
     (hD : bootBackendDataR γA D) (hi : γA.m0.1 = i) (Lk : TLink GF)
     (Ir : backend.BNames → IProp GF) :
@@ -590,19 +599,21 @@ theorem bootRestartG.okRK [inj : go.BasicIntoValInj]
       wal.restartOkL cfg id cid bw.w' h σ Hs ∗ (∃ qp, walAreaHeld h.toWalA qp) ∗
       snap.isSnapshotter bs.ss' (config.snapDirOf cfg.DataDir') ∗
       bootRaftBuiltR cfg id σ cs bv ∗ memStorRegAuth M ∗
-      bootClusterDoneR bc.cl' d.be cid (restModel (W64 0) γ.boot L).mem
-        (membership.memUrls (restModel (W64 0) γ.boot L).mem) ∗
+      -- (F12 (A7), 2026-12-10) at a restart URL map `U` of the directory's URLs (the boot members' in the window)
+      bootClusterDoneR bc.cl' d.be cid (restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) L).mem U ∗
       bootBackendRowsRAtX cfg bk γA cil d γ.cl σ.hs.Term' (bootPathRow cfg d.γB.db (some i0)) Lk ∗
       bootNewPoolM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
         (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) (bootLeft N) d.be D (some i0) ∗
+      -- (claim tie step 4) the apply thread's half of the backend's claim ghost (`bootOkRK`'s `Hck`)
+      dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) (claimOfP d.P D) ∗
       srvRestartDirs cfg.DataDir' ⊢
     |={⊤}=> bootOkRK cfg γ id N dir σ Hs i L D M b (some i0) (Lk := Lk) (Ir := Ir) (hw := some h) := by
   obtain ⟨hne, hnd, hnz, hin, hvs, hlog⟩ := hps
   obtain ⟨hm0, hrk0⟩ := hD
-  iintro ⟨Hb, Hsto, Hbk, Hbw, Hbc, Hbv, #Hprt, Hwal, Harea, #Hss, Hr, Hrauth, Hcl, Hbe, Hnew, Hdirs⟩
+  iintro ⟨Hb, Hsto, Hbk, Hbw, Hbc, Hbv, #Hprt, Hwal, Harea, #Hss, Hr, Hrauth, Hcl, Hbe, Hnew, Hck, Hdirs⟩
   iunfold bootClusterDoneR at Hcl
   iNamed Hcl
-  ihave ⟨Hmem, #Hmembers, %Hclnn⟩ := hRows bc.cl' cid _ ps dir hsort hdir $$ [Hmem]
+  ihave ⟨Hmem, #Hmembers, %Hclnn⟩ := hRows bc.cl' cid _ _ dir hsort hdir $$ [Hmem]
   · iframe Hmem; iframe #
   -- (lease 7(b)) the members' peer URLs the directory's
   ihave #Hrcd : srvClusterDir (GF := GF) bc.cl' dir $$ []
@@ -610,7 +621,7 @@ theorem bootRestartG.okRK [inj : go.BasicIntoValInj]
     iexists _
     iframe Hrcu
     ipureintro
-    exact memUrls_dir_of_sorted _ ps dir hsort hdir
+    exact hU
   iunfold bootRaftBuiltR at Hr
   iNamed Hr
   iunfold bootBackendRowsRAtX at Hbe
@@ -625,7 +636,7 @@ theorem bootRestartG.okRK [inj : go.BasicIntoValInj]
   iunfold bootPathRow at Hpath
   iframe Hb Hsto Hbk Hbw Hbc Hbv Hss Hc Hlok Hreg Hrauth Hmlock Hpeers Hcl Hrc Hcid Hclg Hvcn
     Hrms Hmembers HclBe Hmem HisCI HbtEnd Hcons Hbh Hthr Happ Hown Hrt HmetaB HmetaSnap HhkAt
-    Hnew Hlate Hpath Hbfile Hdirs Hrcd
+    Hnew Hck Hlate Hpath Hbfile Hdirs Hrcd
   obtain ⟨hcfg, hhb, hlg, hcid⟩ := Hraft
   isplitr
   · iexact Hprt
@@ -705,15 +716,17 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
     (Hdir : ∀ f ∈ ps, ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs = some (dir f))
     -- the crash contract's first case (`specRestartBranchAt`'s), and the WAL's area the member's
     (Hpure : σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit ∧ walReadFacts σ ∧ γ.cl.bootLen ≤ σ.commit ∧
-      (σ.b = 0 → σ.base.term' = W64 0) ∧ γ.cl.bootLen ≤ uint.nat i ∧
+      (σ.b = 0 → σ.base.term' = W64 0) ∧
       bootCfgOk cfg ∧ cfg.ForceNewCluster' = false ∧ cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' ∧
       storage.dbOpensOk ∧ N + 7 + bootWB ≤ backend.wbInit ∧
-      (∀ f, ((restModel (W64 0) γ.boot L).mem.lookup f).map apply.MemberM.peerURLs =
-        ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
-      membership.allVoters (restModel (W64 0) γ.boot L).mem ∧
+      (∀ f, ((restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) L).mem.lookup f).map
+          apply.MemberM.peerURLs =
+        ((memBoot (γ.boot.take (min (uint.nat i) γ.boot.length))).lookup f).map apply.MemberM.peerURLs) ∧
+      membership.allVoters (restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) L).mem ∧
       (clusterVerLogOk L ∧
         -- (F12, 2026-12-10, #84 7579604207) the rest model's buckets at the log an image of its members
-        membership.clusterImageOk (restModel (W64 0) γ.boot L).bk (restModel (W64 0) γ.boot L).mem) ∧ (uint.nat i = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
+        membership.clusterImageOk (restModel (W64 0) γ.boot L).bk
+          (restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) L).mem) ∧ (uint.nat i = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
       threadBound GF ≤ backend.rdPoolN ∧ a.dir = srvWalDirOf cfg.DataDir')
     (Hsot : nt = false → storage.snapOpensOk) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ⊢
@@ -756,7 +769,7 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
           (∃ h : WalH GF, bootOkRK cfg γ id N dir σ Hs i L D M b (some i0) (Lk := Lk) (Ir := Ir)
               (hw := some h) ∗ ⌜h.toWalA = a⌝ ∗ PostH h) ∗
           Kp ∗ Qk ∗ memStorCells M ∗ Rk ∗ snapDirInvH (config.snapDirOf cfg.DataDir') γd img Rm) }} := by
-  obtain ⟨Hbi, Hic, Hrf, Hbc, Hb0, Hbi', Hcok, Hfnc, Hwd, Hdb, Hwb, Hst, Hvot, Hcv, Hit, Hbnd, Hadir⟩ := Hpure
+  obtain ⟨Hbi, Hic, Hrf, Hbc, Hb0, Hcok, Hfnc, Hwd, Hdb, Hwb, Hst, Hvot, Hcv, Hit, Hbnd, Hadir⟩ := Hpure
   obtain ⟨KB0, IC0, Out0, gic0, gout0, γt0, hlc0, hKB0, rfl⟩ : ∃ KB IC Out gic gout γt h hK,
       md0 = BModeF.crash KB IC Out gic gout γt h hK := by
     cases md0 with
@@ -932,12 +945,27 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
     word
   ihave HFw : bootFwL Wt Sl o0 a id cid σ Hs (openFrameM (BModeF.crash KB0 IC0 Out0 gic0 gout0 γt0 hlc0 hKB0) Qc0) a id cid σ Hs $$ [Hw Hfh]
   · iunfold bootFwL; iframe Hw Hfh HSl; try (ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl⟩)
+  -- (d6 4a′) `specRestartAtM`'s laws at the trivial row `Q := True`
+  ihave #HicL0q : iprop(□ ∀ k : Fs.Ino, bootIcLaw γ.cl (bootP (storage.openLimit cfg)) ((BModeF.crash KB0 IC0 Out0 gic0 gout0 γt0 hlc0 hKB0).at k)
+      (if uint.Z (i, metaTermOf D).1 < uint.Z σ.base.index' then (fun _ _ => iprop(True)) else (fun _ _ => iprop(True)))) $$ []
+  · rw [ite_self]; iexact HicL0
+  ihave #HicLJq : iprop(□ ∀ (j : w64) (Dj : Data) (is k : Fs.Ino), bootIcLaw γ.cl (bootP (storage.openLimit cfg))
+      ((bmJ j Dj is).at k) (if j = σ.base.index' then (fun _ _ => iprop(True)) else (fun _ _ => iprop(True)))) $$ []
+  · iintro !> %j %Dj %is %k
+    have he : (if j = σ.base.index' then (fun _ _ => iprop(True)) else (fun _ _ => iprop(True)) :
+        backend.BNames → w64 → IProp GF) = fun _ _ => iprop(True) := ite_self _
+    rw [he]
+    ihave HJ := HicLJ $$ %j %Dj %is %k
+    iexact HJ
+  ihave HQt : iprop(∀ γB : backend.BNames, (iprop(True) : IProp GF)) $$ []
+  · iintro %_; itrivial
   wp_apply (hBack x cfg N γ.cl a id cid σ Hs qp D (i, metaTermOf D) D (σ.base.index', W64 0) iprop(True) Rk Lk Ir
+      (fun _ _ => iprop(True))
       Fx (BModeF.crash KB0 IC0 Out0 gic0 gout0 γt0 hlc0 hKB0) i0 Qu0 Qc0 Qs Kp
       1 none (fun i => onFs (bbolt.fileHoldsMDurS i D)) c2 s2 bmJ QuJ QcJ QrJ
-      Hlen Hcok Hwb Hdb (fun h => ⟨imageRestAt_ne_empty HI, Hwd, Hsot h⟩) rfl hfr hExFx)
-      $$ [Hfg Hvoff HFx HnewF HKp HFw Harea HRk Htake HLB HIr] as %bkl %berr Hb
-  · iframe Hfg Hvoff HFx HnewF HKp HFw Harea HLB HIr; iframe #
+      Hlen Hcok Hwb Hdb (fun h => ⟨imageRestAt_ne_empty HI, Hwd, Hsot h⟩) rfl hfr bootQMono_true hExFx)
+      $$ [Hfg Hvoff HFx HnewF HKp HFw Harea HRk Htake HLB HIr HQt] as %bkl %berr Hb
+  · iframe Hfg Hvoff HFx HnewF HKp HFw Harea HLB HIr HQt; iframe #
     isplitr
     · ipureintro
       refine ⟨Hadir', Hdne, Hia, Hca, Hpf, fun h => absurd h (by simp only; word), Hm0, rfl,
@@ -973,7 +1001,7 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
       rw [h1] at Hs1
       simp at Hs1
     obtain ⟨hTF, hTW⟩ := hTT Hnt cfg bkl bk (some ⟨none, some ⟨co, some s.1, some s.2, []⟩, []⟩) a id cid σ Hs qp
-      Hcok.2.2.2.2.2.2 Hadir' Hdne Hia Hca Hpf hne
+      Hcok.2.2.2.2.2.2.1 Hadir' Hdne Hia Hca Hpf hne
     icases hTF $$ Htorn with ⟨Hfw, Htorn⟩
     iunfold bootFwL at Hfw
     icases Hfw with ⟨-, Hw, -, Hfh⟩
@@ -1086,7 +1114,7 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
   icases walAreaHeld_parts a qp $$ Harea with ⟨Hapart, #Hreb⟩
   ihave Harea := Hreb $$ Hapart
   wp_apply (bootRestartG.walFromSnap_wp hC Nk Wt RowsT RowsP Sl a id cid iw σ Hs o0 o1 PostW hL cfg bkl bk co qp
-      γA cil d γ.cl N D (some i0) (bootPathRow cfg d.γB.db (some i0)) Hfnc Hcok.2.2.2.2.2.2 Hadir' Hdne Hle Lk Ir)
+      γA cil d γ.cl N D (some i0) (bootPathRow cfg d.γB.db (some i0)) Hfnc Hcok.2.2.2.2.2.2.1 Hadir' Hdne Hle Lk Ir)
     $$ [Hbk Hsnap Hw Hfh Harea Hrows Hnew]
     as %bwl %w %hp %esl %mp ⟨Hbw, Hbk, Hsnap, Hrows, Hnew, Hapart, Hmp, Hhs, %σr, %esL, -, #Hesl, Hents,
       %Hσr, %Hrd, HPW⟩
@@ -1112,6 +1140,7 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
       | ok ci => exact ⟨ci, rfl⟩
     wp_auto
     iunfold bootBackendNewM at Hnew
+    icases Hnew with ⟨Hnew, -⟩
     iunfold backend.newPostKM at Hnew
     icases Hnew with ⟨#HB, #HSC, Hleft, -⟩
     iunfold bootLeft at Hleft
@@ -1133,18 +1162,22 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
   -- (20) `cluster.Finalize(cfg, s)`, its restart arm, at the open's tag
   -- (F12, 2026-12-10, #84 7579604207) the image's tracked membership buckets are the rest model's, which are an image
   -- of its members (the contract's premise, beside the cluster version's)
+  -- (F12 (A1), 2026-12-10) at the applied boot prefix's members (`restModelAt`, `k = min i bootLen`)
   have Himgok : membership.clusterImageOk (schema.withMemBkts (backend.rbData d.P D))
-      (restModel (W64 0) γ.boot L).mem := by
-    have h := image_clusterImageOk d.P HI (schema.kb_RB d _ (by decide)) (schema.kb_RB d _ (by decide))
-      (schema.kb_RB d _ (by decide)) (by rw [Hk0]; exact Hcv.2)
-    rw [Hk0] at h; exact h
+      (restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) L).mem :=
+    image_clusterImageOk_mem d.P HI (schema.kb_RB d _ (by decide)) (schema.kb_RB d _ (by decide))
+      (schema.kb_RB d _ (by decide)) (ms := (restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) L).mem)
+      (by rw [Hk0]; exact Hcv.2)
+  -- (F12 (A7), 2026-12-10) `Finalize`'s B9 (F-1's E1′ form) at the boot members' URL map: the local member is a
+  -- boot member whether or not among the applied prefix's (`restMemAt_finalizeOk`)
+  have Hfo := restMemAt_finalizeOk ps γ.boot L id (min (uint.nat i) γ.boot.length) Hst Hlog Hpsnd Hidps
   iunfold bootBackendNewM at Hnew
+  icases Hnew with ⟨Hnew, Hck⟩
   have hFinT := hC.hFin cfg U c sl bc (bootstrappedStorage.mk bkl bwl) bk
       (bootstrappedWAL.mk cfg.Logger' true w hp esl bk.snapshot' mp) d (fun _ => mvcc.api.mvccW d.gx)
       (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) N D (DFrac.own 1) (DFrac.own 1) (DFrac.own 1)
-      (DFrac.own 1) id cid (restModel (W64 0) γ.boot L).mem (membership.memUrls (restModel (W64 0) γ.boot L).mem) (some i0) (fun h => nomatch h)
-      (fun _ => ⟨HbeT, Himgok, membership.memUrlsOk_self _, membership.memUrls_ne_none _ _ (restModel_local_size ps γ.boot L id Hst Hlog Hidps).1,
-        (restModel_local_size ps γ.boot L id Hst Hlog Hidps).2, Hvot⟩)
+      (DFrac.own 1) id cid (restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) L).mem (membership.memUrls (memBoot γ.boot)) (some i0)
+      (fun h => nomatch h) (fun _ => ⟨HbeT, Himgok, Hfo.1, Hfo.2.1, Hfo.2.2, Hvot⟩)
       Hbe1 HbeM HbeR HbeC
   simp only [↓reduceIte] at hFinT
   wp_apply hFinT $$ [Hc Hs Hbk Hbw Hnew Hwbt Hcb] as %ferr ⟨Hc, Hs, Hbk, Hbw, Hnew, #HnNC, Hfin⟩
@@ -1251,8 +1284,7 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
     ipureintro
     refine ⟨Hrf.1, by have := Hrf.2.1; omega, Hb0⟩
   have hpe : ps = bootGo.ps U cfg.InitialClusterToken' := Hvs.symm.trans Hvsb
-  have hsort : membership.idsSorted (restModel (W64 0) γ.boot L).mem ps :=
-    restMem_idsSorted γ.boot L ps Hst Hlog Hpsnd (by
+  have hsort := restMemAt_idsSorted γ.boot L ps (min (uint.nat i) γ.boot.length) Hst Hlog Hpsnd (by
       rw [hpe]; exact bootGo.ps_lt U _ (by rw [← hpe]; exact Hpsnd))
   have hcs : v3ConfStateIs D cc.model := by
     rw [Hccm.1]
@@ -1271,9 +1303,10 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
   · rw [hha]; iapply Hreb $$ Hapart
   ihave Hok := bootRestartG.okRK hC.hRows cfg γ id N dir σ Hs i L D M _ _ (bootstrappedStorage.mk bkl bwl) bk
     (bootstrappedWAL.mk cfg.Logger' true w hp esl bk.snapshot' mp) bc bv γA cil d cid cc.model ps h i0
-    hM ⟨Hpsne, Hpsnd, Hps0, Hidps, Hvs, Hlog⟩ hsort (restMem_dir γ.boot L ps dir Hst Hdir) Hbcid Hbcrm
-    hcs HbD (by rw [Hm0eq]) Lk Ir $$ [«$r0» Hs Hbk Hbw Hc Hr HrOk Harea Hraft Hrauth Hdone Hrows Hnew HrDirs]
-  · iframe «$r0» Hs Hbk Hbw Hc Hr HrOk Hraft Hrauth Hdone Hrows Hnew HrDirs; iframe Hss
+    hM ⟨Hpsne, Hpsnd, Hps0, Hidps, Hvs, Hlog⟩ hsort (restMemAt_dir γ.boot L ps _ dir Hst Hlog Hpsnd Hdir)
+    (memBootUrls_dir ps γ.boot dir Hlog Hdir) Hbcid Hbcrm
+    hcs HbD (by rw [Hm0eq]) Lk Ir $$ [«$r0» Hs Hbk Hbw Hc Hr HrOk Harea Hraft Hrauth Hdone Hrows Hnew Hck HrDirs]
+  · iframe «$r0» Hs Hbk Hbw Hc Hr HrOk Hraft Hrauth Hdone Hrows Hnew Hck HrDirs; iframe Hss
     isplitr
     · iexact HprtOk
     iexists qp; iexact Harea
@@ -1560,11 +1593,26 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
   have Hms : metaIs Ds (σ.base.index', metaTermOf Ds) := imageRestAt_metaIs HI
   ihave HFw : bootFwL Wt Sl o0 a id cid σ Hs (openFrameM md0 Qc0) a id cid σ Hs $$ [Hw Hfh]
   · iunfold bootFwL; iframe Hw Hfh HSl; try (ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl⟩)
+  -- (d6 4a′) `specRestartAtM`'s laws at the trivial row `Q := True`
+  ihave #HicL0q : iprop(□ ∀ k : Fs.Ino, bootIcLaw γ.cl (bootP (storage.openLimit cfg)) ((md0).at k)
+      (if uint.Z (i, metaTermOf D).1 < uint.Z σ.base.index' then (fun _ _ => iprop(True)) else (fun _ _ => iprop(True)))) $$ []
+  · rw [ite_self]; iexact HicL0
+  ihave #HicLJq : iprop(□ ∀ (j : w64) (Dj : Data) (is k : Fs.Ino), bootIcLaw γ.cl (bootP (storage.openLimit cfg))
+      ((bmJ j Dj is).at k) (if j = σ.base.index' then (fun _ _ => iprop(True)) else (fun _ _ => iprop(True)))) $$ []
+  · iintro !> %j %Dj %is %k
+    have he : (if j = σ.base.index' then (fun _ _ => iprop(True)) else (fun _ _ => iprop(True)) :
+        backend.BNames → w64 → IProp GF) = fun _ _ => iprop(True) := ite_self _
+    rw [he]
+    ihave HJ := HicLJ $$ %j %Dj %is %k
+    iexact HJ
+  ihave HQt : iprop(∀ γB : backend.BNames, (iprop(True) : IProp GF)) $$ []
+  · iintro %_; itrivial
   wp_apply (hBack x cfg N γ.cl a id cid σ Hs qp D (i, metaTermOf D) Ds (σ.base.index', metaTermOf Ds) R' Rk Lk Ir
+      (fun _ _ => iprop(True))
       Fx md0 i0 Qu0 Qc0 Qs Kp 1 none (fun i => onFs (bbolt.fileHoldsMDurS i Ds)) c2 s2 bmJ QuJ QcJ QrJ
-      Hlen Hcok Hwb Hdb (fun _ => ⟨HDne, Hwd, Hso⟩) rfl hfr hExFx)
-      $$ [Hfg Hvoff HFx HnewF HKp HFw Harea Hsh HRk Htake HLB HIr] as %bkl %berr Hb
-  · iframe Hfg Hvoff HFx HnewF HKp HFw Harea HLB HIr; iframe #
+      Hlen Hcok Hwb Hdb (fun _ => ⟨HDne, Hwd, Hso⟩) rfl hfr bootQMono_true hExFx)
+      $$ [Hfg Hvoff HFx HnewF HKp HFw Harea Hsh HRk Htake HLB HIr HQt] as %bkl %berr Hb
+  · iframe Hfg Hvoff HFx HnewF HKp HFw Harea HLB HIr HQt; iframe #
     isplitr
     · ipureintro
       exact ⟨Hadir', Hdne, Hia, Hca, Hpf, fun _ => Hso, Hmeta, rfl, fun _ => Hms⟩
@@ -1604,7 +1652,7 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
       rw [h1] at Hs1
       simp at Hs1
     obtain ⟨hTF, hTW⟩ := hTT Hnt cfg bkl bk (some ⟨none, some ⟨co, some s.1, some s.2, []⟩, []⟩) a id cid σ Hs qp
-      Hcok.2.2.2.2.2.2 Hadir' Hdne Hia Hca Hpf hne
+      Hcok.2.2.2.2.2.2.1 Hadir' Hdne Hia Hca Hpf hne
     icases hTF $$ Htorn with ⟨Hfw, Htorn⟩
     iunfold bootFwL at Hfw
     icases Hfw with ⟨-, Hw, -, Hfh⟩
@@ -1718,7 +1766,7 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
   icases walAreaHeld_parts a qp $$ Harea with ⟨Hapart, #Hreb⟩
   ihave Harea := Hreb $$ Hapart
   wp_apply (bootRestartG.walFromSnap_wp hC Nk Wt RowsT RowsP Sl a id cid iw σ Hs o0 o1 PostW hL cfg bkl bk co qp
-      γA cil d γ.cl N Ds (some i1) (bootPathRow cfg d.γB.db (some i1)) Hfnc Hcok.2.2.2.2.2.2 Hadir' Hdne Hle Lk Ir)
+      γA cil d γ.cl N Ds (some i1) (bootPathRow cfg d.γB.db (some i1)) Hfnc Hcok.2.2.2.2.2.2.1 Hadir' Hdne Hle Lk Ir)
     $$ [Hbk Hsnap Hw Hfh Harea Hrows Hnew]
     as %bwl %w %hp %esl %mp ⟨Hbw, Hbk, Hsnap, Hrows, Hnew, Hapart, Hmp, Hhs, %σr, %esL, -, #Hesl, Hents,
       %Hσr, %Hrd, HPW⟩
@@ -1744,6 +1792,7 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
       | ok ci => exact ⟨ci, rfl⟩
     wp_auto
     iunfold bootBackendNewM at Hnew
+    icases Hnew with ⟨Hnew, -⟩
     iunfold backend.newPostKM at Hnew
     icases Hnew with ⟨#HB, #HSC, Hleft, -⟩
     iunfold bootLeft at Hleft
@@ -1771,6 +1820,7 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
       (schema.kb_RB d _ (by decide)) (by rw [Hk0]; exact Hcv.2)
     rw [Hk0] at h; exact h
   iunfold bootBackendNewM at Hnew
+  icases Hnew with ⟨Hnew, Hck⟩
   have hFinT := hC.hFin cfg U c sl bc (bootstrappedStorage.mk bkl bwl) bk
       (bootstrappedWAL.mk cfg.Logger' true w hp esl bk.snapshot' mp) d (fun _ => mvcc.api.mvccW d.gx)
       (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) N Ds (DFrac.own 1) (DFrac.own 1) (DFrac.own 1)
@@ -1901,11 +1951,25 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
   icases HPW with ⟨%h, %hha, HrOk, HPH⟩
   ihave Harea : walAreaHeld h.toWalA qp $$ [Hapart]
   · rw [hha]; iapply Hreb $$ Hapart
+  -- (F12 (A3), 2026-12-10) past the boot log (G12b), the applied prefix is the whole boot log
+  have Hbfull : γ.boot.length ≤ uint.nat σ.base.index' := by
+    have := Hbb; unfold StorContents.b at this; omega
+  have Hmfull := restModelAt_min_full (W64 0) γ.boot (uint.nat σ.base.index') Ls Hbfull
+  have Hpfull := take_min_full ps (uint.nat σ.base.index') γ.boot.length Hlog.1.symm Hbfull
+  have hsort' : membership.idsSorted (restModelAt (W64 0) γ.boot (min (uint.nat σ.base.index') γ.boot.length) Ls).mem (ps.take (min (uint.nat σ.base.index') γ.boot.length)) := by
+    rw [Hmfull, Hpfull]; exact hsort
+  have hdir' : ∀ f ∈ ps.take (min (uint.nat σ.base.index') γ.boot.length),
+      ((restModelAt (W64 0) γ.boot (min (uint.nat σ.base.index') γ.boot.length) Ls).mem.lookup f).map apply.MemberM.peerURLs = some (dir f) := by
+    rw [Hmfull, Hpfull]; exact restMem_dir γ.boot Ls ps dir Hst Hdir
+  ihave Hdone : bootClusterDoneR (GF := GF) bc.cl' d.be cid (restModelAt (W64 0) γ.boot (min (uint.nat σ.base.index') γ.boot.length) Ls).mem
+      (membership.memUrls (restModelAt (W64 0) γ.boot (min (uint.nat σ.base.index') γ.boot.length) Ls).mem) $$ [Hdone]
+  · rw [Hmfull]; iexact Hdone
   ihave Hok := bootRestartG.okRK hC.hRows cfg γ id N dir σ Hs σ.base.index' Ls Ds M _ _ (bootstrappedStorage.mk bkl bwl) bk
     (bootstrappedWAL.mk cfg.Logger' true w hp esl bk.snapshot' mp) bc bv γA cil d cid cc.model ps h i1
-    hM ⟨Hpsne, Hpsnd, Hps0, Hidps, Hvs, Hlog⟩ hsort (restMem_dir γ.boot Ls ps dir Hst Hdir) Hbcid Hbcrm
-    hcs HbD (by rw [Hm0eq]) Lk Ir $$ [«$r0» Hs Hbk Hbw Hc Hr HrOk Harea Hraft Hrauth Hdone Hrows Hnew HrDirs]
-  · iframe «$r0» Hs Hbk Hbw Hc Hr HrOk Hraft Hrauth Hdone Hrows Hnew HrDirs; iframe Hss
+    hM ⟨Hpsne, Hpsnd, Hps0, Hidps, Hvs, Hlog⟩ hsort' hdir'
+    (memUrls_dir_of_sorted _ _ dir hsort' hdir') Hbcid Hbcrm
+    hcs HbD (by rw [Hm0eq]) Lk Ir $$ [«$r0» Hs Hbk Hbw Hc Hr HrOk Harea Hraft Hrauth Hdone Hrows Hnew Hck HrDirs]
+  · iframe «$r0» Hs Hbk Hbw Hc Hr HrOk Hraft Hrauth Hdone Hrows Hnew Hck HrDirs; iframe Hss
     isplitr
     · iexact HprtOk
     iexists qp; iexact Harea

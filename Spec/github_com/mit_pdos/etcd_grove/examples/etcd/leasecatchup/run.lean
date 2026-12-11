@@ -23,7 +23,7 @@ recs`, proved inside the server's apply loop): `run` itself does not reason abou
 the server's named workload and effect premises), at the monotone lease mode: no lease of any lessor
 the program creates (granted, or reloaded by `Recover`) expires while the program runs
 (`lease.leasesNoExpiry`, which gives `lease.runCfg .mono .mono`; leases are granted with etcd's
-`MaxLeaseTTL`, about 285 years, so it holds however long the process runs) and the lease reads' deployment premise (`leasePeersOk`); the client's context
+`MaxLeaseTTL`, 30 years since lease-fix12, so it holds however long the process runs) and the lease reads' deployment premise (`leasePeersOk`); the client's context
 premises (instances and `errors.As`'s target), as
 leasegrant's `Main`.
 -/

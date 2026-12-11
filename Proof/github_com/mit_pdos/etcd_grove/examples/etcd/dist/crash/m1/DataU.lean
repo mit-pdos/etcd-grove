@@ -829,6 +829,9 @@ def backendRowsU (p : BackendPU GF) (cfg : go_etcd_io.etcd.server.v3.config.Serv
         (fun γB => batchLockInv γA (metaTMR p.cl γA.ph γB d.P (Ir γB))) cfg.UnsafeNoFsync'
         (bootQoS bk.beExist' Qo0 Qs0) i0 (mfU g) ∗
         ∃ J : Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J)) ∗
+    -- (base bump to origin/lean 436a8909a5, lead 2026-12-11: the claim tie) the apply side's half of the backend's
+    -- claim-key number at 0, from the open's post (`bootBackendNewM`'s `dghostVar ck ½`, `claimOfP_none`)
+    dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) (W64 0) ∗
     monoNatAuthOwn g.γrm (1 : Qp).half 0 ∗ dataHalfKA cfg.DataDir' ∗
     ghostVar g.γfin ((1 : Qp).half.half) (fin, some (bOpenNames γB)) ∗
     (if fin then
@@ -908,6 +911,9 @@ and a batch limit `lim` (unused since D3-5: `openCertU` holds at every limit), i
 def FDU (c : DataNU) (img : w64 → backend.Data → IProp GF) (p : BackendPU GF) (lim : w64) (L : GooseLocalGS GF) : DataUI GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   { isDataStoreU := isDataStoreU c img
+    -- (D3-12, PROVISIONAL 2026-12-11: the store after `touchData`; the data lead's text recording the data
+    -- directory's `.touch` absence replaces this on d4-m1-data-touch)
+    isDataStoreUD := isDataStoreU c img
     isDataStoreUM := isDataStoreUM c img
     isDataStoreO := isDataStoreO c img
     dataInvU := dataInvU c img

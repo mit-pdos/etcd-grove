@@ -44,6 +44,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NodeStart
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvBuild
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CindexBackend
+public import Proof.go_etcd_io.etcd.server.v3.config.LeaseWindow
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CIPair
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootBackend
 public import Proof.go_etcd_io.etcd.server.v3.storage.HooksBackend
@@ -65,6 +66,7 @@ public import Code.net.http
 public import Proof.unicode.utf8.Valid
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WalApi
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RaftNodeApi
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseCfgApi
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalDir
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalLayoutFits
 public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.Defs
@@ -341,13 +343,20 @@ only that case (with `EmptyCN` and a certificate, Go's `ClientConfig` can panic:
 2026-11-25, approved by coordinator-E on #34: the WAL's fsync on, `UnsafeNoFsync = false`: at `true`
 `bootstrapNewWAL` calls `SetUnsafeNoFsync`, and the open WAL `bootOk`'s `Hwal` promises, whose `Sync`s
 fsync, is not Go's; until then the contracts covered it, false of Go there; ledger 2026-11-25
-"`bootCfgOk`: `UnsafeNoFsync` off".) -/
+"`bootCfgOk`: `UnsafeNoFsync` off".) (Lease timing S5 stage B, 2026-12-06, ledger "`bootCfgOk`: the
+lessor's handover slack") And a `LeasePromoteExtension` whose window's half is positive
+(`config.leaseExtOk`: `≤ 0`, the default, or `≥ 3`ns): `Start`'s `leasePrimaryLoop` ticks every `δ/2`
+and `time.NewTicker` panics on a non-positive period (`nonissues/etcd-lease-primary-ticker-tiny-extension.md`);
+since r40 (2026-12-09, coordinator-E #84 7559695191) also at most `config.leaseDMax` when set, the extension the
+lessor's `Promote` covers. (r40's raft-clock bounds, `0 < TickMs ≤ 2^20`, `ElectionTicks ≤ 2^19`, were here
+briefly on 2026-12-09; the lessor's minimum TTL is `lease.minTTLCfg`'s, beside `raftNode.bootCfg`.) -/
 def bootCfgOk (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
   storage.openMmapOk cfg ∧
     0 < sint.Z (storage.openLimit cfg) ∧ sint.Z (storage.openLimit cfg) ≤ 2 ^ 57 ∧
     cfg.BootstrapDefragThresholdMegabytes' = W64 0 ∧
     1 < sint.Z cfg.ElectionTicks' ∧
-    transport.tlsEmpty cfg.PeerTLSInfo' ∧ cfg.UnsafeNoFsync' = false
+    transport.tlsEmpty cfg.PeerTLSInfo' ∧ cfg.UnsafeNoFsync' = false ∧
+    config.leaseExtOk cfg.LeasePromoteExtension'
 
 /-- **The bootstrapped record `b`** (see the file header) of the configuration `cfg` for this node `id` of the cluster with
 raft's names `γ` and the bootstrap log `bootLog`, the backend's write-back budget `N + 7` (D14g,
@@ -366,7 +375,8 @@ and code's half of the snapshot and data directories' claims (`Hsdo`, `Hsfree`, 
 def bootOkK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64)
     (ctxs : List (List w8)) (N : Nat) (dir : w64 → List GoString) (b : Loc) (t : Option Fs.Ino)
     (Rw : TRow GF := TRow.triv) (Lk : TLink GF := TLink.triv)
-    (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) (hw : Option (WalH GF) := none) : IProp GF :=
+    (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) (hw : Option (WalH GF) := none)
+    (Q : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
   iprop(∃ (bs : bootstrappedServer) (sto : bootstrappedStorage) (bk : bootstrappedBackend)
       (bw : bootstrappedWAL) (bc : bootstrappedCluster) (bv : bootstrappedRaft) (cv : Config)
       (lok : GoInterfaceOk) (γs : MemStorNames) (pv : List Peer) (ps : List w64)
@@ -565,9 +575,9 @@ def bootOkK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft)
         ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn⌝ -∗
         backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
         backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
-        ∀ (Ir' : IProp GF) (W : IProp GF) (b : Loc),
+        ∀ (Ir' : IProp GF) (Q' : w64 → IProp GF) (W : IProp GF) (b : Loc),
           -- (keepfix (c), R1e) the server's meta-keys resource with the raft-term key
-          backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTMR γ.cl π γB P Ir')) b -∗ metaSlot γB P b -∗
+          backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTMR γ.cl π γB P Ir' Q')) b -∗ metaSlot γB P b -∗
           applyMetaAt (γA.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) ∗
     -- the backend of the real instance, with the server's hooks (2026-11-01, J8a-1, approved: and
@@ -610,9 +620,12 @@ def bootOkK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft)
     -- (hNS H3) at the tag `t` (`newPostKM`; `newPostK` is the tag `none`'s, `backend.newPostK_eq`)
     "Hnew" ∷ (match t with
       | none => backend.newPostK d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
-          (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) (bootLeft N) d.be D
+          (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB) (Q γB))) (bootLeft N) d.be D
       | some _ => backend.newPostKM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
-          (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) (bootLeft N) d.be D t) ∗
+          (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB) (Q γB))) (bootLeft N) d.be D t) ∗
+    -- (claim tie step 4, ledger 2026-12-08) the apply thread's half of the backend's claim ghost, at no claim (a new
+    -- cluster's backend: an empty `Meta` bucket; the batch lock's half is `metaTMR`'s row)
+    "Hck" ∷ dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) (W64 0) ∗
     -- (2026-11-01, the user's decision, "bootOk's boot metadata") the boot data's meta keys are the
     -- protocol's initial ones: the consistent index and term stored in `D`'s `Meta` bucket are
     -- `γA.m0` (what `HmetaB`'s reads return and `batchLockInv γA`'s mirror starts at; a restart's

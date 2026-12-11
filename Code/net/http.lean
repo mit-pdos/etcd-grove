@@ -258,13 +258,13 @@ noncomputable def CookieJar.ty [GooseExts] [GoGlobalContext] : go.GoType :=
 
 attribute [irreducible] CookieJar.ty
 
-noncomputable def mapping.ty [GooseExts] [GoGlobalContext] (K : go.GoType) (V : go.GoType) : go.GoType :=
-  (go.GoType.Named go!"net/http.mapping" [K, V])
+noncomputable def mapping.ty [GooseExts] [GoGlobalContext] («K#tp» : go.GoType) («V#tp» : go.GoType) : go.GoType :=
+  (go.GoType.Named go!"net/http.mapping" [«K#tp», «V#tp»])
 
 attribute [irreducible] mapping.ty
 
-noncomputable def entry.ty [GooseExts] [GoGlobalContext] (K : go.GoType) (V : go.GoType) : go.GoType :=
-  (go.GoType.Named go!"net/http.entry" [K, V])
+noncomputable def entry.ty [GooseExts] [GoGlobalContext] («K#tp» : go.GoType) («V#tp» : go.GoType) : go.GoType :=
+  (go.GoType.Named go!"net/http.entry" [«K#tp», «V#tp»])
 
 attribute [irreducible] entry.ty
 
@@ -4273,37 +4273,37 @@ attribute [instance] http2Configer.TypeAssumptions.underlying
   http2Configer.TypeAssumptions.method_set
   http2Configer.TypeAssumptions.ptr_method_set
 
-structure mapping [GooseExts] (K V : Type) where
+structure mapping [GooseExts] («K#tp» «V#tp» : Type) where
   mk ::
   s' : GoSlice
   m' : GoMap
 
-noncomputable instance mapping.zero_val [GooseExts] {K V : Type} [ZeroVal K] [ZeroVal V] : ZeroVal (mapping K V) :=
+noncomputable instance mapping.zero_val [GooseExts] {«K#tp» «V#tp» : Type} [ZeroVal «K#tp»] [ZeroVal «V#tp»] : ZeroVal (mapping «K#tp» «V#tp») :=
   ⟨mapping.mk zeroValDef zeroValDef⟩
 
-@[reducible] noncomputable def mapping.fieldsUnsealed [GooseExts] [GoGlobalContext] (K V : go.GoType) : List go.field_decl :=
-  [(go.field_decl.FieldDecl go!"s" (go.GoType.SliceType (entry.ty K V))),
-(go.field_decl.FieldDecl go!"m" (go.GoType.MapType K V))]
+@[reducible] noncomputable def mapping.fieldsUnsealed [GooseExts] [GoGlobalContext] («K#tp» «V#tp» : go.GoType) : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"s" (go.GoType.SliceType (entry.ty «K#tp» «V#tp»))),
+(go.field_decl.FieldDecl go!"m" (go.GoType.MapType «K#tp» «V#tp»))]
 
-@[irreducible] noncomputable def mapping.fields [GooseExts] [GoGlobalContext] (K V : go.GoType) : List go.field_decl :=
-  (mapping.fieldsUnsealed K V)
+@[irreducible] noncomputable def mapping.fields [GooseExts] [GoGlobalContext] («K#tp» «V#tp» : go.GoType) : List go.field_decl :=
+  (mapping.fieldsUnsealed «K#tp» «V#tp»)
 
-noncomputable instance equals_unfold_mapping [GooseExts] [GoGlobalContext] (K V : go.GoType) :
-    EqualsUnfold (mapping.fields K V) (mapping.fieldsUnsealed K V) :=
+noncomputable instance equals_unfold_mapping [GooseExts] [GoGlobalContext] («K#tp» «V#tp» : go.GoType) :
+    EqualsUnfold (mapping.fields «K#tp» «V#tp») (mapping.fieldsUnsealed «K#tp» «V#tp») :=
   ⟨by unfold mapping.fields; rfl⟩
 
-@[reducible] noncomputable def mapping.underlying [GooseExts] [GoGlobalContext] (K : go.GoType) (V : go.GoType) : go.GoType :=
-  (go.GoType.StructType (mapping.fields K V))
+@[reducible] noncomputable def mapping.underlying [GooseExts] [GoGlobalContext] («K#tp» : go.GoType) («V#tp» : go.GoType) : go.GoType :=
+  (go.GoType.StructType (mapping.fields «K#tp» «V#tp»))
 
 class mapping.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : ∀ (K V : go.GoType) (K' V' : Type) [ZeroVal K'] [TypeRepr K K'] [ZeroVal V'] [TypeRepr V V'], go.TypeReprUnderlying (mapping.underlying K V) (mapping K' V')
-  underlying : ∀ (K V : go.GoType), go.UnderlyingDirectedEq (mapping.ty K V) (mapping.underlying K V)
-  get_s : ∀ (K V : go.GoType) (K' V' : Type) (x : (mapping K' V')), go.IsGoStepPureDetTagged under (StructFieldGet (mapping.underlying K V) go!"s") #x (Val #(x.s'))
-  set_s : ∀ (K V : go.GoType) (K' V' : Type) (x : (mapping K' V')) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet (mapping.underlying K V) go!"s") (PairV #x #y) (Val #(({ x with s' := y } : (mapping K' V'))))
-  get_m : ∀ (K V : go.GoType) (K' V' : Type) (x : (mapping K' V')), go.IsGoStepPureDetTagged under (StructFieldGet (mapping.underlying K V) go!"m") #x (Val #(x.m'))
-  set_m : ∀ (K V : go.GoType) (K' V' : Type) (x : (mapping K' V')) (y : GoMap), go.IsGoStepPureDetTagged under (StructFieldSet (mapping.underlying K V) go!"m") (PairV #x #y) (Val #(({ x with m' := y } : (mapping K' V'))))
-  method_set : ∀ (K V : go.GoType), go.MethodSetIs (mapping.ty K V) []
-  ptr_method_set : ∀ (K V : go.GoType), go.MethodSetIs (go.GoType.PointerType (mapping.ty K V)) [(go!"net/http.add", (some (go.signature.Signature [K, V] false []))), (go!"net/http.eachPair", (some (go.signature.Signature [(go.GoType.FunctionType (go.signature.Signature [K, V] false [go.bool]))] false []))), (go!"net/http.find", (some (go.signature.Signature [K] false [V, go.bool])))]
+  type_repr : ∀ («K#tp» «V#tp» : go.GoType) («K#tp'» «V#tp'» : Type) [ZeroVal «K#tp'»] [TypeRepr «K#tp» «K#tp'»] [ZeroVal «V#tp'»] [TypeRepr «V#tp» «V#tp'»], go.TypeReprUnderlying (mapping.underlying «K#tp» «V#tp») (mapping «K#tp'» «V#tp'»)
+  underlying : ∀ («K#tp» «V#tp» : go.GoType), go.UnderlyingDirectedEq (mapping.ty «K#tp» «V#tp») (mapping.underlying «K#tp» «V#tp»)
+  get_s : ∀ («K#tp» «V#tp» : go.GoType) («K#tp'» «V#tp'» : Type) (x : (mapping «K#tp'» «V#tp'»)), go.IsGoStepPureDetTagged under (StructFieldGet (mapping.underlying «K#tp» «V#tp») go!"s") #x (Val #(x.s'))
+  set_s : ∀ («K#tp» «V#tp» : go.GoType) («K#tp'» «V#tp'» : Type) (x : (mapping «K#tp'» «V#tp'»)) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet (mapping.underlying «K#tp» «V#tp») go!"s") (PairV #x #y) (Val #(({ x with s' := y } : (mapping «K#tp'» «V#tp'»))))
+  get_m : ∀ («K#tp» «V#tp» : go.GoType) («K#tp'» «V#tp'» : Type) (x : (mapping «K#tp'» «V#tp'»)), go.IsGoStepPureDetTagged under (StructFieldGet (mapping.underlying «K#tp» «V#tp») go!"m") #x (Val #(x.m'))
+  set_m : ∀ («K#tp» «V#tp» : go.GoType) («K#tp'» «V#tp'» : Type) (x : (mapping «K#tp'» «V#tp'»)) (y : GoMap), go.IsGoStepPureDetTagged under (StructFieldSet (mapping.underlying «K#tp» «V#tp») go!"m") (PairV #x #y) (Val #(({ x with m' := y } : (mapping «K#tp'» «V#tp'»))))
+  method_set : ∀ («K#tp» «V#tp» : go.GoType), go.MethodSetIs (mapping.ty «K#tp» «V#tp») []
+  ptr_method_set : ∀ («K#tp» «V#tp» : go.GoType), go.MethodSetIs (go.GoType.PointerType (mapping.ty «K#tp» «V#tp»)) [(go!"net/http.add", (some (go.signature.Signature [«K#tp», «V#tp»] false []))), (go!"net/http.eachPair", (some (go.signature.Signature [(go.GoType.FunctionType (go.signature.Signature [«K#tp», «V#tp»] false [go.bool]))] false []))), (go!"net/http.find", (some (go.signature.Signature [«K#tp»] false [«V#tp», go.bool])))]
 
 attribute [instance] mapping.TypeAssumptions.type_repr
   mapping.TypeAssumptions.underlying
@@ -4314,37 +4314,37 @@ attribute [instance] mapping.TypeAssumptions.type_repr
   mapping.TypeAssumptions.method_set
   mapping.TypeAssumptions.ptr_method_set
 
-structure entry [GooseExts] (K V : Type) where
+structure entry [GooseExts] («K#tp» «V#tp» : Type) where
   mk ::
-  key' : K
-  value' : V
+  key' : «K#tp»
+  value' : «V#tp»
 
-noncomputable instance entry.zero_val [GooseExts] {K V : Type} [ZeroVal K] [ZeroVal V] : ZeroVal (entry K V) :=
+noncomputable instance entry.zero_val [GooseExts] {«K#tp» «V#tp» : Type} [ZeroVal «K#tp»] [ZeroVal «V#tp»] : ZeroVal (entry «K#tp» «V#tp») :=
   ⟨entry.mk zeroValDef zeroValDef⟩
 
-@[reducible] noncomputable def entry.fieldsUnsealed [GooseExts] [GoGlobalContext] (K V : go.GoType) : List go.field_decl :=
-  [(go.field_decl.FieldDecl go!"key" K),
-(go.field_decl.FieldDecl go!"value" V)]
+@[reducible] noncomputable def entry.fieldsUnsealed [GooseExts] [GoGlobalContext] («K#tp» «V#tp» : go.GoType) : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"key" «K#tp»),
+(go.field_decl.FieldDecl go!"value" «V#tp»)]
 
-@[irreducible] noncomputable def entry.fields [GooseExts] [GoGlobalContext] (K V : go.GoType) : List go.field_decl :=
-  (entry.fieldsUnsealed K V)
+@[irreducible] noncomputable def entry.fields [GooseExts] [GoGlobalContext] («K#tp» «V#tp» : go.GoType) : List go.field_decl :=
+  (entry.fieldsUnsealed «K#tp» «V#tp»)
 
-noncomputable instance equals_unfold_entry [GooseExts] [GoGlobalContext] (K V : go.GoType) :
-    EqualsUnfold (entry.fields K V) (entry.fieldsUnsealed K V) :=
+noncomputable instance equals_unfold_entry [GooseExts] [GoGlobalContext] («K#tp» «V#tp» : go.GoType) :
+    EqualsUnfold (entry.fields «K#tp» «V#tp») (entry.fieldsUnsealed «K#tp» «V#tp») :=
   ⟨by unfold entry.fields; rfl⟩
 
-@[reducible] noncomputable def entry.underlying [GooseExts] [GoGlobalContext] (K : go.GoType) (V : go.GoType) : go.GoType :=
-  (go.GoType.StructType (entry.fields K V))
+@[reducible] noncomputable def entry.underlying [GooseExts] [GoGlobalContext] («K#tp» : go.GoType) («V#tp» : go.GoType) : go.GoType :=
+  (go.GoType.StructType (entry.fields «K#tp» «V#tp»))
 
 class entry.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : ∀ (K V : go.GoType) (K' V' : Type) [ZeroVal K'] [TypeRepr K K'] [ZeroVal V'] [TypeRepr V V'], go.TypeReprUnderlying (entry.underlying K V) (entry K' V')
-  underlying : ∀ (K V : go.GoType), go.UnderlyingDirectedEq (entry.ty K V) (entry.underlying K V)
-  get_key : ∀ (K V : go.GoType) (K' V' : Type) (x : (entry K' V')), go.IsGoStepPureDetTagged under (StructFieldGet (entry.underlying K V) go!"key") #x (Val #(x.key'))
-  set_key : ∀ (K V : go.GoType) (K' V' : Type) (x : (entry K' V')) (y : K'), go.IsGoStepPureDetTagged under (StructFieldSet (entry.underlying K V) go!"key") (PairV #x #y) (Val #(({ x with key' := y } : (entry K' V'))))
-  get_value : ∀ (K V : go.GoType) (K' V' : Type) (x : (entry K' V')), go.IsGoStepPureDetTagged under (StructFieldGet (entry.underlying K V) go!"value") #x (Val #(x.value'))
-  set_value : ∀ (K V : go.GoType) (K' V' : Type) (x : (entry K' V')) (y : V'), go.IsGoStepPureDetTagged under (StructFieldSet (entry.underlying K V) go!"value") (PairV #x #y) (Val #(({ x with value' := y } : (entry K' V'))))
-  method_set : ∀ (K V : go.GoType), go.MethodSetIs (entry.ty K V) []
-  ptr_method_set : ∀ (K V : go.GoType), go.MethodSetIs (go.GoType.PointerType (entry.ty K V)) []
+  type_repr : ∀ («K#tp» «V#tp» : go.GoType) («K#tp'» «V#tp'» : Type) [ZeroVal «K#tp'»] [TypeRepr «K#tp» «K#tp'»] [ZeroVal «V#tp'»] [TypeRepr «V#tp» «V#tp'»], go.TypeReprUnderlying (entry.underlying «K#tp» «V#tp») (entry «K#tp'» «V#tp'»)
+  underlying : ∀ («K#tp» «V#tp» : go.GoType), go.UnderlyingDirectedEq (entry.ty «K#tp» «V#tp») (entry.underlying «K#tp» «V#tp»)
+  get_key : ∀ («K#tp» «V#tp» : go.GoType) («K#tp'» «V#tp'» : Type) (x : (entry «K#tp'» «V#tp'»)), go.IsGoStepPureDetTagged under (StructFieldGet (entry.underlying «K#tp» «V#tp») go!"key") #x (Val #(x.key'))
+  set_key : ∀ («K#tp» «V#tp» : go.GoType) («K#tp'» «V#tp'» : Type) (x : (entry «K#tp'» «V#tp'»)) (y : «K#tp'»), go.IsGoStepPureDetTagged under (StructFieldSet (entry.underlying «K#tp» «V#tp») go!"key") (PairV #x #y) (Val #(({ x with key' := y } : (entry «K#tp'» «V#tp'»))))
+  get_value : ∀ («K#tp» «V#tp» : go.GoType) («K#tp'» «V#tp'» : Type) (x : (entry «K#tp'» «V#tp'»)), go.IsGoStepPureDetTagged under (StructFieldGet (entry.underlying «K#tp» «V#tp») go!"value") #x (Val #(x.value'))
+  set_value : ∀ («K#tp» «V#tp» : go.GoType) («K#tp'» «V#tp'» : Type) (x : (entry «K#tp'» «V#tp'»)) (y : «V#tp'»), go.IsGoStepPureDetTagged under (StructFieldSet (entry.underlying «K#tp» «V#tp») go!"value") (PairV #x #y) (Val #(({ x with value' := y } : (entry «K#tp'» «V#tp'»))))
+  method_set : ∀ («K#tp» «V#tp» : go.GoType), go.MethodSetIs (entry.ty «K#tp» «V#tp») []
+  ptr_method_set : ∀ («K#tp» «V#tp» : go.GoType), go.MethodSetIs (go.GoType.PointerType (entry.ty «K#tp» «V#tp»)) []
 
 attribute [instance] entry.TypeAssumptions.type_repr
   entry.TypeAssumptions.underlying

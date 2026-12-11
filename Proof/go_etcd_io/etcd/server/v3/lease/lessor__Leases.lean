@@ -27,6 +27,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.lease lease
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
@@ -68,7 +69,7 @@ theorem lease.lessor.Leases.wp_proof
   -- the leases' `ID` facts, from their `leaseMeta`s
   iunfold lessorExtra at Hx
   icases Hx with ⟨%dc, %np, %h, %hx, %bl, Hdc, Hnp, Hnot, Hh, Hhq, Hcp, Hmeta, Hbl, Hdt⟩
-  icases lease.leaseMeta_ids M _ $$ Hmeta with ⟨Hmeta, #Hids⟩
+  icases lease.leaseMeta_ids _ M _ $$ Hmeta with ⟨Hmeta, #Hids⟩
   wp_apply (hUL lp lm M _) $$ [$Hlm $HM] as %sl %ls ⟨Hlm, HM, Hsl, %Hls0⟩
   obtain ⟨Hnd, Hpairs⟩ := Hls0
   have Hlen : ls.length = GMap.size M := by

@@ -151,15 +151,17 @@ def bootRestartS.kept (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.Ser
       -- a member added later may save `Commit: 0` before it catches up (ledger 2026-12-10 "crash restart bounds")
       (id ∈ γ.vs → γ.cl.bootLen ≤ σ.commit) ∧
       (σ.b = 0 → σ.base.term' = W64 0) ∧
-      (id ∈ γ.vs → γ.cl.bootLen ≤ uint.nat i) ∧ 0 < γ.cl.bootLen ∧ γ.cl.bootLen = γ.boot.length ∧
+      0 < γ.cl.bootLen ∧ γ.cl.bootLen = γ.boot.length ∧
       bootCfgOk cfg ∧ cfg.ForceNewCluster' = false ∧ cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' ∧
       storage.dbOpensOk ∧ storage.snapOpensOk ∧ N + 7 + bootWB ≤ backend.wbInit ∧
-      (∀ f, ((restModel (W64 0) γ.boot L).mem.lookup f).map apply.MemberM.peerURLs =
-        ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
-      membership.allVoters (restModel (W64 0) γ.boot L).mem ∧
+      (∀ f, ((restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) L).mem.lookup f).map
+          apply.MemberM.peerURLs =
+        ((memBoot (γ.boot.take (min (uint.nat i) γ.boot.length))).lookup f).map apply.MemberM.peerURLs) ∧
+      membership.allVoters (restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) L).mem ∧
       (clusterVerLogOk L ∧
         -- (F12, 2026-12-10, #84 7579604207) the rest model's buckets at the log an image of its members
-        membership.clusterImageOk (restModel (W64 0) γ.boot L).bk (restModel (W64 0) γ.boot L).mem) ∧ (uint.nat i = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
+        membership.clusterImageOk (restModel (W64 0) γ.boot L).bk
+          (restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) L).mem) ∧ (uint.nat i = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
       M = ∅ ∧ threadBound GF ≤ backend.rdPoolN ∧ receiptBound GF ≤ 2 ^ 60 ∧
       -- the raft names (`bootContract`'s crashed case's ties)
       γ.vs = bootGo.ps U cfg.InitialClusterToken' ∧ γ.vs ≠ [] ∧ γ.vs.Nodup ∧ W64 0 ∉ γ.vs ∧ id ∈ γ.vs ∧
@@ -494,11 +496,10 @@ theorem bootRestartS.kept_holds
   unfold bootRestartS.kept
   iintro !> %σ %i %L %D %M %γd %γm %cn %a %X %γw %γk %γhw %γnm %γds %γtw %o %md %c0 %H %m %dc %cl %g %γt %d %J %i0 %IC0
     %Out0 %gic0 %gout0 %γo %IC1 %Out1 %gic1 %gout1 %γo1 %Hp Himg Hpair
-  obtain ⟨Hbi, Hic, Hrf, Hbc, Hb0, Hbi', Hbl, Hbeq, Hcok, Hfnc, Hwd, Hdb, Hso, Hwb, Hst, Hvot, Hcv, Hit, HM, Hbnd,
+  obtain ⟨Hbi, Hic, Hrf, Hbc, Hb0, Hbl, Hbeq, Hcok, Hfnc, Hwd, Hdb, Hso, Hwb, Hst, Hvot, Hcv, Hit, HM, Hbnd,
     Hrb, Hvsb, Hpsne, Hpsnd, Hps0, Hidps, Hlog, Hid, HidOk, Hdir, ho, hdr, hσ, hoid, Hadir, hXt, hX, hdd, hsl, hdb, hcl⟩ := Hp
-  -- (#84 item 3 (b)) the bootstrap-log bounds at this boot member (`id ∈ γ.vs`, the guard's)
+  -- (#84 item 3 (b)) the bootstrap-log bound at this boot member (`id ∈ γ.vs`, the guard's)
   replace Hbc := Hbc Hidps
-  replace Hbi' := Hbi' Hidps
   -- the backend's stored index is `i` (the image's meta keys): the revival's index bound
   icases Himg with ⟨%γkk, %A, %u, %hIm, Hmv⟩
   have hD : cl.idx D ≤ uint.nat i := by
@@ -506,7 +507,7 @@ theorem bootRestartS.kept_holds
   subst hoid
   haveI := hXt
   haveI : ReceiptBoundLe GF (2 ^ 60) := ⟨Hrb⟩
-  have hnf : cfg.UnsafeNoFsync' = false := Hcok.2.2.2.2.2.2
+  have hnf : cfg.UnsafeNoFsync' = false := Hcok.2.2.2.2.2.2.1
   have hc : 0 < σ.commit := Nat.lt_of_lt_of_le Hbl Hbc
   have hdir' : a.dir = cfg.DedicatedWALDir' := by rw [Hadir, Hwd]
   have hL := bootRestartG.lens_storeR (GF := GF) (hG := hG) hStep cfg a X hX γw γk γhw γnm γds (token γtw) o σ md c0 H m ho hdr
@@ -531,7 +532,7 @@ theorem bootRestartS.kept_holds
     (fun j => dataQcJ cfg dc cl g γt d J γo1 j) (fun j Ds => dataQrJ dc cl g γt d J j Ds) srvRowShare_fracRest (dataMd_tagOf g cl IC0 Out0 gic0 gout0 γo i0)
     (dataFx_exist hEx cfg dc cl g γt d J i0 IC0 Out0 gic0 gout0 γo D)
     rfl Hvsb Hpsne Hpsnd Hps0 Hidps Hlog Hbl Hbeq Hid HidOk Hdir
-    ⟨Hbi, Hic, Hrf, Hbc, Hb0, Hbi', Hcok, Hfnc, Hwd, Hdb, Hwb, Hst, Hvot, Hcv, Hit, Hbnd, Hadir⟩
+    ⟨Hbi, Hic, Hrf, Hbc, Hb0, Hcok, Hfnc, Hwd, Hdb, Hwb, Hst, Hvot, Hcv, Hit, Hbnd, Hadir⟩
     (fun _ => Hso)
   ihave Hc := hcore $$ Hpkg [Hmv] Hpair
   · iexists γkk, A, u
@@ -626,7 +627,7 @@ theorem bootRestartS.recover_holds
   subst hoid
   haveI := hXt
   haveI : ReceiptBoundLe GF (2 ^ 60) := ⟨Hrb⟩
-  have hnf : cfg.UnsafeNoFsync' = false := Hcok.2.2.2.2.2.2
+  have hnf : cfg.UnsafeNoFsync' = false := Hcok.2.2.2.2.2.2.1
   have hc : 0 < σ.commit := Nat.lt_of_lt_of_le Hbl Hbc
   have hdir' : a.dir = cfg.DedicatedWALDir' := by rw [Hadir, Hwd]
   have hL := bootRestartG.lens_storeR (GF := GF) (hG := hG) hStep cfg a X hX γw γk γhw γnm γds (token γtw) o σ md c0 H m ho hdr

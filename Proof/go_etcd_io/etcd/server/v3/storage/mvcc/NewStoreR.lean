@@ -613,7 +613,7 @@ theorem mvcc.NewStore.wp_proofR
         Hrts fifoSched stopc HcuR HcuM Hright Hcmp0 Hjc1 Hsrm Hq0 HsStop Hstop Hwr HwM HwsdL HrcM]
   · iintro HD
     iunfold mvcc.restoreDone at HD
-    icases HD with ⟨⟨Hrt, Hreg⟩, Hnc, -, HQ, HcurA, HcmA, Hfb, Hfidx⟩
+    icases HD with ⟨⟨Hrt, Hreg⟩, Hnc, -, HQ, HcurA, HcmA, Hfb, Hfidx, #Hpc⟩
     iunfold mvcc.nsRevQ at HQ
     icases HQ with ⟨HrevMu, HcurB, HcmB, HV⟩
     iunfold mvcc.nsRevV at HV
@@ -1052,9 +1052,9 @@ theorem mvcc.NewStore.wp_proofR
     · ileft; ipureintro; exact (hoff hcm).2
     · iright; iapply (mvcc.restoreRcptM_on d _ hcm).1 $$ Hrc0
   wp_apply hR' $$ [$b $Hrt1 $Hreg $Hnc $HviewR $kvindex $Hix $Hig $Hiwlb $HcurA $HcmA $HP0 $HFw $HLk
-      $HUl $HK $Hdisj $Hlown] as ⟨HFin, HLo⟩
+      $HUl $HK $Hdisj $Hlown] as ⟨-, HFin, HLo⟩
   · iframe #
-    ipureintro; exact Hlok
+    ipureintro; exact ⟨Hlok, by have := Hrb0; omega⟩
   imod HFin with HFin
   iunfold mvcc.nsFin at HFin
   icases HFin with ⟨#Hs, HmuI, Hright, Hcrf, Hfw, Hrevs, #Hcert, HlogQ, #HrgI, Hrt1, Hird1, HwsdL, HCt,

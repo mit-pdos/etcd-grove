@@ -55,7 +55,9 @@ abbrev RunLeaseExpiry.spec : Prop :=
   -- (F2 axiom review, 2026-11-26) the members' lessor names distinct (the lessor axioms' premise)
   (∀ a b : w64, Γ.ls a = Γ.ls b → a = b) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
-      levelTok 0 ∗ eps ↦*□ addrs ∗ [∗list] a ∈ addrs, leaseMember (Gg := hG.goose_globalGS) Γ a }}
+      levelTok 0 ∗ eps ↦*□ addrs ∗ ([∗list] a ∈ addrs, leaseMember (Gg := hG.goose_globalGS) Γ a) ∗
+      -- (#90, ledger 2026-12-08) the client's lease right at the view's KV names (its grants')
+      kvLeaseRight Γ.kv }}
     (App (Val (@! client.RunLeaseExpiry)) (Val #eps))
   {{ (r : client.Result), RET #r; levelTok 0 }}
 

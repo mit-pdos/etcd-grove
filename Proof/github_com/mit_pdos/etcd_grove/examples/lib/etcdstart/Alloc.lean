@@ -57,8 +57,7 @@ theorem alloc1W (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Lis
         γn.N = srvNet γ ∧ γn.dir = dir ∧ ρ.rd.kv.log0 = [[], []] ∧
         ρ.rd.kv.cret = cret ∧ ρ.rd.kv.lm = lm⌝ ∗
       memberBoot γ ctxs ρ E₀ Φs id m ∗ netHttpOk γn id ∗
-      (if decide (lm ≠ .none) then iprop(True) else
-        etcdKV ρ.rd.kv (kvModelSt ρ.rd.kv (bootEntries (LogEntry.toEntries boot 0)))) := by
+      etcdKV ρ.rd.kv (kvModelSt ρ.rd.kv (bootEntries (LogEntry.toEntries boot 0))) := by
   have Hlow : uint.Z id % 2 ^ 16 ≠ 0 := Hbc.lowNz id (List.mem_singleton_self id)
   iintro #Hmarsh
   imod newServerNames_alloc (GF := GF) with ⟨%γs, %cok, %rev, Hidx, Hcok, Hrev⟩
@@ -122,7 +121,6 @@ theorem alloc1W (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Lis
   rw [← hboot, etcdKV_congr ρ.rd.kv γk hst,
     show kvModelSt ρ.rd.kv (bootEntries γ.boot) = kvModelSt γk (bootEntries γ.boot) by
       unfold kvModelSt kvLeases kvModel kvFold; rw [hc0', hch', hlog']]
-  rw [← hklg]
   rw [hcok]
   iframe Hnb Hsrl Hcl' Hpi' Hkf' Hpm Hrc Hsh Hidx Hcok Hrev Hnk Hlw Hkvρ Hwt Hetcd Hsd Hreg
   isplitr
@@ -148,8 +146,7 @@ theorem alloc1 (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (List
         γn.N = srvNet γ ∧ γn.dir = dir ∧ ρ.rd.kv.log0 = [[], []] ∧
         ρ.rd.kv.cret = cret ∧ ρ.rd.kv.lm = lm⌝ ∗
       memberBoot γ ctxs ρ E₀ Φs id m ∗ netHttpOk γn id ∗
-      (if decide (lm ≠ .none) then iprop(True) else
-        etcdKV ρ.rd.kv (kvModelSt ρ.rd.kv (bootEntries (LogEntry.toEntries boot 0)))) := by
+      etcdKV ρ.rd.kv (kvModelSt ρ.rd.kv (bootEntries (LogEntry.toEntries boot 0))) := by
   iintro #Hmarsh
   imod (alloc1W hne id ctxs boot Hbc dir Hone Hrb Hrb2 cret lm m hlg) $$ Hmarsh
     with ⟨%γ, %ρ, %E₀, %Φs, %γn, -, H⟩
@@ -175,7 +172,6 @@ theorem alloc1_falseW (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : Lis
       etcdKV ρ.rd.kv (kvModelSt ρ.rd.kv (bootEntries (LogEntry.toEntries boot 0))) := by
   have h := alloc1W (GF := GF) hne id ctxs boot Hbc dir Hone Hrb Hrb2 cret .none
     .none lease.runCfg_none
-  simp only [ne_eq, not_true_eq_false, decide_false, Bool.false_eq_true, ↓reduceIte] at h
   iintro #Hmarsh
   imod h $$ Hmarsh with ⟨%γ, %ρ, %E₀, %Φs, %γn, #Hpin, %Hal, Hmb, Hnet, Hetcd⟩
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, -⟩ := Hal

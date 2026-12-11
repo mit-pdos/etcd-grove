@@ -45,7 +45,10 @@ the caller (`bootstrap`, which calls `Discard` only on `true`, and then keeps th
 wrote and no `Save` touched (empty history, nothing cut or purged) answers `(true, nil)` unless the file
 system failed on `dir` or below it: its one segment `0-0` holds `Create`'s three records then zeros, which
 the reader reads to `io.EOF` (or `io.ErrUnexpectedEOF`, fewer zeros than a length word). Callers that have
-no token pass `cl := false`.
+no token pass `cl := false`. Without the token (F12 (D1), 2026-12-10), such a WAL answers `(true, nil)` unless
+the file system failed, or the incarnation's tail is recorded torn (`walTornI dir ic`: a `Type`-0 record) or hard
+(`walDecStopI dir ic`: the reader of the last segment, after `Create`'s records, ends at an error `errors.Is` does
+not take for `io.ErrUnexpectedEOF`); `Unsaved` accepts every other stop (`io.EOF`, `io.ErrUnexpectedEOF`).
 
 *U1* (ledger 2026-12-09, "hNS H7 vse-wo"; the fork's `200aead`, `nonissues/etcd-fork-unsaved-crc-after-entries.md`):
 without the token, on such a WAL `(false, nil)` comes only from a torn tail, which the incarnation records
@@ -75,6 +78,10 @@ abbrev wal.Unsaved.spec (Mr : WalMarshal) : Prop :=
       -- unless the file system failed on the directory
       ⌜cl = true → (∃ d : WalDur, o = some d ∧ d.H = [] ∧ d.cut = 0 ∧ d.pur = 0) →
         (b = true ∧ err = GoInterface.nil) ∨ ¬ FsNoErrOn (fun p => p = dir ∨ IsUnder dir p)⌝ ∗
+      -- (F12 (D1)) the same WAL at any incarnation: `(true, nil)`, unless its tail meets a `Type`-0 record
+      -- (`walTornI`), its reader ends at a hard stop (`walDecStopI`), or the file system failed on the directory
+      (⌜¬ ((b = false ∨ err ≠ GoInterface.nil) ∧ ∃ d : WalDur, o = some d ∧ d.H = [] ∧ d.cut = 0 ∧ d.pur = 0)⌝ ∨
+        WalFs.walTornI dir ic ∨ WalFs.walDecStopI dir ic ∨ ⌜¬ FsNoErrOn (fun p => p = dir ∨ IsUnder dir p)⌝) ∗
       -- (U1, ledger 2026-12-09 "hNS H7 vse-wo") `(false, nil)` on a WAL `Create` wrote and no `Save` touched only
       -- at an incarnation recorded torn
       (⌜b = false → err = GoInterface.nil → (∃ d : WalDur, o = some d ∧ d.H = [] ∧ d.cut = 0 ∧ d.pur = 0) →

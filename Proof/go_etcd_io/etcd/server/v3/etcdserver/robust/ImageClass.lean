@@ -150,8 +150,8 @@ theorem stop_imageAtG (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IP
       iframe HA Hhi Hc
       ipureintro; exact Hl
     ipureintro; exact Hch'
-  have hxl : x.log = kvModel γr.kv A := by unfold kvModel kvFold; rw [← Hl]
-  have hsa : sa = kvAuth γr.kv A := by unfold kvAuth kvFold; rw [← Hl]
+  have hxl : x.log = kvModel γr.kv A := by show x.log = (kvFold γr.kv A).2.1; rw [← Hl]
+  have hsa : sa = kvAuth γr.kv A := by show sa = (kvFold γr.kv A).1; rw [← Hl]
   have hpre : γr.raft.pre = [] := by rw [hraft]
   rw [hM] at hrest
   have hT : (if E.lg then appliedTableM γr A else []) =
@@ -173,7 +173,7 @@ theorem stop_imageAtG (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IP
         · exact Or.inr ⟨hc, hna⟩)
       simpa [hpre] using h
     · rw [hpre, List.nil_append, ← hsa]; exact hab
-    · rw [← hxl, ← Hch'.2]; exact hre
+    · rw [← hxl, ← Hch'.2]; exact hre.1
   isplitr
   · iexists u
     rw [← hxl, ← Hch'.2]

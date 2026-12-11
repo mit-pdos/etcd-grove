@@ -32,29 +32,44 @@ addStack: zapcore.FatalLevel + 1, clock: zapcore.DefaultClock}`): its core is za
 in development mode, adds no caller, and its terminal hooks are the defaults (`nil`: `WriteThenPanic`,
 `WriteThenFatal`). (zap-z1, 2026-11-23: the core is the value `nopCore{}`, until then some value of type
 `nopCore`, which a proof cannot call a method on.) Its clock is zapcore's `DefaultClock`, a
-`systemClock` (zap-z2, 2026-11-23: `check` at `PanicLevel`/`FatalLevel` reads it, `log.clock.Now()`). -/
+`systemClock` (zap-z2, 2026-11-23: `check` at `PanicLevel`/`FatalLevel` reads it, `log.clock.Now()`). Its name
+is empty (i85-zapnamed, 2026-12-10: `nopLoggerB`'s name bound). -/
 def zap.nopLoggerVal (v : go_uber_org.zap.Logger) : Prop :=
   v.core' = interface.mkOk go_uber_org.zap.zapcore.nopCore.ty #go_uber_org.zap.zapcore.nopCore.mk ∧
   v.development' = false ∧ v.addCaller' = false ∧
-  v.onPanic' = GoInterface.nil ∧ v.onFatal' = GoInterface.nil ∧
+  v.onPanic' = GoInterface.nil ∧ v.onFatal' = GoInterface.nil ∧ v.name' = go!"" ∧
   ∃ c : go_uber_org.zap.zapcore.systemClock,
     v.clock' = interface.mkOk go_uber_org.zap.zapcore.systemClock.ty #c
 
-/-- **`l` is a logger as `zap.NewNop()` builds it** (persistent; prove-zap3): the fields of a
-`nopLoggerVal` (core a `nopCore`, not development, no caller, default terminal hooks), never written
-afterwards. Stated over the fields (whose types need no package assumptions) rather than the struct.
-What `zapLoggerOk` holds of a logger. (zap-z2, 2026-11-23) Also its `name` (some string) and its `clock`
-(a `systemClock`), which `check` reads at `PanicLevel` and `FatalLevel` (`Panic`, `Fatal`). -/
-def zap.nopLogger (l : Loc) : IProp GF :=
+/-- **`l` is a logger as `zap.NewNop()` builds it, its name shorter than `B` bytes** (persistent;
+prove-zap3; i85-zapnamed, 2026-12-10: the name bound and the last three fields, ledger 2026-12-10): the
+fields of a `nopLoggerVal` (core a `nopCore`, not development, no caller, default terminal hooks), never
+written afterwards. Stated over the fields (whose types need no package assumptions) rather than the
+struct. (zap-z2, 2026-11-23) Also its `name` (some string) and its `clock` (a `systemClock`), which `check`
+reads at `PanicLevel` and `FatalLevel` (`Panic`, `Fatal`). (i85-zapnamed) The name is shorter than `B`
+(`Named` joins it with its argument, `strings.Join`, whose spec bounds the output's length), and its other
+fields, `errorOutput`, `addStack` and `callerSkip`, are some values (`clone`, `*log`, loads the whole
+struct; `AddCallerSkip` changes `callerSkip`). -/
+def zap.nopLoggerB (B : Nat) (l : Loc) : IProp GF :=
   iprop(l.[go_uber_org.zap.Logger, go!"core"] ↦□
       interface.mkOk go_uber_org.zap.zapcore.nopCore.ty #go_uber_org.zap.zapcore.nopCore.mk ∗
     l.[go_uber_org.zap.Logger, go!"development"] ↦□ false ∗
     l.[go_uber_org.zap.Logger, go!"addCaller"] ↦□ false ∗
     l.[go_uber_org.zap.Logger, go!"onPanic"] ↦□ GoInterface.nil ∗
     l.[go_uber_org.zap.Logger, go!"onFatal"] ↦□ GoInterface.nil ∗
-    (∃ n : GoString, l.[go_uber_org.zap.Logger, go!"name"] ↦□ n) ∗
+    (∃ n : GoString, l.[go_uber_org.zap.Logger, go!"name"] ↦□ n ∗ ⌜n.length < B⌝) ∗
     (∃ c : go_uber_org.zap.zapcore.systemClock,
-      l.[go_uber_org.zap.Logger, go!"clock"] ↦□ interface.mkOk go_uber_org.zap.zapcore.systemClock.ty #c))
+      l.[go_uber_org.zap.Logger, go!"clock"] ↦□ interface.mkOk go_uber_org.zap.zapcore.systemClock.ty #c) ∗
+    (∃ e : GoInterface, l.[go_uber_org.zap.Logger, go!"errorOutput"] ↦□ e) ∗
+    (∃ a : GoInterface, l.[go_uber_org.zap.Logger, go!"addStack"] ↦□ a) ∗
+    (∃ k : w64, l.[go_uber_org.zap.Logger, go!"callerSkip"] ↦□ k))
+
+instance zap.nopLoggerB_persistent (B : Nat) (l : Loc) : Persistent (zap.nopLoggerB (GF := GF) B l) := by
+  unfold zap.nopLoggerB; infer_instance
+
+/-- **`l` is a logger as `zap.NewNop()` builds it** (persistent): `nopLoggerB` at the name bound
+`2^40`. What `zapLoggerOk` holds of a logger. -/
+def zap.nopLogger (l : Loc) : IProp GF := zap.nopLoggerB (2 ^ 40) l
 
 instance zap.nopLogger_persistent (l : Loc) : Persistent (zap.nopLogger (GF := GF) l) := by
   unfold zap.nopLogger; infer_instance
@@ -75,6 +90,33 @@ instance zapLoggerOk_persistent (l : Loc) : Persistent (zapLoggerOk (GF := GF) l
 
 theorem zapLoggerOk_ne_null (l : Loc) : zapLoggerOk (GF := GF) l ⊢ ⌜l ≠ null⌝ := by
   unfold zapLoggerOk; iintro ⟨%h, -⟩; ipureintro; exact h
+
+/-- **`l` is a zap logger whose name may be one `Named` segment longer** (persistent; i85-zapnamed,
+2026-12-10, ledger 2026-12-10): as `zapLoggerOk`, at the name bound `2^41` (`nopLoggerB`). What
+`Logger.Named` returns (a `zapLoggerOk` logger's name, `.`, and a segment shorter than `2^20`), and what
+`NewRaftLoggerZap` takes. -/
+def zapLoggerN (l : Loc) : IProp GF := iprop(⌜l ≠ null⌝ ∗ □ zap.nopLoggerB (2 ^ 41) l)
+
+instance zapLoggerN_persistent (l : Loc) : Persistent (zapLoggerN (GF := GF) l) := by
+  unfold zapLoggerN; infer_instance
+
+/-- A name shorter than `2^40` is shorter than `2^41`. -/
+theorem zap.nopLoggerB_mono (B B' : Nat) (h : B ≤ B') (l : Loc) :
+    zap.nopLoggerB (GF := GF) B l ⊢ zap.nopLoggerB B' l := by
+  unfold zap.nopLoggerB
+  iintro ⟨#H1, #H2, #H3, #H4, #H5, ⟨%n, #Hn, %Hlen⟩, #H6, #H7, #H8, #H9⟩
+  iframe #
+  ipureintro
+  omega
+
+theorem zapLoggerOk_N (l : Loc) : zapLoggerOk (GF := GF) l ⊢ zapLoggerN l := by
+  unfold zapLoggerOk zapLoggerN zap.nopLogger
+  iintro ⟨%h, #H⟩
+  isplitr
+  · ipureintro; exact h
+  imodintro
+  iapply zap.nopLoggerB_mono (2 ^ 40) (2 ^ 41) (by decide) l
+  iexact H
 
 /-- **`l` is nil or a zap logger** (persistent; premise fixes 6): what a Go function that checks
 `lg != nil` before every use, or replaces nil by `zap.NewNop()`, needs of its logger

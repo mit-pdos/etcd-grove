@@ -143,7 +143,10 @@ theorem walTail_growLand (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
               DirKeysOk walCodec Mr jr s (<[dir := tailLay lay pre g wr']> Ls) cl nn K c) ∧
             TailRK (some (k, false, tl)) (tailLay lay pre g wr') ∧
             (∀ k' tx, some (k, false, tl) = some (k', true, tx) → false = true → TailTorn walCodec Mr d lay →
-              TornHandle walCodec Mr d lay → TornHandle walCodec Mr d (tailLay lay pre g wr'))⌝ -∗
+              TornHandle walCodec Mr d lay → TornHandle walCodec Mr d (tailLay lay pre g wr')) ∧
+            (∀ k' tx, some (k, false, tl) = some (k', true, tx) → false = true → TailHard walCodec Mr d lay →
+              ¬ TailTorn walCodec Mr d lay → HardHandle walCodec Mr d lay →
+              HardHandle walCodec Mr d (tailLay lay pre g wr'))⌝ -∗
           segResF F' g -∗
           tailVar (W := W) γ (tailG d (tailLay lay pre g wr') g.ino (F' !! g.ino)) -∗
           walInvBody (W := W) walCodec Mr R jr r s) -∗
@@ -191,7 +194,7 @@ theorem walTail_growLand (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
       (by rw [hg0om]; exact hgrow) hw (by rw [hg0om]; exact hzl) (by rw [hg0om]; exact hzf)
       (fun j c h1 h2 => by rw [hg0om] at h2; exact hzc j c h2 h1))
   ihave Hb := Hclose $$ %(rzLandG g0' tr tg w n zs) %lay.wr %(GMap.delete g1.ino F) [] [Hm2 Hbt Hz2] Hv'
-  · ipureintro; exact ⟨by rw [e1], by rw [e1], hFd, Or.inl rfl, hW', hDK', hRK, fun _ _ h => by cases h⟩
+  · ipureintro; exact ⟨by rw [e1], by rw [e1], hFd, Or.inl rfl, hW', hDK', hRK, (fun _ _ h => by cases h), (fun _ _ h => by cases h)⟩
   · have hn : (GMap.delete g1.ino F) !! (rzLandG g0' tr tg w n zs).ino = none := by
       rw [e1]; exact GMap.lookup_delete_eq _ _
     unfold segResF; rw [hn]; dsimp only
@@ -225,7 +228,10 @@ theorem walTail_growUndone (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoStrin
               DirKeysOk walCodec Mr jr s (<[dir := tailLay lay pre g wr']> Ls) cl nn K c) ∧
             TailRK (some (k, false, tl)) (tailLay lay pre g wr') ∧
             (∀ k' tx, some (k, false, tl) = some (k', true, tx) → false = true → TailTorn walCodec Mr d lay →
-              TornHandle walCodec Mr d lay → TornHandle walCodec Mr d (tailLay lay pre g wr'))⌝ -∗
+              TornHandle walCodec Mr d lay → TornHandle walCodec Mr d (tailLay lay pre g wr')) ∧
+            (∀ k' tx, some (k, false, tl) = some (k', true, tx) → false = true → TailHard walCodec Mr d lay →
+              ¬ TailTorn walCodec Mr d lay → HardHandle walCodec Mr d lay →
+              HardHandle walCodec Mr d (tailLay lay pre g wr'))⌝ -∗
           segResF F' g -∗
           tailVar (W := W) γ (tailG d (tailLay lay pre g wr') g.ino (F' !! g.ino)) -∗
           walInvBody (W := W) walCodec Mr R jr r s) -∗
@@ -252,7 +258,7 @@ theorem walTail_growUndone (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoStrin
   have htake : bs0.take (min m0.size tg) = bs0 := by
     rw [hmin]; exact List.take_of_length_le (by omega)
   ihave Hb := Hclose $$ %g1 %lay.wr %(GMap.delete g1.ino F) [] [Hm2 Hbt] Hv'
-  · ipureintro; exact ⟨rfl, rfl, hFd, Or.inl rfl, hW', hDK', by rw [tailLay_self hs]; exact hR, fun _ _ h => by cases h⟩
+  · ipureintro; exact ⟨rfl, rfl, hFd, Or.inl rfl, hW', hDK', by rw [tailLay_self hs]; exact hR, (fun _ _ h => by cases h), (fun _ _ h => by cases h)⟩
   · unfold segResF; rw [GMap.lookup_delete_eq]; dsimp only
     unfold segRes
     obtain ⟨-, -, hom, hbs, -⟩ := hok
@@ -491,7 +497,7 @@ theorem walTail_fallocSup (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString
       %(<[g0.ino := (⟨t, 0, [], n, g0.om, g0.bs, some (false, tg)⟩ : SegFl)]> F) [] [Htok Hb2] Hv'
     · ipureintro
       exact ⟨rfl, rfl, hFi, Or.inl rfl, hW', hDK', hZK.elim Or.inl fun h => Or.inr
-        (repOld_rzGrow hs h hn.1 hsz0 (by omega) hsz.symm hn.2), fun _ _ h => by cases h⟩
+        (repOld_rzGrow hs h hn.1 hsz0 (by omega) hsz.symm hn.2), (fun _ _ h => by cases h), (fun _ _ h => by cases h)⟩
     · rw [segResF_grow _ (rzSeg g0 false tg n) t n false tg g0.om g0.bs hFg hsz.symm hsz0,
         show (rzSeg g0 false tg n).ino = g0.ino from rfl]
       iframe
@@ -732,7 +738,7 @@ theorem walTail_truncSupG (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString
       %(<[g0.ino := (⟨t, 0, [], n, g0.om, g0.bs, some (true, tg)⟩ : SegFl)]> F) [] [Htok Hb2] Hv'
     · ipureintro
       exact ⟨rfl, rfl, hFi, Or.inl rfl, hW', hDK', hZK.elim Or.inl fun h => Or.inr
-        (repOld_rzGrow hs h hn.1 hsz0 (by omega) hsz.symm hn.2), fun _ _ h => by cases h⟩
+        (repOld_rzGrow hs h hn.1 hsz0 (by omega) hsz.symm hn.2), (fun _ _ h => by cases h), (fun _ _ h => by cases h)⟩
     · rw [segResF_grow _ (rzSeg g0 true tg n) t n true tg g0.om g0.bs hFg hsz.symm hsz0,
         show (rzSeg g0 true tg n).ino = g0.ino from rfl]
       iframe

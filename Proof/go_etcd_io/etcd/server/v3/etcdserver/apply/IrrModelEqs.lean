@@ -32,6 +32,8 @@ theorem irrOfC_leaseGrant (c : IrrC) : (irrOfC c).leaseGrant = c.leaseGrant.map 
 theorem irrOfC_leaseRevoke (c : IrrC) : (irrOfC c).leaseRevoke = c.leaseRevoke.map LeaseRevokeReqC.id := rfl
 theorem irrOfC_alarm (c : IrrC) : (irrOfC c).alarm = c.alarm.map fun a => { action := a.action, alarm := a.alarm, memberID := a.memberID } := rfl
 theorem irrOfC_leaseCheckpoint (c : IrrC) : (irrOfC c).leaseCheckpoint = c.leaseCheckpoint.map fun l => l.checkpoints.map fun k => { id := k.id, remainingTTL := k.remainingTTL } := rfl
+theorem irrOfC_leaseRevokeClaim (c : IrrC) : (irrOfC c).leaseRevokeClaim = c.leaseRevokeClaim := rfl
+theorem irrOfC_leasePrimary (c : IrrC) : (irrOfC c).leasePrimary = c.leasePrimary.map LeasePrimaryReqC.id := rfl
 theorem irrOfC_authEnable (c : IrrC) : (irrOfC c).authEnable = c.authEnable.isSome := rfl
 theorem irrOfC_authDisable (c : IrrC) : (irrOfC c).authDisable = c.authDisable.isSome := rfl
 theorem irrOfC_authStatus (c : IrrC) : (irrOfC c).authStatus = c.authStatus.isSome := rfl

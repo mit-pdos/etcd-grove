@@ -124,10 +124,14 @@ theorem txn.checkTxn_strong
           (txn.txnLeased t → ¬ (txn.PathsIgnOk (mvcc.stateAfter σ.log)
             (t.branch (txn.txnOk (mvcc.stateAfter σ.log) t)) ∧ txn.PathsLeaseOk (mvcc.stateAfter σ.log) Lv
             (t.branch (txn.txnOk (mvcc.stateAfter σ.log) t))))⌝ ∗ txn.checkErrIs err ∗
+          (txn.errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrKeyNotFound err -∗
+            ⌜¬ txn.PathsIgnOk (mvcc.stateAfter σ.log) (t.branch (txn.txnOk (mvcc.stateAfter σ.log) t))⌝) ∗
           (⌜txn.txnReadonly t = true⌝ → txn.checkRoErrIs err))) }} := by
   intro tw γ trace te σ rt t le γl pl rest Lv I lu wn
   iloeb as IH generalizing %rt %t %pl %rest
   wp_start as ⟨%Htr, Htx, Htrc, %Hreach, #Hrt, #Hle, Hu, #Hpl, %Hlu⟩
+  ihave #Pt : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.txn $$ []
+  · iPkgInit
   iunfold txn.txnRequestIs at Hrt
   icases Hrt with ⟨%Hrtn, Hrt⟩
   iunfold txn.txnFieldsIs at Hrt
@@ -244,6 +248,12 @@ theorem txn.checkTxn_strong
         · iunfold txn.checkErrIs
           iright; iright; ileft
           iexists ef; iframe Hef; ipureintro; rfl
+        isplitr
+        · -- (#90) a range's error is not key-not-found's
+          iintro #Hk
+          ihave %h := txn.notKnf_mvcc ef $$ Pt [] Hk
+          · ileft; iexact Hef
+          exact h.elim
         iintro -
         iunfold txn.checkRoErrIs
         ileft
@@ -261,6 +271,12 @@ theorem txn.checkTxn_strong
         · iunfold txn.checkErrIs
           iright; iright; iright
           iexists ec; iframe Hec; ipureintro; rfl
+        isplitr
+        · -- (#90) a range's error is not key-not-found's
+          iintro #Hk
+          ihave %h := txn.notKnf_mvcc ec $$ Pt [] Hk
+          · iright; iexact Hec
+          exact h.elim
         iintro -
         iunfold txn.checkRoErrIs
         iright
@@ -328,11 +344,20 @@ theorem txn.checkTxn_strong
                 (txn.pathsLeaseOk_get s0 Lv ops i _ hop hig.2)).resolve_left Hne.1)
             | (have := txn.putTxnOp_ign_isSome s0 o (txn.pathsIgnOk_get s0 ops i _ hop hig.1) Hne.1
                rw [Hne.2] at this; cases this)
-        isplitr; rotate_left
-        · iintro %hro; rw [hnro] at hro; cases hro
-        iunfold txn.checkErrIs
-      · ileft; iexact He
-      · iright; ileft; iexact He
+        isplitr
+        · iunfold txn.checkErrIs
+          first | (ileft; iexact He) | (iright; ileft; iexact He)
+        isplitr
+        · -- (#90) key-not-found's error only from the put's previous-key check, which failed
+          iintro #Hk
+          first
+            | (ihave %h := txn.notKnf_lnf _ $$ Pt He Hk
+               exact h.elim)
+            | (ipureintro
+               intro hig
+               have := txn.putTxnOp_ign_isSome s0 o (txn.pathsIgnOk_get s0 ops i _ hop hig) Hne.1
+               rw [Hne.2] at this; cases this)
+        iintro %hro; rw [hnro] at hro; cases hro
     · -- a delete: no check
       subst Hopk
       wp_auto
@@ -404,7 +429,7 @@ theorem txn.checkTxn_strong
       rw [hL]
       have hnc : (txn.nestedCount s0 tn : Int) + 1 ≤ sint.Z pv.len := by omega
       have hlen63 : sint.Z pv.len < 2 ^ 63 := by unfold sint.Z; have := BitVec.toInt_lt (x := pv.len); omega
-      icases Hres with (⟨⟨%He, %Hn, %Hig⟩, #Hls'⟩ | ⟨⟨%He, %Hn, %Hnp⟩, #Herr⟩)
+      icases Hres with (⟨⟨%He, %Hn, %Hig⟩, #Hls'⟩ | ⟨⟨%He, %Hn, %Hnp⟩, Herr⟩)
       · subst He Hn
         have hsum : W64 (txn.nestedCount s0 tn : Int) + W64 1 = W64 (L.length : Int) := by
           rw [hLlen]; word
@@ -475,8 +500,17 @@ theorem txn.checkTxn_strong
               rw [txn.pathIgnOk_txn_ct, htn] at this; exact this
             · have := txn.pathsLeaseOk_get s0 Lv ops i _ hop hig.2
               rw [txn.pathLeaseOk_txn_ct, htn] at this; exact this
-          icases Herr with ⟨#Herr, -⟩
+          icases Herr with ⟨#Herr, Hkn, -⟩
           iframe Herr
+          isplitl [Hkn]
+          · -- (#90) the nested transaction's key-not-found fact, for the enclosing path
+            iintro #Hk
+            ihave %h := Hkn $$ Hk
+            ipureintro
+            intro hig
+            apply h
+            have := txn.pathsIgnOk_get s0 ops i _ hop hig
+            rw [txn.pathIgnOk_txn_ct, htn] at this; exact this
           iintro %hro; rw [hnro] at hro; cases hro
   · rw [decide_eq_false Hif]
     simp only [Bool.false_eq_true, ↓reduceIte]

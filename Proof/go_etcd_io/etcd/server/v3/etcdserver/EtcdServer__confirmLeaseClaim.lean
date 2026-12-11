@@ -1,0 +1,109 @@
+/-
+Proof of `Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__confirmLeaseClaim.lean` (lease timing S5
+stage B, #90, 2026-12-06; the first slice, safety): a fresh read (at the server's context, inside
+`leaseFreshRead` since `lease-fix4`), the claim checks, and the `Swap` of a fresh confirmation, whose `done` is a
+fresh close-once channel with its close token, into `leaseConf`: the old confirmation's token comes
+out of the invariant with it, and pays its one `close(old.done)` (`lease.wp_once_close`), so no channel
+is closed twice. Lean-first.
+-/
+module
+
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__confirmLeaseClaim
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__leaseFreshRead
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__LeaseClaimCurrent
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeasePrimaryOps
+public import Proof.go_etcd_io.etcd.server.v3.lease.LessorLemmas
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+set_option synthInstance.maxSize 4096
+set_option synthInstance.maxHeartbeats 400000
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+
+open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver
+
+section proof
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+set_option maxHeartbeats 2000000 in
+theorem EtcdServer.confirmLeaseClaim.wp_proof
+    (hFR : EtcdServer.leaseFreshRead.spec (GF := GF) (hG := hG))
+    (hLC : EtcdServer.LeaseClaimCurrent.spec (GF := GF) (hG := hG)) :
+    EtcdServer.confirmLeaseClaim.spec (GF := GF) (hG := hG) := by
+  intro s E γr et tm claim au
+  wp_start as ⟨#Hr, #Het, #Htm, Hrrd⟩
+  ihave ⟨#Hci, #Hcf⟩ := isServerReadM_leasePrimary _ _ _ _ $$ Hr
+  wp_auto
+  wp_apply hFR s E γr et tm _ $$ [Hrrd] as %c %err ⟨Hrrd, -⟩
+  · iframe #; iframe Hrrd
+  (try wp_auto)
+  cases err with
+  | ok ei =>
+    (try wp_auto)
+    iapply HΦ
+    iexact Hrrd
+  | nil =>
+    (try wp_auto)
+    wp_apply hLC s E.γcl claim none $$ [] as %cur -
+    · iframe #; (try (iunfold claimHalfOpt; itrivial))
+    (try wp_auto)
+    cases cur with
+    | false =>
+      (try wp_auto)
+      iapply HΦ
+      iexact Hrrd
+    | true =>
+      (try wp_auto)
+      wp_apply (srvClaimMine_wp_load s E.γcl) $$ [] as %m -
+      · iframe #
+      (try wp_auto)
+      -- `s.leaseClaimMine.Load() != claim`: the return, or the confirmation
+      wp_if_destruct
+      all_goals first
+        | ((try wp_auto); iapply HΦ; iexact Hrrd; done)
+        | skip
+      -- the fresh confirmation: its `done` a close-once channel with its token
+      wp_apply +noauto chan.wp_make1 (V := Unit) as %dc %γc ⟨#Hch, -, Hown⟩
+      imod (token_alloc (GF := GF)) with ⟨%γt, Htok⟩
+      imod (inv_alloc lease.onceChanN ⊤ (lease.onceChanInv γc γt)) $$ [Hown] with #Hoi
+      · inext; iunfold lease.onceChanInv; iexists .Idle; dsimp only; iframe Hown
+      ihave #Hrecv : lease.onceRecv (GF := GF) dc γt $$ []
+      · iunfold lease.onceRecv; iexists γc; iframe Hch Hoi
+      -- `wp_auto` allocates the confirmation (`«$a0_ptr»`)
+      wp_auto_lc 2
+      ipersist «$a0»
+      ihave Hnew : confPtrOk (GF := GF) «$a0_ptr» $$ [Htok]
+      · iunfold confPtrOk; iright; iexists _, γt; iframe «$a0» Htok; iexact Hrecv
+      (try wp_auto)
+      wp_apply (srvLeaseConf_wp_swap s «$a0_ptr») $$ [Hlc1 Hlc2 Hnew] as %old Hold
+      · iframe #; iframe Hlc1 Hlc2 Hnew
+      (try wp_auto)
+      iunfold confPtrOk at Hold
+      icases Hold with (%Hnil | ⟨%oc, %γo, #Ho, #Hor, Hot⟩)
+      · subst Hnil
+        (try wp_auto)
+        iapply HΦ
+        iexact Hrrd
+      ihave ⟨Ho2, %Honn⟩ := typedPointsto_not_null_dup _ _ _ $$ Ho
+      iStructNamed Ho2
+      -- `if old != nil`: it is not (`Honn`)
+      simp only [show decide (old = null) = false from decide_eq_false Honn, Bool.not_false]
+      (try wp_auto)
+      wp_apply (lease.wp_once_close oc.done' γo) $$ [$Hor $Hot]
+      (try wp_auto)
+      iapply HΦ
+      iexact Hrrd
+
+end proof
+
+end EtcdGrove
+end Perennial

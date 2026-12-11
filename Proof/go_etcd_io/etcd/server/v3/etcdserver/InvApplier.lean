@@ -47,6 +47,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVKeys
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CindexBackend
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVStoreCore
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WinTieApply
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvLeasePrimary
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvLink
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WinTieChan
 
@@ -163,13 +164,32 @@ theorem entryOk_of_shape [GooseExts] (lm : lease.Mode) (x : apply.ApplyKV) (m : 
     exact Or.inr ⟨rq, hdec, hid,
       hsh.2 x.log (rqSmall_of_small x.log rq hl hc (hk ht hdn rq hdec)), hsh.1 _⟩
 
-/-- **What `applyEntryNormal` does to the KV** with the normal entry `m` (`v3`: above `ci`): no
-data, nothing (`skipped`); else its decoded request through `apply.Apply` (`applyStep`). -/
-def entryStep (m : EntryModel) (v3 : Bool) (x x' : apply.ApplyKV) (out : apply.ApplyOut) :
+/-- **The apply thread's claims through a batch** after the applied log `A`: before the batch's entries `p`,
+`srvClaimM` of `A ++ p` (`entriesStep`'s claims in `apply`'s, `applyEntries`' and `applyAll`'s specs). -/
+def srvClaimsM [GooseExts] (γr : ReadNames) (A : List EntryModel) (p : List EntryModel) : w64 :=
+  srvClaimM γr (A ++ p)
+
+/-- **What `applyEntryNormal` does to the KV** with the normal entry `m` (`v3`: above `ci`) at the apply
+thread's lease-primary claim `cl` (ledger 2026-12-07: `srvClaimM` of the applied log): no data, nothing
+(`skipped`); else its decoded request through `apply.Apply` (`applyStepCl cl`: `applyStep`, but a claimed
+revocation `cl` supersedes, skipped; without `v3`, or with claim `0`, `applyStep` at every claim,
+`apply.applyStepCl_v3false`, `apply.applyStepCl_claim0`). -/
+def entryStep (cl : w64) (m : EntryModel) (v3 : Bool) (x x' : apply.ApplyKV) (out : apply.ApplyOut) :
     Prop :=
   if m.data = [] then x' = x ∧ out = .skipped
   else ∃ rq id, apply.irrDecode m.data = some rq ∧ apply.irrId rq = some id ∧
-    apply.applyStep rq v3 x x' out
+    apply.applyStepCl cl rq v3 x x' out
+
+/-- Without `v3` the claim does not matter. -/
+theorem entryStep_false_cl (cl cl' : w64) (m : EntryModel) (x x' : apply.ApplyKV) (out : apply.ApplyOut)
+    (h : entryStep cl m false x x' out) : entryStep cl' m false x x' out := by
+  unfold entryStep at h ⊢
+  by_cases hn : m.data = []
+  · rw [if_pos hn] at h ⊢; exact h
+  · rw [if_neg hn] at h ⊢
+    obtain ⟨rq, id, hd, hi, hs⟩ := h
+    rw [apply.applyStepCl_v3false] at hs
+    exact ⟨rq, id, hd, hi, by rw [apply.applyStepCl_v3false]; exact hs⟩
 
 /-- The backend's outcome extends the log (2026-10-14, unit C2a). -/
 theorem backendStep_prefix (rq : apply.IRRModel) (log : mvcc.Log) (o : apply.Outcome)
@@ -245,38 +265,47 @@ theorem applyStep_prefix (rq : apply.IRRModel) (v3 : Bool) (x x' : apply.ApplyKV
       · exact chainStep_prefix _ rq x.log o hd
       · rw [hd]; exact List.prefix_refl _
 
+/-- `applyStep_prefix` at a claim: a skip keeps the log (ledger 2026-12-07). -/
+theorem applyStepCl_prefix (cl : w64) (rq : apply.IRRModel) (v3 : Bool) (x x' : apply.ApplyKV)
+    (out : apply.ApplyOut) (h : apply.applyStepCl cl rq v3 x x' out) : x.log <+: x'.log := by
+  rcases apply.applyStepCl_or h with h | h
+  · exact applyStep_prefix rq v3 x x' out h
+  · rw [h]; exact List.prefix_refl _
+
 /-- **What `apply` does to the KV with one entry** of a batch that starts at the consistent
-index `c`: a normal entry by `entryStep`, with `v3` iff it is above `c` (an entry at or below is
-replayed, `ApplyV2storeOnly`); a conf change leaves the KV. -/
-def batchStep (c : w64) (m : EntryModel) (x x' : apply.ApplyKV) : Prop :=
-  if m.typ = W32 0 then ∃ out, entryStep m (decide (uint.Z c < uint.Z m.index)) x x' out
+index `c`, at the apply thread's lease-primary claim `cl` (ledger 2026-12-07): a normal entry by `entryStep`,
+with `v3` iff it is above `c` (an entry at or below is replayed, `ApplyV2storeOnly`); a conf change leaves the
+KV. -/
+def batchStep (c cl : w64) (m : EntryModel) (x x' : apply.ApplyKV) : Prop :=
+  if m.typ = W32 0 then ∃ out, entryStep cl m (decide (uint.Z c < uint.Z m.index)) x x' out
   else x' = x
 
 /-- **What a batch does to the KV** from the consistent index `c`: the entries' `batchStep`s in
-order (a relation: `applyStep` is). -/
-def entriesStep (c : w64) : List EntryModel → apply.ApplyKV → apply.ApplyKV → Prop
-  | [], x, x' => x' = x
-  | m :: ms, x, x' => ∃ x1, batchStep c m x x1 ∧ entriesStep c ms x1 x'
+order (a relation: `applyStep` is), each at the apply thread's lease-primary claim `cf p` after the batch's
+entries `p` before it (ledger 2026-12-07; the specs' `cf p` is `srvClaimM` of the applied log and `p`). -/
+def entriesStep (c : w64) : (List EntryModel → w64) → List EntryModel → apply.ApplyKV → apply.ApplyKV → Prop
+  | _, [], x, x' => x' = x
+  | cf, m :: ms, x, x' => ∃ x1, batchStep c (cf []) m x x1 ∧ entriesStep c (fun p => cf (m :: p)) ms x1 x'
 
 /-- The entries of a batch above the applied index `ai` (those `applyEntries` hands to
 `apply`). -/
 def unapplied (ai : w64) (ms : List EntryModel) : List EntryModel :=
   ms.filter (fun m => decide (uint.Z ai < uint.Z m.index))
 
-theorem entriesStep_append (c : w64) (l : List EntryModel) (m : EntryModel)
-    (x x1 x2 : apply.ApplyKV) (h1 : entriesStep c l x x1) (h2 : batchStep c m x1 x2) :
-    entriesStep c (l ++ [m]) x x2 := by
-  induction l generalizing x with
+theorem entriesStep_append (c : w64) (cf : List EntryModel → w64) (l : List EntryModel) (m : EntryModel)
+    (x x1 x2 : apply.ApplyKV) (h1 : entriesStep c cf l x x1) (h2 : batchStep c (cf l) m x1 x2) :
+    entriesStep c cf (l ++ [m]) x x2 := by
+  induction l generalizing x cf with
   | nil => simp only [entriesStep] at h1; subst h1; exact ⟨x2, h2, rfl⟩
   | cons m' l ih =>
     obtain ⟨y, hy, hl⟩ := h1
-    exact ⟨y, hy, ih y hl⟩
+    exact ⟨y, hy, ih (fun p => cf (m' :: p)) y hl h2⟩
 
-theorem entriesStep_take_succ (c : w64) (ms : List EntryModel) (j : Nat) (m : EntryModel)
-    (x xj x1 : apply.ApplyKV) (hm : ms[j]? = some m) (h1 : entriesStep c (ms.take j) x xj)
-    (h2 : batchStep c m xj x1) : entriesStep c (ms.take (j + 1)) x x1 := by
+theorem entriesStep_take_succ (c : w64) (cf : List EntryModel → w64) (ms : List EntryModel) (j : Nat)
+    (m : EntryModel) (x xj x1 : apply.ApplyKV) (hm : ms[j]? = some m) (h1 : entriesStep c cf (ms.take j) x xj)
+    (h2 : batchStep c (cf (ms.take j)) m xj x1) : entriesStep c cf (ms.take (j + 1)) x x1 := by
   rw [List.take_add_one, hm, Option.toList_some]
-  exact entriesStep_append c _ m x xj x1 h1 h2
+  exact entriesStep_append c cf _ m x xj x1 h1 h2
 
 /-- The entries above `ai` of a batch whose indices count up from `b`: those from the offset
 `ai + 1 - b` on. -/
@@ -302,17 +331,17 @@ theorem unapplied_eq_drop (ai : w64) (ms : List EntryModel) (b : Int)
       rfl
 
 /-- **The trace of a batch**: the states a run of `entriesStep` passes through. -/
-theorem entriesStep_trace (c : w64) (ms : List EntryModel) (x x' : apply.ApplyKV)
-    (h : entriesStep c ms x x') :
+theorem entriesStep_trace (c : w64) (cf : List EntryModel → w64) (ms : List EntryModel) (x x' : apply.ApplyKV)
+    (h : entriesStep c cf ms x x') :
     ∃ xs : List apply.ApplyKV, xs.length = ms.length + 1 ∧ xs[0]? = some x ∧
       xs[ms.length]? = some x' ∧
       ∀ (n : Nat) (m : EntryModel) (y y' : apply.ApplyKV), ms[n]? = some m →
-        xs[n]? = some y → xs[n + 1]? = some y' → batchStep c m y y' := by
-  induction ms generalizing x with
+        xs[n]? = some y → xs[n + 1]? = some y' → batchStep c (cf (ms.take n)) m y y' := by
+  induction ms generalizing x cf with
   | nil => simp only [entriesStep] at h; subst h; exact ⟨[x'], rfl, rfl, rfl, by simp⟩
   | cons m ms ih =>
     obtain ⟨x1, h1, hr⟩ := h
-    obtain ⟨xs, hl, h0, hL, hs⟩ := ih x1 hr
+    obtain ⟨xs, hl, h0, hL, hs⟩ := ih (fun p => cf (m :: p)) x1 hr
     refine ⟨x :: xs, by simp [hl], rfl, by simpa using hL, ?_⟩
     intro n m' y y' hm hy hy'
     cases n with
@@ -665,6 +694,40 @@ theorem srvGrantGuard_expired_off (lg on : Bool) (ls : GoSlice) :
   · rfl
   · exact absurd (Hg.2 h) Hnx
 
+/-- (Lease stage B, #90 ruling 1 (b), ledger 2026-12-08) **The server's lessor's saved predicates** (persistent): `W`,
+`Wp`, `Wg` all trivial, as `NewServer`/`NewServerR` pass them to `NewLessor` (ruling 1: trivial at the server until its
+ghost exists). -/
+abbrev srvWPins (γl : GName) : IProp GF :=
+  lease.lessorTimePins γl (fun _ _ _ => iprop(True)) (fun _ _ _ => iprop(True)) (fun _ _ _ => iprop(True))
+
+/-- At the server's pins, `Wg` holds of every id at every epoch. -/
+theorem srvWPins_wg (γl : GName) (id : w64) (ε : Nat) : srvWPins (GF := GF) γl ⊢ lease.lessorWg γl id ε := by
+  unfold srvWPins lease.lessorTimePins lease.lessorWg lease.lessorWv
+  iintro #Hp
+  icases Hp with ⟨%γt, #Hpin, #Hsv⟩
+  iexists γt, (lease.wvPred (GF := GF) (fun _ _ _ => iprop(True)) (fun _ _ _ => iprop(True))
+    (fun _ _ _ => iprop(True)))
+  iframe Hpin Hsv
+  isplitr
+  · ipureintro; intro _ _ _ _ _; exact .rfl
+  rw [show lease.wvPred (GF := GF) (fun _ _ _ => iprop(True)) (fun _ _ _ => iprop(True))
+    (fun _ _ _ => iprop(True)) (2, γl, [id], ε) = iprop(True) from rfl]
+  imodintro; ipureintro; trivial
+
+/-- (Lease stage B, #90 ruling 1, ledger 2026-12-08) **The apply thread's half of the lessor `l`'s epoch**, at `ε`
+(exclusive): `l` is the real lessor at `lp`, of ghost name `γl` (`lease.lessorInv`), and the half `lease.epochHalf γl ε`.
+It names its `γl` (`lessorOk`'s is existential, and nothing ties a lessor's location to one name), so `lessorOk`'s
+`Promote` triple takes it whole and moves it to `ε + 1` (`lease.lessor.Promote.spec`; since r46 to the ghost `n > ε` it is given). (Ruling 1 (b)) With the server's
+trivial pins (`srvWPins`), from which the grant's payload `Wg` (`srvLeLend`). -/
+def lessorEpoch (l : GoInterface) (γl : GName) (ε : Nat) : IProp GF :=
+  iprop(∃ lp : Loc, ⌜l = lease.lessorIface lp⌝ ∗ lease.lessorInv lp γl ∗ lease.epochHalf γl ε ∗ srvWPins γl)
+
+/-- (#90 r36, ledger 2026-12-09 r36) `lessorEpoch l γl ε` when the caller has one (`some (γl, ε)`), nothing otherwise:
+what `lessorOk`'s `Demote` triple and `leaseDemote` lend. -/
+def lessorEpochO (l : GoInterface) : Option (GName × Nat) → IProp GF
+  | none => iprop(True)
+  | some (γl, ε) => lessorEpoch l γl ε
+
 /-- `l` is a `lease.Lessor` whose `Promote` returns (in memory: no backend writes), on a thread
 holding its token (`threadTok`, given back; prove-ps2-promote, 2026-11-21: the real `Promote`'s sort
 and `Remaining()` borrow reader slots of the leases' `expiryMu` with its level 0); and
@@ -677,16 +740,30 @@ refute), each refuting `lease.leasesNoExpiry`. The lessor's `expiredC` at the se
 D19n a bag with no logical content, which `run` passed to the names-only `revokeExpiredLeases`. A
 trust-boundary contract (the lessor is names-only), derived of the real lessor
 (`lessorOk_of_lessorInv`). The server's field predicates hold it at the environment's grant flag
-and auth mode (`E.lg`, `E.authMode.isOn`). -/
+and the deployment's auth setting (`E.lg`, `ρ.kv.au`; no-mode N3 m5a). (Lease timing S5 stage B, 2026-12-06, ledger "`lessorOk`: the
+real lessor behind it") And the real lessor behind the interface, with its reader pool (`lease.lessorInv`,
+`lease.lessorRdPool`): `revokeExpiredLease`'s `Lookup(id)` and `Remaining()`, which borrow a reader slot of
+the lessor's lock and of the lease's with a thread token's level 0. (Lease stage B, #90 ruling 1, ledger 2026-12-08)
+`Promote` takes the apply thread's half of the lessor's epoch (`lessorEpoch l γl ε`) and gives it back at `ε + 1`.
+(Lease stage B step 4, #90 r21, ledger 2026-12-09) And a non-negative extension (`lease.lessor.Promote.spec`'s);
+(#90 r41, ledger 2026-12-09 r41) at most `config.leaseDMax` (`lease.promoteDMax`; `leasePromote`'s `config.leaseD_range`).
+(#90 r36, ledger 2026-12-09 r36) `Demote` lends the apply thread's epoch half when the caller has it (`lessorEpochO`),
+and then that epoch ended (`lease.lessor.Demote.spec`'s `epochEnded`): what `applySnapshot` gives `Recover`.
+(#90 r46, ledger 2026-12-09 r46) `Promote` moves the epoch to a ghost `n > ε` (the claim number), not `ε + 1`. -/
 def lessorOk (lg on : Bool) (l : GoInterface) : IProp GF :=
   iprop(∃ li : GoInterfaceOk, ⌜l = GoInterface.ok li⌝ ∗
-    □ (∀ d : w64,
-      {{ threadTok }} (App (Val #(methods li.ty go!"Promote" li.v)) (Val #d)) {{ RET #(); threadTok }}) ∗
-    □ ({{ True }} (App (Val #(methods li.ty go!"Demote" li.v)) (Val #())) {{ RET #(); True }}) ∗
+    □ (∀ (d : w64) (γl : GName) (ε n : Nat),
+      {{ threadTok ∗ lessorEpoch l γl ε ∗ ⌜ε < n⌝ ∗ ⌜0 ≤ sint.Z d ∧ sint.Z d ≤ config.leaseDMax⌝ }}
+        (App (Val #(methods li.ty go!"Promote" li.v)) (Val #d))
+      {{ RET #(); threadTok ∗ lessorEpoch l γl n }}) ∗
+    □ (∀ oγ : Option (GName × Nat), {{ lessorEpochO l oγ }} (App (Val #(methods li.ty go!"Demote" li.v)) (Val #()))
+      {{ RET #(); lessorEpochO l oγ ∗ ∀ (γl : GName) (ε : Nat), ⌜oγ = some (γl, ε)⌝ -∗ lease.epochEnded γl ε }}) ∗
     □ ({{ True }} (App (Val #(methods li.ty go!"ExpiredLeasesC" li.v)) (Val #()))
       {{ (c : GoChan), RET #c; ∃ γc : ChanNames,
         isChanBag γc c (V := GoSlice) (fun ls => iprop(⌜¬ lease.leasesNoExpiry⌝ ∗
-          lease.expiredLeases (srvGrantGuard lg on) ls)) }}))
+          lease.expiredLeases (srvGrantGuard lg on) ls)) }}) ∗
+    (∃ (lp : Loc) (γl : GName), ⌜li = interface.mk (go.GoType.PointerType go_etcd_io.etcd.server.v3.lease.lessor.ty) #lp⌝ ∗
+      lease.lessorInv lp γl ∗ lease.lessorRdPool γl ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝))
 
 instance lessorOk_persistent (lg on : Bool) (l : GoInterface) :
     Persistent (lessorOk (GF := GF) lg on l) := by
@@ -721,6 +798,160 @@ def srvCiC (γ : ApplyNames) (ci : Loc) (C : IProp GF) (x : w64) : Prop :=
     C = iprop(applyThread γ st ∗ applyBackend γ ci b ∗ ciRaftTerm γ.ci rt) ∧ st.pending = false ∧
       stLoaded γ st = st ∧ x = ciEff γ st.k
 
+/-- The real backend `be` as the server's `s.be` holds it. -/
+abbrev srvBeIface (be : Loc) : GoInterface :=
+  interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #be
+
+/-- **What a reader of `s.be` knows of the backend `d`** (persistent; D22 receiver epochs, S7b,
+2026-10-23): its contract at the store's late-bound writer resource and some hooks' resource
+(`backend.isBackend`), what the storage-version monitor writes it through. True of every backend
+the server ever holds, so it is kept in `s.bemu`'s lock invariant with the field (`bemuP`). (The
+backend-model predicate stage, part 2, 2026-12-05) And its hook values' bit at `true` (`hvV`: every
+open is of data holding the protocol's meta keys, `KBReal_hvWfD_of_metaIs`), what `StorageVersion`'s
+read of the consistent index and term needs; and the backend's pool of reader slots (`rdPool`,
+persistent), from which a reader of `s.bemu` checks out its slot with its thread token. (mrm-noax,
+2026-12-05, coordinator-E #50 7433436655) With the members buckets never claimed (`backend.rbNoClaim`, persistent:
+every write to them goes through the batch transaction, so no Go code needs their claim) and in its table: what
+`MustReadMembersFromBackend`'s read takes (`ValidateConfigurationChange`'s, `Recover`'s). -/
+def srvBeRO (d : mvcc.KBReal) : IProp GF :=
+  iprop(∃ (gx : GName) (Pk : IProp GF), backend.isBackend d.γB d.P (mvccW gx) Pk d.be ∗
+    backend.hvV d.γB true ∗ backend.rdPool d.γB d.P d.be ∗
+    backend.rbNoClaim d.γB d.P membership.memberBkts ∗
+    ⌜d.P.has mvcc.membersBI ∧ d.P.has mvcc.membersRemovedBI⌝)
+
+/-- The apply thread's reader pool holds the backend's (persistent) pool of reader slots. -/
+theorem bkRPool_rdPool (γ : backend.BNames) (P : backend.BParams) (b : Loc) :
+    backend.bkRPool (GF := GF) γ P b ⊢ backend.bkRPool γ P b ∗ backend.rdPool γ P b := by
+  unfold backend.bkRPool
+  iintro ⟨#Hp, Hs⟩
+  isplitl [Hs]
+  · isplitr
+    · iexact Hp
+    · iexact Hs
+  · iexact Hp
+
+instance srvBeRO_persistent (d : mvcc.KBReal) : Persistent (srvBeRO (GF := GF) d) := by
+  unfold srvBeRO; infer_instance
+
+/-- `s.bemu`'s lock invariant at fraction `q`: `s.be` at half the fraction, holding the real
+backend `d`, the current backend's ghost variable `γbe` at `d` at half the fraction, and
+`d`'s persistent facts (`srvBeRO`). (D22 receiver epochs, S7b, 2026-10-23: the other half of `s.be`
+and a quarter of `γbe` are the apply thread's, `srvBeOwn`, a quarter of `γbe` the write budget's,
+`srvWTPool`; `applySnapshot` holds all of them to swap the backend. Until then (D19i part 2) the
+other half of `s.be` was `↦□`, `NewServer`'s, so the backend was known for good, which
+`applySnapshot`'s store refutes.) (Strict M1, 2026-11-06: the backend a `mvcc.KBReal`, the ghost
+variable at its key `bkKey d`, as `srvBeOwn`.) (2026-12-05, `/version`'s item 1, coordinator-E #85 7428312886 and
+7434353006) And `d`'s open share at the fraction (`bOpen d.γB (QpMul q rdOpen)`, one of the backend's pool's shares,
+`bkRPool_intro`'s), for a reader's read transaction (`StorageVersion`'s, stage C); or, once `Cleanup` closed `d`
+under the write side, the closed case: the live flag `γlv` at `true` (persistent), which a part of the flag at
+`false` refutes (the apply thread holds it whole until the stop, `srvBeOwn`; stage C lends parts to `StorageVersion`'s
+callers). The option B of coordinator-E's #85 7434609142. -/
+def bemuP (s : Loc) (γbe γlv : GName) (q : Qp) : IProp GF :=
+  iprop(∃ d : mvcc.KBReal, srvBeAddr s ↦{DFrac.own q.half} srvBeIface d.be ∗
+    dghostVar γbe (DFrac.own q.half) (bkKey d) ∗ srvBeRO d ∗
+    (backend.bOpen d.γB (QpMul q backend.rdOpen) ∨ dghostVar γlv DFrac.discard true))
+
+/-- **A reader slot of `s.bemu`** at its lock invariant over the current backend's ghost variable
+`γbe` (D22 receiver epochs, S7b: the apply thread's, for `Backend` and, for `applySnapshot`, the
+lock's write side; the storage-version monitor's, `srvSVRes`). (2026-12-05) And the live flag `γlv`. -/
+def srvBemuReaderAt (s : Loc) (γbe γlv : GName) : IProp GF :=
+  sync.ownRWMutex (srvBemuAddr s) (bemuP s γbe γlv)
+
+/-- (Lease timing S5 stage B, the claim tie's ghost, ledger 2026-12-07) **The server's lease-primary facts**
+(persistent): the claim fields at the claim ghost `γcl` (`srvLeaseClaimInv`), the confirmation fields
+(`srvLeaseConfInv`), the lessor (`lessorOk` at the grant flag `lg` and some auth setting `on`: since the no-mode
+N3 m5a the server's fields hold it at the deployment's `ρ.kv.au`, which the environment does not name), the member
+id and the leader-check fields: what `ApplyLeasePrimary` reads beside the backend. -/
+def srvLeaseFacts (s : Loc) (γcl : GName) (lg : Bool) : IProp GF :=
+  iprop(∃ (l : GoInterface) (id : w64) (on : Bool), srvLeaseClaimInv s γcl ∗ srvLeaseConfInv s ∗
+    srvLessorAddr s ↦□ l ∗ lessorOk lg on l ∗ srvMemberIDAddr s ↦□ id ∗ srvLeadInv s)
+
+instance srvLeaseFacts_persistent (s : Loc) (γcl : GName) (lg : Bool) :
+    Persistent (srvLeaseFacts (GF := GF) s γcl lg) := by
+  unfold srvLeaseFacts; infer_instance
+
+/-- (the claim tie's ghost) **The server's lease-primary resource at the backend `B`** (the environment's
+`E.LR`, `srvLpFix`; what `apply.lrOwn` lends the `LeasePrimaryApplier`'s methods): the lease-primary facts, the
+apply thread's reader slot of `s.bemu` (`s.Backend()`), its thread token (the lessor's `Promote`) and its quarter
+of the current backend's ghost variable `γbe` at `B`'s key (`srvBeOwn`'s, which ties `s.Backend()` to `B`). -/
+def srvLR (s : Loc) (γcl γbe γlv : GName) (lg : Bool) (B : mvcc.KBReal) : IProp GF :=
+  iprop(srvLeaseFacts s γcl lg ∗ srvBemuReaderAt s γbe γlv ∗ threadTok ∗
+    dghostVar γbe (DFrac.own (1 : Qp).half.half) (bkKey B))
+
+/-- (Lease stage B, #90 ruling 1, ledger 2026-12-08) **The apply thread's half of the server's lessor's epoch**: the
+lessor field `l` and `lessorEpoch l γl ε` at some `ε`, at the lessor's name `γl`; the server's `E.LE` at the store's lessor
+name `mvcc.api.mvccLeases E.γ` (`srvLpFix`: the name `isApplyLessor`'s clauses use), which the apply thread keeps in its
+`apply.claimHalf`. (#90 r46, ledger 2026-12-09 r46) With the lessor's reader pool at that name (`lease.lessorRdPool`),
+which `leasePromote` puts in the own claim's tie (`claimMineTie`) for `revokeExpiredLease`. (#90 r47, ledger 2026-12-09
+r47) At the apply thread's latest claim `c` (`apply.claimHalf`'s), which bounds the epoch: `ε ≤ uint.nat c` (a promotion
+happens at a claim and raises the epoch to it, `Demote` keeps it, claims only grow, a restart starts at `0`), so that
+`ApplyLeasePrimary`'s promotion at the next claim `c + 1` raises the epoch to exactly that claim. -/
+def srvLessorEpoch (s : Loc) (γl : GName) (c : w64) : IProp GF :=
+  iprop(∃ (l : GoInterface) (ε : Nat), srvLessorAddr s ↦□ l ∗ lessorEpoch l γl ε ∗ lease.lessorRdPool γl ∗
+    ⌜ε ≤ uint.nat c⌝)
+
+/-- (the claim tie's ghost) **The environment's lease-primary resource is the server's** (`srvEnvOk`'s); (lease stage
+B, ruling 1, ledger 2026-12-08) and its lessor-epoch resource (`E.LE`, in `apply.claimHalf`) the server's
+`srvLessorEpoch` at the store's lessor name. A pair, so that a literal environment proves it by `rfl`. -/
+def srvLpFix (s : Loc) (E : apply.AEnv GF) : Prop :=
+  (E.LR, E.LE) = (srvLR s E.γcl E.γbe E.γlv E.lg, srvLessorEpoch s (mvcc.api.mvccLeases E.γ))
+
+/-- `srvLessorEpoch` from the lessor field, the lessor's invariant and its epoch half, at a claim `c` at least the
+epoch. -/
+theorem srvLessorEpoch_intro (s lp : Loc) (γl : GName) (ε : Nat) (c : w64) (hc : ε ≤ uint.nat c) :
+    srvLessorAddr s ↦□ lease.lessorIface lp ∗ lease.lessorInv (GF := GF) lp γl ∗ lease.epochHalf γl ε ∗
+      srvWPins γl ∗ lease.lessorRdPool γl ⊢ srvLessorEpoch s γl c := by
+  iintro ⟨#Hl, #Hinv, Heh, #Hpins, #Hpool⟩
+  iunfold srvLessorEpoch
+  iexists lease.lessorIface lp, ε
+  iframe Hl Hpool
+  isplitl
+  · iunfold lessorEpoch
+    iexists lp
+    iframe Hinv Heh Hpins
+    ipureintro; rfl
+  · ipureintro; exact hc
+
+/-- (Ruling 1 (b)) **The server's lessor-epoch resource lends its half** (`apply.leLend`'s body at `srvLessorEpoch`): the
+half at its epoch, `Wg` of every id there (`srvWPins_wg`), and back from the half at that epoch (#90 r47: which keeps
+the claim's bound). -/
+theorem srvLeLend (s : Loc) (γl : GName) :
+    ⊢ □ (∀ c : w64, srvLessorEpoch (GF := GF) s γl c -∗ ∃ ε : Nat, lease.epochHalf γl ε ∗
+      (∀ id : w64, lease.lessorWg γl id ε) ∗ (lease.epochHalf γl ε -∗ srvLessorEpoch s γl c)) := by
+  iintro !> %c Hse
+  iunfold srvLessorEpoch at Hse
+  icases Hse with ⟨%l, %ε, #Hl, Hep, #Hpool, %Hc⟩
+  iunfold lessorEpoch at Hep
+  icases Hep with ⟨%lp, %Hlp, #Hinv, Heh, #Hpins⟩
+  iexists ε
+  iframe Heh
+  isplitr
+  · iintro %id
+    iapply srvWPins_wg γl id ε $$ Hpins
+  iintro Heh'
+  iunfold srvLessorEpoch
+  iexists l, ε
+  iframe Hl Hpool
+  isplitl
+  · iunfold lessorEpoch
+    iexists lp
+    iframe Hinv Heh' Hpins
+    ipureintro; exact Hlp
+  · ipureintro; exact Hc
+
+theorem srvLpFix.lr {s : Loc} {E : apply.AEnv GF} (h : srvLpFix s E) : E.LR = srvLR s E.γcl E.γbe E.γlv E.lg :=
+  (Prod.mk.inj h).1
+
+theorem srvLpFix.le {s : Loc} {E : apply.AEnv GF} (h : srvLpFix s E) :
+    E.LE = srvLessorEpoch s (mvcc.api.mvccLeases E.γ) :=
+  (Prod.mk.inj h).2
+
+/-- (Ruling 1 (b)) **A server environment's `E.LE` lends its half** (`apply.leLend`, `backendOptsOk`'s). -/
+theorem srvLpFix.leLend {s : Loc} {E : apply.AEnv GF} (h : srvLpFix s E) : ⊢ apply.leLend (GF := GF) E := by
+  unfold apply.leLend
+  rw [h.le]
+  exact srvLeLend s _
+
 /-- The apply environment's threaded resources are the server's (D14i); (D22, 2026-10-23) its rest
 buckets' resource the backend's tracked buckets with the cluster `cl`'s in-memory members, its
 write right the tracked buckets' half (`srvRestOwn`, `srvRestRW`); (D22 receiver epochs, S7c,
@@ -743,13 +974,14 @@ lessor-window tie (`srvApi.winTieRes`, in `srvKVInvsOff`) holding the other quar
 the old one's parameters), which `applyConfChange`'s member save takes. (d6 §13.12.5, option A) The entry's target
 witness `E.NxT` is the chain's `E.Nx` (the default). (d6 round (B) B2, layer C) The apply thread's share of the
 store's state an eighth (the freed eighth the server's link's), and the target witness the server's (`srvNxT` at the raft
-names `γr` and the late slot `γw`). -/
+names `γr` and the late slot `γw`). (Lease timing S5 stage B, the claim tie's ghost, ledger 2026-12-07) The
+lease-primary resource `E.LR` the server's (`srvLpFix`). -/
 def srvEnvOk (s : Loc) (γ : ApplyNames) (ci : Loc) (E : apply.AEnv GF) (cl : Loc) (γr : SrvRaft) (γw : GName) : Prop :=
   E.FS = srvFS s ∧ E.ciC = srvCiC γ ci ∧
     (E.win = none ∧ E.stq = (1 : Qp).half.half.half ∧ E.NxT = srvNxT γr γw) ∧
     ∃ (γB : backend.BNames) (H : IProp GF), E.RO = srvRestOwnH E.authMode γB cl H ∧ E.RW = srvRestRWH γB H ∧
       ∃ (B : mvcc.KBReal) (al st lp : Loc), E.BkTie = srvBkTie B ∧ B.γB = γB ∧
-        H = srvObjsOn al st lp cl B.be ∧ B.P.has mvcc.membersBI
+        H = srvObjsOn al st lp cl B.be ∧ B.P.has mvcc.membersBI ∧ srvLpFix s E
 
 /-- The server's entry target witness is its chain witness (`srvEnvOk`). -/
 theorem srvEnvOk_nxT {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc} {γr : SrvRaft} {γw : GName}
@@ -776,7 +1008,11 @@ def srvBeHooked (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply
   iprop(∃ (B : mvcc.KBReal) (bh lgh : Loc) (gx : GName),
     ⌜E.BkTie = srvBkTie B ∧ ciKeys B.P ∧ storage.hooksParams B.P ∧
       E.Pk B = batchLockInv γ (metaTMR cl γ.ph B.γB B.P) ∧
-      γ.ph.bopn = B.γB.opn ∧ γ.ph.bcls = B.γB.cls⌝ ∗
+      γ.ph.bopn = B.γB.opn ∧ γ.ph.bcls = B.γB.cls ∧
+      -- (claim tie step 4, ledger 2026-12-08) the environment's claim-key ghost the backend's
+      E.γck = γ.ph.ck ∧
+      -- (G1(a) part 2, ledger 2026-12-08) the environment's open-value keys' flag the backend's
+      E.γok = B.γB.okf⌝ ∗
     structFieldRef EtcdServer go!"beHooks" s ↦□ bh ∗
     storage.isBackendHooks bh
       ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty, #ci⟩
@@ -801,7 +1037,20 @@ theorem srvBeHooked_names (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) 
   icases H with ⟨%B, %bh, %lgh, %gx, %Hp, -⟩
   iexists B
   ipureintro
-  exact ⟨Hp.1, Hp.2.2.2.2.1, Hp.2.2.2.2.2⟩
+  exact ⟨Hp.1, Hp.2.2.2.2.1, Hp.2.2.2.2.2.1⟩
+
+/-- (the claim tie's ghost) **What `NewUberApplier`'s wand takes to make the server the uber applier's
+`LeasePrimaryApplier`** (`apply.lpOk`; persistent): the package, the server's current backend with its hooks
+(`srvBeHooked`), the post-lock hook not nil, and the environment's lease-primary resource the server's
+(`srvLpFix`). -/
+def srvLpCtx (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF) : IProp GF :=
+  iprop(isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvBeHooked s γ ci cl E ∗
+    ⌜E.f ≠ func.nil ∧ srvLpFix s E⌝)
+
+instance srvLpCtx_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF) :
+    Persistent (srvLpCtx (GF := GF) s γ ci cl E) := by
+  unfold srvLpCtx; infer_instance
+
 
 /-- The server `s`'s fields hold `v`, with their contracts; the apply environment `E`'s batch
 lock has the protocol's invariant `batchLockInv γ TM` and runs the post-lock hook `v.hook`; its
@@ -824,7 +1073,9 @@ def srvFieldsAt (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : Meta
       srvLgMuAddr s ↦□ v.lgMu ∗ srvMemberIDAddr s ↦□ v.memberID ∗ srvLeadInv s ∗
       cfgElectionTicksAddr (srvCfgAddr s) ↦□ v.electionTicks ∗
       cfgTickMsAddr (srvCfgAddr s) ↦□ v.tickMs ∗
-      isNotifier v.firstCommit ∗ isAlarmStore v.alarmStore ∗ srvBeHooked s γ ci cl E Pf)
+      isNotifier v.firstCommit ∗ isAlarmStore v.alarmStore ∗ srvBeHooked s γ ci cl E Pf ∗
+      -- (lease timing S5 stage B, 2026-12-06) the claim fields (`InvLeasePrimary.lean`)
+      srvLeaseClaimInv s E.γcl)
 
 instance srvFieldsAt_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (v : SrvFields) (Pf : backend.Data → IProp GF) :
@@ -899,41 +1150,6 @@ theorem isServer_lm (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IPro
   iunfold srvKVInvsOff at Hk
   icases Hk with ⟨-, -, -, -, -, -, %hl, -⟩
   ipureintro; exact ⟨hr, hl⟩
-
-/-- The real backend `be` as the server's `s.be` holds it. -/
-abbrev srvBeIface (be : Loc) : GoInterface :=
-  interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #be
-
-/-- **What a reader of `s.be` knows of the backend `d`** (persistent; D22 receiver epochs, S7b,
-2026-10-23): its contract at the store's late-bound writer resource and some hooks' resource
-(`backend.isBackend`), what the storage-version monitor writes it through. True of every backend
-the server ever holds, so it is kept in `s.bemu`'s lock invariant with the field (`bemuP`). (The
-backend-model predicate stage, part 2, 2026-12-05) And its hook values' bit at `true` (`hvV`: every
-open is of data holding the protocol's meta keys, `KBReal_hvWfD_of_metaIs`), what `StorageVersion`'s
-read of the consistent index and term needs; and the backend's pool of reader slots (`rdPool`,
-persistent), from which a reader of `s.bemu` checks out its slot with its thread token. (mrm-noax,
-2026-12-05, coordinator-E #50 7433436655) With the members buckets never claimed (`backend.rbNoClaim`, persistent:
-every write to them goes through the batch transaction, so no Go code needs their claim) and in its table: what
-`MustReadMembersFromBackend`'s read takes (`ValidateConfigurationChange`'s, `Recover`'s). -/
-def srvBeRO (d : mvcc.KBReal) : IProp GF :=
-  iprop(∃ (gx : GName) (Pk : IProp GF), backend.isBackend d.γB d.P (mvccW gx) Pk d.be ∗
-    backend.hvV d.γB true ∗ backend.rdPool d.γB d.P d.be ∗
-    backend.rbNoClaim d.γB d.P membership.memberBkts ∗
-    ⌜d.P.has mvcc.membersBI ∧ d.P.has mvcc.membersRemovedBI⌝)
-
-/-- The apply thread's reader pool holds the backend's (persistent) pool of reader slots. -/
-theorem bkRPool_rdPool (γ : backend.BNames) (P : backend.BParams) (b : Loc) :
-    backend.bkRPool (GF := GF) γ P b ⊢ backend.bkRPool γ P b ∗ backend.rdPool γ P b := by
-  unfold backend.bkRPool
-  iintro ⟨#Hp, Hs⟩
-  isplitl [Hs]
-  · isplitr
-    · iexact Hp
-    · iexact Hs
-  · iexact Hp
-
-instance srvBeRO_persistent (d : mvcc.KBReal) : Persistent (srvBeRO (GF := GF) d) := by
-  unfold srvBeRO; infer_instance
 
 /-- (Sweep repairs 1, B4) **The server's backend's `ETCD_VERIFY` off** (`isBackend`'s; what
 `VerifyBackendConsistency` takes). -/

@@ -155,10 +155,10 @@ theorem apply.newApplierV3Backend.wp_proof
   isplitr
   · -- `LeaseGrant` (the lease-grant stage, 2.11)
     imodintro
-    iintro %r %rq %g %log %T %rs %U %Pre %Q %Post %info
+    iintro %r %rq %g %log %T %rs %U %cl %Pre %Q %Post %info
     imodintro
     iintro %Φ' ⟨Htt, Hpre⟩ HΦ'
-    iapply (hLeaseGrant E Ch p r rq g log T rs U Pre Q Post info) $$ [Hpre Htt] HΦ'
+    iapply (hLeaseGrant E Ch p r rq g log T rs U cl Pre Q Post info) $$ [Hpre Htt] HΦ'
     iframe Hpre Htt
     iframe #
   isplitr

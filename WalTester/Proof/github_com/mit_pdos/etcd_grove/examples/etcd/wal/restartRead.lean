@@ -311,9 +311,11 @@ theorem restartRead.wp_proof
     · iright; iexact Ht
   ihave #Htt : (⌜True⌝ ∨ WalFs.walTornI (W := W) (tWalDir e.area) 0 : IProp GF) $$ []
   · ileft; ipureintro; trivial
-  wp_apply (wp_readAll W e.R e.jr e.area (tWalDir e.area) go!"wal" w pr qp (1 : Qp).half
+  ihave Hhd : (if false = true then WalFs.walDecStopI (W := W) (tWalDir e.area) 0 else (True : IProp GF)) $$ []
+  · isimp only [Bool.false_eq_true, ↓reduceIte]; ipureintro; trivial
+  wp_apply (wp_readAll W false e.R e.jr e.area (tWalDir e.area) go!"wal" w pr qp (1 : Qp).half
       (fun dd => iprop(⌜dd = walOpenRaise pr dc⌝ ∗ tWalOwn γ (some (walOpenRaise pr dc)))) 0 True hia hca)
-      $$ [Hpath Hph Hopening Hwo]
+      $$ [Hpath Hph Hopening Hwo Hhd]
     as %mdp %hp %esl %err3 ⟨Hpath, Hph, %dd, ⟨%hdd, Hwo⟩, Hr3⟩
   · iframe; iframe #
     iapply au_frameComm
@@ -323,6 +325,7 @@ theorem restartRead.wp_proof
       (walOpenRaise pr) (walOpenRaise_self pr dc)
     iframe; iframe #
   subst hdd
+  isimp only [Bool.false_eq_true, ↓reduceIte] at Hr3
   icases Hr3 with (⟨%herr3, Hfail, -⟩ | ⟨%herr3, %-, %σ, %esL, %hra, #Hhs, #Hesl, #Hents, -, Hwf, #Hnm2, #Hsl2,
     #Hlen2, Hpw⟩)
   · -- the read failed: `Close`, then `Repair` once
@@ -368,10 +371,12 @@ theorem restartRead.wp_proof
     wp_auto
     ihave Hph2 := osCallPerm_congr _ hkw $$ Hph2
     ihave Hperm := osCallPerm_halfJoin _ 1 $$ Hph Hph2
-    wp_apply (wp_repair W lg e.R e.jr e.area (tWalDir e.area) go!"wal" qp
+    ihave Htt2 : (if false = true then WalFs.walDecStopI (W := W) (tWalDir e.area) 0 else (True : IProp GF)) $$ []
+    · isimp only [Bool.false_eq_true, ↓reduceIte]; ipureintro; trivial
+    wp_apply (wp_repair W false lg e.R e.jr e.area (tWalDir e.area) go!"wal" qp
         (fun od => iprop(⌜od = some (walOpenRaise pr dc)⌝ ∗ tWalOwn γ (some (walOpenRaise pr dc))))
-        0 hia hnm hca hpf) $$ [Hpath Hres Hperm Htok Hwo]
-      as %b ⟨Hpath, Hres, Hperm, Htok, %od, ⟨%hod, Hwo⟩⟩
+        0 hia hnm hca hpf) $$ [Hpath Hres Hperm Htok Hwo Htt2]
+      as %b ⟨Hpath, Hres, Hperm, Htok, ⟨%od, ⟨%hod, Hwo⟩⟩, -⟩
     · iframe; iframe #
       iapply au_frameComm
       iapply tInv_dirAu W e γ (some (walOpenRaise pr dc))

@@ -42,7 +42,7 @@ theorem repair_register (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString) 
     (habs : WalAbsD walCodec Mr d lay hj.cur) (hnd : (lay.segs.map (·.ino)).Nodup)
     (hsn : SegsNamed lay.segs hj.cur) (hgL : lay.segs.getLast? = some gL)
     (hSz : gL.om.size = gL.bs.length) (hRF : RepairFile walCodec (segImg gL) rs) (tg : Nat) (ctg : w32)
-    (htg : RepairEnd walCodec (segImg gL) rs tg ctg) :
+    (htgS : RepairEndS walCodec (segImg gL) rs tg ctg) :
     ⊢ walInv (L := hG.goose_localGS) (W := W) walCodec Mr R jr r -∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ walDirKey (W := W) dir (incOf I dir) lay.j X -∗
       walLockedTokI (W := W) I -∗ osNames (L := hG.goose_localGS) lay.j (.except X) (DFrac.own (1 : Qp).half) hj -∗
@@ -59,6 +59,7 @@ theorem repair_register (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString) 
         tailVar (W := W) γ ((H, md, cuts, wr, gL.ino, none) : TailG) ∗
         ⌜wr = (tailStream Mr H md cuts).length ∧ wr ≤ tg ∧
           TailMetaRP Mr (tailCrc Mr H md cuts) wr tg t gL.om gL.bs⌝ := by
+  have htg := htgS.1
   iintro #Hinv Hnc #Hk HlI Hn Htf Hm Hb
   icases walLockedTokI_incQ (W := W) I $$ HlI with ⟨HI, HlI⟩
   have hgLm : gL ∈ lay.segs := List.mem_of_getLast? hgL
@@ -80,7 +81,7 @@ theorem repair_register (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString) 
       (fun g hg => by rw [List.mem_singleton] at hg; subst hg; exact hSz) rfl
     $$ Hinv Hnc Hk HI Hn Htf Hh with ⟨Hnc, HI, Hn, Hh, %d', %lay', %kk, %γ, Htf, Hpt, Hv, %hrs⟩
   obtain ⟨-, habs', hex', hwr', hdr', hTM, -, -⟩ := hrs
-  obtain ⟨rs', es, hRF', -, hrsw', -, hpS, hTk, hnz⟩ :=
+  obtain ⟨rs', es, hRF', -, hrsw', -, hpS, hTk, hHd, hnz⟩ :=
     walRepairFile walCodec_ok habs' hex' hwr' gL (getLast?_of_drop (by rw [hdr']; rfl))
   have hrr : rs = rs' := repairFile_unique walCodec_ok hRF hRF'
   subst hrr
@@ -110,8 +111,8 @@ theorem repair_register (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString) 
     unfold segImg at hpS
     unfold tailCrc
     rw [show histN d'.H = histM d' by rw [histM]]
-    refine ⟨hpS tg cp hpath, fun hT => ?_⟩
-    exact hTk tg ctg htg hT
+    obtain ⟨hH1, hH2⟩ := hHd tg ctg htgS
+    exact ⟨hpS tg cp hpath, fun hT => hTk tg ctg htg hT, hH1, hH2⟩
 
 end iris
 

@@ -543,7 +543,7 @@ theorem srvSnapRO_succ {γ γ' : ApplyNames} {E E' : apply.AEnv GF} (s ci : Loc)
     srvSnapRO s ci E γr γt ∗ srvAlarmStoreAddr s ↦□ al ∗ srvAuthStoreAddr s ↦□ auth.authIface ast ∗
       srvLessorAddr s ↦□ lease.lessorIface lp ∗ srvClusterAddr s ↦□ cl ⊢
     srvSnapRO s ci E' γr γt := by
-  obtain ⟨-, b, P, f, c, RO, RW, γl, rfl⟩ := hb
+  obtain ⟨-, b, P, f, c, RO, RW, γl, γk, γo, rfl⟩ := hb
   iintro ⟨#H, #Hal, #Hau, #Hle, #Hcl⟩
   iunfold srvSnapRO at H
   icases H with ⟨%cfg, %ss, %hk, %lgh, %stp, %γd, %idm, %al0, %ast0, %lp0, %cl0, %ps, %dir, %d0,
@@ -570,11 +570,11 @@ theorem srvSnapRO_succ {γ γ' : ApplyNames} {E E' : apply.AEnv GF} (s ci : Loc)
   · ipureintro
     refine ⟨hkb', hdbo, hmm, hbuq, hsl, hdir, hsop, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
       hRO, hrb, hdd⟩ <;> rw [hP] <;> assumption
-  have e5 : (E.onBe b P f c RO RW γl).authMode = E.authMode := rfl
-  have e6 : (E.onBe b P f c RO RW γl).RD = E.RD := rfl
-  have e7 : (E.onBe b P f c RO RW γl).γ = E.γ := rfl
-  have e8 : (E.onBe b P f c RO RW γl).kv = E.kv := rfl
-  have e9 : (E.onBe b P f c RO RW γl).lm = E.lm := rfl
+  have e5 : (E.onBe b P f c RO RW γl γk γo).authMode = E.authMode := rfl
+  have e6 : (E.onBe b P f c RO RW γl γk γo).RD = E.RD := rfl
+  have e7 : (E.onBe b P f c RO RW γl γk γo).γ = E.γ := rfl
+  have e8 : (E.onBe b P f c RO RW γl γk γo).kv = E.kv := rfl
+  have e9 : (E.onBe b P f c RO RW γl γk γo).lm = E.lm := rfl
   rw [e5, e6, e7, e8, e9, hP]
   iframe #
 

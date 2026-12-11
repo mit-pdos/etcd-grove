@@ -725,6 +725,10 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
   -- (items 27/29 of the M2 storage plan) with the flag's value and `D`'s compaction-key values
   imod dghostVar_alloc (((fkWInit P D, hvWInit P D), fkInit D, fkVals D) : FkG) with ⟨%gfkv, Hfkv⟩
   imod dghostVar_persist gfkv 1 (((fkWInit P D, hvWInit P D), fkInit D, fkVals D) : FkG) $$ Hfkv with #Hfkv
+  -- (claim tie step 4, G1(a), 2026-12-08) the open-value keys' flag at `0`, with `D`'s values there
+  imod mono_nat_own_alloc (GF := GF) 0 with ⟨%gokf, Hokf, #Hoklb⟩
+  imod dghostVar_alloc ((0, okData P D) : Nat × OkVals) with ⟨%gokv, Hokv⟩
+  imod dghostVar_persist gokv 1 ((0, okData P D) : Nat × OkVals) $$ Hokv with #Hokv
   -- (2026-11-04, round 16's F1) the compaction keys' values in the writer's contents, `D`'s
   imod ghostVar_alloc (fkVals D) with ⟨%gfkd, Hfkd⟩
   -- (2026-11-04, probe M2) the safe-range buckets' deleted entries: none
@@ -736,7 +740,7 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
   imod saved_prop_alloc (GF := GF) iprop(True) (DFrac.own 1) DFrac.valid_own_one with ⟨%grq, Hrq⟩
   let γ : BNames := ⟨γd, gview, grd, ghist, gcached, gcur, ghook, gopn, gwb, grdt, gtxa, gtxb,
     grvs, gcvw, gwbc, gused, gcls, gsdn, gstk, ghkd, grbk, gcln, gdlg, gdlb, gfk, gfkv,
-    gdbf, grq, rbDomOf P D, gfkd, gdls, grbr, grbc⟩
+    gdbf, grq, rbDomOf P D, gfkd, gdls, grbr, grbc, gokf, gokv⟩
   icases gv_halves gfkd _ $$ Hfkd with ⟨Hfkdb, Hfkdc⟩
   icases gv_halves gdls _ $$ Hdls with ⟨Hdlsb, Hdlsc⟩
   ihave #HbT : bModeTag γ md.tagOf $$ []
@@ -758,25 +762,37 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
   icases (fk_halves γ (fkInit D)).1 $$ Hfk with ⟨Hfkb, Hfkc⟩
   have Hok0 : fkOkG P (fkInit D) ((fkWInit P D, hvWInit P D), fkInit D, fkVals D) (st0 D wtx) :=
     fkOkG_init rfl rfl rfl rfl
+  icases (ok_halves γ 0).1 $$ Hokf with ⟨Hokb, Hokc⟩
+  have Hokg0 : okOkG P 0 (0, okData P D) (st0 D wtx) := okOkG_init rfl rfl rfl rfl
   ihave #Hfkr : fkRd γ P (rv0 D) $$ []
-  · unfold fkRd fkVR
-    iexists fkInit D, ((fkWInit P D, hvWInit P D), fkInit D, fkVals D)
-    iframe Hfklb Hfkv
-    ipureintro
-    exact fkOkRvG_of Hok0
-  ihave Hfkb : fkHalf γ P (st0 D wtx) $$ [Hfkb Hfkdb Hdlsb]
-  · unfold fkHalf fkVR fkdOwn dlsOwn
-    isplitl [Hfkb]
+  · unfold fkRd fkRdF fkVR okRd okOpen
+    isplitl
     · iexists fkInit D, ((fkWInit P D, hvWInit P D), fkInit D, fkVals D)
-      iframe Hfkb Hfkv
+      iframe Hfklb Hfkv
       ipureintro
-      exact Hok0
-    · have hS0 : fkVals (st0 D wtx).S = fkVals D := rfl
-      rw [hS0]
-      iframe Hfkdb
-      have hD0 : (st0 D wtx).dl = ∅ := rfl
-      rw [hD0]
-      iexact Hdlsb
+      exact fkOkRvG_of Hok0
+    · iexists 0, ((0, okData P D) : Nat × OkVals)
+      iframe Hoklb Hokv
+      ipureintro
+      exact okOkRvG_of Hokg0
+  ihave Hfkb : fkHalf γ P (st0 D wtx) $$ [Hfkb Hfkdb Hdlsb Hokb]
+  · unfold fkHalf fkHalfF fkVR fkdOwn dlsOwn okHalf okOpen
+    isplitl [Hfkb Hfkdb Hdlsb]
+    · isplitl [Hfkb]
+      · iexists fkInit D, ((fkWInit P D, hvWInit P D), fkInit D, fkVals D)
+        iframe Hfkb Hfkv
+        ipureintro
+        exact Hok0
+      · have hS0 : fkVals (st0 D wtx).S = fkVals D := rfl
+        rw [hS0]
+        iframe Hfkdb
+        have hD0 : (st0 D wtx).dl = ∅ := rfl
+        rw [hD0]
+        iexact Hdlsb
+    · iexists 0, ((0, okData P D) : Nat × OkVals)
+      iframe Hokb Hokv
+      ipureintro
+      exact Hokg0
   let rd0 : RdSt := ⟨rtx, wg, gw, go, gt, 0, false, true, true⟩
   -- the shares
   icases gv_halves gview _ $$ Hview with ⟨Hviewc, Hview⟩
@@ -969,7 +985,7 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
   -- (R2b-3c part 2) the backend's file is at `path`
   isplitr
   · iunfold bFile; iexists db; iexact Hdbat
-  isplitl [HK Hviewc Hcvwc Hclnc Hhookc Hrbkc Hrds Hdlg Hdlb Hfkc Hfkdc Hdlsc Hsr Htoks]
+  isplitl [HK Hviewc Hcvwc Hclnc Hhookc Hrbkc Hrds Hdlg Hdlb Hfkc Hfkdc Hdlsc Hsr Htoks Hokc]
   · unfold newPostKM
     isplitr
     · iexact Hb
@@ -1001,7 +1017,15 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
       · iexact Hfkdc
       · rw [show dlR P (∅ : GMap (GoString × GoString) GoString) = ∅ from GMap.map_filter_empty _]
         iexact Hdlsc
-    iframe Hsr Htoks
+    isplitl [Hsr]
+    · iexact Hsr
+    isplitl [Htoks]
+    · iexact Htoks
+    -- (claim tie step 4, G1(a) part 2) the client's half of the open-value keys' flag, with the open's record
+    unfold okCl okOwn okOpen
+    isplitl [Hokc]
+    · iexact Hokc
+    · iexact Hokv
   unfold runTok
   iframe Hstop Hdcp Hstk Hopnr Husedr HbT Hcmt
 

@@ -71,6 +71,9 @@ theorem srvSnapApplied_of_walkCrash [bkSem : go_etcd_io.etcd.server.v3.storage.b
     -- (P6.2, 2026-11-03, F9) the rest model's members the image's
     (hmem : (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem = memI)
     (hany : E.authMode ≠ .any) (hon : E.authMode.isOn = true)
+    -- (claim tie step 4, A3) the image's claim key's number the claim of its log (`specSnapM`'s `hcl`)
+    (hcl : claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+      go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = srvClaimM γr A')
     -- (the lease-expiry plan's S2–S4, Probe 4, 2026-11-05) the lessor at the image's records
     -- (`snapWalkPost`'s): its live set the snapshot's table's ids, the ids it ever had good for `A'`,
     -- the records' requests the table's; the image's lease bucket the table's records at `f`
@@ -94,17 +97,20 @@ theorem srvSnapApplied_of_walkCrash [bkSem : go_etcd_io.etcd.server.v3.storage.b
       srvClusterAddr s ↦□ cl ∗ membership.isRaftCluster cl ∗ srvKVAddr s ↦□ E.kv ∗
       srvWTPool E γp ∗ srvGrantIf E ∗
       snapWalkPostCrash s ep sv γ ci E ρ γr d D A A' x ss cfg.DataDir' hk S c0 γn t c rs idm lp al ast cl memI
-        quota wad Lr recs U reqOf ⊢
+        quota wad Lr recs U reqOf ∗
+      -- (the claim tie's ghost, ledger 2026-12-07) the apply thread's half at the image's log's claim
+      -- (`loadLeaseClaim`'s, the walk's)
+      (dghostVar E.γcl (DFrac.own (1 : Qp).half) (srvClaimM γr A') ∗ E.LE (srvClaimM γr A')) ⊢
     |={⊤}=> srvSnapAppliedCrash s ep sv γ ci E ρ γr d A' cfg.DataDir' S c0 γn t c idm lp al ast cl := by
   iintro ⟨#Hpkg, #Hsrv, #HalA, #HauA, #HleA, #HclA, #Hlcfg, #Hrcn, #Hlinv, #Hlpf, #Half,
-    #HisAl, #Haustf, #Hclf, #Hirc, #Hkvf, #HWP, #HGI, Hw⟩
+    #HisAl, #Haustf, #Hclf, #Hirc, #Hkvf, #HWP, #HGI, Hw, ⟨Hclh, Hle⟩⟩
   subst hLr
   iunfold snapWalkPostCrash at Hw
   icases Hw with ⟨%d', %π0, %g, %up', %opts', %L, %spc, %jf, %γcf, %w0, %RD0, %up, %lg, %ua, %isN, %J',
     %Hpure, #HB, #HhkAt', #HbhF', #HSC, -, -, #HCI', #HhkS, -, -, #Hro', #Hwa, #Hlga, Hwok,
     #HplRO, Hat, Hab, Hgv, Hbmr, HlvF, Hbea, HlhW, HubW, HLtk, Haub, Hclb, Hleb, Hlo, Hlrd, Hlrv, HLt1, HLt2, HEv,
     #HRqs, Hrdat, #Haus, Hrt, Hrb, Hrn, Hcm, Hbo, Hpl', HmO, HmB, HwSt, HcrO, HWtn, Htl, Hlgr, Hai, Hatt,
-    Hds, Hms, Hcsa, Hcso, Hpath, #Hbf, Halb, HRD2, Hube, Hua, Hra, Hauar, HRD0, -⟩
+    Hds, Hms, Hcsa, Hcso, Hpath, #Hbf, Halb, HRD2, Hube, Hua, Hra, Hauar, HckN, HokN, HRD0, -⟩
   obtain ⟨hP', hcm', hm0, hbr', hcov, hgnn, ho1, ho2, ho3, ho4, ho5, ho6, ho7, -, -, -, ho11, ho12⟩ :=
     Hpure
   -- the store's handle (the server's store invariant's)
@@ -143,15 +149,36 @@ theorem srvSnapApplied_of_walkCrash [bkSem : go_etcd_io.etcd.server.v3.storage.b
   ihave #HausN := (haveI := HwOkP.1; haveI := HwOkP.2.1; haveI := HwOkP.2.2.1; haveI := HwOkP.2.2.2;
     srvApi.envAus_tie_link Hp Hr E _ HenvA.2.2.1.2.1 (snapγ γ π0 d'.γB) TRow.triv γr.raft.raft ρ.lw nmS HnmSf.1
       (by rw [HenvA.2.2.1.2.2]; simp only [ReqNames.raft, HρA])) $$ [$HkS $HwTieP $HinvN $HnmS]
+  -- (lease stage B, ruling 1 (b)) the new environment's `srvLpFix`, for `leLend`
+  ihave #Hs5 := Hsrv'
+  iunfold isServerM at Hs5
+  icases Hs5 with ⟨-, -, -, ⟨%v5, Hf5⟩, -⟩
+  iunfold srvFieldsAtM at Hf5
+  icases Hf5 with ⟨-, -, -, -, -, %Henv5, -⟩
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hfix5⟩ := Henv5
   ihave #Hbo' := snap_backendOptsOk (γL := γL) (Ch := srvApi.srvChan (snapγ γ π0 d'.γB) ρ.lw) hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv hMID hLead hTerm hFS hCIg
     s γ ci TM E ρ γr π0 d'.γB d.P d' (mvcc.api.mvccW d'.gx) g opts' lg al ast lp cl rfl hgnn
     (by rw [hP']; exact hlp) (by rw [hP']; exact halb) (by rw [hP']; exact ⟨hmbd, hclb⟩)
-    ⟨ho1, ho2, ho3, ho4, ho5, ho6, ho7, ho11, ho12⟩ $$ []
+    ⟨ho1, ho2, ho3, ho4, ho5, ho6, ho7, ho11, ho12⟩ hfix5 $$ []
   · iframe #
   -- step 4: the applier state
   -- (P6.2) the new applier at `E'`, and the auth part of the row there, by the mode (`kvAuthM_snap`)
+  -- (the claim tie's ghost) the lease-primary applier's context at the new environment, from the server's view
+  ihave #Hlp' : srvLpCtx s (snapγ γ π0 d'.γB) ci γr.raft.raft.cl
+      (snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P) ci d' g d'.γB al ast lp cl d'.be γL) $$ []
+  · ihave #Hs4 := Hsrv'
+    iunfold isServerM at Hs4
+    icases Hs4 with ⟨-, -, -, ⟨%v4, Hf4⟩, -⟩
+    iunfold srvFieldsAtM at Hf4
+    icases Hf4 with ⟨-, -, -, -, %Hpk4, %Henv4, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hbh4, -⟩
+    iunfold srvLpCtx
+    iframe Hpkg Hbh4
+    ipureintro
+    obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, h⟩ := Henv4
+    exact ⟨Hpk4.2.2, h⟩
   ihave ⟨#Hub', Huo'⟩ := Hube $$
-    %(snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P) ci d' g d'.γB al ast lp cl d'.be γL) Hbo'
+    %(snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P) ci d' g d'.γB al ast lp cl d'.be γL)
+    %(snapγ γ π0 d'.γB) %ci %γr.raft.raft.cl Hbo' Hlp'
   ihave Hauar := kvAuthM_snap (γL := γL) s γ ci E π0 d.P d' g up' opts' al ast lp cl ua γr A' hany hon
     ⟨ho4, ho5⟩ $$ [Hauar]
   · iframe #; iframe Hauar
@@ -194,6 +221,28 @@ theorem srvSnapApplied_of_walkCrash [bkSem : go_etcd_io.etcd.server.v3.storage.b
     cl _ memI A' rfl f hbkG hmem hf
     $$ [Hrb Hrn Hcm Halb Haub Hclb Hleb HLt2 HEv]
   · iframe Hrb Hrn Hcm Halb Haub Hclb Hleb HLt2 HGI HRqT HEv
+  -- (the claim tie's ghost) the rows with the apply thread's half of the claim ghost (`snapE` keeps `γcl`)
+  -- (claim tie step 4) the new backend's claim ghost's apply-thread half, at the claim the walk loaded
+  have hA3 : claimOfP d.P D = srvClaimM γr A' := by
+    rw [claimOfP_KB d D]; exact hcl
+  ihave HckN : dghostVar (GF := GF) π0.ck (DFrac.own (1 : Qp).half) (srvClaimM γr A') $$ [HckN]
+  · rw [← hA3]; iexact HckN
+  ihave HRest : srvRestM (snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)
+      ci d' g d'.γB al ast lp cl d'.be γL) γr A' $$ [HRest Hclh HckN HokN Hle]
+  · iunfold srvRestM
+    iframe HRest
+    iapply (apply.claimHalf_split _ _).2
+    isplitl [Hclh]
+    · iExactEq Hclh
+      rfl
+    isplitl [HckN]
+    · iExactEq HckN
+      rfl
+    -- (G1(a) part 2) the new backend's open-value keys' flag's half (`snapE`'s `γok`)
+    isplitl [HokN]
+    · iexists 0; iunfold backend.okOwn at HokN; first | iexact HokN | (iExactEq HokN; rfl)
+    -- (ruling 1) the apply thread's half of the lessor's epoch (`snapE` keeps `LE`)
+    · iExactEq Hle; rfl
   -- step 7: the rest, framed
   icases Hcso with #Hcso
   ihave Hcs := epCsOk_of_csOptA spc sv.Metadata'.ConfState' hcsz $$ Hcso

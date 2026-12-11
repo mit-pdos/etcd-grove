@@ -148,7 +148,9 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none) :
         -- no pending item, and its `leaseOwn (mvccLeases E.γ) L ∅` is met at `Recover`'s live set.
         -- (auth-lease S3a, Draft rev 5 §5, frozen) With auth on, a key the image's history attaches
         -- to a lease attaches it to a live one of the mode's table (`keysLeasesLive`): every pending
-        -- item's lease is in `Recover`'s live set (`store.Restore.spec`'s premise)
+        -- item's lease is in `Recover`'s live set (`store.Restore.spec`'s premise). (#90, ledger 2026-12-08, "real
+        -- auth-off leased transactions") In either auth mode: with auth off too, since the auth-off log admits
+        -- leased writes at the revocable mode (until then `LogNoLease` with auth off).
         (hnl : snapImageLeasesOk E γr A')
         (hbr : mvcc.bridgeParams d.P)
         -- (the lease-revoke plan, 2026-10-31) the `Lease` bucket in the table, tracked, no hook keys
@@ -188,8 +190,13 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none) :
         -- extends the applied one (until then the `on` arm's alone, `snapAuthImgM`)
         (hAA' : A <+: A')
         -- (d6 round (B) B2, Finding 13; PROPOSED, pending E) the image's committed log ends at the snapshot's index (the
-        -- snapshot's facts' `len`): the server's link re-forms at it after the restore
+        -- snapshot's facts' `len`): the server's link re-forms at it after the restore; (the claim tie's ghost, ledger
+        -- 2026-12-07) also `loadLeaseClaim`'s pin of the new backend's claim
         (hiA : uint.Z sv.Metadata'.Index' = uint.Z γr.raft.ai0 + A'.length)
+        -- (claim tie step 4, A3, ledger 2026-12-08) the image's claim key's number the claim of its log (`dbImage`'s):
+        -- the claim `loadLeaseClaim` loads from the new backend
+        (hcl : claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+          go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = srvClaimM γr A')
         (hA' : snapRestImgM γr d.P D A' ∧
           (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem = memI)
         -- (the lease-expiry plan's S2–S4, 2026-11-05: until then the bucket empty, at a cluster that
@@ -305,8 +312,8 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none) :
              ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn⌝ -∗
              backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
              backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
-             ∀ (Ir' : IProp GF) (W : IProp GF) (b : Loc),
-               backend.isBackend γB P W (batchLockInv (γ.withPh π) (metaTMR γr.raft.raft.cl π γB P Ir')) b -∗
+             ∀ (Ir' : IProp GF) (Q' : w64 → IProp GF) (W : IProp GF) (b : Loc),
+               backend.isBackend γB P W (batchLockInv (γ.withPh π) (metaTMR γr.raft.raft.cl π γB P Ir' Q')) b -∗
                metaSlot γB P b -∗
                applyMetaAt (γ.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
                  go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) }}
@@ -357,7 +364,9 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none) :
         -- no pending item, and its `leaseOwn (mvccLeases E.γ) L ∅` is met at `Recover`'s live set.
         -- (auth-lease S3a, Draft rev 5 §5, frozen) With auth on, a key the image's history attaches
         -- to a lease attaches it to a live one of the mode's table (`keysLeasesLive`): every pending
-        -- item's lease is in `Recover`'s live set (`store.Restore.spec`'s premise)
+        -- item's lease is in `Recover`'s live set (`store.Restore.spec`'s premise). (#90, ledger 2026-12-08, "real
+        -- auth-off leased transactions") In either auth mode: with auth off too, since the auth-off log admits
+        -- leased writes at the revocable mode (until then `LogNoLease` with auth off).
         (hnl : snapImageLeasesOk E γr A')
         (hbr : mvcc.bridgeParams d.P)
         -- (the lease-revoke plan, 2026-10-31) the `Lease` bucket in the table, tracked, no hook keys
@@ -405,8 +414,13 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none) :
         -- extends the applied one (until then the `on` arm's alone, `snapAuthImgM`)
         (hAA' : A <+: A')
         -- (d6 round (B) B2, Finding 13; PROPOSED, pending E) the image's committed log ends at the snapshot's index (the
-        -- snapshot's facts' `len`): the server's link re-forms at it after the restore
+        -- snapshot's facts' `len`): the server's link re-forms at it after the restore; (the claim tie's ghost, ledger
+        -- 2026-12-07) also `loadLeaseClaim`'s pin of the new backend's claim
         (hiA : uint.Z sv.Metadata'.Index' = uint.Z γr.raft.ai0 + A'.length)
+        -- (claim tie step 4, A3, ledger 2026-12-08) the image's claim key's number the claim of its log (`dbImage`'s):
+        -- the claim `loadLeaseClaim` loads from the new backend
+        (hcl : claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+          go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = srvClaimM γr A')
         (hA' : snapRestImgM γr d.P D A' ∧
           (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem = memI)
         -- (the lease-expiry plan's S2–S4, 2026-11-05: until then the bucket empty, at a cluster that
@@ -536,8 +550,8 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none) :
              ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn⌝ -∗
              backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
              backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
-             ∀ (Ir' : IProp GF) (W : IProp GF) (b : Loc),
-               backend.isBackend γB P W (batchLockInv (γ.withPh π) (metaTMR γr.raft.raft.cl π γB P Ir')) b -∗
+             ∀ (Ir' : IProp GF) (Q' : w64 → IProp GF) (W : IProp GF) (b : Loc),
+               backend.isBackend γB P W (batchLockInv (γ.withPh π) (metaTMR γr.raft.raft.cl π γB P Ir' Q')) b -∗
                metaSlot γB P b -∗
                applyMetaAt (γ.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
                  go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) }}

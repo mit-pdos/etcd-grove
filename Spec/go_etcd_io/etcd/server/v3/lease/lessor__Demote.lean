@@ -26,12 +26,13 @@ variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
 heap and the expiry notifier, and closes `demotec` if set (and sets it to nil); it touches only
 the lessor's memory under its lock, and `demotec`'s close token (`lessorExtra`'s `demoteTie`).
 (prove-ps2-lease, 2026-11-21: proved; an axiom until then. At `HasLC.hasLC`, as `Revoke`, for the
-channel's close.) -/
+channel's close.) (#90 r32, ledger 2026-12-09) The caller's half of the lessor's epoch, if it holds one (`oε`), given
+back, and that epoch ended (`epochEnded`: `demotec` is nil, the primacy element persistent). -/
 abbrev lease.lessor.Demote.spec : Prop :=
-  ∀ (lp : Loc) (γl : GName),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗ lessorInv lp γl }}
+  ∀ (lp : Loc) (γl : GName) (oε : Option Nat),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗ lessorInv lp γl ∗ epochHalfO γl oε }}
     (App (Val (lp @!! go.GoType.PointerType lessor.ty @!! go!"Demote")) (Val #()))
-  {{ RET #(); True }}
+  {{ RET #(); epochHalfO γl oε ∗ (∀ ε : Nat, ⌜oε = some ε⌝ -∗ epochEnded γl ε) }}
 
 end spec
 

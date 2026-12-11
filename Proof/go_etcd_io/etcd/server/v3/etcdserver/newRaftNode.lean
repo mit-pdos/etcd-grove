@@ -78,7 +78,8 @@ theorem newRaftNode.wp_proof
   rw [show (decide (cv.lg' = null) = false) from decide_eq_false Hlg]
   (try wp_auto)
   wp_apply (wp_NewRaftLoggerZap cv.lg') as %l -
-  · iexact Hlgz
+  · iapply zapLoggerOk_N
+    iexact Hlgz
   (try wp_auto)
   -- `raft.SetLogger(lg)`
   wp_apply wp_SetLogger l $$ Hraft

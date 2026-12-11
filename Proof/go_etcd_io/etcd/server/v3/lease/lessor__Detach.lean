@@ -136,7 +136,7 @@ theorem lease.lessor.Detach.wp_proof : lease.lessor.Detach.spec (GF := GF) (hG :
       (fun _ _ => CoPset.mem_full) Hlastl (fun hT => tieSub_items M I _ Tl hT)
       (fun hok hh hS => setsOk_items Hlastl hok hh HMl hS (itemsFor_detach I id S ys)
         (fun id' hne it => detach_other I id id' ys Hxs0 hne it)
-        (fun h => itemKeysShort_deleteAll I ys h))
+        (fun h => itemCostLt_deleteAll I ys h))
       (fun _ => histMono_snoc Hlastl (fun _ h => by subst hCM; exact h))
       (histOnce_items Hlastl)
       (fun x hx => by
@@ -183,7 +183,7 @@ theorem lease.lessor.Detach.wp_proof : lease.lessor.Detach.spec (GF := GF) (hG :
     isplitr
     · ipureintro; exact hIL'
     isplitr
-    · ipureintro; exact itemKeysShort_deleteAll I ys HIS
+    · ipureintro; exact itemCostLt_deleteAll I ys HIS
     isplitl [Hcs He Hsm' HSm']
     · iapply Hcs $$ %(deleteAll I ys) [] He
       · ipureintro

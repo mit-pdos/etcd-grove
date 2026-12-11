@@ -18,7 +18,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__checkLeaseRe
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__ensureLeadership
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__waitAppliedIndex
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__waitLeader
-public import Spec.go_etcd_io.etcd.server.v3.lease.lessor__Renew
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__leaseRenewAsPrimary
 public import Spec.go_etcd_io.etcd.server.v3.lease.lessor__Lookup
 public import Spec.go_etcd_io.etcd.server.v3.lease.leasehttp.RenewHTTP
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__isLeader
@@ -68,7 +68,7 @@ private theorem renewErrs [_root_.Perennial.errors.Assumptions] :
   iintro #Hpkg
   ihave Hli : (go_etcd_io.etcd.server.v3.lease.leaseInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
-  icases Hli with ⟨#Hnf, -, -, -, -, -, -, -, -, -, #Hnp⟩
+  icases Hli with ⟨#Hnf, -, -, -, -, -, -, -, -, -, #Hnp, -⟩
   iunfold go_etcd_io.etcd.server.v3.lease.leaseErrVar at Hnf Hnp
   icases Hnp with ⟨%e1, #He1, %Hl1, #Hm1⟩
   icases Hnf with ⟨%e2, #He2, %Hl2, #Hm2⟩
@@ -429,8 +429,18 @@ local macro "renew_leader_tail" : tactic => `(tactic| (
   · renew_ret Hce
   ihave #Hchk1 := Hcok $$ %rfl
   (try wp_auto)
-  wp_apply (hRen lp γl id) $$ [Htok] as %ttl %rerr ⟨Htok, Hre⟩
-  · iframe #; iframe Htok; ipureintro; exact Hbound
+  -- (lease timing S5 stage B, 2026-12-06) the fork's `leaseRenewAsPrimary(ctx, id)`, at the span's
+  -- weak context: `Renew` within the primary's acknowledgement window, its errors `Renew`'s
+  wp_apply (hRAP s E γr γl rv.electionTicks rv.tickMs true ctx1 cd id _) $$ [Htok Hrrd Hetok]
+    as %ttl %rerr ⟨Hlc, Hrrd, Htok, Hre⟩
+  · iframe #; iframe Htok Hrrd
+    rw [show leaseCtx (GF := GF) true ctx1 cd =
+      iprop(srvCtxWeak ctx1 cd ∗ v3rpc.ctxCauseOk ctx1 ∗ levelTok v3rpc.ctxErrLvl) from rfl]
+    iframe Hetok; iframe #
+  ihave Hlc := (show leaseCtx (GF := GF) true ctx1 cd ⊢
+      iprop(srvCtxWeak ctx1 cd ∗ v3rpc.ctxCauseOk ctx1 ∗ levelTok v3rpc.ctxErrLvl) by
+    first | (rw [leaseCtx_true]; done) | (rw [leaseCtx_true]; exact .rfl)) $$ Hlc
+  icases Hlc with ⟨-, -, Hetok⟩
   (try wp_auto)
   icases Hre with (%Hrn | ⟨%e, #He, %Hre⟩ | ⟨%e, #He, %Hre⟩)
   · subst Hrn
@@ -472,7 +482,7 @@ theorem EtcdServer.LeaseRenew.wp_proof
     (hWai : EtcdServer.waitAppliedIndex.spec (GF := GF) (hG := hG))
     (hWl : EtcdServer.waitLeader.spec (GF := GF) (hG := hG))
     (hChk : EtcdServer.checkLeaseRenew.spec (GF := GF) (hG := hG))
-    (hRen : lease.lessor.Renew.spec (GF := GF) (hG := hG))
+    (hRAP : EtcdServer.leaseRenewAsPrimary.spec (GF := GF) (hG := hG))
     (hLk : lease.lessor.Lookup.spec (GF := GF) (hG := hG))
     (hHttp : leasehttp.RenewHTTP.spec (GF := GF) (hG := hG))
     (hIsL : EtcdServer.isLeader.spec (GF := GF) (hG := hG))
@@ -491,6 +501,7 @@ theorem EtcdServer.LeaseRenew.wp_proof
   intro s E ρ γr γl ctx cd tok id n m
   wp_start as ⟨#Hq, #Hr, #Hau, #Hlb, #Hlr, #Hpub, #Hmlb, #Hctx, Hetok, #Hlib, #HtokC, #Hnet, #Hcause, HRD, #Hpool,
     Htok, Hlgr, Hrrd, %Hbound, #Hprt⟩
+  ihave #HpoolB := lease.lessorRdPoolB_intro γl Hbound $$ Hpool
   -- `errors.IsCtxErr` takes `context`'s initialization (errors-is-axioms, 2026-11-22)
   ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
   · iPkgInit

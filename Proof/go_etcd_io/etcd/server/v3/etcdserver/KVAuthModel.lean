@@ -110,80 +110,6 @@ end pure
 section pure2
 variable [GooseExts]
 
-/-- **A leased transaction in the auth-on log** (auth-lease S3a): plain but for its puts' leases (its gets
-at revision `0`, no `IgnoreLease`, `IgnoreValue` as a plain one's, a put's lease free): `txn.txnLeased`
-keeping no lease (`txn.txnNoKeep`; kvscw P5, 2026-12-06: `txn.txnLeased` alone until P5 widened it to
-keep-lease puts, so this predicate means what it meant). -/
-def txnPlainL (t : TxnModel) : Prop := txn.txnLeased t ∧ txn.txnNoKeep t
-
-theorem txnPlainL_of_plain (t : TxnModel) (h : txn.txnPlain t) : txnPlainL t :=
-  ⟨txn.txnLeased_of_plain t h, txn.txnNoKeep_of_plain t h⟩
-
-/-- A leased transaction of the auth-on log is one of the txn specs' (`txn.txnLeased`). -/
-theorem txnLeased_of_txnPlainL (t : TxnModel) (h : txnPlainL t) : txn.txnLeased t := h.1
-
-/-- **A request of the auth-on log at the lease mode `lm`** (auth-lease S3a): a plain request
-(`plainReq`), or, at the revocable mode, a put with any lease or a transaction plain but for its puts'
-leases (`txnPlainL`), as `plainCover` otherwise (no side-effect-free field, no admin field). -/
-def plainReqL (lm : lease.Mode) (rq : apply.IRRModel) : Prop :=
-  plainReq rq ∨ (lm = .revocable ∧ apply.noSideEffect rq = false ∧
-    apply.needAdminPermission rq = false ∧
-    (apply.dispatchKind rq = .put ∨
-      (apply.dispatchKind rq = .txn ∧ ∀ t, rq.txn = some t → txnPlainL t)))
-
-/-- At the lease mode `none` a request of the auth-on log is a plain one. -/
-theorem plainReqL_none (rq : apply.IRRModel) : plainReqL .none rq ↔ plainReq rq := by
-  unfold plainReqL
-  constructor
-  · rintro (h | ⟨h, -⟩)
-    · exact h
-    · cases h
-  · exact Or.inl
-
-theorem plainReqL_of_plainReq (lm : lease.Mode) (rq : apply.IRRModel) (h : plainReq rq) :
-    plainReqL lm rq := Or.inl h
-
-/-- (auth-lease S3a2 §4) **What the apply arms read of a request of the auth-on log**: no side-effect-free
-field, no admin field, a kind the proposers send (`putgetKind`); a plain request's or a leased one's. -/
-theorem plainReqL_facts (lm : lease.Mode) (rq : apply.IRRModel) (h : plainReqL lm rq) :
-    apply.noSideEffect rq = false ∧ apply.needAdminPermission rq = false ∧
-      putgetKind (apply.dispatchKind rq) := by
-  rcases h with ⟨hc, hk⟩ | ⟨-, hns, hna, hk | ⟨hk, -⟩⟩
-  · refine ⟨?_, ?_, hk⟩ <;> unfold plainCover at hc <;>
-      rcases hk with hk | hk | hk | hk | hk <;> rw [hk] at hc <;> simp only at hc <;>
-      first | exact hc.1 | exact hc.2.1 | exact hc.2
-  · exact ⟨hns, hna, Or.inl hk⟩
-  · exact ⟨hns, hna, Or.inr (Or.inr (Or.inl hk))⟩
-
-/-- A request of the auth-on log is covered (`kvCover`). -/
-theorem kvCover_of_plainReqL (lm : lease.Mode) (rq : apply.IRRModel) (h : plainReqL lm rq) : kvCover rq := by
-  rcases h with ⟨hc, -⟩ | ⟨-, hns, hna, hk | ⟨hk, -⟩⟩
-  · exact kvCover_of_plainCover rq hc
-  · unfold kvCover; rw [hk]; exact ⟨hns, hna⟩
-  · unfold kvCover; rw [hk]; exact ⟨hns, hna⟩
-
-/-- A request of the auth-on log is no compaction. -/
-theorem plainReqL_nonCmp (lm : lease.Mode) (rq : apply.IRRModel) (h : plainReqL lm rq) :
-    apply.dispatchKind rq ≠ .compaction := by
-  have hk := (plainReqL_facts lm rq h).2.2
-  unfold putgetKind at hk
-  rcases hk with hk | hk | hk | hk | hk <;> rw [hk] <;> decide
-
-/-- A request of the auth-on log is plain, or a put or a transaction (a KV kind). -/
-theorem plainReqL_cases (lm : lease.Mode) (rq : apply.IRRModel) (h : plainReqL lm rq) :
-    plainReq rq ∨ (apply.dispatchKind rq = .put ∨ apply.dispatchKind rq = .txn) := by
-  rcases h with h | ⟨-, -, -, hk | ⟨hk, -⟩⟩
-  · exact Or.inl h
-  · exact Or.inr (Or.inl hk)
-  · exact Or.inr (Or.inr hk)
-
-/-- The widest lease mode admits every request of the auth-on log. -/
-theorem plainReqL_revocable (lm : lease.Mode) (rq : apply.IRRModel) (h : plainReqL lm rq) :
-    plainReqL .revocable rq := by
-  rcases h with h | ⟨-, h⟩
-  · exact Or.inl h
-  · exact Or.inr ⟨rfl, h⟩
-
 /-- **An entry of the mode-`on` log at the lease mode `lm`** (auth-lease S3a): a normal entry with data
 decodes to a request of the auth-on log (`plainReqL lm`; N1b-1: no shape of its checks, N1b-4: no
 condition on its range ends, Go's verdict being exact for every request), or to a grant
@@ -192,10 +118,11 @@ or a revocation the mode admits
 field (`noSideEffect` false, E3o); (the no-mode plan's N3 m3b, 2026-12-04) or a compaction in M2's scope
 (`compactPropOk`, `plainEntryM`'s disjunct: the log is the union of the auth-off and auth-on logs; Compact
 needs no permission under auth, and the auto-compactor proposes with no token; at any mode since the `cmp`
-removal's Stage B, 2026-12-06, and with no mode since Stage B′). -/
+removal's Stage B, 2026-12-06, and with no mode since Stage B′); (lease timing S5 stage B, ledger 2026-12-07)
+or a lease-primary claim (`primaryPropOk`, `plainEntryM`'s). -/
 def plainEntryOn (lm : lease.Mode) (m : EntryModel) : Prop :=
   m.typ = W32 0 → m.data ≠ [] → ∀ rq, apply.irrDecode m.data = some rq →
-    ((plainReqL lm rq ∨ grantPropOk lm rq ∨ revokePropOk lm rq) ∨
+    ((plainReqL lm rq ∨ grantPropOk lm rq ∨ revokePropOk lm rq ∨ primaryPropOk rq) ∨
       (apply.adminKindOk rq ∧ apply.noSideEffect rq = false)) ∨ compactPropOk rq
 
 /-- Every entry of the mode-`on` log at the lease mode `lm`. -/
@@ -527,17 +454,24 @@ theorem keysLeasesLive_kvRaftOfOn (c₀ : w64) (ch : apply.Chain) (log₀ : mvcc
   keysLeasesLive_of_liveSt _ (liveSt_kvRaftOfOn c₀ ch A _
     (fun kv hkv => Or.inl (mvcc.stateAfter_leaseZero log₀ h kv hkv)))
 
+/-- (#90 step 2, ledger 2026-12-08) **The KV model's keys are attached to its table's leases** (`liveSt`), from a
+start log that attaches none: for a revocation's certificate (`chainStep_revokeL`). -/
+theorem kvModel_liveSt (γk : KVNames) (L : List EntryModel) (h0 : mvcc.LogNoLease γk.log0) :
+    ∀ kv ∈ mvcc.stateAfter (kvModel γk L), kv.lease = W64 0 ∨ kv.lease ∈ (kvLeases γk L).ids :=
+  liveSt_kvRaftOfOn _ _ _ _ (fun kv hkv => Or.inl (mvcc.stateAfter_leaseZero γk.log0 h0 kv hkv))
+
 /-- At the lease mode `none`, a request of `plainEntryOn`'s disjuncts other than a compaction is what it
 was (no lease request). -/
 theorem plainEntryOn_none (rq : apply.IRRModel)
-    (h : (plainReqL .none rq ∨ grantPropOk .none rq ∨ revokePropOk .none rq) ∨
+    (h : (plainReqL .none rq ∨ grantPropOk .none rq ∨ revokePropOk .none rq ∨ primaryPropOk rq) ∨
       (apply.adminKindOk rq ∧ apply.noSideEffect rq = false)) :
-    plainReq rq ∨ (apply.adminKindOk rq ∧ apply.noSideEffect rq = false) := by
-  rcases h with ((h1 | h | h) | h)
+    plainReq rq ∨ (apply.adminKindOk rq ∧ apply.noSideEffect rq = false) ∨ primaryPropOk rq := by
+  rcases h with ((h1 | h | h | h) | h)
   · exact Or.inl ((plainReqL_none rq).1 h1)
   · exact absurd h (grantPropOk_false rq)
   · exact absurd h (revokePropOk_none rq)
-  · exact Or.inr h
+  · exact Or.inr (Or.inr h)
+  · exact Or.inr (Or.inl h)
 
 /-- An admitted admin request is not of a kind the auth layer's KV checks see (`authKVKind`). -/
 theorem adminKindOk_nonAuthKV (rq : apply.IRRModel) (h : apply.adminKindOk rq) :
@@ -585,13 +519,14 @@ theorem kvTable_plainOn_none (c₀ : w64) (ch : apply.Chain) (lt : LeaseTable) (
         split
         · rfl
         · rcases hp ht hd rq hdec with h | hc
-          · rcases plainEntryOn_none rq h with h | h
+          · rcases plainEntryOn_none rq h with h | h | h
             · exact chainTable_plain rq lt h.1 ch
             · have hw : ¬ writeKind (apply.dispatchKind rq) := by
                 have hk := h.1
                 unfold apply.adminKindOk at hk
                 split at hk <;> simp_all [writeKind]
               exact chainTable_nonwrite rq lt hw ch
+            · exact chainTable_nonwrite rq lt (primaryPropOk_nonwrite rq h) ch
           · exact chainTable_nonwrite rq lt (by rw [hc.1.1]; simp [writeKind]) ch
       · rfl
   · rfl
@@ -706,31 +641,34 @@ theorem kvLeasesOn_nil (γk : KVNames) : kvLeases γk [] = [] := rfl
 log at `none` grants no lease. -/
 theorem kvLeasesOn_none (γk : KVNames) (L : List EntryModel)
     (h : plainLogOn .none L) : kvLeases γk L = [] := by
-  unfold kvLeases kvFold; rw [kvRaftOfOn_table_none _ _ _ L h]
+  unfold kvLeases kvFold
+  rw [kvRaftOfOn_table_none _ _ _ _ (claimMaskFrom_forall h (fun _ _ _ hd => absurd rfl hd))]
 
 /-- A log of no normal entries (the bootstrap log's configuration changes) has the empty table. -/
 theorem kvLeasesOn_conf (γk : KVNames) (A : List EntryModel)
     (h : ∀ m ∈ A, m.typ ≠ W32 0) : kvLeases γk A = [] := by
-  unfold kvLeases kvFold; rw [kvRaftOfOn_conf _ _ _ A h]
+  unfold kvLeases kvFold
+  rw [kvRaftOfOn_conf _ _ _ _ (claimMaskFrom_forall (P := fun m => m.typ ≠ W32 0) h (fun m hm => h m hm))]
 
 /-! **The auth-on model's names merged into the fold's** (the no-mode plan's N3, milestone 1,
 2026-11-29; `notes/nomode-n3.md`). `kvModel γk st₀`, `kvLeases γk st₀`, `kvAuth γk st₀`
 (`ProposeOn`) and `kvModelSt γk st₀` were the fold from the start auth state `st₀`, always `srvAuthSt0`;
 the start state is dropped and the names are `kvModel`, `kvLeases`, `kvAuth` and `kvModelSt`. Each old
-body at `srvAuthSt0` is the new definition, by `rfl`: -/
+body at `srvAuthSt0` is the new definition, by `rfl` (since lease timing S5 stage B, over the entries the
+fold sees, `claimMask`): -/
 
 theorem kvModelOn_merged (γk : KVNames) (L : List EntryModel) :
-    (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L).2.1 = kvModel γk L := rfl
+    (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (claimMask γk.c0 L)).2.1 = kvModel γk L := rfl
 
 theorem kvLeasesOn_merged (γk : KVNames) (L : List EntryModel) :
-    (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L).2.2 = kvLeases γk L := rfl
+    (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (claimMask γk.c0 L)).2.2 = kvLeases γk L := rfl
 
 theorem srvAuthAtLog_merged (γk : KVNames) (L : List EntryModel) :
-    (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L).1 = kvAuth γk L := rfl
+    (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (claimMask γk.c0 L)).1 = kvAuth γk L := rfl
 
 theorem kvStOn_merged (γk : KVNames) (L : List EntryModel) :
-    kvStateOf (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L).2.1
-      (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L).2.2 = kvModelSt γk L := rfl
+    kvStateOf (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (claimMask γk.c0 L)).2.1
+      (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (claimMask γk.c0 L)).2.2 = kvModelSt γk L := rfl
 
 /-- **The workload facts of the committed log** (no-mode N3 m5a: the auth-on body, `logShapeOn`, with
 FIT (A)'s workload pin): every entry of a good shape, its id claimed; and (FIT (A) step 2, #81) the
@@ -866,6 +804,35 @@ variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
+/-- **The KV invariant's half of the deposits' variable, by auth setting** (#90, ported from `lease-kvswitch`'s
+`kvGrantDep`): with auth never enabled (`γk.au = false`) the half at the live revocable lease ids (`kvDepHalf`);
+with auth on nothing (no auth-on proposal deposits). -/
+def kvDepHalfM (γk : KVNames) (L : List EntryModel) : IProp GF :=
+  if γk.au then iprop(True) else kvDepHalf γk L
+
+/-- **The one KV invariant's log facts on the leases**: the generated grant ids' claim rights (`kvGrantIds`) and,
+with auth off, the deposits' half (`kvDepHalfM`). -/
+def kvGrantDepM (γk : KVNames) (L : List EntryModel) : IProp GF :=
+  iprop(kvGrantIds γk L ∗ kvDepHalfM γk L)
+
+instance kvGrantDepM_timeless (γk : KVNames) (L : List EntryModel) :
+    Timeless (kvGrantDepM (GF := GF) γk L) := by
+  unfold kvGrantDepM kvDepHalfM kvDepHalf; split <;> infer_instance
+
+/-- With auth on the slot is the grant ids' claim rights. -/
+theorem kvGrantDepM_on (γk : KVNames) (L : List EntryModel) (hau : γk.au = true) :
+    kvGrantDepM (GF := GF) γk L ⊣⊢ kvGrantIds γk L := by
+  unfold kvGrantDepM kvDepHalfM
+  rw [if_pos hau]
+  exact sep_true
+
+/-- With auth off the slot is `kvGrantDep`'s. -/
+theorem kvGrantDepM_off (γk : KVNames) (L : List EntryModel) (hau : γk.au = false) :
+    kvGrantDepM (GF := GF) γk L ⊣⊢ kvGrantDep γk L := by
+  unfold kvGrantDepM kvDepHalfM kvGrantDep
+  rw [if_neg (by simp [hau])]
+  exact .rfl
+
 /-- **The KV invariant** (no-mode N3 m5a, 2026-12-06: one invariant, the auth-on body; until then
 `kvInvOn`, beside the auth-off `kvInv`): the server's half of the committed log `L` (after `ai0`,
 consecutive, every entry of the log's kinds, `plainLogOn`, and determinate at the state it is applied
@@ -877,8 +844,12 @@ history along `L` (`admStates`, 5b); the start and requested logs' size facts (`
 claim rights of the log's revocable-mode grant ids (`kvGrantIds`); each committed compaction's claims
 (`cmpLogOk`); the tie `γk.rlog = γ.raft.log`; and, in a deployment that never enables auth
 (`γk.au = false`, F1 option B′), no admin entry committed above `c0` (`noAdminAbove`, the m5a
-amendment), so the fold's auth state stays the start's (`kvAuth_noAdmin`). At `kvMainN`; beside it (m4) the share invariant, in a cluster whose server
-may revoke without a client (`lg`, auth never enabled: Q5 pass 1's D2). -/
+amendment), so the fold's auth state stays the start's (`kvAuth_noAdmin`). At `kvMainN`. (#90, the deposited-update
+design's server core, ported from `lease-kvswitch`, 2026-12-08: until then, beside it, the share invariant `kvShareInv` in a
+cluster whose server may revoke without a client, `lg ∧ au = false`.) Beside it the leases' deposits' invariant
+(`kvDepInv`, at `kvDepN`), and in the log slot the deposits' half (`kvGrantDepM`) at the live revocable lease ids in a
+deployment that never enables auth (`γk.au = false`; with auth on no proposal deposits, `reqPropOkOn`, and no expiry
+revocation is proposed, so the slot holds no half). -/
 def kvInv (γ : ServerRaftNames) (γk : KVNames) : IProp GF :=
   iprop(inv kvMainN iprop(∃ L : List EntryModel,
     srvRLog γ L ∗ ghostVar γk.st (1 : Qp).half (kvStateOf (kvModel γk L) (kvLeases γk L)) ∗
@@ -887,8 +858,8 @@ def kvInv (γ : ServerRaftNames) (γk : KVNames) : IProp GF :=
       uint.Z γk.c0 ≤ uint.Z γ.ai0 ∧ γk.ch0 = apply.alarmChain true false false ∧
       (γk.log0 ≠ [] ∧ mvcc.LogNoLease γk.log0) ∧ γk.rlog = γ.raft.log ∧ kvLogSmall γk L ∧ cmpLogOk γk L ∧
       (γk.au = false → noAdminAbove γk.c0 L)⌝ ∗
-    kvWork γ.raft γk L ∗ kvGrantIds γk L) ∗
-  □ (⌜γk.lg = true ∧ γk.au = false⌝ → kvShareInv γk))
+    kvWork γ.raft γk L ∗ kvGrantDepM γk L) ∗
+  kvDepInv γk)
 
 instance kvInvOn_persistent (γ : ServerRaftNames) (γk : KVNames) :
     Persistent (kvInv (GF := GF) γ γk) := by
@@ -969,10 +940,10 @@ theorem kvInvOn_alloc (γ : ServerRaftNames) (γk : KVNames) (E : CoPset)
     (wl : Option KVWl) (hwl : kvWlOk wl γk.log0 [] ∧ (γk.au = true → wl = none)) :
     ⊢ srvRLog (GF := GF) γ [] -∗ ghostVar γk.st (1 : Qp).half (kvStateOf γk.log0 []) -∗
       monoListAuthOwn γk.hist (1 : Qp).half [srvAuthSt0] -∗ kvWlIs γk wl -∗
-      □ (⌜γk.lg = true ∧ γk.au = false⌝ → kvShareInv γk) ={E}=∗ kvInv γ γk := by
-  iintro HL Hσ Hh #Hpin #Hsh
+      kvDepInv γk -∗ ghostVar γk.dep (1 : Qp).half ([] : List w64) ={E}=∗ kvInv γ γk := by
+  iintro HL Hσ Hh #Hpin #Hsh Hd
   iunfold kvInv
-  isplitl [HL Hσ Hh]
+  isplitl [HL Hσ Hh Hd]
   rotate_left
   · imodintro; iexact Hsh
   iapply inv_alloc
@@ -1000,7 +971,17 @@ theorem kvInvOn_alloc (γ : ServerRaftNames) (γk : KVNames) (E : CoPset)
     · iapply BigSepL.bigSepL_nil.2
       iempintro
     · iexists wl; iframe Hpin; ipureintro; exact hwl
-  · iapply kvGrantIds_nil γk [] (logRevGrantIds_none _ _ (fun m hm => by simp at hm)) hpo
+  · iunfold kvGrantDepM
+    isplitr
+    · iapply kvGrantIds_nil γk [] (logRevGrantIds_none _ _ (fun m hm => by simp at hm)) hpo
+    iunfold kvDepHalfM
+    split
+    · itrivial
+    iunfold kvDepHalf
+    have hd0 : depIds γk (kvModelSt γk []) = [] := by
+      unfold depIds; split <;> rfl
+    rw [hd0]
+    iexact Hd
 
 /-- **One entry on that is no revocable-mode grant** (`kvGrantIds_snoc` without a grant id). -/
 theorem kvGrantIds_snoc_keep (γk : KVNames) (L : List EntryModel) (e : EntryModel)
@@ -1015,6 +996,61 @@ theorem kvGrantIds_snoc_keep (γk : KVNames) (L : List EntryModel) (e : EntryMod
   ipureintro
   rw [logRevGrantIds_snoc, h]
   simpa using HU
+
+/-- **One entry on that keeps the model and is no revocable-mode grant**, in the one invariant's slot
+(`kvGrantIds_snoc_keep`'s, the deposits' half kept; #90). -/
+theorem kvGrantDepM_snoc_keep (γk : KVNames) (L : List EntryModel) (e : EntryModel)
+    (h : entryRevGrantId γk.lm e = none) (hst : kvModelSt γk (L ++ [e]) = kvModelSt γk L) :
+    kvGrantDepM (GF := GF) γk L ⊢ kvGrantDepM γk (L ++ [e]) := by
+  iintro HG
+  iunfold kvGrantDepM at HG
+  icases HG with ⟨HG, HD⟩
+  iunfold kvGrantDepM
+  isplitl [HG]
+  · iapply kvGrantIds_snoc_keep γk L e h $$ HG
+  · iunfold kvDepHalfM at HD
+    iunfold kvDepHalfM
+    split
+    · itrivial
+    · rename_i hau
+      iunfold kvDepHalf at HD
+      iunfold kvDepHalf
+      rw [hst]
+      iexact HD
+
+/-- **One entry on, with auth on** (`kvGrantIds_snoc` in the one invariant's slot: no deposits' half). -/
+theorem kvGrantDepM_snoc_on (γk : KVNames) (hau : γk.au = true) (L : List EntryModel) (e : EntryModel)
+    (d : List w8) (rq : apply.IRRModel) (het : e.typ = W32 0) (hed : e.data = d)
+    (hdec : apply.irrDecode d = some rq) :
+    ⊢ kvGrantDepM (GF := GF) γk L -∗ grantIdOwn γk rq -∗ kvGrantDepM γk (L ++ [e]) := by
+  iintro HG Hgo
+  ihave HG := (kvGrantDepM_on γk L hau).1 $$ HG
+  ihave HG := kvGrantIds_snoc γk L e d rq het hed hdec $$ HG Hgo
+  iapply (kvGrantDepM_on γk (L ++ [e]) hau).2 $$ HG
+
+/-- **One entry on that is no revocable-mode grant, with auth on** (`kvGrantIds_snoc_keep` in the one invariant's
+slot: no deposits' half, so any entry). -/
+theorem kvGrantDepM_snoc_keep_on (γk : KVNames) (hau : γk.au = true) (L : List EntryModel) (e : EntryModel)
+    (h : entryRevGrantId γk.lm e = none) :
+    kvGrantDepM (GF := GF) γk L ⊢ kvGrantDepM γk (L ++ [e]) := by
+  iintro HG
+  ihave HG := (kvGrantDepM_on γk L hau).1 $$ HG
+  ihave HG := kvGrantIds_snoc_keep γk L e h $$ HG
+  iapply (kvGrantDepM_on γk (L ++ [e]) hau).2 $$ HG
+
+/-- **The log's grant ids are distinct**, read off the one invariant's slot (`kvGrantIds_nodup_of`). -/
+theorem kvGrantDepM_nodup (γk : KVNames) (L : List EntryModel) :
+    kvGrantDepM (GF := GF) γk L ⊢ ⌜(logRevGrantIds γk.lm L).Nodup⌝ ∗ kvGrantDepM γk L := by
+  iintro HG
+  iunfold kvGrantDepM at HG
+  icases HG with ⟨HG, HD⟩
+  iunfold kvGrantIds at HG
+  icases HG with ⟨%U, %HU, HUs⟩
+  isplitr
+  · ipureintro; exact kvGrantIds_nodup_of HU
+  iunfold kvGrantDepM
+  iframe HD
+  iunfold kvGrantIds; iexists U; iframe HUs; ipureintro; exact HU
 
 /-- An entry whose request is no grant has no revocable-mode grant id. -/
 theorem entryRevGrantId_nonGrant (lm : lease.Mode) (e : EntryModel)

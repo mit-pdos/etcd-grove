@@ -610,6 +610,21 @@ PROJECTS = [
         # without operations (35bf587b6, issues/etcd-txn-empty-serializable.md); and `checkIntervals`
         # checks a nested txn's puts against the deletes of the nested txns after it, a reverse pass
         # over the level's `nestedIntervals` (a86c6b486, issues/etcd-txn-check-intervals-sibling.md).
+        # Then (lease timing S5, 2026-12-06, mit-pdos/etcd-grove#90 7462707677; the approved fix design
+        # 7462135457) 102a12b5d8, branch `lease-fix2/2026-12-06` (on a86c6b486): the lessor's primacy is
+        # a log entry (`LeasePrimaryRequest`, a claim = its log index, applied by `ApplyLeasePrimary`,
+        # promoting only the member it names, with `LeasePromoteExtension`), an expiry revoke carries its
+        # claim and is skipped at apply unless the claim is the latest, and renewals and found
+        # `TimeToLive`s are answered only within `LeaseLocalAckWindow` of a confirmed linearizable read
+        # (`server/etcdserver/lease_primary.go`; the S4 issues, branch `lease-s4/2026-12-06`).
+        # Then (lease timing S5 stage B, 2026-12-07, coordinator-E #90 7469179336, 7469810955) f8de9a71d, branch
+        # `lease-fix3/2026-12-07` (on 102a12b5d8): while primary, `Renew` keeps the later of its expiry and
+        # `now + TTL` (`Lease.refreshKeepLater`, so a renewal never drops `Promote`'s extension), and a claim is
+        # numbered by the `LeasePrimary` entries applied (the backend's claim plus one), not by raft's index.
+        # Then (lease timing S5 stage B, 2026-12-07, coordinator-E #90 7498541199) 5735cd0eb, branch
+        # `lease-fix4/2026-12-07` (on f8de9a71d): `leaseFreshRead()` reads at `s.ctx`, never at a caller's
+        # context, and `leaseTimeToLiveAsPrimary` stops listing keys with `ErrRequestTooLarge` once their
+        # lengths plus 16 bytes each would pass `leaseTTLKeysMaxBytes` (`1 << 40`, `leaseTTLKeyFits`).
         # Then (F5, 2026-12-08, #84 7504056085, approved by coordinator-E) 94728676f, branch
         # `goose-lean-embedunsaved/2026-12-08` (on a86c6b486): the follow-up of the `Unsaved`/`Discard`
         # fix above. `embed`'s `isMemberInitialized` was `wal.Exist`, decided before `bootstrap`
@@ -619,6 +634,63 @@ PROJECTS = [
         # Residual case: embed's read fails and bootstrap's succeeds, and that one start fails once.
         # issues/etcd-restart-before-first-save-no-voters.md (the upstream bug the fix closes).
         # No package translated here imports `embed`: no translation changes.
+        # Then (lease timing S5 stage B, 2026-12-08, #90 7504639140, approved by coordinator-E) a854f5373, branch
+        # `lease-fix5/2026-12-08`: 554fc6d on `lease-fix4`'s 5735cd0eb, with 94728676f (F5, above) merged in.
+        # `revokeExpiredLease` read the lease's `Remaining()` without the lessor's lock, between `Renew`'s
+        # locked expiry check and its refresh, so it could revoke a lease `Renew` had just found live; it now
+        # asks `Lessor.Expired(id)` (new in the interface and its implementations: the lease looked up and
+        # `expired()` read under `le.mu`'s read lock). The test `TestLeaseRevokeExpiredRacesRenew`, kept out of
+        # the verified code, is on `lease-fix5-test/2026-12-08` (6ece95c, passes) and
+        # `lease-fix5-test-before/2026-12-08` (aac8328, fails). notes/lease-fix5-race.md.
+        # Then (2026-12-08, #90 7505276064, approved by coordinator-E) ba17ead3e, branch `lease-fix6/2026-12-08`, on
+        # `lease-fix5`'s a854f5373: `applySnapshot` loaded the snapshot's lease claim after `lessor.Recover`, so between
+        # them the lessor stayed primary under a superseded claim with the recovered leases `forever`, and renewed and
+        # acknowledged a recovered lease; `loadLeaseClaim(newbe)` (with its demotion) now runs before `Recover`. The
+        # test `TestLeaseSnapshotRestoreKeepsStalePrimary`, kept out of the verified code, is on
+        # `lease-fix6-test/2026-12-08` (c84a083, passes) and `lease-fix6-test-before/2026-12-08` (43a653a, fails).
+        # notes/lease-fix6-restore-race.md.
+        # Then (2026-12-08, #90 7505636660, approved by coordinator-E) a78cf07ed, branch `lease-fix7/2026-12-08`, on
+        # `lease-fix6`'s ba17ead3e: a restore under the member's own claim revived, `forever`, a lease whose revocation
+        # tagged with that claim was pending, so a renewal was acknowledged and the revocation then applied early;
+        # `applySnapshot` now demotes on every restore (`leaseDemote`, then `loadLeaseClaim`, then `Recover`). The
+        # test `TestLeaseSnapshotRestoreRevivesExpiredLease` (no hooks), kept out of the verified code, is on
+        # `lease-fix7-test/2026-12-08` (60de261, passes) and `lease-fix7-test-before/2026-12-08` (fe79dd4, fails).
+        # notes/lease-fix7-restore-own-claim.md.
+        # Then (2026-12-08, #90 7505970979, approved by coordinator-E) 97612959c, branch `lease-fix8/2026-12-08`, on
+        # `lease-fix7`'s a78cf07ed: a restart that replayed the member's own claim, whose backend commit a crash had
+        # lost, promoted the lessor again under the same number, reviving a lease whose revocation tagged with that
+        # number was pending; `ApplyLeasePrimary` now runs `s.Backend().ForceCommit()` before promoting under a claim
+        # naming this member, so a claim promotes a member at most once across boots. The test
+        # `TestLeaseClaimReplayAfterCrashDoesNotPromoteAgain` (no hooks), kept out of the verified code, is on
+        # `lease-fix8-test/2026-12-08` (a68fabf, passes) and `lease-fix8-test-before/2026-12-08` (d6754e1, fails).
+        # notes/lease-fix8-replay-promote.md.
+        # Then (2026-12-08, #90 7506250191, approved by coordinator-E) 84bbc6bab, branch `lease-fix9/2026-12-08`, on
+        # `lease-fix8`'s 97612959c: a `Demote` between `Renew`'s two lock sections let the renewal refresh a
+        # `forever` lease to now+TTL, dropping `Promote`'s extension, so a stale revoke goroutine revoked it under the
+        # still-latest claim before the previous primary's promise; `Renew`'s second section now refuses
+        # (`ErrNotPrimary`) if `demotec` changed since its first. The test
+        # `TestLeaseDemoteBetweenRenewSectionsKeepsPromoteExtension` (two pause hooks, on the test branches only) is
+        # on `lease-fix9-test/2026-12-08` (8cdb0c0, passes) and `lease-fix9-test-before/2026-12-08` (837f881,
+        # fails). notes/lease-fix9-demote-renew.md.
+        # Then (2026-12-08, #90 7511815187, approved by coordinator-E) 73400ee05, branch `lease-fix11`, on
+        # `lease-fix9`'s 84bbc6bab: a second `Promote` without a `Demote` between (two of this member's claims
+        # applied in a row) replaced `demotec` without closing it, so a `Renew` waiting on an expired lease
+        # stayed blocked until a later revocation, `Demote` or `Stop`; `Promote` now closes a non-nil old
+        # `demotec` before replacing it, and the waiter returns `ErrNotPrimary`. The tests
+        # `TestLessorExpireAndPromoteAgain` and `TestLeasePrimaryTwoClaimsReleaseRenew` (no hooks) are on
+        # `lease-fix11-test` (8ae7de7, passes) and `lease-fix11-test-before` (8fbbe52, fails).
+        # notes/lease-fix11-demotec.md.
+        # Then (2026-12-08, #90 7512660036, approved by coordinator-E) 90e3e07ce, branch `lease-fix10-11`: the
+        # merge of `lease-fix11` (73400ee05) into `lease-fix10` (f3380c923, on `lease-fix9`'s 84bbc6bab):
+        # `Promote`'s pile-up delay, upstream's float `rateDelay`, is computed in integers (`promoteDelay`, its
+        # exact truncation, within 1 ns of the float form on etcd's range), and it and `refresh`'s sum
+        # saturate upward at `MaxInt64` instead of wrapping (`addDurationSat`, `ttlDuration`). The test is on
+        # `lease-fix10-test` (8f31029, passes) and `lease-fix10-test-before` (e9306f5, fails).
+        # notes/lease-fix10-int-delay.md.
+        # Then (2026-12-08, #90 7523129542, Upamanyu's approval relayed by coordinator-E) e1c6e849a, branch
+        # `lease-fix10-11-12`: the merge of `lease-fix12` (b4fcf0f, on `lease-fix9`) into `lease-fix10-11`:
+        # `MaxLeaseTTL` 9e9 s -> 946080000 s (30 years), so that every expiry now + TTL keeps its monotonic
+        # reading (before 2157). notes/lease-fix12-ttl-cap.md.
         # Then (2026-12-09, H7 vse-wo, U1 option (a), approved by coordinator-E) 200aead54, branch
         # `goose-lean-unsaved-crc/2026-12-09` (on 94728676f): `wal.Unsaved` validates a CRC record before
         # its `entries && type != EntryType` check, so a CRC record off the chain after the entries is
@@ -626,7 +698,9 @@ PROJECTS = [
         # 2026-12-09 "hNS H7 vse-wo", "U1's gap"), with `TestUnsavedCRCRecordAfterEntries`; and on it
         # ffcd2bf6e (the fsdir fix, coordinator-E 2026-12-09): `bootstrapBackend` fsyncs the backend's
         # directory after creating the backend file (`syncBackendDir`, when `!beExist`). One pin for both.
-        rev="ffcd2bf6e6f7cf975a8e4c9c9cf9dd24b2d55109",
+        # Then (2026-12-10, lease-timing landing, #90) 8b012706e, branch `lease-landing-merge/2026-12-10`: the
+        # lease fixes' e1c6e849a with ffcd2bf6e merged in (both on 94728676f, no conflict). One pin for both lines.
+        rev="8b012706e4ed5e5ceee5e41ab985c8f7ee0d4ede",
         # grpc-go v1.84.0 (etcd's go.mod) from its model, models/grpc (the same API; its transport
         # and connection management replaced: models/README.md, "The grpc model"), so that grpc's
         # specs can be proved over the model's bodies (notes/phase7-plan.md, S0)

@@ -22,7 +22,23 @@ namespace EtcdGrove
 model's (`kvTableOf`; the auth mode off's twin of `appliedTableM`, until N2 merges them; until
 N1b-2, 2026-11-28, written `kvLeases γr.kv (γr.raft.pre ++ A)`, which was this). -/
 def appliedTable [GooseExts] (γr : ReadNames) (A : List EntryModel) : LeaseTable :=
-  kvTableOf γr.kv.c0 γr.kv.ch0 [] (γr.raft.pre ++ A)
+  kvTableOf γr.kv.c0 γr.kv.ch0 [] (claimMask γr.kv.c0 (γr.raft.pre ++ A))
+
+/-- **On a log whose revocations all carry claim 0 the masked table is the unmasked one** (lease timing
+S5 stage B, ledger 2026-12-07, "the lease table masked": the coordinator's condition; `kvFold_claim0`'s
+twin): every consumer of `appliedTable` keeps its meaning on such a log. -/
+theorem appliedTable_claim0 [GooseExts] (γr : ReadNames) (A : List EntryModel)
+    (h : ∀ m ∈ γr.raft.pre ++ A, revokesClaim0 m) :
+    appliedTable γr A = kvTableOf γr.kv.c0 γr.kv.ch0 [] (γr.raft.pre ++ A) := by
+  unfold appliedTable claimMask; rw [claimMaskFrom_claim0 _ _ _ h]
+
+/-- **The masked entry's table step**: nothing for a skipped revocation, else the entry's. -/
+theorem kvTable_maskEntry [GooseExts] (c₀ : w64) (ch : apply.Chain) (lt : LeaseTable) (c : w64) (m : EntryModel) :
+    kvTable c₀ ch lt (maskEntry c₀ c m) = if revokeSkipped c₀ c m then lt else kvTable c₀ ch lt m := by
+  classical
+  by_cases hs : revokeSkipped c₀ c m
+  · rw [if_pos hs]; unfold maskEntry; rw [if_pos hs]; unfold kvTable; simp
+  · rw [if_neg hs, maskEntry_of_not hs]
 
 /-- **An empty prefix grants nothing** (m-a): the table of the prefix alone is empty. -/
 theorem kvLeases_pre [GooseExts] (γr : ReadNames) (h : γr.raft.pre = []) :
@@ -31,9 +47,25 @@ theorem kvLeases_pre [GooseExts] (γr : ReadNames) (h : γr.raft.pre = []) :
 
 /-! ## The table one entry later (the lease-grant stage, 2.0's ids law; amendment (C)) -/
 
-theorem appliedTable_snoc [GooseExts] (γr : ReadNames) (A : List EntryModel) (m : EntryModel) :
+/-- (Lease timing S5 stage B, ledger 2026-12-07) The step of the entry the fold sees: a revocation the
+latest claim after `pre ++ A` skips leaves the table. -/
+theorem appliedTable_snoc_mask [GooseExts] (γr : ReadNames) (A : List EntryModel) (m : EntryModel) :
+    appliedTable γr (A ++ [m]) =
+      if revokeSkipped γr.kv.c0 (kvClaim γr.kv (γr.raft.pre ++ A)) m then appliedTable γr A
+      else kvTable γr.kv.c0 γr.kv.ch0 (appliedTable γr A) m := by
+  unfold appliedTable kvClaim claimMask
+  rw [← List.append_assoc, claimMaskFrom_snoc, kvTableOf_snoc, kvTable_maskEntry]
+
+theorem appliedTable_snoc [GooseExts] (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
+    (hs : ¬ revokeSkipped γr.kv.c0 (kvClaim γr.kv (γr.raft.pre ++ A)) m) :
     appliedTable γr (A ++ [m]) = kvTable γr.kv.c0 γr.kv.ch0 (appliedTable γr A) m := by
-  unfold appliedTable; rw [← List.append_assoc, kvTableOf_snoc]
+  rw [appliedTable_snoc_mask, if_neg hs]
+
+/-- A skipped revocation leaves the table (the lessor keeps the lease). -/
+theorem appliedTable_snoc_skip [GooseExts] (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
+    (hs : revokeSkipped γr.kv.c0 (kvClaim γr.kv (γr.raft.pre ++ A)) m) :
+    appliedTable γr (A ++ [m]) = appliedTable γr A := by
+  rw [appliedTable_snoc_mask, if_pos hs]
 
 /-- A grant is no cluster request. -/
 theorem dispatchKind_leaseGrant_noCluster (rq : apply.IRRModel)
@@ -183,7 +215,9 @@ theorem dispatchTable_ttls (c : apply.Chain) (rq : apply.IRRModel) (v3 : Bool) (
           intro p hp
           rcases List.mem_append.1 hp with hp | hp
           · exact hlt p hp
-          · simp at hp; subst hp; simp only; rw [hf]; exact htt g hgl
+          · simp at hp; subst hp; simp only; rw [hf]
+            obtain ⟨h1, h2⟩ := htt g hgl
+            exact ⟨h1, by rw [Int.max_eq_right hc.2.2.1] at h2; exact h2⟩
         | rejected e =>
           have hc : ¬ (apply.grantGoes c rq = true ∧ leaseGrantOk lt g.id g.ttl) :=
             fun hc => by obtain ⟨l, ns, he⟩ := h.2 hc; cases he
@@ -306,11 +340,15 @@ theorem dispatchTableA_mem (rq : apply.IRRModel) (v3 : Bool) (x x' : apply.Apply
 /-- The table after a normal entry with no data, or a conf change: unchanged. -/
 theorem appliedTable_nodata [GooseExts] (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
     (ht : m.typ = W32 0) (hd : m.data = []) : appliedTable γr (A ++ [m]) = appliedTable γr A := by
-  rw [appliedTable_snoc]; unfold kvTable; rw [if_pos ht, if_pos hd]
+  rw [appliedTable_snoc_mask]; split
+  · rfl
+  · unfold kvTable; rw [if_pos ht, if_pos hd]
 
 theorem appliedTable_cc [GooseExts] (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
     (ht : m.typ ≠ W32 0) : appliedTable γr (A ++ [m]) = appliedTable γr A := by
-  rw [appliedTable_snoc]; unfold kvTable; rw [if_neg ht]
+  rw [appliedTable_snoc_mask]; split
+  · rfl
+  · unfold kvTable; rw [if_neg ht]
 
 /-- After a normal entry whose request neither grants nor revokes: unchanged. -/
 theorem appliedTable_nonLease [GooseExts] (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
@@ -318,7 +356,9 @@ theorem appliedTable_nonLease [GooseExts] (γr : ReadNames) (A : List EntryModel
     (hdec : apply.irrDecode m.data = some rq) (hg : apply.dispatchKind rq ≠ .leaseGrant)
     (hr : apply.dispatchKind rq ≠ .leaseRevoke) :
     appliedTable γr (A ++ [m]) = appliedTable γr A := by
-  rw [appliedTable_snoc]; unfold kvTable; rw [if_pos ht, if_neg hd]
+  rw [appliedTable_snoc_mask]; split
+  · rfl
+  unfold kvTable; rw [if_pos ht, if_neg hd]
   simp only [hdec, dispatchTable]
   split
   · rfl
