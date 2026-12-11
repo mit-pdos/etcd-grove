@@ -58,12 +58,16 @@ abbrev facadeRun.law (cnt wn fs : GName) (pfx : w64) : Prop :=
       idWaitTokAt wn (pfx, inc) ∗ idKeyFactAt fs (pfx, inc) slog ∗
       monoListAuthOwn slog 1 ([[], []] : mvcc.Log)
 
-/-- (K3, facade; I-S; row G2b, reduced 2026-12-11 with the lead's approval) **The member's snapshot location** (raft's
+/-- (K3, facade; I-S; row G2b, reduced 2026-12-11 with the lead's approval; from the rows, facade finding) **The member's snapshot location** (raft's
 names place member `id`'s saved snapshots at `γsd`; the deployment's cluster allocation, `etcdstart.memberSlice`'s
 `γ.snapLoc id = some γd`). The cluster's other rows the first start needs (`srvRaftLogInv`, `idClusterInv`, the zero
 id, `srvPropMint`, `srvRdCtxInv`, `kvInv`) are law (4)'s own `etcdstart.clusterFacts`; the prefix's invariant is the
 data store's (`dataPfx.law`, decision R1). -/
-abbrev facadeRows.law (γ : SrvRaft) (id : w64) (γsd : GName) : Prop := γ.snapLoc id = some γsd
+abbrev facadeRows.law (γ : SrvRaft) (id : w64) (γsd : GName) : Prop :=
+  ∀ L : GooseLocalGS GF,
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
+    letI : GooseLocalGS GF := atCtx L;
+    R.rows L ⊢ ⌜γ.snapLoc id = some γsd⌝
 
 /-- (K3, facade; R1, row G2f; `server.go:328` `idutil.NewGenerator(uint16(memberID), time.Now())`) **The member's
 prefix invariant from the data store's handle** (decision R1: the generation's `idPfxInv` lives with the data store,
