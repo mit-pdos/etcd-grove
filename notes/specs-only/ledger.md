@@ -100,7 +100,8 @@ ledger entries first for every statement change. These are the five changes, one
   - Consequence: since `sd` is not timeless, `walSlotK_update` now works under the invariant's later.
   - The statements of the laws are unchanged.
   - Trust base: checked on `raftcrash-c10tcb/2026-12-11` (c11 plus this commit alone, since the skeleton merge blocks
-    the full build of `raftcrash-c10`); the rows are reported to the coordinator before any `--update`.
+    the full build of `raftcrash-c10`): full build green, `etc/tcb-report.py --check` matches the baseline (303
+    axioms, 0 sorries), so no fingerprint moves.
 
 ## 2026-12-11: K1's `Params.confAt` is the membership `cl.Recover` reads back (skeleton B1/B8, `Model/Base.lean`)
 
