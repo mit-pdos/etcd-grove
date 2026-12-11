@@ -11,6 +11,7 @@ the rows at the mode, `srvSnapResL`/`srvSnapOwnL` here) and piece 2 (`applySnaps
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerLentDefs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapROL
 
 @[expose] public section
 
@@ -31,6 +32,8 @@ structure SrvLent (GF : BundledGFunctors) where
   /-- What the member guarantees of the mode at the server `s`, its read names, member id and raft's restart commit
   (`applyAll.specSnapM (some L)`'s premise; at the member, its data store: `SrvLentAt`, `SnapLiveDefs.lean`). -/
   Mem : Loc → ReadNames → w64 → Nat → Prop
+  /-- The snapshot directory's removal facts (`srvSnapROL`'s `Rm`; at the member the data store's `dataRmG`, P17). -/
+  Rm : w64 → IProp GF
 
 /-- The ticket is monotone in the applied index (what `srvSnapOwnL_mono` needs at a lent start). -/
 def SrvLent.TkMono {GF : BundledGFunctors} (L : SrvLent GF) : Prop :=
@@ -70,11 +73,15 @@ def srvSnapResL (lent : Option (SrvLent GF)) (s : Loc) (E : apply.AEnv GF) (γA 
 theorem srvSnapResL_none (s : Loc) (E : apply.AEnv GF) (γA : ApplyNames) (cl : Cluster) (ai : w64) :
     srvSnapResL (GF := GF) none s E γA cl ai = srvSnapRes s E γA cl := rfl
 
-/-- **`srvSnapOwn` at the start mode** (`srvSnapOwnL_none`): the same rows, the backend's own resources at the mode. -/
+/-- **`srvSnapOwn` at the start mode** (`srvSnapOwnL_none`): the same rows, the backend's own resources at the mode; at
+a lent start the read-only bundle at the mode's removal facts (`srvSnapROL L.Rm`, P17: the data store's directory),
+with no server removal counter (the store's `γrm` counts). -/
 def srvSnapOwnL (lent : Option (SrvLent GF)) (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γA : ApplyNames)
     (ai : w64) : IProp GF :=
-  iprop(∃ (γm : GName) (c : Nat), srvSnapRO s ci E γr γm ∗ ⌜c ≤ uint.nat ai + 1⌝ ∗
-    monoNatAuthOwn γm 1 c ∗ srvSnapResL lent s E γA γr.raft.raft.cl ai)
+  match lent with
+  | none => iprop(∃ (γm : GName) (c : Nat), srvSnapRO s ci E γr γm ∗ ⌜c ≤ uint.nat ai + 1⌝ ∗
+      monoNatAuthOwn γm 1 c ∗ srvSnapResL none s E γA γr.raft.raft.cl ai)
+  | some L => iprop(srvSnapROL L.Rm s ci E γr ∗ srvSnapResL (some L) s E γA γr.raft.raft.cl ai)
 
 theorem srvSnapOwnL_none (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γA : ApplyNames) (ai : w64) :
     srvSnapOwnL (GF := GF) none s ci E γr γA ai = srvSnapOwn s ci E γr γA ai := rfl
