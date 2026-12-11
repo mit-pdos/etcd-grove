@@ -1962,7 +1962,7 @@ theorem dataBody_crash_first : dataBodyCrashAt (GF := GF) (G := G) .first := by
         exact ⟨by rw [namesOf_cur_mem V' js _ _ (by simp [NameSet.Mem]), eS]; exact h0, hz'⟩
       rw [List.nil_append]; iexact Hr
     · have hent : V'.now.entry js go!"db" = some (.file i) := by rw [eS]; exact hi'
-      ihave Hdbk := dataDbFirstF_atK w c g blank jd cd jm cm js hs n Dd K i hKc hmem hsnap hi' $$ Hdb
+      ihave Hdbk := dataDbFirstF_atK (hG := ⟨G, atCtxD L⟩) w c g blank jd cd jm cm js hs n Dd K i hKc hmem hsnap hi' $$ Hdb
       icases dbKeepFAt_crashD Q (atCtxD L) (atCtxD L') (D2 ++ (D1 ++ D)) tt V' js blank Dd i hent
           (fun hm => hDdb i hm hent) $$ Hr Hdbk with ⟨Hdbl, Hr⟩
       obtain ⟨d', hc, hp', hdd, hsn⟩ := first_out_kept hft

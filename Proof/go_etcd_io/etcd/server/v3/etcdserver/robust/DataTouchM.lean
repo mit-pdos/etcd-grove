@@ -528,9 +528,9 @@ theorem dataWinK_touch {jd jm : Ino} {n x : Nat} {cd cm cm' : DirCl} {ss : Optio
   intro K hK jm0 cm0 js hs he hm hsn
   simp only [Option.some.injEq, Prod.mk.injEq] at he
   obtain ⟨rfl, rfl, rfl⟩ := he
-  have hcm := hH K (fun c hc => hK c (dataHs_cm_memT cd cm0 jm0 (some (js, hs)) c hc))
-  refine H K (fun c hc => ?_) jm0 cm js hs rfl hm (by rw [← hV1 K go!"snap" (by decide)]; exact hsn)
-  rcases dataHs_mem_cmT cd cm cm0 jm0 (some (js, hs)) c hc with h | h
+  have hcm := hH K (fun c hc => hK c (dataHs_cm_memT cd cm' jm (some (js, hs)) c hc))
+  refine H K (fun c hc => ?_) jm cm js hs rfl hm (by rw [← hV1 K go!"snap" (by decide)]; exact hsn)
+  rcases dataHs_mem_cmT cd cm cm' jm (some (js, hs)) c hc with h | h
   · exact hcm c h
   · exact hK c h
 
@@ -561,43 +561,6 @@ theorem dataWinK_stepD {jd : Ino} {cd0 : DirCl} {ms : DataSub} {n x : Nat}
   obtain ⟨c'', hc'', hsub⟩ := DirCl.setTouch_hs_sub cd0 h (h.log y e c)
     (fun z hz => by simp [NamesH.log, hz]) c' hc'
   exact hK c'' hc'' y' e' E (hsub _ hy) hyn
-
-/-- (window) **The window's `db` row carried to new claims** keeping `dataWinK` (the row itself reads only `js`'s
-claim, unchanged). -/
-theorem dataDbFirstF_carry (w : Bool) (c : DataN) (g : DataG) (blank : Bool) (jd jd' : Ino) (cd cd' : DirCl)
-    (jm : Ino) (cm cm' : DirCl) (ss : Option (Ino × NamesH)) (n : Nat) (Dd : backend.Data)
-    (hW : ∀ x, dataWinK jd cd (some (jm, cm, ss)) n x → dataWinK jd' cd' (some (jm, cm', ss)) n x) :
-    dataDbFirstF (GF := GF) w c g blank jd cd (some (jm, cm, ss)) n Dd ⊢
-      dataDbFirstF w c g blank jd' cd' (some (jm, cm', ss)) n Dd := by
-  rcases w with _ | _
-  · exact dataDbFirst_cm c g blank jm cm cm' ss n Dd
-  rcases ss with _ | ⟨js, hs⟩
-  · exact .rfl
-  unfold dataDbFirstF
-  iintro ⟨%x, %hp, Hk, Hr⟩
-  iexists x
-  iframe Hk Hr
-  ipureintro; exact ⟨hW x hp.1, hp.2⟩
-
-/-- (window) The data directory's claims changed alone. -/
-theorem dataDbFirstF_cd (w : Bool) (c : DataN) (g : DataG) (blank : Bool) (jd : Ino) (cd cd' : DirCl)
-    (ms : DataSub) (n : Nat) (Dd : backend.Data)
-    (hW : ∀ x, dataWinK jd cd ms n x → dataWinK jd cd' ms n x) :
-    dataDbFirstF (GF := GF) w c g blank jd cd ms n Dd ⊢ dataDbFirstF w c g blank jd cd' ms n Dd := by
-  rcases ms with _ | ⟨jm, cm, ss⟩
-  · rcases w with _ | _ <;> exact .rfl
-  exact dataDbFirstF_carry w c g blank jd jd cd cd' jm cm cm ss n Dd hW
-
-/-- (window) Before the snapshot directory is made, the row is `dataDbFirst` at every flag. -/
-theorem dataDbFirstF_noSs (w : Bool) (c : DataN) (g : DataG) (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub)
-    (n : Nat) (Dd : backend.Data) (h : ∀ jm cm js hs, ms ≠ some (jm, cm, some (js, hs))) :
-    dataDbFirstF (GF := GF) w c g blank jd cd ms n Dd = dataDbFirst c g blank ms n Dd := by
-  rcases w with _ | _
-  · rfl
-  rcases ms with _ | ⟨jm, cm, _ | ⟨js, hs⟩⟩
-  · rfl
-  · rfl
-  · exact absurd rfl (h jm cm js hs)
 
 /-- `dataJsTouchOnly` reads only the snapshot directory's part of the row. -/
 theorem dataJsTouchOnly_cm {jd jd' jm : Ino} {cd cd' cm cm' : DirCl} {ss : Option (Ino × NamesH)}
@@ -747,6 +710,43 @@ theorem dataDbFirst_cm (c : DataN) (g : DataG) (blank : Bool) (jm : Ino) (cm cm'
 
 theorem dataDbFirst_mk (c : DataN) (g : DataG) (blank : Bool) (J : Ino) (cm : DirCl) (n : Nat) (Dd : backend.Data) :
     dataDbFirst (GF := GF) c g blank none n Dd ⊢ dataDbFirst c g blank (some (J, cm, none)) n Dd := .rfl
+
+/-- (window) **The window's `db` row carried to new claims** keeping `dataWinK` (the row itself reads only `js`'s
+claim, unchanged). -/
+theorem dataDbFirstF_carry (w : Bool) (c : DataN) (g : DataG) (blank : Bool) (jd jd' : Ino) (cd cd' : DirCl)
+    (jm : Ino) (cm cm' : DirCl) (ss : Option (Ino × NamesH)) (n : Nat) (Dd : backend.Data)
+    (hW : ∀ x, dataWinK jd cd (some (jm, cm, ss)) n x → dataWinK jd' cd' (some (jm, cm', ss)) n x) :
+    dataDbFirstF (GF := GF) w c g blank jd cd (some (jm, cm, ss)) n Dd ⊢
+      dataDbFirstF w c g blank jd' cd' (some (jm, cm', ss)) n Dd := by
+  rcases w with _ | _
+  · exact dataDbFirst_cm c g blank jm cm cm' ss n Dd
+  rcases ss with _ | ⟨js, hs⟩
+  · exact .rfl
+  unfold dataDbFirstF
+  iintro ⟨%x, %hp, Hk, Hr⟩
+  iexists x
+  iframe Hk Hr
+  ipureintro; exact ⟨hW x hp.1, hp.2⟩
+
+/-- (window) The data directory's claims changed alone. -/
+theorem dataDbFirstF_cd (w : Bool) (c : DataN) (g : DataG) (blank : Bool) (jd : Ino) (cd cd' : DirCl)
+    (ms : DataSub) (n : Nat) (Dd : backend.Data)
+    (hW : ∀ x, dataWinK jd cd ms n x → dataWinK jd cd' ms n x) :
+    dataDbFirstF (GF := GF) w c g blank jd cd ms n Dd ⊢ dataDbFirstF w c g blank jd cd' ms n Dd := by
+  rcases ms with _ | ⟨jm, cm, ss⟩
+  · rcases w with _ | _ <;> exact .rfl
+  exact dataDbFirstF_carry w c g blank jd jd cd cd' jm cm cm ss n Dd hW
+
+/-- (window) Before the snapshot directory is made, the row is `dataDbFirst` at every flag. -/
+theorem dataDbFirstF_noSs (w : Bool) (c : DataN) (g : DataG) (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub)
+    (n : Nat) (Dd : backend.Data) (h : ∀ jm cm js hs, ms ≠ some (jm, cm, some (js, hs))) :
+    dataDbFirstF (GF := GF) w c g blank jd cd ms n Dd = dataDbFirst c g blank ms n Dd := by
+  rcases w with _ | _
+  · rfl
+  rcases ms with _ | ⟨jm, cm, _ | ⟨js, hs⟩⟩
+  · rfl
+  · rfl
+  · exact absurd rfl (h jm cm js hs)
 
 theorem dataSnapsB_eq (c : DataN) (g : DataG) (d : DataAbs) {m1 m2 : Bool} (h : m1 = m2) :
     dataSnapsB (GF := GF) c g m1 d ⊢ dataSnapsB c g m2 d := by
