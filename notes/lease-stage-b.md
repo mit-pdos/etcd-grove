@@ -4232,3 +4232,42 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   primary arm). The first consumer stays S9's.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no new `sorry` (the temporary
   one at `lessor__Promote.lean` off). `revokeExpiredLease`'s committed `sorry` stays S9's first item (ruling 3).
+
+# pg64
+
+## pg64 (2026-12-11, promise ghost session 64: `SrvRaft.mt` applied; S8c step 4 green)
+
+- **Read:** pg62, pg63, ledger pg62/pg63; coordinator-E's ruling (#84 7609021012): proceed with `SrvRaft.mt`; the
+  post-side row of `bootstrap.wp_proofRestart` (a pass-through) joins the Frans bundle; landing waits for Frans.
+  Recorded in ledger pg63's decision line.
+- **Done:**
+  - `SrvRaft.mt : w64 := W64 2` (`SrvRaftLog.lean`); `srvLogInv_alloc` takes `mt` (post `γr.mt = mt`), its three callers
+    (`NewServerAlloc`, `NewServerAllocOn` ×2) pass `lt.mt`.
+  - The certificates: `srvImageOn` (`ImageOn.lean`) and `srvImage` (`InvImage.lean`) gain `∧ γk.lt.mt = γ.mt`;
+    `dbImage_kv_congr`/`dbImageOn_kv_congr` take `γk.lt.mt = γk'.lt.mt`; `srvImage_of_dbImage`/`dbImage_of_srvImage`
+    take `γk.lt.mt = γ.mt`.
+  - `kvInv`/`kvInvOff`: `⌜γk.lt.mt = γ.raft.mt⌝`, placed **outside** the invariant, last (beside `kvDepInv`/
+    `leaseTimeInvK`), not in the `kvMainN` body as `authOn`: the same text, but readable without opening the
+    invariant (`kvInv_mt`, `kvInvOff_mt`) and breaking no opening's destructuring (26 `icases` patterns gained a
+    trailing `-`). The allocators `kvInvOn_alloc`, `kvInv_alloc_boot`, `kvInvOn_alloc_boot` take `hmt`;
+    `kvInv_congr` uses `kvCongr`'s `lt`.
+  - Step 4's leftovers: the receive path (`SnapRecvOn.snapRecv_imageOn`, `ApplyAllSnapLemmas`: `bkRestAtNAL
+    γr.kv.lt.mt`, the certificate's `mt` the member's by `kvInv_mt`); `NewServerR`'s `dbImageOn_kv_congr` (`h3` by
+    `kvCongr`'s `lt` and `kvInv_mt`); the sender: `bkRestAtM mt …` (a parameter `mt`, first; `leaseTTLsMt` beside
+    `leaseTTLsGeReq`), `mergedImgM` at `γr.kv.lt.mt`, `bkRestAtM_of_obs`/`bkRestIf_of_rb`/`stop_obs` take
+    `E.mt = γr.kv.lt.mt`, from the new `isServerM_mt` (`AppliedOn.lean`, `srvEnvOk`'s `srvLpFix.mt`);
+    `MergedImageOn` gives the certificate's conjunct by `kvInv_mt`; `RestartLeasesOn`'s `imageLeasesAtT_of_bkRestAtNAL`
+    and `imageLeasesOn_recs` at `γr.kv.lt.mt`; the `obtain`s of `imageLeasesAtT_recs` (`EtcdServer__applySnapshot`,
+    `NewServerR`) take the new conjunct; `applySnapshot`'s `hfT` at `E.mt` by `isServerM_mt`.
+- **Builds:** VM narrow (`tmp/pg44/pg64-n1..n4.log`): n4 green (47 targets); the cone against `a347547a75`
+  (`tmp/pg44/pg64-c1.log`, 105 leaves, with the temporary `sorry`): green; `etc/tier-check.py --check`: ok (191 known).
+- **Fast-forwarded:** `lease-promise-ghost/2026-12-10` to this commit; the WIP branch deleted (local and remote).
+- **Next:** ruling (2) of #84 7608895673, (B)'s restart arms: `NewLessor`/`Recover`'s backend-record wand,
+  discharged by the server from `leaseTTLsMt` + `grantTTL_idem` (`imageLeasesAtT_recs`' new last conjunct gives the
+  records' `grantTTL γr.kv.lt.mt`). Not started (budget). Landing waits for Frans (pg55's and pg63's rows) and S9
+  (`revokeExpiredLease.lean:210`'s `sorry`, its first item).
+- **¬leasesNoExpiry consumers:** unchanged from pg58 (none discharges the guard; pass-throughs `promote_finishQ`,
+  `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`, `ApplyLeasePrimary`, `srvLessorEpoch`'s
+  primary arm). The first consumer stays S9's.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed beyond the approved rows (pg55
+  `bkRestAtNAL`, pg63 `srvImageOn`); no axiom; no new `sorry` (the temporary one at `lessor__Promote.lean` off).

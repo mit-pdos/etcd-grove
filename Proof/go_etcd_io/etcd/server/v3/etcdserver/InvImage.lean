@@ -312,7 +312,7 @@ values (`kvModel`, `crevOf`): `srvImage_of_dbImage` gives a member's to the netw
 store having none.) -/
 def srvImage (γ : SrvRaft) (i : w64) (D : Data) : IProp GF :=
   iprop((∃ γk : KVNames, ⌜γk.c0 = W64 0 ∧ γk.ch0 = apply.alarmChain false false false ∧
-    γk.log0 = [[], []]⌝ ∗ dbImage ⟨γ, [], W64 0⟩ γk i D) ∗
+    γk.log0 = [[], []] ∧ γk.lt.mt = γ.mt⌝ ∗ dbImage ⟨γ, [], W64 0⟩ γk i D) ∗
     -- (keepfix-d, 7i) the stored term is the committed term of the stored index (the sender's pair,
     -- saved under `pairMu`)
     (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)))
@@ -323,7 +323,8 @@ instance srvImage_persistent (γ : SrvRaft) (i : w64) (D : Data) :
 
 /-- `dbImage` reads the KV names through their start values. -/
 theorem dbImage_kv_congr {γ : ServerRaftNames} {γk γk' : KVNames} {i : w64} {D : Data}
-    (h0 : γk.c0 = γk'.c0) (h1 : γk.ch0 = γk'.ch0) (h2 : γk.log0 = γk'.log0) :
+    (h0 : γk.c0 = γk'.c0) (h1 : γk.ch0 = γk'.ch0) (h2 : γk.log0 = γk'.log0)
+    (h3 : γk.lt.mt = γk'.lt.mt) :
     dbImage (GF := GF) γ γk i D ⊢ dbImage γ γk' i D := by
   have hk : ∀ A, kvModel γk A = kvModel γk' A := by
     intro A; simp only [kvModel, kvFold, h0, h1, h2]
@@ -342,13 +343,13 @@ theorem dbImage_kv_congr {γ : ServerRaftNames} {γk γk' : KVNames} {i : w64} {
   obtain ⟨hi, ⟨hci, ht, hrest, hau⟩, hre, hcl⟩ := h
   have hl : kvLeases γk (γ.pre ++ A) = kvLeases γk' (γ.pre ++ A) := by
     simp only [kvLeases, kvFold, h0, h1, h2]
-  exact ⟨hi, ⟨hci, ht, by rw [← hl, ← h0]; exact hrest, hau⟩, hre,
+  exact ⟨hi, ⟨hci, ht, by rw [← hl, ← h0, ← h3]; exact hrest, hau⟩, hre,
     by rw [hcl]; simp only [kvClaim, h0]⟩
 
 /-- A member's image certificate is the network's. -/
 theorem srvImage_of_dbImage {γ : SrvRaft} {γk : KVNames} {i : w64} {D : Data}
     (h0 : γk.c0 = W64 0) (h1 : γk.ch0 = apply.alarmChain false false false)
-    (h2 : γk.log0 = [[], []]) :
+    (h2 : γk.log0 = [[], []]) (h3 : γk.lt.mt = γ.mt) :
     dbImage (GF := GF) ⟨γ, [], W64 0⟩ γk i D ∗ (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) ⊢
       srvImage γ i D := by
   iintro ⟨#H, #Ht⟩
@@ -357,20 +358,20 @@ theorem srvImage_of_dbImage {γ : SrvRaft} {γk : KVNames} {i : w64} {D : Data}
   iexists γk
   iframe H
   ipureintro
-  exact ⟨h0, h1, h2⟩
+  exact ⟨h0, h1, h2, h3⟩
 
 /-- **The network's image certificate at a member's names** (the receiver's; strict M1: no mode
 to move, the certificate reading only the start values every member shares). -/
 theorem dbImage_of_srvImage {γ : SrvRaft} {γk : KVNames} {i : w64} {D : Data}
     (h0 : γk.c0 = W64 0) (h1 : γk.ch0 = apply.alarmChain false false false)
-    (h2 : γk.log0 = [[], []]) :
+    (h2 : γk.log0 = [[], []]) (h3 : γk.lt.mt = γ.mt) :
     srvImage (GF := GF) γ i D ⊢ dbImage ⟨γ, [], W64 0⟩ γk i D := by
   iintro H
   iunfold srvImage at H
   icases H with ⟨⟨%γk', %h, #H⟩, -⟩
-  obtain ⟨h0', h1', h2'⟩ := h
+  obtain ⟨h0', h1', h2', h3'⟩ := h
   iapply (dbImage_kv_congr (γk := γk') (γk' := γk)
-    (h0'.trans h0.symm) (h1'.trans h1.symm) (h2'.trans h2.symm)) $$ H
+    (h0'.trans h0.symm) (h1'.trans h1.symm) (h2'.trans h2.symm) (h3'.trans h3.symm)) $$ H
 
 end defs
 

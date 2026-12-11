@@ -510,8 +510,13 @@ theorem NewServer.wp_proofRG
       icases HimgS' with ⟨⟨%γk, %Hγk, #Hdb⟩, #HpairS⟩
       have h0 : γk.c0 = ρo.rd.kv.c0 := by rw [Hγk.1, Himr.2]
       have h1 : γk.ch0 = ρo.rd.kv.ch0 := by rw [Hγk.2.1, HrN.2.1.2.2.1, Hch0]
-      have h2 : γk.log0 = ρo.rd.kv.log0 := by rw [Hγk.2.2, HrN.2.1.2.2.2.1, Hlog0]
-      ihave #Hdb' := dbImageOn_kv_congr (γk' := ρo.rd.kv) h0 h1 h2 $$ Hdb
+      have h2 : γk.log0 = ρo.rd.kv.log0 := by rw [Hγk.2.2.1, HrN.2.1.2.2.2.1, Hlog0]
+      -- (#90 pg64) the certificate's minimum lease TTL the cluster's, the member's (`kvInv_mt`)
+      ihave %HmtK := kvInv_mt ρ.rd.raft ρ.rd.kv $$ HkvI
+      have h3 : γk.lt.mt = ρo.rd.kv.lt.mt := by
+        obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ht⟩ := HrN.2.1
+        rw [Hγk.2.2.2, ht, HmtK, HρRaft]
+      ihave #Hdb' := dbImageOn_kv_congr (γk' := ρo.rd.kv) h0 h1 h2 h3 $$ Hdb
       iunfold dbImageOn at Hdb'
       icases Hdb' with ⟨%A', %u', #HA', %HimS, #HmviS⟩
       simp only [List.nil_append] at HimS
@@ -991,7 +996,7 @@ theorem NewServer.wp_proofRG
     rw [appliedTableM_true, HρRaft]; simp only [List.nil_append]
     rw [restartNames_bkRestAtNAL HrN]; exact Himg.2.2.1
   -- (2026-12-09) and the records' TTLs at most `maxLeaseTTL` (`hrecB`, `Recover`'s premise)
-  obtain ⟨recs, hrecs, hperm, hrem0, hge, hrecB⟩ :=
+  obtain ⟨recs, hrecs, hperm, hrem0, hge, hrecB, -⟩ :=
     imageLeasesAtT_recs (appliedTableM_nodup ρ.rd A) (imageLeasesAtT_of_NAL d HbkR)
   have hreq := tableReq_le_recs (appliedTableM ρ.rd A) recs (appliedTableM_nodup ρ.rd A) hperm hge
   imod restart_noGrant ρ.rd A (by rw [HρRaft]) $$ HkvI Hsrl [] with %Hng

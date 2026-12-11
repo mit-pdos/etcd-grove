@@ -712,8 +712,10 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
     $$ [Hks Hws HmB Hsv] with ⟨-, -, Hsv, %Hre, %u, #Him⟩
   · iframe Hks Hws HmB Hsv
   -- the server's parts (the window's observation on the stopped lock's pieces)
+  -- (#90 pg64) the server's minimum lease TTL its KV names' (`isServerM_mt`)
+  ihave %hmtB := isServerM_mt C.s B.γ C.ci B.TM B.E C.ρ C.γr $$ HsrvI
   icases stop_obs C.γr.raft.raft.cl B.γ B.E C.γr ai G d f st (mvcc.api.mvccW d.gx) D hcK hRB hci Hfb
-    (srvClaimM C.γr G) $$ [HY Hrc Hrn' Hsv Hck] with ⟨%hobs, #Hpo⟩
+    (srvClaimM C.γr G) hmtB $$ [HY Hrc Hrn' Hsv Hck] with ⟨%hobs, #Hpo⟩
   · iframe HY Hrc Hrn' Hsv Hck
   ihave #Hmi : mergedImgM (GF := GF) B.E.authMode B.E.lg C.γr ai G x.log x.crev D $$ []
   · iunfold mergedImgM

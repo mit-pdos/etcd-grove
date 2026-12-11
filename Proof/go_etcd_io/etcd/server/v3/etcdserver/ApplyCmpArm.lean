@@ -1277,7 +1277,7 @@ theorem kv_revLbZ_of_rlogLb (γ : ServerRaftNames) (γk : KVNames) (A : List Ent
   iintro #Hinv #Hr #HA
   imod (srvReqLogLb_of_rlogLb γ ⊤ (fun _ _ => CoPset.mem_full) A) $$ Hr HA with ⟨%L₀, #HL0, %Heqv⟩
   iunfold kvInvOff at Hinv
-  icases Hinv with ⟨#Hinv, #HinvSh⟩
+  icases Hinv with ⟨#Hinv, #HinvSh, -⟩
   have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
@@ -1326,7 +1326,7 @@ theorem kv_entry_claim (γ : ServerRaftNames) (γk : KVNames)
       ⌜cmpEntryOk γk A m⌝ := by
   iintro #Hinv #Hr #HB
   iunfold kvInvOff at Hinv
-  icases Hinv with ⟨#Hinv, #HinvSh⟩
+  icases Hinv with ⟨#Hinv, #HinvSh, -⟩
   have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
@@ -1439,7 +1439,7 @@ theorem kv_entry_grantFresh (γ : ServerRaftNames) (γk : KVNames)
         gid ∉ logRevGrantIds γk.lm (A.filter fun m => decide (m.data ≠ []))⌝ := by
   iintro #Hinv #Hr #HB
   iunfold kvInvOff at Hinv
-  icases Hinv with ⟨#Hinv, #HinvSh⟩
+  icases Hinv with ⟨#Hinv, #HinvSh, -⟩
   have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
@@ -1471,7 +1471,7 @@ theorem kv_grantLog_nodup (γ : ServerRaftNames) (γk : KVNames) (A : List Entry
       ⌜γk.lm = .revocable → (srvGrantLog A).Nodup⌝ := by
   iintro #Hinv #Hr #HB
   iunfold kvInvOff at Hinv
-  icases Hinv with ⟨#Hinv, #HinvSh⟩
+  icases Hinv with ⟨#Hinv, #HinvSh, -⟩
   have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩

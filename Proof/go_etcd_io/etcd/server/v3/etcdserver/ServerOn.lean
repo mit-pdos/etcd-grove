@@ -641,7 +641,9 @@ theorem kvInvOn_alloc_boot (γs : ServerRaftNames) (γk : KVNames)
     (hrl : γk.rlog = γs.raft.log := by first | rfl | assumption)
     -- (no-mode N3 m5a) the cluster's workload pin (FIT's, `kvInv_alloc_boot`'s), none with auth on
     (wl : Option KVWl) (hwl : ∀ w, wl = some w → mvcc.LogIn w.keys w.valMax γk.log0)
-    (hwlau : γk.au = true → wl = none) :
+    (hwlau : γk.au = true → wl = none)
+    -- (#90 pg64) the member's minimum lease TTL the cluster's (`kvInv`'s last conjunct)
+    (hmt : γk.lt.mt = γs.raft.mt) :
     ⊢ srvRLog (GF := GF) γs (bootEntries γs.raft.boot) -∗
       ghostVar γk.st 1 (kvStateOf (kvModel γk (bootEntries γs.raft.boot))) -∗
       monoListAuthOwn γk.hist 1 [srvAuthSt0] -∗ kvWlIs γk wl -∗
@@ -786,6 +788,7 @@ theorem kvInvOn_alloc_boot (γs : ServerRaftNames) (γk : KVNames)
       rw [hd0]; iexact Hd1
   imodintro
   iframe Hinv Hsh Hlti Hhv Hv2
+  ipureintro; exact hmt
 
 end lemmasHF
 

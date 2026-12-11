@@ -36275,4 +36275,6 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   (whose `imageRestAtOn` is inside the same `srvImageM`). Then pg62's ruling (1) is applied as written.
 - **Status:** stopped (pg63) before any Lean edit; the WIP branch `lease-promise-ghost-s8-wip/2026-12-11` unchanged
   in Lean (red at `InvImage.lean:345`).
-- **Decision:** (pending)
+- **Decision:** coordinator-E #84 7609021012: PROCEED with `SrvRaft.mt` as ruled (pg62's ruling 1); the post-side row of
+  `bootstrap.wp_proofRestart` (a pass-through) joins the Frans bundle (with the cindex2 packet); landing waits for
+  Frans. Applied pg64.

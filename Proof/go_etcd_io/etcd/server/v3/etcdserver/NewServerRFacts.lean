@@ -258,7 +258,8 @@ theorem restart_imageConf (γ : ServerRaftNames) (γk : KVNames) (A : List Entry
 /-- (no-mode N3 m5a) `dbImage_kv_congr` for the one image certificate (`dbImageOn`): its KV names are read only
 through `c0`, `ch0`, `log0`. -/
 theorem dbImageOn_kv_congr {γ : ServerRaftNames} {γk γk' : KVNames} {i : w64} {D : backend.Data}
-    (h0 : γk.c0 = γk'.c0) (h1 : γk.ch0 = γk'.ch0) (h2 : γk.log0 = γk'.log0) :
+    (h0 : γk.c0 = γk'.c0) (h1 : γk.ch0 = γk'.ch0) (h2 : γk.log0 = γk'.log0)
+    (h3 : γk.lt.mt = γk'.lt.mt) :
     dbImageOn (GF := GF) γ γk i D ⊢ dbImageOn γ γk' i D := by
   have hk : ∀ A, kvModel γk A = kvModel γk' A := by
     intro A; simp only [kvModel, kvFold, h0, h1, h2]
@@ -279,7 +280,7 @@ theorem dbImageOn_kv_congr {γ : ServerRaftNames} {γk γk' : KVNames} {i : w64}
   obtain ⟨hi, ⟨hci, ht, hrest, hau⟩, hre⟩ := h
   have hl : kvLeases γk (γ.pre ++ A) = kvLeases γk' (γ.pre ++ A) := by
     simp only [kvLeases, kvFold, h0, h1, h2]
-  exact ⟨hi, ⟨hci, ht, by rw [← hl, ← h0]; exact hrest, by rw [← ha]; exact hau⟩,
+  exact ⟨hi, ⟨hci, ht, by rw [← hl, ← h0, ← h3]; exact hrest, by rw [← ha]; exact hau⟩,
     ⟨hre.1, by rw [hre.2]; simp only [kvClaim, h0]⟩⟩
 
 /-- (no-mode N3 m5a) **An image at the start's auth state** (`imageRestAt`'s body) from the one image's

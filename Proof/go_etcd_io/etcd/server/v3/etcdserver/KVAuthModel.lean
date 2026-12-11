@@ -863,11 +863,21 @@ def kvInv (γ : ServerRaftNames) (γk : KVNames) : IProp GF :=
       (γk.log0 ≠ [] ∧ mvcc.LogNoLease γk.log0) ∧ γk.rlog = γ.raft.log ∧ kvLogSmall γk L ∧ cmpLogOk γk L ∧
       (γk.au = false → noAdminAbove γk.c0 L)⌝ ∗
     kvWork γ.raft γk L ∗ kvGrantDepM γk L ∗ eoInvK γk L ∗ gsInvK γk L) ∗
-  kvDepInv γk ∗ leaseTimeInvK γk γ)
+  kvDepInv γk ∗ leaseTimeInvK γk γ ∗
+  -- (#90 pg64, coordinator-E #84 7608895673) the member's minimum lease TTL the cluster's (`SrvRaft.mt`)
+  ⌜γk.lt.mt = γ.raft.mt⌝)
 
 instance kvInvOn_persistent (γ : ServerRaftNames) (γk : KVNames) :
     Persistent (kvInv (GF := GF) γ γk) := by
   unfold kvInv; infer_instance
+
+/-- (#90 pg64) The member's minimum lease TTL is the cluster's (`kvInv`'s last conjunct). -/
+theorem kvInv_mt (γ : ServerRaftNames) (γk : KVNames) :
+    kvInv (GF := GF) γ γk ⊢ ⌜γk.lt.mt = γ.raft.mt⌝ := by
+  iintro H
+  iunfold kvInv at H
+  icases H with ⟨-, -, -, %h⟩
+  ipureintro; exact h
 
 end defsHF
 
@@ -941,7 +951,8 @@ theorem kvInvOn_alloc (γ : ServerRaftNames) (γk : KVNames) (E : CoPset)
     (hlk : mvcc.LogPutsLe etcdKeyMax γk.log0)
     (hc : uint.Z γk.c0 ≤ uint.Z γ.ai0)
     (hl0 : γk.log0.length ≤ 2 ^ 61) (hpo : kvPfxOk γk) (hrl : γk.rlog = γ.raft.log)
-    (wl : Option KVWl) (hwl : kvWlOk wl γk.log0 [] ∧ (γk.au = true → wl = none)) :
+    (wl : Option KVWl) (hwl : kvWlOk wl γk.log0 [] ∧ (γk.au = true → wl = none))
+    (hmt : γk.lt.mt = γ.raft.mt) :
     ⊢ srvRLog (GF := GF) γ [] -∗ ghostVar γk.st (1 : Qp).half (kvStateOf γk.log0 []) -∗
       monoListAuthOwn γk.hist (1 : Qp).half [srvAuthSt0] -∗ kvWlIs γk wl -∗
       kvDepInv γk -∗ leaseTimeInvK γk γ -∗ ghostVar γk.dep (1 : Qp).half ([] : List w64) -∗ eoInvK γk [] -∗
@@ -951,7 +962,7 @@ theorem kvInvOn_alloc (γ : ServerRaftNames) (γk : KVNames) (E : CoPset)
   iunfold kvInv
   isplitl [HL Hσ Hh Hd Heo Hgs]
   rotate_left
-  · imodintro; iframe Hsh Hlti
+  · imodintro; iframe Hsh Hlti; ipureintro; exact hmt
   iapply inv_alloc
   inext
   iexists []
@@ -1429,7 +1440,7 @@ theorem kvInv_claimSpendRec (γ : ServerRaftNames) (γk : KVNames) (P Pc : List 
   imodintro
   iintro %γa %γl %f %hf Hrow
   iunfold kvInv at Hinv
-  icases Hinv with ⟨#Hinv, -, #Hlt⟩
+  icases Hinv with ⟨#Hinv, -, #Hlt, -⟩
   iunfold leaseTimeInvK at Hlt
   icases Hlt with ⟨-, #Hpr, #Hck⟩
   ihave #Hx := Hck $$ %hlm

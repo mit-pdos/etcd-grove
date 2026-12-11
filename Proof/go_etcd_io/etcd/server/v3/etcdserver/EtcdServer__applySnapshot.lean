@@ -183,7 +183,7 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
       iunfold srvReqs at HRq2
       -- the image's records (`imageLeasesAt_recs`) and their TTLs
       -- (2026-12-09) and the records' TTLs at most `maxLeaseTTL` (`hrecB`, for the lessor's floor)
-      obtain ⟨recs, hbe, hperm', hrem0, hge, hrecB⟩ := imageLeasesAtT_recs (appliedTableM_nodup γr A') hleaseI
+      obtain ⟨recs, hbe, hperm', hrem0, hge, hrecB, -⟩ := imageLeasesAtT_recs (appliedTableM_nodup γr A') hleaseI
       obtain ⟨f, hfT, hfb⟩ := hleaseI
       have hnT' : (appliedTableM γr A').ids.Nodup := appliedTableM_nodup γr A'
       have hmodes : E.lm = .mono ∨ E.lm = .revocable := by
@@ -287,8 +287,10 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
         intro _ p hp
         obtain ⟨x, hx, hx1⟩ := List.mem_map.1 (hperm'.mem_iff.2 (List.mem_map.2 ⟨p, hp, rfl⟩))
         exact ⟨x, hx, hx1, by rw [hx1, tableReq_of_mem hnT' hp]⟩
+      -- (#90 pg64) the server's minimum lease TTL its KV names' (`isServerM_mt`)
+      ihave %hmtE := isServerM_mt s γ ci TM E ρ γr $$ Hsrv
       ihave Hpost := (srvSnapApplied_of_walk hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv hMID hLead hTerm hFS hCIg Hp Hr s ep sv hcsz γ ci TM E ρ γr cfg ss hk d D ⟨hP.2.2.1, hP.2.2.2⟩ hmbP.1 halbi.1 hmbP.2.2 al ast lp cl x A hlp γp γt memI γn t c rs idm quota wad A' hxA.1 hAA' (fun k id h => by rw [hsI]; exact hnlW k id h) hA'.2 hany hon hcl (srvIds E (appliedTableM γr A').ids) recs U
-        (tableReq (appliedTableM γr A')) f rfl hUok' hbkG (fun _ => hfT) hreqT) $$ [Hw Hclh]
+        (tableReq (appliedTableM γr A')) f rfl hUok' hbkG (fun _ => by rw [hmtE]; exact hfT) hreqT) $$ [Hw Hclh]
       · iframe #
         iframe Hw Hclh
       imod Hpost
@@ -332,7 +334,7 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
     have hleaseI : imageLeasesAt γr d.P D A' := by
       obtain ⟨f, hf, hb⟩ := hleaseI
       refine ⟨f, ?_, ?_⟩
-      · exact leaseTTLsGeReq_of_ids_nil hTnil f
+      · exact ⟨leaseTTLsGeReq_of_ids_nil hTnil f, leaseTTLsMt_of_ids_nil hTnil f⟩
       · rw [hb, hTnilM, hTnil]
     have hlease : ((backend.rbData d.P D).lookup go!"lease").getD ∅ = ∅ :=
       imageLeasesAt_nil hTnil hleaseI

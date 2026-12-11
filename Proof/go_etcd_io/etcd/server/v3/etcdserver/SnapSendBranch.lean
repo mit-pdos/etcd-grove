@@ -517,7 +517,8 @@ theorem bkRestIf_of_rb {P : backend.BParams} (hRB : ∀ n ∈ restBuckets, P.RB 
     (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (f : w64 → w64) (D : backend.Data)
     (hrb : backend.rbData P D = (apply.restLeasesWith f (srvIds E (appliedTable γr A).ids)
       (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk)
-    (hfb : E.lg = true → leaseTTLsGeReq (appliedTable γr A) f ∧ leaseTTLsMt E.mt (appliedTable γr A) f) :
+    (hfb : E.lg = true → leaseTTLsGeReq (appliedTable γr A) f ∧ leaseTTLsMt E.mt (appliedTable γr A) f)
+    (hmt : E.mt = γr.kv.lt.mt) :
     if E.lg then bkRestAtL γr.kv γr.raft.raft.boot (γr.raft.pre ++ A) D
     else bkRestAt γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A) D := by
   unfold srvIds at hrb
@@ -525,7 +526,7 @@ theorem bkRestIf_of_rb {P : backend.BParams} (hRB : ∀ n ∈ restBuckets, P.RB 
   · simp only [h, Bool.false_eq_true, ↓reduceIte, apply.restLeasesWith_nil] at hrb ⊢
     exact bkRestAt_of_rb hRB hrb
   · simp only [h, ↓reduceIte] at hrb ⊢
-    exact bkRestAtL_of_rb hRB f (hfb h) hrb
+    exact bkRestAtL_of_rb hRB f (hmt ▸ hfb h) hrb
 
 /-- **The rest buckets of `D` the committed log's, of the buckets the rest resource holds in the
 mode `M`** (the auth-on snapshot plan's P5, 2026-11-03): `bkRestAt` at the cluster's buckets and
@@ -533,9 +534,9 @@ mode `M`** (the auth-on snapshot plan's P5, 2026-11-03): `bkRestAt` at the clust
 not the rest model's); with the records of the leases `T` at some TTLs (the lease-grant stage's
 `bkRestAtL`; `T` empty in a cluster that grants none), (the lease-expiry plan's S2–S4, Q-S6 (A-ii),
 2026-11-05) the TTLs at least the table's requests (`leaseTTLsGeReq`). -/
-def bkRestAtM (M : auth.AuthMode) (T : LeaseTable) (c0 : w64) (bootLog : List EntryM)
+def bkRestAtM (mt : w64) (M : auth.AuthMode) (T : LeaseTable) (c0 : w64) (bootLog : List EntryM)
     (L : List EntryModel) (D : backend.Data) : Prop :=
-  ∃ f : w64 → w64, leaseTTLsGeReq T f ∧ ∀ n ∈ restBuckets, (membership.clusterBkts n ∨ restSet M n) →
+  ∃ f : w64 → w64, (leaseTTLsGeReq T f ∧ leaseTTLsMt mt T f) ∧ ∀ n ∈ restBuckets, (membership.clusterBkts n ∨ restSet M n) →
     D.lookup n = (apply.restLeasesWith f T.ids (restModel c0 bootLog L)).bk.lookup n
 
 /-- **What the merged snapshot's data is, in the auth mode `M`, in a cluster granting leases or not
@@ -555,7 +556,7 @@ def mergedImgM (M : auth.AuthMode) (lg : Bool) (γr : ReadNames) (ai : w64) (A :
         go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes = encMeta ai ∧
       (∃ t : w64, backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
         go_etcd_io.etcd.server.v3.storage.schema.termKeyBytes = encMeta t) ∧
-      bkRestAtM M (if lg then appliedTableM γr A else []) γr.kv.c0
+      bkRestAtM γr.kv.lt.mt M (if lg then appliedTableM γr A else []) γr.kv.c0
         γr.raft.raft.boot (γr.raft.pre ++ A) D ∧
       imageStOk log crev ∧
       -- (claim tie step 4, A3, ledger 2026-12-08) the claim key's number the apply thread's claim after `A`
@@ -580,13 +581,14 @@ theorem bkRestAtM_of_obs (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMo
     (hrbD : ∀ n, (membership.clusterBkts n ∨ restSet E.authMode n) →
       (backend.rbData d.P D).lookup n = (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
         (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk.lookup n)
-    (hfb : E.lg = true → leaseTTLsGeReq (appliedTableM γr A) f ∧ leaseTTLsMt E.mt (appliedTableM γr A) f) :
-    bkRestAtM E.authMode (if E.lg then appliedTableM γr A else []) γr.kv.c0
+    (hfb : E.lg = true → leaseTTLsGeReq (appliedTableM γr A) f ∧ leaseTTLsMt E.mt (appliedTableM γr A) f)
+    (hmt : E.mt = γr.kv.lt.mt) :
+    bkRestAtM γr.kv.lt.mt E.authMode (if E.lg then appliedTableM γr A else []) γr.kv.c0
       γr.raft.raft.boot (γr.raft.pre ++ A) D := by
   refine ⟨f, ?_, fun n hn hs => ?_⟩
   · cases hlg : E.lg
-    · exact leaseTTLsGeReq_nil f
-    · exact hfb hlg
+    · exact ⟨leaseTTLsGeReq_nil f, leaseTTLsMt_nil _ f⟩
+    · exact hmt ▸ hfb hlg
   · have := hrbD n hs
     simp only [backend.rbData_lookup, hRB n hn, ↓reduceIte] at this
     unfold srvIds at this
@@ -695,6 +697,8 @@ theorem mergedCreate_window_replay
   haveI := srvApi.kvStoreInvG_persistent hPers E.kv E.γ E.Nx E.Cp E.γs
   iintro ⟨#Hpkg, #Hsrv, #Hkva, #Hkv, #Hpool, Hr1, Hl1, Htk, Hst, Hab, Hca, HKV, HRs, HL, #Hpair⟩
   ihave #Htp := isServerM_termPos hTP s γ ci TM E ρ γr $$ Hsrv
+  -- (#90 pg64) the server's minimum lease TTL its KV names' (the image's records at `γr.kv.lt.mt`)
+  ihave %hmtE := isServerM_mt s γ ci TM E ρ γr $$ Hsrv
   iunfold apply.applyTok at Htk
   irename Htk => Hmr
   ihave ⟨#Hks, %Hwit⟩ := isServerM_kvStoreInv s γ ci TM E ρ γr $$ Hsrv
@@ -886,7 +890,7 @@ theorem mergedCreate_window_replay
         isplitr
         · ipureintro
           exact ⟨by simpa using hci1, ⟨t1, by simpa using ht1⟩,
-            bkRestAtM_of_obs E γr A d f D hRB hrbD Hfb, Hre, hclD'⟩
+            bkRestAtM_of_obs E γr A d f D hRB hrbD Hfb hmtE, Hre, hclD'⟩
         isplitr
         · iexists u; iexact Him
         -- (keepfix (c) step 1, G5) the term row: the observed term the caller's committed one
@@ -1061,7 +1065,7 @@ them, are its leased image `bkRestAtL` (`imageRestAt`'s), given that a cluster g
 log granting none (`hn`). -/
 theorem bkRestAtL_of_M_off {γk : KVNames} {bootLog : List EntryM} {L : List EntryModel}
     {D : backend.Data} (lg : Bool) (hn : lg = false → (kvTableOf γk.c0 γk.ch0 [] (claimMask γk.c0 L)).ids = [])
-    (h : bkRestAtM .off (if lg then kvTableOf γk.c0 γk.ch0 [] (claimMask γk.c0 L) else []) γk.c0 bootLog L D) :
+    (h : bkRestAtM γk.lt.mt .off (if lg then kvTableOf γk.c0 γk.ch0 [] (claimMask γk.c0 L) else []) γk.c0 bootLog L D) :
     bkRestAtL γk bootLog L D := by
   obtain ⟨f, hb, hrest⟩ := h
   have hall : ∀ n ∈ restBuckets, D.lookup n = (apply.restLeasesWith f

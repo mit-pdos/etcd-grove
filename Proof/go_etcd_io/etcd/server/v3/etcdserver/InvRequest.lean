@@ -1672,11 +1672,21 @@ def kvInvOff (γ : ServerRaftNames) (γk : KVNames) : IProp GF :=
       γk.ch0 = apply.alarmChain false false false ∧ (γk.log0 ≠ [] ∧ mvcc.LogNoLease γk.log0) ∧ cmpLogOk γk L ∧
       γk.rlog = γ.raft.log ∧ γ.raft.authOn = false ∧ kvLogSmall γk L⌝ ∗
       kvWorkOff γ.raft γk L ∗ kvGrantDep γk L) ∗
-  kvDepInv γk)
+  kvDepInv γk ∗
+  -- (#90 pg64, coordinator-E #84 7608895673) the member's minimum lease TTL the cluster's (`SrvRaft.mt`)
+  ⌜γk.lt.mt = γ.raft.mt⌝)
 
 instance kvInv_persistent (γ : ServerRaftNames) (γk : KVNames) :
     Persistent (kvInvOff (GF := GF) γ γk) := by
   unfold kvInvOff; infer_instance
+
+/-- (#90 pg64) The member's minimum lease TTL is the cluster's (`kvInvOff`'s last conjunct). -/
+theorem kvInvOff_mt (γ : ServerRaftNames) (γk : KVNames) :
+    kvInvOff (GF := GF) γ γk ⊢ ⌜γk.lt.mt = γ.raft.mt⌝ := by
+  iintro H
+  iunfold kvInvOff at H
+  icases H with ⟨-, -, %h⟩
+  ipureintro; exact h
 
 end kvDepG
 
@@ -1720,11 +1730,11 @@ height or its slots and prefix. -/
 theorem kvInv_congr (γs : ServerRaftNames) (γk γk' : KVNames)
     (h : kvCongr γk γk') :
     kvInvOff (GF := GF) γs γk = kvInvOff γs γk' := by
-  obtain ⟨h1, h2, h3, h4, h6, h7, h9, h10, h11, h12, hw, h13, hd, hl, hr, hc, -⟩ := h
+  obtain ⟨h1, h2, h3, h4, h6, h7, h9, h10, h11, h12, hw, h13, hd, hl, hr, hc, ht⟩ := h
   unfold kvInvOff kvDepInv kvGrantDep kvDepHalf depIds depositAU kvAu1G etcdKV expiryEvK validUntilK
     validUntilUnderK promiseWitK kvClaim realTimeLbK kvWorkOff kvGrantIds idUnclaimed entryClaim kvModelSt kvLeases kvModel kvFold idRegdAt idWaitIs cmpLogOk
     cmpEntryOk kvModel kvFold kvLogSmall kvWlIs
-  rw [propext h13, h1, h2, h3, h4, h6, h7, h9, h10, h11, h12, hw, hd, hl, hc]
+  rw [propext h13, h1, h2, h3, h4, h6, h7, h9, h10, h11, h12, hw, hd, hl, hc, ht]
 
 end kvGhost
 
@@ -2053,7 +2063,7 @@ theorem kv_grantIds_nodup (γ : ServerRaftNames) (γk : KVNames) (E : CoPset) (h
       ⌜(logRevGrantIds γk.lm L₀).Nodup⌝ := by
   iintro #Hinv #Hlb
   iunfold kvInvOff at Hinv
-  icases Hinv with ⟨#Hinv, #HinvSh⟩
+  icases Hinv with ⟨#Hinv, #HinvSh, -⟩
   have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
@@ -2215,7 +2225,7 @@ theorem kv_revLbZ_le (γ : ServerRaftNames) (γk : KVNames) (E : CoPset) (hE : �
       etcdKV γk σ ∗ ⌜n ≤ (σ.rev : Int)⌝ := by
   iintro #Hinv #Hlb Hc
   iunfold kvInvOff at Hinv
-  icases Hinv with ⟨#Hinv, #HinvSh⟩
+  icases Hinv with ⟨#Hinv, #HinvSh, -⟩
   have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩

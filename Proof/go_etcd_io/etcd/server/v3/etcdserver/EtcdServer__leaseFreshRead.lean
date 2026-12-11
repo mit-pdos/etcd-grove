@@ -51,7 +51,7 @@ theorem leaseFreshRead_register [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
   iintro #Hkv #Hτ
   by_cases hrev : γr.kv.lm = .revocable
   · iunfold kvInv at Hkv
-    icases Hkv with ⟨-, -, #Hlt⟩
+    icases Hkv with ⟨-, -, #Hlt, -⟩
     iunfold leaseTimeInvK at Hlt
     icases Hlt with ⟨-, #Hpromo, #Htie⟩
     ihave #Hx := Htie $$ %hrev

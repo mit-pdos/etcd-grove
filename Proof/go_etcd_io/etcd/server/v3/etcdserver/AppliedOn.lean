@@ -317,6 +317,19 @@ theorem isServerM_names (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → 
   icases Hf with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hbh, -⟩
   iapply srvBeHooked_names $$ Hbh
 
+/-- (#90 pg64) **The server's minimum lease TTL is its KV names'** (`srvEnvOk`'s `srvLpFix.mt`). -/
+theorem isServerM_mt (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
+    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
+    isServerM (GF := GF) s γ ci TM E ρ γr ⊢ ⌜E.mt = γr.kv.lt.mt⌝ := by
+  iintro #H
+  iunfold isServerM at H
+  icases H with ⟨%hρ, -, -, ⟨%v, #Hf⟩, -⟩
+  iunfold srvFieldsAtM at Hf
+  icases Hf with ⟨-, -, -, -, -, %Henv, -⟩
+  ipureintro
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, h⟩ := Henv
+  rw [srvLpFix.mt h, ← hρ]
+
 /-- (keepfix (c) step 1) **The hooks' `srvTermPos` at the server's cluster** (`srvRaftLogInv_termPos`, from the
 KV invariants' raft log invariant, in either auth mode). -/
 theorem isServerM_termPos (hTP : srvTermPos_of_cluster.law (GF := GF)) (s : Loc) (γ : ApplyNames)

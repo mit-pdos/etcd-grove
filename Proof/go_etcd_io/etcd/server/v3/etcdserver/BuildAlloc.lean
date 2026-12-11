@@ -162,7 +162,7 @@ theorem kvInv_alloc_boot (γs : ServerRaftNames) (γk : KVNames) (ps : List w64)
     (hcc : ∀ e ∈ γs.raft.boot, ccIdOf e.Data' = W64 0 ∧ ccBootOk γs.raft.cfg e.Data')
     (hc0 : γk.c0 = W64 0) (hch : γk.ch0 = apply.alarmChain false false false)
     (hlog : γk.log0 ≠ []) (hln : mvcc.LogNoLease γk.log0) (hlk : mvcc.LogPutsLe etcdKeyMax γk.log0)
-    (hrl : γk.rlog = γs.raft.log) (hao : γs.raft.authOn = false)
+    (hrl : γk.rlog = γs.raft.log) (hao : γs.raft.authOn = false) (hmt : γk.lt.mt = γs.raft.mt)
     (hsm : γk.log0.length ≤ 2 ^ 61 ∧ γs.raft.boot.length ≤ 2 ^ 61)
     -- (lease-mono3 step 2) the grant prefixes' condition of the names
     (hpo : kvPfxOk γk)
@@ -292,7 +292,9 @@ theorem kvInv_alloc_boot (γs : ServerRaftNames) (γk : KVNames) (ps : List w64)
   imodintro
   iframe Hinv
   isplitl []
-  · iunfold kvDepInv; iexact Hsh
+  · isplitr
+    · iunfold kvDepInv; iexact Hsh
+    · ipureintro; exact hmt
   iexact Hv2
 
 end allocG2

@@ -144,7 +144,10 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
   -- the certificate's KV names agree with the member's on the start values
   iunfold srvImageOn at Himg
   icases Himg with ⟨⟨%γk', %hk', #Hdb⟩, -⟩
-  obtain ⟨h0', h1', h2'⟩ := hk'
+  obtain ⟨h0', h1', h2', h3'⟩ := hk'
+  -- (#90 pg64) the certificate's minimum lease TTL the cluster's, the member's (`kvInv_mt`)
+  ihave %hmtR := kvInv_mt γr.raft γr.kv $$ HkI
+  have hmt' : γk'.lt.mt = γr.kv.lt.mt := by rw [h3', hmtR, hrr]
   have hR : ∀ B, kvRaftOfOn γk'.c0 γk'.ch0 (srvAuthSt0, γk'.log0, []) B =
       kvRaftOfOn γr.kv.c0 γr.kv.ch0 (srvAuthSt0, γr.kv.log0, []) B := by
     intro B; rw [h0', h1', h2', hc0, hch, hlog0]
@@ -219,12 +222,14 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
   -- the image's clauses at the member's names
   obtain ⟨hci, htm, hrest, hauth⟩ := himA
   rw [hsa] at hauth
-  have hrest' : bkRestAtNAL (appliedTableM γr A') γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A') D := by
+  have hrest' : bkRestAtNAL γr.kv.lt.mt (appliedTableM γr A') γr.kv.c0 γr.raft.raft.boot
+      (γr.raft.pre ++ A') D := by
     obtain ⟨f, hf, hb⟩ := hrest
     simp only [List.nil_append] at hf hb
     have hT : kvLeases γk' A' = appliedTableM γr A' := by
       rw [appliedTableM_true, hpre0]; unfold kvLeases kvFold; simp only [List.nil_append]; rw [hR, h0', hc0]
-    rw [hT] at hf hb
+    rw [hT, hmt'] at hf
+    rw [hT] at hb
     refine ⟨f, hf, fun n hn hna => ?_⟩
     rw [hb n hn hna, hpre0, hrr, hc0, h0', List.nil_append]
   -- (N3 3a-ii) the image's compaction revision the store's permit (`crevOf_cpOk_on`)

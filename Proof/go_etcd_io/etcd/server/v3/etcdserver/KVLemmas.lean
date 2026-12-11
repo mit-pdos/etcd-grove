@@ -746,7 +746,7 @@ theorem kv_prop_au_cmp (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
   iauintro
   unfold atomic_acc
   iunfold kvInvOff at Hinv
-  icases Hinv with ⟨#Hinv, #HinvSh⟩
+  icases Hinv with ⟨#Hinv, #HinvSh, -⟩
   have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
@@ -863,7 +863,7 @@ theorem kv_prop_auW (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq : a
     iauintro
     unfold atomic_acc
     iunfold kvInvOff at Hinv
-    icases Hinv with ⟨#Hinv, #HinvSh⟩
+    icases Hinv with ⟨#Hinv, #HinvSh, -⟩
     have HkvM := kvMainN_sub
     iinv Hinv with >Hi Hclose
     icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
@@ -916,7 +916,7 @@ theorem kv_prop_auW (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq : a
     iauintro
     unfold atomic_acc
     iunfold kvInvOff at Hinv
-    icases Hinv with ⟨#Hinv, #HinvSh⟩
+    icases Hinv with ⟨#Hinv, #HinvSh, -⟩
     have HkvM := kvMainN_sub
     iinv Hinv with >Hi Hclose
     icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
@@ -995,7 +995,7 @@ theorem kv_prop_auW (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq : a
     iauintro
     unfold atomic_acc
     iunfold kvInvOff at Hinv
-    icases Hinv with ⟨#Hinv, #HinvSh⟩
+    icases Hinv with ⟨#Hinv, #HinvSh, -⟩
     have HkvM := kvMainN_sub
     iinv Hinv with >Hi Hclose
     icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
@@ -1194,7 +1194,7 @@ theorem kv_prop_au_leaseC (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (
   iauintro
   unfold atomic_acc
   iunfold kvInvOff at Hinv
-  icases Hinv with ⟨#Hinv, #Hdi⟩
+  icases Hinv with ⟨#Hinv, #Hdi, -⟩
   have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
@@ -1327,7 +1327,7 @@ theorem kv_prop_au_expiry (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (
   iauintro
   unfold atomic_acc
   iunfold kvInvOff at Hinv
-  icases Hinv with ⟨#Hinv, #Hdi⟩
+  icases Hinv with ⟨#Hinv, #Hdi, -⟩
   have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
@@ -1492,7 +1492,7 @@ theorem kv_qinv (γ : ServerRaftNames) (γk : KVNames) (Q : KVState → IProp GF
   iunfold srvQInv
   iintro !> %A %B %Hab #HA
   iunfold kvInvOff at Hinv
-  icases Hinv with ⟨#Hinv, #HinvSh⟩
+  icases Hinv with ⟨#Hinv, #HinvSh, -⟩
   have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
@@ -1653,7 +1653,7 @@ theorem readQs_qinv (γ : ServerRaftNames) (γk : KVNames) (gs : List GName) :
   iunfold srvQInv
   iintro !> %A %B %Hab #HA
   iunfold kvInvOff at Hinv
-  icases Hinv with ⟨#Hinv, #HinvSh⟩
+  icases Hinv with ⟨#Hinv, #HinvSh, -⟩
   have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
@@ -1682,7 +1682,7 @@ theorem kv_read_compose (γ : ServerRaftNames) (γk : KVNames) (gs : List GName)
   iauintro
   unfold atomic_acc
   iunfold kvInvOff at Hinv
-  icases Hinv with ⟨#Hinv, #HinvSh⟩
+  icases Hinv with ⟨#Hinv, #HinvSh, -⟩
   have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
