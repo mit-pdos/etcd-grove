@@ -511,10 +511,6 @@ theorem dataFirst_unlinkAbs (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAb
         compPendK g.γpn g.γwt k := by
   have hd : ({ { d with db := none, pend := some D } with db := some D, pend := none } : DataAbs) = d := by
     cases d; simp_all
-  have hsnB : ∀ m, dataSnapsB (GF := GF) c g m { d with db := none, pend := some D } = dataSnapsB c g m d := by
-    intro m; cases d; rfl
-  have hsnW : ∀ w m, dataSnapsW (GF := GF) c g w m { d with db := none, pend := some D } = dataSnapsW c g w m d := by
-    intro w m; cases d; rfl
   simp only [dataBodyAt]
   iintro ⟨(⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %w, %htie, Hfr, Hl, ⟨%x, Hx, %hx⟩, Hdirs, Hdbf, Hsn, Hdb⟩ | HL), Hr, Hk⟩
   rotate_left
@@ -522,7 +518,7 @@ theorem dataFirst_unlinkAbs (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAb
     isplitl [HL]; · iexact HL
     iexact Hr
   iframe Hr
-  obtain ⟨hft, hgone, hsn⟩ := htie
+  obtain ⟨hft, hgone⟩ := htie
   have hDd : D = Dd := by
     rcases hft with ⟨h1, -⟩ | ⟨h1, -⟩
     · rw [hdb] at h1; exact h1
@@ -538,7 +534,7 @@ theorem dataFirst_unlinkAbs (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAb
       iexists blank, jd, cd, ms, n, Dd, b, w
       isplitr
       · ipureintro
-        exact ⟨.inr ⟨rfl, by rw [hDd]⟩, fun _ _ _ => .inl rfl, hsn⟩
+        exact ⟨.inr ⟨rfl, by rw [hDd]⟩, fun _ _ _ => .inl rfl⟩
       isplitl [Hfr]
       · iexact Hfr
       isplitl [HKL Hh]
@@ -561,7 +557,7 @@ theorem dataFirst_unlinkAbs (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAb
       isplitl [Hdbf]
       · iexact Hdbf
       isplitl [Hsn]
-      · rw [hsnW]; iexact Hsn
+      · iexact Hsn
       · iexact Hdb
     · iexact Hk
   · iexfalso; ipureintro; rw [hw.2.1] at hp; cases hp
@@ -745,22 +741,12 @@ theorem rmWin_db (d : DataAbs) : (rmWin d).db = none := by
   · rw [rmWin_none hd]; exact hd
   · rw [rmWin_some hd]
 
-theorem rmWin_snaps (d : DataAbs) : (rmWin d).snaps = d.snaps := by
-  rcases hd : d.db with _ | D
-  · rw [rmWin_none hd]
-  · rw [rmWin_some hd]
-
 theorem rmWin_back {d : DataAbs} {D : backend.Data} (hd : d.db = some D) (hp : d.pend = none) :
     ({ { d with db := none, pend := some D } with db := some D, pend := none } : DataAbs) = d := by
-  rcases d with ⟨db, pd, sn⟩
+  rcases d with ⟨db, pd⟩
   simp only at hd hp
   subst hd hp
   rfl
-
-theorem dataSnapsB_rmWin (c : DataN) (g : DataG) (d : DataAbs) :
-    dataSnapsB (GF := GF) c g true (rmWin d) = dataSnapsB c g true d := by
-  rcases d with ⟨db, pd, sn⟩
-  cases db <;> rfl
 
 /-- A phase the store's fresh state names is not born. -/
 theorem walAbs_fresh_not_born {w : WalAbs} {k : WalFresh} (hk : w.fresh? = some k) : ¬ w.born := by
@@ -792,7 +778,7 @@ theorem dataFirst_rmLend (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs)
     isplitl [HL]; · iexact HL
     iexact Hx
   -- code's pin: past the window (`w = false`)
-  icases dataSnapsW_pinned c g d γk _ _ $$ [Hpin Hsn] with ⟨%hwm, Hsn⟩
+  icases dataSnapsW_pinned c g γk _ _ $$ [Hpin Hsn] with ⟨%hwm, Hsn⟩
   · iframe Hpin Hsn
   obtain rfl := dataWin_false hwm
   ihave Hdirs := (dataDirsF_false c g blank jd cd ms n Dd).1 $$ Hdirs
@@ -849,7 +835,7 @@ theorem dataFirst_rmLend (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs)
     icases Hdbf with ⟨%hok, Hkf, Hγk, Hv⟩
     imod ghostVar_update_halves ((jd, cd, (some (jm, cm, some (J, rmOutHo J i h o)) : DataSub), Dd)) g.γdr _ _
       $$ Hx Hdr with ⟨Hx, Hdr⟩
-    obtain ⟨hft, hgone, hsn⟩ := htie
+    obtain ⟨hft, hgone⟩ := htie
     -- the abstract step: at a backend `D`, the window (the lifecycle's token for the store's lent half)
     ihave Hlk : iprop(dataFirstLife cl g (rmWin d) b ∗ compPendK g.γpn g.γwt k) $$ [Hl Hk]
     · rcases hd : d.db with _ | D
@@ -891,8 +877,7 @@ theorem dataFirst_rmLend (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs)
       iexists blank, jd, cd, (some (jm, cm, some (J, rmOutHo J i h o)) : DataSub), n, Dd, b, false
       isplitr
       · ipureintro
-        refine ⟨hft', fun _ _ _ => .inl (by simp only [rmWin_db, Option.getD_none]), ?_⟩
-        rw [rmWin_snaps]; exact hsn
+        exact ⟨hft', fun _ _ _ => .inl (by simp only [rmWin_db, Option.getD_none])⟩
       isplitl [Hfr]
       · iexact Hfr
       isplitl [Hl]
@@ -934,7 +919,7 @@ theorem dataFirst_rmLend (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs)
         · iexact Hv
       isplitl [Hsn]
       · simp only [dataSnapsW, DataSub.snapMade, Bool.not_false, Bool.and_true, Bool.false_eq_true, ↓reduceIte]
-        rw [dataSnapsB_rmWin]; iexact Hsn
+        iexact Hsn
       · iexact Hdb
     isplitl [Hk]
     · iexact Hk
@@ -1161,11 +1146,6 @@ theorem rmOutHo_gone (js i : Ino) (hs : NamesH) (x s N : Nat) (hx : x < N) (K : 
   rw [NamesH.valAfter_log_last' _ _ _ _ _ _ _ hKx hw, restrictN_lookup _ _ _ (by simp [NameSet.Mem])]
   exact GMap.lookup_delete_eq _ _
 
-theorem dataSnapsB_close (c : DataN) (g : DataG) (d : DataAbs) :
-    dataSnapsB (GF := GF) c g true { d with db := none, pend := none } = dataSnapsB c g true d := by
-  rcases d with ⟨db, pd, sn⟩
-  rfl
-
 /-- (H7-data2 2026-12-09) **The removal's close, the lifecycle**: from the body's lifecycle at rest or in the window,
 both halves (the body's at `b`, the member's at `bm`) to `absent` at no backend and nothing pending; the window's lent
 half back to the WAL store (`compPendK_return`). -/
@@ -1230,7 +1210,7 @@ theorem dataFirst_closeRm (c : DataN) (cl : DataCl GF) (g : DataG) (d1 : DataAbs
     isplitl [HL]; · iexact HL
     iexact Hx
   -- code's pin: past the window (`w = false`)
-  icases dataSnapsW_pinned c g d1 γk _ _ $$ [Hpin Hsn] with ⟨%hwm, Hsn⟩
+  icases dataSnapsW_pinned c g γk _ _ $$ [Hpin Hsn] with ⟨%hwm, Hsn⟩
   · iframe Hpin Hsn
   obtain rfl := dataWin_false hwm
   ihave Hdirs := (dataDirsF_false c g blank jd cd ms n Dd).1 $$ Hdirs
@@ -1263,7 +1243,7 @@ theorem dataFirst_closeRm (c : DataN) (cl : DataCl GF) (g : DataG) (d1 : DataAbs
     iexists false, jd, cd, (some (jm, cm, some (J, h1)) : DataSub), max n N, (∅ : backend.Data), DbFresh.absent, false
     isplitr
     · ipureintro
-      exact ⟨.inl ⟨rfl, .inl rfl⟩, fun _ _ _ => .inl rfl, htie.2.2⟩
+      exact ⟨.inl ⟨rfl, .inl rfl⟩, fun _ _ _ => .inl rfl⟩
     isplitl [Hfr]
     · iexact Hfr
     isplitl [Hl]
@@ -1303,7 +1283,7 @@ theorem dataFirst_closeRm (c : DataN) (cl : DataCl GF) (g : DataG) (d1 : DataAbs
       · iexact Hv
     isplitl [Hsn]
     · simp only [dataSnapsW, DataSub.snapMade, Bool.not_false, Bool.and_true, Bool.false_eq_true, ↓reduceIte]
-      rw [dataSnapsB_close]; iexact Hsn
+      iexact Hsn
     · iexact Hdb
   isplitl [Hx]
   · iexact Hx
@@ -1533,14 +1513,14 @@ theorem valAfter_congr_writesO (h : NamesH) (j : Ino) (K K' : Nat → Prop) (b :
 
 theorem rmClose_eq {d : DataAbs} (hp : d.pend = none) :
     ({ rmWin d with db := none, pend := none } : DataAbs) = { d with db := none } := by
-  rcases d with ⟨db, pd, sn⟩
+  rcases d with ⟨db, pd⟩
   simp only at hp
   subst hp
   cases db <;> rfl
 
 theorem noRm_eq {d : DataAbs} (hp : d.pend = none) :
     ({ d with db := none, pend := none } : DataAbs) = { d with db := none } := by
-  rcases d with ⟨db, pd, sn⟩
+  rcases d with ⟨db, pd⟩
   simp only at hp
   subst hp
   rfl

@@ -72,20 +72,15 @@ def WalAbs.contents? : WalAbs → Option StorContents
 
 /-- **The data directory's abstract state** (§2.3; n2os's P1/P2, 2026-12-09): the durable backend `db` (`none`:
 absent, or only bbolt's own init leftovers), a backend commit written but not yet synced (`pend`: between
-`writeMeta`'s write and its `fdatasync`, `tx.go:615-624`, a crash keeps either; the WAL's `pend` situation), and the
-received images whose files are durable (`member/snap/<i>.snap.db` after the directory's sync; files still pending,
-`SaveDBFrom`'s before its sync and `ReleaseSnapDBs`' removals before theirs, stay inside the component's
-representation). `snaps` is a `GMap`, so that the state can be held in a ghost variable. -/
+`writeMeta`'s write and its `fdatasync`, `tx.go:615-624`, a crash keeps either; the WAL's `pend` situation). (D26
+route (b), #92 7609291060, 2026-12-11) The received images are not part of it: they are the snapshot directory's own
+state (its invariant's maps, `snapDirBody`), and the store keeps no registry of them (was `snaps`, read by no client). -/
 structure DataAbs where
   db : Option backend.Data
   pend : Option backend.Data
-  snaps : GMap w64 backend.Data
-
-/-- No received image. -/
-def DataAbs.noSnaps (d : DataAbs) : Prop := ∀ i, d.snaps !! i = .none
 
 /-- The empty data directory. -/
-def DataAbs.empty : DataAbs := ⟨.none, .none, ∅⟩
+def DataAbs.empty : DataAbs := ⟨.none, .none⟩
 
 /-- The backends a crash may leave: the durable one, or the pending commit's. -/
 def DataAbs.dbOut (d : DataAbs) (D : backend.Data) : Prop := d.db = some D ∨ d.pend = some D
@@ -149,7 +144,7 @@ def phaseOk (C : CoupleCtx) : WalFresh → DbFresh → Prop
 (R1-slot ruling (a), 2026-12-09) raft's durable state `S`, which the disk does not determine (`StorageHoldsHF S σ`
 leaves `S.commit` and `S`'s entries below `σ.base` free) but which the image's WAL rows and the protocol's
 `raftState` share: the abstract state is where disk and protocol state agree on it. (C2, approved 2026-12-09) Not the
-WAL's metadata nor the received images: they stay the components' state (`WalAbs.made md`, `DataAbs.snaps`); the
+WAL's metadata nor the received images: they stay the components' state (`WalAbs.made md`, the snapshot directory's); the
 member's id is pinned by the image's files row and the cluster id is no protocol fact, and a restart reads the one
 received image it opens through the certificates (`snapOk`, `imageOk_of_certs`). -/
 structure DiskImage where
@@ -235,10 +230,7 @@ theorem dataAbsCrash_idem {d d' d'' : DataAbs} (h : dataAbsCrash d d') (h' : dat
 
 theorem dataAbsCrash_total (d : DataAbs) : ∃ d', dataAbsCrash d d' := ⟨_, .inl rfl⟩
 
-/-- A crash keeps the received images, and leaves a backend a crash of `d` may leave. -/
-theorem dataAbsCrash_snaps {d d' : DataAbs} (h : dataAbsCrash d d') : d'.snaps = d.snaps := by
-  rcases h with rfl | ⟨D, -, rfl⟩ <;> rfl
-
+/-- A crash leaves a backend a crash of `d` may leave. -/
 theorem dataAbsCrash_dbOut {d d' : DataAbs} (h : dataAbsCrash d d') {D : backend.Data} (hD : d'.dbOut D) :
     d.dbOut D := by
   rcases h with rfl | ⟨D', hD', rfl⟩
@@ -254,9 +246,6 @@ theorem dataAbsCrash_db_some {d d' : DataAbs} (h : dataAbsCrash d d') (hd : ∃ 
   rcases h with rfl | ⟨D', -, rfl⟩
   · exact hd
   · exact ⟨D', rfl⟩
-
-theorem noSnaps_crash {d d' : DataAbs} (h : dataAbsCrash d d') (hs : d.noSnaps) : d'.noSnaps := by
-  intro i; rw [dataAbsCrash_snaps h]; exact hs i
 
 /-- **The first-start collapse**: a WAL with no `Save` record is a fresh member. -/
 theorem absOf_fresh_of_noSave {w : WalAbs} (hw : w.contents? = .none) (d : DataAbs) (S : RaftState) :

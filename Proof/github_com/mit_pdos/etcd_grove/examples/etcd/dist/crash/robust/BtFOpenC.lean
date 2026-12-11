@@ -271,9 +271,9 @@ theorem btfOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : D
   · iexfalso; iapply dataFirstLeft_rowC c cl g d x
     isplitl [HL]; · iexact HL
     iexact Hdr
-  obtain ⟨hft, hgone, hsn⟩ := htie
+  obtain ⟨hft, hgone⟩ := htie
   -- code's pin: past the window (`w = false`)
-  icases dataSnapsW_pinned c g d γp _ _ $$ [Hsnaps] with ⟨%hwm, Hsnaps⟩
+  icases dataSnapsW_pinned c g γp _ _ $$ [Hsnaps] with ⟨%hwm, Hsnaps⟩
   · iframe Hsp Hsnaps
   obtain rfl := dataWin_false hwm
   ihave Hdirs := (dataDirsF_false c g blank jd cd ms n Dd).1 $$ Hdirs
@@ -357,7 +357,7 @@ theorem btfOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : D
       isimp only [dataBodyAt]
       ileft
       iexists blank, jd, cd, (some (jm, cm, some (J, h0)) : DataSub), n, Dd, b, false
-      isplitr; · ipureintro; exact ⟨hft, hgone, hsn⟩
+      isplitr; · ipureintro; exact ⟨hft, hgone⟩
       iframe Hfr
       isplitl [HKL Hwt]
       · iunfold dataFirstLife
@@ -441,7 +441,7 @@ theorem btfOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : D
       · rw [Nat.max_eq_right hle]; iexact Hcl
       · rw [Nat.max_eq_left hle]; iexact Hcn
     isimp only [DataSub.snapMade, Bool.not_false, Bool.and_true] at Hsnaps
-    have hsnapsE : dataSnapsB (GF := GF) c g true (dStep d) = dataSnapsB c g true d := rfl
+    have hsnapsE : dataSnapsB (GF := GF) c g true (dStep d) = dataSnapsB c g true := rfl
     -- the member's arm at the restaged lifecycle
     imod Hmcl $$ [Hwm Hdm Hrest] with -
     · inext; ileft; iexists k, freshStep b, s

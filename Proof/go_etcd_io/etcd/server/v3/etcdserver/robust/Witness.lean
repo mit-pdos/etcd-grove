@@ -52,7 +52,7 @@ theorem freshTie_phase_witness (C : CoupleCtx) (k : WalFresh) :
   cases k with
   | none => exact ⟨DataAbs.empty, .absent, ⟨rfl, rfl⟩, trivial, fun _ h => nomatch h⟩
   | unsaved md =>
-    refine ⟨⟨some witnessData, none, ∅⟩, .stage witnessData, ⟨rfl, .inl rfl, ?_, ?_⟩, trivial,
+    refine ⟨⟨some witnessData, none⟩, .stage witnessData, ⟨rfl, .inl rfl, ?_, ?_⟩, trivial,
       fun _ h => nomatch h⟩
     · intro hp D' hD'
       rcases hD' with h | h
@@ -63,7 +63,7 @@ theorem freshTie_phase_witness (C : CoupleCtx) (k : WalFresh) :
       · cases h; exact hn
       · cases h
   | pending md =>
-    refine ⟨⟨some witnessData, some witnessData, ∅⟩, .stage witnessData, ⟨rfl, .inl rfl, ?_, ?_⟩,
+    refine ⟨⟨some witnessData, some witnessData⟩, .stage witnessData, ⟨rfl, .inl rfl, ?_, ?_⟩,
       ⟨witnessData, rfl, witnessData_live⟩, fun _ _ h => nomatch h⟩
     · intro hp D' hD'
       rcases hD' with h | h <;> (cases h; exact hp)
@@ -96,8 +96,8 @@ lifecycle stage tied to it at which `phaseOk` still holds (`freshTie_crashW`): t
 either. -/
 theorem dataWin_crash_witness (C : CoupleCtx) (k : WalFresh) (hk : ∀ md, k ≠ .pending md) (D : backend.Data)
     (hD : phaseOk C k (.stage D)) :
-    let d : DataAbs := ⟨none, some D, ∅⟩
-    dataWinTie C d (.stage D) D ∧ dataAbsCrash d ⟨none, none, ∅⟩ ∧ dataAbsCrash d ⟨some D, none, ∅⟩ ∧
+    let d : DataAbs := ⟨none, some D⟩
+    dataWinTie C d (.stage D) D ∧ dataAbsCrash d ⟨none, none⟩ ∧ dataAbsCrash d ⟨some D, none⟩ ∧
       ∀ d', dataAbsCrash d d' → ∃ b', freshTie C d' b' ∧ phaseOk C k b' := by
   intro d
   have hw : dataWinTie C d (.stage D) D := by
@@ -139,7 +139,6 @@ theorem dataBirth_boot (L' : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d' :
         isDataStore c cl g γt ∗ token γt ∗ ghostVar g.γa (1 : Qp).half d' ∗
         snapDirPre (config.snapDirOf c.dd) c.γd (dataImgG c cl g) (dataRmG c g) ∗
         dataBorn c.γf ∗ (∃ x : Nat, dataTakeFree g x ∗ monoNatLbOwn c.γix x ∗ ⌜x ≤ cl.idx D⌝) ∗
-        ([∗map] i ↦ _Ds ∈ d'.snaps, snapSaved c.γd i) ∗
         ∃ J i0 : Ino, dataView g (.run false, J, i0) ∗
           onFs (nameAtFQJ (config.backendPathOf c.dd) srvRowShare i0 J))) := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L'⟩
@@ -147,7 +146,7 @@ theorem dataBirth_boot (L' : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d' :
   -- the pure facts, read off the carry and the rows, which are then put back
   iunfold dataCarry at Hcar
   isimp only [Bool.false_eq_true, ↓reduceIte] at Hcar
-  icases Hcar with ⟨⟨⟨%b0, Hf0, %htie⟩, HKL⟩, Hx, Hs⟩
+  icases Hcar with ⟨⟨⟨%b0, Hf0, %htie⟩, HKL⟩, Hx⟩
   iunfold dataFresh at Hf0 Hfm
   icombine Hf0 Hfm gives %hb
   obtain ⟨-, hb⟩ := hb
@@ -161,10 +160,10 @@ theorem dataBirth_boot (L' : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d' :
   · iunfold dataIdle
     isplitr; · ipureintro; exact hp
     iexact Hidle
-  ihave Hcar : iprop(dataCarry L' c cl false d') $$ [Hf0 HKL Hx Hs]
+  ihave Hcar : iprop(dataCarry L' c cl false d') $$ [Hf0 HKL Hx]
   · iunfold dataCarry
     isimp only [Bool.false_eq_true, ↓reduceIte]
-    iframe HKL Hx Hs
+    iframe HKL Hx
     iexists b0
     iunfold dataFresh
     iframe Hf0

@@ -716,7 +716,7 @@ theorem dataBodyAt_rootF (L : GooseLocalGS GF) (c : Perennial.EtcdGrove.Robust.D
       ipureintro; exact ⟨jd, hd.1⟩
     · iunfold Perennial.EtcdGrove.Robust.dataFirstLeft at HL
       icases HL with ⟨%blank, %jd, %js, %hs, %b, %hp, -⟩
-      ipureintro; exact ⟨jd, hp.2.2.1⟩
+      ipureintro; exact ⟨jd, hp.2.1⟩
   | opened =>
     unfold dataBodyAt
     iintro ⟨%blank, %jd, %cd, %ms, %n, %Dd, %i0, %Dl, %Dc, %b, %x, -, -, -, Hd, -⟩
