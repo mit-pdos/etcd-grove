@@ -4661,3 +4661,30 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   primary arm). The first consumer stays S9's.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` (the temporary one
   at `lessor__Promote.lean` off).
+
+## pg77 (2026-12-11, promise ghost session 77: S8c step 4, `LeaseGrant.spec`'s success arm, stopped at its facts; ledger pg77)
+
+- **Read:** pg53, pg67, pg69, pg72, pg76; ledger pg53 (`LeaseGrant.spec`'s success arm, `realTimeLbKO`, approved),
+  pg67/pg69 (`grantOutK`, approved); design `notes/lease-promise-ghost-s78.md` §2.4 (`grantedOnceK`'s definition).
+  pg76's "Next" (the grant commit step) was stale: done in pg72.
+- **Stopped (ledger pg77, decision pending), before any Lean edit:** the mint the success arm promises needs three
+  facts no hypothesis of `LeaseGrant`'s proof carries:
+  1. the TTL guard (`sint.Z ttl ≤ maxLeaseTTL`, for `grantOutK`'s `promiseWitK`/`ttlK`) and the answered TTL `t =
+     grantTTL mt ttl`: the success answer (`grantRespIs`, `apply/Chain.lean:1993`) has `∃ t, TTL ↦□ t` (any value);
+     `Contracts.lean:470`'s facts are the lessor's to the backend applier, whose `l.TTL()` contract (`leaseTTLIs`,
+     `Contracts.lean:352`) returns any value;
+  2. `E.mt = ρ.kv.lt.mt` (`srvLpFix` is not in the request view);
+  3. `0 ≤ ρ.kv.lt.D` (`promiseOkK_grant`'s `hD`; nothing states it).
+  Proposed: (a) `leaseTTLIs`'s getter returns `lsF go!"ttl" l ↦□ t`; (b) `grantRespIs`'s TTL with `sint.Z g.ttl ≤
+  sint.Z t ∧ sint.Z t ≤ maxLeaseTTL ∧ t = grantTTL E.mt g.ttl`; (c) `isServerReqM`'s pure conjunct `E.mt =
+  ρ.kv.lt.mt`; (d) `kvInv`'s pg64 conjunct with `0 ≤ γk.lt.D` (from `lease.minTTLCfg`, a new law). fpwalk: (a) text
+  1b's 4 rows, (b)/(c) 7 rows (the four, `monitorClusterVersions`, `monitorStorageVersion`, `etcd_noRefusal`), (d)
+  `kvInv`'s 24, all premise side; `LeaseGrant.spec` 0.
+- **Not started:** step 4 (no Lean edit); `leaseRenewAsPrimary`'s mint (S8b; `promiseOkK_renew` needs no `hD`, but
+  `ttlK` from `Renew`'s `ttlRec` and the `E.mt` tie are to check there too).
+- **Builds:** none (no Lean edit). The tree is `f7d1040f85`'s Lean (green per pg76).
+- **¬leasesNoExpiry consumers:** unchanged from pg58 (none discharges the guard; pass-throughs `promote_finishQ`,
+  `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`, `ApplyLeasePrimary`, `srvLessorEpoch`'s
+  primary arm). The first consumer stays S9's.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` (the temporary one
+  at `lessor__Promote.lean` off).

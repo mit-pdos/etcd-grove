@@ -36585,3 +36585,80 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
 - **Decision:** approved by coordinator-E (#84 7610566420): text 4′ as proposed (the revocable arm guarded by
   `γk.lm = .revocable ∧ ε ≠ 0`); readings 1 (the TTL evidence rides in `grantEv`, one carrier) and 2 (the TTL pin a
   premise of `srvLeLend`/`srvLpFix.leLend`/`snap_backendOptsOk`) confirmed.
+
+## 2026-12-11 pg77 (S8c step 4): `LeaseGrant.spec`'s success arm needs facts no answer carries to the proposer (stopped before any Lean edit)
+
+- **Spec:** ledger pg53's `EtcdServer.LeaseGrant.spec` success arm (approved exact, #84 7606540027): `(⌜ρ.kv.lm =
+  .revocable⌝ -∗ ∃ (gid t c : w64), ID ↦□ gid ∗ TTL ↦□ t ∗ grantedOnceK ρ.kv gid ∗ (∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗
+  validUntilUnderK ρ.kv gid c (promiseUntilK ((τ0 : Nat) : Rat) t)))`, with pg67/pg69's `grantOutK` (approved) as
+  the commit's output, and pg69's note "`LeaseGrant`'s proof discharges the guard on its success arm from the apply
+  answer (`apply/Contracts.lean:470`)".
+- **The proof plan (unchanged, and what is available):** allocate `γg` (`kvResTok_alloc`), pass `τ0' := ((oτ0.getD 0
+  : Nat) : Rat)` with `realTimeLbKO`'s bound (`realTimeLbK_zero` at `none`) into `reqPropOkL`'s client arm (off) /
+  `grantQhOn` (on); `raftRequest`'s `□ Qh hm Lq` gives `grantOutK ρ.kv rq τ0' γg Lq`; `kvRes_take` at `γg` (a second
+  later credit) gives `∃ γt, i ↪[go]□ γt ∗ token γt`, which is `grantedOnceK ρ.kv i` (design §2.4's definition, to be
+  added beside `grantOutK`); `c := kvClaim ρ.kv Lq`; `inv promiseN` from `kvInv`'s `leaseTimeInvK`; then
+  `promiseOkK_grant` and `promiseK_mint` (a third credit). `gid := i` (`grantRespIs`'s `ID ↦□ g.id`).
+- **Defect (found before any Lean edit): three facts the mint needs reach no hypothesis of `LeaseGrant`'s proof.**
+  1. *The TTL guard and the answered TTL.* `grantOutK`'s `promiseWitK`/`ttlK` are under `⌜sint.Z ttl ≤
+     maxLeaseTTL⌝ →`, and `ttlK` is at `lease.grantTTL ρ.kv.lt.mt ttl`, while the post's promise is at the
+     response's `t` (`TTL ↦□ t`). The success answer `raftRequest` returns (`appliedOkM`'s `grantAnsM` →
+     `apply.grantAnswer` → `apply.grantRespIs`, `apply/Chain.lean:1993`) has `∃ t, TTL ↦□ t` (any value), the
+     lease's `leaseLiveFrom` and `leaseReqIs` (the request's ttl, no bound); `modelOutM`/`authTie` carry nothing of
+     the TTL. `Contracts.lean:470`'s `sint.Z ttl ≤ sint.Z t ∧ sint.Z t ≤ maxLeaseTTL ∧ t = grantTTL mt ttl` is the
+     lessor's `Grant` post to the backend applier, about the lease's `ttl` field; the applier writes `resp.TTL` from
+     `l.TTL()`, whose contract `apply.leaseTTLIs` (`Contracts.lean:352`) returns any `t` (`{{ True }} l.TTL() {{ (t),
+     RET #t; True }}`), so even the applier cannot state the response's TTL, and `grantRespIs` drops it.
+  2. *`E.mt` against `ρ.kv.lt.mt`.* The answer's TTL would be at the apply environment's `E.mt`; `ttlK` is at
+     `ρ.kv.lt.mt`. Nothing in `LeaseGrant.spec`'s pre ties them: `srvLpFix` (`InvApplier.lean:976`, `E.mt = γk.lt.mt`)
+     is only in `srvLpCtx`/the apply side, not in `isServerReqM`/`srvReqFieldsAtM`; `srvGrantsLeases` is `ρ.rd.kv.lg
+     = true`.
+  3. *`0 ≤ ρ.kv.lt.D`.* `promiseOkK_grant` (`LeaseTimeGhost.lean:893`) takes `hD : 0 ≤ γk.lt.D` (the (F) clause
+     `promiseUntilK τ0 t ≤ τ0 + (D + t·10⁹)/(1+ρ)` needs it). `LeaseTimeNames.D` is any `Int`; no predicate of the
+     request view states its sign. (`lease.minTTLCfg D mt cfg`, `LeaseCfgApi.lean:65`, sealed, gives `D = sint.Z
+     (config.leaseD _) > 0` where a member's configuration is known: `NewServer`.)
+- **Proposed change (for E):**
+  ```lean
+  -- (a) apply/Contracts.lean:352, `leaseTTLIs`: the TTL getter returns the lease's field (Go: `(*Lease).TTL()`
+  --     returns `l.ttl`, `server/lease/lease.go`; `lease.Lease.TTL.spec` already says so)
+  def leaseTTLIs (l : Loc) (id : w64) : IProp GF :=
+    iprop(⌜l ≠ null⌝ ∗ structFieldRef lease.Lease go!"ID" l ↦□ id ∗
+      □ ({{ True }} (App (Val (l @!! go.GoType.PointerType lease.Lease.ty @!! go!"TTL")) (Val #()))
+        {{ (t : w64), RET #t; lease.lsF go!"ttl" l ↦□ t }}))
+  -- (b) apply/Chain.lean:1993, `grantRespIs`: the answered TTL is the granted lease's (Go: `resp.TTL = l.TTL()`,
+  --     `server/etcdserver/apply/backend.go`'s `LeaseGrant`), with Contracts.lean:470's facts
+      (∃ t : w64, structFieldRef etcdserverpb.LeaseGrantResponse go!"TTL" r ↦□ t ∗
+        ⌜sint.Z g.ttl ≤ sint.Z t ∧ sint.Z t ≤ maxLeaseTTL ∧ t = lease.grantTTL E.mt g.ttl⌝) ∗
+  -- (c) ReqOn.lean:766, `isServerReqM`: the request view's apply environment at the KV names' minimum TTL
+  def isServerReqM (au : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) : IProp GF :=
+    iprop((∃ v : ReqFields, srvReqFieldsAtM s E ρ v) ∗
+      (srvAuthBound s E ∗ ⌜E.authMode.isOn = true⌝) ∗ ⌜ρ.kv.au = au ∧ E.mt = ρ.kv.lt.mt⌝)
+  -- (d) KVAuthModel.lean:857, `kvInv`'s last conjunct (pg64's): `⌜γk.lt.mt = γ.raft.mt ∧ 0 ≤ γk.lt.D⌝`,
+  --     produced by `kvInvOn_alloc_boot`'s callers from `lease.minTTLCfg` through a new law
+  --     `lease.minTTLCfg_D_pos : lease.minTTLCfg D mt cfg → 0 < D` (LeaseCfgApi.lean, the sealed body's
+  --     `config.leaseD` positive).
+  ```
+  Proof side: `LessorDerive` gives (a) from `Lease.TTL.spec`; the backend applier joins (a)'s field with `Grant`'s
+  `lsF go!"ttl" l ↦□ t` (persistent points-to agreement) and gives (b) from `Contracts.lean:470`; the capped,
+  corrupt and quota appliers pass `grantRespIs` through. (c)'s producers: `EtcdServer__start.lean:597` and
+  `processInternalRaftRequestOnce.lean:511` (from `srvLpFix`/`srvLpCtx` where `E` is built; to check), its consumers
+  unchanged but for the `icases` patterns of the eight `iunfold isServerReqM` sites. (d): `kvInv_D` beside `kvInv_mt`.
+  `LeaseGrant`'s proof then gets the guard and `t = grantTTL ρ.kv.lt.mt ttl` from (b) with (c), and `hD` from (d).
+- **Polarity / rows (fpwalk, `tmp/pg24/tcb.json`):** `EtcdServer.LeaseGrant.spec`: 0 axioms (as pg53). (a)
+  `apply.leaseTTLIs`: 4 axioms, text 1b's rows (`EtcdServer.leaseTimeToLive`, `EtcdServer.rangeStream`,
+  `etcd_dist.NewPeerHandler_dist`, `etcd_dist.Serve_dist`), premise side (`isApplyLessor` in `isServerReadM`/
+  `srvPeerServeOk`/`memberUpL`): they rely on more of the lessor; true of Go. (b) `apply.grantRespIs`: 7 axioms, the
+  four above plus `EtcdServer.monitorClusterVersions`, `EtcdServer.monitorStorageVersion`, `etcd_noRefusal`, by
+  `grantRespIs ← grantAnswer ← grantArM ← resultIsWOn ← resultΨOn ← resultΨM ← reqWaitRM ← waitInvM ←
+  srvReqFieldsAtM ← isServerReqM ← …`: the wait registry's invariant inside the request view, premise side (the
+  specs' pres; `etcd_noRefusal` left of `⊢`). Inside an `inv` the content is not monotone: the apply thread's
+  result now owes more (its producer is the applier, true of Go), its readers learn more. (c) `isServerReqM`: the
+  same 7, premise side (a pure conjunct more: the axioms ask more). (d) `kvInv`: its 24 axioms, premise side, as
+  pg64's `mt` conjunct (pure, a configuration fact).
+- **Alternatives:** (c′) the tie in `srvGrantsLeases` (`E.mt = ρ.rd.kv.lt.mt` and `0 ≤ ρ.rd.kv.lt.D` beside `lg =
+  true`): smaller, but `srvGrantsLeases` is a hypothesis of exported results (`v3rpc/Results.lean:2072,2087`,
+  `lessorGrantOkLM_server`, `lessorGrantOkLiveM_server`), whose statements would change; not proposed. (e) the
+  approved arm with the promise at `lease.grantTTL ρ.kv.lt.mt ttl` instead of the response's `t`: needs only (d) and
+  the guard, but the client's promise must be at the TTL it reads (`TTL ↦□ t`); not proposed.
+- **Status:** stopped (pg77) before any Lean edit of step 4; `leaseRenewAsPrimary`'s mint (S8b) not started.
+- **Decision:** pending.
