@@ -37,11 +37,11 @@ axiom backend.newBoltLoggerZap.wp_proof 5374120538201924906
 axiom bcrypt.CompareHashAndPassword.wp_proof 13242314595407377901
 axiom bcrypt.GenerateFromPassword.wp_proof 12530634971599229037
 axiom binary.WriteUint8.wp_proof 13110954387036021724
-axiom bootstrap.wp_proof_dist 7687681246845791032
+axiom bootstrap.wp_proof_dist 9050634412186688408
 axiom context.WithValue.wp_proof 13744561784143388721
 axiom etcd_dist.NewPeerHandler_dist.wp_proof 15834132979424481420
 axiom etcd_dist.RequestProgress_dist.wp_proof 611126050627792391
-axiom etcd_dist.Serve_dist.wp_proof 2769926696454942851
+axiom etcd_dist.Serve_dist.wp_proof 8460518446529064288
 axiom etcd_dist.Watch_dist.wp_proof 12548418524457003629
 axiom etcd_dist.authd.Lease_GrantOn_dist.wp_proof 17320555681995932681
 axiom etcd_dist.authd.Lease_LeasesOn_dist.wp_proof 15824862558279762551
