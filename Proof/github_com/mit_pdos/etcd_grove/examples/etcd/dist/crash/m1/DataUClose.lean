@@ -44,7 +44,7 @@ theorem dataU.backendClose_holds (c : DataNU) (imgF : GooseLocalGS GF → w64 �
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
     bootstrappedBackend.Close.spec (GF := GF) → dataU.backendClose.spec (FDU c imgF p lim L) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
-  intro hClose γd bkl Lk Ir fin
+  intro hClose γd bkl Lk Ir cfg fin
   simp only [FDU]
   iintro %Φ ⟨#Hpkg, HO, HU⟩ HΦ
   iunfold backendU at HU
