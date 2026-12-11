@@ -327,8 +327,10 @@ abbrev compCrashPreRaft.law (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.conf
       Fs.crashRest etcdCQ (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) [] false V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := atCtx L)) (gooseIdIssueGS (L := atCtx L')) -∗ £ 4 -∗
       walRepR n.a n.γk n.γhw n.γhw2 n.γnm n.γds w -∗ Perennial.EtcdGrove.Robust.walSaved N.γwf md -∗ dataBorn N.c.γf -∗
+      -- (#92 P15 (i-a), E #92 7616260380) the born member invariant's shot side, for the image disk's row
+      P.cl.KBshot N.γkb -∗
       Perennial.EtcdGrove.Robust.walAreaInv n.a -∗
-      Perennial.EtcdGrove.Robust.dataBodyAt N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf)) n.g da ph -∗ Perennial.EtcdGrove.Robust.dataH N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf)) n.g -∗
+      Perennial.EtcdGrove.Robust.dataBodyAt N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf n.γph)) n.g da ph -∗ Perennial.EtcdGrove.Robust.dataH N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf n.γph)) n.g -∗
       raftState C.γ.cl id S -∗ (letI : CrashGS etcdDistGF := (atCtx L).goose_crashGS; nodeCrashTok C.γ.cl id x) -∗
       compArmII C id n S ={⊤}=∗
       ∃ (γm' : GName) (ds' : MemberDur),
@@ -378,7 +380,7 @@ abbrev compCrashLent.law (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.
       Perennial.EtcdGrove.Robust.walRmB n.γds s -∗ phaseTie (compX C id N.c n.g n.γrl) P.cl.C ((P.cl.at N.γkb).KBnone) (P.cl.KBshot N.γkb) n.γnm n.γhw s k b -∗
       pendingCerts (compX C id N.c n.g n.γrl) N.γwf N.c.γf k -∗
       compUnbornK n.γbn k -∗ compIdsK C id N.c.γd n.γbn L -∗
-      Perennial.EtcdGrove.Robust.dataBodyAt N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf)) n.g d ph -∗ Perennial.EtcdGrove.Robust.dataH N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf)) n.g -∗
+      Perennial.EtcdGrove.Robust.dataBodyAt N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf n.γph)) n.g d ph -∗ Perennial.EtcdGrove.Robust.dataH N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf n.γph)) n.g -∗
       Perennial.EtcdGrove.Robust.walHdlS n.γhw h -∗ srvDurKeep γn id νk h -∗ srvWalKeep h ={⊤}=∗
       ∃ (γm' : GName) (ds' : MemberDur),
         compDisk C cfg id P γm' L' ds' ∗ compProto (hG := ⟨G, atCtx L'⟩) C id γm' ds')
@@ -418,7 +420,7 @@ abbrev memBootFK.law (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Serv
       nodeVacant C.γ.cl id -∗
       ghostMapAuth r 1 (∅ : GMap Loc MemStorNamesRec) -∗
       Perennial.EtcdGrove.Robust.walRWF n.γw n.γk n.γhw n.γhw2 w none -∗
-      Perennial.EtcdGrove.Robust.dataCodeF N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf)) n.g d -∗
+      Perennial.EtcdGrove.Robust.dataCodeF N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf n.γph)) n.g d -∗
       -- (S0 finding 12) the run's keep slot's half of the not-born mark (`compWalStore_first`'s); (R3) its quarter of
       -- the unchosen handle
       Perennial.EtcdGrove.Robust.walUnbornH n.γbn -∗ Perennial.EtcdGrove.Robust.walHdlQ n.γhw -∗
@@ -430,13 +432,16 @@ abbrev memBootFK.law (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Serv
       -- (#92 D28 (1) C4, E #92 7612950559) the run's floors' authorities at `0` (`I_comp_boot_fresh` allocates them
       -- with `n`): what the first start's payload's image arm holds once born (`srvKB`'s `γpf` authority, M5)
       monoNatAuthOwn n.γq 1 0 -∗ monoNatAuthOwn n.γpf 1 0 -∗
+      -- (#92 P15 option 2 + 3, E #92 7615977442) the run's payload phase's authority at `0` (with `γpf`'s, the key's
+      -- fresh authorities `P.cl.Pk`, which the custody routes to code's first open, `DataCl.Rk0`)
+      monoNatAuthOwn n.γph 1 0 -∗
       -- (S0a) a credit for the slot's allocation (`compSWAlloc.law`'s; `I_comp_boot_fresh` has `£ 4`)
       £ 1 -∗
       -- (#92 P15 F-d, E #92 7615595371) the first open's three credits, for the custody's `.fresh` arm
       £ 3 -∗
       -- (#92 7607355847, P1) the stores, the WAL area and the member invariant at `n`, persistent (the boot's `keep`
       -- names them), for the custody's `.fresh` arm (`compK`'s `compKCtx`)
-      Perennial.EtcdGrove.Robust.isDataStore N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf)) n.g γt -∗
+      Perennial.EtcdGrove.Robust.isDataStore N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf n.γph)) n.g γt -∗
       Perennial.EtcdGrove.Robust.walStore (L := atCtx L) Perennial.EtcdGrove.Robust.walStoreN n.γw
         (fun w' => iprop(walRepR n.a n.γk n.γhw n.γhw2 n.γnm n.γds w' ∗ compWalLife N.γwf n.γbn n.γpn n.g.γwt w')) (token (GF := etcdDistGF) γtw) -∗
       Perennial.EtcdGrove.Robust.walAreaInv n.a -∗
@@ -609,11 +614,13 @@ theorem I_comp_boot_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
   -- (#92 D28 (1) C1/C4) the run's floors, fresh at `0` (their authorities to the member boot, `memBootFK.law`)
   imod mono_nat_own_alloc (GF := etcdDistGF) 0 with ⟨%γq, Hqa, -⟩
   imod mono_nat_own_alloc (GF := etcdDistGF) 0 with ⟨%γpf, Hpfa, -⟩
+  -- (#92 P15 option 2 + 3) the run's payload phase, fresh at `0`
+  imod mono_nat_own_alloc (GF := etcdDistGF) 0 with ⟨%γph, Hpha, -⟩
   -- (4) the data store, at the generation's client: keyed by the run's names (`atK`; κ's writer the run's `ρ`)
   ihave #Hsi := walAreaInv_shared L a hext $$ Hai
-  ihave Hidle := (dataIdle_atK P.cl N.γkb (P.cl.keyOf C.γ ρ γq γpf) L N.c false d).2 $$ Hidle
-  ihave Hcar := (dataCarry_atK P.cl N.γkb (P.cl.keyOf C.γ ρ γq γpf) L N.c false d).2 $$ Hcar
-  imod (Perennial.EtcdGrove.Robust.dataBootF_rows L N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ ρ γq γpf)) d b (⊤ \ ↑memberRobustN) γbn γpn γwt
+  ihave Hidle := (dataIdle_atK P.cl N.γkb (P.cl.keyOf C.γ ρ γq γpf γph) L N.c false d).2 $$ Hidle
+  ihave Hcar := (dataCarry_atK P.cl N.γkb (P.cl.keyOf C.γ ρ γq γpf γph) L N.c false d).2 $$ Hcar
+  imod (Perennial.EtcdGrove.Robust.dataBootF_rows L N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ ρ γq γpf γph)) d b (⊤ \ ↑memberRobustN) γbn γpn γwt
       osShN_sub_robustMask etcdFsNoErr hrw hcl hlen hft) $$ Hidle Hcar Hdf [] [Hdr] HosD HabD Hwt with HO
   · rw [hR]; iexact Hsi
   · rw [hR]; iexact Hdr
@@ -648,13 +655,13 @@ theorem I_comp_boot_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
       exact compBootTie_pre P.cl.C d b (compBoot_phaseNone P.cl.C w k b hk hnp hph hm0 himp) hft hPC
     · iright; iexact Hn
   let o0 : Perennial.EtcdGrove.Robust.WalRPh := ⟨w, 0, [], false, (W64 0, W64 0)⟩
-  let n0 : CompRN etcdDistGF := ⟨a, γw, γk, γhw, γhw2, γnm, γds, o0, g, γw, γbn, γpn, γrl, ρ, γq, γpf⟩
+  let n0 : CompRN etcdDistGF := ⟨a, γw, γk, γhw, γhw2, γnm, γds, o0, g, γw, γbn, γpn, γrl, ρ, γq, γpf, γph⟩
   -- (S0a) the slot allocation's credit, from the boot's £ 4
   icases (lc_split (n := 1) (m := 3)).1 $$ Hlc4 with ⟨Hl1, Hl3⟩
   ihave #Hmi' : memberInvR (compX C id N.c n0.g n0.γrl) P.cl.C ((P.cl.at N.γkb).KBnone) (P.cl.KBshot N.γkb) N.γwf N.c.γf γtm n0.γnm n0.γhw n0.γds $$ [Hmi]
   · iExactEq Hmi; rfl
   imod (hMF L N n0 ρ γm w d γt γtw γtm hdd hρ.1 hρ.2.1 hρ.2.2 hpend hsl) $$ Htie' Hak Hnb Hnv Hreg Hrw Hdc Hub Hhq Hhq2
-      Hrl Hqa Hpfa Hl1 Hl3 [] [] [] Hmi'
+      Hrl Hqa Hpfa Hpha Hl1 Hl3 [] [] [] Hmi'
     with ⟨%γs, Hsk, Hts, Hdir⟩
   · iExactEq Hdst; rfl
   · iExactEq Hws; rfl
@@ -788,7 +795,7 @@ theorem I_comp_crash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) 
     imod Hclose with -
     icases compCrash_life (memberClD c d boot) (memberIdD d i) N P n.g n.γrl n.γbn n.γpn n.g.γwt n.γnm n.γhw n.γds w
         $$ [HM Hlife]
-      with (⟨%k, %b, %s, ⟨%hk, %hph⟩, Hrm, Hti, Hf1, Hf2, Hdf, Hpc, Hun, Hunb⟩ | ⟨%md, %hb, #Hsv, #Hborn⟩)
+      with (⟨%k, %b, %s, ⟨%hk, %hph⟩, Hrm, Hti, Hf1, Hf2, Hdf, Hpc, Hun, Hunb⟩ | ⟨%md, %hb, #Hsv, #Hborn, HKs⟩)
     · isplitl [HM]
       · iexact HM
       · iexact Hlife
@@ -828,7 +835,7 @@ theorem I_comp_crash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) 
           iapply compX_receipt_lent n.γrl
           iframe Hrl Hlh
     -- born: the body past the move, so the data crash borrows nothing
-    icases dataBodyAt_bornPh (GF := etcdDistGF) N.c (P.cl.atK N.γkb (P.cl.keyOf (memberClD c d boot).γ n.ρo n.γq n.γpf)) n.g da ph $$ Hborn Hbody with ⟨%hph, Hbody⟩
+    icases dataBodyAt_bornPh (GF := etcdDistGF) N.c (P.cl.atK N.γkb (P.cl.keyOf (memberClD c d boot).γ n.ρo n.γq n.γpf n.γph)) n.g da ph $$ Hborn Hbody with ⟨%hph, Hbody⟩
     ihave Hdu : Perennial.EtcdGrove.Robust.dataUnbornIn (hG := ⟨G, atCtx ⟨fl, lctx, nh, gs, th, cr⟩⟩) N.c n.g ph $$ []
     · obtain ⟨h1, h2, h3⟩ := hph
       cases ph with
@@ -845,7 +852,7 @@ theorem I_comp_crash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) 
           ⟨fl', lctx, nh', gs', th', cr'⟩ (hR _) (hKB _) (hWA _ _) srvClusterN_rnDurKN etcdCQ (fun _ _ h => h.2)
           (fun _ _ h => h.1) V' hfs hrb walSrvMr_encState_lt N n γn νk h w md da ph
           ⟨hN.1, hN.2.1, hN.2.2.1, hN.2.2.2.1⟩ hsl hγ ha hb
-          $$ Hcf Hcr Hos Hrest Hic [Hl1 Hl3] Hwr Hsv Hborn Hai Hbody HH Hdu Hhs Hdk Hwk
+          $$ Hcf Hcr Hos Hrest Hic [Hl1 Hl3] Hwr Hsv Hborn HKs Hai Hbody HH Hdu Hhs Hdk Hwk
         with ⟨%γm', %ws, Hd, Hp⟩
       · iapply (lc_split (n := 1) (m := 3)).2
         isplitl [Hl1]
@@ -862,7 +869,7 @@ theorem I_comp_crash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) 
       -- `compCrashPreRaft.law` (a named law, M5's/H7's discharge; its born-in-this-run case is (2a), SCAFFOLD.md)
       iapply (hPR ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩ V' N n w md da ph S x
           ⟨hN.1, hN.2.1, hN.2.2.1, hN.2.2.2.1⟩ hsl hb hWA hRB hKP hBF)
-        $$ Hcf Hcr Hos Hrest Hic [Hl1 Hl3] Hwr Hsv Hborn Hai Hbody HH HrS Htk Hw2
+        $$ Hcf Hcr Hos Hrest Hic [Hl1 Hl3] Hwr Hsv Hborn HKs Hai Hbody HH HrS Htk Hw2
       iapply (lc_split (n := 1) (m := 3)).2
       isplitl [Hl1]
       · iexact Hl1
@@ -992,7 +999,7 @@ theorem I_comp_restCrash_image (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
   have hfs : ∃ cx, backend.theFs etcdDistGF = some cx := ⟨_, backend.theFs_eq etcdDistGF (ne := etcdFsNoErr)⟩
   iintro Hdisk Hpr #Hcr Hrest Hic #Hos
   iunfold compDiskI at Hdisk
-  icases Hdisk with ⟨%N, %a, %w, %d, %md, %hp, Hw, Ht, #Hai, Hidle, Hcar, Hsv, Hborn, Hri⟩
+  icases Hdisk with ⟨%N, %a, %w, %d, %md, %hp, Hw, Ht, #Hai, Hidle, Hcar, Hsv, Hborn, HKs, Hri⟩
   obtain ⟨hdd, hwa, hR, hgeo, habs, hsl⟩ := hp
   obtain ⟨hne, hr, hia, hcl, hfit, hpa0⟩ := hgeo
   have hext : a.ext = etcdFsSemStall := a.has.sem_eq.symm.trans etcdNetExts_hasFs.sem_eq
@@ -1021,7 +1028,7 @@ theorem I_comp_restCrash_image (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
   imodintro
   iexists γm', MemberDur.image ws
   simp only [compDisk, compProto]
-  isplitl [Hrep Ht' Hai' Hidle' Hcar' Hsv Hborn Hd' Hci]
+  isplitl [Hrep Ht' Hai' Hidle' Hcar' Hsv Hborn HKs Hd' Hci]
   · iunfold compDiskI
     iexists N, { a with W := W' }, WalAbs.made md' (c0 :: H) m, d, md
     isplitr
@@ -1034,6 +1041,7 @@ theorem I_comp_restCrash_image (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
     isplitl [Hcar']; · iexact Hcar'
     isplitl [Hsv]; · iexact Hsv
     isplitl [Hborn]; · iexact Hborn
+    isplitl [HKs]; · iexact HKs
     iapply (compRestI_split (hG := ⟨G, atCtx ⟨fl', lctx, nh', gs', th', cr'⟩⟩) C id γm' ws.σ ws.D ws.S).2
     isplitl [Hd']; · iexact Hd'
     iexact Hci

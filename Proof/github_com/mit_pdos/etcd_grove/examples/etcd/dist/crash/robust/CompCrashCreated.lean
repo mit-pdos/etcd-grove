@@ -91,7 +91,7 @@ abbrev compCrashCreated.law (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.conf
       dataFresh N.c.γf (1 : Qp).half b -∗ (compX C id N.c n.g n.γrl).unborn -∗
       Perennial.EtcdGrove.Robust.walRmB n.γds s -∗ phaseTie (compX C id N.c n.g n.γrl) P.cl.C ((P.cl.at N.γkb).KBnone) (P.cl.KBshot N.γkb) n.γnm n.γhw s k b -∗
       Perennial.EtcdGrove.Robust.walUnbornG n.γbn -∗ compIdsK C id N.c.γd n.γbn L -∗
-      Perennial.EtcdGrove.Robust.dataBodyAt N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf)) n.g d ph -∗ Perennial.EtcdGrove.Robust.dataH N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf)) n.g -∗
+      Perennial.EtcdGrove.Robust.dataBodyAt N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf n.γph)) n.g d ph -∗ Perennial.EtcdGrove.Robust.dataH N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf n.γph)) n.g -∗
       (letI : CrashGS etcdDistGF := (atCtx L).goose_crashGS; nodeCrashTok C.γ.cl id x) -∗
       compArmCreated n h -∗
       -- (finding 9 (a), E #84 7584437000) arm (iii′)'s receipt, whole and unlent: `unborn` holds `raftState init`

@@ -742,8 +742,9 @@ theorem memBootFK_compPK (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.
   intro L N n ρ r w d γt γtw γtm hdd hnm hraft hau hpend hsl
   -- (the kernel note above) the generation split into its fields before the update
   obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
-  -- (#92 D28 (1) C4) the floors' authorities: the custody's `.fresh` arm does not hold them (dropped)
-  iintro Htie Hrows Hnb Hnv Hreg Hwf Hdc Hub Hhq Hhq2 Hrl - - Hlc Hlc3 #Hdst #Hws #Hai #Hmi
+  -- (#92 D28 (1) C4; P15) the floors' and the phase's authorities: the custody's `.fresh` arm does not hold them yet
+  -- (dropped; code's `DataCl.Rk0` at the first open, P15's route, is the instance's input until it does)
+  iintro Htie Hrows Hnb Hnv Hreg Hwf Hdc Hub Hhq Hhq2 Hrl - - - Hlc Hlc3 #Hdst #Hws #Hai #Hmi
   -- (S0 reshape R4) the vacancy armed: its crash token to the slot, the armed vacancy to the custody's dir
   imod (nodeVacant_arm (GF := etcdDistGF) C.γ.cl id (⊤ \ ↑memberRobustN)) $$ Hnv with ⟨%x, Hnv, Hct⟩
   imod (hSWA ⟨fl, lc, nh, gs, th, cr⟩ N n x) $$ Hct Hub Hhq Hhq2 Hrl Hlc with ⟨%γs, Hk, Ht, Hsw⟩

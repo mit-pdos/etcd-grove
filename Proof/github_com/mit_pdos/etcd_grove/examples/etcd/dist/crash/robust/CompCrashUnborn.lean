@@ -1128,7 +1128,7 @@ theorem compCrash_unbornTail (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.con
       -- (finding 9 (a)) the slot's receipt, whole and unlent (arm (iii)'s), which refutes `unborn`'s lent form
       ghostVar n.γrl (1 : Qp) false -∗
       Perennial.EtcdGrove.Robust.walUnbornG n.γbn -∗ compIdsK C id N.c.γd n.γbn L -∗
-      Perennial.EtcdGrove.Robust.dataBodyAt N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf)) n.g d ph -∗ Perennial.EtcdGrove.Robust.dataH N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf)) n.g -∗
+      Perennial.EtcdGrove.Robust.dataBodyAt N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf n.γph)) n.g d ph -∗ Perennial.EtcdGrove.Robust.dataH N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf n.γph)) n.g -∗
       nodeCrashTok C.γ.cl id x ={⊤}=∗
       ∃ γm' : GName, compDiskF C cfg id P L' ∗ compProtoF (hG := ⟨G, atCtx L'⟩) C id γm' := by
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -1166,8 +1166,8 @@ theorem compCrash_unbornTail (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.con
     · iexact Hunb
   imod compRestF_regen L L' C id hpok $$ Hcf Hpi Hnbg Hic with Hrf
   -- the data body before the birth
-  icases dataBodyAt_unbornPh N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf)) n.g d ph (1 : Qp).half b $$ Hdf Hbody with ⟨%hph3, Hdf, Hbody⟩
-  icases (and_intro (dataBodyAt_unbornRw N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf)) n.g d ph hph3) .rfl) $$ Hbody with ⟨%hrwN, Hbody⟩
+  icases dataBodyAt_unbornPh N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf n.γph)) n.g d ph (1 : Qp).half b $$ Hdf Hbody with ⟨%hph3, Hdf, Hbody⟩
+  icases (and_intro (dataBodyAt_unbornRw N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf n.γph)) n.g d ph hph3) .rfl) $$ Hbody with ⟨%hrwN, Hbody⟩
   -- raft's initial state and the snapshot map's part (S1, d26b 2026-12-11: the map goes to the store's crash)
   icases compX_unborn_unlent C id N.c n.g n.γrl $$ [Hun Hrl] with ⟨-, Hrs, %γd, %hsl2, Hm⟩
   · iframe Hun Hrl
@@ -1183,25 +1183,25 @@ theorem compCrash_unbornTail (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.con
       ⌜W'.roots = h.R⌝ ∗ compRowOutP (hG := ⟨G, atCtx L'⟩) P.cl.C ((P.cl.at N.γkb).KBnone) (P.cl.KBshot N.γkb) { h.toWalA with W := W' } N.c.dd Pn ∗
       ⌜Perennial.EtcdGrove.Robust.dataAbsCrashP ph d d'⌝ ∗
       Perennial.EtcdGrove.Robust.dataUnbornOut N.c n.g ph ∗
-      Perennial.EtcdGrove.Robust.dataIdle L' N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf)) born d' ∗
-      Perennial.EtcdGrove.Robust.dataCarryAt L' N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf)) n.g ph born d' ∗
+      Perennial.EtcdGrove.Robust.dataIdle L' N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf n.γph)) born d' ∗
+      Perennial.EtcdGrove.Robust.dataCarryAt L' N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf n.γph)) n.g ph born d' ∗
       (if born then iprop(True) else compDdRow L' h N.c.dd) ∗
       Fs.osSharedInv (L := atCtx L') N.c.R ∗ Fs.osAboveInv (L := atCtx L') ∗
       Fs.crashRest etcdCQ (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) D2 true V')
       $$ [Hk Hrow Hrest Hc1 Hc2 Hc3 Hbody Hui]
   · rcases hph3 with rfl | rfl | rfl
-    · iapply compCrash_dataLeftF L L' h hext etcdCQ (fun _ _ h => h.2) (fun _ _ h => h.1) V' N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf)) n.g d .first
+    · iapply compCrash_dataLeftF L L' h hext etcdCQ (fun _ _ h => h.2) (fun _ _ h => h.1) V' N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf n.γph)) n.g d .first
         rfl hR' hne hr hia hsd hfit hfs hrb walSrvMr_encState_lt _ _ hW
         $$ Hk Hrow Hcr Hos Hrest Hc1 Hc2 Hc3 HH Hbody Hui
-    · iapply compCrash_dataLeftF L L' h hext etcdCQ (fun _ _ h => h.2) (fun _ _ h => h.1) V' N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf)) n.g d .opened
+    · iapply compCrash_dataLeftF L L' h hext etcdCQ (fun _ _ h => h.2) (fun _ _ h => h.1) V' N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf n.γph)) n.g d .opened
         rfl hR' hne hr hia hsd hfit hfs hrb walSrvMr_encState_lt _ _ hW
         $$ Hk Hrow Hcr Hos Hrest Hc1 Hc2 Hc3 HH Hbody Hui
-    · iapply compCrash_dataLeftM L L' h hext etcdCQ (fun _ _ h => h.2) (fun _ _ h => h.1) V' N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf)) n.g d .moved
+    · iapply compCrash_dataLeftM L L' h hext etcdCQ (fun _ _ h => h.2) (fun _ _ h => h.1) V' N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf n.γph)) n.g d .moved
         ⟨(fun e => by cases e), (fun e => by cases e)⟩ hR' hne hr hia hsd hfit hfs hrb walSrvMr_encState_lt _ _ hW
         $$ Hk Hrow Hcr Hos Hrest Hc1 Hc2 Hc3 HH Hbody Hui
   imod Hres with ⟨%W', %d', %born, %D2, %hWR, Hout, %hdc, Huo, Hidle, Hcar, Hddr, #Hsh', #Hab', Hrest⟩
-  ihave Hidle := (dataIdle_atK P.cl N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf) L' N.c born d').1 $$ Hidle
-  ihave Hcar := (dataCarryAt_atK P.cl N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf) L' N.c n.g ph born d').1 $$ Hcar
+  ihave Hidle := (dataIdle_atK P.cl N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf n.γph) L' N.c born d').1 $$ Hidle
+  ihave Hcar := (dataCarryAt_atK P.cl N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf n.γph) L' N.c n.g ph born d').1 $$ Hcar
   cases born with
   | true =>
     -- a born outcome: the carry's `dataBorn` against the member's `dataFresh` half
@@ -1391,7 +1391,7 @@ theorem compCrash_unbornF (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
       ghostVar n.γrl (1 : Qp) false -∗
       Perennial.EtcdGrove.Robust.walRmB n.γds s -∗ phaseTie (compX C id N.c n.g n.γrl) P.cl.C ((P.cl.at N.γkb).KBnone) (P.cl.KBshot N.γkb) n.γnm n.γhw s k b -∗
       Perennial.EtcdGrove.Robust.walUnbornG n.γbn -∗ compIdsK C id N.c.γd n.γbn L -∗
-      Perennial.EtcdGrove.Robust.dataBodyAt N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf)) n.g d ph -∗ Perennial.EtcdGrove.Robust.dataH N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf)) n.g -∗
+      Perennial.EtcdGrove.Robust.dataBodyAt N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf n.γph)) n.g d ph -∗ Perennial.EtcdGrove.Robust.dataH N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf n.γph)) n.g -∗
       nodeCrashTok C.γ.cl id x ={⊤}=∗
       ∃ γm' : GName, compDiskF C cfg id P L' ∗ compProtoF (hG := ⟨G, atCtx L'⟩) C id γm' := by
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩

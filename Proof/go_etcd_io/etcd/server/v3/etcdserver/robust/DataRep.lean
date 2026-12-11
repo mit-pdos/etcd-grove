@@ -403,7 +403,14 @@ structure DataCl (GF : BundledGFunctors) where
   start's re-key, in `wal.Exist`'s false branch (`hNoWal`'s update; Go, etcd fork `ffcd2bf6`,
   `server/etcdserver/bootstrap.go:76-104`: `bootstrapBackend` runs only with no WAL, or after `removeBackendDurably` and
   `wal.Discard`). At `DataClF.at γ` trivial (`KBc0 = KBc`); at `DataClF.atK γ κ` `DataClF.KBrekeyN γ κ D`. -/
-  KBrekey0 : ∀ D, KBc0 D D ∗ KBnone ⊢ |==> (KBc D D ∗ KBnone)
+  /-- (#92 P15 option 2 + 3, E #92 7615977442; route: code's, the lead 2026-12-11) **The first payload's input**: what
+  the generation's first payload at its key needs beside the carried one (at `atK γ κ` the key's fresh authorities
+  `F.Pk κ`, at `.at γ` nothing). Code holds it (the first-start instance's `Fx`) and spends it at the re-key or at the
+  open's fresh payload, whichever runs (Go, etcd fork `ffcd2bf6`, `bootstrap.go:76-99`: one `wal.Exist` per run, the
+  re-key on its `false` branch, the removal on its `true` branch). -/
+  Rk0 : IProp GF
+  hRk0t : Timeless Rk0
+  KBrekey0 : ∀ D, KBc0 D D ∗ KBnone ∗ Rk0 ⊢ |==> (KBc D D ∗ KBnone)
 
 /-- (D10; #92 D28 (1) (α): through the carried payload, `KBc_0`) **Before `wal.Create`, the payload's data are
 pre-images** (`KBpre0` at the payload). -/

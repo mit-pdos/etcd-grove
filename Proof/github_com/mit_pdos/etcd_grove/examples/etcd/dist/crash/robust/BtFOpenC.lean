@@ -334,7 +334,7 @@ theorem btfOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : D
   -- the member's invariant: not born (the body's lifecycle half), not crashed
   have hmsub := memberN_sub_M (dataBkPath cfg)
   iinv Hmi with Hm Hmcl
-  icases Hm with (⟨%k, %b1, %s, Hwm, Hdm, Hrest⟩ | ⟨%md, -, Hbn⟩ | ⟨Hcr, -⟩)
+  icases Hm with (⟨%k, %b1, %s, Hwm, Hdm, Hrest⟩ | ⟨%md, -, Hbn, -⟩ | ⟨Hcr, -⟩)
   rotate_left
   · imod Hbn
     iexfalso; iapply dataBorn_fresh c.γf (1 : Qp).half b
