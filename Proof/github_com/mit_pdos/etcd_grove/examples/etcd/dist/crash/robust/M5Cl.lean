@@ -187,6 +187,40 @@ theorem m5_rekeyAt (L0 L : GooseLocalGS etcdDistGF) (C : MemberCl) (N : CompN) (
   imodintro
   iExactEq H; rfl
 
+/-- (M5, 3a (iii), scratch) **`dataKBRev` at the member's keyed client is refuted** by the run's stored-index floor
+authority below the image's index: the move gives the payload at `Dj` (an image at `j ≠ 0`, so phase 2), whose born row
+holds `monoNatLbOwn κ.q (idx Dj)`. At the revival the floor's authority is held at the backend's stored index `i < j`
+(`memBootR.law` takes `monoNatAuthOwn n.γq 1 (idx ws.D)`; the open's batch lock keeps it, `metaTMR`'s `Q`). -/
+theorem m5KBRev_refute (L0 L : GooseLocalGS etcdDistGF) (C : MemberCl) (N : CompN) (n : CompRN etcdDistGF)
+    (D : backend.Data) (i b j : w64) (Dj Dl Dn : backend.Data) (x : Nat)
+    (hj : uint.Z i < uint.Z j ∧ uint.Z b < uint.Z j)
+    (hx : x < (m5Cl L0 C).idx Dj) (hn : (m5Cl L0 C).idx Dn ≤ (m5Cl L0 C).idx Dj) :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+    dataKBRev (m5Key (m5Cl L0 C) C N n) D i b ∗ (m5Cl L0 C).imgC j Dj ∗ (m5Key (m5Cl L0 C) C N n).KBc Dl Dn ∗
+      monoNatAuthOwn n.γq 1 x ⊢ |==> False := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  iintro ⟨#Hr, Hi, HK, Ha⟩
+  iunfold dataKBRev at Hr
+  ihave #Hm := Hr $$ %j %Dj %hj Hi
+  iunfold dataKBRen at Hm
+  iunfold kbRenB at Hm
+  ihave H2 := Hm $$ %Dl %Dn %hn HK
+  imod H2 with HK
+  imodintro
+  isimp only [m5Key, DataClF.atK, m5Cl, bkImage.kbRunClF, bkImage.kbRunK, bkImage.kbArm, bkImage.kbBorn] at HK
+  icases HK with ⟨%γc, %p, %pf, -, -, -, -, HA⟩
+  icases HA with (%h0 | ⟨-, (%h1 | ⟨%hp, -, -, Hlb⟩)⟩)
+  · exfalso
+    have := bkImage.kbIdx0_pre h0.2.2.1
+    simp only [m5Cl, bkImage.kbRunClF] at hx; omega
+  · exfalso
+    have := bkImage.kbIdx0_boot h1.2.2.1
+    simp only [m5Cl, bkImage.kbRunClF] at hx; omega
+  icases monoNatLbOwn_valid n.γq 1 x _ $$ Ha Hlb with %hv
+  ipureintro
+  simp only [m5Cl, bkImage.kbRunClF] at hx
+  omega
+
 end m5
 end Robust
 end etcd_dist
