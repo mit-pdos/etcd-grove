@@ -515,7 +515,7 @@ theorem I_comp_boot_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
       notCrashed (hC := L.goose_crashGS) ∗ (I_comp C cfg id P).code γm L .fresh ∗ (I_comp C cfg id P).keep γm L) := by
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   have γmv : mvcc.api.MvccName := Classical.choice hnn.1
-  simp only [compDisk, slotProto]
+  simp only [compDisk, compProto]
   iintro #Hpp #Hcf #Hnb0 Hd Hp Hlc4 Hnc
   iunfold compDiskF at Hd
   icases Hd with ⟨%N, %a, %w, %d, %k, %b, %hp, Hrep, #Hai, Hf1, Hf2, Hidle, Hcar, Hdf, Hrf, Hrows⟩
@@ -531,9 +531,8 @@ theorem I_comp_boot_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
   ihave #Hbm := hm L $$ Hpp
   imod compCodeRows_first C id Hcok γmv L γm $$ Hbm Hcf Hrf Hp
     with ⟨%ρ, %E₀, %hρ, Hsrl, Hids, Hkv, Hnb, Hp, %hpok, Hpi, Hnbg⟩
-  iunfold slotProtoF at Hp
-  icases Hp with ⟨Hrs, Hnv, ⟨%γd, %hγd, Hmap⟩, Hreg⟩
-  obtain rfl : γd = N.c.γd := Option.some.inj (hγd.symm.trans hsl)
+  iunfold compProtoF at Hp
+  icases Hp with ⟨Hrs, Hnv, Hreg⟩
   -- (3) the WAL store
   imod token_alloc (GF := etcdDistGF) with ⟨%γwt, Hwt⟩
   imod compWalStore_first P.cl.C ((P.cl.at N.γkb).KBnone) (P.cl.KBshot N.γkb) b a N.γwf γwt (⊤ \ ↑memberRobustN) w k hk hnp $$ [Hrep Htk Hf1]
@@ -573,7 +572,7 @@ theorem I_comp_boot_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
   -- (4) the data store
   ihave #Hsi := walAreaInv_shared L a hext $$ Hai
   imod (Perennial.EtcdGrove.Robust.dataBootF_rows L N.c (P.cl.at N.γkb) d b (⊤ \ ↑memberRobustN) γbn γpn γwt
-      osShN_sub_robustMask hrw hcl hlen hft) $$ Hidle Hcar Hdf Hmap [] [Hdr] Hwt with HO
+      osShN_sub_robustMask etcdFsNoErr hrw hcl hlen hft) $$ Hidle Hcar Hdf [] [Hdr] Hwt with HO
   · rw [hR]; iexact Hsi
   · rw [hR]; iexact Hdr
   iunfold Perennial.EtcdGrove.Robust.dataBootFOut at HO
@@ -588,7 +587,7 @@ theorem I_comp_boot_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
   · isplitl [Hrs]; · ileft; iexact Hrs
     iexists N.c.γd
     isplitr; · ipureintro; exact hsl
-    ileft; iexact Hmap
+    iexact Hmap
   ihave Hti := compTie_first C id N.c g γrl P.cl.C ((P.cl.at N.γkb).KBnone) (P.cl.KBshot N.γkb) γnm γhw w k b hk0 $$ Htie0
   imod compMemberInv_first (compX C id N.c g γrl) P.cl.C ((P.cl.at N.γkb).KBnone) (P.cl.KBshot N.γkb) N.γwf N.c.γf γnm γhw γds (⊤ \ ↑memberRobustN) k b hph hnp
       $$ [Hf2 Hdf Hun Hrn Hti] with ⟨%γtm, Hmi, Htm⟩
