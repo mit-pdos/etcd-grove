@@ -132,7 +132,7 @@ theorem dataDbName_share (L : GooseLocalGS GF) (c : DataN) (jd J i0 : Ino) (hjd 
 
 /-- **`dataBoot_born`**: at the next generation `L`, from the crash law's born output at `d` (`dataIdle … true d`,
 `dataCarry … true d`, which carries the client's payload at the backend's data `D`, D1, unkeyed: `KBc0`; #92 D28 (1)
-(α): re-keyed by the caller's `dataRekey`), the generation's shared
+(α): re-keyed by the restart's first open, `dataBkClosed_key`), the generation's shared
 invariant (the carry's `dbLive D`, D7, 2026-12-09: until then a premise `D ≠ ∅`; it refutes `dataBkLeft`'s torn-`init`
 arm), allocate the
 data store of a new generation `g` at `run false` (the backend closed; `g` holds the payload pair `γdb` and the shot `γk`, D2;

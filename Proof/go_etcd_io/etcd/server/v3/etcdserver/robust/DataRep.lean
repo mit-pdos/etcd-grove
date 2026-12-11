@@ -613,13 +613,12 @@ variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 
 /-- (#92 D28 (1) (α), E #92 7612653221) **An open's re-key of the carried payload**, its caller's input at mask `E`:
 the payload carried unkeyed (`KBc0`, what `dataKBLeft` holds) becomes the generation's (`KBc`) at the data the open
-takes. At the member's first start: from `memberInvR`'s `wal.Create` witness (`DataClF.KBrekeyN`); at a restart: from
-the image's payload at the run's names (`DataClF.KBrekeyI`). -/
-def dataRekey (cl : DataCl GF) (E : CoPset) : IProp GF :=
-  iprop(□ ∀ D, cl.KBc0 D D ={E}=∗ cl.KBc D D)
-
-instance dataRekey_persistent (cl : DataCl GF) (E : CoPset) : Persistent (dataRekey (GF := GF) cl E) := by
-  unfold dataRekey; infer_instance
+takes: the first start's open's input (lead, 2026-12-11), a law over a resource `W` it keeps, so that an abort, which
+hands the payload back unkeyed, leaves the next attempt able to re-key again (from `memberInvR`'s `wal.Create` witness,
+`DataClF.KBrekeyN`, which keeps `KBnone`; `W`: what refutes the invariant's other arms). The restart's is one-shot
+(`dataRekeyAt`: `KBrekeyI` spends `RK`), with the generation's mark (`DataG.γuk`). -/
+def dataRekeyW (cl : DataCl GF) (E : CoPset) : IProp GF :=
+  iprop(∃ W : IProp GF, W ∗ □ (∀ D, W -∗ cl.KBc0 D D ={E}=∗ W ∗ cl.KBc D D))
 
 /-- (#92 D28 (1) C5, E #92 7613082197) **The restart's one-shot re-key at the backend's data `D`** (the restart contract's
 input to its first open): from the image's payload at the run's names (`DataClF.KBrekeyI` at `RK`, whose authorities
