@@ -55,6 +55,59 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
   [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] [go.BasicIntoValInj]
   [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
 
+/-- (P-HSC 4, `compRLend`'s producer) **`compLendR_facts` with raft's commit certified at its term**: as
+`compLendR_facts` (the slot at arm (ii) at `S`, opened under code's image phase half), and inside it
+`raftState_committedAtTerm` at the arm's `raftState` (what the plain restart took off the image's `raftState`). -/
+theorem compLendR_factsC (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
+    (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF) (S : RaftState) (σ : StorContents)
+    (l : List LogEntry) (holds : StorageHoldsHF S σ) (hc : l.length ≤ uint.nat S.commit) :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; letI := srvStor (GF := etcdDistGF) C.γ;
+    ⊢ s0SrvK C id walA L N n -∗ ghostVar (s0PhN n.γs) (1 : Qp).half (S0Ph.image S) -∗ £ 1 -∗ notCrashed -∗
+      isCluster C.γ.cl srvClusterN -∗ isCommittedLogLb C.γ.cl l ={⊤}=∗
+      ghostVar (s0PhN n.γs) (1 : Qp).half (S0Ph.image S) ∗ notCrashed ∗ cmtBefore C.γ.cl id S.term l ∗
+      committedAtTerm C.γ.cl srvClusterN S.term S.commit ∗
+      ⌜(σ.ents.map EntryModel.ofM).Pairwise
+        (fun a b => uint.nat a.term ≤ uint.nat b.term ∧ uint.nat a.index < uint.nat b.index) ∧
+        PlogWf S.base S.ents ∧ DurAgrees S l⌝ := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  letI := srvStor (GF := etcdDistGF) C.γ
+  iintro #Hsl Hph Hlc Hnc #Hcl #Hl
+  unfold s0SrvK
+  imod inv_acc CoPset.subseteq_top $$ Hsl with ⟨Hs, Hcls⟩
+  imod lc_fupd_elim_later (E := ⊤ \ ↑s0SlotN) $$ Hlc Hs with Hs
+  icases Hs with (⟨Hlc0, Hs⟩ | ⟨Hcr, -⟩)
+  rotate_left
+  · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+  unfold s0Body
+  icases Hs with (⟨%x, Hp, -⟩ | ⟨Hc, %ph, Hp, Ha⟩)
+  · icases ghostVar_agree (s0PhN n.γs) _ _ _ _ $$ Hph Hp with %he
+    cases he
+  icases ghostVar_agree (s0PhN n.γs) _ _ _ _ $$ Hph Hp with %he
+  subst he
+  unfold s0ArmAt s0Arm2At
+  icases Ha with ⟨⟨%x, %st, #Hm, HrS, Htk, Hb, Hw, Hrl⟩, Hsv⟩
+  imod raftState_cmtBefore C.γ.cl srvClusterN (⊤ \ ↑s0SlotN) lendMask_clusterSlot id S l $$ [$HrS $Hcl $Hl]
+    with ⟨HrS, #Hcb⟩
+  imod replaySeed_factsE C.γ.cl id srvClusterN S σ l holds hc (⊤ \ ↑s0SlotN) lendMask_clusterSlot
+    $$ [$Hcl $HrS $Hl] with ⟨HrS, %hseed⟩
+  imod raftState_committedAtTerm C.γ.cl id S srvClusterN (⊤ \ ↑s0SlotN) lendMask_clusterSlot $$ [$Hcl $HrS]
+    with ⟨HrS, #Hcat⟩
+  imod Hcls $$ [Hlc0 Hc Hp HrS Htk Hb Hw Hrl Hsv] with -
+  · inext
+    ileft
+    iframe Hlc0
+    iright
+    iframe Hc
+    iexists S0Ph.image S
+    iframe Hp
+    dsimp only
+    iframe Hsv
+    iexists x, st
+    iframe Hm HrS Htk Hb Hw Hrl
+  imodintro
+  iframe Hph Hnc Hcb Hcat
+  ipureintro; exact hseed
+
 /-- **What the kit law's producer chooses per call** (`NSRLentKit`'s free fields at compK): `bootstrap`'s extra success
 post `Qb` and its error post `Eb`, the snapshot install's ticket `Tk`, and what the lend law leaves `Qs`. -/
 structure CompRKitP where
