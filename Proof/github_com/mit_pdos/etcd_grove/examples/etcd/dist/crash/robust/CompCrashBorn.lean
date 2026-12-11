@@ -217,7 +217,7 @@ theorem compCrash_bornDur (hR : rnDurK_crash.law (GF := GF)) (γn : SrvRaft) (id
   ihave Hcb := rnDurK_cb_lift (fun Hs n => n = 0 → snapLone Hs) _ $$ Hcb
   imod hR γn id νk h E (fun Hc _ => Perennial.EtcdGrove.Robust.walBornC h W' md m Hc) hE1 hE2 $$
       Hinv Hcl Hlc Hcr Htk Hx Hcb with
-    (⟨%S, %σ, %l, %Hc, HΦ, HrS, Hvac, %hp, #Hsc, -, -, #Hl⟩ | Ht)
+    (⟨%S, %σ, %l, %Hc, HΦ, HrS, Hvac, %hp, #Hsc, -, -, #Hl, -⟩ | Ht)
   · imodintro
     iexists S, σ, l, Hc
     iframe HΦ HrS Hvac Hsc Hl
@@ -254,7 +254,9 @@ theorem compCrash_bornDurG (L L' : GooseLocalGS GF) (hR : rnDurK_crash.law (GF :
         raftState (GF := GF) γn.cl id S ∗ nodeVacant (GF := GF) γn.cl id ∗
         walSnapCert (hG := ⟨G, atCtx L⟩) γn.cl σ ∗ isCommittedLogLb (GF := GF) γn.cl l ∗
         -- (#92 n4b, route (c)) the kept prefix's dangling snapshot records valid (raft's crash law's row)
-        walDanglingValid (hG := ⟨G, atCtx L⟩) γn.cl (γn.snapLoc id) Hc) := by
+        walDanglingValid (hG := ⟨G, atCtx L⟩) γn.cl (γn.snapLoc id) Hc ∗
+        -- (boot1p (1′)) at a boot voter, a kept prefix holding a `Save` reads past the bootstrap log
+        ⌜id ∈ γn.cl.bootVoters → walHasSave Hc → γn.cl.bootLen ≤ σ.commit⌝) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   iintro Hk #Hcl Hlc #Hcr Hw
   iunfold srvDurKeep at Hk
@@ -262,7 +264,7 @@ theorem compCrash_bornDurG (L L' : GooseLocalGS GF) (hR : rnDurK_crash.law (GF :
   ihave Hcb := Perennial.EtcdGrove.Robust.walRepR_born_crash (hG := ⟨G, atCtx L'⟩) h W' md m (E \ ↑rnDurKN) $$ Hw
   imod hR γn id νk h E (fun Hc _ => Perennial.EtcdGrove.Robust.walBornC (hG := ⟨G, atCtx L'⟩) h W' md m Hc)
       hE1 hE2 $$ Hinv Hcl Hlc Hcr Htk Hx [Hcb] with
-    (⟨%S, %σ, %l, %Hc, HΦ, HrS, Hvac, %hp, #Hsc, -, #Hdg, #Hl⟩ | Ht)
+    (⟨%S, %σ, %l, %Hc, HΦ, HrS, Hvac, %hp, #Hsc, -, #Hdg, #Hl, %hbs⟩ | Ht)
   · iintro %Hs %n %_ Hr #Hsy
     ihave Hr := (walHistH_gen (G := G) L L' h Hs true).1 $$ Hr
     imod Hcb $$ %Hs %n Hr Hsy with ⟨Hr, %j, %hj, Hf⟩
@@ -277,7 +279,9 @@ theorem compCrash_bornDurG (L L' : GooseLocalGS GF) (hR : rnDurK_crash.law (GF :
   · imodintro
     iexists S, σ, l, Hc
     iframe HΦ HrS Hvac Hsc Hl Hdg
-    ipureintro; exact ⟨hp.2.2.2.2, hp.1, hp.2.1, hp.2.2.1, hp.2.2.2.1⟩
+    isplitr
+    · ipureintro; exact ⟨hp.2.2.2.2, hp.1, hp.2.1, hp.2.2.1, hp.2.2.2.1⟩
+    ipureintro; exact hbs
   · imod memberCrash.rnTakenK_stop (hG := ⟨G, atCtx L⟩) γn id νk h E hE1 $$ Hinv Ht Hst with %hF
     exact hF.elim
 
@@ -420,7 +424,7 @@ theorem compCrash_born (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Se
   -- raft's durability crashed with the lent history
   icases (Fs.osCallPerm_halves (L := atCtx L') (Fs.callKey h.R h.dir) 1).1 $$ Hcp with ⟨Hcp1, -⟩
   imod compCrash_bornDurG L L' hR γn id νk h W' wm (m0 + 1) ⊤ (by simp) hE2 $$ Hdk [] Hl1 Hcr [Hcw Hl Hu Hcp1]
-    with ⟨%S, %σ, %l, %Hc, Hbc, %hpure, Hrs, Hnv, #Hsc, #Hlb, #Hdg⟩
+    with ⟨%S, %σ, %l, %Hc, Hbc, %hpure, Hrs, Hnv, #Hsc, #Hlb, #Hdg, %hbs⟩
   · rw [hγ]; iexact Hcl
   · iframe Hcw Hl Hu Hcp1
   obtain ⟨hrd, hS⟩ := hpure
