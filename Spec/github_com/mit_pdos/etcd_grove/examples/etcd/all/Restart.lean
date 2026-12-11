@@ -49,7 +49,7 @@ abbrev Restart.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.all ∗
       ([∗list] m ∈ etcd_restartN.members k₅,
         etcdstart.memberStartRes (GF := GF) m.Name' ⟨some m.Peer', none⟩) ∗
-      etcdstart.memberStartRes (GF := GF) etcd_restart1.name {} ∗
+      etcdstart.memberStartRes (GF := GF) etcd_restart1.name ⟨some etcd_restart1.peerAddr, none⟩ ∗
       threadTok ∗
       etcd_restartN.premises k₅ N ids₅ ps₅ ctxs₅ boot₅ ∗
       etcd_restart1.premises N rId ctxsR bootR }}

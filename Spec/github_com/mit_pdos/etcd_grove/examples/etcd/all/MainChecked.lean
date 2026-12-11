@@ -35,7 +35,7 @@ def startBundle (k₅ : w64) : IProp GF :=
   iprop(
   ([∗list] m ∈ etcd_restartN.members (uint.nat k₅),
     etcdstart.memberStartRes (GF := GF) m.Name' ⟨some m.Peer', none⟩) ∗
-  etcdstart.memberStartRes (GF := GF) etcd_restart1.name {})
+  etcdstart.memberStartRes (GF := GF) etcd_restart1.name ⟨some etcd_restart1.peerAddr, none⟩)
 
 /-- See the file header. -/
 abbrev MainChecked.spec : Prop :=

@@ -67,7 +67,7 @@ abbrev Main.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3 ∗
       -- (2026-11-05, hub step 7) the member's start bundle: its WAL directory fresh and the right
       -- to listen on its client address (`netAddrFree`, which program start gives once: D19d)
-      etcdstart.memberStartRes (GF := GF) go!"k8setcd3" ⟨none, some go!"127.0.0.1:23896"⟩ ∗
+      etcdstart.memberStartRes (GF := GF) go!"k8setcd3" ⟨some go!"127.0.0.1:23906", some go!"127.0.0.1:23896"⟩ ∗
       threadTok ∗ premises N id ctxs boot }}
     (App (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Main))
       (Val #clients)) (Val #ops)) (Val #watchers)) (Val #wops))

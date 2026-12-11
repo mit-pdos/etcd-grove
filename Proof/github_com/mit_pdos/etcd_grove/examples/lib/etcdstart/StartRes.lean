@@ -218,6 +218,30 @@ theorem memberRestartRes_net (n : GoString) (a : MemberAddrs) (γn : NetNames GF
   iintro ⟨Hd, Hp, Hc, #Hpao⟩
   iframe; try iframe #
 
+/-- (lease 7(b) Phase B (A), 2026-12-11) **A one-member start bundle with its peer address, its fresh bundle without
+it**: the member's peer address `p`, the only host of the one-member directory `dirOne id ("http://" ++ p)` of the
+network `γn`, is reserved for the network's raft protocol (`http.reserveAddr_at`), which makes `peerAddrsOk γn`; the
+right to listen at it is dropped (a one-member program serves no raft handler: a request to it fails to dial). -/
+theorem memberStartRes_fresh1 (n p : GoString) (c : Option GoString) (γn : NetNames GF) (id : w64)
+    (hd : γn.dir = dirOne id (go!"http://" ++ p)) :
+    memberStartRes (GF := GF) n ⟨some p, c⟩ ={⊤}=∗ memberFreshRes n ⟨none, c⟩ γn := by
+  unfold memberStartRes memberFreshRes
+  simp only
+  iintro ⟨#Hv, Ha, ⟨Hf, #Hx⟩, Hc⟩
+  imod (http.reserveAddr_at ⊤ p (raftProto (netRh γn)) (raftProto_srvOk _) (raftProto_namesOnlyOk _)) $$ Hf Hx
+    with ⟨#Hat, -, -⟩
+  imodintro
+  iframe Ha Hc; iframe #
+  iunfold peerAddrsOk
+  iintro !> %i %h %Hm
+  rw [hd] at Hm
+  unfold dirOne at Hm
+  split at Hm
+  · have hh : h = p := List.append_cancel_left (List.mem_singleton.1 Hm)
+    subst hh
+    iexact Hat
+  · simp at Hm
+
 /-! ## L2: the WAL's boot slot -/
 
 /-- **The WAL's boot slot, out of a fresh bundle without addresses** (to `NewServer`, through

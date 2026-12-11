@@ -70,7 +70,7 @@ abbrev Main.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.auth ∗
       -- (2026-11-05, hub step 7) the member's start bundle: its WAL directory fresh and the right
       -- to listen on its client address (`netAddrFree`, which program start gives once: D19d)
-      etcdstart.memberStartRes (GF := GF) go!"authkv" ⟨none, some go!"127.0.0.1:23916"⟩ ∗
+      etcdstart.memberStartRes (GF := GF) go!"authkv" ⟨some go!"127.0.0.1:23926", some go!"127.0.0.1:23916"⟩ ∗
       threadTok ∗ premises N id ctxs boot }}
     (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.auth.Main)) (Val #()))
   {{ (r : w64), RET #r; ⌜r = W64 0 ∨ r = W64 1 ∨ r = W64 2⌝ }}

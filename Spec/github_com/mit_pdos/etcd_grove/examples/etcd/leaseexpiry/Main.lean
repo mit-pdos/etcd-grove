@@ -61,7 +61,7 @@ abbrev Main.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.leaseexpiry ∗
       -- (2026-11-05, hub step 7) the member's start bundle: its WAL directory fresh and the right
       -- to listen on its client address (`netAddrFree`, which program start gives once: D19d)
-      etcdstart.memberStartRes (GF := GF) go!"leaseexpiry" ⟨none, some go!"127.0.0.1:23976"⟩ ∗
+      etcdstart.memberStartRes (GF := GF) go!"leaseexpiry" ⟨some go!"127.0.0.1:23986", some go!"127.0.0.1:23976"⟩ ∗
       threadTok ∗ premises N id ctxs boot }}
     (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.leaseexpiry.Main)) (Val #()))
   {{ RET #(); True }}

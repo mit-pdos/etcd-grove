@@ -58,22 +58,51 @@ theorem nodup_groups {α L : Type _} (Mem : L → α → Prop) (Sep : L → L �
 
 /-! ## Addresses -/
 
+/-- restart1's peer address is not one of restartN's (ports `14000 + i`, `i < k₅ ≤ 1000`, against `23811`). -/
+theorem r1Peer_notMem (k₅ : Nat) (hk₅ : k₅ ≤ 1000) :
+    go!"127.0.0.1:23811" ∉ etcd_restartN.restartNAddrs k₅ := by
+  intro ha
+  obtain ⟨m, hm, he⟩ := List.mem_map.1 ha
+  obtain ⟨i, hi, hp, -⟩ := etcd_restartN.member_port k₅ m hm
+  have hl : (go!"127.0.0.1:23811" : GoString) = go!"127.0.0.1:" ++ decStr (W64 ((23811 : Nat) : Int)) := by
+    decide +kernel
+  rw [hp, hl] at he
+  have h' := decStr_inj (List.append_cancel_left he)
+  have := congrArg BitVec.toNat h'
+  simp [W64] at this
+  omega
+
 /-- **The program's addresses are distinct.** -/
-theorem etcdAddrs_nodup (k₅ : Nat) (hk₅ : k₅ ≤ 1000) : (etcdAddrs k₅).Nodup :=
-  etcd_restartN.restartNAddrs_nodup k₅ hk₅
+theorem etcdAddrs_nodup (k₅ : Nat) (hk₅ : k₅ ≤ 1000) : (etcdAddrs k₅).Nodup := by
+  unfold etcdAddrs
+  rw [List.nodup_append]
+  refine ⟨etcd_restartN.restartNAddrs_nodup k₅ hk₅, List.nodup_singleton _, ?_⟩
+  intro a ha b hb e
+  rw [List.mem_singleton] at hb
+  subst hb; subst e
+  exact r1Peer_notMem k₅ hk₅ ha
 
 /-- **Every address of the program is a literal.** -/
-theorem etcdAddrs_lit (k₅ : Nat) (hk₅ : k₅ ≤ 1000) : ∀ a ∈ etcdAddrs k₅, netAddrLit a = true :=
-  etcd_restartN.restartNAddrs_lit k₅ hk₅
+theorem etcdAddrs_lit (k₅ : Nat) (hk₅ : k₅ ≤ 1000) : ∀ a ∈ etcdAddrs k₅, netAddrLit a = true := by
+  intro a ha
+  rcases List.mem_append.1 ha with ha | ha
+  · exact etcd_restartN.restartNAddrs_lit k₅ hk₅ a ha
+  · rw [List.mem_singleton] at ha
+    subst ha
+    decide +kernel
 
 /-- **Every address of the program is valid for the net extension** (`Net.addrOk`: every port is
 below `32768`, Linux's ephemeral range; 2026-11-23, the listening tokens of the net extension's start). -/
 theorem etcdAddrs_ok (k₅ : Nat) (hk₅ : k₅ ≤ 1000) : ∀ a ∈ etcdAddrs k₅, Net.addrOk a = true := by
   intro a ha
-  obtain ⟨m, hm, rfl⟩ := List.mem_map.1 ha
-  obtain ⟨i, hi, hp, -⟩ := etcd_restartN.member_port k₅ m hm
-  rw [hp]
-  exact addrOk_loopback _ (by simp [W64]; omega) (by simp [W64]; omega)
+  rcases List.mem_append.1 ha with ha | ha
+  · obtain ⟨m, hm, rfl⟩ := List.mem_map.1 ha
+    obtain ⟨i, hi, hp, -⟩ := etcd_restartN.member_port k₅ m hm
+    rw [hp]
+    exact addrOk_loopback _ (by simp [W64]; omega) (by simp [W64]; omega)
+  · rw [List.mem_singleton] at ha
+    subst ha
+    decide +kernel
 
 /-! ## Data directories: prefixes -/
 
@@ -135,7 +164,7 @@ theorem etcdDirs_nodup (k₅ : Nat) (hk₅ : k₅ ≤ 1000) : (etcdDirs k₅).No
 
 /-- **The program's members**: restartN's, then restart1's. -/
 def etcdStarts (k₅ : Nat) : List (GoString × MemberAddrs) :=
-  etcd_restartN.startAddrs k₅ ++ [(etcd_restart1.name, ⟨none, none⟩)]
+  etcd_restartN.startAddrs k₅ ++ [(etcd_restart1.name, ⟨some etcd_restart1.peerAddr, none⟩)]
 
 /-- **The program's bridges**: none. -/
 def etcdBridges : List GoString := []
@@ -144,18 +173,22 @@ def etcdBridges : List GoString := []
 theorem etcdAddrs_perm (k₅ : Nat) :
     ((etcdStarts k₅).flatMap (fun (m : GoString × MemberAddrs) => m.2.addrs) ++
       etcdBridges).Perm (etcdAddrs k₅) := by
-  have h9 : ([(etcd_restart1.name, (⟨none, none⟩ : MemberAddrs))] : List (GoString × MemberAddrs)).flatMap
-      (fun (m : GoString × MemberAddrs) => m.2.addrs) = [] := rfl
+  have h9 : ([(etcd_restart1.name, (⟨some etcd_restart1.peerAddr, none⟩ : MemberAddrs))] :
+      List (GoString × MemberAddrs)).flatMap
+      (fun (m : GoString × MemberAddrs) => m.2.addrs) = [go!"127.0.0.1:23811"] := rfl
   unfold etcdStarts etcdBridges etcdAddrs
   simp only [List.flatMap_append]
   rw [h9, List.append_nil]
-  exact etcd_restartN.restartNAddrs_perm k₅
+  have h := etcd_restartN.restartNAddrs_perm k₅
+  rw [List.append_nil] at h
+  exact h.append (List.Perm.refl _)
 
 /-- **The members' data directories are the program's, up to order.** -/
 theorem etcdDirs_perm (k₅ : Nat) :
     ((etcdStarts k₅).map
       (fun (m : GoString × MemberAddrs) => memberDataDir m.1)).Perm (etcdDirs k₅) := by
-  have h9 : ([(etcd_restart1.name, (⟨none, none⟩ : MemberAddrs))] : List (GoString × MemberAddrs)).map
+  have h9 : ([(etcd_restart1.name, (⟨some etcd_restart1.peerAddr, none⟩ : MemberAddrs))] :
+      List (GoString × MemberAddrs)).map
       (fun (m : GoString × MemberAddrs) => memberDataDir m.1) =
       [go!"/tmp/etcd-grove-data/restart1.etcd"] := by decide +kernel
   unfold etcdStarts etcdDirs

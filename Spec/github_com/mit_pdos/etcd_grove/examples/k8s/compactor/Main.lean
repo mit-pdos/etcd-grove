@@ -67,7 +67,7 @@ abbrev Main.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.k8s.compactor ∗
       -- (2026-11-05, hub step 7) the member's start bundle: its WAL directory fresh and the right
       -- to listen on its client address
-      etcdstart.memberStartRes (GF := GF) memberName ⟨none, some clientAddr⟩ ∗ threadTok ∗
+      etcdstart.memberStartRes (GF := GF) memberName ⟨some peerAddr, some clientAddr⟩ ∗ threadTok ∗
       etcdstart.premises memberName peerAddr clientAddr N id ctxs boot ∗
       k8s.regAuth (∅ : GMap GoString GName) }}
     (App (Val (@! github_com.mit_pdos.etcd_grove.examples.k8s.compactor.Main)) (Val #()))
