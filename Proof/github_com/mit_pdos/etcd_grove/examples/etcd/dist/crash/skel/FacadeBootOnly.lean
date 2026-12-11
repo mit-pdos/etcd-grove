@@ -1,18 +1,19 @@
 /- Lean-first (no Rocq counterpart).
 
 **The boot-only realization** (skeleton row F6, etcd-grove-d4 hSC, 2026-12-11; `notes/crash-dev/obligations.md`, row
-F6 and risk 2; design `notes/crash-dev/design.md` §7). The boot-only program (`etcd_bootonly_robust.spec`) never calls
-`Save` (I-F, I-R: `bootstrap.go:52-158` and `newRaftNode` → `StartNode` run, the server is never started), so its disks
-never reach an image: every crash recovers `fresh` (K1's `recover`, `imgR_freshCrash`). `ImgR.bootOnly R` is the
-realization `R` with that made part of its families: the WAL at rest carries `mhist (αw w) = []` (no `Save`), there is
-no protocol state at an image and no raft crashed state of a keep booted at an image (`ProtoP (.image _) := False`,
-`ProtoX := False`), the facade's state is `fresh` exactly when K1's is (`RecRel`), and the boot program's side at an
-image is empty (`CodeW`, `CodeD`, `CodeR := False`). Its image-side K3 obligations (`ImgR.Specs`' `walOpen`,
-`dataOpen`, `raftOpen`, `protoCrash`, premised on an image, `FacadeImage.lean`) hold vacuously (`bootOnly_specs`);
-`restTransfer` and `protoRest` are left at the fresh disk (`BootRest`); its crash law needs neither the committed-log
-law nor `protoCrash` (`bootOnly_crash`: a keep booted at an image cannot crash, its WAL's crash law gives `ProtoX`).
-`laws_bootOnly` assembles the facade's laws from `ImgR.BootHyps` (the fresh path's `FreshSpecs`, `BootRest`, (4)
-`newServer`).
+F6, risk 2 and "Vacuity audit"; design `notes/crash-dev/design.md` §7). The boot-only program (`etcd_bootonly_robust.spec`,
+`MainBootOnly`) runs `NewServer` and returns; it never calls `EtcdServer.Start` (`server.go:531`), so no `Save` and no
+apply runs (`raft.go:182-276`, the goroutine `Start` starts) and the fresh keep never hands over (`fresh_handover` is at
+`Start`): every crash is in the handover cell's pre-handover arm and recovers `fresh`. `ImgR.bootOnly R` is the
+realization `R` with that made part of its families: the WAL at rest carries `mhist (αw w) = []` (no `Save`); there is
+no protocol state at an image, no restart code, no crashed live-WAL state and no live handles (`ProtoP (.image _)`,
+`CodeW`, `CodeD`, `CodeR (.image _)`, `ProtoX`, `CodeWF`, `CodeDF := False`, each unreachable, `ImgR.bootOnly`'s
+docstring); the facade's state is `fresh` exactly when K1's is (`RecRel`). The families the program reaches (the
+pre-handover parts, `ProtoP .fresh`, the started node `CodeR .fresh`) are `R`'s. Its image-side K3 obligations
+(`ImgR.Specs`' `walOpen`, `dataOpen`, `raftOpen`, `protoCrash`, premised on an image, `FacadeImage.lean`) hold vacuously
+(`bootOnly_specs`); `restTransfer` and `protoRest` are left at the fresh disk (`BootRest`); its crash law needs neither
+the committed-log law nor `protoCrash` (`bootOnly_crash`). `laws_bootOnly` assembles the facade's laws from
+`ImgR.BootHyps` (the fresh path's `FreshSpecs`, `BootRest`, (4) `newServer`).
 
 Defs tier: definitions, hypotheses and lemmas; no proof of a Go function. -/
 module
@@ -44,11 +45,18 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 
-/-- **The boot-only realization over `R`'s families** (I-F, I-R; the boot-only program runs `bootstrap`'s first start,
-`bootstrap.go:52-158`, and `newRaftNode` → `StartNode`, `bootstrap.go:670-694`, and never `Save`s, `raft.go:264-296`
-being the server's run, which it does not start): the WAL at rest has no `Save` (`mhist (αw w) = []`, I-F); no
-protocol state at an image and no crashed raft state of an image-booted keep (I-R); the facade's state is `fresh`
-exactly when K1's is (the realization's `RecRel`); nothing for the boot program at an image. -/
+/-- **The boot-only realization over `R`'s families** (I-F, I-R; the boot-only program, `MainBootOnly`,
+`examples/etcd/dist/server/server.go:107-128`, runs `NewServer` and returns: `bootstrap`'s first start,
+`bootstrap.go:52-158`, `newRaftNode` → `StartNode`, `bootstrap.go:670-694`, the constructors; it never calls
+`EtcdServer.Start`, `server.go:531`, so the raft loop that `Save`s and applies, `raft.go:182-276`, never runs, and
+the fresh keep's handover at `Start`, `fresh_handover`, is never reached). Every family the code reaches is `R`'s:
+the pre-handover parts (`PreW`, `PreD`, `PreR`), `ProtoP L .fresh`, the started node `CodeR L .fresh`, the stores'
+interfaces. Each family set to `False` here is unreachable in that program, with its reason:
+* `ProtoP L (.image _)`, `CodeW`, `CodeD`, `CodeR L (.image _)`: a restart from an image needs a WAL with a `Save`
+  (`recover`), and no `Save` runs (no `Start`);
+* `ProtoX`, `CodeWF`, `CodeDF`: the live WAL's crashed state and the code's live handles exist only after the
+  handover at `Start`, which is never called.
+The WAL at rest has no `Save` (`mhist (αw w) = []`, I-F); the facade's state is `fresh` exactly when K1's is. -/
 def ImgR.bootOnly (R : ImgR GF) : ImgR GF :=
   { R with
     RestW := fun L w => iprop(⌜mhist (R.K.αw w) = []⌝ ∗ R.RestW L w)
@@ -59,7 +67,11 @@ def ImgR.bootOnly (R : ImgR GF) : ImgR GF :=
     RecRel := fun ds m => ds = .fresh ∧ m = .fresh
     CodeW := fun _ _ => iprop(False)
     CodeD := fun _ _ => iprop(False)
-    CodeR := fun _ _ => iprop(False) }
+    CodeR := fun L ds => match ds with
+      | .fresh => R.CodeR L .fresh
+      | .image _ => iprop(False)
+    CodeWF := fun _ _ _ => iprop(False)
+    CodeDF := fun _ _ _ => iprop(False) }
 
 /-- The boot-only realization's `RecRel` at `.fresh` is K1's `fresh` (`FreshSpecs.relFresh`, discharged). -/
 theorem bootOnly_relFresh (R : ImgR GF) (m : Skel.Model.MemberDur R.K.P) :
@@ -131,9 +143,9 @@ theorem bootOnly_specs [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [H
     iexfalso; iexact HP
 
 /-- **A running member's crash at the boot-only realization** (`ImgR.runCrash.law`, vacuous: the WAL keep's crash law
-gives raft's crashed state, `ProtoX := False`; I-R). It is what the fresh keep's live arm (after the handover at
-`Create`'s return, `freshCell`) needs, so the boot-only realization's fresh crash does not depend on whether the
-boot program hands over. -/
+gives raft's crashed state, `ProtoX := False`; I-R). It is what the fresh keep's live arm needs, entered only at the
+handover at `EtcdServer.Start` (`fresh_handover`), which the boot-only program never calls (`MainBootOnly` returns
+after `NewServer`, `examples/etcd/dist/server/server.go:125-127`): unreachable there. -/
 theorem bootOnly_runCrash [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt] (R : ImgR GF)
     (Q : Fs.OsState → Fs.OsState → Prop) : ImgR.runCrash.law (ImgR.bootOnly R) Q := by
   intro L L' V' γm RH' hRH γw γd γc γt γa k WK tokW DS tokD _ _ hW hD
