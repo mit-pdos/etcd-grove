@@ -1489,12 +1489,10 @@ theorem dataPinQ_pinned (g : DataG) (γk : GName) :
 
 /-- Two quarters of the unset pin are the unset half. -/
 theorem dataPinQ_join (γp : GName) : dataPinQ (GF := GF) γp ∗ dataPinQ γp ⊢ dataPinNone GName γp := by
-  have hq : DFrac.own (1 : Qp).half = DFrac.own ((1 : Qp).half).half • DFrac.own ((1 : Qp).half).half := by
-    rw [DFrac.op_own, Qp.half_add_half]
   unfold dataPinQ dataPinNone
-  rw [hq]
   iintro ⟨H1, H2⟩
   icombine H1 H2 as H
+  rw [← Qp.half_add_half ((1 : Qp).half)]
   iexact H
 
 theorem dataSnapsW_false (c : DataN) (g : DataG) (m : Bool) (d : DataAbs) :
