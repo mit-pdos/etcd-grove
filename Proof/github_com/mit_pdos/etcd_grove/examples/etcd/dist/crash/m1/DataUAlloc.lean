@@ -399,7 +399,7 @@ theorem dataAllocU_core (c : DataNU) (img : w64 → backend.Data → IProp GF) (
     iunfold dataAbsU at Hda
     icases ghostVar_split_half γd (1 : Qp) d $$ Hda with ⟨Hda1, Hda2⟩
     imod inv_alloc dataN E iprop(dataRepU c img g γd ∨ (crashed (hC := (atCtxD L).goose_crashGS) ∗ token g.γpre))
-      $$ [Hda1 Hdbn Hdbi Htk0 Hdr1 Hk1 Hv1 Hcd Hcm Hrm1] with #Hst
+      $$ [Hda1 Hdbn Hdbi Htk0 Hdr1 Hk1 Hv1 Hcd Hcm Hrm1 Hwin1] with #Hst
     · inext
       ileft
       iunfold dataRepU
@@ -416,7 +416,7 @@ theorem dataAllocU_core (c : DataNU) (img : w64 → backend.Data → IProp GF) (
       isplitr
       · ipureintro; exact ⟨.inl rfl, hjd', hrw, hclean, hlen, settledBelowU_of js hs 0 hss⟩
       isplitr; · iexact Hlb
-      isplitr; · ileft; ipureintro; exact ⟨rfl, hpend⟩
+      isplitl [Hwin1]; · ileft; iframe Hwin1; ipureintro; exact ⟨rfl, hpend⟩
       isplitr; · iexact Hsp
       iframe Hdbn Hdbi
       isplitl [Hk1]; · iexact Hk1

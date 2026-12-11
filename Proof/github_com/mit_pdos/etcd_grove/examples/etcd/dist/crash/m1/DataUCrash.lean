@@ -940,7 +940,7 @@ theorem dataFirstLeftU_crash (Q : OsState → OsState → Prop) (hQ : ∀ st st'
   -- the `db` entry: at rest, or in the removal window (the unlink kept or lost)
   ihave Hdb : iprop(∃ (hsX : NamesH) (o : Option backend.Data), ⌜V'.now.entry js go!"db" = hsX.cur !! go!"db" ∧
       (o = none ∨ o = d.db)⌝ ∗ dataSnapDbIdle L hsX blank o) $$ [Hwin Hdbi]
-  · icases Hwin with (%hw0 | ⟨%hw1, -⟩)
+  · icases Hwin with (⟨%hw0, -⟩ | ⟨%hw1, -⟩)
     · obtain ⟨e, -⟩ := hw0
       iexists hs0, a.db
       isplitr
