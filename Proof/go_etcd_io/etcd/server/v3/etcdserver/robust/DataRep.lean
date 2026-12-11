@@ -1423,11 +1423,12 @@ invariant and leaves the window (`w := false`, `dataSnapsB … true`). -/
 
 /-- (window) **The snapshot directory's names as every crash keeping the committed entries finds them**: once a crash
 keeps `member/snap` at `js`, it names only `.touch` (nothing or a file) and `db` (`dataLeftP`'s `js` shape, which route
-(A)'s `dataLeftPA` leaves to the invariant): what the window's crash needs to rebuild the snapshot directory raw
+(A)'s `dataLeftPA` leaves to the invariant; at a crash keeping `member` too, the mkdir lender's `dataWinH_mkdirS`): what the window's crash needs to rebuild the snapshot directory raw
 (`snapCrash.snapDirRawNA`). -/
-def dataWinH (cd : DirCl) (ms : DataSub) (n : Nat) : Prop :=
+def dataWinH (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) : Prop :=
   ∀ K : Nat → Prop, (∀ c ∈ dataHs cd ms, ∀ y e E, (y, e, E) ∈ c.ents → y < n → K y) →
-    ∀ jm cm js hs, ms = some (jm, cm, some (js, hs)) → cm.val jm K go!"snap" = some (.dir js) →
+    ∀ jm cm js hs, ms = some (jm, cm, some (js, hs)) → cd.val jd K go!"member" = some (.dir jm) →
+      cm.val jm K go!"snap" = some (.dir js) →
       (∀ b, (hs.valAfter js K b).isSome → b ∈ [go!".touch", go!"db"]) ∧ touchP (hs.valAfter js K)
 
 /-- (window) **The body's half of the claims below `jd`**: outside the window, route (A)'s (`dataSubRowA`, `js`'s
@@ -1441,7 +1442,7 @@ in the window, the body's half of `js`'s whole claim and its crash shape (`dataW
 def dataDirsF (c : DataN) (g : DataG) (w blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat)
     (Dd : backend.Data) : IProp GF :=
   iprop(⌜(c.dd, jd) ∈ c.R ∧ c.dd ≠ c.rw ∧ cleanAbsPath c.dd ∧ c.dd.length < 4096 ∧ dataLeftHA jd cd ms n blank ∧
-      (w = true → dataWinH cd ms n)⌝ ∗
+      (w = true → dataWinH jd cd ms n)⌝ ∗
     cd.own jd (1 : Qp).half ∗ dataSubRowF w ms ∗ osCommitLb n ∗ ghostVar g.γdr (1 : Qp).half (jd, cd, ms, Dd) ∗
     ⌜dataMsTie jd cd ms⌝)
 

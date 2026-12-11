@@ -70,13 +70,13 @@ theorem dataMsTie_cmS {jd jm : Ino} {n : Nat} {cd cm cm' : DirCl} {ss : Option (
   exact ⟨h1, fun js hs h => (hS.1 _ _).trans (h2 js hs h)⟩
 
 /-- `dataWinH` for `member`'s claims changed to the same. -/
-theorem dataWinH_cmS {jm : Ino} {n : Nat} {cd cm cm' : DirCl} {ss : Option (Ino × NamesH)}
-    (hS : DirCl.Same jm n cm cm') (H : dataWinH cd (some (jm, cm, ss)) n) :
-    dataWinH cd (some (jm, cm', ss)) n := by
-  intro K hK jm0 cm0 js hs he hsn
+theorem dataWinH_cmS {jd jm : Ino} {n : Nat} {cd cm cm' : DirCl} {ss : Option (Ino × NamesH)}
+    (hS : DirCl.Same jm n cm cm') (H : dataWinH jd cd (some (jm, cm, ss)) n) :
+    dataWinH jd cd (some (jm, cm', ss)) n := by
+  intro K hK jm0 cm0 js hs he hm hsn
   simp only [Option.some.injEq, Prod.mk.injEq] at he
   obtain ⟨rfl, rfl, rfl⟩ := he
-  exact H K (hK_cmS hS hK) jm cm js hs rfl (by rw [← hS.1 K go!"snap"]; exact hsn)
+  exact H K (hK_cmS hS hK) jm cm js hs rfl hm (by rw [← hS.1 K go!"snap"]; exact hsn)
 
 /-- `dataWinK` for `member`'s claims changed to the same. -/
 theorem dataWinK_cmS {jd jm : Ino} {n x : Nat} {cd cm cm' : DirCl} {ss : Option (Ino × NamesH)}
@@ -86,6 +86,103 @@ theorem dataWinK_cmS {jd jm : Ino} {n x : Nat} {cd cm cm' : DirCl} {ss : Option 
   simp only [Option.some.injEq, Prod.mk.injEq] at he
   obtain ⟨rfl, rfl, rfl⟩ := he
   exact H K (hK_cmS hS hK) jm cm js hs rfl hm (by rw [← hS.1 K go!"snap"]; exact hsn)
+
+/-- `snap` after its `mkdir`: the new directory if the `mkdir` is kept, as before if not. -/
+theorem mkSnapH_val (jm J : Ino) (s x : Nat) (h : NamesH) (K : Nat → Prop) :
+    (K x ∧ (mkSnapH jm J s x h).valAfter jm K go!"snap" = some (.dir J)) ∨
+    (¬ K x ∧ (mkSnapH jm J s x h).valAfter jm K go!"snap" = h.valAfter jm K go!"snap") := by
+  by_cases hx : K x
+  · refine .inl ⟨hx, ?_⟩
+    dsimp only [mkSnapH]
+    rw [valAfter_log_of _ _ _ _ _ _ _ hx (.inl (by simp [mkEnt, MetaOp.slots])),
+      restrictN_lookup _ _ _ (by simp [NameSet.Mem])]
+    simp
+  · exact .inr ⟨hx, valAfter_log_of_not _ _ _ _ _ _ _ hx⟩
+
+/-- The crash premise at the row after the `mkdir` of `snap` gives the one before it. -/
+theorem hK_mkdirS {jm J : Ino} {cd : DirCl} {h h2 hJ : NamesH} {s x n : Nat} {K : Nat → Prop}
+    (hK : ∀ c ∈ dataHs cd (some (jm, .split go!"snap" (mkSnapH jm J s x h) h2, some (J, hJ))),
+      ∀ y e E, (y, e, E) ∈ c.ents → y < n → K y) :
+    ∀ c ∈ dataHs cd (some (jm, .split go!"snap" h h2, none)), ∀ y e E, (y, e, E) ∈ c.ents → y < n → K y := by
+  intro c hc y e E hy hyn
+  simp only [dataHs, List.mem_append] at hc
+  rcases hc with hc | hc
+  · exact hK c (by simp only [dataHs, List.mem_append]; exact .inl (.inl hc)) y e E hy hyn
+  · simp only [DirCl.hs, List.mem_cons, List.mem_nil_iff, or_false] at hc
+    rcases hc with hc | hc
+    · rw [hc] at hy
+      exact hK (mkSnapH jm J s x h) (by simp [dataHs, DirCl.hs]) y e E (by simp [mkSnapH, NamesH.log, hy]) hyn
+    · rw [hc] at hy; exact hK h2 (by simp [dataHs, DirCl.hs]) y e E hy hyn
+
+/-- **The lent `mkdir` of `member/snap` keeps route (A)'s shape**: the new directory's names all absent after a crash
+keeping the `mkdir` (`mkNew`'s crash value), `snap` as before at one dropping it. -/
+theorem dataLeftHA_mkdirS (jd jm J : Ino) (cd : DirCl) (h h2 hJ : NamesH) (n x s : Nat) (blank : Bool)
+    (hL : dataLeftHA jd cd (some (jm, .split go!"snap" h h2, none)) n blank)
+    (hJv : ∀ K : Nat → Prop, K x → ∀ b, hJ.valAfter J K b = none) :
+    dataLeftHA jd cd (some (jm, .split go!"snap" (mkSnapH jm J s x h) h2, some (J, hJ))) n blank := by
+  have hts : go!".touch" ≠ go!"snap" := by decide
+  intro K hK
+  obtain ⟨h1, h2', h3⟩ := hL K (hK_mkdirS hK)
+  refine ⟨h1, h2', ?_⟩
+  rcases h3 with h3 | ⟨jm0, cm0, ss0, he, hm, h4, h5, h6⟩
+  · exact .inl h3
+  simp only [Option.some.injEq, Prod.mk.injEq] at he
+  obtain ⟨rfl, rfl, rfl⟩ := he
+  have hsn0 : h.valAfter jm K go!"snap" = none ∧ blank = false := by
+    rcases h6 with h6 | ⟨js, hs, hss, -⟩
+    · simpa [DirCl.val] using h6
+    · cases hss
+  refine .inr ⟨jm, _, _, rfl, hm, ?_, ?_, ?_⟩
+  · intro b hb
+    by_cases hbs : b = go!"snap"
+    · subst hbs; exact List.mem_cons_of_mem _ (List.mem_singleton_self _)
+    · apply h4 b; simpa [DirCl.val, hbs] using hb
+  · have : DirCl.val jm K (.split go!"snap" (mkSnapH jm J s x h) h2) go!".touch" =
+        DirCl.val jm K (.split go!"snap" h h2) go!".touch" := by
+      simp [DirCl.val, hts]
+    unfold touchP at h5 ⊢
+    rw [this]; exact h5
+  · rcases mkSnapH_val jm J s x h K with ⟨hx, hv⟩ | ⟨-, hv⟩
+    · exact .inr ⟨J, hJ, rfl, by simpa [DirCl.val] using hv, .inl (hJv K hx _)⟩
+    · refine .inl ⟨?_, hsn0.2⟩
+      rw [show DirCl.val jm K (.split go!"snap" (mkSnapH jm J s x h) h2) go!"snap" =
+          (mkSnapH jm J s x h).valAfter jm K go!"snap" by simp [DirCl.val]]
+      rw [hv, hsn0.1]
+
+/-- **The lent `mkdir` of `member/snap` ties the row to the claims**: `snap` names `J` now. -/
+theorem dataMsTie_mkdirS (jd jm J : Ino) (cd : DirCl) (h h2 hJ : NamesH) (x s : Nat)
+    (hmt : dataMsTie jd cd (some (jm, .split go!"snap" h h2, none))) :
+    dataMsTie jd cd (some (jm, .split go!"snap" (mkSnapH jm J s x h) h2, some (J, hJ))) := by
+  intro jm0 cm0 ss0 he
+  simp only [Option.some.injEq, Prod.mk.injEq] at he
+  obtain ⟨rfl, rfl, rfl⟩ := he
+  refine ⟨(hmt jm _ none rfl).1, fun js hs hss => ?_⟩
+  simp only [Option.some.injEq, Prod.mk.injEq] at hss
+  obtain ⟨rfl, rfl⟩ := hss
+  rcases mkSnapH_val jm J s x h (fun _ => True) with ⟨-, hv⟩ | ⟨hx, -⟩
+  · simpa [DirCl.val] using hv
+  · exact absurd trivial hx
+
+/-- **The lent `mkdir` of `member/snap` keeps the gone tie**: before it no snapshot directory. -/
+theorem dataGoneTie_mkdirS (jd jm J : Ino) (cd : DirCl) (h h2 hJ : NamesH) (n x s : Nat) (d : DataAbs)
+    (hG : dataGoneTie jd cd (some (jm, .split go!"snap" h h2, none)) n d) :
+    dataGoneTie jd cd (some (jm, .split go!"snap" (mkSnapH jm J s x h) h2, some (J, hJ))) n d :=
+  fun K hK _ => hG K (hK_mkdirS hK) True.intro
+
+/-- **The lent `mkdir` of `member/snap` enters the window**: at a crash finding `snap` at `J` the `mkdir` was kept
+(`dataWinK_mkdirS`), so `J` names nothing (`mkNew`'s crash value). -/
+theorem dataWinH_mkdirS (jd jm J : Ino) (cd : DirCl) (h h2 hJ : NamesH) (n x s : Nat) (blank : Bool)
+    (hL : dataLeftHA jd cd (some (jm, .split go!"snap" h h2, none)) n blank)
+    (hJv : ∀ K : Nat → Prop, K x → ∀ b, hJ.valAfter J K b = none) :
+    dataWinH jd cd (some (jm, .split go!"snap" (mkSnapH jm J s x h) h2, some (J, hJ))) n := by
+  intro K hK jm0 cm0 js hs he hm hsn
+  have hx := dataWinK_mkdirS jd jm J cd h (mkSnapH jm J s x h) h2 hJ n x blank hL
+    (mkSnapH_prem jm J s x h).1 (mkSnapH_prem jm J s x h).2 K hK jm0 cm0 js hs he hm hsn
+  simp only [Option.some.injEq, Prod.mk.injEq] at he
+  obtain ⟨-, -, rfl, rfl⟩ := he
+  refine ⟨fun b hb => ?_, ?_⟩
+  · rw [hJv K hx b] at hb; cases hb
+  · unfold touchP; rw [hJv K hx]; exact .inl rfl
 
 end pure
 
@@ -138,13 +235,13 @@ theorem dataFirst_openW (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs)
       ghostVar g.γdr (1 : Qp).half x ∗ ∃ (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) (Dd : backend.Data)
         (w : Bool),
       ⌜dataGoneTie jd cd ms n d ∧ dataLeftHA jd cd ms n blank ∧ dataMsTie jd cd ms ∧ (c.dd, jd) ∈ c.R ∧
-        cleanAbsPath c.dd ∧ c.dd.length < 4096 ∧ (w = true → dataWinH cd ms n)⌝ ∗
+        cleanAbsPath c.dd ∧ c.dd.length < 4096 ∧ (w = true → dataWinH jd cd ms n)⌝ ∗
       cd.own jd (1 : Qp).half ∗ dataSubRowF w ms ∗ osCommitLb n ∗
       ghostVar g.γdr (1 : Qp).half ((jd, cd, ms, Dd) : Ino × DirCl × DataSub × backend.Data) ∗
       dataDbFirstF w c g blank jd cd ms n Dd ∗ dataSnapsB c g (DataSub.snapMade ms && !w) d ∗
       (∀ (w' : Bool) (cd' : DirCl) (ms' : DataSub) (n' : Nat),
         ⌜dataGoneTie jd cd' ms' n' d ∧ dataLeftHA jd cd' ms' n' blank ∧ dataMsTie jd cd' ms' ∧
-          (w' = true → dataWinH cd' ms' n')⌝ -∗
+          (w' = true → dataWinH jd cd' ms' n')⌝ -∗
         cd'.own jd (1 : Qp).half -∗ dataSubRowF w' ms' -∗ osCommitLb n' -∗
         ghostVar g.γdr (1 : Qp).half ((jd, cd', ms', Dd) : Ino × DirCl × DataSub × backend.Data) -∗
         dataDbFirstF w' c g blank jd cd' ms' n' Dd -∗ dataSnapsB c g (DataSub.snapMade ms' && !w') d -∗
@@ -214,7 +311,7 @@ theorem dataPrepS (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (Jv iv 
   have hp4 : dataGoneTie jd cd (some (jm, DirCl.split go!"snap" hm h2, ss)) n d ∧
       dataLeftHA jd cd (some (jm, DirCl.split go!"snap" hm h2, ss)) n blank ∧
       dataMsTie jd cd (some (jm, DirCl.split go!"snap" hm h2, ss)) ∧
-      (w = true → dataWinH cd (some (jm, DirCl.split go!"snap" hm h2, ss)) n) :=
+      (w = true → dataWinH jd cd (some (jm, DirCl.split go!"snap" hm h2, ss)) n) :=
     ⟨dataGoneTie_cmS hS' hgone, hL', hmt', fun hw => dataWinH_cmS hS' (hW hw)⟩
   have hval : (DirCl.split go!"snap" hm h2).val jm (fun _ => True) go!"snap" = hm.cur !! go!"snap" := by
     simp only [DirCl.val, ↓reduceIte]

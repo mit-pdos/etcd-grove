@@ -249,13 +249,13 @@ theorem dataMsTie_cd {jd : Ino} {n : Nat} {cd cd' : DirCl} {ms : DataSub}
 
 /-- (window) `dataWinH` for the data directory's claims changed to the same. -/
 theorem dataWinH_cd {jd : Ino} {n : Nat} {cd cd' : DirCl} {ms : DataSub}
-    (hS : DirCl.Same jd n cd cd') (H : dataWinH cd ms n) : dataWinH cd' ms n := by
-  intro K hK
+    (hS : DirCl.Same jd n cd cd') (H : dataWinH jd cd ms n) : dataWinH jd cd' ms n := by
+  intro K hK jm cm js hs he hm
   have hcd := hS.2 K (fun c hc => hK c (dataHs_cd_memT cd' ms c hc))
   exact H K (fun c hc => by
     rcases dataHs_mem_cdT cd cd' ms c hc with h | h
     · exact hcd c h
-    · exact hK c h)
+    · exact hK c h) jm cm js hs he (by rw [← hS.1 K go!"member"]; exact hm)
 
 /-- **The claim of a directory's `DirCl` that holds `.touch`**: its names (`.except []` of a whole claim; at a split,
 the side of `.touch`). -/
@@ -467,25 +467,25 @@ theorem dataTouch_step {jd jm : Ino} {cd cm0 : DirCl} {ss : Option (Ino × Names
   exact ⟨dataGoneTie_touch hV1 hH H.1, dataLeftHA_touch hV1 hV2 hH H.2.1, dataMsTie_touch hV1 H.2.2⟩
 
 /-- (window) `dataWinH` across a step of `member`'s claims that changes no name but `.touch`. -/
-theorem dataWinH_touch {jm : Ino} {cd cm cm' : DirCl} {ss : Option (Ino × NamesH)} {n : Nat}
+theorem dataWinH_touch {jd jm : Ino} {cd cm cm' : DirCl} {ss : Option (Ino × NamesH)} {n : Nat}
     (hV1 : ∀ K b, b ≠ go!".touch" → cm'.val jm K b = cm.val jm K b)
     (hH : ∀ K : Nat → Prop, (∀ c ∈ cm'.hs, ∀ y e E, (y, e, E) ∈ c.ents → y < n → K y) →
       ∀ c ∈ cm.hs, ∀ y e E, (y, e, E) ∈ c.ents → y < n → K y)
-    (H : dataWinH cd (some (jm, cm, ss)) n) : dataWinH cd (some (jm, cm', ss)) n := by
-  intro K hK jm0 cm0 js hs he hsn
+    (H : dataWinH jd cd (some (jm, cm, ss)) n) : dataWinH jd cd (some (jm, cm', ss)) n := by
+  intro K hK jm0 cm0 js hs he hm hsn
   simp only [Option.some.injEq, Prod.mk.injEq] at he
   obtain ⟨h1, h2, h3⟩ := he; subst h1 h2 h3
   have hcm := hH K (fun c hc => hK c (dataHs_cm_memT cd cm' jm _ c hc))
-  refine H K (fun c hc => ?_) jm cm js hs rfl ?_
+  refine H K (fun c hc => ?_) jm cm js hs rfl hm ?_
   · rcases dataHs_mem_cmT cd cm cm' jm _ c hc with h | h
     · exact hcm c h
     · exact hK c h
   · rw [← hV1 K go!"snap" (by decide)]; exact hsn
 
 /-- (window) **A lent probe step on a claim of `member`** keeps the window's crash shape. -/
-theorem dataWinH_step {jm : Ino} {cd cm0 : DirCl} {ss : Option (Ino × NamesH)} {n : Nat}
-    {h h' : NamesH} (hok : touchOk jm h h') (H : dataWinH cd (some (jm, cm0.setTouch h, ss)) n) :
-    dataWinH cd (some (jm, cm0.setTouch h', ss)) n := by
+theorem dataWinH_step {jd jm : Ino} {cd cm0 : DirCl} {ss : Option (Ino × NamesH)} {n : Nat}
+    {h h' : NamesH} (hok : touchOk jm h h') (H : dataWinH jd cd (some (jm, cm0.setTouch h, ss)) n) :
+    dataWinH jd cd (some (jm, cm0.setTouch h', ss)) n := by
   rcases hok with hh | ⟨x, e, c, hh, -, -, hwr, -, -⟩
   · rw [hh]; exact H
   subst hh
@@ -807,13 +807,13 @@ theorem dataFirst_open (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs)
       ghostVar g.γdr (1 : Qp).half x ∗ ∃ (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) (Dd : backend.Data)
         (w : Bool),
       ⌜dataGoneTie jd cd ms n d ∧ dataLeftHA jd cd ms n blank ∧ dataMsTie jd cd ms ∧ (c.dd, jd) ∈ c.R ∧
-        cleanAbsPath c.dd ∧ c.dd.length < 4096 ∧ (w = true → dataWinH cd ms n)⌝ ∗
+        cleanAbsPath c.dd ∧ c.dd.length < 4096 ∧ (w = true → dataWinH jd cd ms n)⌝ ∗
       cd.own jd (1 : Qp).half ∗ dataSubRowF w ms ∗
       ghostVar g.γdr (1 : Qp).half ((jd, cd, ms, Dd) : Ino × DirCl × DataSub × backend.Data) ∗
       dataDbFirstF w c g blank jd cd ms n Dd ∗ dataSnapsB c g (DataSub.snapMade ms && !w) d ∗
       (∀ (cd' : DirCl) (ms' : DataSub),
         ⌜dataGoneTie jd cd' ms' n d ∧ dataLeftHA jd cd' ms' n blank ∧ dataMsTie jd cd' ms' ∧
-          (w = true → dataWinH cd' ms' n)⌝ -∗
+          (w = true → dataWinH jd cd' ms' n)⌝ -∗
         cd'.own jd (1 : Qp).half -∗ dataSubRowF w ms' -∗
         ghostVar g.γdr (1 : Qp).half ((jd, cd', ms', Dd) : Ino × DirCl × DataSub × backend.Data) -∗
         dataDbFirstF w c g blank jd cd' ms' n Dd -∗ dataSnapsB c g (DataSub.snapMade ms' && !w) d -∗
@@ -953,7 +953,7 @@ theorem dataPrepM (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (Jv iv 
     exact hcoh.2 (fun _ => True) (fun _ _ => trivial) go!"member" (by simp [NameSet.Mem])
   have hp4 : dataGoneTie jd (DirCl.split go!"member" hm h2) ms n d ∧
       dataLeftHA jd (DirCl.split go!"member" hm h2) ms n blank ∧ dataMsTie jd (DirCl.split go!"member" hm h2) ms ∧
-      (w = true → dataWinH (DirCl.split go!"member" hm h2) ms n) :=
+      (w = true → dataWinH jd (DirCl.split go!"member" hm h2) ms n) :=
     ⟨hp'.1, hp'.2.1, hp'.2.2, fun hw => dataWinH_cd hS' (hW hw)⟩
   ihave Hdbf := dataDbFirstF_cd w c g blank jd cd (DirCl.split go!"member" hm h2) ms n Dd
     (fun _ => dataWinK_cd hS') $$ Hdbf
@@ -1044,7 +1044,7 @@ theorem dataProbeLend (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (jd
     ihave Hsr := Hss $$ %(cm0.setTouch h) Hcm
     have hp' : dataGoneTie jd cd0 (some (jm, cm0.setTouch h, ss)) n d ∧
         dataLeftHA jd cd0 (some (jm, cm0.setTouch h, ss)) n blank ∧ dataMsTie jd cd0 (some (jm, cm0.setTouch h, ss)) ∧
-        (w = true → dataWinH cd0 (some (jm, cm0.setTouch h, ss)) n) :=
+        (w = true → dataWinH jd cd0 (some (jm, cm0.setTouch h, ss)) n) :=
       ⟨hgone, hL, hmt, hW⟩
     ihave Hbody := Hback $$ %cd0 %(some (jm, cm0.setTouch h, ss)) %hp' Hcdb Hsr Hdr2 Hdbf Hsnaps
     imod Hcl $$ Hbody with -
@@ -1124,7 +1124,7 @@ theorem dataMkLendM (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (jd :
     subst hw0
     have hp0 : dataGoneTie jd (DirCl.split go!"member" h h2) none n d ∧
         dataLeftHA jd (DirCl.split go!"member" h h2) none n blank ∧ dataMsTie jd (DirCl.split go!"member" h h2) none ∧
-        (false = true → dataWinH (DirCl.split go!"member" h h2) none n) :=
+        (false = true → dataWinH jd (DirCl.split go!"member" h h2) none n) :=
       ⟨hgone, hL, hmt, fun hf => by cases hf⟩
     isplit
     · -- abort: the body as it was
@@ -1166,7 +1166,7 @@ theorem dataMkLendM (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (jd :
             dataLeftHA jd (DirCl.split go!"member" (mkMemberH jd J s x h) h2) (some (J, DirCl.whole hJ, none)) n blank ∧
             dataMsTie jd (DirCl.split go!"member" (mkMemberH jd J s x h) h2) (some (J, DirCl.whole hJ, none)) ∧
             (false = true →
-              dataWinH (DirCl.split go!"member" (mkMemberH jd J s x h) h2) (some (J, DirCl.whole hJ, none)) n) :=
+              dataWinH jd (DirCl.split go!"member" (mkMemberH jd J s x h) h2) (some (J, DirCl.whole hJ, none)) n) :=
           ⟨dataGoneTie_mkdirM jd J _ _ hJ n d hgone, dataLeftHA_mkdirM jd J h h2 hJ n x s blank hL hJv,
             dataMsTie_mkdirM jd J h h2 hJ x s, fun hf => by cases hf⟩
         have hmcur : (mkMemberH jd J s x h).cur !! go!"member" = some (.dir J) := by
@@ -1236,7 +1236,7 @@ theorem dataAgreeM (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (Jv iv
   · iframe Hcdb Hm
   icases Hag with ⟨Hcdb, Hm, %hag⟩
   have hp' : dataGoneTie jd cd ms n d ∧ dataLeftHA jd cd ms n blank ∧ dataMsTie jd cd ms ∧
-      (w = true → dataWinH cd ms n) := ⟨hgone, hL, hmt, hW⟩
+      (w = true → dataWinH jd cd ms n) := ⟨hgone, hL, hmt, hW⟩
   ihave Hbody := Hback $$ %cd %ms %hp' Hcdb Hsr Hdr2 Hdbf Hsnaps
   imod Hcl $$ Hbody with -
   imodintro
