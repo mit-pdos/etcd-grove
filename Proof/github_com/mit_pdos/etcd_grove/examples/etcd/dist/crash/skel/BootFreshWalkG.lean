@@ -395,7 +395,7 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
       | nil => exact absurd rfl Hne
       | ok fi => exact ⟨fi, rfl⟩
     wp_auto
-    wp_apply (hClose γd bkl Lk Ir false) $$ [Hds Hbk] as -
+    wp_apply (hClose γd bkl Lk Ir true) $$ [Hds Hbk] as -
     · iframe Hds Hbk; try iframe #
     iapply HΦ; iframe Htt; ileft; ipureintro; exact Hne
   subst Heq
