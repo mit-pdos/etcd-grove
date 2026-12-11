@@ -124,36 +124,36 @@ theorem spineMember1U (jd jm : Ino) :
 code's row state at the history `h` agrees the body's half with it; the abort gives the body back, the commit moves
 both halves of the row state to the step's history, `touchAllU` kept. -/
 theorem dataLeftU_dLend (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (d : DA)
-    (js : Ino) (hs : NamesH) (jm : Ino) (hm : NamesH) (jd : Ino) (h : NamesH) :
-    dataFirstLeftU (GF := GF) c img g d ∗ ghostVar g.γdr (1 : Qp).half (spineRowU js hs jm hm jd h) ⊢
+    (js : Ino) (hs : NamesH) (jm : Ino) (hm : NamesH) (jd : Ino) (h : NamesH) (Dd : backend.Data) :
+    dataFirstLeftU (GF := GF) c img g d ∗ ghostVar g.γdr (1 : Qp).half (spineRowU js hs jm hm jd h Dd) ⊢
       osNames jd (.except [go!"member"]) (DFrac.own (1 : Qp).half) h ∗
-      ghostVar g.γdr (1 : Qp).half (spineRowU js hs jm hm jd h) ∗
+      ghostVar g.γdr (1 : Qp).half (spineRowU js hs jm hm jd h Dd) ∗
       ((osNames jd (.except [go!"member"]) (DFrac.own (1 : Qp).half) h -∗ dataFirstLeftU c img g d) ∧
        (∀ h' : NamesH, ⌜touchOk jd h h'⌝ -∗ osNames jd (.except [go!"member"]) (DFrac.own (1 : Qp).half) h' -∗
-          ghostVar g.γdr (1 : Qp).half (spineRowU js hs jm hm jd h) ==∗
-          dataFirstLeftU c img g d ∗ ghostVar g.γdr (1 : Qp).half (spineRowU js hs jm hm jd h'))) := by
+          ghostVar g.γdr (1 : Qp).half (spineRowU js hs jm hm jd h Dd) ==∗
+          dataFirstLeftU c img g d ∗ ghostVar g.γdr (1 : Qp).half (spineRowU js hs jm hm jd h' Dd))) := by
   unfold dataFirstLeftU
-  iintro ⟨⟨%blank, %jd', %js', %hs', %a, %n, %hs0, %hp, #Hn, Hw, #Hsp, Hcl, Hidle, Hk, Hv, Hsn,
+  iintro ⟨⟨%blank, %jd', %js', %hs', %a, %n, %hs0, %Dd', %hp, #Hn, Hw, #Hsp, Hcl, Hidle, Hk, Hv, Hsn,
     %jm', %hd', %hm', %hta, #HsM, #HsS, Hed, Hem, Hdr⟩, Hx⟩
   icases ghostVar_agree g.γdr _ _ _ _ $$ Hdr Hx with %he
-  obtain ⟨e1, e2, e3, e4, e5, e6⟩ := spineRowU_inj he
-  subst e1 e2 e3 e4 e5 e6
+  obtain ⟨e1, e2, e3, e4, e5, e6, e7⟩ := spineRowU_inj he
+  subst e1 e2 e3 e4 e5 e6 e7
   obtain ⟨ta1, ta2, tln⟩ := hta
   isplitl [Hed]; · iexact Hed
   isplitl [Hx]; · iexact Hx
   isplit
   · iintro Hed
-    iexists blank, jd', js', hs', a, n, hs0
+    iexists blank, jd', js', hs', a, n, hs0, Dd'
     iframe Hn Hw Hsp Hcl Hidle Hk Hv Hsn
     isplitr; · ipureintro; exact hp
     iexists jm', hd', hm'
     iframe HsM HsS Hed Hem Hdr
     ipureintro; exact ⟨ta1, ta2, tln⟩
   · iintro %h' %hok Hed Hx
-    imod ghostVar_update_halves (spineRowU js' hs' jm' hm' jd' h') g.γdr _ _ $$ Hdr Hx with ⟨Hdr, Hx⟩
+    imod ghostVar_update_halves (spineRowU js' hs' jm' hm' jd' h' Dd') g.γdr _ _ $$ Hdr Hx with ⟨Hdr, Hx⟩
     imodintro
     isplitr [Hx]
-    · iexists blank, jd', js', hs', a, n, hs0
+    · iexists blank, jd', js', hs', a, n, hs0, Dd'
       iframe Hn Hw Hsp Hcl Hidle Hk Hv Hsn
       isplitr; · ipureintro; exact hp
       iexists jm', h', hm'
@@ -164,36 +164,36 @@ theorem dataLeftU_dLend (c : DataNU) (img : w64 → backend.Data → IProp GF) (
 /-- **The spine body lends its half of `(jm, .except [snap])`** (one probe step of `TouchDirAll(cfg.MemberDir())`),
 as `dataLeftU_dLend`. -/
 theorem dataLeftU_mLend (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (d : DA)
-    (js : Ino) (hs : NamesH) (jm : Ino) (h : NamesH) (jd : Ino) (hd : NamesH) :
-    dataFirstLeftU (GF := GF) c img g d ∗ ghostVar g.γdr (1 : Qp).half (spineRowU js hs jm h jd hd) ⊢
+    (js : Ino) (hs : NamesH) (jm : Ino) (h : NamesH) (jd : Ino) (hd : NamesH) (Dd : backend.Data) :
+    dataFirstLeftU (GF := GF) c img g d ∗ ghostVar g.γdr (1 : Qp).half (spineRowU js hs jm h jd hd Dd) ⊢
       osNames jm (.except [go!"snap"]) (DFrac.own (1 : Qp).half) h ∗
-      ghostVar g.γdr (1 : Qp).half (spineRowU js hs jm h jd hd) ∗
+      ghostVar g.γdr (1 : Qp).half (spineRowU js hs jm h jd hd Dd) ∗
       ((osNames jm (.except [go!"snap"]) (DFrac.own (1 : Qp).half) h -∗ dataFirstLeftU c img g d) ∧
        (∀ h' : NamesH, ⌜touchOk jm h h'⌝ -∗ osNames jm (.except [go!"snap"]) (DFrac.own (1 : Qp).half) h' -∗
-          ghostVar g.γdr (1 : Qp).half (spineRowU js hs jm h jd hd) ==∗
-          dataFirstLeftU c img g d ∗ ghostVar g.γdr (1 : Qp).half (spineRowU js hs jm h' jd hd))) := by
+          ghostVar g.γdr (1 : Qp).half (spineRowU js hs jm h jd hd Dd) ==∗
+          dataFirstLeftU c img g d ∗ ghostVar g.γdr (1 : Qp).half (spineRowU js hs jm h' jd hd Dd))) := by
   unfold dataFirstLeftU
-  iintro ⟨⟨%blank, %jd', %js', %hs', %a, %n, %hs0, %hp, #Hn, Hw, #Hsp, Hcl, Hidle, Hk, Hv, Hsn,
+  iintro ⟨⟨%blank, %jd', %js', %hs', %a, %n, %hs0, %Dd', %hp, #Hn, Hw, #Hsp, Hcl, Hidle, Hk, Hv, Hsn,
     %jm', %hd', %hm', %hta, #HsM, #HsS, Hed, Hem, Hdr⟩, Hx⟩
   icases ghostVar_agree g.γdr _ _ _ _ $$ Hdr Hx with %he
-  obtain ⟨e1, e2, e3, e4, e5, e6⟩ := spineRowU_inj he
-  subst e1 e2 e3 e4 e5 e6
+  obtain ⟨e1, e2, e3, e4, e5, e6, e7⟩ := spineRowU_inj he
+  subst e1 e2 e3 e4 e5 e6 e7
   obtain ⟨ta1, ta2, tln⟩ := hta
   isplitl [Hem]; · iexact Hem
   isplitl [Hx]; · iexact Hx
   isplit
   · iintro Hem
-    iexists blank, jd', js', hs', a, n, hs0
+    iexists blank, jd', js', hs', a, n, hs0, Dd'
     iframe Hn Hw Hsp Hcl Hidle Hk Hv Hsn
     isplitr; · ipureintro; exact hp
     iexists jm', hd', hm'
     iframe HsM HsS Hed Hem Hdr
     ipureintro; exact ⟨ta1, ta2, tln⟩
   · iintro %h' %hok Hem Hx
-    imod ghostVar_update_halves (spineRowU js' hs' jm' h' jd' hd') g.γdr _ _ $$ Hdr Hx with ⟨Hdr, Hx⟩
+    imod ghostVar_update_halves (spineRowU js' hs' jm' h' jd' hd' Dd') g.γdr _ _ $$ Hdr Hx with ⟨Hdr, Hx⟩
     imodintro
     isplitr [Hx]
-    · iexists blank, jd', js', hs', a, n, hs0
+    · iexists blank, jd', js', hs', a, n, hs0, Dd'
       iframe Hn Hw Hsp Hcl Hidle Hk Hv Hsn
       isplitr; · ipureintro; exact hp
       iexists jm', hd', h'
@@ -203,20 +203,20 @@ theorem dataLeftU_mLend (c : DataNU) (img : w64 → backend.Data → IProp GF) (
 
 /-- **The spine body's data directory is a root** (read, the body kept): code's row state names `jd`. -/
 theorem dataLeftU_root (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (d : DA)
-    (js : Ino) (hs : NamesH) (jm : Ino) (hm : NamesH) (jd : Ino) (hd : NamesH) :
-    dataFirstLeftU (GF := GF) c img g d ∗ ghostVar g.γdr (1 : Qp).half (spineRowU js hs jm hm jd hd) ⊢
-      ⌜(c.dd, jd) ∈ g.R⌝ ∗ dataFirstLeftU c img g d ∗ ghostVar g.γdr (1 : Qp).half (spineRowU js hs jm hm jd hd) := by
+    (js : Ino) (hs : NamesH) (jm : Ino) (hm : NamesH) (jd : Ino) (hd : NamesH) (Dd : backend.Data) :
+    dataFirstLeftU (GF := GF) c img g d ∗ ghostVar g.γdr (1 : Qp).half (spineRowU js hs jm hm jd hd Dd) ⊢
+      ⌜(c.dd, jd) ∈ g.R⌝ ∗ dataFirstLeftU c img g d ∗ ghostVar g.γdr (1 : Qp).half (spineRowU js hs jm hm jd hd Dd) := by
   unfold dataFirstLeftU
-  iintro ⟨⟨%blank, %jd', %js', %hs', %a, %n, %hs0, %hp, #Hn, Hw, #Hsp, Hcl, Hidle, Hk, Hv, Hsn,
+  iintro ⟨⟨%blank, %jd', %js', %hs', %a, %n, %hs0, %Dd', %hp, #Hn, Hw, #Hsp, Hcl, Hidle, Hk, Hv, Hsn,
     %jm', %hd', %hm', %hta, #HsM, #HsS, Hed, Hem, Hdr⟩, Hx⟩
   icases ghostVar_agree g.γdr _ _ _ _ $$ Hdr Hx with %he
-  obtain ⟨e1, e2, e3, e4, e5, e6⟩ := spineRowU_inj he
-  subst e1 e2 e3 e4 e5 e6
+  obtain ⟨e1, e2, e3, e4, e5, e6, e7⟩ := spineRowU_inj he
+  subst e1 e2 e3 e4 e5 e6 e7
   isplitr; · ipureintro; exact hp.2.1
   isplitr [Hx]
   rotate_left
   · iexact Hx
-  iexists blank, jd', js', hs', a, n, hs0
+  iexists blank, jd', js', hs', a, n, hs0, Dd'
   iframe Hn Hw Hsp Hcl Hidle Hk Hv Hsn
   isplitr; · ipureintro; exact hp
   iexists jm', hd', hm'
@@ -232,18 +232,18 @@ variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.b
 variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 
 /-- Code's token for the spine arm's lends: half of the row state, half of `γk` unshot, the view at the spine marker. -/
-def dataLdSpU (g : DataGU) (js : Ino) (hs : NamesH) (jm : Ino) (hm : NamesH) (jd : Ino) (hd : NamesH) (J0 i0 : Ino) :
+def dataLdSpU (g : DataGU) (js : Ino) (hs : NamesH) (jm : Ino) (hm : NamesH) (jd : Ino) (hd : NamesH) (Dd : backend.Data) (J0 i0 : Ino) :
     IProp GF :=
-  iprop(ghostVar g.γdr (1 : Qp).half (spineRowU js hs jm hm jd hd) ∗
+  iprop(ghostVar g.γdr (1 : Qp).half (spineRowU js hs jm hm jd hd Dd) ∗
     dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗ dataView g.toG (.run false, J0, i0))
 
 /-- The store opened at the spine arm (`dataRmAUFS`'s opening): the body is `dataFirstLeftU`. -/
 theorem dataSpineAccU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (γd γk0 : GName) (E : CoPset)
-    (hE : ↑Robust.dataN ⊆ E) (js : Ino) (hs : NamesH) (jm : Ino) (hm : NamesH) (jd : Ino) (hd : NamesH) (J0 i0 : Ino) :
+    (hE : ↑Robust.dataN ⊆ E) (js : Ino) (hs : NamesH) (jm : Ino) (hm : NamesH) (jd : Ino) (hd : NamesH) (Dd : backend.Data) (J0 i0 : Ino) :
     ⊢ dataStoreInvU (GF := GF) c img g γd -∗ Robust.dataPin g.γps γk0 -∗
-      notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ dataLdSpU g js hs jm hm jd hd J0 i0 ={E, E \ ↑Robust.dataN}=∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ dataLdSpU g js hs jm hm jd hd Dd J0 i0 ={E, E \ ↑Robust.dataN}=∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗
-      dataView g.toG (.run false, J0, i0) ∗ ghostVar g.γdr (1 : Qp).half (spineRowU js hs jm hm jd hd) ∗
+      dataView g.toG (.run false, J0, i0) ∗ ghostVar g.γdr (1 : Qp).half (spineRowU js hs jm hm jd hd Dd) ∗
       ∃ d : DA, dataFirstLeftU c img g d ∗
         (dataFirstLeftU c img g d ={E \ ↑Robust.dataN, E}=∗ True) := by
   iintro #Hs #Hpin Hnc HLd
@@ -285,22 +285,22 @@ theorem dataSpineAccU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g 
 
 /-- **The spine body's lender of `(jd, .except [member])`** for `TouchDirAll(cfg.DataDir)`'s probe. -/
 theorem dataSpineLendDU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (γd γk0 : GName)
-    (js : Ino) (hs : NamesH) (jm : Ino) (hm : NamesH) (jd J0 i0 : Ino) :
+    (js : Ino) (hs : NamesH) (jm : Ino) (hm : NamesH) (jd : Ino) (Dd : backend.Data) (J0 i0 : Ino) :
     dataStoreInvU (GF := GF) c img g γd ∗ Robust.dataPin g.γps γk0 ⊢
       osNamesLend jd (.except [go!"member"]) (1 : Qp).half (touchOk jd)
-        (fun h => dataLdSpU g js hs jm hm jd h J0 i0) := by
+        (fun h => dataLdSpU g js hs jm hm jd h Dd J0 i0) := by
   iintro ⟨#Hs, #Hpin⟩
   unfold osNamesLend
   iintro !> %A %h %β %β' %hn %hsplit HLd
-  iapply osAUnc_coiter _ _ _ (dataLdSpU g js hs jm hm jd h J0 i0) osAuMask $$ [] [HLd]
+  iapply osAUnc_coiter _ _ _ (dataLdSpU g js hs jm hm jd h Dd J0 i0) osAuMask $$ [] [HLd]
   rotate_left
   · iexact HLd
   iintro !> HLd
   unfold osAUncPre
   iintro Hnc
-  imod dataSpineAccU c img g γd γk0 osAuMask dataN_sub_osAu js hs jm hm jd h J0 i0 $$ Hs Hpin Hnc HLd with
+  imod dataSpineAccU c img g γd γk0 osAuMask dataN_sub_osAu js hs jm hm jd h Dd J0 i0 $$ Hs Hpin Hnc HLd with
     ⟨Hnc, Hk, Hv, Hx, %d, Hb, Hcl⟩
-  icases dataLeftU_dLend c img g d js hs jm hm jd h $$ [Hb Hx] with ⟨Hsr, Hx, Hback⟩
+  icases dataLeftU_dLend c img g d js hs jm hm jd h Dd $$ [Hb Hx] with ⟨Hsr, Hx, Hback⟩
   · iframe Hb Hx
   imod (fupd_mask_subseteq (show (∅ : CoPset) ⊆ osAuMask \ ↑Robust.dataN from Iris.Std.LawfulSet.empty_subset))
     with Hmcl
@@ -332,22 +332,22 @@ theorem dataSpineLendDU (c : DataNU) (img : w64 → backend.Data → IProp GF) (
 
 /-- **The spine body's lender of `(jm, .except [snap])`** for `TouchDirAll(cfg.MemberDir())`'s probe. -/
 theorem dataSpineLendMU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (γd γk0 : GName)
-    (js : Ino) (hs : NamesH) (jm jd : Ino) (hd : NamesH) (J0 i0 : Ino) :
+    (js : Ino) (hs : NamesH) (jm jd : Ino) (hd : NamesH) (Dd : backend.Data) (J0 i0 : Ino) :
     dataStoreInvU (GF := GF) c img g γd ∗ Robust.dataPin g.γps γk0 ⊢
       osNamesLend jm (.except [go!"snap"]) (1 : Qp).half (touchOk jm)
-        (fun h => dataLdSpU g js hs jm h jd hd J0 i0) := by
+        (fun h => dataLdSpU g js hs jm h jd hd Dd J0 i0) := by
   iintro ⟨#Hs, #Hpin⟩
   unfold osNamesLend
   iintro !> %A %h %β %β' %hn %hsplit HLd
-  iapply osAUnc_coiter _ _ _ (dataLdSpU g js hs jm h jd hd J0 i0) osAuMask $$ [] [HLd]
+  iapply osAUnc_coiter _ _ _ (dataLdSpU g js hs jm h jd hd Dd J0 i0) osAuMask $$ [] [HLd]
   rotate_left
   · iexact HLd
   iintro !> HLd
   unfold osAUncPre
   iintro Hnc
-  imod dataSpineAccU c img g γd γk0 osAuMask dataN_sub_osAu js hs jm h jd hd J0 i0 $$ Hs Hpin Hnc HLd with
+  imod dataSpineAccU c img g γd γk0 osAuMask dataN_sub_osAu js hs jm h jd hd Dd J0 i0 $$ Hs Hpin Hnc HLd with
     ⟨Hnc, Hk, Hv, Hx, %d, Hb, Hcl⟩
-  icases dataLeftU_mLend c img g d js hs jm h jd hd $$ [Hb Hx] with ⟨Hsr, Hx, Hback⟩
+  icases dataLeftU_mLend c img g d js hs jm h jd hd Dd $$ [Hb Hx] with ⟨Hsr, Hx, Hback⟩
   · iframe Hb Hx
   imod (fupd_mask_subseteq (show (∅ : CoPset) ⊆ osAuMask \ ↑Robust.dataN from Iris.Std.LawfulSet.empty_subset))
     with Hmcl
@@ -379,14 +379,14 @@ theorem dataSpineLendMU (c : DataNU) (img : w64 → backend.Data → IProp GF) (
 
 /-- The spine body's data directory is a root (the store opened to read it). -/
 theorem dataSpineRootU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (γd γk0 : GName)
-    (js : Ino) (hs : NamesH) (jm : Ino) (hm : NamesH) (jd : Ino) (hd : NamesH) (J0 i0 : Ino) :
+    (js : Ino) (hs : NamesH) (jm : Ino) (hm : NamesH) (jd : Ino) (hd : NamesH) (Dd : backend.Data) (J0 i0 : Ino) :
     ⊢ dataStoreInvU (GF := GF) c img g γd -∗ Robust.dataPin g.γps γk0 -∗
-      notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ dataLdSpU g js hs jm hm jd hd J0 i0 ={⊤}=∗
-      notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ dataLdSpU g js hs jm hm jd hd J0 i0 ∗ ⌜(c.dd, jd) ∈ g.R⌝ := by
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ dataLdSpU g js hs jm hm jd hd Dd J0 i0 ={⊤}=∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ dataLdSpU g js hs jm hm jd hd Dd J0 i0 ∗ ⌜(c.dd, jd) ∈ g.R⌝ := by
   iintro #Hs #Hpin Hnc HLd
-  imod dataSpineAccU c img g γd γk0 ⊤ CoPset.subseteq_top js hs jm hm jd hd J0 i0 $$ Hs Hpin Hnc HLd with
+  imod dataSpineAccU c img g γd γk0 ⊤ CoPset.subseteq_top js hs jm hm jd hd Dd J0 i0 $$ Hs Hpin Hnc HLd with
     ⟨Hnc, Hk, Hv, Hx, %d, Hb, Hcl⟩
-  icases dataLeftU_root c img g d js hs jm hm jd hd $$ [Hb Hx] with ⟨%hR, Hb, Hx⟩
+  icases dataLeftU_root c img g d js hs jm hm jd hd Dd $$ [Hb Hx] with ⟨%hR, Hb, Hx⟩
   · iframe Hb Hx
   imod Hcl $$ Hb with -
   imodintro
@@ -424,7 +424,7 @@ theorem dataU.touchData_spine (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := 
   iunfold dataHU at HH
   icases HH with ⟨#Hos, #Hab, #Hsi, -⟩
   iunfold dataCodeFSU at Hc; iunfold dataCodeFSUT at Hc
-  icases Hc with ⟨%jd, %J0, %i0, Hv, Hp, ⟨%jm, %js, %hd, %hm, %hs, #Hsp, #HsM, Hed, Hem, Hdb, Hdr, Hnc0, HT⟩,
+  icases Hc with ⟨%jd, %J0, %i0, Hv, Hp, ⟨%jm, %js, %hd, %hm, %hs, %Dd, #Hsp, #HsM, Hed, Hem, Hdb, Hdr, Hnc0, HT⟩,
     ⟨%q, Hcp⟩, Hk, #Hph⟩
   ihave #Hph' := Hph
   icases Hph' with ⟨%γk0, #Hpin, -⟩
@@ -434,11 +434,11 @@ theorem dataU.touchData_spine (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := 
   iunfold dataFSTouchU at HT
   icases HT with ⟨Hsd, Htd, Htm⟩
   icases touchLeft_tmpS hd $$ Htd with ⟨-, Htd⟩
-  ihave #HL := dataSpineLendDU c img g γd γk0 js hs jm hm jd J0 i0 $$ [Hs Hpin]
+  ihave #HL := dataSpineLendDU c img g γd γk0 js hs jm hm jd Dd J0 i0 $$ [Hs Hpin]
   · iframe Hs Hpin
   imod (Fs.osLogLb_0 (L := hG.goose_localGS)) with #Hlb0
   have hT1 := hT cfg.Logger' g.R c.dd (.dir jd 0) (DFrac.own 1) q (.except [go!"member"]) (1 : Qp).half
-    (1 : Qp).half hd (fun h => dataLdSpU g js hs jm hm jd h J0 i0) (fun _ _ => iprop(True)) hlen'
+    (1 : Qp).half hd (fun h => dataLdSpU g js hs jm hm jd h Dd J0 i0) (fun _ _ => iprop(True)) hlen'
     (Qp.half_add_half 1) (by simp [NameSet.Mem])
   simp only [TouchAt.ino, TouchAt.base] at hT1
   wp_apply hT1 $$ [Hp Hcp Hed Hdr Hk Hv Htd] as %terr ⟨#Hfe, Hp, Hcp, %h', Hed, HLd, Htd', %hpo, -⟩
@@ -462,7 +462,7 @@ theorem dataU.touchData_spine (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := 
   iexists jd, J0, i0
   iframe Hv Hp Hk Hph
   isplitl [Hed Hsd Hem Htm Hdb Hdr Hnc0]
-  · iexists jm, js, h', hm, hs
+  · iexists jm, js, h', hm, hs, Dd
     iframe Hsp HsM Hed Hem Hdb Hdr Hnc0
     iunfold dataFSTouchUD
     iframe Hsd Htm
@@ -489,7 +489,7 @@ theorem dataU.touchMember_spine (hT : fileutil.TouchDirAll.spec (GF := GF) (hG :
   iunfold dataHU at HH
   icases HH with ⟨#Hos, #Hab, #Hsi, -⟩
   iunfold dataCodeFSUT at Hc
-  icases Hc with ⟨%jd, %J0, %i0, Hv, Hp, ⟨%jm, %js, %hd, %hm, %hs, #Hsp, #HsM, Hed, Hem, Hdb, Hdr, Hnc0, HT⟩,
+  icases Hc with ⟨%jd, %J0, %i0, Hv, Hp, ⟨%jm, %js, %hd, %hm, %hs, %Dd, #Hsp, #HsM, Hed, Hem, Hdb, Hdr, Hnc0, HT⟩,
     ⟨%q, Hcp⟩, Hk, #Hph⟩
   iunfold dataFSTouchUD at HT
   icases HT with ⟨Hsd, %htd, Htm⟩
@@ -498,7 +498,7 @@ theorem dataU.touchMember_spine (hT : fileutil.TouchDirAll.spec (GF := GF) (hG :
   -- the data directory is a root (the body's fact), so its path at `discard` beside code's
   iapply wp_ncfupd _ _ rfl
   iintro Hnc
-  imod dataSpineRootU c img g γd γk0 js hs jm hm jd hd J0 i0 $$ Hs Hpin Hnc [Hdr Hk Hv] with ⟨Hnc, HLd, %hR⟩
+  imod dataSpineRootU c img g γd γk0 js hs jm hm jd hd Dd J0 i0 $$ Hs Hpin Hnc [Hdr Hk Hv] with ⟨Hnc, HLd, %hR⟩
   · iunfold dataLdSpU; iframe Hdr Hk Hv
   imodintro
   isplitl [Hnc]; · iexact Hnc
@@ -514,11 +514,11 @@ theorem dataU.touchMember_spine (hT : fileutil.TouchDirAll.spec (GF := GF) (hG :
     simp only [child, List.length_append, List.length_cons, h6]
     omega
   icases touchLeft_tmpS hm $$ Htm with ⟨-, Htm⟩
-  ihave #HL := dataSpineLendMU c img g γd γk0 js hs jm jd hd J0 i0 $$ [Hs Hpin]
+  ihave #HL := dataSpineLendMU c img g γd γk0 js hs jm jd hd Dd J0 i0 $$ [Hs Hpin]
   · iframe Hs Hpin
   imod (Fs.osLogLb_0 (L := hG.goose_localGS)) with #Hlb0
   have hT1 := hT cfg.Logger' g.R (child c.dd go!"member") (.dir jm 0) DFrac.discard q (.except [go!"snap"])
-    (1 : Qp).half (1 : Qp).half hm (fun h => dataLdSpU g js hs jm h jd hd J0 i0) (fun _ _ => iprop(True)) hlen'
+    (1 : Qp).half (1 : Qp).half hm (fun h => dataLdSpU g js hs jm h jd hd Dd J0 i0) (fun _ _ => iprop(True)) hlen'
     (Qp.half_add_half 1) (by simp [NameSet.Mem])
   simp only [TouchAt.ino, TouchAt.base] at hT1
   wp_apply hT1 $$ [Hcp Hem HLd Htm] as %terr ⟨#Hfe, -, Hcp, %h', Hem, HLd, Htm', %hpo, -⟩
@@ -541,7 +541,7 @@ theorem dataU.touchMember_spine (hT : fileutil.TouchDirAll.spec (GF := GF) (hG :
   iexists jd, J0, i0
   iframe Hv Hp Hk Hph
   isplitl [Hed Hsd Hem Hdb Hdr Hnc0]
-  · iexists jm, js, hd, h', hs
+  · iexists jm, js, hd, h', hs, Dd
     iframe Hsp HsM Hed Hem Hdb Hdr Hnc0
     iunfold dataFSTouchUM
     iframe Hsd

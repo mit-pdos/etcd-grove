@@ -286,7 +286,7 @@ theorem dataIdleU_made (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
         snapCrash.dirOwnRawR (hG := ⟨G, atCtxD L'⟩) c.R (config.snapDirOf c.dd) js V' -∗
         ([∗list] i ∈ snap.allW64, snapCrash.slotR (hG := ⟨G, atCtxD L'⟩) c.R (config.snapDirOf c.dd) js V' i) ={⊤}=∗
         ∃ (D4 : List Ino) (o : Option backend.Data), ⌜Φ o⌝ ∗
-          dataSnapDbIdle L' (namesOf V' js (.only [go!"db"])) blank o ∗
+          dataSnapDbIdleHU (hG := ⟨G, atCtxD L'⟩) (namesOf V' js (.only [go!"db"])) blank o ∗
           snapCrash.snapDirRaw (hG := ⟨G, atCtxD L'⟩) c.R (config.snapDirOf c.dd) c.γd img
             (fun _ : w64 => iprop(False)) ∗ P ∗
           crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) (D4 ++ Dx) tt V') ={⊤}=∗
@@ -738,15 +738,17 @@ theorem dataMovedU_crash (Q : OsState → OsState → Prop) (hQ : ∀ st st', Q 
     iexists D4 ++ [i0], some Db
     isplitr; · ipureintro; exact ⟨Db, rfl, hb, hpre⟩
     isplitl [Hfile]
-    · unfold dataSnapDbIdle; iright; iexists i0
+    · unfold dataSnapDbIdleHU; iright; iexists i0
       isplitr; · ipureintro; rw [namesOf_cur_mem V' J _ _ (by simp [NameSet.Mem])]; exact hdb
       simp only [Option.getD_some]
-      unfold bbolt.fileHoldsMDurCI
+      unfold dataSnapFileU bbolt.fileHoldsMDurCI
       icases Hfile with (Hf | ⟨%h0, Hf⟩)
-      · iright; unfold dataDbLeftAt; iright
+      · iright; iright
         isplitr; · ipureintro; rfl
-        iapply bbolt.fileHoldsMDurC_S (hG := ⟨G, atCtxD L'⟩) i0 Db $$ Hf
-      · ileft; iframe Hf; ipureintro; exact h0
+        iexact Hf
+      · ileft; isplitr; · ipureintro; exact h0
+        iright; isplitr; · ipureintro; rfl
+        iexact Hf
     isplitl [Hraw]; · iexact Hraw
     isplitr; · iempintro
     rw [show D4 ++ [i0] ++ Dx = D4 ++ i0 :: Dx by simp]; iexact Hr
@@ -873,7 +875,7 @@ theorem dataOpenedU_crash (Q : OsState → OsState → Prop) (hQ : ∀ st st', Q
         iexists D4, none
         isplitr; · ipureintro; exact .inl rfl
         isplitr
-        · unfold dataSnapDbIdle; ileft; ipureintro
+        · unfold dataSnapDbIdleHU; ileft; ipureintro
           exact ⟨by rw [namesOf_cur_mem V' js _ _ (by simp [NameSet.Mem]), eS]; exact h0, rfl⟩
         isplitl [Hraw]; · iexact Hraw
         isplitr; · iempintro
@@ -900,15 +902,17 @@ theorem dataOpenedU_crash (Q : OsState → OsState → Prop) (hQ : ∀ st st', Q
       iexists D4 ++ [i0], some Db
       isplitr; · ipureintro; exact .inr ⟨Db, rfl, hb, hpre⟩
       isplitl [Hfile]
-      · unfold dataSnapDbIdle; iright; iexists i0
+      · unfold dataSnapDbIdleHU; iright; iexists i0
         isplitr; · ipureintro; rw [namesOf_cur_mem V' js _ _ (by simp [NameSet.Mem])]; exact hdb
         simp only [Option.getD_some]
-        unfold bbolt.fileHoldsMDurCI
+        unfold dataSnapFileU bbolt.fileHoldsMDurCI
         icases Hfile with (Hf | ⟨%h0, Hf⟩)
-        · iright; unfold dataDbLeftAt; iright
+        · iright; iright
           isplitr; · ipureintro; rfl
-          iapply bbolt.fileHoldsMDurC_S (hG := ⟨G, atCtxD L'⟩) i0 Db $$ Hf
-        · ileft; iframe Hf; ipureintro; exact h0
+          iexact Hf
+        · ileft; isplitr; · ipureintro; exact h0
+          iright; isplitr; · ipureintro; rfl
+          iexact Hf
       isplitl [Hraw]; · iexact Hraw
       isplitr; · iempintro
       rw [show D4 ++ [i0] ++ Dx = D4 ++ i0 :: Dx by simp]; iexact Hr
@@ -1016,7 +1020,7 @@ theorem dataOpenedU_crash (Q : OsState → OsState → Prop) (hQ : ∀ st st', Q
       iexists D4, none
       isplitr; · ipureintro; exact .inl rfl
       isplitr
-      · unfold dataSnapDbIdle; ileft; ipureintro
+      · unfold dataSnapDbIdleHU; ileft; ipureintro
         exact ⟨by rw [namesOf_cur_mem V' js _ _ (by simp [NameSet.Mem]), eS]; exact h0, rfl⟩
       isplitl [Hraw]; · iexact Hraw
       isplitr; · iempintro
@@ -1043,15 +1047,17 @@ theorem dataOpenedU_crash (Q : OsState → OsState → Prop) (hQ : ∀ st st', Q
     iexists D4 ++ [i0], some Db
     isplitr; · ipureintro; exact .inr ⟨Db, rfl, hb, hpre⟩
     isplitl [Hfile]
-    · unfold dataSnapDbIdle; iright; iexists i0
+    · unfold dataSnapDbIdleHU; iright; iexists i0
       isplitr; · ipureintro; rw [namesOf_cur_mem V' js _ _ (by simp [NameSet.Mem])]; exact hdb
       simp only [Option.getD_some]
-      unfold bbolt.fileHoldsMDurCI
+      unfold dataSnapFileU bbolt.fileHoldsMDurCI
       icases Hfile with (Hf | ⟨%h0, Hf⟩)
-      · iright; unfold dataDbLeftAt; iright
+      · iright; iright
         isplitr; · ipureintro; rfl
-        iapply bbolt.fileHoldsMDurC_S (hG := ⟨G, atCtxD L'⟩) i0 Db $$ Hf
-      · ileft; iframe Hf; ipureintro; exact h0
+        iexact Hf
+      · ileft; isplitr; · ipureintro; exact h0
+        iright; isplitr; · ipureintro; rfl
+        iexact Hf
     isplitl [Hraw]; · iexact Hraw
     isplitr; · iempintro
     rw [show D4 ++ [i0] ++ Dx = D4 ++ i0 :: Dx by simp]; iexact Hr
@@ -1100,7 +1106,7 @@ theorem dataFirstLeftU_crash (Q : OsState → OsState → Prop) (hQ : ∀ st st'
   obtain rfl : hasc = Hf := Subsingleton.elim _ _
   iintro Hr #Hcr #Hsi' HJs #Hos Hcp Hc1 Hc2 #HH Ha Hb
   iunfold dataFirstLeftU at Hb
-  icases Hb with ⟨%blank, %jd, %js, %hs, %a, %n, %hs0, %hp, #Hlb, Hwin, #Hsp, Hdbn, Hdbi, -, -, Hsnaps,
+  icases Hb with ⟨%blank, %jd, %js, %hs, %a, %n, %hs0, %Dd0, %hp, #Hlb, Hwin, #Hsp, Hdbn, Hdbi, -, -, Hsnaps,
     ⟨%jm, %hd, %hm, ⟨%htd0, %htm0, %hln⟩, -, #Hsm, Hcd, Hcm, -⟩⟩
   obtain ⟨ha, hrd, -, -, -, hset0⟩ := hp
   have had : a.db = d.db := by rcases ha with rfl | ⟨-, rfl⟩ <;> rfl
@@ -1149,7 +1155,7 @@ theorem dataFirstLeftU_crash (Q : OsState → OsState → Prop) (hQ : ∀ st st'
     (fun b hb => hK3 (jm, NameSet.except [go!"snap"], hm) (by simp) b (mem_exceptOne hb))
   -- the `db` entry: at rest, or in the removal window (the unlink kept or lost)
   ihave Hdb : iprop(∃ (hsX : NamesH) (o : Option backend.Data), ⌜V'.now.entry js go!"db" = hsX.cur !! go!"db" ∧
-      (o = none ∨ o = d.db)⌝ ∗ dataSnapDbIdle L hsX blank o) $$ [Hwin Hdbi]
+      (o = none ∨ o = d.db)⌝ ∗ dataSnapDbIdleHU hsX blank o) $$ [Hwin Hdbi]
   · icases Hwin with (⟨%hw0, -⟩ | ⟨%hw1, -⟩)
     · obtain ⟨e, -⟩ := hw0
       iexists hs0, a.db
@@ -1157,7 +1163,7 @@ theorem dataFirstLeftU_crash (Q : OsState → OsState → Prop) (hQ : ∀ st st'
       · ipureintro
         refine ⟨?_, .inr had⟩
         rw [eDb, e]; exact hset0 K (by rw [← e]; exact hKs) go!"db"
-      iapply dataSnapDbIdleH_idle L hs0 blank a.db $$ Hdbi
+      iexact Hdbi
     obtain ⟨⟨i, x, s, rfl⟩, -, -⟩ := hw1
     have hK0 : ∀ y e E, (y, e, E) ∈ hs0.ents → y < n → K y := fun y e E hy hl =>
       hKs y e E (by simp only [NamesH.log]; exact List.mem_append_left _ hy) hl
@@ -1170,14 +1176,14 @@ theorem dataFirstLeftU_crash (Q : OsState → OsState → Prop) (hQ : ∀ st st'
         refine ⟨?_, .inl rfl⟩
         rw [eDb, valAfter_log_lastUC _ _ _ _ _ _ _ hkx.1 hkx.2]
         rfl
-      unfold dataSnapDbIdle; ileft; ipureintro; exact ⟨hnone, rfl⟩
+      unfold dataSnapDbIdleHU; ileft; ipureintro; exact ⟨hnone, rfl⟩
     · iexists hs0, a.db
       isplitr
       · ipureintro
         refine ⟨?_, .inr had⟩
         rw [eDb, valAfter_log_skipUC _ _ _ _ _ _ _ hkx]
         exact hset0 K hK0 go!"db"
-      iapply dataSnapDbIdleH_idle L hs0 blank a.db $$ Hdbi
+      iexact Hdbi
   icases Hdb with ⟨%hsX, %o, ⟨%eDbX, %ho⟩, Hdbi'⟩
   -- the snapshot directory's handle, read from the registry
   isimp only [dataSnapsB, ↓reduceIte] at Hsnaps
@@ -1283,6 +1289,24 @@ theorem dbKeepFSXU_keepF (L : GooseLocalGS GF) (x : Nat) (js : Ino) (hs : NamesH
     exact ht K hKx hK i hf
   isplitr; · ipureintro; exact hwf
   iapply Robust.dbIdleS_weak; iexact Hid
+
+/-- (D3-19) **The window's row read at a crash keeping the `mkdir`** as a settled row at the one-file history, not
+weakened (`dbIdleS`): what `dbKeepFS_crashDU` crosses. -/
+theorem dbKeepFSXU_keepFS (L : GooseLocalGS GF) (x : Nat) (js : Ino) (hs : NamesH) (n : Nat) (blank : Bool)
+    (D : bbolt.Data) (K : Nat → Prop) (i : Ino) (hKx : K x) (hK : ∀ y e E, (y, e, E) ∈ hs.ents → y < n → K y)
+    (hf : hs.valAfter js K go!"db" = some (.file i)) :
+    dbKeepFSXU (G := G) (L := L) x js hs n blank D ⊢ dbKeepFS (G := G) (L := L) js (oneDbH i) n blank D := by
+  unfold dbKeepFSXU dbKeepFS
+  iintro ⟨%γk, %s, Hv1, Hi, Hok, %ht, Hv2, Ht, %hwf, Hid⟩
+  iexists γk, s
+  iframe Hv1 Hi Hok Hv2 Ht Hid
+  isplitr
+  · ipureintro
+    intro K' _ i' hi'
+    rw [oneDbH_valAfter] at hi'
+    cases hi'
+    exact ht K hKx hK i hf
+  ipureintro; exact hwf
 
 /-- **`first` across the crash** (row D6; `Robust.dataBody_crash_first` without the overlay, with `bootstrapSnapshot`'s
 window, F-D4-5): the half claims crossed by region (`dataClWU`); `member` or `member/snap` lost: arms 1-2 with the
@@ -1426,7 +1450,6 @@ theorem dataFirstU_crash (Q : OsState → OsState → Prop) (hQ : ∀ st st', Q 
     ihave Hkept := hko $$ Hsi Hcl
     isimp only [dataDbFirstFU, dataDbFirst] at Hdb
     icases Hdb with ⟨-, Hdbk, -⟩
-    ihave Hdbk := Robust.dbKeepFS_weak (G := G) (L := atCtxD L) js hs n blank Dd $$ Hdbk
     have hmd := dataIdleU_made (G := G) Q L L' D true V' Js (c.toN g.R) img
       (fun o => ∀ D0, o = some D0 → (bootStageB D0 ∧ bkPreImageU D0) ∨ d.dbOut D0) jd jm js blank iprop(emp) hrd hfs hV2 hw hem hes
       htd htm hn1' hn2' (hJs jd hrd) hsd hfit (hD jd hrd)
@@ -1443,14 +1466,14 @@ theorem dataFirstU_crash (Q : OsState → OsState → Prop) (hQ : ∀ st st', Q 
         iexists D4, none
         isplitr; · ipureintro; intro D0 h; cases h
         isplitr
-        · unfold dataSnapDbIdle; ileft; ipureintro
+        · unfold dataSnapDbIdleHU; ileft; ipureintro
           exact ⟨by rw [namesOf_cur_mem V' js _ _ (by simp [NameSet.Mem]), eS]; exact h0, rfl⟩
         isplitl [Hraw]; · iexact Hraw
         isplitr; · iempintro
         iexact Hr
       have hent : V'.now.entry js go!"db" = some (.file i) := by rw [eS]; exact hi'
       have hi : i ∉ Dx := fun hm => hDx i hm go!"db" hent
-      icases dbKeepF_crashD Q (atCtxD L) (atCtxD L') Dx true V' js hs n blank Dd K i hKs hent hi' hi
+      icases dbKeepFS_crashDU Q (atCtxD L) (atCtxD L') Dx true V' js hs n blank Dd K i hKs hent hi' hi
         $$ Hr Hdbk with ⟨Hdbl, Hr⟩
       have hDs : ∀ x ∈ i :: Dx, ∀ k, V'.now.entry js (snap.snapDBName k) ≠ some (.file x) := by
         intro x hx k
@@ -1468,7 +1491,7 @@ theorem dataFirstU_crash (Q : OsState → OsState → Prop) (hQ : ∀ st st', Q 
       iexists D4 ++ [i], oD
       isplitr; · ipureintro; exact hoΦ
       isplitl [Hdbl]
-      · unfold dataSnapDbIdle; iright; iexists i
+      · unfold dataSnapDbIdleHU; iright; iexists i
         isplitr; · ipureintro; rw [namesOf_cur_mem V' js _ _ (by simp [NameSet.Mem])]; exact hent
         rw [hoD]; iexact Hdbl
       isplitl [Hraw]; · iexact Hraw
@@ -1514,15 +1537,15 @@ theorem dataFirstU_crash (Q : OsState → OsState → Prop) (hQ : ∀ st st', Q 
         iexists D4, none
         isplitr; · ipureintro; intro D0 h; cases h
         isplitr
-        · unfold dataSnapDbIdle; ileft; ipureintro
+        · unfold dataSnapDbIdleHU; ileft; ipureintro
           exact ⟨by rw [namesOf_cur_mem V' js _ _ (by simp [NameSet.Mem]), eS]; exact h0, rfl⟩
         isplitl [Hraw]; · iexact Hraw
         isplitr; · iempintro
         iexact Hr
       have hent : V'.now.entry js go!"db" = some (.file i) := by rw [eS]; exact hi'
       have hi : i ∉ Dx := fun hm => hDx i hm go!"db" hent
-      ihave Hdbk := dbKeepFSXU_keepF (atCtxD L) x js hs n blank Dd K i hKx hKs hi' $$ Hdbk
-      icases dbKeepF_crashD Q (atCtxD L) (atCtxD L') Dx true V' js (oneDbH i) n blank Dd K i
+      ihave Hdbk := dbKeepFSXU_keepFS (atCtxD L) x js hs n blank Dd K i hKx hKs hi' $$ Hdbk
+      icases dbKeepFS_crashDU Q (atCtxD L) (atCtxD L') Dx true V' js (oneDbH i) n blank Dd K i
           (fun y e E hy => by simp [oneDbH] at hy) hent (oneDbH_valAfter js i K) hi
         $$ Hr Hdbk with ⟨Hdbl, Hr⟩
       have hDt : ∀ y ∈ i :: Dx, V'.now.entry js go!".touch" ≠ some (.file y) := by
@@ -1540,7 +1563,7 @@ theorem dataFirstU_crash (Q : OsState → OsState → Prop) (hQ : ∀ st st', Q 
       iexists D4 ++ [i], oD
       isplitr; · ipureintro; exact hoΦ
       isplitl [Hdbl]
-      · unfold dataSnapDbIdle; iright; iexists i
+      · unfold dataSnapDbIdleHU; iright; iexists i
         isplitr; · ipureintro; rw [namesOf_cur_mem V' js _ _ (by simp [NameSet.Mem])]; exact hent
         rw [hoD]; iexact Hdbl
       isplitl [Hraw]; · iexact Hraw
