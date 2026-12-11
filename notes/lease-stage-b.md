@@ -5529,3 +5529,34 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   primary arm).
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; the temporary `sorry` at
   `lessor__Promote.lean` off.
+
+## pg103 (2026-12-11, promise ghost session 103: T-pg102b approved and recorded; its establishment at `Grant`'s append stopped at ledger pg103 (pending); no Lean edit)
+
+- **Read:** pg94, pg95, pg96, pg102; ledger pg102. E's approval of T-pg102b (#84 7622517426; T-pg102a not taken) recorded in
+  ledger pg102's decision line.
+- **Stopped before any Lean edit (ledger pg103, pending):** the clause (no `.grant` in an epoch whose first entry is a
+  `.promote`) needs, at `Grant`'s append to `h1`, no `.promote` of `ε` in `h1`. pg95's `lessorTimeMuNG` carries only "no
+  `.grant`", which `xhist_noGrant_core` derives from `¬ everIn hs id` through the grant payload's `lessorAt` witness; a
+  `.promote` entry's payload is `lessorWp γl id ε` alone (abstract: the server's `srvWp`), and nothing else in the lessor's
+  time invariant ties a `.promote` entry, or a history in `H`, to the reader history (`xTieAt` is silent at `X.lookup id =
+  none`). Proposed T-pg103a: `xPayload`'s `.promote` arm gains the grant arm's witness `∃ i σ, lessorAt γl i σ ∗
+  ⌜(σ.1.lookup id).isSome⌝`, supplied by `Promote`'s appends (`lessorTimeMuQ_promote`/`_repromote`, from
+  `lessor__Promote.lean:291`'s last snapshot); then `xhist_noGrant_core` gives no `.grant`/`.promote` entry, so `h1 = []`
+  (`epochFirstOk`), `lessorTimeMuNG`'s property `i = id → h = []`, the clause at `Grant`'s append holds of `[g]`, the
+  other appends keep it by kind, and `Hinc` is `segAt_two` plus the clause.
+- **Plan once pg103 is decided (T-pg103a):** (1) `InvLessor.lean`: `xPayload`'s promote arm; the clause in `xhistOk`
+  (e.g. `∀ ε p, firstInEpoch h ε = some p → p.kind = .promote → ∀ g ∈ entriesIn h ε, g.kind ≠ .grant`); `xhistOk_nil`.
+  (2) `LessorTimeAppend.lean`: `xhist_append_coreR`'s `hgo` becomes `x.kind = .grant → h1 = []` (or carries `entriesIn h1
+  x.ep = []`), the clause proved for `h1 ++ [x]` by kind. (3) `LessorTimeTie.lean`: `xhist_noGrant_core` to "no grant, no
+  promote" (then `h1 = []` by `epochFirstOk`), `lessorTimeMuNG`'s property, `lessorTimeMuQ_promote`/`_repromote` take the
+  witness; every `xPayload` promote read (`rw [xPayload]`/`unfold xPayload` at a promote: grep, about 56 mentions in
+  `lease/` and `etcdserver/`). (4) `lessor__Promote.lean`: the last index's `lessorAt` per appended id. (5)
+  `renewTok_other_seg` (or a new lemma) ends in `False` from the history's pure part; `Hinc` at
+  `revokeExpiredLease.lean:230`. Then narrow, the cone against `79ea179473`, tier-check, `m4-post.sh`.
+- **Builds:** none (no Lean edit). **The `sorry`:** the committed one at `revokeExpiredLease.lean:230` (`Hinc`) stays.
+- **¬leasesNoExpiry consumers:** unchanged from pg102: S9's close discharges `promoStartK`'s guard
+  (`promisesPast_of_seal`'s `hnle`, from `Expired`'s `b → ¬leasesNoExpiry` at `revokeExpiredLease`); pass-throughs from
+  pg58 (`promote_finishQ`, `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`, `ApplyLeasePrimary`,
+  `srvLessorEpoch`'s primary arm).
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no new `sorry`; the temporary one at
+  `lessor__Promote.lean` off.

@@ -37439,4 +37439,32 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   strip it either).
 - **State:** `revokeExpiredLease.lean`'s committed `sorry` narrowed to `Hinc` (same declaration; the rest of the close is
   wired through `promisesPast_of_seal`). No `Spec/**`, `TopLevelRobustness`, `Link` hypothesis or axiom text changed.
+- **Decision:** T-pg102b APPROVED (E, #84 7622517426), recorded 2026-12-11 (pg103): per id, in `xhistOk`'s pure part, no `.grant` entry in an epoch whose first entry is a `.promote`; it follows from `Grant`'s fresh-id branch in both modes (revocable: a promoted id is in `U`, `Grant` requires `id ∉ U`; mono: `ever_live_mono`), established at `Grant`'s append with pg95's `lessorTimeMuNG` share; `Hinc` then pure via `segAt_two`. T-pg102a not taken. (Its establishment stopped at ledger pg103.)
+
+## 2026-12-11 pg103 (S9): T-pg102b's clause cannot be established at `Grant`'s append: a `.promote` entry carries no reader-history witness
+
+- **Spec:** `xPayload` (`lease/InvLessor.lean:1178`), its `.promote` arm `lessorWp γl id x.ep`; with it `xhist_noGrant_core`
+  (`LessorTimeTie.lean:1195`) and `lessorTimeMuNG` (`:615`), pg95's plumbing of `Grant`'s "no grant yet".
+- **Defect.** T-pg102b (APPROVED) asks, at `Grant`'s append of `grantEntry ε …` to `h1`, that `ε`'s first entry in `h1` is no
+  `.promote` (with `epochFirstOk` and pg95's count `0`: `entriesIn h1 ε = []`). The approved derivation is the fresh-id branch
+  (`lessor_fresh_absent`: `¬ everIn hs id`) carried by `lessorTimeMuNG`; pg95 turns `¬ everIn hs id` into "no `.grant` entry"
+  only because a `.grant` entry's payload holds `∃ i σ, lessorAt γl i σ ∗ ⌜(σ.1.lookup id).isSome⌝` (`xhist_noGrant_core`). A
+  `.promote` entry's payload is `lessorWp γl id ε` alone, an abstract saved predicate (the server's `srvWp`): nothing in the
+  lessor's time invariant ties a `.promote` entry (or a history in `H`) to the reader history, `xTieAt` says nothing at
+  `X.lookup id = none`, and `Wp` against `Grant`'s `Wg` is the server's `srvWp_srvWg_false` (T-pg102b's ledger alternative,
+  "with `Grant`'s credits", needs a lessor-level law on the pins: a text too). So the clause is true of every run (a promoted
+  id was in `Promote`'s map, the last snapshot) but not derivable from the current texts.
+- **Proposed text (decision pending; none written):**
+  - T-pg103a: `xPayload`'s `.promote` arm `lessorWp γl id x.ep ∗ ∃ (i : Nat) (σ : LSnap), lessorAt γl i σ ∗
+    ⌜(σ.1.lookup id).isSome⌝` (the grant arm's witness, pg95/(c′)). Supplied by `Promote` at each `.promote` append
+    (`lessorTimeMuQ_promote`, `lessorTimeMuQ_repromote` take it; `lessor__Promote.lean:291` holds `monoListAuthOwn γr.1 … hs ∗
+    ⌜hs.getLast? = some (M, I, T)⌝` under the write lock, and the appended id is in `M`: the last index's `lessorAt`).
+    `xhist_noGrant_core` then gives "no `.grant` and no `.promote` entry", so (`epochFirstOk`) `h1 = []`; `lessorTimeMuNG`'s
+    plumbing property `i = id → h = []` (subsuming the count `0`); T-pg102b's clause at `Grant`'s append holds of `[g]`; the
+    renew/promote appends keep it from the entry's kind (a renew changes no first entry and adds no grant; a promote first in
+    its epoch has no grant of it before). `Hinc`: `renewTok_other_seg`'s history (its timeless part) with `segAt_two` and the
+    clause, `False` with no later.
+- **Not proposed:** a lessor-level `Wp ∗ Wg ⊢ False` law on the pins (a `NewLessor` premise; E chose the fresh-id route).
+- **State:** no Lean edit; `revokeExpiredLease.lean:230`'s committed `sorry` (`Hinc`) stays. No `Spec/**`, `TopLevelRobustness`,
+  `Link` hypothesis or axiom text changed.
 - **Decision:** pending.
