@@ -349,6 +349,16 @@ structure DataCl (GF : BundledGFunctors) where
   /-- (D1, 2026-12-09) **The payload read at either of its data** (today's `srvKB_at`): what a crash keeps of the
   payload at the backend the crash leaves (`dataCarry`'s born arm). -/
   KBat : ∀ (Dl Dc D : backend.Data), D = Dl ∨ D = Dc → KBc Dl Dc ⊢ KBc D D
+  /-- (#92 D28 (1) (α), E #92 7612653221) **The carried payload**: what the store holds of a payload no open of this
+  generation has taken yet (`dataKBLeft`, hence `dataFirstLife`, a restart's closed backend before its first open, and
+  what a crash leaves: `dataCarry`), unkeyed by the generation's run names. Weaker than the payload (`KBc_0`); an open
+  re-keys it (its caller's update). At the member's generation client `DataClF.atK γ κ`: the lineage's `KBc γ`, while
+  `KBc` is `KBk γ κ`. Go (etcd fork `ffcd2bf6`, `server/etcdserver/bootstrap.go:76-102`): a first start whose WAL was
+  not saved removes the backend durably and `Discard`s before `bootstrapBackend` opens it, after the generation exists:
+  the payload it carries is keyed by no run. -/
+  KBc0 : backend.Data → backend.Data → IProp GF
+  hKBc0t : ∀ Dl Dc, Timeless (KBc0 Dl Dc)
+  KBc_0 : ∀ Dl Dc, KBc Dl Dc ⊢ KBc0 Dl Dc
   /-- the member's lifecycle context (`phaseOk`'s, `freshTie`'s) -/
   C : CoupleCtx
   /-- (H7-dataB, 2026-12-09) the first start's create open's certificate and sync output (`dataMdG`) -/
@@ -373,16 +383,31 @@ structure DataCl (GF : BundledGFunctors) where
   `cluster.Finalize`/`NewServer` write only after `wal.Create`. So nothing is committed before `wal.Create` but `∅`,
   `meta`, and a defrag of them: `C.preCreate` (`bkPreImage`). Witnessed at the member's `srvKBF` with `γc` unshot
   (`srvKBF_KBpre`, `robust/DataClWitness.lean`). -/
-  KBpre : ∀ D, KBc D D ∗ KBnone ⊢ ⌜C.preCreate D⌝
+  KBpre0 : ∀ D, KBc0 D D ∗ KBnone ⊢ ⌜C.preCreate D⌝
   /-- (hKBnone, coordinator-E #84 7590828870, 7590866513; ledger "`hKBnone`") **What the client keeps of a dropped
   payload**: the store holds it where no backend is left (`dataKBLeft`'s empty arm), so that the member can reset its
   `wal.Create` witness at `wal.Discard` (`DataClF.KBreset`). At the member: the lineage pin's half, `kbRunOwn`. -/
   KBown : IProp GF
   hKOt : Timeless KBown
-  KBdrop : ∀ Dl Dc, KBc Dl Dc ⊢ KBown
+  KBdrop0 : ∀ Dl Dc, KBc0 Dl Dc ⊢ KBown
   /-- (hKBnone) the `wal.Create` witness is timeless: the member invariant's tie holds it, and the removal re-arms it
   without a later credit (`dataCloseRm`). -/
   hKNt : Timeless KBnone
+
+/-- (D10; #92 D28 (1) (α): through the carried payload, `KBc_0`) **Before `wal.Create`, the payload's data are
+pre-images** (`KBpre0` at the payload). -/
+theorem DataCl.KBpre {GF : BundledGFunctors} (cl : DataCl GF) (D : backend.Data) :
+    cl.KBc D D ∗ cl.KBnone ⊢ ⌜cl.C.preCreate D⌝ := by
+  iintro ⟨HK, Hn⟩
+  ihave HK := cl.KBc_0 D D $$ HK
+  iapply cl.KBpre0 D
+  iframe HK Hn
+
+/-- (hKBnone; #92 D28 (1) (α): through `KBc_0`) **What the client keeps of a dropped payload** (`KBdrop0`). -/
+theorem DataCl.KBdrop {GF : BundledGFunctors} (cl : DataCl GF) (Dl Dc : backend.Data) : cl.KBc Dl Dc ⊢ cl.KBown := by
+  iintro HK
+  ihave HK := cl.KBc_0 Dl Dc $$ HK
+  iapply cl.KBdrop0 Dl Dc $$ HK
 
 /-- **The component's private sub-states** (see the file header). -/
 inductive DataPh
@@ -512,10 +537,10 @@ variable [GooseExts] {GF : BundledGFunctors}
 `∅` (none yet, or `init`'s empty database), else the payload at it (what a crash leaving the member born carries to
 `dataCarry`'s born arm, `dataBirthCrash`). -/
 def dataKBLeft (cl : DataCl GF) (d : DataAbs) : IProp GF :=
-  iprop((⌜d.db.getD ∅ = ∅⌝ ∗ cl.KBown) ∨ ∃ D, ⌜d.db = some D⌝ ∗ cl.KBc D D)
+  iprop((⌜d.db.getD ∅ = ∅⌝ ∗ cl.KBown) ∨ ∃ D, ⌜d.db = some D⌝ ∗ cl.KBc0 D D)
 
 instance dataKBLeft_timeless (cl : DataCl GF) (d : DataAbs) : Timeless (dataKBLeft (GF := GF) cl d) := by
-  haveI := cl.hKBt
+  haveI := cl.hKBc0t
   haveI := cl.hKOt
   unfold dataKBLeft; infer_instance
 
@@ -524,14 +549,19 @@ theorem dataKBLeft_own (cl : DataCl GF) (d : DataAbs) : dataKBLeft (GF := GF) cl
   unfold dataKBLeft
   iintro (⟨-, H⟩ | ⟨%D, -, H⟩)
   · iexact H
-  · iapply cl.KBdrop D D $$ H
+  · iapply cl.KBdrop0 D D $$ H
 
 theorem dataKBLeft_gone (cl : DataCl GF) {d : DataAbs} (h : d.db.getD ∅ = ∅) : cl.KBown ⊢ dataKBLeft (GF := GF) cl d := by
   unfold dataKBLeft; iintro H; ileft; iframe H; ipureintro; exact h
 
-theorem dataKBLeft_some (cl : DataCl GF) {d : DataAbs} {D : backend.Data} (h : d.db = some D) :
-    cl.KBc D D ⊢ dataKBLeft (GF := GF) cl d := by
+theorem dataKBLeft_some0 (cl : DataCl GF) {d : DataAbs} {D : backend.Data} (h : d.db = some D) :
+    cl.KBc0 D D ⊢ dataKBLeft (GF := GF) cl d := by
   unfold dataKBLeft; iintro H; iright; iexists D; iframe H; ipureintro; exact h
+
+/-- (#92 D28 (1) (α)) A payload left is carried unkeyed (`KBc_0`). -/
+theorem dataKBLeft_some (cl : DataCl GF) {d : DataAbs} {D : backend.Data} (h : d.db = some D) :
+    cl.KBc D D ⊢ dataKBLeft (GF := GF) cl d :=
+  (cl.KBc_0 D D).trans (dataKBLeft_some0 cl h)
 
 theorem dataKBLeft_out (cl : DataCl GF) {d d' : DataAbs} (h : d'.db = d.db ∨ d'.db.getD ∅ = ∅) :
     dataKBLeft (GF := GF) cl d ⊢ dataKBLeft cl d' := by
@@ -544,12 +574,12 @@ the client's payload there (`dataKBLeft`) and its witness that `wal.Create` has 
 (`DataCl.KBpre`). What discharges the `.none` guard of `dataCarry`'s not-born clause (`dataPreNone_holds`): a crash at an
 open arm leaves the payload's backend, whose history the body does not see. -/
 def dataPreNone (cl : DataCl GF) (d' : DataAbs) : IProp GF :=
-  iprop(∀ D, ⌜d'.db = some D⌝ -∗ cl.KBc D D -∗ cl.KBnone -∗ ⌜cl.C.preCreate D⌝)
+  iprop(∀ D, ⌜d'.db = some D⌝ -∗ cl.KBc0 D D -∗ cl.KBnone -∗ ⌜cl.C.preCreate D⌝)
 
 theorem dataPreNone_holds (cl : DataCl GF) (d' : DataAbs) : ⊢ dataPreNone (GF := GF) cl d' := by
   unfold dataPreNone
   iintro %D %_hD HK Hn
-  iapply cl.KBpre D
+  iapply cl.KBpre0 D
   iframe HK Hn
 
 /-- (D10) **The `.none` guard from the payload left and the witness** (a non-empty backend left carries the payload). -/
@@ -560,7 +590,7 @@ theorem dataKBLeft_preNone (cl : DataCl GF) (d' : DataAbs) :
   · ipureintro
     intro D hD hne
     rw [hD, Option.getD_some] at h; exact absurd h hne
-  · ihave %hp := cl.KBpre D $$ [HK Hn]
+  · ihave %hp := cl.KBpre0 D $$ [HK Hn]
     · iframe HK Hn
     ipureintro
     intro D' hD' _
@@ -575,6 +605,16 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
+
+/-- (#92 D28 (1) (α), E #92 7612653221) **An open's re-key of the carried payload**, its caller's input at mask `E`:
+the payload carried unkeyed (`KBc0`, what `dataKBLeft` holds) becomes the generation's (`KBc`) at the data the open
+takes. At the member's first start: from `memberInvR`'s `wal.Create` witness (`DataClF.KBrekeyN`); at a restart: from
+the image's payload at the run's names (`DataClF.KBrekeyI`). -/
+def dataRekey (cl : DataCl GF) (E : CoPset) : IProp GF :=
+  iprop(□ ∀ D, cl.KBc0 D D ={E}=∗ cl.KBc D D)
+
+instance dataRekey_persistent (cl : DataCl GF) (E : CoPset) : Persistent (dataRekey (GF := GF) cl E) := by
+  unfold dataRekey; infer_instance
 
 /-- (liveinst T3, 2026-12-10, ledger "D12′ per open") **The open is retired** (persistent; exported): a live install
 has unnamed its file (the rename onto `db` and its `syncDir`, `storage/backend.go:71-75`), so its commits need not be
@@ -2782,7 +2822,7 @@ left and its witness (`dataKBLeft_preNone`: the client's `KBpre`, `dataPreNone`)
 payload's. -/
 def dataCarry (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (born : Bool) (d' : DataAbs) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-  iprop((if born then iprop(dataBorn c.γf ∗ ∃ D, ⌜d'.db = some D ∧ dbLive D⌝ ∗ cl.KBc D D) else
+  iprop((if born then iprop(dataBorn c.γf ∗ ∃ D, ⌜d'.db = some D ∧ dbLive D⌝ ∗ cl.KBc0 D D) else
       iprop((∃ b, dataFresh c.γf (1 : Qp).half b ∗
         ⌜∃ b', freshTie cl.C d' b' ∧
           ∀ k, phaseOk cl.C k b → (k ≠ .none ∨ ∀ D, d'.db = some D → D ≠ ∅ → cl.C.preCreate D) →

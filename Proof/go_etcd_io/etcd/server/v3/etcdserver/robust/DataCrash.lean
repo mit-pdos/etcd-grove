@@ -573,6 +573,7 @@ theorem dataCarry_born (L L' : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) {d'
   unfold dataCarry dataBorn
   simp only [↓reduceIte]
   iintro ⟨Hf, HK, Hx⟩
+  ihave HK := cl.KBc_0 D D $$ HK
   isplitl [Hf HK]
   · iframe Hf; iexists D; iframe HK; ipureintro; exact ⟨hdb, hlive⟩
   iexists x; isplitl [Hx]

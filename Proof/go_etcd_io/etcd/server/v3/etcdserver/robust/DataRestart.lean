@@ -131,7 +131,8 @@ theorem dataDbName_share (L : GooseLocalGS GF) (c : DataN) (jd J i0 : Ino) (hjd 
   iexact Hn2
 
 /-- **`dataBoot_born`**: at the next generation `L`, from the crash law's born output at `d` (`dataIdle … true d`,
-`dataCarry … true d`, which carries the client's payload at the backend's data `D`, D1), the generation's shared
+`dataCarry … true d`, which carries the client's payload at the backend's data `D`, D1, unkeyed: `KBc0`; #92 D28 (1)
+(α): re-keyed by the caller's `dataRekey`), the generation's shared
 invariant (the carry's `dbLive D`, D7, 2026-12-09: until then a premise `D ≠ ∅`; it refutes `dataBkLeft`'s torn-`init`
 arm), allocate the
 data store of a new generation `g` at `run false` (the backend closed; `g` holds the payload pair `γdb` and the shot `γk`, D2;
@@ -147,7 +148,7 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
     (hdb : d.db = some D) (E : CoPset) (γbn γpn γwt : GName) :
     ⊢ (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
       iprop(dataIdle L c cl true d -∗ dataCarry L c cl true d -∗ osSharedInv (L := atCtxD L) c.R -∗
-      walBornG γbn ={E}=∗
+      walBornG γbn -∗ dataRekey cl E ={E}=∗
       ∃ (γt : GName) (g : DataG), ⌜g.γbn = γbn ∧ g.γpn = γpn ∧ g.γwt = γwt⌝ ∗
         isDataStore c cl g γt ∗ token γt ∗ ghostVar g.γa (1 : Qp).half d ∗
         snapDirPre (config.snapDirOf c.dd) c.γd (dataImgG c cl g) (dataRmG c g) ∗
@@ -155,7 +156,8 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
         ∃ J i0 : Ino, dataView g (.run false, J, i0) ∗
           onFs (nameAtFQJ (config.backendPathOf c.dd) srvRowShare i0 J))) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-  iintro Hidle Hcarry #Hsi #Hbn
+  iintro Hidle Hcarry #Hsi #Hbn #Hrk
+  iunfold dataRekey at Hrk
   iunfold dataIdle at Hidle
   icases Hidle with ⟨%hpend, Hidle⟩
   isimp only [↓reduceIte] at Hidle
@@ -168,6 +170,9 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
   isimp only [↓reduceIte] at Hcarry
   icases Hcarry with ⟨⟨#Hborn, %D0, %hD0, HKB⟩, %x, Hx, %hx⟩
   obtain ⟨hD0, hlive⟩ := hD0
+  -- (#92 D28 (1) (α), E #92 7612653221) the carried payload re-keyed at the generation's names (the caller's update:
+  -- at the member, the image's payload at the run's names, `DataClF.KBrekeyI`)
+  imod Hrk $$ %D0 HKB with HKB
   rw [hdb] at hD0
   cases hD0
   have hD : D ≠ ∅ := dbLive_ne hlive

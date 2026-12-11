@@ -150,6 +150,14 @@ structure DataClF (GF : BundledGFunctors) where
   hKBkt : ∀ γ c Dl Dc, Timeless (KBk γ c Dl Dc)
   KBk_c : ∀ γ c Dl Dc, KBk γ c Dl Dc ⊢ KBc γ Dl Dc
   KBc_k : ∀ γ Dl Dc, KBc γ Dl Dc ⊢ ∃ c, KBk γ c Dl Dc
+  /-- (#92 D28 (1) (k2b), E #92 7612653221) **The keyed payload read at either of its data** (`KBat` at the run's
+  names): the generation client's `KBat` (`atK`). Witness: `kbRunK_at` (`srvKBF_at`). -/
+  KBkat : ∀ γ c (Dl Dc D : backend.Data), D = Dl ∨ D = Dc → KBk γ c Dl Dc ⊢ KBk γ c D D
+  /-- (#92 D28 (1) C2, E #92 7612904163) **The key of a generation's run** (a definition, not a law): from raft's names,
+  the writer of the image the generation's payload reads (`CompRN.ρo`), and the run's two floors (`CompRN.γq`,
+  `CompRN.γpf`). At the member: `((γ.cl, γ.boot), ρo, γq, γpf)` (the registry `reg` is not read by the payload, and a
+  restart allocates it after its data store). -/
+  keyOf : SrvRaft → ReqNames → GName → GName → Key
   /-- (#92 D28 (1)) an open's commit certificate and sync output at the run's names `c` -/
   ICk : Key → backend.Data → backend.Data → IProp GF
   Outk : Key → backend.Data → IProp GF
@@ -175,12 +183,41 @@ abbrev DataClF.at {GF : BundledGFunctors} (F : DataClF GF) (γ : GName) : DataCl
   C := F.C
   IC := F.IC
   Out := F.Out
+  KBc0 := F.KBc γ
+  hKBc0t := F.hKBt γ
+  KBc_0 := fun _ _ => .rfl
   KBord := F.KBord γ
   KBnone := F.KBnone γ
-  KBpre := F.KBpre γ
+  KBpre0 := F.KBpre γ
   KBown := F.KBown γ
   hKOt := F.hKOt γ
-  KBdrop := F.KBdrop γ
+  KBdrop0 := F.KBdrop γ
+  hKNt := F.hKNt γ
+
+/-- (#92 D28 (1) (k2b), E #92 7612653221) **The component's client of one generation, at the run's names `κ`**: `.at γ`
+with the payload keyed (`KBc := KBk γ κ`) and the open's certificate and sync output at `κ` (`ICk κ`, `Outk κ`), so that
+every open of the generation (the first, the restart's, the recovery's, the live installs) steps one payload at one
+run's names; the carried payload `KBc0` stays the lineage's `KBc γ` (what a crash leaves and the next generation
+re-keys at its opens, `KBrekeyN`/`KBrekeyI`). Order, pre-image and drop through `KBk_c`. -/
+abbrev DataClF.atK {GF : BundledGFunctors} (F : DataClF GF) (γ : GName) (κ : F.Key) : DataCl GF where
+  KBc := F.KBk γ κ
+  imgC := F.imgC
+  idx := F.idx
+  hKBt := F.hKBkt γ κ
+  hImgT := F.hImgT
+  KBat := F.KBkat γ κ
+  KBc0 := F.KBc γ
+  hKBc0t := F.hKBt γ
+  KBc_0 := F.KBk_c γ κ
+  C := F.C
+  IC := F.ICk κ
+  Out := F.Outk κ
+  KBord := fun Dl Dc => (F.KBk_c γ κ Dl Dc).trans (F.KBord γ Dl Dc)
+  KBnone := F.KBnone γ
+  KBpre0 := F.KBpre γ
+  KBown := F.KBown γ
+  hKOt := F.hKOt γ
+  KBdrop0 := F.KBdrop γ
   hKNt := F.hKNt γ
 
 /-- **The member's parameters of the components**: the data component's client (`cl`), the WAL area of a generation
