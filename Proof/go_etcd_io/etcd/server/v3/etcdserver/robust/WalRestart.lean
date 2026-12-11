@@ -746,7 +746,7 @@ nothing saved, not known clean: what a crash in `wal.Discard`'s window (`unsaved
 def walUnnAt (a : WalA GF) (i : Nat) (id cid : w64) : IProp GF :=
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iprop(∃ d : WalDur, WalFs.walDiskAtI a.dir i d ∗
-    ⌜walNoSaveD d ∧ d.named = false ∧ d.metadata = walMetaEnc id cid⌝)
+    ⌜walNoSaveD d ∧ d.named = false ∧ d.metadata = walMetaEnc id cid⌝ ∗ walPreLoneC a i)
 
 instance walUnnAt_timeless (a : WalA GF) (i : Nat) (id cid : w64) : Timeless (walUnnAt a i id cid) := by
   letI := a.ext; letI := a.semOk; letI := a.has
@@ -788,23 +788,24 @@ theorem walUnnPT_E (a : WalA GF) (i : Nat) (t : WalOp) (w : WalAbs) : walUnnPT a
 /-- (#92 tornwin-md) **The unnamed WAL's ids**: a WAL with nothing saved is of a server's metadata (`walNoSaveD`), so
 the unnamed WAL of some view `d` is `walUnnAt` at its ids. -/
 theorem walUnnAt_of (a : WalA GF) (i : Nat) (d : WalDur) (hd : walNoSaveD d) (hn : d.named = false) :
-    (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; WalFs.walDiskAtI a.dir i d) ⊢
+    (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; WalFs.walDiskAtI a.dir i d) ∗ walPreLoneC a i ⊢
       ∃ id cid : w64, walUnnAt a i id cid := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   obtain ⟨id, cid, hm⟩ := hd.2.2.1
-  iintro Hd
+  iintro ⟨Hd, #Hpl⟩
   iexists id, cid
   unfold walUnnAt
   iexists d
-  iframe Hd
+  iframe Hd Hpl
   ipureintro; exact ⟨hd, hn, hm⟩
 
 /-- (#92 tornwin stage 2) **The unnamed WAL is a `walNoneU`** (for the crash's row, `walFreshK_row`). -/
 theorem walUnnP_U (a : WalA GF) (i : Nat) (w : WalAbs) : walUnnPE a i w ⊢ walNoneU a := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   unfold walUnnPE walUnnP walUnnAt walNoneU
-  iintro ⟨%id, %cid, -, %d, Hd, %hd⟩
+  iintro ⟨%id, %cid, -, %d, Hd, %hd, #Hpl⟩
   iexists i, some d
+  iframe Hpl
   isplitl [Hd]
   · iunfold WalFs.walDiskAtI at Hd; iexact Hd
   ipureintro; intro d' h; cases h; exact ⟨hd.1, hd.2.1⟩
@@ -814,7 +815,7 @@ with nothing saved. The boot's split of `walRepCF_boot`'s third case (`compWalSt
 theorem walNoneU_split (a : WalA GF) : walNoneU a ⊢ walRepC a .none ∨ ∃ i, walUnnPE a i .none := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   unfold walNoneU
-  iintro ⟨%i, %o, Hd, %ho⟩
+  iintro ⟨%i, %o, Hd, %ho, #Hpl⟩
   cases o with
   | none =>
     ileft; simp only [walRepC]
@@ -828,7 +829,8 @@ theorem walNoneU_split (a : WalA GF) : walNoneU a ⊢ walRepC a .none ∨ ∃ i,
     obtain ⟨hd, hn⟩ := ho d rfl
     ihave Hd : WalFs.walDiskAtI a.dir i d $$ [Hd]
     · iunfold WalFs.walDiskAtI; iexact Hd
-    icases walUnnAt_of a i d hd hn $$ Hd with ⟨%id, %cid, Hu⟩
+    icases walUnnAt_of a i d hd hn $$ [Hd] with ⟨%id, %cid, Hu⟩
+    · iframe Hd Hpl
     unfold walUnnPE walUnnP
     iexists id, cid
     iframe Hu
@@ -924,7 +926,7 @@ def walFreshPin (a : WalA GF) (i : Nat) (b : Bool) (ic : w64 × w64) (w : WalAbs
   match b with
   | true => iprop(∃ o : Option WalDur, WalFs.walDirIsI a.dir i o ∗
       ⌜walCheckedW w o ∧ wal.ExistFalseOk o ∧ (∀ d, o = some d → walNoSaveD d) ∧ (ic.1 ≠ W64 0 → o ≠ none)⌝ ∗
-      (⌜o = none⌝ ∨ WalFs.walCleanI a.dir i ∨ ⌜walWinTag ic w o⌝))
+      (⌜o = none⌝ ∨ WalFs.walCleanI a.dir i ∨ (⌜walWinTag ic w o⌝ ∗ walPreLone a)))
   | false => iprop(⌜w = .made (walMetaEnc ic.1 ic.2) [] 0⌝ ∗
       WalFs.walDiskAtI a.dir i (walDurFresh (walMetaEnc ic.1 ic.2)) ∗ WalFs.walCleanI a.dir i)
 
@@ -1211,7 +1213,7 @@ theorem walFreshPin_rest (a : WalA GF) (i : Nat) (b : Bool) (ic : w64 × w64) (w
       iframe Hd
       isplitr
       · ipureintro; exact hns
-      icases Hcl with (%hn | #Hcl | %ht)
+      icases Hcl with (%hn | #Hcl | ⟨%ht, #Hpl⟩)
       · ileft; ipureintro; exact hn
       · iright; iexact Hcl
       · exact absurd ht.1 (h2 rfl)
@@ -1220,7 +1222,7 @@ theorem walFreshPin_rest (a : WalA GF) (i : Nat) (b : Bool) (ic : w64 × w64) (w
       isplitr
       · ipureintro; rfl
       ileft
-      icases Hcl with (%hn | Hcl | %ht)
+      icases Hcl with (%hn | Hcl | ⟨%ht, #Hpl⟩)
       · cases hn
       rotate_left
       · exact absurd ht.1 (h2 rfl)
@@ -1246,7 +1248,7 @@ theorem walFreshPin_restW (a : WalA GF) (i : Nat) (b : Bool) (ic : w64 × w64) (
     iintro ⟨%o, Hd, %ho, Hcl⟩
     obtain ⟨hw, -, hns, -⟩ := ho
     rcases hw with rfl | ⟨md, d, rfl, rfl, hmd⟩
-    · icases Hcl with (%hn | #Hcl | %ht)
+    · icases Hcl with (%hn | #Hcl | ⟨%ht, #Hpl⟩)
       · ileft
         unfold walRepC
         dsimp only
@@ -1268,12 +1270,13 @@ theorem walFreshPin_restW (a : WalA GF) (i : Nat) (b : Bool) (ic : w64 × w64) (
         subst hd'
         ihave Hd : WalFs.walDiskAtI a.dir i d' $$ [Hd]
         · iunfold WalFs.walDiskAtI; iexact Hd
-        icases walUnnAt_of a i d' (hns d' rfl) hn $$ Hd with ⟨%id, %cid, Hu⟩
+        icases walUnnAt_of a i d' (hns d' rfl) hn $$ [Hd] with ⟨%id, %cid, Hu⟩
+        · iframe Hd; unfold walPreLoneC; ileft; iexact Hpl
         unfold walUnnPE walUnnP
         iexists id, cid
         iframe Hu
         ipureintro; rfl
-    · icases Hcl with (%hn | #Hcl | %ht)
+    · icases Hcl with (%hn | #Hcl | ⟨%ht, #Hpl⟩)
       · cases hn
       · ileft
         unfold walRepC
@@ -1294,6 +1297,7 @@ theorem walFreshPin_restW (a : WalA GF) (i : Nat) (b : Bool) (ic : w64 × w64) (
         obtain ⟨-, -, d', hd', hn⟩ := ht
         cases hd'
         iexists d
+        iframe Hpl
         isplitl [Hd]
         · iunfold WalFs.walDiskAtI; iexact Hd
         ipureintro; exact ⟨hns d rfl, hmd, hn⟩

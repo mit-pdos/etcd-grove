@@ -493,7 +493,7 @@ theorem walWh_vse (hT : wal.ValidSnapshotEntries.tornLawF.law (GF := GF)) [go.Ba
   obtain ⟨harm, hfr⟩ := hah
   iapply (wp_notCrashed_acc _ _ rfl)
   iintro Hnc
-  imod walTornIds a X γw γk γhw γhw2 γnm γds γtw w i t ic .handle harm hfr $$ [Hw Hnc] with ⟨Hnc, Hw, %hids⟩
+  imod walTornIds a X γw γk γhw γhw2 γnm γds γtw w i t ic .handle harm hfr $$ [Hw Hnc] with ⟨Hnc, Hw, %hids, #Hpl⟩
   · iframe Hs Ht Hw Hnc
   imodintro
   iframe Hnc
@@ -502,10 +502,12 @@ theorem walWh_vse (hT : wal.ValidSnapshotEntries.tornLawF.law (GF := GF)) [go.Ba
   icases walAreaHeld_facts a 1 $$ Hheld with ⟨Hheld, %hfa⟩
   obtain ⟨hia, hca, hP⟩ := hfa
   ihave #Hlent := walStoreLentF a X γw γk γhw γhw2 γnm γds γtw w i t ic hfr $$ Hs Ht
+  iunfold walPreLone at Hpl
+  icases Hpl with ⟨%H0, #Hp0, %hH0⟩
   wp_apply (hT walStoreN (walTWt γw γk γhw γhw2 w i t ic) (walTRows a γnm γds w i t ic) walTRowsP .handle lg a i id cid
-      EtcdGrove.walFresh 1 cfg.DataDir' had hia hca hP walStoreN_sub_walAuMask
+      EtcdGrove.walFresh 1 cfg.DataDir' H0 had hia hca hP walStoreN_sub_walAuMask
       (walRowUnl_mono (walTRows a γnm γds w i t ic) a i _ _ .handle (fun d h => h.1)
-        (walTRows_unl a γnm γds w i t ic .handle id cid harm hids)))
+        (walTRows_unl a γnm γds w i t ic .handle id cid harm hids)) hH0)
     $$ [Hfh Hw Hheld] as %sl %err ⟨Hheld, Hfh, Hw, Hres⟩
   · iframe; iframe #
   iapply HΦ
@@ -600,7 +602,7 @@ theorem walHaveTornW
   obtain ⟨harm, hfr⟩ := hah
   iapply (wp_notCrashed_acc _ _ rfl)
   iintro Hnc
-  imod walTornIds a X γw γk γhw γhw2 γnm γds γtw w i t ic .handle harm hfr $$ [Hw Hnc] with ⟨Hnc, Hw, %hids⟩
+  imod walTornIds a X γw γk γhw γhw2 γnm γds γtw w i t ic .handle harm hfr $$ [Hw Hnc] with ⟨Hnc, Hw, %hids, -⟩
   · iframe Hs Ht Hw Hnc
   imodintro
   iframe Hnc

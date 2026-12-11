@@ -280,7 +280,7 @@ theorem walRepC_row (h : WalH GF) (w : WalAbs) (k : WalFresh) (hk : w.fresh? = s
     isplitl [Hcl]; · iexact Hcl
     ileft; ipureintro; rfl
   · simp only [walRepC]
-    iintro ⟨#Hd0, %hm, (⟨%i, %d0, Hd, #Hcl, %hnd⟩ | ⟨%i, %σ, %id, %cid, Hf, %hmd⟩)⟩
+    iintro ⟨#Hd0, %hm, (⟨%i, %d0, Hd, #Hcl, %hnd⟩ | ⟨%i, %σ, %id, %cid, Hf, %hmd, #Hpl⟩)⟩
     · iunfold compRowU
       ileft
       iexists false, i, some d0
@@ -294,7 +294,7 @@ theorem walRepC_row (h : WalH GF) (w : WalAbs) (k : WalFresh) (hk : w.fresh? = s
       iexists md
       isplitr; · iexact Hd0
       iexists i, σ, id, cid
-      iframe Hf; ipureintro; exact hmd
+      iframe Hf Hpl; ipureintro; exact hmd
   · exfalso
     cases m with
     | zero =>
@@ -332,7 +332,7 @@ theorem walFreshK_row (h : WalH GF) (γk γhw γnm γds : GName) (w : WalAbs)
       iunfold Perennial.EtcdGrove.Robust.walMintedAt at Hm
       icases Hm with ⟨-, #Hn⟩
       isimp only [Perennial.EtcdGrove.Robust.walRestAt, Perennial.EtcdGrove.Robust.walNilAt] at Hc
-      icases Hc with ⟨-, (⟨%d0, Hd, #Hcl, %hnd⟩ | ⟨%σ, %id, %cid, Hf, %hmd⟩)⟩
+      icases Hc with ⟨-, (⟨%d0, Hd, #Hcl, %hnd⟩ | ⟨%σ, %id, %cid, Hf, %hmd, #Hpl⟩)⟩
       · ileft
         iunfold compRowU
         ileft
@@ -349,7 +349,7 @@ theorem walFreshK_row (h : WalH GF) (γk γhw γnm γds : GName) (w : WalAbs)
         iexists md
         isplitr; · iexact Hd0
         iexists i, σ, id, cid
-        iframe Hf; ipureintro; exact hmd
+        iframe Hf Hpl; ipureintro; exact hmd
   · iframe Ht
     icases Perennial.EtcdGrove.Robust.walFreshPin_restW h.toWalA i b ic w $$ Hc with (Hc | ⟨%md, %hw, Hc⟩ | Hc)
     · ileft
@@ -385,7 +385,7 @@ theorem mintedRest_rowN (h : WalH GF) (i : Nat) (w : WalAbs) (hw : ∃ md, w = .
   obtain ⟨md, rfl⟩ := hw
   iintro ⟨#Hd0, #Hn, Hc⟩
   isimp only [Perennial.EtcdGrove.Robust.walRestAt, Perennial.EtcdGrove.Robust.walNilAt] at Hc
-  icases Hc with ⟨-, (⟨%d0, Hd, #Hcl, %hnd⟩ | ⟨%σ, %id, %cid, Hf, %hmd⟩)⟩
+  icases Hc with ⟨-, (⟨%d0, Hd, #Hcl, %hnd⟩ | ⟨%σ, %id, %cid, Hf, %hmd, #Hpl⟩)⟩
   · iunfold compRowUN
     ileft
     iexists i, some d0
@@ -400,7 +400,7 @@ theorem mintedRest_rowN (h : WalH GF) (i : Nat) (w : WalAbs) (hw : ∃ md, w = .
     iexists md
     isplitr; · iexact Hd0
     iexists i, σ, id, cid
-    iframe Hf; ipureintro; exact hmd
+    iframe Hf Hpl; ipureintro; exact hmd
 
 /-- (F12 T6, F2; #84 7579284874) **The fresh store with the boot's named mark and the backend-removed flag unshot is a
 named row**: the unminted mark (unpinned, probed) is refuted by the mark (`walNoNamedG_mark`); every pin by

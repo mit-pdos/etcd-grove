@@ -1499,6 +1499,54 @@ theorem walPreH_crash (dir : GoString) (i : Nat) (d : WalDur) :
   rw [hle.1]
   iexact Hor
 
+/-- (#92 D22 part 3, item 6, the `(2, 0)` arm) **`walDiskAt_crash_any_keep0` with the new generation's pre-crash
+history**: a WAL with nothing asked of it (named or not) is dropped (unnamed) or kept at the new generation's
+incarnation `0`, and when kept, the new generation's element `walPreH` for `dir` is the WAL's history at the crash,
+`[]`, or the old generation's element (`walCrashPre`, as `walPreH_crash` gives it for a named WAL, survival read off the
+crash instead of `walNamed`). -/
+theorem walDiskAt_crash_any_keep0_pre (dir : GoString) (i : Nat) (d : WalDur) :
+    ⊢@{IProp GF} walCrashWal W W' -∗
+      walDiskAtI (W := W) dir i d -∗
+      walDiskAtI (W := W) dir i d ∗ ((walAbsentI (W := W') dir 0 ∗ ⌜d.named = false⌝) ∨
+        ∃ (I : List (WalOpG WalEnt)) (k : Nat), ⌜walImg d.H 0 I ∧ k ≤ min d.pur I.length⌝ ∗
+          walDiskAtI (W := W') dir 0 { d with H := I, cut := k, unl := min d.unl I.length, pur := min d.pur I.length } ∗
+          ∃ H0, walPreH (W := W') dir H0 ∗ (⌜H0 = d.H ∨ H0 = []⌝ ∨ walPreH (W := W) dir H0)) := by
+  unfold walCrashWal walCrashPre walDiskAtI walAbsentI walDirIsI
+  iintro ⟨%s, %s', %hc, HG, HM', HI', #Hp', -, ⟨%P, %Lo, -, %hP, #Hbox⟩⟩ ⟨%M, %Iv, HM, HI, %HMd, %hi⟩
+  icases walOwn_agree (W := W) s M $$ HG HM with %HMs
+  obtain ⟨dr, hdr, hle⟩ := walDiskAt_crash_real HMd HMs
+  have hcw := hc.1.2.2.1
+  isplitl [HM HI]
+  · iexists M, Iv; iframe HM HI; ipureintro; exact ⟨HMd, hi⟩
+  rcases hcw dir dr hdr with ⟨hnf, hnone⟩ | ⟨I, k, hI, hk, hs'⟩
+  · ileft
+    isplitl [HM' HI']
+    · iexists (raiseM s').wal, ∅; iframe HM' HI'; ipureintro; rw [raiseM_lookup, hnone]
+      exact ⟨trivial, incOf_empty dir⟩
+    · ipureintro
+      cases hdn : d.named
+      · rfl
+      · rw [hle.2.2.2.2.2.2.2 hdn] at hnf; cases hnf
+  have hds : s.wal !! dir = some dr ∧ (s'.wal !! dir).isSome := ⟨hdr, by rw [hs']; rfl⟩
+  ihave ⟨%H0, #Hh, Hor⟩ := Hbox $$ %dir %dr %hds
+  obtain ⟨j, -, hj2, hj3⟩ := hI
+  iright
+  iexists I, k
+  isplitr
+  · ipureintro
+    refine ⟨⟨j, Nat.zero_le _, ?_, ?_⟩, ?_⟩
+    · rw [hle.1]; exact hj2
+    · rw [hle.1]; exact hj3
+    · rw [hle.2.2.1]; exact hk
+  isplitl [HM' HI']
+  · iexists (raiseM s').wal, ∅; iframe HM' HI'; ipureintro
+    exact ⟨by rw [raiseM_lookup, hs']; exact walDurLe_trans (walDurLe_crash hle) (walDurLe_raise _),
+      incOf_empty dir⟩
+  iexists H0
+  iframe Hh
+  rw [hle.1]
+  iexact Hor
+
 /-- (B4 S20, 2026-12-04) **A named WAL survives a crash**: `walDiskAt_crash_keep` at the synced bound `0`, which
 `walNamed` gives (`0 ≤ d.m`), so the WAL in `dir` is present at the new generation, with an image of its history. -/
 theorem walDiskAt_crash_named_keep (dir : GoString) (i : Nat) (d : WalDur) :
