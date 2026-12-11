@@ -32865,3 +32865,23 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   Its comp-level producer is open (n4b, `I_comp_boot_image`, proving-2; notes/hsc-laws.md). No axiom names `bootRestartS`.
 - **Decision:** posted by the lead as a caller obligation (#92 7618284017); E OK (#92 7618348539): source proving-2's n4b,
   E prefers option (c).
+### 2026-12-11 #92 n4b (route (c)): the comp-level source of `walDanglingValid … o.Hs` (branch `robust-n4b-dangle/2026-12-11`)
+- **Spec:** `compDiskI` (CompRealize), `walBootR.law`, `memBootR.law`, `compK`'s `.crashed` dir (RestartComp),
+  arm (i)'s tie in `compSrvCrash.law`/`compSrvBorn.law`/S0's `s0Arms`, `compCrashLent.law` (CompLaws).
+- **Defect:** `bootRestartS.kept`/`.recover`'s pre takes `walDanglingValid γ.cl (γ.snapLoc id) o.Hs` (the previous entry),
+  and no comp-level row produces it. `o.Hs` is the history `walBootR.law` pins at, the one hidden in `walRepC`'s saved
+  arm, so a row beside `walRepC` cannot name it. The crash's source, `rnDurK_crash.law`'s row, is at `γn.snapLoc id`,
+  and arm (i) ties only `γn.cl` to the member's.
+- **Evidence:** WalStoreCrash.lean:67 (`walRepC`'s saved arm, `∃ Hs`); CompCrashBorn.lean:261 (rnDurK's row dropped);
+  CompLaws.lean:270 (arm (i): `γn.cl = C.γ.cl` only); Go at ffcd2bf6: raft.go:269 `SaveSnap` before :276 `Save`. A
+  spec/proof gap, not an etcd bug.
+- **Change:** (T1) `compDiskI`'s `walRepC a w` ↦ `walRepCD a (walDanglingValid C.γ.cl (C.γ.snapLoc id)) w` (`walRepC` whose
+  saved arm also holds `Pd Hs`; `walRepCD_C` drops it). (T2) `walBootR.law` gains `Pd : WalHist → IProp`, pre
+  `walRepCD a Pd w`, post `Pd o.Hs`. (T3) `memBootR.law`'s pre gains `walDanglingValid C.γ.cl (C.γ.snapLoc id) n.o.Hs`.
+  (T4) `compK`'s `.crashed` dir gains `walDanglingValid γ.cl (γ.snapLoc id) n.o.Hs` (for `bootRestartS`'s pre). (T5) arm
+  (i)'s tie gains `γn.snapLoc id = C.γ.snapLoc id`. (T6) `compCrashLent.law` gains that premise. Polarity: T1 stronger
+  for the crash laws' posts (`compCrashPreRaft.law`, `compCrashLent.law` owe the row: B-ii's follow-up, `compArmII`
+  carrying it, proposed in `/shared/tmp/ps2/n4b/DESIGN.md`); T2 stronger post at a weaker pre's shape (its discharge
+  pins the same `Hs`); T3, T6 weaker; T4 stronger for `memBootR.law`'s discharger (from T3); T5 stronger for arm (i)'s
+  writer (CompLendFresh: compK's `Ln` tie and `compIdsK`). No axiom.
+- **Decision:** posted to E on #84 (awaiting).
