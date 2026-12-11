@@ -32856,3 +32856,27 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   `hNoWal`'s update (`KBrekey0`, then γuk shot); the instance's `Fx` gains `(dataUkShot g ∨ ⌜d.db.getD ∅ = ∅⌝)`. No axiom
   or law weakens.
 - **Decision:** posted (#92 7614522950); E OK (#92 7614541191).
+
+### 2026-12-11 #92 R1′ (the found-directory leftover booted into the made-row `.first` arm)
+- **Spec:** `dataDirs`, `dataDirsF` (DataRep; inside `dataBodyAt .first/.opened/.moved`, `dataRep`, `isDataStore`);
+  `dataMemberIdle`'s snap arm (inside `dataIdleFresh`, the member invariant's not-born arm); `dataBodyAt .first` (its
+  `∨ dataFirstLeft` disjunct); `dataCodeFS` (inside `dataCodeF`, `BtFData.ok.hFd`'s premise).
+- **Defect:** a first start at a data directory a crashed one left with `member/snap` made boots into `dataFirstLeft`,
+  which has no rows: the crash put the spine's `.only [member]`/`.only [snap]` claims into the snapshot directory's raw
+  path (`dataSnapOpen`, DataCrash:1690-1755), so no `DirCl` row describes the directories. Every step after the snapshot
+  step (hNoWal's re-key, `Exist`, the removal, the open, and the open's `.opened`/`.moved` arms, which hold `dataDirs`,
+  DataRep:2484-2496) would need a parallel spine form, and the touches cannot tell the body's arms apart (code's spine
+  side holds no `γdr` half).
+- **Evidence:** Go (ffcd2bf6) server/etcdserver/bootstrap.go:63-102: `TouchDirAll(DataDir)`, `TouchDirAll(MemberDir)`,
+  `bootstrapSnapshot` (`TouchDirAll(SnapDir)`, :243, on the existing directory), then `wal.Exist` and `bootstrapBackend`
+  at the leftover `member/snap/db`. A proof gap (representation), not an etcd bug.
+- **Change:** (i) `dataDirs`/`dataDirsF`: `cd.own jd ½` and the member claims become `dataRowOwn ms jd cd` (at a made row
+  the `.only [x]` claims of `jd`/`jm` at some own fraction, `DirCl.ownX`; else as before): weaker body. (ii)
+  `dataMemberIdle`'s snap arm gains a quarter of `jd`'s `.only [member]` and `jm`'s `.only [snap]` claims (settled, the
+  spine's records), the snapshot directory's path taking the other quarter (`dirR` is `∃ q`): stronger idle, its
+  producers the pre-birth crashes (`dataSnapOpen`). (iii) `dataBodyAt .first` drops `∨ dataFirstLeft`;
+  `dataFirstLeft`/`dataLeftHalves` deleted; `dataBootF_snapLeft` boots the first arm at the made row. (iv) `dataCodeFS`
+  gains code's half of `γdr` at that made row and half of the claim on `db` with the snapshot directory's path and a
+  share of its call permission: stronger code side (`hFd`'s premise: the caller, `dataBootF`, supplies it). No `.law` or
+  axiom text changes.
+- **Decision:** posted by the hSC lead; coordinator-E OK (#92 7615873257).
