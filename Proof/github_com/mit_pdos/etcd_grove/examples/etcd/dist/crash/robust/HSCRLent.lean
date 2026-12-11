@@ -88,7 +88,8 @@ def compRKit (L : GooseLocalGS etcdDistGF) (C : MemberCl) (id0 : w64)
   Qa := fun h _ => iprop(s0SW' C id0 walA L n.γs ∗ walHdlPost L n.γhw n.γhw2 h)
   RD := RDr
   Tk := P.Tk
-  Qs := P.Qs
+  -- the handle's area, which `run` states (the lend's producer has it: `compLendR`'s `hh`)
+  Qs := fun i0 h => iprop(P.Qs i0 h ∗ ⌜h.toWalA = n.a⌝)
   Rm := dataRmG (hG := ⟨G, atCtx L⟩) N.c n.g
 
 /-- (P-HSC 3) **`bootRestartS` gives `bootstrap`'s lent contract at the kit**: the restart image's start point is the
@@ -122,8 +123,8 @@ abbrev compRKit.law (L : GooseLocalGS etcdDistGF) (C : MemberCl) (id0 : w64)
 
 /-- **`hSC` at a lent restart** (P-HSC's glue): `NewServer.specCaseComp` at `compK … none (.crashed w)` with S0's keep
 slot and writers and the restart contract `bootRestartS`, from `NewServer.wp_proofRLent`'s statement (`hNS`) and the kit
-law (`hK`). WIP (2026-12-11): the body is the glue's proof, in progress; the statement's hypotheses are the definitive
-list (`notes/hsc-laws.md`, rows P-HSC 1-6). -/
+law (`hK`), the image rows' registry (`hReg`) and, in compK's restart contract, the call's compactor off (`⌜retention =
+0⌝`, P-HSC 3f). The hypotheses are the definitive list (`notes/hsc-laws.md`, rows P-HSC 1-7). -/
 theorem specCaseComp_lentRestart (L : GooseLocalGS etcdDistGF)
     (hNS : NewServer.specRLent (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     (C : MemberCl) (id0 : w64) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
@@ -131,13 +132,126 @@ theorem specCaseComp_lentRestart (L : GooseLocalGS etcdDistGF)
     (BtF : IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs → SrvRaft → w64 → Nat →
       (w64 → List GoString) → List (List w8) → IProp etcdDistGF)
     (RDr : IProp etcdDistGF)
-    (hK : compRKit.law L C id0 walA N cl n rows RDr)
+    -- (P-HSC 3a, the registry) the image rows hold the empty storage registry at the call's `γ.reg` beside the rest
+    -- `rowsR` (compK's `.crashed` arm has no registry; `NewServer` and `bootstrap` take it)
+    (rowsR : ImgRowsK etcdDistGF)
+    (hReg : ∀ γ ρ id dd w, rows γ ρ id dd w ⊢ (letI : MemStorReg etcdDistGF := ⟨γ.reg⟩;
+      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; memStorRegAuth (∅ : GMap Loc MemStorNamesRec)) ∗
+      rowsR γ ρ id dd w)
+    (hK : compRKit.law L C id0 walA N cl n rowsR RDr)
     (w : DirImage) :
     NewServer.specCaseComp (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
       (compK (hG := ⟨G, atCtx L⟩) C N cl n (s0SrvK C id0 walA L) rows
-        (fun R cfg U γ id Nb dir w => bootRestartS (hG := ⟨G, atCtx L⟩) R cfg U γ id Nb dir w) BtF
+        (fun R cfg U γ id Nb dir w => iprop(bootRestartS (hG := ⟨G, atCtx L⟩) R cfg U γ id Nb dir w ∗
+          ⌜cfg.AutoCompactionRetention' = W64 0⌝)) BtF
         (s0SW C id0 walA L) (s0SW' C id0 walA L) RDr none) (.crashed w) := by
-  sorry -- WIP (P-HSC, 2026-12-11): the glue's proof over `hNS` and `hK`
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  intro cfg U γ id ρ E₀ Nb γn dir m γl γa R hmode
+  letI : MemStorReg etcdDistGF := ⟨γ.reg⟩
+  iintro %Φ ⟨Henv, Hcfg, Hboot, Htok, Hdir, #Hsrl, Hids, Hkv, Hlease, Hauth, Hnet, HR⟩ HΦ
+  isimp only [compK] at Hboot Hdir
+  icases Hboot with ⟨#Hbt, %hret⟩
+  icases Hdir with ⟨%hpd, ⟨%x, Hvac⟩, Hw, Hf, Hrows, Hsw, #Hctx, Hq, Hpf, Hph⟩
+  obtain ⟨hrn, hns⟩ := hpd
+  icases hReg γ ρ id cfg.DataDir' w $$ Hrows with ⟨Hrauth, Hrows⟩
+  icases envOk_elim $$ Henv with ⟨#Hpkg, #Hcci, %henv⟩
+  obtain ⟨Hvoff, Hbnd, Hrb, Hbuq, Hdisk⟩ := henv
+  iunfold MemberDir.cfgOk at Hcfg
+  icases Hcfg with ⟨%hc1, %hc2, %hc3, %hc4, #Hfg, #Hlcp, #Hzlg, #Hcfgro⟩
+  obtain ⟨Hbco, Hbcf, Hcbl, Hmrb, Hmto, Hrnc, Hmmap, Hfnc, Hdwd, Hnsc, Hfgp⟩ := hc1
+  obtain ⟨Hcb, Hatok, Hlbc⟩ := hc2
+  obtain ⟨HρRaft, Hrule, Hblen, HpU, HfU, HfC⟩ := hc3
+  obtain ⟨HrbN, Hbwb⟩ := hc4
+  icases srvReqIds_elim ρ E₀ id $$ Hids with
+    ⟨%Hpfx, #Hidc, #Hpfxi, #Hidk, #HNZ0, Hids, Hwtok, #Hpmint, #Hrdctx⟩
+  icases kvMember_elim ρ E₀ $$ Hkv with ⟨%hkv, #Hkvinv, Hkvs, Hcok, Hrev, Hrd, Hlw⟩
+  obtain ⟨Hc0, Hch0, Hlog0, HNx0⟩ := hkv
+  ihave Hlslot := lease.lessorFresh_elim γl $$ Hlease
+  ihave Hγa := (MemberDir.namesFresh_true_iff_srv γa).1 $$ Hauth
+  icases rafthttp.memberNet_elim γn (srvNet γ) γ.vs id dir $$ Hnet with ⟨#Hnet, -, %hn⟩
+  obtain ⟨Hγn1, Hγn2, Hdirok, Hrdirs⟩ := hn
+  have Hγn : γn.N = srvNet γ ∧ γn.dir = dir := ⟨Hγn1, Hγn2⟩
+  have hau : ρ.rd.kv.au = false := hmode.1
+  rw [hau] at Hlbc
+  -- the kit, at the custody's names and the vacancy's arm
+  obtain ⟨P, hCtr, hLend, hTk⟩ := hK R cfg U γ id ρ Nb dir w x
+  have h' := hNS cfg U γ id ρ w.ρo E₀ Nb (fun _ => srvFloorFact E₀) γn dir m w.A w.D γl γa R
+    (compRKit L C id0 walA N cl n rowsR RDr P γ ρ id cfg.DataDir' w x)
+    HρRaft hrn Hrule hns Hc0 Hch0 hau hmode.2 Hlog0 Hcbl Hmrb Hmto hret HNx0 Hbnd Hrb HrbN Hblen
+    Hpfx rfl Hfgp Hdirok HpU HfU HfC Hrnc Hrdirs Hatok Hlbc Hbco Hfnc Hdwd Hbwb hTk
+  ihave #HbL := hCtr $$ Hbt
+  ihave Hlend : nsrLendLaw (compRKit L C id0 walA N cl n rowsR RDr P γ ρ id cfg.DataDir' w x) cfg γ id $$ []
+  · iapply hLend
+  ihave HPb : (compRKit L C id0 walA N cl n rowsR RDr P γ ρ id cfg.DataDir' w x).Pb $$
+      [Hvac Hw Hf Hrows Hsw Hq Hpf Hph]
+  · simp only [compRKit, compRPb]
+    iframe Hvac Hw Hf Hrows Hsw Hctx Hq Hpf Hph
+  iapply h' $$ [-HΦ]
+  · isplitl [Hlslot]
+    · iexact Hlslot
+    isplitl [Hγa]
+    · iexact Hγa
+    iframe
+    iframe %Hγn
+    iframe %Hvoff
+    iframe %Hbuq
+    iframe %Hdisk
+    iframe %Hmmap
+    iframe #
+  inext
+  iintro %srv %err ⟨HR, Hpost⟩
+  iapply HΦ
+  iframe HR
+  icases Hpost with (⟨%He, Htok⟩ | ⟨%He, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %at₀, %A', %D', %i0, %h, %Hq,
+    HQa, HQs, Hss, Hwb, Hbuilt, Hsb, Hsv, Hmc, Hrc, Hnm, Htt, Hres, Hlr, #Hcc, #Hao, Hkeep⟩)
+  · ileft
+    isplitr
+    · ipureintro; exact He
+    iframe Htok
+    simp only [compK]
+    itrivial
+  iright
+  isplitr
+  · ipureintro; exact He
+  iframe Htok
+  iexists γA, ci, TM, E, γrn, b, γk, τ, at₀, A', D'
+  obtain ⟨hq1, hq2, hq3, hq4, hwh, -⟩ := Hq
+  have hsk : MemberDir.startKV ρ.rd.kv A' = restartKV ρ.rd.kv A' := by
+    cases A' with
+    | nil => exact (MemberDir.restartKV_nil ρ.rd.kv Hlog0 Hch0).symm
+    | cons _ _ => rfl
+  simp only [compK, MemberDir.srvBuiltSK, MemberDir.srvKeepK, compRKit, NSRLentKit.lent]
+  isplitr
+  · ipureintro; exact ⟨hq1, hq2, hq4, hq3⟩
+  isplitl [Hbuilt]
+  · iexists (P.Tk), (dataRmG N.c n.g)
+    isplitr
+    · ipureintro; exact hTk
+    rw [hsk]
+    iexact Hbuilt
+  isplitl [Hss Hwb Hsb Hsv Hmc Hrc]
+  · iunfold MemberDir.srvServed
+    iframe Hss Hwb Hsb Hsv Hmc Hrc Hcc Hao
+  isplitl [Hnm Htt Hres]
+  · iunfold MemberDir.netUp
+    iframe Hnm Htt
+    iExactEq Hres; rfl
+  isplitl [Hlr]
+  · iunfold MemberDir.srvLeaseRun
+    iframe Hlr
+  isplitl [Hkeep]
+  · iexact Hkeep
+  icases HQa with ⟨Hsw', Hhp⟩
+  icases HQs with ⟨-, %hh⟩
+  iframe Hsw'
+  iexists h
+  isplitl [Hhp]
+  · iunfold walHdlPost at Hhp
+    iunfold Perennial.EtcdGrove.Robust.walHdlCur
+    icases Hhp with (⟨#HS, -, Hq⟩ | ⟨%h0, #HS0, #HS⟩)
+    · ileft; iframe HS Hq
+    · iright; iexists h0; iframe HS0 HS
+  ipureintro; exact hh
 
 end lentR
 
