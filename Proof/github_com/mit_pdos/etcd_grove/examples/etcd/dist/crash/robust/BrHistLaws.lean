@@ -53,10 +53,12 @@ theorem catchUpHS_bootFix (S : RaftState) (hs : HardStateM) (ci : Nat) (i t rt :
   have hTe : (raftBootFix S ci t rt).term =
       (if uint.Z S.term < uint.Z (if uint.Z t ≤ uint.Z rt then rt else t) then
         (if uint.Z t ≤ uint.Z rt then rt else t) else S.term) := by
-    unfold raftBootFix; dsimp only; split_ifs <;> rfl
+    unfold raftBootFix; dsimp only
+    by_cases hp : plogTermAt S.base S.ents (W64 ↑ci) = some t <;> simp [hp]
   have hVe : (raftBootFix S ci t rt).vote =
       (if uint.Z S.term < uint.Z (if uint.Z t ≤ uint.Z rt then rt else t) then W64 0 else S.vote) := by
-    unfold raftBootFix; dsimp only; split_ifs <;> rfl
+    unfold raftBootFix; dsimp only
+    by_cases hp : plogTermAt S.base S.ents (W64 ↑ci) = some t <;> simp [hp]
   rw [hTe, hVe]
   unfold catchUpHS
   rw [hT, hV]
@@ -220,10 +222,11 @@ theorem brRec_newTie (cl : Cluster) (S : RaftState) (σ : StorContents) (Ho : Wa
       (catchUpHS_ne σ.hs i t rt hpos) hlive] at hr
     obtain rfl := Option.some.inj hr
     have hA := plog_of_catchUpInLog hold hin
-    have hb1 : σ.b < uint.nat i := hin.1
+    have hb1 : uint.nat σ.base.index' < uint.nat i := hin.1
+    have hbase : uint.Z S.base.index' < (uint.nat i : Int) := by word
     iright
     iapply (bootFixOf_catchupA cl S σ l (uint.nat i) e (catchUpHS σ.hs i t rt) rt c hpos hci64 hl
-      (by omega) (by rw [hiW, het]; exact hA) hc hin.2.1 hle' hrt
+      hbase (by rw [hiW, het]; exact hA) hc hin.2.1 hle' hrt
       ⟨by rw [catchUpHS_commit, hiW], by rw [het]; exact hst.1, by rw [het]; exact hst.2⟩) $$ Hci Hl Hct
   · -- case (B)'s snapshot record: the read unchanged
     subst hHc hop
@@ -239,13 +242,14 @@ theorem brRec_newTie (cl : Cluster) (S : RaftState) (σ : StorContents) (Ho : Wa
     obtain rfl := Option.some.inj hr
     have hst := catchUpHS_bootFix S σ.hs (uint.nat (catchUpMeta cs i t).Index') i t rt hold.2.2.2.1
       hold.2.2.2.2.1
-    have hbase : uint.Z S.base.index' < uint.nat i := by omega
+    have hb2 : uint.nat σ.base.index' < uint.nat i := by rw [← hσb]; omega
+    have hbase : uint.Z S.base.index' < uint.nat i := by word
     have hB : plogTermAt S.base S.ents (catchUpMeta cs i t).Index' ≠ some (catchUpMeta cs i t).Term' := by
       rw [hmI, hmT]
       intro h
       apply hnin
-      apply catchUpInLog_of_plog (by omega)
-      rw [plogTermAt_of_storageHolds hold i (by omega)]
+      apply catchUpInLog_of_plog (by rw [hσb]; exact hb2)
+      rw [plogTermAt_of_storageHolds hold i (by word)]
       exact h
     ihave %hcB0 := brSView_bootFixB_commit cl S l (uint.nat i) e hpos hl hbase $$ [HSv Hl]
     · isplitl []
@@ -254,7 +258,8 @@ theorem brRec_newTie (cl : Cluster) (S : RaftState) (σ : StorContents) (Ho : Wa
     have hcB : uint.nat S.commit < uint.nat (catchUpMeta cs i t).Index' := by
       rw [hmI]; apply hcB0; rw [hiW, het, ← hmI, ← hmT]; exact hB
     iunfold brRecTie at Htie
-    ihave #HV := Htie $$ %cs %⟨hc, hnin, hcs⟩
+    have hpv : σ.commit < uint.nat i ∧ ¬ catchUpInLogσ σ (uint.nat i) t ∧ v3ConfStateIs D cs := ⟨hc, hnin, hcs⟩
+    ihave #HV := Htie $$ %cs %hpv
     iright
     iapply (bootFixOf_catchupB cl S (catchUpMeta cs i t) (catchUpHS σ.hs i t rt) rt c (by rw [hmI]; omega) hB hcB
       (by rw [hmI]; exact hle') hrt ⟨by rw [catchUpHS_commit], hst.1, hst.2⟩) $$ HV Hct
@@ -274,6 +279,7 @@ theorem brHInv_recAU (cl : Cluster) (S : RaftState) (h : WalH GF) (γH γtk : GN
   unfold atomic_acc
   ihave #HI' := HI
   iunfold brHInv at HI'
+  iunfold brHBody at HI'
   imod inv_acc hsub $$ HI' with ⟨Hb, Hclose⟩
   icases Hb with (⟨%Hs, %m1, >HH, >Hv1, >Hlb, >%hp1, Htie⟩ | ⟨>Htk, %Hs1, %Hs2, %m1, %m2, >Hv1, >Hv2⟩)
   rotate_left
@@ -319,8 +325,9 @@ theorem brHInv_recAU (cl : Cluster) (S : RaftState) (h : WalH GF) (γH γtk : GN
       isplitr
       · ipureintro; exact hok'
       iapply (brTie_snoc cl S Hc op m0 σ0 hr) $$ Htie Hn
+    have hHf : Hc = Hc ∧ walHistFacts h (Hc ++ [op]) := ⟨rfl, hf⟩
     imodintro
-    iapply Hw $$ %Hc %⟨rfl, hf⟩ Hv HP
+    iapply Hw $$ %Hc %hHf Hv HP
 
 /-- **(peek)'s update inside `brHN`** (the identity, at the history code's view names). -/
 theorem brHInv_peekAU (cl : Cluster) (S : RaftState) (h : WalH GF) (γH γtk : GName) (Hc : WalHist) (m0 : Nat)
@@ -333,6 +340,7 @@ theorem brHInv_peekAU (cl : Cluster) (S : RaftState) (h : WalH GF) (γH γtk : G
   unfold atomic_acc
   ihave #HI' := HI
   iunfold brHInv at HI'
+  iunfold brHBody at HI'
   imod inv_acc hsub $$ HI' with ⟨Hb, Hclose⟩
   icases Hb with (⟨%Hs, %m1, >HH, >Hv1, >Hlb, >%hp1, Htie⟩ | ⟨>Htk, %Hs1, %Hs2, %m1, %m2, >Hv1, >Hv2⟩)
   rotate_left
@@ -406,11 +414,12 @@ theorem brSlotAcc_walHistLaws (cl : Cluster) (Ns : Namespace) (a : WalA GF) (γh
       walHistLaws Ns a γhw γhw2 Ho cl σ i t D iprop(Br .closed ∗ £ 1) (fun Hs => Br (.shut Hs)) (brQa cl σ Br) := by
   iintro ⟨⟨#Hop, #Hse, #Hcl, #Hre⟩, #Htie, #Hp⟩
   have hH0 : walRead (walRestartHist Ho) = some σ := by rw [walRead_restartHist]; exact hσ
+  have hE : (↑Ns : CoPset) ⊆ ⊤ ∧ (↑srvClusterN : CoPset) ⊆ ⊤ \ ↑Ns := ⟨CoPset.subseteq_top, hClu⟩
   unfold walHistLaws
   isplitr
   · -- (open)
     iintro !> ⟨HBr, Hlc⟩ Hnc
-    imod Hop $$ %⊤ %⟨CoPset.subseteq_top, hClu⟩ HBr Hlc Hnc with ⟨Hnc, Hq, Hk⟩
+    imod Hop $$ %⊤ %hE HBr Hlc Hnc with ⟨Hnc, Hq, Hk⟩
     imodintro
     iframe Hnc Hq
     iintro %h %Hs0 %hp HS Hkp HH Hsy
@@ -428,7 +437,8 @@ theorem brSlotAcc_walHistLaws (cl : Cluster) (Ns : Namespace) (a : WalA GF) (γh
     iintro !> %h %Hc %ha HQ HS Hp2 Hnc
     iunfold brQa at HQ
     icases HQ with ⟨%γH, %m0, %S, %γtk, HBr, Hv, #HI, #HSv, Hcr⟩
-    imod Hse $$ %⊤ %h %γH %⟨CoPset.subseteq_top, ha⟩ HBr HS Hp2 Hnc with ⟨Hnc, Hp2, Hq2, Hk⟩
+    have hE2 : (↑Ns : CoPset) ⊆ ⊤ ∧ h.toWalA = a := ⟨CoPset.subseteq_top, ha⟩
+    imod Hse $$ %⊤ %h %γH %hE2 HBr HS Hp2 Hnc with ⟨Hnc, Hp2, Hq2, Hk⟩
     imodintro
     iframe Hnc Hp2 Hq2
     iintro HS2
@@ -498,14 +508,16 @@ theorem brSlotAcc_walHistLaws (cl : Cluster) (Ns : Namespace) (a : WalA GF) (γh
     iintro !> %h %Hc %ha HQ HS Hp2 Hsy Hlc Hnc
     iunfold brQa at HQ
     icases HQ with ⟨%γH, %m0, %S, %γtk, HBr, Hv, -, -, -⟩
-    iapply (Hcl $$ %⊤ %h %γH %Hc %m0 %⟨CoPset.subseteq_top, hBN, ha⟩ HBr Hv HS Hp2 Hsy Hlc Hnc)
+    have hE3 : (↑Ns : CoPset) ⊆ ⊤ ∧ (↑brHN : CoPset) ⊆ ⊤ \ ↑Ns ∧ h.toWalA = a := ⟨CoPset.subseteq_top, hBN, ha⟩
+    iapply (Hcl $$ %⊤ %h %γH %Hc %m0 %hE3 HBr Hv HS Hp2 Hsy Hlc Hnc)
   · -- (reopen)
     iintro !> %Hs HBr Hlc Hnc
-    imod Hre $$ %⊤ %Hs %⟨CoPset.subseteq_top, hClu⟩ HBr Hlc Hnc with ⟨Hnc, Hq2, Hold, Hk⟩
+    imod Hre $$ %⊤ %Hs %hE HBr Hlc Hnc with ⟨Hnc, Hq2, Hold, Hk⟩
     imodintro
     iframe Hnc Hq2 Hold
     iintro %h %Hs0 %hp HS Hkp HH Hsy
-    imod Hk $$ %h %Hs0 %⟨hp.1, hp.2.1, hp.2.2.1⟩ HS Hkp HH Hsy with ⟨%γH, HBr, Hv, %S, %γtk, #HI, #HSv⟩
+    have hp' : h.toWalA = a ∧ walRead Hs0 = walRead Hs ∧ walOkFrom Hs0.length Hs0 := ⟨hp.1, hp.2.1, hp.2.2.1⟩
+    imod Hk $$ %h %Hs0 %hp' HS Hkp HH Hsy with ⟨%γH, HBr, Hv, %S, %γtk, #HI, #HSv⟩
     imodintro
     iunfold brQa
     iexists γH, Hs0.length, S, γtk
