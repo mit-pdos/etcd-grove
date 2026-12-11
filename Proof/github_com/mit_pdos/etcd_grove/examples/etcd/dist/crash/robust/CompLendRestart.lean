@@ -260,13 +260,14 @@ def s0RdR (C : MemberCl) (id : w64) (L : GooseLocalGS etcdDistGF) (n : CompRN et
 under the later and put back, the slot closed unchanged. -/
 theorem compLendReadR (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
     (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF) (S : RaftState) (σ : StorContents)
-    (h : WalH etcdDistGF) (γH : GName) (Hs : WalHist) (x : CrashNames) :
+    (h : WalH etcdDistGF) (γH : GName) (Hs : WalHist) (x : CrashNames) (γr : SrvRaft) (hγ : γr.cl = C.γ.cl) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-    ⊢ s0SrvK C id walA L N n -∗ □ rnLendReadR C.γ id S (s0RdR C id L n S σ h γH Hs x) := by
+    ⊢ s0SrvK C id walA L N n -∗ □ rnLendReadR γr id S (s0RdR C id L n S σ h γH Hs x) := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   iintro #Hsl
-  imodintro
   iunfold rnLendReadR
+  rw [hγ]
+  imodintro
   iintro Hr Hnc
   unfold s0RdR
   icases Hr with ⟨Hlc, Hph, Hr⟩
@@ -322,15 +323,17 @@ with both halves (code's back as `s0SW'`). -/
 theorem compLendGiveR (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
     (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF) (S : RaftState) (σ : StorContents)
     (h : WalH etcdDistGF) (γH : GName) (Hs : WalHist) (v : WalView) (x : CrashNames) (sd : w64 → IProp etcdDistGF)
-    (hwa : walA L n.a) (hh : h.toWalA = n.a) :
-    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; letI := srvStor (GF := etcdDistGF) C.γ;
+    (hwa : walA L n.a) (hh : h.toWalA = n.a) (γr : SrvRaft) (hγ : γr.cl = C.γ.cl)
+    (hsl : γr.snapLoc id = C.γ.snapLoc id) :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; letI := srvStor (GF := etcdDistGF) γr;
     ⊢ s0SrvK C id walA L N n -∗ s0RdR C id L n S σ h γH Hs x -∗
-      |NC={⊤, ∅}=> ▷ raftState C.γ.cl id S ∗ ▷ rnRestartWal C.γ.cl (C.γ.snapLoc id) h σ ∗
+      |NC={⊤, ∅}=> ▷ raftState γr.cl id S ∗ ▷ rnRestartWal γr.cl (γr.snapLoc id) h σ ∗
         ∀ νk : WalNamesK etcdDistGF, ⌜νk.x = x ∧ νk.sd = sd ∧ νk.ν.h = h⌝ -∗
-          rnDurInvK C.γ id νk h -∗ rnWalViewKF νk (v, none) false -∗ token νk.tk -∗ token νk.ν.stop ={∅, ⊤}=∗
+          rnDurInvK γr id νk h -∗ rnWalViewKF νk (v, none) false -∗ token νk.tk -∗ token νk.ν.stop ={∅, ⊤}=∗
           rnWalViewKF νk (v, none) false ∗ s0SW' C id walA L n.γs ∗ walHdlPost L n.γhw n.γhw2 h := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  letI := srvStor (GF := etcdDistGF) C.γ
+  letI := srvStor (GF := etcdDistGF) γr
+  rw [hγ, hsl]
   iintro #Hsl Hr Hnc
   unfold s0RdR
   icases Hr with ⟨Hlc, Hph, Hbc, #Hmc, #Hbg, Hhp, ⟨%m0c, Hvc⟩, #Hlb, %hfacts, #Hdv⟩
@@ -399,10 +402,10 @@ theorem compLendGiveR (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF 
     iframe Hp
     dsimp only
     unfold s0Arm1
-    iexists C.γ, νk, h
+    iexists γr, νk, h
     isplitr
     · ipureintro
-      refine ⟨rfl, ?_⟩
+      refine ⟨hγ, ?_⟩
       rw [ha']; exact hwa
     isplitr
     · ipureintro; exact ha'
@@ -410,7 +413,7 @@ theorem compLendGiveR (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF 
     isplitl [Htk Htk' Hstop]
     · iunfold srvDurKeep
       iframe Hdur Htk' Hstop
-      rw [Hνk.1]; iexact Htk
+      rw [Hνk.1, hγ]; iexact Htk
     iframe Hwk
     ileft; iexact Hbg
   imodintro
@@ -420,23 +423,24 @@ theorem compLendGiveR (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF 
 
 /-- (#92 P-SlotR; E OK 7615765770, 7615988469, 7616101108) **The restart lend at the slot** (`newRaftNode`'s
 `rnBootWal … (some l) (.restart …)` lend, S1's `rnRestartLendK`): the run's keep slot `s0SrvK … n` at arm (ii) makes
-the lend at raft's names `γr = C.γ`, the boot's state `S`, records `σ`, view `v`, handle `h` (of the area `n.a`) and the
+the lend at raft's names `γr` (the member's cluster and snapshot location: `γr` may be `{ C.γ with reg := r }`, the
+registry the call's; #92 P-HSC 4's γ tie), the boot's state `S`, records `σ`, view `v`, handle `h` (of the area `n.a`) and the
 arm `x`, its `Qr` code's witness `s0RdR` (`compLendReadR`, `compLendGiveR`), its `Qa νk` the loop's half of the view at
 `v` (not fresh), code's phase half at `.raft` (`s0SW'`) and code's handle back. -/
 theorem compLendR (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
     (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF) (γr : SrvRaft) (S : RaftState)
     (σ : StorContents) (h : WalH etcdDistGF) (γH : GName) (Hs : WalHist) (v : WalView) (x : CrashNames)
-    (sd : w64 → IProp etcdDistGF) (hγ : γr = C.γ) (hwa : walA L n.a) (hh : h.toWalA = n.a) :
+    (sd : w64 → IProp etcdDistGF) (hγ : γr.cl = C.γ.cl) (hsl : γr.snapLoc id = C.γ.snapLoc id)
+    (hwa : walA L n.a) (hh : h.toWalA = n.a) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
     ⊢ s0SrvK C id walA L N n -∗ s0RdR C id L n S σ h γH Hs x -∗
       rnRestartLendK γr id h σ S v x sd (s0RdR C id L n S σ h γH Hs x)
         (fun νk => iprop(rnWalViewKF νk (v, none) false ∗ s0SW' C id walA L n.γs ∗ walHdlPost L n.γhw n.γhw2 h)) := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  subst hγ
   iintro #Hsl Hr
-  ihave #Hrd := compLendReadR C id walA L N n S σ h γH Hs x $$ Hsl
-  ihave Hgv := compLendGiveR C id walA L N n S σ h γH Hs v x sd hwa hh $$ Hsl
-  iapply rnRestartLendK_of C.γ id h σ S v x sd _ _ $$ Hrd Hgv Hr
+  ihave #Hrd := compLendReadR C id walA L N n S σ h γH Hs x γr hγ $$ Hsl
+  ihave Hgv := compLendGiveR C id walA L N n S σ h γH Hs v x sd hwa hh γr hγ hsl $$ Hsl
+  iapply rnRestartLendK_of γr id h σ S v x sd _ _ $$ Hrd Hgv Hr
 
 end comp
 
