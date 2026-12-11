@@ -1302,6 +1302,11 @@ theorem dataRowOwn_notMade (ms : DataSub) (jd : Ino) (cd : DirCl) (h : DataSub.s
     dataRowOwn (GF := GF) ms jd cd ⊣⊢ cd.own jd (1 : Qp).half := by
   unfold dataRowOwn; rw [h]; simp only [Bool.false_eq_true, ↓reduceIte]; exact .rfl
 
+/-- (#92 R1′) `dataRowOwn` reads only whether the row is made. -/
+theorem dataRowOwn_congr (ms ms' : DataSub) (jd : Ino) (cd : DirCl) (h : DataSub.snapMade ms = DataSub.snapMade ms') :
+    dataRowOwn (GF := GF) ms jd cd ⊣⊢ dataRowOwn ms' jd cd := by
+  unfold dataRowOwn; rw [h]; exact .rfl
+
 /-- **The claims of a first start's directories** (`dataKeepF`'s body without its `db` row, route (A)'s
 `dataSubRowA`): the data directory `dd` a root `jd` of `R` other than the WAL root, the claims in `dataLeftHA`'s shape
 at the commit bound `n` (at some `blank`: the coupling's), the commit bound, the row state `(jd, cd, ms, Dd)` whole;
