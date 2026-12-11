@@ -120,7 +120,7 @@ theorem stop_cleanup_crash (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
     (hAC : auth.authStore.Close.spec (GF := GF) (hG := hG)) :
     stopCleanupImage.specCrash (GF := GF) (hG := hG) := by
   intro L K C rp A Er γg γcx v SP TM cfg dd hM hoff hEr hdisk
-  iintro %Φ ⟨#Hpkg, #Hsrv0, #Hrn, #Hmidr, #Hrf, Hres, Hrest, #Hdd, #Hret0, Hrds, #Hba, Hvac,
+  iintro %Φ ⟨#Hpkg, #Hsrv0, #Hrn, #Hmidr, #Hrf, Hres, Hrest, #Hdd, Hrds, #Hba, Hvac,
     ⟨%S, %σ, Hrst, Hwc, %hσ, #Hbi, #Hσc, #Hdag⟩, #Hpool, #Hsa, Hlc, #Hreg, Hwd⟩ HΦ
   -- the keep's cleanup rows: `Cleanup`'s and the census's parts, the registry, the WAL's directory and area, `L.RD`
   icases srvStop.image_inputsL L C.s cfg C.E C.rn dd $$ [Hrest Hdd] with
@@ -173,9 +173,8 @@ theorem stop_cleanup_crash (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   icases Hcon' with ⟨%stl, %R, #Hstla, #HaInv⟩
   ihave #Hacl := authCloser_of_inv hAC stl R (.on γa) $$ HaInv
   -- the snapshot path's resources at the crash tag `some i0`
-  iunfold srvSnapOwnL at Hso
-  icases Hso with ⟨%γm, %cm, -, -, -, Hsr⟩
-  simp only [srvSnapResL]
+  rw [srvSnapOwnL.eq_2, srvSnapResL.eq_2]
+  icases Hso with ⟨-, Hsr⟩
   icases Hsr with ⟨%i0, %J, %d2, %al2, %dd2, %hd2, #Hsch, Hhalf, -, #Hdd2, Hpath, -, HTk⟩
   have hd2' : d2 = d := srvBkTie_inj d2 d (hd2.symm.trans hBT)
   subst d2
@@ -237,8 +236,7 @@ theorem stop_cleanup_crash (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   -- the census (gap 4)
   iunfold srvRunFieldsAt at Hrf
   icases Hrf with ⟨-, -, -, -, -, -, -, #Hcpa, #Hcpok, -⟩
-  icases srvStop.census_readers hRS C.s C.E cfg v.compactor $$ [Hcsp Hcpa Hret0] with ⟨%hcp, Hcr0⟩
-  · iframe Hcsp Hcpa Hret0
+  ihave Hcr0 := srvStop.census_readers C.s C.E cfg $$ Hcsp
   iunfold srvStopReaders at Hrds
   rw [hBγ] at *
   ihave Hrs := (hRS C.E.γ (srvKeepRdN + 1) srvRevokePoolN).2 $$ [Hcr0 Hrds]
@@ -290,8 +288,7 @@ theorem stop_cleanup_crash (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
       (some i0)
     $$ [Hlst Hop Hrs HmB Hbr Hbe Hg Hlv Hwand Hst Hrtc Htpa]
     as ⟨-, -, -, -, -, -, %D, -, Hfile⟩
-  · rw [hcp]
-    iframe Hlpa Hlst Hkva HisKV Hop Hrs HmB Hstla Hacl Htpa Hbr Hbe Hg Hlv HB HSC Hwand Hst Hrtc Hreq Hcpa Hcpok
+  · iframe Hlpa Hlst Hkva HisKV Hop Hrs HmB Hstla Hacl Htpa Hbr Hbe Hg Hlv HB HSC Hwand Hst Hrtc Hreq Hcpa Hcpok
   icases Hfile with (Hcd | %hbad)
   rotate_left
   · exact absurd hdisk.2.2.2 hbad

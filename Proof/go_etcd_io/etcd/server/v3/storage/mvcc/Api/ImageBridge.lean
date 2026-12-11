@@ -122,6 +122,8 @@ theorem newStore_of_storage
     (hrRL : backend.readTx.RLock.spec (GF := GF) (hG := hG))
     (hrRU : backend.readTx.RUnlock.spec (GF := GF) (hG := hG))
     (hrUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG))
+    (hrRLB : backend.readTx.RLock.specBare (GF := GF) (hG := hG))
+    (hrRUB : backend.readTx.RUnlock.specBare (GF := GF) (hG := hG))
     (hLI : backend.batchTxBuffered.LockInsideApply.spec (GF := GF) (hG := hG))
     (hLO : backend.batchTxBuffered.LockOutsideApply.spec (GF := GF) (hG := hG))
     (hSP : backend.batchTxBuffered.UnsafeSeqPut.spec (GF := GF) (hG := hG))
@@ -159,7 +161,7 @@ theorem newStore_of_storage
       □ (⧗ 1 ={⊤}=∗ backend.wbTok d'.γB) := by
   iintro ⟨#Hbpkg, #Hsch, Hfor⟩
   iunfold mvccStorageFor at Hfor
-  icases Hfor with ⟨%bk, %D, %Hf, #Hrc, #Hb, #Hsz, Hv, Hdl, Hfk, Hsr, Hrs, Hrg, Hw1, Hw2, #Hsup,
+  icases Hfor with ⟨%bk, %D, %Hf, #Hrc, #Hb, #Hrp, #Hsz, Hv, Hdl, Hfk, Hsr, Hrs, Hrg, Hw1, Hw2, #Hsup,
     Hopen⟩
   obtain ⟨hB, hP, hcm, himg, hlp⟩ := Hf
   subst hB
@@ -183,9 +185,9 @@ theorem newStore_of_storage
   ihave #Hsz1 := Hsz $$ %bk.γB %bk.be
   ihave #Hkc := keyCleanRead_of_backendC hRT hrRL hrRU hrUR hID hName hSafe bk hP Pk γb r hsign
     $$ [$Hbpkg $Hsch $Hb $Hsz1]
-  ihave #Hsess := storeSessT_of_backendC hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR
+  ihave #Hsess := storeSessT_of_backendC hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hrRLB hrRUB
     hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe hLSR hUSR hUP bk hP Pk γb γi
-    $$ [$Hbpkg $Hsch $Hb $Hsz1 $Hfv]
+    $$ [$Hbpkg $Hsch $Hb $Hrp $Hsz1 $Hfv]
   ihave Hrts := imgRdToks bk.γB bk.P bk.be nReaders $$ [Hrs Hopen]
   · iframe Hrs Hopen
   rw [show (storageVal bk : GoInterface) = interface.mkOk
@@ -202,9 +204,9 @@ theorem newStore_of_storage
       unfold restoreFixM; simp [hcm, hγ.2.2]
     rw [hfx]
     iintro Hfix
-    ihave HbkTR := storeBackendTR_of_backendC hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR
+    ihave HbkTR := storeBackendTR_of_backendC hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hrRLB hrRUB
       hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe hLSR hUSR hUP bk hP Pk γb γi r hsign
-      $$ [$Hbpkg $Hsch $Hb $Hsz1 $Hfix $Hfv]
+      $$ [$Hbpkg $Hsch $Hb $Hrp $Hsz1 $Hfix $Hfv]
     iapply HbkTR $$ %s %γ
     ipureintro; exact hγ
   isplitr

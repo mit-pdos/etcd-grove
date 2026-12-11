@@ -51,6 +51,9 @@ theorem apply.applierV3backend.newHeader.wp_proof
   icases Hkv with #Hkv
   icases txn.isMvcc_shape hsh opts.KV' E.γ $$ Hkv with ⟨%Hsh, -⟩
   obtain ⟨kty, kvv, Hkveq, -, -, hRevC, -⟩ := Hsh
+  -- (M6b-1) `KV.Rev`/`FirstRev` at a reader token (`revRd_false`)
+  replace hRevC := fun γ' Q => hRevC γ' false Q
+  simp only [mvcc.api.revRd_false] at hRevC
   ihave Hkv' : □ mvcc.api.isMvcc (interface.mkOk kty kvv) E.γ $$ []
   · rw [← Hkveq]; imodintro; iexact Hkv
   icases Hkv' with #Hkv'

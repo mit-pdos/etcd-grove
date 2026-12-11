@@ -160,17 +160,6 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
-/-- (R2c-2) The compactor's disjunct, its pure part read without consuming it. -/
-private theorem newServer_cmp_peek {a b : Prop} {Q : IProp GF} :
-    iprop(⌜a⌝ ∨ ⌜b⌝ ∗ Q) ⊢ iprop(⌜a ∨ b⌝ ∗ (⌜a⌝ ∨ ⌜b⌝ ∗ Q)) := by
-  iintro (%h | ⟨%h, HQ⟩)
-  · isplitr
-    · ipureintro; exact Or.inl h
-    ileft; ipureintro; exact h
-  · isplitr
-    · ipureintro; exact Or.inr h
-    iright; iframe HQ; ipureintro; exact h
-
 /-- `a` and `b` copies of `P` are `a + b` (R-D1's readers, gathered for one retirement). -/
 private theorem rep_join (P : IProp GF) (a b : Nat) :
     ⊢ ([∗list] _x ∈ List.replicate a (), P) -∗ ([∗list] _x ∈ List.replicate b (), P) -∗
@@ -256,6 +245,8 @@ theorem NewServer.wp_proofLent
     (hopen : mvcc.api.etcdStorage_open.law (GF := GF))
     (hrest : mvcc.api.backendRest_open.law (GF := GF))
     (hRS : mvcc.api.mvccReaders_split.law (GF := GF))
+    (hRevOf : mvcc.api.mvccRevTok_of.law (GF := GF))
+    (hRevP : mvcc.api.mvccRevTok_persistent.law (GF := GF))
     (hCR : mvcc.api.mvccClosed_rest.law (GF := GF))
     (hSR : mvcc.api.mvccStorageFor_rest.law (GF := GF))
     (h27 : newCorruptionChecker.spec (GF := GF) (hG := hG))
@@ -943,7 +934,7 @@ theorem NewServer.wp_proofLent
     iprop(True) iprop(True)
   simp only [hsv] at hNew
   wp_apply (hNew _ _) $$ [HstoF Hlrd Hro Hlown]
-    as %ws ⟨%γm, %Hγl, #HisKV, Hst0, Hopn, HmB, Hrds, Hrdat, Hlown, -, -⟩
+    as %ws ⟨%γm, %Hγl, #HisKV, Hst0, Hopn, HmB, Hrds, HrevL, Hrdat, Hlown, -, -⟩
   · iframe #; iframe HstoF Hlrd Hro Hlown
     isplitr
     · iapply zapLoggerOk_orNil; iexact Hzlg
@@ -954,6 +945,11 @@ theorem NewServer.wp_proofLent
     simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
   first | rw [mvcc.api.pendItems_mvccStart] | rw [show mvcc.pendItems [[], []] [] = ∅ from mvcc.api.pendItems_mvccStart]
   clear hNew hsv
+  -- (M6b-1, 2026-12-10) the store's `Rev` pool lent for good: the persistent `Rev` right, which the
+  -- compactor's calls borrow (`srvCompactR`) in place of a reader token, at the thread bound `2 ^ 28`
+  haveI : ThreadBoundLe GF mvcc.api.mvccRevN := ⟨Hbnd⟩
+  haveI := hRevP γm
+  imod (hRevOf γm) $$ HrevL with ⟨#HrevT, -⟩
   -- (B3, d6 §13.12.1 G1) the backend's lend token and its share invariant: half `mvcc.New`'s whole share in it, half
   -- `kvBk`'s (the invariant stays beside the backend, in `srvBeOwn`)
   imod (token_alloc (GF := GF)) with ⟨%γlk, Hlk⟩
@@ -1966,7 +1962,7 @@ theorem NewServer.wp_proofLent
       · ipureintro
         refine ⟨trivial, Hdisk.1, Hmmap, Hbuq, ?_, Hdirps.1, Hdisk.2, HbP,
           Hci0, HhP, HPwf, HPlim, HlP, ⟨HalB, HauB, HauUB, HauRB⟩, ⟨HmB, HmrB, HcB⟩, trivial, by omega,
-          by have := Hbcf.2.2.2.1; omega⟩
+          by have := Hbcf.2.2.2.1; omega, Hbco.2.2.2.2.2.2⟩
         rw [HρRaft, Hid]; exact Hsloc
       isplitr
       · iExactEq Hsdir
@@ -2163,23 +2159,13 @@ theorem NewServer.wp_proofLent
   -- stop claim, the registry's authority, the lessor's stop right, the WAL's directory
   -- (2026-11-05, R2b-3d gap 4) the apply thread's reader of the store (`apply.kvOwn`'s, below), and
   -- the rest of the store's readers kept for the stop (until then dropped)
-  -- the compactor's reader token: kept for the stop when there is no compactor, else the
-  -- compactor's (R2c-2: a compactor only in compaction mode)
-  icases newServer_cmp_peek $$ Hcpt with ⟨%Hcpc, Hcpt⟩
-  ihave ⟨HcpK, HwrC⟩ : iprop(((⌜cpv = GoInterface.nil⌝ ∗ mvcc.api.mvccReaders γm 1) ∨
-      ⌜cpv ≠ GoInterface.nil ∧ cfg.AutoCompactionRetention' ≠ W64 0⌝) ∗ (⌜cpv = GoInterface.nil⌝ ∨ mvcc.api.mvccReaders γm 1))
-      $$ [HrdC]
-  · by_cases hc : cpv = GoInterface.nil
-    · isplitl [HrdC]
-      · ileft; iframe HrdC; ipureintro; exact hc
-      · ileft; ipureintro; exact hc
-    · isplitr
-      · iright; ipureintro
-        exact ⟨hc, Hcpc.resolve_left hc⟩
-      · iright; iexact HrdC
+  -- the compactor's reader token, kept for the stop at any retention (M6b-1, 2026-12-10: a compactor
+  -- holds the store's `Rev` right instead, `mvccRevTok`; until then kept only when there was no compactor)
+  ihave HrdKeep : mvcc.api.mvccReaders γm (srvKeepRdN + 1) $$ [HrdKeep HrdC]
+  · iapply (hRS γm _ _).2; iframe HrdKeep HrdC
   ihave HStopK : srvStop.keepL (GF := GF) s cfg
       (({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd, Pk := fun _ => batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnH M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be), RW := srvRestRWH d.γB (srvObjsOn alst astl lp bc.cl' d.be), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpOk ρ.rd.kv, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half.half, NxT := srvNxT γ ρ.lw } : apply.AEnv GF) : apply.AEnv GF)
-      γrn γk Kl.RD $$ [Hrsc Hrauth Hmsmeta Hlstop HrdKeep HcpK Hwarea HdirRD]
+      γrn γk Kl.RD $$ [Hrsc Hrauth Hmsmeta Hlstop HrdKeep Hwarea HdirRD]
   · iunfold srvStop.keepL
     iframe Hrsc
     isplitr
@@ -2206,9 +2192,9 @@ theorem NewServer.wp_proofLent
     -- (the `cmp` removal's Stage A) the configuration's retention, for the stop's scope
     isplitr
     · iexact AutoCompactionRetentionS
-    isplitl [HcpK]
+    isplitr
     · iexists cpv
-      iframe compactor HcpK
+      iframe compactor
     isplitl [Hrauth Hmsmeta]
     · rw [show γrn.node.reg = MemStorReg.memStorRegName (GF := GF) by rw [Hrn1]; rfl]
       iexists _
@@ -2411,7 +2397,7 @@ theorem NewServer.wp_proofLent
     iexists ⟨errc, null, null, func.nil, cpv, sstats, null⟩
     unfold srvRunBuilt
     iframe compactor errorc Hltg stats HssI Herrb Hcpok
-  isplitl [Hcpt HltC HtokC HlgC HRDC HwrC]
+  isplitl [Hcpt HltC HtokC HlgC HRDC]
   · -- `Hcrun` (M2, S4): the compactor off, nothing to run; on, its run token and the run's
     -- precondition from the views `start` builds (`compactorRun`)
     iexists cpv
@@ -2419,12 +2405,6 @@ theorem NewServer.wp_proofLent
     iunfold compactorRun
     icases Hcpt with (%Hn | ⟨%Hcm2, %Hcrm, %T, %γf, #Hcpo, HT⟩)
     · ileft; ipureintro; exact Hn
-    -- (2026-11-05) a compactor, so its reader was not kept for the stop
-    icases HwrC with (%Hnil | HwrC)
-    · iexfalso
-      iunfold v3compactor.compactorOk at Hcpo
-      icases Hcpo with ⟨%ci, %Hci, -⟩
-      rw [Hnil] at Hci; cases Hci
     iright
     -- (K1) the mode's permit carried from where the compactor is built (the `cmp` removal's
     -- Stage B, 2026-12-06: in either auth mode; until then auth off in compaction mode)
@@ -2442,9 +2422,9 @@ theorem NewServer.wp_proofLent
           (sint.Z cfg.AutoCompactionRetention') γf Hcrm
         $$ [$Hpk' $Hreq' $Hrd' $Hcred']
       iExactEq Hcb; rfl
-    isplitl [HltC HtokC HlgC HRDC HwrC]
+    isplitl [HltC HtokC HlgC HRDC]
     · unfold srvCompactR srvLeadTimeReader
-      iframe HltC HlgC HRDC HwrC
+      iframe HltC HlgC HRDC HrevT
       -- (rdslot) the compactor's transport slot
       iapply srvTrReader_of s (interface.mkOk (go.GoType.PointerType api.rafthttp.Transport.ty) #t)
         (transportTok γn t c) $$ [HtokC]

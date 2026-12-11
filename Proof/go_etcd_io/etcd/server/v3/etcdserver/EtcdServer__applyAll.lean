@@ -28,6 +28,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyAllSnap
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.MergedImageOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapRecvOn
 public import Batteries.Tactic.PermuteGoals
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapOwnLSnap
 
 @[expose] public section
 
@@ -57,15 +58,9 @@ until then `ApplyAllR.lean`'s `wp_proofBatchR`; the first-start proof deleted): 
 slot `C` (the auth component's stage 2c), its rows at the mode's (`AuthCompRows`' bridges), over
 `applyEntries.specBatch`, the merged snapshot's window lent the component's buckets (`acRes_lend`;
 none off) and its image certified by `merged_imageC`. The same-term branch opens the
-frozen backend at its durable index, including during replay.
-
-(P17 merge, 2026-12-11) At the plain start mode `none` only, the mode every `Link` instantiates `run` at: at a lent
-start (`some L`) the snapshot bundle is `srvSnapROL L.Rm` (`srvSnapROLent`), whose removal facts are the data store's,
-and `snapshotIfNeededAndCompactRaftLog`'s `Release` premise (`srvSnapDir s γm`: the server's removal counter's lower
-bounds give the directory's removal facts) does not hold there. `applyAll.specBatch (some L)` stays the open callee
-hypothesis of `run.wp_proofG` it was (no `Link` discharged it), until the snapl follow-up (`srvSnapRelL`, the store's
-`dataFloor_raise`: /shared/tmp/etcd-grove-d4/hsc/snapl-handoff.md) proves it. -/
-theorem EtcdServer.applyAll.wp_proofBatch
+frozen backend at its durable index, including during replay. -/
+theorem EtcdServer.applyAll.wp_proofBatch (lent : Option (SrvLent GF)) (hmono : SrvLent.monoOpt lent)
+    (hrm : SrvLent.rmOpt lent)
     (hASnap : EtcdServer.applySnapshot.spec (GF := GF) (hG := hG))
     (hAE : EtcdServer.applyEntries.spec (GF := GF) (hG := hG))
     (hBk : EtcdServer.Backend.spec (GF := GF) (hG := hG))
@@ -294,15 +289,12 @@ theorem EtcdServer.applyAll.wp_proofBatch
       have hm : (ghostOf rp A).length ≤ (ghostOf rp (A ++ unapplied ai ms)).length := by
         have h1 := hGl A; have h2 := hGl (A ++ unapplied ai ms); omega
       omega
-    ihave Hso := srvSnapOwn_mono s ci E γr _ g g' Hgg' $$ Hso
-    -- (restart S6a) the removal counter raised to the new applied index (`snapshot`'s `Release`),
-    -- staying at most the ghost index plus one (`ai' ≤ g'`)
-    iunfold srvSnapOwn at Hso
-    icases Hso with ⟨%γm, %c, #Hsro, %Hc, Hγm, Hsres⟩
-    imod snapRm_raise γm ai' g' c Hc (by word) $$ Hγm with ⟨%c', %Hc', Hγm, #Hrmlb⟩
-    ihave #Hsdir := srvSnapDir_of_RO s ci E γr γm $$ Hsro
-    ihave Hso : srvSnapOwn s ci E γr γ g' $$ [Hγm Hsres]
-    · iunfold srvSnapOwn; iexists γm, c'; iframe Hsro Hγm Hsres; ipureintro; exact Hc'
+    -- (restart S6a; d4-hSC lentstart) `snapshot`'s `Release`: its directory at removal facts `Rm`, the facts below the
+    -- new applied index `ai'` supplied after the commit over `Rt` (at `none` the server's removal counter raised to
+    -- `ai'`, staying at most the ghost index plus one; at a lent start the store's floor raise), the rows at `g'` once
+    -- `Rt` is back (`srvSnapOwnL_snap`)
+    imod srvSnapOwnL_snap lent hmono hrm s ci E γr γ g g' ai' Hgg' (by word) $$ Hso
+      with ⟨%Rm, %Sv, %Rt, #HsdR, HRt, #HrmS, Hso⟩
     ihave Hss : srvSnapState s ep mst γs ai' (W64 0) $$ [Hsd0 Hsm0 Hsf1]
     · iunfold srvSnapState; iexists _, _, _; iframe Hsd0 Hsm0 Hsf1 Hmst Hslb0
       ipureintro; exact ⟨by have := Hdm0.1; omega, by have := Hdm0.2; omega⟩
@@ -387,13 +379,13 @@ theorem EtcdServer.applyAll.wp_proofBatch
         · iexact Hkv
         isplitl [HwalT]
         · iexact HwalT
-        isplitl [Hso]
-        · iexact Hso
+        isplitl [Hso HRt]
+        · iapply Hso $$ HRt
         isplitr
         · iexact Hsup'
         ipureintro; exact ⟨hg', hok', hai', hci'.imp_left And.right, hciL, hat'⟩
       iapply BigAndL.bigAndL_nil.2
-      itrivial
+      (try itrivial)
     ileft
     simp only [chan.blockingClausePre]
     iexists Unit, inferInstance, inferInstance, inferInstance, inferInstance, rac, γac
@@ -471,7 +463,7 @@ theorem EtcdServer.applyAll.wp_proofBatch
         iapply epCsAt_ne _ _ _ (by unfold ghostOf; exact List.append_ne_nil_of_left_ne_nil hL _) $$ Hcv'
     -- `s.snapshotIfNeededAndCompactRaftLog(ep)`
     have hS1 := hSINC.1 s E ρ.wait γ ci b γr ep st' ai' at' cs' a' t' x' mst γs nk γp
-      (w + (unapplied ai ms).length) TM ρ sa' q γn γm (if ms.isEmpty then rtm else rtMax rtm rt)
+      (w + (unapplied ai ms).length) TM ρ sa' q γn Rm Sv Rt (if ms.isEmpty then rtm else rtMax rtm rt)
     (try rw [hon] at hS1)
     -- the apply thread's tokens (`apply.applyTok`: its reader token of the store)
     ihave Htt : apply.applyTok (GF := GF) E $$ [Hmr]
@@ -483,9 +475,10 @@ theorem EtcdServer.applyAll.wp_proofBatch
         (fun hm => by
           have h1 := hnsw hm; have h2 := hAL; have h3 := hlenA; rw [List.length_append] at h3
           have h4 := uint_nat_eq ai; omega)
-      $$ [Hrtm Hss Hai Hat Hcs Hst Hbe Happ Hlr HKV HwalT Hstor Htt]
-      as ⟨Hrtm, %st'', Hss, -, Hai, Hat, Hcs, Hst, Hbe, Happ, Hlr, HKV, HwalT, Htt, #Hsup'', %Hst''⟩
+      $$ [Hrtm HRt Hss Hai Hat Hcs Hst Hbe Happ Hlr HKV HwalT Hstor Htt]
+      as ⟨Hrtm, HRt, %st'', Hss, -, Hai, Hat, Hcs, Hst, Hbe, Happ, Hlr, HKV, HwalT, Htt, #Hsup'', %Hst''⟩
     · iframe #; iframe
+    ihave Hso := Hso $$ HRt
     iunfold apply.applyTok at Htt
     irename Htt => Hmr
     (try wp_auto)
@@ -869,7 +862,7 @@ theorem EtcdServer.applyAll.wp_proofBatch
             iapply Hfin $$ %st'' %Hst'' Hsup'' Hai Hat Hcs Hst Hbe Happ Hlr Hgr Hmr HKV Hka HRS Hcursor HbootField Hao Hrtm
         · itrivial
       iapply BigAndL.bigAndL_nil.2
-      itrivial
+      (try itrivial)
     · -- `default`
       (try wp_auto)
       iapply Hfin $$ %st'' %Hst'' Hsup'' Hai Hat Hcs Hst Hbe Happ Hlr Hgr Hmr HKV Hka HRS Hcursor HbootField Hao Hrtm)
@@ -908,7 +901,7 @@ theorem EtcdServer.applyAll.wp_proof
     (hIES : IsEmptySnap.spec (GF := GF) (hG := hG))
     (hSRT : consistentIndex.SetRaftTerm.spec (GF := GF) (hG := hG)) :
     EtcdServer.applyAll.spec (GF := GF) (hG := hG) :=
-  ⟨EtcdServer.applyAll.wp_proofBatch hASnap hAE hBk hLg hV hSINC hGT hCM hSMS hGTo hRSn hsh hPers hReach hImg hj hx hSnap hOn hSave
+  ⟨EtcdServer.applyAll.wp_proofBatch none trivial trivial hASnap hAE hBk hLg hV hSINC hGT hCM hSMS hGTo hRSn hsh hPers hReach hImg hj hx hSnap hOn hSave
       hPut hUR hID hName hSafe hIES hSRT,
     EtcdServer.applyAll.wp_proofSnapM hASnap.2 hAE.2 hBk hLg hV hSINC.2 hGT (EtcdServer.createMergedSnapshotMessage.caughtUp_of_spec hCM) hSMS hGTo hRSn hsh hPers hReach hImg hj hx hSnap hOn hSave hPut hUR hID hName
       hSafe hIES hSRT⟩
