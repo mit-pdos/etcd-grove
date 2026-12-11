@@ -177,7 +177,7 @@ abbrev bootFreshK.law (L : GooseLocalGS GF) : Prop :=
         bootOkKP cfg γ id ctxs N dir b (some i0) (Lk := Lk) (Ir := Ir) (hw := some h) ∗
         (R.FW L).walHistLendU γw h ∗ (R.FD L).isDataStoreO γd ∗
         -- (L6, L7: the vacuity audit) the WAL handle's handover part and the backend handle, for the handover at `Start`
-        (∃ hl bkl : Loc, (R.FW L).walHandleHoU γw hl ∗ (R.FD L).backendHoU γd bkl Lk Ir) ∗
+        (∃ hl bkl : Loc, (R.FW L).walHandleHoU γw hl ∗ (R.FD L).backendHoU γd bkl Lk Ir cfg) ∗
         walAbsU (GF := GF) γw (1 : Qp).half (.made (walMetaEnc id cid) [] 0) ∗ snapAvailR (GF := GF) γa 0 ∗
         -- (F-B2, revised) the snapshot directory's open handle, allocated by the data store at the realization's image
         -- predicate `img` (the network's) and its own removal counter `γrm`, with half the counter's authority (F-B2 (ii):
@@ -213,7 +213,7 @@ abbrev dataU.serverRows.law (L : GooseLocalGS GF) : Prop :=
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (cl : Cluster) (N : Nat) (Lk : TLink GF)
     (Ir : backend.BNames → IProp GF) (img : w64 → backend.Data → IProp GF) (γsd γd : GName) (bkl be ss : Loc),
     R.cfgOk cfg → R.dataNamesOk cl N img γsd →
-    ⊢ (R.FD L).isDataStoreO γd -∗ (R.FD L).backendU γd bkl Lk Ir true -∗ (R.FD L).finU γd bkl be Lk Ir -∗
+    ⊢ (R.FD L).isDataStoreO γd -∗ (R.FD L).backendU γd bkl Lk Ir cfg true -∗ (R.FD L).finU γd bkl be Lk Ir cfg -∗
       (R.FD L).snapU γd ss ={⊤}=∗
       ∃ (bk : bootstrappedBackend) (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (D : backend.Data) (i0 : Fs.Ino),
         ⌜be = d.be ∧ bootBackendData γA d D⌝ ∗ bkl ↦□ bk ∗
@@ -225,7 +225,7 @@ abbrev dataU.serverRows.law (L : GooseLocalGS GF) : Prop :=
         dataHalfKA cfg.DataDir' ∗
         (∃ γrm : GName, □ snapDirInvH (config.snapDirOf cfg.DataDir') γsd img (snapRmM γrm) ∗
           monoNatAuthOwn γrm (1 : Qp).half 0) ∗
-        (R.FD L).isDataStoreO γd ∗ (R.FD L).backendHoU γd bkl Lk Ir
+        (R.FD L).isDataStoreO γd ∗ (R.FD L).backendHoU γd bkl Lk Ir cfg
 
 /-- (C, the WAL helper's; G2 item 4, L6) **The server's rows of the created WAL** (`bootstrapNewWAL`, `wal.go:102-283`):
 from the WAL store's handle at the created WAL `w` (and the code's half of the store's abstract state, which pins its

@@ -448,7 +448,7 @@ theorem NewServer.wp_proofFreshCore
             -- code's half of the WAL's abstract state at `Create`'s commit, the data store after the open
             token (GF := GF) γh ∗
             (∃ hl bkl : Loc, (R.FW L).walHandleHoU γw hl ∗
-              (R.FD L).backendHoU γds bkl (srvLink γ ρ.lw) (fun _ => iprop(True))) ∗
+              (R.FD L).backendHoU γds bkl (srvLink γ ρ.lw) (fun _ => iprop(True)) cfg) ∗
             (∃ cid : w64, Perennial.EtcdGrove.etcd_dist.Skel.walAbsU γw (1 : Qp).half
               (.made (walMetaEnc id cid) [] 0)) ∗
             (R.FD L).isDataStoreO γds ∗
