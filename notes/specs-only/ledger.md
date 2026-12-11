@@ -37373,3 +37373,39 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
 - **Decision:** APPROVED (E #84 7621328583): T-pg99a, the length hypothesis `Pc.length < 2 ^ 64 →` in all four places.
   Written in pg100. The walk stays OPEN: a fresh-graph re-walk (`grantOutK`, `grantOutKAt`, `promiseOkK`, by full
   name) is to be done once, just before the mint is done.
+
+## 2026-12-11 pg101 (S9): `closeOkK_of_seal`'s older arm needs its two premises under the close's update (`Httl`'s TTL agreement and `Hno`'s claim order need the KV invariant)
+
+- **Spec:** `closeOkK_of_seal` (`LeaseTimeGhost.lean:1174`), its older-epoch premise `Hold`, both disjuncts:
+  (left) `□ (∀ t : w64, ttlK γk id t -∗ ⌜xs.t = sint.Z t⌝)` (`Httl`, pg90 U1/U2's TTL tie) and (right)
+  `□ ∀ c' : w64, ⌜uint.nat c' < ε⌝ -∗ promiseWitK γk id c' -∗ False` (`Hno`, s23). Both are wands to a pure
+  conclusion with no update, so their supplier (`revokeExpiredLease`'s close) has only persistent facts inside them.
+- **Defect.**
+  - `Httl` (the promote arm: `x0` a `.promote`): the seal's TTL record `ttlRec γl id xs.t` gives, through the TTL pin
+    (`srvWlt`), a committed prefix `Px` with `(id, tr) ∈ kvLeases γk Px` and `xs.t = grantTTL mt tr`; the promise's
+    `ttlK γk id t` a prefix `Pt` with `(id, tr')`, `t = grantTTL mt tr'`. The two prefixes are comparable, and the TTLs
+    agree only given the LONGER prefix's grant ids distinct (otherwise the lease could be revoked and re-granted with
+    another TTL between them): `kvLeases_ttl_agree` (pg101, `LeaseCloseLemmas.lean`, green). `Pt` is any later
+    prefix (the promise is checked against the close at any later time: `closeOkK` is `□`), so the `Nodup` comes only
+    from the KV invariant (`kvInv_grantIds_nodup`, an update at a mask containing `kvN`). Also, the pin gives `srvWlt`
+    under a later, which the update strips (`ttlRec_ttlK_agree`, green) and a pure wand cannot.
+  - `Hno` (the grant arm: `x0` a `.grant`, so `□ Wg` at `ε`): a witness `promiseWitK γk id c'` (`c' < ε`, prefix `Pw`)
+    against `srvWg`'s prefixes (`Pc` ending with `ε`'s claim entry, `id ∉` its table; `P` above it, `id ∈` its table,
+    its grant ids distinct). If `Pw <+: Pc`, a pure argument (id granted in `Pw`, revoked, granted again above `Pc`:
+    two grants in `P`). If `Pc <+: Pw`, `kvClaim γk Pw = c' < ε = kvClaim γk Pc` needs the claim to have wrapped,
+    excluded only by `Pw.length < 2^64` (`kvClaim_mono_prefix`), which, as ledger pg97/pg99 found for `hgr`, only the
+    KV invariant gives (`kvInv_rlogLb_len`, under an update).
+- **Proposed texts (decision pending; none written):**
+  - T-pg101a: `Hold`'s left disjunct's TTL premise under the close's update: `□ (∀ t : w64, ttlK γk id t -∗
+    |={(⊤ : CoPset) \ ↑promiseN}=> ⌜xs.t = sint.Z t⌝)`.
+  - T-pg101b: `Hold`'s right disjunct under it: `□ ∀ c' : w64, ⌜uint.nat c' < ε⌝ -∗ promiseWitK γk id c' -∗
+    |={(⊤ : CoPset) \ ↑promiseN}=> False`.
+  - Proof only: `closeOkK_of_seal`'s two uses become `imod` (its goal is already `|={⊤ \ ↑promiseN}=>`, as `Hseg`,
+    `Hinc`, `Hgr` are); the supplier opens `kvInv` inside (`kvN ⊆ ⊤ \ ↑promiseN`, `kvN_sub_promise`, green).
+  - No `Spec/**` text, `TopLevelRobustness` statement, `Link` hypothesis or axiom changes (`closeOkK_of_seal` is a
+    defs-tier lemma with no user yet; `closeOkK`, the invariant's text, is unchanged).
+- **Alternative not taken:** extra premises of `closeOkK_of_seal` carrying the KV invariant's facts persistently
+  (`□ ∀ P, lb P -∗ |={E}=> ⌜P.length < 2^64 ∧ Nodup …⌝`) and the pure parts unchanged: the same update, in a longer
+  text.
+- **Walk:** to be run on the decision (`tmp/fpwalk.py` on `closeOkK_of_seal` by full name; pg97's found 0 rows).
+- **Decision:** pending.

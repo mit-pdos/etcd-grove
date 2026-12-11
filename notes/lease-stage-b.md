@@ -5453,3 +5453,46 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   consumer yet.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no new `sorry` (the committed one
   at `revokeExpiredLease.lean:213` stays); the temporary one at `lessor__Promote.lean` off.
+
+## pg101 (2026-12-11, promise ghost session 101: the close's lemmas green; the older arm stopped at a `closeOkK_of_seal` text, ledger pg101 (pending))
+
+- **Read:** pg90, pg96, pg97, pg100; ledger pg90-pg99.
+- **Written (green; no spec, statement or invariant text changed):**
+  - New `etcdserver/LeaseCloseLemmas.lean` (defs; imports `LeaseTimeGhost`, `ImageLeasesOn`, `GrantFresh`; no importer
+    yet): pure **`kvLeases_ttl_agree`** (a lease's TTL is one at two comparable prefixes, given the longer one's grant
+    ids `Nodup` and `LogNoLease γk.log0`: `kvRaftOfOn_table_mem` past the shorter prefix, `kvLeases_grant_fresh`,
+    `kvRaftOfOn_table_nodup`, `table_eq_of_id`); **`ttlRec_ttlK_agree`** (`kvInv ∗ lessorTtlPin γl (srvWlt γk) ∗
+    ttlRec γl id T ∗ ttlK γk id t ⊢ |={E}=> ⌜T = sint.Z t⌝`, `kvN ⊆ E`, revocable, `h0 : LogNoLease`: the pin's
+    later stripped by the update, the longer prefix's `Nodup` by `kvInv_grantIds_nodup`); **`hgr_grantArm`** (pg90's
+    plan, `closeOkK_of_seal`'s `hgr` exactly, from `Expired`'s grant arm: `Wg`'s stamp by `gs` agreement through
+    `lessorWvAt_pin`, the TTL by `ttlRec_ttlK_agree`, `promise_le_reach` at `xhistLb_entryOk`, `renewTok_le_seal` at
+    `renewTok_segFirst_grant`; takes `hS3`, `h0`, `kvInv`, `srvWPins`); `kvN_sub_promise`, `lessorTimeN_sub_promise`.
+  - `lease/LessorTimeTie.lean`: **`xhistLb_entryOk`** (an entry of a history lower bound is `entryOk`, credit-free
+    under an update at `lessorTimeN`), **`epochStart_rec_agree`** (`epochStart γl ε τs ms D ∗ epochRec γl ε τs' ms' D'
+    ⊢ ⌜τs = τs' ∧ ms = ms' ∧ D = D'⌝`, the revoke path's `D = γk.lt.D`).
+- **Stopped (ledger pg101, pending):** `closeOkK_of_seal`'s older-epoch premise `Hold` has both disjuncts as pure wands
+  with no update, and neither is suppliable: (left, the promote arm) `Httl` needs the TTL agreement, whose `Nodup` is of
+  the LONGER of the TTL record's and the promise's `ttlK` prefixes, the latter any later prefix (only `kvInv` gives it),
+  and the TTL pin's `srvWlt` comes under a later; (right, the grant arm) `Hno` (a witness of `c' < ε` against `Wg`)
+  needs, when the witness's prefix extends `Wg`'s claim prefix, the claim not to have wrapped, i.e. the witness prefix's
+  length `< 2^64` (as pg97/pg99 for `hgr`), only from `kvInv_rlogLb_len`. Proposed T-pg101a/b: both under
+  `|={(⊤ : CoPset) \ ↑promiseN}=>` (the close's own mask; `closeOkK_of_seal`'s proof changes two `ihave`s to `imod`).
+- **Not started (wait on pg101):** the revoke path (`Expired`'s post at `revokeExpiredLease.lean:107`, `epochStart_ws` →
+  `lessorWs_pin` → `promoStartK`, `epochStart_rec_agree` for `D`, `closeOkK_of_seal`, `promisesPastUpTo_mint`). Plan
+  for it once pg101 is decided: the supplier needs `kvInv ρ.raft ρ.kv` (`isServerReqM` → `srvReqFieldsAtM`,
+  `ReqOn.lean:600`), `LogNoLease γk.log0` at `⊤` (`kvInvOn_log0`, before the close), the server's pins `srvWPins`
+  (`claimMineTie`'s last conjunct, dropped by the `-` at `revokeExpiredLease.lean:78`), `inv promoN`, and a fourth
+  later credit for `promisesPastUpTo_mint` (`wp_auto_lc 3` → `4`). `hgr`: `hgr_grantArm` in the grant arm,
+  `srvWp_grantNl_false` (length by `kvInv_rlogLb_len`) in the promote arm. `hinc`: pg96's argument (`renewTok_other_seg`,
+  `srvWp_srvWg_false`). `Hold`: left in the promote arm (`promoStartK` via `epochStart_ws`/`lessorWs_pin`,
+  `epochStart_rec_agree`, `Httl` by `ttlRec_ttlK_agree`), right in the grant arm (`Hno`: the pure argument plus
+  `kvInv_rlogLb_len`). `¬leasesNoExpiry` from `Expired`'s `b → ¬leasesNoExpiry` (for `promoStartK`'s guard).
+- **Builds:** VM narrow green (`tmp/pg44/pg101-n1.log`: `LessorTimeTie`, `LeaseCloseLemmas`); cone green against `96ff94c176`
+  (101 leaves, `tmp/pg44/pg101-c1.log`), the temporary `sorry` toggled on for the build and off after. `etc/tier-check.py --check`
+  run.
+- **¬leasesNoExpiry consumers:** unchanged from pg83 (S9's close is the first that discharges the guard, not reached;
+  pass-throughs from pg58: `promote_finishQ`, `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`,
+  `ApplyLeasePrimary`, `srvLessorEpoch`'s primary arm); `promoStartK`'s guard is pg82's T2 text (U3 keeps it), no
+  consumer yet.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no new `sorry` (the committed one
+  at `revokeExpiredLease.lean:213` stays); the temporary one at `lessor__Promote.lean` off.
