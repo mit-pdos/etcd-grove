@@ -202,12 +202,14 @@ structure ImgR.BootHyps (R : ImgR etcdDistGF) (c : ClusterNames) (d : Deployment
     Prop where
   rest : BootRest R
   fr : FreshSpecs (ImgR.bootOnly R) c d bl i
-  newServer : Robust.MemberDiskI.newServer.law (ImgR.I (ImgR.bootOnly R)) c d bl i
+  newServer : Robust.MemberDiskI.newServer.law (ImgR.IB (ImgR.bootOnly R)) c d bl i
 
-/-- **The interface's laws at the boot-only realization** (`MemberDiskI.Laws`): (1) `imgR_first`, (2) `imgR_boot`
-(its image case vacuous), (3) `bootOnly_crash`, (5) `imgR_restCrash`, (4) from the hypotheses. -/
+/-- **The interface's laws at the boot-only realization** (`MemberDiskI.LawsB`): (1) `imgR_first`, (2) `imgR_boot`
+(its image case vacuous), (3) `bootOnly_crash`, (5) `imgR_restCrash`, (4) from the hypotheses. Not (6) `start`
+(batch 3, L8): `MainBootOnly` returns after `NewServer` and never calls `Start`, so the boot-only theorem takes
+`LawsB` and drops (4)'s built row. -/
 theorem laws_bootOnly (R : ImgR etcdDistGF) (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
-    (h : ImgR.BootHyps R c d bl i) : Robust.MemberDiskI.Laws (ImgR.I (ImgR.bootOnly R)) c d bl i := by
+    (h : ImgR.BootHyps R c d bl i) : Robust.MemberDiskI.LawsB (ImgR.IB (ImgR.bootOnly R)) c d bl i := by
   exact {
     first := imgR_first _ c d bl i h.fr
     boot := imgR_boot _ (bootOnly_specs R h.rest) (memberClD c d bl) (memberIdD d i)
