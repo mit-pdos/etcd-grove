@@ -69,9 +69,13 @@ structure NSRLentKit (GF : BundledGFunctors) where
   Tk : Fs.Ino → Fs.Ino → w64 → IProp GF
   Qs : Fs.Ino → WalH GF → IProp GF
   Rm : w64 → IProp GF
+  -- (integ's `SrvLent`, rmopt #92 7616738695) the mode's member guarantee and floor-raise extra (`SrvLent.Mem`/`.Sv`)
+  Mem : Loc → ReadNames → w64 → Nat → Prop
+  Sv : w64 → IProp GF
 
-/-- The start mode of a lent restart's post (`srvBuiltRCL`, `srvStop.keepL`): the kit's row and ticket. -/
-def NSRLentKit.lent (K : NSRLentKit GF) : SrvLent GF := ⟨K.RD, K.Tk, K.Rm⟩
+/-- The start mode of a lent restart's post (`srvBuiltRCL`, `srvStop.keepL`): the kit's row, ticket, guarantee, removal
+facts and floor-raise extra. -/
+def NSRLentKit.lent (K : NSRLentKit GF) : SrvLent GF := ⟨K.RD, K.Tk, K.Mem, K.Rm, K.Sv⟩
 
 /-- **The WAL view raft's lent restart is at** (`NodeStartSpecR`'s): the durable state `S`, the records' hard state,
 no snapshot in progress, the committed log up to the records' base. -/
