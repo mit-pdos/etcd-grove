@@ -407,7 +407,7 @@ def brQa (cl : Cluster) (σ : StorContents) (Br : BrSt → IProp GF) (h : WalH G
 
 /-- (#92 (C) route (ii), bootfix r5) **The run's keep slot and the record tie are the history holder** (the file
 header): `walHistLaws` at `Pc := Br .closed ∗ £ 1`, `Pshut := Br ∘ .shut`, `Qa := brQa`. The boot read `σ` of the
-read history `Ho` (its files' facts), `i` within the index bound, the backend's pair `srvCIPair cl i t`; the slot's
+read history `Ho` (its files' facts), `i` within the index bound, the backend's pair `srvCIPair cl i t` when it is ahead; the slot's
 namespace beside raft's cluster namespace and `brHN`, and `brHN` inside the WAL ops' mask. -/
 theorem brSlotAcc_walHistLaws (cl : Cluster) (Ns : Namespace) (a : WalA GF) (γhw γhw2 : GName) (Ho : WalHist)
     (σ : StorContents) (i t : w64) (D : backend.Data) (Br : BrSt → IProp GF)
@@ -415,7 +415,7 @@ theorem brSlotAcc_walHistLaws (cl : Cluster) (Ns : Namespace) (a : WalA GF) (γh
     (hrf : walReadFacts σ) (hi : uint.nat i ≤ 2 ^ 61 - 1)
     (hClu : (↑srvClusterN : CoPset) ⊆ ⊤ \ ↑Ns) (hBN : (↑brHN : CoPset) ⊆ ⊤ \ ↑Ns)
     (hsub : (↑brHN : CoPset) ⊆ WalFs.walAuMask) :
-    brSlotAcc cl Ns a γhw γhw2 Ho Br ∗ brRecTie cl σ i t D ∗ srvCIPair cl i t ⊢
+    brSlotAcc cl Ns a γhw γhw2 Ho Br ∗ brRecTie cl σ i t D ∗ (⌜uint.nat i ≤ σ.commit⌝ ∨ srvCIPair cl i t) ⊢
       walHistLaws Ns a γhw γhw2 Ho cl σ i t D iprop(Br .closed ∗ £ 1) (fun Hs => Br (.shut Hs)) (brQa cl σ Br) := by
   iintro ⟨⟨#Hop, #Hse, #Hcl, #Hre⟩, #Htie, #Hp⟩
   have hH0 : walRead (walRestartHist Ho) = some σ := by rw [walRead_restartHist]; exact hσ
@@ -456,6 +456,8 @@ theorem brSlotAcc_walHistLaws (cl : Cluster) (Ns : Namespace) (a : WalA GF) (γh
   · -- (rec)
     iintro !> %h %Hc %op %σ0 %rt %cs %al %R %hpre #Hrc HQ HR
     obtain ⟨hc, hrt, hcs, hk, hr⟩ := hpre
+    icases Hp with (%hle | #Hp)
+    · exfalso; omega
     have hHc : walRead Hc = some σ := by
       rcases hk with ⟨e, -, -⟩ | ⟨e, -, -⟩ | ⟨e, -, -⟩
       · rw [e]; exact hH0
