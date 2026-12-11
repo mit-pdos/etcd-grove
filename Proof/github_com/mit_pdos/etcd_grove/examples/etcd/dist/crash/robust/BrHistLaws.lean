@@ -28,6 +28,7 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.BtRSlotAcc
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.BootFixCatchup
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalRestartLens
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvWalCrashSteps
 
 @[expose] public section
 
@@ -381,58 +382,6 @@ theorem brHInv_peekAU (cl : Cluster) (S : RaftState) (h : WalH GF) (γH γtk : G
     imodintro
     iapply Hw $$ Hv HP
 
-/-- **Catch-up keeps the dangling records valid** (`bootRestartS`'s post row `walDanglingValid … Hs'` from the pre's
-at `o.Hs`): catch-up's records are the restart's drop, a save committing at `i` above the old commit, and in case (B)
-a snapshot record at `i` itself, so not above the new commit; every older snapshot record above the new commit was
-above the old one. -/
-theorem walDanglingValid_catchUp (cl : Cluster) (sl : Option GName) {σ σ' : StorContents} {Hs Hs' : WalHist}
-    {i t : w64} {D : backend.Data} (hr : walRead Hs = some σ) (hrel : catchUpRel σ Hs i t D σ' Hs') :
-    walDanglingValid (GF := GF) cl sl Hs ⊢ walDanglingValid cl sl (walRestartHist Hs') := by
-  rcases hrel with ⟨-, -, rfl⟩ | ⟨hc, rt, cs, al, -, -, hres⟩
-  · exact walDanglingValid_restartHist cl sl Hs
-  have hHs' : Hs' = (catchUpRes σ Hs i t rt cs al).2 := congrArg Prod.snd hres
-  have hnd : walRestartHist Hs' = Hs' := by rw [hHs']; exact catchUpRes_restartHist hr hc
-  have hne := catchUpHS_ne σ.hs i t rt (by omega)
-  have hσ := walRead_hs hr
-  have hσc : σ.commit = uint.nat σ.hs.Commit' := rfl
-  have hlast : ∀ T : WalHist, walLastHS (T ++ [WalOpG.save (catchUpHS σ.hs i t rt) []]) =
-      catchUpHS σ.hs i t rt := by
-    intro T; rw [walLastHS_snoc_saveP]; unfold phsNext; exact if_neg hne
-  have hpure : ∀ (m : SnapshotMetadataM) (al' : Bool),
-      WalOpG.snap m al' ∈ Hs' ∧ uint.nat (walLastHS Hs').Commit' < uint.nat m.Index' →
-      WalOpG.snap m al' ∈ Hs ∧ uint.nat (walLastHS Hs).Commit' < uint.nat m.Index' := by
-    intro m al' ⟨hm, hlt⟩
-    have hold : uint.nat (walLastHS Hs).Commit' < uint.nat i := by rw [← hσ, ← hσc]; exact hc
-    rw [hHs'] at hm hlt
-    unfold catchUpRes at hm hlt
-    split at hm hlt
-    · rw [hlast, catchUpHS_commit] at hlt
-      refine ⟨?_, by omega⟩
-      rcases List.mem_append.1 hm with hm | hm
-      · exact walRestartHist_snap_mem hm
-      · simp at hm
-    · have e : walRestartHist Hs ++
-          [WalOpG.snap (catchUpMeta cs i t) al, WalOpG.save (catchUpHS σ.hs i t rt) []] =
-          walRestartHist Hs ++ [WalOpG.snap (catchUpMeta cs i t) al] ++
-            [WalOpG.save (catchUpHS σ.hs i t rt) []] := by simp
-      rw [e, hlast, catchUpHS_commit] at hlt
-      refine ⟨?_, by omega⟩
-      rcases List.mem_append.1 hm with hm | hm
-      · exact walRestartHist_snap_mem hm
-      · simp only [List.mem_cons, WalOpG.snap.injEq, List.not_mem_nil, or_false] at hm
-        rcases hm with ⟨rfl, -⟩ | hm
-        · exact absurd hlt (by have : (catchUpMeta cs i t).Index' = i := rfl; rw [this]; omega)
-        · cases hm
-  rw [hnd]
-  iintro #H
-  iunfold walDanglingValid at H
-  iunfold walDanglingValid
-  imodintro
-  iintro %m %al' %hm
-  iapply H
-  ipureintro
-  exact hpure m al' hm
-
 end iprop
 
 section laws
@@ -579,6 +528,61 @@ theorem brSlotAcc_walHistLaws (cl : Cluster) (Ns : Namespace) (a : WalA GF) (γh
     iexists γH, Hs0.length, S, γtk
     iframe HBr Hv HI HSv
     iright; ipureintro; exact hp.2.2.2.2
+
+/-- **Catch-up keeps the dangling records valid** (`bootRestartS`'s post row `walDanglingValid … Hs'` from the pre's
+at `o.Hs`): catch-up's records are the restart's drop, a save committing at `i` above the old commit, and in case (B)
+a snapshot record at `i` itself, so not above the new commit; every older snapshot record above the new commit was
+above the old one. -/
+theorem walDanglingValid_catchUp (cl : Cluster) (sl : Option GName) {σ σ' : StorContents} {Hs Hs' : WalHist}
+    {i t : w64} {D : backend.Data} (hr : walRead Hs = some σ) (hrel : catchUpRel σ Hs i t D σ' Hs') :
+    walDanglingValid (GF := GF) cl sl Hs ⊢ walDanglingValid cl sl (walRestartHist Hs') := by
+  rcases hrel with ⟨-, -, hE⟩ | ⟨hc, rt, cs, al, -, -, hres⟩
+  · rw [hE]; exact walDanglingValid_restartHist cl sl Hs
+  have hHs' : Hs' = (catchUpRes σ Hs i t rt cs al).2 := congrArg Prod.snd hres
+  have hnd : walRestartHist Hs' = Hs' := by rw [hHs']; exact catchUpRes_restartHist hr hc
+  have hne := catchUpHS_ne σ.hs i t rt (by omega)
+  have hσ := walRead_hs hr
+  have hσc : σ.commit = uint.nat σ.hs.Commit' := rfl
+  have hlast : ∀ T : WalHist, walLastHS (T ++ [WalOpG.save (catchUpHS σ.hs i t rt) []]) =
+      catchUpHS σ.hs i t rt := by
+    intro T; rw [walLastHS_snoc_saveP]; unfold phsNext; exact if_neg hne
+  have hpure : ∀ (m : SnapshotMetadataM) (al' : Bool),
+      WalOpG.snap m al' ∈ Hs' ∧ uint.nat (walLastHS Hs').Commit' < uint.nat m.Index' →
+      WalOpG.snap m al' ∈ Hs ∧ uint.nat (walLastHS Hs).Commit' < uint.nat m.Index' := by
+    intro m al' ⟨hm, hlt⟩
+    have hold : uint.nat (walLastHS Hs).Commit' < uint.nat i := by rw [← hσ, ← hσc]; exact hc
+    rw [hHs'] at hm hlt
+    unfold catchUpRes at hm hlt
+    by_cases hin : catchUpInLogσ σ (uint.nat i) t
+    · rw [if_pos hin] at hm hlt
+      rw [hlast, catchUpHS_commit] at hlt
+      refine ⟨?_, by omega⟩
+      rcases List.mem_append.1 hm with hm | hm
+      · exact walRestartHist_snap_mem hm
+      · simp at hm
+    · rw [if_neg hin] at hm hlt
+      have e : walRestartHist Hs ++
+          [WalOpG.snap (catchUpMeta cs i t) al, WalOpG.save (catchUpHS σ.hs i t rt) []] =
+          walRestartHist Hs ++ [WalOpG.snap (catchUpMeta cs i t) al] ++
+            [WalOpG.save (catchUpHS σ.hs i t rt) []] := by simp
+      rw [e, hlast, catchUpHS_commit] at hlt
+      refine ⟨?_, by omega⟩
+      rcases List.mem_append.1 hm with hm | hm
+      · exact walRestartHist_snap_mem hm
+      · simp only [List.mem_cons, List.not_mem_nil, _root_.or_false] at hm
+        rcases hm with hm | hm
+        · cases hm
+          exact absurd hlt (by have : (catchUpMeta cs i t).Index' = i := rfl; rw [this]; omega)
+        · cases hm
+  rw [hnd]
+  iintro #H
+  iunfold walDanglingValid at H
+  iunfold walDanglingValid
+  imodintro
+  iintro %m %al' %hm
+  iapply H
+  ipureintro
+  exact hpure m al' hm
 
 end laws
 
