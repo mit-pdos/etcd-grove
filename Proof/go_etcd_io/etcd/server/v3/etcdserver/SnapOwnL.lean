@@ -308,6 +308,10 @@ theorem srvStopImgL_wait (IL : SrvLent GF → ReadNames → RNNames GF → GoStr
     srvStopImgL (GF := GF) IL lent { ρ with wait := w } γrn dd = srvStopImgL IL lent ρ γrn dd := by
   cases lent <;> rfl
 
+/-- The crash image's placeholder at the plain mode, where the specs read none (`srvStopImgL`'s `none` arm): the
+default of the specs' `IL` binder. -/
+def srvImgNone : SrvLent GF → ReadNames → RNNames GF → GoString → IProp GF := fun _ _ _ _ => iprop(True)
+
 end stop
 
 end EtcdGrove
