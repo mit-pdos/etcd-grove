@@ -36012,7 +36012,20 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   (`LeaseTimeNames.mt`, each member's `lease.minTTLCfg`); the lessor writes `l.ttl` once, in `Grant` (raised to
   `minLeaseTTL`: the translation `Code/go_etcd_io/etcd/server/v3/lease.lean:1180-1181`) and in `initAndRecover`
   (`lpb.TTL` raised the same way: `:2964-2965`), and persists it with the lease (`persistTo`); `Renew`, `refresh` and
-  `Checkpoint` write `remainingTTL`/the expiry, never `ttl`. The Go file's line numbers at the fork's pin are still to
-  cite (the pinned source was not at hand in pg55).
+  `Checkpoint` write `remainingTTL`/the expiry, never `ttl`. Cited (pg56) at the fork's pin, the etcd project's
+  `e1c6e849a` (`etc/goose.py`; branch `lease-fix10-11-12`):
+  - **`mt` uniform:** `server/lease/lessor.go:188-190` (`minLeaseTTL int64`, "the minimum lease TTL that can be
+    granted"), `:219` (`LessorConfig.MinLeaseTTL`), `:250` (`newLessor`: `minLeaseTTL: cfg.MinLeaseTTL`, the only
+    write of the field); its one source, `server/etcdserver/server.go:326` (`heartbeat := TickMs ms`), `:354`
+    (`minTTL := ((3*ElectionTicks)/2) * heartbeat`), `:358-359` (`NewLessor(…, MinLeaseTTL:
+    int64(math.Ceil(minTTL.Seconds())))`): a function of the member's `ElectionTicks` and `TickMs`, so one value per
+    cluster whose members share them (the model's `LeaseTimeNames.mt` and each member's `lease.minTTLCfg`).
+  - **`l.ttl` written once:** `server/lease/lease.go:42-45` (`NewLease(id, ttl)`: `ttl: ttl`); `lessor.go:300-339`
+    (`Grant`: `:311` `NewLease(id, ttl)`, `:320-321` raised to `le.minLeaseTTL`, `:330` `persistTo`); `lessor.go:916-
+    931` (`initAndRecover`, which `Recover` `:708-717` calls after emptying `leaseMap`: `:925-926` the record's
+    `lpb.TTL` raised to `le.minLeaseTTL`, `:930` `ttl: lpb.TTL`); `lease.go:55-56` (`persistTo` writes `TTL: l.ttl`).
+    No other write: `l.ttl` is only read elsewhere (`:333`, `Renew` `:503`, the checkpoint scheduler `:902`);
+    `Checkpoint` (`:386-401`) writes `l.remainingTTL` only. So a record persisted by a lessor of minimum `mt` holds
+    `grantTTL mt ttl`, and a recovery at the same `mt` keeps it (`grantTTL_idem`).
 - **Status:** `gsInvK`/`realTimeLbKO` applied (pg55); `leaseTTLsMt` not yet applied.
 - **Decision:** (nothing new to rule: approved texts and E's requested walk.)
