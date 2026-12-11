@@ -36159,4 +36159,4 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   `srvLpFix`, `EtcdServer.applySnapshot.spec`, `lessor_apply_contract`: reached by no axiom (0 rows). No
   `TopLevelRobustness` statement or `Link` hypothesis names `minTTLCfg` (grep).
 - **Status:** stopped (pg58) before any edit of pg57's items 1-3 (all three need the cell at `E.mt` at `NewServer`).
-- **Decision:** pending.
+- **Decision:** coordinator-E, #84 7608011188: approved (1-3 as written).

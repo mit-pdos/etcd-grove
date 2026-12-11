@@ -35,9 +35,7 @@ theorem time.Duration.Seconds_ptr.wp_proof :
   wp_auto
   wp_apply _root_.Perennial.time.Duration.Seconds.wp_proof as %f %Hf
   iapply HΦ; iframe Hl; ipureintro
-  -- Perennial's post has a fourth conjunct (strictly above `sec` off whole seconds) this spec omits.
-  obtain ⟨s, m, h0, h1, h2, h3, -⟩ := Hf
-  exact ⟨s, m, h0, h1, h2, h3⟩
+  exact Hf
 
 end proof
 
