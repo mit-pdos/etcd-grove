@@ -671,8 +671,12 @@ theorem rnDurK_enter_law_holds : rnDurK_enter.law (GF := GF) := by
       rw [rnPendK_none]; itrivial
     imodintro
     iframe Hnc Hdrv Hmsgs Hrun
-    iunfold rnWalViewK; iexists fl; iunfold rnWalViewKF
-    iframe Hv Hok
+    isplitl [Hv Hok]
+    · iunfold rnWalViewK; iexists fl; iunfold rnWalViewKF
+      iframe Hv Hok
+    iright
+    ihave H1 := WalFs.walSyncedLb_mono (W := h.W) h.dir h.γ.inc (pos + 1) 1 (by omega) $$ Hsy'
+    iexact H1
   · ihave Hra : walHistH h Hs true ∗ ⌜Hs[pos]? = some (WalOpG.save hs0 [])⌝ $$ [Hr]
     · iapply walHistH_opAt_agree; iframe Hr Hop
     icases Hra with ⟨Hr, %hop⟩
@@ -693,8 +697,14 @@ theorem rnDurK_enter_law_holds : rnDurK_enter.law (GF := GF) := by
       rw [rnPendK_none]; itrivial
     imodintro
     iframe Hnc Hdrv Hmsgs Hrun
-    iunfold rnWalViewK; iexists fl; iunfold rnWalViewKF
-    iframe Hv Hok
+    isplitl [Hv Hok]
+    · iunfold rnWalViewK; iexists fl; iunfold rnWalViewKF
+      iframe Hv Hok
+    by_cases hn0 : n = 0
+    · ileft; ipureintro; subst hn0; exact histOk_idle_nil Hho' Hview Hrk
+    · iright
+      ihave H1 := WalFs.walSyncedLb_mono (W := h.W) h.dir h.γ.inc n 1 (by omega) $$ Hsy
+      iexact H1
 
 /-- **The stop's take** (`rnDurK_take.law`). -/
 theorem rnDurK_take_law_holds : rnDurK_take.law (GF := GF) := by
