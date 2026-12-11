@@ -8,6 +8,32 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-11: d4-hSC rmopt (C) revised: the backend mode's saved output is `dataOutw o cl.Out` at the open's names `o`, not `cl.Out`; `SrvLent.Out` replaced by a non-persistent `SrvLent.Bk` (the store's current open, with code's half of its retirement one-shot) (etcd-grove-d4 helpers rmopt and btfs3, branch `d4-hsc-rmopt/2026-12-11`; posted to E as #92 7617211485)
+
+- **Spec.** `SrvLent`, `srvSnapResL` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/SrvLentMode.lean`), `srvLentOf`
+  (`.../SrvLentTie.lean`), `srvSnapBootL_of_M`/`isServerBuiltC_of_gapL` (`SnapOwnL.lean`, `AuthCompRowsL.lean`),
+  `srvSnapAppliedCrash` and `applySnapshot.specSnapM (some _)`'s crash pre (`SnapLiveDefs.lean`,
+  `Spec/.../EtcdServer__applySnapshot.lean`), `dataFloorDur.law` (`robust/DataFloorDurLaw.lean`); store side
+  (btfs3): `dataLiveH`, `dataCurO`, the body's run/live arms at the half, `dataLive_dur`'s pre. SpecPlan: none.
+- **Defect.** E's (C) (#92 7616738695) ties `srvSnapResL (some L)`'s `bModeGout` row to `L.Out := S.cl.Out`. The member's
+  backends are opened at `dataMdO o cl IC Out …` (`robust/DataRestartOpen.lean:63`), whose saved output is
+  `dataOutw o Out = dataRetired o ∨ Out` (`robust/DataRep.lean:650`), with `o` the open's names: `g.o` at the first
+  open, a fresh `m` at each live install (`ropen γo m` → `run true` at `m`, `robust/DataLive.lean` header). No fixed
+  `L.Out` agrees with it, and `bSynced`'s `□ (dataRetired o ∨ cl.Out D)` needs `dataRetired o` refuted, which only
+  the body's `dataLive o` did. A spec/proof gap, not an etcd bug: Go commits through the current backend
+  (`server.go:2144` at `ffcd2bf6`), which after a live install is the new open (`:1092` `SetBackend(newbe)`, after
+  `OpenSnapshotBackend`'s rename and `syncDir`, `storage/backend.go:71-77`), so the open is never retired at the commit.
+- **Change (before → after).** `SrvLent.Out : backend.Data → IProp GF` (E's (C)) becomes `SrvLent.Bk : backend.BNames →
+  Fs.Ino → IProp GF`; `srvSnapResL (some L)`'s row `L.Bk d.γB i`; at the member `Bk γB i := ∃ o gout, bModeGout γB
+  gout ∗ savedPredOwn gout DFrac.discard (dataOutw o S.cl.Out) ∗ dataLiveH o`. Producers: `srvSnapBootL_of_M` and
+  `isServerBuiltC_of_gapL` take it as a premise (NewServer's lent arm, from `dataRunC`'s half and KeepB's `cmtInvKc`);
+  `srvSnapAppliedCrash` gains it (from `dataOpenDone_step` and `dataLive_open`); `applySnapshot.specSnapM (some _)`'s
+  crash pre carries code's `dataLiveH n` into `dataLive_dur`. The law: premise `dataCurO g ph o ∗ bSynced γB D ∗
+  bModeTag γB (some i0) ∗ bModeGout γB gout ∗ savedPredOwn gout DFrac.discard (dataOutw o cl.Out)` in place of
+  `□ cl.Out D` and the phase condition, `dataCurO` returned (the `▷` handled in the store, no `DataCl` timeless field).
+  `rmOpt_of_floor` takes `SrvLentAt`'s index reader as a pure hypothesis (proof-internal).
+- **Decision:** pending, E #92 7617211485.
+
 ## 2026-12-11: d4-hSC rmopt: a lent start's supply of the snapshot's removal facts (`SrvLent.rmOpt (some L)`) is unprovable over today's texts: `srvRmSup`'s update has no crash token, `srvSnapResL (some L)` does not tie the backend mode's output to the store's `cl.Out`, and the supply cannot return the store's `dbIdxLb` (P15 (b) batch (A), (C), (D); etcd-grove-d4 helper rmopt, branch `d4-hsc-rmopt/2026-12-11`)
 
 - **Spec.** `srvRmSup` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/SnapRmSup.lean`, named by `EtcdServer.snapshot.spec`
