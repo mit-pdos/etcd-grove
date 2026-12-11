@@ -79,11 +79,11 @@ structure CompPKLaws (A : CompPKArgs) (c : ClusterNames) (d : Deployment) (boot 
   hSC : ∀ (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF) (w : DirImage),
     NewServer.specCaseComp (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
       (compK (hG := ⟨G, atCtx L⟩) (memberClD c d boot) N A.cl n (A.srvK L) (A.rows L) (A.Bt L) (A.BtF L)
-        (A.SW L) (A.SW' L)) (.crashed w)
+        (A.SW L) (A.SW' L) none) (.crashed w)
   hSCF : ∀ (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF) (cs : List (List w8)),
     NewServer.specCaseComp (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
       (compK (hG := ⟨G, atCtx L⟩) (memberClD c d boot) N A.cl n (A.srvK L) (A.rows L) (A.Bt L) (A.BtF L)
-        (A.SW L) (A.SW' L)) (.fresh cs)
+        (A.SW L) (A.SW' L) none) (.fresh cs)
   hBt : ∀ L : GooseLocalGS etcdDistGF, bootRestartK.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (A.Bt L)
   hBtF : ∀ L : GooseLocalGS etcdDistGF, bootFirstK.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (A.BtF L)
   hSWA : compSWAlloc.law (memberClD c d boot) (memberIdD d i) A.srvK A.SW

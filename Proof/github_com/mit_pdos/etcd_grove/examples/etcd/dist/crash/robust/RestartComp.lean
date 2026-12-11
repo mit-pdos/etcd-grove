@@ -342,7 +342,7 @@ structure CompCustody (GF : BundledGFunctors) where
   run : DirState → SrvRaft → w64 → GoString → RNNames GF → IProp GF
   err : IProp GF
   keeps : Bool
-  lent : Option (IProp GF) := none
+  lent : DirState → Option (IProp GF) := fun _ => none
 
 /-- **`NewServer(cfg)` at a component custody** (DRAFT for E; F-C1 (ii)): `NewServer.specCase` with `K`'s rows; (#92
 7607355847, P5/P6) the built part and the stop's keep at `K.lent` (`MemberDir.srvBuiltSK`, `MemberDir.srvKeepK`: today's
@@ -370,12 +370,12 @@ abbrev NewServer.specCaseComp (K : CompCustody GF) (ds : DirState) : Prop :=
         ∃ (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (γrn : RNNames GF)
           (b : GoInterface) (γk : GName) (τ : SrvTr GF) (at₀ : w64) (A' : List EntryModel) (D' : backend.Data),
           ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ mvcc.api.mvccLeases E.γ = γl ∧ dsStart ds A' D'⌝ ∗
-          MemberDir.srvBuiltSK K.lent γa srv γA ci TM E ρ E₀ id γn γk γrn b at₀ A' N
+          MemberDir.srvBuiltSK (K.lent ds) γa srv γA ci TM E ρ E₀ id γn γk γrn b at₀ A' N
             (rnWalTokLM K.keeps γrn (srvRAddr srv)) ∗
           MemberDir.srvServed srv E cfg ∗
           MemberDir.netUp γn srv id τ ∗
           MemberDir.srvLeaseRun srv E m γ.vs ds D' ∗
-          MemberDir.srvKeepK K.lent srv cfg E γrn γk ∗
+          MemberDir.srvKeepK (K.lent ds) srv cfg E γrn γk ∗
           K.run ds γ id cfg.DataDir' γrn) }}
 
 /-- **A slot custody as a component custody**: `SrvCustody`'s five rows. -/
@@ -385,7 +385,7 @@ def CompCustody.ofSrv (κ : SrvCustody GF) : CompCustody GF where
   run := srvDirRun κ
   err := srvDirErr κ
   keeps := κ.keeps
-  lent := none
+  lent := fun _ => none
 
 /-- **`specCase` is `specCaseComp` at the slot custody's rows**: nothing of `specCase` is outside `specCaseComp`.
 `specCase`'s defining lemma until M5 (E, #84 7559884512: `specCaseComp` is `specCase`'s in-place generalization, not a
@@ -444,6 +444,17 @@ instance compKCtx_persistent (C : MemberCl) (id : w64) (N : CompN) (cl : DataCl 
     Persistent (compKCtx C id N cl n srvK) := by
   unfold compKCtx; infer_instance
 
+/-- (#92 D9/P9) **What a lent first start leaves the custody**, `compK`'s parameter (as `SW`/`SW'`; `compPK`'s callers
+fill it): the stop image's directory row `RD` (`CompCustody.lent`: `srvStop.keepL`'s, the data side's, after the
+snapshot directory's law, `btfSnapDirF.law`), what the data side's post leaves `Qs i0 h` at the backend's tag `i0` and
+the created WAL `h`, and code's phase witness `Ph` (P7: the keep slot's phase at arm (iii′), `s0_at3`), which the lend
+gives back with the loop's WAL view (`compLend`'s `Qa`). -/
+structure CompLentK (GF : BundledGFunctors) where
+  RD : IProp GF
+  Qs : Fs.Ino → WalH GF → IProp GF
+  Ph : IProp GF
+
+
 /-- **The component custody at the stores' names `n`** (F-C1 (ii)'s `K`):
 - `dir` at `.crashed w`: the restart names, the vacancy, code's WAL witness at the restart's phase with code's
   `walFilesH` (M4-A, `walStoreR_alloc`), code's halves of the data store's two pins (M4-B, `dataBoot_born`), and the
@@ -481,7 +492,7 @@ def compK (C : MemberCl) (N : CompN) (cl : DataCl GF) (n : CompRN GF) (srvK : Co
       (w64 → List GoString) → DirImage → IProp GF)
     (BtF : IProp GF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs → SrvRaft → w64 → Nat →
       (w64 → List GoString) → List (List w8) → IProp GF)
-    (SW SW' : GName → IProp GF) : CompCustody GF where
+    (SW SW' : GName → IProp GF) (Ln : Option (CompLentK GF)) : CompCustody GF where
   dir γ ρ id dd ds := match ds with
     | .crashed w => iprop(⌜restartNames w.ρo ρ ∧ ¬ clusterNoSnap γ.cl⌝ ∗ (∃ x, nodeVacantA γ.cl id x) ∗
         Perennial.EtcdGrove.Robust.walRW n.γw n.γk n.γhw n.γhw2 n.o ∗ walFilesH n.a ∗
@@ -500,15 +511,31 @@ def compK (C : MemberCl) (N : CompN) (cl : DataCl GF) (n : CompRN GF) (srvK : Co
               -- mints it on a durably named blank WAL), which `Exist`'s `false` pin refutes (`walCheckedF_noMark`)
               iprop(∃ i : Nat, Perennial.EtcdGrove.Robust.walNamedMark n.γnm i)) ∗
             Perennial.EtcdGrove.Robust.dataCodeF N.c n.g d) ∗
-          SW n.γs ∗ compKCtx C id N cl n srvK)
+          SW n.γs ∗ compKCtx C id N cl n srvK ∗
+          -- (#92 D8/P8) at a lent first start, the call's raft names are the member's: `newRaftNode`'s lent start
+          -- (`compLend`'s `γr.cl = C.γ.cl`) and `NewServer`'s snapshot directory (`wp_proofLent`'s
+          -- `γ.snapLoc id = some γd`, at the member's `N.c.γd`)
+          ⌜Ln.isSome → γ.cl = C.γ.cl ∧ γ.snapLoc id = some N.c.γd⌝)
     | .stopped _ => iprop(False)
   boot R cfg U γ id N dir ds := match ds with
     | .crashed w => Bt R cfg U γ id N dir w
     | .fresh cs => BtF R cfg U γ id N dir cs
     | .stopped _ => iprop(False)
-  run _ _ _ _ _ := iprop((∃ h : WalH GF, Perennial.EtcdGrove.Robust.walHdlCur n.γhw n.γhw2 h ∗ ⌜h.toWalA = n.a⌝) ∗ SW' n.γs)
+  run ds _ _ dd γrn := iprop((∃ h : WalH GF, Perennial.EtcdGrove.Robust.walHdlCur n.γhw n.γhw2 h ∗ ⌜h.toWalA = n.a⌝) ∗
+    SW' n.γs ∗
+    match ds, Ln with
+    -- (#92 D9/P9) a lent first start's take-back (`NewServer.wp_proofLent`'s post): the loop's half of the WAL view at
+    -- `rnViewK0`, fresh, and the phase witness (`compLend`'s `Qa`), what the data side left (`Ln.Qs`), and the
+    -- snapshot directory's crash token
+    | .fresh _, some L => iprop(rnWalViewKF γrn.walK rnViewK0 true ∗ L.Ph ∗ (∃ i0 : Fs.Ino, L.Qs i0 γrn.wal.h) ∗
+        (∃ (img : w64 → backend.Data → IProp GF) (γt : GName), snapDirKeep (config.snapDirOf dd) N.c.γd img (snapRmM γt)))
+    | _, _ => iprop(True))
   err := iprop(True)
   keeps := true
+  -- (#92 D9/P9) at `Ln = some L` the first start is lent: the stop keeps the data side's directory row `L.RD`
+  lent ds := match ds, Ln with
+    | .fresh _, some L => some L.RD
+    | _, _ => none
 
 /-- **`bootstrap`'s restart branch over the stores holds** (hypothesis; M4-A's composite `bootstrapWALFromSnapshot`
 over `walStoreR` and M4-B's restart open, blocked on DataRep D1-D6): its contract `Bt` at every call shape, from the
@@ -564,7 +591,7 @@ def compPK (C : MemberCl) (cl : DataCl etcdDistGF) (walA : GooseLocalGS etcdDist
   cl := cl
   walA := walA
   dirC L N n ρ dsd :=
-    (compK (hG := ⟨G, atCtx L⟩) C N cl n (srvK L) (rows L) (Bt L) (BtF L) (SW L) (SW' L)).dir ρ.rd.raft.raft ρ id
+    (compK (hG := ⟨G, atCtx L⟩) C N cl n (srvK L) (rows L) (Bt L) (BtF L) (SW L) (SW' L) none).dir ρ.rd.raft.raft ρ id
       dd dsd
   srvK := srvK
 
