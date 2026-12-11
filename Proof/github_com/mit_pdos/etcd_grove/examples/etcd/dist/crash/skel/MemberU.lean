@@ -294,6 +294,7 @@ theorem memberU_createUpd (K : SkelK GF) (hmk : IF_createMOk.law K) (RH WH : IPr
     · iunfold bootPreU; iframe Hq Htk
     iexact Hp
   · iintro %_ ⟨Hw, Hwh⟩
+    imod Ha
     imod ghost_map_insert_persist (GF := GF) (γ := γa) (m := (∅ : GMap Nat Unit)) (0 : Nat) () rfl $$ Ha
       with ⟨Ha, #H0⟩
     imod Hmc with -
