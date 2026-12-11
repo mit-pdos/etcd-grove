@@ -2418,7 +2418,7 @@ def dataCodeFx (c : DataN) (g : DataG) (d : DataAbs) (x : Ino × DirCl × DataSu
   iprop(ghostVar g.γa (1 : Qp).half d ∗
     ∃ (jd J i0 : Ino), dataView g (.first, J, i0) ∗ osPathS c.R c.dd (DFrac.own 1) jd ∗
       osCallPerm (callKey c.R c.dd) 1 ∗ dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗
-      ⌜dataJsTouchOnly x ∧ x.1 = jd⌝ ∗ ghostVar g.γdr (1 : Qp).half x ∗ dataRowC x)
+      ⌜dataJsTouchOnly x ∧ x.1 = jd ∧ DataSub.snapMade x.2.2.1 = false⌝ ∗ ghostVar g.γdr (1 : Qp).half x ∗ dataRowC x)
 
 /-- (#92 item 4 gap 4, proving-2 #92 7577419314 (C), definition only) **Code's side of a data store booted from a
 `member/snap` a crashed first start left** (`dataFirstLeft`'s; `dataCodeF`'s second arm): as `dataCodeFx` but, in place

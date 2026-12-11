@@ -62,6 +62,8 @@ persistent fact `Pm` (#92 7563300177: `memberInvX` once compK `.fresh` carries i
 coupling context and the data store's names. -/
 structure BtFData (GF : BundledGFunctors) [hG : HeapGS HasLC.hasLC GF] where
   Fd : go_etcd_io.etcd.server.v3.config.ServerConfig → DataN → DataCl GF → DataG → GName → DataAbs → IProp GF
+  /-- (X3) the start after `TouchDirAll(cfg.DataDir)`: `touchD`'s success post, `touchM`'s pre -/
+  Fd' : go_etcd_io.etcd.server.v3.config.ServerConfig → DataN → DataCl GF → DataG → GName → DataAbs → IProp GF
   Fsn : go_etcd_io.etcd.server.v3.config.ServerConfig → DataN → DataCl GF → DataG → GName → DataAbs → IProp GF
   Fx0 : go_etcd_io.etcd.server.v3.config.ServerConfig → DataN → DataCl GF → DataG → GName → DataAbs → IProp GF
   Fx : go_etcd_io.etcd.server.v3.config.ServerConfig → DataN → DataCl GF → DataG → GName → DataAbs → IProp GF
@@ -103,8 +105,9 @@ structure BtFData.ok (S : BtFData GF) : Prop where
       isDataStore dc cl g γt -∗ dataCodeF dc cl g d ==∗ S.Fd cfg dc cl g γt d
   hTD : ∀ cfg dc cl g γt (a : WalA GF) (d : DataAbs), dc.dd = cfg.DataDir' →
     bootFirstG.touchD.law cfg iprop(compLeftAK a dc.dd ∗ S.Fd cfg dc cl g γt d)
+      iprop(compLeftAK a dc.dd ∗ S.Fd' cfg dc cl g γt d)
   hTM : ∀ cfg dc cl g γt (a : WalA GF) (d : DataAbs), dc.dd = cfg.DataDir' →
-    bootFirstG.touchM.law cfg iprop(compLeftAK a dc.dd ∗ S.Fd cfg dc cl g γt d) (compLeftAK a dc.dd)
+    bootFirstG.touchM.law cfg iprop(compLeftAK a dc.dd ∗ S.Fd' cfg dc cl g γt d) (compLeftAK a dc.dd)
       (S.Fsn cfg dc cl g γt d)
   /-- (#92 7607355847, the snapshot map) `bootstrapSnapshot`: its `TouchDirAll(cfg.SnapDir())` is the data store's
   `member/snap` mkdir, the step that sets the snapshot directory's pin `g.γps` on a first start, the only point where
@@ -446,8 +449,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 
-theorem bootFirstG.touchD.frame (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (F0 E : IProp GF)
-    (h : bootFirstG.touchD.law cfg F0) : bootFirstG.touchD.law cfg iprop(F0 ∗ E) := by
+theorem bootFirstG.touchD.frame (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (F0 F0' E : IProp GF)
+    (h : bootFirstG.touchD.law cfg F0 F0') : bootFirstG.touchD.law cfg iprop(F0 ∗ E) iprop(F0' ∗ E) := by
   intro lg
   iintro %Φ ⟨Hp, Hz, H0, HE⟩ HΦ
   wp_apply (h lg) $$ [Hp Hz H0] as %err Hq
@@ -580,7 +583,7 @@ theorem bootFirstS_holds (S : BtFData GF) (T : BtFWal GF)
     HΦ
   icases Hdc with ⟨%d, %hpend, #Htie, Hdc⟩
   -- (#92 7607355847) code's WAL witness, with the member's fact and the store, lent to the snapshot step (`hSS`)
-  have hTD := bootFirstG.touchD.frame cfg _ iprop(btfKit S a X γw γk γhw γhw2 γnm γds γtw dc cl g d ∗
+  have hTD := bootFirstG.touchD.frame cfg _ _ iprop(btfKit S a X γw γk γhw γhw2 γnm γds γtw dc cl g d ∗
       (S.Pm X cl dc g γnm γhw γds ∗
         walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w))
           (token γtw) ∗
@@ -680,7 +683,7 @@ theorem bootFirstS_holds (S : BtFData GF) (T : BtFWal GF)
         iframe Hs Hai Hc Hu Hhq Hsh
       · iexists d'; iexact Hx
   have hcore := bootstrap.wp_firstG (κ := DataAbs) hC cfg U γ N Lk Ir
-    _ _ _ _ _ _ _ _ _ _ _ _ hTD hTM hSS a _ _ hEx' _ hUn' hHB hDW hHT hRm' hDis'
+    _ _ _ _ _ _ _ _ _ _ _ _ _ hTD hTM hSS a _ _ hEx' _ hUn' hHB hDW hHT hRm' hDis'
     (S.mf cfg dc cl g γt fo) (S.D0 cfg dc cl g γt) (S.Qc0 cfg dc cl g γt) (S.Qo0 cfg dc cl g γt)
     (S.Qo0 cfg dc cl g γt) (S.xb cfg dc cl g γt)
     (S.Qk cfg dc cl g γt) (fun d' => hS.hBEx cfg dc cl g γt d' hdd) (fun d' => hS.hPre cfg dc cl g γt d' hdd)

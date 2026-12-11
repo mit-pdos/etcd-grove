@@ -351,7 +351,7 @@ theorem dataBootF (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : DataAb
     iframe Hpath Hcp Hk2
     isplitr
     · ipureintro
-      refine ⟨dataJsTouchOnly_of_nil _ (fun jm cm js hs he => ?_), rfl⟩
+      refine ⟨dataJsTouchOnly_of_nil _ (fun jm cm js hs he => ?_), rfl, hsm⟩
       simp only at he
       subst he
       simp [DataSub.snapMade] at hsm

@@ -290,6 +290,20 @@ def btfFdX (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) 
   iprop(isDataStore c cl g γt ∗ ∃ x : Fs.Ino × DirCl × DataSub × backend.Data, dataCodeFx c g d x ∗
     dataCodeFxE cl g x)
 
+/-- (X3) **Code's side at `first` after `TouchDirAll(cfg.DataDir)`** (`Fd'`'s core): `btfFdX` with the data
+directory's probe name `.touch` absent at the row (the call's success post, TouchDirAll.lean:102). -/
+def btfFdT (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) : IProp GF :=
+  iprop(isDataStore c cl g γt ∗ ∃ x : Fs.Ino × DirCl × DataSub × backend.Data, dataCodeFx c g d x ∗
+    dataCodeFxE cl g x ∗ ⌜x.2.1.val x.1 (fun _ => True) go!".touch" = none⌝)
+
+theorem btfFdT_X (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) :
+    btfFdT c cl g γt d ⊢ btfFdX c cl g γt d := by
+  unfold btfFdT btfFdX
+  iintro ⟨#Hs, %x, Hc, HE, -⟩
+  iframe Hs
+  iexists x
+  iframe Hc HE
+
 /-- `btfFdX` is the store beside `dataCodeF`'s first arm. -/
 theorem btfFdX_intro (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) :
     isDataStore c cl g γt ∗ (∃ x : Fs.Ino × DirCl × DataSub × backend.Data, dataCodeFx c g d x ∗ dataCodeFxE cl g x) ⊢
@@ -312,7 +326,7 @@ history, the probe's leftover (`.touch` absent on success) given back. -/
 theorem btfTouchD_holds (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName)
     (d : DataAbs) (Fa : IProp GF) (hdd : c.dd = cfg.DataDir') :
-    bootFirstG.touchD.law cfg iprop(Fa ∗ btfFdX c cl g γt d) := by
+    bootFirstG.touchD.law cfg iprop(Fa ∗ btfFdX c cl g γt d) iprop(Fa ∗ btfFdT c cl g γt d) := by
   intro lg
   iintro %Φ ⟨#Hpkg, #Hlg, HFa, HF⟩ HΦ
   iunfold btfFdX at HF
@@ -321,8 +335,8 @@ theorem btfTouchD_holds (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
   obtain ⟨jx, cd, ms, Dd⟩ := x
   iunfold dataCodeFx at Hc
   icases Hc with ⟨Ha, %jd, %Jv, %iv, Hvw, Hp, Hcp, Hk, %hx, Hdr, Hrc⟩
-  obtain ⟨hjs, hjd⟩ := hx
-  dsimp only at hjd
+  obtain ⟨hjs, hjd, hsm⟩ := hx
+  dsimp only at hjd hsm
   subst jx
   iunfold dataCodeFxE at HE
   icases HE with ⟨#Hos, #Hab, Hfo, HtD, HtM⟩
@@ -351,7 +365,7 @@ theorem btfTouchD_holds (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
     (dataLdD g jd cd ms Dd Jv iv) (fun _ _ => iprop(True)) hlen' (Qp.half_add_half 1) (DirCl.touchN_mem cd)
   simp only [TouchAt.ino, TouchAt.base] at hT1
   iapply wp_ncfupd_post _ _ rfl
-  wp_apply hT1 $$ [Hp Hcp Hn Hdr Hvw HtD] as %terr ⟨#Hfe, Hp, Hcp, %h', Hn, HLd, Htd', -, -⟩
+  wp_apply hT1 $$ [Hp Hcp Hn Hdr Hvw HtD] as %terr ⟨#Hfe, Hp, Hcp, %h', Hn, HLd, Htd', %hpo, -⟩
   · iframe Hp Hcp Hn HtD
     iframe #
     iunfold dataLdD
@@ -384,24 +398,26 @@ theorem btfTouchD_holds (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
     isplitr
     · ipureintro; rfl
     iframe HFa
-    iunfold btfFdX
+    iunfold btfFdT
     iframe Hs
     iexists ((jd, cd.setTouch h', ms, Dd) : Fs.Ino × DirCl × DataSub × backend.Data)
-    isplitl [Ha Hvw Hp Hcp Hk Hdr Hcd Hms]
+    isplitr [Hos Hab Hfo Htd' HtM]
+    rotate_left
+    · iunfold dataCodeFxE
+      dsimp only
+      rw [hv']
+      iframe Hos Hab Hfo Htd' HtM
+      ipureintro; exact hpo.1 rfl
     · iunfold dataCodeFx
       iframe Ha
       iexists jd, Jv, iv
       iframe Hvw Hp Hcp Hk Hdr
       isplitr
       · ipureintro
-        exact ⟨fun jm cm js hs hx => hjs jm cm js hs hx, rfl⟩
+        exact ⟨fun jm cm js hs hx => hjs jm cm js hs hx, rfl, hsm⟩
       iunfold dataRowC
       dsimp only
       iframe Hcd Hms
-    iunfold dataCodeFxE
-    dsimp only
-    rw [hv']
-    iframe Hos Hab Hfo Htd' HtM
 
 /-- **hTM** (`bootFirstG.touchM.law`) on `btfFdX`: `dataTouchM_holds`, the data directory's leftover dropped, the first
 open's token and saved predicates passed on beside the snapshot's input. -/
@@ -436,8 +452,8 @@ theorem btfTouchM_holds (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
     iframe Hfo
 
 /-- `touchD.law` along an equivalence of its resource. -/
-theorem bootFirstG.touchD.iff (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (F0 F1 : IProp GF)
-    (he : F0 ⊣⊢ F1) (h : bootFirstG.touchD.law cfg F1) : bootFirstG.touchD.law cfg F0 := by
+theorem bootFirstG.touchD.iff (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (F0 F1 F0' F1' : IProp GF)
+    (he : F0 ⊣⊢ F1) (he' : F0' ⊣⊢ F1') (h : bootFirstG.touchD.law cfg F1 F1') : bootFirstG.touchD.law cfg F0 F0' := by
   intro lg
   iintro %Φ ⟨Hp, Hz, H0⟩ HΦ
   ihave H1 := he.1 $$ H0
@@ -447,7 +463,7 @@ theorem bootFirstG.touchD.iff (cfg : go_etcd_io.etcd.server.v3.config.ServerConf
   icases Hq with (⟨%Hne, Hf⟩ | ⟨%Heq, H1⟩)
   · ileft; iframe Hf; ipureintro; exact Hne
   · iright
-    ihave H0 := he.2 $$ H1
+    ihave H0 := he'.2 $$ H1
     iframe H0; ipureintro; exact Heq
 
 /-- `touchM.law` along entailments of its input and its outputs. -/
@@ -471,39 +487,49 @@ theorem bootFirstG.touchM.conseq (cfg : go_etcd_io.etcd.server.v3.config.ServerC
 theorem btfDataC_hTD (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := hG)) (P : BtFDataP GF)
     (E : go_etcd_io.etcd.server.v3.config.ServerConfig → DataN → DataCl GF → DataG → GName → DataAbs → IProp GF)
     (hFd : ∀ cfg dc cl g γt d, P.Fd cfg dc cl g γt d =
-      iprop(btfFdX dc cl g γt d ∗ E cfg dc cl g γt d)) :
+      iprop(btfFdX dc cl g γt d ∗ E cfg dc cl g γt d))
+    (hFd' : ∀ cfg dc cl g γt d, P.Fd' cfg dc cl g γt d =
+      iprop(btfFdT dc cl g γt d ∗ E cfg dc cl g γt d)) :
     ∀ cfg dc cl g γt (a : WalA GF) (d : DataAbs), dc.dd = cfg.DataDir' →
-      bootFirstG.touchD.law cfg iprop(compLeftAK a dc.dd ∗ (btfDataC P).Fd cfg dc cl g γt d) := by
+      bootFirstG.touchD.law cfg iprop(compLeftAK a dc.dd ∗ (btfDataC P).Fd cfg dc cl g γt d)
+        iprop(compLeftAK a dc.dd ∗ (btfDataC P).Fd' cfg dc cl g γt d) := by
   intro cfg dc cl g γt a d hdd
-  simp only [btfDataC, hFd]
+  simp only [btfDataC, hFd, hFd']
   refine bootFirstG.touchD.iff cfg _
-    iprop((compLeftAK a dc.dd ∗ E cfg dc cl g γt d) ∗ btfFdX dc cl g γt d) ?_
+    iprop((compLeftAK a dc.dd ∗ E cfg dc cl g γt d) ∗ btfFdX dc cl g γt d) _
+    iprop((compLeftAK a dc.dd ∗ E cfg dc cl g γt d) ∗ btfFdT dc cl g γt d) ?_ ?_
     (btfTouchD_holds hT cfg dc cl g γt d _ hdd)
-  constructor
-  · iintro ⟨Ha, HF, HE⟩
-    iframe Ha HF HE
-  · iintro ⟨⟨Ha, HE⟩, HF⟩
-    iframe Ha HF HE
+  · constructor
+    · iintro ⟨Ha, HF, HE⟩
+      iframe Ha HF HE
+    · iintro ⟨⟨Ha, HE⟩, HF⟩
+      iframe Ha HF HE
+  · constructor
+    · iintro ⟨Ha, HF, HE⟩
+      iframe Ha HF HE
+    · iintro ⟨⟨Ha, HE⟩, HF⟩
+      iframe Ha HF HE
 
 /-- **hTM at the instance**: `Fd` as for `btfDataC_hTD`, and `Fsn` anything `dataFsnM`, the file-system invariants and
 the rest `E` give. -/
 theorem btfDataC_hTM (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := hG)) (P : BtFDataP GF)
     (E : go_etcd_io.etcd.server.v3.config.ServerConfig → DataN → DataCl GF → DataG → GName → DataAbs → IProp GF)
-    (hFd : ∀ cfg dc cl g γt d, P.Fd cfg dc cl g γt d =
-      iprop(btfFdX dc cl g γt d ∗ E cfg dc cl g γt d))
+    (hFd' : ∀ cfg dc cl g γt d, P.Fd' cfg dc cl g γt d =
+      iprop(btfFdT dc cl g γt d ∗ E cfg dc cl g γt d))
     (hFsn : ∀ cfg dc cl g γt d, (dataFsnM dc cl g γt d ∗ dataOpenTok cl g) ∗ E cfg dc cl g γt d ⊢
       P.Fsn cfg dc cl g γt d) :
     ∀ cfg dc cl g γt (a : WalA GF) (d : DataAbs), dc.dd = cfg.DataDir' →
-      bootFirstG.touchM.law cfg iprop(compLeftAK a dc.dd ∗ (btfDataC P).Fd cfg dc cl g γt d) (compLeftAK a dc.dd)
+      bootFirstG.touchM.law cfg iprop(compLeftAK a dc.dd ∗ (btfDataC P).Fd' cfg dc cl g γt d) (compLeftAK a dc.dd)
         ((btfDataC P).Fsn cfg dc cl g γt d) := by
   intro cfg dc cl g γt a d hdd
-  simp only [btfDataC, hFd]
+  simp only [btfDataC, hFd']
   refine bootFirstG.touchM.conseq cfg _
     iprop((compLeftAK a dc.dd ∗ E cfg dc cl g γt d) ∗ btfFdX dc cl g γt d) _
     iprop(compLeftAK a dc.dd ∗ E cfg dc cl g γt d) _
     iprop(dataFsnM dc cl g γt d ∗ dataOpenTok cl g) ?_ ?_
     (btfTouchM_holds hT cfg dc cl g γt d _ hdd)
   · iintro ⟨Ha, HF, HE⟩
+    ihave HF := btfFdT_X dc cl g γt d $$ HF
     iframe Ha HF HE
   · iintro ⟨⟨Ha, HE⟩, Hsn⟩
     iframe Ha
