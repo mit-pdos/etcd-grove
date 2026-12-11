@@ -35,9 +35,6 @@ open Perennial.EtcdGrove.Robust (atCtxD)
 
 /-! ## The store's crash, by arms (row D6) -/
 
-@[simp] theorem DataNU.toN_R (c : DataNU) (R : Roots) : (c.toN R).R = R := rfl
-@[simp] theorem DataNU.toN_dd (c : DataNU) (R : Roots) : (c.toN R).dd = c.dd := rfl
-theorem DataNU.toN_γd (c : DataNU) (R : Roots) : (c.toN R).γd = c.γsd := rfl
 
 
 /-- **The abstract state a crash leaves** (I-B, I-F): nothing pending, the backend `X`, the images and the rename kept. -/
