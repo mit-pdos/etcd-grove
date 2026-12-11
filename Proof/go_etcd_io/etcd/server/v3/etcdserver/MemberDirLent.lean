@@ -68,14 +68,14 @@ def srvBuiltSK (lent : Option (IProp GF)) (fr : Bool) (γa : auth.AuthNames) (sr
   -- (#92 S2, E OK 7615424385) a lent restart: `srvBuiltS` at P10's lent mode (`srvBuiltRCL`), at the restart's start
   -- point `at₀`/`A'`, some ticket `Tk`, monotone in the applied index (amendment (i), E OK 7616536106: the lent
   -- `Start` reads `L.TkMono`). (integ, 2026-12-11) The mode's other fields `Mem`/`Sv` (rmopt's `SrvLent`, #92
-  -- 7616738695) existential with them.
+  -- 7616738695) existential with them; (rmopt2) and `Bk` (P15 (b) (C)).
   | some RD, false => iprop(∃ (Tk : Fs.Ino → Fs.Ino → w64 → IProp GF) (Mem : Loc → ReadNames → w64 → Nat → Prop)
-      (Rm : w64 → IProp GF) (Sv : w64 → IProp GF),
-      ⌜SrvLent.TkMono ⟨RD, Tk, Mem, Rm, Sv⟩⌝ ∗
+      (Rm : w64 → IProp GF) (Sv : w64 → IProp GF) (Bk : backend.BNames → Fs.Ino → IProp GF),
+      ⌜SrvLent.TkMono ⟨RD, Tk, Mem, Rm, Sv, Bk⟩⌝ ∗
       -- (integ) the mode's member guarantee at the start's read names (rmopt's `srvStop.keepML`, which the slot carries)
       ⌜Mem srv (srvErM ρ E₀ (W64 0) (W64 0) (startKV ρ.rd.kv A') id (srvTrKey γn γk) (srvTrStopK γk)).γr γrn.id
         γrn.commit0⌝ ∗
-      srvBuiltRCL (some ⟨RD, Tk, Mem, Rm, Sv⟩) (.on γa) srv γA ci TM E ρ ρ.rd
+      srvBuiltRCL (some ⟨RD, Tk, Mem, Rm, Sv, Bk⟩) (.on γa) srv γA ci TM E ρ ρ.rd
         (srvErM ρ E₀ (W64 0) (W64 0) (startKV ρ.rd.kv A') id (srvTrKey γn γk) (srvTrStopK γk))
         γrn b (W64 0) at₀ (W64 0) (startKV ρ.rd.kv A') N LW)
 

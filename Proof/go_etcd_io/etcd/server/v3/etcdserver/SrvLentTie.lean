@@ -2,7 +2,7 @@
 
 **The `hL` tie of a lent start's mode to the member's data store** (d4-hSC lentstart, 2026-12-11; #92, the tie
 approved by the d4-hSC lead): `SrvLent.Tie L`, the member's guarantee `L.Mem` at the server `s`, its read names `γr`,
-member id `nid` and raft's restart commit `c0` gives a data store `S` with `SrvLentAt L.Tk L.Rm s γr nid c0 S`
+member id `nid` and raft's restart commit `c0` gives a data store `S` with `SrvLentAt L.Tk L.Rm L.Bk s γr nid c0 S`
 (`SnapLiveDefs.lean`: the ticket `srvLiveTkS s S c0`, the removal facts the store's `dataRmG S.c S.g`, the snapshot
 location, the image certificate and the index reader). It is what the proofs of `applyAll.specSnapM (some L)` and
 `applyAll.specBatch (some L)` take of `L`, and what the lent `Start`'s user (`NewServer`'s lent arm) discharges.
@@ -38,7 +38,7 @@ data store's, whose client's certificate law holds at the apply protocol's lock 
 `applyAll.wp_proofSnapCrash`'s `hLA`). -/
 def SrvLent.Tie (L : SrvLent GF) : Prop :=
   ∀ (s : Loc) (γr : ReadNames) (nid : w64) (c0 : Nat), L.Mem s γr nid c0 →
-    ∃ S : SrvData GF, SrvLentAt L.Tk L.Rm s γr nid c0 S ∧ srvLentIC.law S γr.raft.raft.cl
+    ∃ S : SrvData GF, SrvLentAt L.Tk L.Rm L.Bk s γr nid c0 S ∧ srvLentIC.law S γr.raft.raft.cl
 
 /-- **The canonical lent mode of a data store's member**: the guarantee is the tie itself at some store, so
 `SrvLent.Tie` holds by construction (`srvLentOf_tie`), for any directory row `RD` and at the removal facts and ticket
@@ -46,12 +46,11 @@ of the store `S` the start lends. -/
 def srvLentOf (RD : IProp GF) (S : SrvData GF) (c0 : Nat) (s : Loc) : SrvLent GF where
   RD := RD
   Tk := srvLiveTkS s S c0
-  Mem := fun s' γr nid c0' => s' = s ∧ c0' = c0 ∧ SrvLentAt (srvLiveTkS s S c0) (dataRmG S.c S.g) s γr nid c0 S ∧
+  Mem := fun s' γr nid c0' => s' = s ∧ c0' = c0 ∧ SrvLentAt (srvLiveTkS s S c0) (dataRmG S.c S.g) (srvLentBk S) s γr nid c0 S ∧
     srvLentIC.law S γr.raft.raft.cl
   Rm := dataRmG S.c S.g
   Sv := dbIdxLb S.c.γix
-  Bk := fun γB i => iprop(∃ (o : DataO) (gout : GName), backend.bModeGout γB gout ∗
-    savedPredOwn gout DFrac.discard (dataOutw o S.cl.Out) ∗ dataCurOwn S.g o)
+  Bk := srvLentBk S
 
 theorem srvLentOf_tie (RD : IProp GF) (S : SrvData GF) (c0 : Nat) (s : Loc) :
     SrvLent.Tie (srvLentOf RD S c0 s) := by

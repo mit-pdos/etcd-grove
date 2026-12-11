@@ -57,6 +57,15 @@ structure SrvData (GF : BundledGFunctors) where
   g : DataG
   γt : GName
 
+/-- (P15 (b) (C), E #92 7617223469; γco 7617365909/7617378841) **The backend `γB` is the store's current open**, the
+member's `L.Bk` (`SrvLent.Bk`, `srvSnapResL`'s row): the open `o` with the backend mode's saved sync output `dataOutw o
+S.cl.Out` at `γB`'s `gout`, and code's half of the generation's current open `γco` at `o` (`dataCurOwn`). What the
+store's floor raise at the snapshot's durable commit takes with `bSynced` (`dataFloorDur.law`, `rmOpt_of_floor`); the
+live install takes code's half for the durable rename (`dataLive_dur`) and gives it back at the new open. -/
+def srvLentBk (S : SrvData GF) (γB : backend.BNames) (_i : Fs.Ino) : IProp GF :=
+  iprop(∃ (o : DataO) (gout : GName), backend.bModeGout γB gout ∗
+    savedPredOwn gout DFrac.discard (dataOutw o S.cl.Out) ∗ dataCurOwn S.g o)
+
 /-- **The live install's ticket at a crash-mode member** (piece 1's `L.Tk`; see the file header) at the current
 backend's inode `i0` in the directory `J` and the applied index `ai`, `c0` raft's restart commit (`RNNames.commit0`):
 the store (`isDataStore`, born, the WAL store born), its roots; the client's halves of the abstract state and the view
@@ -77,7 +86,8 @@ def srvLiveTk (dd : GoString) (S : SrvData GF) (c0 : Nat) (i0 J : Fs.Ino) (ai : 
 /-- **The ticket after the live take of the image `j`** (`dataLiveTake`'s output, `srvLiveTk`'s rows but the free
 ticket): the ticket in flight at the ceiling `x0` below `j` at the image's data `D` (D26), the live mark, code's half of the claim on the source
 `<j>.snap.db` in the directory `js` naming the inode `isrc` (the file lent to the store), the image's certificate
-at its data `D` (`dataImgG`: the WAL born and the client's image certificate). -/
+at its data `D` (`dataImgG`: the WAL born and the client's image certificate); (P15 (b) (C)) code's half of the
+current open `γco` (`srvLentBk`'s, for `dataLive_dur`). -/
 def srvLiveTaken (dd : GoString) (S : SrvData GF) (i0 J : Fs.Ino) (j : w64) (D : backend.Data) : IProp GF :=
   iprop(⌜S.c.dd = dd ∧ Fs.RootsOk S.c.R⌝ ∗ isDataStore S.c S.cl S.g S.γt ∗ dataBorn S.c.γf ∗ walBornG S.g.γbn ∗
     Fs.osRoots (L := hG.goose_localGS) S.c.R ∗
@@ -87,7 +97,8 @@ def srvLiveTaken (dd : GoString) (S : SrvData GF) (i0 J : Fs.Ino) (j : w64) (D :
       (fun i' => iprop(⌜i' = isrc⌝)) iprop(True)) ∗
     □ dataImgG S.c S.cl S.g j D ∗
     snapDirInvH (config.snapDirOf dd) S.c.γd S.cl.imgC (dataRmG S.c S.g) ∗
-    backend.kbStepI S.cl.KBc S.cl.IC ∗ backend.kbSyncI S.cl.KBc S.cl.Out)
+    backend.kbStepI S.cl.KBc S.cl.IC ∗ backend.kbSyncI S.cl.KBc S.cl.Out ∗
+    (∃ o : DataO, dataCurOwn S.g o))
 
 /-- **`applySnapshot.specSnapM`'s crash post** (`srvSnapAppliedG` at the crash mode; see the file header): the swapped
 server's rows as `srvSnapAppliedG`'s, the new backend's at its inode `is` (`srvStopChansM (some is)`, the apply
@@ -119,6 +130,8 @@ def srvSnapAppliedCrash (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Lo
     backend.bPathQ d'.γB.db (config.backendPathOf dd) srvRowShare J' ∗ backend.bFile d'.γB (config.backendPathOf dd) ∗
     -- the ticket back, at the image's index
     srvLiveTk dd S c0 is J' sv.Metadata'.Index' ∗
+    -- (P15 (b) (C)) the new backend is the store's current open
+    srvLentBk S d'.γB is ∗
     trLive γn t c L ∗
     (∃ kv : GoInterface, srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E'.γ ∗ ⌜kv = E'.kv⌝))
 
@@ -133,13 +146,16 @@ def srvLiveTkS (s : Loc) (S : SrvData GF) (c0 : Nat) (i J : Fs.Ino) (ai : w64) :
 /-- **A lent start's ticket is the member's data store `S`'s** (what the member's mode guarantees, `L.Mem s γr nid c0`
 implies it for some `S`, at `L.Tk` and `L.Rm`; the proof of `applyAll.specSnapM (some L)` takes that implication): the ticket is
 `srvLiveTkS s S c0`, the removal facts the store's (`dataRmG`, P17's `srvSnapROL`), the raft node's snapshot location for the member `nid` is the store's snapshot directory, the
-store's image certificate is the server's (`srvImageM`), and the client's index reader is the meta index. -/
-def SrvLentAt (Tk : Fs.Ino → Fs.Ino → w64 → IProp GF) (Rm : w64 → IProp GF) (s : Loc) (γr : ReadNames) (nid : w64)
+store's image certificate is the server's (`srvImageM`), the client's index reader is the meta index, and (P15 (b) (C)) the
+mode's current-open row `Bk` is the store's (`srvLentBk`). -/
+def SrvLentAt (Tk : Fs.Ino → Fs.Ino → w64 → IProp GF) (Rm : w64 → IProp GF)
+    (Bk : backend.BNames → Fs.Ino → IProp GF) (s : Loc) (γr : ReadNames) (nid : w64)
     (c0 : Nat) (S : SrvData GF) : Prop :=
   (∀ (i J : Fs.Ino) (a : w64), Tk i J a = srvLiveTkS s S c0 i J a) ∧ Rm = dataRmG S.c S.g ∧
   γr.raft.raft.snapLoc nid = some S.c.γd ∧
   (∀ (j : w64) (Dj : backend.Data), S.cl.imgC j Dj = srvImageM γr.raft.raft j Dj) ∧
-  (∀ (D' : backend.Data) (m : MetaCI), metaIs D' m → S.cl.idx D' = uint.nat m.1)
+  (∀ (D' : backend.Data) (m : MetaCI), metaIs D' m → S.cl.idx D' = uint.nat m.1) ∧
+  (∀ (γB : backend.BNames) (i : Fs.Ino), Bk γB i = srvLentBk S γB i)
 
 /-- **What `applySnapshot`'s code leaves at a crash-mode member** (M6b-6; `snapWalkPost` at the crash mode,
 `applySnapshot_walkCrash`): the new backend's stop channels at its inode `isN` (`isStopChansM … (some isN)`, the live
@@ -193,7 +209,7 @@ def snapWalkPostCrash (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc)
     srvBeAddr s ↦{DFrac.own (1 : Qp).half} srvBeIface d'.be ∗
     -- (d6 round (B) B2, gap (ii)) the apply thread's lend halves, back from the relink and `srv_be_swap`, for the new `srvBeOwn`
     lendHalf ρ.lw false ∗ unbumpWit ρ.lw ∗
-    srvLiveTk dd S c0 isN J' sv.Metadata'.Index' ∗
+    srvLiveTk dd S c0 isN J' sv.Metadata'.Index' ∗ srvLentBk S d'.γB isN ∗
     authBeOn ast d'.be ∗ clusterBeOn cl d'.be ∗ lease.lessorBeOn lp d'.be ∗
     lease.leaseOwn (mvccLeases E.γ) Lr (mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γr.kv A'))) ∗
       lease.lessorRdOf (mvccLeases E.γ) ∗

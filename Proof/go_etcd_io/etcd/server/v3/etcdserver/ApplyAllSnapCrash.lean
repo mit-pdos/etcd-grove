@@ -87,7 +87,7 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (L : SrvLent GF)
   have hai : uint.Z ai < uint.Z sv.Metadata'.Index' := by omega
   -- (M6b-6) the member's data store `S` (`SrvLentAt`) and its certificate law
   obtain ⟨S, hLAt, hICS⟩ := hLA s γr nid γn.commit0 hMem
-  obtain ⟨hTk, hRm, hloc, hImgEq, hIM⟩ := hLAt
+  obtain ⟨hTk, hRm, hloc, hImgEq, hIM, hBk⟩ := hLAt
   simp only [srvSnapOwnL.eq_2, srvSnapResL.eq_2]
   cases hM : E.authMode with
   | any => exact absurd hM hany
@@ -152,7 +152,7 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (L : SrvLent GF)
     iapply (nodeSnapLocal_elem γr.raft.raft.cl nid γd (by rw [Hsloc'.1]; exact hsl))
     iexact Hsloc
   -- (M6b-6) the backend's own resources at the mode: the ticket `L.Tk i0 J ag` at the current backend's inode `i0`
-  icases Hsres with ⟨%i0, %J, %d0, %al0, %dd, %Hkb0, Hstopc, Hbo, #Hal0, #Hdd, Hpath, #Hbf0, HTk0⟩
+  icases Hsres with ⟨%i0, %J, %d0, %al0, %dd, %Hkb0, Hstopc, Hbo, #Hal0, #Hdd, Hpath, #Hbf0, HTk0, HBk0⟩
   obtain rfl := srvBkTie_inj d d0 (hkb.symm.trans Hkb0)
   icombine Half Hal0 gives %Hale
   subst Hale
@@ -166,6 +166,14 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (L : SrvLent GF)
   · rw [← hTk]; iexact HTk0
   iunfold srvLiveTkS at HTk
   icases HTk with ⟨#HdS, HLk, #Hopen⟩
+  -- (P15 (b) (C), (c1)) the backend as the store's current open (`SrvLentAt`'s `Bk` row): code's half of `γco`, which
+  -- the live install's durable rename takes (`srvLiveTaken`); the rest persistent, of the old backend
+  ihave HBk0 : srvLentBk S d.γB i0 $$ [HBk0]
+  · rw [← hBk]; iexact HBk0
+  iunfold srvLentBk at HBk0
+  icases HBk0 with ⟨%o0, %gout0, -, -, Hco0⟩
+  ihave Hco0 : iprop(∃ o : Robust.DataO, Robust.dataCurOwn S.g o) $$ [Hco0]
+  · iexists o0; iexact Hco0
   iunfold srvLiveTk at HLk
   icases HLk with ⟨%HSp, #HSs, #HSb, #HSwb, #HSroots, HSa, HSv, ⟨%x0, HStf, %hx0⟩, #HSdinv, HSstep, HSsync⟩
   -- the store's data directory is the configuration's (the server's field, `srvLiveTkS`'s row)
@@ -198,12 +206,12 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (L : SrvLent GF)
   · iunfold Robust.dataImgG at HimgD; iexact HimgD
   imod HKD0 with HKD
   -- `srvLiveTaken`: what `applySnapshot`'s crash arm takes
-  ihave HLT : srvLiveTaken cfg.DataDir' S i0 J sv.Metadata'.Index' D $$ [HSa HSv HStl HSheld HSstep HSsync]
+  ihave HLT : srvLiveTaken cfg.DataDir' S i0 J sv.Metadata'.Index' D $$ [HSa HSv HStl HSheld HSstep HSsync Hco0]
   · iunfold srvLiveTaken
     rw [← HddS']
     isplitr
     · ipureintro; exact ⟨rfl, HSp.2⟩
-    iframe HSs HSb HSwb HSroots HSa HSv HSlm HimgD HSdinv HSstep HSsync
+    iframe HSs HSb HSwb HSroots HSa HSv HSlm HimgD HSdinv HSstep HSsync Hco0
     isplitl [HStl]
     · iexists x0; iframe HStl; ipureintro; exact hx0'
     iexists js, isrc; iexact HSheld
@@ -363,7 +371,7 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (L : SrvLent GF)
   · iunfold srvGoRes; iframe HgrW HthT
   iunfold srvSnapAppliedCrash at Hsapp
   icases Hsapp with ⟨%γ', %TM', %E', %b', %st', %d', %x', %cs', %Lp, %is, %J', %Hsa1, #Hsrv1, Hai, Hat, Hsd,
-    Hsm, Hcs, #Hcso, Hst, Hbe, Hlr, Hbr, HKV, HRS, Hstopc, Hbo, Hpath, #Hbf', HLtk, Htlive,
+    Hsm, Hcs, #Hcso, Hst, Hbe, Hlr, Hbr, HKV, HRS, Hstopc, Hbo, Hpath, #Hbf', HLtk, HBkN, Htlive,
     ⟨%kv', #Hkvf', #Hkvi', %Hkve⟩⟩
   obtain ⟨hbs, hkb', hP', hRO', hlo', hci', hxl, hxcr, hxch, hL⟩ := Hsa1
   -- (keepfix (c) step 2) the mirror at the new backend: its opened index at most the snapshot's
@@ -494,13 +502,15 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (L : SrvLent GF)
       srvStopChansM (some i) γr.raft.raft.cl γ' d ∗ backend.bOpen d.γB (srvOpenQ E'.authMode) ∗
       srvAlarmStoreAddr s ↦□ al ∗
       srvCfgFieldAddr s go!"DataDir" ↦□ dd ∗ backend.bPathQ d.γB.db (config.backendPathOf dd) srvRowShare J ∗
-      backend.bFile d.γB (config.backendPathOf dd) ∗ L.Tk i J sv.Metadata'.Index') $$ [Hstopc Hbo Hpath HLtk]
+      backend.bFile d.γB (config.backendPathOf dd) ∗ L.Tk i J sv.Metadata'.Index' ∗ L.Bk d.γB i) $$
+      [Hstopc Hbo Hpath HLtk HBkN]
   · iframe Hro1
     iexists is, J', d', al, cfg.DataDir'
     iframe Hstopc Hbo Half Hcfdd Hpath Hbf'
     isplitr
     · ipureintro; exact hkb'
-    rw [hTk]
+    rw [hTk, hBk]
+    iframe HBkN
     iunfold srvLiveTkS
     rw [HddS']
     iframe Hcfdd HLtk Hopen

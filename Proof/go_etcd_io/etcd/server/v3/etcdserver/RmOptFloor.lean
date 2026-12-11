@@ -71,6 +71,7 @@ theorem rmOpt_of_floor (RD : IProp GF) (S : SrvData GF) (c0 : Nat) (s0 : Loc)
   iunfold srvLiveTkS at Htk
   iunfold srvLiveTk at Htk
   icases Htk with ⟨#Hdd', ⟨%Hr, #Hst, #Hb, #Hwb, Hro, Ha, Hv, ⟨%x0, Ht, %hx0⟩, #Hsd, #Hstep, #Hsyn⟩, #Himg⟩
+  iunfold srvLentBk at HBk
   icases HBk with ⟨%o, %gout, #Hgout, #Hsp, Hcur⟩
   ihave Hco : dataCurO S.g (.run true) o $$ [Hcur]
   · iunfold dataCurO
@@ -107,6 +108,7 @@ theorem rmOpt_of_floor (RD : IProp GF) (S : SrvData GF) (c0 : Nat) (s0 : Loc)
       ipureintro
       have : uint.nat ai ≤ uint.nat a := by word
       omega
+    iunfold srvLentBk
     iexists o, gout
     iframe Hgout Hsp Hcur
   isplitr
@@ -120,9 +122,9 @@ theorem rmOpt_of_floor (RD : IProp GF) (S : SrvData GF) (c0 : Nat) (s0 : Loc)
 theorem rmOpt_of_floorAt (RD : IProp GF) (S : SrvData GF) (c0 : Nat) (s0 : Loc) (γr : ReadNames) (nid : w64)
     (hfl : dataFloorDur.law S.cl)
     (hKB : ∀ Dl Dc D, S.cl.KBc Dl Dc ∗ S.cl.Out D ⊢ ⌜S.cl.idx D ≤ S.cl.idx Dl ∧ S.cl.idx D ≤ S.cl.idx Dc⌝)
-    (hAt : SrvLentAt (srvLiveTkS s0 S c0) (dataRmG S.c S.g) s0 γr nid c0 S) :
+    (hAt : SrvLentAt (srvLiveTkS s0 S c0) (dataRmG S.c S.g) (srvLentBk S) s0 γr nid c0 S) :
     SrvLent.rmOpt (some (srvLentOf RD S c0 s0)) :=
-  rmOpt_of_floor RD S c0 s0 hfl hKB hAt.2.2.2.2
+  rmOpt_of_floor RD S c0 s0 hfl hKB hAt.2.2.2.2.1
 
 end proof
 

@@ -428,7 +428,7 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
   -- the image's certificate (D26: the ticket at the image's data)
   iunfold srvLiveTaken at HLT
   icases HLT with ⟨⟨%hSdd, %hRok⟩, #HSs, #HSb, #HSwb, #HSroots, ⟨%dA, HSa⟩, HSv, ⟨%x0, HStk, %hx0⟩, #HSmk,
-    ⟨%js, %isrc, HSsrc⟩, #HSimg, #Hsdinv, #HSstep, #HSsync⟩
+    ⟨%js, %isrc, HSsrc⟩, #HSimg, #Hsdinv, #HSstep, #HSsync, ⟨%o0, Hco0⟩⟩
   have hjD : uint.nat sv.Metadata'.Index' ≤ S.cl.idx D := by rw [hIM D _ hmeta]; exact Nat.le_refl _
   have hDl : Robust.dbLive D := dbLive_of_metaIs hmeta hne
   -- the new open's names (before the call: `OpenSnapshotBackend`'s mode names them), its token, its certificate and output
@@ -454,7 +454,7 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
       (Robust.dataLQcJ cfg S.c S.cl S.g S.γt dA J D γo m sv.Metadata'.Index')
       (Robust.dataLQrM S.c S.cl S.g S.γt dA J sv.Metadata'.Index' D x0 m)
       hdd hsmo.1 Robust.srvRowShare_fracRest Robust.srvRowShare_fracRest
-      $$ [HSsrc Hpath Hcreate Hren Hγo Hlc123]
+      $$ [HSsrc Hpath Hcreate Hren Hγo Hlc123 Hco0]
     as %be %err ⟨-, -, Hres⟩
   · iframe #; iframe HSsrc Hpath
     isplitl [Hcreate]
@@ -474,9 +474,10 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
     · iintro -
       iexact Hren
     iintro %isR Hfa -
-    ihave Hnf := Robust.dataLiveRecOpen cfg S.c S.cl S.g S.γt dA J sv.Metadata'.Index' D x0 m S.cl.IC S.cl.Out gic gout γo
-      (config.snapDirOf cfg.DataDir') hnf rfl isR $$ [Hfa Hγo Hlc123]
-    · iframe Hfa Hγo Hlc123 HSstep HSsync Hgic Hgout
+    -- (P15 (b) (C), (c1)) code's half of the current open `γco`, for the durable rename (`dataLive_dur`)
+    ihave Hnf := Robust.dataLiveRecOpen cfg S.c S.cl S.g S.γt dA J sv.Metadata'.Index' D x0 m o0 S.cl.IC S.cl.Out gic gout γo
+      (config.snapDirOf cfg.DataDir') hnf rfl isR $$ [Hfa Hco0 Hγo Hlc123]
+    · iframe Hfa Hco0 Hγo Hlc123 HSstep HSsync Hgic Hgout
     iapply Hnf
   icases Hres with (⟨%Herr, %isR, %nb, %γB, %iN, %Hbe, Hnew, #HhkAt, Hoo, -, #HnFile, -⟩ | ⟨%Herr, -, -⟩)
   rotate_left
@@ -488,6 +489,11 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
   isimp only [Robust.dataMdO, BModeF.at, BMode.tagOf] at Hnew
   isimp only [Robust.dataMdO, storage.openOutM] at Hoo
   icases Hoo with ⟨#Hci, ⟨%oc, HQo⟩, -⟩
+  -- (P15 (b) (C), (p2)) the new backend's saved sync output's name, from its commit invariant
+  ihave #HgoN : backend.bModeGout γB gout $$ [Hci]
+  · iunfold backend.cmtInvKc at Hci
+    icases Hci with ⟨-, -, -, -, -, #Hg, -⟩
+    iexact Hg
   iunfold Robust.dataLQcJ at HQo
   icases HQo with ⟨HQc0, HX⟩
   iunfold Robust.dataLQc0 at HQc0
@@ -1453,10 +1459,10 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
     iframe Hnm
     iapply isStopChansM_tagIno'
     iexact HnSC
-  ihave HLtk : srvLiveTk (GF := GF) cfg.DataDir' S c0 iN J sv.Metadata'.Index' $$ [HSrun HStf]
+  iunfold Robust.dataRunCL at HSrun
+  icases HSrun with ⟨-, -, HSa', HSv', -, HScur⟩
+  ihave HLtk : srvLiveTk (GF := GF) cfg.DataDir' S c0 iN J sv.Metadata'.Index' $$ [HSa' HSv' HStf]
   · iunfold srvLiveTk
-    iunfold Robust.dataRunCL at HSrun
-    icases HSrun with ⟨-, -, HSa', HSv', -⟩
     isplitr
     · ipureintro; exact ⟨hSdd, hRok⟩
     iframe HSs HSb HSwb HSroots HSv' Hsdinv HSstep HSsync
@@ -1465,6 +1471,11 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
     iexists (uint.nat sv.Metadata'.Index')
     iframe HStf
     ipureintro; exact Nat.le_max_right _ _
+  -- (P15 (b) (C), (p2)) the new backend is the store's current open: code's half at `m` (`dataPostRunL`'s)
+  ihave HBkN : srvLentBk (GF := GF) S d'.γB iN $$ [HScur]
+  · iunfold srvLentBk
+    iexists m, gout
+    iframe HgoN Hgout HScur
   iunfold snapWalkPostCrash
   rw [hlb]
   isplitr [HwT]
