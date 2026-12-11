@@ -111,6 +111,8 @@ theorem rnApplyTok_recv (E : RNEnv GF) (γ : RNNames GF) (rcv : List toApply) (A
           (γ.node.boot.length : Int) ≤ uint.Z sv.Metadata'.Index' ∧
           -- (R2d'a task 4) above the restart point (`rnApSnap`'s, A8's bound)
           (γ.a0 = [] ∨ γ.a0.length < (γ.pre ++ A').length) ∧
+          -- (M6b-6, #92 7608759900) above the restart point's WAL commit (`rnApSnap`'s)
+          γ.commit0 < (γ.pre ++ A').length ∧
           -- (auth-lease S4, 2026-11-16) outside the cluster's no-snapshot mode
           ¬ clusterNoSnap γ.node.cl⌝ ∗
         ap.entries' ↦*□ ([] : List Loc) ∗ ownSnapM ap.snapshot' DFrac.discard sv ∗

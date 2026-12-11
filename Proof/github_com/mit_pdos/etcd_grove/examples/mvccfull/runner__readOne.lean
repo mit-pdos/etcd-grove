@@ -102,6 +102,12 @@ theorem readOne_at
   icases Hinc' with ⟨#Hinv, #Hkv, -⟩
   ihave %Hsh := (hsh.1 kv ι.kv) $$ Hkv
   obtain ⟨tyK, vK, rfl, hRead, -, hRev, hFirst, hRange, -⟩ := Hsh
+  -- (M6b-1) `KV.Rev`/`FirstRev` at a reader token (`revRd_false`)
+  replace hRev := fun γ' Q => hRev γ' false Q
+  simp only [mvcc.api.revRd_false] at hRev
+  -- (M6b-1) `KV.Rev`/`FirstRev` at a reader token (`revRd_false`)
+  replace hFirst := fun γ' Q => hFirst γ' false Q
+  simp only [mvcc.api.revRd_false] at hFirst
   ihave Hlive : incLive (GF := GF) ks γh i mp m ι (interface.mkOk tyK vK) q $$ [Hq]
   · iunfold incLive; iframe Hq; iexact Hinc
   wp_auto
