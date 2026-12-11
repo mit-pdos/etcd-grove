@@ -41,7 +41,7 @@ def newPostKPM (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) (b : L
 theorem newPostKP_eq_M (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) (b : Loc) (D : Data) :
     newPostKP (GF := GF) γ P W Pk K b D = newPostKPM γ P W Pk K b D none := rfl
 
-/-- **`newPostKPM`, by name** (as `newPostKP_named`). -/
+/-- **`newPostKPM`, by name** (as `newPostKP_named`, the counted stock kept folded: `rdStock`). -/
 theorem newPostKPM_named (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) (b : Loc)
     (D : Data) (t : Option Fs.Ino) :
     newPostKPM (GF := GF) γ P W Pk K b D t ⊢
@@ -49,9 +49,9 @@ theorem newPostKPM_named (γ : BNames) (P : BParams) (W Pk K : BNames → IProp 
         "HnK" ∷ K γ ∗
         "HnV" ∷ bViewC γ 1 (vData P (D, ⟨∅, W64 0⟩)) true ∗ "HnH" ∷ plHook γ func.nil ∗
         "HnRB" ∷ rbOwn γ (rbData P D) ∗ "#HnPool" ∷ rdPool γ P b ∗ "HnRA" ∷ rdAuth γ P b ∗
-        "HnRT" ∷ ([∗list] _x ∈ List.replicate rdStockN (), rdTok γ P b) ∗
+        "HnRT" ∷ rdStock γ P b ∗
         "HnDl" ∷ dlInit γ ∗ "HnFk" ∷ fkCl γ P D ∗ "HnSr" ∷ srSlot b) := by
-  unfold newPostKPM rdStock; exact .rfl
+  unfold newPostKPM; exact .rfl
 
 end poolLC
 

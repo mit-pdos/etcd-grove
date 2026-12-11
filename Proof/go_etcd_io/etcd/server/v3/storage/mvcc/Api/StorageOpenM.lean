@@ -34,11 +34,13 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 `backendRestM … t`. -/
 theorem etcdStorage_openM.law_holds : etcdStorage_openM.law (GF := GF) := by
   intro bk Pk K D L c u t hP hlp hcm
+  rw [etcdStorage_rest]
   iintro ⟨#Hsz, Himg, Hpost, Hreg, Hw1, Hw2, #Hsup, Hops⟩
   iunfold mvccImage at Himg
   icases Himg with ⟨#Hrc, %Himg⟩
   icases (backend.newPostKPM_named bk.γB bk.P (fun _ => mvccW bk.gx) Pk K bk.be D t) $$ Hpost with
     ⟨#HnB, #HnSC, HnK, HnV, HnH, HnRB, #HnPool, HnRA, HnRT, HnDl, HnFk, HnSr⟩
+  iunfold backend.rdStock at HnRT
   -- (the server's request, 2026-11-06) two of the counted slots' tokens for the client
   icases rep_sub _ 2 backend.rdStockN (by rw [backend.rdStockN_val]; omega) $$ HnRT
     with ⟨HnRT, Hrt2⟩

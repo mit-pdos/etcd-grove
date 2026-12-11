@@ -74,7 +74,7 @@ abbrev etcdStorage_openM.law : Prop :=
   □ (∀ γ b', keySized (GF := GF) γ bk.P b') ∗ mvccImage D L c u ∗
     backend.newPostKPM bk.γB bk.P (fun _ => mvccW bk.gx) Pk K bk.be D t ∗ mvccWReg bk.gx ∗
     backend.wbTok bk.γB ∗ backend.wbTok bk.γB ∗ □ (⧗ 1 ={⊤}=∗ backend.wbTok bk.γB) ∗
-    ([∗list] _x ∈ List.replicate (backend.rdStockN - 2) (), backend.bOpen bk.γB backend.rdOpen) ={⊤}=∗
+    storageRest (etcdStorage bk) ={⊤}=∗
     mvccStorageFor (etcdStorage bk) (Pk bk.γB) L c u ∗ backendRestM bk.γB bk.P K bk.be D t ∗
     backend.rdTok bk.γB bk.P bk.be ∗ backend.rdTok bk.γB bk.P bk.be
 
