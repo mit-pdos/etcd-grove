@@ -153,14 +153,16 @@ theorem dataWinK_mkdirS (jd jm J : Ino) (cd : DirCl) (h h' h2 hJ : NamesH) (n x 
   intro K hK jm' cm' js hs he hm hs'
   simp only [Option.some.injEq, Prod.mk.injEq] at he
   obtain ⟨rfl, rfl, rfl, rfl⟩ := he
-  by_contra hx
+  refine Classical.byContradiction fun hx => ?_
   have hK0 : ∀ c ∈ dataHs cd (some (jm, .split go!"snap" h h2, none)), ∀ y e E, (y, e, E) ∈ c.ents → y < n → K y := by
     intro c hc y e E hy hyn
-    simp only [dataHs, DirCl.hs, List.mem_append, List.mem_cons, List.mem_nil_iff, or_false] at hc
-    rcases hc with hc | hc | hc
-    · exact hK c (by simp [dataHs, hc]) y e E hy hyn
-    · subst hc; exact hK h' (by simp [dataHs, DirCl.hs]) y e E (hsub _ hy) hyn
-    · subst hc; exact hK h2 (by simp [dataHs, DirCl.hs]) y e E hy hyn
+    simp only [dataHs, List.mem_append] at hc
+    rcases hc with hc | hc
+    · exact hK c (by simp only [dataHs, List.mem_append]; exact .inl (.inl hc)) y e E hy hyn
+    · simp only [DirCl.hs, List.mem_cons, List.mem_nil_iff, or_false] at hc
+      rcases hc with hc | hc
+      · rw [hc] at hy; exact hK h' (by simp [dataHs, DirCl.hs]) y e E (hsub _ hy) hyn
+      · rw [hc] at hy; exact hK h2 (by simp [dataHs, DirCl.hs]) y e E hy hyn
   obtain ⟨-, -, h3⟩ := hL K hK0
   rcases h3 with ⟨hn, -⟩ | ⟨jm2, cm2, ss, he2, -, -, -, h5⟩
   · rw [hn] at hm; cases hm
