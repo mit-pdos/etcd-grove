@@ -295,7 +295,7 @@ theorem NewServer.wp_proofRLent
   haveI := Hp.1
   intro cfg U γ id ρ ρo E₀ N Φs γn dir m A₀ D₀ γl γa R KL HρRaft HrN Hrule Hnsm Hc0 Hch0 Hau Hlmr Hlog0 Hcbl
     Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hdirs Hauthcfg Hlbc Hbco Hfnc
-    Hdwd Hbwb HTk
+    Hdwd Hbwb Hksl Hkimg Hkidx Hkic
   have Hslg : ∃ m' : lease.Mode, lease.runCfg (GF := GF) ρ.rd.kv.lm m' := ⟨m, lease.bootCfg_run Hlbc⟩
   -- (m5a) the lease premise at the deployment's auth setting (`Hau`), the lessor's grant guard's key
   have HlbcOn : lease.bootCfg (GF := GF) ρ.rd.kv.lm m ρ.rd.kv.au := by rw [Hau]; exact Hlbc
@@ -484,7 +484,7 @@ theorem NewServer.wp_proofRLent
   iapply (wp_notCrashed_acc (G := HeapGS.goose_globalGS) (L := HeapGS.goose_localGS) _ _ rfl)
   iintro Hnc
   imod Hlend $$ %i0 %hw %σ %Hs %i %A %D %d.γB.db %J HQb HrDirs Hpath Hlc Hnc with
-    ⟨Hnc, %S, %Qr, Hwsi, %Hlf, #HcatS, Hvac, #Hcmb, Hlnd, Hpath, HTki, ⟨%γd, %Hsloc, #Hsdir⟩, HRD, HQs⟩
+    ⟨Hnc, %S, %Qr, Hwsi, %Hlf, #HcatS, Hvac, #Hcmb, Hlnd, Hpath, HTki, #HimgKB, HBk, ⟨%γd, %Hsloc, #Hsdir⟩, HRD, HQs⟩
   imodintro
   isplitl [Hnc]
   · iexact Hnc
@@ -1362,7 +1362,7 @@ theorem NewServer.wp_proofRLent
   -- invariant over the directory string, which the snapshotter's `isSnapshotter` names; until then
   -- reused through the paths, `snapDirInv_ss_congr` and `Hssp`), and the member's removal counter, at
   -- most one past the image's index (in place of `snapDir_init` and a fresh counter at `0`)
-  ihave #Hsdir : snapDirInvH (config.snapDirOf cfg.DataDir') γd γn.N.img KL.Rm $$ []
+  ihave #Hsdir : snapDirInvH (config.snapDirOf cfg.DataDir') γd γn.N.img (Perennial.EtcdGrove.Robust.dataRmG KL.S.c KL.S.g) $$ []
   · rw [Hγn.1]; iExactEq Hsdir; rfl
   ihave #Hprocok : srvProcOk γn s id γd $$ []
   · iunfold srvProcOk
@@ -1389,7 +1389,7 @@ theorem NewServer.wp_proofRLent
     intro f; simp [List.mem_filter]
   have Hturls : trURLsOk (netRh γn) id U.peer :=
     trURLsOk_of_dir γn dir Hγn.2 Hdirok ps Hdirps.1 id (Hrid ▸ Hrmem) U.peer HpU HfU
-  wp_apply (h38 γn t _ (srvLgReader s) γd KL.Rm (config.snapDirOf cfg.DataDir') U.peer (ps.filter (· ≠ id)))
+  wp_apply (h38 γn t _ (srvLgReader s) γd (Perennial.EtcdGrove.Robust.dataRmG KL.S.c KL.S.g) (config.snapDirOf cfg.DataDir') U.peer (ps.filter (· ≠ id)))
     $$ [«$r0» Hlsf] as %terr Htres
   · iframe «$r0»
     simp only
@@ -2009,13 +2009,13 @@ theorem NewServer.wp_proofRLent
   ihave %Hstpe := isWalStorage_ptr _ _ _ $$ Hsws
   obtain ⟨stp, Hstp⟩ := Hstpe
   -- (restart, route (C)) at the ghost index `0 + |A|`, the image's counter `c ≤ i + 1`
-  ihave HsnapB : srvSnapOwnL (some KL.lent) s cil
+  ihave HsnapB : srvSnapOwnL (some (KL.lentAt s γrn.commit0)) s cil
       (({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd, Pk := fun _ => batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnH M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be), RW := srvRestRWH d.γB (srvObjsOn alst astl lp bc.cl' d.be), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpOk ρ.rd.kv, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half.half, NxT := srvNxT γ ρ.lw } : apply.AEnv GF) : apply.AEnv GF)
-      ρ.rd γA (W64 0 + W64 A.length) $$ [Hγt Hopen Hpath HTki]
+      ρ.rd γA (W64 0 + W64 A.length) $$ [Hγt Hopen Hpath HTki HBk]
   · iunfold srvSnapOwnL
     iexists γt, 0
     iframe Hγt
-    isplitr [Hopen Hpath HTki]
+    isplitr [Hopen Hpath HTki HBk]
     · icases Hbh with ⟨%lgh, #Hbh'⟩
       ihave #Hfix' := Hfix
       iunfold rnFixed at Hfix'
@@ -2076,9 +2076,18 @@ theorem NewServer.wp_proofRLent
       isplitr
       · iExactEq HB; rfl
       iExactEq HSC; rfl
-    ihave HTki : KL.lent.Tk i0 J (W64 0 + W64 A.length) $$ [HTki]
-    · rw [show (W64 0 + W64 A.length : w64) = i by have := HiA; word]; iExactEq HTki; rfl
-    iframe Hopen alarmStore DataDirS Hpath HTki
+    -- (#92 P-HSC 8) the post mode's ticket: the lend's at the store, the server's field, at raft's restart commit
+    ihave HTki : (KL.lentAt s γrn.commit0).Tk i0 J (W64 0 + W64 A.length) $$ [HTki]
+    · rw [show (W64 0 + W64 A.length : w64) = i by have := HiA; word]
+      iapply srvLiveTkS_of_lend s cfg.DataDir' KL.S γrn.commit0 i0 J i
+      iframe DataDirS HTki HimgKB
+    -- (#92 P-HSC 8, the named Bk row) the mode's current-backend row at the opened backend
+    ihave HBk : (KL.lentAt s γrn.commit0).Bk ({ d with cm := true } : mvcc.KBReal).γB i0 $$ [HBk]
+    · unfold NSRLentKit.lentAt
+      unfold NSRLentKit.Bk
+      iapply HBk
+      ipureintro; rfl
+    iframe Hopen alarmStore DataDirS Hpath HTki HBk
     isplitr
     · ipureintro; rfl
     isplitr
@@ -2359,7 +2368,7 @@ theorem NewServer.wp_proofRLent
       go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #d.be : GoInterface), γk,
     (⟨t, c⟩ : SrvTr GF), σ.base.term', A, D, i0, hw
   isplitr
-  · icases HM with %HM; ipureintro; exact ⟨hγs, HM.2.1 trivial, Hrel, Hγl, Hrnν, HwkX⟩
+  · icases HM with %HM; ipureintro; exact ⟨hγs, HM.2.1 trivial, Hrel, Hγl, Hrnν, HwkX, by rw [Hrn5, Hrid]⟩
   iframe HQa HQs
   isplitl [HsvStk]
   · iexact HsvStk

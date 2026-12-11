@@ -9,13 +9,16 @@
   - `Pb`: compK's `.crashed` `dir` row whole (the vacancy at the arm `x`, code's WAL witness and files, the image rows
     `rows`, code's writer `s0SW`, the stores' context `compKCtx`, the run's floors);
   - `x`: the vacancy's arm; `Qa h νk`: `compLendR`'s take-back (`s0SW'`, code's handle `walHdlPost`); `RD`: compK's
-    `RDr`; `Rm`: the data store's removal facts `dataRmG N.c n.g` (P17; #92 P-HSC P1);
-  - `Qb`, `Eb`, `Tk`, `Qs`: chosen per call by the producer of the kit law (`CompRKitP`);
+    `RDr`;
+  - `Qb`, `Eb`, `Qs` and (#92 P-HSC 8) the member's data store `S`: chosen per call by the producer of the kit law
+    (`CompRKitP`); the start's mode is the store's canonical one at the server and raft's restart commit
+    (`NSRLentKit.lentAt K srv γrn.commit0`, `srvLentOf`), chosen in `NewServer`'s post;
 * the kit law `compRKit.law`: at every call, some `CompRKitP` with its three obligations, each a row of
   `notes/hsc-laws.md` (P-HSC 3, 4, 5):
   - `compRCtr`: `bootRestartS` gives `bootstrap`'s lent contract `bootContractRL` at the kit (P-HSC 3: its sub-rows 3a-3e);
   - `compRLend`: the lend law `nsrLendLaw` holds at the kit (P-HSC 4);
-  - `compRTk`: the kit's ticket is monotone (P-HSC 5).
+  - `compRTk`: (#92 P-HSC 8) the kit's store is the member's (`specRLent`'s kit tie, and the client's KBout that the
+    floor raise `rmOpt_of_floor` reads) (P-HSC 5).
 
 Nothing else is assumed: the glue's own steps (the pure premises from `cfgOk`/`envOk`/the dir, the start point
 `(w.A, w.D)`, the post's mapping onto `srvBuiltSK`/`srvKeepK`/`run`) are proved here.
@@ -26,6 +29,8 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robu
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.BootRestartComp
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerRLentSpec
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerFreshRows
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RmOptFloor
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.DataFloorDur
 
 @[expose] public section
 
@@ -179,15 +184,13 @@ theorem s0SW_image (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF →
     iframe Hg Hu
 
 /-- **What the kit law's producer chooses per call** (`NSRLentKit`'s free fields at compK): `bootstrap`'s extra success
-post `Qb` and its error post `Eb`, the snapshot install's ticket `Tk`, and what the lend law leaves `Qs`. -/
+post `Qb` and its error post `Eb`, what the lend law leaves `Qs`, and (#92 P-HSC 8) the member's data store `S` (at
+compK `⟨N.c, cl.atK …, n.g, γt⟩`, `γt` the store's from `compKCtx`). -/
 structure CompRKitP where
   Qb : Fs.Ino → WalH etcdDistGF → StorContents → WalHist → w64 → List EntryModel → backend.Data → IProp etcdDistGF
   Eb : IProp etcdDistGF
-  Tk : Fs.Ino → Fs.Ino → w64 → IProp etcdDistGF
   Qs : Fs.Ino → WalH etcdDistGF → IProp etcdDistGF
-  -- (integ's `SrvLent`) the mode's member guarantee and floor-raise extra
-  Mem : Loc → ReadNames → w64 → Nat → Prop
-  Sv : w64 → IProp etcdDistGF
+  S : SrvData etcdDistGF
 
 /-- **compK's `.crashed` `dir` row, what code lends `bootstrap`** (the kit's `Pb`; `compK`'s `.crashed` arm at `Ln = none`,
 its pure part and the vacancy's existential taken out: the vacancy at the arm `x`). -/
@@ -213,12 +216,9 @@ def compRKit (L : GooseLocalGS etcdDistGF) (C : MemberCl) (id0 : w64)
   x := x
   Qa := fun h _ => iprop(s0SW' C id0 walA L n.γs ∗ walHdlPost L n.γhw n.γhw2 h)
   RD := RDr
-  Tk := P.Tk
   -- the handle's area, which `run` states (the lend's producer has it: `compLendR`'s `hh`)
   Qs := fun i0 h => iprop(P.Qs i0 h ∗ ⌜h.toWalA = n.a⌝)
-  Rm := dataRmG (hG := ⟨G, atCtx L⟩) N.c n.g
-  Mem := P.Mem
-  Sv := P.Sv
+  S := P.S
 
 /-- (P-HSC 3) **`bootRestartS` gives `bootstrap`'s lent contract at the kit**: the restart image's start point is the
 custody's `w` (`ρo := w.ρo`, `(A₀, D₀) := (w.A, w.D)`). -/
@@ -234,8 +234,17 @@ abbrev compRLend (L : GooseLocalGS etcdDistGF) (K : NSRLentKit etcdDistGF)
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   (⊢ nsrLendLaw K cfg γ id)
 
-/-- (P-HSC 5) **The kit's ticket is monotone** (`specRLent`'s premise; `srvBuiltSK`'s restart arm). -/
-abbrev compRTk (K : NSRLentKit etcdDistGF) : Prop := SrvLent.TkMono K.lent
+/-- (P-HSC 5; #92 P-HSC 8) **The kit's store is the member's**: `specRLent`'s kit tie (the raft node's snapshot location
+for the member is the store's directory, the store's image certificate is the server's, its index reader the meta index,
+and the client's certificate law at the apply protocol's lock, `srvLentIC.law`, 4d's), and the client's KBout (what the
+store's floor raise reads, `rmOpt_of_floor`). -/
+abbrev compRTk (L : GooseLocalGS etcdDistGF) (K : NSRLentKit etcdDistGF) (γ : SrvRaft) (id : w64) : Prop :=
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  γ.snapLoc id = some K.S.c.γd ∧
+  (∀ (j : w64) (Dj : backend.Data), K.S.cl.imgC j Dj = srvImageM γ j Dj) ∧
+  (∀ (D' : backend.Data) (m' : MetaCI), metaIs D' m' → K.S.cl.idx D' = uint.nat m'.1) ∧
+  srvLentIC.law K.S γ.cl ∧
+  (∀ Dl Dc D, K.S.cl.KBc Dl Dc ∗ K.S.cl.Out D ⊢ ⌜K.S.cl.idx D ≤ K.S.cl.idx Dl ∧ K.S.cl.idx D ≤ K.S.cl.idx Dc⌝)
 
 /-- **The kit law** (P-HSC 3-5): at every call of `NewServer` from the custody's `.crashed` arm (its names, the image
 `w`, the vacancy's arm `x`), some choice `P` of the kit's free fields meets the three obligations. -/
@@ -247,12 +256,152 @@ abbrev compRKit.law (L : GooseLocalGS etcdDistGF) (C : MemberCl) (id0 : w64)
     ∃ P : CompRKitP,
       compRCtr L (compRKit L C id0 walA N cl n rows RDr P γ ρ id cfg.DataDir' w x) R cfg U γ id Nb dir w ∧
       compRLend L (compRKit L C id0 walA N cl n rows RDr P γ ρ id cfg.DataDir' w x) cfg γ id ∧
-      compRTk (compRKit L C id0 walA N cl n rows RDr P γ ρ id cfg.DataDir' w x)
+      compRTk L (compRKit L C id0 walA N cl n rows RDr P γ ρ id cfg.DataDir' w x) γ id
 
--- (#92 P-HSC 8, 2026-12-11) The glue `specCaseComp_lentRestart` is set aside on the scratch branch d4-hsc-phsc-d8 until
--- defect 8 is decided: at integ's `SrvLent`, `srvBuiltSK`'s restart arm needs `Ls.Mem srv …` and `Ls.Tie`, whose ticket
--- `srvLiveTkS srv S c0` names the server's location and raft's restart commit, which the kit (fixed before the call)
--- cannot (`notes/hsc-laws.md`, P-HSC 8).
+/-- **`hSC` at a lent restart** (P-HSC's glue): `NewServer.specCaseComp` at `compK … none (.crashed w)` with S0's keep
+slot and writers and the restart contract `bootRestartS`, from `NewServer.wp_proofRLent`'s statement (`hNS`) and the kit
+law (`hK`), the image rows' registry (`hReg`) and, in compK's restart contract, the call's compactor off (`⌜retention =
+0⌝`, P-HSC 3f). The hypotheses are the definitive list (`notes/hsc-laws.md`, rows P-HSC 1-8). (#92 P-HSC 8) The
+start's mode is the kit's store's canonical one at the server and raft's restart commit, `K.lentAt srv γrn.commit0`
+(`srvLentOf`): its tie by construction (`srvLentOf_tie`), its ticket monotone (`srvLentOf_tkMono`), its floor raise from
+the store's (`rmOpt_of_floor` at `dataFloorDur_holds`), its member guarantee from the kit tie (`compRTk`). -/
+theorem specCaseComp_lentRestart (L : GooseLocalGS etcdDistGF)
+    (hNS : NewServer.specRLent (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
+    (C : MemberCl) (id0 : w64) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
+    (N : CompN) (cl : DataClF etcdDistGF) (n : CompRN etcdDistGF) (rows : ImgRowsK etcdDistGF)
+    (BtF : IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs → SrvRaft → w64 → Nat →
+      (w64 → List GoString) → List (List w8) → IProp etcdDistGF)
+    (RDr : IProp etcdDistGF)
+    -- (P-HSC 3a, the registry) the image rows hold the empty storage registry at the call's `γ.reg` beside the rest
+    -- `rowsR` (compK's `.crashed` arm has no registry; `NewServer` and `bootstrap` take it)
+    (rowsR : ImgRowsK etcdDistGF)
+    (hReg : ∀ γ ρ id dd w, rows N n γ ρ id dd w ⊢ (letI : MemStorReg etcdDistGF := ⟨γ.reg⟩;
+      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; memStorRegAuth (∅ : GMap Loc MemStorNamesRec)) ∗
+      rowsR N n γ ρ id dd w)
+    (hK : compRKit.law L C id0 walA N cl n rowsR RDr)
+    (w : DirImage) :
+    NewServer.specCaseComp (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
+      (compK (hG := ⟨G, atCtx L⟩) C N cl n (s0SrvK C id0 walA L) rows
+        (fun R cfg U γ id Nb dir w => iprop(bootRestartS (hG := ⟨G, atCtx L⟩) R cfg U γ id Nb dir w ∗
+          ⌜cfg.AutoCompactionRetention' = W64 0⌝)) BtF
+        (s0SW C id0 walA L) (s0SW' C id0 walA L) RDr none) (.crashed w) := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  intro cfg U γ id ρ E₀ Nb γn dir m γl γa R hmode
+  letI : MemStorReg etcdDistGF := ⟨γ.reg⟩
+  iintro %Φ ⟨Henv, Hcfg, Hboot, Htok, Hdir, #Hsrl, Hids, Hkv, Hlease, Hauth, Hnet, HR⟩ HΦ
+  isimp only [compK] at Hboot Hdir
+  icases Hboot with ⟨#Hbt, %hret⟩
+  icases Hdir with ⟨%hpd, ⟨%x, Hvac⟩, Hw, Hf, Hrows, Hsw, #Hctx, Hq, Hpf, Hph⟩
+  obtain ⟨hrn, hns⟩ := hpd
+  icases hReg γ ρ id cfg.DataDir' w $$ Hrows with ⟨Hrauth, Hrows⟩
+  icases envOk_elim $$ Henv with ⟨#Hpkg, #Hcci, %henv⟩
+  obtain ⟨Hvoff, Hbnd, Hrb, Hbuq, Hdisk⟩ := henv
+  iunfold MemberDir.cfgOk at Hcfg
+  icases Hcfg with ⟨%hc1, %hc2, %hc3, %hc4, #Hfg, #Hlcp, #Hzlg, #Hcfgro⟩
+  obtain ⟨Hbco, Hbcf, Hcbl, Hmrb, Hmto, Hrnc, Hmmap, Hfnc, Hdwd, Hnsc, Hfgp⟩ := hc1
+  obtain ⟨Hcb, Hatok, Hlbc⟩ := hc2
+  obtain ⟨HρRaft, Hrule, Hblen, HpU, HfU, HfC⟩ := hc3
+  obtain ⟨HrbN, Hbwb⟩ := hc4
+  icases srvReqIds_elim ρ E₀ id $$ Hids with
+    ⟨%Hpfx, #Hidc, #Hpfxi, #Hidk, #HNZ0, Hids, Hwtok, #Hpmint, #Hrdctx⟩
+  icases kvMember_elim ρ E₀ $$ Hkv with ⟨%hkv, #Hkvinv, Hkvs, Hcok, Hrev, Hrd, Hlw⟩
+  obtain ⟨Hc0, Hch0, Hlog0, HNx0⟩ := hkv
+  ihave Hlslot := lease.lessorFresh_elim γl $$ Hlease
+  ihave Hγa := (MemberDir.namesFresh_true_iff_srv γa).1 $$ Hauth
+  icases rafthttp.memberNet_elim γn (srvNet γ) γ.vs id dir $$ Hnet with ⟨#Hnet, -, %hn⟩
+  obtain ⟨Hγn1, Hγn2, Hdirok, Hrdirs⟩ := hn
+  have Hγn : γn.N = srvNet γ ∧ γn.dir = dir := ⟨Hγn1, Hγn2⟩
+  have hau : ρ.rd.kv.au = false := hmode.1
+  rw [hau] at Hlbc
+  -- the kit, at the custody's names and the vacancy's arm
+  obtain ⟨P, hCtr, hLend, hTk⟩ := hK R cfg U γ id ρ Nb dir w x
+  obtain ⟨hksl, hkimg, hkidx, hkic, hkKB⟩ := hTk
+  have h' := hNS cfg U γ id ρ w.ρo E₀ Nb (fun _ => srvFloorFact E₀) γn dir m w.A w.D γl γa R
+    (compRKit L C id0 walA N cl n rowsR RDr P γ ρ id cfg.DataDir' w x)
+    HρRaft hrn Hrule hns Hc0 Hch0 hau hmode.2 Hlog0 Hcbl Hmrb Hmto hret HNx0 Hbnd Hrb HrbN Hblen
+    Hpfx rfl Hfgp Hdirok HpU HfU HfC Hrnc Hrdirs Hatok Hlbc Hbco Hfnc Hdwd Hbwb hksl hkimg hkidx hkic
+  ihave #HbL := hCtr $$ Hbt
+  ihave Hlend : nsrLendLaw (compRKit L C id0 walA N cl n rowsR RDr P γ ρ id cfg.DataDir' w x) cfg γ id $$ []
+  · iapply hLend
+  ihave HPb : (compRKit L C id0 walA N cl n rowsR RDr P γ ρ id cfg.DataDir' w x).Pb $$
+      [Hvac Hw Hf Hrows Hsw Hq Hpf Hph]
+  · simp only [compRKit, compRPb]
+    iframe Hvac Hw Hf Hrows Hsw Hctx Hq Hpf Hph
+  iapply h' $$ [-HΦ]
+  · isplitl [Hlslot]
+    · iexact Hlslot
+    isplitl [Hγa]
+    · iexact Hγa
+    iframe
+    iframe %Hγn
+    iframe %Hvoff
+    iframe %Hbuq
+    iframe %Hdisk
+    iframe %Hmmap
+    iframe #
+  inext
+  iintro %srv %err ⟨HR, Hpost⟩
+  iapply HΦ
+  iframe HR
+  icases Hpost with (⟨%He, Htok⟩ | ⟨%He, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %at₀, %A', %D', %i0, %h, %Hq,
+    HQa, HQs, Hss, Hwb, Hbuilt, Hsb, Hsv, Hmc, Hrc, Hnm, Htt, Hres, Hlr, #Hcc, #Hao, Hkeep⟩)
+  · ileft
+    isplitr
+    · ipureintro; exact He
+    iframe Htok
+    simp only [compK]
+    itrivial
+  iright
+  isplitr
+  · ipureintro; exact He
+  iframe Htok
+  iexists γA, ci, TM, E, γrn, b, γk, τ, at₀, A', D'
+  obtain ⟨hq1, hq2, hq3, hq4, hwh, -, hidr⟩ := Hq
+  have hsk : MemberDir.startKV ρ.rd.kv A' = restartKV ρ.rd.kv A' := by
+    cases A' with
+    | nil => exact (MemberDir.restartKV_nil ρ.rd.kv Hlog0 Hch0).symm
+    | cons _ _ => rfl
+  simp only [compK, MemberDir.srvBuiltSK, MemberDir.srvKeepK]
+  isplitr
+  · ipureintro; exact ⟨hq1, hq2, hq4, hq3⟩
+  isplitl [Hbuilt]
+  · -- (#92 P-HSC 8) the mode `K.lentAt srv γrn.commit0`, the store's canonical one
+    iexists (compRKit L C id0 walA N cl n rowsR RDr P γ ρ id cfg.DataDir' w x).lentAt srv γrn.commit0
+    isplitr
+    · ipureintro
+      refine ⟨rfl, srvLentOf_tkMono _ _ _ _,
+        rmOpt_of_floor _ _ _ _ (dataFloorDur_holds _) hkKB hkidx, srvLentOf_tie _ _ _ _, ?_⟩
+      -- the member guarantee: the store at the server and the restart commit, from the kit tie
+      refine ⟨rfl, rfl, ⟨fun _ _ _ => rfl, rfl, ?_, ?_, hkidx⟩, ?_⟩
+      · simp only [srvErM]; rw [HρRaft, hidr]; exact hksl
+      · simp only [srvErM]; rw [HρRaft]; exact hkimg
+      · simp only [srvErM]; rw [HρRaft]; exact hkic
+    rw [hsk]
+    iExactEq Hbuilt; rfl
+  isplitl [Hss Hwb Hsb Hsv Hmc Hrc]
+  · iunfold MemberDir.srvServed
+    iframe Hss Hwb Hsb Hsv Hmc Hrc Hcc Hao
+  isplitl [Hnm Htt Hres]
+  · iunfold MemberDir.netUp
+    iframe Hnm Htt
+    iExactEq Hres; rfl
+  isplitl [Hlr]
+  · iunfold MemberDir.srvLeaseRun
+    iframe Hlr
+  isplitl [Hkeep]
+  · iexact Hkeep
+  icases HQa with ⟨Hsw', Hhp⟩
+  icases HQs with ⟨-, %hh⟩
+  iframe Hsw'
+  iexists h
+  isplitl [Hhp]
+  · iunfold walHdlPost at Hhp
+    iunfold Perennial.EtcdGrove.Robust.walHdlCur
+    icases Hhp with (⟨#HS, -, Hq⟩ | ⟨%h0, #HS0, #HS⟩)
+    · ileft; iframe HS Hq
+    · iright; iexists h0; iframe HS0 HS
+  ipureintro; exact hh
+
 
 end lentR
 

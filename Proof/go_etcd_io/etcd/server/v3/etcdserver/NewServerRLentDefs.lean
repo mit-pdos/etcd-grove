@@ -24,6 +24,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRestart
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapOwnL
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapRO
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ImageOn
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvLentTie
 
 @[expose] public section
 
@@ -42,6 +43,9 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+-- (#92 P-HSC 8) the kit's data store `S` (`SrvData`, `srvLentOf`)
+variable [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 
 /-- **What a lent restart's `NewServer` is generic in**. Each field is what the component custody's `.crashed` arm
 (`compK`) gives:
@@ -56,7 +60,9 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 - `RD`: the stop image's directory row (`srvStop.keepL`'s; `compK`'s `RDr`);
 - `Tk i J ai`: the snapshot install's ticket (`SrvLent.Tk`), at the backend's inode, the directory of code's share of
   its path and the applied index;
-- `Qs i0 h`: what `nsrLendLaw` leaves, in the post. -/
+- `Qs i0 h`: what `nsrLendLaw` leaves, in the post;
+- `Rm`: the snapshot directory's removal facts (`SrvLent.Rm`; #92 P-HSC P1, E notice 7618030231: at `compK`, the data
+  store's `dataRmG`). -/
 structure NSRLentKit (GF : BundledGFunctors) where
   Pb : IProp GF
   Qb : Fs.Ino → WalH GF → StorContents → WalHist → w64 → List EntryModel → backend.Data → IProp GF
@@ -64,18 +70,47 @@ structure NSRLentKit (GF : BundledGFunctors) where
   x : CrashNames
   Qa : WalH GF → WalNamesK GF → IProp GF
   RD : IProp GF
-  Tk : Fs.Ino → Fs.Ino → w64 → IProp GF
   Qs : Fs.Ino → WalH GF → IProp GF
-  /-- (integ, canonical `SrvLent`) the mode's member guarantee, removal facts, floor output and current open
-  (`SrvLent.Mem`/`Rm`/`Sv`/`Bk`), carried to the post's start mode; `NewServer` uses none of them. -/
-  Mem : Loc → ReadNames → w64 → Nat → Prop
-  Rm : w64 → IProp GF
-  Sv : w64 → IProp GF
-  Bk : backend.BNames → Fs.Ino → IProp GF
+  -- (#92 P-HSC 8) the member's data store, whose canonical mode (`srvLentOf`) the start lends: the mode's ticket names
+  -- the server's location and raft's restart commit, which exist only after `bootstrap` (server.go:313, :320), so the
+  -- post picks the mode (`NSRLentKit.lentAt`), not the kit
+  S : SrvData GF
 
-/-- The start mode of a lent restart's post (`srvBuiltRCL`, `srvStop.keepL`): the kit's row and ticket, with the
-mode's `Mem`/`Rm`/`Sv`/`Bk`. -/
-def NSRLentKit.lent (K : NSRLentKit GF) : SrvLent GF := ⟨K.RD, K.Tk, K.Mem, K.Rm, K.Sv, K.Bk⟩
+/-- (#92 P-HSC 8) **The start mode of a lent restart's post** (`srvBuiltRCL`, `srvStop.keepL`) at the server `s` and
+raft's restart commit `c0`: the kit's store's canonical mode at the kit's row. -/
+def NSRLentKit.lentAt (K : NSRLentKit GF) (s : Loc) (c0 : Nat) : SrvLent GF := srvLentOf K.RD K.S c0 s
+
+/-- (#92 P-HSC 8) **The mode's current-backend row at the opened backend `γB`** (`srvLentOf`'s `Bk`, independent of the
+server and the commit). -/
+def NSRLentKit.Bk (K : NSRLentKit GF) (γB : backend.BNames) (i0 : Fs.Ino) : IProp GF :=
+  (srvLentOf K.RD K.S 0 null).Bk γB i0
+
+/-- (#92 P-HSC 8) **The ticket weakens with raft's restart commit** (`srvLiveTk`'s ceiling `x0 ≤ max c0 ai`). -/
+theorem srvLiveTk_c0_mono (dd : GoString) (S : SrvData GF) (c0 c0' : Nat) (h : c0 ≤ c0') (i J : Fs.Ino) (a : w64) :
+    srvLiveTk dd S c0 i J a ⊢ srvLiveTk dd S c0' i J a := by
+  unfold srvLiveTk
+  iintro ⟨Hdd, Hst, Hb, Hwb, Hro, Ha, Hv, ⟨%x0, Ht, %hx0⟩, Hsd, Hstep, Hsync⟩
+  iframe Hdd Hst Hb Hwb Hro Ha Hv Hsd Hstep Hsync
+  iexists x0
+  iframe Ht
+  ipureintro
+  omega
+
+/-- (#92 P-HSC 8) **The lend's ticket and the server's field give the post mode's ticket** (`srvLiveTkS`). -/
+theorem srvLiveTkS_of_lend (s : Loc) (dd : GoString) (S : SrvData GF) (c0 : Nat) (i J : Fs.Ino) (a : w64) :
+    srvCfgFieldAddr s go!"DataDir" ↦□ dd ∗ srvLiveTk dd S 0 i J a ∗
+      □ (∀ (j : w64) (Dj : backend.Data), S.cl.imgC j Dj ==∗ S.cl.KBc Dj Dj) ⊢ srvLiveTkS s S c0 i J a := by
+  iintro ⟨#Hdd, Htk, #Himg⟩
+  ihave Htk := srvLiveTk_c0_mono dd S 0 c0 (Nat.zero_le _) i J a $$ Htk
+  unfold srvLiveTkS
+  iunfold srvLiveTk at Htk
+  icases Htk with ⟨%hdd, Hrest⟩
+  obtain ⟨hdd, hR⟩ := hdd
+  subst hdd
+  iframe Hdd Himg
+  iunfold srvLiveTk
+  iframe Hrest
+  ipureintro; exact ⟨rfl, hR⟩
 
 /-- **The WAL view raft's lent restart is at** (`NodeStartSpecR`'s): the durable state `S`, the records' hard state,
 no snapshot in progress, the committed log up to the records' base. -/
@@ -142,7 +177,10 @@ def nsrLendLaw (K : NSRLentKit GF) (cfg : go_etcd_io.etcd.server.v3.config.Serve
   iprop(∀ (i0 : Fs.Ino) (h : WalH GF) (σ : StorContents) (Hs : WalHist) (i : w64) (A : List EntryModel)
       (D : backend.Data) (db : backend.DBNames) (J : Fs.Ino),
     K.Qb i0 h σ Hs i A D -∗ srvRestartDirs cfg.DataDir' -∗
-    backend.bPathQ db (config.backendPathOf cfg.DataDir') srvRowShare J -∗ £ 4 ={⊤}=∗
+    backend.bPathQ db (config.backendPathOf cfg.DataDir') srvRowShare J -∗ £ 4 -∗
+    -- (#92 P-HSC P2, E notice 7618030231) the generation's `notCrashed`, lent and returned: the producer opens the
+    -- keep slot, whose crashed arm only it refutes
+    notCrashed ={⊤}=∗ notCrashed ∗
     ∃ (S : RaftState) (Qr : IProp GF),
       wal.stopImage γ.cl S σ i ∗
       ⌜ViewOkB (nsrView γ S σ A) σ ∧
@@ -153,9 +191,16 @@ def nsrLendLaw (K : NSRLentKit GF) (cfg : go_etcd_io.etcd.server.v3.config.Serve
       nodeVacantA γ.cl id K.x ∗ □ cmtBefore γ.cl id S.term (A.map EntryModel.toLE) ∗
       rnRestartLendK γ id h σ S (nsrView γ S σ A) K.x (fun _ => iprop(True)) Qr
         (fun νk => iprop(rnWalViewKF νk (nsrView γ S σ A, none) false ∗ K.Qa h νk)) ∗
-      backend.bPathQ db (config.backendPathOf cfg.DataDir') srvRowShare J ∗ K.Tk i0 J i ∗
-      (∃ (γd γt : GName) (ct : Nat), ⌜γ.snapLoc id = some γd ∧ ct ≤ uint.nat i + 1⌝ ∗
-        snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ) (snapRmM γt) ∗ monoNatAuthOwn γt 1 ct) ∗
+      backend.bPathQ db (config.backendPathOf cfg.DataDir') srvRowShare J ∗
+      -- (#92 P-HSC 8) the install's ticket at the store, before the server exists (`srvLiveTkS`'s rows but the server's
+      -- field), at raft's restart commit `0` (the post's mode is at any commit: `srvLiveTk_c0_mono`)
+      srvLiveTk cfg.DataDir' K.S 0 i0 J i ∗ □ (∀ (j : w64) (Dj : backend.Data), K.S.cl.imgC j Dj ==∗ K.S.cl.KBc Dj Dj) ∗
+      -- (#92 P-HSC 8, NAMED HYPOTHESIS until rmopt2's (c1)/(p2)) the mode's current-backend row at the backend `bootstrap`
+      -- opened at the claim `db`
+      (∀ γB : backend.BNames, ⌜γB.db = db⌝ -∗ K.Bk γB i0) ∗
+      -- (#92 P-HSC P1, E notice 7618030231) at the kit's removal facts `K.Rm` (`srvSnapROL`'s), as `NSLentKit`'s
+      (∃ γd : GName, ⌜γ.snapLoc id = some γd⌝ ∗
+        snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ) (Perennial.EtcdGrove.Robust.dataRmG K.S.c K.S.g)) ∗
       K.RD ∗ K.Qs i0 h)
 
 end defs
