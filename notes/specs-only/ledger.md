@@ -32882,3 +32882,53 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   `E` still supplies: `kbStepI` and `KBfresh` (P15 option 2 + 3, being drafted). Every change strengthens a premise's
   supply or adds a resource the caller has; no axiom or law weakens.
 - **Decision:** E OK for KBsync, preCreate and F-d (#92 7615595371); applied by btfs3, 2026-12-11.
+
+### 2026-12-11 #92 P15 option 2 + 3 (the payload's certificate per key: a phase name, `kbIC`, `KBstep`/`KBfresh`/`KBout`)
+- **Spec:** `DataClF` (CompRealize: `keyOf` gains a fifth name; new fields `Pk`, `Ph`, `KBfresh`, `KBstep`, `KBout`;
+  `KBrekeyN` takes `Pk c`, `KBrekeyI` takes `Ph c`); `CompRN` (new name `γph`); `DataCl` (DataRep: new field `Rk0`,
+  taken by `KBrekey0`); `dataKBLeftU`'s unkeyed arm (carries `cl.Rk0`); `memBootFK.law` (CompLaws: a `monoNatAuthOwn
+  n.γph 1 0` authority beside γq/γpf's); `memBootR.law` (RestartComp: the re-key's `Ph κn`); the witness
+  (KBnoneWitness: `SrvCKey` with γph, `kbRunK`, `kbBorn`, `kbIC`, `ICk := kbIC`).
+- **Defect:** the design E approved first (#92 7615595371, "2 + 3": a lineage-owned phase mark, birth needing γi's
+  shot) is false in two places. (A1) A reset can follow a phase mark: `KBreset` consumes `KBshot`, and Go discards an
+  unsaved WAL after commits (bootstrap.go ffcd2bf6:76-99, comment :82-87). So a stale persistent `ICk γ c0 meta S0`
+  meets a re-keyed pre-image payload at the same key, and `kbStepI` would have to produce a non-pre-image under a fresh
+  unshot γc: unprovable. (A2) The birth inside `kbStepI` (a bupd over KB only) needs `srvKB`'s exclusive
+  `monoNatAuthOwn γpf`, which the first start's custody holds (`memBootFK.law`). Also (F-e) boot commits after
+  `wal.Create` of data that is neither a pre-image nor an image (`{meta, members, members_removed, cluster}`: Finalize's
+  SetBackend, bootstrap.go:130/:588, membership.go:168-175, committed by backend.go:466-481 before NewServer's buckets,
+  server.go:345-389) had no certificate. All proof/spec gaps, not etcd bugs.
+- **Change (approved, E #92 7615977442):** the phase is per key: `SrvCKey` gains γph (fresh with γq/γpf), with its
+  mono-nat authority in the payload (0 pre-image, 1 boot data with γc shot, 2 born); the γpf authority sits in the
+  payload in every arm with `pf ≤ idx` of both data; the born arm keeps `kbBorn` (image certificate or boot data, and
+  γq's lower bound) and no `SrvKN`. Birth 1 → 2 is inside `kbStepI`, on the payload's own authority. `ICk := kbIC` (a
+  pre-image disjunct, a boot-data disjunct and `srvICKc`, the last two with `monoNatLbOwn γph 1`); `DataCl.IC`'s type
+  is unchanged. New `DataClF` fields: `Pk c` (γph and γpf authorities at 0), `Ph c` (γph's at 0), `KBfresh : KBown γ ∗
+  Pk c ⊢ |==> KBk γ c ∅ ∅`, `KBstep : ⊢ kbStepI (KBk γ c) (ICk c)`, `KBout : KBk γ c Dl Dc ∗ Outk c D ⊢ ⌜idx D ≤ idx Dl ∧
+  idx D ≤ idx Dc⌝`. `KBrekeyN`/`KBfresh` take `Pk c`, `KBrekeyI` takes `Ph c` (inputs: weaker laws, callers supply
+  them). `DataCl.Rk0` (`.at`: `emp`; `atK γ κ`: `F.Pk κ`) is carried by `dataKBLeftU`'s unkeyed arm and spent by
+  `KBrekey0`. Allocation: `I_comp_boot_fresh` allocates γph; `memBootFK.law` takes its authority; `memBootR.law`'s
+  re-key gets `Ph κn`. The γc mark (`monoNatLbOwn γph 1`) is minted by M5's `kbIcLaw` discharge (opening memberN, pin
+  agreement with `KBshot`): an obligation of that open law, not of this change. `KBstep`, `KBsync`, `KBout`,
+  `KBfresh` are proved at the witness. No axiom reaches a changed definition.
+- **Decision:** E OK (#92 7615977442); implemented on d4-hsc-p15/2026-12-11.
+
+### 2026-12-11 #92 P15 (i) and (i-a) (`KBshot` kept past the first Save, through the crash to the restart)
+- **Spec:** `memberInvR`'s `.pending` arm and born arm (MemberInv.lean:75/:85); `compMemOut` and `compCrash_life`'s
+  born output (CompCrash); the crash law's `.image` disk rows; `memBootR.law` (RestartComp: a new premise
+  `P.cl.KBshot N.γkb -∗`).
+- **Defect:** the γc mark of P15 2 + 3 needs, at `kbIcLaw`'s commit, pin agreement between the payload and `KBshot`
+  (`kbRunShot`, the pin's ½), read from memberN. `memberInvR` held `KBs` only in `.unsaved`'s first two disjuncts: the
+  `.pending` arm was `emp` and the born arm persistent facts only, so from the first Save on a payload at phase 0
+  could not be marked. Go never reaches that case: NewServer's `auth.NewAuthStore` ends with `be.ForceCommit()`
+  (server.go:370, auth/store.go:1007 at ffcd2bf6), after Finalize's member buckets (bootstrap.go:588), before the
+  raft loop and so before any Save. A proof gap, not an etcd bug.
+- **Change:** (i, E #92 7616155606) `.pending` holds `KBs`; the born arm gains `∗ KBs`. After the first Save no reset
+  happens (the discard needs an unsaved WAL, bootstrap.go:89-99), so nothing else needs `KBs`. The rule-#8 walk: the
+  allocation (CompFirst:347) is the not-born arm; every opening (BtFOpenC:336, BtFRekey:267, BtFCreateUpd:122,
+  BtFDataDefs:353, CompLendFresh:388/:494/:757, BtFSnapMap:96) refutes and drops the born arm; the first-Save step is
+  unwritten (DataBirth.lean:9). One law broke: `memBootR.law` allocates the born arm at a restart with no `KBs`. (i-a,
+  E #92 7616260380) `compMemOut`'s born arm and `compCrash_life`'s born output keep `KBs`; the crash law's `.image`
+  disk rows carry it; `memBootR.law` gains `P.cl.KBshot N.γkb -∗`. Go: a restart from an image follows a crash of a born
+  member (the image needs a synced Save). A theorem-A hypothesis gaining a premise is weaker; no axiom reached.
+- **Decision:** E OK (i) #92 7616155606, (i-a) #92 7616260380.
