@@ -36531,7 +36531,9 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
 - **Status:** stopped (pg69) before any Lean edit of pg67. Only `grantOutK`'s text and its producer
   `eoGsInvK_snocK_grant` depend on the guard; the move of `stampOkK`/`ttlK` could go first, not done (one build for
   nothing to use it).
-- **Decision:** pending (coordinator-E).
+- **Decision:** coordinator-E, #84 7610467926: approved (the guard `⌜sint.Z g.ttl ≤ maxLeaseTTL⌝ →` on
+  `promiseWitK`/`ttlK`, the corrected sites, the `reqPropOk_shape` lemmas with `kvClaim`, `eoGsInvK_snocK_grant` in
+  `LeaseTimeGhost.lean`). Implemented with pg67 in pg71.
 
 ## 2026-12-11 pg70 (S8c steps 2-3, pg68 approved): text 4's `srvGrantEv` is unprovable at a grant applied before any claim (stopped before any Lean edit)
 

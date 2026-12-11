@@ -591,13 +591,14 @@ def reqPropOkOn (γ : ServerRaftNames) (γk : KVNames)
   iprop((⌜(plainReq (apply.withHeader rq₀ hm) ∨ primaryPropOk (apply.withHeader rq₀ hm)) ∧ ¬ writeKind (apply.dispatchKind (apply.withHeader rq₀ hm)) ∧
       rqShape .none (apply.withHeader rq₀ hm) ∧
       Qr = fun _ => iprop(True)⌝) ∨
-    (∃ (op : KVOp) (Q : KVState → IProp GF) (γc : GName) (L₀ : List EntryModel),
+    (∃ (op : KVOp) (Q : KVState → IProp GF) (γc γg : GName) (τ0 : Rat) (L₀ : List EntryModel),
       ⌜(plainReqL γk.lm (apply.withHeader rq₀ hm) ∨ grantPropOk γk.lm (apply.withHeader rq₀ hm) ∨
           revokePropOk γk.lm (apply.withHeader rq₀ hm)) ∧ reqKVOp (apply.withHeader rq₀ hm) = some op ∧
         rqShape γk.lm (apply.withHeader rq₀ hm) ∧
-        Qr = grantedRes γk (apply.withHeader rq₀ hm) γc Q ∧
+        Qr = (fun L => iprop(grantedRes γk (apply.withHeader rq₀ hm) γc Q L ∗
+          grantOutK γk (apply.withHeader rq₀ hm) τ0 γg L)) ∧
         (apply.withHeader rq₀ hm).leaseRevokeClaim = W64 0⌝ ∗
-      srvReqLogLb γ L₀ ∗ kvAu1G γk (kvOpStep op) (writeGrantG γk Gb rq₀ L₀) Q ∗
+      (⌜rqRevGrantId γk.lm (apply.withHeader rq₀ hm) ≠ none⌝ → realTimeLbK γk τ0) ∗ srvReqLogLb γ L₀ ∗ kvAu1G γk (kvOpStep op) (writeGrantG γk Gb rq₀ L₀) Q ∗
       grantIdOwn γk (apply.withHeader rq₀ hm)) ∨
     ⌜adminPropOk (apply.withHeader rq₀ hm) ∧
       apply.needAdminPermission (apply.withHeader rq₀ hm) = false ∧
@@ -1283,6 +1284,27 @@ theorem kvOn_qinv (γ : ServerRaftNames) (γk : KVNames)
   rw [← kvFold_eqv γ γk A B Hab Hok.2.2.2.1, ← admStates_eqv γ γk A B Hab Hok.2.2.2.1]
   iexact HA
 
+/-- `kvOn_qinv` for a result of the mode-`on` model and the claim of the log (#90 pg69: `grantOutK`'s). -/
+theorem kvOn_qinvC (γ : ServerRaftNames) (γk : KVNames)
+    (Q : OnState → List auth.AuthState → w64 → IProp GF) :
+    ⊢ kvInv (GF := GF) γ γk -∗
+      srvQInv γ (fun L => Q (kvFold γk L) (admStates γk L) (kvClaim γk L)) := by
+  iintro #Hinv
+  iunfold srvQInv
+  iintro !> %A %B %Hab #HA
+  iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, -⟩
+  have HkvM := kvMainN_sub
+  iinv Hinv with >Hi Hclose
+  icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG, Heo⟩
+  imod Hclose $$ [HL Hσ Hh HG Heo] with -
+  · inext; iexists L; iframe HL Hσ Hh Hw HG Heo; ipureintro; exact Hok
+  imodintro
+  inext
+  rw [← kvFold_eqv γ γk A B Hab Hok.2.2.2.1, ← admStates_eqv γ γk A B Hab Hok.2.2.2.1,
+    ← kvClaim_eqv γ γk A B Hab Hok.2.2.2.1]
+  iexact HA
+
 /-- The result predicates `reqPropOkOn` admits are of the mode-`on` model of the log, so the two
 logs agree on them (2026-10-27). -/
 theorem reqPropOkOn_qinv (γ γl : ServerRaftNames) (γk : KVNames)
@@ -1291,32 +1313,33 @@ theorem reqPropOkOn_qinv (γ γl : ServerRaftNames) (γk : KVNames)
     reqPropOkOn (GF := GF) γl γk Gb rq₀ hm Qr ⊢
       reqPropOkOn γl γk Gb rq₀ hm Qr ∗ (kvInv γ γk -∗ srvQInv γ Qr) := by
   iintro Hok
-  ihave %Hsh : ⌜∃ Q : OnState → List auth.AuthState → IProp GF,
-      Qr = fun L => Q (kvFold γk L) (admStates γk L)⌝ $$ [Hok]
+  ihave %Hsh : ⌜∃ Q : OnState → List auth.AuthState → w64 → IProp GF,
+      Qr = fun L => Q (kvFold γk L) (admStates γk L) (kvClaim γk L)⌝ $$ [Hok]
   · iunfold reqPropOkOn at Hok
-    icases Hok with (%Hno | ⟨%op, %Q, %γc, %L₀, %Hop, -⟩ | (%Had | ⟨%Qh, %Had, -⟩ | ⟨%Hc, -⟩))
-    · ipureintro; exact ⟨fun _ _ => iprop(True), Hno.2.2.2⟩
+    icases Hok with (%Hno | ⟨%op, %Q, %γc, %γg, %τ0, %L₀, %Hop, -⟩ | (%Had | ⟨%Qh, %Had, -⟩ | ⟨%Hc, -⟩))
+    · ipureintro; exact ⟨fun _ _ _ => iprop(True), Hno.2.2.2⟩
     · ipureintro
-      refine ⟨fun x _ => iprop((⌜kvGrantedL x.1 (mvcc.leaseItemsOf (mvcc.stateAfter x.2.1))
+      refine ⟨fun x _ c => iprop(((⌜kvGrantedL x.1 (mvcc.leaseItemsOf (mvcc.stateAfter x.2.1))
           (apply.withHeader rq₀ hm) ∧ (γk.lm = .none → x.2.2 = [])⌝ ∗
         kvRes γc Q (kvStateOf x.2.1 x.2.2)) ∨
-        ⌜¬ kvGrantedL x.1 (mvcc.leaseItemsOf (mvcc.stateAfter x.2.1)) (apply.withHeader rq₀ hm)⌝), ?_⟩
+        ⌜¬ kvGrantedL x.1 (mvcc.leaseItemsOf (mvcc.stateAfter x.2.1)) (apply.withHeader rq₀ hm)⌝) ∗
+        grantOutKAt γk (apply.withHeader rq₀ hm) τ0 γg (kvStateOf x.2.1 x.2.2) c), ?_⟩
       rw [Hop.2.2.2.1]; rfl
     · ipureintro
-      refine ⟨fun x _ => iprop(⌜rolesSorted x.1 ∧ authDet (apply.withHeader rq₀ hm) x.1⌝), ?_⟩
+      refine ⟨fun x _ _ => iprop(⌜rolesSorted x.1 ∧ authDet (apply.withHeader rq₀ hm) x.1⌝), ?_⟩
       rw [Had.2.2]; rfl
     · ipureintro
-      refine ⟨fun x hs => iprop(⌜rolesSorted x.1 ∧ authDet (apply.withHeader rq₀ hm) x.1⌝ ∗
+      refine ⟨fun x hs _ => iprop(⌜rolesSorted x.1 ∧ authDet (apply.withHeader rq₀ hm) x.1⌝ ∗
         authHistLb γk hs ∗ ((⌜auth.adminOk x.1 (some (auth.authInfoM (apply.principalOf (apply.withHeader rq₀ hm)))) ∧
             adminNext (apply.withHeader rq₀ hm) x.1 ≠ x.1⌝ ∗ □ Qh hs) ∨
           ⌜¬ (auth.adminOk x.1 (some (auth.authInfoM (apply.principalOf (apply.withHeader rq₀ hm)))) ∧
             adminNext (apply.withHeader rq₀ hm) x.1 ≠ x.1)⌝)), ?_⟩
       rw [Had.2.2]; rfl
-    · ipureintro; exact ⟨fun _ _ => iprop(True), Hc.2.2⟩
+    · ipureintro; exact ⟨fun _ _ _ => iprop(True), Hc.2.2⟩
   obtain ⟨Q, rfl⟩ := Hsh
   iframe Hok
   iintro #Hinv
-  iapply kvOn_qinv γ γk Q $$ Hinv
+  iapply kvOn_qinvC γ γk Q $$ Hinv
 
 end lemmas
 

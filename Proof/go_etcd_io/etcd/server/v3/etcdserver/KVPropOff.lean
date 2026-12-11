@@ -793,10 +793,10 @@ theorem reqPropOk_qinvOn (γ : ServerRaftNames) (γk : KVNames) (rq : apply.IRRM
   obtain ⟨Q, rfl⟩ := Hq
   iframe Hok
   iintro #Hinv
-  have h : (fun L => Q (kvModelSt γk L)) = (fun L => (fun (x : OnState) (_ : List auth.AuthState) =>
-      Q (kvStateOf x.2.1 x.2.2)) (kvFold γk L) (admStates γk L)) := rfl
+  have h : (fun L => Q (kvModelSt γk L) (kvClaim γk L)) = (fun L => (fun (x : OnState) (_ : List auth.AuthState)
+      (c : w64) => Q (kvStateOf x.2.1 x.2.2) c) (kvFold γk L) (admStates γk L) (kvClaim γk L)) := rfl
   rw [h]
-  iapply kvOn_qinv γ γk (fun x _ => Q (kvStateOf x.2.1 x.2.2)) $$ Hinv
+  iapply kvOn_qinvC γ γk (fun x _ c => Q (kvStateOf x.2.1 x.2.2) c) $$ Hinv
 
 end lemmas
 

@@ -1386,42 +1386,6 @@ theorem kvInv_grantIds_nodup (γ : ServerRaftNames) (γk : KVNames) (P : List En
   rw [List.filterMap_append] at Hnd
   exact Hnd.sublist (List.sublist_append_left _ _)
 
-/-- (S5c of the promise ghost, ledger 2026-12-10 pg19, L1p) **The claim above the start reads only the requested
-entries**: `claimAfter` is a fold of `claimStepLE` over them (as `kvRaftOfOn_ops`). -/
-theorem claimAfter_ops (c₀ : w64) :
-    ∀ (c : w64) (A : List EntryModel), (∀ m ∈ A, uint.Z c₀ < uint.Z m.index) →
-      claimAfter c₀ c A = (opsOf (A.map EntryModel.toLE)).foldl claimStepLE c
-  | _, [], _ => rfl
-  | c, m :: A, h => by
-    have hA : ∀ m' ∈ A, uint.Z c₀ < uint.Z m'.index := fun m' hm' => h m' (List.mem_cons_of_mem _ hm')
-    have hm := h m (List.mem_cons_self ..)
-    have hfold : claimAfter c₀ c (m :: A) = claimAfter c₀ (claimStep c₀ c m) A := rfl
-    rw [hfold]
-    by_cases hn : m.toLE.isFiller ∨ m.toLE.isEmptyV2
-    · have hno : m.data = [] ∨ m.typ ≠ W32 0 := by
-        rcases hn with ⟨hd, -⟩ | ⟨hd, -⟩
-        · exact Or.inl hd
-        · exact Or.inl hd
-      rw [(claimStep_of_noop (c₀ := c₀) (c := c) hno).1]
-      have e1 : opsOf ((m :: A).map EntryModel.toLE) = opsOf (A.map EntryModel.toLE) := by
-        rcases hn with h' | h' <;> simp [opsOf, h']
-      rw [e1]
-      exact claimAfter_ops c₀ c A hA
-    · have hf : ¬ m.toLE.isFiller := fun h' => hn (Or.inl h')
-      have hv : ¬ m.toLE.isEmptyV2 := fun h' => hn (Or.inr h')
-      have e1 : opsOf ((m :: A).map EntryModel.toLE) = m.toLE :: opsOf (A.map EntryModel.toLE) := by
-        simp [opsOf, hf, hv]
-      rw [e1, List.foldl_cons, ← claimStep_above c₀ c m hm]
-      exact claimAfter_ops c₀ _ A hA
-
-/-- (S5c, ledger 2026-12-10 pg19) **The claim of two logs with the same requested entries** is the same (`kvFold_eqv`'s
-for `kvClaim`). -/
-theorem kvClaim_eqv (γ : ServerRaftNames) (γk : KVNames) (A B : List EntryModel)
-    (h : srvEqv γ A B) (hc : uint.Z γk.c0 ≤ uint.Z γ.ai0) : kvClaim γk A = kvClaim γk B := by
-  obtain ⟨hA, hB, hops⟩ := h
-  unfold kvClaim
-  rw [claimAfter_ops _ _ A (srvIdxOkW_above _ _ A hA hc), claimAfter_ops _ _ B (srvIdxOkW_above _ _ B hB hc), hops]
-
 /-- (S5c of the promise ghost, ledger 2026-12-10 pg19) **The spend as a capability** (`claimSpend`): `kvInv_spend` at
 `⊤`, boxed, for a claim `c` of member `mid` among a committed prefix's claims, in a revocable deployment. What the
 producer of the server's claim evidence (`srvLPEv`) carries to `leasePromote`, which cannot name `kvInv`. (#90 pg43,

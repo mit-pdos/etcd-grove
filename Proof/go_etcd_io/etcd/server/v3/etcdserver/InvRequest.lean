@@ -1604,6 +1604,26 @@ theorem revokeEvOwn_some (γk : KVNames) (rq : apply.IRRModel) (id : w64) (h : r
     revokeEvOwn (GF := GF) γk rq ⊣⊢ iprop(£ 1 ∗ expiryEvK γk id) := by
   unfold revokeEvOwn; rw [h]; exact .rfl
 
+/-- **A registered real time `τ`, validated for the claim `k`** (persistent; #90 pg67, S8c: moved down from
+`LeaseTimeInv.lean`, for `grantOutK`): every record existing at the
+registration is of a claim `≤ k`, so every record of a claim `> k` was made later, at a real time `≥ τ`. -/
+def stampOkK (γk : KVNames) (k : w64) (τ : Rat) : IProp GF :=
+  iprop(∃ (i : Nat) (S : List w64), monoListIdxOwn γk.lt.rg i ((τ, S) : Rat × List w64) ∗
+    ⌜∀ c ∈ S, uint.Z c ≤ uint.Z k⌝)
+
+instance stampOkK_persistent (γk : KVNames) (k : w64) (τ : Rat) : Persistent (stampOkK (GF := GF) γk k τ) := by
+  unfold stampOkK; infer_instance
+
+/-- **The TTL of lease `id` is `t`** (persistent; #90 pg67, S8c: moved down from `LeaseTimeInv.lean`, for
+`grantOutK`): at a committed prefix the lease is live with the requested TTL
+`tr`, which the lessors clamp to the cluster's minimum (`grantTTL`, equal on every member, §6 point 3). -/
+def ttlK (γk : KVNames) (id t : w64) : IProp GF :=
+  iprop(∃ (P : List EntryModel) (tr : w64), monoListLbOwn γk.rlog P ∗
+    ⌜(id, tr) ∈ kvLeases γk P ∧ t = lease.grantTTL γk.lt.mt tr⌝)
+
+instance ttlK_persistent (γk : KVNames) (id t : w64) : Persistent (ttlK (GF := GF) γk id t) := by
+  unfold ttlK; infer_instance
+
 end kvDepHF
 
 section kvDepG
@@ -2258,6 +2278,22 @@ theorem kvRevLb_same (γk γk' : KVNames) (h : kvSame γk γk') (r : w64) :
     kvRevLb (GF := GF) γk r ⊢ kvRevLb γk' r := by
   unfold kvRevLb; exact kvRevLbZ_same γk γk' h _
 
+/-- (#90 S8c, pg67, pg69) **A revocable grant's commit output**, at the log `L` before its entry: the grant id's stamp
+at `τ0`, `τ0` registered and validated for the grant's claim, (pg69) at a TTL the apply accepts the lease's witness
+and TTL under that claim, and its grant-once token, left at the token `γg` (`kvRes`: the proposer's to take); `True`
+for any other request. -/
+def grantOutK (γk : KVNames) (rq : apply.IRRModel) (τ0 : Rat) (γg : GName) (L : List EntryModel) : IProp GF :=
+  match rqRevGrantId γk.lm rq, rq.leaseGrant with
+  | some id, some g => iprop(id ↪[γk.lt.gs]□ τ0 ∗ stampOkK γk (kvClaim γk L) τ0 ∗
+      (⌜sint.Z g.ttl ≤ maxLeaseTTL⌝ → promiseWitK γk id (kvClaim γk L) ∗
+        ttlK γk id (lease.grantTTL γk.lt.mt g.ttl)) ∗
+      kvRes γg (fun _ => iprop(∃ γt : GName, id ↪[γk.lt.go]□ γt ∗ token γt)) (kvModelSt γk L))
+  | _, _ => iprop(True)
+
+instance grantOutK_persistent (γk : KVNames) (rq : apply.IRRModel) (τ0 : Rat) (γg : GName)
+    (L : List EntryModel) : Persistent (grantOutK (GF := GF) γk rq τ0 γg L) := by
+  unfold grantOutK; split <;> infer_instance
+
 /-- **What a lease proposal of `rq` needs** (`reqPropOk`'s lease forms; #90, the deposited-update design's Grant
 ripple, ledger 2026-12-07): a client's grant (`grantPropOk`) or revocation (`revokePropOk`, its claim `0`: an
 unconditional `LeaseRevoke`), with its client's update fired at most once, its result left at the token `γc`
@@ -2266,9 +2302,10 @@ grant, the lease's deposited revocation (`grantDepOwn`); or the server's expiry 
 its claim not `0`), its result trivial, with a later credit and the expiry evidence (`revokeEvOwn`, ledger
 2026-12-08: what its commit needs to fire the lease's deposit). -/
 def reqPropOkL (γk : KVNames) (rq : apply.IRRModel) (Qr : List EntryModel → IProp GF) : IProp GF :=
-  iprop((∃ (op : KVOp) (Q : KVState → IProp GF) (γc : GName),
+  iprop((∃ (op : KVOp) (Q : KVState → IProp GF) (γc γg : GName) (τ0 : Rat),
       ⌜(grantPropOk γk.lm rq ∨ (revokePropOk γk.lm rq ∧ rq.leaseRevokeClaim = W64 0)) ∧ rqShape γk.lm rq ∧
-        reqKVOp rq = some op ∧ Qr = fun L => kvRes γc Q (kvModelSt γk L)⌝ ∗
+        reqKVOp rq = some op ∧ Qr = fun L => iprop(kvRes γc Q (kvModelSt γk L) ∗ grantOutK γk rq τ0 γg L)⌝ ∗
+      (⌜rqRevGrantId γk.lm rq ≠ none⌝ → realTimeLbK γk τ0) ∗
       grantIdOwn γk rq ∗ grantDepOwn γk rq ∗ kvAu1 γk (kvOpStep op) Q) ∨
     ⌜revokePropOk γk.lm rq ∧ rq.leaseRevokeClaim ≠ W64 0 ∧ rqShape γk.lm rq ∧ Qr = fun _ => iprop(True)⌝ ∗
       revokeEvOwn γk rq)

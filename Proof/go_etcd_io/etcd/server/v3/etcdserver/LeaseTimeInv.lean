@@ -105,24 +105,6 @@ theorem realTimeLbK_maxL (γk : KVNames) (G : List (Rat × List w64)) :
       · exact Rat.le_refl
       · exact Rat.le_trans (hτ g hg) (Rat.le_of_lt hlt)
 
-/-- **A registered real time `τ`, validated for the claim `k`** (persistent): every record existing at the
-registration is of a claim `≤ k`, so every record of a claim `> k` was made later, at a real time `≥ τ`. -/
-def stampOkK (γk : KVNames) (k : w64) (τ : Rat) : IProp GF :=
-  iprop(∃ (i : Nat) (S : List w64), monoListIdxOwn γk.lt.rg i ((τ, S) : Rat × List w64) ∗
-    ⌜∀ c ∈ S, uint.Z c ≤ uint.Z k⌝)
-
-instance stampOkK_persistent (γk : KVNames) (k : w64) (τ : Rat) : Persistent (stampOkK (GF := GF) γk k τ) := by
-  unfold stampOkK; infer_instance
-
-/-- **The TTL of lease `id` is `t`** (persistent): at a committed prefix the lease is live with the requested TTL
-`tr`, which the lessors clamp to the cluster's minimum (`grantTTL`, equal on every member, §6 point 3). -/
-def ttlK (γk : KVNames) (id t : w64) : IProp GF :=
-  iprop(∃ (P : List EntryModel) (tr : w64), monoListLbOwn γk.rlog P ∗
-    ⌜(id, tr) ∈ kvLeases γk P ∧ t = lease.grantTTL γk.lt.mt tr⌝)
-
-instance ttlK_persistent (γk : KVNames) (id t : w64) : Persistent (ttlK (GF := GF) γk id t) := by
-  unfold ttlK; infer_instance
-
 /-- **What a promise `(c, X)` of lease `id` is below** (§1.3, persistent): (#90 s23) its witness (W), `promiseWitK`;
 (F) a registered time's floor, validated for `c`, at the lease's TTL; (S) a refresh's token of the epoch `c` on `c`'s
 lessor (by `eo`), or the grant promise with its stamp. -/

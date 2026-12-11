@@ -284,6 +284,144 @@ theorem register_mint (γk : KVNames) (γs : ServerRaftNames) (E : CoPset) (hE :
   ipureintro
   exact hP
 
+/-- (#90 pg71) **A registration's claims are at most the claim of the requested log** `A` (its authority held):
+each listed claim is of a committed prefix `P` tied to a lower bound `Pr` of the requested log (`register_mint`'s
+post), so a prefix of `A` (`kvClaim_eqv`, passed as `heqv`; `kvClaim_mono_prefix`). -/
+theorem regs_le_claim (γk : KVNames) (γ : ServerRaftNames) (q : Qp) (A : List EntryModel) (hA : A.length < 2 ^ 64)
+    (heqv : ∀ P Pr : List EntryModel, srvEqv γ P Pr → kvClaim γk P = kvClaim γk Pr)
+    (hrl : γk.rlog = γ.raft.log) :
+    ∀ S : List w64, monoListAuthOwn (GF := GF) γ.raft.log q A ⊢
+      (□ ∀ c : w64, ⌜c ∈ S⌝ -∗ ∃ P Pr : List EntryModel, monoListLbOwn γk.rlog Pr ∗ srvRLogLb γ P ∗
+        ⌜srvEqv γ P Pr ∧ kvClaim γk P = c⌝) -∗ ⌜∀ c ∈ S, uint.Z c ≤ uint.Z (kvClaim γk A)⌝
+  | [] => by
+    iintro - -
+    ipureintro
+    intro c hc
+    exact absurd hc List.not_mem_nil
+  | c :: S => by
+    rw [hrl]
+    iintro HA #H
+    ihave ⟨%P, %Pr, #HPl, -, %hP⟩ := H $$ %c %(List.mem_cons_self ..)
+    ihave %hv := mono_list_auth_lb_valid (GF := GF) γ.raft.log q A Pr $$ HA HPl
+    ihave %ih := (regs_le_claim γk γ q A hA heqv hrl S) $$ HA []
+    · rw [hrl]
+      imodintro
+      iintro %c' %hc'
+      iapply H $$ %c' %(List.mem_cons_of_mem _ hc')
+    ipureintro
+    intro c' hc'
+    rcases List.mem_cons.1 hc' with rfl | hc'
+    · rw [← hP.2, heqv P Pr hP.1]
+      exact kvClaim_mono_prefix γk Pr A hv.2 hA
+    · exact ih c' hc'
+
+/-- (#90 pg71) **A grant entry leaves the claim** (only a `LeasePrimary` entry moves it). -/
+theorem kvClaim_snoc_grant (γk : KVNames) (L : List EntryModel) (m : EntryModel) (id : w64)
+    (h : entryRevGrantId γk.lm m = some id) : kvClaim γk (L ++ [m]) = kvClaim γk L := by
+  rw [kvClaim_snoc]
+  unfold entryRevGrantId at h
+  by_cases ht : m.typ = W32 0
+  · rw [if_pos ht] at h
+    cases hd : apply.irrDecode m.data with
+    | none => rw [hd] at h; cases h
+    | some rq =>
+      rw [hd] at h
+      change rqRevGrantId γk.lm rq = some id at h
+      have hk : apply.dispatchKind rq = .leaseGrant := by
+        unfold rqRevGrantId at h
+        split at h
+        · rename_i hc; exact hc.2
+        · cases h
+      unfold claimStep
+      split
+      · rw [hd]
+        dsimp only
+        rw [if_neg (by rw [hk]; decide)]
+      · rfl
+  · rw [if_neg ht] at h; cases h
+
+/-- (#90 S8c, pg67, pg69) **The commit of a grant's entry** at the KV invariant's two ghost-only conjuncts of the log
+(`eoGsInvK_snocK`'s, with the grant's output): at a revocable grant of `id`, its stamp at the proposer's `τ0`
+(`gsInvK_snoc`), `τ0` registered under the requested log's authority (`register_mint`, the registration's claims
+at most the grant's claim: `regs_le_claim`), at a TTL the apply accepts the lease's witness and TTL at the log
+through the entry (its table holds the lease, `hls`; a grant leaves the claim, `kvClaim_snoc_grant`), and the
+grant-once token left at `γg` (`kvRes_alloc`). `grantOutK` is `True` for any other request. -/
+theorem eoGsInvK_snocK_grant (γk : KVNames) (γ : ServerRaftNames) (L : List EntryModel) (m : EntryModel)
+    (rq : apply.IRRModel) (τ0 : Rat) (γg : GName) (E : CoPset) (hE : ↑promoN ⊆ E)
+    (h : kvLogSmall γk L) (heqv : ∀ P Pr : List EntryModel, srvEqv γ P Pr → kvClaim γk P = kvClaim γk Pr)
+    (hrl : γk.rlog = γ.raft.log) (hm : entryRevGrantId γk.lm m = rqRevGrantId γk.lm rq)
+    (hnd : (logRevGrantIds γk.lm (L ++ [m])).Nodup)
+    (hls : ∀ (id : w64) (g : apply.LeaseGrantModel), rqRevGrantId γk.lm rq = some id → rq.leaseGrant = some g →
+      sint.Z g.ttl ≤ maxLeaseTTL → (id, g.ttl) ∈ kvLeases γk (L ++ [m])) :
+    ⊢ inv promoN (promoInvK (GF := GF) γk γ) -∗ (⌜rqRevGrantId γk.lm rq ≠ none⌝ → realTimeLbK γk τ0) -∗
+      srvRLog γ (L ++ [m]) -∗ eoInvK γk L -∗ gsInvK γk L ={E}=∗
+      srvRLog γ (L ++ [m]) ∗ eoInvK γk (L ++ [m]) ∗ gsInvK γk (L ++ [m]) ∗ grantOutK γk rq τ0 γg L := by
+  iintro #Hpr #Hτ HL Heo Hgs
+  imod (eoInvK_snocK (GF := GF) γk L m h) $$ Heo with Heo
+  imod (gsInvK_snoc (GF := GF) γk L m τ0) $$ Hgs with ⟨Hgs, Hnew⟩
+  cases hr : rqRevGrantId γk.lm rq with
+  | none =>
+    have e : grantOutK (GF := GF) γk rq τ0 γg L = iprop(True) := by unfold grantOutK; rw [hr]
+    rw [e]
+    imodintro
+    iframe HL Heo Hgs
+  | some id =>
+    have hr' := hr
+    unfold rqRevGrantId at hr'
+    split at hr'
+    · rename_i hrk
+      obtain ⟨g, hg, hgid⟩ := Option.map_eq_some_iff.1 hr'
+      have e : grantOutK (GF := GF) γk rq τ0 γg L = iprop(id ↪[γk.lt.gs]□ τ0 ∗ stampOkK γk (kvClaim γk L) τ0 ∗
+          (⌜sint.Z g.ttl ≤ maxLeaseTTL⌝ → promiseWitK γk id (kvClaim γk L) ∗
+            ttlK γk id (lease.grantTTL γk.lt.mt g.ttl)) ∗
+          kvRes γg (fun _ => iprop(∃ γt : GName, id ↪[γk.lt.go]□ γt ∗ token γt)) (kvModelSt γk L)) := by
+        unfold grantOutK; rw [hr, hg]
+      rw [e]
+      have hm' : entryRevGrantId γk.lm m = some id := by rw [hm, hr]
+      have hnd' := hnd
+      rw [logRevGrantIds_snoc, hm'] at hnd'
+      replace hnd' : (logRevGrantIds γk.lm L ++ [id]).Nodup := hnd'
+      have hfresh : id ∉ logRevGrantIds γk.lm L := fun hin =>
+        (List.pairwise_append.1 hnd').2.2 id hin id (List.mem_singleton_self id) rfl
+      ihave ⟨#Hs, %γt, #Ho, Ht⟩ := Hnew $$ %id %(And.intro hrk.1 (And.intro hm' hfresh))
+      ihave #Hτ0 := Hτ $$ %(Option.some_ne_none id)
+      imod (register_mint (GF := GF) γk γ E hE τ0) $$ Hpr Hτ0 with ⟨%i, %S, #Hi, #HS⟩
+      have hlen : (L ++ [m]).length < 2 ^ 64 := by
+        have := h.2; simp only [List.length_append, List.length_singleton]; omega
+      iunfold srvRLog at HL
+      ihave %hS := regs_le_claim (GF := GF) γk γ _ (L ++ [m]) hlen heqv hrl S $$ HL HS
+      ihave #Hlb := monoListLbOwn_get (GF := GF) γ.raft.log _ (L ++ [m]) $$ HL
+      imod kvRes_alloc (GF := GF) γg (fun _ => iprop(∃ γt : GName, id ↪[γk.lt.go]□ γt ∗ token γt))
+        (kvModelSt γk L) E $$ [Ht] with #Hres
+      · iexists γt; iframe Ho Ht
+      have hcl := kvClaim_snoc_grant γk L m id hm'
+      imodintro
+      iunfold srvRLog
+      iframe HL Heo Hgs Hs Hres
+      isplitl []
+      · iunfold stampOkK
+        iexists i, S
+        iframe Hi
+        ipureintro
+        intro c hcS
+        rw [← hcl]; exact hS c hcS
+      · iintro %httl
+        have hin := hls id g hr hg httl
+        isplitl []
+        · iunfold promiseWitK
+          iexists (L ++ [m])
+          rw [hrl]
+          iframe Hlb
+          ipureintro
+          exact ⟨hcl, List.mem_map.2 ⟨(id, g.ttl), hin, rfl⟩, hnd⟩
+        · iunfold ttlK
+          iexists (L ++ [m]), g.ttl
+          rw [hrl]
+          iframe Hlb
+          ipureintro
+          exact ⟨hin, rfl⟩
+    · cases hr'
+
 /-! ### The promises' invariant (§1.3) -/
 
 theorem pevOkK_promise (γk : KVNames) (id c : w64) (X : Rat) :
