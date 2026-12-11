@@ -590,14 +590,14 @@ theorem dataFirst_openW (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs)
       ⌜dataGoneTie jd cd ms n d ∧ dataLeftHA jd cd ms n blank ∧ dataMsTie jd cd ms ∧ (c.dd, jd) ∈ c.R ∧
         cleanAbsPath c.dd ∧ c.dd.length < 4096 ∧ (w = true → dataWinH jd cd ms n) ∧
         (w = false → DataSub.snapMade ms = true → dataMkDur jd cd ms n)⌝ ∗
-      cd.own jd (1 : Qp).half ∗ dataSubRowF w ms ∗ osCommitLb n ∗
+      dataRowOwn ms jd cd ∗ dataSubRowF w ms ∗ osCommitLb n ∗
       ghostVar g.γdr (1 : Qp).half ((jd, cd, ms, Dd) : Ino × DirCl × DataSub × backend.Data) ∗
       dataDbFirstF w c g blank jd cd ms n Dd ∗ dataSnapsW c g w (DataSub.snapMade ms) ∗
       (∀ (w' : Bool) (cd' : DirCl) (ms' : DataSub) (n' : Nat),
         ⌜dataGoneTie jd cd' ms' n' d ∧ dataLeftHA jd cd' ms' n' blank ∧ dataMsTie jd cd' ms' ∧
           (w' = true → dataWinH jd cd' ms' n')⌝ -∗
         ⌜w' = false → DataSub.snapMade ms' = true → dataMkDur jd cd' ms' n'⌝ -∗
-        cd'.own jd (1 : Qp).half -∗ dataSubRowF w' ms' -∗ osCommitLb n' -∗
+        dataRowOwn ms' jd cd' -∗ dataSubRowF w' ms' -∗ osCommitLb n' -∗
         ghostVar g.γdr (1 : Qp).half ((jd, cd', ms', Dd) : Ino × DirCl × DataSub × backend.Data) -∗
         dataDbFirstF w' c g blank jd cd' ms' n' Dd -∗ dataSnapsW c g w' (DataSub.snapMade ms') -∗
         dataBodyAt c cl g d .first) := by
@@ -614,7 +614,6 @@ theorem dataFirst_openW (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs)
   iframe Hcd Hsr Hcn Hdr Hdbf Hsnaps
   iintro %w' %cd' %ms' %n' %hp %hmk' Hcd Hsr Hcn Hdr Hdbf Hsnaps
   obtain ⟨hg', hL', hmt', hW'⟩ := hp
-  ileft
   iexists blank, jd, cd', ms', n', Dd, b, w'
   isplitr
   · ipureintro; exact ⟨hft, hg', hmk'⟩

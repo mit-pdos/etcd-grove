@@ -32905,3 +32905,18 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   `E` still supplies: `kbStepI` and `KBfresh` (P15 option 2 + 3, being drafted). Every change strengthens a premise's
   supply or adds a resource the caller has; no axiom or law weakens.
 - **Decision:** E OK for KBsync, preCreate and F-d (#92 7615595371); applied by btfs3, 2026-12-11.
+
+### 2026-12-11 — #92 R1′ P4 (the idle's settled `db` at a blank WAL, positive)
+- **Spec:** `dataDbLeftAt` (robust/DataRep.lean), the idle's settled-file arm under `dataSnapDbIdle` / `dataMemberIdle`.
+- **Defect:** arm 2 is `⌜blank = true⌝ ∗ fileHoldsMDurS i D`, which admits an empty settled file (`bs = []`, `fileOK`'s
+  `size = 0 ∧ D = ∅`) whose `initMeta` page facts are forgotten, so R1′'s boot (`dataBootF_snapLeft`) cannot give it
+  the made row's `dbKeepFS` (`dbIdleS`'s image arm needs `0 < bs.length`; its init arm needs `initImgC`), nor the
+  crash-mode Open its `fileHoldsMDurCI`. A proof gap, not an etcd bug.
+- **Evidence:** bbolt (pinned fork upamanyus/bbolt 19e0771) re-inits a size-0 file: db.go:272-279, `needsInit` :727-730
+  (`if size == 0 { return true, nil }`); `fileInitC` admits the empty file (ApiCrash.lean:396-407) and a crashed empty
+  file is `initImgC (initMeta f) []` (Ghost.lean:398-403, :1004-1025). The arm's producers hold `initMeta f`
+  (`dbKeepFAt_crashD`'s blank arm, DataRep) or a positive file (DataCrash's C → S weakenings; the idle's own crash).
+- **Change (P4):** arm 2 becomes `⌜blank = true⌝ ∗ fileHoldsMDurC i D` (the idle stronger). Producers: an empty crashed
+  file goes to the init arm (`⌜D = ∅⌝ ∗ fileInitC i`, `D = ∅` by `boltImage_pos`), else C; the idle's own crash uses
+  `fileHoldsMDurC_crash`; the C → S weakenings go. No Spec, law or axiom names `dataDbLeftAt` (grep).
+- **Decision:** the hSC lead approved P4 (2026-12-11), FYI to E on #92.
