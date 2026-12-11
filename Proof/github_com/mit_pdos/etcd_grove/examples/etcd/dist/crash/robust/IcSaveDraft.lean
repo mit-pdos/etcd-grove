@@ -141,6 +141,10 @@ def hookFnSpecS (γ : BNames) (P : BParams) (Pk : IProp GF) (b t : Loc) (f : GoF
     {{ RET #(); ∃ st' : BSess, batchLocked γ P b st' ∗ Pk ∗ payIn γ st stop m u ∗
         ⌜hookStep P st st'⌝ ∗ □ Sv st'.S }})
 
+instance hookFnSpecS_persistent (γ : BNames) (P : BParams) (Pk : IProp GF) (b t : Loc) (f : GoFunc)
+    (Sv : Data → IProp GF) : Persistent (hookFnSpecS (GF := GF) γ P Pk b t f Sv) := by
+  unfold hookFnSpecS; infer_instance
+
 /-- The strengthened hook contract gives today's (every consumer of `hookFnSpec` is unaffected). -/
 theorem hookFnSpec_of_S (γ : BNames) (P : BParams) (Pk : IProp GF) (b t : Loc) (f : GoFunc)
     (Sv : Data → IProp GF) :
@@ -243,7 +247,7 @@ theorem srvImg_at_save (cl : Cluster) (γA' : ApplyNames) (π : ApplyPhys) (bk :
       obsInX bk.γB bk.P (mvcc.api.mvccW bk.gx) (srvLk cl γA' π bk γw γl γp κ) S X -∗
         |={cmtMask bk}=> obsInX bk.γB bk.P (mvcc.api.mvccW bk.gx) (srvLk cl γA' π bk γw γl γp κ) S X ∗
           □ srvIcKVd κ.2.1.rd.raft.raft γw S)
-    (hN : rowNames.law (GF := GF) γw κ) (hR : rowImgAtSave.law cl γA' π bk γw γl γp κ Sv) :
+    (hN : rowNames.law (GF := GF) γw κ) (hR : rowImgAtSave.law (GF := GF) cl γA' π bk γw γl γp κ Sv) :
     ⊢ □ ∀ (S : Data) (X : VData),
       obsInX bk.γB bk.P (mvcc.api.mvccW bk.gx) (srvLk cl γA' π bk γw γl γp κ) S X -∗ □ Sv S -∗
         |={cmtMask bk}=> obsInX bk.γB bk.P (mvcc.api.mvccW bk.gx) (srvLk cl γA' π bk γw γl γp κ) S X ∗
@@ -291,7 +295,7 @@ theorem srvLentICkS_of (cl : Cluster) (γA' : ApplyNames) (π : ApplyPhys) (bk :
       obsInX bk.γB bk.P (mvcc.api.mvccW bk.gx) (srvLk cl γA' π bk γw γl γp κ) S X -∗
         |={cmtMask bk}=> obsInX bk.γB bk.P (mvcc.api.mvccW bk.gx) (srvLk cl γA' π bk γw γl γp κ) S X ∗
           □ srvIcKVd κ.2.1.rd.raft.raft γw S)
-    (hN : rowNames.law (GF := GF) γw κ) (hR : rowImgAtSave.law cl γA' π bk γw γl γp κ Sv)
+    (hN : rowNames.law (GF := GF) γw κ) (hR : rowImgAtSave.law (GF := GF) cl γA' π bk γw γl γp κ Sv)
     (hShot : ⊢ □ ∀ (S : Data) (X : VData),
       obsInX bk.γB bk.P (mvcc.api.mvccW bk.gx) (srvLk cl γA' π bk γw γl γp κ) S X -∗ ⌜¬ bkPreImage S⌝ -∗
       |={cmtMask bk}=> (obsInX bk.γB bk.P (mvcc.api.mvccW bk.gx) (srvLk cl γA' π bk γw γl γp κ) S X ∗
