@@ -2829,6 +2829,86 @@ theorem xPayload_promote (γl : GName) (id : w64) (x : XEntry) (hk : x.kind = .p
     xPayload (GF := GF) γl id x = lessorWp γl id x.ep := by
   unfold xPayload; rw [hk]
 
+/-- (#90 pg96, S9's close) **The sealed segment's first entry, a `.grant`, is a refresh token of it** (`renewTok`
+names its segment; `closeOkK_of_seal`'s `hgr` bounds the grant promise through it, `renewTok_le_seal`). -/
+theorem renewTok_segFirst_grant (γl : GName) (id : w64) (h : List XEntry) (ε : Nat) (x0 : XEntry)
+    (hf : segFirst h ε = some x0) (hk : x0.kind = .grant) :
+    xhistLb (GF := GF) γl id h ⊢ renewTok γl id ε (segIdx h ε) x0 := by
+  iintro #Hlb
+  iunfold renewTok
+  iexists h
+  iframe Hlb
+  ipureintro
+  have hm := segFirst_mem hf
+  exact ⟨hm, segAt_ep hm, Or.inr hk⟩
+
+/-- (#90 pg96, S9's close; `closeOkK_of_seal`'s `hinc`) **A token of another segment of a sealed epoch**: with the
+history's single grant (`xhistOk`'s count) the two segments are `0` and `1` (`segAt_two`), so the epoch began with a
+`.promote` entry and has a `.grant` entry, whose payloads are `Wp` and `Wg` of the lease at the epoch (after a step:
+the payloads are read off the time invariant's later; the server refutes the pair). -/
+theorem renewTok_other_seg (γl : GName) (id : w64) (ε n n' : Nat) (h : List XEntry) (xs x : XEntry) (E : CoPset)
+    (hE : ↑lessorTimeN ⊆ E) (hxs : xs ∈ segAt h ε n) (hn : n ≠ n') :
+    lessorRdInv (GF := GF) γl ∗ xhistLb γl id h ∗ renewTok γl id ε n' x ⊢
+      |={E}=> ▷ ∃ τ0 : Rat, lessorWp γl id ε ∗ lessorWg γl id ε τ0 := by
+  unfold lessorRdInv renewTok xhistLb
+  iintro ⟨⟨%γr, #HpR, -, -, #Hti⟩, ⟨%γt, %γh, #Hp, #He, #Hlb⟩,
+    ⟨%h', ⟨%γt', %γh', #Hp', #He', #Hlb'⟩, %hx⟩⟩
+  ihave %Eγ := lessorPinR_T γl γr γt $$ [$HpR $Hp]
+  subst Eγ
+  ihave %Eγ' := lessorPinR_T γl γr γt' $$ [$HpR $Hp']
+  subst Eγ'
+  iinv Hti with Hb Hclose
+  all_goals (try exact hE)
+  iunfold lessorTimeInv at Hb
+  icases Hb with ⟨%H, %Sl, %Ee, %Es, %f, >Hxh, >Hsl, >Hee, >Hes, >Hfz, Hbs, >%HSlH, Hsls, Hwss⟩
+  ihave %HH := ghost_map_lookup $$ Hxh He
+  ihave %HH' := ghost_map_lookup $$ Hxh He'
+  obtain rfl : γh = γh' := Option.some.inj (HH.symm.trans HH')
+  ihave Hbs := (BigSepM.bigSepM_later (PROP := IProp GF)).1 $$ Hbs
+  icases (BigSepM.bigSepM_lookup_acc HH).1 $$ Hbs with ⟨Hb, Hacc⟩
+  icases Hb with ⟨%hc, >Hi, Hok, >%Hslf⟩
+  ihave %Hpre := mono_list_auth_lb_valid γh _ hc h $$ Hi Hlb
+  ihave %Hpre' := mono_list_auth_lb_valid γh _ hc h' $$ Hi Hlb'
+  iunfold xhistOk at Hok
+  icases Hok with ⟨>%Hpure, #Hl, Hsa⟩
+  obtain ⟨⟨p, hp, hpk⟩, g, hg, hge, hgk⟩ :=
+    segAt_two Hpure.2.2.2 Hpure.2.2.1 (segAt_mem_prefix Hpre.2 hxs) (segAt_mem_prefix Hpre'.2 hx.1) hn
+  have hpm : p ∈ hc ∧ p.ep = ε := by
+    unfold firstInEpoch at hp
+    obtain ⟨tl, htl⟩ := List.head?_eq_some_iff.1 hp
+    have hm : p ∈ entriesIn hc ε := by rw [htl]; simp
+    unfold entriesIn at hm
+    obtain ⟨a, b⟩ := List.mem_filter.mp hm
+    exact ⟨a, by simpa using b⟩
+  ihave Hbs := Hacc $$ [Hi Hsa]
+  · inext
+    iexists hc
+    iframe Hi
+    isplitl [Hsa]
+    · iunfold xhistOk
+      isplitr
+      · ipureintro; exact Hpure
+      iframe Hl Hsa
+    ipureintro; exact Hslf
+  imod Hclose $$ [Hxh Hsl Hee Hes Hfz Hbs Hsls Hwss] with -
+  · inext
+    iunfold lessorTimeInv
+    iexists H, Sl, Ee, Es, f
+    iframe Hxh Hsl Hee Hes Hfz Hbs Hsls Hwss
+    ipureintro; exact HSlH
+  imodintro
+  inext
+  icases (BigSepL.bigSepL_mem_acc (Φ := fun y => iprop(⌜entryOk y⌝ ∗ xAnchor (GF := GF) y.a ∗
+      xPayload γl id y ∗ ttlRec γl id y.t)) hpm.1) $$ Hl with ⟨⟨-, -, #Hpp, -⟩, -⟩
+  icases (BigSepL.bigSepL_mem_acc (Φ := fun y => iprop(⌜entryOk y⌝ ∗ xAnchor (GF := GF) y.a ∗
+      xPayload γl id y ∗ ttlRec γl id y.t)) hg) $$ Hl with ⟨⟨-, -, #Hgp, -⟩, -⟩
+  have e1 : xPayload (GF := GF) γl id p = lessorWp γl id ε := by
+    rw [xPayload_promote γl id p hpk, hpm.2]
+  rw [e1]
+  rw [xPayload_grant γl id g hgk, hge]
+  icases Hgp with ⟨⟨%τ0, -, #Hwg⟩, -⟩
+  iexists τ0
+  iframe Hpp Hwg
 /-- (#90 r22) **A history's state during `Promote`'s appends**: once the lease is done (`dn`, its `.promote` entry
 appended), the tie at the new epoch `ε` and `promoteFacts`; before, no entry of `ε`. (#90 r25, r26) Once done, the
 last entry is a `.promote` entry of `ε` (`Promote`'s, the last append), whose anchor reading is at most `mb` under

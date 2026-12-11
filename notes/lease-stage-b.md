@@ -5279,3 +5279,49 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   `srvLessorEpoch`'s primary arm); `promoStartK`'s guard is pg82's T2 text (U3 keeps it), no consumer yet.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no new `sorry`; the temporary one
   at `lessor__Promote.lean` off.
+
+## pg96 (2026-12-11, promise ghost session 96: S9's close, item 6: `hinc`'s lemmas and pg90's first small pieces green; the revoke path and the mint not started)
+
+- **Read:** pg90, pg95; ledger "expiry evidence in two halves", pg82, pg83, pg90, pg93.
+- **Done (lemmas only; no spec, statement or invariant text changed):**
+  1. `LessorGrantOnce.lean` (pure): `segOfAux_ne_nil_le`, `segOfAux_lt`, `segAt_ep`, `segFirst_mem`,
+     `segAt_zero_promote` (a non-empty segment `0` begins with the epoch's first entry, a `.promote` by
+     `epochFirstOk`), `segAt_pos_grant`, and **`segAt_two`**: in a history with at most one grant, two distinct
+     non-empty segments of `ε` are `0` and `1`, so `ε` began with a `.promote` and has a `.grant`.
+  2. `LessorTimeTie.lean` (after `xPayload_promote`): **`renewTok_segFirst_grant`** (pg90's "`renewTok` of a `.grant`
+     `segFirst`": `xhistLb γl id h ⊢ renewTok γl id ε (segIdx h ε) x0` for `segFirst h ε = some x0`, `x0.kind =
+     .grant`), and **`renewTok_other_seg`**: `lessorRdInv γl ∗ xhistLb γl id h ∗ renewTok γl id ε n' x ⊢ |={E}=> ▷ ∃ τ0,
+     lessorWp γl id ε ∗ lessorWg γl id ε τ0` for `xs ∈ segAt h ε n`, `n ≠ n'` (`segAt_two` on the invariant's history,
+     the two entries' payloads read under the invariant's later; no credit, so the result is under `▷`).
+  3. `LeaseTimeGhost.lean` (after `srvWg_persistent`): **`lastIsClaim_prefix_eq`** (pg90's "comparable `lastIsClaim`
+     prefixes are equal", the longer one shorter than `2^64`, by `kvClaim_mono_prefix`) and **`srvWp_srvWg_false`**
+     (`srvWp γk γl id ε ∗ srvWg γk γl' id ε τ0 ∗ □ (∀ P, monoListLbOwn γk.rlog P -∗ ⌜P.length < 2^64⌝) ⊢ False`).
+- **`hinc` is now one argument for both arms** (no `renewTok_grant_once` needed): a token of a segment `n' ≠ n` gives
+  (`renewTok_other_seg`) `▷ (Wp ∗ Wg)` at `ε`; at the server's pins (revocable: `srvWPins_revocable`,
+  `lessorWvAt_pin`) `▷ ▷ (srvWp ∗ srvWg)`, refuted by `srvWp_srvWg_false`; the goal `False` is timeless, so the two
+  laters go by `imod` under `hinc`'s update (`|={⊤ \ promiseN}=>`, which contains `lessorTimeN`).
+- **Open for the close (what the next session meets, in order):**
+  - (a) *The log-length premise of `srvWp_srvWg_false`*: `□ ∀ P, monoListLbOwn γk.rlog P -∗ ⌜P.length < 2^64⌝` has no
+    supplier found yet (`γk.rlog` is the cluster's requested raft log, `= γ.raft.log`; look in `SrvRaftLog.lean` /
+    the raft log's invariant for an index bound). Without it, `lastIsClaim_prefix_eq` cannot exclude a claim that wraps.
+  - (b) *`hgr`'s promote arm*: `hgr` is asked in both of `Expired`'s arms (the (S) arm's grant promise names no
+    epoch). In the grant arm it is pg90's plan (`τ0` from `srvWg`'s `gs` element, the TTL from `ttlRec γl id x0.t` against
+    `ttlK` — the `srvWlt`/`ttlK` agreement, not written —, `entryOk x0` read credit-free as `renewTok_le_seal` reads
+    `sealOk`, `promise_le_reach`, then `renewTok_le_seal` at `renewTok_segFirst_grant`). In the promote arm no argument
+    is written: pg82's sketch ("refuted by `Wp` against the stamp's grant", §4) needs a tie of a grant promise's claim
+    to its grant's prefix that `promiseOkK` does not state; check before writing whether it needs a text (if so, a
+    ledger entry, decision pending).
+  - (c) The revoke path (`epochStart_ws` → `lessorWs_pin` → `promoStartK`, with `D = γk.lt.D` from the `Es` element
+    agreement against `Expired`'s `epochStart` — no agreement lemma `epochStart`/`epochRec` exists yet), keeping
+    `Expired`'s post at `revokeExpiredLease.lean:107` (not yet edited: it still discards it), then `closeOkK_of_seal`
+    and `promisesPastUpTo_mint`.
+- **Builds:** VM narrow green (`tmp/pg44/pg96-n2.log`: `LessorGrantOnce`, `LessorTimeTie`, `LeaseTimeGhost`; n1 `by_contra`
+  without Mathlib); cone against `867d207437` (`tmp/pg44/pg96-c1.log`), the temporary `sorry` toggled on for the builds
+  and off after. `etc/tier-check.py --check` run.
+- **No pg96 ledger entry:** no text beyond the approved was written; (b)'s promote arm is flagged to check first.
+- **¬leasesNoExpiry consumers:** unchanged from pg83 (S9's close is the first that discharges the guard, not reached;
+  pass-throughs from pg58: `promote_finishQ`, `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`,
+  `ApplyLeasePrimary`, `srvLessorEpoch`'s primary arm); `promoStartK`'s guard is pg82's T2 text (U3 keeps it), no
+  consumer yet.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no new `sorry` (the committed one
+  at `revokeExpiredLease.lean:213` stays); the temporary one at `lessor__Promote.lean` off.

@@ -95,6 +95,86 @@ theorem grant_tokens_eq {hf h h' : List XEntry} (hc : hf.countP (fun x => x.kind
   refine ⟨hxe.symm.trans hxe', ?_, rfl⟩
   rw [segAt_grant_idx hc1 hk hx, segAt_grant_idx hc2 hk hx']
 
+/-! #### (#90 pg96, S9's close) Two segments of one epoch: `closeOkK_of_seal`'s `hinc` -/
+
+/-- A non-empty segment `n` of `l` (after `k` grants): `n` at most the grants. -/
+theorem segOfAux_ne_nil_le (l : List XEntry) (k n : Nat) (h : segOfAux l k n ≠ []) :
+    n ≤ k + l.countP (fun x => x.kind = .grant) := by
+  rcases Nat.lt_or_ge (k + l.countP (fun x => x.kind = .grant)) n with hc | hc
+  · exact absurd (segOfAux_gt l k n hc) h
+  · exact hc
+
+/-- No entry of `l` is in a segment below the grants already counted. -/
+theorem segOfAux_lt (l : List XEntry) (k n : Nat) (h : n < k) : segOfAux l k n = [] := by
+  induction l generalizing k with
+  | nil => rfl
+  | cons a l ih =>
+    simp only [segOfAux]
+    rw [ih _ (by split <;> omega)]
+    split <;> simp_all <;> omega
+
+/-- An entry of a segment is of the segment's epoch. -/
+theorem segAt_ep {h : List XEntry} {ε n : Nat} {x : XEntry} (hm : x ∈ segAt h ε n) : x.ep = ε := by
+  have hm' := segOfAux_mem _ 0 n x hm
+  unfold entriesIn at hm'
+  simpa using (List.mem_filter.mp hm').2
+
+/-- The current segment's first entry is in it. -/
+theorem segFirst_mem {h : List XEntry} {ε : Nat} {y : XEntry} (hy : segFirst h ε = some y) :
+    y ∈ segAt h ε (segIdx h ε) := by
+  unfold segFirst at hy
+  rw [segAt_cur]
+  obtain ⟨tl, htl⟩ := List.head?_eq_some_iff.1 hy
+  rw [htl]; simp
+
+/-- A non-empty segment `0` of `ε`: the epoch's first entry is no grant, so (`epochFirstOk`) a `.promote`. -/
+theorem segAt_zero_promote {h : List XEntry} (hok : epochFirstOk h) {ε : Nat} {x : XEntry}
+    (hm : x ∈ segAt h ε 0) : ∃ p, firstInEpoch h ε = some p ∧ p.kind = .promote := by
+  unfold segAt at hm
+  cases hl : entriesIn h ε with
+  | nil => rw [hl] at hm; simp [segOfAux] at hm
+  | cons a t =>
+    rw [hl] at hm
+    have hp : firstInEpoch h ε = some a := by unfold firstInEpoch; rw [hl]; rfl
+    refine ⟨a, hp, ?_⟩
+    have hka : a.kind ≠ .grant := by
+      intro hk
+      simp only [segOfAux, hk, ↓reduceIte, segOfAux_lt t 1 0 (by omega)] at hm
+      simp at hm
+    have hkr := hok ε a hp
+    cases hk : a.kind <;> simp_all
+
+/-- A non-empty segment `n ≥ 1` of `ε`: a grant of `ε` in the history. -/
+theorem segAt_pos_grant {h : List XEntry} {ε n : Nat} {x : XEntry} (hm : x ∈ segAt h ε n) (hn : 0 < n) :
+    ∃ g ∈ h, g.ep = ε ∧ g.kind = .grant := by
+  have hne : segOfAux (entriesIn h ε) 0 n ≠ [] := fun he => by
+    unfold segAt at hm; rw [he] at hm; simp at hm
+  have hle := segOfAux_ne_nil_le _ 0 n hne
+  obtain ⟨g, hg, hgk⟩ := List.countP_pos_iff.1 (show 0 < (entriesIn h ε).countP (fun x => x.kind = .grant) by omega)
+  unfold entriesIn at hg
+  obtain ⟨hg1, hg2⟩ := List.mem_filter.mp hg
+  exact ⟨g, hg1, by simpa using hg2, by simpa using hgk⟩
+
+/-- **Two segments of one epoch** in a history with at most one grant: segments `0` and `1`, so the epoch began
+with a `.promote` and has a grant (`hinc`: `Wp` against `Wg`). -/
+theorem segAt_two {h : List XEntry} (hc : h.countP (fun x => x.kind = .grant) ≤ 1) (hok : epochFirstOk h)
+    {ε n n' : Nat} {x x' : XEntry} (hx : x ∈ segAt h ε n) (hx' : x' ∈ segAt h ε n') (hn : n ≠ n') :
+    (∃ p, firstInEpoch h ε = some p ∧ p.kind = .promote) ∧ ∃ g ∈ h, g.ep = ε ∧ g.kind = .grant := by
+  have hle : ∀ {m : Nat} {y : XEntry}, y ∈ segAt h ε m → m ≤ 1 := fun {m} {y} hy => by
+    have hne : segOfAux (entriesIn h ε) 0 m ≠ [] := fun he => by
+      unfold segAt at hy; rw [he] at hy; simp at hy
+    have := segOfAux_ne_nil_le _ 0 m hne
+    have := countP_entriesIn_le h ε
+    omega
+  have h1 := hle hx
+  have h2 := hle hx'
+  rcases Nat.eq_zero_or_pos n with h0 | h0
+  · subst h0
+    exact ⟨segAt_zero_promote hok hx, segAt_pos_grant hx' (by omega)⟩
+  · have : n' = 0 := by omega
+    subst this
+    exact ⟨segAt_zero_promote hok hx', segAt_pos_grant hx h0⟩
+
 end lease
 end EtcdGrove
 end Perennial
