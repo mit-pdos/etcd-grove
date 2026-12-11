@@ -271,35 +271,32 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go.BasicIntoValInj]
 
 /-- **The first open's update over the store, at any claim** (`dataOpenUpdG` where `db` may be absent: the open creates
-it, `crOut`'s `some` outcome): for every claim `h` on `db` of `J` whose `db` is absent or a file, and code's quarter of
-it, an `osAUnc` over the rest of the claim, the file as a crash leaves it (`openFileC`: nothing at an absent name) and
-the payload at `(D, D)`, whose commit hands back the record's handoff and the claim after the outcome. -/
+it, `crOut`'s `some` outcome; the claim split in halves, code's half the caller's part `qo = some ½` whole, so that the
+update's output need not carry a share of the claim): for every claim `h` on `db` of `J` whose `db` is absent or a
+file, an `osAUnc` over the body's half of the claim, the file as a crash leaves it (`openFileC`: nothing at an absent
+name) and the payload at `(D, D)`, whose commit hands back the record's handoff and the body's half after the outcome. -/
 def dataOpenUpdC (path : GoString) (J : Fs.Ino) (D : backend.Data) (KB : backend.Data → backend.Data → IProp GF)
     (IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF) (gic gout γo : GName)
     (Qu : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (Pn : Fs.NamesH → IProp GF) : IProp GF :=
   onFs iprop(∀ (h : Fs.NamesH) (P : BParams) (W Pk : BNames → IProp GF),
     ⌜h.cur !! go!"db" = none ∨ ∃ i, h.cur !! go!"db" = some (.file i)⌝ -∗ Pn h -∗
-    Fs.osNames J (.only [go!"db"]) (DFrac.own Qp.quarter) h -∗
-    Fs.osAUnc iprop(Fs.osNames J (.only [go!"db"]) (DFrac.own Qp.threeQuarters) h ∗ bbolt.openFileC h go!"db" D ∗
+    Fs.osAUnc iprop(Fs.osNames J (.only [go!"db"]) (DFrac.own (1 : Qp).half) h ∗ bbolt.openFileC h go!"db" D ∗
         KB D D)
       (fun x : Option (Nat × Nat × Fs.Ino) × Fs.Ino => iprop(⌜crIno go!"db" h x.1 x.2⌝ ∗
         bkRecAt x.2 D KB IC Out gic gout γo P W Pk ∗
-        crOut J (.only [go!"db"]) go!"db" h (DFrac.own Qp.threeQuarters) x.1))
+        crOut J (.only [go!"db"]) go!"db" h (DFrac.own (1 : Qp).half) x.1))
       Qu ((((⊤ : CoPset) \ ↑(dbNs path)) \ ↑Fs.osN) \ ↑Fs.osShN))
 
-private theorem srvRowShare_quartersC : srvRowShare = Qp.quarter + Qp.quarter :=
-  Subtype.ext (by simp only [srvRowShare, Qp.val_half, Qp.val_one, Qp.val_add, Qp.val_quarter]; grind)
-
 /-- **`dataOpen0K` at any claim** (the rep-independent part of a crash-mode open whose `db` may be absent): code's half
-of the claim split in quarters, the directory's side kept for the closing wand. The closing wand joins the update's
-quarter (in `Qu`) with the caller's part after the outcome (`crOut`) into `nameAtFQJ` at the outcome's inode. -/
+of the claim is the caller's part (`qo = some ½`), the update the body's half; the directory's side split, half kept
+for the closing wand, which joins it with the caller's half after the outcome (`crOut`) into `nameAtFQJ` at the
+outcome's inode. The update's output `Qu` gives `A` at that inode. -/
 theorem dataOpen0KC (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (J : Fs.Ino) (D : backend.Data)
     (KB : backend.Data → backend.Data → IProp GF) (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn))
     (IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF) (gic gout γo : GName)
     (dsn : GoString) (hnf : cfg.UnsafeNoFsync' = false) (hdst : dataBkPath cfg = child dsn go!"db")
     (A : Fs.Ino → IProp GF) (Qu Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
-    (hQu : ∀ x : Option (Nat × Nat × Fs.Ino) × Fs.Ino,
-      Qu x ⊢ A x.2 ∗ onFs iprop(∃ hh : Fs.NamesH, Fs.osNames J (.only [go!"db"]) (DFrac.own Qp.quarter) hh))
+    (hQu : ∀ x : Option (Nat × Nat × Fs.Ino) × Fs.Ino, Qu x ⊢ A x.2)
     (hQo : ∀ x : Option (Nat × Nat × Fs.Ino) × Fs.Ino,
       A x.2 ∗ onFs (nameAtFQJ (dataBkPath cfg) srvRowShare x.2 J) ⊢ Qo x) (Pn : Fs.NamesH → IProp GF) :
     onFs iprop(∃ (R : Fs.Roots) (d b : GoString) (dq : DFrac) (qc : Qp) (h : Fs.NamesH),
@@ -318,12 +315,6 @@ theorem dataOpen0KC (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (J : F
     iexfalso; iexact Hf
   letI := S; letI := ok; letI := has
   have hdb : NameOk go!"db" := by unfold NameOk; decide
-  have hsplit : ∀ hh : NamesH, osNames (L := hG.goose_localGS) J (.only [go!"db"]) (DFrac.own srvRowShare) hh ⊣⊢
-      osNames (L := hG.goose_localGS) J (.only [go!"db"]) (DFrac.own Qp.quarter) hh ∗
-        osNames (L := hG.goose_localGS) J (.only [go!"db"]) (DFrac.own Qp.quarter) hh := by
-    intro hh
-    rw [srvRowShare_quartersC]
-    exact osNames_frac (L := hG.goose_localGS) J (.only [go!"db"]) Qp.quarter Qp.quarter hh
   iintro ⟨Hn0, Hstep, Hsync, Hsv, Hso, Hupd⟩ %P %W %Pk
   simp only [newFileM, dataOpenUpdC, onFs_some hfs]
   icases Hn0 with ⟨%R, %dr, %b, %dq, %qc, %h, %hp, #Hinv, #Hsh, Hp, Hc, Hn, #HPn⟩
@@ -334,56 +325,45 @@ theorem dataOpen0KC (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (J : F
   subst hbdb
   icases osPathS_dfracHalf R dr dq J $$ Hp with ⟨Hp, Hp2⟩
   icases (osCallPerm_halves (callKey R dr) qc).1 $$ Hc with ⟨Hc, Hc2⟩
-  icases (hsplit h).1 $$ Hn with ⟨Hn, Hq⟩
   isplitr
   · ipureintro; exact hnf
   isplitr [Hstep Hsync Hsv Hso]
   rotate_left
   · iframe Hstep Hsync Hsv Hso
-  iexists J, go!"db", NameSet.only [go!"db"], h, some Qp.quarter, Qp.threeQuarters
+  iexists J, go!"db", NameSet.only [go!"db"], h, some srvRowShare, (1 : Qp).half
   simp only [osCrOwn, osCrSplit]
   isplitr
   · ipureintro
-    refine ⟨by simp [NameSet.Mem], Qp.quarter_add_threeQuarters, fun J' hJ => ?_⟩
+    refine ⟨by simp [NameSet.Mem], Qp.half_add_half 1, fun J' hJ => ?_⟩
     rcases hi with hi | ⟨i, hi⟩ <;> simp [hi] at hJ
   isplitl [Hp Hc]
   · iunfold nameDirF
     iexists R, dr, dfracHalf dq, qc.half
     iframe Hinv Hsh Hp Hc
     ipureintro; exact ⟨hpath, hb, hfit⟩
-  isplitl [Hq]
-  · iexact Hq
-  isplitl [Hupd Hn]
-  · iapply Hupd $$ %h %P %W %Pk %hi HPn Hn
+  isplitl [Hn]
+  · iexact Hn
+  isplitl [Hupd]
+  · iapply Hupd $$ %h %P %W %Pk %hi HPn
   iintro %x %oc %hcr HQ Hout
-  ihave HQ := hQu x $$ HQ
-  isimp only [onFs_some hfs] at HQ
-  icases HQ with ⟨HW, %h', Hq'⟩
+  ihave HW := hQu x $$ HQ
   rcases oc with _ | ⟨y, s, i⟩
   · simp only [osCrOutO, crOut]
-    icases osNames_agree J (.only [go!"db"]) _ _ h' h $$ Hq' Hout with %hh
-    subst hh
-    ihave Hn := (hsplit h').2 $$ [Hq' Hout]
-    · iframe Hq' Hout
     iapply hQo (none, x.2)
     iframe HW
     isimp only [nameAtFQJ, onFs_some hfs]
-    iexists R, dr, go!"db", dfracHalf dq, qc.half, h'
-    iframe Hinv Hsh Hp2 Hc2 Hn
+    iexists R, dr, go!"db", dfracHalf dq, qc.half, h
+    iframe Hinv Hsh Hp2 Hc2 Hout
     ipureintro; exact ⟨hpath, hb, hcr, hfit⟩
   · simp only [osCrOutO, crOut]
     icases Hout with ⟨%hc, -, Hout⟩
-    icases osNames_agree J (.only [go!"db"]) _ _ h' _ $$ Hq' Hout with %hh
-    subst hh
-    ihave Hn := (hsplit _).2 $$ [Hq' Hout]
-    · iframe Hq' Hout
     simp only [crIno] at hcr
     subst hcr
     iapply hQo (some (y, s, x.2), x.2)
     iframe HW
     isimp only [nameAtFQJ, onFs_some hfs]
     iexists R, dr, go!"db", dfracHalf dq, qc.half, _
-    iframe Hinv Hsh Hp2 Hc2 Hn
+    iframe Hinv Hsh Hp2 Hc2 Hout
     ipureintro
     refine ⟨hpath, hb, ?_, hfit⟩
     exact GMap.lookup_insert_eq _ _ _
