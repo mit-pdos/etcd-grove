@@ -69,6 +69,12 @@ def RepairEnd (C : WalCodec) (bs : List w8) (rs : List WalRec) (off : Nat) (c : 
     (RepairTorn C bs rs ∧ RepPath C bs (recFrames C rs).length (chainEnd C 0#32 rs) off c ∧
       TornAt C (bs.take off) (recFrames C rs).length (chainEnd C 0#32 rs))
 
+/-- **Where `Repair` truncates, with the stop's kind** (F12 (D1)): `RepairEnd`, and when the frames are not torn,
+the decoder at the chain's CRC after them, its reader's stop soft (`Repair` truncates only when
+`errors.Is(err, io.ErrUnexpectedEOF)` answers `true`, which a hard stop's error does not). -/
+def RepairEndS (C : WalCodec) (bs : List w8) (rs : List WalRec) (off : Nat) (c : w32) : Prop :=
+  RepairEnd C bs rs off c ∧ (¬ RepairTorn C bs rs → c = chainEnd C 0#32 rs ∧ RepSoft C bs off c)
+
 theorem repairAt_start (C : WalCodec) (bs : List w8) (rs : List WalRec) : RepairAt C bs rs 0 0#32 :=
   .inl ⟨[], rs, rfl, rfl, rfl⟩
 
@@ -194,12 +200,12 @@ theorem repairEnd_of_path {C : WalCodec} {bs : List w8} {rs : List WalRec} {off 
 theorem repairAt_stop {C : WalCodec} (hC : C.Ok) {bs : List w8} {rs : List WalRec} {off off' : Nat}
     {c c' : w32} {s : WalStop} {fs' : List (List w8)} (hf : RepairFile C bs rs)
     (ha : RepairAt C bs rs off c) (h : goDecode C [bs] off c = .stop s fs' off' c') :
-    RepairEnd C bs rs off c := by
+    RepairEnd C bs rs off c ∧ (¬ RepairTorn C bs rs → c = chainEnd C 0#32 rs) := by
   rcases ha with ⟨xs, ys, hrs, hoff, hc⟩ | ⟨ht, hp⟩
   rotate_left
   · by_cases hst : off = (recFrames C rs).length ∧ c = chainEnd C 0#32 rs
     · obtain ⟨rfl, rfl⟩ := hst; exact absurd h (repairTorn_not_stop ht)
-    · exact repairEnd_of_path hf ht hp hst
+    · exact ⟨repairEnd_of_path hf ht hp hst, fun hn => absurd ht hn⟩
   subst hoff hc
   cases ys with
   | nil =>
@@ -207,7 +213,7 @@ theorem repairAt_stop {C : WalCodec} (hC : C.Ok) {bs : List w8} {rs : List WalRe
     subst hrs
     by_cases ht : RepairTorn C bs rs
     · exact absurd h (repairTorn_not_stop ht)
-    · exact .inl ⟨rfl, ht⟩
+    · exact ⟨.inl ⟨rfl, ht⟩, fun _ => rfl⟩
   | cons y ys =>
     have hdec := repairAt_next hC hf hrs
     rw [goDecode_one] at h
@@ -282,7 +288,7 @@ the encoder's, which `Unmarshal` decodes). -/
 theorem repairAt_fail {C : WalCodec} (hC : C.Ok) {bs : List w8} {rs : List WalRec} {off off' : Nat}
     {c c' : w32} {s : WalStop} {fs' : List (List w8)} (hf : RepairFile C bs rs)
     (ha : RepairAt C bs rs off c) (h : GoFail C [bs] off c s fs' off' c') :
-    RepairEnd C bs rs off c := by
+    RepairEnd C bs rs off c ∧ (¬ RepairTorn C bs rs → c = chainEnd C 0#32 rs) := by
   have hhead : RepairTorn C bs rs → ¬ GoFail C [bs] (recFrames C rs).length (chainEnd C 0#32 rs) s fs' off' c' := by
     rintro ⟨r, len, c1, ha⟩ hg
     cases hg with
@@ -291,7 +297,7 @@ theorem repairAt_fail {C : WalCodec} (hC : C.Ok) {bs : List w8} {rs : List WalRe
   rotate_left
   · by_cases hst : off = (recFrames C rs).length ∧ c = chainEnd C 0#32 rs
     · obtain ⟨rfl, rfl⟩ := hst; exact absurd h (hhead ht)
-    · exact repairEnd_of_path hf ht hp hst
+    · exact ⟨repairEnd_of_path hf ht hp hst, fun hn => absurd ht hn⟩
   subst hoff hc
   cases ys with
   | nil =>
@@ -299,7 +305,7 @@ theorem repairAt_fail {C : WalCodec} (hC : C.Ok) {bs : List w8} {rs : List WalRe
     subst hrs
     by_cases ht : RepairTorn C bs rs
     · exact absurd h (hhead ht)
-    · exact .inl ⟨rfl, ht⟩
+    · exact ⟨.inl ⟨rfl, ht⟩, fun _ => rfl⟩
   | cons y ys =>
     cases h with
     | here hfail =>
@@ -311,6 +317,37 @@ theorem repairAt_fail {C : WalCodec} (hC : C.Ok) {bs : List w8} {rs : List WalRe
       injection hd with hd; injection hd with e1 e2
       subst e1 e2
       exact absurd htk (hu y)
+
+/-- **A stop of `Decode` on one file is the reader's stop** (`decStep` stops where `decRecStep` does). -/
+theorem walDecodeFrom_stop_of_goDecode {C : WalCodec} {bs : List w8} {off off' : Nat} {c c' : w32}
+    {s : WalStop} {fs' : List (List w8)} (h : goDecode C [bs] off c = .stop s fs' off' c') :
+    (walDecodeFrom C true bs off c).stop = s := by
+  rw [goDecode_one] at h
+  rw [walDecodeFrom_unfold, decStep_eq]
+  split at h
+  · rename_i hs; cases h; rw [hs]
+  · rename_i s0 c0 hs; cases h; rw [hs]
+  · cases h
+
+/-- **A failed `proto.Unmarshal` on one file is the reader's stop** (the codec's decoder fails on the same bytes,
+`RecFail`, F12 (D1)). -/
+theorem walDecodeFrom_stop_of_goFail {C : WalCodec} {bs : List w8} {off off' : Nat} {c c' : w32}
+    {s : WalStop} {fs' : List (List w8)} (h : GoFail C [bs] off c s fs' off' c') :
+    (walDecodeFrom C true bs off c).stop = s := by
+  cases h with
+  | here hf =>
+    obtain ⟨data, rb, hd, -, hn, rfl⟩ := hf
+    obtain ⟨pad, hs⟩ := decRecStep_decFrame (C := C) (last := true) (c := c) hd
+    rw [walDecodeFrom_unfold, decStep_eq, hs, hn]
+    rfl
+
+/-- **At the end of the image the reader stops at `.eof`.** -/
+theorem walDecodeFrom_end_stop (C : WalCodec) (last : Bool) {bs : List w8} {o : Nat} (c : w32)
+    (ho : bs.length ≤ o) : (walDecodeFrom C last bs o c).stop = .eof := by
+  have h : decStep C last bs o c = .stop .eof := by
+    unfold decStep
+    rw [if_pos (by simp; omega)]
+  rw [walDecodeFrom_unfold, h]
 
 /-- **`Repair`'s truncate target is on the reader's path from the frames' end.** -/
 theorem RepairEnd.path {C : WalCodec} {bs : List w8} {rs : List WalRec} {off : Nat} {c : w32}
@@ -452,6 +489,11 @@ theorem walRepairFile {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
         TornAt C (segImg gL) lay.wr (chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))) →
         TornAt C ((segImg gL).take tg) lay.wr
           (chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts)))) ∧
+      (∀ tg c', RepairEndS C (segImg gL) rs tg c' →
+        ¬ HardRd C (segImg gL) lay.wr
+          (chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))) ∧
+        ¬ HardRd C ((segImg gL).take tg) lay.wr
+          (chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts)))) ∧
       ((recFrames C rs).length = lay.wr ∨
         ∃ b, lay.wr ≤ b ∧ b < (recFrames C rs).length ∧ (segImg gL).getD b 0 ≠ 0) := by
   -- The history's segments.
@@ -591,7 +633,7 @@ theorem walRepairFile {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
   have hpX : recFrames C (lastRecs C Mr d.metadata A Sl ++ chainRecs C c (pendDs Mr es)) <+: segImg gL := by
     rw [recFrames_append, ← hstreamL, ← ht]; exact List.prefix_append _ _
   refine ⟨lastRecs C Mr d.metadata A Sl ++ chainRecs C c (pendDs Mr es), es, ⟨?_, ?_, hpX, ?_, ?_, ?_⟩, ?_, ?_,
-    fun h => by rw [hes h, hwr], fun tg c' hp => ?_, fun tg c' hE hT => ?_, ?_⟩
+    fun h => by rw [hes h, hwr], fun tg c' hp => ?_, fun tg c' hE hT => ?_, fun tg c' hES => ?_, ?_⟩
   · intro r hr
     rcases List.mem_append.1 hr with hr | hr
     · exact hfit r hr
@@ -642,6 +684,32 @@ theorem walRepairFile {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
       have hle := hpath.le
       rw [hFr] at hle
       exact tornAt_take_pend hC hfE hpD hle.1 htA
+  · have hFr : (recFrames C (lastRecs C Mr d.metadata A Sl ++ chainRecs C c (pendDs Mr es))).length =
+        lay.wr + (recFrames C (chainRecs C c (pendDs Mr es))).length := by
+      rw [recFrames_append, List.length_append, ← hstreamL, hwr]
+    have hcr : chainEnd C 0#32 (lastRecs C Mr d.metadata A Sl ++ chainRecs C c (pendDs Mr es)) =
+        crcAfter C c (pendDs Mr es) := by
+      rw [chainEnd_append, hcE, chainEnd_chainRecs]
+    obtain ⟨hE, hS⟩ := hES
+    rcases hE with ⟨htg, hnt⟩ | ⟨-, hpath, htA⟩
+    · obtain ⟨hc', hsoft⟩ := hS hnt
+      rw [hFr] at htg
+      rw [hcr] at hc'
+      subst htg hc'
+      obtain ⟨rest, hrest⟩ := hpD
+      have hce : chainEnd C c (chainRecs C c (pendDs Mr es)) = crcAfter C c (pendDs Mr es) :=
+        chainEnd_chainRecs ..
+      refine ⟨not_hardRd_of_frames hC hfE (hchE es) hrest.symm (by rw [hce]; exact hsoft), ?_⟩
+      have htk : ((segImg gL).take (lay.wr + (recFrames C (chainRecs C c (pendDs Mr es))).length)).drop lay.wr =
+          recFrames C (chainRecs C c (pendDs Mr es)) ++ [] := by
+        rw [List.drop_take, ← hrest, Nat.add_sub_cancel_left, List.take_left' rfl, List.append_nil]
+      refine not_hardRd_of_frames hC hfE (hchE es) htk (.inl (walDecodeFrom_end_stop C true _ ?_))
+      simp only [List.length_take]; omega
+    · rw [hFr, hcr] at htA
+      have hle := hpath.le
+      rw [hFr] at hle
+      have hT := tornAt_take_pend hC hfE hpD hle.1 htA
+      exact ⟨fun h => h.1 hT.of_take, fun h => h.1 hT⟩
   · rcases frames_nz hC hfE (hchE es) hpD with h | ⟨j, hj8, hjl, hne⟩
     · left; rw [recFrames_append, List.length_append, h, recFrames_nil, ← hstreamL, hwr]; simp
     · right

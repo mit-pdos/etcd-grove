@@ -125,11 +125,11 @@ theorem walTailsRes_cutP (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState) (Ls
   · iintro %lay' %g %F' %hp'
     obtain ⟨hg', hZ, hB', hF, hFo, he, hpe⟩ := hp'
     icases walLentRes_tt_lent (W := W) dir γ k (by rw [HT]; simp) (tcOff dir (tornClean C Mr s Ls))
-      (fun d e h => ⟨e, h⟩) $$ Hk HL with ⟨Hk, HL⟩
+      (fun k hk d e h => (tcIf_bad hk).2 ⟨e, h⟩) $$ Hk HL with ⟨Hk, HL⟩
     imod walLentRes_unpend T Ls dir γ k false (fun h => nomatch h) $$ Hk HL with ⟨Hk, HL⟩
     ispecialize HL $$ %lay' %hZ %(preKeep_same hl hpe)
     ihave HL := walLentRes_tt (W := W) (tornClean C Mr s (<[dir := lay']> Ls))
-      (tornIn_off (Ls' := <[dir := lay']> Ls) (fun _ _ => rfl)
+      (tornClean_off (Ls' := <[dir := lay']> Ls) (fun _ _ => rfl)
       (fun k hk => GMap.lookup_insert_ne _ _ (Ne.symm hk))) (cleanZ_insert_zeros hZ) $$ HL
     imodintro
     iframe Hk

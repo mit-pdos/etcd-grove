@@ -36,12 +36,12 @@ axioms ^(Client\.(Close|Endpoints|streamClientInterceptor)|WithRequireLeader|wit
 axioms ^(credentials\.perRPCCredential\.GetRequestMetadata|endpoint\.RequiresCredentials|errors\.IsStatusErr|v3rpc\.logUnaryRequestStats)\.wp_proof$
 axioms ^(transport\.NewTimeoutTransport|httputil\.GracefulClose|types\.NewURLs|leasehttp\.RenewHTTP|rafthttp\.addPeerToProber)\.wp_proof$
 axioms ^rafthttp\.netErrNotRemoved_ok$
-axiom Client.Close.wp_proof 18181775933652848737
+axiom Client.Close.wp_proof 17262419144879280991
 axiom Perennial.go_etcd_io.etcd.client.v3.initFuncsOk 17050912225716068501
 axiom Perennial.google_golang_org.grpc.grpclog.initFuncsOk 2973637138835603936
 axiom Perennial.google_golang_org.grpc.internal.binarylog.opaqueInitsOk 14912861243348576816
 axiom Perennial.net.http.initFuncsOk 1884630098427732621
-axiom WithRequireLeader.wp_proof 14055810508109706307
+axiom WithRequireLeader.wp_proof 2731446324167266627
 axiom addrClaim 10817172934494456732
 axiom addrUnclaimed 9531974037257815896
 axiom bridge.New.wp_proof 11478272971276595358
@@ -49,7 +49,7 @@ axiom bridge.bridge.Blackhole.wp_proof 4285648123956199385
 axiom bridge.bridge.DropConnections.wp_proof 10989733706734314121
 axiom bridge.bridge.Unblackhole.wp_proof 5271156722091986411
 axiom bridge.bridgeAt 8078017878415512143
-axiom etcd_noRefusal 6123224995537641492
+axiom etcd_noRefusal 16078672928577601008
 axiom grpc.ClientConn.Close.wp_proof 1199645818948012516
 axiom grpc.ClientConn.Invoke.wp_proof 16850812393244008285
 axiom grpc.ClientConn.NewStream.wp_proof 1958976752750640885
@@ -116,22 +116,22 @@ axiom pbPutRequestT_reg 11690079831687230938
 axiom pbPutResponseT_reg 13553412588752404343
 axiom pbRangeRequestT_reg 15182432202141484587
 axiom pbRangeResponseT_reg 14239445879226828924
-axiom pbTxnRequestT_reg 2726773211776280795
-axiom pbTxnResponseT_reg 12594122138648342470
+axiom pbTxnRequestT_reg 10751193911411234473
+axiom pbTxnResponseT_reg 1459838471625885256
 axiom probing.NewHandler.wp_proof 4580372456325579737
 axiom probing.NewProber.wp_proof 14417265646789244327
 axiom promSrvMetrics 10664051920430689768
 axiom promSrvMetrics_persistent 8497508277533361519
-axiom rafthttp.addPeerToProber.wp_proof 8174854361947035223
+axiom rafthttp.addPeerToProber.wp_proof 959709930424254042
 axiom rafthttp.netErrNotRemoved_ok 12836825037080999530
 axiom streamKeyFromCtx.wp_proof 6256187275587751740
-axiom transport.NewTimeoutTransport.wp_proof 16250602380324283018
+axiom transport.NewTimeoutTransport.wp_proof 3086871238691025806
 axiom types.NewURLs.wp_proof 12086854144772096467
 axiom v3rpc.codec_proto 13193384207791623123
-axiom v3rpc.logUnaryRequestStats.wp_proof 16923347497399912077
+axiom v3rpc.logUnaryRequestStats.wp_proof 9414305822271659210
 axiom v3rpc.pbWatchRequestT_reg 8645142109413682300
 axiom v3rpc.pbWatchResponseT_reg 8155105727938587301
-axiom withVersion.wp_proof 6632362133295678267
+axiom withVersion.wp_proof 2222335334449578799
 opaque Perennial.net.http.godebugHttpmuxgo121
 opaque grpcCliPI
 opaque grpcRepModelOf

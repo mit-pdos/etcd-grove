@@ -8,6 +8,33 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-10: i85-zapnamed (option (g)): `zap.nopLogger` gains a name bound and three fields, a new `zapLoggerN`, `zap.Logger.Named.spec` proved over the code, `NewRaftLoggerZap.spec`'s pre weakened to `zapLoggerN` (coordinator-E, #85 7589287168 route (i); 7597023365 go-ahead; 7597331824 ruling (g))
+
+- **Spec.** `Spec/go_uber_org/zap/Defs.lean` (`zap.nopLogger`, new `zap.nopLoggerB`, `zapLoggerN`),
+  `Spec/go_uber_org/zap/Logger__Named.lean` (`zap.Logger.Named.spec`, until now the server Link's pending hypothesis
+  `h_zap_Logger__Named`; an axiom on i85-bootdist), `Spec/go_etcd_io/etcd/server/v3/etcdserver/NewRaftLoggerZap.lean`
+  (`NewRaftLoggerZap.spec`, the statement of the axiom `NewRaftLoggerZap.wp_proof`). SpecPlan: none.
+- **Defect.** `Named.spec` (pre `zapLoggerOk l`, post `zapLoggerOk l'`) is not provable over zap's code: `Named` on a
+  named logger calls `strings.Join([]string{name, s}, ".")`, whose proved spec (Perennial) needs the output shorter than
+  `2^61` (Go's `Join` panics on output-length overflow, `strings/strings.go:478-485`), and neither `s` nor the logger's
+  `name` is bounded (model GoStrings carry no length bound). A spec/proof gap of the model, not an etcd bug: Go's
+  strings fit in memory, and etcd's callers pass literals (`raftConfig`'s `Named("raft")`). Also `clone` (`*log`)
+  loads the whole struct, and `nopLogger` gave `↦□` of only seven of its ten fields.
+- **Evidence.** zap v1.28.0 `logger.go:154-165` (`Named`), `:317-320` (`clone`); sizing
+  `/shared/tmp/etcd-grove-d4/i85/bdZap/SIZING.md` (options (c) and (g)); `NewRaftLoggerZap` (`zap_raft.go:39-42` at the
+  fork pin: `lg.WithOptions(zap.AddCallerSkip(1))` and `.Sugar()`, which never read the name).
+- **Change (before -> after).**
+  - `zap.nopLogger l`: name `∃ n, ↦□ n` -> `∃ n, ↦□ n ∗ ⌜n.length < 2^40⌝`, and `errorOutput`, `addStack`, `callerSkip`
+    each `∃ v, ↦□ v` (stated as `zap.nopLoggerB (2^40) l`, the same fields at a name bound `B`). Stronger: an axiom that
+    takes `zapLoggerOk` in a premise claims less; no axiom produces it (`NewNop` is a theorem, name `""`).
+    `zapLoggerOk`'s text unchanged.
+  - New `zapLoggerN l := ⌜l ≠ null⌝ ∗ □ zap.nopLoggerB (2^41) l`, with `zapLoggerOk_N : zapLoggerOk l ⊢ zapLoggerN l`.
+  - `zap.Logger.Named.spec`: pre `isPkgInit zap ∗ zapLoggerOk l` -> `... ∗ zapLoggerOk l ∗ ⌜s.length < 2^20⌝`; post
+    `zapLoggerOk l'` -> `zapLoggerN l'`. Proved (`Proof/go_uber_org/zap/Logger__Named.lean`), retiring the hypothesis.
+  - `NewRaftLoggerZap.spec`: pre `zapLoggerOk lg` -> `zapLoggerN lg`. **Claims more** (weaker premise of an axiom):
+    the only claim-more row, approved by E (7597331824), for Frans. Justification: the body is `WithOptions` and
+    `Sugar` (`zap_raft.go:39-42`), and a nop core never encodes the name.
+- **Decision.** Approved, coordinator-E #85 7597331824 (option (g)).
 ## 2026-12-10: #85 fsCtx: the interim bootstrap axioms' success arms yield `FsNoErrAll` (through `backend.onFs`) with no premise for it; premise `bootFs.fsCtx.law` added (etcd-grove-d4 helper bdFs, branch `i85-fsctx/2026-12-10`)
 
 - **Spec.** `bootstrap.specOne` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapOne.lean`, axiom
@@ -31137,6 +31164,104 @@ pass at fork `ffcd2bf`).
   retired. The crash contract's two cases gain the same premises for their `L`/`Ls`, supplied by the restart's callers
   from `srvCrashImageAt`'s `srvRLogLb` and `uint.Z i = ai0 + |A|`.
 - **Decision:** posted to coordinator-E, #84 (pending).
+### 2026-12-10 #84 F12 (D1) (zeldovich-proving-2): the WAL reader's soft-stop hole (`errors.Is(_, io.ErrUnexpectedEOF)` unanswered)
+- **Spec:** `wal.Unsaved.spec`, `WAL.ReadAll.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/wal/`), the decoder's
+  `decPost`/`decUe` (`Proof/.../storage/wal/DecDefs.lean`), `proto.UnmarshalWalRecord.spec`
+  (`Spec/google_golang_org/protobuf/proto/UnmarshalWalRecord.lean`).
+- **Defect:** `decUe` gives `errors.Is(err, io.ErrUnexpectedEOF)` only termination on `Decode`'s own errors (ledger
+  2026-11-14, written before fmtmodel). So the model's `Unsaved` may answer `(false, err)` at a *soft* stop (a torn
+  frame: `shortLen`, `shortData`, `badRec true`, `tooLarge`, `crcErr true`) where Go answers `(true, nil)`; the model
+  then keeps the WAL, reaches `ReadAll` at the same stop, may take its error for `io.ErrUnexpectedEOF`, `Repair`s
+  ("history unchanged") and restarts at commit 0 over the leftover backend. And `ReadAll`'s error at a hard stop (a
+  `proto` error, a CRC mismatch, the CRC record) or a `Type`-0 record ("unexpected block type 0") is not shown to be
+  other than `io.ErrUnexpectedEOF`, which is what makes `openWALFromSnapshot` `Fatal` instead of `Repair`.
+- **Evidence (Go):** `nonissues/etcd-wal-torn-tail-mid-sector.md` (TestTornFirstSaveMidSector: a mid-sector cut of the
+  first `Save`), `nonissues/etcd-wal-torn-type-byte-unbootable.md` (WT-1: a `Type`-0 record, `Unsaved` `(false, nil)`,
+  `ReadAll` "unexpected block type 0", `Fatal`); decoder.go:88-158 (which stops wrap `io.ErrUnexpectedEOF`).
+- **Change (all added post facts: claim more):** `decUe err` becomes `decUeS s err` per stop: `s.unexpectedEOF = true`
+  -> `errors.Is(err, ueof)` answers true; a hard stop -> `errTreeNot err ueof` (`decEnv` gains `errTreeNot
+  ErrCRCMismatch ueof`, discharged where its `io.EOF` twin is); `decUeS` implies `decUe`. `proto.UnmarshalWalRecord`'s
+  error arm gains `errTreeNot err ueof`. The witness `walDecStopI dir i` (the torn map's third value, tied to
+  `TailHard`) and: `Unsaved`'s post `⌜¬ ((b = false ∨ err ≠ nil) ∧ ∃ d, o = some d ∧ d.H = [] ∧ d.cut = 0 ∧ d.pur =
+  0)⌝ ∨ walTornI dir ic ∨ walDecStopI dir ic ∨ ¬ FsNoErrOn (dir and below)`; `ReadAll`'s error arm `walDecStopI dir i -∗
+  errTreeNot err ueof`, its success arm `walDecStopI dir i -∗ False` (`ueof` bound in the pre).
+- **Decision:** approved, coordinator-E #84 7583426840/7583458782 (text in #84 7583426840); WAL owner (03, #15)
+  7583242372 (the witness a function of the crash bytes only, dropped once the incarnation writes; W1 alone covers
+  the CRC mix; no new premise).
+- **Internal representation (2026-12-10, F12 lead #8, "design B"; the approved texts unchanged):** the torn map's values
+  are `TornTag` (`torn`/`hard`/`clean`); `walTornAuth Tc Hc Cc` keeps the torn set `Tc` torn-only, so `TornReg` and the
+  pending token's torn bit (`decide (dir ∈ Tc)`, which `RepTieP`'s `TornAt` rests on) are unchanged; the hard set `Hc` is
+  disjoint, with its own rule `HardReg` (no registered tail, or the pending tail lent with bit `false`) and `hardIn`
+  (`TailHard ∧ ¬ TailTorn`). Why: putting hard stops under the torn bit would make `walInvBody_tornB` false (a hard
+  directory is not `TornAt`). The two steps that change a pending tail's layout (Repair's truncate, the `p = true`
+  relend) get a "not hard" obligation, discharged from Repair's decode facts (`RepTieP` extended): Repair returns false
+  at a stop other than `io.ErrUnexpectedEOF` without truncating (repair.go), and a hard directory's reader meets that
+  stop first.
+- **2026-12-10, F12 (D1): `proto.UnmarshalWalRecord`'s error arm gains `walCodec.decRec bs = none`.**
+  - *Spec:* `proto.UnmarshalWalRecord.spec` (`Spec/google_golang_org/protobuf/proto/UnmarshalWalRecord.lean`) and
+    `proto.UnmarshalWalRecordE.spec` (`UnmarshalWalRecordE.lean`).
+  - *Defect:* the error arm gave only `UFail walCodec bs` (no record encodes *canonically* to `bs`), but the model's
+    decoder `recDecode` also accepts non-canonical bytes. So the model let one `Unmarshal` of some bytes succeed and a
+    later one of the same bytes fail: `Unsaved` decodes a non-canonical CRC record, meets a CRC-mismatch hard stop and
+    mints `walDecStopI`; `Repair`'s or `ReadAll`'s decoder then takes the `UFail` arm (`badRec true`, a torn stop,
+    `io.ErrUnexpectedEOF`), so `Repair` truncates a hard directory and `ReadAll` contradicts fact (2) (`walDecStopI -∗
+    errTreeNot err ueof`). Go has one decoder: one answer per byte string.
+  - *Evidence:* the D1 proof (design C): neither `RepairReg`'s `¬ HardRd` conjuncts nor `ReadAll`'s fact (2) is
+    provable without it; the proof of both specs already holds `recDecodeC bs = none`
+    (`Proof/google_golang_org/protobuf/proto/UnmarshalWalRecord.lean`), and `recDecodeRaw_eq` makes it `recDecode bs = none`.
+  - *Change:* `⌜err ≠ GoInterface.nil ∧ UFail walCodec bs⌝` becomes `⌜err ≠ GoInterface.nil ∧ UFail walCodec bs ∧
+    walCodec.decRec bs = none⌝` in both specs (claims more, proved; no trusted text; reaches no axiom row by fpwalk).
+    Internally `RecFail` (`WalEncDecoder.lean`) gains the same fact, so the decoder's stop at a `GoFail` point is the
+    `badRec` of `decStep`'s `none` arm.
+  - *Decision:* approved, coordinator-E #84 7585721300 (request: zeldovich-proving-2, "one proved spec text change").
+- **2026-12-10, F12 (D1) step 5: fact (2) of `WAL.ReadAll.spec` is not provable as post wands over three tags.**
+  - *Spec:* `WAL.ReadAll.spec`, approved text (2) (`walDecStopI dir i -∗ errTreeNot err ueof` in the error arm,
+    `walDecStopI dir i -∗ False` in the success arm); not yet applied.
+  - *Defect:* the wands' premise is persistent and may be minted after `ReadAll` returns: `walTailsRes_hardIns`
+    (the idle pins of `Unsaved`/`ValidSnapshotEntries`) mints `walDecStopI dir i` at any idle point of the generation
+    whose tail is `TailHard ∧ ¬ TailTorn`, the incarnation only bumped by `Discard`. A plain wand cannot open the
+    invariant, so the proof must fix the tag of `(dir, i)` at `ReadAll`'s registration. It can when the tail is hard
+    (mint hard: `HardHandle`, the read fails at the hard stop), torn (mint torn: agreement refutes the wand's premise)
+    or zeroed (`TailZeros`: mint clean). It cannot at a soft unzeroed tail (`wr = z0`, the reader from `z0` at an
+    `io.ErrUnexpectedEOF` stop), exactly the case where the error is `ueof` and `errTreeNot` is false: no tag fits.
+  - *Evidence:* the D1 proof attempt (step 5); `TornTag` has `torn`/`hard`/`clean` only (`Ghost.lean`).
+  - *Proposed change:* (A) proof-only: a fourth tag (`soft`, `tt .soft` = `¬ (TailHard ∧ ¬ TailTorn)`, stable in a
+    generation since `TailHard` reads only `lay.old`/`z0` and the stream length), minted at `ReadAll`'s registration,
+    preserved by every step that changes a layout; or (B) a spec text change: the witness taken in the pre, as
+    `walTornI` is (`(⌜¬ hk⌝ ∨ walDecStopI dir i)`, persistent), the post facts under `hk` (`errTreeNot err ueof`, no
+    success arm), proved by a lookup at registration (`walTailsRes_hardLook`, `hardIn` -> `HardHandle`).
+  - *Decision:* (B) in this form, coordinator-E #84 7588828047 (no second spec: one canonical spec per function).
+    `WAL.ReadAll.spec` gains a parameter `hard : Bool` and the binder `ueof`; its pre gains
+    `(if hard then WalFs.walDecStopI dir i ∗ globalAddr io.ErrUnexpectedEOF ↦□ ueof else True)`; its post's
+    disjunction becomes `if hard then (⌜err ≠ nil⌝ ∗ walReadFailedF Mr w dir ∗ errIsTerm err ∗ errTreeNot err ueof)
+    else <the two arms unchanged>`. At `hard = false` it is the old text; every existing caller passes `false`,
+    `openWALFromSnapshot`'s D1 path `true`. No `walTornI` disjunct.
+    Amended (coordinator-E #84 7588972564/7589013315, on D1's finding that the decoder's I/O arm gives only
+    `notUeof err`, no error tree): the hard post's fact is `errIsNot err ueof` (not `errTreeNot`), which is what
+    `openWALFromSnapshot`'s `errors.Is(err, io.ErrUnexpectedEOF)` uses; and `hard` is the triple's first `∀` binder
+    (`∀ (hard : Bool) R jr r dir nm w s qp qc Q i (ueof : GoInterface), ...`), so the callers' hypotheses keep their
+    type and each call passes `false`/`true` and a `ueof`.
+    **Superseded** (coordinator-E #84 7589433193, the "Repair route", text /shared/tmp/ps2/f12/d1/repair-route.txt): the
+    `errIsNot` post is not provable on two of `ReadAll`'s exits, whose errors are callees': `reopenAtRecord`'s (the
+    legacy fallback; `segmentContainsSnapshot` returns `Decode`'s `io.ErrUnexpectedEOF` verbatim for a short prefix
+    segment, and `snapshotPrefix`'s `fmt.Errorf` without `%w` has no distinctness from a target in Perennial's spec)
+    and `dropStart`'s. Decided instead: `ReadAll.spec`'s `hard` post is `⌜err ≠ nil⌝ ∗ walReadFailedF Mr w dir ∗
+    errIsTerm err` (the success arm excluded), with no `ueof` binder or cell (pre: `(if hard then walDecStopI dir i
+    else True)`); and `wal.Repair.spec` gains the same first binder `hard : Bool`, the pre
+    `(if hard then WalFs.walDecStopI dir ic else True)` and the post conjunct `⌜hard = true → b = false⌝` (Go: at a hard
+    stop, a CRC failure or an I/O error `Repair` returns `false` before its first write, S/repair.go:56-57, 101-103;
+    the write is only in the `io.ErrUnexpectedEOF` arm, :67-99). `openWALFromSnapshot`'s D1 path: `ReadAll` fails;
+    `errors.Is(err, io.ErrUnexpectedEOF)` false -> `Fatal`; true -> `Repair` at the same incarnation returns `false` ->
+    `Fatal`. Every other caller passes `false`. Proof consequence (no client sees it): `Repair`'s callee
+    `openLast.spec` (package-internal) takes the same `hard` binder and witness and its `walLastOpen` gains `hard`, with
+    the pinned layout's `TailHard ∧ HardHandle` under it (the witness is looked up at `openLast`'s pin, where the update's
+    incarnation `ic` and the lock's agree).
+  - *Composition with R1/U1 (2026-12-10, merge of `lean` into D1, branch `robust-f12-d1m/2026-12-10`):* `lean` took
+    vse-final's R1 and U1 (entry "2026-12-09: hNS H7 vse-wo") on the same two specs. Both kept, unchanged:
+    `WAL.ReadAll.spec` is `∀ (hard : Bool) (R : Roots) … (i : Nat) (Pt : Prop)`, its pre has R1's `(⌜Pt⌝ ∨ walTornI dir i)`
+    and D1's `(if hard then walDecStopI dir i else True)`, its post is `if hard then <the failure> else <R1's post, ⌜Pt⌝
+    on success>`; `wal.Unsaved.spec`'s post has D1's clause then U1's, joined by `∗`. Callers at `hard := false` keep
+    R1's `Pt` handling; at `hard := true` the success arm is excluded, so `Pt` is free. Approved, E #84 7590794677.
 - **Decision:** approved, coordinator-E #84 7579604207 (independent sub-batch, before F12). As done: the hypothesis is
   retired outright (spec deleted); the contracts' pure premise gains the rest model's own image (with `clusterVerLogOk`),
   which `NewServerR` proves (`restart_clusterImageOk`); the restart branch transfers it to the image
@@ -31209,6 +31334,98 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
 - **Decision:** approved, coordinator-E #92 7587749982 (G1a–c); the il-only split of G1a/G1b agreed with the hServe lead
   (2026-12-10), a strict subset of the approved text.
 
+### 2026-12-10 #84 F12 (D1) step 4 of the plan (zeldovich-proving-2, branch `robust-f12-d1b/2026-12-10`): `memberAreasLeft` gains case (D), the torn blank WAL without the clean token
+- **Spec:** `wal.bootResLeftD`'s `memberAreasLeft` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/BootLeft.lean`), the
+  precondition of the AXIOM `bootstrap.wp_proof_dist` (`Spec/.../etcdserver/bootstrapDist.lean`'s `bootstrap.specDist`).
+- **Defect:** the three cases cover only what a crash inside a first `NewServer` leaves (no `Save` ran). A crash of the
+  raft loop's first `Save` (after `wal.Create`'s fsync, before the `Save`'s sync) leaves the named WAL whose durable
+  history is still `[]` but whose files may hold the torn first `Save`'s bytes: not clean (no `walCleanI`), so none of
+  (A)-(C). The trusted pre says nothing of a boot over it.
+- **Evidence (Go):** `nonissues/etcd-wal-torn-tail-mid-sector.md` (`TestTornFirstSaveMidSector`, fork `94728676f`,
+  robust-f12 `acab6fe42d`: every mid-sector cut of the first `Save` -> `Unsaved` `(false, err)`, `bootstrapBackend`'s
+  `recoverSnapshot` errors, or `ReadAll` errors (not `io.ErrUnexpectedEOF`) -> no `Repair` -> `Fatal`);
+  `nonissues/etcd-wal-torn-type-byte-unbootable.md` (WT-1: a `Type`-0 record, `(false, nil)`, `ReadAll` "unexpected block
+  type 0", `Fatal`). A CRC-valid mix of new bytes and zeros is excluded with no premise by W1: `tail_frame_matchB`
+  (`TailCrashPure.lean:311`) via `tail_decodeB`, `TailCrash`, `crashGood_exists` (`CrashPure.lean:633`), `walCrash_pure`.
+- **Change:** a fourth disjunct `walAreaTornA a (srvWalDirOf d) ∗ dataAreaLeftA a d true`, where `walAreaTornA` is
+  `walAreaBlankA` with `walFilesRT` (the files, maybe torn) in place of `walFilesRC` (the files, clean). The pre gains a
+  case: the axiom **claims more** (D1 polarity table: `bootstrap.wp_proof_dist`, `Serve_dist`). The settled form
+  `memberAreasLeft0` (what the robust proof carries) is unchanged: its producers (a crash inside a first start) never
+  give (D), and the robust store holds the torn first `Save`'s area as its own area D (`walAreaTornAK`).
+- **Decision:** approved, coordinator-E #84 7580423727 (D1 as corrected, "the pre gains case (D): claim more"); the
+  two rows go to Frans in the next packet.
+
+### 2026-12-10 #84 F12 (D1) plan step 3 (zeldovich-proving-2, branch `robust-f12-d1b/2026-12-10`): `openWALFromSnapshot.spec` gains `hard : Bool`
+- **Spec:** `openWALFromSnapshot.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/openWALFromSnapshot.lean`); new def
+  `walFilesSnapTH` (`Proof/.../etcdserver/OpenWalDefs.lean`).
+- **Defect:** the spec says nothing of a WAL whose last segment ends at a hard decoder stop or a `Type`-0 record (case
+  (D) of `memberAreasLeft`, the torn first `Save`): its pre needs the newest pair or `walTornI`, so `bootstrap`'s
+  `haveWAL` path at (D) cannot be followed to Go's `Fatal`.
+- **Evidence (Go):** `TestTornFirstSaveMidSector` (`nonissues/etcd-wal-torn-tail-mid-sector.md`), WT-1
+  (`nonissues/etcd-wal-torn-type-byte-unbootable.md`): `ReadAll` fails, no restart, `Fatal` (bootstrap.go:840-866).
+- **Change:** first binder `hard : Bool`; pre `walFilesSnapTH hard …` (`walFilesSnapT`'s rows and, at `hard`,
+  `walDecStopI a.dir i` at the same incarnation; `walFilesSnapT_TH`/`walFilesSnapTH_T`: `false` is `walFilesSnapT`);
+  post `if hard then False else <the text before>`. Callers pass `false`. Proved over `WAL.ReadAll.spec` at `hard`
+  (only the error arm): `errors.Is` false -> `Fatal`; true -> `Repair` -> the next `ReadAll` fails -> `Fatal`. New
+  defs-tier lemma `bootFirstG.haveTorn_hard` (`robust/BootFirstHard.lean`): `bootFirstG.haveTorn.law` at the files
+  with the witness. Polarity: `false` unchanged, `hard = true` a proved added case (claims more).
+- **Decision:** approved, coordinator-E #84 7589517042 (text: `/shared/tmp/ps2/f12/d1b/openwal-text.txt`).
+### 2026-12-10 #84 F12 (D1) follow-up (zeldovich-proving-2, branch `robust-f12-d1e/2026-12-10`): the torn arm at (D)
+- **Spec:** `walFilesSnapTH` (`Proof/.../etcdserver/OpenWalDefs.lean`, `openWALFromSnapshot.spec`'s pre at `hard`);
+  `wal.ValidSnapshotEntries.tornLaw` (`Spec/.../etcdserver/ValidSnapshotEntriesTorn.lean`, the server Link's pending
+  `h_tornLaw`); new def `walFilesRTI` (OpenWalDefs.lean).
+- **Defect:** at (D)'s torn arm (`walFilesTorn`, a crash-recorded `Type`-0 record) `bootFirstG.haveTorn.law` (post
+  `False`) is true of Go but not derivable: `openWALFromSnapshot.spec` at `hard` needs `walDecStopI` (refuted by
+  `walTornI`), at `false` its success post keeps the `walTornI` disjunct; and `tornLaw`'s base arm returns `walFilesRT`
+  with the incarnation hidden, so the caller's `walTornI a.dir i` no longer names the returned files.
+- **Evidence:** `/shared/tmp/ps2/f12/d1e/law-text.md`; WT-1 (`nonissues/etcd-wal-torn-type-byte-unbootable.md`); Go:
+  `ReadAll` fails at a `Type`-0 record (S/wal.go:756, "unexpected block type"), not `io.ErrUnexpectedEOF` -> `Fatal`.
+- **Change:** T1: `walFilesSnapTH`'s `hard` clause accepts `walTornI` (`walDecStopI a.dir i ∨ walTornI a.dir i`): a
+  weaker pre of `openWALFromSnapshot.spec` at `hard`, post unchanged (proof: `ReadAll`/`Repair` at `hard = false` with
+  `Pt := False`, R1). T2: `tornLaw` gains `(i : Nat)` and reads `walFilesRTI a i …` in its pre, error arm and base arm
+  (torn arm unchanged): a stronger pending law. `walFilesRT`'s text is kept as it is (it reaches 3 axioms:
+  `bootstrap.wp_proofRestart`, `bootstrap.wp_proof_dist`, `Serve_dist.wp_proof`); `walFilesRTI` is added beside it
+  with `walFilesRT a id cid σ Hs ⊣⊢ ∃ i, walFilesRTI a i id cid σ Hs`. Rows: none.
+- **Decision:** approved, coordinator-E #84 7592991592 (with `walFilesRT` kept).
+### 2026-12-10 #84 F12 (D1) dfix (a) (zeldovich-proving-2, branch `robust-f12-d1m/2026-12-10`): (D)'s data side becomes `bootLeft.dataAreaLeftAD a d cl` (a well-formed `db`)
+- **Spec:** `memberAreasLeft`'s case (D) and `wal.bootResLeftD` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/BootLeft.lean`),
+  the precondition of the AXIOM `bootstrap.wp_proof_dist` (`bootstrap.specDist`, `Spec/.../etcdserver/bootstrapDist.lean`).
+- **Defect (etcd-grove-d4 #84 7593676072):** (D)'s data side was `dataAreaLeftA a d true`, whose `db` (`dbLeft i true`)
+  admits any database. Go's `haveWAL` path at (D) runs `bootstrapBackend(cfg, true)` (`bootstrap.go:308`), which reads
+  the meta keys (`ci.ConsistentIndex()`, `schema/cindex.go:39-51`): a `consistent_index` (or `term`) shorter than 8 bytes
+  panics in `binary.BigEndian.Uint64`. The trusted pre admitted a state on which Go panics.
+- **Evidence (Go, fork `94728676f`, `/shared/tmp/ps2/f12/dfix/etcd/server/etcdserver/dfix_meta_test.go`):**
+  `TestDfixMalformedCIPanics` (PASS: a 3-byte `consistent_index` -> `bootstrapBackend(cfg, true)` panics "index out of
+  range [7] with length 3", the defect); `TestDfixFirstSaveWindowBackendMeta` (PASS: crash images taken while the first
+  `Save` is held show only both keys absent, pair `(0,0)`, or 8-byte keys at a committed pair, `(1,1)`; on each,
+  `Unsaved` is `(true, nil)` and `bootstrapBackend(cfg, true)` returns). Design: `/shared/tmp/ps2/f12/dfix/DESIGN.md`.
+- **Change:** (D) is `walAreaTornA a (srvWalDirOf d) ∗ bootLeft.dataAreaLeftAD a d cl` (d4's text, `i85-bootdist-d` @
+  `1fcef41835` `BootLeftDWF.lean`, names kept): `dataAreaLeftA a d true` with `dbLeft i true` replaced by
+  `bootLeft.dbLeftD cl i` (`∃ D, bbolt.fileHoldsMDur i D ∗ bootLeft.dbWF cl D`; `dbWF`: `metaIs D (i, metaTermOf D)` and
+  `i = 0 ∨ srvCIPair cl i (metaTermOf D)`), with d4's `snapLeftP` (it also carries #85's two `snapLeft` facts: names
+  outside `snapDirNames` at most 255 bytes, every `snapDBName i` free). `memberAreasLeft` and `wal.bootResLeftD` take
+  `cl`; `bootstrap.specDist` passes `γ.cl`. **An absent `db` stays** (`snapLeftP`'s `db = none` arm; `dbWF_empty`):
+  item 5's window (E #84 7593617885), a process exit between `OpenBackend` and `syncBackendDir`, a restart that skips the
+  sync and reaches the first `Save`, then a power loss that loses `db`'s name; Go is safe on it (bbolt inits a new
+  database, `ci = 0`). No `fileInitC` arm: the start that reached (D) finished `bbolt.Open`'s `init`, and the window
+  loses the name, not the init. `bootLeft.dataAreaLeftAD_left` forgets back to `dataAreaLeftA a d true`. Polarity: (D)
+  narrows, (A)-(C) untouched; against lean, the pre still gains a case, the well-formed (D): claims more only by it. Rows:
+  `bootstrap.wp_proof_dist` (pre).
+- **Decision:** approved, coordinator-E #84 7594476060 (on the F12 lead's 7594417262; d4 agrees, 7594428542).
+
+### 2026-12-10 #84 F12 (D1) dfix (b) (zeldovich-proving-2, branch `robust-f12-d1m/2026-12-10`): `bkBootData D := metaIs D (0,0)`
+- **Spec:** `bkBootData` (`Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/BackendKeep.lean:189`), the
+  boot-data arm of the member's `srvKBF` (the robust model's `KBc`, the producer of (D)'s data side).
+- **Defect:** `bkBootData D := metaIdxOf D = 0`, and `metaIdxOf` decodes `v.take 8` of a present value, so it admits a
+  malformed `consistent_index` (shorter than 8 bytes, or 8 zero bytes beside any `term`) and says nothing of `term`: the
+  robust model's boot-data arm admits the state on which Go panics (dfix (a)).
+- **Evidence (Go):** from `wal.Create` to the first image no commit writes either key: `unsafeUpdateConsistentIndex` and
+  `UnsafeUpdateConsistentIndexRaftTerm` return at index 0 (`schema/cindex.go:73-110`); `TestDfixFirstSaveWindowBackendMeta`
+  (the images before the first apply have both keys absent).
+- **Change:** `bkBootData D := metaIs D (W64 0, W64 0)` (both keys absent). `metaIdxOf D = 0` follows, so
+  `srvKBF_KBord` and the sync lemma keep their proofs. No producer of the arm exists yet (SCAFFOLD "No kbStepI for the
+  boot-window arms yet"), so nothing re-proves.
+- **Decision:** approved, coordinator-E #84 7594476060.
 ## 2026-12-10 — hServe narrowed to theorem A's use: `Serve_dist.specCanonOffNone`, auth off, `lm = .none`, `wl = none`, `grpcRepliesFit` premised (branch `robust-hserve/2026-12-10`; coordinator-E #92 7587361108)
 
 - **Spec:** theorem A's hypothesis `hServe` (`crash/robust/ThmA.lean`'s `member_crash_boot_R`/`etcdBootCOff_R`, and
@@ -31245,6 +31462,29 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   `LeaseTimeToLive` forwards in every auth setting and lease mode). A defs draft no axiom asserts: no trust impact.
   `Serve_dist.specCanon_inst` takes `leasePeersOk` (`Serve_dist.spec`, the axiom's text, lacks it; `spec_of_split` takes
   it too); the target of (b)'s axiom swap is `specCanon` with this premise (`robust/SCAFFOLD.md`).
+## 2026-12-10 — F12 (D1) t0: the first-start torn route at (D), a new `?` law `wal.ValidSnapshotEntries.tornFreshLaw` with the premise `snapNoDbs` (branch `robust-f12-t0/2026-12-10`; coordinator-E #84 7594618493)
+
+- **Spec:** new, `Spec/go_etcd_io/etcd/server/v3/etcdserver/ValidSnapshotEntriesTornFresh.lean`:
+  `wal.ValidSnapshotEntries.tornFreshLaw := wal.ValidSnapshotEntries.specFilesAt true (fun _ => walFilesTornF)
+  walFilesTorn (fun _ => True) (fun _ => False)`, with `walFilesTornF a id cid σ Hs := walFilesTorn a id cid σ Hs ∗
+  ⌜σ = walFresh ∧ Hs = []⌝ ∗ snapNoDbs a` and `snapNoDbs a` (the member's snapshot directory holds no `.snap.db`: the claims
+  on every index's `.snap.db` name, free in every crash, at some fraction, `snapFreeAllQ`). A pending hypothesis of the
+  linked first-start torn result (`bootFirstG.haveWAL_tornA0_linked`), as `h_tornLaw` is of the restart's. SpecPlan: none.
+- **Defect (of the existing statements):** no statement of `bootstrapBackend(cfg, true)` covers (D)'s torn first-start files
+  at an empty or absent `db`. `specRestartAt false` premises `D ≠ ∅ ∧ storage.snapOpensOk` and its VSE law (`tornLaw`)
+  needs `snapDirInvB` and the revival; `specRestartAt true` fits (`D = ∅` allowed, the `.snap.db` wand and `snapOpensOk`
+  vacuous at base index 0) but needs `ValidSnapshotEntries` to return the base pair on the torn files, which
+  `wal.ValidSnapshotEntries.spec`'s torn disjunct (any whole snapshot record of the pre-crash `H0`) does not give.
+- **Why the premise:** the law is over files, and without it the files admit a torn first `Save` holding a whole
+  snapshot record above `(0, 0)` followed by a `Type`-0 record, at which it is false (nothing in `walFilesTorn` rules it
+  out). With `snapNoDbs` that record's `.snap.db` would be in the directory, so only `Create`'s `(0, 0)` is valid. The
+  premise holds at every reachable first-start crash: no member receives a snapshot before its first durable `Save`
+  (raft's `RecentActive` gate, `raft.go:667`; `/shared/tmp/ps2/f12/reach/`, #84).
+- **Evidence:** `/shared/tmp/ps2/f12/t0/text.md`; #84 7594563439 (the lead's text and the coverage gap), d4 7594590323
+  (`snapNoDbs` follows from `snapLeft`, and from `bootstrapSnapshot`'s `snapFreeAll` post).
+- **Change:** new law and its two definitions; no existing text edited. `snapNoDbs` is a borrowed resource (returned with
+  the files), not persistent: the file extension has no persistent fact of a name's absence.
+- **Decision:** approved, coordinator-E #84 7594618493 (with the premise).
 
 ## 2026-12-10 — C1 entered (the 2026-12-05 entry "`New_user_dist`'s post drops the client's token binding"), and `New_user_dist`'s unread Authenticate-outcome conjunct dropped (S2) (branch `robust-authd/2026-12-10`; coordinator-E #92 7591008498)
 

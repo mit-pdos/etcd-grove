@@ -61,7 +61,7 @@ def walStart (L : GooseLocalGS GF) (W : WalGS GF) (C : WalCodec) (Mr : WalMarsha
     walParkAuth (W := W) true ∗ walDirKeysAuth (W := W) ∅ ∗ walCutAuth (W := W) none ∗
     walOutAuth (W := W) WalOut.empty ∗ walNamesAuth (W := W) none ∗ walSplitAuth (W := W) [] ∗
     walSplitFrag (W := W) [] ∗
-    (walLentAuth (W := W) ∅ ∗ ∃ Cb : GSet GoString, walTornAuth (W := W) ∅ Cb ∗ ⌜∀ d ∈ Cb, cleanZ Ls d⌝) ∗
+    (walLentAuth (W := W) ∅ ∗ ∃ Cb : GSet GoString, walTornAuth (W := W) ∅ ∅ Cb ∗ ⌜∀ d ∈ Cb, cleanZ Ls d⌝) ∗
     walPreRes (W := W) Ls ∗ ⌜s.area = r⌝ ∗
     ([∗list] i ∈ is, osFileStartO (L := L) i (fo i)) ∗
     ⌜is.Nodup ∧ (∀ i ∈ is, Named m i → (fo i).isSome) ∧
@@ -74,7 +74,7 @@ frozen at the crash (`Cc` the directories clean at their current incarnation), a
 incarnation `0` of every one of them whose WAL had the empty history and survived the crash (`walGhost_init`'s
 `Cb`: its boot layout has F-Z, `walCrash_pure`). -/
 def walCrashCl (W W' : WalGS GF) (s s' : AbsDiskState) : IProp GF :=
-  iprop(∃ Tc Cc : GSet GoString, walTornAuth (W := W) Tc Cc ∗
+  iprop(∃ Tc Hc Cc : GSet GoString, walTornAuth (W := W) Tc Hc Cc ∗
     □ (∀ d, ⌜d ∈ Cc ∧ (∃ dd, s.wal !! d = some dd ∧ dd.H = []) ∧ (s'.wal !! d).isSome⌝ -∗
       walCleanI (W := W') d 0))
 
@@ -347,8 +347,8 @@ theorem walInv_crash (C : WalCodec) (hC : C.Ok) (Mr : WalMarshal) (Q : Fs.OsStat
   icases Hpr with ⟨%Po, Hpa, %hPo⟩
   icases walPreAuth_elems (W := W) _ $$ Hpa with ⟨Hpa, #HoE⟩
   iunfold walTornRes at Htr
-  icases Htr with ⟨%Tc, %Cc, Htc, %htc⟩
-  have hCcZ : ∀ d ∈ Cc, cleanZ Ls d := fun d hd => htc.2.2 d hd
+  icases Htr with ⟨%Tc, %Hc, %Cc, %-, Htc, %htc⟩
+  have hCcZ : ∀ d ∈ Cc, cleanZ Ls d := fun d hd => htc.2.2.2.1 d hd
   -- the pipeline names' invariant quarters: no directory there after the crash
   iunfold walParked at Hpk
   icases Hpk with ⟨%-, %-, -, -, %-, -, -, Htp, -⟩
@@ -502,7 +502,7 @@ theorem walInv_crash (C : WalCodec) (hC : C.Ok) (Mr : WalMarshal) (Q : Fs.OsStat
     isplitr
     · ipureintro; exact hcrashS
     isplitl [Htc]
-    · iexists Tc, Cc
+    · iexists Tc, Hc, Cc
       iframe Htc
       iintro !> %d %hd
       iapply Hcb'
@@ -1343,9 +1343,9 @@ theorem walDiskAt_crash_clean_keep0 (dir : GoString) (i : Nat) (d : WalDur) (hH 
           walDiskAtI (W := W') dir 0 { d with H := I, cut := k, unl := min d.unl I.length, pur := min d.pur I.length } ∗
           walCleanI (W := W') dir 0) := by
   unfold walCrashWal walCrashCl walDiskAtI walAbsentI walDirIsI
-  iintro ⟨%s, %s', %hc, Hg, HM', HI', -, ⟨%Tc, %Cc, Htc, #Hw⟩, -⟩ ⟨%M, %Iv, HM, HI, %HMd, %hi⟩ #Hcl
+  iintro ⟨%s, %s', %hc, Hg, HM', HI', -, ⟨%Tc, %Hc, %Cc, Htc, #Hw⟩, -⟩ ⟨%M, %Iv, HM, HI, %HMd, %hi⟩ #Hcl
   subst hi
-  icases walTornAuth_cleanLookup (W := W) Tc Cc dir Iv $$ Htc Hcl HI with ⟨%hCc, -, HI⟩
+  icases walTornAuth_cleanLookup (W := W) Tc Hc Cc dir Iv $$ Htc Hcl HI with ⟨%hCc, -, HI⟩
   icases walOwn_agree (W := W) s M $$ Hg HM with %HMs
   obtain ⟨dr, hdr, hle⟩ := walDiskAt_crash_real HMd HMs
   obtain ⟨-, -, hcw, -⟩ := hc.1
@@ -1388,10 +1388,10 @@ theorem walDiskAt_crash_clean_named_keep (dir : GoString) (i : Nat) (d : WalDur)
         walDiskAtI (W := W') dir 0 { d with H := I, cut := k, unl := min d.unl I.length, pur := min d.pur I.length } ∗
         walCleanI (W := W') dir 0 := by
   unfold walCrashWal walCrashCl walDiskAtI walDirIsI walNamed
-  iintro ⟨%s, %s', %hc, Hg, HM', HI', -, ⟨%Tc, %Cc, Htc, #Hw⟩, -⟩ ⟨%M, %Iv, HM, HI, %HMd, %hi⟩ ⟨%q, %Iq, #Hq, %Hdq⟩
+  iintro ⟨%s, %s', %hc, Hg, HM', HI', -, ⟨%Tc, %Hc, %Cc, Htc, #Hw⟩, -⟩ ⟨%M, %Iv, HM, HI, %HMd, %hi⟩ ⟨%q, %Iq, #Hq, %Hdq⟩
     #Hcl
   subst hi
-  icases walTornAuth_cleanLookup (W := W) Tc Cc dir Iv $$ Htc Hcl HI with ⟨%hCc, -, HI⟩
+  icases walTornAuth_cleanLookup (W := W) Tc Hc Cc dir Iv $$ Htc Hcl HI with ⟨%hCc, -, HI⟩
   icases walOwn_agree (W := W) s M $$ Hg HM with %HMs
   icases walGhost_inc (W := W) s Iv $$ Hg HI with ⟨Hg, HI⟩
   icases walPastI_ghost_le (W := W) s Iv (q, Iq) $$ Hg Hq with %Hlq
