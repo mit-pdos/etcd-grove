@@ -1,0 +1,126 @@
+# chord: a new case study (2026-12-11)
+
+Branch `chord-case-study` (worktree `/shared/etcd-grove-chord`), off `origin/lean` `6d8dab1e6d`. The
+user asked for armon/go-chord (cloned in `/shared/go-chord`) as another case study, and chose the
+property on 2026-12-11: **lookup safety**. It follows the plain-part form of vr, paxos and craq (`Vr/`,
+`notes/vr-plain-plan.md`; `Paxos/`, `notes/paxos-plain-plan.md`): a part `Chord/`, goose project
+`chord`, the statement `chord_robust`, trust base `etc/tcb-collections/chord.txt`.
+
+## State: phase 0 done (Go: the fork's fixes, the workload, the findings); stopped for Q1-Q4
+
+No Lean yet. Done on the branch:
+
+- `examples/dsverify/chord/`: go-chord at `725de0d` (2017-01-03, MIT; commit "unmodified"), then four
+  fixes, each with its regression test in the package (`fix_*_test.go`) and its finding in `issues/`
+  (§3), and our `go.mod` (go-chord predates modules).
+- `examples/dsverify/chord/examples/chordnet/`: the self-checking workload (§1) and its tests.
+
+## 1. The workload and what it checks
+
+A deployment `d` is a list of 1 to 1000 node addresses, all valid (`scw.AddrOk`) and distinct, passed
+to every machine as a Go value. Every machine runs `chordnet.Node(d, i)`, which returns at once on a
+malformed `d` or a bad `i`. Otherwise it:
+
+1. starts a TCP transport at `d.Nodes[i]`;
+2. gets a ring: node 0 creates one; every other node joins through a random other node, retrying until
+   a join succeeds;
+3. runs rounds forever. Each round makes a `Lookup` for 1 to 8 successors of a random key and checks the
+   answer with `LookupOk`, panicking if the check fails. Now and then (one round in 200) the round
+   instead leaves the ring and joins again.
+
+The configuration is go-chord's default (8 vnodes, 8 successors, SHA-1), with a shorter stabilization
+interval; time is not in the theorem.
+
+**`LookupOk`** (when `Lookup` returns no error): the answer has 1 to `n` vnodes, none nil, and each is
+a vnode of the deployment: its host is a node's address, and its id is go-chord's id (SHA-1 of the
+host, then the index as two big-endian bytes) of one of that host's 8 vnodes. So the theorem says:
+under every fault the net extension allows, no Chord node panics, races or gets stuck, and every lookup
+answer names real vnodes of the deployment, at most as many as asked for.
+
+**Not checked, on purpose:**
+- That the vnodes are the key's true successors. Under faults and churn the ring need not be correct
+  (Zave 2017), and nothing makes it correct in bounded time.
+- That the list is in ring order without repeats. That is false of go-chord under churn: in
+  `TestStress` with churn, 254 of 875 answers were out of order or repeated a vnode
+  (`nonissues/go-chord-lookup-repeats-vnodes.md`). The user's choice of 2026-12-11 named order as part
+  of the check; this is the evidence for dropping it (Q4).
+
+Measured (`TestStress`, 5 nodes in one process over loopback, `-race`), after the fixes:
+- 20 s without churn: 9474 lookups, all answered, all in order, no race;
+- 20 s with churn: 1355 lookups, 1322 answered, all passing `LookupOk`, 493 out of order, no race.
+
+Before the fixes, every run crashed in under a second.
+
+## 2. The statement (to write in phase 1; vr's form)
+
+`chord_robust.spec`: for every deployment `d`, local states `σ` and `threads`,
+`Robustness.Robust crashing stable (…) g threads remoteStepBound`. The machines are the nodes, `σ i`
+running `chordnet.initialize'` and then `Node(deploymentLit d, i)`. There are no premises. Which
+machines may crash is Q3.
+
+## 3. Findings and the fork's fixes
+
+| finding | blocks | fix (fork commit) |
+|---|---|---|
+| `issues/go-chord-join-starting-node-panic`: joining through a node that is still starting crashes it (`trimSlice` reads index -1) | yes | `trimSlice` stops at 0 |
+| `issues/go-chord-tcp-ping-misdispatched`: a Ping on a reused connection runs as the previous request; it reads a live vnode as dead, or crashes the server. gob omits the zero `ReqType`, and the header is decoded into a reused value; upstream #9 patched one symptom | yes | a fresh header per request |
+| `issues/go-chord-joining-node-panic`: a lookup reaching a joining vnode dereferences its nil successor; also stabilization's `panic("Node has no successor!")`, and `Lookup`'s `[-1]` on an empty answer | yes | errors instead |
+| `issues/go-chord-vnode-state-data-race`: vnode state read and written by timers, RPC handlers and `Lookup`'s caller with no lock (upstream #13, closed unfixed); `Lookup` returns the live successor slice | yes | a mutex per vnode, never held across an RPC; copies out; conditional updates after RPCs |
+| `nonissues/go-chord-lookup-repeats-vnodes`: out-of-order and repeated vnodes under churn | no | none (not checked) |
+| `nonissues/go-chord-gob-error-replies-dropped`: every error reply fails to encode (gob, the `error` interface) and closes the connection | no | none yet (Q1) |
+
+The fork's own tests pass (`go test -vet=off .`). One of them, `TestVnodeCheckNewSuccAlivePanic`,
+expected the removed panic and now expects an error. `TestTCPLeave`'s 20 ms timeouts flake under
+`-race`, as they do without the fixes.
+
+## 4. What the translation needs (phase 1)
+
+go-chord imports `bytes`, `crypto/sha1`, `encoding/binary`, `encoding/gob`, `errors`, `fmt`, `hash`,
+`log`, `math/big`, `math/rand`, `net`, `sort`, `sync`, `sync/atomic` and `time`. Against Perennial's pin:
+
+- **`encoding/gob`**: translated names only. `SwiftPaxos/` rests on per-function trust-boundary axioms
+  for a fresh encoder and decoder per message. go-chord keeps one encoder and decoder per connection
+  for its lifetime and sends structs with fields of interface type (`error`). Axioms for that would be
+  the largest trust question of the study (Q1).
+- **`math/big`**: translated names only (`NewInt` and a few helpers). go-chord uses `Exp`, `Add`,
+  `Mod`, `SetBytes`, `Bytes` and `Cmp` in `powerOffset` (finger offsets) and `distance` (which of two
+  candidates is closer) (Q2).
+- **`crypto/sha1`** and **`encoding/binary`**: translated with bodies.
+- **`time.AfterFunc`** (stabilization) and **`time.After`** (the transport's call timeouts, with a
+  goroutine per call that outlives a timed-out call): check Perennial's models.
+- **`rand.Float64`** (the stabilization interval): check Perennial's `math/rand`.
+- **`fmt.Sprintf("%x", id)`** (the vnode map keys) and `fmt.Errorf`: check `fmt`'s specs; `log.Printf`.
+- **`sort.Sort`** over the ring's vnodes (`Ring` implements `sort.Interface`).
+
+## 5. Questions for the user (the hard stop)
+
+- **Q1, the wire format.** (a) Recommended: the fork replaces gob in `TCPTransport` with an explicit
+  binary codec for the eight message types: the same requests, replies and connection pooling. Error
+  replies travel as strings, which also fixes the dropped-error non-issue. The proof then needs no gob
+  axiom. Its cost is one more behaviour change in the fork, tested against the real transport.
+  (b) Keep gob and axiomatize the stream encoder and decoder at these types (`SwiftPaxos/`'s route,
+  harder here).
+- **Q2, `math/big`.** (a) Recommended: the fork computes `powerOffset` and `distance` on 20-byte arrays
+  (add with carry, subtract with borrow, compare), with a differential Go test against `math/big`.
+  (b) Prove or axiomatize the `math/big` functions used.
+- **Q3, crashes.** (a) Recommended: the node machines may crash and restart (`Robust`'s `crashing`
+  list). A restarted node rejoins with the same ids while the others still hold its old vnodes, which
+  is exactly churn. This needs the crash adequacy for the net extension alone (hraft's is net plus
+  file system); check it exists, or fall back to (b). (b) No crashes: churn only by
+  `Leave` and rejoin, as now.
+- **Q4, the check.** Confirm dropping order and distinctness from `LookupOk` (§1), or fix
+  `notifySuccessor` in the fork and keep them; the latter changes go-chord's protocol behaviour, and
+  the stress test would have to show it holds.
+
+## 6. Phases
+
+0. **Go** (done): fork fixes, workload, findings.
+1. **Fork rewrites for Q1/Q2, then the translation**: an `etc/goose.py` project `chord` (root `Chord`,
+   packages `.` and `./examples/chordnet`, over `Net/`'s `net`); `etc/gen-init.py`'s `PLAIN_PARTS`
+   entry; `etc/gen-driver-boottable.py`'s `DRIVERS` entry; the statement files
+   (`Chord/Spec/.../chordnet/TopLevelRobustness.lean`, `Chord/Proof/.../TopLevelDefs.lean`) for review
+   and freeze, before any proof.
+2. **Specs**: the vnode's lock invariant (its successors, fingers and predecessor are all vnodes of the
+   deployment), the transport's message specs, and `Lookup`'s spec: every vnode it returns is a
+   deployment vnode. That is a ghost fact carried by every message.
+3. **Proofs**, riskiest first: the transport's codec and connection pool, then stabilization.
