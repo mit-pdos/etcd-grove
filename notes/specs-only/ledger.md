@@ -33161,3 +33161,28 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   stronger; its only producer is `dataBootF_snapLeft`, at `n = 0`). `dataSnapStepSS`'s post drops the non-spine case's
   `h.cur !! db = none ∧ (d.db.getD ∅ = ∅ ∨ d.pend = some ∅)` (false at a leftover; internal to the proof).
 - **Decision:** lead OK; E notice 7617157783, awaiting ack.
+
+### 2026-12-11 #92 F14 (`cl.Rk0` has no source on the first start; `BtFData.ok (btfDataC P)` false)
+- **Spec:** `BtFData.ok.hFd` and `bootFirstS` (robust/BootFirstComp.lean), `compK`'s `.fresh` dir (robust/RestartComp.lean),
+  `memBootFK_compPK` (robust/RestartGlue.lean), `specCaseComp_lentFresh` (robust/HSCFLent.lean), `btfDataC_okC`
+  (robust/BtFDataOk.lean).
+- **Defect:** `btfDataC`'s `Fx0` holds `cl.Rk0` (P15 Rk0 route, E 7616683280), but nothing on `hFd → hTD → hTM → hSS`
+  carries it: `dataCodeF`/`dataCodeFxE` hold no client field, the invariants `hSS` may open (`isDataStore`'s body,
+  `memberInvR`/`compX.unborn`, `walStore` at `compWalLife`) hold no `Rk0`/`Pk`, `Pm` is persistent. `BtFData.ok` is
+  `∀ cl`, `F.at γ` included (`Rk0 := False`, CompRealize.lean:238): on Go's success path `hSS`'s post gives `False`. Same
+  for `btfOpenE`'s step law `kbStepI cl.KBc cl.IC` and fresh law `□ (cl.KBown ∗ cl.Rk0 ==∗ cl.KBc ∅ ∅)` at an arbitrary
+  `cl`, and `hE`'s `DirFits`. `memBootFK.law` gives the run's `γpf`/`γph` authorities (`kbPk κ`) and `memBootFK_compPK`
+  drops them (RestartGlue.lean:753-754). A proof gap, not an etcd bug (Go at ffcd2bf6, server/etcdserver/bootstrap.go:63,
+  :67, :70, :242-243: the touches and `bootstrapSnapshot` return normally on a first start; `Rk0` is ghost).
+- **Evidence:** `f14_okC_at_token`/`f14_okC_at_inconsistent` (scratch robust/HSCFGlueDraft.lean, d4-hscf-glue
+  1bd3abd9d9, VM-built): at `F.at γ`, `btfDataC_okC`'s `hE0` and `hE` give `⊢ |==> False`.
+- **Change:** (a) `hFd` gains premises `Fs.DirFits dc.dd`, `⊢ kbStepI cl.KBc cl.IC`, `⊢ □ (cl.KBown ∗ cl.Rk0 ==∗ cl.KBc ∅ ∅)`
+  and the input `cl.Rk0` (weaker; vacuous at `.at`, `f14_at_vacuous`); (b) `bootFirstS`'s pre gains `cl.Rk0` and the two
+  laws as pure premises (stronger pre; `bootFirstS_holds` passes them, `DirFits` from `bootCfgFresh`); (c) compK `.fresh`
+  gains `monoNatAuthOwn n.γpf 1 0 ∗ monoNatAuthOwn n.γph 1 0` (as `.crashed`); (d) `memBootFK_compPK` routes them;
+  (e) the glue takes `hPk : f14PkOf.law cl` (`f14PkOf_kbRun` at M5's client), its kit `Pb` the two authorities, the laws
+  from `KBstep`/`KBfresh` (`f14_atK_step`, `f14_atK_fresh`); (f) `btfDataC_okC` drops `hE0`/`hE`, its `hFd` is `f14_hFd`
+  at `E := f14E` (`f14_hE`). Chain at M5's client: `κ.pf = n.γpf`, `κ.ph = n.γph` (`f14_auth_Rk0`). No axiom names
+  `BtFData`, `bootFirstS`, `compK`, `compPK`, `CompP`, `memBootFK`, `specCaseComp`, `DataCl(F)` or `dataCodeF` (grep of
+  every `axiom` in the tree, 2026-12-11).
+- **Decision:** lead posted (#92 7618316121), awaiting E's ack.
