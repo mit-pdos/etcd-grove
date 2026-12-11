@@ -188,7 +188,7 @@ theorem ueTrue_wrap (l x : Loc) (ueof : GoInterface)
   subst hu
   iintro ⟨#Hi, #Hc⟩
   unfold ueTrue
-  iintro !> %Φ - HΦ
+  iintro !> %Φ !> - HΦ
   wp_apply (wp_Is_wrap_true l x) $$ [$Hi $Hc] as %b %hb
   iapply HΦ
   ipureintro; exact hb
