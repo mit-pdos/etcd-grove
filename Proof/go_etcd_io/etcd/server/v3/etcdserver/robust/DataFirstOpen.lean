@@ -424,7 +424,7 @@ theorem dataFirstOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
   have hDk : Dk = D0 := by rw [hdb] at hk; exact (Option.some.inj hk).symm
   subst Dk
   -- the row's file: the claim's `i0`
-  isimp only [dataDbFirst] at Hdbf
+  isimp only [dataDbFirstF, dataDbFirst] at Hdbf
   icases Hdbf with ⟨%hok, Hkf, Hγk, %Jv, %iv, Hvb⟩
   icases dbKeepFS_lendC (G := hG.goose_globalGS) hG.goose_localGS J h0 n blank D0 hne $$ Hkf
     with ⟨%s, %i, %hts, Hf, Hback⟩
@@ -499,7 +499,7 @@ theorem dataFirstOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
           iframe Hcm Hn2
         · ipureintro; exact hmt
       isplitl [Hkf Hγk Hvb]
-      · isimp only [dataDbFirst]
+      · isimp only [dataDbFirstF, dataDbFirst]
         iframe Hkf Hγk
         isplitr; · ipureintro; exact hok
         iexists Jv, iv; iexact Hvb

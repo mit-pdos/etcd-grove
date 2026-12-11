@@ -820,7 +820,7 @@ theorem dataFirst_rmLend (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs)
     · iexact Hdb
   · -- commit: the outcome in the rows, the abstract state at `rmWin d`
     iintro %o Hsr Hx Hk
-    isimp only [dataDbFirst] at Hdbf
+    isimp only [dataDbFirstF, dataDbFirst] at Hdbf
     icases Hdbf with ⟨%hok, Hkf, Hγk, Hv⟩
     imod ghostVar_update_halves ((jd, cd, (some (jm, cm, some (J, rmOutHo J i h o)) : DataSub), Dd)) g.γdr _ _
       $$ Hx Hdr with ⟨Hx, Hdr⟩
@@ -898,7 +898,7 @@ theorem dataFirst_rmLend (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs)
         · iexact Hdr
         · ipureintro; exact dataMsTie_hs hmt
       isplitl [Hkf Hγk Hv]
-      · simp only [dataDbFirst]
+      · simp only [dataDbFirstF, dataDbFirst]
         isplitr
         · ipureintro; exact dbDurOk_rmOutO J i h n o hok
         isplitl [Hkf]
@@ -1215,7 +1215,7 @@ theorem dataFirst_closeRm (c : DataN) (cl : DataCl GF) (g : DataG) (d1 : DataAbs
   subst x1
   simp only at hx
   subst ms
-  isimp only [dataDbFirst] at Hdbf
+  isimp only [dataDbFirstF, dataDbFirst] at Hdbf
   icases Hdbf with ⟨%hok, -, Hγk, Hv⟩
   imod ghostVar_update_halves ((jd, cd, (some (jm, cm, some (J, h1)) : DataSub), (∅ : backend.Data))) g.γdr _ _
     $$ Hx Hdr with ⟨Hx, Hdr⟩
@@ -1268,7 +1268,7 @@ theorem dataFirst_closeRm (c : DataN) (cl : DataCl GF) (g : DataG) (d1 : DataAbs
       · iexact Hdr
       · ipureintro; exact hmt
     isplitl [Hkf Hγk Hv]
-    · simp only [dataDbFirst]
+    · simp only [dataDbFirstF, dataDbFirst]
       isplitr
       · ipureintro; exact dbDurOk_mono (Nat.le_max_left n N) hok
       isplitl [Hkf]
