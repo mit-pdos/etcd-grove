@@ -24,8 +24,9 @@ One entry per defect, newest first, in this format:
   callee (our spec gap, not an etcd bug).
 - **Evidence.** The D3 sub-helper's finding (`/shared/tmp/etcd-grove-d4/hsc/m1-data-d3-handoff.md`, Finding D3-1).
 - **Change (before → after).** None to the low-level specs. The skeleton's `dataU.bootstrapBackend.spec` gains an
-  error arm (`⌜err ≠ nil⌝ ∗ isDataStoreU γd ∗` the client's update back, unfired); the data store absorbs the deferred
-  `be.Close()` (`bootstrap.go:327-331`) on it. Strengthening `schema.Validate.spec` (option (a)) was dropped: it would tie
+  error arm `⌜err ≠ nil⌝` that gives nothing back (`d4-skel` a9809a2481); the store's invariant stays valid through the
+  deferred `be.Close()` (`bootstrap.go:327-331`), the body in `opened`/`moved` with the commit invariant on its closed
+  side, which the crash (D6) accepts. Strengthening `schema.Validate.spec` (option (a)) was dropped: it would tie
   milestone 1 to the `monitorStorageVersion` axiom, still under review.
 - **Decision:** lead, 2026-12-11, option (b).
 
