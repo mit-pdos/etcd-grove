@@ -15,6 +15,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.CompLendFresh
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.BtRSlotAcc
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.CompBootFixR
 
 @[expose] public section
 
@@ -62,18 +63,21 @@ theorem s0SW_image_br (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF 
   iframe Hp Hb
 
 /-- **The slot opened at arm (ii)** (code's stage refutes the other contents): raft's state `S` the phase names,
-both halves of the stage (they agree), the arm's WAL side at it under the later, and the closing: at any stage `st'`
-(the slot's half and its WAL side), the slot closed (with its own credit), code's phase half back. -/
+both halves of the phase and of the stage (they agree), raft's state and the arm's WAL side under the later, and the
+closing: at any raft state `S'` and stage `st'` (the slot's halves, raft's state, the WAL side), the slot closed with
+its own credit. -/
 theorem s0_openII (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
     (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF) (st : BrSt) (E : CoPset)
     (hE : (↑s0SlotN : CoPset) ⊆ E) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
     ⊢ s0SrvK C id walA L N n -∗ s0Br n.γs st -∗ notCrashed (hC := L.goose_crashGS) ={E, E \ ↑s0SlotN}=∗
       notCrashed (hC := L.goose_crashGS) ∗ ∃ S : RaftState,
+        ghostVar (s0PhN n.γs) (1 : Qp).half (S0Ph.image S) ∗ ghostVar (s0PhN n.γs) (1 : Qp).half (S0Ph.image S) ∗
         ghostVar (s0BrN n.γs) (1 : Qp).half st ∗ ghostVar (s0BrN n.γs) (1 : Qp).half st ∗
-        ▷ compArmIIAt C id n S st ∗
-        (∀ st' : BrSt, ghostVar (s0BrN n.γs) (1 : Qp).half st' -∗ ▷ compArmIIAt C id n S st' ={E \ ↑s0SlotN, E}=∗
-          ghostVar (s0PhN n.γs) (1 : Qp).half (S0Ph.image S)) := by
+        ▷ raftState C.γ.cl id S ∗ ▷ compArmIIAt C id n S st ∗
+        (∀ (S' : RaftState) (st' : BrSt), ghostVar (s0PhN n.γs) (1 : Qp).half (S0Ph.image S') -∗
+          ghostVar (s0BrN n.γs) (1 : Qp).half st' -∗ ▷ raftState C.γ.cl id S' -∗ ▷ compArmIIAt C id n S' st' ={E \ ↑s0SlotN, E}=∗
+          emp) := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   iintro #Hsl Hbr Hnc
   unfold s0Br
@@ -104,22 +108,22 @@ theorem s0_openII (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF → 
   imodintro
   iframe Hnc
   iexists S
-  iframe Hb Hb0 Hw
-  iintro %st' Hb1 Hw1
-  imod Hcls $$ [Hlc Hc Hp Hm HrS Htk Hrl Hsv Hb1 Hw1] with -
+  iframe Hph Hp Hb Hb0 HrS Hw
+  iintro %S' %st' Hp1 Hb1 HrS1 Hw1
+  imod Hcls $$ [Hlc Hc Hp1 Hm Htk Hrl Hsv Hb1 HrS1 Hw1] with -
   · inext
     ileft
     iframe Hlc
     iright
     iframe Hc
-    iexists S0Ph.image S
-    iframe Hp
+    iexists S0Ph.image S'
+    iframe Hp1
     try dsimp only [s0ArmAt, s0Arm2At]
     iframe Hsv
     iexists x, st'
-    iframe Hm HrS Htk Hb1 Hw1 Hrl
+    iframe Hm HrS1 Htk Hb1 Hw1 Hrl
   imodintro
-  iexact Hph
+  iempintro
 
 /-- The restart history's invariant allocated at a history `Hs0` read as `σ0`, whose tie is given (later). -/
 theorem s0_brHAlloc (cl : Cluster) (S : RaftState) (h : WalH etcdDistGF) (Hs0 : WalHist) (σ0 : StorContents)
@@ -168,7 +172,7 @@ theorem s0_brSlotAcc (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF �
   isplitr
   -- (open)
   · iintro !> %E %hE Hbr Hnc
-    imod s0_openII C id walA L N n BrSt.closed E hE $$ Hsl Hbr Hnc with ⟨Hnc, %S, Hb, Hb0, Hw, Hcl⟩
+    imod s0_openII C id walA L N n BrSt.closed E hE $$ Hsl Hbr Hnc with ⟨Hnc, %S, Hph, Hp, Hb, Hb0, HrS, Hw, Hcl⟩
     unfold compArmIIAt
     icases Hw with ⟨Hpu, Hci, >Hq, >Hq2⟩
     imodintro
@@ -181,7 +185,7 @@ theorem s0_brSlotAcc (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF �
       with ⟨%γH, %γtk, #Hi, Htk, Hv⟩
     · inext; ileft; iexact Hci
     imod ghostVar_update_halves (BrSt.opened γH) (s0BrN n.γs) _ _ $$ Hb Hb0 with ⟨Hb, Hb0⟩
-    imod Hcl $$ %(BrSt.opened γH) Hb0 [HS Hq2 Hkeep Hi Htk] with Hph
+    imod Hcl $$ %S %(BrSt.opened γH) Hp Hb0 HrS [HS Hq2 Hkeep Hi Htk] with -
     · inext
       dsimp only
       iexists h, γtk
@@ -201,7 +205,7 @@ theorem s0_brSlotAcc (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF �
   -- (settle)
   · iintro !> %E %h %γH %hh Hbr #HS Hp2 Hnc
     obtain ⟨hE, ha⟩ := hh
-    imod s0_openII C id walA L N n (BrSt.opened γH) E hE $$ Hsl Hbr Hnc with ⟨Hnc, %S, Hb, Hb0, Hw, Hcl⟩
+    imod s0_openII C id walA L N n (BrSt.opened γH) E hE $$ Hsl Hbr Hnc with ⟨Hnc, %S, Hph, Hp, Hb, Hb0, HrS, Hw, Hcl⟩
     unfold compArmIIAt
     imod later_exists_except0 $$ Hw with ⟨%h', Hw⟩
     imod later_exists_except0 $$ Hw with ⟨%γtk, Hw⟩
@@ -216,7 +220,7 @@ theorem s0_brSlotAcc (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF �
     imodintro
     iframe Hnc Hp2 Hq2
     iintro #HS2
-    imod Hcl $$ %(BrSt.opened γH) Hb0 [HS HS2 Hkeep Hi Htk] with Hph
+    imod Hcl $$ %S %(BrSt.opened γH) Hp Hb0 HrS [HS HS2 Hkeep Hi Htk] with -
     · inext
       dsimp only
       iexists h, γtk
@@ -235,7 +239,7 @@ theorem s0_brSlotAcc (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF �
   -- (close)
   · iintro !> %E %h %γH %Hs %m0 %hh Hbr Hv #HS Hp2 #Hsy Hlc Hnc
     obtain ⟨hE, hB, ha⟩ := hh
-    imod s0_openII C id walA L N n (BrSt.opened γH) E hE $$ Hsl Hbr Hnc with ⟨Hnc, %S, Hb, Hb0, Hw, Hcl⟩
+    imod s0_openII C id walA L N n (BrSt.opened γH) E hE $$ Hsl Hbr Hnc with ⟨Hnc, %S, Hph, Hp, Hb, Hb0, HrS, Hw, Hcl⟩
     imod lc_fupd_elim_later (E := E \ ↑s0SlotN) $$ Hlc Hw with Hw
     unfold compArmIIAt
     icases Hw with ⟨%h', %γtk, %ha', Hcur, Hkeep, #Hi, Htk⟩
@@ -265,7 +269,7 @@ theorem s0_brSlotAcc (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF �
     ihave ⟨HH, #Hca⟩ := walHistH_closedAt h Hs true $$ [HH Hsy]
     · iframe HH Hsy
     imod ghostVar_update_halves (BrSt.shut Hs) (s0BrN n.γs) _ _ $$ Hb Hb0 with ⟨Hb, Hb0⟩
-    imod Hcl $$ %(BrSt.shut Hs) Hb0 [HS Hq2 Hkeep Hca Htie] with Hph
+    imod Hcl $$ %S %(BrSt.shut Hs) Hp Hb0 HrS [HS Hq2 Hkeep Hca Htie] with -
     · inext
       dsimp only
       iexists h
@@ -284,7 +288,7 @@ theorem s0_brSlotAcc (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF �
     iframe Hph Hb
   -- (reopen)
   · iintro !> %E %Hs %hE Hbr Hlc Hnc
-    imod s0_openII C id walA L N n (BrSt.shut Hs) E hE $$ Hsl Hbr Hnc with ⟨Hnc, %S, Hb, Hb0, Hw, Hcl⟩
+    imod s0_openII C id walA L N n (BrSt.shut Hs) E hE $$ Hsl Hbr Hnc with ⟨Hnc, %S, Hph, Hp, Hb, Hb0, HrS, Hw, Hcl⟩
     imod lc_fupd_elim_later (E := E \ ↑s0SlotN) $$ Hlc Hw with Hw
     unfold compArmIIAt
     icases Hw with ⟨%h0, %ha0, #HS0, Hq2, Hkeep0, -, %σ0, %hσ0, #Hci⟩
@@ -300,7 +304,7 @@ theorem s0_brSlotAcc (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF �
       with ⟨%γH, %γtk, #Hi, Htk, Hv⟩
     · inext; iexact Hci
     imod ghostVar_update_halves (BrSt.opened γH) (s0BrN n.γs) _ _ $$ Hb Hb0 with ⟨Hb, Hb0⟩
-    imod Hcl $$ %(BrSt.opened γH) Hb0 [HS0 HS2 Hkeep Hi Htk] with Hph
+    imod Hcl $$ %S %(BrSt.opened γH) Hp Hb0 HrS [HS0 HS2 Hkeep Hi Htk] with -
     · inext
       dsimp only
       iexists h, γtk
@@ -317,6 +321,65 @@ theorem s0_brSlotAcc (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF �
     unfold s0Br
     iexists S
     iframe Hph Hb
+
+/-- (#92 (C), E OK 7615988469; #92 7616101108) **Raft's boot-fix move at the slot** (`brH_bootFix` inside S0's slot):
+after `bootstrap`'s restart branch (code's stage `.opened γH`, its view `(Hs, m0)`, the history synced to its end at
+the current handle `h`, the second one-shot shot there: the restart post's form on all three paths), with the
+vacancy armed: raft's state in arm (ii) moves from `S` to the `S'` the full history's tie names, the restart
+history's invariant is re-allocated at `S'`, and both halves of the phase move to `.image S'` (the stage to
+`.opened γH'`). The arm keeps its crash token `x` and its mark (`s0ArmMark`). Two later credits: the arm, under
+the slot's later, and the history, under `brHN`'s. -/
+theorem compBootFixR (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
+    (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF)
+    (hBF : letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; letI : CrashGS etcdDistGF := L.goose_crashGS;
+      raftBootFix.law (GF := etcdDistGF))
+    (γH : GName) (Hs : WalHist) (m0 : Nat) (σ : StorContents) (x : CrashNames) (h : WalH etcdDistGF) (E : CoPset)
+    (hE : (↑s0SlotN : CoPset) ⊆ E) (hB : (↑brHN : CoPset) ⊆ E \ ↑s0SlotN)
+    (hN : (↑srvClusterN : CoPset) ⊆ E \ ↑s0SlotN) (ha : h.toWalA = n.a) (hσ : walRead Hs = some σ) :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+    ⊢ s0SrvK C id walA L N n -∗ s0Br n.γs (BrSt.opened γH) -∗ brHView γH Hs m0 -∗
+      (∃ h0 : WalH etcdDistGF, walHdlS n.γhw h0 ∗ walHdlS n.γhw2 h) -∗ brSyncedLb h Hs.length -∗ £ 1 -∗ £ 1 -∗
+      notCrashed (hC := L.goose_crashGS) -∗ isCluster C.γ.cl srvClusterN -∗ nodeVacantA C.γ.cl id x ={E}=∗
+      notCrashed (hC := L.goose_crashGS) ∗ nodeVacantA C.γ.cl id x ∗
+        ∃ (S' : RaftState) (γH' : GName), ghostVar (s0PhN n.γs) (1 : Qp).half (S0Ph.image S') ∗
+          ghostVar (s0BrN n.γs) (1 : Qp).half (BrSt.opened γH') ∗ brHView γH' Hs Hs.length ∗
+          wal.crashImageR C.γ.cl S' σ := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  letI : CrashGS etcdDistGF := L.goose_crashGS
+  iintro #Hsl Hbr Hv ⟨%h0, #HS0, #HS2⟩ #Hsy Hlc1 Hlc2 Hnc #Hcl Hvac
+  imod s0_openII C id walA L N n (BrSt.opened γH) E hE $$ Hsl Hbr Hnc
+    with ⟨Hnc, %S, Hph, Hp, Hb, Hb0, HrS, Hw, Hcls⟩
+  ihave Hx : iprop(▷ (raftState C.γ.cl id S ∗ compArmIIAt C id n S (BrSt.opened γH))) $$ [HrS Hw]
+  · inext; iframe HrS Hw
+  imod lc_fupd_elim_later (E := E \ ↑s0SlotN) $$ Hlc1 Hx with ⟨HrS, Hw⟩
+  unfold compArmIIAt
+  icases Hw with ⟨%h', %γtk, %ha', Hcur, Hkeep, #Hi, Htk⟩
+  unfold walHdlCur
+  icases Hcur with (⟨-, Hq2⟩ | ⟨%h0', #HS0', #HS2'⟩)
+  · iexfalso; iapply Perennial.EtcdGrove.Robust.walHdl_QS $$ [Hq2 HS2]; iframe Hq2 HS2
+  ihave %he := walHdl_SS n.γhw2 h h' (by rw [ha, ha']) $$ [HS2 HS2']
+  · iframe HS2 HS2'
+  subst he
+  imod brH_bootFix hBF C.γ.cl id x S h γH γtk Hs m0 σ (E \ ↑s0SlotN) hB hN hσ
+    $$ Hi Htk Hv Hsy Hlc2 Hnc Hcl Hvac HrS with ⟨Hnc, Hvac, %S', %γH', %γtk', #Hi', Htk', Hv', HrS', #Hci⟩
+  imod ghostVar_update_halves (S0Ph.image S') (s0PhN n.γs) _ _ $$ Hph Hp with ⟨Hph, Hp⟩
+  imod ghostVar_update_halves (BrSt.opened γH') (s0BrN n.γs) _ _ $$ Hb Hb0 with ⟨Hb, Hb0⟩
+  imod Hcls $$ %S' %(BrSt.opened γH') Hp Hb0 [HrS'] [HS0' HS2' Hkeep Hi' Htk'] with -
+  · inext; iexact HrS'
+  · inext
+    dsimp only
+    iexists h, γtk'
+    iframe Hkeep Hi' Htk'
+    isplitr
+    · ipureintro; exact ha'
+    try unfold walHdlCur
+    iright
+    iexists h0'
+    iframe HS0' HS2'
+  imodintro
+  iframe Hnc Hvac
+  iexists S', γH'
+  iframe Hph Hb Hv' Hci
 
 end s0br
 
