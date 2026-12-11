@@ -498,8 +498,8 @@ theorem dataRevTake (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : 
       dataKBRev cl D i b ∗ isDataStore dc cl g γt ∗ dataBorn dc.γf ⊢
     bootRevTake cfg γ i b (snapSaved γd) (dataTakeFree g cn) (dataKp g cl IC1 Out1 gic1 gout1 γo1)
       (dataQc0 cfg dc cl g γt d J i0 D γo) (dataMd g cl IC0 Out0 gic0 gout0 γo) i0 srvRowShare (some srvRowShare)
-      (fun _ _ _ => dataMd g cl IC1 Out1 gic1 gout1 γo1) (fun j => dataQuJ dc cl g γt d J γo1 j)
-      (fun j => dataQcJ cfg dc cl g γt d J γo1 j) (fun j Ds => dataQrJ dc cl g γt d J j Ds) := by
+      (fun _ _ _ => dataMd g cl IC1 Out1 gic1 gout1 γo1) (fun j => dataQuJ dc cl g γt d J γo1 b j)
+      (fun j => dataQcJ cfg dc cl g γt d J γo1 b j) (fun j Ds => dataQrJ dc cl g γt d J b j Ds) := by
   obtain ⟨hI, hx⟩ := hcl
   iintro ⟨#Hsb, #Hbn, Hkr, #Hds, #Hbo⟩
   iunfold dataKBRev at Hkr
@@ -515,7 +515,7 @@ theorem dataRevTake (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : 
   · rw [hdd]; iexact Hsb
   -- (M′ C2) the lent take: the mark at the store's directory, code's half of the name's claim (`snapHeldQ … ½`)
   imod dataSnapTake dc cl g γt j cn hcj $$ Hlc Hds Hbo Hbn Hsb' Hsv Htf Hnc
-    with ⟨Hnc, %Dj, %js, %ii, #Hmk, Hheld, #HimgJ⟩
+    with ⟨Hnc, %Dj, %js, %ii, Hmk, Hheld, #HimgJ⟩
   ihave #Hc := dataImgG_parts dc cl g j Dj $$ HimgJ
   have hj0 : j ≠ W64 0 := by
     intro h
@@ -533,8 +533,8 @@ theorem dataRevTake (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : 
     have : uint.nat i < uint.nat j := by word
     omega
   -- (D10 R1) no `idx D ≤ idx Dj` for the move any more: its bound is at the payload's current data (`hTie`)
-  ihave #Hrec := dataRecLawL cfg dc cl g γt d J i0 D IC0 IC1 Out0 Out1 gic0 gout0 γo gic1 gout1 γo1 j Dj
-    (config.snapDirOf cfg.DataDir') js (fun i' => iprop(⌜i' = ii⌝)) hnf (backendPath_child cfg) hdd.symm hdb hrec.1
+  ihave Hrec := dataRecLawL cfg dc cl g γt d J i0 D IC0 IC1 Out0 Out1 gic0 gout0 γo gic1 gout1 γo1 b j Dj
+    (config.snapDirOf cfg.DataDir') js (fun i' => iprop(⌜i' = ii⌝)) cn hnf (backendPath_child cfg) hdd.symm hdb hrec.1
     hjD hDj (fun D' m hm => by rw [hx D', bkImage.metaIdxOf_encMeta hm.1]) $$ [$Hmv $Hmk]
   imodintro
   iframe Hnc
@@ -694,8 +694,8 @@ theorem bootRestartS.kept_holds
       (dataFx cfg dc cl g γt d J i0 IC0 Out0 gic0 gout0 γo) (dataMd g cl IC0 Out0 gic0 gout0 γo) i0
       (dataQu0 dc cl g γt d J i0 D γo) (dataQc0 cfg dc cl g γt d J i0 D γo) (dataQc0 cfg dc cl g γt d J i0 D γo)
       (dataKp g cl IC1 Out1 gic1 gout1 γo1) (dataKeptK dc cl g γt d J i0 D γo) srvRowShare (some srvRowShare)
-      (fun _ _ _ => dataMd g cl IC1 Out1 gic1 gout1 γo1) (fun j => dataQuJ dc cl g γt d J γo1 j)
-      (fun j => dataQcJ cfg dc cl g γt d J γo1 j) (fun j Ds => dataQrJ dc cl g γt d J j Ds) srvRowShare_fracRest (dataMd_tagOf g cl IC0 Out0 gic0 gout0 γo i0)
+      (fun _ _ _ => dataMd g cl IC1 Out1 gic1 gout1 γo1) (fun j => dataQuJ dc cl g γt d J γo1 σ.base.index' j)
+      (fun j => dataQcJ cfg dc cl g γt d J γo1 σ.base.index' j) (fun j Ds => dataQrJ dc cl g γt d J σ.base.index' j Ds) srvRowShare_fracRest (dataMd_tagOf g cl IC0 Out0 gic0 gout0 γo i0)
       (dataFx_exist hEx cfg dc cl g γt d J i0 IC0 Out0 gic0 gout0 γo D) hWFS
       rfl Hvsb Hpsne Hpsnd Hps0 Hidps Hlog Hbl Hbeq Hid HidOk Hdir
       ⟨Hbi, Hrf, Hbc, Hb0, Hbi', Hcok, Hfnc, Hwd, Hdb, Hwb, Hst, Hvot, Hcv, Hit, Hbnd, Hadir⟩
@@ -839,8 +839,8 @@ theorem bootRestartS.kept_holds
     (dataFx cfg dc cl g γt d J i0 IC0 Out0 gic0 gout0 γo) (dataMd g cl IC0 Out0 gic0 gout0 γo) i0
     (dataQu0 dc cl g γt d J i0 D γo) (dataQc0 cfg dc cl g γt d J i0 D γo) (dataQc0 cfg dc cl g γt d J i0 D γo)
     (dataKp g cl IC1 Out1 gic1 gout1 γo1) (dataKeptK dc cl g γt d J i0 D γo) srvRowShare (some srvRowShare)
-    (fun _ _ _ => dataMd g cl IC1 Out1 gic1 gout1 γo1) (fun j => dataQuJ dc cl g γt d J γo1 j)
-    (fun j => dataQcJ cfg dc cl g γt d J γo1 j) (fun j Ds => dataQrJ dc cl g γt d J j Ds) srvRowShare_fracRest (dataMd_tagOf g cl IC0 Out0 gic0 gout0 γo i0)
+    (fun _ _ _ => dataMd g cl IC1 Out1 gic1 gout1 γo1) (fun j => dataQuJ dc cl g γt d J γo1 σ.base.index' j)
+    (fun j => dataQcJ cfg dc cl g γt d J γo1 σ.base.index' j) (fun j Ds => dataQrJ dc cl g γt d J σ.base.index' j Ds) srvRowShare_fracRest (dataMd_tagOf g cl IC0 Out0 gic0 gout0 γo i0)
     (dataFx_exist hEx cfg dc cl g γt d J i0 IC0 Out0 gic0 gout0 γo D)
     rfl Hvsb Hpsne Hpsnd Hps0 Hidps Hlog Hbl Hbeq Hid HidOk Hdir
     ⟨Hbi, Hic, Hrf, Hbc, Hb0, Hbi', Hcok, Hfnc, Hwd, Hdb, Hwb, Hst, Hvot, Hcv, Hit, Hbnd, Hadir⟩
@@ -980,8 +980,8 @@ theorem bootRestartS.recover_holds
     (dataFx cfg dc cl g γt d J i0 IC0 Out0 gic0 gout0 γo) (dataMd g cl IC0 Out0 gic0 gout0 γo) i0
     (dataQu0 dc cl g γt d J i0 D γo) (dataQc0 cfg dc cl g γt d J i0 D γo) (dataQc0 cfg dc cl g γt d J i0 D γo)
     (dataKp g cl IC1 Out1 gic1 gout1 γo1) (dataRecK dc cl g γt d J γo1 j) srvRowShare (some srvRowShare)
-    (fun _ _ _ => dataMd g cl IC1 Out1 gic1 gout1 γo1) (fun j => dataQuJ dc cl g γt d J γo1 j)
-    (fun j => dataQcJ cfg dc cl g γt d J γo1 j) (fun j Ds => dataQrJ dc cl g γt d J j Ds)
+    (fun _ _ _ => dataMd g cl IC1 Out1 gic1 gout1 γo1) (fun j => dataQuJ dc cl g γt d J γo1 σ.base.index' j)
+    (fun j => dataQcJ cfg dc cl g γt d J γo1 σ.base.index' j) (fun j Ds => dataQrJ dc cl g γt d J σ.base.index' j Ds)
     srvRowShare_fracRest (dataMd_tagOf g cl IC0 Out0 gic0 gout0 γo i0)
     (fun _ _ _ i => dataMd_tagOf g cl IC1 Out1 gic1 gout1 γo1 i)
     (dataFx_exist hEx cfg dc cl g γt d J i0 IC0 Out0 gic0 gout0 γo D)
@@ -1012,7 +1012,11 @@ theorem bootRestartS.recover_holds
   ihave #HI0 := dataIcLaw γ.cl (bootP (storage.openLimit cfg)) g cl IC0 Out0 gic0 gout0 γo $$ Hl0
   ihave #HI1 := dataIcLaw γ.cl (bootP (storage.openLimit cfg)) g cl IC1 Out1 gic1 gout1 γo1 $$ Hl1
   ihave #Hstop := dataStop cfg dc cl g γt d J i0 D γo
-  ihave #Hrec := dataRecLaw cfg dc cl g γt d J i0 D IC0 IC1 Out0 Out1 gic0 gout0 γo gic1 gout1 γo1 j Ds
+  have hjb : j = σ.base.index' := by
+    have : σ.b = uint.nat σ.base.index' := rfl
+    simp only [uint.nat] at this Hjb
+    word
+  ihave #Hrec := dataRecLaw cfg dc cl g γt d J i0 D IC0 IC1 Out0 Out1 gic0 gout0 γo gic1 gout1 γo1 σ.base.index' j hjb Ds
     (config.snapDirOf cfg.DataDir') hnf (backendPath_child cfg) hdb hDs hidx
     (fun D' m hm => by rw [hcl.2 D', bkImage.metaIdxOf_encMeta hm.1]) $$ HKB
   iapply wp_ncfupd_post _ _ rfl
@@ -1044,7 +1048,7 @@ theorem bootRestartS.recover_holds
     isplitr
     · iintro %is %i1
       iapply (dataPathLaw_iff _ _ _ _ _).1
-      iapply dataPathLawJ cfg dc cl g γt d J IC1 Out1 gic1 gout1 γo1 j i1
+      iapply dataPathLawJ cfg dc cl g γt d J IC1 Out1 gic1 gout1 γo1 σ.base.index' j i1
     isplitl [Hpre]
     · ileft; iexact Hpre
     isplitl [Htake]
