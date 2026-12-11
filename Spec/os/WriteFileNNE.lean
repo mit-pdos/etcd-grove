@@ -4,7 +4,7 @@
 `fileutil.CreateDirAll.specNE`): `Spec/os/WriteFileN.lean`'s `specEmptySncN` where the file system does not
 fail (`FsNoErr`) and `d/b` fits: `nil`, the file created (the outcome `some`). Proved in
 `Proof/os/WriteFileNNE.lean` over the open's witnessed spec, the empty `Write`'s no-error hypothesis
-(`os.File.Write.specEmptyNE`, unproved: #92 7629824180) and `Close`.
+(`os.File.Write.specEmptyNE`, proved over the extension's empty write, #92 7629824180) and `Close`.
 -/
 module
 

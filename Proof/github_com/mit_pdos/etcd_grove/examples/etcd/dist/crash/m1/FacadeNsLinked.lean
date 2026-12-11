@@ -6,7 +6,7 @@ realization over `m1Parts c d bl i img` at the network's image predicate `img = 
 * the walk's contract (G1, `bootstrap.specFresh_holds`) over `walkF.hyps`: the Go callees that move no store (the
   etcdserver Link's linked results; `bootstrapCluster` linked here over its one pending callee,
   `config.ServerConfig.advertiseMatchesCluster`), the WAL store's operations (`walU_*_spec` over the walfs Link,
-  `walU_create_specL` over the two #92 model gaps), the data store's (`dataU.*_holds` over the walfs `TouchDirAll`, the
+  `walU_create_specL` over the #92 model gap 7630202916; the other, 7629824180, proved over the extension's empty write), the data store's (`dataU.*_holds` over the walfs `TouchDirAll`, the
   etcdserver `removeBackendDurably`), the maps' laws (`skelK_IF_*`), the masks and the WAL's mark;
 * the stores' server rows (`walU_serverRows`), raft's lend (`facadeI_codeRLend`) and the facade's laws (`facadeL_*`,
   `walOf_madeNil`).
@@ -165,10 +165,6 @@ structure M1Left (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : N
     bootClusterRows.spec (GF := etcdDistGF)
   /-- row D5 (`bootCert.law`, the applyOn interim, pending the §5 ruling) -/
   cert : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx → bootCert.law ((m1R c d bl i).FD L)
-  /-- #92 model gap 7629824180 (`os.File.Write` of no bytes) -/
-  wWrite : ∀ (L0 : GooseLocalGS etcdDistGF), letI : HeapGS HasLC.hasLC etcdDistGF := ⟨G, atCtx L0⟩;
-    ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
-    os.File.Write.specEmptyNE (GF := etcdDistGF) (hG := ⟨G, atCtx L0⟩)
   /-- #92 model gap 7630202916 (`os.RemoveAll` below a directory) -/
   wRemove : ∀ (L0 : GooseLocalGS etcdDistGF), letI : HeapGS HasLC.hasLC etcdDistGF := ⟨G, atCtx L0⟩;
     ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
@@ -191,7 +187,7 @@ theorem m1_walkHyps (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i 
   dis := fun cfg hcfg => WalU.walU_discard_spec
     (fun L0 => by letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L0⟩; intros; exact _root_.Perennial.EtcdGrove.walfs.wal.wp_Discard walSrvMr)
     (memberWalLoc (memberNameD d i)) L hL cfg hcfg.2
-  cr := fun cfg hcfg => WalU.walU_create_specL h.wWrite h.wRemove (memberWalLoc (memberNameD d i)) L hL cfg hcfg.2
+  cr := fun cfg hcfg => WalU.walU_create_specL h.wRemove (memberWalLoc (memberNameD d i)) L hL cfg hcfg.2
   rm := fun cfg hcfg => dataU.removeBackendDurably.wp_proof (memberDataNU c d bl i) (m1Img c d) _ 0 L cfg hcfg.1.symm
     (wp_removeBackendDurably (hG := ⟨G, atCtx L⟩))
   bb := fun cfg hcfg => by
@@ -320,8 +316,8 @@ end top
 
 /-- **Milestone 1's boot-only robustness theorem** (`etcd_bootonly_robust.spec`) from `M1Left` at every member: what
 is left is the laws still pending in the etcdserver Link (`advertiseMatchesCluster`, `bootClusterRows`,
-`bootstrapBackendMetaSnap`, raft's `ConfState.String`), the boot certificate (D5) and the two #92 model gaps of `os`
-(`File.Write` of no bytes, `RemoveAll` below a directory). -/
+`bootstrapBackendMetaSnap`, raft's `ConfState.String`), the boot certificate (D5) and the #92 model gap of `os`
+`RemoveAll` below a directory (`File.Write` of no bytes is proved over the extension's empty write). -/
 theorem etcd_bootonly_robust_m1 (h : M1LeftOpen) : etcd_bootonly_robust.spec :=
   etcd_bootonly_robust_m1Open (m1Open_of_left h)
 
