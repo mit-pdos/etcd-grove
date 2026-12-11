@@ -305,7 +305,9 @@ theorem newServer_law_bootOnly (R : ImgR etcdDistGF) (c : ClusterNames) (d : Dep
     · iExactEq Hcu; rfl
     isplitr
     · iExactEq Hclm; rfl
-    iExactEq Hsls'; rfl
+    isplitr
+    · iExactEq Hsls'; rfl
+    ipureintro; exact fun k _ => iuOf_sorted _ k
   iapply (hNS (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
       ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩ { c.γ with reg := γr } (memberIdD d i)
       (distCtxs d) ρ (env₀ γmv ⟨gst, gcr, slog, gnl⟩ rev (srvApi.kvNx ρ.rd)) (2 ^ 48 - 1)
