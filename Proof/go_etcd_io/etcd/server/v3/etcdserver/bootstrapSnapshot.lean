@@ -54,8 +54,10 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- **`err != nil` on any error** (`RemoveMatchFile`'s `err`): `i == nil` on an interface steps to
 `decide (i = nil)` for every `i`. Derived from Perennial's `go_eq_interface`, whose rule matches on
 both sides, so it does not step on a variable `i` (`CoreComparisonSemantics` has this rule for
-functions, not for interfaces: `notes/perennial-changes.md`). -/
-instance (priority := high) go_eq_interface_nil_r (elems : List go.InterfaceElem) (i : GoInterface) :
+functions, not for interfaces: `notes/perennial-changes.md`). Local (pending-callees, 2026-12-11): as a global
+instance of high priority it changed how `err == nil` steps in every module importing this one (the server Link's
+importers, `BootOnlyRobust.lean`). -/
+local instance (priority := high) go_eq_interface_nil_r (elems : List go.InterfaceElem) (i : GoInterface) :
     ⟦GoOp GoEquals (go.InterfaceType elems), (#i, #interface.nil)⟧ ⤳[under]
       #(decide (i = interface.nil)) := by
   have h := go.go_eq_interface (elems := elems) i interface.nil
