@@ -29,7 +29,7 @@ namespace Skel
 namespace WalU
 
 open Iris Iris.BI Iris.ProofMode Fs
-open Perennial.EtcdGrove.Robust (WalAbs)
+
 
 /-- The store's invariant is in the WAL's update mask. -/
 theorem walStoreUN_sub_walAuMask : (↑walStoreUN : CoPset) ⊆ WalFs.walAuMask := by
@@ -51,7 +51,7 @@ variable [sem : go.Semantics] [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.A
 
 /-- **The view of a store not handed** (`Exist`'s and `Unsaved`'s updates): the directory at the pinned incarnation
 `i` holds `o`, present as pinned (`p`), blank, clean when present; the representation back from the same view. -/
-theorem walRunRep_view (a : WalA GF) (i : Nat) (p : Bool) (w : WalAbs) :
+theorem walRunRep_view (a : WalA GF) (i : Nat) (p : Bool) (w : Perennial.EtcdGrove.Robust.WalAbs) :
     walRunRep a i p false w ⊢ (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
       iprop(∃ o : Option WalDur, WalFs.walDirIsI a.dir i o ∗
         ⌜o.isSome = p ∧ ∀ d, o = some d → walNoSaveD d⌝ ∗ (⌜o = none⌝ ∨ WalFs.walCleanI a.dir i) ∗
