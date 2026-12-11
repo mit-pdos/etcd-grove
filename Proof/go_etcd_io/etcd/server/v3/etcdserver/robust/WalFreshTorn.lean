@@ -245,7 +245,7 @@ theorem walTRows_view (a : WalA GF) (γnm γds : GName) (w : WalAbs) (i : Nat) (
       icases HplC with (#Hpl | #Hcl)
       · iexact Hpl
       icases WalFs.walCleanI_not_torn (W := a.W) a.dir i $$ Hcl with #Hnt
-      icases Hnt $$ Ht with %[]
+      iexfalso; iapply Hnt $$ Ht
     obtain ⟨hnd, hnm, hmd⟩ := hd
     obtain ⟨id', cid', hfc, hc, hp⟩ := walFilesFactsC_noSave hnd
     have hfc0 : walFilesFactsC id0 cid0 EtcdGrove.walFresh [] d :=

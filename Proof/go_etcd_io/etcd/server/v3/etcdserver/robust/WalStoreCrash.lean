@@ -509,7 +509,7 @@ theorem walPreOk_old (a : WalA GF) (H1 : List (WalOpG WalEnt)) :
   iintro (⟨%H0, #Hp0, %hH0⟩ | #Hnew) #Hst #Hp1
   · icases WalFs.walPreH_agree a.dir H1 H0 $$ Hp1 Hp0 with %e
     ipureintro; rw [e]; exact hH0
-  · icases WalFs.walPreNew_startIn a.dir H1 $$ Hnew Hst with %[]
+  · iexfalso; iapply WalFs.walPreNew_startIn a.dir H1 $$ Hnew Hst
 
 /-- (Area D) `walFilesK_nil_crash` as `walRepC`'s `[]` arm at the new generation. -/
 theorem walRepC_torn_crash (a : WalA GF) (W' : WalFs.WalGS GF) (md : WalMeta) :
@@ -595,7 +595,7 @@ theorem walUnn_crash_none (a : WalA GF) (W' : WalFs.WalGS GF) (i : Nat) (d : Wal
       have hk0 : k = 0 := Nat.le_zero.mp (Nat.le_trans hk (Nat.min_le_right _ _))
       exact ⟨rfl, hk0, hm, hs, Nat.min_zero _⟩
     ihave %hH1 : ⌜snapLone H1⌝ $$ [Ho]
-    · icases Ho with (%he | #Hold)
+    · icases Ho with (%he | ⟨#Hold, -⟩)
       · ipureintro
         rcases he with rfl | rfl
         · rw [hd.1]; exact snapLone_nil
