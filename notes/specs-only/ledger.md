@@ -35985,4 +35985,34 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   `LeaseGrant`'s path).
 - **Status:** read-only check (pg54); no Lean edited for it. 5e texts 1a and 1b (approved, #84 7597332174) applied in
   pg54 exactly; text 2 not applied (above).
-- **Decision:** pending (coordinator-E): the restart tie's text; text 2′.
+- **Decision:** coordinator-E, #84 7606839405: both approved. (1) `leaseTTLsMt` as written (the five places, `AEnv.mt`
+  in `srvRestAt`, apply's `Grant` post `⌜t = lease.grantTTL mt ttl⌝`, `grantTTL_idem`); E expects one claim-more row
+  (`bkRestAtNAL` in `bootstrap.wp_proofRestart`'s post), to be checked by the fingerprint walk before `bkRestAtNAL` is
+  edited (done pg55: ledger pg55); once it is in, (B)'s restart arms become possible. (2) Text 2′: `srvLessorEpoch`'s
+  primary arm takes the `xS3 ∧ ¬ leasesNoExpiry` guard; it is the first ¬leasesNoExpiry consumer.
+
+## 2026-12-11 pg55 (S8c): `gsInvK` and `realTimeLbKO` applied; `leaseTTLsMt`'s fingerprint walk (before any edit of `bkRestAtNAL`)
+
+- **Spec:** pg53's approved `gsInvK` (in `kvInv`'s body, beside `eoInvK`) and `realTimeLbKO`, applied exactly; with them
+  the field `LeaseTimeNames.go` (design `notes/lease-promise-ghost-s78.md` §2.2, approved with `grantedOnce`), which
+  `gsInvK`'s text names. And the walk E asked for before `leaseTTLsMt` (ledger pg54, approved #84 7606839405) is
+  conjoined in `bkRestAtNAL`. Not a `TopLevelRobustness` statement, `Link` hypothesis or axiom text.
+- **`gsInvK`'s commit (no new text):** `gsInvK_snoc γk L m τ0` mints, for a revocable grant of an id new to the log, its
+  stamp at `τ0` and its grant-once token's name (`token γt`, handed out in a wand); a repeated id keeps its stamp. The
+  thirteen commit sites (`ProposeOn`, `KVPropOff`) go through `eoGsInvK_snocK`, which stamps at `0` and drops the token:
+  the grant's commit step on `LeaseGrant`'s path (S8c's next, with `realTimeLbKO`) replaces it there with the client's
+  `τ0` and keeps the token. Nothing reads a stamp yet, so the `0` claims nothing.
+- **Fingerprint walk of `bkRestAtNAL`** (`tmp/fpwalk.py`, `tmp/fppath.py` on `tmp/pg24/tcb.json`): 3 axioms.
+  | axiom | path | side |
+  |---|---|---|
+  | `bootstrap.wp_proofRestart` | `bkRestAtNAL ← imageRestAt ← bootstrapRestartContract ← bootstrap.specRestart` | the contract it gives: **claim more** (E's expected row) |
+  | `etcd_dist.NewPeerHandler_dist.wp_proof` | `bkRestAtNAL ← imageRestAtOn ← dbImageOn ← srvImageOn ← srvImageM ← srvNet ← srvProcOk ← srvNetMember ← NewPeerHandler_dist.spec` | pre (`srvNetMember`): relies on more |
+  | `etcd_dist.Serve_dist.wp_proof` | `bkRestAtNAL ← imageRestAt ← srvDiskImageAt ← srvDiskImage ← srvDoneInv ← srvStopRight ← etcdstart.memberUpL ← Serve_dist.spec` | pre (`memberUpL`): relies on more |
+  Go evidence for the claim-more row (the restart's image has each lease at its grant's TTL): `mt` is the cluster's
+  (`LeaseTimeNames.mt`, each member's `lease.minTTLCfg`); the lessor writes `l.ttl` once, in `Grant` (raised to
+  `minLeaseTTL`: the translation `Code/go_etcd_io/etcd/server/v3/lease.lean:1180-1181`) and in `initAndRecover`
+  (`lpb.TTL` raised the same way: `:2964-2965`), and persists it with the lease (`persistTo`); `Renew`, `refresh` and
+  `Checkpoint` write `remainingTTL`/the expiry, never `ttl`. The Go file's line numbers at the fork's pin are still to
+  cite (the pinned source was not at hand in pg55).
+- **Status:** `gsInvK`/`realTimeLbKO` applied (pg55); `leaseTTLsMt` not yet applied.
+- **Decision:** (nothing new to rule: approved texts and E's requested walk.)

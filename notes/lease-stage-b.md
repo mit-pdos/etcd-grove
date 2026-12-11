@@ -3902,3 +3902,31 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   S9's.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` in the tree (the
   temporary one at `lessor__Promote.lean` toggled by text for the builds, off).
+
+## pg55 (2026-12-11, promise ghost session 55: S8c's `gsInvK` and `realTimeLbKO`; E's pg54 rulings; `bkRestAtNAL`'s walk)
+
+- **Read:** pg53, pg54, ledger pg53 (approved, #84 7606540027) and pg54. coordinator-E #84 7606839405: both pg54 items
+  approved (`leaseTTLsMt` as written; text 2′, `srvLessorEpoch`'s primary arm under the `xS3 ∧ ¬ leasesNoExpiry`
+  guard); recorded in ledger pg54's decision line.
+- **Done (approved texts, exact):** `LeaseTimeNames.go` (design §2.2; `SrvLink`'s countable instance follows);
+  `gsInvK` (`LeaseTimeInv.lean`) the last conjunct of `kvMainN`'s body (`… ∗ eoInvK γk L ∗ gsInvK γk L`), allocated
+  empty by `kvInvOn_alloc_boot`'s three callers (`gsInvK_init`; `kvInvOn_alloc` takes it as an argument);
+  `gsInvK_snoc` (a fresh revocable grant id: its stamp at `τ0` and its grant-once token, handed out; a repeated id
+  keeps its stamp), used at the thirteen commit sites through `eoGsInvK_snocK` (stamp `0`, token dropped, until the
+  grant's commit step on `LeaseGrant`'s path); `realTimeLbKO` (`LeaseTimeInv.lean`, persistent).
+- **Builds:** VM narrow green (`tmp/pg44/pg55-n5.log`); the cone against `2d566e38c1` (`tmp/pg44/pg55-c1.log`):
+  green (104 leaves); `etc/tier-check.py --check` ok (191 known).
+- **`leaseTTLsMt`'s walk** (asked by E before `bkRestAtNAL` is edited): 3 axioms, one claim-more row
+  (`bootstrap.wp_proofRestart`, the contract), two premise rows (`NewPeerHandler_dist`, `Serve_dist`); ledger pg55,
+  with the Go evidence (the fork's `lessor.go` line numbers still to cite).
+- **Not started (budget):** `leaseTTLsMt` (now approved: the five places, `AEnv.mt`, apply's `Grant` post,
+  `grantTTL_idem`); (B) for `ttlRec` (`LessorTimeNames.wt`, `lease.ttlRec`, `lessorTtlPin`, `srvWlt`, the three laws,
+  `Grant`'s TTL wand, `Renew`'s nil arm, the `GrantTtlEv` carrier); text 2′; the grant commit step (real stamp, the
+  token to `LeaseGrant`'s post), `LeaseGrant.spec`. Order for the next session: `leaseTTLsMt` first (it unblocks (B)'s
+  restart arms: `ttlTie` gains `ttlRec` for every live lease, so `NewLessor`'s recovery needs the backend wand, which
+  the server proves from it), then (B) whole, then text 2′.
+- **¬leasesNoExpiry consumers** (for E's statement packet): the first is `srvLessorEpoch`'s primary arm (text 2′,
+  approved #84 7606839405, not yet applied). The pass-throughs of the guarded record stay pg44's (`promote_finishQ`,
+  `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`, `ApplyLeasePrimary` (drops it)).
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` in the tree (the
+  temporary one at `lessor__Promote.lean` toggled by text for the builds, off).
