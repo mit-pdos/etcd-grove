@@ -291,13 +291,14 @@ theorem replicate_sep (P Q : IProp GF) (n : Nat) :
       [∗list] _x ∈ List.replicate n (), iprop(P ∗ Q) :=
   BigSepL.bigSepL_sep_eqv.2
 
-/-- A cluster member (`*membership.Member`), read-only, its peer URLs parsing (unit N4,
-2026-10-17: `membership.peerURLsOk`, the transport's `AddRemote` panics otherwise) and (D21 M2,
-2026-10-19) the directory's for its id (`dir`: the URLs serve that member). -/
+/-- A cluster member (`*membership.Member`), read-only, its peer URLs (D21 M2, 2026-10-19) the
+directory's for its id (`dir`: the URLs serve that member). (Unit N4, 2026-10-17, until 2026-12-11: also
+that they parse, the opaque `membership.peerURLsOk`, false for a host without a port and used by no proof;
+ledger "`membership.peerURLsOk` …".) -/
 def memberRO (dir : w64 → List GoString) (m : Loc) : IProp GF :=
   iprop(⌜m ≠ null⌝ ∗ ∃ (v : go_etcd_io.etcd.server.v3.etcdserver.api.membership.Member)
       (us : List GoString), m ↦□ v ∗ v.RaftAttributes'.PeerURLs' ↦*□ us ∗
-    ⌜membership.peerURLsOk us ∧ us = dir v.ID'⌝)
+    ⌜us = dir v.ID'⌝)
 
 instance memberRO_persistent (dir : w64 → List GoString) (m : Loc) :
     Persistent (memberRO (GF := GF) dir m) := by

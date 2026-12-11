@@ -1145,7 +1145,9 @@ membership_RaftCluster__Recover: membership_RaftCluster__UnsafeLoad membership_R
 membership_ValidateMaxLearnerConfig:
 schema_membershipBackend__MustCreateBackendBuckets+Fresh: backend__BatchTx batchTxBuffered__LockOutsideApply batchTxBuffered__UnsafeCreateBucket batchTxBuffered__Unlock schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket
 membership_RaftCluster__SetBackend+Fresh: schema_membershipBackend__MustCreateBackendBuckets+Fresh
-etcdserver_bootClusterRows: ?
+# (rows (C), 2026-12-11) proved from `bootGo.membersOk` once the opaque `membership.peerURLsOk` was deleted
+# (ledger "`membership.peerURLsOk` …"); no callees
+etcdserver_bootClusterRows:
 # (restart S3, D2 (b), 2026-11-11) the restarted raft storage (bootstrap.go), with its body, over
 # raft's storage methods: the restart contract's `memStorRestarted` is its post
 bootstrappedWAL__MemoryStorage: =srvApi_wp_NewMemoryStorage MemoryStorage__ApplySnapshot =srvApi_wp_MemSetHardState =srvApi_wp_MemAppend

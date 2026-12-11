@@ -58,6 +58,32 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-12-11: `membership.peerURLsOk` -- documented as "`types.NewURLs` succeeds", false for a host without a port; no consumer (deleted; rows (C), etcd-grove-d4 M1; branch `m1-rowsc/2026-12-11`)
+
+- **Spec.** The opaque `membership.peerURLsOk` (`Proof/.../etcdserver/api/membership/Defs.lean`), a conjunct of
+  `membersDirOk` and `memberDirIs` (`Proof/.../etcdserver/MembersDir.lean`) and `memberRO` (`InvBoot.lean`); through them
+  the open laws `bootClusterRows.spec`, `bootClusterRowsR.spec` (`Spec/.../etcdserver/bootClusterRows{,R}.lean`, `?` in
+  the server's link) and the posts of the four trust-boundary axioms `bootstrap.wp_proof_dist`, `wp_proofOne`,
+  `wp_proofRestart`, `wp_proofUnserved` (`bootOk`'s `Hmembers`, `memberRO`). Not rafthttp's `peerURLsOk Rh` (a
+  definition, unchanged). No `SpecPlan/` counterpart.
+- **Defect.** False as documented, and unused. Documented as "`types.NewURLs(us)` returns no error"; `NewURLs` needs
+  `net.SplitHostPort(u.Host)` to succeed, which a host without a port fails, while `bootGo.bootURLsPlain`
+  (`http.urlRootPlain`) admits one: at `U.initURLs k = [http://a]` the laws and the four axioms' posts assert a false
+  fact. Only the opacity kept it consistent. Nothing eliminates it: no proof unfolds or uses it, and no axiom takes it
+  as a premise (`NewServer`'s `AddPeer` loop takes the separate `netDirOk dir`, `types.plainPeerURL`).
+- **Evidence.** `client/pkg/types/urls.go:41-44` (`SplitHostPort` in `NewURLs`, whose error `NewURLs` replaces);
+  measured under go1.27.3 at the etcd fork `8b012706e4ed` (`/shared/tmp/zeldovich-proving-3/m1/goev/t/urls/main.go`,
+  output `urls.out`): `NewURLs(["http://a"])` fails with `URL address does not have the form "host:port": http://a`. Bootstrap never calls `NewURLs` on these strings (`server.go:149,160`: a `types.URLs`
+  literal). `/shared/tmp/zeldovich-proving-3/m1/BOUNDARY-PACKET.md`, section (C).
+- **Proposed change (as made).** Delete the opaque and its conjunct in `membersDirOk`, `memberDirIs`, `memberRO` and
+  the lemmas passing it along. `membersDirOk` then formalizes the developer invariant I-M without a parse claim (the
+  members are the boot members, under their own ids, ascending, with the directory's URLs). Every change weakens: the
+  four axioms' posts claim one conjunct less; the TCB loses the row `opaque membership.peerURLsOk`. `bootClusterRows.spec`
+  is then proved (`bootClusterRows.wp_proof`, from `bootGo.membersOk`: `ps_lt`, `memMap_isSome`, `memMap_some`,
+  `find?_id_of_nodup`). `bootClusterRowsR.spec` stays open: it does not say each recovered member is under its own id
+  (`membership.memIdsOk`), outside this change.
+- **Decision.** Accepted: the coordinator (packet section (C), recommendation "delete"), 2026-12-11.
+
 ## 2026-12-11: `wal.Create.spec` -- error arms with no witness, though `bootstrapNewWAL` panics on any `Create` error (new variant `wal.Create.specNE`, with `wal.Exist.specFree`, `wal.Exist.specCreateFree`; branch `d4-walcreate-noerr/2026-12-11`)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/wal/Create.lean`, `wal.Create.spec` (unchanged); new
