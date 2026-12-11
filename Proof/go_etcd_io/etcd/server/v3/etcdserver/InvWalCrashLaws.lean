@@ -12,6 +12,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvWalCrashPure
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvCrash
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReplaySeed
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WalBootSaved
 
 @[expose] public section
 
@@ -274,7 +275,7 @@ theorem rnDurK_crash_law_holds : rnDurK_crash.law (GF := GF) := by
     · inext; iright; iframe Hs Ha Ho Htn
     imodintro; iright; iunfold rnTakenK; iexact Htn
   iunfold rnDurBodyK at Hb
-  icases Hb with ⟨%vk, %σ, %Hs, %n, %fv, Hv, Hcm, Htn, Hr, Hhh, #Hsc, #Hsy, #Hhc, #Hlb, #Hbr, %Hp, Hraft⟩
+  icases Hb with ⟨%vk, %σ, %Hs, %n, %fv, Hv, Hcm, Htn, Hr, Hhh, #Hsc, #Hsy, #Hhc, #Hlb, #Hbr, %Hp, %Hbs, Hraft⟩
   obtain ⟨Hview, Hpo, Hho, Hrk⟩ := Hp
   have Hho0 := Hho
   obtain ⟨⟨-, -, Hcrh, Hhr, -, Hcm⟩, -⟩ := Hho0
@@ -293,6 +294,9 @@ theorem rnDurK_crash_law_holds : rnDurK_crash.law (GF := GF) := by
   ihave HΦ := HΦ $$ %σ'' %hrd2
   have hrf : walReadFacts σ'' :=
     walReadFacts_of_read hrd (walIdxLe_take Hhr.1 j) (Hhr.2 j hnj hjl)
+  -- (boot1p (1′)) the kept prefix's read past the bootstrap log
+  have hbs : id ∈ γn.cl.bootVoters → walHasSave (Hs.take j) → γn.cl.bootLen ≤ σ''.commit :=
+    fun hv hs => walBootSavedFrom_crash (Hbs hv) hnj hjl hrd hs
   -- the image's certificate
   ihave ⟨#Hcert, #Hsdur⟩ := walHistCertsK_snapCert γn.cl (γn.snapLoc id) νk.sd Hs n j σ'' hnj hjl hrd $$ Hhc
   -- (item 3, 2026-11-28) the crashed prefix's dangling snapshot records valid, for the crash image
@@ -304,6 +308,8 @@ theorem rnDurK_crash_law_holds : rnDurK_crash.law (GF := GF) := by
     iframe Hv Hcm Htn Hr Hhh Hsc Hsy Hhc Hlb Hbr
     isplitr
     · ipureintro; exact ⟨Hview, Hpo, Hho, Hrk⟩
+    isplitr
+    · ipureintro; exact Hbs
     iright; iframe Hcr Htk
   have hN : ↑srvClusterN ⊆ E := fun p hp => (Iris.Std.LawfulSet.mem_diff.1 (hE2 p hp)).1
   obtain ⟨v, pb⟩ := vk
@@ -318,8 +324,10 @@ theorem rnDurK_crash_law_holds : rnDurK_crash.law (GF := GF) := by
     ileft
     iexists v.S, σ'', l, Hs.take j
     iframe HΦ Hvac Hcert Hsdur Hdg Hl HrS
-    ipureintro
-    exact ⟨hS, Hla.1, Hla.2, hrf, hrd⟩
+    isplitr
+    · ipureintro
+      exact ⟨hS, Hla.1, Hla.2, hrf, hrd⟩
+    ipureintro; exact hbs
   | some p =>
     obtain ⟨v0, γb, pos⟩ := p
     dsimp only [durOf]
@@ -347,8 +355,10 @@ theorem rnDurK_crash_law_holds : rnDurK_crash.law (GF := GF) := by
       ileft
       iexists v.S, σ'', l, Hs.take j
       iframe HΦ Hvac Hcert Hsdur Hdg Hl' HrS
-      ipureintro
-      exact ⟨hok, Hla.1, Hla.2, hrf, hrd⟩
+      isplitr
+      · ipureintro
+        exact ⟨hok, Hla.1, Hla.2, hrf, hrd⟩
+      ipureintro; exact hbs
     · -- the image holds the state before it: a crash drops it
       rw [if_pos hjp] at hok
       imod nodeCrash γn.cl srvClusterN id νk.x E hN $$ Hcl Hcr Hct with Hvac
@@ -358,8 +368,10 @@ theorem rnDurK_crash_law_holds : rnDurK_crash.law (GF := GF) := by
       ileft
       iexists v0.S, σ'', l, Hs.take j
       iframe HΦ Hvac Hcert Hsdur Hdg Hl' HrS
-      ipureintro
-      exact ⟨hok, Hla.1, Hla.2, hrf, hrd⟩
+      isplitr
+      · ipureintro
+        exact ⟨hok, Hla.1, Hla.2, hrf, hrd⟩
+      ipureintro; exact hbs
 
 end defs
 

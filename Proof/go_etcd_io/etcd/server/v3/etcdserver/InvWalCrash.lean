@@ -60,6 +60,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WalApi
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalRecsH
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvRaftLog
 public import Perennial.Ghost.SavedProp
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WalBootSavedDefs
 
 @[expose] public section
 
@@ -533,6 +534,8 @@ def rnDurBodyK (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH GF) : I
     (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n) ∗ walHistCertsK γn.cl (γn.snapLoc id) νk.sd Hs n ∗ rnLogLbsK γn.cl vk ∗
     rnBaseRowK (γn.snapLoc id) vk.1 σ ∗
     ⌜ViewOk vk.1 σ ∧ PendOkK vk ∧ HistOkK vk Hs n ∧ HistReadsK vk.1 σ Hs⌝ ∗
+    -- (boot1p (1′), 2026-12-11) at a boot voter, the crash prefixes holding a `Save` commit past the bootstrap log
+    ⌜id ∈ γn.cl.bootVoters → walBootSavedFrom γn.cl.bootLen n Hs⌝ ∗
     ((raftState γn.cl id (durOf vk) ∗ rnPendK γn id νk.x vk) ∨ (crashed ∗ token νk.tk)))
 
 /-- **The crash-aware durability invariant** of the raft wrapper's WAL `h` for member `id` of the
@@ -631,6 +634,8 @@ abbrev rnDurK_alloc.law : Prop :=
     (Hs : WalHist) (n : Nat) (v : WalView),
     ViewOk v σ → σ.b ≤ v.l.length → v.pend = none → DurAgrees v.S v.l →
     HistOkK (v, none) Hs n → HistReads σ Hs →
+    -- (boot1p (1′)) at a boot voter, the crash prefixes holding a `Save` commit past the bootstrap log
+    (id ∈ γn.cl.bootVoters → walBootSavedFrom γn.cl.bootLen n Hs) →
     ⊢ walHistH h Hs true -∗ walSnapCert γn.cl σ -∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n) -∗
       walHistCertsK γn.cl (γn.snapLoc id) sd Hs n -∗ isCommittedLogLb γn.cl v.l -∗ raftState γn.cl id v.S ={⊤}=∗
       ∃ νk : WalNamesK GF, ⌜νk.x = x ∧ νk.sd = sd⌝ ∗ rnDurInvK γn id νk h ∗ rnWalViewK νk (v, none) ∗
@@ -652,6 +657,9 @@ abbrev rnDurK_save.law : Prop :=
     WalSaveStep v v' hs es → DurAgrees v.S v.l →
     (∀ e ∈ es, uint.nat e.Index' ≤ 2 ^ 61 - 1) → uint.nat v'.S.commit ≤ v'.S.last →
     uint.nat v.hs.Commit' ≤ uint.nat (phsNext v.hs hs).Commit' →
+    -- (boot1p (1′)) at a boot voter, the saved hard state commits past the bootstrap log (raft's
+    -- `readyEnterAt_bootCommit.law` at the batch's `Ready`)
+    (id ∈ γn.cl.bootVoters → γn.cl.bootLen ≤ uint.nat (phsNext v.hs hs).Commit') →
     ⊢ rnDurInvK γn id νk h -∗ rnWalViewK νk (v, none) -∗ isCommittedLogLb γn.cl v'.l -∗
       -- (R3-38) the batch's durable log committed through its commit (raft's `readyRest_durCommitted`)
       durCommitted γn.cl v'.S -∗
@@ -782,6 +790,8 @@ abbrev rnRestartAllocK.law : Prop :=
   ∀ (γn : SrvRaft) (id : w64) (x : CrashNames) (sd : w64 → IProp GF) (h : WalH GF) (σ : StorContents)
     (S : RaftState) (l₀ : List LogEntry),
     ViewOkB ⟨S, σ.hs, none, l₀⟩ σ →
+    -- (boot1p (1′)) at a boot voter, the restart's read commits past the bootstrap log
+    (id ∈ γn.cl.bootVoters → γn.cl.bootLen ≤ σ.commit) →
     ⊢ rnRestartWal γn.cl (γn.snapLoc id) h σ -∗ walSnapCert γn.cl σ -∗ walSnapDur sd σ -∗ isCommittedLogLb γn.cl l₀ -∗
       raftState γn.cl id S ={⊤}=∗
       ∃ νk : WalNamesK GF, ⌜νk.x = x ∧ νk.sd = sd ∧ νk.ν.h = h⌝ ∗ rnDurInvK γn id νk h ∗
@@ -837,7 +847,9 @@ abbrev rnDurK_crash.law : Prop :=
         raftState γn.cl id S ∗ nodeVacant γn.cl id ∗
         ⌜StorageHoldsHF S σ ∧ σ.b ≤ l.length ∧ DurAgrees S l ∧ walReadFacts σ ∧ walRead Hc = some σ⌝ ∗
         walSnapCert γn.cl σ ∗ walSnapDur νk.sd σ ∗ walDanglingValid γn.cl (γn.snapLoc id) Hc ∗
-        isCommittedLogLb γn.cl l) ∨
+        isCommittedLogLb γn.cl l ∗
+        -- (boot1p (1′)) at a boot voter, a kept prefix holding a `Save` reads past the bootstrap log
+        ⌜id ∈ γn.cl.bootVoters → walHasSave Hc → γn.cl.bootLen ≤ σ.commit⌝) ∨
       rnTakenK νk)
 
 end defs

@@ -22,6 +22,7 @@ commit never decreases, so the `prevHardSt` after each `Ready` commits at least 
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvWalCrashPure
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WalBootSavedDefs
 
 @[expose] public section
 
@@ -36,14 +37,6 @@ open go_etcd_io.raft.v3
 
 section pure
 variable [GooseExts]
-
-/-- **`H` holds a `Save` record** (of any hard state, any entries). -/
-def walHasSave (H : WalHist) : Prop := ∃ (h : HardStateM) (es : List EntryM), WalOpG.save h es ∈ H
-
-/-- **Every prefix of `H` holding a `Save` has its last saved hard state's commit at least `b`** (see the file
-header). -/
-def walBootSaved (b : Nat) (H : WalHist) : Prop :=
-  ∀ j, j ≤ H.length → walHasSave (H.take j) → b ≤ uint.nat (walLastHS (H.take j)).Commit'
 
 theorem walBootSaved_nil (b : Nat) : walBootSaved b [] := by
   intro j _ ⟨h, es, hm⟩
@@ -183,11 +176,6 @@ theorem walBootSaved_catchUpB {b : Nat} {H : WalHist} {σ : StorContents} {m : S
   omega
 
 /-! ## From a synced mark on (the crash-aware durability's form, as `CrashReadsHold`) -/
-
-/-- **`walBootSaved` for the prefixes a crash may keep** (from the synced mark `n` on): what `rnDurInvK`'s body keeps
-(a restart allocates it at `n = |Hs|` from the read alone, `walBootSavedFrom_restart`). -/
-def walBootSavedFrom (b n : Nat) (H : WalHist) : Prop :=
-  ∀ j, n ≤ j → j ≤ H.length → walHasSave (H.take j) → b ≤ uint.nat (walLastHS (H.take j)).Commit'
 
 theorem walBootSaved_from {b : Nat} {H : WalHist} (hb : walBootSaved b H) (n : Nat) : walBootSavedFrom b n H :=
   fun j _ hj hs => hb j hj hs
