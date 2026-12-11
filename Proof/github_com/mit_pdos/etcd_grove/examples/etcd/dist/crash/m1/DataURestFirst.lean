@@ -33,12 +33,12 @@ variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go.BasicIntoValInj]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 
 /-- **The empty data directory of a first start, on the machine** (`RD0` of `facade_restFirst.law`; the files' part of
-the start's share): the data directory a root `jd` of the roots, its names settled, holding nothing but possibly a
+the start's share): at the machine's roots `R` (existential, `ServerStart`'s), the data directory a root `jd` of them, its names settled, holding nothing but possibly a
 leftover `.touch` probe, with the whole claim on it. -/
 def RD0U (c : DataNU) (L : GooseLocalGS GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
-  iprop(∃ (jd : Ino) (h : NamesH),
-    ⌜(c.dd, jd) ∈ c.R ∧ namesSettled jd h ∧ namesIn h [go!".touch", go!"member"] ∧
+  iprop(∃ (R : Roots) (jd : Ino) (h : NamesH),
+    ⌜(c.dd, jd) ∈ R ∧ namesSettled jd h ∧ namesIn h [go!".touch", go!"member"] ∧
       h.cur !! go!"member" = none⌝ ∗
     touchLeft h ∗ osNames (L := Robust.atCtxD L) jd (.except []) (DFrac.own 1) h)
 
@@ -50,7 +50,7 @@ theorem restFirstU (c : DataNU) (L : GooseLocalGS GF) :
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro H0 Ht Ha
   iunfold RD0U at H0
-  icases H0 with ⟨%jd, %h, %hp, Htl, Hn⟩
+  icases H0 with ⟨%R, %jd, %h, %hp, Htl, Hn⟩
   obtain ⟨hR, hset, hin, hm⟩ := hp
   imod idPfxInv_alloc c.gen c.pfx ⊤ $$ Ht with #Hpi
   imodintro
@@ -61,7 +61,8 @@ theorem restFirstU (c : DataNU) (L : GooseLocalGS GF) :
     intro D hD
     simp [DA.fresh] at hD
   isplitl [Htl Hn Ha]
-  · iunfold Robust.dataIdleFresh
+  · iexists R
+    iunfold Robust.dataIdleFresh
     iexists jd, h, false
     isplitr; · ipureintro; exact ⟨hR, hset⟩
     isplitr; · ipureintro; exact hin
@@ -69,7 +70,7 @@ theorem restFirstU (c : DataNU) (L : GooseLocalGS GF) :
     ileft
     iframe Hn
     isplitr; · ipureintro; exact ⟨hm, rfl, rfl⟩
-    have e : c.toN.γd = c.γsd := rfl
+    have e : (c.toN R).γd = c.γsd := rfl
     rw [e]
     iexact Ha
   · iexact Hpi

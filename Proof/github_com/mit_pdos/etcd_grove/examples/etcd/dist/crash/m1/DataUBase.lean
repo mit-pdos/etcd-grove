@@ -57,19 +57,22 @@ structure DataGU where
   γgout : GName
   γct : GName
   γfin : GName
+  R : Fs.Roots
 
 /-- The names as a list (for their encoding). -/
 def DataGU.toList (g : DataGU) : List GName :=
   [g.γt, g.γpre, g.γk, g.γv, g.γdr, g.γps, g.γpr, g.γpk, g.γgic, g.γgout, g.γct, g.γfin]
 
-theorem DataGU.toList_inj {g g' : DataGU} (h : g.toList = g'.toList) : g = g' := by
+theorem DataGU.toList_inj {g g' : DataGU} (h : g.toList = g'.toList) (hR : g.R = g'.R) : g = g' := by
   cases g; cases g'; simp_all [DataGU.toList]
 
 /-- The names' code (a natural number, injective). -/
-def DataGU.code (g : DataGU) : Nat := (Pos.Countable.encode g.toList).toNat
+def DataGU.code (g : DataGU) : Nat := (Pos.Countable.encode (g.toList, g.R)).toNat
 
-theorem DataGU.code_inj {g g' : DataGU} (h : g.code = g'.code) : g = g' :=
-  DataGU.toList_inj (Pos.encode_inj (Pos.Pos_toNat_inj h))
+theorem DataGU.code_inj {g g' : DataGU} (h : g.code = g'.code) : g = g' := by
+  have h' := Pos.encode_inj (Pos.Pos_toNat_inj h)
+  simp only [Prod.mk.injEq] at h'
+  exact DataGU.toList_inj h'.1 h'.2
 
 /-- `2^k * (2c + 1)`: every positive number in exactly one way. -/
 def gnEnc (c k : Nat) : Nat := 2 ^ k * (2 * c + 1)

@@ -38,19 +38,19 @@ namespace Skel
 open Iris Iris.BI Iris.ProofMode Fs backend
 
 /-- **The member's data names, fixed for its life** (realization parameters; `server/config/config.go:300-352`): the
-file system's roots `R` (the WAL root `rw` among them, outside the region), the data directory `dd`, the snapshot
+WAL root's path `rw` (outside the region), the data directory `dd`, the snapshot
 directory's saved-indices map `γsd` (raft's snapshot map's authority, `snapDir_init`'s), and the request-id prefix's
 names (`gen`, `pfx`: `idPfxInv`, decision R1). -/
 structure DataNU where
-  R : Roots
   rw : GoString
   dd : GoString
   γsd : GName
   gen : GName
   pfx : w64
 
-/-- `dataIdleFresh`'s names: the life-long overlay names it does not read (`γf`, `γix`, `γrm`) at 0. -/
-def DataNU.toN (c : DataNU) : Robust.DataN := ⟨c.R, c.rw, c.dd, c.γsd, 0, 0, 0⟩
+/-- `dataIdleFresh`'s names at the file system's roots `R` (the machine's, `ServerStart`'s: existential in `RestDU`,
+the generation's in the store, `DataGU.R`): the life-long overlay names it does not read (`γf`, `γix`, `γrm`) at 0. -/
+def DataNU.toN (c : DataNU) (R : Roots) : Robust.DataN := ⟨R, c.rw, c.dd, c.γsd, 0, 0, 0⟩
 
 section clImg
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
@@ -98,10 +98,11 @@ variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.b
 variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go.BasicIntoValInj]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 
-/-- **The data directory at rest in generation `L`** (row D1's `RestD`; see the header). -/
+/-- **The data directory at rest in generation `L`** (row D1's `RestD`; see the header), at the machine's roots `R`
+(existential: the start state's, `ServerStart`, not known when the realization is chosen). -/
 def RestDU (c : DataNU) (L : GooseLocalGS GF) (d : DA) : IProp GF :=
   iprop(⌜d.pend = .none ∧ d.snaps = ∅ ∧ d.ren = .none ∧ ∀ D, d.db = some D → bootStageB D⌝ ∗
-    Robust.dataIdleFresh L c.toN (clImgU (GF := GF)) d.db ∗
+    (∃ R : Roots, Robust.dataIdleFresh L (c.toN R) (clImgU (GF := GF)) d.db) ∗
     idPfxInv (hG := ⟨G, Robust.atCtxD L⟩) c.gen c.pfx)
 
 /-- **The pre-handover token** (row D1's `PreD`, C13; `FreshSpecs.preT`). -/
