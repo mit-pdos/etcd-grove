@@ -31722,3 +31722,23 @@ pass at fork `ffcd2bf`).
   `threadBound GF ≤ backend.rdPoolN`, `Hbnd` at its call), the core's tail calls `Finalize` at `true` and reads the
   conf state by a twin of `bootRestartG.confState_wp` without the pooling.
 - **Decision:** approved, coordinator-E #84 7605433117 ((ii), with no variant spec).
+
+### 2026-12-10 — the constructor's post with the tracked buckets idle: `newPostKMIn` (4(b) G1 (i), N′)
+
+- **Spec:** the posts of `backend.New.spec`, `backend.newBackend.spec`, `storage.newBackend.spec`,
+  `storage.OpenBackend.spec` (proved specs), and `bootstrapBackend.specRestartAtM`'s kept disjunct (a proved spec).
+  `newPostKM`, `bootOk` and every axiom row unchanged: the run-19 axiom walk (`/shared/tmp/ps2/s0/4b-round19.md` (d))
+  finds no axiom reaching these four posts or `specRestartAtM`. Recorded before the edit.
+- **Defect:** catch-up's case (B) (the robust core's A4) lends the members buckets' tracked part to
+  `buildConfStateFromV3store` before `Finalize`, and must give it back idle; `specRestartAtM`'s kept backend carried
+  `rbOwn` (some pending flags), which loses the constructor's knowledge that nothing is pending (`New` sets every flag
+  `false`, NewAlloc.lean). E's narrow form (idleness in `specRestartAtM`'s post alone) is unprovable: it is lost in
+  the four producer posts above.
+- **Evidence:** `/shared/tmp/ps2/s0/4b-round19.md` (a) and its "N′" section; `/shared/tmp/ps2/s0/4b-sweep19.md` G1.
+- **Change:** new `backend.newPostKMIn` (InvNew.lean): `newPostKM`'s body with `rbOwnIn γ (fun _ => True)` in
+  place of `rbOwn`, and `backend.newPostKMIn_KM : newPostKMIn … ⊢ newPostKM …` (by `rbOwnIn_part`); every consumer
+  that needs the old form goes through that lemma, so the two cannot drift. The four posts give `newPostKMIn`;
+  `specRestartAtM`'s kept disjunct gives `bootBackendNewMIn` (new, `bootBackendNewM` over `newPostKMIn`), which
+  `bootRestartG.walMid`'s pre takes (the recovered disjunct keeps `bootBackendNewM`). Claims more on proved posts
+  only.
+- **Decision:** approved, coordinator-E #84 7605822332 (N′).
