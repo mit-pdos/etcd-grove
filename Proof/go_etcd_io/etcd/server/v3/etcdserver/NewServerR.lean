@@ -1808,9 +1808,7 @@ theorem NewServer.wp_proofRG
   -- `for _, m := range b.cluster.cl.Members() { … tr.AddPeer(…) }`: (D21 M2) the members'
   -- records, each naming its member's own URLs (`bootOk`'s `Hmembers`, the directory `dir`)
   -- (2026-12-11) of the apply thread's members (`Hmem`), the recovered ones, the directory's (`Hmembers`)
-  ihave %HmdB : iprop(⌜membersDirOk (restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) L).mem
-      (ps.take (min (uint.nat i) γ.boot.length)) dir⌝ : IProp GF) $$ []
-  · iexact Hmembers
+  ihave %HmdB := Hmembers
   ihave #Hmbpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership $$ []
   · iPkgInit
   wp_apply (members_wp_dir hMem bc.cl' _ _ dir HmdB) $$ [Hmem]
@@ -3278,7 +3276,7 @@ theorem NewServer.wp_proofRG
         isplitr
         · -- (2026-12-11) the apply thread's members at the start: the recovered ones
           ipureintro
-          first | exact HmdB | (simp only [restModel_nil, restBoot]; exact HmdB) | skip
+          rw [Hc0, hpre, List.nil_append]; exact HmdB
         ipureintro
         refine ⟨Hdirok, Hdirps.1, fun f hf => ?_⟩
         try rw [hργ] at hf

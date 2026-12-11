@@ -913,6 +913,11 @@ theorem EtcdServer.apply.wp_proofOn
         icases HRS with ⟨HRS, Hclh⟩
         ihave ⟨%f, %Hfbt, HRS, HLt, #HGI, #HRq, HEv⟩ := srvRestMB_open E γr (A ++ ms.take (sint.nat j)) $$ HRS
         have hmm := restModel_members γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ (A ++ ms.take (sint.nat j)))
+        -- (2026-12-11) `ccMembRes` at the leased rest state's members (the same)
+        ihave Hmr := ccMembRes_mono _ _ _ _ _ _ (apply.restLeasesWith f (srvIds E (appliedTableM γr
+            (A ++ ms.take (sint.nat j))).ids) (restModel γr.kv.c0 γr.raft.raft.boot
+            (γr.raft.pre ++ (A ++ ms.take (sint.nat j))))).mem
+          (fun ps dir hd => by rw [apply.restLeasesWith_mem]; exact hd) $$ Hmr
         wp_apply (hACC s cc_ptr ep cm csl ci ua E (srvApi.srvChan γ ρ.lw) ρ.raft
           iprop(applyThread γ (stLoaded γ st') ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
             applyBackend γ ci b ∗ lendHalf ρ.lw false ∗

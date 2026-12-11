@@ -301,7 +301,7 @@ theorem membersDirOk_restReplay (γr : ReadNames) (rp : RestartPt) (G : List Ent
         simp only [Option.map_some, Option.some.injEq] at hk'
         subst hk'
         obtain ⟨h1, h2⟩ := gK_id_peer (G.drop rp.b) k mm0
-        exact ⟨mm0, h0, h1, h2⟩
+        exact ⟨mm0, by first | rfl | exact h0, h1, h2⟩
 
 /-- (B6′, 2026-12-04) The replay keeps the members' peer URLs (attribute writes only,
 `foldMem_peerURLs`). -/
