@@ -431,11 +431,11 @@ abbrev memBootFK.law (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Serv
       £ 1 -∗
       -- (#92 7607355847, P1) the stores, the WAL area and the member invariant at `n`, persistent (the boot's `keep`
       -- names them), for the custody's `.fresh` arm (`compK`'s `compKCtx`)
-      Perennial.EtcdGrove.Robust.isDataStore N.c P.cl n.g γt -∗
+      Perennial.EtcdGrove.Robust.isDataStore N.c (P.cl.at N.γkb) n.g γt -∗
       Perennial.EtcdGrove.Robust.walStore (L := atCtx L) Perennial.EtcdGrove.Robust.walStoreN n.γw
         (fun w' => iprop(walRepR n.a n.γk n.γhw n.γhw2 n.γnm n.γds w' ∗ compWalLife N.γwf n.γbn n.γpn n.g.γwt w')) (token (GF := etcdDistGF) γtw) -∗
       Perennial.EtcdGrove.Robust.walAreaInv n.a -∗
-      memberInvR (compX C id N.c n.g n.γrl) P.cl.C N.γwf N.c.γf γtm n.γnm n.γhw n.γds
+      memberInvR (compX C id N.c n.g n.γrl) P.cl.C ((P.cl.at N.γkb).KBnone) (P.cl.KBshot N.γkb) N.γwf N.c.γf γtm n.γnm n.γhw n.γds
       ={⊤ \ ↑memberRobustN}=∗
       ∃ γs : GName, P.srvK L N { n with γs := γs } ∗ token (GF := etcdDistGF) γs ∗
         P.dirC L N { n with γs := γs } ρ (.fresh C.ctxs))
@@ -633,7 +633,7 @@ theorem I_comp_boot_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
   let n0 : CompRN etcdDistGF := ⟨a, γw, γk, γhw, γhw2, γnm, γds, o0, g, γw, γbn, γpn, γrl⟩
   -- (S0a) the slot allocation's credit, from the boot's £ 4
   icases (lc_split (n := 1) (m := 3)).1 $$ Hlc4 with ⟨Hl1, -⟩
-  ihave #Hmi' : memberInvR (compX C id N.c n0.g n0.γrl) P.cl.C N.γwf N.c.γf γtm n0.γnm n0.γhw n0.γds $$ [Hmi]
+  ihave #Hmi' : memberInvR (compX C id N.c n0.g n0.γrl) P.cl.C ((P.cl.at N.γkb).KBnone) (P.cl.KBshot N.γkb) N.γwf N.c.γf γtm n0.γnm n0.γhw n0.γds $$ [Hmi]
   · iExactEq Hmi; rfl
   imod (hMF L N n0 ρ γm w d γt γtw γtm hdd hρ.1 hρ.2.1 hρ.2.2 hpend hsl) $$ Htie' Hak Hnb Hnv Hreg Hrw Hdc Hub Hhq Hhq2
       Hrl Hl1 [] [] [] Hmi'

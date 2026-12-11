@@ -127,9 +127,9 @@ theorem specCaseComp_lentFresh (L : GooseLocalGS etcdDistGF)
     (hSD : btfSnapDirF.law L S RD Qs)
     (C : MemberCl) (id0 : w64) (dd0 : GoString) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
     (hwalA : ∀ a : WalA etcdDistGF, (a.r, a.jr) ∈ a.R → a.dir = srvWalDirOf dd0 → walA L a)
-    (N : CompN) (cl : DataCl etcdDistGF)
+    (N : CompN) (cl : DataClF etcdDistGF)
     -- (#92 P13) the open's certificate law at the member's client and cluster (`btfIcF_of_client`)
-    (hIc : btfIcF.law L S cl C.γ.cl)
+    (hIc : btfIcF.law L S (cl.at N.γkb) C.γ.cl)
     -- (#92 P20) the client's pre-birth class contains the pre-images (`btfPreCreate_of_eq` at M5's)
     (hPCi : ∀ D, Perennial.EtcdGrove.bkImage.bkPreImage D → cl.C.preCreate D)
     (n : CompRN etcdDistGF) (rows : ImgRowsK etcdDistGF)
@@ -170,9 +170,11 @@ theorem specCaseComp_lentFresh (L : GooseLocalGS etcdDistGF)
   obtain ⟨Hγn1, Hγn2, Hdirok, Hrdirs⟩ := hn
   have Hγn : γn.N = srvNet γ ∧ γn.dir = dir := ⟨Hγn1, Hγn2⟩
   -- the member fact at the store's payload (`memberInvX`, the data side's `Pm`), and `Create`'s accessor
-  ihave #Hpmx : memberInvX (compWalLife N.γwf n.γbn n.γpn n.g.γwt) cl.C N.c n.g n.γnm n.γhw n.γds $$ []
+  ihave #Hpmx : memberInvX (compWalLife N.γwf n.γbn n.γpn n.g.γwt) (cl.at N.γkb) N.c n.g n.γnm n.γhw n.γds $$ []
   · iunfold memberInvX
-    iexists C, id, N.γwf, γtm, n.γrl
+    iexists C, id, N.γwf, γtm, n.γrl, cl.KBshot N.γkb
+    isplitr
+    · ipureintro; exact ⟨cl.hKSt N.γkb, cl.KBreset N.γkb⟩
     isplitr
     · ipureintro; rw [hbn, hpn]
     iexact Hmi
@@ -198,13 +200,13 @@ theorem specCaseComp_lentFresh (L : GooseLocalGS etcdDistGF)
           ghostVar (s0PhN n.γs) (1 : Qp).half (S0Ph.fresh x))
       Qb := fun i0 h => iprop(⌜h.toWalA = n.a⌝ ∗
           walCreatedS n.γw n.γhw h (walMetaEnc id (bootGo.cid U cfg.InitialClusterToken')) ∗
-          (∃ d' : DataAbs, S.Qk cfg N.c cl n.g γt d' i0) ∗ S.Fr cfg N.c cl n.g γt ∗
+          (∃ d' : DataAbs, S.Qk cfg N.c (cl.at N.γkb) n.g γt d' i0) ∗ S.Fr cfg N.c (cl.at N.γkb) n.g γt ∗
           ghostVar (s0PhN n.γs) (1 : Qp).half (S0Ph.fresh x))
       Eb := iprop(True)
       x := x
       Qr := fun h => s0PhL L n x h
       Qa := fun _ νk => iprop(rnWalViewKF νk rnViewK0 true ∗ s0SW' C id walA L n.γs)
-      Qk := fun i0 h => iprop((∃ d' : DataAbs, S.Qk cfg N.c cl n.g γt d' i0) ∗ S.Fr cfg N.c cl n.g γt ∗
+      Qk := fun i0 h => iprop((∃ d' : DataAbs, S.Qk cfg N.c (cl.at N.γkb) n.g γt d' i0) ∗ S.Fr cfg N.c (cl.at N.γkb) n.g γt ∗
           walHdlS n.γhw h ∗ ⌜h.toWalA = n.a⌝)
       RD := RD
       Qs := fun i0 h => iprop(Qs i0 h ∗ walHdlS n.γhw h ∗ ⌜h.toWalA = n.a⌝) }
@@ -219,7 +221,7 @@ theorem specCaseComp_lentFresh (L : GooseLocalGS etcdDistGF)
       HIr⟩ HΦ'
     iunfold bootFirstS at Hbf
     ihave Htr := Hbf $$ %n.a %(compWalLife N.γwf n.γbn n.γpn n.g.γwt) %n.γw %n.γk %n.γhw %n.γhw2 %n.γnm %n.γds %γtw
-      %w %N.c %cl %n.g %γt %Lk %Ir
+      %w %N.c %(cl.at N.γkb) %n.g %γt %Lk %Ir
     ispecialize Htr $$ %(⟨hc.1, hc.2.1, hc.2.2.1, hc.2.2.2, hidr, hune, hplain, hfips, hinit, hvs, hbl, hmb,
       Nat.le_trans Hbnd (by decide), Nat.le_trans Hrb (by decide), hidg, hcs, hdirg, hadir, Hdwd, hNdd,
       fun _ => inferInstance, hext, hjd, hsl, hPCi⟩)
@@ -251,7 +253,7 @@ theorem specCaseComp_lentFresh (L : GooseLocalGS etcdDistGF)
   · iintro %i0 %h HQb
     simp only [K, walCreatedS]
     icases HQb with ⟨%hh, ⟨#Hhs, -⟩, Hqk, Hfr, Hph⟩
-    ihave Hlnd := compLend C id walA L N n cl.C γtm γtw γ x h (fun _ => iprop(True)) hcl (hwalA n.a harR hadir) hh
+    ihave Hlnd := compLend C id walA L N n cl.C ((cl.at N.γkb).KBnone) (cl.KBshot N.γkb) γtm γtw γ x h (fun _ => iprop(True)) hcl (hwalA n.a harR hadir) hh
       $$ Hsk Hmi Hws [Hph]
     · unfold s0PhL; iframe Hph Hhs
     imodintro
@@ -265,7 +267,7 @@ theorem specCaseComp_lentFresh (L : GooseLocalGS etcdDistGF)
   · iintro %i0 %h ⟨Hdh, HQk⟩
     simp only [K]
     icases HQk with ⟨⟨%d', Hqk⟩, Hfr, #Hhs, %hh⟩
-    imod (hSD cfg N.c cl n.g γt d' i0 h hNdd) $$ [Hdh Hqk Hfr] with ⟨Hso, Hsf, Hgm, Hrd, Hqs⟩
+    imod (hSD cfg N.c (cl.at N.γkb) n.g γt d' i0 h hNdd) $$ [Hdh Hqk Hfr] with ⟨Hso, Hsf, Hgm, Hrd, Hqs⟩
     · iframe Hdh Hqk Hfr
     imodintro
     iframe Hso Hsf Hgm Hrd Hqs Hhs

@@ -153,7 +153,7 @@ abbrev memBootR.law (RP : RestartP) (C : MemberCl) (cfg : go_etcd_io.etcd.server
       walSaved N.γwf md -∗ dataBorn N.c.γf -∗ RP.Wc n.a n.γk n.γhw n.γhw2 n.γw n.o w -∗ RP.Dc N.c n.g γt d -∗
       -- (#92 7607355847, P1) the two stores and the WAL area, persistent, for the custody's `.crashed` arm
       -- (`compKCtx`), which names them beside the member invariant and the slot this law allocates
-      isDataStore N.c P.cl n.g γt -∗
+      isDataStore N.c (P.cl.at N.γkb) n.g γt -∗
       walStore (L := atCtx L) walStoreN n.γw (fun w' => iprop(RP.Rw L n.a n.γk n.γhw n.γhw2 n.γnm n.γds w' ∗
         compWalLife N.γwf n.γbn n.γpn n.g.γwt w')) (token (GF := etcdDistGF) γtw) -∗
       Perennial.EtcdGrove.Robust.walAreaInv n.a -∗ £ 2 -∗
@@ -425,22 +425,23 @@ branch takes the two stores at the names code's WAL witness `walRWF n.γw …` i
 member invariant and the slot at `n` (`compLend`), and (D4) the writer `SW n.γs` alone cannot pin the slot to `n`. All
 persistent: the producers (`memBootFK_compPK`, `memBootR.law`'s output) hold them in `keep` and duplicate them (the slot
 is persistent at the instance, `s0SrvK`; `memBootFK_compPK` takes that as `hSKp`). -/
-def compKCtx (C : MemberCl) (id : w64) (N : CompN) (cl : DataCl GF) (n : CompRN GF)
+def compKCtx (C : MemberCl) (id : w64) (N : CompN) (cl : DataClF GF) (n : CompRN GF)
     (srvK : CompN → CompRN GF → IProp GF) : IProp GF :=
   -- (#92 P8 extension, 7608547864) the data store's snapshot map is the member's at `C.γ` (`compDiskI`'s), at both arms
-  iprop(⌜C.γ.snapLoc id = some N.c.γd⌝ ∗ ∃ γt γtw γtm : GName, isDataStore N.c cl n.g γt ∗
+  iprop(⌜C.γ.snapLoc id = some N.c.γd⌝ ∗ ∃ γt γtw γtm : GName, isDataStore N.c (cl.at N.γkb) n.g γt ∗
     walStore (L := hG.goose_localGS) walStoreN n.γw (fun w => iprop(Perennial.EtcdGrove.Robust.walRepR n.a n.γk n.γhw
         n.γhw2 n.γnm n.γds w ∗ compWalLife N.γwf n.γbn n.γpn n.g.γwt w)) (token γtw) ∗
     Perennial.EtcdGrove.Robust.walAreaInv n.a ∗
-    memberInvR (compX C id N.c n.g n.γrl) cl.C N.γwf N.c.γf γtm n.γnm n.γhw n.γds ∗
+    memberInvR (compX C id N.c n.g n.γrl) cl.C ((cl.at N.γkb).KBnone) (cl.KBshot N.γkb) N.γwf N.c.γf γtm n.γnm
+      n.γhw n.γds ∗
     srvK N n)
 
 /-- `memberInvR` is an invariant. -/
 instance memberInvR_persistent_compK (X : CompExports GF) (Cc : Perennial.EtcdGrove.Robust.CoupleCtx)
-    (γw γd γt γnm γhw γds : GName) : Persistent (memberInvR X Cc γw γd γt γnm γhw γds) := by
+    (KBn KBs : IProp GF) (γw γd γt γnm γhw γds : GName) : Persistent (memberInvR X Cc KBn KBs γw γd γt γnm γhw γds) := by
   unfold memberInvR; infer_instance
 
-instance compKCtx_persistent (C : MemberCl) (id : w64) (N : CompN) (cl : DataCl GF) (n : CompRN GF)
+instance compKCtx_persistent (C : MemberCl) (id : w64) (N : CompN) (cl : DataClF GF) (n : CompRN GF)
     (srvK : CompN → CompRN GF → IProp GF) [hK : Persistent (srvK N n)] :
     Persistent (compKCtx C id N cl n srvK) := by
   unfold compKCtx; infer_instance
@@ -505,7 +506,7 @@ in every generation's names.
 `cl` and the keep slot `srvK`**, and each live `dir` arm (`.crashed`, `.fresh`) ends with `compKCtx C id N cl n srvK`:
 the stores, the WAL area, the member invariant and the slot at `n` (D1, D4: `NewServer`'s component case had no view of
 them at `n`). -/
-def compK (C : MemberCl) (N : CompN) (cl : DataCl GF) (n : CompRN GF) (srvK : CompN → CompRN GF → IProp GF)
+def compK (C : MemberCl) (N : CompN) (cl : DataClF GF) (n : CompRN GF) (srvK : CompN → CompRN GF → IProp GF)
     (rows : ImgRowsK GF)
     (Bt : IProp GF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs → SrvRaft → w64 → Nat →
       (w64 → List GoString) → DirImage → IProp GF)
