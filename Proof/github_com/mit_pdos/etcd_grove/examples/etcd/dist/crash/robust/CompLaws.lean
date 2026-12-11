@@ -405,6 +405,8 @@ abbrev memBootFK.law (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Serv
     (d : DataAbs) (γt γtw γtm : GName),
     N.c.dd = cfg.DataDir' → memberNmOk C.γk ρ → ρ.rd.raft = ⟨{ C.γ with reg := r }, [], W64 0⟩ →
     ρ.rd.kv.au = false → d.pend = none →
+    -- (#92 P8 extension, 7608547864) the data store's snapshot map is the member's (`compKCtx`'s, `hsl` at the boot)
+    C.γ.snapLoc id = some N.c.γd →
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
     (⊢ (⌜d.db = none ∨ ∃ D, d.db = some D ∧ Perennial.EtcdGrove.bkImage.bkPreImage D⌝ ∨
           -- (#92 H7-gnm, fix (A), applied by H7 2026-12-09) the WAL disjunct: the store's named mark (`walBootF`
@@ -624,7 +626,7 @@ theorem I_comp_boot_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
   icases (lc_split (n := 1) (m := 3)).1 $$ Hlc4 with ⟨Hl1, -⟩
   ihave #Hmi' : memberInvR (compX C id N.c n0.g n0.γrl) P.cl.C N.γwf N.c.γf γtm n0.γnm n0.γhw n0.γds $$ [Hmi]
   · iExactEq Hmi; rfl
-  imod (hMF L N n0 ρ γm w d γt γtw γtm hdd hρ.1 hρ.2.1 hρ.2.2 hpend) $$ Htie' Hak Hnb Hnv Hreg Hrw Hdc Hub Hhq Hhq2
+  imod (hMF L N n0 ρ γm w d γt γtw γtm hdd hρ.1 hρ.2.1 hρ.2.2 hpend hsl) $$ Htie' Hak Hnb Hnv Hreg Hrw Hdc Hub Hhq Hhq2
       Hrl Hl1 [] [] [] Hmi'
     with ⟨%γs, Hsk, Hts, Hdir⟩
   · iExactEq Hdst; rfl

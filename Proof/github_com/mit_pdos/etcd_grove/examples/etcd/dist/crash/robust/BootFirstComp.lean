@@ -146,8 +146,6 @@ structure BtFData.ok (S : BtFData GF) : Prop where
     ⊢ ∀ (d : DataAbs), S.Fx cfg dc cl g γt d -∗ ∀ (P : backend.BParams) (W Pk : backend.BNames → IProp GF),
       backend.newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' (S.D0 cfg dc cl g γt d)
         (S.Qc0 cfg dc cl g γt d) (S.Qo0 cfg dc cl g γt d) P W Pk (S.mf cfg dc cl g γt)
-  hIc : ∀ cfg dc cl g γt (clr : Cluster),
-    ⊢ □ (∀ i0 : Fs.Ino, bootIcLaw clr (bootP (storage.openLimit cfg)) ((S.mf cfg dc cl g γt).at i0))
   hmd : ∀ cfg dc cl g γt (i : Fs.Ino), ((S.mf cfg dc cl g γt).at i).tagOf = some i
   hPath : ∀ cfg dc cl g γt, dc.dd = cfg.DataDir' →
     ⊢ ∀ (d : DataAbs) (i0 : Fs.Ino), bootPathLaw cfg (S.Qo0 cfg dc cl g γt d) i0 (S.mf cfg dc cl g γt)
@@ -371,7 +369,10 @@ def bootFirstS (S : BtFData GF) (T : BtFWal GF) (R : IProp GF) (cfg : go_etcd_io
       -- (#92 7563550892, gap 7) the area's row for the data directory (`memberAreasFresh`/`compLeft_split`)
       (∃ jd, (cfg.DataDir', jd) ∈ a.R ∧ cfg.DataDir' ≠ a.r) ∧
       -- (#92 7607355847) the data store's snapshot map is the member's (`compDiskI`'s `C.γ.snapLoc id = some N.c.γd`)
-      γ.snapLoc id = some dc.γd⌝ -∗
+      γ.snapLoc id = some dc.γd ∧
+      -- (#92 P20, 7608759900, D20) the client's pre-birth class contains the pre-images (`id` at M5's
+      -- `cl.C.preCreate := bkPreImage`)
+      (∀ D, bkImage.bkPreImage D → cl.C.preCreate D)⌝ -∗
     {{ zapLoggerOk cfg.Logger' ∗
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗
@@ -392,6 +393,9 @@ def bootFirstS (S : BtFData GF) (T : BtFWal GF) (R : IProp GF) (cfg : go_etcd_io
           (⌜d.db = none ∨ ∃ D, d.db = some D ∧ bkImage.bkPreImage D⌝ ∨
             iprop(∃ i : Nat, Perennial.EtcdGrove.Robust.walNamedMark γnm i)) ∗
           dataCodeF dc g d) ∗ isDataStore dc cl g γt ∗
+        -- (#92 P13, 7608547864, D13) the open's certificate law at the cluster `γ.cl`, as the restart contract takes
+        -- it (`BootRestartComp`'s pre); was `BtFData.ok.hIc`, false at `cl.IC := False`
+        (□ ∀ i0 : Fs.Ino, bootIcLaw γ.cl (bootP (storage.openLimit cfg)) ((S.mf cfg dc cl g γt).at i0)) ∗
         srvTermPos γ.cl ∗ (∃ H : http.HttpNet GF, bootNetOk H cfg U) ∗
         -- (#92 7607355847) the caller's link and row
         Lk.B ∗ (∀ γB : backend.BNames, Ir γB) ∗
@@ -540,7 +544,7 @@ theorem bootFirstS_holds (S : BtFData GF) (T : BtFWal GF)
   iintro #Hpkg
   iintro !> %a %X %γw %γk %γhw %γhw2 %γnm %γds %γtw %w %dc %cl %g %γt %Lk %Ir %Hp
   obtain ⟨Hcok, Hfresh, Hwb, Hdb, Hidr, Hune, HU, Hfips, HiOk, Hvs, Hlog, Hmem, Htb, Hrb, hid, hcs, hdir, Hadir, Hwd,
-    hdd, hXt, hext, hRr, hsl⟩ := Hp
+    hdd, hXt, hext, hRr, hsl, -⟩ := Hp
   have hfe : (letI := a.ext; Fs.FsNoErr) := by
     show @Fs.FsNoErr a.ext
     rw [hext]
@@ -551,7 +555,7 @@ theorem bootFirstS_holds (S : BtFData GF) (T : BtFWal GF)
   haveI : ReceiptBoundLe GF (2 ^ 60) := ⟨Hrb⟩
   subst hid hcs hdir
   have hnf : cfg.UnsafeNoFsync' = false := Hcok.2.2.2.2.2.2
-  iintro %Φ !> ⟨Hzap, Hfg, Hvoff, Hro, Hreg, Hl, Hw, Hhq, #Hs, #Hai, #Hu, #Hpm, Hdc, Hds, #Htp, Hnet, HLB, HIr, Htok⟩
+  iintro %Φ !> ⟨Hzap, Hfg, Hvoff, Hro, Hreg, Hl, Hw, Hhq, #Hs, #Hai, #Hu, #Hpm, Hdc, Hds, #Hic, #Htp, Hnet, HLB, HIr, Htok⟩
     HΦ
   icases Hdc with ⟨%d, %hpend, #Htie, Hdc⟩
   -- (#92 7607355847) code's WAL witness, with the member's fact and the store, lent to the snapshot step (`hSS`)
@@ -662,7 +666,6 @@ theorem bootFirstS_holds (S : BtFData GF) (T : BtFWal GF)
     hnf Hidr Hune HU Hfips HiOk Hvs Hlog Hmem Hwd
   iapply wp_fupd
   imod (hS.hFd cfg dc cl g γt a γnm γds d hdd hpend) $$ Htie Hds Hdc with Hd
-  ihave #Hic := hS.hIc cfg dc cl g γt γ.cl
   ihave #Hpl := hS.hPath cfg dc cl g γt hdd
   ihave Hop := hS.hOpen cfg dc cl g γt hdd
   ihave HK : btfKit S a X γw γk γhw γhw2 γnm γds γtw dc cl g d $$ [Hhq]

@@ -739,7 +739,7 @@ theorem memBootFK_compPK (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.
     -- (`compKCtx`) names it beside `keep`'s copy
     (hSKp : ∀ L N n, Persistent (srvK L N n)) :
     memBootFK.law C cfg id (compPK C cl walA id dd rows Bt BtF srvK SW SW') := by
-  intro L N n ρ r w d γt γtw γtm hdd hnm hraft hau hpend
+  intro L N n ρ r w d γt γtw γtm hdd hnm hraft hau hpend hsl
   -- (the kernel note above) the generation split into its fields before the update
   obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
   iintro Htie Hrows Hnb Hnv Hreg Hwf Hdc Hub Hhq Hhq2 Hrl Hlc #Hdst #Hws #Hai #Hmi
@@ -773,6 +773,8 @@ theorem memBootFK_compPK (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.
   -- (P1) the custody's persistent context at the stores' names
   isplitl [Hk]
   · iunfold compKCtx
+    isplitr
+    · ipureintro; exact hsl
     iexists γt, γtw, γtm
     isplitr
     · iExactEq Hdst; rfl

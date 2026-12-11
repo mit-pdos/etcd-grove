@@ -427,7 +427,8 @@ persistent: the producers (`memBootFK_compPK`, `memBootR.law`'s output) hold the
 is persistent at the instance, `s0SrvK`; `memBootFK_compPK` takes that as `hSKp`). -/
 def compKCtx (C : MemberCl) (id : w64) (N : CompN) (cl : DataCl GF) (n : CompRN GF)
     (srvK : CompN → CompRN GF → IProp GF) : IProp GF :=
-  iprop(∃ γt γtw γtm : GName, isDataStore N.c cl n.g γt ∗
+  -- (#92 P8 extension, 7608547864) the data store's snapshot map is the member's at `C.γ` (`compDiskI`'s), at both arms
+  iprop(⌜C.γ.snapLoc id = some N.c.γd⌝ ∗ ∃ γt γtw γtm : GName, isDataStore N.c cl n.g γt ∗
     walStore (L := hG.goose_localGS) walStoreN n.γw (fun w => iprop(Perennial.EtcdGrove.Robust.walRepR n.a n.γk n.γhw
         n.γhw2 n.γnm n.γds w ∗ compWalLife N.γwf n.γbn n.γpn n.g.γwt w)) (token γtw) ∗
     Perennial.EtcdGrove.Robust.walAreaInv n.a ∗

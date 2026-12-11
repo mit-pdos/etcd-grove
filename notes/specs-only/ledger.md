@@ -31795,4 +31795,23 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   (`nodeVacantA_crashTok_agree`) needs the slot's crash token now, but it sits under the slot invariant's later and is
   not timeless. *Change:* `CompLentK.Vx`, with the lent vacancy row `∃ x, nodeVacantA γ.cl id x ∗ L.Vx n x`. S0's side
   is a persistent arm mark `s0ArmN`, minted at allocation, which `s0SW`'s fresh disjunct and arm (iii) agree with.
-  *Evidence:* the lead's D12 post (#92). *Decision:* the lead's ruling (a), posted to E.
+  *Evidence:* the lead's D12 post (#92). *Decision:* E, #92 7608461442.
+- **P8 extension.** *Defect:* the data side's member-invariant payload takes the snapshot map at `C.γ.snapLoc id`,
+  but P8's tie states it at the call's `γ`, and only at a lent start. *Change:* `compKCtx` (both live arms) gains
+  `⌜C.γ.snapLoc id = some N.c.γd⌝`; `memBootFK.law` takes it as a premise (`I_comp_boot_fresh` passes its `hsl`,
+  `compDiskF`'s). *Evidence:* #92 7608521397. *Decision:* E, #92 7608547864.
+- **P13 (D13).** *Defect:* `BtFData.ok.hIc` (`⊢ □ ∀ i0, bootIcLaw clr P ((S.mf …).at i0)` at every client `cl` and
+  cluster) is false at the intended `mf := btfMf` (`dataMd … cl.IC …`): it unfolds to `kbIcLaw … (dataKB g cl) cl.IC`,
+  which yields `□ cl.IC Dn S`, and `DataCl.IC` is an arbitrary field. *Countermodel:* `cl.IC := fun _ _ => False`.
+  *Change:* `hIc` leaves `BtFData.ok`; `bootFirstS`'s pre takes `□ ∀ i0, bootIcLaw γ.cl (bootP (openLimit cfg))
+  ((S.mf cfg dc cl g γt).at i0)`, as `BootRestartComp`'s pre takes its open's law. The caller's discharge:
+  `btfIcF.law` at the member's one client, `btfIcF_of_client` (from the client's law at its payload, the restart's
+  row form, via `dataIcLaw`). No landed result used `hIc` as given: `bootFirstS_holds`/`bootFirstS_holds_btf` take
+  `BtFData.ok` as a hypothesis, no `BtFData.ok` instance exists, and no linking module applies them.
+  *Evidence:* #92 7608521397, `notes/hsc-countermodels.md`. *Decision:* E, #92 7608547864.
+- **P20 (D20).** *Defect:* `hOpen`'s pre-birth step needs `cl.C.preCreate` of the open's pre-image, and nothing in
+  `bootFirstS` relates the client's class to `bkPreImage` (`DataCl.C.preCreate` is arbitrary). *Countermodel:*
+  `C.preCreate := fun _ => False`, `KBnone := False`, `KBc Dl Dc := ⌜Dl = Dc⌝`, `idx := 0` (every `DataCl` field
+  law holds). *Change:* `bootFirstS`'s pure premises gain `∀ D, bkPreImage D → cl.C.preCreate D`; at M5's
+  `cl.C.preCreate := bkPreImage` it is `id` (`btfPreCreate_of_eq`). *Evidence:* #92 7608745923,
+  `notes/hsc-countermodels.md`. *Decision:* E, #92 7608759900.
