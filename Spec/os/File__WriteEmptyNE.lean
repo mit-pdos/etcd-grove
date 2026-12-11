@@ -7,12 +7,11 @@ on a writable fd, `EBADF` only on a read-only one). What `fileutil.IsDirWriteabl
 (`os.WriteFile(dir/.touch, []byte(""), 0600)`, opened `O_WRONLY|O_CREATE|O_TRUNC`) needs for
 `fileutil.CreateDirAll.specNE`.
 
-**Unproved: a hypothesis** (no `wp_proof`; the WAL's `Link` takes it as one) until the trusted model's empty
-write is fixed (#92 7629824180): `models/os/model.go`'s `(*File).Write` returns, for an empty `b`, any errno
-(`gomodel.ChooseUint64`) without a step of the file extension, so `FsNoErr` (`NoIoErr`) cannot exclude it
-and this spec is not provable over the current model (`os.File.Write.wp_emptyK`). The proposed fix routes
-the empty write through the extension's `pwrite`, which `NoIoErr` covers ("a failing `pwrite` ... with no
-data"); the premise `FsNoErr` is the one that proof will need. Statement as Go behaves; do not weaken it.
+**Proved** (`os.File.Write.wp_proofEmptyNE`, `Proof/os/File__WriteEmptyNE.lean`) over the trusted model's
+empty write as routed through the file extension (#92 7629824180, `osmodel-gaps/2026-12-11`): `models/os/model.go`'s
+`(*File).Write` of an empty `b` takes the extension's step `WriteEmpty` (a zero-byte `write(2)`), whose errno
+`NoIoErr` makes 0 on a writable fd, so `FsNoErr` excludes the error. Its pre has `osInv`, which that step opens
+(2026-12-11, ledger). Statement as Go behaves; do not weaken it.
 -/
 module
 
@@ -42,8 +41,8 @@ abbrev os.File.Write.specEmptyNE : Prop :=
   ∀ (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (sl : GoSlice) (dqs : DFrac) (o : w64)
     (dqd : DFrac) (d : OsFd),
   FsNoErr → d.writable = true → 0 ≤ fd.toInt →
-  {{ os.ownFile (GF := GF) f fd name dqf ∗ os.ownOff (GF := GF) f o ∗ sl ↦*{dqs} ([] : List w8) ∗
-      osFd (GF := GF) fd dqd d }}
+  {{ osInv (GF := GF) ∗ os.ownFile (GF := GF) f fd name dqf ∗ os.ownOff (GF := GF) f o ∗
+      sl ↦*{dqs} ([] : List w8) ∗ osFd (GF := GF) fd dqd d }}
     (App (Val (f @!! go.GoType.PointerType os.File.ty @!! go!"Write")) (Val #sl))
   {{ RET (PairV #(W64 0) #interface.nil); os.ownFile f fd name dqf ∗ os.ownOff f o ∗
       sl ↦*{dqs} ([] : List w8) ∗ osFd fd dqd d }}
