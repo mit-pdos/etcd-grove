@@ -930,7 +930,7 @@ theorem ci_hook_backend_run (hSave : consistentIndex.UnsafeSave.spec (GF := GF) 
   apply texan_of_strong _ _ _ _ _ (by rfl)
   iintro ⟨#Hpkg, #Hsch, #Hcpkg, #Hb, #Ht, #Hci, #Htp, #Hinv, #Hreg⟩ %Φ ⟨Hl, Hbl, %Hpre⟩ HΦ
   iunfold batchLockInv at Hbl
-  icases Hbl with ⟨%mm, Hmt, HTM, Hpend, #HregF, #Htm⟩
+  icases Hbl with ⟨%mm, Hmt, HTM, Hpend, #HregF, #Htm, #Hao⟩
   icases metaTMR_agree (Ir := Ir) (Q := Q) cl γA.ph γ hP b st mm $$ [$Hl $HTM] with ⟨Hl, Hhk, %Hmm, #Hrk, HIr⟩
   imod token_alloc with ⟨%γi, Hti⟩
   imod token_alloc with ⟨%γt, Htt⟩
@@ -961,7 +961,7 @@ theorem ci_hook_backend_run (hSave : consistentIndex.UnsafeSave.spec (GF := GF) 
   iintro %tm %rtm #HP HTM
   unfold hookTM
   icases HTM with ⟨%st', %ui, %ut, %ur, Hl, Hhk, -, -, -, %Hm'⟩
-  imod (hook_pairP (Lk := Lk) cl γA mm k tm rtm Hge Hmono) $$ Hinv Hreg Hmt HP with ⟨Hmt, #HP', %Hb⟩
+  imod (hook_pairP (Lk := Lk) cl γA mm k tm rtm Hge Hmono) $$ Hinv Hreg Hmt HP Hao with ⟨Hmt, #HP', %Hb, #Hao'⟩
   imod (metaTMR_after_save (Ir := Ir) (Q := Q) (hQ := hQ) cl γA.ph γ P mm k tm rtm st'.S (metaRaftTermOf st.S) Hm'.1
       Hm'.2.1 Hb Hmono) $$
     Htp Hhk Hrk HP' HIr with HTMR
@@ -976,7 +976,9 @@ theorem ci_hook_backend_run (hSave : consistentIndex.UnsafeSave.spec (GF := GF) 
     iframe Hmt Hpend HregF
     isplitl [HTMR]
     · iexact HTMR
-    iapply termOk_after_save $$ Htm Hkd
+    isplitr
+    · iapply termOk_after_save $$ Htm Hkd
+    iexact Hao'
   · ipureintro; exact Hm'.2.2
 
 /-- **The consistent index's pre-commit hook over the real backend**: `ci.UnsafeSave(t)`, by the
@@ -1033,9 +1035,9 @@ theorem batchLockInv_resolve (γA : ApplyNames) (TM : MetaCI → IProp GF) (γ :
         payIn γ st stop m u := by
   iintro ⟨#Hinv, #Hrl⟩ Hbl Hl Hpay
   iunfold batchLockInv at Hbl
-  icases Hbl with ⟨%mm, Hmt, HTM, Hpend, #HregF, #Htm⟩
+  icases Hbl with ⟨%mm, Hmt, HTM, Hpend, #HregF, #Htm, #Hao⟩
   ihave Hbl : batchLockInv γA TM $$ [Hmt HTM Hpend]
-  · iunfold batchLockInv; iexists mm; iframe Hmt HTM Hpend HregF Htm
+  · iunfold batchLockInv; iexists mm; iframe Hmt HTM Hpend HregF Htm Hao
   iunfold applyRegdF at HregF
   icases HregF with (#Hreg | #Hfut)
   · imodintro; iframe Hreg Hbl Hl Hpay
@@ -1160,7 +1162,7 @@ theorem ci_hook_freeze_run (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (
   apply texan_of_strong _ _ _ _ _ (by rfl)
   iintro ⟨#Hpkg, #Hsch, #Hcpkg, #Hb, #Ht, #Hci, #Htp, #Hinv⟩ %Φ ⟨Hl, Hbl, Hst, %Hpre⟩ HΦ
   iunfold batchLockInv at Hbl
-  icases Hbl with ⟨%mm, Hmt, HTM, Hpend, #Hreg, #Htm0⟩
+  icases Hbl with ⟨%mm, Hmt, HTM, Hpend, #Hreg, #Htm0, #Hao⟩
   icases metaTMR_agree (Q := Q) cl γA.ph γ hP b st mm $$ [$Hl $HTM] with ⟨Hl, Hhk, %Hmm, #Hrk, HIr⟩
   imod token_alloc with ⟨%γi, Hti⟩
   imod token_alloc with ⟨%γt, Htt⟩
@@ -1192,7 +1194,7 @@ theorem ci_hook_freeze_run (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (
   iintro %tm %rtm #HP HTM
   unfold hookTM
   icases HTM with ⟨%st', %ui, %ut, %ur, Hl, Hhk, -, -, -, %Hm'⟩
-  imod (hook_pairP (Rw := Rw) cl γA mm k tm rtm Hge Hmono Lk) $$ Hinv Hrg Hmt HP with ⟨Hmt, #HP', %Hb⟩
+  imod (hook_pairP (Rw := Rw) cl γA mm k tm rtm Hge Hmono Lk) $$ Hinv Hrg Hmt HP Hao with ⟨Hmt, #HP', %Hb, #Hao'⟩
   imod (metaTMR_after_save (Q := Q) (hQ := hQ) cl γA.ph γ P mm k tm rtm st'.S (metaRaftTermOf st.S) Hm'.1
       Hm'.2.1 Hb Hmono) $$
     Htp Hhk Hrk HP' HIr with HTMR
@@ -1207,7 +1209,9 @@ theorem ci_hook_freeze_run (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (
     iframe Hmt Hpend Hreg
     isplitl [HTMR]
     · iexact HTMR
-    iapply termOk_after_save γA mm k tm $$ Htm0 Hwd
+    isplitr
+    · iapply termOk_after_save γA mm k tm $$ Htm0 Hwd
+    iexact Hao'
   · ipureintro; exact Hm'.2.2
 
 /-- **The consistent index's save opening the stored-index window, as the server's hook's indexer

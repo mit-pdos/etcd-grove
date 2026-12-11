@@ -480,10 +480,10 @@ theorem wp_ci_setRaftTerm (hR : consistentIndex.SetRaftTerm.spec (GF := GF) (hG 
   imodintro
   iintro %k %t #Hp
   iunfold srvCIP at Hp
-  icases Hp with ⟨#Hp, (%Hne | #Hbi)⟩
+  icases Hp with ⟨#Hp, (⟨%Hne, #Ho⟩ | #Hbi)⟩
   · iunfold srvCIP
     iframe Hp
-    ileft; ipureintro; exact rtMax_ne0 (Or.inl Hne)
+    ileft; iframe Ho; ipureintro; exact rtMax_ne0 (Or.inl Hne)
   iunfold srvCIP
   iframe Hp
   iright; iexact Hbi

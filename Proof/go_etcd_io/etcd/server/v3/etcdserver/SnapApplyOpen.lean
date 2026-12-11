@@ -75,6 +75,8 @@ theorem snap_create (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (P : bac
           go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) ⊢
     -- (keepfix (c), S5) the image's stored pair committed, or its index 0
     (⌜π0.m0.1 = W64 0⌝ ∨ □ srvCIPair cl π0.m0.1 π0.m0.2) -∗
+    -- (applyOn scratch, D5) a non-zero opened index only once the apply phase is on
+    aoOk γA π0.m0.1 -∗
     inv applyN (consInv (GF := GF) γA Rw Lk) -∗ token π0.pend -∗ ghostVar π0.mt (1 : Qp).half π0.m0.1 -∗
       W -∗
       -- (d6 §13.10, D2) the caller's row, at the backend's names: the batch lock's resource carries it
@@ -82,7 +84,7 @@ theorem snap_create (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (P : bac
       ∀ γB : backend.BNames, backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ={⊤}=∗
         W ∗ batchLockInv (γA.withPh (futPhys π0 γB)) (metaTMR cl (futPhys π0 γB) γB P (Ir γB)) ∗
         snapOpenK cl γA π0 P Ir γB := by
-  iintro #HmS #Hpr #Hinv Hpend Hmt HW HIr %γB ⟨Hk, Hfr⟩
+  iintro #HmS #Hpr #Hao #Hinv Hpend Hmt HW HIr %γB ⟨Hk, Hfr⟩
   ispecialize HIr $$ %γB
   have hc : ciKeys P ∧ metaIs D (futPhys π0 γB).m0 ∧ metaRaftTermOf D = (futPhys π0 γB).rk0 ∧
       (futPhys π0 γB).bwb = γB.wb ∧ (futPhys π0 γB).bopn = γB.opn := ⟨hP, hm, hr, rfl, rfl⟩
@@ -96,7 +98,7 @@ theorem snap_create (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (P : bac
     isplitr; · iexact Hpr
     ileft; ipureintro; exact ⟨rfl, hr⟩
   imod ci_announce (Lk := Lk) γA (futPhys π0 γB) γB (metaTMR cl (futPhys π0 γB) γB P (Ir γB)) π0.m0 rfl rfl rfl
-    $$ Hinv Hfr Hpend Hmt HTM with ⟨Hbl, Hcls, %j, %γc, Htc, #Hidx⟩
+    $$ Hinv Hfr Hpend Hmt HTM Hao with ⟨Hbl, Hcls, %j, %γc, Htc, #Hidx⟩
   imodintro
   iframe HW Hbl
   iunfold snapOpenK
@@ -123,7 +125,7 @@ theorem boot_create (cl : Cluster) (γA : ApplyNames) (γB : backend.BNames) (P 
         backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTMR cl π γB P Ir')) b -∗ metaSlot γB P b -∗
         applyMetaAt (γA.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
           go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) ⊢
-    (⌜γA.m0.1 = W64 0⌝ ∨ □ srvCIPair cl γA.m0.1 γA.m0.2) -∗
+    (⌜γA.m0.1 = W64 0⌝ ∨ □ srvCIPair cl γA.m0.1 γA.m0.2) -∗ aoOk γA γA.m0.1 -∗
     token γA.pend -∗ ghostVar γA.mt (1 : Qp).half γA.m0.1 -∗ applyRegd γA -∗
       backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
       batchLockInv (GF := GF) γA (metaTMR cl γA.ph γB P) ∗ backend.bFresh γB ∗
@@ -131,7 +133,7 @@ theorem boot_create (cl : Cluster) (γA : ApplyNames) (γB : backend.BNames) (P 
           backend.isBackend γB P W (batchLockInv γA (metaTMR cl γA.ph γB P)) b -∗ metaSlot γB P b -∗
           applyMetaAt γA γB P b (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b) := by
-  iintro #HmS #Hpr Hpend Hmt #Hreg Hk Hfr
+  iintro #HmS #Hpr #Hao Hpend Hmt #Hreg Hk Hfr
   have hc : ciKeys P ∧ metaIs D γA.ph.m0 ∧ metaRaftTermOf D = γA.ph.rk0 ∧ γA.ph.bwb = γB.wb ∧
       γA.ph.bopn = γB.opn := ⟨hP, hm, hr, hwb, hopn⟩
   icases HmS $$ %γA.ph %γB %P %D %hc Hk Hfr with ⟨Hk, Hfr, HmB⟩
@@ -151,7 +153,9 @@ theorem boot_create (cl : Cluster) (γA : ApplyNames) (γB : backend.BNames) (P 
     ileft; ipureintro; exact ⟨rfl, hr⟩
   isplitr
   · iunfold applyRegdF; ileft; iexact Hreg
-  ileft; ipureintro; rfl
+  isplitr
+  · ileft; ipureintro; rfl
+  iexact Hao
 
 /-- **Two watchable stores over one inner store are one** (persistent facts only): the inner store's
 `ReadView` field names one read view, whose `kv` names its watchable store. -/
