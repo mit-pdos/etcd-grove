@@ -8,6 +8,7 @@ opened with a closing that may move the window flag (`dataFirst_openW`); the pre
 module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.DataTouchM
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootSnapCarve
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.TreeSplitK
 
 @[expose] public section
 set_option linter.unusedSectionVars false
@@ -769,6 +770,37 @@ theorem dataMkLendS (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (jd :
     iexact H
 
 /-! ### The return (`bootstrapSnapshot`'s, hSS): the pin set and registered -/
+
+/-- (the return, D30 (1)) **Code's halves of `member` and `snap` discarded into the durable spine**: code's half of the
+data directory's claim on `member` (naming `jm`) and of the member directory's on `snap` (naming `js`), each with its
+crash promise at the committed bound `n` (both `mkdir`s committed below `n`, Go: bootstrap.go:67 and :243 at ffcd2bf6,
+`TouchDirAll`'s parent sync), become `osSpineDur jd [member, snap] js`, which `dataHalfKA` carries; the body keeps its
+own halves (own ½ beside a discarded fraction). -/
+theorem codeSpine_discard (jd jm js : Ino) (h1 h2 : NamesH) (n : Nat)
+    (hc1 : h1.cur !! go!"member" = some (.dir jm)) (hc2 : h2.cur !! go!"snap" = some (.dir js))
+    (hl1 : CrashLeaves h1 jd go!"member" (· = some (.dir jm)) n)
+    (hl2 : CrashLeaves h2 jm go!"snap" (· = some (.dir js)) n) :
+    ⊢ osCommitLb (GF := GF) n -∗ osNames jd (.only [go!"member"]) (DFrac.own (1 : Qp).half) h1 -∗
+      osNames jm (.only [go!"snap"]) (DFrac.own (1 : Qp).half) h2 ==∗
+      osSpineDur jd [go!"member", go!"snap"] js := by
+  iintro #Hlb H1 H2
+  imod crashK.osNames_persist jd (.only [go!"member"]) _ _ $$ H1 with #H1
+  imod crashK.osNames_persist jm (.only [go!"snap"]) _ _ $$ H2 with #H2
+  imodintro
+  rw [osSpineDur_cons, osSpineDur_cons, osSpineDur_nil]
+  iexists h1, jm
+  iframe H1
+  isplitr
+  · ipureintro; exact hc1
+  isplitr
+  · iunfold nameCrash; iexists n; iframe Hlb; ipureintro; exact hl1
+  iexists h2, js
+  iframe H2
+  isplitr
+  · ipureintro; exact hc2
+  isplitr
+  · iunfold nameCrash; iexists n; iframe Hlb; ipureintro; exact hl2
+  ipureintro; rfl
 
 /-- (the return) **The new snapshot directory carved with its `db` claim kept**: as `bootSnap.snapDir_carve`, but the
 claim on `db` is split off first and returned whole at its restricted history (the body's and code's halves of the
