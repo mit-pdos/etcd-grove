@@ -1273,7 +1273,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
     iunfold lessorOk at Hlok
     icases Hlok with ⟨%li, %Hli, #HPromote, -, -⟩
     · -- the entry `i = p + 1`, above `ci`
-      icases Hv3 with ⟨Happ, %Hv3⟩
+      icases Hv3 with ⟨Happ, %Hv3, %Hcep⟩
       obtain ⟨hi, hlt, hce, hld⟩ := Hv3
       have hi0 : m.index ≠ W64 0 := by intro h; rw [h] at hlt; simp at hlt
       have hv : uint.Z γr.kv.c0 < uint.Z m.index := of_decide_eq_true HkA.2.symm
