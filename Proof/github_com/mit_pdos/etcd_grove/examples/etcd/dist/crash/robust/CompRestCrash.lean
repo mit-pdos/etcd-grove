@@ -161,7 +161,7 @@ theorem walRestRow_crash (Lx : GooseLocalGS GF) (h : WalH GF) (blank : Bool) (i 
   letI := h.ext; letI := h.semOk; letI := h.has
   iintro Hcs ⟨#Hd0, Hd, Hcl, Hb, #Hpo⟩
   icases WalFs.dirDurable_crash_keep h.W W' h.r $$ Hcs Hd0 with ⟨Hcs, #Hdur⟩
-  icases Perennial.EtcdGrove.Robust.walPreOk_crash h.toWalA W' i o
+  icases Perennial.EtcdGrove.Robust.walPreOk_crash (hG := ⟨G, Lx⟩) h.toWalA W' i o
       (fun d hd => by rw [(ho d hd).1]; exact snapLone_nil) $$ [Hcs Hd] with ⟨⟨Hcs, Hd⟩, #Hpo'⟩
   · iframe Hpo Hcs Hd
   imodintro
