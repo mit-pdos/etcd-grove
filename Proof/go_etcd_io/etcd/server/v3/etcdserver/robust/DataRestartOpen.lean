@@ -937,7 +937,8 @@ theorem dataOpenGlueG (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
       iunfold dataQu0
       isimp only [onFs_eq]
       isplitl [Ha Hvw]
-      · iunfold dataROpenWS dataROpenW
+      · iunfold dataROpenWS
+        iunfold dataROpenW
         iunfold isDataStore
         iframe Hinv HH Hb Hsh Ha Hvw Hpin
         ipureintro
@@ -1301,8 +1302,11 @@ theorem dataRen_step (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : 
   iintro ⟨HW, #Hci, #HrcA, #Hmv⟩
   ihave #Hrc := recClosed_of_at γB D0 $$ HrcA
   iright
-  iunfold dataROpenWS dataROpenW at HW
-  icases HW with ⟨⟨#Hs, #Hborn, Ha, Hv, #Hpin, %hpend⟩, #Hsh⟩
+  iunfold dataROpenWS at HW
+  icases HW with ⟨HW, #Hsh0⟩
+  iunfold dataROpenW at HW
+  icases HW with ⟨#Hs, #Hborn, Ha, Hv, #Hpin, %hpend⟩
+  ihave #Hsh := Hsh0
   iintro %R %dd %bs %bt %is %i0' %h %h' %l1 %l2 %hp #_ H1 H2 HF
   obtain ⟨-, hdst', -, hbt, -, -⟩ := hp
   have hbdb : bt = go!"db" := by
@@ -1544,8 +1548,11 @@ theorem dataRen_stepL (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
   iintro ⟨HW, #Hci, #HrcA, #Hmv, Hmk⟩
   ihave #Hrc := recClosed_of_at γB D0 $$ HrcA
   iright
-  iunfold dataROpenWS dataROpenW at HW
-  icases HW with ⟨⟨#Hs, #Hborn, Ha, Hv, #Hpin, %hpend⟩, #Hsh⟩
+  iunfold dataROpenWS at HW
+  icases HW with ⟨HW, #Hsh0⟩
+  iunfold dataROpenW at HW
+  icases HW with ⟨#Hs, #Hborn, Ha, Hv, #Hpin, %hpend⟩
+  ihave #Hsh := Hsh0
   iintro %R %dd %bs %bt %is %i0' %h %h' %l1 %l2 %hp #_ H1 H2 -
   obtain ⟨hsrc', hdst', hbs, hbt, hcs, -⟩ := hp
   have hbdb : bt = go!"db" := by
@@ -2067,8 +2074,10 @@ theorem dataPostRun (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : 
   iintro HK ⟨Hl1, Hl2⟩ Hnc
   iunfold dataKeptK at HK
   icases HK with ⟨HW, #Hbk⟩
-  iunfold dataROpenWS dataROpenW at HW
-  icases HW with ⟨⟨#Hs, #Hborn, Ha, Hv, -⟩, -⟩
+  iunfold dataROpenWS at HW
+  icases HW with ⟨HW, #Hsh0⟩
+  iunfold dataROpenW at HW
+  icases HW with ⟨#Hs, #Hborn, Ha, Hv, -⟩
   ihave #HH : dataH c cl g $$ [Hs]
   · iunfold isDataStore at Hs
     icases Hs with ⟨-, HH⟩
