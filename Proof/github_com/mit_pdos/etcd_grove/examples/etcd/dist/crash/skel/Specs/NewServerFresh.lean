@@ -176,10 +176,10 @@ abbrev bootFreshK.law (L : GooseLocalGS GF) : Prop :=
         (∃ hl bkl : Loc, (R.FW L).walHandleHoU γw hl ∗ (R.FD L).backendU γd bkl) ∗
         walAbsU (GF := GF) γw (1 : Qp).half (.made (walMetaEnc id cid) [] 0) ∗ snapAvailR (GF := GF) γa 0 ∗
         -- (F-B2, revised) the snapshot directory's open handle, allocated by the data store at the realization's image
-        -- predicate `img` (the network's) and its own removal counter `γrm`, with the counter's authority (the whole:
-        -- `srvSnapBootM`'s; see the lead's choice between (i) and (ii))
+        -- predicate `img` (the network's) and its own removal counter `γrm`, with half the counter's authority (F-B2 (ii):
+        -- the store keeps the other half until the handover at `Start`)
         ∃ γrm : GName, □ snapDirInvH (config.snapDirOf cfg.DataDir') γsd img (snapRmM γrm) ∗
-          monoNatAuthOwn γrm 1 0) }}
+          monoNatAuthOwn γrm (1 : Qp).half 0) }}
 
 /-- (E9, FIX; item 5, accepted) **`StartNode`'s lend from the pre-handover arm** (`bootstrap.go:654-656`, raft `node.go:271`):
 the member invariant, the fresh cell with the code's tokens, receipt 0 and the WAL's lend give raft's lend
@@ -195,6 +195,42 @@ abbrev codeR_lend.law (L : GooseLocalGS GF) : Prop :=
       snapAvailR (GF := GF) γa 0 -∗ (R.FW L).walHistLendU γw h ={⊤}=∗
       ∃ (Qr : IProp GF) (Qa : WalNamesK GF → IProp GF),
         rnFreshLendK γ id h x (fun _ => iprop(True)) Qr Qa
+
+/-- (D, the data helper's; G2 item 4, with the lead's B1/B2/F-B2/F-Lk rulings) **The server's rows of the open backend
+after `Finalize`** (`bootstrap.go:302-345`, `:584-599`, `:63-70`): from the data store's code side after the walk
+(`isDataStoreU`, `backendU`, `finU`, `snapU`), `bootOkK`'s backend rows at the crash tag `some i0` (`bootOkK_of_partsF`'s
+inputs, `robust/BootFirstG.lean:196`: the record `bkl ↦ bk`, `bootBackendRows` with code's share of the path's claim,
+`newPostKM … (some i0)` over `Finalize`'s data, code's halves `dataHalfK`), the snapshot directory's open handle at the
+realization's image predicate `img` and the store's removal counter `γrm` with half its authority (F-B2, revised: the
+other half stays with the store until the handover at `Start`), and the handles back for that handover (L7).
+`Lk`/`Ir` are the open's (F-Lk: `backendU`/`finU` to be indexed by them, batch 3 item 8). -/
+abbrev dataU.serverRows.law (L : GooseLocalGS GF) : Prop :=
+  letI : GooseLocalGS GF := hG.goose_localGS
+  ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (N : Nat) (Lk : TLink GF)
+    (Ir : backend.BNames → IProp GF) (img : w64 → backend.Data → IProp GF) (γsd γd : GName) (bkl be ss : Loc),
+    ⊢ (R.FD L).isDataStoreU γd -∗ (R.FD L).backendU γd bkl -∗ (R.FD L).finU γd bkl be -∗ (R.FD L).snapU γd ss ={⊤}=∗
+      ∃ (bk : bootstrappedBackend) (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (D : backend.Data) (i0 : Fs.Ino),
+        ⌜be = d.be ∧ bootBackendData γA d D⌝ ∗ bkl ↦ bk ∗
+        bootBackendRows cfg bk γA cil d γ.cl (Lk := Lk)
+          (Hp := iprop(∃ J : Fs.Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J)) ∗
+        backend.newPostKM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
+          (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) (bootLeft N) d.be (bootGo.withMemBkts D)
+          (some i0) ∗
+        dataHalfK cfg.DataDir' ∗
+        (∃ γrm : GName, □ snapDirInvH (config.snapDirOf cfg.DataDir') γsd img (snapRmM γrm) ∗
+          monoNatAuthOwn γrm (1 : Qp).half 0) ∗
+        (R.FD L).isDataStoreU γd ∗ (R.FD L).backendU γd bkl
+
+/-- (C, the WAL helper's; G2 item 4, L6) **The server's rows of the created WAL** (`bootstrapNewWAL`, `wal.go:102-283`):
+from the WAL store's handle at the created WAL `w` (and the code's half of the store's abstract state, which pins its
+metadata), the open WAL's server rows (`wal.bootOkL` at the WAL's names `h`, the area's share), the empty history's lend
+to raft's durability (`walHistLendU`, one-shot) and the handle's handover part (`walHandleHoU`, for `Start`). -/
+abbrev walU.serverRows.law (L : GooseLocalGS GF) : Prop :=
+  letI : GooseLocalGS GF := hG.goose_localGS
+  ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id cid : w64) (γw : GName) (w : Loc),
+    ⊢ (R.FW L).walHandleU γw w -∗ walAbsU (GF := GF) γw (1 : Qp).half (.made (walMetaEnc id cid) [] 0) ={⊤}=∗
+      ∃ h : WalH GF, wal.bootOkL cfg id cid w h ∗ walAreaHeld h.toWalA 1 ∗ (R.FW L).walHistLendU γw h ∗
+        (R.FW L).walHandleHoU γw w ∗ walAbsU (GF := GF) γw (1 : Qp).half (.made (walMetaEnc id cid) [] 0)
 
 end laws
 

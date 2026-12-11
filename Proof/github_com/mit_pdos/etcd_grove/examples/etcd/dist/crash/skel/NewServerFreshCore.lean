@@ -131,6 +131,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CIPairLog
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvLinkClose
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerLentDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Specs.NewServerFresh
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Specs.NewServerFreshBuilt
 import Proof.FloatToInt
 
 @[expose] public section
@@ -443,7 +444,7 @@ theorem NewServer.wp_proofFreshCore
               γrn.wal.h = h ∧ γrn.walK.x = x⌝ ∗
             srvServeStock srv E ∗
             srvWatchBuilt srv E ∗
-            srvBuiltGL (some i0) srv γA ci TM E ρ ρ.rd (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
+            Perennial.EtcdGrove.etcd_dist.Skel.srvBuiltGF (some i0) (1 : Qp).half srv γA ci TM E ρ ρ.rd (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
               γrn b (W64 0)
               (W64 0) bootKVOn N ∗
             srvBuildGap srv γrn ρ.rd.cursor (W64 0) (W64 0) ∗
@@ -2043,10 +2044,10 @@ theorem NewServer.wp_proofFreshCore
   ipersist beHooks
   ihave %Hstpe := isWalStorage_ptr _ _ _ $$ Hsws
   obtain ⟨stp, Hstp⟩ := Hstpe
-  ihave HsnapB : srvSnapBootM (some i0) s cil
+  ihave HsnapB : Perennial.EtcdGrove.etcd_dist.Skel.srvSnapBootF (some i0) (1 : Qp).half s cil
       (({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd, Pk := fun _ => batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnH M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be), RW := srvRestRWH d.γB (srvObjsOn alst astl lp bc.cl' d.be), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpOk ρ.rd.kv, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half.half, NxT := srvNxT γ ρ.lw } : apply.AEnv GF) : apply.AEnv GF)
       ρ.rd γA $$ [Hγt Hopen Hpath]
-  · iunfold srvSnapBootM
+  · iunfold Perennial.EtcdGrove.etcd_dist.Skel.srvSnapBootF
     iexists γt
     iframe Hγt
     isplitr [Hopen Hpath]
@@ -2438,7 +2439,7 @@ theorem NewServer.wp_proofFreshCore
   · icases HM with %HM0
     iunfold srvTpPend; iexists γy, srv_ptr; iframe Htpp Htpinv srv
     ipureintro; exact HM0.2.2.1
-  unfold srvBuiltGL
+  unfold Perennial.EtcdGrove.etcd_dist.Skel.srvBuiltGF
   ihave #HsCIρ : isServerCI (GF := GF) s γA cil ρ.rd.raft.raft.cl TRow.triv (srvLink ρ.rd.raft.raft ρ.lw) $$ []
   · rw [HρRaft]; iexact HsCI
   iframe Htpp' HsCIρ Hloop Happly Hrdone Hcci Hwci Hai Hti Hcmi Hrn Hrvkb
