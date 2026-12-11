@@ -144,14 +144,19 @@ stable under a `.touch`-only step that writes a file or removes it (`IsDirWritea
 `client/pkg/fileutil/fileutil.go:36-45`). -/
 def touchAllU (j : Ino) (h : NamesH) : Prop := ∀ K : Nat → Prop, touchP (h.valAfter j K)
 
+/-- **The spine arm's row state** (D2 finding 12): the row state `γdr` names the claim on `member/snap/db` at its
+history `hs`, halves in the body (`dataFirstLeftU`) and code (`dataCodeFSU`), so that `removeBackendDurably`'s unlink
+agrees the two halves of that claim without the shared mode's invariant. -/
+def spineRowU [GooseExts] (js : Ino) (hs : NamesH) : Ino × DirCl × DataSub × backend.Data := (js, .whole hs, none, ∅)
+
 theorem settledBelowU_of (js : Ino) (hs : NamesH) (n : Nat) (h : namesSettled js hs) : settledBelowU js hs n :=
   fun K _ b => h K b
 
 /-- **`first` at a data directory a crashed first start left with `member/snap` made** (`Robust.dataFirstLeft` without
 the overlay; `dataIdleFresh`'s third arm, booted by `dataBootF_snapLeft`'s port): the durable spine, half of the claim
 on `db` (code holds the other half, `dataCodeFSU`: `bootstrapSnapshot` at the restart mode splits it so, D4b) and its
-file at rest, the row state `γdr` whole (code's half refutes it: every step from `first` runs at code's whole
-permission), `γk`'s and the view's halves, and the snapshot directory's pin set. (D2) The rows are at a body-internal
+file at rest, half of the row state `γdr` at the spine row (`spineRowU js hs`, code holds the other half: D2
+finding 12), `γk`'s and the view's halves, and the snapshot directory's pin set. (D2) The rows are at a body-internal
 state `a` (as `first`'s other disjunct) and the claim's history `hs` settled below the commit bound `n`, in two
 states: at rest (`hs = hs0`), or in `removeBackendDurably`'s window (the unlink logged on `hs0`, `rmOutHo`'s shape;
 the removal pending in `a`, a crash may restore the file `hs0` names), the file's rows at `hs0`. (F-D4-3, 2026-12-11,
@@ -170,7 +175,7 @@ def dataFirstLeftU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : D
         (restrictN (.only [go!"db"]) (GMap.delete go!"db" hs0.cur))) ∧ settledBelowU js hs0 n ∧ a.pend = some ∅⌝) ∗
     osSpineDur jd [go!"member", go!"snap"] js ∗ osNames js (.only [go!"db"]) (DFrac.own (1 : Qp).half) hs ∗
     dataSnapDbIdleH hs0 blank a.db ∗
-    (∃ x : Ino × DirCl × DataSub × backend.Data, ghostVar g.γdr 1 x) ∗
+    ghostVar g.γdr (1 : Qp).half (spineRowU js hs) ∗
     dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗ (∃ J i0 : Ino, dataView g.toG (.run false, J, i0)) ∗
     dataSnapsB (c.toN g.R) g.toG true ∗
     (∃ (jm : Ino) (hd hm : NamesH), ⌜touchAllU jd hd ∧ touchAllU jm hm⌝ ∗ osSpineDur jm [go!"snap"] js ∗
@@ -336,7 +341,7 @@ def dataCodeFSU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : Data
     (∃ (jm js : Ino) (hd hm hs : NamesH), osSpineDur jd [go!"member", go!"snap"] js ∗
       osNames jd (.except [go!"member"]) (DFrac.own (1 : Qp).half) hd ∗ touchLeft hd ∗
       osNames jm (.except [go!"snap"]) (DFrac.own (1 : Qp).half) hm ∗ touchLeft hm ∗
-      osNames js (.only [go!"db"]) (DFrac.own (1 : Qp).half) hs ∗
+      osNames js (.only [go!"db"]) (DFrac.own (1 : Qp).half) hs ∗ ghostVar g.γdr (1 : Qp).half (spineRowU js hs) ∗
       ∃ nc : Nat, osCommitLb nc ∗ ⌜settledBelowU js hs nc⌝) ∗
     (∃ q : Qp, osCallPerm (callKey g.R c.dd) q) ∗
     dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗
