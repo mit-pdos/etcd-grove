@@ -347,6 +347,9 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+-- (#92 P-HSC 7) the lent restart's built part names `SrvLent.Tie` (`MemberDir.srvBuiltSK`)
+variable [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 
 /-- **A component custody** (F-C1 (ii)): the five rows `NewServer.specCase` reads of `SrvCustody`, and (#92 7607355847,
 P5/P6) the first start's mode `lent`, which selects the post's built part and stop keep (`MemberDirLent.lean`):
