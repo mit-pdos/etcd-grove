@@ -33254,3 +33254,26 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   stronger; its only producer is `dataBootF_snapLeft`, at `n = 0`). `dataSnapStepSS`'s post drops the non-spine case's
   `h.cur !! db = none ∧ (d.db.getD ∅ = ∅ ∨ d.pend = some ∅)` (false at a leftover; internal to the proof).
 - **Decision:** lead OK; E notice 7617157783, awaiting ack.
+
+### 2026-12-11 #92 P-HSC P1 (NSRLentKit at integ's three-field SrvLent)
+- **Spec:** `NSRLentKit`, `NSRLentKit.lent`, `nsrLendLaw`'s snapshot-directory row (`NewServerRLentDefs.lean`), hence
+  `NewServer.specRLent`.
+- **Defect:** at the merge of d4-hsc-nsr (3e4a98f23c) with d4-hsc-integ (12b91d4883), `SrvLent` has `Rm` (P17 merge) and
+  `srvSnapOwnL (some L)` reads `srvSnapROL L.Rm`; `NSRLentKit.lent := ⟨RD, Tk⟩` does not typecheck, and the row's
+  `snapDirInvH … (srvImageM γ) (snapRmM γt) ∗ monoNatAuthOwn γt 1 ct` is not what `srvSnapROL K.Rm` takes. The interim
+  row was G2 (the data store's removal facts are `dataRmG`, not a server counter's). A proof/spec gap, not an etcd bug.
+- **Change:** `NSRLentKit` gains `Rm : w64 → IProp GF`, `lent := ⟨RD, Tk, Rm⟩`; the row becomes
+  `∃ γd, ⌜γ.snapLoc id = some γd⌝ ∗ snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ) K.Rm` (the removal
+  counter `srvSnapOwnL` still names is allocated by the proof at `0`: `srvSnapROL` does not read it, `0 ≤ ai + 1`), as
+  integ's `NSLentKit`. Closes G2 given the image tie at `.crashed` (hsc-laws P-HSC 3d).
+- **Decision:** lead OK; E notice #92 7618030231, awaiting ack.
+
+### 2026-12-11 #92 P-HSC P2 (nsrLendLaw takes the generation's notCrashed)
+- **Spec:** `nsrLendLaw` (`NewServerRLentDefs.lean`), hence `NewServer.specRLent`.
+- **Defect:** its producer at compK needs `cmtBefore` and the seed facts at raft's state `S` and `bootstrap`'s output log
+  `A` (`compLendR_facts`), and `committedAtTerm` (`raftState_committedAtTerm`, at the slot's `raftState`): all open the
+  keep slot `s0SlotN`, whose crashed arm only `notCrashed` refutes; the law gives `£ 4` at `⊤` and no `notCrashed`, so it
+  is unprovable at S0's slot. A proof/spec gap, not an etcd bug.
+- **Change:** the law takes `notCrashed -∗` and returns `notCrashed`; `NewServer.wp_proofRLent` supplies it by
+  `wp_notCrashed_acc` at its `Hlend` step (a `WP` of a non-value).
+- **Decision:** lead OK; E notice #92 7618030231, awaiting ack.
