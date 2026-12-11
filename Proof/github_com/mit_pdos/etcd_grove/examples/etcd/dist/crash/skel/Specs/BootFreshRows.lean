@@ -99,16 +99,16 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- **`bootstrap(cfg)` at a first start, over the realization's unborn stores** (G1's contract, a callee spec of G2's
 `NewServer.wp_proofFresh`; `bootstrap.go:52-158`): from `codeFresh`'s stores' handles, the member invariant (raft's
 mark `RHf`) and the boot thread's share, `bootstrap` returns the record with the rows of `bootRaftRows` and
-`bootClusterRows` at the names it computes, `Finalize`'s tie of the cluster to the backend (`FinP`, the data store's,
-until `DataUI.finU` lands), the stores' handles, the code's WAL half at `made`, receipt 0, and the link untouched; the
+`bootClusterRows` at the names it computes, `Finalize`'s tie of the cluster to the backend (the data store's `finU`),
+the stores' handles, the code's WAL half at `made` and receipt 0 (the link `Lk.B ∗ ∀ γB, Ir γB` goes to the open); the
 thread token on both arms. The walk ends before the handover (at `EtcdServer.Start`). Proved by
 `bootstrap.specFresh_holds` (`skel/BootFreshWalkG.lean`). -/
-abbrev bootstrap.specFresh (R : ImgR GF) (L : GooseLocalGS GF) (FinP : GName → Loc → Loc → IProp GF) : Prop :=
+abbrev bootstrap.specFresh (R : ImgR GF) (L : GooseLocalGS GF) : Prop :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   -- the generation's local state for the triple is `atCtx L` (`L` itself is a local instance: shadowed here)
   letI : GooseLocalGS GF := atCtx L
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (N : Nat)
-    (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (γw γd γc γt γa γp : GName) (d0 : DA),
+    (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (γw γd γc γt γa γp γs : GName) (d0 : DA),
   bootFreshOk cfg U γ →
   letI : MemStorReg GF := ⟨γ.reg⟩
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ threadTok ∗
@@ -118,7 +118,7 @@ abbrev bootstrap.specFresh (R : ImgR GF) (L : GooseLocalGS GF) (FinP : GName →
       ⌜EtcdVerifyOff (GF := GF)⌝ ∗ bootCfgRO cfg U ∗ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
       srvTermPos γ.cl ∗ (∃ H : http.HttpNet GF, bootNetOk H cfg U) ∗ Lk.B ∗ (∀ γB : backend.BNames, Ir γB) ∗
       (R.FW L).isWalStoreU γw ∗ (R.FD L).isDataStoreU γd ∗
-      memberInvU R.K (RHf R L γp) (R.WH L γw) R.cl R.id γw γd γc γt γa ∗ bootPreU γd γc d0 }}
+      memberInvU R.K (RHf R L γp γs) (R.WH L γw) R.cl R.id γw γd γc γt γa ∗ bootPreU γd γc d0 }}
     (App (Val (@! bootstrap)) (Val #cfg))
   {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
       (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
@@ -126,13 +126,13 @@ abbrev bootstrap.specFresh (R : ImgR GF) (L : GooseLocalGS GF) (FinP : GName →
           (bv : bootstrappedRaft) (bkl h ss be : Loc),
         b ↦ bs ∗ bs.storage' ↦ sto ∗ sto.wal' ↦ bw ∗ bs.cluster' ↦ bc ∗ bs.raft' ↦ bv ∗
         ⌜sto.backend' = bkl ∧ bootWalRecF cfg bw h ∧ bs.ss' = ss⌝ ∗ transport.peerRtOk bs.prt' ∗
-        bootRaftRows cfg U γ bv ∗ bootClusterRows cfg U bc ∗ clusterBeOn bc.cl' be ∗ FinP γd bkl be ∗
+        bootRaftRows cfg U γ bv ∗ bootClusterRows cfg U bc ∗ clusterBeOn bc.cl' be ∗ (R.FD L).finU γd bkl be ∗
         (R.FD L).isDataStoreU γd ∗ (R.FD L).backendU γd bkl ∗ (R.FD L).snapU γd ss ∗
         snap.isSnapshotter ss (config.snapDirOf cfg.DataDir') ∗
         (R.FW L).walHandleU γw h ∗
         walAbsU γw (1 : Qp).half
           (.made (walMetaEnc (bootGo.id cfg U) (bootGo.cid U cfg.InitialClusterToken')) [] 0) ∗
-        snapAvailR γa 0 ∗ Lk.B ∗ (∀ γB : backend.BNames, Ir γB)) }}
+        snapAvailR γa 0) }}
 
 end spec
 

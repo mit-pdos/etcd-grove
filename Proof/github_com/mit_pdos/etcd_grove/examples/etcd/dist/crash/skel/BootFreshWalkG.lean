@@ -17,14 +17,9 @@ The walk ends at `bootstrap`'s return in the fresh cell's pre-handover arm (the 
 
 The post is G2's `bootstrap.specFresh` (`skel/Specs/NewServerFresh.lean`, `d4-m1-newserver`): the records, the rows
 `bootRaftRows`/`bootClusterRows` (`skel/Specs/BootFreshRows.lean`) at the names `bootstrap` computes, `Finalize`'s
-tie of the cluster to the backend, the stores' handles, the WAL's half and receipt 0, the link `Lk.B ∗ ∀ γB, Ir γB`
-untouched (the lead's choice (c) (i): `dataU.serverRows.law` consumes it), the thread token; on an error, the thread
-token.
-
-**PENDING (d4-skel-fix).** `Finalize`'s spec is a local abbrev here (`walkP.Finalize.spec`) until the FIX helper's
-text with the cluster's rows and the data store's tie (`D.finU`) lands in `BootOps`: `BootOps`' `dataU.Finalize.spec`
-(landed `f3f6e3569f`) owns neither the cluster record nor its rows, so it cannot be applied to the Go call (its post
-gives no `bootClusterDone`, which `bootstrapRaft` and `NewServer` need). The other store calls use `BootOps`' specs.
+tie of the cluster to the backend with the data store's part `finU` (`dataU.Finalize.spec`), the stores' handles, the
+WAL's half and receipt 0, the thread token; on an error, the thread token. The link `Lk.B ∗ ∀ γB, Ir γB` goes to the
+open (`dataU.bootstrapBackend.spec` takes it, d4-skel `0161d45ffb`).
 
 Defs tier: lemmas over the callees' specs, taken as hypotheses. -/
 module
@@ -49,32 +44,6 @@ namespace Skel
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
 open Perennial.EtcdGrove.Robust
-
-section pending
-variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics]
-variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
-
-/-- (PENDING F2) **`cluster.Finalize(cfg, s)` at a first start, on the data store** (`bootstrap.go:584-599`): the
-cluster's id set, its backend the open one (`SetBackend`), the learners checked; `FinP γd bkl be` is the data store's
-tie of the record `bkl` to the backend `be` the cluster now names (`clusterBeOn`). -/
-abbrev walkP.Finalize.spec (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
-    (FinP : GName → Loc → Loc → IProp GF) : Prop :=
-  ∀ (U : BootURLs) (c s : Loc) (bc : bootstrappedCluster) (sto : bootstrappedStorage) (bw : bootstrappedWAL)
-    (γd : GName) (bkl : Loc),
-  sto.backend' = bkl → bw.haveWAL' = false → bootGo.membersOk cfg U → bootGo.initMapOk U cfg.InitialClusterToken' →
-  bc.nodeID' = bootGo.id cfg U →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
-      c ↦ bc ∗ s ↦ sto ∗ sto.wal' ↦ bw ∗ clusterBuilt bc.cl' U cfg ∗ D.isDataStoreU γd ∗ D.backendU γd bkl }}
-    (App (App (Val (c @!! go.GoType.PointerType bootstrappedCluster.ty @!! go!"Finalize")) (Val #cfg)) (Val #s))
-  {{ (err : GoInterface), RET #err;
-      c ↦ bc ∗ s ↦ sto ∗ sto.wal' ↦ bw ∗ D.isDataStoreU γd ∗ D.backendU γd bkl ∗
-      (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
-        ∃ be : Loc, bootClusterDone U cfg bc.cl' be ∗ FinP γd bkl be) }}
-
-end pending
 
 section walk
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -116,7 +85,7 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
     (hRm : dataU.removeBackendDurably.spec D cfg) (hBB : dataU.bootstrapBackend.spec D cfg)
     (hSn : dataU.bootstrapSnapshot.spec D cfg)
     (hTD : dataU.touchData.spec D cfg) (hTM : dataU.touchMember.spec D cfg)
-    (FinP : GName → Loc → Loc → IProp GF) (hFin : walkP.Finalize.spec D cfg FinP)
+    (hFin : dataU.Finalize.spec D cfg)
     (hClose : dataU.backendClose.spec D) (hSnL : dataU.snapIs.law D cfg)
     (hem : IF_removed.law K) (hdi : IF_discard.law K) (hop : IF_open.law K) (hcert : bootCert.law D)
     (hmk : IF_createMOk.law K) (hMW : (↑memberUN : CoPset) ⊆ W.M) (hMD : (↑memberUN : CoPset) ⊆ D.M)
@@ -142,13 +111,13 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
             (bv : bootstrappedRaft) (bkl h ss be : Loc),
           b ↦ bs ∗ bs.storage' ↦ sto ∗ sto.wal' ↦ bw ∗ bs.cluster' ↦ bc ∗ bs.raft' ↦ bv ∗
           ⌜sto.backend' = bkl ∧ bootWalRecF cfg bw h ∧ bs.ss' = ss⌝ ∗ transport.peerRtOk bs.prt' ∗
-          bootRaftRows cfg U γ bv ∗ bootClusterRows cfg U bc ∗ clusterBeOn bc.cl' be ∗ FinP γd bkl be ∗
+          bootRaftRows cfg U γ bv ∗ bootClusterRows cfg U bc ∗ clusterBeOn bc.cl' be ∗ D.finU γd bkl be ∗
           D.isDataStoreU γd ∗ D.backendU γd bkl ∗ D.snapU γd ss ∗
           snap.isSnapshotter ss (config.snapDirOf cfg.DataDir') ∗
           W.walHandleU γw h ∗
           walAbsU γw (1 : Qp).half
             (.made (walMetaEnc (bootGo.id cfg U) (bootGo.cid U cfg.InitialClusterToken')) [] 0) ∗
-          snapAvailR γa 0 ∗ Lk.B ∗ (∀ γB : backend.BNames, Ir γB)) }} := by
+          snapAvailR γa 0) }} := by
   have hClus := bootstrapCluster.spec_fresh hC.hClus
   have hRaft := bootstrapRaft.spec_fresh hC.hRaft
   wp_start as ⟨Htt, %Hpure, #Hzlg, -, -, #Hro, Hrauth, -, #Hnet, HLB, HIr, Hws, Hds, #Hmi, Hb⟩
@@ -265,9 +234,9 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
     wp_auto
     wp_join_done
   -- `bootstrapBackend(cfg, false)`
-  wp_apply (bootstrapBackend_member K RH (W.walHandedU γw) cl id γw γd γc γt γa D cfg hBB hop hcert hMD d1)
-    $$ [Hds Hb] as %bkl %berr ⟨%Hbe, Hds, Hbk, Hb⟩
-  · iframe Hds Hb; try iframe #
+  wp_apply (bootstrapBackend_member K RH (W.walHandedU γw) cl id γw γd γc γt γa D cfg hBB hop hcert hMD d1 Lk Ir)
+    $$ [Hds Hb HLB HIr] as %bkl %berr ⟨%Hbe, Hds, Hbk, Hb⟩
+  · iframe Hds Hb HLB HIr; try iframe #
   subst Hbe
   wp_auto
   -- `bootstrapCluster(cfg, nil, prt)`
@@ -363,9 +332,9 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **What the fresh walk takes of the realization `R` in generation `L`** (rows C2-C5, D2-D5, A4-A7, F4; each a
 hypothesis another helper proves): the unborn stores' specs (`BootOps`) at `R.FW L`, `R.FD L`, the member laws, the
-masks, the store's mark (`FreshSpecs.whEq`), `Finalize` on the data store with its tie `FinP`, and the Go callees that
+masks, the store's mark (`FreshSpecs.whEq`), `Finalize` on the data store (`finU`), and the Go callees that
 move no store, at every configuration and registry name. -/
-structure walkF.hyps (R : ImgR GF) (L : GooseLocalGS GF) (FinP : GName → Loc → Loc → IProp GF) : Prop where
+structure walkF.hyps (R : ImgR GF) (L : GooseLocalGS GF) : Prop where
   callees : ∀ reg : GName,
     letI : MemStorReg GF := ⟨reg⟩; walkF.callees (GF := GF) (hG := ⟨G, atCtx L⟩)
   ex : ∀ cfg, walU.Exist.spec (hG := ⟨G, atCtx L⟩) (R.FW L) cfg
@@ -377,7 +346,7 @@ structure walkF.hyps (R : ImgR GF) (L : GooseLocalGS GF) (FinP : GName → Loc �
   sn : ∀ cfg, dataU.bootstrapSnapshot.spec (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
   td : ∀ cfg, dataU.touchData.spec (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
   tm : ∀ cfg, dataU.touchMember.spec (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
-  fin : ∀ cfg, walkP.Finalize.spec (hG := ⟨G, atCtx L⟩) (R.FD L) cfg FinP
+  fin : ∀ cfg, dataU.Finalize.spec (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
   close : dataU.backendClose.spec (hG := ⟨G, atCtx L⟩) (R.FD L)
   snapIs : ∀ cfg, dataU.snapIs.law (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
   em : IF_removed.law R.K
@@ -391,16 +360,16 @@ structure walkF.hyps (R : ImgR GF) (L : GooseLocalGS GF) (FinP : GName → Loc �
 
 /-- **G2's `bootstrap.specFresh` from the walk** (row G1 at the realization): `bootstrap.wp_freshWalk` at `R`'s
 families, raft's mark `RHf`, the store's mark `R.WH` (`whEq`). -/
-theorem bootstrap.specFresh_holds (R : ImgR GF) (L : GooseLocalGS GF) (FinP : GName → Loc → Loc → IProp GF)
-    (h : walkF.hyps R L FinP) : bootstrap.specFresh R L FinP := by
-  intro cfg U γ N Lk Ir γw γd γc γt γa γp d0 hok
+theorem bootstrap.specFresh_holds (R : ImgR GF) (L : GooseLocalGS GF)
+    (h : walkF.hyps R L) : bootstrap.specFresh R L := by
+  intro cfg U γ N Lk Ir γw γd γc γt γa γp γs d0 hok
   obtain ⟨Hidr, Hune, HU, Hfips, HiOk, Hvs, Hlog, Hwd⟩ := hok
   have hw := h.wh γw
   rw [← hw]
   letI : MemStorReg GF := ⟨γ.reg⟩
-  exact bootstrap.wp_freshWalk (hG := ⟨G, atCtx L⟩) (h.callees γ.reg) cfg U γ N Lk Ir R.K (RHf R L γp) R.cl R.id
+  exact bootstrap.wp_freshWalk (hG := ⟨G, atCtx L⟩) (h.callees γ.reg) cfg U γ N Lk Ir R.K (RHf R L γp γs) R.cl R.id
     γw γd γc γt γa d0 (R.FW L) (R.FD L) (h.ex cfg) (h.un cfg) (h.dis cfg) h.cr (h.rm cfg) (h.bb cfg) (h.sn cfg)
-    (h.td cfg) (h.tm cfg) FinP (h.fin cfg) h.close (h.snapIs cfg) h.em h.di h.op h.cert h.cmk h.mW h.mD
+    (h.td cfg) (h.tm cfg) (h.fin cfg) h.close (h.snapIs cfg) h.em h.di h.op h.cert h.cmk h.mW h.mD
     Hidr Hune HU Hfips HiOk Hvs Hlog Hwd
 
 end real
