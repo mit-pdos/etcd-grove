@@ -4,7 +4,7 @@
 crash-mode `Open` of `member/snap/db` (`bootstrapBackend`'s `backend.New`, `BtFData.hOpen`) from the open's input
 `btfFxR R` (`BtFOpenDefs.lean`), on the three cases the data may be in: an existing file at non-empty data, an existing
 file at `∅` (no backend yet, or `init`'s empty database), and no file (the open creates it). One glue covers all
-three (`btfOpenGlue`, `DataFirstOpen.dataFirstOpenGlue` at any claim whose `db` is absent or a file): the body at
+three (`btfOpenGlue`, at any claim whose `db` is absent or a file): the body at
 `.first` lends its half of the claim, the file as the crash leaves it (`dbKeepFS_lendO`: nothing at an absent name)
 and the payload at `(D0, D0)`; the commit moves the body to `.opened` at the outcome's inode, the claim's history the
 outcome's (`crOutHA`), the abstract `db` to `some D0` (`dStep`: `none` read as `∅`, the created file's data) and, at
@@ -143,25 +143,6 @@ theorem dataFresh_updH (γ : GName) (b1 b2 b : DbFresh) :
   unfold dataFresh
   exact dghostVar_update_halves (some b) γ (some b1) (some b2)
 
-/-- **The lifecycle's payload at the open's data, lent** (with the client's payload at `(∅, ∅)` beside it): at data `∅`
-the lifecycle holds none and the one beside it is lent; else the lifecycle's own. The wand puts both back. -/
-theorem dataKBLeft_lendE (cl : DataCl GF) (d : DataAbs) (D0 : backend.Data) (hD0 : d.db.getD ∅ = D0) :
-    dataKBLeft cl d ∗ cl.KBc ∅ ∅ ⊢ cl.KBc D0 D0 ∗ (cl.KBc D0 D0 -∗ dataKBLeft cl d ∗ cl.KBc ∅ ∅) := by
-  unfold dataKBLeft
-  iintro ⟨(⟨%he, Hown⟩ | ⟨%Dk, %hk, HK⟩), He⟩
-  · have h0 : D0 = ∅ := hD0.symm.trans he
-    subst h0
-    iframe He
-    iintro HK
-    iframe HK
-    ileft; iframe Hown; ipureintro; exact he
-  · have h0 : Dk = D0 := by rw [hk] at hD0; exact hD0
-    subst h0
-    iframe HK
-    iintro HK
-    iframe He
-    iright; iexists Dk; iframe HK; ipureintro; exact hk
-
 /-- (#92 C6 (b2), E #92 7614541191) **The lifecycle's payload at the open's data, lent, by the generation's mark**: keyed
 (the mark shot at `wal.Exist`'s `false`, `btfRekeyNoWal`), its own at `D0`, or at `∅` the one beside it; unkeyed, the
 data reads as `∅` (code's disjunct: the shot refutes the unkeyed arm) and the one beside it is lent, the lifecycle's
@@ -244,7 +225,7 @@ the member's fact give the store's update at the data `D0` (`d.db` read as `∅`
 store's invariant, then the member's: its born arm refuted by the body's lifecycle half, its crashed arm by
 `notCrashed`), the body at `.first` at `d` with code's row state `x` (its claim `h0`); the row's file lent as the
 crash leaves it (`dbKeepFS_lendO`), the body's half of the claim, and the payload `dataKB g.o cl D0 D0` (the
-lifecycle's, or at `∅` the one beside it, `dataKBLeft_lendE`). The abort puts everything back; the commit registers
+lifecycle's, keyed by the generation's mark, or at `∅` the one beside it, `dataKBLeftU_lendE`). The abort puts everything back; the commit registers
 the record (a credit), moves the views to `.opened` at the outcome's inode `i'`, shoots the one-shot at `i'`, moves
 the row state and the claim to the outcome's history `crOutHA J h0 oc`, the abstract state to `dStep d` and the
 lifecycle (both halves) to `freshStep b`, and closes the body at `.opened` with the bound raised to code's

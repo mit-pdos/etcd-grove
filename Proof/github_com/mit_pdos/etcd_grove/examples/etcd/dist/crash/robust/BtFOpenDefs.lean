@@ -2,7 +2,7 @@
 
 **The open's input at the real data store, keeping code's row state** (#92, d4-hSC helper bopen, 2026-12-10): the first
 start's backend open (`BtFData.hOpen`) lends the body's half of the claim on `member/snap/db` and the file it names
-(`dataFirstOpenGlue`), which needs code's row state `x` (its half of `γdr`) tied to the claim the open's rows carry
+(`BtFOpenC.btfOpenGlue`), which needs code's row state `x` (its half of `γdr`) tied to the claim the open's rows carry
 (`hx : x.2.2.1 = some (jm, cm, some (J, h0))`). `btfFx` (`BtFDataDefs.lean`) hides `x` inside `dataCodeFo` while its
 rows `R` cannot see it, so the instance's `Fx` is `btfFxR`, which keeps `x` and passes it to the rows, as `btfFx0`
 does (agreed with the d4-hSC lead and btfs, 2026-12-10):

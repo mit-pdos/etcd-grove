@@ -201,6 +201,7 @@ abbrev DataClF.at {GF : BundledGFunctors} (F : DataClF GF) (γ : GName) : DataCl
   hKOt := F.hKOt γ
   KBdrop0 := F.KBdrop γ
   hKNt := F.hKNt γ
+  KBrekey0 := fun _ => by iintro H; imodintro; iexact H
 
 /-- (#92 D28 (1) (k2b), E #92 7612653221) **The component's client of one generation, at the run's names `κ`**: `.at γ`
 with the payload keyed (`KBc := KBk γ κ`) and the open's certificate and sync output at `κ` (`ICk κ`, `Outk κ`), so that
@@ -227,6 +228,7 @@ abbrev DataClF.atK {GF : BundledGFunctors} (F : DataClF GF) (γ : GName) (κ : F
   hKOt := F.hKOt γ
   KBdrop0 := F.KBdrop γ
   hKNt := F.hKNt γ
+  KBrekey0 := fun D => F.KBrekeyN γ κ D
 
 /-- **The member's parameters of the components**: the data component's client (`cl`), the WAL area of a generation
 (`walA`), the data directory's custody over the stores at their names `n` that `NewServer` takes (`dirC`, P-C2), and

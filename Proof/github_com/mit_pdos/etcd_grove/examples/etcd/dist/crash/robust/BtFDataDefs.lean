@@ -615,7 +615,7 @@ theorem dataFirstLife_closeK (cl : DataCl GF) (g : DataG) (γf : GName) (d : Dat
       isplitr
       · ipureintro; exact ⟨hw'.1, rfl⟩
       isplitr [Ht]
-      · iapply dataKBLeft_gone cl (by simp [hw'.1]); iapply dataKBLeft_own cl _ $$ HKL
+      · iapply dataKBLeftU_out cl g (.inr (by simp [hw'.1])) $$ HKL
       · iexact Ht
     isplitl [Hf1]
     · iexact Hf1
@@ -1199,17 +1199,18 @@ theorem dataFirstLife_closeAll (cl : DataCl GF) (g : DataG) (γf : GName) (d1 : 
       dataFirstLife cl g { d1 with db := none, pend := none } .absent ∗ compPendK g.γpn g.γwt k ∗
         dataFresh γf (1 : Qp).half .absent ∗ dataFresh γf (1 : Qp).half .absent := by
   iintro ⟨Hl, Hk, Hfr, Hm⟩
-  ihave Hkt : iprop(compPendK g.γpn g.γwt k ∗ token g.γwt ∗ cl.KBown) $$ [Hl Hk]
+  ihave Hkt : iprop(compPendK g.γpn g.γwt k ∗ token g.γwt ∗
+      dataKBLeftU cl g { d1 with db := none, pend := none }) $$ [Hl Hk]
   · iunfold dataFirstLife at Hl
     icases Hl with (⟨-, HKL, Ht⟩ | ⟨%D', -, HKL, Hh⟩)
     · iframe Hk Ht
-      iapply dataKBLeft_own cl _ $$ HKL
+      iapply dataKBLeftU_out cl g (.inr rfl) $$ HKL
     · ihave ⟨Hk, Ht⟩ := compPendK_return g.γpn g.γwt k hnp $$ [Hk Hh]
       · isplitl [Hk]
         · iexact Hk
         · iexact Hh
       iframe Hk Ht
-      iapply dataKBLeft_own cl _ $$ HKL
+      iapply dataKBLeftU_out cl g (.inr rfl) $$ HKL
   icases Hkt with ⟨Hk, Ht, Ho⟩
   unfold dataFresh
   imod dghostVar_update_halves (some DbFresh.absent : Option DbFresh) γf _ _ $$ Hfr Hm with ⟨Hfr, Hm⟩
@@ -1220,7 +1221,7 @@ theorem dataFirstLife_closeAll (cl : DataCl GF) (g : DataG) (γf : GName) (d1 : 
     isplitr
     · ipureintro; exact ⟨rfl, rfl⟩
     isplitr [Ht]
-    · iapply dataKBLeft_gone cl rfl $$ Ho
+    · iexact Ho
     · iexact Ht
   isplitl [Hk]
   · iexact Hk

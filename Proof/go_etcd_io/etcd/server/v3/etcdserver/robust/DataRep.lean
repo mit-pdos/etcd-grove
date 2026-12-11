@@ -398,6 +398,12 @@ structure DataCl (GF : BundledGFunctors) where
   /-- (hKBnone) the `wal.Create` witness is timeless: the member invariant's tie holds it, and the removal re-arms it
   without a later credit (`dataCloseRm`). -/
   hKNt : Timeless KBnone
+  /-- (#92 D28 (1) C6 (b2), E #92 7614541191) **Re-keying the carried payload before `wal.Create`**: with the client's
+  `wal.Create` witness, the payload carried unkeyed at `(D, D)` becomes the generation's, keeping the witness. The first
+  start's re-key, in `wal.Exist`'s false branch (`hNoWal`'s update; Go, etcd fork `ffcd2bf6`,
+  `server/etcdserver/bootstrap.go:76-104`: `bootstrapBackend` runs only with no WAL, or after `removeBackendDurably` and
+  `wal.Discard`). At `DataClF.at γ` trivial (`KBc0 = KBc`); at `DataClF.atK γ κ` `DataClF.KBrekeyN γ κ D`. -/
+  KBrekey0 : ∀ D, KBc0 D D ∗ KBnone ⊢ |==> (KBc D D ∗ KBnone)
 
 /-- (D10; #92 D28 (1) (α): through the carried payload, `KBc_0`) **Before `wal.Create`, the payload's data are
 pre-images** (`KBpre0` at the payload). -/
@@ -610,15 +616,6 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
-
-/-- (#92 D28 (1) (α), E #92 7612653221) **An open's re-key of the carried payload**, its caller's input at mask `E`:
-the payload carried unkeyed (`KBc0`, what `dataKBLeft` holds) becomes the generation's (`KBc`) at the data the open
-takes: the first start's open's input (lead, 2026-12-11), a law over a resource `W` it keeps, so that an abort, which
-hands the payload back unkeyed, leaves the next attempt able to re-key again (from `memberInvR`'s `wal.Create` witness,
-`DataClF.KBrekeyN`, which keeps `KBnone`; `W`: what refutes the invariant's other arms). The restart's is one-shot
-(`dataRekeyAt`: `KBrekeyI` spends `RK`), with the generation's mark (`DataG.γuk`). -/
-def dataRekeyW (cl : DataCl GF) (E : CoPset) : IProp GF :=
-  iprop(∃ W : IProp GF, W ∗ □ (∀ D, W -∗ cl.KBc0 D D ={E}=∗ W ∗ cl.KBc D D))
 
 /-- (#92 D28 (1) C5, E #92 7613082197) **The restart's one-shot re-key at the backend's data `D`** (the restart contract's
 input to its first open): from the image's payload at the run's names (`DataClF.KBrekeyI` at `RK`, whose authorities
@@ -1492,6 +1489,76 @@ instance dataUkShot_persistent (g : DataG) : Persistent (dataUkShot (GF := GF) g
 instance dataUkShot_timeless (g : DataG) : Timeless (dataUkShot (GF := GF) g) := by
   unfold dataUkShot; infer_instance
 
+/-- (#92 D28 (1) C6 (b2), E #92 7614541191) **The first start's payload with the generation's mark**
+(`dataFirstLife`'s): keyed (`γuk` shot) at no backend (the owner's side) or at the backend's data, or unkeyed (`γuk`
+unshot) as the crash leftover `dataKBLeft`. The first start's re-key, in `wal.Exist`'s false branch (`hNoWal`'s update,
+`DataCl.KBrekey0`), moves the unkeyed arm to the keyed one and shoots the mark; the producers of `dataFirstLife`
+(`dataBootF`, the removal and its abort, `wal.Discard`'s update) keep the mark unshot with the unkeyed arm. Weaker
+than nothing a consumer needs: `dataKBLeftU_left` (`KBc_0`). -/
+def dataKBLeftU (cl : DataCl GF) (g : DataG) (d : DataAbs) : IProp GF :=
+  iprop((dataUkShot g ∗ ((⌜d.db.getD ∅ = ∅⌝ ∗ cl.KBown) ∨ ∃ D, ⌜d.db = some D⌝ ∗ cl.KBc D D)) ∨
+    (dghostVar g.γuk (DFrac.own 1) false ∗ dataKBLeft cl d))
+
+instance dataKBLeftU_timeless (cl : DataCl GF) (g : DataG) (d : DataAbs) :
+    Timeless (dataKBLeftU (GF := GF) cl g d) := by
+  haveI := cl.hKOt
+  haveI := fun D => cl.hKBt D D
+  unfold dataKBLeftU; infer_instance
+
+/-- (C6) **What a consumer of the first start's payload reads**: the crash leftover (`KBc_0`). -/
+theorem dataKBLeftU_left (cl : DataCl GF) (g : DataG) (d : DataAbs) :
+    dataKBLeftU (GF := GF) cl g d ⊢ dataKBLeft cl d := by
+  unfold dataKBLeftU
+  iintro (⟨-, (⟨%h, Ho⟩ | ⟨%D, %hD, HK⟩)⟩ | ⟨-, HL⟩)
+  · iapply dataKBLeft_gone cl h $$ Ho
+  · iapply dataKBLeft_some cl hD $$ HK
+  · iexact HL
+
+/-- (C6) **The unkeyed arm** (the producers': the mark unshot with the leftover). -/
+theorem dataKBLeftU_un (cl : DataCl GF) (g : DataG) (d : DataAbs) :
+    dghostVar g.γuk (DFrac.own 1) false ∗ dataKBLeft cl d ⊢ dataKBLeftU (GF := GF) cl g d := by
+  unfold dataKBLeftU
+  iintro H; iright; iexact H
+
+/-- (C6) **The payload at the same backend, or dropped** (`dataKBLeft_out` in either arm; the keyed payload drops to the
+owner's side, `DataCl.KBdrop`). -/
+theorem dataKBLeftU_out (cl : DataCl GF) (g : DataG) {d d' : DataAbs} (h : d'.db = d.db ∨ d'.db.getD ∅ = ∅) :
+    dataKBLeftU (GF := GF) cl g d ⊢ dataKBLeftU cl g d' := by
+  unfold dataKBLeftU
+  iintro (⟨#Hs, HK⟩ | ⟨Hu, HL⟩)
+  · ileft
+    iframe Hs
+    rcases h with h | h
+    · rw [h]; iexact HK
+    · ileft
+      isplitr; · ipureintro; exact h
+      icases HK with (⟨-, Ho⟩ | ⟨%D, -, HK⟩)
+      · iexact Ho
+      · iapply cl.KBdrop D D $$ HK
+  · iright
+    iframe Hu
+    iapply dataKBLeft_out cl h $$ HL
+
+/-- (C6) **The owner's side borrowed at no backend** (`dataFirstLife_own`'s): an update on `cl.KBown` runs in either arm. -/
+theorem dataKBLeftU_own (cl : DataCl GF) (g : DataG) (d : DataAbs) (Q : IProp GF) (hdb : d.db = none) :
+    dataKBLeftU (GF := GF) cl g d ∗ (cl.KBown -∗ |==> (Q ∗ cl.KBown)) ⊢ |==> (dataKBLeftU cl g d ∗ Q) := by
+  unfold dataKBLeftU dataKBLeft
+  iintro ⟨(⟨#Hs, (⟨%h0, Ho⟩ | ⟨%D, %hD, -⟩)⟩ | ⟨Hm, (⟨%h0, Ho⟩ | ⟨%D, %hD, -⟩)⟩), Hu⟩
+  · imod Hu $$ Ho with ⟨HQ, Ho⟩
+    imodintro
+    iframe HQ
+    ileft
+    iframe Hs
+    ileft; iframe Ho; ipureintro; exact h0
+  · iexfalso; ipureintro; rw [hdb] at hD; cases hD
+  · imod Hu $$ Ho with ⟨HQ, Ho⟩
+    imodintro
+    iframe HQ
+    iright
+    iframe Hm
+    ileft; iframe Ho; ipureintro; exact h0
+  · iexfalso; ipureintro; rw [hdb] at hD; cases hD
+
 /-- (#92 D28 (1) C5) **The unkeyed payload** (a restart's boot's, `dataBoot_born`): `γdb` whole at `(D, D)`, the
 carried payload `KBc0` and its tie, and the unshot mark. -/
 def dataKBun (o : DataO) (g : DataG) (cl : DataCl GF) (D : backend.Data) : IProp GF :=
@@ -1755,14 +1822,15 @@ instance dataH_persistent (c : DataN) (cl : DataCl GF) (g : DataG) : Persistent 
 /-- (W1, H7-d11 2026-12-09) **`first`'s lifecycle tie and payload**: at rest (or `init`'s write pending), the tie and
 the payload at `d`; in `removeBackendDurably`'s window (its unlink to its return: `dataWinTie`), both at the state
 before the unlink, with the half of the generation's not-written mark the WAL store lent (`compPendK`'s `walPendLent`),
-which refutes the first `Save` while the window is open. -/
+which refutes the first `Save` while the window is open. (#92 D28 (1) C6 (b2), E #92 7614541191) The payload with the
+generation's mark, `dataKBLeftU` (keyed once the first start's re-key has run). -/
 def dataFirstLife (cl : DataCl GF) (g : DataG) (d : DataAbs) (b : DbFresh) : IProp GF :=
-  iprop((⌜freshTie cl.C d b⌝ ∗ dataKBLeft cl d ∗ token g.γwt) ∨
-    (∃ D, ⌜dataWinTie cl.C d b D⌝ ∗ dataKBLeft cl { d with db := some D, pend := none } ∗ walNoPendH g.γpn))
+  iprop((⌜freshTie cl.C d b⌝ ∗ dataKBLeftU cl g d ∗ token g.γwt) ∨
+    (∃ D, ⌜dataWinTie cl.C d b D⌝ ∗ dataKBLeftU cl g { d with db := some D, pend := none } ∗ walNoPendH g.γpn))
 
 instance dataFirstLife_timeless (cl : DataCl GF) (g : DataG) (d : DataAbs) (b : DbFresh) :
     Timeless (dataFirstLife (GF := GF) cl g d b) := by
-  haveI := fun d => dataKBLeft_timeless (GF := GF) cl d
+  haveI := fun d => dataKBLeftU_timeless (GF := GF) cl g d
   unfold dataFirstLife walNoPendH; infer_instance
 
 /-- (W1, H7-d11 2026-12-09) **The removal's unlink opens the window** (ghost side of `removeBackendDurably`'s AU at
@@ -1811,7 +1879,7 @@ theorem dataFirstLife_close (cl : DataCl GF) (g : DataG) (γf : GName) (d : Data
     isplitr
     · ipureintro; exact ⟨hw'.1, rfl⟩
     isplitr [Ht]
-    · iapply dataKBLeft_gone cl (by simp [hw'.1]); iapply dataKBLeft_own cl _ $$ HKL
+    · iapply dataKBLeftU_out cl g (.inr (by simp [hw'.1])) $$ HKL
     · iexact Ht
 
 /-- (W1) At a not-pending phase the window's stage moves to `absent`: `phaseOk` holds there. -/
@@ -2957,16 +3025,13 @@ theorem dataFirstLife_own (cl : DataCl GF) (g : DataG) (d : DataAbs) (b : DbFres
     dataFirstLife cl g d b ∗ (cl.KBown -∗ |==> (Q ∗ cl.KBown)) ⊢ |==> (dataFirstLife cl g d b ∗ Q) := by
   unfold dataFirstLife
   iintro ⟨(⟨%hf, HKL, Ht⟩ | ⟨%D, %hw, -, -⟩), Hu⟩
-  · unfold dataKBLeft
-    icases HKL with (⟨%h0, Ho⟩ | ⟨%D, %hD, -⟩)
-    · imod Hu $$ Ho with ⟨HQ, Ho⟩
-      imodintro
-      iframe HQ
-      ileft
-      iframe Ht
-      isplitr; · ipureintro; exact hf
-      ileft; iframe Ho; ipureintro; exact h0
-    · iexfalso; ipureintro; rw [hdb] at hD; cases hD
+  · imod dataKBLeftU_own cl g d Q hdb $$ [HKL Hu] with ⟨HKL, HQ⟩
+    · iframe HKL Hu
+    imodintro
+    iframe HQ
+    ileft
+    iframe Ht HKL
+    ipureintro; exact hf
   · iexfalso; ipureintro; rw [hw.2.1] at hp; cases hp
 
 theorem dataBody_absent_own (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (ph : DataPh) (Q : IProp GF)
