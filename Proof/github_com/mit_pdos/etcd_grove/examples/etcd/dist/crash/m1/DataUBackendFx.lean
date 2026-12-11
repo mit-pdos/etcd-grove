@@ -2,7 +2,7 @@
 
 **Milestone 1, row D3: `bootstrapBackend(cfg, false)` at the store, from code's pieces** (etcd-grove-d4 hSC, sub-helper
 D3b2, 2026-12-11). The low-level `bootstrapBackend.spec` (`Spec/.../etcdserver/bootstrapBackend.lean`) at its first-start
-arm, in the crash mode `mfU g` (I-B: the boot-stage payload `KBu`), with the open's file input `Fx` code's half of the
+arm, in the crash mode `mfU g` (I-B: the staged payload `KBp`, D3-16), with the open's file input `Fx` code's half of the
 claim on `member/snap/db` in `existHalf`'s form (I-F: `fileutil.Exist(cfg.BackendPath())`, `bootstrap.go:323` at the fork
 `ffcd2bf6`), its update the store's (`dataOpenGlueU`: the client's `openStep` committed at the open, D3-11), and the
 sync law that makes the created file's name durable (`syncBackendDir`, `bootstrap.go:332-340`;
@@ -164,6 +164,7 @@ theorem dataBkNewFileU [FsNoErrAll] (cfg : go_etcd_io.etcd.server.v3.config.Serv
     (hx : x.2.2.1 = some (jm, cm, some (js, hs))) (hcd : ∀ h, x.2.1 ≠ DirCl.whole h)
     (hfile : hs.cur !! go!"db" = none ∨ ∃ i, hs.cur !! go!"db" = some (.file i))
     (hD0n : hs.cur !! go!"db" = none → D0 = ∅) (hD0f : (∃ i, hs.cur !! go!"db" = some (.file i)) → D0 = x.2.2.2)
+    (hpre0 : bkPreImageU D0)
     (hfs : ∃ cf, theFs GF = some cf) (hnf : cfg.UnsafeNoFsync' = false) :
     dataOpenInU c img g γd x J0 i1 γk0 Pα Q ∗ dataStoreInvU c img g γd ∗ □ dataFPn js hs ⊢
       bootstrapBackend.existHalfPre (dataBkPath cfg) (.only [go!"db"]) js (1 : Qp).half hs -∗
@@ -171,7 +172,7 @@ theorem dataBkNewFileU [FsNoErrAll] (cfg : go_etcd_io.etcd.server.v3.config.Serv
         newFileM (dataBkPath cfg) cfg.UnsafeNoFsync' D0 (bkQuU c img g γd Q js) (bkQoU cfg c img g γd Q js)
           P W Pk (mfU g) := by
   iintro ⟨Hin, #Hs, #HPn⟩ Hpre
-  ihave Hupd := dataOpenGlueU cfg c img g γd γk0 x js J0 i1 jm cm hs D0 Pα Q hx hcd hfile hD0n hD0f hfs
+  ihave Hupd := dataOpenGlueU cfg c img g γd γk0 x js J0 i1 jm cm hs D0 Pα Q hx hcd hfile hD0n hD0f hpre0 hfs
     (bkQuU c img g γd Q js) (fun y x' => by unfold bkQuU bkAU; iintro H; iexists x'; iexact H) $$ Hin
   ihave Hn0 := existHalfPre_openU cfg js hs (dataFPn js) hfile $$ [Hpre]
   · iframe Hpre HPn
@@ -179,10 +180,10 @@ theorem dataBkNewFileU [FsNoErrAll] (cfg : go_etcd_io.etcd.server.v3.config.Serv
   icases Hs with ⟨-, #HH, -, -⟩
   iunfold dataHU at HH
   icases HH with ⟨-, -, -, -, #Hgic, #Hgout, -⟩
-  ihave #Hst := KBu_step (GF := GF)
-  ihave #Hsy := KBu_sync (GF := GF)
+  ihave #Hst := KBp_step (GF := GF) g.γpf
+  ihave #Hsy := KBp_sync (GF := GF) g.γpf
   unfold mfU
-  iapply dataOpen0KC cfg js hs D0 KBu (fun Dl Dc => KBu_timeless Dl Dc) ICu Outu g.γgic g.γgout g.γct
+  iapply dataOpen0KC cfg js hs D0 (KBp g.γpf) (fun Dl Dc => KBp_timeless g.γpf Dl Dc) (ICp g.γpf) (Outp g.γpf) g.γgic g.γgout g.γct
     (config.snapDirOf cfg.DataDir') hnf rfl (bkAU c img g γd Q js) (bkQuU c img g γd Q js) (bkQoU cfg c img g γd Q js)
     (fun _ => by unfold bkQuU; exact .rfl) (fun _ => by unfold bkQoU; exact .rfl) (dataFPn js)
   iframe Hn0 Hst Hsy Hgic Hgout Hupd
@@ -689,7 +690,7 @@ theorem dataBkFx_wp [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
   ihave HFx := existHalfPre_ofU cfg g.R js qc hs (by rw [← hdd]; exact hfit) hnd $$ [HpS Hcp Hdbc]
   · iframe Hos Hsi HpS Hcp Hdbc
   ihave Hwand := dataBkNewFileU cfg c img g γd γk0 x Jv iv jm cm js hs (bkD0U hs x.2.2.2) Pα Q hx hcd hfile
-    hD0n hD0f ⟨cf, hcf⟩ hnf $$ [Hvw Hk Hdr Hwin Hct Hlc Hau]
+    hD0n hD0f hpre0 ⟨cf, hcf⟩ hnf $$ [Hvw Hk Hdr Hwin Hct Hlc Hau]
   · isplitl [Hvw Hk Hdr Hwin Hct Hlc Hau]
     · iunfold dataOpenInU
       iframe Hs Hvw Hk Hdr Hwin Hct Hlc Hpin Hau

@@ -7,7 +7,7 @@ lifecycle, payload pair `γdb`/`γdt`, retirement, take or key marks).
 `dataOpenGlueU`: code's inputs (`dataOpenInU`: the store's handle, code's halves of the view, the backend file's
 one-shot `γk`, the row state `γdr`, `Finalize`'s stage whole, the commit invariant's token `g.γct`, three later credits,
 the snapshot directory's pin and the client's update `d ↦ openStep d`) give the open's update `dataOpenUpdC` at the
-boot-stage mode `mfU g` (I-B: the payload `KBu`, every backend a boot stage). It is opened at `notCrashed` inside the
+boot-stage mode `mfU g` (I-B: the staged payload `KBp`, every backend a boot stage and, until `Finalize`, a pre-image; D3-16). It is opened at `notCrashed` inside the
 crash-mode `Open`'s update (`OpenBackend`, `bootstrap.go:326` at the fork `ffcd2bf6`): the store's invariant, the body at
 `first` (code's `γk` half refutes `opened`/`moved`; the pin refutes `bootstrapSnapshot`'s window; code's half of `γwin`
 refutes `removeBackendDurably`'s window, D3-9), the row state code's `x`; then the client's update (I-F; its mask
@@ -214,11 +214,11 @@ theorem dataOpenGlueU (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
     (hx : x.2.2.1 = some (jm, cm, some (J, h0))) (hcd : ∀ h, x.2.1 ≠ DirCl.whole h)
     (hfile : h0.cur !! go!"db" = none ∨ ∃ i, h0.cur !! go!"db" = some (.file i))
     (hD0n : h0.cur !! go!"db" = none → D0 = ∅) (hD0f : (∃ i, h0.cur !! go!"db" = some (.file i)) → D0 = x.2.2.2)
-    (hfs : ∃ cf, theFs GF = some cf) (Qu : Option (Nat × Nat × Ino) × Ino → IProp GF)
+    (hpre0 : bkPreImageU D0) (hfs : ∃ cf, theFs GF = some cf) (Qu : Option (Nat × Nat × Ino) × Ino → IProp GF)
     (hQu : ∀ (y : Option (Nat × Nat × Ino) × Ino) (x' : Ino × DirCl × DataSub × backend.Data),
       dataOpenWU c img g γd x' J y.2 Q ⊢ Qu y) :
     dataOpenInU c img g γd x J0 i1 γk0 Pα Q ⊢
-      dataOpenUpdC (dataBkPath cfg) J h0 D0 KBu ICu Outu g.γgic g.γgout g.γct Qu (dataFPn J) := by
+      dataOpenUpdC (dataBkPath cfg) J h0 D0 (KBp g.γpf) (ICp g.γpf) (Outp g.γpf) g.γgic g.γgout g.γct Qu (dataFPn J) := by
   obtain ⟨cf, hcf0⟩ := hfs
   -- the program's instances are the ones in scope (`FsCtx` is a subsingleton)
   haveI hneF : FsNoErrAll := by
@@ -313,7 +313,7 @@ theorem dataOpenGlueU (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
   imod Hacc $$ Hnc with ⟨%d0, ⟨Hα, %hpα⟩, Hnc, Hcl⟩
   icases dataAbsU_agree γd _ _ _ _ $$ Hα Hw with %hd0
   subst hd0
-  -- the row's file, lent; the payload `KBu` at `D0` (a boot stage)
+  -- the row's file, lent; the payload `KBp` at `D0` (a boot stage and a pre-image)
   icases dbKeepFS_lendD0 J h0 n blank Dd D0 hcoh hfile hD0n hD0f $$ Hkf with ⟨Hf, Hback⟩
   have hbs : bootStageB D0 := by
     rcases hfile with hn | hf
@@ -322,7 +322,9 @@ theorem dataOpenGlueU (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
   imodintro
   isplitl [Hn2 Hf]
   · iframe Hn2 Hf
-    iunfold KBu; ipureintro; exact ⟨hbs, hbs⟩
+    iunfold KBp
+    isplitr; · ipureintro; exact ⟨hbs, hbs⟩
+    iright; ipureintro; exact ⟨hpre0, hpre0⟩
   iframe Hnc
   isplit
   · -- abort: everything back
@@ -387,10 +389,10 @@ theorem dataOpenGlueU (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
     imod lc_fupd_elim_later $$ Hl1 Hrb with Hrb
     iunfold dataHBU at Hrb
     icases Hrb with ⟨Hps, Hpr, Hpk⟩
-    imod dataReg_add g.γpr recHandleU (i', D0, g.γct, g.toG.o) $$ [Hpr] with ⟨Hpr, #Hpk0⟩
+    imod dataReg_add g.γpr (recHandleU g.γpf) (i', D0, g.γct, g.toG.o) $$ [Hpr] with ⟨Hpr, #Hpk0⟩
     · iframe Hpr
       iunfold recHandleU
-      iexists KBu, ICu, Outu, g.γgic, g.γgout, P, W, Pk
+      iexists KBp g.γpf, ICp g.γpf, Outp g.γpf, g.γgic, g.γgout, P, W, Pk
       isplitr; · ipureintro; rfl
       iexact Hrec
     imod Hclose2 $$ [Hps Hpr Hpk] with -
