@@ -105,9 +105,9 @@ go-chord imports `bytes`, `crypto/sha1`, `encoding/binary`, `encoding/gob`, `err
   (b) Prove or axiomatize the `math/big` functions used.
 - **Q3, crashes.** (a) Recommended: the node machines may crash and restart (`Robust`'s `crashing`
   list). A restarted node rejoins with the same ids while the others still hold its old vnodes, which
-  is exactly churn. This needs the crash adequacy for the net extension alone (hraft's is net plus
-  file system); check it exists, or fall back to (b). (b) No crashes: churn only by
-  `Leave` and rejoin, as now.
+  is exactly churn. Crash robustness over the net extension alone exists: `echo_crash_robust` and the
+  other `examples/net` crash theorems (`Net/Proof/.../examples/net/*/TopLevelRobustness.lean`).
+  (b) No crashes: churn only by `Leave` and rejoin, as now.
 - **Q4, the check.** Confirm dropping order and distinctness from `LookupOk` (§1), or fix
   `notifySuccessor` in the fork and keep them; the latter changes go-chord's protocol behaviour, and
   the stress test would have to show it holds.
