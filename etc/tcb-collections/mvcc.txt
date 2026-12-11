@@ -10,6 +10,7 @@ axiom go_humanize.Bytes.wp_proof 14568878074299951299
 axiom proto.Marshal.wp_proof 14370961001810150382
 axiom proto.Unmarshal.wp_proof 2059461344003298597
 axiom strings.ToLower.wp_proof 16457426576493060671
+opaque lease.leasesNoExpiry
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
 opaque prometheus.vecLabels

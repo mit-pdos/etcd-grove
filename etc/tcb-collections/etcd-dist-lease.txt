@@ -13,14 +13,14 @@ axiom Client.Close.wp_proof 18181775933652848737
 axiom WithRequireLeader.wp_proof 14055810508109706307
 axiom grpc.ClientConn.Invoke.wp_proof 16850812393244008285
 axiom grpc.WithKeepaliveParams.wp_proof 13473557127604946288
-axiom pbAuthenticateRequestT_reg 10309182065394343800
-axiom pbAuthenticateResponseT_reg 7531197167723865743
-axiom pbLeaseGrantRequestT_reg 13407789521899515481
-axiom pbLeaseGrantResponseT_reg 18024605287235790606
-axiom pbLeaseLeasesRequestT_reg 12234142247092939745
-axiom pbLeaseLeasesResponseT_reg 12140332836906614152
-axiom pbLeaseTimeToLiveRequestT_reg 4078325604227096308
-axiom pbLeaseTimeToLiveResponseT_reg 7317894418113577738
+axiom pbAuthenticateRequestT_reg 738730324971720547
+axiom pbAuthenticateResponseT_reg 4336181283199979652
+axiom pbLeaseGrantRequestT_reg 15030233785281608849
+axiom pbLeaseGrantResponseT_reg 542167341946238475
+axiom pbLeaseLeasesRequestT_reg 8838986945039088937
+axiom pbLeaseLeasesResponseT_reg 16405393181004834771
+axiom pbLeaseTimeToLiveRequestT_reg 7209006672493972236
+axiom pbLeaseTimeToLiveResponseT_reg 3919458603493554584
 axiom promSrvMetrics 10664051920430689768
 axiom proto.EqualStatus.wp_proof 7395344603139587556
 axiom rand.Float64.wp_proof 770583207606792883
@@ -31,6 +31,7 @@ opaque grpcCliPI
 opaque grpcRepModelOf
 opaque grpcReqModelOf
 opaque grpcSrvPI
+opaque lease.leasesNoExpiry
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
 opaque noRefusalAt
