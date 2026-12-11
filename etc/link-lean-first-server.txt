@@ -1210,6 +1210,7 @@ membership_RaftCluster__Member+Mem: Member__Clone+Vals
 # first callee; linked into `bootstrap` since hNS H7 N5, 2026-12-08)
 MembersByID__Less+Vals:
 membership_RaftCluster__Members+OwnedVals: Member__Clone+Vals sort_Sort MembersByID__Len MembersByID__Less+Vals MembersByID__Swap
+membership_RaftCluster__Members+Mem: Member__Clone+Vals sort_Sort MembersByID__Len MembersByID__Less+Vals MembersByID__Swap
 getRemotePeerURLs: membership_RaftCluster__Members+OwnedVals =_root_.Perennial.sort.wp_Strings
 # (#85 imb leg P2, 2026-12-04) the owned cluster's `Member(id)` (`isMemberBootstrapped`'s `rcl.Member(id)`)
 membership_RaftCluster__Member+Owned: Member__Clone
