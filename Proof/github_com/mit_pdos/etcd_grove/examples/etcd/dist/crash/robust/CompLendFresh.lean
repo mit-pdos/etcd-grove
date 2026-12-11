@@ -1,4 +1,4 @@
-/- Lean-first (no Rocq counterpart).
+/- Lean-first (no Rocq counterpart). (Adapted to `robust-4b`'s `γhw2` and P7 from `d4-hsc-lend` `22a74a1e61`.)
 
 **The lent first start of raft's node over the component custody** (hSC, `newRaftNode` at `ln = some l`,
 `bootstrap.go:647` at the etcd fork `94728676f`). `bootstrappedRaft.newRaftNode.spec` at a lent first start takes the
@@ -15,12 +15,13 @@ update (raft's state and the WAL's empty history out, the crash-aware durability
   receipt set `true`, a half into each of `compX.unborn` and the slot's arm (i), whose other rows are arm (iii′)'s
   (`walHdlS`, `srvWalKeep`, the arm's crash token) and the allocation's (`rnDurInvK`, its two tokens). The caller gets
   back the loop's half of the view (`rnWalViewKF … rnViewK0 true`) and its phase witness.
-* **The phase witness `Ph`** (`s0At3.law`): code must know the slot is at arm (iii′) at the lend's arm `x` and handle
-  `h`. **S0's slot has no such witness** (gap, reported to the lead): its arms (i) and (iii′) share every exclusive
-  resource code could hold before `newRaftNode` (the handle's shot `walHdlS` is persistent and in both; arm (i)'s
-  receipt half `true` with the member invariant's lent half is exactly the post-`newRaftNode` state), so neither the
-  read nor the write can refute arm (i). A slot with a code-side phase half (as `srvKeepInv`'s `srvKeepPh`,
-  `SrvKeepFlip.lean`) discharges it.
+* **The phase witness** (`s0At3.law`, proved at code's half `s0PhL` by `s0_at3`): code must know the slot is at arm
+  (iii′) at the lend's arm `x` and handle `h`. S0's slot had no such witness (D7, #92 7606781355): its arms (i) and
+  (iii′) share every exclusive resource code could hold before `newRaftNode`. (#92 7607355847, P7) The slot now keeps
+  a phase with code's half (`S0Witness.lean`); the lend consumes code's half at `.fresh x` and gives it back at
+  `.raft` (`s0SW'`, the custody's `run` writer).
+* **P7's providers at a first start**: `s0SW_fresh` (the custody's writer at the fresh phase) and `s0_btfSlotAcc`
+  (`bootFirstS`'s slot accessor at `Create`'s end, P2).
 * **The snapshot map** (`compX_takeSnapMap`): `compX.unborn`'s `ghostMapAuth γd 1 ∅` out, `dataPin g.γps γk` in its
   place, at the step that sets the snapshot directory's pin (both unset halves `dataPinNone`: they refute an earlier
   take, which `dataPin`, persistent, cannot), with code's half of the WAL store's state at a fresh phase refuting a born
@@ -32,6 +33,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.S0Witness
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvNodeStart
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.BtFCreateC
 
 @[expose] public section
 
@@ -175,7 +177,6 @@ theorem rnFreshLendK_of (γr : SrvRaft) (id : w64) (h : WalH GF) (x : CrashNames
   · iunfold rnLendGive at Hgv
     iexact Hgv
 
-
 end gen
 
 /-! ## The component lender -/
@@ -194,30 +195,71 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
   [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] [go.BasicIntoValInj]
   [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
 
-/-- **Arm (iii′)'s body at the arm `x` and the handle `h`** (`s0Arms`'s fourth disjunct, its existentials fixed). -/
-def s0Arm3 (C : MemberCl) (id : w64) (L : GooseLocalGS etcdDistGF) (n : CompRN etcdDistGF) (x : CrashNames)
-    (h : WalH etcdDistGF) : IProp etcdDistGF :=
+/-- (#92 7607355847, P7) **Code's phase witness at `newRaftNode`'s lend**: code's half of the slot's phase at the fresh
+phase's arm `x` (`s0SW`'s fresh form, its creation token given to the slot at `Create`'s end, `s0_btfSlotAcc`), and
+`Create`'s shot at the handle `h` (`walCreatedS`'s `walHdlS`, persistent). -/
+def s0PhL (L : GooseLocalGS etcdDistGF) (n : CompRN etcdDistGF) (x : CrashNames) (h : WalH etcdDistGF) :
+    IProp etcdDistGF :=
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  iprop(nodeCrashTok C.γ.cl id x ∗ compArmCreated n h ∗ Perennial.EtcdGrove.Robust.walUnbornH n.γbn ∗
-    ghostVar n.γrl (1 : Qp) false)
+  iprop(ghostVar (s0PhN n.γs) (1 : Qp).half (S0Ph.fresh x) ∗ Perennial.EtcdGrove.Robust.walHdlS n.γhw h)
 
-theorem s0Arm3_arms (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
-    (L : GooseLocalGS etcdDistGF) (n : CompRN etcdDistGF) (x : CrashNames) (h : WalH etcdDistGF) :
-    s0Arm3 C id L n x h ⊢ s0Arms C id walA L n := by
-  unfold s0Arm3 s0Arms
-  iintro ⟨Htk, Hc, Hu, Hr⟩
-  iright; iright; iright
-  iexists x, h
-  iframe Htk Hc Hu Hr
+instance s0PhL_timeless (L : GooseLocalGS etcdDistGF) (n : CompRN etcdDistGF) (x : CrashNames)
+    (h : WalH etcdDistGF) : Timeless (s0PhL L n x h) := by
+  unfold s0PhL; infer_instance
 
-/-- **Code's phase witness: the slot is at arm (iii′), at the arm `x` and the handle `h`** (a named law on `Ph`). Any
-`Ph` that refutes arms (i), (ii) and (iii) and pins arm (iii′)'s existentials. Not dischargeable at S0's slot (no
-code-side phase: see the file header); a slot whose invariant keeps a phase with code's half (`srvKeepPh`'s pattern)
-discharges it with `Ph :=` code's half at (iii′) and the lend's `x`, `h` (`Create`'s shot). -/
+/-- **Code's phase witness: the slot is at arm (iii′), at the arm `x` and the handle `h`** (a law on `Ph`, proved at
+`s0PhL` by `s0_at3`). (#92 7607355847, P7) Over the slot's content `s0Body` (was: over the crash's arms `s0Arms`,
+which carry no phase): it also gives the slot's half of the phase and the creation token, which the lend's write
+needs to move the phase to `.raft`. -/
 abbrev s0At3.law (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
-    (L : GooseLocalGS etcdDistGF) (n : CompRN etcdDistGF) (x : CrashNames) (h : WalH etcdDistGF)
+    (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF) (x : CrashNames) (h : WalH etcdDistGF)
     (Ph : IProp etcdDistGF) : Prop :=
-  Ph ∗ s0Arms C id walA L n ⊢ Ph ∗ s0Arm3 C id L n x h
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  Ph ∗ s0Body C id walA L N n ⊢
+    Ph ∗ token (GF := etcdDistGF) (s0CrN n.γs) ∗ ghostVar (s0PhN n.γs) (1 : Qp).half (S0Ph.fresh x) ∗
+      s0Arm3 C id L n x h
+
+/-- (#92 7607355847, P7) **`s0At3.law` at code's half** (`s0PhL`, at a handle of the area `n.a`): the phases agree at
+`.fresh x`; arm (iii) is refuted by `Create`'s shot against its quarter of the unshot handle (`walHdl_QS`); arm
+(iii′)'s handle is `h` (`walHdl_SS`). -/
+theorem s0_at3 (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
+    (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF) (x : CrashNames) (h : WalH etcdDistGF)
+    (hh : h.toWalA = n.a) :
+    s0At3.law C id walA L N n x h (s0PhL L n x h) := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  unfold s0At3.law s0PhL s0Body
+  iintro ⟨⟨Hph, #Hs⟩, (⟨%x', Hp', Ha⟩ | ⟨Htk, %ph, Hp', Ha⟩)⟩
+  · unfold s0ArmU
+    icases Ha with ⟨-, Hq, -⟩
+    iexfalso
+    iapply Perennial.EtcdGrove.Robust.walHdl_QS n.γhw h $$ [Hq]
+    iframe Hq Hs
+  · icases ghostVar_agree (s0PhN n.γs) _ _ _ _ $$ Hph Hp' with %he
+    subst he
+    unfold s0ArmAt s0Arm3 compArmCreated
+    icases Ha with ⟨%h', Hct, ⟨%ha', #Hs', Hq2, Hwk, Hhist⟩, Hub, Hrl⟩
+    ihave %e := Perennial.EtcdGrove.Robust.walHdl_SS n.γhw h h' (by rw [hh, ha']) $$ []
+    · iframe Hs Hs'
+    subst e
+    iframe Hph Hs Htk Hp' Hct Hq2 Hwk Hhist Hub Hrl
+    ipureintro; exact ha'
+
+/-- **The content at arm (iii′)**, the creation token the slot's (`s0At3.law`'s output, put back). -/
+theorem s0Body_of3 (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
+    (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF) (x : CrashNames) (h : WalH etcdDistGF) :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+    token (GF := etcdDistGF) (s0CrN n.γs) ∗ ghostVar (s0PhN n.γs) (1 : Qp).half (S0Ph.fresh x) ∗
+      s0Arm3 C id L n x h ⊢ s0Body C id walA L N n := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  iintro ⟨Htk, Hp, Ha⟩
+  unfold s0Body
+  iright
+  iframe Htk
+  iexists S0Ph.fresh x
+  iframe Hp
+  unfold s0ArmAt
+  iexists h
+  iexact Ha
 
 /-- **The WAL store refutes a born member** while the slot holds its half of the not-born mark: the store's lifecycle
 half is its not-born arm (its born arm's `walBornG` against the half), whose `walFresh` half refutes `walSaved`. -/
@@ -324,17 +366,18 @@ theorem compStore_giveUnborn (L : GooseLocalGS etcdDistGF) (n : CompRN etcdDistG
 /-- **The component lender's read** (`StartNode`'s, `bootstrap.go:654`): the member invariant opened (raft's state in
 its not-born arm: the born arm refuted by the WAL store at the slot's not-born half, the crashed arm by `notCrashed`,
 the lent form by the slot's receipt, whole and `false` at arm (iii′)); the slot read and closed unchanged; the member
-invariant closed with the state given back. No credit: the laters are kept or stripped off timeless rows. -/
+invariant closed with the state given back. No credit: the laters are kept or stripped off timeless rows.
+(#92 7607355847, P7) At code's phase witness `s0PhL` (`s0_at3`), handed on unchanged. -/
 theorem compLendRead (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
     (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF) (Cc : Perennial.EtcdGrove.Robust.CoupleCtx)
     (γtm γtw : GName) (γr : SrvRaft) (x : CrashNames) (h : WalH etcdDistGF)
-    (Ph : IProp etcdDistGF) [Timeless Ph] (hγ : γr.cl = C.γ.cl) (hPh : s0At3.law C id walA L n x h Ph) :
+    (hγ : γr.cl = C.γ.cl) (hh : h.toWalA = n.a) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
     ⊢ s0SrvK C id walA L N n -∗
       memberInvR (compX C id N.c n.g n.γrl) Cc N.γwf N.c.γf γtm n.γnm n.γhw n.γds -∗
       walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(walRepR n.a n.γk n.γhw n.γhw2 n.γnm n.γds w ∗
           compWalLife N.γwf n.γbn n.γpn n.g.γwt w)) (token (GF := etcdDistGF) γtw) -∗
-      □ rnLendRead γr id Ph := by
+      □ rnLendRead γr id (s0PhL L n x h) := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   iintro #Hsl #Hmi #Hws
   imodintro
@@ -347,11 +390,12 @@ theorem compLendRead (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF �
   icases Hs with (⟨Hlc, Hs⟩ | ⟨>Hcr, -⟩)
   rotate_left
   · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
-  ihave Hs : iprop(▷ (Ph ∗ s0Arm3 C id L n x h)) $$ [Hph Hs]
+  ihave Hs : iprop(▷ (s0PhL L n x h ∗ token (GF := etcdDistGF) (s0CrN n.γs) ∗
+      ghostVar (s0PhN n.γs) (1 : Qp).half (S0Ph.fresh x) ∗ s0Arm3 C id L n x h)) $$ [Hph Hs]
   · inext
-    iapply hPh
+    iapply s0_at3 C id walA L N n x h hh
     iframe Hph Hs
-  icases Hs with ⟨>Hph, Ha⟩
+  icases Hs with ⟨>Hph, Hc, Hp, Ha⟩
   unfold s0Arm3
   icases Ha with ⟨Htk, Hcrt, >Hub, >Hrl⟩
   icases Hm with (Hm | Hm | ⟨>Hcr, -⟩)
@@ -361,12 +405,13 @@ theorem compLendRead (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF �
     imod later_exists_except0 $$ Hm with ⟨%s, Hm⟩
     icases Hm with ⟨Hwf, Hdf, Hpo, Hrs, Hti, Hpc, Hr, Hmap⟩
     icases Hr with (Hr | >Hl)
-    · imod Hcls $$ [Hlc Htk Hcrt Hub Hrl] with -
+    · imod Hcls $$ [Hlc Hc Hp Htk Hcrt Hub Hrl] with -
       · inext
         ileft
         isplitl [Hlc]
         · iexact Hlc
-        iapply s0Arm3_arms C id walA L n x h
+        iapply s0Body_of3 C id walA L N n x h
+        iframe Hc Hp
         unfold s0Arm3
         iframe Htk Hcrt Hub Hrl
       iapply fupd_mask_intro (show (∅ : CoPset) ⊆ (⊤ \ ↑srvClusterN) \ ↑memberN from
@@ -412,18 +457,20 @@ theorem compLendRead (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF �
 receipt), the member invariant opened at its not-born arm with raft's state; the receipt set `true`, a half into
 `compX.unborn` in place of the state (the member invariant closed), the not-born half back to the WAL store; raft's
 state and the history out; given the durability's names, the slot closed at arm (i), not born (the receipt's other
-half), with `srvDurKeep` from the allocation's invariant and tokens and the arm's crash token (`νk.x = x`). -/
+half), with `srvDurKeep` from the allocation's invariant and tokens and the arm's crash token (`νk.x = x`).
+(#92 7607355847, P7) The phase moves from `.fresh x` to `.raft` with both halves: code's comes back as the custody's
+`run` writer `s0SW'`. -/
 theorem compLendGive (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
     (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF) (Cc : Perennial.EtcdGrove.Robust.CoupleCtx)
     (γtm γtw : GName) (γr : SrvRaft) (x : CrashNames) (h : WalH etcdDistGF)
-    (sd : w64 → IProp etcdDistGF) (Ph : IProp etcdDistGF) [Timeless Ph] (hγ : γr.cl = C.γ.cl) (hwa : walA L n.a)
-    (hPh : s0At3.law C id walA L n x h Ph) :
+    (sd : w64 → IProp etcdDistGF) (hγ : γr.cl = C.γ.cl) (hwa : walA L n.a) (hh : h.toWalA = n.a) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
     ⊢ s0SrvK C id walA L N n -∗
       memberInvR (compX C id N.c n.g n.γrl) Cc N.γwf N.c.γf γtm n.γnm n.γhw n.γds -∗
       walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(walRepR n.a n.γk n.γhw n.γhw2 n.γnm n.γds w ∗
           compWalLife N.γwf n.γbn n.γpn n.g.γwt w)) (token (GF := etcdDistGF) γtw) -∗
-      rnLendGive γr id h x sd Ph (fun νk => iprop(rnWalViewKF νk rnViewK0 true ∗ Ph)) := by
+      rnLendGive γr id h x sd (s0PhL L n x h)
+        (fun νk => iprop(rnWalViewKF νk rnViewK0 true ∗ s0SW' C id walA L n.γs)) := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   iintro #Hsl #Hmi #Hws
   iunfold rnLendGive
@@ -434,13 +481,16 @@ theorem compLendGive (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF �
   icases Hs with (⟨Hlc, Hs⟩ | ⟨>Hcr, -⟩)
   rotate_left
   · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
-  ihave Hs : iprop(▷ (Ph ∗ s0Arm3 C id L n x h)) $$ [Hph Hs]
+  ihave Hs : iprop(▷ (s0PhL L n x h ∗ token (GF := etcdDistGF) (s0CrN n.γs) ∗
+      ghostVar (s0PhN n.γs) (1 : Qp).half (S0Ph.fresh x) ∗ s0Arm3 C id L n x h)) $$ [Hph Hs]
   · inext
-    iapply hPh
+    iapply s0_at3 C id walA L N n x h hh
     iframe Hph Hs
-  icases Hs with ⟨>Hph, Ha⟩
+  icases Hs with ⟨>Hph, Hc, >Hp, Ha⟩
+  unfold s0PhL
+  icases Hph with ⟨Hph, -⟩
   unfold s0Arm3 compArmCreated
-  icases Ha with ⟨Htk, ⟨>%ha, #Hhs, Hq2, Hwk, Hhist⟩, >Hub, >Hrl⟩
+  icases Ha with ⟨Htk, ⟨>%ha, >#Hhs, Hq2, Hwk, Hhist⟩, >Hub, >Hrl⟩
   imod inv_acc lendMask_memberGive $$ Hmi with ⟨Hm, Hclm⟩
   icases Hm with (Hm | Hm | ⟨>Hcr, -⟩)
   · -- not born: raft's state (the lent form refuted by the receipt)
@@ -452,6 +502,7 @@ theorem compLendGive (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF �
     · imod compStore_giveUnborn L n N.γwf γtw _ lendMask_storeGive $$ Hws Hnc Hub with Hnc
       imod ghostVar_update true n.γrl false $$ Hrl with Hrl
       icases (ghostVar_split_half (GF := etcdDistGF) n.γrl (1 : Qp) true).1 $$ Hrl with ⟨Hr1, Hr2⟩
+      imod ghostVar_update_halves S0Ph.raft (s0PhN n.γs) _ _ $$ Hph Hp with ⟨Hph, Hp⟩
       imod Hclm $$ [Hwf Hdf Hpo Hrs Hti Hpc Hr1 Hmap] with -
       · inext
         ileft
@@ -478,13 +529,17 @@ theorem compLendGive (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF �
       iframe Hr Hhist
       iintro %νk %Hνk #Hdur Hwv Htk' Hstop
       imod Hclm0 with -
-      imod Hcls $$ [Hlc Htk Hq2 Hwk Hr2 Htk' Hstop] with -
+      imod Hcls $$ [Hlc Hc Hp Htk Hq2 Hwk Hr2 Htk' Hstop] with -
       · inext
         ileft
         isplitl [Hlc]
         · iexact Hlc
-        unfold s0Arms
-        ileft
+        unfold s0Body
+        iright
+        iframe Hc
+        iexists S0Ph.raft
+        iframe Hp
+        unfold s0ArmAt s0Arm1
         iexists γr, νk, h
         isplitr
         · ipureintro
@@ -493,7 +548,8 @@ theorem compLendGive (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF �
         isplitr
         · ipureintro; exact ha
         isplitl [Hq2]
-        · iapply walHdlCur_first; iframe Hhs Hq2
+        · iapply Perennial.EtcdGrove.Robust.walHdlCur_first
+          iframe Hhs Hq2
         isplitl [Htk Htk' Hstop]
         · iunfold srvDurKeep
           isplitr
@@ -505,9 +561,11 @@ theorem compLendGive (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF �
           · iexact Hstop
         isplitl [Hwk]
         · iexact Hwk
-        iright; iframe Hr2 Hhs
+        iright; iframe Hhs Hr2
       imodintro
-      iframe Hwv Hph
+      iframe Hwv
+      unfold s0SW'
+      iexact Hph
     · iexfalso
       iapply compX_receipt_lent n.γrl
       iframe Hrl Hl
@@ -518,48 +576,158 @@ theorem compLendGive (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF �
     exact hF.elim
   · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
 
-/-- **The component lend** (`bootstrappedRaft.newRaftNode.spec`'s `ln = some (compRNLend L x Ph)`): `Qr` the phase
-witness, `Qa νk` the loop's half of the view at `rnViewK0` and fresh (what `rnStartOwn`'s `rnLoopTokPreK` lacks) and
-the phase witness. -/
-def compRNLend (L : GooseLocalGS etcdDistGF) (x : CrashNames) (Ph : IProp etcdDistGF) : RNLend etcdDistGF :=
+/-- **The component lend** (`bootstrappedRaft.newRaftNode.spec`'s `ln = some (compRNLend L n x h)`): `Qr` code's phase
+witness `s0PhL`, `Qa νk` the loop's half of the view at `rnViewK0` and fresh (what `rnStartOwn`'s `rnLoopTokPreK`
+lacks) and (P7) code's half of the phase at `.raft`, the custody's `run` writer `s0SW'`. -/
+def compRNLend (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
+    (L : GooseLocalGS etcdDistGF) (n : CompRN etcdDistGF) (x : CrashNames) (h : WalH etcdDistGF) :
+    RNLend etcdDistGF :=
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  ⟨x, Ph, fun νk => iprop(rnWalViewKF νk rnViewK0 true ∗ Ph)⟩
+  ⟨x, s0PhL L n x h, fun νk => iprop(rnWalViewKF νk rnViewK0 true ∗ s0SW' C id walA L n.γs)⟩
 
-/-- **The lend at the component lender** (deliverable 2): the slot `s0SrvK … n` at arm (iii′) (`s0At3.law`), the member
-invariant at the not-born arm and the WAL store, all at the custody's names `n` (what P1 gives code), make
-`rnFreshLendK` at the arm `x` and `Create`'s handle `h`. Premises: `γr.cl = C.γ.cl` (raft's names the member's),
-`walA L n.a` (`compKeep`'s pure facts), `s0At3.law` (code's phase witness: open at S0, see the file header). -/
+/-- **The lend at the component lender** (deliverable 2): the slot `s0SrvK … n` at arm (iii′), the member invariant
+at the not-born arm and the WAL store, all at the custody's names `n` (what P1 gives code), make `rnFreshLendK` at
+the arm `x` and `Create`'s handle `h`. Premises: `γr.cl = C.γ.cl` (raft's names the member's), `walA L n.a`
+(`compKeep`'s pure facts), `h.toWalA = n.a` (`Create`'s handle is the area's). (#92 7607355847, P7) It consumes
+code's phase witness `s0PhL L n x h` (in place of a `Ph` with `s0At3.law`, now proved: `s0_at3`) and gives back code's
+half at `.raft` (`s0SW' … n.γs`, what the custody's `run` holds). -/
 theorem compLend (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
     (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF) (Cc : Perennial.EtcdGrove.Robust.CoupleCtx)
     (γtm γtw : GName) (γr : SrvRaft) (x : CrashNames) (h : WalH etcdDistGF)
-    (sd : w64 → IProp etcdDistGF) (Ph : IProp etcdDistGF) [Timeless Ph] (hγ : γr.cl = C.γ.cl) (hwa : walA L n.a)
-    (hPh : s0At3.law C id walA L n x h Ph) :
+    (sd : w64 → IProp etcdDistGF) (hγ : γr.cl = C.γ.cl) (hwa : walA L n.a) (hh : h.toWalA = n.a) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
     ⊢ s0SrvK C id walA L N n -∗
       memberInvR (compX C id N.c n.g n.γrl) Cc N.γwf N.c.γf γtm n.γnm n.γhw n.γds -∗
       walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(walRepR n.a n.γk n.γhw n.γhw2 n.γnm n.γds w ∗
           compWalLife N.γwf n.γbn n.γpn n.g.γwt w)) (token (GF := etcdDistGF) γtw) -∗
-      Ph -∗
-      rnFreshLendK γr id h x sd Ph (fun νk => iprop(rnWalViewKF νk rnViewK0 true ∗ Ph)) := by
+      s0PhL L n x h -∗
+      rnFreshLendK γr id h x sd (s0PhL L n x h)
+        (fun νk => iprop(rnWalViewKF νk rnViewK0 true ∗ s0SW' C id walA L n.γs)) := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   iintro #Hsl #Hmi #Hws Hph
-  ihave #Hrd := compLendRead C id walA L N n Cc γtm γtw γr x h Ph hγ hPh $$ Hsl Hmi Hws
-  ihave Hgv := compLendGive C id walA L N n Cc γtm γtw γr x h sd Ph hγ hwa hPh $$ Hsl Hmi Hws
-  iapply rnFreshLendK_of γr id h x sd Ph _ $$ Hrd Hgv Hph
+  ihave #Hrd := compLendRead C id walA L N n Cc γtm γtw γr x h hγ hh $$ Hsl Hmi Hws
+  ihave Hgv := compLendGive C id walA L N n Cc γtm γtw γr x h sd hγ hwa hh $$ Hsl Hmi Hws
+  iapply rnFreshLendK_of γr id h x sd (s0PhL L n x h) _ $$ Hrd Hgv Hph
 
-/-- **`compLend` as `newRaftNode`'s WAL row** (`rnBootWal … (some (compRNLend L x Ph)) .fresh`). -/
+/-- **`compLend` as `newRaftNode`'s WAL row** (`rnBootWal … (some (compRNLend …)) .fresh`). -/
 theorem compLend_bootWal (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
     (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF) (Cc : Perennial.EtcdGrove.Robust.CoupleCtx)
     (γtm γtw : GName) (γr : SrvRaft) (x : CrashNames) (h : WalH etcdDistGF)
-    (sd : w64 → IProp etcdDistGF) (Ph : IProp etcdDistGF) [Timeless Ph] (hγ : γr.cl = C.γ.cl) (hwa : walA L n.a)
-    (hPh : s0At3.law C id walA L n x h Ph) :
+    (sd : w64 → IProp etcdDistGF) (hγ : γr.cl = C.γ.cl) (hwa : walA L n.a) (hh : h.toWalA = n.a) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
     ⊢ s0SrvK C id walA L N n -∗
       memberInvR (compX C id N.c n.g n.γrl) Cc N.γwf N.c.γf γtm n.γnm n.γhw n.γds -∗
       walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(walRepR n.a n.γk n.γhw n.γhw2 n.γnm n.γds w ∗
           compWalLife N.γwf n.γbn n.γpn n.g.γwt w)) (token (GF := etcdDistGF) γtw) -∗
-      Ph -∗ rnBootWal γr id h sd (some (compRNLend L x Ph)) .fresh :=
-  compLend C id walA L N n Cc γtm γtw γr x h sd Ph hγ hwa hPh
+      s0PhL L n x h -∗ rnBootWal γr id h sd (some (compRNLend C id walA L n x h)) .fresh :=
+  compLend C id walA L N n Cc γtm γtw γr x h sd hγ hwa hh
+
+/-! ## P7's providers at a first start (#92 7607355847) -/
+
+theorem s0SlotN_sub_walMask : (↑s0SlotN : CoPset) ⊆ WalFs.walAuMask \ ↑walStoreN := by
+  have h1 : (↑s0SlotN : CoPset) ## ↑Fs.osN := ndot_ne_disjoint nroot (by decide)
+  have h2 : (↑s0SlotN : CoPset) ## ↑Fs.osShN := ndot_ne_disjoint nroot (by decide)
+  have h3 : (↑s0SlotN : CoPset) ## ↑WalFs.walN := ndot_ne_disjoint nroot (by decide)
+  have h4 : (↑s0SlotN : CoPset) ## ↑walStoreN := ndot_ne_disjoint nroot (by decide)
+  intro p hp
+  exact Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2
+    ⟨Iris.Std.LawfulSet.mem_diff.2 ⟨CoPset.mem_full, fun hn => h1 p ⟨hp, hn⟩⟩, fun hn => h2 p ⟨hp, hn⟩⟩,
+    fun hn => h3 p ⟨hp, hn⟩⟩, fun hn => h4 p ⟨hp, hn⟩⟩
+
+/-- (#92 7607355847, P7) **A first start's writer is at the fresh phase**: the custody's `.fresh` `dir` gives code
+`s0SW … n.γs` (the image or the fresh form) beside the slot at `n` (`compKCtx`), the WAL store and code's WAL witness
+at a fresh state (`walRWF … w p`); the image form is refuted (its slot holds the member's saved mark `walSaved`, which
+the store at code's fresh state refutes, `compStore_notBornW`). Out: code's half at `.fresh x` and the creation token
+(what `s0_btfSlotAcc` takes). Any mask holding the slot and the store. -/
+theorem s0SW_fresh (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
+    (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF) (γtw : GName) (w : WalAbs)
+    (p : Option (Nat × Bool × (w64 × w64))) (E : CoPset) (hS : (↑s0SlotN : CoPset) ⊆ E)
+    (hW : (↑walStoreN : CoPset) ⊆ E \ ↑s0SlotN) :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+    ⊢ s0SrvK C id walA L N n -∗
+      walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(walRepR n.a n.γk n.γhw n.γhw2 n.γnm n.γds w ∗
+          compWalLife N.γwf n.γbn n.γpn n.g.γwt w)) (token (GF := etcdDistGF) γtw) -∗
+      notCrashed (hC := L.goose_crashGS) -∗
+      Perennial.EtcdGrove.Robust.walRWF n.γw n.γk n.γhw n.γhw2 w p -∗
+      s0SW C id walA L n.γs ={E}=∗
+      notCrashed (hC := L.goose_crashGS) ∗ Perennial.EtcdGrove.Robust.walRWF n.γw n.γk n.γhw n.γhw2 w p ∗
+        ∃ x : CrashNames, ghostVar (s0PhN n.γs) (1 : Qp).half (S0Ph.fresh x) ∗ token (GF := etcdDistGF) (s0CrN n.γs) := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  iintro #Hsl #Hws Hnc Hw Hsw
+  unfold s0SW
+  icases Hsw with (Hph | Hf)
+  rotate_left
+  · imodintro; iframe Hnc Hw Hf
+  unfold s0SrvK
+  imod inv_acc hS $$ Hsl with ⟨Hs, -⟩
+  icases Hs with (⟨-, Hs⟩ | ⟨>Hcr, -⟩)
+  rotate_left
+  · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+  unfold s0Body
+  icases later_or.1 $$ Hs with (Hs | Hs)
+  · imod later_exists_except0 $$ Hs with ⟨%x, Hs⟩
+    icases Hs with ⟨>Hp, -⟩
+    icases ghostVar_agree (s0PhN n.γs) _ _ _ _ $$ Hph Hp with %he
+    cases he
+  · icases Hs with ⟨-, Hs⟩
+    imod later_exists_except0 $$ Hs with ⟨%ph, Hs⟩
+    icases Hs with ⟨>Hp, Ha⟩
+    icases ghostVar_agree (s0PhN n.γs) _ _ _ _ $$ Hph Hp with %he
+    subst he
+    unfold s0ArmAt
+    icases Ha with ⟨-, Hsv⟩
+    imod later_exists_except0 $$ Hsv with ⟨%md, >#Hsv⟩
+    unfold Perennial.EtcdGrove.Robust.walRWF
+    icases Hw with ⟨Hγ, -, -, %hk, -⟩
+    obtain ⟨k, hk⟩ := hk
+    imod compStore_notBornW L n N.γwf γtw md w k hk _ hW $$ Hws Hnc Hγ Hsv with %hF
+    exact hF.elim
+
+/-- (#92 7607355847, P2 and P7) **The provider of `btfSlotAcc`** (`BtFCreateC.lean`; its docstring is the contract),
+from the slot at `n` and code's creation token: the token refutes every content but arm (iii) (the slot holds it
+otherwise), so the slot is at arm (iii), whose quarter `walHdlQ n.γhw` the accessor hands out; it takes back `Create`'s
+shot, the WAL keep and history, and closes the slot at arm (iii′), the token the slot's. The inner mask is
+`(walAuMask \ walStoreN) \ s0SlotN`; no credit (the slot's own credit is put back). Code keeps its half of the phase
+(`.fresh x`, `s0SW_fresh`'s output with the token taken) for `newRaftNode`'s lend (`s0PhL`). -/
+theorem s0_btfSlotAcc (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
+    (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF) :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+    ⊢ s0SrvK C id walA L N n -∗ token (GF := etcdDistGF) (s0CrN n.γs) -∗ btfSlotAcc n.a n.γhw := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  iintro #Hsl Hc
+  iunfold btfSlotAcc
+  iexists (WalFs.walAuMask \ ↑walStoreN) \ ↑s0SlotN
+  iintro Hnc
+  unfold s0SrvK
+  imod inv_acc s0SlotN_sub_walMask $$ Hsl with ⟨Hs, Hcls⟩
+  icases Hs with (⟨>Hlc, Hs⟩ | ⟨>Hcr, -⟩)
+  rotate_left
+  · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+  unfold s0Body
+  icases later_or.1 $$ Hs with (Hs | Hs)
+  rotate_left
+  · icases Hs with ⟨>Hc', -⟩
+    iexfalso; iapply token_exclusive $$ Hc Hc'
+  imod later_exists_except0 $$ Hs with ⟨%x, Hs⟩
+  unfold s0ArmU
+  icases Hs with ⟨Hp, Hct, >Hq, Hq2, Hub, Hrl⟩
+  imodintro
+  iframe Hnc Hq
+  iintro %h %ha #Hhs Hwk Hhist
+  imod Hcls $$ [Hlc Hc Hp Hct Hq2 Hub Hrl Hwk Hhist] with -
+  · inext
+    ileft
+    iframe Hlc
+    iright
+    iframe Hc
+    iexists S0Ph.fresh x
+    iframe Hp
+    unfold s0ArmAt s0Arm3 compArmCreated
+    iexists h
+    iframe Hct Hhs Hq2 Hwk Hhist Hub Hrl
+    ipureintro; exact ha
+  imodintro
+  iempintro
 
 /-- **The snapshot map out of the member invariant** (deliverable 3), at the step that sets the snapshot directory's
 pin `g.γps` (the data store's `member/snap` mkdir; both unset halves `dataPinNone`, the body's and the handles'
@@ -570,7 +738,7 @@ state at a fresh phase refutes a born member, `notCrashed` a crashed one. Not at
 (`NewServer.lean:1417`) with a set pin: `dataPin` is persistent and refutes nothing, so a second take could not be
 excluded. -/
 theorem compX_takeSnapMap (C : MemberCl) (id : w64) (L : GooseLocalGS etcdDistGF) (N : CompN)
-    (n : CompRN etcdDistGF) (Cc : Perennial.EtcdGrove.Robust.CoupleCtx) 
+    (n : CompRN etcdDistGF) (Cc : Perennial.EtcdGrove.Robust.CoupleCtx)
     (γtm γtw : GName) (w : WalAbs) (k : WalFresh) (hk : w.fresh? = some k) (γk : GName) (E : CoPset)
     (hM : (↑memberN : CoPset) ⊆ E) (hW : (↑walStoreN : CoPset) ⊆ E) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
