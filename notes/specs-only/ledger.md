@@ -32744,3 +32744,34 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   `hNoWal`'s update (`KBrekey0`, then γuk shot); the instance's `Fx` gains `(dataUkShot g ∨ ⌜d.db.getD ∅ = ∅⌝)`. No axiom
   or law weakens.
 - **Decision:** posted (#92 7614522950); E OK (#92 7614541191).
+
+### 2026-12-11 #92 P10 swap T1–T5 (the built and started member at P10's start mode)
+- **Spec:** `memberBuiltLK` (dist/server/MemberBuiltK.lean), `etcdstart.memberUpLK` (dist/MemberLessor.lean),
+  `Serve_dist.specCanon`/`specCanonOffNone` (Spec/.../dist/ServeDistCanonical.lean), `MainLogger.nsStepC`/`serveStepC`/
+  `wp_runC` (dist/server/MainLoggerRun.lean), `wp_Start_builtLK`, and the laws naming `nsStepC`: `newServerR.law`,
+  `newServerF.law`, the image arm's restatement (robust/RestartComp.lean), `MemberDiskI.newServer.law`
+  (robust/NewServerFacade.lean), `newServerImg.law` (robust/RestartLaws.lean).
+- **Defect:** the member's built part and its started rows are stated only at the plain start (`isServerBuiltC`, the
+  stop right announcing `srvDiskImage`): a lent (crash-mode) first start (compK at `Ln = some L`, P5/P6) and S2's restart
+  arm cannot be glued into `memberBuiltLK`, since their `NewServer.specCaseComp` posts hold the crash-mode built part
+  (`srvBuiltSK (some _)`, `srvKeepK (some RD)`), which P10's folded `Start.spec lent IL` takes as `isServerBuiltCL lent`.
+- **Evidence:** P10 pieces 1+3 (on lean, 96a2e2792b): `Start.spec (some L) srvStopLeft` posts
+  `srvStopRightG … (srvStopLeft L ρ.rd γn dd) …`. Go: the dist line never stops the server
+  (examples/etcd/dist/server/server.go:210-249 ends in `holdForever`; examples/lib/etcdstart/common.go:217-228), so
+  `Serve` drops the stop right (`Serve_dist.wp_proofOffNone`). The stop leaves `srvStopLeft` by run's deferred order
+  (server.go:819-835, `Cleanup` :948-968 at ffcd2bf6), piece 3's argument. A proof gap, not an etcd bug.
+- **Change:** T1 `memberBuiltLK … (lent : Option (SrvLent GF) := none)`, the built row `isServerBuiltCL lent …` (`rfl`
+  at `none`). T2 `memberUpLK … (lent := none)`, the stop row `match lent | none => ∃ dd w, srvStopRight … (srvStopReqK K
+  s E ρ dd w) | some _ => ∃ dd w (Img : IProp GF), srvStopRightG s E ρ dd Img (srvStopReqK K s E ρ dd w)` (weaker at
+  `some L`: the image is any, nobody reads it; phase 1's alternative, taken in place of `srvStopLeft L ρ.rd γrn dd`
+  because `srvStopLeft` needs the server package's `Assumptions` instance, which `specCanon`'s section does not have). T3 (A3) `specCanon`/`specCanonOffNone` take `(lent : Option (SrvLent
+  GF))` after `K`, passed to `memberUpLK` (stronger at `some L`; proofs unchanged: `Serve` drops the stop right). T4
+  `nsStepC` takes `(Pm : Option (SrvLent GF) → Prop)` after `Pl`, its post `∃ ρ E₀ γl lent, ⌜kvCongr … ∧ Pl γl ∧ Pm
+  lent⌝ ∗ memberBuiltLK … lent`; `serveStepC` takes `lent`; `wp_runC` takes `(wp_Start : ∀ lent, Pm lent →
+  EtcdServer.Start.spec lent srvStopLeft)` and `hServe : ∀ γl lent, Pl γl → Pm lent → serveStepC K γl lent …`;
+  `wp_Start_builtLK` takes `Start.spec lent IL` (any `IL`). T5 `Pm := fun _ => True` on `newServerR.law`, `newServerF.law`
+  and the restatement; `(· = none)` on `MemberDiskI.newServer.law` and `newServerImg.law`. No axiom reaches any of these
+  (`Serve_dist.wp_proof` is at the plain `memberUpL`, unchanged). Where `Pm := True` meets `wp_runC`, the linking theorem
+  takes the lent `Start` as a hypothesis (`∀ L, … → Start.spec (some L) srvStopLeft`) until its link (applyAll's crash
+  arms, `specSnapM (some L)` and `specBatch (some L)` at the store's `L.Rm`) is proved: `notes/hsc-laws.md`.
+- **Decision:** posted by the d4-hSC lead (#92, from the swap helper's phase 1); E OK (#92 7615765770).
