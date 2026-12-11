@@ -41,7 +41,12 @@ section ifaces
 
 /-- **The unborn WAL component's interface** (I-W, I-F; design §3 "the unborn representation", Task 1; `wal.go`,
 `unsaved.go` at the fork). Opaque here; Task 1's `isWalStoreU` realizes it.
-* `isWalStoreU γw`: the store at `γw`, exclusive: the invariant `inv ((∃ w, walAbsU γw ½ w ∗ walRepU w) ∨ crashed ∗ tok)`
+* `walProbeU γw` (WAL r2's finding 3, lead 2026-12-11): the store as `alloc` hands it out, not yet examined: the
+  WAL may already be created (a crashed generation's `made md [] _`), so `Create` cannot take it (Go's `Create`
+  fails at `wal.go:105-107`, `Exist(dir)`, and `bootstrapNewWAL` panics). `Exist` takes it and answers
+  `isWalStoreU` (`false`) or `walSeenU` (`true`);
+* `isWalStoreU γw`: the store at `γw`, examined and not created (after `Exist`'s `false`, or `Discard`'s success),
+  exclusive: the invariant `inv ((∃ w, walAbsU γw ½ w ∗ walRepU w) ∨ crashed ∗ tok)`
   and the area's per-call resources (F2 (i): `osPathS`, `walAreaRes`, `osCallPerm`, `walUnlockedTok`);
 * `walInvU γw`: its persistent part (the invariant), what the run keeps for a crash;
 * `walSeenU γw`: `Exist`'s `true` answer (F1: a WAL directory is there, durably named or not), exclusive: it replaces
@@ -62,6 +67,7 @@ section ifaces
   (I-W, I-R);
 * `M`: the mask the store serves its clients' updates at, holding `memberUN`. -/
 structure WalUI [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] (GF : BundledGFunctors) where
+  walProbeU : GName → IProp GF
   isWalStoreU : GName → IProp GF
   walInvU : GName → IProp GF
   walSeenU : GName → IProp GF
@@ -131,7 +137,7 @@ into `walSeenU` (F1: at abstract `none` a named blank WAL may be there, so the a
 needs; F5: linear). -/
 abbrev walU.Exist.spec (W : WalUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
   ∀ γw : GName,
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ W.isWalStoreU γw }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ W.walProbeU γw }}
     (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Exist)) (Val #cfg.DedicatedWALDir'))
   {{ (b : Bool), RET #b; (⌜b = false⌝ ∗ W.isWalStoreU γw) ∨ (⌜b = true⌝ ∗ W.walSeenU γw) }}
 
