@@ -836,7 +836,7 @@ def dataGoneTie [GooseExts] (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) (d 
 /-- ((b′), D29, #92 7610824839, d26b 2026-12-11) **The made directories survive every crash keeping the claims' entries
 below `n`**: once the row names `member/snap`, a crash keeping those entries keeps `member` at `jm` in `jd` and `snap` at
 `js` in `jm`. The made rows state it (`.first` once the pin is set, `.opened`): the pin, the snapshot directory's
-invariant and its handle are set at `TouchDirAll(SnapDir)`'s return (`bootstrap.go:211`), after the fork's
+invariant and its handle are set at `TouchDirAll(SnapDir)`'s return (`bootstrap.go:243`), after the fork's
 `TouchDirAll` synced the parent (`client/pkg/fileutil/fileutil.go:57-62, :80-84`), which raises `n` past both mkdirs
 (`fileutil.TouchDirAll.spec`'s `.dir` arm, #92 item 7). So a not-born crash after the pin never loses the directory,
 whose images (bare `cl.imgC`, D6) it cannot refute. -/
@@ -1203,7 +1203,7 @@ def dataBkRun (c : DataN) (cl : DataCl GF) (g : DataG) (o : Bool) (n : DataO) (i
 /-- **A received image's certificate**: the client's `cl.imgC` alone (D26 (b) D6, #92 7609291060, E 7610259402 and
 7610843631, 2026-12-11: P21's directory at `cl.imgC`; until then guarded by the generation's birth mark, which refuted
 every image before the birth, H7-d11 (a′) 2026-12-09). A peer's snapshot is saved before the birth (`tr.Start`,
-`server.go:425`, precedes the first WAL `Save`, `raft.go:264`; rafthttp's handler saves at `api/rafthttp/http.go:279`),
+`server.go:426`, precedes the first WAL `Save`, `raft.go:276`; rafthttp's handler saves at `api/rafthttp/http.go:279`),
 so a not-born crash keeps the directory whole with its certified files and the snapshot map's authority
 (`dataMemberIdle`'s snap arm); the directory is never lost once the pin is set (`dataMkDur`). -/
 def dataImgG (c : DataN) (cl : DataCl GF) (g : DataG) (i : w64) (D : backend.Data) : IProp GF :=

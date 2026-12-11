@@ -31701,14 +31701,14 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
 - **Refuted (D+T)** (the guard kept, the bare handle converted once born, E's yes 7610707769 withdrawn by the hSC lead):
   in the proof the birth is the first WAL `Save`'s write and sync (`walFresh_birth`; `compWalLife`), not `wal.Create`
   (after which the WAL is `made md [] 0`, unsaved, `walCreatedS`), so `walBornG` is not held at `Transport.Start`; and
-  in Go a peer's snapshot is saved before the birth: `tr.Start` (`server.go:425`) precedes the first `Save`
-  (`raft.go:264`, in `raftNode.start`, from `s.start()`, `server.go:801`), and rafthttp's snapshot handler calls
+  in Go a peer's snapshot is saved before the birth: `tr.Start` (`server.go:426`) precedes the first `Save`
+  (`raft.go:276`, in `raftNode.start`, from `s.start()`, `server.go:532`), and rafthttp's snapshot handler calls
   `SaveDBFrom` (`api/rafthttp/http.go:279`) before `Process` (:307). Certified leftovers before the birth are real (D26's
   `TestBootFreshSnapDirLeftovers`); the guard never excluded them, it made the transport's pre-birth save unprovable.
 - **The lost directory in Go:** the fork's `fileutil.TouchDirAll` syncs the parent of each directory it makes, and of an
   existing one (`client/pkg/fileutil/fileutil.go:57-62, :80-84`; fork 71f99a4bf; `nonissues/
   etcd-fileutil-touchdirall-parent-unsynced.md`, `etcd-member-dir-not-synced.md`), and `bootstrap` calls it on the data,
-  member and snapshot directories (`bootstrap.go:64, :68, :211`) before it returns: no save lands in a directory whose
+  member and snapshot directories (`bootstrap.go:63, :67, :243`) before it returns: no save lands in a directory whose
   path a crash can lose. The proof has the commit bound (`fileutil.TouchDirAll.spec`'s `.dir` arm, #92 item 7); the
   store's lost cases are reachable only because it sets the pin (and the directory's invariant) at the mkdir inside
   `TouchDirAll`, before the parent's sync.
@@ -31724,4 +31724,4 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   at `Transport.Start` by `snapDirInvH_iff` (a proved lemma, `inv_iff`). Also needs D6/S1 for the kept case; adds the
   name, about 15 carrying rows and a text change (`btfSnapDirF.law`'s post at the guarded handle). The fallback if (b′)
   proves infeasible.
-- **Decision:** (b′) chosen by the hSC lead within E's approval of D6/S1 (#92 7610259402); record posted to E.
+- **Decision:** (b′) chosen by the hSC lead within E's approval of D6/S1 (#92 7610259402); E approved D29's route (#92 7610843631): (D+T) withdrawn, D6/S1 stand. Go lines at the pinned fork (`git -C .lake/go-src/etcd show ffcd2bf6:<path>`).
