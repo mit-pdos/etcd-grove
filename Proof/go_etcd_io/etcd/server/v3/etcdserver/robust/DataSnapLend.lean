@@ -1821,6 +1821,71 @@ theorem dataSnapStepS_fsnM [FsNoErrAll] (hBS : bootstrapSnapshot.spec (GF := GF)
   · iframe Hc Htake; iframe #
   iexact HΦ
 
+/-- (item 4) **Code's spine side after both spine touches** (`dataCodeFS` with the two probe names `.touch` naming
+nothing: `TouchDirAll(cfg.DataDir)`'s and `TouchDirAll(cfg.MemberDir())`'s success posts, TouchDirAll.lean:102): what
+`bootFirstG.snap.law`'s spine case starts from (the spine arm of `Fsn`). -/
+def dataCodeFSt (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) : IProp GF :=
+  iprop(ghostVar g.γa (1 : Qp).half d ∗
+    ∃ (jd J i0 : Ino), dataView g (.first, J, i0) ∗ osPathS c.R c.dd (DFrac.own 1) jd ∗
+      (∃ js : Ino, osSpineDur jd [go!"member", go!"snap"] js) ∗ (∃ q : Qp, osCallPerm (callKey c.R c.dd) q) ∗
+      dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗
+      snapDirPre (config.snapDirOf c.dd) c.γd (dataImgG c cl g) (dataRmG c g) ∗
+      osInv ∗ osAboveInv ∗ token g.γfo ∗
+      ∃ (jm : Ino) (hd hm : NamesH), ⌜namesIn hd [go!".touch", go!"member"] ∧ namesIn hm [go!".touch", go!"snap"] ∧
+          hd.cur !! go!".touch" = none ∧ hm.cur !! go!".touch" = none⌝ ∗
+        osSpineDur jd [go!"member"] jm ∗ osNames jd (.except [go!"member"]) (DFrac.own (1 : Qp).half) hd ∗
+        osNames jm (.except [go!"snap"]) (DFrac.own (1 : Qp).half) hm)
+
+/-- (item 4, hSS's spine case) **`bootstrapSnapshot` at a first start from a `member/snap` a crashed one left**: at
+`.restart`, from the snapshot directory's prefix handle `snapDirPre` (allocated by `dataBootF_snapLeft` at the data
+store's images and removal facts), giving the snapshotter and the open handle `snapDirInvH` at the same names; and
+`dataHalfKA` from code's halves of the two directories' other names (the touches left `.touch` naming nothing), the
+durable spine `member/snap`, half the data directory's path and some share of its call permission. Code keeps the
+rest of its spine side (the store's view, the abstract state's and `γk`'s halves, the first open's token, the other
+halves of the path and of the call permission). The backend's rows at the leftover body (the open's `Fx0`) are the
+instance's: the body is `dataFirstLeft`, with `γdr` whole. -/
+theorem dataSnapStepSS (hBS : bootstrapSnapshot.spec (GF := GF) (hG := hG))
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName)
+    (d : DataAbs) (hdd : c.dd = cfg.DataDir') (hfit : DirFits c.dd) [FsNoErrAll] :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
+        isDataStore c cl g γt ∗ dataCodeFSt c cl g d }}
+      (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.bootstrapSnapshot)) (Val #cfg))
+    {{ (ss : Loc), RET #ss;
+        snap.isSnapshotter ss (config.snapDirOf cfg.DataDir') ∗ dataHalfKA cfg.DataDir' ∗
+        snapDirInvH (config.snapDirOf c.dd) c.γd (dataImgG c cl g) (dataRmG c g) ∗
+        ghostVar g.γa (1 : Qp).half d ∗ dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗
+        token g.γfo ∗ osInv ∗ osAboveInv ∗
+        ∃ (jd Jv iv : Ino), dataView g (.first, Jv, iv) ∗ osPathS c.R c.dd (DFrac.own (1 : Qp).half) jd ∗
+        (∃ q : Qp, osCallPerm (callKey c.R c.dd) q) ∗ (∃ js : Ino, osSpineDur jd [go!"member", go!"snap"] js) }} := by
+  rw [← hdd]
+  simp only [dataHalfKA, backend.onFs_eq]
+  iintro %Φ ⟨#Hpkg, #Hzlg, #Hs, Hc⟩ HΦ
+  ihave #Hsi := isDataStore_sharedInv c cl g γt $$ Hs
+  iunfold dataCodeFSt at Hc
+  icases Hc with ⟨Ha, %jd, %Jv, %iv, Hvw, Hp, ⟨%js, #Hsp⟩, ⟨%q, Hcp⟩, Hk, Hpre, #Hos, #Hab, Hfo, %jm, %hd, %hm,
+    %hpure, -, Hed, Hem⟩
+  obtain ⟨hnd, hnm, htd, htm⟩ := hpure
+  have hlen' : c.dd.length < 2 ^ 60 := by have := hfit.1; omega
+  have hS1 := hBS cfg (.restart c.γd (dataImgG c cl g) (dataRmG c g)) (hdd ▸ hlen') trivial
+  simp only [backend.onFs_eq] at hS1
+  rw [← hdd] at hS1
+  wp_apply hS1 $$ [Hpre] as %ss ⟨#Hss, #Hh⟩
+  · iframe Hab; iframe #; ileft; iexact Hpre
+  icases (osPathS_halves c.R c.dd jd).1 $$ Hp with ⟨Hp1, Hp2⟩
+  icases (Fs.osCallPerm_halves (callKey c.R c.dd) q).1 $$ Hcp with ⟨Hc1, Hc2⟩
+  iapply HΦ
+  iframe Hss Hh Ha Hk Hfo Hos Hab
+  isplitl [Hp1 Hc1 Hed Hem]
+  · iexists c.R, DFrac.own (1 : Qp).half, q.half, jd, jm, js, hd, hm
+    iframe Hp1 Hc1 Hed Hem; iframe #
+    ipureintro
+    exact ⟨hlen', htd, hnd, htm, hnm⟩
+  iexists jd, Jv, iv
+  iframe Hvw Hp2
+  isplitl [Hc2]
+  · iexists q.half; iexact Hc2
+  iexists js; iexact Hsp
+
 end iris
 
 
