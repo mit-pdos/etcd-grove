@@ -45,7 +45,8 @@ which come back. The password field owned, cleared on success; the error one the
 take (`applyErrIs`); on `nil` an `*AuthenticateResponse`, frozen (`EtcdPb.authenticateRespRoC`: its
 `Header`, the header's fields and its `Token` read-only, both levels' hidden cells in protobuf's
 invariant; no unknown fields: the backend wrote its last field, and the handler sends it as it is),
-whose token was issued to `name` (`auth.tokIssued`). The premise `E.authMode = .on γa` is a scope restriction, not one the code
+whose token was issued to `name` (`auth.tokIssued`) at a positive index (`auth.tokIdxPos`: `<prefix>.<index>`, index ≥ 1;
+#84 part 2 authnPos A′, 2026-12-08). The premise `E.authMode = .on γa` is a scope restriction, not one the code
 needs (with auth off `CheckPassword` returns `ErrAuthNotEnabled`): the store's contract
 `authnStoreOk` is had only with auth on (`notes/decisions.md`, "C1's A4"). (#84 part 2 (a2), 2026-12-06)
 On success, the password was checked by the store with auth on (`auth.passwordChecked … nil`, the last
@@ -74,7 +75,8 @@ abbrev EtcdServer.Authenticate.spec : Prop :=
         ⌜err = GoInterface.nil → pw' = []⌝) ∗
       applyErrIs err ∗
       ((⌜err = GoInterface.nil⌝ ∗ (∃ c : EtcdPb.AuthenticateRespC,
-          EtcdPb.authenticateRespRoC resp c ∗ ⌜c.uf = []⌝ ∗ auth.tokIssued γa c.token name) ∗
+          EtcdPb.authenticateRespRoC resp c ∗ ⌜c.uf = []⌝ ∗ auth.tokIssued γa c.token name ∗
+          ⌜auth.tokIdxPos c.token⌝) ∗
           ∃ rev : w64, auth.passwordChecked (.on γa) name rev GoInterface.nil) ∨
        (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ auth.notEnabled (.on γa) err ∗ authnErrIs err)) }}
 

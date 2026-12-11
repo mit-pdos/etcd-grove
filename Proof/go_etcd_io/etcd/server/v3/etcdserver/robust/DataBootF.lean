@@ -257,6 +257,8 @@ theorem dataBootF (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : DataAb
     with ⟨%γdb, Hdb⟩
   imod ghostVar_alloc (GF := GF) ((0, (∅ : backend.Data)) : Nat × backend.Data) with ⟨%γdt, Hdt⟩
   imod dghostVar_alloc (GF := GF) (none : Option Ino) with ⟨%γk, Hk⟩
+  -- (liveinst T3) the first open's retirement one-shot, live
+  imod dghostVar_alloc (GF := GF) false with ⟨%γrt, Hrt⟩
   icases dghostVar_split γk (none : Option Ino) (DFrac.own (1 : Qp).half) (DFrac.own (1 : Qp).half) $$ [Hk]
     with ⟨Hk1, Hk2⟩
   · rw [DFrac.op_own, Qp.half_add_half]; iexact Hk
@@ -264,8 +266,8 @@ theorem dataBootF (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : DataAb
   icases dghostVar_split γps (none : Option GName) (DFrac.own (1 : Qp).half) (DFrac.own (1 : Qp).half) $$ [Hps]
     with ⟨Hps1, Hps2⟩
   · rw [DFrac.op_own, Qp.half_add_half]; iexact Hps
-  imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Ino × backend.Data × GName) with ⟨%γpr, Hpr⟩
-  imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := GName × Ino) with ⟨%γpk, Hpk⟩
+  imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Ino × backend.Data × GName × DataO) with ⟨%γpr, Hpr⟩
+  imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := GName × Ino × DataO) with ⟨%γpk, Hpk⟩
   imod token_alloc (GF := GF) with ⟨%γt, Htt⟩
   imod ghostVar_alloc (GF := GF) d with ⟨%γa, Ha⟩
   icases ghostVar_split_half γa (1 : Qp) d $$ Ha with ⟨Ha1, Ha2⟩
@@ -274,14 +276,18 @@ theorem dataBootF (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : DataAb
   imod ghostVar_alloc (GF := GF) ((jd, cd, ms, ∅) : Ino × DirCl × DataSub × backend.Data) with ⟨%γdr, Hdr⟩
   icases ghostVar_split_half γdr (1 : Qp) ((jd, cd, ms, ∅) : Ino × DirCl × DataSub × backend.Data) $$ Hdr
     with ⟨Hdr1, Hdr2⟩
-  -- (H7-birth, (β′)) the first generation's take token, whole at `(none, 0)`
+  -- (H7-birth, (β′)) the first generation's take token, whole at `(none, 0, none)`
   imod dataTakeFirst_alloc (GF := GF) with ⟨%γtk, Htk1, Htk2⟩
   -- (H7-dataB) the first open's token and saved predicates
   imod token_alloc (GF := GF) with ⟨%γfo, Hfo⟩
-  imod saved_pred_alloc (GF := GF) (fun p : backend.Data × backend.Data => cl.IC p.1 p.2) DFrac.discard
+  imod saved_pred_alloc (GF := GF)
+    (fun p : backend.Data × backend.Data => dataICw (⟨γdb, γdt, γrt⟩ : DataO) cl.IC p.1 p.2) DFrac.discard
     DFrac.valid_discard with ⟨%γfic, #Hfic⟩
-  imod saved_pred_alloc (GF := GF) cl.Out DFrac.discard DFrac.valid_discard with ⟨%γfout, #Hfout⟩
-  let g : DataG := ⟨γps, γpr, γpk, γk, γdb, γa, γv, γdr, γbn, γpn, γwt, γtk, γfo, γfic, γfout, γdt⟩
+  imod saved_pred_alloc (GF := GF) (dataOutw (⟨γdb, γdt, γrt⟩ : DataO) cl.Out) DFrac.discard DFrac.valid_discard
+    with ⟨%γfout, #Hfout⟩
+  -- (liveinst T1, D-T1.4′) the live-take marks' registry, empty, its authority in the pre-birth floor
+  imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := Unit) with ⟨%γlt, Hlt⟩
+  let g : DataG := ⟨γps, γpr, γpk, γk, γdb, γa, γv, γdr, γbn, γpn, γwt, γtk, γfo, γfic, γfout, γdt, γrt, γlt⟩
   -- the handles' registry: the snapshot directory's pin unset, the registries empty
   imod inv_alloc dataHN E (dataHB c cl g) $$ [Hps2 Hpr Hpk] with #Hreg
   · inext
@@ -297,7 +303,7 @@ theorem dataBootF (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : DataAb
       iapply BigSepM.bigSepM_empty.2; iempintro
   -- the store, at `first`
   imod inv_alloc dataN E iprop(dataRep c cl g ∨ (crashed (hC := (atCtxD L).goose_crashGS) ∗ token γt))
-    $$ [Ha1 Hf0 HKL Hwt Hx Htk1 Htk2 Hcd Hsub Hlb Hdr1 Hk1 Hv1 Hps1 HS Hdb Hdt] with #Hst
+    $$ [Ha1 Hf0 HKL Hwt Hx Htk1 Htk2 Hlt Hcd Hsub Hlb Hdr1 Hk1 Hv1 Hps1 HS Hdb Hdt Hrt] with #Hst
   · inext
     ileft
     iunfold dataRep
@@ -316,13 +322,15 @@ theorem dataBootF (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : DataAb
       iframe HKL
       isplitr; · ipureintro; exact htie
       iexact Hwt
-    isplitl [Hx Htk1 Htk2]
+    isplitl [Hx Htk1 Htk2 Hlt]
     · iexists 0
-      isplitl [Hx Htk1 Htk2]
+      isplitl [Hx Htk1 Htk2 Hlt]
       · iframe Hx
         isplitl [Htk1]
         · iunfold dataTakeFree; iexact Htk1
+        isplitl [Htk2]
         · iunfold dataTakeFree; iexact Htk2
+        iapply dataLiveReg_empty; iexact Hlt
       ipureintro; exact ⟨rfl, fun _ _ => Nat.zero_le _⟩
     isplitl [Hcd Hsub Hlb Hdr1]
     · iapply (dataDirsF_false c g false jd cd ms 0 ∅).2
@@ -344,7 +352,8 @@ theorem dataBootF (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : DataAb
     iexists ((∅ : backend.Data), (∅ : backend.Data))
     iframe Hdb
     iexists ((0, (∅ : backend.Data)) : Nat × backend.Data)
-    iexact Hdt
+    iframe Hdt
+    iunfold dataLive; iexact Hrt
   imodintro
   iexists γt, g
   iframe Htt Hauth
@@ -426,7 +435,8 @@ rows as the idle has them, the images unset, the row state `γdr` whole) and cod
 7577585910 (proving-2), after snap-lend R2 (the permission's reassembly from existential shares) was found infeasible
 (#92 7577386498). No step from the spine arm is proved yet (`bootFirstG.touchM.law`'s and `bootFirstG.snap.law`'s spine
 cases, SCAFFOLD). Classification: a spec/proof gap, not an etcd bug (#92 7575986650: `TouchDirAll` accepts the existing
-directory, `bootstrap.go:63-69/:243`; the Go test `TestBootFreshMetaOnlyBackend` boots from it; what the directory can
+directory, `bootstrap.go:63-69/:243`; the Go test `TestBootFreshMetaOnlyBackend`,
+`examples/premisefix/bootfresh_meta`, boots from it; what the directory can
 hold before the birth: `nonissues/etcd-snapdir-prebirth-leftovers.md`). -/
 theorem dataBootF_snapLeft (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : DataAbs) (b : DbFresh) (E : CoPset)
     (γbn γpn γwt : GName) (hE : ↑osShN ⊆ E)
@@ -489,6 +499,8 @@ theorem dataBootF_snapLeft (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d
     with ⟨%γdb, Hdb⟩
   imod ghostVar_alloc (GF := GF) ((0, (∅ : backend.Data)) : Nat × backend.Data) with ⟨%γdt, Hdt⟩
   imod dghostVar_alloc (GF := GF) (none : Option Ino) with ⟨%γk, Hk⟩
+  -- (liveinst T3) the first open's retirement one-shot, live
+  imod dghostVar_alloc (GF := GF) false with ⟨%γrt, Hrt⟩
   icases dghostVar_split γk (none : Option Ino) (DFrac.own (1 : Qp).half) (DFrac.own (1 : Qp).half) $$ [Hk]
     with ⟨Hk1, Hk2⟩
   · rw [DFrac.op_own, Qp.half_add_half]; iexact Hk
@@ -496,8 +508,8 @@ theorem dataBootF_snapLeft (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d
   icases dghostVar_split γps (none : Option GName) (DFrac.own (1 : Qp).half) (DFrac.own (1 : Qp).half) $$ [Hps]
     with ⟨Hps1, Hps2⟩
   · rw [DFrac.op_own, Qp.half_add_half]; iexact Hps
-  imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Ino × backend.Data × GName) with ⟨%γpr, Hpr⟩
-  imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := GName × Ino) with ⟨%γpk, Hpk⟩
+  imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Ino × backend.Data × GName × DataO) with ⟨%γpr, Hpr⟩
+  imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := GName × Ino × DataO) with ⟨%γpk, Hpk⟩
   imod token_alloc (GF := GF) with ⟨%γt, Htt⟩
   imod ghostVar_alloc (GF := GF) d with ⟨%γa, Ha⟩
   icases ghostVar_split_half γa (1 : Qp) d $$ Ha with ⟨Ha1, Ha2⟩
@@ -508,10 +520,14 @@ theorem dataBootF_snapLeft (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d
     Ino × DirCl × DataSub × backend.Data) with ⟨%γdr, Hdr⟩
   imod dataTakeFirst_alloc (GF := GF) with ⟨%γtk, Htk1, Htk2⟩
   imod token_alloc (GF := GF) with ⟨%γfo, Hfo⟩
-  imod saved_pred_alloc (GF := GF) (fun p : backend.Data × backend.Data => cl.IC p.1 p.2) DFrac.discard
+  imod saved_pred_alloc (GF := GF)
+    (fun p : backend.Data × backend.Data => dataICw (⟨γdb, γdt, γrt⟩ : DataO) cl.IC p.1 p.2) DFrac.discard
     DFrac.valid_discard with ⟨%γfic, #Hfic⟩
-  imod saved_pred_alloc (GF := GF) cl.Out DFrac.discard DFrac.valid_discard with ⟨%γfout, #Hfout⟩
-  let g : DataG := ⟨γps, γpr, γpk, γk, γdb, γa, γv, γdr, γbn, γpn, γwt, γtk, γfo, γfic, γfout, γdt⟩
+  imod saved_pred_alloc (GF := GF) (dataOutw (⟨γdb, γdt, γrt⟩ : DataO) cl.Out) DFrac.discard DFrac.valid_discard
+    with ⟨%γfout, #Hfout⟩
+  -- (liveinst T1, D-T1.4′) the live-take marks' registry, empty, its authority in the pre-birth floor
+  imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := Unit) with ⟨%γlt, Hlt⟩
+  let g : DataG := ⟨γps, γpr, γpk, γk, γdb, γa, γv, γdr, γbn, γpn, γwt, γtk, γfo, γfic, γfout, γdt, γrt, γlt⟩
   imod inv_alloc dataHN E (dataHB c cl g) $$ [Hps2 Hpr Hpk] with #Hreg
   · inext
     iunfold dataHB
@@ -526,7 +542,7 @@ theorem dataBootF_snapLeft (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d
       iapply BigSepM.bigSepM_empty.2; iempintro
   -- the store, at `first`, the leftover body
   imod inv_alloc dataN E iprop(dataRep c cl g ∨ (crashed (hC := (atCtxD L).goose_crashGS) ∗ token γt))
-    $$ [Ha1 Hf0 HKL Hwt Hx Htk1 Htk2 Hdbn Hdbi Hna Hdr Hk1 Hv1 Hps1 HS Hdb Hdt] with #Hst
+    $$ [Ha1 Hf0 HKL Hwt Hx Htk1 Htk2 Hlt Hdbn Hdbi Hna Hdr Hk1 Hv1 Hps1 HS Hdb Hdt Hrt] with #Hst
   · inext
     ileft
     iunfold dataRep
@@ -545,13 +561,15 @@ theorem dataBootF_snapLeft (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d
       iframe HKL
       isplitr; · ipureintro; exact htie
       iexact Hwt
-    isplitl [Hx Htk1 Htk2]
+    isplitl [Hx Htk1 Htk2 Hlt]
     · iexists 0
-      isplitl [Hx Htk1 Htk2]
+      isplitl [Hx Htk1 Htk2 Hlt]
       · iframe Hx
         isplitl [Htk1]
         · iunfold dataTakeFree; iexact Htk1
+        isplitl [Htk2]
         · iunfold dataTakeFree; iexact Htk2
+        iapply dataLiveReg_empty; iexact Hlt
       ipureintro; exact ⟨rfl, fun _ _ => Nat.zero_le _⟩
     isplitr; · iexact Hsp
     iframe Hdbn Hdbi Hna Hk1
@@ -566,7 +584,8 @@ theorem dataBootF_snapLeft (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d
     iexists ((∅ : backend.Data), (∅ : backend.Data))
     iframe Hdb
     iexists ((0, (∅ : backend.Data)) : Nat × backend.Data)
-    iexact Hdt
+    iframe Hdt
+    iunfold dataLive; iexact Hrt
   imodintro
   iunfold dataBootFOut
   iexists γt, g

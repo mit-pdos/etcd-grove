@@ -307,7 +307,8 @@ variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 `Authenticate`, the answer is a pointer to an `AuthenticateResponse`, frozen (the reply the handler
 sends as it is: the backend wrote its last field, `Header`; #81 R-W D10, ledger 2026-12-05:
 `EtcdPb.authenticateRespRoC`, its header and token read-only, its hidden cells in protobuf's invariant),
-no unknown fields, whose token is issued to the request's user (`auth.tokIssued`). -/
+no unknown fields, whose token is issued to the request's user (`auth.tokIssued`) at a positive index
+(`auth.tokIdxPos`; #84 part 2 authnPos A′, 2026-12-08). -/
 def authnAnsM (on : Bool) (E : apply.AEnv GF) (rq : apply.IRRModel) (resp : GoInterface) : IProp GF :=
   match on with
   | false => iprop(True)
@@ -317,7 +318,8 @@ def authnAnsM (on : Bool) (E : apply.AEnv GF) (rq : apply.IRRModel) (resp : GoIn
         ∃ (am : apply.AuthenticateModel) (rp : Loc) (c : EtcdPb.AuthenticateRespC),
           ⌜rq.authenticate = some am ∧
             resp = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateResponse.ty) #rp⌝ ∗
-          EtcdPb.authenticateRespRoC rp c ∗ ⌜c.uf = []⌝ ∗ auth.tokIssued γa c.token am.name)
+          EtcdPb.authenticateRespRoC rp c ∗ ⌜c.uf = []⌝ ∗ auth.tokIssued γa c.token am.name ∗
+          ⌜auth.tokIdxPos c.token⌝)
     | _ => iprop(True)
 
 theorem authnAnsM_false (E : apply.AEnv GF) (rq : apply.IRRModel) (resp : GoInterface) :
@@ -348,13 +350,13 @@ theorem authnAnsM_of_ar (on : Bool) (E : apply.AEnv GF) (ar : Loc) (rq : apply.I
     subst Hvv
     iright
     iunfold apply.authnOut at Hout
-    icases Hout with (⟨%He, -⟩ | ⟨-, %w, #Hw, %Hwu, #Ht⟩)
+    icases Hout with (⟨%He, -⟩ | ⟨-, %w, #Hw, %Hwu, #Ht, %Htip⟩)
     · exact absurd hve He.1
     iexists am, resp, w
     isplitr
     · ipureintro; exact Hr
     iframe Hw Ht
-    ipureintro; exact Hwu
+    ipureintro; exact ⟨Hwu, Htip⟩
 
 /-- **The apply thread's answer, as `raftRequest` reports it, in the auth mode `on`** (`appliedOk`'s
 at the committed prefix `L` before the entry, with `modelOutM`; and (E3x) an admin request's step

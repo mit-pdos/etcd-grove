@@ -109,13 +109,28 @@ theorem akHist_writeAuD (γk : KVNames) (P : Option GoString) (op : KVOp) (L₀ 
 /-- A user client of one endpoint is a watch client of it. -/
 theorem watchClient_of_userCli [π : NetProtoGS] (cl : Loc) (a : GoString) (V : WEnv GF)
     (cfg : go_etcd_io.etcd.client.v3.Config) (Γ : DistView) :
-    userCli cl a V cfg ∗ membersAt (Gg := hG.goose_globalGS) [a] Γ ⊢
+    userCli cl a V Γ cfg ∗ membersAt (Gg := hG.goose_globalGS) [a] Γ ⊢
       ∃ w : Loc, watchClientAt cl w [a] V Γ := by
   iintro ⟨#Hu, #Hms⟩
   iunfold userCli at Hu
-  icases Hu with ⟨#Hnc, #Hnp, -, -⟩
+  icases Hu with ⟨#Hnc, #Hnp, -, -, -⟩
   iapply watchClient_of_new cl [a] V Γ
   iframe #
+
+/-- A user client of one endpoint is an auth-on watch client of it (C1's `watchUserAt`). -/
+theorem watchUserAt_of_userCli [π : NetProtoGS] (cl : Loc) (a : GoString) (V : WEnv GF)
+    (cfg : go_etcd_io.etcd.client.v3.Config) (Γ : DistView) :
+    userCli cl a V Γ cfg ∗ membersAt (Gg := hG.goose_globalGS) [a] Γ ⊢
+      ∃ w : Loc, watchUserAt cl w [a] V Γ cfg := by
+  iintro ⟨#Hu, #Hms⟩
+  ihave ⟨%w, #Hw⟩ := watchClient_of_userCli cl a V cfg Γ $$ [Hu Hms]
+  · iframe #
+  iunfold userCli at Hu
+  icases Hu with ⟨-, -, #Hcfg, %Htok, #Hut⟩
+  iexists w
+  iunfold watchUserAt
+  iframe #
+  ipureintro; exact Htok
 
 /-- **`watchFloorsD` narrows to one of its endpoints** (a principal's client is at one: `Work.spec_dist`). -/
 theorem watchFloorsD_of_mem [NetProtoGS] (addrs : List GoString) (Γ : DistView) (γR : ServerRaftNames)

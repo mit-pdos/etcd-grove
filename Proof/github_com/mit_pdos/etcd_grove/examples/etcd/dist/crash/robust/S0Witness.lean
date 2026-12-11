@@ -178,11 +178,32 @@ theorem s0Dec₁_infinite (c : Nat) : PredInfinite (fun γ : GName => s0Dec₁ �
 
 /-- (P7) **The phase's name, derived from the slot's token name `γs`**. Why derived: `compSWAlloc.law`'s writer
 `SW L γs` and the custody's slot `srvK N n` meet only at `γs` (`n.γs`), and `CompRN` has no field for it. -/
-def s0PhN (γs : GName) : GName := s0Dec₁ (s0Dec₁ γs)
+def s0PhN (γs : GName) : GName := s0Dec₁ (s0Dec₁ (s0Dec₁ γs))
+
+/-- (#92 D12/P12) **The arm mark's name**, derived from `γs` (beside the phase's). -/
+def s0ArmN (γs : GName) : GName := s0Dec₂ (s0Dec₁ (s0Dec₁ γs))
 
 /-- (P7) **The creation token's name**, derived from `γs`: code holds the token at a first start until `Create`'s
 end (`s0_btfSlotAcc` hands it to the slot), the slot from then on, and from the allocation at a restart. -/
 def s0CrN (γs : GName) : GName := s0Dec₂ (s0Dec₁ γs)
+
+/-- (#92 D12/P12) **The slot's arm mark** (persistent): the raft vacancy's arm `x` the slot was allocated at (its crash
+token's, `compSWAlloc.law`'s `x`), minted with the names. Code's fresh writer `s0SW` carries it, so a lent first start
+ties its vacancy's arm (compK's `.fresh` row `L.Vx`) to the phase's arm the lend names (`s0ArmMark_agree`): the
+crash token itself, under the slot's later, is not timeless. Stored as the arm's names' list (`CrashNames.toList`,
+injective). -/
+def s0ArmMark (γs : GName) (x : CrashNames) : IProp etcdDistGF :=
+  dghostVar (s0ArmN γs) DFrac.discard x.toList
+
+instance s0ArmMark_persistent (γs : GName) (x : CrashNames) : Persistent (s0ArmMark γs x) := by
+  unfold s0ArmMark; infer_instance
+
+theorem s0ArmMark_agree (γs : GName) (x x' : CrashNames) :
+    s0ArmMark γs x ∗ s0ArmMark γs x' ⊢ ⌜x = x'⌝ := by
+  unfold s0ArmMark
+  iintro ⟨H1, H2⟩
+  icases dghostVar_agree (s0ArmN γs) _ _ _ _ $$ H1 H2 with %h
+  ipureintro; exact CrashNames.toList_inj h
 
 /-- **Arm (i)** (`s0Arms`'s first disjunct). -/
 def s0Arm1 (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
@@ -253,7 +274,9 @@ def s0SW (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF → WalA etcd
     (L : GooseLocalGS etcdDistGF) (γs : GName) : IProp etcdDistGF :=
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   iprop(ghostVar (s0PhN γs) (1 : Qp).half S0Ph.image ∨
-    ∃ x : CrashNames, ghostVar (s0PhN γs) (1 : Qp).half (S0Ph.fresh x) ∗ token (GF := etcdDistGF) (s0CrN γs))
+    ∃ x : CrashNames, ghostVar (s0PhN γs) (1 : Qp).half (S0Ph.fresh x) ∗ token (GF := etcdDistGF) (s0CrN γs) ∗
+      -- (#92 D12/P12) the slot's arm mark at the phase's arm
+      s0ArmMark γs x)
 
 /-- (#92 7607355847, P7) **Code's writer after `newRaftNode`** (S0a's `SW'`, the custody's `run`): code's half of the
 phase at `.raft` (`compLend` moves it there). -/
@@ -268,7 +291,7 @@ instance s0SrvK_persistent (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDi
   unfold s0SrvK; infer_instance
 
 /-- S0a's `P`: `compPK` at the slot `s0SrvK` and its writers. -/
-abbrev s0P (C : MemberCl) (id : w64) (cl : DataCl etcdDistGF)
+abbrev s0P (C : MemberCl) (id : w64) (cl : DataClF etcdDistGF)
     (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop) (dd : GoString)
     (rows : GooseLocalGS etcdDistGF → ImgRowsK etcdDistGF)
     (Bt : GooseLocalGS etcdDistGF → IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs →
@@ -305,21 +328,25 @@ theorem s0Body_arms (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF �
 
 /-- **The slot's names allocated** (P7): the token's name `γs`, with the phase whole at `s0PhN γs` and the creation
 token at `s0CrN γs`. -/
-theorem s0_names_alloc (L : GooseLocalGS etcdDistGF) (ph : S0Ph) :
+theorem s0_names_alloc (L : GooseLocalGS etcdDistGF) (ph : S0Ph) (x : CrashNames) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
     ⊢ |==> ∃ γs : GName, ghostVar (s0PhN γs) (1 : Qp) ph ∗ token (GF := etcdDistGF) (s0CrN γs) ∗
-      token (GF := etcdDistGF) γs := by
+      token (GF := etcdDistGF) γs ∗ s0ArmMark γs x := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   imod ghostVar_alloc (GF := etcdDistGF) ph with ⟨%γph, Hph⟩
   imod token_alloc (GF := etcdDistGF) with ⟨%γc, Hc⟩
-  imod token_alloc_strong (GF := etcdDistGF) (fun γ => s0Dec₁ γ = s0Enc γph γc) (s0Dec₁_infinite _)
+  imod dghostVar_alloc (GF := etcdDistGF) x.toList with ⟨%γa, Ha⟩
+  imod dghostVar_persist γa (1 : Qp) x.toList $$ Ha with #Ha
+  imod token_alloc_strong (GF := etcdDistGF) (fun γ => s0Dec₁ γ = s0Enc (s0Enc γph γa) γc) (s0Dec₁_infinite _)
     with ⟨%γs, %hγs, Hs⟩
   imodintro
   iexists γs
-  have h1 : s0PhN γs = γph := by unfold s0PhN; rw [hγs, s0Dec₁_enc]
+  have h1 : s0PhN γs = γph := by unfold s0PhN; rw [hγs, s0Dec₁_enc, s0Dec₁_enc]
   have h2 : s0CrN γs = γc := by unfold s0CrN; rw [hγs, s0Dec₂_enc]
-  rw [h1, h2]
-  iframe Hph Hc Hs
+  have h3 : s0ArmN γs = γa := by unfold s0ArmN; rw [hγs, s0Dec₁_enc, s0Dec₂_enc]
+  unfold s0ArmMark
+  rw [h1, h2, h3]
+  iframe Hph Hc Hs Ha
 
 /-- **The slot's invariant allocated** from a credit and its content. -/
 theorem s0_inv_alloc (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
@@ -389,7 +416,7 @@ theorem s0_compSWAlloc (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF
   intro L N n x
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   iintro Htk Hub Hhq Hhq2 Hrl Hlc
-  imod s0_names_alloc L (S0Ph.fresh x) with ⟨%γs, Hph, Hc, Hs⟩
+  imod s0_names_alloc L (S0Ph.fresh x) x with ⟨%γs, Hph, Hc, Hs, #Hm⟩
   icases (ghostVar_split_half (GF := etcdDistGF) (s0PhN γs) (1 : Qp) (S0Ph.fresh x)).1 $$ Hph with ⟨Hp1, Hp2⟩
   imod s0_inv_alloc C id walA L N { n with γs := γs } (⊤ \ ↑memberRobustN) $$ Hlc [Htk Hub Hhq Hhq2 Hrl Hp1]
     with #Hinv
@@ -405,10 +432,10 @@ theorem s0_compSWAlloc (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF
   unfold s0SW
   iright
   iexists x
-  iframe Hp2 Hc
+  iframe Hp2 Hc Hm
 
 /-- **`compSrvCrash.law` at S0a's `P`**: the slot opened at the crash. -/
-theorem s0_compSrvCrash (C : MemberCl) (id : w64) (cl : DataCl etcdDistGF)
+theorem s0_compSrvCrash (C : MemberCl) (id : w64) (cl : DataClF etcdDistGF)
     (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop) (dd : GoString)
     (rows : GooseLocalGS etcdDistGF → ImgRowsK etcdDistGF)
     (Bt : GooseLocalGS etcdDistGF → IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs →
@@ -427,7 +454,7 @@ theorem s0_compSrvCrash (C : MemberCl) (id : w64) (cl : DataCl etcdDistGF)
 
 /-- **`compSrvBorn.law` at S0a's `P`**: arms (iii)/(iii′) hold the slot's half of the not-born mark, which the
 premise `Q` refutes (S0 finding 12); arms (i)/(ii) are returned with `Q`. -/
-theorem s0_compSrvBorn (C : MemberCl) (id : w64) (cl : DataCl etcdDistGF)
+theorem s0_compSrvBorn (C : MemberCl) (id : w64) (cl : DataClF etcdDistGF)
     (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop) (dd : GoString)
     (rows : GooseLocalGS etcdDistGF → ImgRowsK etcdDistGF)
     (Bt : GooseLocalGS etcdDistGF → IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs →
@@ -449,7 +476,7 @@ theorem s0_compSrvBorn (C : MemberCl) (id : w64) (cl : DataCl etcdDistGF)
 
 /-- **`memBootFK.law` at S0a's `P`** (`memBootFK_compPK` over `s0_compSWAlloc`). -/
 theorem s0_memBootFK (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
-    (cl : DataCl etcdDistGF) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop) (dd : GoString)
+    (cl : DataClF etcdDistGF) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop) (dd : GoString)
     (rows : GooseLocalGS etcdDistGF → ImgRowsK etcdDistGF)
     (Bt : GooseLocalGS etcdDistGF → IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs →
       SrvRaft → w64 → Nat → (w64 → List GoString) → DirImage → IProp etcdDistGF)
@@ -474,7 +501,7 @@ theorem s0_allocII (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF →
         s0SW C id walA L γs := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   iintro Hlc HrS Htk Hw Hrl Hsv
-  imod s0_names_alloc L S0Ph.image with ⟨%γs, Hph, Hc, Hs⟩
+  imod s0_names_alloc L S0Ph.image x with ⟨%γs, Hph, Hc, Hs, -⟩
   icases (ghostVar_split_half (GF := etcdDistGF) (s0PhN γs) (1 : Qp) S0Ph.image).1 $$ Hph with ⟨Hp1, Hp2⟩
   imod s0_inv_alloc C id walA L N { n with γs := γs } E $$ Hlc [HrS Htk Hw Hrl Hsv Hp1 Hc] with #Hinv
   · unfold s0Body
@@ -512,7 +539,7 @@ theorem s0_preRaftShape (C : MemberCl) (id : w64) (L : GooseLocalGS etcdDistGF) 
 
 /-- **S0a**: the slot laws at one `P`. -/
 theorem s0_gate (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
-    (cl : DataCl etcdDistGF) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop) (dd : GoString)
+    (cl : DataClF etcdDistGF) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop) (dd : GoString)
     (rows : GooseLocalGS etcdDistGF → ImgRowsK etcdDistGF)
     (Bt : GooseLocalGS etcdDistGF → IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs →
       SrvRaft → w64 → Nat → (w64 → List GoString) → DirImage → IProp etcdDistGF)

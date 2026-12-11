@@ -40,8 +40,11 @@ theorem membership.RaftCluster.Members.spec_static (h : membership.RaftCluster.M
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗ membership.isRaftCluster c }}
     (App (Val (c @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.ty @!! go!"Members")) (Val #()))
   {{ (sl : GoSlice), RET #sl; ∃ ms : List Loc, membership.membersAt sl ms }} := by
-  rw [(membership.isRaftCluster_static c).to_eq]
-  exact h c _
+  iintro %Φ ⟨Hp, Hrc⟩ HΦ
+  ihave ⟨%U, Hrc⟩ := membership.isRaftCluster_staticG c $$ Hrc
+  iapply (h c (membership.rcStatic U)) $$ [Hp Hrc]
+  · iframe
+  iexact HΦ
 
 end spec
 

@@ -316,7 +316,7 @@ theorem EtcdServer.apply.wp_proofOn
   have hGT := wp_entryAt_GetTerm hGT
   have hGTy := wp_entryAt_GetType hGTy
   intro s γ ci TM E ρ b es ents ms f0 ep cs rac st a at0 x γr rp A γp dv w g sa rt hP hRB hne hfrom
-    hok hEok hEpk hdv hrt0
+    hok hciF hEok hEpk hdv hrt0
   obtain ⟨γa, hM⟩ := hP
   have hAuthOn : E.authOn = true := by rw [apply.AEnv.authOn_eq, hM]; rfl
   -- the mode on: the rows at `true` (`srvApplyKVOn`, `kvAppliedOn`)
@@ -692,10 +692,25 @@ theorem EtcdServer.apply.wp_proofOn
             exact ⟨hawA, hkbm.1 (by omega)⟩
           isplitr
           · ipureintro; omega
+          -- (authnPos P1, 2026-12-08) the consistent index is the entry's index - 1, and positive: below it
+          -- the loop's invariant (P2's `hciF` at the batch's first entry), above it `hgt`; at 0 the entry
+          -- would be the log's first, a boot conf change (`Hfb`), not a normal entry
+          have hf1 : uint.Z (f0 - 1) = uint.Z f0 - 1 := by have := Hf0pos; word
+          have hlow : uint.Z f0 - 1 + sint.Z j ≤ uint.Z (ciEff γ st'.k) := by
+            rw [hc']; split <;> omega
+          have hceq : uint.Z (ciEff γ st'.k) + 1 = uint.Z m.index := by omega
+          have hcpos : 1 ≤ uint.Z (ciEff γ st'.k) := by
+            have hai0 : 0 ≤ uint.Z γr.raft.ai0 := by word
+            have hidxw : uint.Z m.index = uint.Z aw + 1 := by omega
+            by_cases hc0 : 1 ≤ uint.Z (ciEff γ st'.k)
+            · exact hc0
+            · have hAj : A ++ ms.take (sint.nat j) = [] :=
+                List.eq_nil_of_length_eq_zero (by omega)
+              exact absurd (Hfb hAj).2.1 (by rw [h0]; decide)
           ipureintro
           refine ⟨⟨hlp ▸ hpend', hOk1 h0, h0, hRB⟩, ?_⟩
           rw [hlpp, hlc]
-          refine ⟨hip, by omega, hgt, stLoaded_idem γ st'⟩
+          exact ⟨⟨hip, by omega, hgt, stLoaded_idem γ st'⟩, hceq, hcpos⟩
         have hb1 : batchStep (ciEff γ st.k) m xj x1 := by
           unfold batchStep; rw [ite_eq_left h0]
           refine ⟨out1, ?_⟩
@@ -1401,7 +1416,7 @@ theorem EtcdServer.apply.wp_proof
   | offN γo =>
     -- (no-mode N3 m5a) every server runs its store (`isServerM`'s `E.authMode.isOn`)
     have hio : E.authMode.isOn = false := by rw [hm]; rfl
-    intro _ _ _ _ _ _ _ _
+    intro _ _ _ _ _ _ _ _ _
     iintro %Φ ⟨-, -, #Hsrv, -⟩ -
     iapply (isServerM_off s γ ci TM E ρ γr _ hio) $$ Hsrv
   | on γa => exact hOn s γ ci TM E ρ b es ents ms f0 ep cs rac st a at0 x γr rp A γp dv w g sa rt ⟨γa, hm⟩

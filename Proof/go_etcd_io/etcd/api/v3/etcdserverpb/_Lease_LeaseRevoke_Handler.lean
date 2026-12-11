@@ -31,6 +31,7 @@ theorem etcdserverpb._Lease_LeaseRevoke_Handler.wp_proof :
     etcdserverpb._Lease_LeaseRevoke_Handler.spec (GF := GF) (hG := hG) :=
   wp_unaryHandlerMd etcdserverpb._Lease_LeaseRevoke_Handler etcdserverpb.LeaseServer.ty
     etcdserverpb.LeaseRevokeRequest.ty etcdserverpb.LeaseRevokeResponse.ty go!"LeaseRevoke" go!"/etcdserverpb.Lease/LeaseRevoke"
+    (by decide)
 
 end proof
 

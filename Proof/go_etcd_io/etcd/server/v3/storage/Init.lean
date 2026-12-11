@@ -4,11 +4,15 @@ Package initialization of `go_etcd_io.etcd.server.v3.storage`
 `InitLinked.lean` (2026-11-19: the proof applies other packages' `wp_initialize'` and
 functions' proofs, so it is a linking module, CLAUDE.md "Import tiers").
 
-Its fact is `True`. Its initializer initializes its imports, allocates its variables and runs
-their translated initializers (`quota.go`, 2026-11-19; until then untranslated, `opaqueInitsOk`): the
-gauge `quotaBackendBytes` (over prometheus's `NewGauge` spec) and the strings `DefaultQuotaSize` and
-`maxQuotaSize` (`humanize.Bytes` of the constant quotas, over its spec); and its untranslated `init`
-function, which the trust-boundary axiom `initFuncsOk` says returns.
+Its fact (`quotaInit`, `etcdserver/apply/Base.lean`; #89 step 9, 2026-12-10, `True` until then):
+what `NewBackendQuota` reads of `quota.go`'s variables, the gauge `quotaBackendBytes` (read-only, its `Set`
+returns), the strings `DefaultQuotaSize` and `maxQuotaSize` (read-only) and the `sync.Once`
+`quotaLogOnce` (Perennial's `isOnce`, from `sync.init_Once` on the zero `Once`). Its initializer
+initializes its imports, allocates its variables and runs their translated initializers (`quota.go`,
+2026-11-19; until then untranslated, `opaqueInitsOk`): the gauge `quotaBackendBytes` (over prometheus's
+`NewGauge` spec) and the strings `DefaultQuotaSize` and `maxQuotaSize` (`humanize.Bytes` of the constant
+quotas, over its spec), and (#89 step 1, 2026-12-10) the zero `sync.Once` `quotaLogOnce`; and its
+translated `init` function (`prometheus.MustRegister` of the gauge).
 -/
 module
 

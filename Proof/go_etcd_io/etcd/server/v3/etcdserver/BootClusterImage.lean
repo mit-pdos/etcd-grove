@@ -46,18 +46,30 @@ theorem image_memBkt {γk : KVNames} {boot : List EntryM} {i : w64} {L : List En
     rcases hn with rfl | rfl | rfl <;> decide
   rw [hf n hrest hau, restLeasesWith_lookup_other _ _ _ _ hl]
 
+/-- **The image's tracked membership buckets hold an image of members `ms`** when the rest model's own buckets do:
+`imageRestAt` makes the three buckets the model's, and `withMemBkts` keeps them. (F12 (A2), 2026-12-10, coordinator-E
+#84 7584761922: any members, e.g. a restart's inside the bootstrap batch, `restModelAt`'s; `image_clusterImageOk` is
+its instance at the rest model's.) -/
+theorem image_clusterImageOk_mem {γk : KVNames} {boot : List EntryM} {i : w64} {L : List EntryModel}
+    {D : backend.Data} (P : backend.BParams) (himg : imageRestAt γk boot i L D)
+    (hRBm : P.RB go!"members" = true) (hRBr : P.RB go!"members_removed" = true)
+    (hRBc : P.RB go!"cluster" = true) {ms : GMap w64 apply.MemberM}
+    (hok : membership.clusterImageOk (restModel γk.c0 boot L).bk ms) :
+    membership.clusterImageOk (schema.withMemBkts (backend.rbData P D)) ms := by
+  unfold membership.clusterImageOk membership.memBucketsOk at hok ⊢
+  rw [image_memBkt P himg _ (by simp) hRBm, image_memBkt P himg _ (by simp) hRBr,
+    image_memBkt P himg _ (by simp) hRBc]
+  exact hok
+
 /-- **The image's tracked membership buckets hold an image of the rest model's members** when the rest model's own
-buckets do: `imageRestAt` makes the three buckets the model's, and `withMemBkts` keeps them. -/
+buckets do (`image_clusterImageOk_mem` at the rest model's members). -/
 theorem image_clusterImageOk {γk : KVNames} {boot : List EntryM} {i : w64} {L : List EntryModel}
     {D : backend.Data} (P : backend.BParams) (himg : imageRestAt γk boot i L D)
     (hRBm : P.RB go!"members" = true) (hRBr : P.RB go!"members_removed" = true)
     (hRBc : P.RB go!"cluster" = true)
     (hok : membership.clusterImageOk (restModel γk.c0 boot L).bk (restModel γk.c0 boot L).mem) :
-    membership.clusterImageOk (schema.withMemBkts (backend.rbData P D)) (restModel γk.c0 boot L).mem := by
-  unfold membership.clusterImageOk membership.memBucketsOk at hok ⊢
-  rw [image_memBkt P himg _ (by simp) hRBm, image_memBkt P himg _ (by simp) hRBr,
-    image_memBkt P himg _ (by simp) hRBc]
-  exact hok
+    membership.clusterImageOk (schema.withMemBkts (backend.rbData P D)) (restModel γk.c0 boot L).mem :=
+  image_clusterImageOk_mem P himg hRBm hRBr hRBc hok
 
 end lemmas
 
