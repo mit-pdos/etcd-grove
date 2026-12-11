@@ -689,7 +689,7 @@ theorem allocNW (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm :
   ihave Hfr := BigSepL.bigSepL_wand $$ Hos [Hws]
   · iapply BigSepL.bigSepL_mono (fun {k m} _ => forall_elim γn) $$ Hws
   -- (lease 7(b) Phase B) each fresh bundle with the network's peer URLs' protocol
-  ihave Hfr : iprop([∗list] m ∈ ms, memberFreshRes (GF := GF) m.1 ⟨some m.2.1, m.2.2⟩ γn) $$ [Hfr]
+  ihave Hfr : [∗list] m ∈ ms, memberFreshRes (GF := GF) m.1 ⟨some m.2.1, m.2.2⟩ γn $$ [Hfr]
   · iapply (BigSepL.bigSepL_impl $$ Hfr)
     iintro !> %k %x %_ Hw
     iapply Hw
