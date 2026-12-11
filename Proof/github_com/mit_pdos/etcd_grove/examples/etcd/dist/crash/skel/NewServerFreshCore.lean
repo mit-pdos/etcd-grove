@@ -344,6 +344,8 @@ theorem NewServer.wp_proofFreshCore
     (hTermPos : srvTermPos_of_cluster.law (GF := GF))
     -- (cluster-writers, 2026-12-08) the cluster's remaining apply rows, proved (until then `bootOk`'s `Hisc`)
     (hClR : clusterRestLaw.spec (GF := GF) (hG := hG))
+    -- (2026-12-11) `Members()` of the apply thread's members (the AddPeer loop; `members_wp_dir`)
+    (hMem : membership.RaftCluster.Members.specMem (GF := GF) (hG := hG))
     -- (d4-hsc core) the backend's boot storage at the crash-mode tag (`boot_storageM.law`, another helper's), and the
     -- error paths' close at the tag (`bootstrappedServer.Close.specTag`)
     (hBSM : boot_storageM.law (GF := GF))
@@ -1646,7 +1648,14 @@ theorem NewServer.wp_proofFreshCore
     word
   -- `for _, m := range b.cluster.cl.Members() { … tr.AddPeer(…) }`: (D21 M2) the members'
   -- records, each naming its member's own URLs (`bootOk`'s `Hmembers`, the directory `dir`)
-  wp_apply Hmembers as %msl %mps %Hmps Hmsl Hmso
+  -- (2026-12-11) of the apply thread's members (`Hmem`), the boot members, the directory's (`Hmembers`)
+  ihave %HmdB : iprop(⌜membersDirOk (memBoot γ.boot) ps dir⌝ : IProp GF) $$ []
+  · iexact Hmembers
+  ihave #Hmbpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership $$ []
+  · iPkgInit
+  wp_apply (members_wp_dir hMem bc.cl' (memBoot γ.boot) ps dir HmdB) $$ [Hmem]
+    as %msl ⟨%mps, %Hmps, Hmsl, Hmso, Hmem⟩
+  · iframe #; iframe Hmem
   ihave %Hmsll := ownSlice_len _ _ _ $$ Hmsl
   simp only [List.length_map] at Hmsll
   have Hpsl : mps.length ≤ 2 ^ 20 := by
@@ -2171,8 +2180,6 @@ theorem NewServer.wp_proofFreshCore
         rw [Hγn.1, HρRaft]; rfl
       isplitr
       · iexists _; iexact Hvcn
-      isplitr
-      · iunfold srvMembersDir; iexact Hmembers
       isplitr
       · iexact HlinvM
       isplitr
@@ -2934,7 +2941,9 @@ theorem NewServer.wp_proofFreshCore
         isplitr
         · ipureintro; rw [Hcl, Hid]
         isplitr
-        · iunfold srvMembersDir; iexact Hmembers
+        · -- (2026-12-11) the apply thread's members at the start: the boot members
+          ipureintro
+          first | exact HmdB | (simp only [restModel_nil, restBoot]; exact HmdB) | (rw [HρRaft]; simp only [restModel_nil, restBoot, List.append_nil, List.nil_append]; exact HmdB)
         ipureintro
         refine ⟨Hdirok, Hdirps.1, fun f hf => ?_⟩
         try rw [hργ] at hf

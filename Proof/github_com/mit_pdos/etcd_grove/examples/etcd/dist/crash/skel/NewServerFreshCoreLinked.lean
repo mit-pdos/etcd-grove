@@ -91,7 +91,7 @@ theorem NewServer.wp_specFreshK [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
     backend.backend.wp_UnlockForSafeRangeDelete
     backend.batchTxBuffered.wp_UnsafePut EtcdServer.wp_Compact
     
-    raftNode_of_StartNode_law_holds srvTermPos_of_cluster_holds wp_clusterRestLaw
+    raftNode_of_StartNode_law_holds srvTermPos_of_cluster_holds wp_clusterRestLaw membership.RaftCluster.wp_MembersMem
     (fun N bk Pk D E₁ γbe t hT hrb hbp hlp hcm hk hnc =>
       boot_storageM mvcc.api.mvccApi_mvccImage_fresh_law_holds mvcc.api.mvccApi_etcdStorage_openM_law_holds
         mvcc.api.mvccApi_backendRestM_open_law_holds hT N hrb bk Pk D E₁ γbe hbp hlp hcm hk hnc t)
