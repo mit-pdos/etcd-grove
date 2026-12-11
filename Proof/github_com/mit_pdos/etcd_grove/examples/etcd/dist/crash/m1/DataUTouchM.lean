@@ -490,7 +490,8 @@ theorem dataU.touchMember_first (hT : fileutil.TouchDirAll.spec (GF := GF) (hG :
       (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll)) (Val #cfg.Logger'))
         (Val #(path.joinModel [cfg.DataDir', go!"member"])))
     {{ (err : GoInterface), RET #err; (⌜err = GoInterface.nil⌝ ∨ ⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err) ∗
-        ∃ x' : Ino × DirCl × DataSub × backend.Data, dataCodeFxU c img g x' }} := by
+        ∃ x' : Ino × DirCl × DataSub × backend.Data, dataCodeFxU c img g x' ∗
+          ⌜err = GoInterface.nil → ∃ jm cm ss, x'.2.2.1 = some (jm, cm, ss)⌝ }} := by
   iintro %Φ ⟨#Hpkg, #Hlg, #Hs, Hc⟩ HΦ
   ihave #Hs' := Hs
   iunfold dataStoreInvU at Hs'
@@ -556,6 +557,9 @@ theorem dataU.touchMember_first (hT : fileutil.TouchDirAll.spec (GF := GF) (hG :
         isplitl [Hfe]
         · iright; iframe Hfe; ipureintro; exact Hne
         iexists ((jd, DirCl.split go!"member" h' h2, (none : DataSub), Dd) : Ino × DirCl × DataSub × backend.Data)
+        isplitl
+        rotate_left
+        · ipureintro; intro h; exact absurd h Hne
         iunfold dataCodeFxU
         iexists jd, Jv, iv
         iframe Hvw Hp Hcp Hk Hdr
@@ -592,7 +596,9 @@ theorem dataU.touchMember_first (hT : fileutil.TouchDirAll.spec (GF := GF) (hG :
         isplitl [Hfe]
         · iright; iframe Hfe; ipureintro; exact Hne
         iexists _
-        iexact Hc
+        isplitl [Hc]
+        · iexact Hc
+        ipureintro; intro h; exact absurd h Hne
     · -- success: `member` made at `J`
       have hJt : hJ.cur !! go!".touch" = none := by rw [hJp.2.2.2.1]; rfl
       ihave HtJ : WalFs.tmpEnt (hJ.cur !! go!".touch") $$ []
@@ -606,7 +612,9 @@ theorem dataU.touchMember_first (hT : fileutil.TouchDirAll.spec (GF := GF) (hG :
       isplitr
       · ileft; ipureintro; exact Heq
       iexists _
-      iexact Hc
+      isplitl [Hc]
+      · iexact Hc
+      ipureintro; intro _; exact ⟨J, _, _, rfl⟩
   · -- a member directory a crash left: `TouchDirAll`'s `.dir` arm under the store's probe lend
     dsimp only
     have hmj := hdir jm cm ss rfl
@@ -680,6 +688,9 @@ theorem dataU.touchMember_first (hT : fileutil.TouchDirAll.spec (GF := GF) (hG :
         ileft; ipureintro; rfl
     iexists ((jd, DirCl.split go!"member" hm h2, (some (jm, cm.setTouch h', ss) : DataSub), Dd) :
       Ino × DirCl × DataSub × backend.Data)
+    isplitl
+    rotate_left
+    · ipureintro; intro _; exact ⟨jm, _, _, rfl⟩
     iunfold dataCodeFxU
     iexists jd, Jv, iv
     iframe Hvw Hp Hcp Hk Hdr
