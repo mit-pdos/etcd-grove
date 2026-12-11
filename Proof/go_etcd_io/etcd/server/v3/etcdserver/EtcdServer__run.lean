@@ -1018,7 +1018,7 @@ theorem EtcdServer.run.wp_proofG [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
   -- (2026-10-31, #11) the snapshot's disk side, from the construction's bundle and the node
   icases Hsnapb with ⟨%γt, #Hsro⟩
   ihave #Hsd : srvSnapDisk s γr $$ []
-  · iapply srvSnapDisk_of_RO s ci E γr γt Er γn
+  · iapply srvSnapDisk_of_ROLent lent s ci E γr γt Er γn
     iframe Hsro Hrn
   -- (2026-10-30, the repair) the storage's stored snapshot index at least `0`
   imod Hnone with #Hslb0
