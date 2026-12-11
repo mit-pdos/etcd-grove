@@ -654,15 +654,15 @@ theorem walReadsCommitted_snoc_map (cl : Cluster) (k : Nat) (Hs : WalHist) (o : 
 
 open Iris.ProofMode in
 /-- (C11) **The slot moved to a new history and synced bound**, the reads' committedness carried by `Hw`. -/
-theorem walSlotK_update (cl : Cluster) (νk : WalNamesK GF) (Hs Hs' : WalHist) (n n' : Nat) (hne : Hs' ≠ []) :
+theorem walSlotK_update (cl : Cluster) (νk : WalNamesK GF) (Hs Hs' : WalHist) (n n' : Nat) (hne : Hs ≠ [] → Hs' ≠ []) :
     ⊢ walSlotK cl νk Hs n -∗ (walReadsCommitted cl 0 Hs -∗ walReadsCommitted cl 0 Hs') ==∗
       walSlotK cl νk Hs' n' := by
   iintro Hs Hw
   iunfold walSlotK at Hs
   iunfold walSlotK
-  icases Hs with (Hu | ⟨-, #Hd⟩ | ⟨%γw, %md, #Hh, Hg, #Hr⟩)
+  icases Hs with (Hu | ⟨%hne0, #Hd⟩ | ⟨%γw, %md, #Hh, Hg, #Hr⟩)
   · imodintro; ileft; iexact Hu
-  · imodintro; iright; ileft; iframe Hd; ipureintro; exact hne
+  · imodintro; iright; ileft; iframe Hd; ipureintro; exact hne hne0
   · imod (ghostVar_update (Robust.walAbsOfHist md Hs' n') γw _) $$ Hg with Hg
     ihave #Hr' := Hw $$ Hr
     imodintro; iright; iright; iexists γw, md; iframe Hh Hg Hr'
