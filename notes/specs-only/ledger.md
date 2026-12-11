@@ -32788,6 +32788,25 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   steps open `brHN` and extend the tie by `catchupTieA`/`catchupTieB`, from the pre row `brRecTie` (the pair, and for case
   (B)'s second record the record's `snapshotValid`: open, the (1′) block, E's Q3).
 - **Decision:** posted by the lead (#92 7615968853); E OK route (ii), Q2 own name, Q3 pre row (#92 7615988469).
+### 2026-12-11 #92 (C) K1/K2 (code's record steps reach `brHN`; branch `d4-hsc-bootfix/2026-12-11`)
+- **Spec:** `brHInv` (BrHist.lean), `brSlotAcc` (BtRSlotAcc.lean: new argument `cl`, (open)/(reopen)'s outputs); new
+  `brSView`.
+- **Defect:** (K1) catch-up's record AUs must open `brHN` to reach `walHistH`, and refute its token side; the only
+  `token γtk` is the slot arm's (CompLaws.lean:146), code holds only its `brHView` half, which does not conflict with a
+  bare token (the `rnDurInvK` pattern works because code holds one of its side's tokens, InvWalCrash.lean:542-544).
+  (K2) code is never given `brHInv` (BtRSlotAcc.lean:79, :98: only `Br (.opened γH) ∗ brHView`), and extending the tie at
+  a record's commit needs facts about the provider's raft state `S` (`bootFixOf_catchupA/B`'s `hbase`, `hA`/`hB`, `hcB`;
+  `raftState_bootFixB_commit` needs `raftState`, which the slot holds).
+- **Evidence:** the lemmas cited. A proof gap of ours, not an etcd bug.
+- **Change:** (K1) `brHInv cl S h γH γtk := inv brHN (brHBody cl S h γH ∨ token γtk ∗ ∃ Hs m0 Hs' m0', brHView γH Hs m0 ∗
+  brHView γH Hs' m0')`: whoever takes the body leaves both remaining halves, so code's half refutes the token side
+  (`ghostVar_valid_2`); every taker (S0's (close), `brH_bootFix`, `compLendR`'s lend) holds code's view. (K2) `brSlotAcc`
+  takes `cl`; (open) also returns `∃ S γtk σ0, ⌜walRead Hs0 = some σ0⌝ ∗ brHInv cl S h γH γtk ∗ brSView cl S ∗
+  wal.crashImageR cl S σ0`, (reopen) `∃ S γtk, brHInv cl S h γH γtk ∗ brSView cl S`; `brSView cl S` is the persistent part
+  of `raftState_logViewE`'s post (without its `Pairwise` conjunct), taken at the shot. Polarity: the slot's provider owes
+  more (`s0_brSlotAcc`), code gets more; the takers' texts are unchanged. No axiom names these defs.
+- **Decision:** posted by the lead (#92); E OK K1 and K2's shape (#92 7616850091). `brRecTie`'s restated text
+  (7616867854) awaits E.
 ### 2026-12-11 #92 P-SlotR (a)-(c) (the restart arm's mark; branch `d4-hsc-slotr/2026-12-11`)
 - **Spec:** `s0Arm2At` (S0Witness, arm (ii) at `S`), `s0_allocII`'s post; S2's compK `.crashed` lent row (text shape).
 - **Defect:** `compLendR`'s give (the restart's `rnRestartLendK`, second part) must close the slot at arm (i), whose
