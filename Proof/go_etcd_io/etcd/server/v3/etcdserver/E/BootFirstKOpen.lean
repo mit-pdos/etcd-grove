@@ -847,7 +847,8 @@ theorem bootFirstK_step10 [ne : FsNoErrAll] [ThreadBoundLe GF (2 ^ 29)] [Receipt
   wp_apply (hBB cfg false none N cl Lk Ir
       (bootstrapBackend.existHalfPre (config.backendPathOf cfg.DataDir') (.except []) js (1 : Qp).half hs)
       (BModeF.crash KB IC Out gic gout kp.γo rfl hKB) (openD0 hs Dd)
-      (bootFirstKOpenQc γph kp jd cd jm cm js hs Dd st) (bootFirstKOpenQo γph kp jd cd jm cm js hs Dd st) True
+      (bootFirstKOpenQc γph kp jd cd jm cm js hs Dd st) (bootFirstKOpenQo γph kp jd cd jm cm js hs Dd st)
+      (bootFirstKOpenQo γph kp jd cd jm cm js hs Dd st) True
       hlen hcfg hN hdo hExist)
     $$ [Hz Hfg Htp HLk HIr Hfx Hlaw Hph Hx0 Hc Hk Htok Hlc Hw HKB Hstep Hsync Hsv Hso] as %bkl %err Hpost
   · iframe Hz Hfg Htp HLk HIr
@@ -863,10 +864,14 @@ theorem bootFirstK_step10 [ne : FsNoErrAll] [ThreadBoundLe GF (2 ^ 29)] [Receipt
       iapply bootFirstK_newFileM γ id dd γd Kb Kbc kr γph γt kp hkr jd jm js cd cm hs Dd n0 st KB hKB IC Out gic gout
         (config.backendPathOf cfg.DataDir') false rfl hpath hcoh hwb hst
         $$ Hinv Hn0 Hlaw Hph Hx0 Hc Hk Htok Hlc Hw HKB Hstep Hsync Hsv Hso Hfx
-    iexact Hic
+    isplitr
+    · iexact Hic
+    -- (#92 item 8) no synced frame here: the trivial sync law, the frame `bootQoS _ Qo Qo = Qo`
+    iapply bootSyncLaw_self
   iapply HΦ
   icases Hpost with (%he | Hok)
   · ileft; ipureintro; exact he
+  isimp only [bootQoS_self] at Hok
   iright; iexact Hok
 
 end openau

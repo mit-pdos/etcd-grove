@@ -100,7 +100,7 @@ instance s0SrvK_persistent (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDi
   unfold s0SrvK; infer_instance
 
 /-- S0a's `P`: `compPK` at the slot `s0SrvK` and its writer. -/
-abbrev s0P (C : MemberCl) (id : w64) (cl : DataCl etcdDistGF)
+abbrev s0P (C : MemberCl) (id : w64) (cl : DataClF etcdDistGF)
     (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop) (dd : GoString)
     (rows : GooseLocalGS etcdDistGF → ImgRowsK etcdDistGF)
     (Bt : GooseLocalGS etcdDistGF → IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs →
@@ -193,7 +193,7 @@ theorem s0_compSWAlloc (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF
   iframe Htk Hhq Hhq2 Hub Hrl
 
 /-- **`compSrvCrash.law` at S0a's `P`**: the slot opened at the crash. -/
-theorem s0_compSrvCrash (C : MemberCl) (id : w64) (cl : DataCl etcdDistGF)
+theorem s0_compSrvCrash (C : MemberCl) (id : w64) (cl : DataClF etcdDistGF)
     (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop) (dd : GoString)
     (rows : GooseLocalGS etcdDistGF → ImgRowsK etcdDistGF)
     (Bt : GooseLocalGS etcdDistGF → IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs →
@@ -211,7 +211,7 @@ theorem s0_compSrvCrash (C : MemberCl) (id : w64) (cl : DataCl etcdDistGF)
 
 /-- **`compSrvBorn.law` at S0a's `P`**: arms (iii)/(iii′) hold the slot's half of the not-born mark, which the
 premise `Q` refutes (S0 finding 12); arms (i)/(ii) are returned with `Q`. -/
-theorem s0_compSrvBorn (C : MemberCl) (id : w64) (cl : DataCl etcdDistGF)
+theorem s0_compSrvBorn (C : MemberCl) (id : w64) (cl : DataClF etcdDistGF)
     (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop) (dd : GoString)
     (rows : GooseLocalGS etcdDistGF → ImgRowsK etcdDistGF)
     (Bt : GooseLocalGS etcdDistGF → IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs →
@@ -232,7 +232,7 @@ theorem s0_compSrvBorn (C : MemberCl) (id : w64) (cl : DataCl etcdDistGF)
 
 /-- **`memBootFK.law` at S0a's `P`** (`memBootFK_compPK` over `s0_compSWAlloc`). -/
 theorem s0_memBootFK (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
-    (cl : DataCl etcdDistGF) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop) (dd : GoString)
+    (cl : DataClF etcdDistGF) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop) (dd : GoString)
     (rows : GooseLocalGS etcdDistGF → ImgRowsK etcdDistGF)
     (Bt : GooseLocalGS etcdDistGF → IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs →
       SrvRaft → w64 → Nat → (w64 → List GoString) → DirImage → IProp etcdDistGF)
@@ -276,7 +276,7 @@ theorem s0_preRaftShape (C : MemberCl) (id : w64) (L : GooseLocalGS etcdDistGF) 
 
 /-- **S0a**: the slot laws at one `P`. -/
 theorem s0_gate (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
-    (cl : DataCl etcdDistGF) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop) (dd : GoString)
+    (cl : DataClF etcdDistGF) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop) (dd : GoString)
     (rows : GooseLocalGS etcdDistGF → ImgRowsK etcdDistGF)
     (Bt : GooseLocalGS etcdDistGF → IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs →
       SrvRaft → w64 → Nat → (w64 → List GoString) → DirImage → IProp etcdDistGF)

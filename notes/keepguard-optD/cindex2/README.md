@@ -19,7 +19,10 @@ Go tests kept as text (they use the fork's internal packages, so they run inside
   nothing saved. With the rename lost, `Exist` is true, `Unsaved` is `(true, nil)`, `Discard` runs again and the member
   boots fresh. With the rename kept (an unnamed WAL), `Exist` is false and `Create` boots fresh. This is the Go witness
   for `walRepCF … .none` admitting the unnamed WAL (ledger "#92 tornwin", "#92 tornwin stage 2"). PASS at fork
-  `ffcd2bf` (2026-12-10).
+  `ffcd2bf` (2026-12-10). `TestBootstrapDiscardWindowSecondTear` (#92 tornwin-md, (B)): after the `Unsaved` that
+  answered `(true, nil)`, every image losing one sector, a pair of sectors or a suffix of sectors after `Create`'s
+  records (whole sectors, configuration C) answers `(true, nil)` or an error, never `(false, nil)`. PASS at `ffcd2bf`
+  (2026-12-10, go1.27.3).
 
 ## Lesson: reach checks walk what the implementation touches (coordinator-E, #84 7587625146)
 

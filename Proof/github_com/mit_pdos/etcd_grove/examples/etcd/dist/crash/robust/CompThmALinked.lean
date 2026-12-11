@@ -43,7 +43,7 @@ attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNe
 structure CompPKArgs where
   Wc : WalA etcdDistGF → GName → GName → GName → GName → Perennial.EtcdGrove.Robust.WalRPh → WalAbs → IProp etcdDistGF
   Dc : DataN → DataG → GName → DataAbs → IProp etcdDistGF
-  cl : DataCl etcdDistGF
+  cl : DataClF etcdDistGF
   rows : GooseLocalGS etcdDistGF → ImgRowsK etcdDistGF
   Bt : GooseLocalGS etcdDistGF → IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs →
     SrvRaft → w64 → Nat → (w64 → List GoString) → DirImage → IProp etcdDistGF
