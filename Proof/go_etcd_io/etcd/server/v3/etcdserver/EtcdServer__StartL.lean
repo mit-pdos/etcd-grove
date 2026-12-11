@@ -255,5 +255,23 @@ theorem EtcdServer.Start.wp_proofL (IL : SrvLent GF → ReadNames → RNNames GF
 end proof
 
 
+section bridge
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+/-- **`Start.specL` at the plain mode is `Start.spec`** (`isServerBuiltCL_none`, `srvStopRight_eq_G`). -/
+theorem EtcdServer.Start.spec_of_specL (IL : SrvLent GF → ReadNames → RNNames GF → GoString → IProp GF)
+    (h : EtcdServer.Start.specL (GF := GF) (hG := hG) IL none) : EtcdServer.Start.spec (GF := GF) (hG := hG) := by
+  intro K s γ ci TM γa E ρ γr Er γn b ai₀ at₀ c₀ x₀ N
+  have h' := h K s γ ci TM γa E ρ γr Er γn b ai₀ at₀ c₀ x₀ N
+  simp only [srvStopImgL_none, isServerBuiltCL_none] at h'
+  simp only [srvStopRight_eq_G]
+  exact h'
+
+end bridge
+
 end EtcdGrove
 end Perennial
