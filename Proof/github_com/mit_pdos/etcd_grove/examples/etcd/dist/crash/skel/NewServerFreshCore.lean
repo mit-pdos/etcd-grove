@@ -9,7 +9,7 @@ each kit field replaced by the skeleton resource it stood for; the lead's design
   at the vacancy's arm `x`, from the member invariant, the fresh cell with the code's tokens, receipt 0 and the WAL's lend;
 * the snapshot directory (`Hsdir`, `K.RD`, `K.Qs`): `snapDirFresh.law`, the data store's;
 * the frame `R`: none.
-The post is `wp_proofLent`'s rows at the backend's crash tag (`srvBuiltGL (some i0)`, `srvStop.keepL … (RD γds)`), the
+The post is `wp_proofLent`'s rows at the backend's crash tag (`srvBuiltGL (some i0)`, `srvStop.keepL … (RDd γds)`), the
 lender's take-back dropped; the glue to law (4)'s `memberBuiltLK` waits for its crash-aware statement (the lead's
 option (1), FIX). Proof tier (`NewServer.wp_proofFreshCore`). -/
 module
@@ -148,7 +148,7 @@ section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF] [lctx : GoLocalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
@@ -193,15 +193,6 @@ set_option maxRecDepth 100000 in
 set_option pp.maxSteps 200000 in
 set_option maxHeartbeats 0 in
 theorem NewServer.wp_proofFreshCore
-    -- (G2) the skeleton: the generation `L` the heap is at, the realization `R`, the WAL's lend `WL` and the stop image's
-    -- directory row `RD`, and the three named laws (`skel/Specs/NewServerFresh.lean`)
-    (L : GooseLocalGS GF)
-    (R : Perennial.EtcdGrove.etcd_dist.Skel.ImgR GF) (WL : GName → WalH GF → IProp GF) (RD : GName → IProp GF)
-    (hBoot : Perennial.EtcdGrove.etcd_dist.Skel.bootFreshK.law R L WL)
-    (hLend : Perennial.EtcdGrove.etcd_dist.Skel.codeR_lend.law R L WL)
-    (hSdirL : Perennial.EtcdGrove.etcd_dist.Skel.snapDirFresh.law R L RD) :
-    letI hG : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
-    ∀
     (h0 : zap.Logger.Error.spec (GF := GF) (hG := hG))
     (h1 : zap.Error.spec (GF := GF) (hG := hG))
     (h2 : zap.Logger.Info.spec (GF := GF) (hG := hG))
@@ -240,7 +231,7 @@ theorem NewServer.wp_proofFreshCore
     -- (R6, 2026-11-07, the `lean` merge) mvcc's API laws the boot uses (the store over its
     -- storage, `BootStore.boot_storage`; the store invariant, `bootStore_holds`; the readers'
     -- census of the error paths, `stop_census`; the compactor's revision getter)
-    (mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions)
+    [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
     (Hp : mvcc.api.persistent.law (GF := GF)) (Hr : mvcc.api.mvccState_reachable.law (GF := GF))
     (hsh : mvcc.api.shapes.law (GF := GF) (hG := hG))
     (hfresh : mvcc.api.mvccImage_fresh.law (GF := GF))
@@ -352,7 +343,16 @@ theorem NewServer.wp_proofFreshCore
     -- (d4-hsc core) the backend's boot storage at the crash-mode tag (`boot_storageM.law`, another helper's), and the
     -- error paths' close at the tag (`bootstrappedServer.Close.specTag`)
     (hBSM : boot_storageM.law (GF := GF))
-    (hBSCM : bootstrappedServer.Close.specTag (GF := GF) (hG := hG)),
+    (hBSCM : bootstrappedServer.Close.specTag (GF := GF) (hG := hG))
+    -- (G2) the skeleton: the generation `L` the heap is at, the realization `R`, the WAL's lend `WL` and the stop image's
+    -- directory row `RD`, and the three named laws (`skel/Specs/NewServerFresh.lean`)
+    (L : GooseLocalGS GF) (R : Perennial.EtcdGrove.etcd_dist.Skel.ImgR GF) (RDd : GName → IProp GF)
+    (hBoot : Perennial.EtcdGrove.etcd_dist.Skel.bootFreshK.law R L)
+    (hLend : Perennial.EtcdGrove.etcd_dist.Skel.codeR_lend.law R L)
+    (hSdirL : Perennial.EtcdGrove.etcd_dist.Skel.snapDirFresh.law R L RDd) :
+    -- (G2) `L` is a local instance (its type is a class): the heap's local state shadows it, so that the triple is at
+    -- `hG`'s, not at `L`
+    letI : GooseLocalGS GF := hG.goose_localGS
     -- (CS-6, 2026-12-02) `NewServer.specGAtA` with the keep-mode built part and the partial keep row
     ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft)
       (id : w64) (ctxs : List (List w8)) (ρ : ReqNames) (E₀ : apply.AEnv GF) (N : Nat)
@@ -366,7 +366,7 @@ theorem NewServer.wp_proofFreshCore
       (γa : auth.AuthNames)
       -- (G2) the skeleton's names: the unborn stores, the member invariant's, the fresh cell's and the code's tokens,
       -- the vacancy's arm, the boot share's data state
-      (γw γds γc γt γma γh γp γcl γs : GName) (x : CrashNames) (dd0 : Perennial.EtcdGrove.etcd_dist.Skel.DA),
+      (γw γds γc γt γma γh γp γcl γst : GName) (x : CrashNames) (dd0 : Perennial.EtcdGrove.etcd_dist.Skel.DA),
     ρ.rd.raft = ⟨γ, [], W64 0⟩ →
     γ.rule = srvRule (W64 0) γ.boot →
     (clusterNoSnap γ.cl → 2 ^ 48 ≤ uint.Z cfg.SnapshotCatchUpEntries') →
@@ -402,12 +402,11 @@ theorem NewServer.wp_proofFreshCore
         "#Hlcp" ∷ featureIs cfg.ServerFeatureGate' go!"LeaseCheckpoint" false ∗
         -- (G2) `codeFresh`'s pieces (the unborn stores, the member invariant, the boot share, the fresh cell, the code's tokens)
         "Hws" ∷ (R.FW L).isWalStoreU γw ∗ "Hds" ∷ (R.FD L).isDataStoreU γds ∗
-        "#Hmi" ∷ (letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩;
-          Perennial.EtcdGrove.etcd_dist.Skel.memberInvU R.K (Perennial.EtcdGrove.etcd_dist.Skel.RHf (G := G) R L γp)
-            (R.WH L γw) R.cl R.id γw γds γc γt γma) ∗
-        "Hbpre" ∷ (letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩; Perennial.EtcdGrove.etcd_dist.Skel.bootPreU γds γc dd0) ∗
-        "#Hcell" ∷ Perennial.EtcdGrove.etcd_dist.Skel.freshCell (G := G) R L γw γds γma γh γp γcl ∗
-        "Hth" ∷ token (GF := GF) γh ∗ "Hts" ∷ token (GF := GF) γs ∗
+        "#Hmi" ∷ Perennial.EtcdGrove.etcd_dist.Skel.memberInvU R.K
+          (Perennial.EtcdGrove.etcd_dist.Skel.RHf (G := hG.goose_globalGS) R L γp) (R.WH L γw) R.cl R.id γw γds γc γt γma ∗
+        "Hbpre" ∷ Perennial.EtcdGrove.etcd_dist.Skel.bootPreU γds γc dd0 ∗
+        "#Hcell" ∷ Perennial.EtcdGrove.etcd_dist.Skel.freshCell (G := hG.goose_globalGS) R L γw γds γma γh γp γcl γst ∗
+        "Hth" ∷ token (GF := GF) γh ∗ "Hts" ∷ token (GF := GF) γst ∗
         "#Hzlg" ∷ zapLoggerOk cfg.Logger' ∗
         "#Hvoff" ∷ ⌜EtcdVerifyOff (GF := GF)⌝ ∗
         "#Hcfgro" ∷ bootCfgRO cfg U ∗ "Hrauth" ∷ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
@@ -458,13 +457,11 @@ theorem NewServer.wp_proofFreshCore
             leaseTTLRowR srv γ.vs ∗
             srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
             □ srvAuthStoreOn srv E.authMode E.RD ∗
-            srvStop.keepL srv cfg E γrn γk (RD γds)) }} := by
-  letI hG : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
-  intro h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h10d h11 h12 h13 h14 h15 h16 h17 h18 h19 h20 h21 h22 h23 h24 hTP hKit h26 mvccSem Hp Hr hsh hfresh hopen hrest hRS hRevOf hRevP hCR hSR h27 h28 h29 h31 h32 h33 h34 h35 h36 h37 hRCV h38 h39 h41 hPeerStop hRemoteStop h42 h46 h47 h48 h49 h50 h51 h52 h53 h54 h55 h56 h57 h58 h59 h60 h61 h62 h63 h64 h65 h66 h67 h68 h69 h70 h71 h72 h73 h74 h75 h76 h77 h78 h79 h80 h81 h82 h83 h84 h85 h86 h86d h86e h86f h86g h86h h87 h88 h89 h90 h91 h92 h93 h94 h95 hAG hBSC hLSR hUSR hUP hCmpS hNodeStart hTermPos hClR hBSM hBSCM
-  intro cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl γa γw γds γc γt γma γh γp γcl γs x dd0 HρRaft Hrule Hscum Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto Hcb HNx0
-    Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hdirs Hauthcfg Hlbc Hbco Hbcf Hbwb HRcl HRid
-  haveI := mvccSem
+            srvStop.keepL srv cfg E γrn γk (RDd γds)) }} := by
   haveI := Hp.1
+  letI : GooseLocalGS GF := hG.goose_localGS
+  intro cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl γa γw γds γc γt γma γh γp γcl γst x dd0 HρRaft Hrule Hscum Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto Hcb HNx0
+    Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hdirs Hauthcfg Hlbc Hbco Hbcf Hbwb HRcl HRid
   -- (2026-11-04, the lease-expiry plan's Part C) what the construction takes of the lease slot
   have Hslg : ∃ m' : lease.Mode, lease.runCfg (GF := GF) ρ.rd.kv.lm m' := ⟨m, lease.bootCfg_run Hlbc⟩
   replace Hbnd : threadBound GF ≤ 2 ^ 28 := Hbnd
@@ -486,7 +483,7 @@ theorem NewServer.wp_proofFreshCore
   ihave #Hwci : waitClosecInit (GF := GF) $$ []
   · iapply waitClosecInit_of_pkg
     iPkgInit
-  (try wp_auto)
+  wp_auto
   wp_apply wp_with_defer as %defer defer
   ihave #Hzpkg : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
   · iPkgInit
@@ -610,7 +607,7 @@ theorem NewServer.wp_proofFreshCore
   imod (srvSendKey_alloc (GF := GF)) with ⟨%γk, Hk⟩
   -- (G2) raft's lend from the pre-handover arm (`codeR_lend.law`: FIX's `fresh_startNode`, `CodeR` lend-shaped), at the
   -- vacancy's arm `x`
-  imod (hLend γ id hw x γw γds γc γt γma γh γp γcl γs HRcl HRid) $$ Hmi Hcell Hth Hts H0 HWL with ⟨%Qr, %Qa, Hwrec⟩
+  imod (hLend γ id hw x γw γds γc γt γma γh γp γcl γst HRcl HRid) $$ Hmi Hcell Hth Hts H0 HWL with ⟨%Qr, %Qa, Hwrec⟩
   ihave Hnboot' : iprop(nodeBoot γ.cl srvClusterN ps ctxs cv.ID' ∗
       rnStartVac γ cv.ID' (some ⟨x, Qr, Qa⟩)) $$ [Hnboot]
   · rw [← Hrvs, Hrid]; simp only [rnStartVac]; iexact Hnboot
@@ -2278,7 +2275,7 @@ theorem NewServer.wp_proofFreshCore
   · iapply (hRS γm _ _).2; iframe HrdKeep HrdC
   ihave HStopK : srvStop.keepL (GF := GF) s cfg
       (({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd, Pk := fun _ => batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnH M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be), RW := srvRestRWH d.γB (srvObjsOn alst astl lp bc.cl' d.be), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpOk ρ.rd.kv, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half.half, NxT := srvNxT γ ρ.lw } : apply.AEnv GF) : apply.AEnv GF)
-      γrn γk (RD γds) $$ [Hrsc Hrauth Hmsmeta Hlstop HrdKeep Hwarea HdirRD]
+      γrn γk (RDd γds) $$ [Hrsc Hrauth Hmsmeta Hlstop HrdKeep Hwarea HdirRD]
   · iunfold srvStop.keepL
     iframe Hrsc
     isplitr
