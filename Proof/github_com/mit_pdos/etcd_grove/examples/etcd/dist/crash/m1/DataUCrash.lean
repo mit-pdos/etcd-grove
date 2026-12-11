@@ -296,7 +296,7 @@ theorem dataIdleU_made (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
   icases bigSepL_take ((List.mem_erase_of_ne (Ne.symm hmJ)).2 ((List.mem_erase_of_ne (Ne.symm hdJ)).2 hjJ)) $$ HJs
     with ⟨HJ, -⟩
   imod dataSnapOpenU L' c V' hV2 jd jm js hrd h1 h2 hsd hfit nec $$ Hsi' Hjd Hjm Hown HJ
-    with ⟨Hjd', Hjm', #Hsp', #Hsm', Hdo, Hslots, HdbN, Hcall'⟩
+    with ⟨Hjd', Hjm', #Hsp', #Hsm', #Hsdm', Hdo, Hslots, HdbN, Hcall'⟩
   imod HW $$ %(D2 ++ (D1 ++ D)) %hDjs Hr Hdo Hslots with ⟨%D4, %o, %hΦ, Hdbi', Hna', HP, Hr⟩
   imodintro
   iexists D4 ++ D2 ++ D1, o
@@ -333,7 +333,7 @@ theorem dataIdleU_made (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
   isplitl [Hjd' Hjm' Ht1 Ht2]
   · iexists namesOf V' jd (.except [go!"member"]), namesOf V' jm (.except [go!"snap"])
     isplitr; · ipureintro; exact ⟨namesOf_nil_settled V' hV2 jd _, namesOf_nil_settled V' hV2 jm _⟩
-    iframe Hsm' Hjd' Ht1 Hjm' Ht2
+    iframe Hsdm' Hsm' Hjd' Ht1 Hjm' Ht2
   iframe Hsp' Hcall' HdbN Hdbi' Hna'
 
 /-- **The rows at `L'` without `member/snap`** (`dataIdleU`'s arms 1-2, at `blank = false`): the data directory at the
@@ -894,8 +894,8 @@ theorem dataFirstLeftU_crash (Q : OsState → OsState → Prop) (hQ : ∀ st st'
   obtain rfl : hasc = Hf := Subsingleton.elim _ _
   iintro Hr #Hcr #Hsi' HJs #Hos Hcp Hc1 Hc2 #HH Ha Hb
   iunfold dataFirstLeftU at Hb
-  icases Hb with ⟨%blank, %jd, %js, %hs, %a, %n, %hs0, %hp, #Hlb, Hwin, #Hsp, Hdbn, Hdbi, -, -, -, Hsnaps,
-    ⟨%jm, %hd, %hm, ⟨%htd0, %htm0⟩, #Hsm, Hcd, Hcm⟩⟩
+  icases Hb with ⟨%blank, %jd, %js, %hs, %a, %n, %hs0, %hp, #Hlb, Hwin, #Hsp, Hdbn, Hdbi, -, -, Hsnaps,
+    ⟨%jm, %hd, %hm, ⟨%htd0, %htm0⟩, -, #Hsm, Hcd, Hcm, -⟩⟩
   obtain ⟨ha, hrd, -, -, -, hset0⟩ := hp
   have had : a.db = d.db := by rcases ha with rfl | ⟨-, rfl⟩ <;> rfl
   ihave #Hsi : iprop(osSharedInv (L := atCtxD L) g.R) $$ []

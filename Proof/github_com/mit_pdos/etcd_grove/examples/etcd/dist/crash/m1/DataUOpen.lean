@@ -231,7 +231,7 @@ theorem dataSnapBorrowU (c : DataNU) (img : w64 → backend.Data → IProp GF) (
     (x : Ino × DirCl × DataSub × backend.Data) (jm : Ino) (cm : DirCl) (js : Ino) (hs : NamesH)
     (hx : x.2.2.1 = some (jm, cm, some (js, hs))) :
     ⊢ dataStoreInvU c img g γd -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ dataCodeFxU c img g x ={⊤}=∗
-      notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ ∃ (cd' cm' : DirCl) (qc : Qp),
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ ∃ (cd' cm' : DirCl) (qc : Qp), ⌜∀ h, cd' ≠ DirCl.whole h⌝ ∗
         osPathS g.R (config.snapDirOf c.dd) DFrac.discard js ∗
         osCallPerm (callKey g.R (config.snapDirOf c.dd)) qc ∗
         osNames js (.only [go!"db"]) (DFrac.own (1 : Qp).half) hs ∗
@@ -280,6 +280,7 @@ theorem dataSnapBorrowU (c : DataNU) (img : w64 → backend.Data → IProp GF) (
   imodintro
   iframe Hnc
   iexists cd, cm, q.half
+  isplitr; · ipureintro; intro h0 e0; rw [he.1] at e0; cases e0
   iframe HpS Hcp1 Hdr Hk
   isplitl [Hdbc]
   · iapply (dataDbClaimCU_some jm cm js hs).1; iexact Hdbc
