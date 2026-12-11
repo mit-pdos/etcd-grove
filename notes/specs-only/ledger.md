@@ -33315,7 +33315,7 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   ApplyAllSnap's derivation (`srvRtMirror_step`/`_swap`, `srvRtCert_of_cov`, the image's third certificate row).
 - **Decision:** lead OK; E notified (#92 7618156959), awaiting ack.
 
-## 2026-12-11 — integ: D28 (1) C5's shot moved off the open-in-flight witness `dataROpenW` onto the restart's `dataROpenWS`; the live install's open takes none (branch `d4-hsc-integ/2026-12-11`; coordinator-E #92 7618379473, pending)
+## 2026-12-11 — integ: D28 (1) C5's shot moved off the open-in-flight witness `dataROpenW` onto the restart's `dataROpenWS`; the live install's open takes none (branch `d4-hsc-integ/2026-12-11`; coordinator-E #92 7618379473, E OK 7618405276)
 
 - **Spec:** `dataROpenW` (DataRestartOpen), `dataLiveOpenGlue`/`dataLive_open`'s pre (DataLive), new `dataROpenWS`.
 - **Defect:** C5 (#92 7613082197) put `dataUkShot g` in `dataROpenW` and in the live open's pre. The live install
@@ -33327,4 +33327,4 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
 - **Change:** `dataROpenW` loses `dataUkShot g`; `dataROpenWS := dataROpenW ∗ dataUkShot g` at every restart-path use
   (`dataQu0`, `dataQc0`, the recovery's `Qu`/`Qc`, `dataKeptK`, …: unchanged up to unfolding); the live open's pre
   loses the shot (weaker pre, weaker witness; `dataPostRunL` dropped it).
-- **Decision:** lead OK in direction; posted to E (#92 7618379473), pending.
+- **Decision:** E OK (#92 7618405276; posted as 7618379473).
