@@ -8,6 +8,39 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-11: `config.ServerConfig.advertiseMatchesCluster.spec` -- false: the in-place sort writes the read-only configuration (pending-callees, etcd-grove-d4 M1; branch `d4-m1-callees/2026-12-11`)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/config/ServerConfig__advertiseMatchesCluster.lean` (a hypothesis, names-only),
+  and its caller `config.ServerConfig.VerifyBootstrap.spec`; the configuration's read-only URLs `bootCfgRO`
+  (`Proof/.../etcdserver/InvBoot.lean`). No `SpecPlan/` counterpart.
+- **Defect.** False in the model. The pre gives the map's slices only read-only (`[∗map] k ↦ sl ∈ m, sl ↦*□ urls k`), but
+  the first statement, `urls.Sort()`, sorts the configuration's own entry in place.
+- **Evidence.** `server/config/config.go:262-263` at the fork pin `8b012706e`: `urls := c.InitialPeerURLsMap[c.Name];
+  urls.Sort()`. `client/pkg/types/urls.go:72-77`: `Sort` is `sort.Sort(us)`, and `Swap` stores into the elements.
+  Counterexample: an entry `[http://b:2380, http://a:2380]`. Insertion sort swaps the two elements, and a forked
+  thread reading `sl[0]` under its copy of the persistent `↦*□` races with that store, so GooseLang gets stuck. Not an
+  etcd bug: etcd builds each entry with `types.NewURLs`, which sorts it (`urls.go:56`), and the sort runs on one
+  thread at startup.
+- **Proposed change (as made).** Option (B): a pure premise. The new `config.urlsSorted us`
+  (`Proof/.../config/UrlsSorted.lean`) says `us` is in `URL.String()` order (Pairwise `GoStringLe` of the plain
+  rendering `http://host`), and `sort.Sort` stores nothing on such a list (insertion sort swaps only on
+  `Less(data[j], data[j-1])`; pdqsort's first round on sorted data returns from `partialInsertionSort`). Changes:
+  `advertiseMatchesCluster.spec` takes the own entry plain and sorted; `VerifyBootstrap.spec` takes every entry sorted;
+  `bootCfgRO` gains `⌜∀ k, (U.initMap.lookup k).isSome → config.urlsSorted (U.initURLs k)⌝`, which each deployment's
+  producer discharges (one URL per member, `config.urlsSorted_of_length_le_one`). `BootGo1`, `BootGoN` and
+  `initMapOk` are unchanged, and no top-level statement changes. Option (A), owning the slice, was rejected because it
+  cascades through every boot spec. The proof of `advertiseMatchesCluster` stays a hypothesis: it needs the method
+  translated and `netutil.URLStringsEqual`'s DNS resolution, a new trust-boundary spec, which is coordinator-E's call.
+- **Decision.** Accepted (hSC lead, etcd-grove-d4, 2026-12-11, option (B)).
+- **Propagation (adv-producers sub-helper, 2026-12-11, branch `d4-m1-callees-adv/2026-12-11`).** The dist producers
+  (`MainLogger`, `SlotNewServerC/F`, `RestartGlue`, `MemberCrashBoot`) discharge the conjunct from `iuOf`
+  (`etcdstart.iuOf_sorted`); auth's and auth3's from their literal URLs. The etcdstart specs over an abstract `iu`
+  take `(∀ k, (M.lookup k).isSome → config.urlsSorted (iu k))` after their `Uok` premise: `newServerMode.{spec,specF,
+  specAt,specRestart}`, `newServer.{spec,specF,specAt,specRestart}`, `BuildServer.{spec,specF,specRestart}`,
+  `NewMember.spec`, `StartMember.spec`, `StartMemberAuth.spec`, restart's and restartN's `build.{spec,specRestart}` and
+  `restartMember.spec`; their concrete callers (`iuOf`, `initURLs3`, one URL) discharge it. No top-level statement
+  changes.
+
 ## <date>: <spec> -- <one-line defect>
 
 - **Spec.** The file and the declaration (`SpecPlan/Spec/<pkg>/<fn>.lean`, `<fn>.spec`; or a law,
