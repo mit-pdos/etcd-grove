@@ -318,7 +318,7 @@ theorem specCaseComp_lentRestart (L : GooseLocalGS etcdDistGF)
   obtain ⟨hksl, hkimg, hkidx, hkic, hkKB⟩ := hTk
   have h' := hNS cfg U γ id ρ w.ρo E₀ Nb (fun _ => srvFloorFact E₀) γn dir m w.A w.D γl γa R
     (compRKit L C id0 walA N cl n rowsR RDr P γ ρ id cfg.DataDir' w x)
-    HρRaft hrn Hrule hns Hc0 Hch0 hau hmode.2 Hlog0 Hcbl Hmrb Hmto hret HNx0 Hbnd Hrb HrbN Hblen
+    HρRaft hrn Hrule hns Hc0 Hch0 hau hmode.2 Hlog0 Hcbl Hmrb Hmto (v3compactor.bootCfg_off _ _ _ hret) HNx0 Hbnd Hrb HrbN Hblen
     Hpfx rfl Hfgp Hdirok HpU HfU HfC Hrnc Hrdirs Hatok Hlbc Hbco Hfnc Hdwd Hbwb hksl hkimg hkidx hkic
   ihave #HbL := hCtr $$ Hbt
   ihave Hlend : nsrLendLaw (compRKit L C id0 walA N cl n rowsR RDr P γ ρ id cfg.DataDir' w x) cfg γ id $$ []
@@ -372,7 +372,7 @@ theorem specCaseComp_lentRestart (L : GooseLocalGS etcdDistGF)
       refine ⟨rfl, srvLentOf_tkMono _ _ _ _,
         rmOpt_of_floor _ _ _ _ (dataFloorDur_holds _) hkKB hkidx, srvLentOf_tie _ _ _ _, ?_⟩
       -- the member guarantee: the store at the server and the restart commit, from the kit tie
-      refine ⟨rfl, rfl, ⟨fun _ _ _ => rfl, rfl, ?_, ?_, hkidx⟩, ?_⟩
+      refine ⟨rfl, rfl, ⟨fun _ _ _ => rfl, rfl, ?_, ?_, hkidx, fun _ _ => rfl⟩, ?_⟩
       · simp only [srvErM]; rw [HρRaft, hidr]; exact hksl
       · simp only [srvErM]; rw [HρRaft]; exact hkimg
       · simp only [srvErM]; rw [HρRaft]; exact hkic
@@ -390,6 +390,7 @@ theorem specCaseComp_lentRestart (L : GooseLocalGS etcdDistGF)
     iframe Hlr
   isplitl [Hkeep]
   · iExactEq Hkeep; rfl
+  isimp only [compRKit] at HQa HQs
   icases HQa with ⟨Hsw', Hhp⟩
   icases HQs with ⟨-, %hh⟩
   iframe Hsw'
