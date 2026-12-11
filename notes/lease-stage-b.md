@@ -4593,3 +4593,36 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   primary arm). The first consumer stays S9's.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` (the temporary one
   at `lessor__Promote.lean` off).
+
+## pg75 (2026-12-11, promise ghost session 75: pg70's steps 3-4: the real `srvWlg`, the TTL wands)
+
+- **Read:** pg73, pg74; ledger pg22/pg23 (text 4), pg53 ((B)), pg68 ((B′)), pg70 (4′), all approved. No new text needed
+  (no ledger entry).
+- **Found:** pg74's commit (`3d0d731024`) had truncated this file to its pg74 section (4560 lines deleted); restored
+  from `eb589b2095` with pg74 appended.
+- **Done:**
+  - `LeaseTimeGhost.lean`: `srvWlg γk := if γk.lm = .revocable then srvWg γk else True` (beside `srvWlp`),
+    `srvWlg_nonRev`, `srvWlg_of_grantEv` (`eo` record ∗ `srvGrantEv γk id ε` at `ε ≠ 0` is `srvWlg`: the two bodies
+    agree after the `if`s); `srv_wvLawT` at `srvWlg`.
+  - `InvApplier.lean`: `srvWPins` pins `srvWlg` (the grant slot no longer `True`); `srvWPins_revocable` gives `srvWg`;
+    `srvWPins_wg` takes `srvWlg γk γl id ε`. `srvLeLend`: in a revocable deployment the arm from `srvLessorEpoch`'s
+    revocable conjunct (the ended arm, or the primary arm, `ε = c` and its `eo` record, `ε ≠ 0` from `lastIsClaim`,
+    then `srvWlg_of_grantEv`); otherwise the right arm with `srvWlg` trivial. `NewServer`/`NewServerR` pass
+    `srvWlg ρ.rd.kv` to `NewLessor`.
+  - `lease.lessor.Grant.spec`: pre `+ □ (⌜id ≠ W64 0 ∧ sint.Z ttl ≤ 946080000 ∧ id ∉ L⌝ -∗ ∀ mt : w64,
+    lease.lF go!"minLeaseTTL" lp ↦□ mt -∗ lease.ttlRec γl id (sint.Z (lease.grantTTL mt ttl)))` (pg53 (B), exact); its
+    proof binds it (`#HttlW`, unused until `ttlTie`'s step).
+  - `apply.isApplyLessor`'s `Grant` triple: pre `+ □ (⌜grantIdsOk L id ttl⌝ -∗ lease.ttlRec (mvccLeases γ) id
+    (sint.Z (lease.grantTTL mt ttl)))` ((B′), at the triple's `mt`). `LessorDerive` converts it to `Grant.spec`'s cell
+    form (the cell agrees with its `mt`); the backend applier gives it from `leLend`'s (B′) conjunct and `grantEv`'s
+    `GrantTtlEv` (`grantIdsOk` decided first, as for the payload); mvccfull's `Grant` from `lessorEpochOff`'s pin
+    (`Wt := True`, `ttlRec_of_pin`).
+- **Builds:** VM narrow green (`tmp/pg44/n4.log`; red on the way at `LeaseTimeGhost.lean:787` (`rw` closes `srvWlg_of_grantEv` by `rfl`) and `InvApplier.lean:1088` (`srvWlg_nonRev`'s premise left a metavariable)); cone against `3d0d731024`: green (106 leaves, `tmp/pg44/c75.log`, the temporary `sorry` toggled on for the build and off after). Tier check: `etc/tier-check.py --check` ok (191 known).
+- **Next:** pg66's step 2 (`ttlTie γl` with the record: `lessorPinT` to the first `defsHF` section, `ttlRec` before
+  `ttlTie`, `lessorRdBody`/`lessorRdInv` take `γl`, `lessor_rd_alloc`'s order, a timeless projection for the 12
+  `#>Htie` openings, `Grant`'s step inserts the record from `#HttlW`), then `Renew`'s nil arm `ttlRec`.
+- **¬leasesNoExpiry consumers:** unchanged from pg58 (none discharges the guard; pass-throughs `promote_finishQ`,
+  `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`, `ApplyLeasePrimary`, `srvLessorEpoch`'s
+  primary arm). The first consumer stays S9's.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` (the temporary one
+  at `lessor__Promote.lean` off).
