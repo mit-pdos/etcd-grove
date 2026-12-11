@@ -232,6 +232,12 @@ ledger entries first for every statement change. These are the five changes, one
   No axiom and no top-level statement.
 - **Decision.** Accepted (coordinator, 2026-12-11: C9 approved as designed; WalLive retirement approved; facade files
   left to the milestone-1 lead).
+- **Result (raftcrash-c10/2026-12-11).** C9's raft side:
+  - `rnDurK_allocH.law` (`InvWalCrash.lean`, a new law; no existing statement changes) is proved by
+    `rnDurK_allocH_law_holds`.
+  - `WalKeepK.lean`'s `walReadsCommitted_of_WOk` gives its slot premise from the image's `WOk`, `Clb`, the records'
+    `SDK sd` and `□ sd 0`.
+  - Items 1-2 are on `raftcrash-c10skel/2026-12-11`. Item 3 waits for the lead.
 
 ## 2026-12-11: skeleton `walKeep_crash.spec`/`dataStoreR_crash.spec`/`member_crash` -- I-S is the data side's invariant, not the WAL's receipts (C10, gap 1; ruling (B))
 
