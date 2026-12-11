@@ -446,7 +446,7 @@ theorem NewServer.wp_proofFreshCore
             -- (L8) the Start kit's code-side rows (the fresh keep's handover at `Start`, `fresh_handover`): the code's
             -- handover token, the WAL handle's handover part and the backend's handle at the open's link and row, the
             -- code's half of the WAL's abstract state at `Create`'s commit, the data store after the open
-            token (GF := GF) γh ∗
+            token (GF := GF) γh ∗ Perennial.EtcdGrove.etcd_dist.Skel.snapAvailR (GF := GF) γma 0 ∗
             (∃ hl bkl : Loc, (R.FW L).walHandleHoU γw hl ∗
               (R.FD L).backendHoU γds bkl (srvLink γ ρ.lw) (fun _ => iprop(True)) cfg) ∗
             (∃ cid : w64, Perennial.EtcdGrove.etcd_dist.Skel.walAbsU γw (1 : Qp).half
@@ -517,7 +517,7 @@ theorem NewServer.wp_proofFreshCore
     iframe Htp
     first | (iintro %_; itrivial) | (isplitr; (· itrivial); iintro %_; itrivial)
   icases Hpost with ⟨Htok, Hb⟩
-  icases Hb with (%Herr | ⟨%Herr, %i0, %hw0, %cid0, Hb, HWL, HkD, HkW, HkA, #H0, %γt, #Hsdir, Hγt⟩)
+  icases Hb with (%Herr | ⟨%Herr, HbK⟩)
   · -- `bootstrap` failed
     cases err with
     | nil => exact absurd rfl Herr
@@ -536,6 +536,13 @@ theorem NewServer.wp_proofFreshCore
     iframe Htok
     ipureintro; exact ⟨rfl, Herr⟩
   subst Herr
+  -- (G2 r2, WAL r3) the seam's rows at this step's `notCrashed`
+  iapply (wp_notCrashed_acc _ _ rfl)
+  iintro Hnc
+  imod HbK $$ Hnc with ⟨Hnc, %i0, %hw0, %cid0, Hb, HWL, HkD, HkW, HkA, #H0, %γt, #Hsdir, Hγt⟩
+  imodintro
+  isplitl [Hnc]
+  · iexact Hnc
   iNamed Hb
   -- (G2) the backend record's field is read-only (`bootOkKP`): its fields, for the loads below
   ihave #HbkF := Hbk
@@ -2422,6 +2429,8 @@ theorem NewServer.wp_proofFreshCore
   -- (L8) the Start kit's code-side rows
   isplitl [HkT]
   · iexact HkT
+  isplitr
+  · iexact H0
   isplitl [HkW]
   · iexact HkW
   isplitl [HkA]

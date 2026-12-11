@@ -153,8 +153,6 @@ theorem bootFreshK_of_walk (R : ImgR GF) (L : GooseLocalGS GF) (hW : bootstrap.s
     ⟨%bk, %γA, %cil, %d, %D, %i0, %Hdd, Hbkpt, Hrows, Hnew, HrDirs, Hsnap, Hds, Hbk⟩
   obtain ⟨Hbe, HbD⟩ := Hdd
   subst Hbe
-  imod (hWl cfg (bootGo.id cfg U) (bootGo.cid U cfg.InitialClusterToken') γw h hcfg) $$ Hwh HwA with
-    ⟨%hw, HwL, Harea, Hlend, Hho, HwA⟩
   iunfold bootRaftRows at Hrr
   icases Hrr with ⟨Hrb, %Hvs, %hlog⟩
   iunfold bootClusterRows at Hcr
@@ -166,6 +164,12 @@ theorem bootFreshK_of_walk (R : ImgR GF) (L : GooseLocalGS GF) (hW : bootstrap.s
   iright
   isplitr
   · ipureintro; exact Herr
+  -- (WAL r3) the WAL's rows at the caller's `notCrashed`
+  iintro Hnc
+  imod (hWl cfg (bootGo.id cfg U) (bootGo.cid U cfg.InitialClusterToken') γw h hcfg) $$ Hnc Hwh HwA with
+    ⟨Hnc, %hw, HwL, Harea, Hlend, Hho, HwA⟩
+  imodintro
+  iframe Hnc
   iexists i0, hw, bootGo.cid U cfg.InitialClusterToken'
   iframe Hlend Hds HwA H0 Hsnap
   isplitr [Hho Hbk]

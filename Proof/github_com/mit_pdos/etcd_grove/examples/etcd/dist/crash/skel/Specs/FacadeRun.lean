@@ -58,24 +58,37 @@ abbrev facadeRun.law (cnt wn fs : GName) (pfx : w64) : Prop :=
       idWaitTokAt wn (pfx, inc) ∗ idKeyFactAt fs (pfx, inc) slog ∗
       monoListAuthOwn slog 1 ([[], []] : mvcc.Log)
 
-/-- (K3, facade; I-R, I-N, I-S; the cluster's start) **The member's persistent rows at the generation's registry**
-(`R.rows L` with `codeFresh`'s storage registry authority `γr` at `∅`, given back): at the server's raft names
-`{γ with reg := γr}`, the cluster's raft-log invariant, the request-id cluster invariant at `ids` with its zero-id fact,
-the proposal mint and the read contexts' invariant, the KV invariant at `kv`, the member's prefix invariant (R1), and
-the member's snapshot location `γsd` in raft's names. -/
-abbrev facadeRows.law [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
-    (γ : SrvRaft) (kv : KVNames) (ids : IdNames) (id : w64) (γsd : GName) : Prop :=
-  ∀ (L : GooseLocalGS GF) (γr : GName),
+/-- (K3, facade; I-S; row G2b, reduced 2026-12-11 with the lead's approval) **The member's snapshot location** (raft's
+names place member `id`'s saved snapshots at `γsd`; the deployment's cluster allocation, `etcdstart.memberSlice`'s
+`γ.snapLoc id = some γd`). The cluster's other rows the first start needs (`srvRaftLogInv`, `idClusterInv`, the zero
+id, `srvPropMint`, `srvRdCtxInv`, `kvInv`) are law (4)'s own `etcdstart.clusterFacts`; the prefix's invariant is the
+data store's (`dataPfx.law`, decision R1). -/
+abbrev facadeRows.law (γ : SrvRaft) (id : w64) (γsd : GName) : Prop := γ.snapLoc id = some γsd
+
+/-- (K3, facade; R1, row G2f; `server.go:328` `idutil.NewGenerator(uint16(memberID), time.Now())`) **The member's
+prefix invariant from the data store's handle** (decision R1: the generation's `idPfxInv` lives with the data store,
+crossing a crash only through `idPfxInv_crash`, `idutil/PfxCrash.lean:34`): `codeFresh`'s `isDataStoreU` gives it
+(persistent) before `bootstrap` consumes the handle. -/
+abbrev dataPfx.law [go.Semantics] (gen : GName) (pfx : w64) : Prop :=
+  ∀ (L : GooseLocalGS GF) (γd : GName),
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
     letI : GooseLocalGS GF := atCtx L;
-    ⊢ R.rows L -∗ ghostMapAuth γr 1 (∅ : GMap Loc MemStorNamesRec) ={⊤}=∗
-      ghostMapAuth γr 1 (∅ : GMap Loc MemStorNamesRec) ∗
-      srvRaftLogInv (srvRaftAt γ γr) ∗
-      idClusterInv ids.issued ids.cnt ids.wn ids.fs ids.gen srvFloorFacts ∗ idNoZero ids ∗
-      srvPropMint (srvRaftAt γ γr) ids ∗
-      srvRdCtxInv (srvRaftAt γ γr) ids.issued ∗
-      kvInv (srvRaftAt γ γr) kv ∗
-      idPfxInv ids.gen ids.pfx ∗ iprop(⌜γ.snapLoc id = some γsd⌝)
+    (R.FD L).isDataStoreU γd ⊢ idPfxInv gen pfx
+
+/-- (K3, facade; row F1) **The realization's member** is the deployment's member `i` (its cluster, its id). -/
+abbrev clId.law (cl : Cluster) (id : w64) : Prop := R.cl = cl ∧ R.id = id
+
+/-- (K3, facade; L8, the lead's ruling) **`R.BuiltC` is `builtCF`** (`Specs/NewServerFreshBuilt.lean`: what
+`NewServer`'s constructors build at a crash-aware first start, `etcdserver/server.go` `NewServer`) at the generation's
+heap `⟨G, atCtx L⟩`. -/
+abbrev builtC.law [go.Semantics] [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] : Prop :=
+  ∀ (L : GooseLocalGS GF) srv ρ E₀ lg γn idm lm γl,
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
+    builtCF srv ρ E₀ lg γn idm lm γl ⊢ R.BuiltC L srv ρ E₀ lg γn idm lm γl
+
+/-- (K1/B9, maps; I-R) **The empty committed log is a lower bound** (`skelClb_nil`, `Maps.lean:244`): the Start kit's
+`Clb C` at `C = []` (`Create`'s WAL has no entry, `wal.go:181`). -/
+abbrev clbNil.law : Prop := ⊢ R.K.Clb []
 
 /-- (K1/B7, maps; `wal.go:181` `Create`'s index-0 snapshot record, no `Save`) **The created, unsaved WAL is born and
 K1's slice at any committed bound** (the Start kit's `⌜αw w ≠ none ∧ WOk C (αw w) [0]⌝`, `builtI`): proved at the
