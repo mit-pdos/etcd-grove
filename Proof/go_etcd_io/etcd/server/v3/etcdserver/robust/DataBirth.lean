@@ -102,7 +102,7 @@ theorem dataBody_moved_run (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs
   imodintro
   isplitl [Hfl Hsp Hdn Hv Ht Hlc Hγ Hsn Hlv]
   · iexists jd, J', i1, Dl, Dc, 0, g.o
-    isplitr; · ipureintro; exact ⟨hdbt, hdirs.1, hx1, hx2, hlDl, hlDc⟩
+    isplitr; · ipureintro; exact ⟨hdbt, hdirs.1, fun _ => hx1, fun _ => hx2, hlDl, hlDc⟩
     isplitr; · iunfold dataBorn; iexact Hborn
     iframe Hfl Hsp Hγ Hsn Hlv
     isplitl [Hdn Hv]

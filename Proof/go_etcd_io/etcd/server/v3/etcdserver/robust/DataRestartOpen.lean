@@ -1240,7 +1240,7 @@ theorem dataRen_done (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d :
     iexists jd, J, is, Ds', Ds', x', g.o
     isplitr
     · ipureintro
-      refine ⟨⟨?_, Or.inl ⟨?_, rfl⟩⟩, hR, hx', hx', hl2, hl2⟩ <;> simp [dataRecD_eq]
+      refine ⟨⟨?_, Or.inl ⟨?_, rfl⟩⟩, hR, fun _ => hx', fun _ => hx', hl2, hl2⟩ <;> simp [dataRecD_eq]
     iframe Hborn Hx Hsp
     isplitl [Hn0 Hv2]
     · iunfold dataDbNameV; iunfold dataDbName

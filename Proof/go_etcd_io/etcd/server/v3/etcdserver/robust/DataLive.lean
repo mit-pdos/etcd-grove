@@ -654,7 +654,7 @@ theorem dataLive_ren (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : 
         iexists jd, J, i0, is, Dl, Dc, Ds, x, uint.nat j, x', (renFileEnt J bs J go!"db" is h0 s), no
         isplitr
         · ipureintro
-          exact ⟨by simp [dataRenPend, htd.1], by simp [dataRenPend], hR, hx1, hx2, hjD, hl1, hl2, hDs⟩
+          exact ⟨by simp [dataRenPend, htd.1], by simp [dataRenPend], hR, hjD, hl1, hl2, hDs⟩
         iframe Hborn Hx Hsp
         isplitl [Hn0 Hv2]
         · iunfold dataLiveNameV; iunfold dataRenName
@@ -718,7 +718,7 @@ theorem dataLive_dur (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d :
   icases dataView_agree g _ _ $$ Hv Hv2 with %hv2
   simp only [Prod.mk.injEq] at hv2
   obtain ⟨-, rfl, rfl⟩ := hv2
-  obtain ⟨-, hps, hR, -, -, -, -, -, hl3⟩ := hl
+  obtain ⟨-, hps, hR, -, -, -, hl3⟩ := hl
   have hDs : Ds' = Ds := by
     simp only [dataRenPend] at hps
     exact (Option.some.inj hps).symm

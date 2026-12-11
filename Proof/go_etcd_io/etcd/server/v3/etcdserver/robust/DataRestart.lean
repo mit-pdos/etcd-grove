@@ -294,7 +294,7 @@ theorem dataBoot_born (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : Da
     iexists jd, J, i0, D, D, x, g.o
     isplitr
     · ipureintro
-      exact ⟨⟨hdb, .inl ⟨hpend, rfl⟩⟩, hjd, hxD, hxD, hlive, hlive⟩
+      exact ⟨⟨hdb, .inl ⟨hpend, rfl⟩⟩, hjd, fun _ => hxD, fun _ => hxD, hlive, hlive⟩
     iframe Hborn Hx Hsp
     isplitl [Hdn Hv1]
     · iunfold dataDbNameV
@@ -404,7 +404,7 @@ theorem dataRunOpen_split (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs)
   iframe Hcl Hv
   iintro Ho Hv
   iexists jd, J, i0, Dl, Dl, x, g.o
-  isplitr; · ipureintro; exact ⟨⟨h1, h2⟩, h3, h4, h5⟩
+  isplitr; · ipureintro; exact ⟨⟨h1, h2⟩, h3, fun _ => h4 trivial, fun _ => h5.1 trivial, h5.2⟩
   iframe Hborn Hx Hsp Hγ Hsn Hlv
   isplitl [Hdn Hv]
   · iunfold dataDbNameV
