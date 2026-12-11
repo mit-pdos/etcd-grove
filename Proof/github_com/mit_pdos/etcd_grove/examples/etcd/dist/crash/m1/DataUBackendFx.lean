@@ -1,0 +1,366 @@
+/- Lean-first (no Rocq counterpart).
+
+**Milestone 1, row D3: `bootstrapBackend(cfg, false)` at the store, from code's pieces** (etcd-grove-d4 hSC, sub-helper
+D3b2, 2026-12-11). The low-level `bootstrapBackend.spec` (`Spec/.../etcdserver/bootstrapBackend.lean`) at its first-start
+arm, in the crash mode `mfU g` (I-B: the boot-stage payload `KBu`), with the open's file input `Fx` code's half of the
+claim on `member/snap/db` in `existHalf`'s form (I-F: `fileutil.Exist(cfg.BackendPath())`, `bootstrap.go:323` at the fork
+`ffcd2bf6`), its update the store's (`dataOpenGlueU`: the client's `openStep` committed at the open, D3-11), and the
+sync law that makes the created file's name durable (`syncBackendDir`, `bootstrap.go:332-340`;
+`backend.nameAtFQJ_syncLaw`). The post assembles the opened store (`isDataStoreO`) and the open backend (`backendU … false`):
+the record, its `Close` pieces, the rows with the path row `bPathQ` from the open's frame and the tag (I-F: the name is
+the open's inode), and `Finalize`'s stage `(false, some (bOpenNames γB))` split ½ (code) / ¼ (`backendU`) / ¼ (the rows).
+
+The pieces of code's side are taken explicitly (`dataBkFx_wp`), so that the handle's realization (`isDataStoreUS`, D3-14)
+only has to produce them.
+
+Defs tier: lemmas; the callee specs are hypotheses. -/
+module
+
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataUOpenGlue
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackend
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackendExistHalf
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+set_option linter.unusedVariables false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace etcd_dist
+namespace Skel
+
+open Iris Iris.BI Iris.ProofMode Fs backend storage go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.raft.v3
+open Perennial.EtcdGrove.Robust (dataFPn dataBkPath)
+
+/-! ## The open's frames -/
+
+section frames
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
+
+/-- **Code's witness of the open's commit at the inode `i`** (I-B, I-F; `dataOpenWU` at some row state): the store at
+`opened` on the backend file `i` of the snapshot directory `J` (`OpenBackend`, `bootstrap.go:326` at the fork
+`ffcd2bf6`), and the client's `Q`. -/
+def bkAU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (γd : GName) (Q : DA → Unit → IProp GF)
+    (J i : Ino) : IProp GF :=
+  iprop(∃ x' : Ino × DirCl × DataSub × backend.Data, dataOpenWU c img g γd x' J i Q)
+
+/-- **The open's update output** (`bootstrapBackend.spec`'s `Qc0`; I-F, `bootstrap.go:326`): the witness at the
+outcome's inode. -/
+def bkQuU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (γd : GName) (Q : DA → Unit → IProp GF)
+    (J : Ino) (y : Option (Nat × Nat × Ino) × Ino) : IProp GF :=
+  bkAU c img g γd Q J y.2
+
+/-- **The open's frame** (`Qo0`; I-F, `bootstrap.go:326`): the witness and code's share of the claim on the backend's
+name, naming the outcome's inode. -/
+def bkQoU (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataNU) (img : w64 → backend.Data → IProp GF)
+    (g : DataGU) (γd : GName) (Q : DA → Unit → IProp GF) (J : Ino) (y : Option (Nat × Nat × Ino) × Ino) : IProp GF :=
+  iprop(bkAU c img g γd Q J y.2 ∗ onFs (nameAtFQJ (dataBkPath cfg) srvRowShare y.2 J))
+
+/-- **The open's frame once the directory is synced** (`Qs0`; I-F, `syncBackendDir`, `bootstrap.go:332-340`): the
+name durable (`nameAtFQJD`). -/
+def bkQsU (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataNU) (img : w64 → backend.Data → IProp GF)
+    (g : DataGU) (γd : GName) (Q : DA → Unit → IProp GF) (J : Ino) (y : Option (Nat × Nat × Ino) × Ino) : IProp GF :=
+  iprop(bkAU c img g γd Q J y.2 ∗ onFs (nameAtFQJD (dataBkPath cfg) srvRowShare y.2 J))
+
+/-- The data the open finds (I-F, `bootstrap.go:323-326`): nothing at an absent name, the row's data at a file. -/
+def bkD0U (hs : NamesH) (Dd : backend.Data) : backend.Data :=
+  if hs.cur !! go!"db" = none then ∅ else Dd
+
+theorem bkD0U_none {hs : NamesH} {Dd : backend.Data} (h : hs.cur !! go!"db" = none) : bkD0U hs Dd = ∅ := by
+  unfold bkD0U; simp [h]
+
+theorem bkD0U_file {hs : NamesH} {Dd : backend.Data} (h : ∃ i, hs.cur !! go!"db" = some (.file i)) :
+    bkD0U hs Dd = Dd := by
+  obtain ⟨i, hi⟩ := h
+  unfold bkD0U; simp [hi]
+
+/-- **The sync law** (`bootSyncLaw` at `mfU g`): the frame's claim gives the bound, and the commit past it the
+durable name (`nameAtFQJ_syncLaw`). -/
+theorem bkSyncLawU (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataNU)
+    (img : w64 → backend.Data → IProp GF) (g : DataGU) (γd : GName) (Q : DA → Unit → IProp GF) (J : Ino)
+    (hfs : ∃ cf, theFs GF = some cf) :
+    ⊢ bootSyncLaw (mfU (GF := GF) g) (bkQoU cfg c img g γd Q J) (bkQsU cfg c img g γd Q J) := by
+  obtain ⟨cf, hcf⟩ := hfs
+  rcases cf with ⟨S, ok, has, ne⟩
+  unfold bkQoU bkQsU
+  simp only [bootSyncLaw, mfU, hcf, onFs_some hcf]
+  letI := S; letI := ok; letI := has
+  iintro %y ⟨HA, Hn⟩
+  imod nameAtFQJ_syncLaw (GF := GF) _ _ _ _ $$ Hn with ⟨%n, Hlb, Hw⟩
+  imodintro
+  iexists n
+  iframe Hlb
+  iintro Hc
+  iframe HA
+  iapply Hw $$ Hc
+
+end frames
+
+/-! ## The file input -/
+
+section input
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go.BasicIntoValInj]
+
+theorem dataBkPath_child (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) :
+    dataBkPath cfg = child (config.snapDirOf cfg.DataDir') go!"db" := rfl
+
+/-- **Code's half of the claim on `member/snap/db` in `existHalf`'s form** (I-F): the snapshot directory's path and a
+share of its call permission, the claim's half (`db` no directory). -/
+theorem existHalfPre_ofU [FsNoErrAll] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (R : Roots) (js : Ino)
+    (q : Qp) (hs : NamesH) (hfit : DirFits cfg.DataDir') (hnd : ∀ J, hs.cur !! go!"db" ≠ some (.dir J)) :
+    osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R (config.snapDirOf cfg.DataDir') DFrac.discard js ∗
+      osCallPerm (callKey R (config.snapDirOf cfg.DataDir')) q ∗
+      osNames js (.only [go!"db"]) (DFrac.own (1 : Qp).half) hs ⊢
+    bootstrapBackend.existHalfPre (dataBkPath cfg) (.only [go!"db"]) js (1 : Qp).half hs := by
+  unfold bootstrapBackend.existHalfPre
+  rw [onFs_eq]
+  iintro ⟨Hi, Hs, Hp, Hc, Hn⟩
+  iexists R, config.snapDirOf cfg.DataDir', go!"db", DFrac.discard, q
+  iframe Hi Hs Hp Hc Hn
+  ipureintro
+  exact ⟨rfl, by unfold NameOk; decide, by simp [NameSet.Mem], config.pathFits_backendPathOf hfit, hnd⟩
+
+/-- `existHalf`'s claim as the crash-mode open takes it (`dataOpen0KC`'s input), with code's facts (`BtFOpenC.lean`'s
+`existHalfPre_open`). -/
+theorem existHalfPre_openU [FsNoErrAll] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (J : Ino) (h : NamesH)
+    (Pn : NamesH → IProp GF) (hf : h.cur !! go!"db" = none ∨ ∃ i, h.cur !! go!"db" = some (.file i)) :
+    bootstrapBackend.existHalfPre (dataBkPath cfg) (.only [go!"db"]) J (1 : Qp).half h ∗ □ Pn h ⊢
+      onFs iprop(∃ (R : Roots) (d b : GoString) (dq : DFrac) (qc : Qp),
+        ⌜dataBkPath cfg = child d b ∧ NameOk b ∧
+          (h.cur !! b = none ∨ ∃ i, h.cur !! b = some (.file i)) ∧ PathFits (dataBkPath cfg)⌝ ∗
+        osInv ∗ osSharedInv R ∗ osPathS R d dq J ∗ osCallPerm (callKey R d) qc ∗
+        osNames J (.only [b]) (DFrac.own srvRowShare) h ∗ □ Pn h) := by
+  unfold bootstrapBackend.existHalfPre
+  rw [onFs_eq, onFs_eq]
+  iintro ⟨⟨%R, %dr, %b, %dq, %qc, %hpp, Hi, Hs, Hp, Hc, Hn⟩, #HPn⟩
+  obtain ⟨hpath, hb, -, hfit, -⟩ := hpp
+  have hdb : NameOk go!"db" := by unfold NameOk; decide
+  have hbdb : b = go!"db" := by
+    have h1 := congrArg baseOf (hpath.symm.trans (dataBkPath_child cfg))
+    rwa [Fs.baseOf_child' _ _ hb, Fs.baseOf_child' _ _ hdb] at h1
+  subst hbdb
+  iexists R, dr, go!"db", dq, qc
+  simp only [srvRowShare]
+  iframe Hi Hs Hp Hc Hn HPn
+  ipureintro; exact ⟨hpath, hb, hf, hfit⟩
+
+/-- **The open's wand** (`bootstrapBackend.spec`'s `Fx -∗ ∀ P W Pk, newFileM …`): the store's update
+(`dataOpenGlueU`) and code's claim in the open's form, through `dataOpen0KC` at the boot-stage mode. -/
+theorem dataBkNewFileU [FsNoErrAll] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataNU)
+    (img : w64 → backend.Data → IProp GF) (g : DataGU) (γd γk0 : GName) (x : Ino × DirCl × DataSub × backend.Data)
+    (J0 i1 jm : Ino) (cm : DirCl) (js : Ino) (hs : NamesH) (D0 : backend.Data) (Q : DA → Unit → IProp GF)
+    (hx : x.2.2.1 = some (jm, cm, some (js, hs))) (hcd : ∀ h, x.2.1 ≠ DirCl.whole h)
+    (hfile : hs.cur !! go!"db" = none ∨ ∃ i, hs.cur !! go!"db" = some (.file i))
+    (hD0n : hs.cur !! go!"db" = none → D0 = ∅) (hD0f : (∃ i, hs.cur !! go!"db" = some (.file i)) → D0 = x.2.2.2)
+    (hfs : ∃ cf, theFs GF = some cf) (hnf : cfg.UnsafeNoFsync' = false) :
+    dataOpenInU c img g γd x J0 i1 γk0 Q ∗ dataStoreInvU c img g γd ∗ □ dataFPn js hs ⊢
+      bootstrapBackend.existHalfPre (dataBkPath cfg) (.only [go!"db"]) js (1 : Qp).half hs -∗
+      ∀ (P : BParams) (W Pk : BNames → IProp GF),
+        newFileM (dataBkPath cfg) cfg.UnsafeNoFsync' D0 (bkQuU c img g γd Q js) (bkQoU cfg c img g γd Q js)
+          P W Pk (mfU g) := by
+  iintro ⟨Hin, #Hs, #HPn⟩ Hpre
+  ihave Hupd := dataOpenGlueU cfg c img g γd γk0 x js J0 i1 jm cm hs D0 Q hx hcd hfile hD0n hD0f hfs
+    (bkQuU c img g γd Q js) (fun y x' => by unfold bkQuU bkAU; iintro H; iexists x'; iexact H) $$ Hin
+  ihave Hn0 := existHalfPre_openU cfg js hs (dataFPn js) hfile $$ [Hpre]
+  · iframe Hpre HPn
+  iunfold dataStoreInvU at Hs
+  icases Hs with ⟨-, #HH, -, -⟩
+  iunfold dataHU at HH
+  icases HH with ⟨-, -, -, -, #Hgic, #Hgout, -⟩
+  ihave #Hst := KBu_step (GF := GF)
+  ihave #Hsy := KBu_sync (GF := GF)
+  unfold mfU
+  iapply dataOpen0KC cfg js hs D0 KBu (fun Dl Dc => KBu_timeless Dl Dc) ICu Outu g.γgic g.γgout g.γct
+    (config.snapDirOf cfg.DataDir') hnf rfl (bkAU c img g γd Q js) (bkQuU c img g γd Q js) (bkQoU cfg c img g γd Q js)
+    (fun _ => by unfold bkQuU; exact .rfl) (fun _ => by unfold bkQoU; exact .rfl) (dataFPn js)
+  iframe Hn0 Hst Hsy Hgic Hgout Hupd
+
+end input
+
+/-! ## The post -/
+
+section post
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go.BasicIntoValInj]
+
+/-- `newPostKM` at `bootLeft N` gives the open token apart, the leftover `bootLeftW N`. -/
+theorem newPostKM_bootLeft_splitU (γ : BNames) (P : BParams) (W Pk : BNames → IProp GF) (N : Nat) (b : Loc)
+    (D : backend.Data) (t : Option Ino) :
+    newPostKM γ P W Pk (bootLeft N) b D t ⊢ newPostKM γ P W Pk (bootLeftW N) b D t ∗ bOpen γ 1 := by
+  unfold newPostKM
+  iintro ⟨H1, H2, HK, Hr⟩
+  iunfold bootLeft at HK
+  icases HK with ⟨Hw, Ho⟩
+  iframe H1 H2 Hr Ho
+  iunfold bootLeftW
+  iexact Hw
+
+/-- A crash-mode backend's stop channels hold its inode tag (`bootstrapBackend.lean`'s `isStopChansM_tagIno`). -/
+theorem isStopChansM_tagInoU (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (t : Option Ino) :
+    isStopChansM (GF := GF) γ P W Pk b t ⊢ tagIno γ.db t := by
+  unfold isStopChansM isStopChansAtM bModeTag
+  iintro ⟨%sc, %dc, %γsc, %γdc, -, -, -, -, -, %gm, %gc, %gt, %gk, %gic, %gout, -, -, Ht⟩
+  iexact Ht
+
+/-- The tag's inode and code's share of the claim give the record's path row (`DataRestartOpen.lean`'s `dataBPathQ`). -/
+theorem dataBPathQU (γd : DBNames) (path : GoString) (i0 J : Ino) :
+    tagIno (GF := GF) γd (some i0) ∗ onFs (nameAtFQJ path srvRowShare i0 J) ⊢ bPathQ γd path srvRowShare J := by
+  rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩
+  · simp only [tagIno, bPathQ, onFs_none hfs]
+    iintro ⟨H, -⟩
+    iexact H
+  simp only [tagIno, bPathQ, onFs_some hfs]
+  iintro ⟨#Ht, Hn⟩
+  iexists i0
+  iframe Ht Hn
+
+theorem mfU_tagOf (g : DataGU) (i0 : Ino) : ((mfU (GF := GF) g).at i0).tagOf = some i0 := by
+  simp [mfU, BModeF.at, BMode.tagOf]
+
+/-- **The open frame's name, at either stage of the sync** (I-F): `nameAtFQJ` from `Qo0`, or from `Qs0` forgetting
+the crash promise. -/
+theorem bkQoS_split (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataNU)
+    (img : w64 → backend.Data → IProp GF) (g : DataGU) (γd : GName) (Q : DA → Unit → IProp GF) (J : Ino) (b : Bool)
+    (y : Option (Nat × Nat × Ino) × Ino) :
+    bootQoS b (bkQoU cfg c img g γd Q J) (bkQsU cfg c img g γd Q J) y ⊢
+      bkAU c img g γd Q J y.2 ∗ onFs (nameAtFQJ (dataBkPath cfg) srvRowShare y.2 J) := by
+  unfold bootQoS
+  cases b
+  · simp only [Bool.false_eq_true, ↓reduceIte]
+    unfold bkQsU
+    iintro ⟨HA, Hn⟩
+    iframe HA
+    rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩
+    · simp only [onFs_none hfs]; iexact Hn
+    letI := S; letI := ok; letI := has
+    simp only [onFs_some hfs]
+    unfold nameAtFQJD nameAtFQJ
+    icases Hn with ⟨%R, %d, %b, %dq, %qc, %h, %hp, #Hinv, #Hsh, Hp, Hc, Hn, -⟩
+    iexists R, d, b, dq, qc, h
+    iframe Hp Hc Hn Hinv Hsh
+    ipureintro; exact hp
+  · simp only [↓reduceIte]
+    unfold bkQoU
+    iintro H; iexact H
+
+/-- **The post's assembly** (see the file header): from `bootstrapBackend.spec`'s first-start success post at `mfU g`
+(the row `Q := True`), the open's witness out of the path row's frame, and code's pieces the open did not take (the
+stage whole, the removal counter's half, `dataHalfKA`, the snapshot directory's opened invariant): the opened store and
+the open backend at stage `false`, and the client's `Q`. -/
+theorem dataBkPostU (c : DataNU) (img : w64 → backend.Data → IProp GF) (p : BackendPU GF) (g : DataGU) (γd : GName)
+    (hg : gnAt g γd) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Lk : TLink GF)
+    (Ir : backend.BNames → IProp GF) (Q : DA → Unit → IProp GF) (J : Ino) (bkl : Loc) (bk : bootstrappedBackend)
+    (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (D : backend.Data) (i0 : Ino)
+    (hsn : bk.snapshot' = null) (hD : bootBackendData γA d D) :
+    (bkl ↦□ bk : IProp GF) ∗
+      bootBackendRows cfg bk γA cil d p.cl (Lk := Lk)
+        (Hp := storage.openOutM (config.backendPathOf cfg.DataDir') d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
+          (fun γB => batchLockInv γA (metaTMR p.cl γA.ph γB d.P (Ir γB) ((fun _ _ => iprop(True)) γB)))
+          cfg.UnsafeNoFsync' (bootQoS bk.beExist' (bkQoU cfg c img g γd Q J) (bkQsU cfg c img g γd Q J)) i0 (mfU g)) ∗
+      bootBackendNewM p.cl p.N γA d D ((mfU (GF := GF) g).at i0).tagOf (Ir := Ir) (Q := fun _ _ => iprop(True)) ∗
+      backend.wbTok d.γB ∗
+      ghostVar g.γfin 1 ((false, none) : Bool × Option (GName × GName)) ∗ monoNatAuthOwn g.γrm (1 : Qp).half 0 ∗
+      dataHalfKA cfg.DataDir' ∗ snapDirInvH (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm) ⊢
+    |={⊤}=> isDataStoreO c img γd ∗ backendU c img p γd bkl Lk Ir cfg false ∗ ∃ d, Q d () := by
+  iintro ⟨#Hbk, Hrows, Hnew, Hwb, Hfin, Hrm, Hhalf, #Hsi⟩
+  -- the open's witness and the name, out of the path row's frame
+  iunfold bootBackendRows at Hrows
+  icases Hrows with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, %hbe, H14, H15, Hpath, H17⟩
+  isimp only [mfU_tagOf] at Hnew
+  isimp only [storage.openOutM, mfU] at Hpath
+  icases Hpath with ⟨Hci, ⟨%oc, Hq⟩, Hdir⟩
+  icases bkQoS_split cfg c img g γd Q J _ _ $$ Hq with ⟨HA, Hn⟩
+  iunfold bkAU at HA
+  icases HA with ⟨%x', HA⟩
+  iunfold dataOpenWU at HA
+  icases HA with ⟨#Hs, Hvw, #Hk, -, -, HQ⟩
+  -- the constructor's post: the tag, the claim key's half at 0, the open token apart
+  iunfold bootBackendNewM at Hnew
+  icases Hnew with ⟨Hnk, Hck⟩
+  ihave Hck : dghostVar (GF := GF) γA.ph.ck (DFrac.own (1 : Qp).half) (W64 0) $$ [Hck]
+  · rw [claimOfP_none (bootBackendData_claim0 hD)]; iexact Hck
+  icases newPostKM_bootLeft_splitU _ _ _ _ _ _ _ _ $$ Hnk with ⟨Hnk, Hopen⟩
+  ihave Hnk : iprop(newPostKM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
+      (fun γB => batchLockInv γA (metaTMR p.cl γA.ph γB d.P (Ir γB))) (bootLeftW p.N) d.be D (some i0) ∗
+      tagIno d.γB.db (some i0)) $$ [Hnk]
+  · iunfold newPostKM at Hnk
+    icases Hnk with ⟨#HB, #HSC, Hnk⟩
+    isplitl [Hnk]
+    · iunfold newPostKM; iframe HB HSC Hnk
+    · iapply isStopChansM_tagInoU $$ HSC
+  icases Hnk with ⟨Hnk, #Htag⟩
+  ihave #HB : iprop(isBackend d.γB d.P (mvcc.api.mvccW d.gx)
+      (batchLockInv γA (metaTMR p.cl γA.ph d.γB d.P (Ir d.γB))) d.be ∗
+      isStopChansM d.γB d.P (mvcc.api.mvccW d.gx)
+      (batchLockInv γA (metaTMR p.cl γA.ph d.γB d.P (Ir d.γB))) d.be (some i0)) $$ [Hnk]
+  · iunfold newPostKM at Hnk
+    icases Hnk with ⟨#HB, #HSC, -⟩
+    iframe HB HSC
+  icases HB with ⟨#HB, #HSC⟩
+  -- the record's path row
+  ihave Hbp := dataBPathQU d.γB.db (config.backendPathOf cfg.DataDir') i0 J $$ [Hn]
+  · iframe Htag Hn
+  -- `Finalize`'s stage: unset, at the open token's names, split ½ / ¼ / ¼
+  imod ghostVar_update ((false, some (bOpenNames d.γB)) : Bool × Option (GName × GName)) g.γfin _ $$ Hfin with Hfin
+  icases (ghostVar_split_half g.γfin 1 _).1 $$ Hfin with ⟨Hfc, Hfin⟩
+  icases (ghostVar_split_half g.γfin (1 : Qp).half _).1 $$ Hfin with ⟨Hfin, Hfin2⟩
+  imodintro
+  isplitl [Hfc]
+  · iunfold isDataStoreO
+    iexists g
+    iframe Hs
+    isplitr; · ipureintro; exact hg
+    iunfold dataCodePostU
+    iexists i0, false, some (bOpenNames d.γB)
+    iframe Hk Hfc Hsi
+  isplitr [HQ]
+  rotate_left
+  · iexact HQ
+  iunfold backendU
+  iexists g, J, i0, d.γB, d.be
+  iframe Hs Hvw Hk Hfin
+  isplitr; · ipureintro; exact hg
+  isplitl [Hopen]
+  · iunfold bkCloseU
+    iexists bk, d.P, mvcc.api.mvccW d.gx, batchLockInv γA (metaTMR p.cl γA.ph d.γB d.P (Ir d.γB)), d.be, some i0
+    iframe Hbk HB HSC Hopen
+    ipureintro; exact hbe.1
+  isimp only [Bool.false_eq_true, ↓reduceIte]
+  iunfold backendRowsU
+  iexists bk, γA, cil, d, D, (fun _ => iprop(True)), (fun _ => iprop(True))
+  iframe Hbk Hck Hrm Hhalf Hfin2
+  isplitr; · ipureintro; exact ⟨rfl, rfl, hsn, hD⟩
+  isplitl [H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H14 H15 H17 Hci Hdir Hbp]
+  · iunfold bootBackendRows
+    iframe H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H14 H15 H17
+    isplitr; · ipureintro; exact hbe
+    isplitl [Hci Hdir]
+    · simp only [storage.openOutM, mfU]
+      iframe Hci Hdir
+      iexists oc
+      simp only [bootQoS]
+      split <;> itrivial
+    · iexists J; iexact Hbp
+  isimp only [Bool.false_eq_true, ↓reduceIte]
+  rw [mfU_tagOf]
+  iframe Hnk Hwb
+
+end post
+
+end Skel
+end etcd_dist
+end EtcdGrove
+end Perennial
