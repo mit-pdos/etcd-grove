@@ -153,7 +153,7 @@ abbrev bootFreshK.law (L : GooseLocalGS GF) : Prop :=
   letI : GooseLocalGS GF := hG.goose_localGS
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (id : w64)
     (ctxs : List (List w8)) (N : Nat) (dir : w64 → List GoString) (Lk : TLink GF)
-    (Ir : backend.BNames → IProp GF) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF) (γsd : GName)
+    (Ir : backend.BNames → IProp GF) (img : w64 → backend.Data → IProp GF) (γsd : GName)
     (γw γd γc γt γa γp γs : GName) (d0 : DA),
   bootFreshOk cfg U γ → id = bootGo.id cfg U → ctxs = bootGo.ctxs U cfg.InitialClusterToken' →
   dir = bootGo.dir U cfg.InitialClusterToken' →
@@ -175,8 +175,11 @@ abbrev bootFreshK.law (L : GooseLocalGS GF) : Prop :=
         -- (L6, L7: the vacuity audit) the WAL handle's handover part and the backend handle, for the handover at `Start`
         (∃ hl bkl : Loc, (R.FW L).walHandleHoU γw hl ∗ (R.FD L).backendU γd bkl) ∗
         walAbsU (GF := GF) γw (1 : Qp).half (.made (walMetaEnc id cid) [] 0) ∗ snapAvailR (GF := GF) γa 0 ∗
-        -- (F-B2 (a)) the snapshot directory's open handle, allocated by the data store at the caller's keys
-        □ snapDirInvH (config.snapDirOf cfg.DataDir') γsd img Rm) }}
+        -- (F-B2, revised) the snapshot directory's open handle, allocated by the data store at the realization's image
+        -- predicate `img` (the network's) and its own removal counter `γrm`, with the counter's authority (the whole:
+        -- `srvSnapBootM`'s; see the lead's choice between (i) and (ii))
+        ∃ γrm : GName, □ snapDirInvH (config.snapDirOf cfg.DataDir') γsd img (snapRmM γrm) ∗
+          monoNatAuthOwn γrm 1 0) }}
 
 /-- (E9, FIX; item 5, accepted) **`StartNode`'s lend from the pre-handover arm** (`bootstrap.go:654-656`, raft `node.go:271`):
 the member invariant, the fresh cell with the code's tokens, receipt 0 and the WAL's lend give raft's lend
