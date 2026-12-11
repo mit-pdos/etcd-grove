@@ -31,7 +31,7 @@ hook's witness (`certKS_of_hook`), and the strengthened hook contract implies to
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.SrvLentICDraft
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvRow
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvIcKVRow
 
 @[expose] public section
 
@@ -176,23 +176,11 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
-/-- Raft's names of the server, by their fields. -/
-theorem srn_ext {x y : ServerRaftNames} (h1 : x.raft = y.raft) (h2 : x.pre = y.pre) (h3 : x.ai0 = y.ai0) :
-    x = y := by
-  cases x; cases y; simp_all
-
-/-- **Copied from d6 a3, 8a5ca25156 (`SrvIcLaw.lean`, `srvIcKV`), not imported** (the branch is not merged): the
-store half of the certificate of `S`. -/
-def srvIcKVd (γ : SrvRaft) (γw : GName) (S : Data) : IProp GF :=
-  iprop(∃ (nm : SrvLate) (γr : ReadNames) (L : mvcc.Log) (c : Int) (u : Bool),
-    latePub γw nm ∗ ⌜γr.raft.raft = γ ∧ γr.kv = nm.γk ∧ γr.raft.pre = nm.pre ∧ γr.raft.ai0 = nm.ai0⌝ ∗
-    srvApi.kvNx γr L ∗ srvApi.crevOk γr c ∗ □ mvcc.api.mvccImage S L c u)
-
-/-- The member's lock with the server's row `srvRow` at the key's raft names (the agreement
-`srvRow`'s `γ = κ.2.1.rd.raft.raft` built in). -/
+/-- The member's lock with the server's row `srvRow` keyed by the key's request names `κ.2.1` (R1: the row's read
+names agree with them, `rowNamesOk`). -/
 abbrev srvLk (cl : Cluster) (γA' : ApplyNames) (π : ApplyPhys) (bk : mvcc.KBReal) (γw γl : GName)
     (γp : mvcc.KBReal → GName) (κ : SrvCKey) : IProp GF :=
-  p15Lock cl γA' π bk.γB bk.P (srvRow κ.2.1.rd.raft.raft γw γl γp bk) κ
+  p15Lock cl γA' π bk.γB bk.P (srvRow κ.2.1 γw γl γp bk) κ
 
 /-- The commit point's mask. -/
 abbrev cmtMask (bk : mvcc.KBReal) : CoPset := (⊤ \ ↑bk.γB.db.ns) \ ↑cmtN
@@ -216,13 +204,6 @@ def srvRowImg (κ : SrvCKey) (S : Data) (L : mvcc.Log) (c : Int) : IProp GF :=
     rkCert (srvCKeyγ κ).cl (metaRaftTermOf S) ∗
     confAt (srvCKeyγ κ).cl (uint.nat (metaIdxOf S)) m ∗ confRowW (srvCKeyγ κ).cl (metaIdxOf S) S m)
 
-/-- **Row obligation 1 (B4-R, d6 13.10.5 question 2)**: the row's late slot `γw` is published at the key's request
-names: the published KV names, boot prefix and start index are `κ.2.1`'s. With `srvRow`'s raft at
-`κ.2.1.rd.raft.raft` (`srvLk`), the KV half's read names are then the key's (`srvImg_at_save`). -/
-def rowNames.law (γw : GName) (κ : SrvCKey) : Prop :=
-  ∀ nm : SrvLate, latePub (GF := GF) γw nm ⊢
-    ⌜nm.γk = κ.2.1.rd.kv ∧ nm.pre = κ.2.1.rd.raft.pre ∧ nm.ai0 = κ.2.1.rd.raft.ai0⌝
-
 /-- **Row obligation 2 (d6 a5's row, at a save point)**: at the member's lock, at data `S` the pre-commit hook left
 (`□ Sv S`), for the store's log `L` with a committed prefix `A` modelling it (the KV half's `kvNx` witness) and
 `S`'s `Key` bucket its image, the row gives `srvRowImg κ S L c`. Why the row can: at a save the stored index is the
@@ -238,35 +219,34 @@ def rowImgAtSave.law (cl : Cluster) (γA' : ApplyNames) (π : ApplyPhys) (bk : m
       |={cmtMask bk}=> obsInX bk.γB bk.P (mvcc.api.mvccW bk.gx) (srvLk cl γA' π bk γw γl γp κ) S X ∗
         □ srvRowImg κ S L c
 
-/-- **kbIC's image arm at a save point**: from the KV half (d6 a3's `srvIcKV_law` at the member's lock, its
-statement as `hKV`), the names (row obligation 1) and the row's content (row obligation 2), `S` is an image at the
-key's names (`bkImgAny (srvCKeyγ κ) κ.2.1 S`), at a non-zero index. -/
-theorem srvImg_at_save (cl : Cluster) (γA' : ApplyNames) (π : ApplyPhys) (bk : mvcc.KBReal) (γw γl : GName)
-    (γp : mvcc.KBReal → GName) (κ : SrvCKey) (Sv : Data → IProp GF)
-    (hKV : ⊢ □ ∀ (S : Data) (X : VData),
-      obsInX (GF := GF) bk.γB bk.P (mvcc.api.mvccW bk.gx) (srvLk cl γA' π bk γw γl γp κ) S X -∗
-        |={cmtMask bk}=> obsInX bk.γB bk.P (mvcc.api.mvccW bk.gx) (srvLk cl γA' π bk γw γl γp κ) S X ∗
-          □ srvIcKVd κ.2.1.rd.raft.raft γw S)
-    (hN : rowNames.law (GF := GF) γw κ) (hR : rowImgAtSave.law (GF := GF) cl γA' π bk γw γl γp κ Sv) :
-    ⊢ □ ∀ (S : Data) (X : VData),
+/-- **kbIC's image arm at a save point**: at a published row (the flag `γp bk` at `true`), from the store half
+(`srvIcKVk_law`, d6 a3's at the row keyed by `κ.2.1`: its read names are the key's raft names and congruent KV
+names, R1) and the row's content at a save (row obligation 2), `S` is an image at the key's names
+(`bkImgAny (srvCKeyγ κ) κ.2.1 S`), at a non-zero index. -/
+theorem srvImg_at_save (Hp : mvcc.api.persistent.law (GF := GF)) (Hc : mvcc.api.mvccImage_commitE.law (GF := GF))
+    (cl : Cluster) (γA' : ApplyNames) (π : ApplyPhys) (bk : mvcc.KBReal) (γw γl : GName)
+    (γp : mvcc.KBReal → GName) (κ : SrvCKey) (Sv : Data → IProp GF) (path : GoString)
+    (hns : bk.γB.db.ns = backend.dbNs path)
+    (hR : rowImgAtSave.law (GF := GF) cl γA' π bk γw γl γp κ Sv) :
+    dghostVar (GF := GF) (γp bk) DFrac.discard true ⊢ □ ∀ (S : Data) (X : VData),
       obsInX (GF := GF) bk.γB bk.P (mvcc.api.mvccW bk.gx) (srvLk cl γA' π bk γw γl γp κ) S X -∗ □ Sv S -∗
         |={cmtMask bk}=> obsInX bk.γB bk.P (mvcc.api.mvccW bk.gx) (srvLk cl γA' π bk γw γl γp κ) S X ∗
           □ bkImgAny (srvCKeyγ κ) κ.2.1 S ∗ ⌜metaIdxOf S ≠ W64 0⌝ := by
   unfold rowImgAtSave.law at hR
+  iintro #Ht
+  ihave #hKV := srvIcKVk_law Hp Hc cl π γA' κ.2.1 γw γl γp bk (fun a => monoNatAuthOwn κ.q 1 (uint.nat a)) path hns
+    $$ Ht
   iintro !> %S %X Ho #Hsv
   imod hKV $$ %S %X Ho with ⟨Ho, #Hkv⟩
-  iunfold srvIcKVd at Hkv
-  icases Hkv with ⟨%nm, %γr, %L, %c, %u, #Hlp, %hnm, #Hnx, -, #Him⟩
-  ihave %hk := (hN nm) $$ Hlp
-  -- the KV half's read names are the key's (B4-R and `srvRow`'s raft)
-  have hraft : γr.raft = κ.2.1.rd.raft :=
-    srn_ext hnm.1 (hnm.2.2.1.trans hk.2.1) (hnm.2.2.2.trans hk.2.2)
-  have hkv : γr.kv = κ.2.1.rd.kv := hnm.2.1.trans hk.1
+  iunfold srvIcKVk at Hkv
+  icases Hkv with ⟨%nm, %γr, %L, %c, %u, -, %hnm, #Hnx, -, #Him⟩
+  obtain ⟨⟨hraft, hkv⟩, -⟩ := hnm
   iunfold srvApi.kvNx at Hnx
   icases Hnx with ⟨%A', #HA', %hm⟩
   ihave #HA'' : srvRLogLb κ.2.1.rd.raft A' $$ [HA']
   · rw [← hraft]; iexact HA'
-  have hm' : kvModel κ.2.1.rd.kv A' = L := by rw [← hkv]; exact hm.1
+  have hm' : kvModel κ.2.1.rd.kv A' = L := by
+    rw [← hm.1]; unfold kvModel; rw [kvFold_congr _ _ hkv.2.1 hkv.2.2.1 hkv.2.2.2.1]
   imod hR $$ %S %X %L %c %u %A' Ho Hsv HA'' %hm' Him with ⟨Ho, #Hrow⟩
   iunfold srvRowImg at Hrow
   icases Hrow with ⟨%A, %m, #HA, %h, #Hrk, #Hca, #Hcw⟩
@@ -289,25 +269,25 @@ theorem srvImg_at_save (cl : Cluster) (γA' : ApplyNames) (π : ApplyPhys) (bk :
 /-- **The restricted `srvLentICk` law** (the draft fix of aasnap's `srvLentIC.law`, at save points): at the member's
 lock with the server's row, the client's certificate law `kbIcLawS … (kbRunK γrun κ) (kbIC κ) Sv`, from the KV half,
 the two row obligations, the shot (`hShot`, the earlier draft's, `SrvLentICDraft.srvLentICk_of`) and d6's proved floor
-half. Published row only (`hKV` is `srvIcKV_law` at a published flag); the pending row's windows are d6 2b's. -/
-theorem srvLentICkS_of (cl : Cluster) (γA' : ApplyNames) (π : ApplyPhys) (bk : mvcc.KBReal) (hP : ciKeys bk.P)
+half. Published row only (the flag `γp bk` at `true`, `srvIcKVk_law`'s); the pending row's windows are 2b's. -/
+theorem srvLentICkS_of (Hp : mvcc.api.persistent.law (GF := GF)) (Hc : mvcc.api.mvccImage_commitE.law (GF := GF))
+    (cl : Cluster) (γA' : ApplyNames) (π : ApplyPhys) (bk : mvcc.KBReal) (hP : ciKeys bk.P)
     (γw γl : GName) (γp : mvcc.KBReal → GName) (κ : SrvCKey) (γrun : GName) (Sv : Data → IProp GF)
-    (hKV : ⊢ □ ∀ (S : Data) (X : VData),
-      obsInX (GF := GF) bk.γB bk.P (mvcc.api.mvccW bk.gx) (srvLk cl γA' π bk γw γl γp κ) S X -∗
-        |={cmtMask bk}=> obsInX bk.γB bk.P (mvcc.api.mvccW bk.gx) (srvLk cl γA' π bk γw γl γp κ) S X ∗
-          □ srvIcKVd κ.2.1.rd.raft.raft γw S)
-    (hN : rowNames.law (GF := GF) γw κ) (hR : rowImgAtSave.law (GF := GF) cl γA' π bk γw γl γp κ Sv)
+    (path : GoString) (hns : bk.γB.db.ns = backend.dbNs path)
+    (hR : rowImgAtSave.law (GF := GF) cl γA' π bk γw γl γp κ Sv)
     (hShot : ⊢ □ ∀ (S : Data) (X : VData),
       obsInX (GF := GF) bk.γB bk.P (mvcc.api.mvccW bk.gx) (srvLk cl γA' π bk γw γl γp κ) S X -∗ ⌜¬ bkPreImage S⌝ -∗
       |={cmtMask bk}=> (obsInX bk.γB bk.P (mvcc.api.mvccW bk.gx) (srvLk cl γA' π bk γw γl γp κ) S X ∗
         ∀ Q : IProp GF, (kbRunShot γrun ==∗ kbRunShot γrun ∗ Q) -∗ |={cmtMask bk}=> Q)) :
-    ⊢ kbIcLawS (GF := GF) bk.γB bk.P (mvcc.api.mvccW bk.gx) (srvLk cl γA' π bk γw γl γp κ) (kbRunK γrun κ) (kbIC κ) Sv := by
+    dghostVar (GF := GF) (γp bk) DFrac.discard true ⊢
+      kbIcLawS bk.γB bk.P (mvcc.api.mvccW bk.gx) (srvLk cl γA' π bk γw γl γp κ) (kbRunK γrun κ) (kbIC κ) Sv := by
   have hF := crashK.kbIcLaw_floor cl γA' π bk.γB bk.P hP (mvcc.api.mvccW bk.gx)
-    (srvRow κ.2.1.rd.raft.raft γw γl γp bk) κ.q
+    (srvRow κ.2.1 γw γl γp bk) κ.q
     (fun Dl Dn => iprop(kbRunK γrun κ Dl Dn ∗ monoNatLbOwn κ.q (uint.nat (metaIdxOf Dn))))
     (fun Dl Dn => by iintro ⟨HK, #Hq⟩; iframe HK Hq)
-  have hI := srvImg_at_save cl γA' π bk γw γl γp κ Sv hKV hN hR
   unfold kbIcLaw at hF
+  iintro #Ht
+  ihave #hI := srvImg_at_save Hp Hc cl γA' π bk γw γl γp κ Sv path hns hR $$ Ht
   iunfold kbIcLawS
   iintro !> %Dl %Dn %S %X HK Ho #Hsv
   imod hI $$ %S %X Ho Hsv with ⟨Ho, #Himg, %hne⟩

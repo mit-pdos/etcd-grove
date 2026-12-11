@@ -50,29 +50,38 @@ def srvImgIr (nm : SrvLate) (kv : GoInterface) (γm : mvcc.api.MvccName) (γr : 
   iprop(⌜γr.kv = nm.γk ∧ γr.raft.pre = nm.pre ∧ γr.raft.ai0 = nm.ai0⌝ ∗
     srvApi.kvStoreInv kv γm γr on nm.γs ∗ inv shareN (srvShare γm bk γl))
 
+/-- (d4 4d R1, B4-R, 2026-12-11) **The read names of a row keyed by the request names `ρk`**: the raft log's names
+`ρk`'s (its raft, boot prefix and start index), the KV names congruent to `ρk`'s (`kvCongr`: they agree on every field
+the KV model, the compaction revision and the image's rest buckets read). At a first start `ρk` is the server's own
+request names, at a restart the image's writer's (`compK`'s `n.ρo`), which `restartNames n.ρo ρ` relates to the
+server's `ρ` exactly so: equal raft names, congruent KV names. -/
+def rowNamesOk (ρk : ReqNames) (γr : ReadNames) : Prop :=
+  γr.raft = ρk.rd.raft ∧ kvCongr ρk.rd.kv γr.kv
+
 /-- **A published backend's row** (13.10.4's published arm, as built after G2, with the row's quarter of the share,
-decision (i)): at some published names `nm`, store `kv`/`γm`, read names `γr` of the server's raft `γ` and mode
-`on`, the late slot published, the row's quarter of `bk`'s share (`srvShareQ`, at some batch-lock invariant: the
-self-reference to the `Pk` that holds the row broken), and the persistent part. -/
-def srvRowPub (γ : SrvRaft) (γw γl : GName) (bk : mvcc.KBReal) : IProp GF :=
+decision (i)): at some published names `nm`, store `kv`/`γm`, read names `γr` (d4 4d R1: keyed by `ρk`, `rowNamesOk`;
+until then only `γr.raft.raft = γ`, the server's raft) and mode `on`, the late slot published, the row's quarter of
+`bk`'s share (`srvShareQ`, at some batch-lock invariant: the self-reference to the `Pk` that holds the row broken),
+and the persistent part. -/
+def srvRowPub (ρk : ReqNames) (γw γl : GName) (bk : mvcc.KBReal) : IProp GF :=
   iprop(∃ (nm : SrvLate) (kv : GoInterface) (γm : mvcc.api.MvccName) (γr : ReadNames) (on : Bool),
-    ⌜γr.raft.raft = γ⌝ ∗ latePub γw nm ∗ srvShareQ γm bk ∗ □ srvImgIr nm kv γm γr on bk γl)
+    ⌜rowNamesOk ρk γr⌝ ∗ latePub γw nm ∗ srvShareQ γm bk ∗ □ srvImgIr nm kv γm γr on bk γl)
 
 /-- (d6 §13.10.4) **The server's `Ir` for the backend `bk`**: pending (half of the backend's flag `γp bk` at
 `false`; the server keeps the other half), or published (the flag at `true` for good, and the published row). A
 Lean function from fresh names cannot be chosen in advance, so the boot backend takes one name `γp0`, allocated
 before `bootstrap` (`fun _ => γp0`); a snapshot backend is opened through `HmetaSnap`'s `∀ Ir'`. -/
-def srvRow (γ : SrvRaft) (γw γl : GName) (γp : mvcc.KBReal → GName) (bk : mvcc.KBReal) : IProp GF :=
+def srvRow (ρk : ReqNames) (γw γl : GName) (γp : mvcc.KBReal → GName) (bk : mvcc.KBReal) : IProp GF :=
   iprop(dghostVar (γp bk) (DFrac.own (1 : Qp).half) false ∨
-    dghostVar (γp bk) DFrac.discard true ∗ srvRowPub γ γw γl bk)
+    dghostVar (γp bk) DFrac.discard true ∗ srvRowPub ρk γw γl bk)
 
 /-! ### The row's laws -/
 
 /-- (d6 §13.10.4, before `bootstrap`) **The boot backend's flag**: `γp0` at `false`, whole; one half gives the row at
 every backend (pending), the server keeps the other. -/
-theorem srvRow_alloc (E : CoPset) (γ : SrvRaft) (γw γl : GName) :
+theorem srvRow_alloc (E : CoPset) (ρk : ReqNames) (γw γl : GName) :
     ⊢ |={E}=> ∃ γp0 : GName, dghostVar (GF := GF) γp0 (DFrac.own (1 : Qp).half) false ∗
-      ∀ bk : mvcc.KBReal, srvRow γ γw γl (fun _ => γp0) bk := by
+      ∀ bk : mvcc.KBReal, srvRow ρk γw γl (fun _ => γp0) bk := by
   imod (dghostVar_alloc (GF := GF) false) with ⟨%γp0, H⟩
   icases (dghostVar_split (GF := GF) γp0 false (DFrac.own (1 : Qp).half) (DFrac.own (1 : Qp).half)) $$ [H]
     with ⟨H1, H2⟩
@@ -89,12 +98,12 @@ theorem srvRow_alloc (E : CoPset) (γ : SrvRaft) (γw γl : GName) :
 the flag at `false`, the row (pending: a published row is refuted by that half), the published slot, the row's
 quarter of the share and the persistent part, the flag goes to `true` for good and the row to its published arm;
 the server keeps the flag published. -/
-theorem srvRow_publish (E : CoPset) (γ : SrvRaft) (γw γl : GName) (γp : mvcc.KBReal → GName) (bk : mvcc.KBReal)
+theorem srvRow_publish (E : CoPset) (ρk : ReqNames) (γw γl : GName) (γp : mvcc.KBReal → GName) (bk : mvcc.KBReal)
     (nm : SrvLate) (kv : GoInterface) (γm : mvcc.api.MvccName) (γr : ReadNames) (on : Bool)
-    (hγ : γr.raft.raft = γ) :
-    dghostVar (GF := GF) (γp bk) (DFrac.own (1 : Qp).half) false ∗ srvRow γ γw γl γp bk ∗ latePub γw nm ∗
+    (hγ : rowNamesOk ρk γr) :
+    dghostVar (GF := GF) (γp bk) (DFrac.own (1 : Qp).half) false ∗ srvRow ρk γw γl γp bk ∗ latePub γw nm ∗
       srvShareQ γm bk ∗ □ srvImgIr nm kv γm γr on bk γl ⊢
-      |={E}=> srvRow γ γw γl γp bk ∗ dghostVar (γp bk) DFrac.discard true := by
+      |={E}=> srvRow ρk γw γl γp bk ∗ dghostVar (γp bk) DFrac.discard true := by
   iintro ⟨Hs, Hr, #Hp, HrS, #Hi⟩
   iunfold srvRow at Hr
   icases Hr with (Hr | ⟨#Ht, -⟩)
@@ -116,8 +125,8 @@ theorem srvRow_publish (E : CoPset) (γ : SrvRaft) (γw γl : GName) (γp : mvcc
 
 /-- (d6 §13.10.4's law, step 3) **A published flag excludes the pending row**: with the flag at `true`, the row is
 in its published arm. -/
-theorem srvRow_pending_excl (γ : SrvRaft) (γw γl : GName) (γp : mvcc.KBReal → GName) (bk : mvcc.KBReal) :
-    dghostVar (GF := GF) (γp bk) DFrac.discard true ∗ srvRow γ γw γl γp bk ⊢ srvRowPub γ γw γl bk := by
+theorem srvRow_pending_excl (ρk : ReqNames) (γw γl : GName) (γp : mvcc.KBReal → GName) (bk : mvcc.KBReal) :
+    dghostVar (GF := GF) (γp bk) DFrac.discard true ∗ srvRow ρk γw γl γp bk ⊢ srvRowPub ρk γw γl bk := by
   iintro ⟨#Ht, Hr⟩
   iunfold srvRow at Hr
   icases Hr with (Hr | ⟨-, Hr⟩)
