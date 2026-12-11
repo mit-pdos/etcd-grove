@@ -32592,3 +32592,19 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   - The running generation's store at `P.cl.atK N.γkb (C.γ, ρ, n.γq, n.γpf)`: `compKeep` (its `∃` gains `ρ : ReqNames`), `compCode` (its existing `ρ`), CompCrash.lean:70, RestartComp.lean:78/93/156/431; leftovers and `memberInvR`'s `KBnone` stay at `.at`.
   - Unchanged: `bootFirstS`, `BtFData`, `btfIcF.law`, the restart contract, D32's tie (`cl.IC := ICk κ`), `s0SrvK`, `CompP.dirC`'s type. No Spec or axiom change.
 - **Decision:** posted (#92 7612612573, addendum 7612634000: `s0SrvK` unchanged, the M3 ρ obligation); E OK (#92 7612653221).
+
+### 2026-12-11 #92 D28 (1) (k2b)+(α) amendment C1-C3 (store key names, restart allocation order)
+- **Spec:** `CompRN`; `DataClF` (`keyOf`); compKeep/compCode/compKeepX/compCodeX, `compKCtx`, `compCrash_open`'s post;
+  `memBootR.law`, `dataBootR.law` (RestartComp).
+- **Defect:** the approved κ `(C.γ, ρ, n.γq, n.γpf)` with compCode's `∃ ρ` cannot be fixed at a restart: the data store is
+  allocated (dataBootR, RestartComp:198-209) before memBootR returns the run's `ρ` and registry `r`, while the key is an
+  exact equality `srvCKeyOf k = κ` with `k.γ = {γ with reg := r}`; and nothing in the comp chain allocated the restart's
+  `γq`/`γpf` (SrvRowsFromImage:115-116 is the old crashK path).
+- **Evidence:** SrvKeep.lean:533 (`srvKNOk`), :582-585 (`srvKeyF`: `k.ρo = ρ` at a first start); BackendImage.lean:65-100
+  (the payload reads `γ.cl`, `γ.boot` only); CompRealize.lean:225 (`compRestI`'s `∃ ρo`).
+- **Change:** C1 `CompRN` gains `ρo` (first start: the run's `ρ`; restart: `compRestI`'s `ρo`), `γq`, `γpf`; C2
+  `SrvCKey := (Cluster × boot) × ReqNames × GName × GName`, `DataClF.keyOf` (a definition field), κ :=
+  `P.cl.keyOf C.γ n.ρo n.γq n.γpf`; C3 `γq`/`γpf` allocated in `I_comp_boot_image_X`, `memBootR.law` takes
+  `monoNatAuthOwn n.γq 1 (uint.nat (metaIdxOf ws.D)) ∗ monoNatAuthOwn n.γpf 1 0`, `dataBootR.law` gains `∀ κ` and the
+  carried payload's re-key input, its store at `P.cl.atK γkb κ`. No axiom or Spec moves.
+- **Decision:** posted (#92 7612889079); E OK (#92 7612904163). C4 (`memBootFK.law`'s first-start authorities) pending.
