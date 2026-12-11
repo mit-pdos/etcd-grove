@@ -815,9 +815,9 @@ func trimSlice(vn []*Vnode) []*Vnode {
 		return vn
 	}
 
-	// Find a non-nil index
+	// Find a non-nil index (none in an empty or all-nil slice)
 	idx := len(vn) - 1
-	for vn[idx] == nil {
+	for idx >= 0 && vn[idx] == nil {
 		idx--
 	}
 	return vn[:idx+1]
