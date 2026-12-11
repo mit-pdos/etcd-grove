@@ -35719,5 +35719,56 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
     (the lessor's leases are the applied log's: `ttl = grantTTL mt tr` for `id`'s committed grant), which no
     invariant of the tree states today. Either is a text change to the lessor's or the server's pins beyond pg46 (A).
 - **Status:** stopped (pg50) before any Lean edit of step 3; S8b's lessor half (pg48-pg49) is on
-  `lease-promise-ghost/2026-12-10`, green.
+  `lease-promise-ghost/2026-12-10`, green. (3)'s `time.Since.atomicSpec` applied pg51.
+- **Decision:** coordinator-E #84 7605693646 (recorded pg51): (1) route **(A)**, `lease.ttlRec γl id t`, not
+  implemented in S8b: it goes with S8c. E's condition: name the restart arm that mints it from the recovered lessor
+  map. That arm is `lessor_rd_alloc` (`NewLessorGhost.lean`), `NewLessor`'s recovery (`lessor__initAndRecover`'s
+  scan, the snapshot `recSnap mt xs`): it holds `[∗list] p ∈ xs, lsF go!"ttl" p.2 ↦□ grantTTL mt p.1.2.1` and mints
+  one record per recovered lease, `ttlRec γl p.1.1 (sint.Z (grantTTL mt p.1.2.1))`; the live arm is `Grant`'s
+  (`lessor__Grant.lean`, where it stores `l.ttl`). (2) **The order:** `leaseRenewAsPrimary`'s mint comes after
+  S8c+5e. (3) `time.Since.atomicSpec` **approved** as written, proved over Perennial's model and linked as
+  `time.Since.wp_atomic`; its docstring carries the line "The atomic/plain spec pair (as `Now`, `Until`) is the one
+  accepted exception to one spec per function: the two are different contracts. Do not copy the pattern
+  elsewhere." Applied pg51 (`Spec/time/SinceAtomic.lean`, `Proof/time/SinceAtomic.lean`, `ClockAtomicLinked.lean`,
+  the server `Link`).
+
+## 2026-12-11 pg51 (S8b): `waitLeaseAckWindow`'s approved post is false at `claim = 0`, and its `D` tie is not in the server's invariants (stopped)
+
+- **Spec:** `EtcdServer.waitLeaseAckWindow.spec` (pg46 (A)'s approved text, #84 7604536531; design
+  `notes/lease-promise-ghost-s78.md` §2.3). Fpwalk 0; not a `TopLevelRobustness` statement, `Link` hypothesis or
+  axiom text. SpecPlan: no counterpart.
+- **Defect (found before the spec's edit; pg51 did pg50 (3)'s `Since` and `srvLeaseConf_wp_load`'s conjunct first):**
+  1. **The post is unprovable at `claim = 0`.** The approved nil arm is `⌜err = nil⌝ -∗ ⌜γr.kv.lm = .revocable⌝ -∗
+     ⌜lease.xS3⌝ -∗ ∃ τc, stampOkK γr.kv claim τc ∗ (∀ τ0, ⌜oτ0 = some τ0⌝ -∗ ⌜τ0 ≤ τc + D/(1+ρ)⌝)`. The function
+     returns `nil` when `s.leaseClaimMine.Load() == claim`, `conf.claim == claim` and `time.Since(conf.at) <= δ`. At
+     `claim = 0` that is reachable: `leaseClaimMine` starts at `0`, and `start`'s first confirmation is of claim `0`
+     (`EtcdServer__start.lean:330`), which carries no stamp and no anchor (`confPtrOk`'s conjunct is guarded by
+     `c.claim' ≠ 0`, coordinator-E #84 7602090655). With no `xAnchorAt` for `conf.at`, nothing bounds `τc` against
+     the reading, so no `τc` with `stampOkK γr.kv 0 τc` meets the bound for an arbitrary `τ0` (and nothing produces a
+     `stampOkK` of claim `0` either). Both callers check `claim == 0` before the call (`leaseRenewAsPrimary`:
+     `if claim == 0 { return -1, lease.ErrNotPrimary }`; `leaseTimeToLiveAsPrimary`: `le.Demoted() || claim == 0`).
+  2. **The `D` tie is not in the server's invariants.** The bound `τ0 ≤ τc + D/(1+ρ)` uses `δ(1+ρ) ≤ leaseD(x)(1−ρ)`
+     (`LeaseLocalAckWindow.spec`, `x` the configuration's `LeasePromoteExtension`), so the proof needs
+     `sint.Z (config.leaseD x) = γr.kv.lt.D`. The field reaches the proof through `srvLeaseClaimInv s E.γcl`'s `∃ x,
+     srvLeaseExtAddr s ↦□ x ∗ ⌜config.leaseExtOk x⌝` (`InvLeasePrimary.lean:130`), with no KV names;
+     `lease.minTTLCfg γr.kv.lt.D mt cfg` (which gives the tie, `lease.minTTLCfg_D`) is a premise of the `NewServer`
+     specs and is not carried into `isServerReadM`.
+- **Proposed change (for E):**
+  - (1) **(A, recommended)** the nil arm guarded as `confPtrOk`'s conjunct is:
+    ```lean
+      {{ (err : GoInterface), RET #err; leaseCtx w ctx cd ∗
+          (⌜err = GoInterface.nil⌝ -∗ ⌜γr.kv.lm = .revocable⌝ -∗ ⌜lease.xS3⌝ -∗ ⌜claim ≠ W64 0⌝ -∗ ∃ τc : Rat,
+            stampOkK γr.kv claim τc ∗
+            (∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ ⌜(τ0 : Rat) ≤ τc + (γr.kv.lt.D : Rat) / (1 + Clock.rho)⌝)) }}
+    ```
+    (the callers pass their `claim ≠ 0`). **(B)** pre `… ∗ lease.realTimeLbX oτ0 ∗ ⌜claim ≠ W64 0⌝ }}`, the post as
+    approved (a stronger pre; both callers meet it).
+  - (2) **(A, recommended)** `srvLeaseClaimInv`'s field conjunct names the cluster's `D`: `srvLeaseClaimInv (s : Loc)
+    (γcl : GName) (D : Int)` with `∃ x : w64, srvLeaseExtAddr s ↦□ x ∗ ⌜config.leaseExtOk x ∧ sint.Z (config.leaseD
+    x) = D⌝`, at `E.γkv.lt.D`/`γr.kv.lt.D` (55 uses), made in `NewServer` from `lease.minTTLCfg_D`. **(B)** the same
+    conjunct in `srvLeaseConfInv γk s` (it has the KV names already: `⌜sint.Z (config.leaseD x) = γk.lt.D⌝` for the
+    field's `x`), made in `start`, which then needs the tie from `NewServer`'s post. Either is an invariant text
+    beyond pg46 (A).
+- **Status:** stopped (pg51) before `waitLeaseAckWindow.spec`'s edit; pg50 (3)'s `time.Since.atomicSpec` and
+  `srvLeaseConf_wp_load`'s conjunct are on `lease-promise-ghost/2026-12-10`, green.
 - **Decision:** pending (E).

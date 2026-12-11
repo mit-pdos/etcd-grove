@@ -267,14 +267,43 @@ theorem srvClaimMine_wp_load (s : Loc) (γcl : GName) :
   (try wp_auto)
   iapply HΦ; iexact Ht
 
+/-- (#90 S8b, pg51) **`confPtrOk`'s guarded conjunct, kept**: two copies of it (its stamp and anchor are
+persistent; the guards are pure). -/
+theorem confStampGuard_dup (γk : KVNames) (c : leaseConfirmation) :
+    iprop(⌜γk.lm = .revocable⌝ -∗ (⌜c.claim' ≠ W64 0⌝ → ∃ τc : Rat, stampOkK (GF := GF) γk c.claim' τc ∗
+      lease.xAnchorAt c.at' τc)) ⊢
+    iprop((⌜γk.lm = .revocable⌝ -∗ (⌜c.claim' ≠ W64 0⌝ → ∃ τc : Rat, stampOkK (GF := GF) γk c.claim' τc ∗
+      lease.xAnchorAt c.at' τc)) ∗
+    (⌜γk.lm = .revocable⌝ -∗ (⌜c.claim' ≠ W64 0⌝ → ∃ τc : Rat, stampOkK (GF := GF) γk c.claim' τc ∗
+      lease.xAnchorAt c.at' τc))) := by
+  iintro H
+  by_cases hl : γk.lm = .revocable
+  · by_cases hc : c.claim' ≠ W64 0
+    · ihave H := H $$ %hl
+      ihave #Hs : iprop(∃ τc : Rat, stampOkK (GF := GF) γk c.claim' τc ∗ lease.xAnchorAt c.at' τc) $$ [H]
+      · iapply H; ipureintro; exact hc
+      isplitl []
+      · iintro %_ %_; iexact Hs
+      · iintro %_ %_; iexact Hs
+    · isplitl [H]
+      · iexact H
+      · iintro %_ %hc'; iexfalso; ipureintro; exact hc hc'
+  · isplitl [H]
+    · iexact H
+    · iintro %hl'; iexfalso; ipureintro; exact hl hl'
+
 /-- **`Load` of `leaseConf`**: nil, or a read-only confirmation whose `done` is a close-once channel
-(its token stays in the invariant). -/
+(its token stays in the invariant). (#90 S8b, pg51) With `confPtrOk`'s guarded conjunct (a copy; the
+invariant keeps the other, `confStampGuard_dup`): in a revocable deployment, a confirmation of a claim other
+than `0` carries its claim's stamp and its `at`'s anchor. -/
 theorem srvLeaseConf_wp_load (γk : KVNames) (s : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseConfInv (GF := GF) γk s }}
       (App (Val ((srvLeaseConfAddr s) @!! go.GoType.PointerType
           (_root_.Perennial.sync.atomic.Pointer.ty leaseConfirmation.ty) @!! go!"Load")) (Val #()))
     {{ (pc : Loc), RET #pc; ⌜pc = null⌝ ∨ ∃ (c : leaseConfirmation) (γt : GName),
-          pc ↦□ c ∗ lease.onceRecv c.done' γt }} := by
+          pc ↦□ c ∗ lease.onceRecv c.done' γt ∗
+          (⌜γk.lm = .revocable⌝ -∗ (⌜c.claim' ≠ W64 0⌝ → ∃ τc : Rat, stampOkK γk c.claim' τc ∗
+            lease.xAnchorAt c.at' τc)) }} := by
   iintro %Φ ⟨#Hpkg, #Hcf⟩ HΦ
   ihave #Hatomic : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
   · iPkgInit
@@ -299,12 +328,13 @@ theorem srvLeaseConf_wp_load (γk : KVNames) (s : Loc) :
     imodintro
     iapply HΦ
     ileft; ipureintro; exact Hnil
-  · imod Hmask with -
+  · ihave ⟨Hst, Hst'⟩ := confStampGuard_dup γk c $$ Hst
+    imod Hmask with -
     imod Hclose $$ [Hp Ht Hst] with -
     · inext; iexists pc; iframe Hp; iunfold confPtrOk; iright; iexists c, γt; iframe Hc Hr Ht Hst
     imodintro
     iapply HΦ
-    iright; iexists c, γt; iframe Hc Hr
+    iright; iexists c, γt; iframe Hc Hr Hst'
 
 /-- **`Swap` of `leaseConf`** to a fresh confirmation with its close token: the old one, nil or with
 its close token (which the caller spends on `close(old.done)`). -/

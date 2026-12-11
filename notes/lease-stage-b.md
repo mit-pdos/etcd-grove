@@ -3758,3 +3758,44 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   guarded record stay pg44's: `promote_finishQ`, `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`,
   `leasePromote.spec`, `ApplyLeasePrimary` (drops it). The first consumer stays S9's.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` in the tree.
+
+## pg51 (2026-12-11, promise ghost session 51: S8b step 3's `time.Since` read and the confirmation's conjunct; `waitLeaseAckWindow.spec` stopped, ledger pg51)
+
+- **Rulings recorded** (coordinator-E #84 7605693646, in the ledger's pg50 decision line): (1) route (A),
+  `lease.ttlRec γl id t`, with S8c, not now; its restart arm is `lessor_rd_alloc` (`NewLessorGhost.lean`,
+  `NewLessor`'s recovery of the snapshot `recSnap mt xs`: one `ttlRec γl p.1.1 (sint.Z (grantTTL mt p.1.2.1))` per
+  recovered lease, from its `lsF go!"ttl" p.2 ↦□ grantTTL mt p.1.2.1`), the live arm `Grant`'s. (2)
+  `leaseRenewAsPrimary`'s mint after S8c+5e. (3) `time.Since.atomicSpec` as written, with the one-line docstring
+  exception note.
+- **Done:**
+  - `Spec/time/SinceAtomic.lean`: `time.Since.atomicSpec`, pg50's text exactly, docstring with E's line.
+  - `Proof/time/SinceAtomic.lean`: `time.Since.atomic_wp_proof` (`Until`'s pattern: `runtimeIsBubbled`,
+    `runtimeNano.atomicSpec`, `subMono`, `Now.atomicSpec`, `Time.Sub` through `Time.wp_ptr_Sub_of`); linked as
+    `time.Since.wp_atomic` in `Proof/time/ClockAtomicLinked.lean`.
+  - `waitLeaseAckWindow.wp_proof` takes `hSince : time.Since.atomicSpec` (with `Clock.readAU_true`, spec unchanged);
+    `etc/link-lean-first-server.txt` passes `=_root_.Perennial.EtcdGrove.time.Since.wp_atomic`; `Link.lean`
+    regenerated (`etc/gen-link.py --server`, `--check` ok).
+  - `srvLeaseConf_wp_load`'s post returns `confPtrOk`'s guarded conjunct (`⌜γk.lm = .revocable⌝ -∗ (⌜c.claim' ≠ 0⌝ →
+    ∃ τc, stampOkK γk c.claim' τc ∗ lease.xAnchorAt c.at' τc)`), a copy: the invariant keeps the other
+    (`confStampGuard_dup`, `LeasePrimaryOps.lean`). `waitLeaseAckWindow`'s proof drops it for now.
+- **Builds (VM):** narrow green (`tmp/pg44/pg51-b1.log`: `SinceAtomic`, `ClockAtomicLinked`, `LeasePrimaryOps`,
+  `waitLeaseAckWindow`); the cone since `bb300b4a19` (`tmp/pg45/cone.sh`, 37 leaves, `tmp/pg44/pg51-cone1.log`) green.
+  `etc/tier-check.py --check`: ok.
+- **Stopped (ledger "2026-12-11 pg51 (S8b)", decision pending):** `waitLeaseAckWindow.spec`'s approved post is
+  false at `claim = 0` (`start`'s confirmation of claim `0` has no stamp or anchor, `leaseClaimMine` starts at `0`, the
+  function returns `nil` there); proposed a `⌜claim ≠ W64 0⌝ -∗` guard in the nil arm (A) or a `⌜claim ≠ W64 0⌝` pre
+  (B), both callers check it first. And the `D` tie (`sint.Z (config.leaseD x) = γr.kv.lt.D` for the configuration's
+  `LeasePromoteExtension` `x`) is in no server invariant: `srvLeaseClaimInv` has `x` with `leaseExtOk` only,
+  `lease.minTTLCfg` stays a `NewServer` premise; proposed (A) `srvLeaseClaimInv s γcl D` with the tie, made in
+  `NewServer` from `lease.minTTLCfg_D`, or (B) the tie in `srvLeaseConfInv γk s`, made in `start`.
+- **Next (once E rules):** `waitLeaseAckWindow.spec` (binder `oτ0`, pre `lease.realTimeLbX oτ0`, the ruled post) and
+  its proof: `srvLeaseConf_wp_load`'s conjunct at `conf.claim = claim ≠ 0` gives `stampOkK` and `xAnchorAt conf.at
+  τc`; `hSince` with `Clock.readAU_reading` over `lease.realTimeLbX_readAU` gives the reading `(mono, τ')` with
+  `τ0 ≤ τ'`, its `bootReading`; `Clock.readingDrift` against the anchor's (under `xS3`, `xS3_iff`) and
+  `LeaseLocalAckWindow.spec`'s `δ(1+ρ) ≤ D(1−ρ)` with the `D` tie give `τ' ≤ τc + D/(1+ρ)`. Callers
+  `leaseTimeToLiveAsPrimary` and `leaseRenewAsPrimary` pass `none` (later `oτ0`). Then S8c (with `ttlRec`) and 5e,
+  then `leaseRenewAsPrimary`'s mint.
+- **¬leasesNoExpiry consumers** (for E's statement packet): still none. pg51 adds none. The pass-throughs of the
+  guarded record stay pg44's: `promote_finishQ`, `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`,
+  `leasePromote.spec`, `ApplyLeasePrimary` (drops it). The first consumer stays S9's.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` in the tree.

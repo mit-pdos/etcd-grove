@@ -2,7 +2,7 @@
 Proof of `Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__waitLeaseAckWindow.lean` (lease timing
 S5 stage B, #90, 2026-12-06; the first slice, safety): `δ` and a timer at `ReqTimeout`, then a loop
 over `leaseClaimMine` and `leaseConf` (`LeasePrimaryOps`): a nil confirmation returns, else
-`time.Since(conf.at)` against `δ`, else a `select` over the confirmation's close-once `done`
+`time.Since(conf.at)` against `δ` (a clock read, `time.Since.atomicSpec`; S8b, pg51), else a `select` over the confirmation's close-once `done`
 (`lease.once_recvAu`), the caller's context's `Done()` (then its `Err()`, `leaseCtx_wp_Err`), the timer
 and `s.stopping`; the deferred `Stop` of the timer. Lean-first.
 -/
@@ -11,6 +11,7 @@ module
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__waitLeaseAckWindow
 public import Spec.go_etcd_io.etcd.server.v3.config.ServerConfig__ReqTimeout
 public import Spec.go_etcd_io.etcd.server.v3.config.ServerConfig__LeaseLocalAckWindow
+public import Spec.time.SinceAtomic
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeasePrimaryOps
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Init
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorLemmas
@@ -116,7 +117,8 @@ local macro "ack_select" : tactic => `(tactic| (
 set_option maxHeartbeats 4000000 in
 theorem EtcdServer.waitLeaseAckWindow.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (hReqT : config.ServerConfig.ReqTimeout.spec (GF := GF) (hG := hG))
-    (hW : config.ServerConfig.LeaseLocalAckWindow.spec (GF := GF) (hG := hG)) :
+    (hW : config.ServerConfig.LeaseLocalAckWindow.spec (GF := GF) (hG := hG))
+    (hSince : time.Since.atomicSpec (GF := GF) (hG := hG)) :
     EtcdServer.waitLeaseAckWindow.spec (GF := GF) (hG := hG) := by
   intro s E γr et tm w ctx cd claim au
   wp_start as ⟨#Hr, #Het, #Htm, Hctx⟩
@@ -178,7 +180,7 @@ theorem EtcdServer.waitLeaseAckWindow.wp_proof [ExtSemantics clockExt] [ClockSem
   wp_apply (srvLeaseConf_wp_load γr.kv s) $$ [] as %pc Hpc
   · iframe #
   (try wp_auto)
-  icases Hpc with (%Hnil | ⟨%cf, %γo, #Hcfp, #Hor⟩)
+  icases Hpc with (%Hnil | ⟨%cf, %γo, #Hcfp, #Hor, -⟩)
   · subst Hnil
     ack_ret
   ihave ⟨Hcf2, %Hcfnn⟩ := typedPointsto_not_null_dup _ _ _ $$ Hcfp
@@ -194,7 +196,9 @@ theorem EtcdServer.waitLeaseAckWindow.wp_proof [ExtSemantics clockExt] [ClockSem
   · rw [decide_eq_true hc]
     (try wp_auto)
     imod machineClockLb_min with #Hmclk
-    wp_apply (time.wp_Since _) $$ [$Hmclk] as %d -
+    -- (#90 S8b, pg51) `time.Since` as a clock read (`time.Since.atomicSpec`), nothing kept at the read yet
+    wp_apply (hSince _ _ (fun _ _ => iprop(True))) $$ [$Ptime $Hmclk] as %d -
+    · iapply Clock.readAU_true
     (try wp_auto)
     wp_if_destruct <;> first | ack_ret | ack_select
   · rw [decide_eq_false hc]
