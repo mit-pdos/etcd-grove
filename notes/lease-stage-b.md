@@ -3646,3 +3646,44 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   guarded record stay pg44's: `promote_finishQ`, `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`,
   `leasePromote.spec`, `ApplyLeasePrimary` (drops it). The first consumer stays S9's.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` in the tree.
+
+## pg48 (2026-12-11, promise ghost session 48: S8b's first piece, the lemmas; the Renew spec not yet edited)
+
+- **Done (S8b, piece 1; WIP branch `lease-promise-ghost-s8-wip/2026-12-11`):** `lease.realTimeLbX` (pg46 (A)'s text,
+  approved #84 7604536531) after `reachedBy` in `InvLessor.lean`, with `realTimeLbX_persistent`; `promiseUntilK` moved
+  from `LeaseTimeInv.lean` to `InvLessor.lean` (same name `Perennial.EtcdGrove.promiseUntilK`, same text; between
+  `namespace EtcdGrove` and `namespace lease`). In `LessorTimeTie.lean`: `lease.realTimeLbX_readAU` (the refresh's
+  reading is at or after the caller's bound; as `reachedBy_readAU`, which stays in `lessor__Promote.lean`),
+  `floorOk_of_shift`, `renewKeep_ok`, `lessorTimeMuT_renewKeepMint`.
+- **Finding (proof gap, closed by a lemma, no text):** `Renew`'s nil arm under `xS3` must mint in all three frozen
+  branches of the proof (`lessor__Renew.lean` ~:540-575), but `lessorTimeMuT_renewMint` covers only the two where
+  `refreshKeepLater` replaces the record. In the third (a frozen record `e` without a monotonic reading, the refresh
+  not `After` it: `lessorTimeMuF_unfreeze` today) no entry was appended, so no `renewTok`. `lessorTimeMuT_renewKeepMint`
+  appends a `.renew` entry with the record kept: deadline `m ≥ y.m + tw·10⁹ + max(0, (tw − y.t)·10⁹)` past the last
+  entry `y` (unreachable, `≥ 2^62`, the tie's no-mono arm), so it grows over `y` and keeps the floor whatever `y.t`
+  (`floorOk_of_shift`), and `renewMint`'s bound holds (`a.mono < 2^62 ≤ y.m`). The record, `X` and `Es` unchanged.
+- **Builds (VM):** narrow (`LessorTimeTie`, `LeaseTimeInv`) red once (`floorOk_of_shift`'s `exact_mod_cast` hit the
+  recursion limit on the literal `1000000000`: generalized to `K`; the keep lemma's tie witness given explicitly),
+  then green (`tmp/pg48-b1.log`, `pg48-b2.log`); the cone since `b755404195` (`tmp/pg45/cone.sh`,
+  `tmp/pg44/pg48-cone1.log`): green (230 leaves). `etc/tier-check.py --check` ok.
+- **Next (S8b, in order):**
+  1. **`Renew`'s `lessorWv`** (the post's `lessorWv γl k ids ε ∗ ⌜id ∈ ids⌝`, with `ids = [id]`, `k ∈ {1, 2}`): the
+     segment's first entry `x0` of `h1` (`segFirst h1 ε`, nonempty as `y ∈ segIn h1 ε`) is `.promote` (`xPayload =
+     lessorWp γl id ε`) or `.grant` (`lessorWg`) by `segFirst_kind` from `epochFirstOk h1`, which only the time
+     invariant holds (`xhistOk`). Plan: a lemma `xhist_firstOk` (open `lessorTimeN` as `lessorTimeMuT_freeze` does,
+     `ghostMapAuth_agree_k`, `monoListAuthOwn_agree`, take `>%` of `xhistOk`'s pure part, close unchanged) called
+     before `xhist_append_core` in `lessorTimeMuT_renew` and `lessorTimeMuT_renewKeepMint`; the payload of `x0` from
+     `xhist_append_core`'s wand (`bigSepL_mem_acc`, as `y`'s); both lemmas' posts gain `∃ k, lessorWv γl k [id] ε`
+     (`lessorTimeMuT_renew`'s only callers: `lessorTimeMuT_renewMint` and the Renew proof).
+  2. **`Renew.spec`/proof** (pg46 (A)'s text): binders `(oτ0 : Option Nat) (c : Nat)`, pre `realTimeLbX oτ0 ∗ epochLb
+     γl c`; `refreshKeepLater`'s `Q := fun τ' _ => ⌜∀ τ0, oτ0 = some τ0 → τ0 ≤ τ'⌝` (`realTimeLbX_readAU` in place of
+     `Clock.readAU_true`); the three frozen branches: `lessorTimeMuT_renewMint` ×2 (with `c` and `epochLb` in place of
+     `epochLb_zero`; `hnw` from `Hp3`'s first conjunct), `lessorTimeMuT_renewKeepMint` (in place of
+     `lessorTimeMuF_unfreeze`); carry the mint to the post (`⌜xS3⌝ -∗` arm; `¬xS3`: vacuous). Callers of
+     `Renew.spec`: `leaseRenewAsPrimary` (and whatever `etc/importers.py --uses lease.lessor.Renew.spec` lists).
+  3. `waitLeaseAckWindow`, `leaseRenewAsPrimary` (`γr.kv`), `LeaseRenew`/`LeaseHandler` (`none`).
+- **¬leasesNoExpiry consumers** (for E's statement packet): still none. pg48 adds none (`lessorTimeMuT_renewKeepMint`
+  needs only `xS3`). The pass-throughs of the guarded record stay pg44's: `promote_finishQ`, `Promote.spec`,
+  `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`, `ApplyLeasePrimary` (drops it). The first consumer stays
+  S9's.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` in the tree.
