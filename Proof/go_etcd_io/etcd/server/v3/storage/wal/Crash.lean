@@ -1478,12 +1478,13 @@ theorem walPreH_crash (dir : GoString) (i : Nat) (d : WalDur) :
   obtain ⟨d2, h2, -, -, hn2⟩ := Hlq.2.2.2 dir dq hdq he2.symm
   have hnamed : d2.named = true := hn2 hnq
   obtain ⟨dr, hdr, hle⟩ := walDiskAt_crash_real HMd HMs
-  rw [hdr] at h2; cases h2
+  rw [hdr] at h2; injection h2 with e; subst e
   have hs' : (s'.wal !! dir).isSome := by
     rcases hc.1.2.2.1 dir dr hdr with ⟨hnf, -⟩ | ⟨I, k, -, -, hs'⟩
     · rw [hnamed] at hnf; cases hnf
     · rw [hs']; rfl
-  ihave ⟨%H0, #Hh, Hor⟩ := Hbox $$ %dir %dr %⟨hdr, hs'⟩
+  have hds : s.wal !! dir = some dr ∧ (s'.wal !! dir).isSome := ⟨hdr, hs'⟩
+  ihave ⟨%H0, #Hh, Hor⟩ := Hbox $$ %dir %dr %hds
   ihave HG := walGhostI_ghost (W := W) s Iv $$ HG
   isplitl [HG HM' HI' HCl Hpa]
   · iexists s, s'; iframe HG HM' HI' Hp' HCl; isplitr
