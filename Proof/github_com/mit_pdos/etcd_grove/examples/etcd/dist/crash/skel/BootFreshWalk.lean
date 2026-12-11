@@ -79,7 +79,7 @@ theorem walDiscard_member (W : WalUI GF) (cfg : go_etcd_io.etcd.server.v3.config
         (Val #cfg.DedicatedWALDir'))
     {{ (err : GoInterface), RET #err;
         (⌜err = GoInterface.nil⌝ ∗ W.isWalStoreU γw ∗ bootPreU γd γc d0) ∨
-        (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err ∗ W.walSeenU γw) ∨
+        (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err) ∨
         (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err ∗ bootPreU γd γc d0) }} := by
   iintro %Φ ⟨#Hpkg, #Hz, Hseen, #Hmi, Hb⟩ HΦ
   iapply (hS γw (fun _ _ => bootPreU (GF := GF) γd γc d0)) $$ [Hseen Hb]
@@ -88,12 +88,12 @@ theorem walDiscard_member (W : WalUI GF) (cfg : go_etcd_io.etcd.server.v3.config
   · inext
     iintro %err Hr
     iapply HΦ
-    icases Hr with (⟨%he, Hs, %w, Hb⟩ | ⟨%he, #He, Hs⟩ | ⟨%he, #He, %w, Hb⟩)
+    icases Hr with (⟨%he, Hs, %w, Hb⟩ | ⟨%he, #He⟩ | ⟨%he, #He, %w, Hb⟩)
     · ileft
       iframe Hs Hb
       ipureintro; exact he
     · iright; ileft
-      iframe He Hs
+      iframe He
       ipureintro; exact he
     · iright; iright
       iframe He Hb

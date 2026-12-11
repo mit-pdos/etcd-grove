@@ -150,7 +150,8 @@ abbrev walU.Unsaved.spec (W : WalUI GF) (cfg : go_etcd_io.etcd.server.v3.config.
 `w ↦ none` (from `made md [] 0`, or `none → none`, F1), committed at the first rename (`unsaved.go:114`); a crash
 before `syncDir` (`:117`) may bring the named WAL back, which abstract `none` admits (F1). It takes `Exist`'s answer
 `walSeenU` and gives the store's handle back (F5). Error arms (batch 3): `RemoveAll` failed (`unsaved.go:108-110`):
-nothing done, the answer kept; `syncDir` failed after the rename (`:117`): the update committed, the handle not given
+nothing done, but the answer is not given back (the client's update comes back unfired and its frame, the store's pin
+half, cannot be recovered: the WAL successor's C4 proof); `syncDir` failed after the rename (`:117`): the update committed, the handle not given
 back (the walk exits). -/
 abbrev walU.Discard.spec (W : WalUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
   ∀ (γw : GName) (Q : WalAbs → Unit → IProp GF),
@@ -162,7 +163,7 @@ abbrev walU.Discard.spec (W : WalUI GF) (cfg : go_etcd_io.etcd.server.v3.config.
       (Val #cfg.DedicatedWALDir'))
   {{ (err : GoInterface), RET #err;
       (⌜err = GoInterface.nil⌝ ∗ W.isWalStoreU γw ∗ ∃ w, Q w ()) ∨
-      (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err ∗ W.walSeenU γw) ∨
+      (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err) ∨
       (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err ∗ ∃ w, Q w ()) }}
 
 /-- **`wal.Create(lg, cfg.WALDir(), md)`** (I-W, I-F; `bootstrap.go` `bootstrapNewWAL`, `wal.go:102-283`): the client's
