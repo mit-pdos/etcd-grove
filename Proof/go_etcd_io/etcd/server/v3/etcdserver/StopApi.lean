@@ -125,11 +125,9 @@ theorem srvStop.cleanupCensus_intro (s : Loc) (cfg : go_etcd_io.etcd.server.v3.c
     (E : apply.AEnv GF) :
     (∃ lp : Loc, srvLessorAddr s ↦□ lease.lessorIface lp ∗ lease.lessorStopTok lp) ∗
       srvCleanupOn s E ∗
-      mvcc.api.mvccReaders E.γ srvKeepRdN ∗
+      mvcc.api.mvccReaders E.γ (srvKeepRdN + 1) ∗
       srvCfgFieldAddr s go!"AutoCompactionRetention" ↦□ cfg.AutoCompactionRetention' ∗
-      (∃ cp : GoInterface, srvCompactorAddr s ↦□ cp ∗
-        ((⌜cp = GoInterface.nil⌝ ∗ mvcc.api.mvccReaders E.γ 1) ∨
-          ⌜cp ≠ GoInterface.nil ∧ cfg.AutoCompactionRetention' ≠ W64 0⌝)) ⊢
+      (∃ cp : GoInterface, srvCompactorAddr s ↦□ cp) ⊢
     srvStop.cleanupPart (GF := GF) s E ∗ srvStop.censusPart s E cfg := by
   iintro ⟨Hl, Ha, Hr, Hret, Hcp⟩
   unfold srvStop.cleanupPart srvStop.censusPart

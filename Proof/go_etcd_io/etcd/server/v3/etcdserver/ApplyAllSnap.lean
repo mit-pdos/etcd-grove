@@ -228,7 +228,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
       { cfg with SnapshotCount' := sc, SnapshotCatchUpEntries' := scu } ss hk hai hcsz d D lgh hkb
       hdbo hsop ⟨hwf, hlim, hci, hhk⟩ hmm hdd tI hmeta st b (by omega) (by omega)
       al ast lp cl x A r0 hRO A' u HxA Hif.hst
-      (by first | exact Hif.nolease | (rw [hon]; exact Hif.nolease)) hbr hlp γp stp γd γt
+      (by first | exact Hif.nolease | (unfold snapImageLeasesOk; rw [hon]; exact Hif.nolease)) hbr hlp γp stp γd γt
       (srvImageOn γr.raft.raft) (uint.nat sv.Metadata'.Index' + 1) (Nat.le_refl _) Hif.halarm
       halbi hmbP Hif.hmemb _ Hif.himg Hpeer Hvot γN tl c prs γN.dir ps' _ rfl Hdk.1 Hdk.2.1 Hcl sm0 cs
       cfg.ServerFeatureGate' cfg.QuotaBackendBytes' cfg.WarningApplyDuration' hbuq

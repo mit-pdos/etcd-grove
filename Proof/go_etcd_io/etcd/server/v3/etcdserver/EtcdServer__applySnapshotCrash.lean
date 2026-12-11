@@ -117,6 +117,7 @@ theorem EtcdServer.applySnapshot.wp_proof_snapCrash
           id ∈ (appliedTableM γr A').ids := by
         intro k id h
         have hnl' := hnl
+        unfold snapImageLeasesOk at hnl'
         rw [apply.AEnv.authOn_eq, hon] at hnl'
         simp only [↓reduceIte] at hnl'
         exact hnl' k id h

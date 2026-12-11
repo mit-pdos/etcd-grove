@@ -149,8 +149,7 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none) :
         -- (auth-lease S3a, Draft rev 5 §5, frozen) With auth on, a key the image's history attaches
         -- to a lease attaches it to a live one of the mode's table (`keysLeasesLive`): every pending
         -- item's lease is in `Recover`'s live set (`store.Restore.spec`'s premise)
-        (hnl : if E.authOn then ∀ k id, mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γr.kv A')) !! ⟨k⟩ = some id →
-          id ∈ (appliedTableM γr A').ids else mvcc.LogNoLease (kvModel γr.kv A'))
+        (hnl : snapImageLeasesOk E γr A')
         (hbr : mvcc.bridgeParams d.P)
         -- (the lease-revoke plan, 2026-10-31) the `Lease` bucket in the table, tracked, no hook keys
         -- (the boot backend's, `bootOk`; the new backend's parameters are the old one's)
@@ -359,8 +358,7 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none) :
         -- (auth-lease S3a, Draft rev 5 §5, frozen) With auth on, a key the image's history attaches
         -- to a lease attaches it to a live one of the mode's table (`keysLeasesLive`): every pending
         -- item's lease is in `Recover`'s live set (`store.Restore.spec`'s premise)
-        (hnl : if E.authOn then ∀ k id, mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γr.kv A')) !! ⟨k⟩ = some id →
-          id ∈ (appliedTableM γr A').ids else mvcc.LogNoLease (kvModel γr.kv A'))
+        (hnl : snapImageLeasesOk E γr A')
         (hbr : mvcc.bridgeParams d.P)
         -- (the lease-revoke plan, 2026-10-31) the `Lease` bucket in the table, tracked, no hook keys
         -- (the boot backend's, `bootOk`; the new backend's parameters are the old one's)
