@@ -4297,3 +4297,42 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   primary arm). The first consumer stays S9's.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no new `sorry` (the temporary
   one at `lessor__Promote.lean` off).
+
+## pg66 (2026-12-11, promise ghost session 66: `Recover.spec`'s TTL-record wand (R1) green; `ttlTie` not started)
+
+- **Read:** pg53, pg65; ledger pg53 ((B), `gsInvK`, `LeaseGrant.spec`, approved) and pg65, now approved as (R1)
+  (coordinator-E #84 7609725506), recorded in ledger pg65's decision line with "re-check the 21 `ttlTie` rows against
+  lean at landing".
+- **Done (step 1, R1 exact):** `lease.lessor.Recover.spec`'s pre `+ □ (∀ (id tr : w64), ⌜(id, tr) ∈ recs.map (fun x =>
+  (x.1, x.2.1))⌝ -∗ ∀ mt : w64, lease.lF go!"minLeaseTTL" lp ↦□ mt -∗ lease.ttlRec γl id (sint.Z (lease.grantTTL mt
+  tr)))`, no new binder (the proof binds it, `#HTtl`; its reader is step 2's `ttlTie`). Plumbing: the server keeps
+  `NewLessor`'s pin beside `lessorTimePins`, in `srvWPins` (`InvApplier.lean`: `lessorTimePins … ∗ lessorTtlPin γl
+  (srvWlt γk)`; `srvWPins_revocable` restated, `srvWPins_wg`/`_wp` take the first half; `NewServer`/`NewServerR` build
+  it from `#Hlpins` and `#HltPin`). `applySnapshot_walk`'s pre `+` the `minLeaseTTL` cell at `ρ.kv.lt.mt` and the
+  records' `srvWlt` wand; the walk builds `Recover`'s wand from `srvWPins`' pin (`lessorEpoch`'s, `HpinsE`), the cell's
+  agreement and `ttlRec_of_pin`. `applySnapshot` gives the wand by `restart_ttlPin` at the image's log `A'`
+  (`imageLeasesAtT_recs`' last conjunct; `ρ.rd = γr` from `isServerM`), vacuously in the no-grant branch. mvccfull:
+  `lessorEpochOff` keeps the pin at `Wt := True` (`runner.open` binds it; `runner.restore` builds the wand).
+- **Fingerprint walk:** `lessorEpoch`, `srvSnapRO`, `lessorTtlPin` (and pg24's `srvWPins`): no axiom
+  (`tmp/fpwalk.py` on `tmp/pg24/tcb.json`). `Recover.spec`: none (ledger pg65's table).
+- **Builds:** VM narrow green (`tmp/pg44/pg66-n1..n4.log`); the cone against `b16f77649c` (`tmp/pg44/pg66-c1.log`, with
+  the temporary `sorry`): green (100 leaves); `etc/tier-check.py --check`: ok (191 known).
+- **Step 2 (`ttlTie γl` with the record) not started; found, for its order (no new text):**
+  1. `ttlTie` holds a `ttlRec` of every live lease of every snapshot, so `Grant`'s snapshot (`ttlTie_insert`,
+     `LessorLemmas.lean`) needs the new lease's record: `Grant.spec`'s TTL wand (ledger pg53's approved text) must come
+     first, with its producers: apply's `Grant` triple's `GrantTtlEv` carrier (`AEnv`, `grantPre`, `leLend`,
+     `srvLpFix`, `srvGrantTtlEv`), produced at `applyEntryNormal`'s grant arm with text 4's `srvGrantEv` (not in the
+     tree), and `LessorDerive`; mvccfull's `Grant` from `lessorEpochOff`'s pin. pg65's "Next" missed this.
+  2. `ttlRec` is not timeless (a saved predicate and `□ Φ …`), so `ttlTie` stops being timeless: the 12 openings of
+     `lessorRdBody` that strip it (`#>Htie`: `InvLessor` ×2, `LessorHist` ×2, `LessorLemmas` ×5, `LessorRecoverLemmas`
+     ×2, `LeasePrimaryOpsB`) keep it under `▷` (a timeless projection lemma to the old content, then strip).
+  3. `ttlRec` and `lessorPinT` are declared after `ttlTie` in `InvLessor.lean`: `lessorPinT` moves to the first
+     `defsHF` section (after `lessorPinR`), `ttlRec` before `ttlTie`; `lessorRdBody`/`lessorRdInv` take `γl`; the
+     allocation order of `lessor_rd_alloc` (pg65) then.
+- **Steps 3-4 not started** (`Renew`'s nil arm needs step 2's `ttlTie`; the grant commit step's `gsInvK` stamp at
+  `τ0` and kept token: budget).
+- **¬leasesNoExpiry consumers:** unchanged from pg58 (none discharges the guard; pass-throughs `promote_finishQ`,
+  `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`, `ApplyLeasePrimary`, `srvLessorEpoch`'s
+  primary arm). The first consumer stays S9's.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed beyond the approved rows; no axiom; no new
+  `sorry` (the temporary one at `lessor__Promote.lean` off).
