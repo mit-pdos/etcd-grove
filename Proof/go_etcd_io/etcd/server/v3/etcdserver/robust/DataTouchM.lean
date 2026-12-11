@@ -1327,7 +1327,8 @@ theorem dataTouchM_holds (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
     dsimp only
     have hnone' := hnone rfl
     ihave #HL := dataMkLendM c cl g γt jd h2 Dd Jv iv $$ Hs
-    have hT1 := hT lg c.R (child c.dd go!"member") (.absent jd c.dd go!"member") (DFrac.own 1) 1
+    imod (Fs.osLogLb_0 (L := hG.goose_localGS)) with #Hlb0
+    have hT1 := hT lg c.R (child c.dd go!"member") (.absent jd c.dd go!"member" 0) (DFrac.own 1) 1
       (.only [go!"member"]) (1 : Qp).half (1 : Qp).half hm (dataLdM g jd h2 Dd Jv iv) (dataLdJM g jd h2 Dd Jv iv)
       hlen' (Qp.half_add_half 1) ⟨rfl, nameOk_memberT, rfl, hnone', 1, rfl⟩
     simp only [TouchAt.ino, TouchAt.base] at hT1

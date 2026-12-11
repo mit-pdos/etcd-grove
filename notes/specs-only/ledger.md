@@ -32587,3 +32587,14 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
 - **Evidence:** btfs's port of `7d8bf0a0bb` (agent report, 2026-12-11); `dataFirstOpen0`'s hypotheses `kbStepI cl.KBc fo.IC ∗ kbSyncI cl.KBc fo.Out`.
 - **Change:** `bootFirstS`'s pre `⌜fo.IC = cl.IC ∧ fo.Out = cl.Out⌝ ∗ dataFOIn g fo ∗`; `BtFData.ok.hOpen` takes `fo.IC = cl.IC → fo.Out = cl.Out →` (internal). Discharged at `specCaseComp_lentFresh` from `dataFOIn_allocV`'s equations. Under D28 (1) the tie becomes `fo.IC = cl.ICk c ∧ fo.Out = cl.Outk c` at the open's key. No Spec or axiom change.
 - **Decision:** posted as D32 (#92 7612207565); E OK (#92 7612231743), with its discharge.
+
+## 2026-12-11 — D31: `bootstrapSnapshot`'s and `TouchDirAll`'s commit bound misses what was logged before the call (branch `d4-hsc-bss/2026-12-11`; coordinator-E #92 7611936098, 7611953181)
+
+- **Spec:** `fileutil.TouchDirAll.spec` (`Spec/go_etcd_io/etcd/client/pkg/v3/fileutil/TouchDirAll.lean`), its `.absent` arm; `bootstrapSnapshot.specAt` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapSnapshot.lean`), its `.lent` mode.
+- **Defect:** the `.absent` post's commit bound `n` is only past the parent claim's entries (`h'.next ≤ n`), and `.lent`'s only past the member claim's `.only [snap]` entries (`hm'.next ≤ n`). At `bootstrapSnapshot`'s return (hSS, `dataReturnS`) the store's row leaves the window. Its ties at the row's restricted `js` history (`db`'s claim, the rest going to the snapshot directory's invariant) need every entry of the data directory's and member directory's claims committed. Those entries are the probe `.touch` entries of bootstrap.go:63/:67 and `member`'s `mkdir`. The window's ties quantify over crashes keeping `js`'s `.touch` entries, which the restricted history drops, so they cannot be carried otherwise. A spec gap, not an etcd bug.
+- **Evidence (Go at ffcd2bf6):** `TouchDirAll` syncs the parent in both branches, client/pkg/fileutil/fileutil.go:61 (existing directory) and :83 (after `MkdirAll`, each created directory's parent). In the model a directory sync commits the whole log prefix; `.dir`'s `osLogLb nl` → `osCommitLb nl` already states this. Everything bootstrap.go:63/:67 logs precedes bootstrap.go:243 (`TouchDirAll(SnapDir)`).
+- **Change:**
+  - (1) `TouchAt.absent jp parent name nl`. The `.absent` pre adds `osLogLb nl`; its success post adds `nl ≤ n`. Callers that need nothing pass `nl := 0` (`osLogLb_0`).
+  - (2) `BootSnapMode.lent … sn nl q r Ld LdJ`. The `.lent` pre adds `Fs.osLogLb nl`; the post adds `nl ≤ n`. The found directory's arm uses `.dir`'s `nl`, whose premises (`FsNoErrAt`, not a root) the proof already has.
+  - (3) hSS takes `osLogLb` of its claims' next indices before the call (no change to `dataFsnM`).
+- **Decision:** approved by coordinator-E on #92, 7611936098 and 7611953181 ((1)-(2)).
