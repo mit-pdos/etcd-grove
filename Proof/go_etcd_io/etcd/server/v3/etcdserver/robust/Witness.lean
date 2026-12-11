@@ -96,8 +96,8 @@ lifecycle stage tied to it at which `phaseOk` still holds (`freshTie_crashW`): t
 either. -/
 theorem dataWin_crash_witness (C : CoupleCtx) (k : WalFresh) (hk : ∀ md, k ≠ .pending md) (D : backend.Data)
     (hD : phaseOk C k (.stage D)) :
-    let d : DataAbs := ⟨none, some D, ∅⟩
-    dataWinTie C d (.stage D) D ∧ dataAbsCrash d ⟨none, none, ∅⟩ ∧ dataAbsCrash d ⟨some D, none, ∅⟩ ∧
+    let d : DataAbs := ⟨none, some D⟩
+    dataWinTie C d (.stage D) D ∧ dataAbsCrash d ⟨none, none⟩ ∧ dataAbsCrash d ⟨some D, none⟩ ∧
       ∀ d', dataAbsCrash d d' → ∃ b', freshTie C d' b' ∧ phaseOk C k b' := by
   intro d
   have hw : dataWinTie C d (.stage D) D := by

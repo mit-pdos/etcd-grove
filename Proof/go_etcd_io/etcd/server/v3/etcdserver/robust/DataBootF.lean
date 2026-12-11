@@ -47,6 +47,39 @@ theorem touchLeft_touchP' (h : NamesH) : touchLeft (GF := GF) h ⊢ ⌜touchP (f
   · ipureintro; exact .inl h0
   · ipureintro; exact .inr ⟨i, hi⟩
 
+/-- The `db` row of a first start before `member/snap` is made: no file, the data `∅`. -/
+theorem dataDbFirst_noSnap (c : DataN) (g : DataG) (blank : Bool) (ms : DataSub) (n : Nat)
+    (h : DataSub.snapMade ms = false) :
+    dghostVar (GF := GF) g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗
+      (∃ J i0 : Ino, dataView g (.first, J, i0)) ⊢ dataDbFirst c g blank ms n ∅ := by
+  rcases ms with _ | ⟨jm, cm, _ | ⟨js, hs⟩⟩
+  · simp only [dataDbFirst]
+    iintro ⟨Hk, Hv⟩; iframe Hk Hv
+  · simp only [dataDbFirst]
+    iintro ⟨Hk, Hv⟩; iframe Hk Hv
+  · simp [DataSub.snapMade] at h
+
+end helpers
+
+section bootF
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
+variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable [Sf : ExtSemantics fsExt] [Of : FsSemOk] [Hf : HasExt fsExt] [go.BasicIntoValInj]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
+
+/-- A root's whole call permission excludes any other share of its key. -/
+theorem osCallPerm_one_excl (L : GooseLocalGS GF) (r : GoString) (q : Qp) :
+    osCallPerm (L := L) r 1 ∗ osCallPerm (L := L) r q ⊢ False := by
+  iintro H
+  ihave H := (osCallPerm_split (L := L) r 1 q).2 $$ H
+  ihave %hv := osCallPerm_valid (L := L) r (1 + q) $$ H
+  exfalso
+  have hq := q.2
+  rw [Qp.le_iff] at hv
+  simp only [Qp.val_add, Qp.val_one] at hv
+  grind
+
 /-- **The data store allocated at `first`** (`dataBootF`; see the file header): from the idle directory and the carry
 of a fresh member (`dataIdleFresh`'s first two arms: no `member`, or `member` without `snap`; the third is refuted by
 the whole call permission), the store at `.first` with the generation's names (`g.γbn`/`g.γpn`/`g.γwt` the WAL store's)
