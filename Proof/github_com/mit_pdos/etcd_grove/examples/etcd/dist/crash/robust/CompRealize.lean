@@ -141,6 +141,28 @@ structure DataClF (GF : BundledGFunctors) where
   `kbRun_shoot`. -/
   KBshoot : ∀ γ, KBnone γ ⊢ |==> KBshot γ
   KBalloc : ⊢ |==> ∃ γ, KBnone γ ∗ KBown γ
+  /-- (#92 D28 (1), E #92 7610301042, 7610760576) **The payload keyed by its run's certificate names** `c : Key` (at the
+  member: `(k.γ, k.ρo, k.γq, k.γpf)`, the names a commit's certificate `ICk c` and a sync's output `Outk c` are written
+  in; `γq`, `γpf` are fresh at each restart's allocation, `SrvRowsFromImage.lean:115-116`): `KBc γ ⊣⊢ ∃ c, KBk γ c`
+  (`KBk_c`, `KBc_k`), so that an open's step law `kbStepI (KBk γ c) (ICk c)` is at one run's names. -/
+  Key : Type 1
+  KBk : GName → Key → backend.Data → backend.Data → IProp GF
+  hKBkt : ∀ γ c Dl Dc, Timeless (KBk γ c Dl Dc)
+  KBk_c : ∀ γ c Dl Dc, KBk γ c Dl Dc ⊢ KBc γ Dl Dc
+  KBc_k : ∀ γ Dl Dc, KBc γ Dl Dc ⊢ ∃ c, KBk γ c Dl Dc
+  /-- (#92 D28 (1)) an open's commit certificate and sync output at the run's names `c` -/
+  ICk : Key → backend.Data → backend.Data → IProp GF
+  Outk : Key → backend.Data → IProp GF
+  /-- (#92 D28 (1), KBrekey) **An image's payload at names `c`** (at the member: some run `k` at `c` with `srvKB k D D`,
+  what a restart's allocation of its rows gives, `SrvRowsFromImage`'s `bkPayload ∗ srvKBC`). -/
+  RK : Key → backend.Data → IProp GF
+  /-- (#92 D28 (1), KBrekey, E #92 7610760576) **Re-keying a carried payload at an open, before the first image**: with
+  `wal.Create`'s witness unshot, the payload at `(D, D)` is re-keyed at any names `c` (at the member: the boot window's
+  pre-image arm reads no certificate name). Witness: `kbRun_rekeyN`. -/
+  KBrekeyN : ∀ γ c D, KBc γ D D ∗ KBnone γ ⊢ |==> (KBk γ c D D ∗ KBnone γ)
+  /-- (#92 D28 (1), KBrekey) **Re-keying at an open, from an image's payload at `c`** (born or not). Witness:
+  `kbRun_rekeyI`. -/
+  KBrekeyI : ∀ γ c D, KBc γ D D ∗ RK c D ⊢ |==> KBk γ c D D
 
 /-- **The component's client at the lineage `γ`.** -/
 abbrev DataClF.at {GF : BundledGFunctors} (F : DataClF GF) (γ : GName) : DataCl GF where

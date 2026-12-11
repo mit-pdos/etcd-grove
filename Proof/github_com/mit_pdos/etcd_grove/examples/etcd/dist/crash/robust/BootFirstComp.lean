@@ -150,6 +150,8 @@ structure BtFData.ok (S : BtFData GF) : Prop where
   /-- (#92 P14, 7608654309) at `fsync` on: `--unsafe-no-fsync` is outside theorem A, and the consumer has it
   (`bootCfgOk`'s last conjunct). -/
   hOpen : ∀ cfg dc cl g γt (fo : DataFO GF), dc.dd = cfg.DataDir' → cfg.UnsafeNoFsync' = false →
+    -- (#92 D32) at the client's certificate and output: the open's step and sync laws are the client's
+    fo.IC = cl.IC → fo.Out = cl.Out →
     -- (#92 D28 (2)) with the open's saved predicates
     ⊢ dataFOIn g fo -∗ ∀ (d : DataAbs), S.Fx cfg dc cl g γt d -∗ ∀ (P : backend.BParams) (W Pk : backend.BNames → IProp GF),
       backend.newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' (S.D0 cfg dc cl g γt d)
@@ -413,7 +415,8 @@ def bootFirstS (S : BtFData GF) (T : BtFWal GF) (R : IProp GF) (cfg : go_etcd_io
         -- it (`BootRestartComp`'s pre); was `BtFData.ok.hIc`, false at `cl.IC := False`
         (□ ∀ i0 : Fs.Ino, bootIcLawAt γ.cl (bootP (storage.openLimit cfg)) ((S.mf cfg dc cl g γt fo).at i0) Ir) ∗
         -- (#92 D28 (2), E #92 7610301042) the open's inputs: their saved predicates, allocated by the caller
-        dataFOIn g fo ∗
+        -- (#92 D32, E #92 7612207565) at the client's certificate and output (the open's laws are the client's)
+        ⌜fo.IC = cl.IC ∧ fo.Out = cl.Out⌝ ∗ dataFOIn g fo ∗
         srvTermPos γ.cl ∗ (∃ H : http.HttpNet GF, bootNetOk H cfg U) ∗
         -- (#92 7607355847) the caller's link and row
         Lk.B ∗ (∀ γB : backend.BNames, Ir γB) ∗
@@ -573,7 +576,7 @@ theorem bootFirstS_holds (S : BtFData GF) (T : BtFWal GF)
   haveI : ReceiptBoundLe GF (2 ^ 60) := ⟨Hrb⟩
   subst hid hcs hdir
   have hnf : cfg.UnsafeNoFsync' = false := Hcok.2.2.2.2.2.2
-  iintro %Φ !> ⟨Hzap, Hfg, Hvoff, Hro, Hreg, Hl, Hw, Hhq, #Hs, #Hai, #Hu, #Hsh, #Hpm, Hdc, Hds, #Hic, #Hfo, #Htp, Hnet, HLB, HIr, Htok⟩
+  iintro %Φ !> ⟨Hzap, Hfg, Hvoff, Hro, Hreg, Hl, Hw, Hhq, #Hs, #Hai, #Hu, #Hsh, #Hpm, Hdc, Hds, #Hic, %hfo, #Hfo, #Htp, Hnet, HLB, HIr, Htok⟩
     HΦ
   icases Hdc with ⟨%d, %hpend, #Htie, Hdc⟩
   -- (#92 7607355847) code's WAL witness, with the member's fact and the store, lent to the snapshot step (`hSS`)
@@ -697,7 +700,7 @@ theorem bootFirstS_holds (S : BtFData GF) (T : BtFWal GF)
       (S.Qo0 cfg dc cl g γt d')) $$ []
   · iintro %d'
     iapply bootSyncLaw_self
-  ihave Hop := hS.hOpen cfg dc cl g γt fo hdd hnf $$ Hfo
+  ihave Hop := hS.hOpen cfg dc cl g γt fo hdd hnf hfo.1 hfo.2 $$ Hfo
   ihave HK : btfKit S a X γw γk γhw γhw2 γnm γds γtw dc cl g d $$ [Hhq]
   · unfold btfKit
     iframe Hu Hsh Hhq Hs Hai Hpm Htie

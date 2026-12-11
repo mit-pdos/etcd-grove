@@ -244,7 +244,9 @@ theorem specCaseComp_lentFresh (L : GooseLocalGS etcdDistGF)
     ihave #Hic := bootIcLaw_atI _ _ (fun i0 => (S.mf cfg N.c (cl.at N.γkb) n.g γt fo).at i0) Ir $$ Hic
     wp_apply Htr $$ [Htok' Hleft' Hw' Hsa' Hd' Hra HLB HIr] as %b %err Hpost
     · rw [hPm]
+      have hfo : fo.IC = (cl.at N.γkb).IC ∧ fo.Out = (cl.at N.γkb).Out := ⟨hfoI, hfoO⟩
       iframe; iframe Hzlg Hro Hai Hcu Hsh Hpmx Hds Htp Hws Hic Hfo
+      iframe %hfo
       isplitr
       · iexact Hfg'
       isplitr
