@@ -99,7 +99,7 @@ abbrev NewServer.specFresh [sem : go.Semantics] [package_sem : go_etcd_io.etcd.s
         "#Hvoff" ∷ ⌜EtcdVerifyOff (GF := GF)⌝ ∗
         "#Hcfgro" ∷ bootCfgRO cfg U ∗ "Hrauth" ∷ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
         -- `codeFresh`'s pieces (FIX's shape)
-        "Hws" ∷ (R.FW L).isWalStoreU γw ∗ "Hds" ∷ (R.FD L).isDataStoreU γd ∗
+        "Hws" ∷ (R.FW L).walProbeU γw ∗ "Hds" ∷ (R.FD L).isDataStoreU γd ∗
         "#Hmi" ∷ memberInvU R.K (RHf R L γp γs) (R.WH L γw) R.cl R.id γw γd γc γt γma ∗
         "Hbpre" ∷ bootPreU γd γc d ∗
                 "#Hcell" ∷ freshCell R L γw γd γma γh γp γcl γs ∗ "Hth" ∷ token (GF := GF) γh ∗
@@ -162,7 +162,7 @@ abbrev bootFreshK.law (L : GooseLocalGS GF) : Prop :=
   memBoot γ.boot = bootGo.memMap U cfg.InitialClusterToken' → bootGo.membersOk cfg U →
   letI : MemStorReg GF := ⟨γ.reg⟩
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ threadTok ∗
-      (∃ H : http.HttpNet GF, bootNetOk H cfg U) ∗ (R.FW L).isWalStoreU γw ∗ (R.FD L).isDataStoreU γd ∗
+      (∃ H : http.HttpNet GF, bootNetOk H cfg U) ∗ (R.FW L).walProbeU γw ∗ (R.FD L).isDataStoreU γd ∗
       memberInvU R.K (RHf (G := hG.goose_globalGS) R L γp γs) (R.WH L γw) R.cl R.id γw γd γc γt γa ∗ bootPreU γd γc d0 ∗
       ⌜bootCfgOk cfg ∧ bootCfgFresh cfg U ∧ N + 7 + bootWB ≤ backend.wbInit ∧ storage.dbOpensOk⌝ ∗
       zapLoggerOk cfg.Logger' ∗

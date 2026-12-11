@@ -404,7 +404,7 @@ theorem NewServer.wp_proofFreshCore
         "#Hfg" ∷ isFeatureGate cfg.ServerFeatureGate' ∗
         "#Hlcp" ∷ featureIs cfg.ServerFeatureGate' go!"LeaseCheckpoint" false ∗
         -- (G2) `codeFresh`'s pieces (the unborn stores, the member invariant, the boot share, the fresh cell, the code's tokens)
-        "Hws" ∷ (R.FW L).isWalStoreU γw ∗ "Hds" ∷ (R.FD L).isDataStoreU γds ∗
+        "Hws" ∷ (R.FW L).walProbeU γw ∗ "Hds" ∷ (R.FD L).isDataStoreU γds ∗
         "#Hmi" ∷ Perennial.EtcdGrove.etcd_dist.Skel.memberInvU R.K
           (Perennial.EtcdGrove.etcd_dist.Skel.RHf (G := hG.goose_globalGS) R L γp γst) (R.WH L γw) R.cl R.id γw γds γc γmt γma ∗
         "Hbpre" ∷ Perennial.EtcdGrove.etcd_dist.Skel.bootPreU γds γc dd0 ∗
