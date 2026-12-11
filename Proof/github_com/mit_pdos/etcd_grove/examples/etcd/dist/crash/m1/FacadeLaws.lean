@@ -99,6 +99,28 @@ theorem facadeL_dataPfx :
   icases Hs with ⟨-, -, Hp, -⟩
   iexact Hp
 
+/-- **`builtC.law`** (L8, the lead's ruling): `R.BuiltC` is `builtCF` at the generation's heap. -/
+theorem facadeL_builtC :
+    builtC.law (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)) := by
+  intro L srv ρ E₀ lg γn idm lm γl
+  simp only [ImgR.bootOnly, ImgR.ofParts, memberParts]
+  exact .rfl
+
+/-- **G2b, the member's snapshot location from the rows** (I-S; the lead's revised text of 2026-12-11,
+`∀ L, R.rows L ⊢ ⌜γ.snapLoc id = some γsd⌝`): the rows say `snapLoc id` is defined (`memberRowsD`, from the start's
+share, `etcdstart.memberSlice`), and the data names' `γsd` is its value. -/
+theorem facadeL_rowsSnap : ∀ L : GooseLocalGS etcdDistGF,
+    (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).rows L ⊢
+      ⌜(memberClD c d bl).γ.snapLoc (memberIdD d i) = some (memberDataNU c d bl i).γsd⌝ := by
+  intro L
+  simp only [ImgR.bootOnly, ImgR.ofParts]
+  iintro H
+  iunfold memberRowsD at H
+  icases H with ⟨-, %h, -⟩
+  ipureintro
+  obtain ⟨⟨γd, hγ⟩, -⟩ := h
+  simp only [memberDataNU, hγ, Option.getD_some]
+
 end laws
 
 end Skel

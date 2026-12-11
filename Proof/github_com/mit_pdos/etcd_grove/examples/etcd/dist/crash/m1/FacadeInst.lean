@@ -74,9 +74,6 @@ structure MemberExtra (GF : BundledGFunctors) where
   CodeWF : GooseLocalGS GF → GName → Loc → IProp GF
   CodeDF : GooseLocalGS GF → GName → Loc → IProp GF
   PreR : GooseLocalGS GF → GName → IProp GF
-  /-- The WAL's unlent evidence (`ImgR.U`, c''): the WAL store's to realize (its lend token). -/
-  U : GooseLocalGS GF → GName → IProp GF
-  BuiltC : GooseLocalGS GF → Loc → ReqNames → apply.AEnv GF → Loc → NetNames GF → w64 → lease.Mode → GName → IProp GF
 
 
 /-- **The member's configuration** (`ImgR.cfgOk`; WAL r3's finding, 2026-12-11): its data directory and its dedicated
@@ -106,8 +103,9 @@ def memberParts (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Na
   PreW := WalU.PreW
   PreD := PreDU
   PreR := X.PreR
-  U := X.U
-  BuiltC := X.BuiltC
+  U := fun L γw => letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩; WalU.walUnlentU γw
+  BuiltC := fun L srv ρ E₀ lg γn idm lm γl =>
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩; builtCF srv ρ E₀ lg γn idm lm γl
   cfgOk := memberCfgOk (memberDataDir (memberNameD d i))
   dataNamesOk := fun cl N img' γsd =>
     cl = (memberClD c d bl).γ.cl ∧ N = 2 ^ 48 - 1 ∧ img' = img ∧ γsd = (memberDataNU c d bl i).γsd
@@ -172,6 +170,7 @@ theorem facadeI_crashU :
         ((ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).FD L).dataInvU γd -∗
         (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).PreW L γw -∗
         (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).PreD L γd -∗
+        (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).U L γw -∗
         walAbsU γw (1 : Qp).half w -∗ dataAbsU γd q dd -∗ £ 4 -∗
         crashed (hC := L.goose_crashGS) -∗
         Fs.crashRest etcdCQ (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' -∗
@@ -188,10 +187,10 @@ theorem facadeI_crashU :
   subst lc lc'
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, ⟨fl, lctx, nh, gs, th, cr⟩⟩
   simp only [ImgR.bootOnly, ImgR.ofParts, memberParts, WalU.FW, FDU, WalU.PreW, WalU.RestW]
-  iintro Hwi Hdi Hpw Hpd Hw Hda Hlc #Hcr Hrest Hic #Hos
+  iintro Hwi Hdi Hpw Hpd HU Hw Hda Hlc #Hcr Hrest Hic #Hos
   imod walData_crashU dataCrashCoreU_holds (memberClD c d bl).γ.cl (memberWalLoc (memberNameD d i))
       (memberDataNU c d bl i) img rfl etcd_theFs ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩ V' γw γd q w dd
-      $$ Hwi Hdi Hpw Hpd Hw Hda Hlc Hcr Hrest Hic Hos with ⟨%w', %d', %h, Hwr, Hdr⟩
+      $$ Hwi Hdi Hpw HU Hpd Hw Hda Hlc Hcr Hrest Hic Hos with ⟨%w', %d', %h, Hwr, Hdr⟩
   icases walRestW_hist (hG := ⟨G, ⟨fl', lctx, nh', gs', th', cr'⟩⟩) (memberWalLoc (memberNameD d i))
       (memberClD c d bl).γ.cl w' $$ Hwr with ⟨%hh, Hwr⟩
   imodintro
@@ -232,10 +231,10 @@ theorem facadeI_crashR :
   subst lc lc'
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, ⟨fl, lctx, nh, gs, th, cr⟩⟩
   simp only [ImgR.bootOnly, ImgR.ofParts, memberParts, WalU.FW, FDU, WalU.PreW, WalU.RestW]
-  iintro Hwi Hdi Hpw Hpd Hwh - Hda Hlc #Hcr Hrest Hic #Hos
+  iintro Hwi Hdi Hpw Hpd Hwh HU Hda Hlc #Hcr Hrest Hic #Hos
   imod walData_crashR dataCrashCoreU_holds (memberClD c d bl).γ.cl (memberWalLoc (memberNameD d i))
       (memberDataNU c d bl i) img rfl etcd_theFs ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩ V' γw γd q dd
-      $$ Hwi Hdi Hpw Hpd Hwh Hda Hlc Hcr Hrest Hic Hos with ⟨%md, %d', %h, Hwr, Hdr⟩
+      $$ Hwi Hdi Hpw HU Hpd Hwh Hda Hlc Hcr Hrest Hic Hos with ⟨%md, %d', %h, Hwr, Hdr⟩
   imodintro
   iexists md, d'
   isplitr
