@@ -107,7 +107,7 @@ abbrev s0P (C : MemberCl) (id : w64) (cl : DataCl etcdDistGF)
       SrvRaft → w64 → Nat → (w64 → List GoString) → DirImage → IProp etcdDistGF)
     (BtF : GooseLocalGS etcdDistGF → IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs →
       SrvRaft → w64 → Nat → (w64 → List GoString) → List (List w8) → IProp etcdDistGF) : CompP etcdDistGF :=
-  compPK cl walA id dd rows Bt BtF (s0SrvK C id walA) (s0SW C id walA) (s0SW C id walA)
+  compPK C cl walA id dd rows Bt BtF (s0SrvK C id walA) (s0SW C id walA) (s0SW C id walA)
 
 /-- **The slot opened at the crash**: the keep's token and the generation's `crashed` give the arms; the slot is
 closed on its crashed side. -/
@@ -240,7 +240,7 @@ theorem s0_memBootFK (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Serv
       SrvRaft → w64 → Nat → (w64 → List GoString) → List (List w8) → IProp etcdDistGF) :
     memBootFK.law C cfg id (s0P C id cl walA dd rows Bt BtF) :=
   memBootFK_compPK C cfg id cl walA dd rows Bt BtF (s0SrvK C id walA) (s0SW C id walA) (s0SW C id walA)
-    (s0_compSWAlloc C id walA)
+    (s0_compSWAlloc C id walA) (fun L N n => s0SrvK_persistent C id walA L N n)
 
 /-- **The slot allocated at a restart's arm (ii)** (`memBootR.law`'s slot half): raft's state given to the code
 (`compRestI`'s), its crash token, and arm (ii)'s WAL side (not opened: the tie at the boot's read history, the

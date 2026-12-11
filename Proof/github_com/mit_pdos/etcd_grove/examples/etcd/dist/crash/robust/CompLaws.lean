@@ -397,11 +397,12 @@ disjunct less the area's crash token, which the boot gives the WAL store, and th
 code's WAL witness at the fresh phase before `Create` (`walRWF … none`: its half of the store's abstract state and of
 the handle's one-shot) and the data store's client side `dataCodeF`. Not `raftState init` nor the snapshot map (P-C6
 point 2: they stay in `memberInvR`'s not-born arm; `newRaftNode` opens it). Owned by whoever instantiates the custody
-(proving-2's `compK`). -/
+(proving-2's `compK`). (#92 7607355847, P1) It also takes the two stores, the WAL area and the member invariant at
+`n`, persistent, which the custody's `.fresh` arm now names (`compKCtx`). -/
 abbrev memBootFK.law (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
     (P : CompP etcdDistGF) : Prop :=
   ∀ (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF) (ρ : ReqNames) (r : GName) (w : WalAbs)
-    (d : DataAbs),
+    (d : DataAbs) (γt γtw γtm : GName),
     N.c.dd = cfg.DataDir' → memberNmOk C.γk ρ → ρ.rd.raft = ⟨{ C.γ with reg := r }, [], W64 0⟩ →
     ρ.rd.kv.au = false → d.pend = none →
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
@@ -423,7 +424,14 @@ abbrev memBootFK.law (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Serv
       -- beside the member invariant; `compSWAlloc.law` puts it in arm (iii))
       ghostVar n.γrl (1 : Qp) false -∗
       -- (S0a) a credit for the slot's allocation (`compSWAlloc.law`'s; `I_comp_boot_fresh` has `£ 4`)
-      £ 1
+      £ 1 -∗
+      -- (#92 7607355847, P1) the stores, the WAL area and the member invariant at `n`, persistent (the boot's `keep`
+      -- names them), for the custody's `.fresh` arm (`compK`'s `compKCtx`)
+      Perennial.EtcdGrove.Robust.isDataStore N.c P.cl n.g γt -∗
+      Perennial.EtcdGrove.Robust.walStore (L := atCtx L) Perennial.EtcdGrove.Robust.walStoreN n.γw
+        (fun w' => iprop(walRepR n.a n.γk n.γhw n.γhw2 n.γnm n.γds w' ∗ compWalLife N.γwf n.γbn n.γpn n.g.γwt w')) (token (GF := etcdDistGF) γtw) -∗
+      Perennial.EtcdGrove.Robust.walAreaInv n.a -∗
+      memberInvR (compX C id N.c n.g n.γrl) P.cl.C N.γwf N.c.γf γtm n.γnm n.γhw n.γds
       ={⊤ \ ↑memberRobustN}=∗
       ∃ γs : GName, P.srvK L N { n with γs := γs } ∗ token (GF := etcdDistGF) γs ∗
         P.dirC L N { n with γs := γs } ρ (.fresh C.ctxs))
@@ -614,8 +622,14 @@ theorem I_comp_boot_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
   let n0 : CompRN etcdDistGF := ⟨a, γw, γk, γhw, γhw2, γnm, γds, o0, g, γw, γbn, γpn, γrl⟩
   -- (S0a) the slot allocation's credit, from the boot's £ 4
   icases (lc_split (n := 1) (m := 3)).1 $$ Hlc4 with ⟨Hl1, -⟩
-  imod (hMF L N n0 ρ γm w d hdd hρ.1 hρ.2.1 hρ.2.2 hpend) $$ Htie' Hak Hnb Hnv Hreg Hrw Hdc Hub Hhq Hhq2 Hrl Hl1
+  ihave #Hmi' : memberInvR (compX C id N.c n0.g n0.γrl) P.cl.C N.γwf N.c.γf γtm n0.γnm n0.γhw n0.γds $$ [Hmi]
+  · iExactEq Hmi; rfl
+  imod (hMF L N n0 ρ γm w d γt γtw γtm hdd hρ.1 hρ.2.1 hρ.2.2 hpend) $$ Htie' Hak Hnb Hnv Hreg Hrw Hdc Hub Hhq Hhq2
+      Hrl Hl1 [] [] [] Hmi'
     with ⟨%γs, Hsk, Hts, Hdir⟩
+  · iExactEq Hdst; rfl
+  · iExactEq Hws; rfl
+  · iExactEq Hai; rfl
   -- (7) code and keep
   imodintro
   iframe Hnc
@@ -652,7 +666,8 @@ theorem I_comp_boot_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
       iright
       iframe Hpi Hnbg
       ipureintro; exact hpok
-    iframe Htw Hmi Htm Hsk Hts
+    iframe Htw Htm Hsk Hts
+    iExactEq Hmi'; rfl
 
 /-- (2) boot's `.image w` arm: `RestartComp.lean`'s `I_comp_boot_image_X` at `compRP`, over its three restart laws
 (M4-A's WAL store allocation, M4-B's data store's, the member's boot at an image). -/
