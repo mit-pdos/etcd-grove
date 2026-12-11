@@ -140,8 +140,9 @@ theorem kbRenQ_recTake (KBc : Data → Data → IProp GF) (idx : Data → Nat) (
     (h : idx Dn ≤ idx Ds) :
     kbRenQ KBc idx Q Ds ∗ KBc Dn Dn ∗ Q (idx Dn) ⊢ |==> KBc Dn Ds ∗ Q (idx Ds) := by
   iintro ⟨#Hm, HK, Hq⟩
-  unfold kbRenQ
-  imod Hm $$ %Dn %Dn %(idx Dn) %h HK Hq with ⟨HK, Hq⟩
+  iunfold kbRenQ at Hm
+  ihave H := Hm $$ %Dn %Dn %(idx Dn) %h HK Hq
+  imod H with ⟨HK, Hq⟩
   rw [Nat.max_eq_right h]
   simp only [ite_self]
   imodintro
@@ -176,6 +177,10 @@ def dataKBRevQ (cl : DataCl etcdDistGF) (Q : Nat → IProp etcdDistGF) (D : back
   iprop(□ ∀ (j : w64) (Dj : backend.Data), ⌜uint.Z i < uint.Z j ∧ uint.Z b < uint.Z j⌝ -∗ cl.imgC j Dj -∗
     bkImage.kbRenQ cl.KBc cl.idx Q Dj)
 
+instance dataKBRevQ_persistent (cl : DataCl etcdDistGF) (Q : Nat → IProp etcdDistGF) (D : backend.Data) (i b : w64) :
+    Persistent (dataKBRevQ cl Q D i b) := by
+  unfold dataKBRevQ; infer_instance
+
 /-- The run's key at the stores' names, unfolded. -/
 abbrev m5κ (C : MemberCl) (n : CompRN etcdDistGF) : bkImage.SrvCKey :=
   ((C.γ.cl, C.γ.boot), n.ρo, n.γq, n.γpf, n.γph)
@@ -192,7 +197,9 @@ theorem m5KBRevQ (L0 : GooseLocalGS etcdDistGF) (C : MemberCl) (N : CompN) (n : 
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L0⟩
   iintro #HR
   unfold dataKBRevQ
-  iintro !> %j %Dj %hj #Hc
+  iintro !> %j %Dj %hj Hc
+  ihave #Hc : srvImageM C.γ j Dj $$ [Hc]
+  · iexact Hc
   have hj0 : j ≠ W64 0 := by
     intro h; have h1 := hj.1; rw [h] at h1; word
   ihave %hrec := dataImgRec_of_srvImageM (m5Key (m5Cl L0 C) C N n) C.γ (fun _ _ => rfl) (m5Cl_idx L0 C) j Dj hj0
@@ -222,8 +229,9 @@ theorem m5KBRevQ_take (L0 : GooseLocalGS etcdDistGF) (C : MemberCl) (N : CompN) 
   iintro ⟨#Hr, Hi, HK, Hq⟩
   unfold dataKBRevQ
   ihave #Hm := Hr $$ %j %Dj %hj Hi
-  unfold bkImage.kbRenQ
-  imod Hm $$ %Dl %Dn %x %hn HK Hq with ⟨HK, Hq⟩
+  iunfold bkImage.kbRenQ at Hm
+  ihave H := Hm $$ %Dl %Dn %x %hn HK Hq
+  imod H with ⟨HK, Hq⟩
   have hm : max x ((m5Key (m5Cl L0 C) C N n).idx Dj) = (m5Cl L0 C).idx Dj := Nat.max_eq_right (Nat.le_of_lt hx)
   rw [hm]
   imodintro
