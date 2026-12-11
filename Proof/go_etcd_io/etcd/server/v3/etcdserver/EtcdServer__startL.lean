@@ -9,6 +9,7 @@ module
 
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.CtxLaws
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__startL
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__start
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__runL
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Logger
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__MemberID
