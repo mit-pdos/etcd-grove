@@ -41,11 +41,11 @@ variable [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 
 /-- **Code's side at the open's input, at code's row state `x`** (`dataCodeFo` with `x` free, so that the open's rows
-can be stated at the row `γdr` names). -/
+can be stated at the row `γdr` names; D30, #92 7611183093: some share of the call permission). -/
 def dataCodeFoR (c : DataN) (g : DataG) (d : DataAbs) (x : Fs.Ino × DirCl × DataSub × backend.Data) : IProp GF :=
   iprop(ghostVar g.γa (1 : Qp).half d ∗
     ∃ (jd J i0 : Fs.Ino), dataView g (.first, J, i0) ∗ Fs.osPathS c.R c.dd (DFrac.own 1) jd ∗
-      Fs.osCallPerm (Fs.callKey c.R c.dd) 1 ∗ dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Fs.Ino) ∗
+      (∃ q : Qp, Fs.osCallPerm (Fs.callKey c.R c.dd) q) ∗ dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Fs.Ino) ∗
       ⌜x.1 = jd⌝ ∗ ghostVar g.γdr (1 : Qp).half x)
 
 /-- **The open's input** (the instance's `S.Fx`), at the data state `d`: the store, code's side at `first` at its row
@@ -60,11 +60,11 @@ def btfFxR (R : DataN → Fs.Ino × DirCl × DataSub × backend.Data → DataAbs
     (∃ (X : WalAbs → IProp GF) (γnm γhw γds : GName), memberInvX X cl dc g γnm γhw γds) ∗
     ∃ γk : GName, dataPin g.γps γk)
 
-/-- Code's side after the snapshot step, at its row state, is the open's (touch-only and code's claims dropped). -/
+/-- Code's side after the snapshot step, at its row state, is the open's (touch-only dropped). -/
 theorem dataCodeFx_oR (c : DataN) (g : DataG) (d : DataAbs) (x : Fs.Ino × DirCl × DataSub × backend.Data) :
-    dataCodeFx (GF := GF) c g d x ⊢ dataCodeFoR (GF := GF) c g d x := by
-  unfold dataCodeFx dataCodeFoR
-  iintro ⟨Ha, %jd, %J, %i0, Hv, Hp, Hc, Hk, %hx, Hr, -⟩
+    dataCodeFx0 (GF := GF) c g d x ⊢ dataCodeFoR (GF := GF) c g d x := by
+  unfold dataCodeFx0 dataCodeFoR
+  iintro ⟨Ha, %jd, %J, %i0, Hv, Hp, Hc, Hk, %hx, Hr⟩
   iframe Ha
   iexists jd, J, i0
   iframe Hv Hp Hc Hk Hr

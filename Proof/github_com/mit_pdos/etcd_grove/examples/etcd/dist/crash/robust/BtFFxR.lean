@@ -67,7 +67,7 @@ theorem btfFxR_close (R : DataN → Ino × DirCl × DataSub × backend.Data → 
     (d : DataAbs) (jd J0 i0 : Ino) (x' : Ino × DirCl × DataSub × backend.Data) (hpn : d.pend = none)
     (hxj : x'.1 = jd) :
     isDataStore dc cl g γt ∗ ghostVar g.γa (1 : Qp).half { d with db := none } ∗ dataView g (.first, J0, i0) ∗
-        osPathS dc.R dc.dd (DFrac.own 1) jd ∗ osCallPerm (callKey dc.R dc.dd) 1 ∗
+        osPathS dc.R dc.dd (DFrac.own 1) jd ∗ (∃ q : Qp, osCallPerm (callKey dc.R dc.dd) q) ∗
         dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗ ghostVar g.γdr (1 : Qp).half x' ∗
         R dc x' { d with db := none } ∗
         (∃ (X : WalAbs → IProp GF) (γnm γhw γds : GName), memberInvX X cl dc g γnm γhw γds) ∗
@@ -206,8 +206,8 @@ theorem dataRemoveF_holdsR [go.BasicIntoValInj] (S : BtFData GF) (T : BtFWal GF)
   obtain ⟨hpn, jm, cm, J, h, hx⟩ := hp
   icases hRm dc x d jm cm J h hx $$ HR0 with ⟨%dq, %qc, %hf, #Hos, #Hsi, HpJ, Hperm, Hn, Hback⟩
   obtain ⟨hfit, hdbf⟩ := hf
-  iunfold dataCodeFx at Hcx
-  icases Hcx with ⟨Ha, %jd, %J0, %i0, Hv, HpD, HcD, Hγk, %hxj, Hx, -⟩
+  iunfold dataCodeFx0 at Hcx
+  icases Hcx with ⟨Ha, %jd, %J0, %i0, Hv, HpD, HcD, Hγk, %hxj, Hx⟩
   icases hL cfg a (compWalLife γwf g.γbn g.γpn g.γwt) γw γk γhw γhw2 γnm γds γtw hadir hwd $$ Hwu
     with ⟨%w, Hw, %hwk, HwBack⟩
   obtain ⟨k, hk, hnp⟩ : ∃ k : WalFresh, w.fresh? = some k ∧ ∀ md, k ≠ .pending md := by

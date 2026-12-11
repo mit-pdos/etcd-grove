@@ -87,11 +87,13 @@ theorem memberInvXs_x (X : WalAbs → IProp GF) (cl : DataCl GF) (dc : DataN) (g
 def btfD0 (d : DataAbs) : backend.Data := d.db.getD ∅
 
 /-- ((iii), H7-d11 2026-12-09) **Code's side at the open's input**: `dataCodeF` without `dataJsTouchOnly` (the removal's
-commit logs the unlink of `member/snap/db`, which touch-only excludes; nothing from the open's input on uses it). -/
+commit logs the unlink of `member/snap/db`, which touch-only excludes; nothing from the open's input on uses it).
+(D30, #92 7611183093) Some share of the data directory's call permission, not the whole: `dataHalfKA` (code's after the
+snapshot step) holds another. -/
 def dataCodeFo (c : DataN) (g : DataG) (d : DataAbs) : IProp GF :=
   iprop(ghostVar g.γa (1 : Qp).half d ∗
     ∃ (jd J i0 : Fs.Ino), dataView g (.first, J, i0) ∗ Fs.osPathS c.R c.dd (DFrac.own 1) jd ∗
-      Fs.osCallPerm (Fs.callKey c.R c.dd) 1 ∗ dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Fs.Ino) ∗
+      (∃ q : Qp, Fs.osCallPerm (Fs.callKey c.R c.dd) q) ∗ dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Fs.Ino) ∗
       ∃ x : Fs.Ino × DirCl × DataSub × backend.Data, ⌜x.1 = jd⌝ ∗ ghostVar g.γdr (1 : Qp).half x)
 
 /-- **The open's input** (`S.Fx`), at the data state `d`: the store, code's side at `first` (`dataCodeFo`), nothing
@@ -103,12 +105,33 @@ def btfFx (R : DataN → DataAbs → IProp GF) (dc : DataN) (cl : DataCl GF) (g 
     ⌜d.pend = none ∧ (d.db = none ∨ ∃ D, d.db = some D ∧ bkImage.bkPreImage D)⌝ ∗ R dc d ∗
     ∃ γk : GName, dataPin g.γps γk)
 
+/-- (D30, #92 7611183093) **Code's side after the snapshot step, at its row state `x`**: `dataCodeFx` without code's
+halves of the directories' claims (`dataRowC`: after the snapshot step they are `dataHalfKA`'s, `bootFirstG.snap.law`'s
+post) and at some share of the data directory's call permission (`dataHalfKA` holds another). -/
+def dataCodeFx0 (c : DataN) (g : DataG) (d : DataAbs) (x : Fs.Ino × DirCl × DataSub × backend.Data) : IProp GF :=
+  iprop(ghostVar g.γa (1 : Qp).half d ∗
+    ∃ (jd J i0 : Fs.Ino), dataView g (.first, J, i0) ∗ Fs.osPathS c.R c.dd (DFrac.own 1) jd ∗
+      (∃ q : Qp, Fs.osCallPerm (Fs.callKey c.R c.dd) q) ∗ dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Fs.Ino) ∗
+      ⌜dataJsTouchOnly x ∧ x.1 = jd⌝ ∗ ghostVar g.γdr (1 : Qp).half x)
+
+/-- `dataCodeFx` splits into `dataCodeFx0` and code's halves of the claims (`dataRowC`). -/
+theorem dataCodeFx_x0 (c : DataN) (g : DataG) (d : DataAbs) (x : Fs.Ino × DirCl × DataSub × backend.Data) :
+    dataCodeFx (GF := GF) c g d x ⊢ dataCodeFx0 (GF := GF) c g d x ∗ dataRowC x := by
+  unfold dataCodeFx dataCodeFx0
+  iintro ⟨Ha, %jd, %J, %i0, Hv, Hp, Hc, Hk, %hx, Hr, Hrc⟩
+  iframe Hrc Ha
+  iexists jd, J, i0
+  iframe Hv Hp Hk Hr
+  isplitl [Hc]
+  · iexists 1; iexact Hc
+  ipureintro; exact hx
+
 /-- ((P), H7-d11 2026-12-09) **The backend file's side after the snapshot step** (`S.Fx0`): the store, code's side at
 `first` at its row state `x` (`dataCodeFx`), nothing pending, the row past `member/snap`'s creation, and code's rows
 `R0` at `x`. -/
 def btfFx0 (R0 : DataN → Fs.Ino × DirCl × DataSub × backend.Data → DataAbs → IProp GF) (dc : DataN) (cl : DataCl GF)
     (g : DataG) (γt : GName) (d : DataAbs) : IProp GF :=
-  iprop(isDataStore dc cl g γt ∗ ∃ x : Fs.Ino × DirCl × DataSub × backend.Data, dataCodeFx dc g d x ∗
+  iprop(isDataStore dc cl g γt ∗ ∃ x : Fs.Ino × DirCl × DataSub × backend.Data, dataCodeFx0 dc g d x ∗
     ⌜d.pend = none ∧ ∃ (jm : Fs.Ino) (cm : DirCl) (J : Fs.Ino) (h : Fs.NamesH), x.2.2.1 = some (jm, cm, some (J, h))⌝ ∗
     R0 dc x d ∗ ∃ γk : GName, dataPin g.γps γk)
 
@@ -184,9 +207,9 @@ theorem btfKeep_lit : btfKeep.law (GF := GF) btfR0lit btfRlit := by
   iexact H
 
 theorem dataCodeFx_o (c : DataN) (g : DataG) (d : DataAbs) (x : Fs.Ino × DirCl × DataSub × backend.Data) :
-    dataCodeFx (GF := GF) c g d x ⊢ dataCodeFo (GF := GF) c g d := by
-  unfold dataCodeFx dataCodeFo
-  iintro ⟨Ha, %jd, %J, %i0, Hv, Hp, Hc, Hk, %hx, Hr, -⟩
+    dataCodeFx0 (GF := GF) c g d x ⊢ dataCodeFo (GF := GF) c g d := by
+  unfold dataCodeFx0 dataCodeFo
+  iintro ⟨Ha, %jd, %J, %i0, Hv, Hp, Hc, Hk, %hx, Hr⟩
   iframe Ha
   iexists jd, J, i0
   iframe Hv Hp Hc Hk
@@ -1531,7 +1554,7 @@ theorem btfFx_close (R : DataN → DataAbs → IProp GF) (dc : DataN) (cl : Data
     (d : DataAbs) (jd J0 i0 : Ino) (x' : Ino × DirCl × DataSub × backend.Data) (hpn : d.pend = none)
     (hxj : x'.1 = jd) :
     isDataStore dc cl g γt ∗ ghostVar g.γa (1 : Qp).half { d with db := none } ∗ dataView g (.first, J0, i0) ∗
-        osPathS dc.R dc.dd (DFrac.own 1) jd ∗ osCallPerm (callKey dc.R dc.dd) 1 ∗
+        osPathS dc.R dc.dd (DFrac.own 1) jd ∗ (∃ q : Qp, osCallPerm (callKey dc.R dc.dd) q) ∗
         dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗ ghostVar g.γdr (1 : Qp).half x' ∗
         R dc { d with db := none } ∗ (∃ γp : GName, dataPin g.γps γp) ⊢
       ∃ d' : DataAbs, ⌜d'.db = none⌝ ∗ btfFx R dc cl g γt d' := by
@@ -1594,8 +1617,8 @@ theorem dataRemoveF_holds [go.BasicIntoValInj] (S : BtFData GF) (T : BtFWal GF)
   obtain ⟨hpn, jm, cm, J, h, hx⟩ := hp
   icases hRm dc x d jm cm J h hx $$ HR0 with ⟨%dq, %qc, %hf, #Hos, #Hsi, HpJ, Hperm, Hn, Hback⟩
   obtain ⟨hfit, hdbf⟩ := hf
-  iunfold dataCodeFx at Hcx
-  icases Hcx with ⟨Ha, %jd, %J0, %i0, Hv, HpD, HcD, Hγk, %hxj, Hx, -⟩
+  iunfold dataCodeFx0 at Hcx
+  icases Hcx with ⟨Ha, %jd, %J0, %i0, Hv, HpD, HcD, Hγk, %hxj, Hx⟩
   icases hL cfg a (compWalLife γwf g.γbn g.γpn g.γwt) γw γk γhw γhw2 γnm γds γtw hadir hwd $$ Hwu
     with ⟨%w, Hw, %hwk, HwBack⟩
   obtain ⟨k, hk, hnp⟩ : ∃ k : WalFresh, w.fresh? = some k ∧ ∀ md, k ≠ .pending md := by
