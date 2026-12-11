@@ -104,7 +104,8 @@ variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 /-- **The families `ImgR` takes from the other groups** (the integration point; the maps' `K` is fixed,
 `skelK` of the member's cluster, `skel/Maps.lean`): the WAL's `RestW`,
 `FW`, `PreW`; the data's `RestD`, `FD`, `PreD`; raft's handover `RH`, `ProtoX`; the code's `Code*`; `RecRel`; the
-protocol state at an image `ProtoI`. (`ImgR.bootOnly` replaces `RecRel`, `ProtoX` and the image cases.) -/
+protocol state at an image `ProtoI`; the WAL's snapshot records' certificates `SD` (I-S). (`ImgR.bootOnly` replaces
+`RecRel`, `ProtoX`, `SD` and the image cases.) -/
 structure ImgR.Parts (GF : BundledGFunctors) where
   RestW : GooseLocalGS GF → WalAbs → IProp GF
   RestD : GooseLocalGS GF → DA → IProp GF
@@ -126,6 +127,8 @@ structure ImgR.Parts (GF : BundledGFunctors) where
   BuiltC : GooseLocalGS GF → Loc → ReqNames → apply.AEnv GF → Loc → NetNames GF → w64 → lease.Mode → GName → IProp GF
   cfgOk : go_etcd_io.etcd.server.v3.config.ServerConfig → Prop
   dataNamesOk : GooseLocalGS GF → Cluster → Nat → (w64 → backend.Data → IProp GF) → GName → Prop
+  /-- The certificates of the WAL's snapshot records (`ImgR.SD`; I-S, C10's ruling (B)). -/
+  SD : GooseLocalGS GF → GName → Nat → IProp GF
 
 /-- **The realization from the parts, with the facade's own families** for member `i` (F1: `cl`, `id`; F2:
 `rows`; E1: `ProtoP` at `.fresh`; F4: `WH`). -/
@@ -157,6 +160,7 @@ def ImgR.ofParts (Q : ImgR.Parts GF) (c : ClusterNames) (d : Deployment) (bl : L
   BuiltC := Q.BuiltC
   cfgOk := Q.cfgOk
   dataNamesOk := Q.dataNamesOk
+  SD := Q.SD
   Run := fun L => runPartsD (hG := ⟨G, L⟩) c d bl i
   rows := fun _ => memberRowsD c d bl i
 

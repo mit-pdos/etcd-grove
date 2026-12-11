@@ -63,7 +63,7 @@ variable [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [go.BasicIntoValInj]
 
 /-- **The realization's families the stores and raft's lender do not give** (the code's handles, G2; the image cases,
-which `ImgR.bootOnly` replaces; `CodeR` at an image). -/
+which `ImgR.bootOnly` replaces; `CodeR` at an image; the live WAL's records' certificates `SD`). -/
 structure MemberExtra (GF : BundledGFunctors) where
   ProtoI : GooseLocalGS GF → Robust.DiskImage → IProp GF
   ProtoX : GooseLocalGS GF → Robust.WalAbs → IProp GF
@@ -73,6 +73,9 @@ structure MemberExtra (GF : BundledGFunctors) where
   CodeR : GooseLocalGS GF → Robust.MemberDur → IProp GF
   CodeWF : GooseLocalGS GF → GName → Loc → IProp GF
   CodeDF : GooseLocalGS GF → GName → Loc → IProp GF
+  /-- The certificates of the live WAL's snapshot records (`ImgR.SD`; I-S, C10's ruling (B)): the live keeps' crash
+  laws are stated at them, so they exist only after the handover at `Start`. -/
+  SD : GooseLocalGS GF → GName → Nat → IProp GF
 
 
 /-- **The member's configuration** (`ImgR.cfgOk`; WAL r3's finding, 2026-12-11): its data directory and its dedicated
@@ -122,6 +125,7 @@ def memberParts (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Na
   cfgOk := memberCfgOk (memberDataDir (memberNameD d i))
   dataNamesOk := fun L cl N img' γsd =>
     cl = (memberClD c d bl).γ.cl ∧ N = 2 ^ 48 - 1 ∧ img' = img L ∧ γsd = (memberDataNU c d bl i).γsd
+  SD := X.SD
 
 end inst
 
