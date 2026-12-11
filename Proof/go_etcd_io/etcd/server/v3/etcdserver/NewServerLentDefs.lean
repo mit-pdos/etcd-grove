@@ -37,6 +37,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.DataDir
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StopApi
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvBoot
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapRO
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapROL
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NodeStart
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvNodeStart
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootStore
@@ -75,8 +76,11 @@ custody (`compK`'s `.fresh` arm, `bootFirstS`) gives:
 - `Qk i0 h`: what `Qb i0 h` leaves once the lend is made (`NewServer.wp_proofLent`'s `Hlend`);
 - `RD`: the stop image's directory row (`srvStop.keepL`), what the snapshot directory's law leaves of code's halves
   `dataHalfK` (the plain start's `srvRestartDirs`);
-- `Qs i0 h`: what the snapshot directory's law leaves of `Qk i0 h` (the law takes the snapshot map `ghostMapAuth γd`
-  from `Qk`: at the comp custody `bootstrap` hands it over at its pin step, `compX_takeSnapMap`), in the post. -/
+- `Qs i0 h`: what the snapshot directory's law leaves of `Qk i0 h`, in the post;
+- `Rm`: the removal fact of the member's snapshot directory, which is the data store's (#92 7608668884 P17 route (A),
+  P21 7608881033: the store allocates the directory's invariant at its `Mkdir`, at the network's image certificate and
+  its own removal facts; at `compK`, `dataRmG N.c n.g`). The snapshot directory's law gives the store's open handle at
+  `Rm`, and the server's snapshot bundle names it (`srvSnapROL Rm`). -/
 structure NSLentKit (GF : BundledGFunctors) where
   Pb : IProp GF
   Qb : Fs.Ino → WalH GF → IProp GF
@@ -87,6 +91,7 @@ structure NSLentKit (GF : BundledGFunctors) where
   Qk : Fs.Ino → WalH GF → IProp GF
   RD : IProp GF
   Qs : Fs.Ino → WalH GF → IProp GF
+  Rm : w64 → IProp GF
 
 
 /-- **`bootstrap`'s contract at a lent first start** (persistent): `bootstrapContractF` with `wal.bootRes cfg` replaced
@@ -163,19 +168,36 @@ def srvSnapResM (t : Option Fs.Ino) (s : Loc) (E : apply.AEnv GF) (γA : ApplyNa
 theorem srvSnapResM_none (s : Loc) (E : apply.AEnv GF) (γA : ApplyNames) (cl : Cluster) :
     srvSnapRes (GF := GF) s E γA cl = srvSnapResM none s E γA cl := rfl
 
-/-- (D5) **`srvSnapBoot` at the mode tag `t`**. `srvSnapBoot` is `t = none` (`srvSnapBootM_none`). -/
-def srvSnapBootM (t : Option Fs.Ino) (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γA : ApplyNames) :
-    IProp GF :=
-  iprop(∃ γm : GName, srvSnapRO s ci E γr γm ∗ monoNatAuthOwn γm 1 0 ∗ srvSnapResM t s E γA γr.raft.raft.cl)
+/-- (P17, #92 7608668884 route (A)) **The snapshot path's persistent bundle at the mode tag `t`**: `srvSnapRO` at the
+server's removal counter `γm` at `none` (today's); at a crash-mode tag the member's snapshot directory is the data
+store's, at its removal facts `Rm` (`srvSnapROL Rm`, `SnapROL.lean`), which `NewServer.wp_proofLent` takes instead of
+allocating one. -/
+def srvSnapROT (t : Option Fs.Ino) (Rm : w64 → IProp GF) (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames)
+    (γm : GName) : IProp GF :=
+  match t with
+  | none => srvSnapRO s ci E γr γm
+  | some _ => srvSnapROL Rm s ci E γr
 
-theorem srvSnapBootM_none (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γA : ApplyNames) :
-    srvSnapBoot (GF := GF) s ci E γr γA = srvSnapBootM none s ci E γr γA := rfl
+instance srvSnapROT_persistent (t : Option Fs.Ino) (Rm : w64 → IProp GF) (s ci : Loc) (E : apply.AEnv GF)
+    (γr : ReadNames) (γm : GName) : Persistent (srvSnapROT (GF := GF) t Rm s ci E γr γm) := by
+  cases t <;> unfold srvSnapROT <;> infer_instance
+
+/-- (D5) **`srvSnapBoot` at the mode tag `t`**. `srvSnapBoot` is `t = none` (`srvSnapBootM_none`). (P17) The bundle
+at the tag, `srvSnapROT t Rm` (`Rm` is unused at `none`). -/
+def srvSnapBootM (t : Option Fs.Ino) (Rm : w64 → IProp GF) (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames)
+    (γA : ApplyNames) : IProp GF :=
+  iprop(∃ γm : GName, srvSnapROT t Rm s ci E γr γm ∗ monoNatAuthOwn γm 1 0 ∗ srvSnapResM t s E γA γr.raft.raft.cl)
+
+theorem srvSnapBootM_none (Rm : w64 → IProp GF) (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames)
+    (γA : ApplyNames) :
+    srvSnapBoot (GF := GF) s ci E γr γA = srvSnapBootM none Rm s ci E γr γA := rfl
 
 /-- (D5, D6) **The keep-mode built part at a lent first start** (`srvBuiltGK`'s rows, copied from `srvBuiltG` at
 `LW := rnWalTokLK`): the loop's token but for its WAL view (`Hloop` is `rnLoopTokPreK γn`: the view is the lender's,
 `rnFreshLendK`) and the snapshot path's rows at the backend's mode tag `t` (`Hsnapb` is `srvSnapBootM t`). At `t = none`
-and with the view it gives `srvBuiltGK` (`srvBuiltGL_none`). -/
-def srvBuiltGL (t : Option Fs.Ino) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
+and with the view it gives `srvBuiltGK` (`srvBuiltGL_none`). (P17) `Rm`: the snapshot directory's removal facts at a
+crash-mode tag (`srvSnapBootM t Rm`; unused at `none`). -/
+def srvBuiltGL (t : Option Fs.Ino) (Rm : w64 → IProp GF) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF)
     (b : GoInterface) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
     : IProp GF :=
@@ -256,21 +278,21 @@ def srvBuiltGL (t : Option Fs.Ino) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : 
     "Hua" ∷ srvUberRowM s E x₀ γ ρ.lw ∗
     "Hwtok" ∷ idWaitTok ρ.ids ∗
     -- (2026-10-26, D22 J1a) what the snapshot path takes of the construction (`SnapRO.lean`)
-    "Hsnapb" ∷ srvSnapBootM t s ci E γr γ)
+    "Hsnapb" ∷ srvSnapBootM t Rm s ci E γr γ)
 
 /-- (D6) **`srvBuiltGL` at the plain tag, with the loop's WAL view, is `srvBuiltGK`**: the lent built part is the
 keep-mode one with the view set aside (`rnLoopTok_of_preK`). -/
-theorem srvBuiltGL_none (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
+theorem srvBuiltGL_none (Rm : w64 → IProp GF) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF)
     (b : GoInterface) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat) :
-    srvBuiltGL (GF := GF) none s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N ∗ rnWalViewK γn.walK (walView0, none) ⊢
+    srvBuiltGL (GF := GF) none Rm s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N ∗ rnWalViewK γn.walK (walView0, none) ⊢
       srvBuiltGK s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N := by
   unfold srvBuiltGL srvBuiltGK srvBuiltG
   iintro ⟨H, Hv⟩
   iNamed H
   ihave Hloop := rnLoopTok_of_preK γn $$ [Hloop Hv]
   · iframe Hloop Hv
-  rw [srvSnapBootM_none]
+  rw [srvSnapBootM_none Rm]
   iframe
   iframe #
   iframe %

@@ -40,25 +40,29 @@ namespace MemberDir
 
 /-- (#92 7607355847, P5/P6) **A lent first start's built part** at the backend's crash-mode tag `some i0`:
 `NewServer.wp_proofLent`'s `srvBuiltGL (some i0)` (the loop's share in keep mode, `rnWalTokLK`; the loop's token less
-its WAL view, `rnLoopTokPreK`) and its build gap, at the first start's point (`srvBuiltG_S`'s arguments). -/
-def srvBuiltSL (i0 : Fs.Ino) (srv : Loc) (γA : ApplyNames) (ci : Loc)
+its WAL view, `rnLoopTokPreK`) and its build gap, at the first start's point (`srvBuiltG_S`'s arguments). (P17, #92
+7608668884 route (A)) The snapshot bundle at the member's snapshot directory's removal facts `Rm` (the data store's:
+`srvSnapROL Rm`). -/
+def srvBuiltSL (i0 : Fs.Ino) (Rm : w64 → IProp GF) (srv : Loc) (γA : ApplyNames) (ci : Loc)
     (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (E₀ : apply.AEnv GF) (id : w64)
     (γn : NetNames GF) (γk : GName) (γrn : RNNames GF) (b : GoInterface) (N : Nat) : IProp GF :=
-  iprop(srvBuiltGL (some i0) srv γA ci TM E ρ ρ.rd
+  iprop(srvBuiltGL (some i0) Rm srv γA ci TM E ρ ρ.rd
       (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
       γrn b (W64 0) (W64 0) bootKVOn N ∗
     srvBuildGap srv γrn ρ.rd.cursor (W64 0) (W64 0))
 
 /-- (#92 7607355847, P5/P6) **The built part at the custody's first-start mode** (`specCaseComp`'s, in place of
 `srvBuiltS`): at `none` `srvBuiltS` (`srvBuiltSK_none`, by `rfl`); at a lent first start, the start point's `at₀ = 0`
-and `srvBuiltSL` at some crash-mode tag `some i0` (its loop share is keep mode's whatever `LW`). -/
+and `srvBuiltSL` at some crash-mode tag `some i0` (its loop share is keep mode's whatever `LW`). (P17) At some removal
+facts `Rm` of the snapshot directory (the data store's, which the custody's lent `NewServer` takes). -/
 def srvBuiltSK (lent : Option (IProp GF)) (γa : auth.AuthNames) (srv : Loc) (γA : ApplyNames) (ci : Loc)
     (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (E₀ : apply.AEnv GF) (id : w64)
     (γn : NetNames GF) (γk : GName) (γrn : RNNames GF) (b : GoInterface) (at₀ : w64) (A' : List EntryModel)
     (N : Nat) (LW : IProp GF) : IProp GF :=
   match lent with
   | none => srvBuiltS γa srv γA ci TM E ρ E₀ id γn γk γrn b at₀ A' N LW
-  | some _ => iprop(⌜at₀ = W64 0⌝ ∗ ∃ i0 : Fs.Ino, srvBuiltSL i0 srv γA ci TM E ρ E₀ id γn γk γrn b N)
+  | some _ => iprop(⌜at₀ = W64 0⌝ ∗ ∃ (i0 : Fs.Ino) (Rm : w64 → IProp GF),
+      srvBuiltSL i0 Rm srv γA ci TM E ρ E₀ id γn γk γrn b N)
 
 theorem srvBuiltSK_none (γa : auth.AuthNames) (srv : Loc) (γA : ApplyNames) (ci : Loc)
     (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (E₀ : apply.AEnv GF) (id : w64)

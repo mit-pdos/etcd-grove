@@ -556,12 +556,11 @@ def compK (C : MemberCl) (N : CompN) (cl : DataCl GF) (n : CompRN GF) (srvK : Co
     match ds, Ln with
     -- (#92 D9/P9) a lent first start's take-back (`NewServer.wp_proofLent`'s post): `Create`'s shot at the loop's
     -- handle (the current handle's second quarter is the slot's, arm (iii′)), the loop's half of the WAL view at
-    -- `rnViewK0`, fresh (`compLend`'s `Qa`, whose phase half is `SW'`'s), what the data side left (`Ln.Qs`), and the
-    -- snapshot directory's crash token
+    -- `rnViewK0`, fresh (`compLend`'s `Qa`, whose phase half is `SW'`'s) and what the data side left (`Ln.Qs`). (#92
+    -- 7608668884 P17, route (A)) No snapshot directory crash token: the directory is the data store's, which keeps it
     | .fresh _, some L => iprop((∃ h : WalH GF, Perennial.EtcdGrove.Robust.walHdlS n.γhw h ∗
           ⌜h.toWalA = n.a ∧ γrn.wal.h = h⌝) ∗
-        rnWalViewKF γrn.walK rnViewK0 true ∗ (∃ i0 : Fs.Ino, L.Qs i0 γrn.wal.h) ∗
-        (∃ (img : w64 → backend.Data → IProp GF) (γt : GName), snapDirKeep (config.snapDirOf dd) N.c.γd img (snapRmM γt)))
+        rnWalViewKF γrn.walK rnViewK0 true ∗ (∃ i0 : Fs.Ino, L.Qs i0 γrn.wal.h))
     | _, _ => iprop(∃ h : WalH GF, Perennial.EtcdGrove.Robust.walHdlCur n.γhw n.γhw2 h ∗ ⌜h.toWalA = n.a⌝))
   err := iprop(True)
   keeps := true
