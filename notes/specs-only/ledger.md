@@ -32744,3 +32744,23 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   `hNoWal`'s update (`KBrekey0`, then γuk shot); the instance's `Fx` gains `(dataUkShot g ∨ ⌜d.db.getD ∅ = ∅⌝)`. No axiom
   or law weakens.
 - **Decision:** posted (#92 7614522950); E OK (#92 7614541191).
+
+### 2026-12-11 #92 S1: `newRaftNode`'s restart lend (`rnRestartLendK`)
+- **Spec:** `bootstrappedRaft.newRaftNode.spec` through `rnBootPre`/`rnBootWal` (InvNodeStart.lean) at `(some l, .restart …)`;
+  `NodeStartSpecR` (NodeStart.lean) gains `ln`.
+- **Defect:** a restart could not be lent: `rnBootPre (some _) (.restart ..)` was `False` (and `rnBootWal` `emp`), so a
+  caller whose raft durable state and WAL handover sit in a lender's invariant (the hSC restart's keep slot) could not
+  call `newRaftNode` at a restart; only the first start had a lend (`rnFreshLendK`).
+- **Evidence:** Go (ffcd2bf6) server/etcdserver/bootstrap.go:673-676: with no peers, `replayTermsFromStorage(b.storage)`
+  then `raft.RestartNode(b.config)`; `RestartNode.spec` (Spec/go_etcd_io/raft/v3/RestartNode.lean:135-137) is already
+  crash-aware (`notCrashed -∗ AU <{∃∃ S, ▷ raftState …}> … <{…, COMM notCrashed ∗ Q S}>`). A spec gap, not an etcd bug.
+- **Change:** a new def `rnRestartLendK γr id h σ S v x sd Qr Qa` beside `rnFreshLendK`: `RestartNode`'s update at `S`
+  closing with `Qr`, and `Qr -∗ |NC={⊤,∅}=> ▷ raftState … S ∗ ▷ rnRestartWal … ∗ ∀ νk, … -∗ rnDurInvK -∗
+  rnWalViewKF νk (v, none) false -∗ token νk.tk -∗ token νk.ν.stop ={∅,⊤}=∗ Qa νk`. `rnBootPre (some l) (.restart …)`:
+  the `none` arm without `raftState`, its vacancy at `nodeVacantA … l.x`; `rnBootWal (some l) (.restart …)`:
+  `⌜ViewOkB v σ⌝ ∗ walSnapCert ∗ isCommittedLogLb v.l ∗ walSnapDur sd σ ∗ rnRestartLendK … l.x sd l.Qr l.Qa` with `v`
+  the boot's view. `NodeStartSpecR` gains `ln` (`Hvac`/`HrS`/`Hwrec` at the mode). The pre at `(some, .restart)` goes
+  from `False` to satisfiable (stronger spec); the existing arms are textually unchanged. A new theorem
+  `rnRestartAllocKE` (InvWalCrashSteps.lean, as `rnDurK_alloc_freshE`, keeps `token νk.tk`); no law, no wp_proof
+  hypothesis, no axiom.
+- **Decision:** posted (#92 7615400544); E OK (#92 7615424385).
