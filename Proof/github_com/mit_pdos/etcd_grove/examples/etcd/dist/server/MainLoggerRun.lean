@@ -85,7 +85,9 @@ def MainLogger.nsStepC (K : Bool) (Pl : GName → Prop) (cv : github_com.mit_pdo
 
 /-- **The `Serve` step of `MainLogger.wp_runC`** (P4-11): `etcdstart.Serve` at the member's client address, from
 the started member at keep mode `K` and lessor name `γl` (`memberUpLK K … γl`), its request names' KV names
-`kvCongr` to the view `Γ`'s. At `K = false` from `Serve_dist.spec`, at `K = true` from `Serve_dist.specCanon`. -/
+`kvCongr` to the view `Γ`'s. At `K = false` from `Serve_dist.spec`; at `K = true` it is theorem A's `hServe`,
+`Serve_dist.specCanonOffNone` (`specCanon` at auth off, `.none`, no workload; proved over `kvNR.law`,
+`Serve_dist.specCanonOffNone_of_kvNR`). -/
 abbrev MainLogger.serveStepC [π : NetProtoGS] (K : Bool) (γl : GName) (lg : Loc) (m : Member) (idm : w64)
     (lm : lease.Mode) (Γ : DistView) : Prop :=
   ∀ (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (γn : NetNames GF), kvCongr ρ.rd.kv Γ.kv →
