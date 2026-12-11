@@ -688,6 +688,246 @@ theorem dataLive_ren (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : 
       · iunfold isDataStore; iframe Hinv HH
       iexists m; iexact Hv
 
+/-- (M6b-6, 2026-12-11) **The live rename's output at given names `m`** (`dataLQr` with the new open's names fixed
+before the call, `dataLive_renM`). -/
+def dataLQrM (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) (J : Fs.Ino) (j : w64)
+    (Ds : backend.Data) (x0 : Nat) (m : DataO) (is : Fs.Ino) : IProp GF :=
+  iprop(isDataStore c cl g γt ∗ dataBorn c.γf ∗ ghostVar g.γa (1 : Qp).half (dataRenPend d Ds) ∗
+    dataRegAt c j Ds ∗ dataTakeLive g x0 j ∗ dataView g (.live j false m, J, is))
+
+/-- (M6b-6, 2026-12-11) **`dataLive_ren` with the new open's names allocated before the call** (by
+`dataLive_allocO cl j Ds hjD` at the image's `cl.KBc Ds Ds`, as `dataLive_ren` does at the rename): `OpenSnapshotBackend`'s
+mode family `bm` is fixed before the call, and the live open's mode `dataMdO m …` names `m`. The rename's update takes
+the new open's payload, its tie half and its liveness in place of `cl.KBc Ds Ds`; the rest is `dataLive_ren`'s. -/
+theorem dataLive_renM (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataN) (cl : DataCl GF) (g : DataG)
+    (γt : GName) (d : DataAbs) (J i0 : Fs.Ino) (γd : DBNames) (j : w64) (Ds : backend.Data) (x0 : Nat)
+    (dsn : GoString) (F : Fs.Ino → IProp GF) (m : DataO)
+    (hdst : dataBkPath cfg = child dsn go!"db") (hDs : dbLive Ds) (hjD : uint.nat j ≤ cl.idx Ds)
+    (hRok : RootsOk c.R) :
+    isDataStore c cl g γt ∗ dataBorn c.γf ∗ ghostVar g.γa (1 : Qp).half d ∗ dataView g (.run true, J, i0) ∗
+      dataTakeLive g x0 j ∗
+      (dataKB m cl Ds Ds ∗ ghostVar m.γdt (1 : Qp).half (uint.nat j, Ds) ∗ dataLive m) ∗ dataRegAt c j Ds ∗ osRoots (L := hG.goose_localGS) c.R ⊢
+    renStep (snap.snapDBPath (config.snapDirOf c.dd) j) (dataBkPath cfg) γd (some (1 : Qp).half)
+      (some srvRowShare) J F (dataLQrM c cl g γt d J j Ds x0 m) := by
+  rcases hfs : theFs GF with _ | cf
+  · iintro -
+    unfold renStep
+    ileft; ipureintro; exact hfs
+  haveI hne : FsNoErrAll := fsNoErrOfL hfs
+  have hfs' : ∃ c, theFs GF = some c := ⟨_, hfs⟩
+  have hdbn : NameOk go!"db" := by unfold NameOk; decide
+  have hcs' : ∀ x ∈ [go!"member", go!"snap"], NameOk x := by
+    intro x hx
+    simp only [List.mem_cons, List.mem_nil_iff, or_false] at hx
+    rcases hx with rfl | rfl <;> decide
+  unfold renStep
+  simp only [onFs_eq, fracPlus, srvRowShare]
+  iintro ⟨#Hs, #Hborn, Ha, Hv, Htk, HKs, #Hreg, #Hrc⟩
+  iright
+  iintro %R %dd %bs %bt %is %i0' %h %h' %l1 %l2 %hp #_ H1 H2 -
+  obtain ⟨hsrc', hdst', hbs, hbt, hcs, -⟩ := hp
+  have hbdb : bt = go!"db" := by
+    have h1 := congrArg baseOf (hdst'.symm.trans hdst)
+    rwa [Fs.baseOf_child' _ _ hbt, Fs.baseOf_child' _ _ hdbn] at h1
+  subst hbdb
+  iapply Fs.osAUnc_coiter _ _ _ iprop((Fs.osNames J (.only [bs]) (DFrac.own l1) h ∗
+      Fs.osNames J (.only [go!"db"]) (DFrac.own l2) h') ∗
+      ghostVar g.γa (1 : Qp).half d ∗ dataView g (.run true, J, i0) ∗ dataTakeLive g x0 j ∗
+      (dataKB m cl Ds Ds ∗ ghostVar m.γdt (1 : Qp).half (uint.nat j, Ds) ∗ dataLive m))
+    $$ [] [$H1 $H2 $Ha $Hv $Htk $HKs]
+  iintro !> ⟨⟨H1, H2⟩, Ha, Hv, Htk, HKs⟩
+  unfold Fs.osAUncPre
+  iintro Hnc
+  iunfold isDataStore at Hs
+  icases Hs with ⟨#Hinv, #HH⟩
+  imod inv_acc dataN_sub_osAuMaskL $$ Hinv with ⟨Hi, Hclose⟩
+  imod Hi with (Hrep | ⟨#Hcrd, -⟩)
+  rotate_left
+  · iexfalso; iapply notCrashed_crashed $$ Hnc Hcrd
+  iunfold dataRep at Hrep
+  icases Hrep with ⟨%d', Hw, %ph, Hbody⟩
+  icases ghostVar_agree g.γa _ _ _ _ $$ Ha Hw with %hd
+  subst hd
+  icases dataBody_view c cl g _ ph $$ Hbody with ⟨%bv, %hph, Hbv, Hbk⟩
+  icases dataView_agree g _ bv $$ Hv Hbv with %hv
+  subst hv
+  ihave Hbody := Hbk $$ Hbv
+  simp only at hph
+  subst hph
+  isimp only [dataBodyAt] at Hbody
+  icases Hbody with ⟨%jd, %J', %i1, %Dl, %Dc, %x, %no, %htie, #Hborn', Hx, #Hsp, Hdn, Hbk, Hγ, Hsn, Hlv⟩
+  iunfold dataDbNameV at Hdn
+  icases Hdn with ⟨Hdn, Hv2⟩
+  icases dataView_agree g _ _ $$ Hv Hv2 with %hv2
+  simp only [Prod.mk.injEq] at hv2
+  obtain ⟨-, rfl, rfl⟩ := hv2
+  obtain ⟨htd, hR, hx1, hx2, hl1, hl2⟩ := htie
+  -- the floor lent to the live take (code's ticket agrees): its lend record, the source's half claim
+  icases dataFloorT_liveOpen c cl g x x0 noRec j $$ [Hx Htk] with
+    ⟨Hix, ⟨%n, %Js, Hn, %hn, Hfh, Hrg, Hl⟩, Htk⟩
+  · iframe Hx Htk
+  iunfold dataLend at Hl
+  icases Hl with ⟨-, %b, %hb, %ib, %Dj, %hpb, #Hpth, Hsn1, #Hcb, Hfb, #Himg⟩
+  -- the lend's directory is the store's `member/snap` (A4)
+  have hsdj := snapDirOf_joinPath_root hRok hR
+  ihave #Hp' : iprop(osPathS c.R (joinPath c.dd [go!"member", go!"snap"]) DFrac.discard Js) $$ []
+  · rw [← hsdj]; iexact Hpth
+  ihave %hjs := lendRoots_js_eq c.R c.R c.dd [go!"member", go!"snap"] DFrac.discard jd Js J hRok hR hcs'
+    $$ Hrc Hp' Hrc Hsp
+  subst Js
+  have hbb : bs = b := by
+    have h1 := congrArg baseOf (hsrc'.symm.trans hpb.1)
+    rwa [Fs.baseOf_child' _ _ hbs, Fs.baseOf_child' _ _ hpb.2.1] at h1
+  subst b
+  icases Fs.osNames_agree J (.only [bs]) _ _ hb h $$ Hsn1 H1 with %hhb
+  subst hb
+  have hib : ib = is := by
+    have h2 := hpb.2.2.symm.trans hcs
+    simp only [Option.some.injEq, Fs.Node.file.injEq] at h2
+    exact h2
+  subst ib
+  ihave #Hrj : iprop(ghostMapElem c.γs j DFrac.discard Dj) $$ []
+  · iunfold dataImgG at Himg; icases Himg with ⟨-, Hi⟩; iunfold dataImg at Hi; icases Hi with ⟨Hr, -⟩; iexact Hr
+  ihave #Hreg2 : iprop(ghostMapElem c.γs j DFrac.discard Ds) $$ []
+  · iunfold dataRegAt at Hreg; iexact Hreg
+  icases ghostMapElem_agree j c.γs _ _ Dj Ds $$ Hrj Hreg2 with %hDjs
+  subst Dj
+  ihave H1 := (Fs.osNames_frac J (.only [bs]) l1 (1 : Qp).half h).2 $$ [H1 Hsn1]
+  · iframe H1 Hsn1
+  -- the body's half of `db`'s claim joins code's lent fraction
+  iunfold dataDbName at Hdn
+  icases Hdn with ⟨%hfs'', %h0, Hn0, #Hc0⟩
+  icases Fs.osNames_agree J (.only [go!"db"]) _ _ h0 h' $$ Hn0 H2 with %hh
+  subst hh
+  ihave H2 := (Fs.osNames_frac J (.only [go!"db"]) l2 (1 : Qp).half h0).2 $$ [H2 Hn0]
+  · iframe H2 Hn0
+  imod (fupd_mask_subseteq (show (∅ : CoPset) ⊆ Fs.osAuMask \ ↑dataN from Std.LawfulSet.empty_subset)) with Hmcl
+  imodintro
+  isplitl [H1 H2]
+  · iframe H1 H2
+  iframe Hnc
+  isplit
+  · -- abort: the lend record back, the store unchanged
+    iintro ⟨H1, H2⟩
+    imod Hmcl with -
+    icases (Fs.osNames_frac J (.only [go!"db"]) l2 (1 : Qp).half h0).1 $$ H2 with ⟨H2, Hn0⟩
+    icases (Fs.osNames_frac J (.only [bs]) l1 (1 : Qp).half h).1 $$ H1 with ⟨H1, Hsn1⟩
+    ihave Hx := dataFloorT_liveLend c cl g x n x0 noRec j J hn.1 hn.2.1 hn.2.2 $$ [Hix Hn Hfh Hrg Hsn1 Hfb]
+    · iframe Hix Hn Hfh Hrg
+      iunfold dataLend
+      isplitr; · ipureintro; exact hfs'
+      iexists bs, h, is, Ds
+      iframe Hpth Hsn1 Hcb Hfb Himg
+      ipureintro; exact hpb
+    imod Hclose $$ [Hw Hx Hsp Hn0 Hv2 Hbk Hγ Hsn Hlv] with -
+    · inext; ileft; iunfold dataRep; iexists d; iframe Hw; iexists (DataPh.run true)
+      isimp only [dataBodyAt]
+      iexists jd, J, i0, Dl, Dc, x, no
+      isplitr; · ipureintro; exact ⟨htd, hR, hx1, hx2, hl1, hl2⟩
+      iframe Hborn Hx Hsp Hbk Hγ Hsn Hlv
+      iunfold dataDbNameV; iunfold dataDbName
+      iframe Hv2
+      isplitr; · ipureintro; exact hfs''
+      iexists h0; iframe Hn0 Hc0
+    imodintro
+    try dsimp only
+    iframe H1 H2 Ha Hv Htk HKs
+  · -- commit
+    iintro %o Hβ
+    imod Hmcl with -
+    rcases o with _ | ⟨x', s⟩
+    · -- no effect: as the abort (code's ticket dropped)
+      isimp only [renFileOut, Fs.logOut, Fs.claimOut] at Hβ
+      isimp only [renFileOut, Fs.logOut, Fs.claimOut]
+      icases Hβ with ⟨-, H1, H2⟩
+      icases (Fs.osNames_frac J (.only [go!"db"]) l2 (1 : Qp).half h0).1 $$ H2 with ⟨H2, Hn0⟩
+      icases (Fs.osNames_frac J (.only [bs]) l1 (1 : Qp).half h).1 $$ H1 with ⟨H1, Hsn1⟩
+      ihave Hx := dataFloorT_liveLend c cl g x n x0 noRec j J hn.1 hn.2.1 hn.2.2 $$ [Hix Hn Hfh Hrg Hsn1 Hfb]
+      · iframe Hix Hn Hfh Hrg
+        iunfold dataLend
+        isplitr; · ipureintro; exact hfs'
+        iexists bs, h, is, Ds
+        iframe Hpth Hsn1 Hcb Hfb Himg
+        ipureintro; exact hpb
+      imod Hclose $$ [Hw Hx Hsp Hn0 Hv2 Hbk Hγ Hsn Hlv] with -
+      · inext; ileft; iunfold dataRep; iexists d; iframe Hw; iexists (DataPh.run true)
+        isimp only [dataBodyAt]
+        iexists jd, J, i0, Dl, Dc, x, no
+        isplitr; · ipureintro; exact ⟨htd, hR, hx1, hx2, hl1, hl2⟩
+        iframe Hborn Hx Hsp Hbk Hγ Hsn Hlv
+        iunfold dataDbNameV; iunfold dataDbName
+        iframe Hv2
+        isplitr; · ipureintro; exact hfs''
+        iexists h0; iframe Hn0 Hc0
+      imodintro
+      iframe H1 H2
+      iintro %hs
+      cases hs
+    · -- renamed: the body to `live j false m`
+      isimp only [renFileOut, Fs.logOut, Fs.claimOut] at Hβ
+      isimp only [renFileOut, Fs.logOut, Fs.claimOut]
+      icases Hβ with ⟨Hlog, H1, H2⟩
+      icases (Fs.osNames_frac J (.only [go!"db"]) l2 (1 : Qp).half _).1 $$ H2 with ⟨H2, Hn0⟩
+      icases (Fs.osNames_frac J (.only [bs]) l1 (1 : Qp).half _).1 $$ H1 with ⟨H1, Hsn1⟩
+      have hws : (renFileEnt J bs J go!"db" is h0 s).op.Writes J bs := by
+        unfold renFileEnt
+        simp [Fs.MetaOp.Writes, Fs.MetaOp.slots]
+      have hwd : (renFileEnt J bs J go!"db" is h0 s).op.Writes J go!"db" := by
+        unfold renFileEnt
+        exact Or.inl (by simp [Fs.MetaOp.slots])
+      have hcd : (<[go!"db" := Fs.Node.file is]> h0.cur) !! go!"db" = some (Fs.Node.file is) :=
+        GMap.lookup_insert _ _ _
+      ihave #Hc1 := nameCrash_rename (hd := h0) (i0 := i0) (x := x') hwd hcd $$ Hc0
+      ihave Hfs := bbolt.fileHoldsMDurS_C _ _ (dbLive_ne hDs) $$ Hfb
+      -- (D-T1.5) the new open's names, its payload at the image from the client's `cl.KBc Ds Ds`
+      icases HKs with ⟨HKm, Hdm, Hlm⟩
+      imod ghostVar_update_halves (dataRenPend d Ds) g.γa _ _ $$ Ha Hw with ⟨Ha, Hw⟩
+      imod dataView_update g _ _ (DataPh.live j false m, J, is) $$ Hv Hv2 with ⟨Hv, Hv2⟩
+      -- the live rename committed: the lend record becomes the rename's record, in the arm's floor
+      ihave Hx : iprop(dataFloorLR c cl g x j is Ds x' (renFileEnt J bs J go!"db" is h0 s)) $$
+        [Hix Hn Hfh Hrg Hsn1]
+      · iunfold dataFloorLR
+        iframe Hix; iexists n, x0, J; iframe Hn
+        isplitr; · ipureintro; exact hn
+        isplitl [Hfh]; · iexact Hfh
+        isplitl [Hrg]; · iexact Hrg
+        iunfold dataRenRec
+        isplitr; · ipureintro; exact hfs'
+        isplitr; · ipureintro; exact ⟨rfl, hjD⟩
+        iexists bs, h
+        isplitr; · ipureintro; exact ⟨hpb.1, hpb.2.1, hpb.2.2, hws⟩
+        iframe Hpth Hsn1 Hcb Himg
+      imod Hclose $$ [Hw Hx Hsp Hn0 Hv2 Hbk Hγ Hlv Hfs HKm Hdm Hlm Hsn] with -
+      · inext; ileft; iunfold dataRep; iexists (dataRenPend d Ds); iframe Hw
+        iexists (DataPh.live j false m)
+        isimp only [dataBodyAt]
+        iexists jd, J, i0, is, Dl, Dc, Ds, x, uint.nat j, x', (renFileEnt J bs J go!"db" is h0 s), no
+        isplitr
+        · ipureintro
+          exact ⟨by simp [dataRenPend, htd.1], by simp [dataRenPend], hR, hx1, hx2, hjD, hl1, hl2, hDs⟩
+        iframe Hborn Hx Hsp
+        isplitl [Hn0 Hv2]
+        · iunfold dataLiveNameV; iunfold dataRenName
+          iframe Hv2
+          isplitr; · ipureintro; exact hfs''
+          iexists _; iframe Hn0 Hc1
+          iexists h0, _
+          iframe Hc0
+          ipureintro; exact ⟨rfl, hcd, hwd⟩
+        isplitl [Hbk]
+        · isimp only [dataBkRun, ↓reduceIte] at Hbk; iexact Hbk
+        iframe Hγ Hlv Hfs HKm Hdm Hlm
+        rw [dataSnapsB_snapsL c g (dataRenPend d Ds) d (by simp [dataRenPend])]
+        iexact Hsn
+      imodintro
+      iframe Hlog H1 H2
+      iintro -
+      iunfold dataLQrM
+      iframe Hborn Ha Hreg Htk
+      isplitr
+      · iunfold isDataStore; iframe Hinv HH
+      iexact Hv
+
 /-- (liveinst T1, D-T1.2/D-T1.3, T1-TAKE-DESIGN §8) **The live rename durable** (`live j false m → live j true m`, on
 `renamedDur`; `dataRen_done`'s analogue): once the rename is durable (code's promise `durNamed is` on `db`'s history),
 the store moves to `live j true m` at the recovered state `dataRecD d Ds`: the body's half of the claim takes code's
