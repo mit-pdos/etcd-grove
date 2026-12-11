@@ -8,7 +8,8 @@ by `rfl` (`…L_none`). New copies, not in place: the swap waits for the coordin
 
 `isServerBuiltC_of_gapL` is `isServerBuiltC_of_gap` at a lent first start: from `NewServer.wp_proofLent`'s built part
 `srvBuiltGL (some i0)`, the loop's WAL view raft's lend parks (`rnWalViewKF … rnViewK0 f`, `rnLoopTok_of_preKF`), the
-snapshot install's ticket `L.Tk` and the slot at the mode, `start`'s construction premise at the crash mode.
+snapshot install's ticket at the start (`L.Tk i0 J 0`, from its provider over code's share of the backend's path) and the
+slot at the mode, `start`'s construction premise at the crash mode.
 -/
 module
 
@@ -259,21 +260,26 @@ theorem srvBuiltRestartRL_first (lent : Option (SrvLent GF)) (C : AuthC) (s : Lo
     iapply rnSnapOnceR_first $$ Hsnap
   isplitl [Happ]
   · iapply applyBuiltR_first C s γ ci b E γr ai₀ c₀ x₀ hc $$ Happ
-  icases srvSnapOwnL_of_boot lent s ci E γr γ (ai₀ + ai₀) $$ Hsnapb
+  rw [show ai₀ + ai₀ = W64 0 by rw [hai]; rfl]
+  icases srvSnapOwnL_of_boot lent s ci E γr γ $$ Hsnapb
     with ⟨Hso, -⟩
   iexact Hso
 
 /-- (P10, D6) **`start`'s construction premise at a lent first start** (`isServerBuiltC_of_gap` at the crash mode): from
 `NewServer.wp_proofLent`'s built part `srvBuiltGL (some i0)` and its build gap, the loop's WAL view that raft's lend
 parks (`rnWalViewKF … rnViewK0 f`: with `rnLoopTokPreK` it gives the loop's token, `rnLoopTok_of_preKF`), the snapshot
-install's ticket `L.Tk` and the stop's slot at the mode. The loop's share is keep mode's (`rnWalTokLK`, which
+install's ticket at the start (`L.Tk i0 J 0`: its provider, given code's share of the backend's path at the directory
+`J`, gives it back with the ticket) and the stop's slot at the mode. The loop's share is keep mode's (`rnWalTokLK`, which
 `rnWalTokLM true` is). -/
 theorem isServerBuiltC_of_gapL (L : SrvLent GF) (i0 : Fs.Ino) (f : Bool) (γa : auth.AuthNames) (s : Loc)
     (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (Er : RNEnv GF) (γn : RNNames GF) (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
     (hC : E.authMode = (AuthC.on γa).mode) :
     srvBuiltGL (some i0) s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N ∗ srvBuildGap s γn γr.cursor ai₀ at₀ ∗
-        rnWalViewKF γn.walK rnViewK0 f ∗ L.Tk ∗ srvStop.slotL (some L) s E γn Er ⊢
+        rnWalViewKF γn.walK rnViewK0 f ∗
+        (∀ (db : backend.DBNames) (p : GoString) (J : Fs.Ino), backend.bPathQ db p srvRowShare J -∗
+          backend.bPathQ db p srvRowShare J ∗ L.Tk i0 J (W64 0)) ∗
+        srvStop.slotL (some L) s E γn Er ⊢
       isServerBuiltCL (some L) (.on γa) s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N (rnWalTokLK γn (srvRAddr s)) := by
   have hK := srvKVInvsM_C (GF := GF) (.on γa) s E γr
   have hA := applyBuiltOn_C (GF := GF) (lw := ρ.lw) γa s γ ci b E γr ai₀ c₀ x₀ hC
