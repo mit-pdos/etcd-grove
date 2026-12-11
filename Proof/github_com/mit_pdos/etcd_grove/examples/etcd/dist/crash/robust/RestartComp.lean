@@ -546,6 +546,9 @@ def compK (C : MemberCl) (N : CompN) (cl : DataClF GF) (n : CompRN GF) (srvK : C
               -- mints it on a durably named blank WAL), which `Exist`'s `false` pin refutes (`walCheckedF_noMark`)
               iprop(∃ i : Nat, Perennial.EtcdGrove.Robust.walNamedMark n.γnm i)) ∗
             Perennial.EtcdGrove.Robust.dataCodeF N.c (cl.atK N.γkb (cl.keyOf C.γ n.ρo n.γq n.γpf)) n.g d) ∗
+          -- (#92 P15 F-d, E #92 7615595371) the first open's three credits (the boot's `£ 4` less the slot's), for
+          -- `bootFirstS`'s pre
+          £ 3 ∗
           SW n.γs ∗ compKCtx C id N cl n srvK ∗
           -- (#92 D8/P8) at a lent first start, the call's raft names are the member's: `newRaftNode`'s lent start
           -- (`compLend`'s `γr.cl = C.γ.cl`) and `NewServer`'s snapshot directory (`wp_proofLent`'s

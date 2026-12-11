@@ -743,7 +743,7 @@ theorem memBootFK_compPK (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.
   -- (the kernel note above) the generation split into its fields before the update
   obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
   -- (#92 D28 (1) C4) the floors' authorities: the custody's `.fresh` arm does not hold them (dropped)
-  iintro Htie Hrows Hnb Hnv Hreg Hwf Hdc Hub Hhq Hhq2 Hrl - - Hlc #Hdst #Hws #Hai #Hmi
+  iintro Htie Hrows Hnb Hnv Hreg Hwf Hdc Hub Hhq Hhq2 Hrl - - Hlc Hlc3 #Hdst #Hws #Hai #Hmi
   -- (S0 reshape R4) the vacancy armed: its crash token to the slot, the armed vacancy to the custody's dir
   imod (nodeVacant_arm (GF := etcdDistGF) C.γ.cl id (⊤ \ ↑memberRobustN)) $$ Hnv with ⟨%x, Hnv, Hct⟩
   imod (hSWA ⟨fl, lc, nh, gs, th, cr⟩ N n x) $$ Hct Hub Hhq Hhq2 Hrl Hlc with ⟨%γs, Hk, Ht, Hsw⟩
@@ -769,6 +769,8 @@ theorem memBootFK_compPK (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.
   · iexists d
     iframe Hdc Htie
     ipureintro; exact hpend
+  isplitl [Hlc3]
+  · iexact Hlc3
   isplitl [Hsw]
   · iexact Hsw
   -- (P1) the custody's persistent context at the stores' names

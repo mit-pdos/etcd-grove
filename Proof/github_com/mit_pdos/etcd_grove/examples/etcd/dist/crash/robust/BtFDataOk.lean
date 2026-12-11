@@ -102,7 +102,7 @@ theorem btfDataC_ok (P : BtFDataP GF)
   hNoWal := btfDataC_noWal P hK
   hBEx := btfDataC_hBEx P hEx hRX hxb
   hPre := btfDataC_hPre P
-  hOpen := fun cfg dc cl g γt fo hdd _ hI hO => btfDataC_hOpen P hRR cfg dc cl g γt fo hdd hI hO
+  hOpen := btfDataC_hOpen P hRR
   hmd := btfDataC_hmd P
   hPath := btfDataC_hPath P
 

@@ -156,7 +156,7 @@ theorem specCaseComp_lentFresh (L : GooseLocalGS etcdDistGF)
   iintro %Φ ⟨Henv, Hcfg, Hboot, Htok, Hdir, #Hsrl, Hids, Hkv, Hlease, Hauth, Hnet, HR⟩ HΦ
   isimp only [compK, s0LentK] at Hboot Hdir
   icases Hboot with ⟨%hties, ⟨%H, #Hbn⟩, #Hbf⟩
-  icases Hdir with ⟨Hleft, Hns, ⟨%x', Hvac, #Hmk'⟩, Hrauth, ⟨%w, Hw⟩, Hdat, Hsw, Hctx, %htie⟩
+  icases Hdir with ⟨Hleft, Hns, ⟨%x', Hvac, #Hmk'⟩, Hrauth, ⟨%w, Hw⟩, Hdat, Hlc3, Hsw, Hctx, %htie⟩
   obtain ⟨hid, hdd, hcl, hsl, hNdd, hadir, harR, hjd, hext, hbn, hpn, himg⟩ := htie _ rfl
   simp only at hid hdd
   subst hid hdd
@@ -215,7 +215,9 @@ theorem specCaseComp_lentFresh (L : GooseLocalGS etcdDistGF)
           (∃ d : DataAbs, ⌜d.pend = none⌝ ∗
             (⌜d.db = none ∨ ∃ D, d.db = some D ∧ bkImage.bkPreImage D⌝ ∨ iprop(∃ i : Nat, walNamedMark n.γnm i)) ∗
             dataCodeF N.c (cl.atK N.γkb (cl.keyOf C.γ n.ρo n.γq n.γpf)) n.g d) ∗
-          ghostVar (s0PhN n.γs) (1 : Qp).half (S0Ph.fresh x))
+          ghostVar (s0PhN n.γs) (1 : Qp).half (S0Ph.fresh x) ∗
+          -- (#92 P15 F-d) the first open's credits, from the custody's `.fresh` arm
+          £ 3)
       Qb := fun i0 h => iprop(⌜h.toWalA = n.a⌝ ∗
           walCreatedS n.γw n.γhw h (walMetaEnc id (bootGo.cid U cfg.InitialClusterToken')) ∗
           (∃ d' : DataAbs, S.Qk cfg N.c (cl.atK N.γkb (cl.keyOf C.γ n.ρo n.γq n.γpf)) n.g γt d' i0) ∗ S.Fr cfg N.c (cl.atK N.γkb (cl.keyOf C.γ n.ρo n.γq n.γpf)) n.g γt ∗
@@ -238,20 +240,20 @@ theorem specCaseComp_lentFresh (L : GooseLocalGS etcdDistGF)
   ihave #HbL : bootContractL K R cfg U γ id cs Nb dir $$ []
   · iunfold bootContractL
     imodintro
-    iintro %Lk %Ir %Φ' !> ⟨HR', ⟨Hleft', Hw', Hsa', Hd', Hph'⟩, Htok', %hc, #Hz, #Hfg', %Hv, #Hro, Hra, #Htp, HLB,
+    iintro %Lk %Ir %Φ' !> ⟨HR', ⟨Hleft', Hw', Hsa', Hd', Hph', Hlc3'⟩, Htok', %hc, #Hz, #Hfg', %Hv, #Hro, Hra, #Htp, HLB,
       HIr⟩ HΦ'
     iunfold bootFirstS at Hbf
     ihave Htr := Hbf $$ %n.a %(compWalLife N.γwf n.γbn n.γpn n.g.γwt) %n.γw %n.γk %n.γhw %n.γhw2 %n.γnm %n.γds %γtw
       %w %N.c %(cl.atK N.γkb (cl.keyOf C.γ n.ρo n.γq n.γpf)) %n.g %γt %fo %Lk %Ir
     ispecialize Htr $$ %(⟨hc.1, hc.2.1, hc.2.2.1, hc.2.2.2, hidr, hune, hplain, hfips, hinit, hvs, hbl, hmb,
       Nat.le_trans Hbnd (by decide), Nat.le_trans Hrb (by decide), hidg, hcs, hdirg, hadir, Hdwd, hNdd,
-      fun _ => inferInstance, hext, hjd, hsl, hPCi⟩)
+      fun _ => inferInstance, hext, hjd, hsl, hPCi, cl.KBsync N.γkb (cl.keyOf C.γ n.ρo n.γq n.γpf)⟩)
     have hIc' := hIc cfg N.c n.g γt fo hfoI hfoO
     rw [← hcl] at hIc'
     ihave #Hic := hIc'
     -- (#92 P27) `bootFirstS` takes the law at `bootstrap`'s row `Ir` (`bootIcLawAt`); the member's law is at every row
     ihave #Hic := bootIcLaw_atI _ _ (fun i0 => (S.mf cfg N.c (cl.atK N.γkb (cl.keyOf C.γ n.ρo n.γq n.γpf)) n.g γt fo).at i0) Ir $$ Hic
-    wp_apply Htr $$ [Htok' Hleft' Hw' Hsa' Hd' Hra HLB HIr] as %b %err Hpost
+    wp_apply Htr $$ [Htok' Hleft' Hw' Hsa' Hd' Hra HLB HIr Hlc3'] as %b %err Hpost
     · rw [hPm]
       have hfo : fo.IC = (cl.atK N.γkb (cl.keyOf C.γ n.ρo n.γq n.γpf)).IC ∧ fo.Out = (cl.atK N.γkb (cl.keyOf C.γ n.ρo n.γq n.γpf)).Out := ⟨hfoI, hfoO⟩
       iframe; iframe Hzlg Hro Hai Hcu Hsh Hpmx Hds Htp Hws Hic Hfo
@@ -299,9 +301,9 @@ theorem specCaseComp_lentFresh (L : GooseLocalGS etcdDistGF)
     rw [← himgN]
     iframe Hsh Hrd Hqs Hhs
     ipureintro; exact hh
-  ihave HPb : K.Pb $$ [Hleft Hw Hsa Hdat Hph]
+  ihave HPb : K.Pb $$ [Hleft Hw Hsa Hdat Hph Hlc3]
   · simp only [K]
-    iframe Hleft Hw Hsa Hdat Hph
+    iframe Hleft Hw Hsa Hdat Hph Hlc3
   ihave Hnboot : (nodeBoot γ.cl srvClusterN γ.vs cs id ∗ nodeVacantA γ.cl id K.x) $$ [Hns Hvac]
   · iframe Hns Hvac
   iapply h' $$ [-HΦ]

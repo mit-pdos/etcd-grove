@@ -432,6 +432,8 @@ abbrev memBootFK.law (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Serv
       monoNatAuthOwn n.γq 1 0 -∗ monoNatAuthOwn n.γpf 1 0 -∗
       -- (S0a) a credit for the slot's allocation (`compSWAlloc.law`'s; `I_comp_boot_fresh` has `£ 4`)
       £ 1 -∗
+      -- (#92 P15 F-d, E #92 7615595371) the first open's three credits, for the custody's `.fresh` arm
+      £ 3 -∗
       -- (#92 7607355847, P1) the stores, the WAL area and the member invariant at `n`, persistent (the boot's `keep`
       -- names them), for the custody's `.fresh` arm (`compK`'s `compKCtx`)
       Perennial.EtcdGrove.Robust.isDataStore N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf)) n.g γt -∗
@@ -648,11 +650,11 @@ theorem I_comp_boot_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
   let o0 : Perennial.EtcdGrove.Robust.WalRPh := ⟨w, 0, [], false, (W64 0, W64 0)⟩
   let n0 : CompRN etcdDistGF := ⟨a, γw, γk, γhw, γhw2, γnm, γds, o0, g, γw, γbn, γpn, γrl, ρ, γq, γpf⟩
   -- (S0a) the slot allocation's credit, from the boot's £ 4
-  icases (lc_split (n := 1) (m := 3)).1 $$ Hlc4 with ⟨Hl1, -⟩
+  icases (lc_split (n := 1) (m := 3)).1 $$ Hlc4 with ⟨Hl1, Hl3⟩
   ihave #Hmi' : memberInvR (compX C id N.c n0.g n0.γrl) P.cl.C ((P.cl.at N.γkb).KBnone) (P.cl.KBshot N.γkb) N.γwf N.c.γf γtm n0.γnm n0.γhw n0.γds $$ [Hmi]
   · iExactEq Hmi; rfl
   imod (hMF L N n0 ρ γm w d γt γtw γtm hdd hρ.1 hρ.2.1 hρ.2.2 hpend hsl) $$ Htie' Hak Hnb Hnv Hreg Hrw Hdc Hub Hhq Hhq2
-      Hrl Hqa Hpfa Hl1 [] [] [] Hmi'
+      Hrl Hqa Hpfa Hl1 Hl3 [] [] [] Hmi'
     with ⟨%γs, Hsk, Hts, Hdir⟩
   · iExactEq Hdst; rfl
   · iExactEq Hws; rfl
