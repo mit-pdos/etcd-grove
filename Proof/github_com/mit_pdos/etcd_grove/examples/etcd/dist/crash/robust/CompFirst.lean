@@ -23,6 +23,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.WalAre
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.FsExts
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MemberSplit
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.MemberDirLaws
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.MemberBootNM
 
 @[expose] public section
 
@@ -733,11 +734,11 @@ theorem compCodeRows_first (C : MemberCl) (id : w64) (Hcok : memberClOk C) (γmv
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
     (⊢ bootMarshal (GF := etcdDistGF) C.ps C.ctxs C.bl -∗
       etcdstart.clusterFacts C.γ C.γk C.issued C.cnt C.wn C.fs C.gen -∗
-      compRestF C id -∗ slotProtoF C id γm ={⊤ \ ↑memberRobustN}=∗
+      compRestF C id -∗ compProtoF C id γm ={⊤ \ ↑memberRobustN}=∗
       ∃ (ρ : ReqNames) (E₀ : apply.AEnv etcdDistGF),
         ⌜memberNmOk C.γk ρ ∧ ρ.rd.raft = ⟨{ C.γ with reg := γm }, [], W64 0⟩ ∧ ρ.rd.kv.au = false⌝ ∗
         srvRaftLogInv ρ.rd.raft ∗ srvReqIds ρ E₀ id ∗ MemberDir.kvMember ρ E₀ ∗
-        nodeBoot C.γ.cl srvClusterN C.γ.vs C.ctxs id ∗ slotProtoF C id γm ∗
+        nodeBoot C.γ.cl srvClusterN C.γ.vs C.ctxs id ∗ compProtoF C id γm ∗
         -- (#92 item 4) the keep's ids row `compIdsK`'s not-born arm: the prefix's facts and the node's boot fact
         ⌜idPfxOk (idPfxOf (W16 (uint.Z id)))⌝ ∗ idPfxInv C.gen (idPfxOf (W16 (uint.Z id))) ∗
         nodeBootG C.γ.cl srvClusterN C.ps C.ctxs id C.bl) := by
@@ -747,18 +748,26 @@ theorem compCodeRows_first (C : MemberCl) (id : w64) (Hcok : memberClOk C) (γmv
   iintro #Hm #Hcf Hr Hp
   iunfold compRestF at Hr
   icases Hr with ⟨%n, %x, %γs, %cok, %rev, %Hx, ⟨Hkey, Hkf, #Hnbg⟩, Hwt, ⟨Hst, Hcok', Hrev'⟩, Ht⟩
-  iunfold slotProtoF at Hp
-  icases Hp with ⟨Hrs, Hv, Hsd, Hreg⟩
-  imod (memberBoot_of_sliceK C.γ C.ps C.ctxs C.bl γm C.issued C.cnt C.wn C.fs C.gen C.γk
+  iunfold compProtoF at Hp
+  icases Hp with ⟨Hrs, Hv, Hreg⟩
+  -- (S1, d26b 2026-12-11) `memberBoot_of_sliceK`'s steps, at the boot without the snapshot map (`memberBootNM_ofK`)
+  ihave #Hcfc : iprop(etcdstart.clusterFacts C.γ C.γk C.issued C.cnt C.wn C.fs C.gen) $$ []
+  · iexact Hcf
+  iunfold etcdstart.clusterFacts at Hcfc
+  icases Hcfc with ⟨#Hsrl0, #Hcl0, #H00, #Hpm0, #Hrc0, #Hkv0, -⟩
+  imod (etcdstart.idPfxInv_of_tokOrInv C.gen (idPfxOf (W16 (uint.Z id))) (⊤ \ ↑memberRobustN)) $$ Ht with #Hpi0
+  ihave Hnb0 : nodeBoot C.γ.cl srvClusterN C.ps C.ctxs id $$ []
+  · iapply (nodeBoot_of_G C.γ.cl srvClusterN C.ps C.ctxs id C.bl)
+    iframe Hnbg Hm
+  imod (etcdstart.memberBootNM_ofK C.γ C.ps C.ctxs γm C.issued C.cnt C.wn C.fs C.gen C.γk
       (fun _ => srvFloorFacts (GF := etcdDistGF) γs.slog) id γmv γs cok rev x Hx hiss hwn hfs hgen hc0 hch hlog hcau
-      hvs .none lease.runCfg_none hklg (fun h => nomatch h) hpo rfl hns n
-      (⊤ \ ↑memberRobustN)) $$ Hm Hcf [Hkey Hkf Hrs Hv Hsd Hwt Hst Hcok' Hrev' Hreg Ht] with ⟨%ρ, %Hρ, Hmb⟩
-  · iunfold memberSliceK
-    iframe Hkey Hkf Hnbg Hrs Hv Hsd Hwt Hst Hcok' Hrev' Hreg Ht
+      hvs .none lease.runCfg_none hklg (fun h => nomatch h) hpo rfl hns n)
+      $$ Hsrl0 Hcl0 H00 Hpm0 Hrc0 Hkv0 [Hkey Hkf Hnb0 Hrs Hv] Hwt Hreg Hst Hcok' Hrev' Hpi0 with ⟨%ρ, %Hρ, Hmb⟩
+  · iframe Hkey Hkf Hnb0 Hrs Hv
   have Hkc : memberNmOk C.γk ρ := Hρ.2.2.2.2.2
-  iunfold memberBoot at Hmb
+  iunfold etcdstart.memberBootNM at Hmb
   icases Hmb with ⟨%Hρb, %-, ⟨Hnb, Hrs, Hv⟩, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
-    Hids, Hwtok, Hidx, Hcokm, Hrev, Hnk, Hlw, #Hkvinv, Hreg, %γd, %Hsloc, Hsdir⟩
+    Hids, Hwtok, Hidx, Hcokm, Hrev, Hnk, Hlw, #Hkvinv, Hreg⟩
   obtain ⟨hraft, hc0', hch', hlog', hpfx, -, hNx, -, hrau⟩ := Hρb
   imod (idKeyFact_pfxOk _ _ _ _ _ _ _ _ (⊤ \ ↑memberRobustN) idClusterN_sub_robustMask)
     $$ Hidc Hidk with %Hpok
@@ -801,13 +810,9 @@ theorem compCodeRows_first (C : MemberCl) (id : w64) (Hcok : memberClOk C) (γmv
     iexact Hlw
   isplitl [Hnb]
   · iexact Hnb
-  isplitl [Hrs Hv Hsdir Hreg]
-  · iunfold slotProtoF
+  isplitl [Hrs Hv Hreg]
+  · iunfold compProtoF
     iframe Hrs Hv
-    isplitl [Hsdir]
-    · iexists γd
-      iframe Hsdir
-      ipureintro; exact Hsloc
     iExactEq Hreg; rfl
   isplitr
   · ipureintro
