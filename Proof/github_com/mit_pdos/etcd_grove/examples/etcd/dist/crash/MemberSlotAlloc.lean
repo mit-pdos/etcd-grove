@@ -241,7 +241,7 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
   iunfold wal.bootResLeftD0 at Hb
   icases Hb with ⟨%hw, Ha⟩
   iunfold memberAreasLeft0 at Ha
-  icases Ha with ⟨%a, %har, (⟨Hf, Hd⟩ | ⟨Hf, Hd⟩ | ⟨Hf, Hd⟩)⟩
+  icases Ha with ⟨%a, %har, (⟨Hf, #Hpo, Hd⟩ | ⟨Hf, Hd⟩ | ⟨Hf, Hd⟩)⟩
   · -- (A) the WAL area fresh
     iunfold walAreaFreshA at Hf
     icases Hf with ⟨%hf, #Hok, #Hdur, Hp, Hres, Hcp, Hut, Hct, Hab⟩
@@ -294,6 +294,8 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
         iunfold walNoSaveR
         isplitr
         · iexact Hdur
+        isplitr
+        · iexact Hpo
         simp only [Bool.false_and, Bool.false_eq_true, ite_false]
         ileft
         iexists WalFs.incOf I a.dir, none
@@ -325,7 +327,7 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
         unfold DirCl.own DirCl.claims; iapply BigSepL.bigSepL_singleton.2; iexact Hdn2
   · -- (B) the WAL area holding a blank WAL
     iunfold walAreaBlankA at Hf
-    icases Hf with ⟨%hf, ⟨#Hok, #Hdur, Hp, Hres, Hcp, Hct⟩, %wid, %wcid, Hfl⟩
+    icases Hf with ⟨%hf, ⟨#Hok, #Hdur, Hp, Hres, Hcp, Hct⟩, ⟨%wid, %wcid, Hfl⟩, #Hpo⟩
     icases walFilesRC_splitK a wid wcid walFresh [] $$ Hfl with ⟨Hfl, %wi, %wd, Hwd, #Hwn, #Hwc, %hwd⟩
     iunfold dataAreaLeftA0 at Hd
     icases Hd with ⟨%jd, %nh, %hd, Hd⟩
@@ -382,6 +384,8 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
         iunfold walNoSaveR
         isplitr
         · iexact Hdur
+        isplitr
+        · iexact Hpo
         simp only [Bool.false_and, Bool.false_eq_true, ite_false]
         ileft
         iexists wi, some { wd with named := true }
@@ -420,7 +424,7 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
         unfold DirCl.own DirCl.claims; iapply BigSepL.bigSepL_singleton.2; iexact Hdn2
   · -- (C) (B4 S17) the WAL area holding a blank WAL whose name may not be durable
     iunfold walAreaUnnamedA at Hf
-    icases Hf with ⟨%hf, ⟨#Hok, #Hdur, Hp, Hres, Hcp, Hct⟩, %wid, %wcid, %wi, %wd, Hwd, Hu, Hc, %hwd, #Ht⟩
+    icases Hf with ⟨%hf, ⟨#Hok, #Hdur, Hp, Hres, Hcp, Hct⟩, ⟨%wid, %wcid, %wi, %wd, Hwd, Hu, Hc, %hwd, #Ht⟩, #Hpo⟩
     iunfold dataAreaLeftA0 at Hd
     icases Hd with ⟨%jd, %nh, %hd, Hd⟩
     letI := a.ext; letI := a.semOk; letI := a.has
@@ -471,6 +475,8 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
         iunfold walNoSaveR
         isplitr
         · iexact Hdur
+        isplitr
+        · iexact Hpo
         simp only [Bool.false_and, Bool.false_eq_true, ite_false]
         ileft
         iexists wi, some wd

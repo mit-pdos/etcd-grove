@@ -716,6 +716,7 @@ theorem I_comp_first_X (c : ClusterNames) (d : Deployment) (boot : List LogEntry
             exact ⟨rfl, rfl⟩
         ihave Hrc := walRepCF_none P.cl.C ((P.cl.at N.γkb).KBnone) (P.cl.KBshot N.γkb) DbFresh.absent a $$ [Hrc Hkn]
         · iframe Hrc Hkn
+          unfold Perennial.EtcdGrove.Robust.walPreOk; iright; iexact Hpn
         iframe Hrc Hai Hw1 Hw2 Hdi Hdc Hdf
         isplitl [Hp Hkf Hw Hst Hcok Hrev Ht]
         · iunfold compRestF

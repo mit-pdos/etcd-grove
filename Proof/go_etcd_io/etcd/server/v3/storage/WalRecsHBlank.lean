@@ -117,6 +117,35 @@ theorem walHistH_named (h : WalH GF) (Hs : WalHist) (sized : Bool) :
     ipureintro; exact hf
   iexact Hn
 
+/-- (#92 D22 part 3, item 6, A1, 2026-12-11) **The new generation's start entry of `Create`'s opened WAL** (history
+`[]`): across the crash view, the history keeps, and the new generation's `walPreH` of its directory is a lone snapshot at most (`[]`) or the old
+generation's start entry (`WalFs.walPreH_crashS`). -/
+theorem walHistH_nil_preH_crash (h : WalH GF) (W' : WalFs.WalGS GF) :
+    letI := h.ext; letI := h.semOk; letI := h.has
+    WalFs.walCrashWal h.W W' ∗ walHistH h [] true ⊢
+      WalFs.walCrashWal h.W W' ∗ walHistH h [] true ∗
+        ∃ H1, WalFs.walPreH (W := W') h.dir H1 ∗
+          (⌜snapLone H1⌝ ∨ (WalFs.walPreH (W := h.W) h.dir H1 ∗ WalFs.walPreStartIn (W := h.W) h.dir H1)) := by
+  letI := h.ext; letI := h.semOk; letI := h.has
+  unfold walHistH
+  iintro ⟨Hcs, ⟨%d, Hd, Ha, #Hn, %hf⟩⟩
+  have hd0 : d.H = [] := by
+    simpa [walSrvHist] using hf.2.2.2.1
+  icases WalFs.walPreH_crashS h.W W' h.dir h.γ.inc d $$ Hcs Hd Hn with ⟨Hcs, Hd, %H1, #Hp1, Ho⟩
+  iframe Hcs
+  isplitl [Hd Ha]
+  · iexists d
+    iframe Hd Ha Hn
+    ipureintro; exact hf
+  iexists H1
+  iframe Hp1
+  icases Ho with (%he | #Hold)
+  · ileft; ipureintro
+    rcases he with he | he
+    · rw [he, hd0]; exact snapLone_nil
+    · rw [he]; exact snapLone_nil
+  · iright; iexact Hold
+
 end blank
 
 end EtcdGrove

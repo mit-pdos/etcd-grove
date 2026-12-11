@@ -145,7 +145,8 @@ theorem compRestCrash_rowsI (L L' : GooseLocalGS GF) (a : WalA GF) (hext : a.ext
 /-- **An unsaved or absent WAL at rest crosses a crash to the WAL directory's leftovers** (`memberWal_crashLeftR`'s `hRw`,
 H7-restcrash 2026-12-09, for `I_comp_restCrash`'s `.fresh`): the area root's durability, the WAL directory at its
 incarnation `i` in state `o` (nothing saved, `walNoSaveD`), clean when present, and the blank flag's evidence: at
-`blank = false` nothing, at `blank = true` the name durable (`walNamed`, `walRepCF`'s left disjunct; `o` present). As
+`blank = false` nothing, at `blank = true` the name durable (`walNamed`, `walRepCF`'s left disjunct; `o` present);
+(#92 D22 part 3, item 6, A1) and the start fact `walPreOk`, which crosses to the new generation (`walPreOk_crash`). As
 `memberFirst_walCrash`'s unlent arms, but without the view's `d.named` (which a crashed generation cannot raise,
 `walDirIsI_raiseNamed` needing `notCrashed`): the crash keeps on `walNamed` alone (`walDiskAt_crash_clean_named_keep`). -/
 theorem walRestRow_crash (Lx : GooseLocalGS GF) (h : WalH GF) (blank : Bool) (i : Nat) (o : Option WalDur)
@@ -154,17 +155,22 @@ theorem walRestRow_crash (Lx : GooseLocalGS GF) (h : WalH GF) (blank : Bool) (i 
     ⊢ WalFs.walCrashWal h.W W' -∗
       iprop(WalFs.dirDurable (W := h.W) h.r ∗ WalFs.walDirIsI (W := h.W) h.dir i o ∗
         (⌜o = none⌝ ∨ WalFs.walCleanI (W := h.W) h.dir i) ∗
-        (⌜blank = false⌝ ∨ (⌜blank = true⌝ ∗ WalFs.walNamed (W := h.W) h.dir i))) ={E}=∗
+        (⌜blank = false⌝ ∨ (⌜blank = true⌝ ∗ WalFs.walNamed (W := h.W) h.dir i)) ∗
+        Perennial.EtcdGrove.Robust.walPreOk h.toWalA) ={E}=∗
       WalFs.dirDurable (W := W') h.r ∗ walRowLeft h W' blank ∗ iprop(True) := by
   letI := h.ext; letI := h.semOk; letI := h.has
-  iintro Hcs ⟨#Hd0, Hd, Hcl, Hb⟩
+  iintro Hcs ⟨#Hd0, Hd, Hcl, Hb, #Hpo⟩
   icases WalFs.dirDurable_crash_keep h.W W' h.r $$ Hcs Hd0 with ⟨Hcs, #Hdur⟩
+  icases Perennial.EtcdGrove.Robust.walPreOk_crash h.toWalA W' i o
+      (fun d hd => by rw [(ho d hd).1]; exact snapLone_nil) $$ [Hcs Hd] with ⟨⟨Hcs, Hd⟩, #Hpo'⟩
+  · iframe Hpo Hcs Hd
   imodintro
   iframe Hdur
   isplitl
   rotate_left
   · ipureintro; trivial
   iunfold walRowLeft
+  iframe Hpo'
   cases o with
   | none =>
     have e1 : WalFs.walDirIsI (W := h.W) h.dir i none = WalFs.walAbsentI (W := h.W) h.dir i := rfl
@@ -231,13 +237,14 @@ theorem compWalBlank_of_blankA (C : Perennial.EtcdGrove.Robust.CoupleCtx) (KBn K
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro ⟨Ha, HKb⟩
   iunfold walAreaBlankA at Ha
-  icases Ha with ⟨%hp, ⟨#Hok, #Hdd, Hpath, Hres, Hcp, Ht⟩, %id, %cid, Hf⟩
+  icases Ha with ⟨%hp, ⟨#Hok, #Hdd, Hpath, Hres, Hcp, Ht⟩, ⟨%id, %cid, Hf⟩, #Hpo⟩
   icases walFilesRC_splitK a id cid walFresh [] $$ Hf with ⟨HK, %i, %d, Hd, #Hn, #Hcl, %hf⟩
   obtain ⟨hnd, -⟩ := walNoSaveD_of_facts hf.1 hf.2.1 hf.2.2
   iexists d.metadata
   isplitl [Hd HKb]
   · simp only [walRepCF]
     isplitr; · ipureintro; simp
+    isplitr; · iexact Hpo
     ileft; iexists i, d
     isplitl [Hd]; · iexact Hd
     isplitr; · iexact Hcl
@@ -261,13 +268,15 @@ theorem compWalNone_of_unnamedA (L : GooseLocalGS GF) (a : WalA GF) (dir : GoStr
     walAreaUnnamedA (hG := ⟨G, L⟩) a dir ⊢
       walRepC (hG := ⟨G, L⟩) a .none ∗
         Perennial.EtcdGrove.Robust.walAreaInv (hG := ⟨G, L⟩) a ∗ walAreaUnnamedAK (hG := ⟨G, L⟩) a dir ∗
-        (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashTok (W := a.W)) := by
+        (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashTok (W := a.W)) ∗
+        Perennial.EtcdGrove.Robust.walPreOk (hG := ⟨G, L⟩) a := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro Ha
   iunfold walAreaUnnamedA at Ha
-  icases Ha with ⟨%hp, ⟨#Hok, #Hdd, Hpath, Hres, Hcp, Ht⟩, %id, %cid, %i, %d, Hd, Hu, Hc, %hf, #Hcl⟩
+  icases Ha with ⟨%hp, ⟨#Hok, #Hdd, Hpath, Hres, Hcp, Ht⟩, ⟨%id, %cid, %i, %d, Hd, Hu, Hc, %hf, #Hcl⟩, #Hpo⟩
   obtain ⟨hnd, -⟩ := walNoSaveD_of_facts hf.1 hf.2.1 hf.2.2
+  iframe Hpo
   isplitl [Hd]
   · simp only [walRepC]
     iexists i, some d
@@ -417,8 +426,9 @@ theorem memberWal_crashUnnT (L L' : GooseLocalGS GF) (h : WalH GF) (dir : GoStri
   ihave Hrep : walRepCF (hG := ⟨G, atCtx L'⟩) C KBn KBs b' { h.toWalA with W := W' } .none $$ [Hcw Hf HKb]
   · simp only [walRepCF]
     iframe HKb
-    iapply Perennial.EtcdGrove.Robust.walNoneU_crash (hG := ⟨G, atCtx L'⟩) h.toWalA W'
-    iframe Hcw Hf
+    icases Perennial.EtcdGrove.Robust.walNoneU_crash (hG := ⟨G, atCtx L'⟩) h.toWalA W' $$ [Hcw Hf] with ⟨Hnt, #Hpo'⟩
+    · iframe Hcw Hf
+    iframe Hnt Hpo'
   ihave Hfh : walFilesH (hG := ⟨G, atCtx L'⟩) { h.toWalA with W := W' } $$ [Hu Hcd]
   · iunfold walFilesH
     isplitl [Hu]; · iexact Hu

@@ -1144,7 +1144,8 @@ theorem I_comp_restCrash_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
       (letI := h.ext; letI := h.semOk; letI := h.has
        iprop(WalFs.dirDurable (W := h.W) h.r ∗ WalFs.walDirIsI (W := h.W) h.dir i o ∗
         (⌜o = none⌝ ∨ WalFs.walCleanI (W := h.W) h.dir i) ∗
-        (⌜blank = false⌝ ∨ (⌜blank = true⌝ ∗ WalFs.walNamed (W := h.W) h.dir i))))) ∨
+        (⌜blank = false⌝ ∨ (⌜blank = true⌝ ∗ WalFs.walNamed (W := h.W) h.dir i)) ∗
+        Perennial.EtcdGrove.Robust.walPreOk h.toWalA))) ∨
       (∃ md : Perennial.EtcdGrove.Robust.WalMeta, (∃ (i : Nat) (σ : StorContents) (id cid : w64),
         walFilesK h.toWalA id cid i σ [] false ∗ ⌜md = walMetaEnc id cid⌝ ∗ Perennial.EtcdGrove.Robust.walPreLone h.toWalA) ∗
         walKBU P.cl.C ((P.cl.at N.γkb).KBnone) (P.cl.KBshot N.γkb) b) ∨
@@ -1154,7 +1155,7 @@ theorem I_comp_restCrash_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
     · simp only [Perennial.EtcdGrove.Robust.WalAbs.fresh?, Option.some.injEq] at hk
       subst hk
       isimp only [walRepCF] at Hw
-      icases Hw with ⟨Hw, HKn⟩
+      icases Hw with ⟨Hw, HKn, #Hpo⟩
       icases Perennial.EtcdGrove.Robust.walNoneT_split (hG := ⟨G, atCtx ⟨fl, lctx, nh, gs, th, cr⟩⟩) h.toWalA $$ Hw with (Hw | Hw)
       rotate_right
       · -- (#92 tornwin) the unnamed WAL a crash in `Discard`'s window leaves
@@ -1167,14 +1168,14 @@ theorem I_comp_restCrash_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
       iexists false, i, o
       isplitr; · ipureintro; exact ⟨ho, by simp, fun _ => hph⟩
       isplitl [HKn]; · ileft; iframe HKn; ipureintro; rfl
-      iframe Hdur
+      iframe Hdur Hpo
       isplitl [Hd]; · iexact Hd
       isplitl [Hcl]; · iexact Hcl
       ileft; ipureintro; rfl
     · simp only [Perennial.EtcdGrove.Robust.WalAbs.fresh?, Option.some.injEq] at hk
       subst hk
       isimp only [walRepCF] at Hw
-      icases Hw with ⟨%hm, (⟨%i, %d0, Hd, #Hcl, %hnd, Hnm⟩ | ⟨%i, %σ, %id, %cid, Htorn, %hmd, HKb, #Hpl⟩)⟩
+      icases Hw with ⟨%hm, #Hpo, (⟨%i, %d0, Hd, #Hcl, %hnd, Hnm⟩ | ⟨%i, %σ, %id, %cid, Htorn, %hmd, HKb, #Hpl⟩)⟩
       rotate_right
       · iright; ileft; iexists md
         iframe HKb
@@ -1187,7 +1188,7 @@ theorem I_comp_restCrash_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
       · iexists true, i, some d0
         isplitr; · ipureintro; exact ⟨fun d1 h1 => by cases h1; exact hnd.1, fun _ => rfl, fun h => by cases h⟩
         isplitl [HKb]; · iright; iframe HKb; ipureintro; rfl
-        iframe Hdur
+        iframe Hdur Hpo
         isplitl [Hd]; · iexact Hd
         isplitr; · iright; iexact Hcl
         iright; isplitr; · ipureintro; rfl
@@ -1195,7 +1196,7 @@ theorem I_comp_restCrash_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
       · iexists false, i, some d0
         isplitr; · ipureintro; exact ⟨fun d1 h1 => by cases h1; exact hnd.1, by simp, fun _ => hph0⟩
         isplitl [HKn]; · ileft; iframe HKn; ipureintro; rfl
-        iframe Hdur
+        iframe Hdur Hpo
         isplitl [Hd]; · iexact Hd
         isplitr; · iright; iexact Hcl
         ileft; ipureintro; rfl
@@ -1229,14 +1230,14 @@ theorem I_comp_restCrash_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
       iexists W', D'
       isplitr; · ipureintro; exact hpw
       iframe HJs Hsh' Hperms Hrest
-      · icases Harea with (⟨%hb, Ha⟩ | ⟨%hb, Ha⟩ | ⟨%hb, Ha⟩)
+      · icases Harea with (⟨%hb, Ha, #Hpo⟩ | ⟨%hb, Ha⟩ | ⟨%hb, Ha⟩)
         · icases compWalNone_of_freshA (hG := ⟨G, atCtx ⟨fl', lctx, nh', gs', th', cr'⟩⟩) _ _ $$ Ha
             with ⟨Hrep, #Hai', Hak', Ht'⟩
           iexists WalAbs.none, Perennial.EtcdGrove.Robust.WalFresh.none
           isplitr; · ipureintro; exact ⟨rfl, ⟨(by intro md h; cases h), ⟨hbf hb, rfl⟩⟩⟩
           isplitl [Hrep HKb]
           · iapply (walRepCF_none (hG := ⟨G, atCtx ⟨fl', lctx, nh', gs', th', cr'⟩⟩) P.cl.C ((P.cl.at N.γkb).KBnone) (P.cl.KBshot N.γkb) b _)
-            iframe Hrep
+            iframe Hrep Hpo
             icases HKb with (⟨-, HKn⟩ | ⟨%hbt, -⟩)
             · iexact HKn
             · exfalso; rw [hb] at hbt; cases hbt
@@ -1253,12 +1254,12 @@ theorem I_comp_restCrash_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
           iframe Hrep Hai' Ht'
           iunfold compLeftAK; iright; ileft; iexact Hak'
         · icases compWalNone_of_unnamedA ⟨fl', lctx, nh', gs', th', cr'⟩ _ _ $$ Ha
-            with ⟨Hrep, #Hai', Hak', Ht'⟩
+            with ⟨Hrep, #Hai', Hak', Ht', #Hpo⟩
           iexists WalAbs.none, Perennial.EtcdGrove.Robust.WalFresh.none
           isplitr; · ipureintro; exact ⟨rfl, ⟨(by intro md h; cases h), ⟨hbf hb, rfl⟩⟩⟩
           isplitl [Hrep HKb]
           · iapply (walRepCF_none (hG := ⟨G, atCtx ⟨fl', lctx, nh', gs', th', cr'⟩⟩) P.cl.C ((P.cl.at N.γkb).KBnone) (P.cl.KBshot N.γkb) b _)
-            iframe Hrep
+            iframe Hrep Hpo
             icases HKb with (⟨-, HKn⟩ | ⟨%hbt, -⟩)
             · iexact HKn
             · exfalso; rw [hb] at hbt; cases hbt

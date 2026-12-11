@@ -397,15 +397,15 @@ theorem walNoSaveR_blankOff (h : WalH GF) (blank : Bool) (γw : GName) :
     walNoSaveR h blank false γw ⊢ walNoSaveR h false false γw := by
   unfold walNoSaveR walNoSaveF0I
   simp only [Bool.false_and, Bool.false_eq_true, ite_false]
-  iintro ⟨Hd, (⟨%i, %o, ⟨Hi, %hns, Hc, -⟩, Hw⟩ | ⟨-, Hl⟩)⟩
-  · iframe Hd
+  iintro ⟨Hd, #Hpo, (⟨%i, %o, ⟨Hi, %hns, Hc, -⟩, Hw⟩ | ⟨-, Hl⟩)⟩
+  · iframe Hd Hpo
     ileft
     iexists i, o
     iframe Hi Hc Hw
     isplitr
     · ipureintro; exact hns
     iright; iright; ipureintro; trivial
-  · iframe Hd
+  · iframe Hd Hpo
     iright
     iframe Hl
 

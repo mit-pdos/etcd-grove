@@ -124,7 +124,8 @@ theorem memberWal_crashLeft (L L' : GooseLocalGS GF) (h : WalH GF) (blank : Bool
       Fs.crashRest Q (Fs.gooseOsGS (L := etcd_dist.atCtx L)) (Fs.gooseOsGS (L := etcd_dist.atCtx L'))
         D false V' ={E}=∗
       ∃ (W' : WalFs.WalGS GF) (D' : List Fs.Ino),
-        ((⌜blank = false⌝ ∗ walAreaFreshA (hG := ⟨G, etcd_dist.atCtx L'⟩) { h.toWalA with W := W' } dir) ∨
+        ((⌜blank = false⌝ ∗ walAreaFreshA (hG := ⟨G, etcd_dist.atCtx L'⟩) { h.toWalA with W := W' } dir ∗
+            Robust.walPreOk (hG := ⟨G, etcd_dist.atCtx L'⟩) { h.toWalA with W := W' }) ∨
           (⌜blank = true⌝ ∗ walAreaBlankA (hG := ⟨G, etcd_dist.atCtx L'⟩) { h.toWalA with W := W' } dir) ∨
           (⌜blank = false⌝ ∗ walAreaUnnamedA (hG := ⟨G, etcd_dist.atCtx L'⟩) { h.toWalA with W := W' } dir)) ∗
         Fs.osNames (L := etcd_dist.atCtx L') h.jr ((Fs.NameSet.except []).inter (WalFs.bootOthers V'.now h.jr))
@@ -175,7 +176,8 @@ theorem memberWal_crashLeftR (L L' : GooseLocalGS GF) (h : WalH GF) (blank : Boo
       Fs.crashRest Q (Fs.gooseOsGS (L := etcd_dist.atCtx L)) (Fs.gooseOsGS (L := etcd_dist.atCtx L'))
         D false V' ={E}=∗
       ∃ (W' : WalFs.WalGS GF) (D' : List Fs.Ino),
-        ((⌜blank = false⌝ ∗ walAreaFreshA (hG := ⟨G, etcd_dist.atCtx L'⟩) { h.toWalA with W := W' } dir) ∨
+        ((⌜blank = false⌝ ∗ walAreaFreshA (hG := ⟨G, etcd_dist.atCtx L'⟩) { h.toWalA with W := W' } dir ∗
+            Robust.walPreOk (hG := ⟨G, etcd_dist.atCtx L'⟩) { h.toWalA with W := W' }) ∨
           (⌜blank = true⌝ ∗ walAreaBlankA (hG := ⟨G, etcd_dist.atCtx L'⟩) { h.toWalA with W := W' } dir) ∨
           (⌜blank = false⌝ ∗ walAreaUnnamedA (hG := ⟨G, etcd_dist.atCtx L'⟩) { h.toWalA with W := W' } dir)) ∗
         Fs.osNames (L := etcd_dist.atCtx L') h.jr ((Fs.NameSet.except []).inter (WalFs.bootOthers V'.now h.jr))
@@ -360,8 +362,8 @@ theorem memberAreas_crashLeftG (L L' : GooseLocalGS GF) (h : WalH GF) (blank e :
   · unfold memberAreasLeft0
     iexists { h.toWalA with W := W' }
     isplitr; · ipureintro; exact hr
-    icases Hw with (⟨%hb, Hw⟩ | ⟨%hb, Hw⟩ | ⟨%hb, Hw⟩) <;> subst hb
-    · ileft; iframe Hw Hd
+    icases Hw with (⟨%hb, Hw, #Hpo⟩ | ⟨%hb, Hw⟩ | ⟨%hb, Hw⟩) <;> subst hb
+    · ileft; iframe Hw Hpo Hd
     · iright; ileft; iframe Hw Hd
     · iright; iright; iframe Hw Hd
   · ipureintro; exact ⟨hwf, hV2⟩
@@ -424,8 +426,8 @@ theorem memberAreas_crashLeftGR (L L' : GooseLocalGS GF) (h : WalH GF) (blank e 
   · unfold memberAreasLeft0
     iexists { h.toWalA with W := W' }
     isplitr; · ipureintro; exact hr
-    icases Hw with (⟨%hb, Hw⟩ | ⟨%hb, Hw⟩ | ⟨%hb, Hw⟩) <;> subst hb
-    · ileft; iframe Hw Hd
+    icases Hw with (⟨%hb, Hw, #Hpo⟩ | ⟨%hb, Hw⟩ | ⟨%hb, Hw⟩) <;> subst hb
+    · ileft; iframe Hw Hpo Hd
     · iright; ileft; iframe Hw Hd
     · iright; iright; iframe Hw Hd
   · ipureintro; exact ⟨hwf, hV2⟩

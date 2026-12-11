@@ -323,7 +323,7 @@ theorem srvKeepFirst_blankOffLend (γ : SrvRaft) (id : w64) (dd : GoString) (γd
     hcoh hdb hwb $$ Hdk Hn' Hx0 Hc with ⟨Hdk, Hx0, Hc⟩
   iunfold walNoSaveR at Hrow
   simp only [Bool.false_and, Bool.false_eq_true, ite_false]
-  icases Hrow with ⟨Hdd, Hrow⟩
+  icases Hrow with ⟨Hdd, Hpo, Hrow⟩
   icases Hrow with (Hown | Hlent)
   rotate_left
   · icases Hlent with ⟨-, Hlent⟩
@@ -342,11 +342,11 @@ theorem srvKeepFirst_blankOffLend (γ : SrvRaft) (id : w64) (dd : GoString) (γd
   · inext; iapply walNoSaveF0I_CI; iexact Hf
   icases Hci with >Hci
   imod walRow_lend hL kp.γw i o (E \ ↑srvKeepN) $$ Hci Hw1 Hw with ⟨%γl, %γs, HF, Hw1, Hw2, Ht, #Hli, Hs⟩
-  imod Hcl $$ %false [Hdd HF Hw1] Hdk with -
+  imod Hcl $$ %false [Hdd Hpo HF Hw1] Hdk with -
   · inext
     iunfold walNoSaveR
     simp only [Bool.false_and, Bool.false_eq_true, ite_false]
-    iframe Hdd
+    iframe Hdd Hpo
     iright
     isplitr
     · ipureintro; trivial
@@ -381,7 +381,7 @@ theorem srvKeepFirst_lendF0 (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GNa
   obtain ⟨hha, -⟩ := hh
   iunfold walNoSaveR at Hrow
   simp only [Bool.false_and, Bool.false_eq_true, ite_false]
-  icases Hrow with ⟨Hdd, Hrow⟩
+  icases Hrow with ⟨Hdd, Hpo, Hrow⟩
   icases Hrow with (Hown | Hlent)
   rotate_left
   · icases Hlent with ⟨-, Hlent⟩
@@ -416,11 +416,11 @@ theorem srvKeepFirst_lendF0 (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GNa
   icases Hb with ⟨>%hb, >Hci⟩
   subst hb
   imod walRow_lend h kp.γw i o (E \ ↑srvKeepN) $$ Hci Hw1 Hw with ⟨%γl, %γs, HF, Hw1, Hw2, Ht, #Hli, Hs⟩
-  imod Hcl $$ %false [Hdd HF Hw1] Hdk with -
+  imod Hcl $$ %false [Hdd Hpo HF Hw1] Hdk with -
   · inext
     iunfold walNoSaveR
     simp only [Bool.false_and, Bool.false_eq_true, ite_false]
-    iframe Hdd
+    iframe Hdd Hpo
     iright
     isplitr
     · ipureintro; trivial
