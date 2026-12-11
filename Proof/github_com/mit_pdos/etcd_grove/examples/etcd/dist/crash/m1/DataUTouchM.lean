@@ -556,7 +556,8 @@ theorem dataU.touchMember_first (hT : fileutil.TouchDirAll.spec (GF := GF) (hG :
         (Val #(path.joinModel [cfg.DataDir', go!"member"])))
     {{ (err : GoInterface), RET #err; (⌜err = GoInterface.nil⌝ ∗
           ∃ x' : Ino × DirCl × DataSub × backend.Data,
-            ⌜(∃ jm cm ss, x'.2.2.1 = some (jm, cm, ss)) ∧ dataTouchD x' ∧ dataTouchM x'⌝ ∗ dataCodeFxU c img g x') ∨
+            ⌜(∃ jm cm ss, x'.2.2.1 = some (jm, cm, ss)) ∧ dataTouchD x' ∧ dataTouchM x' ∧
+              DataSub.snapMade x'.2.2.1 = DataSub.snapMade x.2.2.1⌝ ∗ dataCodeFxU c img g x') ∨
         (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err) }} := by
   iintro %Φ ⟨#Hpkg, #Hlg, #Hs, Hc⟩ HΦ
   ihave #Hs' := Hs
@@ -637,7 +638,7 @@ theorem dataU.touchMember_first (hT : fileutil.TouchDirAll.spec (GF := GF) (hG :
         iexists _
         iframe Hc
         ipureintro
-        refine ⟨⟨J, _, _, rfl⟩, ?_, ?_⟩
+        refine ⟨⟨J, _, _, rfl⟩, ?_, ?_, rfl⟩
         · show (DirCl.split go!"member" h' h2).val jd (fun _ => True) go!".touch" = none
           rw [splitM_val_touch, ← htd]; exact hD
         · intro jm0 cm0 ss0 he0
@@ -723,7 +724,7 @@ theorem dataU.touchMember_first (hT : fileutil.TouchDirAll.spec (GF := GF) (hG :
         Ino × DirCl × DataSub × backend.Data)
       isplitr
       · ipureintro
-        refine ⟨⟨jm, _, _, rfl⟩, ?_, ?_⟩
+        refine ⟨⟨jm, _, _, rfl⟩, ?_, ?_, (DataSub.snapMade_cm jm cm (cm.setTouch h') ss).symm.trans hsm⟩
         · show (DirCl.split go!"member" hm h2).val jd (fun _ => True) go!".touch" = none
           rw [splitM_val_touch, ← htd]; exact hD
         · intro jm0 cm0 ss0 he0
@@ -856,7 +857,7 @@ theorem dataU.touchMember_first (hT : fileutil.TouchDirAll.spec (GF := GF) (hG :
       Ino × DirCl × DataSub × backend.Data)
     isplitr
     · ipureintro
-      refine ⟨⟨jm, _, _, rfl⟩, hD, ?_⟩
+      refine ⟨⟨jm, _, _, rfl⟩, hD, ?_, rfl⟩
       intro jm0 cm0 ss0 he0
       simp only [Option.some.injEq, Prod.mk.injEq] at he0
       obtain ⟨rfl, rfl, rfl⟩ := he0
