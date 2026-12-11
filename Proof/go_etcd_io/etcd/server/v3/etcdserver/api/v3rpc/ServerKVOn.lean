@@ -3671,6 +3671,9 @@ theorem kvGetOk_of_serverM (hKV : EtcdServer.KV.spec (GF := GF) (hG := hG))
   icases Hw with ⟨-, -, #Hkvf, #Hkv, %Hkvw, -, -, -, -, -, -, -, #Hterm, ⟨%log₀, #Hl0, -⟩, -, #Hkvi, -⟩
   icases txn.isMvcc_shape hsh w.kv E.γ $$ Hkv with ⟨%Hsh, -⟩
   obtain ⟨kty, kvv, Hkveq, -, -, hRevC, -⟩ := Hsh
+  -- (M6b-1) `KV.Rev`/`FirstRev` at a reader token (`revRd_false`)
+  replace hRevC := fun γ' Q => hRevC γ' false Q
+  simp only [mvcc.api.revRd_false] at hRevC
   ihave Hkv' : □ mvcc.api.isMvcc (interface.mkOk kty kvv) E.γ $$ []
   · rw [← Hkveq]; imodintro; iexact Hkv
   icases Hkv' with #Hkv'

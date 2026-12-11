@@ -34,7 +34,8 @@ abbrev time.runtimeNow.atomicSpec : Prop :=
   {{ (sec : w64) (nsec : w32) (mono : w64), RET (PairV (PairV #sec #nsec) #mono);
       ⌜0 ≤ sint.Z nsec ∧ sint.Z nsec < 1000000000⌝ ∗ ⌜sint.Z r ≤ sint.Z mono⌝ ∗
       ⌜ClockStepSat ReadingCond → time.wallMonoWindow sec ∧ sint.Z sec < wallLimitSec ∧
-        0 < sint.Z mono ∧ sint.Z mono < 2 ^ 62⌝ ∗
+        0 < sint.Z mono ∧ sint.Z mono < 2 ^ 62 ∧
+          wallFloorSec ≤ sint.Z sec⌝ ∗
       machineClockLb mono ∗ ∃ τ' : Nat, Q τ' mono }}
 
 end spec

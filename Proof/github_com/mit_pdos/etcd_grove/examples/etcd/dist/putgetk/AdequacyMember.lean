@@ -207,13 +207,15 @@ theorem member_bootK [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semanti
   iintro %hpl %psl Hpsl
   (try wp_auto)
   -- `putgetk.Member(i, peers, clients)`
+  -- (#85 fsCtx, 2026-12-10) the interim bootstrap axioms' premise `bootFs.fsCtx.law`, from the closed theorem's `etcdFsNoErr`
+  have hCd : bootFs.fsCtx.law (GF := putgetGF) := ⟨_, backend.theFs_eq putgetGF (ne := etcdFsNoErr)⟩
   wp_apply (Member.wp_proof
       (Valid.wp_proof (AddrOK.wp_proof decimal.wp_proof) (MemberID.wp_proof crypto.sha1.wp_Sum))
       (Name.wp_proof etcdstart.strconv.wp_FormatUint) zap.NewNop.wp_proof
       (holdForever.wp_proof time.Sleep.wp_proof) etcd_dist.Serve_dist.wp_proof
       (fun S5' => HSM hG S5') mvcc.api.mvccApi_names_nonempty_law_holds
       _root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChange
-      (fun {_} {_} => _root_.Perennial.EtcdGrove.bootstrap.wp_proof_dist)
+      (fun {_} {_} => _root_.Perennial.EtcdGrove.bootstrap.wp_proof_dist) hCd
       S5 peers clients ps ctxs boot i psl csl Hfips Hblf Hbgo
       (by omega) (by unfold srvLevels; rw [hT]; omega) Hbuq Hrf Hdbo inferInstance)
     $$ [Htok Hpsl Hcsl Hwa Hshare]

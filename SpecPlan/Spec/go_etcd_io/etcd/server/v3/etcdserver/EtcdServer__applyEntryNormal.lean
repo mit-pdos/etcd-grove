@@ -20,8 +20,9 @@ waiter is answered). `ar ≠ nil` and not `ErrNoSpace`: `w.Trigger(id, ar)` (2c'
 satisfied by `answered γ k id res` and `ar`'s ownership, `req/` 2c). `ErrNoSpace` with no alarm
 (`alarmStore.Get`, 2e's `v3alarm`): `GoAttach` a goroutine that proposes the `NOSPACE` alarm through
 `raftRequest` (2c's, with the update `envUpd γ.etcd γ.cfg` gives: `EnvStep.alarm` at its commit) and
-then answers the waiter with `ar` (the refusal `.err .noSpace` is a `Step` with no change, fixed at
-the entry's commit). The deferred `ConsistentIndex()`/`SetConsistentIndex(k)` moves the index when
+then answers the waiter with `ar` (the answer `.err .noSpace` follows the applied write, 3a's
+`resMatch`: the quota applier applies the write before answering `ErrNoSpace`; fixed at the entry's
+commit). The deferred `ConsistentIndex()`/`SetConsistentIndex(k)` moves the index when
 the applier wrote nothing (`Cindex`'s specs).
 
 **Changes** from `specs-ref`'s `applyEntryNormal.spec` (two auth modes merged through `srvApplyKVC`,

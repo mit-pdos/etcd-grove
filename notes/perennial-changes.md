@@ -6010,3 +6010,16 @@ the one `AllG` (as Perennial's "one `AllG`" decision did for the receipts and th
 `AllG GF`, `goose_init` passes `goosePreGAllG` and tells `Hwp` that its `GlobalGS`'s `allG` is the program's (or the
 clock's `ClockGlobalGS` drops its own `allG` and uses `gooseAllG`). Then a clock's `realTimeLb` is directly an
 `AllG`-level `monoNatLbOwn timeName` and the mirror can go. Status: recorded, not started.
+## `fmt.Errorf` without `%w`: its result distinct from a given target error (2026-12-10, F12 (D1))
+
+**Found by** `WAL.ReadAll`'s `hard` post as first approved (`errors.Is(err, io.ErrUnexpectedEOF)` answers `false`,
+coordinator-E #84 7589013315, since superseded by 7589433193): one of the errors `ReadAll` can return is
+`snapshotPrefix`'s `fmt.Errorf("wal: discontinuous segment sequence at %s", names[i])` (S/wal.go:922, through
+`reopenAtRecord`), which has no `%w`. Go's result is a fresh `*errors.errorString`, so `errors.Is(e, t)` is `false` for
+any target `t` allocated before it (`io.ErrUnexpectedEOF`), but Perennial's `fmt.Errorf` spec (`errorfErr`) gives no
+distinctness of the result's pointer from an existing one, so neither `errTreeNot e t` nor `errIsNot e t` is provable
+(the header of `Spec/fmt/ErrorfErrsNot.lean` leaves this case out). Not worked around: the route was dropped (the
+Repair route instead). **The general fix**, to be designed on its own: `fmt.Errorf`'s post, when the format has no
+`%w`, gives the result as an `*errors.errorString` at a freshly allocated location (e.g. its `s` field's points-to
+owned, or a `⌜e ≠ t⌝` for every `t` whose cell the caller holds persistently), from which `errTreeNot e t` follows for
+every pointer target `t` (`errTreeNot_errorString`). Not proposed yet.

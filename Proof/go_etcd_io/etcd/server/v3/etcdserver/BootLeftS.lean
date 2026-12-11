@@ -327,8 +327,8 @@ theorem dataAreaLeftA0_A (a : WalA GF) (d : GoString) (blank : Bool) :
   iapply dataLeft0_left $$ Hl
 
 /-- **The settled form entails the trusted one.** -/
-theorem wal.bootResLeftD0_D (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) :
-    wal.bootResLeftD0 (GF := GF) cfg ⊢ wal.bootResLeftD cfg := by
+theorem wal.bootResLeftD0_D (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (cl : Cluster) :
+    wal.bootResLeftD0 (GF := GF) cfg ⊢ wal.bootResLeftD cfg cl := by
   unfold wal.bootResLeftD0 wal.bootResLeftD memberAreasLeft0 memberAreasLeft
   iintro ⟨%hw, %a, -, (⟨Hf, Hd⟩ | ⟨Hf, Hd⟩ | ⟨Hf, Hd⟩)⟩
   · isplitr
@@ -339,7 +339,7 @@ theorem wal.bootResLeftD0_D (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
     iexists a; iright; ileft; iframe Hf; iapply dataAreaLeftA0_A $$ Hd
   · isplitr
     · ipureintro; exact hw
-    iexists a; iright; iright; iframe Hf; iapply dataAreaLeftA0_A $$ Hd
+    iexists a; iright; iright; ileft; iframe Hf; iapply dataAreaLeftA0_A $$ Hd
 
 theorem memberAreasFresh0_fresh (d : GoString) : memberAreasFresh0 (GF := GF) d ⊢ memberAreasFresh d := by
   unfold memberAreasFresh0 memberAreasFresh

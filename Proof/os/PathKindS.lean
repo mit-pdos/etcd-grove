@@ -169,7 +169,7 @@ theorem wp_osPathKindAboveS (R : Roots) (p : GoString) (hp : RootsAbove R p) (hE
   unfold osWorld
   icases Hw with ⟨%Hwc, HAb, HAm, HAf, HAt, Htok, Hcells, Hσ⟩
   icases cellsRes_lookup h _ $$ Hσ Hcells with %Hag
-  have hntp : ¬ st.TreePath p := by subst hR; exact rootsAbove_not_treePath hcoh.1 hp
+  have hntp : ¬ st.TreePath p := by subst hR; exact rootsAbove_not_treePath hcoh.1.1 hp
   have hab : st.AboveRoot p := by subst hR; exact hp
   iapply fupd_mask_intro (show (∅ : CoPset) ⊆ E \ ↑osN from Std.LawfulSet.empty_subset)
   iintro Hclose2

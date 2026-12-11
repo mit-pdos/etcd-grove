@@ -78,7 +78,9 @@ abbrev bootstrap.specRestartBranchAt (nt : Bool) (Fw : WalA GF → w64 → w64 �
         ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
       -- (#84 (ii), 2026-12-05) and voters (`committed_voters`: the lock invariant's `allVoters` at `Finalize`)
       membership.allVoters (restModel (W64 0) γ.boot L).mem ∧
-      clusterVerLogOk L ∧ (uint.nat i = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
+      (clusterVerLogOk L ∧
+        -- (F12, 2026-12-10, #84 7579604207) the rest model's buckets at the log an image of its members
+        membership.clusterImageOk (restModel (W64 0) γ.boot L).bk (restModel (W64 0) γ.boot L).mem) ∧ (uint.nat i = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
       threadBound GF ≤ backend.rdPoolN →
     -- (S6) the files maybe torn: a revival's recovery opens a `.snap.db`
     (nt = false → storage.snapOpensOk) →
@@ -169,7 +171,9 @@ abbrev bootstrap.specRestartRecoverAt (nt : Bool) (Fw : WalA GF → w64 → w64 
         ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
       -- (#84 (ii), 2026-12-05) and voters (`committed_voters`: the lock invariant's `allVoters` at `Finalize`)
       membership.allVoters (restModel (W64 0) γ.boot Ls).mem ∧
-      clusterVerLogOk Ls ∧ (uint.nat j = 0 ∨ σ.hs.Term' ≠ W64 0) ∧ D ≠ ∅ ∧
+      (clusterVerLogOk Ls ∧
+        -- (F12, 2026-12-10, #84 7579604207) the rest model's buckets at the log an image of its members
+        membership.clusterImageOk (restModel (W64 0) γ.boot Ls).bk (restModel (W64 0) γ.boot Ls).mem) ∧ (uint.nat j = 0 ∨ σ.hs.Term' ≠ W64 0) ∧ D ≠ ∅ ∧
       threadBound GF ≤ backend.rdPoolN →
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ⊢
     -- (G14) the old backend's stored pair
@@ -253,6 +257,10 @@ theorem bootstrapCrashContract.kept_of_core [ReceiptBoundLe GF (2 ^ 60)]
   imodintro
   iintro %σ %Hs %i %L %D %M %a %γd %γm %c %Hp
   obtain ⟨h1, h2, h3, h4, h5, h6, hpos, hbl, h7, h8, h9, h10, hso, h11, h12, hvot, h13, h14, h15, h16⟩ := Hp
+  -- (#84 item 3 (b)) the bootstrap-log bounds at this boot member (`id ∈ ps = γ.vs`)
+  have Hidv : id ∈ γ.vs := Hvs ▸ Hidps
+  replace h4 := h4 Hidv
+  replace h6 := h6 Hidv
   have hc := h cfg U γ id N dir ps σ Hs i L D M a (monoNatAuthOwn γm 1 c) γd (srvImageM γ) (fun j => monoNatLbOwn γm (uint.nat j + 1)) TLink.triv (fun _ => iprop(True))
     walFilesRT_opens Hvs Hvsb Hpsne Hpsnd
     Hps0 Hidps Hlog hpos hbl Hid HidOk Hdir ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, hvot, h13, h14, h16⟩
@@ -319,6 +327,10 @@ theorem bootstrapCrashContract.recover_of_core [ReceiptBoundLe GF (2 ^ 60)]
   imodintro
   iintro %σ %Hs %i %D %j %Ls %Ds %M %R' %a %γd %γm %c %Hp
   obtain ⟨h1, h2, hmeta, h4, h5, hbl, hbb, h6, h7, h8, h9, h10, h11, h12, h13, hvot, h14, h15, h16, h17, h18⟩ := Hp
+  -- (#84 item 3 (b)) the bootstrap-log bounds at this boot member (`id ∈ ps = γ.vs`)
+  have Hidv : id ∈ γ.vs := Hvs ▸ Hidps
+  replace h5 := h5 Hidv
+  replace hbb := hbb Hidv
   have hc := h cfg U γ id N dir ps σ Hs i D j Ls Ds M R' a (monoNatAuthOwn γm 1 c) γd (srvImageM γ) (fun j => monoNatLbOwn γm (uint.nat j + 1)) TLink.triv (fun _ => iprop(True))
     walFilesRT_opens Hvs Hvsb Hpsne Hpsnd Hps0
     Hidps Hlog
@@ -434,7 +446,9 @@ theorem bootstrapRestartContract.kept_of_core [ReceiptBoundLe GF (2 ^ 60)]
         ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
       -- (#84 (ii), 2026-12-05) and voters (`committed_voters`: the lock invariant's `allVoters` at `Finalize`)
       membership.allVoters (restModel (W64 0) γ.boot L).mem ∧
-      clusterVerLogOk L ∧ (uint.nat i = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
+      (clusterVerLogOk L ∧
+        -- (F12, 2026-12-10, #84 7579604207) the rest model's buckets at the log an image of its members
+        membership.clusterImageOk (restModel (W64 0) γ.boot L).bk (restModel (W64 0) γ.boot L).mem) ∧ (uint.nat i = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
       threadBound GF ≤ backend.rdPoolN) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ⊢
     (∃ (γk : KVNames) (A : List EntryModel) (u : Bool),
@@ -521,7 +535,9 @@ theorem bootstrapRestartContract.recover_of_core [ReceiptBoundLe GF (2 ^ 60)]
         ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
       -- (#84 (ii), 2026-12-05) and voters (`committed_voters`: the lock invariant's `allVoters` at `Finalize`)
       membership.allVoters (restModel (W64 0) γ.boot Ls).mem ∧
-      clusterVerLogOk Ls ∧ (uint.nat j = 0 ∨ σ.hs.Term' ≠ W64 0) ∧ D ≠ ∅ ∧
+      (clusterVerLogOk Ls ∧
+        -- (F12, 2026-12-10, #84 7579604207) the rest model's buckets at the log an image of its members
+        membership.clusterImageOk (restModel (W64 0) γ.boot Ls).bk (restModel (W64 0) γ.boot Ls).mem) ∧ (uint.nat j = 0 ∨ σ.hs.Term' ≠ W64 0) ∧ D ≠ ∅ ∧
       threadBound GF ≤ backend.rdPoolN) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ⊢
     (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) -∗

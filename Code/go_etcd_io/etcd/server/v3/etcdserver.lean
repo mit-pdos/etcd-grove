@@ -64,6 +64,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   confStateFromMembers_unfold : FuncUnfold confStateFromMembers [] confStateFromMembers.impl
   bootstrapStorage_unfold : FuncUnfold bootstrapStorage [] bootstrapStorage.impl
   bootstrapSnapshot_unfold : FuncUnfold bootstrapSnapshot [] bootstrapSnapshot.impl
+  syncBackendDir_unfold : FuncUnfold syncBackendDir [] syncBackendDir.impl
   removeBackendDurably_unfold : FuncUnfold removeBackendDurably [] removeBackendDurably.impl
   bootstrapBackend_unfold : FuncUnfold bootstrapBackend [] bootstrapBackend.impl
   maybeDefragBackend_unfold : FuncUnfold maybeDefragBackend [] maybeDefragBackend.impl
@@ -222,6 +223,7 @@ attribute [instance] Assumptions.serverVersionAdapter_instance
   Assumptions.confStateFromMembers_unfold
   Assumptions.bootstrapStorage_unfold
   Assumptions.bootstrapSnapshot_unfold
+  Assumptions.syncBackendDir_unfold
   Assumptions.removeBackendDurably_unfold
   Assumptions.bootstrapBackend_unfold
   Assumptions.maybeDefragBackend_unfold

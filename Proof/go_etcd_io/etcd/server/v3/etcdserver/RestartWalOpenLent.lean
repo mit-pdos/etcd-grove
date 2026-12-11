@@ -304,9 +304,69 @@ theorem wal.WAL.ReadAll.wp_filesLent
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro %Φ ⟨#Hpkg, #Hao, Hpath, Hcp, Hop, #Hs, Hw, #Hlent⟩ HΦ
   ihave Hau := walRowUnl_auNcRead Nk Wt RowsT RowsP a iw P o s hNk hrow hP $$ Hlent Hs Hw
-  wp_apply (hRA a.R a.jr a.r a.dir nm w s qp qc (fun d => iprop(⌜P d⌝ ∗ Wt o)) iw hia hca)
-    $$ [Hpath Hcp Hop Hau] as %mdp %hp %sl %err ⟨Hpath, Hcp, %d, ⟨%hd, Hw⟩, Hr⟩
+  ihave #Htt : (⌜True⌝ ∨ WalFs.walTornI a.dir iw : IProp GF) $$ []
+  · ileft; ipureintro; trivial
+  ihave Hhd : (if false = true then WalFs.walDecStopI a.dir iw else (True : IProp GF)) $$ []
+  · isimp only [Bool.false_eq_true, ↓reduceIte]; ipureintro; trivial
+  wp_apply (hRA false a.R a.jr a.r a.dir nm w s qp qc (fun d => iprop(⌜P d⌝ ∗ Wt o)) iw True hia hca)
+    $$ [Hpath Hcp Hop Hau Hhd] as %mdp %hp %sl %err ⟨Hpath, Hcp, %d, ⟨%hd, Hw⟩, Hr⟩
   · iframe; iframe #
+  try isimp only [Bool.false_eq_true, ↓reduceIte] at Hr
+  iapply HΦ
+  iframe Hpath Hcp Hw
+  iexists d
+  isplitr
+  · ipureintro; exact hd
+  isimp only [walSrvP, ne_eq] at Hr
+  isimp only [walSrvP, ne_eq]
+  icases Hr with (Hr | ⟨%he, %-, Hr⟩)
+  · ileft; iexact Hr
+  · iright
+    isplitr
+    · ipureintro; exact he
+    iexact Hr
+
+/-- **`w.ReadAll()` on the lent rows, with R1's alternative `Pt`** (`wp_filesLent` with `WAL.ReadAll.spec`'s `Pt`:
+the client's `Pt` or the incarnation torn, persistent; success gives `Pt`; ledger 2026-12-09, hNS H7 vse-wo): the plain precondition with
+the witness at a phase `o` whose rows hold the WAL (`walRowUnl`), `srvFilesLent`, and the update's premise (monotone
+commits from `P`, `hP`; the newest snapshot pair `s` or a torn incarnation, persistent) in place of the update. The
+update commits on both arms, so the witness comes back at `o`, with the state read (with `P`); the rest is the plain
+post. -/
+theorem wal.WAL.ReadAll.wp_filesLentT
+    (hRA : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
+      go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.spec (GF := GF) walSrvP walSrvMr)
+    [go.BasicIntoValInj] {Ph : Type} [LE Ph] [Std.IsPreorder Ph] (Nk : Namespace) (Wt RowsT RowsP : Ph → IProp GF)
+    (a : WalA GF) (iw : Nat) (P : WalDur → Prop) (nm : GoString) (w : Loc) (s : w64 × w64) (qp qc : Qp) (o : Ph) (Pt : Prop)
+    (hia : InArea a.r a.dir nm) (hca : cleanAbsPath a.r) (hNk : (↑Nk : CoPset) ⊆ WalFs.walAuMask)
+    (hrow : walRowUnl RowsT a iw P o) (hP : ∀ d, P d → walCommitMono (d.H.map WalOpG.toM)) :
+    (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗
+        WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r ∗ Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗
+        Fs.osCallPerm (Fs.callKey a.R a.r) qc ∗ WalFs.walOpeningF w a.dir s iw ∗
+        □ (⌜∀ d, P d → some s = walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut)⌝ ∨ WalFs.walTornI a.dir iw) ∗
+        □ (⌜Pt⌝ ∨ WalFs.walTornI a.dir iw) ∗ Wt o ∗ srvFilesLent Nk Wt RowsT RowsP }}
+      (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.WAL.ty @!! go!"ReadAll"))
+        (Val #()))
+    {{ (mdp : GoSlice) (hp : Loc) (sl : GoSlice) (err : GoInterface),
+        RET (PairV (PairV (PairV #mdp #hp) #sl) #err);
+        Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗ Fs.osCallPerm (Fs.callKey a.R a.r) qc ∗ Wt o ∗
+        ∃ d : WalDur, ⌜P d⌝ ∗
+        ((⌜err ≠ GoInterface.nil⌝ ∗ WalFs.walReadFailedF walSrvMr w a.dir ∗ errIsTerm err) ∨
+         (⌜err = GoInterface.nil⌝ ∗ ⌜Pt⌝ ∗ ∃ (σ : StorContents) (esL : List Loc),
+          ⌜walReadAllOk (d.H.map WalOpG.toM) d.cut s σ⌝ ∗ walSrvP.hsIn hp σ.hs ∗ sl ↦*□ esL ∗
+          walEntsIn walSrvP esL σ.ents ∗ mdp ↦*□ d.metadata ∗
+          WalFs.walOpenWFD walSrvP walSrvMr w a.dir iw (walPendDrop (d.H.map WalOpG.toM)) ∗
+          WalFs.walNamed a.dir iw ∗ WalFs.walSyncedLb a.dir iw d.H.length ∗ WalFs.walLenLb w a.dir iw d.H.length ∗
+          WalFs.walPurgeW w a.dir)) }}) := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iintro %Φ ⟨#Hpkg, #Hao, Hpath, Hcp, Hop, #Hs, #Htor, Hw, #Hlent⟩ HΦ
+  ihave Hau := walRowUnl_auNcRead Nk Wt RowsT RowsP a iw P o s hNk hrow hP $$ Hlent Hs Hw
+  ihave Hhd : (if false = true then WalFs.walDecStopI a.dir iw else (True : IProp GF)) $$ []
+  · isimp only [Bool.false_eq_true, ↓reduceIte]; ipureintro; trivial
+  wp_apply (hRA false a.R a.jr a.r a.dir nm w s qp qc (fun d => iprop(⌜P d⌝ ∗ Wt o)) iw Pt hia hca)
+    $$ [Hpath Hcp Hop Hau Hhd] as %mdp %hp %sl %err ⟨Hpath, Hcp, %d, ⟨%hd, Hw⟩, Hr⟩
+  · iframe; iframe #
+  try isimp only [Bool.false_eq_true, ↓reduceIte] at Hr
   iapply HΦ
   iframe Hpath Hcp Hw
   iexists d
@@ -339,9 +399,11 @@ theorem wal.Repair.wp_filesLent
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro %Φ ⟨#Hpkg, #Hzap, #Hao, Hpath, Hres, Hcp, Htok, Hw, #Hlent⟩ HΦ
   ihave Hau := walRowUnl_auNcRepair Nk Wt RowsT RowsP a iw P o hNk hrow $$ Hlent Hw
-  wp_apply (hRp lg a.R a.jr a.r a.dir nm qp
+  ihave Htt : (if false = true then WalFs.walDecStopI a.dir iw else (True : IProp GF)) $$ []
+  · isimp only [Bool.false_eq_true, ↓reduceIte]; ipureintro; trivial
+  wp_apply (hRp false lg a.R a.jr a.r a.dir nm qp
       (fun x => iprop(⌜∃ d : WalDur, x = some d ∧ P d⌝ ∗ Wt o)) iw hia hnm hca hpf)
-    $$ [Hpath Hres Hcp Htok Hau] as %b ⟨Hpath, Hres, Hcp, Htok, %x, ⟨%hx, Hw⟩⟩
+    $$ [Hpath Hres Hcp Htok Hau Htt] as %b ⟨Hpath, Hres, Hcp, Htok, ⟨%x, ⟨%hx, Hw⟩⟩, -⟩
   · iframe; iframe #
   iapply HΦ
   iframe Hpath Hres Hcp Htok Hw

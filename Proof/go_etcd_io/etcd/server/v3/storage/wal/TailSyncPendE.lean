@@ -41,7 +41,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics fsExt] [FsSemO
   [GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [G : GooseGlobalGS hlc GF] [L : GooseLocalGS GF]
   [W : WalGS GF]
-variable {tt : Bool → GoString → Prop}
+variable {tt : TornTag → GoString → Prop}
 
 /-- **A lent tail's layout replaced, F-Z or `TailPend`, the token's `|old|` with it** (the fdatasync of a
 tail `ZeroToEnd` left partway: `syncLayP` changes `old`'s length). -/
@@ -79,7 +79,7 @@ theorem walLentRes_relend (T : GMap GoString GName) (Ls : GMap GoString WalLay) 
   isplitr
   · ipureintro; exact HI.insert (hz.elim TailZ0.of_zeros TailZ0.of_pend)
   isplitl [Htr]
-  · iapply walTornRes_change _ _ _ _ tt (fun Tc hr ht => ⟨hr.upd dir (fun _ _ => rfl)
+  · iapply walTornRes_reg _ _ _ _ (fun S hr _ => hr.upd dir (fun _ _ => rfl)
       (fun d e => by rw [GMap.lookup_insert_ne _ _ (Ne.symm e), GMap.lookup_delete_ne _ (Ne.symm e)])
       (fun hh => ⟨fun hd => (hh.1 hd).imp id (fun ⟨γ0, k0, t0, h0⟩ => by
         rw [hM] at h0; cases h0; exact ⟨γ, lay'.old.length, t, GMap.lookup_insert _ _ _⟩),
@@ -87,7 +87,7 @@ theorem walLentRes_relend (T : GMap GoString GName) (Ls : GMap GoString WalLay) 
           rw [GMap.lookup_insert] at h'
           simp only [Option.some.injEq, Prod.mk.injEq] at h'
           obtain ⟨-, -, rfl, rfl, -⟩ := h'
-          exact hh.2 _ _ _ hM⟩), ht⟩) $$ Htr
+          exact hh.2 _ _ _ hM⟩)) $$ Htr
   isplitl [Hpr]
   · iapply walPreRes_mono Ls _ hpre $$ Hpr
   iapply (BigSepM.bigSepM_insert (Φ := fun (d : GoString) (x : LentE) =>
@@ -121,7 +121,9 @@ theorem walTailsRes_cutPE (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState) (L
             (∀ i, F' !! i ≠ none → i = g.ino ∨ (F !! i ≠ none ∧ i ≠ g0.ino)) ∧
             tailG d lay' g.ino (F' !! g.ino) = tg ∧
             (p = true → TailTorn C Mr d lay → TornHandle C Mr d lay →
-              TailTorn C Mr d lay' ∧ TornHandle C Mr d lay') ∧ (TailZeros lay → TailZeros lay') ∧
+              TailTorn C Mr d lay' ∧ TornHandle C Mr d lay') ∧
+            (p = true → TailHard C Mr d lay → ¬ TailTorn C Mr d lay → HardHandle C Mr d lay → False) ∧
+            (TailZeros lay → TailZeros lay') ∧
             lay'.tgt = lay.tgt ∧ (TailZeros lay' ∨ lay'.pre = lay.pre)⌝ ==∗
           walLentTokT (W := W) dir γ lay'.old.length p t ∗
             walTailsRes (W := W) C Mr s (<[dir := lay']> Ls) F') ∧
@@ -149,7 +151,7 @@ theorem walTailsRes_cutPE (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState) (L
   iframe Hv
   isplit
   · iintro %lay' %g %F' %hp'
-    obtain ⟨hg', hZ, hB', hF, hFo, he, hTT, hCZ, hLt, hLp⟩ := hp'
+    obtain ⟨hg', hZ, hB', hF, hFo, he, hTT, hHT, hCZ, hLt, hLp⟩ := hp'
     have hPM : PreMono Ls (<[dir := lay']> Ls) := by
       rcases hLp with hz' | hp'
       · exact preMono_insert_nt (oldTgt_zeros hz')
@@ -160,22 +162,30 @@ theorem walTailsRes_cutPE (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState) (L
         walLentRes (W := W) T Ls (tcIf (fun d => d ≠ dir ∨ p = true) (tornClean C Mr s Ls)) $$ [Hk HL]
     · cases p
       · iapply walLentRes_tt_lentT (W := W) dir γ k t (by rw [HT]; simp) _
-          (fun d h1 h2 => ⟨Or.inl h1, h2⟩) $$ Hk HL
+          (fun kk hkk d h1 h2 => (tcIf_bad hkk).2 ⟨Or.inl h1, h2⟩) $$ Hk HL
       · iframe Hk
         iapply walLentRes_tt (W := W) (tcIf (fun d => d ≠ dir ∨ true = true) (tornClean C Mr s Ls))
-          (fun d h => ⟨Or.inr rfl, h⟩) $$ HL
+          (fun k hk d h => (tcIf_bad hk).2 ⟨Or.inr rfl, h⟩) $$ HL
     imod walLentRes_relend T Ls dir γ k p t lay' hZ (by rw [hLt]; exact hx.2.1 lay hl) hPM $$ Hk HL with ⟨Hk, HL⟩
     ihave HL := walLentRes_tt (W := W) (tornClean C Mr s (<[dir := lay']> Ls))
-      (fun d' ⟨hor, ht⟩ => by
+      (fun kk hkk d' h0 => by
+        rw [tcIf_bad hkk] at h0
+        obtain ⟨hor, ht⟩ := h0
         by_cases e : d' = dir
         · subst e
           have hp := hor.resolve_left (fun h => h rfl)
-          obtain ⟨x, la, h1, h2, h3, h4⟩ := ht
-          rw [hl] at h2; cases h2
-          rw [hd] at h1; cases h1
-          obtain ⟨h5, h6⟩ := hTT hp h3 h4
-          exact ⟨_, lay', hd, GMap.lookup_insert _ _ _, h5, h6⟩
-        · exact tornIn_of_eq rfl (GMap.lookup_insert_ne _ _ (Ne.symm e)) ht)
+          cases kk
+          · obtain ⟨x, la, h1, h2, h3, h4⟩ := ht
+            rw [hl] at h2; cases h2
+            rw [hd] at h1; cases h1
+            obtain ⟨h5, h6⟩ := hTT hp h3 h4
+            exact ⟨_, lay', hd, GMap.lookup_insert _ _ _, h5, h6⟩
+          · obtain ⟨x, la, h1, h2, h3, h4, h5⟩ := ht
+            rw [hl] at h2; cases h2
+            rw [hd] at h1; cases h1
+            exact (hHT hp h3 h4 h5).elim
+          · exact absurd rfl hkk
+        · exact tornClean_of_eq rfl (GMap.lookup_insert_ne _ _ (Ne.symm e)) kk ht)
       (cleanZ_ne (fun d e => GMap.lookup_insert_ne _ _ (Ne.symm e)) (fun h => by
         obtain ⟨la, hla, hz⟩ := h; rw [hl] at hla; cases hla
         exact ⟨lay', GMap.lookup_insert _ _ _, hCZ hz⟩)) $$ HL
@@ -243,7 +253,9 @@ theorem walInvBody_syncPE (C : WalCodec) (hC : C.Ok) (Mr : WalMarshal) (R : Root
         ((⌜F !! g0.ino = none ∧ lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length ∧
             (∀ z, g0.om.zf = some z → g0.bs.length ≤ z) ∧
             PendStopW C Mr (g0.bs.map (·.1)) lay.wr
-              (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))) (walTgt t)⌝ -∗
+              (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))) (walTgt t) ∧
+            (p = true → ¬ HardRd C (g0.bs.map (·.1)) lay.wr
+              (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))))⌝ -∗
           segRes (L := L) (syncTail g0) ==∗
           walInvBody (L := L) (W := W) C Mr R jr r (walSyncS s dir d) ∗
             walPast (W := W) (walSyncS s dir d) ∗ ∃ k' : Nat, walLentTokB (W := W) dir γ k' p) ∧
@@ -300,7 +312,7 @@ theorem walInvBody_syncPE (C : WalCodec) (hC : C.Ok) (Mr : WalMarshal) (R : Root
       iframe Hdk Hcp
       ipureintro; exact Hdko
     iframe Hnms; ipureintro; exact ⟨HAt, Hbd⟩
-  iintro ⟨%hF, %htail, %hzf, %hpv⟩ Hseg
+  iintro ⟨%hF, %htail, %hzf, %hpv, %hnh⟩ Hseg
   icases Htlc with ⟨Htlc, -⟩
   have hmH : d.m ≤ d.H.length := habs.synced.1
   -- the synced layout: `syncLay_any`'s (F-Z), or `syncLayP` (`TailPend`)
@@ -313,7 +325,8 @@ theorem walInvBody_syncPE (C : WalCodec) (hC : C.Ok) (Mr : WalMarshal) (R : Root
     exact ⟨by rw [hLs]; simp, hLZ,
       TailBound.congr (d := { d with m := d.H.length }) rfl rfl hLB,
       fun _ _ _ _ _ _ => rfl, fun i hi => if e : i = g0.ino then Or.inl e else Or.inr ⟨hi, e⟩, e,
-      fun _ => hLT, hLCZ, hLtg, hLpre⟩
+      fun _ => hLT, fun hp h3 _ h5 => hnh hp (by have h6 := h5 g0 hg; rwa [h3.1, ← htail] at h6),
+      hLCZ, hLtg, hLpre⟩
   -- the ghost state at the synced state
   iunfold walGhost at Hg
   icases Hg with ⟨%Ig, Hg⟩

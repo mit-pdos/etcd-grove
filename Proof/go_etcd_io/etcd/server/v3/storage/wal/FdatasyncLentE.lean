@@ -42,7 +42,8 @@ theorem wp_tailFsyncPE (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString) (
     (γ : GName) (k : Nat) (p : Bool) (H : List (WalOpG WalEnt)) (md : List w8) (cuts : List Nat) (wr : Nat)
     (m : OsMeta) (bs : List ByteG) (fd : w64) (dq : DFrac) (d : OsFd) (Φ : val → IProp GF) (t : List WalRec)
     (hm : TailMetaE Mr (tailCrc Mr H md cuts) wr t m bs)
-    (hzf : ∀ z, m.zf = some z → m.size ≤ z) (hwr : wr = (tailStream Mr H md cuts).length) :
+    (hzf : ∀ z, m.zf = some z → m.size ≤ z) (hwr : wr = (tailStream Mr H md cuts).length)
+    (hnh : p = true → ¬ HardRd walCodec (bs.map (·.1)) wr (tailCrc Mr H md cuts)) :
     ⊢ walAreaOk walCodec Mr R jr r -∗ osFd fd dq d -∗ walLentTokT (W := W) dir γ k p t -∗
       tailVar (W := W) γ ((H, md, cuts, wr, d.ino, none) : TailG) -∗ walCutFrag (W := W) none -∗
       osMeta d.ino (DFrac.own (1 : Qp).half) m -∗ osBytes d.ino 0 (DFrac.own (1 : Qp).half) bs -∗
@@ -88,6 +89,9 @@ theorem wp_tailFsyncPE (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString) (
   have hpv : PendStopW walCodec Mr (g0.bs.map (·.1)) lay.wr
       (WalEnc.chainEnd walCodec 0#32 (recsOfSegs walCodec Mr dw.metadata (segsOf (histM dw) lay.cuts))) (walTgt t) := by
     rw [← hwrl, ← hcuts, ← hmd, show histM dw = histN H by rw [histM, hH]]; exact hm.2.2.2
+  have hnh' : p = true → ¬ HardRd walCodec (g0.bs.map (·.1)) lay.wr
+      (WalEnc.chainEnd walCodec 0#32 (recsOfSegs walCodec Mr dw.metadata (segsOf (histM dw) lay.cuts))) := by
+    rw [← hwrl, ← hcuts, ← hmd, show histM dw = histN H by rw [histM, hH]]; exact hnh
   imod (fupd_mask_subseteq (show (⊤ : CoPset) \ ↑walN ⊆ (⊤ : CoPset) \ ↑walN from fun _ h => h)) with Hid
   imodintro
   iframe Hnc
@@ -98,7 +102,7 @@ theorem wp_tailFsyncPE (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString) (
     icases (osBytes_halves _ _ _).1 $$ Hb with ⟨Hb1, Hb2⟩
     icases Hconts with ⟨Hsucc, -⟩
     imod Hsucc $$ [] [Hm2 Hb2] with ⟨Hb, -, Hk⟩
-    · ipureintro; exact ⟨rfl, htail, hzf', hpv⟩
+    · ipureintro; exact ⟨rfl, htail, hzf', hpv, hnh'⟩
     · dsimp only [syncTail]; rw [← hino]; iframe
     imod Hid
     imod Hcl $$ [Hb]
@@ -145,7 +149,7 @@ theorem syscall.Fdatasync.wp_tailPE (Mr : WalMarshal) (R : Roots) (jr : Ino) (r 
   wp_start as ⟨#Harea, Hfd, Hk, Hv, Hcf, Hm, Hb⟩
   try wp_auto
   wp_stub syscall.fsFsync.impl
-  wp_apply wp_tailFsyncPE Mr R jr r dir γ k false H md cuts wr m bs fd dq d _ t hm hzf hwr
+  wp_apply wp_tailFsyncPE Mr R jr r dir γ k false H md cuts wr m bs fd dq d _ t hm hzf hwr (fun h => by cases h)
     $$ Harea Hfd Hk Hv Hcf Hm Hb as %e Hfd Hv Hcf Hr
   try wp_auto
   wp_apply wp_errnoErr

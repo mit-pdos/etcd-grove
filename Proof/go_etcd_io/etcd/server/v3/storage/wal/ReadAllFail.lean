@@ -385,13 +385,13 @@ theorem decPostB_streams (C : WalCodec) (d rp : Loc) (IoE : GoInterface → Prop
     have := streams_loop (GF := GF) fs fs 0 k (by simp)
     simpa using this
   unfold decPostB
-  iintro (⟨%k, Hk, Hm⟩ | ⟨-, -, -, %k, %off', %c', Hk, Hd⟩ | ⟨%k, %s, %off', %c', -, Hk, Hd⟩)
+  iintro (⟨%k, Hk, Hm⟩ | ⟨-, -, -, %k, %off', %c', Hk, Hd⟩ | ⟨%k, %s, %off', %c', -, -, Hk, Hd⟩)
   · iapply hm k
     iframe Hk
     split
     · icases Hm with ⟨-, -, Hd⟩
       iapply ownDecoder_streams $$ Hd
-    · icases Hm with ⟨-, -, Hd⟩
+    · icases Hm with ⟨-, -, -, Hd⟩
       iapply ownDecoder_streams $$ Hd
   · iapply hm k
     iframe Hk

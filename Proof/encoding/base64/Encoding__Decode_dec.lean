@@ -12,6 +12,7 @@ public import Spec.encoding.base64.assemble64
 public import Perennial.Spec.internal.byteorder.BEPutUint32
 public import Perennial.Spec.internal.byteorder.BEPutUint64
 public import Proof.encoding.base64.Lemmas
+public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 
 @[expose] public section
 
@@ -381,7 +382,7 @@ theorem base64.Encoding.Decode.wp_proof_dec
               isplitl [Henc Hdm Hpad Hstrict]
               · iapply base64.enc_close e enc dqe Hnn; unfold base64.encFields; iframe
               iframe; ipureintro
-              refine ⟨rfl, hq0, hlen', by word, by word, ⟨fun h => absurd h (by intro h'; cases h'), fun hb => ?_⟩,
+              refine ⟨rfl, hq0, hlen', by (clear_props_except [Hdl, Hsl, hnb', hok, hq4, hroom, hsp]; word), by (clear_props_except [Hsl, hnb', hok, hroom, hsp]; word), ⟨fun h => absurd h (by intro h'; cases h'), fun hb => ?_⟩,
                 fun out hout => ?_⟩
               · rw [hnone] at hb; cases hb
               · rw [hnone] at hout; cases hout
@@ -390,7 +391,7 @@ theorem base64.Encoding.Decode.wp_proof_dec
               wp_for_post
               iframe; iexists n + ninc, si', _; iframe; ipureintro
               have hsn : sint.nat (n + ninc) = sint.nat n + sint.nat ninc := by
-                have := Hinv'.2.2.2.1; word
+                have := Hinv'.2.2.2.1; (clear_props_except [Hdl, Hsl, hnb', hok, hq4, hroom, hsp]; word)
               refine ⟨hlen', by word, hq3, by word, by rw [hsn]; exact hnb, ?_⟩
               rw [Hinv'.2.2.2.2.2, hq6 rfl, base64.map_app2, hsn, base64.take_append_len _ _ _ _ hcomb]
           · -- all symbols: stored at once
@@ -458,8 +459,8 @@ theorem base64.Encoding.Decode.wp_proof_dec
             wp_for_post
             iframe; iexists n + W64 6, si + W64 8, _; iframe; ipureintro
             have hsn : sint.nat (n + W64 6) = sint.nat n + 6 := by
-              have := Hinv'.2.2.2.1; have := Hinv'.2.2.2.2.1; have := Hinv'.1; word
-            have hss : sint.nat (si + W64 8) = sint.nat si + 8 := by word
+              have := Hinv'.2.2.2.1; have := Hinv'.2.2.2.2.1; have := Hinv'.1; (clear_props_except [Hdl, Hdw, Hif, Hinv', Hnn, Hsl, Hsw, hD, hL, hc1, hc2, hcbf, hi0, hi1, hi2, hi3, hidxf, hnw, hok, hp0, hp1, hp2, hp3, hroom, hsb, hsp, hw, hx0, hx1, hx2, hx3]; word)
+            have hss : sint.nat (si + W64 8) = sint.nat si + 8 := by (clear_props_except [Hdl, Hdw, Hif, Hinv', Hnn, Hsl, Hsw, hD, hL, hc1, hc2, hcbf, hi0, hi1, hi2, hidxf, hnw, hok, hp0, hp1, hp2, hroom, hsb, hw, hx0, hx1, hx2, hx3]; word)
             refine ⟨?_, by word, by word, by word, ?_, ?_⟩
             · rw [List.length_append, List.length_append, List.length_reverse, u64Le_length, List.length_take,
                 List.length_drop, List.length_drop]
@@ -650,7 +651,7 @@ theorem base64.Encoding.Decode.wp_proof_dec
                   isplitl [Henc Hdm Hpad Hstrict]
                   · iapply base64.enc_close e enc dqe Hnn; unfold base64.encFields; iframe
                   iframe; ipureintro
-                  refine ⟨rfl, hq0, hlen', by word, by word, ⟨fun h => absurd h (by intro h'; cases h'), fun hb => ?_⟩,
+                  refine ⟨rfl, hq0, hlen', by word, by (clear_props_except [hnb', hsp]; word), ⟨fun h => absurd h (by intro h'; cases h'), fun hb => ?_⟩,
                     fun out hout => ?_⟩
                   · rw [hnone] at hb; cases hb
                   · rw [hnone] at hout; cases hout
@@ -659,7 +660,7 @@ theorem base64.Encoding.Decode.wp_proof_dec
                   wp_for_post
                   iframe; iexists n + ninc, si', _; iframe; ipureintro
                   have hsn : sint.nat (n + ninc) = sint.nat n + sint.nat ninc := by
-                    have := Hinv'.2.2.2.1; word
+                    have := Hinv'.2.2.2.1; (clear_props_except [Hdl, hnb', hq4, hsp]; word)
                   refine ⟨hlen', by word, hq3, by word, by rw [hsn]; exact hnb, ?_⟩
                   rw [Hinv'.2.2.2.2.2, hq6 rfl, base64.map_app2, hsn, base64.take_append_len _ _ _ _ hcomb]
               · -- all symbols: stored at once

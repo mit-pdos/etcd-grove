@@ -1446,25 +1446,28 @@ auth package's, `auth.authErrOf`; `ErrAuthNotEnabled` only with auth off at a re
 is complete when the backend returns it: `resp.Header = a.newHeader()` is its last write, and
 nothing writes it later; #81 R-W D10, ledger 2026-12-05): its `Header`, the header's fields and
 its `Token` read-only, both levels' hidden cells in protobuf's invariant (`EtcdPb.authenticateRespRoC`),
-no unknown fields, its token issued to `name` (`auth.tokIssued`). (The margin: the token is
-`<prefix>.<x>` at the entry's index, `auth.simpleTok`; no client needs it.) -/
+no unknown fields, its token issued to `name` (`auth.tokIssued`) at a positive index
+(`auth.tokIdxPos`: `<prefix>.<x>`, `x ≥ 1`; #84 part 2 authnPos A′, 2026-12-08). (The margin: `x` is the
+entry's index - 1; no client needs it.) -/
 def authnOut (γa : auth.AuthNames) (name : GoString) (resp : Loc) (err : GoInterface) : IProp GF :=
   iprop((⌜err ≠ GoInterface.nil ∧ resp = null⌝ ∗ (∃ e : auth.AuthErr, auth.authErrOf e err) ∗
       auth.notEnabled (.on γa) err) ∨
     ⌜err = GoInterface.nil⌝ ∗ ∃ c : EtcdPb.AuthenticateRespC,
-      EtcdPb.authenticateRespRoC resp c ∗ ⌜c.uf = []⌝ ∗ auth.tokIssued γa c.token name)
+      EtcdPb.authenticateRespRoC resp c ∗ ⌜c.uf = []⌝ ∗ auth.tokIssued γa c.token name ∗
+        ⌜auth.tokIdxPos c.token⌝)
 
 /-- **`a.Authenticate(r)` with auth on, carrying `X`** (C1's A2, 2026-10-28): the store's
 `Authenticate` (`isAuthStepsX`'s) at a context holding the consistent index `x` that
 `ConsistentIndex()` returns under the resource it borrows from the critical section's precondition
 (`ciSplitAt`) and the request's token prefix, with the right to issue `<prefix>.<x>`
-(`auth.tokFresh`), the prefix one the provider makes (`auth.tokPrefixOk`, 2026-10-30); the
+(`auth.tokFresh`), the prefix one the provider makes (`auth.tokPrefixOk`, 2026-10-30), `x` positive
+(`1 ≤ x`: after the bootstrap conf change, P1 of #84 part 2 authnPos, 2026-12-08); the
 authority, `X` and `W` back as they were (it writes nothing), the result `authnOut`. -/
 abbrev applierV3backend.Authenticate.specX : Prop :=
   ∀ (E : AEnv GF) (Ch : apply.KChan GF) (γa : auth.AuthNames) (X : List auth.AuthState → IProp GF) (W : IProp GF)
     (p r : Loc) (log : mvcc.Log) (Pre Q Post : IProp GF) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
     (hs : List auth.AuthState) (am : AuthenticateModel) (x : w64),
-    E.authMode = .on γa → auth.tokPrefixOk am.simpleToken →
+    E.authMode = .on γa → auth.tokPrefixOk am.simpleToken → 1 ≤ uint.Z x →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
         apply.backendIs E Ch p ∗ backendAuthStepsX E p X W ∗ authenticateIs r am ∗
         ciSplitAt E Pre x ∗ auth.tokFresh γa (auth.simpleTok am.simpleToken x) ∗
@@ -1907,7 +1910,7 @@ theorem applierV3backend.Authenticate.wp_specX
     (hWV : context.WithValue.spec (GF := GF) (hG := hG))
     (hHdr : apply.applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     applierV3backend.Authenticate.specX (GF := GF) (hG := hG) := by
-  intro E Ch γa X W p r log Pre Q Post info hs am x hM hpre
+  intro E Ch γa X W p r log Pre Q Post info hs am x hM hpre hx1
   wp_start as ⟨#Hb, #Hs, #Hr, #HSplit, Hfr, Ho, HX, HW, Htt, Hpre⟩
   iunfold apply.mPre at Hpre
   icases Hpre with ⟨⟨%cr, Hsw⟩, Hll, HRD, Hres, %B, Hbk, Htk, #Hhook, Htie, Hcs⟩
@@ -1988,7 +1991,7 @@ theorem applierV3backend.Authenticate.wp_specX
       · ipureintro; left; cases xk; rfl
       · ipureintro; intro _; rfl
       · iintro %hne; exfalso; cases xk; exact hne rfl
-    iunfold auth.freshOk; iframe Hfr; ipureintro; exact hpre
+    iunfold auth.freshOk; iframe Hfr; ipureintro; exact ⟨hpre, hx1⟩
   rw [Hai]
   wp_apply HA $$ %hs %Pre %Q %Post %(GoInterface.ok c2') %am.name %am.password
       [$HRD $Ho $HX $HW $Hcs $Hctx] as %resp %err ⟨HPP, HRD, Ho, HX, HW, Hau, #He⟩
@@ -2026,7 +2029,7 @@ theorem applierV3backend.Authenticate.wp_specX
     · ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hv
       exact absurd rfl Hnn
   · -- a response: the token issued, the header written; the reply frozen (#81 R-W D10)
-    icases Hau with (⟨⟨-, %Hn⟩, -⟩ | ⟨%He0, %tok, %v, Hv, %Htv, #Hiss, -⟩)
+    icases Hau with (⟨⟨-, %Hn⟩, -⟩ | ⟨%He0, %tok, %v, Hv, %Htv, #Hiss, -, -, %Htip⟩)
     · exact absurd Hn Hif
     iapply wp_fupd
     wp_apply (hHdr E Ch p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, %Hhn, Hhf, Hrev, -, -, -, #Hhpb⟩
@@ -2062,7 +2065,9 @@ theorem applierV3backend.Authenticate.wp_specX
     isplitr
     · ipureintro; rfl
     iunfold auth.tokOk at Hiss
-    iexact Hiss
+    isplitl []
+    · iexact Hiss
+    ipureintro; exact Htip
 
 /-! ### The six other admin requests (nomode D3, 2026-11-28) -/
 

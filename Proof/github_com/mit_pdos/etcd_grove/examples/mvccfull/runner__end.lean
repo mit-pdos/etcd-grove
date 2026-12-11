@@ -195,6 +195,9 @@ theorem runner.end.wp_proof
   · iunfold isInc at Hinc; icases Hinc with ⟨-, #H, -⟩; iexact H
   ihave %Hkvs := hsh.1 kv ι.kv $$ Hmv
   obtain ⟨kty, kvv, rfl, -, -, hKRev, -⟩ := Hkvs
+  -- (M6b-1) `KV.Rev`/`FirstRev` at a reader token (`revRd_false`)
+  replace hKRev := fun γ' Q => hKRev γ' false Q
+  simp only [mvcc.api.revRd_false] at hKRev
   ihave Hau := read_au hpers ks γh i mp m ι (interface.mkOk kty kvv) qw (commitSt σ pend)
     $$ [Hret Hσw]
   · iframe #; iframe

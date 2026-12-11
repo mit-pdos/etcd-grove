@@ -31,6 +31,7 @@ theorem etcdserverpb._Auth_RoleAdd_Handler.wp_proof :
     etcdserverpb._Auth_RoleAdd_Handler.spec (GF := GF) (hG := hG) :=
   wp_unaryHandlerOwnMd etcdserverpb._Auth_RoleAdd_Handler etcdserverpb.AuthServer.ty
     etcdserverpb.AuthRoleAddRequest.ty etcdserverpb.AuthRoleAddResponse.ty go!"RoleAdd" go!"/etcdserverpb.Auth/RoleAdd"
+    (by decide)
 
 end proof
 

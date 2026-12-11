@@ -111,17 +111,22 @@ def recSnapNew (γ' : ApplyNames) (γB : BNames) (Pn : BParams) (W Pk : BNames �
 /-- (B4-R R4 task 4, 2026-12-05, ledger "`recoverSnapshot.specAtM`") **The recovery's resources, in any mode**:
 `recSnapPre`'s, with `RecoverSnapshotBackend`'s bundle in the mode family `bm` (`rsbRecPreM`: the backend path's claim
 at code's fraction `c2` with the rows' share `s2`, the caller's update at the rename's commit, the open's file input at
-the renamed inode's mode). -/
+the renamed inode's mode). (M′, #92 H7-restcrash 2026-12-09, ledger "M′") At `rsbRecPreMQ`: the snapshot file's token
+at code's fraction `c1` with what the caller lends of the file (`c1 s1 F`). (T+B1, #92 H7-D10e 2026-12-09, ledger "T")
+The update's tie on the closed data `Tie` (`rsbRecPreMQ`'s; default `True`), which `recoverSnapshot` gives from its
+caller's tie law (`recoverSnapshot.specAtM`). -/
 def recSnapPreM (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Loc) (md : SnapshotMetadataM)
     (γo : BNames) (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
     (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (Pn : BParams) (D : Data) (W : BNames → IProp GF)
     (γd : DBNames) (R' : IProp GF) (CP : w64 → w64 → w64 → IProp GF) (rt : w64) (Kr : IProp GF)
+    (c1 : Qp) (s1 : Option Qp) (F : Fs.Ino → IProp GF)
     (c2 : Qp) (s2 : Option Qp) (bm : Fs.Ino → BModeF HasLC.hasLC GF) (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
     (Qr : Fs.Ino → IProp GF) (Ir : BNames → IProp GF := fun _ => iprop(True))
-    (Qm : BNames → w64 → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
-  iprop(rsbRecPreM cfg bo hk md γo P0 W0 Pk0 X Y t Pn D W
+    (Qm : BNames → w64 → IProp GF := fun _ _ => iprop(True))
+    (Tie : Data → Prop := fun _ => True) : IProp GF :=
+  iprop(rsbRecPreMQ cfg bo hk md γo P0 W0 Pk0 X Y t Pn D W
       (fun γB => batchLockInv (γA.withPh (futPhys π0 γB)) (metaTMR cl (futPhys π0 γB) γB Pn (Ir γB) (Qm γB)))
-      (snapOpenK cl γA π0 Pn D Ir Qm) γd R' c2 s2 bm Qc Qo Qr ∗
+      (snapOpenK cl γA π0 Pn D Ir Qm) γd R' c1 s1 F c2 s2 bm Qc Qo Qr Tie ∗
     ghostVar π0.mt (1 : Qp).half π0.m0.1 ∗ dghostVar π0.wr (DFrac.own 1) false ∗
     □ (bootIdx γA.reg γA.dn π0.m0.1 -∗ ⌜π0.m0.1 = W64 0⌝ ∨ □ CP π0.m0.1 π0.m0.2 rt) ∗ Kr)
 
@@ -317,7 +322,10 @@ crash-mode restart arm (the keep slot's `.recover`, `crashK.srvRecLent`). (R14, 
 `recoverSnapshot.specAtM`, `specFilesAt`: the files form at the open's frame"; G-R13a) The files at a form `Fw Q`
 indexed by a frame `Q` that the held resource `Rh` lends `ValidSnapshotEntries` (`Rh -∗ Q ∗ (Q -∗ Rh)`, used once,
 before the wands need `Rh`); the torn outcome at a form `FwT`. Its plain instances take `Fw := fun _ => Fw'`,
-`FwT := walFilesTorn`. -/
+`FwT := walFilesTorn`. (M′, #92 H7-restcrash 2026-12-09, ledger "M′") The recovery's and the revival's bundles at the
+snapshot file's token at code's fraction `c1` (`recSnapPreM … c1 s1 F …`): the recovery's at the binders `c1 s1 F`
+(`fracRest c1 s1`, as `c2 s2`), the revival's chosen with its bundle (`∃ c1R s1R FR, ⌜… ∧ fracRest c1R s1R⌝`: the bundle
+holds both the token and the update that adds the share `s1`). -/
 abbrev recoverSnapshot.specAtM (nt : Bool)
     (Fw : IProp GF → WalA GF → w64 → w64 → StorContents → WalHist → IProp GF)
     (FwT : WalA GF → w64 → w64 → StorContents → WalHist → IProp GF) (Ph : GoString → IProp GF)
@@ -334,11 +342,14 @@ abbrev recoverSnapshot.specAtM (nt : Bool)
     (Q : IProp GF)
     -- ((M1)) the recovery's open mode: code's fraction and the rows' share of the backend path's claim, the mode family
     -- over the renamed inode, the open's crash frame and the rename's update output; the revival's as functions of
-    -- its pair and data
+    -- its pair and data; (M′) the recovery's snapshot file token at code's fraction `c1`, the caller's share `s1`
+    (c1 : Qp) (s1 : Option Qp) (F : Fs.Ino → IProp GF)
     (c2 : Qp) (s2 : Option Qp) (bm : Fs.Ino → BModeF HasLC.hasLC GF) (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
     (Qr : Fs.Ino → IProp GF)
     (bmR : w64 × w64 → Data → Fs.Ino → BModeF HasLC.hasLC GF) (QcR QoR : w64 × w64 → Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
-    (QrR : w64 × w64 → Data → Fs.Ino → IProp GF),
+    (QrR : w64 × w64 → Data → Fs.Ino → IProp GF)
+    -- (T+B1) the caller's tie on the old backend's closed data, at the snapshot index `j`
+    (Tie : w64 → Data → Prop),
   cfg.DataDir'.length < 2 ^ 60 →
   a.dir = cfg.DedicatedWALDir' → a.dir ≠ [] →
   WalFs.InArea a.r a.dir go!"wal" → cleanAbsPath a.r → Fs.PathFits a.dir →
@@ -349,6 +360,8 @@ abbrev recoverSnapshot.specAtM (nt : Bool)
   -- (S6) the files maybe torn: a backend file, the member's WAL directory, the revival's open
   (nt = false → beExist = true ∧ a.dir = srvWalDirOf cfg.DataDir' ∧ storage.snapOpensOk) →
   π0.m0.1 = σ.base.index' →
+  -- (M′) code's fraction `c1` of the recovery's snapshot file claim, the caller's share `s1`
+  fracRest c1 s1 →
   -- ((M1)) code's fraction `c2` of the backend path's claim, the rows' share `s2` (`RecoverSnapshotBackend.spec`'s)
   fracRest c2 s2 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
@@ -361,7 +374,8 @@ abbrev recoverSnapshot.specAtM (nt : Bool)
       (⌜uint.Z γA.m0.1 < uint.Z σ.base.index'⌝ -∗
         (if beExist then metaSlot γo Po bo else iprop(True)) -∗ Rh -∗
         ∀ md : SnapshotMetadataM, ⌜md.Index' = σ.base.index'⌝ -∗
-          recSnapPreM cfg bo hk md γo P0 W0 Pk0 X Y t cl γA π0 Pn D W γd R' CP rt Kr c2 s2 bm Qc Qo Qr Ir Qm) ∗
+          recSnapPreM cfg bo hk md γo P0 W0 Pk0 X Y t cl γA π0 Pn D W γd R' CP rt Kr c1 s1 F c2 s2 bm Qc Qo Qr Ir Qm
+            (Tie md.Index')) ∗
       -- (S6) the torn law's input, and the revival: the recovery's resources at a torn pair `p`, made before the
       -- recovery
       □ Ph cfg.DataDir' ∗
@@ -369,10 +383,15 @@ abbrev recoverSnapshot.specAtM (nt : Bool)
         ⌜md.Index' = p.1 ∧ uint.Z γA.m0.1 < uint.Z p.1 ∧ uint.Z σ.base.index' < uint.Z p.1⌝ -∗
         Tk p.1 -∗ Rh -∗ £ 1 -∗
         |NC={⊤}=> ∃ (π1 : ApplyPhys) (D1 : Data) (W1 : BNames → IProp GF) (γd1 : DBNames)
-          (R1 K1 : IProp GF), ⌜π1.m0.1 = p.1⌝ ∗
+          (R1 K1 : IProp GF) (c1R : Qp) (s1R : Option Qp) (FR : Fs.Ino → IProp GF), ⌜π1.m0.1 = p.1 ∧ fracRest c1R s1R⌝ ∗
           ((if beExist then metaSlot γo Po bo else iprop(True)) -∗
-            recSnapPreM cfg bo hk md γo P0 W0 Pk0 X Y t cl γA π1 Pn D1 W1 γd1 R1 CP rt K1 c2 s2 (bmR p D1) (QcR p)
-              (QoR p) (QrR p D1))) }}
+            recSnapPreM cfg bo hk md γo P0 W0 Pk0 X Y t cl γA π1 Pn D1 W1 γd1 R1 CP rt K1 c1R s1R FR c2 s2 (bmR p D1) (QcR p)
+              (QoR p) (QrR p D1) (fun _ => iprop(True)) (fun _ _ => iprop(True)) (Tie md.Index'))) ∗
+      -- (T+B1) the caller's tie law: at the old backend's stopped view of any data `D0`, the apply thread's state
+      -- lent, when the snapshot index `j` is above the opened index (the recovery branch's comparison)
+      □ (∀ (j : w64) (D0 : Data), ⌜uint.Z γA.m0.1 < uint.Z j⌝ -∗
+          bStopView γo P0 W0 Pk0 D0 ∗ applyThread γA s ={⊤}=∗
+          bStopView γo P0 W0 Pk0 D0 ∗ applyThread γA s ∗ ⌜Tie j D0⌝) }}
     (App (App (App (App (App (Val (@! recoverSnapshot)) (Val #cfg)) (Val #(rsbBe bo))) (Val #beExist))
       (Val #hk)) (Val #(ciIface cil)))
   {{ (sn : Loc) (be err : GoInterface), RET (PairV (PairV #sn #be) #err);
@@ -384,7 +403,8 @@ abbrev recoverSnapshot.specAtM (nt : Bool)
           (⌜uint.Z γA.m0.1 < uint.Z σ.base.index'⌝ -∗
             (if beExist then metaSlot γo Po bo else iprop(True)) -∗ Rh -∗
             ∀ md : SnapshotMetadataM, ⌜md.Index' = σ.base.index'⌝ -∗
-              recSnapPreM cfg bo hk md γo P0 W0 Pk0 X Y t cl γA π0 Pn D W γd R' CP rt Kr c2 s2 bm Qc Qo Qr Ir Qm)) ∨
+              recSnapPreM cfg bo hk md γo P0 W0 Pk0 X Y t cl γA π0 Pn D W γd R' CP rt Kr c1 s1 F c2 s2 bm Qc Qo Qr Ir Qm
+            (Tie md.Index'))) ∨
        (⌜err = GoInterface.nil⌝ ∗ Fw Q a id cid σ Hs ∗
           (∃ co : Option CSC, ownSnapCC sn (DFrac.own 1)
             ⟨none, some ⟨co, some σ.base.index', some σ.base.term', []⟩, []⟩) ∗
