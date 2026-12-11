@@ -64,7 +64,7 @@ theorem laws_imgR [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
   exact {
     first := imgR_first R c d bl i h.fr
     boot := imgR_boot R h.specs (memberClD c d bl) (memberIdD d i) h.rel (imgR_bootFresh R c d bl i h.fr)
-    crash := imgR_crash R h.specs h.cmp etcdCQ (imgR_freshCrash R c d bl i h.fr)
+    crash := imgR_crash R h.specs h.cmp etcdCQ (imgR_freshCrash R c d bl i h.fr h.specs h.cmp)
     restCrash := imgR_restCrash R h.specs (memberClD c d bl) etcdCQ
     newServer := h.newServer }
 
