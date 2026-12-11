@@ -150,6 +150,7 @@ theorem snap_backendOptsOk {γL : GName}
   · iapply snap_isConsistentIndexer hCIg s _ ci _ γr.raft.raft ρ.lw $$ [$Hpkg $HCI]
   · -- (lease stage B, ruling 1 (b)) `E.LE`'s lending, the server's (`srvLpFix`)
     iapply (srvLpFix.leLend hfix)
+    simp only [snapE_γ]
     iexact HtPin
 
 end proof

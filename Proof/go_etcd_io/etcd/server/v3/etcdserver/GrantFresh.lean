@@ -284,6 +284,40 @@ theorem grant_lease_in (γk : KVNames) (L : List EntryModel) (m : EntryModel) (r
     exact List.mem_append_right _ (List.mem_singleton_self _)
   · cases hr'
 
+/-- Induction on a list of entries from its end (`claims_snoc_ind`'s, without its section's instances). -/
+theorem entries_snoc_ind {Q : List EntryModel → Prop} (nil : Q []) (snoc : ∀ L m, Q L → Q (L ++ [m])) :
+    ∀ L, Q L := by
+  intro L
+  rw [← List.reverse_reverse L]
+  generalize L.reverse = K
+  induction K with
+  | nil => exact nil
+  | cons m K ih => rw [List.reverse_cons]; exact snoc _ _ ih
+
+/-- (#90 S8c, ledger pg70 text 4′, pg74) **A log whose claim is `ε ≠ 0` has a prefix ending at its claim's entry**
+(`lastIsClaim`): the claim starts at `0` (`kvClaim γk [] = 0`) and moves by at most one per entry (`claimStep_cases`);
+the move to `ε ≠ 0` does not wrap. -/
+theorem lastIsClaim_pfx (γk : KVNames) (ε : Nat) (hε : ε ≠ 0) (P : List EntryModel)
+    (h : uint.nat (kvClaim γk P) = ε) : ∃ Pc, Pc <+: P ∧ lastIsClaim γk Pc ε := by
+  induction P using entries_snoc_ind with
+  | nil =>
+    exfalso
+    have e0 : kvClaim γk [] = W64 0 := rfl
+    rw [e0] at h
+    apply hε
+    rw [← h]
+    rfl
+  | snoc P' e ih =>
+    rcases claimStep_cases γk.c0 (kvClaim γk P') e with hs | hs
+    · have h' : uint.nat (kvClaim γk P') = ε := by rw [kvClaim_snoc, hs] at h; exact h
+      obtain ⟨Pc, hp, hl⟩ := ih h'
+      exact ⟨Pc, hp.trans (List.prefix_append _ _), hl⟩
+    · refine ⟨P' ++ [e], List.prefix_refl _, h, P', e, rfl, ?_⟩
+      rw [kvClaim_snoc, hs] at h
+      subst h
+      have hne : uint.nat (kvClaim γk P' + W64 1) ≠ 0 := hε
+      word
+
 end pure
 
 section defs
@@ -305,5 +339,199 @@ theorem kvGrantIds_nodup (γk : KVNames) (L : List EntryModel) :
   iexists U
   iframe HUs
   ipureintro; exact HU
+
+/-- (#90 S8c, pg74) **A revocable grant id's stamp** out of the grant stamps' invariant (`gsInvK`), which is kept: every
+revocable grant id of the log is stamped. -/
+theorem gsInvK_stamp (γk : KVNames) (L : List EntryModel) (id : w64) (hlm : γk.lm = .revocable)
+    (h : id ∈ logRevGrantIds γk.lm L) :
+    gsInvK (GF := GF) γk L ⊢ gsInvK γk L ∗ ∃ τ0 : Rat, id ↪[γk.lt.gs]□ τ0 := by
+  unfold gsInvK
+  rw [if_pos hlm]
+  iintro ⟨%G, %O, HG, HO, %HdG, %HdO, #Hl⟩
+  obtain ⟨i, hi⟩ := List.mem_iff_getElem?.1 h
+  ihave #Hs := BigSepL.bigSepL_lookup (Φ := fun (_ : Nat) (j : w64) => iprop(∃ τ0 : Rat, j ↪[γk.lt.gs]□ τ0)) hi $$ Hl
+  iframe Hs
+  iexists G, O
+  iframe HG HO
+  isplitr
+  · ipureintro; exact HdG
+  isplitr
+  · ipureintro; exact HdO
+  iexact Hl
+
+/-- (#90 S8c, ledger pg70 text 4′, pg74) **A revocable grant's evidence at the KV invariant** (what the server's
+`srvGrantEv` asks): for a committed entry `m` after `A` (a lower bound of raft's committed log through it) whose
+revocable grant id is `id`, a committed prefix `P` of the requested log through `m`'s entry (`kv_claimPfx_on`'s split, `opsOf_split_last`),
+at the claim `kvClaim γk A` (a grant moves none) and with the table of `A ++ [m]`, its grant ids distinct; at a claim
+past `0`, a prefix `Pc` of it ending at the claim's entry (`lastIsClaim_pfx`) at which `id` is not live (`P`'s grant
+ids distinct, `kvLeases_grant_fresh`); and `id`'s grant stamp (`gsInvK_stamp`). -/
+theorem kv_grantPfx_on (γ : ServerRaftNames) (γk : KVNames) (A : List EntryModel) (m : EntryModel) (id : w64)
+    (hlm : γk.lm = .revocable) (hid : entryRevGrantId γk.lm m = some id) (hd : m.data ≠ []) :
+    ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ (A ++ [m]) ={⊤}=∗
+      ∃ P : List EntryModel, monoListLbOwn γk.rlog P ∗
+        ⌜uint.nat (kvClaim γk P) = uint.nat (kvClaim γk A) ∧ kvLeases γk P = kvLeases γk (A ++ [m]) ∧
+          (logRevGrantIds γk.lm P).Nodup ∧
+          (uint.nat (kvClaim γk A) ≠ 0 → ∃ Pc : List EntryModel, Pc <+: P ∧
+            lastIsClaim γk Pc (uint.nat (kvClaim γk A)) ∧ id ∉ (kvLeases γk Pc).ids)⌝ ∗
+        ∃ τ0 : Rat, id ↪[γk.lt.gs]□ τ0 := by
+  iintro #Hinv #Hr #HA
+  imod (srvReqLogLb_of_rlogLb γ ⊤ (fun _ _ => CoPset.mem_full) (A ++ [m])) $$ Hr HA with ⟨%L₀, #HL0, %Heqv⟩
+  -- the split of the requested log at `m`'s entry (as `kv_claimPfx_on`)
+  obtain ⟨Pg, e, hpfx, hidxP, hidxPc, hP, he⟩ : ∃ (Pg : List EntryModel) (e : EntryModel), Pg ++ [e] <+: L₀ ∧
+      srvIdxOkW γ.ai0 Pg ∧ srvIdxOkW γ.ai0 (Pg ++ [e]) ∧ opsOf (Pg.map EntryModel.toLE) = opsOf (A.map EntryModel.toLE) ∧
+      e.toLE = m.toLE := by
+    obtain ⟨hA', hL₀, hops⟩ := Heqv
+    have hmf : ¬ m.toLE.isFiller := fun h => hd h.1
+    have hmv : ¬ m.toLE.isEmptyV2 := fun h => hd h.1
+    have hopsA : opsOf ((A ++ [m]).map EntryModel.toLE) = opsOf (A.map EntryModel.toLE) ++ [m.toLE] := by
+      simp [opsOf, List.filter_append, hmf, hmv]
+    obtain ⟨P, e, R, hL, he, hP⟩ := opsOf_split_last m.toLE _ L₀ (by rw [← hops, hopsA])
+    have hpfx : P ++ [e] <+: L₀ := ⟨R, by rw [hL]; simp⟩
+    have hidxPc := srvIdxOkW_prefix _ _ _ hL₀ hpfx
+    have hidxP := srvIdxOkW_prefix _ P _ hidxPc (List.prefix_append _ _)
+    exact ⟨P, e, hpfx, hidxP, hidxPc, hP, he⟩
+  obtain ⟨hA', -, hops⟩ := Heqv
+  have hidxA := srvIdxOkW_prefix _ A _ hA' (List.prefix_append _ _)
+  have hmf : ¬ m.toLE.isFiller := fun h => hd h.1
+  have hmv : ¬ m.toLE.isEmptyV2 := fun h => hd h.1
+  have hef : ¬ e.toLE.isFiller := by rw [he]; exact hmf
+  have hev : ¬ e.toLE.isEmptyV2 := by rw [he]; exact hmv
+  have hopsA : opsOf ((A ++ [m]).map EntryModel.toLE) = opsOf (A.map EntryModel.toLE) ++ [m.toLE] := by
+    simp [opsOf, List.filter_append, hmf, hmv]
+  have hopsPc : opsOf ((Pg ++ [e]).map EntryModel.toLE) = opsOf (Pg.map EntryModel.toLE) ++ [e.toLE] := by
+    simp [opsOf, List.filter_append, hef, hev]
+  have hEq1 : srvEqv γ (Pg ++ [e]) (A ++ [m]) := ⟨hidxPc, hA', by rw [hopsPc, hP, he, hopsA]⟩
+  have hEq0 : srvEqv γ Pg A := ⟨hidxP, hidxA, hP⟩
+  have het : e.typ = m.typ := by
+    have := congrArg LogEntry.type he
+    simpa [EntryModel.toLE] using this
+  have hed : e.data = m.data := by
+    have := congrArg LogEntry.data he
+    simpa [EntryModel.toLE] using this
+  have hidE : entryRevGrantId γk.lm e = some id := by
+    unfold entryRevGrantId at hid ⊢
+    rw [het, hed]
+    exact hid
+  -- the invariant: the requested log's authority, its grant ids distinct, the stamps
+  iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, -⟩
+  have HkvM := kvMainN_sub
+  iinv Hinv with >Hi Hclose
+  icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG, Heo, Hgs⟩
+  have hr : γk.rlog = γ.raft.log := Hok.2.2.2.2.2.2.1
+  have hc : uint.Z γk.c0 ≤ uint.Z γ.ai0 := Hok.2.2.2.1
+  have h0 : mvcc.LogNoLease γk.log0 := Hok.2.2.2.2.2.1.2
+  ihave #HP : monoListLbOwn γk.rlog (Pg ++ [e]) $$ []
+  · rw [hr]
+    iunfold srvReqLogLb at HL0
+    iapply monoListLbOwn_le _ hpfx $$ HL0
+  have e' : monoListLbOwn (GF := GF) γk.rlog (Pg ++ [e]) ⊢ monoListLbOwn γ.raft.log (Pg ++ [e]) := by rw [hr]
+  ihave #Hlb' := e' $$ HP
+  iunfold srvRLog at HL
+  ihave %Hp := mono_list_auth_lb_valid γ.raft.log _ L (Pg ++ [e]) $$ HL Hlb'
+  ihave ⟨%Hnd, HG⟩ := kvGrantDepM_nodup γk L $$ HG
+  obtain ⟨R, hR⟩ := Hp.2
+  have hndP : (logRevGrantIds γk.lm (Pg ++ [e])).Nodup := by
+    have h := Hnd
+    rw [← hR] at h
+    unfold logRevGrantIds at h ⊢
+    rw [List.filterMap_append] at h
+    exact h.sublist (List.sublist_append_left _ _)
+  have hmemP : id ∈ logRevGrantIds γk.lm (Pg ++ [e]) := by
+    rw [logRevGrantIds_snoc, hidE]
+    simp
+  have hmemL : id ∈ logRevGrantIds γk.lm L := by
+    rw [← hR]
+    unfold logRevGrantIds at hmemP ⊢
+    rw [List.filterMap_append]
+    exact List.mem_append_left _ hmemP
+  ihave ⟨Hgs, #Hst⟩ := gsInvK_stamp γk L id hlm hmemL $$ Hgs
+  imod Hclose $$ [HL Hσ Hh HG Heo Hgs] with -
+  · inext; iexists L; iunfold srvRLog; iframe HL Hσ Hh Hw HG Heo Hgs; ipureintro; exact Hok
+  imodintro
+  -- the pure facts
+  have hclA : kvClaim γk (A ++ [m]) = kvClaim γk A := kvClaim_snoc_grant γk A m id hid
+  have hcl1 : kvClaim γk (Pg ++ [e]) = kvClaim γk A := by rw [kvClaim_eqv γ γk _ _ hEq1 hc, hclA]
+  have hcl0 : kvClaim γk Pg = kvClaim γk A := kvClaim_eqv γ γk _ _ hEq0 hc
+  have hfreshPg : id ∉ logRevGrantIds γk.lm Pg := by
+    have hnd' := hndP
+    rw [logRevGrantIds_snoc, hidE] at hnd'
+    intro hin
+    exact (List.pairwise_append.1 hnd').2.2 id hin id (by simp) rfl
+  iexists (Pg ++ [e])
+  iframe HP Hst
+  ipureintro
+  refine ⟨by rw [hcl1], (kvModel_eqv γ γk _ _ hEq1 hc).2, hndP, fun hε => ?_⟩
+  obtain ⟨Pc, hPc, hlast⟩ := lastIsClaim_pfx γk _ hε Pg (by rw [hcl0])
+  have hfreshPc : id ∉ logRevGrantIds γk.lm Pc := by
+    intro hin
+    apply hfreshPg
+    obtain ⟨R', hR'⟩ := hPc
+    rw [← hR']
+    unfold logRevGrantIds at hin ⊢
+    rw [List.filterMap_append]
+    exact List.mem_append_left _ hin
+  exact ⟨Pc, hPc.trans (List.prefix_append _ _), hlast, kvLeases_grant_fresh γk Pc h0 hlm id hfreshPc⟩
+
+/-- (#90 S8c, 5e texts 3 and 4′, ledger pg70; pg74) **A grant entry's evidence at the KV invariant**: for a committed
+grant `m` after `A`, the server's grant evidence (`srvGrantEv`) at the claim `kvClaim γk A` and TTL evidence
+(`srvGrantTtlEv`) of its grant `g`, given (in a revocable deployment) that the table after `m` holds `g`
+(`kv_grantPfx_on`; `True` outside the revocable mode, and the grant evidence `True` at claim `0`). -/
+theorem kv_grantEvs_on (γ : ServerRaftNames) (γk : KVNames) (A : List EntryModel) (m : EntryModel)
+    (rq : apply.IRRModel) (hdec : apply.irrDecode m.data = some rq) (hk : apply.dispatchKind rq = .leaseGrant)
+    (ht : m.typ = W32 0) (hd : m.data ≠ []) :
+    ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ (A ++ [m]) ={⊤}=∗
+      ∀ g : apply.LeaseGrantModel, ⌜rq.leaseGrant = some g⌝ -∗
+        ⌜γk.lm = .revocable → (g.id, g.ttl) ∈ kvLeases γk (A ++ [m])⌝ -∗
+        srvGrantEv γk g.id (uint.nat (kvClaim γk A)) ∗ srvGrantTtlEv γk g.id g.ttl := by
+  iintro #Hinv #Hr #HA
+  by_cases hrev : γk.lm = .revocable
+  · cases hgl : rq.leaseGrant with
+    | none =>
+      imodintro
+      iintro %g %hg
+      cases hg
+    | some g0 =>
+      have hid : entryRevGrantId γk.lm m = some g0.id := by
+        unfold entryRevGrantId rqRevGrantId
+        rw [if_pos ht, hdec]
+        simp [hrev, hk, hgl]
+      imod kv_grantPfx_on γ γk A m g0.id hrev hid hd $$ Hinv Hr HA with ⟨%P, #HP, %hP, #Hst⟩
+      obtain ⟨h1, h5, h6, h7⟩ := hP
+      imodintro
+      iintro %g %hg %hmem
+      cases hg
+      have hm := hmem hrev
+      isplitr
+      · unfold srvGrantEv
+        by_cases hε : uint.nat (kvClaim γk A) = 0
+        · rw [if_neg (fun h => h.2 hε)]
+          itrivial
+        · rw [if_pos ⟨hrev, hε⟩]
+          obtain ⟨Pc, hPc, hlast, hfresh⟩ := h7 hε
+          iframe Hst
+          iexists P, Pc
+          iframe HP
+          ipureintro
+          refine ⟨h1, hPc, hlast, hfresh, ?_, h6⟩
+          rw [h5]
+          unfold LeaseTable.ids
+          exact List.mem_map.2 ⟨_, hm, rfl⟩
+      · unfold srvGrantTtlEv
+        rw [if_pos hrev]
+        iexists P
+        iframe HP
+        ipureintro
+        rw [h5]
+        exact hm
+  · imodintro
+    iintro %g %hg %hmem
+    isplitr
+    · unfold srvGrantEv
+      rw [if_neg (fun h => hrev h.1)]
+      itrivial
+    · unfold srvGrantTtlEv
+      rw [if_neg hrev]
+      itrivial
 
 end defs

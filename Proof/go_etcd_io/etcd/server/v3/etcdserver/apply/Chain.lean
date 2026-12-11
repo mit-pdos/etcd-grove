@@ -3058,7 +3058,7 @@ def leLend (E : AEnv GF) : IProp GF :=
         □ (∀ id : w64, E.GrantEv id (uint.nat c) -∗ lease.lessorWg (mvccLeases E.γ) id ε)) ∗
       (lease.epochHalf (mvccLeases E.γ) ε -∗ E.LE c)) ∗
     -- (B′) the TTL carrier, outside the epoch: every applied grant's record, at the lessor's minimum `E.mt`
-    □ (∀ (id : w64) (ttl : w64), E.GrantTtlEv id ttl -∗ lease.ttlRec (mvccLeases E.γ) id (sint.Z (lease.grantTTL E.mt ttl))))
+    □ (∀ id : w64, ∀ ttl : w64, E.GrantTtlEv id ttl -∗ lease.ttlRec (mvccLeases E.γ) id (sint.Z (lease.grantTTL E.mt ttl))))
 
 instance leLend_persistent (E : AEnv GF) : Persistent (leLend E) := by
   unfold leLend; infer_instance

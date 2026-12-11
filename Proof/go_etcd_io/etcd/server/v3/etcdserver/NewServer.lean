@@ -3093,7 +3093,7 @@ theorem NewServer.wp_proofGAtA_keeps
       inext; iintro Hfs; iapply HΦ'; iexact Hfs
     isplitr; rotate_left
     · -- (lease stage B, ruling 1 (b)) `E.LE`'s lending, the server's (`srvLeLend`)
-      iunfold apply.leLend; (try simp only); iapply (srvLeLend s ρ.rd.kv (mvcc.api.mvccLeases γm)); iexact HltPin
+      iunfold apply.leLend; (try simp only); iapply (srvLeLend s ρ.rd.kv (mvcc.api.mvccLeases γm)); rw [Hγl]; iexact HltPin
     · iunfold apply.isConsistentIndexer
       rw [Hci.1]
       iexists ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty, #cil⟩

@@ -1873,6 +1873,38 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
         -- (S5c, ledger 2026-12-10 pg19) the claim's evidence (`lpEv`): none but for a lease-primary claim
         ihave Hle : apply.lpEv E rq (kvClaim γr.kv A) (srvIds E (appliedTableM γr A).ids) true $$ []
         · rw [apply.lpEv_nonPrimary _ _ _ _ _ (by rw [hg.1]; decide)]; itrivial
+        -- (#90 S8c, 5e texts 3 and 4′, ledger pg70; pg74) the grant's evidence (`grantEv`, the server's `srvGrantEv`
+        -- and `srvGrantTtlEv`, `kv_grantEvs_on`): in a revocable deployment the table after the entry holds the grant at
+        -- `grantIdsOk` (the server's chain lets a grant through, `chainTable_grant`)
+        have hTt0 : appliedTableM γr (A ++ [m]) =
+            dispatchTable x.chain rq true (appliedTableM γr A) := by
+          rw [appliedTableM_true_snoc,
+            maskEntry_of_not (not_revokeSkipped_of_dec hdec (by rw [hg.1]; decide)),
+            kvEntryOn_grant _ _ _ m rq hdec hg]
+          simp only
+          rw [kvTable_dec _ _ _ m rq Htyp hdata hdec, ← HkA.2, appliedTableM_true_eq, Hxch]
+        have hfixG : E.GrantEv = srvGrantEv γr.kv ∧ E.GrantTtlEv = srvGrantTtlEv γr.kv := by
+          have HEo2 := HEo
+          obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hfix⟩ := HEo2
+          exact ⟨by rw [hfix.gev, ← Hrd], by rw [hfix.gtev, ← Hrd]⟩
+        imod kv_grantEvs_on γr.raft γr.kv A m rq hdec hg.1 Htyp hdata $$ HkI' HrI' HAm with Hgev
+        ihave Hge : apply.grantEv E rq (kvClaim γr.kv A) (srvIds E (appliedTableM γr A).ids) true $$ [Hgev]
+        · unfold apply.grantEv
+          rw [if_pos ⟨hg.1, rfl⟩]
+          iintro %g %hgq %hok
+          rw [hfixG.1, hfixG.2]
+          iapply Hgev $$ %g %hgq
+          ipureintro
+          intro hrev
+          have hlg : E.lg = true := apply.AEnv.lg_true_of_lm (by rw [← hlmE, hrev]; decide)
+          rw [srvIds_lg E _ hlg, appliedTableM_true, hpreE, List.nil_append] at hok
+          have e1 := hTt0
+          rw [appliedTableM_true, appliedTableM_true, hpreE, List.nil_append, List.nil_append] at e1
+          rw [e1]
+          unfold dispatchTable
+          rw [if_neg (by rw [hg.1]; decide), chainTable_grant x.chain rq g _ hg.1 hgq,
+            if_pos ⟨by rw [Hch]; rfl, (leaseGrantOk_iff _ _ _).2 hok⟩]
+          exact List.mem_append_right _ (List.mem_singleton_self _)
         wp_apply Apply_specRec_win hA fv.lg e m ua fv.w true E wn
             iprop(applyThread γ st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf ρ.lw false ∗
               ⌜st.pending = false ∧ m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧

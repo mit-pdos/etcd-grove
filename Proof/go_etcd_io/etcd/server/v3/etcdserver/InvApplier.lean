@@ -1011,7 +1011,7 @@ theorem srvLeLend (s : Loc) (γk : KVNames) (γl : GName) :
       □ (∀ c : w64, srvLessorEpoch (GF := GF) s γk γl c -∗ ∃ ε : Nat, lease.epochHalf γl ε ∗
         (lease.epochEnded γl ε ∨ □ (∀ id : w64, srvGrantEv γk id (uint.nat c) -∗ lease.lessorWg γl id ε)) ∗
         (lease.epochHalf γl ε -∗ srvLessorEpoch s γk γl c)) ∗
-      □ (∀ (id : w64) (ttl : w64), srvGrantTtlEv γk id ttl -∗ lease.ttlRec γl id (sint.Z (lease.grantTTL γk.lt.mt ttl))) := by
+      □ (∀ id : w64, ∀ ttl : w64, srvGrantTtlEv γk id ttl -∗ lease.ttlRec γl id (sint.Z (lease.grantTTL γk.lt.mt ttl))) := by
   iintro #Hpin
   isplitl []
   rotate_left
