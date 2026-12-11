@@ -114,7 +114,7 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
           b ↦ bs ∗ bs.storage' ↦ sto ∗ sto.wal' ↦ bw ∗ bs.cluster' ↦ bc ∗ bs.raft' ↦ bv ∗
           ⌜sto.backend' = bkl ∧ bootWalRecF cfg bw h ∧ bs.ss' = ss⌝ ∗ transport.peerRtOk bs.prt' ∗
           bootRaftRows cfg U γ bv ∗ bootClusterRows cfg U bc ∗ clusterBeOn bc.cl' be ∗ D.finU γd bkl be Lk Ir ∗
-          D.isDataStoreO γd ∗ D.backendU γd bkl Lk Ir ∗ D.snapU γd ss ∗
+          D.isDataStoreO γd ∗ D.backendU γd bkl Lk Ir true ∗ D.snapU γd ss ∗
           snap.isSnapshotter ss (config.snapDirOf cfg.DataDir') ∗
           W.walHandleU γw h ∗
           walAbsU γw (1 : Qp).half
@@ -362,7 +362,7 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
       | nil => exact absurd rfl Hne
       | ok ci => exact ⟨ci, rfl⟩
     wp_auto
-    wp_apply (hClose γd bkl Lk Ir) $$ [Hds Hbk] as -
+    wp_apply (hClose γd bkl Lk Ir false) $$ [Hds Hbk] as -
     · iframe Hds Hbk; try iframe #
     iapply HΦ; iframe Htt; ileft; ipureintro; exact Hne
   subst Heq
@@ -384,18 +384,18 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
   -- `cluster.Finalize(cfg, s)`
   wp_apply (hFin U c sl bc sto bw γd bkl Lk Ir hstob hhw Hbc.2.2 HiOk Hbc.1)
     $$ [Hc Hs Hbw Hds Hbk Hclg Hlid Hcid Hcbe Hmu Hver Hmem0 Hrm Hrmm Hdg Hdgv Hml Hvc]
-    as %ferr ⟨Hc, Hs, Hbw, Hds, Hbk, Hfin⟩
+    as %ferr ⟨Hc, Hs, Hbw, Hds, Hfin⟩
   · iframe Hc Hs Hbw Hds Hbk; iframe #
     iunfold clusterBuilt
     iexists ms, lgc, rp, dp
     iframe Hclg Hlid Hcid Hcbe Hmu Hver Hmem0 Hrm Hrmm Hdg Hdgv Hml Hvc Hlgok
-  icases Hfin with (%Hne | ⟨%Heq, %be, Hdone, HFP⟩)
+  icases Hfin with (⟨%Hne, Hbk⟩ | ⟨%Heq, Hbk, %be, Hdone, HFP⟩)
   · obtain ⟨fi, rfl⟩ : ∃ fi, ferr = GoInterface.ok fi := by
       cases ferr with
       | nil => exact absurd rfl Hne
       | ok fi => exact ⟨fi, rfl⟩
     wp_auto
-    wp_apply (hClose γd bkl Lk Ir) $$ [Hds Hbk] as -
+    wp_apply (hClose γd bkl Lk Ir false) $$ [Hds Hbk] as -
     · iframe Hds Hbk; try iframe #
     iapply HΦ; iframe Htt; ileft; ipureintro; exact Hne
   subst Heq
