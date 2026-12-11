@@ -326,8 +326,7 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
   ihave Hlr : srvLeaseRd srv E .none $$ [Hli]
   · iapply (srvLeaseRd_of_srvInvAt srv E true _) $$ Hli
   -- (#92 7607355847, P5) `compK`'s first start is plain (`lent = none`): `srvKeepK none` is `srvStop.keep`
-  ihave Hkeep := (show ∀ P Q : IProp etcdDistGF, P = Q → P ⊢ Q from fun _ _ h => h ▸ .rfl) _ _
-    (MemberDir.srvKeepK_none _ _ _ _ _) $$ Hkeep
+  isimp only [MemberDir.srvKeepK, compK] at Hkeep
   ihave Hsb : isServerBuiltC (.on γa) srv γA ci TM E ρ ρ.rd
       (srvErM ρ E₀ (W64 0) (W64 0) (MemberDir.startKV ρ.rd.kv A') (memberIdD d i)
         (srvTrKey (memberNet (hG := hG) c.net (dirD d) c.γ) γk') (srvTrStopK γk'))
@@ -655,8 +654,7 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
   ihave Hlr : srvLeaseRd srv E .none $$ [Hli]
   · iapply (srvLeaseRd_of_srvInvAt srv E true _) $$ Hli
   -- (#92 7607355847, P5) `compK`'s first start is plain (`lent = none`): `srvKeepK none` is `srvStop.keep`
-  ihave Hkeep := (show ∀ P Q : IProp etcdDistGF, P = Q → P ⊢ Q from fun _ _ h => h ▸ .rfl) _ _
-    (MemberDir.srvKeepK_none _ _ _ _ _) $$ Hkeep
+  isimp only [MemberDir.srvKeepK, compK] at Hkeep
   ihave Hsb : isServerBuiltC (.on γa) srv γA ci TM E ρ ρ.rd
       (srvErM ρ E₀ (W64 0) (W64 0) (MemberDir.startKV ρ.rd.kv A') (memberIdD d i)
         (srvTrKey (memberNet (hG := hG) c.net (dirD d) c.γ) γk') (srvTrStopK γk'))
