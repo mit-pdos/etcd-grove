@@ -116,12 +116,13 @@ def dataHBU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) 
 
 /-- **The store's persistent handle** (`Robust.dataH`): the file system's generation invariants (F-D4-4: `osInv`,
 the dispenser above the roots `osAboveInv`, `TouchDirAll.spec`'s and `bootstrapSnapshot.specAt`'s pre), its shared invariant, the registry, and the open's
-mode's saved certificate and output (`mfU g`'s `γgic`/`γgout` at `ICu`/`Outu`, what the open's commit invariant reads,
+mode's saved certificate and output, and (D4, the data helper's request 2026-12-11) the file system's configuration
+(`theFs GF = some _`: `backend.onFs` and `FsNoErrAll` for `bootstrapSnapshot`'s steps) (`mfU g`'s `γgic`/`γgout` at `ICu`/`Outu`, what the open's commit invariant reads,
 `cmtInvKc`). -/
 def dataHU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) : IProp GF :=
   iprop(osInv ∗ osAboveInv ∗ osSharedInv g.R ∗ inv dataHN (dataHBU c img g) ∗
     savedPredOwn g.γgic DFrac.discard (fun p : backend.Data × backend.Data => ICu (GF := GF) p.1 p.2) ∗
-    savedPredOwn g.γgout DFrac.discard (Outu (GF := GF)))
+    savedPredOwn g.γgout DFrac.discard (Outu (GF := GF)) ∗ ⌜∃ cx, theFs GF = some cx⌝)
 
 instance dataHU_persistent (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) : Persistent (dataHU (GF := GF) c img g) := by
   unfold dataHU; infer_instance
