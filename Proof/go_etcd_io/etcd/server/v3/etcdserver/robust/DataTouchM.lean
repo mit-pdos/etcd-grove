@@ -1180,7 +1180,10 @@ theorem dataMkLendM (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (jd :
           iapply dataSubRowA_mk false (1 : Qp).half (1 : Qp).half J (DirCl.whole hJ)
           iapply (DirCl.own_whole J _ hJ).2
           iexact HJ1
-        ihave Hdbf := dataDbFirst_mk c g blank J (DirCl.whole hJ) n Dd $$ Hdbf
+        ihave Hdbf : iprop(dataDbFirstF false c g blank jd (DirCl.split go!"member" (mkMemberH jd J s x h) h2)
+            (some (J, DirCl.whole hJ, none)) n Dd) $$ [Hdbf]
+        · iapply dataDbFirstF_of_false; iapply dataDbFirst_mk c g blank J (DirCl.whole hJ) n Dd
+          iapply dataDbFirstF_to_false; iexact Hdbf
         ihave Hsnaps := dataSnapsB_eq c g d (m1 := DataSub.snapMade (none : DataSub) && !false)
           (m2 := DataSub.snapMade (some (J, DirCl.whole hJ, none)) && !false) rfl $$ Hsnaps
         ihave Hbody := Hback $$ %(DirCl.split go!"member" (mkMemberH jd J s x h) h2)

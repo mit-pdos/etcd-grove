@@ -832,7 +832,7 @@ theorem dbKeepFS_retie (js : Ino) (hs hs' : NamesH) (n : Nat) (blank : Bool) (D 
 /-- (window, #92 7608694065; the lead's (c), 2026-12-11) **`dbTie` over the crashes keeping the window's `mkdir`**
 (the log index `x` of `member/snap`'s `mkdir`): in the window the commit bound `n` may not yet cover `x`, and a crash
 dropping `x` reads `db` in no directory of the row (`jm`'s `snap` does not name `js`, `dataWinK`), so the tie is needed
-only at `K x`. Past the return (`n > x`, `x` an entry of `hs`) it is `dbTie` again (`dbKeepFSX_close`). -/
+only at `K x`. Past the return (every writer of `db` in `js` below `n`) it is `dbTie` again (`dbKeepFSX_close`). -/
 def dbTieX (x : Nat) (js : Ino) (hs : NamesH) (n : Nat) (s : CState) : Prop :=
   ∀ K : Nat → Prop, K x → (∀ y e E, (y, e, E) ∈ hs.ents → y < n → K y) →
     ∀ i, hs.valAfter js K go!"db" = some (.file i) → sIno s = some i
@@ -852,19 +852,37 @@ theorem dbKeepFS_X (x : Nat) (js : Ino) (hs : NamesH) (n : Nat) (blank : Bool) (
   iframe Hv1 Hi Hok Hrest
   ipureintro; exact fun K _ hK => ht K hK
 
-/-- (window) **Out of the window**: once the bound covers the `mkdir`'s entry `x` of `hs`, every crash keeping the
-entries below it keeps `x`. -/
+/-- (window) `valAfter` reads only the kept-ness of the entries writing the name. -/
+theorem valAfter_congr_writers (h : NamesH) (j : Ino) (b : GoString) (K K' : Nat → Prop)
+    (hKK : ∀ y e E, (y, e, E) ∈ h.ents → e.op.Writes j b → (K y ↔ K' y)) :
+    h.valAfter j K b = h.valAfter j K' b := by
+  classical
+  unfold NamesH.valAfter
+  have : h.ents.filter (fun xe => decide (K xe.1 ∧ xe.2.1.op.Writes j b)) =
+      h.ents.filter (fun xe => decide (K' xe.1 ∧ xe.2.1.op.Writes j b)) := by
+    apply List.filter_congr
+    intro xe hxe
+    obtain ⟨y, e, E⟩ := xe
+    by_cases hw : e.op.Writes j b
+    · simp only [hw, and_true, (hKK y e E hxe hw)]
+    · simp only [hw, and_false]
+  rw [this]
+
+/-- (window) **Out of the window** (the return, `bootstrapSnapshot`'s C1(a)): once every entry of `hs` writing `db`
+is below the bound, a crash keeping `hs`'s entries below `n` reads `db` as the crash keeping everything does, and that
+one keeps the `mkdir`: the window's tie is `dbTie` again. -/
 theorem dbKeepFSX_close (x : Nat) (js : Ino) (hs : NamesH) (n : Nat) (blank : Bool) (D : bbolt.Data)
-    (hx : ∃ e E, (x, e, E) ∈ hs.ents) (hxn : x < n) :
+    (hw : ∀ y e E, (y, e, E) ∈ hs.ents → e.op.Writes js go!"db" → y < n) :
     dbKeepFSX (L := L) x js hs n blank D ⊢ dbKeepFS (L := L) js hs n blank D := by
   unfold dbKeepFS dbKeepFSX
   iintro ⟨%γk, %s, Hv1, Hi, Hok, %ht, Hrest⟩
   iexists γk, s
   iframe Hv1 Hi Hok Hrest
   ipureintro
-  intro K hK
-  obtain ⟨e, E, hm⟩ := hx
-  exact ht K (hK x e E hm hxn) hK
+  intro K hK i hf
+  rw [valAfter_congr_writers hs js go!"db" K (fun _ => True)
+    (fun y e E hy hwr => ⟨fun _ => trivial, fun _ => hK y e E hy (hw y e E hy hwr)⟩)] at hf
+  exact ht (fun _ => True) trivial (fun _ _ _ _ _ => trivial) i hf
 
 /-- (window, #92 7608694065) **The `db` row at a state naming the file `i`** (`dbKeepF` with its tie read at one
 crash: `dbKeepF_crashD`'s and the window's row `dbKeepFSX`'s common form). -/
@@ -982,7 +1000,7 @@ def dataWinK [GooseExts] (jd : Ino) (cd : DirCl) (ms : DataSub) (n x : Nat) : Pr
       cm.val jm K go!"snap" = some (.dir js) → K x
 
 /-- (window, the lead's (c)) **The `db` row at the window flag `w`**: `dataDbFirst` outside the window; in it, at the
-`mkdir`'s index `x` (`dataWinK`, an entry of `js`'s claim), the row's tie only at crashes keeping `x` (`dbKeepFSX`):
+`mkdir`'s index `x` (`dataWinK`), the row's tie only at crashes keeping `x` (`dbKeepFSX`):
 the commit bound need not cover `x` until `bootstrapSnapshot` returns, and a new directory's claim says nothing of
 crashes dropping its `mkdir` (#92, hss3: `osNames_newDir_fresh` covers `K x` only). The `.first` arm's row. -/
 def dataDbFirstF (w : Bool) (c : DataN) (g : DataG) (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub)
@@ -990,13 +1008,19 @@ def dataDbFirstF (w : Bool) (c : DataN) (g : DataG) (blank : Bool) (jd : Ino) (c
   match w, ms with
   | false, _ => dataDbFirst c g blank ms n Dd
   | true, some (_, _, some (js, hs)) =>
-      iprop(∃ x : Nat, ⌜dataWinK jd cd ms n x ∧ dbDurOk js hs n ∧ ∃ e E, (x, e, E) ∈ hs.ents⌝ ∗
+      iprop(∃ x : Nat, ⌜dataWinK jd cd ms n x ∧ dbDurOk js hs n⌝ ∗
         dbKeepFSX (G := hG.goose_globalGS) (L := hG.goose_localGS) x js hs n blank Dd ∗
         dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗ ∃ J i0 : Ino, dataView g (.first, J, i0))
   | true, _ => dataDbFirst c g blank ms n Dd
 
 theorem dataDbFirstF_false (c : DataN) (g : DataG) (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat)
     (Dd : backend.Data) : dataDbFirstF (GF := GF) false c g blank jd cd ms n Dd = dataDbFirst c g blank ms n Dd := rfl
+
+theorem dataDbFirstF_of_false (c : DataN) (g : DataG) (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat)
+    (Dd : backend.Data) : dataDbFirst (GF := GF) c g blank ms n Dd ⊢ dataDbFirstF false c g blank jd cd ms n Dd := .rfl
+
+theorem dataDbFirstF_to_false (c : DataN) (g : DataG) (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat)
+    (Dd : backend.Data) : dataDbFirstF (GF := GF) false c g blank jd cd ms n Dd ⊢ dataDbFirst c g blank ms n Dd := .rfl
 
 /-- (window) **The row's half of the view**, lent and taken back (every arm of `dataDbFirstF` ends in it). -/
 theorem dataDbFirstF_view (w : Bool) (c : DataN) (g : DataG) (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub)
@@ -1032,7 +1056,7 @@ theorem dataDbFirstF_win_at (c : DataN) (g : DataG) (blank : Bool) (jd : Ino) (c
       dbKeepFAt (G := hG.goose_globalGS) (L := hG.goose_localGS) i blank Dd := by
   unfold dataDbFirstF
   iintro ⟨%x, %hp, Hk, -⟩
-  obtain ⟨hw, -, -⟩ := hp
+  obtain ⟨hw, -⟩ := hp
   have hKx := hw K hK jm cm js hs rfl hmem hsnap
   iapply dbKeepFSX_at (G := hG.goose_globalGS) (L := hG.goose_localGS) x js hs n blank Dd K i hKx
     (fun y e E hy hl => hK hs (by simp [dataHs]) y e E hy hl) hf

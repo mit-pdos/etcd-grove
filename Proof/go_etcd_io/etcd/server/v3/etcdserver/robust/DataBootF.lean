@@ -331,7 +331,7 @@ theorem dataBootF (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : DataAb
       iframe Hcd Hsub Hlb Hdr1
       ipureintro; exact hmt
     isplitl [Hk1 Hv1]
-    · rw [dataDbFirstF_false]; iapply dataDbFirst_noSnap c g false ms 0 hsm
+    · iapply dataDbFirstF_of_false; iapply dataDbFirst_noSnap c g false ms 0 hsm
       iframe Hk1
       iexists jd, jd; iunfold dataView; iexact Hv1
     isplitl [Hps1 HS]
