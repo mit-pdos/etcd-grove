@@ -167,6 +167,7 @@ theorem hPAR_main (h : stGe w.status stCOMMITTED = false)
   simp only [hPreAcceptReply, hw, hlb]
   rw [if_neg (by simp [h]), if_neg (by simp [hb]), if_neg (by simp [hl]), if_neg (by simp [hn]),
     if_neg (fun h' => h' hs)]
+  unfold parFast parSlow parPre parInstF parInstS parLbF parLbS parLb4 parLb3 parMg parLb2 parLb1
   rfl
 
 end
