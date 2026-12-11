@@ -2884,7 +2884,7 @@ theorem dataBody_crash_ren (j : w64) : dataBodyCrashAt (GF := GF) (G := G) (.ren
         iexists i0, Dn, { d with pend := none }, x, ko
         iframe Hf' Hr Hix Hkit HW
         ipureintro
-        exact ⟨hdb, .inl rfl, rfl, hdn, rfl, hxn, hka, hlvn⟩
+        exact ⟨hdb, .inl rfl, rfl, hdn, hxn, hka, hlvn⟩
       · have hi : is ∉ D := fun hm => hD jd hrd is hm J _ tDJ hdb
         icases bbolt.fileHoldsMDurC_crash Q (atCtxD L) (atCtxD L') D tt V' is hi ⟨J, go!"db", hdb⟩ Ds $$ Hr Hfs
           with ⟨Hf', Hr⟩
@@ -2892,7 +2892,7 @@ theorem dataBody_crash_ren (j : w64) : dataBodyCrashAt (GF := GF) (G := G) (.ren
         iexists is, Ds, { d with db := some Ds, pend := none }, x, ko
         iframe Hf' Hr Hix Hkit HW
         ipureintro
-        exact ⟨hdb, .inr ⟨Ds, hds, rfl⟩, rfl, rfl, rfl, hxs, hkb, hlvs⟩
+        exact ⟨hdb, .inr ⟨Ds, hds, rfl⟩, rfl, rfl, hxs, hkb, hlvs⟩
     · -- the lent rename committed: one region over its two names
       imod dataRen_pairCrash Q L L' D tt V' c cl g j is i0 Ds xr er j' Js J h0 cd hcd hwd $$ Hsi Hr Hrc Hn Hnc0
         with ⟨Hr, %hjr, %hpair, ⟨%hs, Hp, Hns⟩, #Himg⟩
@@ -2909,7 +2909,7 @@ theorem dataBody_crash_ren (j : w64) : dataBodyCrashAt (GF := GF) (G := G) (.ren
         iframe Hf' Hr Hix
         isplitr
         · ipureintro
-          exact ⟨hdb, .inl rfl, rfl, hdn, rfl, hxn, hka, hlvn⟩
+          exact ⟨hdb, .inl rfl, rfl, hdn, hxn, hka, hlvn⟩
         isplitl [Hp Hns Hfs]
         · unfold snapCrash.reviveG
           iexists Js, DFrac.discard, hs, is
@@ -2931,7 +2931,7 @@ theorem dataBody_crash_ren (j : w64) : dataBodyCrashAt (GF := GF) (G := G) (.ren
         iframe Hf' Hr
         isplitr
         · ipureintro
-          exact ⟨hdb, .inr ⟨Ds, hds, rfl⟩, rfl, rfl, rfl, Nat.max_le.2 ⟨hxs, hjD⟩, hkb, hlvs⟩
+          exact ⟨hdb, .inr ⟨Ds, hds, rfl⟩, rfl, rfl, Nat.max_le.2 ⟨hxs, hjD⟩, hkb, hlvs⟩
         isplitl [Hx Hrm]
         · unfold dataFloorA
           iframe Hx
