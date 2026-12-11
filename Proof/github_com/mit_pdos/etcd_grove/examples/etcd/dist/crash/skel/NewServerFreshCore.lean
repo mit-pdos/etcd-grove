@@ -443,6 +443,15 @@ theorem NewServer.wp_proofFreshCore
             (γrn : RNNames GF) (b : GoInterface) (γk : GName) (τ : SrvTr GF) (i0 : Fs.Ino) (h : WalH GF),
             ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ mvcc.api.mvccLeases E.γ = γl ∧
               γrn.wal.h = h ∧ γrn.walK.x = x⌝ ∗
+            -- (L8) the Start kit's code-side rows (the fresh keep's handover at `Start`, `fresh_handover`): the code's
+            -- handover token, the WAL handle's handover part and the backend's handle at the open's link and row, the
+            -- code's half of the WAL's abstract state at `Create`'s commit, the data store after the open
+            token (GF := GF) γh ∗
+            (∃ hl bkl : Loc, (R.FW L).walHandleHoU γw hl ∗
+              (R.FD L).backendU γds bkl (srvLink γ ρ.lw) (fun _ => iprop(True))) ∗
+            (∃ cid : w64, Perennial.EtcdGrove.etcd_dist.Skel.walAbsU γw (1 : Qp).half
+              (.made (walMetaEnc id cid) [] 0)) ∗
+            (R.FD L).isDataStoreO γds ∗
             srvServeStock srv E ∗
             srvWatchBuilt srv E ∗
             Perennial.EtcdGrove.etcd_dist.Skel.srvBuiltGF (some i0) (1 : Qp).half srv γA ci TM E ρ ρ.rd (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
@@ -508,7 +517,7 @@ theorem NewServer.wp_proofFreshCore
     iframe Htp
     first | (iintro %_; itrivial) | (isplitr; (· itrivial); iintro %_; itrivial)
   icases Hpost with ⟨Htok, Hb⟩
-  icases Hb with (%Herr | ⟨%Herr, %i0, %hw0, %cid0, Hb, HWL, Hds, Hhdl, HwAbs, #H0, %γt, #Hsdir, Hγt⟩)
+  icases Hb with (%Herr | ⟨%Herr, %i0, %hw0, %cid0, Hb, HWL, HkD, HkW, HkA, #H0, %γt, #Hsdir, Hγt⟩)
   · -- `bootstrap` failed
     cases err with
     | nil => exact absurd rfl Herr
@@ -609,7 +618,7 @@ theorem NewServer.wp_proofFreshCore
   imod (srvSendKey_alloc (GF := GF)) with ⟨%γk, Hk⟩
   -- (G2) raft's lend from the pre-handover arm (`codeR_lend.law`: FIX's `fresh_startNode`, `CodeR` lend-shaped), at the
   -- vacancy's arm `x`
-  imod (hLend γ id hw x γw γds γc γmt γma γh γp γcl γst HRcl HRid) $$ Hmi Hcell Hth Hts H0 HWL with ⟨%Qr, %Qa, Hwrec⟩
+  imod (hLend γ id hw x γw γds γc γmt γma γh γp γcl γst HRcl HRid) $$ Hmi Hcell Hth Hts H0 HWL with ⟨%Qr, %Qa, Hwrec, HkT⟩
   ihave Hnboot' : iprop(nodeBoot γ.cl srvClusterN ps ctxs cv.ID' ∗
       rnStartVac γ cv.ID' (some ⟨x, Qr, Qa⟩)) $$ [Hnboot]
   · rw [← Hrvs, Hrid]; simp only [rnStartVac]; iexact Hnboot
@@ -2409,6 +2418,15 @@ theorem NewServer.wp_proofFreshCore
     (⟨t, c⟩ : SrvTr GF), i0, hw
   isplitr
   · ipureintro; exact ⟨hγs, HM0.2.1 trivial, Hγl, Hrnν, HwkX⟩
+  -- (L8) the Start kit's code-side rows
+  isplitl [HkT]
+  · iexact HkT
+  isplitl [HkW]
+  · iexact HkW
+  isplitl [HkA]
+  · iexists cid0; iexact HkA
+  isplitl [HkD]
+  · iexact HkD
   -- (G2) the snapshot directory's crash token (the lender's take-back is the keep's: dropped here)
   isplitl [HsvStk]
   · iexact HsvStk
