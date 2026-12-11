@@ -374,8 +374,9 @@ permission). The idle's first two arms hold the data directory's whole claim, wh
 refutes (`dataSpine_excl`). At the third, the store is allocated at `.first`'s leftover body (`dataFirstLeft`: the arm's
 rows as the idle has them, the row state `γdr` whole; (arm 3, D6 d26b 2026-12-11, approved by the hSC lead) the snapshot
 directory's invariant allocated from the idle's raw directory, `snapDirRaw_alloc`, its leftovers certified and the map's
-authority inside, the pin set at its token, the receipt out for `compX.unborn`, the prefix's handle in the body; until
-then the images unset and the authority in and out) and code's side is `dataCodeF`'s spine arm
+authority inside, the pin set at its token, the receipt out for `compX.unborn`; the prefix's handle `snapDirPre` is
+not kept: the body is timeless, and no step from the spine arm is proved yet; until then the images unset and the
+authority in and out) and code's side is `dataCodeF`'s spine arm
 (`dataCodeFS`: the path, the spine, `dataSnapCall`'s share of the call permission). Design: #92 7577528196, approved in
 7577585910 (proving-2), after snap-lend R2 (the permission's reassembly from existential shares) was found infeasible
 (#92 7577386498). No step from the spine arm is proved yet (`bootFirstG.touchM.law`'s and `bootFirstG.snap.law`'s spine
@@ -475,7 +476,7 @@ theorem dataBootF_snapLeft (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d
   · iintro !> %i %D0 H; iexact H
   · iintro !> %i H; iexfalso; iexact H
   imod snapCrash.snapDirRaw_alloc (nec := nec) (atCtxD L) c.R (config.snapDirOf c.dd) c.γd (dataImgG c cl g)
-    (dataRmG c g) E $$ Hraw Hoi Hsi with ⟨Hkeep, Hpre⟩
+    (dataRmG c g) E $$ Hraw Hoi Hsi with ⟨Hkeep, -⟩
   iunfold snapDirKeep at Hkeep
   icases Hkeep with ⟨%γk0, %γl, %γh, #Hinv, Htk0⟩
   imod dghostVar_update (some γk0) γps (none : Option GName) $$ Hps with Hps
@@ -496,7 +497,7 @@ theorem dataBootF_snapLeft (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d
       iapply BigSepM.bigSepM_empty.2; iempintro
   -- the store, at `first`, the leftover body
   imod inv_alloc dataN E iprop(dataRep c cl g ∨ (crashed (hC := (atCtxD L).goose_crashGS) ∗ token γt))
-    $$ [Ha1 Hf0 HKL Hwt Hx Htk1 Htk2 Hlt Hdbn Hdbi Htk0 Hpre Hdr Hk1 Hv1 Hdb Hdt Hrt] with #Hst
+    $$ [Ha1 Hf0 HKL Hwt Hx Htk1 Htk2 Hlt Hdbn Hdbi Htk0 Hdr Hk1 Hv1 Hdb Hdt Hrt] with #Hst
   · inext
     ileft
     iunfold dataRep
@@ -534,7 +535,6 @@ theorem dataBootF_snapLeft (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d
       iexists γk0
       iframe Htk0
       iunfold dataPin; iexact Hpin
-    iframe Hpre
     iexists ((∅ : backend.Data), (∅ : backend.Data))
     iframe Hdb
     iexists ((0, (∅ : backend.Data)) : Nat × backend.Data)
