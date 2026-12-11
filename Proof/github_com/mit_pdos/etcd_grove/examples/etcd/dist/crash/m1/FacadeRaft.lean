@@ -243,12 +243,15 @@ theorem rnFreshLendK_ofS (γr : SrvRaft) (id : w64) (h : WalH GF) (x : CrashName
 
 /-- (the WAL group's, K3) **The created WAL's empty history, lent at the durability's allocation** (`walU.histLend.law`
 as the lead stated it, 2026-12-11, at a namespace `Nw` of the WAL store, `WalUI.walHistLendU`): the lend opens the
-store (`E` to `E \ Nw`) and gives the history under a later; the allocated durability (persistent) closes it. -/
+store (`E` to `E \ Nw`) and gives the history under a later; the allocated durability (persistent) closes it, and
+the store hands the lent token `lentR γw` back. It takes `notCrashed` (and gives it back): the store's invariant has a
+crashed arm (the WAL helper's finding, 2026-12-11, approved by the lead). -/
 abbrev walHistLendS.law (lend : GName → WalH GF → IProp GF) (lentR : GName → IProp GF) (γ : SrvRaft) (id : w64)
     (Nw : Namespace) : Prop :=
   ∀ (γw : GName) (h : WalH GF) (E : CoPset), ↑Nw ⊆ E →
     letI := srvStor (GF := GF) γ;
-    ⊢ lend γw h ={E, E \ ↑Nw}=∗ ▷ walHistH h [] true ∗
+    ⊢ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ lend γw h ={E, E \ ↑Nw}=∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ ▷ walHistH h [] true ∗
       ∀ νk : WalNamesK GF, ▷ rnDurInvK γ id νk h ={E \ ↑Nw, E}=∗ lentR γw
 
 /-- **The code's lend** (`codeR_lend.law`'s core, for G2's `newRaftNode` at `ln = some l`; constraint C1). The lender
@@ -301,7 +304,7 @@ theorem codeR_lendR (lend : GName → WalH GF → IProp GF) (lentR : GName → I
       (Iris.Std.LawfulSet.mem_diff.1 (hN p h2)).2 h1)
     iunfold raftLendInv at Hinv
     imod inv_acc (show (↑raftLendN : CoPset) ⊆ ⊤ from CoPset.subseteq_top) $$ Hinv with ⟨Hi, Hclose⟩
-    imod hHL γw h (⊤ \ ↑raftLendN) hNw $$ Hl with ⟨Hhist, Hwc⟩
+    imod hHL γw h (⊤ \ ↑raftLendN) hNw $$ Hnc Hl with ⟨Hnc, Hhist, Hwc⟩
     icases Hi with (Hrs | Hb | Hc)
     · imod (fupd_mask_subseteq (show (∅ : CoPset) ⊆ (⊤ \ ↑raftLendN) \ ↑Nw from
         Std.LawfulSet.empty_subset)) with Hmk
