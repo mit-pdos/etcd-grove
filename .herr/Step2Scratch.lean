@@ -14,6 +14,9 @@ namespace WalFs
 
 open Iris Fs WalEnc go_etcd_io.raft.v3
 
+section step2
+variable [GooseExts]
+
 /-! # Scratch (herr F16 R-a step 2, NOT applied): `TailBad` beside `TailTorn` in `tornIn`, `ReadAll`'s R1 there
 
 The hard step: on a tail whose last segment's reader (after the history's frames, at the chain's CRC) ends at a
@@ -252,6 +255,8 @@ theorem readAll_pre_of_bad {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : Wal
   rw [htb.1, ← hwr] at hb
   rw [heof] at hs
   exact hb.1 (by rw [← hs]; rfl)
+
+end step2
 
 end WalFs
 end EtcdGrove
