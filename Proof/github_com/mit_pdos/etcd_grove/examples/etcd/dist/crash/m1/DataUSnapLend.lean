@@ -405,7 +405,7 @@ theorem dataFirstAccWU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g
   · simp only [dataBodyU]; iexfalso; iexact Hb
   -- first
   simp only [dataBodyU]
-  icases Hb with (⟨%blank, %jd, %cd, %ms, %n, %Dd, %a, %w, %htie, Hdirs, Hdbf, Hsnaps, Hauth⟩ | HL)
+  icases Hb with (⟨%blank, %jd, %cd, %ms, %n, %Dd, %a, %w, %htie, Hdirs, Hdbf, Hsnaps, Hauth, Hwin⟩ | HL)
   rotate_left
   · iexfalso; iapply dataFirstLeftU_view c img g d Jv iv
     iframe HL Hvw
@@ -439,7 +439,7 @@ theorem dataFirstAccWU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g
   iexists blank, jd, cd', ms', n', Dd, a, w'
   isplitr
   · ipureintro; exact ⟨ha, hft, hg', hmk'⟩
-  iframe Hdbf Hsnaps Hauth
+  iframe Hdbf Hsnaps Hauth Hwin
   iunfold dataDirsFU
   isplitr
   · ipureintro; exact ⟨hR, hrw, hcl, hlen, hL', hW'⟩
