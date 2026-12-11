@@ -3,7 +3,7 @@
 **The data side's shared fields** (#92, the d4-hSC lead's plan of 2026-12-10; etcd-grove-d4 hSC helper btfs): the
 open's rows, frames and path rest that `btfDataC`'s parameter `BtFDataP` (`BtFInst.lean`) takes, and the laws on them
 that are the instance helper's: `hBEx` (`fileutil.Exist` of the backend path) and `hPath` (the record's path row).
-- `btfRowsX dc d` (inside `P.R`): code's half of the snapshot directory's claim on `db` in `existHalf.law`'s form
+- `btfRowsX dc x d` (inside `P.R`, at code's row state `x`): code's half of the snapshot directory's claim on `db` in `existHalf.law`'s form
   (`existHalfPre`), and the tie the open's answer needs: `db` naming nothing means the open's data `btfD0 d` is empty.
   The open's other inputs (the claim's other half and the update, the open token, the client's laws) are the open's
   helper's, beside it in `P.R`.
@@ -45,10 +45,11 @@ variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [go.BasicIntoVal
 
 /-- **The open's rows `Exist` reads** (part of `btfDataC`'s `P.R`): code's half of the snapshot directory `J`'s claim on
 `db` at `h` (`existHalfPre`, `fileutil.Exist`'s input), `db` naming nothing or a file, and nothing meaning the open's
-data is empty (`btfD0 d = ∅`: no backend, or an empty one). -/
-def btfRowsX (dc : DataN) (d : DataAbs) : IProp GF :=
-  iprop(∃ (J : Fs.Ino) (h : Fs.NamesH),
-    ⌜Fs.DirFits dc.dd ∧ (h.cur !! go!"db" = none ∨ ∃ i, h.cur !! go!"db" = some (.file i)) ∧
+data is empty (`btfD0 d = ∅`: no backend, or an empty one); the claim the row state `x` names (`member/snap` at `J`
+with history `h`), as `btfFxR`'s rows are read at code's row. -/
+def btfRowsX (dc : DataN) (x : Fs.Ino × DirCl × DataSub × backend.Data) (d : DataAbs) : IProp GF :=
+  iprop(∃ (jm : Fs.Ino) (cm : DirCl) (J : Fs.Ino) (h : Fs.NamesH),
+    ⌜x.2.2.1 = some (jm, cm, some (J, h)) ∧ Fs.DirFits dc.dd ∧ (h.cur !! go!"db" = none ∨ ∃ i, h.cur !! go!"db" = some (.file i)) ∧
       (h.cur !! go!"db" = none → btfD0 d = ∅)⌝ ∗
     bootstrapBackend.existHalfPre (config.backendPathOf dc.dd) (.only [go!"db"]) J (1 : Qp).half h)
 
@@ -85,7 +86,7 @@ variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [go.BasicIntoVal
 rows `btfRowsX` that `P.R` lends (`hR`); `false` only on an absent `db`, so the open's data is empty. `P.xb` is any
 fact that holds (`hxb`; `True` will do: nothing reads it at a found file). -/
 theorem btfDataC_hBEx (P : BtFDataP GF) (hEx : bootstrapBackend.existHalf.law (GF := GF) (hG := hG))
-    (hR : ∀ dc d, P.R dc d ⊢ btfRowsX dc d ∗ (btfRowsX dc d -∗ P.R dc d))
+    (hR : ∀ dc x d, P.R dc x d ⊢ btfRowsX dc x d ∗ (btfRowsX dc x d -∗ P.R dc x d))
     (hxb : ∀ cfg dc cl g γt d, P.xb cfg dc cl g γt d) :
     ∀ cfg dc cl g γt (d : DataAbs), dc.dd = cfg.DataDir' →
       bootFirstG.backendExist.law cfg ((btfDataC P).Fx cfg dc cl g γt d) ((btfDataC P).D0 cfg dc cl g γt d)
@@ -95,28 +96,28 @@ theorem btfDataC_hBEx (P : BtFDataP GF) (hEx : bootstrapBackend.existHalf.law (G
   unfold bootFirstG.backendExist.law
   rw [← hdd]
   iintro %Φ ⟨#Hpkg, Hfx⟩ HΦ
-  iunfold btfFx at Hfx
-  icases Hfx with ⟨#Hds, Hc, %hp, HR, Hpin⟩
-  icases hR dc d $$ HR with ⟨Hx, Hback⟩
+  iunfold btfFxR at Hfx
+  icases Hfx with ⟨#Hds, %xr, Hc, %hp, HR, Hmi, Hpin⟩
+  icases hR dc xr d $$ HR with ⟨Hx, Hback⟩
   iunfold btfRowsX at Hx
-  icases Hx with ⟨%J, %h, %ht, Hpre⟩
+  icases Hx with ⟨%jm, %cm, %J, %h, %ht, Hpre⟩
   wp_apply (hEx (config.backendPathOf dc.dd) (.only [go!"db"]) J (1 : Qp).half h) $$ [Hpre] as %x ⟨Hpre, %hx⟩
   · iframe Hpre
   iapply HΦ
-  isplitl [Hc Hback Hpre Hpin]
-  · iunfold btfFx
-    iframe Hds Hc
+  isplitl [Hc Hback Hpre Hmi Hpin]
+  · iunfold btfFxR
+    iframe Hds
+    iexists xr
+    iframe Hc Hmi Hpin
     isplitr
     · ipureintro; exact hp
-    isplitr [Hpin]
-    · iapply Hback
-      iunfold btfRowsX
-      iexists J, h
-      iframe Hpre
-      ipureintro; exact ht
-    · iexact Hpin
+    iapply Hback
+    iunfold btfRowsX
+    iexists jm, cm, J, h
+    iframe Hpre
+    ipureintro; exact ht
   ipureintro
-  refine ⟨fun hf => ht.2.2 (hx hf (config.snapDirOf dc.dd) go!"db" rfl (by unfold NameOk; decide)),
+  refine ⟨fun hf => ht.2.2.2 (hx hf (config.snapDirOf dc.dd) go!"db" rfl (by unfold NameOk; decide)),
     fun _ => hxb cfg dc cl g γt d⟩
 
 /-- **`hPath` at `btfDataC`** with `Qo0 := btfQo0`, `Qk := btfQk`: the record's path row `bPathQ … srvRowShare J` from

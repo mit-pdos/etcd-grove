@@ -1859,6 +1859,26 @@ def dataCodeFS (c : DataN) (g : DataG) (d : DataAbs) : IProp GF :=
       (∃ js : Ino, osSpineDur jd [go!"member", go!"snap"] js) ∗ (∃ q : Qp, osCallPerm (callKey c.R c.dd) q) ∗
       dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino))
 
+/-- `member`'s probe name `.touch`, as a row's claims on it have it (a crash keeping every entry); nothing without
+`member`. -/
+def dataSubTouch : DataSub → Option Node
+  | some (jm, cm, _) => cm.val jm (fun _ => True) go!".touch"
+  | none => none
+
+/-- (P15 (ii) and P19, #92 7608654309, 7608713869, approved by E) **What code's side at `first` carries besides
+`dataCodeFx`**: (P23, approved by E, #92 7609028534) the file system's invariants `osInv ∗ osAboveInv` (what the two
+`TouchDirAll`s take; `dataBootF` gets them from the boot's disk), the first open's token and its saved certificate and output predicates at the client's `cl.IC`/`cl.Out`
+(`dataBootF` allocates them; the open, `hOpen`, takes them), and whatever a crashed first start left at the probe
+names `.touch` of the data directory and of `member` (at the row state `x`; nothing, or a regular file given whole:
+`IsDirWriteable`'s `WriteFile` then `Remove`, client/pkg/fileutil/fileutil.go:36-45), which the two `TouchDirAll`s
+take (`hTD`, `hTM`). -/
+def dataCodeFxE (cl : DataCl GF) (g : DataG) (x : Ino × DirCl × DataSub × backend.Data) : IProp GF :=
+  iprop(osInv ∗ osAboveInv ∗ token g.γfo ∗
+    savedPredOwn g.γfic DFrac.discard (fun p : backend.Data × backend.Data => cl.IC p.1 p.2) ∗
+    savedPredOwn g.γfout DFrac.discard cl.Out ∗
+    WalFs.tmpEnt (x.2.1.val x.1 (fun _ => True) go!".touch") ∗
+    WalFs.tmpEnt (dataSubTouch x.2.2.1))
+
 /-- (H7-d11, 2026-12-09; P-C6, for `compK.dir`'s `.fresh` arm) **Code's side of a data store allocated at `first`**
 (`dataBootF`'s client output, `memBootFK.law`'s `DcF`): what the first `NewServer`'s data steps take, the halves the
 store's body does not hold: the abstract state's half at `d` (`dataStore_nest`'s, D6; at the state the crash left,
@@ -1870,18 +1890,23 @@ first start's row state `g.γdr` at `jd` (code's half, the lender state of the l
 claims, as `bootstrapContractK`'s pre; `dataJsTouchOnly`, as `MemberSlotAlloc`'s), with code's half of the
 directories' claims at that state (`dataRowC`, snap-lend R1). (#92 item 4 gap 4, proving-2 #92 7577419314 (C)) Or, at a
 boot from a `member/snap` a crashed first start left, `dataCodeFS` (the spine and a share of the permission). The body's `dataDirs` holds the
-other half of `γdr`; `dataDbFirst` the other half of `γk` from `dataBootF`'s proof on (today whole: halved with it). -/
-def dataCodeF (c : DataN) (g : DataG) (d : DataAbs) : IProp GF :=
-  iprop((∃ x : Ino × DirCl × DataSub × backend.Data, dataCodeFx c g d x) ∨ dataCodeFS c g d)
+other half of `γdr`; `dataDbFirst` the other half of `γk` from `dataBootF`'s proof on (today whole: halved with it).
+(P15 (ii), P19, approved by E, #92 7608654309, 7608713869) The first arm carries `dataCodeFxE` at the client `cl`: the
+first open's token and saved predicates (were `dataBootF`'s separate outputs) and the leftover probe files (were
+dropped). -/
+def dataCodeF (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) : IProp GF :=
+  iprop((∃ x : Ino × DirCl × DataSub × backend.Data, dataCodeFx c g d x ∗ dataCodeFxE cl g x) ∨ dataCodeFS c g d)
 
-theorem dataCodeF_x (c : DataN) (g : DataG) (d : DataAbs) :
-    dataCodeF (GF := GF) c g d ⊣⊢
-      (∃ x : Ino × DirCl × DataSub × backend.Data, dataCodeFx (GF := GF) c g d x) ∨ dataCodeFS (GF := GF) c g d := by
+theorem dataCodeF_x (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) :
+    dataCodeF (GF := GF) c cl g d ⊣⊢
+      (∃ x : Ino × DirCl × DataSub × backend.Data, dataCodeFx (GF := GF) c g d x ∗ dataCodeFxE cl g x) ∨
+        dataCodeFS (GF := GF) c g d := by
   unfold dataCodeF; exact .rfl
 
 /-- Code's side at the whole call permission is `dataCodeF`'s first arm. -/
-theorem dataCodeF_one (c : DataN) (g : DataG) (d : DataAbs) (x : Ino × DirCl × DataSub × backend.Data) :
-    dataCodeFx (GF := GF) c g d x ⊢ dataCodeF (GF := GF) c g d := by
+theorem dataCodeF_one (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs)
+    (x : Ino × DirCl × DataSub × backend.Data) :
+    dataCodeFx (GF := GF) c g d x ∗ dataCodeFxE cl g x ⊢ dataCodeF (GF := GF) c cl g d := by
   unfold dataCodeF
   iintro H; ileft; iexists x; iexact H
 

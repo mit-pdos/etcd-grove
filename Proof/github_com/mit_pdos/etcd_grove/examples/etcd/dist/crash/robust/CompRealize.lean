@@ -646,7 +646,11 @@ the keep carries for the crash). (Ruling (A), H7-walarm 2026-12-09) The area's i
 run's (`srvWalKeep`) once the area is opened. (Gap 2, the H7 lead's ruling 2026-12-09) And a "first, not yet booted"
 arm: the first start's exclusive area rows `compFirstRows` (`I_comp_first` gives them, for the first `NewServer`'s
 `wal.Create`), or nothing (a `.fresh` disk a crash made; the crash's leftovers form is P-C6's open point 3). ((b), 2026-12-09) The WAL at rest as
-`walRepCF`: an unsaved WAL is named durably, or the backend is at a phase `.none` admits. -/
+`walRepCF`: an unsaved WAL is named durably, or the backend is at a phase `.none` admits. (P23′, approved by E,
+#92 7609028534) The file system's invariants `Fs.osInv ∗ Fs.osAboveInv` at the program's instances, for the data
+store's first open (`dataBootF` folds them into `dataCodeFxE`, whose two `TouchDirAll`s take them): the first boot's
+from the machine's start and `memberAreasFresh`, a crash-made disk's from the crash (`osInv` of the new generation,
+`osAboveInv` from `memberWal_crashBoot`), as the restart side keeps them. -/
 def compDiskF (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64) (P : CompP GF)
     (L : GooseLocalGS GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
@@ -657,6 +661,7 @@ def compDiskF (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
       absOf RaftState.init w d = .fresh ∧ w.fresh? = some k ∧
       (∀ md, k ≠ .pending md) ∧ phaseOk P.cl.C k b ∧ freshTie P.cl.C d b⌝ ∗
     walRepCF P.cl.C b a w ∗ Perennial.EtcdGrove.Robust.walAreaInv a ∗
+      Fs.osInv (L := atCtx L) ∗ Fs.osAboveInv (L := atCtx L) ∗
       Perennial.EtcdGrove.Robust.walFresh N.γwf (1 : Qp).half k ∗
       Perennial.EtcdGrove.Robust.walFresh N.γwf (1 : Qp).half k ∗
     dataIdle L N.c P.cl false d ∗ dataCarry L N.c P.cl false d ∗ dataFresh N.c.γf (1 : Qp).half b ∗

@@ -14,6 +14,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvKeep
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvBoot
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvKeepDbOff
 
 @[expose] public section
 
@@ -155,24 +156,7 @@ private theorem dhHalves (j : Ino) (N : NameSet) (h : NamesH) :
   rw [Qp.half_add_half] at h2
   exact h2
 
-/-- (hNS H7, N2 B2) A split directory's claims are its two claims. -/
-theorem DirCl.own_split (j : Ino) (q : Qp) (x : GoString) (h1 h2 : NamesH) :
-    DirCl.own (GF := GF) j q (.split x h1 h2) ⊣⊢
-      osNames j (.only [x]) (DFrac.own q) h1 ∗ osNames j (.except [x]) (DFrac.own q) h2 := by
-  unfold DirCl.own DirCl.claims
-  constructor
-  · iintro H
-    icases BigSepL.bigSepL_cons.1 $$ H with ⟨H1, H2⟩
-    ihave H2 := BigSepL.bigSepL_singleton.1 $$ H2
-    isplitl [H1]
-    · iexact H1
-    · iexact H2
-  · iintro ⟨H1, H2⟩
-    iapply BigSepL.bigSepL_cons.2
-    isplitl [H1]
-    · iexact H1
-    · iapply BigSepL.bigSepL_singleton.2
-      iexact H2
+-- `DirCl.own_split`: `SrvKeepDbOff`'s (the same statement; one copy, so both modules can be imported together).
 
 /-- (hNS H7, N2 B2) **A directory's claims split at `x`**: the slot's half of the whole claim (in a `DirCl`) and
 code's half joined (they agree), split at `x` (`osNames_splitAt`) and halved again; the two `DirCl`s the same for

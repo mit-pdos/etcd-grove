@@ -414,7 +414,7 @@ abbrev memBootFK.law (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Serv
       nodeVacant C.γ.cl id -∗
       ghostMapAuth r 1 (∅ : GMap Loc MemStorNamesRec) -∗
       Perennial.EtcdGrove.Robust.walRWF n.γw n.γk n.γhw n.γhw2 w none -∗
-      Perennial.EtcdGrove.Robust.dataCodeF N.c n.g d -∗
+      Perennial.EtcdGrove.Robust.dataCodeF N.c P.cl n.g d -∗
       -- (S0 finding 12) the run's keep slot's half of the not-born mark (`compWalStore_first`'s); (R3) its quarter of
       -- the unchosen handle
       Perennial.EtcdGrove.Robust.walUnbornH n.γbn -∗ Perennial.EtcdGrove.Robust.walHdlQ n.γhw -∗
@@ -537,7 +537,7 @@ theorem I_comp_boot_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
   simp only [compDisk, slotProto]
   iintro #Hpp #Hcf #Hnb0 Hd Hp Hlc4 Hnc
   iunfold compDiskF at Hd
-  icases Hd with ⟨%N, %a, %w, %d, %k, %b, %hp, Hrep, #Hai, Hf1, Hf2, Hidle, Hcar, Hdf, Hrf, Hrows⟩
+  icases Hd with ⟨%N, %a, %w, %d, %k, %b, %hp, Hrep, #Hai, #HosD, #HabD, Hf1, Hf2, Hidle, Hcar, Hdf, Hrf, Hrows⟩
   obtain ⟨hdd, hwa, hR, hgeo, hsl, hrw, habs, hk, hnp, hph, hft⟩ := hp
   have hgeo0 := hgeo
   obtain ⟨hne, hr, hia, hcl, hfit, hpa0⟩ := hgeo0
@@ -585,11 +585,11 @@ theorem I_comp_boot_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
   -- (4) the data store
   ihave #Hsi := walAreaInv_shared L a hext $$ Hai
   imod (Perennial.EtcdGrove.Robust.dataBootF_rows L N.c P.cl d b (⊤ \ ↑memberRobustN) γbn γpn γwt
-      osShN_sub_robustMask hrw hcl hlen hft) $$ Hidle Hcar Hdf Hmap [] [Hdr] Hwt with HO
+      osShN_sub_robustMask hrw hcl hlen hft) $$ Hidle Hcar Hdf Hmap [] [Hdr] HosD HabD Hwt with HO
   · rw [hR]; iexact Hsi
   · rw [hR]; iexact Hdr
   iunfold Perennial.EtcdGrove.Robust.dataBootFOut at HO
-  icases HO with ⟨%γt, %g, %hgn, #Hdst, Htt, Hdc, Hdf, Hmap, -, -, -, %hpend⟩
+  icases HO with ⟨%γt, %g, %hgn, #Hdst, Htt, Hdc, Hdf, Hmap, %hpend⟩
   obtain ⟨hgb, hgp, hgw⟩ := hgn
   subst hgw
   -- (5) the member invariant; (finding 9 (a)) the not-born raft state's receipt, whole and unlent, for the slot
@@ -1101,7 +1101,7 @@ theorem I_comp_restCrash_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
   have hrb : ReceiptBoundLe etcdDistGF (2 ^ 62) := ⟨hRB⟩
   iintro Hdisk Hpr #Hcr Hrest Hic #Hos
   iunfold compDiskF at Hdisk
-  icases Hdisk with ⟨%N, %a, %w, %d, %k, %b, %hp, Hw, #Hai, Hf1, Hf2, Hidle, Hcar, Hdf, Hrf, Hrows⟩
+  icases Hdisk with ⟨%N, %a, %w, %d, %k, %b, %hp, Hw, #Hai, -, -, Hf1, Hf2, Hidle, Hcar, Hdf, Hrf, Hrows⟩
   obtain ⟨hdd, hwa, hR, hgeo, hsl, hrw, habs, hk, hnp, hph, hft⟩ := hp
   obtain ⟨hne, hr, hia, hcl, hfit, hpa0⟩ := hgeo
   have hext : a.ext = etcdFsSemStall := a.has.sem_eq.symm.trans etcdNetExts_hasFs.sem_eq
@@ -1202,7 +1202,7 @@ theorem I_comp_restCrash_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
         WalFs.walCrashTok (W := W')) ∗
       ([∗list] j ∈ WalFs.bootRest V'.now h.jr,
         Fs.osNames (L := atCtx ⟨fl', lctx, nh', gs', th', cr'⟩) j (.except []) (DFrac.own 1) (Fs.namesOf V' j (.except []))) ∗
-      Fs.osSharedInv (L := atCtx ⟨fl', lctx, nh', gs', th', cr'⟩) h.R ∗
+      Fs.osSharedInv (L := atCtx ⟨fl', lctx, nh', gs', th', cr'⟩) h.R ∗ Fs.osAboveInv (L := atCtx ⟨fl', lctx, nh', gs', th', cr'⟩) ∗
       ([∗map] r' ↦ _u ∈ GMap.delete h.r (GMap.delete [] (Fs.permMap h.R)),
         Fs.osCallPerm (L := atCtx ⟨fl', lctx, nh', gs', th', cr'⟩) r' 1) ∗
       Fs.crashRest etcdCQ (Fs.gooseOsGS (L := atCtx ⟨fl, lctx, nh, gs, th, cr⟩)) (Fs.gooseOsGS (L := atCtx ⟨fl', lctx, nh', gs', th', cr'⟩))
@@ -1212,11 +1212,11 @@ theorem I_comp_restCrash_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
         (srvWalDirOf N.c.dd) _ iprop(True) hpa etcdCQ (fun _ _ h => h.2) V' [] (by simp) hr hrb
         walSrvMr_encState_lt ⊤ (by simp) (by simp)
         (fun W' => walRestRow_crash ⟨fl', lctx, nh', gs', th', cr'⟩ h blank i o ho hbo W' ⊤) $$ Hk Hrw Hcr Hos Hrest
-      with ⟨%W', %D', Harea, -, HJs, #Hsh', -, Hperms, %hpw, Hrest, -⟩
+      with ⟨%W', %D', Harea, -, HJs, #Hsh', #Hab', Hperms, %hpw, Hrest, -⟩
       imodintro
       iexists W', D'
       isplitr; · ipureintro; exact hpw
-      iframe HJs Hsh' Hperms Hrest
+      iframe HJs Hsh' Hab' Hperms Hrest
       · icases Harea with (⟨%hb, Ha⟩ | ⟨%hb, Ha⟩ | ⟨%hb, Ha⟩)
         · icases compWalNone_of_freshA (hG := ⟨G, atCtx ⟨fl', lctx, nh', gs', th', cr'⟩⟩) _ _ $$ Ha
             with ⟨Hrep, #Hai', Hak', Ht'⟩
@@ -1240,11 +1240,11 @@ theorem I_comp_restCrash_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
           iunfold compLeftAK; iright; iright; ileft; iexact Hak'
     · imod memberWal_crashTorn ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩ h (srvWalDirOf N.c.dd) P.cl.C b md hpa etcdCQ (fun _ _ h => h.2)
           V' [] (by simp) hr hrb walSrvMr_encState_lt ⊤ (by simp) (by simp) $$ Hk Hdur Htorn Hcr Hos Hrest
-        with ⟨%W', %D', Hrep, #Hai', Hak', Ht', -, HJs, #Hsh', -, Hperms, %hpw, Hrest⟩
+        with ⟨%W', %D', Hrep, #Hai', Hak', Ht', -, HJs, #Hsh', #Hab', Hperms, %hpw, Hrest⟩
       imodintro
       iexists W', D'
       isplitr; · ipureintro; exact hpw
-      iframe HJs Hsh' Hperms Hrest
+      iframe HJs Hsh' Hab' Hperms Hrest
       iexists WalAbs.made md [] 0, Perennial.EtcdGrove.Robust.WalFresh.unsaved md
       isplitr; · ipureintro; exact ⟨rfl, ⟨(by intro md h; cases h), ⟨trivial, rfl⟩⟩⟩
       iframe Hrep Hai' Ht'
@@ -1253,16 +1253,16 @@ theorem I_comp_restCrash_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
       imod memberWal_crashUnnT ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩ h (srvWalDirOf N.c.dd) P.cl.C b
           hpa etcdCQ (fun _ _ h => h.2) V' [] (by simp) hr hrb walSrvMr_encState_lt ⊤ (by simp) (by simp)
           $$ Hk Hdur Hun Hcr Hos Hrest
-        with ⟨%W', %D', Hrep, #Hai', Hak', Ht', -, HJs, #Hsh', -, Hperms, %hpw, Hrest⟩
+        with ⟨%W', %D', Hrep, #Hai', Hak', Ht', -, HJs, #Hsh', #Hab', Hperms, %hpw, Hrest⟩
       imodintro
       iexists W', D'
       isplitr; · ipureintro; exact hpw
-      iframe HJs Hsh' Hperms Hrest
+      iframe HJs Hsh' Hab' Hperms Hrest
       iexists WalAbs.none, Perennial.EtcdGrove.Robust.WalFresh.none
       isplitr; · ipureintro; exact ⟨rfl, ⟨(by intro md h; cases h), ⟨hph0, rfl⟩⟩⟩
       iframe Hrep Hai' Ht'
       iunfold compLeftAK; iright; iright; iright; iexact Hak'
-  imod Hwal with ⟨%W', %D', %hpw, Hw', HJs, #Hsh', Hperms, Hrest⟩
+  imod Hwal with ⟨%W', %D', %hpw, Hw', HJs, #Hsh', #Hab', Hperms, Hrest⟩
   obtain ⟨hWR, hwf, hV2, hD'⟩ := hpw
   imod Fs.osSharedInv_rootsOk (L := atCtx ⟨fl', lctx, nh', gs', th', cr'⟩) R (E := ⊤) (by simp) $$ Hsh' with %hRok
   icases Hw' with ⟨%w', %k', ⟨%hk', %hnp', %hph', %habs'⟩, Hrep', #Hai', Hak', Ht'⟩
@@ -1367,6 +1367,8 @@ theorem I_comp_restCrash_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
       exact ⟨hdd, hWA _ _ _ W' hwa hWR, hR, ⟨hne, hr, hia, hcl, hfit, hpa0⟩, hsl, hrw, habs', hk', hnp', hph', hft⟩
     isplitl [Hrep']; · iexact Hrep'
     isplitr; · iexact Hai'
+    isplitr; · iexact Hos
+    isplitr; · iexact Hab'
     isplitl [Hf1]; · iunfold Perennial.EtcdGrove.Robust.walFresh; iexact Hf1
     isplitl [Hf2]; · iunfold Perennial.EtcdGrove.Robust.walFresh; iexact Hf2
     isplitl [Hidle']
