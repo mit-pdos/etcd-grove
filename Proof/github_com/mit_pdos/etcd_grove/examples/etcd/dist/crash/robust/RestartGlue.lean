@@ -113,6 +113,8 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
   | crashed w' =>
   iunfold compPK at Hdir
   iunfold compK at Hdir
+  -- (#92 F12) the restart reads no lent rows (`compLnAt` at `.crashed`)
+  isimp only [compLnAt] at Hdir
   icases Hdir with ⟨%Hrn, Hdr⟩
   obtain ⟨Hrno, Hnsn⟩ := Hrn
   have hγ : ρ.rd.raft.raft = { (memberClD c d boot).γ with reg := r } := by rw [hraft]
@@ -555,7 +557,7 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
     · unfold bootGo.idRaftOk bootGo.id; rw [show (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp)).Name' =
         (gmOf m).Name' from rfl]; exact hid ▸ Hidr
-    · rw [hγ, hps]; exact Hcok.2.2.2.2.2.2.2.1
+    · rw [hγ]; exact Hcok.2.2.2.2.2.2.2.1.trans hps.symm
     · rw [hγ]; exact Hγb.1
     · rw [hγ]; show memBoot c.γ.boot = _; rw [Hγb.1]; exact memBoot_bootLog _ _ boot hplain hnpl hbl
     · unfold bootGo.id; exact hid.symm
@@ -722,13 +724,18 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
   · cases hLn : Ln ⟨fl, lctx, nh, gs, th, cr⟩ with
     | none =>
       isimp only [MemberDir.srvKeepK, compK, hLn] at Hkeep
+      isimp only [compK, hLn] at Hbuilt
+      ihave Hc : isServerBuiltC (.on γa) srv γA ci TM E ρ ρ.rd
+          (srvErM ρ E₀ (W64 0) (W64 0) (MemberDir.startKV ρ.rd.kv []) (memberIdD d i)
+            (srvTrKey (memberNet (hG := hG) c.net (dirD d) c.γ) γk') (srvTrStopK γk'))
+          γrn b (W64 0) at₀ (W64 0) (MemberDir.startKV ρ.rd.kv []) (2 ^ 48 - 1)
+          (rnWalTokLM true γrn (srvRAddr srv)) $$ [Hbuilt Hkeep]
+      · iunfold isServerBuiltC
+        isplitl [Hbuilt]
+        · iExactEq Hbuilt; rfl
+        iapply (srvStop.slot_intro srv _ E γrn γk' _ rfl) $$ Hkeep
       iexists none
-      rw [isServerBuiltCL_none]
-      iunfold isServerBuiltC
-      isplitl [Hbuilt]
-      · isimp only [compK, hLn] at Hbuilt
-        iExactEq Hbuilt; rfl
-      iapply (srvStop.slot_intro srv _ E γrn γk' _ rfl) $$ Hkeep
+      iExactEq Hc; rfl
     | some Lk =>
       isimp only [MemberDir.srvKeepK, MemberDir.srvBuiltSK, compK, hLn] at Hkeep Hbuilt Hrun
       icases Hbuilt with ⟨%hat0, %i0, %Rm, Hbuilt⟩
@@ -736,14 +743,17 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
       icases Hrun with ⟨-, -, Hview, -⟩
       iunfold MemberDir.srvBuiltSL at Hbuilt
       icases Hbuilt with ⟨Hbuilt, Hgap⟩
-      iexists some ⟨Lk.RD, fun _ _ _ => iprop(True), Rm⟩
-      iapply (isServerBuiltC_of_gapL ⟨Lk.RD, fun _ _ _ => iprop(True), Rm⟩ i0 true γa srv γA ci TM E ρ ρ.rd _ γrn b
-        (W64 0) (W64 0) (W64 0) _ (2 ^ 48 - 1) HEa)
-      iframe Hbuilt Hgap Hview
-      isplitr
+      ihave Hslot := srvStop.slot_introL ⟨Lk.RD, fun _ _ _ => iprop(True), Rm⟩ srv _ E γrn γk'
+        (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn (memberIdD d i) (srvTrKey (memberNet (hG := hG) c.net (dirD d) c.γ) γk') (srvTrStopK γk')) rfl $$ Hkeep
+      ihave Htk : (∀ (db : backend.DBNames) (p : GoString) (J : Fs.Ino), backend.bPathQ db p srvRowShare J -∗
+          backend.bPathQ db p srvRowShare J ∗ iprop(True)) $$ []
       · iintro %db %p %J Hp
         iframe Hp
-      iapply (srvStop.slot_introL ⟨Lk.RD, fun _ _ _ => iprop(True), Rm⟩ srv _ E γrn γk' _ rfl) $$ Hkeep
+      ihave Hc := isServerBuiltC_of_gapL ⟨Lk.RD, fun _ _ _ => iprop(True), Rm⟩ i0 true γa srv γA ci TM E ρ ρ.rd
+        (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn (memberIdD d i) (srvTrKey (memberNet (hG := hG) c.net (dirD d) c.γ) γk') (srvTrStopK γk')) γrn b (W64 0) (W64 0) (W64 0) bootKVOn (2 ^ 48 - 1) HEam $$ [Hbuilt Hgap Hview Htk Hslot]
+      · iframe Hbuilt Hgap Hview Htk Hslot
+      iexists some ⟨Lk.RD, fun _ _ _ => iprop(True), Rm⟩
+      iExactEq Hc; rfl
   icases Hsb with ⟨%lent, Hsb⟩
   iunfold srvMonitorCfg at Hmon
   icases Hmon with ⟨#Hmc, #Hmd, #Hmf, Hlgm, #Hmw⟩
@@ -849,7 +859,7 @@ theorem memBootFK_compPK (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.
     cases hL : Ln ⟨fl, lc, nh, gs, th, cr⟩ with
     | none => iexists x; iexact Hnv
     | some Lk =>
-      simp only [hL, compLentVx]
+      simp only [compLentVx]
       iexists x; iframe Hnv Hvx
   isplitl [Hreg]
   · unfold memStorRegAuth
