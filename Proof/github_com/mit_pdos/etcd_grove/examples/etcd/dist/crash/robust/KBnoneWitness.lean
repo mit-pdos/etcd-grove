@@ -31,7 +31,7 @@ open Iris Iris.BI Iris.ProofMode Fs backend go_etcd_io.raft.v3 go_etcd_io.etcd.s
 
 section kbrun
 variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
+variable [go_gctx : GoGlobalContext]
 variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -358,14 +358,14 @@ theorem kbRunK_sync (γrun : GName) (c : SrvCKey) : ⊢ kbSyncI (kbRunK (GF := G
     iexact Hlb
 
 /-- A pre-image's and boot data's index is 0. -/
-theorem kbIdx0_pre {D : Data} (h : bkPreImage D) : uint.nat (metaIdxOf D) = 0 := by
+theorem kbIdx0_pre [GoLocalContext] [go.Semantics] {D : Data} (h : bkPreImage D) : uint.nat (metaIdxOf D) = 0 := by
   rw [bkPreImage_metaIdxOf h]; rfl
 
-theorem kbIdx0_boot {D : Data} (h : bkBootData D) : uint.nat (metaIdxOf D) = 0 := by
+theorem kbIdx0_boot [GoLocalContext] [go.Semantics] {D : Data} (h : bkBootData D) : uint.nat (metaIdxOf D) = 0 := by
   have h' : metaIdxOf D = W64 0 := h
   rw [h']; rfl
 
-theorem kbBoot_of_pre {D : Data} (h : bkPreImage D) : bkBootData D := bkPreImage_metaIdxOf h
+theorem kbBoot_of_pre [GoLocalContext] [go.Semantics] {D : Data} (h : bkPreImage D) : bkBootData D := bkPreImage_metaIdxOf h
 
 /-- Boot data's born form (the lower bound at 0 is free). -/
 theorem kbBorn_boot (c : SrvCKey) (D : Data) (h : bkBootData D) : ⊢ |==> kbBorn (GF := GF) c D := by

@@ -163,13 +163,13 @@ theorem dataKBLeftU_lendE (cl : DataCl GF) (g : DataG) (d : DataAbs) (D0 : backe
     imodintro
     iframe HK Hs
     iintro HK
-    ileft; iframe Hs; iright; iexists ∅; iframe HK; ipureintro; exact he
+    ileft; iright; iexists ∅; iframe HK; ipureintro; exact he
   · have h0 : Dk = D0 := hk.symm.trans hD0
     subst h0
     imodintro
     iframe HK Hs
     iintro HK
-    ileft; iframe Hs; iright; iexists Dk; iframe HK; ipureintro; exact hk
+    ileft; iright; iexists Dk; iframe HK; ipureintro; exact hk
   · icases Hor with (#Hs | ⟨%h0, HR⟩)
     · iexfalso
       unfold dataUkShot

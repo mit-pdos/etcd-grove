@@ -324,7 +324,13 @@ theorem btfRekeyNoWal (X : WalAbs → IProp GF) (cl : DataCl GF) (dc : DataN) (g
       iexists DataPh.first
       iapply Hbk; iexact Hl
     imodintro
-    iframe Hnc Hw Ha Hv Hdr Hout
+    iframe Hnc Hw Ha Hv Hdr
+    icases Hout with (⟨#Hs, %he⟩ | ⟨%he, HR⟩)
+    · ileft; isplitr; · iexact Hs
+      ipureintro
+      cases h : d.db <;> simp only [h, Option.getD] at he ⊢ <;> exact he
+    · iright; iframe HR; ipureintro
+      cases h : d.db <;> simp only [h, Option.getD] at he ⊢ <;> exact he
   · isimp only [compX] at Hs
     imod Hs
     imod compStore_notBornWG a γw γk γhw γhw2 γnm γds γwf g.γbn g.γpn g.γwt (token γtw) md2 w' k hk _

@@ -294,7 +294,7 @@ theorem btfDataC_noWal [go_etcd_io.etcd.server.v3.storage.wal.Assumptions] (P : 
     cfg dc cl g γt a X γw γk γhw γhw2 γnm γds γtw d w' i ic hdd hdir hw' hic
   simp only [btfDataCx, btfDataC] at h ⊢
   unfold ncfupd at h ⊢
-  iintro ⟨#Hs, #Hm, Ht, Hp, Hw, ⟨Hx, HR⟩, HE⟩ Hnc
+  iintro ⟨#Hs, #Hm, Ht, Hp, Hw, ⟨Hx, HRk⟩, HE⟩ Hnc
   ihave #Hmx := memberInvXs_x $$ Hm
   imod h $$ [Ht Hp Hw Hx] Hnc with ⟨Hnc, Hp, Hw, Hx⟩
   · iframe Hs Hmx Ht Hp Hw Hx
@@ -304,8 +304,8 @@ theorem btfDataC_noWal [go_etcd_io.etcd.server.v3.storage.wal.Assumptions] (P : 
   iunfold dataCodeFoR at Hc
   icases Hc with ⟨Ha, %jd, %J, %i0, Hv, HpD, HcD, Hk, %hxj, Hdr⟩
   imod btfRekeyNoWal X cl dc g γt γnm γhw γds a γw γk γhw2 γtw w' i ic hw' hic d hpx.1 J i0 x
-    $$ [Hw Ha Hv Hdr Hnc HR] with ⟨Hnc, Hw, Ha, Hv, Hdr, Hor⟩
-  · iframe Hmx Hs Hw Hds Ha Hv Hdr Hnc HR
+    $$ [Hw Ha Hv Hdr Hnc HRk] with ⟨Hnc, Hw, Ha, Hv, Hdr, Hor⟩
+  · iframe Hmx Hs Hw Hds Ha Hv Hdr Hnc HRk
   imodintro
   iframe Hnc Hp Hw HE
   isplitr [Hor]
