@@ -32906,8 +32906,8 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   is unchanged. New `DataClF` fields: `Pk c` (γph and γpf authorities at 0), `Ph c` (γph's at 0), `KBfresh : KBown γ ∗
   Pk c ⊢ |==> KBk γ c ∅ ∅`, `KBstep : ⊢ kbStepI (KBk γ c) (ICk c)`, `KBout : KBk γ c Dl Dc ∗ Outk c D ⊢ ⌜idx D ≤ idx Dl ∧
   idx D ≤ idx Dc⌝`. `KBrekeyN`/`KBfresh` take `Pk c`, `KBrekeyI` takes `Ph c` (inputs: weaker laws, callers supply
-  them). `DataCl.Rk0` (`.at`: `emp`; `atK γ κ`: `F.Pk κ`) is
-  spent by `KBrekey0` and by the first open's fresh payload. It is code's resource, not the store's (route change, the
+  them). `DataCl.Rk0` (`.at`: `False`, amended below; `atK γ κ`: `F.Pk κ`) is
+  spent by `KBrekey0` and by the first open's fresh payload (amended below). It is code's resource, not the store's (route change, the
   lead OK 2026-12-11, E FYI #92 7616410017; the approved text had `dataKBLeftU`'s unkeyed arm carry it). Code holds it
   in the first-start instance's `Fx`. The re-key takes it and gives it back at no data (`(dataUkShot g ∗ ⌜db ≠ ∅⌝) ∨
   (⌜db = ∅⌝ ∗ Rk0)`). The open's payload lend takes `(dataUkShot g ∗ ⌜D0 ≠ ∅⌝) ∨ (⌜D0 = ∅⌝ ∗ Rk0)`, and `btfOpenRes`'s
@@ -32917,7 +32917,16 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   bootstrap.go:76-99): there is one `wal.Exist` per run (:76); the removal and Discard happen only on its true branch
   with an unsaved WAL (:89-99); the re-key happens only on its false branch (`hNoWal`); and g is per boot
   (`dataBootF_rows`, CompLaws:616). Code knows which branch it is on, so it keeps `Rk0` for whichever of the re-key or
-  the fresh open runs. `dataKBLeftU` is unchanged. Allocation: `I_comp_boot_fresh` allocates γph; `memBootFK.law` takes its authority; `memBootR.law`'s
+  the fresh open runs. Amendment (the lead OK 2026-12-11, posted to E as an amendment to the Rk0 notice; landing
+  waits for E's ack): the open's retry loop (`btfOpenGlue`'s `Fs.osAUnc_coiter`) hands an aborted lend back through
+  `dataKBLeftU_lendE`'s return, and a one-shot `Rk0` spent on the first try is gone at the retry. So `dataKBLeftU`'s
+  keyed arm may sit at ∅: `dataUkShot g ∗ ((⌜getD ∅ = ∅⌝ ∗ KBown ∗ Rk0) ∨ ∃ D, ⌜getD ∅ = D⌝ ∗ KBc D D)`; an aborted
+  lend returns its `KBc ∅ ∅` keyed (shooting γuk from the unkeyed arm), and code's loop resource becomes
+  `dataUkShot g`. A removal of a keyed payload is refuted with code's `Rk0` by new laws `DataCl.KBexcl : Rk0 ∗ KBc D D
+  ⊢ False` and `DataClF.KBkexcl : Pk c ∗ KBk γ c D D ⊢ False` (at the witness, `monoNatAuthOwn` exclusivity on γph;
+  `.at`: `Rk0 := False`, so `KBexcl`/`KBrekey0` are vacuous there). The removal lemmas take `Rk0` and give it back.
+  Go: the OS call's retry changes nothing; the removal and re-key are on opposite `wal.Exist` branches
+  (bootstrap.go:76-99). Allocation: `I_comp_boot_fresh` allocates γph; `memBootFK.law` takes its authority; `memBootR.law`'s
   re-key gets `Ph κn`. The γc mark (`monoNatLbOwn γph 1`) is minted by M5's `kbIcLaw` discharge (opening memberN, pin
   agreement with `KBshot`): an obligation of that open law, not of this change. `KBstep`, `KBsync`, `KBout`,
   `KBfresh` are proved at the witness. No axiom reaches a changed definition.
