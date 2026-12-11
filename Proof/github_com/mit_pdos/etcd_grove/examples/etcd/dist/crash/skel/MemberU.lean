@@ -77,6 +77,8 @@ instance DA_countable [GooseExts] : Pos.Countable DA :=
 
 instance DA_inhabited [GooseExts] : Inhabited DA := ⟨⟨.none, .none, ∅, .none⟩⟩
 
+instance skelWalAbs_inhabited [GooseExts] : Inhabited WalAbs := ⟨.none⟩
+
 /-- **What `removeBackendDurably` leaves** (I-F, I-B; `bootstrap.go:302-320`: the backend file removed, its directory
 fsynced at `:314`): no backend, no pending commit; the received images stay. -/
 def DA.removed [GooseExts] (d : DA) : DA := { d with db := .none, pend := .none, ren := .none }
@@ -101,20 +103,6 @@ def SkelK.snapsIB [GooseExts] {GF : BundledGFunctors} (K : SkelK GF) (C : List K
 the received images. -/
 def SkelK.armU [GooseExts] {GF : BundledGFunctors} (K : SkelK GF) (C : List K.P.Ent) (w : WalAbs) (d : DA) : Prop :=
   unbornU w ∧ Skel.Model.IF K.P C (K.αw w) (K.αd d) ∧ K.snapsIB C d
-
-/-- **The receipts' indices as K1's list** (I-S): the domain of the receipt authority's map (K1's `MOk` takes
-`A : List Nat`). -/
-def recL (A : GMap Nat Unit) : List Nat := A.toList.map Prod.fst
-
-theorem mem_recL (A : GMap Nat Unit) (j : Nat) : j ∈ recL A ↔ A.lookup j = some () := by
-  unfold recL
-  rw [List.mem_map]
-  constructor
-  · rintro ⟨⟨k, u⟩, hk, rfl⟩
-    cases u
-    exact (GMap.mem_toList A k ()).1 hk
-  · intro h
-    exact ⟨(j, ()), (GMap.mem_toList A j ()).2 h, rfl⟩
 
 /-! ## The abstract states' ghost variables -/
 
@@ -191,7 +179,7 @@ and the crashed side:
   start's `Create`), raft's part;
 * `R` (from `Create`'s commit on): no `walAbsU` (its halves are the code's, for the WAL's live representation, design
   §3), `dataAbsU ½ d` (the code's quarter deposited), the receipts' authority `A` with its receipts (`snapAvailR γa k`
-  for every `k ∈ A`, so a receipt can be re-issued), `Clb C`, ⌜`MOk C (αd d) (recL A)`⌝ (K1's slice predicate,
+  for every `k ∈ A`, so a receipt can be re-issued), `Clb C`, ⌜`MOk C (αd d) A.domList`⌝ (K1's slice predicate,
   `Model/Slices.lean`: I-B of every backend and received image, a backend exists, every receipt available), the WAL store's mark `WH` (`walHandedU γw`, minted at
   `Create`'s commit, design §3: the created WAL's crash is `made md [] _`, never `none`; a restart enters with it from
   `Open`'s handover), the code's token `γc` (deposited with the quarter), raft's part, or `RH` once raft's state is
@@ -202,7 +190,7 @@ def memberInvU (K : SkelK GF) (RH WH : IProp GF) (cl : Cluster) (id : w64) (γw 
     (∃ (w : WalAbs) (d : DA) (C : List K.P.Ent), walAbsU γw (1 : Qp).half w ∗ dataAbsU γd qQ d ∗ K.Clb C ∗
       ⌜K.armU C w d⌝ ∗ ghostMapAuth γa 1 (∅ : GMap Nat Unit) ∗ memberRaftU cl id) ∨
     (∃ (d : DA) (A : GMap Nat Unit) (C : List K.P.Ent), dataAbsU γd (1 : Qp).half d ∗ ghostMapAuth γa 1 A ∗
-      □ (∀ k, ⌜A.lookup k = some ()⌝ → snapAvailR γa k) ∗ K.Clb C ∗ ⌜Skel.Model.MOk C (K.αd d) (recL A)⌝ ∗ WH ∗
+      □ (∀ k, ⌜k ∈ A.domList⌝ → snapAvailR γa k) ∗ K.Clb C ∗ ⌜Skel.Model.MOk C (K.αd d) A.domList⌝ ∗ WH ∗
       token (GF := GF) γc ∗ (memberRaftU cl id ∨ RH)) ∨
     (crashed (hC := hG.goose_localGS.goose_crashGS) ∗ token (GF := GF) γt))
 
@@ -317,14 +305,16 @@ theorem memberU_createUpd (K : SkelK GF) (hmk : IF_createMOk.law K) (RH WH : IPr
       isplitr
       · imodintro
         iintro %k %hk
-        have hk' : (if (0 : Nat) = k then some () else (none : Option Unit)) = some () := hk
+        have hk' : (if (0 : Nat) = k then some () else (none : Option Unit)).isSome :=
+          (GMap.mem_dom_list _ k).1 hk
         have hk0 : k = 0 := by by_cases h : (0 : Nat) = k <;> simp_all
         subst hk0
         iunfold snapAvailR; iexact H0
       isplitr [Hr]
       · ipureintro
         refine Skel.Model.MOk_sub (fun j hj => ?_) (hmk C w d hf hdb)
-        have hj' : (if (0 : Nat) = j then some () else (none : Option Unit)) = some () := (mem_recL _ j).1 hj
+        have hj' : (if (0 : Nat) = j then some () else (none : Option Unit)).isSome :=
+          (GMap.mem_dom_list _ j).1 hj
         by_cases h : (0 : Nat) = j <;> simp_all
       ileft; iexact Hr
     imodintro
