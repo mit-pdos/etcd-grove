@@ -1046,16 +1046,6 @@ theorem dataFx_finalU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g 
 
 
 
-theorem dataRowC_ss (jd : Ino) (cd : DirCl) (jm : Ino) (cm : DirCl) (ss ss' : Option (Ino × NamesH))
-    (D D' : backend.Data) :
-    Robust.dataRowC (GF := GF) ((jd, cd, some (jm, cm, ss), D) : Ino × DirCl × DataSub × backend.Data) ⊢
-      Robust.dataRowC ((jd, cd, some (jm, cm, ss'), D') : Ino × DirCl × DataSub × backend.Data) := by
-  simp only [Robust.dataRowC]; exact .rfl
-
-theorem dataMTouchU_ss (jm : Ino) (cm : DirCl) (ss ss' : Option (Ino × NamesH)) :
-    dataMTouchU (GF := GF) (some (jm, cm, ss)) ⊢ dataMTouchU (some (jm, cm, ss')) := by
-  simp only [dataMTouchU]; exact .rfl
-
 /-- **`removeBackendDurably` in the `dataDirs` arm**: code's side at the row `x` naming `member/snap` at `J` with `h`,
 the store, the client's update. The entry borrows the snapshot directory's path, half its call permission, code's half
 of the claim on `db` and its row/`γk` halves (`dataSnapBorrowU`, opening the store once) and reads the row's `db` entry
