@@ -57,6 +57,21 @@ theorem walOk_of_readCmt {σ : StorContents} {l C : List LogEntry} (h : ReadCmt 
   obtain ⟨t, rfl⟩ := hp
   exact (List.getElem?_append_left (by omega)).symm
 
+/-- (C9) The converse of `walOk_of_readCmt`: a read `walOk` at `C` in K1's terms is committed in `C`. -/
+theorem readCmt_of_walOk {σ : StorContents} {C : List LogEntry} (h : Skel.Model.walOk skelP C (rsOf σ)) :
+    ReadCmt σ C := by
+  obtain ⟨h1, h2, -, h4⟩ := h
+  refine ⟨h2, h1, fun i hi hic => ?_⟩
+  have := h4 i hi hic
+  simp only [rsOf] at this
+  rw [if_pos hi] at this
+  exact this
+
+/-- (C9) The fresh read-back is committed in any log. -/
+theorem readCmt_walFresh (l : List LogEntry) : ReadCmt walFresh l := by
+  refine ⟨Nat.le_refl _, ?_, fun i hi hic => ?_⟩ <;>
+    simp [walFresh, StorContents.b, StorContents.commit] at * <;> omega
+
 /-- The fresh read-back is `walOk` at any committed log. -/
 theorem walOk_walFresh (C : List LogEntry) : Skel.Model.walOk skelP C (rsOf walFresh) := by
   refine ⟨?_, ?_, .inl ?_, fun k hk hkc => ?_⟩ <;>
@@ -72,12 +87,12 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **The skeleton's record certificate at raft's WAL** (`walKeep_crash.spec`'s `SD`, ruling (B)): record `0` (no
-snapshot), or a record whose index the WAL's snapshot hook `νk.sd` certifies (the dist's `srvSnapSd`: its `.snap.db`
+snapshot), or a record whose index the snapshot hook `sd` (the WAL's `νk.sd`) certifies (the dist's `srvSnapSd`: its `.snap.db`
 saved or the backend durable through it). -/
-def SDK (νk : WalNamesK GF) (j : Nat) : IProp GF :=
-  iprop(⌜j = 0⌝ ∨ ∃ x : w64, ⌜uint.nat x = j⌝ ∗ □ νk.sd x)
+def SDK (sd : w64 → IProp GF) (j : Nat) : IProp GF :=
+  iprop(⌜j = 0⌝ ∨ ∃ x : w64, ⌜uint.nat x = j⌝ ∗ □ sd x)
 
-instance SDK_persistent (νk : WalNamesK GF) (j : Nat) : Persistent (SDK (GF := GF) νk j) := by
+instance SDK_persistent (sd : w64 → IProp GF) (j : Nat) : Persistent (SDK (GF := GF) sd j) := by
   unfold SDK; infer_instance
 
 /-- **One committed bound for every read** (I-W): the reads' committed logs are comparable, so the longest covers
@@ -155,7 +170,7 @@ theorem walReads_bound (cl : Cluster) (sd : w64 → IProp GF) (Hs : WalHist) :
 base (`walRead_snapBase`: the base is the snapshot's index, or `0` without one). -/
 theorem walReads_sd (cl : Cluster) (νk : WalNamesK GF) (Hs : WalHist) :
     walReadsCommitted (GF := GF) cl νk.sd 0 Hs ⊢
-      □ ∀ j, ⌜j ∈ (walReadsOf Hs).map StorContents.b⌝ → SDK νk j := by
+      □ ∀ j, ⌜j ∈ (walReadsOf Hs).map StorContents.b⌝ → SDK νk.sd j := by
   iintro #H
   imodintro
   iintro %j %hj
@@ -192,6 +207,52 @@ theorem walReads_sd (cl : Cluster) (νk : WalNamesK GF) (Hs : WalHist) :
           iright; iexists m.Index'; iframe Hd; ipureintro; simp [StorContents.b, hb]
   · cases he'
 
+/-- (C9) **An image's WAL slice gives the slot's reads' facts at a restart** (gap 2: every prefix, no certificate
+base): K1's `WOk C (walOf w) A` at the history `Open` read back (`w = walAbsOfHist md Hs n`), the committed bound `C`,
+the records' certificates (`SDK sd`, the data store's open gives them) and record `0`'s (`□ sd 0`: `SDK`'s `0` arm
+says nothing of a snapshot record at index `0`; the dist's `srvSnapSd γd γf 0` holds by its backend floor). -/
+theorem walReadsCommitted_of_WOk (cl : Cluster) (sd : w64 → IProp GF) (md : WalMeta) (Hs : WalHist) (n : Nat)
+    (C : List LogEntry) (A : List Nat)
+    (hW : Skel.Model.WOk (P := skelP) C (walOf (walAbsOfHist md Hs n)) A) :
+    ⊢ isCommittedLogLb (GF := GF) cl C -∗ (□ ∀ j, ⌜j ∈ A⌝ → SDK sd j) -∗ □ sd (W64 0) -∗
+      walReadsCommitted cl sd 0 Hs := by
+  iintro #HC #HA #H0
+  iunfold walReadsCommitted
+  imodintro
+  iintro %j %σ %hj
+  obtain ⟨-, hjl, hr⟩ := hj
+  iunfold walReadOk
+  rcases j with _ | i
+  · simp only [List.take_zero, walRead_nil', Option.some.injEq] at hr
+    subst hr
+    isplitl
+    · iexists C; iframe HC; ipureintro; exact readCmt_walFresh C
+    · iunfold walSnapDur; ileft; ipureintro; rfl
+  · have hmem : rsOf σ ∈ Skel.Model.hist (walOf (walAbsOfHist md Hs n)) := by
+      simp only [walAbsOfHist, walOf_made, Skel.Model.hist]
+      apply List.mem_map_of_mem
+      have he : (walReadsOf Hs)[i]? = some σ := by
+        rw [walReadsOf_getElem?, if_pos (by omega), hr]; rfl
+      exact List.mem_of_getElem? he
+    obtain ⟨hok, hrecs⟩ := hW.2 _ hmem
+    have hb : σ.b ∈ A := hrecs σ.b (by simp [rsOf])
+    ihave #Hsd := HA $$ %σ.b %hb
+    isplitl
+    · iexists C; iframe HC; ipureintro; exact readCmt_of_walOk hok
+    · iunfold walSnapDur
+      rcases walRead_snapBase hr with ⟨hn, -⟩ | ⟨m, hm, hbm⟩
+      · ileft; ipureintro; exact hn
+      · iright; iexists m
+        isplitr
+        · ipureintro; exact hm
+        have hbi : σ.b = uint.nat m.Index' := by simp [StorContents.b, hbm]
+        iunfold SDK at Hsd
+        icases Hsd with (%h0 | ⟨%x, %hx, #Hx⟩)
+        · have : m.Index' = W64 0 := by word
+          rw [this]; iexact H0
+        · have : x = m.Index' := by word
+          rw [← this]; iexact Hx
+
 /-- **The WAL keep's crash law at raft's live representation** (C10; `walKeep_crash.spec` at `WK := rnDurInvK`
 with the slot handed, the cluster's invariant; the crash handler's `tokW`: a later credit, raft's crash token, the
 node's crash token and the stop's claim). `hRest` is the WAL's own crash (the history kept, the crashed prefix's
@@ -209,7 +270,7 @@ theorem walKeep_crashK (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH
         ⌜StorageHoldsHF S σ ∧ σ.b ≤ l.length ∧ DurAgrees S l ∧ walReadFacts σ ∧ walRead Hc = some σ⌝ -∗
         walSnapCert γn.cl σ -∗ isCommittedLogLb γn.cl l -∗ Proto (walAbsOfHist h.md Hc Hc.length)) :
     letI := srvStor (GF := GF) γn;
-    etcd_dist.Skel.walKeep_crash.spec (skelK (GF := GF) γn.cl) (SDK νk)
+    etcd_dist.Skel.walKeep_crash.spec (skelK (GF := GF) γn.cl) (SDK νk.sd)
       iprop(rnDurInvK γn id νk h ∗ isCluster γn.cl srvClusterN ∗ ∃ γw md, walHandedK νk γw md)
       iprop(£ 1 ∗ token νk.tk ∗ nodeCrashTok γn.cl id νk.x ∗ token νk.ν.stop)
       RestW Proto := by
