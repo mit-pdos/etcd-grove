@@ -1233,6 +1233,11 @@ bootstrapRaft: membership_RaftCluster__MemberIDs+Mem bootstrapRaftFromCluster bo
 # `bootFsWalExist` proved in `BootFsLaws.lean` over the WAL's results, as above; `bootFsTouchMember` not
 # proved).
 etcdserver_bootstrapSnapshot: ?
+# (pending-callees, etcd-grove-d4 M1, 2026-12-11) `bootstrapSnapshot` at a first start and at a restart over the
+# snapshot directory's prefix only (`bootstrapSnapshot.specPre`, BootSnapPre.lean; no `bootstrapSnapDirCleanOpen`),
+# over the proved `bootstrapSnapDirClean` (F1 option 2) and the WAL Link's file-system results at every instance
+etcdserver_bootstrapSnapDirClean: =_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_Exist =_root_.Perennial.EtcdGrove.walfs.filepath.wp_Clean =_root_.Perennial.EtcdGrove.walfs.filepath.wp_Dir =_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_CheckDirPermission zap_Error zap_Logger__Warn =_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_syncDir =_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_syncDirAboveRoot =_root_.Perennial.EtcdGrove.walfs.os.wp_StatAboveRoot =_root_.Perennial.EtcdGrove.walfs.filepath.wp_Join =_root_.Perennial.EtcdGrove.walfs.filepath.wp_Abs =_root_.Perennial.EtcdGrove.walfs.os.File.wp_Close =_root_.Perennial.sort.wp_Strings =_root_.Perennial.EtcdGrove.walfs.filepath.wp_Ext =_root_.Perennial.EtcdGrove.walfs.fmt.wp_ErrorfStrs zap_String zap_Logger__Error
+etcdserver_bootstrapSnapshot+Pre: config_ServerConfig__SnapDir =_root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAll =_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_RemoveMatchFile snap_New zap_Logger__Fatal zap_Logger__Error zap_Logger__Info zap_String zap_Error etcdserver_bootstrapSnapDirClean strings_ToLower =_root_.Perennial.strings.wp_HasPrefix =_root_.Perennial.strings.wp_HasSuffix
 etcdserver_bootstrapBackendExistFree: =_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_Exist
 etcdserver_bootstrapBackendMetaSnap: ?
 schema_CreateMetaBucket: batchTxBuffered__LockOutsideApply batchTxBuffered__UnsafeCreateBucket batchTxBuffered__Unlock schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket

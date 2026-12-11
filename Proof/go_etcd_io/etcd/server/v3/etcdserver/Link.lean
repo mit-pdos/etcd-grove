@@ -348,6 +348,8 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackendExistNa
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapCluster
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapClusterWithWAL
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapNewClusterNoWAL
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapSnapDirClean
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapSnapshot
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapWALFromSnapshot
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapWALFromSnapshotTorn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapWalDirWriteable
@@ -4390,6 +4392,14 @@ theorem wp_bootstrapBackendExistHalf [ExtSemantics clockExt] [ClockSemOk] [HasEx
 theorem wp_bootstrapBackendExistNamed [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     bootstrapBackendExistNamed.spec (GF := GF) (hG := hG) :=
   bootstrapBackendExistNamed.wp_proof _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_Exist
+
+theorem wp_bootstrapSnapDirClean [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    bootstrapSnapDirClean.spec (GF := GF) (hG := hG) :=
+  bootstrapSnapDirClean.wp_proof _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_Exist _root_.Perennial.EtcdGrove.walfs.filepath.wp_Clean _root_.Perennial.EtcdGrove.walfs.filepath.wp_Dir _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_CheckDirPermission zap.wp_Error zap.Logger.wp_Warn _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_syncDir _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_syncDirAboveRoot _root_.Perennial.EtcdGrove.walfs.os.wp_StatAboveRoot _root_.Perennial.EtcdGrove.walfs.filepath.wp_Join _root_.Perennial.EtcdGrove.walfs.filepath.wp_Abs _root_.Perennial.EtcdGrove.walfs.os.File.wp_Close _root_.Perennial.sort.wp_Strings _root_.Perennial.EtcdGrove.walfs.filepath.wp_Ext _root_.Perennial.EtcdGrove.walfs.fmt.wp_ErrorfStrs zap.wp_String zap.Logger.wp_Error
+
+theorem wp_bootstrapSnapshotPre [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    bootstrapSnapshot.specPre (GF := GF) (hG := hG) :=
+  bootstrapSnapshot.wp_proofPre config.ServerConfig.wp_SnapDir _root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAll _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_RemoveMatchFile snap.wp_New zap.Logger.wp_Fatal zap.Logger.wp_Error zap.Logger.wp_Info zap.wp_String zap.wp_Error wp_bootstrapSnapDirClean strings.wp_ToLower _root_.Perennial.strings.wp_HasPrefix _root_.Perennial.strings.wp_HasSuffix
 
 theorem schema.membershipBackend.wp_MustSaveClusterVersionToBackend [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     schema.membershipBackend.MustSaveClusterVersionToBackend.spec (GF := GF) (hG := hG) :=
