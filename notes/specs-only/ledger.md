@@ -25,6 +25,32 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-12-11: `wal.Create.spec` -- error arms with no witness, though `bootstrapNewWAL` panics on any `Create` error (new variant `wal.Create.specNE`, with `wal.Exist.specFree`, `wal.Exist.specCreateFree`; branch `d4-walcreate-noerr/2026-12-11`)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/wal/Create.lean`, `wal.Create.spec` (unchanged); new
+  `wal.Create.specNE` beside it. Supporting variants: `Spec/go_etcd_io/etcd/server/v3/storage/wal/Exist.lean`,
+  `wal.Exist.specFree` (`wal.Exist.spec` with the `false` arm's area resource kept as `walAreaResFree jr nm`);
+  `Spec/go_etcd_io/etcd/server/v3/storage/wal/CreateCallees.lean`, `wal.Exist.specCreateFree` (from `walAreaResFree jr nm`
+  and `FsNoErrAt dir`, `Exist` answers `false`); the lemma `WalFs.walAreaRes_free_of_absentI`
+  (`Proof/.../wal/AreaFreeAbsent.lean`: `walAreaRes jr` with the client's `walAbsentI dir i` gives `walAreaResFree jr nm`,
+  for a store after `Discard`'s commit). No SpecPlan counterpart changes.
+- **Defect.** Too weak for its user: `wal.Create.spec` keeps two error arms (before and after the rename) with no
+  witness, although it takes `FsNoErrOn` of `dir`, `dir.tmp` and the area. A robust boot needs `Create` not to fail.
+- **Evidence.** etcd's `bootstrapNewWAL` (`server/etcdserver/bootstrap.go:722-724`) calls `cfg.Logger.Panic` on
+  `wal.Create`'s error. Every error return of `Create` (`server/storage/wal/wal.go:103-259` at the walfs fork) but the
+  first is an I/O error of a callee (scope table, `/shared/tmp/etcd-grove-d4/hsc/walcreate-noerr-handoff.md`). The
+  first, `Exist(dir)` true (`:104`), is not: with the client's view `wal.ExistFalseOk` a fresh unnamed WAL left by a
+  crash after the rename may be at `dir`, and `Create` then returns `ErrExist` in Go; etcd excludes it by its own
+  preceding `wal.Exist(cfg.WALDir())` (`bootstrap.go:77`, `haveWAL`) on an unchanged disk. `FsNoErrOn` of the three
+  paths does not cover `dir.tmp/.touch` (`CreateDirAll`'s probe) or the first segment's path (its `open`).
+- **Proposed change.** `wal.Create.specNE`: `wal.Create.spec`'s binders, with full `FsNoErr` and `PathFits` of `dir`,
+  `dir.tmp`, the area, `dir.tmp/.touch` and the segment's path, the pre's `walAreaRes jr` replaced by
+  `walAreaResFree jr nm` (what the client's `Exist`'s `false`, `wal.Exist.specFree`, or `Discard`'s commit,
+  `walAreaRes_free_of_absentI`, leaves), and the success arm only. `wal.Create.spec` and its callers unchanged. No
+  trust change (proved over its callees' specs; the new callee variants proved).
+- **Decision.** d4 hSC lead, 2026-12-11, option (a) of DECISIONS.md "Create: error-free (a)" (E1 for the `Exist` arm,
+  the premise as full `FsNoErr`, a new variant spec).
+
 ## 2026-12-08: the lease package's `leaseMeta` and `lessorTimeMu` (and `lessor.findExpiredLeases.spec`): the per-lease expiry record (lease timing stage B, step 4's lease half, milestone 2d; branch `lease-s4lease/2026-12-08`)
 
 - **Spec.** No statement's text changes but `lease.lessor.findExpiredLeases.spec` (`Spec/.../lease/lessor__findExpiredLeases.lean`),
