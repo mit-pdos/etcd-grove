@@ -9,16 +9,16 @@ instead of the file. It cannot build `srvDiskImage`; under option (b) the done-e
 (`srvStopLeft`, piece 1's `srvStopImgL`'s `IL`), which the robust line never reads as a graceful image
 (`compK.dir (.stopped _) = False`).
 
-Over piece 1's rows at the start mode `lent : Option (SrvLent GF)` (`SnapOwnL.lean`, `RunResL.lean`):
+Over piece 1's rows at the start mode `lent : Option (SrvLent GF)` (`SnapOwnL.lean`, `StopShutdown.lean`):
 * `srvStop.image_inputsL`: the cleanup's rows of a lent start's keep (`srvStop.restL (some L)`) as `Cleanup`, the census
   and the leftovers take them;
 * `srvStopLeft L γr γrn dd`, the leftovers;
-* `stopCleanupImage.specCrash` (`stopCleanupImage.specL srvStopLeft (some L)` at every `L`) and its proof
+* `stopCleanupImage.specCrash` (`stopCleanupImage.spec (some L) srvStopLeft` at every `L`) and its proof
   `stop_cleanup_crash`: `stop_cleanup_image`'s census and `Cleanup`, with no image (no `bPath_join`, no `srvFilesRTA`).
 -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RunResL
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StopShutdown
 
 @[expose] public section
 
@@ -92,11 +92,11 @@ variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- **`s.Cleanup()` at a lent first start's stop** (`stopCleanupImage.specL` at the mode `some L`, the done image the
+/-- **`s.Cleanup()` at a lent first start's stop** (`stopCleanupImage.spec` at the mode `some L`, the done image the
 leftovers `srvStopLeft`): `stopCleanupImage.spec`'s premises with the apply thread's at the crash mode
-(`applyResStopRL (some L)`) and the keep's cleanup rows `srvStop.restL (some L)`. A `Prop`, for `run.wp_proofL`. -/
+(`applyResStopRL (some L)`) and the keep's cleanup rows `srvStop.restL (some L)`. A `Prop`, for `run`'s proof at the mode. -/
 abbrev stopCleanupImage.specCrash : Prop :=
-  ∀ L : SrvLent GF, stopCleanupImage.specL (GF := GF) (hG := hG) srvStopLeft (some L)
+  ∀ L : SrvLent GF, stopCleanupImage.spec (GF := GF) (hG := hG) (some L) srvStopLeft
 
 /-- `stopCleanupImage.specCrash`'s proof: `stop_cleanup_image`'s steps up to `Cleanup` (the census, the stop commit's
 request, the auth store closed off) at the crash tag, then the leftovers, with none of the image's steps (no
