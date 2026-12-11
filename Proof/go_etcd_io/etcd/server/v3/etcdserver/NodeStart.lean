@@ -392,6 +392,11 @@ theorem rnToks_of_restart (γ : RNNames GF) (P : List EntryModel) (p : HardState
     iframe Hcons
     iexact Hcum0
 
+/-- (#92 S1 amendment (A), 2026-12-11; E #92 7615765770) **The loop's token at a restart, but for its WAL view** `v`
+(a lent restart's: the view went to the lender, `rnRestartLendK`'s closer; the lender gives it back for `rnLoopTok`). -/
+def rnLoopTokPreKR (γ : RNNames GF) (P : List EntryModel) (v : WalView) : IProp GF :=
+  iprop(rnWalViewK γ.walK (v, none) -∗ rnLoopTok γ P)
+
 /-- (#92 S1 amendment (A), 2026-12-11) **`rnToks_of_restart` with the loop's view taken last**: the loop's token but
 for its view (`rnLoopTokPreKR`, a lent restart's: the view went to the lender, `rnRestartLendK`'s closer) and the apply
 side's token (which never needed the view). -/
@@ -852,11 +857,6 @@ lend's closing `Qa γ.walK` (hNS H4 (4b): `Qr` went to the lend's second part), 
 def rnStartOwn (γ : RNNames GF) : Option (RNLend GF) → IProp GF
   | none => iprop(rnLoopTok γ [] ∗ token γ.wal.stop ∗ token γ.walK.tk ∗ nodeCrashTok γ.node.cl γ.id γ.walK.x)
   | some l => iprop(rnLoopTokPreK γ ∗ ⌜γ.walK.x = l.x⌝ ∗ l.Qa γ.walK)
-
-/-- (#92 S1 amendment (A), 2026-12-11; E #92 7615765770) **The loop's token at a restart, but for its WAL view** `v`
-(a lent restart's: the view went to the lender, `rnRestartLendK`'s closer; the lender gives it back for `rnLoopTok`). -/
-def rnLoopTokPreKR (γ : RNNames GF) (P : List EntryModel) (v : WalView) : IProp GF :=
-  iprop(rnWalViewK γ.walK (v, none) -∗ rnLoopTok γ P)
 
 /-- (#92 S1 amendment (A), 2026-12-11) **What a restart gives the caller of the loop's token and the WAL
 durability's stop token** (`NodeStartSpecR`'s post): the caller's own (`none`: the loop's token at `P` and the stop's
