@@ -178,7 +178,7 @@ theorem dataBootF (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : DataAb
       iunfold dataMemberIdle at Hmi
       icases Hmi with ⟨%hnm, Htm, Hmi⟩
       icases touchLeft_tmpEnt hm $$ Htm with ⟨Htm, %htm⟩
-      icases Hmi with (⟨Hd, Hm, %hs0, Ha⟩ | ⟨%js, %hs, %hjs, -, -, -, Hcall, -, -, -⟩)
+      icases Hmi with (⟨Hd, Hm, %hs0, Ha⟩ | ⟨%js, %hs, %hjs, -, -, -, -, Hcall, -, -, -⟩)
       · -- `member` without `snap`
         obtain ⟨hs0, rfl, hdb0⟩ := hs0
         icases osNames_halves jd _ h $$ Hd with ⟨Hd1, Hd2⟩

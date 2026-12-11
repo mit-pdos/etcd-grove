@@ -220,7 +220,7 @@ theorem dataIdleFresh_crash12 (Q : OsState → OsState → Prop) (L L' : GooseLo
   icases Hs with (⟨Hjd0, Hjm0, %hs0, Ha⟩ | Hs3)
   rotate_left
   · -- arm 3: its crash-relevant rows given back
-    icases Hs3 with ⟨%js, %hs, ⟨-, %hss⟩, ⟨%hd', %hm', %hnm, Hcd, Htd, Hcm, Htm⟩, #Hsp, #Hspm, -, Hdbn, Hdbi, Hna⟩
+    icases Hs3 with ⟨%js, %hs, ⟨-, %hss⟩, ⟨%hd', %hm', %hnm, Hcd, Htd, Hcm, Htm⟩, -, #Hsp, #Hspm, -, Hdbn, Hdbi, Hna⟩
     obtain ⟨hsd, hsm, hid, him⟩ := hnm
     -- (T1/X4/X5) the claims beside the spine are settled, so the crash keeps their names; the one-step spine names `jm`
     ihave %htd : iprop(⌜touchP (fun b => hd'.cur !! b)⌝) $$ [Htd]
