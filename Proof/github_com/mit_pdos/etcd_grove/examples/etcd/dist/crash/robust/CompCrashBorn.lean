@@ -115,7 +115,7 @@ theorem compCrash_walLentCode (h : WalH GF) (W' : WalFs.WalGS GF) (md : WalMeta)
     letI := h.ext; letI := h.semOk; letI := h.has;
     ⊢ WalFs.walCrashWal h.W W' -∗ Perennial.EtcdGrove.Robust.walLentAt h md m -∗ WalFs.walUnlockedTok (W := W') -∗
       Fs.osCallPerm (Fs.callKey h.R h.dir) (1 : Qp).half -∗
-      (⌜0 < m⌝ ∨ (letI := h.W; iprop(□ ∀ H1, WalFs.walPreH h.dir H1 -∗ ⌜snapLone H1⌝))) -∗ walHistH h Hs true -∗
+      (⌜0 < m⌝ ∨ Perennial.EtcdGrove.Robust.walPreOk h.toWalA) -∗ walHistH h Hs true -∗
       (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc m0) ={E}=∗
       ∃ (j : Nat) (σ : StorContents), ⌜m0 ≤ j ∧ j ≤ Hs.length ∧ walRead (Hs.take j) = some σ⌝ ∗
         Perennial.EtcdGrove.Robust.walBornC h W' md m (Hs.take j) := by
@@ -206,7 +206,7 @@ theorem compCrash_bornDur (hR : rnDurK_crash.law (GF := GF)) (γn : SrvRaft) (id
     (⊢ srvDurKeep γn id νk h -∗ isCluster γn.cl srvClusterN -∗ £ 1 -∗ crashed -∗
       (letI := h.ext; letI := h.semOk; letI := h.has
         iprop(WalFs.walCrashWal h.W W' ∗ Perennial.EtcdGrove.Robust.walLentAt h md m ∗ WalFs.walUnlockedTok (W := W') ∗
-          Fs.osCallPerm (Fs.callKey h.R h.dir) (1 : Qp).half ∗ (⌜0 < m⌝ ∨ (letI := h.W; iprop(□ ∀ H1, WalFs.walPreH h.dir H1 -∗ ⌜snapLone H1⌝))))) ={E}=∗
+          Fs.osCallPerm (Fs.callKey h.R h.dir) (1 : Qp).half ∗ (⌜0 < m⌝ ∨ Perennial.EtcdGrove.Robust.walPreOk h.toWalA))) ={E}=∗
       ∃ (S : RaftState) (σ : StorContents) (l : List LogEntry) (Hc : WalHist),
         Perennial.EtcdGrove.Robust.walBornC h W' md m Hc ∗
         ⌜walRead Hc = some σ ∧ StorageHoldsHF S σ ∧ σ.b ≤ l.length ∧ DurAgrees S l ∧ walReadFacts σ⌝ ∗
@@ -247,7 +247,7 @@ theorem compCrash_bornDurG (L L' : GooseLocalGS GF) (hR : rnDurK_crash.law (GF :
       crashed (hC := (atCtx L).goose_crashGS) -∗
       (letI := h.ext; letI := h.semOk; letI := h.has
         iprop(WalFs.walCrashWal h.W W' ∗ Perennial.EtcdGrove.Robust.walLentAt h md m ∗ WalFs.walUnlockedTok (W := W') ∗
-          Fs.osCallPerm (L := atCtx L') (Fs.callKey h.R h.dir) (1 : Qp).half ∗ (⌜0 < m⌝ ∨ (letI := h.W; iprop(□ ∀ H1, WalFs.walPreH h.dir H1 -∗ ⌜snapLone H1⌝))))) ={E}=∗
+          Fs.osCallPerm (L := atCtx L') (Fs.callKey h.R h.dir) (1 : Qp).half ∗ (⌜0 < m⌝ ∨ Perennial.EtcdGrove.Robust.walPreOk h.toWalA))) ={E}=∗
       ∃ (S : RaftState) (σ : StorContents) (l : List LogEntry) (Hc : WalHist),
         Perennial.EtcdGrove.Robust.walBornC (hG := ⟨G, atCtx L'⟩) h W' md m Hc ∗
         ⌜walRead Hc = some σ ∧ StorageHoldsHF S σ ∧ σ.b ≤ l.length ∧ DurAgrees S l ∧ walReadFacts σ⌝ ∗

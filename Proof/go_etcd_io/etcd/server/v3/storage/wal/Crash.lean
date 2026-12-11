@@ -1487,10 +1487,11 @@ theorem walNamed_crash_keep (dir : GoString) (i : Nat) (d : WalDur) :
 at incarnation `i`, named, survives the crash (`walNamed_crash_keep`), and the new generation's element `walPreH` for
 `dir` (which `ValidSnapshotEntries`' torn disjunct names) is the WAL's history at the crash, `[]`, or the old
 generation's element (`walCrashPre`). The crash view and the old WAL are given back. -/
-theorem walPreH_crash (dir : GoString) (i : Nat) (d : WalDur) :
+theorem walPreH_crashS (dir : GoString) (i : Nat) (d : WalDur) :
     ⊢@{IProp GF} walCrashWal W W' -∗ walDiskAtI (W := W) dir i d -∗ walNamed (W := W) dir i -∗
       walCrashWal W W' ∗ walDiskAtI (W := W) dir i d ∗
-      ∃ H0, walPreH (W := W') dir H0 ∗ (⌜H0 = d.H ∨ H0 = []⌝ ∨ walPreH (W := W) dir H0) := by
+      ∃ H0, walPreH (W := W') dir H0 ∗
+        (⌜H0 = d.H ∨ H0 = []⌝ ∨ (walPreH (W := W) dir H0 ∗ walPreStartIn (W := W) dir H0)) := by
   unfold walCrashWal walCrashPre walDiskAtI walDirIsI walNamed
   iintro ⟨%s, %s', %hc, HG, HM', HI', #Hp', HCl, ⟨%P, %Lo, Hpa, %hP, #Hbox, #Hnew⟩⟩ ⟨%M, %Iv, HM, HI, %HMd, %hi⟩
     ⟨%q, %Iq, #Hq, %Hdq⟩
@@ -1522,6 +1523,16 @@ theorem walPreH_crash (dir : GoString) (i : Nat) (d : WalDur) :
   iframe Hh
   rw [hle.1]
   iexact Hor
+
+/-- `walPreH_crashS` without the old generation's start entry. -/
+theorem walPreH_crash (dir : GoString) (i : Nat) (d : WalDur) :
+    ⊢@{IProp GF} walCrashWal W W' -∗ walDiskAtI (W := W) dir i d -∗ walNamed (W := W) dir i -∗
+      walCrashWal W W' ∗ walDiskAtI (W := W) dir i d ∗
+      ∃ H0, walPreH (W := W') dir H0 ∗ (⌜H0 = d.H ∨ H0 = []⌝ ∨ walPreH (W := W) dir H0) := by
+  iintro Hcs Hd Hn
+  icases walPreH_crashS dir i d $$ Hcs Hd Hn with ⟨Hcs, Hd, %H0, #Hh, (%h | ⟨#Hold, -⟩)⟩
+  · iframe Hcs Hd; iexists H0; iframe Hh; ileft; ipureintro; exact h
+  · iframe Hcs Hd; iexists H0; iframe Hh; iright; iexact Hold
 
 /-- (#92 D22 part 3, item 6, the `(2, 0)` arm) **`walDiskAt_crash_any_keep0` with the new generation's pre-crash
 history**: a WAL with nothing asked of it (named or not) is dropped (unnamed) or kept at the new generation's

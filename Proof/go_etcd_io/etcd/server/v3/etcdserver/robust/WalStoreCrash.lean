@@ -464,11 +464,12 @@ theorem walHistH_preH_crash (h : WalH GF) (W' : WalFs.WalGS GF) (Hs : WalHist) :
     WalFs.walCrashWal h.W W' ∗ walHistH h Hs true ⊢
       WalFs.walCrashWal h.W W' ∗ walHistH h Hs true ∗
         ∃ H1, WalFs.walPreH (W := W') h.dir H1 ∗
-          (⌜snapLone Hs → snapLone H1⌝ ∨ WalFs.walPreH (W := h.W) h.dir H1) := by
+          (⌜snapLone Hs → snapLone H1⌝ ∨
+            (WalFs.walPreH (W := h.W) h.dir H1 ∗ WalFs.walPreStartIn (W := h.W) h.dir H1)) := by
   letI := h.ext; letI := h.semOk; letI := h.has
   unfold walHistH
   iintro ⟨Hcs, ⟨%d, Hd, Ha, #Hn, %hf⟩⟩
-  icases WalFs.walPreH_crash h.W W' h.dir h.γ.inc d $$ Hcs Hd Hn with ⟨Hcs, Hd, %H1, #Hp1, Ho⟩
+  icases WalFs.walPreH_crashS h.W W' h.dir h.γ.inc d $$ Hcs Hd Hn with ⟨Hcs, Hd, %H1, #Hp1, Ho⟩
   iframe Hcs
   isplitl [Hd Ha]
   · iexists d
@@ -483,6 +484,32 @@ theorem walHistH_preH_crash (h : WalH GF) (W' : WalFs.WalGS GF) (Hs : WalHist) :
     · exact snapLone_of_srv (by rw [hf.2.2.2.1]; exact hs)
     · exact snapLone_nil
   · iright; iexact Hold
+
+/-- (#92 D22 part 3, item 6, A1) **The fresh store's fact of the generation's pre-crash history**: the element for the
+WAL directory is a lone snapshot at most (`walPreLone`), or no WAL was there at the generation's start
+(`walPreNew`, so every element is `[]`). Either way an old generation's start entry for the directory is a lone
+snapshot at most (`walPreOk_old`), what a crash of a WAL born this generation needs (`walRepR_born_crash`). -/
+def walPreOk (a : WalA GF) : IProp GF :=
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iprop(walPreLone a ∨ WalFs.walPreNew a.dir)
+
+instance walPreOk_persistent (a : WalA GF) : Persistent (walPreOk a) := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  unfold walPreOk; infer_instance
+
+instance walPreOk_timeless (a : WalA GF) : Timeless (walPreOk a) := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  unfold walPreOk; infer_instance
+
+theorem walPreOk_old (a : WalA GF) (H1 : List (WalOpG WalEnt)) :
+    walPreOk a ⊢ (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+      iprop(WalFs.walPreStartIn a.dir H1 -∗ WalFs.walPreH a.dir H1 -∗ ⌜snapLone H1⌝)) := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  unfold walPreOk walPreLone
+  iintro (⟨%H0, #Hp0, %hH0⟩ | #Hnew) #Hst #Hp1
+  · icases WalFs.walPreH_agree a.dir H1 H0 $$ Hp1 Hp0 with %e
+    ipureintro; rw [e]; exact hH0
+  · icases WalFs.walPreNew_startIn a.dir H1 $$ Hnew Hst with %[]
 
 /-- (Area D) `walFilesK_nil_crash` as `walRepC`'s `[]` arm at the new generation. -/
 theorem walRepC_torn_crash (a : WalA GF) (W' : WalFs.WalGS GF) (md : WalMeta) :

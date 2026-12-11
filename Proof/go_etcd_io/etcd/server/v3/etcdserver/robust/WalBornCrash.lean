@@ -110,7 +110,7 @@ theorem walRepR_born_crash (h : WalH GF) (W' : WalFs.WalGS GF) (md : WalMeta) (m
     letI := h.ext; letI := h.semOk; letI := h.has
     WalFs.walCrashWal h.W W' ∗ walLentAt h md m ∗ WalFs.walUnlockedTok (W := W') ∗
       Fs.osCallPerm (Fs.callKey h.R h.dir) (1 : Qp).half ∗
-      (⌜0 < m⌝ ∨ (letI := h.W; iprop(□ ∀ H1, WalFs.walPreH h.dir H1 -∗ ⌜snapLone H1⌝))) ⊢
+      (⌜0 < m⌝ ∨ walPreOk h.toWalA) ⊢
       ∀ (Hs : WalHist) (n : Nat), ⌜n = 0 → snapLone Hs⌝ -∗
         walHistH h Hs true -∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n) ={E}=∗
           walHistH h Hs true ∗
@@ -130,7 +130,8 @@ theorem walRepR_born_crash (h : WalH GF) (W' : WalFs.WalGS GF) (md : WalMeta) (m
     · ipureintro; exact Or.inl hm0
     icases Hor with (%h1 | #Ho)
     · ipureintro; exact Or.inr h1
-    · ihave %h2 := Hold $$ Ho
+    · icases Ho with ⟨#Ho, #Hst⟩
+      icases walPreOk_old h.toWalA H1 $$ Hold Hst Ho with %h2
       ipureintro; exact Or.inr (fun _ => h2)
   ihave #Hk : (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc (max n m)) $$ []
   · rcases Nat.le_total n m with hnm | hmn
@@ -191,7 +192,7 @@ theorem walRepR_born_rnDurK (hR : rnDurK_crash.law (GF := GF)) (γn : SrvRaft) (
       (letI := h.ext; letI := h.semOk; letI := h.has
         iprop(WalFs.walCrashWal h.W W' ∗ walLentAt h md m ∗ WalFs.walUnlockedTok (W := W') ∗
           Fs.osCallPerm (Fs.callKey h.R h.dir) (1 : Qp).half ∗
-          (⌜0 < m⌝ ∨ (letI := h.W; iprop(□ ∀ H1, WalFs.walPreH h.dir H1 -∗ ⌜snapLone H1⌝))))) ={E}=∗
+          (⌜0 < m⌝ ∨ walPreOk h.toWalA))) ={E}=∗
       (∃ (Hc : WalHist) (σ : StorContents), walBornC h W' md m Hc ∗ ⌜walRead Hc = some σ⌝) ∨ rnTakenK νk) := by
   iintro Hinv Hcl Hlc Hcr Htk Hnct Hw
   ihave Hcb := walRepR_born_crash h W' md m (E \ ↑rnDurKN) $$ Hw
