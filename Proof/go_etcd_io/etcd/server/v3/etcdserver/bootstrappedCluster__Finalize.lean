@@ -283,7 +283,7 @@ theorem bootstrappedCluster.Finalize.wp_proof
       · iunfold membership.clusterMem; iexists ms; iexact HmemA
       ihave #Hcc : membership.clusterCid (GF := GF) bc.cl' (bootGo.cid U cfg.InitialClusterToken') $$ []
       · iunfold membership.clusterCid; iexact Hcid
-      icases (hRows cfg U bc.cl' Hok) $$ [HcM] with ⟨HcM, #Hmembers, %Hclnn⟩
+      icases (hRows cfg U bc.cl' Hok) $$ [HcM] with ⟨HcM, #Hmembers⟩
       · isplitr
         · iexact Hrc
         isplitr
@@ -572,7 +572,9 @@ theorem bootstrappedCluster.Finalize.wp_proof
       · iexists null; iexact Hvc
       isplitl [HclBe]
       · iexact HclBe
-      iunfold membership.clusterMem; iexists ms'; iexact HmemA
+      isplitl [HmemA]
+      · iunfold membership.clusterMem; iexists ms'; iexact HmemA
+      ipureintro; exact Hclnn0
     · ileft
       ipureintro; exact herr
 

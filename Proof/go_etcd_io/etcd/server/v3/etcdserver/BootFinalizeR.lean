@@ -60,7 +60,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **The cluster `c` after a restart's `Finalize`, as `bootOkR` names it** (see the file header): its
-rows `Hcl Hrc Hcid Hclg Hvcn HclBe Hmem`, at the cluster id `cid`, on the backend at `be`, its in-memory
+rows `Hcl Hrc Hcid Hclg Hvcn HclBe Hmem Hclnn`, at the cluster id `cid`, on the backend at `be`, its in-memory
 members `mem`. -/
 def bootClusterDoneR (c be : Loc) (cid : w64) (mem : GMap w64 apply.MemberM)
     (U : w64 → Option (List GoString)) : IProp GF :=
@@ -72,7 +72,10 @@ def bootClusterDoneR (c be : Loc) (cid : w64) (mem : GMap w64 apply.MemberM)
     "#Hclg" ∷ (∃ lgc : Loc, membership.rcLgAddr c ↦□ lgc ∗ zapLoggerOk lgc) ∗
     "Hvcn" ∷ (∃ v : Loc, membership.rcVersionChangedAddr c ↦ v) ∗
     "HclBe" ∷ clusterBeOn c be ∗
-    "Hmem" ∷ membership.clusterMem c mem)
+    "Hmem" ∷ membership.clusterMem c mem ∗
+    -- (2026-12-11, ledger "`bootClusterRows.spec` …": until then from the law `bootClusterRowsR.spec`) the cluster
+    -- not nil (`clusterBuiltR`'s, `NewCluster`'s allocation)
+    "%Hclnn" ∷ ⌜c ≠ null⌝)
 
 /-- (bootstrap restart S5, 2026-12-03, sixth session) **The constructor's post with the tracked buckets idle**
 (`backend.newPostK` with `rbOwnIn` of every bucket in place of `rbOwn`): what `Finalize` leaves (its `SetBackend`

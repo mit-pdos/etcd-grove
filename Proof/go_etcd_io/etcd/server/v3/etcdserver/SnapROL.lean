@@ -99,7 +99,7 @@ def srvSnapROL (Rm : w64 → IProp GF) (s ci : Loc) (E : apply.AEnv GF) (γr : R
     authSnapKitM E.authMode ast E.RD ∗
     lessorApplyOk lp ∗ lease.lessorCfg lp ∗
     membership.isRaftCluster cl ∗ clusterApplyOk cl ∗
-    (∃ n : Loc, membership.rcVersionChangedAddr cl ↦□ n) ∗ srvMembersDir cl ps dir ∗
+    (∃ n : Loc, membership.rcVersionChangedAddr cl ↦□ n) ∗
     -- the Key bucket's size bound of every backend at the boot parameters
     □ (∀ (γB : backend.BNames) (b : Loc), mvcc.keySized γB d.P b) ∗
     -- (2026-11-01, J8a-1, item 7) the lessor's invariant, the KV the store's handle (strict M1:
