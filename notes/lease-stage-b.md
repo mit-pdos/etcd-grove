@@ -5420,3 +5420,36 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   consumer yet.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no new `sorry` (the committed one
   at `revokeExpiredLease.lean:213` stays); the temporary one at `lessor__Promote.lean` off.
+
+## pg100 (2026-12-11, promise ghost session 100: T-pg99a green (ledger pg99 approved); `hgr`'s promote arm lemma; the grant arm and the revoke path not started)
+
+- **Read:** pg98, pg99; ledger pg98, pg99. Ledger pg99 APPROVED (E #84 7621328583), recorded in its decision line; the
+  walk stays OPEN until a fresh-graph re-walk (`grantOutK`, `grantOutKAt`, `promiseOkK`, by full name), done once just
+  before the mint is done (not done here).
+- **Written (green):**
+  - T-pg99a: `⌜Pc.length < 2 ^ 64 → lastIsClaim … → id ∉ …⌝` in `promiseOkK`'s grant disjunct (`LeaseTimeInv.lean`),
+    `closeOkK_of_seal`'s `hgr`, `promiseOkK_grant` (`LeaseTimeGhost.lean`), `grantOutK` (`InvRequest.lean`) and
+    `grantOutKAt` (`KVLemmas.lean`).
+  - `LeaseTimeGhost.lean`: pure **`grant_lastIsClaim_fresh`** (a prefix comparable with `L ++ [m]`, ending with `L`'s
+    claim entry and shorter than `2^64`, is a prefix of `L`, where `id` was never granted); `eoGsInvK_snocK_grant` takes
+    the pure `hfr` and proves the conjunct (its `□` part from `mono_list_lb_valid` against the log's lower bound);
+    the callers (`KVPropOff.lean:528`, `ProposeOn.lean:1003`) pass `kvLeases_grant_fresh γk P Hok.2.2.2.2.2.1.2`.
+  - **`srvWp_grantNl_false`** (`hgr`'s promote arm): `srvWp γk γl id ε ∗ □ (the conjunct at ε) ∗ □ (∀ P, lb P -∗
+    |={E}=> ⌜P.length < 2^64⌝) ⊢ |={E}=> False` (the length from `kvInv_rlogLb_len` at the use).
+  - `NewServerAlloc.lean`'s `kvInvOn_congr` unfolds `lastIsClaim` (new in `promiseOkK` since pg98).
+- **Builds:** VM narrow (`tmp/pg44/pg100-n2.log`; n1 `Nat.le_or_lt` unknown), cone against `f6aeb10039` (104 leaves,
+  `tmp/pg44/pg100-c2.log`; c1 stopped at `kvInvOn_congr`), the temporary `sorry` toggled on for the builds and off after;
+  `etc/tier-check.py --check` ok.
+- **Next:** `hgr`'s grant arm (pg90's plan): `τ0` from `srvWg`'s `gs` element (`lessorWvAt_pin` at the server's pins,
+  `ghostMapElem_agree`); the TTL: `ttlRec γl id x0.t` gives `ttlK γk id x0.t'` (`ttlK_of_ttlRec`), and two `ttlK` of one
+  id must agree: **no lemma yet** (a lease's TTL in `kvLeases` is the same at two comparable prefixes, given the grant
+  ids `Nodup`: a pure lemma over `kvFold`, likely through `histLeasesIn`); `entryOk x0` read credit-free (as
+  `renewTok_le_seal` reads `sealOk`), `promise_le_reach`, `renewTok_le_seal` at `renewTok_segFirst_grant`. Then the
+  revoke path (pg96/pg97's list: `Expired`'s post at `revokeExpiredLease.lean:107`, `epochStart_ws` → `lessorWs_pin` →
+  `promoStartK`, the `D` agreement, `closeOkK_of_seal`, `promisesPastUpTo_mint`), closing `revokeExpiredLease.lean:213`.
+- **¬leasesNoExpiry consumers:** unchanged from pg83 (S9's close is the first that discharges the guard, not reached;
+  pass-throughs from pg58: `promote_finishQ`, `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`,
+  `ApplyLeasePrimary`, `srvLessorEpoch`'s primary arm); `promoStartK`'s guard is pg82's T2 text (U3 keeps it), no
+  consumer yet.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no new `sorry` (the committed one
+  at `revokeExpiredLease.lean:213` stays); the temporary one at `lessor__Promote.lean` off.
