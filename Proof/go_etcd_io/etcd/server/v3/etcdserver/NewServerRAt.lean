@@ -302,8 +302,11 @@ theorem srvCrashImageAt_disk (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoS
   -- at `i` and `i + 1` are both the boot one
   ihave Hcs : |={E}=> ⌜∀ cs, v3ConfStateIs D cs → confStateIs cs m⌝ $$ [Hcrow]
   · iunfold confRowW at Hcrow
-    icases Hcrow with (%H | ⟨%m', #Hm', %H⟩)
+    icases Hcrow with (%H | ⟨%m', #Hm', %H⟩ | %H)
     · imodintro; ipureintro; exact H
+    rotate_left
+    · -- (F12) the boot-pending case: refuted by `bootLen ≤ i`
+      iexfalso; ipureintro; have := H.1; omega
     icases confAt_committed γ.cl (uint.nat i) m $$ Hconf with ⟨%l, #Hl1, %Hl1⟩
     icases confAt_committed γ.cl (uint.nat i + 1) m' $$ Hm' with ⟨%l', #Hl2, %Hl2⟩
     imod srv_confAt_eq_simple ⟨γ, [], W64 0⟩ l (uint.nat i) m Hl1 E hC hL $$ [$Hsrl $Hl1 $Hconf] with %Hm

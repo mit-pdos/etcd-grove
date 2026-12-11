@@ -29,6 +29,7 @@ case. `etcdstart/common.go` leaves `PeerTLSInfo` zero, so the member's configura
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrap
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootFsCtx
 
 @[expose] public section
 
@@ -49,8 +50,12 @@ variable [MemStorReg GF]
 
 /-- **`bootstrap.spec` at a one-member initial cluster of one peer URL** (see the file header): the
 initial cluster's map is the one entry `cfg.Name` (some slice), whose URLs are one URL; otherwise
-`bootstrap.spec`'s premises, precondition and post, unchanged. -/
+`bootstrap.spec`'s premises, precondition and post, unchanged. (#85, 2026-12-10) First premise, `bootFs.fsCtx.law`: the program has the file
+extension's instances with `FsNoErrAll`, which the success arm's `bootOk` (through `backend.onFs`) states. -/
 abbrev bootstrap.specOne : Prop :=
+  -- (#85 fsCtx, 2026-12-10, the ledger's entry of that date) the program has the file extension's instances with
+  -- `FsNoErrAll` (the deployment's environment fact): the success arm's `bootOk` reaches `backend.onFs`
+  bootFs.fsCtx.law (GF := GF) →
   ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (N : Nat)
     (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
   -- the restriction: one member, one peer URL

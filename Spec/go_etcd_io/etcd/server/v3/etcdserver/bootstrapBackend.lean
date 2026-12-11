@@ -103,7 +103,11 @@ zap logger, a feature gate `nil` or answering `NonBlockingDefrag`, `ETCD_VERIFY`
 file's name free (`bootstrapSnapshot`'s post): no error, and the record `bk` with `bootOk`'s backend
 rows (`bootBackendRows`: `Hci … Hbfile` but `Hnew`), the constructor's post `Hnew` over the data `D`
 it leaves (`bootBackendNew`), `D`'s facts (`bootBackendData`: `Hm0`, `HD`, the rest buckets empty,
-`HmEmpty`), no snapshot, and one write-back token (`Finalize`'s session's). `γA`, `cil`, `d`, `D` are
+`HmEmpty`), no snapshot, and one write-back token (`Finalize`'s session's). (#92 item 8, 2026-12-10) The path row's frame
+is the open's `Qo0` when the file existed, and when the open created it (`!beExist`: `syncBackendDir`, `bootstrap.go:332-340`
+at the fork's ffcd2bf, fsyncs `member/snap`) the caller's synced frame `Qs0`, which its sync law `bootSyncLaw mf Qo0 Qs0`
+makes from the sync's `osCommitLb n` at the bound `n` the law reads off `Qo0` (the claim on `db`'s `next`, one past the
+create entry: `backend.nameAtFQJ_syncLaw`). `γA`, `cil`, `d`, `D` are
 existential. Not `HDr`'s membership buckets: `Finalize`'s `SetBackend` creates them
 (`bootstrappedCluster.Finalize.spec`).
 
@@ -154,9 +158,9 @@ abbrev bootstrapBackend.spec : Prop :=
     -- (d6 §13.10) the caller's link and row, which the post's protocol invariant and boot backend carry
     (Lk : TLink GF) (Ir : backend.BNames → IProp GF)
     -- (hNS H7, N4) the first start's file input, open mode, leftover data, the open's commit and output frames, and
-    -- the name's being a file (`Exist`'s `true`)
+    -- the name's being a file (`Exist`'s `true`); (#92 item 8) the output frame once the backend's directory is synced
     (Fx : IProp GF) (mf : BModeF HasLC.hasLC GF) (D0 : backend.Data)
-    (Qc0 Qo0 : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (xb : Prop),
+    (Qc0 Qo0 Qs0 : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (xb : Prop),
   cfg.DataDir'.length < 2 ^ 60 →
   bootCfgOk cfg → N + 7 + bootWB ≤ backend.wbInit → storage.dbOpensOk →
   -- (hNS H7, N4) `fileutil.Exist(cfg.BackendPath())` on the first start's file input
@@ -173,7 +177,8 @@ abbrev bootstrapBackend.spec : Prop :=
       | false, none => iprop(⌜bkImage.bkPreImage D0⌝ ∗ Fx ∗
           (Fx -∗ ∀ (P : backend.BParams) (W Pk : backend.BNames → IProp GF),
             backend.newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D0 Qc0 Qo0 P W Pk mf) ∗
-          □ (∀ i0 : Fs.Ino, bootIcLaw cl (bootP (storage.openLimit cfg)) (mf.at i0)))
+          □ (∀ i0 : Fs.Ino, bootIcLaw cl (bootP (storage.openLimit cfg)) (mf.at i0)) ∗
+          bootSyncLaw mf Qo0 Qs0)
       | true, some ⟨a, id, cid, σ, Hs, qp, D, m0, Ds, ms, R'⟩ => iprop(
         ⌜a.dir = cfg.DedicatedWALDir' ∧ a.dir ≠ [] ∧ WalFs.InArea a.r a.dir go!"wal" ∧ cleanAbsPath a.r ∧
           Fs.PathFits a.dir ∧ (uint.Z m0.1 < uint.Z σ.base.index' → storage.snapOpensOk) ∧ metaIs D m0 ∧ ms.1 = σ.base.index' ∧
@@ -199,7 +204,8 @@ abbrev bootstrapBackend.spec : Prop :=
           bkl ↦ bk ∗ ⌜bk.snapshot' = null ∧ bootBackendData γA d D ∧ (bk.beExist' = false → D0 = ∅)⌝ ∗
           bootBackendRows cfg bk γA cil d cl (Lk := Lk)
             (Hp := storage.openOutM (config.backendPathOf cfg.DataDir') d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
-              (fun γB => batchLockInv γA (metaTMR cl γA.ph γB d.P (Ir γB))) cfg.UnsafeNoFsync' Qo0 i0 mf) ∗
+              (fun γB => batchLockInv γA (metaTMR cl γA.ph γB d.P (Ir γB))) cfg.UnsafeNoFsync'
+              (bootQoS bk.beExist' Qo0 Qs0) i0 mf) ∗
           bootBackendNewM cl N γA d D (mf.at i0).tagOf (Ir := Ir) ∗ backend.wbTok d.γB)
       | true, some ⟨a, id, cid, σ, Hs, qp, D, m0, Ds, ms, R'⟩ => iprop(
         ⌜err ≠ GoInterface.nil⌝ ∨
@@ -269,7 +275,7 @@ theorem bootstrapBackend.spec_fresh (h : bootstrapBackend.spec (GF := GF) (hG :=
     exact ⟨fun _ => rfl, fun h => nomatch h⟩
   iintro %Φ ⟨#Hpkg, #Hzlg, Hfg, #Hvoff, #Htp, Hfree, HLB, HIr⟩ HΦ
   wp_apply (h cfg false none N cl Lk Ir (backend.fileFree (config.backendPathOf cfg.DataDir')) .plain ∅
-      (fun _ => iprop(True)) (fun _ => iprop(True)) False h1 h2 h3 h4 (fun _ => hEx))
+      (fun _ => iprop(True)) (fun _ => iprop(True)) (fun _ => iprop(True)) False h1 h2 h3 h4 (fun _ => hEx))
     $$ [Hfg Hfree HLB HIr] as %bkl %err Hr
   · try dsimp only
     iframe Hfg Hfree HLB HIr
@@ -280,11 +286,14 @@ theorem bootstrapBackend.spec_fresh (h : bootstrapBackend.spec (GF := GF) (hG :=
     · iintro Hf %P %W %Pk
       simp only [newFileM]
       iapply fileHolds_of_fileFree $$ Hf
-    iintro !> %_
-    iunfold bootIcLaw
-    iintro !> %_ %_ %_ %_ %_
-    simp only [BModeF.at, kbIcM]
-    itrivial
+    isplitr
+    · iintro !> %_
+      iunfold bootIcLaw
+      iintro !> %_ %_ %_ %_ %_
+      simp only [BModeF.at, kbIcM]
+      itrivial
+    simp only [bootSyncLaw]
+    iempintro
   iapply HΦ
   icases Hr with (%hx | ⟨%Herr, %bk, %γA, %cil, %d, %D, %i0, Hbk, %hpure, Hrows, Hnew, Hwb⟩)
   · first | exact hx.elim | exact hx.2.elim

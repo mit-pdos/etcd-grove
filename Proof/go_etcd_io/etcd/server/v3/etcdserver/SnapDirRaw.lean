@@ -276,6 +276,35 @@ theorem snapDirRaw_splitNA (R : Roots) (sd : GoString) (γd : GName) (img : w64 
   intro i
   exact (hMF i).2 ⟨GMap.lookup_empty i, GMap.lookup_empty i⟩
 
+/-- (D6, d26b 2026-12-11) **A raw directory's removal facts refuted by a resource**: `U` refutes every removal fact,
+so every saved index has its file, and the removal facts become `False` (`U` given back). A not-born crash keeps the
+directory with its certified files and its authority (the unborn mark refutes `dataRmG`). -/
+theorem snapDirRaw_refuteRm (R : Roots) (sd : GoString) (γd : GName) (img : w64 → Data → IProp GF)
+    (Rm : w64 → IProp GF) (U : IProp GF) :
+    ⊢ □ (∀ i, U -∗ Rm i -∗ False) -∗ U -∗ snapDirRaw R sd γd img Rm -∗
+      snapDirRaw R sd γd img (fun _ => iprop(False)) ∗ U := by
+  iintro #Hnr HU Hraw
+  iunfold snapDirRaw at Hraw
+  icases Hraw with ⟨%J, %h, Hd, Htouch, Hb⟩
+  iunfold bodyG at Hb
+  icases Hb with ⟨%M, %E, %F, Ha, %hMF, HM, HF, #HEs, #HRm⟩
+  by_cases hex : ∃ i, E !! i ≠ none ∧ M !! i = none
+  · obtain ⟨i, hi⟩ := hex
+    iexfalso
+    iapply Hnr $$ HU
+    iapply HRm $$ %i %hi
+  · iframe HU
+    iunfold snapDirRaw
+    iexists J, h
+    iframe Hd Htouch
+    iunfold bodyG
+    iexists M, E, F
+    iframe Ha HM HF HEs
+    isplitr
+    · ipureintro; exact hMF
+    iintro !> %i %hi
+    exact absurd ⟨i, hi⟩ hex
+
 /-- **The snapshot map's authority joined back into a not-born raw directory** (the next Mkdir, or a boot): at any
 images, since its maps are empty. -/
 theorem snapDirRaw_joinNA (R : Roots) (sd : GoString) (γd : GName) (img : w64 → Data → IProp GF)

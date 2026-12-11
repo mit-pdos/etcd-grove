@@ -100,7 +100,8 @@ theorem alarmApplyOk_of
     iapply hAct a id at' _ W Pk f Pre Q Post gm r Hat Hrs Hhas $$ [Hon Hcs Hwt Hrt Hpart] [Hback Hrback HΦ]
     · iframe #; iframe Hon Hcs Hwt Hrt Hpart; ipureintro; exact Hf
     inext
-    iintro %m ⟨HPP, Hrt, Hon, Hm, %bk', Hpart, %Hbk'⟩
+    iintro %m ⟨HPP, Hrt, Hon, -, Hm, %bk', Hpart, %Hbk'⟩
+    ihave Hon := alarmSt_beOn a _ _ $$ Hon
     iapply HΦ
     iframe HPP Hrt
     isplitr
@@ -110,7 +111,7 @@ theorem alarmApplyOk_of
     iapply Hback
     isplitl [Hrback Hpart]
     · iapply Hrback $$ %bk' [] Hpart
-      ipureintro; exact Hbk'
+      ipureintro; exact Hbk'.1
     · iexact Hon
   · iintro !> %id %at' %B %Pre %Q %Post %Φ !> ⟨Hcs, Hwt, Hrt, HBt, HRW⟩ HΦ
     iunfold srvBkTie at HBt
@@ -125,6 +126,11 @@ theorem alarmApplyOk_of
     · iframe #; iframe Hon Hcs Hwt Hrt Hpart; ipureintro; exact Hf
     inext
     iintro %m ⟨HPP, Hrt, Hon, Hm, %bk', Hpart, %Hbk'⟩
+    ihave Hon := alarmSt_beOn a _ _ $$ Hon
+    ihave Hm : iprop(⌜m = null⌝ ∨ apply.alarmMemberIs (GF := GF) m) $$ [Hm]
+    · icases Hm with (%Hm | ⟨-, -, Hm⟩)
+      · ileft; ipureintro; exact Hm.1
+      · iright; iexact Hm
     iapply HΦ
     iframe HPP Hrt
     isplitr
@@ -134,7 +140,7 @@ theorem alarmApplyOk_of
     iapply Hback
     isplitl [Hrback Hpart]
     · iapply Hrback $$ %bk' [] Hpart
-      ipureintro; exact Hbk'
+      ipureintro; exact Hbk'.1
     · iexact Hon
 
 theorem v3alarm.NewAlarmStore.wp_proof
@@ -143,7 +149,7 @@ theorem v3alarm.NewAlarmStore.wp_proof
     (hAct : v3alarm.AlarmStore.Activate.spec (GF := GF) (hG := hG))
     (hDea : v3alarm.AlarmStore.Deactivate.spec (GF := GF) (hG := hG)) :
     v3alarm.NewAlarmStore.spec (GF := GF) (hG := hG) := by
-  intro lg ab abl d W Pk qo S r hS hhas
+  intro lg ab abl d W Pk qo S r Sb hS hhas
   wp_start as ⟨%Hlgnn, %Hab, %Hablnn, #Habbe, #Hablg, #HB, Ho, Hwb1, Hwb2, Hpl, Htk, Hrb, %Hr,
     Hct⟩
   subst Hab
@@ -158,6 +164,7 @@ theorem v3alarm.NewAlarmStore.wp_proof
   (try wp_auto)
   wp_apply (wp_map_make1 (K := w32) (V := GoMap)
     go_etcd_io.etcd.api.v3.etcdserverpb.AlarmType.ty v3alarm.alarmSet.ty) as %tm Hm
+  ihave Hm := alarmMapAt_empty (DFrac.own 1) tm $$ Hm
   (try wp_auto)
   -- the store `&AlarmStore{lg, types, be}` (`wp_auto`'s `$r0`), its fields apart
   ihave %Hann := typedPointsto_not_null _ _ _ $$ «$r0»
@@ -165,7 +172,7 @@ theorem v3alarm.NewAlarmStore.wp_proof
   (try irename be => Hbeloc)
   iStructNamed «$r0»
   (try wp_auto)
-  wp_apply +noauto (hR «$r0_ptr» abl lg d.be (DFrac.own 1) d.γB d.P W Pk qo S r tm ∅ hS
+  wp_apply +noauto (hR «$r0_ptr» abl lg d.be (DFrac.own 1) d.γB d.P W Pk qo S r tm Sb hS
       (schema.kb_RB d go!"alarm" (by decide)) hhas)
     $$ [be types Hm Ho Hwb1 Hwb2 Hpl Htk Hrb Hct]
     as %err ⟨%Herr, Hbe, Htypes, Hm, Ho, Hpl, Htk, Hrb, Hct⟩
@@ -178,17 +185,13 @@ theorem v3alarm.NewAlarmStore.wp_proof
   icases ((typedPointsto_dfractional (GF := GF) (alarmTypesAddr «$r0_ptr») tm).dfractional
       (DFrac.own (1 : Qp).half) (DFrac.own (1 : Qp).half)).1 $$ [Htypes] with ⟨Htypes, Htypes'⟩
   · rw [DFrac.op_own, Qp.half_add_half]; iexact Htypes
-  icases ((ownMap_fractional (GF := GF) (K := w32) (V := GoMap) tm ∅).fractional
-      (1 : Qp).half (1 : Qp).half).1 $$ [Hm] with ⟨Hm, Hm'⟩
-  · rw [Qp.half_add_half]; iexact Hm
+  icases alarmMapAt_split tm Sb $$ Hm with ⟨Hm, Hm'⟩
   -- the store's mutex, with its lock invariant at the empty map
   imod sync.init_Mutex (alarmLockInv (GF := GF) «$r0_ptr») ⊤ (alarmMuAddr «$r0_ptr») $$ mu [Htypes Hm Hbe] with #Hmu
   · inext
     iunfold alarmLockInv
-    iexists tm, ∅, alarmBkIface abl
+    iexists tm, Sb, alarmBkIface abl
     iframe Htypes Hm Hbe
-    iapply BigSepM.bigSepM_empty.2
-    itrivial
   ihave #Hst : isAlarmStore (GF := GF) «$r0_ptr» $$ []
   · iunfold isAlarmStore; iexact Hmu
   (try wp_auto)
@@ -198,8 +201,7 @@ theorem v3alarm.NewAlarmStore.wp_proof
   · ipureintro; exact ⟨Herr, Hann⟩
   iframe Hst
   isplitl [Hbe' Htypes' Hm']
-  · iunfold alarmEmpty
-    iunfold alarmBeOnM
+  · iunfold alarmSt
     iexists abl, lg, tm
     iframe Hbe' Habbe Hablg Htypes' Hm'
     ipureintro; exact Hlgnn
