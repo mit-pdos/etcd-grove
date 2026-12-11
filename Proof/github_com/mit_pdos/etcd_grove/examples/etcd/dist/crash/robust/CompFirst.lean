@@ -413,12 +413,15 @@ variable [package_sem_b : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 /-- **An empty data directory, wholly claimed, is the data component at rest for a fresh member** (`dataIdle … false`
 at the empty abstract state `DataAbs.empty`: `dataIdleFresh`'s first arm, no `member`, at the start's whole claim on
 the data directory `jd`, empty and settled). At the ambient file-extension instances (a caller holding the claim at an
-area's instances `a.ext` rewrites by `a.has.sem_eq`, as `CrashImageKRFHolds.lean`'s `hext`). -/
+area's instances `a.ext` rewrites by `a.has.sem_eq`, as `CrashImageKRFHolds.lean`'s `hext`). (D6/S1, d26b 2026-12-11)
+With the snapshot map's authority, which the idle's first arm holds (the first start's slice's, `slotProtoF`'s until
+then). -/
 theorem compDataIdle_fresh (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (jd : Fs.Ino) (h : Fs.NamesH)
     (hR : (c.dd, jd) ∈ c.R) (hs : namesSettled jd h) (he : ∀ b, h.cur !! b = none) :
-    Fs.osNames (L := Perennial.EtcdGrove.Robust.atCtxD L) jd (.except []) (DFrac.own 1) h ⊢
+    Fs.osNames (L := Perennial.EtcdGrove.Robust.atCtxD L) jd (.except []) (DFrac.own 1) h ∗
+      ghostMapAuth c.γd 1 (∅ : GMap w64 Unit) ⊢
       dataIdle L c cl false DataAbs.empty := by
-  iintro Hn
+  iintro ⟨Hn, Ha⟩
   unfold dataIdle
   isplitr
   · ipureintro; rfl
@@ -432,7 +435,7 @@ theorem compDataIdle_fresh (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (j
   isplitr
   · iunfold touchLeft; ileft; ipureintro; exact he _
   ileft
-  iframe Hn
+  iframe Hn Ha
   ipureintro; exact ⟨he _, rfl, rfl⟩
 
 /-- **The lifecycles at a first start** (`compDiskF`'s ghost rows): the WAL's lifecycle `walFresh` at `.none`, both
@@ -666,14 +669,15 @@ theorem I_comp_first_X (c : ClusterNames) (d : Deployment) (boot : List LogEntry
   obtain ⟨hNR, hNrw, hNdd, hNγd, hNkb⟩ := hN
   subst hNkb
   ihave Hdi := compDataIdle_fresh (atCtx ⟨fl, lctx, nh, gs, th, cr⟩) N.c (P.cl.at N.γkb) jd hn (by rw [hNR, hNdd]; exact hdR) hs
-    he $$ Hnm
+    he $$ [Hnm Hsd]
+  · iframe Hnm; rw [hNγd]; iexact Hsd
   imodintro
   isplitr []
   · isplitr [Hgs]
     · isplitl []
       · iexact Hcf
       iexists c.reg (d.ids.getD i (W64 0)), Perennial.EtcdGrove.Robust.MemberDur.fresh
-      simp only [compDisk, slotProto]
+      simp only [compDisk, compProto]
       isplitl [Hrc Hkn Hak Htok Hpath Hcp Hw1 Hw2 Hdf Hdc Hdi Hp Hkf Hw Hst Hcok Hrev Ht]
       · iunfold compDiskF
         iexists N, a, WalAbs.none, DataAbs.empty, WalFresh.none, DbFresh.absent
@@ -712,11 +716,8 @@ theorem I_comp_first_X (c : ClusterNames) (d : Deployment) (boot : List LogEntry
         iframe Hak Htok
         iexists jd
         iframe Hpath Hcp
-      · iunfold slotProtoF
+      · iunfold compProtoF
         iframe Hrs Hv Hreg
-        iexists γd
-        iframe Hsd
-        ipureintro; exact hγd
     · iexact Hgs
   · iframe Hpeers Haddr Hnbg
 
