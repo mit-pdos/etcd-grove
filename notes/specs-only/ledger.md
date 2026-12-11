@@ -32788,6 +32788,20 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   steps open `brHN` and extend the tie by `catchupTieA`/`catchupTieB`, from the pre row `brRecTie` (the pair, and for case
   (B)'s second record the record's `snapshotValid`: open, the (1′) block, E's Q3).
 - **Decision:** posted by the lead (#92 7615968853); E OK route (ii), Q2 own name, Q3 pre row (#92 7615988469).
+### 2026-12-11 #92 (C) (open)'s credit and mask; `bootRestartS` over `Lk`/`Ir` (branch `d4-hsc-bootfix/2026-12-11`)
+- **Spec:** `brSlotAcc`'s (open) and (reopen) (BtRSlotAcc.lean); `bootRestartS.kept`/`.recover` (BootRestartComp.lean).
+- **Defect:** (a) K2's (open) hands out `brSView cl S`, which the provider gets from `raftState_logViewE`; that needs
+  `raftState` itself, which the slot holds under its later (s0_openII) and which is not timeless (InvNode.lean:744); the
+  slot's own credit closes it (S0Witness.lean:281). `raftState_logViewE` opens raft's cluster namespace, which the laws'
+  masks did not say is available. (b) (P-NSR G1) NewServer's restart needs `bootRestartS`'s post at general `Lk`/`Ir`
+  (`srvLink γ ρ.lw` threaded), as `bootContractL` gives the fresh start; the restart contract fixed the trivial ones.
+- **Evidence:** the lemmas cited; BootRestartComp's proofs passed `TLink.triv (fun _ => True)` to lemmas already generic
+  in them (`bootRestartG.walMid_ahead`, `bootstrap.wp_restartKeptCore`). A spec/proof gap, not an etcd bug.
+- **Change:** (a) (open) takes `£ 1` (so `bootRestartS.kept`/`.recover`'s pre carries one, through the store instance's
+  witness); (open) and (reopen) take `↑srvClusterN ⊆ E \ ↑Ns`. (b) `bootRestartS.kept`/`.recover` quantify `(Lk : TLink
+  GF) (Ir : backend.BNames → IProp GF)`, the pre gains `Lk.B ∗ ∀ γB, Ir γB`, the post is `bootOkRK … (Lk := Lk) (Ir :=
+  Ir)`; the proofs carry them through. No axiom names these.
+- **Decision:** posted by the lead (#92); E OK all three (#92 7617066994).
 ### 2026-12-11 #92 (C) K1/K2 (code's record steps reach `brHN`; branch `d4-hsc-bootfix/2026-12-11`)
 - **Spec:** `brHInv` (BrHist.lean), `brSlotAcc` (BtRSlotAcc.lean: new argument `cl`, (open)/(reopen)'s outputs); new
   `brSView`.
@@ -32812,7 +32826,7 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   takes `£ 1` (raft's state is under the slot's later and not timeless; `raftState_logViewE` needs it), so
   `bootRestartS.kept`/`.recover`'s pre carries one.
 - **Decision:** posted by the lead (#92); E OK K1 and K2's shape (#92 7616850091), brRecTie and K2's exact output
-  (#92 7616905037). (open)'s `£ 1`: pending E.
+  (#92 7616905037). (open)'s `£ 1`: E OK #92 7617066994 (next row).
 ### 2026-12-11 #92 P-SlotR (a)-(c) (the restart arm's mark; branch `d4-hsc-slotr/2026-12-11`)
 - **Spec:** `s0Arm2At` (S0Witness, arm (ii) at `S`), `s0_allocII`'s post; S2's compK `.crashed` lent row (text shape).
 - **Defect:** `compLendR`'s give (the restart's `rnRestartLendK`, second part) must close the slot at arm (i), whose

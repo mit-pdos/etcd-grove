@@ -151,7 +151,7 @@ def bootRestartS.kept (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.Ser
       (IC0 : backend.Data → backend.Data → IProp GF) (Out0 : backend.Data → IProp GF) (gic0 gout0 γo : GName)
       -- the revival's recovery open (a torn WAL may reach it, `nt = false`)
       (IC1 : backend.Data → backend.Data → IProp GF) (Out1 : backend.Data → IProp GF) (gic1 gout1 γo1 : GName)
-      -- (P-NSR G1, WIP pending E) the apply thread's link and the backend's extra invariant, as `bootContractL`
+      -- (P-NSR G1, E OK #92 7617066994) the apply thread's link and the backend's extra invariant, as `bootContractL`
       (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
     -- (4(b), coordinator-E #84 7595595651, N1 (ii); bound P13-2 (ii), #84 7602561451) the backend may be ahead of the
     -- WAL's commit (catch-up); the boot log's length bounded, so the ahead index (`< 2 ^ 61`) and the backend's members
@@ -265,7 +265,7 @@ def bootRestartS.recover (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.
       (dc : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) (J i0 : Fs.Ino)
       (IC0 IC1 : backend.Data → backend.Data → IProp GF) (Out0 Out1 : backend.Data → IProp GF)
       (gic0 gout0 γo gic1 gout1 γo1 : GName)
-      -- (P-NSR G1, WIP pending E) the apply thread's link and the backend's extra invariant, as `bootContractL`
+      -- (P-NSR G1, E OK #92 7617066994) the apply thread's link and the backend's extra invariant, as `bootContractL`
       (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
     ⌜uint.nat i < σ.b ∧ uint.nat j = σ.b ∧
       metaIs D (i, metaTermOf D) ∧
