@@ -104,6 +104,14 @@ structure CompRN (GF : BundledGFunctors) where
   `raftState init`; `newRaftNode` lends that state to raft's node (`rnDurK_alloc_fresh`) and sets the receipt `true`,
   one half in `compX.unborn` in place of the state, the other in arm (i)'s not-born form. -/
   γrl : GName
+  /-- (#92 D28 (1) C1, E #92 7612904163) **The writer of the image the generation's payload reads** (the keep slot's
+  `k.ρo`): at a first start the run's own names (`srvKeyF`), at a restart the image's writer (`compRestI`'s). -/
+  ρo : ReqNames
+  /-- (#92 D28 (1) C1/C3/C4, E #92 7612904163, 7612950559) **The run's floors**: the stored index's lower bounds `γq`
+  and the persisted-index floor `γpf` (what the payload's commit certificate and sync output are written in), allocated
+  with `n` (their authorities go to the member boot, `memBootR.law`/`memBootFK.law`). -/
+  γq : GName
+  γpf : GName
 
 /-- (hKBnone (C′), coordinator-E #84 7589932522, 7589978449, 7590109487, 7590119775, 7590302125, 7590316133; ledger
 "hKBnone") **The data client as a family over a lineage name `γ`**: `DataCl`'s fields, the payload `KBc` and the
@@ -864,7 +872,7 @@ def compKeep (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
   iprop(memberCrash.memberClusterFacts C ∗
     ∃ (N : CompN) (n : CompRN GF) (γt γtw γtm : GName),
       ⌜N.c.dd = cfg.DataDir' ∧ P.walA L n.a ∧ N.c.R = n.a.R ∧ compGeo N.c n.a ∧ n.g.γbn = n.γbn ∧ n.g.γpn = n.γpn⌝ ∗
-      isDataStore N.c (P.cl.at N.γkb) n.g γt ∗ token (GF := GF) γt ∗
+      isDataStore N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf)) n.g γt ∗ token (GF := GF) γt ∗
       walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(walRepR n.a n.γk n.γhw n.γhw2 n.γnm n.γds w ∗ compWalLife N.γwf n.γbn n.γpn n.g.γwt w))
         (token (GF := GF) γtw) ∗ Perennial.EtcdGrove.Robust.walAreaInv n.a ∗ compIdsK C id N.c.γd n.γbn L ∗ token (GF := GF) γtw ∗
       memberInvR (compX C id N.c n.g n.γrl) P.cl.C ((P.cl.at N.γkb).KBnone) (P.cl.KBshot N.γkb) N.γwf N.c.γf γtm n.γnm n.γhw n.γds ∗ token (GF := GF) γtm ∗
@@ -879,7 +887,7 @@ def compCode (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
   iprop(∃ (N : CompN) (n : CompRN GF) (γt γtw r : GName) (dsd : DirState) (ρ : ReqNames) (E₀ : apply.AEnv GF),
     ⌜N.c.dd = cfg.DataDir' ∧ slotDirOf C.ctxs ds dsd ∧ memberNmOk C.γk ρ ∧ srvModeOk dsd ρ.rd.kv ∧
       ρ.rd.raft = ⟨{ C.γ with reg := r }, [], W64 0⟩ ∧ ρ.rd.kv.au = false⌝ ∗
-    isDataStore N.c (P.cl.at N.γkb) n.g γt ∗
+    isDataStore N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf)) n.g γt ∗
     walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(walRepR n.a n.γk n.γhw n.γhw2 n.γnm n.γds w ∗ compWalLife N.γwf n.γbn n.γpn n.g.γwt w))
       (token (GF := GF) γtw) ∗ Perennial.EtcdGrove.Robust.walAreaInv n.a ∗
     P.dirC L N n ρ dsd ∗

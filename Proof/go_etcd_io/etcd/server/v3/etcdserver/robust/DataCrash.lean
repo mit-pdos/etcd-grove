@@ -580,6 +580,22 @@ theorem dataCarry_born (L L' : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) {d'
   · iexact Hx
   ipureintro; exact ⟨hx, (fun h => by rw [hdb] at h; cases h), (fun h => by cases h)⟩
 
+/-- (#92 D28 (1) (α)) **The born carry from a carried payload** (`KBc0`: a restart's crash at rest, whose payload no open
+took). -/
+theorem dataCarry_born0 (L L' : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) {d' : DataAbs} {D : backend.Data}
+    (hdb : d'.db = some D) (hlive : dbLive D) (x : Nat) (hx : ∀ D, d'.db = some D → x ≤ cl.idx D) :
+    (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+     iprop(dataBorn c.γf ∗ cl.KBc0 D D ∗ dataFloorA c x)) ⊢
+      dataCarry L' c cl true d' := by
+  unfold dataCarry dataBorn
+  simp only [↓reduceIte]
+  iintro ⟨Hf, HK, Hx⟩
+  isplitl [Hf HK]
+  · iframe Hf; iexists D; iframe HK; ipureintro; exact ⟨hdb, hlive⟩
+  iexists x; isplitl [Hx]
+  · iexact Hx
+  ipureintro; exact ⟨hx, (fun h => by rw [hdb] at h; cases h), (fun h => by cases h)⟩
+
 /-- (W1, H7-d11 2026-12-09) **The removal window's crash carry** (`dataCarryWin`) at a crash outcome `d'` of the
 window: the outcome with no `db` at `absent`, the one at the backend at the window's stage (`freshTie_crashW`), the
 payload at the state before the unlink, the lent half, the floor at `0`. -/

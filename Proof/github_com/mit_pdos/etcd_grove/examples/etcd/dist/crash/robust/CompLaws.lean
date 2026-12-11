@@ -427,11 +427,14 @@ abbrev memBootFK.law (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Serv
       -- (finding 9 (a), E #84 7584437000) the not-born raft state's receipt, whole and unlent (the boot allocates it
       -- beside the member invariant; `compSWAlloc.law` puts it in arm (iii))
       ghostVar n.γrl (1 : Qp) false -∗
+      -- (#92 D28 (1) C4, E #92 7612950559) the run's floors' authorities at `0` (`I_comp_boot_fresh` allocates them
+      -- with `n`): what the first start's payload's image arm holds once born (`srvKB`'s `γpf` authority, M5)
+      monoNatAuthOwn n.γq 1 0 -∗ monoNatAuthOwn n.γpf 1 0 -∗
       -- (S0a) a credit for the slot's allocation (`compSWAlloc.law`'s; `I_comp_boot_fresh` has `£ 4`)
       £ 1 -∗
       -- (#92 7607355847, P1) the stores, the WAL area and the member invariant at `n`, persistent (the boot's `keep`
       -- names them), for the custody's `.fresh` arm (`compK`'s `compKCtx`)
-      Perennial.EtcdGrove.Robust.isDataStore N.c (P.cl.at N.γkb) n.g γt -∗
+      Perennial.EtcdGrove.Robust.isDataStore N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf)) n.g γt -∗
       Perennial.EtcdGrove.Robust.walStore (L := atCtx L) Perennial.EtcdGrove.Robust.walStoreN n.γw
         (fun w' => iprop(walRepR n.a n.γk n.γhw n.γhw2 n.γnm n.γds w' ∗ compWalLife N.γwf n.γbn n.γpn n.g.γwt w')) (token (GF := etcdDistGF) γtw) -∗
       Perennial.EtcdGrove.Robust.walAreaInv n.a -∗
@@ -593,9 +596,12 @@ theorem I_comp_boot_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
       subst hk
       rw [hm0 _ m rfl]
     · rcases m with _ | m <;> simp [WalAbs.fresh?] at hk
-  -- (4) the data store
+  -- (#92 D28 (1) C1/C4) the run's floors, fresh at `0` (their authorities to the member boot, `memBootFK.law`)
+  imod mono_nat_own_alloc (GF := etcdDistGF) 0 with ⟨%γq, Hqa, -⟩
+  imod mono_nat_own_alloc (GF := etcdDistGF) 0 with ⟨%γpf, Hpfa, -⟩
+  -- (4) the data store, at the generation's client: keyed by the run's names (`atK`; κ's writer the run's `ρ`)
   ihave #Hsi := walAreaInv_shared L a hext $$ Hai
-  imod (Perennial.EtcdGrove.Robust.dataBootF_rows L N.c (P.cl.at N.γkb) d b (⊤ \ ↑memberRobustN) γbn γpn γwt
+  imod (Perennial.EtcdGrove.Robust.dataBootF_rows L N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ ρ γq γpf)) d b (⊤ \ ↑memberRobustN) γbn γpn γwt
       osShN_sub_robustMask hrw hcl hlen hft) $$ Hidle Hcar Hdf Hmap [] [Hdr] Hwt with HO
   · rw [hR]; iexact Hsi
   · rw [hR]; iexact Hdr
@@ -630,13 +636,13 @@ theorem I_comp_boot_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
       exact compBootTie_pre P.cl.C d b (compBoot_phaseNone P.cl.C w k b hk hnp hph hm0 himp) hft hPC
     · iright; iexact Hn
   let o0 : Perennial.EtcdGrove.Robust.WalRPh := ⟨w, 0, [], false, (W64 0, W64 0)⟩
-  let n0 : CompRN etcdDistGF := ⟨a, γw, γk, γhw, γhw2, γnm, γds, o0, g, γw, γbn, γpn, γrl⟩
+  let n0 : CompRN etcdDistGF := ⟨a, γw, γk, γhw, γhw2, γnm, γds, o0, g, γw, γbn, γpn, γrl, ρ, γq, γpf⟩
   -- (S0a) the slot allocation's credit, from the boot's £ 4
   icases (lc_split (n := 1) (m := 3)).1 $$ Hlc4 with ⟨Hl1, -⟩
   ihave #Hmi' : memberInvR (compX C id N.c n0.g n0.γrl) P.cl.C ((P.cl.at N.γkb).KBnone) (P.cl.KBshot N.γkb) N.γwf N.c.γf γtm n0.γnm n0.γhw n0.γds $$ [Hmi]
   · iExactEq Hmi; rfl
   imod (hMF L N n0 ρ γm w d γt γtw γtm hdd hρ.1 hρ.2.1 hρ.2.2 hpend hsl) $$ Htie' Hak Hnb Hnv Hreg Hrw Hdc Hub Hhq Hhq2
-      Hrl Hl1 [] [] [] Hmi'
+      Hrl Hqa Hpfa Hl1 [] [] [] Hmi'
     with ⟨%γs, Hsk, Hts, Hdir⟩
   · iExactEq Hdst; rfl
   · iExactEq Hws; rfl

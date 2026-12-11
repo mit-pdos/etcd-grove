@@ -75,7 +75,7 @@ def compKeepX (RP : RestartP) (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.co
   iprop(memberCrash.memberClusterFacts C ∗
     ∃ (N : CompN) (n : CompRN etcdDistGF) (γt γtw γtm : GName),
       ⌜N.c.dd = cfg.DataDir' ∧ P.walA L n.a ∧ N.c.R = n.a.R ∧ compGeo N.c n.a ∧ n.g.γbn = n.γbn ∧ n.g.γpn = n.γpn⌝ ∗
-      isDataStore N.c (P.cl.at N.γkb) n.g γt ∗ token (GF := etcdDistGF) γt ∗
+      isDataStore N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf)) n.g γt ∗ token (GF := etcdDistGF) γt ∗
       walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(RP.Rw L n.a n.γk n.γhw n.γhw2 n.γnm n.γds w ∗ compWalLife N.γwf n.γbn n.γpn n.g.γwt w))
         (token (GF := etcdDistGF) γtw) ∗ Perennial.EtcdGrove.Robust.walAreaInv n.a ∗ compIdsK C id N.c.γd n.γbn L ∗
         token (GF := etcdDistGF) γtw ∗
@@ -90,7 +90,7 @@ def compCodeX (RP : RestartP) (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.co
       (E₀ : apply.AEnv etcdDistGF),
     ⌜N.c.dd = cfg.DataDir' ∧ slotDirOf C.ctxs ds dsd ∧ memberNmOk C.γk ρ ∧ srvModeOk dsd ρ.rd.kv ∧
       ρ.rd.raft = ⟨{ C.γ with reg := r }, [], W64 0⟩ ∧ ρ.rd.kv.au = false⌝ ∗
-    isDataStore N.c (P.cl.at N.γkb) n.g γt ∗
+    isDataStore N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf)) n.g γt ∗
     walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(RP.Rw L n.a n.γk n.γhw n.γhw2 n.γnm n.γds w ∗ compWalLife N.γwf n.γbn n.γpn n.g.γwt w))
       (token (GF := etcdDistGF) γtw) ∗ Perennial.EtcdGrove.Robust.walAreaInv n.a ∗
     P.dirC L N n ρ dsd ∗
@@ -153,7 +153,7 @@ abbrev memBootR.law (RP : RestartP) (C : MemberCl) (cfg : go_etcd_io.etcd.server
       walSaved N.γwf md -∗ dataBorn N.c.γf -∗ RP.Wc n.a n.γk n.γhw n.γhw2 n.γw n.o w -∗ RP.Dc N.c n.g γt d -∗
       -- (#92 7607355847, P1) the two stores and the WAL area, persistent, for the custody's `.crashed` arm
       -- (`compKCtx`), which names them beside the member invariant and the slot this law allocates
-      isDataStore N.c (P.cl.at N.γkb) n.g γt -∗
+      isDataStore N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf)) n.g γt -∗
       walStore (L := atCtx L) walStoreN n.γw (fun w' => iprop(RP.Rw L n.a n.γk n.γhw n.γhw2 n.γnm n.γds w' ∗
         compWalLife N.γwf n.γbn n.γpn n.g.γwt w')) (token (GF := etcdDistGF) γtw) -∗
       Perennial.EtcdGrove.Robust.walAreaInv n.a -∗ £ 2 -∗
@@ -428,7 +428,7 @@ is persistent at the instance, `s0SrvK`; `memBootFK_compPK` takes that as `hSKp`
 def compKCtx (C : MemberCl) (id : w64) (N : CompN) (cl : DataClF GF) (n : CompRN GF)
     (srvK : CompN → CompRN GF → IProp GF) : IProp GF :=
   -- (#92 P8 extension, 7608547864) the data store's snapshot map is the member's at `C.γ` (`compDiskI`'s), at both arms
-  iprop(⌜C.γ.snapLoc id = some N.c.γd⌝ ∗ ∃ γt γtw γtm : GName, isDataStore N.c (cl.at N.γkb) n.g γt ∗
+  iprop(⌜C.γ.snapLoc id = some N.c.γd⌝ ∗ ∃ γt γtw γtm : GName, isDataStore N.c (cl.atK N.γkb (cl.keyOf C.γ n.ρo n.γq n.γpf)) n.g γt ∗
     walStore (L := hG.goose_localGS) walStoreN n.γw (fun w => iprop(Perennial.EtcdGrove.Robust.walRepR n.a n.γk n.γhw
         n.γhw2 n.γnm n.γds w ∗ compWalLife N.γwf n.γbn n.γpn n.g.γwt w)) (token γtw) ∗
     Perennial.EtcdGrove.Robust.walAreaInv n.a ∗

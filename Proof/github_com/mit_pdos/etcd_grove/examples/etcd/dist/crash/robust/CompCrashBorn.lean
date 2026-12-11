@@ -294,7 +294,7 @@ variable [package_sem_b : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 rows `compRestD` at the old generation, the carry kept. -/
 theorem dataCarry_bornRows (C : MemberCl) (id : w64) (L L' : GooseLocalGS GF) (c : Perennial.EtcdGrove.Robust.DataN)
     (cl : Perennial.EtcdGrove.Robust.DataCl GF) (d' : DataAbs)
-    (hKB : ∀ Dl Dc : backend.Data, cl.KBc Dl Dc ⊢ □ (∃ γm : GName, compRestD (hG := ⟨G, atCtx L⟩) C id γm Dc)) :
+    (hKB : ∀ Dl Dc : backend.Data, cl.KBc0 Dl Dc ⊢ □ (∃ γm : GName, compRestD (hG := ⟨G, atCtx L⟩) C id γm Dc)) :
     Perennial.EtcdGrove.Robust.dataCarry L' c cl true d' ⊢
       Perennial.EtcdGrove.Robust.dataCarry L' c cl true d' ∗
       ∃ D : backend.Data, ⌜d'.db = some D⌝ ∗ □ (∃ γm : GName, compRestD (hG := ⟨G, atCtx L⟩) C id γm D) := by
