@@ -314,11 +314,11 @@ theorem EtcdServer.snapshot.wp_proof
     icases Hkis with ⟨-, -, #Hrl, -⟩
     ihave #Htp := srvRaftLogInv_termPos hTP _ $$ Hrl
     ihave #Hreq := commitReqD_freeze (Rw := TRow.triv) hOn hSave hPut hUR hID hName hSafe γr.raft.raft.cl γ ci
-      B.γB B.P (mvcc.api.mvccW gx) B.be bh lgh hcK hhP st Hloop.1 (srvLink γr.raft.raft ρ.lw)
+      B.γB B.P (mvcc.api.mvccW gx) B.be bh lgh hcK hhP st rt Hloop.1 (srvLink γr.raft.raft ρ.lw)
       $$ [Hspkg Hbpkg Hschpkg Pcix Hbhk Hnh HbeB0 Hcii Htp Hcinv]
     · iframe #
-    ihave #Hsrq : mvcc.api.storageReqD (B : mvcc.api.MvccStorage) (E.Pk B) (applyThread γ st)
-        (fun D => iprop(freezeY γ st ∗ ⌜∃ t : w64, metaIs D (ciEff γ st.k, t)⌝)) $$ []
+    ihave #Hsrq : mvcc.api.storageReqD (B : mvcc.api.MvccStorage) (E.Pk B) (iprop(applyThread γ st ∗ ciRaftTerm γ.ci rt))
+        (fun D => iprop(freezeYC γr.raft.raft.cl γ st rt ∗ ⌜∃ t : w64, metaIs D (ciEff γ st.k, t)⌝)) $$ []
     · rw [mvcc.api.etcdStorage_reqD, HPkB0]; iexact Hreq
     ihave Hkv' : □ mvcc.api.isMvcc (interface.mkOk kty kvv) E.γ $$ []
     · rw [← Hkveq]; imodintro; iexact Hiskv
@@ -327,15 +327,17 @@ theorem EtcdServer.snapshot.wp_proof
     simp only [interface.mkOk]
     (try wp_auto)
     iunfold apply.applyTok at Htt
-    wp_apply (hCommitC E.γ (1 : Qp).half B (E.Pk B) (applyThread γ st)
-        (fun D => iprop(freezeY γ st ∗ ⌜∃ t : w64, metaIs D (ciEff γ st.k, t)⌝))) $$ [Htt Hmb Hst]
+    wp_apply (hCommitC E.γ (1 : Qp).half B (E.Pk B) (iprop(applyThread γ st ∗ ciRaftTerm γ.ci rt))
+        (fun D => iprop(freezeYC γr.raft.raft.cl γ st rt ∗ ⌜∃ t : w64, metaIs D (ciEff γ st.k, t)⌝))) $$ [Htt Hmb Hst Hrtm]
       as ⟨Htt, Hmb, %Dc, ⟨Hfzy, %Hmeta⟩, #Hsync⟩
-    · iframe #; iframe Htt Hmb Hst
+    · iframe #; iframe Htt Hmb Hst Hrtm
     ihave Htt : apply.applyTok (GF := GF) E $$ [Htt]
     · iunfold apply.applyTok; iexact Htt
     ihave HKV := HKVc $$ Hmb []
     · rw [HtieB0]; iunfold srvBkTie; ipureintro; rfl
-    imod unfreeze (Rw := TRow.triv) γ st (srvLink γr.raft.raft ρ.lw) $$ Hcinv Hfzy with Hst
+    iunfold freezeYC at Hfzy
+    icases Hfzy with ⟨%rY, Hfzy, -⟩
+    imod unfreeze (Rw := TRow.triv) (Lk := srvLink γr.raft.raft ρ.lw) γ st rY rt $$ Hcinv Hfzy with ⟨Hst, Hrtm⟩
     -- (d4-hSC lentstart) the removal facts below `ai`, from the supply at the commit's synced data
     obtain ⟨tc, Hmeta⟩ := Hmeta
     ihave #Hrms' := Hrms

@@ -67,10 +67,12 @@ def srvBuiltSK (lent : Option (IProp GF)) (fr : Bool) (γa : auth.AuthNames) (sr
       srvBuiltSL i0 Rm srv γA ci TM E ρ E₀ id γn γk γrn b N)
   -- (#92 S2, E OK 7615424385) a lent restart: `srvBuiltS` at P10's lent mode (`srvBuiltRCL`), at the restart's start
   -- point `at₀`/`A'`, some ticket `Tk`, monotone in the applied index (amendment (i), E OK 7616536106: the lent
-  -- `Start` reads `L.TkMono`)
-  | some RD, false => iprop(∃ (Tk : Fs.Ino → Fs.Ino → w64 → IProp GF) (Rm : w64 → IProp GF),
-      ⌜SrvLent.TkMono ⟨RD, Tk, Rm⟩⌝ ∗
-      srvBuiltRCL (some ⟨RD, Tk, Rm⟩) (.on γa) srv γA ci TM E ρ ρ.rd
+  -- `Start` reads `L.TkMono`). (integ, 2026-12-11) The mode's other fields `Mem`/`Sv` (rmopt's `SrvLent`, #92
+  -- 7616738695) existential with them.
+  | some RD, false => iprop(∃ (Tk : Fs.Ino → Fs.Ino → w64 → IProp GF) (Mem : Loc → ReadNames → w64 → Nat → Prop)
+      (Rm : w64 → IProp GF) (Sv : w64 → IProp GF),
+      ⌜SrvLent.TkMono ⟨RD, Tk, Mem, Rm, Sv⟩⌝ ∗
+      srvBuiltRCL (some ⟨RD, Tk, Mem, Rm, Sv⟩) (.on γa) srv γA ci TM E ρ ρ.rd
         (srvErM ρ E₀ (W64 0) (W64 0) (startKV ρ.rd.kv A') id (srvTrKey γn γk) (srvTrStopK γk))
         γrn b (W64 0) at₀ (W64 0) (startKV ρ.rd.kv A') N LW)
 

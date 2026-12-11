@@ -81,7 +81,7 @@ theorem dataPostRunL (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d :
   iunfold dataKeptKL at HK
   icases HK with ⟨HW, #Hbk⟩
   iunfold dataROpenW at HW
-  icases HW with ⟨#Hs, #Hborn, Ha, Hv, -⟩
+  icases HW with ⟨#Hs, #Hborn, -, Ha, Hv, -⟩
   ihave #HH : dataH c cl g $$ [Hs]
   · iunfold isDataStore at Hs
     icases Hs with ⟨-, HH⟩
