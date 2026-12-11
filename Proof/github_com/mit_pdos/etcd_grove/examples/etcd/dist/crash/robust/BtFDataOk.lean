@@ -1,0 +1,163 @@
+/- Lean-first (no Rocq counterpart).
+
+**`BtFData.ok` at the real data store** (#92, the d4-hSC lead's plan of 2026-12-10; etcd-grove-d4 hSC helper btfs): the
+data side's laws at `btfDataC P` (`BtFInst.lean`), assembled from the instance's lemmas:
+
+- `hPm`, `hPre`, `hmd`: `btfDataC_hPm`, `btfDataC_hPre`, `btfDataC_hmd` (`BtFInst.lean`);
+- `hTD`, `hTM`: `btfDataC_hTD`/`btfDataC_hTM` (`BtFTouch.lean`) over `fileutil.TouchDirAll.spec`, at `P.Fd = btfFdX ∗ E`
+  and an `Fsn` that `dataFsnM ∗ dataOpenTok` and the rest `E` give;
+- `hNoWal`: `btfDataC_noWal` over code's rows with no removal (`btfKeepR.law P.R0 P.R`);
+- `hBEx`: `btfDataC_hBEx` (`BtFDataC.lean`) over `bootstrapBackend.existHalf.law`, `P.R` lending `Exist`'s rows
+  `btfRowsX`;
+- `hOpen`, `hPath`: `btfDataC_hOpen`/`btfDataC_hPath` (bopen's `btfOpenR`/`btfPathR`), `P.R` giving the open's rows
+  `btfRowsR`.
+
+Two fields stay hypotheses, in their `BtFData.ok` form at `btfDataC P`:
+- `hFd` (`dataCodeF` to `P.Fd`): `dataCodeF`'s spine arm `dataCodeFS` (a crashed first start's `member/snap`) has no
+  step proved yet (the touch and snapshot laws' spine cases, SCAFFOLD in `DataRep.lean`);
+- `hSS` (the snapshot step `bootstrapSnapshot`): hSS's (hss3), which also supplies `btfOpenE` in `Fx0`.
+
+Defs tier: definitions and lemmas, no proof of a Go function. -/
+module
+
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.BtFTouch
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.BtFDataC
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+set_option linter.unusedVariables false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace etcd_dist
+namespace Robust
+
+open Iris Iris.BI Iris.ProofMode backend storage go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
+open Perennial.EtcdGrove.Robust
+
+section ok
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+variable [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
+variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [go.BasicIntoValInj]
+
+/-- **`BtFData.ok (btfDataC P)`**: every law of the data side at the real store, from the instance's lemmas, given
+`TouchDirAll`'s and `existHalf`'s specs, the shape of `P`'s fields (`Fd`, `Fsn`, the rows `R0`/`R`, `xb`), and the two
+fields not yet proved at the instance (`hFd`, `hSS`; see the module's docstring). -/
+theorem btfDataC_ok (P : BtFDataP GF)
+    (E : go_etcd_io.etcd.server.v3.config.ServerConfig → DataN → DataCl GF → DataG → GName → DataAbs → IProp GF)
+    (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
+    (hEx : bootstrapBackend.existHalf.law (GF := GF) (hG := hG))
+    (hFdE : ∀ cfg dc cl g γt d, P.Fd cfg dc cl g γt d = iprop(btfFdX dc cl g γt d ∗ E cfg dc cl g γt d))
+    (hFsn : ∀ cfg dc cl g γt d, (dataFsnM dc cl g γt d ∗ dataOpenTok cl g) ∗ E cfg dc cl g γt d ⊢
+      P.Fsn cfg dc cl g γt d)
+    (hRX : ∀ dc x d, P.R dc x d ⊢ btfRowsX dc x d ∗ (btfRowsX dc x d -∗ P.R dc x d))
+    (hRR : ∀ dc x d, P.R dc x d ⊢ btfRowsR dc x d)
+    (hK : btfKeepR.law P.R0 P.R)
+    (hxb : ∀ cfg dc cl g γt d, P.xb cfg dc cl g γt d)
+    (hFd : ∀ cfg dc cl g γt (a : WalA GF) (γnm γds : GName) (d : DataAbs), dc.dd = cfg.DataDir' → d.pend = none →
+      ⊢ (⌜d.db = none ∨ ∃ D, d.db = some D ∧ bkImage.bkPreImage D⌝ ∨
+          iprop(∃ i : Nat, Perennial.EtcdGrove.Robust.walNamedMark γnm i)) -∗
+        isDataStore dc cl g γt -∗ dataCodeF dc cl g d ==∗ (btfDataC P).Fd cfg dc cl g γt d)
+    (hSS : ∀ cfg dc cl g γt (a : WalA GF) (X : WalAbs → IProp GF) (γw γk γhw γhw2 γnm γds γtw : GName) (w : WalAbs)
+      (d : DataAbs), dc.dd = cfg.DataDir' →
+      bootFirstG.snap.law cfg
+        iprop((btfDataC P).Fsn cfg dc cl g γt d ∗ (btfDataC P).Pm X cl dc g γnm γhw γds ∗
+          walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w))
+            (token γtw) ∗
+          walRWF γw γk γhw γhw2 w none)
+        iprop((btfDataC P).Fx0 cfg dc cl g γt d ∗ walRWF γw γk γhw γhw2 w none)
+        iprop((btfDataC P).Fr cfg dc cl g γt)) :
+    BtFData.ok (btfDataC P) where
+  hPm := btfDataC_hPm P
+  hFd := hFd
+  hTD := btfDataC_hTD hT P E hFdE
+  hTM := btfDataC_hTM hT P E hFdE hFsn
+  hSS := hSS
+  hNoWal := btfDataC_noWal P hK
+  hBEx := btfDataC_hBEx P hEx hRX hxb
+  hPre := btfDataC_hPre P
+  hOpen := fun cfg dc cl g γt hdd _ => btfDataC_hOpen P hRR cfg dc cl g γt hdd
+  hmd := btfDataC_hmd P
+  hPath := btfDataC_hPath P
+
+/-- **Code's rows at the open's input, concrete** (a candidate for `P.R0 = P.R`): `Exist`'s rows `btfRowsX` (the
+snapshot directory `J` and code's claim `h` on `db` that the row state `x` names, `db` naming nothing or a file,
+nothing meaning the open's data is empty, the data directory fitting, code's half of the claim in `existHalf`'s form)
+and the claim's facts `dataFPn J h` (the open's, `btfRowsR`). -/
+def btfRowsC (dc : DataN) (x : Fs.Ino × DirCl × DataSub × backend.Data) (d : DataAbs) : IProp GF :=
+  iprop(∃ (jm : Fs.Ino) (cm : DirCl) (J : Fs.Ino) (h : Fs.NamesH),
+    ⌜x.2.2.1 = some (jm, cm, some (J, h)) ∧ Fs.DirFits dc.dd ∧
+      (h.cur !! go!"db" = none ∨ ∃ i, h.cur !! go!"db" = some (.file i)) ∧
+      (h.cur !! go!"db" = none → btfD0 d = ∅)⌝ ∗
+    bootstrapBackend.existHalfPre (config.backendPathOf dc.dd) (.only [go!"db"]) J (1 : Qp).half h ∗
+    □ dataFPn J h)
+
+/-- `btfRowsC` gives the open's rows. -/
+theorem btfRowsC_R (dc : DataN) (x : Fs.Ino × DirCl × DataSub × backend.Data) (d : DataAbs) :
+    btfRowsC (GF := GF) dc x d ⊢ btfRowsR dc x d := by
+  unfold btfRowsC btfRowsR
+  iintro ⟨%jm, %cm, %J, %h, %hx, Hp, #Hf⟩
+  iexists jm, cm, J, h
+  iframe Hp Hf
+  ipureintro; exact ⟨hx.1, hx.2.2.1, hx.2.2.2⟩
+
+/-- `btfRowsC` lends `Exist`'s rows: the row state names the claim, so the rows given back are at the same claim. -/
+theorem btfRowsC_X (dc : DataN) (x : Fs.Ino × DirCl × DataSub × backend.Data) (d : DataAbs) :
+    btfRowsC (GF := GF) dc x d ⊢ btfRowsX dc x d ∗ (btfRowsX dc x d -∗ btfRowsC dc x d) := by
+  unfold btfRowsC btfRowsX
+  iintro ⟨%jm, %cm, %J, %h, %hx, Hp, #Hf⟩
+  isplitl [Hp]
+  · iexists jm, cm, J, h
+    iframe Hp
+    ipureintro; exact hx
+  iintro ⟨%jm', %cm', %J', %h', %hx', Hp'⟩
+  have he : (some (jm', cm', some (J', h')) : DataSub) = some (jm, cm, some (J, h)) := hx'.1.symm.trans hx.1
+  simp only [Option.some.injEq, Prod.mk.injEq] at he
+  obtain ⟨rfl, rfl, rfl, rfl⟩ := he
+  iexists jm', cm', J', h'
+  iframe Hp' Hf
+  ipureintro; exact hx'
+
+/-- **`BtFData.ok` at the concrete rows** (`P.R0 = P.R = btfRowsC`, `P.xb` trivial): `btfDataC_ok` with the rows'
+hypotheses discharged. -/
+theorem btfDataC_okC (P : BtFDataP GF) (hR0 : P.R0 = btfRowsC) (hR : P.R = btfRowsC)
+    (hxb : ∀ cfg dc cl g γt d, P.xb cfg dc cl g γt d)
+    (E : go_etcd_io.etcd.server.v3.config.ServerConfig → DataN → DataCl GF → DataG → GName → DataAbs → IProp GF)
+    (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
+    (hEx : bootstrapBackend.existHalf.law (GF := GF) (hG := hG))
+    (hFdE : ∀ cfg dc cl g γt d, P.Fd cfg dc cl g γt d = iprop(btfFdX dc cl g γt d ∗ E cfg dc cl g γt d))
+    (hFsn : ∀ cfg dc cl g γt d, (dataFsnM dc cl g γt d ∗ dataOpenTok cl g) ∗ E cfg dc cl g γt d ⊢
+      P.Fsn cfg dc cl g γt d)
+    (hFd : ∀ cfg dc cl g γt (a : WalA GF) (γnm γds : GName) (d : DataAbs), dc.dd = cfg.DataDir' → d.pend = none →
+      ⊢ (⌜d.db = none ∨ ∃ D, d.db = some D ∧ bkImage.bkPreImage D⌝ ∨
+          iprop(∃ i : Nat, Perennial.EtcdGrove.Robust.walNamedMark γnm i)) -∗
+        isDataStore dc cl g γt -∗ dataCodeF dc cl g d ==∗ (btfDataC P).Fd cfg dc cl g γt d)
+    (hSS : ∀ cfg dc cl g γt (a : WalA GF) (X : WalAbs → IProp GF) (γw γk γhw γhw2 γnm γds γtw : GName) (w : WalAbs)
+      (d : DataAbs), dc.dd = cfg.DataDir' →
+      bootFirstG.snap.law cfg
+        iprop((btfDataC P).Fsn cfg dc cl g γt d ∗ (btfDataC P).Pm X cl dc g γnm γhw γds ∗
+          walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w))
+            (token γtw) ∗
+          walRWF γw γk γhw γhw2 w none)
+        iprop((btfDataC P).Fx0 cfg dc cl g γt d ∗ walRWF γw γk γhw γhw2 w none)
+        iprop((btfDataC P).Fr cfg dc cl g γt)) :
+    BtFData.ok (btfDataC P) :=
+  btfDataC_ok P E hT hEx hFdE hFsn (fun dc x d => by rw [hR]; exact btfRowsC_X dc x d)
+    (fun dc x d => by rw [hR]; exact btfRowsC_R dc x d) (fun dc x d => by rw [hR0, hR]) hxb hFd hSS
+
+end ok
+
+end Robust
+end etcd_dist
+end EtcdGrove
+end Perennial
+
+end
