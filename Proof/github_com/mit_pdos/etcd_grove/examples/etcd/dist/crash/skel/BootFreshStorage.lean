@@ -93,13 +93,8 @@ theorem bootstrapNewWAL.wp_freshU
   · iframe DedicatedWALDirF; try iframe #
   wp_apply (walCreate_member (K := K) (RH := RH) (cl := cl) (id := id) (γw := γw) (γd := γd) (γc := γc) (γt := γt)
       (γa := γa) W cfg hS hmk hM cfg.Logger' md bc.nodeID' cid d0 hdb) $$ [Hs Hb]
-    as %w %err Hcr
+    as %w %err ⟨%Herr, Hh, Hw, H0⟩
   · iframe Hs Hb; try iframe #
-  icases Hcr with (⟨%Herr, Hh, Hw, H0⟩ | ⟨%Hne, -⟩ | %Hne)
-  rotate_left
-  · -- FINDING (batch 3): `Create`'s error reaches `cfg.Logger.Panic("failed to create WAL")` (`bootstrap.go:717-720`)
-    sorry
-  · sorry
   subst Herr
   try wp_auto
   rw [Hnf]

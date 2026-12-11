@@ -238,10 +238,16 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
   try wp_auto
   -- `if haveWAL { … }`: on a named blank WAL, `Unsaved` → `(true, nil)`, `removeBackendDurably`, `Discard`,
   -- `haveWAL = false`; both paths join at `haveWAL` false, the data at some state
-  wp_join (iprop(∃ d1 : DA, haveWAL_ptr ↦ false ∗ W.isWalStoreU γw ∗ D.isDataStoreU γd ∗ bootPreU γd γc d1))
-    with [haveWAL Hds Hb Hex] as ⟨%d1, haveWAL, Hws, Hds, Hb⟩
+  wp_join (Q := fun v => iprop(
+      (⌜v = executeVal⌝ ∗ ∃ d1 : DA, haveWAL_ptr ↦ false ∗ W.isWalStoreU γw ∗ D.isDataStoreU γd ∗
+        D.snapU γd ss ∗ bootPreU γd γc d1) ∨
+      (⌜v = returnVal #()⌝ ∗ ∃ e : GoInterface, ⌜e ≠ GoInterface.nil⌝ ∗ b_ptr ↦ (null : Loc) ∗ err_ptr ↦ e)))
+    with [haveWAL Hds Hb Hex Hsnap b err]
   · icases Hex with (⟨%Hb0, Hws⟩ | ⟨%Hb1, Hseen⟩)
-    · iexists d0
+    · ileft
+      isplitr
+      · ipureintro; first | rfl | trivial
+      iexists d0
       iframe
     · exact absurd Hb1 (by simp_all)
   · icases Hex with (⟨%Hb0, -⟩ | ⟨%Hb1, Hseen⟩)
@@ -254,9 +260,9 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
     obtain ⟨rfl, rfl⟩ := Hu
     wp_auto
     wp_apply (removeBackendDurably_member (K := K) (RH := RH) (WH := W.walHandedU γw) (cl := cl) (id := id)
-        (γw := γw) (γd := γd) (γc := γc) (γt := γt) (γa := γa) D cfg hRm hem hMD d0) $$ [Hds Hb]
-      as %rerr ⟨%Hre, Hds, Hb⟩
-    · iframe Hds Hb; try iframe #
+        (γw := γw) (γd := γd) (γc := γc) (γt := γt) (γa := γa) D cfg hRm hem hMD d0 ss) $$ [Hds Hsnap Hb]
+      as %rerr ⟨%Hre, Hds, Hsnap, Hb⟩
+    · iframe Hds Hsnap Hb; try iframe #
     subst Hre
     wp_auto
     wp_apply (hC.hWALDir cfg_ptr DFrac.discard cfg.DedicatedWALDir' Hwne) as #HWD3
@@ -264,11 +270,69 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
     wp_apply (walDiscard_member (K := K) (RH := RH) (WH := W.walHandedU γw) (cl := cl) (id := id)
         (γw := γw) (γd := γd) (γc := γc) (γt := γt) (γa := γa) W cfg hDis hdi hMW d0.removed
         ⟨rfl, rfl⟩) $$ [Hseen Hb]
-      as %derr ⟨%Hde, Hws, Hb⟩
+      as %derr Hd
     · iframe Hseen Hb; try iframe #
+    icases Hd with (⟨%Hde, Hws, Hb⟩ | ⟨%Hne, #Hde⟩ | ⟨%Hne, #Hde, -⟩)
+    rotate_left
+    · -- `RemoveAll` failed: `bootstrap` returns the wrapped error (`fmt.Errorf("cannot discard the unsaved WAL: %w")`)
+      obtain ⟨di, rfl⟩ : ∃ di, derr = GoInterface.ok di := by
+        cases derr with
+        | nil => exact absurd rfl Hne
+        | ok di => exact ⟨di, rfl⟩
+      wp_auto
+      wp_apply wp_slice_literal
+      isplitr
+      · ipureintro; first | rfl | trivial
+      iintro %asl ⟨Hasl, -⟩
+      wp_auto
+      rw [show (go!"cannot discard the unsaved WAL: %w" : GoString) =
+        go!"cannot discard the unsaved WAL: " ++ go!"%w" from rfl]
+      wp_apply (hC.hWrap go!"cannot discard the unsaved WAL: " _ di (DFrac.own 1) (by decide))
+        $$ [$Hasl $Hde] as %e0 -
+      wp_auto
+      iright
+      isplitr
+      · ipureintro; first | rfl | trivial
+      iexists _
+      iframe
+      ipureintro; exact fun h => nomatch h
+    · -- `syncDir` failed after the rename: the same return
+      obtain ⟨di, rfl⟩ : ∃ di, derr = GoInterface.ok di := by
+        cases derr with
+        | nil => exact absurd rfl Hne
+        | ok di => exact ⟨di, rfl⟩
+      wp_auto
+      wp_apply wp_slice_literal
+      isplitr
+      · ipureintro; first | rfl | trivial
+      iintro %asl ⟨Hasl, -⟩
+      wp_auto
+      rw [show (go!"cannot discard the unsaved WAL: %w" : GoString) =
+        go!"cannot discard the unsaved WAL: " ++ go!"%w" from rfl]
+      wp_apply (hC.hWrap go!"cannot discard the unsaved WAL: " _ di (DFrac.own 1) (by decide))
+        $$ [$Hasl $Hde] as %e0 -
+      wp_auto
+      iright
+      isplitr
+      · ipureintro; first | rfl | trivial
+      iexists _
+      iframe
+      ipureintro; exact fun h => nomatch h
     subst Hde
     wp_auto
-    wp_join_done
+    ileft
+    isplitr
+    · ipureintro; first | rfl | trivial
+    iexists d0.removed
+    iframe
+  iintro %v HQ
+  icases HQ with (⟨%Hv, %d1, haveWAL, Hws, Hds, Hsnap, Hb⟩ | ⟨%Hv, %e, %He, b, err⟩)
+  rotate_left
+  · subst Hv
+    wp_auto
+    iapply HΦ; iframe Htt; ileft; ipureintro; exact He
+  subst Hv
+  wp_auto
   -- `bootstrapBackend(cfg, false)`
   wp_apply (bootstrapBackend_member K RH (W.walHandedU γw) cl id γw γd γc γt γa D cfg hBB hop hcert hMD d1 Lk Ir)
     $$ [Hds Hb HLB HIr] as %bkl %berr ⟨%Hbe, Hds, Hbk, Hb⟩
