@@ -5,9 +5,12 @@ helper btfs): `btfDataC`, a `BtFData` at the real data store (`isDataStore`/`dat
 `btfWalC`, a `BtFWal` at the real WAL store (`BtFWalOps.lean`'s `walWt`/`walWu`/`walWh`), with the named laws of
 `bootFirstS_holds` that are already proved for such sides, re-stated at the instances.
 
-The fields not yet fixed (the touches' and the snapshot's frames, the open's rows and frames, the torn path's data
-frames, the WAL side's torn-path states) are a parameter record (`BtFDataP`, `BtFWalP`) until their laws are proved:
-every law here holds at every choice of them.
+The fields not yet fixed (the touches' and the snapshot's frames, the open's rows, the torn path's data frames, the
+WAL side's torn-path states) are a parameter record (`BtFDataP`, `BtFWalP`) until their laws are proved: every law
+here holds at every choice of them. The open's frames are bopen's (`btfQc0R`, `btfQo0R`, `btfQkR`, `BtFOpenC.lean`),
+and the backend file's sides `Fx0`/`Fx` carry, beside code's rows, the open's extra inputs `btfOpenE` (P14, P15, P20:
+the open's token, credits, saved predicates and payload invariants, no `UnsafeNoFsync`, pre-images pre-`Create`),
+which every law in between passes through (`btfDataCx` is the side without them, where `BtFFxR`'s laws are stated).
 
 **The member's fact** `Pm := memberInvXs` is `memberInvX` with the member's snapshot location tied to the data store's
 `dc.γd` (`Cm.γ.snapLoc id = some dc.γd`, `compDiskI`'s tie): the snapshot step's take of the snapshot map
@@ -18,6 +21,7 @@ Defs tier: definitions and lemmas, no proof of a Go function. -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.BtFFxR
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.BtFOpenC
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.BtFWalOps
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.BtFWalDirty
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.BtFSnapMap
@@ -75,15 +79,15 @@ structure BtFDataP (GF : BundledGFunctors) [hG : HeapGS HasLC.hasLC GF] where
   Fd : go_etcd_io.etcd.server.v3.config.ServerConfig → DataN → DataCl GF → DataG → GName → DataAbs → IProp GF
   Fsn : go_etcd_io.etcd.server.v3.config.ServerConfig → DataN → DataCl GF → DataG → GName → DataAbs → IProp GF
   Fr : go_etcd_io.etcd.server.v3.config.ServerConfig → DataN → DataCl GF → DataG → GName → IProp GF
-  Qc0 : go_etcd_io.etcd.server.v3.config.ServerConfig → DataN → DataCl GF → DataG → GName → DataAbs →
-    Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF
-  Qo0 : go_etcd_io.etcd.server.v3.config.ServerConfig → DataN → DataCl GF → DataG → GName → DataAbs →
-    Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF
   xb : go_etcd_io.etcd.server.v3.config.ServerConfig → DataN → DataCl GF → DataG → GName → DataAbs → Prop
-  Qk : go_etcd_io.etcd.server.v3.config.ServerConfig → DataN → DataCl GF → DataG → GName → DataAbs → Fs.Ino →
-    IProp GF
   Fxh : go_etcd_io.etcd.server.v3.config.ServerConfig → DataN → DataCl GF → DataG → GName → DataAbs → Loc → IProp GF
   Fxh2 : go_etcd_io.etcd.server.v3.config.ServerConfig → DataN → DataCl GF → DataG → GName → DataAbs → Loc → IProp GF
+
+/-- **The open's inputs beside code's rows** (P14, P15, P20, bopen's `btfOpenR` hypotheses): the open's resources
+`btfOpenRes` (its token, three credits, the mode's saved predicates, the payload's step and sync invariants and its
+initial value), no `UnsafeNoFsync` at the configuration, and every pre-image admitted before `wal.Create`. -/
+def btfOpenE (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (cl : DataCl GF) (g : DataG) : IProp GF :=
+  iprop(btfOpenRes cl g ∗ ⌜cfg.UnsafeNoFsync' = false ∧ ∀ D, bkImage.bkPreImage D → cl.C.preCreate D⌝)
 
 /-- **The data store's first-start side** (`BtFData` at the real store): the open's input `btfFxR P.R` (bopen's, `BtFOpenDefs.lean`), the backend
 file's side after the snapshot `btfFx0 P.R0`, the open's data `btfD0`, the mode `btfMf` (`dataMdG`), the member's fact
@@ -91,15 +95,15 @@ file's side after the snapshot `btfFx0 P.R0`, the open's data `btfD0`, the mode 
 def btfDataC (P : BtFDataP GF) : BtFData GF where
   Fd := P.Fd
   Fsn := P.Fsn
-  Fx0 := fun _ dc cl g γt d => btfFx0 P.R0 dc cl g γt d
-  Fx := fun _ dc cl g γt d => btfFxR P.R dc cl g γt d
+  Fx0 := fun cfg dc cl g γt d => iprop(btfFx0 P.R0 dc cl g γt d ∗ btfOpenE cfg cl g)
+  Fx := fun cfg dc cl g γt d => iprop(btfFxR P.R dc cl g γt d ∗ btfOpenE cfg cl g)
   Fr := P.Fr
   mf := btfMf
   D0 := fun _ _ _ _ _ d => btfD0 d
-  Qc0 := P.Qc0
-  Qo0 := P.Qo0
+  Qc0 := btfQc0R
+  Qo0 := btfQo0R
   xb := P.xb
-  Qk := P.Qk
+  Qk := btfQkR
   Fxh := P.Fxh
   Fxh2 := P.Fxh2
   Pm := memberInvXs
@@ -177,8 +181,13 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 
-/-- `btfDataC` with `memberInvX` as its member's fact (the side the `_holds` lemmas of `BtFDataDefs` are stated at). -/
-def btfDataCx (P : BtFDataP GF) : BtFData GF := { btfDataC P with Pm := memberInvX }
+/-- `btfDataC` with `memberInvX` as its member's fact and without the open's inputs `btfOpenE` (the side the `_holds`
+lemmas of `BtFFxR` are stated at). -/
+def btfDataCx (P : BtFDataP GF) : BtFData GF :=
+  { btfDataC P with
+    Pm := memberInvX
+    Fx0 := fun _ dc cl g γt d => btfFx0 P.R0 dc cl g γt d
+    Fx := fun _ dc cl g γt d => btfFxR P.R dc cl g γt d }
 
 /-- **`dataCreateUpdF.law` at `btfDataC`**: `dataCreateUpdX` through `memberInvXs_x`. -/
 theorem btfDataC_createUpd (P : BtFDataP GF) : dataCreateUpdF.law (btfDataC P) := by
@@ -189,9 +198,36 @@ theorem btfDataC_createUpd (P : BtFDataP GF) : dataCreateUpdF.law (btfDataC P) :
 /-- **`dataDiscardUpdF.law` at `btfDataC`**: `dataDiscardUpdF_holds` through `memberInvXs_x`. -/
 theorem btfDataC_discardUpd (P : BtFDataP GF) : dataDiscardUpdF.law (btfDataC P) := by
   intro cfg X dc cl g γt γnm γhw γds d hdd hdb
-  refine (memberInvXs_x X cl.C dc g γnm γhw γds).trans ?_
-  exact dataDiscardUpdF_holdsR (btfDataCx P) P.R (fun _ _ _ _ _ _ _ => rfl) (fun _ _ _ _ _ _ => rfl)
+  have h := dataDiscardUpdF_holdsR (btfDataCx P) P.R (fun _ _ _ _ _ _ _ => rfl) (fun _ _ _ _ _ _ => rfl)
     cfg X dc cl g γt γnm γhw γds d hdd hdb
+  simp only [btfDataCx, btfDataC] at h ⊢
+  refine (memberInvXs_x X cl.C dc g γnm γhw γds).trans (h.trans ?_)
+  iintro Hu %md Hnc ⟨Hf, HE⟩ HX
+  imod Hu $$ %md Hnc Hf HX with ⟨Hnc, Hf, HX⟩
+  imodintro
+  iframe Hnc Hf HE HX
+
+/-- `rmBackend.law` frames. -/
+theorem bootFirstG.rmBackend.frame (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Fu Fv E : IProp GF)
+    (h : bootFirstG.rmBackend.law cfg Fu Fv) : bootFirstG.rmBackend.law cfg iprop(Fu ∗ E) iprop(Fv ∗ E) := by
+  iintro %Φ ⟨Hp, Hz, Hu, HE⟩ HΦ
+  wp_apply h $$ [Hp Hz Hu] as %err Hq
+  · iframe Hp Hz Hu
+  iapply HΦ
+  icases Hq with (⟨%he, Hf⟩ | ⟨%he, Hv⟩)
+  · ileft; iframe Hf; ipureintro; exact he
+  · iright; iframe Hv HE; ipureintro; exact he
+
+/-- `rmBackend.law`'s output weakens. -/
+theorem bootFirstG.rmBackend.post (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Fu Fv Fv' : IProp GF)
+    (hle : Fv ⊢ Fv') (h : bootFirstG.rmBackend.law cfg Fu Fv) : bootFirstG.rmBackend.law cfg Fu Fv' := by
+  iintro %Φ ⟨Hp, Hz, Hu⟩ HΦ
+  wp_apply h $$ [Hp Hz Hu] as %err Hq
+  · iframe Hp Hz Hu
+  iapply HΦ
+  icases Hq with (⟨%he, Hf⟩ | ⟨%he, Hv⟩)
+  · ileft; iframe Hf; ipureintro; exact he
+  · iright; ihave Hv := hle $$ Hv; iframe Hv; ipureintro; exact he
 
 /-- `rmBackend.law` is antitone in its input. -/
 theorem bootFirstG.rmBackend.mono (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Fu Fu' Fv : IProp GF)
@@ -213,11 +249,17 @@ theorem btfDataC_remove [go.BasicIntoValInj] (P : BtFDataP GF) (T : BtFWal GF)
   have h := dataRemoveF_holds_nfR (btfDataCx P) T P.R0 P.R (fun _ _ _ _ _ _ _ => rfl) (fun _ _ _ _ _ _ => rfl)
     (fun _ _ _ _ _ _ => rfl) hRm hL hspec hnf cfg a X γw γk γhw γhw2 γnm γds γtw dc cl g γt d had hwd hdd
   simp only [btfDataCx, btfDataC] at h ⊢
-  refine bootFirstG.rmBackend.mono cfg _ _ _ ?_ h
-  iintro ⟨Hs, Hm, Hu, Hx⟩
-  iframe Hs Hu Hx
-  iapply memberInvXs_x
-  iexact Hm
+  have h' := bootFirstG.rmBackend.frame cfg _ _ (btfOpenE cfg cl g) h
+  refine bootFirstG.rmBackend.post cfg _ _ _ ?_ (bootFirstG.rmBackend.mono cfg _ _ _ ?_ h')
+  · iintro ⟨⟨Hu, Hs, %d', %hd, Hx⟩, HE⟩
+    iframe Hu Hs
+    iexists d'
+    iframe Hx HE
+    ipureintro; exact hd
+  · iintro ⟨Hs, Hm, Hu, Hx, HE⟩
+    iframe Hs Hu Hx HE
+    iapply memberInvXs_x
+    iexact Hm
 
 /-- **`hPm`** at `btfDataC`. -/
 theorem btfDataC_hPm (P : BtFDataP GF) :
@@ -228,7 +270,11 @@ theorem btfDataC_hPm (P : BtFDataP GF) :
 theorem btfDataC_hPre (P : BtFDataP GF) :
     ∀ cfg dc cl g γt (d : DataAbs), dc.dd = cfg.DataDir' →
       (btfDataC P).Fx cfg dc cl g γt d ⊢ ⌜bkImage.bkPreImage ((btfDataC P).D0 cfg dc cl g γt d)⌝ :=
-  fun _ dc cl g γt d _ => btfFxR_pre P.R dc cl g γt d
+  fun _ dc cl g γt d _ => by
+    simp only [btfDataC]
+    iintro ⟨H, -⟩
+    iapply btfFxR_pre
+    iexact H
 
 /-- **`hmd`** at `btfDataC`. -/
 theorem btfDataC_hmd (P : BtFDataP GF) :
@@ -253,11 +299,37 @@ theorem btfDataC_noWal [go_etcd_io.etcd.server.v3.storage.wal.Assumptions] (P : 
     (fun _ _ _ _ _ _ _ => rfl) hK
     cfg dc cl g γt a X γw γk γhw γhw2 γnm γds γtw d w' i ic hdd hdir hw' hic
   simp only [btfDataCx, btfDataC] at h ⊢
-  refine BIBase.Entails.trans ?_ h
-  iintro ⟨Hs, Hm, Ht, Hp, Hw, Hx⟩
-  iframe Hs Ht Hp Hw Hx
-  iapply memberInvXs_x
-  iexact Hm
+  unfold ncfupd at h ⊢
+  iintro ⟨Hs, Hm, Ht, Hp, Hw, Hx, HE⟩ Hnc
+  ihave Hm := memberInvXs_x $$ Hm
+  imod h $$ [Hs Hm Ht Hp Hw Hx] Hnc with ⟨Hnc, Hp, Hw, Hx⟩
+  · iframe Hs Hm Ht Hp Hw Hx
+  imodintro
+  iframe Hnc Hp Hw Hx HE
+
+/-- **`hOpen`** at `btfDataC`: bopen's `btfOpenR` at the open's rows (`hR`), with `btfOpenE`'s facts. -/
+theorem btfDataC_hOpen [go.BasicIntoValInj] (P : BtFDataP GF) (hR : ∀ dc x d, P.R dc x d ⊢ btfRowsR dc x d) :
+    ∀ cfg dc cl g γt, dc.dd = cfg.DataDir' →
+    ⊢ ∀ (d : DataAbs), (btfDataC P).Fx cfg dc cl g γt d -∗ ∀ (P' : backend.BParams) (W Pk : backend.BNames → IProp GF),
+      backend.newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' ((btfDataC P).D0 cfg dc cl g γt d)
+        ((btfDataC P).Qc0 cfg dc cl g γt d) ((btfDataC P).Qo0 cfg dc cl g γt d) P' W Pk ((btfDataC P).mf cfg dc cl g γt) := by
+  intro cfg dc cl g γt hdd
+  simp only [btfDataC]
+  iintro %d ⟨Hx, HE⟩
+  iunfold btfOpenE at HE
+  icases HE with ⟨Hres, %hnf, %hpc⟩
+  iapply (btfOpenR P.R hR cfg dc cl g γt hdd hnf hpc d)
+  iframe Hx Hres
+
+/-- **`hPath`** at `btfDataC`: bopen's `btfPathR`. -/
+theorem btfDataC_hPath [go.BasicIntoValInj] (P : BtFDataP GF) :
+    ∀ cfg dc cl g γt, dc.dd = cfg.DataDir' →
+      ⊢ ∀ (d : DataAbs) (i0 : Fs.Ino), bootPathLaw cfg ((btfDataC P).Qo0 cfg dc cl g γt d) i0
+        ((btfDataC P).mf cfg dc cl g γt) ((btfDataC P).Qk cfg dc cl g γt d i0) := by
+  intro cfg dc cl g γt hdd
+  simp only [btfDataC]
+  iintro %d %i0
+  iapply (btfPathR cfg dc cl g γt d i0)
 
 end dataC
 

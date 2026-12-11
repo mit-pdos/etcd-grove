@@ -118,8 +118,8 @@ end pure
 
 /-! ## The glue -/
 
-local instance : Inhabited WalFresh := ⟨.none⟩
-local instance : Inhabited DbFresh := ⟨.absent⟩
+local instance btfOpenC_inhWalFresh : Inhabited WalFresh := ⟨.none⟩
+local instance btfOpenC_inhDbFresh : Inhabited DbFresh := ⟨.absent⟩
 
 section glue
 variable [GooseExts] [GooseSemantics] [GooseInterp]
