@@ -897,7 +897,7 @@ theorem dataFirst_rmLend (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs)
       isplitr
       · ipureintro
         exact ⟨hft', fun _ _ _ => .inl (by simp only [rmWin_db, Option.getD_none]),
-          fun _ => dataMkDur_rmOut jd cd jm cm J i h n o (hmk rfl)⟩
+          fun _ _ => dataMkDur_rmOut jd cd jm cm J i h n o (hmk rfl rfl)⟩
       isplitl [Hfr]
       · iexact Hfr
       isplitl [Hl]
@@ -1263,7 +1263,7 @@ theorem dataFirst_closeRm (c : DataN) (cl : DataCl GF) (g : DataG) (d1 : DataAbs
     iexists false, jd, cd, (some (jm, cm, some (J, h1)) : DataSub), max n N, (∅ : backend.Data), DbFresh.absent, false
     isplitr
     · ipureintro
-      exact ⟨.inl ⟨rfl, .inl rfl⟩, fun _ _ _ => .inl rfl, fun _ => dataMkDur_mono (Nat.le_max_left n N) (htie.2.2 rfl)⟩
+      exact ⟨.inl ⟨rfl, .inl rfl⟩, fun _ _ _ => .inl rfl, fun _ _ => dataMkDur_mono (Nat.le_max_left n N) (htie.2.2 rfl rfl)⟩
     isplitl [Hfr]
     · iexact Hfr
     isplitl [Hl]
