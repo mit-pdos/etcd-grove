@@ -567,7 +567,14 @@ theorem runner.apply.wp_proof
         iexact HQ
       isplitr
       · iright; ipureintro; exact hninU
-      ileft; iexact Hee
+      isplitr
+      · ileft; iexact Hee
+      -- (#90 S8c, pg53 (B)) the TTL wand, from the trivial TTL pin (`lessorEpochOff`'s)
+      iintro !> - %mt' -
+      iapply lease.ttlRec_of_pin (mvccLeases v.ι.kv) (fun _ _ _ => iprop(True))
+      iframe Htp
+      try simp only
+      imodintro; itrivial
     ihave Hoff : lessorEpochOff (mvccLeases v.ι.kv) $$ [Heh]
     · iunfold lessorEpochOff; iexists εo; iframe Heh Hee Htp
     icases Hres with (⟨%Hbad, -⟩ | ⟨%Hok, Hlo, Hrvk, Hpost, -, -, Hmt⟩)

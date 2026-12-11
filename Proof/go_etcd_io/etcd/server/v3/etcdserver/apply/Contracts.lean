@@ -440,7 +440,9 @@ lease's read-only `ttl` field `t`, the TTL of its record, at least the requested
 the apply thread's half of the lessor's epoch `ε` (given back) and the grant's payload `Wg` (or the epoch ended);
 (#90 pg54, 5e text 1b) the payload only for a grant that succeeds (`grantIdsOk`, `lease.lessor.Grant.spec`'s guard).
 (#90 pg57 (1), ledger 2026-12-11 pg57) At the lessor's minimum TTL `mt` (its `minLeaseTTL` cell, the cluster's at the
-server, `srvLpFix`): the new lease's TTL `t` is `lease.grantTTL mt ttl` (`lessor.go:311,320-321`). -/
+server, `srvLpFix`): the new lease's TTL `t` is `lease.grantTTL mt ttl` (`lessor.go:311,320-321`). (#90 S8c, ledger
+pg68 (B′)) And, for a grant that succeeds, the new lease's TTL record at that TTL (`lease.ttlRec`), which the lessor
+keeps with the lease (`lease.lessor.Grant.spec`'s TTL wand, from the cell). -/
 def isApplyLessor (le : GoInterface) (γ : MvccName) (mt : w64) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc)
     (BT : mvcc.KBReal → IProp GF) (RO : RestM → IProp GF) (RW : IProp GF) : IProp GF :=
   iprop(txn.isTxnLessor le (mvccLeases γ) ∗ ∃ li : GoInterfaceOk, ⌜le = GoInterface.ok li⌝ ∗
@@ -454,7 +456,8 @@ def isApplyLessor (le : GoInterface) (γ : MvccName) (mt : w64) (Pk : mvcc.KBRea
           lease.leaseGranted (mvccLeases γ) id ∗ RO rs ∗ lease.leaseEver (mvccLeases γ) U ∗
           (lease.lessorModeIs (mvccLeases γ) true ∨ ⌜id ∉ U⌝) ∗
           lease.epochHalf (mvccLeases γ) ε ∗
-          (lease.epochEnded (mvccLeases γ) ε ∨ □ (⌜grantIdsOk L id ttl⌝ -∗ lease.lessorWg (mvccLeases γ) id ε)) }}
+          (lease.epochEnded (mvccLeases γ) ε ∨ □ (⌜grantIdsOk L id ttl⌝ -∗ lease.lessorWg (mvccLeases γ) id ε)) ∗
+          □ (⌜grantIdsOk L id ttl⌝ -∗ lease.ttlRec (mvccLeases γ) id (sint.Z (lease.grantTTL mt ttl))) }}
         (App (App (Val #(methods li.ty go!"Grant" li.v)) (Val #id)) (Val #ttl))
       {{ (l : Loc) (err : GoInterface), RET (PairV #l #err); bkRT B ∗ BT B ∗ applyErrIs err ∗
           lease.epochHalf (mvccLeases γ) ε ∗

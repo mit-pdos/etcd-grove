@@ -698,35 +698,37 @@ theorem srvGrantGuard_expired_off (lg on : Bool) (ls : GoSlice) :
 /-- (Lease stage B, #90 ruling 1 (b), ledger 2026-12-08) **The server's lessor's saved predicates** (persistent), as
 `NewServer`/`NewServerR` pass them to `NewLessor`. (S5 step 5d of the promise ghost, ruling (a), coordinator-E #84
 7595910631, ledger 2026-12-10 pg23) `W` and `Wp` the server's (`srvWl`, `srvWlp`): in a revocable deployment
-`lessorTimePins γl (srvW γk) (srvWp γk) (fun _ _ _ => True)` (`srvWPins_revocable`), trivial otherwise. **The grant
-slot `Wg` is `True` until S8's `gs` stamp** (`notes/lease-promise-ghost-s6.md` §3.1's `srvWg`, step 5e): until then the
-promise ghost's claims do not include the grant-side promise. (#90 pg66, S8c's (B), ledger pg65 (R1)) And the lessor's
+`lessorTimePins γl (srvW γk) (srvWp γk) (srvWg γk)` (`srvWPins_revocable`), trivial otherwise. (#90 S8c, 5e text 4,
+pg70's step 3) The grant slot `Wg` the server's (`srvWlg`; until then `True`). (#90 pg66, S8c's (B), ledger pg65 (R1)) And the lessor's
 TTL pin at the server's (`srvWlt`, `NewLessor`'s), from which `applySnapshot` gives `Recover` its records' TTL records. -/
 abbrev srvWPins (γk : KVNames) (γl : GName) : IProp GF :=
-  iprop(lease.lessorTimePins γl (srvWl γk) (srvWlp γk) (fun _ _ _ => iprop(True)) ∗ lease.lessorTtlPin γl (srvWlt γk))
+  iprop(lease.lessorTimePins γl (srvWl γk) (srvWlp γk) (srvWlg γk) ∗ lease.lessorTtlPin γl (srvWlt γk))
 
-/-- In a revocable deployment the server's pins are `srvW`, `srvWp` and (until S8) a trivial `Wg`. -/
+/-- In a revocable deployment the server's pins are `srvW`, `srvWp` and `srvWg`. -/
 theorem srvWPins_revocable (γk : KVNames) (γl : GName) (h : γk.lm = .revocable) :
-    srvWPins (GF := GF) γk γl = iprop(lease.lessorTimePins γl (srvW γk) (srvWp γk) (fun _ _ _ => iprop(True)) ∗
+    srvWPins (GF := GF) γk γl = iprop(lease.lessorTimePins γl (srvW γk) (srvWp γk) (srvWg γk) ∗
       lease.lessorTtlPin γl (srvWlt γk)) := by
   have h1 : srvWl (GF := GF) γk = srvW γk := by
     funext a b c; simp only [srvWl, if_pos h]
   have h2 : srvWlp (GF := GF) γk = srvWp γk := by
     funext a b c; simp only [srvWlp, if_pos h]
-  unfold srvWPins; rw [h1, h2]
+  have h3 : srvWlg (GF := GF) γk = srvWg γk := by
+    funext a b c; simp only [srvWlg, if_pos h]
+  unfold srvWPins; rw [h1, h2, h3]
 
-/-- At the server's pins, `Wg` holds of every id at every epoch (the grant slot is trivial until S8). -/
-theorem srvWPins_wg (γk : KVNames) (γl : GName) (id : w64) (ε : Nat) : srvWPins (GF := GF) γk γl ⊢ lease.lessorWg γl id ε := by
+/-- (#90 S8c, pg70's step 3) At the server's pins, `Wg` of `id` from the server's (`srvWlg`). -/
+theorem srvWPins_wg (γk : KVNames) (γl : GName) (id : w64) (ε : Nat) :
+    srvWPins (GF := GF) γk γl ∗ srvWlg γk γl id ε ⊢ lease.lessorWg γl id ε := by
   unfold srvWPins lease.lessorTimePins lease.lessorWg lease.lessorWv
-  iintro #Hp
+  iintro ⟨#Hp, #Hw⟩
   icases Hp with ⟨⟨%γt, #Hpin, #Hsv⟩, -⟩
-  iexists γt, (lease.wvPred (GF := GF) (srvWl γk) (srvWlp γk) (fun _ _ _ => iprop(True)))
+  iexists γt, (lease.wvPred (GF := GF) (srvWl γk) (srvWlp γk) (srvWlg γk))
   iframe Hpin Hsv
   isplitr
   · ipureintro; exact srv_wvLawT γk
   rw [show lease.wvPred (GF := GF) (srvWl γk) (srvWlp γk)
-    (fun _ _ _ => iprop(True)) (2, γl, [id], ε) = iprop(True) from rfl]
-  imodintro; ipureintro; trivial
+    (srvWlg γk) (2, γl, [id], ε) = srvWlg γk γl id ε from rfl]
+  imodintro; iexact Hw
 
 /-- (S5 step 5d, ledger 2026-12-10 pg23) At the server's pins, `Wp` of `id` from the server's (`srvWlp`). -/
 theorem srvWPins_wp (γk : KVNames) (γl : GName) (id : w64) (ε : Nat) :
@@ -734,12 +736,12 @@ theorem srvWPins_wp (γk : KVNames) (γl : GName) (id : w64) (ε : Nat) :
   unfold srvWPins lease.lessorTimePins lease.lessorWp lease.lessorWv
   iintro ⟨#Hp, #Hw⟩
   icases Hp with ⟨⟨%γt, #Hpin, #Hsv⟩, -⟩
-  iexists γt, (lease.wvPred (GF := GF) (srvWl γk) (srvWlp γk) (fun _ _ _ => iprop(True)))
+  iexists γt, (lease.wvPred (GF := GF) (srvWl γk) (srvWlp γk) (srvWlg γk))
   iframe Hpin Hsv
   isplitr
   · ipureintro; exact srv_wvLawT γk
   rw [show lease.wvPred (GF := GF) (srvWl γk) (srvWlp γk)
-    (fun _ _ _ => iprop(True)) (1, γl, [id], ε) = srvWlp γk γl id ε from rfl]
+    (srvWlg γk) (1, γl, [id], ε) = srvWlp γk γl id ε from rfl]
   imodintro; iexact Hw
 
 /-- (S5 step 5d, ledger 2026-12-10 pg23) At the server's pins, `Wp` of each id of a list from the server's
@@ -1004,7 +1006,7 @@ theorem srvLessorEpoch_intro (s lp : Loc) (γk : KVNames) (γl : GName) (ε : Na
 /-- (Ruling 1 (b)) **The server's lessor-epoch resource lends its half** (`apply.leLend`'s body at `srvLessorEpoch`): the
 half at its epoch, `Wg` of every id there (`srvWPins_wg`), and back from the half at that epoch (#90 r47: which keeps
 the claim's bound). (#90 S8c, 3′ and (B′), ledger pg68/pg70 reading 2) The payload in the primary arm, from a grant's
-evidence (`srvGrantEv`; until the real `srvWlg`, `Wg` trivial), and, from the lessor's TTL pin (a premise: the conjunct
+evidence (`srvGrantEv` at the claim, which is the epoch there: with the arm's `eo` record, `srvWlg`), and, from the lessor's TTL pin (a premise: the conjunct
 is outside the epoch), the TTL record of every grant's TTL evidence (`srvGrantTtlEv`). -/
 theorem srvLeLend (s : Loc) (γk : KVNames) (γl : GName) :
     lease.lessorTtlPin (GF := GF) γl (srvWlt γk) ⊢
@@ -1023,22 +1025,82 @@ theorem srvLeLend (s : Loc) (γk : KVNames) (γl : GName) :
   icases Hse with ⟨%l, %ε, #Hl, Hep, #Hpool, %Hc, Hrv⟩
   iunfold lessorEpoch at Hep
   icases Hep with ⟨%lp, %Hlp, #Hinv, Heh, #Hpins⟩
-  iexists ε
-  iframe Heh
-  isplitr
-  · iright
-    iintro !> %id -
-    iapply srvWPins_wg γk γl id ε $$ Hpins
-  iintro Heh'
-  iunfold srvLessorEpoch
-  iexists l, ε
-  iframe Hl Hpool Hrv
-  isplitl
-  · iunfold lessorEpoch
-    iexists lp
-    iframe Hinv Heh' Hpins
-    ipureintro; exact Hlp
-  · ipureintro; exact Hc
+  by_cases hrv : γk.lm = .revocable
+  · -- (pg70's step 3) the arm from `srvLessorEpoch`'s revocable conjunct: the ended arm, or the primary arm's `ε = c`
+    -- and `eo` record, with which a grant's evidence is `srvWlg`
+    ihave Hr := Hrv $$ %hrv
+    icases Hr with ⟨Harm, Hrow⟩
+    icases Harm with (#Hend | ⟨%he, #Heo, Hpr, %Pc, #HPc, %hPc⟩)
+    · iexists ε
+      iframe Heh
+      isplitl []
+      · ileft; iexact Hend
+      iintro Heh'
+      iunfold srvLessorEpoch
+      iexists l, ε
+      iframe Hl Hpool
+      isplitl [Heh']
+      · iunfold lessorEpoch
+        iexists lp
+        iframe Hinv Heh' Hpins
+        ipureintro; exact Hlp
+      isplitr
+      · ipureintro; exact Hc
+      iintro %_
+      iframe Hrow
+      ileft; iexact Hend
+    · have hne : ε ≠ 0 := by
+        obtain ⟨_, _, _, h2⟩ := hPc.2
+        omega
+      subst he
+      iexists (uint.nat c)
+      iframe Heh
+      isplitl []
+      · iright
+        iintro !> %id #Hge
+        iapply srvWPins_wg γk γl id (uint.nat c)
+        iframe Hpins
+        iapply srvWlg_of_grantEv γk γl id (uint.nat c) hrv hne
+        iframe Heo Hge
+      iintro Heh'
+      iunfold srvLessorEpoch
+      iexists l, (uint.nat c)
+      iframe Hl Hpool
+      isplitl [Heh']
+      · iunfold lessorEpoch
+        iexists lp
+        iframe Hinv Heh' Hpins
+        ipureintro; exact Hlp
+      isplitr
+      · ipureintro; exact Hc
+      iintro %_
+      iframe Hrow
+      iright
+      iframe Heo Hpr
+      isplitr
+      · ipureintro; rfl
+      iexists Pc
+      iframe HPc
+      ipureintro; exact hPc
+  · iexists ε
+    iframe Heh
+    isplitr
+    · iright
+      iintro !> %id -
+      iapply srvWPins_wg γk γl id ε
+      iframe Hpins
+      iapply srvWlg_nonRev γk γl id ε hrv iprop(True)
+      try (ipureintro; trivial)
+    iintro Heh'
+    iunfold srvLessorEpoch
+    iexists l, ε
+    iframe Hl Hpool Hrv
+    isplitl
+    · iunfold lessorEpoch
+      iexists lp
+      iframe Hinv Heh' Hpins
+      ipureintro; exact Hlp
+    · ipureintro; exact Hc
 
 /-- (#90 S8c, ledger pg70 reading 2) **The server's lessor-epoch resource holds the lessor's TTL pin** (its `srvWPins`'). -/
 theorem srvLessorEpoch_ttlPin (s : Loc) (γk : KVNames) (γl : GName) (c : w64) :

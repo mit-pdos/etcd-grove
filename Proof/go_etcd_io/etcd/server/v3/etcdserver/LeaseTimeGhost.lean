@@ -723,6 +723,21 @@ instance srvWlp_persistent (γk : KVNames) (γl : GName) (id : w64) (ε : Nat) :
     Persistent (srvWlp (GF := GF) γk γl id ε) := by
   unfold srvWlp; split <;> infer_instance
 
+/-- (#90 S8c, 5e text 4, pg70's step 3) **The server's `Wg` pin**: `srvWg` in a revocable deployment, `True`
+otherwise. -/
+def srvWlg (γk : KVNames) (γl : GName) (id : w64) (ε : Nat) : IProp GF :=
+  if γk.lm = .revocable then srvWg γk γl id ε else iprop(True)
+
+instance srvWlg_persistent (γk : KVNames) (γl : GName) (id : w64) (ε : Nat) :
+    Persistent (srvWlg (GF := GF) γk γl id ε) := by
+  unfold srvWlg; split <;> infer_instance
+
+/-- Outside a revocable deployment the server's `Wg` pin is trivial. -/
+theorem srvWlg_nonRev (γk : KVNames) (γl : GName) (id : w64) (ε : Nat) (h : ¬ γk.lm = .revocable) (P : IProp GF) :
+    P ⊢ srvWlg (GF := GF) γk γl id ε := by
+  unfold srvWlg; rw [if_neg h]
+  iintro -; itrivial
+
 /-- (#90 pg53, S8c) **The server's TTL pin**: in a revocable deployment `t` is the lessors' TTL of `id`'s committed
 request (`ttlK`'s content); `True` otherwise. -/
 def srvWlt (γk : KVNames) (γl : GName) (id : w64) (t : Int) : IProp GF :=
@@ -761,6 +776,15 @@ def srvGrantEv (γk : KVNames) (id : w64) (ε : Nat) : IProp GF :=
 instance srvGrantEv_persistent (γk : KVNames) (id : w64) (ε : Nat) :
     Persistent (srvGrantEv (GF := GF) γk id ε) := by
   unfold srvGrantEv; split <;> infer_instance
+
+/-- (#90 S8c, pg70's step 3) **A grant's evidence at a claim past `0`, with the epoch's `eo` record, is the server's
+`Wg` pin** (`srvLeLend`'s primary arm). -/
+theorem srvWlg_of_grantEv (γk : KVNames) (γl : GName) (id : w64) (ε : Nat) (hrv : γk.lm = .revocable)
+    (hne : ε ≠ 0) :
+    ε ↪[γk.lt.eo]□ (some γl : Option GName) ∗ srvGrantEv (GF := GF) γk id ε ⊢ srvWlg γk γl id ε := by
+  unfold srvWlg srvGrantEv srvWg
+  -- the two sides agree after the `if`s (`rw` closes it by `rfl`)
+  rw [if_pos hrv, if_pos (show γk.lm = .revocable ∧ ε ≠ 0 from ⟨hrv, hne⟩)]
 
 /-- (#90 S8c, ledger pg53 (B)) **The server's evidence of a grant of `id` at the request TTL `ttl`**
 (`E.GrantTtlEv`, `srvLpFix`): in a revocable deployment, a committed prefix whose lease table holds `(id, ttl)`;
@@ -821,10 +845,9 @@ theorem ttlK_of_ttlRec (γk : KVNames) (γl : GName) (id ttl : w64) :
   ipureintro
   exact ⟨hP.1, BitVec.eq_of_toInt_eq hP.2⟩
 
-/-- The server's pins as `NewServer` passes them (`srvWl`, `srvWlp`, `Wg` trivial until S8's `gs` stamp) satisfy the
-lessor's law. -/
+/-- The server's pins as `NewServer` passes them (`srvWl`, `srvWlp`, `srvWlg`) satisfy the lessor's law. -/
 theorem srv_wvLawT (γk : KVNames) :
-    lease.wvLaw (GF := GF) (lease.wvPred (srvWl γk) (srvWlp γk) (fun _ _ _ => iprop(True))) := by
+    lease.wvLaw (GF := GF) (lease.wvPred (srvWl γk) (srvWlp γk) (srvWlg γk)) := by
   intro γ ids ids' ε h
   show srvWl γk γ ids ε ⊢ srvWl γk γ ids' ε
   unfold srvWl

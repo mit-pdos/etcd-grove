@@ -51,7 +51,9 @@ it pushes keeps the item map. (Lease stage B, #90 ruling 1 (b), ledger 2026-12-0
 lessor's epoch `ε` (`epochHalf`, given back), and the grant's payload `Wg γl id ε` (or the epoch ended: a grant by a
 lessor that is not primary records no entry). (#90 pg54, 5e text 1a, ledger 2026-12-10 pg22/pg23) The payload only
 for a grant that succeeds (`id ≠ 0`, the TTL at most `MaxLeaseTTL`, `id` not live): a failing grant appends no entry,
-and the caller's payload (`srvWg`) holds only of a granted id. -/
+and the caller's payload (`srvWg`) holds only of a granted id. (#90 S8c, ledger pg53 (B)) And, for a grant that
+succeeds, the new lease's TTL record (`ttlRec`) at the TTL it gets from the lessor's minimum (its `minLeaseTTL` cell),
+which the lessor keeps with the lease. -/
 abbrev lease.lessor.Grant.spec : Prop :=
   ∀ (lp : Loc) (γl : GName) (id ttl : w64) (L : List w64) (I : GMap go_etcd_io.etcd.server.v3.lease.LeaseItem w64)
     (P : IProp GF) (f : GoFunc) (T Ln R : IProp GF) (Rb : GMap GoString backend.BktData → IProp GF)
@@ -61,7 +63,9 @@ abbrev lease.lessor.Grant.spec : Prop :=
       lease.leaseRevokers γl L ∗ csContractA P f Pre Q Post ∗ T ∗ Ln ∗ R ∗ Rb rb ∗
       lease.leaseGranted γl id ∗ lease.leaseEver γl U ∗ (lease.lessorModeIs γl true ∨ ⌜id ∉ U⌝) ∗
       lease.epochHalf γl ε ∗
-      (lease.epochEnded γl ε ∨ □ (⌜id ≠ W64 0 ∧ sint.Z ttl ≤ 946080000 ∧ id ∉ L⌝ -∗ lease.lessorWg γl id ε)) }}
+      (lease.epochEnded γl ε ∨ □ (⌜id ≠ W64 0 ∧ sint.Z ttl ≤ 946080000 ∧ id ∉ L⌝ -∗ lease.lessorWg γl id ε)) ∗
+      □ (⌜id ≠ W64 0 ∧ sint.Z ttl ≤ 946080000 ∧ id ∉ L⌝ -∗ ∀ mt : w64, lease.lF go!"minLeaseTTL" lp ↦□ mt -∗
+        lease.ttlRec γl id (sint.Z (lease.grantTTL mt ttl))) }}
     (App (App (Val (lp @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.lease.lessor.ty
       @!! go!"Grant")) (Val #id)) (Val #ttl))
   {{ (l : Loc) (err : GoInterface), RET (PairV #l #err); R ∗ Ln ∗ lease.epochHalf γl ε ∗

@@ -289,7 +289,15 @@ theorem isApplyLessor_of_lessorInv
   · ipureintro; rfl
   isplitr
   · iintro !> %id %ttl %L %I %B %rs %Pre %Q %Post %U %w %ε %Φ !> ⟨Hcs, Hown, Hrvk, Hwt, Hrt, HBT, #Hgr,
-      HRO, HU, HUf, Heh, Hwg⟩ HΦ
+      HRO, HU, HUf, Heh, Hwg, #HttlA⟩ HΦ
+    -- (#90 S8c, (B′)) the TTL wand at the lessor's cell (`Grant.spec`'s), from the triple's at `mt`
+    ihave #HttlW : iprop(□ (⌜id ≠ W64 0 ∧ sint.Z ttl ≤ 946080000 ∧ id ∉ L⌝ -∗ ∀ mt' : w64,
+        lease.lF go!"minLeaseTTL" lp ↦□ mt' -∗ lease.ttlRec (mvccLeases γ) id (sint.Z (lease.grantTTL mt' ttl)))) $$ []
+    · iintro !> %hok %mt' #Hmt'
+      ihave %Hmteq := typedPointsto_agree_wand _ _ _ _ _ $$ Hmtc Hmt'
+      subst Hmteq
+      iapply HttlA
+      ipureintro; exact hok
     iunfold revokeLens at Hlens
     icases Hlens $$ %B %rs HBT HRO with ⟨HBT, Hrb, %hlp, Hbe, Hcl⟩
     icases Hbe0 $$ %B HBT with ⟨HBT, #Hbd⟩
