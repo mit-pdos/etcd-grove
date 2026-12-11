@@ -123,6 +123,55 @@ theorem plog_of_catchUpInLog {S : RaftState} {σ : StorContents} {i t : w64} (ho
     have hbn : σ.b = uint.nat σ.base.index' := rfl
     rw [plogTermAt_lookup σ.base σ.ents i (uint.nat i - σ.b - 1) e he (by rw [hbn]; word), het]
 
+/-- (bootfix r6) **A history's prefixes from its own length** (`walOkFrom` at the full length: the history itself). -/
+theorem walOkFrom_len {Hs : WalHist} (hr : (walRead Hs).isSome) (hcl : walCommitLe Hs) (hm : walCommitMono Hs)
+    (hidx : walIdxLe (2 ^ 61 - 1) Hs) : walOkFrom Hs.length Hs := by
+  intro j h1 h2
+  have hj : j = Hs.length := Nat.le_antisymm h2 h1
+  subst hj
+  rw [List.take_length]
+  exact ⟨hr, hcl, hm, hidx⟩
+
+/-- (bootfix r6) **Catch-up leaves no dangling live snapshot record** (`bootRestartS`'s post row): the restart's
+history has none (`walNoDangling_restartHist`); catch-up's save raises the commit to `ci` above the old one, and case
+(B)'s snapshot record is at `ci` itself. -/
+theorem walNoDangling_catchUpRes {σ : StorContents} {Hs : WalHist} {ci t rt : w64} {cs : ConfStateM} {al : Bool}
+    (hr : walRead Hs = some σ) (hm : walCommitMono Hs) (hc : σ.commit < uint.nat ci) :
+    walNoDangling (catchUpRes σ Hs ci t rt cs al).2 := by
+  have hne := catchUpHS_ne σ.hs ci t rt (by omega)
+  have hND := walNoDangling_restartHist hm
+  have hσ := walRead_hs hr
+  have hlast0 : uint.nat (walLastHS (walRestartHist Hs)).Commit' = σ.commit := by
+    have e : walLastHS (walRestartHist Hs) = walLastHS Hs := by
+      unfold walRestartHist; split
+      · exact walLastHS_snoc_drop _ _
+      · rfl
+    rw [e, ← hσ]; rfl
+  have hst : ∀ T : WalHist, walLastHS (T ++ [WalOpG.save (catchUpHS σ.hs ci t rt) []]) =
+      catchUpHS σ.hs ci t rt := by
+    intro T; rw [walLastHS_snoc_saveP]; unfold phsNext; exact if_neg hne
+  unfold catchUpRes
+  split
+  · intro m al' hl
+    rw [walLive_snoc_save, List.mem_append] at hl
+    rw [hst, catchUpHS_commit]
+    rcases hl with hl | hl
+    · have := hND m al' hl; omega
+    · simp at hl
+  · intro m al' hl
+    have e : walRestartHist Hs ++
+        [WalOpG.snap (catchUpMeta cs ci t) al, WalOpG.save (catchUpHS σ.hs ci t rt) []] =
+        walRestartHist Hs ++ [WalOpG.snap (catchUpMeta cs ci t) al] ++
+          [WalOpG.save (catchUpHS σ.hs ci t rt) []] := by simp
+    rw [e] at hl ⊢
+    rw [walLive_snoc_save, walLive_snoc_snap, List.mem_append, List.mem_append] at hl
+    rw [hst, catchUpHS_commit]
+    rcases hl with (hl | hl) | hl
+    · have := hND m al' hl; omega
+    · simp only [List.mem_singleton, WalOpG.snap.injEq] at hl
+      rw [hl.1]; exact Nat.le_refl _
+    · simp at hl
+
 end pure
 
 section iprop

@@ -32865,3 +32865,16 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   Its comp-level producer is open (n4b, `I_comp_boot_image`, proving-2; notes/hsc-laws.md). No axiom names `bootRestartS`.
 - **Decision:** posted by the lead as a caller obligation (#92 7618284017); E OK (#92 7618348539): source proving-2's n4b,
   E prefers option (c).
+### 2026-12-11 #92 (C) route (ii): `bootRestartS.backend.law` at `walRWB … Pl` (branch `d4-hsc-bootfix/2026-12-11`)
+- **Spec:** `bootRestartS.backend.law` (BootRestartComp), a hypothesis of `bootRestartS_holds`; `bootRestartS.backend_of`.
+- **Defect:** the law fixes code's WAL witness at `walRWQ γw γk γhw γhw2` (code's `walRW` with the slot's quarter
+  `walHdlQ γhw`). Since route (ii) code's witness at the first open is `walRWB γw γk γhw γhw2 (Pc ∗ walHistLaws …)`
+  (`lens_storeR`, `tornTail_storeR`, `walMid_ahead`: the quarter comes from the history holder's (open)), so the
+  kept/recover proofs need `bootstrapBackend`'s restart arm at that witness, which the law did not give.
+- **Evidence:** WalRestartLens.lean (`walRWB`, `lens_storeR`); WalRestartVse.lean (`backend_ofS`, generic in `Pl`:
+  the backend's step never reads the witness's extra conjunct, it only carries it). A proof gap (contract shape), not an
+  etcd bug.
+- **Change:** the law gains a binder `(Pl : IProp GF)` and is stated at `walRWB γw γk γhw γhw2 Pl` in place of
+  `walRWQ γw γk γhw γhw2`; `backend_of` passes `Pl` to `backend_ofS`. Polarity: stronger law (any `Pl`), proved by
+  `backend_of` from the same callee laws; no axiom names it.
+- **Decision:** posted by the lead (#92 7618419997), awaiting ack.
