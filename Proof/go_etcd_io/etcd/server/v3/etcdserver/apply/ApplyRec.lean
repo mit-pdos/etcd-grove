@@ -73,7 +73,8 @@ gone; the request path's unit 4d), applies it through the `UberApplier` `ua` (`a
   state holds the apply thread's compaction resources at `x.crev` (`cmpOwn`), which `applyStep`
   moves. The rest state's premise `restReqOk`, `dispatch`'s. (Lease timing S5 stage B, ledger 2026-12-07) The apply
 thread's claim half and the lease-primary resource, `uberApplier.Apply.spec`'s; (S5c, ledger 2026-12-10 pg19) its claim
-evidence (`lpEv`). -/
+evidence (`lpEv`). (#90 pg54/pg59) The record's TTL at the dispatched outcome (`grantTTLMt`, `uberApplier.Apply.spec`'s),
+for `srvRestAt`'s `leaseTTLsMt`. -/
 abbrev apply.Apply.specRec : Prop :=
   ∀ (lg e : Loc) (m : EntryModel) (ua w : GoInterface) (v3 : Bool) (E : AEnv GF) (Ch : apply.KChan GF)
     (Pre Q Post : IProp GF) (x : apply.ApplyKV) (rq : IRRModel) (id : w64) (RD : IProp GF)
@@ -101,7 +102,8 @@ abbrev apply.Apply.specRec : Prop :=
         apply.cPost v3 Pre Post (apply.applyNoEff rq v3 x x' T rs out) ∗
         apply.ltHalf E (apply.revokeIdsA rq v3 out (apply.grantIdsA rq v3 out T)) ∗
         apply.everOwn E (apply.grantIdsA rq v3 out U) ∗ apply.revokeOwn E rq ∗
-        (∃ t : w64, ⌜apply.grantTTLOk rq t⌝ ∗ E.RO (apply.revokeRestA T rq v3 out
+        (∃ t : w64, ⌜apply.grantTTLOk rq t ∧
+            ∀ o skip, out = .dispatched o skip → apply.grantTTLMt E.mt rq v3 o t⌝ ∗ E.RO (apply.revokeRestA T rq v3 out
           (apply.grantRestA t rq v3 out (apply.restOut rq v3 out rs)))) ∗
         ⌜apply.grantOutOkA x.chain rq v3 T out⌝ ∗ apply.grantResA E rq out ar ∗
         apply.revokeAnsRA E rq out ar ∗
@@ -214,7 +216,6 @@ theorem apply.Apply.spec_rec (hA : apply.Apply.spec (GF := GF) (hG := hG))
   icases Hout with (⟨%sk, ⟨Hcl, Hlr, Htt, Hrt, HFS, %x', %out, Hown, Hkv, HPP, HLt, HEv, Hrv, HRO, %Hgo, Hco, %Hst, Htr, Hgr, Hvr, Hres, #Hauth⟩, Hwv⟩ |
     ⟨%Hnil, HG, Hown, Hkp, Htt, HFS, HSp, HRO, Hco, HLt, HEv, Hrv, Hcl, Hlr, -⟩)
   · ihave ⟨#Hok, Hres⟩ := apply.applyResultIs_resultErrOk rq v3 x.log ar out $$ Hres
-    ihave HRO := apply.exPure_and_left $$ HRO
     iapply HΦ
     iframe Hcl Hlr HRD HFS Htt Hrt
     iframe Hok Htr
@@ -255,7 +256,7 @@ theorem apply.Apply.spec_rec (hA : apply.Apply.spec (GF := GF) (hG := hG))
     isplitl [HRO]
     · iexists (apply.grantTTLW rq)
       isplitr
-      · ipureintro; exact apply.grantTTLOk_w rq
+      · ipureintro; exact ⟨apply.grantTTLOk_w rq, fun _ _ h => by cases h⟩
       iexact HRO
     isplitr
     · ipureintro; trivial

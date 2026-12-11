@@ -105,7 +105,7 @@ with no live lease, `bkRestAtL`'s records are none. -/
 theorem bkRestAtL_of_nil [GooseExts] {γk : KVNames} {bootLog : List EntryM} {L : List EntryModel}
     {D : Data} (hn : (kvTableOf γk.c0 γk.ch0 [] (claimMask γk.c0 L)).ids = []) (h : bkRestAt γk.c0 bootLog L D) :
     bkRestAtL γk bootLog L D := by
-  refine ⟨fun _ => W64 0, leaseTTLsGeReq_of_ids_nil hn _, fun n hn' => ?_⟩
+  refine ⟨fun _ => W64 0, ⟨leaseTTLsGeReq_of_ids_nil hn _, leaseTTLsMt_of_ids_nil hn _⟩, fun n hn' => ?_⟩
   rw [h n hn', hn, apply.restLeasesWith_nil]; rfl
 
 /-! ## The image -/
@@ -126,14 +126,14 @@ def imageAt [GooseExts] (γk : KVNames) (bootLog : List EntryM) (i : w64) (L A :
 /-- `imageAt` reads the KV names through their start values. -/
 theorem imageAt_kv_congr [GooseExts] {γk γk' : KVNames} {bootLog : List EntryM} {i : w64}
     {L A : List EntryModel} {D : Data}
-    (h0 : γk.c0 = γk'.c0) (h1 : γk.ch0 = γk'.ch0) (h2 : γk.log0 = γk'.log0) :
+    (h0 : γk.c0 = γk'.c0) (h1 : γk.ch0 = γk'.ch0) (h2 : γk.log0 = γk'.log0) (hmt : γk.lt.mt = γk'.lt.mt) :
     imageAt γk bootLog i L A D → imageAt γk' bootLog i L A D := by
   have hk : kvModel γk A = kvModel γk' A := by simp only [kvModel, kvFold, h0, h1, h2]
   have hcr : crevOf γk A = crevOf γk' A := by simp only [crevOf, h0, h1]
   rintro ⟨⟨r, hkI, hr⟩, h2', h3, h4, h5⟩
   have hl : kvTableOf γk.c0 γk.ch0 [] (claimMask γk.c0 L) = kvTableOf γk'.c0 γk'.ch0 [] (claimMask γk'.c0 L) := by rw [h0, h1]
   refine ⟨⟨r, ?_, by rw [← hcr]; exact hr⟩, h2', h3,
-    by unfold bkRestAtL at h4 ⊢; rw [← hl, ← h0]; exact h4, by rw [← hk]; exact h5⟩
+    by unfold bkRestAtL at h4 ⊢; rw [← hl, ← h0, ← hmt]; exact h4, by rw [← hk]; exact h5⟩
   rw [← hk]
   exact hkI
 
@@ -191,10 +191,12 @@ theorem authBucketsAt_after (r : GMap GoString BktData) :
 
 /-- **`D` holds the rest model's buckets but the auth ones, with the records of the leases `T`**
 (auth-lease S3a, Draft rev 5 §5: the auth-on image carries the leases, as the off leased image
-`bkRestAtL` does): at some TTLs `f` at least the table's requests. -/
-def bkRestAtNAL (T : LeaseTable) (c0 : w64) (bootLog : List EntryM) (L : List EntryModel)
+`bkRestAtL` does): at some TTLs `f` at least the table's requests; (#90 pg54/pg55, approved #84 7606839405, the
+claim-more row of `bootstrap.wp_proofRestart`) each the TTL a lessor of minimum `mt` gives its request
+(`leaseTTLsMt`). -/
+def bkRestAtNAL (mt : w64) (T : LeaseTable) (c0 : w64) (bootLog : List EntryM) (L : List EntryModel)
     (D : Data) : Prop :=
-  ∃ f : w64 → w64, leaseTTLsGeReq T f ∧ ∀ n ∈ restBuckets, ¬ auth.authBkts n →
+  ∃ f : w64 → w64, (leaseTTLsGeReq T f ∧ leaseTTLsMt mt T f) ∧ ∀ n ∈ restBuckets, ¬ auth.authBkts n →
     D.lookup n = (apply.restLeasesWith f T.ids (restModel c0 bootLog L)).bk.lookup n
 
 end authBk
@@ -217,7 +219,7 @@ def imageRestAt (γk : KVNames) (bootLog : List EntryM) (i : w64) (L : List Entr
     (D : Data) : Prop :=
   dget D schema.metaName schema.ciKeyBytes = encMeta i ∧
     (∃ t : w64, dget D schema.metaName schema.termKeyBytes = encMeta t) ∧
-    bkRestAtNAL (kvLeases γk L) γk.c0 bootLog L D ∧ authBucketsAt srvAuthSt0 D
+    bkRestAtNAL γk.lt.mt (kvLeases γk L) γk.c0 bootLog L D ∧ authBucketsAt srvAuthSt0 D
 
 end defs
 
@@ -227,7 +229,8 @@ variable [GooseExts]
 /-- An image's rest buckets but the auth ones (`bkRestAtNAL`). -/
 theorem imageRestAt_rest {γk : KVNames} {bootLog : List EntryM} {i : w64} {L : List EntryModel}
     {D : Data} (h : imageRestAt γk bootLog i L D) :
-    ∃ f : w64 → w64, leaseTTLsGeReq (kvLeases γk L) f ∧ ∀ n ∈ restBuckets, ¬ auth.authBkts n →
+    ∃ f : w64 → w64, (leaseTTLsGeReq (kvLeases γk L) f ∧ leaseTTLsMt γk.lt.mt (kvLeases γk L) f) ∧
+      ∀ n ∈ restBuckets, ¬ auth.authBkts n →
       D.lookup n = (apply.restLeasesWith f (kvLeases γk L).ids (restModel γk.c0 bootLog L)).bk.lookup n :=
   h.2.2.1
 

@@ -4145,3 +4145,62 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   primary arm). The first consumer stays S9's.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` in the tree (the
   temporary one at `lessor__Promote.lean` toggled by text for the builds, off).
+
+# pg62
+
+## pg62 (2026-12-11, promise ghost session 62: S8c step 4 started; stopped at the snapshot certificate's `mt`, ledger pg62)
+
+- **Read:** pg61's plan, ledger pg54/pg55 (approved).
+- **Done (WIP `lease-promise-ghost-s8-wip/2026-12-11`, on `a347547a75`, red):**
+  - the five places: `srvRestAt` (`⌜leaseTTLsGeReq T f ∧ leaseTTLsMt E.mt T f⌝`), `srvRestAt_open`/`srvRestB_open`/
+    `_close`, `srvRestB_init` (`leaseTTLsMt_of_ids_nil`); `bkRestAtL` (`γk.lt.mt`) and `bkRestAtL_of_rb`; `bkRestAtNAL
+    mt T …` (the approved row, `mt` first) with `bkRestAtL_of_nil`, `imageRestAt` (`γk.lt.mt`), `imageRestAt_rest`,
+    `imageAt_kv_congr` (a new premise `γk.lt.mt = γk'.lt.mt`; no caller); `imageLeasesAt`/`imageLeasesAtT`
+    (`γr.kv.lt.mt`), `imageLeasesAt_of_nil`; `imageLeasesAtT_recs`/`imageLeasesAt_recs` gain a last conjunct, each
+    record's TTL `grantTTL γr.kv.lt.mt` of its table entry; `imageRestAtOn` (`ImageOn.lean`) and `imageRestAtG`
+    (`robust/ImageClass.lean`) at `γk.lt.mt`; `SnapRecvOn`'s `bkRestAtNAL_*` lemmas (an implicit `mt`;
+    `imageLeasesAtT_of_NAL` at `γr.kv.lt.mt`); `restartNames_bkRestAtL`/`_bkRestAtNAL` (`kvCongr`'s `lt`),
+    `srvRest_restart` (a premise `E.mt = γr.kv.lt.mt`), `srvRestM_restart` (`HbkR` at `E.mt`), `NewServerR`'s `HbkR`
+    at `ρ.rd.kv.lt.mt`;
+  - the snoc: `dispatchTable_mt`/`dispatchTableA_mt` (`AppliedTable.lean`); `srvRestB_applyG` and `srvRestT_applyG`
+    take `Apply`'s record `⌜grantTTLOk rq t ∧ ∀ o skip, out = .dispatched o skip → grantTTLMt E.mt rq v3 o t⌝`;
+    `apply.Apply.specRec` keeps that conjunct (no `exPure_and_left`; its skipped arm vacuous), and so does
+    `Apply_specRec_win`;
+  - the other users' hypotheses (`hfb`/`hf`) and opened pures conjoined (`ApplyCmpArm`, `RestOn`, `ApplyRDefs`,
+    `KVModelM`, `SnapApplyPost`, `SnapApplyRest`, `SnapSendBranch`, `StopImage`); `revokeA_drop` both sides;
+    `srvRest_applyP0` gives `grantTTLMt_kind`.
+- **Stopped (ledger pg62, pending):** the snapshot receive (`SnapRecvOn.lean:622`, `ApplyAllSnapLemmas.lean:222`) needs
+  the certificate's `mt` to be the receiver's; `srvImageOn`/`srvImage` pin the certificate's KV names on `c0`/`ch0`/
+  `log0` only. Proposed: `SrvRaft.mt`, `srvImageOn`/`srvImage`'s `γk.lt.mt = γ.mt`, `kvInv`'s `γk.lt.mt = γ.raft.mt`
+  (the `authOn` pattern). Also for E: step 4's restart consumers (`lessor_rd_alloc`'s `hrq`, `Recover.spec`'s
+  `reqOf`) have no approved text stating the recovered equality.
+- **Not done:** the sender's `bkRestAtM`/`mergedImgM`/`bkRestIf_of_rb` (need `E.mt = γr.kv.lt.mt`), the receive path,
+  `RestartLeasesOn`'s `imageLeasesOn_recs` (its `obtain` of `imageLeasesAtT_recs` and its `bkRestAtNAL` at
+  `γr.kv.lt.mt`), `EtcdServer__applySnapshot`'s and `NewServerR`'s `obtain`s of `imageLeasesAtT_recs` (one conjunct
+  more), the crash path (`dist/crash/BackendImage.lean`'s `bkRestAtNAL_other`: implicit, likely fine).
+- **Builds:** VM narrow `tmp/pg44/pg62-n1.log`: two errors (`ApplyRec.lean:259`, `InvRest.lean:1446`), fixed;
+  `tmp/pg44/pg62-n2.log`: red at one error, `InvImage.lean:345` (`dbImage_kv_congr`: the certificate's names
+  congruence on `c0`/`ch0`/`log0` cannot carry `bkRestAtNAL`'s `γk.lt.mt`, the same defect as ledger pg62), which
+  stops every module above `InvImage` (none of the others was reached). No cone run; no tier check.
+- **`revokeExpiredLease`'s committed `sorry`** (`EtcdServer__revokeExpiredLease.lean:210`, `ihave #HGe : expiryEvK
+  ρ.kv lid`, "KV-DEP: §10 expiry evidence"; from `55f1cf0e3b0`, 2026-12-08, `kvDepInv`, not from `411b2edbfc`, which
+  only shifted it): it needs the expiry evidence `expiryEvK ρ.kv lid` (`InvRequest.lean:1552`: `□ ∀ X, validUntilK
+  γk lid X -∗ realTimeLbK γk X`, real time past every promise of the lease), which `revokeEvOwn_some` hands to the
+  deposited revocation (`depositAU`'s `kvAu1G … (fun _ => expiryEvK γk id)`). The swap branch has none because its
+  `57115e2940` (r55, "lean's revoke contract") dropped `expiryEvK` from `revokeEvOwn`'s some arm (£ 1 only),
+  deferring it: "S9 restores it on `lease-promise-ghost`". The closing stage is **S9**: its source is
+  `expiryEvK_of_commit` (`LeaseTimeGhost.lean:168`, proved) at the revocation's commit, which needs
+  `promisesPastUpTo γk lid c` from `Expired`'s seal (`closeOkK_of_seal`, S9's close, and 5e's real `Wg` for leases
+  granted in the sealed epoch) and `promiseClaim.law`; it cannot be closed in `revokeExpiredLease` itself before the
+  commit (the evidence is a commit-time fact), so S9 either moves the `ihave` to the commit (the deposit's firing, with
+  `expiryEvK_of_commit`) or gives `revokeEvOwn` the `promisesPastUpTo` it proves from. **Reached by exported
+  results:** yes. `EtcdServer.wp_revokeExpiredLease` (server `Link.lean:4006`) is `wp_revokeExpiredLeases`' callee
+  (`:4012`), which `srvRevokeOpen_intro` passes in the dist example (`dist/server/AdequacyMember.lean:107`), in
+  authlease's and leaseexpiry's `MainLinked.lean`; `etc/tcb-baseline.txt` has no `sorry
+  EtcdServer.revokeExpiredLease.wp_proof` line (this branch's baseline was not updated for it). It must go before the
+  branch lands: **on the plan as S9's first item** (with R4, `xS3` at the server).
+- **¬leasesNoExpiry consumers:** unchanged from pg58 (none discharges the guard; pass-throughs `promote_finishQ`,
+  `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`, `ApplyLeasePrimary`, `srvLessorEpoch`'s
+  primary arm). The first consumer stays S9's.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed (`bkRestAtNAL`'s row is the approved one);
+  no axiom; no new `sorry` (the temporary one at `lessor__Promote.lean` toggled by text for the builds, off).

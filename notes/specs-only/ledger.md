@@ -36185,3 +36185,44 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   `Apply.spec` unchanged).
 - **Decision:** coordinator-E, #84 7608376907: approved (`∀ o skip, out = .dispatched o skip → grantTTLMt E.mt rq v3 o
   t`, as proposed).
+
+## 2026-12-11 pg62 (S8c step 4): the snapshot image certificate does not pin the sender's `mt` (stopped)
+
+- **Spec:** `leaseTTLsMt` in the five places as approved (ledger pg54, #84 7606839405; the `bkRestAtNAL` row, pg55):
+  `bkRestAtNAL mt T …` (a parameter `mt`, first), its definers `imageRestAt`/`imageRestAtOn`/`imageRestAtG` at the
+  certificate's names' `γk.lt.mt`, `imageLeasesAt`/`imageLeasesAtT` at the receiver's `γr.kv.lt.mt`, `srvRestAt` at
+  `E.mt`. Definitions `srvImageOn`/`srvImage` (`ImageOn.lean:77`, `InvImage.lean:313`), the network certificate
+  (`srvNet`'s `srvImageM`): premise side of `NewPeerHandler_dist.wp_proof` (pg55's walk, row 2). Not a
+  `TopLevelRobustness` statement, `Link` hypothesis or axiom text. SpecPlan: no counterpart.
+- **Defect (found pg62, editing the snapshot receive, `SnapRecvOn.lean:622`):** the certificate is
+  `∃ γk, ⌜γk.c0 = 0 ∧ γk.ch0 = … ∧ γk.log0 = [[], []]⌝ ∗ dbImageOn ⟨γ, [], 0⟩ γk i D`: its KV names agree with the
+  receiver's on `c0`/`ch0`/`log0` only. With `bkRestAtNAL` at `γk.lt.mt` (the only `mt` `imageRestAtOn` has), the
+  receiver learns that the records are `grantTTL γk.lt.mt` of the requests for a `γk.lt.mt` it does not know, but its
+  `srvRestAt` after the snapshot (`ApplyAllSnap`, `SnapApplyPost`'s `hf`, `imageLeasesAtT`) needs them at its own
+  `E.mt = ρ.kv.lt.mt`. Unprovable as written; the same at `dbImage_kv_congr` (`InvImage.lean:325-346`, the VM build's one error),
+  `ApplyAllSnapLemmas.lean:222` and on the auth-off
+  `srvImage`/`SnapRecvFacts` path. True of Go: `minLeaseTTL` is one value per cluster (ledger pg55's evidence,
+  `server.go:354-359`), and the sender's records carry it.
+- **Proposed change (for E), the `authOn` pattern:** `SrvRaft` (`SrvRaftLog.lean:91`) gains a field
+  ```lean
+    /-- (#90 pg62) the cluster's minimum lease TTL (`LeaseTimeNames.mt`): the image certificate's records' TTLs are
+    `grantTTL mt` of their requests (`bkRestAtNAL`); every member's KV invariant ties its own to it -/
+    mt : w64 := W64 2
+  ```
+  `srvImageOn`'s and `srvImage`'s pure conjunct gains `∧ γk.lt.mt = γ.mt`, and `kvInv`/`kvInvOff`'s
+  (`InvRequest.lean:1673`, beside `γ.raft.authOn = false`) gains `γk.lt.mt = γ.raft.mt` (the allocators
+  `srvLogInv_alloc`, `NewServerAlloc`/`NewServerAllocOn` set it to the member's `ρ.kv.lt.mt`, as `authOn`).
+  Alternative: `imageRestAtOn` takes `mt` as a parameter and `srvImageOn γ i D` passes `γ.mt` (the same field, without
+  the certificate's equality). The sender (`mergedImgM`/`bkRestAtM`, `bkRestIf_of_rb`, `SnapSendBranch.lean:520-590`)
+  then needs `E.mt = γr.kv.lt.mt` (`srvLpFix.mt`), which it has.
+- **Polarity:** `srvImageOn`/`srvImage` are premise side for `NewPeerHandler_dist`/`Serve_dist` (pg55's rows 2-3): they
+  rely on more (the certificate states the cluster's `mt`), true of Go as above; `kvInv`'s conjunct asks the
+  allocators for `γ.raft.mt = ρ.kv.lt.mt`, set together.
+- **Also open (step 4's consumers):** `lessor_rd_alloc`'s `hrq` and `lease.lessor.Recover.spec`'s `reqOf` take `≤`
+  only. The approved text names `grantTTL_idem` but no text where the recovered equality is stated: the premise as an
+  equality (`Spec/go_etcd_io/etcd/server/v3/lease/lessor__Recover.lean:61`, `NewLessor.spec`: a spec text), or a
+  server-side fact with no reader until (B)'s restart arms. `imageLeasesAtT_recs` now gives the records' equality
+  (`x.2.1 = grantTTL γr.kv.lt.mt p.2`, its new last conjunct).
+- **Status:** stopped (pg62) at the receive path, on the WIP branch `lease-promise-ghost-s8-wip/2026-12-11` (red);
+  `notes/lease-stage-b.md` pg62 lists what is written.
+- **Decision:** (pending)

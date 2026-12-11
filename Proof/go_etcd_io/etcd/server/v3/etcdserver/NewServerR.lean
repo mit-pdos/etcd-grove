@@ -987,7 +987,7 @@ theorem NewServer.wp_proofRG
   -- (restart) `lease.NewLessor` over the image's `lease` bucket: its records (as `applySnapshot`'s
   -- `Recover`, `imageLeasesAt_recs`), the requested TTLs the applied table's (`tableReq`)
   -- (m5a) the merged model's table (`appliedTableM`), the image's rest buckets but the auth ones
-  have HbkR : bkRestAtNAL (appliedTableM ρ.rd A) ρ.rd.kv.c0 ρ.rd.raft.raft.boot (ρ.rd.raft.pre ++ A) D := by
+  have HbkR : bkRestAtNAL ρ.rd.kv.lt.mt (appliedTableM ρ.rd A) ρ.rd.kv.c0 ρ.rd.raft.raft.boot (ρ.rd.raft.pre ++ A) D := by
     rw [appliedTableM_true, HρRaft]; simp only [List.nil_append]
     rw [restartNames_bkRestAtNAL HrN]; exact Himg.2.2.1
   -- (2026-12-09) and the records' TTLs at most `maxLeaseTTL` (`hrecB`, `Recover`'s premise)

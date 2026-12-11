@@ -239,8 +239,8 @@ theorem clusterImageOk_of_bkRestAtNA [GooseExts] (d : mvcc.KBReal)
 /-! ### An image's buckets but the auth ones, with leases (auth-lease S3a, Draft rev 5 §5) -/
 
 /-- `bkRestAtNAL`'s buckets other than `lease` are the model's (the records are all in `lease`). -/
-theorem bkRestAtNAL_other [GooseExts] {T : LeaseTable} {c0 : w64} {bootLog : List EntryM}
-    {L : List EntryModel} {D : backend.Data} (h : bkRestAtNAL T c0 bootLog L D) :
+theorem bkRestAtNAL_other [GooseExts] {mt : w64} {T : LeaseTable} {c0 : w64} {bootLog : List EntryM}
+    {L : List EntryModel} {D : backend.Data} (h : bkRestAtNAL mt T c0 bootLog L D) :
     ∀ n ∈ restBuckets, ¬ auth.authBkts n → n ≠ go!"lease" → D.lookup n = bkRestOf c0 bootLog L n := by
   obtain ⟨f, -, hf⟩ := h
   intro n hn hna hne
@@ -249,13 +249,13 @@ theorem bkRestAtNAL_other [GooseExts] {T : LeaseTable} {c0 : w64} {bootLog : Lis
 
 /-- A lease-free image is one with the empty table's records. -/
 theorem bkRestAtNAL_of_NA [GooseExts] {c0 : w64} {bootLog : List EntryM} {L : List EntryModel}
-    {D : backend.Data} (h : bkRestAtNA c0 bootLog L D) : bkRestAtNAL [] c0 bootLog L D :=
-  ⟨fun _ => 0, leaseTTLsGeReq_nil _, fun n hn hna => by
+    {D : backend.Data} {mt : w64} (h : bkRestAtNA c0 bootLog L D) : bkRestAtNAL mt [] c0 bootLog L D :=
+  ⟨fun _ => 0, ⟨leaseTTLsGeReq_nil _, leaseTTLsMt_nil _ _⟩, fun n hn hna => by
     rw [h n hn hna, bkRestOf]; simp only [LeaseTable.ids, List.map_nil, apply.restLeasesWith_nil]⟩
 
 /-- `restModel_bk_of_bkRestAtNA` for a leased image (`specSnapM`'s `hA'`, first half). -/
-theorem restModel_bk_of_NAL [GooseExts] (d : mvcc.KBReal) {T : LeaseTable} {c0 : w64}
-    {bootLog : List EntryM} {L : List EntryModel} {D : backend.Data} (h : bkRestAtNAL T c0 bootLog L D) :
+theorem restModel_bk_of_NAL [GooseExts] (d : mvcc.KBReal) {mt : w64} {T : LeaseTable} {c0 : w64}
+    {bootLog : List EntryM} {L : List EntryModel} {D : backend.Data} (h : bkRestAtNAL mt T c0 bootLog L D) :
     ∀ n, ¬ auth.authBkts n → (restModel c0 bootLog L).bk.lookup n =
       (<[go!"alarm" := ∅]> (<[go!"lease" := ∅]> (backend.rbData d.P D))).lookup n := by
   have ho := bkRestAtNAL_other h
@@ -283,8 +283,8 @@ theorem restModel_bk_of_NAL [GooseExts] (d : mvcc.KBReal) {T : LeaseTable} {c0 :
     simp [ha', hl', hrb]
 
 /-- A leased image's alarm bucket is empty (`specSnapM`'s `halarm`). -/
-theorem image_alarmNAL [GooseExts] (d : mvcc.KBReal) {T : LeaseTable} {c0 : w64} {bootLog : List EntryM}
-    {L : List EntryModel} {D : backend.Data} (h : bkRestAtNAL T c0 bootLog L D) :
+theorem image_alarmNAL [GooseExts] (d : mvcc.KBReal) {mt : w64} {T : LeaseTable} {c0 : w64} {bootLog : List EntryM}
+    {L : List EntryModel} {D : backend.Data} (h : bkRestAtNAL mt T c0 bootLog L D) :
     ((backend.rbData d.P D).lookup go!"alarm").getD ∅ = ∅ := by
   rw [rbData_real_lookup d D go!"alarm" (by decide),
     bkRestAtNAL_other h _ (by decide) (by simp [auth.authBkts]) (by decide), bkRestOf,
@@ -292,8 +292,8 @@ theorem image_alarmNAL [GooseExts] (d : mvcc.KBReal) {T : LeaseTable} {c0 : w64}
   simp [restBoot, restBootBk]
 
 /-- `image_membBucketsNA` for a leased image. -/
-theorem image_membBucketsNAL [GooseExts] (d : mvcc.KBReal) {T : LeaseTable} {c0 : w64}
-    {bootLog : List EntryM} {L : List EntryModel} {D : backend.Data} (h : bkRestAtNAL T c0 bootLog L D) :
+theorem image_membBucketsNAL [GooseExts] (d : mvcc.KBReal) {mt : w64} {T : LeaseTable} {c0 : w64}
+    {bootLog : List EntryM} {L : List EntryModel} {D : backend.Data} (h : bkRestAtNAL mt T c0 bootLog L D) :
     ((backend.rbData d.P D).lookup go!"members").isSome ∧
     ((backend.rbData d.P D).lookup go!"members_removed").isSome ∧
     ((backend.rbData d.P D).lookup go!"cluster").isSome := by
@@ -310,8 +310,8 @@ theorem image_membBucketsNAL [GooseExts] (d : mvcc.KBReal) {T : LeaseTable} {c0 
 
 /-- `clusterImageOk_of_bkRestAtNA` for a leased image. -/
 theorem clusterImageOk_of_NAL [GooseExts] (d : mvcc.KBReal)
-    (mem : GMap w64 apply.MemberM) {T : LeaseTable} {c0 : w64} {bootLog : List EntryM}
-    {L : List EntryModel} {D : backend.Data} (h : bkRestAtNAL T c0 bootLog L D)
+    (mem : GMap w64 apply.MemberM) {mt : w64} {T : LeaseTable} {c0 : w64} {bootLog : List EntryM}
+    {L : List EntryModel} {D : backend.Data} (h : bkRestAtNAL mt T c0 bootLog L D)
     (hc : membership.clusterImageOk (restModel c0 bootLog L).bk mem) :
     membership.clusterImageOk (backend.rbData d.P D) mem := by
   have ho := bkRestAtNAL_other h
@@ -327,7 +327,7 @@ theorem clusterImageOk_of_NAL [GooseExts] (d : mvcc.KBReal)
 /-- **A leased image's lease bucket is the table's records** (`specSnapM`'s `hlease` at the table). -/
 theorem imageLeasesAtT_of_NAL [GooseExts] (d : mvcc.KBReal) {γr : ReadNames} {T : LeaseTable}
     {A' : List EntryModel} {D : backend.Data}
-    (h : bkRestAtNAL T γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A') D) :
+    (h : bkRestAtNAL γr.kv.lt.mt T γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A') D) :
     imageLeasesAtT γr T d.P D A' := by
   obtain ⟨f, hf, hb⟩ := h
   refine ⟨f, hf, ?_⟩

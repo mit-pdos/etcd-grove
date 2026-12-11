@@ -517,7 +517,7 @@ theorem bkRestIf_of_rb {P : backend.BParams} (hRB : ∀ n ∈ restBuckets, P.RB 
     (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (f : w64 → w64) (D : backend.Data)
     (hrb : backend.rbData P D = (apply.restLeasesWith f (srvIds E (appliedTable γr A).ids)
       (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk)
-    (hfb : E.lg = true → leaseTTLsGeReq (appliedTable γr A) f) :
+    (hfb : E.lg = true → leaseTTLsGeReq (appliedTable γr A) f ∧ leaseTTLsMt E.mt (appliedTable γr A) f) :
     if E.lg then bkRestAtL γr.kv γr.raft.raft.boot (γr.raft.pre ++ A) D
     else bkRestAt γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A) D := by
   unfold srvIds at hrb
@@ -580,7 +580,7 @@ theorem bkRestAtM_of_obs (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMo
     (hrbD : ∀ n, (membership.clusterBkts n ∨ restSet E.authMode n) →
       (backend.rbData d.P D).lookup n = (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
         (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk.lookup n)
-    (hfb : E.lg = true → leaseTTLsGeReq (appliedTableM γr A) f) :
+    (hfb : E.lg = true → leaseTTLsGeReq (appliedTableM γr A) f ∧ leaseTTLsMt E.mt (appliedTableM γr A) f) :
     bkRestAtM E.authMode (if E.lg then appliedTableM γr A else []) γr.kv.c0
       γr.raft.raft.boot (γr.raft.pre ++ A) D := by
   refine ⟨f, ?_, fun n hn hs => ?_⟩

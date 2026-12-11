@@ -147,16 +147,17 @@ is the stopped one's. -/
 theorem restartNames_bkRestAtL {ρ ρ' : ReqNames} (h : restartNames ρ ρ') (b : List EntryM)
     (L : List EntryModel) (D : backend.Data) :
     bkRestAtL ρ'.rd.kv b L D ↔ bkRestAtL ρ.rd.kv b L D := by
-  obtain ⟨-, h2, h3, -⟩ := h.2.1
-  unfold bkRestAtL; rw [h2, h3]
+  obtain ⟨-, h2, h3, -, -, -, -, -, -, -, -, -, -, -, -, -, ht⟩ := h.2.1
+  unfold bkRestAtL; rw [h2, h3, ht]
 
 /-- The restarted names' lease table and leased image but the auth buckets are the stopped one's (m5a:
 `restartNames_bkRestAtL`'s, at the merged model's table). -/
 theorem restartNames_bkRestAtNAL {ρ ρ' : ReqNames} (h : restartNames ρ ρ') (b : List EntryM)
     (L : List EntryModel) (D : backend.Data) :
-    bkRestAtNAL (kvLeases ρ'.rd.kv L) ρ'.rd.kv.c0 b L D ↔ bkRestAtNAL (kvLeases ρ.rd.kv L) ρ.rd.kv.c0 b L D := by
-  obtain ⟨-, h2, h3, h4, -⟩ := h.2.1
-  unfold kvLeases kvFold; rw [h2, h3, h4]
+    bkRestAtNAL ρ'.rd.kv.lt.mt (kvLeases ρ'.rd.kv L) ρ'.rd.kv.c0 b L D ↔
+      bkRestAtNAL ρ.rd.kv.lt.mt (kvLeases ρ.rd.kv L) ρ.rd.kv.c0 b L D := by
+  obtain ⟨-, h2, h3, h4, -, -, -, -, -, -, -, -, -, -, -, -, ht⟩ := h.2.1
+  unfold kvLeases kvFold; rw [h2, h3, h4, ht]
 
 /-- (The restarted lessor's requested TTLs) **`tableReq` of a table is at most the records' TTLs**,
 for records whose ids are the table's (`imageLeasesAt_recs`'s facts): `NewLessor.spec`'s premise at
@@ -551,7 +552,7 @@ theorem srvRest_restart (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMod
     (c0 : w64) (boot : List EntryM)
     (hRO : E.RO = srvRestOwnH M d.γB cl H) (hpre : γr.raft.pre = []) (hc0 : γr.kv.c0 = c0)
     (hboot : γr.raft.raft.boot = boot)
-    (HbkR : bkRestAtL γr.kv γr.raft.raft.boot (γr.raft.pre ++ A) D)
+    (HbkR : bkRestAtL γr.kv γr.raft.raft.boot (γr.raft.pre ++ A) D) (hmt : E.mt = γr.kv.lt.mt)
     (hng : E.lg = false → (appliedTable γr A).ids = []) :
     rbOwnIn d.γB (kitSet M)
         (((((((rbData d.P D).insert go!"lease" ((D.lookup go!"lease").getD ∅)).insert go!"auth"
@@ -569,7 +570,7 @@ theorem srvRest_restart (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMod
   iexists f
   rw [hT]
   isplitr
-  · ipureintro; intro _; exact hf
+  · ipureintro; intro _; rw [hmt]; exact hf
   rw [hpre, List.nil_append] at hb ⊢
   rw [hc0, hboot] at hb ⊢
   iframe HL HG HQ
@@ -607,7 +608,7 @@ theorem srvRestM_restart (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMo
     (c0 : w64) (boot : List EntryM)
     (hRO : E.RO = srvRestOwnH M d.γB cl H) (hpre : γr.raft.pre = []) (hc0 : γr.kv.c0 = c0)
     (hboot : γr.raft.raft.boot = boot)
-    (HbkR : bkRestAtNAL (appliedTableM γr A) γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A) D)
+    (HbkR : bkRestAtNAL E.mt (appliedTableM γr A) γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A) D)
     (hng : E.lg = false → (appliedTableM γr A).ids = []) :
     rbOwnIn d.γB (kitSet M)
         (((((((rbData d.P D).insert go!"lease" ((D.lookup go!"lease").getD ∅)).insert go!"auth"

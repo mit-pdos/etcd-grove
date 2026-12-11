@@ -48,7 +48,7 @@ def imageRestAtOn (γk : KVNames) (bootLog : List EntryM) (i : w64)
     (L A : List EntryModel) (D : backend.Data) : Prop :=
   backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes = encMeta i ∧
     (∃ t : w64, backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName go_etcd_io.etcd.server.v3.storage.schema.termKeyBytes = encMeta t) ∧
-    bkRestAtNAL (kvLeases γk L) γk.c0 bootLog L D ∧
+    bkRestAtNAL γk.lt.mt (kvLeases γk L) γk.c0 bootLog L D ∧
     authBucketsAt (kvAuth γk A) D
 
 /-- **`dbImage` in the mode `on`** (persistent): of a committed prefix `A` of the server's log
