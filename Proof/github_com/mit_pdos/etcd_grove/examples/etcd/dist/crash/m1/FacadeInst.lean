@@ -52,6 +52,15 @@ def memberDataNU [GooseExts] (c : ClusterNames) (d : Deployment) (bl : List LogE
     ((memberClD c d bl).γ.snapLoc (memberIdD d i)).getD 0, (memberClD c d bl).gen,
     idPfxOf (W16 (uint.Z (memberIdD d i)))⟩
 
+section inst
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
+variable [sem : go.Semantics] [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [go.BasicIntoValInj]
+
 /-- **The realization's families the stores do not give** (raft's handover `RH`/`PreR`, E9; the code's handles and the
 built row, G2; the image cases, which `ImgR.bootOnly` replaces). -/
 structure MemberExtra (GF : BundledGFunctors) where
@@ -67,14 +76,6 @@ structure MemberExtra (GF : BundledGFunctors) where
   PreR : GooseLocalGS GF → GName → IProp GF
   BuiltC : GooseLocalGS GF → Loc → ReqNames → apply.AEnv GF → Loc → NetNames GF → w64 → lease.Mode → GName → IProp GF
 
-section inst
-variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
-variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
-variable [sem : go.Semantics] [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
-variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
-variable [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
-variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [go.BasicIntoValInj]
 
 /-- **The member's configuration** (`ImgR.cfgOk`; WAL r3's finding, 2026-12-11): its data directory and its dedicated
 WAL directory are the member's (`config.go:300-352`; the stores serve them: `bootstrap.go:62-96`). Every other field is
