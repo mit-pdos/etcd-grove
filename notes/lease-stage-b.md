@@ -4110,3 +4110,38 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   primary arm). The first consumer stays S9's.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` in the tree (the
   temporary one at `lessor__Promote.lean` toggled by text for the build, off).
+
+# pg61
+
+## pg61 (2026-12-11, promise ghost session 61: S8c's cell source and `Apply.spec` green; fast-forwarded)
+
+- **Read:** pg60, ledger pg56-pg59 (all approved).
+- **Done:** `apply/LessorDerive.lean`'s last two `mt0`s (the `restGrantT` rewrite and `Hcl`'s record, `:351`, `:353`)
+  now `mt` (gone after `subst Hmteq'`, as at `:344`). No other edit: pg60's other three fixes and the server files
+  (`ApplyAllSnap`'s `%Henv0`, `NewServer*`'s `Hlmt0`, `SnapApplyOpts`' `rw [srvLpFix.mt hfix]`, `uberApplier__Apply`'s
+  `ihave`) compiled as written.
+- **Builds:** VM narrow (pg60's 18 targets) green (`tmp/pg44/pg61-n1.log`); the cone against `05f48553fe`
+  (`tmp/pg44/pg61-c1.log`, 106 leaves, with the temporary `sorry`): green; `etc/tier-check.py --check`: ok (191 known).
+  The `sorry` warnings in the logs are the temporary one (`lessor__Promote.lean:209`) and two already on the branch
+  before S8c (`MemstorageApi.lean:92`, `EtcdServer__revokeExpiredLease.lean:210`, "KV-DEP: §10 expiry evidence").
+- **Branches:** `lease-promise-ghost/2026-12-10` fast-forwarded to the WIP's head (pushed, no force); the WIP branch
+  `lease-promise-ghost-s8-wip/2026-12-11` deleted (local and remote).
+- **Plan for step 4 (all approved, pg54/pg55; not started):**
+  1. `leaseTTLsMt mt T f` conjoined beside `leaseTTLsGeReq T f` in the five places: `srvRestAt` (`InvRest.lean:969`,
+     at `E.mt`; `srvRestAt_open`/`srvRestB` (`:1169`, `:1224`, `:1239`) follow), `bkRestAtL` (`RestLeased.lean:30`),
+     `bkRestAtNAL` (`InvImage.lean:197`, `:230`; the approved row), `imageLeasesAt`/`T` (`ImageLeases.lean:53`, `:61`),
+     `imageLeasesOn_recs` (`RestartLeasesOn.lean`). The `nil` producers by `leaseTTLsMt_of_ids_nil` (`InvRest.lean:1331`,
+     `InvImage.lean:108`, `ImageLeases.lean:94`); the transports by `leaseTTLsMt_sub`/`_congr`.
+  2. The apply step (`InvRest.lean:1426-1470`, `srvRestB`'s snoc): its existential's `grantTTLOk rq t` gains
+     `apply.grantTTLMt E.mt rq v3 o t` (from `Apply.spec`'s new post, at the dispatched outcome); a
+     `dispatchTableA_mt` beside `dispatchTableA_ttls` gives `leaseTTLsMt E.mt` of the new table.
+  3. The image's and the snapshot's copies (`SnapApplyPost`, `SnapApplyRest`, `SnapRecvOn`, `StopImage`, `ImageClass`,
+     `AppliedTable`, `ApplyCmpArm`, `ApplyRDefs`, `KVModelM`, `SnapSendBranch`: the other `leaseTTLsGeReq` users)
+     carry it unchanged, `mt` the cluster's `ρ.kv.lt.mt` (`srvLpFix.mt`).
+  4. The restart consumers (`lessor_rd_alloc`'s `hrq`, `Recover`'s `reqOf`): the recovered record `grantTTL mt
+     (grantTTL mt req) = grantTTL mt req` by `lease.grantTTL_idem`.
+- **¬leasesNoExpiry consumers:** unchanged from pg58 (none discharges the guard; pass-throughs `promote_finishQ`,
+  `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`, `ApplyLeasePrimary`, `srvLessorEpoch`'s
+  primary arm). The first consumer stays S9's.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` in the tree (the
+  temporary one at `lessor__Promote.lean` toggled by text for the builds, off).

@@ -348,9 +348,9 @@ theorem isApplyLessor_of_lessorInv
         refine ⟨lease.grantTTL_ge mt ttl, ?_, rfl⟩
         unfold lease.grantTTL maxLeaseTTL
         split <;> omega
-      rw [show restGrantT id (lease.grantTTL mt0 ttl) rs = { rs with bk := (mvcc.rbSet rs.bk mvcc.leaseName (u64Le id).reverse (lease.leaseEnc id (lease.grantTTL mt0 ttl) (W64 0))) } from rfl]
+      rw [show restGrantT id (lease.grantTTL mt ttl) rs = { rs with bk := (mvcc.rbSet rs.bk mvcc.leaseName (u64Le id).reverse (lease.leaseEnc id (lease.grantTTL mt ttl) (W64 0))) } from rfl]
       iapply Hcl $$ %(mvcc.rbSet rs.bk mvcc.leaseName (u64Le id).reverse
-          (lease.leaseEnc id (lease.grantTTL mt0 ttl) (W64 0)))
+          (lease.leaseEnc id (lease.grantTTL mt ttl) (W64 0)))
         %(fun n hn => by unfold mvcc.rbSet; rw [GMap.lookup_insert_ne _ _ (Ne.symm hn)])
         %(fun _ => by simp [mvcc.rbSet]) [$Hrb $Hbe]
   isplitr
