@@ -45,12 +45,16 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 * `walSeenU γw`: `Exist`'s `true` answer (F1: a WAL directory is there, durably named or not), which `Unsaved` takes;
 * `walHandleU γw h`: what `Create` gives at the handle `h` (the persistent `walHanded γw h` and the handle's volatile
   points-to, design §3);
+* `walHandedU γw`: the store's mark that `Create` committed (design §3's `walHanded`), handed to the client at the
+  commit, which deposits it in the member invariant's arm `R`: from then on the store's abstract state is `made`,
+  and a crash leaves it `made md [] _`;
 * `M`: the mask the store serves its clients' updates at, holding `memberUN`. -/
 structure WalUI (GF : BundledGFunctors) where
   isWalStoreU : GName → IProp GF
   walInvU : GName → IProp GF
   walSeenU : GName → IProp GF
   walHandleU : GName → Loc → IProp GF
+  walHandedU : GName → IProp GF
   M : CoPset
 
 /-- **The data component's interface at boot stages** (I-B, I-F; design §7 Task 2, shape S2; `bootstrap.go:302-345`,
@@ -61,12 +65,15 @@ structure WalUI (GF : BundledGFunctors) where
 * `backendU γd bk`: the open backend's record `bk` (`isBackend` in crash mode at the payload `bootStage`), after
   `bootstrapBackend`;
 * `snapU γd ss`: the snapshotter `ss` over the member's `snap` directory, after `bootstrapSnapshot`;
+* `openCertU γd`: the opener's certificate law at the backend's fresh names (Task 2's Finding 1: `kbIcLaw … KB
+  (fun _ S => ⌜bootStage S⌝)`, `InvBackend.lean:2217`), which `bootstrapBackend`'s open takes (`bootCert.law`);
 * `M`: the client mask, holding `memberUN`. -/
 structure DataUI (GF : BundledGFunctors) where
   isDataStoreU : GName → IProp GF
   dataInvU : GName → IProp GF
   backendU : GName → Loc → IProp GF
   snapU : GName → Loc → IProp GF
+  openCertU : GName → IProp GF
   M : CoPset
 
 end ifaces
@@ -74,10 +81,15 @@ end ifaces
 /-- **What `bootstrapBackend` does to the data directory's abstract state** (I-B, S2; `bootstrap.go:322-345`): a missing
 backend becomes the empty one, made durable by `syncBackendDir`'s fsync (`:333-337`); an existing one is opened and the
 abstract state stays frozen at it (its later commits move only the payload). -/
-def openStep [GooseExts] (d : DataAbs) : DataAbs :=
+def openStep [GooseExts] (d : DA) : DA :=
   match d.db with
-  | .none => ⟨some ∅, .none⟩
+  | .none => { d with db := some ∅ }
   | .some _ => d
+
+/-- The opened directory has a backend (what `Create`'s commit needs of the code's pin, `IF_createMOk.law`). -/
+theorem openStep_db [GooseExts] (d : DA) : (openStep d).db ≠ .none := by
+  unfold openStep
+  cases h : d.db <;> simp [h]
 
 section specs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -120,7 +132,8 @@ abbrev walU.Discard.spec (W : WalUI GF) (cfg : go_etcd_io.etcd.server.v3.config.
 
 /-- **`wal.Create(lg, cfg.WALDir(), md)`** (I-W, I-F; `bootstrap.go` `bootstrapNewWAL`, `wal.go:102-283`): the client's
 update `w ↦ made md [] 0`, committed at `pdir.Close`'s success after the parent's fsync (`wal.go:269-283`; F5: a crash
-before it leaves a durable named WAL at abstract `none`, which F1's `none` admits). The store's exclusive part goes
+before it leaves a durable named WAL at abstract `none`, which F1's `none` admits), handing the client the store's
+mark `walHandedU γw` with the new state. The store's exclusive part goes
 into the handle (`walHandleU γw h`, with `walHanded`); the store keeps `walAbsU ½ (made md [] 0)` and the durable
 blank WAL's representation for the crash (M1: no live representation). No error (F3). -/
 abbrev walU.Create.spec (W : WalUI GF) : Prop :=
@@ -128,33 +141,34 @@ abbrev walU.Create.spec (W : WalUI GF) : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
       mp ↦*□ walMetaEnc id cid ∗ W.isWalStoreU γw ∗
       Fs.osAUncX (L := hG.goose_localGS) (fun w => walAbsU (GF := GF) γw (1 : Qp).half w)
-        (fun _ _ => walAbsU (GF := GF) γw (1 : Qp).half (.made (walMetaEnc id cid) [] 0)) Q W.M }}
+        (fun _ _ => iprop(walAbsU (GF := GF) γw (1 : Qp).half (.made (walMetaEnc id cid) [] 0) ∗ W.walHandedU γw))
+        Q W.M }}
     (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Create)) (Val #lg)) (Val #dir)) (Val #mp))
   {{ (h : Loc) (err : GoInterface), RET (PairV #h #err);
       ⌜err = GoInterface.nil⌝ ∗ W.walHandleU γw h ∗ ∃ w, Q w () }}
 
-/-- **`removeBackendDurably(cfg)`** (I-F, I-B; `bootstrap.go:302-320`): the client's update `d ↦ DataAbs.empty`,
+/-- **`removeBackendDurably(cfg)`** (I-F, I-B; `bootstrap.go:302-320`): the client's update `d ↦ d.removed`,
 committed at the directory's fsync (`:314`); before it the abstract state is unchanged (the unlink alone may not
 survive a crash). No error (F3). -/
 abbrev dataU.removeBackendDurably.spec (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
-  ∀ (γd : GName) (Q : DataAbs → Unit → IProp GF),
+  ∀ (γd : GName) (Q : DA → Unit → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
       D.isDataStoreU γd ∗
       Fs.osAUncX (L := hG.goose_localGS) (fun d => dataAbsU (GF := GF) γd (1 : Qp).half d)
-        (fun _ _ => dataAbsU (GF := GF) γd (1 : Qp).half DataAbs.empty) Q D.M }}
+        (fun d _ => dataAbsU (GF := GF) γd (1 : Qp).half d.removed) Q D.M }}
     (App (Val (@! removeBackendDurably)) (Val #cfg))
   {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ D.isDataStoreU γd ∗ ∃ d, Q d () }}
 
 /-- **`bootstrapBackend(cfg, false)`** (I-B, I-F, S2; `bootstrap.go:322-345`: `fileutil.Exist`, `OpenBackend`,
 `syncBackendDir` when the file was missing, `CreateMetaBucket` batched): the client's update `d ↦ openStep d`, committed
 at `syncBackendDir`'s fsync (missing backend) or at the open (existing one, no change); the open backend `backendU`
-in crash mode at the payload `bootStage` (Task 2's Finding 1: the open's certificate law `kbIcLaw … ⌜bootStage S⌝`,
-from the consistent index at 0, `bootstrap.go:323`, is its premise, carried by `isDataStoreU` here and listed in K3).
+in crash mode at the payload `bootStage`. Its premise `openCertU γd` is the open's certificate law (Task 2's Finding 1),
+given by `bootCert.law`, not by the store.
 The defrag threshold is 0 (deployment premise), so `maybeDefragBackend` does not run. No error (F3). -/
 abbrev dataU.bootstrapBackend.spec (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
-  ∀ (γd : GName) (Q : DataAbs → Unit → IProp GF),
+  ∀ (γd : GName) (Q : DA → Unit → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
-      D.isDataStoreU γd ∗
+      D.isDataStoreU γd ∗ D.openCertU γd ∗
       Fs.osAUncX (L := hG.goose_localGS) (fun d => dataAbsU (GF := GF) γd (1 : Qp).half d)
         (fun d _ => dataAbsU (GF := GF) γd (1 : Qp).half (openStep d)) Q D.M }}
     (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #false))
@@ -173,12 +187,19 @@ abbrev dataU.bootstrapSnapshot.spec (D : DataUI GF) (cfg : go_etcd_io.etcd.serve
 
 end specs
 
-/-! ## K1's pure fact for `bootstrapBackend` -/
+/-! ## The laws `bootstrapBackend` uses -/
 
-/-- (K1) **Opening keeps I-F** (I-F, I-B; `bootstrap.go:322-345`): `IF w d → IF w (openStep d)` (the empty backend is
-a `bootStage`, and an existing one is unchanged). -/
-abbrev IF_open.law [GooseExts] (IF : WalAbs → DataAbs → Prop) : Prop :=
-  ∀ w d, IF w d → IF w (openStep d)
+/-- (K1, through the maps) **Opening keeps arm `U`'s pure part** (I-F, I-B; `bootstrap.go:322-345`): the empty backend
+is a `bootStage` (K1's `bootStage_img`, with `αd` of the empty backend a boot stage) and an existing one is unchanged. -/
+abbrev IF_open.law [GooseExts] {GF : BundledGFunctors} (K : SkelK GF) : Prop := IF_step.law K openStep
+
+/-- (K3) **The open's certificate law holds at boot** (I-B, I-F; Task 2's Finding 1, `m1-datau-handoff.md`): every
+commit of the backend `bootstrapBackend` opens is a boot stage, because its consistent index is 0 at boot
+(`bootstrap.go:323`: `cindex.NewConsistentIndex(nil)`; the hooks write no index while it is 0,
+`schema.UnsafeUpdateConsistentIndex`), so the certificate law `kbIcLaw … (fun _ S => ⌜bootStage S⌝)` holds at the
+backend's fresh names. A fact of the server's hooks at boot, not of the data store. -/
+abbrev bootCert.law [GooseExts] {GF : BundledGFunctors} (D : DataUI GF) : Prop :=
+  ∀ γd, ⊢ D.openCertU γd
 
 end Skel
 end etcd_dist

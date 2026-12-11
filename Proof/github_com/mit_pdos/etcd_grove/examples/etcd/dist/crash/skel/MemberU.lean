@@ -38,7 +38,7 @@ public import Perennial.Ghost.Token
 public import Perennial.Ghost.GhostMap
 public import Spec.go_etcd_io.raft.v3.Api
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Model.WalAbsCountable
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Model.Base
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Model.Slices
 
 @[expose] public section
 
@@ -86,13 +86,12 @@ def unbornU [GooseExts] (w : WalAbs) : Prop := w = .none ∨ ∃ md, w = .made m
 
 /-- **The skeleton's view of K1** (K3 obligations): K1's parameters `P`, the maps of the concrete abstract states
 into K1's (`αw`: I-W, `wal.go`'s read-back; `αd`: I-B, the backend image), raft's persistent committed-log lower
-bound `Clb` (I-R: `isCommittedLogLb`), and K1's slice predicate `MOk` (I-B, I-S: `Model/Slices.lean`). -/
+bound `Clb` (I-R: `isCommittedLogLb`). -/
 structure SkelK [GooseExts] (GF : BundledGFunctors) where
   P : Skel.Model.Params
   αw : WalAbs → Skel.Model.WalAbsG P.Md (Skel.Model.RS P)
   αd : DA → Skel.Model.DataAbs P
   Clb : List P.Ent → IProp GF
-  MOk : List P.Ent → Skel.Model.DataAbs P → GMap Nat Unit → Prop
 
 /-- **I-B of the received images** (I-S: every `<j>.snap.db` is an image of the committed log, `snap/db.go:39-80`). -/
 def SkelK.snapsIB [GooseExts] {GF : BundledGFunctors} (K : SkelK GF) (C : List K.P.Ent) (d : DA) : Prop :=
@@ -102,6 +101,20 @@ def SkelK.snapsIB [GooseExts] {GF : BundledGFunctors} (K : SkelK GF) (C : List K
 the received images. -/
 def SkelK.armU [GooseExts] {GF : BundledGFunctors} (K : SkelK GF) (C : List K.P.Ent) (w : WalAbs) (d : DA) : Prop :=
   unbornU w ∧ Skel.Model.IF K.P C (K.αw w) (K.αd d) ∧ K.snapsIB C d
+
+/-- **The receipts' indices as K1's list** (I-S): the domain of the receipt authority's map (K1's `MOk` takes
+`A : List Nat`). -/
+def recL (A : GMap Nat Unit) : List Nat := A.toList.map Prod.fst
+
+theorem mem_recL (A : GMap Nat Unit) (j : Nat) : j ∈ recL A ↔ A.lookup j = some () := by
+  unfold recL
+  rw [List.mem_map]
+  constructor
+  · rintro ⟨⟨k, u⟩, hk, rfl⟩
+    cases u
+    exact (GMap.mem_toList A k ()).1 hk
+  · intro h
+    exact ⟨(j, ()), (GMap.mem_toList A j ()).2 h, rfl⟩
 
 /-! ## The abstract states' ghost variables -/
 
@@ -178,8 +191,8 @@ and the crashed side:
   start's `Create`), raft's part;
 * `R` (from `Create`'s commit on): no `walAbsU` (its halves are the code's, for the WAL's live representation, design
   §3), `dataAbsU ½ d` (the code's quarter deposited), the receipts' authority `A` with its receipts (`snapAvailR γa k`
-  for every `k ∈ A`, so a receipt can be re-issued), `Clb C`, ⌜`K.MOk C (αd d) A`⌝ (K1's slice predicate: I-B of
-  every backend and received image, every receipt available), the WAL store's mark `WH` (`walHandedU γw`, minted at
+  for every `k ∈ A`, so a receipt can be re-issued), `Clb C`, ⌜`MOk C (αd d) (recL A)`⌝ (K1's slice predicate,
+  `Model/Slices.lean`: I-B of every backend and received image, a backend exists, every receipt available), the WAL store's mark `WH` (`walHandedU γw`, minted at
   `Create`'s commit, design §3: the created WAL's crash is `made md [] _`, never `none`; a restart enters with it from
   `Open`'s handover), the code's token `γc` (deposited with the quarter), raft's part, or `RH` once raft's state is
   handed to raft's durable invariant at `StartNode` (I-R; a restart enters arm `R` with `RH`);
@@ -189,7 +202,7 @@ def memberInvU (K : SkelK GF) (RH WH : IProp GF) (cl : Cluster) (id : w64) (γw 
     (∃ (w : WalAbs) (d : DA) (C : List K.P.Ent), walAbsU γw (1 : Qp).half w ∗ dataAbsU γd qQ d ∗ K.Clb C ∗
       ⌜K.armU C w d⌝ ∗ ghostMapAuth γa 1 (∅ : GMap Nat Unit) ∗ memberRaftU cl id) ∨
     (∃ (d : DA) (A : GMap Nat Unit) (C : List K.P.Ent), dataAbsU γd (1 : Qp).half d ∗ ghostMapAuth γa 1 A ∗
-      □ (∀ k, ⌜A.lookup k = some ()⌝ → snapAvailR γa k) ∗ K.Clb C ∗ ⌜K.MOk C (K.αd d) A⌝ ∗ WH ∗
+      □ (∀ k, ⌜A.lookup k = some ()⌝ → snapAvailR γa k) ∗ K.Clb C ∗ ⌜Skel.Model.MOk C (K.αd d) (recL A)⌝ ∗ WH ∗
       token (GF := GF) γc ∗ (memberRaftU cl id ∨ RH)) ∨
     (crashed (hC := hG.goose_localGS.goose_crashGS) ∗ token (GF := GF) γt))
 
@@ -215,9 +228,10 @@ variable [GooseExts] {GF : BundledGFunctors}
 /-- (K1, through the maps) **`Create`'s commit enters arm `R`** (I-F, I-B, I-S; `wal.go:102-283`, the index-0 snapshot
 record `wal.go:181`): at an unborn WAL, I-F, I-B of the received images and a backend opened (`bootstrapBackend` ran
 before `Create`, `bootstrap.go:103`) give K1's `MOk` with the index-0 receipt. K1: `IF_create`,
-`IF_unsaved_dataOk`, `dbOK_zero`, `MOk`'s definition (`Model/Slices.lean`), with `αw` of an unborn WAL unborn. -/
+`IF_unsaved_dataOk`, `dbOK_zero`, `MOk`'s definition (`Model/Slices.lean`), with `αw` of an unborn WAL unborn and
+`αd` keeping `db`. -/
 abbrev IF_createMOk.law (K : SkelK GF) : Prop :=
-  ∀ C w d, K.armU C w d → d.db ≠ .none → K.MOk C (K.αd d) ((∅ : GMap Nat Unit).insert 0 ())
+  ∀ C w d, K.armU C w d → d.db ≠ .none → Skel.Model.MOk C (K.αd d) [0]
 
 /-- (K1, through the maps) **A data step `f` keeps arm `U`'s pure part** (I-F, I-B). For `f = DA.removed`
 (`IF_removed.law`; K1: `IF_congr`, `IF_empty`, with `αd` keeping `snaps` and mapping `db`/`pend`), for `openStep`
@@ -309,7 +323,9 @@ theorem memberU_createUpd (K : SkelK GF) (hmk : IF_createMOk.law K) (RH WH : IPr
         iunfold snapAvailR; iexact H0
       isplitr [Hr]
       · ipureintro
-        exact hmk C w d hf hdb
+        refine Skel.Model.MOk_sub (fun j hj => ?_) (hmk C w d hf hdb)
+        have hj' : (if (0 : Nat) = j then some () else (none : Option Unit)) = some () := (mem_recL _ j).1 hj
+        by_cases h : (0 : Nat) = j <;> simp_all
       ileft; iexact Hr
     imodintro
     iframe Hw
