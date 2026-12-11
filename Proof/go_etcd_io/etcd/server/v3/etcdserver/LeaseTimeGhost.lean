@@ -1181,8 +1181,9 @@ theorem closeOkK_of_seal (γk : KVNames) (γs : ServerRaftNames) (γl : GName) (
         □ (∀ Pc : List EntryModel, monoListLbOwn γk.rlog Pc -∗ ⌜Pc.length < 2 ^ 64 → lastIsClaim γk Pc ε → id ∉ (kvLeases γk Pc).ids⌝) -∗
         |={(⊤ : CoPset) \ ↑promiseN}=> ⌜promiseUntilK τ0 t ≤ xs.E⌝) -∗
       ((∃ (cε : w64) (τp τs : Rat) (γl' : GName), ⌜uint.nat cε = ε ∧ lease.floorOk τs γk.lt.D xs ∧ τp ≤ τs⌝ ∗
-          promoRecK γk cε τp γl' ∗ □ (∀ t : w64, ttlK γk id t -∗ ⌜xs.t = sint.Z t⌝)) ∨
-        (□ ∀ c' : w64, ⌜uint.nat c' < ε⌝ -∗ promiseWitK γk id c' -∗ False)) -∗
+          promoRecK γk cε τp γl' ∗
+          □ (∀ t : w64, ttlK γk id t -∗ |={(⊤ : CoPset) \ ↑promiseN}=> ⌜xs.t = sint.Z t⌝)) ∨
+        (□ ∀ c' : w64, ⌜uint.nat c' < ε⌝ -∗ promiseWitK γk id c' -∗ |={(⊤ : CoPset) \ ↑promiseN}=> False)) -∗
       closeOkK γk id c τn := by
   iintro #Hpr #He #Hseg #Hinc #Hgr #Hold
   iunfold closeOkK
@@ -1219,12 +1220,12 @@ theorem closeOkK_of_seal (γk : KVNames) (γs : ServerRaftNames) (γl : GName) (
         simp only [uint.Z, uint.nat] at h1 hlt ⊢; omega
       imod (stampOkK_rec γk γs ((⊤ : CoPset) \ ↑promiseN) promoN_sub_promise c' cε τ τp γl' hkc) $$ Hpr Hs Hrec
         with %hτ
-      ihave %ht := Httl $$ %t Ht
+      imod Httl $$ %t Ht with %ht
       imodintro
       ipureintro
       have hx : X ≤ τ + ((γk.lt.D + xs.t * 1000000000 : Int) : Rat) / (1 + Clock.rho) := by rw [ht]; exact hF
       exact Rat.le_trans (lease.late_le_floor hx (Rat.le_trans hτ hcε'.2.2) hcε'.2.1) hE
-    · ihave %hf := Hno $$ %c' %hlt Hw
+    · imod Hno $$ %c' %hlt Hw with %hf
       exact hf.elim
 
 end srv

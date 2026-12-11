@@ -18,6 +18,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ProposerLemmas
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeasePrimaryOps
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeasePrimaryOpsB
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorTimeTie
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseCloseLemmas
 
 @[expose] public section
 
@@ -55,8 +56,9 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [ExtSemantics clockExt] [ClockSem
   subst Hli Hlp'
   -- a later credit, for the reader slot's borrow below
   -- (#90, ledger 2026-12-08) and one for the expiry revocation's commit, which fires the lease's deposit;
-  -- (#90 r44) and one for `Expired`'s seal mint
-  wp_auto_lc 3
+  -- (#90 r44) and one for `Expired`'s seal mint; (#90 pg102) and two for the close (`promisesPast_of_seal`: the
+  -- epoch start's pin read, and `promisesPastUpTo_mint`)
+  wp_auto_lc 5
   -- `claim := s.leaseClaimMine.Load()`
   wp_apply (srvClaimMine_wp_load s E.γcl) $$ [] as %claim #Htie
   · iframe #
@@ -75,7 +77,7 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [ExtSemantics clockExt] [ClockSem
   -- (#90 r46, ledger 2026-12-09 r46) the own claim's tie: the server's lessor (`lessorOk`'s, by the field), at the
   -- tie's name `γl`, with its reader pool, its epoch at least the claim
   iunfold claimMineTie at Htie
-  icases Htie with (%Hz | ⟨%lpT, %γl, #HlT, #Hinv, #Hpool, #HcLb, -⟩)
+  icases Htie with (%Hz | ⟨%lpT, %γl, #HlT, #Hinv, #Hpool, #HcLb, #Hpins⟩)
   · exact absurd Hz Hclaim0
   ihave %HlEq := typedPointsto_agree_wand _ _ _ _ _ $$ Hla HlT
   have hlpT : lp = lpT := by
@@ -104,7 +106,7 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [ExtSemantics clockExt] [ClockSem
   -- one level-0 token is the lessor pool's; `notes/lease-fix5-race.md`, "Levels")
   (try wp_auto)
   -- (#90 r46) `Expired`'s epoch bound: the claim (the tie's `epochLb`)
-  wp_apply (hExp lp γl lid m (uint.nat claim)) $$ [$Hrd $Hloan $Hlc3] as %ex ⟨Hrd, Hloan, -, -⟩
+  wp_apply (hExp lp γl lid m (uint.nat claim)) $$ [$Hrd $Hloan $Hlc3] as %ex ⟨Hrd, Hloan, %Hnle, Hpost⟩
   · iframe Hinv Hmlb HcLb
     ipureintro; exact Hbound
   -- the slot back, for the level token
@@ -208,9 +210,32 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [ExtSemantics clockExt] [ClockSem
     rfl
   -- (#90 S9, pg82's T1) the proposal's half: every promise of the lease under the revocation's claim is past, under
   -- S3 (ruling (A)); the commit finishes it (`expiryEvK_of_commit`, `kv_prop_au_expiry_off`)
-  ihave HGe : iprop(⌜lease.xS3⌝ -∗ promisesPastUpTo ρ.kv lid rq.leaseRevokeClaim) $$ []
-  · iintro %hS3
-    sorry -- KV-DEP: §10 expiry evidence (S9: `Expired`'s seal → `closeOkK_of_seal` → `promisesPastUpTo_mint`)
+  -- (#90 pg102, pg101's plan) from `Expired`'s seal, through `promisesPast_of_seal` (`closeOkK_of_seal`, then
+  -- `promisesPastUpTo_mint`): the KV invariant (its start log, its clock mirror) and the tie's pins
+  ihave #Hkv := isServerReqM_kvInv _ s E ρ $$ Hreq
+  iapply fupd_wp
+  imod (kvInvOn_log0 ρ.raft ρ.kv) $$ Hkv with %h0
+  ihave HGe0 : iprop(|={⊤}=> (⌜lease.xS3⌝ -∗ promisesPastUpTo ρ.kv lid rq.leaseRevokeClaim)) $$ [Hlc4 Hlc5 Hpost]
+  · by_cases hS3 : lease.xS3
+    rotate_left
+    · imodintro; iintro %h; exact absurd h hS3
+    icases Hpost with (%hF | ⟨%l, -, -, %τn, %e, %oa, Hτ, -, Hs⟩)
+    · cases hF
+    icases Hs with (%hn | ⟨%ε, %x, %h, %hcε, #Hsl, #Hlb, %hl, %hE, #Htr, -, Hx0⟩)
+    · exact absurd hS3 hn
+    ihave #Hck := kvInv_clockTieX ρ.raft ρ.kv $$ Hkv %hlm
+    imod (leasetiming.clockTieX_raiseH ρ.kv ⊤ (fun _ _ => CoPset.mem_full) τn) $$ Hck Hτ with #HτK
+    ihave #Hinc : iprop(□ ∀ n' : Nat, ∀ x' : lease.XEntry, ⌜n' ≠ lease.segIdx h ε⌝ -∗
+        lease.renewTok γl lid ε n' x' -∗ |={(⊤ : CoPset) \ ↑promiseN}=> False) $$ []
+    · sorry -- KV-DEP: S9's `hinc` (ledger pg102: `renewTok_other_seg`'s payloads are two laters under the time
+      -- invariant and the saved predicate, and `closeOkK`'s update has no credit)
+    imod (promisesPast_of_seal ρ.raft ρ.kv γl lid claim ε x h (τn : Rat) hlm h0 hS3 (Hnle rfl) hcε hE) $$
+      Hkv Hpins Hrdi Hlc4 Hlc5 HτK Hsl Hlb Htr Hinc Hx0 with #Hpp
+    imodintro
+    iintro -
+    iexact Hpp
+  imod HGe0 with HGe
+  imodintro
   ihave Hev : revokeEvOwn ρ.kv rq $$ [Hlc2 HGe]
   · iapply (revokeEvOwn_some ρ.kv rq lid hx).2
     iframe Hlc2 HGe

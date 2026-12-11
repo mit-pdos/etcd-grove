@@ -5496,3 +5496,36 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   consumer yet.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no new `sorry` (the committed one
   at `revokeExpiredLease.lean:213` stays); the temporary one at `lessor__Promote.lean` off.
+
+## pg102 (2026-12-11, promise ghost session 102: the close wired; `Hinc` stopped at ledger pg102 (pending))
+
+- **Read:** pg100, pg101; ledger pg101. E's approval of T-pg101a/b (#84 7622127586) recorded in ledger pg101's decision line
+  (the walk stays OPEN until the fresh-graph re-walk, not done).
+- **Written (VM narrow green, `tmp/pg44/pg102-n3.log`):**
+  - T-pg101a/b: `closeOkK_of_seal`'s `Hold` disjuncts end in `|={(⊤ : CoPset) \ ↑promiseN}=>`; its two `ihave`s are `imod`s.
+  - `LeaseCloseLemmas.lean`: pure `kvLeases_regrant_false` and `promiseWit_grant_false` (T-pg101b's `Hno` against `Wg`);
+    `srvWp_timeless`, `srvWg_timeless`, `promoRecK_timeless`; **`promisesPast_of_seal`**: from `Expired`'s seal (its
+    payload as in the spec), `kvInv`, `srvWPins`, `lessorRdInv`, two credits and `realTimeLbK`, `closeOkK_of_seal` then
+    `promisesPastUpTo_mint`, with `Hseg` (`renewTok_le_seal`), `Hgr` (promote: `srvWp_grantNl_false`; grant:
+    `hgr_grantArm`), `Hold` (promote: `epochStart_ws`, a credit, `lessorWs_pin`, `promoStartK`, `epochStart_rec_agree`,
+    `ttlRec_ttlK_agree`; grant: `promiseWit_grant_false`, `kvInv_rlogLb_len`). **`Hinc` is its premise** (below).
+  - `revokeExpiredLease.lean`: `Expired`'s post kept (`%Hnle`, `Hpost`), the tie's pins kept, `kvInv` by
+    `isServerReqM_kvInv`, `LogNoLease` by `kvInvOn_log0`, `realTimeLbK` by `kvInv_clockTieX` and
+    `leasetiming.clockTieX_raiseH`, `wp_auto_lc 5` (not 4: the promote arm's start pin read is two laters, one stripped by
+    a credit, one by timelessness); `HGe` from `promisesPast_of_seal` (the `¬ xS3` case trivial).
+- **Stopped (ledger pg102, pending):** `Hinc` (a token of another segment of the sealed epoch) needs two laters inside
+  `closeOkK`'s credit-free update: `renewTok_other_seg`'s payloads are under the time invariant's `▷`, and each meets its
+  pin under a second `▷` (saved-predicate agreement); `▷ ▷ T` gives no `◇ T`. Proposed T-pg102a (`promiseOkK`'s same-epoch
+  renew arm carries its segment's `srvWp`/`srvWg`, read at the renew's mint with a credit) and T-pg102b (`xhistOk`'s pure
+  part excludes a `.grant` of an epoch begun with a `.promote`, established at `Grant`'s append).
+- **The `sorry`:** the committed one of `revokeExpiredLease.wp_proof` narrowed to `Hinc` (`revokeExpiredLease.lean:230`,
+  inside `HGe0`); none other new. No first errors (narrow green).
+- **Not run:** the cone (`tmp/pg45/cone.sh` against `79ea179473`), `etc/tier-check.py --check` (the revoke proof now imports
+  the defs module `LeaseCloseLemmas`: proof → defs, allowed), `m4-post.sh`.
+- **Next:** E's decision on pg102; then `Hinc` by the approved text, the cone, tier-check, and the walk.
+- **¬leasesNoExpiry consumers:** S9's close now discharges `promoStartK`'s guard (`promisesPast_of_seal`'s `hnle`, from
+  `Expired`'s `b → ¬leasesNoExpiry` at `revokeExpiredLease`); pass-throughs from pg58 unchanged (`promote_finishQ`,
+  `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`, `ApplyLeasePrimary`, `srvLessorEpoch`'s
+  primary arm).
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; the temporary `sorry` at
+  `lessor__Promote.lean` off.

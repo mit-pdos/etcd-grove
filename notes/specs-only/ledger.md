@@ -37408,4 +37408,35 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   (`□ ∀ P, lb P -∗ |={E}=> ⌜P.length < 2^64 ∧ Nodup …⌝`) and the pure parts unchanged: the same update, in a longer
   text.
 - **Walk:** to be run on the decision (`tmp/fpwalk.py` on `closeOkK_of_seal` by full name; pg97's found 0 rows).
+- **Decision:** T-pg101a/b APPROVED (E, #84 7622127586), recorded 2026-12-11 (pg102); the walk stays OPEN until the
+  fresh-graph re-walk (not done in pg102).
+
+## 2026-12-11 pg102 (S9): `closeOkK_of_seal`'s `hinc` needs two laters inside `closeOkK`'s credit-free update
+
+- **Spec:** `closeOkK_of_seal` (`LeaseTimeGhost.lean`), its premise `Hinc`: `□ ∀ (n' : Nat) (x : lease.XEntry), ⌜n' ≠ n⌝ -∗
+  lease.renewTok γl id ε n' x -∗ |={(⊤ : CoPset) \ ↑promiseN}=> False`; used inside the invariant text `closeOkK`
+  (`LeaseTimeInv.lean:127`, `□ ∀ c' X, ⌜…⌝ -∗ promiseOkK γk id c' X -∗ |={⊤ \ ↑promiseN}=> ⌜X ≤ τn⌝`) for `promiseOkK`'s
+  same-epoch renew arm at a token of another segment.
+- **Defect.** pg96's argument (`renewTok_other_seg`, the pins, `srvWp_srvWg_false`) is sound but costs two laters:
+  `renewTok_other_seg` gives `|={E}=> ▷ ∃ τ0, lessorWp γl id ε ∗ lessorWg γl id ε τ0` (the payloads sit under the time
+  invariant's `▷`: `xhistOk`'s `[∗list]` and its saved predicates are not timeless), and each payload meets the pin only
+  after another step (`lessorWvAt_pin`: `▷ □ wvPred …`, saved-predicate agreement). `srvWp`/`srvWg` are timeless, but
+  `▷ ▷ T` does not give `◇ T` (Iris-Lean has no `later_timeless`; the entailment is false), and `closeOkK`'s update has no
+  later credit. `closeOkK` is checked once per pair of promise events (`pev_pair` in `pev_append`), so credits in its text
+  (`£ 2 -∗`) would cost the appender credits per past close: unbounded. Every other premise of the close is supplied
+  (pg102's `promisesPast_of_seal`, green): `Hseg`, `Hgr` (both arms), `Hold` (both arms, T-pg101a/b).
+- **Proposed texts (decision pending; none written):**
+  - T-pg102a (the promise carries its segment's server fact): `promiseOkK`'s same-epoch renew arm (`∃ γl' n' x, ε ↪[eo]□
+    γl' ∗ renewTok γl' id ε n' x ∗ ⌜…⌝`) gains `∗ (srvWp γk γl' id ε ∨ ∃ τ0 : Rat, srvWg γk γl' id ε τ0)` for the token's
+    segment (its first entry's payload), read by the renew path at its mint (`leaseRenewAsPrimary`, with a credit, as
+    `renewWit_of_pins`). `Hinc`: the inv's timeless part gives the segments `0` and `1` (`segAt_two`), the seal's arm one of
+    `Wp`/`Wg` (stripped at the revoke with a credit), the promise the other: `srvWp_srvWg_false`, no later.
+  - T-pg102b (the lessor's history excludes the pair): `xhistOk`'s pure part gains "no `.grant` of `ε` in a history whose
+    first entry of `ε` is a `.promote`" (refuting `segAt_two`'s conclusion), established at `Grant`'s append (its `Wg`
+    against the promote entry's `Wp` payload, with `Grant`'s credits); `renewTok_other_seg` then ends in `False` from the
+    inv's timeless part. Changes a lessor invariant text and `Grant`'s proof.
+- **Not proposed:** `£ 2` in `closeOkK` (unbounded, above); `Hinc` ending in `▷ ▷ False` (`closeOkK_of_seal` cannot
+  strip it either).
+- **State:** `revokeExpiredLease.lean`'s committed `sorry` narrowed to `Hinc` (same declaration; the rest of the close is
+  wired through `promisesPast_of_seal`). No `Spec/**`, `TopLevelRobustness`, `Link` hypothesis or axiom text changed.
 - **Decision:** pending.

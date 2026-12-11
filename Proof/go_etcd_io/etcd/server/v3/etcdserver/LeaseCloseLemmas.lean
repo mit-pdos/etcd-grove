@@ -66,6 +66,64 @@ theorem kvLeases_ttl_agree (γk : KVNames) {P Q : List EntryModel} (hpq : P <+: 
     rw [List.filterMap_append] at hnd
     exact (List.nodup_append.1 hnd).2.2 id hP id hA rfl
 
+/-- (#90 pg102, S9's close; `closeOkK_of_seal`'s `Hno`, the prefix below the claim's) **A lease live at a prefix, not
+live at a longer one, and live again at a third, longer still, was granted twice**: the first prefix's liveness is a
+grant in it (`kvLeases_grant_fresh`), the third's a grant past the second (`kvRaftOfOn_table_mem`), against the third
+prefix's distinct grant ids. -/
+theorem kvLeases_regrant_false (γk : KVNames) {Pw Pc P : List EntryModel} (hwc : Pw <+: Pc) (hcp : Pc <+: P)
+    (h0 : mvcc.LogNoLease γk.log0) (hrv : γk.lm = .revocable) (hnd : (logRevGrantIds γk.lm P).Nodup) {id : w64}
+    (hw : id ∈ (kvLeases γk Pw).ids) (hc : id ∉ (kvLeases γk Pc).ids) (hp : id ∈ (kvLeases γk P).ids) : False := by
+  obtain ⟨A, rfl⟩ := hcp
+  have hQ : kvLeases γk (Pc ++ A) =
+      (kvRaftOfOn γk.c0 γk.ch0 (kvFold γk Pc) (claimMaskFrom γk.c0 (kvClaim γk Pc) A)).2.2 := by
+    unfold kvLeases kvFold kvClaim claimMask
+    rw [claimMaskFrom_append, kvRaftOfOn_append]
+  unfold LeaseTable.ids at hp
+  obtain ⟨⟨i, t⟩, hm, hi⟩ := List.mem_map.1 hp
+  simp only at hi
+  subst hi
+  rw [hQ] at hm
+  rcases kvRaftOfOn_table_mem _ _ _ _ _ hm with h | h
+  · exact hc (by unfold LeaseTable.ids; exact List.mem_map.2 ⟨(i, t), h, rfl⟩)
+  · have hA : i ∈ logRevGrantIds γk.lm A := by
+      obtain ⟨e, he, -, hg⟩ := (mem_srvGrantLog _ _).1 h
+      rw [hrv]
+      apply mem_logRevGrantIds_claimMask (c₀ := γk.c0) (c := kvClaim γk Pc)
+      unfold logRevGrantIds; exact List.mem_filterMap.2 ⟨e, he, hg⟩
+    have hW : i ∈ logRevGrantIds γk.lm Pw := by
+      apply Classical.byContradiction
+      intro hW
+      exact kvLeases_grant_fresh γk Pw h0 hrv i hW hw
+    have hC : i ∈ logRevGrantIds γk.lm Pc := by
+      obtain ⟨B, rfl⟩ := hwc
+      unfold logRevGrantIds at hW ⊢
+      rw [List.filterMap_append]
+      exact List.mem_append_left _ hW
+    unfold logRevGrantIds at hnd hA hC
+    rw [List.filterMap_append] at hnd
+    exact (List.nodup_append.1 hnd).2.2 i hC i hA rfl
+
+/-- (#90 pg102, S9's close; `closeOkK_of_seal`'s `Hno`, pg101's T-pg101b) **No promise witness of an older claim
+against `Wg`**: a witness prefix `Pw` (claim `c' < ε`, the lease live, comparable with `Wg`'s `P`) either extends the
+prefix `Pc` ending with `ε`'s claim entry, whose claim it cannot be below (`kvClaim_mono_prefix`, `Pw` shorter than
+`2^64`), or is a prefix of `Pc`, where the lease would have been granted twice (`kvLeases_regrant_false`). -/
+theorem promiseWit_grant_false (γk : KVNames) {Pw Pc P : List EntryModel} {id c' : w64} {ε : Nat}
+    (hcmp : Pw <+: P ∨ P <+: Pw) (hcp : Pc <+: P) (hlen : Pw.length < 2 ^ 64) (h0 : mvcc.LogNoLease γk.log0)
+    (hrv : γk.lm = .revocable) (hnd : (logRevGrantIds γk.lm P).Nodup) (hc : lastIsClaim γk Pc ε)
+    (hnin : id ∉ (kvLeases γk Pc).ids) (hin : id ∈ (kvLeases γk P).ids) (hw : kvClaim γk Pw = c')
+    (hwin : id ∈ (kvLeases γk Pw).ids) (hlt : uint.nat c' < ε) : False := by
+  have hclaim : Pc <+: Pw → False := fun h => by
+    have hm := kvClaim_mono_prefix γk Pc Pw h hlen
+    have h1 := hc.1
+    rw [hw] at hm
+    simp only [uint.Z, uint.nat] at hm h1 hlt
+    omega
+  rcases hcmp with h | h
+  · rcases Nat.le_total Pw.length Pc.length with hl | hl
+    · exact kvLeases_regrant_false γk (List.prefix_of_prefix_length_le h hcp hl) hcp h0 hrv hnd hwin hnin hin
+    · exact hclaim (List.prefix_of_prefix_length_le hcp h hl)
+  · exact hclaim (hcp.trans h)
+
 end pure
 
 theorem kvN_sub_promise : (↑kvN : CoPset) ⊆ (⊤ : CoPset) \ ↑promiseN := by
@@ -162,6 +220,163 @@ theorem hgr_grantArm (γ : ServerRaftNames) (γk : KVNames) (γl : GName) (id : 
   rw [← ht]
   rw [hok] at hle
   exact Rat.le_trans hpr hle
+
+/-! ### The close (#90 pg102, pg101's plan) -/
+
+instance srvWp_timeless (γk : KVNames) (γl : GName) (id : w64) (ε : Nat) :
+    Timeless (srvWp (GF := GF) γk γl id ε) := by
+  unfold srvWp; infer_instance
+
+instance srvWg_timeless (γk : KVNames) (γl : GName) (id : w64) (ε : Nat) (τ0 : Rat) :
+    Timeless (srvWg (GF := GF) γk γl id ε τ0) := by
+  unfold srvWg; infer_instance
+
+instance promoRecK_timeless (γk : KVNames) (c : w64) (τ : Rat) (γl : GName) :
+    Timeless (promoRecK (GF := GF) γk c τ γl) := by
+  unfold promoRecK; infer_instance
+
+/-- (#90 pg102, S9's close; pg101's plan, T-pg101a/b) **`Expired`'s seal makes the revocation's `promisesPastUpTo`**
+(under S3, with leases expiring): `closeOkK_of_seal` at the seal `xs` of the segment `segIdx h ε` (the epoch `ε` at
+least the claim), its premises from `Expired`'s post, the server's pins (`srvWPins`) and the KV invariant:
+- `Hseg`: `renewTok_le_seal`;
+- `Hinc`: a token of another segment gives `Wp` and `Wg` of the lease at `ε` (`renewTok_other_seg`, the pins), which
+  contradict (`srvWp_srvWg_false`, the lengths by `kvInv_rlogLb_len`);
+- `Hgr`: in the promote arm `Wp` against the grant promise's conjunct (`srvWp_grantNl_false`); in the grant arm
+  `hgr_grantArm`;
+- `Hold`: in the promote arm the start pin's `promoStartK` (`epochStart_ws`, `lessorWs_pin`), its record agreeing with
+  the start (`epochStart_rec_agree`: the start's `D` is `γk.lt.D`), the TTL by `ttlRec_ttlK_agree`; in the grant arm no
+  older promise (`promiseWit_grant_false` against `Wg`).
+Then `promisesPastUpTo_mint`, with one later credit. -/
+theorem promisesPast_of_seal (γ : ServerRaftNames) (γk : KVNames) (γl : GName) (id claim : w64) (ε : Nat)
+    (xs : lease.XEntry) (h : List lease.XEntry) (τn : Rat) (hrv : γk.lm = .revocable)
+    (h0 : mvcc.LogNoLease γk.log0) (hS3 : lease.xS3) (hnle : ¬ lease.leasesNoExpiry) (hcε : uint.nat claim ≤ ε)
+    (hE : xs.E ≤ τn) :
+    ⊢ kvInv (GF := GF) γ γk -∗ srvWPins γk γl -∗ lease.lessorRdInv γl -∗ £ 1 -∗ £ 1 -∗ realTimeLbK γk τn -∗
+      lease.sealed γl id ε (lease.segIdx h ε) xs -∗ lease.xhistLb γl id h -∗ lease.ttlRec γl id xs.t -∗
+      (□ ∀ (n' : Nat) (x : lease.XEntry), ⌜n' ≠ lease.segIdx h ε⌝ -∗ lease.renewTok γl id ε n' x -∗
+        |={(⊤ : CoPset) \ ↑promiseN}=> False) -∗
+      (∃ x0 : lease.XEntry, ⌜lease.segFirst h ε = some x0⌝ ∗
+        ((∃ (τs : Rat) (ms D : Int),
+            ⌜x0.kind = .promote ∧ lease.firstInEpoch h ε = some x0 ∧ lease.floorOk τs D xs⌝ ∗
+            □ lease.lessorWp γl id ε ∗ lease.epochStart γl ε τs ms D) ∨
+          (∃ τ0 : Rat, ⌜x0.kind = .grant ∧ τ0 ≤ (x0.a.2 : Rat) ∧
+              (lease.xS3 → sint.Z x0.a.1 + x0.t * 1000000000 ≤ x0.m)⌝ ∗
+            □ lease.lessorWg γl id ε τ0 ∗ lease.ttlRec γl id x0.t))) -∗
+      |={⊤}=> promisesPastUpTo γk id claim := by
+  have hpins : srvWPins (GF := GF) γk γl ⊢ lease.lessorTimePins γl (srvW γk) (srvWp γk) (srvWg γk) ∗
+      lease.lessorTtlPin γl (srvWlt γk) ∗ lease.lessorStartPin γl (srvWls γk) := by
+    rw [srvWPins_revocable γk γl hrv]
+  have hws : srvWls (GF := GF) γk γl ε ⊢ promoStartK γk γl ε := by
+    unfold srvWls
+    split
+    · exact .rfl
+    · contradiction
+  have hwp : lease.lessorTimePins (GF := GF) γl (srvW γk) (srvWp γk) (srvWg γk) ∗ lease.lessorWp γl id ε ⊢
+      ▷ □ srvWp γk γl id ε :=
+    lease.lessorWvAt_pin γl (srvW γk) (srvWp γk) (srvWg γk) 1 [id] ε 0
+  have hwg : ∀ τ0 : Rat, lease.lessorTimePins (GF := GF) γl (srvW γk) (srvWp γk) (srvWg γk) ∗
+      lease.lessorWg γl id ε τ0 ⊢ ▷ □ srvWg γk γl id ε τ0 := fun τ0 =>
+    lease.lessorWvAt_pin γl (srvW γk) (srvWp γk) (srvWg γk) 2 [id] ε τ0
+  iintro #Hkv #Hpins #Hri Hlc Hlc' #Ht #Hsl #Hlb #Htr #Hinc Hx
+  ihave ⟨#Hp, #Htp, #Hsp⟩ := hpins $$ Hpins
+  ihave #Hkv' := Hkv
+  iunfold kvInv at Hkv'
+  icases Hkv' with ⟨-, -, #Hlt, -⟩
+  iunfold leaseTimeInvK at Hlt
+  icases Hlt with ⟨#Hpi, #Hpo, -⟩
+  ihave #Hlen : iprop(□ (∀ P : List EntryModel, monoListLbOwn γk.rlog P -∗
+      |={(⊤ : CoPset) \ ↑promiseN}=> ⌜P.length < 2 ^ 64⌝)) $$ []
+  · imodintro
+    iintro %P #HP
+    imod (kvInv_rlogLb_len γ γk P _ kvN_sub_promise) $$ Hkv HP with %hlP
+    imodintro
+    ipureintro
+    exact hlP
+  ihave #Hseg : iprop(□ ∀ x : lease.XEntry, lease.renewTok γl id ε (lease.segIdx h ε) x -∗
+      |={(⊤ : CoPset) \ ↑promiseN}=> ⌜x.E ≤ xs.E⌝) $$ []
+  · imodintro
+    iintro %x #Htok
+    iapply (lease.renewTok_le_seal γl id ε (lease.segIdx h ε) xs x _ lessorTimeN_sub_promise)
+    iframe Hri Hsl Htok
+  icases Hx with ⟨%x0, %hf, Harm⟩
+  icases Harm with (⟨%τs, %ms, %D, %hpk, #Hwp0, #Hst⟩ | ⟨%τ0', %hgk, #Hwg0, #Htr0⟩)
+  · -- the promote arm: `Wp` at `ε`, and the start pin's promotion record
+    ihave HA := hwp $$ [$Hp $Hwp0]
+    icases HA with >#HA
+    ihave #HA' := HA
+    iunfold srvWp at HA'
+    icases HA' with ⟨#Heo, -⟩
+    imod (lease.epochStart_ws γl ε τs ms D ⊤ (fun _ _ => CoPset.mem_full)) $$ [$Hri $Hst] with HS
+    imod lc_fupd_elim_later (E := ⊤) $$ Hlc' HS with #HS
+    ihave HX : iprop(▷ (∃ k : w64, ∃ τp : Rat, ⌜uint.nat k = ε ∧ τp ≤ τs ∧ D = γk.lt.D⌝ ∗ promoRecK γk k τp γl))
+      $$ []
+    · ihave H2 := lease.lessorWs_pin γl (srvWls γk) ε $$ [$Hsp $HS]
+      inext
+      icases H2 with #H2
+      ihave H3 := hws $$ H2
+      iunfold promoStartK at H3
+      icases H3 with ⟨%k, %τp, %hk, #Hrec, #Hw⟩
+      have hsn : lease.xS3 ∧ ¬ lease.leasesNoExpiry := ⟨hS3, hnle⟩
+      ihave ⟨%τs', %ms', #Her, %hle⟩ := Hw $$ %hsn
+      ihave %hag := lease.epochStart_rec_agree γl ε τs ms D τs' ms' γk.lt.D $$ [$Hst $Her]
+      iexists k, τp
+      iframe Hrec
+      ipureintro
+      exact ⟨hk, hag.1 ▸ hle, hag.2.2⟩
+    icases HX with >HX
+    icases HX with ⟨%k, %τp, %hpr, #Hrec⟩
+    obtain ⟨hk, hτp, hD⟩ := hpr
+    subst hD
+    ihave #Hgr : iprop(□ ∀ τ0 : Rat, ∀ t : w64, id ↪[γk.lt.gs]□ τ0 -∗ ttlK γk id t -∗
+        □ (∀ Pc : List EntryModel, monoListLbOwn γk.rlog Pc -∗
+          ⌜Pc.length < 2 ^ 64 → lastIsClaim γk Pc ε → id ∉ (kvLeases γk Pc).ids⌝) -∗
+        |={(⊤ : CoPset) \ ↑promiseN}=> ⌜promiseUntilK τ0 t ≤ xs.E⌝) $$ []
+    · imodintro
+      iintro %τ0 %t - - #Hnl
+      imod (srvWp_grantNl_false γk γl id ε _) $$ [$HA $Hnl $Hlen] with %hfl
+      exact hfl.elim
+    ihave #Httl : iprop(□ (∀ t : w64, ttlK γk id t -∗ |={(⊤ : CoPset) \ ↑promiseN}=> ⌜xs.t = sint.Z t⌝)) $$ []
+    · imodintro
+      iintro %t #Ht'
+      imod (ttlRec_ttlK_agree γ γk γl id xs.t t _ kvN_sub_promise hrv h0) $$ Hkv Htp Htr Ht' with %he
+      imodintro
+      ipureintro
+      exact he
+    ihave #Hcl := closeOkK_of_seal γk γ γl id claim ε (lease.segIdx h ε) xs τn hcε hE $$ Hpo Heo Hseg Hinc Hgr []
+    · ileft
+      iexists k, τp, τs, γl
+      isplitr
+      · ipureintro; exact ⟨hk, hpk.2.2, hτp⟩
+      isplitr
+      · iexact Hrec
+      iexact Httl
+    imod (promisesPastUpTo_mint γk id claim τn) $$ Hpi Hlc Ht Hcl with #Hpp
+    imodintro
+    iexact Hpp
+  · -- the grant arm: `Wg` at `ε`
+    obtain ⟨hk, hτ, hdl⟩ := hgk
+    ihave HB := hwg τ0' $$ [$Hp $Hwg0]
+    icases HB with >#HB
+    ihave #HB' := HB
+    iunfold srvWg at HB'
+    icases HB' with ⟨#Heo, ⟨%P, %Pc, #HP, %hP⟩, -⟩
+    ihave #Hgr := hgr_grantArm γ γk γl id ε h xs x0 τ0' hrv h0 hS3 hf hk hτ hdl $$ Hkv Hpins Hri Hlb Hsl Hwg0 Htr0
+    ihave #Hno : iprop(□ ∀ c' : w64, ⌜uint.nat c' < ε⌝ -∗ promiseWitK γk id c' -∗
+        |={(⊤ : CoPset) \ ↑promiseN}=> False) $$ []
+    · imodintro
+      iintro %c' %hlt #Hw
+      iunfold promiseWitK at Hw
+      icases Hw with ⟨%Pw, #HPw, %hPw⟩
+      ihave %Hc := mono_list_lb_valid γk.rlog Pw P $$ HPw HP
+      imod Hlen $$ %Pw HPw with %hlw
+      obtain ⟨-, hcp, hc, hnin, hin, hnd⟩ := hP
+      exact (promiseWit_grant_false γk Hc hcp hlw h0 hrv hnd hc hnin hin hPw.1 hPw.2.1 hlt).elim
+    ihave #Hcl := closeOkK_of_seal γk γ γl id claim ε (lease.segIdx h ε) xs τn hcε hE $$ Hpo Heo Hseg Hinc Hgr []
+    · iright
+      iexact Hno
+    imod (promisesPastUpTo_mint γk id claim τn) $$ Hpi Hlc Ht Hcl with #Hpp
+    imodintro
+    iexact Hpp
 
 end srv
 
