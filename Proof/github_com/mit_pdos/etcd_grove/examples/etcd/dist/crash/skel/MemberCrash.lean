@@ -99,24 +99,41 @@ abbrev dataStoreR_crash.spec (γd : GName) (DS tokD : IProp GF) (RestD : DA → 
         ⌜C <+: C' ∧ MOk C' (K.αd dcur) A ∧ Perennial.EtcdGrove.Skel.Model.dataAbsCrash K.P (K.αd dcur) (K.αd d')⌝ ∗
         RestD d'
 
+/-- **The WAL's keep's crash law** (K3; I-R, I-W, I-S). `WK` is what a running generation keeps of its WAL: before
+`Open`'s handover the closed WAL at rest, after it the live representation (`walLiveInv`, whose crash law
+`walLive_crash.spec` is this one's main case). It gives a created WAL state `w` with K1's slice and its receipts, its
+crash `w'`, the next generation's at-rest representation (`RestW w'`) and raft's crashed state (`Proto w'`). -/
+abbrev walKeep_crash.spec (γa : GName) (WK tokW : IProp GF) (RestW Proto : WalAbs → IProp GF) : Prop :=
+  ⊢ WK -∗ tokW -∗ crashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗
+      ∃ (w w' : WalAbs) (C : List K.P.Ent) (A : List Nat),
+        ⌜K.αw w ≠ .none ∧ WOk C (K.αw w) A ∧ Perennial.EtcdGrove.Skel.Model.walAbsCrashG (K.αw w) (K.αw w')⌝ ∗
+        K.Clb C ∗ rcpts (snapAvailR (GF := GF) γa) A ∗ RestW w' ∗ Proto w'
+
+/-- The live representation's crash law is a keep's. -/
+theorem walKeep_of_live (γa : GName) (Nw : Namespace) (γw : GName) (RaftD : WalAbs → IProp GF) (tokW : IProp GF)
+    (RestW Proto : WalAbs → IProp GF)
+    (h : walLive_crash.spec K.P K.αw K.Clb (snapAvailR (GF := GF) γa) Nw γw RaftD tokW RestW Proto) :
+    walKeep_crash.spec K γa (walLiveInv K.P K.αw K.Clb (snapAvailR (GF := GF) γa) Nw γw RaftD tokW) tokW RestW Proto :=
+  h
+
 /-- **A created member's crash** (the facade's law (3), component level; I-R, I-W, I-B, I-S, I-F). From the member
-invariant (arm `R`; the handler's token `γt` and a receipt), the WAL's live representation and the data store with
+invariant (arm `R`; the handler's token `γt` and a receipt), the WAL's keep (`walKeep_crash.spec`) and the data store with
 their tokens, and `crashed`: the next generation's at-rest WAL and data `w'`, `d'`, a committed bound `C` at which
 K1's crashed node `⟨C, αw w', αd d', none⟩` is `NodeInv` (so `recover_ok` applies), raft's crashed state `Proto w'`,
 and raft's part of arm `R` (`memberRaftU` if `StartNode` had not run: the crash keeps `raftState … init`). Uses K1's
 `NodeInv_of_slices_crash`, `MOk_prefix`, `WOk_prefix`, `WOk_sup`, `MOk_sub`, `IF_unborn`. -/
 theorem member_crash (hcmp : Clb_cmp.law K.P K.Clb) (RH WH : IProp GF) (cl : Cluster) (id : w64)
-    (γw γd γc γt γa : GName) (k : Nat) (Nw : Namespace) (RaftD : WalAbs → IProp GF) (tokW : IProp GF)
+    (γw γd γc γt γa : GName) (k : Nat) (WK tokW : IProp GF)
     (RestW : WalAbs → IProp GF) (Proto : WalAbs → IProp GF) (DS tokD : IProp GF) (RestD : DA → IProp GF)
-    [hDS : Persistent DS]
-    (hW : walLive_crash.spec K.P K.αw K.Clb (snapAvailR (GF := GF) γa) Nw γw RaftD tokW RestW Proto)
+    [hDS : Persistent DS] [hWK : Persistent WK]
+    (hW : walKeep_crash.spec K γa WK tokW RestW Proto)
     (hD : dataStoreR_crash.spec K γd DS tokD RestD) :
     ⊢ memberInvU (GF := GF) K RH WH cl id γw γd γc γt γa -∗ snapAvailR γa k -∗
-      walLiveInv K.P K.αw K.Clb (snapAvailR (GF := GF) γa) Nw γw RaftD tokW -∗ DS -∗
+      WK -∗ DS -∗
       token (GF := GF) γt -∗ tokW -∗ tokD -∗ crashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗
       ∃ (w' : WalAbs) (d' : DA) (C : List K.P.Ent),
-        ⌜NodeInv K.P ⟨C, K.αw w', K.αd d', none⟩⌝ ∗ K.Clb C ∗ RestW w' ∗ RestD d' ∗ Proto w' ∗
-        ▷ (memberRaftU cl id ∨ RH) := by
+        ⌜NodeInv K.P ⟨C, K.αw w', K.αd d', none⟩ ∧ (K.αd d').ren = none⌝ ∗ K.Clb C ∗ RestW w' ∗ RestD d' ∗
+        Proto w' ∗ ▷ (memberRaftU cl id ∨ RH) := by
   iintro #Hm #Hk #Hw #Hds Ht HtW HtD #Hcr
   unfold memberInvU
   imod inv_acc (show (↑memberUN : CoPset) ⊆ ⊤ from CoPset.subseteq_top) $$ Hm with ⟨Hi, Hclose⟩
@@ -153,7 +170,8 @@ theorem member_crash (hcmp : Clb_cmp.law K.P K.Clb) (RH WH : IProp GF) (cl : Clu
   imodintro
   iexists w', d', C
   iframe HC HRw HRd HP Hr
-  ipureintro; exact hinv
+  ipureintro
+  exact ⟨hinv, (Perennial.EtcdGrove.Skel.Model.crash_rest (n := ⟨C, K.αw w, K.αd dcur, none⟩) hdc).2⟩
 
 /-! ## The restart's entry -/
 
