@@ -37155,7 +37155,8 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
 - **Status:** stopped (pg90) before any Lean edit; `lease-promise-ghost/2026-12-10` at `786a4981ce` plus this notes commit.
 - **Decision:** APPROVED by E (#84 7618348204): U1-U3 as proposed; U4 = (a), the exclusive "grant once" pin `Wo` (one per
   `.grant` history entry, held by the lessor's history, taken by `Grant.spec`; the server's `Wo` is an exclusive element of a
-  new `KVNames.lt` field map, minted once per id at the revocable grant's commit).
+  new `KVNames.lt` field map, minted once per id at the revocable grant's commit). **U4 (a) WITHDRAWN** (pg92: the server cannot supply one `Wo` per
+  lessor; E ruled pg92's (c) instead, #84 7619087354).
 
 ## 2026-12-11 pg92 (S9): U4 (a) as approved cannot be supplied by the server (one token per id for the cluster, one `Grant` per id per lessor); stopped before any Lean edit
 
@@ -37201,5 +37202,51 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   pg58: `promote_finishQ`, `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`, `ApplyLeasePrimary`,
   `srvLessorEpoch`'s primary arm).
 - **Status:** stopped (pg92) before any Lean edit; `lease-promise-ghost/2026-12-10` at `f472ce78ad` plus this notes commit.
+  No `TopLevelRobustness` statement, `Link` hypothesis or axiom text touched.
+- **Decision:** RULED by E (#84 7619087354): **(c)**, no new pin (the lessor's own `id ∉ U`, tied to its `.grant`
+  entries under `le.mu`, exported as a lease API law for `hinc`; `Grant.spec` unchanged). U4 (a) withdrawn (ledger pg90).
+  (pg93: the law's mode premise has no supplier on the revoke path; ledger pg93.)
+
+## 2026-12-11 pg93 (S9): (c)'s law as sketched needs the lessor's mode, which the revoke path does not have; a mode-free law proposed (stopped before any Lean edit)
+
+- **Spec:** ledger pg92 (c), ruled by E (#84 7619087354): the lessor's invariant adds "an id with a `.grant` history entry
+  is in `U`" (under `le.mu`), so a history has at most one `.grant` per id; `Grant.spec`'s existing `id ∉ U` pre reused,
+  no pre or post changed; exported as a law of the lease API for `closeOkK_of_seal`'s `hinc`. pg92's sketch of the law
+  takes `lessorRevocable γl` (the clause gives "at most one `.grant`" only in the revocable mode: the monotone arm of
+  `Grant.spec`'s pre, `lessorModeIs γl true`, gives no `id ∉ U`). The brief's first check: the revoke path sees the
+  pinned mode (`InvRest.lean:888-892`).
+- **Defect (the check fails).** The pinned mode is `srvGrantable E`'s `lessorModeIs (mvccLeases E.γ) (decide (E.lm =
+  .mono))` (`InvRest.lean:890-892`), as are `srvSnapRO`'s (`SnapRO.lean:508`) and `LeaseApi.lean:150`'s: all at the
+  apply environment's lessor name `mvccLeases E.γ`, all held on the apply side (`srvRest`, `applySnapshot`).
+  `revokeExpiredLease.spec`'s pre (`Spec/.../EtcdServer__revokeExpiredLease.lean:50-55`) names no mode: `lessorOk ρ.kv lg
+  on l` (`InvApplier.lean:827`: its `∃ lp γl, lessorInv lp γl ∗ lessorRdPool γl`), `isServerReqM` (`srvReqFieldsAtM`,
+  `ReqOn.lean:588`: no lessor field), `srvLeaseClaimInv` → `claimMineTie γk s m` (`InvLeasePrimary.lean:111-114`:
+  `lessorInv lp γl ∗ lessorRdPool γl ∗ epochLb γl _ ∗ srvWPins γk γl`, at the tie's own `γl`: its docstring, "nothing
+  maps a lessor's location to one name"), and `srvWPins` (`LeaseTimeGhost.lean:919`: `srvW`/`srvWp`/`srvWg`/`srvWlt`/
+  `srvWls`, KV facts and `ε ↪[γk.lt.eo]□ some γl`, no mode). The pre's `srvRevokesLeases E ρ` is `ρ.rd.kv.lm =
+  .revocable`, the KV names' mode, not the lessor's. So a law premised on `lessorRevocable γl` has no supplier at the
+  close (`revokeExpiredLease.lean:213`).
+- **Evidence a mode-free law holds (no pre or post changed, `Grant.spec` unchanged).** A `.grant` entry is appended only
+  in `Grant`'s success branch (`lessor__Grant.lean:335`, `lessorTimeMuT_grant`), at `M !! id = none` (`id ∉ L`, `hnot`,
+  `:169`), where the lessor's reader history appends a snapshot with `id` live. The reader history's `histOnce`
+  (`InvLessor.lean:624`, unconditional, `lessorRdBody`'s) then refutes a second `.grant` of `id`: `id` live at the first
+  grant's snapshot `i`, not live at the last snapshot `j ≥ i` (the map `M`), live at the new one `j + 1`. Equivalently
+  "in `U`" at both modes: revocable by `Grant.spec`'s `id ∉ U`, monotone by `ever_live_mono` (`LessorHist.lean:708`,
+  `U ⊆ L`) and `id ∉ L`. Either way the lessor's proofs need no mode, and neither does the law.
+- **Proposed texts (decision pending; none written):**
+  - (c′, recommended) (c) without the mode. Internal: `xhistOk`'s per-entry list adds the persistent `(if x.kind =
+    .grant then ∃ (i : Nat) (σ : LSnap), lessorAt γl i σ ∗ ⌜(σ.1.lookup id).isSome⌝ else True)` (or the approved "in
+    `U`" clause, proved at both modes as above). The lease API law, no mode premise: `lessorRdInv γl ∗ renewTok γl id ε
+    n x ∗ renewTok γl id ε' n' x' ∗ ⌜x.kind = .grant ∧ x'.kind = .grant⌝ ⊢ |={E}=> ⌜ε = ε' ∧ n = n' ∧ x = x'⌝` (two
+    `.grant` entries of one history are one entry), stated in the lease package (`LessorTimeTie.lean`, beside
+    `renewTok_le_seal`), exported through the importable list. `hinc`'s grant/grant pair then refutes; the promote/grant
+    pair stays the server's (comparable `lastIsClaim` prefixes, pg90).
+  - (c″) The mode to the revoke path: `claimMineTie` adds `lease.lessorModeIs γl (decide (γk.lm = .mono))`, supplied at
+    `leasePromote`'s store of the claim from `srvGrantable`, which needs the tie's `γl` identified with `mvccLeases E.γ`
+    (no fact does today). A server defs text; larger; not recommended.
+- **¬leasesNoExpiry consumers:** unchanged from pg83 (S9's close is the first that discharges the guard; pass-throughs from
+  pg58: `promote_finishQ`, `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`, `ApplyLeasePrimary`,
+  `srvLessorEpoch`'s primary arm); `promoStartK`'s guard is pg82's T2 text (U3 keeps it), no consumer yet.
+- **Status:** stopped (pg93) before any Lean edit; `lease-promise-ghost/2026-12-10` at `c70f69aefb` plus this notes commit.
   No `TopLevelRobustness` statement, `Link` hypothesis or axiom text touched.
 - **Decision:** pending (E).

@@ -5171,3 +5171,25 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   `srvLessorEpoch`'s primary arm); `promoStartK`'s guard is pg82's T2 text (U3 keeps it), no consumer yet.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no new `sorry`; the temporary one
   at `lessor__Promote.lean` off.
+
+## pg93 (2026-12-11, promise ghost session 93: (c) stopped at its first check; the revoke path has no lessor mode, ledger pg93 (pending))
+
+- **Read:** pg90-pg92; ledger pg90, pg92. Recorded E's ruling on pg92 (#84 7619087354: (c), no new pin) in ledger pg92's
+  decision line, and U4 (a) withdrawn in ledger pg90's.
+- **Stopped (the brief's first check):** the revoke path does not see the pinned mode. `srvGrantable`'s `lessorModeIs`
+  (`InvRest.lean:890-892`), `srvSnapRO`'s and `LeaseApi.lean:150`'s are at `mvccLeases E.γ`, on the apply side;
+  `revokeExpiredLease`'s pre and the claim tie (`claimMineTie`: `lessorInv`, `lessorRdPool`, `epochLb`, `srvWPins` at the
+  tie's own `γl`) name none, and `srvRevokesLeases` is the KV names' mode. So the law as pg92 sketched it (premise
+  `lessorRevocable γl`) has no supplier at the close.
+- **Ledger pg93 (pending):** (c′, recommended) the same clause and law without the mode: a `.grant` is appended only in
+  `Grant`'s success branch (`id` not in the map), and `histOnce` (unconditional) refutes a second one (or "in `U`" at both
+  modes: `id ∉ U` revocable, `ever_live_mono` monotone); law `lessorRdInv γl ∗ renewTok … x ∗ renewTok … x' ∗ ⌜both
+  .grant⌝ ⊢ |={E}=> ⌜same entry⌝`. (c″) `claimMineTie` carries the mode (needs the tie's `γl` = `mvccLeases E.γ`).
+- **Not started (all wait on pg93):** the clause and law, pg90's small pieces, `hgr`, `hinc`, `D`, the revoke path,
+  `promisesPastUpTo_mint`. The `sorry` at `revokeExpiredLease.lean:213` stays.
+- **Builds:** none (no Lean edit); the tree is `c70f69aefb`'s Lean (green). No WIP branch created.
+- **¬leasesNoExpiry consumers:** unchanged from pg83 (S9's close is the first that discharges the guard; pass-throughs from
+  pg58: `promote_finishQ`, `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`, `ApplyLeasePrimary`,
+  `srvLessorEpoch`'s primary arm); `promoStartK`'s guard is pg82's T2 text (U3 keeps it), no consumer yet.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no new `sorry`; the temporary one
+  at `lessor__Promote.lean` off.
