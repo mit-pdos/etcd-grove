@@ -332,6 +332,115 @@ theorem dataProbeLendDU (c : DataNU) (g : DataGU) (γd : GName) (jd : Ino) (cd0 
 
 end iris
 
+section wp
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] [go.BasicIntoValInj]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable [fu_sem : go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions]
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
+
+/-- **`TouchDirAll(cfg.Logger, cfg.DataDir)` on code's side at a first start's row `x`** (`dataCodeFxU`; D4, the
+dataDirs arm): `TouchDirAll.spec` at `.dir jd` (the data directory exists: code's path to the root `jd`), its probe on
+the claim of `jd` holding `.touch` under the store's lend (`dataProbeLendDU`), the leftover probe file read at the
+claim's current entries (its coherence). On both arms (`fileutil.go:61, :84` errors; batch 3's error arm) code's
+side comes back at the row whose claim is at the call's last history, `.touch` nothing or the probe file; the row's
+naming tie read from the body after the call. `hOs`: the store's persistent part gives `osInv ∗ osAboveInv`
+(F-D4-4, accepted; a premise until the body lands). -/
+theorem dataU.touchData_first (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
+    (c : DataNU) (hOs : ∀ g γd, dataStoreInvU (GF := GF) c g γd ⊢ osInv ∗ osAboveInv)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdd : c.dd = cfg.DataDir')
+    (g : DataGU) (γd : GName) (x : Ino × DirCl × DataSub × backend.Data) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ zapLoggerOk cfg.Logger' ∗
+        dataStoreInvU c g γd ∗ dataCodeFxU c g x }}
+      (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll)) (Val #cfg.Logger'))
+        (Val #cfg.DataDir'))
+    {{ (err : GoInterface), RET #err; (⌜err = GoInterface.nil⌝ ∨ ⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err) ∗
+        ∃ x' : Ino × DirCl × DataSub × backend.Data, dataCodeFxU c g x' }} := by
+  iintro %Φ ⟨#Hpkg, #Hlg, #Hs, Hc⟩ HΦ
+  ihave HO := hOs g γd $$ Hs
+  icases HO with ⟨#Hos, #Hab⟩
+  ihave #Hs' := Hs
+  iunfold dataStoreInvU at Hs'
+  icases Hs' with ⟨-, #HH, -, %hfs⟩
+  iunfold dataHU at HH
+  icases HH with ⟨#Hsi, -⟩
+  obtain ⟨jx, cd, ms, Dd⟩ := x
+  iunfold dataCodeFxU at Hc
+  icases Hc with ⟨%jd, %Jv, %iv, Hvw, Hp, Hcp, Hk, %hx, Hnc0, Hdr, Hrc, Hdbc, HtD, HtM⟩
+  obtain ⟨hjd, hmt⟩ := hx
+  dsimp only at hjd hmt
+  subst jx
+  iunfold dataRowC at Hrc
+  icases Hrc with ⟨Hcd, Hms⟩
+  have hlen' : c.dd.length < 2 ^ 60 := by have := hfs.2.1; omega
+  rw [← hdd]
+  icases (DirCl.own_touch (GF := GF) jd (1 : Qp).half cd).1 $$ Hcd with ⟨Hn, Hrest⟩
+  imod Fs.osNames_histCoh g.R jd cd.touchN _ cd.touchH CoPset.subseteq_top $$ Hsi Hn with ⟨Hn, %hcoh⟩
+  have hv : cd.val jd (fun _ => True) go!".touch" = cd.touchH.cur !! go!".touch" := by
+    rw [DirCl.val_touch]
+    exact hcoh.2 (fun _ => True) (fun _ _ => trivial) go!".touch" (DirCl.touchN_mem cd)
+  dsimp only
+  rw [hv]
+  ihave #HL := dataProbeLendDU (GF := GF) c g γd jd cd ms Dd Jv iv $$ Hs
+  imod (Fs.osLogLb_0 (L := hG.goose_localGS)) with #Hlb0
+  have hT1 := hT cfg.Logger' g.R c.dd (.dir jd 0) (DFrac.own 1) 1 cd.touchN (1 : Qp).half (1 : Qp).half cd.touchH
+    (dataLdDU g jd cd ms Dd Jv iv) (fun _ _ => iprop(True)) hlen' (Qp.half_add_half 1) (DirCl.touchN_mem cd)
+  simp only [TouchAt.ino, TouchAt.base] at hT1
+  iapply wp_ncfupd_post _ _ rfl
+  wp_apply hT1 $$ [Hp Hcp Hn Hdr Hvw HtD] as %terr ⟨#Hfe, Hp, Hcp, %h', Hn, HLd, Htd', %hpo, -⟩
+  · iframe Hp Hcp Hn HtD
+    iframe #
+    iunfold dataLdDU
+    rw [DirCl.setTouch_touchH]
+    iframe Hdr Hvw
+  iintro Hnc
+  imod Fs.osNames_histCoh g.R jd cd.touchN _ h' CoPset.subseteq_top $$ Hsi Hn with ⟨Hn, %hcoh'⟩
+  have hv' : (cd.setTouch h').val jd (fun _ => True) go!".touch" = h'.cur !! go!".touch" := by
+    rw [DirCl.setTouch_val_touch]
+    exact hcoh'.2 (fun _ => True) (fun _ _ => trivial) go!".touch" (DirCl.touchN_mem cd)
+  iunfold dataLdDU at HLd
+  icases HLd with ⟨Hdr, Hvw⟩
+  -- the row's naming tie, read from the body (the lend kept it at each step)
+  imod dataFirstAccDU (GF := GF) c g γd ⊤ CoPset.subseteq_top Jv iv
+    ((jd, cd.setTouch h', ms, Dd) : Ino × DirCl × DataSub × backend.Data) $$ Hs Hnc Hvw Hdr with
+    ⟨Hnc, Hvw, Hdr, %blank, %n, %a, %hp, Hcd2, Hdr2, Hback⟩
+  imod Hback $$ %(cd.setTouch h') %hp Hcd2 Hdr2 with -
+  have hmt' : dataMsTie jd (cd.setTouch h') ms := hp.2.2.1
+  ihave Hcd := (DirCl.own_setTouch (GF := GF) jd (1 : Qp).half cd h').2 $$ [Hn Hrest]
+  · iframe Hn Hrest
+  imodintro
+  iframe Hnc
+  iapply HΦ
+  isplitl []
+  · cases terr with
+    | ok e =>
+      iright
+      isplitr
+      · ipureintro; intro hc; cases hc
+      iapply fmtErrorOkOrNil_ne _ (by intro hc; cases hc) $$ Hfe
+    | nil =>
+      ileft; ipureintro; rfl
+  iexists ((jd, cd.setTouch h', ms, Dd) : Ino × DirCl × DataSub × backend.Data)
+  iunfold dataCodeFxU
+  iexists jd, Jv, iv
+  iframe Hvw Hp Hcp Hk Hdr Hdbc HtM
+  isplitr
+  · ipureintro; exact ⟨rfl, hmt'⟩
+  isplitl [Hnc0]
+  · icases Hnc0 with ⟨%nc, Hlb, %hjs⟩
+    iexists nc
+    iframe Hlb
+    ipureintro; exact hjs
+  isplitl [Hcd Hms]
+  · iunfold dataRowC
+    iframe Hcd Hms
+  dsimp only
+  rw [hv']
+  iexact Htd'
+
+end wp
+
 end Skel
 end etcd_dist
 end EtcdGrove
