@@ -4626,3 +4626,38 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   primary arm). The first consumer stays S9's.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` (the temporary one
   at `lessor__Promote.lean` off).
+
+## pg76 (2026-12-11, promise ghost session 76: S8c's `ttlTie γl` step and `Renew`'s record)
+
+- **Read:** pg53, pg65, pg66, pg75; ledger pg53 ((B), approved). No new text needed (no ledger entry).
+- **Done (pg53 (B), exact):**
+  - `InvLessor.lean`: `lessorPinT` moved to the first `defsHF` section; `ttlRec` before `ttlTie`; `ttlTie γl σ`'s
+    per-lease conjunct `∃ t, ⌜σ.2.2.lookup id = some t⌝ ∗ lsF go!"ttl" l ↦□ t ∗ ttlRec γl id (sint.Z t)`;
+    `lessorRdBody γl γr` (`lessorRdInv` unchanged in its arguments). `ttlTie` is no longer timeless: `ttlTieH` (the old
+    content, timeless), `ttlTie_heap`, `ttlTies_heap` (`▷` ties to `▷` heap parts) for the openings that read the
+    `ttl` fields (`leaseLiveFrom_ttl`, `lessorAt_empty`, `LessorHist`'s `leaseTTLAt_ge_req`, `LeasePrimaryOpsB`'s
+    `leaseLiveFrom_ttlPts`); the pass-through openings keep the ties under the later (`#Htie`, closed by `inext`).
+    `ttlTie_sub`/`_dom`/`_insert` take `γl` (`_insert` the record).
+  - `LessorLemmas.lean`: `ties_last`/`ties_snoc` under the later, `ttlTie_insertL`; `grant_hist`/`closers_grant` take
+    the new lease's `ttlRec`; `lessor_ttlRec` (a lease of the current map has its record, under the readers' later).
+  - `Grant`: the record from `#HttlW` (`⟨hid0, httl, hnot⟩` and the `minLeaseTTL` cell).
+  - `NewLessor`: `lessor_rd_alloc` returns the readers' invariant as a wand `∀ γl E, □ [∗list] ttlRec … -∗ |={E}=> inv
+    lessorRdN (lessorRdBody γl γr)`; `newLessor_alloc_at`/`newLessor_alloc` take `NewLessor.spec`'s `Wt` wand and
+    apply it after `γl`'s key pins `γr` (inside the slot, mask `⊤ \ ↑lessorSlotN`), the records by `ttlRec_of_pin`;
+    `recSnap_ttlTie`/`recSnap_rdBody` take `γl` and the records.
+  - `Recover`: `closers_recover` takes `□ (∀ p, ⌜p ∈ xs⌝ -∗ ttlRec γl p.1.1 (sint.Z (grantTTL mt p.1.2.1)))`, which
+    `lessor__Recover` builds from `#HTtl` and the cell; `recover_hist` takes `ttlTie γl σ'`.
+  - `lease.lessor.Renew.spec`'s nil arm: `+ lease.ttlRec γl id (sint.Z ttl)` inside `⌜xS3⌝ -∗ ∃ …` (pg53 (B), exact);
+    the proof takes `▷ ttlRec` from `lessor_ttlRec` and strips it with `renew_mintPost`'s credit. Its consumer
+    (`leaseRenewAsPrimary`) drops the arm as before.
+- **Builds:** VM narrow green (`tmp/pg44/pg76-n6.log`; red on the way: `bigSepL_mono`'s implicit binders,
+  `sep_mono_right`, `HttlRs`'s `∀ p`, `bigSepL_sep_eqv`'s framing, the slot's mask); the cone against `eb6fcbd715`
+  (`tmp/pg44/pg76-c1.log`, 230 leaves, the temporary `sorry` toggled on for the build and off after): green;
+  `etc/tier-check.py --check` ok (191 known).
+- **Next:** the grant commit step (`gsInvK`'s stamp at `τ0`, the token to `LeaseGrant`'s post), `LeaseGrant.spec`;
+  `leaseRenewAsPrimary`'s mint. Re-check the 21 `ttlTie` rows against lean at landing (ledger pg65).
+- **¬leasesNoExpiry consumers:** unchanged from pg58 (none discharges the guard; pass-throughs `promote_finishQ`,
+  `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`, `ApplyLeasePrimary`, `srvLessorEpoch`'s
+  primary arm). The first consumer stays S9's.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` (the temporary one
+  at `lessor__Promote.lean` off).
