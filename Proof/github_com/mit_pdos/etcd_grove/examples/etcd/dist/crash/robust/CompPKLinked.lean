@@ -148,10 +148,10 @@ theorem I_comp_lawsPK1 (Wc : WalA etcdDistGF → GName → GName → GName → G
     (hCL : compCrashLent.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i)
       (compPK (memberClD c d boot) cl (compWalAOf (memberCfgD d i).DataDir') (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK
         SW SW'))
-    -- TEMPORARY (#92 P10 swap T5, 7616046560): `Start` at a lent start mode, to be discharged by `wp_StartL`
-    -- (`StartLentLinked.lean`); the component's laws build at any mode (`newServerR.law`/`newServerF.law` at `Pm := True`)
-    (hStartL_tmp : ∀ (L : GooseLocalGS etcdDistGF) (Ls : SrvLent etcdDistGF),
-      EtcdServer.Start.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (some Ls) srvStopLeft) :
+    -- (#92 P10 swap T5) `Start` at every start mode (`I_comp_laws`' `hStart`): `I_comp_lawsPK2` passes
+    -- `EtcdServer.wp_Start` at `none` and, until `wp_StartL` (`StartLentLinked.lean`), the TEMPORARY `hStartL_tmp`
+    (hStart : ∀ (L : GooseLocalGS etcdDistGF) (lent : Option (SrvLent etcdDistGF)),
+      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; EtcdServer.Start.spec (GF := etcdDistGF) lent srvStopLeft) :
     MemberDiskI.Laws
       (I_compD c d boot i
         (compPK (memberClD c d boot) cl (compWalAOf (memberCfgD d i).DataDir') (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK
@@ -164,7 +164,7 @@ theorem I_comp_lawsPK1 (Wc : WalA etcdDistGF → GName → GName → GName → G
     (compWalA_first_holds (memberClD c d boot) cl (memberIdD d i) (memberCfgD d i) rows Bt BtF srvK SW SW')
     (fun L => bootMarshal_of_spec (hG := ⟨G, atCtx L⟩)
       (proto.wp_MarshalBootConfChange (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) _ _ _ hok.2.2.wire)
-    hPC mvcc.api.mvccApi_names_nonempty_law_holds hKP hBF hCL hStartL_tmp
+    hPC mvcc.api.mvccApi_names_nonempty_law_holds hKP hBF hCL hStart
 
 end compPK1
 

@@ -758,7 +758,8 @@ theorem I_slot_laws (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (
   restCrash := I_slot_restCrash c d boot i KeepB KeepBc hcrash
   -- (#92 P10 swap T5) today's slot builds at the plain mode: `Start` at it is `EtcdServer.wp_Start`
   newServer := ⟨(· = none), I_slot_newServer c d boot i KeepB KeepBc hok.1 hok.2.1 Hd Hcls hok.2.2 Henv Hfips hb hNSF
-    hNSC hBK hCrashC, fun _ => EtcdServer.Start.spec_atNone EtcdServer.wp_Start⟩
+    hNSC hBK hCrashC,
+    fun L => letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; EtcdServer.Start.spec_atNone EtcdServer.wp_Start⟩
 
 end laws
 

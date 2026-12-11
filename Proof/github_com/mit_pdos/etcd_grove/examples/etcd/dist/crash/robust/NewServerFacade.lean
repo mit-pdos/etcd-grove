@@ -144,7 +144,7 @@ structure MemberDiskI.Laws [GoGlobalContext] [lctx : GoLocalContext] [sem : go.S
   restCrash : MemberDiskI.restCrash.law I (memberClD c d bl) etcdCQ
   newServer : ∃ Pm : Option (SrvLent etcdDistGF) → Prop, MemberDiskI.newServer.law I c d bl i Pm ∧
     ∀ (L : GooseLocalGS etcdDistGF) (lent : Option (SrvLent etcdDistGF)), Pm lent →
-      EtcdServer.Start.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) lent srvStopLeft
+      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; EtcdServer.Start.spec (GF := etcdDistGF) lent srvStopLeft
 
 end laws
 

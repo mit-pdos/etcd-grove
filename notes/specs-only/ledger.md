@@ -32776,9 +32776,11 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   `Pm := True` laws): `I_slot_laws` gives it at `(· = none)` with `EtcdServer.wp_Start` (`Start.spec_atNone`), `I_comp_laws`
   at `fun _ => True`; ThmA (`member_crash_boot_R`, `etcdBootCOff_R`), the boot-only results and `etcdBootCOff_viaSlot`
   read the field and keep their statements. No axiom reaches any of these (`Serve_dist.wp_proof` is at the plain
-  `memberUpL`, unchanged). The component's laws take the lent `Start` as the **temporary** hypothesis `hStartL_tmp : ∀ L
-  Ls, Start.spec (hG := ⟨G, atCtx L⟩) (some Ls) srvStopLeft` (`I_comp_laws`, `I_comp_lawsPK`, `I_comp_lawsPK1`,
-  `I_comp_lawsPK2`, and `etcdBootCOff_comp`, the WIP component linking, which is not theorem A), to be discharged by
+  `memberUpL`, unchanged). The component's laws take `Start` at every mode as a callee spec (`hStart : ∀ L lent,
+  Start.spec lent srvStopLeft`: `I_comp_laws`, `I_comp_lawsPK`, `I_comp_lawsPK1`; defs and proof modules cannot name the
+  linked `wp_Start`); the linking `I_comp_lawsPK2` builds it from `EtcdServer.wp_Start` at `none` and the lent `Start` as
+  the **temporary** hypothesis `hStartL_tmp : ∀ L Ls, Start.spec (hG := ⟨G, atCtx L⟩) (some Ls) srvStopLeft`
+  (`I_comp_lawsPK2` and `etcdBootCOff_comp`, the WIP component linking, which is not theorem A), to be discharged by
   `wp_StartL` (`StartLentLinked.lean`, another helper; its link: applyAll's crash arms, `specSnapM (some L)` and
   `specBatch (some L)` at the store's `L.Rm`): `notes/hsc-laws.md`. E's landing condition (7615999357): the swap lands
   with `wp_StartL` or after it.

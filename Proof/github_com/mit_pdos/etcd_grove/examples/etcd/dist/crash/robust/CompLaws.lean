@@ -1519,10 +1519,11 @@ theorem I_comp_laws (Wc : WalA etcdDistGF → GName → GName → GName → GNam
     (hBF : ∀ L0 : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L0⟩;
       letI : CrashGS etcdDistGF := (atCtx L0).goose_crashGS; raftBootFixC.law (GF := etcdDistGF))
     (hCL : compCrashLent.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i) P)
-    -- TEMPORARY (#92 P10 swap T5, 7616046560): `Start` at a lent start mode, to be discharged by `wp_StartL`
-    -- (`StartLentLinked.lean`); the component's laws build at any mode (`newServerR.law`/`newServerF.law` at `Pm := True`)
-    (hStartL_tmp : ∀ (L : GooseLocalGS etcdDistGF) (Ls : SrvLent etcdDistGF),
-      EtcdServer.Start.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (some Ls) srvStopLeft) :
+    -- (#92 P10 swap T5) `Start` at every start mode (the component's laws build at any: `newServerR.law`/
+    -- `newServerF.law` at `Pm := True`); the linking module passes `EtcdServer.wp_Start` at `none` and, until
+    -- `wp_StartL` (`StartLentLinked.lean`), its TEMPORARY `hStartL_tmp` at `some _` (`I_comp_lawsPK1`)
+    (hStart : ∀ (L : GooseLocalGS etcdDistGF) (lent : Option (SrvLent etcdDistGF)),
+      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; EtcdServer.Start.spec (GF := etcdDistGF) lent srvStopLeft) :
     MemberDiskI.Laws (I_compD c d boot i P) c d boot i where
   first := I_comp_first c d boot i P Hd Hauth Hrb hWAF
   boot := I_comp_boot Wc Dc c d boot i P hW hD hM hok.1 hm hMF hPC hnn
@@ -1530,7 +1531,7 @@ theorem I_comp_laws (Wc : WalA etcdDistGF → GName → GName → GName → GNam
     hBF hCL
   restCrash := I_comp_restCrash c d boot i P hWA (Nat.le_trans Hrb (by unfold etcdSteps; decide))
   newServer := ⟨fun _ => True, I_comp_newServer Wc Dc c d boot i P hNS hNSF,
-    fun L => EtcdServer.Start.spec_atAll EtcdServer.wp_Start (hStartL_tmp L)⟩
+    fun L lent _ => hStart L lent⟩
 
 end laws
 
