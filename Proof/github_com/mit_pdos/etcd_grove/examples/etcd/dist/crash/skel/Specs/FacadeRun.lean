@@ -69,7 +69,7 @@ abbrev facadeRows.law (γ : SrvRaft) (id : w64) (γsd : GName) : Prop := γ.snap
 prefix invariant from the data store's handle** (decision R1: the generation's `idPfxInv` lives with the data store,
 crossing a crash only through `idPfxInv_crash`, `idutil/PfxCrash.lean:34`): `codeFresh`'s `isDataStoreU` gives it
 (persistent) before `bootstrap` consumes the handle. -/
-abbrev dataPfx.law (gen : GName) (pfx : w64) : Prop :=
+abbrev dataPfx.law [go.Semantics] (gen : GName) (pfx : w64) : Prop :=
   ∀ (L : GooseLocalGS GF) (γd : GName),
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
     letI : GooseLocalGS GF := atCtx L;
