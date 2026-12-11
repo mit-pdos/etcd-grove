@@ -32906,7 +32906,7 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   supply or adds a resource the caller has; no axiom or law weakens.
 - **Decision:** E OK for KBsync, preCreate and F-d (#92 7615595371); applied by btfs3, 2026-12-11.
 
-### 2026-12-11 — #92 R1′ P4 (the idle's settled `db` at a blank WAL, positive)
+### 2026-12-11 #92 R1′ P4 (the idle's settled `db` at a blank WAL, positive)
 - **Spec:** `dataDbLeftAt` (robust/DataRep.lean), the idle's settled-file arm under `dataSnapDbIdle` / `dataMemberIdle`.
 - **Defect:** arm 2 is `⌜blank = true⌝ ∗ fileHoldsMDurS i D`, which admits an empty settled file (`bs = []`, `fileOK`'s
   `size = 0 ∧ D = ∅`) whose `initMeta` page facts are forgotten, so R1′'s boot (`dataBootF_snapLeft`) cannot give it
