@@ -74,6 +74,8 @@ structure MemberExtra (GF : BundledGFunctors) where
   CodeWF : GooseLocalGS GF → GName → Loc → IProp GF
   CodeDF : GooseLocalGS GF → GName → Loc → IProp GF
   PreR : GooseLocalGS GF → GName → IProp GF
+  /-- The WAL's unlent evidence (`ImgR.U`, c''): the WAL store's to realize (its lend token). -/
+  U : GooseLocalGS GF → GName → IProp GF
   BuiltC : GooseLocalGS GF → Loc → ReqNames → apply.AEnv GF → Loc → NetNames GF → w64 → lease.Mode → GName → IProp GF
 
 
@@ -104,6 +106,7 @@ def memberParts (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Na
   PreW := WalU.PreW
   PreD := PreDU
   PreR := X.PreR
+  U := X.U
   BuiltC := X.BuiltC
   cfgOk := memberCfgOk (memberDataDir (memberNameD d i))
   dataNamesOk := fun cl N img' γsd =>
@@ -208,6 +211,7 @@ theorem facadeI_crashR :
         (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).PreW L γw -∗
         (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).PreD L γd -∗
         (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).WH L γw -∗
+        (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).U L γw -∗
         dataAbsU γd q dd -∗ £ 4 -∗
         crashed (hC := L.goose_crashGS) -∗
         Fs.crashRest etcdCQ (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' -∗
@@ -223,7 +227,7 @@ theorem facadeI_crashR :
   simp only at hL hL'
   subst hL hL'
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, ⟨fl, lctx, nh, gs, th, cr⟩⟩
-  iintro #Hwi #Hdi Hpw Hpd Hwh Hda Hlc #Hcr Hrest Hic #Hos
+  iintro #Hwi #Hdi Hpw Hpd Hwh - Hda Hlc #Hcr Hrest Hic #Hos
   imod walData_crashR dataCrashCoreU_holds (memberClD c d bl).γ.cl (memberWalLoc (memberNameD d i))
       (memberDataNU c d bl i) img rfl etcd_theFs ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩ V' γw γd q dd
       $$ Hwi Hdi Hpw Hpd Hwh Hda Hlc Hcr Hrest Hic Hos with ⟨%md, %d', %h, Hwr, Hdr⟩
