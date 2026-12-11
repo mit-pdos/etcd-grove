@@ -120,6 +120,27 @@ def srvSnapAppliedCrash (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Lo
     trLive γn t c L ∗
     (∃ kv : GoInterface, srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E'.γ ∗ ⌜kv = E'.kv⌝))
 
+/-- **`srvSnapRes` at a crash-mode member** (piece 1's `srvSnapResL (some L)` with the ticket at the backend's inode
+`i0`, the path's directory `J` and the applied index `ai`; see the file header): the backend's stop channels at the
+crash mode, the apply thread's share of its open token, the alarm store's field, the data directory's field, code's
+share of the backend path's claim at `J`, the backend's file there, and the live install's ticket `srvLiveTk`. -/
+def srvSnapResCrash (s : Loc) (E : apply.AEnv GF) (γA : ApplyNames) (cl : Cluster) (S : SrvData GF) (c0 : Nat)
+    (ai : w64) : IProp GF :=
+  iprop(∃ (d : mvcc.KBReal) (al : Loc) (dd : GoString) (i0 J : Fs.Ino),
+    ⌜E.BkTie = srvBkTie d⌝ ∗
+    srvStopChansM (some i0) cl γA d ∗ backend.bOpen d.γB (srvOpenQ E.authMode) ∗
+    srvAlarmStoreAddr s ↦□ al ∗
+    srvCfgFieldAddr s go!"DataDir" ↦□ dd ∗ backend.bPathQ d.γB.db (config.backendPathOf dd) srvRowShare J ∗
+    backend.bFile d.γB (config.backendPathOf dd) ∗
+    srvLiveTk dd S c0 i0 J ai)
+
+/-- **`srvSnapOwn` at a crash-mode member** (piece 1's `srvSnapOwnL (some L)`): the persistent bundle at the removal
+counter `γm` (its authority kept as the plain one's), the crash-mode resources at the applied index. -/
+def srvSnapOwnCrash (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γA : ApplyNames) (S : SrvData GF) (c0 : Nat)
+    (ai : w64) : IProp GF :=
+  iprop(∃ (γm : GName) (c : Nat), srvSnapRO s ci E γr γm ∗ ⌜c ≤ uint.nat ai + 1⌝ ∗
+    monoNatAuthOwn γm 1 c ∗ srvSnapResCrash s E γA γr.raft.raft.cl S c0 ai)
+
 end defs
 
 end EtcdGrove
