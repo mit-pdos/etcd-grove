@@ -36477,3 +36477,55 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
 - **Status:** stopped (pg68) before any Lean edit of steps 2-3 (both go through `leLend`). Step 3 (pg66's step 2,
   `ttlTie γl` with the record) needs `Grant.spec`'s TTL wand, hence the carrier: not started.
 - **Decision:** pending (coordinator-E).
+
+## 2026-12-11 pg69 (S8c step 1, pg67 applied): `grantOutK`'s lease facts are unprovable at a grant the apply rejects (TTL above `maxLeaseTTL`) (stopped before any Lean edit)
+
+- **Spec:** ledger pg67's approved `grantOutK` (coordinator-E #84 7610259163), its `some id, some g` arm: `promiseWitK γk
+  id (kvClaim γk L)` and `ttlK γk id (lease.grantTTL γk.lt.mt g.ttl)`, both "the lease `id` is in the table of a
+  committed prefix" (`promiseWitK`: `id ∈ (kvLeases γk P).ids`; `ttlK`: `(id, tr) ∈ kvLeases γk P`). Not a
+  `TopLevelRobustness` statement, `Link` hypothesis or axiom text. SpecPlan: no counterpart.
+- **Defect (found applying pg67, before any Lean edit): a revocable grant the proposal admits can be rejected at
+  apply, and then no prefix holds the lease.** The proposal admits any `grantPropOk γk.lm rq ∧ rqShape γk.lm rq`
+  grant: `grantKindOk` (`apply/Chain.lean:355`) asks only `g.id ≠ 0`, and `rqOk`'s grant arm (`Chain.lean:409`) is
+  `grantKindOk`; nothing bounds `g.ttl`. The model's step (`kvOpStep (.leaseGrant id ttl)`, `KVModelDefs.lean:1249`)
+  adds `(id, ttl)` only under `leaseGrantOk` (`id ≠ 0 ∧ sint.Z ttl ≤ maxLeaseTTL ∧ id ∉ lt.ids`, `:452`), as the
+  lessor's `Grant` returns `ErrLeaseTTLTooLarge` (`server/lease/lessor.go`; `KVTableTTL.lean`'s header). At a
+  revocable grant `id ≠ 0` (`grantKindOk`) and `id ∉ lt.ids` (the log's grant ids distinct, `kvStateOf_grant_fresh`)
+  hold; `sint.Z g.ttl ≤ maxLeaseTTL` does not. So at `KVPropOff.lean:513` / `ProposeOn.lean:985` with `g.ttl >
+  maxLeaseTTL` the entry is committed (and `gsInvK` stamps `id`: `logRevGrantIds` counts it), but `kvLeases γk (L ++
+  [e]) = kvLeases γk L ∌ id`: `promiseWitK` and `ttlK` have no witness. `LeaseGrant`'s client gets an error answer
+  there and needs neither.
+- **Proposed change (for E):** the lease facts guarded by the grant's TTL bound (the stamp, `stampOkK` and the token
+  stay unconditional: `gsInvK` stamps every revocable grant id the log commits):
+  ```lean
+  def grantOutK (γk : KVNames) (rq : apply.IRRModel) (τ0 : Rat) (γg : GName) (L : List EntryModel) : IProp GF :=
+    match rqRevGrantId γk.lm rq, rq.leaseGrant with
+    | some id, some g => iprop(id ↪[γk.lt.gs]□ τ0 ∗ stampOkK γk (kvClaim γk L) τ0 ∗
+        (⌜sint.Z g.ttl ≤ apply.maxLeaseTTL⌝ → promiseWitK γk id (kvClaim γk L) ∗
+          ttlK γk id (lease.grantTTL γk.lt.mt g.ttl)) ∗
+        kvRes γg (fun _ => iprop(∃ γt : GName, id ↪[γk.lt.go]□ γt ∗ token γt)) (kvModelSt γk L))
+    | _, _ => iprop(True)
+  ```
+  The rest of pg67 unchanged. `LeaseGrant`'s proof discharges the guard on its success arm from the apply answer
+  (`apply/Contracts.lean:470`'s grant success: `sint.Z ttl ≤ sint.Z t ∧ sint.Z t ≤ maxLeaseTTL`).
+  Alternative: guard on `leaseGrantOk (kvModelSt γk L).leases id g.ttl` (the model's own test; the client would then
+  need the table's freshness, which it does not see): not proposed.
+- **Corrections to pg67's sites (no text change):** the grant commit sites are `KVPropOff.lean:513`
+  (`kv_prop_au_leaseC_off`, shared with the client's revocation, where `grantOutK` is `True`) and `ProposeOn.lean:985`
+  (`kv_prop_au_on`'s granted branch); `ProposeOn.lean:1016` (the refused branch) never sees a grant
+  (`grantedAt_grant`), so `grantOutK` is `True` there by `rqRevGrantId`; `KVPropOff.lean:257,342` (pg67's "250,335")
+  are `kv_prop_auW_off`'s plain writes, outside `reqPropOkL`. Proof side, for the implementer: `reqPropOk_shape`
+  (`KVLemmas.lean:1509`, `Qr = fun L => Q (kvModelSt γk L)`) no longer holds of the client arm (`grantOutK` reads
+  `kvClaim γk L`), so it and `reqPropOk_qinv`/`reqPropOk_qinvOn`/`reqPropOkOn_qinv` take the shape `fun L => Q
+  (kvModelSt γk L) (kvClaim γk L)` with `kvClaim_eqv` (`KVAuthModel.lean:1419`) beside `kvFold_eqv` (lemma
+  statements, not spec texts); `eoGsInvK_snocK_grant` goes in `LeaseTimeGhost.lean` (it needs `register_mint`;
+  `ProposeOn` imports it), opens `promoN` before `kvMainN`'s mask is closed (`(⊤ \ srvRaftN) \ kvN`), and bounds the
+  registration's claims by the requested log's authority at `L` (`kvClaim_eqv`, `kvClaim_mono_prefix`, `kvLogSmall`);
+  `kv_prop_au_leaseC_off` keeps `kvInv`'s `leaseTimeInvK` (now dropped) for `promoN`.
+- **Polarity.** As pg67's: `grantOutK` is reached through `reqPropOkL`/`grantedRes` by 1 axiom,
+  `monitorClusterVersions.wp_proof`, premise side, whose proposals take the first arm; the guard weakens the result
+  the commit owes (the commit's side), and the proposer's pre is pg67's. No Go behaviour claimed.
+- **Status:** stopped (pg69) before any Lean edit of pg67. Only `grantOutK`'s text and its producer
+  `eoGsInvK_snocK_grant` depend on the guard; the move of `stampOkK`/`ttlK` could go first, not done (one build for
+  nothing to use it).
+- **Decision:** pending (coordinator-E).

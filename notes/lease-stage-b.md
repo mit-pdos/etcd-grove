@@ -4396,3 +4396,31 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   primary arm). The first consumer stays S9's.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` (the temporary one
   at `lessor__Promote.lean` off).
+
+## pg69 (2026-12-11, promise ghost session 69: pg67 applied, stopped at `grantOutK`'s lease facts; ledger pg69)
+
+- **Read:** pg67, pg68; ledger pg67 (approved, #84 7610259163), pg68 (pending, not implemented). Lean read:
+  `stampOkK`/`ttlK`/`promiseOkK`/`gsInvK`/`gsInvK_snoc`/`eoGsInvK_snocK` (`LeaseTimeInv.lean`), `register_mint`,
+  `promiseOkK_grant`, `promiseK_mint` (`LeaseTimeGhost.lean`), `promiseWitK`, `kvRes*`, `reqPropOkL`, `rqRevGrantId`,
+  `kvClaim_*` (`InvRequest.lean`), `kv_prop_au_leaseC_off`, `kv_prop_au_off` (`KVPropOff.lean`), `kv_prop_au_on`'s
+  write arm, `reqPropOkOn_qinv` (`ProposeOn.lean`), `reqPropOk_shape`/`reqPropOk_qinv` (`KVLemmas.lean`),
+  `kvClaim_eqv`, `kvInv_claimSpendRec` (`KVAuthModel.lean`), `leaseGrantOk`/`kvOpStep` (`KVModelDefs.lean`),
+  `grantKindOk`/`rqOk` (`apply/Chain.lean`).
+- **Stopped (ledger pg69, decision pending), before any Lean edit:** `grantOutK`'s `promiseWitK`/`ttlK` need the
+  lease in a committed prefix's table, but a revocable grant the proposal admits (`grantKindOk`: only `id ≠ 0`) is
+  rejected at apply when `g.ttl > maxLeaseTTL` (`leaseGrantOk`, the lessor's `ErrLeaseTTLTooLarge`): committed and
+  stamped, never in the table. Proposed: those two conjuncts under `⌜sint.Z g.ttl ≤ apply.maxLeaseTTL⌝ →` (the stamp,
+  `stampOkK` and the token unconditional); `LeaseGrant` discharges it from the apply answer's success
+  (`apply/Contracts.lean:470`).
+- **pg67's sites corrected (ledger pg69):** the grant commits are `KVPropOff.lean:513` (`kv_prop_au_leaseC_off`) and
+  `ProposeOn.lean:985` (granted); `:1016` (refused) sees no grant (`grantOutK` `True`); `KVPropOff.lean:257,342` are
+  plain writes. Proof side: `reqPropOk_shape` and the three `qinv` lemmas gain `kvClaim γk L` in the shape
+  (`kvClaim_eqv`); `eoGsInvK_snocK_grant` in `LeaseTimeGhost.lean`.
+- **Not started:** pg67 (all of it waits on the text, but the move of `stampOkK`/`ttlK`, left for the same build);
+  pg68's steps 2-3 (pending); step 4.
+- **Builds:** none (no Lean edit). The tree is `ba0b78e7d6`'s Lean (green per pg66).
+- **¬leasesNoExpiry consumers:** unchanged from pg58 (none discharges the guard; pass-throughs `promote_finishQ`,
+  `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`, `ApplyLeasePrimary`, `srvLessorEpoch`'s
+  primary arm). The first consumer stays S9's.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` (the temporary one
+  at `lessor__Promote.lean` off).
