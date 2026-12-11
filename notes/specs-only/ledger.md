@@ -33299,3 +33299,18 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   by its three producers (`NewServer`, `NewServerR`, `NewServerLent`) from their `bootCfgOk` (InvBoot.lean:345, last
   conjunct). Internal predicate; no trusted spec or axiom changed. Classification: spec gap, not an etcd bug.
 - **Decision:** coordinator-E #92 7615873257 (option (A)), relayed by the d4-hSC lead.
+
+## 2026-12-11 — integ: keepfix (c) step 2's rows carried into rmopt's lent arms of `applyAll.specSnapM`/`applySnapshot.specSnapM` (branch `d4-hsc-integ/2026-12-11`; coordinator-E #92 7618156959, awaiting ack)
+
+- **Spec:** `EtcdServer.applyAll.specSnapM (some L)` and `EtcdServer.applySnapshot.specSnapM (some _)` (rmopt's crash
+  arms, M6b-6, E #92 7608759900).
+- **Defect:** rmopt split both specs into a `none` and a `some _` arm before cindex2's keepfix (c) step 2 (2026-12-10)
+  added the raft-term mirror's facts to them; the merge of the two lines left the `some _` arms without them, and `run`'s
+  loop needs `srvRtMirror` at every mode. A proof gap of the merge, not an etcd bug.
+- **Evidence (Go at ffcd2bf6):** server/etcdserver/server.go:1080 (`applySnapshot`'s `OpenSnapshotBackend`, which opens
+  the received db at the mirror's raft term, `SetRaftTerm` before it as at the plain arm).
+- **Change:** the `some _` arms gain the plain arm's rows: `applyAll`'s pre `□ srvRtMirror γr.raft.raft.cl γ.m0.1 γn.t0
+  rtm` and post `srvRtMirror γr.raft.raft.cl γ'.m0.1 γn.t0 (rtMax rtm rt)`; `applySnapshot`'s pre `□ srvRtCert
+  γr.raft.raft.cl sv.Metadata'.Index' rt ∗ □ rkCert γr.raft.raft.cl (metaRaftTermOf D)`. Proof: ApplyAllSnapCrash ports
+  ApplyAllSnap's derivation (`srvRtMirror_step`/`_swap`, `srvRtCert_of_cov`, the image's third certificate row).
+- **Decision:** lead OK; E notified (#92 7618156959), awaiting ack.
