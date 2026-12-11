@@ -92,7 +92,7 @@ func (vn *localVnode) checkNewSuccessor() error {
 CHECK_NEW_SUC:
 	succ := vn.successors[0]
 	if succ == nil {
-		panic("Node has no successor!")
+		return fmt.Errorf("Node has no successor!")
 	}
 	maybe_suc, err := trans.GetPredecessor(succ)
 	if err != nil {
@@ -141,6 +141,9 @@ func (vn *localVnode) GetPredecessor() (*Vnode, error) {
 func (vn *localVnode) notifySuccessor() error {
 	// Notify successor
 	succ := vn.successors[0]
+	if succ == nil {
+		return fmt.Errorf("Node has no successor!")
+	}
 	succ_list, err := vn.ring.transport.Notify(succ, &vn.Vnode)
 	if err != nil {
 		return err
@@ -246,6 +249,11 @@ func (vn *localVnode) checkPredecessor() error {
 
 // Finds next N successors. N must be <= NumSuccessors
 func (vn *localVnode) FindSuccessors(n int, key []byte) ([]*Vnode, error) {
+	// A vnode that has no successor (yet: its Join has not given it any) cannot answer
+	if vn.successors[0] == nil {
+		return nil, fmt.Errorf("Node has no successor!")
+	}
+
 	// Check if we are the immediate predecessor
 	if betweenRightIncl(vn.Id, vn.successors[0].Id, key) {
 		return vn.successors[:n], nil
@@ -306,7 +314,9 @@ func (vn *localVnode) leave() error {
 	}
 
 	// Notify successor to clear old predecessor
-	err = mergeErrors(err, trans.ClearPredecessor(vn.successors[0], &vn.Vnode))
+	if vn.successors[0] != nil {
+		err = mergeErrors(err, trans.ClearPredecessor(vn.successors[0], &vn.Vnode))
+	}
 	return err
 }
 
@@ -327,7 +337,7 @@ func (vn *localVnode) ClearPredecessor(p *Vnode) error {
 // Used to skip a successor when a node is leaving
 func (vn *localVnode) SkipSuccessor(s *Vnode) error {
 	// Skip if we have a match
-	if vn.successors[0].String() == s.String() {
+	if vn.successors[0] != nil && vn.successors[0].String() == s.String() {
 		// Inform the delegate
 		conf := vn.ring.config
 		old := vn.successors[0]

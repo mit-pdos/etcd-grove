@@ -156,7 +156,9 @@ func Join(conf *Config, trans Transport, existing string) (*Ring, error) {
 
 		// Assign the successors
 		for idx, s := range succs {
-			vn.successors[idx] = s
+			if idx < len(vn.successors) {
+				vn.successors[idx] = s
+			}
 		}
 	}
 
@@ -217,8 +219,11 @@ func (r *Ring) Lookup(n int, key []byte) ([]*Vnode, error) {
 	}
 
 	// Trim the nil successors
-	for successors[len(successors)-1] == nil {
+	for len(successors) > 0 && successors[len(successors)-1] == nil {
 		successors = successors[:len(successors)-1]
+	}
+	if len(successors) == 0 {
+		return nil, fmt.Errorf("Lookup found no successor!")
 	}
 	return successors, nil
 }
