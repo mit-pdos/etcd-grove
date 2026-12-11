@@ -125,13 +125,13 @@ variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 /-- **`dataBirthCrash` then `dataBoot_born`**: the fresh outcome of a crash at a pending birth (the WAL's first `Save`
 kept) is born, and at the same generation `L'` it allocates the data store. Witnesses that `dataBirthCrash`'s output
 meets `dataBoot_born`'s premises (D7: the born carry's `dbLive`), and that the booted backend is live (`dbLive`, read
-off the carry's tie before the birth consumes it). ((a′), H7-d11 2026-12-09) With the snapshot map's authority the
-not-born crash gave back (`dataUnbornOut`) and the next generation's birth mark (`walBootR.law`'s export). -/
+off the carry's tie before the birth consumes it). ((a′), H7-d11 2026-12-09) With the next generation's birth mark (`walBootR.law`'s
+export); the snapshot map's authority is the fresh idle's (D6, d26b 2026-12-11; until then `dataUnbornOut`'s). -/
 theorem dataBirth_boot (L' : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d' : DataAbs) (md : WalMeta)
     (b : DbFresh) (hk : phaseOk cl.C (.pending md) b) (hfs : ∃ cx, theFs GF = some cx) (E : CoPset)
     (hE : ↑osShN ⊆ E) (γbn γpn γwt : GName) :
     ⊢ osSharedInv (L := atCtxD L') c.R -∗ dataIdle L' c cl false d' -∗ dataCarry L' c cl false d' -∗
-      dataFresh (hG := ⟨G, atCtxD L'⟩) c.γf (1 : Qp).half b -∗ ghostMapAuth (GF := GF) c.γd 1 (∅ : GMap w64 Unit) -∗
+      dataFresh (hG := ⟨G, atCtxD L'⟩) c.γf (1 : Qp).half b -∗
       walBornG (GF := GF) γbn ={E}=∗
       ∃ D : backend.Data, ⌜d'.db = some D ∧ dbLive D⌝ ∗
       (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L'⟩
@@ -142,7 +142,7 @@ theorem dataBirth_boot (L' : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d' :
         ∃ J i0 : Ino, dataView g (.run false, J, i0) ∗
           onFs (nameAtFQJ (config.backendPathOf c.dd) srvRowShare i0 J))) := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L'⟩
-  iintro #Hsh Hidle Hcar Hfm Ha #Hbn
+  iintro #Hsh Hidle Hcar Hfm #Hbn
   -- the pure facts, read off the carry and the rows, which are then put back
   iunfold dataCarry at Hcar
   isimp only [Bool.false_eq_true, ↓reduceIte] at Hcar
@@ -171,7 +171,7 @@ theorem dataBirth_boot (L' : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d' :
   ihave Hfm : iprop(dataFresh c.γf (1 : Qp).half b0) $$ [Hfm]
   · iunfold dataFresh; iexact Hfm
   -- the birth, then the boot
-  imod (dataBirthCrash L' c cl d' md b0 hk hfs E hE) $$ Hsh Hidle Hcar Hfm Ha with ⟨Hidle, Hcar, -⟩
+  imod (dataBirthCrash L' c cl d' md b0 hk hfs E hE) $$ Hsh Hidle Hcar Hfm with ⟨Hidle, Hcar, -⟩
   imod (dataBoot_born L' c cl d' D hdb E γbn γpn γwt) $$ Hidle Hcar Hsh Hbn with Hst
   imodintro
   iexists D

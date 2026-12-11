@@ -490,7 +490,7 @@ theorem dataFirst_unlinkAbs (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAb
     isplitl [HL]; · iexact HL
     iexact Hr
   iframe Hr
-  obtain ⟨hft, hgone⟩ := htie
+  obtain ⟨hft, hgone, hmk⟩ := htie
   have hDd : D = Dd := by
     rcases hft with ⟨h1, -⟩ | ⟨h1, -⟩
     · rw [hdb] at h1; exact h1
@@ -506,7 +506,7 @@ theorem dataFirst_unlinkAbs (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAb
       iexists blank, jd, cd, ms, n, Dd, b
       isplitr
       · ipureintro
-        exact ⟨.inr ⟨rfl, by rw [hDd]⟩, fun _ _ _ => .inl rfl⟩
+        exact ⟨.inr ⟨rfl, by rw [hDd]⟩, fun _ _ _ => .inl rfl, hmk⟩
       isplitl [Hfr]
       · iexact Hfr
       isplitl [HKL Hh]
@@ -641,6 +641,25 @@ theorem dbTie_rmOutO (js i : Ino) (hs : NamesH) (n : Nat) (o : Option (Nat × Na
   rcases rmOutHo_valAfter js i hs o K go!"db" with he | ⟨-, he⟩
   · rw [he] at hv; exact ht K hK' i' hv
   · rw [he] at hv; cases hv
+
+/-- ((b′), d26b 2026-12-11) **The unlink keeps the made directories' durability** (`dataMkDur`): only `db` moves, in
+`member/snap`, which `dataMkDur` does not read. -/
+theorem dataMkDur_rmOut (jd : Ino) (cd : DirCl) (jm : Ino) (cm : DirCl) (js i : Ino) (hs : NamesH)
+    (n : Nat) (o : Option (Nat × Nat))
+    (hH : dataMkDur jd cd (some (jm, cm, some (js, hs))) n) :
+    dataMkDur jd cd (some (jm, cm, some (js, rmOutHo js i hs o))) n := by
+  intro K hK jm' cm' js' hs' hms
+  have hK' : ∀ c ∈ dataHs cd (some (jm, cm, some (js, hs))), ∀ y e E, (y, e, E) ∈ c.ents → y < n → K y := by
+    intro c hc y e E hm hy
+    simp only [dataHs, List.mem_append, List.mem_singleton] at hc
+    rcases hc with (hc | hc) | hc
+    · exact hK c (by simp [dataHs, hc]) y e E hm hy
+    · exact hK c (by simp [dataHs, hc]) y e E hm hy
+    · rw [hc] at hm
+      exact hK (rmOutHo js i hs o) (by simp [dataHs]) y e E (rmOutHo_ents js i hs o _ hm) hy
+  simp only [Option.some.injEq, Prod.mk.injEq] at hms
+  obtain ⟨rfl, rfl, rfl, -⟩ := hms
+  exact hH K hK' jm cm js hs rfl
 
 /-- **The unlink keeps route (A)'s shape** (`dataLeftHA`): `db` moves, to nothing, which `dataLeftPA` admits. -/
 theorem dataLeftHA_rmOut (jd : Ino) (cd : DirCl) (jm : Ino) (cm : DirCl) (js i : Ino) (hs : NamesH)
@@ -801,7 +820,7 @@ theorem dataFirst_rmLend (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs)
     icases Hdbf with ⟨%hok, Hkf, Hγk, Hv⟩
     imod ghostVar_update_halves ((jd, cd, (some (jm, cm, some (J, rmOutHo J i h o)) : DataSub), Dd)) g.γdr _ _
       $$ Hx Hdr with ⟨Hx, Hdr⟩
-    obtain ⟨hft, hgone⟩ := htie
+    obtain ⟨hft, hgone, hmk⟩ := htie
     -- the abstract step: at a backend `D`, the window (the lifecycle's token for the store's lent half)
     ihave Hlk : iprop(dataFirstLife cl g (rmWin d) b ∗ compPendK g.γpn g.γwt k) $$ [Hl Hk]
     · rcases hd : d.db with _ | D
@@ -843,7 +862,8 @@ theorem dataFirst_rmLend (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs)
       iexists blank, jd, cd, (some (jm, cm, some (J, rmOutHo J i h o)) : DataSub), n, Dd, b
       isplitr
       · ipureintro
-        exact ⟨hft', fun _ _ _ => .inl (by simp only [rmWin_db, Option.getD_none])⟩
+        exact ⟨hft', fun _ _ _ => .inl (by simp only [rmWin_db, Option.getD_none]),
+          fun _ => dataMkDur_rmOut jd cd jm cm J i h n o (hmk rfl)⟩
       isplitl [Hfr]
       · iexact Hfr
       isplitl [Hl]
@@ -1200,7 +1220,7 @@ theorem dataFirst_closeRm (c : DataN) (cl : DataCl GF) (g : DataG) (d1 : DataAbs
     iexists false, jd, cd, (some (jm, cm, some (J, h1)) : DataSub), max n N, (∅ : backend.Data), DbFresh.absent
     isplitr
     · ipureintro
-      exact ⟨.inl ⟨rfl, .inl rfl⟩, fun _ _ _ => .inl rfl⟩
+      exact ⟨.inl ⟨rfl, .inl rfl⟩, fun _ _ _ => .inl rfl, fun _ => dataMkDur_mono (Nat.le_max_left n N) (htie.2.2 rfl)⟩
     isplitl [Hfr]
     · iexact Hfr
     isplitl [Hl]
