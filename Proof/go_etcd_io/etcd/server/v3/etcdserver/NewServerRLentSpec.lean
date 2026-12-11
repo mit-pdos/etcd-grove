@@ -174,7 +174,9 @@ abbrev NewServer.specRLent : Prop :=
   mvcc.batchLimitOk cfg.CompactionBatchLimit' →
   v3rpc.etcdMaxRequestBytesOk (uint.nat cfg.MaxRequestBytes') →
   v3rpc.maxTxnOpsOk (sint.Z cfg.MaxTxnOps') →
-  cfg.AutoCompactionRetention' = W64 0 →
+  -- the auto-compactor's configuration against the cluster's retention (`v3compactor.bootCfg`: off, or on in
+  -- revision or periodic mode; M6b-1 step 4, 2026-12-10: until then off, retention 0)
+  v3compactor.bootCfg cfg.AutoCompactionMode' cfg.AutoCompactionRetention' ρ.rd.kv.cret →
   E₀.Nx = srvApi.kvNx ρ.rd →
   threadBound GF ≤ backend.rdPoolN →
   receiptBound GF ≤ 2 ^ 48 → receiptBound GF ≤ N + 1 →
