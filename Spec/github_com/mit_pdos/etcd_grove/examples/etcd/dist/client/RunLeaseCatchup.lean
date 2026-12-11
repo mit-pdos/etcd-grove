@@ -56,6 +56,8 @@ abbrev RunLeaseCatchup.spec : Prop :=
   addrs ≠ [] →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
       levelTok 0 ∗ eps ↦*□ addrs ∗ ([∗list] a ∈ addrs, leaseMember (Gg := hG.goose_globalGS) Γ a) ∗
+      -- (#90, ledger 2026-12-08) the client's lease right at the view's KV names (its grants')
+      kvLeaseRight Γ.kv ∗
       (∀ Ψ : val → IProp GF, ▷ Ψ #() -∗ WP (App (Val #ready) (Val #())) {{ Ψ }}) }}
     (App (App (Val (@! client.RunLeaseCatchup)) (Val #eps)) (Val #ready))
   {{ (r : client.Result), RET #r; levelTok 0 }}

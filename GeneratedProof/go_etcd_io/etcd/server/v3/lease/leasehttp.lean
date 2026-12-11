@@ -39,8 +39,9 @@ variable [package_sem' : go_etcd_io.etcd.server.v3.lease.leasehttp.Assumptions]
 noncomputable instance leaseHandler_typed_pointsto :
     TypedPointsto (GF := GF) go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler where
   typedPointstoDef l v dq := iprop(
-    "l" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler go!"l" l) v.l' dq ∗
     "waitch" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler go!"waitch" l) v.waitch' dq ∗
+    "renew" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler go!"renew" l) v.renew' dq ∗
+    "timeToLive" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler go!"timeToLive" l) v.timeToLive' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
@@ -49,22 +50,6 @@ noncomputable instance leaseHandler_typed_pointsto :
 noncomputable instance leaseHandler_into_val_typed :
     IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler.underlying := by
   solve_into_val_typed_struct
-
-noncomputable instance leaseHandler_access_load_l (l : Loc) (v : go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler go!"l" l) v.l' dq)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler go!"l" l) v.l' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance leaseHandler_access_store_l (l : Loc) (v : go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler) (l' : _root_.Perennial.go_etcd_io.etcd.server.v3.lease.Lessor) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler go!"l" l) v.l' (DFrac.own 1))
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler go!"l" l) l' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with l' := l' } : go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
 
 noncomputable instance leaseHandler_access_load_waitch (l : Loc) (v : go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
@@ -79,6 +64,38 @@ noncomputable instance leaseHandler_access_store_waitch (l : Loc) (v : go_etcd_i
       (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler go!"waitch" l) v.waitch' (DFrac.own 1))
       (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler go!"waitch" l) waitch' (DFrac.own 1))
       (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with waitch' := waitch' } : go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance leaseHandler_access_load_renew (l : Loc) (v : go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler go!"renew" l) v.renew' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler go!"renew" l) v.renew' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance leaseHandler_access_store_renew (l : Loc) (v : go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler) (renew' : GoFunc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler go!"renew" l) v.renew' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler go!"renew" l) renew' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with renew' := renew' } : go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance leaseHandler_access_load_timeToLive (l : Loc) (v : go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler go!"timeToLive" l) v.timeToLive' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler go!"timeToLive" l) v.timeToLive' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance leaseHandler_access_store_timeToLive (l : Loc) (v : go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler) (timeToLive' : GoFunc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler go!"timeToLive" l) v.timeToLive' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler go!"timeToLive" l) timeToLive' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with timeToLive' := timeToLive' } : go_etcd_io.etcd.server.v3.lease.leasehttp.leaseHandler) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 

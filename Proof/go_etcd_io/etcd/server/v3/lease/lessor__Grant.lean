@@ -15,6 +15,7 @@ public import Spec.go_etcd_io.etcd.server.v3.lease.lessor__scheduleCheckpointIfN
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorLemmas
 public import Proof.ReceiptTactics
 public import Proof.go_etcd_io.etcd.server.v3.lease.NotifCell
+public import Proof.go_etcd_io.etcd.server.v3.lease.LessorTimeTie
 
 @[expose] public section
 
@@ -29,6 +30,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.lease lease
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -43,8 +45,8 @@ theorem lease.lessor.Grant.wp_proof
     (hReg : lease.LeaseExpiredNotifier.RegisterOrUpdate.spec (GF := GF) (hG := hG))
     (hSched : lease.lessor.scheduleCheckpointIfNeeded.spec (GF := GF) (hG := hG)) :
     lease.lessor.Grant.spec (GF := GF) (hG := hG) := by
-  intro lp γl id ttl L I0 P f T Ln R Rb rb Pre Q Post U w
-  wp_start as ⟨#Hinv, #Hcfg, #Hbe, Hown, Hrvk, Hcs, Hwtk, Hln, Hrtk, HRb, #Hgr, HUo, Hfr⟩
+  intro lp γl id ttl L I0 P f T Ln R Rb rb Pre Q Post U w ε
+  wp_start as ⟨#Hinv, #Hcfg, #Hbe, Hown, Hrvk, Hcs, Hwtk, Hln, Hrtk, HRb, #Hgr, HUo, Hfr, Heh, Hwgd⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   ihave Hli : (leaseInit : IProp GF) $$ []
@@ -64,7 +66,7 @@ theorem lease.lessor.Grant.wp_proof
   icases Hinv' with ⟨%Hlp, #Hpin, #Hmu, #Hrd⟩
   ihave #Hcfg' := Hcfg
   iunfold lessorCfg at Hcfg'
-  icases Hcfg' with ⟨%mt, %cpp, %cl, %ci, %lg, %rr, #Hmt, #Hcpp, #Hcl, #Hclok, #Hci, #Hlg, -⟩
+  icases Hcfg' with ⟨%mt, %cpp, %cl, %ci, %lg, %rr, #Hmt, -, #Hcpp, #Hcl, #Hclok, #Hci, #Hlg, -⟩
   ihave #Hbe' := Hbe
   iunfold lessorBackend at Hbe'
   icases Hbe' with ⟨%b, #Hbk, #Hlens⟩
@@ -75,7 +77,7 @@ theorem lease.lessor.Grant.wp_proof
   · -- `id == NoLease`
     (try wp_auto)
     iapply HΦ
-    iframe Hrtk Hln
+    iframe Hrtk Hln Heh
     ileft
     iunfold srvApi.csContractA at Hcs
     icases Hcs with ⟨HPre, -, -⟩
@@ -91,7 +93,7 @@ theorem lease.lessor.Grant.wp_proof
   · -- `ttl > MaxLeaseTTL`
     (try wp_auto)
     iapply HΦ
-    iframe Hrtk Hln
+    iframe Hrtk Hln Heh
     ileft
     iunfold srvApi.csContractA at Hcs
     icases Hcs with ⟨HPre, -, -⟩
@@ -99,15 +101,15 @@ theorem lease.lessor.Grant.wp_proof
     isplitr
     · ipureintro
       refine ⟨fun h => (by cases h), Or.inr (Or.inl ?_)⟩
-      have h9 : sint.Z (W64 9000000000) = 9000000000 := by decide
+      have h9 : sint.Z (W64 946080000) = 946080000 := by decide
       rw [h9] at Hif; exact Hif
     iunfold lessorErrIs
     iexists ErrLeaseTTLTooLarge, etl
     iframe Hetl
     ipureintro; exact ⟨Or.inr (Or.inr rfl), rfl⟩
   (try wp_auto)
-  have httl : sint.Z ttl ≤ 9000000000 := by
-    have h9 : sint.Z (W64 9000000000) = 9000000000 := by decide
+  have httl : sint.Z ttl ≤ 946080000 := by
+    have h9 : sint.Z (W64 946080000) = 946080000 := by decide
     have := Hif; rw [h9] at this; omega
   have hid0 : id ≠ W64 0 := by assumption
   wp_apply hNew as %l ⟨%Hlnn, HID, Httl, Hrem, HexMu, Hexp, Hmu0, ⟨%sm, HiS, Hsm⟩, ⟨%rc, Hrc, Hrcl⟩⟩
@@ -132,7 +134,7 @@ theorem lease.lessor.Grant.wp_proof
   ihave %Hag := leaseFrag_agree γl _ _ _ _ $$ [$Hown $Hg]
   subst Hag
   iunfold lessorExtra at Hx
-  icases Hx with ⟨%dc, %np, %h, %hx, %bl, Hdc, Hnp, Hnot, Hh, Hhq, Hcp, Hmeta, Hbl, Hdt⟩
+  icases Hx with ⟨%dc, %np, %h, %hx, %bl, Hdc, Hnp, Hnot, Hh, Hhq, Hcp, Hmeta, Hbl, Hdt, #Hstr, Htm⟩
   imod (notif_wopen lp γl np ⊤ (fun _ _ => CoPset.mem_full)) $$ [$Hnp $Hnot] with ⟨Hnp, Hnot, Hntk⟩
   (try wp_auto)
   wp_apply (wp_map_lookup2 LeaseID.ty (go.GoType.PointerType Lease.ty) lm M id) $$ HM as HM
@@ -141,8 +143,8 @@ theorem lease.lessor.Grant.wp_proof
     simp only [Option.getD_some, Option.isSome_some, _root_.decide_true]
     (try wp_auto)
     imod (notif_wclose lp γl np ⊤ (fun _ _ => CoPset.mem_full)) $$ [$Hnp $Hnot $Hntk] with ⟨Hnp, Hnot⟩
-    ihave Hx : lessorExtra lp γl M 1 $$ [Hdc Hnp Hnot Hh Hhq Hcp Hmeta Hbl Hdt]
-    · iunfold lessorExtra; iexists dc, np, h, hx, bl; iframe
+    ihave Hx : lessorExtra lp γl M 1 $$ [Hdc Hnp Hnot Hh Hhq Hcp Hmeta Hbl Hdt Htm]
+    · iunfold lessorExtra; iexists dc, np, h, hx, bl; iframe; iframe Hstr
     wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hlk Hlm HM Him HI Hrdf Ha Hg Hx Hhist]
     · iframe #
       inext
@@ -152,7 +154,7 @@ theorem lease.lessor.Grant.wp_proof
       iframe Hsz Hls
       ipureintro; exact HL
     iapply HΦ
-    iframe Hrtk Hln
+    iframe Hrtk Hln Heh
     ileft
     iunfold srvApi.csContractA at Hcs
     icases Hcs with ⟨HPre, -, -⟩
@@ -182,15 +184,45 @@ theorem lease.lessor.Grant.wp_proof
     ipersist Httl
     wp_apply (hPrim lp dc (DFrac.own 1)) $$ [$Hdc] as Hdc
     wp_join iprop(l_ptr ↦ l ∗ lsF go!"remainingTTL" l ↦ (W64 0) ∗
-        ∃ e : _root_.Perennial.time.Time, lsF go!"expiry" l ↦{DFrac.own (1 : Qp).half} e)
-      with [l Hrem Hexp] as ⟨l, Hrem, %e, Hexp⟩
+        ∃ (e : _root_.Perennial.time.Time) (oa : Option Clock.ClockAnchor),
+          lsF go!"expiry" l ↦{DFrac.own (1 : Qp).half} e ∗ leaseAnchor oa ∗
+          ⌜(dc = chan.nil ∧ oa = none ∧ e = zero_val _root_.Perennial.time.Time) ∨
+            (dc ≠ chan.nil ∧ ∃ a : Clock.ClockAnchor, oa = some a ∧
+              (xS3 → 0 ≤ sint.Z (grantTTL mt ttl) → xv e ≠ xvForever) ∧
+              (xS3 → 0 ≤ sint.Z (grantTTL mt ttl) → ¬ xvMono (xv e) →
+                sint.Z a.mono - sint.Z a.s + addDurationSatZ 0 (ttlDurationZ (sint.Z (grantTTL mt ttl))) <
+                  2 ^ 63 → xWall (xv e)))⌝)
+      with [l Hrem Hexp] as ⟨l, Hrem, %e, %oa, Hexp, #Hanc, %Hjf⟩
     · (try wp_auto)
       wp_apply (hForever l _) $$ [$Hpkg $Hexp $HexG] as Hexp
       wp_join_done
+      iframe l Hrem
+      iexists _, none
+      iframe Hexp
+      isplitr
+      · iapply leaseAnchor_none_intro
+      ipureintro; exact Or.inl ⟨trivial, rfl, rfl⟩
     · (try wp_auto)
-      wp_apply (hRefresh l (W64 0) (W64 0) (grantTTL mt ttl) (DFrac.own 1) DFrac.discard _) $$
-        [$Hpkg $Hrem $Httl $Hexp $HexG] as ⟨Hrem, -, Hexp⟩
+      have hdcP : dc ≠ chan.nil := by simpa using Hif
+      imod (machineClockLb_min (L := hG.goose_localGS)) with #Hmin0
+      imod (preceipt_zero (GF := GF)) with #Hz0
+      wp_apply (hRefresh l (W64 0) (W64 0) (grantTTL mt ttl) (DFrac.own 1) DFrac.discard _ clockMinReading
+        (fun _ _ => iprop(True)) 0) $$
+        [$Hpkg $Hz0 $Hrem $Httl $Hexp $HexG $Hmin0]
+        as ⟨-, Hrem, -, %e', %ra, Hexp, #Hra, -, -, -, -, -, %p5, %p6⟩
+      · iapply Clock.readAU_true
       wp_join_done
+      iframe l Hrem
+      iexists e', some ra
+      iframe Hexp Hra
+      ipureintro
+      refine Or.inr ⟨hdcP, ra, rfl, fun hS ht => ?_, fun hS ht hn hsum => ?_⟩
+      · exact p5 (hS _) (by simpa using ht)
+      · have hm : e'.hasMono = false := by
+          cases hb : e'.hasMono
+          · rfl
+          · exact absurd ((xvMono_xv e').2 hb) hn
+        exact p6 (hS _) (by simp) (by simpa using ht) hm (by simpa using hsum)
     wp_apply (wp_mapInsert LeaseID.ty lm M id l) $$ HM as HM
     -- the live set grows; the lessor's state and its history with the new lease
     iapply fupd_wp
@@ -233,14 +265,57 @@ theorem lease.lessor.Grant.wp_proof
       ipersist id
       iunfold notifierAt at Hnot
       icases Hnot with ⟨%Mn, Hnot⟩
-      wp_apply (hReg np «$r0_ptr» id (W64 0) Mn) $$ [$Hpkg $Hnot id time index] as Hnot
+      imod (preceipt_zero (GF := GF)) with #Hz1
+      wp_apply (hReg np «$r0_ptr» id (W64 0) Mn 0) $$ [$Hpkg $Hz1 $Hnot id time index] as ⟨-, Hnot⟩
       · ileft; iunfold lwtAt; iframe; iframe #
       (try wp_auto)
       wp_apply (hSched lp l func.nil h hx id (W64 0) (grantTTL mt ttl) (DFrac.own 1) (DFrac.own 1) DFrac.discard)
         $$ [$Hpkg $Hcfg $Hcp $Hh $Hhq $HID $Hrem $Httl] as ⟨Hcp, ⟨%h', %hx', Hh, Hhq⟩, Hrem, -⟩
       wp_join_done
     (try wp_auto)
-    ihave Hml : leaseMeta id l 1 $$ [Hrem Hexp]
+    -- (the swap, #90 r32) the new lease's record: `forever` when not primary (`lessorTimeMuT_insert_forever`), the
+    -- refresh's when primary (`lessorTimeMuT_grant`, the payload `Wg`: the epoch did not end, `lessorTimeMuT_ended`;
+    -- the TTL in the cap, `lessorMtTie`)
+    ihave Hupd : |={⊤}=> (lessorTimeMuT (GF := GF) γl (M.insert id l) dc 1 ∗ xexpFrag γl id 1 (xv e) ∗
+        epochHalf γl ε) $$ [Htm Heh Hwgd]
+    · rcases Hjf with ⟨hdcN, -, he⟩ | ⟨hdcP, a, hoa, hw5, hw6⟩
+      · have L := lessorTimeMuT_insert_forever (GF := GF) γl M dc id l (grantTTL mt ttl) hM hdcN
+        rw [show (xvForever : w64 × w64) = xv e from by rw [he]; rfl] at L
+        imod L $$ [$Htm $Httl] with ⟨Htm, Hxe⟩
+        imodintro; iframe
+      · subst hoa
+        icases Hwgd with (#Hend | #Hwg)
+        · ihave %hnil := lessorTimeMuT_ended (GF := GF) γl M dc ε $$ [$Htm $Heh $Hend]
+          exact absurd hnil hdcP
+        ihave #Hst2 := Hstr
+        icases Hst2 with ⟨-, #Hmtt, -⟩
+        iunfold lessorMtTie at Hmtt
+        icases Hmtt with (%hn | ⟨%mt', #Hmt', %hmr⟩)
+        · exact absurd hn hdcP
+        icombine Hmt Hmt' gives %Emt
+        subst Emt
+        obtain ⟨hmr0, hmr1⟩ := hmr
+        ihave #Htime : isPkgInit (PROP := IProp GF) pkg_id.time $$ []
+        · iPkgInit
+        ihave ⟨%s0, %mono0, #Hs0, -, %Hs0eq⟩ := _root_.Perennial.time.isPkgInit_startNano $$ Htime
+        have hs0 : 0 ≤ sint.Z s0 := _root_.Perennial.time.nanoOf_pred_nonneg Hs0eq
+        ihave #Hanc2 := Hanc
+        icases (leaseAnchor_xAnchor (GF := GF) a) $$ Hanc2 with ⟨-, #Hsa⟩
+        icombine Hs0 Hsa gives %Es
+        subst Es
+        have ht0 : 0 ≤ sint.Z (grantTTL mt ttl) := by unfold grantTTL; split <;> omega
+        have ht1 : sint.Z (grantTTL mt ttl) ≤ 946080000 := by unfold grantTTL; split <;> omega
+        imod (lessorTimeMuT_grant (GF := GF) γl M dc id l (grantTTL mt ttl) ε (xv e) a
+            (if xvMono (xv e) then sint.Z (xv e).2 + sint.Z a.s else 2 ^ 62) ⊤ (fun _ _ => CoPset.mem_full)
+            hM hdcP (fun hS => hw5 hS ht0) (by by_cases hv : xvMono (xv e) <;> simp [hv])
+            (sint.Z (grantTTL mt ttl)) ht0 ht1 hs0 (fun hS hn hsum => hw6 hS ht0 hn hsum)
+            (fun _ => ⟨ht0, ht1⟩))
+          $$ [$Hrd $Htm $Heh $Hwg $Httl $Hanc] with ⟨Htm, Hxe, Heh, -⟩
+        imodintro; iframe
+    iapply fupd_wp
+    imod Hupd with ⟨Htm, Hxe, Heh⟩
+    imodintro
+    ihave Hml : leaseMeta γl id l 1 $$ [Hrem Hexp Hxe]
     · iunfold leaseMeta
       iframe HID HexG
       isplitr
@@ -248,15 +323,19 @@ theorem lease.lessor.Grant.wp_proof
       isplitr
       · iexists rc; iframe Hrc Hrr
       isplitl [Hrem]
-      · iexists _; iexact Hrem
-      iexists _; iexact Hexp
-    ihave Hmeta := (BigSepM.bigSepM_insert (Φ := fun i x => leaseMeta (GF := GF) i x 1) hM).2
+      · iexact Hrem
+      iexists _, oa; iframe Hexp Hanc Hxe
+    ihave Hmeta := (BigSepM.bigSepM_insert (Φ := fun i x => leaseMeta (GF := GF) γl i x 1) hM).2
       $$ [$Hml $Hmeta]
     ihave #Hls' := (BigSepM.bigSepM_insert (Φ := fun _ x => isLeaseObj (GF := GF) γl x) hM).2
       $$ [$Hlo $Hls]
     imod (notif_wclose lp γl np ⊤ (fun _ _ => CoPset.mem_full)) $$ [$Hnp $Hnot $Hntk] with ⟨Hnp, Hnot⟩
-    ihave Hx : lessorExtra lp γl (<[id := l]> M) 1 $$ [Hdc Hnp Hnot Hh Hhq Hcp Hmeta Hbl Hdt]
-    · iunfold lessorExtra; iexists dc, np, h', hx', b; iframe
+    -- (#90 r38) the new lease's TTL in `ttlInv` (the cap check and the raise to `minLeaseTTL`)
+    icases Hstr with ⟨#Hsr, #Hmtt, #Htts⟩
+    ihave #Htts' := lessorTtls_insert lp M id l (grantTTL mt ttl) mt hM (ttlInv_raise mt ttl httl)
+      $$ [$Htts $Httl $Hmt]
+    ihave Hx : lessorExtra lp γl (<[id := l]> M) 1 $$ [Hdc Hnp Hnot Hh Hhq Hcp Hmeta Hbl Hdt Htm]
+    · iunfold lessorExtra; iexists dc, np, h', hx', b; iframe; iframe Hsr Hmtt Htts'
     wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hlk Hlm HM Him HI Hrdf Ha Hg Hx Hhist]
     · iframe #
       inext
@@ -278,7 +357,7 @@ theorem lease.lessor.Grant.wp_proof
         · right; rfl
         · left; exact h
     iapply HΦ
-    iframe Hrtk Hln
+    iframe Hrtk Hln Heh
     iright
     iunfold leaseOwnW
     iframe Hown Hcls Hrvk HPost HID Hlive

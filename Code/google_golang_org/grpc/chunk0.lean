@@ -606,43 +606,43 @@ noncomputable def serverStream.ty [GooseExts] [GoGlobalContext] : go.GoType :=
 
 attribute [irreducible] serverStream.ty
 
-noncomputable def ServerStreamingClient.ty [GooseExts] [GoGlobalContext] (Res : go.GoType) : go.GoType :=
-  (go.GoType.Named go!"google.golang.org/grpc.ServerStreamingClient" [Res])
+noncomputable def ServerStreamingClient.ty [GooseExts] [GoGlobalContext] («Res#tp» : go.GoType) : go.GoType :=
+  (go.GoType.Named go!"google.golang.org/grpc.ServerStreamingClient" [«Res#tp»])
 
 attribute [irreducible] ServerStreamingClient.ty
 
-noncomputable def ServerStreamingServer.ty [GooseExts] [GoGlobalContext] (Res : go.GoType) : go.GoType :=
-  (go.GoType.Named go!"google.golang.org/grpc.ServerStreamingServer" [Res])
+noncomputable def ServerStreamingServer.ty [GooseExts] [GoGlobalContext] («Res#tp» : go.GoType) : go.GoType :=
+  (go.GoType.Named go!"google.golang.org/grpc.ServerStreamingServer" [«Res#tp»])
 
 attribute [irreducible] ServerStreamingServer.ty
 
-noncomputable def ClientStreamingClient.ty [GooseExts] [GoGlobalContext] (Req : go.GoType) (Res : go.GoType) : go.GoType :=
-  (go.GoType.Named go!"google.golang.org/grpc.ClientStreamingClient" [Req, Res])
+noncomputable def ClientStreamingClient.ty [GooseExts] [GoGlobalContext] («Req#tp» : go.GoType) («Res#tp» : go.GoType) : go.GoType :=
+  (go.GoType.Named go!"google.golang.org/grpc.ClientStreamingClient" [«Req#tp», «Res#tp»])
 
 attribute [irreducible] ClientStreamingClient.ty
 
-noncomputable def ClientStreamingServer.ty [GooseExts] [GoGlobalContext] (Req : go.GoType) (Res : go.GoType) : go.GoType :=
-  (go.GoType.Named go!"google.golang.org/grpc.ClientStreamingServer" [Req, Res])
+noncomputable def ClientStreamingServer.ty [GooseExts] [GoGlobalContext] («Req#tp» : go.GoType) («Res#tp» : go.GoType) : go.GoType :=
+  (go.GoType.Named go!"google.golang.org/grpc.ClientStreamingServer" [«Req#tp», «Res#tp»])
 
 attribute [irreducible] ClientStreamingServer.ty
 
-noncomputable def BidiStreamingClient.ty [GooseExts] [GoGlobalContext] (Req : go.GoType) (Res : go.GoType) : go.GoType :=
-  (go.GoType.Named go!"google.golang.org/grpc.BidiStreamingClient" [Req, Res])
+noncomputable def BidiStreamingClient.ty [GooseExts] [GoGlobalContext] («Req#tp» : go.GoType) («Res#tp» : go.GoType) : go.GoType :=
+  (go.GoType.Named go!"google.golang.org/grpc.BidiStreamingClient" [«Req#tp», «Res#tp»])
 
 attribute [irreducible] BidiStreamingClient.ty
 
-noncomputable def BidiStreamingServer.ty [GooseExts] [GoGlobalContext] (Req : go.GoType) (Res : go.GoType) : go.GoType :=
-  (go.GoType.Named go!"google.golang.org/grpc.BidiStreamingServer" [Req, Res])
+noncomputable def BidiStreamingServer.ty [GooseExts] [GoGlobalContext] («Req#tp» : go.GoType) («Res#tp» : go.GoType) : go.GoType :=
+  (go.GoType.Named go!"google.golang.org/grpc.BidiStreamingServer" [«Req#tp», «Res#tp»])
 
 attribute [irreducible] BidiStreamingServer.ty
 
-noncomputable def GenericClientStream.ty [GooseExts] [GoGlobalContext] (Req : go.GoType) (Res : go.GoType) : go.GoType :=
-  (go.GoType.Named go!"google.golang.org/grpc.GenericClientStream" [Req, Res])
+noncomputable def GenericClientStream.ty [GooseExts] [GoGlobalContext] («Req#tp» : go.GoType) («Res#tp» : go.GoType) : go.GoType :=
+  (go.GoType.Named go!"google.golang.org/grpc.GenericClientStream" [«Req#tp», «Res#tp»])
 
 attribute [irreducible] GenericClientStream.ty
 
-noncomputable def GenericServerStream.ty [GooseExts] [GoGlobalContext] (Req : go.GoType) (Res : go.GoType) : go.GoType :=
-  (go.GoType.Named go!"google.golang.org/grpc.GenericServerStream" [Req, Res])
+noncomputable def GenericServerStream.ty [GooseExts] [GoGlobalContext] («Req#tp» : go.GoType) («Res#tp» : go.GoType) : go.GoType :=
+  (go.GoType.Named go!"google.golang.org/grpc.GenericServerStream" [«Req#tp», «Res#tp»])
 
 attribute [irreducible] GenericServerStream.ty
 
@@ -23987,15 +23987,15 @@ noncomputable def prepareMsg.impl [GooseExts] [GoGlobalContext] : val :=
     parameter of the GenericClientStream receiver.
 
     go: stream_interfaces.go:176:41 -/
-noncomputable def GenericClientStream.Send.impl [GooseExts] [GoGlobalContext] (Req Res : go.GoType) : val :=
+noncomputable def GenericClientStream.Send.impl [GooseExts] [GoGlobalContext] («Req#tp» «Res#tp» : go.GoType) : val :=
   (LamV "x"
   (Lam "m"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "x" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (GenericClientStream.ty Req Res))))) (Var "x"))
-  (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Req)))) (Var "m"))
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.PointerType Req) go.any))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Req)))) (Var "m")))
-  (App (App (Val (GoInstruction (MethodResolve ClientStream.ty go!"SendMsg"))) (App (Val (GoInstruction (GoLoad ClientStream.ty))) (App (Val (GoInstruction (StructFieldRef (GenericClientStream.ty Req Res) go!"ClientStream"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (GenericClientStream.ty Req Res))))) (Var "x"))))) (Var "$a0")))
+  (Let "x" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (GenericClientStream.ty «Req#tp» «Res#tp»))))) (Var "x"))
+  (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType «Req#tp»)))) (Var "m"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.PointerType «Req#tp») go.any))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType «Req#tp»)))) (Var "m")))
+  (App (App (Val (GoInstruction (MethodResolve ClientStream.ty go!"SendMsg"))) (App (Val (GoInstruction (GoLoad ClientStream.ty))) (App (Val (GoInstruction (StructFieldRef (GenericClientStream.ty «Req#tp» «Res#tp») go!"ClientStream"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (GenericClientStream.ty «Req#tp» «Res#tp»))))) (Var "x"))))) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -24008,18 +24008,18 @@ noncomputable def GenericClientStream.Send.impl [GooseExts] [GoGlobalContext] (R
     of the GenericClientStream receiver.
 
     go: stream_interfaces.go:183:41 -/
-noncomputable def GenericClientStream.Recv.impl [GooseExts] [GoGlobalContext] (Req Res : go.GoType) : val :=
+noncomputable def GenericClientStream.Recv.impl [GooseExts] [GoGlobalContext] («Req#tp» «Res#tp» : go.GoType) : val :=
   (LamV "x"
   (Lam BAnon
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Res)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Res)))) (Val #())))
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType «Res#tp»)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType «Res#tp»)))) (Val #())))
   (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "x" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (GenericClientStream.ty Req Res))))) (Var "x"))
-  (Let "$r0" (App (Val (GoInstruction (GoAlloc Res))) (App (Val (GoInstruction (GoZeroVal Res))) (Val #())))
-  (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Res)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Res)))) (Val #())))
+  (Let "x" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (GenericClientStream.ty «Req#tp» «Res#tp»))))) (Var "x"))
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc «Res#tp»))) (App (Val (GoInstruction (GoZeroVal «Res#tp»))) (Val #())))
+  (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType «Res#tp»)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType «Res#tp»)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Res)))) (Var "m"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType «Res#tp»)))) (Var "m"))
   (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -24028,13 +24028,13 @@ noncomputable def GenericClientStream.Recv.impl [GooseExts] [GoGlobalContext] (R
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Res)))) (Pair (Var "$res0") (Var "$r0")))))))))
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.PointerType Res) go.any))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Res)))) (Var "m")))
-  (App (App (Val (GoInstruction (MethodResolve ClientStream.ty go!"RecvMsg"))) (App (Val (GoInstruction (GoLoad ClientStream.ty))) (App (Val (GoInstruction (StructFieldRef (GenericClientStream.ty Req Res) go!"ClientStream"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (GenericClientStream.ty Req Res))))) (Var "x"))))) (Var "$a0")))
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType «Res#tp»)))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.PointerType «Res#tp») go.any))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType «Res#tp»)))) (Var "m")))
+  (App (App (Val (GoInstruction (MethodResolve ClientStream.ty go!"RecvMsg"))) (App (Val (GoInstruction (GoLoad ClientStream.ty))) (App (Val (GoInstruction (StructFieldRef (GenericClientStream.ty «Req#tp» «Res#tp») go!"ClientStream"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (GenericClientStream.ty «Req#tp» «Res#tp»))))) (Var "x"))))) (Var "$a0")))
   (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
-  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType Res)))) (Val UntypedNil))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType «Res#tp»)))) (Val UntypedNil))
   (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -24043,33 +24043,33 @@ noncomputable def GenericClientStream.Recv.impl [GooseExts] [GoGlobalContext] (R
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Res)))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType «Res#tp»)))) (Pair (Var "$res0") (Var "$r0")))))))
   (App (Val doExecute)
   (Val #())))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0"))))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Res)))) (Pair (Var "m") (Var "$r0")))))))))
-  (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Res)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType «Res#tp»)))) (Pair (Var "m") (Var "$r0")))))))))
+  (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType «Res#tp»)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
 /-- CloseAndRecv closes the sending side of the stream, then receives the unary
     response from the server. The type of message which it returns is determined
     by the Res type parameter of the GenericClientStream receiver.
 
     go: stream_interfaces.go:194:41 -/
-noncomputable def GenericClientStream.CloseAndRecv.impl [GooseExts] [GoGlobalContext] (Req Res : go.GoType) : val :=
+noncomputable def GenericClientStream.CloseAndRecv.impl [GooseExts] [GoGlobalContext] («Req#tp» «Res#tp» : go.GoType) : val :=
   (LamV "x"
   (Lam BAnon
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Res)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Res)))) (Val #())))
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType «Res#tp»)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType «Res#tp»)))) (Val #())))
   (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "x" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (GenericClientStream.ty Req Res))))) (Var "x"))
+  (Let "x" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (GenericClientStream.ty «Req#tp» «Res#tp»))))) (Var "x"))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoAlloc Res))) (App (Val (GoInstruction (GoZeroVal Res))) (Val #())))
-  (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Res)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Res)))) (Val #())))
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc «Res#tp»))) (App (Val (GoInstruction (GoZeroVal «Res#tp»))) (Val #())))
+  (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType «Res#tp»)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType «Res#tp»)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Res)))) (Var "m"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType «Res#tp»)))) (Var "m"))
   (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -24078,13 +24078,13 @@ noncomputable def GenericClientStream.CloseAndRecv.impl [GooseExts] [GoGlobalCon
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Res)))) (Pair (Var "$res0") (Var "$r0")))))))))
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.PointerType Res) go.any))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Res)))) (Var "m")))
-  (App (App (Val (GoInstruction (MethodResolve ClientStream.ty go!"RecvMsg"))) (App (Val (GoInstruction (GoLoad ClientStream.ty))) (App (Val (GoInstruction (StructFieldRef (GenericClientStream.ty Req Res) go!"ClientStream"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (GenericClientStream.ty Req Res))))) (Var "x"))))) (Var "$a0")))
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType «Res#tp»)))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.PointerType «Res#tp») go.any))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType «Res#tp»)))) (Var "m")))
+  (App (App (Val (GoInstruction (MethodResolve ClientStream.ty go!"RecvMsg"))) (App (Val (GoInstruction (GoLoad ClientStream.ty))) (App (Val (GoInstruction (StructFieldRef (GenericClientStream.ty «Req#tp» «Res#tp») go!"ClientStream"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (GenericClientStream.ty «Req#tp» «Res#tp»))))) (Var "x"))))) (Var "$a0")))
   (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
-  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType Res)))) (Val UntypedNil))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType «Res#tp»)))) (Val UntypedNil))
   (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -24093,18 +24093,18 @@ noncomputable def GenericClientStream.CloseAndRecv.impl [GooseExts] [GoGlobalCon
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Res)))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType «Res#tp»)))) (Pair (Var "$res0") (Var "$r0")))))))
   (App (Val doExecute)
   (Val #())))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0"))))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Res)))) (Pair (Var "m") (Var "$r0")))))))))
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve ClientStream.ty go!"CloseSend"))) (App (Val (GoInstruction (GoLoad ClientStream.ty))) (App (Val (GoInstruction (StructFieldRef (GenericClientStream.ty Req Res) go!"ClientStream"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (GenericClientStream.ty Req Res))))) (Var "x"))))) (Val #()))
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType «Res#tp»)))) (Pair (Var "m") (Var "$r0")))))))))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve ClientStream.ty go!"CloseSend"))) (App (Val (GoInstruction (GoLoad ClientStream.ty))) (App (Val (GoInstruction (StructFieldRef (GenericClientStream.ty «Req#tp» «Res#tp») go!"ClientStream"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (GenericClientStream.ty «Req#tp» «Res#tp»))))) (Var "x"))))) (Val #()))
   (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
-  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType Res)))) (Val UntypedNil))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType «Res#tp»)))) (Val UntypedNil))
   (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -24113,27 +24113,27 @@ noncomputable def GenericClientStream.CloseAndRecv.impl [GooseExts] [GoGlobalCon
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Res)))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType «Res#tp»)))) (Pair (Var "$res0") (Var "$r0")))))))
   (App (Val doExecute)
   (Val #())))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0"))))))))))
-  (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Res)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
+  (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType «Res#tp»)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
 /-- Send pushes one message into the stream of responses to be consumed by the
     client. The type of message which can be sent is determined by the Res
     type parameter of the serverStreamServer receiver.
 
     go: stream_interfaces.go:218:41 -/
-noncomputable def GenericServerStream.Send.impl [GooseExts] [GoGlobalContext] (Req Res : go.GoType) : val :=
+noncomputable def GenericServerStream.Send.impl [GooseExts] [GoGlobalContext] («Req#tp» «Res#tp» : go.GoType) : val :=
   (LamV "x"
   (Lam "m"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "x" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (GenericServerStream.ty Req Res))))) (Var "x"))
-  (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Res)))) (Var "m"))
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.PointerType Res) go.any))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Res)))) (Var "m")))
-  (App (App (Val (GoInstruction (MethodResolve ServerStream.ty go!"SendMsg"))) (App (Val (GoInstruction (GoLoad ServerStream.ty))) (App (Val (GoInstruction (StructFieldRef (GenericServerStream.ty Req Res) go!"ServerStream"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (GenericServerStream.ty Req Res))))) (Var "x"))))) (Var "$a0")))
+  (Let "x" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (GenericServerStream.ty «Req#tp» «Res#tp»))))) (Var "x"))
+  (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType «Res#tp»)))) (Var "m"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.PointerType «Res#tp») go.any))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType «Res#tp»)))) (Var "m")))
+  (App (App (Val (GoInstruction (MethodResolve ServerStream.ty go!"SendMsg"))) (App (Val (GoInstruction (GoLoad ServerStream.ty))) (App (Val (GoInstruction (StructFieldRef (GenericServerStream.ty «Req#tp» «Res#tp») go!"ServerStream"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (GenericServerStream.ty «Req#tp» «Res#tp»))))) (Var "x"))))) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -24146,15 +24146,15 @@ noncomputable def GenericServerStream.Send.impl [GooseExts] [GoGlobalContext] (R
     clientStreamServer receiver.
 
     go: stream_interfaces.go:225:41 -/
-noncomputable def GenericServerStream.SendAndClose.impl [GooseExts] [GoGlobalContext] (Req Res : go.GoType) : val :=
+noncomputable def GenericServerStream.SendAndClose.impl [GooseExts] [GoGlobalContext] («Req#tp» «Res#tp» : go.GoType) : val :=
   (LamV "x"
   (Lam "m"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "x" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (GenericServerStream.ty Req Res))))) (Var "x"))
-  (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Res)))) (Var "m"))
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.PointerType Res) go.any))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Res)))) (Var "m")))
-  (App (App (Val (GoInstruction (MethodResolve ServerStream.ty go!"SendMsg"))) (App (Val (GoInstruction (GoLoad ServerStream.ty))) (App (Val (GoInstruction (StructFieldRef (GenericServerStream.ty Req Res) go!"ServerStream"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (GenericServerStream.ty Req Res))))) (Var "x"))))) (Var "$a0")))
+  (Let "x" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (GenericServerStream.ty «Req#tp» «Res#tp»))))) (Var "x"))
+  (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType «Res#tp»)))) (Var "m"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.PointerType «Res#tp») go.any))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType «Res#tp»)))) (Var "m")))
+  (App (App (Val (GoInstruction (MethodResolve ServerStream.ty go!"SendMsg"))) (App (Val (GoInstruction (GoLoad ServerStream.ty))) (App (Val (GoInstruction (StructFieldRef (GenericServerStream.ty «Req#tp» «Res#tp») go!"ServerStream"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (GenericServerStream.ty «Req#tp» «Res#tp»))))) (Var "x"))))) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -24167,18 +24167,18 @@ noncomputable def GenericServerStream.SendAndClose.impl [GooseExts] [GoGlobalCon
     of the clientStreamServer receiver.
 
     go: stream_interfaces.go:232:41 -/
-noncomputable def GenericServerStream.Recv.impl [GooseExts] [GoGlobalContext] (Req Res : go.GoType) : val :=
+noncomputable def GenericServerStream.Recv.impl [GooseExts] [GoGlobalContext] («Req#tp» «Res#tp» : go.GoType) : val :=
   (LamV "x"
   (Lam BAnon
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Req)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Req)))) (Val #())))
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType «Req#tp»)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType «Req#tp»)))) (Val #())))
   (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "x" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (GenericServerStream.ty Req Res))))) (Var "x"))
-  (Let "$r0" (App (Val (GoInstruction (GoAlloc Req))) (App (Val (GoInstruction (GoZeroVal Req))) (Val #())))
-  (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Req)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Req)))) (Val #())))
+  (Let "x" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (GenericServerStream.ty «Req#tp» «Res#tp»))))) (Var "x"))
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc «Req#tp»))) (App (Val (GoInstruction (GoZeroVal «Req#tp»))) (Val #())))
+  (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType «Req#tp»)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType «Req#tp»)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Req)))) (Var "m"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType «Req#tp»)))) (Var "m"))
   (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -24187,13 +24187,13 @@ noncomputable def GenericServerStream.Recv.impl [GooseExts] [GoGlobalContext] (R
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Req)))) (Pair (Var "$res0") (Var "$r0")))))))))
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.PointerType Req) go.any))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Req)))) (Var "m")))
-  (App (App (Val (GoInstruction (MethodResolve ServerStream.ty go!"RecvMsg"))) (App (Val (GoInstruction (GoLoad ServerStream.ty))) (App (Val (GoInstruction (StructFieldRef (GenericServerStream.ty Req Res) go!"ServerStream"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (GenericServerStream.ty Req Res))))) (Var "x"))))) (Var "$a0")))
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType «Req#tp»)))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.PointerType «Req#tp») go.any))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType «Req#tp»)))) (Var "m")))
+  (App (App (Val (GoInstruction (MethodResolve ServerStream.ty go!"RecvMsg"))) (App (Val (GoInstruction (GoLoad ServerStream.ty))) (App (Val (GoInstruction (StructFieldRef (GenericServerStream.ty «Req#tp» «Res#tp») go!"ServerStream"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (GenericServerStream.ty «Req#tp» «Res#tp»))))) (Var "x"))))) (Var "$a0")))
   (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
-  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType Req)))) (Val UntypedNil))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType «Req#tp»)))) (Val UntypedNil))
   (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -24202,14 +24202,14 @@ noncomputable def GenericServerStream.Recv.impl [GooseExts] [GoGlobalContext] (R
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Req)))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType «Req#tp»)))) (Pair (Var "$res0") (Var "$r0")))))))
   (App (Val doExecute)
   (Val #())))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0"))))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Req)))) (Pair (Var "m") (Var "$r0")))))))))
-  (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Req)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType «Req#tp»)))) (Pair (Var "m") (Var "$r0")))))))))
+  (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType «Req#tp»)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
 /-- methodFamily returns the trace family for the given method.
     It turns "/pkg.Service/GetFoo" into "pkg.Service".
@@ -27223,75 +27223,75 @@ noncomputable instance equals_unfold_serverStream [GooseExts] [GoGlobalContext] 
 @[reducible] noncomputable def serverStream.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.StructType serverStream.fields)
 
-abbrev ServerStreamingClient [GooseExts] (Res : Type) : Type := GoInterface
+abbrev ServerStreamingClient [GooseExts] («Res#tp» : Type) : Type := GoInterface
 
-@[reducible] noncomputable def ServerStreamingClient.underlying [GooseExts] [GoGlobalContext] (Res : go.GoType) : go.GoType :=
-  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"CloseSend" (go.signature.Signature [] false [go.error])), (go.InterfaceElem.MethodElem go!"Context" (go.signature.Signature [] false [_root_.Perennial.context.Context.ty])), (go.InterfaceElem.MethodElem go!"Header" (go.signature.Signature [] false [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty, go.error])), (go.InterfaceElem.MethodElem go!"Recv" (go.signature.Signature [] false [(go.GoType.PointerType Res), go.error])), (go.InterfaceElem.MethodElem go!"RecvMsg" (go.signature.Signature [go.any] false [go.error])), (go.InterfaceElem.MethodElem go!"SendMsg" (go.signature.Signature [go.any] false [go.error])), (go.InterfaceElem.MethodElem go!"Trailer" (go.signature.Signature [] false [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty]))])
+@[reducible] noncomputable def ServerStreamingClient.underlying [GooseExts] [GoGlobalContext] («Res#tp» : go.GoType) : go.GoType :=
+  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"CloseSend" (go.signature.Signature [] false [go.error])), (go.InterfaceElem.MethodElem go!"Context" (go.signature.Signature [] false [_root_.Perennial.context.Context.ty])), (go.InterfaceElem.MethodElem go!"Header" (go.signature.Signature [] false [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty, go.error])), (go.InterfaceElem.MethodElem go!"Recv" (go.signature.Signature [] false [(go.GoType.PointerType «Res#tp»), go.error])), (go.InterfaceElem.MethodElem go!"RecvMsg" (go.signature.Signature [go.any] false [go.error])), (go.InterfaceElem.MethodElem go!"SendMsg" (go.signature.Signature [go.any] false [go.error])), (go.InterfaceElem.MethodElem go!"Trailer" (go.signature.Signature [] false [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty]))])
 
-abbrev ServerStreamingServer [GooseExts] (Res : Type) : Type := GoInterface
+abbrev ServerStreamingServer [GooseExts] («Res#tp» : Type) : Type := GoInterface
 
-@[reducible] noncomputable def ServerStreamingServer.underlying [GooseExts] [GoGlobalContext] (Res : go.GoType) : go.GoType :=
-  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"Context" (go.signature.Signature [] false [_root_.Perennial.context.Context.ty])), (go.InterfaceElem.MethodElem go!"RecvMsg" (go.signature.Signature [go.any] false [go.error])), (go.InterfaceElem.MethodElem go!"Send" (go.signature.Signature [(go.GoType.PointerType Res)] false [go.error])), (go.InterfaceElem.MethodElem go!"SendHeader" (go.signature.Signature [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty] false [go.error])), (go.InterfaceElem.MethodElem go!"SendMsg" (go.signature.Signature [go.any] false [go.error])), (go.InterfaceElem.MethodElem go!"SetHeader" (go.signature.Signature [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty] false [go.error])), (go.InterfaceElem.MethodElem go!"SetTrailer" (go.signature.Signature [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty] false []))])
+@[reducible] noncomputable def ServerStreamingServer.underlying [GooseExts] [GoGlobalContext] («Res#tp» : go.GoType) : go.GoType :=
+  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"Context" (go.signature.Signature [] false [_root_.Perennial.context.Context.ty])), (go.InterfaceElem.MethodElem go!"RecvMsg" (go.signature.Signature [go.any] false [go.error])), (go.InterfaceElem.MethodElem go!"Send" (go.signature.Signature [(go.GoType.PointerType «Res#tp»)] false [go.error])), (go.InterfaceElem.MethodElem go!"SendHeader" (go.signature.Signature [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty] false [go.error])), (go.InterfaceElem.MethodElem go!"SendMsg" (go.signature.Signature [go.any] false [go.error])), (go.InterfaceElem.MethodElem go!"SetHeader" (go.signature.Signature [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty] false [go.error])), (go.InterfaceElem.MethodElem go!"SetTrailer" (go.signature.Signature [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty] false []))])
 
-abbrev ClientStreamingClient [GooseExts] (Req Res : Type) : Type := GoInterface
+abbrev ClientStreamingClient [GooseExts] («Req#tp» «Res#tp» : Type) : Type := GoInterface
 
-@[reducible] noncomputable def ClientStreamingClient.underlying [GooseExts] [GoGlobalContext] (Req : go.GoType) (Res : go.GoType) : go.GoType :=
-  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"CloseAndRecv" (go.signature.Signature [] false [(go.GoType.PointerType Res), go.error])), (go.InterfaceElem.MethodElem go!"CloseSend" (go.signature.Signature [] false [go.error])), (go.InterfaceElem.MethodElem go!"Context" (go.signature.Signature [] false [_root_.Perennial.context.Context.ty])), (go.InterfaceElem.MethodElem go!"Header" (go.signature.Signature [] false [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty, go.error])), (go.InterfaceElem.MethodElem go!"RecvMsg" (go.signature.Signature [go.any] false [go.error])), (go.InterfaceElem.MethodElem go!"Send" (go.signature.Signature [(go.GoType.PointerType Req)] false [go.error])), (go.InterfaceElem.MethodElem go!"SendMsg" (go.signature.Signature [go.any] false [go.error])), (go.InterfaceElem.MethodElem go!"Trailer" (go.signature.Signature [] false [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty]))])
+@[reducible] noncomputable def ClientStreamingClient.underlying [GooseExts] [GoGlobalContext] («Req#tp» : go.GoType) («Res#tp» : go.GoType) : go.GoType :=
+  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"CloseAndRecv" (go.signature.Signature [] false [(go.GoType.PointerType «Res#tp»), go.error])), (go.InterfaceElem.MethodElem go!"CloseSend" (go.signature.Signature [] false [go.error])), (go.InterfaceElem.MethodElem go!"Context" (go.signature.Signature [] false [_root_.Perennial.context.Context.ty])), (go.InterfaceElem.MethodElem go!"Header" (go.signature.Signature [] false [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty, go.error])), (go.InterfaceElem.MethodElem go!"RecvMsg" (go.signature.Signature [go.any] false [go.error])), (go.InterfaceElem.MethodElem go!"Send" (go.signature.Signature [(go.GoType.PointerType «Req#tp»)] false [go.error])), (go.InterfaceElem.MethodElem go!"SendMsg" (go.signature.Signature [go.any] false [go.error])), (go.InterfaceElem.MethodElem go!"Trailer" (go.signature.Signature [] false [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty]))])
 
-abbrev ClientStreamingServer [GooseExts] (Req Res : Type) : Type := GoInterface
+abbrev ClientStreamingServer [GooseExts] («Req#tp» «Res#tp» : Type) : Type := GoInterface
 
-@[reducible] noncomputable def ClientStreamingServer.underlying [GooseExts] [GoGlobalContext] (Req : go.GoType) (Res : go.GoType) : go.GoType :=
-  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"Context" (go.signature.Signature [] false [_root_.Perennial.context.Context.ty])), (go.InterfaceElem.MethodElem go!"Recv" (go.signature.Signature [] false [(go.GoType.PointerType Req), go.error])), (go.InterfaceElem.MethodElem go!"RecvMsg" (go.signature.Signature [go.any] false [go.error])), (go.InterfaceElem.MethodElem go!"SendAndClose" (go.signature.Signature [(go.GoType.PointerType Res)] false [go.error])), (go.InterfaceElem.MethodElem go!"SendHeader" (go.signature.Signature [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty] false [go.error])), (go.InterfaceElem.MethodElem go!"SendMsg" (go.signature.Signature [go.any] false [go.error])), (go.InterfaceElem.MethodElem go!"SetHeader" (go.signature.Signature [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty] false [go.error])), (go.InterfaceElem.MethodElem go!"SetTrailer" (go.signature.Signature [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty] false []))])
+@[reducible] noncomputable def ClientStreamingServer.underlying [GooseExts] [GoGlobalContext] («Req#tp» : go.GoType) («Res#tp» : go.GoType) : go.GoType :=
+  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"Context" (go.signature.Signature [] false [_root_.Perennial.context.Context.ty])), (go.InterfaceElem.MethodElem go!"Recv" (go.signature.Signature [] false [(go.GoType.PointerType «Req#tp»), go.error])), (go.InterfaceElem.MethodElem go!"RecvMsg" (go.signature.Signature [go.any] false [go.error])), (go.InterfaceElem.MethodElem go!"SendAndClose" (go.signature.Signature [(go.GoType.PointerType «Res#tp»)] false [go.error])), (go.InterfaceElem.MethodElem go!"SendHeader" (go.signature.Signature [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty] false [go.error])), (go.InterfaceElem.MethodElem go!"SendMsg" (go.signature.Signature [go.any] false [go.error])), (go.InterfaceElem.MethodElem go!"SetHeader" (go.signature.Signature [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty] false [go.error])), (go.InterfaceElem.MethodElem go!"SetTrailer" (go.signature.Signature [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty] false []))])
 
-abbrev BidiStreamingClient [GooseExts] (Req Res : Type) : Type := GoInterface
+abbrev BidiStreamingClient [GooseExts] («Req#tp» «Res#tp» : Type) : Type := GoInterface
 
-@[reducible] noncomputable def BidiStreamingClient.underlying [GooseExts] [GoGlobalContext] (Req : go.GoType) (Res : go.GoType) : go.GoType :=
-  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"CloseSend" (go.signature.Signature [] false [go.error])), (go.InterfaceElem.MethodElem go!"Context" (go.signature.Signature [] false [_root_.Perennial.context.Context.ty])), (go.InterfaceElem.MethodElem go!"Header" (go.signature.Signature [] false [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty, go.error])), (go.InterfaceElem.MethodElem go!"Recv" (go.signature.Signature [] false [(go.GoType.PointerType Res), go.error])), (go.InterfaceElem.MethodElem go!"RecvMsg" (go.signature.Signature [go.any] false [go.error])), (go.InterfaceElem.MethodElem go!"Send" (go.signature.Signature [(go.GoType.PointerType Req)] false [go.error])), (go.InterfaceElem.MethodElem go!"SendMsg" (go.signature.Signature [go.any] false [go.error])), (go.InterfaceElem.MethodElem go!"Trailer" (go.signature.Signature [] false [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty]))])
+@[reducible] noncomputable def BidiStreamingClient.underlying [GooseExts] [GoGlobalContext] («Req#tp» : go.GoType) («Res#tp» : go.GoType) : go.GoType :=
+  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"CloseSend" (go.signature.Signature [] false [go.error])), (go.InterfaceElem.MethodElem go!"Context" (go.signature.Signature [] false [_root_.Perennial.context.Context.ty])), (go.InterfaceElem.MethodElem go!"Header" (go.signature.Signature [] false [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty, go.error])), (go.InterfaceElem.MethodElem go!"Recv" (go.signature.Signature [] false [(go.GoType.PointerType «Res#tp»), go.error])), (go.InterfaceElem.MethodElem go!"RecvMsg" (go.signature.Signature [go.any] false [go.error])), (go.InterfaceElem.MethodElem go!"Send" (go.signature.Signature [(go.GoType.PointerType «Req#tp»)] false [go.error])), (go.InterfaceElem.MethodElem go!"SendMsg" (go.signature.Signature [go.any] false [go.error])), (go.InterfaceElem.MethodElem go!"Trailer" (go.signature.Signature [] false [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty]))])
 
-abbrev BidiStreamingServer [GooseExts] (Req Res : Type) : Type := GoInterface
+abbrev BidiStreamingServer [GooseExts] («Req#tp» «Res#tp» : Type) : Type := GoInterface
 
-@[reducible] noncomputable def BidiStreamingServer.underlying [GooseExts] [GoGlobalContext] (Req : go.GoType) (Res : go.GoType) : go.GoType :=
-  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"Context" (go.signature.Signature [] false [_root_.Perennial.context.Context.ty])), (go.InterfaceElem.MethodElem go!"Recv" (go.signature.Signature [] false [(go.GoType.PointerType Req), go.error])), (go.InterfaceElem.MethodElem go!"RecvMsg" (go.signature.Signature [go.any] false [go.error])), (go.InterfaceElem.MethodElem go!"Send" (go.signature.Signature [(go.GoType.PointerType Res)] false [go.error])), (go.InterfaceElem.MethodElem go!"SendHeader" (go.signature.Signature [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty] false [go.error])), (go.InterfaceElem.MethodElem go!"SendMsg" (go.signature.Signature [go.any] false [go.error])), (go.InterfaceElem.MethodElem go!"SetHeader" (go.signature.Signature [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty] false [go.error])), (go.InterfaceElem.MethodElem go!"SetTrailer" (go.signature.Signature [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty] false []))])
+@[reducible] noncomputable def BidiStreamingServer.underlying [GooseExts] [GoGlobalContext] («Req#tp» : go.GoType) («Res#tp» : go.GoType) : go.GoType :=
+  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"Context" (go.signature.Signature [] false [_root_.Perennial.context.Context.ty])), (go.InterfaceElem.MethodElem go!"Recv" (go.signature.Signature [] false [(go.GoType.PointerType «Req#tp»), go.error])), (go.InterfaceElem.MethodElem go!"RecvMsg" (go.signature.Signature [go.any] false [go.error])), (go.InterfaceElem.MethodElem go!"Send" (go.signature.Signature [(go.GoType.PointerType «Res#tp»)] false [go.error])), (go.InterfaceElem.MethodElem go!"SendHeader" (go.signature.Signature [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty] false [go.error])), (go.InterfaceElem.MethodElem go!"SendMsg" (go.signature.Signature [go.any] false [go.error])), (go.InterfaceElem.MethodElem go!"SetHeader" (go.signature.Signature [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty] false [go.error])), (go.InterfaceElem.MethodElem go!"SetTrailer" (go.signature.Signature [_root_.Perennial.google_golang_org.grpc.metadata.MD.ty] false []))])
 
-structure GenericClientStream [GooseExts] (Req Res : Type) where
+structure GenericClientStream [GooseExts] («Req#tp» «Res#tp» : Type) where
   mk ::
   ClientStream' : ClientStream
 
-noncomputable instance GenericClientStream.zero_val [GooseExts] {Req Res : Type} [ZeroVal Req] [ZeroVal Res] : ZeroVal (GenericClientStream Req Res) :=
+noncomputable instance GenericClientStream.zero_val [GooseExts] {«Req#tp» «Res#tp» : Type} [ZeroVal «Req#tp»] [ZeroVal «Res#tp»] : ZeroVal (GenericClientStream «Req#tp» «Res#tp») :=
   ⟨GenericClientStream.mk zeroValDef⟩
 
-@[reducible] noncomputable def GenericClientStream.fieldsUnsealed [GooseExts] [GoGlobalContext] (Req Res : go.GoType) : List go.field_decl :=
+@[reducible] noncomputable def GenericClientStream.fieldsUnsealed [GooseExts] [GoGlobalContext] («Req#tp» «Res#tp» : go.GoType) : List go.field_decl :=
   [(go.field_decl.EmbeddedField go!"ClientStream" ClientStream.ty)]
 
-@[irreducible] noncomputable def GenericClientStream.fields [GooseExts] [GoGlobalContext] (Req Res : go.GoType) : List go.field_decl :=
-  (GenericClientStream.fieldsUnsealed Req Res)
+@[irreducible] noncomputable def GenericClientStream.fields [GooseExts] [GoGlobalContext] («Req#tp» «Res#tp» : go.GoType) : List go.field_decl :=
+  (GenericClientStream.fieldsUnsealed «Req#tp» «Res#tp»)
 
-noncomputable instance equals_unfold_GenericClientStream [GooseExts] [GoGlobalContext] (Req Res : go.GoType) :
-    EqualsUnfold (GenericClientStream.fields Req Res) (GenericClientStream.fieldsUnsealed Req Res) :=
+noncomputable instance equals_unfold_GenericClientStream [GooseExts] [GoGlobalContext] («Req#tp» «Res#tp» : go.GoType) :
+    EqualsUnfold (GenericClientStream.fields «Req#tp» «Res#tp») (GenericClientStream.fieldsUnsealed «Req#tp» «Res#tp») :=
   ⟨by unfold GenericClientStream.fields; rfl⟩
 
-@[reducible] noncomputable def GenericClientStream.underlying [GooseExts] [GoGlobalContext] (Req : go.GoType) (Res : go.GoType) : go.GoType :=
-  (go.GoType.StructType (GenericClientStream.fields Req Res))
+@[reducible] noncomputable def GenericClientStream.underlying [GooseExts] [GoGlobalContext] («Req#tp» : go.GoType) («Res#tp» : go.GoType) : go.GoType :=
+  (go.GoType.StructType (GenericClientStream.fields «Req#tp» «Res#tp»))
 
-structure GenericServerStream [GooseExts] (Req Res : Type) where
+structure GenericServerStream [GooseExts] («Req#tp» «Res#tp» : Type) where
   mk ::
   ServerStream' : ServerStream
 
-noncomputable instance GenericServerStream.zero_val [GooseExts] {Req Res : Type} [ZeroVal Req] [ZeroVal Res] : ZeroVal (GenericServerStream Req Res) :=
+noncomputable instance GenericServerStream.zero_val [GooseExts] {«Req#tp» «Res#tp» : Type} [ZeroVal «Req#tp»] [ZeroVal «Res#tp»] : ZeroVal (GenericServerStream «Req#tp» «Res#tp») :=
   ⟨GenericServerStream.mk zeroValDef⟩
 
-@[reducible] noncomputable def GenericServerStream.fieldsUnsealed [GooseExts] [GoGlobalContext] (Req Res : go.GoType) : List go.field_decl :=
+@[reducible] noncomputable def GenericServerStream.fieldsUnsealed [GooseExts] [GoGlobalContext] («Req#tp» «Res#tp» : go.GoType) : List go.field_decl :=
   [(go.field_decl.EmbeddedField go!"ServerStream" ServerStream.ty)]
 
-@[irreducible] noncomputable def GenericServerStream.fields [GooseExts] [GoGlobalContext] (Req Res : go.GoType) : List go.field_decl :=
-  (GenericServerStream.fieldsUnsealed Req Res)
+@[irreducible] noncomputable def GenericServerStream.fields [GooseExts] [GoGlobalContext] («Req#tp» «Res#tp» : go.GoType) : List go.field_decl :=
+  (GenericServerStream.fieldsUnsealed «Req#tp» «Res#tp»)
 
-noncomputable instance equals_unfold_GenericServerStream [GooseExts] [GoGlobalContext] (Req Res : go.GoType) :
-    EqualsUnfold (GenericServerStream.fields Req Res) (GenericServerStream.fieldsUnsealed Req Res) :=
+noncomputable instance equals_unfold_GenericServerStream [GooseExts] [GoGlobalContext] («Req#tp» «Res#tp» : go.GoType) :
+    EqualsUnfold (GenericServerStream.fields «Req#tp» «Res#tp») (GenericServerStream.fieldsUnsealed «Req#tp» «Res#tp») :=
   ⟨by unfold GenericServerStream.fields; rfl⟩
 
-@[reducible] noncomputable def GenericServerStream.underlying [GooseExts] [GoGlobalContext] (Req : go.GoType) (Res : go.GoType) : go.GoType :=
-  (go.GoType.StructType (GenericServerStream.fields Req Res))
+@[reducible] noncomputable def GenericServerStream.underlying [GooseExts] [GoGlobalContext] («Req#tp» : go.GoType) («Res#tp» : go.GoType) : go.GoType :=
+  (go.GoType.StructType (GenericServerStream.fields «Req#tp» «Res#tp»))
 
 abbrev traceLog [GooseExts] : Type := GoInterface
 

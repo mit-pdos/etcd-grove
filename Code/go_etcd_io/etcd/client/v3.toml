@@ -330,6 +330,14 @@ translate = [
   # server stream with `max > 0`, is translated but never reached by the contract's callers): until
   # then the trust-boundary axiom `Client.streamClientInterceptor.wp_proof`
   "Client.streamClientInterceptor",
+  # (lease-scw-proof, 2026-12-07) the lease-timing workload's renewal (`examples/etcd/dist/leasetiming`):
+  # `(*Client).KeepAliveOnce`, promoted from the embedded `Lease` interface (its `MethodUnfold` rules
+  # only), and lease.go's `lessor.KeepAliveOnce` with the `keepAliveOnce` it retries, with bodies
+  "Client.KeepAliveOnce", "lessor.KeepAliveOnce", "lessor.keepAliveOnce",
+  # (lease-p3lt, 2026-12-09) the lease-timing cache's acquisition and release: `(*Client).Grant` and
+  # `(*Client).Revoke`, promoted from the embedded `Lease` interface (their `MethodUnfold` rules only;
+  # `lessor.Grant`/`lessor.Revoke` are translated above)
+  "Client.Grant", "Client.Revoke",
 ]
 imports = ["!*", "context", "sync", "time", "go.etcd.io/etcd/api/v3/etcdserverpb", "go.etcd.io/etcd/api/v3/authpb", "go.etcd.io/etcd/api/v3/mvccpb", "go.etcd.io/etcd/api/v3/v3rpc/rpctypes", "google.golang.org/grpc/codes", "google.golang.org/grpc/status", "google.golang.org/grpc", "google.golang.org/grpc/credentials", "go.etcd.io/etcd/client/v3/internal/resolver", "go.etcd.io/etcd/client/v3/credentials", "go.uber.org/zap", "sync/atomic", "google.golang.org/protobuf/proto", "fmt", "errors", "google.golang.org/grpc/peer", "crypto/tls", "strings", "google.golang.org/grpc/keepalive", "google.golang.org/grpc/credentials/insecure", "go.etcd.io/etcd/client/v3/internal/endpoint", "go.etcd.io/etcd/client/pkg/v3/logutil", "io", "google.golang.org/grpc/metadata", "math/rand"]
 

@@ -18,6 +18,7 @@ public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseGrantRequest__PbMode
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseRevokeRequest__PbModelDecode
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmRequest__PbModelDecode
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseCheckpointRequest__PbModelDecode
+public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.LeasePrimaryRequest__PbModelDecode
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.RequestHeader__PbModelDecode
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.AuthEnableRequest__PbModelDecode
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.AuthDisableRequest__PbModelDecode
@@ -67,7 +68,7 @@ theorem irrOptsDec_lens_Range (v : etcdserverpb.InternalRaftRequest) (c : IrrC) 
       (∀ (p : Loc) (o : Option irrWRange.C), optDecO irrORange p o -∗
         irrOptsDec { v with Range' := p } { c with range := o }) := by
   unfold irrOptsDec
-  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31⟩
+  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31, D32⟩
   iframe D1
   iintro %p %o D
   simp only []
@@ -78,7 +79,7 @@ theorem irrOptsDec_lens_Put (v : etcdserverpb.InternalRaftRequest) (c : IrrC) :
       (∀ (p : Loc) (o : Option irrWPut.C), optDecO irrOPut p o -∗
         irrOptsDec { v with Put' := p } { c with put := o }) := by
   unfold irrOptsDec
-  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31⟩
+  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31, D32⟩
   iframe D2
   iintro %p %o D
   simp only []
@@ -89,7 +90,7 @@ theorem irrOptsDec_lens_DeleteRange (v : etcdserverpb.InternalRaftRequest) (c : 
       (∀ (p : Loc) (o : Option irrWDeleteRange.C), optDecO irrODeleteRange p o -∗
         irrOptsDec { v with DeleteRange' := p } { c with deleteRange := o }) := by
   unfold irrOptsDec
-  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31⟩
+  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31, D32⟩
   iframe D3
   iintro %p %o D
   simp only []
@@ -100,7 +101,7 @@ theorem irrOptsDec_lens_Txn (v : etcdserverpb.InternalRaftRequest) (c : IrrC) :
       (∀ (p : Loc) (o : Option irrWTxn.C), optDecO irrOTxn p o -∗
         irrOptsDec { v with Txn' := p } { c with txn := o }) := by
   unfold irrOptsDec
-  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31⟩
+  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31, D32⟩
   iframe D4
   iintro %p %o D
   simp only []
@@ -111,7 +112,7 @@ theorem irrOptsDec_lens_Compaction (v : etcdserverpb.InternalRaftRequest) (c : I
       (∀ (p : Loc) (o : Option irrWCompaction.C), optDecO irrOCompaction p o -∗
         irrOptsDec { v with Compaction' := p } { c with compaction := o }) := by
   unfold irrOptsDec
-  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31⟩
+  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31, D32⟩
   iframe D5
   iintro %p %o D
   simp only []
@@ -122,7 +123,7 @@ theorem irrOptsDec_lens_LeaseGrant (v : etcdserverpb.InternalRaftRequest) (c : I
       (∀ (p : Loc) (o : Option irrWLeaseGrant.C), optDecO irrOLeaseGrant p o -∗
         irrOptsDec { v with LeaseGrant' := p } { c with leaseGrant := o }) := by
   unfold irrOptsDec
-  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31⟩
+  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31, D32⟩
   iframe D6
   iintro %p %o D
   simp only []
@@ -133,7 +134,7 @@ theorem irrOptsDec_lens_LeaseRevoke (v : etcdserverpb.InternalRaftRequest) (c : 
       (∀ (p : Loc) (o : Option irrWLeaseRevoke.C), optDecO irrOLeaseRevoke p o -∗
         irrOptsDec { v with LeaseRevoke' := p } { c with leaseRevoke := o }) := by
   unfold irrOptsDec
-  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31⟩
+  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31, D32⟩
   iframe D7
   iintro %p %o D
   simp only []
@@ -144,7 +145,7 @@ theorem irrOptsDec_lens_Alarm (v : etcdserverpb.InternalRaftRequest) (c : IrrC) 
       (∀ (p : Loc) (o : Option irrWAlarm.C), optDecO irrOAlarm p o -∗
         irrOptsDec { v with Alarm' := p } { c with alarm := o }) := by
   unfold irrOptsDec
-  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31⟩
+  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31, D32⟩
   iframe D8
   iintro %p %o D
   simp only []
@@ -155,7 +156,7 @@ theorem irrOptsDec_lens_LeaseCheckpoint (v : etcdserverpb.InternalRaftRequest) (
       (∀ (p : Loc) (o : Option irrWLeaseCheckpoint.C), optDecO irrOLeaseCheckpoint p o -∗
         irrOptsDec { v with LeaseCheckpoint' := p } { c with leaseCheckpoint := o }) := by
   unfold irrOptsDec
-  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31⟩
+  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31, D32⟩
   iframe D9
   iintro %p %o D
   simp only []
@@ -166,7 +167,7 @@ theorem irrOptsDec_lens_Header (v : etcdserverpb.InternalRaftRequest) (c : IrrC)
       (∀ (p : Loc) (o : Option irrWHeader.C), optDecO irrOHeader p o -∗
         irrOptsDec { v with Header' := p } { c with header := o }) := by
   unfold irrOptsDec
-  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31⟩
+  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31, D32⟩
   iframe D10
   iintro %p %o D
   simp only []
@@ -177,7 +178,7 @@ theorem irrOptsDec_lens_AuthEnable (v : etcdserverpb.InternalRaftRequest) (c : I
       (∀ (p : Loc) (o : Option irrWAuthEnable.C), optDecO irrOAuthEnable p o -∗
         irrOptsDec { v with AuthEnable' := p } { c with authEnable := o }) := by
   unfold irrOptsDec
-  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31⟩
+  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31, D32⟩
   iframe D11
   iintro %p %o D
   simp only []
@@ -188,7 +189,7 @@ theorem irrOptsDec_lens_AuthDisable (v : etcdserverpb.InternalRaftRequest) (c : 
       (∀ (p : Loc) (o : Option irrWAuthDisable.C), optDecO irrOAuthDisable p o -∗
         irrOptsDec { v with AuthDisable' := p } { c with authDisable := o }) := by
   unfold irrOptsDec
-  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31⟩
+  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31, D32⟩
   iframe D12
   iintro %p %o D
   simp only []
@@ -199,7 +200,7 @@ theorem irrOptsDec_lens_Authenticate (v : etcdserverpb.InternalRaftRequest) (c :
       (∀ (p : Loc) (o : Option irrWAuthenticate.C), optDecO irrOAuthenticate p o -∗
         irrOptsDec { v with Authenticate' := p } { c with authenticate := o }) := by
   unfold irrOptsDec
-  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31⟩
+  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31, D32⟩
   iframe D13
   iintro %p %o D
   simp only []
@@ -210,7 +211,7 @@ theorem irrOptsDec_lens_AuthStatus (v : etcdserverpb.InternalRaftRequest) (c : I
       (∀ (p : Loc) (o : Option irrWAuthStatus.C), optDecO irrOAuthStatus p o -∗
         irrOptsDec { v with AuthStatus' := p } { c with authStatus := o }) := by
   unfold irrOptsDec
-  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31⟩
+  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31, D32⟩
   iframe D14
   iintro %p %o D
   simp only []
@@ -221,7 +222,7 @@ theorem irrOptsDec_lens_AuthUserAdd (v : etcdserverpb.InternalRaftRequest) (c : 
       (∀ (p : Loc) (o : Option irrWAuthUserAdd.C), optDecO irrOAuthUserAdd p o -∗
         irrOptsDec { v with AuthUserAdd' := p } { c with authUserAdd := o }) := by
   unfold irrOptsDec
-  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31⟩
+  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31, D32⟩
   iframe D15
   iintro %p %o D
   simp only []
@@ -232,7 +233,7 @@ theorem irrOptsDec_lens_AuthUserDelete (v : etcdserverpb.InternalRaftRequest) (c
       (∀ (p : Loc) (o : Option irrWAuthUserDelete.C), optDecO irrOAuthUserDelete p o -∗
         irrOptsDec { v with AuthUserDelete' := p } { c with authUserDelete := o }) := by
   unfold irrOptsDec
-  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31⟩
+  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31, D32⟩
   iframe D16
   iintro %p %o D
   simp only []
@@ -243,7 +244,7 @@ theorem irrOptsDec_lens_AuthUserGet (v : etcdserverpb.InternalRaftRequest) (c : 
       (∀ (p : Loc) (o : Option irrWAuthUserGet.C), optDecO irrOAuthUserGet p o -∗
         irrOptsDec { v with AuthUserGet' := p } { c with authUserGet := o }) := by
   unfold irrOptsDec
-  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31⟩
+  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31, D32⟩
   iframe D17
   iintro %p %o D
   simp only []
@@ -254,7 +255,7 @@ theorem irrOptsDec_lens_AuthUserChangePassword (v : etcdserverpb.InternalRaftReq
       (∀ (p : Loc) (o : Option irrWAuthUserChangePassword.C), optDecO irrOAuthUserChangePassword p o -∗
         irrOptsDec { v with AuthUserChangePassword' := p } { c with authUserChangePassword := o }) := by
   unfold irrOptsDec
-  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31⟩
+  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31, D32⟩
   iframe D18
   iintro %p %o D
   simp only []
@@ -265,7 +266,7 @@ theorem irrOptsDec_lens_AuthUserGrantRole (v : etcdserverpb.InternalRaftRequest)
       (∀ (p : Loc) (o : Option irrWAuthUserGrantRole.C), optDecO irrOAuthUserGrantRole p o -∗
         irrOptsDec { v with AuthUserGrantRole' := p } { c with authUserGrantRole := o }) := by
   unfold irrOptsDec
-  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31⟩
+  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31, D32⟩
   iframe D19
   iintro %p %o D
   simp only []
@@ -276,7 +277,7 @@ theorem irrOptsDec_lens_AuthUserRevokeRole (v : etcdserverpb.InternalRaftRequest
       (∀ (p : Loc) (o : Option irrWAuthUserRevokeRole.C), optDecO irrOAuthUserRevokeRole p o -∗
         irrOptsDec { v with AuthUserRevokeRole' := p } { c with authUserRevokeRole := o }) := by
   unfold irrOptsDec
-  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31⟩
+  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31, D32⟩
   iframe D20
   iintro %p %o D
   simp only []
@@ -287,7 +288,7 @@ theorem irrOptsDec_lens_AuthUserList (v : etcdserverpb.InternalRaftRequest) (c :
       (∀ (p : Loc) (o : Option irrWAuthUserList.C), optDecO irrOAuthUserList p o -∗
         irrOptsDec { v with AuthUserList' := p } { c with authUserList := o }) := by
   unfold irrOptsDec
-  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31⟩
+  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31, D32⟩
   iframe D21
   iintro %p %o D
   simp only []
@@ -298,7 +299,7 @@ theorem irrOptsDec_lens_AuthRoleList (v : etcdserverpb.InternalRaftRequest) (c :
       (∀ (p : Loc) (o : Option irrWAuthRoleList.C), optDecO irrOAuthRoleList p o -∗
         irrOptsDec { v with AuthRoleList' := p } { c with authRoleList := o }) := by
   unfold irrOptsDec
-  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31⟩
+  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31, D32⟩
   iframe D22
   iintro %p %o D
   simp only []
@@ -309,7 +310,7 @@ theorem irrOptsDec_lens_AuthRoleAdd (v : etcdserverpb.InternalRaftRequest) (c : 
       (∀ (p : Loc) (o : Option irrWAuthRoleAdd.C), optDecO irrOAuthRoleAdd p o -∗
         irrOptsDec { v with AuthRoleAdd' := p } { c with authRoleAdd := o }) := by
   unfold irrOptsDec
-  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31⟩
+  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31, D32⟩
   iframe D23
   iintro %p %o D
   simp only []
@@ -320,7 +321,7 @@ theorem irrOptsDec_lens_AuthRoleDelete (v : etcdserverpb.InternalRaftRequest) (c
       (∀ (p : Loc) (o : Option irrWAuthRoleDelete.C), optDecO irrOAuthRoleDelete p o -∗
         irrOptsDec { v with AuthRoleDelete' := p } { c with authRoleDelete := o }) := by
   unfold irrOptsDec
-  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31⟩
+  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31, D32⟩
   iframe D24
   iintro %p %o D
   simp only []
@@ -331,7 +332,7 @@ theorem irrOptsDec_lens_AuthRoleGet (v : etcdserverpb.InternalRaftRequest) (c : 
       (∀ (p : Loc) (o : Option irrWAuthRoleGet.C), optDecO irrOAuthRoleGet p o -∗
         irrOptsDec { v with AuthRoleGet' := p } { c with authRoleGet := o }) := by
   unfold irrOptsDec
-  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31⟩
+  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31, D32⟩
   iframe D25
   iintro %p %o D
   simp only []
@@ -342,7 +343,7 @@ theorem irrOptsDec_lens_AuthRoleGrantPermission (v : etcdserverpb.InternalRaftRe
       (∀ (p : Loc) (o : Option irrWAuthRoleGrantPermission.C), optDecO irrOAuthRoleGrantPermission p o -∗
         irrOptsDec { v with AuthRoleGrantPermission' := p } { c with authRoleGrantPermission := o }) := by
   unfold irrOptsDec
-  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31⟩
+  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31, D32⟩
   iframe D26
   iintro %p %o D
   simp only []
@@ -353,7 +354,7 @@ theorem irrOptsDec_lens_AuthRoleRevokePermission (v : etcdserverpb.InternalRaftR
       (∀ (p : Loc) (o : Option irrWAuthRoleRevokePermission.C), optDecO irrOAuthRoleRevokePermission p o -∗
         irrOptsDec { v with AuthRoleRevokePermission' := p } { c with authRoleRevokePermission := o }) := by
   unfold irrOptsDec
-  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31⟩
+  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31, D32⟩
   iframe D27
   iintro %p %o D
   simp only []
@@ -364,7 +365,7 @@ theorem irrOptsDec_lens_ClusterVersionSet (v : etcdserverpb.InternalRaftRequest)
       (∀ (p : Loc) (o : Option irrWClusterVersionSet.C), optDecO irrOClusterVersionSet p o -∗
         irrOptsDec { v with ClusterVersionSet' := p } { c with clusterVersionSet := o }) := by
   unfold irrOptsDec
-  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31⟩
+  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31, D32⟩
   iframe D28
   iintro %p %o D
   simp only []
@@ -375,7 +376,7 @@ theorem irrOptsDec_lens_ClusterMemberAttrSet (v : etcdserverpb.InternalRaftReque
       (∀ (p : Loc) (o : Option irrWClusterMemberAttrSet.C), optDecO irrOClusterMemberAttrSet p o -∗
         irrOptsDec { v with ClusterMemberAttrSet' := p } { c with clusterMemberAttrSet := o }) := by
   unfold irrOptsDec
-  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31⟩
+  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31, D32⟩
   iframe D29
   iintro %p %o D
   simp only []
@@ -386,7 +387,7 @@ theorem irrOptsDec_lens_DowngradeInfoSet (v : etcdserverpb.InternalRaftRequest) 
       (∀ (p : Loc) (o : Option irrWDowngradeInfoSet.C), optDecO irrODowngradeInfoSet p o -∗
         irrOptsDec { v with DowngradeInfoSet' := p } { c with downgradeInfoSet := o }) := by
   unfold irrOptsDec
-  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31⟩
+  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31, D32⟩
   iframe D30
   iintro %p %o D
   simp only []
@@ -397,14 +398,30 @@ theorem irrOptsDec_lens_DowngradeVersionTest (v : etcdserverpb.InternalRaftReque
       (∀ (p : Loc) (o : Option irrWDowngradeVersionTest.C), optDecO irrODowngradeVersionTest p o -∗
         irrOptsDec { v with DowngradeVersionTest' := p } { c with downgradeVersionTest := o }) := by
   unfold irrOptsDec
-  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31⟩
+  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31, D32⟩
   iframe D31
+  iintro %p %o D
+  simp only []
+  iframe
+
+theorem irrOptsDec_lens_LeasePrimary (v : etcdserverpb.InternalRaftRequest) (c : IrrC) :
+    irrOptsDec (GF := GF) v c ⊢ optDecO irrOLeasePrimary v.LeasePrimary' c.leasePrimary ∗
+      (∀ (p : Loc) (o : Option irrWLeasePrimary.C), optDecO irrOLeasePrimary p o -∗
+        irrOptsDec { v with LeasePrimary' := p } { c with leasePrimary := o }) := by
+  unfold irrOptsDec
+  iintro ⟨D1, D2, D3, D4, D5, D6, D7, D8, D9, D10, D11, D12, D13, D14, D15, D16, D17, D18, D19, D20, D21, D22, D23, D24, D25, D26, D27, D28, D29, D30, D31, D32⟩
+  iframe D32
   iintro %p %o D
   simp only []
   iframe
 
 theorem irrOptsDec_id (v : etcdserverpb.InternalRaftRequest) (c : IrrC) (x y : w64) :
     irrOptsDec (GF := GF) v c ⊢ irrOptsDec { v with ID' := x } { c with id := y } := by
+  unfold irrOptsDec
+  exact Iris.BI.BIBase.Entails.rfl
+
+theorem irrOptsDec_leaseRevokeClaim (v : etcdserverpb.InternalRaftRequest) (c : IrrC) (x y : w64) :
+    irrOptsDec (GF := GF) v c ⊢ irrOptsDec { v with LeaseRevokeClaim' := x } { c with leaseRevokeClaim := y } := by
   unfold irrOptsDec
   exact Iris.BI.BIBase.Entails.rfl
 
@@ -428,6 +445,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
     (wp_LeaseRevokeRequestDecode : LeaseRevokeRequest.PbModelDecode.spec (GF := GF) (hG := hG))
     (wp_AlarmRequestDecode : AlarmRequest.PbModelDecode.spec (GF := GF) (hG := hG))
     (wp_LeaseCheckpointRequestDecode : LeaseCheckpointRequest.PbModelDecode.spec (GF := GF) (hG := hG))
+    (wp_LeasePrimaryRequestDecode : LeasePrimaryRequest.PbModelDecode.spec (GF := GF) (hG := hG))
     (wp_RequestHeaderDecode : RequestHeader.PbModelDecode.spec (GF := GF) (hG := hG))
     (wp_AuthEnableRequestDecode : AuthEnableRequest.PbModelDecode.spec (GF := GF) (hG := hG))
     (wp_AuthDisableRequestDecode : AuthDisableRequest.PbModelDecode.spec (GF := GF) (hG := hG))
@@ -470,6 +488,8 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
   have hw9 : uint.nat (W64 9) = 9 := rfl
   have hw10 : uint.nat (W64 10) = 10 := rfl
   have hw11 : uint.nat (W64 11) = 11 := rfl
+  have hw12 : uint.nat (W64 12) = 12 := rfl
+  have hw13 : uint.nat (W64 13) = 13 := rfl
   have hw100 : uint.nat (W64 100) = 100 := rfl
   have hw1000 : uint.nat (W64 1000) = 1000 := rfl
   have hw1011 : uint.nat (W64 1011) = 1011 := rfl
@@ -531,14 +551,14 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         iframe Hl
         try simp only []
         isplitr
-        · ipureintro; exact hxv
+        · ipureintro; exact ⟨hxv, Hd.2⟩
         isplitl [Hds]
         · iapply irrOptsDec_id
           iexact Hds
         iframe
     · have hTn : T ≠ 0 := by intro e; apply Hif; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
-      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
+      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
       cases hsk : EtcdGrove.Wire.skipE 10001 N T bs with
       | none =>
@@ -579,7 +599,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · ipureintro; simp [hk]
         unfold irrDecSt
         subst N T
-        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
+        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
         iexists _
         iframe Hl
         rw [hks]
@@ -746,7 +766,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
             iframe
     · have hTn : T ≠ 2 := by intro e; apply Hif; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
-      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
+      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
       cases hsk : EtcdGrove.Wire.skipE 10001 N T bs with
       | none =>
@@ -787,7 +807,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · ipureintro; simp [hk]
         unfold irrDecSt
         subst N T
-        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
+        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
         iexists _
         iframe Hl
         rw [hks]
@@ -954,7 +974,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
             iframe
     · have hTn : T ≠ 2 := by intro e; apply Hif; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
-      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
+      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
       cases hsk : EtcdGrove.Wire.skipE 10001 N T bs with
       | none =>
@@ -995,7 +1015,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · ipureintro; simp [hk]
         unfold irrDecSt
         subst N T
-        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
+        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
         iexists _
         iframe Hl
         rw [hks]
@@ -1162,7 +1182,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
             iframe
     · have hTn : T ≠ 2 := by intro e; apply Hif; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
-      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
+      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
       cases hsk : EtcdGrove.Wire.skipE 10001 N T bs with
       | none =>
@@ -1203,7 +1223,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · ipureintro; simp [hk]
         unfold irrDecSt
         subst N T
-        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
+        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
         iexists _
         iframe Hl
         rw [hks]
@@ -1370,7 +1390,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
             iframe
     · have hTn : T ≠ 2 := by intro e; apply Hif; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
-      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
+      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
       cases hsk : EtcdGrove.Wire.skipE 10001 N T bs with
       | none =>
@@ -1411,7 +1431,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · ipureintro; simp [hk]
         unfold irrDecSt
         subst N T
-        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
+        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
         iexists _
         iframe Hl
         rw [hks]
@@ -1578,7 +1598,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
             iframe
     · have hTn : T ≠ 2 := by intro e; apply Hif; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
-      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
+      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
       cases hsk : EtcdGrove.Wire.skipE 10001 N T bs with
       | none =>
@@ -1619,7 +1639,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · ipureintro; simp [hk]
         unfold irrDecSt
         subst N T
-        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
+        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
         iexists _
         iframe Hl
         rw [hks]
@@ -1786,7 +1806,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
             iframe
     · have hTn : T ≠ 2 := by intro e; apply Hif; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
-      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
+      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
       cases hsk : EtcdGrove.Wire.skipE 10001 N T bs with
       | none =>
@@ -1827,7 +1847,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · ipureintro; simp [hk]
         unfold irrDecSt
         subst N T
-        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
+        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
         iexists _
         iframe Hl
         rw [hks]
@@ -1994,7 +2014,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
             iframe
     · have hTn : T ≠ 2 := by intro e; apply Hif; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
-      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
+      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
       cases hsk : EtcdGrove.Wire.skipE 10001 N T bs with
       | none =>
@@ -2035,7 +2055,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · ipureintro; simp [hk]
         unfold irrDecSt
         subst N T
-        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
+        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
         iexists _
         iframe Hl
         rw [hks]
@@ -2202,7 +2222,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
             iframe
     · have hTn : T ≠ 2 := by intro e; apply Hif; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
-      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
+      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
       cases hsk : EtcdGrove.Wire.skipE 10001 N T bs with
       | none =>
@@ -2243,7 +2263,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · ipureintro; simp [hk]
         unfold irrDecSt
         subst N T
-        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
+        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
         iexists _
         iframe Hl
         rw [hks]
@@ -2410,7 +2430,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
             iframe
     · have hTn : T ≠ 2 := by intro e; apply Hif; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
-      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
+      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
       cases hsk : EtcdGrove.Wire.skipE 10001 N T bs with
       | none =>
@@ -2451,7 +2471,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · ipureintro; simp [hk]
         unfold irrDecSt
         subst N T
-        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
+        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
         iexists _
         iframe Hl
         rw [hks]
@@ -2463,6 +2483,313 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
           iexact Hds
         iframe
   have hn11 : N ≠ 11 := by intro e; apply Hif; word
+  clear Hif
+  -- `LeaseRevokeClaim` (field 12, varint)
+  wp_if_destruct
+  · have hNk : N = 12 := by rw [← hN]; rfl
+    wp_if_destruct
+    · have hTk : T = 0 := by rw [← hT]; rfl
+      subst hNk hTk
+      rw [irrStep_var12 (uint.nat depth) c bs]
+      wp_apply wp_ConsumeVarint $$ [$Hb] as %x %n %ok ⟨Hb, %Hr⟩
+      cases hrv : EtcdGrove.Wire.readVarint bs with
+      | none =>
+        rw [hrv] at Hr; subst Hr
+        wp_auto
+        iapply HΦ
+        simp only [Option.map_none]
+        iframe Hb
+        isplitr
+        · ipureintro; first | rfl | trivial
+        iexists c
+        unfold irrDecSt
+        iexists v
+        iframe
+        ipureintro; exact Hd
+      | some p =>
+        obtain ⟨xv, r⟩ := p
+        rw [hrv] at Hr
+        obtain ⟨rfl, hx, hn⟩ := Hr
+        have hxv : x = BitVec.ofNat 64 xv := by rw [← hx]; simp [uint.nat]
+        try wp_auto
+        iapply HΦ
+        simp only [Option.map_some]
+        iframe Hb
+        isplitr
+        · ipureintro; first | exact ⟨rfl, hn⟩ | exact ⟨trivial, hn⟩
+        unfold irrDecSt
+        iexists _
+        iframe Hl
+        try simp only []
+        isplitr
+        · ipureintro; exact ⟨Hd.1, hxv⟩
+        isplitl [Hds]
+        · iapply irrOptsDec_leaseRevokeClaim
+          iexact Hds
+        iframe
+    · have hTn : T ≠ 0 := by intro e; apply Hif; word
+      wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
+      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
+      rw [hN, hT] at Hr
+      cases hsk : EtcdGrove.Wire.skipE 10001 N T bs with
+      | none =>
+        rw [hsk] at Hr; subst Hr
+        wp_auto
+        iapply HΦ
+        rw [hU, hsk]
+        simp only [Option.map_none]
+        iframe Hb
+        isplitr
+        · ipureintro; trivial
+        iexists c
+        unfold irrDecSt
+        iexists v
+        iframe
+        ipureintro; exact Hd
+      | some r =>
+        rw [hsk] at Hr
+        obtain ⟨rfl, hk⟩ := Hr
+        wp_auto
+        wp_apply (wp_AppendTag _ _ _ _ (Nat.lt_trans hnum (by decide)) htyp) $$ [$Hu $Hucap] as %u1 ⟨Hu, Hucap, -⟩
+        try rw [hN]
+        try rw [hT]
+        ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
+        ihave %Hbl := ownSlice_len _ _ _ $$ Hb
+        have hks : sint.nat k = bs.length - r.length := by word
+        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by word, by word, by word⟩)]
+        icases (ownSlice_split_all k b dq bs ⟨by word, by word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
+        wp_apply wp_slice_append $$ [$Hu $Hucap $Hb1] as %u2 ⟨Hu, Hucap, Hb1⟩
+        ihave Hb : b ↦*{dq} bs $$ [Hb1 Hb2]
+        · iapply (ownSlice_split_all k b dq bs ⟨by word, by word⟩).2
+          iframe
+        iapply HΦ
+        rw [hU, hsk]
+        simp only [Option.map_some]
+        iframe Hb
+        isplitr
+        · ipureintro; simp [hk]
+        unfold irrDecSt
+        subst N T
+        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
+        iexists _
+        iframe Hl
+        rw [hks]
+        try simp only []
+        isplitr
+        · ipureintro; first | exact Hd | simp_all
+        isplitl [Hds]
+        · iapply irrOptsDec_uf
+          iexact Hds
+        iframe
+  have hn12 : N ≠ 12 := by intro e; apply Hif; word
+  clear Hif
+  -- `LeasePrimary` (field 13)
+  wp_if_destruct
+  · have hNk : N = 13 := by rw [← hN]; rfl
+    wp_if_destruct
+    · have hTk : T = 2 := by rw [← hT]; rfl
+      subst hNk hTk
+      rw [irrStep_len (uint.nat depth) c 13 (by decide)]
+      wp_apply wp_ConsumeBytes $$ [$Hb] as %s %n %ok Hr
+      cases hrl : EtcdGrove.Wire.readLen bs with
+      | none =>
+        simp only [hrl]
+        icases Hr with ⟨%Hok, Hb⟩
+        subst Hok
+        wp_auto
+        iapply HΦ
+        iframe Hb
+        isplitr
+        · ipureintro; first | rfl | trivial
+        iexists c
+        unfold irrDecSt
+        iexists v
+        iframe
+        ipureintro; exact Hd
+      | some p =>
+        obtain ⟨body, r⟩ := p
+        simp only [hrl]
+        icases Hr with ⟨%Hok, Hbody, Hw⟩
+        obtain ⟨rfl, hn⟩ := Hok
+        have hdz : depth - W64 1 ≠ W64 0 := by intro e; word
+        icases irrOptsDec_lens_LeasePrimary v c $$ Hds with ⟨D, Hk⟩
+        rw [irrApplyK_leasePrimary]
+        icases optDecO_cases _ _ _ $$ D with (⟨%hc, %hd⟩ | ⟨%x, ⟨%hc, %hdn⟩, Dx⟩)
+        · -- nil: a new one, empty
+          rw [hc]
+          simp only [Option.getD_none]
+          wp_auto
+          try rw [hd]
+          try wp_auto
+          icases typedPointsto_not_null_dup _ _ _ $$ «$r0» with ⟨H0, %hr0⟩
+          ihave Dz := leasePrimaryReqDecSt_zero (GF := GF) «$r0_ptr» $$ H0
+          try wp_auto
+          wp_apply (wp_LeasePrimaryRequestDecode «$r0_ptr» leasePrimaryReqEmpty s dq body (depth - W64 1)) $$ [$Dz $Hbody] as %ok2 ⟨Hbody, %c2, Dz, %Hok2⟩
+          rw [ite_eq_right_of_eq_false _ _ (eq_false hdz)] at Hok2
+          ihave Hb := Hw $$ Hbody
+          obtain ⟨c2', hc2⟩ : ∃ c2' : irrWLeasePrimary.C, c2' = c2 := ⟨c2, rfl⟩
+          subst hc2
+          have hdeq : irrWLeasePrimary.dec (uint.nat depth) irrWLeasePrimary.empty body = leasePrimaryReqDecodeInto leasePrimaryReqEmpty body := rfl
+          rw [← hdeq] at Hok2
+          cases hdec : irrWLeasePrimary.dec (uint.nat depth) irrWLeasePrimary.empty body with
+          | none =>
+            rw [hdec] at Hok2; subst Hok2
+            wp_auto
+            iapply HΦ
+            iframe Hb
+            try rw [hdec]
+            rw [Option.map_none, Option.map_none]
+            isplitr
+            · ipureintro; first | rfl | trivial
+            iexists { c with leasePrimary := some c2' }
+            unfold irrDecSt
+            iexists _
+            iframe Hl
+            try simp only []
+            isplitr
+            · ipureintro; first | exact Hd | simp_all
+            isplitl [Hk Dz]
+            · iapply Hk
+              iapply (optDecO_some (irrOLeasePrimary (GF := GF)) _ _ hr0)
+              rw [irrOLeasePrimary_decSt]
+              iexact Dz
+            iframe
+          | some c3 =>
+            rw [hdec] at Hok2
+            obtain ⟨rfl, rfl⟩ := Hok2
+            wp_auto
+            iapply HΦ
+            iframe Hb
+            try rw [hdec]
+            rw [Option.map_some, Option.map_some]
+            isplitr
+            · ipureintro; first | exact ⟨rfl, hn⟩ | exact ⟨trivial, hn⟩
+            unfold irrDecSt
+            iexists _
+            iframe Hl
+            try simp only []
+            isplitr
+            · ipureintro; first | exact Hd | simp_all
+            isplitl [Hk Dz]
+            · iapply Hk
+              iapply (optDecO_some (irrOLeasePrimary (GF := GF)) _ _ hr0)
+              rw [irrOLeasePrimary_decSt]
+              iexact Dz
+            iframe
+        · -- present: decoded into
+          rw [hc]
+          simp only [Option.getD_some]
+          simp only [irrOLeasePrimary_decSt]
+          wp_auto
+          try simp only [decide_eq_false hdn]
+          try wp_auto
+          wp_apply (wp_LeasePrimaryRequestDecode _ x s dq body (depth - W64 1)) $$ [$Dx $Hbody] as %ok2 ⟨Hbody, %c2, Dz, %Hok2⟩
+          rw [ite_eq_right_of_eq_false _ _ (eq_false hdz)] at Hok2
+          ihave Hb := Hw $$ Hbody
+          obtain ⟨c2', hc2⟩ : ∃ c2' : irrWLeasePrimary.C, c2' = c2 := ⟨c2, rfl⟩
+          subst hc2
+          have hdeq : irrWLeasePrimary.dec (uint.nat depth) x body = leasePrimaryReqDecodeInto x body := rfl
+          rw [← hdeq] at Hok2
+          cases hdec : irrWLeasePrimary.dec (uint.nat depth) x body with
+          | none =>
+            rw [hdec] at Hok2; subst Hok2
+            wp_auto
+            iapply HΦ
+            iframe Hb
+            try rw [hdec]
+            rw [Option.map_none, Option.map_none]
+            isplitr
+            · ipureintro; first | rfl | trivial
+            iexists { c with leasePrimary := some c2' }
+            unfold irrDecSt
+            iexists _
+            iframe Hl
+            try simp only []
+            isplitr
+            · ipureintro; first | exact Hd | simp_all
+            isplitl [Hk Dz]
+            · iapply Hk
+              iapply (optDecO_some (irrOLeasePrimary (GF := GF)) _ _ hdn)
+              rw [irrOLeasePrimary_decSt]
+              iexact Dz
+            iframe
+          | some c3 =>
+            rw [hdec] at Hok2
+            obtain ⟨rfl, rfl⟩ := Hok2
+            wp_auto
+            iapply HΦ
+            iframe Hb
+            try rw [hdec]
+            rw [Option.map_some, Option.map_some]
+            isplitr
+            · ipureintro; first | exact ⟨rfl, hn⟩ | exact ⟨trivial, hn⟩
+            unfold irrDecSt
+            iexists _
+            iframe Hl
+            try simp only []
+            isplitr
+            · ipureintro; first | exact Hd | simp_all
+            isplitl [Hk Dz]
+            · iapply Hk
+              iapply (optDecO_some (irrOLeasePrimary (GF := GF)) _ _ hdn)
+              rw [irrOLeasePrimary_decSt]
+              iexact Dz
+            iframe
+    · have hTn : T ≠ 2 := by intro e; apply Hif; word
+      wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
+      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
+      rw [hN, hT] at Hr
+      cases hsk : EtcdGrove.Wire.skipE 10001 N T bs with
+      | none =>
+        rw [hsk] at Hr; subst Hr
+        wp_auto
+        iapply HΦ
+        rw [hU, hsk]
+        simp only [Option.map_none]
+        iframe Hb
+        isplitr
+        · ipureintro; trivial
+        iexists c
+        unfold irrDecSt
+        iexists v
+        iframe
+        ipureintro; exact Hd
+      | some r =>
+        rw [hsk] at Hr
+        obtain ⟨rfl, hk⟩ := Hr
+        wp_auto
+        wp_apply (wp_AppendTag _ _ _ _ (Nat.lt_trans hnum (by decide)) htyp) $$ [$Hu $Hucap] as %u1 ⟨Hu, Hucap, -⟩
+        try rw [hN]
+        try rw [hT]
+        ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
+        ihave %Hbl := ownSlice_len _ _ _ $$ Hb
+        have hks : sint.nat k = bs.length - r.length := by word
+        rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨by word, by word, by word⟩)]
+        icases (ownSlice_split_all k b dq bs ⟨by word, by word⟩).1 $$ Hb with ⟨Hb1, Hb2⟩
+        wp_apply wp_slice_append $$ [$Hu $Hucap $Hb1] as %u2 ⟨Hu, Hucap, Hb1⟩
+        ihave Hb : b ↦*{dq} bs $$ [Hb1 Hb2]
+        · iapply (ownSlice_split_all k b dq bs ⟨by word, by word⟩).2
+          iframe
+        iapply HΦ
+        rw [hU, hsk]
+        simp only [Option.map_some]
+        iframe Hb
+        isplitr
+        · ipureintro; simp [hk]
+        unfold irrDecSt
+        subst N T
+        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
+        iexists _
+        iframe Hl
+        rw [hks]
+        try simp only []
+        isplitr
+        · ipureintro; first | exact Hd | simp_all
+        isplitl [Hds]
+        · iapply irrOptsDec_uf
+          iexact Hds
+        iframe
+  have hn13 : N ≠ 13 := by intro e; apply Hif; word
   clear Hif
   -- `Header` (field 100)
   wp_if_destruct
@@ -2618,7 +2945,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
             iframe
     · have hTn : T ≠ 2 := by intro e; apply Hif; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
-      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
+      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
       cases hsk : EtcdGrove.Wire.skipE 10001 N T bs with
       | none =>
@@ -2659,7 +2986,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · ipureintro; simp [hk]
         unfold irrDecSt
         subst N T
-        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
+        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
         iexists _
         iframe Hl
         rw [hks]
@@ -2826,7 +3153,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
             iframe
     · have hTn : T ≠ 2 := by intro e; apply Hif; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
-      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
+      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
       cases hsk : EtcdGrove.Wire.skipE 10001 N T bs with
       | none =>
@@ -2867,7 +3194,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · ipureintro; simp [hk]
         unfold irrDecSt
         subst N T
-        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
+        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
         iexists _
         iframe Hl
         rw [hks]
@@ -3034,7 +3361,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
             iframe
     · have hTn : T ≠ 2 := by intro e; apply Hif; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
-      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
+      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
       cases hsk : EtcdGrove.Wire.skipE 10001 N T bs with
       | none =>
@@ -3075,7 +3402,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · ipureintro; simp [hk]
         unfold irrDecSt
         subst N T
-        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
+        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
         iexists _
         iframe Hl
         rw [hks]
@@ -3242,7 +3569,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
             iframe
     · have hTn : T ≠ 2 := by intro e; apply Hif; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
-      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
+      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
       cases hsk : EtcdGrove.Wire.skipE 10001 N T bs with
       | none =>
@@ -3283,7 +3610,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · ipureintro; simp [hk]
         unfold irrDecSt
         subst N T
-        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
+        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
         iexists _
         iframe Hl
         rw [hks]
@@ -3450,7 +3777,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
             iframe
     · have hTn : T ≠ 2 := by intro e; apply Hif; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
-      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
+      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
       cases hsk : EtcdGrove.Wire.skipE 10001 N T bs with
       | none =>
@@ -3491,7 +3818,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · ipureintro; simp [hk]
         unfold irrDecSt
         subst N T
-        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
+        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
         iexists _
         iframe Hl
         rw [hks]
@@ -3658,7 +3985,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
             iframe
     · have hTn : T ≠ 2 := by intro e; apply Hif; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
-      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
+      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
       cases hsk : EtcdGrove.Wire.skipE 10001 N T bs with
       | none =>
@@ -3699,7 +4026,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · ipureintro; simp [hk]
         unfold irrDecSt
         subst N T
-        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
+        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
         iexists _
         iframe Hl
         rw [hks]
@@ -3866,7 +4193,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
             iframe
     · have hTn : T ≠ 2 := by intro e; apply Hif; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
-      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
+      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
       cases hsk : EtcdGrove.Wire.skipE 10001 N T bs with
       | none =>
@@ -3907,7 +4234,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · ipureintro; simp [hk]
         unfold irrDecSt
         subst N T
-        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
+        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
         iexists _
         iframe Hl
         rw [hks]
@@ -4074,7 +4401,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
             iframe
     · have hTn : T ≠ 2 := by intro e; apply Hif; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
-      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
+      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
       cases hsk : EtcdGrove.Wire.skipE 10001 N T bs with
       | none =>
@@ -4115,7 +4442,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · ipureintro; simp [hk]
         unfold irrDecSt
         subst N T
-        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
+        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
         iexists _
         iframe Hl
         rw [hks]
@@ -4282,7 +4609,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
             iframe
     · have hTn : T ≠ 2 := by intro e; apply Hif; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
-      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
+      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
       cases hsk : EtcdGrove.Wire.skipE 10001 N T bs with
       | none =>
@@ -4323,7 +4650,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · ipureintro; simp [hk]
         unfold irrDecSt
         subst N T
-        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
+        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
         iexists _
         iframe Hl
         rw [hks]
@@ -4490,7 +4817,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
             iframe
     · have hTn : T ≠ 2 := by intro e; apply Hif; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
-      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
+      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
       cases hsk : EtcdGrove.Wire.skipE 10001 N T bs with
       | none =>
@@ -4531,7 +4858,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · ipureintro; simp [hk]
         unfold irrDecSt
         subst N T
-        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
+        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
         iexists _
         iframe Hl
         rw [hks]
@@ -4698,7 +5025,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
             iframe
     · have hTn : T ≠ 2 := by intro e; apply Hif; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
-      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
+      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
       cases hsk : EtcdGrove.Wire.skipE 10001 N T bs with
       | none =>
@@ -4739,7 +5066,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · ipureintro; simp [hk]
         unfold irrDecSt
         subst N T
-        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
+        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
         iexists _
         iframe Hl
         rw [hks]
@@ -4906,7 +5233,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
             iframe
     · have hTn : T ≠ 2 := by intro e; apply Hif; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
-      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
+      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
       cases hsk : EtcdGrove.Wire.skipE 10001 N T bs with
       | none =>
@@ -4947,7 +5274,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · ipureintro; simp [hk]
         unfold irrDecSt
         subst N T
-        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
+        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
         iexists _
         iframe Hl
         rw [hks]
@@ -5114,7 +5441,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
             iframe
     · have hTn : T ≠ 2 := by intro e; apply Hif; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
-      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
+      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
       cases hsk : EtcdGrove.Wire.skipE 10001 N T bs with
       | none =>
@@ -5155,7 +5482,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · ipureintro; simp [hk]
         unfold irrDecSt
         subst N T
-        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
+        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
         iexists _
         iframe Hl
         rw [hks]
@@ -5322,7 +5649,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
             iframe
     · have hTn : T ≠ 2 := by intro e; apply Hif; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
-      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
+      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
       cases hsk : EtcdGrove.Wire.skipE 10001 N T bs with
       | none =>
@@ -5363,7 +5690,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · ipureintro; simp [hk]
         unfold irrDecSt
         subst N T
-        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
+        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
         iexists _
         iframe Hl
         rw [hks]
@@ -5530,7 +5857,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
             iframe
     · have hTn : T ≠ 2 := by intro e; apply Hif; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
-      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
+      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
       cases hsk : EtcdGrove.Wire.skipE 10001 N T bs with
       | none =>
@@ -5571,7 +5898,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · ipureintro; simp [hk]
         unfold irrDecSt
         subst N T
-        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
+        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
         iexists _
         iframe Hl
         rw [hks]
@@ -5738,7 +6065,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
             iframe
     · have hTn : T ≠ 2 := by intro e; apply Hif; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
-      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
+      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
       cases hsk : EtcdGrove.Wire.skipE 10001 N T bs with
       | none =>
@@ -5779,7 +6106,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · ipureintro; simp [hk]
         unfold irrDecSt
         subst N T
-        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
+        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
         iexists _
         iframe Hl
         rw [hks]
@@ -5946,7 +6273,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
             iframe
     · have hTn : T ≠ 2 := by intro e; apply Hif; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
-      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
+      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
       cases hsk : EtcdGrove.Wire.skipE 10001 N T bs with
       | none =>
@@ -5987,7 +6314,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · ipureintro; simp [hk]
         unfold irrDecSt
         subst N T
-        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
+        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
         iexists _
         iframe Hl
         rw [hks]
@@ -6154,7 +6481,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
             iframe
     · have hTn : T ≠ 2 := by intro e; apply Hif; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
-      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
+      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
       cases hsk : EtcdGrove.Wire.skipE 10001 N T bs with
       | none =>
@@ -6195,7 +6522,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · ipureintro; simp [hk]
         unfold irrDecSt
         subst N T
-        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
+        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
         iexists _
         iframe Hl
         rw [hks]
@@ -6362,7 +6689,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
             iframe
     · have hTn : T ≠ 2 := by intro e; apply Hif; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
-      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
+      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
       cases hsk : EtcdGrove.Wire.skipE 10001 N T bs with
       | none =>
@@ -6403,7 +6730,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · ipureintro; simp [hk]
         unfold irrDecSt
         subst N T
-        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
+        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
         iexists _
         iframe Hl
         rw [hks]
@@ -6570,7 +6897,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
             iframe
     · have hTn : T ≠ 2 := by intro e; apply Hif; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
-      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
+      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
       cases hsk : EtcdGrove.Wire.skipE 10001 N T bs with
       | none =>
@@ -6611,7 +6938,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · ipureintro; simp [hk]
         unfold irrDecSt
         subst N T
-        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
+        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
         iexists _
         iframe Hl
         rw [hks]
@@ -6778,7 +7105,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
             iframe
     · have hTn : T ≠ 2 := by intro e; apply Hif; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
-      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
+      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
       cases hsk : EtcdGrove.Wire.skipE 10001 N T bs with
       | none =>
@@ -6819,7 +7146,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · ipureintro; simp [hk]
         unfold irrDecSt
         subst N T
-        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
+        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
         iexists _
         iframe Hl
         rw [hks]
@@ -6986,7 +7313,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
             iframe
     · have hTn : T ≠ 2 := by intro e; apply Hif; word
       wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
-      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
+      have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩) <;> omega)
       rw [hN, hT] at Hr
       cases hsk : EtcdGrove.Wire.skipE 10001 N T bs with
       | none =>
@@ -7027,7 +7354,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
         · ipureintro; simp [hk]
         unfold irrDecSt
         subst N T
-        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
+        try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
         iexists _
         iframe Hl
         rw [hks]
@@ -7042,7 +7369,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
   clear Hif
   -- any other record: skipped, kept in the unknown fields
   wp_apply wp_SkipField $$ [$Hb] as %k %ok ⟨Hb, %Hr⟩
-  have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, -⟩ | ⟨h1 | h1 | h1 | h1 | h1 | h1 | h1 | h1 | h1 | h1 | h1 | h1 | h1 | h1 | h1 | h1 | h1 | h1 | h1 | h1 | h1 | h1 | h1 | h1 | h1 | h1 | h1 | h1 | h1 | h1 | h1, -⟩) <;> (subst h1; contradiction))
+  have hU := irrStep_unknown (uint.nat depth) c N T bs (by rintro (⟨h1, -⟩ | ⟨h1, -⟩ | ⟨h1 | h1 | h1 | h1 | h1 | h1 | h1 | h1 | h1 | h1 | h1 | h1 | h1 | h1 | h1 | h1 | h1 | h1 | h1 | h1 | h1 | h1 | h1 | h1 | h1 | h1 | h1 | h1 | h1 | h1 | h1 | h1, -⟩) <;> (subst h1; contradiction))
   rw [hN, hT] at Hr
   cases hsk : EtcdGrove.Wire.skipE 10001 N T bs with
   | none =>
@@ -7083,7 +7410,7 @@ theorem InternalRaftRequest.PbModelDecodeField.wp_proof
     · ipureintro; simp [hk]
     unfold irrDecSt
     subst N T
-    try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
+    try simp only [hw0, hw1, hw2, hw3, hw4, hw5, hw6, hw7, hw8, hw9, hw10, hw11, hw12, hw13, hw100, hw1000, hw1011, hw1012, hw1013, hw1100, hw1101, hw1102, hw1103, hw1104, hw1105, hw1106, hw1107, hw1200, hw1201, hw1202, hw1203, hw1204, hw1300, hw1301, hw1302, hw9900]
     iexists _
     iframe Hl
     rw [hks]

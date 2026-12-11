@@ -64,7 +64,7 @@ abbrev sort.insertionSort.gapSpec : Prop :=
         nearOn key (t1 - t0) (sint.nat a) (sint.nat b) l'⌝ }}
 
 /-- `partition(data, a, b, pivot)` with a clock-reading `Less`: `[a, b)` permuted, the pivot
-`P = l[pivot]` at the returned `mid`, `[a, mid)` strictly below it, `(mid, b)` within the slack of
+`P = l[pivot]` at the returned `mid`, `[a, mid)` at most it, `(mid, b)` within the slack of
 its calls above it. -/
 abbrev sort.partition.gapSpec : Prop :=
   ∀ (E : Type) (x : GoInterfaceOk) (R : List E → IProp GF) (clk : Int → IProp GF)
@@ -80,12 +80,12 @@ abbrev sort.partition.gapSpec : Prop :=
         sint.Z a ≤ sint.Z r ∧ sint.Z r < sint.Z b ∧
         ∀ P, l[sint.nat pivot]? = some P →
           l'[sint.nat r]? = some P ∧
-          (∀ q z, sint.nat a ≤ q → q < sint.nat r → l'[q]? = some z → key z < key P) ∧
+          (∀ q z, sint.nat a ≤ q → q < sint.nat r → l'[q]? = some z → key z ≤ key P) ∧
           (∀ q z, sint.nat r < q → q < sint.nat b → l'[q]? = some z →
             key P ≤ key z + (t1 - t0))⌝ }}
 
 /-- `partitionEqual(data, a, b, pivot)` with a clock-reading `Less`: `[a, b)` permuted; with
-`P = l[pivot]`, `[a, r)` at most the slack of its calls above `P`, `[r, b)` strictly above it. -/
+`P = l[pivot]`, `[a, r)` at most the slack of its calls above `P`, `[r, b)` at least it. -/
 abbrev sort.partitionEqual.gapSpec : Prop :=
   ∀ (E : Type) (x : GoInterfaceOk) (R : List E → IProp GF) (clk : Int → IProp GF)
     (key : E → Int) (l : List E) (a b pivot : w64) (t0 : Int),
@@ -101,7 +101,7 @@ abbrev sort.partitionEqual.gapSpec : Prop :=
         ∀ P, l[sint.nat pivot]? = some P →
           (∀ q z, sint.nat a ≤ q → q < sint.nat r → l'[q]? = some z →
             key z ≤ key P + (t1 - t0)) ∧
-          (∀ q z, sint.nat r ≤ q → q < sint.nat b → l'[q]? = some z → key P < key z)⌝ }}
+          (∀ q z, sint.nat r ≤ q → q < sint.nat b → l'[q]? = some z → key P ≤ key z)⌝ }}
 
 /-- `partialInsertionSort(data, a, b)` with a clock-reading `Less`, **global**: its left shift may
 cross below `a`. From `pdqsort`'s invariant (`undoneW`: every pair but those inside one unsorted

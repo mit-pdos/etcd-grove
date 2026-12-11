@@ -276,7 +276,6 @@ theorem Run.wp_proof
       $$ Hmarsh Hs₁ Hs₂ Hs₃
     with ⟨%γ, %reg₁, %reg₂, %reg₃, %ρ₁, %ρ₂, %ρ₃, %E₁, %E₂, %E₃, %Φs, %γn, ⟨#Hpin₁, -, -⟩, %Hal,
     Hmb₁, ⟨#Hnet₁, Hfr₁⟩, Hmb₂, ⟨#Hnet₂, Hfr₂⟩, Hmb₃, ⟨#Hnet₃, Hfr₃⟩, Hetcd⟩
-  isimp only [ne_eq, not_true_eq_false, decide_false, Bool.false_eq_true, ↓reduceIte] at Hetcd
   -- the peer addresses' listen rights and raft protocols, to `newMember`
   icases etcdstart.memberFreshRes_peer _ _ _ _ rfl $$ Hfr₁ with ⟨⟨Ha₁, Ho₁⟩, Hfr₁⟩
   icases etcdstart.memberFreshRes_peer _ _ _ _ rfl $$ Hfr₂ with ⟨⟨Ha₂, Ho₂⟩, Hfr₂⟩

@@ -181,6 +181,14 @@ theorem plainReq_nonCmp (rq : apply.IRRModel) (h : plainReq rq) :
   rw [hk] at this
   simp [putgetKind] at this
 
+/-- A plain request is no revocation (ledger 2026-12-07: no claim skips it, `apply.not_claimSkips_kind`). -/
+theorem plainReq_nonRevoke (rq : apply.IRRModel) (h : plainReq rq) :
+    apply.dispatchKind rq ≠ .leaseRevoke := by
+  intro hk
+  have := h.2
+  rw [hk] at this
+  simp [putgetKind] at this
+
 /-- **A lease grant admitted in a cluster that grants leases** (the lease-grant stage, B1/B2 commit 3,
 2026-11-02): the mode `lm` (`KVNames.lm`, X7 option (iii)) not `none` and the request a grant the apply thread admits
 (`apply.grantKindOk`). In a cluster that grants none, `False`. -/
@@ -197,14 +205,108 @@ def revokePropOk (lm : lease.Mode) (rq : apply.IRRModel) : Prop :=
 theorem revokePropOk_none (rq : apply.IRRModel) : ¬ revokePropOk .none rq := fun h => by
   cases h.1
 
+/-- **A lease-primary claim admitted** (lease timing S5 stage B, ledger 2026-12-07, "the proposal and entry
+predicates admit a `LeasePrimary` request"): a request the apply thread admits as a claim
+(`apply.leasePrimaryKindOk`), at every lease mode: the leader's `leasePrimaryLoop` proposes one whatever the
+cluster's mode. It is no write (`primaryPropOk_nonwrite`): the entry changes no KV state, lease table or auth
+state; the claim it makes is the KV fold's (`claimStep`). -/
+def primaryPropOk (rq : apply.IRRModel) : Prop := apply.leasePrimaryKindOk rq
+
+theorem primaryPropOk_nonCmp (rq : apply.IRRModel) (h : primaryPropOk rq) :
+    apply.dispatchKind rq ≠ .compaction := by
+  rw [h.1]; decide
+
+/-- **A leased transaction in the auth-on log** (auth-lease S3a): plain but for its puts' leases (its gets
+at revision `0`, no `IgnoreLease`, `IgnoreValue` as a plain one's, a put's lease free): `txn.txnLeased`
+keeping no lease (`txn.txnNoKeep`; kvscw P5, 2026-12-06: `txn.txnLeased` alone until P5 widened it to
+keep-lease puts, so this predicate means what it meant). -/
+def txnPlainL (t : TxnModel) : Prop := txn.txnLeased t ∧ txn.txnNoKeep t
+
+theorem txnPlainL_of_plain (t : TxnModel) (h : txn.txnPlain t) : txnPlainL t :=
+  ⟨txn.txnLeased_of_plain t h, txn.txnNoKeep_of_plain t h⟩
+
+/-- A leased transaction of the auth-on log is one of the txn specs' (`txn.txnLeased`). -/
+theorem txnLeased_of_txnPlainL (t : TxnModel) (h : txnPlainL t) : txn.txnLeased t := h.1
+
+/-- **A request of the auth-on log at the lease mode `lm`** (auth-lease S3a): a plain request
+(`plainReq`), or, at the revocable mode, a put with any lease or a transaction plain but for its puts'
+leases (`txnPlainL`), as `plainCover` otherwise (no side-effect-free field, no admin field). -/
+def plainReqL (lm : lease.Mode) (rq : apply.IRRModel) : Prop :=
+  plainReq rq ∨ (lm = .revocable ∧ apply.noSideEffect rq = false ∧
+    apply.needAdminPermission rq = false ∧
+    (apply.dispatchKind rq = .put ∨
+      (apply.dispatchKind rq = .txn ∧ ∀ t, rq.txn = some t → txnPlainL t)))
+
+/-- At the lease mode `none` a request of the auth-on log is a plain one. -/
+theorem plainReqL_none (rq : apply.IRRModel) : plainReqL .none rq ↔ plainReq rq := by
+  unfold plainReqL
+  constructor
+  · rintro (h | ⟨h, -⟩)
+    · exact h
+    · cases h
+  · exact Or.inl
+
+theorem plainReqL_of_plainReq (lm : lease.Mode) (rq : apply.IRRModel) (h : plainReq rq) :
+    plainReqL lm rq := Or.inl h
+
+/-- (auth-lease S3a2 §4) **What the apply arms read of a request of the auth-on log**: no side-effect-free
+field, no admin field, a kind the proposers send (`putgetKind`); a plain request's or a leased one's. -/
+theorem plainReqL_facts (lm : lease.Mode) (rq : apply.IRRModel) (h : plainReqL lm rq) :
+    apply.noSideEffect rq = false ∧ apply.needAdminPermission rq = false ∧
+      putgetKind (apply.dispatchKind rq) := by
+  rcases h with ⟨hc, hk⟩ | ⟨-, hns, hna, hk | ⟨hk, -⟩⟩
+  · refine ⟨?_, ?_, hk⟩ <;> unfold plainCover at hc <;>
+      rcases hk with hk | hk | hk | hk | hk <;> rw [hk] at hc <;> simp only at hc <;>
+      first | exact hc.1 | exact hc.2.1 | exact hc.2
+  · exact ⟨hns, hna, Or.inl hk⟩
+  · exact ⟨hns, hna, Or.inr (Or.inr (Or.inl hk))⟩
+
+/-- A request of the auth-on log is covered (`kvCover`). -/
+theorem kvCover_of_plainReqL (lm : lease.Mode) (rq : apply.IRRModel) (h : plainReqL lm rq) : kvCover rq := by
+  rcases h with ⟨hc, -⟩ | ⟨-, hns, hna, hk | ⟨hk, -⟩⟩
+  · exact kvCover_of_plainCover rq hc
+  · unfold kvCover; rw [hk]; exact ⟨hns, hna⟩
+  · unfold kvCover; rw [hk]; exact ⟨hns, hna⟩
+
+/-- A request of the auth-on log is no compaction. -/
+theorem plainReqL_nonCmp (lm : lease.Mode) (rq : apply.IRRModel) (h : plainReqL lm rq) :
+    apply.dispatchKind rq ≠ .compaction := by
+  have hk := (plainReqL_facts lm rq h).2.2
+  unfold putgetKind at hk
+  rcases hk with hk | hk | hk | hk | hk <;> rw [hk] <;> decide
+
+/-- A request of the auth-on log is plain, or a put or a transaction (a KV kind). -/
+theorem plainReqL_cases (lm : lease.Mode) (rq : apply.IRRModel) (h : plainReqL lm rq) :
+    plainReq rq ∨ (apply.dispatchKind rq = .put ∨ apply.dispatchKind rq = .txn) := by
+  rcases h with h | ⟨-, -, -, hk | ⟨hk, -⟩⟩
+  · exact Or.inl h
+  · exact Or.inr (Or.inl hk)
+  · exact Or.inr (Or.inr hk)
+
+/-- The widest lease mode admits every request of the auth-on log. -/
+theorem plainReqL_revocable (lm : lease.Mode) (rq : apply.IRRModel) (h : plainReqL lm rq) :
+    plainReqL .revocable rq := by
+  rcases h with h | ⟨-, h⟩
+  · exact Or.inl h
+  · exact Or.inr ⟨rfl, h⟩
+
+/-- Off the revocable mode a request of the auth-on log is a plain one (#90 step 2: the auth-off log's
+leased writes are the revocable mode's). -/
+theorem plainReqL_of_ne (lm : lease.Mode) (rq : apply.IRRModel) (hlm : lm ≠ .revocable)
+    (h : plainReqL lm rq) : plainReq rq :=
+  h.elim id (fun h' => absurd h'.1 hlm)
+
 /-- **A plain entry** (M2's apply side, item 5): a plain request, or a compaction in M2's scope
 (the `cmp` removal's Stage B, 2026-12-06: at any mode; Stage B′: no mode); (the lease-grant stage, B1/B2 commit 3,
 2026-11-02) or, in a cluster that grants leases (`lg`), a grant (`grantPropOk`); (the lease-expiry
 plan's X7) or, in the revocable mode, a revocation (`revokePropOk`). At `lg = false` it means what it
-meant (`plainEntryM_lg_false`). -/
+meant (`plainEntryM_lg_false`) but for a lease-primary claim (`primaryPropOk`, at every mode: lease timing
+S5 stage B, ledger 2026-12-07). (#90 step 2, ledger 2026-12-08, "real auth-off leased transactions") Its
+first disjunct a request of the auth-on log at the mode (`plainReqL lm`, in place of `plainReq`): at the
+revocable mode a put with any lease or a leased transaction too. -/
 def plainEntryM (lm : lease.Mode) (m : EntryModel) : Prop :=
   m.typ = W32 0 → m.data ≠ [] → ∀ rq, apply.irrDecode m.data = some rq →
-    plainReq rq ∨ compactPropOk rq ∨ grantPropOk lm rq ∨ revokePropOk lm rq
+    plainReqL lm rq ∨ compactPropOk rq ∨ grantPropOk lm rq ∨ revokePropOk lm rq ∨ primaryPropOk rq
 
 /-- **A plain log in the lease mode**: every entry plain in the mode. -/
 def plainLogM (lm : lease.Mode) (A : List EntryModel) : Prop := ∀ m ∈ A, plainEntryM lm m
@@ -212,16 +314,17 @@ def plainLogM (lm : lease.Mode) (A : List EntryModel) : Prop := ∀ m ∈ A, pla
 /-- **In a cluster that grants none, the old reading** (no grant disjunct). -/
 theorem plainEntryM_lg_false (m : EntryModel) (h : plainEntryM .none m) :
     m.typ = W32 0 → m.data ≠ [] → ∀ rq, apply.irrDecode m.data = some rq →
-      plainReq rq ∨ compactPropOk rq := by
+      plainReq rq ∨ compactPropOk rq ∨ primaryPropOk rq := by
   intro ht hd rq hrq
-  rcases h ht hd rq hrq with h | h | h | h
-  · exact Or.inl h
-  · exact Or.inr h
+  rcases h ht hd rq hrq with h | h | h | h | h
+  · exact Or.inl ((plainReqL_none rq).1 h)
+  · exact Or.inr (Or.inl h)
   · exact absurd h (grantPropOk_false rq)
   · exact absurd h (revokePropOk_none rq)
+  · exact Or.inr (Or.inr h)
 
 theorem plainEntryM_of (lm : lease.Mode) (m : EntryModel) (h : plainEntry m) : plainEntryM lm m :=
-  fun ht hd rq hrq => Or.inl (h ht hd rq hrq)
+  fun ht hd rq hrq => Or.inl (Or.inl (h ht hd rq hrq))
 
 theorem plainLogM_of (lm : lease.Mode) (A : List EntryModel) (h : plainLog A) : plainLogM lm A :=
   fun m hm => plainEntryM_of lm m (h m hm)
@@ -298,13 +401,16 @@ abbrev LeaseTable := List (w64 × w64)
 /-- The live leases' ids. -/
 def LeaseTable.ids (ls : LeaseTable) : List w64 := ls.map Prod.fst
 
-/-- **The records' TTLs `f` at least the table's** (the lease-expiry plan's S2–S4, Q-S6 (A-ii),
-2026-11-05): each live lease's record TTL at least the TTL its grant requested (the table's, the
-request's `TTL`), as the lessor's `grantTTL` makes it (`lease.grantTTL_ge`). (Review r1 F14: until
-then `leaseTTLsAbove`; its one-request form is `apply.grantTTLOk`, which `grantPost` and the
-chain's specs take.) -/
+/-- **The records' TTLs `f` at least the table's, and at most `MaxLeaseTTL`** (the lease-expiry plan's
+S2–S4, Q-S6 (A-ii), 2026-11-05): each live lease's record TTL at least the TTL its grant requested (the
+table's, the request's `TTL`), as the lessor's `grantTTL` makes it (`lease.grantTTL_ge`). (Review r1 F14:
+until then `leaseTTLsAbove`; its one-request form is `apply.grantTTLOk`, which `grantPost` and the
+chain's specs take.) (2026-12-09, coordinator-E #84 7553499780, design (a): two-sided, generalized in
+place) And at most `maxLeaseTTL`: the record is `grantTTL mt req` of the granting member's
+`minLeaseTTL` `mt ≤ MaxLeaseTTL` (`lease.lessorCfg`) and an accepted request `req ≤ MaxLeaseTTL`
+(`leaseGrantOk`); `Recover` reads the records back unchanged (`lessor.go:808-834` raises in memory only). -/
 def leaseTTLsGeReq (T : LeaseTable) (f : w64 → w64) : Prop :=
-  ∀ p ∈ T, sint.Z p.2 ≤ sint.Z (f p.1)
+  ∀ p ∈ T, sint.Z p.2 ≤ sint.Z (f p.1) ∧ sint.Z (f p.1) ≤ maxLeaseTTL
 
 theorem leaseTTLsGeReq_nil (f : w64 → w64) : leaseTTLsGeReq [] f := fun _ h => absurd h List.not_mem_nil
 
@@ -319,9 +425,6 @@ theorem leaseTTLsGeReq_sub {T T' : LeaseTable} {f : w64 → w64} (h : leaseTTLsG
 theorem leaseTTLsGeReq_congr {T : LeaseTable} {f f' : w64 → w64} (h : leaseTTLsGeReq T f)
     (he : ∀ id ∈ T.ids, f' id = f id) : leaseTTLsGeReq T f' := fun p hp => by
   rw [he p.1 (List.mem_map.2 ⟨p, hp, rfl⟩)]; exact h p hp
-
-/-- `lessor.Grant`'s maximum TTL (`MaxLeaseTTL`, `lessor.go`). -/
-def maxLeaseTTL : Int := 9000000000
 
 /-- **A grant of `id` with TTL `ttl` succeeds at the table `lt`** (unit T3, L3a, 2026-10-26;
 `lessor.Grant`): the id is not `NoLease` (`ErrLeaseNotFound`), the TTL at most `MaxLeaseTTL`
@@ -831,6 +934,14 @@ theorem compactPropOk_nonwrite (rq : apply.IRRModel) (h : compactPropOk rq) :
   unfold writeKind
   simp
 
+/-- A lease-primary claim is no write. -/
+theorem primaryPropOk_nonwrite (rq : apply.IRRModel) (h : primaryPropOk rq) :
+    ¬ writeKind (apply.dispatchKind rq) := by
+  rw [h.1]
+  unfold writeKind
+  intro h'
+  rcases h' with h' | h' | h' | h' | h' <;> cases h'
+
 /-- **An entry plain in the mode changes no table** (a compaction is no write). -/
 theorem kvTable_plainM (c₀ : w64) (ch : apply.Chain) (lt : LeaseTable)
     (m : EntryModel) (hp : plainEntryM .none m) : kvTable c₀ ch lt m = lt := by
@@ -845,9 +956,10 @@ theorem kvTable_plainM (c₀ : w64) (ch : apply.Chain) (lt : LeaseTable)
         unfold dispatchTable
         split
         · rfl
-        · rcases plainEntryM_lg_false m hp ht hd rq hdec with h | h
+        · rcases plainEntryM_lg_false m hp ht hd rq hdec with h | h | h
           · exact chainTable_plain rq lt h.1 ch
           · exact chainTable_nonwrite rq lt (compactPropOk_nonwrite rq h) ch
+          · exact chainTable_nonwrite rq lt (primaryPropOk_nonwrite rq h) ch
       · rfl
   · rfl
 
@@ -1291,7 +1403,9 @@ theorem kvCrevEntry_pos (c₀ : w64) (ch : apply.Chain) (crev : Int) (m : EntryM
     · rename_i ht hd
       split
       · rename_i rq hrq
-        rcases plainEntryM_lg_false m hm ht hd rq hrq with hp | ⟨⟨-, r, hr, h1⟩, -, -⟩
+        rcases plainEntryM_lg_false m hm ht hd rq hrq with hp | ⟨⟨-, r, hr, h1⟩, -, -⟩ | hp
+        rotate_right
+        · rw [apply.dispatchCrev_nonCmp _ _ _ _ (primaryPropOk_nonCmp rq hp)]; exact hc
         · rw [apply.dispatchCrev_nonCmp _ _ _ _ (plainReq_nonCmp rq hp)]; exact hc
         · unfold apply.dispatchCrev
           split

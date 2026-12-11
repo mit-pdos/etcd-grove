@@ -91,7 +91,7 @@ theorem hashKVHandler.ServeHTTP.wp_proof
   rw [method_unfold (t := go.GoType.PointerType hashKVHandler.ty) (m := go!"ServeHTTP")]
   wp_pures
   iunfold http.reqAt at HR
-  icases HR with ⟨#HMeth, ⟨%u, #HU, #HUP⟩, ⟨%hm, %hs, #HHm, #Hhs, %Hview⟩, -, #HB, %Hrdnn⟩
+  icases HR with ⟨#HMeth, ⟨%u, #HU, #HUP⟩, ⟨%hm, %hs, #HHm, #Hhs, %Hview⟩, -, #HB, %Hrdnn, -⟩
   cases rd with
   | nil => exact absurd rfl Hrdnn
   | ok ri =>

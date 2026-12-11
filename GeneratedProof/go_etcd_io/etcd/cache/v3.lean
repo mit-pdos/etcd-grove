@@ -518,100 +518,100 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : go_etcd_io.etcd.cache.v3.Assumptions]
 
-noncomputable instance ringBuffer_typed_pointsto {T' : Type} [TypedPointsto (GF := GF) T'] :
-    TypedPointsto (GF := GF) (go_etcd_io.etcd.cache.v3.ringBuffer T') where
+noncomputable instance ringBuffer_typed_pointsto {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] :
+    TypedPointsto (GF := GF) (go_etcd_io.etcd.cache.v3.ringBuffer «T#tp'») where
   typedPointstoDef l v dq := iprop(
-    "buffer" ∷ typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.ringBuffer T') go!"buffer" l) v.buffer' dq ∗
-    "head" ∷ typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.ringBuffer T') go!"head" l) v.head' dq ∗
-    "tail" ∷ typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.ringBuffer T') go!"tail" l) v.tail' dq ∗
-    "size" ∷ typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.ringBuffer T') go!"size" l) v.size' dq ∗
-    "revisionOf" ∷ typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.ringBuffer T') go!"revisionOf" l) v.revisionOf' dq ∗
+    "buffer" ∷ typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.ringBuffer «T#tp'») go!"buffer" l) v.buffer' dq ∗
+    "head" ∷ typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.ringBuffer «T#tp'») go!"head" l) v.head' dq ∗
+    "tail" ∷ typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.ringBuffer «T#tp'») go!"tail" l) v.tail' dq ∗
+    "size" ∷ typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.ringBuffer «T#tp'») go!"size" l) v.size' dq ∗
+    "revisionOf" ∷ typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.ringBuffer «T#tp'») go!"revisionOf" l) v.revisionOf' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
   typedPointsto_agree := by solve_typed_pointsto_agree
 
-noncomputable instance ringBuffer_into_val_typed (T : go.GoType) {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T'] [IntoValTyped (GF := GF) T' T] :
-    IntoValTypedUnderlying (GF := GF) (go_etcd_io.etcd.cache.v3.ringBuffer T') (go_etcd_io.etcd.cache.v3.ringBuffer.underlying T) := by
+noncomputable instance ringBuffer_into_val_typed («T#tp» : go.GoType) {«T#tp'» : Type} [ZeroVal «T#tp'»] [TypedPointsto (GF := GF) «T#tp'»] [IntoValTyped (GF := GF) «T#tp'» «T#tp»] :
+    IntoValTypedUnderlying (GF := GF) (go_etcd_io.etcd.cache.v3.ringBuffer «T#tp'») (go_etcd_io.etcd.cache.v3.ringBuffer.underlying «T#tp») := by
   solve_into_val_typed_struct
 
-noncomputable instance ringBuffer_access_load_buffer {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (go_etcd_io.etcd.cache.v3.ringBuffer T')) (dq : DFrac) :
+noncomputable instance ringBuffer_access_load_buffer {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (go_etcd_io.etcd.cache.v3.ringBuffer «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.ringBuffer T') go!"buffer" l) v.buffer' dq)
-      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.ringBuffer T') go!"buffer" l) v.buffer' dq)
+      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.ringBuffer «T#tp'») go!"buffer" l) v.buffer' dq)
+      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.ringBuffer «T#tp'») go!"buffer" l) v.buffer' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance ringBuffer_access_store_buffer {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (go_etcd_io.etcd.cache.v3.ringBuffer T')) (buffer' : GoSlice) :
+noncomputable instance ringBuffer_access_store_buffer {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (go_etcd_io.etcd.cache.v3.ringBuffer «T#tp'»)) (buffer' : GoSlice) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.ringBuffer T') go!"buffer" l) v.buffer' (DFrac.own 1))
-      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.ringBuffer T') go!"buffer" l) buffer' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with buffer' := buffer' } : (go_etcd_io.etcd.cache.v3.ringBuffer T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.ringBuffer «T#tp'») go!"buffer" l) v.buffer' (DFrac.own 1))
+      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.ringBuffer «T#tp'») go!"buffer" l) buffer' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with buffer' := buffer' } : (go_etcd_io.etcd.cache.v3.ringBuffer «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance ringBuffer_access_load_head {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (go_etcd_io.etcd.cache.v3.ringBuffer T')) (dq : DFrac) :
+noncomputable instance ringBuffer_access_load_head {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (go_etcd_io.etcd.cache.v3.ringBuffer «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.ringBuffer T') go!"head" l) v.head' dq)
-      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.ringBuffer T') go!"head" l) v.head' dq)
+      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.ringBuffer «T#tp'») go!"head" l) v.head' dq)
+      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.ringBuffer «T#tp'») go!"head" l) v.head' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance ringBuffer_access_store_head {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (go_etcd_io.etcd.cache.v3.ringBuffer T')) (head' : w64) :
+noncomputable instance ringBuffer_access_store_head {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (go_etcd_io.etcd.cache.v3.ringBuffer «T#tp'»)) (head' : w64) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.ringBuffer T') go!"head" l) v.head' (DFrac.own 1))
-      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.ringBuffer T') go!"head" l) head' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with head' := head' } : (go_etcd_io.etcd.cache.v3.ringBuffer T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.ringBuffer «T#tp'») go!"head" l) v.head' (DFrac.own 1))
+      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.ringBuffer «T#tp'») go!"head" l) head' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with head' := head' } : (go_etcd_io.etcd.cache.v3.ringBuffer «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance ringBuffer_access_load_tail {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (go_etcd_io.etcd.cache.v3.ringBuffer T')) (dq : DFrac) :
+noncomputable instance ringBuffer_access_load_tail {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (go_etcd_io.etcd.cache.v3.ringBuffer «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.ringBuffer T') go!"tail" l) v.tail' dq)
-      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.ringBuffer T') go!"tail" l) v.tail' dq)
+      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.ringBuffer «T#tp'») go!"tail" l) v.tail' dq)
+      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.ringBuffer «T#tp'») go!"tail" l) v.tail' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance ringBuffer_access_store_tail {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (go_etcd_io.etcd.cache.v3.ringBuffer T')) (tail' : w64) :
+noncomputable instance ringBuffer_access_store_tail {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (go_etcd_io.etcd.cache.v3.ringBuffer «T#tp'»)) (tail' : w64) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.ringBuffer T') go!"tail" l) v.tail' (DFrac.own 1))
-      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.ringBuffer T') go!"tail" l) tail' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with tail' := tail' } : (go_etcd_io.etcd.cache.v3.ringBuffer T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.ringBuffer «T#tp'») go!"tail" l) v.tail' (DFrac.own 1))
+      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.ringBuffer «T#tp'») go!"tail" l) tail' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with tail' := tail' } : (go_etcd_io.etcd.cache.v3.ringBuffer «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance ringBuffer_access_load_size {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (go_etcd_io.etcd.cache.v3.ringBuffer T')) (dq : DFrac) :
+noncomputable instance ringBuffer_access_load_size {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (go_etcd_io.etcd.cache.v3.ringBuffer «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.ringBuffer T') go!"size" l) v.size' dq)
-      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.ringBuffer T') go!"size" l) v.size' dq)
+      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.ringBuffer «T#tp'») go!"size" l) v.size' dq)
+      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.ringBuffer «T#tp'») go!"size" l) v.size' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance ringBuffer_access_store_size {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (go_etcd_io.etcd.cache.v3.ringBuffer T')) (size' : w64) :
+noncomputable instance ringBuffer_access_store_size {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (go_etcd_io.etcd.cache.v3.ringBuffer «T#tp'»)) (size' : w64) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.ringBuffer T') go!"size" l) v.size' (DFrac.own 1))
-      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.ringBuffer T') go!"size" l) size' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with size' := size' } : (go_etcd_io.etcd.cache.v3.ringBuffer T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.ringBuffer «T#tp'») go!"size" l) v.size' (DFrac.own 1))
+      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.ringBuffer «T#tp'») go!"size" l) size' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with size' := size' } : (go_etcd_io.etcd.cache.v3.ringBuffer «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance ringBuffer_access_load_revisionOf {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (go_etcd_io.etcd.cache.v3.ringBuffer T')) (dq : DFrac) :
+noncomputable instance ringBuffer_access_load_revisionOf {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (go_etcd_io.etcd.cache.v3.ringBuffer «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.ringBuffer T') go!"revisionOf" l) v.revisionOf' dq)
-      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.ringBuffer T') go!"revisionOf" l) v.revisionOf' dq)
+      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.ringBuffer «T#tp'») go!"revisionOf" l) v.revisionOf' dq)
+      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.ringBuffer «T#tp'») go!"revisionOf" l) v.revisionOf' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance ringBuffer_access_store_revisionOf {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (go_etcd_io.etcd.cache.v3.ringBuffer T')) (revisionOf' : (go_etcd_io.etcd.cache.v3.RevisionOf T')) :
+noncomputable instance ringBuffer_access_store_revisionOf {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (go_etcd_io.etcd.cache.v3.ringBuffer «T#tp'»)) (revisionOf' : (go_etcd_io.etcd.cache.v3.RevisionOf «T#tp'»)) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.ringBuffer T') go!"revisionOf" l) v.revisionOf' (DFrac.own 1))
-      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.ringBuffer T') go!"revisionOf" l) revisionOf' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with revisionOf' := revisionOf' } : (go_etcd_io.etcd.cache.v3.ringBuffer T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.ringBuffer «T#tp'») go!"revisionOf" l) v.revisionOf' (DFrac.own 1))
+      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.ringBuffer «T#tp'») go!"revisionOf" l) revisionOf' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with revisionOf' := revisionOf' } : (go_etcd_io.etcd.cache.v3.ringBuffer «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
@@ -1058,49 +1058,49 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : go_etcd_io.etcd.cache.v3.Assumptions]
 
-noncomputable instance entry_typed_pointsto {T' : Type} [TypedPointsto (GF := GF) T'] :
-    TypedPointsto (GF := GF) (go_etcd_io.etcd.cache.v3.entry T') where
+noncomputable instance entry_typed_pointsto {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] :
+    TypedPointsto (GF := GF) (go_etcd_io.etcd.cache.v3.entry «T#tp'») where
   typedPointstoDef l v dq := iprop(
-    "revision" ∷ typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.entry T') go!"revision" l) v.revision' dq ∗
-    "item" ∷ typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.entry T') go!"item" l) v.item' dq ∗
+    "revision" ∷ typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.entry «T#tp'») go!"revision" l) v.revision' dq ∗
+    "item" ∷ typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.entry «T#tp'») go!"item" l) v.item' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
   typedPointsto_agree := by solve_typed_pointsto_agree
 
-noncomputable instance entry_into_val_typed (T : go.GoType) {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T'] [IntoValTyped (GF := GF) T' T] :
-    IntoValTypedUnderlying (GF := GF) (go_etcd_io.etcd.cache.v3.entry T') (go_etcd_io.etcd.cache.v3.entry.underlying T) := by
+noncomputable instance entry_into_val_typed («T#tp» : go.GoType) {«T#tp'» : Type} [ZeroVal «T#tp'»] [TypedPointsto (GF := GF) «T#tp'»] [IntoValTyped (GF := GF) «T#tp'» «T#tp»] :
+    IntoValTypedUnderlying (GF := GF) (go_etcd_io.etcd.cache.v3.entry «T#tp'») (go_etcd_io.etcd.cache.v3.entry.underlying «T#tp») := by
   solve_into_val_typed_struct
 
-noncomputable instance entry_access_load_revision {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (go_etcd_io.etcd.cache.v3.entry T')) (dq : DFrac) :
+noncomputable instance entry_access_load_revision {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (go_etcd_io.etcd.cache.v3.entry «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.entry T') go!"revision" l) v.revision' dq)
-      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.entry T') go!"revision" l) v.revision' dq)
+      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.entry «T#tp'») go!"revision" l) v.revision' dq)
+      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.entry «T#tp'») go!"revision" l) v.revision' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance entry_access_store_revision {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (go_etcd_io.etcd.cache.v3.entry T')) (revision' : w64) :
+noncomputable instance entry_access_store_revision {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (go_etcd_io.etcd.cache.v3.entry «T#tp'»)) (revision' : w64) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.entry T') go!"revision" l) v.revision' (DFrac.own 1))
-      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.entry T') go!"revision" l) revision' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with revision' := revision' } : (go_etcd_io.etcd.cache.v3.entry T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.entry «T#tp'») go!"revision" l) v.revision' (DFrac.own 1))
+      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.entry «T#tp'») go!"revision" l) revision' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with revision' := revision' } : (go_etcd_io.etcd.cache.v3.entry «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance entry_access_load_item {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (go_etcd_io.etcd.cache.v3.entry T')) (dq : DFrac) :
+noncomputable instance entry_access_load_item {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (go_etcd_io.etcd.cache.v3.entry «T#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.entry T') go!"item" l) v.item' dq)
-      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.entry T') go!"item" l) v.item' dq)
+      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.entry «T#tp'») go!"item" l) v.item' dq)
+      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.entry «T#tp'») go!"item" l) v.item' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance entry_access_store_item {T' : Type} [TypedPointsto (GF := GF) T'] (l : Loc) (v : (go_etcd_io.etcd.cache.v3.entry T')) (item' : T') :
+noncomputable instance entry_access_store_item {«T#tp'» : Type} [TypedPointsto (GF := GF) «T#tp'»] (l : Loc) (v : (go_etcd_io.etcd.cache.v3.entry «T#tp'»)) (item' : «T#tp'») :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.entry T') go!"item" l) v.item' (DFrac.own 1))
-      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.entry T') go!"item" l) item' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with item' := item' } : (go_etcd_io.etcd.cache.v3.entry T')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.entry «T#tp'») go!"item" l) v.item' (DFrac.own 1))
+      (typedPointsto (structFieldRef (go_etcd_io.etcd.cache.v3.entry «T#tp'») go!"item" l) item' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with item' := item' } : (go_etcd_io.etcd.cache.v3.entry «T#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 

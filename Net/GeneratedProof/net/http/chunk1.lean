@@ -162,49 +162,49 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : net.http.Assumptions]
 
-noncomputable instance mapping_typed_pointsto {K' : Type} [TypedPointsto (GF := GF) K'] {V' : Type} [TypedPointsto (GF := GF) V'] :
-    TypedPointsto (GF := GF) (net.http.mapping K' V') where
+noncomputable instance mapping_typed_pointsto {«K#tp'» : Type} [TypedPointsto (GF := GF) «K#tp'»] {«V#tp'» : Type} [TypedPointsto (GF := GF) «V#tp'»] :
+    TypedPointsto (GF := GF) (net.http.mapping «K#tp'» «V#tp'») where
   typedPointstoDef l v dq := iprop(
-    "s" ∷ typedPointsto (structFieldRef (net.http.mapping K' V') go!"s" l) v.s' dq ∗
-    "m" ∷ typedPointsto (structFieldRef (net.http.mapping K' V') go!"m" l) v.m' dq ∗
+    "s" ∷ typedPointsto (structFieldRef (net.http.mapping «K#tp'» «V#tp'») go!"s" l) v.s' dq ∗
+    "m" ∷ typedPointsto (structFieldRef (net.http.mapping «K#tp'» «V#tp'») go!"m" l) v.m' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
   typedPointsto_agree := by solve_typed_pointsto_agree
 
-noncomputable instance mapping_into_val_typed (K : go.GoType) {K' : Type} [ZeroVal K'] [TypedPointsto (GF := GF) K'] [IntoValTyped (GF := GF) K' K] (V : go.GoType) {V' : Type} [ZeroVal V'] [TypedPointsto (GF := GF) V'] [IntoValTyped (GF := GF) V' V] :
-    IntoValTypedUnderlying (GF := GF) (net.http.mapping K' V') (net.http.mapping.underlying K V) := by
+noncomputable instance mapping_into_val_typed («K#tp» : go.GoType) {«K#tp'» : Type} [ZeroVal «K#tp'»] [TypedPointsto (GF := GF) «K#tp'»] [IntoValTyped (GF := GF) «K#tp'» «K#tp»] («V#tp» : go.GoType) {«V#tp'» : Type} [ZeroVal «V#tp'»] [TypedPointsto (GF := GF) «V#tp'»] [IntoValTyped (GF := GF) «V#tp'» «V#tp»] :
+    IntoValTypedUnderlying (GF := GF) (net.http.mapping «K#tp'» «V#tp'») (net.http.mapping.underlying «K#tp» «V#tp») := by
   solve_into_val_typed_struct
 
-noncomputable instance mapping_access_load_s {K' : Type} [TypedPointsto (GF := GF) K'] {V' : Type} [TypedPointsto (GF := GF) V'] (l : Loc) (v : (net.http.mapping K' V')) (dq : DFrac) :
+noncomputable instance mapping_access_load_s {«K#tp'» : Type} [TypedPointsto (GF := GF) «K#tp'»] {«V#tp'» : Type} [TypedPointsto (GF := GF) «V#tp'»] (l : Loc) (v : (net.http.mapping «K#tp'» «V#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (net.http.mapping K' V') go!"s" l) v.s' dq)
-      (typedPointsto (structFieldRef (net.http.mapping K' V') go!"s" l) v.s' dq)
+      (typedPointsto (structFieldRef (net.http.mapping «K#tp'» «V#tp'») go!"s" l) v.s' dq)
+      (typedPointsto (structFieldRef (net.http.mapping «K#tp'» «V#tp'») go!"s" l) v.s' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance mapping_access_store_s {K' : Type} [TypedPointsto (GF := GF) K'] {V' : Type} [TypedPointsto (GF := GF) V'] (l : Loc) (v : (net.http.mapping K' V')) (s' : GoSlice) :
+noncomputable instance mapping_access_store_s {«K#tp'» : Type} [TypedPointsto (GF := GF) «K#tp'»] {«V#tp'» : Type} [TypedPointsto (GF := GF) «V#tp'»] (l : Loc) (v : (net.http.mapping «K#tp'» «V#tp'»)) (s' : GoSlice) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (net.http.mapping K' V') go!"s" l) v.s' (DFrac.own 1))
-      (typedPointsto (structFieldRef (net.http.mapping K' V') go!"s" l) s' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with s' := s' } : (net.http.mapping K' V')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (net.http.mapping «K#tp'» «V#tp'») go!"s" l) v.s' (DFrac.own 1))
+      (typedPointsto (structFieldRef (net.http.mapping «K#tp'» «V#tp'») go!"s" l) s' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with s' := s' } : (net.http.mapping «K#tp'» «V#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance mapping_access_load_m {K' : Type} [TypedPointsto (GF := GF) K'] {V' : Type} [TypedPointsto (GF := GF) V'] (l : Loc) (v : (net.http.mapping K' V')) (dq : DFrac) :
+noncomputable instance mapping_access_load_m {«K#tp'» : Type} [TypedPointsto (GF := GF) «K#tp'»] {«V#tp'» : Type} [TypedPointsto (GF := GF) «V#tp'»] (l : Loc) (v : (net.http.mapping «K#tp'» «V#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (net.http.mapping K' V') go!"m" l) v.m' dq)
-      (typedPointsto (structFieldRef (net.http.mapping K' V') go!"m" l) v.m' dq)
+      (typedPointsto (structFieldRef (net.http.mapping «K#tp'» «V#tp'») go!"m" l) v.m' dq)
+      (typedPointsto (structFieldRef (net.http.mapping «K#tp'» «V#tp'») go!"m" l) v.m' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance mapping_access_store_m {K' : Type} [TypedPointsto (GF := GF) K'] {V' : Type} [TypedPointsto (GF := GF) V'] (l : Loc) (v : (net.http.mapping K' V')) (m' : GoMap) :
+noncomputable instance mapping_access_store_m {«K#tp'» : Type} [TypedPointsto (GF := GF) «K#tp'»] {«V#tp'» : Type} [TypedPointsto (GF := GF) «V#tp'»] (l : Loc) (v : (net.http.mapping «K#tp'» «V#tp'»)) (m' : GoMap) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (net.http.mapping K' V') go!"m" l) v.m' (DFrac.own 1))
-      (typedPointsto (structFieldRef (net.http.mapping K' V') go!"m" l) m' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with m' := m' } : (net.http.mapping K' V')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (net.http.mapping «K#tp'» «V#tp'») go!"m" l) v.m' (DFrac.own 1))
+      (typedPointsto (structFieldRef (net.http.mapping «K#tp'» «V#tp'») go!"m" l) m' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with m' := m' } : (net.http.mapping «K#tp'» «V#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
@@ -1311,49 +1311,49 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : net.http.Assumptions]
 
-noncomputable instance entry_typed_pointsto {K' : Type} [TypedPointsto (GF := GF) K'] {V' : Type} [TypedPointsto (GF := GF) V'] :
-    TypedPointsto (GF := GF) (net.http.entry K' V') where
+noncomputable instance entry_typed_pointsto {«K#tp'» : Type} [TypedPointsto (GF := GF) «K#tp'»] {«V#tp'» : Type} [TypedPointsto (GF := GF) «V#tp'»] :
+    TypedPointsto (GF := GF) (net.http.entry «K#tp'» «V#tp'») where
   typedPointstoDef l v dq := iprop(
-    "key" ∷ typedPointsto (structFieldRef (net.http.entry K' V') go!"key" l) v.key' dq ∗
-    "value" ∷ typedPointsto (structFieldRef (net.http.entry K' V') go!"value" l) v.value' dq ∗
+    "key" ∷ typedPointsto (structFieldRef (net.http.entry «K#tp'» «V#tp'») go!"key" l) v.key' dq ∗
+    "value" ∷ typedPointsto (structFieldRef (net.http.entry «K#tp'» «V#tp'») go!"value" l) v.value' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
   typedPointsto_agree := by solve_typed_pointsto_agree
 
-noncomputable instance entry_into_val_typed (K : go.GoType) {K' : Type} [ZeroVal K'] [TypedPointsto (GF := GF) K'] [IntoValTyped (GF := GF) K' K] (V : go.GoType) {V' : Type} [ZeroVal V'] [TypedPointsto (GF := GF) V'] [IntoValTyped (GF := GF) V' V] :
-    IntoValTypedUnderlying (GF := GF) (net.http.entry K' V') (net.http.entry.underlying K V) := by
+noncomputable instance entry_into_val_typed («K#tp» : go.GoType) {«K#tp'» : Type} [ZeroVal «K#tp'»] [TypedPointsto (GF := GF) «K#tp'»] [IntoValTyped (GF := GF) «K#tp'» «K#tp»] («V#tp» : go.GoType) {«V#tp'» : Type} [ZeroVal «V#tp'»] [TypedPointsto (GF := GF) «V#tp'»] [IntoValTyped (GF := GF) «V#tp'» «V#tp»] :
+    IntoValTypedUnderlying (GF := GF) (net.http.entry «K#tp'» «V#tp'») (net.http.entry.underlying «K#tp» «V#tp») := by
   solve_into_val_typed_struct
 
-noncomputable instance entry_access_load_key {K' : Type} [TypedPointsto (GF := GF) K'] {V' : Type} [TypedPointsto (GF := GF) V'] (l : Loc) (v : (net.http.entry K' V')) (dq : DFrac) :
+noncomputable instance entry_access_load_key {«K#tp'» : Type} [TypedPointsto (GF := GF) «K#tp'»] {«V#tp'» : Type} [TypedPointsto (GF := GF) «V#tp'»] (l : Loc) (v : (net.http.entry «K#tp'» «V#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (net.http.entry K' V') go!"key" l) v.key' dq)
-      (typedPointsto (structFieldRef (net.http.entry K' V') go!"key" l) v.key' dq)
+      (typedPointsto (structFieldRef (net.http.entry «K#tp'» «V#tp'») go!"key" l) v.key' dq)
+      (typedPointsto (structFieldRef (net.http.entry «K#tp'» «V#tp'») go!"key" l) v.key' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance entry_access_store_key {K' : Type} [TypedPointsto (GF := GF) K'] {V' : Type} [TypedPointsto (GF := GF) V'] (l : Loc) (v : (net.http.entry K' V')) (key' : K') :
+noncomputable instance entry_access_store_key {«K#tp'» : Type} [TypedPointsto (GF := GF) «K#tp'»] {«V#tp'» : Type} [TypedPointsto (GF := GF) «V#tp'»] (l : Loc) (v : (net.http.entry «K#tp'» «V#tp'»)) (key' : «K#tp'») :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (net.http.entry K' V') go!"key" l) v.key' (DFrac.own 1))
-      (typedPointsto (structFieldRef (net.http.entry K' V') go!"key" l) key' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with key' := key' } : (net.http.entry K' V')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (net.http.entry «K#tp'» «V#tp'») go!"key" l) v.key' (DFrac.own 1))
+      (typedPointsto (structFieldRef (net.http.entry «K#tp'» «V#tp'») go!"key" l) key' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with key' := key' } : (net.http.entry «K#tp'» «V#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance entry_access_load_value {K' : Type} [TypedPointsto (GF := GF) K'] {V' : Type} [TypedPointsto (GF := GF) V'] (l : Loc) (v : (net.http.entry K' V')) (dq : DFrac) :
+noncomputable instance entry_access_load_value {«K#tp'» : Type} [TypedPointsto (GF := GF) «K#tp'»] {«V#tp'» : Type} [TypedPointsto (GF := GF) «V#tp'»] (l : Loc) (v : (net.http.entry «K#tp'» «V#tp'»)) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (net.http.entry K' V') go!"value" l) v.value' dq)
-      (typedPointsto (structFieldRef (net.http.entry K' V') go!"value" l) v.value' dq)
+      (typedPointsto (structFieldRef (net.http.entry «K#tp'» «V#tp'») go!"value" l) v.value' dq)
+      (typedPointsto (structFieldRef (net.http.entry «K#tp'» «V#tp'») go!"value" l) v.value' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance entry_access_store_value {K' : Type} [TypedPointsto (GF := GF) K'] {V' : Type} [TypedPointsto (GF := GF) V'] (l : Loc) (v : (net.http.entry K' V')) (value' : V') :
+noncomputable instance entry_access_store_value {«K#tp'» : Type} [TypedPointsto (GF := GF) «K#tp'»] {«V#tp'» : Type} [TypedPointsto (GF := GF) «V#tp'»] (l : Loc) (v : (net.http.entry «K#tp'» «V#tp'»)) (value' : «V#tp'») :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef (net.http.entry K' V') go!"value" l) v.value' (DFrac.own 1))
-      (typedPointsto (structFieldRef (net.http.entry K' V') go!"value" l) value' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with value' := value' } : (net.http.entry K' V')) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef (net.http.entry «K#tp'» «V#tp'») go!"value" l) v.value' (DFrac.own 1))
+      (typedPointsto (structFieldRef (net.http.entry «K#tp'» «V#tp'») go!"value" l) value' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with value' := value' } : (net.http.entry «K#tp'» «V#tp'»)) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 

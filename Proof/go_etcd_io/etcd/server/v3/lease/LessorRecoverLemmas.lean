@@ -98,8 +98,8 @@ theorem recover_step_ok {hs : List LSnap} {Sm : GMap Loc (GMap LeaseItem Unit)} 
     (hnd : (xs.map (·.1.1)).Nodup)
     (hreg : ∀ p ∈ xs, Sm.lookup p.2 = some ∅ ∧
       ∀ (k : Nat) (τ : LSnap) (id' : w64), hs[k]? = some τ → τ.1.lookup id' ≠ some p.2)
-    (hnd2 : (xs.map (·.2)).Nodup) (hok : setsOk hs Sm) (hh : histOk hs) :
-    setsOk (hs ++ [recSnap mt xs]) Sm ∧ histOk (hs ++ [recSnap mt xs]) := by
+    (hnd2 : (xs.map (·.2)).Nodup) {N : Nat} (hN : 0 < N) (hok : setsOk hs Sm) (hh : histOk N hs) :
+    setsOk (hs ++ [recSnap mt xs]) Sm ∧ histOk N (hs ++ [recSnap mt xs]) := by
   have hlk : ∀ (id : w64) (l : Loc), (recSnap mt xs).1.lookup id = some l →
       ∃ p ∈ xs, p.1.1 = id ∧ p.2 = l := fun id l h => (recMap_lookup xs id l hnd).1 h
   refine setsOk_snoc hlast hok hh (fun _ h => h) ?_ ?_ ?_ ?_ (fun l S hS _ => Or.inl hS) ?_
@@ -120,7 +120,7 @@ theorem recover_step_ok {hs : List LSnap} {Sm : GMap Loc (GMap LeaseItem Unit)} 
     cases hS
     intro it
     simp only [GMap.lookup_empty, reduceCtorEq]
-  · intro it id h; simp at h
+  · exact itemCostLt_empty hN
 
 
 /-- **Registering a fresh `*Lease`** (in no snapshot, not in the map) with the empty set keeps
@@ -164,7 +164,7 @@ theorem recMap_bigSepM (Φ : w64 → Loc → IProp GF) :
 lease (`isLeaseObj`), its state under `le.mu` (`leaseMeta`, at the whole fraction), and the owner's:
 its half of the empty item set, a reader slot of its lock, its `revokec` with the right to close it. -/
 def recCore (γl : GName) (id : w64) (l : Loc) : IProp GF :=
-  iprop(isLeaseObj γl l ∗ leaseMeta id l 1 ∗
+  iprop(isLeaseObj γl l ∗ leaseMeta0 id l 1 ∗
     leaseItemsOwn l ∅ id ∗ sync.ownRWMutex (lsF go!"mu" l) (leaseItems γl l) ∗
     (∃ c : GoChan, lsF go!"revokec" l ↦□ c ∗ revokeCloser c))
 
@@ -178,7 +178,7 @@ append): its `*Lease` (whose `ID` it owns whole, so in no snapshot) registered w
 its `ID` and `ttl` read-only, its two locks made, their spare slots in the lease's pools. -/
 theorem recover_one (γl : GName) (γr : LessorRdNames) (hs : List LSnap)
     (Sm : GMap Loc (GMap LeaseItem Unit)) (mt : w64) (x : w64 × w64 × w64) (l : Loc) (E : CoPset)
-    (hE : ↑lessorRdN ⊆ E) :
+    (hE : ↑lessorRdN ⊆ E) (hrem : x.2.2 = W64 0) :
     lessorRdInv (GF := GF) γl ∗ lessorPinR γl γr ∗ monoListAuthOwn γr.1 (1 : Qp).half hs ∗
       ghostMapAuth γr.2.1 (1 : Qp).half Sm ∗ recLease mt x l ⊢
     |={E}=> ⌜Sm.lookup l = none ∧
@@ -188,13 +188,15 @@ theorem recover_one (γl : GName) (γr : LessorRdNames) (hs : List LSnap)
   iintro ⟨#Hrd, #Hp, Ho, HSo, Hl⟩
   iunfold recLease at Hl
   icases Hl with ⟨%Hlnn, HID, Httl, Hrem, HexMu, Hexp, Hmu0, ⟨%sm, HiS, Hsm⟩, ⟨%c, Hrc, Hrcl⟩⟩
+  ihave Hrem : lsF go!"remainingTTL" l ↦ (W64 0) $$ [Hrem]
+  · rw [← hrem]; iexact Hrem
   ipersist Httl
   ipersist Hrc
   icases revokeCloser_recv c $$ Hrcl with ⟨Hrcl, #Hrr⟩
   -- registered with the empty set, under the readers' invariant
   ihave #Hrd' := Hrd
   iunfold lessorRdInv at Hrd'
-  icases Hrd' with ⟨%γr1, #Hp1, #Hinv⟩
+  icases Hrd' with ⟨%γr1, #Hp1, #Hinv, -⟩
   ihave %H1 := lessorPinR_agree γl γr γr1 $$ [$Hp $Hp1]
   subst H1
   iinv Hinv with Hb Hclose
@@ -241,7 +243,7 @@ theorem recover_one (γl : GName) (γr : LessorRdNames) (hs : List LSnap)
   rw [hmax, List.replicate_succ]
   icases (BigSepL.bigSepL_cons (PROP := IProp GF)).1 $$ HexRs with ⟨HexR, HexRest⟩
   icases sync.ownRWMutex_guard _ _ $$ HexR with ⟨-, #HexG⟩
-  imod slotsPool leaseExpPoolN (sync.ownRWMutex (lsF go!"expiryMu" l) (leaseExpiry l)) E $$ HexRest
+  imod leaseExpPool_init γl (sync.ownRWMutex (lsF go!"expiryMu" l) (leaseExpiry l)) E $$ [$Hrd $HexRest]
     with #Hpe
   -- the lease's lock, its slots: the owner's and the pool's
   icases ptsto_halves_split _ sm $$ HiS with ⟨HiS, HiS'⟩
@@ -265,15 +267,15 @@ theorem recover_one (γl : GName) (γr : LessorRdNames) (hs : List LSnap)
   isplitr
   · iunfold isLeaseObj; iframe HmuG Hrd HexG Hpo Hpe; ipureintro; exact Hlnn
   isplitl [Hrem Hexp]
-  · iunfold leaseMeta
+  · iunfold leaseMeta0
     iframe HID HexG
     isplitr
     · iexists _; iexact Httl
     isplitr
     · iexists c; iframe Hrc Hrr
     isplitl [Hrem]
-    · iexists _; iexact Hrem
-    iexists _; iexact Hexp
+    · iexact Hrem
+    iexists none; iframe Hexp; iapply leaseAnchor_none_intro
   isplitl [HiS' Hsm']
   · iunfold leaseItemsOwn
     iexists sm, ∅
@@ -285,10 +287,10 @@ theorem recover_one (γl : GName) (γr : LessorRdNames) (hs : List LSnap)
 
 /-- **Every recovered lease set up** (`recover_one` over the records): the item sets' map grows by
 the recovered `*Lease`s, each fresh (in no snapshot, not in the map before), distinct, with the
-empty set. -/
+empty set. (#90 r35, H4) Each record's remaining TTL `0`. -/
 theorem recover_all (γl : GName) (γr : LessorRdNames) (hs : List LSnap) (mt : w64) (E : CoPset)
     (hE : ↑lessorRdN ⊆ E) :
-    ∀ (xs : List ((w64 × w64 × w64) × Loc)) (Sm : GMap Loc (GMap LeaseItem Unit)),
+    ∀ (xs : List ((w64 × w64 × w64) × Loc)) (Sm : GMap Loc (GMap LeaseItem Unit)), (∀ p ∈ xs, p.1.2.2 = W64 0) →
     lessorRdInv (GF := GF) γl ∗ lessorPinR γl γr ∗ monoListAuthOwn γr.1 (1 : Qp).half hs ∗
       ghostMapAuth γr.2.1 (1 : Qp).half Sm ∗ ([∗list] p ∈ xs, recLease mt p.1 p.2) ⊢
     |={E}=> ∃ Sm' : GMap Loc (GMap LeaseItem Unit),
@@ -300,7 +302,7 @@ theorem recover_all (γl : GName) (γr : LessorRdNames) (hs : List LSnap) (mt : 
         (xs.map (·.2)).Nodup⌝ ∗
       monoListAuthOwn γr.1 (1 : Qp).half hs ∗ ghostMapAuth γr.2.1 (1 : Qp).half Sm' ∗
       [∗list] p ∈ xs, recDone γl mt p.1 p.2
-  | [], Sm => by
+  | [], Sm, _ => by
     iintro ⟨-, -, Ho, HSo, -⟩
     imodintro
     iexists Sm
@@ -309,12 +311,13 @@ theorem recover_all (γl : GName) (γr : LessorRdNames) (hs : List LSnap) (mt : 
     · ipureintro
       refine ⟨fun _ _ => rfl, fun _ _ h => Or.inl h, fun _ h => by simp at h, List.nodup_nil⟩
     iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2; itrivial
-  | x :: xs, Sm => by
+  | x :: xs, Sm, hrem => by
     iintro ⟨#Hrd, #Hp, Ho, HSo, Hl⟩
     icases (BigSepL.bigSepL_cons (PROP := IProp GF)).1 $$ Hl with ⟨Hx, Hl⟩
-    imod recover_one γl γr hs Sm mt x.1 x.2 E hE $$ [$Hrd $Hp $Ho $HSo $Hx]
+    imod recover_one γl γr hs Sm mt x.1 x.2 E hE (hrem x List.mem_cons_self) $$ [$Hrd $Hp $Ho $HSo $Hx]
       with ⟨⟨%Hfr, %Hnew⟩, Ho, HSo, Hx⟩
-    imod recover_all γl γr hs mt E hE xs (Sm.insert x.2 ∅) $$ [$Hrd $Hp $Ho $HSo $Hl]
+    imod recover_all γl γr hs mt E hE xs (Sm.insert x.2 ∅) (fun p hp => hrem p (List.mem_cons_of_mem _ hp))
+      $$ [$Hrd $Hp $Ho $HSo $Hl]
       with ⟨%Sm', ⟨%H1, %H2, %H3, %H4⟩, Ho, HSo, Hl⟩
     imodintro
     iexists Sm'
@@ -433,7 +436,8 @@ ids only); its ids `Un` are requested at `rq` (`leaseReqIs`: inserted for an id 
 caller's for the others), below their TTLs (`reqOk`). -/
 theorem recover_hist (γl : GName) (γr : LessorRdNames) (hs : List LSnap)
     (Sm : GMap Loc (GMap LeaseItem Unit)) (σ' : LSnap) (E : CoPset) (hE : ↑lessorRdN ⊆ E)
-    (hstep : setsOk hs Sm → histOk hs → setsOk (hs ++ [σ']) Sm ∧ histOk (hs ++ [σ']))
+    (hstep : setsOk hs Sm → histOk (receiptBound GF) hs →
+      setsOk (hs ++ [σ']) Sm ∧ histOk (receiptBound GF) (hs ++ [σ']))
     (hmono : γr.2.2.1 = true → histMono hs → histMono (hs ++ [σ'])) (U Un : List w64)
     (hfresh : ∀ τ : LSnap, hs.getLast? = some τ → ∀ id : w64, (σ'.1.lookup id).isSome → id ∈ U →
       (τ.1.lookup id).isSome)
@@ -450,7 +454,7 @@ theorem recover_hist (γl : GName) (γr : LessorRdNames) (hs : List LSnap)
       (⌜∀ id : w64, ¬ snapHas σ' id⌝ ∨ leaseEver γl (U ++ Un)) ∗
       □ ([∗list] id ∈ Un, leaseReqIs γl id (rq id)) := by
   unfold lessorRdInv
-  iintro ⟨⟨%γr1, #Hp1, #Hinv⟩, #Hp, Ho, Hl, HSo, #Hσ', HUo, #Hrq, Hwo⟩
+  iintro ⟨⟨%γr1, #Hp1, #Hinv, -⟩, #Hp, Ho, Hl, HSo, #Hσ', HUo, #Hrq, Hwo⟩
   ihave %H1 := lessorPinR_agree γl γr γr1 $$ [$Hp $Hp1]
   subst H1
   iinv Hinv with Hb Hclose
@@ -655,7 +659,7 @@ theorem closers_recover (γl : GName) (lp lp' : Loc) (L : List w64) (M C : GMap 
     (hnd : (xs.map (·.1.1)).Nodup)
     (hmono : mono = true → ∀ id ∈ L, id ∈ xs.map (·.1.1)) (U : List w64)
     (hfresh : ∀ id ∈ xs.map (·.1.1), id ∈ U → id ∈ L) (rq : w64 → w64)
-    (hrq : ∀ p ∈ xs, sint.Z (rq p.1.1) ≤ sint.Z p.1.2.1) :
+    (hrq : ∀ p ∈ xs, sint.Z (rq p.1.1) ≤ sint.Z p.1.2.1) (hrem : ∀ p ∈ xs, p.1.2.2 = W64 0) :
     lessorRdInv (GF := GF) γl ∗ lessorModeIs γl mono ∗ (⌜xs = []⌝ ∨ leaseEver γl U) ∗
       □ ([∗list] id ∈ xs.map (·.1.1), ⌜id ∉ U⌝ ∨ leaseReqIs γl id (rq id)) ∗
       lessorAuth γl 1 lp L M ∗
@@ -677,9 +681,10 @@ theorem closers_recover (γl : GName) (lp lp' : Loc) (L : List w64) (M C : GMap 
       (∃ (γr : LessorRdNames) (hs : List LSnap), lessorPinR γl γr ∗
         monoListAuthOwn γr.1 (1 : Qp).half.half hs ∗ ⌜∃ T, hs.getLast? = some (recMap xs, ∅, T)⌝) ∗
       ([∗map] _id ↦ l ∈ recMap xs, isLeaseObj γl l) ∗
-      ([∗map] id ↦ l ∈ recMap xs, leaseMeta id l 1) ∗
+      ([∗map] id ↦ l ∈ recMap xs, leaseMeta0 id l 1) ∗
       (⌜xs = []⌝ ∨ leaseEver γl (U ++ xs.map (·.1.1))) ∗
       □ ([∗list] id ∈ xs.map (·.1.1), leaseReqIs γl id (rq id)) ∗
+      ([∗list] p ∈ xs, lsF go!"ttl" p.2 ↦□ grantTTL mt p.1.2.1) ∗
       ∃ i : Nat, lessorAt γl i (recSnap mt xs) := by
   iintro ⟨#Hrd, #Hmode, HUo, #Hrq, Ha, Hg1, Hg2, #Hp, Hcs, ⟨%γr, %hs, %Sm, #Hpr, Ho, %Hlast, HSo, Hwo⟩,
     ⟨%γrl, %hsl, #Hprl, Hl, %Hlastl⟩, Hrvk, Him, HI, #Hgr, Hrec⟩
@@ -734,7 +739,7 @@ theorem closers_recover (γl : GName) (lp lp' : Loc) (L : List w64) (M C : GMap 
   imod lessor_live_set γl lp L (xs.map (·.1.1)) (recMap xs) $$ [$Ha $Hg1 $Hg2 $Hgr]
     with ⟨Ha, Hg1, Hg2⟩
   -- each recovered lease set up
-  imod recover_all γl γr hs mt E hE xs Sm $$ [$Hrd $Hpr $Ho $HSo $Hrec]
+  imod recover_all γl γr hs mt E hE xs Sm hrem $$ [$Hrd $Hpr $Ho $HSo $Hrec]
     with ⟨%Sm', ⟨%H1, %H2, %H3, %H4⟩, Ho, HSo, Hd⟩
   ihave Hd : iprop([∗list] p ∈ xs, iprop(lsF go!"ttl" p.2 ↦□ grantTTL mt p.1.2.1 ∗
       recCore γl p.1.1 p.2)) $$ [Hd]
@@ -775,7 +780,8 @@ theorem closers_recover (γl : GName) (lp lp' : Loc) (L : List w64) (M C : GMap 
       · simp [recSnap, GMap.lookup_empty] at h
     · iright; iexact HUo
   imod recover_hist γl γr hs Sm' (recSnap mt xs) E hE
-      (recover_step_ok mt xs Hlast hnd (fun p hp => ⟨(H3 p hp).2.1, (H3 p hp).2.2⟩) H4)
+      (recover_step_ok mt xs Hlast hnd (fun p hp => ⟨(H3 p hp).2.1, (H3 p hp).2.2⟩) H4
+        (receiptBound_pos (GF := GF)))
       (fun h hm => histMono_snoc Hlast (hsub h) hm) U (xs.map (·.1.1))
       (fun τ hτ id h hU => by
         rw [Hlast] at hτ; cases hτ
@@ -817,7 +823,7 @@ theorem closers_recover (γl : GName) (lp lp' : Loc) (L : List w64) (M C : GMap 
   ihave Hall : iprop([∗map] id ↦ l ∈ recMap xs, iprop(closerAt (GF := GF) γl γcl ∅ id l ∗
       ((ghostMapElem γcl id (DFrac.own (1 : Qp).half) l ∗
         ∃ c : GoChan, lsF go!"revokec" l ↦□ c ∗ revokeCloser c) ∗
-      (isLeaseObj γl l ∗ leaseMeta id l 1)))) $$ [Hall]
+      (isLeaseObj γl l ∗ leaseMeta0 id l 1)))) $$ [Hall]
   · iapply BigSepM.bigSepM_impl $$ Hall
     iintro !> %k %v %_ ⟨Hc, He1, He2⟩
     iunfold recCore at Hc
@@ -828,15 +834,15 @@ theorem closers_recover (γl : GName) (lp lp' : Loc) (L : List w64) (M C : GMap 
   ihave ⟨Hcls, Hall⟩ : iprop(([∗map] id ↦ l ∈ recMap xs, closerAt (GF := GF) γl γcl ∅ id l) ∗
       [∗map] id ↦ l ∈ recMap xs, iprop((ghostMapElem (GF := GF) γcl id (DFrac.own (1 : Qp).half) l ∗
         ∃ c : GoChan, lsF go!"revokec" l ↦□ c ∗ revokeCloser c) ∗
-      (isLeaseObj γl l ∗ leaseMeta id l 1))) $$ [Hall]
+      (isLeaseObj γl l ∗ leaseMeta0 id l 1))) $$ [Hall]
   · rw [← BigSepM.bigSepM_sep_eq]; iexact Hall
   ihave ⟨Hrv, Hall⟩ : iprop(([∗map] id ↦ l ∈ recMap xs,
       iprop(ghostMapElem (GF := GF) γcl id (DFrac.own (1 : Qp).half) l ∗
         ∃ c : GoChan, lsF go!"revokec" l ↦□ c ∗ revokeCloser c)) ∗
-      [∗map] id ↦ l ∈ recMap xs, iprop(isLeaseObj (GF := GF) γl l ∗ leaseMeta id l 1)) $$ [Hall]
+      [∗map] id ↦ l ∈ recMap xs, iprop(isLeaseObj (GF := GF) γl l ∗ leaseMeta0 id l 1)) $$ [Hall]
   · rw [← BigSepM.bigSepM_sep_eq]; iexact Hall
   ihave ⟨Hlos, Hmetas⟩ : iprop(([∗map] _id ↦ l ∈ recMap xs, isLeaseObj (GF := GF) γl l) ∗
-      [∗map] id ↦ l ∈ recMap xs, leaseMeta (GF := GF) id l 1) $$ [Hall]
+      [∗map] id ↦ l ∈ recMap xs, leaseMeta0 (GF := GF) id l 1) $$ [Hall]
   · rw [← BigSepM.bigSepM_sep_eq]; iexact Hall
   imodintro
   iframe Ha Hg1 Hlos Hmetas HUo HrqOut
@@ -850,7 +856,7 @@ theorem closers_recover (γl : GName) (lp lp' : Loc) (L : List w64) (M C : GMap 
     isplitr
     · ipureintro; intro it x h; simp at h
     isplitr
-    · ipureintro; intro it x h; simp at h
+    · ipureintro; exact itemCostLt_empty (receiptBound_pos (GF := GF))
     iexists γr, hs ++ [recSnap mt xs], Sm'
     iframe Hpr Ho HSo Hwo
     ipureintro; exact ⟨_, hlast'⟩
@@ -861,9 +867,27 @@ theorem closers_recover (γl : GName) (lp lp' : Loc) (L : List w64) (M C : GMap 
     ipureintro; intro x; exact (recMap_isSome xs x).symm
   isplitl [Hl]
   · iexists γr, hs ++ [recSnap mt xs]; iframe Hpr Hl; ipureintro; exact ⟨_, hlast'⟩
+  iframe Httls
   iexists hs.length
   iunfold lessorAt
   iexists γr; iframe Hpr Hidx0
+
+/-- (#90 r38) **The recovered leases' TTLs in `ttlInv`** (`lessorTtls`): each record's TTL in the cap, raised to the
+lessor's `minLeaseTTL` `mt`. -/
+theorem lessorTtls_rec (lp : Loc) (mt : w64) (xs : List ((w64 × w64 × w64) × Loc))
+    (hnd : (xs.map (·.1.1)).Nodup) (hcap : ∀ p ∈ xs, sint.Z p.1.2.1 ≤ 946080000) :
+    ([∗list] p ∈ xs, lsF go!"ttl" p.2 ↦□ grantTTL mt p.1.2.1) ∗ lF go!"minLeaseTTL" lp ↦□ mt ⊢
+      lessorTtls (GF := GF) lp (recMap xs) := by
+  iintro ⟨#Hl, #Hm⟩
+  unfold lessorTtls
+  iapply (recMap_bigSepM (fun _ l => iprop(∃ tw mt : w64, lsF go!"ttl" l ↦□ tw ∗
+    lF go!"minLeaseTTL" lp ↦□ mt ∗ ⌜ttlInv mt tw⌝)) xs hnd).2
+  iapply (BigSepL.bigSepL_impl (PROP := IProp GF)) $$ Hl
+  iintro !> %k %p %hk #Ht
+  iexists grantTTL mt p.1.2.1, mt
+  iframe Ht Hm
+  ipureintro
+  exact ttlInv_raise mt _ (hcap p (List.mem_of_getElem? hk))
 
 /-- **The live set reordered** (the lease-expiry plan's S2–S4, Q-S7, 2026-11-05: `Recover`'s
 caller picks the order of the recovered live set): the lessor's authority, the lock's half of the

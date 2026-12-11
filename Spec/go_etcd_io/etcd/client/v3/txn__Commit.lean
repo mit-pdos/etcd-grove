@@ -4,6 +4,7 @@
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.KVService
+public import Proof.go_etcd_io.etcd.client.v3.KVServiceV
 
 @[expose] public section
 
@@ -50,7 +51,10 @@ The update's commit is told the revision's room (`kvRoom σ`; 2026-11-05, H-rr1)
 (FIT (A) step 2, #81, S-5) `isKvW kv γ wl dup`: members registered at the workload `wl`, and a writing
 transaction within it (`KVOp.inWO wl`); at `none`, `isKv` and no restriction (`isKv_W`, `KVOp.inWO_none`).
 (kvscw's merge with FIT (A), coordinator-E's (a), #84 7457786392) the bound outside the refusal
-disjunction: a refused writing transaction is within `wl` too. -/
+disjunction: a refused writing transaction is within `wl` too.
+(#90, ledger 2026-12-08) A writing transaction may also be leased (its puts' leases attached, keeping no key's lease:
+`txnPlainL`) at the revocable lease mode, for a client whose endpoints serve `Txn` at the view spec that admits it
+(`client.isKvL`: a client of an auth-off dist view, `etcd_dist.isKvL_of_kvClientAt`); the reply is as a plain one's. -/
 abbrev txn.Commit.spec : Prop :=
   ∀ (txn_ptr : Loc) (addr : List GoString) (kv : Loc) (γ : KVNames) (wl : Option KVWl) (dup : Bool)
     (ctx : GoInterfaceOk) (ctx_desc : context.ContextDesc (IProp GF)) (b : TxnBuild)
@@ -66,6 +70,12 @@ abbrev txn.Commit.spec : Prop :=
           □ AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
             <{ etcdKV γ σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) ∨
         (⌜txn.txnReadonly (txnWireOf b.model) = false ∧ txn.txnPlainK (txnWireOf b.model)⌝ ∗
+          AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
+            <{ etcdKV γ (kvOpStep (.txn (txnWireOf b.model)) σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }>) ∨
+        -- (#90, ledger 2026-12-08) a leased writing transaction, at the revocable lease mode, over endpoints that
+        -- serve `Txn` at the wide view spec (`isKvL`: the dist view's members)
+        (⌜txn.txnReadonly (txnWireOf b.model) = false ∧ γ.lm = .revocable ∧ txnPlainL (txnWireOf b.model)⌝ ∗
+            client.isKvL kv γ wl dup ∗
           AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
             <{ etcdKV γ (kvOpStep (.txn (txnWireOf b.model)) σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }>))) ∗
       ⌜txnSizeOk (txnWireOf b.model)⌝) }}

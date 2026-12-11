@@ -327,7 +327,7 @@ def txnReplied (E : apply.AEnv GF) (γw γr : ReadNames) (c : w64) (F : mvcc.Log
         opRespsRel false (t.branch m.succeeded)
           (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).2.2 m.resps⌝ ∗
       (if txn.txnSerializable t then iprop(True) else readLogOk γr c log) ∗
-      (if txn.txnSerializable t then iprop(True) else (∃ lt, ⌜E.authOn = false ∨ γr.kv.lm = .none → lt = []⌝ ∗ □ Q (kvStateOf log lt))))
+      (if txn.txnSerializable t then iprop(True) else (∃ lt, ⌜γr.kv.lm = .none → lt = []⌝ ∗ □ Q (kvStateOf log lt))))
   else
     iprop(∃ (tw : txn.TxnModelW) (hm : apply.HeaderModel) (rq' : apply.IRRModel) (t' : TxnModel)
         (x x' : apply.ApplyKV) (l : mvcc.Log) (skip : Bool),
@@ -344,7 +344,7 @@ def txnReplied (E : apply.AEnv GF) (γw γr : ReadNames) (c : w64) (F : mvcc.Log
         -- (linkv-txn stage B1, 2026-10-20) the ranges run
         skip = false⌝ ∗
       srvLogCert E x'.log ∗ revMinted E x.log x'.log ∗ appliedWit γw x'.log ∗ ⌜mvcc.LogPutsLe etcdKeyMax x'.log⌝ ∗
-        (∃ lt : LeaseTable, ⌜(E.authOn = false ∨ γw.kv.lm = .none → lt = []) ∧
+        (∃ lt : LeaseTable, ⌜(γw.kv.lm = .none → lt = []) ∧
             (l ≠ x.log → txn.PathsLeaseOk (mvcc.stateAfter x.log) lt.ids
               (t'.branch (txn.txnOk (mvcc.stateAfter x.log) t')))⌝ ∗ Q (kvStateOf x.log lt)))
 
@@ -392,7 +392,9 @@ who knows the committed index `c` and has the floor `F`, gets a reply message `m
 `txnReplied`. A writing transaction (2026-10-15, unit T2) is plain in the KV model (`txn.txnPlain`:
 its gets at revision `0`, its puts with no lease and no `IgnoreLease`) and of the nested shape
 (`txnNestOk`; until 2026-12-06 every transaction was flat, `TxnModel.plain`, and within the model:
-`notes/txn-nested.md`, Q2 lifted), with the
+`notes/txn-nested.md`, Q2 lifted), or (the `Serve_dist`-cone change 1 (a), 2026-12-07)
+at the member's revocable lease mode plain but for its puts' leases and keeping no key's lease (the auth-on
+log's `txnPlainL`; with auth off too since #90 step 2, ledger 2026-12-08: `txnPermit_of_falseI`), with the
 caller's update over the whole state `kvOpAu1 (.txn t) Q` (fired at most once, since
 2026-10-20, linkv-txn stage A; persistent `kvOpAu` until then), whose `Q` of the state it
 linearized at the reply carries (unit W-M3: in `txnReplied`, at the state of the log the write
@@ -405,7 +407,8 @@ def etcdTxnSpecW (E : apply.AEnv GF) (γw γr : ReadNames) (cid mid : w64) :
     iprop(⌜txn.txnReadonly t = true → txnModelIn t⌝ ∗ ∃ Q : KVState → IProp GF,
       (⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
         (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗ kvReadAu γr.kv Q) ∨
-        (⌜txn.txnReadonly t = false ∧ txn.txnPlainK t ∧ txnNestOk t⌝ ∗
+        (⌜txn.txnReadonly t = false ∧
+            (txn.txnPlainK t ∨ (γw.kv.lm = .revocable ∧ txn.txnLeased t ∧ txn.txnNoKeep t)) ∧ txnNestOk t⌝ ∗
           kvOpAu1 γw.kv (.txn t) Q)) ∗
       ∃ (c : w64) (F : mvcc.Log), committedAtLeast γr c ∗
       srvApi.kvLogLb E.γs F ∗
@@ -494,7 +497,7 @@ def rangeReplyOk (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log) 
       txn.srvRangeOk o (mvcc.stateAt log (sint.nat (mvcc.rangeRev m.hdr.revision o.base.rev)))
         m.kvs m.more ∧ F <+: log⌝ ∗
     (if o.base.serializable then iprop(True) else readLogOk γr c log) ∗
-    (if o.base.serializable then iprop(True) else (∃ lt, ⌜E.authOn = false ∨ γr.kv.lm = .none → lt = []⌝ ∗ □ Q (kvStateOf log lt))))
+    (if o.base.serializable then iprop(True) else (∃ lt, ⌜γr.kv.lm = .none → lt = []⌝ ∗ □ Q (kvStateOf log lt))))
 
 instance rangeReplyOk_persistent (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log)
     (o : OpFull) (cid mid : w64) (Q : KVState → IProp GF) (m : RangeRespM) :
@@ -516,7 +519,7 @@ def putReplied (E : apply.AEnv GF) (γr : ReadNames) (F : mvcc.Log) (o : OpFull)
       m.prev = (if o.base.prevKV then mvcc.findKey o.key (mvcc.stateAfter x.log) else none) ∧
       F <+: x.log ∧ 2 ≤ x.log.length ∧ x.log.length + 4 ≤ 2 ^ 63⌝ ∗
     srvLogCert E x'.log ∗ revMinted E x.log x'.log ∗ appliedWit γr x'.log ∗ ⌜mvcc.LogPutsLe etcdKeyMax x'.log⌝ ∗
-    (∃ lt, ⌜E.authOn = false ∨ γr.kv.lm = .none → lt = []⌝ ∗ Q (kvStateOf x.log lt)))
+    (∃ lt, ⌜γr.kv.lm = .none → lt = []⌝ ∗ Q (kvStateOf x.log lt)))
 
 end defsHF
 
@@ -662,7 +665,7 @@ def rangeErrReply (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log)
     ⌜mvcc.LogWf' log ∧ 2 ≤ log.length ∧ log.length + 3 ≤ 2 ^ 63 ∧ F <+: log ∧ -1 ≤ crev ∧
       crev ≤ (log.length : Int) - 1 ∧ P log crev⌝ ∗
     (if o.base.serializable then iprop(True) else readLogOk γr c log) ∗
-    (if o.base.serializable then iprop(True) else (∃ lt, ⌜E.authOn = false ∨ γr.kv.lm = .none → lt = []⌝ ∗ □ Q (kvStateOf log lt))))
+    (if o.base.serializable then iprop(True) else (∃ lt, ⌜γr.kv.lm = .none → lt = []⌝ ∗ □ Q (kvStateOf log lt))))
 
 instance rangeErrReply_persistent (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log)
     (o : OpFull) (Q : KVState → IProp GF) (P : mvcc.Log → Int → Prop) :
@@ -889,7 +892,8 @@ def etcdTxnSpecEW (E : apply.AEnv GF) (γw γr : ReadNames) (cid mid : w64) :
       ∃ Q : KVState → IProp GF,
       (⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
         (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗ kvReadAu γr.kv Q) ∨
-        (⌜txn.txnReadonly t = false ∧ txn.txnPlainK t ∧ txnNestOk t⌝ ∗
+        (⌜txn.txnReadonly t = false ∧
+            (txn.txnPlainK t ∨ (γw.kv.lm = .revocable ∧ txn.txnLeased t ∧ txn.txnNoKeep t)) ∧ txnNestOk t⌝ ∗
           kvOpAu1 γw.kv (.txn t) Q)) ∗
       ∃ (c : w64) (F : mvcc.Log), committedAtLeast γr c ∗
       srvApi.kvLogLb E.γs F ∗
@@ -1069,7 +1073,7 @@ def deleteReplied (E : apply.AEnv GF) (γr : ReadNames) (F : mvcc.Log) (o : OpFu
       m.prevs = (if op'.base.prevKV then rangeIn (mvcc.stateAfter x.log) op' else []) ∧
       F <+: x.log ∧ 2 ≤ x.log.length ∧ x.log.length + 4 ≤ 2 ^ 63⌝ ∗
     srvLogCert E x'.log ∗ revMinted E x.log x'.log ∗ appliedWit γr x'.log ∗ ⌜mvcc.LogPutsLe etcdKeyMax x'.log⌝ ∗
-    (∃ lt, ⌜E.authOn = false ∨ γr.kv.lm = .none → lt = []⌝ ∗ Q (kvStateOf x.log lt)))
+    (∃ lt, ⌜γr.kv.lm = .none → lt = []⌝ ∗ Q (kvStateOf x.log lt)))
 
 end defsHF
 
@@ -1887,7 +1891,7 @@ theorem txnSpec_of (ms : List (SrvAt GF)) (c : w64) (F : mvcc.Log) (t : TxnModel
           · ipureintro; exact H
           iexact Ha
         · iright; iright; isplitr
-          · ipureintro; exact ⟨H.1, H.2, hn⟩
+          · ipureintro; exact ⟨H.1, Or.inl H.2, hn⟩
           iexact Ha
       iexists c, F
       iframe Hcx HFx
@@ -3893,7 +3897,7 @@ theorem etcdTxnSpecV_E (E : apply.AEnv GF) (γr : ReadNames) (cid mid : w64) (γ
       rw [kvReadAu_names γr.kv γk hk.1]; iexact Ha
     · iright; iright
       isplitr
-      · ipureintro; exact ⟨H.1, H.2, Hpl.1⟩
+      · ipureintro; exact ⟨H.1, Or.inl H.2, Hpl.1⟩
       rw [kvOpAu1_names γr.kv γk hk.1]; iexact Ha
   iexists (W64 0), []
   isplitr

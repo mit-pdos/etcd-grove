@@ -709,6 +709,8 @@ theorem EtcdServer.Txn.wp_proof
       ipersist LeaseRevoke
       ipersist Alarm
       ipersist LeaseCheckpoint
+      ipersist LeaseRevokeClaim
+      ipersist LeasePrimary
       ipersist AuthEnable
       ipersist AuthDisable
       ipersist AuthStatus
@@ -743,14 +745,14 @@ theorem EtcdServer.Txn.wp_proof
           isplitr
           · have h0 : (W64 0 : w64) = 0 := by decide
             rw [h0]; iexact ID
-          repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
+          repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
           iexists _; iframe DowngradeVersionTest; try (ipureintro; simp)
         -- every `unknownFields` (F1's fix): the request's own, then each field's
         iunfold apply.irrUfNoHdrIs
         simp only [irrTxn, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
         isplitr
         · iexact Hpu0
-        repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
+        repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
         iexists _; iframe DowngradeVersionTest; try (ipureintro; simp)
       (try wp_auto)
       -- (2026-10-20, linkv-txn stage A) the token of the transaction's result
@@ -758,12 +760,14 @@ theorem EtcdServer.Txn.wp_proof
       (try isimp only [hro, Bool.false_eq_true, ↓reduceIte] at Hnp)
       icases Hnp with ⟨#Hpin, %Hwl, Hnp⟩
       iunfold kvWlIsM at Hpin
-      ihave Hnp := txnPermit_of_false _ _ _ _ _ $$ Hnp
+      -- (the `Serve_dist`-cone change 1 (a)) a leased transaction is refuted beside the KV invariant
+      ihave #HkvI := isServerReqM_kvInv _ s E ρ $$ Hsrv
+      imod (txnPermit_of_falseI ρ.raft ρ.kv false hon rfl _ _ _ ⊤ CoPset.subseteq_top) $$ HkvI Hnp with Hnp
       iunfold txnPermit at Hnp
       icases Hnp with ⟨%Htp, Hnp⟩
       ihave #HtokC3 : □ (⌜false = true⌝ → auth.ctxToken (GoInterface.ok ctx3) tok) $$ []
       · iintro !> %h; cases h
-      wp_apply hRR ctx3 _ tok «$a1_ptr» (irrTxn tw) (fun _ L => kvRes γc Q (kvStateOf (kvModel ρ.kv L)))
+      wp_apply hRR ctx3 _ tok «$a1_ptr» (irrTxn tw) (fun _ L => kvRes γc Q (kvModelSt ρ.kv L))
           F rfl (apply.irrDepthOk_irrTxn (Hdpt hro))
           $$ [Hlt Hard Hcred Header Hnp] as %resp %err ⟨Hlt, Hard, Hres⟩
       · iframe # Hlt Hard Hcred
@@ -783,8 +787,8 @@ theorem EtcdServer.Txn.wp_proof
       · subst Herr
         iunfold appliedOkM at Hok
         icases Hok with ⟨%x, %x', %oc, %skip, %Hstep0, Hans, #Hcert, HMint, #Hwit, Hcok, -, Hrcpt, %Hwf, -⟩
-        obtain ⟨Hstep, Hfl, Hskip, HLlb, -⟩ := Hstep0
-        have HLlb : kvModel ρ.kv Lq = x.log := HLlb
+        obtain ⟨Hstep, Hfl, Hskip, Hmo, -⟩ := Hstep0
+        have HLlb : kvModel ρ.kv Lq = x.log := modelOutM_kvModel false _ _ _ _ _ Hmo
         have Hk : apply.dispatchKind rq' = .txn := by
           rw [Hwire]
           simp [apply.dispatchKind, apply.withHeader, irrTxn, apply.irrEmpty]
@@ -808,6 +812,8 @@ theorem EtcdServer.Txn.wp_proof
         wp_auto_lc 1
         -- the transaction's result, with its token
         imod kvRes_take γc Q _ ⊤ CoPset.subseteq_top $$ HQq Htok Hlc1 with HQ
+        -- (#90) the result's table is empty at the lease mode `none`
+        imod isServerReqM_leases_none _ s E ρ Lq $$ Hsrv HLq with %Hlt0
         (try wp_auto)
         wp_apply HEnd
         (try wp_auto)
@@ -834,10 +840,22 @@ theorem EtcdServer.Txn.wp_proof
             subst this
             simp [apply.withHeader, irrTxn] at Ht'
             exact Ht'.symm
-          rw [← HLlb]; iexists []; iframe HQ; ipureintro
-          refine ⟨fun _ => rfl, fun _ => ?_⟩
+          rw [← HLlb]
+          -- (#90) the result at the model's whole state, its table empty at the lease mode `none`
+          iexists kvLeases ρ.kv Lq
+          rw [show kvStateOf (kvModel ρ.kv Lq) (kvLeases ρ.kv Lq) = kvModelSt ρ.kv Lq from rfl]
+          iframe HQ; ipureintro
+          refine ⟨Hlt0, fun hne => ?_⟩
           rw [ht']
-          exact txn.pathsLeaseOk_plainK _ _ _ (txn.txnPlainK_branch _ _ Htp.1)
+          rcases Htp.1 with hp | -
+          · exact txn.pathsLeaseOk_plainK _ _ _ (txn.txnPlainK_branch _ _ hp)
+          · -- (#90 step 2, ledger 2026-12-08) a leased transaction's executed path names live leases: the off
+            -- apply's lease exactness, `modelOutM`'s tie in both modes (as the auth-on arm)
+            have Hw : rq' = apply.withHeader (irrTxn tw) hm := Hwire
+            rw [Hw] at Hmo
+            rw [HLlb]
+            exact txnLeaseLive_of_tie _ x.log _ tw hm _ skip
+              (modelOutM_true_table ρ.kv _ Lq x.log _ Hmo) (by rw [← HLlb]; exact hne)
         ipureintro
         refine ⟨trivial, Hwire, Ht', ?_, Hstep, Hfl' log' false rfl, Hskip⟩
         have := Hwire
@@ -851,7 +869,7 @@ theorem EtcdServer.Txn.wp_proof
           icases Hfail with (⟨%hm, %rq', %Hwire, Herr, #Hhb⟩ | ⟨#HpE, HpF0, Hdep, -⟩)
           · subst Hwire
             imod txnRefusedRes_intro false E ρ tw hro hm F _ _ γc Q
-                (fun L lb skip hmo => ⟨[], by simp only [modelOutM] at hmo; subst hmo; exact .rfl⟩)
+                (fun L lb skip hmo => ⟨kvLeases ρ.kv L, by rw [← modelOutM_kvModel false _ _ _ _ _ hmo]; exact .rfl⟩)
                 $$ PkgAuth PkgErrors Herr Htok Hlc1 with ⟨Herr, HrR⟩
             wp_apply HEnd
             (try wp_auto)
@@ -947,6 +965,8 @@ theorem EtcdServer.Txn.wp_proof
       ipersist LeaseRevoke
       ipersist Alarm
       ipersist LeaseCheckpoint
+      ipersist LeaseRevokeClaim
+      ipersist LeasePrimary
       ipersist AuthEnable
       ipersist AuthDisable
       ipersist AuthStatus
@@ -981,14 +1001,14 @@ theorem EtcdServer.Txn.wp_proof
           isplitr
           · have h0 : (W64 0 : w64) = 0 := by decide
             rw [h0]; iexact ID
-          repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
+          repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
           iexists _; iframe DowngradeVersionTest; try (ipureintro; simp)
         -- every `unknownFields` (F1's fix): the request's own, then each field's
         iunfold apply.irrUfNoHdrIs
         simp only [irrTxn, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
         isplitr
         · iexact Hpu0
-        repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
+        repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
         iexists _; iframe DowngradeVersionTest; try (ipureintro; simp)
       (try wp_auto)
       -- (2026-10-20, linkv-txn stage A) the token of the transaction's result
@@ -1058,7 +1078,7 @@ theorem EtcdServer.Txn.wp_proof
           isplitr
           · ipureintro
             exact ⟨by first | rfl | trivial, grantedAt_of_applied ρ.kv _ Lq x.log log' skip
-              (by rw [dispatchKind_withHeader, irrTxn_kind]; rfl) Hmo⟩
+              (by rw [dispatchKind_withHeader, irrTxn_kind]; rfl) (by rfl) Hmo⟩
           isplitr
           · iexact Hhb
           iexact HpAf
@@ -1075,9 +1095,7 @@ theorem EtcdServer.Txn.wp_proof
             exact Ht'.symm
           iexists kvLeases ρ.kv Lq; iframe HQ; ipureintro
           refine ⟨?_, fun hne => ?_⟩
-          · rintro (h | h)
-            · simp_all
-            · exact Hlt h
+          · exact Hlt
           · rw [ht']; exact Hlive hne
         ipureintro
         refine ⟨trivial, Hwire, Ht', ?_, Hstep, Hfl' log' false rfl, Hskip⟩

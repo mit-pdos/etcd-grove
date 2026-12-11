@@ -181,9 +181,10 @@ def dataFirstLeftU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : D
   iprop(∃ (blank : Bool) (jd js : Ino) (hs : NamesH) (a : Robust.DataAbs) (n : Nat) (hs0 : NamesH),
     ⌜(a = d.toAbs ∨ (d.pend = none ∧ a = ⟨d.db, some ∅⟩)) ∧ (c.dd, jd) ∈ g.R ∧ c.dd ≠ c.rw ∧ cleanAbsPath c.dd ∧
       c.dd.length < 4096 ∧ settledBelowU js hs0 n⌝ ∗ osCommitLb n ∗
-    (⌜hs = hs0 ∧ a.pend = none⌝ ∨
+    (⌜hs = hs0 ∧ a.pend = none⌝ ∗ ghostVar g.γwin ((1 : Qp).half) false ∨
      ⌜(∃ (i : Ino) (x s : Nat), hs = hs0.log x (rmFileEnt js go!"db" i s)
-        (restrictN (.only [go!"db"]) (GMap.delete go!"db" hs0.cur))) ∧ settledBelowU js hs0 n ∧ a.pend = some ∅⌝) ∗
+        (restrictN (.only [go!"db"]) (GMap.delete go!"db" hs0.cur))) ∧ settledBelowU js hs0 n ∧ a.pend = some ∅⌝ ∗
+     ghostVar g.γwin ((1 : Qp).half) true) ∗
     osSpineDur jd [go!"member", go!"snap"] js ∗ osNames js (.only [go!"db"]) (DFrac.own (1 : Qp).half) hs ∗
     dataSnapDbIdleH hs0 blank a.db ∗
     dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗ (∃ J i0 : Ino, dataView g.toG (.run false, J, i0)) ∗
@@ -366,6 +367,18 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 
+/-- (D3-9, the data lead's decision 2026-12-11, revised after SPINE's STOP) **`removeBackendDurably`'s window, shared
+with code**: a flag `g.γwin` (halves: the body's here, code's in `dataCodePreU`/`dataCodePreUM` at `false` between
+calls), `true` from the unlink's commit (`rmLend`) to the client's commit (`closeRm`/`finalU`); outside it the body's
+internal state `a` is the abstract one. Code holding `isDataStoreU` (its half at `false`) refutes the window by
+agreement: in Go `removeBackendDurably` returns only after its fsync (`bootstrap.go:304-314`), and no other call sees the
+window. (A pure key on code's row state cannot do this: the row is the same inside the window and after it.) -/
+def dataWinU (g : DataGU) (d : DA) (a : Robust.DataAbs) : IProp GF :=
+  iprop(∃ w : Bool, ghostVar g.γwin ((1 : Qp).half) w ∗ ⌜w = false → a = d.toAbs⌝)
+
+instance dataWinU_timeless (g : DataGU) (d : DA) (a : Robust.DataAbs) : Timeless (dataWinU (GF := GF) g d a) := by
+  unfold dataWinU; infer_instance
+
 /-- **The body at the abstract state `d`, in the sub-state `ph`** (`Robust.dataBodyAt`'s pre-birth arms without the
 overlay; see the file header). In `first` the old ties are at a body-internal state `a`: the abstract state, or
 (D2) `removeBackendDurably`'s window from its unlink to the client's commit, where the abstract `d` is unchanged and the
@@ -378,7 +391,8 @@ def dataBodyU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU
       ⌜(a = d.toAbs ∨ (d.pend = none ∧ a = ⟨d.db, some ∅⟩)) ∧ dataFirstTie a Dd ∧ dataGoneTie jd cd ms n a ∧
         (w = false → Robust.DataSub.snapMade ms = true → dataMkDur jd cd ms n)⌝ ∗
       dataDirsFU (c.toN g.R) g.toG w blank jd cd ms n Dd ∗ dataDbFirstFU w (c.toN g.R) g.toG blank jd cd ms n Dd ∗
-      dataSnapsWU (c.toN g.R) g.toG w (Robust.DataSub.snapMade ms) ∗ dataSnapAuthWU c img w ms) ∨
+      dataSnapsWU (c.toN g.R) g.toG w (Robust.DataSub.snapMade ms) ∗ dataSnapAuthWU c img w ms ∗
+      dataWinU g d a) ∨
       dataFirstLeftU c img g d)
   | .opened => iprop(∃ (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) (Dd : backend.Data)
         (i0 : Ino) (Dl Dc : backend.Data),
@@ -584,7 +598,7 @@ arm, with `Finalize`'s stage whole (unset) and the commit invariant's crashed-si
 def dataCodePreU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) : IProp GF :=
   iprop(((∃ x : Ino × DirCl × DataSub × backend.Data, dataCodeFxU c img g x) ∨ dataCodeFSU c img g) ∗
     ghostVar g.γfin 1 ((false, none) : Bool × Option (GName × GName)) ∗ token g.γct ∗
-    monoNatAuthOwn g.γrm (1 : Qp).half 0)
+    monoNatAuthOwn g.γrm (1 : Qp).half 0 ∗ ghostVar g.γwin ((1 : Qp).half) false)
 
 /-- **Code's side after the backend's open** (C: `bootstrapBackend` returns `isDataStoreO` beside `backendU`, which
 holds the open's pieces and the stage's other half): the backend file's one-shot shot at the open's inode and code's
@@ -620,7 +634,7 @@ def dataCodePreUM (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : Da
   iprop(((∃ x : Ino × DirCl × DataSub × backend.Data,
       ⌜∃ jm cm ss, x.2.2.1 = some (jm, cm, ss)⌝ ∗ dataCodeFxU c img g x) ∨ dataCodeFSU c img g) ∗
     ghostVar g.γfin 1 ((false, none) : Bool × Option (GName × GName)) ∗ token g.γct ∗
-    monoNatAuthOwn g.γrm (1 : Qp).half 0)
+    monoNatAuthOwn g.γrm (1 : Qp).half 0 ∗ ghostVar g.γwin ((1 : Qp).half) false)
 
 /-- **`isDataStoreUM`** (`DataUI`, F-D4-6): the store at `γd` before the backend's open, with `member` made
 (`touchMember`'s success; `bootstrapSnapshot`'s pre). -/
@@ -676,8 +690,11 @@ does not fix). -/
 def openCertU (cl : Cluster) (γd : GName) : IProp GF :=
   iprop(∃ g : DataGU, ⌜gnAt g γd⌝ ∗ □ ∀ lim : w64, openCertDefU cl lim g)
 
-/-- **The client mask** (`DataUI.M`): the file extension's update mask without the store's invariant. -/
-def dataMU : CoPset := Fs.osAuMask \ ↑dataN
+/-- **The client mask** (`DataUI.M`): the file extension's update mask without the store's invariant, and (D3-11,
+the data lead's decision 2026-12-11) without the backend files' invariants (`backend.dbNs p`, all below
+`nroot.@"etcdBackendDb"`, `InvBbolt.lean:224`), so that the client's update can be committed inside `bootstrapBackend`'s
+open of the backend file (`backend.newFileM`'s update runs without `dbNs path`, `InvNew.lean:497`). -/
+def dataMU : CoPset := (Fs.osAuMask \ ↑dataN) \ ↑(ndot nroot "etcdBackendDb")
 
 theorem memberUN_dataN : (↑memberUN : CoPset) ## ↑dataN := by
   unfold memberUN dataN; exact ndot_ne_disjoint nroot (by decide)
@@ -686,13 +703,16 @@ theorem memberUN_sub_dataMU : (↑memberUN : CoPset) ⊆ dataMU := by
   have h1 : (↑memberUN : CoPset) ## ↑Fs.osN := by unfold memberUN Fs.osN; exact ndot_ne_disjoint nroot (by decide)
   have h2 : (↑memberUN : CoPset) ## ↑Fs.osShN := by unfold memberUN Fs.osShN; exact ndot_ne_disjoint nroot (by decide)
   have h3 := memberUN_dataN
+  have h4 : (↑memberUN : CoPset) ## ↑(ndot nroot "etcdBackendDb") := by
+    unfold memberUN; exact ndot_ne_disjoint nroot (by decide)
   intro q hq
-  exact Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2
-    ⟨CoPset.mem_full, fun hn => h1 q ⟨hq, hn⟩⟩, fun hn => h2 q ⟨hq, hn⟩⟩, fun hn => h3 q ⟨hq, hn⟩⟩
+  exact Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2
+    ⟨CoPset.mem_full, fun hn => h1 q ⟨hq, hn⟩⟩, fun hn => h2 q ⟨hq, hn⟩⟩, fun hn => h3 q ⟨hq, hn⟩⟩,
+    fun hn => h4 q ⟨hq, hn⟩⟩
 
 theorem dataN_disj_dataMU : (↑dataN : CoPset) ## dataMU := by
   intro q ⟨_, hq⟩
-  exact (Iris.Std.LawfulSet.mem_diff.1 hq).2 (by assumption)
+  exact (Iris.Std.LawfulSet.mem_diff.1 (Iris.Std.LawfulSet.mem_diff.1 hq).1).2 (by assumption)
 
 open Iris.ProgramLogic Iris.Std in
 /-- **Nesting at an `os` step** (`Robust.dataStore_nest` over `dataAbsU γd ½`): the store opened with the token the `os`
@@ -809,6 +829,9 @@ def backendRowsU (p : BackendPU GF) (cfg : go_etcd_io.etcd.server.v3.config.Serv
         (fun γB => batchLockInv γA (metaTMR p.cl γA.ph γB d.P (Ir γB))) cfg.UnsafeNoFsync'
         (bootQoS bk.beExist' Qo0 Qs0) i0 (mfU g) ∗
         ∃ J : Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J)) ∗
+    -- (base bump to origin/lean 436a8909a5, lead 2026-12-11: the claim tie) the apply side's half of the backend's
+    -- claim-key number at 0, from the open's post (`bootBackendNewM`'s `dghostVar ck ½`, `claimOfP_none`)
+    dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) (W64 0) ∗
     monoNatAuthOwn g.γrm (1 : Qp).half 0 ∗ dataHalfKA cfg.DataDir' ∗
     ghostVar g.γfin ((1 : Qp).half.half) (fin, some (bOpenNames γB)) ∗
     (if fin then
@@ -888,6 +911,9 @@ and a batch limit `lim` (unused since D3-5: `openCertU` holds at every limit), i
 def FDU (c : DataNU) (img : w64 → backend.Data → IProp GF) (p : BackendPU GF) (lim : w64) (L : GooseLocalGS GF) : DataUI GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   { isDataStoreU := isDataStoreU c img
+    -- (D3-12, PROVISIONAL 2026-12-11: the store after `touchData`; the data lead's text recording the data
+    -- directory's `.touch` absence replaces this on d4-m1-data-touch)
+    isDataStoreUD := isDataStoreU c img
     isDataStoreUM := isDataStoreUM c img
     isDataStoreO := isDataStoreO c img
     dataInvU := dataInvU c img

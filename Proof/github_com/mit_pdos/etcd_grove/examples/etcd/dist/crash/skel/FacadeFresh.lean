@@ -515,7 +515,7 @@ theorem imgR_freshCrash (h : FreshSpecs R c d bl i) (hRun : ImgR.runCrash.law R 
     haveI := hDSp
     imod Hclose $$ [Htl] with -
     · inext; iright; iright; iframe Hcr Htl
-    iapply hRun L L' V' γm (RHf R L γw γp γs) (R.U L γw) γw γs
+    iapply hRun L L' V' γm (RHf R L γw γp γs) (R.U L γw) γw γs hL hL'
       (by iintro H; iunfold RHf at H; icases H with ⟨H, -⟩; iexact H) γd γc γt γa 0 WK tokW DS tokD hWKp hDSp hW hD
       $$ Hmi H0 HWK HDS Ht HtW HtD Hl2 Hcr Hrest Hid Hos
   · imod Htl2

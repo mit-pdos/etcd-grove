@@ -413,7 +413,7 @@ theorem kvRunM_rev (γr : ReadNames) (ai₀ c₀ : w64) (A : List EntryModel) (x
   unfold kvRunM kvRunAtOn kvAppliedOn kvAppliedLOn
   iintro ⟨⟨⟨-, -, -, %Hl⟩, -⟩, -⟩
   ipureintro
-  have hsa : st = kvAuth γr.kv A := by unfold kvAuth kvFold; rw [← Hl]
+  have hsa : st = kvAuth γr.kv A := by unfold kvAuth; rw [← Hl]
   rw [hsa]; exact srvAuthAtLog_rev_pos γr.kv A
 
 /-- **The stopped backend's auth buckets** (no-mode N3 m5a, the stop at `.on γa`): an observation
@@ -493,7 +493,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   obtain ⟨hc0a, hpre, hai0⟩ := hEr.2.2
   have hc00 : C.c₀ = W64 0 := by rw [hai0] at hc0a; word
   -- the current backend's environment is the start's on another backend
-  obtain ⟨-, pB, PB, fB, cB, ROB, RWB, γlB, hEB⟩ := hB
+  obtain ⟨-, pB, PB, fB, cB, ROB, RWB, γlB, γkB, γoB, hEB⟩ := hB
   have hBbe : B.E.γbe = C.E.γbe := by rw [hEB]; rfl
   have hBlv : B.E.γlv = C.E.γlv := by rw [hEB]; rfl
   have hBam : B.E.authMode = .on γa := by rw [hEB]; exact hM'
@@ -532,10 +532,10 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   rw [hRG]
   generalize ghostOf rp A = G at hp hbk hAG hσ ⊢
   iunfold srvFieldsAtM at Hf
-  icases Hf with ⟨-, -, -, -, -, %Henv, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hbh⟩
+  icases Hf with ⟨-, -, -, -, -, %Henv, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hbh, -⟩
   iunfold srvBeHooked at Hbh
   icases Hbh with ⟨%d, %bh, %lgh, %gx, %Hd, -, #Hbhk, #HhkAt, -⟩
-  obtain ⟨hBT, hcK, hhP, hPk, hbo, hbc⟩ := Hd
+  obtain ⟨hBT, hcK, hhP, hPk, hbo, hbc, hγck, -⟩ := Hd
   obtain ⟨-, -, -, γB, HH, hRO, -, d', _al, _stl, _lp, hBT', hγB, -⟩ := Henv
   have hdd' : d' = d := srvBkTie_inj d' d (hBT'.symm.trans hBT)
   subst d' γB
@@ -614,7 +614,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   icases (lc_split (n := 1) (m := 1)).1 $$ Hlc with ⟨Hlc1, Hlc2⟩
   ihave #Hrf' := Hrf
   iunfold srvRunFieldsAt at Hrf'
-  icases Hrf' with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hgok⟩
+  icases Hrf' with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hgok, -⟩
   iunfold srvGoAttachOk at Hgok
   icases Hgok with ⟨%gch, %gc, -, -, -, #Hginv, -⟩
   imod stop_monitorRT C.E C.wt γg d $$ [Hlc1 Hg Hwd] with ⟨Hg, HoM⟩
@@ -715,7 +715,14 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
     · word
   have hRB : ∀ n ∈ restBuckets, d.P.RB n = true := fun n hn => by
     simp [mvcc.KBReal.P, hn]
-  ihave ⟨%f, %Hfb, HRs, -, -, -⟩ := srvRestRpM_open B.E C.γr G rG $$ HRs
+  iunfold srvRestRpM at HRs
+  icases HRs with ⟨HRs, Hclh⟩
+  -- (claim tie step 4, A3) the apply thread's half of the backend's claim ghost, for the stop's observation
+  ihave Hclh := (apply.claimHalf_split _ _).1 $$ Hclh
+  icases Hclh with ⟨-, Hck, -⟩
+  ihave Hck : dghostVar (GF := GF) B.γ.ph.ck (DFrac.own (1 : Qp).half) (srvClaimM C.γr G) $$ [Hck]
+  · rw [← hγck]; iexact Hck
+  ihave ⟨%f, %Hfb, HRs, -, -, -⟩ := srvRestRpMB_open B.E C.γr G rG $$ HRs
   rw [hRO]
   iunfold srvRestOwnH at HRs
   icases HRs with ⟨Hro, -⟩
@@ -735,12 +742,12 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   · iframe Hks Hws HmB Hsv
   -- the server's parts (the window's observation on the stopped lock's pieces)
   icases stop_obs C.γr.raft.raft.cl B.γ B.E C.γr ai G d f st (mvcc.api.mvccW d.gx) D hcK hRB hci Hfb
-    $$ [HY Hrc Hrn' Hsv] with ⟨%hobs, #Hpo⟩
-  · iframe HY Hrc Hrn' Hsv
+    (srvClaimM C.γr G) $$ [HY Hrc Hrn' Hsv Hck] with ⟨%hobs, #Hpo⟩
+  · iframe HY Hrc Hrn' Hsv Hck
   ihave #Hmi : mergedImgM (GF := GF) B.E.authMode B.E.lg C.γr ai G x.log x.crev D $$ []
   · iunfold mergedImgM
     isplitr
-    · ipureintro; exact ⟨hobs.1, hobs.2.1, hobs.2.2, Hre⟩
+    · ipureintro; exact ⟨hobs.1, hobs.2.1, hobs.2.2.1, Hre, hobs.2.2.2⟩
     isplitr
     · iexists u; iexact Him
     iexact Hpo
@@ -862,7 +869,9 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   · ipureintro; exact ⟨rfl, hc0'⟩
   isplitr
   · ipureintro
-    exact ⟨by rw [hk0.2]; exact h1, himg⟩
+    -- (claim tie A3 G2(a)) the stored claim, `stop_obs`'s (auth off: `srvClaimM` the log's through the prefix)
+    refine ⟨by rw [hk0.2]; exact h1, himg.1, himg.2, ?_⟩
+    rw [hobs.2.2.2, hpre', List.nil_append]; rfl
   isplitr
   · iexists u'; iexact Him'
   isplitr

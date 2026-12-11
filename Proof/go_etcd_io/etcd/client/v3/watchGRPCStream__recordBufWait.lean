@@ -51,7 +51,7 @@ theorem watchGRPCStream.recordBufWait.wp_proof
       icases Hbl' with ⟨%nowf, %lf, %iv, %th, %Hnn, #Hiv, #Hth, #Hnow, #Hlf, #Hnowf, #Hlff, #Hmu⟩
       rw [decide_eq_false Hnn]
       wp_auto
-      wp_apply wp_IsZero $$ [$Ptime $Ht] as %bz Ht
+      wp_apply wp_IsZero $$ [$Ptime $Ht] as %bz ⟨-, Ht⟩
       cases bz
       · wp_auto
         wp_apply Hnowf as %tn

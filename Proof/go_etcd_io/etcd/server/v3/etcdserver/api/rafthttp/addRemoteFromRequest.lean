@@ -31,7 +31,7 @@ theorem rafthttp.addRemoteFromRequest.wp_proof
   intro Rh lid ti r R rd
   wp_start as ⟨#HR, %Hfrom, #HAR⟩
   iunfold http.reqAt at HR
-  icases HR with ⟨-, -, ⟨%hm, %hs, #HHm, #Hhs, %Hview⟩, -, -, -⟩
+  icases HR with ⟨-, -, ⟨%hm, %hs, #HHm, #Hhs, %Hview⟩, -, -, -, -⟩
   obtain ⟨f, Hf, Hfm, Hfne, Hfu⟩ := fromOkAt_view Rh lid R.hdr hs Hview Hfrom
   wp_auto
   wp_apply hHeaderGetPtr _ hm hs _ $$ []
