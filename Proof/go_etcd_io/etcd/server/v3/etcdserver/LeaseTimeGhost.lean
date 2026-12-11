@@ -567,6 +567,46 @@ instance srvWlp_persistent (γk : KVNames) (γl : GName) (id : w64) (ε : Nat) :
     Persistent (srvWlp (GF := GF) γk γl id ε) := by
   unfold srvWlp; split <;> infer_instance
 
+/-- (#90 pg53, S8c) **The server's TTL pin**: in a revocable deployment `t` is the lessors' TTL of `id`'s committed
+request (`ttlK`'s content); `True` otherwise. -/
+def srvWlt (γk : KVNames) (γl : GName) (id : w64) (t : Int) : IProp GF :=
+  if γk.lm = .revocable then
+    iprop(∃ (P : List EntryModel) (tr : w64), monoListLbOwn γk.rlog P ∗
+      ⌜(id, tr) ∈ kvLeases γk P ∧ t = sint.Z (lease.grantTTL γk.lt.mt tr)⌝)
+  else iprop(True)
+
+instance srvWlt_persistent (γk : KVNames) (γl : GName) (id : w64) (t : Int) :
+    Persistent (srvWlt (GF := GF) γk γl id t) := by
+  unfold srvWlt; split <;> infer_instance
+
+/-- `srvWlt`'s revocable arm. -/
+theorem srvWlt_elim (γk : KVNames) (γl : GName) (id : w64) (t : Int) :
+    srvWlt (GF := GF) γk γl id t ⊢ ⌜γk.lm = .revocable⌝ -∗ ∃ (P : List EntryModel) (tr : w64),
+      monoListLbOwn γk.rlog P ∗ ⌜(id, tr) ∈ kvLeases γk P ∧ t = sint.Z (lease.grantTTL γk.lt.mt tr)⌝ := by
+  unfold srvWlt
+  split
+  · iintro H %_; iexact H
+  · rename_i h
+    iintro - %h'
+    iexfalso; ipureintro; exact h h'
+
+/-- (#90 pg53, S8c) **A TTL record of the server's lessor is `ttlK`'s** (in a revocable deployment), after a step. -/
+theorem ttlK_of_ttlRec (γk : KVNames) (γl : GName) (id ttl : w64) :
+    lease.lessorTtlPin (GF := GF) γl (srvWlt γk) ∗ lease.ttlRec γl id (sint.Z ttl) ⊢
+      ▷ (⌜γk.lm = .revocable⌝ -∗ ttlK γk id ttl) := by
+  iintro ⟨#Hp, #Hr⟩
+  ihave #HW := lease.ttlRec_pin γl (srvWlt γk) id (sint.Z ttl) $$ [$Hp $Hr]
+  inext
+  iintro %hrv
+  ihave HW' := srvWlt_elim γk γl id (sint.Z ttl) $$ HW
+  ihave HW'' := HW' $$ %hrv
+  icases HW'' with ⟨%P, %tr, #HP, %hP⟩
+  iunfold ttlK
+  iexists P, tr
+  iframe HP
+  ipureintro
+  exact ⟨hP.1, BitVec.eq_of_toInt_eq hP.2⟩
+
 /-- The server's pins as `NewServer` passes them (`srvWl`, `srvWlp`, `Wg` trivial until S8's `gs` stamp) satisfy the
 lessor's law. -/
 theorem srv_wvLawT (γk : KVNames) :

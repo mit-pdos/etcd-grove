@@ -112,6 +112,8 @@ structure LessorTimeNames where
   re-check and its append), no seal of `id`'s current segment can be minted (`fzOk`), and a minter, holding a reader's
   share at `none`, refutes the freeze. -/
   fz : GName
+  /-- (#90 pg53, S8c) the TTL pin: a saved predicate over `(γl, id, t)` (`ttlRec`). -/
+  wt : GName
 
 /-! ### Histories -/
 
@@ -988,13 +990,13 @@ instance XEntry.countable : Pos.Countable XEntry :=
     (fun p => ⟨p.1, p.2.1, p.2.2.1, p.2.2.2.1, p.2.2.2.2.1, p.2.2.2.2.2⟩) (fun _ => rfl)
 
 instance LessorTimeNames.countable : Pos.Countable LessorTimeNames :=
-  countableOfLeftInverse (fun γ : LessorTimeNames => (γ.ep, γ.xh, γ.sl, γ.ee, γ.es, γ.wv, γ.xe, γ.fz))
-    (fun p => ⟨p.1, p.2.1, p.2.2.1, p.2.2.2.1, p.2.2.2.2.1, p.2.2.2.2.2.1, p.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2⟩)
+  countableOfLeftInverse (fun γ : LessorTimeNames => (γ.ep, γ.xh, γ.sl, γ.ee, γ.es, γ.wv, γ.xe, γ.fz, γ.wt))
+    (fun p => ⟨p.1, p.2.1, p.2.2.1, p.2.2.2.1, p.2.2.2.2.1, p.2.2.2.2.2.1, p.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2⟩)
     (fun _ => rfl)
 
 instance LessorTimeNames.decEq : DecidableEq LessorTimeNames := fun a b =>
-  decidable_of_iff (((a.ep, a.xh, a.sl, a.ee), (a.es, a.wv, a.xe, a.fz)) =
-      ((b.ep, b.xh, b.sl, b.ee), (b.es, b.wv, b.xe, b.fz)))
+  decidable_of_iff (((a.ep, a.xh, a.sl, a.ee), (a.es, a.wv, a.xe, a.fz, a.wt)) =
+      ((b.ep, b.xh, b.sl, b.ee), (b.es, b.wv, b.xe, b.fz, b.wt)))
     (by cases a; cases b; simp [and_assoc])
 
 end lease

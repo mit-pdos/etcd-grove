@@ -36119,4 +36119,44 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   before the edit (`srvLpFix` is reached through the server's applier invariants).
 - **Status:** stopped (pg57) before editing `isApplyLessor`, the posts and the five places; the pure pieces are in
   (`grantTTLMt` and its lemmas, `leaseTTLsMt` and its lemmas, `lease.grantTTL_idem`, `AEnv.mt`).
+- **Condition (a) (pg58):** `etc/importers.py --uses lessor_apply_contract Proof/go_etcd_io/etcd/server/v3/etcdserver/
+  Results.lean`: `Results` only (no other module uses it; exported, no consumer to discharge the premise).
+- **Landing table:** `lessor_apply_contract` (`Results.lean`): exported statement, new premise (the lessor's
+  `minLeaseTTL` cell).
+- **Decision:** coordinator-E, #84 7607631604: approved (1-3 as written), on two conditions: (a) `etc/importers.py
+  --uses lessor_apply_contract <its file>` run and every use discharging the new premise; (b) the landing-table line
+  above.
+
+## 2026-12-11 pg58 (S8c): the lessor's float minimum is not provably `mt` (stopped before editing pg57's texts)
+
+- **Spec:** pg57's item 3 as approved (#84 7607631604): `srvLpFix`'s `E.mt = γk.lt.mt`, `applySnapshot.spec`'s pre
+  keeping `lease.lF go!"minLeaseTTL" lp ↦□ ρ.rd.kv.lt.mt`, "produced at `NewServer`/`NewServerR` from `NewLessor`'s
+  post with `cfg.MinLeaseTTL' = lease.minTTLSecsOf scfg` and `lease.minTTLCfg_mt`". Definitions: `lease.minTTLCfg`
+  (sealed, `LeaseCfgApi.lean`); spec `time.Duration.Seconds_ptr.spec` (`Spec/time/Duration__Seconds_ptr.lean`). Not a
+  `TopLevelRobustness` statement, `Link` hypothesis or axiom text. SpecPlan: no counterpart.
+- **Defect (found pg58, before any edit of pg57's texts):** the equality pg57 relies on is not provable. `NewServer`
+  (`NewServer.lean:759-768`, `NewServerR.lean` likewise) computes the lessor's minimum `minTTLsecs =
+  int64(math.Ceil(minTTL.Seconds()))` and has only `lease.minTTLsecs_le` (`0 ≤ minTTLsecs ≤ 946080000`): the local
+  `Seconds_ptr.spec` keeps three of Perennial's four conjuncts (`Proof/time/Duration__Seconds_ptr.lean` drops the
+  fourth, pg5), so `d.Seconds()` is known only within `[sec, sec + 1]` and its ceiling may be `sec` where
+  `minTTLSecsOf = sec + 1` (the deployments' `1.5e9` ns: ceiling 1 or 2). Perennial's fourth conjunct (strictly above
+  `sec` off whole seconds) holds only for `0 ≤ d < 2^53`, and `ieee754.float64Trunc_ceil_seconds_exact` needs it; but
+  `lease.minTTLCfg` bounds `minTTLOf cfg` by `946080000·10^9 > 2^53`, and `bootCfg`'s `TickMs ≤ 2^20`,
+  `ElectionTicks ≤ 2^19` by about `8.2·10^17`: neither gives `< 2^53`. (pg5 recorded "ruling (b)'s use, not done".)
+- **Proposed change (for E):**
+  1. `time.Duration.Seconds_ptr.spec`'s post: Perennial's exact text again (ledger 2026-12-09's approved form), its
+     fourth conjunct `∧ (0 ≤ sint.Z d → sint.Z d < 2 ^ 53 → (sint.Z d).tmod 1000000000 ≠ 0 → (((sint.Z
+     d).tdiv 1000000000 : Int) : Rat) < ieee754.signed s m)` restored; its proof stops dropping it.
+  2. `lease.minTTLCfg D mt cfg` gains `∧ sint.Z (lease.minTTLOf cfg) < 2 ^ 53` (last; the minimum below about 104
+     days). `lease.minTTLCfg_of` unchanged in statement (`decide` at `1.5·10^9`).
+  3. A new law in `LeaseCfgApi.lean` beside `minTTLsecs_le`: `lease.minTTLsecs_eq` (its hypotheses with the fourth
+     conjunct in `hs`) `: k = mt`, from `float64Trunc_ceil_seconds_exact` and `minTTLCfg`'s `minTTLSecsOf cfg = mt`.
+  Then pg57's items 1-3 as approved, `NewServer`/`NewServerR` giving the cell at `ρ.rd.kv.lt.mt` by `minTTLsecs_eq`.
+- **Polarity:** (1) the post of a proved spec claims more, true (Perennial's own post, proved); (2) a premise on the
+  configuration asks more of `NewServer`'s callers, true of every deployment (`TickMs = 100`, `ElectionTicks = 10`:
+  `1.5·10^9`) and of every configuration etcd validates (`ElectionMs ≤ 50000`: at most `7.5·10^10` ns). Fingerprint
+  walk (pg58, `tmp/fpwalk.py` on `tmp/pg24/tcb.json`): `lease.minTTLCfg`, `time.Duration.Seconds_ptr.spec`, and pg57's
+  `srvLpFix`, `EtcdServer.applySnapshot.spec`, `lessor_apply_contract`: reached by no axiom (0 rows). No
+  `TopLevelRobustness` statement or `Link` hypothesis names `minTTLCfg` (grep).
+- **Status:** stopped (pg58) before any edit of pg57's items 1-3 (all three need the cell at `E.mt` at `NewServer`).
 - **Decision:** pending.

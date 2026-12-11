@@ -1009,6 +1009,25 @@ instance lessorTimePins_persistent (γl : GName) (W : GName → List w64 → Nat
     (Wp Wg : GName → w64 → Nat → IProp GF) : Persistent (lessorTimePins (GF := GF) γl W Wp Wg) := by
   unfold lessorTimePins; infer_instance
 
+/-- (#90 pg53, S8c; route (A) of ledger pg50, #84 7605693646) **The lessor `γl`'s lease `id` has TTL `t`**
+(seconds; persistent): the lessor's TTL pin holds of the `ttl` field it wrote for `id` (`Grant`, `NewLessor`'s
+recovery, `Recover`), kept for every live lease and returned by `Renew`. Not one per id: the pin is the tie. -/
+def ttlRec (γl : GName) (id : w64) (t : Int) : IProp GF :=
+  iprop(∃ (γt : LessorTimeNames) (Φ : GName × w64 × Int → IProp GF), lessorPinT γl γt ∗
+    savedPredOwn γt.wt DFrac.discard Φ ∗ □ Φ (γl, id, t))
+
+instance ttlRec_persistent (γl : GName) (id : w64) (t : Int) : Persistent (ttlRec (GF := GF) γl id t) := by
+  unfold ttlRec; infer_instance
+
+/-- **The lessor `γl`'s TTL pin is `Wt`** (persistent; `NewLessor` pins it). -/
+def lessorTtlPin (γl : GName) (Wt : GName → w64 → Int → IProp GF) : IProp GF :=
+  iprop(∃ γt : LessorTimeNames, lessorPinT γl γt ∗
+    savedPredOwn γt.wt DFrac.discard (fun a : GName × w64 × Int => Wt a.1 a.2.1 a.2.2))
+
+instance lessorTtlPin_persistent (γl : GName) (Wt : GName → w64 → Int → IProp GF) :
+    Persistent (lessorTtlPin (GF := GF) γl Wt) := by
+  unfold lessorTtlPin; infer_instance
+
 /-- **An entry's anchor is a reading of this boot** (persistent), at the clock's semantics it was read at
 (as `leaseAnchor`); (#90 r45, H1) with real time past the reading's (`realTimeLb a.2`), so that a later reading
 `y` of the boot bounds the entry's `E` (`entry_reach_le`: `x.E ≤ max τ_a τ_y`, whichever came first). -/
@@ -2724,6 +2743,35 @@ theorem lessorPinT_agree (γl : GName) (γt γt' : LessorTimeNames) :
   iintro ⟨⟨%γr, #H1, %E1⟩, ⟨%γr', #H2, %E2⟩⟩
   ihave %E := lessorPinR_agree γl γr γr' $$ [$H1 $H2]
   ipureintro; subst E; rw [← E1, ← E2]
+
+/-- (#90 pg53, S8c) **A TTL record from the pin**: what the pin `Wt` holds of `(γl, id, t)` is a record. -/
+theorem ttlRec_of_pin (γl : GName) (Wt : GName → w64 → Int → IProp GF) (id : w64) (t : Int) :
+    lessorTtlPin (GF := GF) γl Wt ∗ □ Wt γl id t ⊢ ttlRec γl id t := by
+  iintro ⟨#Hp, #HW⟩
+  iunfold lessorTtlPin at Hp
+  icases Hp with ⟨%γt, #HpT, #Hs⟩
+  iunfold ttlRec
+  iexists γt, (fun a : GName × w64 × Int => Wt a.1 a.2.1 a.2.2)
+  iframe HpT Hs
+  iexact HW
+
+/-- (#90 pg53, S8c) **A TTL record meets the pin**, after a step (the saved predicates agree under a later). -/
+theorem ttlRec_pin (γl : GName) (Wt : GName → w64 → Int → IProp GF) (id : w64) (t : Int) :
+    lessorTtlPin (GF := GF) γl Wt ∗ ttlRec γl id t ⊢ ▷ □ Wt γl id t := by
+  iintro ⟨#Hp, #Hr⟩
+  iunfold lessorTtlPin at Hp
+  iunfold ttlRec at Hr
+  icases Hp with ⟨%γt, #HpT, #Hs⟩
+  icases Hr with ⟨%γt', %Φ, #HpT', #Hs', #HΦ⟩
+  ihave %E := lessorPinT_agree γl γt γt' $$ [$HpT $HpT']
+  subst E
+  ihave #Hag := saved_pred_agree γt.wt DFrac.discard DFrac.discard Φ
+    (fun a : GName × w64 × Int => Wt a.1 a.2.1 a.2.2) (γl, id, t) $$ Hs' Hs
+  inext
+  ihave #Hiff := internalEq_iff _ _ $$ Hag
+  iintro !>
+  icases Hiff with ⟨Hto, -⟩
+  iapply Hto $$ HΦ
 
 /-- **Leases' records made** (milestone 2d): every lease of `M'` (its own state, `leaseMeta0`) gets its expiry
 recorded in the map `X` (none of them there yet), which becomes `leaseMeta`. -/
