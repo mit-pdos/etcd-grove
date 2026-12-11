@@ -776,6 +776,54 @@ theorem dataMkLendSU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g :
     ihave H := dataProbeLendSU c img g γd jd cd jm h2 Dd Jv iv J $$ Hs
     iexact H
 
+/-- (the return) **The unset pin's two halves set at `γk`**, for good. -/
+theorem dataPinNone_setU (γp γk : GName) :
+    ⊢ dataPinNone (GF := GF) GName γp -∗ dataPinNone GName γp ==∗ dataPin γp γk := by
+  unfold dataPinNone dataPin
+  iintro H1 H2
+  imod dghostVar_update_halves (some γk) γp (none : Option GName) none $$ H1 H2 with ⟨H1, -⟩
+  imod dghostVar_persist γp _ _ $$ H1 with H1
+  iexact H1
+
+/-- (the return) **The pin set at `γk` and registered** (the archive's `dataPinReg`): the registry's slot opened, its
+unset half joined with the caller's (the window's two quarters), the pin set and the handle at `γk` stored in the
+slot. -/
+theorem dataPinRegU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (γk : GName) (E : CoPset)
+    (hE : ↑dataHN ⊆ E) :
+    ⊢ inv dataHN (dataHBU c img g) -∗ dataPinNone GName g.γps -∗ snapHandleU c img g γk ={E}=∗
+      dataPin g.γps γk := by
+  iintro #Hinv Hn #Hh
+  imod inv_acc hE $$ Hinv with ⟨Hb, Hcl⟩
+  iunfold dataHBU at Hb
+  icases Hb with ⟨Hps, Hr1, Hr2⟩
+  iunfold pinSlot at Hps
+  icases Hps with (>Hn2 | Hx)
+  · imod dataPinNone_setU g.γps γk $$ Hn Hn2 with #Hp
+    imod Hcl $$ [Hr1 Hr2] with -
+    · inext
+      iunfold dataHBU
+      iframe Hr1 Hr2
+      iunfold pinSlot
+      iright
+      iexists γk
+      iframe Hp Hh
+    imodintro
+    iexact Hp
+  · imod later_exists_except0 $$ Hx with ⟨%x, Hx⟩
+    icases Hx with ⟨>Hp, -⟩
+    unfold dataPin dataPinNone
+    icases dghostVar_agree g.γps _ _ _ _ $$ Hp Hn with %hh
+    cases hh
+
+theorem dataStoreInvU_reg (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (γd : GName) :
+    dataStoreInvU (GF := GF) c img g γd ⊢ inv dataHN (dataHBU c img g) := by
+  iintro #Hs
+  iunfold dataStoreInvU at Hs
+  icases Hs with ⟨-, #HH, -, -⟩
+  iunfold dataHU at HH
+  icases HH with ⟨-, -, -, #Hr, -⟩
+  iexact Hr
+
 end iris
 
 end Skel
