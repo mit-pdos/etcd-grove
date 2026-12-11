@@ -1832,7 +1832,8 @@ at a data directory a crashed first start left with `member/snap` made** (`dataI
 raw, so no `DirCl` row of `dataDirs` describes it. (Arm 3, D6 d26b 2026-12-11) The boot allocated the snapshot
 directory's invariant from the idle's raw directory (`snapCrash.snapDirRaw_alloc`: its certified leftovers and the map's
 authority inside) and set the pin, so the body holds the pin's token (`dataSnapsB … true`; the receipt is
-`compX.unborn`'s right arm; until then the raw directory less the authority, `snapDirRawNA`, with the pin unset). The
+`compX.unborn`'s right arm; until then the raw directory less the authority, `snapDirRawNA`, with the pin unset) and the
+prefix's handle (`snapDirPre`, for `bootstrapSnapshot`'s prefix on the existing directory: the return's, hSS). The
 body holds the arm's other rows as the idle has them (the spine, the claim on `db` and its file; less `dataSnapCall`,
 whose share of the call permission is code's, `dataCodeF`'s spine arm), and the rest of `.first`: the lifecycle's half
 and tie, the floor and take tokens, `γk`'s and the view's halves, `γdb`/`γdt` whole, and the row state `γdr` whole (so
@@ -1852,7 +1853,7 @@ def dataFirstLeft (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) : IProp
     dataSnapDbIdleH hs blank d.db ∗
     (∃ x : Ino × DirCl × DataSub × backend.Data, ghostVar g.γdr 1 x) ∗
     dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗ (∃ J i0 : Ino, dataView g (.first, J, i0)) ∗
-    dataSnapsB c g true ∗
+    dataSnapsB c g true ∗ snapDirPre (config.snapDirOf c.dd) c.γd (dataImgG c cl g) (dataRmG c g) ∗
     ∃ p : backend.Data × backend.Data, ghostVar g.γdb 1 p ∗ ∃ w : Nat × backend.Data, ghostVar g.γdt 1 w ∗ dataLive g.o)
 
 /-- (#92 gap 4) **Code's row state refutes the leftover body**: `dataFirstLeft` holds `γdr` whole. -/
@@ -1983,7 +1984,7 @@ theorem dataBody_noPayload (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs
   iintro ⟨(⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, -, -, -, -, -, -, -, %p1, H1, -⟩ | HL), H2⟩
   · iapply hq p1 p $$ [$H1 $H2]
   · unfold dataFirstLeft
-    icases HL with ⟨%blank, %jd, %js, %hs, %b, -, -, -, -, -, -, -, -, -, -, -, %p1, H1, -⟩
+    icases HL with ⟨%blank, %jd, %js, %hs, %b, -, -, -, -, -, -, -, -, -, -, -, -, %p1, H1, -⟩
     iapply hq p1 p $$ [$H1 $H2]
 
 /-- ((P), H7-d11 2026-12-09) **Code's side at code's row state `x`, at the whole call permission** (`dataCodeF`'s first
