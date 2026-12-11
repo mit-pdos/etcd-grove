@@ -398,11 +398,12 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
       isplitr
       · ipureintro; exact Nat.le_refl _
       iintro %hlm
-      ihave ⟨Hr, -⟩ := Hsp $$ %hlm
-      isplitl []
+      ihave ⟨Hr, #Heo, Hτ⟩ := Hsp $$ %hlm
+      isplitl [Hτ]
       · iright
         isplitr
         · ipureintro; rfl
+        iframe Heo Hτ
         iunfold srvLPEv at Hev
         rw [if_pos hlm]
         icases Hev with ⟨-, -, %Pc, #HPc, %hPc⟩

@@ -944,14 +944,21 @@ happens at a claim and raises the epoch to it, `Demote` keeps it, claims only gr
 `ApplyLeasePrimary`'s promotion at the next claim `c + 1` raises the epoch to exactly that claim.
 (S5c of the promise ghost, ledger 2026-12-10 pg19; `notes/lease-promise-ghost-s5c.md` §3.3, S6 §3.1 guarded) In a
 revocable deployment, the epoch ended or primary at the claim `c` with a committed prefix through its entry, and the
-apply thread's spender row (`spRow`, of the member in `memberID`), its floor at most the claim. -/
+apply thread's spender row (`spRow`, of the member in `memberID`), its floor at most the claim. (#90 pg56, 5e text 2′,
+coordinator-E #84 7606839405) The primary arm also holds the epoch's `eo` record, the claim's promotion record `τp`, and,
+under `xS3 ∧ ¬ leasesNoExpiry` (S7c's guard), the epoch's record at a time at least `τp`: `leasePromote`'s post. -/
 def srvLessorEpoch (s : Loc) (γk : KVNames) (γl : GName) (c : w64) : IProp GF :=
   iprop(∃ (l : GoInterface) (ε : Nat), srvLessorAddr s ↦□ l ∗ lessorEpoch γk l γl ε ∗ lease.lessorRdPool γl ∗
     ⌜ε ≤ uint.nat c⌝ ∗
     (⌜γk.lm = .revocable⌝ -∗
       -- (S5) the epoch is ended, or primary at the claim `c` with the prefix through its entry
-      (lease.epochEnded γl ε ∨ ⌜ε = uint.nat c⌝ ∗ ∃ Pc : List EntryModel, monoListLbOwn γk.rlog Pc ∗
-        ⌜lastIsClaim γk Pc ε⌝) ∗
+      -- (#90 pg56, text 2′, #84 7606839405) with its `eo` record and its promotion record, and (guarded) the epoch's
+      -- record at least as late as the promotion (`leasePromote`'s post)
+      (lease.epochEnded γl ε ∨ ⌜ε = uint.nat c⌝ ∗ ε ↪[γk.lt.eo]□ (some γl : Option GName) ∗
+        (∃ τp : Rat, promoRecK γk c τp γl ∗
+          (⌜lease.xS3 ∧ ¬ lease.leasesNoExpiry⌝ -∗
+            ∃ (τs : Rat) (ms D : Int), lease.epochRec γl ε τs ms D ∗ ⌜τp ≤ τs⌝)) ∗
+        ∃ Pc : List EntryModel, monoListLbOwn γk.rlog Pc ∗ ⌜lastIsClaim γk Pc ε⌝) ∗
       -- (S6) the apply thread's spender row, its floor at most the claim
       ∃ (mid : w64) (γa : GName) (f : Nat), srvMemberIDAddr s ↦□ mid ∗ spRow γk mid γa f ∗ ⌜f ≤ uint.nat c⌝))
 

@@ -36029,3 +36029,41 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
     `grantTTL mt ttl`, and a recovery at the same `mt` keeps it (`grantTTL_idem`).
 - **Status:** `gsInvK`/`realTimeLbKO` applied (pg55); `leaseTTLsMt` not yet applied.
 - **Decision:** (nothing new to rule: approved texts and E's requested walk.)
+
+## 2026-12-11 pg56 (S8c): `leaseTTLsMt`'s producer needs the apply chain's posts to carry the TTL (stopped before editing it)
+
+- **Spec:** `leaseTTLsMt` as approved (ledger pg54, #84 7606839405): the five places, `AEnv.mt` in `srvRestAt`, apply's
+  `Grant` post `⌜t = lease.grantTTL mt ttl⌝`, `grantTTL_idem`. Definitions: `apply.grantTTLOk`, `apply.grantPost`
+  (`apply/Chain.lean`); specs `apply.uberApplier.dispatch`, `apply.uberApplier.Apply` (their posts' `∃ t, ⌜grantTTLOk
+  rq t⌝ ∗ E.RO (… grantRest t rq v3 o …)`). Not a `TopLevelRobustness` statement, `Link` hypothesis or axiom text.
+- **Defect (found before editing):** the approved texts name the producer (`isApplyLessor`'s `Grant` post) and the
+  consumer (`srvRestAt`'s `⌜leaseTTLsGeReq T f ∧ leaseTTLsMt E.mt T f⌝`), but not the path between them. The
+  server's `srvRestAt` is re-established after each applied entry (`InvRest.lean:1426-1467`, `RestOn.lean:465-500`,
+  through `AppliedTable.lean:193,235`'s `dispatchTable`) from `dispatch`'s/`Apply`'s post, whose only fact on the
+  record's TTL is `⌜apply.grantTTLOk rq t⌝` (the request a lower bound, `max req maxLeaseTTL` an upper): the
+  equality the lessor gives is dropped at `grantPost` (`Chain.lean:2861`) and so in `dispatch.spec`
+  (`Spec/.../apply/uberApplier__dispatch.lean:83`) and `Apply.spec` (`…/uberApplier__Apply.lean:72`). `grantTTLOk`
+  itself cannot carry it: it has no outcome and no `mt`, and its rejected arms put `t := grantTTLW rq` (the request),
+  which is not `grantTTL mt req` in general.
+- **Proposed change (for E):**
+  ```lean
+  -- apply/Chain.lean, after grantTTLOk:
+  /-- (#90 pg56) **An applied grant's record TTL is the lessor's** (`leaseTTLsMt`'s one-request form): the `t`
+  `grantRest` puts at an applied v3 grant is `grantTTL mt` of the request; vacuous at any other request or outcome
+  (whose `t` `grantRest` does not use). -/
+  def grantTTLMt (mt : w64) (rq : IRRModel) (v3 : Bool) (o : Outcome) (t : w64) : Prop :=
+    dispatchKind rq = .leaseGrant → v3 = true → (∃ l ns, o = .applied l ns) →
+      ∀ g : LeaseGrantModel, rq.leaseGrant = some g → t = lease.grantTTL mt g.ttl
+  ```
+  and in three posts `⌜grantTTLOk rq t⌝` becomes `⌜grantTTLOk rq t ∧ grantTTLMt E.mt rq v3 o t⌝`: `grantPost`
+  (`v3 := true`), `dispatch.spec`, `Apply.spec`. `isApplyLessor` gains `mt` as approved, instantiated at `E.mt` where
+  the chain names it (`Chain.lean:2991,3052`, `newAuthApplierV3.spec`), and at the lessor's own `mt` in
+  `NewLessor.spec`'s post. The rejected and non-grant arms prove `grantTTLMt` vacuously; the applied grant arm from
+  the lessor's post.
+- **Polarity:** `dispatch.spec`/`Apply.spec` posts claim more; reached by the axioms that reach `isApplyLessor` (text
+  1b's rows: `EtcdServer.leaseTimeToLive`, `rangeStream`, `etcd_dist.NewPeerHandler_dist`, `Serve_dist`, premise side,
+  none calls `Grant` or dispatches an entry) only through the applier's environment, as before; to confirm by the
+  fingerprint walk with `bkRestAtNAL`'s. True of Go (ledger pg55's evidence: `Grant` writes `l.ttl =
+  max(ttl, minLeaseTTL)`, `lessor.go:311,320-321`).
+- **Status:** stopped (pg56) before any edit of `leaseTTLsMt`; text 2′ applied in pg56 (approved, independent).
+- **Decision:** pending.
