@@ -16,11 +16,11 @@ axiom proto.Unmarshal.wp_proof 2059461344003298597
 axiom reflect.DeepEqual.wp_proof_pgidSet 3133743626654489589
 axiom semver.NewVersion.wp_proof 5021943431836690282
 axiom sort.SliceIsSorted.wp_proof 13181045195787828696
-axiom storage.NewBackendQuota.wp_proof 15391543928087053272
+axiom storage.NewBackendQuota.wp_proof 16538304393597004588
 axiom strings.ToLower.wp_proof 16457426576493060671
-axiom txn.WarnOfExpensiveRequest.wp_proof 4310702436971285992
-axiom txn.WarnOfFailedRequest.wp_proof 13574858460290115118
-axiom zap.Stack.wp_proof 12502106071609812221
+axiom txn.WarnOfExpensiveRequest.wp_proof 635561451252505510
+axiom txn.WarnOfFailedRequest.wp_proof 1701343578214780803
+axiom zap.Stack.wp_proof 17341584060487746617
 opaque apply.backendUnderQuota
 opaque mvcc.kvEncode
 opaque mvcc.viewFk

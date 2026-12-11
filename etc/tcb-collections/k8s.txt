@@ -9,8 +9,8 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/client/v3/kubernetes/Link\.lean$
 roots ^Proof/k8s_io/apiserver/pkg/storage/etcd3/Link\.lean$
-axiom Client.Close.wp_proof 18181775933652848737
-axiom WithRequireLeader.wp_proof 14055810508109706307
+axiom Client.Close.wp_proof 17262419144879280991
+axiom WithRequireLeader.wp_proof 2731446324167266627
 axiom audit.GetAuditIDTruncated.wp_proof 1331520467008134565
 axiom conversion.EnforcePtr.wp_proof 14268421783568413215
 axiom encoding.json.Marshal.wp_proof 8220924598357446967
@@ -37,8 +37,8 @@ axiom pbPutRequestT_reg 11690079831687230938
 axiom pbPutResponseT_reg 13553412588752404343
 axiom pbRangeRequestT_reg 15182432202141484587
 axiom pbRangeResponseT_reg 14239445879226828924
-axiom pbTxnRequestT_reg 2726773211776280795
-axiom pbTxnResponseT_reg 12594122138648342470
+axiom pbTxnRequestT_reg 10751193911411234473
+axiom pbTxnResponseT_reg 1459838471625885256
 axiom proto.EqualStatus.wp_proof 7395344603139587556
 axiom rand.Float64.wp_proof 770583207606792883
 axiom reflect.New.wp_proof 1999742842505769311
@@ -53,7 +53,7 @@ axiom tracing.Span.AddEvent.wp_proof 5318493879807155960
 axiom tracing.Span.End.wp_proof 859516169053592855
 axiom tracing.Start.wp_proof 15807577336281925412
 axiom wait.Jitter.wp_proof 3651215074107232939
-axiom withVersion.wp_proof 6632362133295678267
+axiom withVersion.wp_proof 2222335334449578799
 opaque Perennial.encoding.json.tokJson
 opaque grpcCliPI
 opaque grpcRepModelOf

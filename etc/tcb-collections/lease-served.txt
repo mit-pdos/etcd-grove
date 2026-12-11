@@ -32,8 +32,8 @@ axiom pbPutRequestT_reg 11690079831687230938
 axiom pbPutResponseT_reg 13553412588752404343
 axiom pbRangeRequestT_reg 15182432202141484587
 axiom pbRangeResponseT_reg 14239445879226828924
-axiom pbTxnRequestT_reg 2726773211776280795
-axiom pbTxnResponseT_reg 12594122138648342470
+axiom pbTxnRequestT_reg 10751193911411234473
+axiom pbTxnResponseT_reg 1459838471625885256
 axiom promSrvMetrics 10664051920430689768
 axiom prometheus.HistogramVec.WithLabelValues.wp_proof 37426796730554770
 axiom proto.EqualStatus.wp_proof 7395344603139587556
@@ -43,10 +43,10 @@ axiom proto.Size.wp_proof 13697686443456930546
 axiom proto.Unmarshal.wp_proof 2059461344003298597
 axiom reflect.DeepEqual.wp_proof_pgidSet 3133743626654489589
 axiom sort.SliceIsSorted.wp_proof 13181045195787828696
-axiom storage.NewBackendQuota.wp_proof 15391543928087053272
+axiom storage.NewBackendQuota.wp_proof 16538304393597004588
 axiom strings.ToLower.wp_proof 16457426576493060671
 axiom traceutil.Tracer.Start.wp_proof 18211994942021592826
-axiom zap.Stack.wp_proof 12502106071609812221
+axiom zap.Stack.wp_proof 17341584060487746617
 opaque apply.backendUnderQuota
 opaque grpcCliPI
 opaque grpcRepModelOf

@@ -12,7 +12,7 @@ roots \b(cache_end_to_end_(client|new)|etcd_cache_served)$
 axiom NewLoggableTxnRequest.wp_proof 5808058595387938442
 axiom RangeRequest.String.wp_proof 1657697191162851352
 axiom addrClaim 10817172934494456732
-axiom context.WithCancelValCtx.wp_proof 15518130639907685318
+axiom context.WithCancelValCtx.wp_proof 5487953390384989526
 axiom context.WithValue.wp_proof 13744561784143388721
 axiom go_humanize.Bytes.wp_proof 14568878074299951299
 axiom grpc.ClientConn.Invoke.wp_proof 16850812393244008285
@@ -27,8 +27,8 @@ axiom pbPutRequestT_reg 11690079831687230938
 axiom pbPutResponseT_reg 13553412588752404343
 axiom pbRangeRequestT_reg 15182432202141484587
 axiom pbRangeResponseT_reg 14239445879226828924
-axiom pbTxnRequestT_reg 2726773211776280795
-axiom pbTxnResponseT_reg 12594122138648342470
+axiom pbTxnRequestT_reg 10751193911411234473
+axiom pbTxnResponseT_reg 1459838471625885256
 axiom promSrvMetrics 10664051920430689768
 axiom prometheus.CounterVec.WithLabelValues.wp_proof 6477393383372360701
 axiom prometheus.HistogramVec.WithLabelValues.wp_proof 37426796730554770
@@ -40,13 +40,13 @@ axiom proto.Unmarshal.wp_proof 2059461344003298597
 axiom rand.Int63n.wp_proof 6826114086289734999
 axiom reflect.DeepEqual.wp_proof_pgidSet 3133743626654489589
 axiom sort.SliceIsSorted.wp_proof 13181045195787828696
-axiom storage.NewBackendQuota.wp_proof 15391543928087053272
+axiom storage.NewBackendQuota.wp_proof 16538304393597004588
 axiom streamKeyFromCtx.wp_proof 6256187275587751740
 axiom strings.ToLower.wp_proof 16457426576493060671
 axiom traceutil.Tracer.Start.wp_proof 18211994942021592826
 axiom v3rpc.pbWatchRequestT_reg 8645142109413682300
 axiom v3rpc.pbWatchResponseT_reg 8155105727938587301
-axiom zap.Stack.wp_proof 12502106071609812221
+axiom zap.Stack.wp_proof 17341584060487746617
 opaque apply.backendUnderQuota
 opaque grpcCliPI
 opaque grpcRepModelOf
