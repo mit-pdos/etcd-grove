@@ -133,6 +133,16 @@ theorem promisesPastUpTo_of_closed (γk : KVNames) (id c : w64) (τn : Rat) :
 
 /-! ### The commit: from the proposal's half to the expiry evidence -/
 
+end srv
+
+/-! The commit's half of the expiry evidence: no lessor assumption (`KVPropOff` uses it at the server's variables). -/
+section srvK
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+
 /-- **§10's recording law** (the ledger of 2026-12-08, (a)): a promise under the claim `c` is witnessed by a
 committed prefix `P` (a lower bound of the requested log) whose latest claim is `c` and at which the lease is live,
 with the log facts `Ok P` the witness carries (step 4 fixes `Ok`: the prefix's grant ids distinct, from
@@ -189,6 +199,16 @@ theorem expiryEvK_of_commit (γk : KVNames) (Ok : List EntryModel → Prop) (id 
     · rcases List.prefix_concat_iff.1 h with h | h
       · subst h; exact hgone _ List.prefix_rfl hP.2.2 hP.2.1
       · exact hle (hP.1 ▸ hmono P h)
+
+end srvK
+
+section srv
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
 
 /-! ### The promotion records (§1.3) -/
 

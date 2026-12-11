@@ -606,7 +606,8 @@ theorem kv_prop_au_expiry_off (γ : ServerRaftNames) (γk : KVNames) (d : List w
     iunfold kvDepHalf at HD
     rw [show kvStateOf (kvModel γk L) (kvLeases γk L) = kvModelSt γk L from rfl]
     -- (#90 S9) the requested log with the entry, for the commit's half of the expiry evidence
-    ihave #Hlb := monoListLbOwn_get γ.raft.log _ (L ++ [e]) $$ HL
+    ihave #Hlb := (show srvRLog (GF := GF) γ (L ++ [e]) ⊢ monoListLbOwn γ.raft.log (L ++ [e]) from
+      monoListLbOwn_get γ.raft.log _ (L ++ [e])) $$ HL
     -- the KV state and the deposits stepped: a skipped revocation, or one of no live lease, keeps them; one of a
     -- live lease fires the lease's deposit, with the credit and the evidence its proposal handed, finished at the
     -- commit (#90 S9, `expiryEvK_of_commit`: the revocation's claim is the log's, the lease gone for good)
@@ -629,8 +630,8 @@ theorem kv_prop_au_expiry_off (γ : ServerRaftNames) (γk : KVNames) (d : List w
           rw [← hst] at h2
           exact h2 hlive
         have hc : kvClaim γk L = rq.leaseRevokeClaim := by
-          by_contra hne
-          exact hns ⟨het, hdata, hidxe, rq, by rw [hed]; exact hdec, hkk, hform.2.1, fun h => hne h.symm⟩
+          exact Classical.byContradiction fun hne =>
+            hns ⟨het, hdata, hidxe, rq, by rw [hed]; exact hdec, hkk, hform.2.1, fun h => hne h.symm⟩
         have hlen : L.length < 2 ^ 64 := by
           have := Hok.2.2.2.2.2.2.2.1.2
           omega

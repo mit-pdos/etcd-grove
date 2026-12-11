@@ -211,7 +211,7 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [ExtSemantics clockExt] [ClockSem
   ihave HGe : iprop(⌜lease.xS3⌝ -∗ promisesPastUpTo ρ.kv lid rq.leaseRevokeClaim) $$ []
   · iintro %hS3
     sorry -- KV-DEP: §10 expiry evidence (S9: `Expired`'s seal → `closeOkK_of_seal` → `promisesPastUpTo_mint`)
-  ihave Hev : revokeEvOwn ρ.kv rq $$ [Hlc2]
+  ihave Hev : revokeEvOwn ρ.kv rq $$ [Hlc2 HGe]
   · iapply (revokeEvOwn_some ρ.kv rq lid hx).2
     iframe Hlc2 HGe
   wp_apply hRR ctx cd tok «$a1_ptr» rq (fun _ _ => iprop(True)) [] rfl

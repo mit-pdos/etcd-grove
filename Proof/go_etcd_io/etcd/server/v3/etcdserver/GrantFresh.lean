@@ -343,6 +343,15 @@ theorem kvOpStep_revoke_out (σ : KVState) (i : w64) (h : i ∈ σ.leases.ids) :
   intro hi
   simp [LeaseTable.ids] at hi
 
+end pure
+
+section defs
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+
 /-- (#90 S9, `expiryEvK_of_commit`'s `hgone`) **A revoked lease is gone for good**: at the revocable mode, a lease of
 the table that the entry `e` revokes is in no later prefix's table whose grant ids are distinct (its grant is in the
 log before `e`, `kvLeases_grant_fresh`, so no later entry grants it again). -/
@@ -355,8 +364,7 @@ theorem kvLeases_revoked_gone (γk : KVNames) (L : List EntryModel) (e : EntryMo
   have hg : lid ∈ logRevGrantIds γk.lm (L ++ [e]) := by
     rw [logRevGrantIds_snoc]
     refine List.mem_append_left _ ?_
-    by_contra hn
-    exact kvLeases_grant_fresh γk L h0 hrev lid hn hlive
+    exact Classical.byContradiction fun hn => kvLeases_grant_fresh γk L h0 hrev lid hn hlive
   have hout : lid ∉ (kvLeases γk (L ++ [e])).ids := by
     have h1 : kvLeases γk (L ++ [e]) = (kvModelSt γk (L ++ [e])).leases := rfl
     rw [h1, hst]
@@ -373,15 +381,6 @@ theorem kvLeases_revoked_gone (γk : KVNames) (L : List EntryModel) (e : EntryMo
   refine kvRaftOfOn_ids_out _ _ lid _ _ ?_ ?_
   · unfold kvLeases kvFold claimMask at hout; exact hout
   · intro h; exact hB (mem_logRevGrantIds_claimMask h)
-
-end pure
-
-section defs
-variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics]
-variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 /-- The log's grant ids are distinct (`kvGrantIds_nodup_of`), the resource kept. -/
 theorem kvGrantIds_nodup (γk : KVNames) (L : List EntryModel) :
