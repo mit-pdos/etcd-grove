@@ -112,6 +112,15 @@ structure WalUI [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] (GF
   `schema/membership.go:171-178`) and the cluster's tie to `be` (`SetBackend`, `:588`), with the backend's exclusive
   rows the server needs, which G2's `dataU.serverRows.law` consumes (`backendU` keeps only the store's crash and
   `Close` pieces, for `dataHandover` and the error arms);
+* `preFinU γd` (I-F, D3-13, lead 2026-12-11): **`Finalize` has not run in this generation**, exclusive and timeless.
+  `alloc` mints it, the member invariant's arm `U` holds it (`memberInvU`'s `FU`), `Create`'s commit hands it to the
+  code (`memberU_createUpd`), and `dataU.Finalize.spec` consumes it; `crashU` takes it from arm `U`. `Finalize` is the
+  first write beyond the pre-`Create` image: Go runs `bootstrap`'s `cluster.Finalize` (`bootstrap.go:126`,
+  `MustCreateBackendBuckets`, `schema/membership.go:171-178`) after `wal.Create` (`bootstrap.go:118`,
+  `bootstrapNewWAL`) and before `NewServer`'s constructors (`NewAuthStore`'s auth revision, `server/auth/store.go:998-1020`,
+  in `NewServer` after `bootstrap` returns); before it the backend holds only `bootstrapBackend`'s meta bucket
+  (`bootstrap.go:322-345`). So while the store holds no `preFinU` back, a crash leaves a pre-`Create` backend
+  (`dataCrashPU`);
 * `cl`: the apply protocol's cluster the store's open is at (its certificate's `bootIcLaw cl`, the rows' `metaTMR cl`;
   data D3-5', lead 2026-12-11): `bootstrapBackend`'s callee needs `srvTermPos` at exactly it;
 * `openCertU γd`: the opener's certificate law at the backend's fresh names (Task 2's Finding 1: `kbIcLaw … KB
@@ -128,6 +137,9 @@ structure DataUI [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] (G
   snapU : GName → Loc → IProp GF
   finU : GName → Loc → Loc → TLink GF → (backend.BNames → IProp GF) → go_etcd_io.etcd.server.v3.config.ServerConfig → IProp GF
   openCertU : GName → IProp GF
+  preFinU : GName → IProp GF
+  /-- `preFinU` is timeless (a ghost token: arm `U` hands it to the code at `Create`'s commit, under no credit). -/
+  preFinU_timeless : ∀ γd, Timeless (preFinU γd)
   cl : Cluster
   M : CoPset
 
@@ -140,6 +152,13 @@ def openStep [GooseExts] (d : DA) : DA :=
   match d.db with
   | .none => { d with db := some ∅ }
   | .some _ => d
+
+/-- **A pre-`Create` backend** (I-F, D3-13; `bootstrap.go:322-345`: `OpenBackend` and `CreateMetaBucket` only): `∅` or
+the meta bucket alone. The text of `bkImage.bkPreImage` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/BootLeft.lean:572`,
+what the low-level `bootstrapBackend.spec`'s first-start arm takes), restated so that the skeleton does not import
+`BootLeft`; the two are equal by `rfl`. -/
+def bkPreImageU [GooseExts] (D : backend.Data) : Prop :=
+  D = ∅ ∨ D = (∅ : backend.Data).insert go_etcd_io.etcd.server.v3.storage.schema.metaName ∅
 
 /-- The opened directory has a backend (what `Create`'s commit needs of the code's pin, `IF_createMOk.law`). -/
 theorem openStep_db [GooseExts] (d : DA) : (openStep d).db ≠ .none := by
@@ -251,13 +270,18 @@ says nothing of its error (Go returns nil at a boot-stage meta, `schema.go:35-43
 not strengthened since `storageVersion`'s writer is behind `monitorStorageVersion`'s axiom); `bootstrap` returns it
 (`bootstrap.go:78-80`), so the walk exits; nothing comes back. Otherwise no error (F3). The store's
 handle comes back as the opened store's `isDataStoreO` (F4, 2026-12-11; batch 3 item 5: the handover at `Start`,
-`ImgR.dataHandover.spec`, takes it with `backendU`). -/
+`ImgR.dataHandover.spec`, takes it with `backendU`). The client's update also says, at its opening, that the backend
+the directory holds is a pre-`Create` image (`bkPreImageU`; I-F, D3-13, lead 2026-12-11): Go calls
+`bootstrapBackend(cfg, false)` only with no WAL (`Exist`'s false, or after `removeBackendDurably` and `Discard`,
+`bootstrap.go:75-96` before `:101`), and while no WAL exists the backend is pre-`Create` (`bootstrap.go:118` before
+every other boot writer); the low-level callee's first-start arm needs it (`BootLeft.lean:343`). -/
 abbrev dataU.bootstrapBackend.spec (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
   ∀ (γd : GName) (ss : Loc) (Q : DA → Unit → IProp GF) (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
       ⌜bootCfgOk cfg⌝ ∗ (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
       ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos D.cl ∗ £ 3 ∗ D.isDataStoreU γd ∗ D.snapU γd ss ∗ D.openCertU γd ∗ Lk.B ∗ (∀ γB : backend.BNames, Ir γB) ∗
-      Fs.osAUncX (L := hG.goose_localGS) (fun d => dataAbsU (GF := GF) γd (1 : Qp).half d)
+      Fs.osAUncX (L := hG.goose_localGS)
+        (fun d => iprop(dataAbsU (GF := GF) γd (1 : Qp).half d ∗ ⌜∀ D0, d.db = some D0 → bkPreImageU D0⌝))
         (fun d _ => dataAbsU (GF := GF) γd (1 : Qp).half (openStep d)) Q D.M }}
     (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #false))
   {{ (bk : Loc) (err : GoInterface), RET (PairV #bk #err);
@@ -313,14 +337,16 @@ buckets in one batch, at consistent index 0, so the payload stays a boot stage (
 given back on both arms (the error arm closes the backend, `bootstrap.go:126-128`); on success, also the cluster's
 rows at the real backend `be` (`bootClusterDone`, `BootParts.lean:463`, from `bootstrapCluster`'s `clusterBuilt`) and
 the buckets' part `finU`. Both arms give the stage `true` (data D3-4: the only first-start error, `ValidateMaxLearnerConfig`, comes after the buckets' commit; Go then only closes the backend). No abstract change (S2: the abstract state is frozen at the open; the commit moves only the
-payload). -/
+payload). It consumes the store's `preFinU γd` (I-F, D3-13: from here on the backend may hold more than the
+pre-`Create` image; `bootstrap.go:126` after `:118`). -/
 abbrev dataU.Finalize.spec (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
   ∀ (U : BootURLs) (c s : Loc) (bc : bootstrappedCluster) (sto : bootstrappedStorage) (bw : bootstrappedWAL)
     (γd : GName) (bkl : Loc) (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
   sto.backend' = bkl → bw.haveWAL' = false → bootGo.membersOk cfg U →
   bootGo.initMapOk U cfg.InitialClusterToken' → bc.nodeID' = bootGo.id cfg U →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
-      c ↦ bc ∗ s ↦ sto ∗ sto.wal' ↦ bw ∗ clusterBuilt bc.cl' U cfg ∗ D.isDataStoreO γd ∗ D.backendU γd bkl Lk Ir cfg false }}
+      c ↦ bc ∗ s ↦ sto ∗ sto.wal' ↦ bw ∗ clusterBuilt bc.cl' U cfg ∗ D.isDataStoreO γd ∗ D.backendU γd bkl Lk Ir cfg false ∗
+      D.preFinU γd }}
     (App (App (Val (c @!! go.GoType.PointerType bootstrappedCluster.ty @!! go!"Finalize")) (Val #cfg)) (Val #s))
   {{ (err : GoInterface), RET #err; c ↦ bc ∗ s ↦ sto ∗ sto.wal' ↦ bw ∗ D.isDataStoreO γd ∗
       ((⌜err ≠ GoInterface.nil⌝ ∗ D.backendU γd bkl Lk Ir cfg true) ∨
@@ -353,6 +379,12 @@ end specs
 is a `bootStage` (K1's `bootStage_img`, with `αd` of the empty backend a boot stage) and an existing one is unchanged. -/
 abbrev IF_open.law [GooseExts] {GF : BundledGFunctors} (K : SkelK GF) : Prop := IF_step.law K openStep
 
+/-- (K1, through the maps) **No WAL: the held backend is a pre-`Create` image** (I-F, D3-13; `bootstrap.go:118` before
+`:126`, reset at `:75-96`): arm `U`'s pure part at `none` gives `bootstrapBackend`'s client fact. K1: `IF`'s `none` arm
+(`preCreate`), with `αw none = none` and `αd`'s `dataOf` taking `preCreate` to `bkPreImageU`. -/
+abbrev IF_preImage.law [GooseExts] {GF : BundledGFunctors} (K : SkelK GF) : Prop :=
+  ∀ C d, K.armU C .none d → ∀ D0, d.db = some D0 → bkPreImageU D0
+
 /-- (K3) **The open's certificate law holds at boot** (I-B, I-F; Task 2's Finding 1, `m1-datau-handoff.md`): every
 commit of the backend `bootstrapBackend` opens is a boot stage, because its consistent index is 0 at boot
 (`bootstrap.go:323`: `cindex.NewConsistentIndex(nil)`; the hooks write no index while it is 0,
@@ -360,6 +392,18 @@ commit of the backend `bootstrapBackend` opens is a boot stage, because its cons
 backend's fresh names. A fact of the server's hooks at boot, not of the data store. -/
 abbrev bootCert.law [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] {GF : BundledGFunctors} (D : DataUI GF) : Prop :=
   ∀ γd, ⊢ D.openCertU γd
+
+/-- (K3, the WAL store's) **An examined, uncreated store is at no WAL** (I-F, D3-13, lead 2026-12-11; `wal/util.go`
+`Exist`, `bootstrap.go:75`: `Exist`'s `false` means no WAL directory, and `isWalStoreU` is what `Exist`'s `false` and
+`Discard`'s success, `unsaved.go:114-117`, give; only `Create`, which takes it, makes the WAL): the client's half of the
+WAL's abstract state agrees with `none`, at the mask `E` (`bootstrapBackend`'s update, inside the member invariant:
+`D.M \ ↑memberUN`). -/
+abbrev walU.isNone.law [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] {GF : BundledGFunctors}
+    [hG : HeapGS HasLC.hasLC GF] (W : WalUI GF) (E : CoPset) : Prop :=
+  ∀ (γw : GName) (w : WalAbs),
+  ⊢ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ W.isWalStoreU γw -∗ walAbsU (GF := GF) γw (1 : Qp).half w ={E}=∗
+    ⌜w = .none⌝ ∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ W.isWalStoreU γw ∗
+    walAbsU (GF := GF) γw (1 : Qp).half w
 
 end Skel
 end etcd_dist

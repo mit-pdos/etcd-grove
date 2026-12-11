@@ -26,7 +26,7 @@ namespace Skel
 
 open Iris Iris.BI go_etcd_io.raft.v3
 open Perennial.EtcdGrove.Robust (WalAbs WalMeta walAbsCrash)
-open Perennial.EtcdGrove.Skel.Model (IF Img bootStage durOut MOk bootStage_img)
+open Perennial.EtcdGrove.Skel.Model (IF Img bootStage preCreate durOut MOk bootStage_img preCreate_bootStage)
 
 section laws
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -62,6 +62,26 @@ theorem skelK_dataCrashP_of (cl : Cluster) {d d' : DA} (hs : d'.snaps = d.snaps)
   · exact .inl (bootStage_dataOf.2 h)
   · exact .inr (durOut_dataAOf.2 ⟨D0, h, rfl⟩)
 
+/-- `dataCrashPU` at `skelK`, unfolded (I-F, D3-13). -/
+theorem skelK_dataCrashPU_iff (cl : Cluster) (d d' : DA) :
+    dataCrashPU (skelK (GF := GF) cl) d d' ↔
+      ((dataAOf d').snaps = (dataAOf d).snaps ∧ (dataAOf d').ren = .none ∧
+        ∀ D, durOut skelP (dataAOf d') D → preCreate skelP D ∨ durOut skelP (dataAOf d) D) := Iff.rfl
+
+/-- **`dataCrashPU` from the real directories** (for the data store's crash before `Finalize`, row D6 split by the
+stage; I-F, D3-13; `tx.go:615-624`, `bootstrap.go:322-345`): the received images kept, no rename, and every backend
+the crash leaves at stored index 0 and a pre-`Create` image (`bkPreImageU`), or held before. -/
+theorem skelK_dataCrashPU_of (cl : Cluster) {d d' : DA} (hs : d'.snaps = d.snaps) (hr : d'.ren = .none)
+    (hb : ∀ D0, (d'.db = .some D0 ∨ d'.pend = .some D0) →
+      (uint.nat (metaIdx D0) = 0 ∧ bkPreImageU D0) ∨ d.db = .some D0 ∨ d.pend = .some D0) :
+    dataCrashPU (skelK (GF := GF) cl) d d' := by
+  apply (skelK_dataCrashPU_iff cl d d').2
+  refine ⟨by funext j; simp [hs], hr, fun D hD => ?_⟩
+  obtain ⟨D0, hD0, rfl⟩ := durOut_dataAOf.1 hD
+  rcases hb D0 hD0 with h | h
+  · exact .inl h
+  · exact .inr (durOut_dataAOf.2 ⟨D0, h, rfl⟩)
+
 /-- **A1, `FreshSpecs.ifFirst`** (I-F; `bootstrap.go:52-76`, a first start's empty directories): arm `U`'s pure part
 at the empty committed log, no WAL and the empty data directory. -/
 theorem skelK_ifFirst (cl : Cluster) : (skelK (GF := GF) cl).armU [] .none DA.fresh := by
@@ -70,10 +90,10 @@ theorem skelK_ifFirst (cl : Cluster) : (skelK (GF := GF) cl).armU [] .none DA.fr
   · rw [dataAOf_fresh]; exact Skel.Model.IF_empty [] _
   · intro j D h; rw [dataAOf_fresh] at h; cases h
 
-/-- I-F at an unborn `walOf w` from a boot stage or a backend I-F already covers. -/
+/-- I-F at an unborn `walOf w` from a pre-`Create` backend or a backend I-F already covers (I-F, D3-13). -/
 theorem IF_unborn_of {C : List LogEntry} {w : WalAbs} {d d' : DA}
     (hw : walOf w = .none ∨ ∃ md, walOf w = .made md [] 0) (hF : IF skelP C (walOf w) (dataAOf d))
-    (hb : ∀ D, durOut skelP (dataAOf d') D → bootStage skelP D ∨ durOut skelP (dataAOf d) D) :
+    (hb : ∀ D, durOut skelP (dataAOf d') D → preCreate skelP D ∨ durOut skelP (dataAOf d) D) :
     IF skelP C (walOf w) (dataAOf d') := by
   rcases hw with h | ⟨md, h⟩
   · rw [h] at hF ⊢
@@ -84,16 +104,17 @@ theorem IF_unborn_of {C : List LogEntry} {w : WalAbs} {d d' : DA}
   · rw [h] at hF ⊢
     intro D hD
     rcases hb D hD with hb | ho
-    · exact bootStage_img C hb
+    · exact bootStage_img C (preCreate_bootStage hb)
     · exact hF D ho
 
 /-- **A2, `IF_crashU.law`** (I-F, I-B; `wal.go:1368`, `tx.go:615-624`): arm `U`'s pure part survives an unborn WAL's
-crash (which is the identity on an unborn WAL: `walOf_crash`, `walAbsCrashG`) beside a boot-stage data crash. -/
+crash (which is the identity on an unborn WAL: `walOf_crash`, `walAbsCrashG`) beside the data's crash before `Finalize`
+(`dataCrashPU`: a pre-`Create` backend; I-F, D3-13). -/
 theorem skelK_IF_crashU (cl : Cluster) : IF_crashU.law (skelK (GF := GF) cl) := by
   intro Cl w w' d d' hU hc hd
   replace hU := (skelK_armU_iff cl Cl w d).1 hU
   apply (skelK_armU_iff cl Cl w' d').2
-  replace hd := (skelK_dataCrashP_iff cl d d').1 hd
+  replace hd := (skelK_dataCrashPU_iff cl d d').1 hd
   obtain ⟨hw, hF, hS, hR⟩ := hU
   obtain ⟨hsn, hren, hheld⟩ := hd
   have hwc := walOf_crash hc
@@ -134,7 +155,7 @@ theorem skelK_IF_createMOk (cl : Cluster) : IF_createMOk.law (skelK (GF := GF) c
   show MOk (P := skelP) C (dataAOf d) [0]
   refine ⟨⟨?_, fun j D h => (hS j D h).1⟩, fun j D h => (hS j D h).2, ?_, ?_, ?_⟩
   · rcases hw with h | ⟨md, h⟩
-    · rw [h] at hF; intro D hD; exact bootStage_img C (hF D hD)
+    · rw [h] at hF; intro D hD; exact bootStage_img C (preCreate_bootStage (hF D hD))
     · rw [h] at hF; exact hF
   · intro h; apply hdb; simpa using h
   · intro j hj; simp at hj; subst hj; exact Skel.Model.dbOK_zero _
@@ -158,15 +179,15 @@ theorem skelK_IF_discard (cl : Cluster) : IF_discard.law (skelK (GF := GF) cl) :
   apply (skelK_armU_iff cl C .none d).2
   obtain ⟨hw, hF, hS, hR⟩ := hU
   refine ⟨.inl rfl, ?_, hS, hR⟩
-  show ∀ D, durOut skelP (dataAOf d) D → bootStage skelP D
+  show ∀ D, durOut skelP (dataAOf d) D → preCreate skelP D
   intro D hD
   exfalso
   rcases hD with h | h
   · simp [hdb] at h
   · simp [hpend] at h
 
-/-- **A7, `IF_open.law`** (I-F, I-B; `bootstrap.go:322-345`): the empty backend `bootstrapBackend` creates is a boot
-stage (stored index 0, `bootStage_dataOf_empty`); an existing one is unchanged. -/
+/-- **A7, `IF_open.law`** (I-F, I-B; `bootstrap.go:322-345`): the empty backend `bootstrapBackend` creates is
+pre-`Create` (stored index 0, `∅`: `preCreate_dataOf_empty`); an existing one is unchanged. -/
 theorem skelK_IF_open (cl : Cluster) : IF_open.law (skelK (GF := GF) cl) := by
   intro C w d hU
   replace hU := (skelK_armU_iff cl C w d).1 hU
@@ -183,8 +204,17 @@ theorem skelK_IF_open (cl : Cluster) : IF_open.law (skelK (GF := GF) cl) := by
     rcases hD with h | h
     · left
       have : D = dataOf ∅ := by simpa using h.symm
-      subst this; exact bootStage_dataOf_empty
+      subst this; exact preCreate_dataOf_empty
     · right; exact .inr h
+
+/-- **A8, `IF_preImage.law`** (I-F, D3-13; `bootstrap.go:118` before `:126`, reset at `:75-96`): at arm `U` with no
+WAL every backend held is pre-`Create` (K1's `IF` at `none`), and through `dataOf` that is `bkPreImageU`
+(`preCreate_dataOf`). -/
+theorem skelK_IF_preImage (cl : Cluster) : IF_preImage.law (skelK (GF := GF) cl) := by
+  intro C d hU D0 hdb
+  replace hU := (skelK_armU_iff cl C .none d).1 hU
+  obtain ⟨-, hF, -, -⟩ := hU
+  exact preCreate_dataOf (hF (dataOf D0) (.inl (by simp [hdb])))
 
 end laws
 
