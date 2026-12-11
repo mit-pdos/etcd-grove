@@ -199,7 +199,7 @@ theorem walTRows_view (a : WalA GF) (γnm γds : GName) (w : WalAbs) (i : Nat) (
     (harm : walTArm w t ic) :
     walTRows a γnm γds w i t ic o ⊢ ∃ (id cid : w64) (σ : StorContents) (d : WalDur),
       (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-       iprop(WalFs.walDiskAtI a.dir i d ∗
+       iprop(walPreOk a ∗ WalFs.walDiskAtI a.dir i d ∗
         ⌜walFilesFactsC id cid σ [] d ∧ d.cut = 0 ∧ d.pur = 0 ∧ walTIds w t id cid⌝ ∗
         (∀ d' : WalDur, WalFs.walDiskAtI a.dir i d' -∗
           ⌜walFilesFactsC id cid σ [] d' ∧ d'.cut = 0 ∧ d'.pur = 0 ∧ walTKeep d d'⌝ -∗
@@ -213,8 +213,10 @@ theorem walTRows_view (a : WalA GF) (γnm γds : GName) (w : WalAbs) (i : Nat) (
       · iexact Hc
       iexact Ht
     unfold walFilesKN
-    icases Hk with ⟨%d, Hd, #Hn, #Hsy, %hf⟩
+    icases Hk with ⟨%d, Hd, #Hn, #Hsy, %hf, #Hpl⟩
     iexists id, cid, σ, d
+    isplitr
+    · iapply walPreOk_of_lone; iexact Hpl
     isplitl [Hd]
     · iexact Hd
     isplitr
@@ -223,7 +225,7 @@ theorem walTRows_view (a : WalA GF) (γnm γds : GName) (w : WalAbs) (i : Nat) (
     isplitl [Hd' Hback]
     · iapply Hback $$ %σ %id %cid [Hd'] %hmd
       iexists d'
-      iframe Hd' Hn Hsy
+      iframe Hd' Hn Hsy Hpl
       ipureintro; exact ⟨hf'.1, hf'.2.1, hf'.2.2.1, hf'.2.2.2.1.trans hf.2.2.2⟩
     isplitl [Hm]
     · iexact Hm
@@ -238,12 +240,13 @@ theorem walTRows_view (a : WalA GF) (γnm γds : GName) (w : WalAbs) (i : Nat) (
     iunfold walUnnP at Hc
     icases Hc with ⟨%hw, Hc⟩
     iunfold walUnnAt at Hc
-    icases Hc with ⟨%d, Hd, %hd⟩
+    icases Hc with ⟨%d, Hd, %hd, #HplC⟩
     obtain ⟨hnd, hnm, hmd⟩ := hd
     obtain ⟨id', cid', hfc, hc, hp⟩ := walFilesFactsC_noSave hnd
     have hfc0 : walFilesFactsC id0 cid0 EtcdGrove.walFresh [] d :=
       walFilesFactsC_reid hfc (hfc.2.2.2.2.2.1.symm.trans hmd)
     iexists id0, cid0, EtcdGrove.walFresh, d
+    iframe HplC
     isplitl [Hd]
     · iexact Hd
     isplitr
@@ -260,7 +263,7 @@ theorem walTRows_view (a : WalA GF) (γnm γds : GName) (w : WalAbs) (i : Nat) (
       · ipureintro; exact hw
       iunfold walUnnAt
       iexists d'
-      iframe Hd'
+      iframe Hd' HplC
       ipureintro
       refine ⟨⟨?_, hc', ?_, ?_, hp'⟩, hn'.trans hnm, hm'.trans hmd⟩
       · rw [hH']; exact hnd.1
@@ -293,7 +296,7 @@ theorem walTRows_unl (a : WalA GF) (γnm γds : GName) (w : WalAbs) (i : Nat) (t
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   unfold walRowUnl
   iintro HT
-  icases walTRows_view a γnm γds w i t ic o harm $$ HT with ⟨%id', %cid', %σ, %d, Hd, %hf, Hback⟩
+  icases walTRows_view a γnm γds w i t ic o harm $$ HT with ⟨%id', %cid', %σ, %d, -, Hd, %hf, Hback⟩
   obtain ⟨hfc, hc, hp, hids'⟩ := hf
   iexists d
   isplitl [Hd]
@@ -321,7 +324,7 @@ theorem walTRows_drop (a : WalA GF) (γnm γds : GName) (w : WalAbs) (i : Nat) (
   rw [hX]
   simp only [List.append_nil]
   iintro HT
-  icases walTRows_view a γnm γds w i t ic o harm $$ HT with ⟨%id', %cid', %σ, %d, Hd, %hf, Hback⟩
+  icases walTRows_view a γnm γds w i t ic o harm $$ HT with ⟨%id', %cid', %σ, %d, -, Hd, %hf, Hback⟩
   obtain ⟨hfc, hc, hp, -⟩ := hf
   have hf' : walFilesFactsC id' cid' σ [] d ∧ d.cut = 0 ∧ d.pur = 0 ∧ walTKeep d d := ⟨hfc, hc, hp, rfl, rfl, rfl, rfl⟩
   iexists d
@@ -349,7 +352,7 @@ theorem walStoreLentF (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (
   iunfold walTWt at Hw
   icases Hw with ⟨Hg, Hp, Hp2, Hk⟩
   imod walStoreF_accW a X (token γtw) γw γk γhw γhw2 γnm γds w (i, [t], true, ic) E hE hfr (by simp)
-    $$ [Hs Hg Hp Hp2 Hk Hnc] with ⟨Hnc, Hc, Hm, HX, Hcl⟩
+    $$ [Hs Hg Hp Hp2 Hk Hnc] with ⟨Hnc, #Hpo, Hc, Hm, HX, Hcl⟩
   · iframe Hs Hg Hp Hp2 Hk Hnc
   imodintro
   isplitl [Hnc]
@@ -399,7 +402,7 @@ theorem walTornAU (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X w)
   iunfold walTWt at Hw
   icases Hw with ⟨Hg, Hp, Hp2, Hk⟩
   imod walStoreF_accW a X (token γtw) γw γk γhw γhw2 γnm γds w (i, [t], true, ic) WalFs.walAuMask
-    walStoreN_sub_walAuMask hfr (by simp) $$ [Hs Hg Hp Hp2 Hk Hnc] with ⟨Hnc, Hc, Hm, HX, Hcl⟩
+    walStoreN_sub_walAuMask hfr (by simp) $$ [Hs Hg Hp Hp2 Hk Hnc] with ⟨Hnc, #Hpo, Hc, Hm, HX, Hcl⟩
   · iframe Hs Hg Hp Hp2 Hk Hnc
   ihave HT : walTRows a γnm γds w i t ic o $$ [Hc Hm]
   · iunfold walTRows
@@ -408,7 +411,7 @@ theorem walTornAU (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X w)
     isplitl [Hm]
     · iexact Hm
     iexact Ht
-  icases walTRows_view a γnm γds w i t ic o harm $$ HT with ⟨%id, %cid, %σ, %d, Hd, %hf, Hback⟩
+  icases walTRows_view a γnm γds w i t ic o harm $$ HT with ⟨%id, %cid, %σ, %d, -, Hd, %hf, Hback⟩
   have hf' : walFilesFactsC id cid σ [] d ∧ d.cut = 0 ∧ d.pur = 0 ∧ walTKeep d d :=
     ⟨hf.1, hf.2.1, hf.2.2.1, rfl, rfl, rfl, rfl⟩
   iapply fupd_mask_intro Iris.Std.LawfulSet.empty_subset
@@ -502,15 +505,15 @@ theorem walTornIds (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X w
       WalFs.walTornI (W := a.W) a.dir i ∗ walTWt γw γk γhw γhw2 w i t ic o ∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ⊢
       |={⊤}=> notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ walTWt γw γk γhw γhw2 w i t ic o ∗
-        ⌜∃ id cid : w64, walTIds w t id cid⌝ := by
+        ⌜∃ id cid : w64, walTIds w t id cid⌝ ∗ walPreOk a := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro ⟨#Hs, #Ht, Hw, Hnc⟩
   iunfold walTWt at Hw
   icases Hw with ⟨Hg, Hp, Hp2, Hk⟩
   imod walStoreF_accW a X (token γtw) γw γk γhw γhw2 γnm γds w (i, [t], true, ic) ⊤
-    (fun _ _ => CoPset.mem_full) hfr (by simp) $$ [Hs Hg Hp Hp2 Hk Hnc] with ⟨Hnc, Hc, Hm, HX, Hcl⟩
+    (fun _ _ => CoPset.mem_full) hfr (by simp) $$ [Hs Hg Hp Hp2 Hk Hnc] with ⟨Hnc, #Hpo, Hc, Hm, HX, Hcl⟩
   · iframe Hs Hg Hp Hp2 Hk Hnc
-  icases walTRows_view a γnm γds w i t ic o harm $$ [Hc Hm] with ⟨%id, %cid, %σ, %d, Hd, %hf, Hback⟩
+  icases walTRows_view a γnm γds w i t ic o harm $$ [Hc Hm] with ⟨%id, %cid, %σ, %d, #Hpl, Hd, %hf, Hback⟩
   · iunfold walTRows
     iframe Hc Hm Ht
   have hk : walFilesFactsC id cid σ [] d ∧ d.cut = 0 ∧ d.pur = 0 ∧ walTKeep d d :=
@@ -524,6 +527,7 @@ theorem walTornIds (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X w
   isplitl [Hg Hp Hp2 Hk]
   · iunfold walTWt
     iframe Hg Hp Hp2 Hk
+  iframe Hpl
   ipureintro; exact ⟨id, cid, hf.2.2.2⟩
 
 /-- **The fresh area's pieces as the lent forms' `walFilesH ∗ walAreaHeld a 1`** (the root's whole call permission

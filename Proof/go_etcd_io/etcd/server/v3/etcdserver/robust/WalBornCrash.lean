@@ -59,7 +59,8 @@ def walHRest (a : WalA GF) (Hc : WalHist) : IProp GF :=
 `walHRest a Hc` (the `walFilesH`, at `Hc = []`). -/
 theorem walRepC_ofK (a : WalA GF) (md : WalMeta) (id cid : w64) (i : Nat) (σ : StorContents) (Hc : WalHist)
     (n : Nat) (hn : n = Hc.length) (hmd : md = walMetaEnc id cid) :
-    walFilesK a id cid i σ Hc false ∗ walFilesH a ⊢ walRepC a (walAbsOfHist md Hc n) ∗ walHRest a Hc := by
+    walFilesK a id cid i σ Hc false ∗ walFilesH a ∗ (⌜Hc ≠ []⌝ ∨ walPreLone a) ⊢
+      walRepC a (walAbsOfHist md Hc n) ∗ walHRest a Hc := by
   subst hn
   rcases Hc with _ | ⟨x, xs⟩
   · have e : walAbsOfHist md ([] : WalHist) ([] : WalHist).length = .made md [] 0 := by
@@ -67,13 +68,15 @@ theorem walRepC_ofK (a : WalA GF) (md : WalMeta) (id cid : w64) (i : Nat) (σ : 
     rw [e]
     unfold walRepC walHRest
     dsimp only
-    iintro ⟨HK, Hh⟩
+    iintro ⟨HK, Hh, Hx⟩
+    icases Hx with (%hne | #Hpl)
+    · exact absurd rfl hne
     isplitl [HK]
     · isplitr
       · ipureintro; rfl
       iright
       iexists i, σ, id, cid
-      iframe HK
+      iframe HK Hpl
       ipureintro; exact hmd
     iright; iexact Hh
   · obtain ⟨c, H, he⟩ := walAbsOfHist_cons md (x :: xs).length (List.cons_ne_nil x xs)
@@ -84,7 +87,7 @@ theorem walRepC_ofK (a : WalA GF) (md : WalMeta) (id cid : w64) (i : Nat) (σ : 
     rw [he]
     unfold walRepC walHRest
     dsimp only
-    iintro ⟨HK, Hh⟩
+    iintro ⟨HK, Hh, -⟩
     isplitl [HK Hh]
     · iexists i, σ, id, cid, (x :: xs)
       iframe HK Hh
@@ -106,8 +109,9 @@ mark `n`; the crash keeps a prefix `j` at least both marks (the store's `m`, raf
 theorem walRepR_born_crash (h : WalH GF) (W' : WalFs.WalGS GF) (md : WalMeta) (m : Nat) (E : CoPset) :
     letI := h.ext; letI := h.semOk; letI := h.has
     WalFs.walCrashWal h.W W' ∗ walLentAt h md m ∗ WalFs.walUnlockedTok (W := W') ∗
-      Fs.osCallPerm (Fs.callKey h.R h.dir) (1 : Qp).half ⊢
-      ∀ (Hs : WalHist) (n : Nat),
+      Fs.osCallPerm (Fs.callKey h.R h.dir) (1 : Qp).half ∗
+      (⌜0 < m⌝ ∨ walPreOk h.toWalA) ⊢
+      ∀ (Hs : WalHist) (n : Nat), ⌜n = 0 → snapLone Hs⌝ -∗
         walHistH h Hs true -∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n) ={E}=∗
           walHistH h Hs true ∗
           ∃ j : Nat, ⌜n ≤ j ∧ j ≤ Hs.length⌝ ∗
@@ -115,10 +119,20 @@ theorem walRepR_born_crash (h : WalH GF) (W' : WalFs.WalGS GF) (md : WalMeta) (m
                 walCommitMono (Hs.take j) ∧ walIdxLe (2 ^ 61 - 1) (Hs.take j)⌝ -∗
               walBornC h W' md m (Hs.take j) := by
   letI := h.ext; letI := h.semOk; letI := h.has
-  iintro ⟨Hcs, Hl, Hu, Hc⟩ %Hs %n HH #Hn
+  iintro ⟨Hcs, Hl, Hu, Hc, Hold⟩ %Hs %n %hsn HH #Hn
   unfold walLentAt
   icases Hl with ⟨#Hm, %hl⟩
   obtain ⟨hmd, id, cid, hid⟩ := hl
+  icases walHistH_preH_crash h W' Hs $$ [Hcs HH] with ⟨Hcs, HH, %H1, #Hp1, Hor⟩
+  · iframe Hcs HH
+  ihave %hH1 : ⌜0 < m ∨ (snapLone Hs → snapLone H1)⌝ $$ [Hor Hold]
+  · icases Hold with (%hm0 | #Hold)
+    · ipureintro; exact Or.inl hm0
+    icases Hor with (%h1 | #Ho)
+    · ipureintro; exact Or.inr h1
+    · icases Ho with ⟨#Ho, #Hst⟩
+      icases walPreOk_old h.toWalA H1 $$ Hold Hst Ho with %h2
+      ipureintro; exact Or.inr (fun _ => h2)
   ihave #Hk : (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc (max n m)) $$ []
   · rcases Nat.le_total n m with hnm | hmn
     · rw [Nat.max_eq_right hnm]; iexact Hm
@@ -138,9 +152,28 @@ theorem walRepR_born_crash (h : WalH GF) (W' : WalFs.WalGS GF) (md : WalMeta) (m
     isplitl [Hu]
     · iexact Hu
     · iexact Hc
-  icases walRepC_ofK { h.toWalA with W := W' } md id cid 0 σ (Hs.take j) (Hs.take j).length rfl hid $$ [Hf Hh]
+  ihave Hpl : ⌜Hs.take j ≠ []⌝ ∨ walPreLone { h.toWalA with W := W' } $$ []
+  · by_cases hj0 : Hs.take j = []
+    · have hs : snapLone Hs := by
+        rcases List.take_eq_nil_iff.1 hj0 with h0 | h0
+        · exact hsn (by omega)
+        · rw [h0]; exact snapLone_nil
+      have hH1' : snapLone H1 := by
+        rcases hH1 with hm0 | hH1
+        · exfalso
+          rcases List.take_eq_nil_iff.1 hj0 with h0 | h0
+          · omega
+          · subst h0; simp at hj; omega
+        · exact hH1 hs
+      iright
+      iunfold walPreLone
+      iexists H1
+      iframe Hp1
+      ipureintro; exact hH1'
+    · ileft; ipureintro; exact hj0
+  icases walRepC_ofK { h.toWalA with W := W' } md id cid 0 σ (Hs.take j) (Hs.take j).length rfl hid $$ [Hf Hh Hpl]
     with ⟨Hr, Hx⟩
-  · iframe Hf Hh
+  · iframe Hf Hh Hpl
   iframe Hr Hx
   ipureintro
   simp only [List.length_take]
@@ -158,11 +191,11 @@ theorem walRepR_born_rnDurK (hR : rnDurK_crash.law (GF := GF)) (γn : SrvRaft) (
       nodeCrashTok γn.cl id νk.x -∗
       (letI := h.ext; letI := h.semOk; letI := h.has
         iprop(WalFs.walCrashWal h.W W' ∗ walLentAt h md m ∗ WalFs.walUnlockedTok (W := W') ∗
-          Fs.osCallPerm (Fs.callKey h.R h.dir) (1 : Qp).half)) ={E}=∗
+          Fs.osCallPerm (Fs.callKey h.R h.dir) (1 : Qp).half ∗
+          (⌜0 < m⌝ ∨ walPreOk h.toWalA))) ={E}=∗
       (∃ (Hc : WalHist) (σ : StorContents), walBornC h W' md m Hc ∗ ⌜walRead Hc = some σ⌝) ∨ rnTakenK νk) := by
   iintro Hinv Hcl Hlc Hcr Htk Hnct Hw
   ihave Hcb := walRepR_born_crash h W' md m (E \ ↑rnDurKN) $$ Hw
-  ihave Hcb := rnDurK_cb_lift (fun Hs n => n = 0 → snapLone Hs) _ $$ Hcb
   imod hR γn id νk h E (fun Hc _ => walBornC h W' md m Hc) hE1 hE2 $$ Hinv Hcl Hlc Hcr Htk Hnct Hcb with
     (⟨%S, %σ, %l, %Hc, HΦ, -, -, %hp, -, -, -, -⟩ | Ht)
   · imodintro
@@ -204,6 +237,10 @@ theorem walClosed_crash_core (a : WalA GF) (W' : WalFs.WalGS GF) (iw : Nat) (Hs 
     · have hfc' : walFilesFactsC ic.1 ic.2 σ (walRestartHist Hs) d := hfc
       show walOkFrom Hs.length (walRestartHist Hs)
       exact walOkFrom_restartHist (by rw [hfc'.2.1]; rfl) hfc'.2.2.1 hfc'.2.2.2.1 hfc'.2.2.2.2.1
+  have hHs : Hs ≠ [] := by
+    rintro rfl
+    have e0 : walRestartHist ([] : WalHist) = [] := by simp [walRestartHist, walNeedsDrop, walNeedsDropFrom]
+    cases dr <;> simp [e0, walReadsOf] at hab
   generalize (if dr then walRestartHist Hs else Hs) = Hd at hfc hok hab
   have hdl : (walSrvHist d.H).length = d.H.length := by simp [walSrvHist]
   icases walFilesK_crash a W' iw d Hs.length ic.1 ic.2 hfc.2.2.2.2.2.1 hfc.2.2.2.2.2.2.1
@@ -226,9 +263,16 @@ theorem walClosed_crash_core (a : WalA GF) (W' : WalFs.WalGS GF) (iw : Nat) (Hs 
     isplitl [Hu]
     · iexact Hu
     · iexact Hc
+  have hne : (walSrvHist d.H).take j ≠ [] := by
+    intro h0
+    rcases List.take_eq_nil_iff.1 h0 with h0 | h0
+    · have : Hs.length ≠ 0 := fun h0 => hHs (List.eq_nil_of_length_eq_zero h0)
+      omega
+    · rw [h0] at hab; simp [walReadsOf] at hab
   icases walRepC_ofK { a with W := W' } md ic.1 ic.2 0 σ' ((walSrvHist d.H).take j) j hlenj hmd $$ [Hf Hh]
     with ⟨Hr, -⟩
   · iframe Hf Hh
+    ileft; ipureintro; exact hne
   iexact Hr
 
 /-- **The closed arm's crash, given the crash view** (the closed arm's area crash token is dropped: the caller made

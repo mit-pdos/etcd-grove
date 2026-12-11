@@ -84,7 +84,7 @@ theorem compCrash_dataLeftF (L L' : GooseLocalGS GF) (h : WalH GF) (hext : h.ext
         Perennial.EtcdGrove.Robust.dataIdle L' c cl born d' ∗
         Perennial.EtcdGrove.Robust.dataCarryAt L' c cl g ph born d' ∗
         (if born then iprop(True) else compDdRow L' h c.dd) ∗
-        Fs.osSharedInv (L := atCtx L') c.R ∗
+        Fs.osSharedInv (L := atCtx L') c.R ∗ Fs.osAboveInv (L := atCtx L') ∗
         Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) D2 true V' := by
   iintro Hk Hrw #Hcr #Hos Hrest Hc1 Hc2 Hc3 #HH Hb Hun
   ihave %hjd := dataBodyAt_rootF L c cl g d ph hph $$ Hb
@@ -99,7 +99,7 @@ theorem compCrash_dataLeftF (L L' : GooseLocalGS GF) (h : WalH GF) (hext : h.ext
   imod memberCrash.memberWal_crashBoot L L'
       ⟨⟨ext, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, r, dir, fits, covP⟩, inj, w, γ, md, γh⟩ Q hQ V' []
       (by simp) hr hrb henc ⊤ (by simp) (by simp) $$ [Hwi Hwt] Hcr Hos Hrest
-    with ⟨%W', %D', Hcw, Hu, Hct', #Hok', Hres, -, Hall, #Hsh', -, Hperms, %hp, Hrest⟩
+    with ⟨%W', %D', Hcw, Hu, Hct', #Hok', Hres, -, Hall, #Hsh', #Hab', Hperms, %hp, Hrest⟩
   · iunfold srvWalKeep
     isplitl [Hwi]; · iexact Hwi
     isplitl [Hwt]; · iexact Hwt
@@ -206,6 +206,7 @@ theorem compCrash_dataLeftF (L L' : GooseLocalGS GF) (h : WalH GF) (hext : h.ext
           isplitl [Hpd]; · iexact Hpd
           iright; iexists js; iexact Hsp
     isplitr; · iexact Hshc
+    isplitr; · iexact Hab'
     iexact Hrest
   · ihave Hsn : Perennial.EtcdGrove.Robust.dataSnapNew L' c V' $$ []
     · simp only [Perennial.EtcdGrove.Robust.dataSnapNew]
@@ -241,6 +242,7 @@ theorem compCrash_dataLeftF (L L' : GooseLocalGS GF) (h : WalH GF) (hext : h.ext
         isplitl [Hpd]; · iexact Hpd
         ileft; iexact Hcd
     isplitr; · iexact Hshc
+    isplitr; · iexact Hab'
     iexact Hrest
 
 /-- **`compCrash_dataLeftF` past the backend's move** (`.moved`, and any phase with the durable spine): the spine
@@ -277,7 +279,7 @@ theorem compCrash_dataLeftM (L L' : GooseLocalGS GF) (h : WalH GF) (hext : h.ext
         Perennial.EtcdGrove.Robust.dataIdle L' c cl born d' ∗
         Perennial.EtcdGrove.Robust.dataCarryAt L' c cl g ph born d' ∗
         (if born then iprop(True) else compDdRow L' h c.dd) ∗
-        Fs.osSharedInv (L := atCtx L') c.R ∗
+        Fs.osSharedInv (L := atCtx L') c.R ∗ Fs.osAboveInv (L := atCtx L') ∗
         Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) D2 true V' := by
   have hpm : ph.preMove = false := by cases ph <;> simp [DataPh.preMove] at hph ⊢
   obtain ⟨cx, hcx⟩ := id hfs
@@ -317,7 +319,7 @@ theorem compCrash_dataLeftM (L L' : GooseLocalGS GF) (h : WalH GF) (hext : h.ext
   imod memberCrash.memberWal_crashBoot L L'
       ⟨⟨ext, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, r, dir, fits, covP⟩, inj, w, γ, md, γh⟩ Q hQ V' []
       (by simp) hr hrb henc ⊤ (by simp) (by simp) $$ [Hwi Hwt] Hcr Hos Hrest
-    with ⟨%W', %D', Hcw, Hu, Hct', #Hok', Hres, -, Hall, #Hsh', -, Hperms, %hp, Hrest⟩
+    with ⟨%W', %D', Hcw, Hu, Hct', #Hok', Hres, -, Hall, #Hsh', #Hab', Hperms, %hp, Hrest⟩
   · iunfold srvWalKeep
     isplitl [Hwi]; · iexact Hwi
     isplitl [Hwt]; · iexact Hwt
@@ -421,6 +423,7 @@ theorem compCrash_dataLeftM (L L' : GooseLocalGS GF) (h : WalH GF) (hext : h.ext
         isplitl [Hpd]; · iexact Hpd
         iright; iexists js; iexact Hsp
   isplitr; · iexact Hshc
+  isplitr; · iexact Hab'
   iexact Hrest
 
 end left

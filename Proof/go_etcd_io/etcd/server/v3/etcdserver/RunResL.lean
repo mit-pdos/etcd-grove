@@ -164,6 +164,23 @@ named on #92; see the file header): `specSnapL` at `some L`. -/
 abbrev EtcdServer.applyAll.specSnapCrash (L : SrvLent GF) : Prop :=
   EtcdServer.applyAll.specSnapL (GF := GF) (hG := hG) (some L)
 
+/-- (P17 merge) `srvSnapDisk_of_RO` at the start mode's bundle (`srvSnapROLent`): the disk side reads only the storage
+row, which `srvSnapROL` keeps at any removal fact. -/
+theorem srvSnapDisk_of_ROLent (lent : Option (SrvLent GF)) (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames)
+    (γm : GName) (Er : RNEnv GF) (γn : RNNames GF) :
+    srvSnapROLent (GF := GF) lent s ci E γr γm ∗ isRaftNode Er γn (srvRAddr s) ⊢ srvSnapDisk s γr := by
+  cases lent with
+  | none => exact srvSnapDisk_of_RO s ci E γr γm Er γn
+  | some L =>
+    unfold srvSnapROLent
+    iintro ⟨#Hro, #Hrn⟩
+    iunfold srvSnapROL at Hro
+    icases Hro with ⟨%cfg, %ss, %hk, %lgh, %stp, %γd, %idm, %al, %ast, %lp, %cl, %ps, %dir, %d, %Hp,
+      #HL, #Hzl, #HD, #HF, #HFg, #Hvo, #HQ, #HW, #HSs, #HSi, #HH, #HHi, #HSt, -⟩
+    iunfold srvSnapDisk
+    iexists stp
+    iframe HSt
+
 end defs
 
 end EtcdGrove

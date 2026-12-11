@@ -138,12 +138,131 @@ theorem walFilesRC_walFilesR (a : WalA GF) (id cid : w64) (σ : StorContents) (H
   · ipureintro; exact hf
   iapply WalFs.walCleanI_not_torn $$ Hcl
 
+namespace Robust
+
+/-- (#92 D22 part 3, item 6) **The generation's pre-crash history of the WAL directory holds at most a lone snapshot
+record** (persistent): what area D's files carry (`walRepC`'s `[]` arm 2), for `tornLawF.law`'s `walPreH a.dir H0` and
+`snapLone H0` premises. A repeated crash of area D carries it (`walFilesK_nil_crash_pre`); a pending birth's crash at the
+kept prefix `[]` makes it (`walHistH_preH_crash`). -/
+def walPreLone (a : WalA GF) : IProp GF :=
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iprop(∃ H0, WalFs.walPreH a.dir H0 ∗ ⌜snapLone H0⌝)
+
+instance walPreLone_persistent (a : WalA GF) : Persistent (walPreLone a) := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  unfold walPreLone; infer_instance
+
+instance walPreLone_timeless (a : WalA GF) : Timeless (walPreLone a) := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  unfold walPreLone; infer_instance
+
+/-- (#92 D22 part 3, item 6, A1) **The fresh store's fact of the generation's pre-crash history**: the element for the
+WAL directory is a lone snapshot at most (`walPreLone`), or no WAL was there at the generation's start
+(`walPreNew`, so every element is `[]`). Either way an old generation's start entry for the directory is a lone
+snapshot at most (`walPreOk_old`, `robust/WalStoreCrash.lean`), what a crash of a WAL born this generation needs (`walRepR_born_crash`). -/
+def walPreOk (a : WalA GF) : IProp GF :=
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iprop(walPreLone a ∨ WalFs.walPreNew a.dir)
+
+instance walPreOk_persistent (a : WalA GF) : Persistent (walPreOk a) := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  unfold walPreOk; infer_instance
+
+instance walPreOk_timeless (a : WalA GF) : Timeless (walPreOk a) := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  unfold walPreOk; infer_instance
+
+theorem walPreOk_of_lone (a : WalA GF) : walPreLone a ⊢ walPreOk a := by
+  unfold walPreOk; iintro H; ileft; iexact H
+
+/-- (#92 D22 part 3, item 6, A1) An old generation's start entry for the directory, under `walPreOk`, is a lone
+snapshot at most. -/
+theorem walPreOk_old (a : WalA GF) (H1 : List (WalOpG WalEnt)) :
+    walPreOk a ⊢ (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+      iprop(WalFs.walPreStartIn a.dir H1 -∗ WalFs.walPreH a.dir H1 -∗ ⌜snapLone H1⌝)) := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  unfold walPreOk walPreLone
+  iintro (⟨%H0, #Hp0, %hH0⟩ | #Hnew) #Hst #Hp1
+  · icases WalFs.walPreH_agree a.dir H1 H0 $$ Hp1 Hp0 with %e
+    ipureintro; rw [e]; exact hH0
+  · iexfalso; iapply WalFs.walPreNew_startIn a.dir H1 $$ Hnew Hst
+
+/-- (#92 D22 part 3, item 6, A1 step 5) **`walPreOk` crosses a crash**, from the WAL's fragment at the crash, whose
+history (if any) is a lone snapshot at most: the WAL absent or dropped gives `walPreNew` at the new generation; kept,
+the new element is its history, `[]`, or the old generation's start entry, lone by `walPreOk_old`. -/
+theorem walPreOk_crash (a : WalA GF) (W' : WalFs.WalGS GF) (i : Nat) (o : Option WalDur)
+    (ho : ∀ d, o = some d → snapLone d.H) :
+    (letI := a.ext; letI := a.semOk; letI := a.has
+     iprop(WalFs.walCrashWal a.W W' ∗ WalFs.walDirIsI (W := a.W) a.dir i o)) ∗ walPreOk a ⊢
+      (letI := a.ext; letI := a.semOk; letI := a.has
+       iprop(WalFs.walCrashWal a.W W' ∗ WalFs.walDirIsI (W := a.W) a.dir i o)) ∗ walPreOk { a with W := W' } := by
+  letI := a.ext; letI := a.semOk; letI := a.has
+  iintro ⟨⟨Hcs, Hd⟩, #Hpo⟩
+  icases WalFs.walDirIs_crash_preS a.W W' a.dir i o $$ Hcs Hd with
+    ⟨Hcs, Hd, (#Hnew | ⟨%d, %H0, %hod, #Hh, Ho⟩)⟩
+  · iframe Hcs Hd
+    unfold walPreOk; iright; iexact Hnew
+  ihave %hH0 : ⌜snapLone H0⌝ $$ [Ho]
+  · icases Ho with (%he | ⟨#Hold, #Hst⟩)
+    · ipureintro
+      rcases he with rfl | rfl
+      · exact ho d hod
+      · exact snapLone_nil
+    · icases walPreOk_old a H0 $$ Hpo Hst Hold with %h2
+      ipureintro; exact h2
+  iframe Hcs Hd
+  unfold walPreOk walPreLone; ileft
+  iexists H0; iframe Hh; ipureintro; exact hH0
+
+/-- `walPreOk_crash` at a WAL of the durable state `d` (`walDiskAtI`). -/
+theorem walPreOk_crashD (a : WalA GF) (W' : WalFs.WalGS GF) (i : Nat) (d : WalDur) (hd : snapLone d.H) :
+    (letI := a.ext; letI := a.semOk; letI := a.has
+     iprop(WalFs.walCrashWal a.W W' ∗ WalFs.walDiskAtI (W := a.W) a.dir i d)) ∗ walPreOk a ⊢
+      (letI := a.ext; letI := a.semOk; letI := a.has
+       iprop(WalFs.walCrashWal a.W W' ∗ WalFs.walDiskAtI (W := a.W) a.dir i d)) ∗ walPreOk { a with W := W' } := by
+  letI := a.ext; letI := a.semOk; letI := a.has
+  iintro ⟨⟨Hcs, Hd⟩, #Hpo⟩
+  iunfold WalFs.walDiskAtI at Hd
+  icases walPreOk_crash a W' i (some d) (fun d' h => by cases h; exact hd) $$ [Hcs Hd] with ⟨⟨Hcs, Hd⟩, #Hpo'⟩
+  · iframe Hcs Hd Hpo
+  iframe Hcs Hpo'
+  iunfold WalFs.walDiskAtI; iexact Hd
+
+/-- (#92 D22 part 3, item 6, A1) `walPreLone` at the new generation from its start entry `H1` for the directory: lone,
+or the old generation's start entry (lone by `walPreOk_old`). -/
+theorem walPreLone_of_entry (a : WalA GF) (W' : WalFs.WalGS GF) (H1 : List (WalOpG WalEnt)) :
+    (letI := a.ext; letI := a.semOk; letI := a.has
+     iprop(WalFs.walPreH (W := W') a.dir H1 ∗
+      (⌜snapLone H1⌝ ∨ (WalFs.walPreH (W := a.W) a.dir H1 ∗ WalFs.walPreStartIn (W := a.W) a.dir H1)))) ∗
+      walPreOk a ⊢ walPreLone { a with W := W' } := by
+  letI := a.ext; letI := a.semOk; letI := a.has
+  iintro ⟨⟨#Hp1, Ho⟩, #Hpo⟩
+  ihave %hH1 : ⌜snapLone H1⌝ $$ [Ho]
+  · icases Ho with (%h1 | ⟨#Hold, #Hst⟩)
+    · ipureintro; exact h1
+    · iapply walPreOk_old a H1 $$ Hpo Hst Hold
+  unfold walPreLone
+  iexists H1; iframe Hp1; ipureintro; exact hH1
+
+/-- `walPreLone_of_entry` as `walPreOk`. -/
+theorem walPreOk_of_entry (a : WalA GF) (W' : WalFs.WalGS GF) (H1 : List (WalOpG WalEnt)) :
+    (letI := a.ext; letI := a.semOk; letI := a.has
+     iprop(WalFs.walPreH (W := W') a.dir H1 ∗
+      (⌜snapLone H1⌝ ∨ (WalFs.walPreH (W := a.W) a.dir H1 ∗ WalFs.walPreStartIn (W := a.W) a.dir H1)))) ∗
+      walPreOk a ⊢ walPreOk { a with W := W' } := by
+  iintro H
+  iapply walPreOk_of_lone
+  iapply walPreLone_of_entry a W' H1 $$ H
+
+end Robust
+
 /-- **The WAL area `a`, whose WAL directory is `dir`, holding a blank WAL** (case (B)): `walAreaFreshA`'s facts and
 resources but `walAbsent`, with half of the root's call permission, and the files of a closed WAL whose history is
 `Create`'s (`[]`: no `Save`, no `SaveSnapshot`, no drop record), nothing purged and its incarnation clean
 (`walFilesRC` at `walFresh`; `hNT`, 2026-12-05: was `walFilesR`'s never-torn wand, which the token gives,
 `walFilesRC_walFilesR`), any member and cluster in its metadata; and the generation's crash token (`walCrashTok`, which
-`bootOk`'s new WAL carries, T1). (C-I3's `walAreaUnsaved` restated over the history, as its docstring asks, and
+`bootOk`'s new WAL carries, T1); (#92 D22 part 3, item 6, A1, 2026-12-11) the generation's start fact of the WAL
+directory (`Robust.walPreOk`). (C-I3's `walAreaUnsaved` restated over the history, as its docstring asks, and
 narrowed to what a crash inside `NewServer` leaves: a torn first `Save` is not in it.) -/
 def walAreaBlankA (a : WalA GF) (dir : GoString) : IProp GF :=
   iprop(⌜a.dir = dir ∧ WalFs.InArea a.r a.dir go!"wal" ∧ cleanAbsPath a.r ∧ a.Sio.path a.dir⌝ ∗
@@ -151,11 +270,12 @@ def walAreaBlankA (a : WalA GF) (dir : GoString) : IProp GF :=
      iprop(WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r ∗ WalFs.dirDurable a.r ∗
       Fs.osPathS a.R a.r (DFrac.own 1) a.jr ∗ WalFs.walAreaRes a.jr ∗
       Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half ∗ WalFs.walCrashTok)) ∗
-    ∃ (id cid : w64), walFilesRC a id cid walFresh [])
+    (∃ (id cid : w64), walFilesRC a id cid walFresh []) ∗ Robust.walPreOk a)
 
 /-- **The WAL area `a`, whose WAL directory is `dir`, holding a blank WAL whose name may not be durable** (case (C);
 B4 S17, 2026-12-04, Frans 2026-12-04, Upamanyu #50 7416967665, conditional; `notes/etcd-crash-b4-trusted.md` §2.1): `walAreaBlankA`'s
-text with `walFilesRC`'s parts but `WalFs.walNamed a.dir i` (`hNT`, 2026-12-05: the clean token in place of the wand). What a crash in `wal.Create`'s window between its rename
+text with `walFilesRC`'s parts but `WalFs.walNamed a.dir i` (`hNT`, 2026-12-05: the clean token in place of the wand), and
+(#92 D22 part 3, item 6, A1, 2026-12-11) the generation's start fact `Robust.walPreOk`. What a crash in `wal.Create`'s window between its rename
 and the parent's fsync leaves (AbsDisk's `walCrash` keeps `named = false`), and `Create`'s error-after-rename arm
 (`cleanupWAL`): the WAL may be at `dir`, or moved aside, so `wal.Exist` may answer either way. -/
 def walAreaUnnamedA (a : WalA GF) (dir : GoString) : IProp GF :=
@@ -164,11 +284,12 @@ def walAreaUnnamedA (a : WalA GF) (dir : GoString) : IProp GF :=
      iprop(WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r ∗ WalFs.dirDurable a.r ∗
       Fs.osPathS a.R a.r (DFrac.own 1) a.jr ∗ WalFs.walAreaRes a.jr ∗
       Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half ∗ WalFs.walCrashTok)) ∗
-    ∃ (id cid : w64),
+    (∃ (id cid : w64),
       (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
        iprop(∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI a.dir i d ∗
         WalFs.walUnlockedTok ∗ Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ∗
-        ⌜walFilesFactsC id cid walFresh [] d ∧ d.cut = 0 ∧ d.pur = 0⌝ ∗ WalFs.walCleanI a.dir i)))
+        ⌜walFilesFactsC id cid walFresh [] d ∧ d.cut = 0 ∧ d.pur = 0⌝ ∗ WalFs.walCleanI a.dir i))) ∗
+    Robust.walPreOk a)
 
 /-- **A blank WAL's files without their disk fragment** (B4 S4, 2026-12-04): `walFilesRC` (`hNT`, 2026-12-05; was
 `walFilesR`) but `walDiskAtI a.dir i d`,

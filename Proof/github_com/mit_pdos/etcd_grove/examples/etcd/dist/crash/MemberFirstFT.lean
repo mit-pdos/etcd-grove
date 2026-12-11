@@ -95,19 +95,26 @@ theorem walRow_fresh_crash (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : 
     letI := srvStor (GF := GF) γn; letI := h.ext; letI := h.semOk; letI := h.has;
     ⊢ WalFs.walCrashWal h.W W' -∗
       (rnDurInvK γn id νk h ∗ £ 1 ∗ crashed ∗ token νk.tk ∗ token νk.ν.stop ∗ rnWalViewKF νk rnViewK0 true ∗
-        WalFs.dirDurable (W := h.W) h.r ∗ WalFs.walCleanI (W := h.W) h.dir h.γ.inc) ={⊤}=∗
+        WalFs.dirDurable (W := h.W) h.r ∗ WalFs.walCleanI (W := h.W) h.dir h.γ.inc ∗ Robust.walPreOk h.toWalA) ={⊤}=∗
       WalFs.dirDurable (W := W') h.r ∗ walRowLeft h W' true ∗ raftState γn.cl id RaftState.init := by
   letI := srvStor (GF := GF) γn; letI := h.ext; letI := h.semOk; letI := h.has
-  iintro Hcs ⟨#Hinv, Hlc, #Hcr, Htk, Hst, Hvw, #Hd0, #Hcl⟩
+  iintro Hcs ⟨#Hinv, Hlc, #Hcr, Htk, Hst, Hvw, #Hd0, #Hcl, #Hpo⟩
   icases WalFs.dirDurable_crash_keep h.W W' h.r $$ Hcs Hd0 with ⟨Hcs, #Hdur⟩
   imod rnDurK_crash_fresh γn id νk h ⊤ CoPset.subseteq_top
       iprop(walRowLeft h W' true) $$ Hinv Hlc Hcr Htk Hst Hvw [Hcs] with ⟨HrS, Hrow⟩
   · iintro Hr
+    icases walHistH_nil_preH_crash h W' $$ [Hcs Hr] with ⟨Hcs, Hr, %H1, #Hp1, Ho⟩
+    · iframe Hcs Hr
+    icases Robust.walPreOk_of_entry h.toWalA W' H1 $$ [Ho] with #Hpo'
+    · iframe Hpo; isplitr [Ho]
+      · iexact Hp1
+      iexact Ho
     icases walHistH_crash_blank_clean h W' $$ [Hcs Hr] with ⟨Hr, ⟨%d', Hd, %hd, #Hn, #Hcl'⟩⟩
     · iframe Hcs Hr Hcl
     imodintro
     iframe Hr
     iunfold walRowLeft
+    iframe Hpo'
     iright
     iexists d'
     iframe Hd Hcl'
@@ -164,7 +171,7 @@ theorem memberFirstCrashFTP_law_holds (C : etcd_dist.MemberCl)
   simp only at hγ hdir hmd hkjd hr
   subst hγ
   iunfold srvFirstPend at Hpend
-  icases Hpend with ⟨-, Hvw, Hγd, Hdk, #Hd0, #Hwc, %hp⟩
+  icases Hpend with ⟨-, Hvw, Hγd, Hdk, #Hd0, #Hwc, #Hpo, %hp⟩
   obtain ⟨hin, hcl, hsio, -⟩ := hp
   iunfold srvDurKeep at Hdur
   icases Hdur with ⟨#Hinv, Htk, Htok, Hst⟩
@@ -216,7 +223,7 @@ theorem memberFirstCrashFTP_law_holds (C : etcd_dist.MemberCl)
     (fun W' => walRow_fresh_crash (hG := hG) _ id νk _ W' cid hmd)
     $$ Hwk [Hinv Hlc2 Htk Hst Hvw] Hdk [Hdbl] Hcr Hosi Hrest
     with ⟨%D1, Hareas, -, -, -, -, -, -, HrS⟩
-  · iframe Hinv Hlc2 Hcr Htk Hst Hvw Hd0 Hwc
+  · iframe Hinv Hlc2 Hcr Htk Hst Hvw Hd0 Hwc Hpo
   · iframe Hdbl; ipureintro; exact ⟨hkjd, hw, hdb⟩
   -- the member's facts
   iunfold memberSlotIds at Hids

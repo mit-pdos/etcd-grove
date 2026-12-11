@@ -173,7 +173,7 @@ theorem srvKeepFirst_createEnd (γ : SrvRaft) (id : w64) (dd : GoString) (γd : 
   · -- `blank = true`: the row's opened WAL excludes the fresh disk
     iunfold walNoSaveR at Hrow
     simp only [Bool.and_self, ↓reduceIte]
-    icases Hrow with ⟨-, Hf1⟩
+    icases Hrow with ⟨-, -, Hf1⟩
     iunfold walNoSaveF1 at Hf1
     icases Hf1 with ⟨>Hwh0, -, -⟩
     iexfalso
@@ -181,7 +181,7 @@ theorem srvKeepFirst_createEnd (γ : SrvRaft) (id : w64) (dd : GoString) (γd : 
   -- `blank = false`: the row is lent, at `γl`
   iunfold walNoSaveR at Hrow
   simp only [Bool.and_false, Bool.false_eq_true, ite_false]
-  icases Hrow with ⟨Hdd, Hrow⟩
+  icases Hrow with ⟨Hdd, Hpo, Hrow⟩
   icases Hrow with (Hown | Hlent)
   · imod later_exists_except0 $$ Hown with ⟨%i1, Hown⟩
     imod later_exists_except0 $$ Hown with ⟨%o1, Hown⟩
@@ -216,7 +216,7 @@ theorem srvKeepFirst_createEnd (γ : SrvRaft) (id : w64) (dd : GoString) (γd : 
       iunfold WalFs.walDiskAtI at Hd
       iframe Hd Hcln
       ipureintro; exact hd
-    imod Hcl $$ [Hlc Hph' Hwk Hrs Htok Hγd Hsp HKb Htie Hdk Hdd Hw1 Ht1 Hrinv] with -
+    imod Hcl $$ [Hlc Hph' Hwk Hrs Htok Hγd Hsp HKb Htie Hdk Hdd Hpo Hw1 Ht1 Hrinv] with -
     · inext
       iunfold srvKeepBody
       unfold srvKeepPh
@@ -231,13 +231,13 @@ theorem srvKeepFirst_createEnd (γ : SrvRaft) (id : w64) (dd : GoString) (γd : 
       isplitr
       · ipureintro; exact Hp
       iframe Hwk
-      isplitl [Hdd Hw1 Ht1 Hrinv]
+      isplitl [Hdd Hpo Hw1 Ht1 Hrinv]
       · iexists γw'
         isplitr
         · ipureintro; exact Hγw'
         iunfold walNoSaveR
         simp only [Bool.and_false, Bool.false_eq_true, ite_false]
-        iframe Hdd
+        iframe Hdd Hpo
         iright
         isplitr
         · ipureintro; trivial
@@ -270,7 +270,7 @@ theorem srvKeepFirst_createEnd (γ : SrvRaft) (id : w64) (dd : GoString) (γd : 
       k0.γc (none : Option SrvOpenKeyT) $$ Hpend with Hpend
     imod dghostVar_persist k0.γc 1 _ $$ Hpend with #Hshot
     have hk0a : (⟨ah, inj', w', γ', md', γh'⟩ : WalH GF).toWalA = k0.h.toWalA := by rw [hk0h]
-    imod Hcl $$ [Hlc Hph' Hwk Hrs Htok Hγd Hsp HKb Hdk Hdd Hwh] with -
+    imod Hcl $$ [Hlc Hph' Hwk Hrs Htok Hγd Hsp HKb Hdk Hdd Hpo Hwh] with -
     · inext
       iunfold srvKeepBody
       unfold srvKeepPh
@@ -286,13 +286,13 @@ theorem srvKeepFirst_createEnd (γ : SrvRaft) (id : w64) (dd : GoString) (γd : 
       isplitl [Hwk]
       · rw [show srvWalKeep (⟨ah, inj', w', γ', md', γh'⟩ : WalH GF) = srvWalKeep ⟨ah, injh, wh, γhh, mdh, γhhh⟩ from rfl]
         iexact Hwk
-      isplitl [Hdd Hwh]
+      isplitl [Hdd Hpo Hwh]
       · iexists γw'
         isplitr
         · ipureintro; exact Hγw'
         iunfold walNoSaveR
         simp only [Bool.and_self, ↓reduceIte]
-        iframe Hdd
+        iframe Hdd Hpo
         iunfold walNoSaveF1
         iframe Hwh Hcln
         ipureintro; exact ⟨rfl, id, cid, hmd⟩

@@ -471,6 +471,8 @@ instance walLentAt_timeless (h : WalH GF) (md : WalMeta) (m : Nat) : Timeless (w
   (`walNoSaveF1 h true`), with the metadata `md`; or (walarm, `wal.Create`'s store step, approved by H7 2026-12-09)
   open as `h` with its history lent (`walLentAt h md 0`): from `Create` on, the opened WAL's history `walHistH h [] true`
   is the client's (B3's lent history, raft's durability invariant), as the born arm's below;
+  (#92 D22 part 3, item 6, A1 step 5) with the generation's start fact of the WAL directory (`walPreOk`), which a crash
+  of the opened WAL at the empty history needs (`compCreatedRow_crash`);
 - `made md H m`, `H` non-empty, the abstract history `H` that of a WAL history `Hs` (`H = walReadsOf Hs`, finding B),
   with a server's metadata `md`:
   - open, lent (`walLentAt`, decision (c)): the history is the client's; the store keeps the synced mark `m` and the
@@ -483,7 +485,8 @@ instance walLentAt_timeless (h : WalH GF) (md : WalMeta) (m : Nat) : Timeless (w
 def walRep (h : WalH GF) : WalAbs → IProp GF
   | .none => iprop(∃ (i : Nat) (o : Option WalDur), walNoSaveF0I h false i o)
   | .made md [] m =>
-      iprop(⌜m = 0⌝ ∗ ((∃ (i : Nat) (d : WalDur), walNoSaveF0I h true i (some d) ∗ ⌜d.metadata = md⌝) ∨
+      iprop(⌜m = 0⌝ ∗ walPreOk h.toWalA ∗
+        ((∃ (i : Nat) (d : WalDur), walNoSaveF0I h true i (some d) ∗ ⌜d.metadata = md⌝) ∨
         (walNoSaveF1 h true ∗ ⌜h.md = md⌝) ∨ walLentAt h md m))
   | .made md (c :: H) m => letI := h.ext; letI := h.semOk; letI := h.has
       iprop(walLentAt h md m ∨

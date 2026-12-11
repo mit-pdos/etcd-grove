@@ -64,19 +64,19 @@ theorem syncLay_anyP {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {R : Roots} {j
       L.cuts = lay.cuts ∧ L.wr = lay.wr ∧ L.pg = lay.pg ∧ TailZeros L ∧
       TailBound C Mr { d with m := d.H.length } L ∧
       WalsOk C Mr R jr (walSyncS s dir d) (<[dir := L]> Ls) cl n ∧
-      DirKeysOk C Mr jr (walSyncS s dir d) (<[dir := L]> Ls) cl n K none := by
+      DirKeysOk C Mr jr (walSyncS s dir d) (<[dir := L]> Ls) cl n K none ∧ L.pre = lay.pre := by
   have hg0 : lay.segs.getLast? = some g0 := by rw [hs]; simp
   by_cases hex : SegExact g0
   · have hZ' : TailZeros lay := hZ.elim id fun hp => tailZeros_of_pendEx ((habs.last g0 hg0).1 hex) hp hwz
-    obtain ⟨L, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, -⟩ := syncLay_any hC hW hd hl hs htail hZ' hzf hK habs
-    exact ⟨L, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩
+    obtain ⟨L, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, -, h11⟩ := syncLay_any hC hW hd hl hs htail hZ' hzf hK habs
+    exact ⟨L, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11⟩
   · have hok : CrashOk C Mr (walFullD d lay.pg lay) (unpurge lay.pg lay) cl n :=
       (crashOkA_none_iff _ _ _ _ _ _).1 (hK.2.1 dir d lay hd hl (by simp))
     have hZ0 : TailZ0 lay := hZ.elim TailZ0.of_zeros TailZ0.of_pend
     exact ⟨syncLayW lay pre g0, rfl, rfl, rfl, rfl, rfl, rfl, tailZeros_syncW0 hZ0,
       tailBound_syncW habs hs htail,
       walsOk_syncW hC hW hd hl hs htail hZ0 hzf hex hwz hok,
-      dirKeysOk_syncW hC hW hd hl hs htail hZ0 hzf hex hwz hK⟩
+      dirKeysOk_syncW hC hW hd hl hs htail hZ0 hzf hex hwz hK, rfl⟩
 
 end pure
 
@@ -101,7 +101,7 @@ theorem walTailsRes_cutP (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState) (Ls
           ⌜lay'.segs.getLast? = some g ∧ TailZeros lay' ∧ TailBound C Mr d lay' ∧
             (∀ k la, k ≠ dir → Ls !! k = some la → ∀ g' ∈ la.segs, F' !! g'.ino = F !! g'.ino) ∧
             (∀ i, F' !! i ≠ none → i = g.ino ∨ (F !! i ≠ none ∧ i ≠ g0.ino)) ∧
-            tailG d lay' g.ino (F' !! g.ino) = tg⌝ ==∗
+            tailG d lay' g.ino (F' !! g.ino) = tg ∧ lay'.pre = lay.pre⌝ ==∗
           walTailKey (W := W) dir γ ∗ walTailsRes (W := W) C Mr s (<[dir := lay']> Ls) F') ∧
          (walTailsRes (W := W) C Mr s Ls F ∗ walLentTokB (W := W) dir γ k false)) := by
   letI := walAllG (W := W)
@@ -123,11 +123,11 @@ theorem walTailsRes_cutP (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState) (Ls
   iframe Hv
   isplit
   · iintro %lay' %g %F' %hp'
-    obtain ⟨hg', hZ, hB', hF, hFo, he⟩ := hp'
+    obtain ⟨hg', hZ, hB', hF, hFo, he, hpe⟩ := hp'
     icases walLentRes_tt_lent (W := W) dir γ k (by rw [HT]; simp) (tcOff dir (tornClean C Mr s Ls))
       (fun d e h => ⟨e, h⟩) $$ Hk HL with ⟨Hk, HL⟩
     imod walLentRes_unpend T Ls dir γ k false (fun h => nomatch h) $$ Hk HL with ⟨Hk, HL⟩
-    ispecialize HL $$ %lay' %hZ
+    ispecialize HL $$ %lay' %hZ %(preKeep_same hl hpe)
     ihave HL := walLentRes_tt (W := W) (tornClean C Mr s (<[dir := lay']> Ls))
       (tornIn_off (Ls' := <[dir := lay']> Ls) (fun _ _ => rfl)
       (fun k hk => GMap.lookup_insert_ne _ _ (Ne.symm hk))) (cleanZ_insert_zeros hZ) $$ HL
@@ -255,7 +255,7 @@ theorem walInvBody_syncP (C : WalCodec) (hC : C.Ok) (Mr : WalMarshal) (R : Roots
   icases Htlc with ⟨Htlc, -⟩
   have hmH : d.m ≤ d.H.length := habs.synced.1
   -- the synced layout: `syncLay`, or `syncLayW` in a resize window; F-Z either way
-  obtain ⟨Lw, hLs, hLj, hLnm, hLc, hLw, hLpg, hLZ, hLB, hLW, hLK⟩ :=
+  obtain ⟨Lw, hLs, hLj, hLnm, hLc, hLw, hLpg, hLZ, hLB, hLW, hLK, hLpre⟩ :=
     syncLay_anyP hC HW hd hl hs htail hZP hwz hzf Hdko habs
   have e : tailG d Lw (syncTail g0).ino (F !! (syncTail g0).ino) = tg := by
     rw [htg]; unfold tailG; rw [hLc, hLw]; rfl
@@ -263,7 +263,7 @@ theorem walInvBody_syncP (C : WalCodec) (hC : C.Ok) (Mr : WalMarshal) (R : Roots
   · ipureintro
     exact ⟨by rw [hLs]; simp, hLZ,
       TailBound.congr (d := { d with m := d.H.length }) rfl rfl hLB,
-      fun _ _ _ _ _ _ => rfl, fun i hi => if e : i = g0.ino then Or.inl e else Or.inr ⟨hi, e⟩, e⟩
+      fun _ _ _ _ _ _ => rfl, fun i hi => if e : i = g0.ino then Or.inl e else Or.inr ⟨hi, e⟩, e, hLpre⟩
   -- the ghost state at the synced state
   iunfold walGhost at Hg
   icases Hg with ⟨%Ig, Hg⟩

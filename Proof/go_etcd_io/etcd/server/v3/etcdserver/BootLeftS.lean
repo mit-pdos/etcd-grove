@@ -290,10 +290,13 @@ def dataAreaLeftA0 (a : WalA GF) (d : GoString) (blank : Bool) : IProp GF :=
       Fs.osCallPerm (Fs.callKey a.R d) 1 ∗ Fs.osNames jd (.except []) (DFrac.own 1) h ∗ dataLeft0 h blank)))
 
 /-- `memberAreasLeft`, the data directory's claims settled; (B4 S24) the WAL area's root a root of its roots
-(the deployment's, `etcdWalAreas`; kept across a crash, for the keep slot's `.first false` row). -/
+(the deployment's, `etcdWalAreas`; kept across a crash, for the keep slot's `.first false` row). (#92 D22 part 3, item 6,
+A1, 2026-12-11, coordinator-E #92 7612397617) Case (A) with the generation's start fact `Robust.walPreOk` (cases (B),
+(C) carry it in `walAreaBlankA`/`walAreaUnnamedA`), for the keep slot's row (`walNoSaveR`); `memberAreasLeft`, the
+trusted form, is unchanged (`wal.bootResLeftD0_D` drops it). -/
 def memberAreasLeft0 (d : GoString) : IProp GF :=
   iprop(∃ a : WalA GF, ⌜(a.r, a.jr) ∈ a.R⌝ ∗
-    ((walAreaFreshA a (srvWalDirOf d) ∗ dataAreaLeftA0 a d false) ∨
+    ((walAreaFreshA a (srvWalDirOf d) ∗ Robust.walPreOk a ∗ dataAreaLeftA0 a d false) ∨
      (walAreaBlankA a (srvWalDirOf d) ∗ dataAreaLeftA0 a d true) ∨
      (walAreaUnnamedA a (srvWalDirOf d) ∗ dataAreaLeftA0 a d false)))
 
@@ -301,9 +304,13 @@ def memberAreasLeft0 (d : GoString) : IProp GF :=
 def wal.bootResLeftD0 (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : IProp GF :=
   iprop(⌜cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝ ∗ memberAreasLeft0 cfg.DataDir')
 
-/-- `memberAreasFresh`, the data directory's claim settled; (B4 S24) the WAL area's root a root of its roots. -/
+/-- `memberAreasFresh`, the data directory's claim settled; (B4 S24) the WAL area's root a root of its roots;
+(#92 D22 part 3, item 6, A1 step 5) no WAL in the WAL directory at the generation's start (`walPreNew`, from the
+first boot's empty start map, `walStart_boot0`), what the WAL store's first fresh state carries (`walPreOk`). -/
 def memberAreasFresh0 (d : GoString) : IProp GF :=
-  iprop(∃ a : WalA GF, ⌜(a.r, a.jr) ∈ a.R⌝ ∗ walAreaFreshA a (srvWalDirOf d) ∗ ∃ (jd : Fs.Ino) (h : Fs.NamesH),
+  iprop(∃ a : WalA GF, ⌜(a.r, a.jr) ∈ a.R⌝ ∗ walAreaFreshA a (srvWalDirOf d) ∗
+    (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; WalFs.walPreNew a.dir) ∗
+    ∃ (jd : Fs.Ino) (h : Fs.NamesH),
     ⌜(d, jd) ∈ a.R ∧ d ≠ a.r ∧ cleanAbsPath d ∧ d.length < 4096 ∧ (∀ b, h.cur !! b = none) ∧
       namesSettled jd h⌝ ∗
     (letI := a.ext; letI := a.semOk; letI := a.has
@@ -330,7 +337,7 @@ theorem dataAreaLeftA0_A (a : WalA GF) (d : GoString) (blank : Bool) :
 theorem wal.bootResLeftD0_D (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) :
     wal.bootResLeftD0 (GF := GF) cfg ⊢ wal.bootResLeftD cfg := by
   unfold wal.bootResLeftD0 wal.bootResLeftD memberAreasLeft0 memberAreasLeft
-  iintro ⟨%hw, %a, -, (⟨Hf, Hd⟩ | ⟨Hf, Hd⟩ | ⟨Hf, Hd⟩)⟩
+  iintro ⟨%hw, %a, -, (⟨Hf, -, Hd⟩ | ⟨Hf, Hd⟩ | ⟨Hf, Hd⟩)⟩
   · isplitr
     · ipureintro; exact hw
     iexists a; ileft; iframe Hf; iapply dataAreaLeftA0_A $$ Hd
@@ -343,7 +350,7 @@ theorem wal.bootResLeftD0_D (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
 
 theorem memberAreasFresh0_fresh (d : GoString) : memberAreasFresh0 (GF := GF) d ⊢ memberAreasFresh d := by
   unfold memberAreasFresh0 memberAreasFresh
-  iintro ⟨%a, -, Hw, %jd, %h, %hp, Hd⟩
+  iintro ⟨%a, -, Hw, -, %jd, %h, %hp, Hd⟩
   iexists a; iframe Hw; iexists jd, h; iframe Hd
   ipureintro; exact ⟨hp.1, hp.2.1, hp.2.2.1, hp.2.2.2.1, hp.2.2.2.2.1⟩
 
@@ -361,11 +368,13 @@ theorem wal.bootRes0_bootRes [go.Semantics] [go_etcd_io.etcd.server.v3.etcdserve
 /-- The fresh areas, settled, are settled leftovers (case (A) with no name). -/
 theorem memberAreasFresh0_left0 (d : GoString) : memberAreasFresh0 (GF := GF) d ⊢ memberAreasLeft0 d := by
   unfold memberAreasFresh0 memberAreasLeft0
-  iintro ⟨%a, %hr, Hw, %jd, %h, %hp, Hd⟩
+  iintro ⟨%a, %hr, Hw, #Hpn, %jd, %h, %hp, Hd⟩
   iexists a
   isplitr; · ipureintro; exact hr
   ileft
   iframe Hw
+  isplitr
+  · unfold Robust.walPreOk; iright; iexact Hpn
   unfold dataAreaLeftA0
   iexists jd, h
   obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hp

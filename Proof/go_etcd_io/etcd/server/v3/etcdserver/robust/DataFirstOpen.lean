@@ -162,12 +162,13 @@ instance dataFPn_persistent (J : Fs.Ino) (h : Fs.NamesH) : Persistent (dataFPn (
   unfold dataFPn; infer_instance
 
 /-- **Code's side the first open takes** (`btfFx0`'s `dataCodeFx` parts the glue moves): the store, the abstract
-state's half, the view at `.first`, the one-shot's half, the row state's half `x`, the open's token, three credits. -/
+state's half, the view at `.first`, the one-shot's half, the row state's half `x`, the open's token, three credits, and
+the snapshot directory's pin (set at `bootstrapSnapshot`'s return, `btfFx0`'s: it refutes the window, `dataSnapsB_pinned`). -/
 def dataFOpenIn (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs)
     (x : Fs.Ino × DirCl × DataSub × backend.Data) (J0 i1 : Fs.Ino) : IProp GF :=
   iprop(isDataStore c cl g γt ∗ ghostVar g.γa (1 : Qp).half d ∗ dataView g (.first, J0, i1) ∗
     dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Fs.Ino) ∗ ghostVar g.γdr (1 : Qp).half x ∗
-    token g.γfo ∗ £ 3)
+    token g.γfo ∗ £ 3 ∗ ∃ γp : GName, dataPin g.γps γp)
 
 /-- **Code's witness after the first open's commit**: the store, the abstract state's half, the view at
 `(.opened, J, i0)`, the row state's half, the record's pin at `(i0, D0, g.γfo)`. -/

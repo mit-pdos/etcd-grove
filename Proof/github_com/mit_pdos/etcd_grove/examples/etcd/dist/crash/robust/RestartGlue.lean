@@ -331,8 +331,8 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
   -- `srvBuiltSK (some RDr) false` is `srvBuiltRCL (some ⟨RDr, Tk⟩)` at some ticket `Tk`
   isimp only [MemberDir.srvKeepK, compK] at Hkeep
   isimp only [MemberDir.srvBuiltSK, compK] at Hbuilt
-  icases Hbuilt with ⟨%Tk, %_hTk, Hbuilt⟩
-  ihave Hsb : isServerBuiltCL (some ⟨RDr ⟨fl, lctx, nh, gs, th, cr⟩, Tk⟩) (.on γa) srv γA ci TM E ρ ρ.rd
+  icases Hbuilt with ⟨%Tk, %Rm, %_hTk, Hbuilt⟩
+  ihave Hsb : isServerBuiltCL (some ⟨RDr ⟨fl, lctx, nh, gs, th, cr⟩, Tk, Rm⟩) (.on γa) srv γA ci TM E ρ ρ.rd
       (srvErM ρ E₀ (W64 0) (W64 0) (MemberDir.startKV ρ.rd.kv A') (memberIdD d i)
         (srvTrKey (memberNet (hG := hG) c.net (dirD d) c.γ) γk') (srvTrStopK γk'))
       γrn b (W64 0) at₀ (W64 0) (MemberDir.startKV ρ.rd.kv A') (2 ^ 48 - 1)
@@ -340,7 +340,7 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
   · iunfold isServerBuiltCL
     isplitl [Hbuilt]
     · iExactEq Hbuilt; rfl
-    iapply (srvStop.slot_introL ⟨RDr ⟨fl, lctx, nh, gs, th, cr⟩, Tk⟩ srv _ E γrn γk' _ rfl) $$ Hkeep
+    iapply (srvStop.slot_introL ⟨RDr ⟨fl, lctx, nh, gs, th, cr⟩, Tk, Rm⟩ srv _ E γrn γk' _ rfl) $$ Hkeep
   iunfold srvMonitorCfg at Hmon
   icases Hmon with ⟨#Hmc, #Hmd, #Hmf, Hlgm, #Hmw⟩
   ihave #Hoff : srvMonitorsOff srv $$ []
@@ -362,7 +362,7 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
   isplitl [Htok]
   · iexact Htok
   -- (#92 S2) the restart's member at the lent mode `some ⟨RDr, Tk⟩` (the swap's `Pm := True`)
-  iexists ρ, E₀, γl, some ⟨RDr ⟨fl, lctx, nh, gs, th, cr⟩, Tk⟩
+  iexists ρ, E₀, γl, some ⟨RDr ⟨fl, lctx, nh, gs, th, cr⟩, Tk, Rm⟩
   isplitr
   · ipureintro; exact ⟨hnm.1, trivial, trivial⟩
   iunfold memberBuiltLK
@@ -750,8 +750,9 @@ theorem memBootFK_compPK (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.
   intro L N n ρ r w d γt γtw γtm hdd hnm hraft hau hpend hsl
   -- (the kernel note above) the generation split into its fields before the update
   obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
-  -- (#92 D28 (1) C4) the floors' authorities: the custody's `.fresh` arm does not hold them (dropped)
-  iintro Htie Hrows Hnb Hnv Hreg Hwf Hdc Hub Hhq Hhq2 Hrl - - Hlc #Hdst #Hws #Hai #Hmi
+  -- (#92 D28 (1) C4; P15) the floors' and the phase's authorities: the custody's `.fresh` arm does not hold them yet
+  -- (dropped; code's `DataCl.Rk0` at the first open, P15's route, is the instance's input until it does)
+  iintro Htie Hrows Hnb Hnv Hreg Hwf Hdc Hub Hhq Hhq2 Hrl - - - Hlc Hlc3 #Hdst #Hws #Hai #Hmi
   -- (S0 reshape R4) the vacancy armed: its crash token to the slot, the armed vacancy to the custody's dir
   imod (nodeVacant_arm (GF := etcdDistGF) C.γ.cl id (⊤ \ ↑memberRobustN)) $$ Hnv with ⟨%x, Hnv, Hct⟩
   imod (hSWA ⟨fl, lc, nh, gs, th, cr⟩ N n x) $$ Hct Hub Hhq Hhq2 Hrl Hlc with ⟨%γs, Hk, Ht, Hsw⟩
@@ -777,6 +778,8 @@ theorem memBootFK_compPK (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.
   · iexists d
     iframe Hdc Htie
     ipureintro; exact hpend
+  isplitl [Hlc3]
+  · iexact Hlc3
   isplitl [Hsw]
   · iexact Hsw
   -- (P1) the custody's persistent context at the stores' names

@@ -72,17 +72,20 @@ def phaseTie (X : CompExports GF) (C : CoupleCtx) (KBn KBs : IProp GF) (γnm γh
   | .none, _ => KBn
   | .unsaved _, b => iprop((X.walBootNamed γnm ∗ ⌜s = false⌝ ∗ KBs) ∨ (X.walCreated γhw ∗ KBs) ∨
       (⌜phaseOk C .none b⌝ ∗ KBn))
-  | .pending _, _ => iprop(emp)
+  -- (#92 P15 (i), E #92 7616155606) the shot side kept from the first `Save` on (no discard follows a `Save`,
+  -- bootstrap.go:89-99): the γc mark of a commit at `kbIcLaw` reads the pin's agreement with it
+  | .pending _, _ => KBs
 
 /-- **The member invariant** (§4.1, with the pending birth): not born (the two lifecycle halves at a `phaseOk`
 phase, (F12 T6) the backend-removed flag and the unsaved WAL's tie, the pending birth's certificates, the protocol
-state of a fresh member), or born (persistent facts only: nothing opens the invariant again), or crashed (its token).
+state of a fresh member), or born (the persistent exports and, #92 P15 (i), E #92 7616155606, the shot side `KBs`, which
+a restart's re-key and the γc mark read; nothing else opens the invariant again), or crashed (its token).
 (F12 T6) `γnm`, `γhw`, `γds`: the generation's WAL store's mark, handle and backend-removed flag names. -/
 def memberInvR (X : CompExports GF) (C : CoupleCtx) (KBn KBs : IProp GF) (γw γd γt γnm γhw γds : GName) : IProp GF :=
   inv memberN iprop(
     (∃ (k : WalFresh) (b : DbFresh) (s : Bool), X.walFresh γw (1 : Qp).half k ∗ X.dataFresh γd (1 : Qp).half b ∗
         ⌜phaseOk C k b⌝ ∗ X.walRmSt γds s ∗ phaseTie X C KBn KBs γnm γhw s k b ∗ pendingCerts X γw γd k ∗ X.unborn) ∨
-    (∃ md, X.walSaved γw md ∗ X.dataBorn γd) ∨
+    (∃ md, X.walSaved γw md ∗ X.dataBorn γd ∗ KBs) ∨
     (crashed ∗ token (GF := GF) γt))
 
 end inv

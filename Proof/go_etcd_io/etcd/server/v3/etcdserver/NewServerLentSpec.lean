@@ -216,13 +216,14 @@ abbrev NewServer.specLent : Prop :=
         "#Hnet" ∷ netHttpOk γn id ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
         "%Hsloc" ∷ ⌜γ.snapLoc id = some γd⌝ ∗
         -- (d4-hsc core, D5) the snapshot directory's law: from code's halves of the data directory's claims
-        -- (`bootOkK`'s crash-mode `HrDirs`) and what `bootstrap`'s extra post left after the lend (`K.Qk`: the
-        -- snapshot map, which the comp custody hands over at `bootstrap`'s pin step, `compX_takeSnapMap`),
-        -- `snapDir_init`'s inputs, the stop image's directory row `K.RD` and the rest `K.Qs`
-        "Hsdir" ∷ (∀ (i0 : Fs.Ino) (h : WalH GF), dataHalfK cfg.DataDir' ∗ K.Qk i0 h ={⊤}=∗
-          snap.snapDirOwn (snap.snapDBPath (config.snapDirOf cfg.DataDir')) ∗
-          snapFreeAll (snap.snapDBPath (config.snapDirOf cfg.DataDir')) ∗
-          ghostMapAuth γd 1 (∅ : GMap w64 Unit) ∗ K.RD ∗ K.Qs i0 h) ∗
+        -- (`bootOkK`'s crash-mode `HrDirs`, `dataHalfKSel K.ka`, D30) and what `bootstrap`'s extra post left after the lend (`K.Qk`), the
+        -- member's snapshot directory, the stop image's directory row `K.RD` and the rest `K.Qs`. (#92 7608668884 P17,
+        -- route (A); P21 7608881033) The directory is the data store's, allocated at its `Mkdir`: its open handle at the
+        -- network's image certificate `γn.N.img` (the store's `cl.imgC`, P21) and the store's removal facts `K.Rm`,
+        -- which `Transport.Start` takes; until then `snapDir_init`'s inputs (the directory's right, its free claims, the
+        -- snapshot map `ghostMapAuth γd 1 ∅`), from which `NewServer` allocated a second directory invariant
+        "Hsdir" ∷ (∀ (i0 : Fs.Ino) (h : WalH GF), dataHalfKSel K.ka cfg.DataDir' ∗ K.Qk i0 h ={⊤}=∗
+          snapDirInvH (config.snapDirOf cfg.DataDir') γd γn.N.img K.Rm ∗ K.RD ∗ K.Qs i0 h) ∗
         "%Hbuq" ∷ ⌜apply.backendUnderQuota⌝ ∗
         "%Hdisk" ∷ ⌜storage.diskOk⌝ ∗
         "%Hmmap" ∷ ⌜storage.openMmapOk cfg⌝ ∗
@@ -236,13 +237,12 @@ abbrev NewServer.specLent : Prop :=
             ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ mvcc.api.mvccLeases E.γ = γl ∧
               γrn.wal.h = h ∧ γrn.walK.x = K.x⌝ ∗
             -- (d4-hsc core) in place of the plain start's keep row (`srvKeepRowP`): the lender's take-back `K.Qa`
-            -- at the durability's names, what `bootstrap`'s extra post left after the lend, and the snapshot
-            -- directory's crash token (`snapDir_init`'s)
+            -- at the durability's names and what `bootstrap`'s extra post left after the lend. (P17) No snapshot
+            -- directory crash token: the data store keeps it
             K.Qa h γrn.walK ∗ K.Qs i0 h ∗
-            (∃ γt : GName, snapDirKeep (config.snapDirOf cfg.DataDir') γd γn.N.img (snapRmM γt)) ∗
             srvServeStock srv E ∗
             srvWatchBuilt srv E ∗
-            srvBuiltGL (some i0) srv γA ci TM E ρ ρ.rd (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
+            srvBuiltGL (some i0) K.Rm srv γA ci TM E ρ ρ.rd (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
               γrn b (W64 0)
               (W64 0) bootKVOn N ∗
             srvBuildGap srv γrn ρ.rd.cursor (W64 0) (W64 0) ∗

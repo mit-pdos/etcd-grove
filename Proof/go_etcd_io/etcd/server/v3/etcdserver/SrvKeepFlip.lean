@@ -155,7 +155,7 @@ theorem srvKeepFirst_lendN (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoStr
     icases Hrow with ⟨-, Hrow⟩
     iunfold walNoSaveR at Hrow
     simp only [Bool.and_self, ↓reduceIte]
-    icases Hrow with ⟨#Hdd, Hf1⟩
+    icases Hrow with ⟨#Hdd, #Hpo, Hf1⟩
     iunfold walNoSaveF1 at Hf1
     icases Hf1 with ⟨Hwh, Hcln, -⟩
     iapply fupd_mask_intro (show (∅ : CoPset) ⊆ ⊤ \ ↑srvKeepN from Iris.Std.LawfulSet.empty_subset)
@@ -194,7 +194,7 @@ theorem srvKeepFirst_lendN (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoStr
       iunfold srvFirstPend
       simp only
       rw [h4, hpc, hpo, hpk, hpdr]
-      iframe Hγi Hwv Hγd Hdk Hdd Hcln
+      iframe Hγi Hwv Hγd Hdk Hdd Hcln Hpo
       ipureintro
       exact ⟨Hp.2.1, Hp.2.2.1, Hp.2.2.2.1, Hp.2.2.2.2.1⟩
     imodintro

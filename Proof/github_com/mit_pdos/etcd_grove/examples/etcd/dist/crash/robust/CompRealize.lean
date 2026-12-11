@@ -113,6 +113,9 @@ structure CompRN (GF : BundledGFunctors) where
   with `n` (their authorities go to the member boot, `memBootR.law`/`memBootFK.law`). -/
   γq : GName
   γpf : GName
+  /-- (#92 P15 option 2 + 3, E #92 7615977442) **The run's payload phase** (a mono-nat: 0 pre-image, 1 boot data after
+  `wal.Create`'s shot, 2 born), allocated with `n` (its authority goes to the member boot, as `γq`/`γpf`'s). -/
+  γph : GName
 
 /-- (hKBnone (C′), coordinator-E #84 7589932522, 7589978449, 7590109487, 7590119775, 7590302125, 7590316133; ledger
 "hKBnone") **The data client as a family over a lineage name `γ`**: `DataCl`'s fields, the payload `KBc` and the
@@ -164,9 +167,9 @@ structure DataClF (GF : BundledGFunctors) [AllG GF] where
   KBkat : ∀ γ c (Dl Dc D : backend.Data), D = Dl ∨ D = Dc → KBk γ c Dl Dc ⊢ KBk γ c D D
   /-- (#92 D28 (1) C2, E #92 7612904163) **The key of a generation's run** (a definition, not a law): from raft's names,
   the writer of the image the generation's payload reads (`CompRN.ρo`), and the run's two floors (`CompRN.γq`,
-  `CompRN.γpf`). At the member: `((γ.cl, γ.boot), ρo, γq, γpf)` (the registry `reg` is not read by the payload, and a
+  `CompRN.γpf`) and (P15) its phase (`CompRN.γph`). At the member: `((γ.cl, γ.boot), ρo, γq, γpf, γph)` (the registry `reg` is not read by the payload, and a
   restart allocates it after its data store). -/
-  keyOf : SrvRaft → ReqNames → GName → GName → Key
+  keyOf : SrvRaft → ReqNames → GName → GName → GName → Key
   /-- (#92 D28 (1)) an open's commit certificate and sync output at the run's names `c` -/
   ICk : Key → backend.Data → backend.Data → IProp GF
   Outk : Key → backend.Data → IProp GF
@@ -174,16 +177,42 @@ structure DataClF (GF : BundledGFunctors) [AllG GF] where
   (persistent; at the member `bkImgAny`), what a restart's re-key takes in place of the run's authorities. -/
   Img : SrvRaft → ReqNames → backend.Data → IProp GF
   hImgP : ∀ γ ρ D, Persistent (Img γ ρ D)
+  /-- (#92 P15 option 2 + 3, E #92 7615977442) **A key's fresh authorities** (at the member: the phase and the floor at
+  `0`, `kbPk`), allocated with the run's names and spent by the generation's first payload at the key (`KBrekeyN`,
+  `KBfresh`). -/
+  Pk : Key → IProp GF
+  hPkt : ∀ c, Timeless (Pk c)
+  /-- (#92 P15 Rk0 amendment, E #92 7616683280) **A key's fresh authorities and a payload at the key exclude each
+  other** (at the member, the payload holds the key's phase authority: `kbRunK_excl`); what refutes the removal of a
+  keyed payload on the branch that keeps the first open's `Rk0`. -/
+  KBkexcl : ∀ γ c D, Pk c ∗ KBk γ c D D ⊢ False
   /-- (#92 D28 (1), KBrekey, E #92 7610760576) **Re-keying a carried payload at an open, before the first image**: with
   `wal.Create`'s witness unshot, the payload at `(D, D)` is re-keyed at any names `c` (at the member: the boot window's
   pre-image arm reads no certificate name). Witness: `kbRun_rekeyN`. -/
-  KBrekeyN : ∀ γ c D, KBc γ D D ∗ KBnone γ ⊢ |==> (KBk γ c D D ∗ KBnone γ)
-  /-- (#92 S3, E OK 7615536705) **Re-keying a restart's carried payload at its first open**, at the run's key `keyOf γr ρ q
-  p`, from the image certificate at `(γr, ρ)`, the stored index's lower bound at `q` and the persisted-index floor's
-  authority at `p` at `0` (what the restart's boot allocates; the old run's authorities are not needed). Witness:
-  `kbRun_rekeyF` (the image arm moves to the new key's names, the boot window's arms are free). -/
-  KBrekeyF : ∀ γ (γr : SrvRaft) (ρ : ReqNames) (q p : GName) D,
-    KBc γ D D ∗ □ Img γr ρ D ∗ monoNatLbOwn q (idx D) ∗ monoNatAuthOwn p 1 0 ⊢ |==> KBk γ (keyOf γr ρ q p) D D
+  KBrekeyN : ∀ γ c D, KBc γ D D ∗ KBnone γ ∗ Pk c ⊢ |==> (KBk γ c D D ∗ KBnone γ)
+  /-- (#92 S3, E OK 7615536705; P15 option 2 + 3) **Re-keying a restart's carried payload at its first open**, at the
+  run's key `keyOf γr ρ q p ph`, from the image certificate at `(γr, ρ)`, the stored index's lower bound at `q`, and the
+  persisted-index floor's and the phase's authorities at `p` and `ph` at `0` (what the restart's boot allocates; the old
+  run's authorities are not needed). Witness: `kbRun_rekeyF` (the payload is born at the new key). -/
+  KBrekeyF : ∀ γ (γr : SrvRaft) (ρ : ReqNames) (q p ph : GName) D,
+    KBc γ D D ∗ □ Img γr ρ D ∗ monoNatLbOwn q (idx D) ∗ monoNatAuthOwn p 1 0 ∗ monoNatAuthOwn ph 1 0 ⊢
+      |==> KBk γ (keyOf γr ρ q p ph) D D
+  /-- (#92 P15 KBsync, E #92 7615595371) **The keyed payload's resync after a durable commit** (`kbSyncI`, what every
+  open's commit invariant keeps): at a run's names `c`, the payload at `(Dl, Dn)` becomes `(Dn, Dn)` with the run's sync
+  output `Outk c Dn`. `bootFirstS` takes it at the generation's client (`atK`), for the first open (`BtFData.hOpen`).
+  Witness: `kbRunK_sync` (`srvKBF_sync`). -/
+  KBsync : ∀ γ c, ⊢ Perennial.EtcdGrove.backend.kbSyncI (KBk γ c) (Outk c)
+  /-- (#92 P15 option 2 + 3, E #92 7615977442) **The payload at an empty backend** (the first open of a generation at no
+  data: a first start's, after a removal and `wal.Discard`, or with no backend file): the owner's half and the key's
+  fresh authorities. Witness: `kbRun_fresh`. -/
+  KBfresh : ∀ γ c, KBown γ ∗ Pk c ⊢ |==> KBk γ c ∅ ∅
+  /-- (#92 P15 option 2 + 3) **The keyed payload's commit step** (`kbStepI` at the key's certificate `ICk c`), what every
+  open's commit invariant keeps; the birth (phase 1 → 2) happens inside it. Witness: `kbRunK_step`. -/
+  KBstep : ∀ γ c, ⊢ Perennial.EtcdGrove.backend.kbStepI (KBk γ c) (ICk c)
+  /-- (#92 P15 option 2 + 3, (b)) **A sync output bounds the payload's data**: the key's floor is at most both data's
+  index, so the store's floor raised at a durable commit (`bSynced`'s `□ Out D`) stays below every datum a crash may
+  leave. Witness: `kbRunK_out`. -/
+  KBout : ∀ γ c Dl Dc D, KBk γ c Dl Dc ∗ Outk c D ⊢ ⌜idx D ≤ idx Dl ∧ idx D ≤ idx Dc⌝
 
 /-- **The component's client at the lineage `γ`.** -/
 abbrev DataClF.at {GF : BundledGFunctors} [AllG GF] (F : DataClF GF) (γ : GName) : DataCl GF where
@@ -206,7 +235,10 @@ abbrev DataClF.at {GF : BundledGFunctors} [AllG GF] (F : DataClF GF) (γ : GName
   hKOt := F.hKOt γ
   KBdrop0 := F.KBdrop γ
   hKNt := F.hKNt γ
-  KBrekey0 := fun _ => by iintro H; imodintro; iexact H
+  Rk0 := iprop(False)
+  hRk0t := by infer_instance
+  KBrekey0 := fun _ => by iintro ⟨-, -, H⟩; iexfalso; iexact H
+  KBexcl := fun _ => by iintro ⟨H, -⟩; iexact H
 
 /-- (#92 D28 (1) (k2b), E #92 7612653221) **The component's client of one generation, at the run's names `κ`**: `.at γ`
 with the payload keyed (`KBc := KBk γ κ`) and the open's certificate and sync output at `κ` (`ICk κ`, `Outk κ`), so that
@@ -233,7 +265,10 @@ abbrev DataClF.atK {GF : BundledGFunctors} [AllG GF] (F : DataClF GF) (γ : GNam
   hKOt := F.hKOt γ
   KBdrop0 := F.KBdrop γ
   hKNt := F.hKNt γ
+  Rk0 := F.Pk κ
+  hRk0t := F.hPkt κ
   KBrekey0 := fun D => F.KBrekeyN γ κ D
+  KBexcl := fun D => F.KBkexcl γ κ D
 
 /-- **The member's parameters of the components**: the data component's client (`cl`), the WAL area of a generation
 (`walA`), the data directory's custody over the stores at their names `n` that `NewServer` takes (`dirC`, P-C2), and
@@ -686,43 +721,47 @@ reads it from there. Arm 1 must not be simplified away.
 (#92 tornwin, 2026-12-10, coordinator-E #92 7581036089; ledger "#92 tornwin") At `.none`, `walNoneT`: `walRepC .none`
 or an unnamed WAL with nothing saved, not known clean (`walNoneU`), what a crash in `wal.Discard`'s window on a torn WAL
 leaves (`unsaved.go:114-117` at etcd `ffcd2bf`: the rename visible after a kill, which a later power loss may revert,
-`AbsDisk/Impl.lean`'s `walCrash`). -/
+`AbsDisk/Impl.lean`'s `walCrash`). (#92 D22 part 3, item 6, A1 step 5, 2026-12-11) At `.none` and at an unsaved WAL,
+the generation's start fact of the WAL directory (`walPreOk`), which the boot's fresh store carries (`walBootF`). -/
 def walRepCF (C : CoupleCtx) (KBn KBs : IProp GF) (b : DbFresh) (a : WalA GF) : WalAbs → IProp GF
-  | .none => iprop(Perennial.EtcdGrove.Robust.walNoneT a ∗ KBn)
+  | .none => iprop(Perennial.EtcdGrove.Robust.walNoneT a ∗ KBn ∗ Perennial.EtcdGrove.Robust.walPreOk a)
   | .made md [] m => letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-      iprop(⌜m = 0⌝ ∗ ((∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI a.dir i d ∗ WalFs.walCleanI a.dir i ∗
+      iprop(⌜m = 0⌝ ∗ Perennial.EtcdGrove.Robust.walPreOk a ∗ ((∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI a.dir i d ∗ WalFs.walCleanI a.dir i ∗
           ⌜walNoSaveD d ∧ d.metadata = md⌝ ∗ ((WalFs.walNamed a.dir i ∗ walKBU C KBn KBs b) ∨
             (⌜phaseOk C .none b⌝ ∗ KBn))) ∨
         (∃ (i : Nat) (σ : StorContents) (id cid : w64), walFilesK a id cid i σ [] false ∗
-          ⌜md = walMetaEnc id cid⌝ ∗ walKBU C KBn KBs b)))
+          ⌜md = walMetaEnc id cid⌝ ∗ walKBU C KBn KBs b ∗ Perennial.EtcdGrove.Robust.walPreLone a)))
   | .made md (c :: H) m => walRepC a (.made md (c :: H) m)
 
 /-- (Area D) **A torn blank WAL's closed files cross a crash into `walRepCF`'s right disjunct**, at any backend phase
-`b'` (the disjunct carries no `phaseOk`): `walFilesK_nil_crash`. -/
+`b'` (the disjunct carries no `phaseOk`): `walFilesK_nil_crash_pre` (with `walPreLone`). -/
 theorem walRepCF_torn_crash (C : CoupleCtx) (KBn KBs : IProp GF) (b' : DbFresh) (a : WalA GF) (W' : WalFs.WalGS GF)
     (md : WalMeta) :
     (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashWal a.W W') ∗
-      (∃ (i : Nat) (σ : StorContents) (id cid : w64), walFilesK a id cid i σ [] false ∗ ⌜md = walMetaEnc id cid⌝) ∗
+      (∃ (i : Nat) (σ : StorContents) (id cid : w64), walFilesK a id cid i σ [] false ∗ ⌜md = walMetaEnc id cid⌝ ∗
+        Perennial.EtcdGrove.Robust.walPreLone a) ∗
       walKBU C KBn KBs b' ⊢
       walRepCF C KBn KBs b' { a with W := W' } (.made md [] 0) := by
   iintro ⟨Hc, Hf, HK⟩
-  ihave H := Perennial.EtcdGrove.Robust.walFilesK_nil_crash a W' md $$ [Hc Hf]
+  ihave H := Perennial.EtcdGrove.Robust.walFilesK_nil_crash_pre a W' md $$ [Hc Hf]
   · iframe Hc Hf
   simp only [walRepCF]
   isplitr
   · ipureintro; trivial
+  icases H with ⟨%i, %σ, %id, %cid, Hk, %hmd, #Hpl⟩
+  isplitr
+  · iapply Perennial.EtcdGrove.Robust.walPreOk_of_lone; iexact Hpl
   iright
-  icases H with ⟨%i, %σ, %id, %cid, Hk, %hmd⟩
   iexists i, σ, id, cid
-  iframe Hk HK
+  iframe Hk HK Hpl
   ipureintro; exact hmd
 
 /-- `walRepC .none` is a `walRepCF … .none` (`walNoneT`'s first two disjuncts), with the unshot witness. -/
 theorem walRepCF_none (C : CoupleCtx) (KBn KBs : IProp GF) (b : DbFresh) (a : WalA GF) :
-    walRepC a .none ∗ KBn ⊢ walRepCF C KBn KBs b a .none := by
-  iintro ⟨H, HK⟩
+    walRepC a .none ∗ KBn ∗ Perennial.EtcdGrove.Robust.walPreOk a ⊢ walRepCF C KBn KBs b a .none := by
+  iintro ⟨H, HK, #Hpo⟩
   simp only [walRepCF]
-  iframe HK
+  iframe HK Hpo
   iapply Perennial.EtcdGrove.Robust.walRepC_noneT a $$ H
 
 /-- **(P) The pending mark refutes a not-born phase before the first `Save`'s write** (`walPendG`'s exclusivity at
@@ -827,7 +866,11 @@ the keep carries for the crash). (Ruling (A), H7-walarm 2026-12-09) The area's i
 run's (`srvWalKeep`) once the area is opened. (Gap 2, the H7 lead's ruling 2026-12-09) And a "first, not yet booted"
 arm: the first start's exclusive area rows `compFirstRows` (`I_comp_first` gives them, for the first `NewServer`'s
 `wal.Create`), or nothing (a `.fresh` disk a crash made; the crash's leftovers form is P-C6's open point 3). ((b), 2026-12-09) The WAL at rest as
-`walRepCF`: an unsaved WAL is named durably, or the backend is at a phase `.none` admits. -/
+`walRepCF`: an unsaved WAL is named durably, or the backend is at a phase `.none` admits. (P23′, approved by E,
+#92 7609028534) The file system's invariants `Fs.osInv ∗ Fs.osAboveInv` at the program's instances, for the data
+store's first open (`dataBootF` folds them into `dataCodeFxE`, whose two `TouchDirAll`s take them): the first boot's
+from the machine's start and `memberAreasFresh`, a crash-made disk's from the crash (`osInv` of the new generation,
+`osAboveInv` from `memberWal_crashBoot`), as the restart side keeps them. -/
 def compDiskF (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64) (P : CompP GF)
     (L : GooseLocalGS GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
@@ -838,6 +881,7 @@ def compDiskF (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
       absOf RaftState.init w d = .fresh ∧ w.fresh? = some k ∧
       (∀ md, k ≠ .pending md) ∧ phaseOk P.cl.C k b ∧ freshTie P.cl.C d b⌝ ∗
     walRepCF P.cl.C ((P.cl.at N.γkb).KBnone) (P.cl.KBshot N.γkb) b a w ∗ Perennial.EtcdGrove.Robust.walAreaInv a ∗
+      Fs.osInv (L := atCtx L) ∗ Fs.osAboveInv (L := atCtx L) ∗
       Perennial.EtcdGrove.Robust.walFresh N.γwf (1 : Qp).half k ∗
       Perennial.EtcdGrove.Robust.walFresh N.γwf (1 : Qp).half k ∗
     dataIdle L N.c (P.cl.at N.γkb) false d ∗ dataCarry L N.c (P.cl.at N.γkb) false d ∗ dataFresh N.c.γf (1 : Qp).half b ∗
@@ -858,7 +902,8 @@ theorem dataCarryAt_atK (F : DataClF GF) (γ : GName) (κ : F.Key) (L : GooseLoc
       Perennial.EtcdGrove.Robust.dataCarryAt L c (F.at γ) g ph b d := .rfl
 
 /-- **The disk at an image `ws`**: the components at rest with `absOf ws.S … = .image ws` (the WAL's saved arm, the
-data at rest for a born member), the birth's persistent exports, and the image's non-area rows at `ws`. The data
+data at rest for a born member), the birth's persistent exports, (#92 P15 (i-a)) the lineage's shot side, and the image's
+non-area rows at `ws`. The data
 component's roots are the WAL area's (`N.c.R = a.R`, as `compDiskF`). (Ruling (A), applied by H7-walarm 2026-12-09)
 The WAL area's crash token and its invariants `walAreaInv a`, made at the crash (`walInv_crash`, `walBootCrash`;
 `walRepR_closed_crashA`); `walBootR.law` passes the token to the closed arm, and `compKeep`/`compCode` keep
@@ -873,6 +918,9 @@ def compDiskI (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
       Perennial.EtcdGrove.Robust.walAreaInv a ∗
     dataIdle L N.c (P.cl.at N.γkb) true d ∗ dataCarry L N.c (P.cl.at N.γkb) true d ∗
     walSaved N.γwf md ∗ dataBorn N.c.γf ∗
+    -- (#92 P15 (i-a), E #92 7616260380) the lineage's shot side, from the born member invariant's crash: the restart's
+    -- member invariant at its born arm keeps it (`memBootR.law`)
+    P.cl.KBshot N.γkb ∗
     compRestI C id γm ws.σ ws.D ws.S)
 
 /-- (#92 H7-lend2 2026-12-09, ledger "bootRestartS.kept/.recover tie the data store") **An image's disk ties its data
@@ -927,7 +975,7 @@ def compKeep (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
   iprop(memberCrash.memberClusterFacts C ∗
     ∃ (N : CompN) (n : CompRN GF) (γt γtw γtm : GName),
       ⌜N.c.dd = cfg.DataDir' ∧ P.walA L n.a ∧ N.c.R = n.a.R ∧ compGeo N.c n.a ∧ n.g.γbn = n.γbn ∧ n.g.γpn = n.γpn⌝ ∗
-      isDataStore N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf)) n.g γt ∗ token (GF := GF) γt ∗
+      isDataStore N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf n.γph)) n.g γt ∗ token (GF := GF) γt ∗
       walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(walRepR n.a n.γk n.γhw n.γhw2 n.γnm n.γds w ∗ compWalLife N.γwf n.γbn n.γpn n.g.γwt w))
         (token (GF := GF) γtw) ∗ Perennial.EtcdGrove.Robust.walAreaInv n.a ∗ compIdsK C id N.c.γd n.γbn L ∗ token (GF := GF) γtw ∗
       memberInvR (compX C id N.c n.g n.γrl) P.cl.C ((P.cl.at N.γkb).KBnone) (P.cl.KBshot N.γkb) N.γwf N.c.γf γtm n.γnm n.γhw n.γds ∗ token (GF := GF) γtm ∗
@@ -942,7 +990,7 @@ def compCode (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
   iprop(∃ (N : CompN) (n : CompRN GF) (γt γtw r : GName) (dsd : DirState) (ρ : ReqNames) (E₀ : apply.AEnv GF),
     ⌜N.c.dd = cfg.DataDir' ∧ slotDirOf C.ctxs ds dsd ∧ memberNmOk C.γk ρ ∧ srvModeOk dsd ρ.rd.kv ∧
       ρ.rd.raft = ⟨{ C.γ with reg := r }, [], W64 0⟩ ∧ ρ.rd.kv.au = false⌝ ∗
-    isDataStore N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf)) n.g γt ∗
+    isDataStore N.c (P.cl.atK N.γkb (P.cl.keyOf C.γ n.ρo n.γq n.γpf n.γph)) n.g γt ∗
     walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(walRepR n.a n.γk n.γhw n.γhw2 n.γnm n.γds w ∗ compWalLife N.γwf n.γbn n.γpn n.g.γwt w))
       (token (GF := GF) γtw) ∗ Perennial.EtcdGrove.Robust.walAreaInv n.a ∗
     P.dirC L N n ρ dsd ∗

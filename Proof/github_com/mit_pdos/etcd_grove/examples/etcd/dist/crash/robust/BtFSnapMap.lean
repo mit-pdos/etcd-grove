@@ -1,11 +1,12 @@
 /- Lean-first (no Rocq counterpart).
 
 **The member's snapshot map out of the member invariant, at the snapshot directory's pin** (#92 7607355847, the
-snapshot map through `BtFData`'s mkdir; etcd-grove-d4 hSC helper, 2026-12-10): `compX_takeSnapMap`
+snapshot map through `BtFData`'s snapshot step; etcd-grove-d4 hSC helper, 2026-12-10): `compX_takeSnapMap`
 (`CompLendFresh.lean`, branch `d4-hsc-lend/2026-12-10`, at `etcdDistGF` and the component's names `n`) ported to
 robust-4b's member invariant and stated over any `GF` at the data store's names, the witness the data side's
 `BtFData.ok.hSS` (`BootFirstComp.lean`) is proved with: at the step that sets the snapshot directory's pin `g.γps`
-(the data store's `member/snap` mkdir, `bootstrapSnapshot`'s `TouchDirAll(cfg.SnapDir())`), `compX.unborn`'s
+(`bootstrapSnapshot`'s return at the data store, route (A): `dataReturnS`, after `TouchDirAll(cfg.SnapDir())` made
+`member/snap`), `compX.unborn`'s
 `ghostMapAuth γd 1 ∅` comes out and the pin's receipt `dataPin g.γps γk` goes in its place, which keeps the not-born arm
 valid (the crash then gives the authority back from the data body, `dataUnbornOut`).
 

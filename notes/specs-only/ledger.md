@@ -29612,6 +29612,41 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   Change: the law, a hypothesis (never an axiom): at area D's files, `ValidSnapshotEntries` errs or returns only pairs
   at index 0, the files given back. Discharged with `tornLaw` and `tornLawL` by a VSE spec strengthening (the torn arm
   with the write order), a separate helper's. Decision: approved by the coordinator via the H7 lead (2026-12-09).
+- **`wal.ValidSnapshotEntries.tornLawF.law` amended and proved (#92 D22/P22, 7608877123; WAL part (A'),
+  7608937704; 2026-12-10).** Spec: the law (robust, `WalFreshOps.lean`), and the WAL layer's `PreTie`/`PreMono`
+  (`storage/wal/Inv.lean`) and `walCrashPre` (`storage/wal/Crash.lean`). Defect: the law took no fact of the pre-crash
+  history `H0` that VSE's torn arm names (`walPreH`), so a torn `snap i` with a torn state committing `i` (from
+  `H0 = [Save(c ≥ i), SaveSnapshot(i)]`, which the WAL layer allows) gives a pair at `i`: unprovable as stated; and its
+  post's `snaps ≠ []` needs `d.cut = 0`, which its row premise lacked. The crash view stated the new generation's
+  `walPreH` as `lay.pre ∨ dd.H`, which no client can relate to anything it holds (`PreTie` tied `lay.pre` to the old
+  generation's element only while the old tail had a target, and a pending cut's alternative layout keeps a target
+  the cut layout lost). Change: (A') `PreTie` also ties every layout's `pre` to its directory's element or to `[]`
+  (`Create`'s); `PreMono` keeps a `pre` or starts it at `[]` (`PreKeep`); `walCrashPre`'s element is the old
+  history, `[]`, or the old generation's element; new `walPreH_crash` exports it for a named WAL. The law takes
+  `d.cut = 0` in its rows and `walPreH a.dir H0 ∗ ⌜walNoSnapH H0⌝`, and is proved (`tornLawF_holds`,
+  `WalFreshTornF.lean`, from VSE's spec). Its producer (area D's representation carrying `walNoSnapH` across crashes,
+  part 3) is open. `walPreH`'s meaning unchanged; no trusted spec or axiom changed. Decision: (A) approved by
+  coordinator-E (7608937704), (A') by the d4-hSC lead within it; the law's text (part 1) pending E.
+- **`tornLawF.law` at `snapLone H0`, and raft's durability invariant's `SnapLoneK` (#92 D22, local form, E 7609771475,
+  walOpAt 7609929119; 2026-12-11).** Specs: the law (robust, `WalFreshOps.lean`); `rnDurK_crash.law`,
+  `rnDurK_save.law`, `rnDurK_enter.law`, `rnDurK_ownSnap.law` and `HistOkK` (`InvWalCrash.lean`); `rnWalHanded`
+  (`InvRaftNode.lean`). Defect: the law's premise `walNoSnapH H0` (no snapshot record in the pre-crash history) is
+  false of Go: a received snapshot's `SaveSnapshot` writes its record before its sync (wal.go:1552-1590), so a crash
+  at synced mark 0 leaves `H0 = [..., SaveSnapshot(i)]`; the earlier approved fix (1) (a snapshot in the history
+  implies mark at least 1) is false at the same window. Evidence: `SaveSnapshot` syncs at wal.go:1588 at the fork's
+  `94728676f`; a `Save` of entries syncs (wal.go:1513/1540), an entry-less one only on `MustSync`. Change: the law
+  takes `snapLone H0` (`storage/WalHist.lean`: a snapshot record is last, above 0, after entry-less `Save`s committing
+  below it), with which VSE's torn arm still gives only the base pair (`tornOp_lone`, `walValidSnaps_lone`).
+  `HistOkK` gains `SnapLoneK` (at mark 0: entry-less `Save`s, the pending batch's `Save` last, or the view's pending
+  received snapshot last, above every saved commit); the crash law's callback takes `⌜n = 0 → snapLone Hs⌝`;
+  `rnDurK_save.law` takes the pending received snapshot's record synced (`SaveSnap`'s post, which the loop dropped)
+  and gives the `Save`'s record (`walOpAt`, `WalRecsH.lean`); `rnDurK_enter.law`'s unsynced case takes that record
+  entry-less (`¬ walMustSync`, raftNode__start), and gives `⌜v'.l = []⌝ ∨ walSyncedLb 1` (`histOk_idle_nil`), which
+  `rnWalHanded` (the `raftAdvancedC` payload) carries to the apply thread's own `SaveSnap`, whose law takes
+  `walSyncedLb 1`. Internal laws and predicates only; no trusted spec or axiom changed. Open: area D's representation
+  carrying `walPreH ∗ ⌜snapLone H0⌝` (the law's producer). Decision: coordinator-E, items 1-6 (7609771475), `walOpAt`
+  (7609929119); the payload's form (`rnWalHanded`'s row from the enter's post) a proof-internal refinement of item 5,
+  OK'd by the d4-hSC lead.
 - **Gap 4: `Exist`'s `false` at an unnamed unsaved WAL (#92 H7, H7-discard, 2026-12-09; ruling (b)).** Specs:
   `walExistF.law`'s false arm (FCORE, `BootFirstComp.lean:158-159` at `c8fb550aef`), `walFreshPin`'s checked phase
   and `walStoreF_rename` (robust, `WalRestart.lean`, `WalCreateOps.lean`). Defect: `Exist` answers `false` on a fresh,
@@ -32723,6 +32758,83 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   `walPreH_crash`). Decision: coordinator-E #92 7609771475 (items 1-5), 7609929119 (`walOpAt`); `SnapLoneK`'s clause 2
   saying the pending record is a `Save`, and the payload's form (`rnWalHanded`'s row from the enter's post), recorded
   with E by the d4-hSC lead as proof-internal refinements.
+## 2026-12-11 — D30: `bootFirstG.snap.law`'s post `dataHalfK` unsatisfiable beside the snapshot directory's invariant (branch `d4-hsc-bss/2026-12-11`; coordinator-E #92 7611183093)
+
+- **Spec:** `bootFirstG.snap.law` (`robust/BootFirstG.lean`), `btfSnapDirF.law` (`robust/HSCFLent.lean`), `bootOkK`'s crash-mode `HrDirs` (`InvBoot.lean`), `NewServer.specLent`'s `Hsdir`.
+- **Defect:** the post's `dataHalfK` holds code's ½ of the snapshot directory `js`'s claims `.except [db]` and code's ½ of the data and member directories' claims whole. From the return (D29: the pin and the invariant at `TouchDirAll(SnapDir)`'s return, bootstrap.go:243 at ffcd2bf6) `snapDirInvK` holds `js`'s names but the snapshot names and each snapshot name, which overlap `.except [db]` (`NamesCoh.disj`). The invariant's and `R0`'s paths to `js` need shares of `member`/`snap` beyond the store's ½ and code's ½. `btfFx0`'s `osCallPerm (callKey R dd) 1` and `dataHalfK`'s `qc` exceed 1. A spec/proof gap, not an etcd bug.
+- **Evidence:** hss5's analysis to the lead (2026-12-11), `NamesCoh.disj` (`GooseLang/Ext/Fs/NamesGhost.lean:176`).
+- **Change:** (1) at the return code's ½ of `member` and `snap` is discarded into `osSpineDur jd [member, snap] js` (moved to `etcdserver/OsSpineDur.lean`); (2) the post gives `dataHalfKA dd` (new, `InvBoot.lean`; `dataHalfK` and the main tree unchanged); (3) `btfSnapDirF.law` takes `dataHalfKA`; (4) `bootOkK` gets `(ka : Bool := false)`, `HrDirs` at `dataHalfKSel ka`; `NSLentKit` gets `ka := false`, `Hsdir` at `dataHalfKSel K.ka`; `bootFirstS`'s post at `ka := true`. Instance (no law text): `btfFx0` without `dataRowC`, call permission `∃ q`, `R0` at any `dq`.
+- **Decision:** approved by coordinator-E on #92: 7611156297, 7611183093 ((1)-(4)), 7611231150, 7611317888, 7611340515 ((4)'s exact texts and `bootFirstS`'s post at `ka := true`).
+### 2026-12-11 #92 D32 (d4-hSC texts): the first open's inputs tied to the client's certificate and output
+- **Spec:** `bootFirstS`'s pre (`robust/BootFirstComp.lean`), as D28 (2) left it (`7d8bf0a0bb`): `… ∗ dataFOIn g fo ∗ …` at every `fo : DataFO`.
+- **Defect:** `BtFData.ok.hOpen` (`∀ fo, ⊢ dataFOIn g fo -∗ … newFileM … (S.mf … fo)`) cannot be proved at the data side's instance (`btfDataC`, d4-hsc-btfs): the open at `dataMd g cl fo.IC fo.Out …` needs `kbStepI cl.KBc fo.IC ∗ kbSyncI cl.KBc fo.Out`, false for an `fo` unrelated to the client (`fo.IC := True`). `bootFirstS_holds` applies `hOpen` at `bootFirstS`'s own `fo`, so the tie must come from `bootFirstS`'s caller; the store cannot use its own `fo'`, since the pre's certificate row and the open's mode are at `fo`.
+- **Evidence:** btfs's port of `7d8bf0a0bb` (agent report, 2026-12-11); `dataFirstOpen0`'s hypotheses `kbStepI cl.KBc fo.IC ∗ kbSyncI cl.KBc fo.Out`.
+- **Change:** `bootFirstS`'s pre `⌜fo.IC = cl.IC ∧ fo.Out = cl.Out⌝ ∗ dataFOIn g fo ∗`; `BtFData.ok.hOpen` takes `fo.IC = cl.IC → fo.Out = cl.Out →` (internal). Discharged at `specCaseComp_lentFresh` from `dataFOIn_allocV`'s equations. Under D28 (1) the tie becomes `fo.IC = cl.ICk c ∧ fo.Out = cl.Outk c` at the open's key. No Spec or axiom change.
+- **Decision:** posted as D32 (#92 7612207565); E OK (#92 7612231743), with its discharge.
+
+## 2026-12-11 — D31: `bootstrapSnapshot`'s and `TouchDirAll`'s commit bound misses what was logged before the call (branch `d4-hsc-bss/2026-12-11`; coordinator-E #92 7611936098, 7611953181)
+
+- **Spec:** `fileutil.TouchDirAll.spec` (`Spec/go_etcd_io/etcd/client/pkg/v3/fileutil/TouchDirAll.lean`), its `.absent` arm; `bootstrapSnapshot.specAt` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapSnapshot.lean`), its `.lent` mode.
+- **Defect:** the `.absent` post's commit bound `n` is only past the parent claim's entries (`h'.next ≤ n`), and `.lent`'s only past the member claim's `.only [snap]` entries (`hm'.next ≤ n`). At `bootstrapSnapshot`'s return (hSS, `dataReturnS`) the store's row leaves the window. Its ties at the row's restricted `js` history (`db`'s claim, the rest going to the snapshot directory's invariant) need every entry of the data directory's and member directory's claims committed. Those entries are the probe `.touch` entries of bootstrap.go:63/:67 and `member`'s `mkdir`. The window's ties quantify over crashes keeping `js`'s `.touch` entries, which the restricted history drops, so they cannot be carried otherwise. A spec gap, not an etcd bug.
+- **Evidence (Go at ffcd2bf6):** `TouchDirAll` syncs the parent in both branches, client/pkg/fileutil/fileutil.go:61 (existing directory) and :83 (after `MkdirAll`, each created directory's parent). In the model a directory sync commits the whole log prefix; `.dir`'s `osLogLb nl` → `osCommitLb nl` already states this. Everything bootstrap.go:63/:67 logs precedes bootstrap.go:243 (`TouchDirAll(SnapDir)`).
+- **Change:**
+  - (1) `TouchAt.absent jp parent name nl`. The `.absent` pre adds `osLogLb nl`; its success post adds `nl ≤ n`. Callers that need nothing pass `nl := 0` (`osLogLb_0`).
+  - (2) `BootSnapMode.lent … sn nl q r Ld LdJ`. The `.lent` pre adds `Fs.osLogLb nl`; the post adds `nl ≤ n`. The found directory's arm uses `.dir`'s `nl`, whose premises (`FsNoErrAt`, not a root) the proof already has.
+  - (3) hSS takes `osLogLb` of its claims' next indices before the call (no change to `dataFsnM`).
+- **Decision:** approved by coordinator-E on #92, 7611936098 and 7611953181 ((1)-(2)).
+
+## 2026-12-11 — T1/T2 and X1-X3: the claims beside a found spine, from the crash to the two `TouchDirAll`s (branch `d4-hsc-btfs/2026-12-11`; coordinator-E #92 7610309490, 7613585799/7613606960, 7613617527/7613654656)
+
+- **Spec:** `dataMemberIdle` (DataRep, arm 2: the idle with `member/snap` present), `dataCodeFS` (code's side over a found
+  spine), `dataCodeFx` (code's side at a first start), `bootFirstG.touchD.law` (BootFirstG).
+- **Defect:** at a first start over the durable spine `member/snap` a crashed first start left (`dataBootF_snapLeft`),
+  the two `TouchDirAll`s (bootstrap.go:63 `TouchDirAll(cfg.DataDir)`, :67 `TouchDirAll(cfg.MemberDir())`) need the data
+  directory's `.except [member]` and `member`'s `.except [snap]` claims and what a crashed start left at their probe name
+  `.touch`. The idle's arm 2 held the claims without that leftover or the names' shapes. `dataCodeFS` held neither the
+  claims nor the file system's invariants and the first open's token, which `dataCodeFxE` holds for the first arm. A
+  proof gap, not an etcd bug.
+- **Evidence (Go at ffcd2bf6):** client/pkg/fileutil/fileutil.go:43-61 (`IsDirWriteable` writes `.touch` and removes
+  it: a crash between leaves a file at `.touch`); server/etcdserver/bootstrap.go:63, :67.
+- **Change:**
+  - (T1) `dataMemberIdle` arm 2's records `hd'`/`hm'` gain `touchLeft hd'` / `touchLeft hm'`.
+  - (X1) and `⌜namesIn hd' [.touch, member] ∧ namesIn hm' [.touch, snap]⌝`. The producers put the arm's top-level
+    records `h`/`hm` at the spine's names only (`{member ↦ jm}`, `{snap ↦ js}`, settled, `.touch` absent). Code's side
+    (`dataCodeFS`) carries the same `namesIn`.
+  - (T2) `dataCodeFS` gains `osInv ∗ osAboveInv ∗ token g.γfo` and code's ½ of `jd (.except [member])` and
+    `jm (.except [snap])` with `WalFs.tmpEnt` at their `.touch`. The leftover body (`dataFirstLeft`, through
+    `dataLeftHalves`) holds the other ½. This mirrors the first arm's split of `dataRowC`.
+  - (X2) `dataCodeFx`'s pure part gains `⌜DataSub.snapMade x.2.2.1 = false⌝`. It comes from `dataBootF_rows`'s
+    `ss = none`, and `memBootFK_compPK` proves it.
+  - (X3) `bootFirstG.touchD.law cfg F0 F0'` has its success post at `F0'`. The instance's `hTD` produces `F0'`
+    (`btfFdX ∗ E` with `TouchDirAll`'s `.touch = none` on `jd`), which `touchM`'s pre takes (BootFirstG's proof).
+- **Polarity:** T1/X1 strengthen the conclusions of `compCrashPreRaft.law`, `compCrashLent.law` and
+  `compCrashCreated.law` (the idle they produce), and weaken the boot side's premise. No axiom reaches these definitions.
+  X2 strengthens code's side (a premise of the S-laws that take `dataCodeFx`; discharged at the boot). X3 adds a
+  parameter: the law states its success post at the caller's `F0'` instead of the pre's `F0`; `bootFirstG`'s proof
+  threads `F0'` to `touchM`'s pre, and the instance discharges it at the richer `F0'` above.
+- **Decision:** T1/T2: coordinator-E #92 7610309490 (the ½ split by the lead, 2026-12-11). X1/X2: 7613585799,
+  7613606960. X3: 7613617527, 7613654656.
+- **(X4, 2026-12-11) Arm 2's `.except` records settled.** `dataLeftHalves` (the body's half after `dataBootF_snapLeft`)
+  needs a fact over every crash of the records' histories (`∀ K, touchP (hd'.valAfter jd K) ∧ names ⊆ [.touch, member]`,
+  the same for `hm'`), and the rest crash's arm 3 (`dataIdleFresh_crash12`, at the free `osCommitLb 0`) needs
+  `valAfter K = cur`. Arm 2 held only facts at `cur`. Change: arm 2's pure part becomes `⌜namesSettled jd hd' ∧
+  namesSettled jm hm' ∧ namesIn hd' [.touch, member] ∧ namesIn hm' [.touch, snap]⌝`. Every producer mints
+  `namesOf V' …` at `V'.2 = []` (`namesOf_nil_settled`). Polarity as T1's. A proof gap, not an etcd bug. Decision:
+  coordinator-E #92 7613826489 (posted 7613784839).
+- **(X5, 2026-12-11) The member directory tied to the spine.** Since T1 arm 2's top-level `h` is synthetic, so its `jm`
+  (and `dataCodeFS`'s) named no directory of the tree: `hm'`'s claim could be on another directory than the spine's
+  middle one, which the crashes (the walk of the spine at `V'`) and `hTM` (`TouchDirAll .dir J` at `dd/member`, `J` the
+  path's) need. Change: arm 2 gains `osSpineDur jd [member] jm` after the two-step spine, and `dataCodeFS`'s claims part
+  gains it before code's `jd` claim. Producers: `dataSnapOpen` builds it from the settled `namesOf V' jd (.only
+  [member])` (`osNames_fresh_dur` at `cs = []`, then `osSpineDur_join` for the two-step spine). Polarity as X4. A proof
+  gap, not an etcd bug. Decision: coordinator-E #92 7613915092 (posted 7613895926).
+- **(X3b/c, 2026-12-11) BtFData's start after `TouchDirAll(cfg.DataDir)`.** With X3's separate post, `BtFData.ok.hTD`
+  must name it and `hTM`'s pre must be the same resource, which no BtFData field held. Change: `structure BtFData` gains
+  `Fd'` (after `Fd`); `hTD : … bootFirstG.touchD.law cfg (compLeftAK a dc.dd ∗ S.Fd …) (compLeftAK a dc.dd ∗ S.Fd' …)`;
+  `hTM : … bootFirstG.touchM.law cfg (compLeftAK a dc.dd ∗ S.Fd' …) (compLeftAK a dc.dd) (S.Fsn …)`. `Fd' := Fd` gives the
+  old pair back; the instance takes `Fd' := btfFdT ∗ E` (`btfFdX` with `.touch = none` at the row, TouchDirAll.lean:102)
+  and discharges both (`btfDataC_hTD`/`btfDataC_hTM`); `bootFirstS_holds` threads it, its statement unchanged. A proof
+  gap, not an etcd bug. Decision: coordinator-E #92 7614186571 (posted 7614135642).
 
 ### 2026-12-11 #92 D28 (1) amendment C6 (b2) (the first start's re-key at `wal.Exist`'s false branch)
 - **Spec:** `dataFirstLife` (DataRep; inside `dataBodyAt .first`/`dataRep`/`isDataStore`); `DataCl` (new field
@@ -32745,6 +32857,123 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   or law weakens.
 - **Decision:** posted (#92 7614522950); E OK (#92 7614541191).
 
+### 2026-12-11 #92 R1′ (the found-directory leftover booted into the made-row `.first` arm)
+- **Spec:** `dataDirs`, `dataDirsF` (DataRep; inside `dataBodyAt .first/.opened/.moved`, `dataRep`, `isDataStore`);
+  `dataMemberIdle`'s snap arm (inside `dataIdleFresh`, the member invariant's not-born arm); `dataBodyAt .first` (its
+  `∨ dataFirstLeft` disjunct); `dataCodeFS` (inside `dataCodeF`, `BtFData.ok.hFd`'s premise).
+- **Defect:** a first start at a data directory a crashed one left with `member/snap` made boots into `dataFirstLeft`,
+  which has no rows: the crash put the spine's `.only [member]`/`.only [snap]` claims into the snapshot directory's raw
+  path (`dataSnapOpen`, DataCrash:1690-1755), so no `DirCl` row describes the directories. Every step after the snapshot
+  step (hNoWal's re-key, `Exist`, the removal, the open, and the open's `.opened`/`.moved` arms, which hold `dataDirs`,
+  DataRep:2484-2496) would need a parallel spine form, and the touches cannot tell the body's arms apart (code's spine
+  side holds no `γdr` half).
+- **Evidence:** Go (ffcd2bf6) server/etcdserver/bootstrap.go:63-102: `TouchDirAll(DataDir)`, `TouchDirAll(MemberDir)`,
+  `bootstrapSnapshot` (`TouchDirAll(SnapDir)`, :243, on the existing directory), then `wal.Exist` and `bootstrapBackend`
+  at the leftover `member/snap/db`. A proof gap (representation), not an etcd bug.
+- **Change:** (i) `dataDirs`/`dataDirsF`: `cd.own jd ½` and the member claims become `dataRowOwn ms jd cd` (at a made row
+  the `.only [x]` claims of `jd`/`jm` at some own fraction, `DirCl.ownX`; else as before): weaker body. (ii)
+  `dataMemberIdle`'s snap arm gains a quarter of `jd`'s `.only [member]` and `jm`'s `.only [snap]` claims (settled, the
+  spine's records), the snapshot directory's path taking the other quarter (`dirR` is `∃ q`): stronger idle, its
+  producers the pre-birth crashes (`dataSnapOpen`). (iii) `dataBodyAt .first` drops `∨ dataFirstLeft`;
+  `dataFirstLeft`/`dataLeftHalves` deleted; `dataBootF_snapLeft` boots the first arm at the made row. (iv) `dataCodeFS`
+  gains code's half of `γdr` at that made row and half of the claim on `db` with the snapshot directory's path and a
+  share of its call permission: stronger code side (`hFd`'s premise: the caller, `dataBootF`, supplies it). No `.law` or
+  axiom text changes.
+- **Decision:** posted by the hSC lead; coordinator-E OK (#92 7615873257).
+### 2026-12-11 #92 P15 (KBsync, preCreate, F-d: the first open's inputs from real sources)
+- **Spec:** `DataClF` (CompRealize; new field `KBsync`); `BtFData.hOpen` (BootFirstComp: two new premises and a `£ 3`
+  argument); `bootFirstS`'s pre (`£ 3`, and the pure premise `⊢ kbSyncI cl.KBc cl.Out`); `compK`'s `.fresh` dir
+  (RestartComp: `£ 3`); `memBootFK.law` (CompLaws: `£ 3` beside its `£ 1`).
+- **Defect:** the instance's `hOpen` (`btfOpenR`) needs the client's sync law `kbSyncI cl.KBc cl.Out`, the pre-image
+  class `∀ D, bkPreImage D → cl.C.preCreate D` and three credits (the crash-mode open's, as the restart's
+  `dataOpenIn`, DataRestartOpen:94), and none of these was in anything `hOpen` received: they sat in `btfOpenE` inside
+  `Fx0`/`Fx`, from an unsourced parameter `E` of `btfDataC_okC`. A proof gap, not an etcd bug.
+- **Evidence:** the payload's resync after a durable commit is `srvKBF_sync` (BackendKeep:281) at the member's run, at
+  the run's key's output `srvOutKc` (`srvOutKc_eq`); `bootFirstS` already takes the pre-image class (P20, `hPCi` at
+  HSCFLent); `I_comp_boot_fresh` has `£ 4` and spends one on the slot (`compSWAlloc.law`), dropping the other three
+  (CompLaws:651).
+- **Change:** (1) `DataClF.KBsync : ∀ γ c, ⊢ kbSyncI (KBk γ c) (Outk c)`, witness `kbRunK_sync` (`srvKBF_sync`,
+  `srvOutKc_eq`). `DataCl` is unchanged (a field there would need `.at`'s unkeyed `kbSyncI (KBc γ) Out`, which the
+  witness does not give, and is a DataRep text). (2) `hOpen` gains, after `cfg.UnsafeNoFsync' = false →`, `(∀ D,
+  bkImage.bkPreImage D → cl.C.preCreate D) → (⊢ kbSyncI cl.KBc cl.Out) →`, and takes `£ 3 -∗` before `dataFOIn g fo`.
+  (3) `bootFirstS`'s pure premises gain `(⊢ kbSyncI cl.KBc cl.Out)` (discharged at the lent first start by
+  `cl.KBsync N.γkb κ`, `atK`'s fields), and its pre `£ 3`; `bootFirstS_holds` passes both and the existing pre-image
+  premise to `hOpen`. (4) The credits' route: `memBootFK.law` takes `£ 3` beside `£ 1`; `compK`'s `.fresh` dir holds
+  `£ 3` (`memBootFK_compPK` frames it), the lent first start's kit `Pb` carries it to `bootstrap`'s contract.
+  (5) The instance: `btfOpenRes := token g.γfo ∗ kbStepI cl.KBc cl.IC ∗ □ (cl.KBown ==∗ cl.KBc ∅ ∅)` and `btfOpenE :=
+  btfOpenRes`; `btfOpenR` takes the sync law and the pre-image class as hypotheses and the credits as a resource. What
+  `E` still supplies: `kbStepI` and `KBfresh` (P15 option 2 + 3, being drafted). Every change strengthens a premise's
+  supply or adds a resource the caller has; no axiom or law weakens.
+- **Decision:** E OK for KBsync, preCreate and F-d (#92 7615595371); applied by btfs3, 2026-12-11.
+
+### 2026-12-11 #92 P15 option 2 + 3 (the payload's certificate per key: a phase name, `kbIC`, `KBstep`/`KBfresh`/`KBout`)
+- **Spec:** `DataClF` (CompRealize: `keyOf` gains a fifth name; new fields `Pk`, `Ph`, `KBfresh`, `KBstep`, `KBout`;
+  `KBrekeyN` takes `Pk c`, `KBrekeyI` takes `Ph c`; after S3's merge, `KBrekeyF` takes the phase authority
+  `monoNatAuthOwn ph 1 0` at the key `keyOf γr ρ q p ph`, and `Ph` is gone); `CompRN` (new name `γph`); `DataCl` (DataRep: new field `Rk0`,
+  taken by `KBrekey0`); the first-start instance's `Fx`, re-key and open lend (BtFRekey, BtFOpenC: `Rk0`); `memBootFK.law` (CompLaws: a `monoNatAuthOwn
+  n.γph 1 0` authority beside γq/γpf's); `memBootR.law` (RestartComp: the re-key's `Ph κn`); the witness
+  (KBnoneWitness: `SrvCKey` with γph, `kbRunK`, `kbBorn`, `kbIC`, `ICk := kbIC`).
+- **Defect:** the design E approved first (#92 7615595371, "2 + 3": a lineage-owned phase mark, birth needing γi's
+  shot) is false in two places. (A1) A reset can follow a phase mark: `KBreset` consumes `KBshot`, and Go discards an
+  unsaved WAL after commits (bootstrap.go ffcd2bf6:76-99, comment :82-87). So a stale persistent `ICk γ c0 meta S0`
+  meets a re-keyed pre-image payload at the same key, and `kbStepI` would have to produce a non-pre-image under a fresh
+  unshot γc: unprovable. (A2) The birth inside `kbStepI` (a bupd over KB only) needs `srvKB`'s exclusive
+  `monoNatAuthOwn γpf`, which the first start's custody holds (`memBootFK.law`). Also (F-e) boot commits after
+  `wal.Create` of data that is neither a pre-image nor an image (`{meta, members, members_removed, cluster}`: Finalize's
+  SetBackend, bootstrap.go:130/:588, membership.go:168-175, committed by backend.go:466-481 before NewServer's buckets,
+  server.go:345-389) had no certificate. All proof/spec gaps, not etcd bugs.
+- **Change (approved, E #92 7615977442):** the phase is per key: `SrvCKey` gains γph (fresh with γq/γpf), with its
+  mono-nat authority in the payload (0 pre-image, 1 boot data with γc shot, 2 born); the γpf authority sits in the
+  payload in every arm with `pf ≤ idx` of both data; the born arm keeps `kbBorn` (image certificate or boot data, and
+  γq's lower bound) and no `SrvKN`. Birth 1 → 2 is inside `kbStepI`, on the payload's own authority. `ICk := kbIC` (a
+  pre-image disjunct, a boot-data disjunct and `srvICKc`, the last two with `monoNatLbOwn γph 1`); `DataCl.IC`'s type
+  is unchanged. New `DataClF` fields: `Pk c` (γph and γpf authorities at 0), `Ph c` (γph's at 0), `KBfresh : KBown γ ∗
+  Pk c ⊢ |==> KBk γ c ∅ ∅`, `KBstep : ⊢ kbStepI (KBk γ c) (ICk c)`, `KBout : KBk γ c Dl Dc ∗ Outk c D ⊢ ⌜idx D ≤ idx Dl ∧
+  idx D ≤ idx Dc⌝`. `KBrekeyN`/`KBfresh` take `Pk c`, `KBrekeyI` takes `Ph c` (inputs: weaker laws, callers supply
+  them). `DataCl.Rk0` (`.at`: `False`, amended below; `atK γ κ`: `F.Pk κ`) is
+  spent by `KBrekey0` and by the first open's fresh payload (amended below). It is code's resource, not the store's (route change, the
+  lead OK 2026-12-11, E FYI #92 7616410017; the approved text had `dataKBLeftU`'s unkeyed arm carry it). Code holds it
+  in the first-start instance's `Fx`. The re-key takes it and gives it back at no data (`(dataUkShot g ∗ ⌜db ≠ ∅⌝) ∨
+  (⌜db = ∅⌝ ∗ Rk0)`). The open's payload lend takes `(dataUkShot g ∗ ⌜D0 ≠ ∅⌝) ∨ (⌜D0 = ∅⌝ ∗ Rk0)`, and `btfOpenRes`'s
+  fresh law is `□ (KBown ∗ Rk0 ==∗ KBc ∅ ∅)`. Why: in the store, a keyed payload that the removal drops to `KBown`
+  (`dataKBLeftU_out`) leaves no `Pk κ` for a later open at `∅`. The dropped payload's γpf may have grown, so no
+  authority at 0 can be rebuilt. Go never re-keys and then removes in one generation (etcd fork ffcd2bf6,
+  bootstrap.go:76-99): there is one `wal.Exist` per run (:76); the removal and Discard happen only on its true branch
+  with an unsaved WAL (:89-99); the re-key happens only on its false branch (`hNoWal`); and g is per boot
+  (`dataBootF_rows`, CompLaws:616). Code knows which branch it is on, so it keeps `Rk0` for whichever of the re-key or
+  the fresh open runs. Amendment (E OK #92 7616683280, superseding 7616410017's "`dataKBLeftU` unchanged"): the open's retry loop (`btfOpenGlue`'s `Fs.osAUnc_coiter`) hands an aborted lend back through
+  `dataKBLeftU_lendE`'s return, and a one-shot `Rk0` spent on the first try is gone at the retry. So `dataKBLeftU`'s
+  keyed arm may sit at ∅: `dataUkShot g ∗ ((⌜getD ∅ = ∅⌝ ∗ KBown ∗ Rk0) ∨ ∃ D, ⌜getD ∅ = D⌝ ∗ KBc D D)`; an aborted
+  lend returns its `KBc ∅ ∅` keyed (shooting γuk from the unkeyed arm), and code's loop resource becomes
+  `dataUkShot g`. A removal of a keyed payload is refuted with code's `Rk0` by new laws `DataCl.KBexcl : Rk0 ∗ KBc D D
+  ⊢ False` and `DataClF.KBkexcl : Pk c ∗ KBk γ c D D ⊢ False` (at the witness, `monoNatAuthOwn` exclusivity on γph;
+  `.at`: `Rk0 := False`, so `KBexcl`/`KBrekey0` are vacuous there). The removal lemmas take `Rk0` and give it back.
+  Go: the OS call's retry changes nothing; the removal and re-key are on opposite `wal.Exist` branches
+  (bootstrap.go:76-99). Allocation: `I_comp_boot_fresh` allocates γph; `memBootFK.law` takes its authority; `memBootR.law`'s
+  re-key gets `Ph κn`. The γc mark (`monoNatLbOwn γph 1`) is minted by M5's `kbIcLaw` discharge (opening memberN, pin
+  agreement with `KBshot`): an obligation of that open law, not of this change. `KBstep`, `KBsync`, `KBout`,
+  `KBfresh` are proved at the witness. No axiom reaches a changed definition.
+- **Decision:** E OK (#92 7615977442); implemented on d4-hsc-p15/2026-12-11.
+
+### 2026-12-11 #92 P15 (i) and (i-a) (`KBshot` kept past the first Save, through the crash to the restart)
+- **Spec:** `memberInvR`'s `.pending` arm and born arm (MemberInv.lean:75/:85); `compMemOut` and `compCrash_life`'s
+  born output (CompCrash); the crash law's `.image` disk rows; `memBootR.law` (RestartComp: a new premise
+  `P.cl.KBshot N.γkb -∗`).
+- **Defect:** the γc mark of P15 2 + 3 needs, at `kbIcLaw`'s commit, pin agreement between the payload and `KBshot`
+  (`kbRunShot`, the pin's ½), read from memberN. `memberInvR` held `KBs` only in `.unsaved`'s first two disjuncts: the
+  `.pending` arm was `emp` and the born arm persistent facts only, so from the first Save on a payload at phase 0
+  could not be marked. Go never reaches that case: NewServer's `auth.NewAuthStore` ends with `be.ForceCommit()`
+  (server.go:370, auth/store.go:1007 at ffcd2bf6), after Finalize's member buckets (bootstrap.go:588), before the
+  raft loop and so before any Save. A proof gap, not an etcd bug.
+- **Change:** (i, E #92 7616155606) `.pending` holds `KBs`; the born arm gains `∗ KBs`. After the first Save no reset
+  happens (the discard needs an unsaved WAL, bootstrap.go:89-99), so nothing else needs `KBs`. The rule-#8 walk: the
+  allocation (CompFirst:347) is the not-born arm; every opening (BtFOpenC:336, BtFRekey:267, BtFCreateUpd:122,
+  BtFDataDefs:353, CompLendFresh:388/:494/:757, BtFSnapMap:96) refutes and drops the born arm; the first-Save step is
+  unwritten (DataBirth.lean:9). One law broke: `memBootR.law` allocates the born arm at a restart with no `KBs`. (i-a,
+  E #92 7616260380) `compMemOut`'s born arm and `compCrash_life`'s born output keep `KBs`; the crash law's `.image`
+  disk rows carry it; `memBootR.law` gains `P.cl.KBshot N.γkb -∗`. Go: a restart from an image follows a crash of a born
+  member (the image needs a synced Save). A theorem-A hypothesis gaining a premise is weaker; no axiom reached.
+- **Decision:** E OK (i) #92 7616155606, (i-a) #92 7616260380.
 ### 2026-12-11 #92 P10 swap T1–T5 (the built and started member at P10's start mode)
 - **Spec:** `memberBuiltLK` (dist/server/MemberBuiltK.lean), `etcdstart.memberUpLK` (dist/MemberLessor.lean),
   `Serve_dist.specCanon`/`specCanonOffNone` (Spec/.../dist/ServeDistCanonical.lean), `MainLogger.nsStepC`/`serveStepC`/
@@ -32932,3 +33161,96 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   (`cmtBefore`, `rnLoopTok`, `rnWalViewK`, `rnRestartLendK`, `rnRestartWal`); no axiom, law or wp_proof hypothesis. The
   lender's discharge (`compLendR_facts`, `raftState_cmtBefore`/`replaySeed_facts` at ⊤ inside the slot) is the instance
   helper's (`d4-hsc-slotr`), under (B)'s pin `S0Ph.image S`.
+- **Merged with P15 2 + 3 (2026-12-11, d4-hsc-p15; E OK #92 7616850091, with `Ph` removed and `srvBuiltSK`'s lent arms at
+  `∃ Rm` for lean's 3-field `SrvLent`):** `KBrekeyF : KBc γ D D ∗ □ Img γr ρ D ∗ monoNatLbOwn q (idx D) ∗
+  monoNatAuthOwn p 1 0 ∗ monoNatAuthOwn ph 1 0 ⊢ |==> KBk γ (keyOf γr ρ q p ph) D D` (the payload's phase authority at the
+  fresh key; witness `kbRun_rekeyF` over `kbRunK`, born at phase 2); `compK`'s `.crashed` floors gain `∗ monoNatAuthOwn
+  n.γph 1 0` (`memBootR.law` takes it, P15).
+### 2026-12-11 #92 P15 (b) (C): the store's floor at a durable commit, tied to the current open
+- **Spec:** new `dataFloorDur.law` (store; consumed by the server's `rmOpt_of_floor`); new store defs `dataLiveH`,
+  `dataCurO`; DataRep's body arms `.run o` (code's half of the open's one-shot, the guard) and `.live j false m`;
+  `dataRunC` (code's half); `dataLive_dur`'s pre; the server's `SrvLent.Bk`, `srvSnapResL (some L)`'s row,
+  `srvSnapBootL_of_M`/`isServerBuiltC_of_gapL`'s premise, `applySnapshot.specSnapM (some _)`'s crash pre and post
+  (`srvSnapAppliedCrash`). Replaces the approved (C)'s `SrvLent.Out` field.
+- **Defect:** (C) as approved cannot be produced at the member: the backend's saved sync output is
+  `dataOutw o cl.Out = dataRetired o ∨ cl.Out D` per open `o`, so the law's `□ cl.Out D` needs the store to refute
+  `dataRetired o` for the current open, and nothing names the current open at `run true` (it is `g.o` after boot, `m`
+  after a live install: `live j true m → ropen γo m → run true`). Keying the commit pin by `γB` does not work
+  (`bkHandle`'s `γb` and `Out` are existential; `boltIno` is not exclusive per inode). Separately, the floor raise
+  needs the `.run o` arm's `x ≤ idx Dl ∧ x ≤ idx Dc` relaxed at `o = true` (the payload's tie holds the bound at the
+  current pair), and then the live start cannot build `.live j false m`'s copy of it. A spec/proof gap, not an etcd bug.
+- **Evidence:** Go at ffcd2bf6: server.go:2144 (the snapshot's commit on the current backend), :1092
+  (`SetBackend(newbe)`), storage/backend.go:71-77 (rename and syncDir before the open). Store: `dataMdO`'s output
+  (DataRestartOpen:63), `dataLive`/`dataRetired` (DataRep:629-655), DataLive:5-8 (the live install's path),
+  DataLive:687 (`dataLive_dur` retires `n`); `.live j false m`'s bounds unused by its consumers (DataCrash:3388,
+  DataLive:721); `dataBody_crash_run` reads the run arm's bound only at `o = false`.
+- **Change:** store: `dataLiveH o := dghostVar o.γrt (own ½) false` (code's half of the current open's one-shot at
+  `run true`; any own fraction disagrees with `dataRetired o`); `dataCurO g ph o := (⌜ph = .run true⌝ ∗ dataLiveH o) ∨
+  ⌜∃ j, ph = .live j true o⌝`; the `.run o` arm holds `dataLiveH n` (producers `dataPostRun`, DataBirth's `moved → run
+  true`, the live install's `ropen m → run true`: the half to code in `dataRunC`); `dataLive_dur` takes `dataLiveH n`;
+  the `.run o` guard `(o = false → x ≤ idx Dl) ∧ (o = false → x ≤ idx Dc)` and `.live j false m` without its two
+  bounds; the law (free half in, `dataTakeFree g (max x0 ai)` out, premises `dataCurO g ph o`, `bSynced γB D`,
+  `bModeTag γB (some i0)`, `bModeGout γB gout`, `savedPredOwn gout discard (dataOutw o cl.Out)`, KBout as a Lean premise,
+  `|NC={⊤}=>`; the store does the agreement and the `▷`). Server (rmopt): `SrvLent.Bk` (not persistent), at the member
+  `∃ o gout, bModeGout γB gout ∗ savedPredOwn gout discard (dataOutw o S.cl.Out) ∗ dataLiveH o`; (p1), (p2), (c1) as in
+  the post. Polarity: `dataRunC`'s post stronger, `dataLive_dur`'s pre stronger, the body weaker; no axiom names any of
+  them.
+- **Decision:** posted (#92 7617211485); E OK (#92 7617223469); store side applied by btfs3, 2026-12-11.
+
+### 2026-12-11 #92 P15 (b) (C) amendment: the current open by a generation name `γco`, not code's half of `γrt`
+- **Spec:** the (C) row above: `dataLiveH` replaced by a new `DataG` field `γco` and `dataCurOwn g o := ghostVar g.γco ½
+  o`; `dataCurO g ph o := (⌜ph = .run true⌝ ∗ dataCurOwn g o) ∨ ⌜∃ j, ph = .live j true o⌝`; `dataLive_dur`'s pre
+  `dataCurOwn g n` (the moved (c1)); the server's `srvLentOf.Bk`'s last conjunct `dataCurOwn S.g o`.
+- **Defect:** with code holding half of `n.γrt`, `dataLive_dur` (DataLive:687) must take code's half to retire `n`, but
+  nothing proves code's `o` is the body's `n` (halves of different names agree on nothing; `n` is existential in the
+  run arm and the view does not name it). Found implementing the approved text (btfs3's own part). A spec/proof gap,
+  not an etcd bug.
+- **Evidence:** the scratch check `robust/DataCurOScratch.lean` (WIP, revlive), all proved: `scr_dur` (code's half and
+  the body's agree, `o = n`, `n` retired by the body's whole `dataLive n`, γco moved to `m` whole), `scr_split` (the
+  give-back at `ropen m → run true`: `dataPostRun`, the server's `dataPostRunL`; the birth), `scr_law` (agreement, the
+  body's `dataLive n` refutes `▷ dataRetired o`, KBout gives the bound), `scr_crash`/`scr_alloc` (per generation:
+  allocated with the generation's names, `DataBootF`'s and `DataRestart`'s `DataG`; a crash drops both halves).
+- **Change:** `DataG.γco` (per generation, allocated whole at the boot at the first open); the body holds it whole in
+  the pre-run arms, `.run false`, `ropen` and `live j true m`, half at `.run true` and `.live j false m` (code the
+  other); split at `dataPostRun`/the birth/`ropen m → run true`, joined and moved to `m` at `dataLive_dur`; the body
+  keeps `dataLive n` whole (the retirement is its own). The law and the server rows as amended.
+- **Decision:** posted (#92 7617365909, addendum 7617378841); E OK (#92 7617400540); applied by btfs3, 2026-12-11.
+### 2026-12-11 #92 R1′ P4 (the idle's settled `db` at a blank WAL, positive)
+- **Spec:** `dataDbLeftAt` (robust/DataRep.lean), the idle's settled-file arm under `dataSnapDbIdle` / `dataMemberIdle`.
+- **Defect:** arm 2 is `⌜blank = true⌝ ∗ fileHoldsMDurS i D`, which admits an empty settled file (`bs = []`, `fileOK`'s
+  `size = 0 ∧ D = ∅`) whose `initMeta` page facts are forgotten, so R1′'s boot (`dataBootF_snapLeft`) cannot give it
+  the made row's `dbKeepFS` (`dbIdleS`'s image arm needs `0 < bs.length`; its init arm needs `initImgC`), nor the
+  crash-mode Open its `fileHoldsMDurCI`. A proof gap, not an etcd bug.
+- **Evidence:** bbolt (pinned fork upamanyus/bbolt 19e0771) re-inits a size-0 file: db.go:272-279, `needsInit` :727-730
+  (`if size == 0 { return true, nil }`); `fileInitC` admits the empty file (ApiCrash.lean:396-407) and a crashed empty
+  file is `initImgC (initMeta f) []` (Ghost.lean:398-403, :1004-1025). The arm's producers hold `initMeta f`
+  (`dbKeepFAt_crashD`'s blank arm, DataRep) or a positive file (DataCrash's C → S weakenings; the idle's own crash).
+- **Change (P4):** arm 2 becomes `⌜blank = true⌝ ∗ fileHoldsMDurC i D` (the idle stronger). Producers: an empty crashed
+  file goes to the init arm (`⌜D = ∅⌝ ∗ fileInitC i`, `D = ∅` by `boltImage_pos`), else C; the idle's own crash uses
+  `fileHoldsMDurC_crash`; the C → S weakenings go. No Spec, law or axiom names `dataDbLeftAt` (grep).
+- **Decision:** the hSC lead approved P4 (2026-12-11); E acked, no objection (#92 7616536106).
+
+### 2026-12-11 #92 R1′ (the idle's snapshot-directory claim history empty)
+- **Spec:** `dataMemberIdle`'s snap arm (robust/DataRep.lean).
+- **Defect:** the arm states `namesSettled js hs` only, which allows logged entries; R1′'s boot (`dataBootF_snapLeft`) puts
+  the made row at the boot's commit bound `n = 0` (`osCommitLb_zero`), where the row's `dataDbFirst` needs `dbDurOk js hs
+  0` (every entry writing `db` below 0). A proof gap, not an etcd bug.
+- **Evidence:** every producer builds `hs` as `namesOf V' js (.only [db])` at `V'.2 = []` (a crash's fresh generation:
+  DataCrash `dataIdleFresh_made` and the arm-3 crash, DataRestCrash), whose `ents` is `[]`; the main tree's boot
+  (MemberSlotAlloc.lean:207, :214) reads `dbDurOk` off the same fact.
+- **Change:** the arm's pure part `⌜hm.cur !! snap = some (.dir js) ∧ namesSettled js hs⌝` gains `∧ hs.ents = []` (the
+  idle stronger; no axiom names `dataMemberIdle`, `dataIdleFresh` or `dataIdle`).
+- **Decision:** the hSC lead approved (2026-12-11); E acked (#92 7616905037).
+
+### 2026-12-11 #92 R1′ (dataCodeFS's made row: the `db` claim's history bounded by a committed index)
+- **Spec:** `dataCodeFS`'s R1′ conjunct (robust/DataRep.lean), the code side's made row at a first start from a leftover.
+- **Defect:** `dataSnapStepSS` (hSS's spine case) must give the hSS post's R0 bound `∃ n, osCommitLb n ∗ ⌜h.next ≤ n⌝`
+  for code's half of the claim on `db` (btfs3's `dataRemoveF` no-unlink branch reads it), and nothing on code's side
+  carries it: a settled claim gives no commit bound, and the body's row holds only `dbDurOk js hs n`. A proof gap, not an
+  etcd bug.
+- **Evidence:** the boot (`dataBootF_snapLeft`) has `hs.ents = []` (the idle's, #92 7616905037), so `hs.next = 0`,
+  and `osCommitLb 0` (`osCommitLb_zero`); the touches before hSS write no name of `js`.
+- **Change:** the conjunct gains `∃ n, osCommitLb n ∗ ⌜hs.next ≤ n⌝` beside `osNames js (.only [db]) ½ hs` (code
+  stronger; its only producer is `dataBootF_snapLeft`, at `n = 0`). `dataSnapStepSS`'s post drops the non-spine case's
+  `h.cur !! db = none ∧ (d.db.getD ∅ = ∅ ∨ d.pend = some ∅)` (false at a leftover; internal to the proof).
+- **Decision:** lead OK; E notice 7617157783, awaiting ack.

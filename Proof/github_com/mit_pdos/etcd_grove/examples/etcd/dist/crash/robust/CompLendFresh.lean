@@ -731,7 +731,7 @@ theorem s0_btfSlotAcc (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF 
   iempintro
 
 /-- **The snapshot map out of the member invariant** (deliverable 3), at the step that sets the snapshot directory's
-pin `g.γps` (the data store's `member/snap` mkdir; both unset halves `dataPinNone`, the body's and the handles'
+pin `g.γps` (`bootstrapSnapshot`'s return at the data store, route (A): `dataReturnS`, after the `member/snap` mkdir; both unset halves `dataPinNone`, the body's and the handles'
 registry's): `compX.unborn`'s `ghostMapAuth γd 1 ∅` out, the pin set at `γk` and its receipt `dataPin g.γps γk` in its
 place, which keeps the not-born arm valid (the crash then takes the authority from the data body, `dataUnbornOut`, so
 the caller puts it there). The unset halves refute an earlier take (the receipt's arm); code's half of the WAL store's
