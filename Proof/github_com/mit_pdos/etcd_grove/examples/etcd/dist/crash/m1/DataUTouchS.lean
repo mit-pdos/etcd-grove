@@ -31,7 +31,7 @@ namespace etcd_dist
 namespace Skel
 
 open Iris Iris.BI Iris.ProofMode Fs backend
-open Perennial.EtcdGrove.Robust (DataPh dataView touchP)
+open Perennial.EtcdGrove.Robust (DataPh dataView osPathS_cleanAbsT nameOk_memberT)
 
 section pure
 variable [GooseExts]
@@ -77,13 +77,13 @@ theorem tmp_touchLeftU (h : NamesH) : WalFs.tmpEnt (GF := GF) (h.cur !! go!".tou
   | none =>
     simp only [WalFs.tmpEnt]
     iintro -
-    ileft; ipureintro; rfl
+    ileft; ipureintro; trivial
   | some nd =>
     cases nd with
     | file i =>
       simp only [WalFs.tmpEnt]
       iintro H
-      iright; iexists i; iframe H; ipureintro; rfl
+      iright; iexists i; iframe H; ipureintro; first | rfl | trivial
     | dir J =>
       simp only [WalFs.tmpEnt]
       iintro H
@@ -118,8 +118,7 @@ theorem dataLeftU_dLend (c : DataNU) (img : w64 → backend.Data → IProp GF) (
   iintro ⟨⟨%blank, %jd', %js', %hs', %a, %n, %hs0, %hp, #Hn, Hw, #Hsp, Hcl, Hidle, Hk, Hv, Hsn,
     %jm', %hd', %hm', %hta, #HsM, #HsS, Hed, Hem, Hdr⟩, Hx⟩
   icases ghostVar_agree g.γdr _ _ _ _ $$ Hdr Hx with %he
-  simp only [spineRowU, Prod.mk.injEq, DirCl.whole.injEq, Option.some.injEq] at he
-  obtain ⟨e1, e2, e3, e4, e5, e6, -⟩ := he
+  obtain ⟨e1, e2, e3, e4, e5, e6⟩ := spineRowU_inj he
   subst e1 e2 e3 e4 e5 e6
   obtain ⟨ta1, ta2⟩ := hta
   isplitl [Hed]; · iexact Hed
@@ -159,8 +158,7 @@ theorem dataLeftU_mLend (c : DataNU) (img : w64 → backend.Data → IProp GF) (
   iintro ⟨⟨%blank, %jd', %js', %hs', %a, %n, %hs0, %hp, #Hn, Hw, #Hsp, Hcl, Hidle, Hk, Hv, Hsn,
     %jm', %hd', %hm', %hta, #HsM, #HsS, Hed, Hem, Hdr⟩, Hx⟩
   icases ghostVar_agree g.γdr _ _ _ _ $$ Hdr Hx with %he
-  simp only [spineRowU, Prod.mk.injEq, DirCl.whole.injEq, Option.some.injEq] at he
-  obtain ⟨e1, e2, e3, e4, e5, e6, -⟩ := he
+  obtain ⟨e1, e2, e3, e4, e5, e6⟩ := spineRowU_inj he
   subst e1 e2 e3 e4 e5 e6
   obtain ⟨ta1, ta2⟩ := hta
   isplitl [Hem]; · iexact Hem
@@ -194,11 +192,12 @@ theorem dataLeftU_root (c : DataNU) (img : w64 → backend.Data → IProp GF) (g
   iintro ⟨⟨%blank, %jd', %js', %hs', %a, %n, %hs0, %hp, #Hn, Hw, #Hsp, Hcl, Hidle, Hk, Hv, Hsn,
     %jm', %hd', %hm', %hta, #HsM, #HsS, Hed, Hem, Hdr⟩, Hx⟩
   icases ghostVar_agree g.γdr _ _ _ _ $$ Hdr Hx with %he
-  simp only [spineRowU, Prod.mk.injEq, DirCl.whole.injEq, Option.some.injEq] at he
-  obtain ⟨e1, e2, e3, e4, e5, e6, -⟩ := he
+  obtain ⟨e1, e2, e3, e4, e5, e6⟩ := spineRowU_inj he
   subst e1 e2 e3 e4 e5 e6
   isplitr; · ipureintro; exact hp.2.1
-  iframe Hx
+  isplitr [Hx]
+  rotate_left
+  · iexact Hx
   iexists blank, jd', js', hs', a, n, hs0
   iframe Hn Hw Hsp Hcl Hidle Hk Hv Hsn
   isplitr; · ipureintro; exact hp
@@ -229,7 +228,9 @@ theorem dataSpineAccU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g 
       dataView g.toG (.run false, J0, i0) ∗ ghostVar g.γdr (1 : Qp).half (spineRowU js hs jm hm jd hd) ∗
       ∃ d : DA, dataFirstLeftU c img g d ∗
         (dataFirstLeftU c img g d ={E \ ↑Robust.dataN, E}=∗ True) := by
-  iintro #Hs #Hpin Hnc ⟨Hx, Hk, Hv⟩
+  iintro #Hs #Hpin Hnc HLd
+  iunfold dataLdSpU at HLd
+  icases HLd with ⟨Hx, Hk, Hv⟩
   iunfold dataStoreInvU at Hs
   icases Hs with ⟨#Hinv, -⟩
   imod inv_acc hE $$ Hinv with ⟨Hi, Hcl⟩
@@ -295,6 +296,7 @@ theorem dataSpineLendDU (c : DataNU) (img : w64 → backend.Data → IProp GF) (
     ihave Hb := Hab $$ Hsr
     imod Hcl $$ Hb with -
     imodintro
+    try dsimp only
     iunfold dataLdSpU
     iframe Hx Hk Hv
   · iintro %o Hβ
@@ -305,6 +307,7 @@ theorem dataSpineLendDU (c : DataNU) (img : w64 → backend.Data → IProp GF) (
     imod Hco $$ %(hn o) %hok Hn Hx with ⟨Hb, Hx⟩
     imod Hcl $$ Hb with -
     imodintro
+    try dsimp only
     iframe Hβ'
     iunfold dataLdSpU
     iframe Hx Hk Hv
@@ -340,6 +343,7 @@ theorem dataSpineLendMU (c : DataNU) (img : w64 → backend.Data → IProp GF) (
     ihave Hb := Hab $$ Hsr
     imod Hcl $$ Hb with -
     imodintro
+    try dsimp only
     iunfold dataLdSpU
     iframe Hx Hk Hv
   · iintro %o Hβ
@@ -350,6 +354,7 @@ theorem dataSpineLendMU (c : DataNU) (img : w64 → backend.Data → IProp GF) (
     imod Hco $$ %(hn o) %hok Hn Hx with ⟨Hb, Hx⟩
     imod Hcl $$ Hb with -
     imodintro
+    try dsimp only
     iframe Hβ'
     iunfold dataLdSpU
     iframe Hx Hk Hv
@@ -513,8 +518,7 @@ theorem dataU.touchMember_spine (hT : fileutil.TouchDirAll.spec (GF := GF) (hG :
   iframe Hv Hp Hk Hsd Hph
   isplitl [Hed Htd Hem Htm' Hdb Hdr Hnc0]
   · iexists jm, js, hd, h', hs
-    iframe Hsp HsM Hed Hem Htm' Hdb Hdr Hnc0
-    iapply tmp_touchLeftU hd $$ Htd
+    iframe Hsp HsM Hed Htd Hem Htm' Hdb Hdr Hnc0
   iexists q; iexact Hcp
 
 end wp
