@@ -102,6 +102,7 @@ theorem m1_files (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : N
     rw [← e]
     iintro Ha
     dsimp only [ImgR.bootOnly, ImgR.ofParts, m1Parts, memberParts]
+    ihave H0 := (show RD0U (G := G) (memberDataNU c d bl i) L ⊢ RD0U (G := G) (memberDataNU c d bl i) (atCtx L) from .rfl) $$ H0
     iapply restFirstU (memberDataNU c d bl i) img (atCtx L) $$ H0 [Ht] Ha
     dsimp only [memberDataNU]
     iexact Ht
