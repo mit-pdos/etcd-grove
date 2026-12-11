@@ -21,6 +21,9 @@ namespace EtcdGrove
 
 open Iris Iris.BI
 
+section mode
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+
 /-- **What code keeps at a lent first start beyond the plain rows** (see the file header). -/
 structure SrvLent (GF : BundledGFunctors) where
   RD : IProp GF
@@ -30,14 +33,16 @@ structure SrvLent (GF : BundledGFunctors) where
   Mem : Loc → ReadNames → w64 → Nat → Prop
 
 /-- The ticket is monotone in the applied index (what `srvSnapOwnL_mono` needs at a lent start). -/
-def SrvLent.TkMono {GF : BundledGFunctors} [GooseExts] [GooseSemantics] [GooseInterp] (L : SrvLent GF) : Prop :=
+def SrvLent.TkMono {GF : BundledGFunctors} (L : SrvLent GF) : Prop :=
   ∀ (i J : Fs.Ino) (a a' : w64), uint.Z a ≤ uint.Z a' → L.Tk i J a ⊢ L.Tk i J a'
 
 /-- `SrvLent.TkMono` at the mode (trivial at `none`). -/
-def SrvLent.monoOpt {GF : BundledGFunctors} [GooseExts] [GooseSemantics] [GooseInterp] :
+def SrvLent.monoOpt {GF : BundledGFunctors} :
     Option (SrvLent GF) → Prop
   | none => True
   | some L => L.TkMono
+
+end mode
 
 section snap
 variable [GooseExts] [GooseSemantics] [GooseInterp]
