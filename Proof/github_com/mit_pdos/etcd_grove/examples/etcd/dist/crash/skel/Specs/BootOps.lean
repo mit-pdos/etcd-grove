@@ -238,7 +238,9 @@ The defrag threshold is 0 (deployment premise), so `maybeDefragBackend` does not
 (data D3-5, lead 2026-12-11, option (a)): `bootCfgOk cfg`, the feature gate, `EtcdVerifyOff` and `srvTermPos` at the
 apply protocol's cluster, all persistent and held by the walk; and three later credits (data D3-7: the opened body's
 `dataDbOpened` holds `£ 1 ∗ £ 1` for its crash, and one opens the registry), which the walk takes from its pure steps
-before the call. Error arm (lead, 2026-12-11,
+before the call; the snapshotter `snapU` (data D3-8, lead 2026-12-11: `bootstrapBackend` runs after `bootstrapSnapshot`,
+`bootstrap.go:69` → `:101`, and the callee's `db` claim needs `member/snap` made; Go panics at `bolt.Open`'s ENOENT
+otherwise, `backend.go:236-238`), given back on success. Error arm (lead, 2026-12-11,
 data D3 finding, option (b)): at an existing backend the layer-1 spec has `err ≠ nil` from `schema.Validate`, whose spec
 says nothing of its error (Go returns nil at a boot-stage meta, `schema.go:35-43`, `:95-109`: an over-approximation,
 not strengthened since `storageVersion`'s writer is behind `monitorStorageVersion`'s axiom); `bootstrap` returns it
@@ -246,15 +248,15 @@ not strengthened since `storageVersion`'s writer is behind `monitorStorageVersio
 handle comes back as the opened store's `isDataStoreO` (F4, 2026-12-11; batch 3 item 5: the handover at `Start`,
 `ImgR.dataHandover.spec`, takes it with `backendU`). -/
 abbrev dataU.bootstrapBackend.spec (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
-  ∀ (γd : GName) (Q : DA → Unit → IProp GF) (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
+  ∀ (γd : GName) (ss : Loc) (Q : DA → Unit → IProp GF) (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
       ⌜bootCfgOk cfg⌝ ∗ (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
-      ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos D.cl ∗ £ 3 ∗ D.isDataStoreU γd ∗ D.openCertU γd ∗ Lk.B ∗ (∀ γB : backend.BNames, Ir γB) ∗
+      ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos D.cl ∗ £ 3 ∗ D.isDataStoreU γd ∗ D.snapU γd ss ∗ D.openCertU γd ∗ Lk.B ∗ (∀ γB : backend.BNames, Ir γB) ∗
       Fs.osAUncX (L := hG.goose_localGS) (fun d => dataAbsU (GF := GF) γd (1 : Qp).half d)
         (fun d _ => dataAbsU (GF := GF) γd (1 : Qp).half (openStep d)) Q D.M }}
     (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #false))
   {{ (bk : Loc) (err : GoInterface), RET (PairV #bk #err);
-      (⌜err = GoInterface.nil⌝ ∗ D.isDataStoreO γd ∗ D.backendU γd bk Lk Ir cfg false ∗ ∃ d, Q d ()) ∨
+      (⌜err = GoInterface.nil⌝ ∗ D.isDataStoreO γd ∗ D.snapU γd ss ∗ D.backendU γd bk Lk Ir cfg false ∗ ∃ d, Q d ()) ∨
       ⌜err ≠ GoInterface.nil⌝ }}
 
 /-- **`bootstrapSnapshot(cfg)`** (I-S; `bootstrap.go:69`, after the two `TouchDirAll`s, `:62-68`, which change no
