@@ -926,7 +926,7 @@ restart form (`applyResRL lent` at the restart point `⟨P.length, A₀⟩`, fro
 the snapshot jobs over `applyAll.specSnapM` (`run_job_snapCL`), the stop over `stop_splitL`,
 `raftNode.stop.spec` and `stopCleanupImage.spec`. -/
 theorem EtcdServer.run.wp_proofL [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
-    (IL : SrvLent GF → ReqNames → RNNames GF → GoString → IProp GF) (lent : Option (SrvLent GF))
+    (IL : SrvLent GF → ReadNames → RNNames GF → GoString → IProp GF) (lent : Option (SrvLent GF))
     (hSStop : schedule.Scheduler.Stop.spec (GF := GF) (hG := hG))
     (hRStop : raftNode.stop.spec (GF := GF) (hG := hG))
     (hCl : stopCleanupImage.specL (GF := GF) (hG := hG) IL lent)
@@ -1736,7 +1736,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **`run.specL` at the plain mode is `run.spec`** (`isServerRunCL_none`, `srvDoneInv_eq_G`, `srvStopImgL_none`: by
 definition). -/
-theorem EtcdServer.run.spec_of_specL (IL : SrvLent GF → ReqNames → RNNames GF → GoString → IProp GF)
+theorem EtcdServer.run.spec_of_specL (IL : SrvLent GF → ReadNames → RNNames GF → GoString → IProp GF)
     (h : EtcdServer.run.specL (GF := GF) (hG := hG) IL none) : EtcdServer.run.spec (GF := GF) (hG := hG) := h
 
 end bridge

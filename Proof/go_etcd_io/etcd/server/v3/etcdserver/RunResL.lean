@@ -94,7 +94,7 @@ theorem applyResStopRL_none (K : AuthC) (C : ApplyCtx GF) (rp : RestartPt) (A : 
     applyResStopRL (GF := GF) none K C rp A = applyResStopR K C rp A := rfl
 
 /-- **`stopCleanupImage.spec` at the start mode** (see the file header). -/
-abbrev stopCleanupImage.specL (IL : SrvLent GF → ReqNames → RNNames GF → GoString → IProp GF)
+abbrev stopCleanupImage.specL (IL : SrvLent GF → ReadNames → RNNames GF → GoString → IProp GF)
     (lent : Option (SrvLent GF)) : Prop :=
   ∀ (K : AuthC) (C : ApplyCtx GF) (rp : RestartPt) (A : List EntryModel) (Er : RNEnv GF)
     (γg : GoNames) (γcx : context.ContextNames) (v : RunFields) (SP : IProp GF)
@@ -126,7 +126,7 @@ abbrev stopCleanupImage.specL (IL : SrvLent GF → ReqNames → RNNames GF → G
     {{ RET #(); srvStopImgL IL lent C.ρ C.rn dd }}
 
 /-- At the plain mode it is `stopCleanupImage.spec`. -/
-theorem stopCleanupImage.specL_none (IL : SrvLent GF → ReqNames → RNNames GF → GoString → IProp GF)
+theorem stopCleanupImage.specL_none (IL : SrvLent GF → ReadNames → RNNames GF → GoString → IProp GF)
     (h : stopCleanupImage.spec (GF := GF) (hG := hG)) : stopCleanupImage.specL (hG := hG) IL none := by
   intro K C rp A Er γg γcx v SP TM cfg dd h1 h2 h3 h4
   rw [srvStop.restL_none, applyResStopRL_none]

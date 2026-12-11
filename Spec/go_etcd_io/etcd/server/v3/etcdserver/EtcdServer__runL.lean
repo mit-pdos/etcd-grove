@@ -27,7 +27,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **`s.run()` at the start mode `lent`** (see the file header; `run.spec`'s text otherwise). -/
-abbrev EtcdServer.run.specL (IL : SrvLent GF → ReqNames → RNNames GF → GoString → IProp GF)
+abbrev EtcdServer.run.specL (IL : SrvLent GF → ReadNames → RNNames GF → GoString → IProp GF)
     (lent : Option (SrvLent GF)) : Prop :=
   ∀ (K : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (C : AuthC) (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF) (γg : GoNames)

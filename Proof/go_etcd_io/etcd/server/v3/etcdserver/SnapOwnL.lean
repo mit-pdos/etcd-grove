@@ -251,17 +251,23 @@ theorem srvStop.dataDirFieldL (lent : Option (SrvLent GF)) (s : Loc)
     iframe Hc Hk Hl Ha Hr Hret Hcp Hreg Hrest
 
 /-- **The done-escrow's image at the start mode**: the stopped member's image at `none` (`srvDoneInv`'s,
-`srvStopImgL_none`); at a lent start the crash stop's `IL L ρ γrn dd` (what the stop leaves at the crash mode,
+`srvStopImgL_none`); at a lent start the crash stop's `IL L ρ.rd γrn dd` (what the stop leaves at the crash mode,
 option (b) of the P10 plan: piece 3 fixes `IL`; the threading here is generic in it). -/
-def srvStopImgL (IL : SrvLent GF → ReqNames → RNNames GF → GoString → IProp GF) (lent : Option (SrvLent GF))
+def srvStopImgL (IL : SrvLent GF → ReadNames → RNNames GF → GoString → IProp GF) (lent : Option (SrvLent GF))
     (ρ : ReqNames) (γrn : RNNames GF) (dd : GoString) : IProp GF :=
   match lent with
   | none => srvDiskImage ρ.rd.raft.raft ρ γrn.id dd
-  | some L => IL L ρ γrn dd
+  | some L => IL L ρ.rd γrn dd
 
-theorem srvStopImgL_none (IL : SrvLent GF → ReqNames → RNNames GF → GoString → IProp GF) (ρ : ReqNames)
+theorem srvStopImgL_none (IL : SrvLent GF → ReadNames → RNNames GF → GoString → IProp GF) (ρ : ReqNames)
     (γrn : RNNames GF) (dd : GoString) :
     srvStopImgL (GF := GF) IL none ρ γrn dd = srvDiskImage ρ.rd.raft.raft ρ γrn.id dd := rfl
+
+/-- The image reads no wait registry (`srvDoneInv_wait`'s: `start` hands `run` the request names with a fresh one). -/
+theorem srvStopImgL_wait (IL : SrvLent GF → ReadNames → RNNames GF → GoString → IProp GF) (lent : Option (SrvLent GF))
+    (ρ : ReqNames) (w : GName) (γrn : RNNames GF) (dd : GoString) :
+    srvStopImgL (GF := GF) IL lent { ρ with wait := w } γrn dd = srvStopImgL IL lent ρ γrn dd := by
+  cases lent <;> rfl
 
 end stop
 
