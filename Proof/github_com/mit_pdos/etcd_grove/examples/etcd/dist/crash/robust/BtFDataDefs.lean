@@ -60,6 +60,28 @@ instance memberInvX_persistent (X : WalAbs → IProp GF) (cl : DataCl GF) (dc : 
     Persistent (memberInvX (GF := GF) X cl dc g γnm γhw γds) := by
   unfold memberInvX memberInvR; infer_instance
 
+/-- **The member's fact with its snapshot location** (`btfDataC`'s `Pm`): `memberInvX`, and the member's snapshot
+location is the data store's `dc.γd` (the map `compX.unborn` holds is at `dc.γd`, so the snapshot step can hand it out
+there, `compX_takeSnapMapG`'s `hd`). Persistent. -/
+def memberInvXs (X : WalAbs → IProp GF) (cl : DataCl GF) (dc : DataN) (g : DataG) (γnm γhw γds : GName) : IProp GF :=
+  iprop(∃ (Cm : MemberCl) (id : w64) (γwf γt γrl : GName) (KBs : IProp GF),
+    ⌜Timeless KBs ∧ (cl.KBown ∗ KBs ⊢ |==> (cl.KBnone ∗ cl.KBown))⌝ ∗
+    ⌜X = compWalLife γwf g.γbn g.γpn g.γwt ∧ Cm.γ.snapLoc id = some dc.γd⌝ ∗
+      memberInvR (compX Cm id dc g γrl) cl.C cl.KBnone KBs γwf dc.γf γt γnm γhw γds)
+
+instance memberInvXs_persistent (X : WalAbs → IProp GF) (cl : DataCl GF) (dc : DataN) (g : DataG)
+    (γnm γhw γds : GName) : Persistent (memberInvXs (GF := GF) X cl dc g γnm γhw γds) := by
+  unfold memberInvXs memberInvR; infer_instance
+
+/-- `memberInvXs` forgets its tie. -/
+theorem memberInvXs_x (X : WalAbs → IProp GF) (cl : DataCl GF) (dc : DataN) (g : DataG) (γnm γhw γds : GName) :
+    memberInvXs (GF := GF) X cl dc g γnm γhw γds ⊢ memberInvX X cl dc g γnm γhw γds := by
+  unfold memberInvXs memberInvX
+  iintro ⟨%Cm, %id, %γwf, %γt, %γrl, %KBs, %hK, %h, Hm⟩
+  iexists Cm, id, γwf, γt, γrl, KBs
+  iframe Hm
+  ipureintro; exact ⟨hK, h.1⟩
+
 /-- **The open's data** (`S.D0`): the abstract backend, `none` read as `∅` (the database the open creates). -/
 def btfD0 (d : DataAbs) : backend.Data := d.db.getD ∅
 
