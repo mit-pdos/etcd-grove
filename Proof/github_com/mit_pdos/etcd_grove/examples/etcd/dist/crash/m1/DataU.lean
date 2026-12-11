@@ -446,15 +446,15 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 
-/-- (D2, 2026-12-11) **The snapshot directory's claim has written only `.touch`, or unlinked `db`'s file below the
-commit bound `nc`**: as `dataJsTouchOnly` (`SrvKeep.lean:237`), with `removeBackendDurably`'s unlink of the backend
+/-- (D2, 2026-12-11) **Every write of the snapshot directory's claim but `.touch`'s is below the commit bound `nc`**: as `dataJsTouchOnly` (`SrvKeep.lean:237`), with `removeBackendDurably`'s unlink of the backend
 file (`bootstrap.go:304`, `rmFileEnt`) admitted once durable (its entry below `nc`, which code's `osCommitLb nc`
 witnesses: the call returns after the directory's fsync, `bootstrap.go:314`), so that a body in the removal's window
-is never left behind by a returned call (D2 finding 11). -/
+is never left behind by a returned call (D2 finding 11). (D4 F-D4-8, 2026-12-11) Its `mkdir` (`bootstrapSnapshot`'s,
+`bootstrap.go:243`, a write of every name of the new directory, `MetaOp.Writes`) and `removeBackendDurably`'s unlink are
+such writes; `.lent`'s post bounds the former (C1 (a)). -/
 def dataJsTouchOrRmBelow (x : Ino × DirCl × DataSub × backend.Data) (nc : Nat) : Prop :=
   ∀ (jm : Ino) (cm : DirCl) (js : Ino) (hs : NamesH), x.2.2.1 = some (jm, cm, some (js, hs)) →
-    ∀ xe ∈ hs.ents, ∀ b, b ≠ go!".touch" → xe.2.1.op.Writes js b →
-      b = go!"db" ∧ (∃ i, xe.2.1.op = .remove js go!"db" (.file i)) ∧ xe.1 < nc
+    ∀ xe ∈ hs.ents, ∀ b, b ≠ go!".touch" → xe.2.1.op.Writes js b → xe.1 < nc
 
 theorem dataJsTouchOrRmBelow_of (x : Ino × DirCl × DataSub × backend.Data) (nc : Nat) (h : dataJsTouchOnly x) :
     dataJsTouchOrRmBelow x nc :=
