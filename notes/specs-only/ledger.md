@@ -8,6 +8,36 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-11: d4-hSC lentstart: `snapshot`/`snapshotIfNeededAndCompactRaftLog.specBatch` take the removal facts at entry (the server's counter), which a lent start's store gives only after the snapshot's `KV().Commit()`; the facts become a supply consumed after the commit (etcd-grove-d4 helper lentstart, branch `d4-hsc-lentstart/2026-12-11`)
+
+- **Spec.** `EtcdServer.snapshot.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__snapshot.lean`, theorem
+  `snapshot.wp_proof`), `EtcdServer.snapshotIfNeededAndCompactRaftLog.specBatch`
+  (`.../EtcdServer__snapshotIfNeededAndCompactRaftLog.lean`, theorem `wp_proofBatch`). SpecPlan: its
+  `snapshotIfNeededAndCompactRaftLog` names no removal facts (no divergence).
+- **Defect.** Both take `srvSnapDir s γm ∗ monoNatLbOwn γm (uint.nat ai)` at entry: `Release`'s removal facts below `ai`
+  from a counter the caller raised before the call. At a plain start the server owns that counter (`snapRm_raise` in
+  `applyAll`). At a lent (crash-mode) start the facts are the data store's `dataRmG` (`L.Rm`, P17), whose counter `γrm`
+  stays at most the durable floor plus one (`dataFloorT`: `n ≤ x + 1`, `x ≤ x0 ≤ max c0 ai`): before the snapshot's own
+  commit nothing bounds the durable index by `ai`, so `applyAll.specBatch (some L)` cannot meet the premise once
+  `ai > c0 + 1`. A spec/proof gap, not an etcd bug: Go commits first (`server.go:2144` `s.KV().Commit()`, "guarantees
+  that Backend's consistent_index is >= index of last snapshot") and releases after (`:2165` `storage.Release`).
+- **Evidence.** `server.go` at the fork `ffcd2bf6`, `snapshot` (:2121-2173); `robust/DataRep.lean` `dataFloorT`,
+  `dataRmG`; #92 7615831282 (the gap), 7615873257 (E's ruling).
+- **Change (before → after).** In both specs `(γm : GName)` becomes `(Rm : w64 → IProp GF) (Rt : IProp GF)` and the
+  premise `srvSnapDir s γm ∗ monoNatLbOwn γm (uint.nat ai)` becomes `srvSnapDirR s Rm ∗ Rt ∗ srvRmSup E ai Rm Rt`, the
+  post gaining `Rt` (`SnapRmSup.lean`): `srvSnapDirR` is `srvSnapDir` with the removal facts `Rm` exposed;
+  `srvRmSup E ai Rm Rt := □ (srvKVSyncedAt E ai -∗ Rt ={⊤}=∗ Rt ∗ □ ∀ j, ⌜uint.Z j < uint.Z ai⌝ -∗ Rm j)`, the
+  witness `srvKVSyncedAt E ai` the commit's synced data `D` of the current backend `B` (`bSynced B.γB D`, `E.BkTie =
+  srvBkTie B`) storing a consistent index at least `ai` (`metaIs D (k, t)`, `ai ≤ k`; the commit's request is the
+  stored-index window's, `commitReqD_freeze`, closed at once by `unfreeze`). A premise weakened (the callee's
+  obligation grows: `snapshot.wp_proof` uses the supply between `Commit` and `Release`; it takes the hooks' specs and
+  `srvTermPos_of_cluster.law` as new callees). The plain caller (`applyAll.wp_proofBatch`) supplies it from its own
+  counter at `Rt := True` (`srvSnapDir_sup`); the lent one (`applyAll.wp_proofBatchL`) at `Rt` its ticket, from the
+  store's floor raise at the durable commit (P15 2+3 batch, a named hypothesis until it lands). No axiom reaches either
+  spec.
+- **Decision:** approved, coordinator-E #92 7615873257 (option (a)); the witness form fitted to the store's draft law
+  (`dataFloorDur.law`: `□ cl.Out D ∗ ⌜ai ≤ cl.idx D⌝`, design helper of the P15 batch).
+
 ## 2026-12-10: #85 fsCtx: the interim bootstrap axioms' success arms yield `FsNoErrAll` (through `backend.onFs`) with no premise for it; premise `bootFs.fsCtx.law` added (etcd-grove-d4 helper bdFs, branch `i85-fsctx/2026-12-10`)
 
 - **Spec.** `bootstrap.specOne` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapOne.lean`, axiom
