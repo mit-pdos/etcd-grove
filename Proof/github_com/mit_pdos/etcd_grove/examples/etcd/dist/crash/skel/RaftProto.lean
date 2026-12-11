@@ -31,6 +31,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Maps
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvCrashImage
 public import Proof.go_etcd_io.raft.v3.RaftStateExcl
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvWalCrash
 
 @[expose] public section
 
@@ -277,6 +278,86 @@ theorem protoRel_skelK (cl : Cluster) : ProtoRel (skelK (GF := GF) cl) recRelSke
         · obtain ⟨D1, -, rfl⟩ := Option.map_eq_some_iff.1 hD; exact ⟨D1, rfl⟩
 
 end skelRel
+
+/-! ## C10's hand-over: raft's crashed state from `rnDurK_crash.law`
+
+The live WAL's crash law (`rnDurK_crash.law`, `InvWalCrash.lean`; proved as `rnDurK_crash_law_holds`) leaves raft's
+durable state `S` that the crashed prefix's read-back `σ` holds, with the id's vacancy, the snapshot certificate and a
+committed log the state agrees with: that is `raftDurAt S σ` (I-R: the WAL is raft's durable state), hence
+`raftProtoX w'` for the crashed WAL state `w'` whose read-back is `σ` (`raftProtoX_of_durAt`). What is left of C10
+(`walLive_crash.spec`) is the WAL side: that `w'` (the live representation's `walAbs` authority tied to the history,
+design §3), `WOk`, the receipts and `RestW w'`. -/
+
+section handover
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+/-- The crashed WAL state whose read-back is `σ` carries raft's crashed state `raftDurAt S σ` as `raftProtoX`. -/
+theorem raftProtoX_of_durAt {cl : Cluster} {id : w64} {S : RaftState} {σ : StorContents} {w : WalAbs}
+    (hw : w.contents? = some σ) : raftDurAt (GF := GF) cl id S σ ⊢ raftProtoX (GF := GF) cl id w := by
+  iintro HD
+  simp only [raftProtoX, hw]
+  iexists S
+  iexact HD
+
+/-- **The hand-over** (C10, raft's part): `rnDurK_crash.law`'s post, as `raftDurAt` of the crashed prefix's read-back
+`σ` (with what the WAL side keeps: the history `Hc` that reads as `σ`, `Φ`, the snapshot durability and the dangling
+records' validity), or the stop's take. -/
+theorem rnDurK_crash_raftDurAt (hlaw : rnDurK_crash.law (GF := GF)) (γn : SrvRaft) (id : w64) (νk : WalNamesK GF)
+    (h : WalH GF) (E : CoPset) (Φ : WalHist → StorContents → IProp GF)
+    (hE : ↑rnDurKN ⊆ E) (hE2 : ↑srvClusterN ⊆ E \ ↑rnDurKN) :
+    letI := srvStor (GF := GF) γn;
+    ⊢ rnDurInvK γn id νk h -∗ isCluster γn.cl srvClusterN -∗ £ 1 -∗ crashed -∗ token νk.tk -∗
+      nodeCrashTok γn.cl id νk.x -∗
+      (∀ (Hs : WalHist) (n : Nat),
+        ⌜n = 0 → snapLone Hs⌝ -∗
+        walHistH h Hs true -∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n) ={E \ ↑rnDurKN}=∗
+          walHistH h Hs true ∗
+          ∃ j : Nat, ⌜n ≤ j ∧ j ≤ Hs.length⌝ ∗
+            ∀ σ : StorContents, ⌜walRead (Hs.take j) = some σ ∧ walCommitLe (Hs.take j) ∧
+                walCommitMono (Hs.take j) ∧ walIdxLe (2 ^ 61 - 1) (Hs.take j)⌝ -∗
+              Φ (Hs.take j) σ) ={E}=∗
+      (∃ (S : RaftState) (σ : StorContents) (Hc : WalHist), Φ Hc σ ∗ raftDurAt γn.cl id S σ ∗
+        ⌜walRead Hc = some σ⌝ ∗ walSnapDur νk.sd σ ∗ walDanglingValid γn.cl (γn.snapLoc id) Hc) ∨
+      rnTakenK νk := by
+  letI := srvStor (GF := GF) γn
+  iintro #Hinv #Hcl Hlc #Hcr Htk Hct Hwal
+  imod hlaw γn id νk h E Φ hE hE2 $$ Hinv Hcl Hlc Hcr Htk Hct Hwal with
+    (⟨%S, %σ, %l, %Hc, HΦ, HS, Hv, %hf, #Hsc, Hsd, Hdv, #Hl⟩ | Ht)
+  · imodintro
+    ileft
+    obtain ⟨hh, hb, hda, hrf, hrd⟩ := hf
+    iexists S, σ, Hc
+    isplitl [HΦ]
+    · iexact HΦ
+    isplitl [HS Hv]
+    · iunfold raftDurAt
+      isplitl [HS]
+      · iexact HS
+      isplitl [Hv]
+      · iexact Hv
+      iunfold Perennial.EtcdGrove.wal.crashImageR
+      isplitr
+      · ipureintro; exact ⟨hh, hrf⟩
+      isplitr
+      · iexact Hsc
+      iexists l
+      isplitr
+      · iexact Hl
+      ipureintro; exact ⟨hb, hda⟩
+    isplitr
+    · ipureintro; exact hrd
+    isplitl [Hsd]
+    · iexact Hsd
+    iexact Hdv
+  · imodintro
+    iright
+    iexact Ht
+
+end handover
 
 /-! ## The facade's image is pinned to the WAL's read-back (ruling 2)
 
