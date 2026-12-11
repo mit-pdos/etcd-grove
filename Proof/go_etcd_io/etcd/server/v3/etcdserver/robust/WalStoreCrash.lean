@@ -85,6 +85,22 @@ instance walUnnTornAt_timeless (a : WalA GF) (i : Nat) (md : WalMeta) : Timeless
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   unfold walUnnTornAt; infer_instance
 
+/-- (#92 D22 part 3, item 6) **The generation's pre-crash history of the WAL directory holds at most a lone snapshot
+record** (persistent): what area D's files carry (`walRepC`'s `[]` arm 2), for `tornLawF.law`'s `walPreH a.dir H0` and
+`snapLone H0` premises. A repeated crash of area D carries it (`walFilesK_nil_crash_pre`); a pending birth's crash at the
+kept prefix `[]` makes it (`walHistH_preH_crash`). -/
+def walPreLone (a : WalA GF) : IProp GF :=
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iprop(∃ H0, WalFs.walPreH a.dir H0 ∗ ⌜snapLone H0⌝)
+
+instance walPreLone_persistent (a : WalA GF) : Persistent (walPreLone a) := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  unfold walPreLone; infer_instance
+
+instance walPreLone_timeless (a : WalA GF) : Timeless (walPreLone a) := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  unfold walPreLone; infer_instance
+
 /-- **The WAL's closed representation over the area `a`** (a generation's start, after a crash): `none`: no WAL, or
 one with nothing saved, clean; `made md [] 0`: a WAL with nothing saved, clean, the metadata `md`, or its closed files
 at the empty history in `walFilesK`'s form (named, synced to `0`, nothing purged, `H = []`), **without** `walFilesH`
@@ -106,7 +122,7 @@ def walRepC (a : WalA GF) : WalAbs → IProp GF
       iprop(⌜m = 0⌝ ∗ ((∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI a.dir i d ∗ WalFs.walCleanI a.dir i ∗
           ⌜walNoSaveD d ∧ d.metadata = md⌝) ∨
         (∃ (i : Nat) (σ : StorContents) (id cid : w64), walFilesK a id cid i σ [] false ∗
-          ⌜md = walMetaEnc id cid⌝)))
+          ⌜md = walMetaEnc id cid⌝ ∗ walPreLone a)))
   | .made md (c :: H) m =>
       iprop(∃ (i : Nat) (σ : StorContents) (id cid : w64) (Hs : WalHist), walFilesK a id cid i σ Hs false ∗
         walFilesH a ∗ ⌜md = walMetaEnc id cid ∧ m = Hs.length ∧ c :: H = walReadsOf Hs⌝)
@@ -368,18 +384,17 @@ theorem walFilesK_nil_crash (a : WalA GF) (W' : WalFs.WalGS GF) (md : WalMeta) :
 `walFilesK_nil_crash` and the new generation's `walPreH` of the WAL directory (`WalFs.walPreH_crash`, before the
 files' crash consumes the crash view), at a history with no snapshot record: the old durable history, which is
 empty here (`walSrvHist d.H = []`), the empty history, or the old generation's element, which the premise says has none.
-For area D's representation to carry `walNoSnapH` across crashes. -/
+For area D's representation to carry `walPreLone` across crashes (`walRepC_torn_crash`). -/
 theorem walFilesK_nil_crash_pre (a : WalA GF) (W' : WalFs.WalGS GF) (md : WalMeta) :
     (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashWal a.W W') ∗
-      (∃ (i : Nat) (σ : StorContents) (id cid : w64), walFilesK a id cid i σ [] false ∗ ⌜md = walMetaEnc id cid⌝) ∗
-      (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-       iprop(∃ H0, WalFs.walPreH a.dir H0 ∗ ⌜snapLone H0⌝)) ⊢
-      (∃ (i : Nat) (σ : StorContents) (id cid : w64), walFilesK { a with W := W' } id cid i σ [] false ∗
-        ⌜md = walMetaEnc id cid⌝) ∗
-      (letI := a.ext; letI := a.semOk; letI := a.has; letI := W'
-       iprop(∃ H0, WalFs.walPreH a.dir H0 ∗ ⌜snapLone H0⌝)) := by
+      (∃ (i : Nat) (σ : StorContents) (id cid : w64), walFilesK a id cid i σ [] false ∗ ⌜md = walMetaEnc id cid⌝ ∗
+        walPreLone a) ⊢
+      ∃ (i : Nat) (σ : StorContents) (id cid : w64), walFilesK { a with W := W' } id cid i σ [] false ∗
+        ⌜md = walMetaEnc id cid⌝ ∗ walPreLone { a with W := W' } := by
   letI := a.ext; letI := a.semOk; letI := a.has
-  iintro ⟨Hcs, ⟨%i, %σ, %id, %cid, Hk, %hmd⟩, ⟨%H0, #Hp0, %hH0⟩⟩
+  iintro ⟨Hcs, ⟨%i, %σ, %id, %cid, Hk, %hmd, Hpl⟩⟩
+  unfold walPreLone
+  icases Hpl with ⟨%H0, #Hp0, %hH0⟩
   iunfold walFilesK at Hk
   icases Hk with ⟨%d, Hd, #Hn, #Hsy, %hf⟩
   have hdH : d.H = [] := by
@@ -388,9 +403,17 @@ theorem walFilesK_nil_crash_pre (a : WalA GF) (W' : WalFs.WalGS GF) (md : WalMet
     unfold walSrvHist at h1
     simpa using h1
   icases WalFs.walPreH_crash a.W W' a.dir i d $$ Hcs Hd Hn with ⟨Hcs, Hd, %H1, #Hp1, Ho⟩
-  isplitr [Ho]
-  · iapply walFilesK_nil_crash a W' md
-    iframe Hcs
+  ihave Hpre : ⌜snapLone H1⌝ $$ [Ho]
+  · icases Ho with (%he | #Hold)
+    · ipureintro
+      rcases he with rfl | rfl
+      · rw [hdH]; exact snapLone_nil
+      · exact snapLone_nil
+    · icases WalFs.walPreH_agree (W := a.W) a.dir H1 H0 $$ Hold Hp0 with %e
+      ipureintro; rw [e]; exact hH0
+  icases Hpre with %hH1
+  icases walFilesK_nil_crash a W' md $$ [Hcs Hd] with ⟨%i', %σ', %id', %cid', Hk', %hmd'⟩
+  · iframe Hcs
     iexists i, σ, id, cid
     isplitl
     · iunfold walFilesK
@@ -398,15 +421,13 @@ theorem walFilesK_nil_crash_pre (a : WalA GF) (W' : WalFs.WalGS GF) (md : WalMet
       iframe Hd Hn Hsy
       ipureintro; exact hf
     ipureintro; exact hmd
+  iexists i', σ', id', cid'
+  iframe Hk'
+  isplitr
+  · ipureintro; exact hmd'
   iexists H1
   iframe Hp1
-  icases Ho with (%he | #Hold)
-  · ipureintro
-    rcases he with rfl | rfl
-    · rw [hdH]; exact snapLone_nil
-    · exact snapLone_nil
-  · icases WalFs.walPreH_agree (W := a.W) a.dir H1 H0 $$ Hold Hp0 with %e
-    ipureintro; rw [e]; exact hH0
+  ipureintro; exact hH1
 
 /-- A durable history whose server view holds no snapshot record holds none. -/
 theorem walNoSnapH_of_srv [GooseExts] {H : List (WalOpG WalEnt)}
@@ -450,10 +471,11 @@ theorem walHistH_preH_crash (h : WalH GF) (W' : WalFs.WalGS GF) (Hs : WalHist) :
 /-- (Area D) `walFilesK_nil_crash` as `walRepC`'s `[]` arm at the new generation. -/
 theorem walRepC_torn_crash (a : WalA GF) (W' : WalFs.WalGS GF) (md : WalMeta) :
     (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashWal a.W W') ∗
-      (∃ (i : Nat) (σ : StorContents) (id cid : w64), walFilesK a id cid i σ [] false ∗ ⌜md = walMetaEnc id cid⌝) ⊢
+      (∃ (i : Nat) (σ : StorContents) (id cid : w64), walFilesK a id cid i σ [] false ∗ ⌜md = walMetaEnc id cid⌝ ∗
+        walPreLone a) ⊢
       walRepC { a with W := W' } (.made md [] 0) := by
   iintro H
-  ihave H := walFilesK_nil_crash a W' md $$ H
+  ihave H := walFilesK_nil_crash_pre a W' md $$ H
   simp only [walRepC]
   isplitr
   · ipureintro; trivial
