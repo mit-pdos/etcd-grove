@@ -5560,3 +5560,34 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   `srvLessorEpoch`'s primary arm).
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no new `sorry`; the temporary one at
   `lessor__Promote.lean` off.
+
+## pg104 (2026-12-11, promise ghost session 104: T-pg103a and T-pg102b written; `Hinc` closed, `revokeExpiredLease` has no `sorry`)
+
+- **Read:** pg95, pg102, pg103; ledger pg102, pg103. E's approval of T-pg103a (#84 7622687404) recorded in ledger pg103's
+  decision line.
+- **Written (the approved texts only):**
+  1. T-pg103a, `InvLessor.lean`: `xPayload`'s `.promote` arm `lessorWp γl id x.ep ∗ ∃ (i : Nat) (σ : LSnap), lessorAt γl
+     i σ ∗ ⌜(σ.1.lookup id).isSome⌝`. `LessorTimeTie.lean`: `xPayload_promote` restated, `xPayload_promote_wp` (the `Wp`
+     half; the readers `xPayload_first`, the old `renewTok_other_seg`, the seal post), `xPayload_wit` (grant or promote);
+     `lessorTimeMuQ_promote`/`_repromote` take the witness. `lessor__Promote.lean`: the last snapshot's `lessorAt` (index
+     `hsh.length - 1`, map `M`) made once after `lessor_ttlRecs`, each loop's `Hwitk` from it (`Ho`, `hM`).
+  2. `xhist_noGrant_core` gives `∀ y ∈ h, y.kind = .renew`; `xhist_noGrant` turns it into `h1 = []` with `epochFirstOk`
+     (new pure `epochFirstOk_allRenew_nil`, `LessorTime.lean`); `lessorTimeMuNG`'s property `i = id → h = []`.
+  3. T-pg102b: `promoNoGrant h` (`LessorTime.lean`: `∀ ε p, firstInEpoch h ε = some p → p.kind = .promote → ∀ g ∈
+     entriesIn h ε, g.kind ≠ .grant`) in `xhistOk`'s pure part (fifth conjunct); `promoNoGrant_nil`, `promoNoGrant_snoc`
+     (a grant appended only to an epoch with no entries). The append core's `hgo` is `x.kind = .grant → h1 = []` (the
+     renew/promote callers unchanged, `Grant` from `lessorTimeMuNG`).
+  4. `Hinc`: `segAt_two_false` (`LessorGrantOnce.lean`, `segAt_two` against `promoNoGrant`); `renewTok_other_seg`
+     (unused) replaced by `renewTok_other_seg_false` (`lessorRdInv ∗ xhistLb γl id h ∗ renewTok γl id ε n' x ⊢ |={E}=>
+     False` for `xs ∈ segAt h ε n`, `n ≠ n'`; pure, no later, as `renewTok_le_seal`); at `revokeExpiredLease.lean`, the
+     seal in the current segment by `segAt_cur` and `lastInEpoch_mem_segIn`. `LeaseCloseLemmas.lean`'s docstring updated.
+- **Builds:** VM narrow green (`tmp/pg44/pg104-n2.log`; n1: the pure goal's order after `iapply`); cone green against `79ea179473` (230 leaves, `tmp/pg44/pg104-c1.log`); `etc/tier-check.py
+  --check` ok (191 known). The temporary `sorry` at `lessor__Promote.lean` toggled on for the builds and off after.
+- **The `sorry`:** `grep -n sorry` on `EtcdServer__revokeExpiredLease.lean` finds none; no other new. `m4-post.sh` not run (it runs in the `wt-s4lease` worktree and needs a whole-tree build).
+- **No pg104 ledger entry:** no text beyond the approved.
+- **¬leasesNoExpiry consumers:** unchanged from pg102: S9's close discharges `promoStartK`'s guard
+  (`promisesPast_of_seal`'s `hnle`, from `Expired`'s `b → ¬leasesNoExpiry` at `revokeExpiredLease`); pass-throughs from
+  pg58 (`promote_finishQ`, `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`, `ApplyLeasePrimary`,
+  `srvLessorEpoch`'s primary arm).
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no new `sorry`; the temporary one at
+  `lessor__Promote.lean` off.
