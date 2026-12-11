@@ -1395,6 +1395,17 @@ theorem kvInv_grantIds_nodup (γ : ServerRaftNames) (γk : KVNames) (P : List En
   rw [List.filterMap_append] at Hnd
   exact Hnd.sublist (List.sublist_append_left _ _)
 
+/-- (#90 pg89, ledger pg88 T4) **The KV invariant's clock mirror** (`leaseTimeInvK`'s, in a revocable deployment):
+what `srvLeLend` takes. -/
+theorem kvInv_clockTieX (γ : ServerRaftNames) (γk : KVNames) :
+    kvInv (GF := GF) γ γk ⊢ ⌜γk.lm = .revocable⌝ -∗ leasetiming.clockTieX γk := by
+  iintro #Hinv
+  iunfold kvInv at Hinv
+  icases Hinv with ⟨-, -, #Hlt, -⟩
+  iunfold leaseTimeInvK at Hlt
+  icases Hlt with ⟨-, -, #Hck⟩
+  iexact Hck
+
 /-- (S5c of the promise ghost, ledger 2026-12-10 pg19) **The spend as a capability** (`claimSpend`): `kvInv_spend` at
 `⊤`, boxed, for a claim `c` of member `mid` among a committed prefix's claims, in a revocable deployment. What the
 producer of the server's claim evidence (`srvLPEv`) carries to `leasePromote`, which cannot name `kvInv`. (#90 pg43,

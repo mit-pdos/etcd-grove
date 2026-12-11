@@ -3054,11 +3054,14 @@ at `ε`, and is given back from the half at `ε` (#90 r47, ledger 2026-12-09 r47
 keeps the server's tie `ε ≤ c`; was any epoch). The server's (`srvLeLend`): `E.LE` is its `srvLessorEpoch`. (#90 S8c,
 5e text 3′ and (B′), ledger pg68, coordinator-E #84 7610365747) The payload only in the epoch's primary arm, from a grant's
 evidence at the claim `c` (`E.GrantEv`), the ended arm without; and, outside the epoch, the TTL record of every grant's
-TTL evidence (`E.GrantTtlEv`) at the lessor's minimum `E.mt`. -/
+TTL evidence (`E.GrantTtlEv`) at the lessor's minimum `E.mt`. (#90 pg89, ledger pg88 T4, coordinator-E #84
+7617283391) The primary arm an update, giving the payload at a bound `τ0` real time has reached (or not positive),
+what `lease.lessor.Grant.spec` takes. -/
 def leLend (E : AEnv GF) : IProp GF :=
   iprop(□ (∀ c : w64, E.LE c -∗ ∃ ε : Nat, lease.epochHalf (mvccLeases E.γ) ε ∗
       (lease.epochEnded (mvccLeases E.γ) ε ∨
-        □ (∀ id : w64, E.GrantEv id (uint.nat c) -∗ lease.lessorWg (mvccLeases E.γ) id ε)) ∗
+        □ (∀ id : w64, E.GrantEv id (uint.nat c) ={⊤}=∗ ∃ τ0 : Rat,
+          (lease.reachedBy τ0 ∨ ⌜τ0 ≤ 0⌝) ∗ □ lease.lessorWg (mvccLeases E.γ) id ε τ0)) ∗
       (lease.epochHalf (mvccLeases E.γ) ε -∗ E.LE c)) ∗
     -- (B′) the TTL carrier, outside the epoch: every applied grant's record, at the lessor's minimum `E.mt`
     □ (∀ id : w64, ∀ ttl : w64, E.GrantTtlEv id ttl -∗ lease.ttlRec (mvccLeases E.γ) id (sint.Z (lease.grantTTL E.mt ttl))))

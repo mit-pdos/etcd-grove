@@ -60,26 +60,44 @@ theorem apply.applierV3backend.LeaseGrant.wp_proof
   icases Hlend $$ %cl HLE with ⟨%ε, Heh, Hwg, Hback⟩
   -- (#90 S8c, 3′) the payload: the ended arm, or, at a grant that succeeds (decided), the evidence's; ((B′)) and the
   -- TTL record at a grant that succeeds, from the TTL evidence
-  ihave Hpay2 : iprop((lease.epochEnded (mvcc.api.mvccLeases E.γ) ε ∨
-      □ (⌜grantIdsOk L g.id g.ttl⌝ -∗ lease.lessorWg (mvcc.api.mvccLeases E.γ) g.id ε)) ∗
+  -- (#90 pg89, ledger pg88 T4/T5) at the bound `τ0` the evidence's update gives (`0` without one)
+  ihave Hpay2 : iprop(|={⊤}=> ∃ τ0 : Rat, (lease.reachedBy τ0 ∨ ⌜τ0 ≤ 0⌝) ∗
+      (lease.epochEnded (mvcc.api.mvccLeases E.γ) ε ∨
+        □ (⌜grantIdsOk L g.id g.ttl⌝ -∗ lease.lessorWg (mvcc.api.mvccLeases E.γ) g.id ε τ0)) ∗
       □ (⌜grantIdsOk L g.id g.ttl⌝ -∗
         lease.ttlRec (mvcc.api.mvccLeases E.γ) g.id (sint.Z (lease.grantTTL E.mt g.ttl)))) $$ [Hwg Hgev]
   · by_cases hok : grantIdsOk L g.id g.ttl
     · ihave ⟨Hge, Hgt⟩ := Hgev $$ %hok
       ihave #Hrec := Hlttl $$ %g.id %g.ttl Hgt
-      isplitl [Hwg Hge]
-      · icases Hwg with (#Hee | #Hwg)
+      icases Hwg with (#Hee | #Hwg)
+      · imodintro
+        iexists 0
+        isplitl []
+        · iright; ipureintro; exact Rat.le_refl
+        isplitl []
         · ileft; iexact Hee
-        · iright
-          ihave #Hwg1 := Hwg $$ %g.id Hge
-          imodintro; iintro -; iexact Hwg1
-      · imodintro; iintro -; iexact Hrec
-    · isplitl [Hwg]
+        · imodintro; iintro -; iexact Hrec
+      · ihave Hwg1 := Hwg $$ %g.id Hge
+        imod Hwg1 with ⟨%τ0, #Hrb, #Hwg1⟩
+        imodintro
+        iexists τ0
+        isplitl []
+        · iexact Hrb
+        isplitl []
+        · iright; imodintro; iintro -; iexact Hwg1
+        · imodintro; iintro -; iexact Hrec
+    · imodintro
+      iexists 0
+      isplitl []
+      · iright; ipureintro; exact Rat.le_refl
+      isplitl [Hwg]
       · icases Hwg with (#Hee | #Hwg)
         · ileft; iexact Hee
         · iright; imodintro; iintro %h; exact absurd h hok
       · imodintro; iintro %h; exact absurd h hok
-  icases Hpay2 with ⟨Hpay, #HttlW⟩
+  iapply fupd_wp
+  imod Hpay2 with ⟨%τ0, #Hrb, Hpay, #HttlW⟩
+  imodintro
   icases Hle with ⟨-, %li, %Hli, #HGrant, -⟩
   ihave #Hr' := Hr
   iunfold apply.leaseGrantIs at Hr'
@@ -88,7 +106,7 @@ theorem apply.applierV3backend.LeaseGrant.wp_proof
   wp_auto
   rw [Hli]
   wp_auto
-  wp_apply HGrant $$ [$Hcs $HRO $Hown $Hrvk $Hwt $Hrt $Htie $Hgr $HU $HUf $Heh $Hpay $HttlW] as %l %err
+  wp_apply HGrant $$ [$Hcs $HRO $Hown $Hrvk $Hwt $Hrt $Htie $Hgr $HU $HUf $Heh $Hrb $Hpay $HttlW] as %l %err
     ⟨Hrt, Htie, #HeI, Heh, Hres'⟩
   ihave HLE := Hback $$ Heh
   icases Hres' with (⟨%Hne, #HlE, HPre, Hown, Hrvk, HRO, HU⟩ |

@@ -1125,7 +1125,7 @@ theorem xAnchor_mono_lt (a : w64 × Nat) :
     exact h
 
 theorem xPayload_grant (γl : GName) (id : w64) (x : XEntry) (hk : x.kind = .grant) :
-    xPayload (GF := GF) γl id x = lessorWg γl id x.ep := by
+    xPayload (GF := GF) γl id x = iprop(∃ τ0 : Rat, ⌜τ0 ≤ (x.a.2 : Rat)⌝ ∗ lessorWg γl id x.ep τ0) := by
   unfold xPayload; rw [hk]
 
 theorem xPayload_renew (γl : GName) (id : w64) (x : XEntry) (hk : x.kind = .renew) :
@@ -1156,8 +1156,8 @@ theorem lessorTimeMuT_grant (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id :
     (tt : Int) (ht0 : 0 ≤ tt) (ht : tt ≤ 946080000) (hs0 : 0 ≤ sint.Z a.s)
     (hstrip : xS3 → ¬ xvMono w →
       sint.Z a.mono - sint.Z a.s + addDurationSatZ 0 (ttlDurationZ tt) < 2 ^ 63 → xWall w)
-    (htw : xS3 → 0 ≤ sint.Z tw ∧ sint.Z tw ≤ 946080000) :
-    lessorRdInv (GF := GF) γl ∗ lessorTimeMuT γl M dc 1 ∗ epochHalf γl ε ∗ lessorWg γl id ε ∗
+    (htw : xS3 → 0 ≤ sint.Z tw ∧ sint.Z tw ≤ 946080000) (τ0 : Rat) (hτ0 : τ0 ≤ (a.τ : Rat)) :
+    lessorRdInv (GF := GF) γl ∗ lessorTimeMuT γl M dc 1 ∗ epochHalf γl ε ∗ lessorWg γl id ε τ0 ∗
       lsF go!"ttl" l ↦□ tw ∗ leaseAnchor (some a) ⊢
       |={E}=> lessorTimeMuT γl (M.insert id l) dc 1 ∗ xexpFrag γl id 1 w ∗ epochHalf γl ε ∗
         ∃ h : List XEntry, xhistLb γl id (h ++ [grantEntry ε (a.mono, a.τ) m (sint.Z tw)]) := by
@@ -1203,7 +1203,11 @@ theorem lessorTimeMuT_grant (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id :
       isplitr
       · iexact Hax
       isplitr
-      · rw [xPayload_grant γl id (grantEntry ε (a.mono, a.τ) m (sint.Z tw)) rfl]; iexact Hwg
+      · rw [xPayload_grant γl id (grantEntry ε (a.mono, a.τ) m (sint.Z tw)) rfl]
+        iexists τ0
+        isplitl []
+        · ipureintro; exact hτ0
+        · iexact Hwg
       ipureintro
       have g := grant_ok h1 ε (a.mono, a.τ) m (sint.Z tw)
       exact ⟨g.1, fun _ _ => g.2.1, fun τs _ D _ => g.2.2 τs D⟩
@@ -1565,12 +1569,17 @@ theorem xPayload_first (γl : GName) (id : w64) (x0 : XEntry) (ε : Nat)
   rcases hk with hk | hk
   · rw [xPayload_grant γl id x0 hk]
     iintro #H
+    icases H with ⟨%τ0, -, #H⟩
     iexists 2
+    iunfold lessorWv
+    iexists τ0
     iexact H
   · have e : xPayload (GF := GF) γl id x0 = lessorWp γl id x0.ep := by unfold xPayload; rw [hk]
     rw [e]
     iintro #H
     iexists 1
+    iunfold lessorWv
+    iexists 0
     iexact H
 
 /-- (#90 pg49, S8b) **A segment's first entry carries the live-set witness** (`Renew`'s `lessorWv`): the current
@@ -1857,15 +1866,15 @@ theorem lessorTimeMuT_grantMint (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (
     (hstrip : xS3 → ¬ xvMono w →
       sint.Z a.mono - sint.Z a.s + addDurationSatZ 0 (ttlDurationZ tt) < 2 ^ 63 → xWall w)
     (htw : xS3 → 0 ≤ sint.Z tw ∧ sint.Z tw ≤ 946080000)
-    (hnw : xS3 → sint.Z a.mono + sint.Z tw * 1000000000 ≤ m) :
-    lessorRdInv (GF := GF) γl ∗ lessorTimeMuT γl M dc 1 ∗ epochHalf γl ε ∗ lessorWg γl id ε ∗
+    (hnw : xS3 → sint.Z a.mono + sint.Z tw * 1000000000 ≤ m) (τg : Rat) (hτg : τg ≤ (a.τ : Rat)) :
+    lessorRdInv (GF := GF) γl ∗ lessorTimeMuT γl M dc 1 ∗ epochHalf γl ε ∗ lessorWg γl id ε τg ∗
       lsF go!"ttl" l ↦□ tw ∗ leaseAnchor (some a) ⊢
       |={E}=> lessorTimeMuT γl (M.insert id l) dc 1 ∗ xexpFrag γl id 1 w ∗ epochHalf γl ε ∗
         ∃ (n : Nat) (x : XEntry), renewTok γl id ε n x ∗ ⌜x.kind = .grant ∧ x.t = sint.Z tw ∧
           (xS3 → ∀ τ0 : Rat, τ0 ≤ (a.τ : Rat) →
             τ0 + ((sint.Z tw * 1000000000 : Int) : Rat) / (1 + Clock.rho) ≤ x.E)⌝ := by
   iintro H
-  imod (lessorTimeMuT_grant γl M dc id l tw ε w a m E hE hM hdc hw hm tt ht0 ht hs0 hstrip htw) $$ H with
+  imod (lessorTimeMuT_grant γl M dc id l tw ε w a m E hE hM hdc hw hm tt ht0 ht hs0 hstrip htw τg hτg) $$ H with
     ⟨Hmu, Hx, Hh, %h, #Hlb⟩
   ihave Hm := grantMint (GF := GF) γl id ε h tw (a.mono, a.τ) m hnw $$ Hlb
   imodintro
@@ -3439,7 +3448,7 @@ theorem lessorTimeMuT_sealP (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q qv
           ∃ (τs : Rat) (ms D : Int) (x0 : XEntry), epochRec γl ε τs ms D ∗ ⌜segFirst h ε = some x0⌝ ∗
             ((⌜x0.kind = .promote ∧ firstInEpoch h ε = some x0 ∧ floorOk τs D x⌝ ∗ □ lessorWp γl id ε ∗
                 epochStart γl ε τs ms D) ∨
-              (⌜x0.kind = .grant⌝ ∗ □ lessorWg γl id ε)) := by
+              (∃ τ0 : Rat, ⌜x0.kind = .grant ∧ τ0 ≤ (x0.a.2 : Rat)⌝ ∗ □ lessorWg γl id ε τ0)) := by
   iintro ⟨#Hri, Hlc, Hmu, Hx, #Hc, #Hs0, #Hcp⟩
   imod (lessorTimeMuT_seal γl M dc q qv id v s0 c E hE hS hv hnx h62) $$ [$Hri $Hmu $Hx $Hc $Hs0 $Hcp] with
     ⟨Hmu, Hx, %ε, %x, %h, %hcε, #Hsl, #Hlb, %hl, %τs, %ms, %D, %x0, #Hrec, %hx0⟩
@@ -3469,12 +3478,15 @@ theorem lessorTimeMuT_sealP (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q qv
   · ipureintro; exact hf
   rcases hk with hk | ⟨hk, hfi⟩
   · iright
-    isplitr
-    · ipureintro; exact hk
-    have e : xPayload (GF := GF) γl id x0 = lessorWg γl id ε := by
+    have e : xPayload (GF := GF) γl id x0 =
+        iprop(∃ τ0 : Rat, ⌜τ0 ≤ (x0.a.2 : Rat)⌝ ∗ lessorWg γl id ε τ0) := by
       unfold xPayload; rw [hk, hx0e]
-    ihave #Hw : lessorWg (GF := GF) γl id ε $$ [Hpl]
+    ihave #Hw : (∃ τ0 : Rat, ⌜τ0 ≤ (x0.a.2 : Rat)⌝ ∗ lessorWg (GF := GF) γl id ε τ0) $$ [Hpl]
     · rw [← e]; iexact Hpl
+    icases Hw with ⟨%τ0, %hτ0, #Hw⟩
+    iexists τ0
+    isplitr
+    · ipureintro; exact ⟨hk, hτ0⟩
     imodintro; iexact Hw
   · ileft
     icases Hst with (%hn | #Hst)
@@ -3761,6 +3773,32 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+
+/-- (S7c, ruling #84 7602833783 (1)) **The first refresh's reading is at or after `X`**: real time has reached `X`
+(`reachedBy`, its clock semantics pinned by `HasExt`, as `xAnchor_realTime`) or `X` is not positive. (#90 pg89: moved from `lessor__Promote.lean`, for `Grant`'s proof too.) -/
+theorem reachedBy_readAU (X : Rat) (r : w64) :
+    (reachedBy (GF := GF) X ∨ ⌜X ≤ 0⌝) ⊢ Clock.readAU (GF := GF) r (fun τ' _ => iprop(⌜X ≤ (τ' : Rat)⌝)) := by
+  have hXl : HasExt clockExt := inferInstance
+  iintro #HX
+  unfold Clock.readAU
+  iintro %sec %nsec %mono %τ' %prev %hist %Hr %Hp %HR %Hh %Hc #Hm Ho
+  icases HX with (#HX | %h0)
+  · unfold reachedBy
+    icases HX with ⟨%S', %hok', %hX', %n, #Hn, %hn⟩
+    have e : S' = _ := hX'.sem_eq.symm.trans hXl.sem_eq
+    subst e
+    ihave ⟨⟨Ho, -⟩, %hle⟩ := persistent_entails_left (realTimeLb_valid (G := hG.goose_globalGS) τ' n) $$ [Ho]
+    · isplitl [Ho]
+      · iexact Ho
+      · iexact Hn
+    imodintro
+    iframe Ho
+    ipureintro
+    exact Rat.le_trans hn (by exact_mod_cast hle)
+  · imodintro
+    iframe Ho
+    ipureintro
+    exact Rat.le_trans h0 (by exact_mod_cast Nat.zero_le τ')
 
 /-- (#90 pg48, S8b) **A reading is at or after the caller's bound** (`realTimeLbX`, `reachedBy`'s optional form, as
 `reachedBy_readAU`): `Renew`'s refresh, read after its caller's send time `τ0`, is at or after it. -/

@@ -193,32 +193,6 @@ theorem lease.promote_finish0 (γl : GName) (M : GMap w64 Loc) (dc c : GoChan) (
     $$ [$Hri $Hq $Hw1] with ⟨Ht, Hrec⟩
   imodintro; iframe Ht Heh Hrec
 
-/-- (S7c, ruling #84 7602833783 (1)) **The first refresh's reading is at or after `X`**: real time has reached `X`
-(`reachedBy`, its clock semantics pinned by `HasExt`, as `xAnchor_realTime`) or `X` is not positive. -/
-theorem lease.reachedBy_readAU (X : Rat) (r : w64) :
-    (reachedBy (GF := GF) X ∨ ⌜X ≤ 0⌝) ⊢ Clock.readAU (GF := GF) r (fun τ' _ => iprop(⌜X ≤ (τ' : Rat)⌝)) := by
-  have hXl : HasExt clockExt := inferInstance
-  iintro #HX
-  unfold Clock.readAU
-  iintro %sec %nsec %mono %τ' %prev %hist %Hr %Hp %HR %Hh %Hc #Hm Ho
-  icases HX with (#HX | %h0)
-  · unfold reachedBy
-    icases HX with ⟨%S', %hok', %hX', %n, #Hn, %hn⟩
-    have e : S' = _ := hX'.sem_eq.symm.trans hXl.sem_eq
-    subst e
-    ihave ⟨⟨Ho, -⟩, %hle⟩ := persistent_entails_left (realTimeLb_valid (G := hG.goose_globalGS) τ' n) $$ [Ho]
-    · isplitl [Ho]
-      · iexact Ho
-      · iexact Hn
-    imodintro
-    iframe Ho
-    ipureintro
-    exact Rat.le_trans hn (by exact_mod_cast hle)
-  · imodintro
-    iframe Ho
-    ipureintro
-    exact Rat.le_trans h0 (by exact_mod_cast Nat.zero_le τ')
-
 set_option maxHeartbeats 1000000 in
 theorem lease.lessor.Promote.wp_proof
     (hUL : lease.lessor.unsafeLeases.spec (GF := GF) (hG := hG))

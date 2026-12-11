@@ -50,7 +50,7 @@ pool's, so `Lease.expired` borrows the lease's expiry slot with the loan, `lease
   `expired()`'s reading, both readings of this boot, `entry_reach_le`); and the
   segment's first entry `x0` is the epoch's first, a `.promote` (the lease was live when `ε` began: `□ lessorWp`,
   the epoch's recorded start `epochStart` with its reading, and the seal at least the start's floor), or a
-  `.grant` of `ε` (`□ lessorWg`). -/
+  `.grant` of `ε` (`□ lessorWg` at a bound `τ0` of its reading's real time, #90 pg89, ledger pg85 G1). -/
 abbrev lease.lessor.Expired.spec : Prop :=
   ∀ (lp : Loc) (γl : GName) (id : w64) (m c : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗ lessorInv lp γl ∗
@@ -71,7 +71,7 @@ abbrev lease.lessor.Expired.spec : Prop :=
                 ((∃ (τs : Rat) (ms D : Int),
                     ⌜x0.kind = .promote ∧ firstInEpoch h ε = some x0 ∧ floorOk τs D x⌝ ∗
                     □ lessorWp γl id ε ∗ epochStart γl ε τs ms D) ∨
-                  (⌜x0.kind = .grant⌝ ∗ □ lessorWg γl id ε)))) }}
+                  (∃ τ0 : Rat, ⌜x0.kind = .grant ∧ τ0 ≤ (x0.a.2 : Rat)⌝ ∗ □ lessorWg γl id ε τ0)))) }}
 
 end spec
 

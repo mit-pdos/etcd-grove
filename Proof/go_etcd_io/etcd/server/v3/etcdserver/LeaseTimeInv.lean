@@ -599,13 +599,14 @@ theorem spRights_alloc (γk : KVNames) (ps : List w64) :
 /-- (#90 pg53, S8c; ledger pg53, coordinator-E #84 7606540027; design `notes/lease-promise-ghost-s78.md` §2.4) **The
 grant stamps' invariant**, a conjunct of `kvMainN`'s body beside `eoInvK`, at the committed log `L`: in a revocable
 deployment the authorities of the grant stamps (`gs`, `id ↦ τ0`) and of the grant-once tokens' names (`go`, `id ↦ γt`)
-over exactly the log's revocable grant ids, and each such id's stamp (persistent); `True` otherwise. -/
+over exactly the log's revocable grant ids, and each such id's stamp (persistent); `True` otherwise. (#90 pg89, ledger
+pg88 T1, coordinator-E #84 7617283391) Each stamp with real time past it (`realTimeLbK`, the commit's bound). -/
 def gsInvK (γk : KVNames) (L : List EntryModel) : IProp GF :=
   if γk.lm = .revocable then
     iprop(∃ (G : GMap w64 Rat) (O : GMap w64 GName), ghostMapAuth γk.lt.gs 1 G ∗ ghostMapAuth γk.lt.go 1 O ∗
       ⌜∀ id, G.lookup id ≠ none ↔ id ∈ logRevGrantIds γk.lm L⌝ ∗
       ⌜∀ id, O.lookup id ≠ none ↔ id ∈ logRevGrantIds γk.lm L⌝ ∗
-      [∗list] id ∈ logRevGrantIds γk.lm L, ∃ τ0 : Rat, id ↪[γk.lt.gs]□ τ0)
+      [∗list] id ∈ logRevGrantIds γk.lm L, ∃ τ0 : Rat, id ↪[γk.lt.gs]□ τ0 ∗ realTimeLbK γk τ0)
   else iprop(True)
 
 instance gsInvK_timeless (γk : KVNames) (L : List EntryModel) : Timeless (gsInvK (GF := GF) γk L) := by
@@ -629,15 +630,17 @@ theorem gsInvK_init (γk : KVNames) (L : List EntryModel) (hL : logRevGrantIds �
   · itrivial
 
 /-- (S8c) **The commit of an entry**: a revocable grant of an id new to the log stamps it at `τ0` and names its
-grant-once token (fresh), handed out; any other entry leaves the maps as they were (a repeated id keeps its stamp). -/
+grant-once token (fresh), handed out; any other entry leaves the maps as they were (a repeated id keeps its stamp).
+(#90 pg89, ledger pg88 T1) Given real time past `τ0` at a revocable grant. -/
 theorem gsInvK_snoc (γk : KVNames) (L : List EntryModel) (m : EntryModel) (τ0 : Rat) :
-    gsInvK (GF := GF) γk L ⊢ |==> (gsInvK γk (L ++ [m]) ∗
+    (⌜γk.lm = .revocable ∧ entryRevGrantId γk.lm m ≠ none⌝ → realTimeLbK (GF := GF) γk τ0) ∗
+      gsInvK (GF := GF) γk L ⊢ |==> (gsInvK γk (L ++ [m]) ∗
       (∀ id : w64, ⌜γk.lm = .revocable ∧ entryRevGrantId γk.lm m = some id ∧ id ∉ logRevGrantIds γk.lm L⌝ -∗
         id ↪[γk.lt.gs]□ τ0 ∗ ∃ γt : GName, id ↪[γk.lt.go]□ γt ∗ token γt)) := by
   unfold gsInvK
   split
   · rename_i hlm
-    iintro ⟨%G, %O, HG, HO, %HdG, %HdO, #Hl⟩
+    iintro ⟨Hτ, %G, %O, HG, HO, %HdG, %HdO, #Hl⟩
     rw [logRevGrantIds_snoc]
     cases he : entryRevGrantId γk.lm m with
     | none =>
@@ -685,6 +688,8 @@ theorem gsInvK_snoc (γk : KVNames) (L : List EntryModel) (m : EntryModel) (τ0 
           cases h : O.lookup id with
           | none => rfl
           | some v => exact absurd ((HdO id).1 (by rw [h]; simp)) hin
+        have hrv' : γk.lm = .revocable ∧ some id ≠ none := ⟨hlm, by simp⟩
+        ihave #Hlb := Hτ $$ %hrv'
         imod (ghost_map_insert_persist (GF := GF) (γ := γk.lt.gs) id τ0 hG) $$ HG with ⟨HG, #Hs⟩
         imod token_alloc (GF := GF) with ⟨%γt, Ht⟩
         imod (ghost_map_insert_persist (GF := GF) (γ := γk.lt.go) id γt hO) $$ HO with ⟨HO, #Ho⟩
@@ -714,7 +719,7 @@ theorem gsInvK_snoc (γk : KVNames) (L : List EntryModel) (m : EntryModel) (τ0 
           · iapply (BigSepL.bigSepL_snoc (PROP := IProp GF)).2
             isplitl []
             · iexact Hl
-            · iexists τ0; iexact Hs
+            · iexists τ0; iframe Hs Hlb
         · iintro %x %hx
           obtain ⟨-, hx2, -⟩ := hx
           injection hx2 with hx2
@@ -722,7 +727,7 @@ theorem gsInvK_snoc (γk : KVNames) (L : List EntryModel) (m : EntryModel) (τ0 
           iframe Hs
           iexists γt
           iframe Ho Ht
-  · iintro -
+  · iintro ⟨-, -⟩
     imodintro
     isplitr
     · itrivial
@@ -735,7 +740,9 @@ theorem eoGsInvK_snocK (γk : KVNames) (L : List EntryModel) (m : EntryModel) (h
     eoInvK (GF := GF) γk L ∗ gsInvK γk L ⊢ |==> (eoInvK γk (L ++ [m]) ∗ gsInvK γk (L ++ [m])) := by
   iintro ⟨Heo, Hgs⟩
   imod (eoInvK_snocK (GF := GF) γk L m h) $$ Heo with Heo
-  imod (gsInvK_snoc (GF := GF) γk L m 0) $$ Hgs with ⟨Hgs, -⟩
+  imod (realTimeLbK_zero (GF := GF) γk) with #H0
+  imod (gsInvK_snoc (GF := GF) γk L m 0) $$ [H0 Hgs] with ⟨Hgs, -⟩
+  · iframe Hgs; iintro %_; iexact H0
   imodintro
   iframe Heo Hgs
 

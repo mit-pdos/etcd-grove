@@ -1552,6 +1552,10 @@ instance realTimeLbK_persistent (γk : KVNames) (X : Rat) :
     Persistent (realTimeLbK (GF := GF) γk X) := by
   unfold realTimeLbK realTimeLbG; infer_instance
 
+instance realTimeLbK_timeless (γk : KVNames) (X : Rat) :
+    Timeless (realTimeLbK (GF := GF) γk X) := by
+  unfold realTimeLbK realTimeLbG; infer_instance
+
 /-- (#90 pg71) **Real time has reached `0`**: a ghost update (the clock's unit lower bound), the bound a proposer
 that fixes no time passes (`τ0 := 0`, ledger pg67). -/
 theorem realTimeLbK_zero (γk : KVNames) : ⊢ |==> realTimeLbK (GF := GF) γk 0 := by

@@ -277,7 +277,7 @@ abbrev lease.NewLessor.spec : Prop :=
     (d : mvcc.KBReal) (W Pk : IProp GF) (qo : Qp) (GA : w64 → IProp GF)
     (S : GoString → Prop) (r : GMap GoString backend.BktData) (mono : Bool)
     (recs : List (w64 × w64 × w64)) (reqOf : w64 → w64) (Lr : List w64)
-    (Wl : GName → List w64 → Nat → IProp GF) (Wlp Wlg : GName → w64 → Nat → IProp GF)
+    (Wl : GName → List w64 → Nat → IProp GF) (Wlp : GName → w64 → Nat → IProp GF) (Wlg : GName → w64 → Nat → Rat → IProp GF)
     (Wt : GName → w64 → Int → IProp GF) (Ws : GName → Nat → IProp GF),
   S go!"lease" → mvcc.leaseParams d.P →
   backend.bktEnts ((r.lookup go!"lease").getD ∅) = recs.map lease.leaseRecEnc →
@@ -326,7 +326,7 @@ abbrev lease.NewLessor.specAt : Prop :=
     (d : mvcc.KBReal) (W Pk : IProp GF) (qo : Qp) (GA : w64 → IProp GF)
     (S : GoString → Prop) (r : GMap GoString backend.BktData) (mono : Bool)
     (recs : List (w64 × w64 × w64)) (reqOf : w64 → w64) (Lr : List w64) (γl : GName)
-    (Wl : GName → List w64 → Nat → IProp GF) (Wlp Wlg : GName → w64 → Nat → IProp GF)
+    (Wl : GName → List w64 → Nat → IProp GF) (Wlp : GName → w64 → Nat → IProp GF) (Wlg : GName → w64 → Nat → Rat → IProp GF)
     (Wt : GName → w64 → Int → IProp GF) (Ws : GName → Nat → IProp GF),
   S go!"lease" → mvcc.leaseParams d.P →
   backend.bktEnts ((r.lookup go!"lease").getD ∅) = recs.map lease.leaseRecEnc →

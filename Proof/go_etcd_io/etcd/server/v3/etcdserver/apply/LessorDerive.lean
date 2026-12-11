@@ -288,8 +288,8 @@ theorem isApplyLessor_of_lessorInv
   isplitr
   · ipureintro; rfl
   isplitr
-  · iintro !> %id %ttl %L %I %B %rs %Pre %Q %Post %U %w %ε %Φ !> ⟨Hcs, Hown, Hrvk, Hwt, Hrt, HBT, #Hgr,
-      HRO, HU, HUf, Heh, Hwg, #HttlA⟩ HΦ
+  · iintro !> %id %ttl %L %I %B %rs %Pre %Q %Post %U %w %ε %τ0 %Φ !> ⟨Hcs, Hown, Hrvk, Hwt, Hrt, HBT, #Hgr,
+      HRO, HU, HUf, Heh, #Hrb, Hwg, #HttlA⟩ HΦ
     -- (#90 S8c, (B′)) the TTL wand at the lessor's cell (`Grant.spec`'s), from the triple's at `mt`
     ihave #HttlW : iprop(□ (⌜id ≠ W64 0 ∧ sint.Z ttl ≤ 946080000 ∧ id ∉ L⌝ -∗ ∀ mt' : w64,
         lease.lF go!"minLeaseTTL" lp ↦□ mt' -∗ lease.ttlRec (mvccLeases γ) id (sint.Z (lease.grantTTL mt' ttl)))) $$ []
@@ -303,7 +303,7 @@ theorem isApplyLessor_of_lessorInv
     icases Hbe0 $$ %B HBT with ⟨HBT, #Hbd⟩
     iapply (hGrant lp (mvccLeases γ) id ttl L I (Pk B) f (bkWT B) (lease.lessorBeOn lp B.be)
       (bkRT B) (backend.rbPart B.γB (· = mvcc.leaseName)) rs.bk
-      Pre Q Post U w ε) $$ [Hcs Hown Hrvk Hwt Hrt Hbe Hrb HU HUf Heh Hwg]
+      Pre Q Post U w ε τ0) $$ [Hcs Hown Hrvk Hwt Hrt Hbe Hrb HU HUf Heh Hwg]
     · iframe; iframe #
     iintro !> %l %err ⟨Hrt, Hbe, Heh, (⟨%Hne, #Herr, Hown, Hrvk, HPre, Hrb, HU⟩ |
       ⟨%Hok, Hown, Hrvk, HPost, #HID, #Hlive, ⟨%mtg, #Hmt, #Ht, Hrb, HU, #Hreq⟩⟩)⟩

@@ -61,7 +61,7 @@ theorem lessor.Expired.seal (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q : 
                 ((∃ (τs : Rat) (ms D : Int),
                     ⌜x0.kind = .promote ∧ firstInEpoch h ε = some x0 ∧ floorOk τs D x⌝ ∗
                     □ lessorWp γl id ε ∗ epochStart γl ε τs ms D) ∨
-                  (⌜x0.kind = .grant⌝ ∗ □ lessorWg γl id ε)))) := by
+                  (∃ τ0 : Rat, ⌜x0.kind = .grant ∧ τ0 ≤ (x0.a.2 : Rat)⌝ ∗ □ lessorWg γl id ε τ0)))) := by
   iintro ⟨#Hri, Hlc, Hmu, Hx, #Hc, Hreal⟩
   icases Hreal with (⟨%Hf, -⟩ | ⟨%τn, #Hτ, %Hτn, %s, %mono, #Hs, #Hm, %Hmn, %Hnw, Hrd⟩)
   · imodintro; iframe Hmu Hx; ileft; ipureintro; exact Hf
@@ -131,7 +131,7 @@ theorem lessor.Expired.seal (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q : 
   iexists x0
   isplitr
   · ipureintro; exact hf
-  icases Harm with (⟨%hk, #Hw, #Hst⟩ | ⟨%hk, #Hw⟩)
+  icases Harm with (⟨%hk, #Hw, #Hst⟩ | ⟨%τ0, %hk, #Hw⟩)
   · ileft; iexists τs, ms, D
     isplitr
     · ipureintro; exact hk
@@ -139,6 +139,7 @@ theorem lessor.Expired.seal (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q : 
     · imodintro; iexact Hw
     iexact Hst
   · iright
+    iexists τ0
     isplitr
     · ipureintro; exact hk
     imodintro; iexact Hw

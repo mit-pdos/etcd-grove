@@ -399,12 +399,12 @@ theorem kvGrantIds_nodup (γk : KVNames) (L : List EntryModel) :
 revocable grant id of the log is stamped. -/
 theorem gsInvK_stamp (γk : KVNames) (L : List EntryModel) (id : w64) (hlm : γk.lm = .revocable)
     (h : id ∈ logRevGrantIds γk.lm L) :
-    gsInvK (GF := GF) γk L ⊢ gsInvK γk L ∗ ∃ τ0 : Rat, id ↪[γk.lt.gs]□ τ0 := by
+    gsInvK (GF := GF) γk L ⊢ gsInvK γk L ∗ ∃ τ0 : Rat, id ↪[γk.lt.gs]□ τ0 ∗ realTimeLbK γk τ0 := by
   unfold gsInvK
   rw [if_pos hlm]
   iintro ⟨%G, %O, HG, HO, %HdG, %HdO, #Hl⟩
   obtain ⟨i, hi⟩ := List.mem_iff_getElem?.1 h
-  ihave #Hs := BigSepL.bigSepL_lookup (Φ := fun (_ : Nat) (j : w64) => iprop(∃ τ0 : Rat, j ↪[γk.lt.gs]□ τ0)) hi $$ Hl
+  ihave #Hs := BigSepL.bigSepL_lookup (Φ := fun (_ : Nat) (j : w64) => iprop(∃ τ0 : Rat, j ↪[γk.lt.gs]□ τ0 ∗ realTimeLbK γk τ0)) hi $$ Hl
   iframe Hs
   iexists G, O
   iframe HG HO
@@ -428,7 +428,7 @@ theorem kv_grantPfx_on (γ : ServerRaftNames) (γk : KVNames) (A : List EntryMod
           (logRevGrantIds γk.lm P).Nodup ∧
           (uint.nat (kvClaim γk A) ≠ 0 → ∃ Pc : List EntryModel, Pc <+: P ∧
             lastIsClaim γk Pc (uint.nat (kvClaim γk A)) ∧ id ∉ (kvLeases γk Pc).ids)⌝ ∗
-        ∃ τ0 : Rat, id ↪[γk.lt.gs]□ τ0 := by
+        ∃ τ0 : Rat, id ↪[γk.lt.gs]□ τ0 ∗ realTimeLbK γk τ0 := by
   iintro #Hinv #Hr #HA
   imod (srvReqLogLb_of_rlogLb γ ⊤ (fun _ _ => CoPset.mem_full) (A ++ [m])) $$ Hr HA with ⟨%L₀, #HL0, %Heqv⟩
   -- the split of the requested log at `m`'s entry (as `kv_claimPfx_on`)

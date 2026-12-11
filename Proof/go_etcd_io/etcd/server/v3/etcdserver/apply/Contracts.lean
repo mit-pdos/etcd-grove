@@ -443,21 +443,24 @@ the apply thread's half of the lessor's epoch `ε` (given back) and the grant's 
 (#90 pg57 (1), ledger 2026-12-11 pg57) At the lessor's minimum TTL `mt` (its `minLeaseTTL` cell, the cluster's at the
 server, `srvLpFix`): the new lease's TTL `t` is `lease.grantTTL mt ttl` (`lessor.go:311,320-321`). (#90 S8c, ledger
 pg68 (B′)) And, for a grant that succeeds, the new lease's TTL record at that TTL (`lease.ttlRec`), which the lessor
-keeps with the lease (`lease.lessor.Grant.spec`'s TTL wand, from the cell). -/
+keeps with the lease (`lease.lessor.Grant.spec`'s TTL wand, from the cell). (#90 pg89, ledger pg88 T5, coordinator-E
+#84 7617283391) At a real-time bound `τ0` (`lease.reachedBy τ0`, or not positive) the payload names, as
+`lease.lessor.Grant.spec`. -/
 def isApplyLessor (le : GoInterface) (γ : MvccName) (mt : w64) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc)
     (BT : mvcc.KBReal → IProp GF) (RO : RestM → IProp GF) (RW : IProp GF) : IProp GF :=
   iprop(txn.isTxnLessor le (mvccLeases γ) ∗ ∃ li : GoInterfaceOk, ⌜le = GoInterface.ok li⌝ ∗
     □ (∀ (id ttl : w64) (L : List w64) (I : GMap go_etcd_io.etcd.server.v3.lease.LeaseItem w64)
         (B : mvcc.KBReal) (rs : RestM) (Pre Q Post : IProp GF) (U : List w64) (w : Option lease.LWin)
-        (ε : Nat),
+        (ε : Nat) (τ0 : Rat),
       -- the grant writes `le.b` through `RO rs` (lean's `lessorBackend` lent part `Ln`, from the
       -- rest resource's lens: `LessorDerive.revokeLens`) beside the backend's tokens
       {{ csContractA (Pk B) f Pre Q Post ∗ lease.leaseOwnW (mvccLeases γ) L I w ∗
           lease.leaseRevokers (mvccLeases γ) L ∗ bkWT B ∗ bkRT B ∗ BT B ∗
           lease.leaseGranted (mvccLeases γ) id ∗ RO rs ∗ lease.leaseEver (mvccLeases γ) U ∗
           (lease.lessorModeIs (mvccLeases γ) true ∨ ⌜id ∉ U⌝) ∗
-          lease.epochHalf (mvccLeases γ) ε ∗
-          (lease.epochEnded (mvccLeases γ) ε ∨ □ (⌜grantIdsOk L id ttl⌝ -∗ lease.lessorWg (mvccLeases γ) id ε)) ∗
+          lease.epochHalf (mvccLeases γ) ε ∗ (lease.reachedBy τ0 ∨ ⌜τ0 ≤ 0⌝) ∗
+          (lease.epochEnded (mvccLeases γ) ε ∨
+            □ (⌜grantIdsOk L id ttl⌝ -∗ lease.lessorWg (mvccLeases γ) id ε τ0)) ∗
           □ (⌜grantIdsOk L id ttl⌝ -∗ lease.ttlRec (mvccLeases γ) id (sint.Z (lease.grantTTL mt ttl))) }}
         (App (App (Val #(methods li.ty go!"Grant" li.v)) (Val #id)) (Val #ttl))
       {{ (l : Loc) (err : GoInterface), RET (PairV #l #err); bkRT B ∗ BT B ∗ applyErrIs err ∗

@@ -37085,4 +37085,4 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
     `∃ τ0, ⌜τ0 ≤ (x.a.2 : Rat)⌝ ∗ lessorWg γl id x.ep τ0`; `Expired.spec`'s grant arm names `τ0` (pg87 items 1-4).
 - **¬leasesNoExpiry consumers:** unchanged from pg83 (no new consumer).
 - **Status:** stopped (pg88) before any Lean edit; `lease-promise-ghost/2026-12-10` at its pg87 head.
-- **Decision:** pending.
+- **Decision:** approved, coordinator-E, #84 7617283391: T1-T5 as proposed, with the lessor half (`lessorWvAt`) as listed (pg89 applies them).

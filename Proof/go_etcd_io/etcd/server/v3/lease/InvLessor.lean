@@ -1017,44 +1017,55 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
 
 /-- The argument of the lessor's saved predicates: which one (`0` `W`, `1` `Wp`, `2` `Wg`), the lessor's
-name, the ids (`Wp`'s and `Wg`'s the singleton of theirs), the epoch. -/
-abbrev WArg := Nat × GName × List w64 × Nat
+name, the ids (`Wp`'s and `Wg`'s the singleton of theirs), the epoch, and (`Wg`'s only, #90 pg89, ledger pg85 G1)
+the grant's real-time lower bound `τ0`. -/
+abbrev WArg := Nat × GName × List w64 × Nat × Rat
 
 /-- The three predicates as one saved predicate. -/
-def wvPred (W : GName → List w64 → Nat → IProp GF) (Wp Wg : GName → w64 → Nat → IProp GF) :
-    WArg → IProp GF :=
+def wvPred (W : GName → List w64 → Nat → IProp GF) (Wp : GName → w64 → Nat → IProp GF)
+    (Wg : GName → w64 → Nat → Rat → IProp GF) : WArg → IProp GF :=
   fun a => match a.1 with
-    | 0 => W a.2.1 a.2.2.1 a.2.2.2
-    | 1 => Wp a.2.1 (a.2.2.1.headD 0) a.2.2.2
-    | _ => Wg a.2.1 (a.2.2.1.headD 0) a.2.2.2
+    | 0 => W a.2.1 a.2.2.1 a.2.2.2.1
+    | 1 => Wp a.2.1 (a.2.2.1.headD 0) a.2.2.2.1
+    | _ => Wg a.2.1 (a.2.2.1.headD 0) a.2.2.2.1 a.2.2.2.2
 
 /-- `W` holds of fewer ids (`Revoke`'s obligation, [L3]). -/
 def wvLaw (Φ : WArg → IProp GF) : Prop :=
-  ∀ (γ : GName) (ids ids' : List w64) (ε : Nat), (∀ x ∈ ids', x ∈ ids) → Φ (0, γ, ids, ε) ⊢ Φ (0, γ, ids', ε)
+  ∀ (γ : GName) (ids ids' : List w64) (ε : Nat), (∀ x ∈ ids', x ∈ ids) →
+    Φ (0, γ, ids, ε, 0) ⊢ Φ (0, γ, ids', ε, 0)
 
-/-- **The `k`-th saved predicate of the lessor `γl` holds** of `ids` at `ε` (persistent). -/
-def lessorWv (γl : GName) (k : Nat) (ids : List w64) (ε : Nat) : IProp GF :=
+/-- (#90 pg89, ledger pg88) **The `k`-th saved predicate of the lessor `γl` holds** of `ids` at `ε` and `τ`
+(persistent). -/
+def lessorWvAt (γl : GName) (k : Nat) (ids : List w64) (ε : Nat) (τ : Rat) : IProp GF :=
   iprop(∃ (γt : LessorTimeNames) (Φ : WArg → IProp GF), lessorPinT γl γt ∗
-    savedPredOwn γt.wv DFrac.discard Φ ∗ ⌜wvLaw Φ⌝ ∗ □ Φ (k, γl, ids, ε))
+    savedPredOwn γt.wv DFrac.discard Φ ∗ ⌜wvLaw Φ⌝ ∗ □ Φ (k, γl, ids, ε, τ))
+
+instance lessorWvAt_persistent (γl : GName) (k : Nat) (ids : List w64) (ε : Nat) (τ : Rat) :
+    Persistent (lessorWvAt (GF := GF) γl k ids ε τ) := by
+  unfold lessorWvAt; infer_instance
+
+/-- **The `k`-th saved predicate of the lessor `γl` holds** of `ids` at `ε`, at some `τ` (persistent). -/
+def lessorWv (γl : GName) (k : Nat) (ids : List w64) (ε : Nat) : IProp GF :=
+  iprop(∃ τ : Rat, lessorWvAt γl k ids ε τ)
 
 instance lessorWv_persistent (γl : GName) (k : Nat) (ids : List w64) (ε : Nat) :
     Persistent (lessorWv (GF := GF) γl k ids ε) := by
   unfold lessorWv; infer_instance
 
 /-- `W γl ids ε`: the live ids at the epoch `ε`. -/
-abbrev lessorW (γl : GName) (ids : List w64) (ε : Nat) : IProp GF := lessorWv γl 0 ids ε
+abbrev lessorW (γl : GName) (ids : List w64) (ε : Nat) : IProp GF := lessorWvAt γl 0 ids ε 0
 /-- `Wp γl id ε`: `id` live when the epoch `ε` began. -/
-abbrev lessorWp (γl : GName) (id : w64) (ε : Nat) : IProp GF := lessorWv γl 1 [id] ε
-/-- `Wg γl id ε`: `id` granted after the epoch `ε` began. -/
-abbrev lessorWg (γl : GName) (id : w64) (ε : Nat) : IProp GF := lessorWv γl 2 [id] ε
+abbrev lessorWp (γl : GName) (id : w64) (ε : Nat) : IProp GF := lessorWvAt γl 1 [id] ε 0
+/-- `Wg γl id ε τ0`: `id` granted after the epoch `ε` began, at a real time `≥ τ0` (#90 pg89, ledger pg85 G1). -/
+abbrev lessorWg (γl : GName) (id : w64) (ε : Nat) (τ0 : Rat) : IProp GF := lessorWvAt γl 2 [id] ε τ0
 
 /-- **The lessor `γl`'s saved predicates are `W`, `Wp`, `Wg`** (persistent; `NewLessor` pins them). -/
 def lessorTimePins (γl : GName) (W : GName → List w64 → Nat → IProp GF)
-    (Wp Wg : GName → w64 → Nat → IProp GF) : IProp GF :=
+    (Wp : GName → w64 → Nat → IProp GF) (Wg : GName → w64 → Nat → Rat → IProp GF) : IProp GF :=
   iprop(∃ γt : LessorTimeNames, lessorPinT γl γt ∗ savedPredOwn γt.wv DFrac.discard (wvPred W Wp Wg))
 
 instance lessorTimePins_persistent (γl : GName) (W : GName → List w64 → Nat → IProp GF)
-    (Wp Wg : GName → w64 → Nat → IProp GF) : Persistent (lessorTimePins (GF := GF) γl W Wp Wg) := by
+    (Wp : GName → w64 → Nat → IProp GF) (Wg : GName → w64 → Nat → Rat → IProp GF) : Persistent (lessorTimePins (GF := GF) γl W Wp Wg) := by
   unfold lessorTimePins; infer_instance
 
 /-- **The lessor `γl`'s TTL pin is `Wt`** (persistent; `NewLessor` pins it). -/
@@ -1144,10 +1155,11 @@ instance xClockPast_persistent (m : Int) : Persistent (xClockPast (GF := GF) m) 
   refine BI.exists_persistent (h := fun hX => ?_) _
   infer_instance
 
-/-- **An entry's payload**: a grant entry of epoch `ε` carries `Wg γl id ε`, a promote entry `Wp γl id ε`. -/
+/-- **An entry's payload**: a grant entry of epoch `ε` carries `Wg γl id ε τ0` at a bound `τ0` of its reading's real
+time (#90 pg89, ledger pg85 G1), a promote entry `Wp γl id ε`. -/
 def xPayload (γl : GName) (id : w64) (x : XEntry) : IProp GF :=
   match x.kind with
-  | .grant => lessorWg γl id x.ep
+  | .grant => iprop(∃ τ0 : Rat, ⌜τ0 ≤ (x.a.2 : Rat)⌝ ∗ lessorWg γl id x.ep τ0)
   | .promote => lessorWp γl id x.ep
   | .renew => iprop(True)
 
@@ -2854,24 +2866,35 @@ theorem lessorWs_pin (γl : GName) (Ws : GName → Nat → IProp GF) (ε : Nat) 
   icases Hiff with ⟨Hto, -⟩
   iapply Hto $$ HΦ
 
-/-- (#90 pg80, ledger pg78 (A)) **A saved-predicate witness meets the pins**, after a step: what `lessorWv γl k ids ε`
-says is the pinned predicates' (`wvPred W Wp Wg`) at `(k, γl, ids, ε)`. -/
-theorem lessorWv_pin (γl : GName) (W : GName → List w64 → Nat → IProp GF) (Wp Wg : GName → w64 → Nat → IProp GF)
-    (k : Nat) (ids : List w64) (ε : Nat) :
-    lessorTimePins (GF := GF) γl W Wp Wg ∗ lessorWv γl k ids ε ⊢ ▷ □ wvPred W Wp Wg (k, γl, ids, ε) := by
+/-- (#90 pg80, ledger pg78 (A); pg89 at `τ`) **A saved-predicate witness meets the pins**, after a step: what
+`lessorWvAt γl k ids ε τ` says is the pinned predicates' (`wvPred W Wp Wg`) at `(k, γl, ids, ε, τ)`. -/
+theorem lessorWvAt_pin (γl : GName) (W : GName → List w64 → Nat → IProp GF) (Wp : GName → w64 → Nat → IProp GF)
+    (Wg : GName → w64 → Nat → Rat → IProp GF) (k : Nat) (ids : List w64) (ε : Nat) (τ : Rat) :
+    lessorTimePins (GF := GF) γl W Wp Wg ∗ lessorWvAt γl k ids ε τ ⊢ ▷ □ wvPred W Wp Wg (k, γl, ids, ε, τ) := by
   iintro ⟨#Hp, #Hr⟩
   iunfold lessorTimePins at Hp
-  iunfold lessorWv at Hr
+  iunfold lessorWvAt at Hr
   icases Hp with ⟨%γt, #HpT, #Hs⟩
   icases Hr with ⟨%γt', %Φ, #HpT', #Hs', -, #HΦ⟩
   ihave %E := lessorPinT_agree γl γt γt' $$ [$HpT $HpT']
   subst E
-  ihave #Hag := saved_pred_agree γt.wv DFrac.discard DFrac.discard Φ (wvPred W Wp Wg) (k, γl, ids, ε) $$ Hs' Hs
+  ihave #Hag := saved_pred_agree γt.wv DFrac.discard DFrac.discard Φ (wvPred W Wp Wg) (k, γl, ids, ε, τ) $$ Hs' Hs
   inext
   ihave #Hiff := internalEq_iff _ _ $$ Hag
   iintro !>
   icases Hiff with ⟨Hto, -⟩
   iapply Hto $$ HΦ
+
+/-- (#90 pg80; pg89) `lessorWvAt_pin` at the witness's own `τ`. -/
+theorem lessorWv_pin (γl : GName) (W : GName → List w64 → Nat → IProp GF) (Wp : GName → w64 → Nat → IProp GF)
+    (Wg : GName → w64 → Nat → Rat → IProp GF) (k : Nat) (ids : List w64) (ε : Nat) :
+    lessorTimePins (GF := GF) γl W Wp Wg ∗ lessorWv γl k ids ε ⊢
+      ∃ τ : Rat, ▷ □ wvPred W Wp Wg (k, γl, ids, ε, τ) := by
+  iintro ⟨#Hp, #Hr⟩
+  iunfold lessorWv at Hr
+  icases Hr with ⟨%τ, #Hr⟩
+  iexists τ
+  iapply lessorWvAt_pin γl W Wp Wg k ids ε τ $$ [$Hp $Hr]
 
 /-- **Leases' records made** (milestone 2d): every lease of `M'` (its own state, `leaseMeta0`) gets its expiry
 recorded in the map `X` (none of them there yet), which becomes `leaseMeta`. -/

@@ -35,6 +35,23 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
+/-- (#90 pg89, ledger pg88 T4) **The server's clock mirror** (its KV invariant's, `kvInv_clockTieX`), for `srvLeLend`. -/
+theorem isServerM_clockTieX (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
+    (ρ : ReqNames) (γr : ReadNames) :
+    isServerM (GF := GF) s γ ci TM E ρ γr ⊢ ⌜ρ.kv.lm = .revocable⌝ -∗ leasetiming.clockTieX ρ.kv := by
+  iintro #H
+  iunfold isServerM at H
+  icases H with ⟨%hρ, -, -, -, #Hat, -⟩
+  iunfold srvAtomicsM at Hat
+  icases Hat with ⟨-, -, #Hki⟩
+  iunfold srvKVInvsU at Hki
+  icases Hki with ⟨#Hki, -⟩
+  iunfold srvKVInvs at Hki
+  icases Hki with ⟨#Hkv, -⟩
+  subst hρ
+  iapply kvInv_clockTieX
+  iexact Hkv
+
 /-- **Step 3: the new applier's options' contracts** at `E' = snapE …` (persistent).
 
 Brief for the prover: as `NewServer.lean:1040-1110` (the lessor's and the auth store's) and
@@ -151,7 +168,9 @@ theorem snap_backendOptsOk {γL : GName}
   · -- (lease stage B, ruling 1 (b)) `E.LE`'s lending, the server's (`srvLpFix`)
     iapply (srvLpFix.leLend hfix)
     simp only [snapE_γ]
-    iexact HtPin
+    isplitr
+    · iexact HtPin
+    · iapply isServerM_clockTieX $$ HS
 
 end proof
 end EtcdGrove

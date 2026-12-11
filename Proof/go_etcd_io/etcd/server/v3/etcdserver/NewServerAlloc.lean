@@ -666,6 +666,7 @@ theorem kvInvOn_congr (γs : ServerRaftNames) (γk γk' : KVNames)
     validUntilUnderK promiseWitK realTimeLbK depIds kvModelSt cmpLogOk cmpEntryOk kvWork kvGrantIds idUnclaimed entryClaim kvModel kvLeases
     idRegdAt idWaitIs kvFold admStates kvLogSmall kvWlIs
     eoInvK eoSlot promoTok eoSpent gsInvK
+  unfold realTimeLbK
   rw [claimsOf_congr h2]
   unfold kvClaim
   simp only [propext h11, h1, h2, h3, h4, h6, h7, h8, h9, h10, h13, h14, h15, h16, hd, hl, hr, hc, ht]

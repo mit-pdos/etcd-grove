@@ -53,17 +53,19 @@ lessor that is not primary records no entry). (#90 pg54, 5e text 1a, ledger 2026
 for a grant that succeeds (`id ≠ 0`, the TTL at most `MaxLeaseTTL`, `id` not live): a failing grant appends no entry,
 and the caller's payload (`srvWg`) holds only of a granted id. (#90 S8c, ledger pg53 (B)) And, for a grant that
 succeeds, the new lease's TTL record (`ttlRec`) at the TTL it gets from the lessor's minimum (its `minLeaseTTL` cell),
-which the lessor keeps with the lease. -/
+which the lessor keeps with the lease. (#90 pg89, ledger pg85 G1, coordinator-E #84 7616416261) The grant's
+real-time lower bound `τ0` (real time has reached it, `reachedBy τ0`, or it is not positive, as `Promote.spec`'s `X`),
+named by the payload `Wg γl id ε τ0`: the grant's reading is at or after it. -/
 abbrev lease.lessor.Grant.spec : Prop :=
   ∀ (lp : Loc) (γl : GName) (id ttl : w64) (L : List w64) (I : GMap go_etcd_io.etcd.server.v3.lease.LeaseItem w64)
     (P : IProp GF) (f : GoFunc) (T Ln R : IProp GF) (Rb : GMap GoString backend.BktData → IProp GF)
-    (rb : GMap GoString backend.BktData) (Pre Q Post : IProp GF) (U : List w64) (w : Option lease.LWin) (ε : Nat),
+    (rb : GMap GoString backend.BktData) (Pre Q Post : IProp GF) (U : List w64) (w : Option lease.LWin) (ε : Nat) (τ0 : Rat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗ lease.lessorInv lp γl ∗
       lease.lessorCfg lp ∗ lease.lessorBackend lp P #f T Ln R Rb ∗ lease.leaseOwnW γl L I w ∗
       lease.leaseRevokers γl L ∗ csContractA P f Pre Q Post ∗ T ∗ Ln ∗ R ∗ Rb rb ∗
       lease.leaseGranted γl id ∗ lease.leaseEver γl U ∗ (lease.lessorModeIs γl true ∨ ⌜id ∉ U⌝) ∗
-      lease.epochHalf γl ε ∗
-      (lease.epochEnded γl ε ∨ □ (⌜id ≠ W64 0 ∧ sint.Z ttl ≤ 946080000 ∧ id ∉ L⌝ -∗ lease.lessorWg γl id ε)) ∗
+      lease.epochHalf γl ε ∗ (lease.reachedBy τ0 ∨ ⌜τ0 ≤ 0⌝) ∗
+      (lease.epochEnded γl ε ∨ □ (⌜id ≠ W64 0 ∧ sint.Z ttl ≤ 946080000 ∧ id ∉ L⌝ -∗ lease.lessorWg γl id ε τ0)) ∗
       □ (⌜id ≠ W64 0 ∧ sint.Z ttl ≤ 946080000 ∧ id ∉ L⌝ -∗ ∀ mt : w64, lease.lF go!"minLeaseTTL" lp ↦□ mt -∗
         lease.ttlRec γl id (sint.Z (lease.grantTTL mt ttl))) }}
     (App (App (Val (lp @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.lease.lessor.ty

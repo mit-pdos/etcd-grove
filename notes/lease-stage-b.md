@@ -5049,3 +5049,42 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   `srvLessorEpoch`'s primary arm); `promoStartK`'s guard is pg82's T2 text, no consumer yet.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no new `sorry` (the committed one
   at `revokeExpiredLease.lean:213` stays); the temporary one at `lessor__Promote.lean` off.
+
+## pg89 (2026-12-11, promise ghost session 89: G1 with T1-T5 green; `lease-promise-ghost/2026-12-10` fast-forwarded, WIP deleted)
+
+- **Read:** pg87, pg88; ledger pg85 (G1), pg88 (T1-T5). Recorded E's approval of pg88 (#84 7617283391) in ledger pg88's
+  decision line.
+- **Lessor half** (pg87 items 1-4, pg88's design): `WArg := Nat × GName × List w64 × Nat × Rat`; `wvPred`'s `Wg` at four
+  arguments; `wvLaw` at `τ := 0`; `lessorWvAt γl k ids ε τ` (the saved-predicate witness), `lessorWv := ∃ τ, lessorWvAt …`
+  (so `Renew.spec` reads unchanged); `lessorW`/`lessorWp` at `0`, `lessorWg γl id ε τ0`; `lessorWvAt_pin` and
+  `lessorWv_pin` (now `∃ τ, ▷ □ wvPred …`); `xPayload`'s `.grant` arm `∃ τ0, ⌜τ0 ≤ (x.a.2 : Rat)⌝ ∗ lessorWg γl id x.ep τ0`;
+  `lessorTimeMuT_grant`/`_grantMint` take `τ0 ≤ a.τ`; `Grant.spec` binder `τ0 : Rat`, pre `(lease.reachedBy τ0 ∨ ⌜τ0 ≤
+  0⌝)` after `epochHalf`, payload `lessorWg γl id ε τ0`; its proof reads the refresh with `reachedBy_readAU` (moved from
+  `lessor__Promote.lean`, a proof module, down to `LessorTimeTie.lean`) and carries `τ0 ≤ a.τ` in its `wp_join`;
+  `Expired.spec`'s grant arm `∃ τ0 : Rat, ⌜x0.kind = .grant ∧ τ0 ≤ (x0.a.2 : Rat)⌝ ∗ □ lessorWg γl id ε τ0` (and
+  `lessorTimeMuT_sealP`'s); `NewLessor`/`newLessor`/`newLessor_alloc_at`'s `Wlg : GName → w64 → Nat → Rat → IProp GF`.
+- **Server half** (T1-T5 as approved): `gsInvK`'s element `∃ τ0, id ↪[γk.lt.gs]□ τ0 ∗ realTimeLbK γk τ0`;
+  `gsInvK_snoc` takes `(⌜γk.lm = .revocable ∧ entryRevGrantId γk.lm m ≠ none⌝ → realTimeLbK γk τ0)` (`eoGsInvK_snocK`
+  at `0` from `realTimeLbK_zero`, `eoGsInvK_snocK_grant` from its premise); `realTimeLbK_timeless` (new instance);
+  `gsInvK_stamp`, `kv_grantPfx_on` carry the bound; `srvGrantEv`'s stamp with it (T2); `srvWg`/`srvWlg … τ0` (T3);
+  `srvWlg_of_grantEv` gives `∃ τ0, realTimeLbK γk τ0 ∗ srvWlg … τ0`; `apply.leLend`'s primary arm `□ (∀ id : w64,
+  E.GrantEv id (uint.nat c) ={⊤}=∗ ∃ τ0 : Rat, (lease.reachedBy τ0 ∨ ⌜τ0 ≤ 0⌝) ∗ □ lease.lessorWg (mvccLeases E.γ) id ε
+  τ0)` (T4); `srvLeLend` and `srvLpFix.leLend` take `(⌜γk.lm = .revocable⌝ -∗ leasetiming.clockTieX γk)` (the form the KV
+  invariant has it in: `kvInv_clockTieX`, new in `KVAuthModel.lean`; `isServerM_clockTieX`, new in `SnapApplyOpts.lean`),
+  `reachedBy_of_lbK` in the revocable arm, `τ0 := 0` outside; `isApplyLessor`'s `Grant` triple binder `τ0`, pre
+  `(lease.reachedBy τ0 ∨ ⌜τ0 ≤ 0⌝)`, payload at `τ0` (T5). Followers: `applierV3backend__LeaseGrant` (the payload an
+  update, `τ0` from it or `0`), `LessorDerive`, `NewServer`/`NewServerR` (from `Hkvinv`), `SnapApplyOpts`,
+  `NewServerAlloc`'s `kvInv_congr` (`realTimeLbK` unfolded after `gsInvK`), mvccfull (`runner__apply` at `τ0 := 0`,
+  `runner__open`'s `Wlg`).
+- **Builds:** VM narrow green (`tmp/pg44/pg89-n4.log`, `tmp/pg89/n.sh`; n1-n3 the errors fixed above); cone against
+  `d4e00e6243` green (230 leaves, `tmp/pg44/pg89-c2.log`; c1's two errors, `kvInv_congr` and `runner__open`, fixed), the
+  temporary `sorry` toggled on for the builds and off after; `etc/tier-check.py --check` ok (191 known).
+- **Not started:** `hgr` (`x0.E ≤ xs.E` not checked; from `Expired`'s grant arm now `τ0 ≤ x0.a.2`), `hinc`, `D = γk.lt.D`,
+  the mint at the proposal (`revokeExpiredLease.lean:213`), the revoke path's `Ws` use.
+- **No pg89 ledger entry:** no text beyond the approved was needed (the clock-mirror premise of `srvLeLend` is T4's
+  "takes `clockTieX γk`", in the KV invariant's guarded form).
+- **¬leasesNoExpiry consumers:** unchanged from pg83 (S9's close is the first that discharges the guard; pass-throughs from
+  pg58: `promote_finishQ`, `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`, `ApplyLeasePrimary`,
+  `srvLessorEpoch`'s primary arm); `promoStartK`'s guard is pg82's T2 text, no consumer yet.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no new `sorry` (the committed one
+  at `revokeExpiredLease.lean:213` stays); the temporary one at `lessor__Promote.lean` off.

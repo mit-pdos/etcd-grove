@@ -552,7 +552,7 @@ theorem runner.apply.wp_proof
       (lease.lessorBeOn v.lp v.bk.be) (apply.bkRT v.bk) (backend.rbPart v.bk.γB (· = leaseName)) r
       (hookPre mp (W64 ((v.ops + 1 : Nat) : Int)) s0)
       iprop(True ∗ hookPost mp (W64 ((v.ops + 1 : Nat) : Int)))
-      (hookPost mp (W64 ((v.ops + 1 : Nat) : Int))) v.U none εo)
+      (hookPost mp (W64 ((v.ops + 1 : Nat) : Int))) v.U none εo (0 : Rat))
       $$ [Hlbk Hlo Hrvk Hwb Hlbe HRT Hrb Happ Hsav Hever Heh]
       as %l %err ⟨HRT, Hlbe, Heh, Hres⟩
     · iframe Hlinv Hlcfg Hlbk Hlo Hrvk Hwb Hlbe HRT Hrb Hgr Hever Heh
@@ -567,6 +567,8 @@ theorem runner.apply.wp_proof
         iexact HQ
       isplitr
       · iright; ipureintro; exact hninU
+      isplitr
+      · iright; ipureintro; exact Rat.le_refl
       isplitr
       · ileft; iexact Hee
       -- (#90 S8c, pg53 (B)) the TTL wand, from the trivial TTL pin (`lessorEpochOff`'s)

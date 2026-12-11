@@ -396,7 +396,12 @@ theorem eoGsInvK_snocK_grant (γk : KVNames) (γ : ServerRaftNames) (L : List En
       srvRLog γ (L ++ [m]) ∗ eoInvK γk (L ++ [m]) ∗ gsInvK γk (L ++ [m]) ∗ grantOutK γk rq τ0 γg L := by
   iintro #Hpr #Hτ HL Heo Hgs
   imod (eoInvK_snocK (GF := GF) γk L m h) $$ Heo with Heo
-  imod (gsInvK_snoc (GF := GF) γk L m τ0) $$ Hgs with ⟨Hgs, Hnew⟩
+  imod (gsInvK_snoc (GF := GF) γk L m τ0) $$ [Hgs] with ⟨Hgs, Hnew⟩
+  · iframe Hgs
+    iintro %hrv
+    iapply Hτ
+    ipureintro
+    rw [← hm]; exact hrv.2
   cases hr : rqRevGrantId γk.lm rq with
   | none =>
     have e : grantOutK (GF := GF) γk rq τ0 γg L = iprop(True) := by unfold grantOutK; rw [hr]
@@ -708,15 +713,15 @@ theorem srvLPEv_to (γk : KVNames) (lg : Bool) (mid c : w64) (T L : List w64) :
 
 /-- **`id` was granted after the epoch `ε` began** (`Wg`, §1.3): not live at the prefix ending with `ε`'s claim,
 live at a later prefix of the same claim, with its grant stamp; (#90 s23) with `ε`'s owner and the prefix's grant ids
-distinct, as `srvWp`. -/
-def srvWg (γk : KVNames) (γl : GName) (id : w64) (ε : Nat) : IProp GF :=
+distinct, as `srvWp`. (#90 pg89, ledger pg88 T3 / pg85 G1) The stamp is the lessor's named bound `τ0`. -/
+def srvWg (γk : KVNames) (γl : GName) (id : w64) (ε : Nat) (τ0 : Rat) : IProp GF :=
   iprop(ε ↪[γk.lt.eo]□ (some γl : Option GName) ∗ (∃ (P Pc : List EntryModel), monoListLbOwn γk.rlog P ∗
       ⌜uint.nat (kvClaim γk P) = ε ∧ Pc <+: P ∧ lastIsClaim γk Pc ε ∧ id ∉ (kvLeases γk Pc).ids ∧
         id ∈ (kvLeases γk P).ids ∧ (logRevGrantIds γk.lm P).Nodup⌝) ∗
-    ∃ τ0 : Rat, id ↪[γk.lt.gs]□ τ0)
+    id ↪[γk.lt.gs]□ τ0)
 
-instance srvWg_persistent (γk : KVNames) (γl : GName) (id : w64) (ε : Nat) :
-    Persistent (srvWg (GF := GF) γk γl id ε) := by
+instance srvWg_persistent (γk : KVNames) (γl : GName) (id : w64) (ε : Nat) (τ0 : Rat) :
+    Persistent (srvWg (GF := GF) γk γl id ε τ0) := by
   unfold srvWg; infer_instance
 
 /-- The server's three predicates satisfy the lessor's law (`NewLessor`'s pin, `lessorTimePins`). -/
@@ -745,16 +750,17 @@ instance srvWlp_persistent (γk : KVNames) (γl : GName) (id : w64) (ε : Nat) :
 
 /-- (#90 S8c, 5e text 4, pg70's step 3) **The server's `Wg` pin**: `srvWg` in a revocable deployment, `True`
 otherwise. -/
-def srvWlg (γk : KVNames) (γl : GName) (id : w64) (ε : Nat) : IProp GF :=
-  if γk.lm = .revocable then srvWg γk γl id ε else iprop(True)
+def srvWlg (γk : KVNames) (γl : GName) (id : w64) (ε : Nat) (τ0 : Rat) : IProp GF :=
+  if γk.lm = .revocable then srvWg γk γl id ε τ0 else iprop(True)
 
-instance srvWlg_persistent (γk : KVNames) (γl : GName) (id : w64) (ε : Nat) :
-    Persistent (srvWlg (GF := GF) γk γl id ε) := by
+instance srvWlg_persistent (γk : KVNames) (γl : GName) (id : w64) (ε : Nat) (τ0 : Rat) :
+    Persistent (srvWlg (GF := GF) γk γl id ε τ0) := by
   unfold srvWlg; split <;> infer_instance
 
 /-- Outside a revocable deployment the server's `Wg` pin is trivial. -/
-theorem srvWlg_nonRev (γk : KVNames) (γl : GName) (id : w64) (ε : Nat) (h : ¬ γk.lm = .revocable) (P : IProp GF) :
-    P ⊢ srvWlg (GF := GF) γk γl id ε := by
+theorem srvWlg_nonRev (γk : KVNames) (γl : GName) (id : w64) (ε : Nat) (τ0 : Rat) (h : ¬ γk.lm = .revocable)
+    (P : IProp GF) :
+    P ⊢ srvWlg (GF := GF) γk γl id ε τ0 := by
   unfold srvWlg; rw [if_neg h]
   iintro -; itrivial
 
@@ -784,13 +790,14 @@ theorem srvWlt_elim (γk : KVNames) (γl : GName) (id : w64) (t : Int) :
 /-- (#90 S8c, 5e text 4′, ledger pg70, coordinator-E #84 7610566420) **The server's evidence of a grant of `id` at the
 claim `ε`** (`E.GrantEv`, `srvLpFix`): in a revocable deployment at a claim past `0`, a committed prefix `P` at the
 claim, live `id`, with distinct grant ids, above a prefix `Pc` ending with the claim's entry at which `id` is not live,
-and `id`'s grant stamp: `srvWg`'s body without its `eo` record. `True` otherwise. Persistent. -/
+and `id`'s grant stamp: `srvWg`'s body without its `eo` record. `True` otherwise. Persistent. (#90 pg89, ledger pg88
+T2) The stamp with real time past it (`realTimeLbK`, `gsInvK`'s). -/
 def srvGrantEv (γk : KVNames) (id : w64) (ε : Nat) : IProp GF :=
   if γk.lm = .revocable ∧ ε ≠ 0 then
     iprop((∃ (P Pc : List EntryModel), monoListLbOwn γk.rlog P ∗
         ⌜uint.nat (kvClaim γk P) = ε ∧ Pc <+: P ∧ lastIsClaim γk Pc ε ∧ id ∉ (kvLeases γk Pc).ids ∧
           id ∈ (kvLeases γk P).ids ∧ (logRevGrantIds γk.lm P).Nodup⌝) ∗
-      ∃ τ0 : Rat, id ↪[γk.lt.gs]□ τ0)
+      ∃ τ0 : Rat, id ↪[γk.lt.gs]□ τ0 ∗ realTimeLbK γk τ0)
   else iprop(True)
 
 instance srvGrantEv_persistent (γk : KVNames) (id : w64) (ε : Nat) :
@@ -798,13 +805,18 @@ instance srvGrantEv_persistent (γk : KVNames) (id : w64) (ε : Nat) :
   unfold srvGrantEv; split <;> infer_instance
 
 /-- (#90 S8c, pg70's step 3) **A grant's evidence at a claim past `0`, with the epoch's `eo` record, is the server's
-`Wg` pin** (`srvLeLend`'s primary arm). -/
+`Wg` pin** (`srvLeLend`'s primary arm), (#90 pg89) at the evidence's stamp `τ0`, with real time past it. -/
 theorem srvWlg_of_grantEv (γk : KVNames) (γl : GName) (id : w64) (ε : Nat) (hrv : γk.lm = .revocable)
     (hne : ε ≠ 0) :
-    ε ↪[γk.lt.eo]□ (some γl : Option GName) ∗ srvGrantEv (GF := GF) γk id ε ⊢ srvWlg γk γl id ε := by
-  unfold srvWlg srvGrantEv srvWg
-  -- the two sides agree after the `if`s (`rw` closes it by `rfl`)
-  rw [if_pos hrv, if_pos (show γk.lm = .revocable ∧ ε ≠ 0 from ⟨hrv, hne⟩)]
+    ε ↪[γk.lt.eo]□ (some γl : Option GName) ∗ srvGrantEv (GF := GF) γk id ε ⊢
+      ∃ τ0 : Rat, realTimeLbK γk τ0 ∗ srvWlg γk γl id ε τ0 := by
+  unfold srvGrantEv
+  rw [if_pos (show γk.lm = .revocable ∧ ε ≠ 0 from ⟨hrv, hne⟩)]
+  iintro ⟨#He, #HP, %τ0, #Hs, #Hlb⟩
+  iexists τ0
+  unfold srvWlg srvWg
+  rw [if_pos hrv]
+  iframe Hlb He HP Hs
 
 /-- (#90 S8c, ledger pg53 (B)) **The server's evidence of a grant of `id` at the request TTL `ttl`**
 (`E.GrantTtlEv`, `srvLpFix`): in a revocable deployment, a committed prefix whose lease table holds `(id, ttl)`;
@@ -917,13 +929,13 @@ theorem srvWPins_revocable (γk : KVNames) (γl : GName) (h : γk.lm = .revocabl
   have h2 : srvWlp (GF := GF) γk = srvWp γk := by
     funext a b c; simp only [srvWlp, if_pos h]
   have h3 : srvWlg (GF := GF) γk = srvWg γk := by
-    funext a b c; simp only [srvWlg, if_pos h]
+    funext a b c d; simp only [srvWlg, if_pos h]
   unfold srvWPins; rw [h1, h2, h3]
 
 /-- (#90 pg80) **What each of the server's three predicates says of `[id]` at `ε`**: `ε`'s owner, and a committed
 prefix whose latest claim is `ε` with `id` live. -/
-theorem srvWv_claimPrefix (γk : KVNames) (γl : GName) (id : w64) (k ε : Nat) :
-    lease.wvPred (GF := GF) (srvW γk) (srvWp γk) (srvWg γk) (k, γl, [id], ε) ⊢
+theorem srvWv_claimPrefix (γk : KVNames) (γl : GName) (id : w64) (k ε : Nat) (τ : Rat) :
+    lease.wvPred (GF := GF) (srvW γk) (srvWp γk) (srvWg γk) (k, γl, [id], ε, τ) ⊢
       ε ↪[γk.lt.eo]□ (some γl : Option GName) ∗ ∃ P : List EntryModel, monoListLbOwn γk.rlog P ∗
         ⌜uint.nat (kvClaim γk P) = ε ∧ id ∈ (kvLeases γk P).ids⌝ := by
   rcases k with _ | _ | k
@@ -943,7 +955,7 @@ theorem srvWv_claimPrefix (γk : KVNames) (γl : GName) (id : w64) (k ε : Nat) 
     iframe HP
     ipureintro
     exact ⟨hP.1.1, hP.2.1⟩
-  · show srvWg γk γl id ε ⊢ _
+  · show srvWg γk γl id ε τ ⊢ _
     unfold srvWg
     iintro ⟨#He, ⟨%P, %Pc, #HP, %hP⟩, -⟩
     iframe He
@@ -962,11 +974,11 @@ theorem renewWit_of_pins (γk : KVNames) (γl : GName) (id ttl : w64) (k ε : Na
         monoListLbOwn γk.rlog P ∗ ⌜kvClaim γk P = e ∧ id ∈ (kvLeases γk P).ids⌝ ∗ ttlK γk id ttl := by
   rw [srvWPins_revocable γk γl hrv]
   iintro ⟨#Hp, #Htp, -⟩ #Hwv #Hrec
-  ihave #HW := lease.lessorWv_pin γl (srvW γk) (srvWp γk) (srvWg γk) k [id] ε $$ [$Hp $Hwv]
+  ihave ⟨%τ, #HW⟩ := lease.lessorWv_pin γl (srvW γk) (srvWp γk) (srvWg γk) k [id] ε $$ [$Hp $Hwv]
   ihave #HT := ttlK_of_ttlRec γk γl id ttl $$ [$Htp $Hrec]
   inext
   ihave #Ht := HT $$ %hrv
-  ihave ⟨#He, %P, #HP, %hP⟩ := srvWv_claimPrefix γk γl id k ε $$ HW
+  ihave ⟨#He, %P, #HP, %hP⟩ := srvWv_claimPrefix γk γl id k ε τ $$ HW
   iexists (kvClaim γk P), P
   rw [hP.1]
   isplitr
