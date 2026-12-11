@@ -26,6 +26,8 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootNet
 
 @[expose] public section
 
+set_option linter.unusedVariables false
+
 noncomputable section
 
 namespace Perennial
@@ -122,6 +124,62 @@ abbrev NewServer.specFresh [sem : go.Semantics] [package_sem : go_etcd_io.etcd.s
         (⌜err ≠ GoInterface.nil⌝ ∗ threadTok) ∨
         (⌜err = GoInterface.nil⌝ ∗ threadTok ∗
           memberBuiltLK true srv ρ E₀ cfg.Logger' γn id (2 ^ 48 - 1) false m γl) }}
+
+/-! ## The laws `NewServer.wp_proofFresh` takes (named until their owners land; each says whose) -/
+
+/-- (G1 + D + C, linked) **`bootstrap(cfg)` at a first start, its rows assembled** (the seam of the port): the walk's
+contract (`bootstrap.specFresh`, `skel/Specs/BootFreshRows.lean`) with the data store's `dataU.serverRows.law` and the WAL
+store's `walU.serverRows.law` applied to its post, at the caller's link `Lk` and row `Ir`: `bootOkK`'s rows at the
+backend open's crash tag `some i0` and the created WAL `h`, the WAL's lend `WL γw h` (`walHistLendU`), the data store
+back, the code's WAL half at `made`, and receipt 0. Proof-internal: no statement law (4) exposes names it. -/
+abbrev bootFreshK.law [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+    (L : GooseLocalGS GF) (WL : GName → WalH GF → IProp GF) : Prop :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
+  ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (id : w64)
+    (ctxs : List (List w8)) (N : Nat) (dir : w64 → List GoString) (Lk : TLink GF)
+    (Ir : backend.BNames → IProp GF) (γw γd γc γt γa γp : GName) (d0 : DA),
+  letI : MemStorReg GF := ⟨γ.reg⟩
+  {{ threadTok ∗ (R.FW L).isWalStoreU γw ∗ (R.FD L).isDataStoreU γd ∗
+      memberInvU R.K (RHf R L γp) (R.WH L γw) R.cl R.id γw γd γc γt γa ∗ bootPreU γd γc d0 ∗
+      ⌜bootCfgOk cfg ∧ bootCfgFresh cfg U ∧ N + 7 + bootWB ≤ backend.wbInit ∧ storage.dbOpensOk⌝ ∗
+      zapLoggerOk cfg.Logger' ∗
+      (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
+      ⌜EtcdVerifyOff (GF := GF)⌝ ∗ bootCfgRO cfg U ∗ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
+      srvTermPos γ.cl ∗ Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
+    (App (Val (@! bootstrap)) (Val #cfg))
+  {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
+      ((⌜err ≠ GoInterface.nil⌝) ∨
+       ⌜err = GoInterface.nil⌝ ∗ ∃ (i0 : Fs.Ino) (h : WalH GF) (cid : w64),
+        bootOkK cfg γ id ctxs N dir b (some i0) (Lk := Lk) (Ir := Ir) (hw := some h) ∗
+        WL γw h ∗ (R.FD L).isDataStoreU γd ∗
+        walAbsU (GF := GF) γw (1 : Qp).half (.made (walMetaEnc id cid) [] 0) ∗ snapAvailR (GF := GF) γa 0) }}
+
+/-- (E9, FIX; item 5, accepted) **`StartNode`'s lend from the pre-handover arm** (`bootstrap.go:654-656`, raft `node.go:271`):
+the member invariant, the fresh cell with the code's tokens, receipt 0 and the WAL's lend give raft's lend
+(`rnFreshLendK`, `newRaftNode.spec`'s crash-aware `ln = some _`) at the vacancy's arm `x`: raft's state read in place
+and moved into raft's durability at the allocation, the WAL's empty history with it (`fresh_startNode` with `raftStart`,
+`CodeR L .fresh` lend-shaped). Its take-back `Qa` is the keep's (`RH`/`PreR`'s invariant). -/
+abbrev codeR_lend.law [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+    (L : GooseLocalGS GF) (WL : GName → WalH GF → IProp GF) : Prop :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
+  ∀ (γ : SrvRaft) (id : w64) (h : WalH GF) (x : CrashNames) (γw γd γc γt γa γh γp γcl γs : GName),
+    R.cl = γ.cl → R.id = id →
+    ⊢ memberInvU R.K (RHf R L γp) (R.WH L γw) R.cl R.id γw γd γc γt γa -∗
+      freshCell R L γw γd γa γh γp γcl -∗ token (GF := GF) γh -∗ token (GF := GF) γs -∗
+      snapAvailR (GF := GF) γa 0 -∗ WL γw h ={⊤}=∗
+      ∃ (Qr : IProp GF) (Qa : WalNamesK GF → IProp GF),
+        rnFreshLendK γ id h x (fun _ => iprop(True)) Qr Qa
+
+/-- (D, the data helper's) **The snapshot directory's inputs at a first start** (`snapDir_init`'s; `bootstrap.go:63-70`):
+from code's halves of the data directory's claims (`bootOkK`'s crash-mode `HrDirs`, `dataHalfK`) and the data store's code
+side, the directory's right, its free names, the snapshot map at `∅`, and the stop image's directory row `RD`. -/
+abbrev snapDirFresh.law [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+    (L : GooseLocalGS GF) (RD : GName → IProp GF) : Prop :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
+  ∀ (dd : GoString) (γd γsd : GName),
+    ⊢ dataHalfK dd -∗ (R.FD L).isDataStoreU γd ={⊤}=∗
+      snap.snapDirOwn (snap.snapDBPath (config.snapDirOf dd)) ∗ snapFreeAll (snap.snapDBPath (config.snapDirOf dd)) ∗
+      ghostMapAuth γsd 1 (∅ : GMap w64 Unit) ∗ RD γd
 
 end specs
 
