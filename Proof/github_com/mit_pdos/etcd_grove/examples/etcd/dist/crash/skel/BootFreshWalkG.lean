@@ -122,7 +122,7 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
           snapAvailR γa 0) }} := by
   have hClus := bootstrapCluster.spec_fresh hC.hClus
   have hRaft := bootstrapRaft.spec_fresh hC.hRaft
-  wp_start as ⟨Htt, %Hpure, #Hzlg, -, -, #Hro, Hrauth, -, #Hnet, HLB, HIr, Hws, Hds, #Hmi, Hb⟩
+  wp_start as ⟨Htt, %Hpure, #Hzlg, #Hfg, %Hev, #Hro, Hrauth, #Htp, #Hnet, HLB, HIr, Hws, Hds, #Hmi, Hb⟩
   icases Hnet with ⟨%Hn, #Hnet⟩
   obtain ⟨Hcok, Hfresh, Hwb, Hdb⟩ := Hpure
   have Hnf : cfg.UnsafeNoFsync' = false := Hcok.2.2.2.2.2.2
@@ -337,9 +337,10 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
   subst Hv
   wp_auto
   -- `bootstrapBackend(cfg, false)`
-  wp_apply (bootstrapBackend_member K RH (W.walHandedU γw) RU cl id γw γd γc γt γa D cfg hBB hop hcert hMD d1 Lk Ir)
+  wp_apply (bootstrapBackend_member K RH (W.walHandedU γw) RU cl id γw γd γc γt γa D cfg hBB hop hcert hMD d1 Lk Ir γ.cl)
     $$ [Hds Hb HLB HIr] as %bkl %berr Hbb
-  · iframe Hds Hb HLB HIr; try iframe #
+  · iframe Hds Hb HLB HIr Hfg Htp; try iframe #
+    ipureintro; exact ⟨Hpure.1, Hev⟩
   icases Hbb with (⟨%Hbe, Hds, Hbk, Hb⟩ | %Hne)
   rotate_left
   · -- the open's error (`Validate` at an existing backend, data D3): `bootstrap` returns it (`bootstrap.go:78-80`)

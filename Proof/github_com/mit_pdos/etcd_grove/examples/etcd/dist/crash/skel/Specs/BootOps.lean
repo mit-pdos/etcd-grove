@@ -231,7 +231,9 @@ in crash mode at the payload `bootStage`. Its premise `openCertU γd` is the ope
 given by `bootCert.law`, not by the store.
 The link `Lk` and row `Ir` the consistent index's invariant and the commit invariant are allocated at
 (`consInv … Lk`, `batchLockInv`'s `metaTMR … (Ir γB)`) are the caller's, chosen before the open (lead, 2026-12-11).
-The defrag threshold is 0 (deployment premise), so `maybeDefragBackend` does not run. Error arm (lead, 2026-12-11,
+The defrag threshold is 0 (deployment premise), so `maybeDefragBackend` does not run. The callee's own premises
+(data D3-5, lead 2026-12-11, option (a)): `bootCfgOk cfg`, the feature gate, `EtcdVerifyOff` and `srvTermPos` at the
+apply protocol's cluster, all persistent and held by the walk. Error arm (lead, 2026-12-11,
 data D3 finding, option (b)): at an existing backend the layer-1 spec has `err ≠ nil` from `schema.Validate`, whose spec
 says nothing of its error (Go returns nil at a boot-stage meta, `schema.go:35-43`, `:95-109`: an over-approximation,
 not strengthened since `storageVersion`'s writer is behind `monitorStorageVersion`'s axiom); `bootstrap` returns it
@@ -239,9 +241,10 @@ not strengthened since `storageVersion`'s writer is behind `monitorStorageVersio
 handle comes back as the opened store's `isDataStoreO` (F4, 2026-12-11; batch 3 item 5: the handover at `Start`,
 `ImgR.dataHandover.spec`, takes it with `backendU`). -/
 abbrev dataU.bootstrapBackend.spec (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
-  ∀ (γd : GName) (Q : DA → Unit → IProp GF) (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
+  ∀ (γd : GName) (Q : DA → Unit → IProp GF) (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (cl : Cluster),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
-      D.isDataStoreU γd ∗ D.openCertU γd ∗ Lk.B ∗ (∀ γB : backend.BNames, Ir γB) ∗
+      ⌜bootCfgOk cfg⌝ ∗ (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
+      ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos cl ∗ D.isDataStoreU γd ∗ D.openCertU γd ∗ Lk.B ∗ (∀ γB : backend.BNames, Ir γB) ∗
       Fs.osAUncX (L := hG.goose_localGS) (fun d => dataAbsU (GF := GF) γd (1 : Qp).half d)
         (fun d _ => dataAbsU (GF := GF) γd (1 : Qp).half (openStep d)) Q D.M }}
     (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #false))
