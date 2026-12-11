@@ -1200,7 +1200,6 @@ def dataBkRun (c : DataN) (cl : DataCl GF) (g : DataG) (o : Bool) (n : DataO) (i
 
 /-! ### The handles (P4) -/
 
-include hG in
 /-- **A received image's certificate**: the client's `cl.imgC` alone (D26 (b) D6, #92 7609291060, E 7610259402 and
 7610843631, 2026-12-11: P21's directory at `cl.imgC`; until then guarded by the generation's birth mark, which refuted
 every image before the birth, H7-d11 (a′) 2026-12-09). A peer's snapshot is saved before the birth (`tr.Start`,
