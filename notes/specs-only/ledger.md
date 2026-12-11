@@ -38028,6 +38028,21 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
 - **Walk (packet §3):** the table entries are reached by 8 axioms, all through an address fact in a pre; no post-side row.
 - **Decision:** APPROVED (coordinator-E, #84 7637848599), recorded 2026-12-11. Implementation: branch
   `lease-timing-cs/2026-12-11`.
+- **(3e)'s carrier: the v3rpc grant contract (session 2, 2026-12-11; proved code only, in the approved scope's spirit).**
+  Defect: `v3rpc.lessorGrantOkGM on s E ρ S G R` (`api/v3rpc/LeaseOn.lean`) gives one fact `G m id` per reply, chosen
+  with the contract, so it cannot carry (3a)'s per-call items: the caller's `oτ` and `realTimeLbKO`, and the
+  non-persistent `grantedOnceK`/`revokeTokK` with the `oτ`-dependent `validUntilK`. Evidence: `ServeOffLinked`'s
+  `leaseEnts_rev` reaches the table entry only through `etcd_leaseGrantLiveMethodsOk`, over this contract. Change:
+  the contract's ∀ gains `oτ : Option Nat`, its pre `realTimeLbKO ρ.kv oτ`, its success `leaseGrantPromiseT ρ.kv oτ
+  resp id` (new, `LeaseOn.lean`: `⌜ρ.kv.lm = .revocable⌝ -∗ ∃ t, TTL ↦□ t ∗ grantedOnceK ∗ revokeTokK ∗ ∀ τ0, ⌜oτ =
+  some τ0⌝ -∗ validUntilK … (promiseUntilK τ0 t)`, `EtcdServer.LeaseGrant.spec`'s revocable post with `c` hidden);
+  `v3rpc.LeaseServer.LeaseGrant.spec` the same (handed through). Existing callers pass `none`. Client side:
+  `leasePromisePre γk S` (`client/v3/InvLeaseGrant.lean`, as `leaseRightPre`: the caller's `∃ oτ, realTimeLbKO`, the
+  promise items to the continuation), `etcd_leaseGrantHandlerOkPromise`, `etcd_leaseGrantLiveMethodsOkW` (the live
+  methods at any grant spec; `etcdLeaseGrantLiveMethods` at `leaseRightPre` unchanged for `etcdstart`,
+  `etcdLeaseGrantPromiseMethods` at `leasePromisePre` for `dist`), `etcdLeaseGrantSpecLiveV_M` to `leasePromisePre`.
+  Walk: `lessorGrantOkGM`, `grantLiveG`, `leaseGrantResT`, `raftLessorM`, `leaseServerAt` are in no axiom's deep
+  fingerprint (`fpwalk.py tmp/pg105/tcb.json`: 0 rows; not in the graph). Decision: within (3e) as approved; no stop.
 ## 2026-12-10 r55: the landing's revoke contract: an expiry revocation carries no expiry evidence, as on `lean` (the revoke half of the Grant ripple reverted for the landing)
 
 - **Spec:** `revokeEvOwn` and `depositAU` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvRequest.lean`), `kvRevokeDep`

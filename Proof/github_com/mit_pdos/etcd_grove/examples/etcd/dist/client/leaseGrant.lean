@@ -63,7 +63,9 @@ theorem leaseGrant.wp_proof
     as %ctx %cd %cancel ⟨#Hcancel, #Hctx, #Hce, -⟩
   (try wp_auto)
   ihave #HlcL := leaseClientAtL_of_one cl lp ep V Γ mid $$ Hlc
-  wp_apply (wp_Grant_dist cl lp [ep] V Γ (· = mid) ctx cd ttl hlm hauth hinj) $$ [$Hlt]
+  ihave #Hτ0 : realTimeLbKO (GF := GF) Γ.kv none $$ []
+  · rw [realTimeLbKO_none]; itrivial
+  wp_apply (wp_Grant_dist cl lp [ep] V Γ (· = mid) ctx cd ttl none hlm hauth hinj) $$ [$Hlt]
     as %resp %err ⟨Hlt, Hres⟩
   · iframe #
   (try wp_auto)
@@ -77,10 +79,14 @@ theorem leaseGrant.wp_proof
     isplitl []
     · ipureintro
       exact He
+    icases Hg with ⟨%i, %l, HA, HB, -⟩
     iexists m
-    iframe Hid Httl Hg
-    ipureintro
-    exact hm
+    iframe Hid Httl
+    isplitl []
+    · ipureintro
+      exact hm
+    iexists i, l
+    iframe HA HB
   · iright
     ipureintro
     exact He

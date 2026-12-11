@@ -45,17 +45,21 @@ lessor, with no read index); the view has no member set, so the premise is over 
 (`ClusterNames.ls`) and `NewServer` makes that member's lessor at exactly that name. In monotone mode the member's
 start must also run it with `lease.leasesNoExpiry` (`lease.runCfg _ .mono`, through `kvCongr`'s `lm`); a run
 without it is outside every closed theorem. (#90, ledger 2026-12-08) The caller hands in its lease right at
-the view's KV names (`kvLeaseRight Γ.kv`, persistent: grpc may retry), as `Lease_Grant_dist.spec`'s. -/
+the view's KV names (`kvLeaseRight Γ.kv`, persistent: grpc may retry), as `Lease_Grant_dist.spec`'s. (#90 D3,
+2026-12-11, ledger "2026-12-11 D3" (3b)) And a real-time lower bound `realTimeLbKO Γ.kv oτ` of its choice (`none`:
+nothing); a success also gives the lease's grant-once token (`grantedOnceK`), its revoke right (`revokeTokK`) and, at
+`oτ = some τ0`, the lease valid until `promiseUntilK τ0` of the reply's TTL (`validUntilK`). -/
 abbrev Lease_GrantLive_dist.spec : Prop :=
   ∀ [π : NetProtoGS] (cl lp : Loc) (eps : List GoString) (V : WEnv GF) (Γ : DistView) (M : w64 → Prop)
-    (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (ttl : w64),
+    (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (ttl : w64) (oτ : Option Nat),
   Γ.kv.lm = .revocable →
   -- (#84 part 2, group L, 2026-12-04) an auth-off view: its lease entries are defined (`etcdLeaseSvc`)
   Γ.auth = false →
   -- (F2 axiom review, 2026-11-26) the members' lessor names distinct (see the docstring)
   (∀ a b : w64, Γ.ls a = Γ.ls b → a = b) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
-      leaseClientAtL cl lp eps V Γ M ∗ ctxOk ctx cd ∗ ctxErrClient ctx cd ∗ kvLeaseRight Γ.kv }}
+      leaseClientAtL cl lp eps V Γ M ∗ ctxOk ctx cd ∗ ctxErrClient ctx cd ∗ kvLeaseRight Γ.kv ∗
+      realTimeLbKO Γ.kv oτ }}
     (App (App (Val (lp @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.lessor.ty @!! go!"Grant"))
       (Val #(GoInterface.ok ctx))) (Val #ttl))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗
@@ -63,7 +67,9 @@ abbrev Lease_GrantLive_dist.spec : Prop :=
         structFieldRef go_etcd_io.etcd.client.v3.LeaseGrantResponse go!"ID" resp ↦□ m.id ∗
         structFieldRef go_etcd_io.etcd.client.v3.LeaseGrantResponse go!"TTL" resp ↦□ m.ttl ∗
         ⌜m.id ≠ W64 0⌝ ∗ ∃ mid : w64, ⌜M mid⌝ ∗ ∃ (i : Nat) (l : Loc),
-          lease.leaseLiveFrom (Γ.ls mid) i m.id l ∗ lease.leaseReqIs (Γ.ls mid) m.id ttl) ∨
+          lease.leaseLiveFrom (Γ.ls mid) i m.id l ∗ lease.leaseReqIs (Γ.ls mid) m.id ttl ∗
+          grantedOnceK Γ.kv m.id ∗ revokeTokK Γ.kv m.id ∗
+          (∀ τ0 : Nat, ⌜oτ = some τ0⌝ -∗ validUntilK Γ.kv m.id (promiseUntilK ((τ0 : Nat) : Rat) m.ttl))) ∨
       ⌜err ≠ GoInterface.nil ∧ resp = null⌝) }}
 
 end spec

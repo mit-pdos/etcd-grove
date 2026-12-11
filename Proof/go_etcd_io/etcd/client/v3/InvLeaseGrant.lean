@@ -30,6 +30,8 @@ module
 public import Proof.go_etcd_io.etcd.client.v3.InvLeaseRead
 public import Proof.go_etcd_io.etcd.server.v3.lease.InvLessor
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseRead
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseReqOn
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseTimeInv
 
 @[expose] public section
 
@@ -452,6 +454,45 @@ theorem etcdLeaseTTLSpecLiveW_mono (γl : GName) (R1 R2 : IProp GF) (req : w64 �
 end monoT
 
 end specsLive
+
+section promise
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF] [GoLocalContext]
+variable [sem : go.Semantics]
+attribute [local instance] GooseGlobalGS.gooseInvGS
+
+/-- (#90 D3, 2026-12-11; ledger "2026-12-11 D3", (3e)) **A grant spec whose caller hands in its lease right and a
+real-time lower bound, and whose reply also carries the grant's promise** (as `leaseRightPre`, at the KV names `γk`):
+the caller chooses `oτ` and hands `realTimeLbKO γk oτ`; a reply's continuation also receives the lease's grant-once
+token (`grantedOnceK`), its revoke right (`revokeTokK`) and, at `oτ = some τ0`, the lease valid until
+`promiseUntilK τ0` of the reply's TTL (`validUntilK`). What the auth-off revocable member's `LeaseGrant` handler
+gives (`etcd_leaseGrantHandlerOkPromise`), from `EtcdServer.LeaseGrant.spec`'s revocable post. -/
+def leasePromisePre {Q : Type} (γk : KVNames) (S : Q → (LeaseGrantRespM → IProp GF) → IProp GF) :
+    Q → (LeaseGrantRespM → IProp GF) → IProp GF :=
+  fun q Φ => iprop(kvLeaseRight γk ∗ ∃ oτ : Option Nat, realTimeLbKO γk oτ ∗
+    S q (fun m => iprop(grantedOnceK γk m.id -∗ revokeTokK γk m.id -∗
+      (∀ τ0 : Nat, ⌜oτ = some τ0⌝ -∗ validUntilK γk m.id (promiseUntilK ((τ0 : Nat) : Rat) m.ttl)) -∗ Φ m)))
+
+/-- `leasePromisePre` at names `kvCongr` relates (as `kvLeaseRight_kvCongr`). -/
+theorem leasePromisePre_kvCongr {Q : Type} {γk γk' : KVNames} (h : kvCongr γk γk')
+    (S : Q → (LeaseGrantRespM → IProp GF) → IProp GF) :
+    leasePromisePre (GF := GF) γk S = leasePromisePre γk' S := by
+  have hr := kvLeaseRight_kvCongr (GF := GF) h
+  obtain ⟨hst, hc0, hch, hlg, his, hwn, hrl, hcr, hlm, hgps, hwlg, -, hdep, hlp, hrt, hclk, hlt⟩ := h
+  have ho : ∀ oτ : Option Nat, realTimeLbKO (GF := GF) γk oτ = realTimeLbKO γk' oτ := by
+    intro oτ
+    cases oτ with
+    | none => rfl
+    | some τ0 =>
+      show realTimeLbK γk ((τ0 : Nat) : Rat) = realTimeLbK γk' ((τ0 : Nat) : Rat)
+      unfold realTimeLbK
+      rw [hclk]
+  funext q Φ
+  simp only [leasePromisePre, hr, ho, grantedOnceK, revokeTokK, validUntilK, validUntilUnderK, promiseWitK,
+    kvClaim, kvLeases, kvFold, hst, hc0, hch, hlg, his, hwn, hrl, hcr, hlm, hgps, hwlg, hdep, hlp, hrt, hclk, hlt]
+
+end promise
 
 end EtcdGrove
 end Perennial

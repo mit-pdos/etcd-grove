@@ -4255,11 +4255,13 @@ theorem etcd_leaseGrantHandlerOk (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w6
   imod (authPubLbM_zero (GF := GF) E.authMode) with #Hn0
   ihave #HtokF : iprop(□ (⌜false = true⌝ → auth.ctxToken (GoInterface.ok ci) none)) $$ []
   · iintro !> %h; cases h
+  ihave #Hτ0 : realTimeLbKO (GF := GF) ρ.kv none $$ []
+  · rw [realTimeLbKO_none]; itrivial
   iapply (v3rpc.LeaseServer.wp_LeaseGrant lp s A cid mid false E ρ S
-      (fun _ _ => iprop(True)) (fun _ => True) ci none cd r m (fun _ _ => iprop(□ True)) 0) $$ [HS Hid]
+      (fun _ _ => iprop(True)) (fun _ => True) ci none cd r m (fun _ _ => iprop(□ True)) 0 none) $$ [HS Hid]
   · iframe; iframe #
-    isplitr
-    · ipureintro; trivial
+    try isplitr
+    try (ipureintro; trivial)
     iapply leaseGrantPermitM_false_of_right
     iexact HKR
   inext

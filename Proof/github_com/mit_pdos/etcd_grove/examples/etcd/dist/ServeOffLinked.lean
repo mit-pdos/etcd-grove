@@ -460,7 +460,8 @@ theorem leaseEnts_rev [EM : EtcdModel GF] (γl : GName) (R : IProp GF) (ql : Loc
     (he : etcdLeaseSvc (GF := GF) γl γk .revocable name = some ent) :
     □ (lease.lessorLb γl 0 ∗ ttlRun ql ics (GrpcSpec.md (etcdLeaseTTLSpecLive γl R)) ∗
         leasesRun ql ics (GrpcSpec.md (etcdLeaseLeasesSpecLive γl)) ∗
-        grantRun ql ics (GrpcSpec.md (leaseRightPre γk' (etcdLeaseGrantSpecLive γl)))) ⊢
+        grantRun ql ics (GrpcSpec.md (Req := pbLeaseGrantRequest) (Rep := pbLeaseGrantResponse)
+          (leasePromisePre γk' (etcdLeaseGrantSpecLive γl)))) ⊢
       grpcServesEnt ics sics regs sregs name ent := by
   unfold etcdLeaseSvc at he
   split at he
@@ -468,11 +469,11 @@ theorem leaseEnts_rev [EM : EtcdModel GF] (γl : GName) (R : IProp GF) (ql : Loc
     simp only [Option.some.injEq] at he
     subst he
     refine .trans ?_ (grantEnt_served γl ql ics sics regs sregs HLr hnd _ _ (leaseSpecMd_mono (Rq := pbLeaseGrantRequest) (Rp := pbLeaseGrantResponse) _
-      (etcdLeaseGrantSpecLiveV γl γk) (leaseRightPre γk' (etcdLeaseGrantSpecLive γl))
+      (etcdLeaseGrantSpecLiveV γl γk) (leasePromisePre γk' (etcdLeaseGrantSpecLive γl))
       (fun m Φ => by
         have h := etcdLeaseGrantSpecLiveV_M (Gg := hG.goose_globalGS) γl γk γk' hk m Φ
-        unfold leaseRightPre at h
-        unfold etcdLeaseGrantSpecLive leaseRightPre
+        unfold leasePromisePre at h
+        unfold etcdLeaseGrantSpecLive leasePromisePre
         iintro ⟨-, H⟩
         iapply h $$ H)))
     iintro #⟨#Hlb, -, -, #H⟩
@@ -649,14 +650,14 @@ theorem leaseEnts_served [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
       iframe Hlt Hrd
       iintro ⟨Hlt, Hrd⟩
       iframe
-    ihave #Hlms := client.etcd_leaseGrantLiveMethodsOk pl ql s A lcid lmid E ρ γr il im iu
-        hA hau hNx (congrArg ReadNames.kv hρ) $$ []
+    ihave #Hlms := client.etcd_leaseGrantPromiseMethodsOk pl ql s A lcid lmid E ρ γr il im iu
+        hA hau hNx (congrArg ReadNames.kv hρ) (by have h := congrArg ReadNames.kv hρ; exact (congrArg KVNames.lm h).trans hm) $$ []
     · iframe #
     ihave #Hks := client.srvRunOks_of_slot s E γr [il, im, iu]
         (client.etcdGrpcSlot s E γr) iprop(True) h1 h2 HL
-        (client.etcdLeaseGrantLiveMethods ql s E γr) $$ []
+        (client.etcdLeaseGrantPromiseMethods ql s E γr) $$ []
     · iframe #
-    simp only [client.etcdLeaseGrantLiveMethods, pbLeaseGrantRequestT, pbLeaseGrantResponseT,
+    simp only [client.etcdLeaseGrantPromiseMethods, client.etcdLeaseGrantLiveMethodsW, pbLeaseGrantRequestT, pbLeaseGrantResponseT,
       pbLeaseLeasesRequestT, pbLeaseLeasesResponseT, pbLeaseTimeToLiveRequestT,
       pbLeaseTimeToLiveResponseT]
     ihave ⟨#HT1, #Hks⟩ := BigSepL.bigSepL_cons.1 $$ Hks

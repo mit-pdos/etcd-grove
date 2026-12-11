@@ -323,12 +323,12 @@ private theorem kv_lease_served_core [ExtSemantics clockExt] [ClockSemOk] [HasEx
         (by
           intro m hm
           apply HLr
-          simp only [client.etcdLeaseGrantLiveMethods, List.mem_cons, List.mem_nil_iff,
+          simp only [client.etcdLeaseGrantLiveMethods, client.etcdLeaseGrantLiveMethodsW, List.mem_cons, List.mem_nil_iff,
             _root_.or_false] at hm
           rcases hm with rfl | rfl | rfl <;> simp [v3rpc.leaseRegs])
         (by
           intro m hm
-          simp only [client.etcdLeaseGrantLiveMethods, List.mem_cons, List.mem_nil_iff,
+          simp only [client.etcdLeaseGrantLiveMethods, client.etcdLeaseGrantLiveMethodsW, List.mem_cons, List.mem_nil_iff,
             _root_.or_false] at hm
           rcases hm with rfl | rfl | rfl <;> simp)
         (by intro x hx; simp only [List.mem_map] at hx; obtain ⟨W, -, rfl⟩ := hx; exact Hwreg)
@@ -347,7 +347,7 @@ private theorem kv_lease_served_core [ExtSemantics clockExt] [ClockSemOk] [HasEx
           isGrpcStreamMd a x.name x.Up x.spec) $$ []
     · iintro !> %a #Ha
       imod Htab $$ %a Ha with ⟨Hss, #HPut, #HRange, #HDel, #HTxn, #HCmp, Hle⟩
-      simp only [client.etcdLeaseGrantLiveMethods, pbLeaseGrantRequestT, pbLeaseGrantResponseT, pbLeaseLeasesRequestT, pbLeaseLeasesResponseT, pbLeaseTimeToLiveRequestT, pbLeaseTimeToLiveResponseT]
+      simp only [client.etcdLeaseGrantLiveMethods, client.etcdLeaseGrantLiveMethodsW, pbLeaseGrantRequestT, pbLeaseGrantResponseT, pbLeaseLeasesRequestT, pbLeaseLeasesResponseT, pbLeaseTimeToLiveRequestT, pbLeaseTimeToLiveResponseT]
       icases Hle with ⟨#H1, #H2, #H3, -⟩
       ihave #H1' := (isGrpcRpc_md _ _ _).2 $$ H1
       ihave #H2' := (isGrpcRpc_md _ _ _).2 $$ H2

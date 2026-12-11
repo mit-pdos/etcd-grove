@@ -294,25 +294,31 @@ theorem leaseRegs_of_members {Req Rep : ProtoMsg GF} [π : NetProtoGS] (eps : Li
 know which member answers): the request asks no id; the reply's id is not `NoLease` and is live, from
 some index and with the requested TTL, in the lessor of some member `mid` with `M mid`. Stronger than
 every admitted member's `etcdLeaseGrantSpecLiveV (Γ.ls mid) Γ.kv` (`leaseGrantLiveM_le`). (#90, ledger
-2026-12-08) The caller hands in its lease right at the view's KV names. -/
+2026-12-08) The caller hands in its lease right at the view's KV names. (#90 D3, 2026-12-11) And its real-time
+lower bound, the reply's continuation the grant's promise (as `etcdLeaseGrantSpecLiveV`, (3a)). -/
 def leaseGrantLiveM (Γ : DistView) (M : w64 → Prop) :
     w64 × w64 → (LeaseGrantRespM → IProp GF) → IProp GF :=
   fun (req : w64 × w64) (Φ : LeaseGrantRespM → IProp GF) =>
-    iprop(kvLeaseRight Γ.kv ∗ ⌜req.2 = W64 0⌝ ∗ ∀ m : LeaseGrantRespM, ⌜m.id ≠ W64 0⌝ -∗
+    iprop(kvLeaseRight Γ.kv ∗ ⌜req.2 = W64 0⌝ ∗ ∃ oτ : Option Nat, realTimeLbKO Γ.kv oτ ∗
+      ∀ m : LeaseGrantRespM, ⌜m.id ≠ W64 0⌝ -∗
       (∃ mid : w64, ⌜M mid⌝ ∗ ∃ (i : Nat) (l : Loc),
-        lease.leaseLiveFrom (Γ.ls mid) i m.id l ∗ lease.leaseReqIs (Γ.ls mid) m.id req.1) -∗ Φ m)
+        lease.leaseLiveFrom (Γ.ls mid) i m.id l ∗ lease.leaseReqIs (Γ.ls mid) m.id req.1) -∗
+      grantedOnceK Γ.kv m.id -∗ revokeTokK Γ.kv m.id -∗
+      (∀ τ0 : Nat, ⌜oτ = some τ0⌝ -∗ validUntilK Γ.kv m.id (promiseUntilK ((τ0 : Nat) : Rat) m.ttl)) -∗ Φ m)
 
 theorem leaseGrantLiveM_le (Γ : DistView) (M : w64 → Prop) (mid : w64) (hM : M mid)
     (req : w64 × w64) (Φ : LeaseGrantRespM → IProp GF) :
     leaseGrantLiveM Γ M req Φ ⊢ etcdLeaseGrantSpecLiveV (Gg := hG.goose_globalGS) (Γ.ls mid) Γ.kv req Φ := by
   unfold leaseGrantLiveM etcdLeaseGrantSpecLiveV
-  iintro ⟨#HKR, %hr, H⟩
+  iintro ⟨#HKR, %hr, %oτ, #Hτ, H⟩
   iframe HKR
   isplitl []
   · ipureintro
     exact hr
-  iintro %m %hm Hg
-  iapply H $$ %m %hm
+  iexists oτ
+  iframe Hτ
+  iintro %m %hm Hg Hgo Hrt Hv
+  iapply H $$ %m %hm [Hg] Hgo Hrt Hv
   iexists mid
   isplitl []
   · ipureintro

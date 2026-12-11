@@ -16,6 +16,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvLease
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.ServerKVOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseReqOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvLeaseKeepAlive
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseTimeInv
 
 @[expose] public section
 
@@ -79,10 +80,22 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
 
+/-- (#90 D3, 2026-12-11) **A grant's promise** (`EtcdServer.LeaseGrant.spec`'s revocable success, at the
+response `resp` whose `ID` is `id`): in the revocable lease mode, the response's `TTL` `t`, the lease's grant-once
+token (`grantedOnceK`), its revoke right (`revokeTokK`) and, for a caller that sent the request at real time `τ0`
+or later (`oτ = some τ0`, the contract's `realTimeLbKO`), the lease valid until `promiseUntilK τ0 t`. -/
+def leaseGrantPromiseT (γk : KVNames) (oτ : Option Nat) (resp : Loc) (id : w64) : IProp GF :=
+  iprop(⌜γk.lm = .revocable⌝ -∗ ∃ t : w64,
+      structFieldRef etcdserverpb.LeaseGrantResponse go!"TTL" resp ↦□ t ∗
+      grantedOnceK γk id ∗ revokeTokK γk id ∗
+      ∀ τ0 : Nat, ⌜oτ = some τ0⌝ -∗ validUntilK γk id (promiseUntilK ((τ0 : Nat) : Rat) t))
+
 /-- **The server's `LeaseGrant` in the auth mode `on`, with a success fact `G`** (the lease-grant plan's
 amendment (F2)): with the run's resource `S`, a gRPC run's context and the decoded request (its `TTL`
 read-only, its `ID` owned), the caller's `Q` and permit, the answer `leaseGrantAns` and, on success, the
-response's `ID` with `G` of it and the caller's result `leaseGrantResT`. The request filter `R` (the
+response's `ID` with `G` of it and the caller's result `leaseGrantResT`. (#90 D3, 2026-12-11) The caller
+chooses `oτ` and hands `realTimeLbKO ρ.kv oτ` (`none`: nothing); a success also gives the grant's promise
+`leaseGrantPromiseT` (`EtcdServer.LeaseGrant.spec`'s revocable post). The request filter `R` (the
 lease-expiry plan's E3, 2026-11-04; `True` by default): the requests the contract covers, by their
 `(TTL, ID)`; in the revocable lease mode those with `ID = 0` only (`EtcdServer.LeaseGrant.spec`'s
 premise there). `G` takes the request `m` before the id (E3/R5: the live fact `grantLiveG` bounds the
@@ -91,15 +104,17 @@ by the mode; perheap C1a, 2026-11-18: until then the pure `auth.ctxTokenOf ci`).
 def lessorGrantOkGM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (S : IProp GF)
     (G : w64 × w64 → w64 → IProp GF) (R : w64 × w64 → Prop := fun _ => True) : IProp GF :=
   iprop(∀ (ci : GoInterfaceOk) (tok : Option GoString) (cd : context.ContextDesc (IProp GF)) (r : Loc)
-      (m : w64 × w64) (Q : w64 → KVState → IProp GF) (n : Nat),
+      (m : w64 × w64) (Q : w64 → KVState → IProp GF) (n : Nat) (oτ : Option Nat),
     {{ S ∗ auth.authPubLbM E.authMode n ∗ context.isContext ci cd ∗ grpcRunCtx ci ∗
         □ (⌜on = true⌝ → auth.ctxToken (GoInterface.ok ci) tok) ∗ leaseGrantReqIs r m ∗
         leaseGrantReqIdOwn r m.2 ∗ ⌜R m⌝ ∗
-        leaseGrantPermitM on ρ.raft ρ.kv (hdrBoundT (srvTLSId s) E.authMode tok) m.1 Q }}
+        leaseGrantPermitM on ρ.raft ρ.kv (hdrBoundT (srvTLSId s) E.authMode tok) m.1 Q ∗
+        realTimeLbKO ρ.kv oτ }}
       (App (App (Val (srvM s go!"LeaseGrant")) (Val #(GoInterface.ok ci))) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); S ∗ leaseGrantAns E resp err ∗
         (⌜err ≠ GoInterface.nil⌝ ∨ ∃ id : w64,
           structFieldRef etcdserverpb.LeaseGrantResponse go!"ID" resp ↦□ id ∗ G m id ∗
+          leaseGrantPromiseT ρ.kv oτ resp id ∗
           leaseGrantResT on (srvTLSId s) E ρ tok m.1 id Q ∗
           leaseCheckFrom (srvTLSId s) E tok n (fun _ => iprop(True))) }})
 
@@ -215,16 +230,16 @@ theorem lessorGrantOkGM_mono (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : Req
       lessorGrantOkGM on s E ρ S G' R' := by
   iintro ⟨#HGG, #HL⟩
   unfold lessorGrantOkGM
-  iintro %ci %tok %cd %r %m %Q %n !> %Φ ⟨HS0, Hn, Hctx, Hrc, #Htk, Hreq, Hid, %HR', Hp⟩ HΦ
-  wp_apply HL $$ %ci %tok %cd %r %m %Q %n [HS0 Hn Hctx Hrc Hreq Hid Hp] as %resp %err ⟨HSr, Hans, Hg⟩
+  iintro %ci %tok %cd %r %m %Q %n %oτ !> %Φ ⟨HS0, Hn, Hctx, Hrc, #Htk, Hreq, Hid, %HR', Hp, Hτ⟩ HΦ
+  wp_apply HL $$ %ci %tok %cd %r %m %Q %n %oτ [HS0 Hn Hctx Hrc Hreq Hid Hp Hτ] as %resp %err ⟨HSr, Hans, Hg⟩
   · iframe; iframe #; ipureintro; exact hR m HR'
   iapply HΦ
   iframe HSr Hans
-  icases Hg with (%Hne | ⟨%id, #Hid, Hg, Hres, Hck⟩)
+  icases Hg with (%Hne | ⟨%id, #Hid, Hg, Hpr, Hres, Hck⟩)
   · ileft; ipureintro; exact Hne
   iright
   iexists id
-  iframe Hid Hres Hck
+  iframe Hid Hpr Hres Hck
   iapply HGG $$ %m %id Hg
 
 section monoT

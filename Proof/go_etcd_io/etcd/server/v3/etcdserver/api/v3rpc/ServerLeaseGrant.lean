@@ -58,7 +58,7 @@ theorem lessorGrantOkLive_of_server (hLG : EtcdServer.LeaseGrant.spec (GF := GF)
   iintro ⟨#Hpkg, #Hq, #Hrd, #Hau, #Hcred, #HS⟩
   ihave #Hdis := isServerReadM_disabledGate ρ.kv.au s E γr $$ Hrd
   unfold lessorGrantOkGM
-  iintro %ci %tok %cd %r %m %Q %n !> %Φ ⟨HSr, #Hn, #Hctx, #Hrun, #HtokC, #Hreq, Hid, %HRm, Hp⟩ HΦ
+  iintro %ci %tok %cd %r %m %Q %n %oτ !> %Φ ⟨HSr, #Hn, #Hctx, #Hrun, #HtokC, #Hreq, Hid, %HRm, Hp, #Hτ⟩ HΦ
   ihave #Hspan := spanCtxOk_of_runCtx ci $$ Hrun
   ihave #Hlibc := libCtxOk_of_runCtx ci $$ Hrun
   ihave #Hst := startTimeOk_of_grpcRunCtx ci $$ Hrun
@@ -66,7 +66,7 @@ theorem lessorGrantOkLive_of_server (hLG : EtcdServer.LeaseGrant.spec (GF := GF)
   -- the permit at the server's context form (`hdrBoundM_tok`)
   ihave Hp := leaseGrantPermitM_mono ρ.kv.au ρ.raft ρ.kv _ (hdrBoundM true s E tok) m.1 Q
     (fun hm => hdrBoundM_tok s E tok hm) $$ Hp
-  wp_apply (hLG s E ρ ci cd tok r m.1 m.2 Q n none) $$ [Hlt HRD Hid Hp] as %resp %err ⟨Hlt, HRD, Hans⟩
+  wp_apply (hLG s E ρ ci cd tok r m.1 m.2 Q n oτ) $$ [Hlt HRD Hid Hp] as %resp %err ⟨Hlt, HRD, Hans⟩
   · iframe # Hlt HRD
     isplitr
     · ipureintro; exact ⟨h, hR m HRm⟩
@@ -78,13 +78,12 @@ theorem lessorGrantOkLive_of_server (hLG : EtcdServer.LeaseGrant.spec (GF := GF)
       iframe Httl Hid Hlu
       ipureintro; exact Hrn
     iframe Hp
-    rw [realTimeLbKO_none]
-    itrivial
+    try iframe Hτ
   ihave HSr := Hback $$ [Hlt HRD]
   · iframe Hlt HRD
   iapply HΦ
   iframe HSr
-  icases Hans with (⟨%He, Hresp, -, #Hfr, Hres, -⟩ | ⟨%He, #HaE⟩)
+  icases Hans with (⟨%He, Hresp, -, #Hfr, Hres, Hprom⟩ | ⟨%He, #HaE⟩)
   · obtain ⟨rfl, hnn⟩ := He
     iunfold leaseGrantedResp at Hresp
     icases Hresp with ⟨%id, %ttl, %e, %i, %hh, %rv, #Hh, #Hrv, %Hrv0, #Hlb, Hown, #Hid', %Hid0,
@@ -117,11 +116,23 @@ theorem lessorGrantOkLive_of_server (hLG : EtcdServer.LeaseGrant.spec (GF := GF)
     iright
     iexists id
     iframe Hid'
-    isplitr [Hres]
+    isplitr [Hres Hprom]
     · iunfold grantLiveG
       icases Hgr with ⟨%l, #Hgl, #Hgreq⟩
       iexists i, l
       iframe Hgl Hgreq
+    isplitl [Hprom]
+    · iunfold leaseGrantPromiseT
+      iintro %hlm
+      ihave ⟨%gid, %t, %c, #Hg1, #Ht, Hgo, Hrt, Hv⟩ := Hprom $$ %hlm
+      icombine Hid' Hg1 gives %Hgg
+      subst Hgg
+      iexists t
+      iframe Ht Hgo Hrt
+      iintro %τ0 %hτ
+      iunfold validUntilK
+      iexists c
+      iapply Hv $$ %τ0 %hτ
     isplitl [Hres]
     rotate_left
     · iapply leaseCheckFrom_of_authedFrom $$ Hfr

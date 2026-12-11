@@ -131,11 +131,17 @@ def etcdLeaseGrantSpecV (γl : GName) (γk : KVNames) : w64 × w64 → (LeaseGra
 /-- **`LeaseGrant` at the lessor `γl`, revocable mode, view form**: the member's
 `etcdLeaseGrantSpecLiveW γl` without `etcdReached`: a request with no id asked gets a reply whose id is
 not `NoLease`, live in `γl`'s history from some index, with the requested TTL. (#90, ledger 2026-12-08)
-The caller hands in its lease right at the KV names `γk`, as `etcdLeaseGrantSpecV`'s. -/
+The caller hands in its lease right at the KV names `γk`, as `etcdLeaseGrantSpecV`'s. (#90 D3, 2026-12-11, ledger
+"2026-12-11 D3" (3a)) And a real-time lower bound `realTimeLbKO γk oτ` of its choice (`none`: nothing); the reply's
+continuation also receives the lease's grant-once token (`grantedOnceK`), its revoke right (`revokeTokK`) and, at
+`oτ = some τ0`, the lease valid until `promiseUntilK τ0` of the reply's TTL (`validUntilK`). -/
 def etcdLeaseGrantSpecLiveV (γl : GName) (γk : KVNames) : w64 × w64 → (LeaseGrantRespM → IProp GF) → IProp GF :=
   fun (req : w64 × w64) (Φ : LeaseGrantRespM → IProp GF) =>
-    iprop(kvLeaseRight γk ∗ ⌜req.2 = W64 0⌝ ∗ ∀ m : LeaseGrantRespM, ⌜m.id ≠ W64 0⌝ -∗
-      (∃ (i : Nat) (l : Loc), lease.leaseLiveFrom γl i m.id l ∗ lease.leaseReqIs γl m.id req.1) -∗ Φ m)
+    iprop(kvLeaseRight γk ∗ ⌜req.2 = W64 0⌝ ∗ ∃ oτ : Option Nat, realTimeLbKO γk oτ ∗
+      ∀ m : LeaseGrantRespM, ⌜m.id ≠ W64 0⌝ -∗
+        (∃ (i : Nat) (l : Loc), lease.leaseLiveFrom γl i m.id l ∗ lease.leaseReqIs γl m.id req.1) -∗
+        grantedOnceK γk m.id -∗ revokeTokK γk m.id -∗
+        (∀ τ0 : Nat, ⌜oτ = some τ0⌝ -∗ validUntilK γk m.id (promiseUntilK ((τ0 : Nat) : Rat) m.ttl)) -∗ Φ m)
 
 /-- **`LeaseLeases` at the lessor `γl`, revocable mode, view form**: either the member's
 `etcdLeaseLeasesSpecLiveW γl` (the caller hands in a lower bound of the history and gets a snapshot's
@@ -196,17 +202,19 @@ theorem etcdLeaseGrantSpecV_M [EM : EtcdModel GF] (γl : GName) (γk γk' : KVNa
 
 theorem etcdLeaseGrantSpecLiveV_M [EM : EtcdModel GF] (γl : GName) (γk γk' : KVNames)
     (hk : kvCongr γk' γk) (req : w64 × w64) (Φ : LeaseGrantRespM → IProp GF) :
-    etcdLeaseGrantSpecLiveV γl γk req Φ ⊢ leaseRightPre γk' (etcdLeaseGrantSpecLiveW γl) req Φ := by
+    etcdLeaseGrantSpecLiveV γl γk req Φ ⊢ leasePromisePre γk' (etcdLeaseGrantSpecLiveW γl) req Φ := by
+  rw [leasePromisePre_kvCongr hk]
   unfold etcdLeaseGrantSpecLiveV etcdLeaseGrantSpecLiveW etcdLeaseGrantSpecGRW etcdLeaseGrantSpecGW
-    leaseRightPre
-  rw [kvLeaseRight_kvCongr hk]
-  iintro ⟨#HKR, %hr, H⟩
+    leasePromisePre
+  iintro ⟨#HKR, %hr, %oτ, #Hτ, H⟩
   iframe HKR
+  iexists oτ
+  iframe Hτ
   isplitl []
   · ipureintro
     exact hr
-  · iintro %m %hm _ Hg
-    iapply H $$ %m %hm Hg
+  · iintro %m %hm _ Hg Hgo Hrt Hv
+    iapply H $$ %m %hm Hg Hgo Hrt Hv
 
 /-- The revocable member meets the revocable `LeaseLeases` view entry, with a lower bound of its own
 lessor (what it holds when serving). -/
