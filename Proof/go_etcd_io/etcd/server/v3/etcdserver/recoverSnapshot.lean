@@ -114,7 +114,12 @@ theorem wal.ValidSnapshotEntries.specFilesAt_T (hT : wal.ValidSnapshotEntries.to
   obtain ⟨rfl, hdir⟩ := hnt rfl
   simp only [↓reduceIte]
   iintro %Φ ⟨#Hpkg, Hzap, Hfiles, HQ, Harea, #Hph, #Hbm⟩ HΦ
-  wp_apply (hT lg a id cid σ Hs qp dd γA γB P bl be γd img Rm hdir hia hca hpf)
+  -- (F12 (D1e)) the law is per incarnation: the files' `i`
+  iunfold walFilesRT at Hfiles
+  icases Hfiles with ⟨%i, Hfiles⟩
+  ihave Hfiles : walFilesRTI a i id cid σ Hs $$ [Hfiles]
+  · iunfold walFilesRTI; iexact Hfiles
+  wp_apply (hT lg a id cid σ Hs qp dd γA γB P bl be γd img Rm i hdir hia hca hpf)
     $$ [$Hpkg $Hzap $Hfiles $Harea $Hbm $Hph] as %sl %err ⟨Harea, Hr⟩
   iapply HΦ
   iframe Harea HQ
@@ -122,7 +127,7 @@ theorem wal.ValidSnapshotEntries.specFilesAt_T (hT : wal.ValidSnapshotEntries.to
   · ileft
     isplitr
     · ipureintro; exact hne
-    iexact Hf
+    iunfold walFilesRT; iexists i; iunfold walFilesRTI at Hf; iexact Hf
   iright
   iexists ps, snaps
   iframe Hsl Hsn
@@ -132,7 +137,52 @@ theorem wal.ValidSnapshotEntries.specFilesAt_T (hT : wal.ValidSnapshotEntries.to
   · ileft
     isplitr
     · ipureintro; exact hb
-    iexact Hf
+    iunfold walFilesRT; iexists i; iunfold walFilesRTI at Hf; iexact Hf
+  · iright
+    iexists s
+    isplitr
+    · ipureintro; exact ⟨by trivial, hs.1, hs.2⟩
+    iframe Hf Ht
+
+/-- (F12 (D1e)) **The torn law's instance at the torn files** (`specFilesAt_T` at the form `walFilesTorn`): the law is
+per incarnation (`walFilesRTI`), so the torn witness `walTornI a.dir i` the caller holds stays with the files the base
+arm gives back. -/
+theorem wal.ValidSnapshotEntries.specFilesAt_TT (hT : wal.ValidSnapshotEntries.tornLaw (GF := GF) (hG := hG))
+    (γd : GName) (img : w64 → Data → IProp GF) (Rm : w64 → IProp GF) :
+    wal.ValidSnapshotEntries.specFilesAt (GF := GF) (hG := hG) false (fun _ => walFilesTorn) walFilesTorn
+      (fun dd => snapDirInvB (config.snapDirOf dd) γd img Rm) (snapSaved γd) := by
+  intro _inj lg a id cid σ Hs qp dd beExist γA γB P bl be Q hnt hia hca hpf
+  obtain ⟨rfl, hdir⟩ := hnt rfl
+  simp only [↓reduceIte]
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iintro %Φ ⟨#Hpkg, Hzap, Hfiles, HQ, Harea, #Hph, #Hbm⟩ HΦ
+  iunfold walFilesTorn at Hfiles
+  icases Hfiles with ⟨%i, %d, Hd, Hn, Hu, Hc, %hf, #Hti⟩
+  ihave Hfiles : walFilesRTI a i id cid σ Hs $$ [Hd Hn Hu Hc]
+  · iunfold walFilesRTI; iexists d; iframe Hd Hn Hu Hc; ipureintro; exact hf
+  wp_apply (hT lg a id cid σ Hs qp dd γA γB P bl be γd img Rm i hdir hia hca hpf)
+    $$ [$Hpkg $Hzap $Hfiles $Harea $Hbm $Hph] as %sl %err ⟨Harea, Hr⟩
+  iapply HΦ
+  iframe Harea HQ
+  icases Hr with (⟨%hne, Hf⟩ | ⟨%ps, %snaps, #Hsl, #Hsn, %hsne, Hr⟩)
+  · ileft
+    isplitr
+    · ipureintro; exact hne
+    iunfold walFilesRTI at Hf
+    icases Hf with ⟨%d', Hd, Hn, Hu, Hc, %hf'⟩
+    iunfold walFilesTorn; iexists i, d'; iframe Hd Hn Hu Hc Hti; ipureintro; exact hf'
+  iright
+  iexists ps, snaps
+  iframe Hsl Hsn
+  isplitr
+  · ipureintro; exact hsne
+  icases Hr with (⟨%hb, Hf⟩ | ⟨%s, %hs, Hf, Ht⟩)
+  · ileft
+    isplitr
+    · ipureintro; exact hb
+    iunfold walFilesRTI at Hf
+    icases Hf with ⟨%d', Hd, Hn, Hu, Hc, %hf'⟩
+    iunfold walFilesTorn; iexists i, d'; iframe Hd Hn Hu Hc Hti; ipureintro; exact hf'
   · iright
     iexists s
     isplitr
@@ -170,9 +220,9 @@ theorem recoverSnapshot.wp_proofAtM (nt : Bool)
     (hCIg : consistentIndex.ConsistentIndex.spec (GF := GF) (hG := hG)) :
     recoverSnapshot.specAtM (GF := GF) (hG := hG) nt Fw FwT Ph Tk := by
   intro _ _ _inj cfg bo hk cil beExist a id cid σ Hs qp CP γA s rt γo Po P0 W0 Pk0 X Y t cl π0 Pn D W γd R' Kr Rh Lk Ir
-    Q c1 s1 F c2 s2 bm Qc Qo Qr bmR QcR QoR QrR hdd hdir hdne hia hca hpf hws hbe hsok hntb hπ0 hc1 hc2
+    Q c1 s1 F c2 s2 bm Qc Qo Qr bmR QcR QoR QrR Tie hdd hdir hdne hia hca hpf hws hbe hsok hntb hπ0 hc1 hc2
   wp_start as ⟨#Hzlg, Hfiles, Harea, #HisCI, #Hinv, Hst, Hown, Hrt, Htok, #HW0, #Hsup, Hslot, HRh, HQl, Hwand, #HPh,
-    Hrev⟩
+    Hrev, #Htie⟩
   -- the old backend's reader slot apart from its meta reads (persistent)
   ihave ⟨Hslot, #HbM⟩ : iprop((if beExist then metaSlot γo Po bo else iprop(True)) ∗
       □ (if beExist then bootMetaAt γA γo Po bo (rsbBe bo) else iprop(True))) $$ [Hslot]
@@ -456,7 +506,8 @@ theorem recoverSnapshot.wp_proofAtM (nt : Bool)
       Rh1 ∗
       (⌜uint.Z γA.m0.1 < uint.Z p.1⌝ -∗ (if beExist then metaSlot γo Po bo else iprop(True)) -∗ Rh1 -∗
         recSnapPreM cfg bo hk (SnapMetaC.model (⟨co, some p.1, some p.2, []⟩ : SnapMetaC)) γo P0 W0 Pk0 X Y t
-          cl γA π1 Pn D1 W1 γd1 R1 CP rt K1 c1' s1' F1 c2 s2 bm1 Qc1 Qo1 Qr1 Ir1)) $$ [Hfin HRh Hwand Hrev Hlc1]
+          cl γA π1 Pn D1 W1 γd1 R1 CP rt K1 c1' s1' F1 c2 s2 bm1 Qc1 Qo1 Qr1 Ir1
+          (Tie (SnapMetaC.model (⟨co, some p.1, some p.2, []⟩ : SnapMetaC)).Index'))) $$ [Hfin HRh Hwand Hrev Hlc1]
   · icases Hfin with (⟨%hp, Hf⟩ | ⟨%hp, Hf, HT⟩)
     · subst hp
       iintro Hnc
@@ -535,30 +586,43 @@ theorem recoverSnapshot.wp_proofAtM (nt : Bool)
       γo P0 W0 Pk0 X Y t Pn D1 W1
       (fun γB => batchLockInv (γA.withPh (futPhys π1 γB)) (metaTMR cl (futPhys π1 γB) γB Pn (Ir1 γB)))
       (snapOpenK cl γA π1 Pn Ir1) γd1 R1
+      -- (T+B1) the apply thread's state in the recovery's frame in both cases (the tie law lends it)
       iprop((ghostVar π1.mt (1 : Qp).half π1.m0.1 ∗ dghostVar π1.wr (DFrac.own 1) false ∗
           □ (bootIdx γA.reg γA.dn π1.m0.1 -∗ ⌜π1.m0.1 = W64 0⌝ ∨ □ CP π1.m0.1 π1.m0.2 rt) ∗ K1) ∗
-        (if beExist then applyThread γA s else iprop(True))) Rh1 c1' s1' F1 c2 s2 bm1 Qc1 Qo1 Qr1 hdd rfl hfr1 hc2)
-    $$ [sMeta Hsm HRpre HRh1 Hwand1] as %be' %err' ⟨sMeta, Hsm, Hr⟩
-  · iframe sMeta Hsm HRpre HRh1; iframe #
-    iintro %hlt HRT HRh
-    ihave ⟨HsB, HstB⟩ : iprop((if beExist then metaSlot γo Po bo else iprop(True)) ∗
-        (if beExist then applyThread γA s else iprop(True))) $$ [HRT]
-    · cases beExist
-      · simp only [Bool.false_eq_true, ↓reduceIte]
-        isplitl
-        · itrivial
-        · itrivial
-      · simp only [↓reduceIte]; iexact HRT
-    ihave Hp := Hwand1 $$ %hlt HsB HRh
-    iunfold recSnapPreM at Hp
-    icases Hp with ⟨Hrec, Hmt, Hwr, #Hsp, HKr⟩
-    iframe Hrec Hmt Hwr HKr HstB Hsp
+        applyThread γA s)
+      iprop(Rh1 ∗ (if beExist then iprop(True) else applyThread γA s))
+      c1' s1' F1 c2 s2 bm1 Qc1 Qo1 Qr1 (Tie (SnapMetaC.model (⟨co, some p.1, some p.2, []⟩ : SnapMetaC)).Index')
+      hdd rfl hfr1 hc2)
+    $$ [sMeta Hsm HRpre HRh1 HstF Hwand1] as %be' %err' ⟨sMeta, Hsm, Hr⟩
+  · iframe sMeta Hsm HRpre HRh1 HstF; iframe #
+    isplitl [Hwand1]
+    · iintro %hlt HRT ⟨HRh, HstF⟩
+      ihave ⟨HsB, HstB⟩ : iprop((if beExist then metaSlot γo Po bo else iprop(True)) ∗ applyThread γA s)
+        $$ [HRT HstF]
+      · cases beExist
+        · simp only [Bool.false_eq_true, ↓reduceIte]
+          isplitr
+          · itrivial
+          · iexact HstF
+        · simp only [↓reduceIte]; iexact HRT
+      ihave Hp := Hwand1 $$ %hlt HsB HRh
+      iunfold recSnapPreM at Hp
+      icases Hp with ⟨Hrec, Hmt, Hwr, #Hsp, HKr⟩
+      iframe Hrec Hmt Hwr HKr HstB Hsp
+    -- (T+B1) RecoverSnapshotBackend's tie law, from the caller's, the apply thread's state lent from the frame
+    iintro !> %D0 %hlt ⟨Hsv, HK, HstK⟩
+    imod Htie $$ %(SnapMetaC.model (⟨co, some p.1, some p.2, []⟩ : SnapMetaC)).Index' %D0 %hlt [Hsv HstK]
+      with ⟨Hsv, HstK, %ht⟩
+    · iframe Hsv HstK
+    imodintro
+    iframe Hsv HK HstK
+    ipureintro; exact ht
   try dsimp only at *
   ihave #Hsup' : iprop(⌜W64 0 = W64 0 → γA.m0.1 = W64 0⌝ ∨ □ CP γA.m0.1 γA.m0.2 rt) $$ []
   · icases Hsup with (%h | #h)
     · ileft; ipureintro; intro _; exact h
     · iright; iexact h
-  icases Hr with (⟨%hsk, HRT, HRh1⟩ | ⟨%hlt, HY, ⟨⟨Hmt, Hwr, #Hsp, HK1⟩, HstB⟩, ⟨%D0, Hsv, Hcl⟩, Hres⟩)
+  icases Hr with (⟨%hsk, HRT, HRh1, HstF⟩ | ⟨%hlt, HY, ⟨⟨Hmt, Hwr, #Hsp, HK1⟩, Hst⟩, ⟨%D0, Hsv, Hcl⟩, Hres⟩)
   · -- the skip: the old backend kept
     obtain ⟨hle, rfl, rfl⟩ := hsk
     have hlep : uint.Z p.1 ≤ uint.Z γA.m0.1 := by simpa [SnapMetaC.model] using hle
@@ -677,10 +741,6 @@ theorem recoverSnapshot.wp_proofAtM (nt : Bool)
       rcases hπ1i.2 with h | h
       · subst h; exact hsok hltp
       · exact (hntb h).2.2
-    ihave Hst : applyThread γA s $$ [HstB HstF]
-    · cases beExist
-      · simp only [Bool.false_eq_true, ↓reduceIte]; iexact HstF
-      · simp only [↓reduceIte]; iexact HstB
     icases Hcl with (Hcl | %hcl)
     rotate_left
     · exact absurd hsok'.2.2 hcl
@@ -966,6 +1026,7 @@ theorem recoverSnapshot.specAt_of_M (nt : Bool)
     (fun _ => iprop(True))
     (fun i => onFs (bbolt.fileHoldsMDurS i D))
     (fun _ _ _ => .plain) (fun _ _ => iprop(True)) (fun _ _ => iprop(True)) (fun _ D1 i => onFs (bbolt.fileHoldsMDurS i D1))
+    (fun _ _ => True)
     hdd hdir hdne hia hca hpf hws hbe hsok hntb hπ0 rfl rfl
   simp only [openOutM, BModeF.at, BMode.tagOf] at h'
   iintro %Φ ⟨Hpkg, Hzlg, Hfiles, Harea, HisCI, Hinv, Hst, Hown, Hrt, Htok, HW0, Hsup, Hslot, HRh, Hwand, HPh, Hrev⟩ HΦ
@@ -981,6 +1042,7 @@ theorem recoverSnapshot.specAt_of_M (nt : Bool)
     · iintro %hlt Hsl HRh %md %hmd
       iapply recSnapPre_M
       iapply Hwand $$ %hlt Hsl HRh %md %hmd
+    isplitl [Hrev]
     · iintro %p %md %hp HT HRh Hlc Hnc
       imod Hrev $$ %p %md %hp HT HRh Hlc Hnc with ⟨Hnc, %π1, %D1, %W1, %γd1, %R1, %K1, %hπ1, HW⟩
       imodintro
@@ -991,6 +1053,14 @@ theorem recoverSnapshot.specAt_of_M (nt : Bool)
       iintro Hsl
       iapply recSnapPre_M
       iapply HW $$ Hsl
+    -- (T+B1) the plain caller's tie is `True`
+    iintro !> %j %D0 %_ ⟨Hsv, Hst⟩
+    imodintro
+    isplitl [Hsv]
+    · iexact Hsv
+    isplitl [Hst]
+    · iexact Hst
+    ipureintro; trivial
   inext
   iintro %sn %be %err ⟨Harea, Htok, Hr⟩
   iapply HΦ

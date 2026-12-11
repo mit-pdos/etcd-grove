@@ -71,7 +71,9 @@ theorem walInvBody_tailW_same (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr :
               DirKeysOk C Mr jr s (<[dir := tailLay lay pre g wr']> Ls) cl n K c) ∧
             TailRK ok (tailLay lay pre g wr') ∧
             (∀ k tx, ok = some (k, true, tx) → bt = true → TailTorn C Mr d lay → TornHandle C Mr d lay →
-              TornHandle C Mr d (tailLay lay pre g wr'))⌝ -∗
+              TornHandle C Mr d (tailLay lay pre g wr')) ∧
+            (∀ k tx, ok = some (k, true, tx) → bt = true → TailHard C Mr d lay → ¬ TailTorn C Mr d lay →
+              HardHandle C Mr d lay → HardHandle C Mr d (tailLay lay pre g wr'))⌝ -∗
           segResF F' g -∗
           tailVar (W := W) γ (tailG d (tailLay lay pre g wr') g.ino (F' !! g.ino)) -∗
           walInvBody (W := W) C Mr R jr r s) -∗
@@ -81,7 +83,7 @@ theorem walInvBody_tailW_same (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr :
   have hp := walsOk_self (g := g0) hW hl hs
   iapply Hclose $$ %g0 %lay.wr %F [] Hseg
   · ipureintro; exact ⟨rfl, rfl, fun _ _ => rfl, Or.inl rfl, hp.1, hp.2, by rw [tailLay_self hs]; exact hR,
-    fun _ _ _ _ _ h => by rw [tailLay_self hs]; exact h⟩
+    fun _ _ _ _ _ h => by rw [tailLay_self hs]; exact h, fun _ _ _ _ _ _ h => by rw [tailLay_self hs]; exact h⟩
   rw [tailLay_self hs]
   iexact Hv
 
@@ -104,6 +106,12 @@ theorem osBytes_app0 (p : Ino) (dq : DFrac) (xs ys : List ByteG) :
   unfold osBytes
   refine Entails.trans ?_ (bytesG_append _ _ _ _ _ _).2
   rw [Nat.zero_add]
+
+/-- `rzSeg` keeps the bytes' values (it only announces the resize on them). -/
+theorem rzSeg_vals (g0 : SegG) (tr : Bool) (tg n : Nat) :
+    (rzSeg g0 tr tg n).bs.map (·.1) = g0.bs.map (·.1) := by
+  conv => rhs; rw [← List.take_append_drop (min g0.om.size tg) g0.bs]
+  simp [rzSeg, rsAnn, Function.comp_def]
 
 /-- The tail announced by a truncate in flight is `rzSeg` of the tail as the change found it. -/
 theorem rzSeg_of_okR {g1 : SegG} {t n wr : Nat} {m0 : OsMeta} {bs0 : List ByteG}
@@ -224,7 +232,7 @@ theorem walTail_truncFin (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
         ((GMap.delete g1.ino F) !! (rzLand g0' tg n).ino)) $$ Hv Hv' with ⟨Hv, Hv'⟩
       ihave Hb := Hclose $$ %(rzLand g0' tg n) %lay.wr %(GMap.delete g1.ino F) [] [Hm2 Hbt] Hv'
       · ipureintro
-        refine ⟨by rw [e1], by rw [e1], hFd, Or.inl rfl, hW', hDK', ?_, ?_⟩
+        refine ⟨by rw [e1], by rw [e1], hFd, Or.inl rfl, hW', hDK', ?_, ?_, ?_⟩
         rotate_left
         · intro k tx hk hb ht _ g hg
           obtain ⟨hwS, hT⟩ := hTF k tx hk hb
@@ -234,6 +242,15 @@ theorem walTail_truncFin (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
           rw [hmin, ht.1, ← tailStream_eq, ← hcuts]
           rw [hH, hmd] at hwS hT; rw [← hwS]
           exact hT
+        · -- a hard stop's handle is not torn, but the bit's bytes below `tg` are (F12 (D1), design C)
+          intro k tx hk hb hth _ hhh
+          exfalso
+          obtain ⟨hwS, hT⟩ := hTF k tx hk hb
+          have h1 := (hhh (rzSeg g0' true tg n) (by rw [hs']; simp)).1
+          rw [rzSeg_vals, hg0bs, hth.1, ← tailStream_eq, ← hcuts] at h1
+          rw [hH, hmd] at hwS hT; rw [← hwS] at h1
+          rw [List.map_take] at hT
+          exact h1 (TornAt.of_take hT)
         have hR := hZ.rk
         rcases ok with _ | ⟨k, p, tx⟩
         · trivial
@@ -291,7 +308,7 @@ theorem walTail_truncFin (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
         ((GMap.delete g1.ino F) !! g1.ino)) $$ Hv Hv' with ⟨Hv, Hv'⟩
       ihave Hb := Hclose $$ %g1 %lay.wr %(GMap.delete g1.ino F) [] [Hm2 Hbt Hb2] Hv'
       · ipureintro; exact ⟨rfl, rfl, hFd, Or.inl rfl, hW', hDK', by rw [tailLay_self hs]; exact hZ.rk,
-          fun _ _ _ _ _ h => by rw [tailLay_self hs]; exact h⟩
+          fun _ _ _ _ _ h => by rw [tailLay_self hs]; exact h, fun _ _ _ _ _ _ h => by rw [tailLay_self hs]; exact h⟩
       · unfold segResF; rw [GMap.lookup_delete_eq]; dsimp only
         unfold segRes
         have hom' : g1.om = rsUnMeta true true m0 tg n := hom
@@ -446,7 +463,8 @@ theorem walTail_truncSup (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
       $$ Hv Hv' with ⟨Hv, Hv'⟩
     ihave Hb := Hclose $$ %(rzSeg g0 true wr n) %wr
       %(<[g0.ino := (⟨t, 0, [], n, g0.om, g0.bs, some (true, wr)⟩ : SegFl)]> F) [] [Htok Hbt] Hv'
-    · ipureintro; exact ⟨rfl, rfl, hFi, Or.inl hwrl'.symm, hW', hDK', hR', fun k tx hk => absurd hk (hok k tx)⟩
+    · ipureintro; exact ⟨rfl, rfl, hFi, Or.inl hwrl'.symm, hW', hDK', hR', fun k tx hk => absurd hk (hok k tx),
+      fun k tx hk => absurd hk (hok k tx)⟩
     · unfold segResF
       rw [show (rzSeg g0 true wr n).ino = g0.ino from rfl, hFg]
       dsimp only

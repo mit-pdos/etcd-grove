@@ -259,6 +259,9 @@ theorem bootstrapCrashContract.kept_of_core [ReceiptBoundLe GF (2 ^ 60)]
   imodintro
   iintro %σ %Hs %i %L %D %M %a %γd %γm %c %Hp
   obtain ⟨h1, h2, h3, h4, h5, hpos, hbl, h7, h8, h9, h10, hso, h11, h12, hvot, h13, h14, h15, h16⟩ := Hp
+  -- (#84 item 3 (b)) the bootstrap-log bound at this boot member (`id ∈ ps = γ.vs`)
+  have Hidv : id ∈ γ.vs := Hvs ▸ Hidps
+  replace h4 := h4 Hidv
   have hc := h cfg U γ id N dir ps σ Hs i L D M a (monoNatAuthOwn γm 1 c) γd (srvImageM γ) (fun j => monoNatLbOwn γm (uint.nat j + 1)) TLink.triv (fun _ => iprop(True))
     walFilesRT_opens Hvs Hvsb Hpsne Hpsnd
     Hps0 Hidps Hlog hpos hbl Hid HidOk Hdir ⟨h1, h2, h3, h4, h5, h7, h8, h9, h10, h11, h12, hvot, h13, h14, h16⟩
@@ -325,6 +328,10 @@ theorem bootstrapCrashContract.recover_of_core [ReceiptBoundLe GF (2 ^ 60)]
   imodintro
   iintro %σ %Hs %i %D %j %Ls %Ds %M %R' %a %γd %γm %c %Hp
   obtain ⟨h1, h2, hmeta, h4, h5, hbl, hbb, h6, h7, h8, h9, h10, h11, h12, h13, hvot, h14, h15, h16, h17, h18⟩ := Hp
+  -- (#84 item 3 (b)) the bootstrap-log bounds at this boot member (`id ∈ ps = γ.vs`)
+  have Hidv : id ∈ γ.vs := Hvs ▸ Hidps
+  replace h5 := h5 Hidv
+  replace hbb := hbb Hidv
   have hc := h cfg U γ id N dir ps σ Hs i D j Ls Ds M R' a (monoNatAuthOwn γm 1 c) γd (srvImageM γ) (fun j => monoNatLbOwn γm (uint.nat j + 1)) TLink.triv (fun _ => iprop(True))
     walFilesRT_opens Hvs Hvsb Hpsne Hpsnd Hps0
     Hidps Hlog

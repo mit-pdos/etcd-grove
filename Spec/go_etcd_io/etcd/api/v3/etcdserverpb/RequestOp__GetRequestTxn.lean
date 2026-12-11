@@ -23,16 +23,18 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions]
 
-/-- `op.GetRequestTxn()` of a `*pb.RequestOp` denoting `op` (`txn.requestOpIs0`: no wire fact, kvscw P5): its transaction
-request (not `nil`, with its fields: `txn.txnFieldsIs0`) if it is a nested transaction, else `nil`. -/
+/-- `op.GetRequestTxn()` of a `*pb.RequestOp` denoting the wire operation `op` (`txn.requestOpIsW`: no
+wire fact, kvscw P5): its transaction request (`txn.txnRequestIsW`: not `nil`, with its fields) if it is a
+nested transaction, else `nil`. (#89 step 2, 2026-12-10: over the wire operation, `requestOpIsW`; until
+then over the model's, `txn.requestOpIs0`, with `txn.txnFieldsIs0`.) -/
 abbrev RequestOp.GetRequestTxn.spec : Prop :=
-  ∀ (p : Loc) (op : TxnOp),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗ txn.requestOpIs0 p op }}
+  ∀ (p : Loc) (op : txn.TxnOpW),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗ txn.requestOpIsW p op }}
     (App (Val (p @!! go.GoType.PointerType etcdserverpb.RequestOp.ty @!! go!"GetRequestTxn"))
       (Val #()))
   {{ (r : Loc), RET #r;
       match op with
-      | .txn cs ts es => ⌜r ≠ null⌝ ∗ txn.txnFieldsIs0 r cs ts es
+      | .txn cs ts es => txn.txnRequestIsW r { cmps := cs, thenOps := ts, elseOps := es }
       | _ => ⌜r = null⌝ }}
 
 end spec

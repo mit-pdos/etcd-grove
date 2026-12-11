@@ -193,6 +193,9 @@ theorem EtcdServer.applyAll.wp_proofBatch
       (if ms.isEmpty then rtm else rtMax rtm rt)
       (by rw [hM]; cases C <;> simp [AuthC.mode])
       hRB Hms Hai1 Hok
+      -- (authnPos P2) the applied index at most the consistent index: `ai = |A| ≤ |ghostOf rp A| ≤ g ≤ ciEff`
+      (by have h1 := hGl A; have : 0 ≤ uint.Z γr.raft.ai0 := by word
+          omega)
       (by (try rw [hon]); exact hEok) hEpk hdv hg0 hrtE
     (try rw [hon] at hAE1)
     simp only [srvRunH_applyEntries_spec] at hAE1
@@ -227,6 +230,7 @@ theorem EtcdServer.applyAll.wp_proofBatch
       have hm : (ghostOf rp A).length ≤ (ghostOf rp (A ++ unapplied ai ms)).length := by
         have h1 := hGl A; have h2 := hGl (A ++ unapplied ai ms); omega
       omega
+    ihave Hso := srvSnapOwnL_none_to s ci E γr _ g $$ Hso
     ihave Hso := srvSnapOwn_mono s ci E γr _ g g' Hgg' $$ Hso
     -- (restart S6a) the removal counter raised to the new applied index (`snapshot`'s `Release`),
     -- staying at most the ghost index plus one (`ai' ≤ g'`)
@@ -236,6 +240,7 @@ theorem EtcdServer.applyAll.wp_proofBatch
     ihave #Hsdir := srvSnapDir_of_RO s ci E γr γm $$ Hsro
     ihave Hso : srvSnapOwn s ci E γr γ g' $$ [Hγm Hsres]
     · iunfold srvSnapOwn; iexists γm, c'; iframe Hsro Hγm Hsres; ipureintro; exact Hc'
+    ihave Hso := srvSnapOwnL_none_of s ci E γr γ g' $$ Hso
     ihave Hss : srvSnapState s ep mst γs ai' (W64 0) $$ [Hsd0 Hsm0 Hsf1]
     · iunfold srvSnapState; iexists _, _, _; iframe Hsd0 Hsm0 Hsf1 Hmst Hslb0
       ipureintro; exact ⟨by have := Hdm0.1; omega, by have := Hdm0.2; omega⟩

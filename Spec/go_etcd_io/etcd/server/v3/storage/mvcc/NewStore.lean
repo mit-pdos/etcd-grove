@@ -11,6 +11,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.RdCalls
 public import Perennial.ProgramLogic.Bounds
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.RestoreVocab
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.NewStoreSess
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.RevPool
 
 @[expose] public section
 
@@ -211,7 +212,7 @@ abbrev mvcc.NewStore.spec : Prop :=
       mvcc.crevPermIs γ Perm ∗ mvcc.writerReg s γ ∗
       (∃ pr : Qp, ⌜mvcc.pndW γ + pr = 1⌝ ∗ mvcc.api.newClient γ.api ([[], []] ++ R) r.crev pr s) ∗
       lease.leaseOwn γl Ls (mvcc.pendItems ([[], []] ++ R) []) ∗
-      mvcc.resumeBackM d r hk dq Post Y ∗ £ 1 }}
+      mvcc.resumeBackM d r hk dq Post Y ∗ £ 1 ∗ mvcc.revLentI γ false }}
 
 end spec
 

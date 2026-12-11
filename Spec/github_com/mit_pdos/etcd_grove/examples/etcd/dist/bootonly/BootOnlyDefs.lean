@@ -4,8 +4,11 @@
 
 The boot-only machine of
 member `i` (`bootOnlyProg`: `server.MainBootOnly(d, i)`, the member's checks and etcd's `NewServer`, then it
-returns) and the members' machines running it (`bootServers`). The deployment, its literal, the start states and
-the bounds are `etcd/dist`'s (`../TopLevelDefs.lean`).
+returns) and the members' machines running it (`bootServers`): the definitions `etcd_bootonly_robust.spec`
+(`TopLevelRobustness.lean`, beside it) names that are its own, in `Spec/` with the statement, so that auditing the
+statement reads no `Proof/` file of `bootonly` (Upamanyu, #84 7593617885 item 3; until 2026-12-10 in
+`Proof/.../dist/bootonly/BootOnlyDefs.lean`). The deployment, its literal, the start states and the bounds are
+`etcd/dist`'s (`Proof/.../dist/TopLevelDefs.lean`, as `etcd_robust.spec`'s).
 -/
 module
 

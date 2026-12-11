@@ -380,7 +380,7 @@ theorem srvRenStepLent (Nk : Namespace) (hNk : (↑Nk : CoPset) ⊆ osAuMask)
   icases HT with ⟨HWal, -, ⟨%h0, Hn0, #Hc0⟩, Hl1, Hl2, Htok, Hv, Hv1, Hpend⟩
   -- the old backend's file and payload taken (code's `recClosed`, the row's token)
   imod cmtKc_take γo P W Pk B.i0 (srvKBWF γ B.ρo B.γm B.γf B.γq B.γpf B.γr B.Dn) IC Out gic gout B.γt (osAuMask \ ↑Nk)
-      (fun _ _ => inferInstance) hcmt $$ [$Hinv $Hrc $Htok $Hnc] with ⟨Hnc, #Hst, %Dl, %Dn, Hfd, HK⟩
+      (fun _ _ => inferInstance) hcmt $$ [$Hinv $Hrc $Htok $Hnc] with ⟨Hnc, #Hst, %Dl, %Dn, Hfd, HK, #Hra⟩
   -- the row's half of `db`'s claim joins code's lent one ((J1): the same directory)
   icases osNames_agree B.J (.only [go!"db"]) _ _ h0 h' $$ Hn0 H2 with %hh
   subst hh
@@ -397,7 +397,7 @@ theorem srvRenStepLent (Nk : Namespace) (hNk : (↑Nk : CoPset) ⊆ osAuMask)
     imod Hmcl with -
     icases (osNames_frac B.J (.only [go!"db"]) l2 srvRowShare h0).1 $$ H2 with ⟨H2, Hn0⟩
     imod cmtKc_untake γo P W Pk B.i0 (srvKBWF γ B.ρo B.γm B.γf B.γq B.γpf B.γr B.Dn) IC Out gic gout B.γt (osAuMask \ ↑Nk) Dl Dn
-      hcmt hfs' $$ [$Hinv $Hst $Hrc $Hfd $HK] with Htok
+      hcmt hfs' $$ [$Hinv $Hst $Hra $Hfd $HK] with Htok
     imod Hcl $$ %(⟨w, .stopped⟩ : RowPh) %(Std.IsPreorder.le_refl _) [HWal Hn0 Hl1 Hl2 Htok Hv Hv1 Hpend] [] with HW
     · isimp only [srvRowsT, srvBkRowT, onFs_some hfs, bkNameHQ]
       iframe HWal Hl1 Hl2 Htok Hv Hv1 Hpend
@@ -420,7 +420,7 @@ theorem srvRenStepLent (Nk : Namespace) (hNk : (↑Nk : CoPset) ⊆ osAuMask)
       icases Hβ with ⟨-, H1, H2⟩
       icases (osNames_frac B.J (.only [go!"db"]) l2 srvRowShare h0).1 $$ H2 with ⟨H2, Hn0⟩
       imod cmtKc_untake γo P W Pk B.i0 (srvKBWF γ B.ρo B.γm B.γf B.γq B.γpf B.γr B.Dn) IC Out gic gout B.γt (osAuMask \ ↑Nk) Dl Dn
-        hcmt hfs' $$ [$Hinv $Hst $Hrc $Hfd $HK] with Htok
+        hcmt hfs' $$ [$Hinv $Hst $Hra $Hfd $HK] with Htok
       imod Hcl $$ %(⟨w, .stopped⟩ : RowPh) %(Std.IsPreorder.le_refl _) [HWal Hn0 Hl1 Hl2 Htok Hv Hv1 Hpend] []
         with -
       · isimp only [srvRowsT, srvBkRowT, onFs_some hfs, bkNameHQ]

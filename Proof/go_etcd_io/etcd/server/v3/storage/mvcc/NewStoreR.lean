@@ -361,7 +361,7 @@ theorem mvcc.NewStore.wp_proofR
   -- the API's ghost names at the image's log and compaction revision
   obtain ⟨pr, hpr⟩ := mvcc.pndW_compl wq
   imod (mvcc.api.absNames_alloc_store (GF := GF) ([[], []] ++ R) r.crev _ pr hpr «$r0_ptr»)
-    with ⟨%γa, HXa, HYa, HFla, HCa, HCp, HCc1, HCc4, #HClb, HCt, HCn, #HCl0, HwY, HwM, HCrdk⟩
+    with ⟨%γa, HXa, HYa, HFla, HCa, HCp, HCc1, HCc4, #HClb, HCt, HCn, #HCl0, HwY, HwM, HCrdk, HCrevl⟩
   obtain ⟨γ, hγi, hγb, hγc, hγl, hγr, hγh, hγhf, hγk, hγm, hγfin, hγs, hγok, hγw, hγwr, hγwk,
       hγwv, hγcur, hγrst, hγtk, hγtko, hγwsd, hγtkw, hγtkr, hγmk, hγcm, hγsx, hγcp, hγapi, hγrcv,
       hγjc, hγrcl, hγrc⟩ :
@@ -1101,8 +1101,9 @@ theorem mvcc.NewStore.wp_proofR
     iframe #
     iunfold mvcc.kvOver; ileft; ipureintro; rfl
   have hjr' : mvcc.nJobRd (some d) ≤ mvcc.nReaders := by omega
-  ihave Hmus := mvcc.rep_nReaders _ $$ Hmus
-  ihave Hrevs := mvcc.rep_nReaders _ $$ Hrevs
+  -- (M6b-1) the `Rev` pool's slots set aside beside the readers'
+  icases mvcc.rep_nReadersRev _ $$ Hmus with ⟨Hmus, HmusR⟩
+  icases mvcc.rep_nReadersRev _ $$ Hrevs with ⟨Hrevs, HrevsR⟩
   icases mvcc.rep_sub _ (mvcc.nJobRd (some d)) _ hjr' $$ Hmus with ⟨Hmus, -⟩
   icases mvcc.rep_sub _ (mvcc.nJobRd (some d)) _ hjr' $$ Hrevs with ⟨Hrevs, -⟩
   isplitl [Hmus Hrevs Htks Htk1]
@@ -1123,6 +1124,17 @@ theorem mvcc.NewStore.wp_proofR
   · iunfold mvcc.writerFrag; iexists _; iexact HcurFrag
   isplitl [Hret0]
   · iexact Hret0
+  isplitr [HmusR HrevsR HCrevl]
+  rotate_left
+  · -- (M6b-1) the `Rev` pool unlent: its slots, at the store's location
+    iunfold mvcc.revLentI
+    iexists «$r0_ptr»
+    rw [hγapi]
+    iframe HCl0 HCrevl
+    simp only [Bool.false_eq_true, ↓reduceIte]
+    iunfold mvcc.revSlotsAll
+    iapply mvcc.rep_revSlot
+    iframe HmusR HrevsR
   iexists pr
   isplitr
   · ipureintro; unfold mvcc.pndW; rw [hγw]; exact hpr

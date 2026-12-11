@@ -177,6 +177,9 @@ translate = ["!*",
   # (encoding/base64's StdEncoding, names only: the k8s-apiserver project's translation) in the
   # request; both at the trust boundary (Spec/encoding/base64, Spec/golang_org/x/crypto/bcrypt)
   "EtcdServer.UserAdd", "EtcdServer.UserChangePassword",
+  # (#89 step 5, 2026-12-10) the maintenance API's alarm proposal (v3_server.go), `raftRequest` on
+  # `{Alarm: r}` as the auth requests; the quota's alarmer and the NOSPACE apply arm call it
+  "EtcdServer.Alarm",
   "EtcdServer.AuthEnable", "EtcdServer.AuthDisable", "EtcdServer.AuthStatus",
   "EtcdServer.Authenticate", "EtcdServer.UserDelete", "EtcdServer.UserGrantRole", "EtcdServer.UserGet",
   "EtcdServer.UserList", "EtcdServer.UserRevokeRole", "EtcdServer.RoleAdd",

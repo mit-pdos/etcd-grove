@@ -1,0 +1,165 @@
+/- Lean-first (no Rocq counterpart).
+
+**`run`'s loop resources at the start mode** (d4-hsc P10 piece 1, 2026-12-11; the P10 plan, #92 7608364206, rows 3-5):
+* `applyResRL lent`: the apply thread's resources in restart form (`run`'s loop invariant), with the snapshot path's
+  resources `srvSnapOwnL lent` (`SrvLentMode.lean`); at `none` today's `applyResR`'s rows;
+* `applyAll.specSnapU lent`: **not a spec** (`applyAll.specSnapM lent` is the one), its two arms read as one
+  statement over `srvSnapOwnL lent`, with the crash arm's two premises (the member's guarantee `SrvLent.memAt`, the
+  snapshot above raft's restart commit) taken at both modes, so that `run`'s snapshot job has one proof
+  (`applyAll.specSnapU_of_M`).
+-/
+module
+
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthCompRowsL
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StopShutdown
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__applyAll
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+
+open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.raft.v3
+
+section defs
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+/-- **`applyResR` at the start mode**: the snapshot path's resources `srvSnapOwnL lent` (at `none` `applyResR`'s text, by
+`rfl`; stated there, `EtcdServer__run.lean` being a proof module). -/
+def applyResRL (lent : Option (SrvLent GF)) (K : AuthC) (C : ApplyCtx GF) (rp : RestartPt) (A : List EntryModel) : IProp GF :=
+  iprop(∃ (B : ApplyBe GF) (st : ApplyState) (ai at' a t : w64) (cs : Loc) (x : apply.ApplyKV)
+      (sa : auth.AuthState) (g : w64),
+    ⌜beSucc C.γ C.E B.γ B.E⌝ ∗ isServerC K C.s B.γ C.ci B.TM B.E C.ρ C.γr ∗
+    epAppliedIAddr C.ep ↦ ai ∗ epAppliedTAddr C.ep ↦ at' ∗ epConfState C.ep cs ∗
+    epCsAt C.ρ.raft (ghostOf rp A) cs ∗
+    srvSnapState C.s C.ep C.ms C.γs ai (W64 0) ∗ applyThread B.γ st ∗ applyBackend B.γ C.ci B.b ∗ ciApplying C.ci a t ∗
+    srvLgReader C.s ∗ srvBemuReaderAt C.s C.E.γbe C.E.γlv ∗ srvWgReader C.s ∗ mvcc.api.mvccReaders B.E.γ 1 ∗
+    srvApplyKVC K C.s B.E C.γw B.γ C.ρ.lw x sa ∗
+    srvAppliedOwn C.γr g ∗ appliedLogAt C.γr g x.log ∗ kvRunM C.γr C.ai₀ C.c₀ (ghostOf rp A) x sa ∗
+    srvRestRM B.E C.γr rp A ∗ srvApRes C.s C.γr (ghostOf rp A) ∗ srvRLogLb C.ρ.raft rp.A₀ ∗
+    (∃ kv : GoInterface, srvKVAddr C.s ↦□ kv ∗ □ mvcc.api.isMvcc kv B.E.γ ∗ ⌜kv = B.E.kv⌝) ∗
+    rnWalTokA C.rn (srvRAddr C.s) (1 : Qp).half ∗
+    (∃ w : Nat, srvWTTaken C.wt.cnt w ∗ ⌜clusterNoSnap C.γr.raft.raft.cl → uint.nat ai ≤ w⌝) ∗
+    acTok K (ciEff B.γ st.k) ∗
+    srvSnapOwnL lent C.s C.ci B.E C.γr B.γ g ∗ monoNatAuthOwn C.γr.cursor 1 A.length ∗ epReplayCfg C.ep C.γr.raft rp.A₀.length A.length ∗
+    (∃ rtm : w64, ciRaftTerm B.γ.ci rtm ∗ ⌜C.rn.t0 ≠ W64 0 → rtm ≠ W64 0⌝) ∗
+    ciLoadSup C.γr.raft.raft.cl B.γ st ∗
+    ⌜loopOk B.γ st ai ∧ uint.Z ai = uint.Z C.ai₀ + A.length ∧ ciJ (ciEff B.γ st.k) C.c₀ g ∧
+      uint.Z g ≤ uint.Z (ciEff B.γ st.k) ∧
+      lastTermIs A at' ∧
+      uint.Z g = uint.Z C.ai₀ + (ghostOf rp A).length ∧ rp.b ≤ A.length ∧
+      (∀ m ∈ rp.A₀, m.typ = W32 0 ∨ m.typ = W32 1) ∧
+      uint.Z C.ai₀ + rp.A₀.length ≤ uint.Z (ciEff B.γ st.k) ∧
+      uint.Z C.ai₀ + rp.A₀.length + 1 < 2 ^ 64⌝)
+
+/-- **`applyAll.specSnapM lent`'s arms as one statement** (see the file header; `specSnapU_of_M`). -/
+abbrev EtcdServer.applyAll.specSnapU (lent : Option (SrvLent GF)) : Prop :=
+  ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
+    (ρ : ReqNames) (γr : ReadNames) (b : GoInterface) (ep ap : Loc) (es : GoSlice) (sn : Loc)
+    (sv : SnapshotM) (rac nc : GoChan) (st : ApplyState) (ai at0 a t : w64) (cs : Loc)
+    (x : apply.ApplyKV) (A : List EntryModel) (mst : Loc) (γs : MemStorNames) (γp : WTNames)
+    (γnc : NotifyNames) (w : Nat) (nid : w64) (nk : GName) (q : Qp) (γn : RNNames GF) (rt : w64) (n : Nat)
+    (sa : auth.AuthState)
+    (g : w64) (r0 : apply.RestM) (rtm : w64),
+    SrvLent.memAt lent s γr nid γn.commit0 →
+    γn.commit0 < uint.nat sv.Metadata'.Index' →
+  rtMax rtm rt ≠ W64 0 →
+  E.authMode ≠ .any →
+  uint.Z ai ≤ uint.Z g → uint.Z g < uint.Z sv.Metadata'.Index' →
+  uint.Z sv.Metadata'.Index' < 2 ^ 61 →
+  (γr.raft.raft.boot.length : Int) ≤ uint.Z sv.Metadata'.Index' →
+  uint.Z g = A.length → uint.Z (ciEff γ st.k) ≤ uint.Z g →
+  uint.Z st.p ≤ uint.Z g →
+  (∀ k, (r0.mem !! k).map apply.MemberM.peerURLs =
+    ((restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)).mem !! k).map apply.MemberM.peerURLs) →
+  γr.raft = ⟨γr.raft.raft, [], W64 0⟩ → γr.kv.c0 = W64 0 →
+  γr.kv.ch0 = apply.alarmChain E.authOn false false → γr.kv.log0 = [[], []] →
+  γn.node = γr.raft.raft → uint.nat sv.Metadata'.Index' = n → γn.snap0 ≤ n →
+  ¬ clusterNoSnap γr.raft.raft.cl →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+      ciRaftTerm γ.ci rtm ∗
+      isServerM s γ ci TM E ρ γr ∗ isServerApplyAll s γr ∗ srvMemberIDAddr s ↦□ nid ∗
+      taEntriesAddr ap ↦□ es ∗ es ↦*□ ([] : List Loc) ∗
+      taSnapshotAddr ap ↦□ sn ∗ ownSnapM sn DFrac.discard sv ∗
+      (letI := srvStor (GF := GF) γr.raft.raft; iprop(snapshotCert γr.raft.raft.cl srvClusterN (snapTrip sv sv.Metadata'.ConfState'.lists) ∗
+        nodeSnapLocal γr.raft.raft.cl nid sv.Metadata'.Index')) ∗
+      taNotifycAddr ap ↦□ nc ∗
+      isNotify2 γnc nc iprop(∃ (j : Nat) (m : SnapshotMetadataM), walSnapRec γn.wal.h j m ∗ ⌜m.Index' = sv.Metadata'.Index'⌝) iprop(True) ∗
+      notifyRcvN γnc 0 ∗
+      taRaftAdvancedCAddr ap ↦□ rac ∗
+      rnAdvChan rac (letI := srvStor (GF := GF) ρ.raft.raft
+        iprop(nodeAppliedLb ρ.raft.raft.cl nk (uint.nat sv.Metadata'.Index') ∗
+          nodeCommitLb ρ.raft.raft.cl nk (uint.nat sv.Metadata'.Index') ∗
+          srvFrozenAt γs (uint.nat sv.Metadata'.Index') ∗
+          srvFrozenBelow γs (uint.nat sv.Metadata'.Index') ∗
+          rnWalHanded γn (uint.nat sv.Metadata'.Index'))) ∗
+      taRaftTermAddr ap ↦□ rt ∗ taReplayField ap ∗ rnRtOk γn rt n ∗ srvMergeAttachment s γr γn ∗ monoNatAuthOwn γr.cursor 1 n ∗ (∃ p : Loc, epReplayConfAddr ep ↦ p) ∗
+      epAppliedIAddr ep ↦ ai ∗ epAppliedTAddr ep ↦ at0 ∗ epConfState ep cs ∗
+      srvSnapState s ep mst γs ai (W64 0) ∗ applyThread γ st ∗ applyBackend γ ci b ∗
+      ciApplying ci a t ∗ srvLgReader s ∗ srvGoRes s ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvBemuReaderAt s E.γbe E.γlv ∗
+      srvApplyKVM s E ρ.wait γ ρ.lw x sa ∗ srvAppliedOwn γr g ∗ appliedLogAt γr g x.log ∗
+      srvWTPool E γp ∗ srvWTTaken γp.cnt w ∗ kvAppliedM γr.raft γr.kv A x sa ∗ srvRestRpM E γr A r0 ∗
+      srvApRes s γr A ∗ (∃ kv : GoInterface, srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E.γ ∗ ⌜kv = E.kv⌝) ∗
+      rnWalTokA γn (srvRAddr s) q ∗
+      srvSnapOwnL lent s ci E γr γ g ∗
+      □ (∀ (π : ApplyPhys) (γB : backend.BNames) (P : backend.BParams) (D : backend.Data),
+        ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn⌝ -∗
+        backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
+        backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
+        ∀ (Ir' : IProp GF) (W : IProp GF) (b : Loc),
+          backend.isBackend γB P W (batchLockInv (γ.withPh π) (metaTMR γr.raft.raft.cl π γB P Ir')) b -∗
+          metaSlot γB P b -∗
+          applyMetaAt (γ.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
+            go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) }}
+    (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"applyAll")) (Val #ep))
+      (Val #ap))
+  {{ RET #();
+      ∃ (γ' : ApplyNames) (TM' : MetaCI → IProp GF) (E' : apply.AEnv GF) (b' : GoInterface)
+        (st' : ApplyState) (A' : List EntryModel) (cs' : Loc),
+        ⌜beSucc γ E γ' E'⌝ ∗
+        ciRaftTerm γ'.ci (rtMax rtm rt) ∗ monoNatAuthOwn γr.cursor 1 n ∗ epReplayConfAddr ep ↦ (null : Loc) ∗ isServerM s γ' ci TM' E' ρ γr ∗ srvApRes s γr A' ∗
+        srvRLogLb γr.raft A' ∗
+        epAppliedIAddr ep ↦ sv.Metadata'.Index' ∗ epAppliedTAddr ep ↦ sv.Metadata'.Term' ∗
+        epConfState ep cs' ∗ epCsAt ρ.raft A' cs' ∗
+        srvSnapState s ep mst γs sv.Metadata'.Index' (W64 0) ∗ applyThread γ' st' ∗
+        applyBackend γ' ci b' ∗ ciApplying ci a t ∗
+        srvLgReader s ∗ srvGoRes s ∗ mvcc.api.mvccReaders E'.γ 1 ∗ srvBemuReaderAt s E.γbe E.γlv ∗
+        srvAppliedOwn γr sv.Metadata'.Index' ∗ appliedAtLeast γr sv.Metadata'.Index' ∗
+        srvWTTaken γp.cnt w ∗
+        (∃ x' : apply.ApplyKV, srvApplyKVM s E' ρ.wait γ' ρ.lw x' (kvAuth γr.kv A') ∗
+          appliedLogAt γr sv.Metadata'.Index' x'.log ∗
+          kvAppliedM γr.raft γr.kv A' x' (kvAuth γr.kv A') ∗ srvRestM E' γr A') ∗
+        (∃ kv : GoInterface, srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E'.γ ∗ ⌜kv = E'.kv⌝) ∗ rnWalTokA γn (srvRAddr s) q ∗
+        srvSnapOwnL lent s ci E' γr γ' sv.Metadata'.Index' ∗
+        ⌜loopOkL γ' st' sv.Metadata'.Index' ∧ ciEff γ' st'.k = sv.Metadata'.Index' ∧
+          A <+: A' ∧ (γr.raft.pre ++ A').length = uint.nat sv.Metadata'.Index' ∧
+          lastTermIs A' sv.Metadata'.Term'⌝ }}
+
+/-- `applyAll.specSnapM lent` gives its uniform reading. -/
+theorem EtcdServer.applyAll.specSnapU_of_M (lent : Option (SrvLent GF))
+    (h : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) lent) :
+    EtcdServer.applyAll.specSnapU (hG := hG) lent := by
+  cases lent with
+  | none =>
+    intro s γ ci TM E ρ γr b ep ap es sn sv rac nc st ai at0 a t cs x A mst γs γp γnc w nid nk q γn rt n sa g r0 rtm
+      _ _
+    exact h s γ ci TM E ρ γr b ep ap es sn sv rac nc st ai at0 a t cs x A mst γs γp γnc w nid nk q γn rt n sa g r0 rtm
+  | some L =>
+    intro s γ ci TM E ρ γr b ep ap es sn sv rac nc st ai at0 a t cs x A mst γs γp γnc w nid nk q γn rt n sa g r0 rtm
+      hm hc
+    exact h s γ ci TM E ρ γr b ep ap es sn sv rac nc st ai at0 a t cs x A mst γs γp γnc w nid nk q γn rt n sa g r0 rtm
+      hm hc
+
+end defs
+
+end EtcdGrove
+end Perennial
