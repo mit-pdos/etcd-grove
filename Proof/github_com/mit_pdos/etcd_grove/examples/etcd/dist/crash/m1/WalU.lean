@@ -31,6 +31,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalRestart
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.CompCrashClosed
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.TreeSplitK
 public import GooseLang.Ext.Fs.TreeSharedRoots
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateFree
 
 @[expose] public section
 
@@ -242,6 +243,24 @@ def walStoreAt (ℓ : WalLoc) (γw : GName) (v : Nat × Bool × Bool × Option (
   iprop(∃ a : WalA GF, ⌜ℓ.ok a ∧ (letI := a.ext; Fs.FsNoErr)⌝ ∗ storeInv a γw ∗ walAreaInv a ∗
     walAreaFreshAK a ℓ.dir ∗ ghostVar (auxOf γw).2.1 (1 : Qp).half v)
 
+/-- **The area's per-call rows with the WAL's name free** (I-F; `walAreaFreshAK` with `walAreaResFree a.jr "wal"` for
+`walAreaRes a.jr`): what an examined, uncreated store holds, so that `Create` (`wal.go:104-107`: its `Exist(dir)`)
+cannot fail. `Exist`'s `false` (`wal/util.go` Exist, `bootstrap.go:75`) leaves the name free; `Discard`'s success
+(`unsaved.go:114-117`, `bootstrap.go:96`) leaves `walAreaRes` with no WAL at the pin (`pf = false`), which the store
+turns into the free name at `Create`'s first step (`walAreaRes_free_of_absentI`). -/
+def walAreaFreshAKF (a : WalA GF) (dir : GoString) (pf : Bool) : IProp GF :=
+  iprop(⌜a.dir = dir ∧ WalFs.InArea a.r a.dir go!"wal" ∧ cleanAbsPath a.r ∧ a.Sio.path a.dir⌝ ∗
+    (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+     iprop(WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r ∗ WalFs.dirDurable a.r ∗
+      Fs.osPathS a.R a.r (DFrac.own 1) a.jr ∗
+      (WalFs.walAreaResFree a.jr go!"wal" ∨ (⌜pf = false⌝ ∗ WalFs.walAreaRes a.jr)) ∗
+      Fs.osCallPerm (Fs.callKey a.R a.r) 1 ∗ WalFs.walUnlockedTok)))
+
+/-- **The store at the pin `v`, the WAL's name free** (`walStoreAt` over `walAreaFreshAKF`; I-F, see it). -/
+def walStoreAtF (ℓ : WalLoc) (γw : GName) (v : Nat × Bool × Bool × Option (List w8)) : IProp GF :=
+  iprop(∃ a : WalA GF, ⌜ℓ.ok a ∧ (letI := a.ext; Fs.FsNoErr)⌝ ∗ storeInv a γw ∗ walAreaInv a ∗
+    walAreaFreshAKF a ℓ.dir v.2.1 ∗ ghostVar (auxOf γw).2.1 (1 : Qp).half v)
+
 /-- **`walProbeU`** (`WalUI`; WAL r2's finding 3): the store as `alloc` hands it out, not yet examined, at any pin,
 with the handed bit's other half (clear: `Create` sets it) and the one-shot lend token. -/
 def walProbeU (ℓ : WalLoc) (γw : GName) : IProp GF :=
@@ -249,9 +268,10 @@ def walProbeU (ℓ : WalLoc) (γw : GName) : IProp GF :=
     token (GF := GF) (auxOf γw).2.2.2.1)
 
 /-- **`isWalStoreU`** (`WalUI`): the store examined and not created (`Exist`'s `false`, `Discard`'s return; what
-`Create` takes): the pin's made bit clear. -/
+`Create` takes): the pin's made bit clear, the WAL's name free in the area (`walStoreAtF`: `Create`'s `Exist(dir)`,
+`wal.go:104-107`, then answers `false`; `bootstrapNewWAL` panics on `Create`'s error, `bootstrap.go:722-724`). -/
 def isWalStoreU (ℓ : WalLoc) (γw : GName) : IProp GF :=
-  iprop(∃ i p x, walStoreAt ℓ γw (i, p, false, x) ∗ ghostVar (auxOf γw).2.2.1 (1 : Qp).half false ∗
+  iprop(∃ i p x, walStoreAtF ℓ γw (i, p, false, x) ∗ ghostVar (auxOf γw).2.2.1 (1 : Qp).half false ∗
     token (GF := GF) (auxOf γw).2.2.2.1)
 
 /-- **`walSeenU`** (`WalUI`; the linear-seen shape of the fix of 2026-12-11): the store after `Exist`'s `true`, its pin

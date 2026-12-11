@@ -14,6 +14,7 @@ public import Spec.go_etcd_io.etcd.server.v3.storage.wal.Exist
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.Unsaved
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.Discard
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.Create
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.AreaFreeAbsent
 
 @[expose] public section
 
@@ -336,7 +337,7 @@ incarnation; `true` means a WAL is there (F3: with no file-system error, `Exist`
 says present and the store is `walSeenU`. -/
 theorem walU_exist
     (hEx : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF],
-      wal.Exist.spec (GF := GF) walCodec walSrvMr)
+      wal.Exist.specFree (GF := GF) walCodec walSrvMr)
     (ℓ : WalLoc) (dir : GoString) (hdir : dir = ℓ.dir) (γw : GName) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ walProbeU ℓ γw }}
       (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Exist)) (Val #dir))
@@ -360,7 +361,7 @@ theorem walU_exist
   iframe Hnc
   ihave Hau := walStore_viewAU a γw i p m x $$ Hsi Hpin Hhd
   wp_apply (hEx a.R a.jr a.r a.dir go!"wal" (1 : Qp) (viewQ γw i p m x) i hia nameOk_wal)
-    $$ [Hpath Hres Hcp Htok Hau] as %b ⟨Hpath, Hres, Hcp, Htok, %o, HQ, %hb, %hnb⟩
+    $$ [Hpath Hres Hcp Htok Hau] as %b ⟨Hpath, Hres2, Hcp, Htok, %o, HQ, %hb, %hnb⟩
   · iframe; iframe #
   iunfold viewQ at HQ
   icases HQ with ⟨Hpin, Hhd, %ho⟩
@@ -379,20 +380,24 @@ theorem walU_exist
           have := ho.2.2 rfl hxs _ rfl
           rw [hn] at this; cases this
     subst hm
+    icases Hres2 with (⟨%hc, -⟩ | ⟨-, Hres⟩)
+    · cases hc
     ileft
     isplitr
     · ipureintro; rfl
     iunfold isWalStoreU
     iexists i, p, x
     iframe Hhd Hk
-    iunfold walStoreAt
+    iunfold walStoreAtF
     iexists a
     iframe Hsi Hai Hpin
     isplitr
     · ipureintro; exact hp
-    iunfold walAreaFreshAK
-    iframe Hpath Hres Hcp Htok Hao Hdd
-    ipureintro; exact ⟨hdir, hia, hca, hsp⟩
+    iunfold walAreaFreshAKF
+    iframe Hpath Hcp Htok Hao Hdd
+    isplitr
+    · ipureintro; exact ⟨hdir, hia, hca, hsp⟩
+    ileft; iexact Hres
   | true =>
     have hfe : Fs.FsNoErrAt a.dir := by
       have hf := a.fits
@@ -403,6 +408,9 @@ theorem walU_exist
       | none => exact absurd (hnb rfl hfe) (by decide)
       | some _ => rfl
     subst hpt
+    icases Hres2 with (⟨-, Hres⟩ | ⟨%hc, -⟩)
+    rotate_left
+    · cases hc
     iright
     isplitr
     · ipureintro; rfl
@@ -776,14 +784,17 @@ theorem walU_discard
     iunfold isWalStoreU
     iexists i + 2, false, (none : Option (List w8))
     iframe Hhd Hk
-    iunfold walStoreAt
+    iunfold walStoreAtF
     iexists a
     iframe Hsi Hai Hpin
     isplitr
     · ipureintro; exact hp
-    iunfold walAreaFreshAK
-    iframe Hpath Hres Hcp Htok Hao Hdd
-    ipureintro; exact ⟨hdir, hia, hca, hsp⟩
+    iunfold walAreaFreshAKF
+    iframe Hpath Hcp Htok Hao Hdd
+    isplitr
+    · ipureintro; exact ⟨hdir, hia, hca, hsp⟩
+    iright; iframe Hres
+    ipureintro; rfl
   · iright; iright
     iunfold discQ1 at HQ1
     icases HQ1 with ⟨HQ, -, -⟩

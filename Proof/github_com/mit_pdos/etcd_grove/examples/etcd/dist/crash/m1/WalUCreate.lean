@@ -20,6 +20,9 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.W
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.HandleShared
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WalMetaBytes
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.RaftModel.Srv
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.AreaFreeAbsent
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.OpenNames
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.RaftModel.Varint
 
 @[expose] public section
 
@@ -35,6 +38,102 @@ namespace Skel
 namespace WalU
 
 open Iris Iris.BI Iris.ProofMode Fs
+
+/-! ## The WAL's name freed from the store's absence (`Discard`'s success) -/
+
+
+theorem osShN_sub_notStoreWal : (↑Fs.osShN : CoPset) ⊆ ((⊤ : CoPset) \ ↑walStoreUN) \ ↑WalFs.walN := by
+  have h1 : (↑walStoreUN : CoPset) ## ↑Fs.osShN := ndot_ne_disjoint nroot (by decide)
+  have h2 : (↑WalFs.walN : CoPset) ## ↑Fs.osShN := ndot_ne_disjoint nroot (by decide)
+  intro q hq
+  exact Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2 ⟨CoPset.mem_full, fun hn => h1 q ⟨hn, hq⟩⟩,
+    fun hn => h2 q ⟨hn, hq⟩⟩
+
+section freeStore
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics] [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
+
+/-- **The store frees the WAL's name when its pin says no WAL** (I-F; `Discard`'s success, `unsaved.go:114-117`, then
+`Create`, `wal.go:104-107`): at a program step, the store's representation at the pin `(i, false, false, x)` has no
+WAL at `i` (`walAbsentI`), so the area's `walAreaRes` is `walAreaResFree` (`walAreaRes_free_of_absentI`). -/
+theorem walStore_free (a : WalA GF) (γw : GName) (i : Nat) (x : Option (List w8))
+    (hia : WalFs.InArea a.r a.dir go!"wal") :
+    storeInv a γw -∗ (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+      iprop(WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r -∗
+        notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+        ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half (i, false, false, x) -∗
+        ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half false -∗ WalFs.walAreaRes a.jr ={⊤}=∗
+        notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
+        ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half (i, false, false, x) ∗
+        ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half false ∗ WalFs.walAreaResFree a.jr go!"wal")) := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iintro #Hsi #Hao Hnc Hpin Hhd Hres
+  iunfold WalFs.walAreaOk at Hao
+  icases Hao with ⟨#Hinv, -, #Hosi, -⟩
+  iunfold storeInv at Hsi
+  imod inv_acc (show (↑walStoreUN : CoPset) ⊆ ⊤ from CoPset.subseteq_top) $$ Hsi with ⟨Hi, Hclose⟩
+  imod Hi with (Hb | ⟨#Hcr, -⟩)
+  rotate_left
+  · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+  iunfold storeBody at Hb
+  icases Hb with ⟨Hb, Hl⟩
+  iunfold storeCore at Hb
+  icases Hb with ⟨%w, %i', %p', %c, %x', Hw, Hrep, Hct, Hs, Hhs, %hc⟩
+  icases ghostVar_agree (auxOf γw).2.1 _ _ _ _ $$ Hpin Hs with %he
+  simp only [Prod.mk.injEq] at he
+  obtain ⟨rfl, rfl, hm, rfl⟩ := he
+  icases ghostVar_agree (auxOf γw).2.2.1 _ _ _ _ $$ Hhd Hhs with %he
+  subst he
+  icases walRunRep_view a i false x w $$ Hrep with ⟨%o, Hd, %ho, -, Hback⟩
+  have hon : o = none := by
+    cases o with
+    | none => rfl
+    | some _ => simp at ho
+  subst hon
+  ihave Hab : WalFs.walAbsentI a.dir i $$ [Hd]
+  · iunfold WalFs.walAbsentI; iexact Hd
+  imod WalFs.walAreaRes_free_of_absentI walCodec walSrvMr a.R a.jr a.r a.dir go!"wal" i hia
+      ((⊤ : CoPset) \ ↑walStoreUN) walN_sub_notStore osShN_sub_notStoreWal $$ Hinv Hosi Hnc Hab Hres
+    with ⟨Hnc, Hab, Hfree⟩
+  ihave Hrep := Hback $$ [Hab]
+  · iunfold WalFs.walAbsentI at Hab; iexact Hab
+  imod Hclose $$ [Hw Hrep Hct Hs Hhs Hl] with -
+  · inext; ileft
+    iunfold storeBody
+    isplitr [Hl]
+    · iunfold storeCore
+      iexists w, i, false, false, x
+      iframe Hw Hrep Hct Hs Hhs
+      ipureintro; exact hc
+    · iexact Hl
+  imodintro
+  iframe Hnc Hpin Hhd Hfree
+
+end freeStore
+
+section paths
+variable [GooseExts]
+
+/-- **The paths `Create`'s system calls name fit** (`wal.Create.specNE`'s premises) at a WAL directory `r/wal` that fits. -/
+theorem createPaths {r dir : GoString} (hin : WalFs.InArea r dir go!"wal") (hf : Fs.DirFits dir) :
+    Fs.PathFits dir ∧ Fs.PathFits (dir ++ go!".tmp") ∧
+      Fs.PathFits (Fs.child (dir ++ go!".tmp") go!".touch") ∧
+      Fs.PathFits (Fs.child (dir ++ go!".tmp") (WalFs.walFileName 0 0)) ∧ Fs.PathFits r := by
+  have ht := pathFits_walTmp' hin hf
+  have hl := hf.1
+  have e1 : dir = r ++ go!"/" ++ go!"wal" := hin.2
+  have hlr : r.length + 4 = dir.length := by rw [e1]; simp
+  have hw : Fs.WinOk r := fun q hq hl' =>
+    hf.2 q (hq.trans (by rw [e1, List.append_assoc]; exact (List.prefix_append _ _).isInfix)) hl'
+  have htl : (dir ++ go!".tmp").length = dir.length + 4 := by simp
+  refine ⟨⟨by omega, hf.2⟩, ht, ?_, ?_, ⟨by omega, hw⟩⟩
+  · exact Fs.pathFits_child ht.2 (by decide) (by rw [htl]; have : (go!".touch").length = 6 := rfl; omega)
+  · exact Fs.pathFits_child ht.2 (by rw [WalFs.walFileName_length]; omega)
+      (by rw [htl, WalFs.walFileName_length]; omega)
+
+end paths
 
 section create
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -381,6 +480,129 @@ theorem walU_createEnd (a : WalA GF) (γw : GName) (id cid : w64)
         · iexact Hl
       imodintro
       iframe Hnc HQ
+
+/-- **`wal.Create(lg, cfg.WALDir(), md)` at the examined, uncreated store** (C5; I-W, I-F; `bootstrap.go`
+`bootstrapNewWAL`, `wal.go:102-283`): from the free WAL name (`isWalStoreU`; after `Discard` freed at the first step,
+`walStore_free`), layer 1's no-error `Create` (`wal.Create.specNE`); the rename's update served by `walU_createU`, the end
+update by `walU_createEnd` (the client's update committed there); the returned WAL shared (`walOpenWS_alloc`, `walHdl`'s
+second arm: the area's `NoFileMax`) into the handle `walHandleU`, with the lend token `γk`. Success only:
+`bootstrapNewWAL` panics on an error (`bootstrap.go:722-724`). -/
+theorem walU_create
+    (hCr : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF],
+      wal.Create.specNE (GF := GF) walSrvP walSrvMr)
+    (ℓ : WalLoc) (dir : GoString) (hdir : dir = ℓ.dir) (lg : Loc) (mp : GoSlice) (id cid : w64) (γw : GName)
+    (Q : Perennial.EtcdGrove.Robust.WalAbs → Unit → IProp GF) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
+        mp ↦*□ walMetaEnc id cid ∗ isWalStoreU ℓ γw ∗ createC γw (walMetaEnc id cid) Q }}
+      (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Create)) (Val #lg)) (Val #dir)) (Val #mp))
+    {{ (h : Loc) (err : GoInterface), RET (PairV #h #err);
+        ⌜err = GoInterface.nil⌝ ∗ walHandleU ℓ γw h ∗ ∃ w, Q w () }} := by
+  subst hdir
+  iintro %Φ ⟨#Hpkg, #Hz, #Hmp, Hst, Hc⟩ HΦ
+  iunfold isWalStoreU at Hst
+  icases Hst with ⟨%i, %p, %x, Hat, Hhd, Hk⟩
+  iunfold walStoreAtF at Hat
+  icases Hat with ⟨%a, %hp, #Hsi, #Hai, Hak, Hpin⟩
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iunfold walAreaFreshAKF at Hak
+  icases Hak with ⟨%hpa, #Hao, #Hdd, Hpath, Hres, Hcp, Htok⟩
+  obtain ⟨hdir, hia, hca, hsp⟩ := hpa
+  rw [← hdir]
+  have hf := a.fits
+  obtain ⟨hp1, hp2, hp3, hp4, hp5⟩ := createPaths hia hf
+  ihave %hl := ownSlice_len mp _ _ $$ Hmp
+  have hmdne : walMetaEnc id cid ≠ [] := by rw [walMetaEnc_bytes]; simp
+  have hmdlen : (walMetaEnc id cid).length < 2 ^ 41 := by
+    rw [walMetaEnc_bytes]
+    have h1 := varintEnc_length_w64 (uint.nat id) id.isLt
+    have h2 := varintEnc_length_w64 (uint.nat cid) cid.isLt
+    simp only [List.length_append, List.length_singleton]
+    omega
+  have hmp : mp ≠ slice.nil := by
+    intro e
+    subst e
+    have h0 : (walMetaEnc id cid).length = 0 := by rw [hl.1]; rfl
+    exact hmdne (List.length_eq_zero_iff.1 h0)
+  -- the WAL's name free, at a step
+  iapply (wp_notCrashed_acc _ _ rfl)
+  iintro Hnc
+  icases Hres with (Hres | ⟨%hpf, Hres⟩)
+  rotate_left
+  · simp only at hpf
+    subst hpf
+    imod walStore_free a γw i x hia $$ Hsi Hao Hnc Hpin Hhd Hres with ⟨Hnc, Hpin, Hhd, Hres⟩
+    imodintro
+    iframe Hnc
+    ihave #HU := walU_createU a γw i false x id cid Q $$ Hsi
+    ihave HE := walU_createEnd a γw id cid Q $$ Hsi
+    iapply wp_fupd
+    wp_apply (hCr lg a.R a.jr a.r a.dir go!"wal" mp (walMetaEnc id cid) 1
+        (createU γw (i, false, false, x) (walMetaEnc id cid) Q) (createQ1 γw (walMetaEnc id cid) Q)
+        (fun _ _ => iprop(∃ w, Q w ())) (fun _ => True)
+        hia nameOk_wal (by have := hf.1; omega) hca hmp hmdlen hmdne walSrvMr_createOk hp.2 hp5 hp1 hp2 hp3 hp4)
+      $$ [Hpath Hres Hcp Htok Hc Hpin Hhd HE] as %wl %err ⟨Hpath, Hres, %he, %j, HQ, Hwf, -, #Hlen, -, Hpu, Hcp, -⟩
+    · iframe Hpath Hres Hcp Htok HE; iframe #
+      iunfold createU; iframe Hc Hpin Hhd
+    ihave Hhdl : WalFs.walHdl a.Sio walSrvP walSrvMr wl a.dir j $$ [Hwf]
+    · iunfold WalFs.walHdl; iright; iframe Hwf; ipureintro; exact a.satM
+    imod WalFs.walOpenWS_alloc a.Sio walSrvP walSrvMr wl a.dir ⊤ j $$ Hhdl with ⟨%γ, Hws, %hγ⟩
+    imodintro
+    iapply HΦ
+    isplitr
+    · ipureintro; exact he
+    isplitr [HQ]
+    rotate_left
+    · iexact HQ
+    iunfold walHandleU
+    iframe Hk
+    iunfold walHandleHoU
+    iexists ({ toWalA := a, inj := inj, w := wl, γ := γ, md := walMetaEnc id cid, γh := 0 } : WalH GF)
+    isplitr
+    · ipureintro; exact ⟨rfl, hp.1⟩
+    isplitl [Hws]
+    · iunfold storage.walOpen
+      simp only
+      rw [hγ]
+      iframe Hws Hlen Hao
+    isplitl [Hpu]
+    · iunfold walPurgeRight; iexact Hpu
+    iframe Hpath Hres Hcp
+  · imodintro
+    iframe Hnc
+    ihave #HU := walU_createU a γw i p x id cid Q $$ Hsi
+    ihave HE := walU_createEnd a γw id cid Q $$ Hsi
+    iapply wp_fupd
+    wp_apply (hCr lg a.R a.jr a.r a.dir go!"wal" mp (walMetaEnc id cid) 1
+        (createU γw (i, p, false, x) (walMetaEnc id cid) Q) (createQ1 γw (walMetaEnc id cid) Q)
+        (fun _ _ => iprop(∃ w, Q w ())) (fun _ => True)
+        hia nameOk_wal (by have := hf.1; omega) hca hmp hmdlen hmdne walSrvMr_createOk hp.2 hp5 hp1 hp2 hp3 hp4)
+      $$ [Hpath Hres Hcp Htok Hc Hpin Hhd HE] as %wl %err ⟨Hpath, Hres, %he, %j, HQ, Hwf, -, #Hlen, -, Hpu, Hcp, -⟩
+    · iframe Hpath Hres Hcp Htok HE; iframe #
+      iunfold createU; iframe Hc Hpin Hhd
+    ihave Hhdl : WalFs.walHdl a.Sio walSrvP walSrvMr wl a.dir j $$ [Hwf]
+    · iunfold WalFs.walHdl; iright; iframe Hwf; ipureintro; exact a.satM
+    imod WalFs.walOpenWS_alloc a.Sio walSrvP walSrvMr wl a.dir ⊤ j $$ Hhdl with ⟨%γ, Hws, %hγ⟩
+    imodintro
+    iapply HΦ
+    isplitr
+    · ipureintro; exact he
+    isplitr [HQ]
+    rotate_left
+    · iexact HQ
+    iunfold walHandleU
+    iframe Hk
+    iunfold walHandleHoU
+    iexists ({ toWalA := a, inj := inj, w := wl, γ := γ, md := walMetaEnc id cid, γh := 0 } : WalH GF)
+    isplitr
+    · ipureintro; exact ⟨rfl, hp.1⟩
+    isplitl [Hws]
+    · iunfold storage.walOpen
+      simp only
+      rw [hγ]
+      iframe Hws Hlen Hao
+    isplitl [Hpu]
+    · iunfold walPurgeRight; iexact Hpu
+    iframe Hpath Hres Hcp
 
 end create
 
