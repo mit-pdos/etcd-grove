@@ -28,6 +28,9 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.D
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataURemoveWp
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.Link
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.Link
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ImageOn
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataUFinalize
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataUClose
 
 @[expose] public section
 
@@ -127,6 +130,15 @@ directory holds images the network's peers sent, `srvImageM`, read at the genera
 abbrev m1Img (c : ClusterNames) (d : Deployment) : GooseLocalGS etcdDistGF → w64 → backend.Data → IProp etcdDistGF :=
   fun L => letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; (memberNet c.net (dirD d) c.γ).N.img
 
+/-- **The network's image crosses a crash** (I-S; the data store's crash rows' premise): `srvImageM_gen`. -/
+theorem m1Img_gen (c : ClusterNames) (d : Deployment) (L L' : GooseLocalGS etcdDistGF) :
+    ⊢ (□ (∀ i D, m1Img c d L i D -∗ m1Img c d L' i D) : IProp etcdDistGF) := by
+  have h : ∀ i D, m1Img c d L i D ⊢ m1Img c d L' i D := fun i D => srvImageM_gen G L L' _ i D
+  iintro !>
+  iintro %i %D H
+  iapply (h i D)
+  iexact H
+
 /-- Member `i`'s boot-only realization at the network's image predicate. -/
 abbrev m1R (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat) : ImgR etcdDistGF :=
   ImgR.bootOnly (ImgR.ofParts (m1Parts c d bl i (m1Img c d)) c d bl i)
@@ -142,12 +154,14 @@ structure M1Left (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : N
   /-- row D3 (`bootstrapBackend`, data D3b) -/
   bb : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx → ∀ cfg, (m1R c d bl i).cfgOk cfg →
     dataU.bootstrapBackend.spec (hG := ⟨G, atCtx L⟩) ((m1R c d bl i).FD L) cfg
-  /-- row D3 (`Finalize`, data D3a) -/
-  fin : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx → ∀ cfg, (m1R c d bl i).cfgOk cfg →
-    dataU.Finalize.spec (hG := ⟨G, atCtx L⟩) ((m1R c d bl i).FD L) cfg
-  /-- row D3 (`bootstrappedBackend.Close`, data D3a) -/
-  close : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
-    dataU.backendClose.spec (hG := ⟨G, atCtx L⟩) ((m1R c d bl i).FD L)
+  /-- pending in the etcdserver Link (`bootClusterRows`, the cluster rows law; `Finalize`'s callee,
+  `etc/link-lean-first-server.txt:1148`) -/
+  rows : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+    bootClusterRows.spec (GF := etcdDistGF)
+  /-- pending in the etcdserver Link (`RaftCluster.Recover`'s folded spec; `Finalize`'s callee,
+  `etc/link-lean-first-server.txt:1181`) -/
+  recF : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+    membership.RaftCluster.Recover.specFolded (GF := etcdDistGF)
   /-- row D5 (`bootCert.law`, the applyOn interim, pending the §5 ruling) -/
   cert : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx → bootCert.law ((m1R c d bl i).FD L)
   /-- #92 model gap 7629824180 (`os.File.Write` of no bytes) -/
@@ -183,8 +197,13 @@ theorem m1_walkHyps (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i 
     (_root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAll (hG := ⟨G, atCtx L⟩))
   tm := fun cfg hcfg => dataU.touchMember_holds (memberDataNU c d bl i) (m1Img c d) _ 0 L cfg hcfg.1.symm
     (_root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAll (hG := ⟨G, atCtx L⟩))
-  fin := h.fin L hL
-  close := h.close L hL
+  fin := fun cfg _ => dataU.Finalize_holds (memberDataNU c d bl i) (m1Img c d) _ 0 L cfg
+    (bootstrappedCluster.Finalize.wp_proof (hG := ⟨G, atCtx L⟩) membership.RaftCluster.wp_IDO
+      membership.RaftCluster.wp_SetID schema.wp_NewMembershipBackend membership.RaftCluster.wp_SetBackendFresh
+      membership.RaftCluster.wp_Members membership.wp_ValidateMaxLearnerConfig membership.RaftCluster.wp_IsIDRemoved
+      (h.rows L) (h.recF L) membership.RaftCluster.wp_Version bootstrappedCluster.wp_databaseFileMissing)
+  close := dataU.backendClose_holds (memberDataNU c d bl i) (m1Img c d) _ 0 L
+    (bootstrappedBackend.wp_Close (hG := ⟨G, atCtx L⟩))
   snapIs := fun cfg hcfg => dataU.snapIs_holds (memberDataNU c d bl i) (m1Img c d) _ 0 L cfg hcfg.1.symm
   em := skelK_IF_removed _
   pi := skelK_IF_preImage _
@@ -262,7 +281,7 @@ def M1LeftOpen : Prop :=
 
 theorem m1Open_of_left (h : M1LeftOpen) : M1Open := by
   intro _ _ _ _ _ _ _ _ _ d boot G π c i Hd Hcls Hrb Henv Hfips
-  exact ⟨m1Img c d, fun hSO => ⟨m1_ns c d boot i Hd Hcls Hrb Henv Hfips (h d boot c i Hd Hcls Hrb Henv Hfips) hSO⟩⟩
+  exact ⟨m1Img c d, fun hSO => ⟨m1Img_gen c d, m1_ns c d boot i Hd Hcls Hrb Henv Hfips (h d boot c i Hd Hcls Hrb Henv Hfips) hSO⟩⟩
 
 end top
 
