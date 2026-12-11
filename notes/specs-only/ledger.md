@@ -32863,4 +32863,5 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   row. A spec/proof gap (contract shape), not an etcd bug.
 - **Change:** the pre of both gains `walDanglingValid γ.cl (γ.snapLoc id) o.Hs`. Polarity: stronger for the caller.
   Its comp-level producer is open (n4b, `I_comp_boot_image`, proving-2; notes/hsc-laws.md). No axiom names `bootRestartS`.
-- **Decision:** posted by the lead as a caller obligation (#92 7618284017), awaiting ack.
+- **Decision:** posted by the lead as a caller obligation (#92 7618284017); E OK (#92 7618348539): source proving-2's n4b,
+  E prefers option (c).
