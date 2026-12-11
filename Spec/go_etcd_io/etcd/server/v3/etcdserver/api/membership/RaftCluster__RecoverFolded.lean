@@ -1,10 +1,11 @@
 /-
 `membership.RaftCluster.Recover(onSet)` (`cluster.go`), **one spec for both of its callers**: on a shared
 cluster (`applySnapshot`, the existing axiom `Recover.spec`'s case) and on a cluster not yet shared
-(`bootstrap`'s restart, `Finalize`'s `haveWAL` arm). **PROPOSED, not proved**: a hypothesis of
-`bootstrappedCluster.Finalize.wp_proof` (bootstrap restart S4-B, 2026-12-02, GitHub #34's restart plan),
-not an axiom; to be reviewed, then axiomatized **in place of** `Recover.spec`, which is its shared case
-(`Recover.specFolded_shared` below), so that `applySnapshot`'s uses go through that corollary.
+(`bootstrap`'s restart, `Finalize`'s `haveWAL` arm). A callee of `bootstrappedCluster.Finalize.wp_proof`
+(bootstrap restart S4-B, 2026-12-02, GitHub #34's restart plan); **proved** since 2026-12-11 (d4 M1 recF,
+`Proof/.../membership/RaftCluster__RecoverFolded.lean`: the shared case from `Recover.spec`, the owned case
+from the body, on the caller's reader slot). `Recover.spec` is its shared case (`Recover.specFolded_shared`
+below).
 
 Why the owned case: `Recover.spec` takes the cluster's lock invariant (`membership.isRaftCluster`), whose
 `rcLocalIn` puts the local member in the members map. On a restart `bootstrapClusterWithWAL`'s
@@ -33,7 +34,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- **`c.Recover(api.UpdateCapability)`** (PROPOSED, not proved; see the file header) on the real backend
+/-- **`c.Recover(api.UpdateCapability)`** (see the file header) on the real backend
 `d` (its `be` field, owned: `clusterBeField`, after `SetBackend`; in the shared case also the apply
 thread's share of the version slot, `rcVerApp`, the rest of `clusterBeOn`: AR-8, 2026-12-02), with **the idle part of the cluster's
 buckets** `r` (`rbOwnIn d.γB membership.clusterBkts r`) whose three buckets are an image of the
