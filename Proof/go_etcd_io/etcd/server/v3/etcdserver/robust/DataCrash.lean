@@ -2139,7 +2139,7 @@ theorem dataBody_crash_first : dataBodyCrashAt (GF := GF) (G := G) .first := by
     isimp only [DataSub.snapMade, Bool.not_true, Bool.and_false] at Hsnaps
     have eW : ∀ b, V'.now.entry js b = hs.valAfter js K b := fun b =>
       hK3 _ hjsc b (by simp [NameSet.Mem])
-    obtain ⟨hWn, -⟩ := hWin rfl K hKc jm cm js hs rfl hsnap
+    obtain ⟨hWn, -⟩ := hWin rfl K hKc jm cm js hs rfl hmem hsnap
     have hnd : ∀ b, b ≠ go!".touch" → b ≠ go!"db" → V'.now.entry js b = none := by
       intro b h1 h2
       rw [eW b]

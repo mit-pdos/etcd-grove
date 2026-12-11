@@ -957,6 +957,43 @@ def dbKeepFSX (x : Nat) (js : Ino) (hs : NamesH) (n : Nat) (blank : Bool) (D : b
     ⌜dbTieX x js hs n s⌝ ∗
     ghostVar γk (1 : Qp).half s ∗ thrResS (L := L) s ∗ ⌜CsWf s⌝ ∗ dbIdleS blank D s)
 
+/-- (window) **The window's row made fresh** (the snapshot directory's `mkdir`): state `none`, `db` absent at every
+crash keeping the `mkdir` (`mkNew`'s crash value). -/
+theorem dbKeepFSX_fresh (x : Nat) (js : Ino) (hs : NamesH) (n : Nat) (blank : Bool)
+    (hnone : ∀ K : Nat → Prop, K x → hs.valAfter js K go!"db" = none) :
+    ⊢ |==> dbKeepFSX (L := L) x js hs n blank ∅ := by
+  imod ghostVar_alloc (GF := GF) (none : CState) with ⟨%γk, Hv⟩
+  icases (ghostVar_split_half γk (1 : Qp) (none : CState)).1 $$ Hv with ⟨Hv1, Hv2⟩
+  imodintro
+  unfold dbKeepFSX
+  iexists γk, none
+  iframe Hv1
+  simp only [invResS, dbStOk, thrResS, dbIdleS, CsWf]
+  isplitr
+  · iempintro
+  isplitr
+  · ipureintro; trivial
+  isplitr
+  · ipureintro
+    intro K hKx _ i hv
+    rw [hnone K hKx] at hv; cases hv
+  iframe Hv2
+  isplitr
+  · iempintro
+  isplitr
+  · ipureintro; trivial
+  ipureintro; trivial
+
+/-- (window) **The window's row across a step of `js`'s claim keeping `db`'s value at every crash keeping `x`**. -/
+theorem dbKeepFSX_retie (x : Nat) (js : Ino) (hs hs' : NamesH) (n : Nat) (blank : Bool) (D : bbolt.Data)
+    (h : ∀ s, dbTieX x js hs n s → dbTieX x js hs' n s) :
+    dbKeepFSX (L := L) x js hs n blank D ⊢ dbKeepFSX (L := L) x js hs' n blank D := by
+  unfold dbKeepFSX
+  iintro ⟨%γk, %s, Hv1, Hi, Hok, %ht, Hrest⟩
+  iexists γk, s
+  iframe Hv1 Hi Hok Hrest
+  ipureintro; exact h s ht
+
 /-- (window) Every row is a window row (the tie at fewer crashes). -/
 theorem dbKeepFS_X (x : Nat) (js : Ino) (hs : NamesH) (n : Nat) (blank : Bool) (D : bbolt.Data) :
     dbKeepFS (L := L) js hs n blank D ⊢ dbKeepFSX (L := L) x js hs n blank D := by
@@ -1148,7 +1185,7 @@ def dataDbFirstF (w : Bool) (c : DataN) (g : DataG) (blank : Bool) (jd : Ino) (c
   match w, ms with
   | false, _ => dataDbFirst c g blank ms n Dd
   | true, some (_, _, some (js, hs)) =>
-      iprop(∃ x : Nat, ⌜dataWinK jd cd ms n x ∧ dbDurOk js hs n⌝ ∗
+      iprop(∃ x : Nat, ⌜dataWinK jd cd ms n x⌝ ∗
         dbKeepFSX (G := hG.goose_globalGS) (L := hG.goose_localGS) x js hs n blank Dd ∗
         dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗ ∃ J i0 : Ino, dataView g (.first, J, i0))
   | true, _ => dataDbFirst c g blank ms n Dd
@@ -1196,8 +1233,7 @@ theorem dataDbFirstF_win_at (c : DataN) (g : DataG) (blank : Bool) (jd : Ino) (c
       dbKeepFAt (G := hG.goose_globalGS) (L := hG.goose_localGS) i blank Dd := by
   unfold dataDbFirstF
   iintro ⟨%x, %hp, Hk, -⟩
-  obtain ⟨hw, -⟩ := hp
-  have hKx := hw K hK jm cm js hs rfl hmem hsnap
+  have hKx := hp K hK jm cm js hs rfl hmem hsnap
   iapply dbKeepFSX_at (G := hG.goose_globalGS) (L := hG.goose_localGS) x js hs n blank Dd K i hKx
     (fun y e E hy hl => hK hs (by simp [dataHs]) y e E hy hl) hf
   iexact Hk
@@ -1387,11 +1423,12 @@ invariant and leaves the window (`w := false`, `dataSnapsB … true`). -/
 
 /-- (window) **The snapshot directory's names as every crash keeping the committed entries finds them**: once a crash
 keeps `member/snap` at `js`, it names only `.touch` (nothing or a file) and `db` (`dataLeftP`'s `js` shape, which route
-(A)'s `dataLeftPA` leaves to the invariant): what the window's crash needs to rebuild the snapshot directory raw
+(A)'s `dataLeftPA` leaves to the invariant; at a crash keeping `member` too, the mkdir lender's `dataWinH_mkdirS`): what the window's crash needs to rebuild the snapshot directory raw
 (`snapCrash.snapDirRawNA`). -/
-def dataWinH (cd : DirCl) (ms : DataSub) (n : Nat) : Prop :=
+def dataWinH (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) : Prop :=
   ∀ K : Nat → Prop, (∀ c ∈ dataHs cd ms, ∀ y e E, (y, e, E) ∈ c.ents → y < n → K y) →
-    ∀ jm cm js hs, ms = some (jm, cm, some (js, hs)) → cm.val jm K go!"snap" = some (.dir js) →
+    ∀ jm cm js hs, ms = some (jm, cm, some (js, hs)) → cd.val jd K go!"member" = some (.dir jm) →
+      cm.val jm K go!"snap" = some (.dir js) →
       (∀ b, (hs.valAfter js K b).isSome → b ∈ [go!".touch", go!"db"]) ∧ touchP (hs.valAfter js K)
 
 /-- (window) **The body's half of the claims below `jd`**: outside the window, route (A)'s (`dataSubRowA`, `js`'s
@@ -1405,7 +1442,7 @@ in the window, the body's half of `js`'s whole claim and its crash shape (`dataW
 def dataDirsF (c : DataN) (g : DataG) (w blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat)
     (Dd : backend.Data) : IProp GF :=
   iprop(⌜(c.dd, jd) ∈ c.R ∧ c.dd ≠ c.rw ∧ cleanAbsPath c.dd ∧ c.dd.length < 4096 ∧ dataLeftHA jd cd ms n blank ∧
-      (w = true → dataWinH cd ms n)⌝ ∗
+      (w = true → dataWinH jd cd ms n)⌝ ∗
     cd.own jd (1 : Qp).half ∗ dataSubRowF w ms ∗ osCommitLb n ∗ ghostVar g.γdr (1 : Qp).half (jd, cd, ms, Dd) ∗
     ⌜dataMsTie jd cd ms⌝)
 
