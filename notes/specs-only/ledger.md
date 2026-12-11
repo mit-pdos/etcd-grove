@@ -129,6 +129,42 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
   unchanged. The rows law's `⌜c ≠ null⌝` is dropped from its right-hand side by the rows sub-helper
   (`d4-m1-callees-rows/2026-12-11`).
 - **Decision.** Accepted: the hSC lead (etcd-grove-d4), 2026-12-11.
+## 2026-12-11: skeleton restart side of ruling (B): record certificates, not receipts, at the restart's WAL open; `Specs/WalLive.lean`'s live representation retired (C9; design §3)
+
+- **Spec.**
+  - `skel/MemberCrash.lean`'s `memberR_alloc_restart`.
+  - `skel/Specs/WalLive.lean`: `walLiveBody`, `walLiveInv`, `walStepAU`, `walLive_alloc`, `walLive_serves`,
+    `walOp.spec`, `walSave.spec`, `walSaveSnap.spec`, `walSync.spec`, `walCatchUp.spec`, `walLive_crash.spec`.
+  - `skel/FacadeImage.lean`'s `ImgR.Specs.walOpen`/`dataOpen`: proposed text only, since FacadeImage is a facade file
+    the milestone-1 lead owns.
+- **Defect.**
+  - The restart side still feeds the WAL's open the member's receipts `rcpts (snapAvailR γa) A`:
+    `memberR_alloc_restart` mints them, and `walOpen` takes them. The previous entry (ruling (B)) moved I-S to the data
+    side on the crash side, and the WAL's keep (`walKeep_crash.spec`) now certifies records by `SD`. At a restart the
+    new keep (`rnDurInvK`'s handed slot, C9) needs `SD` at the new incarnation for every record of the image's WAL
+    (`walReadsCommitted`, C11 revision 2), and nothing on the WAL side can turn a receipt into `SD`.
+  - `Specs/WalLive.lean`'s second invariant cannot be realized without an overlay (C9-C11 sketch §1). Its replacement,
+    `rnDurInvK` with the slot, is proved (C11), and nothing outside the file uses it.
+- **Evidence.** As in the previous entry: etcd writes a record's data before the record (`http.go:279` before `:307`;
+  `server.go:2140` before `:2158`). At a restart, the data store's open makes those `.snap.db` files and the backend
+  (`bootstrap.go:322-345`) what the new incarnation's `sd` (`srvSnapSd γd γf`) certifies.
+- **Proposed change.**
+  1. `memberR_alloc_restart`: the post's `rcpts (snapAvailR γa) L` is dropped. Arm `R` is still allocated with `L`'s
+     receipts inside the member invariant, which `member_crash` uses to refute arm `U`. No user.
+  2. `Specs/WalLive.lean`: the live part (the names above) is deleted. The pure relations (`saveRel`, `syncRel`,
+     `saveSyncRel`, `WriteOk`) and `Clb_cmp.law` and `rcpts` stay. The header says the live representation is
+     `rnDurInvK` with its WAL slot (`InvWalCrash.lean`), with the writes being its `rnDurK_*.law`s.
+  3. Proposed for the lead (`FacadeImage.lean`; not edited here):
+     - `ImgR` gains a row `SD : GooseLocalGS GF → GName → Nat → IProp GF`, persistent. The instance is
+       `srvSnapSd γd γf (W64 j)`, the WAL's `νk.sd`.
+     - `walOpen` takes `(γd : GName)` in place of `(γa : GName)` and `□ ∀ j, ⌜j ∈ A⌝ → R.SD L γd j` in place of
+       `rcpts (snapAvailR γa) A`. Its keep is `walKeep_crash.spec R.K (R.SD L γd) WK tokW (R.RestW L) (R.ProtoX L)`.
+     - `dataOpen` gains `(C : List R.K.P.Ent) (A : List Nat)` and `MOk C (R.K.αd d) A`. Its post gives
+       `□ ∀ j, ⌜j ∈ A⌝ → R.SD L γd j`, and its store's law is `dataStoreR_crash.spec R.K γd (R.SD L γd) DS tokD (R.RestD L)`.
+  No axiom and no top-level statement.
+- **Decision.** Accepted (coordinator, 2026-12-11: C9 approved as designed; WalLive retirement approved; facade files
+  left to the milestone-1 lead).
+
 ## 2026-12-11: skeleton `walKeep_crash.spec`/`dataStoreR_crash.spec`/`member_crash` -- I-S is the data side's invariant, not the WAL's receipts (C10, gap 1; ruling (B))
 
 - **Spec.** `skel/MemberCrash.lean`: `walKeep_crash.spec` (the WAL keep's crash law), `dataStoreR_crash.spec` (the
