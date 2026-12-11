@@ -117,7 +117,7 @@ theorem dataAllocU_core (c : DataNU) (img : w64 → backend.Data → IProp GF) (
   imod Robust.dataReg_alloc (GF := GF) (bkHandleU (GF := GF)) with ⟨%γpk, Hpk⟩
   imod token_alloc (GF := GF) with ⟨%γpre, Hpre⟩
   imod token_alloc (GF := GF) with ⟨%γct, Hct⟩
-  imod ghostVar_alloc (GF := GF) false with ⟨%γfin, Hfin⟩
+  imod ghostVar_alloc (GF := GF) ((false, none) : Bool × Option (GName × GName)) with ⟨%γfin, Hfin⟩
   imod saved_pred_alloc (GF := GF) (fun p : backend.Data × backend.Data => ICu (GF := GF) p.1 p.2) DFrac.discard
     DFrac.valid_discard with ⟨%γgic, #Hgic⟩
   imod saved_pred_alloc (GF := GF) (Outu (GF := GF)) DFrac.discard DFrac.valid_discard with ⟨%γgout, #Hgout⟩
