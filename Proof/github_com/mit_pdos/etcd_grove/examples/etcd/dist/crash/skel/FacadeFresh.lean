@@ -272,7 +272,7 @@ structure FreshSpecs (R : ImgR etcdDistGF) (c : ClusterNames) (d : Deployment) (
   alloc : ∀ (L : GooseLocalGS etcdDistGF) (w : WalAbs) (dd : DA) (E : CoPset), (↑Fs.osShN : CoPset) ⊆ E →
     letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩;
     (⊢ R.RestW L w -∗ R.RestD L dd ={E}=∗
-      ∃ γw γd : GName, walAbsU γw (1 : Qp).half w ∗ (R.FW L).isWalStoreU γw ∗ (R.FW L).walInvU γw ∗
+      ∃ γw γd : GName, walAbsU γw (1 : Qp).half w ∗ (R.FW L).walProbeU γw ∗ (R.FW L).walInvU γw ∗
         dataAbsU γd (1 : Qp).half dd ∗ (R.FD L).isDataStoreU γd ∗ (R.FD L).dataInvU γd ∗
         R.PreW L γw ∗ R.PreD L γd)
   preT : ∀ L γw γd, Timeless (R.PreW L γw) ∧ Timeless (R.PreD L γd)
@@ -567,12 +567,13 @@ abbrev ImgR.walHandover.spec : Prop :=
 
 /-- (K3, Task 2 + D9/D10; I-B, I-L, I-S) **The data store's handover at `Start`** (`server.go:531`; after
 `NewServer`'s constructors' commits at the boot stage, ci 0, and before the first apply, `raft.go:252`, which runs only
-in the goroutine `Start` starts): the boot-stage store's handle, the open backend and its pre-handover part give the run-time representation (`dataStoreR_crash.spec`, I-L's
-payload in place of S2's boot-stage certificate) and the code's handle. `dataOpen`'s statement at a first start. -/
+in the goroutine `Start` starts): the opened boot-stage store's handle (`isDataStoreO`), the open backend and its pre-handover part give the run-time representation (`dataStoreR_crash.spec`, I-L's
+payload in place of S2's boot-stage certificate) and the code's handle. It takes the backend's handover part
+`backendHoU` (what G2's `serverRows` returns, the open token lent to `NewServer`'s core). `dataOpen`'s statement at a first start. -/
 abbrev ImgR.dataHandover.spec : Prop :=
-  ∀ (L : GooseLocalGS GF) (E : CoPset) (γd : GName) (bk : Loc),
+  ∀ (L : GooseLocalGS GF) (E : CoPset) (γd : GName) (bk : Loc) (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
-    ⊢ (R.FD L).isDataStoreU γd -∗ (R.FD L).backendU γd bk -∗ R.PreD L γd ={E}=∗
+    ⊢ (R.FD L).isDataStoreO γd -∗ (R.FD L).backendHoU γd bk Lk Ir -∗ R.PreD L γd ={E}=∗
       ∃ DS tokD, ⌜Persistent DS ∧ dataStoreR_crash.spec R.K γd DS tokD (R.RestD L)⌝ ∗ DS ∗ tokD ∗ R.CodeDF L γd bk
 
 /-- (K3, E9; I-R) **`StartNode`'s handover** (`bootstrap.go:670-694`, `newRaftNode` → raft `node.go:271` `StartNode`,
@@ -597,12 +598,12 @@ their crash laws; the code gets the live handles. -/
 theorem fresh_handover (hWh : ImgR.walHandover.spec R) (hDh : ImgR.dataHandover.spec R)
     [hTw : ∀ L γ, Timeless (R.PreW L γ)] [hTd : ∀ L γ, Timeless (R.PreD L γ)]
     (L : GooseLocalGS GF) (E : CoPset) (hE : (↑freshCellN : CoPset) ⊆ E)
-    (γw γd γa γh γp γl γs : GName) (h bk : Loc) (w : WalAbs) (C : List R.K.P.Ent)
-    (hne : R.K.αw w ≠ .none) (hW : Skel.Model.WOk C (R.K.αw w) [0]) :
+    (γw γd γa γh γp γl γs : GName) (h bk : Loc) (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (w : WalAbs)
+    (C : List R.K.P.Ent) (hne : R.K.αw w ≠ .none) (hW : Skel.Model.WOk C (R.K.αw w) [0]) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
     ⊢ freshCell R L γw γd γa γh γp γl γs -∗ token (GF := GF) γh -∗ notCrashed (hC := L.goose_crashGS) -∗
       snapAvailR (GF := GF) γa 0 -∗ R.K.Clb C -∗ (R.FW L).walHandleHoU γw h -∗
-      walAbsU (GF := GF) γw (1 : Qp).half w -∗ (R.FD L).isDataStoreU γd -∗ (R.FD L).backendU γd bk ={E}=∗
+      walAbsU (GF := GF) γw (1 : Qp).half w -∗ (R.FD L).isDataStoreO γd -∗ (R.FD L).backendHoU γd bk Lk Ir ={E}=∗
       notCrashed (hC := L.goose_crashGS) ∗ R.CodeWF L γw h ∗ R.CodeDF L γd bk := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
   iintro #Hcell Hth Hnc #H0 #HC Hwh Hw Hds Hbk
@@ -626,7 +627,7 @@ theorem fresh_handover (hWh : ImgR.walHandover.spec R) (hDh : ImgR.dataHandover.
     subst hj0
     iexact H0
   imod hWh L (E \ ↑freshCellN) γw γa h w C [0] hne hW $$ Hwh Hw HPw HC Hr0 with ⟨%WK, %tokW, %hWK, HWK, HtW, HcW⟩
-  imod hDh L (E \ ↑freshCellN) γd bk $$ Hds Hbk HPd with ⟨%DS, %tokD, %hDS, HDS, HtD, HcD⟩
+  imod hDh L (E \ ↑freshCellN) γd bk Lk Ir $$ Hds Hbk HPd with ⟨%DS, %tokD, %hDS, HDS, HtD, HcD⟩
   imod Hclose $$ [HWK HDS HtW HtD Hth] with -
   · inext; iright; ileft; iexists WK, tokW, DS, tokD; iframe HWK HDS HtW HtD H0 Hth
     ipureintro; exact ⟨hWK.1, hDS.1, hWK.2, hDS.2⟩

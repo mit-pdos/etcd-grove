@@ -6,7 +6,7 @@ store spec of `skel/Specs/BootOps.lean` composed with its client update from the
 fork `ffcd2bf6`) over the boot thread's share `bootPreU` (I-F):
 
 * `removeBackendDurably` (`:93`): `bootPreU d0 → bootPreU d0.removed`;
-* `wal.Discard` (`:96`): `bootPreU d0` kept, `d0` with no backend (the code's pin, developer fact "`Discard` runs only after
+* `wal.Discard` (`:96`) (with its two error arms, exits of the walk, batch 3): `bootPreU d0` kept, `d0` with no backend (the code's pin, developer fact "`Discard` runs only after
   `removeBackendDurably` succeeded", `:91-96`), the WAL at `none`;
 * `bootstrapBackend(cfg, false)` (`:103`): `bootPreU d0 → bootPreU (openStep d0)`;
 * `wal.Create` (`bootstrapStorage` → `bootstrapNewWAL`): `bootPreU d0` and the store's mark deposited into the member
@@ -51,20 +51,20 @@ variable (K : SkelK GF) (RH WH : IProp GF) (cl : Cluster) (id : w64) (γw γd γ
 /-- **`removeBackendDurably` at the member** (I-F; `bootstrap.go:93`, committed at `:314`). -/
 theorem removeBackendDurably_member (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (hS : dataU.removeBackendDurably.spec D cfg) (hem : IF_removed.law K) (hM : (↑memberUN : CoPset) ⊆ D.M)
-    (d0 : DA) :
+    (d0 : DA) (ss : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
-        D.isDataStoreU γd ∗ memberInvU K RH WH cl id γw γd γc γt γa ∗ bootPreU γd γc d0 }}
+        D.isDataStoreU γd ∗ D.snapU γd ss ∗ memberInvU K RH WH cl id γw γd γc γt γa ∗ bootPreU γd γc d0 }}
       (App (Val (@! removeBackendDurably)) (Val #cfg))
     {{ (err : GoInterface), RET #err;
-        ⌜err = GoInterface.nil⌝ ∗ D.isDataStoreU γd ∗ bootPreU γd γc d0.removed }} := by
-  iintro %Φ ⟨#Hpkg, #Hz, Hs, #Hmi, Hb⟩ HΦ
-  iapply (hS γd (fun _ _ => bootPreU (GF := GF) γd γc d0.removed)) $$ [Hs Hb]
-  · iframe Hpkg Hz Hs
+        ⌜err = GoInterface.nil⌝ ∗ D.isDataStoreU γd ∗ D.snapU γd ss ∗ bootPreU γd γc d0.removed }} := by
+  iintro %Φ ⟨#Hpkg, #Hz, Hs, Hss, #Hmi, Hb⟩ HΦ
+  iapply (hS γd ss (fun _ _ => bootPreU (GF := GF) γd γc d0.removed)) $$ [Hs Hss Hb]
+  · iframe Hpkg Hz Hs Hss
     iapply memberU_removeUpd K hem RH WH cl id γw γd γc γt γa d0 D.M hM $$ Hmi Hb
   · inext
-    iintro %err ⟨%he, Hs, %d, Hb⟩
+    iintro %err ⟨%he, Hs, Hss, %d, Hb⟩
     iapply HΦ
-    iframe Hs Hb
+    iframe Hs Hss Hb
     ipureintro; exact he
 
 /-- **`wal.Discard` at the member** (I-F; `bootstrap.go:96`, committed at `unsaved.go:114`): the code's pin at a
@@ -78,19 +78,29 @@ theorem walDiscard_member (W : WalUI GF) (cfg : go_etcd_io.etcd.server.v3.config
       (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Discard)) (Val #cfg.Logger'))
         (Val #cfg.DedicatedWALDir'))
     {{ (err : GoInterface), RET #err;
-        ⌜err = GoInterface.nil⌝ ∗ W.isWalStoreU γw ∗ bootPreU γd γc d0 }} := by
+        (⌜err = GoInterface.nil⌝ ∗ W.isWalStoreU γw ∗ bootPreU γd γc d0) ∨
+        (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err) ∨
+        (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err ∗ bootPreU γd γc d0) }} := by
   iintro %Φ ⟨#Hpkg, #Hz, Hseen, #Hmi, Hb⟩ HΦ
   iapply (hS γw (fun _ _ => bootPreU (GF := GF) γd γc d0)) $$ [Hseen Hb]
   · iframe Hpkg Hz Hseen
     iapply memberU_discardUpd K hdi RH WH cl id γw γd γc γt γa d0 hd0 W.M hM $$ Hmi Hb
   · inext
-    iintro %err ⟨%he, Hs, %w, Hb⟩
+    iintro %err Hr
     iapply HΦ
-    iframe Hs Hb
-    ipureintro; exact he
+    icases Hr with (⟨%he, Hs, %w, Hb⟩ | ⟨%he, #He⟩ | ⟨%he, #He, %w, Hb⟩)
+    · ileft
+      iframe Hs Hb
+      ipureintro; exact he
+    · iright; ileft
+      iframe He
+      ipureintro; exact he
+    · iright; iright
+      iframe He Hb
+      ipureintro; exact he
 
 /-- **`bootstrapBackend(cfg, false)` at the member** (I-F, I-B; `bootstrap.go:103`, `:322-345`; `IF_open.law`; the
-open's certificate from `bootCert.law`). -/
+open's certificate from `bootCert.law`). Error arm: the walk's exit (`dataU.bootstrapBackend.spec`'s note). -/
 theorem bootstrapBackend_member (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (hS : dataU.bootstrapBackend.spec D cfg) (hop : IF_open.law K) (hcert : bootCert.law D)
     (hM : (↑memberUN : CoPset) ⊆ D.M) (d0 : DA) (Lk : TLink GF) (Ir : backend.BNames → IProp GF) :
@@ -99,7 +109,8 @@ theorem bootstrapBackend_member (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3
         Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
       (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #false))
     {{ (bk : Loc) (err : GoInterface), RET (PairV #bk #err);
-        ⌜err = GoInterface.nil⌝ ∗ D.isDataStoreU γd ∗ D.backendU γd bk ∗ bootPreU γd γc (openStep d0) }} := by
+        (⌜err = GoInterface.nil⌝ ∗ D.isDataStoreO γd ∗ D.backendU γd bk Lk Ir false ∗ bootPreU γd γc (openStep d0)) ∨
+        ⌜err ≠ GoInterface.nil⌝ }} := by
   iintro %Φ ⟨#Hpkg, #Hz, Hs, #Hmi, Hb, HLk, HIr⟩ HΦ
   iapply (hS γd (fun _ _ => bootPreU (GF := GF) γd γc (openStep d0)) Lk Ir) $$ [Hs Hb HLk HIr]
   · iframe Hpkg Hz Hs HLk HIr
@@ -107,35 +118,43 @@ theorem bootstrapBackend_member (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3
     · iapply (hcert γd)
     iapply memberU_dataUpd K RH WH cl id γw γd γc γt γa d0 openStep hop D.M hM $$ Hmi Hb
   · inext
-    iintro %bk %err ⟨%he, Hs, Hbk, %d, Hb⟩
+    iintro %bk %err Hr
     iapply HΦ
-    iframe Hs Hbk Hb
-    ipureintro; exact he
+    icases Hr with (⟨%he, Hs, Hbk, %d, Hb⟩ | %he)
+    · ileft
+      iframe Hs Hbk Hb
+      ipureintro; exact he
+    · iright
+      ipureintro; exact he
 
 /-- **`wal.Create` at the member** (I-W, I-F, I-S; `bootstrapNewWAL`, `wal.go:102-283`, committed at `pdir.Close`'s
 success after `:269`): the code's share and the store's mark deposited into arm `R` (`IF_createMOk.law`, the pin's
 backend existing: `openStep_db`), the code getting the WAL's handle, `walAbsU ½ (made md [] 0)` and the index-0
-snapshot's receipt (`wal.go:181`). -/
-theorem walCreate_member (W : WalUI GF) (hS : walU.Create.spec W) (hmk : IF_createMOk.law K)
-    (hM : (↑memberUN : CoPset) ⊆ W.M) (lg : Loc) (dir : GoString) (mp : GoSlice) (mid cid : w64) (d0 : DA)
+snapshot's receipt (`wal.go:181`). At the member's WAL directory `cfg.DedicatedWALDir'` (batch 3 item 2). No
+error arm (`bootstrapNewWAL` panics on it: `walU.Create.spec`'s note). -/
+theorem walCreate_member (W : WalUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (hS : walU.Create.spec W cfg) (hmk : IF_createMOk.law K)
+    (hM : (↑memberUN : CoPset) ⊆ W.M) (lg : Loc) (mp : GoSlice) (mid cid : w64) (d0 : DA)
     (hdb : d0.db ≠ .none) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
         mp ↦*□ walMetaEnc mid cid ∗ W.isWalStoreU γw ∗
         memberInvU K RH (W.walHandedU γw) cl id γw γd γc γt γa ∗ bootPreU γd γc d0 }}
-      (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Create)) (Val #lg)) (Val #dir)) (Val #mp))
+      (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Create)) (Val #lg))
+        (Val #cfg.DedicatedWALDir')) (Val #mp))
     {{ (h : Loc) (err : GoInterface), RET (PairV #h #err);
         ⌜err = GoInterface.nil⌝ ∗ W.walHandleU γw h ∗
           walAbsU γw (1 : Qp).half (.made (walMetaEnc mid cid) [] 0) ∗ snapAvailR γa 0 }} := by
   iintro %Φ ⟨#Hpkg, #Hz, #Hmp, Hs, #Hmi, Hb⟩ HΦ
-  iapply (hS lg dir mp mid cid γw
+  iapply (hS lg mp mid cid γw
     (fun _ _ => iprop(walAbsU (GF := GF) γw (1 : Qp).half (.made (walMetaEnc mid cid) [] 0) ∗ snapAvailR γa 0)))
     $$ [Hs Hb]
   · iframe Hpkg Hz Hmp Hs
     iapply memberU_createUpd K hmk RH (W.walHandedU γw) cl id γw γd γc γt γa (walMetaEnc mid cid) d0 hdb W.M hM
       $$ Hmi Hb
   · inext
-    iintro %h %err ⟨%he, Hh, %w, Hw⟩
+    iintro %h %err Hr
     iapply HΦ
+    icases Hr with ⟨%he, Hh, %w, Hw⟩
     iframe Hh Hw
     ipureintro; exact he
 
