@@ -32733,3 +32733,42 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   - (2) `BootSnapMode.lent … sn nl q r Ld LdJ`. The `.lent` pre adds `Fs.osLogLb nl`; the post adds `nl ≤ n`. The found directory's arm uses `.dir`'s `nl`, whose premises (`FsNoErrAt`, not a root) the proof already has.
   - (3) hSS takes `osLogLb` of its claims' next indices before the call (no change to `dataFsnM`).
 - **Decision:** approved by coordinator-E on #92, 7611936098 and 7611953181 ((1)-(2)).
+
+## 2026-12-11 — T1/T2 and X1-X3: the claims beside a found spine, from the crash to the two `TouchDirAll`s (branch `d4-hsc-btfs/2026-12-11`; coordinator-E #92 7610309490, 7613585799/7613606960, 7613617527/7613654656)
+
+- **Spec:** `dataMemberIdle` (DataRep, arm 2: the idle with `member/snap` present), `dataCodeFS` (code's side over a found
+  spine), `dataCodeFx` (code's side at a first start), `bootFirstG.touchD.law` (BootFirstG).
+- **Defect:** at a first start over the durable spine `member/snap` a crashed first start left (`dataBootF_snapLeft`),
+  the two `TouchDirAll`s (bootstrap.go:63 `TouchDirAll(cfg.DataDir)`, :67 `TouchDirAll(cfg.MemberDir())`) need the data
+  directory's `.except [member]` and `member`'s `.except [snap]` claims and what a crashed start left at their probe name
+  `.touch`. The idle's arm 2 held the claims without that leftover or the names' shapes. `dataCodeFS` held neither the
+  claims nor the file system's invariants and the first open's token, which `dataCodeFxE` holds for the first arm. A
+  proof gap, not an etcd bug.
+- **Evidence (Go at ffcd2bf6):** client/pkg/fileutil/fileutil.go:43-61 (`IsDirWriteable` writes `.touch` and removes
+  it: a crash between leaves a file at `.touch`); server/etcdserver/bootstrap.go:63, :67.
+- **Change:**
+  - (T1) `dataMemberIdle` arm 2's records `hd'`/`hm'` gain `touchLeft hd'` / `touchLeft hm'`.
+  - (X1) and `⌜namesIn hd' [.touch, member] ∧ namesIn hm' [.touch, snap]⌝`. The producers put the arm's top-level
+    records `h`/`hm` at the spine's names only (`{member ↦ jm}`, `{snap ↦ js}`, settled, `.touch` absent). Code's side
+    (`dataCodeFS`) carries the same `namesIn`.
+  - (T2) `dataCodeFS` gains `osInv ∗ osAboveInv ∗ token g.γfo` and code's ½ of `jd (.except [member])` and
+    `jm (.except [snap])` with `WalFs.tmpEnt` at their `.touch`. The leftover body (`dataFirstLeft`, through
+    `dataLeftHalves`) holds the other ½. This mirrors the first arm's split of `dataRowC`.
+  - (X2) `dataCodeFx`'s pure part gains `⌜DataSub.snapMade x.2.2.1 = false⌝`. It comes from `dataBootF_rows`'s
+    `ss = none`, and `memBootFK_compPK` proves it.
+  - (X3) `bootFirstG.touchD.law cfg F0 F0'` has its success post at `F0'`. The instance's `hTD` produces `F0'`
+    (`btfFdX ∗ E` with `TouchDirAll`'s `.touch = none` on `jd`), which `touchM`'s pre takes (BootFirstG's proof).
+- **Polarity:** T1/X1 strengthen the conclusions of `compCrashPreRaft.law`, `compCrashLent.law` and
+  `compCrashCreated.law` (the idle they produce), and weaken the boot side's premise. No axiom reaches these definitions.
+  X2 strengthens code's side (a premise of the S-laws that take `dataCodeFx`; discharged at the boot). X3 adds a
+  parameter: the law states its success post at the caller's `F0'` instead of the pre's `F0`; `bootFirstG`'s proof
+  threads `F0'` to `touchM`'s pre, and the instance discharges it at the richer `F0'` above.
+- **Decision:** T1/T2: coordinator-E #92 7610309490 (the ½ split by the lead, 2026-12-11). X1/X2: 7613585799,
+  7613606960. X3: 7613617527, 7613654656.
+- **(X4, 2026-12-11) Arm 2's `.except` records settled.** `dataLeftHalves` (the body's half after `dataBootF_snapLeft`)
+  needs a fact over every crash of the records' histories (`∀ K, touchP (hd'.valAfter jd K) ∧ names ⊆ [.touch, member]`,
+  the same for `hm'`), and the rest crash's arm 3 (`dataIdleFresh_crash12`, at the free `osCommitLb 0`) needs
+  `valAfter K = cur`. Arm 2 held only facts at `cur`. Change: arm 2's pure part becomes `⌜namesSettled jd hd' ∧
+  namesSettled jm hm' ∧ namesIn hd' [.touch, member] ∧ namesIn hm' [.touch, snap]⌝`. Every producer mints
+  `namesOf V' …` at `V'.2 = []` (`namesOf_nil_settled`). Polarity as T1's. A proof gap, not an etcd bug. Decision:
+  coordinator-E #92 7613826489 (posted 7613784839).
