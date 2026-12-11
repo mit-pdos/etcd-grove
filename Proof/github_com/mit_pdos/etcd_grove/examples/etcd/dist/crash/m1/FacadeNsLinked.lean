@@ -98,12 +98,12 @@ theorem memberUN_sub_walMU : (↑memberUN : CoPset) ⊆ WalFs.walAuMask \ ↑Wal
 /-- The WAL store's invariant is openable inside `bootstrapBackend`'s update (`walU.isNone.law`'s mask: the data
 store's client mask without the member invariant's namespace). -/
 theorem walStoreUN_sub_dataMU : (↑WalU.walStoreUN : CoPset) ⊆ dataMU \ ↑memberUN := by
-  have h1 : (↑WalU.walStoreUN : CoPset) ## ↑Fs.osN := by unfold WalU.walStoreUN Fs.osN; exact ndot_ne_disjoint nroot (by decide)
-  have h2 : (↑WalU.walStoreUN : CoPset) ## ↑Fs.osShN := by unfold WalU.walStoreUN Fs.osShN; exact ndot_ne_disjoint nroot (by decide)
-  have h3 : (↑WalU.walStoreUN : CoPset) ## ↑dataN := by unfold WalU.walStoreUN dataN; exact ndot_ne_disjoint nroot (by decide)
-  have h4 : (↑WalU.walStoreUN : CoPset) ## ↑(ndot nroot "etcdBackendDb") := by
+  have h1 : (↑WalU.walStoreUN : CoPset) ## (↑Fs.osN : CoPset) := by unfold WalU.walStoreUN Fs.osN; exact ndot_ne_disjoint nroot (by decide)
+  have h2 : (↑WalU.walStoreUN : CoPset) ## (↑Fs.osShN : CoPset) := by unfold WalU.walStoreUN Fs.osShN; exact ndot_ne_disjoint nroot (by decide)
+  have h3 : (↑WalU.walStoreUN : CoPset) ## (↑dataN : CoPset) := by unfold WalU.walStoreUN dataN; exact ndot_ne_disjoint nroot (by decide)
+  have h4 : (↑WalU.walStoreUN : CoPset) ## (↑(ndot nroot "etcdBackendDb") : CoPset) := by
     unfold WalU.walStoreUN; exact ndot_ne_disjoint nroot (by decide)
-  have h5 : (↑WalU.walStoreUN : CoPset) ## ↑memberUN := by
+  have h5 : (↑WalU.walStoreUN : CoPset) ## (↑memberUN : CoPset) := by
     unfold WalU.walStoreUN memberUN; exact ndot_ne_disjoint nroot (by decide)
   intro q hq
   exact Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2
@@ -180,13 +180,13 @@ theorem m1_walkHyps (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i 
     letI : MemStorReg etcdDistGF := ⟨reg⟩
     exact m1_walkCallees (hG := ⟨G, atCtx L⟩) (h.adv L)
   ex := fun cfg hcfg => WalU.walU_exist_spec
-    (fun L0 => by intros; exact _root_.Perennial.EtcdGrove.walfs.wal.wp_ExistFree walCodec walSrvMr)
+    (fun L0 => by letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L0⟩; intros; exact _root_.Perennial.EtcdGrove.walfs.wal.wp_ExistFree walCodec walSrvMr)
     (memberWalLoc (memberNameD d i)) L hL cfg hcfg.2
   un := fun cfg hcfg => WalU.walU_unsaved_spec
-    (fun L0 => by intros; exact _root_.Perennial.EtcdGrove.walfs.wal.wp_Unsaved walSrvMr walSrvU walSrvU_ok walSrvU_snapCoh wal_decEnvSupply)
+    (fun L0 => by letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L0⟩; intros; exact _root_.Perennial.EtcdGrove.walfs.wal.wp_Unsaved walSrvMr walSrvU walSrvU_ok walSrvU_snapCoh wal_decEnvSupply)
     (memberWalLoc (memberNameD d i)) L hL cfg hcfg.2
   dis := fun cfg hcfg => WalU.walU_discard_spec
-    (fun L0 => by intros; exact _root_.Perennial.EtcdGrove.walfs.wal.wp_Discard walSrvMr)
+    (fun L0 => by letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L0⟩; intros; exact _root_.Perennial.EtcdGrove.walfs.wal.wp_Discard walSrvMr)
     (memberWalLoc (memberNameD d i)) L hL cfg hcfg.2
   cr := fun cfg hcfg => WalU.walU_create_specL h.wWrite h.wRemove (memberWalLoc (memberNameD d i)) L hL cfg hcfg.2
   rm := fun cfg hcfg => dataU.removeBackendDurably.wp_proof (memberDataNU c d bl i) (m1Img c d) _ 0 L cfg hcfg.1.symm
@@ -197,12 +197,16 @@ theorem m1_walkHyps (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i 
     (_root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAll (hG := ⟨G, atCtx L⟩))
   tm := fun cfg hcfg => dataU.touchMember_holds (memberDataNU c d bl i) (m1Img c d) _ 0 L cfg hcfg.1.symm
     (_root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAll (hG := ⟨G, atCtx L⟩))
-  fin := fun cfg _ => dataU.Finalize_holds (memberDataNU c d bl i) (m1Img c d) _ 0 L cfg
+  fin := fun cfg _ => by
+   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+   exact dataU.Finalize_holds (memberDataNU c d bl i) (m1Img c d) _ 0 L cfg
     (bootstrappedCluster.Finalize.wp_proof (hG := ⟨G, atCtx L⟩) membership.RaftCluster.wp_IDO
       membership.RaftCluster.wp_SetID schema.wp_NewMembershipBackend membership.RaftCluster.wp_SetBackendFresh
       membership.RaftCluster.wp_Members membership.wp_ValidateMaxLearnerConfig membership.RaftCluster.wp_IsIDRemoved
       (h.rows L) (h.recF L) membership.RaftCluster.wp_Version bootstrappedCluster.wp_databaseFileMissing)
-  close := dataU.backendClose_holds (memberDataNU c d bl i) (m1Img c d) _ 0 L
+  close := by
+   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+   exact dataU.backendClose_holds (memberDataNU c d bl i) (m1Img c d) _ 0 L
     (bootstrappedBackend.wp_Close (hG := ⟨G, atCtx L⟩))
   snapIs := fun cfg hcfg => dataU.snapIs_holds (memberDataNU c d bl i) (m1Img c d) _ 0 L cfg hcfg.1.symm
   em := skelK_IF_removed _
