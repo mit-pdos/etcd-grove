@@ -31623,6 +31623,11 @@ pass at fork `ffcd2bf`).
     `∃ ci' ciTerm rt', □ CIf (ci', ciTerm) ∗ ⌜σ.commit < ci' ∧ ciTerm ≠ 0 ∧ (σ', Hs') = catchUpRes …⌝`), after
     `PostWA`: A4 refutes the not-ahead arm (where no certificate for the boot index exists) with `CIf m := ⌜m = (i,
     t)⌝` and `σ.commit < i`. Internal A1 shape. Evidence: `/shared/tmp/ps2/s0/4b-round17.md` R17-2.
+  - (run 19, P18-1, coordinator-E #84 7605097202) the entries' well-formedness: `bootRestartG.lensA.hB`'s σr part,
+    the store's `catchUpKB`/`catchUpStore_reopen` and `bootstrapWALFromSnapshot.wp_filesLentA`'s nil post each gain
+    the pure `∀ e ∈ ents, ∃ c, e = walEntW c ∧ ufWire entrySchema c.uf ∧ entSizeOk c` (what `walMid`'s
+    `entsPtsZ … σ'.ents` needs, `walEntsIn_entRZ`; the reopen's `walReadAllOk` gives it). Internal. Evidence:
+    `/shared/tmp/ps2/s0/4b-round18.md` R18-1.
 - **Evidence:** `/shared/tmp/ps2/s0/4b-steps56.md` §3; open points R6-1/R6-2/R6-3 in `/shared/tmp/ps2/s0/4b-round6.md`.
 - **Decision:** steps 5-6 design approved, coordinator-E #84 7599535008 (item 2); internal additions, ledgered as made.
 
@@ -31690,3 +31695,30 @@ pass at fork `ffcd2bf`).
   `c ≥ k`, and `commitIn_termLe` bounds the committed entries' terms by it).
 - **Change:** the two lemmas above (no generated interface to regenerate: `interface/` is gone from `lean`, #8).
 - **Decision:** approved, coordinator-E #84 7604227597 and 7604276452 (P15-1, exact text).
+
+### 2026-12-10 — `Finalize.spec`'s `pooled` binder: a restart's Finalize on the pooled backend (4(b) G1 (ii))
+
+- **Spec:** `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrappedCluster__Finalize.lean`'s
+  `bootstrappedCluster.Finalize.spec` (a proved spec, `bootstrappedCluster.Finalize.wp_proof`). One spec per function
+  (as `ReadAll`'s `hard`, `loadLeaseClaim`'s `inst`, `Watch`'s `tbl`): a first binder `pooled : Bool` and the premise
+  `pooled = true → bw.haveWAL' = true`. No axiom names `Finalize.spec`, directly or as a callee (the run-19 axiom
+  walk, `/shared/tmp/ps2/s0/4b-round19.md` (d)). Recorded before the edit.
+- **Defect:** catch-up's case (B) (the robust core's A4) reads the members buckets through
+  `buildConfStateFromV3store` BEFORE `Finalize`, on the backend's pooled reader slots and the members buckets'
+  permanent `rbNoClaim`, which are made irreversibly (`bootRdToks_split`, `rbClaimToks_noClaim`). `Finalize.spec`'s
+  pre took only the unpooled constructor's post (`newPostKM`: every slot, every claim token), so after the read the
+  core could not call it. Go is fine: `Finalize`'s restart arm needs one reader slot (`Recover`'s) and the members
+  buckets never claimed.
+- **Evidence:** `/shared/tmp/ps2/s0/4b-sweep19.md` G1; the restart arm's steps with the pooled pre, round19 (b).
+- **Change:** at `pooled = false` the pre, post and meaning are today's, and every existing caller passes `false`. At
+  `pooled = true` the pre's backend is `bootNewPoolM d.γB d.P W Pk (bootLeft N) d.be D tg` (the pool, a spare slot,
+  `rdAuth`, `rdStock`, the claim tokens but the members buckets', their `rbNoClaim`) in place of `newPostKM … D tg`,
+  and the post's `bootNewPoolInM … (bootGo.withMemBkts D) tg` (new, BootBackend.lean: `bootNewPoolM` with the tracked
+  buckets idle, `rbOwnIn γ (fun _ => True)`) in place of `bootNewPostIn …`; the rest of the post (the members
+  buckets' `rbNoClaim`, the error or `bootClusterDoneR`) as at `false`. One `wp_proof`, by case on the binder: the
+  restart arm's `true` case takes the spare `rdTok` as `Recover`'s slot and the given `rbNoClaim`. Internal, beside
+  it: `bootBackendPoolM` (Spec/…/bootstrapBackend.lean, `bootNewPoolM` at `bootBackendNewM`'s resources, `rbOwn`),
+  `bootRestartG.walMid`'s two post arms return it, `bootRestartG.walMid_le` pools at its end (new hypothesis
+  `threadBound GF ≤ backend.rdPoolN`, `Hbnd` at its call), the core's tail calls `Finalize` at `true` and reads the
+  conf state by a twin of `bootRestartG.confState_wp` without the pooling.
+- **Decision:** approved, coordinator-E #84 7605433117 ((ii), with no variant spec).
