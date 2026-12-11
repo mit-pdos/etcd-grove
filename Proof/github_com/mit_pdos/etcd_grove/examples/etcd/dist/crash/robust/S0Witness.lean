@@ -440,7 +440,7 @@ theorem s0_compSWAlloc (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF
     iframe Hp2 Hc Hm
   -- (#92 F13 (b)) the arm mark, at a lent custody
   cases hL : Ln L with
-  | none => simp only [compLentVx]; iempintro
+  | none => simp only [compLentVx]; ipureintro; trivial
   | some Lk =>
     simp only [compLentVx]
     rw [hVx L Lk hL]
