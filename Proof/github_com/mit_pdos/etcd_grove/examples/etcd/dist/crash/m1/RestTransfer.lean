@@ -99,8 +99,8 @@ theorem facadeI_restTransfer (hname : (memberNameD d i).length ≤ 200) :
   icases Hw with ⟨%a, Har, Hrep⟩
   iunfold WalU.walAreaRest at Har
   icases Har with ⟨%hp, #Hai, Hak, Hct⟩
-  icases WalU.walAreaFreshAK_facts (sem := sem) (wal_sem := wal_sem) a (memberWalLoc (memberNameD d i)).dir $$ Hak with ⟨%hfa, Hak⟩
-  icases WalU.walAreaFreshAK_rb (sem := sem) (wal_sem := wal_sem) a (memberWalLoc (memberNameD d i)).dir $$ Hak with ⟨%hrb, -⟩
+  icases WalU.walAreaFreshAK_facts a (memberWalLoc (memberNameD d i)).dir $$ Hak with ⟨%hfa, Hak⟩
+  icases WalU.walAreaFreshAK_rb a (memberWalLoc (memberNameD d i)).dir $$ Hak with ⟨%hrb, -⟩
   ihave %hu := WalU.walRestRep_unsaved (sem := sem) (wal_sem := wal_sem) a w $$ Hrep
   -- the machine's roots, from the data directory at rest
   iunfold RestDU at Hd
@@ -114,7 +114,7 @@ theorem facadeI_restTransfer (hname : (memberNameD d i).length ≤ 200) :
     iframe Hai
     ipureintro; exact ⟨hp.1, hp.2, hfa, hrb⟩
   · iintro %W' Hcw
-    ihave Hr := WalU.walRunRep_of_rest (sem := sem) (wal_sem := wal_sem) a w $$ Hrep
+    ihave Hr := WalU.walRunRep_of_rest a w $$ Hrep
     icases Hr with ⟨%i0, %p0, Hr⟩
     imodintro
     iapply WalU.walRunRep_crash (sem := sem) (wal_sem := wal_sem) (atCtx ⟨fl', lctx, nh', gs', th', cr'⟩) a W' i0 p0 (none : WalU.HandV) none w
