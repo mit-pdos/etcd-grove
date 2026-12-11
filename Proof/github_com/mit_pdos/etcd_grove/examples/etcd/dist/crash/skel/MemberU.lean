@@ -199,17 +199,17 @@ and the crashed side:
   `Open`'s handover), the code's token `γc` (deposited with the quarter), raft's part, or `RH` once raft's state is
   handed to raft's durable invariant at `StartNode` (I-R; a restart enters arm `R` with `RH`);
 * crashed: `crashed ∗ token γt` (the crash handler holds `token γt` and takes the arm out, one later credit). -/
-def memberInvU (K : SkelK GF) (RH WH : IProp GF) (cl : Cluster) (id : w64) (γw γd γc γt γa : GName) : IProp GF :=
+def memberInvU (K : SkelK GF) (RH WH RU : IProp GF) (cl : Cluster) (id : w64) (γw γd γc γt γa : GName) : IProp GF :=
   inv memberUN iprop(
     (∃ (w : WalAbs) (d : DA) (C : List K.P.Ent), walAbsU γw (1 : Qp).half w ∗ dataAbsU γd qQ d ∗ K.Clb C ∗
-      ⌜K.armU C w d⌝ ∗ ghostMapAuth γa 1 (∅ : GMap Nat Unit) ∗ memberRaftU cl id) ∨
+      ⌜K.armU C w d⌝ ∗ ghostMapAuth γa 1 (∅ : GMap Nat Unit) ∗ (memberRaftU cl id ∗ RU)) ∨
     (∃ (d : DA) (A : GMap Nat Unit) (C : List K.P.Ent), dataAbsU γd (1 : Qp).half d ∗ ghostMapAuth γa 1 A ∗
       □ (∀ k, ⌜k ∈ A.domList⌝ → snapAvailR γa k) ∗ K.Clb C ∗ ⌜Skel.Model.MOk C (K.αd d) A.domList⌝ ∗ WH ∗
-      token (GF := GF) γc ∗ (memberRaftU cl id ∨ RH)) ∨
+      token (GF := GF) γc ∗ ((memberRaftU cl id ∗ RU) ∨ RH)) ∨
     (crashed (hC := hG.goose_localGS.goose_crashGS) ∗ token (GF := GF) γt))
 
-instance memberInvU_persistent (K : SkelK GF) (RH WH : IProp GF) (cl : Cluster) (id : w64) (γw γd γc γt γa : GName) :
-    Persistent (memberInvU (GF := GF) K RH WH cl id γw γd γc γt γa) := by
+instance memberInvU_persistent (K : SkelK GF) (RH WH RU : IProp GF) (cl : Cluster) (id : w64) (γw γd γc γt γa : GName) :
+    Persistent (memberInvU (GF := GF) K RH WH RU cl id γw γd γc γt γa) := by
   unfold memberInvU; infer_instance
 
 /-- **The boot thread's share before `Create`'s commit** (I-F; `bootstrap.go:75-140`: `Exist`, `Unsaved`,
@@ -267,10 +267,10 @@ the receipt of the created WAL's index-0 snapshot (`wal.go:181`; `IF_createMOk.l
 backend exists: `bootstrapBackend` ran, `dq = openStep _`), and closes arm `R` with the code's quarter, its token and
 the mark deposited; it returns the WAL's half (to the code, for the live representation) and the receipt (which refutes
 arm `U` from then on, `snapAvailR_empty`). An abort closes arm `U` as it was. -/
-theorem memberU_createUpd (K : SkelK GF) (hmk : IF_createMOk.law K) (RH WH : IProp GF)
+theorem memberU_createUpd (K : SkelK GF) (hmk : IF_createMOk.law K) (RH WH RU : IProp GF)
     (cl : Cluster) (id : w64) (γw γd γc γt γa : GName) (md : WalMeta) (dq : DA) (hdb : dq.db ≠ .none)
     (M : CoPset) (hN : (↑memberUN : CoPset) ⊆ M) :
-    ⊢ memberInvU (GF := GF) K RH WH cl id γw γd γc γt γa -∗ bootPreU γd γc dq -∗
+    ⊢ memberInvU (GF := GF) K RH WH RU cl id γw γd γc γt γa -∗ bootPreU γd γc dq -∗
       Fs.osAUncX (L := hG.goose_localGS) (fun w : WalAbs => walAbsU (GF := GF) γw (1 : Qp).half w)
         (fun _ (_ : Unit) => iprop(walAbsU (GF := GF) γw (1 : Qp).half (.made md [] 0) ∗ WH))
         (fun _ _ => iprop(walAbsU (GF := GF) γw (1 : Qp).half (.made md [] 0) ∗ snapAvailR γa 0)) M := by
@@ -343,10 +343,10 @@ at the boot thread's calls). At `removeBackendDurably`'s commit (the directory f
 `d ↦ f d` before `Create`'s commit that keeps arm `U`'s pure part (`hf`). The client's update hands out `dataAbsU ½ d0`:
 the code's quarter, pinned at `d0`, with the invariant's (they agree). The commit splits `dataAbsU ½ (f d0)` back,
 closes arm `U` at `f d0` and returns the code's quarter at `f d0`. -/
-theorem memberU_dataUpd (K : SkelK GF) (RH WH : IProp GF)
+theorem memberU_dataUpd (K : SkelK GF) (RH WH RU : IProp GF)
     (cl : Cluster) (id : w64) (γw γd γc γt γa : GName) (d0 : DA) (f : DA → DA) (hf : IF_step.law K f)
     (M : CoPset) (hN : (↑memberUN : CoPset) ⊆ M) :
-    ⊢ memberInvU (GF := GF) K RH WH cl id γw γd γc γt γa -∗ bootPreU γd γc d0 -∗
+    ⊢ memberInvU (GF := GF) K RH WH RU cl id γw γd γc γt γa -∗ bootPreU γd γc d0 -∗
       Fs.osAUncX (L := hG.goose_localGS) (fun d : DA => dataAbsU (GF := GF) γd (1 : Qp).half d)
         (fun d (_ : Unit) => dataAbsU (GF := GF) γd (1 : Qp).half (f d))
         (fun _ _ => bootPreU (GF := GF) γd γc (f d0)) M := by
@@ -398,24 +398,24 @@ theorem memberU_dataUpd (K : SkelK GF) (RH WH : IProp GF)
 
 /-- **`removeBackendDurably`'s update** (I-F; `bootstrap.go:302-320`, committed at the directory fsync `:314`):
 `memberU_dataUpd` at `DA.removed` (`IF_removed.law`). -/
-theorem memberU_removeUpd (K : SkelK GF) (hem : IF_removed.law K) (RH WH : IProp GF)
+theorem memberU_removeUpd (K : SkelK GF) (hem : IF_removed.law K) (RH WH RU : IProp GF)
     (cl : Cluster) (id : w64) (γw γd γc γt γa : GName) (d0 : DA) (M : CoPset)
     (hN : (↑memberUN : CoPset) ⊆ M) :
-    ⊢ memberInvU (GF := GF) K RH WH cl id γw γd γc γt γa -∗ bootPreU γd γc d0 -∗
+    ⊢ memberInvU (GF := GF) K RH WH RU cl id γw γd γc γt γa -∗ bootPreU γd γc d0 -∗
       Fs.osAUncX (L := hG.goose_localGS) (fun d : DA => dataAbsU (GF := GF) γd (1 : Qp).half d)
         (fun d (_ : Unit) => dataAbsU (GF := GF) γd (1 : Qp).half d.removed)
         (fun _ _ => bootPreU (GF := GF) γd γc d0.removed) M :=
-  memberU_dataUpd K RH WH cl id γw γd γc γt γa d0 DA.removed hem M hN
+  memberU_dataUpd K RH WH RU cl id γw γd γc γt γa d0 DA.removed hem M hN
 
 /-- **`Discard`'s update served from the member invariant** (I-F; `unsaved.go:114`, its first rename; Task 1's F1:
 `none → none` too). The code's quarter pins the data directory at `d0` with no backend and no pending commit
 (developer fact: "`Discard` runs only after `removeBackendDurably` succeeded", `bootstrap.go:91-96`), so the commit
 closes arm `U` at `none` (`IF_discard.law`). Without that quarter the obligation would be on a `d` the client knows
 nothing of. -/
-theorem memberU_discardUpd (K : SkelK GF) (hdi : IF_discard.law K) (RH WH : IProp GF)
+theorem memberU_discardUpd (K : SkelK GF) (hdi : IF_discard.law K) (RH WH RU : IProp GF)
     (cl : Cluster) (id : w64) (γw γd γc γt γa : GName) (d0 : DA) (hd0 : d0.db = .none ∧ d0.pend = .none)
     (M : CoPset) (hN : (↑memberUN : CoPset) ⊆ M) :
-    ⊢ memberInvU (GF := GF) K RH WH cl id γw γd γc γt γa -∗ bootPreU γd γc d0 -∗
+    ⊢ memberInvU (GF := GF) K RH WH RU cl id γw γd γc γt γa -∗ bootPreU γd γc d0 -∗
       Fs.osAUncX (L := hG.goose_localGS) (fun w : WalAbs => walAbsU (GF := GF) γw (1 : Qp).half w)
         (fun _ (_ : Unit) => walAbsU (GF := GF) γw (1 : Qp).half .none)
         (fun _ _ => bootPreU (GF := GF) γd γc d0) M := by
