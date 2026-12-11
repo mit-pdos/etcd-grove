@@ -13,6 +13,12 @@ before the check failed). The pure premises are putget's (`etcd_putget.Main.spec
 bootstrap log, the thread and time-receipt bounds, the server's workload and effect premises,
 gRPC's method sets, `errors.As`'s target, the method-set classes of `*errorString`) and `Run`'s bounds on
 `clients` and `ops`. Stated under the cache package's assumptions, as putget's.
+
+**The member's peer address** (lease 7(b) Phase B (A), 2026-12-11): the member's start bundle holds its peer
+address free, beside its other addresses (`memberStartRes`'s `some peer`), though the program never listens
+there: a single member can forward a lease renewal to itself (`EtcdServer.LeaseRenew` posts to the leader's peer
+URL, its own), so its network's facts (`peerAddrsOk`) must cover its own peer URL, and the start reserves the
+address for the cluster's raft protocol. No other address or condition is added.
 -/
 module
 

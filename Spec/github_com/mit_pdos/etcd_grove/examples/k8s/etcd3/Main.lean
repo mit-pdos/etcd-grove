@@ -17,6 +17,12 @@ gRPC's method sets, `errors.As`'s target, the method-set classes of `*errorStrin
 fact the store asks of the driver's objects (`objTyOk`: `*Obj` is a `runtime.Object` and not a
 `runtime.Unstructured`; `methodSet` is uninterpreted), the one its `errOut` asks of
 `*storage.StorageError` (`storageErrTyOk`: it has `Unwrap`, so no client error is one) and `Run`'s bounds on `clients` and `ops`. Stated under the cache package's assumptions, as putget's.
+
+**The member's peer address** (lease 7(b) Phase B (A), 2026-12-11): the member's start bundle holds its peer
+address free, beside its other addresses (`memberStartRes`'s `some peer`), though the program never listens
+there: a single member can forward a lease renewal to itself (`EtcdServer.LeaseRenew` posts to the leader's peer
+URL, its own), so its network's facts (`peerAddrsOk`) must cover its own peer URL, and the start reserves the
+address for the cluster's raft protocol. No other address or condition is added.
 -/
 module
 

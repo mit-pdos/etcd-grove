@@ -7,6 +7,12 @@ theorem's program since then: its statement has no premise on the member count.
 (`uint.nat k₅`), without its premise on the count's range; the clusters' start bundles are needed only
 when the parameter is in range (`paramsOk`: the bundle is behind `⌜paramsOk k₅⌝ -∗`, since out of range
 the program's addresses may not be distinct and no bundle exists).
+
+**The member's peer address** (lease 7(b) Phase B (A), 2026-12-11): the member's start bundle holds its peer
+address free, beside its other addresses (`memberStartRes`'s `some peer`), though the program never listens
+there: a single member can forward a lease renewal to itself (`EtcdServer.LeaseRenew` posts to the leader's peer
+URL, its own), so its network's facts (`peerAddrsOk`) must cover its own peer URL, and the start reserves the
+address for the cluster's raft protocol. No other address or condition is added.
 -/
 module
 

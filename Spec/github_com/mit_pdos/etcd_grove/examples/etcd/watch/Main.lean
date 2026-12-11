@@ -15,6 +15,12 @@ failed) or `WatchEnded` (`2`: the watch ended before it reported every successfu
 premises are putget's (`etcd_putget.Main.spec`), the thread bound `2 ^ 28` (the server's, since
 J8a-6, 2026-11-01; until then the watchable store's lock's reader limit `2 ^ 29`), and the bounds on `nw` and `nops`; the class premises are
 the client watcher's (`isNewClient_watcher`'s).
+
+**The member's peer address** (lease 7(b) Phase B (A), 2026-12-11): the member's start bundle holds its peer
+address free, beside its other addresses (`memberStartRes`'s `some peer`), though the program never listens
+there: a single member can forward a lease renewal to itself (`EtcdServer.LeaseRenew` posts to the leader's peer
+URL, its own), so its network's facts (`peerAddrsOk`) must cover its own peer URL, and the start reserves the
+address for the cluster's raft protocol. No other address or condition is added.
 -/
 module
 

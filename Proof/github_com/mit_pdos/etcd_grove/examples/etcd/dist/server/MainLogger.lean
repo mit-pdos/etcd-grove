@@ -298,6 +298,13 @@ theorem MainLogger.wp_proof
         isplitr
         · iexact Hpaf
         iexact Hnp
+      -- (lease 7(b) Phase B) every listed peer URL answers the raft protocol, for `NewServer`'s `#Hpao`
+      ihave #Hpao : peerAddrsOk γn $$ []
+      · rw [hγn]
+        iapply peerAddrsOk_of_facts c.net c.γ d
+        isplitr
+        · iexact Hpaf
+        iexact Hnp
       letI : MemStorReg GF := ⟨c.reg idm⟩
       have wpNS : NewServer.specG_dist (GF := GF) (hG := hG) false := wp_NewServer_dist false
       (try wp_auto)
@@ -358,6 +365,8 @@ theorem MainLogger.wp_proof
         isplitl [Hwa]
         · iapply memberCfg_bootRes
           iExactEq Hwa; rfl
+        isplitr
+        · iexact Hpao
         isplitr
         · ipureintro; exact Hsloc
         isplitr
@@ -547,6 +556,13 @@ theorem MainLogger.wp_proof
       isplitr
       · iexact Hpaf
       iexact Hnp
+    -- (lease 7(b) Phase B) every listed peer URL answers the raft protocol, for `NewServer`'s `#Hpao`
+    ihave #Hpao : peerAddrsOk γn $$ []
+    · rw [hγn]
+      iapply peerAddrsOk_of_facts c.net c.γ d
+      isplitr
+      · iexact Hpaf
+      iexact Hnp
     letI : MemStorReg GF := ⟨c.reg idm⟩
     have wpNS : NewServer.specG_dist (GF := GF) (hG := hG) true := wp_NewServer_dist true
     simp only [NewServer.specG_dist, ↓reduceIte] at wpNS
@@ -609,6 +625,8 @@ theorem MainLogger.wp_proof
       isplitl [Hwa]
       · iapply memberCfg_bootRes
         iExactEq Hwa; rfl
+      isplitr
+      · iexact Hpao
       isplitr
       · ipureintro; exact Hsloc
       isplitr

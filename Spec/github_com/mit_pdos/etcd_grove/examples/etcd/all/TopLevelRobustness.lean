@@ -86,6 +86,12 @@ setting as net/http's `init` reads it, from the process's `GODEBUG` and the bina
 one constant, so the same condition on every machine). Under `1`, net/http's `ServeMux` routes by Go
 1.21's rules and redirects with `301` (`notes/axiom-review/http-handlefunc.md`), which the models of
 the members' peer mux (`http.mux_handlerOk_spec`) do not describe.
+
+**restart1's peer address** (lease 7(b) Phase B (A), 2026-12-11): the program's addresses (`etcdProgAddrs`, the
+free-address condition `HAs`) include restart1's peer address `127.0.0.1:23811`, though the program never listens
+there: a single member can forward a lease renewal to itself (`EtcdServer.LeaseRenew` posts to the leader's peer
+URL, its own), so its network's facts (`peerAddrsOk`) must cover its own peer URL, and the start reserves the
+address for the cluster's raft protocol. No other address or condition is added.
 -/
 module
 

@@ -76,7 +76,7 @@ theorem r1Peer_notMem (k₅ : Nat) (hk₅ : k₅ ≤ 1000) :
 theorem etcdAddrs_nodup (k₅ : Nat) (hk₅ : k₅ ≤ 1000) : (etcdAddrs k₅).Nodup := by
   unfold etcdAddrs
   rw [List.nodup_append]
-  refine ⟨etcd_restartN.restartNAddrs_nodup k₅ hk₅, List.nodup_singleton _, ?_⟩
+  refine ⟨etcd_restartN.restartNAddrs_nodup k₅ hk₅, List.nodup_cons.2 ⟨List.not_mem_nil, List.nodup_nil⟩, ?_⟩
   intro a ha b hb e
   rw [List.mem_singleton] at hb
   subst hb; subst e
