@@ -872,9 +872,9 @@ theorem I_comp_lawsPK (Wc : WalA etcdDistGF → GName → GName → GName → GN
     -- (finding 9 (a), coordinator-E #84 7584437000) a not-born member's crash after `newRaftNode` (owner F12 lead, M5)
     (hCL : compCrashLent.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i)
       (compPK (memberClD c d boot) cl walA (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK SW SW'))
-    -- (#92 P10 swap T5) `Start` at every start mode (the component's laws build at any: `newServerR.law`/
-    -- `newServerF.law` at `Pm := True`); the linking module passes `EtcdServer.wp_Start` at `none` and, until
-    -- `wp_StartL` (`StartLentLinked.lean`), its TEMPORARY `hStartL_tmp` at `some _` (`I_comp_lawsPK1`)
+    -- (#92 P10 swap T5; P-HSC 7, E OK 7623167748) `Start` at the start modes `SrvLent.startOk` admits (`newServerR.law`/
+    -- `newServerF.law` at `Pm := SrvLent.startOk`); the linking module passes `EtcdServer.wp_Start` at `none` and
+    -- `EtcdServer.wp_StartL` at `some _` (`I_comp_lawsPK2`)
     (hStart : ∀ (L : GooseLocalGS etcdDistGF) (lent : Option (SrvLent etcdDistGF)),
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; SrvLent.startOk lent →
         EtcdServer.Start.spec (GF := etcdDistGF) lent srvStopLeft) :

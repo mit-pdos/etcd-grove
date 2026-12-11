@@ -1570,9 +1570,9 @@ theorem I_comp_laws (Wc : WalA etcdDistGF → GName → GName → GName → GNam
     (hBF : ∀ L0 : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L0⟩;
       letI : CrashGS etcdDistGF := (atCtx L0).goose_crashGS; raftBootFixC.law (GF := etcdDistGF))
     (hCL : compCrashLent.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i) P)
-    -- (#92 P10 swap T5) `Start` at every start mode (the component's laws build at any: `newServerR.law`/
-    -- `newServerF.law` at `Pm := True`); the linking module passes `EtcdServer.wp_Start` at `none` and, until
-    -- `wp_StartL` (`StartLentLinked.lean`), its TEMPORARY `hStartL_tmp` at `some _` (`I_comp_lawsPK1`)
+    -- (#92 P10 swap T5; P-HSC 7, E OK 7623167748) `Start` at the start modes `SrvLent.startOk` admits (`newServerR.law`/
+    -- `newServerF.law` at `Pm := SrvLent.startOk`); the linking module passes `EtcdServer.wp_Start` at `none` and
+    -- `EtcdServer.wp_StartL` at `some _` (`I_comp_lawsPK2`)
     (hStart : ∀ (L : GooseLocalGS etcdDistGF) (lent : Option (SrvLent etcdDistGF)),
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; SrvLent.startOk lent →
         EtcdServer.Start.spec (GF := etcdDistGF) lent srvStopLeft) :
