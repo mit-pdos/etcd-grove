@@ -87,7 +87,7 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (L : SrvLent GF)
   have hai : uint.Z ai < uint.Z sv.Metadata'.Index' := by omega
   -- (M6b-6) the member's data store `S` (`SrvLentAt`) and its certificate law
   obtain ⟨S, hLAt, hICS⟩ := hLA s γr nid γn.commit0 hMem
-  obtain ⟨hTk, hRm, hloc, hImgEq, hIM, hBk⟩ := hLAt
+  obtain ⟨hTk, hRm, hloc, hImgEq, hIM, hBkL⟩ := hLAt
   simp only [srvSnapOwnL.eq_2, srvSnapResL.eq_2]
   cases hM : E.authMode with
   | any => exact absurd hM hany
@@ -169,7 +169,7 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (L : SrvLent GF)
   -- (P15 (b) (C), (c1)) the backend as the store's current open (`SrvLentAt`'s `Bk` row): code's half of `γco`, which
   -- the live install's durable rename takes (`srvLiveTaken`); the rest persistent, of the old backend
   ihave HBk0 : srvLentBk S d.γB i0 $$ [HBk0]
-  · rw [← hBk]; iexact HBk0
+  · rw [← hBkL]; iexact HBk0
   iunfold srvLentBk at HBk0
   icases HBk0 with ⟨%o0, %gout0, -, -, Hco0⟩
   ihave Hco0 : iprop(∃ o : Robust.DataO, Robust.dataCurOwn S.g o) $$ [Hco0]
@@ -509,7 +509,7 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (L : SrvLent GF)
     iframe Hstopc Hbo Half Hcfdd Hpath Hbf'
     isplitr
     · ipureintro; exact hkb'
-    rw [hTk, hBk]
+    rw [hTk, hBkL]
     iframe HBkN
     iunfold srvLiveTkS
     rw [HddS']
