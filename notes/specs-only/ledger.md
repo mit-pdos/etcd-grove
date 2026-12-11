@@ -25,6 +25,25 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-12-11: the auth model's `delUser` (`Proof/go_etcd_io/etcd/server/v3/auth/Steps.lean`) -- keeps a deleted user's `NoPassword` flag
+
+- **Spec.** `auth.delUser` (the model of `UnsafeDeleteUser`), hence `userDeleteF`'s next state and every statement
+  over the auth fold (`kvFold`'s auth component, `authOwn`'s history). No `Spec/` text changes.
+- **Defect.** `delUser` deletes the user from `users` but leaves it in `noPwUsers`. The model then distinguishes states
+  that Go does not: `[UserAdd n NoPassword=true; UserDelete n]` and `[UserAdd n NoPassword=false; UserDelete n]` give
+  byte-identical backends (same revision, same buckets) but different `AuthState`s, so no function of the bytes (K1's
+  `αd`, crash-dev B8) can equal the fold's state for both. Unobservable in the model (`addUser`/`putUserRec` overwrite the
+  flag on re-add; `UserChangePassword` reads it only at an existing user, `Steps.lean:206`), so a representation
+  artifact.
+- **Evidence.** Go keeps no such state: `NoPassword` is a field of the user record (`authpb.User.Options`), which
+  `UnsafeDeleteUser` deletes from the `authUsers` bucket (`auth/store.go` `UserDelete`, `schema/auth_users.go`
+  `UnsafeDeleteUser`); every later read of it reads the record (`getUser`). Found by kveq B8 (`notes/crash-dev/kveq.md`).
+- **Proposed change.** `delUser st name := { st with users := GMap.delete name st.users, noPwUsers := GMap.delete name
+  st.noPwUsers }`. Proofs mentioning `delUser` re-checked (Fuel, InvAuth, authStore__UserDelete, AuthRealWr, AuthTie,
+  KVAuthShape, SnapAuthRecover).
+- **Decision.** Accepted by the coordinator (zeldovich-proving-3, 2026-12-11), conditional on no TCB fingerprint moving
+  (else to E with the rows).
+
 ## 2026-12-08: the lease package's `leaseMeta` and `lessorTimeMu` (and `lessor.findExpiredLeases.spec`): the per-lease expiry record (lease timing stage B, step 4's lease half, milestone 2d; branch `lease-s4lease/2026-12-08`)
 
 - **Spec.** No statement's text changes but `lease.lessor.findExpiredLeases.spec` (`Spec/.../lease/lessor__findExpiredLeases.lean`),
