@@ -108,6 +108,11 @@ variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
   kept in the cell beside `PreW`/`PreD` until `Start`'s handover drops it; with raft's mark it crashes back to raft's
   initial state (`FreshSpecs.raftCrashPre`: nothing of raft is durable before the first `Ready` is `Save`d,
   `raft.go:276`);
+- `Run L`: the generation's **per-run exclusive parts** for `NewServer` (I-N, I-B; `server.go:328`
+  `idutil.NewGenerator`, a time-seeded generator: request ids unique per generation; `mvcc.New`'s fresh store log): at
+  the cluster's maps, this generation's request-id key's entry, its wait token, its key fact at the store log and the
+  store log's authority (`idWaitTokAt`, `idKeyFactAt`, `monoListAuthOwn`; row G2). Allocated by each generation's boot
+  (`FreshSpecs.runAlloc`, law (2)), never kept across a crash (the start's share's copies are dropped by `first`);
 - `rows L`: the member's kept rows (its directories, fixed functions of `cfg.DataDir`, `server/config/config.go:300-352`;
   its snapshot directory, `:309`; its raft bootstrap facts, I-R, raft `bootstrap.go:77`): persistent, carried by the
   protocol state `ProtoP` at `.fresh` (`FreshSpecs.protoOut`/`protoIn`, `FacadeFresh.lean`). -/
@@ -132,6 +137,7 @@ structure ImgR (GF : BundledGFunctors) where
   PreW : GooseLocalGS GF → GName → IProp GF
   PreD : GooseLocalGS GF → GName → IProp GF
   PreR : GooseLocalGS GF → IProp GF
+  Run : GooseLocalGS GF → IProp GF
   rows : GooseLocalGS GF → IProp GF
 
 variable (R : ImgR GF)
@@ -218,17 +224,22 @@ def codeImg (L : GooseLocalGS GF) : MemberDur → IProp GF
 /-- **The boot program's side at a first start** (I-F, I-R; `bootstrap.go:52-158`, `newRaftNode` → `StartNode`): the
 unborn stores' handles, the member invariant, the boot thread's share at the data's state (`bootPreU`), the handover
 cell with the code's handover token `γh` (for `fresh_handover` at `Start`) and its one-shot StartNode token `γs` (for
-`fresh_startNode`), the armed vacancy (for `StartNode`), a registry, the rows. -/
+`fresh_startNode`), the armed vacancy (for `StartNode`), a registry, the generation's per-run parts (`Run`), the
+rows. -/
 def codeFresh (L : GooseLocalGS GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
   iprop(∃ (γw γd γc γt γa γh γp γl γs γr : GName) (x : CrashNames) (d : DA),
     (R.FW L).isWalStoreU γw ∗ (R.FD L).isDataStoreU γd ∗
     memberInvU R.K (RHf R L γp) (R.WH L γw) R.cl R.id γw γd γc γt γa ∗ bootPreU γd γc d ∗
     freshCell R L γw γd γa γh γp γl γs ∗ token (GF := GF) γh ∗ token (GF := GF) γs ∗
-    nodeVacantA R.cl R.id x ∗ ghostMapAuth γr 1 (∅ : GMap Loc MemStorNamesRec) ∗ R.rows L)
+    nodeVacantA R.cl R.id x ∗ ghostMapAuth γr 1 (∅ : GMap Loc MemStorNamesRec) ∗ R.Run L ∗ R.rows L)
 
-/-- **The boot program's side** (the facade's `code`): at an image, or at a first start. -/
-def codeI (L : GooseLocalGS GF) (ds : MemberDur) : IProp GF := iprop(codeImg R L ds ∨ codeFresh R L)
+/-- **The boot program's side** (the facade's `code`), by the disk's state: at an image the restart's (`codeImg`), at a
+first start `codeFresh` (2026-12-11: by `ds`, so (4) `newServer` at an image never sees a first start's code, nor at
+`.fresh` a restart's). -/
+def codeI (L : GooseLocalGS GF) : MemberDur → IProp GF
+  | .image x => codeImg R L (.image x)
+  | .fresh => codeFresh R L
 
 /-- **The realization** (`robust/Facade.lean`'s `MemberDiskI`; the member's ghost name is unused: the names are
 inside). -/
@@ -514,7 +525,7 @@ theorem imgR_bootImage (hS : R.Specs) (L : GooseLocalGS GF) (x : DiskImage) (E :
   · iapply Hr; ipureintro; exact (hL 0).2 (List.mem_append_right _ (by simp))
   imodintro
   isplitl [HcW HcD HcR]
-  · iunfold codeI; ileft; simp only [codeImg]; iexists γw, γd; iframe HcW HcD HcR
+  · simp only [codeI, codeImg]; iexists γw, γd; iframe HcW HcD HcR
   · iunfold keepI; ileft; iunfold keepImg
     iexists γw, γd, γc, γt, γa, 0, WK, tokW, DS, tokD
     iframe Hm H0 HWK HDS Ht HtW HtD

@@ -228,7 +228,12 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
 * `raftCrashPre` (I-R; raft's `rnDurK_crash_fresh`, `D/crash/MemberFirstFT.lean:41`): after `StartNode` and before
   `Start`, raft's mark and its pre-handover part `PreR` cross a crash to raft's initial state and the vacancy (nothing
   of raft is durable before the first `Ready`'s `Save`, `raft.go:276`, which runs only after `Start`);
-* `ifCrashU`, `ifCrashR` (K1, through the maps): I-F through those crashes.
+* `ifCrashU`, `ifCrashR` (K1, through the maps): I-F through those crashes;
+* `runAlloc` (I-N, I-B; facade finding F3, 2026-12-11; row G2): each generation's boot allocates the generation's
+  per-run exclusive parts (`Run`) from the cluster's facts and the rows (a fresh request-id key at the cluster's maps,
+  inside `idClusterInv`; a fresh store log). `first` does not carry them: the start's share's copies (key 0's entry,
+  `idWaitTokAt`, `newServerStoreFreshA`, the `cok`/`rev`/`reg` maps) are dropped, as no law could give them back after
+  a crash.
 (Until 2026-12-11 a field `rh` turned raft's mark `RH` into `raftState … init` at a crash. It was false for theorem A
 (risk 4: `raftOpen` mints `RH` at a restart's state), and is gone: a crash before the handover refutes the mark (`RHf`),
 one after it goes through `protoCrash` like a restart's.) -/
@@ -291,6 +296,11 @@ structure FreshSpecs (R : ImgR etcdDistGF) (c : ClusterNames) (d : Deployment) (
         R.RestW L' (.made md [] 0) ∗ R.RestD L' d')
   ifCrashU : IF_crashU.law R.K
   ifCrashR : IF_crashR.law R.K
+  runAlloc : ∀ (L : GooseLocalGS etcdDistGF),
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩;
+    (⊢ etcdstart.clusterFacts (memberClD c d bl).γ (memberClD c d bl).γk (memberClD c d bl).issued
+        (memberClD c d bl).cnt (memberClD c d bl).wn (memberClD c d bl).fs (memberClD c d bl).gen -∗
+      R.rows L ={⊤ \ ↑Robust.memberRobustN}=∗ R.Run L)
 
 end hyps
 
@@ -342,6 +352,7 @@ theorem imgR_bootFresh (h : FreshSpecs R c d bl i) (L : GooseLocalGS etcdDistGF)
     icases Hok with ⟨Hc, -⟩
     iexact Hc
   imod h.protoOut L (⊤ \ ↑Robust.memberRobustN) $$ Hp with ⟨Hrs, Hvac, ⟨%γr, Hreg⟩, #Hrows⟩
+  imod h.runAlloc L $$ Hcf Hrows with Hrun
   imod h.alloc L w dd (⊤ \ ↑Robust.memberRobustN) $$ HRw HRd
     with ⟨%γw, %γd, Hwa, Hws, Hwi, Hda, Hds, Hdi, HPw, HPd⟩
   icases (dataAbsU_half_quarters γd dd).1 $$ Hda with ⟨Hd1, Hd2⟩
@@ -361,10 +372,10 @@ theorem imgR_bootFresh (h : FreshSpecs R c d bl i) (L : GooseLocalGS etcdDistGF)
   · iunfold memberRaftU; iframe Hrs; iexists x; iexact Htok
   imodintro
   iframe Hnc
-  isplitl [Hws Hds Hd2 Hc HvA Hreg Hth Hts]
-  · iunfold codeI; iright; iunfold codeFresh
+  isplitl [Hws Hds Hd2 Hc HvA Hreg Hth Hts Hrun]
+  · simp only [codeI]; iunfold codeFresh
     iexists γw, γd, γc, γt, γa, γh, γp, γl, γs, γr, x, dd
-    iframe Hws Hds Hmi HvA Hreg Hrows Hcell Hth Hts
+    iframe Hws Hds Hmi HvA Hreg Hrows Hcell Hth Hts Hrun
     iunfold bootPreU; iframe Hd2 Hc
   · iunfold keepI; iright; iunfold keepFresh
     iexists γw, γd, γc, γt, γa, γh, γp, γl, γs

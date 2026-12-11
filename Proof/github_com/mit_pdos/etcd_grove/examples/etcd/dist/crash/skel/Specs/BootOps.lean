@@ -241,7 +241,7 @@ cfg.SnapDir())`): the store's snapshotter handle gives `isSnapshotter` at the me
 `NewServer`'s later code, `snap.Snapshotter`'s methods, need), and is kept. -/
 abbrev dataU.snapIs.law (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
   ∀ (γd : GName) (ss : Loc),
-  ⊢ D.snapU γd ss -∗ D.snapU γd ss ∗ snap.isSnapshotter ss (config.snapDirOf cfg.DataDir')
+  ⊢ D.snapU γd ss -∗ □ snap.isSnapshotter ss (config.snapDirOf cfg.DataDir') ∗ D.snapU γd ss
 
 end specs
 
