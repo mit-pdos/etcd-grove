@@ -195,7 +195,7 @@ Code's half of the claim is in the record's path row (`bootPathRow`'s `bPathQ �
 def dataRunC (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) (J i0 : Fs.Ino) (γo : GName) :
     IProp GF :=
   iprop(isDataStore c cl g γt ∗ dataBorn c.γf ∗ ghostVar g.γa (1 : Qp).half d ∗ dataView g (.run true, J, i0) ∗
-    dataPinK g.γpk (γo, i0, g.o))
+    dataPinK g.γpk (γo, i0, g.o) ∗ dataCurOwn g g.o)
 
 /-- **What the path law leaves beside the path row, the kept open** (CORE's `bootPathLaw`'s `Qk` at the first open):
 the witness of the open in flight and the open's commit invariant as the registry's handle (`bkHandle`, from
@@ -380,7 +380,7 @@ is known to be `(.ropen γo g.o, J, i0)`. -/
 theorem dataBody_ropen_run (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (J i0 : Ino) (γo : GName) :
     dataBodyAt c cl g d (.ropen γo g.o) ∗ iprop(dataPinK g.γpk (γo, i0, g.o) ∗ £ 1) ⊢
       ∃ v0 : DataView, dataView g v0 ∗ (⌜v0 = (DataPh.ropen γo g.o, J, i0)⌝ -∗ dataView g (DataPh.run true, J, i0) -∗
-        dataBodyAt c cl g d (DataPh.run true, J, i0).1 ∗ iprop(True)) := by
+        dataBodyAt c cl g d (DataPh.run true, J, i0).1 ∗ dataCurOwn g g.o) := by
   simp only [dataBodyAt]
   iintro ⟨⟨%jd, %J', %i1, %Dl, %Dc, %x, %htie, Hborn, Hx, Hsp, Hdn, Hbk, Hγ, Hsn, Hlv⟩, #Hpin, Hlc⟩
   iunfold dataDbNameV at Hdn
@@ -392,10 +392,15 @@ theorem dataBody_ropen_run (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs
   iintro %he Hv
   simp only [Prod.mk.injEq] at he
   obtain ⟨-, rfl, rfl⟩ := he
-  isplitl; rotate_left; · itrivial
+  -- (P15 (b) (C)) the whole `γco` at the open split: code's half `dataCurOwn g g.o`
+  icases Hlv with ⟨Hlv, Hco⟩
+  icases (ghostVar_split_half g.γco (1 : Qp) g.o).1 $$ Hco with ⟨Hc1, Hc2⟩
+  isplitr [Hc2]; rotate_left; · iunfold dataCurOwn; iexact Hc2
+  ihave Hc1 : iprop(dataCoRun g true g.o) $$ [Hc1]
+  · iunfold dataCoRun; iframe Hc1; ileft; ipureintro; rfl
   iexists jd, J', i1, Dl, Dc, x, g.o
-  isplitr; · ipureintro; exact htie
-  iframe Hborn Hx Hsp Hγ Hsn Hlv
+  isplitr; · ipureintro; exact ⟨htie.1, htie.2.1, fun _ => htie.2.2.1, fun _ => htie.2.2.2.1, htie.2.2.2.2⟩
+  iframe Hborn Hx Hsp Hγ Hsn Hlv Hc1
   isplitl [Hdn Hv]
   · iunfold dataDbNameV; iframe Hdn Hv
   simp only [dataBkRun, ↓reduceIte]
@@ -918,12 +923,19 @@ theorem dataOpenGlueG (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
       · inext; iunfold dataHB; iframe Hps Hpr Hpk
       imod dataView_update g _ _ (DataPh.ropen γo g.o, J, i0) $$ Hvw Hv with ⟨Hvw, Hv⟩
       icases (h34 h').1 $$ Hn with ⟨Hn2, Hq⟩
-      imod Hclose $$ [Hw Hx Hsp Hn2 Hv Ht Hl2 Hl3 Hγ Hsn Hlv] with -
+      -- (P15 (b) (C)) `run false`'s two halves of `γco` joined: `ropen` holds it whole at the open
+      icases Hlv with ⟨Hlv, Hco⟩
+      iunfold dataCoRun at Hco
+      icases Hco with ⟨Hc1, (%hf | Hc2)⟩
+      · cases hf
+      imod Hclose $$ [Hw Hx Hsp Hn2 Hv Ht Hl2 Hl3 Hγ Hsn Hlv Hc1 Hc2] with -
       · inext; ileft; iunfold dataRep; iexists d; iframe Hw; iexists (DataPh.ropen γo g.o)
         isimp only [dataBodyAt]
         iexists jd, J, i0, Dc, Dc, x
-        isplitr; · ipureintro; exact htie
-        iframe Hborn Hx Hsp Hγ Hsn Hlv
+        isplitr; · ipureintro; exact ⟨htie.1, htie.2.1, htie.2.2.1 trivial, htie.2.2.2.1 trivial, htie.2.2.2.2⟩
+        ihave Hco := (ghostVar_split_half g.γco (1 : Qp) g.o).2 $$ [Hc1 Hc2]
+        · iframe Hc1 Hc2
+        iframe Hborn Hx Hsp Hγ Hsn Hlv Hco
         isplitl [Hn2 Hv]
         · iunfold dataDbNameV; iunfold dataDbName
           iframe Hv
@@ -1214,7 +1226,9 @@ theorem dataRen_done (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d :
   subst hh
   imod ghostVar_update_halves (dataRecD d Ds') g.γa _ _ $$ Ha Hw with ⟨Ha, Hw⟩
   imod dataView_update g _ _ (DataPh.run false, J, is) $$ Hv Hv2 with ⟨Hv, Hv2⟩
-  icases Hdb with ⟨Hdb, %w, Hdt, Hlv⟩
+  icases Hdb with ⟨⟨Hdb, %w, Hdt, Hlv⟩, Hco⟩
+  -- (P15 (b) (C)) `run false`'s `γco` at the open, from the body's whole
+  imod dataCoRun_false g g.o $$ Hco with Hco
   imod ghostVar_update (Ds', Ds') g.γdb (Ka, Kb) $$ Hdb with Hdb
   -- (Option U) the recovery's rename (`j = b`) keeps the floor; the revival's frees the take token with its ticket
   ihave Hro : iprop(|==> ((∃ x' : Nat, ⌜x' ≤ cl.idx Ds'⌝ ∗ dataFloorT c cl g x' noRec) ∗ dataRevOut g b j)) $$ [Hx Hri]
@@ -1237,13 +1251,13 @@ theorem dataRen_done (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d :
   ihave HK := dataKB_intro g.o cl x' Ds' hx' $$ [Hdb HK Hd2]
   · iframe Hdb HK Hd2
   ihave Hfs := bbolt.fileHoldsMDurC_S $$ Hfs
-  imod Hclose $$ [Hw Hx Hsp Hn0 Hv2 Hfs HK Hd1 Hsn Hlv] with -
+  imod Hclose $$ [Hw Hx Hsp Hn0 Hv2 Hfs HK Hd1 Hsn Hlv Hco] with -
   · inext; ileft; iunfold dataRep; iexists (dataRecD d Ds'); iframe Hw; iexists (DataPh.run false)
     isimp only [dataBodyAt]
     iexists jd, J, is, Ds', Ds', x', g.o
     isplitr
     · ipureintro
-      refine ⟨⟨?_, Or.inl ⟨?_, rfl⟩⟩, hR, hx', hx', hl2, hl2⟩ <;> simp [dataRecD_eq]
+      refine ⟨⟨?_, Or.inl ⟨?_, rfl⟩⟩, hR, fun _ => hx', fun _ => hx', hl2, hl2⟩ <;> simp [dataRecD_eq]
     iframe Hborn Hx Hsp
     isplitl [Hn0 Hv2]
     · iunfold dataDbNameV; iunfold dataDbName
@@ -1257,7 +1271,7 @@ theorem dataRen_done (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d :
       iframe Hfs
       ileft
       iframe HK Hsh
-    iframe Hd1 Hlv
+    iframe Hd1 Hlv Hco
     iexact Hsn
   imodintro
   iframe Hnc Ha Hv Hq Hro
@@ -1450,6 +1464,7 @@ theorem dataRen_step (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : 
       ihave #Hsync := cmtInvKc_sync γB P0 W0 Pk0 i0 (dataKB g.o cl) (dataICw g.o IC0) (dataOutw g.o Out0) gic0 gout0 γo $$ Hci
       iunfold kbSyncI at Hsync
       imod Hsync $$ %Dl' %Dn' HK with ⟨HK, -⟩
+      icases Hlv with ⟨Hlv, Hco⟩
       icases dataKB_live g.o cl Dn' Dn' $$ [$Hlv $HK] with ⟨Hlv, Hg, HK, HT⟩
       iunfold dataKBTie at HT
       icases HT with ⟨%w, Hdt, %hw⟩
@@ -1477,7 +1492,7 @@ theorem dataRen_step (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : 
       ihave Hx := dataFloorT_mono c cl g x noRec
         (dataRenRec c cl g j is Ds x' (renFileEnt J bs J go!"db" is h0 s))
         (fun _ _ => by unfold noRec; iintro H; iexfalso; iexact H) $$ Hx
-      imod Hclose $$ [Hw Hx Hsp Hn0 Hv2 Hfd Hfs HK Hsn Hdb Hdt Hlv] with -
+      imod Hclose $$ [Hw Hx Hsp Hn0 Hv2 Hfd Hfs HK Hsn Hdb Hdt Hlv Hco] with -
       · inext; ileft; iunfold dataRep; iexists (dataRenPend { d with db := some Dn' } Ds); iframe Hw
         iexists (DataPh.ren j)
         isimp only [dataBodyAt]
@@ -1498,9 +1513,9 @@ theorem dataRen_step (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : 
           ipureintro; exact ⟨rfl, hcd, hwd⟩
         isplitl [Hsn]
         · iexact Hsn
-        iframe Hdb
-        iexists (x, Dc)
-        iframe Hdt Hlv
+        isplitr [Hco]
+        · iframe Hdb; iexists (x, Dc); iframe Hdt Hlv
+        iunfold dataCoW; iexists g.o; iexact Hco
       imodintro
       iframe Hlog H1 H2
       iintro -
@@ -1734,6 +1749,7 @@ theorem dataRen_stepL (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
       ihave #Hsync := cmtInvKc_sync γB P0 W0 Pk0 i0 (dataKB g.o cl) (dataICw g.o IC0) (dataOutw g.o Out0) gic0 gout0 γo $$ Hci
       iunfold kbSyncI at Hsync
       imod Hsync $$ %Dl' %Dn' HK with ⟨HK, -⟩
+      icases Hlv with ⟨Hlv, Hco⟩
       icases dataKB_live g.o cl Dn' Dn' $$ [$Hlv $HK] with ⟨Hlv, Hg, HK, HT⟩
       iunfold dataKBTie at HT
       icases HT with ⟨%w, Hdt, %hw⟩
@@ -1769,7 +1785,7 @@ theorem dataRen_stepL (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
         iexists bs, h
         isplitr; · ipureintro; exact ⟨hpb.1, hpb.2.1, hpb.2.2, hws⟩
         iframe Hpth Hsn1 Hcb Himg
-      imod Hclose $$ [Hw Hx Hsp Hn0 Hv2 Hfd Hfs HK Hsn Hdb Hdt Hlv] with -
+      imod Hclose $$ [Hw Hx Hsp Hn0 Hv2 Hfd Hfs HK Hsn Hdb Hdt Hlv Hco] with -
       · inext; ileft; iunfold dataRep; iexists (dataRenPend { d with db := some Dn' } Ds); iframe Hw
         iexists (DataPh.ren j)
         isimp only [dataBodyAt]
@@ -1790,9 +1806,9 @@ theorem dataRen_stepL (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
           ipureintro; exact ⟨rfl, hcd, hwd⟩
         isplitl [Hsn]
         · iexact Hsn
-        iframe Hdb
-        iexists (x, Dc)
-        iframe Hdt Hlv
+        isplitr [Hco]
+        · iframe Hdb; iexists (x, Dc); iframe Hdt Hlv
+        iunfold dataCoW; iexists g.o; iexact Hco
       imodintro
       iframe Hlog H1 H2
       iintro -
@@ -2085,13 +2101,13 @@ theorem dataPostRun (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : 
   imod dataPin_addPk c cl g (γo, i0, g.o) $$ Hl1 HH Hbk with #Hpin
   -- (D9b) the record's token is the body's: the view `(.ropen γo, J, i0)` names it
   imod dataStore_viewStep c cl g γt d (DataPh.ropen γo g.o, J, i0) (DataPh.run true, J, i0)
-    iprop(dataPinK g.γpk (γo, i0, g.o) ∗ £ 1) iprop(True)
-    (dataBody_ropen_run c cl g d J i0 γo) $$ Hs Hv Ha [Hl2] Hnc with ⟨Hnc, Hv, Ha, -⟩
+    iprop(dataPinK g.γpk (γo, i0, g.o) ∗ £ 1) (dataCurOwn g g.o)
+    (dataBody_ropen_run c cl g d J i0 γo) $$ Hs Hv Ha [Hl2] Hnc with ⟨Hnc, Hv, Ha, Hco⟩
   · iframe Hpin Hl2
   imodintro
   iframe Hnc
   iunfold dataRunC
-  iframe Hs Hborn Ha Hv Hpin
+  iframe Hs Hborn Ha Hv Hpin Hco
 
 /-- The recovered arm's post: `dataPostRun` at the renamed inode. -/
 theorem dataPostRec (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) (γo1 : GName) (j : w64) :

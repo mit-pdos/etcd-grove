@@ -264,8 +264,8 @@ theorem dataBootF (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : DataAb
   imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := Unit) with ⟨%γlt, Hlt⟩
   -- (#92 D28 (1) C5, C6 (b2)) the unkeyed mark, unshot with the first start's unkeyed payload (`dataKBLeftU`)
   imod dghostVar_alloc (GF := GF) false with ⟨%γuk, Huk⟩
-  -- (P15 (b) (C), E 7617400540) the generation's current open, at the first open (its place in the body: next commit)
-  imod ghostVar_alloc (GF := GF) (⟨γdb, γdt, γrt⟩ : DataO) with ⟨%γco, -⟩
+  -- (P15 (b) (C), E 7617400540) the generation's current open, whole in the body before the birth (`dataCoW`)
+  imod ghostVar_alloc (GF := GF) (⟨γdb, γdt, γrt⟩ : DataO) with ⟨%γco, Hco⟩
   let g : DataG := ⟨γps, γpr, γpk, γk, γdb, γa, γv, γdr, γbn, γpn, γwt, γtk, γfo, γdt, γrt, γlt, γuk, γco⟩
   -- the handles' registry: the snapshot directory's pin unset, the registries empty
   imod inv_alloc dataHN E (dataHB c cl g) $$ [Hps2 Hpr Hpk] with #Hreg
@@ -282,7 +282,7 @@ theorem dataBootF (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : DataAb
       iapply BigSepM.bigSepM_empty.2; iempintro
   -- the store, at `first`
   imod inv_alloc dataN E iprop(dataRep c cl g ∨ (crashed (hC := (atCtxD L).goose_crashGS) ∗ token γt))
-    $$ [Ha1 Hf0 HKL Hwt Huk Hx Htk1 Htk2 Hlt Hcd Hsub Hlb Hdr1 Hk1 Hv1 Hps1 Hdb Hdt Hrt] with #Hst
+    $$ [Ha1 Hf0 HKL Hwt Huk Hx Htk1 Htk2 Hlt Hcd Hsub Hlb Hdr1 Hk1 Hv1 Hps1 Hdb Hdt Hrt Hco] with #Hst
   · inext
     ileft
     iunfold dataRep
@@ -331,7 +331,8 @@ theorem dataBootF (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : DataAb
     iframe Hdb
     iexists ((0, (∅ : backend.Data)) : Nat × backend.Data)
     iframe Hdt
-    iunfold dataLive; iexact Hrt
+    isplitl [Hrt]; · iunfold dataLive; iexact Hrt
+    iunfold dataCoW; iexists _; iexact Hco
   ihave Hauth : iprop(ghostMapAuth c.γd 1 (∅ : GMap w64 Unit) ∨ ∃ γk : GName, dataPin g.γps γk) $$ [Hauth]
   · ileft; iexact Hauth
   imodintro
@@ -605,8 +606,8 @@ theorem dataBootF_snapLeft (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d
   imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := Unit) with ⟨%γlt, Hlt⟩
   -- (#92 D28 (1) C5, C6 (b2)) the unkeyed mark, unshot with the first start's unkeyed payload (`dataKBLeftU`)
   imod dghostVar_alloc (GF := GF) false with ⟨%γuk, Huk⟩
-  -- (P15 (b) (C), E 7617400540) the generation's current open, at the first open (its place in the body: next commit)
-  imod ghostVar_alloc (GF := GF) (⟨γdb, γdt, γrt⟩ : DataO) with ⟨%γco, -⟩
+  -- (P15 (b) (C), E 7617400540) the generation's current open, whole in the body before the birth (`dataCoW`)
+  imod ghostVar_alloc (GF := GF) (⟨γdb, γdt, γrt⟩ : DataO) with ⟨%γco, Hco⟩
   let g : DataG := ⟨γps, γpr, γpk, γk, γdb, γa, γv, γdr, γbn, γpn, γwt, γtk, γfo, γdt, γrt, γlt, γuk, γco⟩
   -- (arm 3, D6 d26b 2026-12-11) the snapshot directory's invariant, allocated from the idle's raw directory (its
   -- certified leftovers and the map's authority inside), and the pin set at its token
@@ -636,7 +637,7 @@ theorem dataBootF_snapLeft (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d
       iapply BigSepM.bigSepM_empty.2; iempintro
   -- the store, at `first`, at the made row
   imod inv_alloc dataN E iprop(dataRep c cl g ∨ (crashed (hC := (atCtxD L).goose_crashGS) ∗ token γt))
-    $$ [Ha1 Hf0 HKL Hwt Huk Hx Htk1 Htk2 Hlt Hkf Htk0 Hdr1 Hk1 Hv1 Hdb Hdt Hrt Hcd1 Hcm1 Hq1 Hq2 Hdb1] with #Hst
+    $$ [Ha1 Hf0 HKL Hwt Huk Hx Htk1 Htk2 Hlt Hkf Htk0 Hdr1 Hk1 Hv1 Hdb Hdt Hrt Hco Hcd1 Hcm1 Hq1 Hq2 Hdb1] with #Hst
   · inext
     ileft
     iunfold dataRep
@@ -737,7 +738,8 @@ theorem dataBootF_snapLeft (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d
     iframe Hdb
     iexists ((0, (∅ : backend.Data)) : Nat × backend.Data)
     iframe Hdt
-    iunfold dataLive; iexact Hrt
+    isplitl [Hrt]; · iunfold dataLive; iexact Hrt
+    iunfold dataCoW; iexists _; iexact Hco
   ihave Hauth : iprop(ghostMapAuth c.γd 1 (∅ : GMap w64 Unit) ∨ ∃ γk : GName, dataPin g.γps γk) $$ []
   · iright; iexists γk0; iunfold dataPin; iexact Hpin
   imodintro
