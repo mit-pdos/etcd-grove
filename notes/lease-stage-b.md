@@ -3723,3 +3723,38 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   `xS3`). The pass-throughs of the guarded record stay pg44's: `promote_finishQ`, `Promote.spec`, `lessorOk`,
   `lessorOk_of_lessorInv`, `leasePromote.spec`, `ApplyLeasePrimary` (drops it). The first consumer stays S9's.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` in the tree.
+
+## pg50 (2026-12-11, promise ghost session 50: S8b step 3 stopped before any Lean edit; three gaps, ledger pg50)
+
+- **Read:** pg49's "Left", the ledger's pg46 (A) (approved #84 7604536531), #84 7597332174, the step-3 specs and proofs
+  (`EtcdServer__waitLeaseAckWindow`, `EtcdServer__leaseRenewAsPrimary`), `promiseOkK_renew`/`promiseK_mint`
+  (`LeaseTimeGhost.lean`), `ttlK` (`LeaseTimeInv.lean:119`), the server's pins (`InvApplier.lean:705`).
+- **Stopped (ledger "2026-12-11 pg50 (S8b)", decision pending):**
+  1. `leaseRenewAsPrimary`'s approved post needs `ttlK γr.kv id ttl` (through `promiseOkK_renew`'s (F)), and nothing in
+     the tree produces a `ttlK`: `Renew`'s post gives `x.t = sint.Z ttl` (the lessor's `l.ttl`), the pins give
+     `id ∈ (kvLeases γk P).ids`, not `ttl = grantTTL mt tr`. Design decision for E (route (A): a lessor-ghost TTL record
+     returned by `Renew` and the pins `srvWp`/`srvWg` carrying the committed TTL; route (B): a server-side law).
+  2. For `k = 2` (a lease granted after its epoch began) `Renew`'s `lessorWv` is the `Wg` pin, `True` until S8c+5e
+     (`srvWlg`): the mint belongs after 5e. No text; an order.
+  3. `waitLeaseAckWindow`'s approved post needs a reading with real time at `time.Since`; Perennial's `time.Since.spec`
+     has none. Proposal: `time.Since.atomicSpec` (`Spec/time/SinceAtomic.lean`, the mirror of `time.Until.atomicSpec`,
+     proved, linked in `ClockAtomicLinked.lean`; exact text in the ledger). The `D` tie (`config.leaseD` to
+     `γr.kv.lt.D`) is `lease.minTTLCfg_D` (`LeaseCfgApi.lean`), the drift bound `Clock.readingDrift` against
+     `xAnchorAt`, `LeaseLocalAckWindow.spec`'s `δ(1+ρ) ≤ D(1−ρ)`; `srvLeaseConf_wp_load`'s post must return
+     `confPtrOk`'s guarded conjunct (eliminate the wand inside the invariant, keep a copy).
+- **Not done:** no Lean file changed; `leaseRenewAsPrimary` still calls `Renew` with `none`/`0`; `LeaseRenew`,
+  `LeaseHandler` unchanged (`LeaseHandler` passes `none` once the spec takes `oτ0`; `leasehttp.RenewHTTP.spec`, an
+  axiom, is untouched and stays so in S8, design §2.3).
+- **Next (once E rules):** (3) first, it is independent: `SinceAtomic` spec/proof/link, then `waitLeaseAckWindow.spec`
+  (pg46 (A)'s text) and its proof. Then (1)'s route, then `leaseRenewAsPrimary` (with `oτ0`, `c := uint.nat claim`'s
+  epoch, `ε` as the w64 `kvClaim γk P` of `srvWp`'s prefix), `LeaseRenew` (`oτ0`), `LeaseHandler` (`none`), after or
+  with S8c+5e for `k = 2`.
+- **S8c (with 5e) needs next:** the `gs`/`go` names and authorities in `kvInv`'s body, the grant commit's
+  stamp/registration/mint/token (`register_mint`, `promiseOkK_grant`, `promiseK_mint`), `LeaseGrant.spec`'s
+  approved text (§2.4), `grantedOnce` re-pointed (§2.2), pg22's texts 1-4 (§3), and `srvWPins`' `Wg` pin real
+  (`srvWlg γk := if revocable then srvWg γk else True`): which also unblocks gap 2 above. `expiryEvK_of_commit` (pg47)
+  is 5e's commit arm's.
+- **¬leasesNoExpiry consumers** (for E's statement packet): still none. pg50 adds none. The pass-throughs of the
+  guarded record stay pg44's: `promote_finishQ`, `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`,
+  `leasePromote.spec`, `ApplyLeasePrimary` (drops it). The first consumer stays S9's.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` in the tree.

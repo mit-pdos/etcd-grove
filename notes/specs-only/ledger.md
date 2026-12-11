@@ -35665,3 +35665,59 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   miss. The client laws (hypotheses) state promises in the same vocabulary.
 - **Status:** applied pg47.
 - **Decision:** the 2026-12-08 entries' change, approved (#84 7597332174, the design's S8a row); applied.
+
+## 2026-12-11 pg50 (S8b): step 3's approved texts need a TTL fact nothing produces, 5e's `Wg` pin, and a clock read at `time.Since` (stopped)
+
+- **Spec:** S8b step 3 (design `notes/lease-promise-ghost-s78.md` §2.3; texts pg46 (A), approved #84 7604536531):
+  `EtcdServer.waitLeaseAckWindow.spec`, `EtcdServer.leaseRenewAsPrimary.spec`, and their callers `LeaseRenew`,
+  `LeaseHandler`. Fpwalk 0 (§2.5); not a `TopLevelRobustness` statement, `Link` hypothesis or axiom text. SpecPlan: no
+  counterpart.
+- **Defect (found before any Lean edit of step 3):**
+  1. **`ttlK` has no producer.** `leaseRenewAsPrimary`'s nil arm (`∃ e, validUntilUnderK γr.kv id e (promiseUntilK
+     τ0 ttl)`) is minted by `promiseK_mint` from `promiseOkK γr.kv id ε (promiseUntilK τ0 ttl)` (`promiseOkK_renew`,
+     `LeaseTimeGhost.lean:586`), whose (F) needs `ttlK γr.kv id ttl` (`LeaseTimeInv.lean:119`: a committed prefix `P`
+     with `(id, tr) ∈ kvLeases γk P ∧ ttl = lease.grantTTL γk.lt.mt tr`). Nothing in the tree produces a `ttlK` (grep:
+     its only uses are `promiseOkK`, `promiseOkK_renew`, `promiseOkK_grant`). `Renew`'s approved post gives only
+     `x.t = sint.Z ttl` (the lessor's `l.ttl`), and the pins give `id ∈ (kvLeases γk P).ids` (`srvWp`, `srvWg`,
+     `srvW`), not the request TTL `tr` of `id`'s grant nor that the lessor's `l.ttl` is `grantTTL mt tr`. The design's
+     "`ttlK` from the prefix" (§2.3) does not hold: the prefix has `tr`, not the tie to `ttl`.
+  2. **`Wg` is trivial until 5e.** `Renew`'s mint's `lessorWv γl k [id] ε` has `k = 1` (`.promote`, `Wp`) or `k = 2`
+     (`.grant`, `Wg`) (pg48/pg49: the segment's first entry). The server pins `Wg` to `True` (`srvWPins`,
+     `InvApplier.lean:705`; pg23's ruling (a), "`Wg` trivial until S8"), so for a lease granted after its epoch began
+     (`k = 2`) there is no `eo` record and no prefix: no `promiseWitK`, no promise. The real pin (`srvWlg`, design §3
+     text 4) is S8c+5e's.
+  3. **`waitLeaseAckWindow` needs a real-time reading at `time.Since`.** Its post's `τ0 ≤ τc + D/(1+ρ)` comes from a
+     reading at real time `τ' ≥ τ0` (after the entry's `reachedBy τ0`) within `δ` of the confirmation's anchor
+     (`xAnchorAt c.at' τc`), by `Clock.readingDrift`. The proof calls Perennial's `time.wp_Since` (`time.Since.spec`),
+     whose post has only `machineClockLb mono`: no `Clock.bootReading (mono, τ')`, no `realTimeLb τ'`. The tree has
+     the atomic form for `time.Until` (`Spec/time/UntilAtomic.lean`, ledger r51) but not for `Since`.
+- **Proposed change (for E):**
+  - (3) A proved helper spec, the mirror of `time.Until.atomicSpec`, in a new `Spec/time/SinceAtomic.lean`:
+    ```lean
+    /-- **`time.Since(t)`, a clock read** (Perennial's `time.Since.spec` with the read's atomic update, as
+    `time.Until.atomicSpec`): one read (`runtimeNano()` for a `t` with a monotonic reading, `Now()` otherwise). -/
+    abbrev time.Since.atomicSpec : Prop :=
+      ∀ (r : w64) (t : time.Time) (Q : Nat → w64 → IProp GF),
+      {{ isPkgInit (PROP := IProp GF) pkg_id.time ∗ machineClockLb r ∗ readAU r Q }}
+        (App (Val (@! time.Since)) (Val #t))
+      {{ (d : w64), RET #d;
+          ∃ (mono s : w64) (τ' : Nat), Q τ' mono ∗ machineClockLb mono ∗
+            ⌜sint.Z r ≤ sint.Z mono⌝ ∗ globalAddr time.startNano ↦□ s ∗
+            ⌜t.hasMono = true → d = time.subMonoOf (time.nanoOf mono - s) t.ext'⌝ }}
+    ```
+    proved in `Proof/time/SinceAtomic.lean` as `Until`'s (`runtimeIsBubbled`, `runtimeNano.atomicSpec`, `subMono`,
+    `Now.atomicSpec`, `Time.Sub`), linked as `time.Since.wp_atomic` in `Proof/time/ClockAtomicLinked.lean`;
+    `waitLeaseAckWindow.wp_proof` takes it as a callee (the server `Link` passes `time.Since.wp_atomic`). No axiom.
+  - (2) **Order, no text:** `leaseRenewAsPrimary`'s mint after S8c+5e (the real `Wg` pin), not in S8b.
+  - (1) **A design decision, recommended route (A):** a persistent per-lease TTL record on the lessor's ghost, `lease.ttlRec
+    γl id t` (`id ↪[γt.tt]□ t`, minted where the lessor stores `l.ttl`: `Grant` and the recovery's
+    `lsF go!"ttl" l ↦□ grantTTL mt x.2.1`), returned by `Renew`'s nil arm (`∗ lease.ttlRec γl id (sint.Z ttl)`), and
+    the server's `Wp`/`Wg` pins (`srvWp`, `srvWg`) strengthened to carry the committed TTL of each id at the epoch:
+    `∀ t, lease.ttlRec γl id t -∗ ∃ tr, ⌜(id, tr) ∈ kvLeases γk P ∧ t = sint.Z (lease.grantTTL γk.lt.mt tr)⌝`
+    (from the apply's grant arm, which passes `tr` to `Grant`, and `srvLPEv`'s prefix for `Wp`, which then needs the
+    lessor's live set's TTLs at `Pc`). Route (B): a server-side law over the lessor's lease map at `Renew` time
+    (the lessor's leases are the applied log's: `ttl = grantTTL mt tr` for `id`'s committed grant), which no
+    invariant of the tree states today. Either is a text change to the lessor's or the server's pins beyond pg46 (A).
+- **Status:** stopped (pg50) before any Lean edit of step 3; S8b's lessor half (pg48-pg49) is on
+  `lease-promise-ghost/2026-12-10`, green.
+- **Decision:** pending (E).
