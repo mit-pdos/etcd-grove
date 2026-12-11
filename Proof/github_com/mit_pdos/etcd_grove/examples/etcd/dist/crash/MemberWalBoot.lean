@@ -125,7 +125,7 @@ theorem memberWal_crashLeft (L L' : GooseLocalGS GF) (h : WalH GF) (blank : Bool
         D false V' ={E}=∗
       ∃ (W' : WalFs.WalGS GF) (D' : List Fs.Ino),
         ((⌜blank = false⌝ ∗ walAreaFreshA (hG := ⟨G, etcd_dist.atCtx L'⟩) { h.toWalA with W := W' } dir ∗
-            Robust.walPreOk (hG := ⟨G, etcd_dist.atCtx L'⟩) { h.toWalA with W := W' }) ∨
+            Robust.walPreOk { h.toWalA with W := W' }) ∨
           (⌜blank = true⌝ ∗ walAreaBlankA (hG := ⟨G, etcd_dist.atCtx L'⟩) { h.toWalA with W := W' } dir) ∨
           (⌜blank = false⌝ ∗ walAreaUnnamedA (hG := ⟨G, etcd_dist.atCtx L'⟩) { h.toWalA with W := W' } dir)) ∗
         Fs.osNames (L := etcd_dist.atCtx L') h.jr ((Fs.NameSet.except []).inter (WalFs.bootOthers V'.now h.jr))
@@ -177,7 +177,7 @@ theorem memberWal_crashLeftR (L L' : GooseLocalGS GF) (h : WalH GF) (blank : Boo
         D false V' ={E}=∗
       ∃ (W' : WalFs.WalGS GF) (D' : List Fs.Ino),
         ((⌜blank = false⌝ ∗ walAreaFreshA (hG := ⟨G, etcd_dist.atCtx L'⟩) { h.toWalA with W := W' } dir ∗
-            Robust.walPreOk (hG := ⟨G, etcd_dist.atCtx L'⟩) { h.toWalA with W := W' }) ∨
+            Robust.walPreOk { h.toWalA with W := W' }) ∨
           (⌜blank = true⌝ ∗ walAreaBlankA (hG := ⟨G, etcd_dist.atCtx L'⟩) { h.toWalA with W := W' } dir) ∨
           (⌜blank = false⌝ ∗ walAreaUnnamedA (hG := ⟨G, etcd_dist.atCtx L'⟩) { h.toWalA with W := W' } dir)) ∗
         Fs.osNames (L := etcd_dist.atCtx L') h.jr ((Fs.NameSet.except []).inter (WalFs.bootOthers V'.now h.jr))

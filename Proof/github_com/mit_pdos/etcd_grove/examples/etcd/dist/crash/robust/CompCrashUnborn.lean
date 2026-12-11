@@ -908,7 +908,7 @@ theorem compCreatedRow_crash (L L' : GooseLocalGS GF) (h : WalH GF) (C : Perenni
       Fs.osPathS (L := atCtx L') h.R h.r (DFrac.own 1) h.jr -∗
       Fs.osCallPerm (L := atCtx L') (Fs.callKey h.R h.r) 1 -∗
       iprop(walHistH (hG := ⟨G, atCtx L⟩) h [] true ∗ ⌜∃ id cid : w64, h.md = walMetaEnc id cid⌝ ∗
-        WalFs.dirDurable (W := h.W) h.r ∗ Perennial.EtcdGrove.Robust.walPreOk (hG := ⟨G, atCtx L⟩) h.toWalA) -∗
+        WalFs.dirDurable (W := h.W) h.r ∗ Perennial.EtcdGrove.Robust.walPreOk h.toWalA) -∗
       (KBs ∨ (⌜Pn⌝ ∗ KBn)) ={⊤}=∗
       compRowOutP (hG := ⟨G, atCtx L'⟩) C KBn KBs { h.toWalA with W := W' } dd Pn := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩

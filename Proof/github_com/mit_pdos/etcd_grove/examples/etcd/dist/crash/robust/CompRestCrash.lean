@@ -269,7 +269,7 @@ theorem compWalNone_of_unnamedA (L : GooseLocalGS GF) (a : WalA GF) (dir : GoStr
       walRepC (hG := ⟨G, L⟩) a .none ∗
         Perennial.EtcdGrove.Robust.walAreaInv (hG := ⟨G, L⟩) a ∗ walAreaUnnamedAK (hG := ⟨G, L⟩) a dir ∗
         (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashTok (W := a.W)) ∗
-        Perennial.EtcdGrove.Robust.walPreOk (hG := ⟨G, L⟩) a := by
+        Perennial.EtcdGrove.Robust.walPreOk a := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro Ha
