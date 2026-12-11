@@ -32920,3 +32920,15 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   file goes to the init arm (`⌜D = ∅⌝ ∗ fileInitC i`, `D = ∅` by `boltImage_pos`), else C; the idle's own crash uses
   `fileHoldsMDurC_crash`; the C → S weakenings go. No Spec, law or axiom names `dataDbLeftAt` (grep).
 - **Decision:** the hSC lead approved P4 (2026-12-11); E acked, no objection (#92 7616536106).
+
+### 2026-12-11 #92 R1′ (the idle's snapshot-directory claim history empty)
+- **Spec:** `dataMemberIdle`'s snap arm (robust/DataRep.lean).
+- **Defect:** the arm states `namesSettled js hs` only, which allows logged entries; R1′'s boot (`dataBootF_snapLeft`) puts
+  the made row at the boot's commit bound `n = 0` (`osCommitLb_zero`), where the row's `dataDbFirst` needs `dbDurOk js hs
+  0` (every entry writing `db` below 0). A proof gap, not an etcd bug.
+- **Evidence:** every producer builds `hs` as `namesOf V' js (.only [db])` at `V'.2 = []` (a crash's fresh generation:
+  DataCrash `dataIdleFresh_made` and the arm-3 crash, DataRestCrash), whose `ents` is `[]`; the main tree's boot
+  (MemberSlotAlloc.lean:207, :214) reads `dbDurOk` off the same fact.
+- **Change:** the arm's pure part `⌜hm.cur !! snap = some (.dir js) ∧ namesSettled js hs⌝` gains `∧ hs.ents = []` (the
+  idle stronger; no axiom names `dataMemberIdle`, `dataIdleFresh` or `dataIdle`).
+- **Decision:** the hSC lead approved (2026-12-11); posted to E as a notice on #92, landing waits for E's ack.
