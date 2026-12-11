@@ -93,15 +93,16 @@ theorem walDiscard_member (W : WalUI GF) (cfg : go_etcd_io.etcd.server.v3.config
 open's certificate from `bootCert.law`). -/
 theorem bootstrapBackend_member (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (hS : dataU.bootstrapBackend.spec D cfg) (hop : IF_open.law K) (hcert : bootCert.law D)
-    (hM : (↑memberUN : CoPset) ⊆ D.M) (d0 : DA) :
+    (hM : (↑memberUN : CoPset) ⊆ D.M) (d0 : DA) (Lk : TLink GF) (Ir : backend.BNames → IProp GF) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
-        D.isDataStoreU γd ∗ memberInvU K RH WH cl id γw γd γc γt γa ∗ bootPreU γd γc d0 }}
+        D.isDataStoreU γd ∗ memberInvU K RH WH cl id γw γd γc γt γa ∗ bootPreU γd γc d0 ∗
+        Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
       (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #false))
     {{ (bk : Loc) (err : GoInterface), RET (PairV #bk #err);
         ⌜err = GoInterface.nil⌝ ∗ D.isDataStoreU γd ∗ D.backendU γd bk ∗ bootPreU γd γc (openStep d0) }} := by
-  iintro %Φ ⟨#Hpkg, #Hz, Hs, #Hmi, Hb⟩ HΦ
-  iapply (hS γd (fun _ _ => bootPreU (GF := GF) γd γc (openStep d0))) $$ [Hs Hb]
-  · iframe Hpkg Hz Hs
+  iintro %Φ ⟨#Hpkg, #Hz, Hs, #Hmi, Hb, HLk, HIr⟩ HΦ
+  iapply (hS γd (fun _ _ => bootPreU (GF := GF) γd γc (openStep d0)) Lk Ir) $$ [Hs Hb HLk HIr]
+  · iframe Hpkg Hz Hs HLk HIr
     isplitr [Hb]
     · iapply (hcert γd)
     iapply memberU_dataUpd K RH WH cl id γw γd γc γt γa d0 openStep hop D.M hM $$ Hmi Hb

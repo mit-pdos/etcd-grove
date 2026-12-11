@@ -45,6 +45,9 @@ section ifaces
   back into `isWalStoreU γw`;
 * `walHandleU γw h`: what `Create` gives at the handle `h` (the persistent `walHanded γw h` and the handle's volatile
   points-to, design §3);
+* `walHandleHoU γw h`: the handover part of the handle (WAL helper's option (i), 2026-12-11): G2's
+  `walU.serverRows.law` consumes `walHandleU γw h`, hands out the one-shot `walHistLendU` and returns this, which
+  `ImgR.walHandover.spec` takes at `Start` (so the lend cannot be taken twice);
 * `walHandedU γw`: the store's mark that `Create` committed (design §3's `walHanded`), handed to the client at the
   commit, which deposits it in the member invariant's arm `R`: from then on the store's abstract state is `made`,
   and a crash leaves it `made md [] _`;
@@ -58,6 +61,7 @@ structure WalUI [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] (GF
   walInvU : GName → IProp GF
   walSeenU : GName → IProp GF
   walHandleU : GName → Loc → IProp GF
+  walHandleHoU : GName → Loc → IProp GF
   walHandedU : GName → IProp GF
   walHistLendU : GName → WalH GF → IProp GF
   M : CoPset
@@ -177,12 +181,14 @@ abbrev dataU.removeBackendDurably.spec (D : DataUI GF) (cfg : go_etcd_io.etcd.se
 at `syncBackendDir`'s fsync (missing backend) or at the open (existing one, no change); the open backend `backendU`
 in crash mode at the payload `bootStage`. Its premise `openCertU γd` is the open's certificate law (Task 2's Finding 1),
 given by `bootCert.law`, not by the store.
+The link `Lk` and row `Ir` the consistent index's invariant and the commit invariant are allocated at
+(`consInv … Lk`, `batchLockInv`'s `metaTMR … (Ir γB)`) are the caller's, chosen before the open (lead, 2026-12-11).
 The defrag threshold is 0 (deployment premise), so `maybeDefragBackend` does not run. No error (F3). The store's
 handle is given back (F4, 2026-12-11: the handover at `Start`, `ImgR.dataHandover.spec`, takes it with `backendU`). -/
 abbrev dataU.bootstrapBackend.spec (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
-  ∀ (γd : GName) (Q : DA → Unit → IProp GF),
+  ∀ (γd : GName) (Q : DA → Unit → IProp GF) (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
-      D.isDataStoreU γd ∗ D.openCertU γd ∗
+      D.isDataStoreU γd ∗ D.openCertU γd ∗ Lk.B ∗ (∀ γB : backend.BNames, Ir γB) ∗
       Fs.osAUncX (L := hG.goose_localGS) (fun d => dataAbsU (GF := GF) γd (1 : Qp).half d)
         (fun d _ => dataAbsU (GF := GF) γd (1 : Qp).half (openStep d)) Q D.M }}
     (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #false))
@@ -232,13 +238,16 @@ rows at the real backend `be` (`bootClusterDone`, `BootParts.lean:463`, from `bo
 the buckets' part `finU`. No abstract change (S2: the abstract state is frozen at the open; the commit moves only the
 payload). -/
 abbrev dataU.Finalize.spec (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
-  ∀ (γd : GName) (c s bk : Loc) (U : BootURLs) (bc : bootstrappedCluster) (dq : DFrac),
+  ∀ (U : BootURLs) (c s : Loc) (bc : bootstrappedCluster) (sto : bootstrappedStorage) (bw : bootstrappedWAL)
+    (γd : GName) (bkl : Loc),
+  sto.backend' = bkl → bw.haveWAL' = false → bootGo.membersOk cfg U →
+  bootGo.initMapOk U cfg.InitialClusterToken' → bc.nodeID' = bootGo.id cfg U →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
-      c ↦{dq} bc ∗ clusterBuilt bc.cl' U cfg ∗ D.isDataStoreU γd ∗ D.backendU γd bk }}
+      c ↦ bc ∗ s ↦ sto ∗ sto.wal' ↦ bw ∗ clusterBuilt bc.cl' U cfg ∗ D.isDataStoreU γd ∗ D.backendU γd bkl }}
     (App (App (Val (c @!! go.GoType.PointerType bootstrappedCluster.ty @!! go!"Finalize")) (Val #cfg)) (Val #s))
-  {{ (err : GoInterface), RET #err; c ↦{dq} bc ∗ D.isDataStoreU γd ∗ D.backendU γd bk ∗
+  {{ (err : GoInterface), RET #err; c ↦ bc ∗ s ↦ sto ∗ sto.wal' ↦ bw ∗ D.isDataStoreU γd ∗ D.backendU γd bkl ∗
       (⌜err ≠ GoInterface.nil⌝ ∨
-       ⌜err = GoInterface.nil⌝ ∗ ∃ be : Loc, bootClusterDone U cfg bc.cl' be ∗ D.finU γd bk be) }}
+       ⌜err = GoInterface.nil⌝ ∗ ∃ be : Loc, bootClusterDone U cfg bc.cl' be ∗ D.finU γd bkl be) }}
 
 /-- **`backend.Close()` on `bootstrap`'s error arms** (I-B, I-F; `bootstrap.go:113`, `:120`, `:127`;
 `bootstrappedBackend.Close`, `:180-182`, `s.be.Close()`, its error dropped): the backend's open token goes back to the
