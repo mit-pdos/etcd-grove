@@ -85,15 +85,18 @@ theorem bootOnly_rel (R : ImgR GF) (x : DiskImage) (m : Skel.Model.MemberDur R.K
 
 /-- **What is left of `ImgR.Specs` at the boot-only realization** (K3; the fresh disk's at-rest crash):
 - `restTransfer` (I-W, I-B; the `Fs` crash of the closed files, `R/WalStoreCrash`'s and `R/DataCrash`'s at-rest crash):
-  `ImgR.Specs.restTransfer` at a WAL with no `Save` (`mhist (αw w) = []`: none, or created and unsaved, `wal.go:131-287`);
+  `ImgR.Specs.restTransfer` at a WAL with no `Save` (`mhist (αw w) = []`: none, or created and unsaved, `wal.go:131-287`),
+  with its premises (`L0 = atCtx L`, `L'` in the deployment's Go context, W1, the crashing generation's `crashed`: the
+  WAL r5 finding, hSC 2026-12-11, our spec gaps; `ImgR.Specs`' docstring);
 - `protoRest` (I-R; raft's state before `StartNode`, `raftState … init` and the vacancy, crosses a crash at rest):
   `ImgR.Specs.protoRest` at `.fresh`. -/
 structure BootRest [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt] (R : ImgR GF) :
     Prop where
   restTransfer : ∀ (L0 L L' : GooseLocalGS GF) (Q : Fs.OsState → Fs.OsState → Prop) (V' : Fs.Hist) w d,
+    L0 = atCtx L → L'.goose_go_local_context = lctx → (∀ st st', Q st st' → WalFs.W1 walCodec st st') →
     mhist (R.K.αw w) = [] →
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
-    ⊢ R.RestW L0 w -∗ R.RestD L0 d -∗ Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' -∗
+    ⊢ R.RestW L0 w -∗ R.RestD L0 d -∗ crashed (hC := L.goose_crashGS) -∗ Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) -∗ Fs.osInv (L := L') ={⊤}=∗
       R.RestW L' w ∗ R.RestD L' d
   protoRest : ∀ (L0 L L' : GooseLocalGS GF),
@@ -106,10 +109,10 @@ others from `BootRest` (at a WAL with no `Save`, at `.fresh`). -/
 theorem bootOnly_specs [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt] (R : ImgR GF)
     (h : BootRest R) : (ImgR.bootOnly R).Specs where
   restTransfer := by
-    intro L0 L L' Q V' w d
+    intro L0 L L' Q V' w d hL0 hL' hQ
     dsimp only [ImgR.bootOnly]
-    iintro ⟨%hh, Hw⟩ Hd Hfs Hid Hos
-    imod h.restTransfer L0 L L' Q V' w d hh $$ Hw Hd Hfs Hid Hos with ⟨Hw', Hd'⟩
+    iintro ⟨%hh, Hw⟩ Hd #Hcr Hfs Hid Hos
+    imod h.restTransfer L0 L L' Q V' w d hL0 hL' hQ hh $$ Hw Hd Hcr Hfs Hid Hos with ⟨Hw', Hd'⟩
     imodintro
     iframe Hw' Hd'
     ipureintro; exact hh
@@ -148,7 +151,7 @@ handover at `EtcdServer.Start` (`fresh_handover`), which the boot-only program n
 after `NewServer`, `examples/etcd/dist/server/server.go:125-127`): unreachable there. -/
 theorem bootOnly_runCrash [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt] (R : ImgR GF)
     (Q : Fs.OsState → Fs.OsState → Prop) : ImgR.runCrash.law (ImgR.bootOnly R) Q := by
-  intro L L' V' γm RH' RU' γw γr hRH γd γc γt γa k WK tokW DS tokD _ _ hW hD
+  intro L L' V' γm RH' RU' γw γr hL hL' hRH γd γc γt γa k WK tokW DS tokD _ _ hW hD
   iintro - - HWK - - HtW - - #Hcr - - -
   imod hW $$ HWK HtW Hcr with ⟨%w, %w', %C, %A, -, -, -, -, HP⟩
   iexfalso
@@ -215,7 +218,7 @@ theorem laws_bootOnly (R : ImgR etcdDistGF) (c : ClusterNames) (d : Deployment) 
     boot := imgR_boot _ (bootOnly_specs R h.rest) (memberClD c d bl) (memberIdD d i)
       (fun x m hm => absurd hm (bootOnly_rel R x m)) (imgR_bootFresh _ c d bl i h.fr)
     crash := bootOnly_crash R etcdCQ (imgR_freshCrash _ c d bl i h.fr (bootOnly_runCrash R etcdCQ))
-    restCrash := imgR_restCrash _ (bootOnly_specs R h.rest) (memberClD c d bl) etcdCQ
+    restCrash := imgR_restCrash _ (bootOnly_specs R h.rest) (memberClD c d bl) etcdCQ (fun _ _ h => h.2)
     newServer := h.newServer }
 
 end laws
