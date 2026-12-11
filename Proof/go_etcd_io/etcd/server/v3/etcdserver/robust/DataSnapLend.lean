@@ -1635,7 +1635,7 @@ theorem dataSnapStepS [FsNoErrAll] (hBS : bootstrapSnapshot.spec (GF := GF) (hG 
   subst hxm
   iunfold dataCodeFx at Hc
   icases Hc with ⟨Ha, %jd, %Jv, %iv, Hvw, Hp, Hcp, Hk, %hxc, Hdr, Hrc⟩
-  obtain ⟨-, hjd⟩ := hxc
+  obtain ⟨-, hjd, -⟩ := hxc
   dsimp only at hjd
   subst jx
   iunfold dataRowC at Hrc
@@ -1790,6 +1790,36 @@ theorem dataSnapStepS [FsNoErrAll] (hBS : bootstrapSnapshot.spec (GF := GF) (hG 
   isplitr
   · iexists n; iframe Hlb; ipureintro; exact restrictDb_next hw
   iexists (1 : Qp).half.half; iexact HcS2
+
+/-- (item 5, hSS) **`dataSnapStepS` from `dataFsnM`** (what `TouchDirAll(member)` leaves, `dataTouchM_holds`): its row
+facts are `dataSnapStepS`'s premises (X2, X3). -/
+theorem dataSnapStepS_fsnM [FsNoErrAll] (hBS : bootstrapSnapshot.spec (GF := GF) (hG := hG))
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName)
+    (d : DataAbs) (Qt : IProp GF) (hdd : c.dd = cfg.DataDir') (hfit : DirFits c.dd) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
+        osInv ∗ osAboveInv ∗ dataFsnM c cl g γt d ∗
+        (∀ γk : GName, notCrashed -∗ dataPinNone GName g.γps -∗ dataPinNone GName g.γps ={(⊤ \ ↑dataN) \ ↑dataHN}=∗
+          notCrashed ∗ dataPin g.γps γk ∗ ghostMapAuth c.γd 1 (∅ : GMap w64 Unit) ∗ Qt) }}
+      (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.bootstrapSnapshot)) (Val #cfg))
+    {{ (ss : Loc), RET #ss;
+        snap.isSnapshotter ss (config.snapDirOf cfg.DataDir') ∗ dataHalfKA cfg.DataDir' ∗ Qt ∗
+        ∃ γk : GName, dataPin g.γps γk ∗ snapDirInvH (config.snapDirOf c.dd) c.γd (dataImgG c cl g) (dataRmG c g) ∗
+        ghostVar g.γa (1 : Qp).half d ∗ dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗
+        ∃ (jd Jv iv : Ino), dataView g (.first, Jv, iv) ∗ osPathS c.R c.dd (DFrac.own 1) jd ∗
+        (∃ q : Qp, osCallPerm (callKey c.R c.dd) q) ∗
+        ∃ x' : Ino × DirCl × DataSub × backend.Data, ghostVar g.γdr (1 : Qp).half x' ∗
+          ∃ (jm : Ino) (cm : DirCl) (J : Ino) (h : NamesH),
+          ⌜x'.1 = jd ∧ x'.2.2.1 = some (jm, cm, some (J, h)) ∧ h.cur !! go!"db" = none⌝ ∗
+          (∃ n : Nat, osCommitLb n ∗ ⌜h.next ≤ n⌝) ∗
+          osPathS c.R (config.snapDirOf c.dd) DFrac.discard J ∗
+          (∃ qc : Qp, osCallPerm (callKey c.R (config.snapDirOf c.dd)) qc) ∗
+          osNames J (.only [go!"db"]) (DFrac.own (1 : Qp).half) h }} := by
+  iintro %Φ ⟨#Hpkg, #Hzlg, #Hos, #Hab, HF, Htake⟩ HΦ
+  iunfold dataFsnM at HF
+  icases HF with ⟨#Hs, %x, Hc, %hx⟩
+  wp_apply (dataSnapStepS hBS cfg c cl g γt d x Qt hdd hfit hx) $$ [Hc Htake]
+  · iframe Hc Htake; iframe #
+  iexact HΦ
 
 end iris
 
