@@ -648,10 +648,11 @@ func (t *TCPTransport) handleConn(conn *net.TCPConn) {
 
 	dec := gob.NewDecoder(conn)
 	enc := gob.NewEncoder(conn)
-	header := tcpHeader{}
 	var sendResp interface{}
 	for {
-		// Get the header
+		// Get the header, into a fresh value: gob does not send a zero field (tcpPing's
+		// ReqType), so decoding into the previous request's header would keep its type
+		header := tcpHeader{}
 		if err := dec.Decode(&header); err != nil {
 			if atomic.LoadInt32(&t.shutdown) == 0 && err.Error() != "EOF" {
 				log.Printf("[ERR] Failed to decode TCP header! Got %s", err)
