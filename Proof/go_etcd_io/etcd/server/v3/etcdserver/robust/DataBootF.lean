@@ -259,7 +259,7 @@ theorem dataBootF (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : DataAb
     iexists false, jd, cd, ms, 0, ∅, b
     isplitr
     · ipureintro
-      exact ⟨.inl ⟨hdb0, .inl hpend⟩, fun _ _ _ => .inl hdb0⟩
+      exact ⟨.inl ⟨hdb0, .inl hpend⟩, fun _ _ _ => .inl hdb0, fun h => by rw [hsm] at h; cases h⟩
     isplitl [Hf0]; · iunfold dataFresh; iexact Hf0
     isplitl [HKL Hwt]
     · iunfold dataFirstLife; ileft
@@ -473,7 +473,7 @@ theorem dataBootF_snapLeft (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d
   -- certified leftovers and the map's authority inside), and the pin set at its token
   ihave Hraw := snapCrash.snapDirRaw_mono c.R (config.snapDirOf c.dd) c.γd cl.imgC (dataImgG c cl g)
     (fun _ : w64 => iprop(False)) (dataRmG c g) $$ [] [] Hna
-  · iintro !> %i %D0 H; iexact H
+  · iintro !> %i %D0 H; iunfold dataImgG; iexact H
   · iintro !> %i H; iexfalso; iexact H
   imod snapCrash.snapDirRaw_alloc (nec := nec) (atCtxD L) c.R (config.snapDirOf c.dd) c.γd (dataImgG c cl g)
     (dataRmG c g) E $$ Hraw Hoi Hsi with ⟨Hkeep, -⟩
@@ -540,12 +540,12 @@ theorem dataBootF_snapLeft (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d
     iexists ((0, (∅ : backend.Data)) : Nat × backend.Data)
     iframe Hdt
     iunfold dataLive; iexact Hrt
+  ihave Hauth : iprop(ghostMapAuth c.γd 1 (∅ : GMap w64 Unit) ∨ ∃ γk : GName, dataPin g.γps γk) $$ []
+  · iright; iexists γk0; iunfold dataPin; iexact Hpin
   imodintro
   iunfold dataBootFOut
   iexists γt, g
-  iframe Htt Hfo Hfic Hfout
-  isplitr
-  · iright; iexists γk0; iunfold dataPin; iexact Hpin
+  iframe Htt Hauth Hfo Hfic Hfout
   isplitr; · ipureintro; exact ⟨rfl, rfl, rfl⟩
   isplitr
   · iunfold isDataStore

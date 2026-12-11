@@ -912,7 +912,8 @@ theorem dataProbeLend (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (jd
     ihave Hdbf := dataDbFirst_cm c g blank jm (cm0.setTouch h) (cm0.setTouch (hn o)) ss n Dd $$ Hdbf
     ihave Hsnaps := dataSnapsB_eq c g (DataSub.snapMade_cm jm (cm0.setTouch h) (cm0.setTouch (hn o)) ss) $$ Hsnaps
     ihave Hbody := Hback $$ %cd0 %(some (jm, cm0.setTouch (hn o), ss)) %hp'
-      %(fun h' => dataMkDur_step (cm0 := cm0) (ss := ss) hok (hmk h')) Hcdb Hsr Hdr2 Hdbf Hsnaps
+      %(fun h' => dataMkDur_step (cm0 := cm0) (ss := ss) hok
+        (hmk ((DataSub.snapMade_cm jm (cm0.setTouch h) (cm0.setTouch (hn o)) ss).trans h'))) Hcdb Hsr Hdr2 Hdbf Hsnaps
     imod Hcl $$ Hbody with -
     imodintro
     try dsimp only
