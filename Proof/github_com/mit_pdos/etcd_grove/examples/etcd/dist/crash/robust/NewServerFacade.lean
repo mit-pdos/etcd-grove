@@ -90,14 +90,17 @@ off), from the dist server package's initialization, the logger, member `i`'s co
 the cluster's facts and the boot program's side `code γm L ds`, the `NewServer` step of `MainLogger`'s run at keep mode
 `true`, any lessor name, the start's network names `memberNet c.net (dirD d) c.γ`, member `i`'s id, lease mode `.none`
 and the cluster's view (`MainLogger.nsStepC`: `NewServer(cfg)` at the member's configuration either fails with the
-thread token or builds the member, `memberBuiltLK true … γl`, at request names `kvCongr` to the view's). -/
+thread token or builds the member, `memberBuiltLK true … γl lent`, at request names `kvCongr` to the view's), at a
+start mode `lent` satisfying `Pm` (#92 P10 swap T5, E OK 7615765770: `(· = none)` at today's slot interface,
+`fun _ => True` at the component custody's, whose first start may be lent). -/
 abbrev MemberDiskI.newServer.law [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
     [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
     [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
     [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
-    (I : MemberDiskI etcdDistGF) (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat) : Prop :=
+    (I : MemberDiskI etcdDistGF) (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat)
+    (Pm : Option (SrvLent etcdDistGF) → Prop) : Prop :=
   ∀ (L : GooseLocalGS etcdDistGF) (γm : GName) (ds : MemberDur)
     (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (lg : Loc),
     L.goose_go_local_context = lctx →
@@ -110,7 +113,7 @@ abbrev MemberDiskI.newServer.law [GoGlobalContext] [lctx : GoLocalContext] [sem 
       etcdstart.clusterFacts (memberClD c d boot).γ (memberClD c d boot).γk (memberClD c d boot).issued
         (memberClD c d boot).cnt (memberClD c d boot).wn (memberClD c d boot).fs (memberClD c d boot).gen -∗
       I.code γm L ds -∗
-      server.MainLogger.nsStepC true (fun _ => True) cv lg (d.members.map peerOf)
+      server.MainLogger.nsStepC true (fun _ => True) Pm cv lg (d.members.map peerOf)
         (memberNet c.net (dirD d) c.γ) (memberIdD d i) .none (c.view false))
 
 /-- **What the start gives of the names** the laws are required at (item 6, `SlotRealize.lean` R4): the member's
@@ -125,7 +128,9 @@ def MemberDiskI.StartOk (c : ClusterNames) (d : Deployment) (boot : List LogEntr
     BootFacts d boot
 
 /-- **The interface's laws for member `i`** of a deployment `d` at the start's names `c` and bootstrap log `boot`:
-(1) `first`, (2) `boot`, (3) `crash` and (5) `restCrash` at the deployment's crash premise `etcdCQ`, (4) `newServer`. -/
+(1) `first`, (2) `boot`, (3) `crash` and (5) `restCrash` at the deployment's crash premise `etcdCQ`, (4) `newServer`
+(#92 P10 swap T5) at some start modes `Pm`, with `Start` at each (`MainLogger.wp_runC`'s `wp_Start`: at `(· = none)`
+today's `EtcdServer.wp_Start`, `EtcdServer.Start.spec_atNone`). -/
 structure MemberDiskI.Laws [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
     [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
@@ -137,7 +142,9 @@ structure MemberDiskI.Laws [GoGlobalContext] [lctx : GoLocalContext] [sem : go.S
   boot : MemberDiskI.boot.law I (memberClD c d bl) (memberIdD d i)
   crash : MemberDiskI.crash.law I etcdCQ
   restCrash : MemberDiskI.restCrash.law I (memberClD c d bl) etcdCQ
-  newServer : MemberDiskI.newServer.law I c d bl i
+  newServer : ∃ Pm : Option (SrvLent etcdDistGF) → Prop, MemberDiskI.newServer.law I c d bl i Pm ∧
+    ∀ (L : GooseLocalGS etcdDistGF) (lent : Option (SrvLent etcdDistGF)), Pm lent →
+      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; EtcdServer.Start.spec (GF := etcdDistGF) lent srvStopLeft
 
 end laws
 

@@ -74,7 +74,7 @@ theorem slotNS_crashed
           (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc))
         { (memberClD c d boot).γ with reg := r } ρ (memberIdD d i) (memberCfgD d i).DataDir' (.crashed w) -∗
       srvRaftLogInv ρ.rd.raft -∗ srvReqIds ρ E₀ (memberIdD d i) -∗ MemberDir.kvMember ρ E₀ -∗
-      server.MainLogger.nsStepC true (fun _ => True) cv lg (d.members.map peerOf)
+      server.MainLogger.nsStepC true (fun _ => True) (· = none) cv lg (d.members.map peerOf)
         (memberNet c.net (dirD d) c.γ) (memberIdD d i) .none (c.view false) := by
   obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
   simp only at hL
@@ -398,10 +398,11 @@ theorem slotNS_crashed
   · ipureintro; rfl
   isplitl [Htok]
   · iexact Htok
-  iexists ρ, E₀, γl
+  iexists ρ, E₀, γl, none
   isplitr
-  · ipureintro; exact ⟨Hkc.1, trivial⟩
+  · ipureintro; exact ⟨Hkc.1, trivial, rfl⟩
   iunfold memberBuiltLK
+  simp only [isServerBuiltCL_none]
   iexists γA, ci, TM, E, γrn, b, memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp), τ,
     (srvErM ρ E₀ (W64 0) (W64 0) (MemberDir.startKV ρ.rd.kv A') (memberIdD d i) (srvTrKey γn γk)

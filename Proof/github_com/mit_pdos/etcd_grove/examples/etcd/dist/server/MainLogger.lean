@@ -204,8 +204,9 @@ theorem MainLogger.wp_proof
       iPkgInit
     -- (P4-11) the run through `MainLogger.wp_runC` at `K = false` and the view's lessor `c.ls idm`: the `Serve` step
     -- from `Serve_dist` (`memberUpLK_false`), the `NewServer` step from `NewServer_dist` (below)
-    have hServe : ∀ γl, γl = c.ls idm → MainLogger.serveStepC (GF := GF) (hG := hG) false γl lg m idm lm c.view := by
-      rintro γl rfl s ρ' E₀' γn' Hcg'
+    have hServe : ∀ γl (lent : Option (SrvLent GF)), γl = c.ls idm → lent = none →
+        MainLogger.serveStepC (GF := GF) (hG := hG) false γl lent lg m idm lm c.view := by
+      rintro γl lent rfl rfl s ρ' E₀' γn' Hcg'
       wp_start_folded as ⟨#Hz, Hup, #Hpin, #Ha⟩
       wp_apply (wp_Serve_dist s m.client ρ' E₀' lg γn' idm c.view none (fun h => absurd h Bool.false_ne_true)) $$ [Hup]
         as %serr -
@@ -221,7 +222,8 @@ theorem MainLogger.wp_proof
         · iapply kvWlIsM_none; iexact Hpin
         rw [← etcdAddrAt_eq_W]; iexact Ha
       iapply HΦ; itrivial
-    iapply (MainLogger.wp_runC wp_proxyEnvSet wp_inCluster wp_serverConfig wp_Start wp_ListenProto
+    iapply (MainLogger.wp_runC (· = none) wp_proxyEnvSet wp_inCluster wp_serverConfig
+        (EtcdServer.Start.spec_atNone wp_Start) wp_ListenProto
         wp_NewPeerHandler_dist wp_PeerServe_dist wp_ReadyNotify wp_holdForever Hrb48 HLv Hmux false (· = c.ls idm)
         (configOf d m cl) lg d i m { c.γ with reg := c.reg idm } γn idm lm c.view HγnN Hγndir Hwf Hm Hdir hServe)
       $$ [Htok Hmb Hwa Hlh Hlslot Hau]
@@ -447,9 +449,9 @@ theorem MainLogger.wp_proof
       · ipureintro; rfl
       isplitl [Htok]
       · iexact Htok
-      iexists ρ, _, c.ls idm
+      iexists ρ, _, c.ls idm, none
       isplitr
-      · ipureintro; exact ⟨Hcg, rfl⟩
+      · ipureintro; exact ⟨Hcg, rfl, rfl⟩
       iexact Hmb
     iexact HΦ
   · -- auth on (#50 F7 S2 step 4): the token provider, the member's

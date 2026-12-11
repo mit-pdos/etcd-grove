@@ -316,12 +316,13 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
         iexact Hpaf
       -- the `Serve` step from `Serve_dist.specCanonOffNone` (`specCanon`'s instance) at `K = true` and every lessor name `γl` (P4-33: the
       -- `NewServer` step chooses it: fresh at a first start, the recovered lessor's at a restart)
-      have hServeC : ∀ γl : GName, True → server.MainLogger.serveStepC (GF := etcdDistGF) (hG := hG) true γl lg m
+      have hServeC : ∀ (γl : GName) (lent : Option (SrvLent etcdDistGF)), True → (· = none) lent →
+          server.MainLogger.serveStepC (GF := etcdDistGF) (hG := hG) true γl lent lg m
           (memberIdD d i) .none (c.view false) := by
-        intro γl _ s ρ' E₀' γn' Hcg'
+        intro γl lent _ _ s ρ' E₀' γn' Hcg'
         wp_start_folded as ⟨#Hz, Hup, #Hpin, #Ha⟩
         wp_apply ((hServe ⟨fl, lctx, nh, gs, th, cr⟩) s m.client ρ' E₀' lg γn' (memberIdD d i) (c.view false) γl
-            true rfl Hlm Henv.leasePeers) $$ [Hup] as %serr -
+            true lent rfl Hlm Henv.leasePeers) $$ [Hup] as %serr -
         · isplitr
           · iexact Hz
           isplitr
@@ -335,7 +336,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
         iapply HΦ; itrivial
       -- P4's remaining goal (P4-18): the `NewServer` step at `K = true`, `γl`, from the lessor half and slot and
       -- the generation slot (P4-15 (b): open the slot, `hboot`, the keep slot by arm, `hNSF`/`hNSC`, close at booted)
-      ihave HNS : server.MainLogger.nsStepC (GF := etcdDistGF) (hG := hG) true (fun _ => True) cv lg
+      ihave HNS : server.MainLogger.nsStepC (GF := etcdDistGF) (hG := hG) true (fun _ => True) (· = none) cv lg
           (d.members.map peerOf) γn (memberIdD d i) .none (c.view false) $$ [Hslot' Htkb Hlc4]
       · -- (P4-21) P4-15 (b): at `NewServer`'s step, with `notCrashed`, open the generation slot; the booted arm is
         -- excluded by the run's token `γb`, the crashed arm by `notCrashed`; the unbooted arm's later stripped by
@@ -745,10 +746,11 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             · ipureintro; rfl
             isplitl [Htok]
             · iexact Htok
-            iexists ρ, E₀, γl
+            iexists ρ, E₀, γl, none
             isplitr
-            · ipureintro; exact ⟨Hkc.1, trivial⟩
+            · ipureintro; exact ⟨Hkc.1, trivial, rfl⟩
             iunfold memberBuiltLK
+            simp only [isServerBuiltCL_none]
             iexists γA, ci, TM, E, γrn, b, memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
                 (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp), τ,
               (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn (memberIdD d i) (srvTrKey γn γk) (srvTrStopK γk)), at₀,
@@ -1173,10 +1175,11 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             · ipureintro; rfl
             isplitl [Htok]
             · iexact Htok
-            iexists ρ, E₀, γl
+            iexists ρ, E₀, γl, none
             isplitr
-            · ipureintro; exact ⟨Hkc.1, trivial⟩
+            · ipureintro; exact ⟨Hkc.1, trivial, rfl⟩
             iunfold memberBuiltLK
+            simp only [isServerBuiltCL_none]
             iexists γA, ci, TM, E, γrn, b, memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
                 (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp), τ,
               (srvErM ρ E₀ (W64 0) (W64 0) (MemberDir.startKV ρ.rd.kv A') (memberIdD d i) (srvTrKey γn γk)
@@ -1216,9 +1219,9 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
         · imod Hcr with Hcr
           iexfalso
           iapply notCrashed_crashed (GF := etcdDistGF) $$ Hnc Hcr
-      iapply (server.MainLogger.wp_runC (server.proxyEnvSet.wp_proof os.Getenv.wp_linked)
+      iapply (server.MainLogger.wp_runC (· = none) (server.proxyEnvSet.wp_proof os.Getenv.wp_linked)
           server.inCluster.wp_proof (server.serverConfig.wp_proof etcdstart.features.wp_NewDefaultServerFeatureGate)
-          EtcdServer.wp_Start (net.Listen.wp_proofProto _root_.Perennial.net.Listen.wp_proof)
+          (EtcdServer.Start.spec_atNone EtcdServer.wp_Start) (net.Listen.wp_proofProto _root_.Perennial.net.Listen.wp_proof)
           NewPeerHandler_dist.wp_proof PeerServe_dist.wp_proofG EtcdServer.ReadyNotify.wp_proof
           (server.holdForever.wp_proof time.Sleep.wp_proof) Hrb48 HLv Hmux true (fun _ => True) cv lg d i m c.γ γn (memberIdD d i) .none
           (c.view false) HγnN0 Hγndir Hwf hm Hdir hServeC) $$ [Htok HNS]

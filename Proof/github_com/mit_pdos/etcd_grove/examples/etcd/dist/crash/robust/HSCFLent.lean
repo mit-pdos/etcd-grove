@@ -146,10 +146,12 @@ theorem specCaseComp_lentFresh (L : GooseLocalGS etcdDistGF)
     (hIc : btfIcF.law L S (cl.atK N.γkb (cl.keyOf C.γ n.ρo n.γq n.γpf n.γph)) C.γ.cl)
     (Bt : IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs → SrvRaft → w64 → Nat →
       (w64 → List GoString) → DirImage → IProp etcdDistGF)
-    (cs : List (List w8)) :
+    (cs : List (List w8))
+    -- (#92 S2) the restart's directory row (read only at `.crashed`)
+    (RDr : IProp etcdDistGF) :
     NewServer.specCaseComp (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
       (compK (hG := ⟨G, atCtx L⟩) C N cl n (s0SrvK C id0 walA L) rows Bt (bootFirstS (hG := ⟨G, atCtx L⟩) S T)
-        (s0SW C id0 walA L) (s0SW' C id0 walA L) (some (s0LentK RD Qs id0 dd0))) (.fresh cs) := by
+        (s0SW C id0 walA L) (s0SW' C id0 walA L) RDr (some (s0LentK RD Qs id0 dd0))) (.fresh cs) := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro cfg U γ id ρ E₀ Nb γn dir m γl γa R _hmode
   letI : MemStorReg etcdDistGF := ⟨γ.reg⟩

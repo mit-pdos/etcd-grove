@@ -304,9 +304,13 @@ def kbIC (c : SrvCKey) (Dn S : Data) : IProp GF :=
 /-- (P15 option 2 + 3) **The key's fresh authorities** (`DataClF.Pk`): the phase and floor at 0. -/
 def kbPk (c : SrvCKey) : IProp GF := iprop(monoNatAuthOwn c.ph 1 0 ∗ monoNatAuthOwn c.pf 1 0)
 
-/-- (P15 option 2 + 3) **The key's fresh phase authority** (`DataClF.Ph`; a restart's re-key, whose floor authority is
-the image payload's). -/
-def kbPh (c : SrvCKey) : IProp GF := monoNatAuthOwn c.ph 1 0
+/-- (P15 Rk0 amendment, E #92 7616683280) **`DataClF.KBkexcl`**: the key's fresh authorities and a payload at the key
+exclude each other (the payload holds the key's phase authority in every arm). -/
+theorem kbRunK_excl (γrun : GName) (c : SrvCKey) (D : Data) :
+    kbPk (GF := GF) c ∗ kbRunK γrun c D D ⊢ False := by
+  unfold kbPk kbRunK
+  iintro ⟨⟨Hph, -⟩, ⟨%γc, %p, %pf, -, Hph', -⟩⟩
+  iapply monoNatAuthOwn_exclusive c.ph 0 p $$ Hph Hph'
 
 /-- (P15 option 2 + 3) **`DataClF.KBfresh`**: the owner's half and the key's fresh authorities make the payload at an
 empty backend (phase 0, `bkPreImage ∅`). -/
@@ -501,37 +505,30 @@ theorem kbRun_rekeyN (γrun : GName) (c : SrvCKey) (D : Data) :
   · iexists γc
     iframe Hp2 Hc
 
-/-- (#92 D28 (1), KBrekey) **An image's payload at names `c`**: a run at `c`'s names but the phase, with `srvKB` at
-`(D, D)` (what a restart's allocation of its rows gives). -/
-def srvRK (c : SrvCKey) (D : Data) : IProp GF := iprop(∃ k : SrvKN GF, ⌜srvCKeyOf k c.ph = c⌝ ∗ srvKB k D D)
-
-/-- (#92 D28 (1), KBrekey, born arm; E #92 7610760576; P15 option 2 + 3) **Re-keying from an image's payload at `c`**:
-the old payload's run `γc` is shot (its pre-image arm is refuted, an image is not a pre-image, `bkImgAny_not_fresh`),
-kept with the pin's half; the payload is born at `c` with the image payload's floor authority, image and lower bound, and
-the key's fresh phase authority (0 → 2). -/
-theorem kbRun_rekeyI (γrun : GName) (c : SrvCKey) (D : Data) :
-    kbRunC (GF := GF) γrun D D ∗ srvRK c D ∗ kbPh c ⊢ |==> kbRunK γrun c D D := by
-  obtain ⟨⟨cl, bt⟩, ρ, q, pf0, ph⟩ := c
-  unfold kbRunC srvRK kbPh
-  iintro ⟨HK, ⟨%k, %hk, HR⟩, Hph⟩
-  simp only [srvCKeyOf, SrvCKey.ph, Prod.mk.injEq] at hk
-  obtain ⟨⟨rfl, rfl⟩, rfl, rfl, rfl, -⟩ := hk
+/-- (#92 S3, E OK 7615536705; P15 option 2 + 3) **Re-keying a restart's carried payload from the image certificate**
+at the key `c = ((γr.cl, γr.boot), ρ, q, p, ph)`: the old payload's run `γc` is shot (its pre-image arm is refuted, an
+image is not a pre-image, `bkImgAny_not_fresh`), kept with the pin's half; the payload is born at `c` from the
+certificate `bkImgAny γr ρ D` (it reads raft's cluster and boot log only) and the stored index's lower bound at `q`, with
+the key's fresh floor authority at `p` (at `0`) and phase authority at `ph` (0 → 2); the old key's authorities dropped. -/
+theorem kbRun_rekeyF (γrun : GName) (γr : SrvRaft) (ρ : ReqNames) (q p ph : GName) (D : Data) :
+    kbRunC (GF := GF) γrun D D ∗ □ bkImgAny γr ρ D ∗ monoNatLbOwn q (uint.nat (metaIdxOf D)) ∗
+      monoNatAuthOwn p 1 0 ∗ monoNatAuthOwn ph 1 0 ⊢ |==> kbRunK γrun ((γr.cl, γr.boot), ρ, q, p, ph) D D := by
+  unfold kbRunC
+  iintro ⟨HK, #Hi, #Hq, Hpf, Hph⟩
   iunfold kbRunK at HK
-  icases HK with ⟨%c0, %γc, %p, %pf, Hp, -, -, -, HA⟩
-  iunfold srvKB bkPayload at HR
-  icases HR with ⟨⟨#Hl, -⟩, -, -, ⟨#Hq, -⟩, ⟨%pf', Hpf, %hpf'⟩⟩
+  icases HK with ⟨%c0, %γc, %p0, %pf0, Hp, -, -, -, HA⟩
   iunfold kbArm at HA
   icases HA with (%h0 | ⟨#Hk, -⟩)
   · iexfalso
-    iapply bkImgAny_not_fresh k.γ k.ρo D h0.2.1 $$ Hl
-  ihave #Hl' : iprop(bkImgAny (srvCKeyγ (srvCKeyOf k ph)) k.ρo D) $$ []
-  · rw [bkImgAny_keyOf]; iexact Hl
+    iapply bkImgAny_not_fresh γr ρ D h0.2.1 $$ Hi
+  ihave #Hl' : iprop(bkImgAny (srvCKeyγ ((γr.cl, γr.boot), ρ, q, p, ph)) ρ D) $$ []
+  · iExactEq Hi; unfold srvCKeyγ bkImgAny bkImg; rfl
   imod mono_nat_own_update (GF := GF) (γ := ph) 2 (by omega) $$ Hph with ⟨Hph, -⟩
   imodintro
   unfold kbRunK kbArm kbBorn
-  iexists γc, 2, pf'
+  iexists γc, 2, 0
   iframe Hp Hph Hpf
-  isplitr; · ipureintro; exact hpf'
+  isplitr; · ipureintro; omega
   iright; iframe Hk; iright
   isplitr; · ipureintro; exact ⟨rfl, kbOrd_refl D⟩
   isplitr
@@ -541,7 +538,7 @@ theorem kbRun_rekeyI (γrun : GName) (c : SrvCKey) (D : Data) :
 /-- **The member's data client family** (`DataClF`, hKBnone (C′); P15 option 2 + 3): the payload `kbRunC` (at some key,
 `kbRunK`) and the witnesses `kbRunNone`, `kbRunShot`, `kbRunOwn` at a lineage `γrun`, the index `metaIdxOf`, the
 pre-`wal.Create` class `bkPreImage`, the keyed certificate `kbIC` and output `srvOutKc`, the key's fresh authorities
-`kbPk`/`kbPh`; the image certificate and the unkeyed open's certificate and output are the caller's. Every field proved:
+`kbPk`; the image certificate and the unkeyed open's certificate and output are the caller's. Every field proved:
 S0's satisfiability witness of the family's laws. -/
 def kbRunClF (imgC : w64 → Data → IProp GF) (hImgT : ∀ i D, Timeless (imgC i D)) (IC : Data → Data → IProp GF)
     (Out : Data → IProp GF) : etcd_dist.Robust.DataClF GF where
@@ -578,14 +575,17 @@ def kbRunClF (imgC : w64 → Data → IProp GF) (hImgT : ∀ i D, Timeless (imgC
   keyOf := fun γ ρ q p ph => ((γ.cl, γ.boot), ρ, q, p, ph)
   ICk := kbIC
   Outk := srvOutKc
-  RK := srvRK
+  -- (#92 S3) the image certificate: the image map at raft's names and the image's writer
+  Img := bkImgAny
+  hImgP := fun γ ρ D => inferInstance
   -- (P15 option 2 + 3) the key's fresh authorities
   Pk := kbPk
-  Ph := kbPh
   hPkt := fun c => by unfold kbPk; infer_instance
-  -- (#92 KBrekey, E #92 7610760576) both arms: before birth (`kbRun_rekeyN`) and from an image (`kbRun_rekeyI`)
+  KBkexcl := fun γ c D => kbRunK_excl γ c D
+  -- (#92 KBrekey, E #92 7610760576) before birth (`kbRun_rekeyN`); (#92 S3) at a restart's first open, from the image
+  -- certificate (`kbRun_rekeyF`)
   KBrekeyN := fun γ c D => kbRun_rekeyN γ c D
-  KBrekeyI := fun γ c D => kbRun_rekeyI γ c D
+  KBrekeyF := fun γ γr ρ q p ph D => kbRun_rekeyF γ γr ρ q p ph D
   -- (#92 P15 KBsync) the run's resync at its key
   KBsync := fun γ c => kbRunK_sync γ c
   -- (P15 option 2 + 3) the fresh payload, the step, the output's bound

@@ -398,19 +398,23 @@ structure DataCl (GF : BundledGFunctors) where
   /-- (hKBnone) the `wal.Create` witness is timeless: the member invariant's tie holds it, and the removal re-arms it
   without a later credit (`dataCloseRm`). -/
   hKNt : Timeless KBnone
-  /-- (#92 D28 (1) C6 (b2), E #92 7614541191) **Re-keying the carried payload before `wal.Create`**: with the client's
-  `wal.Create` witness, the payload carried unkeyed at `(D, D)` becomes the generation's, keeping the witness. The first
-  start's re-key, in `wal.Exist`'s false branch (`hNoWal`'s update; Go, etcd fork `ffcd2bf6`,
-  `server/etcdserver/bootstrap.go:76-104`: `bootstrapBackend` runs only with no WAL, or after `removeBackendDurably` and
-  `wal.Discard`). At `DataClF.at γ` trivial (`KBc0 = KBc`); at `DataClF.atK γ κ` `DataClF.KBrekeyN γ κ D`. -/
   /-- (#92 P15 option 2 + 3, E #92 7615977442; route: code's, the lead 2026-12-11) **The first payload's input**: what
   the generation's first payload at its key needs beside the carried one (at `atK γ κ` the key's fresh authorities
-  `F.Pk κ`, at `.at γ` nothing). Code holds it (the first-start instance's `Fx`) and spends it at the re-key or at the
+  `F.Pk κ`, at `.at γ` `False`: `.at` never re-keys or opens). Code holds it (the first-start instance's `Fx`) and spends it at the re-key or at the
   open's fresh payload, whichever runs (Go, etcd fork `ffcd2bf6`, `bootstrap.go:76-99`: one `wal.Exist` per run, the
   re-key on its `false` branch, the removal on its `true` branch). -/
   Rk0 : IProp GF
   hRk0t : Timeless Rk0
+  /-- (#92 D28 (1) C6 (b2), E #92 7614541191) **Re-keying the carried payload before `wal.Create`**: with the client's
+  `wal.Create` witness, the payload carried unkeyed at `(D, D)` becomes the generation's, keeping the witness. The first
+  start's re-key, in `wal.Exist`'s false branch (`hNoWal`'s update; Go, etcd fork `ffcd2bf6`,
+  `server/etcdserver/bootstrap.go:76-104`: `bootstrapBackend` runs only with no WAL, or after `removeBackendDurably` and
+  `wal.Discard`). At `DataClF.at γ` vacuous (`Rk0 = False`); at `DataClF.atK γ κ` `DataClF.KBrekeyN γ κ D`. -/
   KBrekey0 : ∀ D, KBc0 D D ∗ KBnone ∗ Rk0 ⊢ |==> (KBc D D ∗ KBnone)
+  /-- (#92 P15 Rk0 amendment, E #92 7616683280) **The first payload's input excludes a payload of the generation**
+  (at `atK γ κ` `DataClF.KBkexcl`; at `.at γ` vacuous): what refutes the removal of a keyed payload on the branch that
+  keeps `Rk0` (Go: the removal and the re-key are on opposite branches of one `wal.Exist`, bootstrap.go:76-99). -/
+  KBexcl : ∀ D, Rk0 ∗ KBc D D ⊢ False
 
 /-- (D10; #92 D28 (1) (α): through the carried payload, `KBc_0`) **Before `wal.Create`, the payload's data are
 pre-images** (`KBpre0` at the payload). -/
@@ -625,8 +629,8 @@ variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.b
 variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 
 /-- (#92 D28 (1) C5, E #92 7613082197) **The restart's one-shot re-key at the backend's data `D`** (the restart contract's
-input to its first open): from the image's payload at the run's names (`DataClF.KBrekeyI` at `RK`, whose authorities
-make it one-shot). -/
+input to its first open): (#92 S3) from the image certificate and the run's floors (`DataClF.KBrekeyF`, whose
+persisted-index authority makes it one-shot). -/
 def dataRekeyAt (cl : DataCl GF) (E : CoPset) (D : backend.Data) : IProp GF :=
   iprop(cl.KBc0 D D ={E}=∗ cl.KBc D D)
 

@@ -78,6 +78,8 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
       SrvRaft → w64 → Nat → (w64 → List GoString) → List (List w8) → IProp etcdDistGF)
     (srvK : GooseLocalGS etcdDistGF → CompN → CompRN etcdDistGF → IProp etcdDistGF)
     (SW SW' : GooseLocalGS etcdDistGF → GName → IProp etcdDistGF)
+    -- (#92 S2) the restart image's directory row, what a (lent) restart's stop keeps (`compK`'s `RDr`)
+    (RDr : GooseLocalGS etcdDistGF → IProp etcdDistGF)
     (Hcok : memberClOk (memberClD c d boot))
     (Hγb : c.γ.boot = LogEntry.toEntries boot 0 ∧ c.γ.rule = srvRule (W64 0) c.γ.boot)
     (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
@@ -85,7 +87,7 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
     (hb : receiptBound etcdDistGF ≤ etcdSteps)
     (hSC : ∀ (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF) (w : DirImage),
       NewServer.specCaseComp (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
-        (compK (hG := ⟨G, atCtx L⟩) (memberClD c d boot) N cl n (srvK L) (rows L) (Bt L) (BtF L) (SW L) (SW' L) none) (.crashed w))
+        (compK (hG := ⟨G, atCtx L⟩) (memberClD c d boot) N cl n (srvK L) (rows L) (Bt L) (BtF L) (SW L) (SW' L) (RDr L) none) (.crashed w))
     (hBt : ∀ L : GooseLocalGS etcdDistGF, bootRestartK.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (Bt L)) :
     newServerR.law RP c d boot i
       (compPK (memberClD c d boot) cl walA (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK SW SW') := by
@@ -325,18 +327,20 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
   icases Hlrun with ⟨⟨%recs, %ls, %mt, -, Hli⟩, -⟩
   ihave Hlr : srvLeaseRd srv E .none $$ [Hli]
   · iapply (srvLeaseRd_of_srvInvAt srv E true _) $$ Hli
-  -- (#92 7607355847, P5) `compK`'s first start is plain (`lent = none`): `srvKeepK none` is `srvStop.keep`
+  -- (#92 S2) `compK`'s restart is lent at `RDr`: `srvKeepK (some RDr)` is `srvStop.keepL … RDr`, and the built part
+  -- `srvBuiltSK (some RDr) false` is `srvBuiltRCL (some ⟨RDr, Tk⟩)` at some ticket `Tk`
   isimp only [MemberDir.srvKeepK, compK] at Hkeep
-  ihave Hsb : isServerBuiltC (.on γa) srv γA ci TM E ρ ρ.rd
+  isimp only [MemberDir.srvBuiltSK, compK] at Hbuilt
+  icases Hbuilt with ⟨%Tk, %_hTk, Hbuilt⟩
+  ihave Hsb : isServerBuiltCL (some ⟨RDr ⟨fl, lctx, nh, gs, th, cr⟩, Tk⟩) (.on γa) srv γA ci TM E ρ ρ.rd
       (srvErM ρ E₀ (W64 0) (W64 0) (MemberDir.startKV ρ.rd.kv A') (memberIdD d i)
         (srvTrKey (memberNet (hG := hG) c.net (dirD d) c.γ) γk') (srvTrStopK γk'))
       γrn b (W64 0) at₀ (W64 0) (MemberDir.startKV ρ.rd.kv A') (2 ^ 48 - 1)
       (rnWalTokLM true γrn (srvRAddr srv)) $$ [Hbuilt Hkeep]
-  · iunfold isServerBuiltC
+  · iunfold isServerBuiltCL
     isplitl [Hbuilt]
-    · -- (#92 7607355847, P5/P6) `compK`'s first start is plain (`lent = none`): `srvBuiltSK none` is `srvBuiltS`
-      iExactEq Hbuilt; rfl
-    iapply (srvStop.slot_intro srv _ E γrn γk' _ rfl) $$ Hkeep
+    · iExactEq Hbuilt; rfl
+    iapply (srvStop.slot_introL ⟨RDr ⟨fl, lctx, nh, gs, th, cr⟩, Tk⟩ srv _ E γrn γk' _ rfl) $$ Hkeep
   iunfold srvMonitorCfg at Hmon
   icases Hmon with ⟨#Hmc, #Hmd, #Hmf, Hlgm, #Hmw⟩
   ihave #Hoff : srvMonitorsOff srv $$ []
@@ -357,9 +361,10 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
   · ipureintro; rfl
   isplitl [Htok]
   · iexact Htok
-  iexists ρ, E₀, γl
+  -- (#92 S2) the restart's member at the lent mode `some ⟨RDr, Tk⟩` (the swap's `Pm := True`)
+  iexists ρ, E₀, γl, some ⟨RDr ⟨fl, lctx, nh, gs, th, cr⟩, Tk⟩
   isplitr
-  · ipureintro; exact ⟨hnm.1, trivial⟩
+  · ipureintro; exact ⟨hnm.1, trivial, trivial⟩
   iunfold memberBuiltLK
   iexists γA, ci, TM, E, γrn, b, memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp), τ,
@@ -410,6 +415,8 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
       SrvRaft → w64 → Nat → (w64 → List GoString) → List (List w8) → IProp etcdDistGF)
     (srvK : GooseLocalGS etcdDistGF → CompN → CompRN etcdDistGF → IProp etcdDistGF)
     (SW SW' : GooseLocalGS etcdDistGF → GName → IProp etcdDistGF)
+    -- (#92 S2) the restart image's directory row, what a (lent) restart's stop keeps (`compK`'s `RDr`)
+    (RDr : GooseLocalGS etcdDistGF → IProp etcdDistGF)
     (Hcok : memberClOk (memberClD c d boot))
     (Hγb : c.γ.boot = LogEntry.toEntries boot 0 ∧ c.γ.rule = srvRule (W64 0) c.γ.boot)
     (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
@@ -417,7 +424,7 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
     (hb : receiptBound etcdDistGF ≤ etcdSteps)
     (hSCF : ∀ (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF) (cs : List (List w8)),
       NewServer.specCaseComp (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
-        (compK (hG := ⟨G, atCtx L⟩) (memberClD c d boot) N cl n (srvK L) (rows L) (Bt L) (BtF L) (SW L) (SW' L) none) (.fresh cs))
+        (compK (hG := ⟨G, atCtx L⟩) (memberClD c d boot) N cl n (srvK L) (rows L) (Bt L) (BtF L) (SW L) (SW' L) (RDr L) none) (.fresh cs))
     (hBtF : ∀ L : GooseLocalGS etcdDistGF, bootFirstK.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (BtF L)) :
     newServerF.law c d boot i
       (compPK (memberClD c d boot) cl walA (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK SW SW') := by
@@ -607,8 +614,8 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
     isplitl [Htok]
     · iexact Htok
     isplitl [Hdir]
-    · -- the stores' first-start custody (`compK`'s `dir` at `.fresh cs`), whole
-      iexact Hdir
+    · -- the stores' first-start custody (`compK`'s `dir` at `.fresh cs`), whole (`dir` reads no `RDr`)
+      iExactEq Hdir; rfl
     isplitr
     · iexact Hsrl
     isplitl [Hids]
@@ -685,10 +692,11 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
   · ipureintro; rfl
   isplitl [Htok]
   · iexact Htok
-  iexists ρ, E₀, γl
+  iexists ρ, E₀, γl, none
   isplitr
-  · ipureintro; exact ⟨hnm.1, trivial⟩
+  · ipureintro; exact ⟨hnm.1, trivial, trivial⟩
   iunfold memberBuiltLK
+  simp only [isServerBuiltCL_none]
   iexists γA, ci, TM, E, γrn, b, memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp), τ,
     (srvErM ρ E₀ (W64 0) (W64 0) (MemberDir.startKV ρ.rd.kv A') (memberIdD d i)
@@ -810,6 +818,8 @@ theorem I_comp_lawsPK (Wc : WalA etcdDistGF → GName → GName → GName → GN
       SrvRaft → w64 → Nat → (w64 → List GoString) → List (List w8) → IProp etcdDistGF)
     (srvK : GooseLocalGS etcdDistGF → CompN → CompRN etcdDistGF → IProp etcdDistGF)
     (SW SW' : GooseLocalGS etcdDistGF → GName → IProp etcdDistGF)
+    -- (#92 S2) the restart image's directory row, what a (lent) restart's stop keeps (`compK`'s `RDr`)
+    (RDr : GooseLocalGS etcdDistGF → IProp etcdDistGF)
     (hW : walBootR.law (compRP Wc Dc))
     (hD : dataBootR.law (compRP Wc Dc)
       (compPK (memberClD c d boot) cl walA (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK SW SW'))
@@ -817,10 +827,10 @@ theorem I_comp_lawsPK (Wc : WalA etcdDistGF → GName → GName → GName → GN
       (compPK (memberClD c d boot) cl walA (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK SW SW'))
     (hSC : ∀ (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF) (w : DirImage),
       NewServer.specCaseComp (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
-        (compK (hG := ⟨G, atCtx L⟩) (memberClD c d boot) N cl n (srvK L) (rows L) (Bt L) (BtF L) (SW L) (SW' L) none) (.crashed w))
+        (compK (hG := ⟨G, atCtx L⟩) (memberClD c d boot) N cl n (srvK L) (rows L) (Bt L) (BtF L) (SW L) (SW' L) (RDr L) none) (.crashed w))
     (hSCF : ∀ (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF) (cs : List (List w8)),
       NewServer.specCaseComp (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
-        (compK (hG := ⟨G, atCtx L⟩) (memberClD c d boot) N cl n (srvK L) (rows L) (Bt L) (BtF L) (SW L) (SW' L) none) (.fresh cs))
+        (compK (hG := ⟨G, atCtx L⟩) (memberClD c d boot) N cl n (srvK L) (rows L) (Bt L) (BtF L) (SW L) (SW' L) (RDr L) none) (.fresh cs))
     (hBt : ∀ L : GooseLocalGS etcdDistGF, bootRestartK.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (Bt L))
     (hBtF : ∀ L : GooseLocalGS etcdDistGF, bootFirstK.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (BtF L))
     (hSWA : compSWAlloc.law (memberClD c d boot) (memberIdD d i) srvK SW)
@@ -856,18 +866,23 @@ theorem I_comp_lawsPK (Wc : WalA etcdDistGF → GName → GName → GName → GN
       letI : CrashGS etcdDistGF := (atCtx L0).goose_crashGS; raftBootFixC.law (GF := etcdDistGF))
     -- (finding 9 (a), coordinator-E #84 7584437000) a not-born member's crash after `newRaftNode` (owner F12 lead, M5)
     (hCL : compCrashLent.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i)
-      (compPK (memberClD c d boot) cl walA (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK SW SW')) :
+      (compPK (memberClD c d boot) cl walA (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK SW SW'))
+    -- (#92 P10 swap T5) `Start` at every start mode (the component's laws build at any: `newServerR.law`/
+    -- `newServerF.law` at `Pm := True`); the linking module passes `EtcdServer.wp_Start` at `none` and, until
+    -- `wp_StartL` (`StartLentLinked.lean`), its TEMPORARY `hStartL_tmp` at `some _` (`I_comp_lawsPK1`)
+    (hStart : ∀ (L : GooseLocalGS etcdDistGF) (lent : Option (SrvLent etcdDistGF)),
+      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; EtcdServer.Start.spec (GF := etcdDistGF) lent srvStopLeft) :
     MemberDiskI.Laws
       (I_compD c d boot i (compPK (memberClD c d boot) cl walA (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK SW SW'))
       c d boot i :=
   I_comp_laws Wc Dc c d boot i _ hW hD hM
-    (newServerR_of_specCaseComp (compRP Wc Dc) c d boot i cl walA rows Bt BtF srvK SW SW' hok.1 hok.2.1 Hd Hcls
+    (newServerR_of_specCaseComp (compRP Wc Dc) c d boot i cl walA rows Bt BtF srvK SW SW' RDr hok.1 hok.2.1 Hd Hcls
       hok.2.2 Henv Hfips hb hSC hBt)
-    (newServerF_of_specCaseComp c d boot i cl walA rows Bt BtF srvK SW SW' hok.1 hok.2.1 Hd Hcls hok.2.2 Henv Hfips
+    (newServerF_of_specCaseComp c d boot i cl walA rows Bt BtF srvK SW SW' RDr hok.1 hok.2.1 Hd Hcls hok.2.2 Henv Hfips
       hb hSCF hBtF)
     hS hKB hR hSB hPR hWA hok Hd Hcls.1 hb hWAF hm
     (memBootFK_compPK (memberClD c d boot) (memberCfgD d i) (memberIdD d i) cl walA (memberCfgD d i).DataDir' rows
-      Bt BtF srvK SW SW' hSWA hSKp) hPC hnn hKP hBF hCL
+      Bt BtF srvK SW SW' hSWA hSKp) hPC hnn hKP hBF hCL hStart
 
 end nsK
 

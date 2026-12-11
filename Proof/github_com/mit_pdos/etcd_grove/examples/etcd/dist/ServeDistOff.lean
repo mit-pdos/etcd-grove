@@ -105,7 +105,7 @@ theorem Serve_dist.wp_proofOffNone
     (h_kvNR : Serve_dist.kvNR.law (GF := GF) (hG := hG))
     (h_servesOff : Serve_dist.servesOff.law (GF := GF) (hG := hG)) :
     Serve_dist.specCanonOffNone (GF := GF) (hG := hG) := by
-  intro hTB hRB π s a ρ E₀ lg γn mid Γ γl K hA hlmN hlp
+  intro hTB hRB π s a ρ E₀ lg γn mid Γ γl K lent hA hlmN hlp
   wp_start_folded as ⟨Hz, %Hp, Hm, #HpinΓ, #Ha⟩
   obtain ⟨Hms, Hbuq, Hfit, HL, Hcg⟩ := Hp
   have Htb : threadBound GF ≤ 2 ^ 28 := ThreadBoundLe.le (GF := GF) (2 ^ 28)

@@ -40,7 +40,7 @@ attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNe
 /-- **The member's component arguments still free at `compPK`** (M5): the restart's client sides `Wc`/`Dc`
 (`compRP`), the data client `cl`, the image rows `rows`, the `bootstrap` contracts `Bt`/`BtF` and the run's keep slot
 `srvK` with its writers `SW`/`SW'`. The WAL area is fixed (`compWalAOf`, `CompPKLinked.lean`). -/
-structure CompPKArgs where
+structure CompPKArgs [AllG etcdDistGF] where
   Wc : WalA etcdDistGF → GName → GName → GName → GName → Perennial.EtcdGrove.Robust.WalRPh → WalAbs → IProp etcdDistGF
   Dc : DataN → DataG → GName → DataAbs → IProp etcdDistGF
   cl : DataClF etcdDistGF
@@ -52,6 +52,8 @@ structure CompPKArgs where
   srvK : GooseLocalGS etcdDistGF → CompN → CompRN etcdDistGF → IProp etcdDistGF
   SW : GooseLocalGS etcdDistGF → GName → IProp etcdDistGF
   SW' : GooseLocalGS etcdDistGF → GName → IProp etcdDistGF
+  /-- (#92 S2) the restart image's directory row, what a (lent) restart's stop keeps (`compK`'s `RDr`) -/
+  RDr : GooseLocalGS etcdDistGF → IProp etcdDistGF
 
 variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
   [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
@@ -79,11 +81,11 @@ structure CompPKLaws (A : CompPKArgs) (c : ClusterNames) (d : Deployment) (boot 
   hSC : ∀ (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF) (w : DirImage),
     NewServer.specCaseComp (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
       (compK (hG := ⟨G, atCtx L⟩) (memberClD c d boot) N A.cl n (A.srvK L) (A.rows L) (A.Bt L) (A.BtF L)
-        (A.SW L) (A.SW' L) none) (.crashed w)
+        (A.SW L) (A.SW' L) (A.RDr L) none) (.crashed w)
   hSCF : ∀ (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF) (cs : List (List w8)),
     NewServer.specCaseComp (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
       (compK (hG := ⟨G, atCtx L⟩) (memberClD c d boot) N A.cl n (A.srvK L) (A.rows L) (A.Bt L) (A.BtF L)
-        (A.SW L) (A.SW' L) none) (.fresh cs)
+        (A.SW L) (A.SW' L) (A.RDr L) none) (.fresh cs)
   hBt : ∀ L : GooseLocalGS etcdDistGF, bootRestartK.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (A.Bt L)
   hBtF : ∀ L : GooseLocalGS etcdDistGF, bootFirstK.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (A.BtF L)
   hSWA : compSWAlloc.law (memberClD c d boot) (memberIdD d i) A.srvK A.SW
@@ -112,10 +114,16 @@ theorem I_comp_lawsPK2 (A : CompPKArgs) (c : ClusterNames) (d : Deployment) (boo
     (hL : CompPKLaws A c d boot i) (hok : MemberDiskI.StartOk c d boot) (Hd : d.WellFormed)
     (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
     (Henv : EtcdEnv d) (Hfips : crypto.fips140.GodebugFips140Off)
-    (hb : receiptBound etcdDistGF ≤ etcdSteps) :
+    (hb : receiptBound etcdDistGF ≤ etcdSteps)
+    -- TEMPORARY (#92 P10 swap T5, 7616046560): `Start` at a lent start mode, to be discharged by `wp_StartL`
+    -- (`StartLentLinked.lean`); the component's laws build at any mode (`newServerR.law`/`newServerF.law` at `Pm := True`)
+    (hStartL_tmp : ∀ (L : GooseLocalGS etcdDistGF) (Ls : SrvLent etcdDistGF),
+      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; EtcdServer.Start.spec (GF := etcdDistGF) (some Ls) srvStopLeft) :
     MemberDiskI.Laws (I_compD c d boot i (A.P (memberClD c d boot) d i)) c d boot i :=
-  I_comp_lawsPK1 A.Wc A.Dc c d boot i A.cl A.rows A.Bt A.BtF A.srvK A.SW A.SW' hL.hW hL.hD hL.hM hL.hSC hL.hSCF
+  I_comp_lawsPK1 A.Wc A.Dc c d boot i A.cl A.rows A.Bt A.BtF A.srvK A.SW A.SW' A.RDr hL.hW hL.hD hL.hM hL.hSC hL.hSCF
     hL.hBt hL.hBtF hL.hSWA hL.hSKp hL.hS hL.hKB hL.hSB hL.hPR hok Hd Hcls Henv Hfips hb hL.hPC hL.hKP hL.hBF hL.hCL
+    (fun L lent => letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+      EtcdServer.Start.spec_atAll EtcdServer.wp_Start (hStartL_tmp L) lent trivial)
 
 end compA
 
@@ -148,6 +156,10 @@ theorem etcdBootCOff_comp [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
       CompPKLaws (A π boot c i) c d boot i) →
     (∀ [π : NetProtoGS] (L : GooseLocalGS etcdDistGF),
       Serve_dist.specCanonOffNone (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) →
+    -- TEMPORARY (#92 P10 swap T5, 7616046560): `Start` at a lent start mode, to be discharged by `wp_StartL`
+    -- (`StartLentLinked.lean`); `I_comp_laws`' `hStartL_tmp`
+    (∀ (L : GooseLocalGS etcdDistGF) (Ls : SrvLent etcdDistGF),
+      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; EtcdServer.Start.spec (GF := etcdDistGF) (some Ls) srvStopLeft) →
       ⊢ ([∗list] a ∈ d.addrs, Net.addrUnset a) ={⊤}=∗
         ∃ (Pc : Nat → GooseLocalGS etcdDistGF → IProp etcdDistGF) (Ps : Nat → IProp etcdDistGF),
           ⌜∀ (i : Nat) (m : Expr × state), (servers d σs)[i]? = some m →
@@ -161,11 +173,12 @@ theorem etcdBootCOff_comp [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             Net.fsStartResG L (extLocal Fs.fsExt m.2.world) -∗
             ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗ Pc i L) ∗
           [∗list] j ↦ _m ∈ clients d σc ++ nodeMachines d σn, Ps j := by
-  intro G hb A hL hServe
+  intro G hb A hL hServe hStartL_tmp
   have Henv : EtcdEnv d := by obtain ⟨_, _, Henv, -⟩ := id Hp; exact Henv
   exact etcdBootCOff_R d Hd Hcls σs σc σn Hp Hfips Hmux hb
     (fun π boot c i => I_compD c d boot i ((A π boot c i).P (memberClD c d boot) d i))
-    (fun boot c i hok => I_comp_lawsPK2 _ c d boot i (hL boot c i hok) hok Hd Hcls Henv Hfips hb)
+    (fun boot c i hok => I_comp_lawsPK2 _ c d boot i (hL boot c i hok) hok Hd Hcls Henv Hfips hb
+      hStartL_tmp)
     hServe
 
 end bridge

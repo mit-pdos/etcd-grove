@@ -18,6 +18,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthApplyRes
 public import Proof.go_etcd_io.etcd.server.v3.auth.Boot
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorSlot
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.PeerServeOk
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapOwnL
 
 @[expose] public section
 
@@ -112,11 +113,24 @@ def memberUpL (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn :
     -- (#84 part 2, B, 2026-12-05) the TLS fallback off: the configuration's `ClientCertAuthEnabled` false
     srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false)
 
+/-- **The started member's stop right at the keep mode `K` and P10's start mode `lent`** (#92 P10 swap T2, E OK
+7615765770; `memberUpLK`'s row): at `none` the stop right at `Start`'s request `srvStopReqK K … w` (some `w`), `done`
+announcing the stopped member's image; at a lent start (`some _`) the same at some image `Img` (`srvStopRightG`), which no
+consumer reads. -/
+def memberStopLK (K : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (id : w64) :
+    Option (SrvLent GF) → IProp GF
+  | none => iprop(∃ (dd : GoString) (w : GName), srvStopRight s E ρ.rd.raft.raft ρ id dd (srvStopReqK K s E ρ dd w))
+  | some _ => iprop(∃ (dd : GoString) (w : GName) (Img : IProp GF),
+      srvStopRightG s E ρ dd Img (srvStopReqK K s E ρ dd w))
+
 /-- **`memberUpL` at a run's keep mode `K`** (P4-8; moved here P4-9, `Serve_dist.specCanon`'s auth-off row): the stop
 right at `Start`'s request `srvStopReqK K … w` (some `w`). At `K = false` it is `memberUpL` (`memberUpLK_false`); at
-`K = true` it is not (the stop right's channel carries `srvStopReq ∗ token w`). -/
+`K = true` it is not (the stop right's channel carries `srvStopReq ∗ token w`). (#92 P10 swap T2, E OK 7615765770) At
+P10's start mode `lent` (default `none`, today's rows): at a lent start (`some _`) the stop right's `done` announces some
+image `Img` (`srvStopRightG`; `Start.spec (some L) IL`'s is `srvStopImgL IL (some L)`), which no consumer reads: the dist
+line never stops the server (`examples/etcd/dist/server/server.go:210-249`, `holdForever`). -/
 def memberUpLK (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
-    (id : w64) (m : lease.Mode) (γl : GName) : IProp GF :=
+    (id : w64) (m : lease.Mode) (γl : GName) (lent : Option (SrvLent GF) := none) : IProp GF :=
   iprop(∃ (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName),
     ⌜envAgree E E₀ ∧ ρ.kv.au = false ∧ (∃ γa, E.authMode = .on γa) ∧ cfg.Logger' = lg ∧
       cfg.TracerOptions' = slice.nil ∧
@@ -128,7 +142,7 @@ def memberUpLK (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg :
     srvWatchBuilt s E ∗ srvServeFacts s E cfg ∗
     srvBemuReader s ∗
     srvPeerCtl γn s id ∗ srvLeaseRd s E m ∗
-    (∃ (dd : GoString) (w : GName), srvStopRight s E ρ.rd.raft.raft ρ id dd (srvStopReqK K s E ρ dd w)) ∗
+    memberStopLK K s E ρ id lent ∗
     srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false)
 
 /-- At `K = false`, `memberUpLK` is `memberUpL`. -/
@@ -137,6 +151,7 @@ theorem memberUpLK_false (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : 
     memberUpLK (GF := GF) false s ρ E₀ lg γn id m γl ⊢ memberUpL s ρ E₀ lg γn id m γl := by
   iintro H
   iunfold memberUpLK at H
+  simp only [memberStopLK]
   iunfold memberUpL
   icases H with ⟨%E, %cfg, %γw, %HE, Hstk, Hrs, Hcvo, Hreq, Hrd, Hlb, Hgo, Hlr, Hrr, Hwb, Hsf, Hbemu, Hpc, Hlrd,
     ⟨%dd, %w, Hright⟩, #Hcca⟩
@@ -162,6 +177,7 @@ theorem memberUpL_K (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) 
   iintro H
   iunfold memberUpL at H
   iunfold memberUpLK
+  simp only [memberStopLK]
   icases H with ⟨%E, %cfg, %γw, %HE, Hstk, Hrs, Hcvo, Hreq, Hrd, Hlb, Hgo, Hlr, Hrr, Hwb, Hsf, Hbemu, Hpc, Hlrd,
     ⟨%dd, Hright⟩, #Hcca⟩
   iexists E, cfg, γw
@@ -181,9 +197,9 @@ theorem memberUpL_K (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) 
 /-- **`memberUpL_req` at `K`**: the request view split off `memberUpLK`, with (#85 S2) the peer routes' footprint
 `srvPeerServeOk` at the same names, and the reader slot of `s.lgMu` lent (`NewPeerHandler_dist`'s, given back). -/
 theorem memberUpLK_req (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
-    (id : w64) (lm : lease.Mode) (γl : GName) :
-    memberUpLK (GF := GF) K s ρ E₀ lg γn id lm γl ⊢
-      (srvLgReader s -∗ memberUpLK K s ρ E₀ lg γn id lm γl) ∗ srvLgReader s ∗
+    (id : w64) (lm : lease.Mode) (γl : GName) (lent : Option (SrvLent GF) := none) :
+    memberUpLK (GF := GF) K s ρ E₀ lg γn id lm γl lent ⊢
+      (srvLgReader s -∗ memberUpLK K s ρ E₀ lg γn id lm γl lent) ∗ srvLgReader s ∗
       ∃ (on : Bool) (E : apply.AEnv GF) (ρ' : ReqNames), isServerReqM on s E ρ' ∗ srvPeerServeOk s E ρ' := by
   iintro H
   iunfold memberUpLK at H

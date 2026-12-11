@@ -149,7 +149,8 @@ abbrev memBootR.law (RP : RestartP) (C : MemberCl) (cfg : go_etcd_io.etcd.server
     (⊢ isPkgInit (PROP := IProp etcdDistGF) pkg_id.google_golang_org.protobuf.proto -∗
       etcdstart.clusterFacts C.γ C.γk C.issued C.cnt C.wn C.fs C.gen -∗
       nodeBootG C.γ.cl srvClusterN C.ps C.ctxs id C.bl -∗
-      compRestI C id γm ws.σ ws.D ws.S -∗ compProto C id γm (.image ws) -∗
+      -- (#92 S3 (3), E OK 7615536705) the image's rows at the run's writer `n.ρo` (its key's)
+      compRestIAt C id γm n.ρo ws.σ ws.D ws.S -∗ compProto C id γm (.image ws) -∗
       walSaved N.γwf md -∗ dataBorn N.c.γf -∗
       -- (#92 P15 (i-a), E #92 7616260380) the lineage's shot side, carried from the born member's crash (the image
       -- disk's row): the member invariant's born arm keeps it
@@ -170,8 +171,8 @@ abbrev memBootR.law (RP : RestartP) (C : MemberCl) (cfg : go_etcd_io.etcd.server
       -- (#92 D28 (1) C3, E #92 7612904163) the run's floors' authorities (the boot allocates them with `n`): the
       -- stored index's at the image's index, the persisted index's at `0`
       monoNatAuthOwn n.γq 1 (uint.nat (Perennial.EtcdGrove.bkImage.metaIdxOf ws.D)) -∗ monoNatAuthOwn n.γpf 1 0 -∗
-      -- (#92 P15 option 2 + 3, E #92 7615977442) the run's payload phase's authority at `0` (the key's `P.cl.Ph`, for the
-      -- restart's re-key `KBrekeyI`)
+      -- (#92 P15 option 2 + 3, E #92 7615977442) the run's payload phase's authority at `0` (for the restart's re-key
+      -- `KBrekeyF`, through `compK`'s `.crashed` floors)
       monoNatAuthOwn n.γph 1 0
       ={⊤ \ ↑memberRobustN}=∗
       ∃ (r γtm γs : GName) (dsd : DirState) (ρ : ReqNames) (E₀ : apply.AEnv etcdDistGF),
@@ -209,8 +210,6 @@ theorem I_comp_boot_image_X (RP : RestartP) (C : MemberCl) (cfg : go_etcd_io.etc
   -- (#92 D28 (1) C1/C3) the generation's key: the image's writer (`compRestI`'s `ρo`) and the run's floors, fresh
   iunfold compRestI at Hrest
   icases Hrest with ⟨%ρo, Hrest⟩
-  ihave Hrest : iprop(compRestI C id γm w.σ w.D w.S) $$ [Hrest]
-  · iunfold compRestI; iexists ρo; iexact Hrest
   imod mono_nat_own_alloc (GF := etcdDistGF) (uint.nat (Perennial.EtcdGrove.bkImage.metaIdxOf w.D)) with ⟨%γq, Hqa, -⟩
   imod mono_nat_own_alloc (GF := etcdDistGF) 0 with ⟨%γpf, Hpfa, -⟩
   -- (#92 P15 option 2 + 3) the run's payload phase, fresh at `0`
@@ -282,7 +281,7 @@ abbrev newServerR.law (RP : RestartP) (c : ClusterNames) (d : Deployment) (boot 
       etcdstart.clusterFacts (memberClD c d boot).γ (memberClD c d boot).γk (memberClD c d boot).issued
         (memberClD c d boot).cnt (memberClD c d boot).wn (memberClD c d boot).fs (memberClD c d boot).gen -∗
       compCodeX RP (memberClD c d boot) (memberCfgD d i) (memberIdD d i) P γm L (.image w) -∗
-      server.MainLogger.nsStepC true (fun _ => True) cv lg (d.members.map peerOf)
+      server.MainLogger.nsStepC true (fun _ => True) (fun _ => True) cv lg (d.members.map peerOf)
         (memberNet c.net (dirD d) c.γ) (memberIdD d i) .none (c.view false))
 
 /-- **`NewServer`'s first start over the components** (`newServerR.law`'s twin at `.fresh`, H7-restcrash 2026-12-09,
@@ -303,7 +302,7 @@ abbrev newServerF.law (c : ClusterNames) (d : Deployment) (boot : List LogEntry)
       etcdstart.clusterFacts (memberClD c d boot).γ (memberClD c d boot).γk (memberClD c d boot).issued
         (memberClD c d boot).cnt (memberClD c d boot).wn (memberClD c d boot).fs (memberClD c d boot).gen -∗
       compCode (memberClD c d boot) (memberCfgD d i) (memberIdD d i) P γm L .fresh -∗
-      server.MainLogger.nsStepC true (fun _ => True) cv lg (d.members.map peerOf)
+      server.MainLogger.nsStepC true (fun _ => True) (fun _ => True) cv lg (d.members.map peerOf)
         (memberNet c.net (dirD d) c.γ) (memberIdD d i) .none (c.view false))
 
 /-- **(4) newServer's `.image w` arm** (`I_comp_newServer_image`'s statement at `compCodeX`), from `newServerR.law`. -/
@@ -320,7 +319,7 @@ theorem I_comp_newServer_image_X (RP : RestartP) (c : ClusterNames) (d : Deploym
       etcdstart.clusterFacts (memberClD c d boot).γ (memberClD c d boot).γk (memberClD c d boot).issued
         (memberClD c d boot).cnt (memberClD c d boot).wn (memberClD c d boot).fs (memberClD c d boot).gen -∗
       compCodeX RP (memberClD c d boot) (memberCfgD d i) (memberIdD d i) P γm L (.image w) -∗
-      server.MainLogger.nsStepC true (fun _ => True) cv lg (d.members.map peerOf)
+      server.MainLogger.nsStepC true (fun _ => True) (fun _ => True) cv lg (d.members.map peerOf)
         (memberNet c.net (dirD d) c.γ) (memberIdD d i) .none (c.view false)) :=
   hNS w L γm cv lg hL hT
 
@@ -390,7 +389,7 @@ abbrev NewServer.specCaseComp (K : CompCustody GF) (ds : DirState) : Prop :=
         ∃ (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (γrn : RNNames GF)
           (b : GoInterface) (γk : GName) (τ : SrvTr GF) (at₀ : w64) (A' : List EntryModel) (D' : backend.Data),
           ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ mvcc.api.mvccLeases E.γ = γl ∧ dsStart ds A' D'⌝ ∗
-          MemberDir.srvBuiltSK (K.lent ds) γa srv γA ci TM E ρ E₀ id γn γk γrn b at₀ A' N
+          MemberDir.srvBuiltSK (K.lent ds) (ds matches .fresh _) γa srv γA ci TM E ρ E₀ id γn γk γrn b at₀ A' N
             (rnWalTokLM K.keeps γrn (srvRAddr srv)) ∗
           MemberDir.srvServed srv E cfg ∗
           MemberDir.netUp γn srv id τ ∗
@@ -525,18 +524,31 @@ in every generation's names.
 (#92 7607355847, P1) **`compK` takes the member `C`, the life-long names `N` (in place of `N.c` alone), the data client
 `cl` and the keep slot `srvK`**, and each live `dir` arm (`.crashed`, `.fresh`) ends with `compKCtx C id N cl n srvK`:
 the stores, the WAL area, the member invariant and the slot at `n` (D1, D4: `NewServer`'s component case had no view of
-them at `n`). -/
+them at `n`).
+(#92 S2, E OK 7615424385) **The restart is lent**: `lent (.crashed _) = some RDr`, the restart image's directory row,
+which the stop keeps (`srvStop.keepL … RDr`; a crash-mode restart's code holds only its halves of `srvRestartDirs`), and
+the built part is `srvBuiltRCL (some ⟨RDr, Tk⟩)` (`MemberDir.srvBuiltSK`'s restart arm); at a lent custody (`Ln = some
+L`) the `.crashed` vacancy is at the keep slot's arm (`L.Vx`), as `.fresh`'s (7616046560 item 2(c), E OK 7616101108). -/
 def compK (C : MemberCl) (N : CompN) (cl : DataClF GF) (n : CompRN GF) (srvK : CompN → CompRN GF → IProp GF)
     (rows : ImgRowsK GF)
     (Bt : IProp GF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs → SrvRaft → w64 → Nat →
       (w64 → List GoString) → DirImage → IProp GF)
     (BtF : IProp GF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs → SrvRaft → w64 → Nat →
       (w64 → List GoString) → List (List w8) → IProp GF)
-    (SW SW' : GName → IProp GF) (Ln : Option (CompLentK GF)) : CompCustody GF where
+    (SW SW' : GName → IProp GF) (RDr : IProp GF) (Ln : Option (CompLentK GF)) : CompCustody GF where
   dir γ ρ id dd ds := match ds with
-    | .crashed w => iprop(⌜restartNames w.ρo ρ ∧ ¬ clusterNoSnap γ.cl⌝ ∗ (∃ x, nodeVacantA γ.cl id x) ∗
+    | .crashed w => iprop(⌜restartNames w.ρo ρ ∧ ¬ clusterNoSnap γ.cl⌝ ∗
+        (match Ln with
+          | none => iprop(∃ x, nodeVacantA γ.cl id x)
+          -- (#92 S2, 7616046560 item 2(c), E OK 7616101108) at a lent custody, the vacancy at the keep slot's arm
+          -- (`L.Vx`), as `.fresh`'s
+          | some L => iprop(∃ x, nodeVacantA γ.cl id x ∗ L.Vx n x)) ∗
         Perennial.EtcdGrove.Robust.walRW n.γw n.γk n.γhw n.γhw2 n.o ∗ walFilesH n.a ∗
-        rows γ ρ id dd w ∗ SW n.γs ∗ compKCtx C id N cl n srvK)
+        rows γ ρ id dd w ∗ SW n.γs ∗ compKCtx C id N cl n srvK ∗
+        -- (#92 S3 (4), E OK 7615536705) the run's floors for the first open's re-key (`DataClF.KBrekeyF` at `(C.γ,
+        -- n.ρo, n.γq, n.γpf, n.γph)`): the stored index's lower bound at the image's, the persisted index's authority at
+        -- `0`; (#92 P15 option 2 + 3, E #92 7615977442) and the key's phase authority at `0`
+        monoNatLbOwn n.γq (cl.idx w.D) ∗ monoNatAuthOwn n.γpf 1 0 ∗ monoNatAuthOwn n.γph 1 0)
     | .fresh cs =>
         letI : MemStorReg GF := ⟨γ.reg⟩
         iprop(compLeftAK n.a N.c.dd ∗
@@ -593,9 +605,11 @@ def compK (C : MemberCl) (N : CompN) (cl : DataClF GF) (n : CompRN GF) (srvK : C
     | _, _ => iprop(∃ h : WalH GF, Perennial.EtcdGrove.Robust.walHdlCur n.γhw n.γhw2 h ∗ ⌜h.toWalA = n.a⌝))
   err := iprop(True)
   keeps := true
-  -- (#92 D9/P9) at `Ln = some L` the first start is lent: the stop keeps the data side's directory row `L.RD`
+  -- (#92 D9/P9) at `Ln = some L` the first start is lent: the stop keeps the data side's directory row `L.RD`;
+  -- (#92 S2, E OK 7615424385) the restart is lent: the stop keeps the restart image's directory row `RDr`
   lent ds := match ds, Ln with
     | .fresh _, some L => some L.RD
+    | .crashed _, _ => some RDr
     | _, _ => none
 
 /-- **`bootstrap`'s restart branch over the stores holds** (hypothesis; M4-A's composite `bootstrapWALFromSnapshot`
@@ -652,7 +666,8 @@ def compPK (C : MemberCl) (cl : DataClF etcdDistGF) (walA : GooseLocalGS etcdDis
   cl := cl
   walA := walA
   dirC L N n ρ dsd :=
-    (compK (hG := ⟨G, atCtx L⟩) C N cl n (srvK L) (rows L) (Bt L) (BtF L) (SW L) (SW' L) none).dir ρ.rd.raft.raft ρ id
+    -- (#92 S2) `dir` reads no `RDr` (only `lent` does)
+    (compK (hG := ⟨G, atCtx L⟩) C N cl n (srvK L) (rows L) (Bt L) (BtF L) (SW L) (SW' L) emp none).dir ρ.rd.raft.raft ρ id
       dd dsd
   srvK := srvK
 

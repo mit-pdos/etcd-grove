@@ -63,7 +63,10 @@ abbrev Serve_dist.specCanon : Prop :=
     (γl : GName)
     -- (P4-9, decided by etcd-grove-03 2026-12-02) the run's keep mode: the auth-off member's stop right is at
     -- `Start`'s request `srvStopReqK K` (`etcdstart.memberUpLK`); a crash boot starts at `K = true`
-    (K : Bool),
+    (K : Bool)
+    -- (#92 P10 swap T3, E OK 7615765770) P10's start mode: at a lent start the stop right announces some image
+    -- (`etcdstart.memberStopLK`); `Serve` never uses the stop right
+    (lent : Option (SrvLent GF)),
   (Γ.auth = true ∨ Γ.kv.lm ≠ .none → γl = Γ.ls mid) →
   -- with auth on, distinct auth names per member (the lease review's form; redundant given the tie below;
   -- guarded, re-review C's N2)
@@ -100,7 +103,7 @@ abbrev Serve_dist.specCanon : Prop :=
         kvCongr ρ.rd.kv Γ.kv ∧ (Γ.auth = false ∨ ρ.rd.kv.hist = Γ.kv.hist)⌝ ∗
       -- the member's auth names `Γ.au mid` (auth on), its lessor `Γ.ls mid`, its lease mode `Γ.kv.lm`
       (if Γ.auth then etcdstart.memberUpOnL s ρ E₀ lg γn mid (Γ.au mid) Γ.kv.lm γl
-        else etcdstart.memberUpLK K s ρ E₀ lg γn mid Γ.kv.lm γl) ∗
+        else etcdstart.memberUpLK K s ρ E₀ lg γn mid Γ.kv.lm γl lent) ∗
       -- (FIT (A) step 2, #81) the cluster's KV workload: auth off, its pin; on, none
       kvWlIsM Γ.auth Γ.kv wl ∗
       etcdAddrAtW (Gg := hG.goose_globalGS) a Γ wl mid }}
@@ -127,13 +130,13 @@ lease entries name no lessor (`etcdLeaseSvc_none_indep`). -/
 abbrev Serve_dist.specCanonOffNone : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF (2 ^ 48)]
     [π : NetProtoGS] (s : Loc) (a : GoString) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
-    (mid : w64) (Γ : DistView) (γl : GName) (K : Bool),
+    (mid : w64) (Γ : DistView) (γl : GName) (K : Bool) (lent : Option (SrvLent GF)),
   Γ.auth = false → Γ.kv.lm = .none → leasePeersOk →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
       zapLoggerOk lg ∗
       ⌜v3rpc.ServerMethodSets ∧ apply.backendUnderQuota ∧ grpcRepliesFit ∧ srvLevels (GF := GF) ∧
         kvCongr ρ.rd.kv Γ.kv⌝ ∗
-      etcdstart.memberUpLK K s ρ E₀ lg γn mid Γ.kv.lm γl ∗
+      etcdstart.memberUpLK K s ρ E₀ lg γn mid Γ.kv.lm γl lent ∗
       kvWlIsM Γ.auth Γ.kv none ∗
       etcdAddrAtW (Gg := hG.goose_globalGS) a Γ none mid }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Serve)) (Val #s))
@@ -158,7 +161,7 @@ theorem Serve_dist.specCanon_inst (hlp : leasePeersOk) (h : Serve_dist.specCanon
   intro _ _ π s a ρ E₀ lg γn mid Γ wl Hau
   wp_start_folded as Hpre
   icases Hpre with ⟨Hz, %Hp, Hm, #Hpin, Ha⟩
-  iapply (h s a ρ E₀ lg γn mid Γ wl (Γ.ls mid) false (fun _ => rfl) Hau hlp) $$ [Hz Hm Ha]
+  iapply (h s a ρ E₀ lg γn mid Γ wl (Γ.ls mid) false none (fun _ => rfl) Hau hlp) $$ [Hz Hm Ha]
   · isplitr; · iassumption
     iframe Hz Ha Hpin
     isplitr
@@ -178,10 +181,10 @@ theorem Serve_dist.specCanon_inst (hlp : leasePeersOk) (h : Serve_dist.specCanon
 auth-on names' premise are vacuous; the guarded `grpcRepliesFit` is given). -/
 theorem Serve_dist.specCanon_instOffNone (h : Serve_dist.specCanon (GF := GF) (hG := hG)) :
     Serve_dist.specCanonOffNone (GF := GF) (hG := hG) := by
-  intro _ _ π s a ρ E₀ lg γn mid Γ γl K hA hlm hlp
+  intro _ _ π s a ρ E₀ lg γn mid Γ γl K lent hA hlm hlp
   wp_start_folded as Hpre
   icases Hpre with ⟨Hz, %Hp, Hm, #Hpin, Ha⟩
-  iapply (h s a ρ E₀ lg γn mid Γ none γl K
+  iapply (h s a ρ E₀ lg γn mid Γ none γl K lent
     (fun h' => False.elim (h'.elim (fun h'' => by rw [hA] at h''; cases h'') (fun h'' => h'' hlm)))
     (fun h' => by rw [hA] at h'; cases h') hlp) $$ [Hz Hm Ha]
   · isplitr; · iassumption

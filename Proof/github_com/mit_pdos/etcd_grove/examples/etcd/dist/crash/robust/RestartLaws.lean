@@ -198,7 +198,7 @@ abbrev newServerImg.law (P : ImgPieces etcdDistGF) (bootRestart : Prop) (c : Clu
       etcdstart.clusterFacts (memberClD c d boot).γ (memberClD c d boot).γk (memberClD c d boot).issued
         (memberClD c d boot).cnt (memberClD c d boot).wn (memberClD c d boot).fs (memberClD c d boot).gen -∗
       P.walC γm L w -∗ P.dataC γm L w -∗ P.memC γm L w -∗
-      server.MainLogger.nsStepC true (fun _ => True) cv lg (d.members.map peerOf)
+      server.MainLogger.nsStepC true (fun _ => True) (· = none) cv lg (d.members.map peerOf)
         (memberNet c.net (dirD d) c.γ) (memberIdD d i) .none (c.view false))
 
 /-- **(4) `newServer` at `.image w`**, `newServer.law`'s image case over the pieces: `code`'s image arm split into its
@@ -217,7 +217,7 @@ theorem restart_newServer (P : ImgPieces etcdDistGF) (bootRestart : Prop) (c : C
         etcdstart.clusterFacts (memberClD c d boot).γ (memberClD c d boot).γk (memberClD c d boot).issued
           (memberClD c d boot).cnt (memberClD c d boot).wn (memberClD c d boot).fs (memberClD c d boot).gen -∗
         codeImageR P γm L w -∗
-        server.MainLogger.nsStepC true (fun _ => True) cv lg (d.members.map peerOf)
+        server.MainLogger.nsStepC true (fun _ => True) (· = none) cv lg (d.members.map peerOf)
           (memberNet c.net (dirD d) c.γ) (memberIdD d i) .none (c.view false)) := by
   intro L γm w cv lg hL hT hV
   iintro #Hpi #Hlg #Hcv #Hdf #Hcf Hc
