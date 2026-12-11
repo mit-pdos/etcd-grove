@@ -2047,7 +2047,10 @@ theorem NewServer.wp_proofRLent
       iframe DataDirS HTki HimgKB
     -- (#92 P-HSC 8, the named Bk row) the mode's current-backend row at the opened backend
     ihave HBk : (KL.lentAt s γrn.commit0).Bk ({ d with cm := true } : mvcc.KBReal).γB i0 $$ [HBk]
-    · iExactEq (HBk $$ %d.γB %rfl); rfl
+    · unfold NSRLentKit.lentAt
+      unfold NSRLentKit.Bk
+      iapply HBk
+      ipureintro; rfl
     iframe Hopen alarmStore DataDirS Hpath HTki HBk
     isplitr
     · ipureintro; rfl
