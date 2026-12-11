@@ -366,8 +366,6 @@ theorem MainLogger.wp_proof
         · iapply memberCfg_bootRes
           iExactEq Hwa; rfl
         isplitr
-        · iexact Hpao
-        isplitr
         · ipureintro; exact Hsloc
         isplitr
         · ipureintro; exact Hbuq
@@ -625,8 +623,6 @@ theorem MainLogger.wp_proof
       isplitl [Hwa]
       · iapply memberCfg_bootRes
         iExactEq Hwa; rfl
-      isplitr
-      · iexact Hpao
       isplitr
       · ipureintro; exact Hsloc
       isplitr
