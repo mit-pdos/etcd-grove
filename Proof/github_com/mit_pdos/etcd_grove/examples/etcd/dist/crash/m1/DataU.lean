@@ -192,7 +192,7 @@ def dataFirstLeftU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : D
     dataSnapDbIdleH hs0 blank a.db ∗
     dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗ (∃ J i0 : Ino, dataView g.toG (.run false, J, i0)) ∗
     dataSnapsB (c.toN g.R) g.toG true ∗
-    (∃ (jm : Ino) (hd hm : NamesH), ⌜touchAllU jd hd ∧ touchAllU jm hm ∧ dataLeftNamesU hd hm⌝ ∗ osSpineDur jd [go!"member"] jm ∗
+    (∃ (jm : Ino) (hd hm : NamesH), ⌜touchAllU jd hd ∧ touchAllU jm hm ∧ dataLeftNamesU jd jm hd hm⌝ ∗ osSpineDur jd [go!"member"] jm ∗
       osSpineDur jm [go!"snap"] js ∗
       osNames jd (.except [go!"member"]) (DFrac.own (1 : Qp).half) hd ∗
       osNames jm (.except [go!"snap"]) (DFrac.own (1 : Qp).half) hm ∗
@@ -408,7 +408,7 @@ def dataBodyU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU
     -- `.only` claims are discarded, so `dataDirs` cannot hold them
     (∃ (jd jm js : Ino) (hd hm hs : NamesH) (n : Nat) (i0 : Ino) (D Dl Dc : backend.Data),
       ⌜dataDbTie d.toAbs Dl Dc ∧ (c.dd, jd) ∈ g.R ∧ c.dd ≠ c.rw ∧ cleanAbsPath c.dd ∧ c.dd.length < 4096 ∧
-        touchAllU jd hd ∧ touchAllU jm hm ∧ dataLeftNamesU hd hm⌝ ∗ osCommitLb n ∗
+        touchAllU jd hd ∧ touchAllU jm hm ∧ dataLeftNamesU jd jm hd hm⌝ ∗ osCommitLb n ∗
       osSpineDur jd [go!"member", go!"snap"] js ∗ osSpineDur jd [go!"member"] jm ∗ osSpineDur jm [go!"snap"] js ∗
       osNames jd (.except [go!"member"]) (DFrac.own (1 : Qp).half) hd ∗
       osNames jm (.except [go!"snap"]) (DFrac.own (1 : Qp).half) hm ∗
