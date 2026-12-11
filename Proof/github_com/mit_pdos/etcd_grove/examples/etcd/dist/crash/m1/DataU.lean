@@ -116,12 +116,13 @@ def dataHBU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) 
 
 /-- **The store's persistent handle** (`Robust.dataH`): the file system's generation invariants (F-D4-4: `osInv`,
 the dispenser above the roots `osAboveInv`, `TouchDirAll.spec`'s and `bootstrapSnapshot.specAt`'s pre), its shared invariant, the registry, and the open's
-mode's saved certificate and output (`mfU g`'s `γgic`/`γgout` at `ICu`/`Outu`, what the open's commit invariant reads,
+mode's saved certificate and output, and (D4, the data helper's request 2026-12-11) the file system's configuration
+(`theFs GF = some _`: `backend.onFs` and `FsNoErrAll` for `bootstrapSnapshot`'s steps) (`mfU g`'s `γgic`/`γgout` at `ICu`/`Outu`, what the open's commit invariant reads,
 `cmtInvKc`). -/
 def dataHU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) : IProp GF :=
   iprop(osInv ∗ osAboveInv ∗ osSharedInv g.R ∗ inv dataHN (dataHBU c img g) ∗
     savedPredOwn g.γgic DFrac.discard (fun p : backend.Data × backend.Data => ICu (GF := GF) p.1 p.2) ∗
-    savedPredOwn g.γgout DFrac.discard (Outu (GF := GF)))
+    savedPredOwn g.γgout DFrac.discard (Outu (GF := GF)) ∗ ⌜∃ cx, theFs GF = some cx⌝)
 
 instance dataHU_persistent (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) : Persistent (dataHU (GF := GF) c img g) := by
   unfold dataHU; infer_instance
@@ -479,12 +480,11 @@ def dataMTouchU (ms : DataSub) : IProp GF :=
   | some (jm, cm, _) => WalFs.tmpEnt (cm.val jm (fun _ => True) go!".touch")
   | none => iprop(emp)
 
-/-- (F-D4-5, the data helper's decision with D4, 2026-12-11) **Code's copy of the snapshot directory's opened
-invariant** once the row names `member/snap` (`snapDirInvH`, persistent; `snapDir_init` gives it at
-`TouchDirAll(SnapDir)`, `bootstrap.go:69`): `bootstrapSnapshot`'s `.restart` mode takes it (its pre is `snapDirPre ∨
-snapDirInvH`) at a data directory a first start of this generation already pinned. `emp` before. -/
+/-- (F-D4-5, the data helper's decision with D4, 2026-12-11; the pin: coordinator's OK 2026-12-11) **Code's copy of the snapshot directory's opened invariant and of the store's pin** once the row names `member/snap` (`snapDirInvH`, persistent; `snapDir_init` gives it at `TouchDirAll(SnapDir)`, `bootstrap.go:69`): `bootstrapSnapshot`'s `.restart` mode takes it (its pre is `snapDirPre ∨ snapDirInvH`) at a data directory a first start of this generation already pinned. The pin (`dataPin g.γps γk`, persistent, no new name) carries the developer fact that the snapshot directory made at this row is the one the store's pin names (set at `bootstrapSnapshot`'s return, after `TouchDirAll(SnapDir)` synced its parent, `client/pkg/fileutil/fileutil.go:57-62, :80-84`): it excludes `bootstrapSnapshot`'s window (`dataPinQU`) wherever code holds its side, and gives `snapU`'s pinned handle at a restart. `emp` before. -/
 def dataSnapInvCU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (ms : DataSub) : IProp GF :=
-  if Robust.DataSub.snapMade ms then snapDirInvH (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm) else iprop(emp)
+  if Robust.DataSub.snapMade ms then
+    iprop(snapDirInvH (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm) ∗ ∃ γk : GName, dataPin g.γps γk)
+  else iprop(emp)
 
 theorem dataSnapInvCU_noSnap (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (ms : DataSub)
     (h : Robust.DataSub.snapMade ms = false) : ⊢ dataSnapInvCU (GF := GF) c img g ms := by
@@ -526,7 +526,7 @@ def dataCodeFSU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : Data
       ∃ nc : Nat, osCommitLb nc ∗ ⌜settledBelowU js hs nc⌝) ∗
     (∃ q : Qp, osCallPerm (callKey g.R c.dd) q) ∗
     dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗
-    snapDirPre (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm))
+    (snapDirPre (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm) ∨ snapDirInvH (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm)))
 
 /-- **Code's side before the backend's open** (`Robust.dataCodeF` without the abstract state's half): the row state's and
 the claims' halves (served to both `TouchDirAll`s and `bootstrapSnapshot` in turn, `DataTouchM`'s lends), or the spine
@@ -823,11 +823,13 @@ def FDU (c : DataNU) (img : w64 → backend.Data → IProp GF) (p : BackendPU GF
     isDataStoreUM := isDataStoreUM c img
     isDataStoreO := isDataStoreO c img
     dataInvU := dataInvU c img
-    backendU := backendU c img p
-    backendHoU := backendHoU c img
+    -- (interim, 2026-12-11: skel 0e61152986 indexes the backend handles by the open's `cfg`; until the backend
+    -- section is re-indexed by it (D3 sub-helper), the handles hold at the realization's `p.cfg` only)
+    backendU := fun γd bk Lk Ir cfg fin => iprop(⌜cfg = p.cfg⌝ ∗ backendU c img p γd bk Lk Ir fin)
+    backendHoU := fun γd bk Lk Ir cfg => iprop(⌜cfg = p.cfg⌝ ∗ backendHoU c img γd bk Lk Ir)
     snapU := snapU c img
     openCertU := openCertU p.cl lim
-    finU := finU p
+    finU := fun γd bk be Lk Ir cfg => iprop(⌜cfg = p.cfg⌝ ∗ finU p γd bk be Lk Ir)
     M := dataMU }
 
 theorem FDU_M (c : DataNU) (img : w64 → backend.Data → IProp GF) (p : BackendPU GF) (lim : w64) (L : GooseLocalGS GF) :
