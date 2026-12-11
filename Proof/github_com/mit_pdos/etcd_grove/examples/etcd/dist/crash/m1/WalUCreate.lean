@@ -78,7 +78,9 @@ theorem walStore_free (a : WalA GF) (γw : GName) (i : Nat) (x : Option (List w8
   rotate_left
   · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
   iunfold storeBody at Hb
-  icases Hb with ⟨Hb, Hl⟩
+  icases Hb with (⟨Hb, Hl⟩ | ⟨HL, -⟩)
+  rotate_left
+  · iexfalso; iapply storeLent_none _ _ $$ HL Hhd
   iunfold storeCore at Hb
   icases Hb with ⟨%w, %i', %p', %c, %x', Hw, Hrep, Hct, Hs, Hhs, %hc⟩
   icases ghostVar_agree (auxOf γw).2.1 _ _ _ _ $$ Hpin Hs with %he
@@ -101,7 +103,7 @@ theorem walStore_free (a : WalA GF) (γw : GName) (i : Nat) (x : Option (List w8
   · iunfold WalFs.walAbsentI at Hab; iexact Hab
   imod Hclose $$ [Hw Hrep Hct Hs Hhs Hl] with -
   · inext; ileft
-    iunfold storeBody
+    iunfold storeBody; ileft
     isplitr [Hl]
     · iunfold storeCore
       iexists w, i, false, (none : HandV), x
@@ -211,7 +213,9 @@ theorem walU_createU (a : WalA GF) (γw : GName) (i : Nat) (p : Bool) (x : Optio
   rotate_left
   · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
   iunfold storeBody at Hb
-  icases Hb with ⟨Hb, Hl⟩
+  icases Hb with (⟨Hb, Hl⟩ | ⟨HL, -⟩)
+  rotate_left
+  · iexfalso; iapply storeLent_none _ _ $$ HL Hhd
   iunfold storeCore at Hb
   icases Hb with ⟨%w, %i', %p', %c, %x', Hw, Hrep, Hct, Hs, Hhs, %hc⟩
   icases ghostVar_agree (auxOf γw).2.1 _ _ _ _ $$ Hpin Hs with %he
@@ -241,7 +245,7 @@ theorem walU_createU (a : WalA GF) (γw : GName) (i : Nat) (p : Bool) (x : Optio
     ihave Hrep := Hback $$ Hd
     imod Hclose $$ [Hw Hrep Hct Hs Hhs Hl] with -
     · inext; ileft
-      iunfold storeBody
+      iunfold storeBody; ileft
       isplitr [Hl]
       · iunfold storeCore
         iexists x0, i, p, (none : HandV), x
@@ -269,7 +273,7 @@ theorem walU_createU (a : WalA GF) (γw : GName) (i : Nat) (p : Bool) (x : Optio
           $$ Hpin Hs with ⟨Hpin, Hs⟩
       imod Hclose $$ [Hw Hd' Hct Hs Hhs Hl] with -
       · inext; ileft
-        iunfold storeBody
+        iunfold storeBody; ileft
         isplitr [Hl]
         · iunfold storeCore
           iexists Perennial.EtcdGrove.Robust.WalAbs.none, i, true, (none : HandV), some (walMetaEnc id cid)
@@ -334,7 +338,9 @@ theorem walU_createEnd (a : WalA GF) (γw : GName) (id cid : w64)
   rotate_left
   · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
   iunfold storeBody at Hb
-  icases Hb with ⟨Hb, Hl⟩
+  icases Hb with (⟨Hb, Hl⟩ | ⟨HL, -⟩)
+  rotate_left
+  · iexfalso; iunfold createQ1 at HQ1; icases HQ1 with ⟨-, -, Hhd⟩; iapply storeLent_none _ _ $$ HL Hhd
   iunfold storeCore at Hb
   icases Hb with ⟨%w, %i', %p', %c, %x', Hw, Hrep, Hct, Hs, Hhs, %hc⟩
   iunfold createQ1 at HQ1
@@ -363,7 +369,7 @@ theorem walU_createEnd (a : WalA GF) (γw : GName) (id cid : w64)
       imod Hmc with -
       imod Hclose $$ [Hw Hd Hct Hs Hhs Hl] with -
       · inext; ileft
-        iunfold storeBody
+        iunfold storeBody; ileft
         isplitr [Hl]
         · iunfold storeCore
           iexists Perennial.EtcdGrove.Robust.WalAbs.none, j, true, (none : HandV), some (walMetaEnc id cid)
@@ -421,7 +427,7 @@ theorem walU_createEnd (a : WalA GF) (γw : GName) (id cid : w64)
         · iexists (j, γh, walMetaEnc id cid); iexact Hhd
       imod Hclose $$ [Hw HH Hct Hs Hhs Hl] with -
       · inext; ileft
-        iunfold storeBody
+        iunfold storeBody; ileft
         isplitr [Hl]
         · iunfold storeCore
           iexists Perennial.EtcdGrove.Robust.WalAbs.made (walMetaEnc id cid) [] 0, j, true,
@@ -471,13 +477,17 @@ theorem walU_create
   subst hdir
   iintro %Φ ⟨#Hpkg, #Hz, #Hmp, Hst, Hc⟩ HΦ
   iunfold isWalStoreU at Hst
-  icases Hst with ⟨%i, %p, %x, Hat, Hhd, Hk⟩
+  icases Hst with ⟨%i, %p, %x, Hat, Hhd⟩
   iunfold walStoreAtF at Hat
   icases Hat with ⟨%a, %hp, #Hsi, #Hai, Hak, Hpin⟩
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iunfold walAreaFreshAKF at Hak
   icases Hak with ⟨%hpa, #Hao, #Hdd, Hpath, Hres, Hcp, Htok⟩
   obtain ⟨hdir, hia, hca, hsp⟩ := hpa
+  ihave %hrb : ⌜ReceiptBoundLe GF (2 ^ 62)⌝ $$ [Hao]
+  · iunfold WalFs.walAreaOk at Hao
+    icases Hao with ⟨-, -, -, %h, -⟩
+    ipureintro; exact h
   rw [← hdir]
   have hf := a.fits
   obtain ⟨hp1, hp2, hp3, hp4, hp5⟩ := createPaths hia hf
@@ -529,7 +539,7 @@ theorem walU_create
     iunfold walHandleU
     iexists ({ toWalA := a, inj := inj, w := wl, γ := γ, md := walMetaEnc id cid, γh := γh } : WalH GF)
     isplitr
-    · ipureintro; exact ⟨rfl, hp.1⟩
+    · ipureintro; exact ⟨rfl, hp.1, hia, hca⟩
     isplitl [Hws]
     · iunfold storage.walOpen
       simp only
@@ -537,7 +547,11 @@ theorem walU_create
       iframe Hws Hlen Hao
     isplitl [Hpu]
     · iunfold walPurgeRight; iexact Hpu
-    iframe Hpath Hres Hcp Hsi Hk
+    iframe Hpath Hres Hcp Hsi
+    isplitr [Hq]
+    · iunfold walAreaKeepU
+      iframe Hai
+      ipureintro; exact ⟨hp.1, hp.2, ⟨hia, hca, hsp⟩, hrb⟩
     iunfold handQ
     simp only
     rw [hγ]
@@ -569,7 +583,7 @@ theorem walU_create
     iunfold walHandleU
     iexists ({ toWalA := a, inj := inj, w := wl, γ := γ, md := walMetaEnc id cid, γh := γh } : WalH GF)
     isplitr
-    · ipureintro; exact ⟨rfl, hp.1⟩
+    · ipureintro; exact ⟨rfl, hp.1, hia, hca⟩
     isplitl [Hws]
     · iunfold storage.walOpen
       simp only
@@ -577,7 +591,11 @@ theorem walU_create
       iframe Hws Hlen Hao
     isplitl [Hpu]
     · iunfold walPurgeRight; iexact Hpu
-    iframe Hpath Hres Hcp Hsi Hk
+    iframe Hpath Hres Hcp Hsi
+    isplitr [Hq]
+    · iunfold walAreaKeepU
+      iframe Hai
+      ipureintro; exact ⟨hp.1, hp.2, ⟨hia, hca, hsp⟩, hrb⟩
     iunfold handQ
     simp only
     rw [hγ]
