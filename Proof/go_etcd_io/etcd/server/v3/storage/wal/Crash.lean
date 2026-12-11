@@ -1588,6 +1588,60 @@ theorem walDiskAt_crash_any_keep0_pre (dir : GoString) (i : Nat) (d : WalDur) :
   rw [hle.1]
   iexact Hor
 
+/-- (#92 D22 part 3, item 6, A1 step 5) **The new generation's pre-crash history of `dir`, from the WAL's fragment,
+the crash view kept**: no WAL at the new generation's start (`walPreNew`, the WAL absent or dropped by the crash), or
+the WAL kept and the new generation's element for `dir` its history at the crash, `[]`, or the old generation's
+element with its start entry (`walCrashPre`). What the WAL store's fact of the generation's start (`walPreOk`) is
+carried across a crash with. -/
+theorem walDirIs_crash_preS (dir : GoString) (i : Nat) (o : Option WalDur) :
+    ⊢@{IProp GF} walCrashWal W W' -∗ walDirIsI (W := W) dir i o -∗
+      walCrashWal W W' ∗ walDirIsI (W := W) dir i o ∗
+      (walPreNew (W := W') dir ∨ ∃ (d : WalDur) (H0 : List (WalOpG WalEnt)), ⌜o = some d⌝ ∗
+        walPreH (W := W') dir H0 ∗
+        (⌜H0 = d.H ∨ H0 = []⌝ ∨ (walPreH (W := W) dir H0 ∗ walPreStartIn (W := W) dir H0))) := by
+  unfold walCrashWal walCrashPre walDirIsI
+  iintro ⟨%s, %s', %hc, HG, HM', HI', #Hp', HCl, ⟨%P, %Lo, Hpa, %hP, #Hbox, #Hnew⟩⟩ ⟨%M, %Iv, HM, HI, %HMd, %hi⟩
+  icases walOwn_agree (W := W) s M $$ HG HM with %HMs
+  isplitl [HG HM' HI' HCl Hpa]
+  · iexists s, s'; iframe HG HM' HI' Hp' HCl; isplitr
+    · ipureintro; exact hc
+    iexists P, Lo; iframe Hpa; isplitr
+    · ipureintro; exact hP
+    iframe Hbox Hnew
+  isplitl [HM HI]
+  · iexists M, Iv; iframe HM HI; ipureintro; exact ⟨HMd, hi⟩
+  icases Hnew with ⟨%Pst', #Hst', %hst'⟩
+  have hnew : s'.wal !! dir = none → (Pst' !! dir) = none := by
+    intro hnone
+    have := hst' dir; rw [hnone] at this
+    revert this; cases Pst' !! dir <;> simp
+  cases o with
+  | none =>
+    have hs : s.wal !! dir = none := by
+      have h := HMs dir
+      rw [(walOptLe_none_iff _).1 HMd] at h
+      exact (walOptLe_none_iff _).1 h
+    ileft
+    unfold walPreNew
+    iexists Pst'; iframe Hst'; ipureintro; exact hnew (hc.2.2.2 dir hs)
+  | some d =>
+    obtain ⟨dr, hdr, hle⟩ := walDiskAt_crash_real HMd HMs
+    cases hs' : s'.wal !! dir with
+    | none =>
+      ileft
+      unfold walPreNew
+      iexists Pst'; iframe Hst'; ipureintro; exact hnew hs'
+    | some d' =>
+      have hds : s.wal !! dir = some dr ∧ (s'.wal !! dir).isSome := ⟨hdr, by rw [hs']; rfl⟩
+      ihave ⟨%H0, #Hh, Hor⟩ := Hbox $$ %dir %dr %hds
+      iright
+      iexists d, H0
+      isplitr
+      · ipureintro; rfl
+      iframe Hh
+      rw [hle.1]
+      iexact Hor
+
 /-- (B4 S20, 2026-12-04) **A named WAL survives a crash**: `walDiskAt_crash_keep` at the synced bound `0`, which
 `walNamed` gives (`0 ≤ d.m`), so the WAL in `dir` is present at the new generation, with an image of its history. -/
 theorem walDiskAt_crash_named_keep (dir : GoString) (i : Nat) (d : WalDur) :

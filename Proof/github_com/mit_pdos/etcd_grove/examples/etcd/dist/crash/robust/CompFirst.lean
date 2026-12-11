@@ -659,7 +659,7 @@ theorem I_comp_first_X (c : ClusterNames) (d : Deployment) (boot : List LogEntry
       exact dirFits_srvWalDirOf_memberDataDir m.name hnl) hrb) $$ Hos Htree with Hareas
   icases BigSepL.bigSepL_cons.1 $$ Hareas with ⟨Hwa, -⟩
   iunfold memberAreasFresh0 at Hwa
-  icases Hwa with ⟨%a, %hrR, Hfa, %jd, %hn, %hp, Hdd⟩
+  icases Hwa with ⟨%a, %hrR, Hfa, #Hpn, %jd, %hn, %hp, Hdd⟩
   obtain ⟨hdR, hrne, hca, -, he, hs⟩ := hp
   icases walAreaFreshA_facts a _ $$ Hfa with ⟨%hfa, Hfa⟩
   obtain ⟨hdir, hin, hrcl, hsio⟩ := hfa

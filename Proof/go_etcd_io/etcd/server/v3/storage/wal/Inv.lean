@@ -3385,6 +3385,75 @@ theorem walInv_open (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r :
     inext; ileft; iexact Hb
   · iexfalso; iapply notCrashed_crashed $$ Hnc Hc
 
+/-- (#92 D22 part 3, item 6, A1 step 5) **No WAL at the generation's start gives `dir` an empty element**: with
+`walPreNew dir`, the element for `dir` (the existing one, or `[]` added) is `[]`, since every element is `[]` or the
+start entry (`walPreAuth`'s tie), and there is none. The store's fact `walPreOk` read as a lone history. -/
+theorem walTailsRes_preNew (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState) (Ls : GMap GoString WalLay)
+    (F : GMap Ino SegFl) (dir : GoString) :
+    ⊢ walTailsRes (W := W) C Mr s Ls F -∗ walPreNew (W := W) dir ==∗
+      walTailsRes (W := W) C Mr s Ls F ∗ walPreH (W := W) dir [] := by
+  unfold walTailsRes walLentRes walPreRes
+  iintro ⟨%T, Ha, %Ho, %Hi, Hm, %M, HLa, %HZ, %HZ0, Htr, ⟨%P, Hpa, %hP⟩, Hbig⟩ #Hnew
+  imod walPreAuth_get P dir [] (fun _ => rfl) $$ Hpa with ⟨%P', %H1, Hpa, #Hh, %hP'⟩
+  icases walPreAuth_elem_start P' dir H1 $$ Hpa Hh with ⟨Hpa, Hor⟩
+  ihave %e : ⌜H1 = []⌝ $$ [Hor]
+  · icases Hor with (%e | #Hst)
+    · ipureintro; exact e
+    · iexfalso; iapply walPreNew_startIn dir H1 $$ Hnew Hst
+  subst e
+  imodintro
+  isplitl [Ha Hm HLa Htr Hpa Hbig]
+  · iexists T
+    iframe Ha Hm
+    isplitr
+    · ipureintro; exact Ho
+    isplitr
+    · ipureintro; exact Hi
+    iexists M
+    iframe HLa Htr Hbig
+    isplitr
+    · ipureintro; exact HZ
+    isplitr
+    · ipureintro; exact HZ0
+    iexists P'
+    iframe Hpa
+    ipureintro
+    intro d la hla
+    refine ⟨fun ht => hP'.1 d la.pre (hP.tgt hla ht), ?_⟩
+    rcases (hP d la hla).2 with h | h
+    · exact Or.inl h
+    · exact Or.inr (hP'.1 d la.pre h)
+  iexact Hh
+
+/-- `walTailsRes_preNew` in the invariant's contents. -/
+theorem walInvBody_preNew (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
+    (s : AbsDiskState) (dir : GoString) :
+    ⊢ walInvBody (L := L) (W := W) C Mr R jr r s -∗ walPreNew (W := W) dir ==∗
+      walInvBody (L := L) (W := W) C Mr R jr r s ∗ walPreH (W := W) dir [] := by
+  iintro Hb #Hnew
+  unfold walInvBody
+  icases Hb with ⟨%Ls, %cl, %n, %F, Hg, %Har, Hcl, Hn, Hlays, %HW, %HWC, HCR, Htl, %Hab, %HNm, Hpk,
+    Hdk, %HAt, Hnms, %Hbd⟩
+  imod walTailsRes_preNew C Mr s Ls F dir $$ Htl Hnew with ⟨Htl, #Hh⟩
+  imodintro
+  iframe Hh
+  iexists Ls, cl, n, F
+  iframe
+  ipureintro; exact ⟨Har, HW, HWC, Hab, HNm, HAt, Hbd⟩
+
+/-- `walInvBody_preNew` through the invariant, the generation running. -/
+theorem walInv_preNew (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString) (dir : GoString)
+    (E : CoPset) (hE : (↑walN : CoPset) ⊆ E) :
+    ⊢ walInv (L := L) (W := W) C Mr R jr r -∗ notCrashed (hC := L.goose_crashGS) -∗ walPreNew (W := W) dir ={E}=∗
+      notCrashed (hC := L.goose_crashGS) ∗ walPreH (W := W) dir [] := by
+  iintro #Hinv Hnc #Hnew
+  imod walInv_open C Mr R jr r E hE $$ Hinv Hnc with ⟨⟨%s, Hb⟩, Hnc, Hcl⟩
+  imod walInvBody_preNew C Mr R jr r s dir $$ Hb Hnew with ⟨Hb, #Hh⟩
+  imod Hcl $$ [Hb] with -
+  · iexists s; iexact Hb
+  imodintro
+  iframe Hnc Hh
+
 /-- **The metadata bound read off the invariant** (`WalsBounded`; `ReadAll`'s). -/
 theorem walInvBody_bounded (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
     (s : AbsDiskState) :

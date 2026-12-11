@@ -122,11 +122,11 @@ of the state's metadata, at a `.made` state or (#92 tornwin stage 2) at `.none`;
 theorem walPhC_win (a : WalA GF) (j : Nat) (w : WalAbs) (d : WalDur)
     (hd : walNoSaveD d ∧ ∀ md, w = .made md [] 0 → d.metadata = md) (hw : w = .none ∨ ∃ md, w = .made md [] 0) :
     (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-     WalFs.walDiskAtI a.dir j { d with named := false }) ⊢
+     WalFs.walDiskAtI a.dir j { d with named := false }) ∗ walPreOk a ⊢
       walPhC a (j, [], true, (W64 2, W64 1)) w := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   simp only [walPhC, walFreshPin]
-  iintro Hd
+  iintro ⟨Hd, #Hpo⟩
   iexists some { d with named := false }
   iunfold WalFs.walDiskAtI at Hd
   isplitl [Hd]
@@ -138,6 +138,7 @@ theorem walPhC_win (a : WalA GF) (j : Nat) (w : WalAbs) (d : WalDur)
     · exact Or.inl rfl
     · exact Or.inr ⟨md, _, rfl, rfl, hd.2 md rfl⟩
   iright; iright
+  iframe Hpo
   ipureintro
   unfold walWinTag
   exact ⟨rfl, hw, _, rfl, rfl⟩
@@ -203,7 +204,7 @@ theorem walDiscAU1D (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X 
   unfold osAUncXPre
   iintro Hnc
   imod walStoreF_accW a X (token γtw) γw γk γhw γhw2 γnm γds w (i, [t], true, ic) WalFs.walAuMask
-    walStoreN_sub_walAuMask hfr (by simp) $$ [Hs Hg Hp Hp2 Hk Hnc] with ⟨Hnc, Hc, Hm, HX, Hcl⟩
+    walStoreN_sub_walAuMask hfr (by simp) $$ [Hs Hg Hp Hp2 Hk Hnc] with ⟨Hnc, #Hpo, Hc, Hm, HX, Hcl⟩
   · iframe Hs Hg Hp Hp2 Hk Hnc
   icases walPhC_probeView a i t ic w h1 hw $$ Hc with ⟨%d, Hd, %hd, Hback⟩
   iapply fupd_mask_intro Iris.Std.LawfulSet.empty_subset
@@ -222,7 +223,7 @@ theorem walDiscAU1D (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X 
     imod Hmc with -
     imod Hcl $$ %(i + 1, ([] : WalHist), true, (W64 2, W64 1)) %w %hfr [Hd] [] HX with ⟨Hg, Hp, Hp2, Hk⟩
     · iapply walPhC_win a (i + 1) w d hd hw'
-      iexact Hd
+      iframe Hd Hpo
     · iapply walNmC_pin1 a γnm γds (i + 1) true (W64 2, W64 1) w (Or.inr rfl) $$ Hrm
     imodintro
     simp only [walRWF]
@@ -252,7 +253,7 @@ theorem walDiscAU2D (a : WalA GF) (X : WalAbs → IProp GF) [∀ w, Timeless (X 
   iauintro
   unfold atomic_acc
   imod walStoreF_accW a X (token γtw) γw γk γhw γhw2 γnm γds w (i + 1, [], true, (W64 2, W64 1)) WalFs.walAuMask
-    walStoreN_sub_walAuMask hfr (by simp) $$ [Hs Hg Hp Hp2 Hk Hnc] with ⟨Hnc, Hc, Hm, HX, Hcl⟩
+    walStoreN_sub_walAuMask hfr (by simp) $$ [Hs Hg Hp Hp2 Hk Hnc] with ⟨Hnc, #Hpo, Hc, Hm, HX, Hcl⟩
   · iframe Hs Hg Hp Hp2 Hk Hnc
   icases walPhC_winView a (i + 1) w $$ Hc with ⟨%d, Hd, Hback⟩
   iapply fupd_mask_intro Iris.Std.LawfulSet.empty_subset

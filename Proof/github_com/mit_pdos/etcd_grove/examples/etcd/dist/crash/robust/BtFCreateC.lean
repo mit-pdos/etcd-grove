@@ -135,7 +135,7 @@ theorem walStoreF_renameC (a : WalA GF) (Q : WalAbs → IProp GF) [hQt : ∀ w, 
   · iexfalso; iapply walClosedK_fresh a iw Hs dr ic' w0 k0 hk0 $$ HK
   · iexfalso; iapply walHdlCur_P $$ [Hp HS]; iframe Hp HS
   iunfold walFreshK at Hf
-  icases Hf with ⟨%k, %hk, Hp', Ht, (⟨-, Hk1, -⟩ | ⟨%i', %b, %ic', Hk2, Hk4, Hpin, Hm⟩ | ⟨%i', %ic', %b', %t, Hk2, -, -⟩)⟩
+  icases Hf with ⟨%k, %hk, Hp', Ht, #Hpo, (⟨-, Hk1, -⟩ | ⟨%i', %b, %ic', Hk2, Hk4, Hpin, Hm⟩ | ⟨%i', %ic', %b', %t, Hk2, -, -⟩)⟩
   · iexfalso
     icases ghostVar_agree γk _ _ _ _ $$ Hk Hk1 with %he
     simp [walUnpinV] at he
@@ -171,7 +171,7 @@ theorem walStoreF_renameC (a : WalA GF) (Q : WalAbs → IProp GF) [hQt : ∀ w, 
       iframe Hq2f
       unfold walFreshK
       iexists k
-      iframe Hp' Ht
+      iframe Hp' Ht Hpo
       isplitr
       · ipureintro; exact hk
       iright; ileft
@@ -210,7 +210,7 @@ theorem walStoreF_renameC (a : WalA GF) (Q : WalAbs → IProp GF) [hQt : ∀ w, 
       iframe Hq2f
       unfold walFreshK
       iexists WalFresh.unsaved (walMetaEnc id cid)
-      iframe Hp' Ht
+      iframe Hp' Ht Hpo
       isplitr
       · ipureintro; rfl
       iright; ileft
@@ -263,7 +263,7 @@ theorem walStoreF_createEndA (a : WalA GF) (Q : WalAbs → IProp GF) [hQt : ∀ 
   · iexfalso; iapply walClosedK_nil $$ HK
   · iexfalso; iapply walHdlCur_P $$ [Hp HS]; iframe Hp HS
   iunfold walFreshK at Hf
-  icases Hf with ⟨%k, %hk, Hp', Ht, (⟨-, Hk1, -⟩ | ⟨%i', %b, %ic', Hk2, Hk4, Hpin, Hm⟩ | ⟨%i', %ic', %b', %t, Hk2, -, -⟩)⟩
+  icases Hf with ⟨%k, %hk, Hp', Ht, #Hpo, (⟨-, Hk1, -⟩ | ⟨%i', %b, %ic', Hk2, Hk4, Hpin, Hm⟩ | ⟨%i', %ic', %b', %t, Hk2, -, -⟩)⟩
   · iexfalso
     icases ghostVar_agree γk _ _ _ _ $$ Hk Hk1 with %he
     simp [walUnpinV] at he
@@ -292,7 +292,7 @@ theorem walStoreF_createEndA (a : WalA GF) (Q : WalAbs → IProp GF) [hQt : ∀ 
       iframe Hq2f
       unfold walFreshK
       iexists k
-      iframe Hp' Ht
+      iframe Hp' Ht Hpo
       isplitr
       · ipureintro; exact hk
       iright; ileft
@@ -336,6 +336,8 @@ theorem walStoreF_createEndA (a : WalA GF) (Q : WalAbs → IProp GF) [hQt : ∀ 
       simp only [walRep]
       isplitr
       · ipureintro; trivial
+      isplitr
+      · rw [ha]; iexact Hpo
       iright; iright
       unfold walLentAt
       iframe Hsy

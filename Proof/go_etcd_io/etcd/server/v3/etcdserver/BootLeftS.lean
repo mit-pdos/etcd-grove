@@ -301,9 +301,13 @@ def memberAreasLeft0 (d : GoString) : IProp GF :=
 def wal.bootResLeftD0 (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : IProp GF :=
   iprop(⌜cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝ ∗ memberAreasLeft0 cfg.DataDir')
 
-/-- `memberAreasFresh`, the data directory's claim settled; (B4 S24) the WAL area's root a root of its roots. -/
+/-- `memberAreasFresh`, the data directory's claim settled; (B4 S24) the WAL area's root a root of its roots;
+(#92 D22 part 3, item 6, A1 step 5) no WAL in the WAL directory at the generation's start (`walPreNew`, from the
+first boot's empty start map, `walStart_boot0`), what the WAL store's first fresh state carries (`walPreOk`). -/
 def memberAreasFresh0 (d : GoString) : IProp GF :=
-  iprop(∃ a : WalA GF, ⌜(a.r, a.jr) ∈ a.R⌝ ∗ walAreaFreshA a (srvWalDirOf d) ∗ ∃ (jd : Fs.Ino) (h : Fs.NamesH),
+  iprop(∃ a : WalA GF, ⌜(a.r, a.jr) ∈ a.R⌝ ∗ walAreaFreshA a (srvWalDirOf d) ∗
+    (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; WalFs.walPreNew a.dir) ∗
+    ∃ (jd : Fs.Ino) (h : Fs.NamesH),
     ⌜(d, jd) ∈ a.R ∧ d ≠ a.r ∧ cleanAbsPath d ∧ d.length < 4096 ∧ (∀ b, h.cur !! b = none) ∧
       namesSettled jd h⌝ ∗
     (letI := a.ext; letI := a.semOk; letI := a.has
@@ -343,7 +347,7 @@ theorem wal.bootResLeftD0_D (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
 
 theorem memberAreasFresh0_fresh (d : GoString) : memberAreasFresh0 (GF := GF) d ⊢ memberAreasFresh d := by
   unfold memberAreasFresh0 memberAreasFresh
-  iintro ⟨%a, -, Hw, %jd, %h, %hp, Hd⟩
+  iintro ⟨%a, -, Hw, -, %jd, %h, %hp, Hd⟩
   iexists a; iframe Hw; iexists jd, h; iframe Hd
   ipureintro; exact ⟨hp.1, hp.2.1, hp.2.2.1, hp.2.2.2.1, hp.2.2.2.2.1⟩
 
@@ -361,7 +365,7 @@ theorem wal.bootRes0_bootRes [go.Semantics] [go_etcd_io.etcd.server.v3.etcdserve
 /-- The fresh areas, settled, are settled leftovers (case (A) with no name). -/
 theorem memberAreasFresh0_left0 (d : GoString) : memberAreasFresh0 (GF := GF) d ⊢ memberAreasLeft0 d := by
   unfold memberAreasFresh0 memberAreasLeft0
-  iintro ⟨%a, %hr, Hw, %jd, %h, %hp, Hd⟩
+  iintro ⟨%a, %hr, Hw, -, %jd, %h, %hp, Hd⟩
   iexists a
   isplitr; · ipureintro; exact hr
   ileft

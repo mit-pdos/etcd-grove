@@ -120,7 +120,7 @@ theorem compCrashCreated_holds (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
   have hpa' : h.dir = srvWalDirOf N.c.dd ∧ WalFs.InArea h.r h.dir go!"wal" ∧ cleanAbsPath h.r ∧ h.Sio.path h.dir :=
     ⟨hpa.1, hia, hpa.2.1, hpa.2.2⟩
   -- the store's open arm at `Create`'s shot: unsaved, a server's metadata
-  icases compCreated_row n.a n.γk n.γhw n.γhw2 n.γnm n.γds h ha w k hk hnp $$ [Hwr HH0 Hq2] with ⟨%hc, HH0, -⟩
+  icases compCreated_row n.a n.γk n.γhw n.γhw2 n.γnm n.γds h ha w k hk hnp $$ [Hwr HH0 Hq2] with ⟨%hc, -, HH0, -⟩
   · iframe Hwr Hs HH0 Hq2
   -- (hKBnone (C′)) the tie's lineage witness at the unsaved WAL: the shot side, or the unshot one with the backend at a
   -- phase `.none` admits

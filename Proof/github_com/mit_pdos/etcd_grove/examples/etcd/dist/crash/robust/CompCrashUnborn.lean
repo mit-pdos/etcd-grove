@@ -315,7 +315,7 @@ theorem walFreshK_row (h : WalH GF) (γk γhw γnm γds : GName) (w : WalAbs)
   letI := h.ext; letI := h.semOk; letI := h.has
   iintro ⟨#Hd0, Hf⟩
   iunfold Perennial.EtcdGrove.Robust.walFreshK at Hf
-  icases Hf with ⟨%k, %hk, -, Ht, (⟨Hc, -, -⟩ | ⟨%i, %b, %ic, -, -, Hc, -⟩ | ⟨%i, %ic, %b, %t, -, -, Hc, -⟩)⟩
+  icases Hf with ⟨%k, %hk, -, Ht, #Hpo, (⟨Hc, -, -⟩ | ⟨%i, %b, %ic, -, -, Hc, -⟩ | ⟨%i, %ic, %b, %t, -, -, Hc, -⟩)⟩
   · iframe Ht
     iunfold Perennial.EtcdGrove.Robust.walUnpinC at Hc
     icases Hc with (⟨-, Hc⟩ | ⟨%i, Hm, Hc, %hw⟩ | ⟨-, %i, Hc⟩)
@@ -414,7 +414,7 @@ theorem walFreshK_row_named (h : WalH GF) (γk γhw γnm γds : GName) (w : WalA
   letI := h.ext; letI := h.semOk; letI := h.has
   iintro ⟨#Hd0, Hf, #Hm, Hrn⟩
   iunfold Perennial.EtcdGrove.Robust.walFreshK at Hf
-  icases Hf with ⟨%k, %hk, -, Ht, (⟨Hc, -, -⟩ | ⟨%i, %b, %ic, -, -, -, Hnm⟩ | ⟨%i, %ic, %b, %t, -, -, Hc, Hnm⟩)⟩
+  icases Hf with ⟨%k, %hk, -, Ht, #Hpo, (⟨Hc, -, -⟩ | ⟨%i, %b, %ic, -, -, -, Hnm⟩ | ⟨%i, %ic, %b, %t, -, -, Hc, Hnm⟩)⟩
   · iframe Ht
     iunfold Perennial.EtcdGrove.Robust.walUnpinC at Hc
     icases Hc with (⟨Hnn, -⟩ | ⟨%i, Hmi, Hc, %hw⟩ | ⟨Hnn, -⟩)
@@ -463,7 +463,8 @@ theorem compCreated_row (a : WalA GF) (γk γhw γhw2 γnm γds : GName) (h : Wa
     (k : WalFresh) (hk : w.fresh? = some k) (hnp : ∀ md, k ≠ .pending md) :
     Perennial.EtcdGrove.Robust.walRepR a γk γhw γhw2 γnm γds w ∗ Perennial.EtcdGrove.Robust.walHdlS γhw h ∗
       walHistH h [] true ∗ Perennial.EtcdGrove.Robust.walHdlQ γhw2 ⊢
-      ⌜(∃ md, k = .unsaved md) ∧ ∃ id cid : w64, h.md = walMetaEnc id cid⌝ ∗ walHistH h [] true ∗
+      ⌜(∃ md, k = .unsaved md) ∧ ∃ id cid : w64, h.md = walMetaEnc id cid⌝ ∗
+        Perennial.EtcdGrove.Robust.walPreOk h.toWalA ∗ walHistH h [] true ∗
         Perennial.EtcdGrove.Robust.walHdlQ γhw2 := by
   letI := h.ext; letI := h.semOk; letI := h.has
   iintro ⟨Hr, #Hs, HH, Hq2⟩
@@ -497,7 +498,7 @@ theorem compCreated_row (a : WalA GF) (γk γhw γhw2 γnm γds : GName) (h : Wa
     iapply walHistH_dirIsI_excl h [] true h.dir i o $$ HH Hd
   · simp only [Perennial.EtcdGrove.Robust.WalAbs.fresh?, Option.some.injEq] at hk
     simp only [Perennial.EtcdGrove.Robust.walRep]
-    icases Hrep with ⟨%hm, (⟨%i, %d, Hd, -⟩ | ⟨Hf1, %hmd⟩ | Hl)⟩
+    icases Hrep with ⟨%hm, #Hpo, (⟨%i, %d, Hd, -⟩ | ⟨Hf1, %hmd⟩ | Hl)⟩
     · -- closed, not lent: the directory's fragment against the opened WAL's history
       iexfalso
       iunfold walNoSaveF0I at Hd
@@ -506,13 +507,13 @@ theorem compCreated_row (a : WalA GF) (γk γhw γhw2 γnm γds : GName) (h : Wa
     · -- opened by the store (`walNoSaveF1`): its metadata
       iunfold walNoSaveF1 at Hf1
       icases Hf1 with ⟨-, -, %hf⟩
-      iframe HH
+      iframe HH Hpo
       ipureintro; exact ⟨⟨md, hk.symm⟩, hf.2⟩
     · -- lent (`Create`'s store step)
       iunfold Perennial.EtcdGrove.Robust.walLentAt at Hl
       icases Hl with ⟨-, %hl⟩
       obtain ⟨hmd, id, cid, hid⟩ := hl
-      iframe HH
+      iframe HH Hpo
       ipureintro; exact ⟨⟨md, hk.symm⟩, id, cid, hmd.trans hid⟩
   · exfalso
     cases m with
@@ -1008,7 +1009,7 @@ theorem compCrash_walCreated (L L' : GooseLocalGS GF) (C : Perennial.EtcdGrove.R
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   letI := h.ext; letI := h.semOk; letI := h.has
   iintro Hcw Hu Hct #Hok Hres Hp Hcp Hr #Hs Hq2 %ha #Hai HH HKs
-  icases compCreated_row a γk γhw γhw2 γnm γds h ha w k hk hnp $$ [Hr HH Hq2] with ⟨%hc, HH, -⟩
+  icases compCreated_row a γk γhw γhw2 γnm γds h ha w k hk hnp $$ [Hr HH Hq2] with ⟨%hc, #Hpo, HH, -⟩
   · iframe Hr Hs HH Hq2
   subst ha
   iunfold Perennial.EtcdGrove.Robust.walAreaInv at Hai

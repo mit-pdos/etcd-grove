@@ -207,7 +207,7 @@ theorem walAreasFresh_boot [go.BasicIntoValInj] (hPre : AbsDiskGpreS GF)
     iintro #Hos #Hsh #Hab Hall Hperms
     imod WalFs.walBoot0 hPre walCodec walCodec_ok walSrvMr hG.goose_localGS R j (walAreaOf d) V hV hR
       hrj Js hjJ hsl hrb walSrvMr_encState_lt ⊤ CoPset.subseteq_top $$ Hos Hsh Hab Hall
-      with ⟨%W, #Hok, Hres, Hu, Hc, #Hp, Hown, HIq, -, Hrest⟩
+      with ⟨%W, #Hok, Hres, Hu, Hc, #Hp, Hown, HIq, #Hpst, -, Hrest⟩
     imod Fs.osPathS_root (L := hG.goose_localGS) R (walAreaOf d) j (DFrac.own 1) hrj
       CoPset.subseteq_top $$ Hsh with Hsp
     icases (BigSepM.bigSepM_delete (M := GMap GoString)
@@ -248,6 +248,9 @@ theorem walAreasFresh_boot [go.BasicIntoValInj] (hPre : AbsDiskGpreS GF)
       ipureintro
       show walOptLe none ((∅ : GMap GoString WalDur) !! srvWalDirOf d)
       rw [GMap.lookup_empty]; trivial
+    isplitr
+    · unfold WalFs.walPreNew
+      iexists ∅; iframe Hpst; ipureintro; exact GMap.lookup_empty _
     · iexists jd, Fs.namesOf V jd (.except [])
       dsimp only [etcdWalArea]
       isplitr

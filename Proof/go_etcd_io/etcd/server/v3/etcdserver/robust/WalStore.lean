@@ -464,6 +464,38 @@ instance walLentAt_timeless (h : WalH GF) (md : WalMeta) (m : Nat) : Timeless (w
   letI := h.ext; letI := h.semOk; letI := h.has
   unfold walLentAt; infer_instance
 
+/-- (#92 D22 part 3, item 6) **The generation's pre-crash history of the WAL directory holds at most a lone snapshot
+record** (persistent): what area D's files carry (`walRepC`'s `[]` arm 2), for `tornLawF.law`'s `walPreH a.dir H0` and
+`snapLone H0` premises. A repeated crash of area D carries it (`walFilesK_nil_crash_pre`); a pending birth's crash at the
+kept prefix `[]` makes it (`walHistH_preH_crash`). -/
+def walPreLone (a : WalA GF) : IProp GF :=
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iprop(∃ H0, WalFs.walPreH a.dir H0 ∗ ⌜snapLone H0⌝)
+
+instance walPreLone_persistent (a : WalA GF) : Persistent (walPreLone a) := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  unfold walPreLone; infer_instance
+
+instance walPreLone_timeless (a : WalA GF) : Timeless (walPreLone a) := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  unfold walPreLone; infer_instance
+
+/-- (#92 D22 part 3, item 6, A1) **The fresh store's fact of the generation's pre-crash history**: the element for the
+WAL directory is a lone snapshot at most (`walPreLone`), or no WAL was there at the generation's start
+(`walPreNew`, so every element is `[]`). Either way an old generation's start entry for the directory is a lone
+snapshot at most (`walPreOk_old`), what a crash of a WAL born this generation needs (`walRepR_born_crash`). -/
+def walPreOk (a : WalA GF) : IProp GF :=
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iprop(walPreLone a ∨ WalFs.walPreNew a.dir)
+
+instance walPreOk_persistent (a : WalA GF) : Persistent (walPreOk a) := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  unfold walPreOk; infer_instance
+
+instance walPreOk_timeless (a : WalA GF) : Timeless (walPreOk a) := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  unfold walPreOk; infer_instance
+
 /-- **The WAL's representation over the handle `h`'s pieces.**
 - `none`: the directory's fragment at some incarnation and state, holding no WAL or one with nothing saved, named or
   not (`walNoSaveF0I h false`: before `Create`'s success, after `Discard`'s rename);
@@ -471,6 +503,8 @@ instance walLentAt_timeless (h : WalH GF) (md : WalMeta) (m : Nat) : Timeless (w
   (`walNoSaveF1 h true`), with the metadata `md`; or (walarm, `wal.Create`'s store step, approved by H7 2026-12-09)
   open as `h` with its history lent (`walLentAt h md 0`): from `Create` on, the opened WAL's history `walHistH h [] true`
   is the client's (B3's lent history, raft's durability invariant), as the born arm's below;
+  (#92 D22 part 3, item 6, A1 step 5) with the generation's start fact of the WAL directory (`walPreOk`), which a crash
+  of the opened WAL at the empty history needs (`compCreatedRow_crash`);
 - `made md H m`, `H` non-empty, the abstract history `H` that of a WAL history `Hs` (`H = walReadsOf Hs`, finding B),
   with a server's metadata `md`:
   - open, lent (`walLentAt`, decision (c)): the history is the client's; the store keeps the synced mark `m` and the
@@ -483,7 +517,8 @@ instance walLentAt_timeless (h : WalH GF) (md : WalMeta) (m : Nat) : Timeless (w
 def walRep (h : WalH GF) : WalAbs → IProp GF
   | .none => iprop(∃ (i : Nat) (o : Option WalDur), walNoSaveF0I h false i o)
   | .made md [] m =>
-      iprop(⌜m = 0⌝ ∗ ((∃ (i : Nat) (d : WalDur), walNoSaveF0I h true i (some d) ∗ ⌜d.metadata = md⌝) ∨
+      iprop(⌜m = 0⌝ ∗ walPreOk h.toWalA ∗
+        ((∃ (i : Nat) (d : WalDur), walNoSaveF0I h true i (some d) ∗ ⌜d.metadata = md⌝) ∨
         (walNoSaveF1 h true ∗ ⌜h.md = md⌝) ∨ walLentAt h md m))
   | .made md (c :: H) m => letI := h.ext; letI := h.semOk; letI := h.has
       iprop(walLentAt h md m ∨

@@ -493,8 +493,11 @@ theorem walWh_vse (hT : wal.ValidSnapshotEntries.tornLawF.law (GF := GF)) [go.Ba
   obtain ⟨harm, hfr⟩ := hah
   iapply (wp_notCrashed_acc _ _ rfl)
   iintro Hnc
-  imod walTornIds a X γw γk γhw γhw2 γnm γds γtw w i t ic .handle harm hfr $$ [Hw Hnc] with ⟨Hnc, Hw, %hids, #Hpl⟩
+  imod walTornIds a X γw γk γhw γhw2 γnm γds γtw w i t ic .handle harm hfr $$ [Hw Hnc] with ⟨Hnc, Hw, %hids, #Hpo⟩
   · iframe Hs Ht Hw Hnc
+  -- (#92 D22 part 3, item 6, A1 step 5) the store's start fact read as a lone history (`walPreOk_lone`)
+  imod Perennial.EtcdGrove.Robust.walPreOk_lone a ⊤ (fun _ _ => CoPset.mem_full) $$ [Hai Hnc Hpo] with ⟨Hnc, #Hpl⟩
+  · iframe Hai Hnc Hpo
   imodintro
   iframe Hnc
   obtain ⟨id, cid, hids⟩ := hids

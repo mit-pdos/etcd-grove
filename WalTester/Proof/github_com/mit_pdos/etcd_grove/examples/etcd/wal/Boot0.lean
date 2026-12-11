@@ -91,7 +91,7 @@ theorem tBoot0 (hPre : AbsDiskGpreS GF) (L : GooseLocalGS GF)
     | some x => exact List.mem_map.2 ⟨(e.jr, x), (GMap.mem_toList _ _ _).2 he, rfl⟩
   imod walBoot0 hPre walCodec walCodec_ok walRaftMr L e.R e.jr (e.area) V hV hR hr _ hjrm hslots
     hrb walRaftMr_encState_lt E hE $$ Hos Hsh Hab Hall
-    with ⟨%W, #Hok, Hres, Hu, Hc, #Hp, Hown, HIq, -, Hrest⟩
+    with ⟨%W, #Hok, Hres, Hu, Hc, #Hp, Hown, HIq, #Hpst, -, Hrest⟩
   ihave #Hdd := dirDurable_boot0 (W := W) (e.area) $$ Hp
   -- the oracle directory's claim, and durable's boot
   have hmem : e.jo ∈ ((GMap.toList V.now).map (·.1)).erase e.jr := by

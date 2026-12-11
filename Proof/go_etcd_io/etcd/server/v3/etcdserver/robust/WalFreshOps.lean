@@ -176,7 +176,7 @@ theorem walStoreF_probe (a : WalA GF) (Q : WalAbs → IProp GF) [∀ w, Timeless
   · iexfalso; iapply walClosedK_fresh a iw Hs dr ic' w k0 hk0 $$ HK
   · iexfalso; iapply walHdlCur_P $$ [Hp HS]; iframe Hp HS
   iunfold walFreshK at Hf
-  icases Hf with ⟨%k, %hk, Hp', Ht, (⟨Hc, Hk2, Hk4⟩ | ⟨%i', %b, %ic', Hk2, -, -⟩ | ⟨%i', %ic', %b', %t, Hk2, -, -⟩)⟩
+  icases Hf with ⟨%k, %hk, Hp', Ht, #Hpo, (⟨Hc, Hk2, Hk4⟩ | ⟨%i', %b, %ic', Hk2, -, -⟩ | ⟨%i', %ic', %b', %t, Hk2, -, -⟩)⟩
   rotate_left
   · iexfalso
     icases ghostVar_agree γk _ _ _ _ $$ Hk Hk2 with %he
@@ -266,7 +266,7 @@ theorem walStoreF_probe (a : WalA GF) (Q : WalAbs → IProp GF) [∀ w, Timeless
     iframe Hq2f
     unfold walFreshK
     iexists k
-    iframe Hp' Ht
+    iframe Hp' Ht Hpo
     isplitr
     · ipureintro; exact hk
     iright; iright
@@ -309,7 +309,7 @@ theorem walStoreF_unprobe (a : WalA GF) (Q : WalAbs → IProp GF) [∀ w, Timele
   · iexfalso; iapply walClosedK_fresh a iw Hs dr ic' w k0 hk0 $$ HK
   · iexfalso; iapply walHdlCur_P $$ [Hp HS]; iframe Hp HS
   iunfold walFreshK at Hf
-  icases Hf with ⟨%k, %hk, Hp', Ht, (⟨-, -, Hk4⟩ | ⟨%i', %b', %ic', -, Hk4, -⟩ | ⟨%i', %ic', %b', %t', Hk2, Hk4, Hc, Hm⟩)⟩
+  icases Hf with ⟨%k, %hk, Hp', Ht, #Hpo, (⟨-, -, Hk4⟩ | ⟨%i', %b', %ic', -, Hk4, -⟩ | ⟨%i', %ic', %b', %t', Hk2, Hk4, Hc, Hm⟩)⟩
   · iexfalso
     icases ghostVar_agree γk _ _ _ _ $$ Hk Hk4 with %he
     simp [walUnpinV] at he
@@ -365,7 +365,7 @@ theorem walStoreF_unprobe (a : WalA GF) (Q : WalAbs → IProp GF) [∀ w, Timele
     iframe Hq2f
     unfold walFreshK
     iexists k
-    iframe Hp' Ht
+    iframe Hp' Ht Hpo
     isplitr
     · ipureintro; exact hk
     ileft
@@ -407,7 +407,7 @@ theorem walStoreF_reprobe (a : WalA GF) (Q : WalAbs → IProp GF) [∀ w, Timele
   · iexfalso; iapply walClosedK_fresh a iw Hs dr ic' _ k0 hk0 $$ HK
   · iexfalso; iapply walHdlCur_P $$ [Hp HS]; iframe Hp HS
   iunfold walFreshK at Hf
-  icases Hf with ⟨%k, %hk, Hp', Ht, (⟨-, Hk2, -⟩ | ⟨%i', %b, %ic', Hk2, Hk4, Hc, Hm⟩ | ⟨%i', %ic', %b', %t, Hk2, -, -⟩)⟩
+  icases Hf with ⟨%k, %hk, Hp', Ht, #Hpo, (⟨-, Hk2, -⟩ | ⟨%i', %b, %ic', Hk2, Hk4, Hc, Hm⟩ | ⟨%i', %ic', %b', %t, Hk2, -, -⟩)⟩
   · iexfalso
     icases ghostVar_agree γk _ _ _ _ $$ Hk Hk2 with %he
     simp [walUnpinV] at he
@@ -454,7 +454,7 @@ theorem walStoreF_reprobe (a : WalA GF) (Q : WalAbs → IProp GF) [∀ w, Timele
     iframe Hq2f
     unfold walFreshK
     iexists k
-    iframe Hp' Ht
+    iframe Hp' Ht Hpo
     isplitr
     · ipureintro; exact hk
     iright; iright
@@ -473,11 +473,7 @@ theorem walStoreF_reprobe (a : WalA GF) (Q : WalAbs → IProp GF) [∀ w, Timele
       · iunfold WalFs.walDiskAtI; iexact Hd
       isplitr
       · ipureintro; exact ⟨hns d rfl, hn, hmd⟩
-      unfold walPreLoneC
-      icases Hcl with (%hn0 | #Hcl | ⟨-, #Hpl⟩)
-      · cases hn0
-      · iright; iexact Hcl
-      · ileft; iexact Hpl
+      iexact Hpo
     iapply (walNmC_probe a γnm γds i _ true (W64 2, W64 0) _).2
     ileft; iexact Hnn
   imodintro
@@ -761,7 +757,7 @@ theorem walPinIc_snd (o : Option WalDur) : (walPinIc o).2 = W64 0 := by
 `Exist` may answer `false` on), and the content back. -/
 theorem walUnnP_view (a : WalA GF) (i : Nat) (t : WalOp) (w : WalAbs) :
     walUnnPT a i t w ⊢ ⌜w = .none⌝ ∗ ∃ d : WalDur, (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-      iprop(WalFs.walDirIsI a.dir i (some d) ∗ ⌜walNoSaveD d ∧ d.named = false⌝ ∗ walPreLoneC a i ∗
+      iprop(WalFs.walDirIsI a.dir i (some d) ∗ ⌜walNoSaveD d ∧ d.named = false⌝ ∗ walPreOk a ∗
         (WalFs.walDirIsI a.dir i (some d) -∗ walUnnPT a i t w))) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   unfold walUnnPT walUnnP walUnnAt
@@ -792,7 +788,7 @@ theorem walUnnP_view (a : WalA GF) (i : Nat) (t : WalOp) (w : WalAbs) :
 /-- (#92 tornwin stage 2) **`Exist`'s pin on the `(2, 0)` probe's view**: the checked pin at `(2, 0)` (`walWinTag`). -/
 theorem walUnnP_pin (a : WalA GF) (i : Nat) (w : WalAbs) (d : WalDur) (hw : w = .none)
     (hd : walNoSaveD d ∧ d.named = false) :
-    (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; WalFs.walDirIsI a.dir i (some d)) ∗ walPreLoneC a i ⊢
+    (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; WalFs.walDirIsI a.dir i (some d)) ∗ walPreOk a ⊢
       walFreshPin a i true (W64 2, W64 0) w := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   subst hw
@@ -803,13 +799,10 @@ theorem walUnnP_pin (a : WalA GF) (i : Nat) (w : WalAbs) (d : WalDur) (hw : w = 
   isplitr
   · ipureintro
     exact ⟨Or.inl rfl, Or.inr ⟨d, rfl, hd.1.1, hd.2⟩, fun d' h => by cases h; exact hd.1, fun _ h => by cases h⟩
-  unfold walPreLoneC
-  icases Hpl with (#Hpl | #Hcl)
-  · iright; iright
-    iframe Hpl
-    ipureintro
-    exact ⟨rfl, Or.inl rfl, d, rfl, hd.2⟩
-  iright; ileft; iexact Hcl
+  iright; iright
+  iframe Hpl
+  ipureintro
+  exact ⟨rfl, Or.inl rfl, d, rfl, hd.2⟩
 
 /-- **What `Exist`'s update hands back**: the fresh phase's shape, and code's quarter of `γk`: at the checked pin
 (the view was `Exist`'s `false` view, the store pinned at its commit) or at the probed phase. -/
@@ -882,7 +875,7 @@ theorem walFreshExist
     · iexfalso; iapply walClosedK_fresh a iw Hs' dr ic' w k0 hk0 $$ HK
     · iexfalso; iapply walHdlCur_P $$ [Hhp HS]; iframe Hhp HS
     iunfold walFreshK at Hf
-    icases Hf with ⟨%k, %hk, Hp', Ht, (⟨-, Hk2, -⟩ | ⟨%i', %b, %ic', Hk2, -, -⟩ | ⟨%i', %ic', %b', %t', Hk2, Hk4, Hc, Hm⟩)⟩
+    icases Hf with ⟨%k, %hk, Hp', Ht, #Hpo, (⟨-, Hk2, -⟩ | ⟨%i', %b, %ic', Hk2, -, -⟩ | ⟨%i', %ic', %b', %t', Hk2, Hk4, Hc, Hm⟩)⟩
     · iexfalso
       icases ghostVar_agree γk _ _ _ _ $$ Hk Hk2 with %he
       simp [walUnpinV] at he
@@ -915,7 +908,7 @@ theorem walFreshExist
           iframe Hq2f
           unfold walFreshK
           iexists k
-          iframe Hp' Ht
+          iframe Hp' Ht Hpo
           isplitr
           · ipureintro; exact hk
           iright; iright
@@ -956,7 +949,7 @@ theorem walFreshExist
             iframe Hq2f
             unfold walFreshK
             iexists k
-            iframe Hp' Ht
+            iframe Hp' Ht Hpo
             isplitr
             · ipureintro; exact hk
             iright; ileft
@@ -1003,7 +996,7 @@ theorem walFreshExist
               iframe Hq2f
               unfold walFreshK
               iexists k
-              iframe Hp' Ht
+              iframe Hp' Ht Hpo
               isplitr
               · ipureintro; exact hk
               iright; iright
@@ -1037,7 +1030,7 @@ theorem walFreshExist
               iframe Hq2f
               unfold walFreshK
               iexists k
-              iframe Hp' Ht
+              iframe Hp' Ht Hpo
               isplitr
               · ipureintro; exact hk
               iright; iright
@@ -1081,7 +1074,7 @@ theorem walFreshExist
           iframe Hq2f
           unfold walFreshK
           iexists k
-          iframe Hp' Ht
+          iframe Hp' Ht Hpo
           isplitr
           · ipureintro; exact hk
           iright; iright
@@ -1117,7 +1110,7 @@ theorem walFreshExist
           iframe Hq2f
           unfold walFreshK
           iexists k
-          iframe Hp' Ht
+          iframe Hp' Ht Hpo
           isplitr
           · ipureintro; exact hk
           iright; ileft
@@ -1171,7 +1164,7 @@ theorem walFreshExist
           iframe Hq2f
           unfold walFreshK
           iexists k
-          iframe Hp' Ht
+          iframe Hp' Ht Hpo
           isplitr
           · ipureintro; exact hk
           iright; iright
@@ -1195,7 +1188,7 @@ theorem walFreshExist
           iframe Hq2f
           unfold walFreshK
           iexists k
-          iframe Hp' Ht
+          iframe Hp' Ht Hpo
           isplitr
           · ipureintro; exact hk
           iright; iright
@@ -1308,7 +1301,7 @@ theorem walCheckedF_noMark (a : WalA GF) (Q : WalAbs → IProp GF) (tok : IProp 
   · iexfalso; iapply walClosedK_fresh a iw Hs dr ic' w k0 hk0 $$ HK
   · iexfalso; iapply walHdlCur_P $$ [Hp HS]; iframe Hp HS
   iunfold walFreshK at Hf
-  icases Hf with ⟨%k, %hk, -, -, (⟨-, Hk2, -⟩ | ⟨%i', %b, %ic', Hk2, -, -, Hm⟩ | ⟨%i', %ic', %b', %t, Hk2, -, -⟩)⟩
+  icases Hf with ⟨%k, %hk, -, -, #Hpo, (⟨-, Hk2, -⟩ | ⟨%i', %b, %ic', Hk2, -, -, Hm⟩ | ⟨%i', %ic', %b', %t, Hk2, -, -⟩)⟩
   · iexfalso
     icases ghostVar_agree γk _ _ _ _ $$ Hk Hk2 with %he
     simp [walUnpinV] at he
@@ -1409,7 +1402,7 @@ theorem walStoreF_acc (a : WalA GF) (Q : WalAbs → IProp GF) [∀ w, Timeless (
   · iexfalso; iapply walClosedK_fresh a iw Hs dr ic' w k0 hk0 $$ HK
   · iexfalso; iapply walHdlCur_P $$ [Hp HS]; iframe Hp HS
   iunfold walFreshK at Hf
-  icases Hf with ⟨%k, %hk, Hp', Ht, (⟨-, Hk2, -⟩ | ⟨%i', %b, %ic', Hk2, Hk4, Hc, Hm⟩ | ⟨%i', %ic', %b', %t, Hk2, Hk4, Hc, Hm⟩)⟩
+  icases Hf with ⟨%k, %hk, Hp', Ht, #Hpo, (⟨-, Hk2, -⟩ | ⟨%i', %b, %ic', Hk2, Hk4, Hc, Hm⟩ | ⟨%i', %ic', %b', %t, Hk2, Hk4, Hc, Hm⟩)⟩
   · iexfalso
     icases ghostVar_agree γk _ _ _ _ $$ Hk Hk2 with %he
     subst he
@@ -1433,7 +1426,7 @@ theorem walStoreF_acc (a : WalA GF) (Q : WalAbs → IProp GF) [∀ w, Timeless (
     iframe Hq2f
     unfold walFreshK
     iexists k
-    iframe Hp' Ht
+    iframe Hp' Ht Hpo
     isplitr
     · ipureintro; exact hk
     iright; ileft
@@ -1458,7 +1451,7 @@ theorem walStoreF_acc (a : WalA GF) (Q : WalAbs → IProp GF) [∀ w, Timeless (
     iframe Hq2f
     unfold walFreshK
     iexists k
-    iframe Hp' Ht
+    iframe Hp' Ht Hpo
     isplitr
     · ipureintro; exact hk
     iright; iright
