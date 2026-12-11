@@ -209,10 +209,11 @@ theorem srvRecLawK (Nk : Namespace) (hNk : (↑Nk : CoPset) ⊆ osAuMask)
   iexists B.J
   iframe Hpath
   isplitl [Hst]
-  · iintro #Hrc %_
-    simp only [recClosedM]
+  · -- (T+B1) the update at the closed data; the tie unused here
+    iintro %D0 #Hrc - %_
+    simp only [recClosedAtM]
     iapply Hst
-    iexact Hrc
+    iapply recClosed_of_at γo D0 $$ Hrc
   · iexact Hkn
 
 end recPre

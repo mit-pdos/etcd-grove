@@ -19,7 +19,6 @@ public import Spec.go_etcd_io.etcd.client.pkg.v3.types.URLs__StringSlice
 public import Spec.go_etcd_io.etcd.pkg.v3.idutil.NewGenerator
 public import Spec.go_etcd_io.etcd.pkg.v3.notify.NewNotifier
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.clusterRestLaw
-public import Spec.go_etcd_io.etcd.server.v3.auth.NewAuthStore
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthSrv
 public import Spec.go_etcd_io.etcd.server.v3.auth.NewTokenProvider
 public import Spec.go_etcd_io.etcd.server.v3.config.ServerConfig__PeerDialTimeout

@@ -69,7 +69,7 @@ theorem EtcdServer.applyEntries.wp_proofBatch
     EtcdServer.applyEntries.specBatch (GF := GF) (hG := hG) := by
   have hGI := wp_entryAt_GetIndex hGI
   intro s γ ci TM E ρ b ep ap es ents ms f0 rac st ai at0 a t cs x γr rp A γp dv w g sa rt hM hRB Hms
-    Hai1 Hok hEok hEpk hdv Hg0 Hrt0
+    Hai1 Hok Hci hEok hEpk hdv Hg0 Hrt0
   unfold EtcdServer.apply.spec EtcdServer.apply.specAt at hApply
   wp_start as ⟨Hrtm, #Hsrv, #Hbw, #Hes, #Hrac, #Hesl, #Hentsat, Hai, Hat, Hcs, #Hcv, Hst, Hbe, Happ, Hlr, Hgr, Hmr, HKV, Hao, #Hlog, #Hbc, #HW, #HWA, Hfs, Hka, HRS, #Hkb, Hdv, #Hdvr, Hrun, HAR, HtokR, #Hsup, #HrtCov⟩
   ihave %Hlen := ownSlice_len _ _ _ $$ Hesl
@@ -210,7 +210,8 @@ theorem EtcdServer.applyEntries.wp_proofBatch
       iapply Hbc
       ipureintro; exact List.mem_of_mem_drop hm
     wp_apply hApply s γ ci TM E ρ b (slice.slice es Loc off es.len) (ents.drop k) (ms.drop k)
-      (ai + 1) ep cs rac st a t x γr rp A γp dv w g sa rt hM hRB hne' hfrom' hok' hEok hEpk hdv hrt0
+      (ai + 1) ep cs rac st a t x γr rp A γp dv w g sa rt hM hRB hne' hfrom' hok'
+      (by rw [show ai + 1 - 1 = ai by word]; exact Hci) hEok hEpk hdv hrt0
       $$ [Hrtm Hst Hbe Happ Hcs Hcv Hlr Hgr Hmr HKV Hao Hfs Hka HRS Hdv Hrun HAR HtokR]
       as %appt %appi %stop ⟨Hfs, Hrtm, Hdv, Hrun, HAR, %st', %a', %at', %csl, %g', Hst, HtokR, Hbe, Happ, Hcs, #Hcv', Hlr, Hgr, Hmr, Hao, #HWA',
         ⟨%x', %sa', HKV, %Hx', #Hlog', Hka, HRS⟩, #Hsup', %Hpost⟩

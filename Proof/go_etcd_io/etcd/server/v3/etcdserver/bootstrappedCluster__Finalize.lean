@@ -65,7 +65,7 @@ theorem bootstrappedCluster.Finalize.wp_proof
     (hV : membership.RaftCluster.Version.spec (GF := GF) (hG := hG))
     (hDFM : bootstrappedCluster.databaseFileMissing.spec (GF := GF) (hG := hG)) :
     bootstrappedCluster.Finalize.spec (GF := GF) (hG := hG) := by
-  intro pooled cfg U c s bc sto bk bw d W Pk N D dq dqs dqb dqw id cid mem' tg Hpl Hf Hr Hbe Hm Hmr Hcl
+  intro pooled cfg U c s bc sto bk bw d W Pk N D dq dqs dqb dqw id cid mem' Ur tg Hpl Hf Hr Hbe Hm Hmr Hcl
   cases Hhw : bw.haveWAL'
   · -- a first start
     -- (4(b) G1 (ii)) never pooled
@@ -169,7 +169,7 @@ theorem bootstrappedCluster.Finalize.wp_proof
         iexists bc.nodeID'
         isplitr
         · iexact Hlid
-        ipureintro; exact hin
+        ipureintro; exact Or.inl hin
       isplitl [Hrm]
       · iexact Hrm
       isplitl [Hrmm]
@@ -326,8 +326,7 @@ theorem bootstrappedCluster.Finalize.wp_proof
   · -- a restart
     cases pooled
     · -- (4(b) G1 (ii)) the constructor's post, unpooled
-      obtain ⟨Hbx, Himg, Hloc1, Hloc2, Hvot⟩ := Hr Hhw
-      have Hloc : (mem' !! id).isSome ∧ GMap.size mem' ≤ 2 ^ 62 := ⟨Hloc1, Hloc2⟩
+      obtain ⟨Hbx, Himg, HUr, HUid, Hloc, Hvot⟩ := Hr Hhw
       have hRecO := hRec false
       simp only [Bool.false_eq_true, ↓reduceIte] at hRecO
       simp only [↓reduceIte, Bool.false_eq_true]
@@ -425,7 +424,7 @@ theorem bootstrappedCluster.Finalize.wp_proof
       icases membership.memAt_halve bc.cl' ms' _ $$ Hmem with ⟨HmemL, HmemA⟩
       imod membership.rcVerSlot_recovered bc.cl' vp' $$ [Hver Hvx] with ⟨%γcv, %nv, Hslot, Hhalf⟩
       · iframe Hver Hvx
-      imod sync.init_Mutex (membership.rcLockInv (GF := GF) bc.cl' γcv (membership.memUrls mem')) ⊤
+      imod sync.init_Mutex (membership.rcLockInv (GF := GF) bc.cl' γcv Ur) ⊤
           (membership.rcMutexAddr bc.cl')
         $$ Hmu [HmemL Hrm Hrmm Hslot Hdg] with #Hmtx
       · inext
@@ -434,7 +433,7 @@ theorem bootstrappedCluster.Finalize.wp_proof
         isplitl [HmemL]
         · iexact HmemL
         isplitr
-        · ipureintro; exact ⟨Hms'.2, membership.memUrlsOk_self mem'⟩
+        · ipureintro; exact ⟨Hms', HUr⟩
         isplitr
         · ipureintro; exact Hvot
         isplitr
@@ -442,12 +441,12 @@ theorem bootstrappedCluster.Finalize.wp_proof
           iexists id
           isplitr
           · iexact Hlid
-          ipureintro; exact Hms'.1
+          ipureintro; exact Or.inr ⟨HUid, by simp⟩
         iexists rp'
         iframe Hrm Hrmm Hslot
         iapply membership.rcDgSlot_null
         iexact Hdg
-      ihave #HrcV : membership.isRaftClusterV (GF := GF) bc.cl' γcv (membership.memUrls mem') $$ []
+      ihave #HrcV : membership.isRaftClusterV (GF := GF) bc.cl' γcv Ur $$ []
       · iunfold membership.isRaftClusterV
         iexact Hmtx
       -- (AR-8) the apply thread's half of the version slot
@@ -577,8 +576,7 @@ theorem bootstrappedCluster.Finalize.wp_proof
       · ileft
         ipureintro; exact herr
     · -- (4(b) G1 (ii)) the pooled backend (a restart's catch-up read before `Finalize`)
-      obtain ⟨Hbx, Himg, Hloc1, Hloc2, Hvot⟩ := Hr Hhw
-      have Hloc : (mem' !! id).isSome ∧ GMap.size mem' ≤ 2 ^ 62 := ⟨Hloc1, Hloc2⟩
+      obtain ⟨Hbx, Himg, HUr, HUid, Hloc, Hvot⟩ := Hr Hhw
       have hRecO := hRec false
       simp only [Bool.false_eq_true, ↓reduceIte] at hRecO
       simp only [↓reduceIte]
@@ -668,7 +666,7 @@ theorem bootstrappedCluster.Finalize.wp_proof
       icases membership.memAt_halve bc.cl' ms' _ $$ Hmem with ⟨HmemL, HmemA⟩
       imod membership.rcVerSlot_recovered bc.cl' vp' $$ [Hver Hvx] with ⟨%γcv, %nv, Hslot, Hhalf⟩
       · iframe Hver Hvx
-      imod sync.init_Mutex (membership.rcLockInv (GF := GF) bc.cl' γcv (membership.memUrls mem')) ⊤
+      imod sync.init_Mutex (membership.rcLockInv (GF := GF) bc.cl' γcv Ur) ⊤
           (membership.rcMutexAddr bc.cl')
         $$ Hmu [HmemL Hrm Hrmm Hslot Hdg] with #Hmtx
       · inext
@@ -677,7 +675,7 @@ theorem bootstrappedCluster.Finalize.wp_proof
         isplitl [HmemL]
         · iexact HmemL
         isplitr
-        · ipureintro; exact ⟨Hms'.2, membership.memUrlsOk_self mem'⟩
+        · ipureintro; exact ⟨Hms', HUr⟩
         isplitr
         · ipureintro; exact Hvot
         isplitr
@@ -685,12 +683,12 @@ theorem bootstrappedCluster.Finalize.wp_proof
           iexists id
           isplitr
           · iexact Hlid
-          ipureintro; exact Hms'.1
+          ipureintro; exact Or.inr ⟨HUid, by simp⟩
         iexists rp'
         iframe Hrm Hrmm Hslot
         iapply membership.rcDgSlot_null
         iexact Hdg
-      ihave #HrcV : membership.isRaftClusterV (GF := GF) bc.cl' γcv (membership.memUrls mem') $$ []
+      ihave #HrcV : membership.isRaftClusterV (GF := GF) bc.cl' γcv Ur $$ []
       · iunfold membership.isRaftClusterV
         iexact Hmtx
       -- (AR-8) the apply thread's half of the version slot

@@ -370,11 +370,11 @@ invariant closed with the state given back. No credit: the laters are kept or st
 (#92 7607355847, P7) At code's phase witness `s0PhL` (`s0_at3`), handed on unchanged. -/
 theorem compLendRead (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
     (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF) (Cc : Perennial.EtcdGrove.Robust.CoupleCtx)
-    (γtm γtw : GName) (γr : SrvRaft) (x : CrashNames) (h : WalH etcdDistGF)
+    (KBn KBs : IProp etcdDistGF) (γtm γtw : GName) (γr : SrvRaft) (x : CrashNames) (h : WalH etcdDistGF)
     (hγ : γr.cl = C.γ.cl) (hh : h.toWalA = n.a) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
     ⊢ s0SrvK C id walA L N n -∗
-      memberInvR (compX C id N.c n.g n.γrl) Cc N.γwf N.c.γf γtm n.γnm n.γhw n.γds -∗
+      memberInvR (compX C id N.c n.g n.γrl) Cc KBn KBs N.γwf N.c.γf γtm n.γnm n.γhw n.γds -∗
       walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(walRepR n.a n.γk n.γhw n.γhw2 n.γnm n.γds w ∗
           compWalLife N.γwf n.γbn n.γpn n.g.γwt w)) (token (GF := etcdDistGF) γtw) -∗
       □ rnLendRead γr id (s0PhL L n x h) := by
@@ -462,11 +462,11 @@ half), with `srvDurKeep` from the allocation's invariant and tokens and the arm'
 `run` writer `s0SW'`. -/
 theorem compLendGive (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
     (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF) (Cc : Perennial.EtcdGrove.Robust.CoupleCtx)
-    (γtm γtw : GName) (γr : SrvRaft) (x : CrashNames) (h : WalH etcdDistGF)
+    (KBn KBs : IProp etcdDistGF) (γtm γtw : GName) (γr : SrvRaft) (x : CrashNames) (h : WalH etcdDistGF)
     (sd : w64 → IProp etcdDistGF) (hγ : γr.cl = C.γ.cl) (hwa : walA L n.a) (hh : h.toWalA = n.a) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
     ⊢ s0SrvK C id walA L N n -∗
-      memberInvR (compX C id N.c n.g n.γrl) Cc N.γwf N.c.γf γtm n.γnm n.γhw n.γds -∗
+      memberInvR (compX C id N.c n.g n.γrl) Cc KBn KBs N.γwf N.c.γf γtm n.γnm n.γhw n.γds -∗
       walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(walRepR n.a n.γk n.γhw n.γhw2 n.γnm n.γds w ∗
           compWalLife N.γwf n.γbn n.γpn n.g.γwt w)) (token (GF := etcdDistGF) γtw) -∗
       rnLendGive γr id h x sd (s0PhL L n x h)
@@ -593,11 +593,11 @@ code's phase witness `s0PhL L n x h` (in place of a `Ph` with `s0At3.law`, now p
 half at `.raft` (`s0SW' … n.γs`, what the custody's `run` holds). -/
 theorem compLend (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
     (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF) (Cc : Perennial.EtcdGrove.Robust.CoupleCtx)
-    (γtm γtw : GName) (γr : SrvRaft) (x : CrashNames) (h : WalH etcdDistGF)
+    (KBn KBs : IProp etcdDistGF) (γtm γtw : GName) (γr : SrvRaft) (x : CrashNames) (h : WalH etcdDistGF)
     (sd : w64 → IProp etcdDistGF) (hγ : γr.cl = C.γ.cl) (hwa : walA L n.a) (hh : h.toWalA = n.a) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
     ⊢ s0SrvK C id walA L N n -∗
-      memberInvR (compX C id N.c n.g n.γrl) Cc N.γwf N.c.γf γtm n.γnm n.γhw n.γds -∗
+      memberInvR (compX C id N.c n.g n.γrl) Cc KBn KBs N.γwf N.c.γf γtm n.γnm n.γhw n.γds -∗
       walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(walRepR n.a n.γk n.γhw n.γhw2 n.γnm n.γds w ∗
           compWalLife N.γwf n.γbn n.γpn n.g.γwt w)) (token (GF := etcdDistGF) γtw) -∗
       s0PhL L n x h -∗
@@ -605,22 +605,22 @@ theorem compLend (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF → W
         (fun νk => iprop(rnWalViewKF νk rnViewK0 true ∗ s0SW' C id walA L n.γs)) := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   iintro #Hsl #Hmi #Hws Hph
-  ihave #Hrd := compLendRead C id walA L N n Cc γtm γtw γr x h hγ hh $$ Hsl Hmi Hws
-  ihave Hgv := compLendGive C id walA L N n Cc γtm γtw γr x h sd hγ hwa hh $$ Hsl Hmi Hws
+  ihave #Hrd := compLendRead C id walA L N n Cc KBn KBs γtm γtw γr x h hγ hh $$ Hsl Hmi Hws
+  ihave Hgv := compLendGive C id walA L N n Cc KBn KBs γtm γtw γr x h sd hγ hwa hh $$ Hsl Hmi Hws
   iapply rnFreshLendK_of γr id h x sd (s0PhL L n x h) _ $$ Hrd Hgv Hph
 
 /-- **`compLend` as `newRaftNode`'s WAL row** (`rnBootWal … (some (compRNLend …)) .fresh`). -/
 theorem compLend_bootWal (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
     (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF) (Cc : Perennial.EtcdGrove.Robust.CoupleCtx)
-    (γtm γtw : GName) (γr : SrvRaft) (x : CrashNames) (h : WalH etcdDistGF)
+    (KBn KBs : IProp etcdDistGF) (γtm γtw : GName) (γr : SrvRaft) (x : CrashNames) (h : WalH etcdDistGF)
     (sd : w64 → IProp etcdDistGF) (hγ : γr.cl = C.γ.cl) (hwa : walA L n.a) (hh : h.toWalA = n.a) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
     ⊢ s0SrvK C id walA L N n -∗
-      memberInvR (compX C id N.c n.g n.γrl) Cc N.γwf N.c.γf γtm n.γnm n.γhw n.γds -∗
+      memberInvR (compX C id N.c n.g n.γrl) Cc KBn KBs N.γwf N.c.γf γtm n.γnm n.γhw n.γds -∗
       walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(walRepR n.a n.γk n.γhw n.γhw2 n.γnm n.γds w ∗
           compWalLife N.γwf n.γbn n.γpn n.g.γwt w)) (token (GF := etcdDistGF) γtw) -∗
       s0PhL L n x h -∗ rnBootWal γr id h sd (some (compRNLend C id walA L n x h)) .fresh :=
-  compLend C id walA L N n Cc γtm γtw γr x h sd hγ hwa hh
+  compLend C id walA L N n Cc KBn KBs γtm γtw γr x h sd hγ hwa hh
 
 /-! ## P7's providers at a first start (#92 7607355847) -/
 
@@ -740,10 +740,10 @@ state at a fresh phase refutes a born member, `notCrashed` a crashed one. Not at
 excluded. -/
 theorem compX_takeSnapMap (C : MemberCl) (id : w64) (L : GooseLocalGS etcdDistGF) (N : CompN)
     (n : CompRN etcdDistGF) (Cc : Perennial.EtcdGrove.Robust.CoupleCtx)
-    (γtm γtw : GName) (w : WalAbs) (k : WalFresh) (hk : w.fresh? = some k) (γk : GName) (E : CoPset)
+    (KBn KBs : IProp etcdDistGF) (γtm γtw : GName) (w : WalAbs) (k : WalFresh) (hk : w.fresh? = some k) (γk : GName) (E : CoPset)
     (hM : (↑memberN : CoPset) ⊆ E) (hW : (↑walStoreN : CoPset) ⊆ E) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-    ⊢ memberInvR (compX C id N.c n.g n.γrl) Cc N.γwf N.c.γf γtm n.γnm n.γhw n.γds -∗
+    ⊢ memberInvR (compX C id N.c n.g n.γrl) Cc KBn KBs N.γwf N.c.γf γtm n.γnm n.γhw n.γds -∗
       walStore (L := atCtx L) walStoreN n.γw (fun w0 => iprop(walRepR n.a n.γk n.γhw n.γhw2 n.γnm n.γds w0 ∗
           compWalLife N.γwf n.γbn n.γpn n.g.γwt w0)) (token (GF := etcdDistGF) γtw) -∗
       notCrashed -∗ ghostVar n.γw (1 : Qp).half w -∗

@@ -71,8 +71,7 @@ generation's first-start disk and protocol state. A created WAL whose synced pre
 to an unsaved WAL (or none), so the member restarts `.fresh`. A named law on `P` (its discharge: the WAL's crash of the
 open, unsaved arm, F12's, then `compCrash_unbornF`'s data and protocol halves). Its pure premises
 `compWalA_crash.law P` and `receiptBound etcdDistGF ≤ 2 ^ 62` are the T6 premises (coordinator-E #84 7583160309);
-(E #84 7584265282) it takes the payload's `.none` witness `⌜k = .none⌝ -∗ P.cl.KBnone` as `compCrash_unbornF` does
-(`I_comp_crash` passes its parked `hKBnone`). -/
+(hKBnone (C′), E #84 7590316133) no `.none` witness: the created WAL is unsaved (`compCreated_row`). -/
 abbrev compCrashCreated.law (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
     (P : CompP etcdDistGF) : Prop :=
   ∀ (L L' : GooseLocalGS etcdDistGF) (V' : Fs.Hist) (N : CompN) (n : CompRN etcdDistGF) (h : WalH etcdDistGF)
@@ -90,11 +89,11 @@ abbrev compCrashCreated.law (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.conf
       Perennial.EtcdGrove.Robust.walFresh N.γwf (1 : Qp).half k -∗
       Perennial.EtcdGrove.Robust.walFresh N.γwf (1 : Qp).half k -∗
       dataFresh N.c.γf (1 : Qp).half b -∗ (compX C id N.c n.g n.γrl).unborn -∗
-      Perennial.EtcdGrove.Robust.walRmB n.γds s -∗ unsavedTie (compX C id N.c n.g n.γrl) P.cl.C n.γnm n.γhw s k b -∗
+      Perennial.EtcdGrove.Robust.walRmB n.γds s -∗ phaseTie (compX C id N.c n.g n.γrl) P.cl.C ((P.cl.at N.γkb).KBnone) (P.cl.KBshot N.γkb) n.γnm n.γhw s k b -∗
       Perennial.EtcdGrove.Robust.walUnbornG n.γbn -∗ compIdsK C id N.c.γd n.γbn L -∗
-      Perennial.EtcdGrove.Robust.dataBodyAt N.c P.cl n.g d ph -∗ Perennial.EtcdGrove.Robust.dataH N.c P.cl n.g -∗
+      Perennial.EtcdGrove.Robust.dataBodyAt N.c (P.cl.at N.γkb) n.g d ph -∗ Perennial.EtcdGrove.Robust.dataH N.c (P.cl.at N.γkb) n.g -∗
       (letI : CrashGS etcdDistGF := (atCtx L).goose_crashGS; nodeCrashTok C.γ.cl id x) -∗
-      (⌜k = .none⌝ -∗ P.cl.KBnone) -∗ compArmCreated n h -∗
+      compArmCreated n h -∗
       -- (finding 9 (a), E #84 7584437000) arm (iii′)'s receipt, whole and unlent: `unborn` holds `raftState init`
       -- (`compX_unborn_unlent`)
       ghostVar n.γrl (1 : Qp) false ={⊤}=∗
@@ -104,7 +103,7 @@ abbrev compCrashCreated.law (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.conf
 unsaved, with a server's metadata (`compCreated_row`: the closed and fresh arms, `.none` and the closed form refuted);
 the history `[]` the slot holds crashes to an unsaved row (`compCreatedRow_crash`, the `.none` outcome under `False`),
 inside the data's crash; the rest is `compCrash_unbornTail` with the slot's `srvWalKeep h`, the receipt (finding 9 (a):
-`compX_unborn_unlent` gives `raftState init`) and the payload's `.none` witness (the unsaved WAL's tie and the
+`compX_unborn_unlent` gives `raftState init`) and the payload's `.none` witness, vacuous at the unsaved row (the unsaved WAL's tie and the
 backend-removed flag are not needed: the row is unsaved whatever the backend, so the tail's `hUC` is vacuous). -/
 theorem compCrashCreated_holds (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
     (P : CompP etcdDistGF) : compCrashCreated.law C cfg id P := by
@@ -113,7 +112,7 @@ theorem compCrashCreated_holds (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
   letI : CrashGS etcdDistGF := (atCtx L).goose_crashGS
   have hN0 := hN
   obtain ⟨hdd, hwa, hR', hgeo, hγbn, hγpn⟩ := hN0
-  iintro #Hcf #Hcr #Hos Hrest Hic Hlc Hwr #Hai Hf1 Hf2 Hdf Hun Hrs Hti Hunb #Hids Hbody #HH Htok HKn Harm Hrl
+  iintro #Hcf #Hcr #Hos Hrest Hic Hlc Hwr #Hai Hf1 Hf2 Hdf Hun Hrs Hti Hunb #Hids Hbody #HH Htok Harm Hrl
   iunfold compArmCreated at Harm
   icases Harm with ⟨%ha, #Hs, Hq2, Hk, HH0⟩
   rw [← ha] at hgeo
@@ -123,12 +122,22 @@ theorem compCrashCreated_holds (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
   -- the store's open arm at `Create`'s shot: unsaved, a server's metadata
   icases compCreated_row n.a n.γk n.γhw n.γhw2 n.γnm n.γds h ha w k hk hnp $$ [Hwr HH0 Hq2] with ⟨%hc, HH0, -⟩
   · iframe Hwr Hs HH0 Hq2
+  -- (hKBnone (C′)) the tie's lineage witness at the unsaved WAL: the shot side, or the unshot one with the backend at a
+  -- phase `.none` admits
+  ihave HKb : iprop(P.cl.KBshot N.γkb ∨ (⌜Perennial.EtcdGrove.Robust.phaseOk P.cl.C .none b⌝ ∗ (P.cl.at N.γkb).KBnone))
+      $$ [Hti]
+  · obtain ⟨md, rfl⟩ := hc.1
+    isimp only [phaseTie, compX] at Hti
+    icases Hti with (⟨-, -, HKs⟩ | ⟨-, HKs⟩ | ⟨%hpn, HKn⟩)
+    · ileft; iexact HKs
+    · ileft; iexact HKs
+    · iright; iframe HKn; ipureintro; exact hpn
   ihave #Hd0 : iprop(letI := h.ext; letI := h.semOk; letI := h.has; WalFs.dirDurable (W := h.W) h.r) $$ []
   · rw [← ha]
     iunfold Perennial.EtcdGrove.Robust.walAreaInv at Hai
     icases Hai with ⟨-, -, #Hd⟩
     iexact Hd
-  iclear Hrs Hti
+  iclear Hrs
   -- the WAL row's crash
   have hW : ∀ W' : WalFs.WalGS etcdDistGF, letI := h.ext; letI := h.semOk; letI := h.has;
       ⊢ WalFs.walCrashWal h.W W' -∗ WalFs.walUnlockedTok (W := W') -∗ WalFs.walCrashTok (W := W') -∗
@@ -136,14 +145,19 @@ theorem compCrashCreated_holds (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
         WalFs.walAreaRes (L := atCtx L') (W := W') h.jr -∗
         Fs.osPathS (L := atCtx L') h.R h.r (DFrac.own 1) h.jr -∗
         Fs.osCallPerm (L := atCtx L') (Fs.callKey h.R h.r) 1 -∗
-        iprop(walHistH h [] true ∗ ⌜∃ id cid : w64, h.md = walMetaEnc id cid⌝ ∗
-          WalFs.dirDurable (W := h.W) h.r) ={⊤}=∗
-        compRowOutP (hG := ⟨G, atCtx L'⟩) P.cl.C { h.toWalA with W := W' } N.c.dd False := by
+        iprop((walHistH h [] true ∗ ⌜∃ id cid : w64, h.md = walMetaEnc id cid⌝ ∗
+          WalFs.dirDurable (W := h.W) h.r) ∗
+          (P.cl.KBshot N.γkb ∨ (⌜Perennial.EtcdGrove.Robust.phaseOk P.cl.C .none b⌝ ∗ (P.cl.at N.γkb).KBnone))) ={⊤}=∗
+        compRowOutP (hG := ⟨G, atCtx L'⟩) P.cl.C ((P.cl.at N.γkb).KBnone) (P.cl.KBshot N.γkb) { h.toWalA with W := W' } N.c.dd
+          (Perennial.EtcdGrove.Robust.phaseOk P.cl.C .none b) := by
     intro W'
-    exact compCreatedRow_crash L L' h P.cl.C N.c.dd hpa' hr W'
-  iapply compCrash_unbornTail C cfg id P L L' (hWA L L') hRB V' N n h ha k b d ph x hN hnp hph _ False
-    (fun e => e.elim) (fun e => e.elim) hW
-    $$ Hcf Hcr Hos Hrest Hic Hlc Hk [HH0] Hf1 Hf2 Hdf Hun Hrl Hunb Hids Hbody HH HKn Htok
+    dsimp only
+    iintro Hcw Hu Hct #Hok Hres Hp Hcp ⟨Hrw, HKb⟩
+    iapply compCreatedRow_crash L L' h P.cl.C ((P.cl.at N.γkb).KBnone) (P.cl.KBshot N.γkb) _ N.c.dd hpa' hr W' $$ Hcw Hu Hct Hok Hres Hp Hcp Hrw HKb
+  iapply compCrash_unbornTail C cfg id P L L' (hWA L L') hRB V' N n h ha k b d ph x hN hnp hph _
+    (Perennial.EtcdGrove.Robust.phaseOk P.cl.C .none b) (fun e => e) hW
+    $$ Hcf Hcr Hos Hrest Hic Hlc Hk [HH0 HKb] Hf1 Hf2 Hdf Hun Hrl Hunb Hids Hbody HH Htok
+  iframe HKb
   iframe HH0 Hd0
   ipureintro; exact hc.2
 

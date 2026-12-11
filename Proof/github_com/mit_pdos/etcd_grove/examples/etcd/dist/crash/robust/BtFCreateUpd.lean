@@ -3,7 +3,7 @@
 **The payload's update at `wal.Create`'s rename** (#92 defect D3, proposal P3; etcd-grove-d4 hSC helper, 2026-12-10):
 the witness of `btfCreUpd` (`BtFCreateC.lean`, `Create`'s twin of `btfDiscUpd`, in `bootFirstS`'s pre since #92
 7607355847) at the keep's real payload `compWalLife γwf g.γbn g.γpn g.γwt` over the member invariant, and the data
-side's law `dataCreateUpdF.law`. (Ported to robust-4b's member invariant, whose unsaved WAL's tie is `unsavedTie`.)
+side's law `dataCreateUpdF.law`. (Ported to robust-4b's member invariant, whose unsaved WAL's tie is `phaseTie`.)
 
 Two differences from `wal.Discard`'s twin, both forced by the code:
 * **An accessor, not one fancy update.** `Create`'s rename is served through `walCreateX`, an `osAUncX`
@@ -15,10 +15,11 @@ Two differences from `wal.Discard`'s twin, both forced by the code:
   `.unsaved md`), the same pattern as the store's own invariant in `walStoreF_rename`. The accessor is persistent
   (`□`): `osAUncX`'s coiteration returns the client's resources at an abort, and the opening may run again.
 * **No data-side frame.** At `.unsaved md`, `phaseOk` is `True` (`phaseOk_create`), `pendingCerts` is `emp`, and
-  `unsavedTie` is re-established from the arm itself: from `k = .none`, its third disjunct `⌜phaseOk C .none b⌝` is
-  exactly the arm's `phaseOk C .none b` (the unnamed window: `Create`'s rename done at wal.go:227, its parent's fsync
-  at :269 not, the backend not yet committed; `NewServer` commits after `Create` returns); from gap 4's
-  `k = .unsaved md0`, `unsavedTie (.unsaved md0) b` does not depend on `md0`. `b` is not read, so nothing of the data store is borrowed (`btfDiscUpd`'s `Fd` was needed there
+  `phaseTie` is re-established from the arm itself: from `k = .none`, its third disjunct
+  `⌜phaseOk C .none b⌝ ∗ KBn` is exactly the arm's `phaseOk C .none b` and `phaseTie .none b = KBn` (the unnamed
+  window: `Create`'s rename done at wal.go:227, its parent's fsync at :269 not, the backend not yet committed;
+  `NewServer` commits after `Create` returns); from gap 4's `k = .unsaved md0`, `phaseTie (.unsaved md0) b` does not
+  depend on `md0`. `b` is not read, so nothing of the data store is borrowed (`btfDiscUpd`'s `Fd` was needed there
   for `b = .absent`, `phaseOk .none b`'s requirement).
 
 Defs tier: definitions and lemmas, no proof of a Go function. -/
@@ -53,8 +54,8 @@ variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 /-- **The data side's law for `Create`'s update** (`dataDiscardUpdF.law`'s twin): the member's fact gives the update.
 Discharged by `dataCreateUpdF_holds` for any data side whose `Pm` is `memberInvX`. -/
 abbrev dataCreateUpdF.law (S : BtFData GF) : Prop :=
-  ∀ (X : WalAbs → IProp GF) (C : CoupleCtx) (dc : DataN) (g : DataG) (γnm γhw γds : GName),
-    S.Pm X C dc g γnm γhw γds ⊢ btfCreUpd X
+  ∀ (X : WalAbs → IProp GF) (dc : DataN) (cl : DataCl GF) (g : DataG) (γnm γhw γds : GName),
+    S.Pm X cl dc g γnm γhw γds ⊢ btfCreUpd X
 
 end defs
 
@@ -70,36 +71,37 @@ variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 local instance : Inhabited WalFresh := ⟨.none⟩
 local instance : Inhabited DbFresh := ⟨.absent⟩
 
-instance memberInvR_persistent (X : CompExports GF) (C : CoupleCtx) (γw γd γt γnm γhw γds : GName) :
-    Persistent (memberInvR X C γw γd γt γnm γhw γds) := by
+instance memberInvR_persistent (X : CompExports GF) (C : CoupleCtx) (KBn KBs : IProp GF) (γw γd γt γnm γhw γds : GName) :
+    Persistent (memberInvR X C KBn KBs γw γd γt γnm γhw γds) := by
   unfold memberInvR; infer_instance
 
-/-- **The unsaved WAL's tie at the rename** (pure in the phase): from `.none` (the arm's `phaseOk C .none b`, the
-third disjunct: the unnamed window) or an unsaved `md0` (the tie does not name the metadata), the tie at
-`.unsaved md`. -/
-theorem unsavedTie_create (X : CompExports GF) (C : CoupleCtx) (γnm γhw : GName) (s : Bool)
+/-- **The unsaved WAL's tie at the rename** (pure in the phase): from `.none` (its tie `KBn` and the arm's
+`phaseOk C .none b`, the third disjunct: the unnamed window) or an unsaved `md0` (the tie does not name the
+metadata), the tie at `.unsaved md`. -/
+theorem phaseTie_create (X : CompExports GF) (C : CoupleCtx) (KBn KBs : IProp GF) (γnm γhw : GName) (s : Bool)
     (k : WalFresh) (b : DbFresh) (md : WalMeta) (hk : k = .none ∨ ∃ md0, k = .unsaved md0) (hok : phaseOk C k b) :
-    unsavedTie X C γnm γhw s k b ⊢ unsavedTie X C γnm γhw s (.unsaved md) b := by
+    phaseTie X C KBn KBs γnm γhw s k b ⊢ phaseTie X C KBn KBs γnm γhw s (.unsaved md) b := by
   rcases hk with rfl | ⟨md0, rfl⟩
-  · simp only [unsavedTie]
-    iintro -
+  · simp only [phaseTie]
+    iintro H
     iright; iright
+    iframe H
     ipureintro; exact hok
-  · simp only [unsavedTie]
+  · simp only [phaseTie]
     iintro H
     iexact H
 
 /-- **`Create`'s payload update at the keep's real payload** (`dataDiscardUpd`'s twin, D3/P3), at any mask `E`
 holding `memberN`: the WAL store's lifecycle half `compWalLife γwf g.γbn g.γpn g.γwt` at a checked phase `w0` (not
 born), with `notCrashed` (to refute the member invariant's crashed arm), opens the member invariant
-`memberInvR (compX Cm id dc g γrl) C γwf dc.γf γt γnm γhw γds`; its abort closes it as it was, its commit
+`memberInvR (compX Cm id dc g γrl) C KBn KBs γwf dc.γf γt γnm γhw γds`; its abort closes it as it was, its commit
 moves both `walFresh` halves to `.unsaved md` (`walFresh_update`) and re-establishes the not-born arm there
-(`phaseOk_create`, `unsavedTie_create`, `pendingCerts` `emp`; `walRmSt`, `unborn` and the data half unchanged). The
+(`phaseOk_create`, `phaseTie_create`, `pendingCerts` `emp`; `walRmSt`, `unborn` and the data half unchanged). The
 generation's marks (`compUnbornK`, `compPendK`) do not move (no phase here is pending). -/
 theorem dataCreateUpd (Cm : MemberCl) (id : w64) (dc : DataN) (g : DataG) (γrl : GName) (C : CoupleCtx)
-    (γwf γt γnm γhw γds : GName) (E : CoPset) (hmE : ↑memberN ⊆ E) (w0 : WalAbs)
+    (KBn KBs : IProp GF) (γwf γt γnm γhw γds : GName) (E : CoPset) (hmE : ↑memberN ⊆ E) (w0 : WalAbs)
     (hw0 : w0 = .none ∨ ∃ md0, w0 = .made md0 [] 0) (md : WalMeta) :
-    memberInvR (compX (GF := GF) Cm id dc g γrl) C γwf dc.γf γt γnm γhw γds ⊢
+    memberInvR (compX (GF := GF) Cm id dc g γrl) C KBn KBs γwf dc.γf γt γnm γhw γds ⊢
       notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ compWalLife γwf g.γbn g.γpn g.γwt w0 ={E, E \ ↑memberN}=∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
       ((|={E \ ↑memberN, E}=> compWalLife γwf g.γbn g.γpn g.γwt w0) ∧
@@ -173,7 +175,7 @@ theorem dataCreateUpd (Cm : MemberCl) (id : w64) (dc : DataN) (g : DataG) (γrl 
         isplitl [Hrs]
         · iexact Hrs
         isplitl [Hti]
-        · iapply unsavedTie_create _ C γnm γhw s k b md hk0 hph $$ Hti
+        · iapply phaseTie_create _ C KBn KBs γnm γhw s k b md hk0 hph $$ Hti
         isplitr [Hu]
         · simp only [pendingCerts]; iempintro
         · iexact Hu
@@ -198,23 +200,23 @@ theorem dataCreateUpd (Cm : MemberCl) (id : w64) (dc : DataN) (g : DataG) (γrl 
 
 /-- **`btfCreUpd` from the member's fact** (`memberInvX`, the data side's `Pm`): `dataCreateUpd` at the rename's
 mask (`memberN_sub_disc`). -/
-theorem dataCreateUpdX (X : WalAbs → IProp GF) (C : CoupleCtx) (dc : DataN) (g : DataG) (γnm γhw γds : GName) :
-    memberInvX X C dc g γnm γhw γds ⊢ btfCreUpd X := by
+theorem dataCreateUpdX (X : WalAbs → IProp GF) (cl : DataCl GF) (dc : DataN) (g : DataG) (γnm γhw γds : GName) :
+    memberInvX X cl dc g γnm γhw γds ⊢ btfCreUpd X := by
   unfold memberInvX
-  iintro ⟨%Cm, %id, %γwf, %γt, %γrl, %hX, #Hmi⟩
+  iintro ⟨%Cm, %id, %γwf, %γt, %γrl, %KBs, %hKB, %hX, #Hmi⟩
   subst hX
   imodintro
   iintro %w0 %md %hw0 Hnc HX
-  iapply dataCreateUpd Cm id dc g γrl C γwf γt γnm γhw γds _ memberN_sub_disc w0 hw0 md
+  iapply dataCreateUpd Cm id dc g γrl cl.C cl.KBnone KBs γwf γt γnm γhw γds _ memberN_sub_disc w0 hw0 md
     $$ Hmi Hnc HX
 
 /-- **`dataCreateUpdF.law`** for any data side whose `Pm` is `memberInvX` (as `dataDiscardUpdF_holds`). -/
 theorem dataCreateUpdF_holds (S : BtFData GF)
     (hPm : ∀ X C dc g γnm γhw γds, S.Pm X C dc g γnm γhw γds = memberInvX X C dc g γnm γhw γds) :
     dataCreateUpdF.law S := by
-  intro X C dc g γnm γhw γds
+  intro X dc cl g γnm γhw γds
   rw [hPm]
-  exact dataCreateUpdX X C dc g γnm γhw γds
+  exact dataCreateUpdX X cl dc g γnm γhw γds
 
 end proof
 
