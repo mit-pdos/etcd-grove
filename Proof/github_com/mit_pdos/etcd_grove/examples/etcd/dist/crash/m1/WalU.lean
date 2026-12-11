@@ -965,21 +965,26 @@ theorem walU_isNone (ℓ : WalLoc) (L : GooseLocalGS GF) (hL : L.goose_go_local_
   have hw0 : w0 = .none := by cases w0 <;> simp_all [walIsMade]
   obtain ⟨-, hww⟩ := hwe
   imod Hclose $$ [Hw0 Hrep Hct Hpin0 Hhs Hla] with -
-  · inext; ileft; ileft
+  · inext; ileft
+    iunfold storeBody
+    ileft
     iframe Hla
     iunfold storeCore
     iexists w0, i0, p0, cc, x0
+    iunfold walAbsU
     iframe
     ipureintro; exact hcc
   imodintro
   isplitr
   · ipureintro; rw [hww, hw0]
+  iunfold walAbsU
   iframe Hnc Hw
   iunfold isWalStoreU
   iexists i, p, x
   iframe Hh
   iunfold walStoreAtF
   iexists a
+  iunfold storeInv
   iframe Hsi Hai Hak Hpin
   ipureintro; exact ha
 

@@ -92,6 +92,21 @@ theorem memberUN_sub_walMU : (↑memberUN : CoPset) ⊆ WalFs.walAuMask \ ↑Wal
     ⟨Iris.Std.LawfulSet.mem_diff.2 ⟨CoPset.mem_full, fun hn => h1 q ⟨hq, hn⟩⟩, fun hn => h2 q ⟨hq, hn⟩⟩,
     fun hn => h3 q ⟨hq, hn⟩⟩, fun hn => h4 q ⟨hq, hn⟩⟩
 
+/-- The WAL store's invariant is openable inside `bootstrapBackend`'s update (`walU.isNone.law`'s mask: the data
+store's client mask without the member invariant's namespace). -/
+theorem walStoreUN_sub_dataMU : (↑WalU.walStoreUN : CoPset) ⊆ dataMU \ ↑memberUN := by
+  have h1 : (↑WalU.walStoreUN : CoPset) ## ↑Fs.osN := by unfold WalU.walStoreUN Fs.osN; exact ndot_ne_disjoint nroot (by decide)
+  have h2 : (↑WalU.walStoreUN : CoPset) ## ↑Fs.osShN := by unfold WalU.walStoreUN Fs.osShN; exact ndot_ne_disjoint nroot (by decide)
+  have h3 : (↑WalU.walStoreUN : CoPset) ## ↑dataN := by unfold WalU.walStoreUN dataN; exact ndot_ne_disjoint nroot (by decide)
+  have h4 : (↑WalU.walStoreUN : CoPset) ## ↑(ndot nroot "etcdBackendDb") := by
+    unfold WalU.walStoreUN; exact ndot_ne_disjoint nroot (by decide)
+  have h5 : (↑WalU.walStoreUN : CoPset) ## ↑memberUN := by
+    unfold WalU.walStoreUN memberUN; exact ndot_ne_disjoint nroot (by decide)
+  intro q hq
+  exact Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2
+    ⟨Iris.Std.LawfulSet.mem_diff.2 ⟨CoPset.mem_full, fun hn => h1 q ⟨hq, hn⟩⟩, fun hn => h2 q ⟨hq, hn⟩⟩,
+    fun hn => h3 q ⟨hq, hn⟩⟩, fun hn => h4 q ⟨hq, hn⟩⟩, fun hn => h5 q ⟨hq, hn⟩⟩
+
 section ns
 
 attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
@@ -172,6 +187,8 @@ theorem m1_walkHyps (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i 
   close := h.close L hL
   snapIs := fun cfg hcfg => dataU.snapIs_holds (memberDataNU c d bl i) (m1Img c d L) _ 0 L cfg hcfg.1.symm
   em := skelK_IF_removed _
+  pi := skelK_IF_preImage _
+  wn := WalU.walU_isNone (memberWalLoc (memberNameD d i)) L hL _ walStoreUN_sub_dataMU
   di := skelK_IF_discard _
   op := skelK_IF_open _
   cert := h.cert L hL
