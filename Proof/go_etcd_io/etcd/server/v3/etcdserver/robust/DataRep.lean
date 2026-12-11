@@ -1200,13 +1200,13 @@ def dataBkRun (c : DataN) (cl : DataCl GF) (g : DataG) (o : Bool) (n : DataO) (i
 
 /-! ### The handles (P4) -/
 
+include hG in
 /-- **A received image's certificate**: the client's `cl.imgC` alone (D26 (b) D6, #92 7609291060, E 7610259402 and
 7610843631, 2026-12-11: P21's directory at `cl.imgC`; until then guarded by the generation's birth mark, which refuted
 every image before the birth, H7-d11 (a′) 2026-12-09). A peer's snapshot is saved before the birth (`tr.Start`,
 `server.go:425`, precedes the first WAL `Save`, `raft.go:264`; rafthttp's handler saves at `api/rafthttp/http.go:279`),
 so a not-born crash keeps the directory whole with its certified files and the snapshot map's authority
 (`dataMemberIdle`'s snap arm); the directory is never lost once the pin is set (`dataMkDur`). -/
-include hG in
 def dataImgG (c : DataN) (cl : DataCl GF) (g : DataG) (i : w64) (D : backend.Data) : IProp GF :=
   iprop(cl.imgC i D)
 
