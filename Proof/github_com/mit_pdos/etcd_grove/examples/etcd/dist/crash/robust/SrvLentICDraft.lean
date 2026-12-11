@@ -89,19 +89,20 @@ theorem kbRunK_lbq (γrun : GName) (c : SrvCKey) (Dl Dn : Data) :
 /-- The phase mark at least 1, or both data pre-images (phase 0). -/
 theorem kbRunK_phase (γrun : GName) (c : SrvCKey) (Dl Dn : Data) :
     kbRunK (GF := GF) γrun c Dl Dn ⊢
-      kbRunK γrun c Dl Dn ∗ (monoNatLbOwn c.ph 1 ∨ ⌜bkPreImage Dl ∧ bkPreImage Dn⌝) := by
+      |==> (kbRunK γrun c Dl Dn ∗ (monoNatLbOwn c.ph 1 ∨ ⌜bkPreImage Dl ∧ bkPreImage Dn⌝)) := by
   unfold kbRunK
   iintro ⟨%γc, %p, %pf, Hp, Hph, Hpf, %hpf, #HA⟩
-  ihave #Hlb := monoNatLbOwn_get c.ph 1 p $$ Hph
-  isplitr [Hp Hph Hpf]
+  imod mono_nat_own_update (γ := c.ph) p (Nat.le_refl p) $$ Hph with ⟨Hph, #Hlb⟩
+  imodintro
+  isplitl [Hp Hph Hpf]
   · iexists γc, p, pf
     iframe Hp Hph Hpf HA
     ipureintro; exact hpf
   iunfold kbArm at HA
   icases HA with (%h0 | ⟨-, (%h1 | ⟨⟨%h2, -⟩, -, -⟩)⟩)
   · iright; ipureintro; exact ⟨h0.2.1, h0.2.2.1⟩
-  · ileft; iapply (monoNatLbOwn_le 1 (by omega)); iexact Hlb
-  · ileft; iapply (monoNatLbOwn_le 1 (by omega)); iexact Hlb
+  · ileft; iapply (monoNatLbOwn_le (γ := c.ph) (n := p) 1 (by rw [h1.1]; exact Nat.le_refl _)); iexact Hlb
+  · ileft; iapply (monoNatLbOwn_le (γ := c.ph) (n := p) 1 (by rw [h2]; omega)); iexact Hlb
 
 /-- **The phase's move at the shot** (draft; the M5 open item "the member's `kbIcLaw` mints `monoNatLbOwn γph 1`"):
 the shot side, at the pin's run, lets a phase-0 payload (pre-images, so boot data) move to phase 1. -/
@@ -114,7 +115,7 @@ theorem kbRunK_shotPh (γrun : GName) (c : SrvCKey) (Dl Dn : Data) :
   obtain ⟨-, he⟩ := he
   subst he
   iunfold kbArm at HA
-  icases HA with (%h0 | ⟨#Hs, Har⟩)
+  icases HA with (%h0 | ⟨#Hs, #Har⟩)
   · obtain ⟨rfl, hl, hn, hlv⟩ := h0
     imod mono_nat_own_update (γ := c.ph) 1 (by omega) $$ Hph with ⟨Hph, #Hlb⟩
     imodintro
@@ -131,11 +132,11 @@ theorem kbRunK_shotPh (γrun : GName) (c : SrvCKey) (Dl Dn : Data) :
       ileft
       ipureintro; exact ⟨rfl, kbBoot_of_pre hl, kbBoot_of_pre hn, hlv⟩
     · iexists γc, key; iframe Hp' Hk
-  · ihave #Hlb := monoNatLbOwn_get c.ph 1 p $$ Hph
+  · imod mono_nat_own_update (γ := c.ph) p (Nat.le_refl p) $$ Hph with ⟨Hph, #Hlb⟩
     ihave %hp1 : ⌜1 ≤ p⌝ $$ [Har]
     · icases Har with (%h1 | ⟨⟨%h2, -⟩, -, -⟩)
-      · ipureintro; omega
-      · ipureintro; omega
+      · ipureintro; rw [h1.1]; exact Nat.le_refl _
+      · ipureintro; rw [h2]; omega
     ihave #Hlb1 := monoNatLbOwn_le 1 hp1 $$ Hlb
     imodintro
     iframe Hlb1
@@ -163,18 +164,14 @@ theorem srvLentICk_of (cl : Cluster) (γA' : ApplyNames) (π : ApplyPhys) (γB :
   have hF := crashK.kbIcLaw_floor cl γA' π γB P hP W Ir κ.q
     (fun Dl Dn => iprop(kbRunK γrun κ Dl Dn ∗ monoNatLbOwn κ.q (uint.nat (metaIdxOf Dn))))
     (fun Dl Dn => by iintro ⟨HK, #Hq⟩; iframe HK Hq)
-  iintro
-  ihave #HS := hSrc $$ []
-  ihave #HF := hF $$ []
-  ihave #HSh := hShot $$ []
-  iunfold kbIcLaw at HS HF
+  unfold kbIcLaw at hSrc hF
   iunfold kbIcLaw
   iintro !> %Dl %Dn %S %X HK Ho
-  imod HS $$ %Dl %Dn %S %X HK Ho with ⟨HK, Ho, #⟨#Hsrc, %hlv⟩⟩
+  imod hSrc $$ %Dl %Dn %S %X HK Ho with ⟨HK, Ho, #⟨#Hsrc, %hlv⟩⟩
   imod kbRunK_lbq γrun κ Dl Dn $$ HK with ⟨HK, #Hq⟩
-  imod HF $$ %Dl %Dn %S %X [HK] Ho with ⟨⟨HK, -⟩, Ho, #⟨%hidx, #HqS⟩⟩
-  · iframe HK Hq
-  ihave ⟨HK, #Hph⟩ := kbRunK_phase γrun κ Dl Dn $$ HK
+  imod hF $$ %Dl %Dn %S %X [HK] Ho with ⟨⟨HK, -⟩, Ho, #⟨%hidx, #HqS⟩⟩
+  · dsimp only; iframe HK Hq
+  imod kbRunK_phase γrun κ Dl Dn $$ HK with ⟨HK, #Hph⟩
   by_cases hpre : bkPreImage S
   · -- a pre-image commit: arm 1 at phase 0, arm 2 (both boot data, by the floor) past it
     have hS0 : uint.nat (metaIdxOf S) = 0 := by rw [bkPreImage_metaIdxOf hpre]; rfl
@@ -187,7 +184,7 @@ theorem srvLentICk_of (cl : Cluster) (γA' : ApplyNames) (π : ApplyPhys) (γB :
     · iright; ileft; iframe Hph; ipureintro; exact ⟨hDn, kbBoot_of_pre hpre, hlv⟩
     · ileft; ipureintro; exact ⟨hpp.2, hpre, hlv⟩
   -- a non-pre-image commit: the phase mark at least 1 (from the payload, or moved at the shot)
-  imod HSh $$ %S %X Ho %hpre with ⟨Ho, Huse⟩
+  imod hShot $$ %S %X Ho %hpre with ⟨Ho, Huse⟩
   imod Huse $$ %(iprop(kbRunK γrun κ Dl Dn ∗ monoNatLbOwn κ.ph 1)) [HK] with ⟨HK, #Hph1⟩
   · iintro Hs
     imod kbRunK_shotPh γrun κ Dl Dn $$ [HK Hs] with ⟨HK, Hs, #Hl⟩
