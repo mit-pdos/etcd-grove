@@ -403,7 +403,7 @@ theorem NewServer.wp_proofFreshCore
         -- (G2) `codeFresh`'s pieces (the unborn stores, the member invariant, the boot share, the fresh cell, the code's tokens)
         "Hws" ∷ (R.FW L).isWalStoreU γw ∗ "Hds" ∷ (R.FD L).isDataStoreU γds ∗
         "#Hmi" ∷ Perennial.EtcdGrove.etcd_dist.Skel.memberInvU R.K
-          (Perennial.EtcdGrove.etcd_dist.Skel.RHf (G := hG.goose_globalGS) R L γp) (R.WH L γw) R.cl R.id γw γds γc γt γma ∗
+          (Perennial.EtcdGrove.etcd_dist.Skel.RHf (G := hG.goose_globalGS) R L γp γst) (R.WH L γw) R.cl R.id γw γds γc γt γma ∗
         "Hbpre" ∷ Perennial.EtcdGrove.etcd_dist.Skel.bootPreU γds γc dd0 ∗
         "#Hcell" ∷ Perennial.EtcdGrove.etcd_dist.Skel.freshCell (G := hG.goose_globalGS) R L γw γds γma γh γp γcl γst ∗
         "Hth" ∷ token (GF := GF) γh ∗ "Hts" ∷ token (GF := GF) γst ∗
@@ -495,7 +495,7 @@ theorem NewServer.wp_proofFreshCore
   · iapply (srvRaftLogInv_termPos hTermPos ⟨γ, [], W64 0⟩)
     rw [← HρRaft]; iexact Hsrl
   -- (G2) `bootstrap` by the seam law (the walk's contract with the stores' laws), at the server's link and trivial row
-  wp_apply (hBoot cfg U γ id ctxs N dir (srvLink γ ρ.lw) (fun _ => iprop(True)) γw γds γc γt γma γp dd0)
+  wp_apply (hBoot cfg U γ id ctxs N dir (srvLink γ ρ.lw) (fun _ => iprop(True)) γw γds γc γt γma γp γst dd0)
     $$ [Htok Hws Hds Hbpre Hrauth HlwB] as %b %err Hpost
   · rw [srvLink_B]
     iframe; iframe Hcfgro Hzlg Hvoff Hmi

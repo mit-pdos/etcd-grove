@@ -94,7 +94,7 @@ abbrev NewServer.specFresh [sem : go.Semantics] [package_sem : go_etcd_io.etcd.s
         "#Hcfgro" ∷ bootCfgRO cfg U ∗ "Hrauth" ∷ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
         -- `codeFresh`'s pieces (FIX's shape)
         "Hws" ∷ (R.FW L).isWalStoreU γw ∗ "Hds" ∷ (R.FD L).isDataStoreU γd ∗
-        "#Hmi" ∷ memberInvU R.K (RHf R L γp) (R.WH L γw) R.cl R.id γw γd γc γt γma ∗
+        "#Hmi" ∷ memberInvU R.K (RHf R L γp γs) (R.WH L γw) R.cl R.id γw γd γc γt γma ∗
         "Hbpre" ∷ bootPreU γd γc d ∗
                 "#Hcell" ∷ freshCell R L γw γd γma γh γp γcl γs ∗ "Hth" ∷ token (GF := GF) γh ∗
         "Hts" ∷ token (GF := GF) γs ∗
@@ -148,10 +148,10 @@ abbrev bootFreshK.law (L : GooseLocalGS GF) : Prop :=
   letI : GooseLocalGS GF := hG.goose_localGS
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (id : w64)
     (ctxs : List (List w8)) (N : Nat) (dir : w64 → List GoString) (Lk : TLink GF)
-    (Ir : backend.BNames → IProp GF) (γw γd γc γt γa γp : GName) (d0 : DA),
+    (Ir : backend.BNames → IProp GF) (γw γd γc γt γa γp γs : GName) (d0 : DA),
   letI : MemStorReg GF := ⟨γ.reg⟩
   {{ threadTok ∗ (R.FW L).isWalStoreU γw ∗ (R.FD L).isDataStoreU γd ∗
-      memberInvU R.K (RHf (G := hG.goose_globalGS) R L γp) (R.WH L γw) R.cl R.id γw γd γc γt γa ∗ bootPreU γd γc d0 ∗
+      memberInvU R.K (RHf (G := hG.goose_globalGS) R L γp γs) (R.WH L γw) R.cl R.id γw γd γc γt γa ∗ bootPreU γd γc d0 ∗
       ⌜bootCfgOk cfg ∧ bootCfgFresh cfg U ∧ N + 7 + bootWB ≤ backend.wbInit ∧ storage.dbOpensOk⌝ ∗
       zapLoggerOk cfg.Logger' ∗
       (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
@@ -163,8 +163,8 @@ abbrev bootFreshK.law (L : GooseLocalGS GF) : Prop :=
        ⌜err = GoInterface.nil⌝ ∗ ∃ (i0 : Fs.Ino) (h : WalH GF) (cid : w64),
         bootOkK cfg γ id ctxs N dir b (some i0) (Lk := Lk) (Ir := Ir) (hw := some h) ∗
         (R.FW L).walHistLendU γw h ∗ (R.FD L).isDataStoreU γd ∗
-        -- (L6, L7: the vacuity audit) the stores' handles, returned for the handover at `Start`
-        (∃ hl bkl : Loc, (R.FW L).walHandleU γw hl ∗ (R.FD L).backendU γd bkl) ∗
+        -- (L6, L7: the vacuity audit) the WAL handle's handover part and the backend handle, for the handover at `Start`
+        (∃ hl bkl : Loc, (R.FW L).walHandleHoU γw hl ∗ (R.FD L).backendU γd bkl) ∗
         walAbsU (GF := GF) γw (1 : Qp).half (.made (walMetaEnc id cid) [] 0) ∗ snapAvailR (GF := GF) γa 0) }}
 
 /-- (E9, FIX; item 5, accepted) **`StartNode`'s lend from the pre-handover arm** (`bootstrap.go:654-656`, raft `node.go:271`):
@@ -176,7 +176,7 @@ abbrev codeR_lend.law (L : GooseLocalGS GF) : Prop :=
   letI : GooseLocalGS GF := hG.goose_localGS
   ∀ (γ : SrvRaft) (id : w64) (h : WalH GF) (x : CrashNames) (γw γd γc γt γa γh γp γcl γs : GName),
     R.cl = γ.cl → R.id = id →
-    ⊢ memberInvU R.K (RHf (G := hG.goose_globalGS) R L γp) (R.WH L γw) R.cl R.id γw γd γc γt γa -∗
+    ⊢ memberInvU R.K (RHf (G := hG.goose_globalGS) R L γp γs) (R.WH L γw) R.cl R.id γw γd γc γt γa -∗
       freshCell (G := hG.goose_globalGS) R L γw γd γa γh γp γcl γs -∗ token (GF := GF) γh -∗ token (GF := GF) γs -∗
       snapAvailR (GF := GF) γa 0 -∗ (R.FW L).walHistLendU γw h ={⊤}=∗
       ∃ (Qr : IProp GF) (Qa : WalNamesK GF → IProp GF),
