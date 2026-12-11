@@ -25,6 +25,43 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-12-11: the skeleton's `diskI`/`RecRel` (K2, B11) -- an image's raft records are not pinned to the WAL's read-back
+
+- **Spec.** `diskI` and `ImgR.RecRel` (`skel/FacadeImage.lean`), K1's `RS` (`skel/Model/Base.lean`) and `rsOf`
+  (`skel/Maps.lean`); consumed by `newServer` at an image (law (4), G3) through `codeImg`.
+- **Defect.** `RecRel ds m` compares the facade's `ds = .image x` with K1's `m` only, and K1's image keeps only
+  `rsOf σ` (snapshot index, restart commit, entries as `LogEntry`): not the hard state's term and vote. So `diskI`
+  does not say that `x.σ` is what the at-rest WAL reads back. At a restart `CodeR L (.image x)` (raft's input, E5:
+  `raftState x.S` with `StorageHoldsHF x.S x.σ`) and the WAL's `ReadAll` (`CodeW`, records `σ'` with only
+  `rsOf σ' = rsOf x.σ`) do not meet: `RestartNode`'s `loadState` needs `StorageHoldsHF x.S σ'` (raft `raft.go:2069-2076`).
+  The same for `x.D` against the backend `dataOpen` opens.
+- **Evidence.** `rsOf` (`Maps.lean`) drops `σ.hs.Term'`, `σ.hs.Vote'`; `codeImg` keeps no WAL state.
+  `raftProto_protoCrash` (E3) is unaffected: it needs only `ProtoRel`, which holds for either fix.
+- **Proposed change.** (a) K1's `RS` gains the raw read-back (a `Params.Raw` and a field `raw`; `rsOf σ` sets it to
+  `σ`, so `RecRel (.image x) m := m = .image (rsOf x.σ) (dataOf x.D)` pins `x.σ`), or (b) `diskI` gains a
+  realization relation between `ds` and the WAL and data states (`R.DiskRel ds w d`). Either before G3.
+- **Decision.** Pending (coordinator; reported by the raftcrash helper).
+
+## 2026-12-11: `ImgR.raftStart.spec` (skeleton E9) -- raft's handover mark cannot carry the member's rows from a first start
+
+- **Spec.** `ImgR.raftStart.spec` and `fresh_startNode` (`Proof/.../dist/crash/skel/FacadeFresh.lean`), at the raft
+  side's realization `RaftProtoR` (`skel/RaftProto.lean`, branch `raftcrash/2026-12-11`: `RH L γw γr := R.rows L`).
+- **Defect.** `ImgR.Specs.protoCrash` must give the next generation's `ProtoP L' ds`, which holds the member's rows
+  (`FreshSpecs.protoOut` reads them out of `ProtoP L .fresh`), from `ProtoX L w`, `▷ (memberRaftU ∨ RH L γw γr)` and
+  `£ 1` only. `memberRaftU` is fixed and `ProtoX` comes from the WAL keep's crash law, whose producers (`walOpen`,
+  `walHandover.spec`) take no rows; so raft's mark `RH` must carry them (`raftOpen` can: `ProtoP (.image x)` holds
+  them). But `raftStart.spec` (`memberRaftU ∗ U L γw ={E}=∗ RH ∗ PreR ∗ CodeR .fresh`) has no rows to give `RH`:
+  with `RH := rows` it is unprovable; with an `RH` that does not carry them, `protoCrash` is (a fresh-booted
+  generation's crash after `Start` reaches `protoCrash` at `m = .fresh`, `imgR_freshCrash`).
+- **Evidence.** `raftProto_protoCrash` (`skel/RaftProto.lean`) is proved with `RH = rows`; no premise of
+  `raftStart.spec` names `R.rows`. Go: the rows are persistent configuration facts (`config.go:300-352`, raft's
+  bootstrap facts, raft `bootstrap.go:77`), which every generation's code has (`codeFresh`'s `R.rows L`).
+- **Proposed change.** `raftStart.spec` takes `R.rows L` (`⊢ R.rows L -∗ memberRaftU R.cl R.id ∗ R.U L γw ={E}=∗ …`),
+  and `fresh_startNode` takes it too (no callers yet; its caller in G2 holds `codeFresh`'s `R.rows L`, persistent by
+  `FreshSpecs.rowsP`). Nothing else moves. Alternative (larger): `protoCrash` takes the rows, then `keepImg` and
+  `ImgR.runCrash.law` must hold them.
+- **Decision.** Pending (coordinator; reported by the raftcrash helper, not applied).
+
 ## 2026-12-08: the lease package's `leaseMeta` and `lessorTimeMu` (and `lessor.findExpiredLeases.spec`): the per-lease expiry record (lease timing stage B, step 4's lease half, milestone 2d; branch `lease-s4lease/2026-12-08`)
 
 - **Spec.** No statement's text changes but `lease.lessor.findExpiredLeases.spec` (`Spec/.../lease/lessor__findExpiredLeases.lean`),
