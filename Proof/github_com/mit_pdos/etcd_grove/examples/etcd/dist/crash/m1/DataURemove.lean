@@ -345,7 +345,7 @@ theorem dataBodyU_first0 (c : DataNU) (img : w64 → backend.Data → IProp GF) 
       iexists blank, jd, cd, ms, n, Dd, a
       isplitr; · ipureintro; exact ⟨htie.1, htie.2.1, htie.2.2.1, htie.2.2.2 rfl⟩
       isplitl [Hdirs]; · iapply (dataDirsFU_false _ _ _ _ _ _ _ _).1 $$ Hdirs
-      isplitl [Hdbf]; · iexact Hdbf
+      isplitl [Hdbf]; · isimp only [dataDbFirstFU_false] at Hdbf; iexact Hdbf
       isplitl [Hsn]
       · isimp only [dataSnapsWU, Bool.false_eq_true, ↓reduceIte] at Hsn; iexact Hsn
       · isimp only [dataSnapAuthWU, Bool.false_eq_true, ↓reduceIte] at Hau; iexact Hau
@@ -365,7 +365,7 @@ theorem dataBodyU_of_first0 (c : DataNU) (img : w64 → backend.Data → IProp G
     iexists blank, jd, cd, ms, n, Dd, a, false
     isplitr; · ipureintro; exact ⟨htie.1, htie.2.1, htie.2.2.1, fun _ => htie.2.2.2⟩
     isplitl [Hdirs]; · iapply (dataDirsFU_false _ _ _ _ _ _ _ _).2 $$ Hdirs
-    isplitl [Hdbf]; · iexact Hdbf
+    isplitl [Hdbf]; · rw [dataDbFirstFU_false]; iexact Hdbf
     isplitl [Hsn]
     · simp only [dataSnapsWU, Bool.false_eq_true, ↓reduceIte]; iexact Hsn
     · simp only [dataSnapAuthWU, Bool.false_eq_true, ↓reduceIte]; iexact Hau
@@ -671,6 +671,7 @@ theorem dataRmAUFx [go.BasicIntoValInj] (c : DataNU) (img : w64 → backend.Data
   · iframe Hb Hk
   subst hph
   ihave Hb := dataBodyU_first0 c img g d γk0 $$ [Hb]
+  · iframe Hb Hpin
   icases dataFirstU_rmLend c img g d ((jd0, cd0, some (jm, cm, some (J, h)), Dd0) : Ino × DirCl × DataSub × backend.Data)
     jm cm J h i rfl $$ [Hb Hx] with ⟨Hsr, Hx, Hback⟩
   · iframe Hb Hx
@@ -1012,6 +1013,7 @@ theorem dataFx_finalU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g 
   · iframe Hb Hk
   subst hph
   ihave Hb := dataBodyU_first0 c img g d γk0 $$ [Hb]
+  · iframe Hb Hpin
   imod dataFirstU_closeRm c img g d ((jd0, cd0, some (jm, cm, some (J, h)), Dd0) : Ino × DirCl × DataSub × backend.Data)
     jm cm J h N rfl hnone $$ [Hb Hx] with ⟨Hb, Hx⟩
   · iframe Hb Hx HN
@@ -1093,6 +1095,7 @@ theorem dataRemoveFx_wp [go.BasicIntoValInj] (hspec : EtcdGrove.removeBackendDur
   · iframe Hb Hk
   subst hph
   ihave Hb := dataBodyU_first0 c img g d0 γk0 $$ [Hb]
+  · iframe Hb Hpin
   icases dataFirstU_dbCur c img g d0 x.1 cd' jm cm' J h x.2.2.2 $$ [Hb Hdr] with ⟨%hv, Hb, Hdr⟩
   · iframe Hb Hdr
   imod Hclose $$ [Hd Hrm Hb] with -
@@ -1253,6 +1256,7 @@ theorem dataRmAUFS [go.BasicIntoValInj] (c : DataNU) (img : w64 → backend.Data
   · iframe Hb Hk
   subst hph
   ihave Hb := dataBodyU_first0 c img g d γk0 $$ [Hb]
+  · iframe Hb Hpin
   icases dataBodyU_first_spine c img g d J0 i0 $$ [Hb Hv] with ⟨Hb, Hv⟩
   · iframe Hb Hv
   icases dataLeftU_rmLend c img g d J h i hi $$ [Hb Hx] with ⟨Hsr, Hx, Hback⟩
@@ -1341,6 +1345,7 @@ theorem dataFS_finalU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g 
   · iframe Hb Hk
   subst hph
   ihave Hb := dataBodyU_first0 c img g d γk0 $$ [Hb]
+  · iframe Hb Hpin
   icases dataBodyU_first_spine c img g d J0 i0 $$ [Hb Hv] with ⟨Hb, Hv⟩
   · iframe Hb Hv
   icases dataLeftU_closeRm c img g d J h N hcur hset $$ [Hb Hx] with ⟨Hb, Hx⟩
@@ -1420,6 +1425,7 @@ theorem dataRemoveFS_wp [go.BasicIntoValInj] (hspec : EtcdGrove.removeBackendDur
   · iframe Hb Hk
   subst hph
   ihave Hb := dataBodyU_first0 c img g d0 γk0 $$ [Hb]
+  · iframe Hb Hpin
   icases dataBodyU_first_spine c img g d0 J0 i0 $$ [Hb Hv] with ⟨Hb, Hv⟩
   · iframe Hb Hv
   icases dataLeftU_entry c img g d0 js hs $$ [Hb Hx] with ⟨%hen, ⟨%jd', %hjd', #Hsp'⟩, Hb, Hx⟩
@@ -1568,6 +1574,7 @@ theorem dataRemoveFxPin_wp [go.BasicIntoValInj] (hspec : EtcdGrove.removeBackend
   · iframe Hb Hk
   subst hph
   ihave Hb := dataBodyU_first0 c img g d0 γk $$ [Hb]
+  · iframe Hb Hpin
   icases dataFirstU_made c img g d0 x J0 i0 γk $$ [Hb Hdr Hv] with ⟨%hmade, Hb, Hdr, Hv⟩
   · iframe Hb Hdr Hv Hpin
   obtain ⟨jm, cm, J, h, hx⟩ := hmade
