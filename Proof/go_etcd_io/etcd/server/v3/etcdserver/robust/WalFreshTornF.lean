@@ -176,10 +176,20 @@ theorem tornLawF_holds
       subst e
       have e : walValidSnaps (d.H.map WalOpG.toM ++ os) d.cut = [(W64 0, W64 0)] := by
         rw [hH, hcut]
-        apply walValidSnaps_noSnap
-        intro o ho
-        simp only [List.map_nil, List.nil_append] at ho
-        exact tornOp_noSnap hH0 (hos.2 o ho).2
+        simp only [List.map_nil, List.nil_append]
+        by_cases hs : ∃ (k0 : Nat) (m : SnapshotMetadataM) (al : Bool), H1[k0]? = some (WalOpG.snap m al)
+        · -- (#92 D22, local form) a lone snapshot record: every torn op is it or a `Save` below its index
+          obtain ⟨k0, m, al, h0⟩ := hs
+          refine walValidSnaps_lone os m (hH0 k0 m al h0).2.1 (fun o ho m' al' he => ?_) (fun o ho h es he => ?_)
+          · exact (tornOp_lone hH0 h0 (hos.2 o (by simpa using ho)).2).1 m' al' he
+          · exact (tornOp_lone hH0 h0 (hos.2 o (by simpa using ho)).2).2 h es he
+        · have hns : walNoSnapH H1 := by
+            intro o ho m al he
+            obtain ⟨k, hk⟩ := List.mem_iff_getElem?.1 ho
+            exact hs ⟨k, m, al, he ▸ hk⟩
+          apply walValidSnaps_noSnap
+          intro o ho
+          exact tornOp_noSnap hns (hos.2 o (by simpa using ho)).2
       rw [← e]
       iexact Hs
   ipureintro

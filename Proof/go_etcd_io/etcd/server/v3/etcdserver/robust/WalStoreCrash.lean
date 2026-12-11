@@ -373,11 +373,11 @@ theorem walFilesK_nil_crash_pre (a : WalA GF) (W' : WalFs.WalGS GF) (md : WalMet
     (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashWal a.W W') ∗
       (∃ (i : Nat) (σ : StorContents) (id cid : w64), walFilesK a id cid i σ [] false ∗ ⌜md = walMetaEnc id cid⌝) ∗
       (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-       iprop(∃ H0, WalFs.walPreH a.dir H0 ∗ ⌜walNoSnapH H0⌝)) ⊢
+       iprop(∃ H0, WalFs.walPreH a.dir H0 ∗ ⌜snapLone H0⌝)) ⊢
       (∃ (i : Nat) (σ : StorContents) (id cid : w64), walFilesK { a with W := W' } id cid i σ [] false ∗
         ⌜md = walMetaEnc id cid⌝) ∗
       (letI := a.ext; letI := a.semOk; letI := a.has; letI := W'
-       iprop(∃ H0, WalFs.walPreH a.dir H0 ∗ ⌜walNoSnapH H0⌝)) := by
+       iprop(∃ H0, WalFs.walPreH a.dir H0 ∗ ⌜snapLone H0⌝)) := by
   letI := a.ext; letI := a.semOk; letI := a.has
   iintro ⟨Hcs, ⟨%i, %σ, %id, %cid, Hk, %hmd⟩, ⟨%H0, #Hp0, %hH0⟩⟩
   iunfold walFilesK at Hk
@@ -403,8 +403,8 @@ theorem walFilesK_nil_crash_pre (a : WalA GF) (W' : WalFs.WalGS GF) (md : WalMet
   icases Ho with (%he | #Hold)
   · ipureintro
     rcases he with rfl | rfl
-    · rw [hdH]; exact walNoSnapH_nil
-    · exact walNoSnapH_nil
+    · rw [hdH]; exact snapLone_nil
+    · exact snapLone_nil
   · icases WalFs.walPreH_agree (W := a.W) a.dir H1 H0 $$ Hold Hp0 with %e
     ipureintro; rw [e]; exact hH0
 
@@ -427,7 +427,7 @@ theorem walHistH_preH_crash (h : WalH GF) (W' : WalFs.WalGS GF) (Hs : WalHist) :
     WalFs.walCrashWal h.W W' ∗ walHistH h Hs true ⊢
       WalFs.walCrashWal h.W W' ∗ walHistH h Hs true ∗
         ∃ H1, WalFs.walPreH (W := W') h.dir H1 ∗
-          (⌜(∀ o ∈ Hs, ∀ m al, o ≠ WalOpG.snap m al) → walNoSnapH H1⌝ ∨ WalFs.walPreH (W := h.W) h.dir H1) := by
+          (⌜snapLone Hs → snapLone H1⌝ ∨ WalFs.walPreH (W := h.W) h.dir H1) := by
   letI := h.ext; letI := h.semOk; letI := h.has
   unfold walHistH
   iintro ⟨Hcs, ⟨%d, Hd, Ha, #Hn, %hf⟩⟩
@@ -443,8 +443,8 @@ theorem walHistH_preH_crash (h : WalH GF) (W' : WalFs.WalGS GF) (Hs : WalHist) :
   · ileft; ipureintro
     intro hs
     rcases he with rfl | rfl
-    · exact walNoSnapH_of_srv (by rw [hf.2.2.2.1]; exact hs)
-    · exact walNoSnapH_nil
+    · exact snapLone_of_srv (by rw [hf.2.2.2.1]; exact hs)
+    · exact snapLone_nil
   · iright; iexact Hold
 
 /-- (Area D) `walFilesK_nil_crash` as `walRepC`'s `[]` arm at the new generation. -/

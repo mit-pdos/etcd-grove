@@ -1341,7 +1341,7 @@ abbrev wal.ValidSnapshotEntries.tornLawF.law : Prop :=
     (H0 : List (WalOpG WalEnt)),
   a.dir = srvWalDirOf dd → WalFs.InArea a.r a.dir go!"wal" → cleanAbsPath a.r → Fs.PathFits a.dir →
   (↑Nk : CoPset) ⊆ WalFs.walAuMask →
-  walRowUnl RowsT a iw (fun d => walFilesFactsC id cid σ [] d ∧ d.cut = 0) o → walNoSnapH H0 →
+  walRowUnl RowsT a iw (fun d => walFilesFactsC id cid σ [] d ∧ d.cut = 0) o → snapLone H0 →
   (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
       walFilesH a ∗ Wt o ∗ srvFilesLent Nk Wt RowsT RowsP ∗ walAreaHeld a qp ∗ WalFs.walPreH a.dir H0 }}
