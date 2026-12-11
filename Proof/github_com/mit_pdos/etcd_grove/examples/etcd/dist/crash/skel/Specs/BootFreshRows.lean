@@ -126,8 +126,8 @@ abbrev bootstrap.specFresh (R : ImgR GF) (L : GooseLocalGS GF) : Prop :=
           (bv : bootstrappedRaft) (bkl h ss be : Loc),
         b ↦ bs ∗ bs.storage' ↦ sto ∗ sto.wal' ↦ bw ∗ bs.cluster' ↦ bc ∗ bs.raft' ↦ bv ∗
         ⌜sto.backend' = bkl ∧ bootWalRecF cfg bw h ∧ bs.ss' = ss⌝ ∗ transport.peerRtOk bs.prt' ∗
-        bootRaftRows cfg U γ bv ∗ bootClusterRows cfg U bc ∗ clusterBeOn bc.cl' be ∗ (R.FD L).finU γd bkl be ∗
-        (R.FD L).isDataStoreU γd ∗ (R.FD L).backendU γd bkl ∗ (R.FD L).snapU γd ss ∗
+        bootRaftRows cfg U γ bv ∗ bootClusterRows cfg U bc ∗ clusterBeOn bc.cl' be ∗ (R.FD L).finU γd bkl be Lk Ir ∗
+        (R.FD L).isDataStoreO γd ∗ (R.FD L).backendU γd bkl Lk Ir ∗ (R.FD L).snapU γd ss ∗
         snap.isSnapshotter ss (config.snapDirOf cfg.DataDir') ∗
         (R.FW L).walHandleU γw h ∗
         walAbsU γw (1 : Qp).half
