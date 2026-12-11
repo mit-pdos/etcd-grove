@@ -158,7 +158,8 @@ drops history the bytes do not keep. The server fold's step factors through this
 representative, `img_kvImg` says K1's `img` is the projection of the fold over raft entries (`foldLE`, masked at the
 claim), `kvImg_sessions_zero` is B4, `skelPR ch s0 Conf Md confAt` the `Params` (≈ = Eq by `Params.ofEq`). Axioms:
 `propext`, `Classical.choice`, `Quot.sound` only. `PendingE` names E's pending items (Compact(0), `minLeaseTTL`),
-assumed nowhere. Left: `foldLE` ↔ `kvFold γk A` (EntryModel, `claimMask`; `kvRaftOfOn_ops`), `Conf`/`confAt`, and
+assumed nowhere. Bridge (done): `img_kvFold`, K1's `img` of the server's log (`A.map toLE`) is
+`kvImgOf (kvFold γk A) (crevOf γk A) (kvClaim γk A)` at `γk.c0 = 0` and positive indices. Left: `Conf`/`confAt`, and
 rewiring the skeleton from `skelP` to `skelPR` (`dataOf` reading the buckets: B8/K2).
 
 ## Scope assumptions of the theorem that B1 inherits (named; carry to E)
