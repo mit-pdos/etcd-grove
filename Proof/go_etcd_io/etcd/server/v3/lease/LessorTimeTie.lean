@@ -359,6 +359,53 @@ theorem renew_ok {h1 : List XEntry} {y : XEntry} {ε : Nat} {a : w64 × Nat} {m 
     have hp' := promotedIn_of_snoc h1 (renewEntry ε y a m t) (fun h => by cases h) hne hp
     exact floorOk_of_le (epochFloor_last hf hp' hl) hyt.symm hle
 
+/-- (#90 pg48, S8b) The floor holds of an entry whose deadline is past a floored one's by at least the TTLs'
+difference, from the same anchor. -/
+theorem floorOk_of_shift {τs : Rat} {D : Int} {x y : XEntry} {m : Int} (hy : floorOk τs D y)
+    (hyE : entryOk y) (hE : Clock.reachBound y.a m ≤ x.E) (hmt : y.m + (x.t - y.t) * 1000000000 ≤ m) :
+    floorOk τs D x := by
+  unfold floorOk at hy ⊢
+  unfold entryOk Clock.reachBound at hyE
+  unfold Clock.reachBound at hE
+  generalize (1000000000 : Int) = K at hy hmt ⊢
+  rw [Int.sub_mul] at hmt
+  have hi : D + x.t * K + (y.m - sint.Z y.a.1) ≤ (D + y.t * K) + (m - sint.Z y.a.1) := by
+    omega
+  have hr : ((D + x.t * K + (y.m - sint.Z y.a.1) : Int) : Rat) ≤
+      ((D + y.t * K + (m - sint.Z y.a.1) : Int) : Rat) := by exact_mod_cast hi
+  push_cast at hr hy hyE hE ⊢
+  unfold Clock.rho at *
+  grind
+
+/-- (#90 pg48, S8b) **`Renew`'s entry over a kept record without a monotonic reading** (`renew_ok` without the
+TTL's equality): the deadline `m` at least the last entry `y`'s, past it by the TTLs' difference, keeps the floor
+(`floorOk_of_shift`). -/
+theorem renewKeep_ok {h1 : List XEntry} {y : XEntry} {ε : Nat} {a : w64 × Nat} {m t : Int}
+    (hy : h1.getLast? = some y) (hyep : y.ep = ε) (hyE : entryOk y) (hm : y.m ≤ m)
+    (hmt : y.m + (t - y.t) * 1000000000 ≤ m) :
+    entryOk (renewEntry ε y a m t) ∧
+      ((renewEntry ε y a m t).kind ≠ .grant → ∀ z, lastInEpoch h1 (renewEntry ε y a m t).ep = some z →
+        z.E ≤ (renewEntry ε y a m t).E) ∧
+      ∀ (τs : Rat) (D : Int), epochFloor h1 (renewEntry ε y a m t).ep τs D →
+        epochFloor (h1 ++ [renewEntry ε y a m t]) (renewEntry ε y a m t).ep τs D := by
+  have hl : lastInEpoch h1 ε = some y := by rw [← hyep]; exact lastInEpoch_of_getLast hy
+  have hge : Clock.reachBound y.a m ≤ (renewEntry ε y a m t).E := keepAnchor_ge_old y.a a m
+  have hle : y.E ≤ (renewEntry ε y a m t).E := by
+    have h1' := reachBound_mono y.a hm
+    unfold entryOk at hyE
+    rw [hyE]; grind
+  refine ⟨rfl, fun _ z hz => ?_, fun τs D hf => ?_⟩
+  · have hz' : lastInEpoch h1 ε = some z := hz
+    rw [hl] at hz'
+    cases hz'
+    exact hle
+  · apply epochFloor_snoc h1 _ _ τs D hf
+    intro _ hp
+    have hne : segIn h1 ε ≠ [] := by
+      intro he; have := lastInEpoch_mem_segIn hl; rw [he] at this; cases this
+    have hp' := promotedIn_of_snoc h1 (renewEntry ε y a m t) (fun h => by cases h) hne hp
+    exact floorOk_of_shift (epochFloor_last hf hp' hl) hyE hge hmt
+
 /-- **The last reading of a chain satisfies its condition.** -/
 theorem clockChain_last {R : Option (w64 × Nat) → ClockRead → Prop} :
     ∀ {p : Option (w64 × Nat)} {l : List ClockRead} {x : ClockRead},
@@ -1757,6 +1804,128 @@ theorem lessorTimeMuT_renewMint (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (
   iframe Htok
   ipureintro
   exact ⟨hx.2.2.2.2.2, hp⟩
+
+/-- (#90 pg48, S8b) **`Renew`'s append over a kept record without a monotonic reading, with its mint**: under S3, a
+frozen record `v` without a monotonic reading that `refreshKeepLater` kept (the refresh not `After` it) stays, and the
+history gets a `.renew` entry anyway, at a deadline past the last entry's (unreachable, `≥ 2^62`, as the tie's no-mono
+arm asks) by the TTL and the TTLs' difference: it grows over the last entry and keeps the floor (`renewKeep_ok`), and
+promises every send time before the refresh's reading `a` (`renewMint`). The record, the expiry map and the epoch's
+start are untouched; the append lifts the freeze. -/
+theorem lessorTimeMuT_renewKeepMint (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id : w64) (l : Loc) (tw : w64)
+    (v : w64 × w64) (a : Clock.ClockAnchor) (E : CoPset) (hE : ↑lessorTimeN ⊆ E)
+    (hMl : M.lookup id = some l) (hdc : dc ≠ chan.nil) (hS : xS3) (hv : ¬ xvMono v)
+    (ht0 : 0 ≤ sint.Z tw) (c : Nat) :
+    lessorRdInv (GF := GF) γl ∗ lessorTimeMuF γl M dc id ∗ xexpFrag γl id 1 v ∗ lsF go!"ttl" l ↦□ tw ∗
+      leaseAnchor (some a) ∗ epochLb γl c ⊢
+      |={E}=> lessorTimeMuT γl M dc 1 ∗ xexpFrag γl id 1 v ∗
+        ∃ (ε n : Nat) (x : XEntry), renewTok γl id ε n x ∗ ⌜c ≤ ε ∧ x.t = sint.Z tw ∧
+          (xS3 → ∀ τ0 : Rat, τ0 ≤ (a.τ : Rat) →
+            τ0 + ((sint.Z tw * 1000000000 : Int) : Rat) / (1 + Clock.rho) ≤ x.E)⌝ := by
+  iintro ⟨#Hri, Hmu, Hx, #Htw, #Han, #Hc⟩
+  icases (leaseAnchor_xAnchor (GF := GF) a) $$ Han with ⟨#Hax, #Hsa⟩
+  ihave %Hmo := xAnchor_mono_lt (GF := GF) (a.mono, a.τ) $$ Hax
+  iunfold lessorTimeMuF at Hmu
+  icases Hmu with ⟨%γt, %ε, %X, %H, %s, %T, #Hp, Hep, HX, %HXM, Hxh, Hhs, %HXH, %HPF, HT, #Hs, Hpt, Hfz, Hes⟩
+  icombine Hs Hsa gives %Es
+  subst Es
+  iunfold xexpFrag at Hx
+  icases Hx with ⟨%γt', #Hp', Hx⟩
+  ihave %E' := lessorPinT_agree γl γt γt' $$ [$Hp $Hp']
+  subst E'
+  iunfold epochLb at Hc
+  icases Hc with ⟨%γt2, #Hp2, #Hclb⟩
+  ihave %E2 := lessorPinT_agree γl γt γt2 $$ [$Hp $Hp2]
+  subst E2
+  ihave %Hcle := monoNatLbOwn_valid $$ Hep Hclb
+  icombine HX Hx gives %Hl
+  have hvF : v ≠ xvForever := HPF.1 hS hdc id v Hl
+  obtain ⟨γh, hid⟩ := Option.isSome_iff_exists.mp (HXH id v Hl hvF)
+  icases (BigSepM.bigSepM_delete
+    (Φ := fun i x => xhistMu (GF := GF) γt.xh
+      (xTieAt (sint.Z a.s) ε (dc ≠ chan.nil) ((T.lookup i).getD 0) (X.lookup i)) i x 1) hid).1 $$ Hhs
+    with ⟨Hb, Hhs⟩
+  iunfold xhistMu at Hb
+  icases Hb with ⟨#He, %h1, Hm, %Htie⟩
+  have Hty := Htie.1 v Hl hS
+  iunfold epochEsMuW at Hes
+  icases Hes with ⟨%Es0, Hes, %HEs0, %HW0, HeeM, #Hst⟩
+  -- `y`: the history's last entry, of `ε`, unreachable (the tie's no-mono arm)
+  obtain ⟨y, hy, hym, hyep⟩ : ∃ y, h1.getLast? = some y ∧ 2 ^ 62 ≤ y.m ∧ y.ep = ε := by
+    rcases Hty with hF | ⟨-, y, hy, hym, hyep⟩ | ⟨hvm, -⟩
+    · exact absurd hF hvF
+    · exact ⟨y, hy, hym, hyep hdc⟩
+    · exact absurd hvm hv
+  obtain ⟨m, hm1, hm2, hm3⟩ : ∃ m : Int, y.m ≤ m ∧ y.m + (sint.Z tw - y.t) * 1000000000 ≤ m ∧
+      y.m + sint.Z tw * 1000000000 ≤ m := by
+    by_cases ht : 0 ≤ y.t
+    · exact ⟨y.m + sint.Z tw * 1000000000, by omega, by omega, by omega⟩
+    · exact ⟨y.m + (sint.Z tw - y.t) * 1000000000, by omega, by omega, by omega⟩
+  imod (xhist_append_core γl γt H id γh h1 (renewEntry ε y (a.mono, a.τ) m (sint.Z tw)) E hE hid (some id)
+      (Or.inr ⟨rfl, fun _ => ⟨y, hy, hyep⟩⟩) Es0 (fun h => by cases h)
+      (fun _ => ⟨y, List.mem_of_getLast? hy, hyep⟩))
+    $$ [$Hri $Hp $Hxh $Hm $Hfz $Hes] with ⟨Hxh, Hm, #Hlb, Hfz, Hes⟩
+  · isplitl []
+    · iintro Hl
+      icases (BigSepL.bigSepL_mem_acc (Φ := fun y => iprop(⌜entryOk y⌝ ∗ xAnchor (GF := GF) y.a ∗
+          xPayload γl id y)) (List.mem_of_getLast? hy)) $$ Hl with ⟨⟨%hyE, #Hya, #Hyp⟩, Hacc⟩
+      ihave Hl := Hacc $$ []
+      · isplitr
+        · ipureintro; exact hyE
+        isplitr
+        · iexact Hya
+        iexact Hyp
+      isplitl [Hl]
+      · iexact Hl
+      isplitr
+      · ihave Hk := xAnchor_keep (GF := GF) y.a (a.mono, a.τ) m $$ [$Hya $Hax]
+        iexact Hk
+      isplitr
+      · rw [xPayload_renew γl id (renewEntry ε y (a.mono, a.τ) m (sint.Z tw)) rfl]; itrivial
+      ipureintro
+      have g := renewKeep_ok (a := (a.mono, a.τ)) (m := m) (t := sint.Z tw) hy hyep hyE hm1 hm2
+      exact ⟨g.1, fun _ _ => g.2.1, fun τs _ D _ => g.2.2 τs D⟩
+    iintro %hf
+    cases hf
+  ihave Hes : epochEsMuW (GF := GF) γt 1 ε (xWallOk X) (xS3 ∧ ¬ leasesNoExpiry ∧ dc ≠ chan.nil) $$ [Hes HeeM]
+  · iunfold epochEsMuW; iexists Es0; iframe Hes HeeM Hst; ipureintro
+    exact ⟨HEs0, HW0⟩
+  ihave #Hlb' : xhistLb (GF := GF) γl id (h1 ++ [renewEntry ε y (a.mono, a.τ) m (sint.Z tw)]) $$ []
+  · iunfold xhistLb; iexists γt, γh; iframe Hp He Hlb
+  ihave Hmint := renewMint (GF := GF) γl id ε (renewEntry ε y (a.mono, a.τ) m (sint.Z tw)) h1 tw
+    (a.mono, a.τ) m ⟨rfl, rfl, rfl, rfl, keepAnchor_ge_new _ _ _⟩
+    (fun hS' => by have := (Hmo hS').2; simp only at this ⊢; omega) $$ Hlb'
+  icases Hmint with ⟨#Htok, %hp⟩
+  imodintro
+  isplitl [Hep HX Hxh Hhs Hm HT Hpt Hfz Hes]
+  · iunfold lessorTimeMuT; iunfold lessorTimeMuX; iexists γt, ε, X, H, a.s, T
+    iframe Hp Hep HX Hxh HT Hs Hpt Hfz Hes
+    isplitr
+    · ipureintro; exact HXM
+    isplitl [Hhs Hm]
+    · iapply (BigSepM.bigSepM_delete
+        (Φ := fun i x => xhistMu (GF := GF) γt.xh
+          (xTieAt (sint.Z a.s) ε (dc ≠ chan.nil) ((T.lookup i).getD 0) (X.lookup i)) i x 1) hid).2
+      iframe Hhs
+      iunfold xhistMu
+      iframe He
+      iexists h1 ++ [renewEntry ε y (a.mono, a.τ) m (sint.Z tw)]
+      isplitl [Hm]
+      · iexact Hm
+      ipureintro
+      refine ⟨fun v' hv' _ => ?_, epochBelow_snoc Htie.2 rfl⟩
+      rw [Hl] at hv'
+      cases hv'
+      exact Or.inr (Or.inl ⟨hv, renewEntry ε y (a.mono, a.τ) m (sint.Z tw), by simp,
+        show (2 : Int) ^ 62 ≤ m by omega, fun _ => rfl⟩)
+    ipureintro
+    exact ⟨HXH, fun hS' hdc' k v' hkv _ => HPF.1 hS' hdc' k v' hkv, HPF.2⟩
+  isplitl [Hx]
+  · iunfold xexpFrag; iexists γt; iframe Hp Hx
+  iexists ε, segIdx (h1 ++ [renewEntry ε y (a.mono, a.τ) m (sint.Z tw)]) ε,
+    renewEntry ε y (a.mono, a.τ) m (sint.Z tw)
+  iframe Htok
+  ipureintro
+  exact ⟨Hcle.2, hp⟩
 
 end iris
 
@@ -3427,6 +3596,51 @@ theorem xClockPast_lbAt [S : ExtSemantics clockExt] [ClockSemOk] [hXl : HasExt c
   ipureintro; exact h
 
 end renewReaders
+
+/-! ### (#90 pg48, S8b) The caller's optional real-time bound against the refresh's reading -/
+
+section realTimeX
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+
+/-- (#90 pg48, S8b) **A reading is at or after the caller's bound** (`realTimeLbX`, `reachedBy`'s optional form, as
+`reachedBy_readAU`): `Renew`'s refresh, read after its caller's send time `τ0`, is at or after it. -/
+theorem realTimeLbX_readAU (oτ0 : Option Nat) (r : w64) :
+    realTimeLbX (GF := GF) oτ0 ⊢ Clock.readAU (GF := GF) r
+      (fun τ' _ => iprop(⌜∀ τ0 : Nat, oτ0 = some τ0 → ((τ0 : Nat) : Rat) ≤ (τ' : Rat)⌝)) := by
+  have hXl : HasExt clockExt := inferInstance
+  cases oτ0 with
+  | none =>
+    iintro -
+    unfold Clock.readAU
+    iintro %sec %nsec %mono %τ' %prev %hist %Hr %Hp %HR %Hh %Hc #Hm Ho
+    imodintro
+    iframe Ho
+    ipureintro
+    intro τ0 h
+    cases h
+  | some τ1 =>
+    iintro #HX
+    unfold Clock.readAU
+    iintro %sec %nsec %mono %τ' %prev %hist %Hr %Hp %HR %Hh %Hc #Hm Ho
+    unfold realTimeLbX reachedBy
+    icases HX with ⟨%S', %hok', %hX', %n, #Hn, %hn⟩
+    have e : S' = _ := hX'.sem_eq.symm.trans hXl.sem_eq
+    subst e
+    ihave ⟨⟨Ho, -⟩, %hle⟩ := persistent_entails_left (realTimeLb_valid (G := hG.goose_globalGS) τ' n) $$ [Ho]
+    · isplitl [Ho]
+      · iexact Ho
+      · iexact Hn
+    imodintro
+    iframe Ho
+    ipureintro
+    intro τ0 h
+    cases h
+    exact Rat.le_trans hn (by exact_mod_cast hle)
+
+end realTimeX
 
 end lease
 end EtcdGrove

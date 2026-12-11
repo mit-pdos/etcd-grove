@@ -36,11 +36,6 @@ def promiseN : Namespace := nroot .@ "lease_promise"
 /-- The promotion records' invariant's namespace. -/
 def promoN : Namespace := nroot .@ "lease_promo"
 
-/-- **A promise**, `τ0 + t·10⁹/(1+ρ)`: a request sent at real time `τ0` or later, answered with TTL `t` seconds
-(`etcd_dist.promiseUntil`'s value, in the lessor mints' form). -/
-def promiseUntilK (τ0 : Rat) (t : w64) : Rat :=
-  τ0 + ((sint.Z t * 1000000000 : Int) : Rat) / (1 + Clock.rho)
-
 section srv
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
