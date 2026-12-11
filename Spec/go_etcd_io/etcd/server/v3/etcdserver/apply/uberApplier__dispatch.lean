@@ -80,7 +80,7 @@ abbrev apply.uberApplier.dispatch.spec : Prop :=
         apply.kvOwn E (o.logAfter log) ∗
         apply.ltHalf E (apply.revokeIds rq v3 o (apply.grantIds rq v3 o T)) ∗
         apply.everOwn E (apply.grantIds rq v3 o U) ∗ apply.revokeOwn E rq ∗
-        (∃ t : w64, ⌜apply.grantTTLOk rq t⌝ ∗ E.RO (apply.revokeRest T rq v3 o
+        (∃ t : w64, ⌜apply.grantTTLOk rq t ∧ apply.grantTTLMt E.mt rq v3 o t⌝ ∗ E.RO (apply.revokeRest T rq v3 o
           (apply.grantRest t rq v3 o (apply.restAfter rq v3 rs)))) ∗
         ⌜apply.grantOutOk c rq v3 T o⌝ ∗
         apply.cPost v3 Pre Post (apply.dispatchNoEff c rq v3 log crev T rs o) ∗

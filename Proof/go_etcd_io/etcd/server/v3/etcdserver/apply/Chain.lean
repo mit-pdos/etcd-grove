@@ -2879,7 +2879,8 @@ resource after it (`grantIds`, `grantRest`, the record's TTL `t` the lessor's, a
 `grantTTLOk`: the lease-expiry plan's S2–S4, Q-S6 (A-ii); review r1 F14), the ids the lessor
 ever had after it (`grantIds` of `U`: the grant's id added exactly when applied), the answer; (strict
 M1) the backend's reader token back (`mPostW`), its `Pre` disjunct (no batch lock: T10 step 2) only
-at a rejection. (Lease stage B, ruling 1 (b)) And `E.LE` back (r47: at the claim `cl`). -/
+at a rejection. (Lease stage B, ruling 1 (b)) And `E.LE` back (r47: at the claim `cl`). (#90 pg56) The record's TTL
+`grantTTL E.mt` of the request at an applied grant (`grantTTLMt`). -/
 def grantPost (E : AEnv GF) (c : Chain) (a : GoInterface) (rq : IRRModel) (g : LeaseGrantModel)
     (log : mvcc.Log) (T : List w64) (rs : RestM) (U : List w64) (cl : w64) (Pre Post : IProp GF) (resp : Loc)
     (err : GoInterface) (o : Outcome) : IProp GF :=
@@ -2889,7 +2890,7 @@ def grantPost (E : AEnv GF) (c : Chain) (a : GoInterface) (rq : IRRModel) (g : L
     ⌜chainStep backendStep c rq log o ∧ ((∃ l ns, o = .applied l ns) ↔ err = GoInterface.nil) ∧
       (err = GoInterface.nil ↔ grantGoes c rq = true ∧ grantIdsOk T g.id g.ttl)⌝ ∗
     ltHalf E (grantIds rq true o T) ∗
-    (∃ t : w64, ⌜grantTTLOk rq t⌝ ∗ E.RO (grantRest t rq true o rs)) ∗
+    (∃ t : w64, ⌜grantTTLOk rq t ∧ grantTTLMt E.mt rq true o t⌝ ∗ E.RO (grantRest t rq true o rs)) ∗
     lease.leaseEver (mvccLeases E.γ) (grantIds rq true o U) ∗
     grantAnswer E rq (interface.mkOk (go.GoType.PointerType etcdserverpb.LeaseGrantResponse.ty) #resp) err ∗ E.LE cl)
 
@@ -3019,7 +3020,7 @@ components with their contracts at the batch lock `E.Pk B` of the current backen
 `E.BkTie`) and the hook `E.f`; (lease stage B, ruling 1 (b), 2026-12-08) and `E.LE`'s lending (`leLend`). -/
 def backendOptsOk (E : AEnv GF) (Ch : KChan GF) (opts : ApplierOptions) : IProp GF :=
   iprop(zapLoggerOk opts.Logger' ∗ isApplyKV opts.KV' E.γ ∗ ⌜opts.KV' = E.kv⌝ ∗ envAus E Ch ∗
-    isApplyLessor opts.Lessor' E.γ E.Pk E.f E.BkTie E.RO E.RW ∗
+    isApplyLessor opts.Lessor' E.γ E.mt E.Pk E.f E.BkTie E.RO E.RW ∗
     isAuthStore opts.AuthStore' E.Pk E.f E.BkTie E.RD E.authMode E.RW ∗
     isAlarmStore opts.AlarmStore' E.Pk E.f E.BkTie E.RW ∗
     isCluster opts.Cluster' E.Pk E.f E.BkTie E.RO E.RW ∗
@@ -3080,7 +3081,7 @@ def authIs (E : AEnv GF) (p : Loc) (inner : GoInterface) : IProp GF :=
     (∃ st : GoInterface, structFieldRef authApplierV3 go!"as" p ↦□ st ∗
       isAuthStore st E.Pk E.f E.BkTie E.RD E.authMode E.RW) ∗
     (∃ le : GoInterface, structFieldRef authApplierV3 go!"lessor" p ↦□ le ∗
-      isApplyLessor le E.γ E.Pk E.f E.BkTie E.RO E.RW) ∗
+      isApplyLessor le E.γ E.mt E.Pk E.f E.BkTie E.RO E.RW) ∗
     sync.isMutex (structFieldRef authApplierV3 go!"mu" p) (authInfoIdle p))
 
 instance authIs_persistent (E : AEnv GF) (p : Loc) (inner : GoInterface) :

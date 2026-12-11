@@ -240,23 +240,25 @@ theorem snap_isApplyLessor [go_etcd_io.etcd.server.v3.storage.backend.Assumption
     (hTTL : lease.Lease.TTL.spec (GF := GF) (hG := hG))
     (hRv : lease.lessor.Revoke.spec (GF := GF) (hG := hG))
     (M : auth.AuthMode) (al ast lp cl : Loc) (d' : mvcc.KBReal) (γ : mvcc.api.MvccName)
-    (W Pk : IProp GF) (g : GoFunc) (hgnn : g ≠ func.nil) (hlp : mvcc.leaseParams d'.P) :
+    (W Pk : IProp GF) (g : GoFunc) (hgnn : g ≠ func.nil) (hlp : mvcc.leaseParams d'.P) {mt : w64} :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       lessorApplyOk lp ∗ lease.lessorCfg lp ∗
+      -- (#90 pg57 (2)) the lessor's minimum TTL
+      lease.lF go!"minLeaseTTL" lp ↦□ mt ∗
       lease.lessorInv lp (mvcc.api.mvccLeases γ) ∗
       backend.isBackend d'.γB d'.P W Pk d'.be ∗ backend.plHookRO d'.γB g ⊢
-    apply.isApplyLessor (lease.lessorIface lp) γ (fun _ => Pk) g (srvBkTie d')
+    apply.isApplyLessor (lease.lessorIface lp) γ mt (fun _ => Pk) g (srvBkTie d')
       (srvRestOwnH M d'.γB cl (srvObjsOn al ast lp cl d'.be))
       (srvRestRWH d'.γB (srvObjsOn al ast lp cl d'.be)) := by
-  iintro ⟨#Hpkg, #Hlbe, #Hlcfg, #Hlinv, #HB, #Hhook⟩
+  iintro ⟨#Hpkg, #Hlbe, #Hlcfg, #Hmtc, #Hlinv, #HB, #Hhook⟩
   ihave #Hlspkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease $$ []
   · iPkgInit
   ihave #Hmvpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc $$ []
   · iPkgInit
-  iapply apply.isApplyLessor_of_lessorInv hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv lp γ
+  iapply apply.isApplyLessor_of_lessorInv hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv lp γ mt
     (fun _ => Pk) g (srvBkTie d') (srvRestOwnH M d'.γB cl (srvObjsOn al ast lp cl d'.be))
     (srvRestRWH d'.γB (srvObjsOn al ast lp cl d'.be))
-  iframe Hmvpkg Hlspkg Hlinv Hlcfg
+  iframe Hmvpkg Hlspkg Hlinv Hlcfg Hmtc
   isplitr
   · -- the revocation's lens, at the tie's backend
     iunfold apply.revokeLens

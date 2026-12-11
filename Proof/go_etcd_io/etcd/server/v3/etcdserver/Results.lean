@@ -900,14 +900,17 @@ backend-auth-split stage). (prove-ps2-newlessor5, 2026-11-21) The last premise, 
 triple, was `isApplyLessor`'s `Lookup` clause, which no proof used and none over the real code can give (the
 code read-locks the lessor's `mu`, which the model bounds by reader slots); the clause is deleted, and the
 premise kept unused so that this statement stays as it was (its conclusion loses exactly the conjunct the
-premise restates). -/
-theorem lessor_apply_contract [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (lp : Loc) (γ : mvcc.api.MvccName) (Pk : mvcc.KBReal → IProp GF)
+premise restates). (#90 pg57 (2), ledger 2026-12-11 pg57) At the lessor's minimum TTL `mt`, its `minLeaseTTL` cell a
+new premise. -/
+theorem lessor_apply_contract [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (lp : Loc) (γ : mvcc.api.MvccName) (mt : w64) (Pk : mvcc.KBReal → IProp GF)
     (f : GoFunc) (BT : mvcc.KBReal → IProp GF) (RO : EtcdGrove.apply.RestM → IProp GF)
     (RW : IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
       EtcdGrove.apply.revokeLens lp BT RO ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗
       lease.lessorInv lp (mvcc.api.mvccLeases γ) ∗ lease.lessorCfg lp ∗
+      -- (#90 pg57 (2)) the lessor's minimum TTL `mt`
+      lease.lF go!"minLeaseTTL" lp ↦□ mt ∗
       □ (∀ B : mvcc.KBReal, BT B -∗ BT B ∗
         lease.lessorBackend lp (Pk B) #f (EtcdGrove.apply.bkWT B) (lease.lessorBeOn lp B.be)
           (EtcdGrove.apply.bkRT B) (backend.rbPart B.γB (· = mvcc.leaseName))) ∗
@@ -919,12 +922,12 @@ theorem lessor_apply_contract [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
         {{ True }} (App (Val (lp @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.lease.lessor.ty
           @!! go!"Lookup")) (Val #id))
         {{ (l : Loc), RET #l; ⌜l = null⌝ ∨ EtcdGrove.apply.leaseIs l id }}) ⊢
-      EtcdGrove.apply.isApplyLessor (lease.lessorIface lp) γ Pk f BT RO RW := by
-  iintro ⟨H1, H2, H3, H4, H5, H6, H7, -⟩
+      EtcdGrove.apply.isApplyLessor (lease.lessorIface lp) γ mt Pk f BT RO RW := by
+  iintro ⟨H1, H2, H3, H4, H5, Hm, H6, H7, -⟩
   iapply (EtcdGrove.apply.isApplyLessor_of_lessorInv lease.lessor.wp_GetLease lease.lessor.wp_Attach
     lease.lessor.wp_Detach lease.lessor.wp_SetRangeDeleter lease.lessor.wp_Lookup
     lease.lessor.wp_Grant lease.lessor.wp_Checkpoint lease.Lease.wp_TTL lease.lessor.wp_Revoke
-    lp γ Pk f BT RO RW) $$ [$H1 $H2 $H3 $H4 $H5 $H6 $H7]
+    lp γ mt Pk f BT RO RW) $$ [$H1 $H2 $H3 $H4 $H5 $Hm $H6 $H7]
 
 /-- **The auth store's admin side as model steps, of the real store** (the auth plan's S4, its
 apply part, 2026-10-24; `apply/AuthSteps.lean`): the store at `st` (`auth.authInv st R M`) has

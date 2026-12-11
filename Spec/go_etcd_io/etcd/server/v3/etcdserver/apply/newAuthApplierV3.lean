@@ -38,10 +38,10 @@ abbrev apply.newAuthApplierV3.spec : Prop :=
       -- (the auth plan's E3k) its store and lessor, read-only, and its structure (`authIs`)
       structFieldRef authApplierV3 go!"as" p ↦□ st ∗ structFieldRef authApplierV3 go!"lessor" p ↦□ le ∗
       □ (∀ E : AEnv GF,
-        apply.isAuthStore st E.Pk E.f E.BkTie E.RD E.authMode E.RW -∗ apply.isApplyLessor le E.γ E.Pk E.f E.BkTie E.RO E.RW -∗
+        apply.isAuthStore st E.Pk E.f E.BkTie E.RD E.authMode E.RW -∗ apply.isApplyLessor le E.γ E.mt E.Pk E.f E.BkTie E.RO E.RW -∗
         apply.authIs E p base) ∗
       □ (∀ (E : AEnv GF) (Ch : apply.KChan GF) (c : apply.Chain),
-        apply.isAuthStore st E.Pk E.f E.BkTie E.RD E.authMode E.RW -∗ apply.isApplyLessor le E.γ E.Pk E.f E.BkTie E.RO E.RW -∗
+        apply.isAuthStore st E.Pk E.f E.BkTie E.RD E.authMode E.RW -∗ apply.isApplyLessor le E.γ E.mt E.Pk E.f E.BkTie E.RO E.RW -∗
         apply.applierSpec E Ch c base -∗
         apply.applierSpec E Ch (.auth E.authOn c) (interface.mkOk (go.GoType.PointerType authApplierV3.ty) #p)) }}
 

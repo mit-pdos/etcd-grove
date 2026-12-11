@@ -965,10 +965,11 @@ def srvLessorEpoch (s : Loc) (γk : KVNames) (γl : GName) (c : w64) : IProp GF 
 /-- (the claim tie's ghost) **The environment's lease-primary resource is the server's** (`srvEnvOk`'s); (lease stage
 B, ruling 1, ledger 2026-12-08) and its lessor-epoch resource (`E.LE`, in `apply.claimHalf`) the server's
 `srvLessorEpoch` at the store's lessor name; (S5c of the promise ghost, ledger 2026-12-10 pg19) and its claim evidence
-(`E.LPEv`, in `apply.lpOk`) the server's `srvLPEv`. A triple, so that a literal environment proves it by `rfl`. -/
+(`E.LPEv`, in `apply.lpOk`) the server's `srvLPEv`; (#90 pg57 (3), ledger 2026-12-11 pg57) and its lessor's minimum
+TTL (`E.mt`, `isApplyLessor`'s) the cluster's `γk.lt.mt`. A tuple, so that a literal environment proves it by `rfl`. -/
 def srvLpFix (s : Loc) (γk : KVNames) (E : apply.AEnv GF) : Prop :=
-  (E.LR, E.LE, E.LPEv) =
-    (srvLR s γk E.γcl E.γbe E.γlv E.lg, srvLessorEpoch s γk (mvcc.api.mvccLeases E.γ), srvLPEv γk E.lg)
+  (E.LR, E.LE, E.LPEv, E.mt) =
+    (srvLR s γk E.γcl E.γbe E.γlv E.lg, srvLessorEpoch s γk (mvcc.api.mvccLeases E.γ), srvLPEv γk E.lg, γk.lt.mt)
 
 /-- `srvLessorEpoch` from the lessor field, the lessor's invariant and its epoch half, at a claim `c` at least the
 epoch; (S5c, ledger 2026-12-10 pg19) in a revocable deployment with the epoch ended (`NewLessor`'s at `0`) and the
@@ -1033,7 +1034,12 @@ theorem srvLpFix.le {s : Loc} {γk : KVNames} {E : apply.AEnv GF} (h : srvLpFix 
 /-- (S5c of the promise ghost, ledger 2026-12-10 pg19) A server environment's claim evidence is the server's. -/
 theorem srvLpFix.lpev {s : Loc} {γk : KVNames} {E : apply.AEnv GF} (h : srvLpFix s γk E) :
     E.LPEv = srvLPEv γk E.lg :=
-  (Prod.mk.inj (Prod.mk.inj h).2).2
+  (Prod.mk.inj (Prod.mk.inj (Prod.mk.inj h).2).2).1
+
+/-- (#90 pg57 (3)) A server environment's lessor minimum TTL is the cluster's. -/
+theorem srvLpFix.mt {s : Loc} {γk : KVNames} {E : apply.AEnv GF} (h : srvLpFix s γk E) :
+    E.mt = γk.lt.mt :=
+  (Prod.mk.inj (Prod.mk.inj (Prod.mk.inj h).2).2).2
 
 /-- (Ruling 1 (b)) **A server environment's `E.LE` lends its half** (`apply.leLend`, `backendOptsOk`'s). -/
 theorem srvLpFix.leLend {s : Loc} {γk : KVNames} {E : apply.AEnv GF} (h : srvLpFix s γk E) : ⊢ apply.leLend (GF := GF) E := by

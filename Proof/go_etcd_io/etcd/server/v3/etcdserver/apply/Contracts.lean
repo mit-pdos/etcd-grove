@@ -438,8 +438,10 @@ lease's read-only `ttl` field `t`, the TTL of its record, at least the requested
 (`lease.grantTTL_ge`). (S2–S4, Q-S8) And the lease's request `ttl` (`lease.leaseReqIs`), as
 `lease.lessor.Grant.spec`. (Lease stage B, #90 ruling 1 (b), ledger 2026-12-08) And, as `lease.lessor.Grant.spec`,
 the apply thread's half of the lessor's epoch `ε` (given back) and the grant's payload `Wg` (or the epoch ended);
-(#90 pg54, 5e text 1b) the payload only for a grant that succeeds (`grantIdsOk`, `lease.lessor.Grant.spec`'s guard). -/
-def isApplyLessor (le : GoInterface) (γ : MvccName) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc)
+(#90 pg54, 5e text 1b) the payload only for a grant that succeeds (`grantIdsOk`, `lease.lessor.Grant.spec`'s guard).
+(#90 pg57 (1), ledger 2026-12-11 pg57) At the lessor's minimum TTL `mt` (its `minLeaseTTL` cell, the cluster's at the
+server, `srvLpFix`): the new lease's TTL `t` is `lease.grantTTL mt ttl` (`lessor.go:311,320-321`). -/
+def isApplyLessor (le : GoInterface) (γ : MvccName) (mt : w64) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc)
     (BT : mvcc.KBReal → IProp GF) (RO : RestM → IProp GF) (RW : IProp GF) : IProp GF :=
   iprop(txn.isTxnLessor le (mvccLeases γ) ∗ ∃ li : GoInterfaceOk, ⌜le = GoInterface.ok li⌝ ∗
     □ (∀ (id ttl : w64) (L : List w64) (I : GMap go_etcd_io.etcd.server.v3.lease.LeaseItem w64)
@@ -465,7 +467,8 @@ def isApplyLessor (le : GoInterface) (γ : MvccName) (Pk : mvcc.KBReal → IProp
               leaseTTLIs l id ∗ lease.leaseLiveFrom (mvccLeases γ) 0 id l ∗
               lease.leaseEver (mvccLeases γ) (U ++ [id]) ∗ lease.leaseReqIs (mvccLeases γ) id ttl ∗
               ∃ t : w64, lease.lsF go!"ttl" l ↦□ t ∗
-              ⌜sint.Z ttl ≤ sint.Z t ∧ sint.Z t ≤ maxLeaseTTL⌝ ∗ RO (restGrantT id t rs))) }}) ∗
+              ⌜sint.Z ttl ≤ sint.Z t ∧ sint.Z t ≤ maxLeaseTTL ∧ t = lease.grantTTL mt ttl⌝ ∗
+              RO (restGrantT id t rs))) }}) ∗
     -- `Revoke` (the lease-revoke plan, 2026-10-31; until then vacuous, D14h)
     revokeClause li γ Pk f BT RO ∗
     □ (∀ (id rem : w64) (B : mvcc.KBReal) (Pre Q Post : IProp GF),
@@ -478,26 +481,26 @@ instance revokeClause_persistent (le : GoInterfaceOk) (γ : MvccName) (Pk : mvcc
     Persistent (revokeClause le γ Pk f BT RO) := by
   unfold revokeClause; infer_instance
 
-instance isApplyLessor_persistent (le : GoInterface) (γ : MvccName) (Pk : mvcc.KBReal → IProp GF)
+instance isApplyLessor_persistent (le : GoInterface) (γ : MvccName) (mt : w64) (Pk : mvcc.KBReal → IProp GF)
     (f : GoFunc) (BT : mvcc.KBReal → IProp GF) (RO : RestM → IProp GF) (RW : IProp GF) :
-    Persistent (isApplyLessor le γ Pk f BT RO RW) := by
+    Persistent (isApplyLessor le γ mt Pk f BT RO RW) := by
   unfold isApplyLessor; infer_instance
 
 /-- The lessor's contract at some rest resource (what the permission checks take: they call only
-`Lookup`, through `isTxnLessor`'s clause). -/
+`Lookup`, through `isTxnLessor`'s clause; #90 pg57 (1): at some minimum TTL too). -/
 def isApplyLessorAny (le : GoInterface) (γ : MvccName) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc)
     (BT : mvcc.KBReal → IProp GF) (RW : IProp GF) : IProp GF :=
-  iprop(∃ RO : RestM → IProp GF, isApplyLessor le γ Pk f BT RO RW)
+  iprop(∃ (mt : w64) (RO : RestM → IProp GF), isApplyLessor le γ mt Pk f BT RO RW)
 
 instance isApplyLessorAny_persistent (le : GoInterface) (γ : MvccName) (Pk : mvcc.KBReal → IProp GF)
     (f : GoFunc) (BT : mvcc.KBReal → IProp GF) (RW : IProp GF) :
     Persistent (isApplyLessorAny le γ Pk f BT RW) := by
   unfold isApplyLessorAny; infer_instance
 
-theorem isApplyLessorAny_of (le : GoInterface) (γ : MvccName) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc)
-    (BT : mvcc.KBReal → IProp GF) (RO : RestM → IProp GF) (RW : IProp GF) :
-    isApplyLessor (GF := GF) le γ Pk f BT RO RW ⊢ isApplyLessorAny le γ Pk f BT RW := by
-  unfold isApplyLessorAny; iintro H; iexists RO; iexact H
+theorem isApplyLessorAny_of (le : GoInterface) (γ : MvccName) (mt : w64) (Pk : mvcc.KBReal → IProp GF)
+    (f : GoFunc) (BT : mvcc.KBReal → IProp GF) (RO : RestM → IProp GF) (RW : IProp GF) :
+    isApplyLessor (GF := GF) le γ mt Pk f BT RO RW ⊢ isApplyLessorAny le γ Pk f BT RW := by
+  unfold isApplyLessorAny; iintro H; iexists mt, RO; iexact H
 
 /-- **The lease owner's view, when the checking thread has it** (the lease-keys plan): `some (L,
 I)` on the apply thread, which lends the transaction walk (`checkTxnPermission`) its owner's

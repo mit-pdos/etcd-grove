@@ -102,13 +102,15 @@ theorem snap_backendOptsOk {γL : GName}
       □ mvcc.api.isMvcc E.kv E.γ ∗ apply.envAus E Ch ∗
       alarmApplyOk al ∗ authApplyOkM E.authMode ast E.RD ∗ lessorApplyOk lp ∗ clusterApplyOk cl ∗
       lease.lessorCfg lp ∗ (∃ n : Loc, membership.rcVersionChangedAddr cl ↦□ n) ∗
-      lease.lessorInv lp (mvcc.api.mvccLeases E.γ) ⊢
+      lease.lessorInv lp (mvcc.api.mvccLeases E.γ) ∗
+      -- (#90 pg57 (3)) the lessor's minimum TTL, the cluster's
+      lease.lF go!"minLeaseTTL" lp ↦□ ρ.kv.lt.mt ⊢
     apply.backendOptsOk (snapE E (snapγ γ π0 γB) (metaTMR γr.raft.raft.cl (futPhys π0 γB) γB P) ci d' g γB al ast lp cl d'.be γL) Ch
       opts' := by
   subst hγB
   obtain ⟨Hu1, Hu2, Hu3, Hu4, Hu5, Hu6, Hu7, Hu8, Hu9⟩ := hopts
   iintro ⟨#Hpkg, #HS, #Hlg, #HCI, #HB, #Hhook, #HisM, #Haus, #HalA, #HauA, #HleA, #HclA, #Hlcfg,
-    #Hvcn, #Hlinv⟩
+    #Hvcn, #Hlinv, #Hmtc⟩
   iunfold apply.backendOptsOk
   simp only [snapE_kv, snapE_γ, snapE_Pk, snapE_f, snapE_BkTie, snapE_RD, snapE_authMode, snapE_FS,
     snapE_ciC, snapE_RO, snapE_RW]
@@ -125,9 +127,10 @@ theorem snap_backendOptsOk {γL : GName}
     iunfold apply.envAus at Haus
     iexact Haus
   isplitr
-  · iapply snap_isApplyLessor hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv _ al ast lp cl d' E.γ W _ g
+  · rw [srvLpFix.mt hfix]
+    iapply snap_isApplyLessor hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv _ al ast lp cl d' E.γ W _ g
       hgnn hlp
-    iframe Hpkg HleA Hlcfg Hlinv HB Hhook
+    iframe Hpkg HleA Hlcfg Hmtc Hlinv HB Hhook
   isplitr
   · iapply snap_isAuthStore E.authMode al ast lp cl E.RD d' W _ g hgnn
     iframe HauA HB Hhook
