@@ -297,7 +297,7 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
         subst HSS
         iunfold rnBootWal at Hwal
         icases Hwal with ⟨Hwr, %Hvw, #Hwc, #Hwl0, #Hwd⟩
-        imod hRestartAlloc γr cv.ID' x sdK hw σ S' _ Hvw $$ Hwr Hwc Hwd Hwl0 Hrst
+        imod hRestartAlloc γr cv.ID' x sdK hw σ S' _ Hvw (fun _ => Hboot) $$ Hwr Hwc Hwd Hwl0 Hrst
           with ⟨%νk, %Hνk, #Hdur, Hwv, Hwst, Hwap, #Hwlb⟩
         imodintro
         (try wp_auto)
