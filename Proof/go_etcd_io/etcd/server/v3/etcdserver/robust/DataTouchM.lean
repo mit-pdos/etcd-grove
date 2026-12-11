@@ -726,7 +726,7 @@ theorem dataDbFirstF_carry (w : Bool) (c : DataN) (g : DataG) (blank : Bool) (jd
   iintro ⟨%x, %hp, Hk, Hr⟩
   iexists x
   iframe Hk Hr
-  ipureintro; exact ⟨hW x hp.1, hp.2⟩
+  ipureintro; exact hW x hp
 
 /-- (window) The data directory's claims changed alone. -/
 theorem dataDbFirstF_cd (w : Bool) (c : DataN) (g : DataG) (blank : Bool) (jd : Ino) (cd cd' : DirCl)

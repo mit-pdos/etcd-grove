@@ -1,0 +1,186 @@
+/- Lean-first (no Rocq counterpart).
+**PROTOTYPE (issue #92, M2 scaffolding, not for landing).** hSS under route (A) (hss-design.md, the lead's (c),
+2026-12-11): the data store's lend of `bootstrapSnapshot`'s `.lent` mode, the `snap` level of `DataTouchM`'s
+`member` level. Part 1: the pure carries of a split of `member`'s claims (`DirCl.Same` at `jm`). Part 2: the store
+opened with a closing that may move the window flag (`dataFirst_openW`); the prep splitting `member`'s claims at `snap`
+(`dataPrepS`).
+-/
+module
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.DataTouchM
+
+@[expose] public section
+set_option linter.unusedSectionVars false
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace Robust
+
+open Iris Iris.BI Iris.ProofMode Fs backend
+
+section pure
+variable [GooseExts]
+
+theorem hK_cmS {jm : Ino} {n : Nat} {cd cm cm' : DirCl} {ss : Option (Ino × NamesH)} {K : Nat → Prop}
+    (hS : DirCl.Same jm n cm cm')
+    (hK : ∀ c ∈ dataHs cd (some (jm, cm', ss)), ∀ y e E, (y, e, E) ∈ c.ents → y < n → K y) :
+    ∀ c ∈ dataHs cd (some (jm, cm, ss)), ∀ y e E, (y, e, E) ∈ c.ents → y < n → K y := by
+  intro c hc y e E hy hyn
+  rcases dataHs_mem_cmT cd cm cm' jm ss c hc with h | h
+  · exact hS.2 K (fun c' hc' => hK c' (dataHs_cm_memT cd cm' jm ss c' hc')) c h y e E hy hyn
+  · exact hK c h y e E hy hyn
+
+/-- `dataLeftHA` for `member`'s claims changed to the same. -/
+theorem dataLeftHA_cmS {jd jm : Ino} {n : Nat} {cd cm cm' : DirCl} {ss : Option (Ino × NamesH)} {blank : Bool}
+    (hS : DirCl.Same jm n cm cm') (H : dataLeftHA jd cd (some (jm, cm, ss)) n blank) :
+    dataLeftHA jd cd (some (jm, cm', ss)) n blank := by
+  intro K hK
+  obtain ⟨h1, h2, h3⟩ := H K (hK_cmS hS hK)
+  have hv : cm'.val jm K = cm.val jm K := funext (hS.1 K)
+  refine ⟨h1, h2, ?_⟩
+  rcases h3 with h3 | ⟨jm0, cm0, ss0, he, hm, h4, h5, h6⟩
+  · exact .inl h3
+  simp only [Option.some.injEq, Prod.mk.injEq] at he
+  obtain ⟨rfl, rfl, rfl⟩ := he
+  refine .inr ⟨jm, cm', ss, rfl, hm, ?_, ?_, ?_⟩
+  · rw [hv]; exact h4
+  · rw [hv]; exact h5
+  · rw [hv]; exact h6
+
+/-- `dataGoneTie` for `member`'s claims changed to the same. -/
+theorem dataGoneTie_cmS {jd jm : Ino} {n : Nat} {cd cm cm' : DirCl} {ss : Option (Ino × NamesH)} {d : DataAbs}
+    (hS : DirCl.Same jm n cm cm') (H : dataGoneTie jd cd (some (jm, cm, ss)) n d) :
+    dataGoneTie jd cd (some (jm, cm', ss)) n d := by
+  intro K hK hg
+  refine H K (hK_cmS hS hK) ?_
+  rcases ss with _ | ⟨js, hs⟩
+  · exact True.intro
+  · simp only [dataDbGoneK] at hg ⊢
+    rw [← hS.1 K go!"snap"]
+    exact hg
+
+/-- `dataMsTie` for `member`'s claims changed to the same. -/
+theorem dataMsTie_cmS {jd jm : Ino} {n : Nat} {cd cm cm' : DirCl} {ss : Option (Ino × NamesH)}
+    (hS : DirCl.Same jm n cm cm') (H : dataMsTie jd cd (some (jm, cm, ss))) :
+    dataMsTie jd cd (some (jm, cm', ss)) := by
+  intro jm0 cm0 ss0 he
+  simp only [Option.some.injEq, Prod.mk.injEq] at he
+  obtain ⟨rfl, rfl, rfl⟩ := he
+  obtain ⟨h1, h2⟩ := H jm cm ss rfl
+  exact ⟨h1, fun js hs h => (hS.1 _ _).trans (h2 js hs h)⟩
+
+/-- `dataWinH` for `member`'s claims changed to the same. -/
+theorem dataWinH_cmS {jm : Ino} {n : Nat} {cd cm cm' : DirCl} {ss : Option (Ino × NamesH)}
+    (hS : DirCl.Same jm n cm cm') (H : dataWinH cd (some (jm, cm, ss)) n) :
+    dataWinH cd (some (jm, cm', ss)) n := by
+  intro K hK jm0 cm0 js hs he hsn
+  simp only [Option.some.injEq, Prod.mk.injEq] at he
+  obtain ⟨rfl, rfl, rfl⟩ := he
+  exact H K (hK_cmS hS hK) jm cm js hs rfl (by rw [← hS.1 K go!"snap"]; exact hsn)
+
+/-- `dataWinK` for `member`'s claims changed to the same. -/
+theorem dataWinK_cmS {jd jm : Ino} {n x : Nat} {cd cm cm' : DirCl} {ss : Option (Ino × NamesH)}
+    (hS : DirCl.Same jm n cm cm') (H : dataWinK jd cd (some (jm, cm, ss)) n x) :
+    dataWinK jd cd (some (jm, cm', ss)) n x := by
+  intro K hK jm0 cm0 js hs he hm hsn
+  simp only [Option.some.injEq, Prod.mk.injEq] at he
+  obtain ⟨rfl, rfl, rfl⟩ := he
+  exact H K (hK_cmS hS hK) jm cm js hs rfl hm (by rw [← hS.1 K go!"snap"]; exact hsn)
+
+end pure
+
+section iris
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] [go.BasicIntoValInj]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
+
+/-- **A directory's claims split at the name `x`**: the body's half and code's of any `DirCl` (`dirCl_toMember` at
+any name). -/
+theorem dirCl_toName (R : Roots) (j : Ino) (x : GoString) (cd : DirCl) {E : CoPset} (hE : ↑osShN ⊆ E) :
+    ⊢ osSharedInv R -∗ cd.own (GF := GF) j (1 : Qp).half -∗ cd.own j (1 : Qp).half ={E}=∗ ∃ h1 h2 : NamesH,
+      (DirCl.split x h1 h2).own j (1 : Qp).half ∗
+      osNames j (.only [x]) (DFrac.own (1 : Qp).half) h1 ∗
+      osNames j (.except [x]) (DFrac.own (1 : Qp).half) h2 ∗
+      ⌜∀ n, DirCl.Same j n cd (.split x h1 h2)⌝ := by
+  iintro #Hsi Hb Hc
+  cases cd with
+  | whole h =>
+    ihave Hc := (DirCl.own_whole j _ h).1 $$ Hc
+    imod DirCl.split_half R j x h h hE $$ Hsi Hb Hc with ⟨Hb, H1, H2, %hp⟩
+    imodintro
+    iexists (h.restrict j (.only [x])), (h.restrict j (.except [x]))
+    iframe Hb H1 H2
+    ipureintro; exact hp.2
+  | split y h1 h2 =>
+    by_cases hy : y = x
+    · subst hy
+      icases (DirCl.own_splitT j _ _ h1 h2).1 $$ Hc with ⟨H1, H2⟩
+      imodintro
+      iexists h1, h2
+      iframe Hb H1 H2
+      ipureintro; exact fun n => DirCl.same_refl j n _
+    · icases (DirCl.own_splitT j _ y h1 h2).1 $$ Hc with ⟨H1, H2⟩
+      imod DirCl.merge_half R j y h1 h2 h1 h2 hE $$ Hsi Hb H1 H2 with ⟨%h, Hb, Hc, %hp⟩
+      imod DirCl.split_half R j x h h hE $$ Hsi Hb Hc with ⟨Hb, H1, H2, %hp2⟩
+      imodintro
+      iexists (h.restrict j (.only [x])), (h.restrict j (.except [x]))
+      iframe Hb H1 H2
+      ipureintro
+      exact fun n => DirCl.same_trans (hp.2.2.1 n) (hp2.2 n)
+
+/-- (window) **`dataFirst_open` with a closing at any window flag `w'`**: what moves the row into the window (the
+`mkdir` of `member/snap`) and out of it (the return). -/
+theorem dataFirst_openW (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs)
+    (x : Ino × DirCl × DataSub × backend.Data) :
+    dataBodyAt c cl g d .first ⊢ ghostVar g.γdr (1 : Qp).half x -∗
+      ghostVar g.γdr (1 : Qp).half x ∗ ∃ (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) (Dd : backend.Data)
+        (w : Bool),
+      ⌜dataGoneTie jd cd ms n d ∧ dataLeftHA jd cd ms n blank ∧ dataMsTie jd cd ms ∧ (c.dd, jd) ∈ c.R ∧
+        cleanAbsPath c.dd ∧ c.dd.length < 4096 ∧ (w = true → dataWinH cd ms n)⌝ ∗
+      cd.own jd (1 : Qp).half ∗ dataSubRowF w ms ∗ osCommitLb n ∗
+      ghostVar g.γdr (1 : Qp).half ((jd, cd, ms, Dd) : Ino × DirCl × DataSub × backend.Data) ∗
+      dataDbFirstF w c g blank jd cd ms n Dd ∗ dataSnapsB c g (DataSub.snapMade ms && !w) d ∗
+      (∀ (w' : Bool) (cd' : DirCl) (ms' : DataSub) (n' : Nat),
+        ⌜dataGoneTie jd cd' ms' n' d ∧ dataLeftHA jd cd' ms' n' blank ∧ dataMsTie jd cd' ms' ∧
+          (w' = true → dataWinH cd' ms' n')⌝ -∗
+        cd'.own jd (1 : Qp).half -∗ dataSubRowF w' ms' -∗ osCommitLb n' -∗
+        ghostVar g.γdr (1 : Qp).half ((jd, cd', ms', Dd) : Ino × DirCl × DataSub × backend.Data) -∗
+        dataDbFirstF w' c g blank jd cd' ms' n' Dd -∗ dataSnapsB c g (DataSub.snapMade ms' && !w') d -∗
+        dataBodyAt c cl g d .first) := by
+  simp only [dataBodyAt]
+  iintro (⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %w, %htie, Hfr, Hlife, Hfl, Hdirs, Hdbf, Hsnaps, Hpd⟩ | HL) Hx
+  rotate_left
+  · iexfalso; iapply dataFirstLeft_rowC c cl g d x
+    isplitl [HL]; · iexact HL
+    iexact Hx
+  iframe Hx
+  obtain ⟨hft, hgone, hsn⟩ := htie
+  iunfold dataDirsF at Hdirs
+  icases Hdirs with ⟨%hdirs, Hcd, Hsr, Hcn, Hdr, %hmt⟩
+  obtain ⟨hR, hrw, hcl, hlen, hL, hW⟩ := hdirs
+  iexists blank, jd, cd, ms, n, Dd, w
+  isplitr
+  · ipureintro; exact ⟨hgone, hL, hmt, hR, hcl, hlen, hW⟩
+  iframe Hcd Hsr Hcn Hdr Hdbf Hsnaps
+  iintro %w' %cd' %ms' %n' %hp Hcd Hsr Hcn Hdr Hdbf Hsnaps
+  obtain ⟨hg', hL', hmt', hW'⟩ := hp
+  ileft
+  iexists blank, jd, cd', ms', n', Dd, b, w'
+  isplitr
+  · ipureintro; exact ⟨hft, hg', hsn⟩
+  iframe Hfr Hlife Hfl Hdbf Hsnaps Hpd
+  iunfold dataDirsF
+  isplitr
+  · ipureintro; exact ⟨hR, hrw, hcl, hlen, hL', hW'⟩
+  iframe Hcd Hsr Hcn Hdr
+  ipureintro; exact hmt'
+
+end iris
+
+end Robust
+end EtcdGrove
+end Perennial
+
+end

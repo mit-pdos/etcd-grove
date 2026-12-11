@@ -843,6 +843,43 @@ def dbKeepFSX (x : Nat) (js : Ino) (hs : NamesH) (n : Nat) (blank : Bool) (D : b
     ⌜dbTieX x js hs n s⌝ ∗
     ghostVar γk (1 : Qp).half s ∗ thrResS (L := L) s ∗ ⌜CsWf s⌝ ∗ dbIdleS blank D s)
 
+/-- (window) **The window's row made fresh** (the snapshot directory's `mkdir`): state `none`, `db` absent at every
+crash keeping the `mkdir` (`mkNew`'s crash value). -/
+theorem dbKeepFSX_fresh (x : Nat) (js : Ino) (hs : NamesH) (n : Nat) (blank : Bool)
+    (hnone : ∀ K : Nat → Prop, K x → hs.valAfter js K go!"db" = none) :
+    ⊢ |==> dbKeepFSX (L := L) x js hs n blank ∅ := by
+  imod ghostVar_alloc (GF := GF) (none : CState) with ⟨%γk, Hv⟩
+  icases (ghostVar_split_half γk (1 : Qp) (none : CState)).1 $$ Hv with ⟨Hv1, Hv2⟩
+  imodintro
+  unfold dbKeepFSX
+  iexists γk, none
+  iframe Hv1
+  simp only [invResS, dbStOk, thrResS, dbIdleS, CsWf]
+  isplitr
+  · iempintro
+  isplitr
+  · ipureintro; trivial
+  isplitr
+  · ipureintro
+    intro K hKx _ i hv
+    rw [hnone K hKx] at hv; cases hv
+  iframe Hv2
+  isplitr
+  · iempintro
+  isplitr
+  · ipureintro; trivial
+  ipureintro; trivial
+
+/-- (window) **The window's row across a step of `js`'s claim keeping `db`'s value at every crash keeping `x`**. -/
+theorem dbKeepFSX_retie (x : Nat) (js : Ino) (hs hs' : NamesH) (n : Nat) (blank : Bool) (D : bbolt.Data)
+    (h : ∀ s, dbTieX x js hs n s → dbTieX x js hs' n s) :
+    dbKeepFSX (L := L) x js hs n blank D ⊢ dbKeepFSX (L := L) x js hs' n blank D := by
+  unfold dbKeepFSX
+  iintro ⟨%γk, %s, Hv1, Hi, Hok, %ht, Hrest⟩
+  iexists γk, s
+  iframe Hv1 Hi Hok Hrest
+  ipureintro; exact h s ht
+
 /-- (window) Every row is a window row (the tie at fewer crashes). -/
 theorem dbKeepFS_X (x : Nat) (js : Ino) (hs : NamesH) (n : Nat) (blank : Bool) (D : bbolt.Data) :
     dbKeepFS (L := L) js hs n blank D ⊢ dbKeepFSX (L := L) x js hs n blank D := by
@@ -1008,7 +1045,7 @@ def dataDbFirstF (w : Bool) (c : DataN) (g : DataG) (blank : Bool) (jd : Ino) (c
   match w, ms with
   | false, _ => dataDbFirst c g blank ms n Dd
   | true, some (_, _, some (js, hs)) =>
-      iprop(∃ x : Nat, ⌜dataWinK jd cd ms n x ∧ dbDurOk js hs n⌝ ∗
+      iprop(∃ x : Nat, ⌜dataWinK jd cd ms n x⌝ ∗
         dbKeepFSX (G := hG.goose_globalGS) (L := hG.goose_localGS) x js hs n blank Dd ∗
         dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗ ∃ J i0 : Ino, dataView g (.first, J, i0))
   | true, _ => dataDbFirst c g blank ms n Dd
@@ -1056,8 +1093,7 @@ theorem dataDbFirstF_win_at (c : DataN) (g : DataG) (blank : Bool) (jd : Ino) (c
       dbKeepFAt (G := hG.goose_globalGS) (L := hG.goose_localGS) i blank Dd := by
   unfold dataDbFirstF
   iintro ⟨%x, %hp, Hk, -⟩
-  obtain ⟨hw, -⟩ := hp
-  have hKx := hw K hK jm cm js hs rfl hmem hsnap
+  have hKx := hp K hK jm cm js hs rfl hmem hsnap
   iapply dbKeepFSX_at (G := hG.goose_globalGS) (L := hG.goose_localGS) x js hs n blank Dd K i hKx
     (fun y e E hy hl => hK hs (by simp [dataHs]) y e E hy hl) hf
   iexact Hk
