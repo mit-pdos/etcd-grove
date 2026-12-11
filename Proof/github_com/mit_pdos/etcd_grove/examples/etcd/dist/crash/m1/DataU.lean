@@ -181,10 +181,10 @@ def dataFirstLeftU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : D
   iprop(∃ (blank : Bool) (jd js : Ino) (hs : NamesH) (a : Robust.DataAbs) (n : Nat) (hs0 : NamesH),
     ⌜(a = d.toAbs ∨ (d.pend = none ∧ a = ⟨d.db, some ∅⟩)) ∧ (c.dd, jd) ∈ g.R ∧ c.dd ≠ c.rw ∧ cleanAbsPath c.dd ∧
       c.dd.length < 4096 ∧ settledBelowU js hs0 n⌝ ∗ osCommitLb n ∗
-    (⌜hs = hs0 ∧ a.pend = none⌝ ∨
+    (⌜hs = hs0 ∧ a.pend = none⌝ ∗ ghostVar g.γwin ((1 : Qp).half) false ∨
      ⌜(∃ (i : Ino) (x s : Nat), hs = hs0.log x (rmFileEnt js go!"db" i s)
         (restrictN (.only [go!"db"]) (GMap.delete go!"db" hs0.cur))) ∧ settledBelowU js hs0 n ∧ a.pend = some ∅⌝ ∗
-     ghostVar g.γfin ((1 : Qp).half) ((false, none) : Bool × Option (GName × GName))) ∗
+     ghostVar g.γwin ((1 : Qp).half) true) ∗
     osSpineDur jd [go!"member", go!"snap"] js ∗ osNames js (.only [go!"db"]) (DFrac.own (1 : Qp).half) hs ∗
     dataSnapDbIdleH hs0 blank a.db ∗
     dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗ (∃ J i0 : Ino, dataView g.toG (.run false, J, i0)) ∗
@@ -367,14 +367,14 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 
-/-- (D3-9, the data lead's decision 2026-12-11) **`removeBackendDurably`'s window is held by code's call**: the
-body's internal state `a` is the abstract one, or (the window, D2) the body holds half of `Finalize`'s stage at its
-initial value, lent by code's `dataCodePreU` (which holds the whole) for the call's duration and returned at the
-client's commit (`dataFx_finalU`/`dataFirstU_closeRm`). So code holding `isDataStoreU` refutes the window
-(`ghostVar` validity): in Go `removeBackendDurably` returns only after its fsync (`bootstrap.go:304-314`), and no other
-call sees the window. (The spine arm's window, `dataFirstLeftU`'s second history, holds the same half.) No new name. -/
+/-- (D3-9, the data lead's decision 2026-12-11, revised after SPINE's STOP) **`removeBackendDurably`'s window, shared
+with code**: a flag `g.γwin` (halves: the body's here, code's in `dataCodePreU`/`dataCodePreUM` at `false` between
+calls), `true` from the unlink's commit (`rmLend`) to the client's commit (`closeRm`/`finalU`); outside it the body's
+internal state `a` is the abstract one. Code holding `isDataStoreU` (its half at `false`) refutes the window by
+agreement: in Go `removeBackendDurably` returns only after its fsync (`bootstrap.go:304-314`), and no other call sees the
+window. (A pure key on code's row state cannot do this: the row is the same inside the window and after it.) -/
 def dataWinU (g : DataGU) (d : DA) (a : Robust.DataAbs) : IProp GF :=
-  iprop(⌜a = d.toAbs⌝ ∨ ghostVar g.γfin ((1 : Qp).half) ((false, none) : Bool × Option (GName × GName)))
+  iprop(∃ w : Bool, ghostVar g.γwin ((1 : Qp).half) w ∗ ⌜w = false → a = d.toAbs⌝)
 
 instance dataWinU_timeless (g : DataGU) (d : DA) (a : Robust.DataAbs) : Timeless (dataWinU (GF := GF) g d a) := by
   unfold dataWinU; infer_instance
@@ -598,7 +598,7 @@ arm, with `Finalize`'s stage whole (unset) and the commit invariant's crashed-si
 def dataCodePreU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) : IProp GF :=
   iprop(((∃ x : Ino × DirCl × DataSub × backend.Data, dataCodeFxU c img g x) ∨ dataCodeFSU c img g) ∗
     ghostVar g.γfin 1 ((false, none) : Bool × Option (GName × GName)) ∗ token g.γct ∗
-    monoNatAuthOwn g.γrm (1 : Qp).half 0)
+    monoNatAuthOwn g.γrm (1 : Qp).half 0 ∗ ghostVar g.γwin ((1 : Qp).half) false)
 
 /-- **Code's side after the backend's open** (C: `bootstrapBackend` returns `isDataStoreO` beside `backendU`, which
 holds the open's pieces and the stage's other half): the backend file's one-shot shot at the open's inode and code's
@@ -634,7 +634,7 @@ def dataCodePreUM (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : Da
   iprop(((∃ x : Ino × DirCl × DataSub × backend.Data,
       ⌜∃ jm cm ss, x.2.2.1 = some (jm, cm, ss)⌝ ∗ dataCodeFxU c img g x) ∨ dataCodeFSU c img g) ∗
     ghostVar g.γfin 1 ((false, none) : Bool × Option (GName × GName)) ∗ token g.γct ∗
-    monoNatAuthOwn g.γrm (1 : Qp).half 0)
+    monoNatAuthOwn g.γrm (1 : Qp).half 0 ∗ ghostVar g.γwin ((1 : Qp).half) false)
 
 /-- **`isDataStoreUM`** (`DataUI`, F-D4-6): the store at `γd` before the backend's open, with `member` made
 (`touchMember`'s success; `bootstrapSnapshot`'s pre). -/
