@@ -32772,3 +32772,10 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   namesSettled jm hm' ∧ namesIn hd' [.touch, member] ∧ namesIn hm' [.touch, snap]⌝`. Every producer mints
   `namesOf V' …` at `V'.2 = []` (`namesOf_nil_settled`). Polarity as T1's. A proof gap, not an etcd bug. Decision:
   coordinator-E #92 7613826489 (posted 7613784839).
+- **(X5, 2026-12-11) The member directory tied to the spine.** Since T1 arm 2's top-level `h` is synthetic, so its `jm`
+  (and `dataCodeFS`'s) named no directory of the tree: `hm'`'s claim could be on another directory than the spine's
+  middle one, which the crashes (the walk of the spine at `V'`) and `hTM` (`TouchDirAll .dir J` at `dd/member`, `J` the
+  path's) need. Change: arm 2 gains `osSpineDur jd [member] jm` after the two-step spine, and `dataCodeFS`'s claims part
+  gains it before code's `jd` claim. Producers: `dataSnapOpen` builds it from the settled `namesOf V' jd (.only
+  [member])` (`osNames_fresh_dur` at `cs = []`, then `osSpineDur_join` for the two-step spine). Polarity as X4. A proof
+  gap, not an etcd bug. Decision: coordinator-E #92 7613915092 (posted 7613895926).
