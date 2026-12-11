@@ -89,18 +89,7 @@ theorem dataMkDur_cmS {jd jm : Ino} {n : Nat} {cd cm cm' : DirCl} {ss : Option (
   simp only [Option.some.injEq, Prod.mk.injEq] at he
   obtain ⟨rfl, rfl, rfl⟩ := he
   obtain ⟨h1, h2⟩ := H K (hK_cmS hS hK) jm cm js hs rfl
-  exact ⟨h1, by rw [← hS.1 K go!"snap"]; exact h2⟩
-
-/-- ((b′)) `dataMkDur` does not read the snapshot directory's claim history but through the keep condition: a history
-with more entries keeps it. -/
-theorem dataMkDur_js {jd jm js : Ino} {cd cm : DirCl} {hs hs' : NamesH} {n : Nat}
-    (hsub : ∀ y ∈ hs.ents, y ∈ hs'.ents)
-    (H : dataMkDur jd cd (some (jm, cm, some (js, hs))) n) :
-    dataMkDur jd cd (some (jm, cm, some (js, hs'))) n := by
-  intro K hK jm0 cm0 js0 hs0 he
-  simp only [Option.some.injEq, Prod.mk.injEq] at he
-  obtain ⟨rfl, rfl, rfl, rfl⟩ := he
-  exact H K (hK_js hsub hK) jm cm js hs rfl
+  exact ⟨h1, by rw [hS.1 K go!"snap"]; exact h2⟩
 
 /-- `dataWinK` for `member`'s claims changed to the same. -/
 theorem dataWinK_cmS {jd jm : Ino} {n x : Nat} {cd cm cm' : DirCl} {ss : Option (Ino × NamesH)}
@@ -209,6 +198,17 @@ theorem dataWinH_mkdirS (jd jm J : Ino) (cd : DirCl) (h h2 hJ : NamesH) (n x s :
   · unfold touchP; rw [hJv K hx]; exact .inl rfl
 
 /-! ### A lent probe step on the snapshot directory's claim (the window's `js`, `touchOk`) -/
+
+/-- ((b′)) `dataMkDur` does not read the snapshot directory's claim history but through the keep condition: a history
+with more entries keeps it. -/
+theorem dataMkDur_js {jd jm js : Ino} {cd cm : DirCl} {hs hs' : NamesH} {n : Nat}
+    (hsub : ∀ y ∈ hs.ents, y ∈ hs'.ents)
+    (H : dataMkDur jd cd (some (jm, cm, some (js, hs))) n) :
+    dataMkDur jd cd (some (jm, cm, some (js, hs'))) n := by
+  intro K hK jm0 cm0 js0 hs0 he
+  simp only [Option.some.injEq, Prod.mk.injEq] at he
+  obtain ⟨rfl, rfl, rfl, rfl⟩ := he
+  exact H K (hK_js hsub hK) jm cm js hs rfl
 
 /-- A probe step on `js`'s claim changes no name but `.touch`, leaves no directory there, and keeps the entries. -/
 theorem jsStep_val {js : Ino} {hs hs' : NamesH} (hok : touchOk js hs hs') :
