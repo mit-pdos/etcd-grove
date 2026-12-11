@@ -400,8 +400,10 @@ theorem bootstrappedCluster.Finalize.wp_proof
     icases (backend.rbClaimToks_split d.γB d.P (· = go!"cluster")
       (fun n => ¬ membership.memberBkts n ∧ n ≠ go!"cluster") (fun _ h1 h2 => h2.2 h1)).1 $$ HTok
       with ⟨HTokC, HTokO⟩
+    ihave Hcnn0 : (⌜bc.cl' ≠ null⌝ : IProp GF) $$ []
+    · ipureintro; exact Hclnn0
     wp_apply (hRecO bc.cl' d (W d.γB) (Pk d.γB) _ ∅ mem' 1 id cid lgc ms rp ∅ null dp Himg Hloc Hcl Hm Hmr)
-      $$ [$Hmpkg $Hapkg $Hmu $Hlid $Hcc $Hclg $Hlgok $Hmem0 $Hrm $Hrmm $Hver $Hdg $HclBe $HB $Hslot $Ho
+      $$ [$Hmpkg $Hapkg $Hcnn0 $Hmu $Hlid $Hcc $Hclg $Hlgok $Hmem0 $Hrm $Hrmm $Hver $Hdg $HclBe $HB $Hslot $Ho
         $HRBc $HTokC $HnNC]
       as ⟨HclBe, HRBc, HTokC, %Hclnn, Hmu, Hslot, Ho, %ms', %rp', %vp', Hmem, %Hms', Hrm, Hrmm, Hver, Hvx,
         Hdg⟩

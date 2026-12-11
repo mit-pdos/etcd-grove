@@ -119,22 +119,41 @@ local macro "finishO" : tactic => `(tactic| (
   (try wp_method_call)
   (try wp_call)
   (try wp_auto)
-  wp_apply sync.Mutex.wp_Unlock_owned $$ [$Hmu] as Hmu
+  wp_apply sync.Mutex.wp_Unlock_owned $$ [Hmu] as Hmu
+  · iexact Hmu
   (try wp_auto)
   iapply HΦ
-  iframe HclBe HRB HTok
+  isplitl [HclBe]
+  · iexact HclBe
+  isplitl [HRB]
+  · iexact HRB
+  isplitl [HTok]
+  · iexact HTok
   isplitr
   · ipureintro; exact Hcnn
-  iframe Hmu Hrd Ho
-  iexists ms', rp', v
+  isplitl [Hmu]
+  · iexact Hmu
+  isplitl [Hrd]
+  · iexact Hrd
+  isplitl [Ho]
+  · iexact Ho
+  iexists ms', rp', _
   isplitl [Hmf Hmap Hmems]
   · iunfold membership.memAt; iexists mp; iframe; ipureintro; exact Hdom'
   isplitr
   · ipureintro; rw [Hdom'.2]; exact Hsz
-  iframe Hrf Hrm' Hvf Hdgf
-  first
-    | (ileft; ipureintro; exact Hvn)
-    | (iright; iexists x; iframe Hx; ipureintro; exact Hxp.2.2)))
+  isplitl [Hrf]
+  · iexact Hrf
+  isplitl [Hrm']
+  · iexact Hrm'
+  isplitl [Hvf]
+  · iexact Hvf
+  isplitr [Hdgf]
+  · first
+      | (ileft; ipureintro; rfl)
+      | (ileft; ipureintro; exact Hvn)
+      | (iright; iexists x; iframe Hx; ipureintro; exact Hxp.2.2)
+  iexact Hdgf))
 
 set_option maxHeartbeats 4000000 in
 theorem membership.RaftCluster.Recover.wp_proofFolded
