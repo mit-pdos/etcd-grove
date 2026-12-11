@@ -126,7 +126,7 @@ theorem facadeI_restTransfer (hname : (memberNameD d i).length ≤ 200)
   -- the data directory's crash
   imod restDU_crash Qc (atCtx L) ⟨fl', lctx, nh', gs', th', cr'⟩ V' (memberDataNU c d bl i) img dd R0 etcd_theFs hdf
       $$ [] [Hidle Hpath] [Hin] Hic with Hd'
-  · iexact himg _ _
+  · iapply (himg _ _)
   · iunfold RestDU
     iunfold RestDUi
     isplitr
