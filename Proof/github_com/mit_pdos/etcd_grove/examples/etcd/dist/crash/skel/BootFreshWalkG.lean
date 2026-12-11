@@ -112,7 +112,7 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
           ∃ (bs : bootstrappedServer) (sto : bootstrappedStorage) (bw : bootstrappedWAL) (bc : bootstrappedCluster)
             (bv : bootstrappedRaft) (bkl h ss be : Loc),
           b ↦ bs ∗ bs.storage' ↦ sto ∗ sto.wal' ↦ bw ∗ bs.cluster' ↦ bc ∗ bs.raft' ↦ bv ∗
-          ⌜sto.backend' = bkl ∧ bootWalRecF cfg bw h ∧ bs.ss' = ss⌝ ∗ transport.peerRtOk bs.prt' ∗
+          ⌜sto.backend' = bkl ∧ bootWalRecF cfg bw h ∧ bs.ss' = ss ∧ bootGo.membersOk cfg U⌝ ∗ transport.peerRtOk bs.prt' ∗
           bootRaftRows cfg U γ bv ∗ bootClusterRows cfg U bc ∗ clusterBeOn bc.cl' be ∗ D.finU γd bkl be Lk Ir ∗
           D.isDataStoreO γd ∗ D.backendU γd bkl Lk Ir ∗ D.snapU γd ss ∗
           snap.isSnapshotter ss (config.snapDirOf cfg.DataDir') ∗
@@ -423,7 +423,7 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
   iunfold bootClusterRows
   iframe
   isplitr
-  · ipureintro; exact ⟨hstob, hbw, rfl⟩
+  · ipureintro; exact ⟨hstob, hbw, rfl, Hbc.2.2⟩
   isplitr
   · iexact HprtOk
   isplitr
