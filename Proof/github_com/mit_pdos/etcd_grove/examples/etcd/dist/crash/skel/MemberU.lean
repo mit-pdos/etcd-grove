@@ -13,7 +13,7 @@ and the cluster's committed log through a persistent lower bound `Clb C` (raft's
 
 The member invariant `memberInvU` has two arms and the crashed side:
 * `U` (before `Create`'s commit): `walAbsU ½ w` (an unborn `w`), `dataAbsU ¼ d`, `Clb C`, ⌜I-F at `C` and I-B of the
-  received images⌝, the receipts' authority at `∅`, raft's part; the boot thread holds the other `dataAbsU ¼` and a
+  received images, no rename⌝, the receipts' authority at `∅`, raft's part; the boot thread holds the other `dataAbsU ¼` and a
   token `γc` (`bootPreU`);
 * `R` (from `Create`'s commit on; the born/run arm, K2-restart's): `dataAbsU ½ d`, the receipts' authority `A` with
   its receipts, `Clb C`, ⌜`MOk C (αd d) A`⌝ (K1's slice predicate), the WAL store's mark `WH`, the token `γc`, raft's
@@ -83,9 +83,6 @@ instance skelWalAbs_inhabited [GooseExts] : Inhabited WalAbs := ⟨.none⟩
 fsynced at `:314`): no backend, no pending commit; the received images stay. -/
 def DA.removed [GooseExts] (d : DA) : DA := { d with db := .none, pend := .none, ren := .none }
 
-/-- **An unborn WAL** (I-W, I-F; design §3 "the unborn representation": `none`, or created with nothing saved). -/
-def unbornU [GooseExts] (w : WalAbs) : Prop := w = .none ∨ ∃ md, w = .made md [] 0
-
 /-- **The skeleton's view of K1** (K3 obligations): K1's parameters `P`, the maps of the concrete abstract states
 into K1's (`αw`: I-W, `wal.go`'s read-back; `αd`: I-B, the backend image), raft's persistent committed-log lower
 bound `Clb` (I-R: `isCommittedLogLb`). -/
@@ -105,14 +102,18 @@ instance SkelK.Clb_persistent_inst [GooseExts] {GF : BundledGFunctors} (K : Skel
 instance SkelK.Clb_timeless_inst [GooseExts] {GF : BundledGFunctors} (K : SkelK GF) (C : List K.P.Ent) :
     Timeless (K.Clb C) := K.Clb_timeless C
 
-/-- **I-B of the received images** (I-S: every `<j>.snap.db` is an image of the committed log, `snap/db.go:39-80`). -/
+/-- **I-B of the received images** (I-S: every `<j>.snap.db` is an image of the committed log, at least its name's
+index, `snap/db.go:39-80`, `createMergedSnapshotMessage`). -/
 def SkelK.snapsIB [GooseExts] {GF : BundledGFunctors} (K : SkelK GF) (C : List K.P.Ent) (d : DA) : Prop :=
-  ∀ j D, (K.αd d).snaps j = some D → Skel.Model.Img K.P C D
+  ∀ j D, (K.αd d).snaps j = some D → Skel.Model.Img K.P C D ∧ j ≤ D.ci
 
-/-- **I-F in arm `U`** (I-F, I-W, I-S; design §2's table): an unborn WAL, K1's `IF` at `C` through the maps, and I-B of
-the received images. -/
+/-- **I-F in arm `U`** (I-F, I-W, I-S; design §2's table; exactly the premises of K1's `armU_nodeInv`, through the
+maps): an unborn WAL (none, or created with nothing saved and sync mark 0: design §3's unborn representation,
+`wal.go:102-283`), K1's `IF` at `C`, I-B of the received images, and no rename in flight (`OpenSnapshotBackend`,
+`backend.go:66-79`, never runs before `Create`; a crash clears one, K1's `crash_rest`). -/
 def SkelK.armU [GooseExts] {GF : BundledGFunctors} (K : SkelK GF) (C : List K.P.Ent) (w : WalAbs) (d : DA) : Prop :=
-  unbornU w ∧ Skel.Model.IF K.P C (K.αw w) (K.αd d) ∧ K.snapsIB C d
+  (K.αw w = .none ∨ ∃ md, K.αw w = .made md [] 0) ∧ Skel.Model.IF K.P C (K.αw w) (K.αd d) ∧ K.snapsIB C d ∧
+    (K.αd d).ren = .none
 
 /-! ## The abstract states' ghost variables -/
 

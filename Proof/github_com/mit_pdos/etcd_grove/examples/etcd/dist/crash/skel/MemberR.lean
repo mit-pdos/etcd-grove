@@ -168,10 +168,6 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable (K : SkelK GF) [hCP : ∀ C, Persistent (K.Clb C)] [hCT : ∀ C, Timeless (K.Clb C)]
 
-/-- A receipt is timeless (a ghost map element), so arm `R`'s receipts leave the invariant's later at once. -/
-instance snapAvailR_timelessR (γa : GName) (j : Nat) : Timeless (snapAvailR (GF := GF) γa j) := by
-  unfold snapAvailR; infer_instance
-
 /-- **Arm `R` serves a data step and mints a receipt** (I-B, I-S; risk R1). At the opening (`notCrashed` refutes the
 crashed arm, the client's receipt `k` the empty authority of arm `U`: `snapAvailR_empty`) the invariant's
 `dataAbsU ½ d` goes to the store's update; at the commit, with the store's `pre d`, the longer of the invariant's and

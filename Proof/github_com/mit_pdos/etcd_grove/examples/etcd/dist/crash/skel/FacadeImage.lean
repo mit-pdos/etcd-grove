@@ -27,6 +27,8 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.MemberCrash
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.Facade
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.SlotDefs
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Specs.BootOps
 
 @[expose] public section
 
@@ -84,7 +86,12 @@ variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
   facts); `ProtoX L w`: raft's crashed durable state over the WAL state `w`, before it is the next generation's;
 - `RecRel ds m`: the facade's abstract state `ds` is K1's recovered `m` (K3: `rsOf`, `dataOf`);
 - `WH L γw`: the WAL store's mark (K2-boot's `walHandedU γw`); `RH L`: raft's handover (I-R);
-- `CodeW`, `CodeD`, `CodeR`: what the boot program gets (the open WAL, the open backend, raft's restart state). -/
+- `CodeW`, `CodeD`, `CodeR`: what the boot program gets (the open WAL, the open backend, raft's restart state);
+- `FW L`, `FD L`: the unborn stores' interfaces at a first start (`skel/Specs/BootOps.lean`; Tasks 1-2: I-W, I-F; I-B,
+  I-F), whose crash parts a fresh boot keeps (`keepFresh`) and whose handles its code gets (`codeFresh`);
+- `rows L`: the member's kept rows (its directories, fixed functions of `cfg.DataDir`, `server/config/config.go:300-352`;
+  its snapshot directory, `:309`; its raft bootstrap facts, I-R, raft `bootstrap.go:77`): persistent, carried by the
+  protocol state `ProtoP` at `.fresh` (`FreshSpecs.protoOut`/`protoIn`, `FacadeFresh.lean`). -/
 structure ImgR (GF : BundledGFunctors) where
   K : SkelK GF
   cl : Cluster
@@ -99,6 +106,9 @@ structure ImgR (GF : BundledGFunctors) where
   CodeW : GooseLocalGS GF → GName → IProp GF
   CodeD : GooseLocalGS GF → GName → IProp GF
   CodeR : GooseLocalGS GF → MemberDur → IProp GF
+  FW : GooseLocalGS GF → WalUI GF
+  FD : GooseLocalGS GF → DataUI GF
+  rows : GooseLocalGS GF → IProp GF
 
 variable (R : ImgR GF)
 
@@ -109,10 +119,10 @@ def diskI (L : GooseLocalGS GF) (ds : MemberDur) : IProp GF :=
       ∃ m, recover R.K.P (R.K.αw w) (R.K.αd d) = some m ∧ R.RecRel ds m⌝ ∗
     R.K.Clb C ∗ R.RestW L w ∗ R.RestD L d)
 
-/-- **What a running generation keeps** (design §3; the facade's `keep`): the member invariant with a receipt and
-the crash handler's token, the WAL's keep and the data store with their tokens, and their crash laws (K3, proved
-of the allocated keep: `walOpen`, `dataOpen`). -/
-def keepI (L : GooseLocalGS GF) : IProp GF :=
+/-- **What a running generation keeps, booted at an image** (design §3; the facade's `keep`): the member invariant with
+a receipt and the crash handler's token, the WAL's keep and the data store with their tokens, and their crash laws
+(K3, proved of the allocated keep: `walOpen`, `dataOpen`). -/
+def keepImg (L : GooseLocalGS GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
   iprop(∃ (γw γd γc γt γa : GName) (k : Nat) (WK tokW DS tokD : IProp GF),
     ⌜Persistent WK ∧ Persistent DS ∧ walKeep_crash.spec R.K γa WK tokW (R.RestW L) (R.ProtoX L) ∧
@@ -120,9 +130,34 @@ def keepI (L : GooseLocalGS GF) : IProp GF :=
     memberInvU R.K (R.RH L) (R.WH L γw) R.cl R.id γw γd γc γt γa ∗ snapAvailR γa k ∗ WK ∗ DS ∗
     token (GF := GF) γt ∗ tokW ∗ tokD)
 
-/-- **The boot program's side** (consumed by the facade's (4) `newServer`, a hypothesis). -/
-def codeI (L : GooseLocalGS GF) (ds : MemberDur) : IProp GF :=
+/-- **What a running generation keeps, booted fresh** (design §2 "I-F, revised", §3; `bootstrap.go:52-158`, before
+any `Save`): the member invariant (arm `U` until `Create`'s commit, arm `R` after) with the crash handler's token, the
+unborn stores' crash parts (`walInvU`, `dataInvU`), the rows, and the cluster invariant (raft's `nodeCrash` needs it). -/
+def keepFresh (L : GooseLocalGS GF) : IProp GF :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
+  iprop(∃ (γw γd γc γt γa : GName),
+    memberInvU R.K (R.RH L) (R.WH L γw) R.cl R.id γw γd γc γt γa ∗ token (GF := GF) γt ∗
+    (R.FW L).walInvU γw ∗ (R.FD L).dataInvU γd ∗ R.rows L ∗ isCluster R.cl srvClusterN)
+
+/-- **What a running generation keeps** (the facade's `keep`): booted at an image, or fresh. -/
+def keepI (L : GooseLocalGS GF) : IProp GF := iprop(keepImg R L ∨ keepFresh R L)
+
+/-- **The boot program's side at an image** (consumed by the facade's (4) `newServer`, a hypothesis). -/
+def codeImg (L : GooseLocalGS GF) (ds : MemberDur) : IProp GF :=
   iprop(∃ γw γd : GName, R.CodeW L γw ∗ R.CodeD L γd ∗ R.CodeR L ds)
+
+/-- **The boot program's side at a first start** (I-F, I-R; `bootstrap.go:52-158`, `newRaftNode` → `StartNode`): the
+unborn stores' handles, the member invariant, the boot thread's share at the data's state (`bootPreU`), the armed
+vacancy (for `StartNode`), a registry, the rows. -/
+def codeFresh (L : GooseLocalGS GF) : IProp GF :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
+  iprop(∃ (γw γd γc γt γa γr : GName) (x : CrashNames) (d : DA),
+    (R.FW L).isWalStoreU γw ∗ (R.FD L).isDataStoreU γd ∗
+    memberInvU R.K (R.RH L) (R.WH L γw) R.cl R.id γw γd γc γt γa ∗ bootPreU γd γc d ∗
+    nodeVacantA R.cl R.id x ∗ ghostMapAuth γr 1 (∅ : GMap Loc MemStorNamesRec) ∗ R.rows L)
+
+/-- **The boot program's side** (the facade's `code`): at an image, or at a first start. -/
+def codeI (L : GooseLocalGS GF) (ds : MemberDur) : IProp GF := iprop(codeImg R L ds ∨ codeFresh R L)
 
 /-- **The realization** (`robust/Facade.lean`'s `MemberDiskI`; the member's ghost name is unused: the names are
 inside). -/
@@ -219,14 +254,32 @@ variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
 variable (R : ImgR GF) [hCP : ∀ C, Persistent (R.K.Clb C)] [hCT : ∀ C, Timeless (R.K.Clb C)]
 
+/-- **(3) crash of a generation booted fresh** (K2-boot's, proved in `FacadeFresh.lean` as `imgR_freshCrash`): the
+fresh keep, the credits and the crash resources give the next generation's disk at rest and protocol state. -/
+abbrev ImgR.freshCrash.law [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
+    (Q : Fs.OsState → Fs.OsState → Prop) : Prop :=
+  ∀ (L L' : GooseLocalGS GF) (V' : Fs.Hist) (γm : GName),
+    L.goose_go_local_context = lctx → L'.goose_go_local_context = lctx →
+    letI : HeapGS .hasLC GF := ⟨G, L⟩;
+    (⊢ keepFresh R L -∗ £ Robust.crashCredits -∗ crashed (hC := L.goose_crashGS) -∗
+      Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' -∗
+      idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) -∗
+      Fs.osInv (L := L') ={⊤}=∗
+      ∃ (γm' : GName) (ds' : MemberDur), diskI R L' ds' ∗ R.ProtoP L' ds')
+
 /-- **(3) crash** (the facade's `MemberDiskI.crash.law`; I-R … I-F): K1's `NodeInv_of_slices_crash` (through
 `member_crash`) at the crash, `restTransfer` and `protoCrash` into the next generation. -/
-theorem imgR_crash (hS : R.Specs) (hcmp : Clb_cmp.law R.K.P R.K.Clb) (Q : Fs.OsState → Fs.OsState → Prop) :
+theorem imgR_crash (hS : R.Specs) (hcmp : Clb_cmp.law R.K.P R.K.Clb) (Q : Fs.OsState → Fs.OsState → Prop)
+    (hFr : ImgR.freshCrash.law R Q) :
     Robust.MemberDiskI.crash.law (ImgR.I R) Q := by
   intro L L' V' γm hL hL'
   iintro Hk Hlc #Hcr Hfs Hid Hos
   simp only [ImgR.I]
   iunfold keepI at Hk
+  icases Hk with (Hk | Hk)
+  rotate_left
+  · iapply hFr L L' V' γm hL hL' $$ Hk Hlc Hcr Hfs Hid Hos
+  iunfold keepImg at Hk
   icases Hk with ⟨%γw, %γd, %γc, %γt, %γa, %k, %WK, %tokW, %DS, %tokD, %hsp, #Hm, #Hk, HWK, HDS, Ht, HtW, HtD⟩
   obtain ⟨hWKp, hDSp, hW, hD⟩ := hsp
   haveI := hWKp
@@ -334,8 +387,8 @@ theorem imgR_bootImage (hS : R.Specs) (L : GooseLocalGS GF) (ds : MemberDur) (E 
   · iapply Hr; ipureintro; exact (hL 0).2 (List.mem_append_right _ (by simp))
   imodintro
   isplitl [HcW HcD HcR]
-  · iunfold codeI; iexists γw, γd; iframe HcW HcD HcR
-  · iunfold keepI
+  · iunfold codeI; ileft; iunfold codeImg; iexists γw, γd; iframe HcW HcD HcR
+  · iunfold keepI; ileft; iunfold keepImg
     iexists γw, γd, γc, γt, γa, 0, WK, tokW, DS, tokD
     iframe Hm H0 HWK HDS Ht HtW HtD
     ipureintro
