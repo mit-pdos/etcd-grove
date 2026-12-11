@@ -50,23 +50,27 @@ open Perennial.EtcdGrove.Robust (WalAbs walRepC walAreaInv walAbsCrash)
 
 /-! ## Auxiliary names -/
 
-/-- The code of the auxiliary names `x` at the index `k` (an injective map into the names). -/
-def auxCode (x : GName × GName × GName × GName) (k : Nat) : GName := (Pos.Countable.encode (x, k)).toNat
+/-- The store's auxiliary names: the crash token's, the pin's, the handed bit's, the history lend's (one-shot,
+`walHistLendU`), the not-lent token's. -/
+abbrev Aux : Type := GName × GName × GName × GName × GName
 
-theorem auxCode_inj {x y : GName × GName × GName × GName} {k l : Nat} (h : auxCode x k = auxCode y l) : x = y ∧ k = l := by
+/-- The code of the auxiliary names `x` at the index `k` (an injective map into the names). -/
+def auxCode (x : Aux) (k : Nat) : GName := (Pos.Countable.encode (x, k)).toNat
+
+theorem auxCode_inj {x y : Aux} {k l : Nat} (h : auxCode x k = auxCode y l) : x = y ∧ k = l := by
   have h1 : (x, k) = (y, l) := Pos.encode_inj (Pos.Pos_toNat_inj h)
   exact ⟨congrArg Prod.fst h1, congrArg Prod.snd h1⟩
 
 /-- The names that encode the auxiliary names `x`: infinitely many (`encodes_infinite`). -/
-def encodes (x : GName × GName × GName × GName) (γw : GName) : Prop := ∃ k, γw = auxCode x k
+def encodes (x : Aux) (γw : GName) : Prop := ∃ k, γw = auxCode x k
 
 open Classical in
 /-- The auxiliary names a store's name `γw` encodes: the crash token's, the seen bit's, the handed bit's, the history
 lend's (one-shot, `walHistLendU`). -/
-def auxOf (γw : GName) : GName × GName × GName × GName :=
-  if h : ∃ x, encodes x γw then Classical.choose h else (0, 0, 0, 0)
+def auxOf (γw : GName) : Aux :=
+  if h : ∃ x, encodes x γw then Classical.choose h else (0, 0, 0, 0, 0)
 
-theorem auxOf_of_encodes {x : GName × GName × GName × GName} {γw : GName} (h : encodes x γw) : auxOf γw = x := by
+theorem auxOf_of_encodes {x : Aux} {γw : GName} (h : encodes x γw) : auxOf γw = x := by
   have he : ∃ x, encodes x γw := ⟨x, h⟩
   unfold auxOf
   rw [dite_eq_left_of_eq_true (eq_true he)]
@@ -74,7 +78,7 @@ theorem auxOf_of_encodes {x : GName × GName × GName × GName} {γw : GName} (h
   obtain ⟨l, hl⟩ := Classical.choose_spec he
   exact (auxCode_inj (hl.symm.trans hk)).1
 
-theorem encodes_infinite (x : GName × GName × GName × GName) : PredInfinite (encodes x) := by
+theorem encodes_infinite (x : Aux) : PredInfinite (encodes x) := by
   intro xs
   refine Classical.byContradiction fun hne => ?_
   have hsub : ((List.range (xs.length + 1)).map (auxCode x)) ⊆ xs := by
@@ -122,43 +126,45 @@ def walRestRep (a : WalA GF) : WalAbs → IProp GF
   | .made _ (_ :: _) _ => iprop(False)
 
 /-- **The running store's representation** (I-W, I-F): the rest one, or, at `made md [] 0`, the WAL open as `h` at
-`Create`'s empty history (`wal.go:279-283`: `walHistH h [] true`, clean). With the seen bit `b`: when set, a WAL is
-there (`walDirIsI … (some d)`: `Exist`'s `true` under F3). -/
-def walRunRep (a : WalA GF) (b : Bool) : WalAbs → IProp GF
+`Create`'s empty history (`wal.go:279-283`: `walHistH h [] true`, clean). At the pin `(i, p)`: the incarnation `i` of
+`dir` (`Exist`'s and `Unsaved`'s updates name it before the call, `wal/Exist.lean`) and whether a WAL is there (`p`:
+`Exist`'s `true` under F3 says so, `bootstrap.go:75-89`). -/
+def walRunRep (a : WalA GF) (i : Nat) (p : Bool) : WalAbs → IProp GF
   | .none => letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-      iprop(∃ (i : Nat) (o : Option WalDur), WalFs.walDirIsI a.dir i o ∗ ⌜∀ d, o = some d → walNoSaveD d⌝ ∗
-        (⌜o = none⌝ ∨ WalFs.walCleanI a.dir i) ∗ ⌜b = true → o ≠ none⌝)
+      iprop(∃ o : Option WalDur, WalFs.walDirIsI a.dir i o ∗ ⌜(∀ d, o = some d → walNoSaveD d) ∧ o.isSome = p⌝ ∗
+        (⌜o = none⌝ ∨ WalFs.walCleanI a.dir i))
   | .made md [] m => letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-      iprop(⌜m = 0⌝ ∗ ((∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI a.dir i d ∗ WalFs.walCleanI a.dir i ∗
+      iprop(⌜m = 0 ∧ p = true⌝ ∗ ((∃ d : WalDur, WalFs.walDiskAtI a.dir i d ∗ WalFs.walCleanI a.dir i ∗
           WalFs.walNamed a.dir i ∗ ⌜walNoSaveD d ∧ d.metadata = md⌝) ∨
         (∃ h : WalH GF, walHistH h [] true ∗ WalFs.walCleanI a.dir h.γ.inc ∗
-          ⌜h.toWalA = a ∧ h.md = md ∧ ∃ id cid : w64, md = walMetaEnc id cid⌝)))
+          ⌜h.toWalA = a ∧ h.γ.inc = i ∧ h.md = md ∧ ∃ id cid : w64, md = walMetaEnc id cid⌝)))
   | .made _ (_ :: _) _ => iprop(False)
 
 instance walRestRep_timeless (a : WalA GF) (w : WalAbs) : Timeless (walRestRep a w) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩ <;> simp only [walRestRep, walRepC] <;> infer_instance
 
-instance walRunRep_timeless (a : WalA GF) (b : Bool) (w : WalAbs) : Timeless (walRunRep a b w) := by
+instance walRunRep_timeless (a : WalA GF) (i : Nat) (p : Bool) (w : WalAbs) : Timeless (walRunRep a i p w) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩ <;> simp only [walRunRep] <;> infer_instance
 
-/-- The rest representation is a running one with the seen bit clear. -/
-theorem walRunRep_of_rest (a : WalA GF) (w : WalAbs) : walRestRep a w ⊢ walRunRep a false w := by
+/-- The rest representation is a running one, at some pin. -/
+theorem walRunRep_of_rest (a : WalA GF) (w : WalAbs) : walRestRep a w ⊢ ∃ i p, walRunRep a i p w := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
   · simp only [walRestRep, walRunRep, walRepC]
     iintro ⟨%i, %o, Hd, %ho, Hc⟩
-    iexists i, o
+    iexists i, o.isSome, o
     iframe Hd Hc
-    ipureintro; exact ⟨ho, fun h => by cases h⟩
+    ipureintro; exact ⟨ho, rfl⟩
   · simp only [walRestRep, walRunRep]
-    iintro ⟨%hm, H⟩
+    iintro ⟨%hm, %i, %d, H⟩
+    iexists i, true
     isplitr
-    · ipureintro; exact hm
-    ileft; iexact H
+    · ipureintro; exact ⟨hm, rfl⟩
+    ileft; iexists d; iexact H
   · simp only [walRestRep, walRunRep]
-    iintro H; iexact H
+    iintro H; iexfalso; iexact H
 
 /-- The WAL area's pure facts (`walAreaFreshAK`'s): the WAL directory in the area, the root clean, the path covered. -/
 def areaFacts (a : WalA GF) : Prop :=
@@ -189,17 +195,27 @@ def walRestW (ℓ : WalLoc) (w : WalAbs) : IProp GF :=
 /-- The store's namespace (disjoint from `memberUN`, `freshCellN`). -/
 abbrev walStoreUN : Namespace := nroot .@ "etcdWalStoreU"
 
-/-- **The store's body** (see the file header): the store's half of the abstract state, the representation at the seen
-bit `b`, the area's crash token, the two bits' halves, and the handed bit's fact (`c`: the state is created). -/
-def storeBody (a : WalA GF) (γw : GName) : IProp GF :=
+/-- **The store's core** (see the file header): the store's half of the abstract state, the representation at the
+pin `(i, p)`, the area's crash token, the pin's and the handed bit's halves, and the handed bit's fact (`c`: the state is
+created). Timeless. -/
+def storeCore (a : WalA GF) (γw : GName) : IProp GF :=
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-  iprop(∃ (w : WalAbs) (b c : Bool), walAbsU (GF := GF) γw (1 : Qp).half w ∗ walRunRep a b w ∗ WalFs.walCrashTok ∗
-    ghostVar (auxOf γw).2.1 (1 : Qp).half b ∗ ghostVar (auxOf γw).2.2.1 (1 : Qp).half c ∗
+  iprop(∃ (w : WalAbs) (i : Nat) (p c : Bool), walAbsU (GF := GF) γw (1 : Qp).half w ∗ walRunRep a i p w ∗
+    WalFs.walCrashTok ∗ ghostVar (auxOf γw).2.1 (1 : Qp).half (i, p) ∗ ghostVar (auxOf γw).2.2.1 (1 : Qp).half c ∗
     ⌜c = true → ∃ md, w = .made md [] 0⌝)
 
-instance storeBody_timeless (a : WalA GF) (γw : GName) : Timeless (storeBody a γw) := by
+instance storeCore_timeless (a : WalA GF) (γw : GName) : Timeless (storeCore a γw) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-  unfold storeBody; infer_instance
+  unfold storeCore; infer_instance
+
+/-- **The store's lend state** (I-R, I-W; the hSC lead's decision (4) of 2026-12-11; `bootstrap.go:677-681`): not lent
+(the not-lent token `γn`), or lent to raft's durable invariant at `StartNode` (the one-shot lend token `γk`, spent:
+`walHistLendU` cannot be taken twice). The lent arm's raft rows (`rnDurInvK`, its tokens) are row 3's. -/
+def lendArm (γw : GName) : IProp GF :=
+  iprop(token (GF := GF) (auxOf γw).2.2.2.2 ∨ token (GF := GF) (auxOf γw).2.2.2.1)
+
+/-- **The store's body**: its core and its lend state. -/
+def storeBody (a : WalA GF) (γw : GName) : IProp GF := iprop(storeCore a γw ∗ lendArm γw)
 
 /-- **The store's invariant**: its body, or after a crash the crash token `γt` (`PreW`). -/
 def storeInv (a : WalA GF) (γw : GName) : IProp GF :=
@@ -208,20 +224,22 @@ def storeInv (a : WalA GF) (γw : GName) : IProp GF :=
 instance storeInv_persistent (a : WalA GF) (γw : GName) : Persistent (storeInv a γw) := by
   unfold storeInv; infer_instance
 
-/-- **The store at a phase** (exclusive: the area's per-call rows and the seen bit's other half). -/
-def walStoreAt (ℓ : WalLoc) (γw : GName) (b : Bool) : IProp GF :=
+/-- **The store at the pin `v`** (exclusive: the area's per-call rows and the pin's other half). -/
+def walStoreAt (ℓ : WalLoc) (γw : GName) (v : Nat × Bool) : IProp GF :=
   iprop(∃ a : WalA GF, ⌜ℓ.ok a ∧ (letI := a.ext; Fs.FsNoErr)⌝ ∗ storeInv a γw ∗ walAreaInv a ∗
-    walAreaFreshAK a ℓ.dir ∗ ghostVar (auxOf γw).2.1 (1 : Qp).half b)
+    walAreaFreshAK a ℓ.dir ∗ ghostVar (auxOf γw).2.1 (1 : Qp).half v)
 
-/-- **`isWalStoreU`** (`WalUI`): the store before `Exist`'s `true`, with the handed bit's other half (clear: `Create`
-sets it). -/
+/-- **`isWalStoreU`** (`WalUI`): the store before `Create`, at any pin, with the handed bit's other half (clear:
+`Create` sets it) and the one-shot lend token. -/
 def isWalStoreU (ℓ : WalLoc) (γw : GName) : IProp GF :=
-  iprop(walStoreAt ℓ γw false ∗ ghostVar (auxOf γw).2.2.1 (1 : Qp).half false ∗ token (GF := GF) (auxOf γw).2.2.2)
+  iprop(∃ v, walStoreAt ℓ γw v ∗ ghostVar (auxOf γw).2.2.1 (1 : Qp).half false ∗
+    token (GF := GF) (auxOf γw).2.2.2.1)
 
-/-- **`walSeenU`** (`WalUI`; the linear-seen shape of the fix of 2026-12-11): the store after `Exist`'s `true` (a WAL is
-there, `bootstrap.go:75-89`). -/
+/-- **`walSeenU`** (`WalUI`; the linear-seen shape of the fix of 2026-12-11): the store after `Exist`'s `true`, its pin
+saying a WAL is there (`bootstrap.go:75-89`). -/
 def walSeenU (ℓ : WalLoc) (γw : GName) : IProp GF :=
-  iprop(walStoreAt ℓ γw true ∗ ghostVar (auxOf γw).2.2.1 (1 : Qp).half false ∗ token (GF := GF) (auxOf γw).2.2.2)
+  iprop(∃ i, walStoreAt ℓ γw (i, true) ∗ ghostVar (auxOf γw).2.2.1 (1 : Qp).half false ∗
+    token (GF := GF) (auxOf γw).2.2.2.1)
 
 /-- **`walInvU`** (`WalUI`): the store's persistent part, what the keep holds for a crash. -/
 def walInvU (ℓ : WalLoc) (γw : GName) : IProp GF :=
@@ -236,20 +254,26 @@ def walHandedU (γw : GName) : IProp GF := ghostVar (GF := GF) (auxOf γw).2.2.1
 instance walHandedU_timeless (γw : GName) : Timeless (walHandedU (GF := GF) γw) := by
   unfold walHandedU; infer_instance
 
-/-- **`walHandleU`** (`WalUI`): the open WAL `h` `Create` returns (`wal.go:283`), its volatile parts (the open handle's
-share, the purge right) and the area's per-call rows it gave back. -/
-def walHandleU (ℓ : WalLoc) (γw : GName) (w : Loc) : IProp GF :=
+/-- **`walHandleHoU`** (`WalUI`; the handover part of the handle, option (i) of 2026-12-11): the open WAL `h` `Create`
+returns (`wal.go:283`), its volatile parts (the open handle's share, the purge right) and the area's per-call rows it
+gave back. (Row 3 adds the raft run's rights the lend parks in the store.) -/
+def walHandleHoU (ℓ : WalLoc) (γw : GName) (w : Loc) : IProp GF :=
   iprop(∃ h : WalH GF, ⌜h.w = w ∧ ℓ.ok h.toWalA⌝ ∗ storage.walOpen h 1 ∗ walPurgeRight h ∗
     (letI := h.ext; letI := h.semOk; letI := h.has; letI := h.W
      iprop(Fs.osPathS h.R h.r (DFrac.own 1) h.jr ∗ WalFs.walAreaRes h.jr ∗
        Fs.osCallPerm (Fs.callKey h.R h.r) (1 : Qp).half)))
+
+/-- **`walHandleU`** (`WalUI`): the handover part and the one-shot lend token `γk` (`walU.serverRows.law` splits them,
+handing out `walHistLendU`). -/
+def walHandleU (ℓ : WalLoc) (γw : GName) (w : Loc) : IProp GF :=
+  iprop(walHandleHoU ℓ γw w ∗ token (GF := GF) (auxOf γw).2.2.2.1)
 
 /-- **`walHistLendU`** (`WalUI`; G2's one-shot lend of the created WAL's history to raft's durable invariant at
 `StartNode`, `bootstrap.go:677-681`; the hSC lead's option (i) of 2026-12-11): the lend's token `γk`, at the open
 WAL `hw` of the member's directory. (Its law, `walU.histLend.law`, and the store's lent arm are still to be written:
 the lent arm's crash needs raft's crash tokens, see the handoff.) -/
 def walHistLendU (ℓ : WalLoc) (γw : GName) (hw : WalH GF) : IProp GF :=
-  iprop(token (GF := GF) (auxOf γw).2.2.2 ∗ ⌜ℓ.ok hw.toWalA⌝)
+  iprop(token (GF := GF) (auxOf γw).2.2.2.1 ∗ ⌜ℓ.ok hw.toWalA⌝)
 
 /-- **`PreW`** (C13; I-W, I-F): the store's crash token `γt`, exclusive and timeless; the handover cell keeps it
 until the handover, the crash spends it closing the store's invariant. -/
@@ -287,6 +311,9 @@ def FW (ℓ : WalLoc) (L : GooseLocalGS GF) : WalUI GF :=
     walHandleU := fun γw w =>
       letI : HeapGS HasLC.hasLC GF := ⟨G, { L with goose_go_local_context := lctx }⟩
       walHandleU ℓ γw w
+    walHandleHoU := fun γw w =>
+      letI : HeapGS HasLC.hasLC GF := ⟨G, { L with goose_go_local_context := lctx }⟩
+      walHandleHoU ℓ γw w
     walHandedU := walHandedU
     walHistLendU := walHistLendU ℓ
     M := WalFs.walAuMask \ ↑walStoreUN }
@@ -336,27 +363,33 @@ theorem walU_alloc (ℓ : WalLoc) (w : WalAbs) (E : CoPset) :
   icases Har with ⟨%hp, #Hai, Hak, Hct⟩
   icases walAreaFreshAK_facts a ℓ.dir $$ Hak with ⟨%hfa, Hak⟩
   imod token_alloc (GF := GF) with ⟨%γt, Ht⟩
-  imod (ghostVar_alloc (GF := GF) false) with ⟨%γs, Hs⟩
+  ihave Hrun := walRunRep_of_rest a w $$ Hrep
+  icases Hrun with ⟨%i, %pr, Hrun⟩
+  imod (ghostVar_alloc (GF := GF) (i, pr)) with ⟨%γs, Hs⟩
   imod (ghostVar_alloc (GF := GF) false) with ⟨%γc, Hc⟩
   imod token_alloc (GF := GF) with ⟨%γk, Hk⟩
-  imod (ghostVar_alloc_strong (GF := GF) w (encodes (γt, γs, γc, γk)) (encodes_infinite (γt, γs, γc, γk))) with ⟨%γw, %hγ, Hw⟩
+  imod token_alloc (GF := GF) with ⟨%γn, Hn⟩
+  imod (ghostVar_alloc_strong (GF := GF) w (encodes (γt, γs, γc, γk, γn)) (encodes_infinite (γt, γs, γc, γk, γn)))
+    with ⟨%γw, %hγ, Hw⟩
   have hx := auxOf_of_encodes hγ
-  icases (ghostVar_split_half (GF := GF) γs 1 false).1 $$ Hs with ⟨Hs1, Hs2⟩
+  icases (ghostVar_split_half (GF := GF) γs 1 (i, pr)).1 $$ Hs with ⟨Hs1, Hs2⟩
   icases (ghostVar_split_half (GF := GF) γc 1 false).1 $$ Hc with ⟨Hc1, Hc2⟩
   icases (ghostVar_split_half (GF := GF) γw 1 w).1 $$ Hw with ⟨Hw1, Hw2⟩
-  ihave Hrun := walRunRep_of_rest a w $$ Hrep
-  ihave Hinvu : |={E}=> storeInv a γw $$ [Hw1 Hrun Hct Hs1 Hc1]
+  ihave Hinvu : |={E}=> storeInv a γw $$ [Hw1 Hrun Hct Hs1 Hc1 Hn]
   · iunfold storeInv
     iapply inv_alloc
     inext
     ileft
     iunfold storeBody
-    iexists w, false, false
-    rw [hx]
-    iframe Hrun Hct Hs1 Hc1
-    isplitl [Hw1]
-    · iunfold walAbsU; iexact Hw1
-    ipureintro; intro h; cases h
+    isplitr [Hn]
+    · iunfold storeCore
+      iexists w, i, pr, false
+      rw [hx]
+      iframe Hrun Hct Hs1 Hc1
+      isplitl [Hw1]
+      · iunfold walAbsU; iexact Hw1
+      ipureintro; intro h; cases h
+    · iunfold lendArm; rw [hx]; ileft; iexact Hn
   imod Hinvu with #Hinv
   imodintro
   iexists γw
@@ -365,6 +398,7 @@ theorem walU_alloc (ℓ : WalLoc) (w : WalAbs) (E : CoPset) :
   isplitl [Hak Hs2 Hc2 Hk]
   · iunfold isWalStoreU
     rw [hx]
+    iexists (i, pr)
     iframe Hc2 Hk
     iunfold walStoreAt
     iexists a
@@ -403,15 +437,16 @@ from the crash view, the representation at any seen bit gives the next generatio
 `walAbsCrash` successor: `none` stays `none` (the WAL absent, or a blank clean one kept or dropped,
 `walAbsent_crash_keep`, `walDiskAt_crash_clean_keep0`); `made md [] 0`, closed (`walDiskAt_crash_clean_named_keep`,
 `walNamed_crash_keep`) or open as `h` at `Create`'s history (`walHistH_crash_blank_clean`), stays `made md [] 0`. -/
-theorem walRunRep_crash (L2 : GooseLocalGS GF) (a : WalA GF) (W' : WalFs.WalGS GF) (b : Bool) (w : WalAbs) :
-    (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashWal a.W W') ∗ walRunRep a b w ⊢
+theorem walRunRep_crash (L2 : GooseLocalGS GF) (a : WalA GF) (W' : WalFs.WalGS GF) (i : Nat) (p : Bool)
+    (w : WalAbs) :
+    (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashWal a.W W') ∗ walRunRep a i p w ⊢
       ∃ w', ⌜walAbsCrash w w'⌝ ∗ walRestRep (hG := ⟨hG.goose_globalGS, L2⟩) { a with W := W' } w' := by
   letI := a.ext; letI := a.semOk; letI := a.has
   iintro ⟨Hcs, Hr⟩
   rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
   · -- `none`
     simp only [walRunRep]
-    icases Hr with ⟨%i, %o, Hd, %hD, Hcl, -⟩
+    icases Hr with ⟨%o, Hd, %hD, Hcl⟩
     iexists WalAbs.none
     isplitr
     · ipureintro; rfl
@@ -428,7 +463,7 @@ theorem walRunRep_crash (L2 : GooseLocalGS GF) (a : WalA GF) (W' : WalFs.WalGS G
       ileft; ipureintro; rfl
     · icases Hcl with (%he | #Hcl)
       · cases he
-      have hd := hD d rfl
+      have hd := hD.1 d rfl
       ihave Hd : WalFs.walDiskAtI (W := a.W) a.dir i d $$ [Hd]
       · iunfold WalFs.walDiskAtI; iexact Hd
       icases WalFs.walDiskAt_crash_clean_keep0 a.W W' a.dir i d hd.1 $$ Hcs Hd Hcl with
@@ -449,6 +484,7 @@ theorem walRunRep_crash (L2 : GooseLocalGS GF) (a : WalA GF) (W' : WalFs.WalGS G
   · -- `made md [] m`
     simp only [walRunRep]
     icases Hr with ⟨%hm, Hr⟩
+    obtain ⟨hm, -⟩ := hm
     subst hm
     iexists WalAbs.made md [] 0
     isplitr
@@ -456,7 +492,7 @@ theorem walRunRep_crash (L2 : GooseLocalGS GF) (a : WalA GF) (W' : WalFs.WalGS G
     simp only [walRestRep]
     isplitr
     · ipureintro; trivial
-    icases Hr with (⟨%i, %d, Hd, #Hcl, #Hn, %hd⟩ | ⟨%h, HH, #Hcl, %hh⟩)
+    icases Hr with (⟨%d, Hd, #Hcl, #Hn, %hd⟩ | ⟨%h, HH, #Hcl, %hh⟩)
     · -- closed
       icases WalFs.walNamed_crash_keep a.W W' a.dir i d $$ Hcs Hd Hn with ⟨Hcs, Hd, #Hn'⟩
       icases WalFs.walDiskAt_crash_clean_named_keep a.W W' a.dir i d hd.1.1 $$ Hcs Hd Hn Hcl with
@@ -466,7 +502,7 @@ theorem walRunRep_crash (L2 : GooseLocalGS GF) (a : WalA GF) (W' : WalFs.WalGS G
       iframe Hd' Hcl' Hn'
       ipureintro; exact ⟨hns, hd.2⟩
     · -- open as `h` at `Create`'s empty history
-      obtain ⟨ha, hmd, id, cid, hid⟩ := hh
+      obtain ⟨ha, -, hmd, id, cid, hid⟩ := hh
       subst ha
       icases walHistH_crash_blank_clean h W' $$ [Hcs HH Hcl] with ⟨-, %d', Hd', %hd', #Hn', #Hcl'⟩
       · iframe Hcs HH Hcl
@@ -511,7 +547,8 @@ theorem walRestRep_crash (L2 : GooseLocalGS GF) (a : WalA GF) (W' : WalFs.WalGS 
   iintro ⟨Hcs, Hr⟩
   ihave %hu := walRestRep_unsaved a w $$ Hr
   ihave Hr := walRunRep_of_rest a w $$ Hr
-  icases walRunRep_crash L2 a W' false w $$ [Hcs Hr] with ⟨%w', %hc, Hr'⟩
+  icases Hr with ⟨%i, %p, Hr⟩
+  icases walRunRep_crash L2 a W' i p w $$ [Hcs Hr] with ⟨%w', %hc, Hr'⟩
   · iframe Hcs Hr
   have e := walAbsCrash_unsaved hu hc
   subst e
@@ -574,7 +611,9 @@ theorem walU_crashGlue (L L' : GooseLocalGS GF) (ℓ : WalLoc) (Q : Fs.OsState �
   rotate_left
   · iexfalso; iapply token_exclusive $$ Hpre Ht2
   iunfold storeBody at Hb
-  icases Hb with ⟨%w0, %b, %cc, Hw0, Hrep, Hct, -, -, -⟩
+  icases Hb with ⟨Hb, -⟩
+  iunfold storeCore at Hb
+  icases Hb with ⟨%w0, %i0, %p0, %cc, Hw0, Hrep, Hct, -, -, -⟩
   ihave %e := walAbsU_agree γw _ w _ w0 $$ Hw Hw0
   subst e
   imod Hclose $$ [Hpre] with -
@@ -615,7 +654,7 @@ theorem walU_crashGlue (L L' : GooseLocalGS GF) (ℓ : WalLoc) (Q : Fs.OsState �
   imod Fs.osPathS_root (L := atCtx L') R r jr (DFrac.own 1) hr (E := ⊤) (by simp) $$ Hsh1 with Hps
   imod Fs.osPathS_root (L := atCtx L') R dd jd (DFrac.own 1) hd (E := ⊤) (by simp) $$ Hsh1 with Hpd
   -- the representation at the new generation
-  icases walRunRep_crash (atCtx L') ⟨_, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, r, ℓ.dir, fits, covP⟩ W' b w
+  icases walRunRep_crash (atCtx L') ⟨_, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, r, ℓ.dir, fits, covP⟩ W' i0 p0 w
     $$ [Hcw Hrep] with ⟨%w', %hwc, Hrep'⟩
   · iframe Hcw Hrep
   imodintro
