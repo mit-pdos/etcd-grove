@@ -497,7 +497,7 @@ theorem dataBkPostU (c : DataNU) (img : w64 → backend.Data → IProp GF) (p : 
     (Ir : backend.BNames → IProp GF) (Q : DA → Unit → IProp GF) (J : Ino) (bkl : Loc) (bk : bootstrappedBackend)
     (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (D : backend.Data) (i0 : Ino)
     (hsn : bk.snapshot' = null) (hD : bootBackendData γA d D) :
-    (bkl ↦□ bk : IProp GF) ∗
+    (bkl ↦ bk : IProp GF) ∗
       bootBackendRows cfg bk γA cil d p.cl (Lk := Lk)
         (Hp := storage.openOutM (config.backendPathOf cfg.DataDir') d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
           (fun γB => batchLockInv γA (metaTMR p.cl γA.ph γB d.P (Ir γB) ((fun _ _ => iprop(True)) γB)))
@@ -507,7 +507,8 @@ theorem dataBkPostU (c : DataNU) (img : w64 → backend.Data → IProp GF) (p : 
       ghostVar g.γfin 1 ((false, none) : Bool × Option (GName × GName)) ∗ monoNatAuthOwn g.γrm (1 : Qp).half 0 ∗
       dataHalfKA cfg.DataDir' ∗ snapDirInvH (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm) ⊢
     |={⊤}=> isDataStoreO c img γd ∗ backendU c img p γd bkl Lk Ir cfg false ∗ ∃ d, Q d () := by
-  iintro ⟨#Hbk, Hrows, Hnew, Hwb, Hfin, Hrm, Hhalf, #Hsi⟩
+  iintro ⟨Hbk, Hrows, Hnew, Hwb, Hfin, Hrm, Hhalf, #Hsi⟩
+  imod (typedPointsto_dfractional _ _).dfractional_persist (DFrac.own 1) $$ Hbk with #Hbk
   -- the open's witness and the name, out of the path row's frame
   iunfold bootBackendRows at Hrows
   icases Hrows with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, %hbe, H14, H15, Hpath, H17⟩
@@ -591,6 +592,143 @@ theorem dataBkPostU (c : DataNU) (img : w64 → backend.Data → IProp GF) (p : 
   iframe Hnk Hwb
 
 end post
+
+/-! ## The call, in the `dataDirs` arm -/
+
+section call
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go.BasicIntoValInj]
+
+/-- **`bootstrapBackend(cfg, false)` at a made row** (see the file header): code's side `dataCodeFxU x` at a row naming
+`member/snap`, the stage whole, the commit invariant's token, the removal counter's half, the window flag's half, the
+snapshot directory's pin, the open's certificate and the client's update (whose opening says every backend of the
+state is a pre-image, `hPα`). The open's data `D0` is the row's (`bkD0U`): nothing at an absent name. -/
+theorem dataBkFx_wp [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
+    (hspec : bootstrapBackend.spec (GF := GF) (hG := hG))
+    (hEx : bootstrapBackend.existHalf.law (GF := GF) (hG := hG))
+    (c : DataNU) (img : w64 → backend.Data → IProp GF) (p : BackendPU GF) (g : DataGU) (γd γk0 : GName)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdd : c.dd = cfg.DataDir') (hg : gnAt g γd)
+    (hcfg : bootCfgOk cfg) (hwb : p.N + 7 + bootWB ≤ backend.wbInit) (hdbo : storage.dbOpensOk)
+    (x : Ino × DirCl × DataSub × backend.Data) (jm : Ino) (cm : DirCl) (js : Ino) (hs : NamesH)
+    (hx : x.2.2.1 = some (jm, cm, some (js, hs))) (Pα : DA → Prop)
+    (hPα : ∀ d, Pα d → ∀ D0, (d.db = some D0 ∨ d.pend = some D0) → bkImage.bkPreImage D0)
+    (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (Q : DA → Unit → IProp GF) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
+        (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
+        ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos p.cl ∗ £ 3 ∗
+        dataStoreInvU c img g γd ∗ dataCodeFxU c img g x ∗
+        ghostVar g.γfin 1 ((false, none) : Bool × Option (GName × GName)) ∗ token g.γct ∗
+        monoNatAuthOwn g.γrm (1 : Qp).half 0 ∗ ghostVar g.γwin ((1 : Qp).half) false ∗
+        Robust.dataPin g.γps γk0 ∗ (□ ∀ lim : w64, openCertDefU p.cl lim g) ∗
+        Lk.B ∗ (∀ γB : backend.BNames, Ir γB) ∗
+        osAUncX (L := hG.goose_localGS) (fun d => iprop(dataAbsU (GF := GF) γd (1 : Qp).half d ∗ ⌜Pα d⌝))
+          (fun d (_ : Unit) => dataAbsU (GF := GF) γd (1 : Qp).half (openStep d)) Q dataMU }}
+      (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #false))
+    {{ (bkl : Loc) (err : GoInterface), RET (PairV #bkl #err);
+        (⌜err = GoInterface.nil⌝ ∗ isDataStoreO c img γd ∗ backendU c img p γd bkl Lk Ir cfg false ∗ ∃ d, Q d ()) ∨
+        ⌜err ≠ GoInterface.nil⌝ }} := by
+  iintro %Φ ⟨#Hpkg, #Hz, Hfg, Hvoff, #Htp, Hlc, #Hs, Hfx, Hfin, Hct, Hrm, Hwin, #Hpin, #Hcert, HLB, HIr, Hau⟩ HΦ
+  ihave #Hs' := Hs
+  iunfold dataStoreInvU at Hs'
+  icases Hs' with ⟨-, #HH, -, %hfn⟩
+  obtain ⟨-, hfit⟩ := hfn
+  ihave #HH' := HH
+  iunfold dataHU at HH'
+  icases HH' with ⟨#Hos, -, #Hsi, -, -, -, %hfs⟩
+  obtain ⟨cf, hcf⟩ := hfs
+  haveI hneF : FsNoErrAll := by
+    have hS : cf.S = (inferInstance : ExtSemantics fsExt) :=
+      cf.has.sem_eq.symm.trans (inferInstance : HasExt fsExt).sem_eq
+    have h1 := cf.ne
+    rw [hS] at h1
+    exact h1
+  have hlen : cfg.DataDir'.length < 2 ^ 60 := by rw [← hdd]; have := hfit.1; omega
+  have hnf : cfg.UnsafeNoFsync' = false := hcfg.2.2.2.2.2.2.1
+  -- the entry: code's made row taken, the held backend's pre-image read off the client's update
+  iapply wp_notCrashed_acc _ _ rfl
+  iintro Hnc
+  imod dataBkTakeU c img g γd x jm cm js hs hx $$ Hs Hnc Hfx
+    with ⟨Hnc, %Jv, %iv, %qc, %nc, %hpp, Hvw, Hk, Hdr, HpS, Hcp, Hdbc, #Hlb, Hhalf, Hsic⟩
+  obtain ⟨hcd, hcoh, hfile, hbelow⟩ := hpp
+  imod dataBkPreEntryU c img g γd γk0 x Jv iv Pα Q hPα $$ Hs Hpin Hnc Hvw Hk Hdr Hwin Hau
+    with ⟨Hnc, Hvw, Hk, Hdr, Hwin, Hau, %hpre⟩
+  imodintro
+  iframe Hnc
+  have hD0n : hs.cur !! go!"db" = none → bkD0U hs x.2.2.2 = ∅ := bkD0U_none
+  have hD0f : (∃ i, hs.cur !! go!"db" = some (.file i)) → bkD0U hs x.2.2.2 = x.2.2.2 := bkD0U_file
+  have hpre0 : bkImage.bkPreImage (bkD0U hs x.2.2.2) := by
+    unfold bkD0U; split
+    · exact .inl rfl
+    · exact hpre
+  have hnd : ∀ J, hs.cur !! go!"db" ≠ some (.dir J) := by
+    intro J hJ
+    rcases hfile with h | ⟨i, h⟩ <;> rw [h] at hJ <;> cases hJ
+  -- `fileutil.Exist` on code's claim
+  have hExT : {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗
+      bootstrapBackend.existHalfPre (dataBkPath cfg) (.only [go!"db"]) js (1 : Qp).half hs }}
+      (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.Exist)) (Val #(config.backendPathOf cfg.DataDir')))
+      {{ (b : Bool), RET #b; bootstrapBackend.existHalfPre (dataBkPath cfg) (.only [go!"db"]) js (1 : Qp).half hs ∗
+        ⌜(b = false → bkD0U hs x.2.2.2 = ∅) ∧ (b = true → True)⌝ }} := by
+    iintro %Φ' Hp HΦ'
+    wp_apply (hEx (dataBkPath cfg) (.only [go!"db"]) js (1 : Qp).half hs) $$ [Hp] as %b ⟨Hf, %hb⟩
+    · iexact Hp
+    iapply HΦ'
+    iframe Hf
+    ipureintro
+    exact ⟨fun h => bkD0U_none (hb h _ _ (dataBkPath_child cfg) (by unfold NameOk; decide)), fun _ => trivial⟩
+  have hS := hspec cfg false none p.N p.cl Lk Ir (fun _ _ => iprop(True))
+    (bootstrapBackend.existHalfPre (dataBkPath cfg) (.only [go!"db"]) js (1 : Qp).half hs) (mfU g)
+    (bkD0U hs x.2.2.2) (bkQuU c img g γd Q js) (bkQoU cfg c img g γd Q js) (bkQsU cfg c img g γd Q js) True
+    hlen hcfg hwb hdbo bootQMono_true (fun _ => hExT)
+  simp only at hS
+  -- the open's inputs
+  isimp only [hdd] at HpS Hcp Hhalf
+  ihave HFx := existHalfPre_ofU cfg g.R js qc hs (by rw [← hdd]; exact hfit) hnd $$ [HpS Hcp Hdbc]
+  · iframe Hos Hsi HpS Hcp Hdbc
+  ihave Hwand := dataBkNewFileU cfg c img g γd γk0 x Jv iv jm cm js hs (bkD0U hs x.2.2.2) Pα Q hx hcd hfile
+    hD0n hD0f ⟨cf, hcf⟩ hnf $$ [Hvw Hk Hdr Hwin Hct Hlc Hau]
+  · isplitl [Hvw Hk Hdr Hwin Hct Hlc Hau]
+    · iunfold dataOpenInU
+      iframe Hs Hvw Hk Hdr Hwin Hct Hlc Hpin Hau
+    iframe Hs
+    iunfold dataFPn
+    isplitr; · ipureintro; exact hcoh
+    iexists nc
+    iframe Hlb
+    ipureintro; exact hbelow
+  ihave #Hcert' := Hcert $$ %(storage.openLimit cfg)
+  iunfold openCertDefU at Hcert'
+  ihave #Hsy := bkSyncLawU cfg c img g γd Q js ⟨cf, hcf⟩
+  iapply wp_ncfupd_post _ _ rfl
+  wp_apply hS $$ [Hfg Hvoff HFx Hwand HLB HIr] as %bkl %err Hr
+  · iframe Hfg Hvoff HLB HIr HFx Hwand
+    try iframe #
+    try (isplitr; · ipureintro; exact hpre0)
+    try (iintro %_; itrivial)
+  icases Hr with (%he | ⟨%he, %bk, %γA, %cil, %d, %D, %i0, Hbk, %hpp, Hrows, Hnew, Hwbt⟩)
+  · iintro Hnc
+    imodintro
+    iframe Hnc
+    iapply HΦ
+    iright; ipureintro; first | exact he | exact he.1
+  obtain ⟨hsn, hD, -⟩ := hpp
+  iintro Hnc
+  isimp only [dataSnapInvCU, hx, Robust.DataSub.snapMade, ↓reduceIte] at Hsic
+  icases Hsic with ⟨#Hsdi, -⟩
+  imod dataBkPostU c img p g γd hg cfg Lk Ir Q js bkl bk γA cil d D i0 hsn hD
+    $$ [Hbk Hrows Hnew Hwbt Hfin Hrm Hhalf Hsdi] with ⟨HO, HU, HQ⟩
+  · iframe Hbk Hrows Hnew Hwbt Hfin Hrm Hhalf Hsdi
+  imodintro
+  iframe Hnc
+  iapply HΦ
+  ileft
+  iframe HO HU HQ
+  ipureintro; exact he
+
+end call
 
 end Skel
 end etcd_dist
