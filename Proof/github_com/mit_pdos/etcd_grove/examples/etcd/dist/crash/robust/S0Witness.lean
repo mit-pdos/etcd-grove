@@ -219,7 +219,9 @@ def s0Arm1 (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF → WalA et
         (Perennial.EtcdGrove.Robust.walBornG n.γbn ∨
           Perennial.EtcdGrove.Robust.walHdlS n.γhw h ∗ ghostVar n.γrl (1 : Qp).half true))
 
-/-- (#92 S0 pin (B), E OK 7615765770) **Arm (ii) at raft's state `S`** (the image phase names it, `S0Ph.image S`). -/
+/-- (#92 S0 pin (B), E OK 7615765770) **Arm (ii) at raft's state `S`** (the image phase names it, `S0Ph.image S`).
+(#92 P-SlotR (a), E OK 7616101108) With the slot's arm mark at its crash token's arm (`s0ArmMark n.γs x`), which ties
+the restart lend's arm to the token (`compLendR`). -/
 def s0Arm2At (C : MemberCl) (id : w64) (L : GooseLocalGS etcdDistGF) (n : CompRN etcdDistGF) (S : RaftState) :
     IProp etcdDistGF :=
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -507,7 +509,8 @@ theorem s0_memBootFK (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Serv
 (`compRestI`'s), its crash token, and arm (ii)'s WAL side (not opened: the tie at the boot's read history, the
 slot's quarter of the unchosen handle), and (finding 9 (a)) the receipt whole and unlent (`memBootR.law` takes it).
 (P7) At the image phase, with the member's saved mark (`memBootR.law` takes `walSaved N.γwf md`), the creation token
-the slot's; code's writer is its half of the phase. -/
+the slot's; code's writer is its half of the phase. (#92 P-SlotR (b), E OK 7616101108) Code also gets the slot's
+arm mark at `x` (`s0ArmMark γs x`, the slot's arm (ii) holds it too), for the restart lend's arm (`compLendR`). -/
 theorem s0_allocII (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
     (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF) (S : RaftState) (x : CrashNames)
     (md : Perennial.EtcdGrove.Robust.WalMeta) (E : CoPset) :
@@ -515,7 +518,7 @@ theorem s0_allocII (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF →
     ⊢ £ 1 -∗ raftState C.γ.cl id S -∗ nodeCrashTok C.γ.cl id x -∗ compArmIIAt C id n S BrSt.closed -∗
       ghostVar n.γrl (1 : Qp) false -∗ Perennial.EtcdGrove.Robust.walSaved N.γwf md ={E}=∗
       ∃ γs : GName, s0SrvK C id walA L N { n with γs := γs } ∗ token (GF := etcdDistGF) γs ∗
-        s0SW C id walA L γs := by
+        s0SW C id walA L γs ∗ s0ArmMark γs x := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   iintro Hlc HrS Htk Hw Hrl Hsv
   imod s0_names_alloc L (S0Ph.image S) x with ⟨%γs, Hph, Hc, Hs, #Hm, Hbr⟩
@@ -537,7 +540,7 @@ theorem s0_allocII (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF →
       iexact Hsv
   imodintro
   iexists γs
-  iframe Hinv Hs
+  iframe Hinv Hs Hm
   unfold s0SW
   ileft
   iexists S

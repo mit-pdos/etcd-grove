@@ -32788,3 +32788,18 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   steps open `brHN` and extend the tie by `catchupTieA`/`catchupTieB`, from the pre row `brRecTie` (the pair, and for case
   (B)'s second record the record's `snapshotValid`: open, the (1′) block, E's Q3).
 - **Decision:** posted by the lead (#92 7615968853); E OK route (ii), Q2 own name, Q3 pre row (#92 7615988469).
+### 2026-12-11 #92 P-SlotR (a)-(c) (the restart arm's mark; branch `d4-hsc-slotr/2026-12-11`)
+- **Spec:** `s0Arm2At` (S0Witness, arm (ii) at `S`), `s0_allocII`'s post; S2's compK `.crashed` lent row (text shape).
+- **Defect:** `compLendR`'s give (the restart's `rnRestartLendK`, second part) must close the slot at arm (i), whose
+  `srvDurKeep γn id νk h` needs `nodeCrashTok C.γ.cl id νk.x` (`νk.x = l.x`, the lend's arm); the only token is arm
+  (ii)'s `∃ x', nodeCrashTok … x'`, and nothing ties `x'` to `l.x`: `nodeVacantA_crashTok_agree` needs code's
+  `nodeVacantA l.x`, which `RestartNode` has consumed when the give runs (inside `newRaftNode`), and an agreement before
+  `newRaftNode` is not kept by the slot's existential.
+- **Evidence:** S0Witness.lean (`s0Arm2At`), InvNodeStart.lean (S1's `rnRestartLendK`, its `∀ νk, ⌜νk.x = x …⌝`),
+  SrvKeep.lean:58 (`srvDurKeep`). A proof gap, not an etcd bug (one raft arm per process in Go).
+- **Change:** (a) `s0Arm2At C id L n S := ∃ x, s0ArmMark n.γs x ∗ raftState … S ∗ nodeCrashTok … x ∗ compArmII … S ∗
+  ghostVar n.γrl 1 false` (the fresh path's device, D12/P12); (b) `s0_allocII`'s post gains `s0ArmMark γs x` (minted by
+  `s0_names_alloc`, today dropped); (c) S2's compK `.crashed` lent row carries the vacancy's tie `L.Vx n x` as `.fresh`
+  does (RestartComp:540). The give agrees code's mark with the slot's (`s0ArmMark_agree`). Polarity: the slot holds more
+  (producers `s0_allocII`, `compBootFixR`, which keeps `x`); its consumers drop it; no axiom names these defs.
+- **Decision:** posted by the lead (#92 7616046560 item 2); E OK (#92 7616101108).
