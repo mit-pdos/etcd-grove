@@ -955,8 +955,9 @@ theorem dataRmAU [go.BasicIntoValInj] (c : DataN) (cl : DataCl GF) (g : DataG) (
   have hkk : k' = k := by rw [hk] at hk'; exact (Option.some.inj hk').symm
   subst k'
   icases dataFirst_rmLend c cl g d x jm cm J h i k γp hx hp hnp $$ [Hb Hx] with ⟨Hsr, Hx, Hback⟩
-  · iframe Hpin Hb Hx
-  · isplitl [Hb]
+  · isplitr
+    · iexact Hpin
+    isplitl [Hb]
     · iexact Hb
     · iexact Hx
   iapply fupd_mask_intro Iris.Std.LawfulSet.empty_subset
