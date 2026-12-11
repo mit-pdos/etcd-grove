@@ -89,7 +89,7 @@ raft @ `d2c16c55`.
 | **E** | **raft side** | | | | | |
 | E1 | `ImgR.ProtoP`, `ImgR.ProtoX` | protocol state per `ds`; raft's crashed durable state over `w` | — | I-R | SlotRealize's proto (overlay); new | 100-250 |
 | E2 | `FreshSpecs.protoOut`/`protoIn` | `ProtoP .fresh` ⊣⊢ `raftState init`, `nodeVacant`, registry, rows | — | I-R | definitional once E1 is fixed; new | 20-60 |
-| E3 | `ImgR.Specs.protoCrash` | `ProtoX L w` + raft's arm gives `∃ ds, RecRel ds m ∗ ProtoP L' ds` for every `m` | raft.go:179-351 | I-R | `rnDurK_crash.law` (S/InvWalCrash:820), `readyCrashEnter`; adapt; **risky** (risk 3) | 300-700 |
+| E3 | `ImgR.Specs.protoCrash` | `ProtoX L w` + raft's arm gives `∃ ds, RecRel ds m ∗ ProtoP L' ds` at `m` with `recover (αw w) (αd d) = some m` | raft.go:179-351 | I-R | `rnDurK_crash.law` (S/InvWalCrash:820), `readyCrashEnter`; adapt. Risk 3's statement fix **done** (`978f67b8bd`: `m` tied to `recover`); milestone 2 | 300-700 |
 | E4 | `ImgR.Specs.protoRest` | protocol state crosses a crash at rest | — | I-R | new (cluster-global) | 50-150 |
 | E5 | `ImgR.Specs.raftOpen` | `ProtoP L ds` gives `RH L` and `CodeR` (RestartNode) | bootstrap.go:646-655, :675; raft node.go:281 | I-R | `rnDurK` restart rows, `wp_proofRLent` (scratch `d4-hsc-nsr`); adapt | 300-600 |
 | E6 | `ImgR.RH` + `FreshSpecs.rh` | raft's handover; on a crash gives `raftState init ∗ nodeVacant` | bootstrap.go:677; raft node.go:271 | I-R | `rnDurK_crash_fresh` (D/crash/MemberFirstFT:41), RaftInitFresh; adapt; **risky** (risks 1, 4) | 150-400 |
@@ -103,7 +103,7 @@ raft @ `d2c16c55`.
 | F3 | `FreshSpecs.first` | start share gives cluster facts, empty dirs at rest, `Clb []`, `ProtoP .fresh` | etcdmain start; bootstrap.go:63-70 | I-R, I-W, I-B | `memberFirst_of_share_law_holds` (D/bootonly/BootOnlyRobust) + stores' first rep; adapt | 300-600 |
 | F4 | `FreshSpecs.whEq` | `WH L γw = (FW L).walHandedU γw` | wal.go:269-283 | I-W | definitional; new | 5-20 |
 | F5 | `ImgR.CodeW`/`CodeD`/`CodeR` | what the boot program gets at an image | bootstrap.go:695-891 | (all) | chosen with G3; new | 50-150 |
-| F6 | (K2 change) premise `walOpen`/`dataOpen`/`raftOpen`/`protoCrash` on an image | lets milestone 1 discharge the image `Specs` vacuously | — | — | edit K/FacadeImage, K/ThmAImageLinked; new | 100-200 |
+| F6 | (K2 change) premise `walOpen`/`dataOpen`/`raftOpen`/`protoCrash` on an image | lets milestone 1 discharge the image `Specs` vacuously | — | — | **done** (`978f67b8bd`): `walOpen`/`dataOpen` premised on `mhist (αw w) ≠ []` (`dataOpen` threads `RestW`), `raftOpen` on `.image x`; K/FacadeBootOnly: `ImgR.bootOnly`, `bootOnly_specs`, `bootOnly_crash`, `ImgR.BootHyps`, `laws_bootOnly`; `ImgOpenLaws` asks `ImgR.BootHyps` | 0 |
 | **G** | **Law (4) NewServer and the walk port** | | | | | |
 | G1 | `ImgR.Hyps.newServer` at `.fresh`: bootstrap's fresh walk | port `bootstrap.wp_firstG` onto C2-C5, D2-D4 and the `*_member` triples | bootstrap.go:52-158 | I-F | `bootstrap.wp_firstG` (R/BootFirstG), `bootFirstS_holds` (C/BootFirstComp), K/BootFreshWalk triples (done); adapt | 1000-1500 |
 | G2 | `newServer` at `.fresh`: constructors, `newRaftNode`/StartNode, to `memberBuiltLK` | the rest of NewServer at bootStage | server.go:296-400+; bootstrap.go:670-694 | I-B, I-R, I-L | `NewServer.wp_proofLent` (S/NewServerLent:202; strip `NSLentKit`/lent); re-prove | 2000-4000 |
@@ -112,6 +112,16 @@ raft @ `d2c16c55`.
 | **H** | **Trust-boundary axioms** (`#print axioms`: `/shared/tmp/etcd-grove-d4/hsc/skelboot2-axioms.txt`, `skelr2-ax.log`) | | | | | |
 | H1 | 24 axioms of `etcd_bootonly_robust_img` | runtime/net.http/grpclog/client v3/etcdserver/binarylog init facts; prometheus ×7; `promSrvMetrics`; `URLStringAny_ok`; `fmt.ErrorfStrs`; `go_humanize.Bytes`; `os.Getpagesize`; `proto.EqualStatus`; `rand.Float64`; `semver.NewVersion`; `strings.ToLower` | — | — | all already in `etc/tcb-collections/etcd-dist.txt` on lean `bb1e6a39c9`; **none new**; no `sorryAx`; no `bootstrap.wp_proof_dist` | 0 |
 | H2 | 104 axioms of `etcdBootCOff_img` (superset of H1) | adds `pb*T_reg` ×28, `http.*_ok` ×13, client/grpc/io/proto/rafthttp/snap/storage/txn/zap specs, `NewBackendQuota`, `newBoltLoggerZap`, `monitorStorageVersion`, `DBFilePath`, authd `*_dist` | — | — | all already in the collection; **none new**; `Serve_dist.wp_proof` replaced by G4's hypothesis. D11 moves the fingerprints of the axioms naming `isBackend` (`NewBackendQuota`, `newBoltLoggerZap`; design §5): rerun `tcb-report --check` | 0 |
+
+**After F6 (`978f67b8bd`), the boot-only statement's hypotheses** (`ImgOpenLaws` → `ImgR.BootHyps R`, realization
+`ImgR.bootOnly R`): `BootRest R` (`restTransfer` at a WAL with no `Save`: C8/D8 at the fresh disk; `protoRest` at
+`.fresh`: E4 at `.fresh`), `FreshSpecs (ImgR.bootOnly R)` (its `relFresh` is `bootOnly_relFresh`; the others as in rows
+A1-A3, C6, C7, D6, D7, E2, E6, F1-F4; its `RestW` carries `mhist (αw w) = []`, so `first`/`alloc`/`crashU`/`crashR`
+also give that, B7's "unborn ↦ unborn"), and (4) `newServer` at `ImgR.I (ImgR.bootOnly R)` (G1, G2; its image case is
+vacuous, `codeImg` is `False`), plus `R`'s families (`K`, `RestW`, `RestD`, `ProtoP .fresh`, `WH`, `RH`, `FW`, `FD`,
+`rows`). Not in milestone 1 any more: C9, D9, E3, E5 (the image-side `Specs`), B10 (`Clb_cmp.law`: `bootOnly_crash`
+does not use it), B11's `rel` (no `RecRel` at an image). Theorem A (`etcdBootCOff_img`) is unchanged: `ImgR.Hyps`
+carries the premised fields.
 
 ## Totals (remaining lines, low to high)
 
@@ -133,7 +143,7 @@ D10-D11 (I-L) and G3.
 ## Recommended order
 
 **Milestone 1 (boot-only), about 10.5k-19k lines, all on the fresh path.**
-1. F6 first: premise the image `Specs` fields on an image, so the boot-only proof picks its own `R` with
+1. F6 first (**done**, `978f67b8bd`): premise the image `Specs` fields on an image, so the boot-only proof picks its own `R` with
    `RestW L w` carrying `⌜mhist (αw w) = []⌝`, `ProtoP (.image _) := False`, `ProtoX := False`, and optionally a trivial
    `KV` (which makes B2-B6 free).
 2. B7-B11 and A1-A7: the maps, then the pure laws.
@@ -153,8 +163,10 @@ with the new keep; first fix risk 1.
    `keepFresh` must take over `walKeep` at Create/StartNode, with its crash reaching `diskI` at an image: expect a K2
    statement change. Our design gap (design §3's handover at Create's return is not in the skel), not an etcd bug.
 2. **`ImgOpenLaws` → `ImgR.Specs` (F6).** Nothing false, but it blocks milestone 1 from being a fresh-path-only proof.
+   Resolved (`978f67b8bd`): `ImgOpenLaws` asks `ImgR.BootHyps`, the boot-only realization discharges the image side.
 3. **`ImgR.Specs.protoCrash` (E3).** `m` is quantified independently of `w`; provable only if `RecRel (.image x) m` ignores
    σ/D or `ProtoP` at an image doesn't tie raft's `S` to the WAL's read-back. Fix: take `recover (αw w) (αd d') = some m`.
+   Fixed (`978f67b8bd`): the field takes `d` and `recover R.K.P (αw w) (αd d) = some m`.
 4. **One `RH` family for both boot paths (E5/E6).** `raftOpen` mints `RH` at a restart with `S ≠ init`, but `fr.rh` turns
    any `RH L` into `raftState init`, contradicting `raftState_excl` unless `RH` is indexed by path or WAL state. Same root as
    risk 1. Unverified.
