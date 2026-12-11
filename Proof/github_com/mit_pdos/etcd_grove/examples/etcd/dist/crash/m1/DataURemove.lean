@@ -1274,6 +1274,162 @@ theorem dataFS_finalU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g 
   isplitl [Hv]; · iexact Hv
   iexists x0; iexact HQ
 
+
+/-- **`removeBackendDurably` in the spine arm** (a crashed first start's `member/snap`): code's side, the store, the
+client's update. The entry reads, off the body, that the data directory is a root (its spine gives the snapshot
+directory's path at discard, `snapPathOfRootU`; calls under it have the data directory's key) and that the row's
+`db` entry is nothing or a file; the callee's unlink (if any) is served from the store (`dataRmAUFS`); at the return,
+the unlink durable, the client commits (`dataFS_finalU`) and code's side is at the new history, settled below the
+committed bound. -/
+theorem dataRemoveFS_wp [go.BasicIntoValInj] (hspec : EtcdGrove.removeBackendDurably.spec (GF := GF) (hG := hG))
+    (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (γd : GName)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdd : c.dd = cfg.DataDir') (Q : DA → Unit → IProp GF) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
+        dataStoreInvU c img g γd ∗ dataCodeFSU c img g ∗
+        osAUncX (L := hG.goose_localGS) (fun d => dataAbsU (GF := GF) γd (1 : Qp).half d)
+          (fun d (_ : Unit) => dataAbsU (GF := GF) γd (1 : Qp).half d.removed) Q dataMU }}
+      (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.removeBackendDurably)) (Val #cfg))
+    {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ dataCodeFSU c img g ∗ ∃ d, Q d () }} := by
+  iintro %Φ ⟨#Hpkg, #Hz, #Hs, Hfs, Hau⟩ HΦ
+  icases dataStoreInvU_parts c img g γd $$ Hs with ⟨#Hinv, #Hos, #Hsi, %hfs⟩
+  obtain ⟨hne, hfit⟩ := hfs
+  iunfold dataCodeFSU at Hfs
+  icases Hfs with ⟨%jd, %J0, %i0, Hv, Hpd, ⟨%jm, %js, %hd, %hm, %hs, #Hsp, Hcd, Htd, Hcm, Htm, Hcl, Hx, %nc, #Hnc0,
+    %hset⟩, ⟨%q, Hq⟩, Hk, Hpre⟩
+  iunfold osPathS at Hpd
+  icases Hpd with ⟨%r, %j0, %cs, %hp, Hspn⟩
+  have hRok := hp.1
+  ihave Hpd : osPathS g.R c.dd (DFrac.own 1) jd $$ [Hspn]
+  · iunfold osPathS; iexists r, j0, cs; iframe Hspn; ipureintro; exact hp
+  -- the entry: the data directory's root and the row's `db` entry, off the body
+  iapply wp_notCrashed_acc _ _ rfl
+  iintro Hnc
+  imod inv_acc CoPset.subseteq_top $$ Hinv with ⟨Hi, Hclose⟩
+  imod Hi with (Hrep | ⟨#Hcr, -⟩)
+  rotate_left
+  · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+  iunfold dataRepU at Hrep
+  icases Hrep with ⟨%d0, Hd, Hrest⟩
+  iunfold dataRestU at Hrest
+  icases Hrest with ⟨%hok, Hrm, %ph, Hb⟩
+  icases dataBodyU_first_keep c img g d0 ph $$ [Hb Hk] with ⟨%hph, Hb, Hk⟩
+  · iframe Hb Hk
+  subst hph
+  icases dataBodyU_first_spine c img g d0 J0 i0 $$ [Hb Hv] with ⟨Hb, Hv⟩
+  · iframe Hb Hv
+  icases dataLeftU_entry c img g d0 js hs $$ [Hb Hx] with ⟨%hen, ⟨%jd', %hjd', #Hsp'⟩, Hb, Hx⟩
+  · iframe Hb Hx
+  obtain ⟨hcl, hcur⟩ := hen
+  imod Hclose $$ [Hd Hrm Hb] with -
+  · inext; ileft
+    iunfold dataRepU; iexists d0; iframe Hd
+    iunfold dataRestU
+    isplitr; · ipureintro; exact hok
+    isplitl [Hrm]; · iexact Hrm
+    iexists DataPh.first
+    simp only [dataBodyU]
+    iright; iexact Hb
+  imod osNames_restrictCur g.R js (.only [go!"db"]) _ hs CoPset.subseteq_top $$ Hsi Hcl with ⟨Hcl, %hrc⟩
+  ihave #HpJ := snapPathOfRootU g.R c.dd jd' js hRok hjd' hcl $$ Hsp'
+  have hck := callKey_snapDirOfU g.R c.dd jd' hRok hjd' hcl
+  ihave Hq := osCallPerm_congr q hck.symm $$ Hq
+  imodintro
+  iframe Hnc
+  iapply wp_ncfupd_post _ _ rfl
+  have hmem : (NameSet.only [go!"db"]).Mem go!"db" := by simp [NameSet.Mem]
+  have hS := hspec cfg g.R js (.only [go!"db"]) DFrac.discard q (1 : Qp).half (1 : Qp).half hs
+  rw [← hdd] at hS
+  have hne' : FsNoErrOn (backendPathsOf c.dd) := hne.on
+  rcases hcur with hdb | ⟨i, hi⟩
+  · -- `db` names nothing: no unlink; the client commits at the bound code holds
+    wp_apply (hS (fun _ => iprop(True)) hmem (Qp.half_add_half 1) hfit) $$ [Hq Hcl]
+      as %err ⟨-, -, Hq, %herr, Hpost⟩
+    · iframe Hz Hos Hsi HpJ Hq Hcl
+      ileft; ipureintro; exact hdb
+    have he : err = interface.nil := herr.resolve_right (fun hh => hh hne')
+    icases Hpost with (⟨-, Hcl⟩ | ⟨%i', %o, %hi', -, -, -⟩)
+    rotate_left
+    · rw [hdb] at hi'; cases hi'
+    iintro Hnc
+    imod dataFS_finalU c img g γd js hs J0 i0 nc Q hdb hset $$ Hnc Hs Hnc0 Hx Hk Hv Hau
+      with ⟨Hnc, Hx, Hk, Hv, HQ⟩
+    imodintro
+    iframe Hnc
+    iapply HΦ
+    isplitr; · ipureintro; exact he
+    isplitr [HQ]
+    · iunfold dataCodeFSU
+      iexists jd, J0, i0
+      isplitl [Hv]; · iexact Hv
+      isplitl [Hpd]; · iexact Hpd
+      isplitl [Hcd Htd Hcm Htm Hcl Hx]
+      · iexists jm, js, hd, hm, hs
+        isplitr; · iexact Hsp
+        isplitl [Hcd]; · iexact Hcd
+        isplitl [Htd]; · iexact Htd
+        isplitl [Hcm]; · iexact Hcm
+        isplitl [Htm]; · iexact Htm
+        isplitl [Hcl]; · iexact Hcl
+        isplitl [Hx]; · iexact Hx
+        iexists nc; isplitr; · iexact Hnc0
+        ipureintro; exact hset
+      isplitl [Hq]; · iexists q; iapply osCallPerm_congr q hck $$ Hq
+      isplitl [Hk]; · iexact Hk
+      iexact Hpre
+    · iexact HQ
+  · -- `db` names the file `i`: the unlink lent from the store, then the commit at the sync's bound
+    ihave Hau1 := dataRmAUFS c img g γd js hs i J0 i0 hi $$ Hs Hx Hk Hv
+    wp_apply (hS _ hmem (Qp.half_add_half 1) hfit) $$ [Hq Hcl Hau1]
+      as %err ⟨-, -, Hq, %herr, Hpost⟩
+    · iframe Hz Hos Hsi HpJ Hq Hcl
+      iright; iexists i; iframe Hau1; ipureintro; exact hi
+    have he : err = interface.nil := herr.resolve_right (fun hh => hh hne')
+    icases Hpost with (⟨%h0, -⟩ | ⟨%i', %o, %hi', ⟨Hx, Hk, Hv⟩, Hout, Hb⟩)
+    · rw [hi] at h0; cases h0
+    rw [hi] at hi'
+    cases hi'
+    ihave Hb := Hb $$ %hne'
+    icases Hb with ⟨%n, #Hn', %ho⟩
+    obtain ⟨y, s, rfl, hy⟩ := ho
+    ihave Hcl := rmFileOutN_claimOU js i hs _ _ $$ Hout
+    have hcur' : (rmOutHoU js i hs (some (y, s))).cur !! go!"db" = none := by
+      simp only [rmOutHoU, NamesH.log]
+      rw [restrictN_lookup _ _ _ hmem]
+      exact GMap.lookup_delete_eq _ _
+    have hset' := settledBelowU_rm js i hs nc (max nc n) y s hrc hset (Nat.le_max_left nc n)
+      (Nat.lt_of_lt_of_le hy (Nat.le_max_right nc n))
+    ihave #HN : osCommitLb (max nc n) $$ []
+    · rcases Nat.le_total nc n with hle | hle
+      · rw [Nat.max_eq_right hle]; iexact Hn'
+      · rw [Nat.max_eq_left hle]; iexact Hnc0
+    iintro Hnc
+    imod dataFS_finalU c img g γd js (rmOutHoU js i hs (some (y, s))) J0 i0 (max nc n) Q hcur' hset'
+      $$ Hnc Hs HN Hx Hk Hv Hau with ⟨Hnc, Hx, Hk, Hv, HQ⟩
+    imodintro
+    iframe Hnc
+    iapply HΦ
+    isplitr; · ipureintro; exact he
+    isplitr [HQ]
+    · iunfold dataCodeFSU
+      iexists jd, J0, i0
+      isplitl [Hv]; · iexact Hv
+      isplitl [Hpd]; · iexact Hpd
+      isplitl [Hcd Htd Hcm Htm Hcl Hx]
+      · iexists jm, js, hd, hm, (rmOutHoU js i hs (some (y, s)))
+        isplitr; · iexact Hsp
+        isplitl [Hcd]; · iexact Hcd
+        isplitl [Htd]; · iexact Htd
+        isplitl [Hcm]; · iexact Hcm
+        isplitl [Htm]; · iexact Htm
+        isplitl [Hcl]; · iexact Hcl
+        isplitl [Hx]; · iexact Hx
+        iexists (max nc n); isplitr; · iexact HN
+        ipureintro; exact hset'
+      isplitl [Hq]; · iexists q; iapply osCallPerm_congr q hck $$ Hq
+      isplitl [Hk]; · iexact Hk
+      iexact Hpre
+    · iexact HQ
+
 end mainFS
 
 end Skel
