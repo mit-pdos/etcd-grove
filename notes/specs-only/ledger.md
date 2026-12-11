@@ -78,6 +78,17 @@ ledger entries first for every statement change. These are the five changes, one
   per-axiom polarity table goes to the coordinator first.
 - **Decision.** Accepted in design (coordinator, 2026-12-11); the statements above pending the trust-base
   measurement.
+- **Trust-base result (2026-12-11).** Probe (laws' proofs sorried): two axiom fingerprints moved,
+  `etcd_dist.NewPeerHandler_dist.wp_proof` and `etcd_dist.Serve_dist.wp_proof`. Both are neutral: each reaches only
+  the field `WalNamesK.γu`, under `srvProcOk`'s `∃ γ : RNNames GF`, which no conjunct reads. E approved them (#92),
+  to be recorded with `--check --update` once every probe sorry is proved.
+- **Revision while proving (2026-12-11), `walSlotK`'s unhanded arm.** The unhanded slot `dghostVar γu (own 1) none`
+  cannot give `walSlotFacts` (persistent) at a nonempty history: nothing persistent refutes a later handover.
+  `walSlotK` gains a third arm, `⌜Hs ≠ []⌝ ∗ dghostVar γu DFrac.discard none` (never to be handed). The crash moves an
+  unhanded slot there when `Hs ≠ []` (`walSlotK_facts`, by `dghostVar_persist`). A handover needs the fresh flag, hence
+  `Hs = []`, so it never meets that arm. Only the C11-new definition changes; no law statement does.
+- **Result.** All of the above proved (branch `raftcrash-c11/2026-12-11`): the existing laws' proofs carry the slot,
+  `rnDurK_crashW_law_holds`, `rnDurK_crash_law_holds` derived from it, and `rnDurK_handover_law_holds`.
 
 ## 2026-12-11: K1's `Params.confAt` is the membership `cl.Recover` reads back (skeleton B1/B8, `Model/Base.lean`)
 
