@@ -109,7 +109,7 @@ abbrev bootstrap.specFresh (R : ImgR GF) (L : GooseLocalGS GF) : Prop :=
   letI : GooseLocalGS GF := atCtx L
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (N : Nat)
     (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (γw γd γc γt γa γp γs : GName) (d0 : DA),
-  R.cfgOk cfg → bootFreshOk cfg U γ →
+  R.cfgOk cfg → (R.FD L).cl = γ.cl → bootFreshOk cfg U γ →
   letI : MemStorReg GF := ⟨γ.reg⟩
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ threadTok ∗
       ⌜bootCfgOk cfg ∧ bootCfgFresh cfg U ∧ N + 7 + bootWB ≤ backend.wbInit ∧ storage.dbOpensOk⌝ ∗
