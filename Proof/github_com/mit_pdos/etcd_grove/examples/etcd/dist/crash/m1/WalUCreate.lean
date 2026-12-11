@@ -64,10 +64,10 @@ theorem walStore_free (a : WalA GF) (γw : GName) (i : Nat) (x : Option (List w8
       iprop(WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r -∗
         notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
         ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half (i, false, false, x) -∗
-        ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half false -∗ WalFs.walAreaRes a.jr ={⊤}=∗
+        ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half (none : HandV) -∗ WalFs.walAreaRes a.jr ={⊤}=∗
         notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
         ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half (i, false, false, x) ∗
-        ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half false ∗ WalFs.walAreaResFree a.jr go!"wal")) := by
+        ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half (none : HandV) ∗ WalFs.walAreaResFree a.jr go!"wal")) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro #Hsi #Hao Hnc Hpin Hhd Hres
   iunfold WalFs.walAreaOk at Hao
@@ -104,7 +104,7 @@ theorem walStore_free (a : WalA GF) (γw : GName) (i : Nat) (x : Option (List w8
     iunfold storeBody
     isplitr [Hl]
     · iunfold storeCore
-      iexists w, i, false, false, x
+      iexists w, i, false, (none : HandV), x
       iframe Hw Hrep Hct Hs Hhs
       ipureintro; exact hc
     · iexact Hl
@@ -152,33 +152,38 @@ handed bit's half. -/
 def createU (γw : GName) (v : Nat × Bool × Bool × Option (List w8)) (md : List w8)
     (Q : Perennial.EtcdGrove.Robust.WalAbs → Unit → IProp GF) : IProp GF :=
   iprop(createC γw md Q ∗ ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half v ∗
-    ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half false)
+    ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half (none : HandV))
 
 /-- What the rename's update gives at the incarnation `j` (`Q1`): the client's update unfired and the pin at the fresh
-WAL; or, at a created state, the client's result (committed there) and the pin. -/
+WAL (a created state is refuted at the rename, `walU_createU`). -/
 def createQ1 (γw : GName) (md : List w8) (Q : Perennial.EtcdGrove.Robust.WalAbs → Unit → IProp GF) (j : Nat) :
     IProp GF :=
   iprop((createC γw md Q ∗ ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half (j, true, false, some md) ∗
-      ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half false) ∨
-    ((∃ w, Q w ()) ∗ ghostVar (GF := GF) (auxOf γw).2.1 (1 : Qp).half (j, true, true, some md)))
+      ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half (none : HandV)))
+
+/-- What the end update gives (`Q2`): the client's result, and the handle's quarter of the handed bit at the open
+WAL's incarnation `j`, history authority and metadata (`walHistLendU` reads it). -/
+def createQ2 (γw : GName) (md : List w8) (Q : Perennial.EtcdGrove.Robust.WalAbs → Unit → IProp GF) (j : Nat)
+    (_wl : Loc) : IProp GF :=
+  iprop((∃ w, Q w ()) ∗ ∃ γh : GName, ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half.half (some (j, γh, md)))
 
 /-- The made representation's durable name (persistent), and the representation back. -/
 theorem walRunRep_named (a : WalA GF) (i : Nat) (p : Bool) (x : Option (List w8))
     (w : Perennial.EtcdGrove.Robust.WalAbs) :
-    walRunRep a i p false x w ⊢ (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-      iprop((⌜walIsMade w = false⌝ ∨ □ WalFs.walNamed a.dir i) ∗ walRunRep a i p false x w)) := by
+    walRunRep a i p (none : HandV) x w ⊢ (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+      iprop((⌜walIsMade w = false⌝ ∨ □ WalFs.walNamed a.dir i) ∗ walRunRep a i p (none : HandV) x w)) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
   · iintro H; iframe H; ileft; ipureintro; rfl
   · simp only [walRunRep]
-    iintro ⟨%hm, (⟨%d, Hd, #Hcl, #Hn, %hd⟩ | ⟨%hc, -⟩)⟩
+    iintro ⟨%hm, (⟨-, %d, Hd, #Hcl, #Hn, %hd⟩ | ⟨%h, %hc, -⟩)⟩
     rotate_left
     · cases hc
     isplitr
     · iright; iexact Hn
     isplitr
     · ipureintro; exact hm
-    ileft; iexists d; iframe Hd Hcl Hn; ipureintro; exact hd
+    ileft; isplitr; ipureintro; trivial; iexists d; iframe Hd Hcl Hn; ipureintro; exact hd
   · simp only [walRunRep]
     iintro H; iexfalso; iexact H
 
@@ -239,7 +244,7 @@ theorem walU_createU (a : WalA GF) (γw : GName) (i : Nat) (p : Bool) (x : Optio
       iunfold storeBody
       isplitr [Hl]
       · iunfold storeCore
-        iexists x0, i, p, false, x
+        iexists x0, i, p, (none : HandV), x
         iframe Hw Hrep Hct Hs Hhs
         ipureintro; exact hc
       · iexact Hl
@@ -267,7 +272,7 @@ theorem walU_createU (a : WalA GF) (γw : GName) (i : Nat) (p : Bool) (x : Optio
         iunfold storeBody
         isplitr [Hl]
         · iunfold storeCore
-          iexists Perennial.EtcdGrove.Robust.WalAbs.none, i, true, false, some (walMetaEnc id cid)
+          iexists Perennial.EtcdGrove.Robust.WalAbs.none, i, true, (none : HandV), some (walMetaEnc id cid)
           iframe Hw Hct Hhs
           isplitl [Hd']
           · simp only [walRunRep]
@@ -282,11 +287,10 @@ theorem walU_createU (a : WalA GF) (γw : GName) (i : Nat) (p : Bool) (x : Optio
             iright; iexact Hcl'
           isplitl [Hs]
           · rw [show walIsMade Perennial.EtcdGrove.Robust.WalAbs.none = false from rfl]; iexact Hs
-          ipureintro; intro h; cases h
+          ipureintro; intro _ h; cases h
         · iexact Hl
       imodintro
       iunfold createQ1
-      ileft
       isplitl [Hc]
       · iexact Hc
       iframe Hhd
@@ -295,7 +299,7 @@ theorem walU_createU (a : WalA GF) (γw : GName) (i : Nat) (p : Bool) (x : Optio
       rw [← hm] at hwm; cases hwm
 
 /-- The fresh WAL the rename left, at the pinned metadata `md`. -/
-theorem walRunRep_none_md (a : WalA GF) (i : Nat) (c : Bool) (md : List w8) :
+theorem walRunRep_none_md (a : WalA GF) (i : Nat) (c : HandV) (md : List w8) :
     walRunRep a i true c (some md) .none ⊢ (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
       iprop(∃ d : WalDur, WalFs.walDiskAtI a.dir i d ∗ WalFs.walCleanI a.dir i ∗ ⌜walNoSaveD d ∧ d.metadata = md⌝)) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
@@ -317,7 +321,7 @@ theorem walU_createEnd (a : WalA GF) (γw : GName) (id cid : w64)
     (Q : Perennial.EtcdGrove.Robust.WalAbs → Unit → IProp GF) :
     storeInv a γw ⊢ (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
       walCreateEnd a.dir (walMetaEnc id cid) (createQ1 γw (walMetaEnc id cid) Q)
-        (fun _ _ => iprop(∃ w, Q w ()))) := by
+        (createQ2 γw (walMetaEnc id cid) Q)) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro #Hsi
   iunfold walCreateEnd
@@ -334,7 +338,7 @@ theorem walU_createEnd (a : WalA GF) (γw : GName) (id cid : w64)
   iunfold storeCore at Hb
   icases Hb with ⟨%w, %i', %p', %c, %x', Hw, Hrep, Hct, Hs, Hhs, %hc⟩
   iunfold createQ1 at HQ1
-  icases HQ1 with (⟨Hc, Hpin, Hhd⟩ | ⟨HQ, Hpin⟩)
+  icases HQ1 with ⟨Hc, Hpin, Hhd⟩
   · -- the fresh WAL: open it, commit the client's update
     icases ghostVar_agree (auxOf γw).2.1 _ _ _ _ $$ Hpin Hs with %he
     simp only [Prod.mk.injEq] at he
@@ -347,7 +351,7 @@ theorem walU_createEnd (a : WalA GF) (γw : GName) (id cid : w64)
     subst hw
     icases ghostVar_agree (auxOf γw).2.2.1 _ _ _ _ $$ Hhd Hhs with %he
     subst he
-    icases walRunRep_none_md a j false (walMetaEnc id cid) $$ Hrep with ⟨%d, Hd, #Hcl, %hd⟩
+    icases walRunRep_none_md a j (none : HandV) (walMetaEnc id cid) $$ Hrep with ⟨%d, Hd, #Hcl, %hd⟩
     iapply fupd_mask_intro Iris.Std.LawfulSet.empty_subset
     iintro Hmc
     isimp only [texist_nil, tforall_nil, Std.Tele.app, ULift.down]
@@ -362,7 +366,7 @@ theorem walU_createEnd (a : WalA GF) (γw : GName) (id cid : w64)
         iunfold storeBody
         isplitr [Hl]
         · iunfold storeCore
-          iexists Perennial.EtcdGrove.Robust.WalAbs.none, j, true, false, some (walMetaEnc id cid)
+          iexists Perennial.EtcdGrove.Robust.WalAbs.none, j, true, (none : HandV), some (walMetaEnc id cid)
           iframe Hw Hct Hs Hhs
           isplitl [Hd]
           · simp only [walRunRep]
@@ -375,12 +379,11 @@ theorem walU_createEnd (a : WalA GF) (γw : GName) (id cid : w64)
               · cases h; exact hd.1
               · cases h; exact ⟨d, rfl, hd.2⟩
             iright; iexact Hcl
-          ipureintro; intro h; cases h
+          ipureintro; intro _ h; cases h
         · iexact Hl
       imodintro
       iframe Hnc
       iunfold createQ1
-      ileft
       isplitl [Hc]
       · iexact Hc
       iframe Hpin Hhd
@@ -403,7 +406,10 @@ theorem walU_createEnd (a : WalA GF) (γw : GName) (id cid : w64)
       iunfold walAbsU at Hα Hw
       imod ghostVar_update_halves (GF := GF) (Perennial.EtcdGrove.Robust.WalAbs.made (walMetaEnc id cid) [] 0)
         γw _ _ $$ Hα Hw with ⟨Hα, Hw⟩
-      imod ghostVar_update_halves (GF := GF) true (auxOf γw).2.2.1 _ _ $$ Hhd Hhs with ⟨Hhd, Hhs⟩
+      imod ghostVar_update_halves (GF := GF) (some (j, γh, walMetaEnc id cid) : HandV) (auxOf γw).2.2.1 _ _
+        $$ Hhd Hhs with ⟨Hhd, Hhs⟩
+      icases (ghostVar_split_half (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half (some (j, γh, walMetaEnc id cid) : HandV)).1
+        $$ Hhd with ⟨Hhd, Hhd2⟩
       imod ghostVar_update_halves (GF := GF)
           ((j, true, true, some (walMetaEnc id cid)) : Nat × Bool × Bool × Option (List w8)) (auxOf γw).2.1 _ _
           $$ Hpin Hs with ⟨Hpin, Hs⟩
@@ -412,14 +418,14 @@ theorem walU_createEnd (a : WalA GF) (γw : GName) (id cid : w64)
       · iunfold walHandedU
         isplitl [Hα]
         · iunfold walAbsU; iexact Hα
-        · iexact Hhd
+        · iexists (j, γh, walMetaEnc id cid); iexact Hhd
       imod Hclose $$ [Hw HH Hct Hs Hhs Hl] with -
       · inext; ileft
         iunfold storeBody
         isplitr [Hl]
         · iunfold storeCore
-          iexists Perennial.EtcdGrove.Robust.WalAbs.made (walMetaEnc id cid) [] 0, j, true, true,
-            some (walMetaEnc id cid)
+          iexists Perennial.EtcdGrove.Robust.WalAbs.made (walMetaEnc id cid) [] 0, j, true,
+            (some (j, γh, walMetaEnc id cid) : HandV), some (walMetaEnc id cid)
           iframe Hct Hhs
           isplitl [Hw]
           · iunfold walAbsU; iexact Hw
@@ -428,9 +434,9 @@ theorem walU_createEnd (a : WalA GF) (γw : GName) (id cid : w64)
             isplitr
             · ipureintro; simp
             iright
-            isplitr
-            · ipureintro; trivial
             iexists h0
+            isplitr
+            · ipureintro; rfl
             iframe HH
             isplitr
             · iexact Hcl
@@ -438,49 +444,14 @@ theorem walU_createEnd (a : WalA GF) (γw : GName) (id cid : w64)
           isplitl [Hs]
           · rw [show walIsMade (Perennial.EtcdGrove.Robust.WalAbs.made (walMetaEnc id cid) [] 0) = true from rfl]
             iexact Hs
-          ipureintro; intro _; exact ⟨_, rfl⟩
+          ipureintro; intro _ _; exact ⟨_, rfl⟩
         · iexact Hl
       imodintro
       iframe Hnc
-      iexists Perennial.EtcdGrove.Robust.WalAbs.none
-      iexact HQ
-  · -- created at the rename: nothing moves
-    iapply fupd_mask_intro Iris.Std.LawfulSet.empty_subset
-    iintro Hmc
-    isimp only [texist_nil, tforall_nil, Std.Tele.app, ULift.down]
-    isplitr
-    · iempintro
-    isplit
-    · iintro -
-      imod Hmc with -
-      imod Hclose $$ [Hw Hrep Hct Hs Hhs Hl] with -
-      · inext; ileft
-        iunfold storeBody
-        isplitr [Hl]
-        · iunfold storeCore
-          iexists w, i', p', c, x'
-          iframe Hw Hrep Hct Hs Hhs
-          ipureintro; exact hc
-        · iexact Hl
-      imodintro
-      iframe Hnc
-      iunfold createQ1
-      iright
-      iframe HQ Hpin
-    · iintro -
-      imod Hmc with -
-      imod Hclose $$ [Hw Hrep Hct Hs Hhs Hl] with -
-      · inext; ileft
-        iunfold storeBody
-        isplitr [Hl]
-        · iunfold storeCore
-          iexists w, i', p', c, x'
-          iframe Hw Hrep Hct Hs Hhs
-          ipureintro; exact hc
-        · iexact Hl
-      imodintro
-      iframe Hnc HQ
-
+      iunfold createQ2
+      isplitl [HQ]
+      · iexists Perennial.EtcdGrove.Robust.WalAbs.none; iexact HQ
+      iexists γh; iexact Hhd2
 /-- **`wal.Create(lg, cfg.WALDir(), md)` at the examined, uncreated store** (C5; I-W, I-F; `bootstrap.go`
 `bootstrapNewWAL`, `wal.go:102-283`): from the free WAL name (`isWalStoreU`; after `Discard` freed at the first step,
 `walStore_free`), layer 1's no-error `Create` (`wal.Create.specNE`); the rename's update served by `walU_createU`, the end
@@ -538,7 +509,7 @@ theorem walU_create
     iapply wp_fupd
     wp_apply (hCr lg a.R a.jr a.r a.dir go!"wal" mp (walMetaEnc id cid) 1
         (createU γw (i, false, false, x) (walMetaEnc id cid) Q) (createQ1 γw (walMetaEnc id cid) Q)
-        (fun _ _ => iprop(∃ w, Q w ())) (fun _ => True)
+        (createQ2 γw (walMetaEnc id cid) Q) (fun _ => True)
         hia nameOk_wal (by have := hf.1; omega) hca hmp hmdlen hmdne walSrvMr_createOk hp.2 hp5 hp1 hp2 hp3 hp4)
       $$ [Hpath Hres Hcp Htok Hc Hpin Hhd HE] as %wl %err ⟨Hpath, Hres, %he, %j, HQ, Hwf, -, #Hlen, -, Hpu, Hcp, -⟩
     · iframe Hpath Hres Hcp Htok HE; iframe #
@@ -546,6 +517,8 @@ theorem walU_create
     ihave Hhdl : WalFs.walHdl a.Sio walSrvP walSrvMr wl a.dir j $$ [Hwf]
     · iunfold WalFs.walHdl; iright; iframe Hwf; ipureintro; exact a.satM
     imod WalFs.walOpenWS_alloc a.Sio walSrvP walSrvMr wl a.dir ⊤ j $$ Hhdl with ⟨%γ, Hws, %hγ⟩
+    iunfold createQ2 at HQ
+    icases HQ with ⟨HQ, %γh, Hq⟩
     imodintro
     iapply HΦ
     isplitr
@@ -554,9 +527,7 @@ theorem walU_create
     rotate_left
     · iexact HQ
     iunfold walHandleU
-    iframe Hk
-    iunfold walHandleHoU
-    iexists ({ toWalA := a, inj := inj, w := wl, γ := γ, md := walMetaEnc id cid, γh := 0 } : WalH GF)
+    iexists ({ toWalA := a, inj := inj, w := wl, γ := γ, md := walMetaEnc id cid, γh := γh } : WalH GF)
     isplitr
     · ipureintro; exact ⟨rfl, hp.1⟩
     isplitl [Hws]
@@ -566,7 +537,11 @@ theorem walU_create
       iframe Hws Hlen Hao
     isplitl [Hpu]
     · iunfold walPurgeRight; iexact Hpu
-    iframe Hpath Hres Hcp
+    iframe Hpath Hres Hcp Hsi Hk
+    iunfold handQ
+    simp only
+    rw [hγ]
+    iexact Hq
   · imodintro
     iframe Hnc
     ihave #HU := walU_createU a γw i p x id cid Q $$ Hsi
@@ -574,7 +549,7 @@ theorem walU_create
     iapply wp_fupd
     wp_apply (hCr lg a.R a.jr a.r a.dir go!"wal" mp (walMetaEnc id cid) 1
         (createU γw (i, p, false, x) (walMetaEnc id cid) Q) (createQ1 γw (walMetaEnc id cid) Q)
-        (fun _ _ => iprop(∃ w, Q w ())) (fun _ => True)
+        (createQ2 γw (walMetaEnc id cid) Q) (fun _ => True)
         hia nameOk_wal (by have := hf.1; omega) hca hmp hmdlen hmdne walSrvMr_createOk hp.2 hp5 hp1 hp2 hp3 hp4)
       $$ [Hpath Hres Hcp Htok Hc Hpin Hhd HE] as %wl %err ⟨Hpath, Hres, %he, %j, HQ, Hwf, -, #Hlen, -, Hpu, Hcp, -⟩
     · iframe Hpath Hres Hcp Htok HE; iframe #
@@ -582,6 +557,8 @@ theorem walU_create
     ihave Hhdl : WalFs.walHdl a.Sio walSrvP walSrvMr wl a.dir j $$ [Hwf]
     · iunfold WalFs.walHdl; iright; iframe Hwf; ipureintro; exact a.satM
     imod WalFs.walOpenWS_alloc a.Sio walSrvP walSrvMr wl a.dir ⊤ j $$ Hhdl with ⟨%γ, Hws, %hγ⟩
+    iunfold createQ2 at HQ
+    icases HQ with ⟨HQ, %γh, Hq⟩
     imodintro
     iapply HΦ
     isplitr
@@ -590,9 +567,7 @@ theorem walU_create
     rotate_left
     · iexact HQ
     iunfold walHandleU
-    iframe Hk
-    iunfold walHandleHoU
-    iexists ({ toWalA := a, inj := inj, w := wl, γ := γ, md := walMetaEnc id cid, γh := 0 } : WalH GF)
+    iexists ({ toWalA := a, inj := inj, w := wl, γ := γ, md := walMetaEnc id cid, γh := γh } : WalH GF)
     isplitr
     · ipureintro; exact ⟨rfl, hp.1⟩
     isplitl [Hws]
@@ -602,7 +577,11 @@ theorem walU_create
       iframe Hws Hlen Hao
     isplitl [Hpu]
     · iunfold walPurgeRight; iexact Hpu
-    iframe Hpath Hres Hcp
+    iframe Hpath Hres Hcp Hsi Hk
+    iunfold handQ
+    simp only
+    rw [hγ]
+    iexact Hq
 
 end create
 
