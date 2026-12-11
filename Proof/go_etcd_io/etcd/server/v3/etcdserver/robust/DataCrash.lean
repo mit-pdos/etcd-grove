@@ -2201,7 +2201,7 @@ theorem dataDbOpened_made (L : GooseLocalGS GF) (c : DataN) (g : DataG) (ms : Da
   rcases ms with _ | ⟨jm, cm, _ | ⟨js, hs⟩⟩ <;> simp only [dataDbOpened, DataSub.snapMade]
   · iintro H; iexfalso; iexact H
   · iintro H; iexfalso; iexact H
-  · iintro H; iframe H; ipureintro; rfl
+  · iintro H; iframe H; ipureintro
 
 /-- `opened` (ps2-f0e, 2026-12-09): the crash-mode open's record from its commit point to the backend's move. Not hF0e's
 content (`memberFirstCrashF0e.law` is `moved`'s); the main tree's counterpart is `dbOpenF_crash` (`DataLeftCrash.lean`,
@@ -3274,8 +3274,9 @@ theorem osSpineDur_settled_cons (L' : GooseLocalGS GF) (R : Roots) (j J : Ino) (
 /-- (D1b, 2026-12-09) **A crash that leaves a pending birth born, on the data side** (`dataBirthCrash.law` of
 I_comp_crash): the WAL's first `Save` written (`phaseOk (.pending md) b`: the backend's stage `D` not empty, `NewServer`'s
 committed buckets) and kept by the crash, the data component's fresh outcome (`dataIdle … false`, `dataCarry … false`)
-with the member's lifecycle half `b`, and the snapshot map's authority the not-born crash gave back ((a′), H7-d11
-2026-12-09: `dataUnbornOut`'s, joined into the born idle's raw directory, `snapDirRaw_joinNA`). The two halves agree
+with the member's lifecycle half `b`; the fresh idle's raw directory, with its files and the snapshot map's authority
+(D6, d26b 2026-12-11; until then `snapDirRawNA`, the authority `dataUnbornOut`'s, joined by `snapDirRaw_joinNA`), is the
+born idle's, its removal facts weakened from `False`. The two halves agree
 and make the birth (`dataBorn`); the carry's stage keeps the
 phase (`freshTie_crashK`), so the outcome's `db` is `some D` with `D ≠ ∅`, which refutes every arm of the fresh rows
 without a `db` file and gives the payload (`dataKBLeft`); the settled whole claims give the durable spine and the name
@@ -3284,10 +3285,10 @@ theorem dataBirthCrash (L' : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d' :
     (b : DbFresh) (hk : phaseOk cl.C (.pending md) b) (hfs : ∃ cx, theFs GF = some cx) (E : CoPset)
     (hE : ↑osShN ⊆ E) :
     ⊢ osSharedInv (L := atCtxD L') c.R -∗ dataIdle L' c cl false d' -∗ dataCarry L' c cl false d' -∗
-      dataFresh (hG := ⟨G, atCtxD L'⟩) c.γf (1 : Qp).half b -∗ ghostMapAuth (GF := GF) c.γd 1 (∅ : GMap w64 Unit) ={E}=∗
+      dataFresh (hG := ⟨G, atCtxD L'⟩) c.γf (1 : Qp).half b ={E}=∗
       dataIdle L' c cl true d' ∗ dataCarry L' c cl true d' ∗ dataBorn (hG := ⟨G, atCtxD L'⟩) c.γf := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L'⟩
-  iintro #Hsh Hidle Hcar Hfm Ha
+  iintro #Hsh Hidle Hcar Hfm
   iunfold dataCarry at Hcar
   isimp only [Bool.false_eq_true, ↓reduceIte] at Hcar
   icases Hcar with ⟨⟨⟨%b0, Hf0, %htie⟩, HKL⟩, Hx⟩
@@ -3337,9 +3338,11 @@ theorem dataBirthCrash (L' : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d' :
     · iright; unfold bbolt.fileHoldsMDurCI; ileft; iexact Hc
     · ileft; iexact Hs'
   imod osCommitLb_zero (L := atCtxD L') with #Hlb
-  -- ((a′)) the snapshot map's authority, given back by the not-born crash, joined into the raw directory
-  ihave Hkeep := snapCrash.snapDirRaw_joinNA (hG := ⟨G, atCtxD L'⟩) c.R (config.snapDirOf c.dd) c.γd
-    cl.imgC (fun i : w64 => monoNatLbOwn c.γrm (uint.nat i + 1)) $$ Hkeep Ha
+  -- (D6) the raw directory, its removal facts weakened from `False`
+  ihave Hkeep := snapCrash.snapDirRaw_mono (hG := ⟨G, atCtxD L'⟩) c.R (config.snapDirOf c.dd) c.γd
+    cl.imgC cl.imgC (fun _ => iprop(False)) (fun i : w64 => monoNatLbOwn c.γrm (uint.nat i + 1)) $$ [] [] Hkeep
+  · iintro !> %i %D0 H; iexact H
+  · iintro !> %i H; iexfalso; iexact H
   imodintro
   isplitl [Hs2 Hcall Hjs Hbk Hkeep]
   · iunfold dataIdle
