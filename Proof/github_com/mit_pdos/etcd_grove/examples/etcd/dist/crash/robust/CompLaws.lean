@@ -411,6 +411,9 @@ abbrev memBootFK.law (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Serv
     ρ.rd.kv.au = false → d.pend = none →
     -- (#92 P8 extension, 7608547864) the data store's snapshot map is the member's (`compKCtx`'s, `hsl` at the boot)
     C.γ.snapLoc id = some N.c.γd →
+    -- (#92 F13 (c)) the WAL area's and the data store's ties at the stores' names (`compDiskF`'s roots and geometry, the
+    -- data directory among the roots, `dataBootF`'s marks' names): a lent custody's `.fresh` tie
+    N.c.R = n.a.R → compGeo N.c n.a → (∃ jd, (N.c.dd, jd) ∈ N.c.R) → n.g.γbn = n.γbn → n.g.γpn = n.γpn →
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
     (⊢ (⌜d.db = none ∨ ∃ D, d.db = some D ∧ Perennial.EtcdGrove.bkImage.bkPreImage D⌝ ∨
           -- (#92 H7-gnm, fix (A), applied by H7 2026-12-09) the WAL disjunct: the store's named mark (`walBootF`
@@ -616,6 +619,16 @@ theorem I_comp_boot_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
   imod mono_nat_own_alloc (GF := etcdDistGF) 0 with ⟨%γpf, Hpfa, -⟩
   -- (#92 P15 option 2 + 3) the run's payload phase, fresh at `0`
   imod mono_nat_own_alloc (GF := etcdDistGF) 0 with ⟨%γph, Hpha, -⟩
+  -- (#92 F13 (c)) the data directory among the roots (`memBootFK.law`'s tie premise)
+  iunfold dataIdle at Hidle
+  icases Hidle with ⟨%hpend0, Hidle⟩
+  isimp only [Bool.false_eq_true, ↓reduceIte] at Hidle
+  icases Perennial.EtcdGrove.Robust.dataIdleFresh_root _ _ _ _ $$ Hidle with ⟨%hjd, Hidle⟩
+  ihave Hidle : dataIdle L N.c (P.cl.at N.γkb) false d $$ [Hidle]
+  · iunfold dataIdle
+    isplitr; · ipureintro; exact hpend0
+    isimp only [Bool.false_eq_true, ↓reduceIte]
+    iexact Hidle
   -- (4) the data store, at the generation's client: keyed by the run's names (`atK`; κ's writer the run's `ρ`)
   ihave #Hsi := walAreaInv_shared L a hext $$ Hai
   ihave Hidle := (dataIdle_atK P.cl N.γkb (P.cl.keyOf C.γ ρ γq γpf γph) L N.c false d).2 $$ Hidle
@@ -660,7 +673,7 @@ theorem I_comp_boot_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
   icases (lc_split (n := 1) (m := 3)).1 $$ Hlc4 with ⟨Hl1, Hl3⟩
   ihave #Hmi' : memberInvR (compX C id N.c n0.g n0.γrl) P.cl.C ((P.cl.at N.γkb).KBnone) (P.cl.KBshot N.γkb) N.γwf N.c.γf γtm n0.γnm n0.γhw n0.γds $$ [Hmi]
   · iExactEq Hmi; rfl
-  imod (hMF L N n0 ρ γm w d γt γtw γtm hdd hρ.1 hρ.2.1 hρ.2.2 hpend hsl) $$ Htie' Hak Hnb Hnv Hreg Hrw Hdc Hub Hhq Hhq2
+  imod (hMF L N n0 ρ γm w d γt γtw γtm hdd hρ.1 hρ.2.1 hρ.2.2 hpend hsl hR hgeo hjd hgb hgp) $$ Htie' Hak Hnb Hnv Hreg Hrw Hdc Hub Hhq Hhq2
       Hrl Hqa Hpfa Hpha Hl1 Hl3 [] [] [] Hmi'
     with ⟨%γs, Hsk, Hts, Hdir⟩
   · iExactEq Hdst; rfl

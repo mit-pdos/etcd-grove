@@ -297,8 +297,9 @@ abbrev s0P (C : MemberCl) (id : w64) (cl : DataClF etcdDistGF)
     (Bt : GooseLocalGS etcdDistGF → IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs →
       SrvRaft → w64 → Nat → (w64 → List GoString) → DirImage → IProp etcdDistGF)
     (BtF : GooseLocalGS etcdDistGF → IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs →
-      SrvRaft → w64 → Nat → (w64 → List GoString) → List (List w8) → IProp etcdDistGF) : CompP etcdDistGF :=
-  compPK C cl walA id dd rows Bt BtF (s0SrvK C id walA) (s0SW C id walA) (s0SW' C id walA)
+      SrvRaft → w64 → Nat → (w64 → List GoString) → List (List w8) → IProp etcdDistGF)
+    (Ln : GooseLocalGS etcdDistGF → Option (CompLentK etcdDistGF)) : CompP etcdDistGF :=
+  compPK C cl walA id dd rows Bt BtF (s0SrvK C id walA) (s0SW C id walA) (s0SW' C id walA) Ln
 
 /-- **The content gives the crash's arms** (code's half is not needed: the slot's half and the token are dropped). -/
 theorem s0Body_arms (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
@@ -411,8 +412,11 @@ theorem s0_write (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF → W
 /-- **`compSWAlloc.law` at S0a's slot** (arm (iii): the crash token, the slot's quarter of the unchosen handle, its
 half of the not-born mark and (finding 9 (a)) the receipt, whole and unlent). (P7) At the fresh phase at the arm `x`;
 code's writer is its half of the phase and the creation token. -/
-theorem s0_compSWAlloc (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop) :
-    compSWAlloc.law C id (s0SrvK C id walA) (s0SW C id walA) := by
+theorem s0_compSWAlloc (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
+    -- (#92 F13 (b)) the lent rows' vacancy arm is the slot's arm mark (`s0LentK`'s)
+    (Ln : GooseLocalGS etcdDistGF → Option (CompLentK etcdDistGF))
+    (hVx : ∀ L Lk, Lk ∈ Ln L → ∀ n x, Lk.Vx n x = s0ArmMark n.γs x) :
+    compSWAlloc.law C id (s0SrvK C id walA) (s0SW C id walA) Ln := by
   intro L N n x
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   iintro Htk Hub Hhq Hhq2 Hrl Hlc
@@ -429,10 +433,18 @@ theorem s0_compSWAlloc (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF
   imodintro
   iexists γs
   iframe Hinv Hs
-  unfold s0SW
-  iright
-  iexists x
-  iframe Hp2 Hc Hm
+  isplitl [Hp2 Hc]
+  · unfold s0SW
+    iright
+    iexists x
+    iframe Hp2 Hc Hm
+  -- (#92 F13 (b)) the arm mark, at a lent custody
+  cases hL : Ln L with
+  | none => simp only [compLentVx]; iempintro
+  | some Lk =>
+    simp only [compLentVx]
+    rw [hVx L Lk hL]
+    iexact Hm
 
 /-- **`compSrvCrash.law` at S0a's `P`**: the slot opened at the crash. -/
 theorem s0_compSrvCrash (C : MemberCl) (id : w64) (cl : DataClF etcdDistGF)
@@ -441,8 +453,9 @@ theorem s0_compSrvCrash (C : MemberCl) (id : w64) (cl : DataClF etcdDistGF)
     (Bt : GooseLocalGS etcdDistGF → IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs →
       SrvRaft → w64 → Nat → (w64 → List GoString) → DirImage → IProp etcdDistGF)
     (BtF : GooseLocalGS etcdDistGF → IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs →
-      SrvRaft → w64 → Nat → (w64 → List GoString) → List (List w8) → IProp etcdDistGF) :
-    compSrvCrash.law C id (s0P C id cl walA dd rows Bt BtF) := by
+      SrvRaft → w64 → Nat → (w64 → List GoString) → List (List w8) → IProp etcdDistGF)
+    (Ln : GooseLocalGS etcdDistGF → Option (CompLentK etcdDistGF)) :
+    compSrvCrash.law C id (s0P C id cl walA dd rows Bt BtF Ln) := by
   intro L N n
   dsimp only [s0P, compPK]
   iintro Hk Htk Hcr
@@ -460,8 +473,9 @@ theorem s0_compSrvBorn (C : MemberCl) (id : w64) (cl : DataClF etcdDistGF)
     (Bt : GooseLocalGS etcdDistGF → IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs →
       SrvRaft → w64 → Nat → (w64 → List GoString) → DirImage → IProp etcdDistGF)
     (BtF : GooseLocalGS etcdDistGF → IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs →
-      SrvRaft → w64 → Nat → (w64 → List GoString) → List (List w8) → IProp etcdDistGF) :
-    compSrvBorn.law C id (s0P C id cl walA dd rows Bt BtF) := by
+      SrvRaft → w64 → Nat → (w64 → List GoString) → List (List w8) → IProp etcdDistGF)
+    (Ln : GooseLocalGS etcdDistGF → Option (CompLentK etcdDistGF)) :
+    compSrvBorn.law C id (s0P C id cl walA dd rows Bt BtF Ln) := by
   intro L N n Q hQ
   dsimp only [s0P, compPK]
   iintro HQ Hk Htk Hcr
@@ -481,10 +495,14 @@ theorem s0_memBootFK (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Serv
     (Bt : GooseLocalGS etcdDistGF → IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs →
       SrvRaft → w64 → Nat → (w64 → List GoString) → DirImage → IProp etcdDistGF)
     (BtF : GooseLocalGS etcdDistGF → IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs →
-      SrvRaft → w64 → Nat → (w64 → List GoString) → List (List w8) → IProp etcdDistGF) :
-    memBootFK.law C cfg id (s0P C id cl walA dd rows Bt BtF) :=
-  memBootFK_compPK C cfg id cl walA dd rows Bt BtF (s0SrvK C id walA) (s0SW C id walA) (s0SW' C id walA)
-    (s0_compSWAlloc C id walA) (fun L N n => s0SrvK_persistent C id walA L N n)
+      SrvRaft → w64 → Nat → (w64 → List GoString) → List (List w8) → IProp etcdDistGF)
+    (Ln : GooseLocalGS etcdDistGF → Option (CompLentK etcdDistGF))
+    (hVx : ∀ L Lk, Lk ∈ Ln L → ∀ n x, Lk.Vx n x = s0ArmMark n.γs x)
+    (hLn : ∀ L Lk, Lk ∈ Ln L → Lk.id = id ∧ Lk.dd = dd) (hdd0 : dd = cfg.DataDir')
+    (hImg : ∀ (L : GooseLocalGS etcdDistGF) j D, cl.imgC j D = srvImageM (hG := ⟨G, atCtx L⟩) C.γ j D) :
+    memBootFK.law C cfg id (s0P C id cl walA dd rows Bt BtF Ln) :=
+  memBootFK_compPK C cfg id cl walA dd rows Bt BtF (s0SrvK C id walA) (s0SW C id walA) (s0SW' C id walA) Ln
+    (s0_compSWAlloc C id walA Ln hVx) (fun L N n => s0SrvK_persistent C id walA L N n) hLn hdd0 hImg
 
 /-- **The slot allocated at a restart's arm (ii)** (`memBootR.law`'s slot half): raft's state given to the code
 (`compRestI`'s), its crash token, and arm (ii)'s WAL side (not opened: the tie at the boot's read history, the
@@ -544,13 +562,17 @@ theorem s0_gate (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerCon
     (Bt : GooseLocalGS etcdDistGF → IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs →
       SrvRaft → w64 → Nat → (w64 → List GoString) → DirImage → IProp etcdDistGF)
     (BtF : GooseLocalGS etcdDistGF → IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs →
-      SrvRaft → w64 → Nat → (w64 → List GoString) → List (List w8) → IProp etcdDistGF) :
-    compSWAlloc.law C id (s0SrvK C id walA) (s0SW C id walA) ∧
-    compSrvCrash.law C id (s0P C id cl walA dd rows Bt BtF) ∧
-    compSrvBorn.law C id (s0P C id cl walA dd rows Bt BtF) ∧
-    memBootFK.law C cfg id (s0P C id cl walA dd rows Bt BtF) :=
-  ⟨s0_compSWAlloc C id walA, s0_compSrvCrash C id cl walA dd rows Bt BtF,
-    s0_compSrvBorn C id cl walA dd rows Bt BtF, s0_memBootFK C cfg id cl walA dd rows Bt BtF⟩
+      SrvRaft → w64 → Nat → (w64 → List GoString) → List (List w8) → IProp etcdDistGF)
+    (Ln : GooseLocalGS etcdDistGF → Option (CompLentK etcdDistGF))
+    (hVx : ∀ L Lk, Lk ∈ Ln L → ∀ n x, Lk.Vx n x = s0ArmMark n.γs x)
+    (hLn : ∀ L Lk, Lk ∈ Ln L → Lk.id = id ∧ Lk.dd = dd) (hdd0 : dd = cfg.DataDir')
+    (hImg : ∀ (L : GooseLocalGS etcdDistGF) j D, cl.imgC j D = srvImageM (hG := ⟨G, atCtx L⟩) C.γ j D) :
+    compSWAlloc.law C id (s0SrvK C id walA) (s0SW C id walA) Ln ∧
+    compSrvCrash.law C id (s0P C id cl walA dd rows Bt BtF Ln) ∧
+    compSrvBorn.law C id (s0P C id cl walA dd rows Bt BtF Ln) ∧
+    memBootFK.law C cfg id (s0P C id cl walA dd rows Bt BtF Ln) :=
+  ⟨s0_compSWAlloc C id walA Ln hVx, s0_compSrvCrash C id cl walA dd rows Bt BtF Ln,
+    s0_compSrvBorn C id cl walA dd rows Bt BtF Ln, s0_memBootFK C cfg id cl walA dd rows Bt BtF Ln hVx hLn hdd0 hImg⟩
 
 end s0
 

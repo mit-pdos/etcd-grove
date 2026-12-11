@@ -54,6 +54,8 @@ structure CompPKArgs [AllG etcdDistGF] where
   SW' : GooseLocalGS etcdDistGF → GName → IProp etcdDistGF
   /-- (#92 S2) the restart image's directory row, what a (lent) restart's stop keeps (`compK`'s `RDr`) -/
   RDr : GooseLocalGS etcdDistGF → IProp etcdDistGF
+  /-- (#92 F12, staged swap) the first start's lent rows (`compPK`'s `Ln`; S0's: `some (s0LentK RD Qs id dd)`) -/
+  Ln : GooseLocalGS etcdDistGF → Option (CompLentK etcdDistGF)
 
 variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
   [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
@@ -67,7 +69,7 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
 7607355847, P1) at the member `C` (the custody's member invariant, `compKCtx`). -/
 abbrev CompPKArgs.P (A : CompPKArgs) (C : MemberCl) (d : Deployment) (i : Nat) : CompP etcdDistGF :=
   compPK C A.cl (compWalAOf (memberCfgD d i).DataDir') (memberIdD d i) (memberCfgD d i).DataDir' A.rows A.Bt A.BtF
-    A.srvK A.SW A.SW'
+    A.srvK A.SW A.SW' A.Ln
 
 variable [π : NetProtoGS]
 
@@ -85,10 +87,16 @@ structure CompPKLaws (A : CompPKArgs) (c : ClusterNames) (d : Deployment) (boot 
   hSCF : ∀ (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF) (cs : List (List w8)),
     NewServer.specCaseComp (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
       (compK (hG := ⟨G, atCtx L⟩) (memberClD c d boot) N A.cl n (A.srvK L) (A.rows L) (A.Bt L) (A.BtF L)
-        (A.SW L) (A.SW' L) (A.RDr L) none) (.fresh cs)
+        (A.SW L) (A.SW' L) (A.RDr L) (A.Ln L)) (.fresh cs)
   hBt : ∀ L : GooseLocalGS etcdDistGF, bootRestartK.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (A.Bt L)
   hBtF : ∀ L : GooseLocalGS etcdDistGF, bootFirstK.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (A.BtF L)
-  hSWA : compSWAlloc.law (memberClD c d boot) (memberIdD d i) A.srvK A.SW
+  hSWA : compSWAlloc.law (memberClD c d boot) (memberIdD d i) A.srvK A.SW A.Ln
+  /-- (#92 F13 (c)) the lent rows at the member's id and data directory (at `s0LentK … (memberIdD d i)
+  (memberCfgD d i).DataDir'`, `rfl`) -/
+  hLn : ∀ L Lk, Lk ∈ A.Ln L → Lk.id = memberIdD d i ∧ Lk.dd = (memberCfgD d i).DataDir'
+  /-- (#92 F13 (c), P25) the client's image certificate is the member's network one (M5's `cl.imgC := srvImageM C.γ`) -/
+  hImg : ∀ (L : GooseLocalGS etcdDistGF) j D,
+    A.cl.imgC j D = srvImageM (hG := ⟨G, atCtx L⟩) (memberClD c d boot).γ j D
   /-- (#92 7607355847, P1) the slot is persistent: the custody's live `dir` arms name it beside `keep`'s copy
   (`compKCtx`); at S0's slot, `s0SrvK_persistent`. -/
   hSKp : ∀ L N n, Persistent (A.srvK L N n)
@@ -120,7 +128,7 @@ theorem I_comp_lawsPK2 (A : CompPKArgs) (c : ClusterNames) (d : Deployment) (boo
     (hStartL_tmp : ∀ (L : GooseLocalGS etcdDistGF) (Ls : SrvLent etcdDistGF),
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; EtcdServer.Start.spec (GF := etcdDistGF) (some Ls) srvStopLeft) :
     MemberDiskI.Laws (I_compD c d boot i (A.P (memberClD c d boot) d i)) c d boot i :=
-  I_comp_lawsPK1 A.Wc A.Dc c d boot i A.cl A.rows A.Bt A.BtF A.srvK A.SW A.SW' A.RDr hL.hW hL.hD hL.hM hL.hSC hL.hSCF
+  I_comp_lawsPK1 A.Wc A.Dc c d boot i A.cl A.rows A.Bt A.BtF A.srvK A.SW A.SW' A.RDr A.Ln hL.hLn hL.hImg hL.hW hL.hD hL.hM hL.hSC hL.hSCF
     hL.hBt hL.hBtF hL.hSWA hL.hSKp hL.hS hL.hKB hL.hSB hL.hPR hok Hd Hcls Henv Hfips hb hL.hPC hL.hKP hL.hBF hL.hCL
     (fun L lent => letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
       EtcdServer.Start.spec_atAll EtcdServer.wp_Start (hStartL_tmp L) lent trivial)

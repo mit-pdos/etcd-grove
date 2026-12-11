@@ -639,6 +639,19 @@ abbrev bootFirstK.law
 end compK
 
 
+/-- (#92 F12, staged swap) **The custody's lent rows at a directory state**: a first start's (`.fresh`) are `o`, every
+other state's none. `compPK` passes it to `compK`, so that the member's first start is lent while its restart stays
+plain (hSC, `specCaseComp_lentRestart`, is at `none`). -/
+def compLnAt {α : Type} : DirState → Option α → Option α
+  | .fresh _, o => o
+  | _, _ => none
+
+/-- (#92 F13 (b)) **The lent rows' vacancy arm at the stores' names `n` and the arm `x`**: `L.Vx n x` at a lent
+custody, nothing at a plain one (`compSWAlloc.law`'s output, which `compK`'s `.fresh` vacancy takes). -/
+def compLentVx {GF : BundledGFunctors} : Option (CompLentK GF) → CompRN GF → CrashNames → IProp GF
+  | none, _, _ => iprop(True)
+  | some Lk, n, x => Lk.Vx n x
+
 /-! ## The member's parameters at the custody `compK` (the glue: `RestartGlue.lean`) -/
 
 section nsK
@@ -665,13 +678,15 @@ def compPK (C : MemberCl) (cl : DataClF etcdDistGF) (walA : GooseLocalGS etcdDis
     (BtF : GooseLocalGS etcdDistGF → IProp etcdDistGF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs →
       SrvRaft → w64 → Nat → (w64 → List GoString) → List (List w8) → IProp etcdDistGF)
     (srvK : GooseLocalGS etcdDistGF → CompN → CompRN etcdDistGF → IProp etcdDistGF)
-    (SW SW' : GooseLocalGS etcdDistGF → GName → IProp etcdDistGF) : CompP etcdDistGF where
+    (SW SW' : GooseLocalGS etcdDistGF → GName → IProp etcdDistGF)
+    -- (#92 F12, staged swap) the first start's lent rows (`compLnAt`: the restart stays plain)
+    (Ln : GooseLocalGS etcdDistGF → Option (CompLentK etcdDistGF)) : CompP etcdDistGF where
   cl := cl
   walA := walA
   dirC L N n ρ dsd :=
     -- (#92 S2) `dir` reads no `RDr` (only `lent` does)
-    (compK (hG := ⟨G, atCtx L⟩) C N cl n (srvK L) (rows L) (Bt L) (BtF L) (SW L) (SW' L) emp none).dir ρ.rd.raft.raft ρ id
-      dd dsd
+    (compK (hG := ⟨G, atCtx L⟩) C N cl n (srvK L) (rows L) (Bt L) (BtF L) (SW L) (SW' L) emp (compLnAt dsd (Ln L))).dir
+      ρ.rd.raft.raft ρ id dd dsd
   srvK := srvK
 
 /-- (P-C6) **The run's keep slot allocated at its "before `newRaftNode`" arm** (hypothesis on `compPK`'s parameters
@@ -691,13 +706,16 @@ code is an invariant, whose content a credit takes out from under the later at t
 member invariant's lent form (`compX.unborn`'s `ghostVar n.γrl ½ true`) until `newRaftNode` lends the state. -/
 abbrev compSWAlloc.law (C : MemberCl) (id : w64)
     (srvK : GooseLocalGS etcdDistGF → CompN → CompRN etcdDistGF → IProp etcdDistGF)
-    (SW : GooseLocalGS etcdDistGF → GName → IProp etcdDistGF) : Prop :=
+    (SW : GooseLocalGS etcdDistGF → GName → IProp etcdDistGF)
+    (Ln : GooseLocalGS etcdDistGF → Option (CompLentK etcdDistGF)) : Prop :=
   ∀ (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF) (x : CrashNames),
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
     (⊢ nodeCrashTok C.γ.cl id x -∗ Perennial.EtcdGrove.Robust.walUnbornH n.γbn -∗
       Perennial.EtcdGrove.Robust.walHdlQ n.γhw -∗ Perennial.EtcdGrove.Robust.walHdlQ n.γhw2 -∗
       ghostVar n.γrl (1 : Qp) false -∗ £ 1 ={⊤ \ ↑memberRobustN}=∗
-      ∃ γs : GName, srvK L N { n with γs := γs } ∗ token (GF := etcdDistGF) γs ∗ SW L γs)
+      ∃ γs : GName, srvK L N { n with γs := γs } ∗ token (GF := etcdDistGF) γs ∗ SW L γs ∗
+        -- (#92 F13 (b)) at a lent first start, the lent rows' witness of the vacancy's arm `x` (S0's arm mark)
+        compLentVx (Ln L) { n with γs := γs } x)
 
 -- `newServerR_of_specCaseComp` (M4-C2): proved in `RestartGlue.lean`.
 -- `memBootFK_compPK` (P-C6): proved in `RestartGlue.lean`.
