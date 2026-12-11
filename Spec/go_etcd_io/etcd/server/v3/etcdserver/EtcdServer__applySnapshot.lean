@@ -371,6 +371,9 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none) :
         -- (M6b-6) the client's index reader is the meta bucket's consistent index (`dataLive_ren`'s `hjD` at the image;
         -- at the member `dataClAt`, `metaIdxOf_encMeta`; `DataRestartOpen.dataRen_step`'s `hIM`)
         (hIM : ∀ (D' : backend.Data) (m : MetaCI), metaIs D' m → S.cl.idx D' = uint.nat m.1)
+        -- (M6b-6) the database syncing: the crash-mode open's (`newFileM`'s crash arm; bbolt's crash-mode `Open`), as at the
+        -- member's boot (`bootstrap.spec`'s premise)
+        (hnf : cfg.UnsafeNoFsync' = false)
         (halarm : ((backend.rbData d.P D).lookup go!"alarm").getD ∅ = ∅)
         -- (the backend-auth-split stage) the alarm bucket in the table
         (halbi : d.P.has mvcc.alarmBI ∧

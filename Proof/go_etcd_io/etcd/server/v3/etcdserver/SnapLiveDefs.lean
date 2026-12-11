@@ -38,6 +38,7 @@ namespace EtcdGrove
 
 open Iris Iris.BI go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.raft.v3
 open Perennial.EtcdGrove.Robust
+open mvcc.api (mvccLeases)
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -139,6 +140,116 @@ def SrvLentAt (Tk : Fs.Ino → Fs.Ino → w64 → IProp GF) (Rm : w64 → IProp 
   γr.raft.raft.snapLoc nid = some S.c.γd ∧
   (∀ (j : w64) (Dj : backend.Data), S.cl.imgC j Dj = srvImageM γr.raft.raft j Dj) ∧
   (∀ (D' : backend.Data) (m : MetaCI), metaIs D' m → S.cl.idx D' = uint.nat m.1)
+
+/-- **What `applySnapshot`'s code leaves at a crash-mode member** (M6b-6; `snapWalkPost` at the crash mode,
+`applySnapshot_walkCrash`): the new backend's stop channels at its inode `isN` (`isStopChansM … (some isN)`, the live
+open's), the live install's ticket back at `(J', isN)` (`srvLiveTk`) in place of the server's removal counter, code's
+share of the backend path's claim at `J'` (`bPathQ … srvRowShare J'`) in place of the whole claim. -/
+def snapWalkPostCrash (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc) (E : apply.AEnv GF)
+    (ρ : ReqNames) (γr : ReadNames) (d : mvcc.KBReal) (D : backend.Data) (A A' : List EntryModel)
+    (x : apply.ApplyKV) (ss : Loc) (dd : GoString) (hk : Loc) (S : SrvData GF) (c0 : Nat) (γn : NetNames GF)
+    (t : Loc) (c : TrN GF) (rs : trIds) (idm : w64) (lp al ast cl : Loc)
+    (memI : GMap w64 apply.MemberM) (quota : w64) (wad : time.Duration) (Lr : List w64)
+    (recs : List (w64 × w64 × w64)) (U : List w64) (reqOf : w64 → w64) : IProp GF :=
+  iprop(∃ (d' : mvcc.KBReal) (π0 : ApplyPhys) (g : GoFunc) (up' : Loc)
+      (opts' : apply.ApplierOptions) (L : List w64) (spc : Loc) (jf : Nat)
+      (γcf : GName) (w0 : GoInterface) (RD0 : IProp GF) (up : Loc) (lg : Loc) (ua : GoInterface)
+      (isN J' : Fs.Ino),
+    ⌜d'.P = d.P ∧ d'.cm = true ∧ π0.m0 = (sv.Metadata'.Index', π0.m0.2) ∧ mvcc.bridgeParams d'.P ∧
+      (∀ f, (netRh γn).member f → f ≠ idm → f ∈ L) ∧ g ≠ func.nil ∧
+      opts'.Logger' = lg ∧ opts'.KV' = E.kv ∧
+      opts'.AlarmStore' = al ∧ opts'.AuthStore' = auth.authIface ast ∧
+      opts'.Lessor' = lease.lessorIface lp ∧ opts'.Cluster' = cl ∧
+      opts'.ConsistentIndex' = ciIface ci ∧ opts'.Backend' = srvBeIface d'.be ∧
+      opts'.QuotaBackendBytesCfg' = quota ∧ opts'.WarningApplyDuration' = wad ∧
+      opts'.RaftStatus' = interface.mkOk EtcdServer.ty.PointerType #s ∧
+      opts'.SnapshotServer' = interface.mkOk EtcdServer.ty.PointerType #s⌝ ∗
+    -- the snapshot's backend and what reads and writes it (persistent)
+    backend.isBackend d'.γB d'.P (mvcc.api.mvccW d'.gx)
+      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) d'.be ∗
+    -- (2026-11-02, branch `snap-window`) its hooks the server's `s.beHooks` (`OpenSnapshotBackend`'s)
+    backend.hooksAt d'.be (storage.hooksIface hk) ∗ structFieldRef EtcdServer go!"beHooks" s ↦□ hk ∗
+    backend.isStopChansM d'.γB d'.P (mvcc.api.mvccW d'.gx)
+      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) d'.be (some isN) ∗
+    mvcc.keySized d'.γB d'.P d'.be ∗
+    backend.hooksOk d.P (fun _ => mvcc.api.mvccW d'.gx)
+      (fun γB => batchLockInv (γ.withPh (futPhys π0 γB)) (metaTMR γr.raft.raft.cl (futPhys π0 γB) γB d.P)) (storage.hooksIface hk) ∗
+    isServerCI s (γ.withPh (futPhys π0 d'.γB)) ci γr.raft.raft.cl TRow.triv (srvLink γr.raft.raft ρ.lw) ∗
+    hookSpec (γ.withPh (futPhys π0 d'.γB)) ci γr.raft.raft.cl (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P) ρ.lw #g ∗
+    monoListIdxOwn γ.fut jf (futPhys π0 d'.γB, γcf) ∗ applyRegd (γ.withPh (futPhys π0 d'.γB)) ∗
+    srvBeRO d' ∗
+    srvWAddr s ↦□ w0 ∗ srvLgAddr s ↦□ lg ∗
+    waitOk w0 RD0 (fun ot id => waitRegdOpt ρ.wait id ot) (fun ot id => waitGoneOpt ρ.wait id ot) ∗
+    -- the apply thread's own (spatial); (P6.2) the hook frozen at `g` (strict M1 had the exclusive
+    -- half `plHook d'.γB g`; the mvcc merge, 2026-11-06, takes `lean`'s frozen hook)
+    backend.plHookRO d'.γB g ∗
+    applyThread (γ.withPh (futPhys π0 d'.γB)) (stLoaded (γ.withPh (futPhys π0 d'.γB))
+      { k := W64 0, p := sv.Metadata'.Index', eff := sv.Metadata'.Index', pending := false }) ∗
+    applyBackend (γ.withPh (futPhys π0 d'.γB)) ci
+      (interface.mkOk go_etcd_io.etcd.server.v3.storage.backend.backend.ty.PointerType #d'.be) ∗
+    dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d') ∗ srvBemuReaderAt s E.γbe E.γlv ∗
+    -- (2026-12-05, `/version`'s item 1) the live flag, for the new `srvBeOwn`
+    dghostVar E.γlv (DFrac.own 1) false ∗
+    srvBeAddr s ↦{DFrac.own (1 : Qp).half} srvBeIface d'.be ∗
+    -- (d6 round (B) B2, gap (ii)) the apply thread's lend halves, back from the relink and `srv_be_swap`, for the new `srvBeOwn`
+    lendHalf ρ.lw false ∗ unbumpWit ρ.lw ∗
+    srvLiveTk dd S c0 isN J' sv.Metadata'.Index' ∗
+    authBeOn ast d'.be ∗ clusterBeOn cl d'.be ∗ lease.lessorBeOn lp d'.be ∗
+    lease.leaseOwn (mvccLeases E.γ) Lr (mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γr.kv A'))) ∗
+      lease.lessorRdOf (mvccLeases E.γ) ∗
+    lease.leaseRevokers (mvccLeases E.γ) Lr ∗
+    apply.ltHalf E Lr ∗ apply.ltHalf E Lr ∗ apply.everOwn E (U ++ recs.map (·.1)) ∗
+    □ ([∗list] x ∈ recs, lease.leaseReqIs (mvccLeases E.γ) x.1 (reqOf x.1)) ∗
+    -- (2026-11-04, the lease-expiry plan's step 2) the lessor's range deleter (`srvApplyKV`'s): its
+    -- owner's half at the store's `Write` (the mvcc merge, 2026-11-06: `lean`'s `lease.rdAt
+    -- (mvcc.api.mvccLeases E.γ) E.s`, the deleter at every watchable store over the inner store, restated at the
+    -- API's `mvccDeleter`)
+    -- (R4, 2026-11-07) the walk rebuilds it for the new closure after `lessor.Recover`, from
+    -- `KV.Write.contract` at the store handle's type (`applySnapshot_walk`)
+    (∃ rd : GoFunc, lease.rdOwn (mvccLeases E.γ) rd ∗ mvcc.api.mvccDeleter rd E.γ) ∗
+    -- (R4, 2026-11-07) the store's builders, the old applier's (`applierFor_envAus`), for the new
+    -- applier's options
+    apply.envAus E (srvApi.srvChan γ ρ.lw) ∗
+    apply.bkRT d' ∗
+    -- (2026-11-02, the backend-auth-split stage) the cluster's buckets idle, the others a part (the
+    -- lease-expiry plan's S2–S4: the image's lease bucket kept; P6.2: the part by the auth mode)
+    backend.rbOwnIn d'.γB membership.clusterBkts
+      (<[go!"alarm" := ∅]> (<[go!"lease" := ((backend.rbData d.P D).lookup go!"lease").getD ∅]> (backend.rbData d.P D))) ∗
+    backend.rbPart d'.γB (restSet E.authMode)
+      (<[go!"alarm" := ∅]> (<[go!"lease" := ((backend.rbData d.P D).lookup go!"lease").getD ∅]> (backend.rbData d.P D))) ∗
+    -- (P6.2, 2026-11-03) the apply thread's share of the new backend's open token by the mode
+    membership.clusterMem cl memI ∗ backend.bOpen d'.γB (srvOpenQ E.authMode) ∗
+    -- (2026-11-02, the backend-auth-split stage) the new backend's pool of readers
+    backend.bkRPool d'.γB d'.P d'.be ∗
+    -- (strict M1) the store, restored: its open token, its backend's whole share, the apply thread's
+    -- halves at the image's committed log (the mvcc merge: its model, `kvModel`)
+    mvcc.api.mvccOpen E.γ ∗
+    mvcc.api.mvccBackend E.γ 1 d' (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) ∗
+    srvApi.wStQ E.γs E.stq (kvModel γr.kv A') (crevOf γr.kv A') ∗ srvApi.crOwn E.γs (crevOf γr.kv A') ∗
+    -- (item 7b F4) the apply thread's window token at no window (the walk freed it)
+    E.Wt none ∗
+    trLive γn t c L ∗ srvLgReader s ∗
+    epAppliedIAddr ep ↦ sv.Metadata'.Index' ∗ epAppliedTAddr ep ↦ sv.Metadata'.Term' ∗
+    epDiskSnapAddr ep ↦ sv.Metadata'.Index' ∗ epMemSnapAddr ep ↦ sv.Metadata'.Index' ∗
+    epConfStateAddr ep ↦ spc ∗ csOptA spc DFrac.discard sv.Metadata'.ConfState' ∗
+    backend.bPathQ d'.γB.db (config.backendPathOf dd) srvRowShare J' ∗ backend.bFile d'.γB (config.backendPathOf dd) ∗ alarmBeOn al d'.be ∗
+    -- (2026-11-01, J8a) the old KV's reader resource of the auth store (`NewUberApplier` takes none)
+    E.RD ∗
+    -- (d6 round (B) B2) the new applier at the new names' channel (`srvChan` reads the current physical names)
+    (∀ E1 : apply.AEnv GF, apply.backendOptsOk E1 (srvApi.srvChan (γ.withPh (futPhys π0 d'.γB)) ρ.lw) opts' -∗
+      apply.uberIs E1 (srvApi.srvChan (γ.withPh (futPhys π0 d'.γB)) ρ.lw) up' opts' ∗
+        apply.uberOwn E1 (srvApi.srvChan (γ.withPh (futPhys π0 d'.γB)) ρ.lw) up' (apply.alarmChain E1.authOn false false)) ∗
+    srvUberApplyAddr s ↦ (interface.mkOk apply.uberApplier.ty.PointerType #up' : GoInterface) ∗
+    -- what is left of the old applier's: (P6.2, 2026-11-03) the auth row by the mode
+    -- (`snapAuthRowM`: on, the new backend's at the image's state; until then the old one's
+    -- `srvAuthApplyRes`, and the old backend's buckets, which nothing used)
+    revAuth E x.log ∗
+    snapAuthRowM E.authMode s E (srvApi.srvChan γ ρ.lw) ua ast γr A' d'
+      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) g ∗
+    RD0 ∗ apply.uberOwn E (srvApi.srvChan γ ρ.lw) up x.chain)
+    -- (the mvcc merge) `lean`'s post also held the watchable store's own closer's parts (`wsk`'s
+    -- `stopc`, `mvcc.stopCloser`, `mvcc.wsWaiter`, from `restorePre_of_apply`): over the API the
+    -- store's close right is `mvccOpen E.γ` above.
 
 end defs
 
