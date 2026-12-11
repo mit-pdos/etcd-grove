@@ -639,13 +639,6 @@ abbrev bootFirstK.law
 end compK
 
 
-/-- (#92 F12, staged swap) **The custody's lent rows at a directory state**: a first start's (`.fresh`) are `o`, every
-other state's none. `compPK` passes it to `compK`, so that the member's first start is lent while its restart stays
-plain (hSC, `specCaseComp_lentRestart`, is at `none`). -/
-def compLnAt {α : Type} : DirState → Option α → Option α
-  | .fresh _, o => o
-  | _, _ => none
-
 /-! ## The member's parameters at the custody `compK` (the glue: `RestartGlue.lean`) -/
 
 section nsK
@@ -661,6 +654,13 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
   [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
   [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] [go.BasicIntoValInj]
   [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
+
+/-- (#92 F12, staged swap) **The custody's lent rows at a directory state**: a first start's (`.fresh`) are `o`, every
+other state's none. `compPK` passes it to `compK`, so that the member's first start is lent while its restart stays
+plain (hSC, `specCaseComp_lentRestart`, is at `none`). -/
+def compLnAt {α : Type} : DirState → Option α → Option α
+  | .fresh _, o => o
+  | _, _ => none
 
 /-- (#92 F13 (b)) **The lent rows' vacancy arm at the stores' names `n` and the arm `x`**: `L.Vx n x` at a lent
 custody, nothing at a plain one (`compSWAlloc.law`'s output, which `compK`'s `.fresh` vacancy takes). -/
