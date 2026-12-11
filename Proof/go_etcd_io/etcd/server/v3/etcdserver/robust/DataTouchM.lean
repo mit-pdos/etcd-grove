@@ -563,8 +563,8 @@ theorem dataDbFirst_cm (c : DataN) (g : DataG) (blank : Bool) (jm : Ino) (cm cm'
 theorem dataDbFirst_mk (c : DataN) (g : DataG) (blank : Bool) (J : Ino) (cm : DirCl) (n : Nat) (Dd : backend.Data) :
     dataDbFirst (GF := GF) c g blank none n Dd ⊢ dataDbFirst c g blank (some (J, cm, none)) n Dd := .rfl
 
-theorem dataSnapsB_eq (c : DataN) (g : DataG) (d : DataAbs) {m1 m2 : Bool} (h : m1 = m2) :
-    dataSnapsB (GF := GF) c g m1 d ⊢ dataSnapsB c g m2 d := by
+theorem dataSnapsB_eq (c : DataN) (g : DataG) {m1 m2 : Bool} (h : m1 = m2) :
+    dataSnapsB (GF := GF) c g m1 ⊢ dataSnapsB c g m2 := by
   subst h; exact .rfl
 
 theorem isDataStore_sharedInv (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) :
@@ -622,12 +622,12 @@ theorem dataFirst_open (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs)
         cleanAbsPath c.dd ∧ c.dd.length < 4096⌝ ∗
       cd.own jd (1 : Qp).half ∗ dataSubRowA false (1 : Qp).half (1 : Qp).half ms ∗
       ghostVar g.γdr (1 : Qp).half ((jd, cd, ms, Dd) : Ino × DirCl × DataSub × backend.Data) ∗
-      dataDbFirst c g blank ms n Dd ∗ dataSnapsB c g (DataSub.snapMade ms) d ∗
+      dataDbFirst c g blank ms n Dd ∗ dataSnapsB c g (DataSub.snapMade ms) ∗
       (∀ (cd' : DirCl) (ms' : DataSub),
         ⌜dataGoneTie jd cd' ms' n d ∧ dataLeftHA jd cd' ms' n blank ∧ dataMsTie jd cd' ms'⌝ -∗
         cd'.own jd (1 : Qp).half -∗ dataSubRowA false (1 : Qp).half (1 : Qp).half ms' -∗
         ghostVar g.γdr (1 : Qp).half ((jd, cd', ms', Dd) : Ino × DirCl × DataSub × backend.Data) -∗
-        dataDbFirst c g blank ms' n Dd -∗ dataSnapsB c g (DataSub.snapMade ms') d -∗
+        dataDbFirst c g blank ms' n Dd -∗ dataSnapsB c g (DataSub.snapMade ms') -∗
         dataBodyAt c cl g d .first) := by
   simp only [dataBodyAt]
   iintro (⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %htie, Hfr, Hlife, Hfl, Hdirs, Hdbf, Hsnaps, Hpd⟩ | HL) Hx
@@ -636,7 +636,7 @@ theorem dataFirst_open (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs)
     isplitl [HL]; · iexact HL
     iexact Hx
   iframe Hx
-  obtain ⟨hft, hgone, hsn⟩ := htie
+  obtain ⟨hft, hgone⟩ := htie
   iunfold dataDirs at Hdirs
   icases Hdirs with ⟨%hdirs, Hcd, Hsr, Hcn, Hdr, %hmt⟩
   obtain ⟨hR, hrw, hcl, hlen, hL⟩ := hdirs
@@ -649,7 +649,7 @@ theorem dataFirst_open (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs)
   ileft
   iexists blank, jd, cd', ms', n, Dd, b
   isplitr
-  · ipureintro; exact ⟨hft, hg', hsn⟩
+  · ipureintro; exact ⟨hft, hg'⟩
   iframe Hfr Hlife Hfl Hdbf Hsnaps Hpd
   iunfold dataDirs
   isplitr
@@ -868,7 +868,7 @@ theorem dataProbeLend (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (jd
     · iframe Hn Hrest
     ihave Hsr := Hss $$ %(cm0.setTouch (hn o)) Hcm
     ihave Hdbf := dataDbFirst_cm c g blank jm (cm0.setTouch h) (cm0.setTouch (hn o)) ss n Dd $$ Hdbf
-    ihave Hsnaps := dataSnapsB_eq c g d (DataSub.snapMade_cm jm (cm0.setTouch h) (cm0.setTouch (hn o)) ss) $$ Hsnaps
+    ihave Hsnaps := dataSnapsB_eq c g (DataSub.snapMade_cm jm (cm0.setTouch h) (cm0.setTouch (hn o)) ss) $$ Hsnaps
     ihave Hbody := Hback $$ %cd0 %(some (jm, cm0.setTouch (hn o), ss)) %hp' Hcdb Hsr Hdr2 Hdbf Hsnaps
     imod Hcl $$ Hbody with -
     imodintro
@@ -974,7 +974,7 @@ theorem dataMkLendM (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (jd :
         · iapply (DirCl.own_whole J _ hJ).2
           iexact HJ1
         ihave Hdbf := dataDbFirst_mk c g blank J (DirCl.whole hJ) n Dd $$ Hdbf
-        ihave Hsnaps := dataSnapsB_eq c g d (m1 := DataSub.snapMade (none : DataSub))
+        ihave Hsnaps := dataSnapsB_eq c g (m1 := DataSub.snapMade (none : DataSub))
           (m2 := DataSub.snapMade (some (J, DirCl.whole hJ, none))) rfl $$ Hsnaps
         ihave Hbody := Hback $$ %(DirCl.split go!"member" (mkMemberH jd J s x h) h2)
           %(some (J, DirCl.whole hJ, none)) %hp1 Hcdb Hsr Hdr2 Hdbf Hsnaps

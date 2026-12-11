@@ -299,10 +299,6 @@ private theorem fsNoErrOfL {cf : FsCtx GF} (_hcf : theFs GF = some cf) : FsNoErr
   rw [hS] at h1
   exact h1
 
-private theorem dataSnapsB_snapsL (c : DataN) (g : DataG) (d1 d2 : DataAbs) (h : d1.snaps = d2.snaps) :
-    dataSnapsB (GF := GF) c g true d1 = dataSnapsB c g true d2 := by
-  unfold dataSnapsB; rw [h]
-
 /-- (liveinst T1, T1-TAKE-DESIGN §8) **The live take inside the data store, lent** (`dataSnapTake`'s proof with the
 live mark in place of the revival's): a saved image at `j` above code's ceiling `x0` taken from the store's own
 snapshot directory, lent: code gets half of the name's claim with the file's inode only (`snapHeldQ … ½ js (· = i)
@@ -319,7 +315,7 @@ theorem dataLiveTake (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (j :
     ⊢ £ 1 -∗ isDataStore c cl g γt -∗ dataBorn c.γf -∗ walBornG g.γbn -∗
       snapDirInvB (config.snapDirOf c.dd) c.γd (dataImgG c cl g) (dataRmG c g) -∗ snapSaved c.γd j -∗
       dataTakeFree g x0 -∗
-      |NC={⊤}=> ∃ (Dj : backend.Data) (js i : Ino), dataTakeLive g x0 j ∗ dataLMark g j ∗
+      |NC={⊤}=> ∃ (Dj : backend.Data) (js i : Ino), dataTakeLive g x0 j Dj ∗ dataLMark g j ∗
         storage.snapHeldQ (snap.snapDBPath (config.snapDirOf c.dd) j) (1 : Qp).half js (fun i' => iprop(⌜i' = i⌝))
           iprop(True) ∗ □ dataImgG c cl g j Dj ∗ osRoots (L := hG.goose_localGS) c.R ∗ ⌜RootsOk c.R⌝ := by
   iintro Hlc2 #Hst #Hbo #Hbn #Hsb #Hsv Htf Hnc
@@ -342,13 +338,13 @@ theorem dataLiveTake (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (j :
   imod snapDir_takeQ_mask ((⊤ : CoPset) \ ↑dataN) snapDirN_sub_noDataL (config.snapDirOf c.dd) c.γd
       (dataImgG c cl g) (dataRmG c g) j
       iprop(monoNatAuthOwn c.γrm 1 n ∗ dataLiveReg g n none ∗ dataTakeFree g x0 ∗ dataTakeFree g x0)
-      iprop(True) iprop(monoNatAuthOwn c.γrm 1 n ∗ dataLiveReg g n (some j) ∗ dataTakeLive g x0 j ∗
-        dataTakeLive g x0 j ∗ dataLMark g j)
-      $$ Hlc2 Hsb Hsv [Hn Hreg Ht1 Ht2] [] [] Hnc with ⟨Hnc, ⟨Hn, Hreg, Ht1, Ht2, #Hlm⟩, %Dj, Hheld, #Himg⟩
+      iprop(True) (fun D => iprop(monoNatAuthOwn c.γrm 1 n ∗ dataLiveReg g n (some j) ∗ dataTakeLive g x0 j D ∗
+        dataTakeLive g x0 j D ∗ dataLMark g j))
+      $$ Hlc2 Hsb Hsv [Hn Hreg Ht1 Ht2] [] [] Hnc with ⟨Hnc, %Dj, ⟨Hn, Hreg, Ht1, Ht2, #Hlm⟩, Hheld, #Himg⟩
   · iframe Hn Hreg Ht1 Ht2
   · iintro ⟨Hn, Hreg, Ht1, -⟩ Hrm
     iunfold dataRmG at Hrm
-    icases Hrm with ⟨-, (Hrm | ⟨%Js, Hm⟩ | #Hl)⟩
+    icases Hrm with ⟨-, (Hrm | ⟨%Js, %Dm, Hm⟩ | #Hl)⟩
     rotate_right
     · -- an earlier live take's mark at `j`: the registry has the counter past it, above the floor's bound
       icases dataLiveReg_mark g n none j $$ [Hreg Hl] with ⟨-, %hr⟩
@@ -365,10 +361,10 @@ theorem dataLiveTake (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (j :
       iunfold dataTakeFree at Ht1
       icases dghostVar_agree g.γtk _ _ _ _ $$ Hm Ht1 with %hag
       simp at hag
-  · iintro ⟨Hn, Hreg, Ht1, Ht2⟩
+  · iintro %D ⟨Hn, Hreg, Ht1, Ht2⟩ -
     imod dataLiveReg_insert g n j (by omega) $$ Hreg with ⟨Hreg, #Hlm⟩
     iunfold dataTakeFree at Ht1 Ht2
-    imod dghostVar_update_halves ((none, x0, some j) : DataTk) g.γtk _ _ $$ Ht1 Ht2 with ⟨Ht1, Ht2⟩
+    imod dghostVar_update_halves ((none, x0, some (j, D)) : DataTk) g.γtk _ _ $$ Ht1 Ht2 with ⟨Ht1, Ht2⟩
     imodintro
     isplitr; · itrivial
     iframe Hn Hreg Hlm
@@ -397,13 +393,13 @@ theorem dataLiveTake (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (j :
   subst hR
   imod osSharedInv_rootsOk c.R osShN_sub_noDataL $$ Hsc with %hRok
   -- the record, the floor closed lent to the live take
-  ihave Hl : iprop(dataLend c cl g j js) $$ [Hnm Hf]
+  ihave Hl : iprop(dataLend c cl g j js Dj) $$ [Hnm Hf]
   · iunfold dataLend
     isplitr; · ipureintro; exact ⟨_, hfs⟩
-    iexists snap.snapDBName j, h, i, Dj
+    iexists snap.snapDBName j, h, i
     isplitr; · ipureintro; exact ⟨bootSnap.snapDBPath_child _ _, hb, hhb⟩
     iframe Hp Hnm Hnc0 Hf Himg
-  ihave Hx := dataFloorT_liveLend c cl g x n x0 Rc j js hn hx hj $$ [Hix Hn Ht2 Hreg Hl]
+  ihave Hx := dataFloorT_liveLend c cl g x n x0 Rc j js Dj hn hx hj $$ [Hix Hn Ht2 Hreg Hl]
   · iframe Hix Hn Ht2 Hreg Hl
   imod Hclose $$ [Ha Hx Hback] with -
   · inext
@@ -425,7 +421,7 @@ install's ticket back, and the view at `(.live j false m, J, is)` at the new ope
 def dataLQr (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) (J : Fs.Ino) (j : w64)
     (Ds : backend.Data) (x0 : Nat) (is : Fs.Ino) : IProp GF :=
   iprop(isDataStore c cl g γt ∗ dataBorn c.γf ∗ ghostVar g.γa (1 : Qp).half (dataRenPend d Ds) ∗
-    dataRegAt c j Ds ∗ dataTakeLive g x0 j ∗ ∃ m : DataO, dataView g (.live j false m, J, is))
+    dataTakeLive g x0 j Ds ∗ ∃ m : DataO, dataView g (.live j false m, J, is))
 
 /-- (liveinst T1, D-T1.5) **The new open's names, allocated** at the image `Ds`: `γdb` whole at `(Ds, Ds)` with the
 client's payload `cl.KBc Ds Ds` and the tie at `(x, Ds)` (`dataKB_intro`), the body's half of `γdt` at `(x, Ds)`, and
@@ -467,7 +463,7 @@ theorem dataLive_ren (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : 
     (hdst : dataBkPath cfg = child dsn go!"db") (hDs : dbLive Ds) (hjD : uint.nat j ≤ cl.idx Ds)
     (hRok : RootsOk c.R) :
     isDataStore c cl g γt ∗ dataBorn c.γf ∗ ghostVar g.γa (1 : Qp).half d ∗ dataView g (.run true, J, i0) ∗
-      dataTakeLive g x0 j ∗ cl.KBc Ds Ds ∗ dataRegAt c j Ds ∗ osRoots (L := hG.goose_localGS) c.R ⊢
+      dataTakeLive g x0 j Ds ∗ cl.KBc Ds Ds ∗ osRoots (L := hG.goose_localGS) c.R ⊢
     renStep (snap.snapDBPath (config.snapDirOf c.dd) j) (dataBkPath cfg) γd (some (1 : Qp).half)
       (some srvRowShare) J F (dataLQr c cl g γt d J j Ds x0) := by
   rcases hfs : theFs GF with _ | cf
@@ -483,7 +479,7 @@ theorem dataLive_ren (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : 
     rcases hx with rfl | rfl <;> decide
   unfold renStep
   simp only [onFs_eq, fracPlus, srvRowShare]
-  iintro ⟨#Hs, #Hborn, Ha, Hv, Htk, HKs, #Hreg, #Hrc⟩
+  iintro ⟨#Hs, #Hborn, Ha, Hv, Htk, HKs, #Hrc⟩
   iright
   iintro %R %dd %bs %bt %is %i0' %h %h' %l1 %l2 %hp #_ H1 H2 -
   obtain ⟨hsrc', hdst', hbs, hbt, hcs, -⟩ := hp
@@ -493,7 +489,7 @@ theorem dataLive_ren (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : 
   subst hbdb
   iapply Fs.osAUnc_coiter _ _ _ iprop((Fs.osNames J (.only [bs]) (DFrac.own l1) h ∗
       Fs.osNames J (.only [go!"db"]) (DFrac.own l2) h') ∗
-      ghostVar g.γa (1 : Qp).half d ∗ dataView g (.run true, J, i0) ∗ dataTakeLive g x0 j ∗ cl.KBc Ds Ds)
+      ghostVar g.γa (1 : Qp).half d ∗ dataView g (.run true, J, i0) ∗ dataTakeLive g x0 j Ds ∗ cl.KBc Ds Ds)
     $$ [] [$H1 $H2 $Ha $Hv $Htk $HKs]
   iintro !> ⟨⟨H1, H2⟩, Ha, Hv, Htk, HKs⟩
   unfold Fs.osAUncPre
@@ -523,11 +519,11 @@ theorem dataLive_ren (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : 
   obtain ⟨-, rfl, rfl⟩ := hv2
   obtain ⟨htd, hR, hx1, hx2, hl1, hl2⟩ := htie
   -- the floor lent to the live take (code's ticket agrees): its lend record, the source's half claim
-  icases dataFloorT_liveOpen c cl g x x0 noRec j $$ [Hx Htk] with
+  icases dataFloorT_liveOpen c cl g x x0 noRec j Ds $$ [Hx Htk] with
     ⟨Hix, ⟨%n, %Js, Hn, %hn, Hfh, Hrg, Hl⟩, Htk⟩
   · iframe Hx Htk
   iunfold dataLend at Hl
-  icases Hl with ⟨-, %b, %hb, %ib, %Dj, %hpb, #Hpth, Hsn1, #Hcb, Hfb, #Himg⟩
+  icases Hl with ⟨-, %b, %hb, %ib, %hpb, #Hpth, Hsn1, #Hcb, Hfb, #Himg⟩
   -- the lend's directory is the store's `member/snap` (A4)
   have hsdj := snapDirOf_joinPath_root hRok hR
   ihave #Hp' : iprop(osPathS c.R (joinPath c.dd [go!"member", go!"snap"]) DFrac.discard Js) $$ []
@@ -546,12 +542,6 @@ theorem dataLive_ren (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : 
     simp only [Option.some.injEq, Fs.Node.file.injEq] at h2
     exact h2
   subst ib
-  ihave #Hrj : iprop(ghostMapElem c.γs j DFrac.discard Dj) $$ []
-  · iunfold dataImgG at Himg; icases Himg with ⟨-, Hi⟩; iunfold dataImg at Hi; icases Hi with ⟨Hr, -⟩; iexact Hr
-  ihave #Hreg2 : iprop(ghostMapElem c.γs j DFrac.discard Ds) $$ []
-  · iunfold dataRegAt at Hreg; iexact Hreg
-  icases ghostMapElem_agree j c.γs _ _ Dj Ds $$ Hrj Hreg2 with %hDjs
-  subst Dj
   ihave H1 := (Fs.osNames_frac J (.only [bs]) l1 (1 : Qp).half h).2 $$ [H1 Hsn1]
   · iframe H1 Hsn1
   -- the body's half of `db`'s claim joins code's lent fraction
@@ -572,11 +562,11 @@ theorem dataLive_ren (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : 
     imod Hmcl with -
     icases (Fs.osNames_frac J (.only [go!"db"]) l2 (1 : Qp).half h0).1 $$ H2 with ⟨H2, Hn0⟩
     icases (Fs.osNames_frac J (.only [bs]) l1 (1 : Qp).half h).1 $$ H1 with ⟨H1, Hsn1⟩
-    ihave Hx := dataFloorT_liveLend c cl g x n x0 noRec j J hn.1 hn.2.1 hn.2.2 $$ [Hix Hn Hfh Hrg Hsn1 Hfb]
+    ihave Hx := dataFloorT_liveLend c cl g x n x0 noRec j J Ds hn.1 hn.2.1 hn.2.2 $$ [Hix Hn Hfh Hrg Hsn1 Hfb]
     · iframe Hix Hn Hfh Hrg
       iunfold dataLend
       isplitr; · ipureintro; exact hfs'
-      iexists bs, h, is, Ds
+      iexists bs, h, is
       iframe Hpth Hsn1 Hcb Hfb Himg
       ipureintro; exact hpb
     imod Hclose $$ [Hw Hx Hsp Hn0 Hv2 Hbk Hγ Hsn Hlv] with -
@@ -602,11 +592,11 @@ theorem dataLive_ren (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : 
       icases Hβ with ⟨-, H1, H2⟩
       icases (Fs.osNames_frac J (.only [go!"db"]) l2 (1 : Qp).half h0).1 $$ H2 with ⟨H2, Hn0⟩
       icases (Fs.osNames_frac J (.only [bs]) l1 (1 : Qp).half h).1 $$ H1 with ⟨H1, Hsn1⟩
-      ihave Hx := dataFloorT_liveLend c cl g x n x0 noRec j J hn.1 hn.2.1 hn.2.2 $$ [Hix Hn Hfh Hrg Hsn1 Hfb]
+      ihave Hx := dataFloorT_liveLend c cl g x n x0 noRec j J Ds hn.1 hn.2.1 hn.2.2 $$ [Hix Hn Hfh Hrg Hsn1 Hfb]
       · iframe Hix Hn Hfh Hrg
         iunfold dataLend
         isplitr; · ipureintro; exact hfs'
-        iexists bs, h, is, Ds
+        iexists bs, h, is
         iframe Hpth Hsn1 Hcb Hfb Himg
         ipureintro; exact hpb
       imod Hclose $$ [Hw Hx Hsp Hn0 Hv2 Hbk Hγ Hsn Hlv] with -
@@ -677,13 +667,12 @@ theorem dataLive_ren (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : 
         isplitl [Hbk]
         · isimp only [dataBkRun, ↓reduceIte] at Hbk; iexact Hbk
         iframe Hγ Hlv Hfs HKm Hdm Hlm
-        rw [dataSnapsB_snapsL c g (dataRenPend d Ds) d (by simp [dataRenPend])]
         iexact Hsn
       imodintro
       iframe Hlog H1 H2
       iintro -
       iunfold dataLQr
-      iframe Hborn Ha Hreg Htk
+      iframe Hborn Ha Htk
       isplitr
       · iunfold isDataStore; iframe Hinv HH
       iexists m; iexact Hv
@@ -693,7 +682,7 @@ before the call, `dataLive_renM`). -/
 def dataLQrM (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) (J : Fs.Ino) (j : w64)
     (Ds : backend.Data) (x0 : Nat) (m : DataO) (is : Fs.Ino) : IProp GF :=
   iprop(isDataStore c cl g γt ∗ dataBorn c.γf ∗ ghostVar g.γa (1 : Qp).half (dataRenPend d Ds) ∗
-    dataRegAt c j Ds ∗ dataTakeLive g x0 j ∗ dataView g (.live j false m, J, is))
+    dataTakeLive g x0 j Ds ∗ dataView g (.live j false m, J, is))
 
 /-- (M6b-6, 2026-12-11) **`dataLive_ren` with the new open's names allocated before the call** (by
 `dataLive_allocO cl j Ds hjD` at the image's `cl.KBc Ds Ds`, as `dataLive_ren` does at the rename): `OpenSnapshotBackend`'s
@@ -705,8 +694,8 @@ theorem dataLive_renM (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
     (hdst : dataBkPath cfg = child dsn go!"db") (hDs : dbLive Ds) (hjD : uint.nat j ≤ cl.idx Ds)
     (hRok : RootsOk c.R) :
     isDataStore c cl g γt ∗ dataBorn c.γf ∗ ghostVar g.γa (1 : Qp).half d ∗ dataView g (.run true, J, i0) ∗
-      dataTakeLive g x0 j ∗
-      (dataKB m cl Ds Ds ∗ ghostVar m.γdt (1 : Qp).half (uint.nat j, Ds) ∗ dataLive m) ∗ dataRegAt c j Ds ∗ osRoots (L := hG.goose_localGS) c.R ⊢
+      dataTakeLive g x0 j Ds ∗
+      (dataKB m cl Ds Ds ∗ ghostVar m.γdt (1 : Qp).half (uint.nat j, Ds) ∗ dataLive m) ∗ osRoots (L := hG.goose_localGS) c.R ⊢
     renStep (snap.snapDBPath (config.snapDirOf c.dd) j) (dataBkPath cfg) γd (some (1 : Qp).half)
       (some srvRowShare) J F (dataLQrM c cl g γt d J j Ds x0 m) := by
   rcases hfs : theFs GF with _ | cf
@@ -722,7 +711,7 @@ theorem dataLive_renM (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
     rcases hx with rfl | rfl <;> decide
   unfold renStep
   simp only [onFs_eq, fracPlus, srvRowShare]
-  iintro ⟨#Hs, #Hborn, Ha, Hv, Htk, HKs, #Hreg, #Hrc⟩
+  iintro ⟨#Hs, #Hborn, Ha, Hv, Htk, HKs, #Hrc⟩
   iright
   iintro %R %dd %bs %bt %is %i0' %h %h' %l1 %l2 %hp #_ H1 H2 -
   obtain ⟨hsrc', hdst', hbs, hbt, hcs, -⟩ := hp
@@ -732,7 +721,7 @@ theorem dataLive_renM (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
   subst hbdb
   iapply Fs.osAUnc_coiter _ _ _ iprop((Fs.osNames J (.only [bs]) (DFrac.own l1) h ∗
       Fs.osNames J (.only [go!"db"]) (DFrac.own l2) h') ∗
-      ghostVar g.γa (1 : Qp).half d ∗ dataView g (.run true, J, i0) ∗ dataTakeLive g x0 j ∗
+      ghostVar g.γa (1 : Qp).half d ∗ dataView g (.run true, J, i0) ∗ dataTakeLive g x0 j Ds ∗
       (dataKB m cl Ds Ds ∗ ghostVar m.γdt (1 : Qp).half (uint.nat j, Ds) ∗ dataLive m))
     $$ [] [$H1 $H2 $Ha $Hv $Htk $HKs]
   iintro !> ⟨⟨H1, H2⟩, Ha, Hv, Htk, HKs⟩
@@ -763,11 +752,11 @@ theorem dataLive_renM (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
   obtain ⟨-, rfl, rfl⟩ := hv2
   obtain ⟨htd, hR, hx1, hx2, hl1, hl2⟩ := htie
   -- the floor lent to the live take (code's ticket agrees): its lend record, the source's half claim
-  icases dataFloorT_liveOpen c cl g x x0 noRec j $$ [Hx Htk] with
+  icases dataFloorT_liveOpen c cl g x x0 noRec j Ds $$ [Hx Htk] with
     ⟨Hix, ⟨%n, %Js, Hn, %hn, Hfh, Hrg, Hl⟩, Htk⟩
   · iframe Hx Htk
   iunfold dataLend at Hl
-  icases Hl with ⟨-, %b, %hb, %ib, %Dj, %hpb, #Hpth, Hsn1, #Hcb, Hfb, #Himg⟩
+  icases Hl with ⟨-, %b, %hb, %ib, %hpb, #Hpth, Hsn1, #Hcb, Hfb, #Himg⟩
   -- the lend's directory is the store's `member/snap` (A4)
   have hsdj := snapDirOf_joinPath_root hRok hR
   ihave #Hp' : iprop(osPathS c.R (joinPath c.dd [go!"member", go!"snap"]) DFrac.discard Js) $$ []
@@ -786,12 +775,6 @@ theorem dataLive_renM (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
     simp only [Option.some.injEq, Fs.Node.file.injEq] at h2
     exact h2
   subst ib
-  ihave #Hrj : iprop(ghostMapElem c.γs j DFrac.discard Dj) $$ []
-  · iunfold dataImgG at Himg; icases Himg with ⟨-, Hi⟩; iunfold dataImg at Hi; icases Hi with ⟨Hr, -⟩; iexact Hr
-  ihave #Hreg2 : iprop(ghostMapElem c.γs j DFrac.discard Ds) $$ []
-  · iunfold dataRegAt at Hreg; iexact Hreg
-  icases ghostMapElem_agree j c.γs _ _ Dj Ds $$ Hrj Hreg2 with %hDjs
-  subst Dj
   ihave H1 := (Fs.osNames_frac J (.only [bs]) l1 (1 : Qp).half h).2 $$ [H1 Hsn1]
   · iframe H1 Hsn1
   -- the body's half of `db`'s claim joins code's lent fraction
@@ -812,11 +795,11 @@ theorem dataLive_renM (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
     imod Hmcl with -
     icases (Fs.osNames_frac J (.only [go!"db"]) l2 (1 : Qp).half h0).1 $$ H2 with ⟨H2, Hn0⟩
     icases (Fs.osNames_frac J (.only [bs]) l1 (1 : Qp).half h).1 $$ H1 with ⟨H1, Hsn1⟩
-    ihave Hx := dataFloorT_liveLend c cl g x n x0 noRec j J hn.1 hn.2.1 hn.2.2 $$ [Hix Hn Hfh Hrg Hsn1 Hfb]
+    ihave Hx := dataFloorT_liveLend c cl g x n x0 noRec j J Ds hn.1 hn.2.1 hn.2.2 $$ [Hix Hn Hfh Hrg Hsn1 Hfb]
     · iframe Hix Hn Hfh Hrg
       iunfold dataLend
       isplitr; · ipureintro; exact hfs'
-      iexists bs, h, is, Ds
+      iexists bs, h, is
       iframe Hpth Hsn1 Hcb Hfb Himg
       ipureintro; exact hpb
     imod Hclose $$ [Hw Hx Hsp Hn0 Hv2 Hbk Hγ Hsn Hlv] with -
@@ -842,11 +825,11 @@ theorem dataLive_renM (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
       icases Hβ with ⟨-, H1, H2⟩
       icases (Fs.osNames_frac J (.only [go!"db"]) l2 (1 : Qp).half h0).1 $$ H2 with ⟨H2, Hn0⟩
       icases (Fs.osNames_frac J (.only [bs]) l1 (1 : Qp).half h).1 $$ H1 with ⟨H1, Hsn1⟩
-      ihave Hx := dataFloorT_liveLend c cl g x n x0 noRec j J hn.1 hn.2.1 hn.2.2 $$ [Hix Hn Hfh Hrg Hsn1 Hfb]
+      ihave Hx := dataFloorT_liveLend c cl g x n x0 noRec j J Ds hn.1 hn.2.1 hn.2.2 $$ [Hix Hn Hfh Hrg Hsn1 Hfb]
       · iframe Hix Hn Hfh Hrg
         iunfold dataLend
         isplitr; · ipureintro; exact hfs'
-        iexists bs, h, is, Ds
+        iexists bs, h, is
         iframe Hpth Hsn1 Hcb Hfb Himg
         ipureintro; exact hpb
       imod Hclose $$ [Hw Hx Hsp Hn0 Hv2 Hbk Hγ Hsn Hlv] with -
@@ -879,7 +862,7 @@ theorem dataLive_renM (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
         GMap.lookup_insert _ _ _
       ihave #Hc1 := nameCrash_rename (hd := h0) (i0 := i0) (x := x') hwd hcd $$ Hc0
       ihave Hfs := bbolt.fileHoldsMDurS_C _ _ (dbLive_ne hDs) $$ Hfb
-      -- (D-T1.5) the new open's names, its payload at the image from the client's `cl.KBc Ds Ds`
+      -- (D-T1.5) the new open's names, allocated by the caller, with its payload at the image
       icases HKs with ⟨HKm, Hdm, Hlm⟩
       imod ghostVar_update_halves (dataRenPend d Ds) g.γa _ _ $$ Ha Hw with ⟨Ha, Hw⟩
       imod dataView_update g _ _ (DataPh.live j false m, J, is) $$ Hv Hv2 with ⟨Hv, Hv2⟩
@@ -917,13 +900,12 @@ theorem dataLive_renM (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c :
         isplitl [Hbk]
         · isimp only [dataBkRun, ↓reduceIte] at Hbk; iexact Hbk
         iframe Hγ Hlv Hfs HKm Hdm Hlm
-        rw [dataSnapsB_snapsL c g (dataRenPend d Ds) d (by simp [dataRenPend])]
         iexact Hsn
       imodintro
       iframe Hlog H1 H2
       iintro -
       iunfold dataLQrM
-      iframe Hborn Ha Hreg Htk
+      iframe Hborn Ha Htk
       isplitr
       · iunfold isDataStore; iframe Hinv HH
       iexact Hv
@@ -939,7 +921,7 @@ removals below `j`, `dataRmG`'s first disjunct) and code's ticket comes back fre
 theorem dataLive_dur (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) (J is : Fs.Ino) (j : w64)
     (m : DataO) (Ds : backend.Data) (x0 : Nat) (q : Qp) (h : Fs.NamesH) (E : CoPset) (hE : (↑dataN : CoPset) ⊆ E) :
     ⊢ isDataStore c cl g γt -∗ ghostVar g.γa (1 : Qp).half (dataRenPend d Ds) -∗
-      dataView g (.live j false m, J, is) -∗ dataTakeLive g x0 j -∗
+      dataView g (.live j false m, J, is) -∗ dataTakeLive g x0 j Ds -∗
       Fs.osNames J (.only [go!"db"]) (DFrac.own q) h -∗ nameCrash h J go!"db" (durNamed is) -∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ={E}=∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ ghostVar g.γa (1 : Qp).half (dataRecD d Ds) ∗
@@ -1013,7 +995,6 @@ theorem dataLive_dur (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d :
       isplitr; · ipureintro; exact hfs'
       iexists h0; iframe Hn0 Hcr
     iframe Hfs HK Hd1 Hlvm
-    rw [dataSnapsB_snapsL c g (dataRecD d Ds') (dataRenPend d Ds') (by simp [dataRecD_eq, dataRenPend])]
     iexact Hsn
   imodintro
   iframe Hnc Ha Hv Hq Htf Hrm

@@ -185,7 +185,7 @@ theorem dataLiveRecOpen (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c
   isimp only [fileAtID, onFs_eq] at Hf
   icases Hf with ⟨Hn, Hq⟩
   iunfold dataLQrM at Hq
-  icases Hq with ⟨#Hs, #Hb, Ha, -, Htk, Hv⟩
+  icases Hq with ⟨#Hs, #Hb, Ha, Htk, Hv⟩
   iunfold nameAtFQJD at Hn
   icases Hn with ⟨%R, %dr, %b, %dq, %qc, %h, %hp, #Hoi, #Hsh, Hp, Hc, Hn, #Hcr⟩
   have hbdb : b = go!"db" := by

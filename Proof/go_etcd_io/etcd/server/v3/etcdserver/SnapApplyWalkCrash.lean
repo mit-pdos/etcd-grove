@@ -419,11 +419,10 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
   -- (bootstrap restart S4-A) the metadata at its wire content, `OpenSnapshotBackend`'s
   ihave ⟨%smo, #Hsmo, %hsmo⟩ := smOpt_smOptCC smp DFrac.discard sv.Metadata' $$ Hsm
   -- (M6b-6) the live take's rows: the store at `run true` at `(J, i0)`, the ticket in flight, the source's half claim,
-  -- the image's registry entry
+  -- the image's certificate (D26: the ticket at the image's data)
   iunfold srvLiveTaken at HLT
   icases HLT with ⟨⟨%hSdd, %hRok⟩, #HSs, #HSb, #HSwb, #HSroots, ⟨%dA, HSa⟩, HSv, ⟨%x0, HStk, %hx0⟩, #HSmk,
     ⟨%js, %isrc, HSsrc⟩, #HSimg, #Hsdinv, #HSstep, #HSsync⟩
-  ihave ⟨#HSreg, -⟩ := Robust.dataImgG_parts S.c S.cl S.g sv.Metadata'.Index' D $$ HSimg
   have hjD : uint.nat sv.Metadata'.Index' ≤ S.cl.idx D := by rw [hIM D _ hmeta]; exact Nat.le_refl _
   have hDl : Robust.dbLive D := dbLive_of_metaIs hmeta hne
   -- the new open's names (before the call: `OpenSnapshotBackend`'s mode names them), its token, its certificate and output
@@ -437,7 +436,7 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
     (config.snapDirOf cfg.DataDir') (fun i' => iprop(⌜i' = isrc⌝)) m rfl hDl hjD hRok
   rw [hSdd] at hren
   ihave Hren := hren $$ [HSa HSv HStk HKm Hdm Hlm]
-  · iframe HSs HSb HSa HSv HStk HSreg HSroots HKm Hdm Hlm
+  · iframe HSs HSb HSa HSv HStk HSroots HKm Hdm Hlm
   icombine Hlc1 Hlc2 as Hlc12
   icombine Hlc12 Hlc3 as Hlc123
   wp_apply hOSB cfg ss sn smp hk DFrac.discard DFrac.discard sv.Metadata' smo d.P D

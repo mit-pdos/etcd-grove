@@ -72,7 +72,7 @@ theorem dataIdle_crash_born (Q : OsState → OsState → Prop) (L L' : GooseLoca
   -- the carry: the backend live
   iunfold dataCarry at Hcar
   isimp only [↓reduceIte] at Hcar
-  icases Hcar with ⟨⟨#Hborn, %D1, %hD1, HKB⟩, ⟨%x, Hx, %hx⟩, HsC⟩
+  icases Hcar with ⟨⟨#Hborn, %D1, %hD1, HKB⟩, %x, Hx, %hx⟩
   obtain ⟨hD1, hlive⟩ := hD1
   rw [hD0] at hD1
   obtain rfl : D1 = D0 := (Option.some.inj hD1).symm
@@ -128,11 +128,11 @@ theorem dataIdle_crash_born (Q : OsState → OsState → Prop) (L L' : GooseLoca
   · irevert Hkept; unfold snapCrash.snapDirKept; rw [backend.onFs_some hcx]; iintro #Hkept; iexact Hkept
   -- the snapshot directory, raw, across the crash (no credit)
   imod snapCrash.snapDirRaw_crash (nec := nec) Q (atCtxD L) (atCtxD L') (i0 :: D) tt V' hV2 c.R J
-      (config.snapDirOf c.dd) c.γd (dataImg (hG := ⟨G, atCtxD L⟩) c cl) (dataImg (hG := ⟨G, atCtxD L'⟩) c cl)
+      (config.snapDirOf c.dd) c.γd cl.imgC cl.imgC
       (fun i : w64 => monoNatLbOwn c.γrm (uint.nat i + 1)) (fun i : w64 => monoNatLbOwn c.γrm (uint.nat i + 1)) hlkJ hDs hDt $$ Hraw Hsi [] [] Hk Hr Hown Hslots
       with ⟨%D4, Hraw', Hr⟩
   · iintro !> %j H; iexact H
-  · iintro !> %j %Dt H; unfold dataImg; iexact H
+  · iintro !> %j %Dt H; iexact H
   -- the new generation's name `db`
   imod dataDbNameFresh L' V' hV2 J i0 hdb hfs $$ HdbN with Hdn'
   imodintro
@@ -145,9 +145,9 @@ theorem dataIdle_crash_born (Q : OsState → OsState → Prop) (L L' : GooseLoca
     isplitr; · ipureintro; exact ⟨hrd, hD0⟩
     iframe Hsp' Hdn' Hcall' Hraw'
     unfold dataBkLeft; ileft; iexact Hf
-  isplitl [Hborn HKB Hx HsC]
-  · iapply dataCarry_born L L' c cl (d := d) (d' := d) rfl hD0 hlive x hx.1
-    iframe Hborn HKB Hx HsC
+  isplitl [Hborn HKB Hx]
+  · iapply dataCarry_born L L' c cl (d' := d) hD0 hlive x hx.1
+    iframe Hborn HKB Hx
   simp only [List.append_assoc, List.singleton_append]; iexact Hr
 
 /-- **A fresh member's data directory at rest crosses a crash, `member/snap` absent** (the fresh-rows lemma's arms 1-2,

@@ -455,7 +455,7 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none) :
            snap.isSnapshotter ss (config.snapDirOf cfg.DataDir') ∗
            -- (M6b-6, crash mode) in place of the plain `snapHeld … D (monoNatAuthOwn γt 1 nt)` and `bPath`: the live take
            -- of the image (`dataLiveTake`'s output, made by `applyAll`: the source's half claim lent to the store, the
-           -- ticket in flight, the image's registry entry at `D`, the store's snapshot directory), code's share
+           -- ticket in flight, the image's certificate at `D` (D26: the ticket at `D`), the store's snapshot directory), code's share
            -- `srvRowShare` of the backend path's claim at `J` (the store's body holds the other half, `dataDbNameV`), and
            -- the client's payload at the image (`dataLive_ren`'s `cl.KBc Ds Ds`, D-T1.5: built by the caller)
            srvLiveTaken cfg.DataDir' S i0 J sv.Metadata'.Index' D ∗

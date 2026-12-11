@@ -14,7 +14,7 @@ does not touch the old open, which keeps committing until `go oldbe.Close()` (se
   `x0 ≤ max c0 ai` (M6b-6's carry: `c0` raft's restart commit `commit0`), the store's snapshot directory, the client's
   step and sync laws (`dataLive_open`'s);
 * `srvLiveTaken`: the same after `dataLiveTake` at the image `j` (the ticket in flight, the source's half claim, the
-  image's registry entry), what `applySnapshot.specSnapM`'s crash arm takes;
+  image's certificate; D26: the ticket at the image's data), what `applySnapshot.specSnapM`'s crash arm takes;
 * `srvSnapAppliedCrash`: `srvSnapAppliedG` at the crash mode: the new backend's stop channels at its inode `is`
   (`srvStopChansM (some is)`), code's share of the path at `srvRowShare`, the ticket back at `j` (`srvLiveTk … is J j`),
   no server removal counter (the data store's `γrm`).
@@ -75,14 +75,14 @@ def srvLiveTk (dd : GoString) (S : SrvData GF) (c0 : Nat) (i0 J : Fs.Ino) (ai : 
     backend.kbStepI S.cl.KBc S.cl.IC ∗ backend.kbSyncI S.cl.KBc S.cl.Out)
 
 /-- **The ticket after the live take of the image `j`** (`dataLiveTake`'s output, `srvLiveTk`'s rows but the free
-ticket): the ticket in flight at the ceiling `x0` below `j`, the live mark, code's half of the claim on the source
-`<j>.snap.db` in the directory `js` naming the inode `isrc` (the file lent to the store), the image's entry in the
-store's registry at its data `D` (`dataImgG`: `γs`'s fragment and the client's image certificate). -/
+ticket): the ticket in flight at the ceiling `x0` below `j` at the image's data `D` (D26), the live mark, code's half of the claim on the source
+`<j>.snap.db` in the directory `js` naming the inode `isrc` (the file lent to the store), the image's certificate
+at its data `D` (`dataImgG`: the WAL born and the client's image certificate). -/
 def srvLiveTaken (dd : GoString) (S : SrvData GF) (i0 J : Fs.Ino) (j : w64) (D : backend.Data) : IProp GF :=
   iprop(⌜S.c.dd = dd ∧ Fs.RootsOk S.c.R⌝ ∗ isDataStore S.c S.cl S.g S.γt ∗ dataBorn S.c.γf ∗ walBornG S.g.γbn ∗
     Fs.osRoots (L := hG.goose_localGS) S.c.R ∗
     (∃ d : DataAbs, ghostVar S.g.γa (1 : Qp).half d) ∗ dataView S.g (.run true, J, i0) ∗
-    (∃ x0 : Nat, dataTakeLive S.g x0 j ∗ ⌜x0 < uint.nat j⌝) ∗ dataLMark S.g j ∗
+    (∃ x0 : Nat, dataTakeLive S.g x0 j D ∗ ⌜x0 < uint.nat j⌝) ∗ dataLMark S.g j ∗
     (∃ (js isrc : Fs.Ino), storage.snapHeldQ (snap.snapDBPath (config.snapDirOf dd) j) (1 : Qp).half js
       (fun i' => iprop(⌜i' = isrc⌝)) iprop(True)) ∗
     □ dataImgG S.c S.cl S.g j D ∗
