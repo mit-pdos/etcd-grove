@@ -237,7 +237,7 @@ theorem walLive_serves (hcmp : Clb_cmp.law P Clb)
 
 Each WAL write, from the code's handle `Hh` (the open WAL's points-to and lock, K3), at a step where the generation has
 not crashed, commits the client's `walStepAU` at its relation. K3 states each as the Go call's triple with the call's
-`WP` in place of the fancy update (as `Specs/RsComp.lean`'s `dataOp.spec`). -/
+`WP` in place of the fancy update. -/
 
 /-- **A WAL write's spec shape** (ghost level). -/
 abbrev walOp.spec (γw : GName) (R : WalAbsG P.Md (RS P) → WalAbsG P.Md (RS P) → Prop) (Hh : IProp GF) : Prop :=

@@ -70,7 +70,7 @@ def recvPre (C1 : List K.P.Ent) (j : Nat) (V : Data K.P) (f : DA → DA) (d : DA
 
 theorem recv_law (C1 : List K.P.Ent) (j k : Nat) (V : Data K.P) (f : DA → DA) :
     StepLaw K C1 f (recvPre K C1 j V f) j k := by
-  intro C hC d A - hM ⟨hf, hI, hj⟩
+  intro C hC d A _ hM ⟨hf, hI, hj⟩
   rw [hf]
   have hM' := MOk_receiveSnap hM (Perennial.EtcdGrove.Skel.Model.Img_prefix hC hI) hj
   have hs : snapsHas ({ K.αd d with snaps := setSnap (K.αd d).snaps j V } : DataAbs K.P) j :=
@@ -139,7 +139,7 @@ def refreezePre (C1 : List K.P.Ent) (j : Nat) (V : Data K.P) (f : DA → DA) (d 
 
 theorem refreeze_law (C1 : List K.P.Ent) (j k : Nat) (V : Data K.P) (f : DA → DA) :
     StepLaw K C1 f (refreezePre K C1 j V f) j k := by
-  intro C hC d A - hM ⟨hf, hI, hge, hren, hj⟩
+  intro C hC d A _ hM ⟨hf, hI, hge, hren, hj⟩
   rw [hf]
   have h1 := MOk_commitWrite hM (Perennial.EtcdGrove.Skel.Model.Img_prefix hC hI) hge
   have h2 := MOk_commitSync (D := V) h1 rfl
@@ -155,7 +155,7 @@ def catchUpPre (j : Nat) (d : DA) : Prop :=
   (∀ D, durOut K.P (K.αd d) D → j ≤ D.ci) ∧ (K.αd d).ren = none
 
 theorem catchUp_law (C1 : List K.P.Ent) (j k : Nat) : StepLaw K C1 id (catchUpPre K j) j k := by
-  intro C hC d A - hM ⟨hge, hren⟩
+  intro C hC d A _ hM ⟨hge, hren⟩
   exact MOk_addRec hM (.inl hge) (fun k hk => by simp [hren] at hk)
 
 end pure
@@ -167,6 +167,10 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable (K : SkelK GF) [hCP : ∀ C, Persistent (K.Clb C)] [hCT : ∀ C, Timeless (K.Clb C)]
+
+/-- A receipt is timeless (a ghost map element), so arm `R`'s receipts leave the invariant's later at once. -/
+instance snapAvailR_timelessR (γa : GName) (j : Nat) : Timeless (snapAvailR (GF := GF) γa j) := by
+  unfold snapAvailR; infer_instance
 
 /-- **Arm `R` serves a data step and mints a receipt** (I-B, I-S; risk R1). At the opening (`notCrashed` refutes the
 crashed arm, the client's receipt `k` the empty authority of arm `U`: `snapAvailR_empty`) the invariant's
@@ -188,7 +192,7 @@ theorem armR_serve (hcmp : Clb_cmp.law K.P K.Clb) (RH WH : IProp GF) (cl : Clust
     iintro Hnc
     unfold memberInvU
     imod inv_acc hN $$ Hmi with ⟨Hi, Hclose⟩
-    icases Hi with (⟨%w, %d, %C, -, -, -, -, Ha, -⟩ | ⟨%d, %A, %C0, Hd, Ha, #Hrs, Hc0, Hm, Hwh, Htk, Hr⟩ | ⟨Hcr, -⟩)
+    icases Hi with (⟨%w, %d, %C, -, -, -, -, Ha, -⟩ | ⟨%d, %A, %C0, Hd, Ha, Hrs, Hc0, Hm, Hwh, Htk, Hr⟩ | ⟨Hcr, -⟩)
     · imod Ha
       iexfalso; iapply snapAvailR_empty $$ Hk Ha
     rotate_left
@@ -196,8 +200,10 @@ theorem armR_serve (hcmp : Clb_cmp.law K.P K.Clb) (RH WH : IProp GF) (cl : Clust
       iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
     imod Hd
     imod Ha
+    imod Hrs with #Hrs
     imod Hc0 with #Hc0
     imod Hm with %hm
+    iunfold snapAvailR at Hk
     ihave %hkA := ghost_map_lookup $$ Ha Hk
     have hkA' : k ∈ A.domList := (GMap.mem_dom_list A k).2 (by show (A.lookup k).isSome; rw [hkA]; rfl)
     imod (fupd_mask_subseteq (E1 := M \ ↑memberUN) (E2 := ∅) Std.LawfulSet.empty_subset) with Hmc
