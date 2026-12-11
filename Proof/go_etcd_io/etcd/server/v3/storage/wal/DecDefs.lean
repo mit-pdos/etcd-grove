@@ -300,9 +300,34 @@ instance decEnv_persistent (IoE : GoInterface → Prop) (eof ueof : GoInterface)
   unfold decEnv; infer_instance
 
 
+/-- **`errors.Is(err, ueof)` answers `true`** (persistent). -/
+def ueTrue (err ueof : GoInterface) : IProp GF :=
+  iprop(□ {{ (True : IProp GF) }}
+      (App (App (Val (@! _root_.Perennial.errors.Is)) (Val #err)) (Val #ueof))
+    {{ (b : Bool), RET #b; ⌜b = true⌝ }})
+
+instance ueTrue_persistent (err ueof : GoInterface) : Persistent (ueTrue (GF := GF) err ueof) := by
+  unfold ueTrue; infer_instance
+
+/-- **`errors.Is(err, io.ErrUnexpectedEOF)` at the stops whose error wraps it** (herr F16 step 1b,
+2026-12-11): a frame longer than the file's rest (`.tooLarge`, decoder.go:115-116) and a torn record's
+CRC mismatch (`.crcErr true`, :149-150) return `fmt.Errorf("%w: ...", io.ErrUnexpectedEOF, ...)`, on
+which `errors.Is(_, io.ErrUnexpectedEOF)` answers `true` (`ueTrue`), as the readers that tell a torn
+tail from a bad one (`Unsaved`, unsaved.go:93; bootstrap's `openWALFromSnapshot`, bootstrap.go:865)
+need. Nothing at the other stops (`stopErr` says which return `io.ErrUnexpectedEOF` itself). -/
+def stopUe (ueof : GoInterface) (s : WalStop) (err : GoInterface) : IProp GF :=
+  match s with
+  | .tooLarge | .crcErr true => ueTrue err ueof
+  | _ => iprop(True)
+
+instance stopUe_persistent (ueof : GoInterface) (s : WalStop) (err : GoInterface) :
+    Persistent (stopUe (GF := GF) ueof s err) := by
+  unfold stopUe; split <;> infer_instance
+
 /-- **What `Decode` (and `decodeRecord`) returns from the live decoder `(fs, off, c)`**: what
 `goDecode` says (a record in `*rp` and the decoder live at the next frame; or the stop's error,
-the decoder live only at the end), with the files left a suffix of `fs` and the streams of the files
+the decoder live only at the end; at a stop whose error wraps
+`io.ErrUnexpectedEOF`, `errors.Is` answering `true` on it, `stopUe`), with the files left a suffix of `fs` and the streams of the files
 before it given back (`fs.take k`); or an I/O error of `IoE`
 (a failed `FileInfo` of the file reached, or a failed read), the decoder no longer live, its files
 again a suffix of `fs` and the streams before it given back (since 2026-11-14, `wal-vsnap2`; ledger,
@@ -316,7 +341,7 @@ def decPostB (C : WalCodec) (d rp : Loc) (IoE : GoInterface → Prop) (eof ueof 
         ⌜err = GoInterface.nil ∧ (fs.drop k).map (·.bs) = fs'⌝ ∗ ownRec rp r ∗
           ownDecoder d IoE eof (fs.drop k) off' c' true
       | .stop s fs' off' c' =>
-        ⌜stopErr eof ueof s err ∧ (fs.drop k).map (·.bs) = fs'⌝ ∗ ownRecAny rp ∗
+        ⌜stopErr eof ueof s err ∧ (fs.drop k).map (·.bs) = fs'⌝ ∗ stopUe ueof s err ∗ ownRecAny rp ∗
           ownDecoder d IoE eof (fs.drop k) off' c' (decide (s = .eof))) ∨
     (⌜IoE err⌝ ∗ notUeof err ∗ ownRecAny rp ∗
       ∃ (k : Nat) (off' : Nat) (c' : w32), ([∗list] F ∈ fs.take k, ∃ q, F.S q) ∗
@@ -327,9 +352,9 @@ def decPostB (C : WalCodec) (d rp : Loc) (IoE : GoInterface → Prop) (eof ueof 
 
 /-- **`errors.Is(err, io.ErrUnexpectedEOF)` returns** (persistent): `err` is `nil`, or `errors.Is(err, _)`
 returns on every pointer target (`errIsTerm`: `Decode`'s own errors), or answers `false` on
-`io.ErrUnexpectedEOF` (`notUeof`: a reader's I/O error). No answer on `Decode`'s own errors: Go's on
-`fmt.Errorf("%w ...", io.ErrUnexpectedEOF)` (`true`) is not Perennial's `fmt` model's (ledger 2026-11-14, "no
-`errors.Is(_, io.ErrUnexpectedEOF)` termination"). -/
+`io.ErrUnexpectedEOF` (`notUeof`: a reader's I/O error). The answer on `Decode`'s own wrapped errors (`true`) is
+`decPostB`'s, at the stop (`stopUe`, since 2026-12-11; until then none: ledger 2026-11-14, "no
+`errors.Is(_, io.ErrUnexpectedEOF)` termination", when Perennial's `fmt` model did not wrap). -/
 def decUe (err : GoInterface) : IProp GF :=
   iprop(⌜err = GoInterface.nil⌝ ∨ errIsTerm err ∨ notUeof err)
 

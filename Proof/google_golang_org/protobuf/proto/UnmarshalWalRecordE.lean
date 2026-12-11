@@ -41,7 +41,6 @@ theorem proto.UnmarshalWalRecordE.wp_proof
   wp_start as ⟨Hb, Hl, #Ht⟩
   ihave #Hio : isPkgInit (PROP := IProp GF) pkg_id.io $$ []
   · iPkgInit
-  ihave %Hlen := ownSlice_len _ _ _ $$ Hb
   ihave #HI := _root_.Perennial.io.isInit_access $$ Hio
   icases HI with ⟨-, -, -, -, #HE1, -⟩
   iunfold _root_.Perennial.errors.newVar at HE1
@@ -65,8 +64,7 @@ theorem proto.UnmarshalWalRecordE.wp_proof
     iright
     isplitr
     · ipureintro
-      refine ⟨by simp [interface.mkOk], recDecodeC_none_uFail bs ?_ hc⟩
-      have := Hlen.1; word
+      refine ⟨by simp [interface.mkOk], recDecodeC_none_decRec bs hc⟩
     isplitr
     · iapply (errIsNot_of_tree _ t htp) $$ Herrs
       iapply (errTreeNot_leaf _ t hp hleaf hIs hne)

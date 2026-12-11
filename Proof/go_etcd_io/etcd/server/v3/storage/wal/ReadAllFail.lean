@@ -391,7 +391,7 @@ theorem decPostB_streams (C : WalCodec) (d rp : Loc) (IoE : GoInterface → Prop
     split
     · icases Hm with ⟨-, -, Hd⟩
       iapply ownDecoder_streams $$ Hd
-    · icases Hm with ⟨-, -, Hd⟩
+    · icases Hm with ⟨-, -, -, Hd⟩
       iapply ownDecoder_streams $$ Hd
   · iapply hm k
     iframe Hk

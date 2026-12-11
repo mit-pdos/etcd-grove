@@ -2,8 +2,9 @@
 `proto.Unmarshal(b, rec)` into a blank `*walpb.Record` (the registered instance's `blank`,
 `PbRecord.lean`), the form the decoder needs (decoder.go:125): it returns `nil` and the record is
 the canonical decoding of `b` (`recDecode`, the codec's `decRec`), owned (`ownRec`, its `Data` a
-fresh slice); or it returns an error, and then `b` is no record's encoding (`UFail`: the weaker
-model of W3a, 2026-11-13; the record is not given back). `b` is read, not kept.
+fresh slice); or it returns an error, and then `b` has no canonical decoding (`walCodec.decRec bs = none`:
+deterministic, as Go's `Unmarshal` is, since 2026-12-11, herr F16 step 1; until then only "no record's
+encoding", `UFail`, the weaker model of W3a, 2026-11-13; the record is not given back). `b` is read, not kept.
 Proved over the protobuf model's code (`Unmarshal`, `modelUnmarshal`, `modelOf`) and
 `walpb.Record.PbModelUnmarshal` (#37 stage S3c2; until 2026-12-02 derived from the trust-boundary
 `proto.UnmarshalPb.spec`): `Proof/google_golang_org/protobuf/proto/UnmarshalWalRecord.lean`.
@@ -41,7 +42,7 @@ abbrev proto.UnmarshalWalRecord.spec : Prop :=
       (Val #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.ty) #l)))
   {{ (err : GoInterface), RET #err; b ↦*{dq} bs ∗
       ((∃ r, ⌜err = GoInterface.nil ∧ walCodec.decRec bs = some r⌝ ∗ ownRec l r) ∨
-       ⌜err ≠ GoInterface.nil ∧ UFail walCodec bs⌝) }}
+       ⌜err ≠ GoInterface.nil ∧ walCodec.decRec bs = none⌝) }}
 
 end spec
 

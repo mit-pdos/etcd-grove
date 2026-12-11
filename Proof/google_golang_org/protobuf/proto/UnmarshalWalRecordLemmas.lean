@@ -1,8 +1,8 @@
 /-
 What `Proof/google_golang_org/protobuf/proto/UnmarshalWalRecord.lean` and `UnmarshalWalRecordE.lean` share
 (moved out of the former 2026-12-03, as both proofs need them): the decoded record owned whole is an
-`ownRec` (`recOwnC_ownRec`); a failed decode means no record encodes to the bytes
-(`recDecodeC_none_uFail`); the protobuf model's `*pbcodec.Error` is a leaf pointer error without an `Is`
+`ownRec` (`recOwnC_ownRec`); a failed decode is the codec's `decRec = none`
+(`recDecodeC_none_decRec`); the protobuf model's `*pbcodec.Error` is a leaf pointer error without an `Is`
 method (`pbcodecError_leaf`, from goose's method set of `*pbcodec.Error`), so it has the error trees
 `errors.Is` needs (`Proof/errors/ErrTree.lean`'s `errTreeNot_leaf`, `errTreeTerm_leaf`). Lean-first.
 -/
@@ -68,18 +68,11 @@ variable [sem : go.Semantics]
 variable [google_golang_org.protobuf.proto.Assumptions]
 variable [go_etcd_io.etcd.server.v3.storage.wal.walpb.Assumptions]
 
-/-- A failed decode: no WAL record encodes to `bs` (whose length is a slice's). -/
-theorem recDecodeC_none_uFail (bs : List w8) (hlen : bs.length < 2 ^ 63)
-    (h : recDecodeC bs = none) : UFail walCodec bs := by
-  intro r hr
-  have he : walCodec.encRec r = recEnc (recOf r) := rfl
-  rw [he] at hr
-  have hs : recSize (recOf r) < 2 ^ 63 := by rw [← recEnc_length, ← hr]; exact hlen
-  have hok := recEncC_ok (recOf r) (by rw [recOf_uf]; exact ufWire.nil) hs
-  rw [← hr] at hok
-  unfold recDecode at hok
-  rw [recDecodeRaw_eq, h] at hok
-  cases hok
+/-- A failed decode is the codec's: `walCodec.decRec bs = none` (herr F16 step 1, 2026-12-11: the error arm
+of `proto.UnmarshalWalRecord(E)` is deterministic, as Go's `Unmarshal` is). -/
+theorem recDecodeC_none_decRec (bs : List w8) (h : recDecodeC bs = none) : walCodec.decRec bs = none := by
+  show recDecode bs = none
+  unfold recDecode; rw [recDecodeRaw_eq, h]; rfl
 
 end failed
 

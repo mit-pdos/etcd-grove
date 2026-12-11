@@ -74,7 +74,7 @@ theorem vse_exit_streams {C : WalCodec} (hC : C.Ok) (d rp : Loc) (IoE : GoInterf
     rcases gd with ⟨r, fs', off', c'⟩ | ⟨sx, fs', off', c'⟩
     · icases Hm with ⟨%hst, -, -⟩
       exact absurd hst.1 he
-    · icases Hm with ⟨%hst, -, Hdec⟩
+    · icases Hm with ⟨%hst, -, -, Hdec⟩
       isplitl [Hleft Hk Hdec]
       · iapply vse_streams d IoE eof fs fsD kD k off' c' _ hkD
         iframe

@@ -370,27 +370,42 @@ theorem decPost_cons_eof (C : WalCodec) (d rp : Loc) (IoE : GoInterface → Prop
     iapply (BigSepL.bigSepL_cons (PROP := IProp GF)).2
     iframe
 
-/-- A stop in the first file. -/
+/-- A stop in the first file (`stopUe`: `errors.Is(err, io.ErrUnexpectedEOF)`'s answer there). -/
 theorem decPost_stop (C : WalCodec) (d rp : Loc) (IoE : GoInterface → Prop)
     (eof ueof : GoInterface) (F : DecFile GF) (fs : List (DecFile GF)) (off : Nat) (c c' : w32)
     (err : GoInterface) (s : WalStop) (h : decRecStep C fs.isEmpty F.bs off c = .stop s c')
     (herr : stopErr eof ueof s err) :
-    ownRecAny rp ∗ ownDecoder d IoE eof (F :: fs) off c' (decide (s = .eof)) ⊢
+    stopUe ueof s err ∗ ownRecAny rp ∗ ownDecoder d IoE eof (F :: fs) off c' (decide (s = .eof)) ⊢
       decPostB C d rp IoE eof ueof (F :: fs) off c err := by
   have hg : goDecode C ((F :: fs).map (·.bs)) off c = .stop s ((F :: fs).map (·.bs)) off c' := by
     have h' : decRecStep C (fs.map (·.bs)).isEmpty F.bs off c = .stop s c' := by simpa using h
     simp only [List.map_cons]; unfold goDecode; rw [h']
   unfold decPostB
   rw [hg]
-  iintro ⟨Hr, Hd⟩
+  iintro ⟨#Hu, Hr, Hd⟩
   ileft
   iexists 0
   simp only [List.drop_zero, List.take_zero]
   isplitl []
   · iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2; iempintro
   iframe
+  iframe Hu
   ipureintro
   exact ⟨herr, trivial⟩
+
+/-- `stopUe` at a stop whose error wraps `io.ErrUnexpectedEOF`: `ueTrue`. -/
+theorem stopUe_of_ueTrue (ueof : GoInterface) (s : WalStop) (err : GoInterface)
+    (h : s = .tooLarge ∨ s = .crcErr true) : ueTrue (GF := GF) err ueof ⊢ stopUe ueof s err := by
+  rcases h with rfl | rfl <;> (simp only [stopUe]; iintro H; iexact H)
+
+/-- `stopUe` at a stop whose error does not wrap `io.ErrUnexpectedEOF`: nothing. -/
+theorem stopUe_of_ne (ueof : GoInterface) (s : WalStop) (err : GoInterface) (h1 : s ≠ .tooLarge)
+    (h2 : s ≠ .crcErr true) : ⊢ stopUe (GF := GF) ueof s err := by
+  unfold stopUe
+  split
+  · exact absurd rfl h1
+  · exact absurd rfl h2
+  · iempintro
 
 /-- A record accepted in the first file. -/
 theorem decPost_accept (C : WalCodec) (d rp : Loc) (IoE : GoInterface → Prop)

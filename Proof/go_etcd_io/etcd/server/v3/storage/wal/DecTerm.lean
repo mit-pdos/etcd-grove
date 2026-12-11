@@ -13,6 +13,7 @@ public import Perennial.Proof.errors.Results
 public import Proof.errors.NewVar
 public import Proof.errors.ErrIsTerm
 public import Proof.errors.ErrTree
+public import Proof.errors.WrapTrue
 
 @[expose] public section
 
@@ -168,6 +169,31 @@ theorem rd_cases {bs r ys : List w8} {m : Nat} {eof ueof err : GoInterface} {IoE
   · exact .inr (.inr (.inr h1))
 
 end term
+
+section ueTrue
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [errs_sem : _root_.Perennial.errors.Assumptions] [fmt_sem : _root_.Perennial.fmt.Assumptions]
+
+/-- **`errors.Is(fmt.Errorf("%w ...", io.ErrUnexpectedEOF), io.ErrUnexpectedEOF)` answers `true`** (herr F16 step
+1b, 2026-12-11; `wp_Is_wrap_true`): the decoder's `stopUe` at `.tooLarge` and `.crcErr true`. -/
+theorem ueTrue_wrap (l x : Loc) (ueof : GoInterface)
+    (hu : interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x = ueof) :
+    isPkgInit (PROP := IProp GF) pkg_id.errors ∗
+      l.[_root_.Perennial.fmt.wrapError, go!"err"] ↦□
+        interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x ⊢
+      ueTrue (GF := GF) (interface.mkOk (go.GoType.PointerType _root_.Perennial.fmt.wrapError.ty) #l) ueof := by
+  subst hu
+  iintro ⟨#Hi, #Hc⟩
+  unfold ueTrue
+  iintro !> %Φ - HΦ
+  wp_apply (wp_Is_wrap_true l x) $$ [$Hi $Hc] as %b %hb
+  iapply HΦ
+  ipureintro; exact hb
+
+end ueTrue
 
 end WalFs
 end EtcdGrove

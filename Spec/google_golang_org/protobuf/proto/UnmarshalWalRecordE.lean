@@ -49,7 +49,7 @@ abbrev proto.UnmarshalWalRecordE.spec : Prop :=
       (Val #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.walpb.Record.ty) #l)))
   {{ (err : GoInterface), RET #err; b ↦*{dq} bs ∗
       ((∃ r, ⌜err = GoInterface.nil ∧ walCodec.decRec bs = some r⌝ ∗ ownRec l r) ∨
-       ⌜err ≠ GoInterface.nil ∧ UFail walCodec bs⌝ ∗ errIsNot err t ∗ errIsTerm err) }}
+       ⌜err ≠ GoInterface.nil ∧ walCodec.decRec bs = none⌝ ∗ errIsNot err t ∗ errIsTerm err) }}
 
 end spec
 

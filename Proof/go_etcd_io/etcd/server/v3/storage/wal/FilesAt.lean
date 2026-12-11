@@ -136,7 +136,8 @@ theorem recFail_frame {C : WalCodec} (hC : C.Ok) (last : Bool) {bs : List w8} {o
   rw [hd'] at hd
   injection hd with hd; injection hd with e1 e2
   subst e1 e2
-  exact hu y htk
+  rw [htk, hC.dec_enc y hfit] at hu
+  cases hu
 
 /-- The current file's records split at the decoder: the next frame, or the end. -/
 theorem filesAt_cur {C : WalCodec} {c0 : w32} {xs ys : List WalRec} (hfit : RecsFit C (xs ++ ys))

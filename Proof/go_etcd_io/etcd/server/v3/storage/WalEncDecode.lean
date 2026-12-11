@@ -69,7 +69,7 @@ structure WalCodec.Ok (C : WalCodec) : Prop where
   dec_typ0 : ∀ r, TypOk r → (C.encRec r).length < 2 ^ 56 →
     C.decRec ((C.encRec r).set 1 0#8) = some { r with typ := 0#64 }
   /-- Those bytes are themselves an encoding, of that record (so `proto.Unmarshal` does not fail on
-  them, `UFail`): unless the record is a CRC record without data, whose encoding has no `Data` field
+  them): unless the record is a CRC record without data, whose encoding has no `Data` field
   while a record of `Type` 0 is encoded with one. Evidence: `examples/stdlib/walpb/record_typ0_test.go`
   (design `notes/axiom-review/w1-typebytes-design.md` §27). -/
   enc_typ0 : ∀ r, TypOk r → ¬ (r.typ = crcType ∧ r.data = []) →

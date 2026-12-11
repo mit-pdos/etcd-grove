@@ -302,15 +302,14 @@ theorem rdRest_stop {C : WalCodec} {fs fs' : List (List w8)} {off off' : Nat} {c
 
 /-! ## A failed `proto.Unmarshal`
 
-`decRecStep` (and `walDecodeFrom`) take `proto.Unmarshal` to be the canonical decoding `C.decRec`.
-Its trusted spec (`proto.UnmarshalPb.spec`) says less: a success gives the canonical decoding, but
-it may fail on any bytes that are not the encoding of a valid record (D2). So the Go decoder may
-also stop with `badRec` at a frame whose bytes `decRec` decodes: `GoFail` (the weaker model of
-W3a, 2026-11-13). Only bytes the encoder never wrote can fail (`UFail`), so a frame the encoder
-wrote is read as `decRecStep` says. -/
-
-/-- `proto.Unmarshal` may fail on the bytes `u`: they are no record's encoding (D2). -/
-def UFail (C : WalCodec) (u : List w8) : Prop := ∀ r, u ≠ C.encRec r
+`decRecStep` (and `walDecodeFrom`) take `proto.Unmarshal` to be the canonical decoding `C.decRec`, and
+so does its spec (`proto.UnmarshalWalRecord(E).spec`): a success gives the canonical decoding, a failure
+means `C.decRec` is `none` on the bytes. A failure (`GoFail`) is kept apart from `goDecode`'s stops
+only because the decoder's spec does not give the record back there; it is the model's own `badRec`
+stop (`goFail_goDecode`). (Until 2026-12-11, herr F16 step 1, a failure meant only that the bytes were
+no record's encoding, `UFail`, the weaker model of W3a, 2026-11-13, so that the Go decoder could stop
+with `badRec` at a frame `decRec` decodes: the two readers of one WAL, `Unsaved` and `ReadAll`, could then
+disagree, which Go's deterministic `Unmarshal` excludes.) -/
 
 /-- **The frame `decodeRecord` hands to `proto.Unmarshal`** in the file `bs` at `lastValidOff =
 off` (decoder.go:104-125): its data (record and padding) and the record's length, when the step
@@ -330,9 +329,9 @@ def decFrame (bs : List w8) (off : Nat) : Option (List w8 × Nat) :=
       else some ((rest.drop 8).take (rb + pad), rb)
 
 /-- **`decodeRecord`'s `proto.Unmarshal` fails in the file `bs`** (decoder.go:125-130): the stop
-`s` it returns. -/
+`s` it returns (`decRecStep`'s own, `recFail_decRecStep`). -/
 def RecFail (C : WalCodec) (last : Bool) (bs : List w8) (off : Nat) (s : WalStop) : Prop :=
-  ∃ data rb, decFrame bs off = some (data, rb) ∧ UFail C (data.take rb) ∧
+  ∃ data rb, decFrame bs off = some (data, rb) ∧ C.decRec (data.take rb) = none ∧
     s = .badRec (isTorn last off data)
 
 /-- **`decodeRecord` on the decoder `(fs, off, c)` stops on a failed `proto.Unmarshal`**: the
@@ -379,6 +378,22 @@ theorem decRecStep_decFrame {C : WalCodec} {last : Bool} {bs : List w8} {off : N
   injection h with h; injection h with hd hr
   subst hd hr
   exact ⟨_, rfl⟩
+
+/-- **A failed `Unmarshal` is `decRecStep`'s `badRec` stop** (herr F16 step 1, 2026-12-11). -/
+theorem recFail_decRecStep {C : WalCodec} {last : Bool} {bs : List w8} {off : Nat} {c : w32}
+    {s : WalStop} (h : RecFail C last bs off s) : decRecStep C last bs off c = .stop s c := by
+  obtain ⟨data, rb, hd, hn, rfl⟩ := h
+  obtain ⟨pad, he⟩ := decRecStep_decFrame (C := C) (last := last) (c := c) hd
+  rw [he, hn]
+
+/-- **A failed `Unmarshal` is `goDecode`'s stop** (herr F16 step 1, 2026-12-11): `GoFail` is the model's
+own `badRec` stop, the decoder's state the same. -/
+theorem goFail_goDecode {C : WalCodec} {fs : List (List w8)} {off : Nat} {c : w32} {s : WalStop}
+    {fs' : List (List w8)} {off' : Nat} {c' : w32} (h : GoFail C fs off c s fs' off' c') :
+    goDecode C fs off c = .stop s fs' off' c' := by
+  induction h with
+  | here h => unfold goDecode; rw [recFail_decRecStep h]
+  | next he _ ih => unfold goDecode; rw [he]; exact ih
 
 /-! ## The reader's loop, run to its end -/
 
@@ -437,6 +452,18 @@ theorem readerRun_start {C : WalCodec} {fs : List (List w8)} {rs : List WalRec} 
   rcases readerRun_eq h with ⟨h1, h2, h3⟩ | h
   · exact Or.inl ⟨h1, h2, fun he => h3 (by subst he; decide) (by subst he; intro t h; cases h)⟩
   · exact Or.inr h
+
+/-- **The readers' loop ends where `rdRest` stops** (herr F16 step 1, 2026-12-11): with `GoFail` the
+model's own stop (`goFail_goDecode`), `readerRun_eq`'s second arm is its first. -/
+theorem readerRun_det {C : WalCodec} {fs : List (List w8)} {off : Nat} {c : w32} {rs : List WalRec}
+    {s : WalStop} {fs' : List (List w8)} {off' : Nat} {c' : w32}
+    (h : ReaderRun C fs off c rs s fs' off' c') :
+    (rdRest C fs off c).recs = rs ∧ (rdRest C fs off c).stop = s := by
+  induction h with
+  | stop hd => obtain ⟨h1, h2, -⟩ := rdRest_stop hd; exact ⟨h1, h2⟩
+  | crcRec hd ht hb => exact rdRest_crcRec hd ⟨ht, hb⟩
+  | fail hf => obtain ⟨h1, h2, -⟩ := rdRest_stop (goFail_goDecode hf); exact ⟨h1, h2⟩
+  | ok hd hok _ ih => rw [rdRest_ok hd hok]; exact ⟨by rw [ih.1], ih.2⟩
 
 end WalEnc
 end EtcdGrove

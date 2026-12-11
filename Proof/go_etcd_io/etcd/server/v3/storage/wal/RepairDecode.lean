@@ -261,7 +261,8 @@ theorem TornHead.not_recFail {C : WalCodec} (hC : C.Ok) {bs : List w8} {off : Na
   rintro ⟨data', rb, hd', hu, -⟩
   rw [hd] at hd'
   cases hd'
-  exact hu _ hdt
+  rw [hdt, hC.dec_enc _ hfit'] at hu
+  cases hu
 
 /-- **The reader accepts a torn head as its record of `Type` 0** (`dec_typ0`). -/
 theorem TornHead.accept_typ {C : WalCodec} (hC : C.Ok) {bs : List w8} {off : Nat} {c : w32}

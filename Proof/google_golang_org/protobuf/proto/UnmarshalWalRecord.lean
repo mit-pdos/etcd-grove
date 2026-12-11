@@ -4,9 +4,8 @@ code (#37 stage S3c2; until 2026-12-02 from the trust-boundary `proto.UnmarshalP
 registered `walpb.Record`): `Unmarshal` calls `modelUnmarshal` with the default options
 (`proto.modelUnmarshalRecord`, through `modelOf` to `PbModelUnmarshal`). A success decodes the bytes
 to the record (`recDecodeC`, whose model is `recDecode`'s: `recDecodeRaw_eq`), the decoded object owned
-whole (`recOwnC`) is an `ownRec`; a failure means the bytes are no record's encoding: the encoder's
-records (`recOf`) have no unknown fields, so they decode back (`recEncC_ok`, their size below `2^63`
-as the input's length is).
+whole (`recOwnC`) is an `ownRec`; a failure is the codec's `decRec = none` (`recDecodeC_none_decRec`;
+deterministic since 2026-12-11, herr F16 step 1).
 -/
 module
 
@@ -38,7 +37,6 @@ theorem proto.UnmarshalWalRecord.wp_proof
   intro b bs dq l
   simp only [pbRecordC_blank]
   wp_start as ⟨Hb, Hl⟩
-  ihave %Hlen := ownSlice_len _ _ _ $$ Hb
   wp_auto
   wp_apply (wp_mu _ l _ b dq bs rfl rfl rfl rfl rfl (Or.inr rfl)) $$ [$Hl $Hb] as %err ⟨Hb, Hr⟩
   iapply HΦ
@@ -48,8 +46,7 @@ theorem proto.UnmarshalWalRecord.wp_proof
     icases Hr with ⟨%e, %Herr, -⟩
     iright
     ipureintro
-    refine ⟨by rw [Herr]; simp [interface.mkOk], recDecodeC_none_uFail bs ?_ hc⟩
-    have := Hlen.1; word
+    refine ⟨by rw [Herr]; simp [interface.mkOk], recDecodeC_none_decRec bs hc⟩
   | some c =>
     icases Hr with ⟨%Herr, Hm⟩
     ileft

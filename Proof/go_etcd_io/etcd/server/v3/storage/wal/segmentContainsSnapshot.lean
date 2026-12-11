@@ -59,7 +59,7 @@ private theorem probe_error_streams (d rp : Loc) (IoE : GoInterface → Prop)
     rcases gd with ⟨r, fs', off', c'⟩ | ⟨sx, fs', off', c'⟩
     · icases Hm with ⟨%hst, -, -⟩
       exact absurd hst.1 he
-    · icases Hm with ⟨-, -, Hdec⟩
+    · icases Hm with ⟨-, -, -, Hdec⟩
       iapply vse_streams d IoE eof fs fsD kD k off' c' _ hkD; iframe
   · iapply vse_streams d IoE eof fs fsD kD k off' c' false hkD; iframe
   · iapply vse_streams d IoE eof fs fsD kD k off' c' false hkD; iframe
