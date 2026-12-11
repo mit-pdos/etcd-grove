@@ -184,6 +184,41 @@ ledger entries first for every statement change. These are the five changes, one
   `FreshSpecs.rowsP`). Nothing else moves. Alternative (larger): `protoCrash` takes the rows, then `keepImg` and
   `ImgR.runCrash.law` must hold them.
 - **Decision.** Accepted (coordinator, 2026-12-11, ruling 1); applied on `raftcrash/2026-12-11`.
+## 2026-12-11: skeleton `walKeep_crash.spec`/`dataStoreR_crash.spec`/`member_crash` -- I-S is the data side's invariant, not the WAL's receipts (C10, gap 1; ruling (B))
+
+- **Spec.** `skel/MemberCrash.lean`: `walKeep_crash.spec` (the WAL keep's crash law), `dataStoreR_crash.spec` (the
+  data store's), `member_crash` (their composition); `walKeep_of_live` (the bridge from `Specs/WalLive.lean`'s
+  `walLive_crash.spec`, retired with `walLiveInv`, design §3).
+- **Defect.** `walKeep_crash.spec` asks the WAL's live representation for the member's receipts
+  `rcpts (snapAvailR γa) A` of every read's snapshot record (I-S). The real representation (`rnDurInvK`, C11)
+  certifies a record `j` only through its snapshot hook `νk.sd`, which the dist instantiates as `srvSnapSd γd γf j`
+  (`BackendKeep.lean:77`: the record's `.snap.db` saved, or the backend's durable floor at least `j`), i.e. K1's
+  `dbOK d j` in the data directory's terms. Nothing on the WAL side can mint `snapAvailR γa j` (a ghost name of the
+  member invariant). The statement put I-S on the wrong component.
+- **Evidence.** I-S holds because etcd writes the data before the record that names it:
+  - a received snapshot: rafthttp's snapshot handler saves the `.snap.db` (`SaveDBFrom`, synced and its directory
+    synced, `server/etcdserver/api/rafthttp/http.go:279`, `api/snap/db.go:49-78`) before handing the message to raft
+    (`http.go:307`, `Process`), whose `Ready` writes the record (`server/etcdserver/raft.go:257`,
+    `storage.SaveSnap`, `server/storage/storage.go:69`, `w.SaveSnapshot`);
+  - the apply thread's own snapshot: `s.KV().Commit()` (`server/etcdserver/server.go:2140`) makes the backend durable
+    through the index before `s.r.storage.SaveSnap(snap)` (`server.go:2158`);
+  - a restart checks the record against the backend (`bootstrap.go`'s `newestSnapshotEntry` and the backend's
+    consistent index).
+  (etcd at the fork's pin, the go-src checkout `d3feef9bc`.)
+- **Proposed change.** A record certificate `SD : Nat → IProp GF` (persistent) replaces the receipts:
+  1. `walKeep_crash.spec SD WK tokW RestW Proto`: the post's `rcpts (snapAvailR γa) A` becomes
+     `□ ∀ j, ⌜j ∈ A⌝ → SD j` (`γa` dropped).
+  2. `dataStoreR_crash.spec γd SD DS tokD RestD`: also takes `□ ∀ j, ⌜j ∈ A2⌝ → SD j` for extra records `A2`, and its
+     post's slice is `MOk C' (αd dcur) (A ++ A2)` (the store turns a certificate into `dbOK`, and keeps the
+     rename row for it).
+  3. `member_crash`: takes `SD`; applies the WAL's law first, then the store's with the WAL's records; the member's
+     receipts still refute arm `U` (`snapAvailR_empty`); `rcpts_sub` is no longer used here.
+  4. `walKeep_of_live` is deleted (it bridged the retired `walLive_crash.spec`; no user).
+  The dist instance: `SD j := srvSnapSd γd γf (W64 j)` (the WAL's `νk.sd`).
+  Moves: `skel/FacadeImage.lean` and `skel/FacadeFresh.lean` (on `d4-m1-facade`, not edited here; the lines are in
+  the raftcrash HANDOFF): `ImgR`'s rows pass `SD`, `walKeep_crash.spec` loses `γa`, `dataStoreR_crash.spec` gains `SD`.
+  No axiom and no top-level statement.
+- **Decision.** Accepted (coordinator, as lead, 2026-12-11, ruling (B) on the C10 design note; E informed).
 
 ## 2026-12-08: the lease package's `leaseMeta` and `lessorTimeMu` (and `lessor.findExpiredLeases.spec`): the per-lease expiry record (lease timing stage B, step 4's lease half, milestone 2d; branch `lease-s4lease/2026-12-08`)
 
