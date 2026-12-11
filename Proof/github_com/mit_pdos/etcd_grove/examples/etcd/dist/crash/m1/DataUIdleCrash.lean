@@ -56,6 +56,48 @@ theorem touch_mem_exceptMember : (NameSet.except [go!"member"]).Mem go!".touch" 
 theorem touch_mem_exceptSnap : (NameSet.except [go!"snap"]).Mem go!".touch" := by
   simp only [NameSet.Mem]; decide
 
+section names
+variable [GooseExts]
+
+/-- A directory's names at `e` lie in `ns` when they agree with `f`'s off the one name `x` (itself in `ns`). -/
+theorem namesIn_of_off {e f : GoString → Option Node} (x : GoString) (ns : List GoString) (hx : x ∈ ns)
+    (heq : ∀ b, b ≠ x → e b = f b) (hf : ∀ b, (f b).isSome → b ∈ ns) : ∀ b, (e b).isSome → b ∈ ns := by
+  intro b hb
+  by_cases h : b = x
+  · subst h; exact hx
+  · rw [heq b h] at hb; exact hf b hb
+
+theorem mem_exceptOne {x b : GoString} (h : b ≠ x) : (NameSet.except [x]).Mem b := by
+  simp [NameSet.Mem, h]
+
+/-- (OPEN2-1) **`dataLeftNamesU` of settled claims**, from their current names. -/
+theorem dataLeftNamesU_settled {jd jm : Ino} {hd hm : NamesH} (sd : namesSettled jd hd) (sm : namesSettled jm hm)
+    (hcd : ∀ b, (hd.cur !! b).isSome → b ∈ [go!".touch", go!"member"])
+    (hcm : ∀ b, (hm.cur !! b).isSome → b ∈ [go!".touch", go!"snap"]) : dataLeftNamesU jd jm hd hm :=
+  fun K => ⟨fun b hb => hcd b (by rw [← sd K b]; exact hb), fun b hb => hcm b (by rw [← sm K b]; exact hb)⟩
+
+/-- (OPEN2-1) **`dataLeftNamesU` of a new generation's claims off the spine** (`namesOf V'`), from the crashed tree's
+names. -/
+theorem dataLeftNamesU_namesOf (V' : Hist) (hV2 : V'.2 = []) (jd jm : Ino)
+    (hnd : ∀ b, (V'.now.entry jd b).isSome → b ∈ [go!".touch", go!"member"])
+    (hnm : ∀ b, (V'.now.entry jm b).isSome → b ∈ [go!".touch", go!"snap"]) :
+    dataLeftNamesU jd jm (namesOf V' jd (.except [go!"member"])) (namesOf V' jm (.except [go!"snap"])) :=
+  dataLeftNamesU_settled (namesOf_nil_settled V' hV2 jd _) (namesOf_nil_settled V' hV2 jm _)
+    (namesIn_of_off go!"member" _ (by simp) (fun b hb => Robust.namesOf_cur_mem V' jd _ b (mem_exceptOne hb)) hnd)
+    (namesIn_of_off go!"snap" _ (by simp) (fun b hb => Robust.namesOf_cur_mem V' jm _ b (mem_exceptOne hb)) hnm)
+
+/-- (OPEN2-1) **The crashed tree's names off the spine**, from claims whose every crash names only the probe and the
+child (`dataLeftNamesU`), read at the crash's `K` off the child. -/
+theorem dataLeftNamesU_entry {T : Tree} {jd jm : Ino} {hd hm : NamesH} (K : Nat → Prop)
+    (hL : dataLeftNamesU jd jm hd hm)
+    (ed : ∀ b, b ≠ go!"member" → T.entry jd b = hd.valAfter jd K b)
+    (em : ∀ b, b ≠ go!"snap" → T.entry jm b = hm.valAfter jm K b) :
+    (∀ b, (T.entry jd b).isSome → b ∈ [go!".touch", go!"member"]) ∧
+    (∀ b, (T.entry jm b).isSome → b ∈ [go!".touch", go!"snap"]) :=
+  ⟨namesIn_of_off _ _ (by simp) ed (hL K).1, namesIn_of_off _ _ (by simp) em (hL K).2⟩
+
+end names
+
 section crash
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
 variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
@@ -141,7 +183,8 @@ def dataSpineRestU (L : GooseLocalGS GF) (c : Robust.DataN) (img : w64 → backe
     (o : Option backend.Data) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iprop(∃ (jd jm js : Ino) (hs hd hm : NamesH) (blank : Bool),
-    ⌜(c.dd, jd) ∈ c.R ∧ namesSettled js hs ∧ namesSettled jd hd ∧ namesSettled jm hm⌝ ∗
+    ⌜(c.dd, jd) ∈ c.R ∧ namesSettled js hs ∧ namesSettled jd hd ∧ namesSettled jm hm ∧
+      dataLeftNamesU jd jm hd hm⌝ ∗
     osSpineDur jd [go!"member", go!"snap"] js ∗ osSpineDur jm [go!"snap"] js ∗ osSpineDur jd [go!"member"] jm ∗
     osNames (L := atCtxD L) jd (.except [go!"member"]) (DFrac.own 1) hd ∗ touchLeft hd ∗
     osNames (L := atCtxD L) jm (.except [go!"snap"]) (DFrac.own 1) hm ∗ touchLeft hm ∗
@@ -207,14 +250,14 @@ theorem dataIdleU_crash12 (Q : OsState → OsState → Prop) (L L' : GooseLocalG
   icases Hs with (⟨Hjd0, Hjm0, %hs0, Ha⟩ | Hs3)
   rotate_left
   · -- arm 3: its rows given back
-    icases Hs3 with ⟨%js, %hs, ⟨-, %hss⟩, ⟨%hd', %hm', ⟨%hsd', %hsm'⟩, #Hsdm, #Hsm, Hcd, Htd, Hcm, Htm⟩, #Hsp, -, Hdbn, Hdbi,
+    icases Hs3 with ⟨%js, %hs, ⟨-, %hss⟩, ⟨%hd', %hm', ⟨%hsd', %hsm', %hln⟩, #Hsdm, #Hsm, Hcd, Htd, Hcm, Htm⟩, #Hsp, -, Hdbn, Hdbi,
       Hna⟩
     imodintro
     iright
     iframe Hr HJs
     iunfold dataSpineRestU
     iexists jd, jm, js, hs, hd', hm', blank
-    isplitr; · ipureintro; exact ⟨hrd, hss, hsd', hsm'⟩
+    isplitr; · ipureintro; exact ⟨hrd, hss, hsd', hsm', hln⟩
     iframe Hsp Hsm Hsdm Hcd Htd Hcm Htm Hdbn Hdbi Hna
   -- arm 2: `member` at `jm`, no `member/snap`
   ihave Htp : iprop(⌜h.cur !! go!".touch" = none ∨ ∃ i, h.cur !! go!".touch" = some (.file i)⌝) $$ [Ht]
@@ -287,6 +330,8 @@ theorem dataIdleU_crash3W (Q : OsState → OsState → Prop) (L L' : GooseLocalG
     (hfs : ∃ cx, theFs GF = some cx) (hV2 : V'.2 = []) (hw : TreeWf c.R V'.now)
     (hjm : V'.now.entry jd go!"member" = some (.dir jm))
     (htd : touchP (V'.now.entry jd)) (htm : touchP (V'.now.entry jm))
+    (hnd : ∀ b, (V'.now.entry jd b).isSome → b ∈ [go!".touch", go!"member"])
+    (hnm : ∀ b, (V'.now.entry jm b).isSome → b ∈ [go!".touch", go!"snap"])
     (hJs : ∀ j, WalFs.TDesc V'.now jd j → j ∈ Js)
     (hsd : config.snapDirOf c.dd = joinPath c.dd [go!"member", go!"snap"])
     (hfit : ∀ i, PathFits (snap.snapDBPath (config.snapDirOf c.dd) i))
@@ -476,7 +521,10 @@ theorem dataIdleU_crash3W (Q : OsState → OsState → Prop) (L L' : GooseLocalG
   · ipureintro; exact ⟨by simp, namesOf_nil_settled V' hV2 js _⟩
   isplitl [Hjd' Hjm' Ht1 Ht2]
   · iexists namesOf V' jd (.except [go!"member"]), namesOf V' jm (.except [go!"snap"])
-    isplitr; · ipureintro; exact ⟨namesOf_nil_settled V' hV2 jd _, namesOf_nil_settled V' hV2 jm _⟩
+    isplitr
+    · ipureintro
+      exact ⟨namesOf_nil_settled V' hV2 jd _, namesOf_nil_settled V' hV2 jm _,
+        dataLeftNamesU_namesOf V' hV2 jd jm hnd hnm⟩
     iframe Hsdm' Hsm' Hjd' Ht1 Hjm' Ht2
   iframe Hsp' Hcall' HdbN Hdbi' Hna'
 
@@ -505,7 +553,7 @@ theorem dataSpineRestU_crash (Q : OsState → OsState → Prop) (L L' : GooseLoc
   obtain rfl : hasc = Hf := Subsingleton.elim _ _
   iintro Hr #Hsi #Hsi' HJs #Hos Hcp Hsr
   iunfold dataSpineRestU at Hsr
-  icases Hsr with ⟨%jd, %jm, %js, %hs, %hd, %hm, %blank, ⟨%hrd, %hss, %hsdd, %hsmm⟩, #Hsp, #Hsm, -, Hcd, Htd, Hcm,
+  icases Hsr with ⟨%jd, %jm, %js, %hs, %hd, %hm, %blank, ⟨%hrd, %hss, %hsdd, %hsmm, %hln⟩, #Hsp, #Hsm, -, Hcd, Htd, Hcm,
     Htm, Hdbn, Hdbi, Hraw⟩
   -- the member directory of the claims is the spine's
   imod memberCrash.osSpineDur_crash Q (atCtxD L) (atCtxD L') D tt V' c.R ⊤ (by simp) [go!"member", go!"snap"] jd js
@@ -552,7 +600,11 @@ theorem dataSpineRestU_crash (Q : OsState → OsState → Prop) (L L' : GooseLoc
     have := htp.1; simp only [touchP] at this ⊢; rw [eD]; exact this
   have htm : touchP (V'.now.entry jm) := by
     have := htp.2; simp only [touchP] at this ⊢; rw [eM]; exact this
+  have hnms := dataLeftNamesU_entry (T := V'.now) K hln
+    (fun b hb => (hK3 (jd, NameSet.except [go!"member"], hd) (by simp) b (mem_exceptOne hb)))
+    (fun b hb => (hK3 (jm, NameSet.except [go!"snap"], hm) (by simp) b (mem_exceptOne hb)))
   imod dataIdleU_crash3W Q L L' D tt V' Js c img o jd jm js hs blank iprop(emp) hrd eDb hfs hV2 hw h1m htd htm
+      hnms.1 hnms.2
       (hJs jd hrd) hsd hfit (hD jd hrd)
     $$ Hr Hsi Hsi' HJs Hown Hsp Hdbi [Hraw] with ⟨%D', Hidle, -, Hsp', Hr⟩
   · iintro %Dx %hJ %hDx Hr #Hk Hdo Hslots

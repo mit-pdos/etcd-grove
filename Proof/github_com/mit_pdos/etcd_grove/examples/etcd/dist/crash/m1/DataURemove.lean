@@ -302,11 +302,17 @@ theorem dataBodyU_first_of_k (c : DataNU) (img : w64 → backend.Data → IProp 
   rcases ph with _ | _ | _ | _ | _ | _ | _
   · iintro -; ipureintro; rfl
   · simp only [dataBodyU]
-    iintro ⟨⟨%blank, %jd, %cd, %ms, %n, %Dd, %i0, %Dl, %Dc, %_, -, Hop, -⟩, Hk⟩
-    rcases ms with _ | ⟨jm, cm, _ | ⟨js, hs⟩⟩
-    · simp only [Robust.dataDbOpened]; icases Hop with %hf; exact hf.elim
-    · simp only [Robust.dataDbOpened]; icases Hop with %hf; exact hf.elim
-    · simp only [Robust.dataDbOpened]
+    iintro ⟨(⟨%blank, %jd, %cd, %ms, %n, %Dd, %i0, %Dl, %Dc, %_, -, Hop, -⟩ |
+      ⟨%jd, %jm, %js, %hd, %hm, %hs, %n, %i0, %D, %Dl, %Dc, %_, -, -, -, -, -, -, -, -, Hop, -⟩), Hk⟩
+    · rcases ms with _ | ⟨jm, cm, _ | ⟨js, hs⟩⟩
+      · simp only [Robust.dataDbOpened]; icases Hop with %hf; exact hf.elim
+      · simp only [Robust.dataDbOpened]; icases Hop with %hf; exact hf.elim
+      · simp only [Robust.dataDbOpened]
+        icases Hop with ⟨-, %γo, -, -, -, -, Hk', -⟩
+        icases dghostVar_agree g.γk _ _ _ _ $$ Hk Hk' with %he
+        cases he
+    · -- (D3-17) the open over the spine: the same shot
+      simp only [Robust.dataDbOpened]
       icases Hop with ⟨-, %γo, -, -, -, -, Hk', -⟩
       icases dghostVar_agree g.γk _ _ _ _ $$ Hk Hk' with %he
       cases he
