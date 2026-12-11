@@ -152,6 +152,8 @@ abbrev bootFreshK.law [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server
        ⌜err = GoInterface.nil⌝ ∗ ∃ (i0 : Fs.Ino) (h : WalH GF) (cid : w64),
         bootOkK cfg γ id ctxs N dir b (some i0) (Lk := Lk) (Ir := Ir) (hw := some h) ∗
         WL γw h ∗ (R.FD L).isDataStoreU γd ∗
+        -- (L6, L7: the vacuity audit) the stores' handles, returned for the handover at `Start`
+        (∃ hl bkl : Loc, (R.FW L).walHandleU γw hl ∗ (R.FD L).backendU γd bkl) ∗
         walAbsU (GF := GF) γw (1 : Qp).half (.made (walMetaEnc id cid) [] 0) ∗ snapAvailR (GF := GF) γa 0) }}
 
 /-- (E9, FIX; item 5, accepted) **`StartNode`'s lend from the pre-handover arm** (`bootstrap.go:654-656`, raft `node.go:271`):
