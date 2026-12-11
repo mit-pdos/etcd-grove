@@ -79,7 +79,7 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (N : Nat)
     (Lk : TLink GF) (Ir : backend.BNames → IProp GF)
     -- the member: K1's view, raft's mark, the names
-    (K : SkelK GF) (RH : IProp GF) (cl : Cluster) (id : w64) (γw γd γc γt γa : GName) (d0 : DA)
+    (K : SkelK GF) (RH RU : IProp GF) (cl : Cluster) (id : w64) (γw γd γc γt γa : GName) (d0 : DA)
     -- the unborn stores (rows C1-C5, D1-D4) and their laws through the member invariant (rows A4-A7, D5)
     (W : WalUI GF) (D : DataUI GF)
     (hEx : walU.Exist.spec W cfg) (hUn : walU.Unsaved.spec W cfg) (hDis : walU.Discard.spec W cfg)
@@ -104,7 +104,7 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗ bootCfgRO cfg U ∗ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
         srvTermPos γ.cl ∗ (∃ H : http.HttpNet GF, bootNetOk H cfg U) ∗ Lk.B ∗ (∀ γB : backend.BNames, Ir γB) ∗
-        W.walProbeU γw ∗ D.isDataStoreU γd ∗ memberInvU K RH (W.walHandedU γw) cl id γw γd γc γt γa ∗
+        W.walProbeU γw ∗ D.isDataStoreU γd ∗ memberInvU K RH (W.walHandedU γw) RU cl id γw γd γc γt γa ∗
         bootPreU γd γc d0 }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
@@ -262,7 +262,7 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
     · iframe Hseen; try iframe #
     obtain ⟨rfl, rfl⟩ := Hu
     wp_auto
-    wp_apply (removeBackendDurably_member (K := K) (RH := RH) (WH := W.walHandedU γw) (cl := cl) (id := id)
+    wp_apply (removeBackendDurably_member (K := K) (RH := RH) (WH := W.walHandedU γw) (RU := RU) (cl := cl) (id := id)
         (γw := γw) (γd := γd) (γc := γc) (γt := γt) (γa := γa) D cfg hRm hem hMD d0 ss) $$ [Hds Hsnap Hb]
       as %rerr ⟨%Hre, Hds, Hsnap, Hb⟩
     · iframe Hds Hsnap Hb; try iframe #
@@ -270,7 +270,7 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
     wp_auto
     wp_apply (hC.hWALDir cfg_ptr DFrac.discard cfg.DedicatedWALDir' Hwne) as #HWD3
     · iframe DedicatedWALDirF
-    wp_apply (walDiscard_member (K := K) (RH := RH) (WH := W.walHandedU γw) (cl := cl) (id := id)
+    wp_apply (walDiscard_member (K := K) (RH := RH) (WH := W.walHandedU γw) (RU := RU) (cl := cl) (id := id)
         (γw := γw) (γd := γd) (γc := γc) (γt := γt) (γa := γa) W cfg hDis hdi hMW d0.removed
         ⟨rfl, rfl⟩) $$ [Hseen Hb]
       as %derr Hd
@@ -337,7 +337,7 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
   subst Hv
   wp_auto
   -- `bootstrapBackend(cfg, false)`
-  wp_apply (bootstrapBackend_member K RH (W.walHandedU γw) cl id γw γd γc γt γa D cfg hBB hop hcert hMD d1 Lk Ir)
+  wp_apply (bootstrapBackend_member K RH (W.walHandedU γw) RU cl id γw γd γc γt γa D cfg hBB hop hcert hMD d1 Lk Ir)
     $$ [Hds Hb HLB HIr] as %bkl %berr Hbb
   · iframe Hds Hb HLB HIr; try iframe #
   icases Hbb with (⟨%Hbe, Hds, Hbk, Hb⟩ | %Hne)
@@ -373,7 +373,7 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
   iunfold clusterBuilt at Hcb
   icases Hcb with ⟨%ms, %lgc, %rp, %dp, Hclg, #Hlgok, Hlid, Hcid, Hcbe, Hmu, Hver, Hmem0, Hrm,
     Hrmm, Hdg, Hdgv, Hml, Hvc⟩
-  wp_apply (bootstrapStorage.wp_freshU hC.hMeta hC.hID hC.hWALDir K RH cl id γw γd γc γt γa W cfg hCr hmk hMW
+  wp_apply (bootstrapStorage.wp_freshU hC.hMeta hC.hID hC.hWALDir K RH RU cl id γw γd γc γt γa W cfg hCr hmk hMW
       bkl c bc (DFrac.own 1) (DFrac.own 1) (bootGo.cid U cfg.InitialClusterToken') (openStep d1) (openStep_db d1)
       Hnf Hwne) $$ [Hc Hcid Hws Hb]
     as %sl ⟨%sto, %bw, %h, Hs, Hbw, %Hsto, Hh, Hwa, H0, Hc, Hcid⟩
@@ -479,7 +479,7 @@ theorem bootstrap.specFresh_holds (R : ImgR GF) (L : GooseLocalGS GF)
   have hw := h.wh γw
   rw [← hw]
   letI : MemStorReg GF := ⟨γ.reg⟩
-  exact bootstrap.wp_freshWalk (hG := ⟨G, atCtx L⟩) (h.callees γ.reg) cfg U γ N Lk Ir R.K (RHf R L γp γs) R.cl R.id
+  exact bootstrap.wp_freshWalk (hG := ⟨G, atCtx L⟩) (h.callees γ.reg) cfg U γ N Lk Ir R.K (RHf R L γp γs) (R.U L γw) R.cl R.id
     γw γd γc γt γa d0 (R.FW L) (R.FD L) (h.ex cfg hcfg) (h.un cfg hcfg) (h.dis cfg hcfg) (h.cr cfg hcfg) (h.rm cfg hcfg)
     (h.bb cfg hcfg) (h.sn cfg hcfg) (h.td cfg hcfg) (h.tm cfg hcfg) (h.fin cfg hcfg) h.close (h.snapIs cfg hcfg) h.em h.di h.op h.cert h.cmk h.mW h.mD
     Hidr Hune HU Hfips HiOk Hvs Hlog Hwd

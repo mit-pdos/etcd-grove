@@ -101,11 +101,11 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 
 /-- **Allocating the member invariant at arm `U`** (I-F; `bootstrap`'s start, `bootstrap.go:52`): the member's halves of
 the two abstract states, the committed-log lower bound, the empty receipts' authority and raft's part, at an I-F state. -/
-theorem memberInvU_allocU (K : SkelK GF) (RH WH : IProp GF) (cl : Cluster) (id : w64) (γw γd γc γt γa : GName)
+theorem memberInvU_allocU (K : SkelK GF) (RH WH RU : IProp GF) (cl : Cluster) (id : w64) (γw γd γc γt γa : GName)
     (w : WalAbs) (d : DA) (Cl : List K.P.Ent) (h : K.armU Cl w d) (E : CoPset) :
     ⊢ walAbsU (GF := GF) γw (1 : Qp).half w -∗ dataAbsU γd qQ d -∗ K.Clb Cl -∗
-      ghostMapAuth γa 1 (∅ : GMap Nat Unit) -∗ memberRaftU cl id ={E}=∗
-      memberInvU K RH WH cl id γw γd γc γt γa := by
+      ghostMapAuth γa 1 (∅ : GMap Nat Unit) -∗ (memberRaftU cl id ∗ RU) ={E}=∗
+      memberInvU K RH WH RU cl id γw γd γc γt γa := by
   iintro Hw Hd HC Ha Hr
   unfold memberInvU
   iapply inv_alloc
@@ -118,13 +118,13 @@ theorem memberInvU_allocU (K : SkelK GF) (RH WH : IProp GF) (cl : Cluster) (id :
 /-- **The member invariant's crash** (I-F, I-B, I-S; design §2-§3): with the generation's `crashed`, the crash
 handler's token `γt` and one later credit, the invariant gives up its body (arm `U`'s or arm `R`'s, its receipts
 dropped) and is left at its crashed side. A second token is refuted (`token_exclusive`). -/
-theorem memberInvU_crash (K : SkelK GF) (RH WH : IProp GF) (cl : Cluster) (id : w64) (γw γd γc γt γa : GName) :
-    ⊢ memberInvU K RH WH cl id γw γd γc γt γa -∗ token (GF := GF) γt -∗
+theorem memberInvU_crash (K : SkelK GF) (RH WH RU : IProp GF) (cl : Cluster) (id : w64) (γw γd γc γt γa : GName) :
+    ⊢ memberInvU K RH WH RU cl id γw γd γc γt γa -∗ token (GF := GF) γt -∗
       crashed (hC := hG.goose_localGS.goose_crashGS) -∗ £ 1 ={⊤}=∗
       (∃ (w : WalAbs) (d : DA) (Cl : List K.P.Ent), walAbsU γw (1 : Qp).half w ∗ dataAbsU γd qQ d ∗ K.Clb Cl ∗
-        ⌜K.armU Cl w d⌝ ∗ memberRaftU cl id) ∨
+        ⌜K.armU Cl w d⌝ ∗ (memberRaftU cl id ∗ RU)) ∨
       (∃ (d : DA) (A : GMap Nat Unit) (Cl : List K.P.Ent), dataAbsU γd (1 : Qp).half d ∗ K.Clb Cl ∗
-        ⌜Skel.Model.MOk Cl (K.αd d) A.domList⌝ ∗ WH ∗ (memberRaftU cl id ∨ RH)) := by
+        ⌜Skel.Model.MOk Cl (K.αd d) A.domList⌝ ∗ WH ∗ ((memberRaftU cl id ∗ RU) ∨ RH)) := by
   iintro #Hmi Ht #Hcr Hlc
   unfold memberInvU
   imod inv_acc (show (↑memberUN : CoPset) ⊆ ⊤ from CoPset.subseteq_top) $$ Hmi with ⟨Hi, Hclose⟩
@@ -274,7 +274,7 @@ structure FreshSpecs (R : ImgR etcdDistGF) (c : ClusterNames) (d : Deployment) (
     (⊢ R.RestW L w -∗ R.RestD L dd ={E}=∗
       ∃ γw γd : GName, walAbsU γw (1 : Qp).half w ∗ (R.FW L).walProbeU γw ∗ (R.FW L).walInvU γw ∗
         dataAbsU γd (1 : Qp).half dd ∗ (R.FD L).isDataStoreU γd ∗ (R.FD L).dataInvU γd ∗
-        R.PreW L γw ∗ R.PreD L γd)
+        R.PreW L γw ∗ R.PreD L γd ∗ R.U L γw)
   preT : ∀ L γw γd, Timeless (R.PreW L γw) ∧ Timeless (R.PreD L γd)
   preRT : ∀ L γs, Timeless (R.PreR L γs)
   crashU : ∀ (L L' : GooseLocalGS etcdDistGF) (V' : Fs.Hist) (γw γd : GName) (q : Qp) (w : WalAbs) (dd : DA),
@@ -290,7 +290,7 @@ structure FreshSpecs (R : ImgR etcdDistGF) (c : ClusterNames) (d : Deployment) (
   crashR : ∀ (L L' : GooseLocalGS etcdDistGF) (V' : Fs.Hist) (γw γd : GName) (q : Qp) (dd : DA),
     L.goose_go_local_context = lctx → L'.goose_go_local_context = lctx →
     letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩;
-    (⊢ (R.FW L).walInvU γw -∗ (R.FD L).dataInvU γd -∗ R.PreW L γw -∗ R.PreD L γd -∗ R.WH L γw -∗
+    (⊢ (R.FW L).walInvU γw -∗ (R.FD L).dataInvU γd -∗ R.PreW L γw -∗ R.PreD L γd -∗ R.WH L γw -∗ R.U L γw -∗
       dataAbsU γd q dd -∗ £ 4 -∗
       crashed (hC := L.goose_crashGS) -∗
       Fs.crashRest etcdCQ (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' -∗
@@ -395,7 +395,7 @@ theorem imgR_bootFresh (h : FreshSpecs R c d bl i) (L : GooseLocalGS etcdDistGF)
   imod h.protoOut L (⊤ \ ↑Robust.memberRobustN) $$ Hp with ⟨Hrs, Hvac, ⟨%γr, Hreg⟩, #Hrows⟩
   imod h.runAlloc L $$ Hcf Hrows with Hrun
   imod h.alloc L w dd (⊤ \ ↑Robust.memberRobustN) osShN_sub_robustMaskF $$ HRw HRd
-    with ⟨%γw, %γd, Hwa, Hws, Hwi, Hda, Hds, Hdi, HPw, HPd⟩
+    with ⟨%γw, %γd, Hwa, Hws, Hwi, Hda, Hds, Hdi, HPw, HPd, HU⟩
   icases (dataAbsU_half_quarters γd dd).1 $$ Hda with ⟨Hd1, Hd2⟩
   imod token_alloc (GF := etcdDistGF) with ⟨%γc, Hc⟩
   imod token_alloc (GF := etcdDistGF) with ⟨%γt, Ht⟩
@@ -408,9 +408,9 @@ theorem imgR_bootFresh (h : FreshSpecs R c d bl i) (L : GooseLocalGS etcdDistGF)
   · iunfold freshCell; iapply inv_alloc; inext; ileft; iframe HPw HPd; ileft; iexact Htp
   imod Hcellu with #Hcell
   imod nodeVacant_arm R.cl R.id (⊤ \ ↑Robust.memberRobustN) $$ Hvac with ⟨%x, HvA, Htok⟩
-  imod memberInvU_allocU R.K (RHf R L γp γs) (R.WH L γw) R.cl R.id γw γd γc γt γa w dd C hU
-      (⊤ \ ↑Robust.memberRobustN) $$ Hwa Hd1 HC Ha [Hrs Htok] with #Hmi
-  · iunfold memberRaftU; iframe Hrs; iexists x; iexact Htok
+  imod memberInvU_allocU R.K (RHf R L γp γs) (R.WH L γw) (R.U L γw) R.cl R.id γw γd γc γt γa w dd C hU
+      (⊤ \ ↑Robust.memberRobustN) $$ Hwa Hd1 HC Ha [Hrs Htok HU] with #Hmi
+  · iframe HU; iunfold memberRaftU; iframe Hrs; iexists x; iexact Htok
   imodintro
   iframe Hnc
   isplitl [Hws Hds Hd2 Hc HvA Hreg Hth Hts Hrun]
@@ -460,9 +460,10 @@ theorem imgR_freshCrash (h : FreshSpecs R c d bl i) (hRun : ImgR.runCrash.law R 
     imod Hclose $$ [Htl] with -
     · inext; iright; iright; iframe Hcr Htl
     icases (lc_split (n := 1) (m := 4)).1 $$ Hlc with ⟨Hl1, Hl4⟩
-    imod memberInvU_crash R.K _ _ R.cl R.id γw γd γc γt γa $$ Hmi Ht Hcr Hl1
+    imod memberInvU_crash R.K _ _ _ R.cl R.id γw γd γc γt γa $$ Hmi Ht Hcr Hl1
       with (⟨%w, %dd, %C, Hw, Hd, #HC, %hU, Hr⟩ | ⟨%dd, %A, %C, Hd, #HC, %hM, Hwh, Hr⟩)
-    · imod h.crashU L L' V' γw γd qQ w dd hL hL' $$ Hwi Hdi HPw HPd Hw Hd Hl4 Hcr Hrest Hid Hos
+    · icases Hr with ⟨Hr, -⟩
+      imod h.crashU L L' V' γw γd qQ w dd hL hL' $$ Hwi Hdi HPw HPd Hw Hd Hl4 Hcr Hrest Hid Hos
         with ⟨%w', %d', %hc, Hw', Hd'⟩
       imod memberRaftU_crash R.cl R.id $$ Hcl Hcr Hr with ⟨Hrs, Hvac⟩
       imod h.protoIn L L' $$ Hrows Hrs Hvac with Hp
@@ -478,8 +479,9 @@ theorem imgR_freshCrash (h : FreshSpecs R c d bl i) (hRun : ImgR.runCrash.law R 
           R.RestW L' (.made md [] 0) ∗ R.RestD L' d' ∗ raftState R.cl R.id RaftState.init ∗ nodeVacant R.cl R.id
           $$ [Hwi Hdi HPw HPd Hwh Hd Hl4 Hrest Hid Hos Hr Hrp]
       · icases Hr with (Hr | Hr)
-        · -- `StartNode` has not run: the stores' crash, raft's part through `nodeCrash`
-          imod h.crashR L L' V' γw γd (1 : Qp).half dd hL hL' $$ Hwi Hdi HPw HPd Hwh Hd Hl4 Hcr Hrest Hid Hos
+        · -- `StartNode` has not run: the stores' crash (the WAL unlent, `U`), raft's part through `nodeCrash`
+          icases Hr with ⟨Hr, HU⟩
+          imod h.crashR L L' V' γw γd (1 : Qp).half dd hL hL' $$ Hwi Hdi HPw HPd Hwh HU Hd Hl4 Hcr Hrest Hid Hos
             with ⟨%md, %d', %hc, Hw', Hd'⟩
           imod memberRaftU_crash R.cl R.id $$ Hcl Hcr Hr with ⟨Hrs, Hvac⟩
           imodintro
@@ -513,7 +515,7 @@ theorem imgR_freshCrash (h : FreshSpecs R c d bl i) (hRun : ImgR.runCrash.law R 
     haveI := hDSp
     imod Hclose $$ [Htl] with -
     · inext; iright; iright; iframe Hcr Htl
-    iapply hRun L L' V' γm (RHf R L γp γs) γs
+    iapply hRun L L' V' γm (RHf R L γp γs) (R.U L γw) γs
       (by iintro H; iunfold RHf at H; icases H with ⟨H, -⟩; iexact H) γw γd γc γt γa 0 WK tokW DS tokD hWKp hDSp hW hD
       $$ Hmi H0 HWK HDS Ht HtW HtD Hl2 Hcr Hrest Hid Hos
   · imod Htl2
@@ -585,11 +587,13 @@ crash, with the stores', back to the initial state, `FreshSpecs.crashRS`, until 
 `StartNode` and allocates its crash-aware durability only later (`bootstrap.go:677-681` at the fork pin `ffcd2bf6`); a crash in between must not
 lose `raftState … init`. So a realization's `CodeR L .fresh` is lend-shaped (`rnFreshLendK`, `InvNodeStart.lean:306`,
 `newRaftNode`'s `RNLend` parameter): its read returns the state and its allocation moves it into `rnDurInvK`, with the
-lender's `Qr`/`Qa` in an invariant reachable from `RH L ∗ PreR L`; this ghost step is then that lend's handing out. -/
+lender's `Qr`/`Qa` in an invariant reachable from `RH L ∗ PreR L`; this ghost step is then that lend's handing out.
+(c'', 2026-12-11) It also takes the WAL's unlent evidence `U L γw`, which travels with raft's initial state until here
+(the history is lent only now, `bootstrap.go:677-681`): the lender keeps it until the lend's give. -/
 abbrev ImgR.raftStart.spec : Prop :=
-  ∀ (L : GooseLocalGS GF) (E : CoPset) (γs : GName),
+  ∀ (L : GooseLocalGS GF) (E : CoPset) (γw γs : GName),
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
-    ⊢ memberRaftU R.cl R.id ={E}=∗ R.RH L γs ∗ R.PreR L γs ∗ R.CodeR L .fresh
+    ⊢ memberRaftU R.cl R.id ∗ R.U L γw ={E}=∗ R.RH L γs ∗ R.PreR L γs ∗ R.CodeR L .fresh
 
 /-- **The fresh keep's handover at `Start`** (design §3; I-W, I-B, I-R, I-S; `server.go:531`, before `go s.run()`,
 `:601`): with the code's token `γh` and `notCrashed` (which refute the cell's live and crashed arms), the cell's
@@ -645,7 +649,7 @@ theorem fresh_startNode (hSt : ImgR.raftStart.spec R) [hTr : ∀ L γ, Timeless 
     (hE : (↑memberUN : CoPset) ⊆ E) (hE' : (↑freshCellN : CoPset) ⊆ E \ ↑memberUN)
     (γw γd γc γt γa γh γp γl γs : GName) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
-    ⊢ memberInvU R.K (RHf R L γp γs) (R.WH L γw) R.cl R.id γw γd γc γt γa -∗
+    ⊢ memberInvU R.K (RHf R L γp γs) (R.WH L γw) (R.U L γw) R.cl R.id γw γd γc γt γa -∗
       freshCell R L γw γd γa γh γp γl γs -∗ token (GF := GF) γh -∗ token (GF := GF) γs -∗
       snapAvailR (GF := GF) γa 0 -∗ notCrashed (hC := L.goose_crashGS) -∗ £ 1 ={E}=∗
       notCrashed (hC := L.goose_crashGS) ∗ token (GF := GF) γh ∗ R.CodeR L .fresh := by
@@ -678,7 +682,7 @@ theorem fresh_startNode (hSt : ImgR.raftStart.spec R) [hTr : ∀ L γ, Timeless 
     · iunfold RHf at Hr
       icases Hr with ⟨-, Htp2⟩
       iexfalso; iapply token_exclusive $$ Htp Htp2
-    imod hSt L ((E \ ↑memberUN) \ ↑freshCellN) γs $$ Hr with ⟨Hrh, HpR, HcR⟩
+    imod hSt L ((E \ ↑memberUN) \ ↑freshCellN) γw γs $$ Hr with ⟨Hrh, HpR, HcR⟩
     imod Hclose2 $$ [HPw HPd HpR Hts] with -
     · inext; ileft; iframe HPw HPd; iright; iframe HpR Hts
     imod Hclose $$ [Hd Ha Hwh Htk Hrh Htp] with -

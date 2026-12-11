@@ -122,18 +122,18 @@ their tokens, and `crashed`: the next generation's at-rest WAL and data `w'`, `d
 K1's crashed node `⟨C, αw w', αd d', none⟩` is `NodeInv` (so `recover_ok` applies), raft's crashed state `Proto w'`,
 and raft's part of arm `R` (`memberRaftU` if `StartNode` had not run: the crash keeps `raftState … init`). Uses K1's
 `NodeInv_of_slices_crash`, `MOk_prefix`, `WOk_prefix`, `WOk_sup`, `MOk_sub`, `IF_unborn`. -/
-theorem member_crash (hcmp : Clb_cmp.law K.P K.Clb) (RH WH : IProp GF) (cl : Cluster) (id : w64)
+theorem member_crash (hcmp : Clb_cmp.law K.P K.Clb) (RH WH RU : IProp GF) (cl : Cluster) (id : w64)
     (γw γd γc γt γa : GName) (k : Nat) (WK tokW : IProp GF)
     (RestW : WalAbs → IProp GF) (Proto : WalAbs → IProp GF) (DS tokD : IProp GF) (RestD : DA → IProp GF)
     [hDS : Persistent DS] [hWK : Persistent WK]
     (hW : walKeep_crash.spec K γa WK tokW RestW Proto)
     (hD : dataStoreR_crash.spec K γd DS tokD RestD) :
-    ⊢ memberInvU (GF := GF) K RH WH cl id γw γd γc γt γa -∗ snapAvailR γa k -∗
+    ⊢ memberInvU (GF := GF) K RH WH RU cl id γw γd γc γt γa -∗ snapAvailR γa k -∗
       WK -∗ DS -∗
       token (GF := GF) γt -∗ tokW -∗ tokD -∗ crashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗
       ∃ (w' : WalAbs) (d' : DA) (C : List K.P.Ent),
         ⌜NodeInv K.P ⟨C, K.αw w', K.αd d', none⟩ ∧ (K.αd d').ren = none⌝ ∗ K.Clb C ∗ RestW w' ∗ RestD d' ∗
-        Proto w' ∗ ▷ (memberRaftU cl id ∨ RH) := by
+        Proto w' ∗ ▷ ((memberRaftU cl id ∗ RU) ∨ RH) := by
   iintro #Hm #Hk #Hw #Hds Ht HtW HtD #Hcr
   unfold memberInvU
   imod inv_acc (show (↑memberUN : CoPset) ⊆ ⊤ from CoPset.subseteq_top) $$ Hm with ⟨Hi, Hclose⟩
@@ -249,10 +249,10 @@ the disk's node, `L` the WAL's records), the WAL store's mark and raft's handove
 goes to the code with the facade's `proto` and to the WAL's live representation at `Open`'s handover, never into the
 member invariant), arm `R` is allocated with a fresh code token, the crash handler's token `γt`, and the receipts of
 `L` (for the live representation's allocation, `walLive_alloc`). -/
-theorem memberR_alloc_restart (RH WH : IProp GF) (cl : Cluster) (id : w64) (γw γd : GName) (E : CoPset)
+theorem memberR_alloc_restart (RH WH RU : IProp GF) (cl : Cluster) (id : w64) (γw γd : GName) (E : CoPset)
     (d : DA) (C : List K.P.Ent) (L : List Nat) (hM : MOk C (K.αd d) L) :
     ⊢ dataAbsU (GF := GF) γd (1 : Qp).half d -∗ K.Clb C -∗ WH -∗ RH ={E}=∗
-      ∃ γc γt γa, memberInvU (GF := GF) K RH WH cl id γw γd γc γt γa ∗ token (GF := GF) γt ∗
+      ∃ γc γt γa, memberInvU (GF := GF) K RH WH RU cl id γw γd γc γt γa ∗ token (GF := GF) γt ∗
         rcpts (snapAvailR (GF := GF) γa) L := by
   iintro Hd #Hc Hwh Hrh
   imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Unit) with ⟨%γa, Ha⟩
@@ -272,10 +272,10 @@ theorem memberR_alloc_restart (RH WH : IProp GF) (cl : Cluster) (id : w64) (γw 
     · exact .inr
   imod inv_alloc memberUN E (iprop(
       (∃ (w : WalAbs) (d : DA) (C : List K.P.Ent), walAbsU γw (1 : Qp).half w ∗ dataAbsU γd qQ d ∗ K.Clb C ∗
-        ⌜K.armU C w d⌝ ∗ ghostMapAuth γa 1 (∅ : GMap Nat Unit) ∗ memberRaftU cl id) ∨
+        ⌜K.armU C w d⌝ ∗ ghostMapAuth γa 1 (∅ : GMap Nat Unit) ∗ (memberRaftU cl id ∗ RU)) ∨
       (∃ (d : DA) (A : GMap Nat Unit) (C : List K.P.Ent), dataAbsU γd (1 : Qp).half d ∗ ghostMapAuth γa 1 A ∗
         □ (∀ k, ⌜k ∈ A.domList⌝ → snapAvailR γa k) ∗ K.Clb C ∗ ⌜Perennial.EtcdGrove.Skel.Model.MOk C (K.αd d) A.domList⌝ ∗ WH ∗
-        token (GF := GF) γc ∗ (memberRaftU cl id ∨ RH)) ∨
+        token (GF := GF) γc ∗ ((memberRaftU cl id ∗ RU) ∨ RH)) ∨
       (crashed (hC := hG.goose_localGS.goose_crashGS) ∗ token (GF := GF) γt))) $$ [Hd Ha Hwh Hrh Hc'] with #Hinv
   · inext; iright; ileft; iexists d, A, C; iframe Hd Ha Hr Hc Hwh Hc'
     isplitr
