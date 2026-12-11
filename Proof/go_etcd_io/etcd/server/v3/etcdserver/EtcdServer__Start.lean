@@ -22,6 +22,7 @@ public import Spec.go_etcd_io.etcd.server.v3.config.ServerConfig__ReqTimeout
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.read.Read__LinearizableReadLoop
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvServer
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvProposer
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthCompRowsL
 
 @[expose] public section
 
@@ -48,8 +49,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 set_option maxHeartbeats 0 in
 /-- **`Start.spec`**, in both auth modes (the auth component's 2c, 2026-11-04: one proof over the
 component `C`; until then `wp_proofOff` and `wp_proofOn`, one per mode). -/
-theorem EtcdServer.Start.wp_proof
-    (hStart : EtcdServer.start.spec (GF := GF) (hG := hG))
+theorem EtcdServer.Start.wp_proof {lent : Option (SrvLent GF)} {IL : SrvLent GF → ReadNames → RNNames GF → GoString → IProp GF}
+    (hStart : EtcdServer.start.spec (GF := GF) (hG := hG) lent IL)
     (hGA : EtcdServer.GoAttach.spec (GF := GF) (hG := hG))
     (hLg : EtcdServer.Logger.spec (GF := GF) (hG := hG))
     (hAdj : EtcdServer.adjustTicks.spec (GF := GF) (hG := hG))
@@ -63,7 +64,7 @@ theorem EtcdServer.Start.wp_proof
     (hKVH : EtcdServer.monitorKVHash.spec (GF := GF) (hG := hG))
     (hCH : EtcdServer.monitorCompactHash.spec (GF := GF) (hG := hG))
     (hDG : EtcdServer.monitorDowngrade.spec (GF := GF) (hG := hG)) :
-    EtcdServer.Start.spec (GF := GF) (hG := hG) := by
+    EtcdServer.Start.spec (GF := GF) (hG := hG) lent IL := by
   intro K s γ ci TM γa E ρ γr Er γn b ai₀ at₀ c₀ x₀ N
   wp_start as ⟨%hC, Hb, Htok, Hlg, Hlgm, Hsv, #Hoff, Hlgd, Hrc⟩
   -- (rdslot) `monitorDowngrade`'s `lgMu` slot; `adjustTicks`'s transport slot and switch
@@ -71,9 +72,9 @@ theorem EtcdServer.Start.wp_proof
   icases Hlgd with ⟨Hlgd, HtrA, #Hie⟩
   obtain ⟨hm, hRB, Hrb, Hai0⟩ := hC
   -- (2026-11-02, the cluster-rows stage) the member id field, a voter: the monitors' permission
-  icases isServerBuiltC_mid (.on γa) s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N _ $$ Hb with ⟨Hb, #HmidS, %HmidcS⟩
+  icases isServerBuiltCL_mid lent (.on γa) s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N _ $$ Hb with ⟨Hb, #HmidS, %HmidcS⟩
   -- (prove-ps2-srv) the raft wrapper's contract, for `adjustTicks`
-  icases isServerBuiltC_rn (.on γa) s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N _ $$ Hb with ⟨Hb, #HrnS⟩
+  icases isServerBuiltCL_rn lent (.on γa) s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N _ $$ Hb with ⟨Hb, #HrnS⟩
   wp_auto
   wp_apply hStart K s γ ci TM γa E ρ γr Er γn b ai₀ at₀ c₀ x₀ N $$ [Hb]
     as ⟨%γw, #Hreq, #Hrd, #Hlb, Hst, %γp, %γg, #Hwp, #Hreg, Hgo, Hright⟩
