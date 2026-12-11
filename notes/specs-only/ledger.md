@@ -58,6 +58,26 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-12-11: `os.File.Write.specEmptyNE` -- unprovable: its pre lacks `osInv`, which the extension's `WriteEmpty` step needs (branch `m1-wwrite/2026-12-11`, on `osmodel-gaps/2026-12-11`)
+
+- **Spec.** `Spec/os/File__WriteEmptyNE.lean`, `os.File.Write.specEmptyNE` (a hypothesis of the WAL's `Link`,
+  `h_os_File_WriteEmptyNE`, and of `m1/FacadeNsLinked.lean`'s `M1Left.wWrite`). No `SpecPlan/` counterpart.
+- **Defect.** Unprovable once the trusted model's empty `Write` goes through the file extension
+  (`osmodel-gaps/2026-12-11` @ `df48e59d88`, #92 gap 1, `GooseLang/Ext/Fs/WriteEmpty.lean`): the model now takes
+  the extension's step `WriteEmpty`, whose WP (`wp_osWriteEmptyW`) opens the file system's invariant `osInv`, and the
+  spec's pre does not give it (it has `ownFile`, `ownOff`, the slice and `osFd` only).
+- **Evidence.** `os.File.Write.wp_emptyNE` (`Proof/os/OffLong.lean`, on `osmodel-gaps`) proves the spec's
+  statement but for that: its pre is `osInv ∗ osFd fd dq d ∗ ownFile ∗ ownOff ∗ sl ↦* []`. Every other `os.File`
+  spec that steps the extension takes `osInv` (`os.File.Close.spec`, `os.OpenFile.specCreateTruncSncNW`). The one
+  caller, `os.WriteFile.wp_proofEmptySncNNE` (`Proof/os/WriteFileNNE.lean`), has `#Hinv` at the call.
+- **Proposed change (as made).** Add `osInv (GF := GF)` (persistent) to the pre; the post is unchanged. The caller
+  passes `Hinv`. Proved: `os.File.Write.wp_proofEmptyNE` (`Proof/os/File__WriteEmptyNE.lean`) from `wp_emptyNE` and
+  `FsNoErr.on` (the spec's `FsNoErr` gives `wp_emptyNE`'s `FsNoErrIno`). The WAL `Link` regenerated: the hypothesis
+  `h_os_File_WriteEmptyNE` is gone from `walfs.wal.wp_CreateNE` and the four other results that took it;
+  `WalU.walU_create_specL` loses its `hWE`, and `M1Left` its `wWrite`. No statement above the WAL changes.
+- **Decision.** M1 lead, 2026-12-11 (staging branch only; the model change it rests on awaits E's and Upamanyu's
+  approval on #92).
+
 ## 2026-12-11: `wal.Create.spec` -- error arms with no witness, though `bootstrapNewWAL` panics on any `Create` error (new variant `wal.Create.specNE`, with `wal.Exist.specFree`, `wal.Exist.specCreateFree`; branch `d4-walcreate-noerr/2026-12-11`)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/wal/Create.lean`, `wal.Create.spec` (unchanged); new
