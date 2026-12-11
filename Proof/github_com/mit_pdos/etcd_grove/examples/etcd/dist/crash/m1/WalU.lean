@@ -128,15 +128,16 @@ def walRestRep (a : WalA GF) : WalAbs → IProp GF
 /-- **The running store's representation** (I-W, I-F): the rest one, or, at `made md [] 0`, the WAL open as `h` at
 `Create`'s empty history (`wal.go:279-283`: `walHistH h [] true`, clean). At the pin `(i, p)`: the incarnation `i` of
 `dir` (`Exist`'s and `Unsaved`'s updates name it before the call, `wal/Exist.lean`) and whether a WAL is there (`p`:
-`Exist`'s `true` under F3 says so, `bootstrap.go:75-89`). -/
-def walRunRep (a : WalA GF) (i : Nat) (p : Bool) : WalAbs → IProp GF
+`Exist`'s `true` under F3 says so, `bootstrap.go:75-89`); the open arm only once `Create` committed (the handed bit
+`c`). -/
+def walRunRep (a : WalA GF) (i : Nat) (p c : Bool) : WalAbs → IProp GF
   | .none => letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
       iprop(∃ o : Option WalDur, WalFs.walDirIsI a.dir i o ∗ ⌜(∀ d, o = some d → walNoSaveD d) ∧ o.isSome = p⌝ ∗
         (⌜o = none⌝ ∨ WalFs.walCleanI a.dir i))
   | .made md [] m => letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
       iprop(⌜m = 0 ∧ p = true⌝ ∗ ((∃ d : WalDur, WalFs.walDiskAtI a.dir i d ∗ WalFs.walCleanI a.dir i ∗
           WalFs.walNamed a.dir i ∗ ⌜walNoSaveD d ∧ d.metadata = md⌝) ∨
-        (∃ h : WalH GF, walHistH h [] true ∗ WalFs.walCleanI a.dir h.γ.inc ∗
+        (⌜c = true⌝ ∗ ∃ h : WalH GF, walHistH h [] true ∗ WalFs.walCleanI a.dir h.γ.inc ∗
           ⌜h.toWalA = a ∧ h.γ.inc = i ∧ h.md = md ∧ ∃ id cid : w64, md = walMetaEnc id cid⌝)))
   | .made _ (_ :: _) _ => iprop(False)
 
@@ -144,12 +145,12 @@ instance walRestRep_timeless (a : WalA GF) (w : WalAbs) : Timeless (walRestRep a
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩ <;> simp only [walRestRep, walRepC] <;> infer_instance
 
-instance walRunRep_timeless (a : WalA GF) (i : Nat) (p : Bool) (w : WalAbs) : Timeless (walRunRep a i p w) := by
+instance walRunRep_timeless (a : WalA GF) (i : Nat) (p c : Bool) (w : WalAbs) : Timeless (walRunRep a i p c w) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩ <;> simp only [walRunRep] <;> infer_instance
 
-/-- The rest representation is a running one, at some pin. -/
-theorem walRunRep_of_rest (a : WalA GF) (w : WalAbs) : walRestRep a w ⊢ ∃ i p, walRunRep a i p w := by
+/-- The rest representation is a running one, at some pin, not handed. -/
+theorem walRunRep_of_rest (a : WalA GF) (w : WalAbs) : walRestRep a w ⊢ ∃ i p, walRunRep a i p false w := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
   · simp only [walRestRep, walRunRep, walRepC]
@@ -200,7 +201,7 @@ pin `(i, p)`, the area's crash token, the pin's and the handed bit's halves, and
 created). Timeless. -/
 def storeCore (a : WalA GF) (γw : GName) : IProp GF :=
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-  iprop(∃ (w : WalAbs) (i : Nat) (p c : Bool), walAbsU (GF := GF) γw (1 : Qp).half w ∗ walRunRep a i p w ∗
+  iprop(∃ (w : WalAbs) (i : Nat) (p c : Bool), walAbsU (GF := GF) γw (1 : Qp).half w ∗ walRunRep a i p c w ∗
     WalFs.walCrashTok ∗ ghostVar (auxOf γw).2.1 (1 : Qp).half (i, p) ∗ ghostVar (auxOf γw).2.2.1 (1 : Qp).half c ∗
     ⌜c = true → ∃ md, w = .made md [] 0⌝)
 
@@ -216,6 +217,9 @@ def lendArm (γw : GName) : IProp GF :=
 
 /-- **The store's body**: its core and its lend state. -/
 def storeBody (a : WalA GF) (γw : GName) : IProp GF := iprop(storeCore a γw ∗ lendArm γw)
+
+instance storeBody_timeless (a : WalA GF) (γw : GName) : Timeless (storeBody a γw) := by
+  unfold storeBody lendArm; infer_instance
 
 /-- **The store's invariant**: its body, or after a crash the crash token `γt` (`PreW`). -/
 def storeInv (a : WalA GF) (γw : GName) : IProp GF :=
@@ -437,9 +441,9 @@ from the crash view, the representation at any seen bit gives the next generatio
 `walAbsCrash` successor: `none` stays `none` (the WAL absent, or a blank clean one kept or dropped,
 `walAbsent_crash_keep`, `walDiskAt_crash_clean_keep0`); `made md [] 0`, closed (`walDiskAt_crash_clean_named_keep`,
 `walNamed_crash_keep`) or open as `h` at `Create`'s history (`walHistH_crash_blank_clean`), stays `made md [] 0`. -/
-theorem walRunRep_crash (L2 : GooseLocalGS GF) (a : WalA GF) (W' : WalFs.WalGS GF) (i : Nat) (p : Bool)
+theorem walRunRep_crash (L2 : GooseLocalGS GF) (a : WalA GF) (W' : WalFs.WalGS GF) (i : Nat) (p c : Bool)
     (w : WalAbs) :
-    (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashWal a.W W') ∗ walRunRep a i p w ⊢
+    (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashWal a.W W') ∗ walRunRep a i p c w ⊢
       ∃ w', ⌜walAbsCrash w w'⌝ ∗ walRestRep (hG := ⟨hG.goose_globalGS, L2⟩) { a with W := W' } w' := by
   letI := a.ext; letI := a.semOk; letI := a.has
   iintro ⟨Hcs, Hr⟩
@@ -492,7 +496,7 @@ theorem walRunRep_crash (L2 : GooseLocalGS GF) (a : WalA GF) (W' : WalFs.WalGS G
     simp only [walRestRep]
     isplitr
     · ipureintro; trivial
-    icases Hr with (⟨%d, Hd, #Hcl, #Hn, %hd⟩ | ⟨%h, HH, #Hcl, %hh⟩)
+    icases Hr with (⟨%d, Hd, #Hcl, #Hn, %hd⟩ | ⟨-, %h, HH, #Hcl, %hh⟩)
     · -- closed
       icases WalFs.walNamed_crash_keep a.W W' a.dir i d $$ Hcs Hd Hn with ⟨Hcs, Hd, #Hn'⟩
       icases WalFs.walDiskAt_crash_clean_named_keep a.W W' a.dir i d hd.1.1 $$ Hcs Hd Hn Hcl with
@@ -548,7 +552,7 @@ theorem walRestRep_crash (L2 : GooseLocalGS GF) (a : WalA GF) (W' : WalFs.WalGS 
   ihave %hu := walRestRep_unsaved a w $$ Hr
   ihave Hr := walRunRep_of_rest a w $$ Hr
   icases Hr with ⟨%i, %p, Hr⟩
-  icases walRunRep_crash L2 a W' i p w $$ [Hcs Hr] with ⟨%w', %hc, Hr'⟩
+  icases walRunRep_crash L2 a W' i p false w $$ [Hcs Hr] with ⟨%w', %hc, Hr'⟩
   · iframe Hcs Hr
   have e := walAbsCrash_unsaved hu hc
   subst e
@@ -654,7 +658,7 @@ theorem walU_crashGlue (L L' : GooseLocalGS GF) (ℓ : WalLoc) (Q : Fs.OsState �
   imod Fs.osPathS_root (L := atCtx L') R r jr (DFrac.own 1) hr (E := ⊤) (by simp) $$ Hsh1 with Hps
   imod Fs.osPathS_root (L := atCtx L') R dd jd (DFrac.own 1) hd (E := ⊤) (by simp) $$ Hsh1 with Hpd
   -- the representation at the new generation
-  icases walRunRep_crash (atCtx L') ⟨_, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, r, ℓ.dir, fits, covP⟩ W' i0 p0 w
+  icases walRunRep_crash (atCtx L') ⟨_, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, r, ℓ.dir, fits, covP⟩ W' i0 p0 cc w
     $$ [Hcw Hrep] with ⟨%w', %hwc, Hrep'⟩
   · iframe Hcw Hrep
   imodintro
