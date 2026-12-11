@@ -94,12 +94,13 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 
 /-- **The WAL at rest over the area `a`** (I-W, I-F; see the file header): at `none` no WAL or a blank clean one
-(`walRepC`'s first arm); at `made md [] 0` a blank clean WAL of metadata `md`; nothing else (no `Save` in milestone 1). -/
+(`walRepC`'s first arm); at `made md [] 0` a blank clean WAL of metadata `md`, named durably (`walNamed`: a crash keeps it, `walNamed_crash_keep`); nothing else (no `Save` in
+milestone 1). -/
 def walRestRep (a : WalA GF) : WalAbs → IProp GF
   | .none => walRepC a .none
   | .made md [] m => letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
       iprop(⌜m = 0⌝ ∗ ∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI a.dir i d ∗ WalFs.walCleanI a.dir i ∗
-        ⌜walNoSaveD d ∧ d.metadata = md⌝)
+        WalFs.walNamed a.dir i ∗ ⌜walNoSaveD d ∧ d.metadata = md⌝)
   | .made _ (_ :: _) _ => iprop(False)
 
 /-- **The running store's representation** (I-W, I-F): the rest one, or, at `made md [] 0`, the WAL open as `h` at
@@ -111,7 +112,7 @@ def walRunRep (a : WalA GF) (b : Bool) : WalAbs → IProp GF
         (⌜o = none⌝ ∨ WalFs.walCleanI a.dir i) ∗ ⌜b = true → o ≠ none⌝)
   | .made md [] m => letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
       iprop(⌜m = 0⌝ ∗ ((∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI a.dir i d ∗ WalFs.walCleanI a.dir i ∗
-          ⌜walNoSaveD d ∧ d.metadata = md⌝) ∨
+          WalFs.walNamed a.dir i ∗ ⌜walNoSaveD d ∧ d.metadata = md⌝) ∨
         (∃ h : WalH GF, walHistH h [] true ∗ WalFs.walCleanI a.dir h.γ.inc ∗
           ⌜h.toWalA = a ∧ h.md = md ∧ ∃ id cid : w64, md = walMetaEnc id cid⌝)))
   | .made _ (_ :: _) _ => iprop(False)
@@ -331,6 +332,145 @@ theorem walU_alloc (dir : GoString) (w : WalAbs) (E : CoPset) :
   · iunfold preW; rw [hx]; iexact Ht
 
 end alloc
+
+/-! ## The WAL's crash (the pure-WAL cores of C6 and C8) -/
+
+section crash
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics] [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
+
+/-- **A blank clean WAL's crash image** (`walDiskAt_crash_clean_*`'s kept arm at the empty history): blank again. -/
+theorem walNoSaveD_crash (d : WalDur) (hd : walNoSaveD d) (I : List (WalOpG WalEnt)) (k : Nat)
+    (hI : walImg d.H 0 I) (hk : k ≤ min d.pur I.length) :
+    I = [] ∧ walNoSaveD { d with H := I, cut := k, unl := min d.unl I.length, pur := min d.pur I.length } := by
+  have hI0 := Perennial.EtcdGrove.Robust.walImg_nil (hd.1 ▸ hI)
+  subst hI0
+  obtain ⟨-, -, hm, hs, -⟩ := hd
+  have hk0 : k = 0 := Nat.le_zero.mp (Nat.le_trans hk (Nat.min_le_right _ _))
+  exact ⟨rfl, rfl, hk0, hm, hs, Nat.min_zero _⟩
+
+/-- **The store's representation crosses a crash** (C6's WAL core; I-W, I-F; `wal.go:102-283`, `unsaved.go:105-120`):
+from the crash view, the representation at any seen bit gives the next generation's rest representation at a
+`walAbsCrash` successor: `none` stays `none` (the WAL absent, or a blank clean one kept or dropped,
+`walAbsent_crash_keep`, `walDiskAt_crash_clean_keep0`); `made md [] 0`, closed (`walDiskAt_crash_clean_named_keep`,
+`walNamed_crash_keep`) or open as `h` at `Create`'s history (`walHistH_crash_blank_clean`), stays `made md [] 0`. -/
+theorem walRunRep_crash (a : WalA GF) (W' : WalFs.WalGS GF) (b : Bool) (w : WalAbs) :
+    (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashWal a.W W') ∗ walRunRep a b w ⊢
+      ∃ w', ⌜walAbsCrash w w'⌝ ∗ walRestRep { a with W := W' } w' := by
+  letI := a.ext; letI := a.semOk; letI := a.has
+  iintro ⟨Hcs, Hr⟩
+  rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
+  · -- `none`
+    simp only [walRunRep]
+    icases Hr with ⟨%i, %o, Hd, %hD, Hcl, -⟩
+    iexists WalAbs.none
+    isplitr
+    · ipureintro; rfl
+    simp only [walRestRep, walRepC]
+    rcases o with _ | d
+    · ihave Hd : WalFs.walAbsentI (W := a.W) a.dir i $$ [Hd]
+      · iunfold WalFs.walAbsentI; iexact Hd
+      icases WalFs.walAbsent_crash_keep a.W W' a.dir i $$ Hcs Hd with ⟨-, Ha⟩
+      iexists 0, none
+      isplitl [Ha]
+      · iunfold WalFs.walAbsentI at Ha; iexact Ha
+      isplitr
+      · ipureintro; intro d hd; cases hd
+      ileft; ipureintro; rfl
+    · icases Hcl with (%he | #Hcl)
+      · cases he
+      have hd := hD d rfl
+      ihave Hd : WalFs.walDiskAtI (W := a.W) a.dir i d $$ [Hd]
+      · iunfold WalFs.walDiskAtI; iexact Hd
+      icases WalFs.walDiskAt_crash_clean_keep0 a.W W' a.dir i d hd.1 $$ Hcs Hd Hcl with
+        ⟨-, (⟨Ha, -⟩ | ⟨%I, %k, %hIk, Hd', #Hcl'⟩)⟩
+      · iexists 0, none
+        isplitl [Ha]
+        · iunfold WalFs.walAbsentI at Ha; iexact Ha
+        isplitr
+        · ipureintro; intro d hd; cases hd
+        ileft; ipureintro; rfl
+      · obtain ⟨hI0, hns⟩ := walNoSaveD_crash d hd I k hIk.1 hIk.2
+        iexists 0, some { d with H := I, cut := k, unl := min d.unl I.length, pur := min d.pur I.length }
+        isplitl [Hd']
+        · iunfold WalFs.walDiskAtI at Hd'; iexact Hd'
+        isplitr
+        · ipureintro; intro d' hd'; cases hd'; exact hns
+        iright; iexact Hcl'
+  · -- `made md [] m`
+    simp only [walRunRep]
+    icases Hr with ⟨%hm, Hr⟩
+    subst hm
+    iexists WalAbs.made md [] 0
+    isplitr
+    · ipureintro; exact ⟨0, Nat.le_refl _, Nat.le_refl _, rfl⟩
+    simp only [walRestRep]
+    isplitr
+    · ipureintro; trivial
+    icases Hr with (⟨%i, %d, Hd, #Hcl, #Hn, %hd⟩ | ⟨%h, HH, #Hcl, %hh⟩)
+    · -- closed
+      icases WalFs.walNamed_crash_keep a.W W' a.dir i d $$ Hcs Hd Hn with ⟨Hcs, Hd, #Hn'⟩
+      icases WalFs.walDiskAt_crash_clean_named_keep a.W W' a.dir i d hd.1.1 $$ Hcs Hd Hn Hcl with
+        ⟨-, %I, %k, %hIk, Hd', #Hcl'⟩
+      obtain ⟨hI0, hns⟩ := walNoSaveD_crash d hd.1 I k hIk.1 hIk.2
+      iexists 0, { d with H := I, cut := k, unl := min d.unl I.length, pur := min d.pur I.length }
+      iframe Hd' Hcl' Hn'
+      ipureintro; exact ⟨hns, hd.2⟩
+    · -- open as `h` at `Create`'s empty history
+      obtain ⟨ha, hmd, id, cid, hid⟩ := hh
+      subst ha
+      icases walHistH_crash_blank_clean h W' $$ [Hcs HH Hcl] with ⟨-, %d', Hd', %hd', #Hn', #Hcl'⟩
+      · iframe Hcs HH Hcl
+      obtain ⟨hH, hcut, hm', hs, hp⟩ := hd'
+      iexists 0, d'
+      iframe Hd' Hcl' Hn'
+      ipureintro
+      exact ⟨⟨hH, hcut, ⟨id, cid, hm'.trans (hmd.trans hid)⟩, hs, hp⟩, hm'.trans hmd⟩
+  · iexfalso
+    irevert Hr
+    simp only [walRunRep]
+    iintro H
+    iexact H
+
+/-- At a state with no `Save` (`none` or `made md [] 0`), a crash changes nothing (`walAbsCrash`). -/
+theorem walAbsCrash_unsaved {w w' : WalAbs} (hw : w = .none ∨ ∃ md, w = .made md [] 0) (h : walAbsCrash w w') :
+    w' = w := by
+  rcases hw with rfl | ⟨md, rfl⟩
+  · exact h
+  · obtain ⟨j, hj, hj', rfl⟩ := h
+    simp at hj'
+    subst hj'
+    rfl
+
+/-- The rest representation holds only a state with no `Save`. -/
+theorem walRestRep_unsaved (a : WalA GF) (w : WalAbs) :
+    walRestRep a w ⊢ ⌜w = .none ∨ ∃ md, w = .made md [] 0⌝ := by
+  rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
+  · iintro -; ipureintro; exact .inl rfl
+  · simp only [walRestRep]
+    iintro ⟨%hm, -⟩
+    subst hm
+    ipureintro; exact .inr ⟨md, rfl⟩
+  · simp only [walRestRep]
+    iintro H; iexfalso; iexact H
+
+/-- **The WAL at rest crosses a crash unchanged** (C8's WAL core; I-W: a closed blank WAL, or none, is at rest, so its
+crash image is itself, `walAbsCrash_unsaved`). -/
+theorem walRestRep_crash (a : WalA GF) (W' : WalFs.WalGS GF) (w : WalAbs) :
+    (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashWal a.W W') ∗ walRestRep a w ⊢
+      walRestRep { a with W := W' } w := by
+  iintro ⟨Hcs, Hr⟩
+  ihave %hu := walRestRep_unsaved a w $$ Hr
+  ihave Hr := walRunRep_of_rest a w $$ Hr
+  icases walRunRep_crash a W' false w $$ [Hcs Hr] with ⟨%w', %hc, Hr'⟩
+  · iframe Hcs Hr
+  have e := walAbsCrash_unsaved hu hc
+  subst e
+  iexact Hr'
+
+end crash
 
 end WalU
 end Skel
