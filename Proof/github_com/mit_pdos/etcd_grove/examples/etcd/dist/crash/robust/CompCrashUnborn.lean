@@ -779,7 +779,7 @@ theorem dataCarry_normTie (L' : GooseLocalGS GF) (c : Perennial.EtcdGrove.Robust
   iintro Hn Hm Hc
   iunfold dataCarry at Hc
   isimp only [Bool.false_eq_true, ↓reduceIte] at Hc
-  icases Hc with ⟨⟨⟨%b0, Hf0, %hw⟩, HKL⟩, Hx, Hs⟩
+  icases Hc with ⟨⟨⟨%b0, Hf0, %hw⟩, HKL⟩, Hx⟩
   obtain ⟨b', hb', himp⟩ := hw
   have hL : Perennial.EtcdGrove.Robust.dataKBLeft cl d' ∗ (⌜k ≠ .none⌝ ∨ cl.KBnone) ⊢
       ⌜k ≠ .none ∨ ∀ D, d'.db = some D → D ≠ ∅ → cl.C.preCreate D⌝ := by
@@ -811,7 +811,7 @@ theorem dataCarry_normTie (L' : GooseLocalGS GF) (c : Perennial.EtcdGrove.Robust
       · iunfold dataFresh; iexact Hf0
       ipureintro; exact ⟨b', hb', fun _ h _ => h⟩
     iexact HKL
-  iframe Hx Hs
+  iexact Hx
 
 /-- (#92 tornwin, 2026-12-10; ledger "#92 tornwin") **`Discard`'s window on a torn WAL across the file system's crash**
 (`compCrash_dataLeftF`'s callback `hW` at `walFreshK_row`'s second disjunct; was `I_comp_crash`'s `hTornWin`): the WAL
