@@ -448,7 +448,7 @@ theorem NewServer.wp_proofFreshCore
             -- code's half of the WAL's abstract state at `Create`'s commit, the data store after the open
             token (GF := GF) γh ∗
             (∃ hl bkl : Loc, (R.FW L).walHandleHoU γw hl ∗
-              (R.FD L).backendU γds bkl (srvLink γ ρ.lw) (fun _ => iprop(True))) ∗
+              (R.FD L).backendHoU γds bkl (srvLink γ ρ.lw) (fun _ => iprop(True))) ∗
             (∃ cid : w64, Perennial.EtcdGrove.etcd_dist.Skel.walAbsU γw (1 : Qp).half
               (.made (walMetaEnc id cid) [] 0)) ∗
             (R.FD L).isDataStoreO γds ∗
@@ -537,6 +537,9 @@ theorem NewServer.wp_proofFreshCore
     ipureintro; exact ⟨rfl, Herr⟩
   subst Herr
   iNamed Hb
+  -- (G2) the backend record's field is read-only (`bootOkKP`): its fields, for the loads below
+  ihave #HbkF := Hbk
+  iStructNamedSuffix HbkF "K"
   -- (prove-ps2-bootstage1, 2026-11-23, #34 stage 1) the cluster's contracts `bootOk` held as trusted
   -- rows until then, proved of its lock (`Hrc`, with the version slot) and its id (`Hcid`)
   ihave #Hpmem0 : isPkgInit (PROP := IProp GF)
