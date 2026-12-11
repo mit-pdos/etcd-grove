@@ -11,7 +11,8 @@ store's, raised at the durable commit.
 * `srvKVSyncedAt E ai`: what the snapshot's commit gives: the synced data `D` of the server's current backend `B`
   (`bSynced B.γB D`, `E.BkTie = srvBkTie B`) storing a consistent index `k` at least `ai` (`metaIs D (k, t)`);
 * `srvRmSup E ai Rm Sv Rt`: the supply, persistent: from the witness and the caller's resource `Rt` (given back), by a
-  crash-token update (`|NC={⊤}=>`), the removal facts below `ai` (persistent) and `Sv ai` (P15 (b) (A), (D)). A plain start's at `Rt := True` from its own counter (`srvSnapDir_sup`); a lent
+  crash-token update (`|NC={⊤}=>`) for a later credit, the removal facts below `ai` (persistent) and `Sv ai` (P15 (b)
+  (A), (D); the credit (C), E #92 7618405276). A plain start's at `Rt := True` from its own counter (`srvSnapDir_sup`); a lent
   start's at its ticket, from the store's floor raise.
 
 Defs tier.
@@ -65,10 +66,12 @@ instance srvKVSyncedAt_persistent (E : apply.AEnv GF) (ai : w64) :
 
 /-- **The removal facts' supply** (persistent; see the file header). A crash-token update (P15 (b) (A), E #92
 7616738695: the store's floor raise opens invariants whose crashed arms only `notCrashed` refutes), also giving `Sv ai`
-(P15 (b) (D): at a lent start the store's `dbIdxLb`, the lent `SaveSnap`'s). -/
+(P15 (b) (D): at a lent start the store's `dbIdxLb`, the lent `SaveSnap`'s), for a later credit (P15 (b) (C), E #92
+7618405276: the store's floor raise reads the open's commit invariant out of its handle registry; `snapshot` takes it
+from a step before `CreateSnapshot`). -/
 def srvRmSup (E : apply.AEnv GF) (ai : w64) (Rm : w64 → IProp GF) (Sv : w64 → IProp GF) (Rt : IProp GF) :
     IProp GF :=
-  iprop(□ (srvKVSyncedAt E ai -∗ Rt -∗
+  iprop(□ (srvKVSyncedAt E ai -∗ £ 1 -∗ Rt -∗
     |NC={⊤}=> Rt ∗ Sv ai ∗ □ ∀ j : w64, ⌜uint.Z j < uint.Z ai⌝ -∗ Rm j))
 
 instance srvRmSup_persistent (E : apply.AEnv GF) (ai : w64) (Rm Sv : w64 → IProp GF) (Rt : IProp GF) :
@@ -89,7 +92,7 @@ theorem srvSnapDir_sup (s : Loc) (γm : GName) (E : apply.AEnv GF) (ai : w64) :
     iexists stp, ss, sd, γd, img
     iframe Hws Hstf Hss Hinv
   iunfold srvRmSup
-  iintro !> - -
+  iintro !> - - -
   iapply ncfupd_ret
   isplitr; · itrivial
   isplitr; · itrivial
