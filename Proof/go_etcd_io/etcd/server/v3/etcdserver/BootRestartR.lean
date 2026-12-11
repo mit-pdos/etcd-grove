@@ -309,7 +309,7 @@ theorem bootOkR_of_parts (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (
     (D : backend.Data) (M : GMap Loc MemStorNamesRec) (b : Loc) (bs : bootstrappedServer)
     (sto : bootstrappedStorage) (bk : bootstrappedBackend) (bw : bootstrappedWAL) (bc : bootstrappedCluster)
     (bv : bootstrappedRaft) (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (cid : w64) (cs : ConfStateM)
-    (ps : List w64)
+    (ps : List w64) {U : w64 → Option (List GoString)}
     (hM : M !! bv.storage' = none)
     (hps : ps ≠ [] ∧ ps.Nodup ∧ W64 0 ∉ ps ∧ id ∈ ps ∧ γ.vs = ps ∧ srvBootLogOk ps γ.boot)
     (hid : bc.nodeID' = id) (hrm : bc.remotes' = slice.nil) (hcs : v3ConfStateIs D cs)
@@ -321,9 +321,10 @@ theorem bootOkR_of_parts (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (
       wal.restartOk cfg id cid bw.w' σ Hs ∗
       snap.isSnapshotter bs.ss' (config.snapDirOf cfg.DataDir') ∗
       bootRaftBuiltR cfg id σ cs bv ∗ memStorRegAuth M ∗
-      bootClusterDoneR bc.cl' d.be cid (restModel (W64 0) γ.boot L).mem
-        (membership.memUrls (restModel (W64 0) γ.boot L).mem) ∗
-      srvMembersDir bc.cl' ps dir ∗ ⌜bc.cl' ≠ null⌝ ∗
+      -- (F12 (A3), 2026-12-10) the members of the applied boot prefix (`restModelAt`), and `Members()` their ids
+      bootClusterDoneR bc.cl' d.be cid (restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) L).mem
+        U ∗
+      srvMembersDir bc.cl' (ps.take (min (uint.nat i) γ.boot.length)) dir ∗ ⌜bc.cl' ≠ null⌝ ∗
       -- (lease 7(b), 2026-12-09) the members' peer URLs the directory's
       srvClusterDir bc.cl' dir ∗
       bootBackendRowsRAt cfg bk γA cil d γ.cl σ.hs.Term' Lk ∗

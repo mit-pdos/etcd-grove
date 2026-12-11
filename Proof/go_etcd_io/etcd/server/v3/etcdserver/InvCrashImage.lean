@@ -15,7 +15,7 @@ leaves. A crash leaves a different one, in four ways (each a row of `notes/etcd-
   2026-11-25T15:22:46Z, item 2; ledger 2026-11-25 "T10" and "`srvCrashImageAt` misses three crash images")
   `σ.b ≤ i` is dropped too (the received-snapshot window, `snapRowB2`), and so is `bootLen ≤ i` (a
   backend commit inside the bootstrap batch, or none yet); (AR-11, 2026-12-03) the contract's first case
-  asks it again, so such an image is not covered yet (CS-26).
+  asked it again; (F12 (A1), 2026-12-10) no longer: the first case covers such an image (CS-26 closed for it).
 * **The stored `confState` may be one conf change ahead** of the stored index (`confRowW`: a timer
   commit between a conf change's `SetConfState` and its `LockInsideApply`).
 * **The WAL's read facts are carried, not trusted**: `walReadFacts σ` (I1-I4, trusted inside
@@ -1158,9 +1158,8 @@ def bootstrapCrashContract.kept (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
       (id ∈ γ.vs → γ.cl.bootLen ≤ σ.commit) ∧
       -- (B4, bootstrap restart S5, 2026-12-03) a base at index 0 has term 0 (`bootstrapRaft`'s; see the docstring)
       (σ.b = 0 → σ.base.term' = W64 0) ∧
-      -- (AR-11, bootstrap restart S5, 2026-12-03, #50 7363636702/7363659020; etcd-grove-03's fix on lean) the
-      -- bootstrap log applied: below it Go's `Members()` returns only the backend's prefix of the members
-      (id ∈ γ.vs → γ.cl.bootLen ≤ uint.nat i) ∧
+      -- (F12 (A1), 2026-12-10, #84 7579347796) no `bootLen ≤ i` (AR-11 superseded): inside the bootstrap batch the
+      -- restart recovers the first `min i bootLen` boot members (the rows below) and the apply completes the batch
       -- (G13, bootstrap restart S5, 2026-12-03, the coordinator's decision) the bootstrap log not empty (see the
       -- docstring): `wal.Exist`/`wal.Unsaved` answer as a restart needs only on files whose commit is above `0`
       0 < γ.cl.bootLen ∧
@@ -1172,13 +1171,18 @@ def bootstrapCrashContract.kept (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
       -- database's close succeed: a torn restart may recover from a `.snap.db` (the revival), in case 1 too
       storage.snapOpensOk ∧
       N + 7 + bootWB ≤ backend.wbInit ∧
-      (∀ f, ((restModel (W64 0) γ.boot L).mem.lookup f).map apply.MemberM.peerURLs =
-        ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
+      -- (F12 (A1), 2026-12-10, #84 7579347796) the peer URLs, voters and image over the APPLIED prefix: the in-memory
+      -- members `Recover` loads are the first `min i bootLen` boot members' (`restModelAt`; the rest model's at
+      -- `bootLen ≤ i`, `restModelAt_min_full`), the image's buckets the rest model's
+      (∀ f, ((restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) L).mem.lookup f).map
+          apply.MemberM.peerURLs =
+        ((memBoot (γ.boot.take (min (uint.nat i) γ.boot.length))).lookup f).map apply.MemberM.peerURLs) ∧
       -- (#84 (ii), 2026-12-05) and voters (`committed_voters`: the lock invariant's `allVoters` at `Finalize`)
-      membership.allVoters (restModel (W64 0) γ.boot L).mem ∧
+      membership.allVoters (restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) L).mem ∧
       (clusterVerLogOk L ∧
         -- (F12, 2026-12-10, #84 7579604207) the rest model's buckets at the log an image of its members
-        membership.clusterImageOk (restModel (W64 0) γ.boot L).bk (restModel (W64 0) γ.boot L).mem) ∧
+        membership.clusterImageOk (restModel (W64 0) γ.boot L).bk
+          (restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) L).mem) ∧
       -- (A-1, 2026-11-28) as `bootstrapRestartContract`'s: `bootOkR` asserts it
       (uint.nat i = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
       -- (AR-10, S5, 2026-12-03) a fresh storage registry: after a crash the heap is new, so an old
@@ -1317,12 +1321,15 @@ cases (conjuncts):
   there, `encMeta 0 = none`). (AR-11, 2026-12-03: T10's drop made this case false of Go) `bootLen ≤ i`
   restored: at `i < bootLen` Go's restart recovers the members from the backend's `members` bucket
   (`Finalize` → `cl.Recover` → `MustReadMembersFromBackend`), which holds only the first `i` conf changes'
-  members, while `bootOkR` claims all of `γ.boot`'s (`Hmem`, `Hmembers`); witness `i = 0` after the first
-  `Save` and before the backend's first commit (`notes/axiom-review/ar-11-crash-bootlen.md`). The images
-  with `i < bootLen` are not covered by either case (CS-26, on S5's case list). `bootLen ≤ σ.commit` is
-  now implied (by `bootLen ≤ i ≤ σ.commit`), kept as stated.
-  (#84 7592074441 item 3 (b), 7592429692, 2026-12-10) In both cases the three bootstrap-log bounds (`bootLen ≤ σ.commit`,
-  `bootLen ≤ i`, `bootLen ≤ σ.b`) are asked of a boot member only (`id ∈ γ.vs → …`): a member added later
+  members, while `bootOkR` claimed all of `γ.boot`'s (`Hmem`, `Hmembers`); witness `i = 0` after the first
+  `Save` and before the backend's first commit (`notes/axiom-review/ar-11-crash-bootlen.md`).
+  (F12 (A), 2026-12-10, #84 7579347796) No `bootLen ≤ i`: AR-11 superseded. Below it Go's restart recovers the
+  first `min i bootLen` boot members (`restModelAt`, the rows' applied prefix), and the apply completes the boot
+  batch (`applyConfChange`'s boot branch); CS-26's gap is closed for this case (the `.snap.db` case keeps G12b).
+  The Go evidence: `nonissues/etcd-restart-from-interior-boot-data.md` (the restart inside the batch, the local
+  member last among the boot entries, and peer requests in the window: no window-specific panic).
+  (#84 7592074441 item 3 (b), 7592429692, 2026-12-10) In both cases the bootstrap-log bounds (`bootLen ≤ σ.commit`,
+  and `bootLen ≤ σ.b` in the second) are asked of a boot member only (`id ∈ γ.vs → …`): a member added later
   (`bootstrapExistingClusterNoWAL` → `RestartNode` on an empty storage) starts at commit 0 and may save
   `HardState{Term: t, Commit: 0}` before it catches up. Every producer (`bootstrap.specCrashContract`) takes `id ∈ ps`;
   an added member's restart has no contract (future work: ledger 2026-12-10).
@@ -1368,9 +1375,9 @@ files at a named WAL area `a`, the last binder (etcd-grove-03's ties 7/7b shape)
 nothing purged, `d.cut = 0`: nothing purges while `MaxWALFiles = 0`; maybe torn: a crash mid-`Save`), the area's share
 (`walAreaHeld a qp`: what `wal.Exist`, `Unsaved`, `IsDirWriteable` and `openWALFromSnapshot` take), and `srvTermPos
 γ.cl` (`bootstrapBackend`'s; the caller has it from the cluster, `srvTermPos_of_cluster.law`); the second case also
-`storage.snapOpensOk` (its recovery's open). The first case takes the bootstrap log applied (`bootLen ≤ i`, AR-11:
-below it the backend's `members` bucket holds only a prefix of the members, which `bootOkR`'s `Hmembers` would
-contradict). The crash image's producer must give the files in this form and the share (etcd-grove-03's rows).
+`storage.snapOpensOk` (its recovery's open). The first case took the bootstrap log applied (`bootLen ≤ i`, AR-11:
+below it the backend's `members` bucket holds only a prefix of the members, which `bootOkR`'s `Hmembers` contradicted);
+(F12 (A1), 2026-12-10) no longer: `bootOkRK`'s members are the applied prefix's (`restModelAt`). The crash image's producer must give the files in this form and the share (etcd-grove-03's rows).
 
 (B4, bootstrap restart S5, 2026-12-03, the coordinator's decision) Both cases take a base at index 0 to have term 0
 (`σ.b = 0 → σ.base.term' = 0`): `bootstrapRaft`'s WAL arm needs it (raft's `MemoryStorage` and `RestartNode` at a
@@ -1388,15 +1395,16 @@ second case needs no such conjunct: `i < σ.b ≤ σ.commit` makes the commit po
 
 (G12c, S6, 2026-12-03, provisional: coordinator-E, asked on #50; `notes/bootstrap-restart-s6.md`, Packet) Both cases
 take the cluster's bootstrap log to be the server's (`γ.cl.bootLen = γ.boot.length`): the contract states its
-bootstrap-log bounds over the cluster (`γ.cl.bootLen`, sealed) and the image tie `bootClusterImageR` over the server's
-log (`γ.boot`), and nothing else in the contract relates them. True of every reachable state: the crash image's
+bootstrap-log bounds over the cluster (`γ.cl.bootLen`, sealed) and the image tie (`clusterImageOk` of the rest
+model's buckets and members, since F12's bcir: `bootClusterImageR` retired) over the server's log (`γ.boot`), and nothing else in the contract relates them. True of every reachable state: the crash image's
 producer has it from `srvClusterOk`'s J8b conjunct (`SrvRaftLog.lean`, `⌜γ.raft.cl.bootLen = γ.raft.boot.length⌝`),
 as G13's `0 < bootLen` from `srvRaftLogInv_bootLen_pos`.
 
 (G12b, S6, 2026-12-03, approved by coordinator-E on #50, 17:25; `notes/axiom-review/g12b-clusterimage-bootlen.md`)
 The second case takes the bootstrap log at or below the WAL's snapshot (`γ.cl.bootLen ≤ σ.b`): its restart builds the
-cluster from the snapshot database's image at `j = σ.b`, and the image tie (`bootClusterImageR`, false at a prefix
-image) holds only past the bootstrap log, as the first case's AR-11 (`bootLen ≤ i`). A snapshot inside the bootstrap
+cluster from the snapshot database's image at `j = σ.b`, and the image tie (`clusterImageOk` over `restModel`, since
+F12's bcir; until then `bootClusterImageR`, false at a prefix image) is stated past the bootstrap log (the first case
+states it over the applied prefix, `restModelAt`, since F12 (A1)). A snapshot inside the bootstrap
 batch (`σ.b < bootLen`) is not covered (on S6's list of later cases).
 
 (G14, bootstrap restart S5, 2026-12-03, the coordinator's decision; until then the second case was false of Go) The

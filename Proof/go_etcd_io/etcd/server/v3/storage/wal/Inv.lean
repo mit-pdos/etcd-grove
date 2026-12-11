@@ -1551,9 +1551,26 @@ theorem walTornRes_mint (T : GMap GoString GName) (M : GMap GoString (LentE))
   · exact hC d hd
 
 /-- (TORN step 3) **The pre-crash histories tied to the layouts**: a layout whose old tail has a target
-(`oldTgt`, the records the reader may accept past a torn head) has its `pre` recorded for its directory. -/
+(`oldTgt`, the records the reader may accept past a torn head) has its `pre` recorded for its directory; and
+(#92 D22, (A'), 2026-12-10) every layout's `pre` is recorded for its directory or is `[]` (`Create`'s), whether its
+old tail has a target or not, so that a crash through a pending cut's alternative layout (`AltOk`: the same `pre`,
+an old target the cut layout no longer has) mints a pre-crash history the old generation recorded
+(`walCrashPre`). -/
 def PreTie (P : GMap GoString (List (WalOpG WalEnt))) (Ls : GMap GoString WalLay) : Prop :=
-  ∀ d lay, Ls !! d = some lay → oldTgt lay ≠ [] → P !! d = some lay.pre
+  ∀ d lay, Ls !! d = some lay → (oldTgt lay ≠ [] → P !! d = some lay.pre) ∧ (lay.pre = [] ∨ P !! d = some lay.pre)
+
+theorem PreTie.tgt {P : GMap GoString (List (WalOpG WalEnt))} {Ls : GMap GoString WalLay} (h : PreTie P Ls)
+    {d : GoString} {lay : WalLay} (hl : Ls !! d = some lay) (ht : oldTgt lay ≠ []) : P !! d = some lay.pre :=
+  (h d lay hl).1 ht
+
+/-- **Every layout's `pre` is new (`[]`) or a layout's of the same directory before**: what `PreTie`'s second
+part needs of a change of the layouts (#92 D22, (A')). -/
+def PreKeep (Ls : GMap GoString WalLay) (dir : GoString) (lay' : WalLay) : Prop :=
+  lay'.pre = [] ∨ ∃ lay, Ls !! dir = some lay ∧ lay'.pre = lay.pre
+
+theorem preKeep_same {Ls : GMap GoString WalLay} {dir : GoString} {lay lay' : WalLay}
+    (hl : Ls !! dir = some lay) (hp : lay'.pre = lay.pre) : PreKeep Ls dir lay' :=
+  Or.inr ⟨lay, hl, hp⟩
 
 /-- (TORN step 3) **The pre-crash histories' authority, tied to the layouts** (`walLentRes`' conjunct). -/
 def walPreRes (Ls : GMap GoString WalLay) : IProp GF :=
@@ -1572,36 +1589,46 @@ theorem oldTgt_ne {lay : WalLay} (h : oldTgt lay ≠ []) : ¬ TailZeros lay ∧ 
 /-- (TORN step 3) **A change of the layouts keeps the tie**: each layout with an old target was one with an old
 target and the same `pre`. -/
 def PreMono (Ls Ls' : GMap GoString WalLay) : Prop :=
-  ∀ d lay', Ls' !! d = some lay' → oldTgt lay' ≠ [] → ∃ lay, Ls !! d = some lay ∧ oldTgt lay ≠ [] ∧ lay'.pre = lay.pre
+  (∀ d lay', Ls' !! d = some lay' → oldTgt lay' ≠ [] → ∃ lay, Ls !! d = some lay ∧ oldTgt lay ≠ [] ∧ lay'.pre = lay.pre) ∧
+  ∀ d lay', Ls' !! d = some lay' → PreKeep Ls d lay'
 
 theorem preMono_insert_same {Ls : GMap GoString WalLay} {dir : GoString} {lay lay' : WalLay}
     (hl : Ls !! dir = some lay) (hz : TailZeros lay → TailZeros lay') (ht : lay'.tgt = lay.tgt)
     (hp : lay'.pre = lay.pre) : PreMono Ls (<[dir := lay']> Ls) := by
-  intro d la' hla' ht'
-  by_cases e : d = dir
-  · subst e; rw [GMap.lookup_insert] at hla'; cases hla'
-    obtain ⟨hnz, hnt⟩ := oldTgt_ne ht'
-    refine ⟨lay, hl, ?_, hp⟩
-    unfold oldTgt; rw [if_neg (fun h => hnz (hz h)), ← ht]; exact hnt
-  · rw [GMap.lookup_insert_ne _ _ (Ne.symm e)] at hla'
-    exact ⟨la', hla', ht', rfl⟩
+  refine ⟨fun d la' hla' ht' => ?_, fun d la' hla' => ?_⟩
+  · by_cases e : d = dir
+    · subst e; rw [GMap.lookup_insert] at hla'; cases hla'
+      obtain ⟨hnz, hnt⟩ := oldTgt_ne ht'
+      refine ⟨lay, hl, ?_, hp⟩
+      unfold oldTgt; rw [if_neg (fun h => hnz (hz h)), ← ht]; exact hnt
+    · rw [GMap.lookup_insert_ne _ _ (Ne.symm e)] at hla'
+      exact ⟨la', hla', ht', rfl⟩
+  · by_cases e : d = dir
+    · subst e; rw [GMap.lookup_insert] at hla'; cases hla'; exact preKeep_same hl hp
+    · rw [GMap.lookup_insert_ne _ _ (Ne.symm e)] at hla'; exact preKeep_same hla' rfl
 
 theorem preMono_insert_nt {Ls : GMap GoString WalLay} {dir : GoString} {lay' : WalLay}
-    (hz : oldTgt lay' = []) : PreMono Ls (<[dir := lay']> Ls) := by
-  intro d la' hla' ht'
-  by_cases e : d = dir
-  · subst e; rw [GMap.lookup_insert] at hla'; cases hla'; exact absurd hz ht'
-  · rw [GMap.lookup_insert_ne _ _ (Ne.symm e)] at hla'
-    exact ⟨la', hla', ht', rfl⟩
+    (hz : oldTgt lay' = []) (hk : PreKeep Ls dir lay') : PreMono Ls (<[dir := lay']> Ls) := by
+  refine ⟨fun d la' hla' ht' => ?_, fun d la' hla' => ?_⟩
+  · by_cases e : d = dir
+    · subst e; rw [GMap.lookup_insert] at hla'; cases hla'; exact absurd hz ht'
+    · rw [GMap.lookup_insert_ne _ _ (Ne.symm e)] at hla'
+      exact ⟨la', hla', ht', rfl⟩
+  · by_cases e : d = dir
+    · subst e; rw [GMap.lookup_insert] at hla'; cases hla'; exact hk
+    · rw [GMap.lookup_insert_ne _ _ (Ne.symm e)] at hla'; exact preKeep_same hla' rfl
 
 theorem preMono_delete (Ls : GMap GoString WalLay) (dir : GoString) : PreMono Ls (GMap.delete dir Ls) := by
-  intro d lay' hl ht
-  by_cases e : d = dir
-  · subst e; rw [GMap.lookup_delete_eq] at hl; cases hl
-  · rw [GMap.lookup_delete_ne _ (Ne.symm e)] at hl; exact ⟨lay', hl, ht, rfl⟩
+  refine ⟨fun d lay' hl ht => ?_, fun d lay' hl => ?_⟩
+  · by_cases e : d = dir
+    · subst e; rw [GMap.lookup_delete_eq] at hl; cases hl
+    · rw [GMap.lookup_delete_ne _ (Ne.symm e)] at hl; exact ⟨lay', hl, ht, rfl⟩
+  · by_cases e : d = dir
+    · subst e; rw [GMap.lookup_delete_eq] at hl; cases hl
+    · rw [GMap.lookup_delete_ne _ (Ne.symm e)] at hl; exact preKeep_same hl rfl
 
 theorem preMono_refl (Ls : GMap GoString WalLay) : PreMono Ls Ls :=
-  fun _ lay' hl ht => ⟨lay', hl, ht, rfl⟩
+  ⟨fun _ lay' hl ht => ⟨lay', hl, ht, rfl⟩, fun _ _ hl => preKeep_same hl rfl⟩
 
 omit G L in
 theorem walPreRes_mono (Ls Ls' : GMap GoString WalLay) (h : PreMono Ls Ls') :
@@ -1611,9 +1638,13 @@ theorem walPreRes_mono (Ls Ls' : GMap GoString WalLay) (h : PreMono Ls Ls') :
   iexists P
   iframe Ha
   ipureintro
-  intro d lay' hl' ht'
-  obtain ⟨lay, hl, ht, hp⟩ := h d lay' hl' ht'
-  rw [hp]; exact hP d lay hl ht
+  intro d lay' hl'
+  refine ⟨fun ht' => ?_, ?_⟩
+  · obtain ⟨lay, hl, ht, hp⟩ := h.1 d lay' hl' ht'
+    rw [hp]; exact hP.tgt hl ht
+  · rcases h.2 d lay' hl' with hp | ⟨lay, hl, hp⟩
+    · exact Or.inl hp
+    · rw [hp]; exact (hP d lay hl).2
 
 theorem oldTgt_nil {lay : WalLay} (h : lay.tgt = []) : oldTgt lay = [] := by
   unfold oldTgt; split <;> simp [h]
@@ -1724,7 +1755,7 @@ theorem walLentRes_insert_same (T : GMap GoString GName) (Ls : GMap GoString Wal
 /-- **A new directory's layout** (`Create`), with F-Z if registered. -/
 theorem walLentRes_insert_new (T : GMap GoString GName) (Ls : GMap GoString WalLay) (dir : GoString)
     (lay' : WalLay) (hl : Ls !! dir = none) (hz : T !! dir ≠ none → TailZeros lay')
-    (hz0 : T !! dir = none → TailZ0 lay') (hnt : oldTgt lay' = []) :
+    (hz0 : T !! dir = none → TailZ0 lay') (hnt : oldTgt lay' = []) (hk : PreKeep Ls dir lay') :
     walLentRes (W := W) T Ls tt ⊢ walLentRes (W := W) T (<[dir := lay']> Ls) tt := by
   unfold walLentRes
   iintro ⟨%M, Ha, %HZ, %HI, Htr, Hpr, Hm⟩
@@ -1745,7 +1776,7 @@ theorem walLentRes_insert_new (T : GMap GoString GName) (Ls : GMap GoString WalL
   isplitl [Htr]
   · iapply walTornRes_same $$ Htr
   isplitl [Hpr]
-  · iapply walPreRes_mono Ls _ (preMono_insert_nt hnt) $$ Hpr
+  · iapply walPreRes_mono Ls _ (preMono_insert_nt hnt hk) $$ Hpr
   iapply BigSepM.bigSepM_mono (fun {k x} _ => ?_) $$ Hm
   iintro ⟨%hk, Hk⟩
   iframe Hk
@@ -1815,7 +1846,7 @@ private theorem zerosOk_insert {T : GMap GoString GName} {Ls : GMap GoString Wal
 /-- **The tail's layout replaced by its key's holder** (a cut, the window's fdatasync): any `old`,
 F-Z. -/
 theorem walLentRes_insert_key (T : GMap GoString GName) (Ls : GMap GoString WalLay) (dir : GoString)
-    (γ : GName) (lay' : WalLay) (hz : TailZeros lay') :
+    (γ : GName) (lay' : WalLay) (hz : TailZeros lay') (hk : PreKeep Ls dir lay') :
     ⊢ walTailKey (W := W) dir γ -∗ walLentRes (W := W) T Ls tt -∗
       walTailKey (W := W) dir γ ∗ walLentRes (W := W) T (<[dir := lay']> Ls) tt := by
   iintro Hk HL
@@ -1831,7 +1862,7 @@ theorem walLentRes_insert_key (T : GMap GoString GName) (Ls : GMap GoString WalL
   isplitl [Htr]
   · iapply walTornRes_same $$ Htr
   isplitl [Hpr]
-  · iapply walPreRes_mono Ls _ (preMono_insert_nt (oldTgt_zeros hz)) $$ Hpr
+  · iapply walPreRes_mono Ls _ (preMono_insert_nt (oldTgt_zeros hz) hk) $$ Hpr
   iapply BigSepM.bigSepM_mono (fun {k x} hk => ?_) $$ Hm
   iintro ⟨%hx, Hk⟩
   iframe Hk
@@ -1844,11 +1875,12 @@ theorem walLentRes_free (T : GMap GoString GName) (Ls : GMap GoString WalLay) (d
     (γ : GName) :
     ⊢ walTailKey (W := W) dir γ -∗ walLentRes (W := W) T Ls tt -∗
       walTailKey (W := W) dir γ ∗
-        ∀ lay' : WalLay, ⌜TailZeros lay'⌝ -∗ walLentRes (W := W) T (<[dir := lay']> Ls) tt := by
+        ∀ lay' : WalLay, ⌜TailZeros lay'⌝ -∗ ⌜PreKeep Ls dir lay'⌝ -∗
+          walLentRes (W := W) T (<[dir := lay']> Ls) tt := by
   iintro Hk HL
   icases walLentRes_notLent T Ls dir γ $$ Hk HL with ⟨%M, %hM, Hk, Ha, Htr, Hpr, Hm⟩
   iframe Hk
-  iintro %lay' %hz
+  iintro %lay' %hz %hkp
   unfold walLentRes
   iexists M
   iframe Ha
@@ -1859,7 +1891,7 @@ theorem walLentRes_free (T : GMap GoString GName) (Ls : GMap GoString WalLay) (d
   isplitl [Htr]
   · iapply walTornRes_same $$ Htr
   isplitl [Hpr]
-  · iapply walPreRes_mono Ls _ (preMono_insert_nt (oldTgt_zeros hz)) $$ Hpr
+  · iapply walPreRes_mono Ls _ (preMono_insert_nt (oldTgt_zeros hz) hkp) $$ Hpr
   iapply BigSepM.bigSepM_mono (fun {k x} hk => ?_) $$ Hm
   iintro ⟨%hx, Hk⟩
   iframe Hk
@@ -2212,7 +2244,8 @@ theorem walLentRes_unpend (T : GMap GoString GName) (Ls : GMap GoString WalLay) 
     (γ : GName) (k : Nat) (p : Bool) (htt : p = true → ∀ k, k ≠ .clean → ¬ tt k dir) :
     ⊢ walLentTokB (W := W) dir γ k p -∗ walLentRes (W := W) T Ls tt ==∗
       walTailKey (W := W) dir γ ∗
-        ∀ lay' : WalLay, ⌜TailZeros lay'⌝ -∗ walLentRes (W := W) T (<[dir := lay']> Ls) tt := by
+        ∀ lay' : WalLay, ⌜TailZeros lay'⌝ -∗ ⌜PreKeep Ls dir lay'⌝ -∗
+          walLentRes (W := W) T (<[dir := lay']> Ls) tt := by
   unfold walLentRes
   iintro Hl ⟨%M, Ha, %HZ, %HI, Htr, Hpr, Hm⟩
   icases walLentTokB_open $$ Hl with ⟨%b, %t, Hl⟩
@@ -2222,7 +2255,7 @@ theorem walLentRes_unpend (T : GMap GoString GName) (Ls : GMap GoString WalLay) 
   imod walLentTok_delete M dir γ k p b t $$ Ha Hl with Ha
   imodintro
   iframe Hk
-  iintro %lay' %hz
+  iintro %lay' %hz %hkp
   iexists _
   iframe Ha
   isplitr
@@ -2242,7 +2275,7 @@ theorem walLentRes_unpend (T : GMap GoString GName) (Ls : GMap GoString WalLay) 
         · rw [hM] at h'; simp at h'
         · obtain ⟨k, hk, h⟩ := ht dir hd; exact absurd h (htt rfl k hk))), fun _ _ _ h' => by rw [GMap.lookup_delete_eq] at h'; cases h'⟩)) $$ Htr
   isplitl [Hpr]
-  · iapply walPreRes_mono Ls _ (preMono_insert_nt (oldTgt_zeros hz)) $$ Hpr
+  · iapply walPreRes_mono Ls _ (preMono_insert_nt (oldTgt_zeros hz) hkp) $$ Hpr
   iapply BigSepM.bigSepM_mono (fun {k' x} hk => ?_) $$ Hm
   iintro ⟨%hx, Hk⟩
   iframe Hk
@@ -2659,13 +2692,16 @@ theorem walTailsRes_preGet (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState) (
     iexists P'
     iframe Hpa
     ipureintro
-    intro d la hla ht
-    exact hP'.1 d la.pre (hP d la hla ht)
+    intro d la hla
+    refine ⟨fun ht => hP'.1 d la.pre (hP.tgt hla ht), ?_⟩
+    rcases (hP d la hla).2 with h | h
+    · exact Or.inl h
+    · exact Or.inr (hP'.1 d la.pre h)
   iexists H1
   iframe Hh
   ipureintro
   intro ht
-  have e := hP dir lay hl ht
+  have e := hP.tgt hl ht
   rcases hP'.2 with h | ⟨h, -⟩
   · rw [e] at h; cases h; rfl
   · rw [e] at h; cases h
