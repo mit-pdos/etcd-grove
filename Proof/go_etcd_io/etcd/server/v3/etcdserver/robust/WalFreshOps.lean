@@ -787,7 +787,6 @@ theorem walUnnP_view (a : WalA GF) (i : Nat) (t : WalOp) (w : WalAbs) :
   · ipureintro; exact hd.1
   isplitr
   · ipureintro; exact hd.2.1
-  isplitr
   · ipureintro; exact hd.2.2
   iexact Hpl
 
