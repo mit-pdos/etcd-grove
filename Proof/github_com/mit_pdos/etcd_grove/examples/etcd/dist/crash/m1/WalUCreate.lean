@@ -239,6 +239,193 @@ theorem walU_createU (a : WalA GF) (γw : GName) (i : Nat) (p m : Bool) (x : Opt
       · iexists x0; iexact HQ
       iexact Hpin
 
+/-- The fresh WAL the rename left, at the pinned metadata `md`. -/
+theorem walRunRep_none_md (a : WalA GF) (i : Nat) (c : Bool) (md : List w8) :
+    walRunRep a i true c (some md) .none ⊢ (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+      iprop(∃ d : WalDur, WalFs.walDiskAtI a.dir i d ∗ WalFs.walCleanI a.dir i ∗ ⌜walNoSaveD d ∧ d.metadata = md⌝)) := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  simp only [walRunRep]
+  iintro ⟨%o, Hd, %ho, Hcl⟩
+  obtain ⟨d, rfl, hdm⟩ := ho.2.2 md rfl
+  icases Hcl with (%hn | #Hcl)
+  · cases hn
+  iexists d
+  iunfold WalFs.walDiskAtI
+  iframe Hd Hcl
+  ipureintro; exact ⟨ho.1 d rfl, hdm⟩
+
+/-- **The end update served by the store** (`wal.Create.spec`'s `walCreateEnd`, at `pdir.Close`'s success,
+`wal.go:279-283`; I-W, I-F): the fresh WAL, now named (`walNamed`), becomes the open representation at a history
+authority allocated here (`walHistH_blank`), and the client's update commits `w ↦ made md [] 0` with the handed mark;
+at a state the rename already created, nothing moves. -/
+theorem walU_createEnd (a : WalA GF) (γw : GName) (id cid : w64)
+    (Q : Perennial.EtcdGrove.Robust.WalAbs → Unit → IProp GF) :
+    storeInv a γw ⊢ (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+      walCreateEnd a.dir (walMetaEnc id cid) (createQ1 γw (walMetaEnc id cid) Q)
+        (fun _ _ => iprop(∃ w, Q w ()))) := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iintro #Hsi
+  iunfold walCreateEnd
+  iintro %j %wl HQ1 #Hnm #Hlen #Hsy Hnc
+  iauintro
+  unfold atomic_acc
+  iunfold storeInv at Hsi
+  imod inv_acc walStoreUN_sub_walAuMask $$ Hsi with ⟨Hi, Hclose⟩
+  imod Hi with (Hb | ⟨#Hcr, -⟩)
+  rotate_left
+  · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+  iunfold storeBody at Hb
+  icases Hb with ⟨Hb, Hl⟩
+  iunfold storeCore at Hb
+  icases Hb with ⟨%w, %i', %p', %c, %x', Hw, Hrep, Hct, Hs, Hhs, %hc⟩
+  iunfold createQ1 at HQ1
+  icases HQ1 with (⟨Hc, Hpin, Hhd⟩ | ⟨HQ, Hpin⟩)
+  · -- the fresh WAL: open it, commit the client's update
+    icases ghostVar_agree (auxOf γw).2.1 _ _ _ _ $$ Hpin Hs with %he
+    simp only [Prod.mk.injEq] at he
+    obtain ⟨hi, hp, hm, hx⟩ := he
+    subst hi hp hx
+    have hw : w = .none := by
+      cases w with
+      | none => rfl
+      | made _ _ _ => simp [walIsMade] at hm
+    subst hw
+    icases ghostVar_agree (auxOf γw).2.2.1 _ _ _ _ $$ Hhd Hhs with %he
+    subst he
+    icases walRunRep_none_md a j false (walMetaEnc id cid) $$ Hrep with ⟨%d, Hd, #Hcl, %hd⟩
+    iapply fupd_mask_intro Iris.Std.LawfulSet.empty_subset
+    iintro Hmc
+    isimp only [texist_nil, tforall_nil, Std.Tele.app, ULift.down]
+    isplitr
+    · iempintro
+    isplit
+    · -- abort
+      iintro -
+      imod Hmc with -
+      imod Hclose $$ [Hw Hd Hct Hs Hhs Hl] with -
+      · inext; ileft
+        iunfold storeBody
+        isplitr [Hl]
+        · iunfold storeCore
+          iexists Perennial.EtcdGrove.Robust.WalAbs.none, j, true, false, some (walMetaEnc id cid)
+          iframe Hw Hct Hs Hhs
+          isplitl [Hd]
+          · simp only [walRunRep]
+            iexists some d
+            iunfold WalFs.walDiskAtI at Hd
+            iframe Hd
+            isplitr
+            · ipureintro
+              refine ⟨fun d' h => ?_, rfl, fun md' h => ?_⟩
+              · cases h; exact hd.1
+              · cases h; exact ⟨d, rfl, hd.2⟩
+            iright; iexact Hcl
+          ipureintro; intro h; cases h
+        · iexact Hl
+      imodintro
+      iframe Hnc
+      iunfold createQ1
+      ileft
+      isplitl [Hc]
+      · iexact Hc
+      iframe Hpin Hhd
+    · -- commit
+      iintro -
+      imod Hmc with -
+      ihave Hacc := Fs.osAUncX_unfold _ _ _ _ $$ Hc
+      unfold Fs.osAUncXPre
+      imod Hacc $$ Hnc with ⟨%x0, Hα, Hnc, Hccl⟩
+      ihave %ex := walAbsU_agree γw _ x0 _ _ $$ Hα Hw
+      subst ex
+      imod (mono_list_own_alloc (GF := GF) d.H) with ⟨%γh, Ha, -⟩
+      let h0 : WalH GF := { toWalA := a, inj := inj, w := wl, γ := ⟨0, 0, j⟩, md := walMetaEnc id cid, γh := γh }
+      ihave HH := walHistH_blank h0 d hd.1 hd.2 $$ [Hd Ha]
+      · isplitl [Hd]
+        · isplitl [Hd]
+          · iexact Hd
+          · iexact Hnm
+        · iexact Ha
+      iunfold walAbsU at Hα Hw
+      imod ghostVar_update_halves (GF := GF) (Perennial.EtcdGrove.Robust.WalAbs.made (walMetaEnc id cid) [] 0)
+        γw _ _ $$ Hα Hw with ⟨Hα, Hw⟩
+      imod ghostVar_update_halves (GF := GF) true (auxOf γw).2.2.1 _ _ $$ Hhd Hhs with ⟨Hhd, Hhs⟩
+      imod ghostVar_update_halves (GF := GF)
+          ((j, true, true, some (walMetaEnc id cid)) : Nat × Bool × Bool × Option (List w8)) (auxOf γw).2.1 _ _
+          $$ Hpin Hs with ⟨Hpin, Hs⟩
+      icases Hccl with ⟨-, Hco⟩
+      imod Hco $$ %() [Hα Hhd] with HQ
+      · iunfold walHandedU
+        isplitl [Hα]
+        · iunfold walAbsU; iexact Hα
+        · iexact Hhd
+      imod Hclose $$ [Hw HH Hct Hs Hhs Hl] with -
+      · inext; ileft
+        iunfold storeBody
+        isplitr [Hl]
+        · iunfold storeCore
+          iexists Perennial.EtcdGrove.Robust.WalAbs.made (walMetaEnc id cid) [] 0, j, true, true,
+            some (walMetaEnc id cid)
+          iframe Hct Hhs
+          isplitl [Hw]
+          · iunfold walAbsU; iexact Hw
+          isplitl [HH]
+          · simp only [walRunRep]
+            isplitr
+            · ipureintro; simp
+            iright
+            isplitr
+            · ipureintro; trivial
+            iexists h0
+            iframe HH
+            isplitr
+            · iexact Hcl
+            ipureintro; exact ⟨rfl, rfl, rfl, id, cid, rfl⟩
+          isplitl [Hs]
+          · rw [show walIsMade (Perennial.EtcdGrove.Robust.WalAbs.made (walMetaEnc id cid) [] 0) = true from rfl]
+            iexact Hs
+          ipureintro; intro _; exact ⟨_, rfl⟩
+        · iexact Hl
+      imodintro
+      iframe Hnc
+      iexists Perennial.EtcdGrove.Robust.WalAbs.none
+      iexact HQ
+  · -- created at the rename: nothing moves
+    iapply fupd_mask_intro Iris.Std.LawfulSet.empty_subset
+    iintro Hmc
+    isimp only [texist_nil, tforall_nil, Std.Tele.app, ULift.down]
+    isplitr
+    · iempintro
+    isplit
+    · iintro -
+      imod Hmc with -
+      imod Hclose $$ [Hw Hrep Hct Hs Hhs Hl] with -
+      · inext; ileft
+        iunfold storeBody
+        isplitr [Hl]
+        · iunfold storeCore
+          iexists w, i', p', c, x'
+          iframe Hw Hrep Hct Hs Hhs
+          ipureintro; exact hc
+        · iexact Hl
+      imodintro
+      iframe Hnc
+      iunfold createQ1
+      iright
+      iframe HQ Hpin
+    · iintro -
+      imod Hmc with -
+      imod Hclose $$ [Hw Hrep Hct Hs Hhs Hl] with -
+      · inext; ileft
+        iunfold storeBody
+        isplitr [Hl]
+        · iunfold storeCore
+          iexists w, i', p', c, x'
+          iframe Hw Hrep Hct Hs Hhs
+          ipureintro; exact hc
+        · iexact Hl
+      imodintro
+      iframe Hnc HQ
+
 end create
 
 end WalU
