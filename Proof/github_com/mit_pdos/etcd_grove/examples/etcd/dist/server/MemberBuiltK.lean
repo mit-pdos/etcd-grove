@@ -46,9 +46,12 @@ variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions
 
 /-- **`memberBuiltL` at the run's keep mode `K`** (see the file header): its rows, the built server in `Start`'s
 form `isServerBuiltC (.on γa) … (rnWalTokLM K …)` (the deployment's auth setting off, `ρ.rd.kv.au = false`), no stop
-keep. -/
+keep. (#92 P10 swap T1, E OK 7615765770) At P10's start mode `lent` (default `none`: `isServerBuiltCL none` is
+`isServerBuiltC`, `isServerBuiltCL_none`): at a lent start the built row is `isServerBuiltCL (some L)`, what
+`Start.spec (some L) IL` takes. -/
 def memberBuiltLK (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
-    (id : w64) (N : Nat) (served : Bool) (m : lease.Mode) (γl : GName) : IProp GF :=
+    (id : w64) (N : Nat) (served : Bool) (m : lease.Mode) (γl : GName) (lent : Option (SrvLent GF) := none) :
+    IProp GF :=
   iprop(∃ (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
       (γrn : RNNames GF) (b : GoInterface) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
       (τ : SrvTr GF) (Er : RNEnv GF) (at₀ c₀ : w64) (x₀ : apply.ApplyKV) (γa : auth.AuthNames),
@@ -57,7 +60,7 @@ def memberBuiltLK (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (l
       cfg.WatchProgressNotifyInterval' = 0 ∧ mvcc.api.mvccLeases E.γ = γl ∧ cfg.MaxTxnOps' = W64 128⌝ ∗
     srvServeStock s E ∗
     srvWatchBuilt s E ∗
-    isServerBuiltC (.on γa) s γA ci TM E ρ ρ.rd Er γrn b (W64 0) at₀ c₀ x₀ N (rnWalTokLM K γrn (srvRAddr s)) ∗
+    isServerBuiltCL lent (.on γa) s γA ci TM E ρ ρ.rd Er γrn b (W64 0) at₀ c₀ x₀ N (rnWalTokLM K γrn (srvRAddr s)) ∗
     srvServeBuilt s E cfg ∗ srvSVRes s E ∗ srvMonitorsOff s ∗ srvMonitorRes s ∗
     srvReadyCloser s E ∗ srvNetMember γn s id τ ∗ srvTrTok γn τ ∗
     memberPeerServeRes γn τ served ∗
@@ -91,16 +94,16 @@ theorem memberBuiltL_K (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Lo
   isplitl [Hwb]
   · iexact Hwb
   isplitl [Hsb]
-  · simp only [rnWalTokLM, Bool.cond_false]
+  · simp only [rnWalTokLM, Bool.cond_false, isServerBuiltCL_none]
     iexact Hsb
   iframe Hcca
   iframe
 
 /-- **`memberBuiltL_split` at `K`**: the same split of `memberBuiltLK`. -/
 theorem memberBuiltLK_split (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc)
-    (γn : NetNames GF) (id : w64) (N : Nat) (lm : lease.Mode) (γl : GName) :
-    memberBuiltLK (GF := GF) K s ρ E₀ lg γn id N false lm γl ⊢
-      memberBuiltLK K s ρ E₀ lg γn id N true lm γl ∗ srvReadyRecv s ∗
+    (γn : NetNames GF) (id : w64) (N : Nat) (lm : lease.Mode) (γl : GName) (lent : Option (SrvLent GF) := none) :
+    memberBuiltLK (GF := GF) K s ρ E₀ lg γn id N false lm γl lent ⊢
+      memberBuiltLK K s ρ E₀ lg γn id N true lm γl lent ∗ srvReadyRecv s ∗
       ∃ τ : SrvTr GF, srvNetMember γn s id τ ∗
         [∗list] _x ∈ List.replicate http.httpProcSlots (), srvServeRes γn τ := by
   iintro H
@@ -151,15 +154,38 @@ theorem memberBuiltLK_split (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.A
     · iexact Hnm
     iexact Hps
 
-/-- **`wp_Start_builtL` at `K`**: `Start.spec` at `K`, from `memberBuiltLK K` to `memberUpLK K`. -/
-theorem wp_Start_builtLK (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG)) (K : Bool)
+/-- (#92 P10 swap T4) **`Start.spec` at the plain mode, at any crash image**: `srvStopImgL IL none` is the stopped
+member's image whatever `IL` (`srvStopImgL_none`), so `Start.spec none IL` gives `Start.spec lent IL'` at every
+`lent = none` (`MainLogger.wp_runC`'s `wp_Start` at `Pm := (· = none)`). -/
+theorem EtcdServer.Start.spec_atNone {IL : SrvLent GF → ReadNames → RNNames GF → GoString → IProp GF}
+    {IL' : SrvLent GF → ReadNames → RNNames GF → GoString → IProp GF}
+    (h : EtcdServer.Start.spec (GF := GF) (hG := hG) none IL) :
+    ∀ lent : Option (SrvLent GF), lent = none → EtcdServer.Start.spec (GF := GF) (hG := hG) lent IL' := by
+  rintro _ rfl
+  exact h
+
+/-- (#92 P10 swap T4) **`Start.spec` at every start mode**, from the plain one and the lent ones (at `IL`):
+`MainLogger.wp_runC`'s `wp_Start` at `Pm := fun _ => True`. -/
+theorem EtcdServer.Start.spec_atAll {IL0 : SrvLent GF → ReadNames → RNNames GF → GoString → IProp GF}
+    {IL : SrvLent GF → ReadNames → RNNames GF → GoString → IProp GF}
+    (h0 : EtcdServer.Start.spec (GF := GF) (hG := hG) none IL0)
+    (hL : ∀ L : SrvLent GF, EtcdServer.Start.spec (GF := GF) (hG := hG) (some L) IL) :
+    ∀ lent : Option (SrvLent GF), True → EtcdServer.Start.spec (GF := GF) (hG := hG) lent IL := by
+  rintro (_ | L) -
+  · exact h0
+  · exact hL L
+
+/-- **`wp_Start_builtL` at `K`**: `Start.spec` at `K`, from `memberBuiltLK K` to `memberUpLK K`; (#92 P10 swap T4) at
+`Start.spec`'s start mode `lent` and any crash image `IL`, from `memberBuiltLK … lent` to `memberUpLK … lent`. -/
+theorem wp_Start_builtLK {lent : Option (SrvLent GF)} {IL : SrvLent GF → ReadNames → RNNames GF → GoString → IProp GF}
+    (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG) lent IL) (K : Bool)
     (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF) (id : w64)
     (N : Nat) (sv : Bool) (HrbN : receiptBound GF ≤ N + 1) (m : lease.Mode) (γl : GName)
     (Hrb48 : receiptBound GF ≤ 2 ^ 48) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        memberBuiltLK K s ρ E₀ lg γn id N sv m γl ∗ threadTok }}
+        memberBuiltLK K s ρ E₀ lg γn id N sv m γl lent ∗ threadTok }}
       (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"Start")) (Val #()))
-    {{ RET #(); memberUpLK K s ρ E₀ lg γn id m γl }} := by
+    {{ RET #(); memberUpLK K s ρ E₀ lg γn id m γl lent }} := by
   iintro %Φ ⟨#Psrv, Hmb, Htok⟩ HΦ
   iunfold memberBuiltLK at Hmb
   icases Hmb with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %τ, %Er, %at₀, %c₀, %x₀, %γa, %HE, Hstk, #Hwb, Hsb, Hserve,
@@ -168,13 +194,11 @@ theorem wp_Start_builtLK (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG)
   iunfold srvServeBuilt at Hserve
   icases Hserve with ⟨#Hsf, Hbemu, Hlg1, Hlg2⟩
   have h' := wp_Start K s γA ci TM γa E ρ ρ.rd Er γrn b (W64 0) at₀ c₀ x₀ N
-  -- (P10) `Start.spec` at the plain mode: the construction premise and the stop right as before
-  simp only [isServerBuiltCL_none, srvStopImgL_none, ← srvStopRight_eq_G] at h'
   -- the server's member id is the member's (`srvNetMember`'s)
-  icases isServerBuiltC_mid (.on γa) s γA ci TM E ρ ρ.rd Er γrn b (W64 0) at₀ c₀ x₀ N
+  icases isServerBuiltCL_mid lent (.on γa) s γA ci TM E ρ ρ.rd Er γrn b (W64 0) at₀ c₀ x₀ N
     (rnWalTokLM K γrn (srvRAddr s)) $$ Hsb with ⟨Hsb, #HmidS, -⟩
   -- (#85 h36) the server's `ClusterVersion()` contract, kept for the peer `/version` route
-  icases isServerBuiltC_cv (.on γa) s γA ci TM E ρ ρ.rd Er γrn b (W64 0) at₀ c₀ x₀ N
+  icases isServerBuiltCL_cv lent (.on γa) s γA ci TM E ρ ρ.rd Er γrn b (W64 0) at₀ c₀ x₀ N
     (rnWalTokLM K γrn (srvRAddr s)) $$ Hsb with ⟨Hsb, #Hcvo⟩
   ihave #Hnm' := Hnm
   iunfold srvNetMember at Hnm'
@@ -191,10 +215,19 @@ theorem wp_Start_builtLK (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG)
   iunfold srvStartReaders at Hsr
   icases Hsr with ⟨Hrslots, -⟩
   icases srvStartReaders_split s ρ.rd $$ Hrslots with ⟨Hrslots, Hrun⟩
-  ihave Hright : ∃ (dd : GoString) (w : GName),
-      srvStopRight s E ρ.rd.raft.raft ρ γrn.id dd (srvStopReqK K s E ρ dd w) $$ [Hright]
-  · iexists dd, γrn.wal.stop
-    iexact Hright
+  -- (#92 P10 swap T2) the stop right at the mode: at `none` the stopped member's image (`srvStopRight_eq_G`), at a
+  -- lent start some image
+  ihave Hright : memberStopLK K s E ρ γrn.id lent $$ [Hright]
+  · cases lent with
+    | none =>
+      simp only [memberStopLK]
+      iexists dd, γrn.wal.stop
+      isimp only [srvStopImgL_none, ← srvStopRight_eq_G] at Hright
+      iexact Hright
+    | some L =>
+      simp only [memberStopLK]
+      iexists dd, γrn.wal.stop, _
+      iexact Hright
   -- (#85 S3) the gRPC run pool, built from the raw stocks now that `Start` made the read loop's slots
   -- (framed explicitly: no bare `iframe` meets their `srvRevokePoolN`-long lists)
   ihave Hpool := srvRunPool_init s E ρ.rd ⊤ $$ [Hstk Hrun]

@@ -357,10 +357,11 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
   · ipureintro; rfl
   isplitl [Htok]
   · iexact Htok
-  iexists ρ, E₀, γl
+  iexists ρ, E₀, γl, none
   isplitr
-  · ipureintro; exact ⟨hnm.1, trivial⟩
+  · ipureintro; exact ⟨hnm.1, trivial, trivial⟩
   iunfold memberBuiltLK
+  simp only [isServerBuiltCL_none]
   iexists γA, ci, TM, E, γrn, b, memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp), τ,
     (srvErM ρ E₀ (W64 0) (W64 0) (MemberDir.startKV ρ.rd.kv A') (memberIdD d i)
@@ -685,10 +686,11 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
   · ipureintro; rfl
   isplitl [Htok]
   · iexact Htok
-  iexists ρ, E₀, γl
+  iexists ρ, E₀, γl, none
   isplitr
-  · ipureintro; exact ⟨hnm.1, trivial⟩
+  · ipureintro; exact ⟨hnm.1, trivial, trivial⟩
   iunfold memberBuiltLK
+  simp only [isServerBuiltCL_none]
   iexists γA, ci, TM, E, γrn, b, memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp), τ,
     (srvErM ρ E₀ (W64 0) (W64 0) (MemberDir.startKV ρ.rd.kv A') (memberIdD d i)
@@ -853,7 +855,11 @@ theorem I_comp_lawsPK (Wc : WalA etcdDistGF → GName → GName → GName → GN
       letI : CrashGS etcdDistGF := (atCtx L0).goose_crashGS; raftBootFixC.law (GF := etcdDistGF))
     -- (finding 9 (a), coordinator-E #84 7584437000) a not-born member's crash after `newRaftNode` (owner F12 lead, M5)
     (hCL : compCrashLent.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i)
-      (compPK (memberClD c d boot) cl walA (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK SW SW')) :
+      (compPK (memberClD c d boot) cl walA (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK SW SW'))
+    -- TEMPORARY (#92 P10 swap T5, 7616046560): `Start` at a lent start mode, to be discharged by `wp_StartL`
+    -- (`StartLentLinked.lean`); the component's laws build at any mode (`newServerR.law`/`newServerF.law` at `Pm := True`)
+    (hStartL_tmp : ∀ (L : GooseLocalGS etcdDistGF) (Ls : SrvLent etcdDistGF),
+      EtcdServer.Start.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (some Ls) srvStopLeft) :
     MemberDiskI.Laws
       (I_compD c d boot i (compPK (memberClD c d boot) cl walA (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK SW SW'))
       c d boot i :=
@@ -864,7 +870,7 @@ theorem I_comp_lawsPK (Wc : WalA etcdDistGF → GName → GName → GName → GN
       hb hSCF hBtF)
     hS hKB hR hSB hPR hWA hok Hd Hcls.1 hb hWAF hm
     (memBootFK_compPK (memberClD c d boot) (memberCfgD d i) (memberIdD d i) cl walA (memberCfgD d i).DataDir' rows
-      Bt BtF srvK SW SW' hSWA hSKp) hPC hnn hKP hBF hCL
+      Bt BtF srvK SW SW' hSWA hSKp) hPC hnn hKP hBF hCL hStartL_tmp
 
 end nsK
 

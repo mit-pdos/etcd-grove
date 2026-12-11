@@ -80,6 +80,8 @@ theorem member_bootonly_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
   -- the laws taken out before the generations' contexts are in scope (a context variable is a local instance)
   have hRC := hLaws.restCrash
   have hCR := hLaws.crash
+  -- (#92 P10 swap T5) (4) at the interface's start modes `Pm` (no `Start` here)
+  obtain ⟨Pm, hNSl, -⟩ := hLaws.newServer
   intro L hL hE h1 h2 h3
   obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
   simp only at hL
@@ -235,7 +237,7 @@ theorem member_bootonly_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
       -- the `NewServer` step: at the step, with `notCrashed`, open the generation slot; the booted arm is excluded by
       -- the run's token `γb`, the crashed arm by `notCrashed`; the unbooted arm's later stripped by a credit, then (2)
       -- `boot` at `⊤ \ memberRobustN`, the slot closed at its booted arm with the keep, then (4) `newServer`
-      ihave HNS : server.MainLogger.nsStepC (GF := etcdDistGF) (hG := hG) true (fun _ => True) cv lg
+      ihave HNS : server.MainLogger.nsStepC (GF := etcdDistGF) (hG := hG) true (fun _ => True) Pm cv lg
           (d.members.map peerOf) (memberNet (hG := hG) c.net (dirD d) c.γ) (memberIdD d i) .none (c.view false) $$ [Hslot' Htkb Hlc4]
       · iunfold server.MainLogger.nsStepC
         iintro %cfg %cluster %M %pu %cu %fgp %Φ' Hpre HΦ'
@@ -260,7 +262,7 @@ theorem member_bootonly_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             iexact Hkeep
           imodintro
           iframe Hnc
-          ihave Hns := (hLaws.newServer ⟨fl, lctx, nh, gs, th, cr⟩ γm ds cv lg rfl h3 HEnvOff) $$
+          ihave Hns := (hNSl ⟨fl, lctx, nh, gs, th, cr⟩ γm ds cv lg rfl h3 HEnvOff) $$
             Hpk Hzlg Hcfg Hdf Hcfe Hcode
           iunfold server.MainLogger.nsStepC at Hns
           iapply Hns $$ %cfg %cluster %M %pu %cu %fgp %Φ' Hpre HΦ'
@@ -276,7 +278,7 @@ theorem member_bootonly_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
         · ipureintro; exact Hsc
         iframe
         iframe #
-      icases Hres with (⟨%Herr', Htok⟩ | ⟨%Herr', Htok, %ρ, %E₀, %γl, %Hγn, Hmb⟩)
+      icases Hres with (⟨%Herr', Htok⟩ | ⟨%Herr', Htok, %ρ, %E₀, %γl, %lent, %Hγn, Hmb⟩)
       · -- `NewServer` failed: return
         cases err with
         | nil => exact absurd rfl Herr'

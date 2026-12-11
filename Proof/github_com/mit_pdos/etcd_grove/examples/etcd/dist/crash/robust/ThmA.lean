@@ -69,6 +69,8 @@ theorem member_crash_boot_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.
   -- the laws taken out before the generations' contexts are in scope (a context variable is a local instance)
   have hRC := hLaws.restCrash
   have hCR := hLaws.crash
+  -- (#92 P10 swap T5) (4) at the interface's start modes `Pm`, with `Start` at each
+  obtain ⟨Pm, hNSl, hStl⟩ := hLaws.newServer
   intro L hL hE h1 h2 h3
   obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
   simp only at hL
@@ -155,12 +157,13 @@ theorem member_crash_boot_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.
         iexact Hpaf
       -- the `Serve` step from `Serve_dist.specCanonOffNone` (`specCanon`'s instance) at `K = true` and every lessor name `γl` (P4-33: the
       -- `NewServer` step chooses it: fresh at a first start, the recovered lessor's at a restart)
-      have hServeC : ∀ γl : GName, True → server.MainLogger.serveStepC (GF := etcdDistGF) (hG := hG) true γl lg m
+      have hServeC : ∀ (γl : GName) (lent : Option (SrvLent etcdDistGF)), True → Pm lent →
+          server.MainLogger.serveStepC (GF := etcdDistGF) (hG := hG) true γl lent lg m
           (memberIdD d i) .none (c.view false) := by
-        intro γl _ s ρ' E₀' γn' Hcg'
+        intro γl lent _ _ s ρ' E₀' γn' Hcg'
         wp_start_folded as ⟨#Hz, Hup, #Hpin, #Ha⟩
         wp_apply ((hServe ⟨fl, lctx, nh, gs, th, cr⟩) s m.client ρ' E₀' lg γn' (memberIdD d i) (c.view false) γl
-            true rfl Hlm Henv.leasePeers) $$ [Hup] as %serr -
+            true lent rfl Hlm Henv.leasePeers) $$ [Hup] as %serr -
         · isplitr
           · iexact Hz
           isplitr
@@ -191,7 +194,7 @@ theorem member_crash_boot_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.
       -- the `NewServer` step: at the step, with `notCrashed`, open the generation slot; the booted arm is excluded by
       -- the run's token `γb`, the crashed arm by `notCrashed`; the unbooted arm's later stripped by a credit, then (2)
       -- `boot` at `⊤ \ memberRobustN`, the slot closed at its booted arm with the keep, then (4) `newServer`
-      ihave HNS : server.MainLogger.nsStepC (GF := etcdDistGF) (hG := hG) true (fun _ => True) cv lg
+      ihave HNS : server.MainLogger.nsStepC (GF := etcdDistGF) (hG := hG) true (fun _ => True) Pm cv lg
           (d.members.map peerOf) γn (memberIdD d i) .none (c.view false) $$ [Hslot' Htkb Hlc4]
       · iunfold server.MainLogger.nsStepC
         iintro %cfg %cluster %M %pu %cu %fgp %Φ' Hpre HΦ'
@@ -217,7 +220,7 @@ theorem member_crash_boot_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.
           imodintro
           iframe Hnc
           subst hγn
-          ihave Hns := (hLaws.newServer ⟨fl, lctx, nh, gs, th, cr⟩ γm ds cv lg rfl h3 HEnvOff) $$
+          ihave Hns := (hNSl ⟨fl, lctx, nh, gs, th, cr⟩ γm ds cv lg rfl h3 HEnvOff) $$
             Hpk Hzlg Hcfg Hdf2 Hcfe Hcode
           iunfold server.MainLogger.nsStepC at Hns
           iapply Hns $$ %cfg %cluster %M %pu %cu %fgp %Φ' Hpre HΦ'
@@ -227,9 +230,9 @@ theorem member_crash_boot_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.
         · imod Hcr with Hcr
           iexfalso
           iapply notCrashed_crashed (GF := etcdDistGF) $$ Hnc Hcr
-      iapply (server.MainLogger.wp_runC (server.proxyEnvSet.wp_proof os.Getenv.wp_linked)
+      iapply (server.MainLogger.wp_runC Pm (server.proxyEnvSet.wp_proof os.Getenv.wp_linked)
           server.inCluster.wp_proof (server.serverConfig.wp_proof etcdstart.features.wp_NewDefaultServerFeatureGate)
-          EtcdServer.wp_Start (net.Listen.wp_proofProto _root_.Perennial.net.Listen.wp_proof)
+          (hStl ⟨fl, lctx, nh, gs, th, cr⟩) (net.Listen.wp_proofProto _root_.Perennial.net.Listen.wp_proof)
           NewPeerHandler_dist.wp_proof PeerServe_dist.wp_proofG EtcdServer.ReadyNotify.wp_proof
           (server.holdForever.wp_proof time.Sleep.wp_proof) Hrb48 HLv Hmux true (fun _ => True) cv lg d i m c.γ γn (memberIdD d i) .none
           (c.view false) HγnN0 Hγndir Hwf hm Hdir hServeC) $$ [Htok HNS]

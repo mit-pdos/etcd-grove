@@ -32761,7 +32761,7 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   `Serve` drops the stop right (`Serve_dist.wp_proofOffNone`). The stop leaves `srvStopLeft` by run's deferred order
   (server.go:819-835, `Cleanup` :948-968 at ffcd2bf6), piece 3's argument. A proof gap, not an etcd bug.
 - **Change:** T1 `memberBuiltLK … (lent : Option (SrvLent GF) := none)`, the built row `isServerBuiltCL lent …` (`rfl`
-  at `none`). T2 `memberUpLK … (lent := none)`, the stop row `match lent | none => ∃ dd w, srvStopRight … (srvStopReqK K
+  at `none`). T2 `memberUpLK … (lent := none)`, the stop row `memberStopLK K s E ρ id lent`, by cases: `none => ∃ dd w, srvStopRight … (srvStopReqK K
   s E ρ dd w) | some _ => ∃ dd w (Img : IProp GF), srvStopRightG s E ρ dd Img (srvStopReqK K s E ρ dd w)` (weaker at
   `some L`: the image is any, nobody reads it; phase 1's alternative, taken in place of `srvStopLeft L ρ.rd γrn dd`
   because `srvStopLeft` needs the server package's `Assumptions` instance, which `specCanon`'s section does not have). T3 (A3) `specCanon`/`specCanonOffNone` take `(lent : Option (SrvLent
@@ -32770,8 +32770,17 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   lent⌝ ∗ memberBuiltLK … lent`; `serveStepC` takes `lent`; `wp_runC` takes `(wp_Start : ∀ lent, Pm lent →
   EtcdServer.Start.spec lent srvStopLeft)` and `hServe : ∀ γl lent, Pl γl → Pm lent → serveStepC K γl lent …`;
   `wp_Start_builtLK` takes `Start.spec lent IL` (any `IL`). T5 `Pm := fun _ => True` on `newServerR.law`, `newServerF.law`
-  and the restatement; `(· = none)` on `MemberDiskI.newServer.law` and `newServerImg.law`. No axiom reaches any of these
-  (`Serve_dist.wp_proof` is at the plain `memberUpL`, unchanged). Where `Pm := True` meets `wp_runC`, the linking theorem
-  takes the lent `Start` as a hypothesis (`∀ L, … → Start.spec (some L) srvStopLeft`) until its link (applyAll's crash
-  arms, `specSnapM (some L)` and `specBatch (some L)` at the store's `L.Rm`) is proved: `notes/hsc-laws.md`.
-- **Decision:** posted by the d4-hSC lead (#92, from the swap helper's phase 1); E OK (#92 7615765770).
+  and the restatement; `(· = none)` on `newServerImg.law`. `MemberDiskI.newServer.law` takes `Pm` as a parameter, and
+  `MemberDiskI.Laws.newServer` is `∃ Pm, newServer.law … Pm ∧ ∀ L lent, Pm lent → Start.spec (hG := ⟨G, atCtx L⟩) lent
+  srvStopLeft` (amended 2026-12-11, #92 7616046560: `(· = none)` there cannot be discharged from the component's
+  `Pm := True` laws): `I_slot_laws` gives it at `(· = none)` with `EtcdServer.wp_Start` (`Start.spec_atNone`), `I_comp_laws`
+  at `fun _ => True`; ThmA (`member_crash_boot_R`, `etcdBootCOff_R`), the boot-only results and `etcdBootCOff_viaSlot`
+  read the field and keep their statements. No axiom reaches any of these (`Serve_dist.wp_proof` is at the plain
+  `memberUpL`, unchanged). The component's laws take the lent `Start` as the **temporary** hypothesis `hStartL_tmp : ∀ L
+  Ls, Start.spec (hG := ⟨G, atCtx L⟩) (some Ls) srvStopLeft` (`I_comp_laws`, `I_comp_lawsPK`, `I_comp_lawsPK1`,
+  `I_comp_lawsPK2`, and `etcdBootCOff_comp`, the WIP component linking, which is not theorem A), to be discharged by
+  `wp_StartL` (`StartLentLinked.lean`, another helper; its link: applyAll's crash arms, `specSnapM (some L)` and
+  `specBatch (some L)` at the store's `L.Rm`): `notes/hsc-laws.md`. E's landing condition (7615999357): the swap lands
+  with `wp_StartL` or after it.
+- **Decision:** posted by the d4-hSC lead (#92, from the swap helper's phase 1); E OK (#92 7615765770); the `Laws.newServer`
+  amendment and `hStartL_tmp` disclosed and corrected by the lead (#92 7616046560).

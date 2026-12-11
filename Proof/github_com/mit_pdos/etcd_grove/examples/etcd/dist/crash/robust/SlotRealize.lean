@@ -708,7 +708,7 @@ theorem I_slot_newServer (c : ClusterNames) (d : Deployment) (boot : List LogEnt
       _root_.Perennial.EtcdGrove.bootstrap.firstK.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     (hCrashC : ∀ L : GooseLocalGS etcdDistGF, ∀ [MemStorReg etcdDistGF],
       bootstrap.specCrashContract (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) :
-    MemberDiskI.newServer.law (I_slotD c d boot i KeepB KeepBc) c d boot i := by
+    MemberDiskI.newServer.law (I_slotD c d boot i KeepB KeepBc) c d boot i (· = none) := by
   intro L γm ds cv lg hL h3 HEnvOff
   iintro #Hpk #Hzlg #Hcfg #Hdf #Hcfe Hcode
   simp only [I_slotD, I_slot]
@@ -756,8 +756,9 @@ theorem I_slot_laws (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (
   boot := I_slot_boot c d boot i KeepB KeepBc hok.1 hok.2.2 wp_MarshalBoot
   crash := I_slot_crash c d boot i KeepB KeepBc hcrash
   restCrash := I_slot_restCrash c d boot i KeepB KeepBc hcrash
-  newServer := I_slot_newServer c d boot i KeepB KeepBc hok.1 hok.2.1 Hd Hcls hok.2.2 Henv Hfips hb hNSF hNSC hBK
-    hCrashC
+  -- (#92 P10 swap T5) today's slot builds at the plain mode: `Start` at it is `EtcdServer.wp_Start`
+  newServer := ⟨(· = none), I_slot_newServer c d boot i KeepB KeepBc hok.1 hok.2.1 Hd Hcls hok.2.2 Henv Hfips hb hNSF
+    hNSC hBK hCrashC, fun _ => EtcdServer.Start.spec_atNone EtcdServer.wp_Start⟩
 
 end laws
 
