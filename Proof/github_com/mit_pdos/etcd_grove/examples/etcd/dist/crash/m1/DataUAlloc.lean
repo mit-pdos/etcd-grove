@@ -334,7 +334,7 @@ theorem dataAllocU_core (c : DataNU) (img : w64 → backend.Data → IProp GF) (
     iunfold preFinG; iexact Hpf
   · -- the spine: arm 3 (arms 1-2 hold the data directory's whole claim, which the spine's claim on `member` refutes)
     ihave Hidle : iprop(|={E}=> ∃ (js : Ino) (hs : NamesH), ⌜namesSettled js hs⌝ ∗
-        (∃ (jm : Ino) (hd hm : NamesH), ⌜namesSettled jd0 hd ∧ namesSettled jm hm⌝ ∗
+        (∃ (jm : Ino) (hd hm : NamesH), ⌜namesSettled jd0 hd ∧ namesSettled jm hm ∧ dataLeftNamesU jd0 jm hd hm⌝ ∗
           osSpineDur jd0 [go!"member"] jm ∗ osSpineDur jm [go!"snap"] js ∗
           osNames (L := atCtxD L) jd0 (.except [go!"member"]) (DFrac.own 1) hd ∗ touchLeft hd ∗
           osNames (L := atCtxD L) jm (.except [go!"snap"]) (DFrac.own 1) hm ∗ touchLeft hm) ∗
@@ -351,7 +351,7 @@ theorem dataAllocU_core (c : DataNU) (img : w64 → backend.Data → IProp GF) (
       iexists js, hs
       isplitr; · ipureintro; exact hjs.2
       iframe Hsp Hcall Hdbn Hdbi Hna Hcls
-    imod Hidle with ⟨%js, %hs, %hss, ⟨%jm, %hd, %hm, ⟨%hsdd, %hsmm⟩, #Hsdm, #Hsm, Hcd, Htd, Hcm, Htm⟩, #Hsp, Hcall, Hdbn,
+    imod Hidle with ⟨%js, %hs, %hss, ⟨%jm, %hd, %hm, ⟨%hsdd, %hsmm, %hln⟩, #Hsdm, #Hsm, Hcd, Htd, Hcm, Htm⟩, #Hsp, Hcall, Hdbn,
       Hdbi, Hna⟩
     icases osNames_halves js _ hs $$ Hdbn with ⟨Hdbn, Hdbn2⟩
     icases osNames_halves jd0 _ hd $$ Hcd with ⟨Hcd, Hcd2⟩
@@ -431,7 +431,7 @@ theorem dataAllocU_core (c : DataNU) (img : w64 → backend.Data → IProp GF) (
         iframe Htk0
         iunfold dataPin; iexact Hpin
       iexists jm, hd, hm
-      isplitr; · ipureintro; exact ⟨htad, htam⟩
+      isplitr; · ipureintro; exact ⟨htad, htam, hln⟩
       iframe Hsdm Hsm Hcd Hcm Hdr1
     ihave #HInv : dataStoreInvU c img g γd $$ []
     · iunfold dataStoreInvU

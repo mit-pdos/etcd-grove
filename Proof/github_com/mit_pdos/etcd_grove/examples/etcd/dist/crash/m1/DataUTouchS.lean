@@ -48,6 +48,24 @@ theorem touchAllU_step {j : Ino} {h h' : NamesH} (hok : touchOk j h h') (ha : to
     exact this
   · exact e
 
+/-- (OPEN2-1) **A probe step on the data directory keeps `dataLeftNamesU`** (`touchOk`: only `.touch` written). -/
+theorem dataLeftNamesU_stepD {jd jm : Ino} {hd hd' hm : NamesH} (hok : touchOk jd hd hd')
+    (hL : dataLeftNamesU jd jm hd hm) : dataLeftNamesU jd jm hd' hm := by
+  intro K
+  refine ⟨fun b hb => ?_, (hL K).2⟩
+  by_cases e : b = go!".touch"
+  · subst e; simp
+  · rw [(jsStep_val hok).1 K b e] at hb; exact (hL K).1 b hb
+
+/-- (OPEN2-1) **A probe step on the member directory keeps `dataLeftNamesU`**. -/
+theorem dataLeftNamesU_stepM {jd jm : Ino} {hd hm hm' : NamesH} (hok : touchOk jm hm hm')
+    (hL : dataLeftNamesU jd jm hd hm) : dataLeftNamesU jd jm hd hm' := by
+  intro K
+  refine ⟨(hL K).1, fun b hb => ?_⟩
+  by_cases e : b = go!".touch"
+  · subst e; simp
+  · rw [(jsStep_val hok).1 K b e] at hb; exact (hL K).2 b hb
+
 end pure
 
 section body
@@ -120,7 +138,7 @@ theorem dataLeftU_dLend (c : DataNU) (img : w64 → backend.Data → IProp GF) (
   icases ghostVar_agree g.γdr _ _ _ _ $$ Hdr Hx with %he
   obtain ⟨e1, e2, e3, e4, e5, e6⟩ := spineRowU_inj he
   subst e1 e2 e3 e4 e5 e6
-  obtain ⟨ta1, ta2⟩ := hta
+  obtain ⟨ta1, ta2, tln⟩ := hta
   isplitl [Hed]; · iexact Hed
   isplitl [Hx]; · iexact Hx
   isplit
@@ -130,7 +148,7 @@ theorem dataLeftU_dLend (c : DataNU) (img : w64 → backend.Data → IProp GF) (
     isplitr; · ipureintro; exact hp
     iexists jm', hd', hm'
     iframe HsM HsS Hed Hem Hdr
-    ipureintro; exact ⟨ta1, ta2⟩
+    ipureintro; exact ⟨ta1, ta2, tln⟩
   · iintro %h' %hok Hed Hx
     imod ghostVar_update_halves (spineRowU js' hs' jm' hm' jd' h') g.γdr _ _ $$ Hdr Hx with ⟨Hdr, Hx⟩
     imodintro
@@ -140,7 +158,7 @@ theorem dataLeftU_dLend (c : DataNU) (img : w64 → backend.Data → IProp GF) (
       isplitr; · ipureintro; exact hp
       iexists jm', h', hm'
       iframe HsM HsS Hed Hem Hdr
-      ipureintro; exact ⟨touchAllU_step hok ta1, ta2⟩
+      ipureintro; exact ⟨touchAllU_step hok ta1, ta2, dataLeftNamesU_stepD hok tln⟩
     · iexact Hx
 
 /-- **The spine body lends its half of `(jm, .except [snap])`** (one probe step of `TouchDirAll(cfg.MemberDir())`),
@@ -160,7 +178,7 @@ theorem dataLeftU_mLend (c : DataNU) (img : w64 → backend.Data → IProp GF) (
   icases ghostVar_agree g.γdr _ _ _ _ $$ Hdr Hx with %he
   obtain ⟨e1, e2, e3, e4, e5, e6⟩ := spineRowU_inj he
   subst e1 e2 e3 e4 e5 e6
-  obtain ⟨ta1, ta2⟩ := hta
+  obtain ⟨ta1, ta2, tln⟩ := hta
   isplitl [Hem]; · iexact Hem
   isplitl [Hx]; · iexact Hx
   isplit
@@ -170,7 +188,7 @@ theorem dataLeftU_mLend (c : DataNU) (img : w64 → backend.Data → IProp GF) (
     isplitr; · ipureintro; exact hp
     iexists jm', hd', hm'
     iframe HsM HsS Hed Hem Hdr
-    ipureintro; exact ⟨ta1, ta2⟩
+    ipureintro; exact ⟨ta1, ta2, tln⟩
   · iintro %h' %hok Hem Hx
     imod ghostVar_update_halves (spineRowU js' hs' jm' h' jd' hd') g.γdr _ _ $$ Hdr Hx with ⟨Hdr, Hx⟩
     imodintro
@@ -180,7 +198,7 @@ theorem dataLeftU_mLend (c : DataNU) (img : w64 → backend.Data → IProp GF) (
       isplitr; · ipureintro; exact hp
       iexists jm', hd', h'
       iframe HsM HsS Hed Hem Hdr
-      ipureintro; exact ⟨ta1, touchAllU_step hok ta2⟩
+      ipureintro; exact ⟨ta1, touchAllU_step hok ta2, dataLeftNamesU_stepM hok tln⟩
     · iexact Hx
 
 /-- **The spine body's data directory is a root** (read, the body kept): code's row state names `jd`. -/
