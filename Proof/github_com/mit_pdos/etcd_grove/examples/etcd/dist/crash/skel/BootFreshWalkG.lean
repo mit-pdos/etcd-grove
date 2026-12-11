@@ -122,7 +122,7 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
           snapAvailR γa 0) }} := by
   have hClus := bootstrapCluster.spec_fresh hC.hClus
   have hRaft := bootstrapRaft.spec_fresh hC.hRaft
-  wp_start as ⟨Htt, %Hpure, #Hzlg, -, -, #Hro, Hrauth, -, #Hnet, HLB, HIr, Hws, Hds, #Hmi, Hb⟩
+  wp_start as ⟨Htt, %Hpure, #Hzlg, #Hfg, %Hev, #Hro, Hrauth, #Htp, #Hnet, HLB, HIr, Hws, Hds, #Hmi, Hb⟩
   icases Hnet with ⟨%Hn, #Hnet⟩
   obtain ⟨Hcok, Hfresh, Hwb, Hdb⟩ := Hpure
   have Hnf : cfg.UnsafeNoFsync' = false := Hcok.2.2.2.2.2.2
@@ -335,11 +335,18 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
     wp_auto
     iapply HΦ; iframe Htt; ileft; ipureintro; exact He
   subst Hv
+  wp_pure_lc Hl1
+  wp_pure_lc Hl2
+  wp_pure_lc Hl3
   wp_auto
+  ihave Hlc3 : £ 3 $$ [Hl1 Hl2 Hl3]
+  · iapply (lc_split (n := 2) (m := 1)).2; iframe Hl3
+    iapply (lc_split (n := 1) (m := 1)).2; iframe
   -- `bootstrapBackend(cfg, false)`
-  wp_apply (bootstrapBackend_member K RH (W.walHandedU γw) RU cl id γw γd γc γt γa D cfg hBB hop hcert hMD d1 Lk Ir)
-    $$ [Hds Hb HLB HIr] as %bkl %berr Hbb
-  · iframe Hds Hb HLB HIr; try iframe #
+  wp_apply (bootstrapBackend_member K RH (W.walHandedU γw) RU cl id γw γd γc γt γa D cfg hBB hop hcert hMD d1 Lk Ir γ.cl)
+    $$ [Hds Hb HLB HIr Hlc3] as %bkl %berr Hbb
+  · iframe Hds Hb HLB HIr Hfg Htp Hlc3; try iframe #
+    ipureintro; exact ⟨Hcok, Hev⟩
   icases Hbb with (⟨%Hbe, Hds, Hbk, Hb⟩ | %Hne)
   rotate_left
   · -- the open's error (`Validate` at an existing backend, data D3): `bootstrap` returns it (`bootstrap.go:78-80`)
@@ -479,7 +486,7 @@ theorem bootstrap.specFresh_holds (R : ImgR GF) (L : GooseLocalGS GF)
   have hw := h.wh γw
   rw [← hw]
   letI : MemStorReg GF := ⟨γ.reg⟩
-  exact bootstrap.wp_freshWalk (hG := ⟨G, atCtx L⟩) (h.callees γ.reg) cfg U γ N Lk Ir R.K (RHf R L γp γs) (R.U L γw) R.cl R.id
+  exact bootstrap.wp_freshWalk (hG := ⟨G, atCtx L⟩) (h.callees γ.reg) cfg U γ N Lk Ir R.K (RHf R L γw γp γs) (R.U L γw) R.cl R.id
     γw γd γc γt γa d0 (R.FW L) (R.FD L) (h.ex cfg hcfg) (h.un cfg hcfg) (h.dis cfg hcfg) (h.cr cfg hcfg) (h.rm cfg hcfg)
     (h.bb cfg hcfg) (h.sn cfg hcfg) (h.td cfg hcfg) (h.tm cfg hcfg) (h.fin cfg hcfg) h.close (h.snapIs cfg hcfg) h.em h.di h.op h.cert h.cmk h.mW h.mD
     Hidr Hune HU Hfips HiOk Hvs Hlog Hwd
