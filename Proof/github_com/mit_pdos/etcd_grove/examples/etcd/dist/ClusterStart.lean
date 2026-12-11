@@ -85,7 +85,7 @@ names `c.au`, and the auth mode `on` (off by default: the start of an auth-off c
 `memberUp`; #50 F7 S2: `on = true` for an auth-on cluster). At `lsNone`/`auNone` and auth off it is
 `DistView.ofKV c.γk`. -/
 def ClusterNames.view [GooseExts] (c : ClusterNames) (on : Bool := false) : DistView :=
-  ⟨c.γk, c.ls, on, c.au⟩
+  ⟨c.γk, c.ls, on, c.au, fun _ _ => 0, fun _ _ => 0⟩
 
 /-- **The start's names are distinct per member** (over all of `w64`): what the lease contracts and the proposed
 `Serve_dist`'s guarded premise need of `Γ.ls` and `Γ.au`. -/
@@ -227,8 +227,8 @@ theorem memberSlices_of (ms : List ClusterMember) (ps : List w64) (ctxs : List (
 /-- **`etcdClusterStart`: the start of a `k`-member cluster over the global ghost state** (see the file
 header): for the members `ms` (their ids in `bootstrap`'s peers `ps` up to order), from the protocol
 registry and every member's peer and client addresses unset, the cluster's names `c` (`clusterAllocN`'s
-post, `ClusterOk`), each member's share, the client machines' share, and, in the lease mode `none`, the
-client's `etcdKV`. No heap, no axiom of its own: `clusterAllocN` (proved), `S5Draft.http_addr_set` (a
+post, `ClusterOk`), each member's share, the client machines' share, and the client's `etcdKV` (#90, step 3:
+in every lease mode). No heap, no axiom of its own: `clusterAllocN` (proved), `S5Draft.http_addr_set` (a
 hypothesis, `S5`), `etcdAddr_set` (proved over grpc's `grpc_addr_set`; the table `etcdSvc` its axiom). -/
 theorem etcdClusterStart (S5 : S5Draft GF) (ms : List ClusterMember) (ps : List w64)
     (hperm : ps.Perm (ms.map (·.id))) (hne : ms ≠ [])
@@ -240,8 +240,7 @@ theorem etcdClusterStart (S5 : S5Draft GF) (ms : List ClusterMember) (ps : List 
       ∃ c : ClusterNames, ⌜ClusterOk c ps boot lm cret (ms.map (·.id))⌝ ∗
         ([∗list] m ∈ ms, memberStartShare S5 c ms ps ctxs (LogEntry.toEntries boot 0) m) ∗
         clientStartShare c ms ∗
-        (if decide (lm ≠ .none) then iprop(True) else
-          etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0)))) := by
+        etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0))) := by
   obtain ⟨m0, ms', rfl⟩ : ∃ m0 ms', ms = m0 :: ms' := by
     cases ms with
     | nil => exact absurd rfl hne

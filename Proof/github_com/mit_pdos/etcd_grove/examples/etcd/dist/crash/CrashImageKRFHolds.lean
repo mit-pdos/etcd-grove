@@ -186,7 +186,9 @@ theorem bkImg_pure (γ : SrvRaft) (ρ : ReqNames) (i : w64) (A : List EntryModel
       (imageRestAt ρ.rd.kv γ.boot i (ρ.rd.raft.pre ++ A) D ∨
         (i = W64 0 ∧ D.lookup go!"alarm" = none ∧
           imageRestAt ρ.rd.kv γ.boot i (ρ.rd.raft.pre ++ A) (D.insert go!"alarm" ∅))) ∧
-      imageStOk (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A) ∧ bkTermRow A D⌝ := by
+      imageStOk (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A) ∧
+      claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+        go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρ.rd.kv (ρ.rd.raft.pre ++ A) ∧ bkTermRow A D⌝ := by
   unfold bkImg
   iintro ⟨-, %h, -, -, -⟩
   ipureintro; exact h

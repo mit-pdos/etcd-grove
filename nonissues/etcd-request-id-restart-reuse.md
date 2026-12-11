@@ -25,6 +25,12 @@ previous run still unapplied. Same mechanism as
 [`etcd-request-id-member-prefix`](etcd-request-id-member-prefix.md), across one member's runs
 instead of two members.
 
+**Lease ids (2026-12-08, #90).** `LeaseGrant` takes its id from the same generator
+(`s.reqIDGen.Next() & (1<<63 - 1)`), so the same clock step back would let a restarted member grant a
+lease id it granted before, possibly one already revoked. The lease proof relies on the opposite (at
+the revocable mode a lease id is granted once, `kvGrantIds`; ledger 2026-12-08, "the client's promise
+vocabulary is the KV level's, per id"), from the same assumption of the trusted issue record.
+
 ## Proof
 
 no: the top-level adequacy proof needs no fix on the goosed fork for it; the ids' freshness across a member's runs is the assumption of the trusted model of

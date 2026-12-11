@@ -48,8 +48,10 @@ theorem proto.UnmarshalWalRecord.wp_proof
     icases Hr with ⟨%e, %Herr, -⟩
     iright
     ipureintro
-    refine ⟨by rw [Herr]; simp [interface.mkOk], recDecodeC_none_uFail bs ?_ hc⟩
-    have := Hlen.1; word
+    refine ⟨by rw [Herr]; simp [interface.mkOk], recDecodeC_none_uFail bs ?_ hc, ?_⟩
+    · have := Hlen.1; word
+    · show recDecode bs = none
+      unfold recDecode; rw [recDecodeRaw_eq, hc]; rfl
   | some c =>
     icases Hr with ⟨%Herr, Hm⟩
     ileft

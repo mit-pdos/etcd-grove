@@ -11,7 +11,8 @@ library's names `ρ` and every machine's share (`startShares d boot ρ i`, in th
 In order (§27.2): the cluster (`clusterStartDC` at `lmOf d` and `cretOf d`), the persistent client facts
 (`membersAt`, every member's `leaseMember`, `leaseMembers_of`; the cluster's KV invariant, `kvInv_of_clusterFacts`),
 then by the deployment's class (`class_authOff`):
-- E, Ls: the lease workloads' shares only (`lease_arm`); the KV half dropped;
+- E, Ls: the lease workloads' shares only (`lease_arm`); (#90) in Ls the KV half in the clients' invariant
+  (`kvHalfInv`), the granting workloads' lease right;
 - S, kv: M1's `kv_start` over `kvSys_boot` (the store `kvRG kvAll (kvSys γk) kvEop` at the boot state); the client
   machines' `kvNodePre kvAll`;
 - S, watch: `watch_start` (the KV half whole, `σ₀.changes = [[]]` at the boot state, `bootSt_facts`; the
@@ -348,33 +349,39 @@ theorem leaseMembers_of (d : Deployment) (Hd : d.WellFormed) (c : ClusterNames) 
   · iexact Hs
 
 /-- **A lease workload's share** (kinds 7-9), from every member's `leaseMember` at a view with the lease mode its
-kind needs, injective lessor names and auth off. -/
+kind needs, injective lessor names and auth off, and (#90, ledger 2026-12-08) for a granting kind (8, 9) the client's
+lease right at the view's KV names. -/
 theorem lease_arm [ρ : RemoteGS] {w : Workload} {eps ns : List GoString} (Γ : DistView)
     (hk : w.kind = W64 7 ∨ w.kind = W64 8 ∨ w.kind = W64 9)
     (h8 : w.kind = W64 8 → Γ.kv.lm = .mono) (h9 : w.kind = W64 9 → Γ.kv.lm = .revocable)
     (hinj : ∀ a b : w64, Γ.ls a = Γ.ls b → a = b) (hauth : Γ.auth = false) :
-    ([∗list] a ∈ eps, leaseMember (Gg := Gg) Γ a) ⊢ wlShare (Gg := Gg) w eps ns := by
+    ([∗list] a ∈ eps, leaseMember (Gg := Gg) Γ a) ∗
+      □ (⌜w.kind = W64 8 ∨ w.kind = W64 9⌝ → kvLeaseRight Γ.kv) ⊢ wlShare (Gg := Gg) w eps ns := by
   rcases hk with h | h | h
   · rw [wlShare_leaseRead h]
     unfold leaseShare
-    iintro #H
+    iintro ⟨#H, -⟩
     iexists Γ
     isplitr
     · ipureintro; exact ⟨hauth, trivial⟩
     · iexact H
   · rw [wlShare_leaseCatchup h]
-    unfold leaseShare
-    iintro #H
+    unfold leaseGrantShare
+    iintro ⟨#H, #HR⟩
     iexists Γ
     isplitr
     · ipureintro; exact ⟨hauth, h8 h, hinj⟩
+    isplitr
+    · iapply HR; ipureintro; exact Or.inl h
     · iexact H
   · rw [wlShare_leaseExpiry h]
-    unfold leaseShare
-    iintro #H
+    unfold leaseGrantShare
+    iintro ⟨#H, #HR⟩
     iexists Γ
     isplitr
     · ipureintro; exact ⟨hauth, h9 h, hinj⟩
+    isplitr
+    · iapply HR; ipureintro; exact Or.inr h
     · iexact H
 
 theorem budUnits_one [ρ : RemoteGS] (a : GoString) : budUnits (Gg := Gg) a 1 ⊢ budUnit (Gg := Gg) a := by
@@ -617,8 +624,7 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
     (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty) (c : ClusterNames)
     (Hc : c.γk.log0 = [[], []] ∧ c.γk.lm = lmOf d ∧ c.γk.cret = cretOf d ∧ c.NamesInj) :
     ⊢ regCtx (Gg := Gg) -∗ clusterFactsOf (GF := GF) c false -∗
-      (if decide (lmOf d ≠ .none) then iprop(True) else
-        etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0)))) -∗
+      etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0))) -∗
       clientSvcFacts (cmsD d) (c.view false) -∗
       ([∗list] id ∈ d.ids, lease.lessorSlot (GF := GF) (c.ls id)) -∗
       ([∗list] a ∈ d.nodes.flatten, addrUnset (Gg := Gg) a) ={⊤}=∗
@@ -649,7 +655,8 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
   -- the lease workloads' arm, in every class
   have hlease : ∀ [ρ : RemoteGS] (j : Nat) (w : Workload), d.workloads[j]? = some w →
       (w.kind = W64 7 ∨ w.kind = W64 8 ∨ w.kind = W64 9) →
-      ([∗list] a ∈ eps, leaseMember (Gg := Gg) c.view a) ⊢
+      ([∗list] a ∈ eps, leaseMember (Gg := Gg) c.view a) ∗
+        □ (⌜w.kind = W64 8 ∨ w.kind = W64 9⌝ → kvLeaseRight c.view.kv) ⊢
         startShares (Gg := Gg) d boot (d.members.length + j) := by
     intro ρ j w hj hk
     obtain ⟨ns, -, he⟩ := startShares_orch' (Gg := Gg) Hd (boot := boot) hj
@@ -658,6 +665,18 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
       (fun h8 => by show c.γk.lm = _; rw [hlm]; exact lmOf_catchup Hd ⟨w, List.mem_of_getElem? hj, h8⟩)
       (fun h9 => by show c.γk.lm = _; rw [hlm]; exact lmOf_expiry ⟨w, List.mem_of_getElem? hj, h9⟩)
       hinj.1 rfl
+  -- a lease read's (kind 7) share needs no lease right
+  have hlease7 : ∀ [ρ : RemoteGS] (j : Nat) (w : Workload), d.workloads[j]? = some w → w.kind = W64 7 →
+      ([∗list] a ∈ eps, leaseMember (Gg := Gg) c.view a) ⊢
+        startShares (Gg := Gg) d boot (d.members.length + j) := by
+    intro ρ j w hj hk
+    refine .trans ?_ (hlease j w hj (Or.inl hk))
+    iintro #H
+    isplitl []
+    · iexact H
+    · imodintro
+      iintro %h
+      rcases h with h | h <;> (rw [hk] at h; exact absurd h (by decide))
   rcases class_authOff Hd ha with ⟨hw0, hn0⟩ | ⟨-, hls, hn0⟩ |
       ⟨j, s, ns, hj, hns, hsk, hoth, hnoth, hsb, hlmn⟩ | ⟨-, hpk, hn0, hlmn⟩
   · -- E: the members only
@@ -668,25 +687,43 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
     isplitl []
     · iapply BigSepL.bigSepL_nil.2; iempintro
     · iapply BigSepL.bigSepL_nil.2; iempintro
-  · -- Ls: the lease workloads
+  · -- Ls: the lease workloads; (#90, ledger 2026-12-08) the client's KV half in the clients' invariant, whose
+    -- updates are the granting workloads' lease right
     have hnl : d.nodeList = [] := nodeList_nil hn0
+    imod (kvHalfInv_allocG c.γk _ ⊤) $$ Hetcd with #Hci
+    ihave #HKR : kvLeaseRight c.view.kv $$ []
+    · rw [show c.view.kv = c.γk from rfl]
+      iapply kvLeaseRight_of_inv; iexact Hci
+    have hleaseR : ∀ (k : Nat) (x : Workload), d.workloads[k]? = some x →
+        iprop(([∗list] a ∈ eps, leaseMember (Gg := Gg) c.view a) ∗ kvLeaseRight c.view.kv) ⊢
+          startShares (Gg := Gg) (ρ := ρ0) d boot (d.members.length + k) := by
+      intro k x hx
+      refine .trans ?_ (hlease (ρ := ρ0) k x hx (hls x (List.mem_of_getElem? hx)))
+      iintro ⟨#H, #HR⟩
+      isplitl []
+      · iexact H
+      · imodintro
+        iintro -
+        iexact HR
     imodintro
     iexists ρ0
     rw [hnl]
     isplitl []
     · iapply (distribute (·.kind) (fun _ => iprop(True))
-        (iprop([∗list] a ∈ eps, leaseMember (Gg := Gg) c.view a)) d.workloads [] _ List.nodup_nil hknd
+        (iprop(([∗list] a ∈ eps, leaseMember (Gg := Gg) c.view a) ∗ kvLeaseRight c.view.kv)) d.workloads [] _
+        List.nodup_nil hknd
         (fun k x _ hx => absurd hx (by simp))
-        (fun k x hx _ => hlease (ρ := ρ0) k x hx (hls x (List.mem_of_getElem? hx))))
+        (fun k x hx _ => hleaseR k x hx))
       isplitl []
-      · iexact Hlm
+      · isplitl []
+        · iexact Hlm
+        · iexact HKR
       · iapply BigSepL.bigSepL_nil.2; iempintro
     · iapply BigSepL.bigSepL_nil.2; iempintro
   · -- S: the sole writer `s` at `j`, the others `leaseRead`s
     have hflat : d.nodes.flatten = ns := cls_flatten_single d.nodes j ns hns hnoth
     have hnsnd : ns.Nodup := hflat ▸ hfnd
     rw [hflat]
-    isimp only [hlmn, ne_eq, not_true_eq_false, decide_false, Bool.false_eq_true, ↓reduceIte] at Hetcd
     have hsj : ∀ (k : Nat) (x : Workload), d.workloads[k]? = some x → x.kind = s.kind → k = j ∧ x = s := by
       intro k x hx hk
       by_cases hkj : k = j
@@ -715,7 +752,7 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
         rw [hj] at hx
         cases hx
         exact hk (List.mem_singleton.2 rfl)
-      exact hlease k x hx (Or.inl (hoth k x hx hkj))
+      exact hlease7 k x hx (hoth k x hx hkj)
     rcases hsk with hk0 | hk12
     · -- kv: M1's start of the store
       ihave Hsys := kvSys_boot (Gg := Gg) kvAll c.γk hlog (distPs d) _ hbl $$ Hetcd
@@ -828,7 +865,6 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
           · iexact Hmem
           · iexact Ha
   · -- P: putget, durable and compact share the KV
-    isimp only [hlmn, ne_eq, not_true_eq_false, decide_false, Bool.false_eq_true, ↓reduceIte] at Hetcd
     have hps := pfx_start (Gg := Gg) (ρ := ρ0) c.view _ hkvs hch (by omega) ⟨c.γ, [], W64 0⟩ rfl eps
     rw [show c.view.kv = c.γk from rfl] at hps
     imod hps $$ Hmem Hkvi Hetcd
@@ -856,7 +892,7 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
       rcases hpk x (List.mem_of_getElem? hx) with h | h | h | h
       · exact absurd (by rw [h]; decide) hk
       · exact absurd (by rw [h]; decide) hk
-      · exact hlease (ρ := ρ0) k x hx (Or.inl h)
+      · exact hlease7 (ρ := ρ0) k x hx h
       · exact absurd (by rw [h]; decide) hk
     imodintro
     iexists ρ0

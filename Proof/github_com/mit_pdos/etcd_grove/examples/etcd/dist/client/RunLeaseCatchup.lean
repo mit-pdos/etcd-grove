@@ -60,7 +60,7 @@ theorem RunLeaseCatchup.wp_proof
     (wp_Close : EtcdGrove.Client.Close.spec (GF := GF) (hG := hG)) :
     RunLeaseCatchup.spec (GF := GF) (hG := hG) := by
   intro π Γ eps addrs ready hV Htb hAs hauth hlm hinj hne
-  wp_start as ⟨Hlt, #Heps, #Hms, Hready⟩
+  wp_start as ⟨Hlt, #Heps, #Hms, #HKR, Hready⟩
   ihave %Hlen := ownSlice_len $$ Heps
   have hpos : 0 < addrs.length := List.length_pos_iff.2 hne
   ihave #Ptime : isPkgInit (PROP := IProp GF) pkg_id.time $$ []

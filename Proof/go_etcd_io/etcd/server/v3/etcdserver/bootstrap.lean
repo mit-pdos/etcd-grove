@@ -201,9 +201,12 @@ theorem bootstrap.wp_proof
   wp_apply (hExist cfg) $$ [Hwa] as Hwp
   · iframe #; iunfold bootFs.walPart; iframe Hwa; ipureintro; exact Hwd
   -- `bootstrapBackend(cfg, false)`
-  wp_apply (bootstrapBackend.spec_fresh hBack hExF cfg N γ.cl Lk Ir Hlen Hcok Hwb Hdb) $$ [Hfg Hvoff Hff HLB HIr]
+  ihave HQt : iprop(∀ γB : backend.BNames, (iprop(True) : IProp GF)) $$ []
+  · iintro %_; itrivial
+  wp_apply (bootstrapBackend.spec_fresh hBack hExF cfg N γ.cl Lk Ir (fun _ _ => iprop(True)) Hlen Hcok Hwb Hdb
+      bootQMono_true) $$ [Hfg Hvoff Hff HLB HIr HQt]
     as %bkl %berr ⟨%Hberr, %bk, %γA, %cil, %d, %D, Hbk, %Hbk0, Hrows, Hnew, Hwbt⟩
-  · iframe Hfg Hvoff Hff Htp HLB HIr; iframe #
+  · iframe Hfg Hvoff Hff Htp HLB HIr HQt; iframe #
   subst Hberr
   wp_auto
   iunfold bootBackendRows at Hrows
@@ -220,6 +223,7 @@ theorem bootstrap.wp_proof
       | ok ci => exact ⟨ci, rfl⟩
     wp_auto
     iunfold bootBackendNew at Hnew
+    icases Hnew with ⟨Hnew, -⟩
     iunfold backend.newPostK at Hnew
     iunfold backend.newPostKM at Hnew
     icases Hnew with ⟨#HB, #HSC, Hleft, -⟩
@@ -244,6 +248,7 @@ theorem bootstrap.wp_proof
   -- `cluster.Finalize(cfg, s)`
   obtain ⟨hstob, hbwlg, hhw, hst, hents, hsnap, hmeta⟩ := Hsto
   iunfold bootBackendNew at Hnew
+  icases Hnew with ⟨Hnew, Hck⟩
   ihave Hbk : (sto.backend' ↦ bk : IProp GF) $$ [Hbk]
   · rw [hstob]; iexact Hbk
   wp_apply (hFin cfg U c sl bc sto bk bw d (fun _ => mvcc.api.mvccW d.gx)
@@ -330,9 +335,11 @@ theorem bootstrap.wp_proof
   · iunfold bootBackendRows
     iframe Hthr Happ Hown Hrt HmetaB Hlate Hpath HisCI HbtEnd Hcons Hbh HmetaSnap HhkAt Hbfile
     ipureintro; exact ⟨Hci, HγB, Hbe⟩
-  isplitl [Hnew]
+  isplitl [Hnew Hck]
   · iunfold bootBackendNew
-    iexact Hnew
+    iframe Hnew
+    rw [claimOfP_congr (bootGo.withMemBkts_dget_meta _ _)]
+    iexact Hck
   -- (AR-10 graceful rows, 2026-12-03) the data and member directories (`bootstrapSnapshot`'s, of
   -- `bootFs.touchMember.law`'s data directory's leftover)
   iexact HrDirs

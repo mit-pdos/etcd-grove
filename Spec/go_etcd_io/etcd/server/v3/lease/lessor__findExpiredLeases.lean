@@ -32,12 +32,12 @@ abbrev lease.lessor.findExpiredLeases.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗
       lF go!"leaseMap" lp ↦{dm} lm ∗ lm ↦${dm} M ∗ lF go!"leaseExpiredNotifier" lp ↦{dn} np ∗
       notifierAt np 1 ∗ lF go!"expiredLeaseRetryInterval" lp ↦□ ri ∗
-      ([∗map] _id ↦ l ∈ M, isLeaseObj γl l) ∗ ([∗map] id ↦ l ∈ M, leaseMeta id l q) ∗
+      ([∗map] _id ↦ l ∈ M, isLeaseObj γl l) ∗ ([∗map] id ↦ l ∈ M, leaseMeta γl id l q) ∗
       levelTok leaseLvl ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ }}
     (App (Val (lp @!! go.GoType.PointerType lessor.ty @!! go!"findExpiredLeases")) (Val #limit))
   {{ (s : GoSlice), RET #s;
       lF go!"leaseMap" lp ↦{dm} lm ∗ lm ↦${dm} M ∗ lF go!"leaseExpiredNotifier" lp ↦{dn} np ∗
-      notifierAt np 1 ∗ ([∗map] id ↦ l ∈ M, leaseMeta id l q) ∗ levelTok leaseLvl ∗
+      notifierAt np 1 ∗ ([∗map] id ↦ l ∈ M, leaseMeta γl id l q) ∗ levelTok leaseLvl ∗
       ∃ ps : List Loc, s ↦* ps ∗ ownSliceCap Loc s (DFrac.own 1) ∗
         ⌜(ps ≠ [] → ¬ leasesNoExpiry) ∧ ∀ p ∈ ps, ∃ id, M.lookup id = some p⌝ }}
 

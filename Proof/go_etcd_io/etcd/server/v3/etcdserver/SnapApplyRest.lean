@@ -60,10 +60,10 @@ theorem snap_srvRest {γL : GName} (E : apply.AEnv GF) (γ' : ApplyNames) (TM' :
       alarmBeOn al d'.be ∗ authBeOn ast d'.be ∗ clusterBeOn cl d'.be ∗ lease.lessorBeOn lp d'.be ∗
       apply.ltHalf E (srvIds E (appliedTableM γr A').ids) ∗ srvGrantIf E ∗
       srvReqsIf E (appliedTableM γr A') ∗ srvEver E A' ⊢
-    srvRestM (snapE E γ' TM' ci d' g γB al ast lp cl d'.be γL) γr A' := by
+    srvRestMB (snapE E γ' TM' ci d' g γB al ast lp cl d'.be γL) γr A' := by
   subst hγB
   iintro ⟨H0, H1, H2, H3, H4, H5, H6, HLt, #HG, #HQ, HU⟩
-  iapply srvRestM_close
+  iapply srvRestMB_close
   iexists f
   isplitr
   · ipureintro; exact hf

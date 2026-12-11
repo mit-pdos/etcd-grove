@@ -392,9 +392,10 @@ theorem newPost_pool (hT : threadBound GF ≤ rdPoolN) (E : CoPset)
 auth store's realization does, with the auth buckets' reader slots). -/
 theorem newPostK_pool (hT : threadBound GF ≤ rdPoolN) (E : CoPset)
     (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) (b : Loc) (D : Data) :
-    newPostK γ P W Pk K b D ⊢ |={E}=> newPostKP γ P W Pk K b D ∗ rbClaimToks γ P (fun _ => True) := by
+    newPostK γ P W Pk K b D ⊢ |={E}=> newPostKP γ P W Pk K b D ∗ rbClaimToks γ P (fun _ => True) ∗
+      okCl γ P D := by
   unfold newPostK newPostKM newPostKP
-  iintro ⟨Hb, Hs, Hk, Hv, Hh, Hr, Hrd, Hdl, Hfk, Hsr, Htok⟩
+  iintro ⟨Hb, Hs, Hk, Hv, Hh, Hr, Hrd, Hdl, Hfk, Hsr, Htok, Hok⟩
   imod rdToks_pool hT E γ P b $$ Hrd with ⟨Hp, Ha, Hst⟩
   imodintro
   iframe
@@ -420,9 +421,9 @@ thread's meta reader's slot of a backend it opens. -/
 theorem newPostK_poolM (hT : threadBound GF ≤ rdPoolN) (E : CoPset)
     (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) (b : Loc) (D : Data) :
     newPostK γ P W Pk K b D ⊢ |={E}=> newPostKP γ P W Pk K b D ∗ rbClaimToks γ P (fun _ => True) ∗
-      rdTok γ P b := by
+      rdTok γ P b ∗ okCl γ P D := by
   unfold newPostK newPostKM newPostKP
-  iintro ⟨Hb, Hs, Hk, Hv, Hh, Hr, Hrd, Hdl, Hfk, Hsr, Htok⟩
+  iintro ⟨Hb, Hs, Hk, Hv, Hh, Hr, Hrd, Hdl, Hfk, Hsr, Htok, Hok⟩
   imod rdToks_poolM hT E γ P b $$ Hrd with ⟨Hp, Ha, Hst, H1⟩
   imodintro
   iframe

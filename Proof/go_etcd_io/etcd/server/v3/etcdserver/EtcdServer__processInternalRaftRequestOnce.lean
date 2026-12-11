@@ -361,12 +361,12 @@ local macro "piro_tail" : tactic => `(tactic| (
           · -- (no-mode N3 m5a) at the auth setting `false`: the one result `resultΨOn`, the model's log `kvModel`
             rw [resultΨM_true]
             iunfold resultΨOn at Hres
-            icases Hres with ⟨%ar, %lb, %st, %ltw, %Hx, HTr, Hri, #HeW⟩
+            icases Hres with ⟨%ar, %lb, %st, %ltw, %cl, %Hx, HTr, Hri, #HeW⟩
             subst Hx
             wp_auto_lc 3
             iunfold entryWitOn at HeW
             icases HeW with ⟨%Lw, %mw, %ew, %idw, %γw, #HLw, #Hclw, %Hew, #HpA⟩
-            obtain ⟨hlk, het, hdecw, hidw, hlbw⟩ := Hew
+            obtain ⟨hlk, het, hdecw, hidw, hlbw, hclw⟩ := Hew
             have hidd : idw = id := by rw [Hidrq] at hidw; cases hidw; rfl
             subst hidd
             ihave %Hdd := idClaimAny_agree ρ.ids idw ew.data bs γw γf $$ Hclw Hclaim
@@ -406,9 +406,8 @@ local macro "piro_tail" : tactic => `(tactic| (
             iframe Hr1 Hr2 Hr3 Hr4 Hr5 Hg Hv
             isplitr
             · ipureintro
-              refine ⟨Hst.1, Hst.2.1, Hst.2.2.2.1, ?_⟩
-              show (kvRaftOfOn ρ.kv.c0 ρ.kv.ch0 (srvAuthSt0, ρ.kv.log0, []) (Lw.take mw)).2.1 = _
-              rw [hlbw, Hst.2.2.1]
+              refine ⟨by rw [hclw]; exact Hst.1, Hst.2.1, Hst.2.2.2.1, st, ltw, ?_, by rw [Hst.2.2.1]; exact Hst.2.2.2.2⟩
+              rw [Hst.2.2.1]; exact hlbw
             isplitr
             · ipureintro; exact Hao
             simp only [adminTieM, authnArM]
@@ -421,12 +420,12 @@ local macro "piro_tail" : tactic => `(tactic| (
           · -- the mode on: `resultΨOn`, the mode-`on` model and the auth layer's verdict
             rw [resultΨM_true]
             iunfold resultΨOn at Hres
-            icases Hres with ⟨%ar, %lb, %st, %ltw, %Hx, HTr, Hri, #HeW⟩
+            icases Hres with ⟨%ar, %lb, %st, %ltw, %cl, %Hx, HTr, Hri, #HeW⟩
             subst Hx
             wp_auto_lc 3
             iunfold entryWitOn at HeW
             icases HeW with ⟨%Lw, %mw, %ew, %idw, %γw, #HLw, #Hclw, %Hew, #HpA⟩
-            obtain ⟨hlk, het, hdecw, hidw, hlbw⟩ := Hew
+            obtain ⟨hlk, het, hdecw, hidw, hlbw, hclw⟩ := Hew
             have hidd : idw = id := by rw [Hidrq] at hidw; cases hidw; rfl
             subst hidd
             ihave %Hdd := idClaimAny_agree ρ.ids idw ew.data bs γw γf $$ Hclw Hclaim
@@ -465,7 +464,7 @@ local macro "piro_tail" : tactic => `(tactic| (
               · rw [htk]; iapply srvRLogLb_mono ρ.raft _ _ (List.take_prefix _ _) $$ HLw
               isplitr
               · ipureintro; exact ⟨het, by rw [Hdd]; exact Hbsne (by simp [apply.withHeader]), hdecw⟩
-              rw [htk]; iexact HpA
+              rw [htk, ← kvAuth_unmasked]; unfold kvAuth; iexact HpA
             iunfold resultIsWOn at Hri
             icases Hri with ⟨%Hnn, %y, %y', %out, %Hst, %Hao, Hr1, Hr2, Hr3, Hr4, Hr5, #Hr6, Hr7, #Hr8, %Hr9, Hg, Hv⟩
             iunfold resPostM
@@ -475,7 +474,7 @@ local macro "piro_tail" : tactic => `(tactic| (
             iframe Hr1 Hr2 Hr3 Hr4 Hr5 Hg Hv
             isplitr
             · ipureintro
-              refine ⟨Hst.1, Hst.2.1, Hst.2.2.2.1, st, ltw, ?_, by rw [Hst.2.2.1]; exact Hst.2.2.2.2⟩
+              refine ⟨by rw [hclw]; exact Hst.1, Hst.2.1, Hst.2.2.2.1, st, ltw, ?_, by rw [Hst.2.2.1]; exact Hst.2.2.2.2⟩
               rw [Hst.2.2.1]; exact hlbw
             isplitr
             · ipureintro; exact Hao
@@ -638,7 +637,7 @@ theorem EtcdServer.processInternalRaftRequestOnce.wp_proof
     (try wp_auto)
     ihave #Hirr' := Hirr
     iunfold irrNoHdrIs at Hirr'
-    icases Hirr' with ⟨⟨%Hpn, #HID, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%la, #Hla, Hla'⟩, -⟩, -⟩
+    icases Hirr' with ⟨⟨%Hpn, #HID, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%la, #Hla, Hla'⟩, -⟩, -⟩
     ihave %Hlan := apply.optReqIs_nil la rq.authenticate _ apply.authenticateIs_nn $$ Hla'
     -- `if r.Authenticate == nil { authInfo, err := s.AuthInfoFromCtx(ctx); if err != nil { return
     -- nil, err }; .. }`, joined (`wp_join`): falling through with the header set (`Hhv`), or

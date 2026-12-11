@@ -284,7 +284,7 @@ def srvBuiltRC (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI �
     "Hctx" ∷ (∃ c : GoInterface, srvCtxAddr s ↦ c) ∗
     "Hcancel" ∷ (∃ c : GoFunc, srvCancelAddr s ↦ c) ∗
     "Hread" ∷ (∃ r : Loc, srvReadAddr s ↦ r) ∗
-    "Hlc" ∷ (∃ n : Loc, srvLeaderChangedAddr s ↦ n) ∗
+    "Hlc" ∷ ((∃ n : Loc, srvLeaderChangedAddr s ↦ n) ∗ srvLeaseStartOwn s) ∗
     "Hsc" ∷ (∃ n : w64, srvSnapCountAddr s ↦ n) ∗
     -- (auth-lease S4, 2026-11-16, L1 option 1) in the cluster's no-snapshot mode at least the
     -- receipts' bound (`isServerApplyAll`'s, `compactRaftLog` at index `1`)
@@ -670,6 +670,29 @@ theorem isServerBuiltC_mid (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc)
     iunfold srvBuiltRC
     iframe % # ∗
   ipureintro; exact hm
+
+/-- (lease timing S5 stage B, 2026-12-07) The server's `lead` field's invariant (`srvFieldsBuilt`'s), from the
+construction premise: what `Start`'s `leasePrimaryLoop` reads. -/
+theorem isServerBuiltC_lead (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc)
+    (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF)
+    (γn : RNNames GF) (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
+    (LW : IProp GF := rnWalTokL γn (srvRAddr s)) :
+    isServerBuiltC (GF := GF) C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW ⊢
+      isServerBuiltC C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW ∗ srvLeadInv s := by
+  iintro H
+  iunfold isServerBuiltC at H
+  icases H with ⟨H, Hskeep⟩
+  iunfold srvBuiltRC at H
+  iNamed H
+  ihave #Hfb' := Hfb
+  icases Hfb' with ⟨%v, Hfb'⟩
+  iunfold srvFieldsBuilt at Hfb'
+  icases Hfb' with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hli, -⟩
+  iframe Hli
+  iunfold isServerBuiltC
+  iframe Hskeep
+  iunfold srvBuiltRC
+  iframe % # ∗
 
 /-- (#85 h36, 2026-12-05) The server's `ClusterVersion()` contract with its cluster's `Version()`'s
 (`clusterVersionOk`, persistent), from the construction premise: what the started member keeps

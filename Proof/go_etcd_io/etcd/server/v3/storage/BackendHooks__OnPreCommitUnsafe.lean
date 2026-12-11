@@ -87,7 +87,7 @@ theorem storage.BackendHooks.OnPreCommitUnsafe.wp_proof
         $$ [$Hb $Ht $Hl $Hbk $Hkey $Hval] as ⟨Hl, -, -, -⟩
       · iframe #
         rw [fkPut_eq γ _ _ (by decide)]
-        simp only [hkPut, hhk, rbPut, hP.2.2.2.2, Bool.false_eq_true, ↓reduceIte]
+        simp only [hkPut, hkPutH, BParams.ok_of_hk hhk, hhk, rbPut, hP.2.2.2.2, Bool.false_eq_true, ↓reduceIte]
         itrivial
       iapply HΦ'
       iexists (st1.put mvcc.metaBI schema.confStateKeyBytes vb false)

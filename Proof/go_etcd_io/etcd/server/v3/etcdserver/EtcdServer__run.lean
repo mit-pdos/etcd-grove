@@ -17,6 +17,8 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__run
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__applyAll
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__leaseDemote
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__kickLeasePrimary
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ModeSpecs
 public import Proof.go_etcd_io.etcd.pkg.v3.schedule.Defs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvServer
@@ -173,7 +175,8 @@ theorem run_job_body (hAA : EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) 
         applyResRL lent K C rp A ∗ srvWTPool C.E C.wt ∗ srvRLogLb C.ρ.raft (A ++ ce) ∗
         srvSnapDisk C.s C.γr ∗
         (letI : MemStorReg GF := ⟨C.γr.raft.raft.reg⟩; srvAttachedMem C.ms C.γs C.γr.raft.raft.cl nk C.γr.cursor γn.nl γn.snap0) ∗
-        taRaftTermAddr apL ↦□ rt ∗ taReplayBatch apL γn rt (rnLogOf γn (A ++ ce)).length ∗ rnRtOk γn rt (rnLogOf γn (A ++ ce)).length ∗ srvMergeAttachment C.s C.γr γn }}
+        taRaftTermAddr apL ↦□ rt ∗ taReplayBatch apL γn rt (rnLogOf γn (A ++ ce)).length ∗ rnRtOk γn rt (rnLogOf γn (A ++ ce)).length ∗ srvMergeAttachment C.s C.γr γn ∗
+        srvLeaseConfInv C.s }}
       (App (App (Val (C.s @!! go.GoType.PointerType EtcdServer.ty @!! go!"applyAll")) (Val #C.ep))
         (Val #apL))
     {{ RET #(); schedule.schedRunning γs ∗ applyResRL lent K C rp (A ++ ce) ∗ (match dv with | none => iprop(True) | some n => (letI := srvStor (GF := GF) C.ρ.raft.raft; nodeRunning n C.ρ.raft.raft.cl srvClusterN (1 : Qp).half)) }} := by
@@ -182,7 +185,7 @@ theorem run_job_body (hAA : EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) 
   simp only [EtcdServer.applyAll.specBatch] at hAA
   rw [hR]
   iintro %Φ ⟨#Hpkg, #Hsa, #Hbw, #Hes, #Hrac, #Hracc, #Hsn, #Hnc, #Hncb, Hnrc, Hdv, #Hdvr, Hrh, #Hesl,
-    #Hents, #Hbc, Hrun, HR, #HWc, #Hlbr, #Hsd, #Hmsinv, #Hrtf, #HreplayField, #Hrtok, #Hmerge⟩ HΦ
+    #Hents, #Hbc, Hrun, HR, #HWc, #Hlbr, #Hsd, #Hmsinv, #Hrtf, #HreplayField, #Hrtok, #Hmerge, #Hlci⟩ HΦ
   iunfold applyResRL at HR
   icases HR with ⟨%B, %st, %ai, %at', %a, %t, %cs, %x, %sa, %g, %HB, #Hsrv, Hai, Hat, Hcs, #Hcv, Hss, Hst, Hbe, Happ, Hlr, Hbr,
     Hwr, Hrdk, HKV, Hao, #Hlog, Hkr, HRS, HAR, #HlbA0, #HKVf, Hwal, ⟨%w, #HWA, %Hnsw⟩, HtokR, Hso, Hcursor, HbootField,
@@ -312,7 +315,7 @@ theorem run_job_body (hAA : EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) 
         by have := uint_nat_eq C.ai₀; omega, Hlt, hdisk, Hci, hcia, by rw [Hkc.2]; exact Hg0, hγn, hpre,
         by rw [hun]; simp [rnLogOf, hprefix], by simp [rnLogOf, hprefix]; omega, hbootLog, Hnsw⟩
     rw [hun]
-    iframe Hsd Hmsinv HKVf Hwal Hrtf HreplayField Hrtok Hmerge Hsup
+    iframe Hsd Hmsinv HKVf Hwal Hrtf HreplayField Hrtok Hmerge Hsup Hlci
     iframe HWc' Hracc' Hcv Hkb Hbw' HWA Hlog Hsrv Hbc Hents Hesl Hncb Hnc Hsn Hrac Hes Hsa
     iframe
     iunfold srvGoRes
@@ -919,6 +922,10 @@ local macro "ul_tail" : tactic => `(tactic| (
   cases nl
   · ul_stats
   · (try wp_auto)
+    -- (lease timing S5 stage B, 2026-12-06) `s.kickLeasePrimary()`
+    wp_apply (hKL s) $$ []
+    · iframe #
+    (try wp_auto)
     wp_apply hN v.leaderChanged $$ []
     · iframe #
     ul_stats))
@@ -947,6 +954,8 @@ theorem EtcdServer.run.wp_proofG [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
     (hIL : EtcdServer.isLeader.spec (GF := GF) (hG := hG))
     (hN : notify.Notifier.Notify.spec (GF := GF) (hG := hG))
     (hBL : v2stats.ServerStats.BecomeLeader.spec (GF := GF) (hG := hG))
+    (hLD : EtcdServer.leaseDemote.spec (GF := GF) (hG := hG))
+    (hKL : EtcdServer.kickLeasePrimary.spec (GF := GF) (hG := hG))
     (hGCI : EtcdServer.getCommittedIndex.spec (GF := GF) (hG := hG))
     (hSCI : EtcdServer.setCommittedIndex.spec (GF := GF) (hG := hG))
     (hRS : raftNode.start.spec (GF := GF) (hG := hG))
@@ -978,11 +987,11 @@ theorem EtcdServer.run.wp_proofG [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
   ihave #Hfv' := Hfv
   iunfold srvFieldsAtM at Hfv'
   icases Hfv' with ⟨#Hlgf, #Hslgnn, #Hw, #Hwok, %HE, %HEo, #Hhook, #Hlv, #Hlok, #Hfc, #Has,
-    #Hcl, #Hrc, #Hq, #Hlgmu, #Hmid, #Hlead, #Het, #Htm, #Hnot, #Halm⟩
+    #Hcl, #Hrc, #Hq, #Hlgmu, #Hmid, #Hlead, #Het, #Htm, #Hnot, #Halm, -, #Hlci⟩
   ihave #Hrf' := Hrf
   iunfold srvRunFieldsAt at Hrf'
   icases Hrf' with ⟨#Hecf, ⟨%γe, #Hecb⟩, #Hscf, #Hscb, #Hdcf, #Hcff, #Hcfs, #Hcpf, #Hcpok, #Hstf,
-    #Hssi, #Hlcf, #Hlcn, #Hltg, #Hcinv, #Hgok⟩
+    #Hssi, #Hlcf, #Hlcn, #Hltg, #Hcinv, #Hgok, #Hlpc⟩
   ihave #Hrn' := Hrn
   iunfold isRaftNode at Hrn'
   iNamed Hrn'
@@ -1107,9 +1116,9 @@ theorem EtcdServer.run.wp_proofG [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
         · -- not the leader: `Demote`, `Pause`
           simp only [Bool.not_false]
           (try wp_auto)
-          rw [Hli]
-          (try wp_auto)
-          wp_apply HDemote
+          -- (lease timing S5 stage B, 2026-12-06) `s.leaseDemote()`
+          wp_apply (hLD s _ _ _ _ none) $$ [] as -
+          all_goals try (first | (iframe #; done) | (iframe #; simp only [lessorEpochO]; itrivial) | (simp only [lessorEpochO]; itrivial))
           (try wp_auto)
           -- `if s.compactor != nil { s.compactor.Pause() }` (M2, S4: a compactor's `Pause`)
           icases Hcpok' with (%Hcpn | ⟨%T, %P, #Hcp⟩)
@@ -1222,7 +1231,7 @@ theorem EtcdServer.run.wp_proofG [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
   -- `expiredLeaseC`: the lessor is non-nil (`lessorOk`)
   ihave #Hlok' := Hlok
   iunfold lessorOk at Hlok'
-  icases Hlok' with ⟨%li, %Hli, -, -, #HExp⟩
+  icases Hlok' with ⟨%li, %Hli, -, -, #HExp, -⟩
   rw [Hli]
   (try wp_auto)
   wp_apply HExp as %elc ⟨%γel, #Helc⟩
@@ -1755,6 +1764,8 @@ theorem EtcdServer.run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
     (hIL : EtcdServer.isLeader.spec (GF := GF) (hG := hG))
     (hN : notify.Notifier.Notify.spec (GF := GF) (hG := hG))
     (hBL : v2stats.ServerStats.BecomeLeader.spec (GF := GF) (hG := hG))
+    (hLD : EtcdServer.leaseDemote.spec (GF := GF) (hG := hG))
+    (hKL : EtcdServer.kickLeasePrimary.spec (GF := GF) (hG := hG))
     (hGCI : EtcdServer.getCommittedIndex.spec (GF := GF) (hG := hG))
     (hSCI : EtcdServer.setCommittedIndex.spec (GF := GF) (hG := hG))
     (hRS : raftNode.start.spec (GF := GF) (hG := hG))
@@ -1778,7 +1789,7 @@ theorem EtcdServer.run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
     (stop_cleanup_image hCl hOn hSave hPut hUR hID hName hSafe hRdS hCR hStop hj Hp Hr hTP hAC) hAA.1
     hAA.2
     hLg hGI hGT hFifo
-    hGL hSL hIL hN hBL hGCI hSCI hRS hRA hNJ hSch
+    hGL hSL hIL hN hBL hLD hKL hGCI hSCI hRS hRA hNJ hSch
 
 end proof
 

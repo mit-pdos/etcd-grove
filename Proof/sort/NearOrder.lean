@@ -8,8 +8,8 @@ a near-sorted output when its `Less` reads a clock (#90, the proof track `notes/
 nearW … d l'`" is "the misorder of `l'` is at most that of `l`". `nearOn f d a b` selects the pairs
 in `[a, b)`.
 
-**The swap lemma** (`nearW_swapAdj`, `nearOn_swapAdj`, `nearSorted_swapAdj`): swapping a strictly
-inverted adjacent pair (`f l[k+1] < f l[k]`) keeps every near-order whose pair selection does not
+**The swap lemma** (`nearW_swapAdj`, `nearOn_swapAdj`, `nearSorted_swapAdj`): swapping an
+inverted adjacent pair (`f l[k+1] ≤ f l[k]`) keeps every near-order whose pair selection does not
 tell `k` from `k+1` when seen from a third position: the misorder of the whole list, of any range
 containing both positions, and the cross relations a range has with what lies around it. The swap
 is a permutation (`swapAdj_perm`). `insertionSort`'s and `partialInsertionSort`'s shifting loops
@@ -114,11 +114,11 @@ theorem swapAdj_perm {l : List E} {k : Nat} {x y : E} (hx : l[k]? = some x)
   rw [ex, ey] at this
   exact this.symm
 
-/-- **The swap lemma.** Exchanging a strictly inverted adjacent pair (`f y < f x`, `x` at `k`, `y`
+/-- **The swap lemma.** Exchanging an inverted adjacent pair (`f y ≤ f x`, `x` at `k`, `y`
 at `k+1`) keeps every near-order whose selection `W` does not tell `k` from `k+1` as seen from any
 other position. -/
 theorem nearW_swapAdj {f : E → Int} {W : Nat → Nat → Prop} {d : Int} {l l' : List E} {k : Nat}
-    {x y : E} (hsw : IsSwapAdj l l' k x y) (hlt : f y < f x)
+    {x y : E} (hsw : IsSwapAdj l l' k x y) (hlt : f y ≤ f x)
     (hWl : ∀ p, p < k → (W p k ↔ W p (k+1)))
     (hWr : ∀ q, k + 1 < q → (W k q ↔ W (k+1) q))
     (h : nearW f W d l) : nearW f W d l' := by
@@ -153,21 +153,21 @@ theorem nearW_swapAdj {f : E → Int} {W : Nat → Nat → Prop} {d : Int} {l l'
 
 /-- The swap lemma on a range containing both positions. -/
 theorem nearOn_swapAdj {f : E → Int} {d : Int} {a b : Nat} {l l' : List E} {k : Nat} {x y : E}
-    (hsw : IsSwapAdj l l' k x y) (hlt : f y < f x) (hak : a ≤ k) (hkb : k + 1 < b)
+    (hsw : IsSwapAdj l l' k x y) (hlt : f y ≤ f x) (hak : a ≤ k) (hkb : k + 1 < b)
     (h : nearOn f d a b l) : nearOn f d a b l' :=
   nearW_swapAdj hsw hlt (fun p _ => ⟨fun ⟨h1, _⟩ => ⟨h1, hkb⟩, fun ⟨h1, _⟩ => ⟨h1, by omega⟩⟩)
     (fun q _ => ⟨fun ⟨_, h2⟩ => ⟨by omega, h2⟩, fun ⟨_, h2⟩ => ⟨hak, h2⟩⟩) h
 
 /-- The swap lemma on the whole list: the misorder does not increase. -/
 theorem nearSorted_swapAdj {f : E → Int} {d : Int} {l l' : List E} {k : Nat} {x y : E}
-    (hsw : IsSwapAdj l l' k x y) (hlt : f y < f x) (h : nearSorted f d l) : nearSorted f d l' :=
+    (hsw : IsSwapAdj l l' k x y) (hlt : f y ≤ f x) (h : nearSorted f d l) : nearSorted f d l' :=
   nearW_swapAdj hsw hlt (fun _ _ => Iff.rfl) (fun _ _ => Iff.rfl) h
 
 /-- The swap lemma on the pairs that cross into `[a, b)` from below (`p < a ≤ q < b`: what lies
 left of a range against the range, `pdqsort`'s predecessor relation), for a swap inside the range
 or wholly below it. -/
 theorem nearW_cross_swapAdj {f : E → Int} {d : Int} {a b : Nat} {l l' : List E} {k : Nat}
-    {x y : E} (hsw : IsSwapAdj l l' k x y) (hlt : f y < f x) (hk : a ≤ k ∨ k + 1 < a)
+    {x y : E} (hsw : IsSwapAdj l l' k x y) (hlt : f y ≤ f x) (hk : a ≤ k ∨ k + 1 < a)
     (hkb : k + 1 < b ∨ b ≤ k)
     (h : nearW f (fun p q => p < a ∧ a ≤ q ∧ q < b) d l) :
     nearW f (fun p q => p < a ∧ a ≤ q ∧ q < b) d l' :=
@@ -177,7 +177,7 @@ theorem nearW_cross_swapAdj {f : E → Int} {d : Int} {a b : Nat} {l l' : List E
 
 `undoneW U p q`: no interval of `U` (the ranges not yet sorted: `[lo, hi)` pairs, pairwise
 disjoint) holds both positions. `nearW f (undoneW U) d L` is `pdqsort`'s invariant: every pair
-but those inside one unsorted range is within `d`. **Any** swap of a strictly inverted adjacent
+but those inside one unsorted range is within `d`. **Any** swap of an inverted adjacent
 pair keeps it (`nearW_undone_swapAdj`), inside a range, across a range's boundary, or in the sorted
 part: so `partialInsertionSort`'s shift loop may cross below its range (`notes/sort-gap-proof.md`). -/
 
@@ -191,7 +191,7 @@ def UDisjoint (U : List (Nat × Nat)) : Prop :=
 
 /-- **The swap lemma for undone blocks.** -/
 theorem nearW_undone_swapAdj {f : E → Int} {U : List (Nat × Nat)} {d : Int} {l l' : List E}
-    {k : Nat} {x y : E} (hU : UDisjoint U) (hsw : IsSwapAdj l l' k x y) (hlt : f y < f x)
+    {k : Nat} {x y : E} (hU : UDisjoint U) (hsw : IsSwapAdj l l' k x y) (hlt : f y ≤ f x)
     (hd : 0 ≤ d) (h : nearW f (undoneW U) d l) : nearW f (undoneW U) d l' := by
   by_cases hin : ∃ I ∈ U, I.1 ≤ k ∧ k + 1 < I.2
   · obtain ⟨I, hI, hI1, hI2⟩ := hin
@@ -255,9 +255,9 @@ theorem insInv_init {f : E → Int} {D : Int} {a i : Nat} {L : List E} (h : near
   ⟨fun p q x y hap hpq hqi _ hqj hx hy => h p q x y hpq ⟨hap, by omega⟩ hx hy,
    fun q _ _ hjq hqi _ _ => absurd hqi (by omega)⟩
 
-/-- `data.Swap(j, j-1)` after `Less(j, j-1)` answered `true` (`f z < f w`), with `j = k+1`. -/
+/-- `data.Swap(j, j-1)` after `Less(j, j-1)` answered `true` (`f z ≤ f w`), with `j = k+1`. -/
 theorem insInv_swap {f : E → Int} {D : Int} {a i k : Nat} {L L' : List E} {w z : E}
-    (hD : 0 ≤ D) (hsw : IsSwapAdj L L' k w z) (hlt : f z < f w) (hak : a ≤ k) (hki : k + 1 ≤ i)
+    (hD : 0 ≤ D) (hsw : IsSwapAdj L L' k w z) (hlt : f z ≤ f w) (hak : a ≤ k) (hki : k + 1 ≤ i)
     (h : insInv f D a i (k+1) L) : insInv f D a i k L' := by
   obtain ⟨hw, hz, hz', hw', hrest⟩ := hsw
   obtain ⟨h1, h2⟩ := h
@@ -431,13 +431,13 @@ theorem SwapsOn.nearW_cross {f : E → Int} {d : Int} {a b : Nat} {l l' : List E
 
 /-! ## `partition`'s loop
 
-The pivot `P` at `a`; `[a+1, i)` strictly below it (`true` answers of `Less(i, a)`), `(j, b)` at
+The pivot `P` at `a`; `[a+1, i)` at most it (`true` answers of `Less(i, a)`), `(j, b)` at
 least `key P − D` (`false` answers of `Less(j, a)`, `D` the slack of the calls so far). -/
 
 /-- `partition`'s invariant. -/
 def gpart (key : E → Int) (P : E) (D : Int) (a b i j : Nat) (L : List E) : Prop :=
   L[a]? = some P ∧
-  (∀ q z, a + 1 ≤ q → q < i → L[q]? = some z → key z < key P) ∧
+  (∀ q z, a + 1 ≤ q → q < i → L[q]? = some z → key z ≤ key P) ∧
   (∀ q z, j < q → q < b → L[q]? = some z → key P ≤ key z + D)
 
 theorem gpart_mono {key : E → Int} {P : E} {D D' : Int} {a b i j : Nat} {L : List E}
@@ -445,7 +445,7 @@ theorem gpart_mono {key : E → Int} {P : E} {D D' : Int} {a b i j : Nat} {L : L
   ⟨h.1, h.2.1, fun q z h1 h2 hz => by have := h.2.2 q z h1 h2 hz; omega⟩
 
 theorem gpart_adv_i {key : E → Int} {P z : E} {D : Int} {a b i j : Nat} {L : List E}
-    (h : gpart key P D a b i j L) (hz : L[i]? = some z) (hlt : key z < key P) :
+    (h : gpart key P D a b i j L) (hz : L[i]? = some z) (hlt : key z ≤ key P) :
     gpart key P D a b (i + 1) j L := by
   refine ⟨h.1, fun q w h1 h2 hw => ?_, h.2.2⟩
   by_cases hq : q = i
@@ -461,11 +461,11 @@ theorem gpart_adv_j {key : E → Int} {P z : E} {D : Int} {a b i j : Nat} {L : L
   · exact h.2.2 q w (by omega) h2 hw
 
 /-- `Swap(i, j); i++; j--` (`j = j' + 1`), the first loop stopped at `xi` (`key P ≤ key xi + D`),
-the second at `xj` (`key xj < key P`). -/
+the second at `xj` (`key xj ≤ key P`). -/
 theorem gpart_swap {key : E → Int} {P xi xj : E} {D : Int} {a b i j' : Nat} {L : List E}
     (h : gpart key P D a b i (j' + 1) L) (hai : a + 1 ≤ i) (hij : i ≤ j' + 1)
     (hxi : L[i]? = some xi) (hxj : L[j'+1]? = some xj) (hPi : key P ≤ key xi + D)
-    (hjP : key xj < key P) : gpart key P D a b (i + 1) j' ((L.set i xj).set (j'+1) xi) := by
+    (hjP : key xj ≤ key P) : gpart key P D a b (i + 1) j' ((L.set i xj).set (j'+1) xi) := by
   have hj := lt_length_of_some hxj
   refine ⟨?_, fun q w h1 h2 hw => ?_, fun q w h1 h2 hw => ?_⟩
   · rw [List.getElem?_set_ne (by omega), List.getElem?_set_ne (by omega)]; exact h.1
@@ -493,12 +493,12 @@ theorem gpart_swap {key : E → Int} {P xi xj : E} {D : Int} {a b i j' : Nat} {L
     rw [List.getElem?_set_ne (Ne.symm hqi)] at hw
     exact h.2.2 q w (by omega) h2 hw
 
-/-- `Swap(j, a); return j`: the pivot at `j`, `[a, j)` strictly below it, `(j, b)` within `D`
+/-- `Swap(j, a); return j`: the pivot at `j`, `[a, j)` at most it, `(j, b)` within `D`
 above. -/
 theorem gpart_finish {key : E → Int} {P xj : E} {D : Int} {a b i j : Nat} {L : List E}
     (h : gpart key P D a b i j L) (haj : a ≤ j) (hji : j < i) (hxj : L[j]? = some xj) :
     ((L.set j P).set a xj)[j]? = some P ∧
-    (∀ q z, a ≤ q → q < j → ((L.set j P).set a xj)[q]? = some z → key z < key P) ∧
+    (∀ q z, a ≤ q → q < j → ((L.set j P).set a xj)[q]? = some z → key z ≤ key P) ∧
     (∀ q z, j < q → q < b → ((L.set j P).set a xj)[q]? = some z → key P ≤ key z + D) := by
   have hj := lt_length_of_some hxj
   have hP := h.1
@@ -587,13 +587,13 @@ theorem gapStep {T0 t u v S : Int} (hS : S ≤ t - T0) (htu : t ≤ u) (huv : u 
 /-! ## `partitionEqual`'s loop
 
 The pivot `P` at `a`; `[a+1, i)` at most `D` above it, `key ≤ key P + D` (`false` answers of
-`Less(a, i)`), `(j, b)` strictly above it (`true` answers of `Less(a, j)`). -/
+`Less(a, i)`), `(j, b)` at least it (`true` answers of `Less(a, j)`). -/
 
 /-- `partitionEqual`'s invariant. -/
 def gpeq (key : E → Int) (P : E) (D : Int) (a b i j : Nat) (L : List E) : Prop :=
   L[a]? = some P ∧
   (∀ q z, a + 1 ≤ q → q < i → L[q]? = some z → key z ≤ key P + D) ∧
-  (∀ q z, j < q → q < b → L[q]? = some z → key P < key z)
+  (∀ q z, j < q → q < b → L[q]? = some z → key P ≤ key z)
 
 theorem gpeq_mono {key : E → Int} {P : E} {D D' : Int} {a b i j : Nat} {L : List E}
     (hD : D ≤ D') (h : gpeq key P D a b i j L) : gpeq key P D' a b i j L :=
@@ -608,7 +608,7 @@ theorem gpeq_adv_i {key : E → Int} {P z : E} {D : Int} {a b i j : Nat} {L : Li
   · exact h.2.1 q w h1 (by omega) hw
 
 theorem gpeq_adv_j {key : E → Int} {P z : E} {D : Int} {a b i j : Nat} {L : List E}
-    (h : gpeq key P D a b i (j + 1) L) (hz : L[j+1]? = some z) (hlt : key P < key z) :
+    (h : gpeq key P D a b i (j + 1) L) (hz : L[j+1]? = some z) (hlt : key P ≤ key z) :
     gpeq key P D a b i j L := by
   refine ⟨h.1, h.2.1, fun q w h1 h2 hw => ?_⟩
   by_cases hq : q = j + 1
@@ -617,7 +617,7 @@ theorem gpeq_adv_j {key : E → Int} {P z : E} {D : Int} {a b i j : Nat} {L : Li
 
 theorem gpeq_swap {key : E → Int} {P xi xj : E} {D : Int} {a b i j' : Nat} {L : List E}
     (h : gpeq key P D a b i (j' + 1) L) (hai : a + 1 ≤ i) (hij : i ≤ j' + 1)
-    (hxi : L[i]? = some xi) (hxj : L[j'+1]? = some xj) (hPi : key P < key xi)
+    (hxi : L[i]? = some xi) (hxj : L[j'+1]? = some xj) (hPi : key P ≤ key xi)
     (hjP : key xj ≤ key P + D) : gpeq key P D a b (i + 1) j' ((L.set i xj).set (j'+1) xi) := by
   have hj := lt_length_of_some hxj
   refine ⟨?_, fun q w h1 h2 hw => ?_, fun q w h1 h2 hw => ?_⟩
@@ -648,7 +648,7 @@ theorem gpeq_swap {key : E → Int} {P xi xj : E} {D : Int} {a b i j' : Nat} {L 
 theorem gpeq_finish {key : E → Int} {P : E} {D : Int} {a b i j : Nat} {L : List E}
     (h : gpeq key P D a b i j L) (hD : 0 ≤ D) (hji : j < i) :
     (∀ q z, a ≤ q → q < i → L[q]? = some z → key z ≤ key P + D) ∧
-    (∀ q z, i ≤ q → q < b → L[q]? = some z → key P < key z) := by
+    (∀ q z, i ≤ q → q < b → L[q]? = some z → key P ≤ key z) := by
   refine ⟨fun q z h1 h2 hz => ?_, fun q z h1 h2 hz => h.2.2 q z (by omega) h2 hz⟩
   by_cases hq : q = a
   · subst hq; rw [h.1] at hz; cases hz; omega
@@ -691,7 +691,7 @@ theorem nearW_undone_done {f : E → Int} {U : List (Nat × Nat)} {d : Int} {a b
 theorem nearW_undone_split {f : E → Int} {U : List (Nat × Nat)} {d : Int} {a b mid : Nat}
     {l : List E} {P : E} (hd : 0 ≤ d) (h : nearW f (undoneW ((a, b) :: U)) d l)
     (hm1 : a ≤ mid) (hm2 : mid < b) (hP : l[mid]? = some P)
-    (hlt : ∀ q z, a ≤ q → q < mid → l[q]? = some z → f z < f P)
+    (hlt : ∀ q z, a ≤ q → q < mid → l[q]? = some z → f z ≤ f P)
     (hge : ∀ q z, mid < q → q < b → l[q]? = some z → f P ≤ f z + d) :
     nearW f (undoneW ((a, mid) :: (mid + 1, b) :: U)) d l := by
   intro p q x y hpq hw hx hy
@@ -720,7 +720,7 @@ theorem nearW_undone_split {f : E → Int} {U : List (Nat × Nat)} {d : Int} {a 
 inserted into `[a, k+1]` (`insertionSort`'s inner-loop invariant). -/
 theorem pis_swap_init {f : E → Int} {D : Int} {a k : Nat} {L L' : List E} {w s : E}
     (hD : 0 ≤ D) (hnear : nearOn f D a (k + 1) L) (hsw : IsSwapAdj L L' k w s)
-    (hlt : f s < f w) : insInv f D a (k + 1) k L' := by
+    (hlt : f s ≤ f w) : insInv f D a (k + 1) k L' := by
   obtain ⟨hw, hs, hs', hw', hrest⟩ := hsw
   refine ⟨fun p q x y hap hpq hqi hpk hqk hx hy => ?_, fun q x y hkq hqi hx hy => ?_⟩
   · rw [hrest p hpk (by omega)] at hx
@@ -833,7 +833,7 @@ theorem nearW_undone_peq {f : E → Int} {U : List (Nat × Nat)} {D g e : Int} {
     (hPw : f P ≤ f w + g) (hsw : SwapsOn (a + 1) b L L')
     (_hm1 : a + 1 ≤ mid) (_hm2 : mid ≤ b)
     (hle : ∀ q z, a + 1 ≤ q → q < mid → L'[q]? = some z → f z ≤ f P + e)
-    (hgt : ∀ q z, mid ≤ q → q < b → L'[q]? = some z → f P < f z) :
+    (hgt : ∀ q z, mid ≤ q → q < b → L'[q]? = some z → f P ≤ f z) :
     nearW f (undoneW ((mid, b) :: U)) (D + g + e) L' := by
   have hU' := UDisjoint_cons hU hs
   have h' : nearW f (undoneW ((a + 1, b) :: U)) (D + g + e) L' :=
@@ -881,7 +881,7 @@ theorem pdq_split {f : E → Int} {U : List (Nat × Nat)} {a b mid : Nat} {L L' 
     {T0 t t1 : Int} (hU : UDisjoint U) (hs : USep a b U) (hT : T0 ≤ t)
     (h : nearW f (undoneW ((a, b) :: U)) (t - T0) L) (hsw : SwapsOn a b L L') (ht : t ≤ t1)
     (hm1 : a ≤ mid) (hm2 : mid < b) (hP : L'[mid]? = some P)
-    (hlt : ∀ q z, a ≤ q → q < mid → L'[q]? = some z → f z < f P)
+    (hlt : ∀ q z, a ≤ q → q < mid → L'[q]? = some z → f z ≤ f P)
     (hge : ∀ q z, mid < q → q < b → L'[q]? = some z → f P ≤ f z + (t1 - t)) :
     nearW f (undoneW ((a, mid) :: (mid + 1, b) :: U)) (t1 - T0) L' :=
   nearW_undone_split (by omega) (pdq_range hU hs h hsw ht) hm1 hm2 hP hlt
@@ -897,11 +897,11 @@ theorem pisG_mono {f : E → Int} {U : List (Nat × Nat)} {a b : Nat} {l L : Lis
     {T0 t0 t t' : Int} (h : pisG f U a b l T0 t0 t L) (ht : t ≤ t') : pisG f U a b l T0 t0 t' L :=
   ⟨by have := h.1; omega, h.2.1, nearW_undone_mono h.2.2 (by omega)⟩
 
-/-- The sorter's `Swap(k+1, k)` of a strictly inverted pair keeps the global state. -/
+/-- The sorter's `Swap(k+1, k)` of an inverted pair keeps the global state. -/
 theorem pisG_swap {f : E → Int} {U : List (Nat × Nat)} {a b : Nat} {l L : List E}
     {T0 t0 t : Int} {k : Nat} {x y : E} (h : pisG f U a b l T0 t0 t L)
     (hU : UDisjoint ((a, b) :: U)) (hT : T0 ≤ t0) (hkb : k + 1 < b) (hx : L[k]? = some x)
-    (hy : L[k+1]? = some y) (hlt : f y < f x) :
+    (hy : L[k+1]? = some y) (hlt : f y ≤ f x) :
     pisG f U a b l T0 t0 t ((L.set (k + 1) x).set k y) :=
   ⟨h.1, h.2.1.step (k + 1) k y x (Nat.zero_le _) hkb (Nat.zero_le _) (by omega) hy hx,
    nearW_undone_swapAdj hU (isSwapAdj_set' hx hy) hlt (by have := h.1; omega) h.2.2⟩

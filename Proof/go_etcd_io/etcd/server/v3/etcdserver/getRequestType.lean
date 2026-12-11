@@ -32,7 +32,7 @@ theorem getRequestType.wp_proof : getRequestType.spec (GF := GF) (hG := hG) := b
   wp_start as #Hirr
   ihave #Hirr' := Hirr
   iunfold irrNoHdrIs at Hirr'
-  icases Hirr' with ⟨⟨%Hpn, -, ⟨%l0, #Hf0, H0⟩, ⟨%l1, #Hf1, H1⟩, ⟨%l2, #Hf2, H2⟩, ⟨%l3, #Hf3, H3⟩, ⟨%l4, #Hf4, H4⟩, ⟨%l5, #Hf5, H5⟩, ⟨%l6, #Hf6, H6⟩, ⟨%l7, #Hf7, H7⟩, ⟨%l8, #Hf8, H8⟩, ⟨%l9, #Hf9, H9⟩, ⟨%l10, #Hf10, H10⟩, ⟨%l11, #Hf11, H11⟩, ⟨%l12, #Hf12, H12⟩, ⟨%l13, #Hf13, H13⟩, ⟨%l14, #Hf14, H14⟩, ⟨%l15, #Hf15, H15⟩, ⟨%l16, #Hf16, H16⟩, ⟨%l17, #Hf17, H17⟩, ⟨%l18, #Hf18, H18⟩, ⟨%l19, #Hf19, H19⟩, ⟨%l20, #Hf20, H20⟩, ⟨%l21, #Hf21, H21⟩, ⟨%l22, #Hf22, H22⟩, ⟨%l23, #Hf23, H23⟩, ⟨%l24, #Hf24, H24⟩, ⟨%l25, #Hf25, H25⟩, ⟨%l26, #Hf26, H26⟩, ⟨%l27, #Hf27, H27⟩, ⟨%l28, #Hf28, H28⟩, ⟨%l29, #Hf29, H29⟩⟩, -⟩
+  icases Hirr' with ⟨⟨%Hpn, -, ⟨%l0, #Hf0, H0⟩, ⟨%l1, #Hf1, H1⟩, ⟨%l2, #Hf2, H2⟩, ⟨%l3, #Hf3, H3⟩, ⟨%l4, #Hf4, H4⟩, ⟨%l5, #Hf5, H5⟩, ⟨%l6, #Hf6, H6⟩, ⟨%l7, #Hf7, H7⟩, ⟨%l8, #Hf8, H8⟩, -, ⟨%l8b, #Hf8b, H8b⟩, ⟨%l9, #Hf9, H9⟩, ⟨%l10, #Hf10, H10⟩, ⟨%l11, #Hf11, H11⟩, ⟨%l12, #Hf12, H12⟩, ⟨%l13, #Hf13, H13⟩, ⟨%l14, #Hf14, H14⟩, ⟨%l15, #Hf15, H15⟩, ⟨%l16, #Hf16, H16⟩, ⟨%l17, #Hf17, H17⟩, ⟨%l18, #Hf18, H18⟩, ⟨%l19, #Hf19, H19⟩, ⟨%l20, #Hf20, H20⟩, ⟨%l21, #Hf21, H21⟩, ⟨%l22, #Hf22, H22⟩, ⟨%l23, #Hf23, H23⟩, ⟨%l24, #Hf24, H24⟩, ⟨%l25, #Hf25, H25⟩, ⟨%l26, #Hf26, H26⟩, ⟨%l27, #Hf27, H27⟩, ⟨%l28, #Hf28, H28⟩, ⟨%l29, #Hf29, H29⟩⟩, -⟩
   ihave %h0 := apply.optReqIs_nil l0 rq.range _ apply.rangeIs_nn $$ H0
   have e0 : rq.range.isSome = !decide (l0 = null) := by
     cases hc : rq.range <;> simp_all

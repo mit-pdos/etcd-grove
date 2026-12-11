@@ -203,27 +203,37 @@ theorem mvcc.store.restore.wp_proof
     rw [hmx] at *
     rw [hmn] at *
     have hE0 : mvcc.entsFromE ents ⟨W64 1, W64 0⟩ = ents := mvcc.entsFromE_one _ hb rfl hsub
-    ihave IH : iprop(∃ (rv : mvcc.Rev) (mnS : GoSlice) (sent : List revKeyValue),
+    -- (C′ step 3) the receipt paying `keyToLease`'s keys, from `⧖0` (`restoreChunk` raises it)
+    imod preceipt_zero (GF := GF) with #HB0
+    ihave IH : iprop(∃ (rv : mvcc.Rev) (mnS : GoSlice) (sent : List revKeyValue) (B : Nat),
         "min" ∷ min_ptr ↦ mnS ∗ "Hmn" ∷ mnS ↦* mvcc.revBytes rv false ∗
         "Hmnc" ∷ ownSliceCap w8 mnS (DFrac.own 1) ∗ "HtA" ∷ TokA ∗
         "Hprod" ∷ spscProducer γk sent ∗
         "Hktl" ∷ ktl ↦$ mvcc.ktlApply (∅ : GMap GoString w64) (ents.take sent.length) ∗
+        "#HB" ∷ ⧖B ∗
         "%Hr" ∷ ⌜mvcc.entsFromE ents rv = ents.drop sent.length ∧ sent.length ≤ ents.length ∧
-          0 ≤ sint.Z rv.main ∧ 0 ≤ sint.Z rv.sub⌝) $$ [min Hmn Hmnc HtA Hprod Hktl]
-    · iexists ⟨W64 1, W64 0⟩, mn, []
+          0 ≤ sint.Z rv.main ∧ 0 ≤ sint.Z rv.sub ∧
+          mvcc.ktlCost (mvcc.ktlApply (∅ : GMap GoString w64) (ents.take sent.length)) ≤ B⌝) $$ [min Hmn Hmnc HtA Hprod Hktl]
+    · iexists ⟨W64 1, W64 0⟩, mn, [], 0
       simp only [List.length_nil, List.take_zero, mvcc.ktlApply_nil]
       iframe
+      isplitl []
+      · iexact HB0
       ipureintro
-      refine ⟨by rw [hE0]; rfl, by simp, by word, by word⟩
-    wp_join (iprop(∃ (mnS : GoSlice) (sent : List revKeyValue),
+      refine ⟨by rw [hE0]; rfl, by simp, by word, by word, by rw [mvcc.ktlCost_empty]; exact Nat.le_refl 0⟩
+    wp_join (iprop(∃ (mnS : GoSlice) (sent : List revKeyValue) (B : Nat),
         "min" ∷ min_ptr ↦ mnS ∗ "HtA" ∷ TokA ∗ "Hprod" ∷ spscProducer γk sent ∗
-        "%Hall" ∷ ⌜sent.length = ents.length⌝ ∗
+        "#HB" ∷ ⧖B ∗
+        "%Hall" ∷ ⌜sent.length = ents.length ∧
+          mvcc.ktlCost (mvcc.ktlApply (∅ : GMap GoString w64) ents) ≤ B⌝ ∗
         "Hktl" ∷ ktl ↦$ mvcc.ktlApply (∅ : GMap GoString w64) ents ∗
         "max" ∷ max_ptr ↦ mx ∗ "keyToLease" ∷ keyToLease_ptr ↦ ktl ∗ "s" ∷ s_ptr ↦ s ∗
         "tx" ∷ tx_ptr ↦ GoInterface.ok rt ∗ "rkvc" ∷ rkvc_ptr ↦ rkvc))
       at (App (App (App (Val doFor) _) _) _) with [IH Hmx max keyToLease s tx rkvc]
-      as ⟨%mnS, %sent, min, HtA, Hprod, %Hall, Hktl, max, keyToLease, s, tx, rkvc⟩
+      as ⟨%mnS, %sent, %B, min, HtA, Hprod, #HB, %Hall, Hktl, max, keyToLease, s, tx, rkvc⟩
     · wp_for IH
+      (try wp_auto)
+      try rw [if_pos (decide_eq_true rfl)]
       (try wp_auto)
       wp_apply HlimA $$ %bK %mnS %mx %_ %_ %(DFrac.own 1) %(DFrac.own 1) %(W64 10000)
           [$HKeyG $HtA $Hmn $Hmx] as %ks %vs ⟨HtA, Hmn, Hmx, %res, #Hpv, %Hres⟩
@@ -257,9 +267,14 @@ theorem mvcc.store.restore.wp_proof
         isplitr
         · ipureintro; rfl
         rw [List.take_of_length_le (by omega : ents.length ≤ sent.length)]
-        iexists mnS, sent
+        iexists mnS, sent, B
         iframe
-        ipureintro; exact Hall
+        isplitl []
+        · iexact HB
+        ipureintro
+        have h := Hr.2.2.2.2
+        rw [List.take_of_length_le (by omega : ents.length ≤ sent.length)] at h
+        exact ⟨Hall, h⟩
       have hkn : ks.len ≠ W64 0 := by
         intro h; rw [h] at hCl; simp at hCl; exact hC0 (List.eq_nil_of_length_eq_zero hCl)
       rw [decide_eq_false hkn]
@@ -270,9 +285,11 @@ theorem mvcc.store.restore.wp_proof
         exact hsub.subset (List.mem_of_mem_drop (List.mem_of_mem_take he))
       wp_apply (hRC lg rkvc ktl ks vs C Rd TokA γk (mvcc.rkvProt Rd ents)
           (fun sent => iprop(⌜sent.length = ents.length⌝))
-          sent (fun _ _ => iprop(emp)) _) $$ [$HtA $Hktl $Hprod]
-        as ⟨HtA, Hktl, %new, %Hnew, Hprod⟩
+          sent (fun _ _ => iprop(emp)) _ B) $$ [$HtA $Hktl $HB $Hprod]
+        as ⟨HtA, Hktl, ⟨%B', #HB', %HBc'⟩, %new, %Hnew, Hprod⟩
       · iframe #
+        isplitl []
+        · ipureintro; exact Hr.2.2.2.2
         isplitl []
         · iapply BigSepL.bigSepL_emp.2; itrivial
         iintro !> %j %e %rkv %hj - Hrkv
@@ -294,6 +311,7 @@ theorem mvcc.store.restore.wp_proof
         congr 2
         simp
       rw [hTk]
+      rw [hTk] at HBc'
       (try wp_auto)
       have hClen : C.length ≤ 10000 := by rw [hC]; exact List.length_take_le _ _
       by_cases hCs : C.length < 10000
@@ -314,9 +332,12 @@ theorem mvcc.store.restore.wp_proof
         isplitr
         · ipureintro; rfl
         rw [List.take_of_length_le (by omega : ents.length ≤ (sent ++ new).length)]
-        iexists mnS, sent ++ new
+        rw [List.take_of_length_le (by omega : ents.length ≤ (sent ++ new).length)] at HBc'
+        iexists mnS, sent ++ new, B'
         iframe
-        ipureintro; exact Hall
+        isplitl []
+        · iexact HB'
+        ipureintro; exact ⟨Hall, HBc'⟩
       have hC10 : C.length = 10000 := by omega
       have hks : ¬ sint.Z ks.len < sint.Z (W64 10000) := by
         have : sint.nat ks.len = 10000 := by omega
@@ -384,7 +405,7 @@ theorem mvcc.store.restore.wp_proof
       (try wp_auto)
       wp_for_post
       iframe
-      iexists mvcc.revNext e.rev, mnS', sent ++ new
+      iexists mvcc.revNext e.rev, mnS', sent ++ new, B'
       have hdrop : (mvcc.revBytes rv false).drop 17 = [] := by
         rw [List.drop_eq_nil_iff, mvcc.revBytes_false_length]; omega
       rw [hdrop, List.append_nil]
@@ -397,8 +418,10 @@ theorem mvcc.store.restore.wp_proof
       have hlen2 : sent.length + 10000 ≤ ents.length := by
         rw [hC, List.length_take, List.length_drop] at hC10
         omega
+      isplitl []
+      · iexact HB'
       ipureintro
-      refine ⟨?_, ?_, ?_, ?_⟩
+      refine ⟨?_, ?_, ?_, ?_, HBc'⟩
       · rw [hnext, Hr.1, List.drop_drop]
         simp only [List.length_append, Hnew, hC10]
       · simp only [List.length_append, Hnew, hC10] at hlen2 ⊢; exact hlen2
@@ -414,6 +437,7 @@ theorem mvcc.store.restore.wp_proof
           show (W64 i).toNat < 2 ^ 63 - 1
           rw [mvcc.w64_toNat_of_lt i (by omega)]; omega
         exact mvcc.sub_succ_nonneg _ h2
+    obtain ⟨Hall, HBc⟩ := Hall
     -- `close(rkvc)`: every entry sent
     wp_apply (wp_spsc_close γk rkvc (mvcc.rkvProt Rd ents)
       (fun sent => iprop(⌜sent.length = ents.length⌝)) _) $$ [$Hsk $Hprod]
@@ -538,7 +562,8 @@ theorem mvcc.store.restore.wp_proof
       · simp only [↓reduceIte]
         iframe
     -- `for key, lid := range keyToLease`: each key attached to its lease (`Attach` returns `nil`)
-    icases HLs with ⟨#Hlessor, Hown, %Hlok⟩
+    icases HLs with ⟨#Hlessor, Hown, %Hlok, %Hrb62⟩
+    ihave %HBlt := preceipt_lt (GF := GF) B $$ HB
     iunfold mvcc.isLessor at Hlessor
     icases Hlessor with ⟨%lp, %Hli, #Hpin, -, #HAttach, -, -⟩
     subst Hli
@@ -578,15 +603,14 @@ theorem mvcc.store.restore.wp_proof
       wp_apply HAttach $$ %lid %_ %_ %(DFrac.own 1) %Ls
           %(mvcc.ktlItems (mvcc.ktlApply ∅ ents) (keys.take i.toNat)) %none [$Hown $Hitems] as ⟨Hown, -⟩
       · ipureintro
-        refine ⟨lease.winStep_none _ _, hcl.1, ?_, ?_⟩
+        refine ⟨lease.winStep_none _ _, hcl.1, ?_, ?_, Hrb62⟩
         · intro it hit
           rw [List.mem_singleton] at hit; subst hit
           left
           rw [mvcc.ktlItems_lookup]
           simp only [hnm, if_false]
-        · intro it hit
-          rw [List.mem_singleton] at hit; subst hit
-          exact hcl.2
+        · rw [← mvcc.ktlItems_snoc _ _ _ _ Hlid]
+          exact Nat.lt_of_le_of_lt (Nat.le_trans (mvcc.itemCost_ktlItems_le _ _) HBc) HBlt
       (try wp_auto)
       unfold forMapPostcondition
       iright; ileft
@@ -600,8 +624,8 @@ theorem mvcc.store.restore.wp_proof
     iintro HP Hktl
     iNamed HP
     rw [Int.toNat_natCast, ← Hklen, List.take_length]
-    ihave Hown := lease.leaseOwn_eq (show mvcc.ktlItems (mvcc.ktlApply ∅ ents) keys =
-        mvcc.pendItems ([[], []] ++ R) [] from by
+    have hItems : mvcc.ktlItems (mvcc.ktlApply ∅ ents) keys =
+        mvcc.pendItems ([[], []] ++ R) [] := by
       apply GMap.ext; intro it
       rw [mvcc.ktlItems_lookup, hcutL]
       by_cases h : it.Key' ∈ keys
@@ -613,7 +637,10 @@ theorem mvcc.store.restore.wp_proof
           · exact absurd ((Hkset it.Key').2 hh) h
         cases hl : (mvcc.ktlApply ∅ ents).lookup it.Key' with
         | none => rfl
-        | some _ => rw [hl] at h2; cases h2) $$ Hown
+        | some _ => rw [hl] at h2; cases h2
+    ihave Hown := lease.leaseOwn_eq hItems $$ Hown
+    -- (C′ step 3) the restored log's receipt for its item map, from `restoreChunk`'s
+    ihave #Hpc := mvcc.pendCost_ktl (GF := GF) ([[], []] ++ R) [] _ keys B hItems.symm HBc $$ HB
     (try wp_auto)
     -- `tx.RUnlock()`, the two parts of the read token joined
     ihave Htok := Hjoin $$ HtA HtB
@@ -640,12 +667,13 @@ theorem mvcc.store.restore.wp_proof
         $$ [Hrt Hncmp Hlc HRevQ Hcur1 Hcmp Hb Hkvi]
     · iunfold mvcc.restoreDone
       iframe
+      iexact Hpc
     iunfold mvcc.resumeK at HK
     cases hres' : r.resumes
     · simp only [hres', Bool.false_eq_true, ↓reduceIte] at *
       (try wp_auto)
       iapply HΦ
-      iframe Hown
+      iframe Hpc Hown
       iapply HK $$ HD
     simp only [hres', ↓reduceIte] at *
     have hsc : r.sched.getD (W64 0) ≠ W64 0 := by
@@ -672,7 +700,7 @@ theorem mvcc.store.restore.wp_proof
       · iframe #
       (try wp_auto)
       iapply HΦ
-      iframe Hown
+      iframe Hpc Hown
       iexact HFin
     | ok ei =>
       -- `s.lg.Warn("compaction encountered error", ...)`
@@ -690,7 +718,7 @@ theorem mvcc.store.restore.wp_proof
       · iframe #
       (try wp_auto)
       iapply HΦ
-      iframe Hown
+      iframe Hpc Hown
       iexact HFin
   -- the empty bucket (`NewStore`): no record, no entry
   have hRe := hns hR0
@@ -895,6 +923,9 @@ theorem mvcc.store.restore.wp_proof
   -- `s.lg.Info("kvstore restored", zap.Int64("current-rev", s.currentRev))`
   ihave #Hzap : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
   · iPkgInit
+  imod mvcc.pendCost_init (GF := GF) with #Hpc0
+  ihave #Hpc := mvcc.pendCost_eq (GF := GF) (ilog := [[], []]) (pend := [])
+    (ilog' := [[], []] ++ []) (pend' := []) (by rw [List.append_nil]) $$ Hpc0
   wp_apply hZI64 _ _ as %f1 -
   (try wp_auto)
   wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field) [f1]
@@ -910,11 +941,14 @@ theorem mvcc.store.restore.wp_proof
   simp only [show (⟨none, none⟩ : mvcc.CmpRecs).resumes = false from rfl, Bool.false_eq_true,
     ↓reduceIte]
   iapply HΦ
+  isplitl []
+  · iexact Hpc
   isplitl
   · iapply HK
     iunfold mvcc.restoreDone
     simp only [mvcc.CmpRecs.empty, Option.getD_none]
     iframe
+    iexact Hpc
   · itrivial
 
 end proof

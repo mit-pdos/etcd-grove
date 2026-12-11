@@ -1918,7 +1918,7 @@ theorem applierV3backend.Authenticate.wp_specX
   iunfold apply.backendIs at Hb'
   icases Hb' with ⟨%opts, #Hopts, #Hok⟩
   iunfold apply.backendOptsOk at Hok
-  icases Hok with ⟨-, -, -, -, -, -, -, -, -, -, #Hci⟩
+  icases Hok with ⟨-, -, -, -, -, -, -, -, -, -, #Hci, -⟩
   iunfold apply.isConsistentIndexer at Hci
   icases Hci with ⟨%cii, %Hcii, #HCI⟩
   ihave #Hs' := Hs

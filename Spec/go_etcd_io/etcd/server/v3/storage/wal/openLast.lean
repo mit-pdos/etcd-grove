@@ -7,6 +7,8 @@ unchanged at the first step, with the pin of the WAL's last segment (`walInv_ope
 success the pin, a path to the WAL directory and the last segment's file opened read-write and locked
 (`walLastOpen`); on an error (no WAL: the directory's read fails; the lock's open fails) the pin put back
 and the token returned. The update's result `o` is the client's `Q o`; a success had a WAL (`o ≠ none`).
+With `hard` (F12 (D1), `wal.Repair.spec`'s) and the incarnation's hard-stop witness `walDecStopI dir ic`, the
+pinned layout's tail is hard (`walLastOpen`'s last fact: `TailHard`, `HardHandle`).
 
 `openLast.specHeld` (2026-11-15, the lock semantics; `notes/wal-units/locks.md`, item 5): the path where
 the last segment's lock is still held through another open file description (a WAL handle whose `Close`
@@ -44,18 +46,20 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 
 /-- See the file header. -/
 abbrev go_etcd_io.etcd.server.v3.storage.wal.openLast.spec (Mr : WalMarshal) : Prop :=
-  ∀ (lg : Loc) (R : Roots) (jr : Ino) (r dir nm : GoString) (qp : Qp) (Q : Option WalDur → IProp GF) (ic : Nat),
+  ∀ (hard : Bool) (lg : Loc) (R : Roots) (jr : Ino) (r dir nm : GoString) (qp : Qp)
+    (Q : Option WalDur → IProp GF) (ic : Nat),
   InArea r dir nm → NameOk nm → cleanAbsPath r → PathFits dir →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
       WalFs.walAreaOk walCodec Mr R jr r ∗ osPathS R r (DFrac.own qp) jr ∗ walAreaRes jr ∗
       osCallPerm (callKey R r) 1 ∗ WalFs.walUnlockedTok ∗
       (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ AU <{ ∃∃ o : Option WalDur, WalFs.walDirIsI dir ic o }> @ walAuMask, ∅
-        <{ WalFs.walDirIsI dir ic o, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q o }>) }}
+        <{ WalFs.walDirIsI dir ic o, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q o }>) ∗
+      (if hard then WalFs.walDecStopI dir ic else (True : IProp GF)) }}
     (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.openLast)) (Val #lg)) (Val #dir))
   {{ (lf : Loc) (err : GoInterface), RET (PairV #lf #err); osPathS R r (DFrac.own qp) jr ∗
       walAreaRes jr ∗ osCallPerm (callKey R r) 1 ∗ ∃ o : Option WalDur, Q o ∗
       ((⌜err ≠ GoInterface.nil⌝ ∗ WalFs.walUnlockedTok) ∨
-       (⌜err = GoInterface.nil ∧ o ≠ none⌝ ∗ walLastOpen walCodec Mr R jr dir lf)) }}
+       (⌜err = GoInterface.nil ∧ o ≠ none⌝ ∗ walLastOpen walCodec Mr R jr dir hard lf)) }}
 
 /-- See the file header (`specHeld`). -/
 abbrev go_etcd_io.etcd.server.v3.storage.wal.openLast.specHeld : Prop :=

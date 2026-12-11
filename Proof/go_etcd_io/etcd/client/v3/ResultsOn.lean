@@ -482,7 +482,9 @@ theorem client_lease_grant_on [HasExt reflectExt] (l conn : Loc) (addr : GoStrin
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ lessorRemoteAtC l conn [addr] ∗ auth.authPubLbM E.authMode n ∗
       isGrpcRpcMd addr go!"/etcdserverpb.Lease/LeaseGrant" (etcdLeaseGrantSpecOn T E ρ γl) ∗
       metadata.outMD ci om ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗
-      □ (∀ id : w64, clientOpAuOn T E ρ conn om (.leaseGrant id ttl) (Q id)) }}
+      □ (∀ id : w64, clientOpAuOn T E ρ conn om (.leaseGrant id ttl) (Q id)) ∗
+      -- (#90, ledger 2026-12-08) with auth off, the client's lease right (vacuous with auth on)
+      □ (⌜E.authOn = false⌝ → kvLeaseRight ρ.kv) }}
     (App (App (Val (l @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.lessor.ty @!! go!"Grant"))
       (Val #(GoInterface.ok ci))) (Val #ttl))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (
@@ -499,7 +501,7 @@ theorem client_lease_grant_on [HasExt reflectExt] (l conn : Loc) (addr : GoStrin
           leaseCheckFrom T E (auth.mdTokenOf md) n (fun _ => iprop(True))) ∨
       (⌜err ≠ GoInterface.nil ∧ clientErr err ∧ resp = null⌝ ∗
         go_etcd_io.etcd.cache.v3.statusErrOk err)) }} := by
-  iintro %Φ ⟨#Pc, Hlt, #Hrem, #Hn, #Hreg, #Hom, #Hctx, #Hce, #Hau⟩ HΦ
+  iintro %Φ ⟨#Pc, Hlt, #Hrem, #Hn, #Hreg, #Hom, #Hctx, #Hce, #Hau, #Hright⟩ HΦ
   iapply (v3.lessor.wp_Grant l conn [addr] (etcdLeaseGrantSpecOn T E ρ γl)
     (fun m => iprop(⌜m.id ≠ W64 0⌝ ∗
         etcdReached (EM := v3rpc.etcdModelOfServer E ρ.rd E.authOn) m.hdr.revision ∗
@@ -520,15 +522,29 @@ theorem client_lease_grant_on [HasExt reflectExt] (l conn : Loc) (addr : GoStrin
   · ipureintro; rfl
   iexists n
   iframe Hn
+  cases hon : E.authOn
+  · -- off: the client's lease right, at no result (`leaseGrantResT false` is `True`)
+    ihave #Hr := Hright $$ %rfl
+    iexists (fun _ _ => iprop(□ True))
+    isplitr
+    · iapply leaseGrantPermitM_false_of_right $$ Hr
+    iintro %m %Hid #Hre Hlive - #Hck
+    isplitr
+    · ipureintro; exact Hid
+    iframe Hre
+    isplitl [Hlive]
+    · iexact Hlive
+    iexists md
+    iframe Hck Hmd
+    iunfold v3rpc.leaseGrantResT
+    iintro %h; cases h
   iexists Q
   isplitr
-  · cases hon : E.authOn
-    · iapply leaseGrantPermitM_false
-    · simp only [leaseGrantPermitM]
-      iintro %id
-      ihave Hau1 := Hau $$ %id
-      ihave H := clientOpAuOn_attempt T E ρ conn om md _ (Q id) $$ Hmd Hau1
-      iapply kvOpAuOn_leaseGrant $$ H
+  · simp only [leaseGrantPermitM]
+    iintro %id
+    ihave Hau1 := Hau $$ %id
+    ihave H := clientOpAuOn_attempt T E ρ conn om md _ (Q id) $$ Hmd Hau1
+    iapply kvOpAuOn_leaseGrant $$ H
   iintro %m %Hid #Hre Hlive Hres #Hck
   isplitr
   · ipureintro; exact Hid
@@ -547,7 +563,10 @@ theorem client_lease_revoke_on [HasExt reflectExt] (l conn : Loc) (addr : GoStri
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ lessorRemoteAtC l conn [addr] ∗ auth.authPubLbM E.authMode n ∗
       isGrpcRpcMd addr go!"/etcdserverpb.Lease/LeaseRevoke" (etcdLeaseRevokeSpecOn T E ρ) ∗
       metadata.outMD ci om ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗
-      □ clientOpAuOn T E ρ conn om (.leaseRevoke id) Q }}
+      □ clientOpAuOn T E ρ conn om (.leaseRevoke id) Q ∗
+      -- (#90, ledger 2026-12-08, the guarded right) with auth off, the client's own update of the revocation, told
+      -- nothing (vacuous with auth on; boxed: the call may be retried)
+      □ (⌜E.authOn = false⌝ → kvAu1 ρ.kv (kvOpStep (.leaseRevoke id)) Q) }}
     (App (App (Val (l @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.lessor.ty @!! go!"Revoke"))
       (Val #(GoInterface.ok ci))) (Val #id))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (
@@ -558,7 +577,7 @@ theorem client_lease_revoke_on [HasExt reflectExt] (l conn : Loc) (addr : GoStri
           leaseCheckFrom T E (auth.mdTokenOf md) n (fun _ => iprop(True))) ∨
       (⌜err ≠ GoInterface.nil ∧ clientErr err ∧ resp = null⌝ ∗
         go_etcd_io.etcd.cache.v3.statusErrOk err)) }} := by
-  iintro %Φ ⟨#Pc, Hlt, #Hrem, #Hn, #Hreg, #Hom, #Hctx, #Hce, #Hau⟩ HΦ
+  iintro %Φ ⟨#Pc, Hlt, #Hrem, #Hn, #Hreg, #Hom, #Hctx, #Hce, #Hau, #Hright⟩ HΦ
   iapply (v3.lessor.wp_Revoke l conn [addr] (etcdLeaseRevokeSpecOn T E ρ)
     (fun m => iprop(etcdReached (EM := v3rpc.etcdModelOfServer E ρ.rd E.authOn) m.hdr.revision ∗
         ∃ md, clientAttemptMd conn om md ∗
@@ -575,13 +594,25 @@ theorem client_lease_revoke_on [HasExt reflectExt] (l conn : Loc) (addr : GoStri
   · iintro !> %_; itrivial
   iexists n
   iframe Hn
+  cases hon : E.authOn
+  · -- off: the client's own update of the revocation (`leaseRevokeResT false` is `True`)
+    ihave #Hr := Hright $$ %rfl
+    iexists Q
+    isplitr
+    · simp only [leaseRevokePermitM]
+      iexact Hr
+    iintro %m #Hre - #Hck
+    isplitr
+    · iexact Hre
+    iexists md
+    iframe Hck Hmd
+    iunfold v3rpc.leaseRevokeResT
+    iintro %h; cases h
   iexists Q
   isplitr
-  · cases hon : E.authOn
-    · iapply leaseRevokePermitM_false
-    · simp only [leaseRevokePermitM]
-      ihave H := clientOpAuOn_attempt T E ρ conn om md _ Q $$ Hmd Hau
-      iapply kvOpAuOn_leaseRevoke $$ H
+  · simp only [leaseRevokePermitM]
+    ihave H := clientOpAuOn_attempt T E ρ conn om md _ Q $$ Hmd Hau
+    iapply kvOpAuOn_leaseRevoke $$ H
   iintro %m #Hre Hres #Hck
   isplitr
   · iexact Hre

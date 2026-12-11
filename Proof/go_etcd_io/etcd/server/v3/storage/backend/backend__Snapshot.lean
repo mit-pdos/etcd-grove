@@ -57,7 +57,7 @@ variable [github_com.dustin.go_humanize.Assumptions]
 
 private instance fkRd_timeless (γ : BNames) (P : BParams) (rv : RView) :
     Timeless (fkRd (GF := GF) γ P rv) := by
-  unfold fkRd fkVR; infer_instance
+  unfold fkRd fkRdF fkVR; infer_instance
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
 /-- bbolt's `DB.Begin(false)` outside the batch lock, in the backend's vocabulary, at `theFs`: the

@@ -28,6 +28,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   RequestHeader_instance : RequestHeader.TypeAssumptions
   InternalRaftRequest_instance : InternalRaftRequest.TypeAssumptions
   EmptyResponse_instance : EmptyResponse.TypeAssumptions
+  LeasePrimaryRequest_instance : LeasePrimaryRequest.TypeAssumptions
   InternalAuthenticateRequest_instance : InternalAuthenticateRequest.TypeAssumptions
   InternalRaftStringer_instance : InternalRaftStringer.TypeAssumptions
   txnRequestStringer_instance : txnRequestStringer.TypeAssumptions
@@ -271,6 +272,7 @@ attribute [instance] Assumptions.Metadata_instance
   Assumptions.RequestHeader_instance
   Assumptions.InternalRaftRequest_instance
   Assumptions.EmptyResponse_instance
+  Assumptions.LeasePrimaryRequest_instance
   Assumptions.InternalAuthenticateRequest_instance
   Assumptions.InternalRaftStringer_instance
   Assumptions.txnRequestStringer_instance

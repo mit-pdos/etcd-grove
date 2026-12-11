@@ -1152,7 +1152,11 @@ abbrev applyErrVars : IProp GF :=
     EtcdGrove.errVarApart go_etcd_io.etcd.server.v3.etcdserver.errors.ErrNoSpace
       go_etcd_io.etcd.server.v3.lease.ErrLeaseExists ∗
     EtcdGrove.errVarApart go_etcd_io.etcd.server.v3.etcdserver.errors.ErrNoSpace
-      go_etcd_io.etcd.server.v3.lease.ErrLeaseTTLTooLarge)
+      go_etcd_io.etcd.server.v3.lease.ErrLeaseTTLTooLarge ∗
+    -- (lease timing S5 stage B, 2026-12-07) `lease.ErrNotPrimary`, `dispatch`'s claim check's answer
+    EtcdGrove.errVarLeaf go_etcd_io.etcd.server.v3.lease.ErrNotPrimary ∗
+    EtcdGrove.errVarApart go_etcd_io.etcd.server.v3.etcdserver.errors.ErrNoSpace
+      go_etcd_io.etcd.server.v3.lease.ErrNotPrimary)
 
 /-- The apply package's facts: its gauge `alarms` holds a fixed `*prometheus.GaugeVec` (whose
 `WithLabelValues` is the trust boundary, `Spec/github_com/prometheus/client_golang/prometheus/

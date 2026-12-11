@@ -272,7 +272,7 @@ theorem etcd_rangeHandlerNR [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
         unfold rangeReplyOk
         ihave #Hsc : srvLogCert E log $$ []
         · unfold srvLogCert; iframe #; ipureintro; exact ⟨Hlog.1, Hlog.2.2.1⟩
-        ihave #HQl2 := leaseClause_of_on ρ.kv.au o.base.serializable E (γr.kv.lm = .none) Q log hEon $$ HQl'
+        ihave #HQl2 := HQl'
         iexists log
         iframe #
         isplitr

@@ -103,7 +103,7 @@ theorem k8s_startG [G : GooseGlobalGS HasLC.hasLC GF] (L₀ : GooseLocalGS GF)
   obtain ⟨hkvs, hch, hrev⟩ := bootSt_facts c.γk hlog (distPs d.cluster) _ hbl
   have hc0 := compacted_boot _ hch hrev
   simp only [hauth]
-  isimp only [ne_eq, not_true_eq_false, decide_false, Bool.false_eq_true, ↓reduceIte] at Hetcd
+  try isimp only [ne_eq, not_true_eq_false, decide_false, Bool.false_eq_true, ↓reduceIte] at Hetcd
   ihave #Hmem : membersAt (Gg := hG.goose_globalGS) d.eps c.view $$ []
   · rw [show d.eps = d.cluster.members.map etcd_dist.Member.client from rfl]
     iapply github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.membersAt_of_members

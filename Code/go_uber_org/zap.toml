@@ -31,7 +31,10 @@ translate = ["!*", "DebugLevel", "InfoLevel", "WarnLevel", "ErrorLevel",
   # `FatalLevel` returns an entry whose `after` hook panics or exits (zapcore's `CheckWriteAction`)
   "Logger.Panic", "Logger.Fatal", "PanicLevel", "FatalLevel",
   # (prove-logutil, 2026-11-28) what logutil's `DefaultZapLoggerConfig` initializer calls
-  "NewAtomicLevelAt", "NewAtomicLevel", "AtomicLevel.SetLevel"]
+  "NewAtomicLevelAt", "NewAtomicLevel", "AtomicLevel.SetLevel",
+  # (i85-zapnamed, 2026-12-10) `Logger.Named` (until then a pending hypothesis of the server's Link):
+  # `raftConfig`'s `cfg.Logger.Named("raft")`; its body is `clone` and `strings.Join`
+  "Logger.Named"]
 # zapcore so that the generic `anyFieldC[T]` (a function type returning `zapcore.Field`) is
 # translated: Goose emits an axiomatized generic type as `∀ (T : go.type), go.type`, which
 # does not elaborate (the Lean name is go.GoType).

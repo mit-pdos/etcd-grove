@@ -54,7 +54,7 @@ theorem txnRes.wp_proof (wp_nodeTx : nodeTx.spec (GF := GF) (hG := hG))
   wp_start as ⟨#Hin, #Ht, #Hsl, #Hms⟩
   ihave #Ppb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb $$ []
   · iPkgInit
-  ihave ⟨%Hpl, #Hmall⟩ := opRespsMsg_getElem ps ms $$ Hms
+  ihave ⟨%Hpl, #Hmall⟩ := opRespsMsg_at ps ms $$ Hms
   ihave %Hrl := ownSlice_len $$ Hsl
   iunfold txOwn at Ht
   icases Ht with ⟨#Hcm, #Hth, #He, %Hidx⟩

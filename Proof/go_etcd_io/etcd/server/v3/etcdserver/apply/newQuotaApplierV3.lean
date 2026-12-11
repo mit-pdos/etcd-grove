@@ -206,10 +206,10 @@ theorem apply.newQuotaApplierV3.wp_proof
   isplitr
   · -- `LeaseGrant` (the lease-grant stage, 2.11): the layer's own
     imodintro
-    iintro %r %rq %g %log %T %rs %U %Pre %Q %Post %info
+    iintro %r %rq %g %log %T %rs %U %cl %Pre %Q %Post %info
     imodintro
     iintro %Φ' ⟨Htt, Hpre⟩ HΦ'
-    iapply (hLG E Ch c (.ok bi) p r rq g log T rs U Pre Q Post info) $$ [Hpre Htt] HΦ'
+    iapply (hLG E Ch c (.ok bi) p r rq g log T rs U cl Pre Q Post info) $$ [Hpre Htt] HΦ'
     iframe Hpre Htt
     iunfold apply.quotaIs
     iframe #

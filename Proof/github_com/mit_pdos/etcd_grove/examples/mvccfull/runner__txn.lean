@@ -319,7 +319,7 @@ theorem runner.txn.wp_proof
     -- the sub-operations
     iunfold lessorW at Hles
     icases Hles with ⟨%rd, %r, Hl1, Hl2, Hl3, Hl4, Hl5, Hl6, Hl7, Hlo, Hl9, Hl10, Hl11, Hl12, Hl13,
-      Hl14, Hl15, %Hl16, Hl17, #Hl18⟩
+      Hl14, Hl15, %Hl16, Hl17, #Hl18, Hl19⟩
     ihave %Hsubl := ownSlice_len $$ Hosubs
     ihave HI : (∃ (j : w64) (sv0 : subOp) (pend : List Change), "Hi" ∷ i_ptr ↦ j ∗
         "Hs" ∷ s_ptr ↦ sv0 ∗
@@ -451,7 +451,7 @@ theorem runner.txn.wp_proof
       · iapply hR1'.2; iframe
       ihave Hles : lessorW v.ι.kv v.bk f v.lp (leasesAfter ks ops v.ops) v.U
           (commitSt (σOf ks ops v.ops) pend)
-        $$ [Hl1 Hl2 Hl3 Hl4 Hl5 Hl6 Hl7 Hlo Hl9 Hl10 Hl11 Hl12 Hl13 Hl14 Hl15 Hl17]
+        $$ [Hl1 Hl2 Hl3 Hl4 Hl5 Hl6 Hl7 Hlo Hl9 Hl10 Hl11 Hl12 Hl13 Hl14 Hl15 Hl17 Hl19]
       · iunfold lessorW; iexists rd, r; rw [pendItems_commit]; iframe; iframe Hl18; ipureintro; exact Hl16
       iapply HΦ
       isplitl [Hrd]

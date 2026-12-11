@@ -88,11 +88,11 @@ theorem leaseRecEnc_key_lt (a b : w64 × w64 × w64) (h : uint.Z a.1 < uint.Z b.
 /-- **A grant of an id above every live one appends its record.** -/
 theorem leaseRecsOk_grant (r : GMap GoString backend.BktData) (L : List w64) (id t : w64)
     (h : leaseRecsOk r L) (hL : ∀ l ∈ L, 0 ≤ sint.Z l ∧ sint.Z l < sint.Z id) (hid : 0 < sint.Z id)
-    (ht : 3600 ≤ sint.Z t) :
+    (ht : 3600 ≤ sint.Z t) (ht2 : sint.Z t ≤ 946080000) :
     leaseRecsOk (mvcc.rbSet r mvcc.leaseName (u64Le id).reverse (lease.leaseEnc id t (W64 0)))
       (L ++ [id]) := by
-  obtain ⟨recs, h1, h2, h3⟩ := h
-  refine ⟨recs ++ [(id, t, W64 0)], ?_, by rw [List.map_append, h2]; rfl, ?_⟩
+  obtain ⟨recs, h1, h2, h3, h4⟩ := h
+  refine ⟨recs ++ [(id, t, W64 0)], ?_, by rw [List.map_append, h2]; rfl, ?_, ?_⟩
   · unfold mvcc.rbSet
     rw [GMap.lookup_insert]
     simp only [Option.getD_some]
@@ -156,7 +156,11 @@ theorem leaseRecsOk_grant (r : GMap GoString backend.BktData) (L : List w64) (id
   · intro x hx
     rcases List.mem_append.1 hx with hx | hx
     · exact h3 x hx
-    · simp at hx; subst hx; exact ht
+    · simp at hx; subst hx; exact ⟨ht, rfl⟩
+  · intro x hx
+    rcases List.mem_append.1 hx with hx | hx
+    · exact h4 x hx
+    · simp at hx; subst hx; exact ht2
 
 theorem leaseRecEnc_key_ne (a b : w64 × w64 × w64) (h : a.1 ≠ b.1) :
     (lease.leaseRecEnc a).1 ≠ (lease.leaseRecEnc b).1 := by
@@ -173,8 +177,8 @@ theorem leaseRecEnc_key_ne (a b : w64 × w64 × w64) (h : a.1 ≠ b.1) :
 theorem leaseRecsOk_revoke (r : GMap GoString backend.BktData) (L : List w64) (id : w64)
     (h : leaseRecsOk r L) :
     leaseRecsOk (mvcc.rbDel r mvcc.leaseName (u64Le id).reverse) (L.filter (· != id)) := by
-  obtain ⟨recs, h1, h2, h3⟩ := h
-  refine ⟨recs.filter (fun x => x.1 != id), ?_, ?_, ?_⟩
+  obtain ⟨recs, h1, h2, h3, h4⟩ := h
+  refine ⟨recs.filter (fun x => x.1 != id), ?_, ?_, ?_, ?_⟩
   · unfold mvcc.rbDel
     rw [GMap.lookup_insert]
     simp only [Option.getD_some]
@@ -204,7 +208,7 @@ theorem leaseRecsOk_revoke (r : GMap GoString backend.BktData) (L : List w64) (i
         · have : lease.leaseRecEnc x ∈ recs.map lease.leaseRecEnc := List.mem_map_of_mem hx
           rw [← h1, mem_bktEnts'] at this; exact this
   · rw [← h2]
-    clear h1 h2 h3
+    clear h1 h2 h3 h4
     induction recs with
     | nil => rfl
     | cons x xs ih =>
@@ -213,6 +217,7 @@ theorem leaseRecsOk_revoke (r : GMap GoString backend.BktData) (L : List w64) (i
       · have hb : (x.1 != id) = true := by simpa using hx
         simp only [List.filter, hb, List.map_cons, List.map, ih]
   · intro x hx; exact h3 x (List.mem_filter.1 hx).1
+  · intro x hx; exact h4 x (List.mem_filter.1 hx).1
 
 end model
 

@@ -6,15 +6,17 @@ import (
 	"google.golang.org/grpc/metadata"
 
 	clientv3 "go.etcd.io/etcd/client/v3"
+	"go.etcd.io/etcd/server/v3/lease"
 
 	"github.com/mit-pdos/etcd-grove/examples/lib/authwork"
 	"github.com/mit-pdos/etcd-grove/examples/lib/etcdstart"
 )
 
-// The authLease workload's constants (authlease's): the TTL of its leases (etcd's MaxLeaseTTL, so
-// that none expires: Lean's Workload.needsNoExpiry), the token no provider issued, and its keys.
+// The authLease workload's constants (authlease's): the TTL of its leases (etcd's lease.MaxLeaseTTL,
+// 30 years since lease-fix12, so that none expires: Lean's Workload.needsNoExpiry; also the
+// leaseCatchup workload's), the token no provider issued, and its keys.
 const (
-	maxLeaseTTL = 9000000000
+	maxLeaseTTL = lease.MaxLeaseTTL
 	badToken    = "badtoken"
 	zKey        = "z/lease"
 	aKey        = "a/lease"

@@ -245,7 +245,7 @@ theorem distEtcd_laws [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumption
       isplitl [Hau1]
       · rw [hw]
         simp only [intuitionisticallyIf, Bool.false_eq_true, ↓reduceIte]
-        iright; iright; iright
+        iright; iright; iright; ileft
         isplitr
         · ipureintro
           exact ⟨hro, txn.txnPlainK_of_plain _ (linkv.txnPlain_txnOf _ _ _)⟩

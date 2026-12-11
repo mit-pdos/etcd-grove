@@ -42,7 +42,9 @@ log without it. -/
 theorem kvFold_snoc_cmp (γk : KVNames) (L : List EntryModel) (m : EntryModel)
     (rq : apply.IRRModel) (hdec : apply.irrDecode m.data = some rq) (hc : compactPropOk rq) :
     kvFold γk (L ++ [m]) = kvFold γk L := by
-  rw [kvFold_snoc]; exact kvEntryOn_cmp _ _ _ m rq hdec hc
+  rw [kvFold_snoc γk L m (not_revokeSkipped_of_nonwrite (Or.inr (Or.inr fun rq' hd => by
+    rw [hdec] at hd; cases hd; exact compactPropOk_nonwrite rq hc)))]
+  exact kvEntryOn_cmp _ _ _ m rq hdec hc
 
 theorem kvModel_snoc_cmp (γk : KVNames) (L : List EntryModel) (m : EntryModel)
     (rq : apply.IRRModel) (hdec : apply.irrDecode m.data = some rq) (hc : compactPropOk rq) :
@@ -80,8 +82,8 @@ theorem admStates_snoc_cmp (γk : KVNames) (L : List EntryModel) (m : EntryModel
 auth-off arm's `batchStep_plainM`, its compaction branch, without the chain premise). -/
 theorem batchStep_cmp (c₀ : w64) (m : EntryModel) (x x' : apply.ApplyKV)
     (rq : apply.IRRModel) (ht : m.typ = W32 0) (hd : m.data ≠ [])
-    (hdec : apply.irrDecode m.data = some rq) (hc : compactPropOk rq)
-    (h : batchStep c₀ m x x') :
+    (hdec : apply.irrDecode m.data = some rq) (hc : compactPropOk rq) {cl : w64}
+    (h : batchStep c₀ cl m x x') :
     x'.chain = x.chain ∧ x'.log = x.log := by
   unfold batchStep at h
   rw [if_pos ht] at h
@@ -91,7 +93,7 @@ theorem batchStep_cmp (c₀ : w64) (m : EntryModel) (x x' : apply.ApplyKV)
   obtain ⟨rq', id, hdec', -, h⟩ := h
   rw [hdec] at hdec'
   cases hdec'
-  exact applyStep_cmp rq hc _ x x' out h
+  exact apply.applyStepCl_keep (applyStep_cmp rq hc _ x x' out) h
 
 /-- **A compaction in M2's scope is one the generic apply arms cover** (N3 3a-ii;
 `applyEntryNormal`'s `plainOrCmpG_of_entryOn` for `plainEntryOn`'s compaction disjunct): `plainOrCmp`'s

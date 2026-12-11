@@ -354,7 +354,8 @@ theorem authFloorV_M_law_holds : authFloorV_M.law (GF := GF) := by
       exact List.prefix_refl _
   have hL0L : L₀ <+: L := hL0f.trans hLfL
   have hst : (kvRaftOfOn γr.kv.c0 γr.kv.ch0 (srvAuthSt0, γr.kv.log0, []) A).1 = kvAuth γr.kv L := by
-    unfold kvAuth kvFold
+    -- (lease timing S5 stage B) the auth state is the unmasked fold's (`kvAuth_unmasked`)
+    rw [kvAuth_unmasked]
     rw [kvRaftOfOn_eqv γr.raft γr.kv.c0 γr.kv.ch0 _ A L Heqv hc]
   rw [hst]
   ihave #Hw := authFloor_wand E γr (Γ.au mid) hM hc L₀ L i hL0L $$ [Hrl Htie HL Hst]
