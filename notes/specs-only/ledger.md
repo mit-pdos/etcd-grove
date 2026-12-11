@@ -32842,3 +32842,13 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   does (RestartComp:540). The give agrees code's mark with the slot's (`s0ArmMark_agree`). Polarity: the slot holds more
   (producers `s0_allocII`, `compBootFixR`, which keeps `x`); its consumers drop it; no axiom names these defs.
 - **Decision:** posted by the lead (#92 7616046560 item 2); E OK (#92 7616101108).
+### 2026-12-11 #92 (C) route (ii): `↑Ns ## ↑srvClusterN` in `bootRestartS`'s pure pre (branch `d4-hsc-bootfix/2026-12-11`)
+- **Spec:** `bootRestartS.kept`/`.recover` (BootRestartComp), their pure pre.
+- **Defect:** the server-level history holder `walHistLaws` (WalRestartLens) runs its slot steps at mask `⊤`; its
+  dist instance (`brSlotAcc_walHistLaws`, BrHistLaws) calls `brSlotAcc`'s (open) and (reopen) at `E = ⊤`, whose premise
+  `↑srvClusterN ⊆ E \ ↑Ns` needs the slot's namespace disjoint from raft's cluster namespace. Nothing in the pre says so.
+- **Evidence:** BtRSlotAcc.lean (`brSlotAcc`'s (open)/(reopen) premises, E OK #92 7617066994); BrHistLaws.lean
+  (`hClu`). A proof gap (contract shape), not an etcd bug. S0's `s0SlotN` satisfies it (`lendMask_clusterSlot`).
+- **Change:** add `↑Ns ## ↑srvClusterN` to the pure pre of both. Polarity: stronger for the caller (S0 discharges it by
+  `lendMask_clusterSlot`'s argument); no axiom names `bootRestartS`.
+- **Decision:** posted by the lead to E as a notice (#92 7617527455), awaiting ack.
