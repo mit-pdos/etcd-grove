@@ -36278,3 +36278,58 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
 - **Decision:** coordinator-E #84 7609021012: PROCEED with `SrvRaft.mt` as ruled (pg62's ruling 1); the post-side row of
   `bootstrap.wp_proofRestart` (a pass-through) joins the Frans bundle (with the cindex2 packet); landing waits for
   Frans. Applied pg64.
+
+## 2026-12-11 pg65 (S8c's (B) restart arms): `NewLessor`'s backend-record wand applied; `Recover.spec`'s wand has no exact text (stopped)
+
+- **Spec:** ruling 2 of coordinator-E #84 7608895673 on ledger pg62 ((B)'s restart arms: the backend-record wand on
+  `lease.NewLessor.spec`/`lease.lessor.Recover.spec`, discharged by the server from `leaseTTLsMt` + `grantTTL_idem`),
+  with ledger pg53's approved (B) texts. Specs `lease.NewLessor.spec`/`specAt`, `lease.newLessor.spec`/`specAt`,
+  `lease.lessor.Recover.spec`, `lease.lessor.Grant.spec`; definitions `isApplyLessor`, `grantPre`, `leLend`, `AEnv`,
+  `srvLpFix`, `ttlTie`, `lessorRdBody`. Not a `TopLevelRobustness` statement, `Link` hypothesis or axiom text.
+  SpecPlan: no counterpart.
+- **Fingerprint walk (before any edit; `tmp/fpwalk.py`, `tmp/fppath.py` on `tmp/pg24/tcb.json`):**
+  | target | axioms | path | side |
+  |---|---|---|---|
+  | `NewLessor.spec`, `newLessor.spec`, `lessor.Recover.spec`, `lessor.Grant.spec`, `lessor.Renew.spec` | none | not in the deep-fingerprint graph | — |
+  | `isApplyLessor` | `EtcdServer.leaseTimeToLive`, `EtcdServer.rangeStream`, `etcd_dist.NewPeerHandler_dist`, `etcd_dist.Serve_dist` | `isApplyLessor ← srvReadFieldsAtM ← isServerReadM ←` the spec's pre (`leaseTimeToLive`, `rangeStream`), `srvPeerServeOk` (pre), `etcdstart.memberUpL` (pre) | premise side: pg53's 4 rows confirmed. The triple sits in the pre, so its own pre is contravariant there (a triple asking more is easier to give); harmless as pg53 says: none of these paths dispatches an entry or calls `Grant` |
+  | `grantPre`, `leLend` | the same 4 | through `isApplyLessor` | premise side |
+  | `srvLpFix` | none | not in the graph | — |
+  | `AEnv` (a new field with a default) | the 24 of `kvInv`'s row (pg63) | the type of the environments' binders | read only through `grantPre`/`leLend`/`srvLpFix` (rows above) |
+  | `ttlTie`, `lessorRdBody` (step 3; not in pg53's polarity list) | 21: `EtcdServer.{leaseTimeToLive,rangeStream}`, `etcd_dist.{NewPeerHandler_dist,Serve_dist,RequestProgress_dist,Watch_dist}`, the 15 `authd` axioms | `ttlTie ← lessorRdBody ← lessorRdInv ←` `lessorInv ← srvLessorRd` (`leaseTimeToLive`'s pre; `srvPeerServeOk`; `srvInvAt ← srvLeaseRd ← memberUpL`), `winTieRes ← srvKVInvs ← … ← isServerReadM` (`rangeStream`'s pre), `isLeaseObj ← lessorMu ← lessorRd ← mvcc.isLessor ← … ← srvKVCore ← srvKVFacts ← … ← wgsGuard ← … ← isNewClient` (the clients' pres; `New_user_dist`'s post under `wgsGuard`'s antecedent, as pg63's `kvInv` row) | premise side: an invariant's content, relied on |
+  No post-side row.
+- **Applied (exact, ledger pg53's (B) text and ruling 2):** `NewLessor.spec`/`specAt` (and `newLessor`'s, the
+  internal spec they rest on): binder `(Wt : GName → w64 → Int → IProp GF)`; pre `+ □ (∀ (γl : GName) (id tr : w64),
+  ⌜(id, tr) ∈ recs.map (fun x => (x.1, x.2.1))⌝ -∗ Wt γl id (sint.Z (lease.grantTTL cfg.MinLeaseTTL' tr)))` (pg53's
+  "`(id, tr)` is a lease record of the backend it recovers" named as the records' id and TTL); post `+
+  lease.lessorTtlPin γl Wt` (the allocation's placeholder `True` replaced by `Wt`). The server passes `srvWlt
+  ρ.rd.kv` and discharges the wand by the new `restart_ttlPin` (`NewServerRFacts.lean`: the committed `A`'s
+  requested log through `srvReqLogLb_of_rlogLb`, `kvInv`'s tie `γk.rlog = γ.raft.log`, `kvModel_eqv`;
+  `imageLeasesAtT_recs`' last conjunct and `grantTTL_idem`); a fresh boot (`recs = []`) and mvccfull's `runner.open`
+  (`Wt := True`) trivially. The wand has no reader yet (step 3's `ttlTie`).
+- **Defect (the stop): `Recover.spec`'s wand is not given exactly.** "The same backend-record wand as `NewLessor`'s, at
+  the lessor's `γl`": `Recover` has no `Wt` (a lessor's `Wt` is pinned by `NewLessor`, not in `lessorInv`), and its pre
+  names no minimum (`lessorCfg`'s `minLeaseTTL` is existential; `Recover`'s post gives `∃ mt, lF "minLeaseTTL" lp ↦□
+  mt`), so `NewLessor`'s text, at `cfg.MinLeaseTTL'`, has no instance. Proposed (for E):
+  (R1, recommended: `Grant`'s approved shape, text 1a's wand)
+  ```lean
+      □ (∀ (id tr : w64), ⌜(id, tr) ∈ recs.map (fun x => (x.1, x.2.1))⌝ -∗ ∀ mt : w64,
+        lease.lF go!"minLeaseTTL" lp ↦□ mt -∗ lease.ttlRec γl id (sint.Z (lease.grantTTL mt tr))) ∗
+  ```
+  in `Recover.spec`'s pre; the server proves it at `applySnapshot` by `ttlRec_of_pin` from `NewLessor`'s
+  `lessorTtlPin γl (srvWlt ρ.kv)` (to be kept with the server's lessor facts, beside `lessorTimePins`) and
+  `restart_ttlPin`'s analogue at the snapshot's applied list (`hpre0`, `imageLeasesAtT_recs`), the cell's `mt` the
+  member's by `srvSnapRO`'s cell at `E.mt` (pg60). (R2) the literal reading: binder `Wt`, pre `+ lease.lessorTtlPin γl
+  Wt ∗ □ (∀ id tr, ⌜…⌝ -∗ ∀ mt, lF "minLeaseTTL" lp ↦□ mt -∗ Wt γl id (sint.Z (grantTTL mt tr)))`: the same with the pin
+  in the pre. Rows: `Recover.spec` none (walk above). Either is needed by step 3 (`ttlTie γl` holds `ttlRec` of every
+  lease; `Recover` replaces the history by `recSnap`, whose leases' records only this wand gives).
+- **Step 3's plumbing, found (no text):** `ttlTie γl` makes `lessorRdBody` take `γl`, and `NewLessorAlloc` allocates
+  `inv lessorRdN (lessorRdBody γr)` (`lessor_rd_alloc`) before `γl`'s ghost key pins `γr` (`lessorPinR`), which
+  `ttlRec` needs: the readers' invariant is to be allocated after the pin (inside the slot's opening, `inv_alloc` at any
+  mask), `lessor_rd_alloc` split into the names and the invariant.
+- **Polarity:** as the walk: `NewLessor`'s pre asks more of its caller and its post claims a pin (ghost only, the
+  saved predicate allocated fresh); reached by no axiom. True of Go: the lessor's recovered TTLs are the records',
+  raised to `minLeaseTTL` (`initAndRecover`, `lessor.go:815-830`).
+- **Status:** `NewLessor`'s half applied and green (pg65); `Recover`'s wand, `Grant`'s TTL wand, `Renew`'s nil arm,
+  `GrantTtlEv` and `ttlTie` not started (`Grant`'s and the carrier's producer need text 4's `srvGrantEv`, not in the
+  tree; `Renew`'s needs `ttlTie`, which needs `Recover`'s).
+- **Decision:** pending (coordinator-E).

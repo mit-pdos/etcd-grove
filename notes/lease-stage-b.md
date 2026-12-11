@@ -4271,3 +4271,29 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   primary arm). The first consumer stays S9's.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed beyond the approved rows (pg55
   `bkRestAtNAL`, pg63 `srvImageOn`); no axiom; no new `sorry` (the temporary one at `lessor__Promote.lean` off).
+
+## pg65 (2026-12-11, promise ghost session 65: (B)'s restart arm for `NewLessor` green; `Recover`'s wand stopped, ledger pg65)
+
+- **Read:** pg53, pg58, pg64; ledger pg53 ((B) approved), pg62 (ruling 2).
+- **Walk (ledger pg65's table):** `NewLessor`/`newLessor`/`Recover`/`Grant`/`Renew` specs: no axiom; `isApplyLessor`,
+  `grantPre`, `leLend`: pg53's 4 premise-side rows confirmed; `AEnv`: the 24, a new field read only through those;
+  `ttlTie`/`lessorRdBody`: 21 axioms, all premise side (invariant content; `New_user_dist` under `wgsGuard`'s
+  antecedent). No post-side row.
+- **Done (branch `lease-promise-ghost/2026-12-10`, fast-forwarded; the WIP branch deleted):** `NewLessor.spec`/`specAt` and `newLessor.spec`/`specAt`: `Wt`,
+  the backend-record wand (pre), `lessorTtlPin γl Wt` (post); `newLessor_alloc_at`/`newLessor_alloc` allocate the
+  saved predicate at `Wt` (the `True` placeholder gone) and return the pin. The server: `NewServer` (`recs = []`) and
+  `NewServerR` pass `srvWlt ρ.rd.kv`, the latter discharging the wand by `restart_ttlPin` (`NewServerRFacts.lean`, new:
+  `srvReqLogLb_of_rlogLb`, `kvInv`'s `rlog` tie, `kvModel_eqv`, `imageLeasesAtT_recs`' last conjunct,
+  `grantTTL_idem`); the pin is bound (`#HltPin`) and not yet kept. mvccfull's `runner.open`: `Wt := True`.
+- **Stopped (ledger pg65, pending):** `Recover.spec`'s wand: no `Wt` and no minimum in its pre; proposed (R1) `Grant`'s
+  shape (`∀ mt, lF "minLeaseTTL" lp ↦□ mt -∗ ttlRec γl id (grantTTL mt tr)`), (R2) `Wt` with the pin in the pre.
+- **Builds:** VM narrow green (`tmp/pg44/pg65-n1.log`, 6 targets); the cone against `d93ca43b2f`
+  (`tmp/pg44/pg65-c1.log`, with the temporary `sorry`): green (46 leaves); `etc/tier-check.py --check`: ok (191 known).
+- **Next:** E's ruling on pg65; then `Recover`'s wand (and the server keeping `lessorTtlPin γl (srvWlt)`, discharging
+  at `applySnapshot`), step 3 (`ttlTie γl` with the record: `lessorRdBody γl`, the readers' invariant allocated after
+  the pin), `Renew`'s nil arm; `Grant`'s TTL wand and `GrantTtlEv` with text 4's `srvGrantEv` (not in the tree).
+- **¬leasesNoExpiry consumers:** unchanged from pg58 (none discharges the guard; pass-throughs `promote_finishQ`,
+  `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`, `ApplyLeasePrimary`, `srvLessorEpoch`'s
+  primary arm). The first consumer stays S9's.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no new `sorry` (the temporary
+  one at `lessor__Promote.lean` off).

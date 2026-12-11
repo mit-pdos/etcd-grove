@@ -17,6 +17,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RestPeers
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapRecvOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RestConf
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ImageLeasesOn
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseTimeGhost
 
 @[expose] public section
 
@@ -361,6 +362,52 @@ theorem restart_noGrant (γr : ReadNames) (A : List EntryModel) (hpre : γr.raft
   rw [hlm] at hp
   rw [appliedTableM_true, hpre, List.nil_append, kvLeasesOn_none _ A hp]
   rfl
+
+/-- (#90 pg65, S8c's (B) restart arms; ruling 2 of coordinator-E #84 7608895673) **The recovered records' TTLs are
+the server's TTL pin's** (`srvWlt`): the backend-record wand of `lease.NewLessor.spec`/`Recover.spec` at the server's
+pin, for records whose ids are the applied table's and whose TTLs are their requests' `grantTTL` at the member's
+minimum (`imageLeasesAtT_recs`' last conjunct, `leaseTTLsMt`), from the committed `A`'s requested log (the KV
+invariant's tie `γk.rlog = γ.raft.log`, `kvModel_eqv`) and `grantTTL_idem`. -/
+theorem restart_ttlPin (γr : ReadNames) (A : List EntryModel) (hpre : γr.raft.pre = []) (mt : w64)
+    (hmt : mt = γr.kv.lt.mt) (recs : List (w64 × w64 × w64))
+    (hperm : (recs.map (·.1)).Perm (appliedTableM γr A).ids)
+    (hT : ∀ x ∈ recs, ∀ p ∈ appliedTableM γr A, p.1 = x.1 → x.2.1 = lease.grantTTL γr.kv.lt.mt p.2) :
+    ⊢ kvInv (GF := GF) γr.raft γr.kv -∗ srvRaftLogInv γr.raft -∗ srvRLogLb γr.raft A ={⊤}=∗
+      □ (∀ (γl : GName) (id tr : w64), ⌜(id, tr) ∈ recs.map (fun x => (x.1, x.2.1))⌝ -∗
+        srvWlt γr.kv γl id (sint.Z (lease.grantTTL mt tr))) := by
+  iintro #Hkv #Hr #HA
+  imod (srvReqLogLb_of_rlogLb γr.raft ⊤ (fun _ _ => CoPset.mem_full) A) $$ Hr HA with ⟨%L₀, #HL0, %Heqv⟩
+  iunfold kvInv at Hkv
+  icases Hkv with ⟨#Hinv, -⟩
+  have HkvM := kvMainN_sub
+  iinv Hinv with >Hi Hclose
+  icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
+  imod Hclose $$ [HL Hσ Hh HG] with -
+  · inext; iexists L; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
+  have hc : uint.Z γr.kv.c0 ≤ uint.Z γr.raft.ai0 := Hok.2.2.2.1
+  have hrl : γr.kv.rlog = γr.raft.raft.log := Hok.2.2.2.2.2.2.1
+  have hlv : kvLeases γr.kv L₀ = appliedTableM γr A := by
+    rw [appliedTableM_true, hpre, List.nil_append]
+    exact (kvModel_eqv γr.raft γr.kv A L₀ Heqv hc).2.symm
+  imodintro
+  imodintro
+  iintro %γl %id %tr %hmem
+  unfold srvWlt
+  split
+  · obtain ⟨x, hx, hxe⟩ := List.mem_map.1 hmem
+    simp only [Prod.mk.injEq] at hxe
+    obtain ⟨rfl, rfl⟩ := hxe
+    have hid : x.1 ∈ (appliedTableM γr A).ids := hperm.subset (List.mem_map_of_mem hx)
+    obtain ⟨p, hp, hp1⟩ := List.mem_map.1 hid
+    have hx2 := hT x hx p hp hp1
+    iexists L₀, p.2
+    isplitr
+    · rw [hrl]; iunfold srvReqLogLb at HL0; iexact HL0
+    ipureintro
+    refine ⟨?_, ?_⟩
+    · rw [hlv, ← hp1]; exact hp
+    · rw [hx2, hmt, lease.grantTTL_idem]
+  · itrivial
 
 /-- (Probe P5; the restart contract's clause (G)) **The members' peer URLs at a committed log are the
 boot log's** (`committed_peerURLs`, with the KV invariant). -/

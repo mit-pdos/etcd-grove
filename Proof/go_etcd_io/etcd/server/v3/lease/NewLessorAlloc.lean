@@ -64,6 +64,7 @@ theorem newLessor_alloc_at (γl : GName) (lp lm im np : Loc) (h : GoSlice) (hx :
     (mt : w64) (ec sc dc : GoChan) (γec γsc γdc : ChanNames) (GA : w64 → IProp GF) (mono : Bool)
     (recs : List (w64 × w64 × w64)) (ls : List Loc) (reqOf : w64 → w64) (Lr : List w64)
     (Wl : GName → List w64 → Nat → IProp GF) (Wlp Wlg : GName → w64 → Nat → IProp GF)
+    (Wt : GName → w64 → Int → IProp GF)
     (hlp : lp ≠ null) (hlen : ls.length = recs.length) (hnd : (recs.map (·.1)).Nodup)
     (hrq : ∀ x ∈ recs, sint.Z (reqOf x.1) ≤ sint.Z x.2.1) (hLr : Lr.Perm (recs.map (·.1)))
     (hrem : ∀ x ∈ recs, x.2.2 = W64 0) (hcap : ∀ x ∈ recs, sint.Z x.2.1 ≤ 946080000) (s : w64) :
@@ -89,7 +90,7 @@ theorem newLessor_alloc_at (γl : GName) (lp lm im np : Loc) (h : GoSlice) (hx :
       lessorStopRecv lp ∗ □ ([∗list] x ∈ recs, leaseReqIs γl x.1 (reqOf x.1)) ∗
       lessorAt γl 0 (recMap (recs.zip ls), ∅, recTTLs mt recs) ∗ notifRTok γl ∗ lessorPoolAuth γl ∗
       ownBroadcastChan dc γdc iprop(True) .Pending ∗
-      epochHalf γl 0 ∗ epochEnded γl 0 ∗ lessorTimePins γl Wl Wlp Wlg := by
+      epochHalf γl 0 ∗ epochEnded γl 0 ∗ lessorTimePins γl Wl Wlp Wlg ∗ lessorTtlPin γl Wt := by
   iintro ⟨⟨Hhalf, #Hslot⟩, Hmu, Hdem, Hlm, HM, Him, HI, Hrd, Hcp, Hb, Hnf, Hnot, Hh, Hhq, #Hecf, #Hec, Heco,
     #Hscf, #Hsc, Hsco, #Hdcf, #Hdc, Hdco, Hrl, #Hr, #HGA, #Hsn, #Hmt⟩
   -- the recovered leases, as `xs`
@@ -128,9 +129,9 @@ theorem newLessor_alloc_at (γl : GName) (lp lm im np : Loc) (h : GoSlice) (hx :
   -- (the seal freeze) nothing frozen; the time invariant's half (the other, `le.mu`'s, goes with `lessorTimeMuT`
   -- once it replaces `lessorTimeMu` in `lessorMu`: until then dropped)
   imod (dghostVar_alloc (GF := GF) (none : Option w64)) with ⟨%γfz, Hfz⟩
-  -- (#90 pg58, S8c's (B)) the TTL pin (`ttlRec`): `True` until `NewLessor.spec` takes its `Wt` (ledger pg53)
-  imod (saved_pred_alloc (GF := GF) (fun _ : GName × w64 × Int => iprop(True)) DFrac.discard trivial)
-    with ⟨%γwt, -⟩
+  -- (#90 pg58/pg65, S8c's (B)) the TTL pin (`ttlRec`), at the caller's `Wt` (ledger pg53)
+  imod (saved_pred_alloc (GF := GF) (fun a : GName × w64 × Int => Wt a.1 a.2.1 a.2.2) DFrac.discard trivial)
+    with ⟨%γwt, #HwtP⟩
   have hfzh := dghostVar_split (GF := GF) γfz (none : Option w64) (DFrac.own (1 : Qp).half)
     (DFrac.own (1 : Qp).half)
   rw [DFrac.op_own, Qp.half_add_half] at hfzh
@@ -430,7 +431,9 @@ theorem newLessor_alloc_at (γl : GName) (lp lm im np : Loc) (h : GoSlice) (hx :
   · iunfold epochHalf; iexists ⟨γep, γxh, γsl, γee, γes, γwv, γxe, γfz, γwt⟩; iframe HpinT Hep2
   isplitr
   · iunfold epochEnded; iexists ⟨γep, γxh, γsl, γee, γes, γwv, γxe, γfz, γwt⟩; iframe HpinT Hee0
-  iunfold lessorTimePins; iexists ⟨γep, γxh, γsl, γee, γes, γwv, γxe, γfz, γwt⟩; iframe HpinT Hwv
+  isplitr
+  · iunfold lessorTimePins; iexists ⟨γep, γxh, γsl, γee, γes, γwv, γxe, γfz, γwt⟩; iframe HpinT Hwv
+  iunfold lessorTtlPin; iexists ⟨γep, γxh, γsl, γee, γes, γwv, γxe, γfz, γwt⟩; iframe HpinT HwtP
 
 /-- **The fresh lessor at `lp`, its ghost state allocated** (see the file header): the lessor's
 fields after `initAndRecover` (the recovered leases `recs.zip ls`, the minimum TTL `mt`), the
@@ -440,6 +443,7 @@ theorem newLessor_alloc (lp lm im np : Loc) (h : GoSlice) (hx : List (Loc × w64
     (mt : w64) (ec sc dc : GoChan) (γec γsc γdc : ChanNames) (GA : w64 → IProp GF) (mono : Bool)
     (recs : List (w64 × w64 × w64)) (ls : List Loc) (reqOf : w64 → w64) (Lr : List w64)
     (Wl : GName → List w64 → Nat → IProp GF) (Wlp Wlg : GName → w64 → Nat → IProp GF)
+    (Wt : GName → w64 → Int → IProp GF)
     (hlp : lp ≠ null) (hlen : ls.length = recs.length) (hnd : (recs.map (·.1)).Nodup)
     (hrq : ∀ x ∈ recs, sint.Z (reqOf x.1) ≤ sint.Z x.2.1) (hLr : Lr.Perm (recs.map (·.1)))
     (hrem : ∀ x ∈ recs, x.2.2 = W64 0) (hcap : ∀ x ∈ recs, sint.Z x.2.1 ≤ 946080000) (s : w64) :
@@ -464,11 +468,11 @@ theorem newLessor_alloc (lp lm im np : Loc) (h : GoSlice) (hx : List (Loc × w64
       lessorStopRecv lp ∗ □ ([∗list] x ∈ recs, leaseReqIs γl x.1 (reqOf x.1)) ∗
       lessorAt γl 0 (recMap (recs.zip ls), ∅, recTTLs mt recs) ∗ notifRTok γl ∗ lessorPoolAuth γl ∗
       ownBroadcastChan dc γdc iprop(True) .Pending ∗
-      epochHalf γl 0 ∗ epochEnded γl 0 ∗ lessorTimePins γl Wl Wlp Wlg := by
+      epochHalf γl 0 ∗ epochEnded γl 0 ∗ lessorTimePins γl Wl Wlp Wlg ∗ lessorTtlPin γl Wt := by
   iintro H
   imod (lessorSlot_alloc (GF := GF) ⊤ []) with ⟨%γl, -, Ha1, #Hslot⟩
   imod (newLessor_alloc_at γl lp lm im np h hx b mt ec sc dc γec γsc γdc GA mono recs ls reqOf Lr
-    Wl Wlp Wlg hlp hlen hnd hrq hLr hrem hcap s) $$ [Ha1 H] with Hpost
+    Wl Wlp Wlg Wt hlp hlen hnd hrq hLr hrem hcap s) $$ [Ha1 H] with Hpost
   · isplitl [Ha1]
     · iframe Ha1 Hslot
     iexact H

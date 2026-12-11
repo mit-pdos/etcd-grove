@@ -30,11 +30,11 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 theorem lease.NewLessor.wp_proof (hNL : lease.newLessor.spec (GF := GF) (hG := hG)) :
     lease.NewLessor.spec (GF := GF) (hG := hG) := by
-  intro lg cl cfg d W Pk qo GA S r mono recs reqOf Lr Wl Wlp Wlg hS hlp hrecs hrq hLr hrem hcap Hmtb
-  wp_start as ⟨Hlg, %Hrate, #Hcl, #HB, Ho, Htoks, Hrb, #HGA, %Htb⟩
+  intro lg cl cfg d W Pk qo GA S r mono recs reqOf Lr Wl Wlp Wlg Wt hS hlp hrecs hrq hLr hrem hcap Hmtb
+  wp_start as ⟨Hlg, %Hrate, #Hcl, #HB, Ho, Htoks, Hrb, #HGA, #HWt, %Htb⟩
   (try wp_auto)
-  wp_apply (hNL lg cl cfg d W Pk qo GA S r mono recs reqOf Lr Wl Wlp Wlg hS hlp hrecs hrq hLr hrem hcap Hmtb)
-    $$ [$Hpkg $Hlg $Hcl $HB $Ho $Htoks $Hrb $HGA]
+  wp_apply (hNL lg cl cfg d W Pk qo GA S r mono recs reqOf Lr Wl Wlp Wlg Wt hS hlp hrecs hrq hLr hrem hcap Hmtb)
+    $$ [$Hpkg $Hlg $Hcl $HB $Ho $Htoks $Hrb $HGA $HWt]
     as %lp ⟨Ho, Hrb, %γl, Hpost⟩
   · ipureintro; exact ⟨Hrate, Htb⟩
   (try wp_auto)
@@ -46,11 +46,11 @@ theorem lease.NewLessor.wp_proof (hNL : lease.newLessor.spec (GF := GF) (hG := h
 
 theorem lease.NewLessor.wp_proofAt (hNL : lease.newLessor.specAt (GF := GF) (hG := hG)) :
     lease.NewLessor.specAt (GF := GF) (hG := hG) := by
-  intro lg cl cfg d W Pk qo GA S r mono recs reqOf Lr γl Wl Wlp Wlg hS hlp hrecs hrq hLr hrem hcap Hmtb
-  wp_start as ⟨Hlg, %Hrate, #Hcl, #HB, Ho, Htoks, Hrb, #HGA, %Htb, Hhalf, #Hslot⟩
+  intro lg cl cfg d W Pk qo GA S r mono recs reqOf Lr γl Wl Wlp Wlg Wt hS hlp hrecs hrq hLr hrem hcap Hmtb
+  wp_start as ⟨Hlg, %Hrate, #Hcl, #HB, Ho, Htoks, Hrb, #HGA, #HWt, %Htb, Hhalf, #Hslot⟩
   (try wp_auto)
-  wp_apply (hNL lg cl cfg d W Pk qo GA S r mono recs reqOf Lr γl Wl Wlp Wlg hS hlp hrecs hrq hLr hrem hcap Hmtb)
-    $$ [$Hpkg $Hlg $Hcl $HB $Ho $Htoks $Hrb $HGA $Hhalf $Hslot]
+  wp_apply (hNL lg cl cfg d W Pk qo GA S r mono recs reqOf Lr γl Wl Wlp Wlg Wt hS hlp hrecs hrq hLr hrem hcap Hmtb)
+    $$ [$Hpkg $Hlg $Hcl $HB $Ho $Htoks $Hrb $HGA $HWt $Hhalf $Hslot]
     as %lp ⟨Ho, Hrb, Hpost⟩
   · ipureintro; exact ⟨Hrate, Htb⟩
   (try wp_auto)
