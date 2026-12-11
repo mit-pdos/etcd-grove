@@ -1170,6 +1170,57 @@ theorem dirCrash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (D 
   · rw [namesOf_nil_valAfterN V' hV J _ b hb K] at hne
     exact hshort b hb hne
 
+/-- (window, #92 7608694065) **The leftover probe file across a crash** (`bodyCrash`'s first step, alone): taken from
+`crashRest` whole when the crashed tree names it, as the raw directory's `snapTouchOwn`. -/
+theorem snapTouch_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (D : List Ino) (tt : Bool)
+    (V' : Hist) (J : Ino) (hDt : ∀ x ∈ D, V'.now.entry J go!".touch" ≠ some (.file x)) :
+    ⊢ crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) D tt V' -∗
+      ∃ Dt : List Ino, ⌜∀ x ∈ Dt, V'.now.entry J go!".touch" = some (.file x)⌝ ∗
+        crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) (Dt ++ D) tt V' ∗
+        snapTouchOwn (hG := ⟨G, L'⟩) (namesOf V' J (.except snap.snapDirNames)) := by
+  classical
+  have hfs' := backend.theFs_eq GF (S := Sf) (ok := Of) (has := Hf) (ne := nec)
+  have hcurT : (namesOf V' J (.except snap.snapDirNames)).cur !! go!".touch" = V'.now.entry J go!".touch" := by
+    unfold namesOf
+    simp only
+    rw [restrictN_lookup _ _ _ (show (NameSet.except snap.snapDirNames).Mem go!".touch" from
+      fun hm => bootSnap.touch_not_snapName _ hm rfl), entsOf_lookup]
+  iintro Hcr
+  ihave Htk : iprop(∃ Dt : List Ino, ⌜∀ x ∈ Dt, V'.now.entry J go!".touch" = some (.file x)⌝ ∗
+      crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) (Dt ++ D) tt V' ∗
+      snapTouchOwn (hG := ⟨G, L'⟩) (namesOf V' J (.except snap.snapDirNames))) $$ [Hcr]
+  · unfold snapTouchOwn
+    rw [onFs_some hfs']
+    by_cases hT : ∃ x, V'.now.entry J go!".touch" = some (.file x)
+    · obtain ⟨x, hx⟩ := hT
+      icases crashRest_take_named (gooseOsGS (L := L)) (gooseOsGS (L := L')) Q D tt V' [x]
+        (by intro i hi; simp only [List.mem_singleton] at hi; subst hi; exact fun hm => hDt _ hm hx)
+        (List.nodup_cons.2 ⟨List.not_mem_nil, List.nodup_nil⟩)
+        (by intro i hi; simp only [List.mem_singleton] at hi; subst hi; exact ⟨J, _, hx⟩)
+        $$ Hcr with ⟨Hx, Hcr⟩
+      icases BigSepL.bigSepL_singleton.1 $$ Hx with ⟨%f, Hf⟩
+      iexists [x]
+      iframe Hcr
+      isplitr
+      · ipureintro; intro y hy; simp only [List.mem_singleton] at hy; subst hy; exact hx
+      iright
+      iexists x
+      isplitr
+      · ipureintro; rw [hcurT]; exact hx
+      iapply osFileStart_trFile' L' x f
+      iapply (fileStart_eq (L := L') x f).1 $$ Hf
+    · iexists []
+      rw [List.nil_append]
+      iframe Hcr
+      isplitr
+      · ipureintro; intro y hy; cases hy
+      ileft
+      ipureintro
+      intro i hi
+      rw [hcurT] at hi
+      exact hT ⟨i, hi⟩
+  iexact Htk
+
 /-- **The directory's contents across the crash** (the body half of `snapDir_crash_law_holds`, generic in the old
 files' invariants): the leftover probe file taken from `crashRest`, every index stepped (`loopG`), the new contents
 raw at `R`, at `img'` and `Rm'`. -/
