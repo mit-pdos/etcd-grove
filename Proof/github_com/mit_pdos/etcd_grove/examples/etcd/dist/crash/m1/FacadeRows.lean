@@ -462,10 +462,11 @@ theorem facade_freshSpecs [π : NetProtoGS] (Hd : d.WellFormed) (Hauth : d.cfg.a
 C8/D8; `protoRest` discharged here, E4) and law (4) (`newServer`, G1/G2). -/
 theorem facade_bootHyps [π : NetProtoGS]
     (hRT : ∀ (L0 L L' : GooseLocalGS etcdDistGF) (Qc : Fs.OsState → Fs.OsState → Prop) (V' : Fs.Hist) w dd,
+      L0 = atCtx L → L'.goose_go_local_context = lctx → (∀ st st', Qc st st' → WalFs.W1 walCodec st st') →
       Perennial.EtcdGrove.Skel.Model.hist ((ImgR.ofParts Q c d bl i).K.αw w) = [] →
       letI : HeapGS HasLC.hasLC etcdDistGF := ⟨G, L⟩;
       ⊢ (ImgR.ofParts Q c d bl i).RestW L0 w -∗ (ImgR.ofParts Q c d bl i).RestD L0 dd -∗
-        Fs.crashRest Qc (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' -∗
+        crashed (hC := L.goose_crashGS) -∗ Fs.crashRest Qc (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' -∗
         idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) -∗ Fs.osInv (L := L') ={⊤}=∗
         (ImgR.ofParts Q c d bl i).RestW L' w ∗ (ImgR.ofParts Q c d bl i).RestD L' dd)
     (hfr : FreshSpecs (ImgR.bootOnly (ImgR.ofParts Q c d bl i)) c d bl i)
