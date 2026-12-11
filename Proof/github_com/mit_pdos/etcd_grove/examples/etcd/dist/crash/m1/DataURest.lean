@@ -3,16 +3,13 @@
 **Milestone 1, the data directory at rest and the pre-handover token (row D1's `RestD`, `PreD`; etcd-grove-d4 hSC,
 2026-12-11).**
 
-* `RestDU L c d` (I-B, I-F; the closed files of generation `L`): the abstract state at rest and reachable without a
-  received image (`pend`, `snaps`, `ren` empty; M1 receives no `.snap.db`, `snap/db.go:39-80` never runs), every backend
-  it holds a boot stage (I-F at `w = none`/unsaved: `DECISIONS.md` item 3), the data directory's rows at rest
-  (`Robust.dataIdleFresh`, file-level: the claims on `dd`, `member`, `member/snap`, the name `db` and its file at
-  `d.db`), and the request-id prefix's invariant at `L` (`idPfxInv`, decision R1: the generator's generation-local
-  invariant travels with the data store, `idutil/Defs.lean:644`).
-  `dataIdleFresh` is stated over a client record `DataCl` but reads only its image certificate `imgC` (the raw snapshot
-  directory's certified leftovers); `clImgU` sets it to `False`, the true claim that no `.snap.db` is on disk in
-  milestone 1 (see `clImgU`), so the at-rest crash lemmas (`dataIdleFresh_crash12`, `dataIdleFresh_crash3`, generic in
-  the record) apply as they are.
+* `RestDU c img L d` (I-B, I-F; the closed files of generation `L`): the abstract state at rest and reachable without
+  a received image (`pend`, `snaps`, `ren` empty), every backend it holds a boot stage (I-F at `w = none`/unsaved:
+  `DECISIONS.md` item 3), the data directory's rows at rest (`dataIdleU`, file-level, a `DataCl`-free copy of
+  `Robust.dataIdleFresh` with the spine arm's claims tied to their probe leftovers: the claims on `dd`, `member`,
+  `member/snap`, the name `db` and its file at `d.db`, the snapshot directory raw at the network's image certificate
+  `img`), the data root's rights (`dataRootU`), and the request-id prefix's invariant at `L` (`idPfxInv`, decision R1:
+  the generator's generation-local invariant travels with the data store, `idutil/Defs.lean:644`).
 * `PreDU γd` (design §3, the one-way handover; `FreshSpecs.preT`): the generation's exclusive pre-handover token, at the
   names `γd` carries (`gnAt`).
 
@@ -52,45 +49,52 @@ structure DataNU where
 the generation's in the store, `DataGU.R`): the life-long overlay names it does not read (`γf`, `γix`, `γrm`) at 0. -/
 def DataNU.toN (c : DataNU) (R : Roots) : Robust.DataN := ⟨R, c.rw, c.dd, c.γsd, 0, 0, 0⟩
 
-section clImg
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors}
+section idle
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
+variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go.BasicIntoValInj]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 
-/-- **The image-certificate carrier** for `dataIdleFresh` (audit justification, 2026-12-11; to be replaced by a
-`DataCl`-free copy of the at-rest rows, the lead's option (a)).
-* Which field is read: `dataIdleFresh`/`dataMemberIdle` (`robust/DataRep.lean:2717-2745`) read only `cl.imgC`, as the
-  image predicate of `snapCrash.snapDirRaw` (`SnapDirRaw.lean:111-113`), whose body (`bodyG`, `:77-80`) holds, for every
-  `<i>.snap.db` file the raw snapshot directory has, `img i D`. Every other field of the record is set vacuously and is
-  never read by them.
-* What `imgC := False` claims: the snapshot directory at rest holds no `<i>.snap.db` file. It is a claim about the
-  files, not a vacuous premise. It is true on every reachable path of milestone 1:
-  - a `.snap.db` is written only by `Snapshotter.SaveDBFrom` (fork `ffcd2bf6e`, `server/etcdserver/api/snap/db.go:39-80`);
-  - its only caller is rafthttp's snapshot handler (`api/rafthttp/http.go:279`), mounted only by the peer server that
-    serves `EtcdServer.RaftHandler()`;
-  - the boot-only program `MainBootOnly` (`examples/etcd/dist/server/server.go:107-128`) calls only `NewServer` and
-    returns: "the server is not started and nothing is served". `NewServer`'s `tr.Start()`/`AddPeer`
-    (`server.go:426-437`) start outgoing streams only; they receive no snapshot;
-  - the first generation's directory is empty (`FreshSpecs.first`), and the at-rest and boot crashes keep the files.
-  Milestone 2 (theorem A, where a peer's snapshot can land before the birth) needs the real certificate here. -/
-def clImgU : Robust.DataCl GF where
-  KBc := fun _ _ => iprop(False)
-  imgC := fun _ _ => iprop(False)
-  idx := fun _ => 0
-  hKBt := fun _ _ => by infer_instance
-  hImgT := fun _ _ => by infer_instance
-  KBat := fun _ _ _ _ => by iintro H; iexact H
-  C := ⟨fun _ => True⟩
-  IC := fun _ _ => iprop(False)
-  Out := fun _ => iprop(False)
-  KBord := fun _ _ => by iintro H; iexfalso; iexact H
-  KBnone := iprop(False)
-  KBpre := fun _ => by iintro ⟨H, -⟩; iexfalso; iexact H
-  KBown := iprop(True)
-  hKOt := by infer_instance
-  KBdrop := fun _ _ => by iintro -; itrivial
-  hKNt := by infer_instance
+/-- **The member directory at rest for a fresh member** (`Robust.dataMemberIdle` without the client record `DataCl`,
+replacing `clImgU`, audit V31): the probe, and `member/snap` absent, with the whole claims on the data and member
+directories (`jd` at `h`, `jm` at `hm`), or present at `js`: the two directories' claims but on the path
+(`.except [member]`, `.except [snap]`), **settled, each with its leftover probe `.touch` at the claim's own history**
+(F-D4-3, 2026-12-11: `TouchDirAll.spec`'s `.dir` pre takes the claim and `WalFs.tmpEnt` of its `.touch` at one history;
+`IsDirWriteable`, `client/pkg/fileutil/fileutil.go:36-45`, writes `dir/.touch` and then removes it, so a crash between
+the two leaves the file), with the member directory's spine to `js` (`osSpineDur jm [snap] js`: ties `jm` to the
+path), the path durable, the claim on `db` and the snapshot directory held raw at the roots with the snapshot map's
+authority, at the network's image certificate `img` (the realization's, the member's `γn.N.img`; the lead's decision
+2026-12-11, replacing `clImgU`) and removal facts `False` (no `ReleaseSnapDBs` runs
+before the birth). (The first arm's `touchLeft h` and `touchLeft hm` are at the claims' histories in arms 1-2; in arm 3
+`h` and `hm` only record the path's names.) -/
+def dataMemberIdleU (L : GooseLocalGS GF) (c : Robust.DataN) (img : w64 → backend.Data → IProp GF) (jd : Ino) (h : NamesH) (jm : Ino)
+    (hm : NamesH) (blank : Bool) (o : Option backend.Data) : IProp GF :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
+  iprop(⌜namesIn hm [go!".touch", go!"snap"]⌝ ∗ touchLeft hm ∗
+    ((osNames (L := Robust.atCtxD L) jd (.except []) (DFrac.own 1) h ∗
+      osNames (L := Robust.atCtxD L) jm (.except []) (DFrac.own 1) hm ∗
+      ⌜hm.cur !! go!"snap" = none ∧ blank = false ∧ o.getD ∅ = ∅⌝ ∗ ghostMapAuth c.γd 1 (∅ : GMap w64 Unit)) ∨
+     ∃ (js : Ino) (hs : NamesH), ⌜hm.cur !! go!"snap" = some (.dir js) ∧ namesSettled js hs⌝ ∗
+       (∃ hd' hm' : NamesH, ⌜namesSettled jd hd' ∧ namesSettled jm hm'⌝ ∗ osSpineDur jm [go!"snap"] js ∗
+         osNames (L := Robust.atCtxD L) jd (.except [go!"member"]) (DFrac.own 1) hd' ∗ touchLeft hd' ∗
+         osNames (L := Robust.atCtxD L) jm (.except [go!"snap"]) (DFrac.own 1) hm' ∗ touchLeft hm') ∗
+       osSpineDur jd [go!"member", go!"snap"] js ∗ Robust.dataSnapCall L c ∗
+       osNames (L := Robust.atCtxD L) js (.only [go!"db"]) (DFrac.own 1) hs ∗ Robust.dataSnapDbIdle L hs blank o ∗
+       snapCrash.snapDirRaw c.R (config.snapDirOf c.dd) c.γd img
+         (fun _ : w64 => iprop(False))))
 
-end clImg
+/-- **The data directory at rest for a fresh member** (`Robust.dataIdleFresh` without `DataCl`; the claims in the arms,
+`dataMemberIdleU`), at the abstract `db` `o`. -/
+def dataIdleU (L : GooseLocalGS GF) (c : Robust.DataN) (img : w64 → backend.Data → IProp GF) (o : Option backend.Data) : IProp GF :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
+  iprop(∃ (jd : Ino) (h : NamesH) (blank : Bool), ⌜(c.dd, jd) ∈ c.R ∧ namesSettled jd h⌝ ∗
+    ⌜namesIn h [go!".touch", go!"member"]⌝ ∗ touchLeft h ∗
+    ((osNames (L := Robust.atCtxD L) jd (.except []) (DFrac.own 1) h ∗
+      ⌜h.cur !! go!"member" = none ∧ blank = false ∧ o.getD ∅ = ∅⌝ ∗ ghostMapAuth c.γd 1 (∅ : GMap w64 Unit)) ∨
+     ∃ (jm : Ino) (hm : NamesH), ⌜h.cur !! go!"member" = some (.dir jm) ∧ namesSettled jm hm⌝ ∗
+       dataMemberIdleU L c img jd h jm hm blank o))
+
+end idle
 
 section rest
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
@@ -104,14 +108,14 @@ root's whole call permission (before `member/snap` is durable: `TouchDirAll`'s a
 the durable spine `member/snap` (after; `dataIdleFresh`'s third arm keeps a share of the snapshot directory's key). -/
 def dataRootU (c : DataNU) (L : GooseLocalGS GF) (R : Roots) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
-  iprop(osSharedInv (L := Robust.atCtxD L) R ∗ ∃ jd : Ino, osPathS (L := Robust.atCtxD L) R c.dd (DFrac.own 1) jd ∗
+  iprop(osInv (L := Robust.atCtxD L) ∗ osAboveInv (L := Robust.atCtxD L) ∗ osSharedInv (L := Robust.atCtxD L) R ∗ ∃ jd : Ino, osPathS (L := Robust.atCtxD L) R c.dd (DFrac.own 1) jd ∗
     (osCallPerm (L := Robust.atCtxD L) (callKey R c.dd) 1 ∨ ∃ js : Ino, osSpineDur jd [go!"member", go!"snap"] js))
 
 /-- **The data directory at rest in generation `L`** (row D1's `RestD`; see the header), at the machine's roots `R`
 (existential: the start state's, `ServerStart`, not known when the realization is chosen). -/
-def RestDU (c : DataNU) (L : GooseLocalGS GF) (d : DA) : IProp GF :=
+def RestDU (c : DataNU) (img : w64 → backend.Data → IProp GF) (L : GooseLocalGS GF) (d : DA) : IProp GF :=
   iprop(⌜d.pend = .none ∧ d.snaps = ∅ ∧ d.ren = .none ∧ ∀ D, d.db = some D → bootStageB D⌝ ∗
-    (∃ R : Roots, Robust.dataIdleFresh L (c.toN R) (clImgU (GF := GF)) d.db ∗ dataRootU c L R) ∗
+    (∃ R : Roots, dataIdleU L (c.toN R) img d.db ∗ dataRootU c L R) ∗
     idPfxInv (hG := ⟨G, Robust.atCtxD L⟩) c.gen c.pfx)
 
 /-- **The pre-handover token** (row D1's `PreD`, C13; `FreshSpecs.preT`). -/
