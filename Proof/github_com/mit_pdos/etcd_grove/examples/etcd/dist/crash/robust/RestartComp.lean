@@ -541,9 +541,14 @@ def compK (C : MemberCl) (N : CompN) (cl : DataClF GF) (n : CompRN GF) (srvK : C
           -- `γ.snapLoc id = some γd`, at the member's `N.c.γd`)
           -- (#92 D11/P11a) and the stores at the member's id and directories (`bootFirstS`'s area premises,
           -- `compLend`'s `walA`)
+          -- (#92 P25, 7609071519, pending coordinator-E) and the data store's image certificate is the call's network
+          -- one (`srvNet γ`'s, which `Transport.Start` saves under): the store's snapshot directory, which the lent
+          -- `NewServer` takes (P17/P21), is at `cl.imgC`. At M5's client `cl.imgC := srvImageM C.γ`, and the call's
+          -- `γ` is `C.γ` up to its storage registry, which the certificate does not name (`compImgTie_reg`)
           ⌜∀ L ∈ Ln, id = L.id ∧ dd = L.dd ∧ γ.cl = C.γ.cl ∧ γ.snapLoc id = some N.c.γd ∧ N.c.dd = dd ∧
             n.a.dir = srvWalDirOf dd ∧ (n.a.r, n.a.jr) ∈ n.a.R ∧ (∃ jd, (dd, jd) ∈ n.a.R ∧ dd ≠ n.a.r) ∧
-            n.a.ext = (inferInstance : ExtSemantics Fs.fsExt) ∧ n.g.γbn = n.γbn ∧ n.g.γpn = n.γpn⌝)
+            n.a.ext = (inferInstance : ExtSemantics Fs.fsExt) ∧ n.g.γbn = n.γbn ∧ n.g.γpn = n.γpn ∧
+            (∀ j D, cl.imgC j D = srvImageM γ j D)⌝)
     | .stopped _ => iprop(False)
   boot R cfg U γ id N dir ds := match ds with
     | .crashed w => Bt R cfg U γ id N dir w
@@ -557,12 +562,11 @@ def compK (C : MemberCl) (N : CompN) (cl : DataClF GF) (n : CompRN GF) (srvK : C
     match ds, Ln with
     -- (#92 D9/P9) a lent first start's take-back (`NewServer.wp_proofLent`'s post): `Create`'s shot at the loop's
     -- handle (the current handle's second quarter is the slot's, arm (iii′)), the loop's half of the WAL view at
-    -- `rnViewK0`, fresh (`compLend`'s `Qa`, whose phase half is `SW'`'s), what the data side left (`Ln.Qs`), and the
-    -- snapshot directory's crash token
+    -- `rnViewK0`, fresh (`compLend`'s `Qa`, whose phase half is `SW'`'s) and what the data side left (`Ln.Qs`). (#92
+    -- 7608668884 P17, route (A)) No snapshot directory crash token: the directory is the data store's, which keeps it
     | .fresh _, some L => iprop((∃ h : WalH GF, Perennial.EtcdGrove.Robust.walHdlS n.γhw h ∗
           ⌜h.toWalA = n.a ∧ γrn.wal.h = h⌝) ∗
-        rnWalViewKF γrn.walK rnViewK0 true ∗ (∃ i0 : Fs.Ino, L.Qs i0 γrn.wal.h) ∗
-        (∃ (img : w64 → backend.Data → IProp GF) (γt : GName), snapDirKeep (config.snapDirOf dd) N.c.γd img (snapRmM γt)))
+        rnWalViewKF γrn.walK rnViewK0 true ∗ (∃ i0 : Fs.Ino, L.Qs i0 γrn.wal.h))
     | _, _ => iprop(∃ h : WalH GF, Perennial.EtcdGrove.Robust.walHdlCur n.γhw n.γhw2 h ∗ ⌜h.toWalA = n.a⌝))
   err := iprop(True)
   keeps := true

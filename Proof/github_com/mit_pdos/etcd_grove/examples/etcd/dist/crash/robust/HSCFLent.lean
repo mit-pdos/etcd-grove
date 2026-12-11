@@ -57,19 +57,18 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
 
 /-- **The data side's snapshot directory at a lent first start** (a law on `S`, #92 D9's law C; open until the data
 side's instance, `notes/hsc-laws.md`): from code's share of the data directory's claims (`bootOkK`'s crash-mode
-`dataHalfKA`, D30) and what `bootstrap`'s first-start branch left of the data store (`S.Qk`, `S.Fr`), `snapDir_init`'s inputs
-and the stop image's directory row `RD`, the rest `Qs`. -/
+`dataHalfKA`, D30) and what `bootstrap`'s first-start branch left of the data store (`S.Qk`, `S.Fr`), the store's snapshot
+directory and the stop image's directory row `RD`, the rest `Qs`. (#92 7608668884 P17, route (A); P21 7608881033) The
+directory is the data store's, allocated at its `Mkdir` (at `bootstrapSnapshot`'s return, in the open state): its open
+handle at the network's image certificate `cl.imgC` and the store's removal facts `dataRmG dc g`; until then
+`snapDir_init`'s inputs, from which `NewServer` allocated its own. -/
 abbrev btfSnapDirF.law (L : GooseLocalGS etcdDistGF) (S : BtFData etcdDistGF (hG := ⟨G, atCtx L⟩))
     (RD : IProp etcdDistGF) (Qs : Fs.Ino → WalH etcdDistGF → IProp etcdDistGF) : Prop :=
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (dc : DataN) (cl : DataCl etcdDistGF) (g : DataG)
     (γt : GName) (d' : DataAbs) (i0 : Fs.Ino) (h : WalH etcdDistGF), dc.dd = cfg.DataDir' →
     dataHalfKA cfg.DataDir' ∗ S.Qk cfg dc cl g γt d' i0 ∗ S.Fr cfg dc cl g γt ⊢ |={⊤}=>
-      snap.snapDirOwn (snap.snapDBPath (config.snapDirOf cfg.DataDir')) ∗
-      snapFreeAll (snap.snapDBPath (config.snapDirOf cfg.DataDir')) ∗
-      -- (#92 P17 route (A), interim until P21) the snapshot map `NewServer.specLent`'s `snapDir_init` takes, which
-      -- `bootFirstS`'s post no longer hands out; P21 replaces this row by the store's `snapHandle`
-      ghostMapAuth dc.γd 1 (∅ : GMap w64 Unit) ∗ RD ∗ Qs i0 h
+      snapDirInvH (config.snapDirOf cfg.DataDir') dc.γd cl.imgC (dataRmG dc g) ∗ RD ∗ Qs i0 h
 
 /-- (#92 P13, 7608547864, D13) **The open's certificate law at the data side's create mode, at the member's client
 `cl` and cluster `clr`** (`bootFirstS`'s pre row, which was `BtFData.ok.hIc` at every client: false at `cl.IC :=
@@ -103,6 +102,14 @@ theorem btfPreCreate_of_eq (cl : DataCl etcdDistGF)
     (h : cl.C.preCreate = Perennial.EtcdGrove.bkImage.bkPreImage) :
     ∀ D, Perennial.EtcdGrove.bkImage.bkPreImage D → cl.C.preCreate D := by
   rw [h]; exact fun _ hD => hD
+
+/-- (#92 P25) **compK's image tie is dischargeable**: at M5's client (`cl.imgC = srvImageM C.γ`) it holds at every call
+`γ = { C.γ with reg := r }` (the producer's `ρ.rd.raft` tie, as `compCodeX`'s): the image certificate does not name the
+storage registry. -/
+theorem compImgTie_reg (L : GooseLocalGS etcdDistGF) (C : MemberCl) (cl : DataCl etcdDistGF) (r : GName)
+    (hI : ∀ j D, cl.imgC j D = srvImageM (hG := ⟨G, atCtx L⟩) C.γ j D) :
+    ∀ j D, cl.imgC j D = srvImageM (hG := ⟨G, atCtx L⟩) { C.γ with reg := r } j D :=
+  fun j D => (hI j D).trans rfl
 
 /-- The lent rows at S0's slot: the data side's `RD`, `Qs` and the member's id and directory; the vacancy's arm is
 the slot's arm mark (P12). -/
@@ -146,7 +153,7 @@ theorem specCaseComp_lentFresh (L : GooseLocalGS etcdDistGF)
   isimp only [compK, s0LentK] at Hboot Hdir
   icases Hboot with ⟨%hties, ⟨%H, #Hbn⟩, #Hbf⟩
   icases Hdir with ⟨Hleft, Hns, ⟨%x', Hvac, #Hmk'⟩, Hrauth, ⟨%w, Hw⟩, Hdat, Hsw, Hctx, %htie⟩
-  obtain ⟨hid, hdd, hcl, hsl, hNdd, hadir, harR, hjd, hext, hbn, hpn⟩ := htie _ rfl
+  obtain ⟨hid, hdd, hcl, hsl, hNdd, hadir, harR, hjd, hext, hbn, hpn, himg⟩ := htie _ rfl
   simp only at hid hdd
   subst hid hdd
   iunfold compKCtx at Hctx
@@ -213,6 +220,8 @@ theorem specCaseComp_lentFresh (L : GooseLocalGS etcdDistGF)
           walHdlS n.γhw h ∗ ⌜h.toWalA = n.a⌝)
       RD := RD
       Qs := fun i0 h => iprop(Qs i0 h ∗ walHdlS n.γhw h ∗ ⌜h.toWalA = n.a⌝)
+      -- (P17) the store's removal facts: the member's snapshot directory is the data store's
+      Rm := dataRmG N.c n.g
       ka := true }
   have h' := hNS cfg U γ id cs ρ E₀ Nb (fun _ => srvFloorFact E₀) γn dir N.c.γd m γl γa R K
     HρRaft Hrule Hnsc Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hblen
@@ -264,17 +273,19 @@ theorem specCaseComp_lentFresh (L : GooseLocalGS etcdDistGF)
     iframe Hlnd Hqk Hfr Hhs
     ipureintro; exact hh
   -- the snapshot directory's law at the kit (`btfSnapDirF.law`)
+  -- (P17, P21) the store's directory is at the network's certificate: `cl.imgC` is `srvImageM γ` (compK's lent tie)
+  have himgN : cl.imgC = γn.N.img := by
+    rw [Hγn1]; funext j D; exact himg j D
   ihave Hsdir : (∀ (i0 : Fs.Ino) (h : WalH etcdDistGF), dataHalfKSel K.ka cfg.DataDir' ∗ K.Qk i0 h ={⊤}=∗
-      snap.snapDirOwn (snap.snapDBPath (config.snapDirOf cfg.DataDir')) ∗
-      snapFreeAll (snap.snapDBPath (config.snapDirOf cfg.DataDir')) ∗
-      ghostMapAuth N.c.γd 1 (∅ : GMap w64 Unit) ∗ K.RD ∗ K.Qs i0 h) $$ []
+      snapDirInvH (config.snapDirOf cfg.DataDir') N.c.γd γn.N.img K.Rm ∗ K.RD ∗ K.Qs i0 h) $$ []
   · iintro %i0 %h ⟨Hdh, HQk⟩
     simp only [K, dataHalfKSel, ↓reduceIte]
     icases HQk with ⟨⟨%d', Hqk⟩, Hfr, #Hhs, %hh⟩
-    imod (hSD cfg N.c (cl.at N.γkb) n.g γt d' i0 h hNdd) $$ [Hdh Hqk Hfr] with ⟨Hso, Hsf, Hgm, Hrd, Hqs⟩
+    imod (hSD cfg N.c cl n.g γt d' i0 h hNdd) $$ [Hdh Hqk Hfr] with ⟨#Hsh, Hrd, Hqs⟩
     · iframe Hdh Hqk Hfr
     imodintro
-    iframe Hso Hsf Hgm Hrd Hqs Hhs
+    rw [← himgN]
+    iframe Hsh Hrd Hqs Hhs
     ipureintro; exact hh
   ihave HPb : K.Pb $$ [Hleft Hw Hsa Hdat Hph]
   · simp only [K]
@@ -299,7 +310,7 @@ theorem specCaseComp_lentFresh (L : GooseLocalGS etcdDistGF)
   iintro %srv %err ⟨HR, Hpost⟩
   iapply HΦ
   iframe HR
-  icases Hpost with (⟨%He, Htok⟩ | ⟨%He, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %i0, %h, %Hq, HQa, HQs, Hsdk,
+  icases Hpost with (⟨%He, Htok⟩ | ⟨%He, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %i0, %h, %Hq, HQa, HQs,
     Hss, Hwb, Hbuilt, Hgap, Hsb, Hsv, Hmc, Hrc, Hnm, Htt, Hres, #Hli, Httl, #Hcc, #Hao, Hkeep⟩)
   · ileft
     isplitr
@@ -319,7 +330,7 @@ theorem specCaseComp_lentFresh (L : GooseLocalGS etcdDistGF)
   isplitl [Hbuilt Hgap]
   · isplitr
     · ipureintro; first | rfl | trivial
-    iexists i0
+    iexists i0, (dataRmG N.c n.g)
     unfold MemberDir.srvBuiltSL
     iframe Hbuilt Hgap
   isplitl [Hss Hwb Hsb Hsv Hmc Hrc]
@@ -336,19 +347,15 @@ theorem specCaseComp_lentFresh (L : GooseLocalGS etcdDistGF)
   · iexact Hkeep
   icases HQa with ⟨Hview, Hsw'⟩
   icases HQs with ⟨Hqs, #Hhs, %hh⟩
-  icases Hsdk with ⟨%γt', Hsdk⟩
   iframe Hsw'
   isplitr
   · iexists h
     iframe Hhs
     ipureintro; exact ⟨hh, hwh⟩
   iframe Hview
-  isplitl [Hqs]
-  · iexists i0
-    rw [hwh]
-    iexact Hqs
-  iexists γn.N.img, γt'
-  iexact Hsdk
+  iexists i0
+  rw [hwh]
+  iexact Hqs
 
 end lent
 

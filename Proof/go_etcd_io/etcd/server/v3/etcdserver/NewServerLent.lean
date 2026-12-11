@@ -12,9 +12,10 @@ started lent (`newRaftNode` at `ln = some l`, `rnFreshLendK`). The proof is the 
   loop's token but for its WAL view comes back (`rnLoopTokPreK`), the lender's `K.Qa` goes to the post;
 * the backend: the boot storage at the tag (`boot_storageM.law`), the error paths' close at the tag
   (`bootstrappedServer.Close.specTag`), the snapshot rows at the tag (`srvSnapBootM`);
-* the snapshot directory: `snapDir_init`'s inputs and the image's directory row from code's halves `dataHalfK` (`Hsdir`);
-* the post: `srvBuiltGL (some i0)` for `srvBuiltGK`, `srvStop.keepL … K.RD` for `srvStop.keep`, `K.Qa`/`K.Qk`/the
-  snapshot directory's keep for the plain start's keep row (`NewServerLentDefs.lean`'s header: D5, D6).
+* the snapshot directory: the data store's (P17 route (A), P21), its open handle at the store's removal facts `K.Rm` and
+  the image's directory row from code's halves `dataHalfK` (`Hsdir`); no `snapDir_init`;
+* the post: `srvBuiltGL (some i0) K.Rm` for `srvBuiltGK`, `srvStop.keepL … K.RD` for `srvStop.keep`, `K.Qa`/`K.Qs` for
+  the plain start's keep row (`NewServerLentDefs.lean`'s header: D5, D6).
 
 The callee hypotheses are `wp_proofGAtA_keeps`'s, in its order, then `hBSM`, `hBSCM`.
 -/
@@ -1316,22 +1317,15 @@ theorem NewServer.wp_proofLent
     ipureintro
     exact ⟨by rw [Hrn5, Hrid, Hid], Hssnn, by rw [Hγn.1, Hrn1],
       by rw [Hrn1]; (first | (rw [Hid]; exact Hsloc) | (rw [← Hid]; exact Hsloc) | exact Hsloc)⟩
-  -- (D22 S-i) the member's snapshot directory, empty (a fresh data directory), for the
-  -- transport's snapshot handler; no removal yet (`applySnapshot`'s, S-j); (2026-10-26, D22 J2) at
-  -- the names raft's names give the member (`RaftNames.reSnapLoc`, `snapDir_init`)
-  -- (2026-10-26, D22 J1a) with the member's removal fact (`snapRmM`, restart S6a; J0 item 3's
-  -- `srvSnapRm` until then), over the member's removal counter `γt`, allocated here at `0`
+  -- the snapshot bundle's removal counter `γt` (`srvSnapBootM`'s authority at `0`; unused by the crash-mode bundle,
+  -- whose directory is at the data store's removal facts)
   imod (mono_nat_own_alloc (GF := GF) 0) with ⟨%γt, Hγt, -⟩
-  -- (restart S6a, M1) its ghost map named by the directory's right (`bootOk`'s `Hsdo`)
-  -- (D6-T6) and the (open: F1 option 2) handle; the crash token's invariant (`snapDirKeep`) is the crash frame's,
-  -- which this generation-0 proof does not thread yet (T7)
-  -- (d4-hsc core, D5) `snapDir_init`'s inputs, from code's halves of the data directory's claims (`bootOkK`'s crash
-  -- `HrDirs`) through the kit's law `Hsdir`, which leaves the stop image's directory row `Kl.RD`; the snapshot directory's
-  -- crash token goes to the post (the plain start's keep row is the lender's)
+  -- (P17, #92 7608668884 route (A); P21) the member's snapshot directory is the data store's: its open handle at the
+  -- network's image certificate and the store's removal facts `Kl.Rm`, from code's halves of the data directory's
+  -- claims (`bootOkK`'s crash `HrDirs`) through the kit's law `Hsdir`, which leaves the stop image's directory row
+  -- `Kl.RD`; the store keeps the directory's crash token (until P17: `snapDir_init` here, a second invariant)
   iclear Hsdo Hsfree
-  imod Hsdir $$ %i0 %hw [$HrDirs $HQk] with ⟨Hsdo, Hsfree, Hsdir, HdirRD, HQs⟩
-  imod (snapDir_init (config.snapDirOf cfg.DataDir') γd γn.N.img (snapRmM γt) ⊤) $$ Hsdo Hsfree Hsdir
-    with ⟨Hsdk, #Hsdir⟩
+  imod Hsdir $$ %i0 %hw [$HrDirs $HQk] with ⟨#Hsdir, HdirRD, HQs⟩
   ihave #Hnro := srv_netRaftOk h90 h91 h92 h93 γn γd s id $$ [$Hpkg $Hprocok]
   generalize htr : «$r0_ptr» = t
   -- (rafthttp stage 6d) the member's URLs, read-only; it is a member of the directory (raft's peer)
@@ -1349,7 +1343,7 @@ theorem NewServer.wp_proofLent
     intro f; simp [List.mem_filter]
   have Hturls : trURLsOk (netRh γn) id U.peer :=
     trURLsOk_of_dir γn dir Hγn.2 Hdirok ps Hdirps.1 id (Hrid ▸ Hrmem) U.peer HpU HfU
-  wp_apply (h38 γn t _ (srvLgReader s) γd (snapRmM γt) (config.snapDirOf cfg.DataDir') U.peer (ps.filter (· ≠ id)))
+  wp_apply (h38 γn t _ (srvLgReader s) γd Kl.Rm (config.snapDirOf cfg.DataDir') U.peer (ps.filter (· ≠ id)))
     $$ [«$r0» Hlsf] as %terr Htres
   · iframe «$r0»
     simp only
@@ -1944,7 +1938,7 @@ theorem NewServer.wp_proofLent
   ipersist beHooks
   ihave %Hstpe := isWalStorage_ptr _ _ _ $$ Hsws
   obtain ⟨stp, Hstp⟩ := Hstpe
-  ihave HsnapB : srvSnapBootM (some i0) s cil
+  ihave HsnapB : srvSnapBootM (some i0) Kl.Rm s cil
       (({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd, Pk := fun _ => batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnH M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be), RW := srvRestRWH d.γB (srvObjsOn alst astl lp bc.cl' d.be), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpOk ρ.rd.kv, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half.half, NxT := srvNxT γ ρ.lw } : apply.AEnv GF) : apply.AEnv GF)
       ρ.rd γA $$ [Hγt Hopen Hpath]
   · iunfold srvSnapBootM
@@ -1955,7 +1949,8 @@ theorem NewServer.wp_proofLent
       ihave #Hfix' := Hfix
       iunfold rnFixed at Hfix'
       iNamed Hfix'
-      iunfold srvSnapRO
+      simp only [srvSnapROT]
+      iunfold srvSnapROL
       imodintro
       iexists cfg, bs.ss', bk.beHooks', lgh, stp, γd, bc.nodeID', alst, astl, lp, bc.cl', ps, dir, ({ d with cm := true } : mvcc.KBReal)
       simp only
@@ -2318,13 +2313,11 @@ theorem NewServer.wp_proofLent
     (⟨t, c⟩ : SrvTr GF), i0, hw
   isplitr
   · ipureintro; exact ⟨hγs, HM0.2.1 trivial, Hγl, Hrnν, HwkX⟩
-  -- (d4-hsc core) the lender's take-back, what `bootstrap`'s extra post left, the snapshot directory's crash token
+  -- (d4-hsc core) the lender's take-back, what `bootstrap`'s extra post left
   isplitl [HQa]
   · iexact HQa
   isplitl [HQs]
   · iexact HQs
-  isplitl [Hsdk]
-  · iexists γt; iexact Hsdk
   isplitl [HsvStk]
   · iexact HsvStk
   iframe Hgap Hserve HSV HMon Hrc Hnm HtokP HServe
