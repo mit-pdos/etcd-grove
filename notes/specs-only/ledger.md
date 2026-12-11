@@ -89,6 +89,18 @@ ledger entries first for every statement change. These are the five changes, one
   `Hs = []`, so it never meets that arm. Only the C11-new definition changes; no law statement does.
 - **Result.** All of the above proved (branch `raftcrash-c11/2026-12-11`): the existing laws' proofs carry the slot,
   `rnDurK_crashW_law_holds`, `rnDurK_crash_law_holds` derived from it, and `rnDurK_handover_law_holds`.
+- **Revision 2 (C10, 2026-12-11, branch `raftcrash-c10/2026-12-11`): each read also carries its snapshot record's
+  certificate.**
+  - Change: `walReadsCommitted cl sd k Hs` now requires `walReadOk cl sd σ := (∃ l, isCommittedLogLb cl l ∗
+    ⌜ReadCmt σ l⌝) ∗ walSnapDur sd σ` of every read; the slot uses it at `νk.sd`.
+  - Why: `walKeep_crash.spec` (ruling (B)) must certify every read's record, and the crashed prefix can be any read
+    the slot holds.
+  - Source of the certificate: the history's certificates at its whole length (`walHistCertsK_snapCert`, new helper
+    `walHistCertsK_readsDur`).
+  - Consequence: since `sd` is not timeless, `walSlotK_update` now works under the invariant's later.
+  - The statements of the laws are unchanged.
+  - Trust base: checked on `raftcrash-c10tcb/2026-12-11` (c11 plus this commit alone, since the skeleton merge blocks
+    the full build of `raftcrash-c10`); the rows are reported to the coordinator before any `--update`.
 
 ## 2026-12-11: K1's `Params.confAt` is the membership `cl.Recover` reads back (skeleton B1/B8, `Model/Base.lean`)
 
@@ -219,6 +231,11 @@ ledger entries first for every statement change. These are the five changes, one
   the raftcrash HANDOFF): `ImgR`'s rows pass `SD`, `walKeep_crash.spec` loses `γa`, `dataStoreR_crash.spec` gains `SD`.
   No axiom and no top-level statement.
 - **Decision.** Accepted (coordinator, as lead, 2026-12-11, ruling (B) on the C10 design note; E informed).
+- **Result (raftcrash-c10/2026-12-11).** The WAL side is proved against the new statement:
+  - `etcdserver/robust/WalKeepK.lean`'s `walKeep_crashK` proves `walKeep_crash.spec (skelK cl) (SDK νk) …` at
+    `WK := rnDurInvK ∗ isCluster ∗ ∃ γw md, walHandedK`, generic in `RestW`/`Proto`;
+  - `SDK νk j := ⌜j = 0⌝ ∨ ∃ x, ⌜uint.nat x = j⌝ ∗ □ νk.sd x` (`rsOf`'s `recs = [σ.b]` includes `0`).
+  For it, C11's slot carries each read's record certificate too (see C11's entry, revision 2).
 
 ## 2026-12-08: the lease package's `leaseMeta` and `lessorTimeMu` (and `lessor.findExpiredLeases.spec`): the per-lease expiry record (lease timing stage B, step 4's lease half, milestone 2d; branch `lease-s4lease/2026-12-08`)
 
