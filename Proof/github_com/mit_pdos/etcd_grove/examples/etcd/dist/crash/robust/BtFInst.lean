@@ -56,6 +56,7 @@ structure BtFDataP (GF : BundledGFunctors) [hG : HeapGS HasLC.hasLC GF] where
   R0 : DataN → Fs.Ino × DirCl × DataSub × backend.Data → DataAbs → IProp GF
   R : DataN → Fs.Ino × DirCl × DataSub × backend.Data → DataAbs → IProp GF
   Fd : go_etcd_io.etcd.server.v3.config.ServerConfig → DataN → DataCl GF → DataG → GName → DataAbs → IProp GF
+  Fd' : go_etcd_io.etcd.server.v3.config.ServerConfig → DataN → DataCl GF → DataG → GName → DataAbs → IProp GF
   Fsn : go_etcd_io.etcd.server.v3.config.ServerConfig → DataN → DataCl GF → DataG → GName → DataAbs → IProp GF
   Fr : go_etcd_io.etcd.server.v3.config.ServerConfig → DataN → DataCl GF → DataG → GName → IProp GF
   xb : go_etcd_io.etcd.server.v3.config.ServerConfig → DataN → DataCl GF → DataG → GName → DataAbs → Prop
@@ -73,6 +74,7 @@ file's side after the snapshot `btfFx0 P.R0`, the open's data `btfD0`, the mode 
 `memberInvXs`; the rest `P`'s. -/
 def btfDataC (P : BtFDataP GF) : BtFData GF where
   Fd := P.Fd
+  Fd' := P.Fd'
   Fsn := P.Fsn
   Fx0 := fun cfg dc cl g γt d => iprop(btfFx0 P.R0 dc cl g γt d ∗ btfOpenE cfg cl g)
   Fx := fun cfg dc cl g γt d => iprop(btfFxR P.R dc cl g γt d ∗ btfOpenE cfg cl g)

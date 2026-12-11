@@ -55,13 +55,14 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **`TouchDirAll(lg, cfg.DataDir)` on `F0`** (`bootFs.touchData.law` with `wal.bootRes cfg` replaced by `F0`): an
-error, or `F0` again. -/
-abbrev bootFirstG.touchD.law (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (F0 : IProp GF) : Prop :=
+error, or `F0'` (X3, coordinator-E #92 7613654656: a post distinct from the pre, since a successful `IsDirWriteable`
+removes `.touch`, client/pkg/v3/fileutil/fileutil.go:36-45). -/
+abbrev bootFirstG.touchD.law (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (F0 F0' : IProp GF) : Prop :=
   ∀ (lg : Loc),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ zapLoggerOk lg ∗ F0 }}
     (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll)) (Val #lg))
       (Val #cfg.DataDir'))
-  {{ (err : GoInterface), RET #err; ⌜err ≠ interface.nil⌝ ∗ fmtErrorOk err ∨ ⌜err = interface.nil⌝ ∗ F0 }}
+  {{ (err : GoInterface), RET #err; ⌜err ≠ interface.nil⌝ ∗ fmtErrorOk err ∨ ⌜err = interface.nil⌝ ∗ F0' }}
 
 /-- **`TouchDirAll(lg, cfg.MemberDir())` from `F0`** (`bootFs.touchMember.law`'s twin): an error, or the WAL side `Fw`
 and the snapshot's input `Fsn`. -/
@@ -288,8 +289,8 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (N : Nat)
     (Lk : TLink GF) (Ir : backend.BNames → IProp GF)
     -- the file system
-    {κ : Type} (F0 Fw Fsn Fx0 : IProp GF) (Fx : κ → IProp GF) (Fr Ft Fu Fv Fh : IProp GF) (Fh1 Fh2 : Loc → IProp GF)
-    (hTD : bootFirstG.touchD.law cfg F0) (hTM : bootFirstG.touchM.law cfg F0 Fw Fsn)
+    {κ : Type} (F0 F0' Fw Fsn Fx0 : IProp GF) (Fx : κ → IProp GF) (Fr Ft Fu Fv Fh : IProp GF) (Fh1 Fh2 : Loc → IProp GF)
+    (hTD : bootFirstG.touchD.law cfg F0 F0') (hTM : bootFirstG.touchM.law cfg F0' Fw Fsn)
     (hSS : bootFirstG.snap.law cfg Fsn Fx0 Fr)
     -- the WAL
     (a : WalA GF) (Q1 : Nat → IProp GF) (Q2 : WalH GF → IProp GF)

@@ -1349,8 +1349,8 @@ theorem dataTouchM_holds (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
   obtain ⟨jx, cd, ms, Dd⟩ := x
   iunfold dataCodeFx at Hc
   icases Hc with ⟨Ha, %jd, %Jv, %iv, Hvw, Hp, Hcp, Hk, %hx, Hdr, Hrc⟩
-  obtain ⟨hjs, hjd⟩ := hx
-  dsimp only at hjd
+  obtain ⟨hjs, hjd, hsm⟩ := hx
+  dsimp only at hjd hsm
   subst jx
   iunfold dataRowC at Hrc
   icases Hrc with ⟨Hcd, Hms⟩
@@ -1422,7 +1422,7 @@ theorem dataTouchM_holds (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
       iframe Hvw Hp Hcp Hk Hdr
       isplitr
       · ipureintro
-        refine ⟨fun jm0 cm0 js hs hx => ?_, rfl⟩
+        refine ⟨fun jm0 cm0 js hs hx => ?_, rfl, rfl⟩
         simp at hx
       iunfold dataRowC
       dsimp only
@@ -1510,7 +1510,7 @@ theorem dataTouchM_holds (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
         iframe Hvw Hp Hcp Hk Hdr
         isplitr
         · ipureintro
-          exact ⟨dataJsTouchOnly_cm hjs, rfl⟩
+          exact ⟨dataJsTouchOnly_cm hjs, rfl, by cases ss <;> exact hsm⟩
         iunfold dataRowC
         dsimp only
         isplitl [Hm He]

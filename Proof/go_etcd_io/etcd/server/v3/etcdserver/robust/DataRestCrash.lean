@@ -113,7 +113,7 @@ theorem dataIdle_crash_born (Q : OsState → OsState → Prop) (L L' : GooseLoca
   icases bigSepL_take hjd $$ HJs with ⟨Hjd, HJs⟩
   icases bigSepL_take ((List.mem_erase_of_ne hjm').2 (hJm jm h1)) $$ HJs with ⟨Hjm, -⟩
   imod dataSnapOpen L' c V' hV2 jd jm J hrd h1 h2 hsd hfit nec $$ Hsi' Hjd Hjm Hio HJn
-    with ⟨-, -, #Hsp', Hown, Hslots, HdbN, Hcall'⟩
+    with ⟨-, -, #Hsp', #Hspm, Hown, Hslots, HdbN, Hcall'⟩
   have hDs : ∀ x ∈ i0 :: D, ∀ i, V'.now.entry J (snap.snapDBName i) ≠ some (.file x) := by
     intro x hx i
     rcases List.mem_cons.1 hx with rfl | h
@@ -172,7 +172,8 @@ theorem dataIdleFresh_crash12 (Q : OsState → OsState → Prop) (L L' : GooseLo
         crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) (D' ++ D) tt V') ∨
       (crashRest Q (gooseOsGS (L := atCtxD L)) (gooseOsGS (L := atCtxD L')) D tt V' ∗
         ([∗list] j ∈ Js, osNames (L := atCtxD L') j (.except []) (DFrac.own 1) (namesOf V' j (.except []))) ∗
-        ∃ (jd js : Ino) (hs : NamesH) (blank : Bool), ⌜(c.dd, jd) ∈ c.R ∧ namesSettled js hs⌝ ∗
+        ∃ (jd js : Ino) (hs : NamesH) (blank : Bool), ⌜(c.dd, jd) ∈ c.R ∧ namesSettled js hs ∧
+            ∀ jm, V'.now.entry jd go!"member" = some (.dir jm) → dataLeftV V'.now jd jm⌝ ∗
           osSpineDur (hG := ⟨G, atCtxD L⟩) jd [go!"member", go!"snap"] js ∗
           osNames (L := atCtxD L) js (.only [go!"db"]) (DFrac.own 1) hs ∗ dataSnapDbIdle L hs blank o ∗
           snapCrash.snapDirRaw (hG := ⟨G, atCtxD L⟩) c.R (config.snapDirOf c.dd) c.γd cl.imgC
@@ -219,12 +220,48 @@ theorem dataIdleFresh_crash12 (Q : OsState → OsState → Prop) (L L' : GooseLo
   icases Hs with (⟨Hjd0, Hjm0, %hs0, Ha⟩ | Hs3)
   rotate_left
   · -- arm 3: its crash-relevant rows given back
-    icases Hs3 with ⟨%js, %hs, ⟨-, %hss⟩, -, #Hsp, -, Hdbn, Hdbi, Hna⟩
+    icases Hs3 with ⟨%js, %hs, ⟨-, %hss⟩, ⟨%hd', %hm', %hnm, Hcd, Htd, Hcm, Htm⟩, #Hsp, #Hspm, -, Hdbn, Hdbi, Hna⟩
+    obtain ⟨hsd, hsm, hid, him⟩ := hnm
+    -- (T1/X4/X5) the claims beside the spine are settled, so the crash keeps their names; the one-step spine names `jm`
+    ihave %htd : iprop(⌜touchP (fun b => hd'.cur !! b)⌝) $$ [Htd]
+    · iunfold touchLeft at Htd
+      icases Htd with (%ht | ⟨%i, %ht, -⟩)
+      · ipureintro; exact .inl ht
+      · ipureintro; exact .inr ⟨i, ht⟩
+    ihave %htm : iprop(⌜touchP (fun b => hm'.cur !! b)⌝) $$ [Htm]
+    · iunfold touchLeft at Htm
+      icases Htm with (%ht | ⟨%i, %ht, -⟩)
+      · ipureintro; exact .inl ht
+      · ipureintro; exact .inr ⟨i, ht⟩
+    imod memberCrash.osSpineDur_crash Q (atCtxD L) (atCtxD L') D tt V' c.R ⊤ (by simp) [go!"member"] jd jm
+      $$ Hsi Hr Hspm with ⟨%hwk, Hr⟩
+    have hem := walk_one hwk
+    ihave Hcl : osClaims (atCtxD L) [((jd, NameSet.except [go!"member"], hd'), DFrac.own 1),
+        ((jm, NameSet.except [go!"snap"], hm'), DFrac.own 1)] $$ [Hcd Hcm]
+    · iunfold osClaims
+      iapply BigSepL.bigSepL_cons.2
+      isplitl [Hcd]; · iexact Hcd
+      iapply BigSepL.bigSepL_cons.2
+      isplitl [Hcm]; · iexact Hcm
+      iapply BigSepL.bigSepL_nil.2; iempintro
+    imod crashRest_region' Q (atCtxD L) (atCtxD L') D tt V' c.R _ 0 ⊤ (by simp) $$ Hsi Hr Hcl Hlb
+      with ⟨%hRC, Hr, -⟩
+    obtain ⟨K, -, -, hK3⟩ := hRC
+    have hV : dataLeftV V'.now jd jm :=
+      dataLeftV_of V'.now jd jm hd' hm' K
+        ⟨leftHist_of_settled jd hd' _ hsd hid htd K, leftHist_of_settled jm hm' _ hsm him htm K⟩
+        (fun b hb => hK3 (jd, NameSet.except [go!"member"], hd') (by simp) b (by simp [NameSet.Mem, hb]))
+        (fun b hb => hK3 (jm, NameSet.except [go!"snap"], hm') (by simp) b (by simp [NameSet.Mem, hb]))
     imodintro
     iright
     iframe Hr HJs
     iexists jd, js, hs, blank
-    isplitr; · ipureintro; exact ⟨hrd, hss⟩
+    isplitr
+    · ipureintro
+      refine ⟨hrd, hss, fun jm' h' => ?_⟩
+      rw [hem] at h'
+      obtain rfl : jm = jm' := by simpa using h'
+      exact hV
     iframe Hsp Hdbn Hdbi Hna
   -- arm 2: `member` at `jm`, no `member/snap`
   ihave Htp : iprop(⌜h.cur !! go!".touch" = none ∨ ∃ i, h.cur !! go!".touch" = some (.file i)⌝) $$ [Ht]

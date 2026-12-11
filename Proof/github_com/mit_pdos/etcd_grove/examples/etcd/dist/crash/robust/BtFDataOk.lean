@@ -56,6 +56,7 @@ theorem btfDataC_ok (P : BtFDataP GF)
     (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
     (hEx : bootstrapBackend.existHalf.law (GF := GF) (hG := hG))
     (hFdE : ∀ cfg dc cl g γt d, P.Fd cfg dc cl g γt d = iprop(btfFdX dc cl g γt d ∗ E cfg dc cl g γt d))
+    (hFdT : ∀ cfg dc cl g γt d, P.Fd' cfg dc cl g γt d = iprop(btfFdT dc cl g γt d ∗ E cfg dc cl g γt d))
     (hFsn : ∀ cfg dc cl g γt d, (dataFsnM dc cl g γt d ∗ dataOpenTok cl g) ∗ E cfg dc cl g γt d ⊢
       P.Fsn cfg dc cl g γt d)
     (hRX : ∀ dc x d, P.R dc x d ⊢ btfRowsX dc x d ∗ (btfRowsX dc x d -∗ P.R dc x d))
@@ -78,8 +79,8 @@ theorem btfDataC_ok (P : BtFDataP GF)
     BtFData.ok (btfDataC P) where
   hPm := btfDataC_hPm P
   hFd := hFd
-  hTD := btfDataC_hTD hT P E hFdE
-  hTM := btfDataC_hTM hT P E hFdE hFsn
+  hTD := btfDataC_hTD hT P E hFdE hFdT
+  hTM := btfDataC_hTM hT P E hFdT hFsn
   hSS := hSS
   hNoWal := btfDataC_noWal P hK
   hBEx := btfDataC_hBEx P hEx hRX hxb
@@ -134,6 +135,7 @@ theorem btfDataC_okC (P : BtFDataP GF) (hR0 : P.R0 = btfRowsC) (hR : P.R = btfRo
     (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
     (hEx : bootstrapBackend.existHalf.law (GF := GF) (hG := hG))
     (hFdE : ∀ cfg dc cl g γt d, P.Fd cfg dc cl g γt d = iprop(btfFdX dc cl g γt d ∗ E cfg dc cl g γt d))
+    (hFdT : ∀ cfg dc cl g γt d, P.Fd' cfg dc cl g γt d = iprop(btfFdT dc cl g γt d ∗ E cfg dc cl g γt d))
     (hFsn : ∀ cfg dc cl g γt d, (dataFsnM dc cl g γt d ∗ dataOpenTok cl g) ∗ E cfg dc cl g γt d ⊢
       P.Fsn cfg dc cl g γt d)
     (hFd : ∀ cfg dc cl g γt (a : WalA GF) (γnm γds : GName) (d : DataAbs), dc.dd = cfg.DataDir' → d.pend = none →
@@ -150,7 +152,7 @@ theorem btfDataC_okC (P : BtFDataP GF) (hR0 : P.R0 = btfRowsC) (hR : P.R = btfRo
         iprop((btfDataC P).Fx0 cfg dc cl g γt d ∗ walRWF γw γk γhw γhw2 w none)
         iprop((btfDataC P).Fr cfg dc cl g γt)) :
     BtFData.ok (btfDataC P) :=
-  btfDataC_ok P E hT hEx hFdE hFsn (fun dc x d => by rw [hR]; exact btfRowsC_X dc x d)
+  btfDataC_ok P E hT hEx hFdE hFdT hFsn (fun dc x d => by rw [hR]; exact btfRowsC_X dc x d)
     (fun dc x d => by rw [hR]; exact btfRowsC_R dc x d) (fun dc x d => by rw [hR0, hR]) hxb hFd hSS
 
 end ok

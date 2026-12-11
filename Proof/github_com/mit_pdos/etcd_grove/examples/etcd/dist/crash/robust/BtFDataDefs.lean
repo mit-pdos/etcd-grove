@@ -124,7 +124,7 @@ theorem dataCodeFx_x0 (c : DataN) (g : DataG) (d : DataAbs) (x : Fs.Ino × DirCl
   iframe Hv Hp Hk Hr
   isplitl [Hc]
   · iexists 1; iexact Hc
-  ipureintro; exact hx
+  ipureintro; exact ⟨hx.1, hx.2.1⟩
 
 /-- ((P), H7-d11 2026-12-09) **The backend file's side after the snapshot step** (`S.Fx0`): the store, code's side at
 `first` at its row state `x` (`dataCodeFx`), nothing pending, the row past `member/snap`'s creation, and code's rows

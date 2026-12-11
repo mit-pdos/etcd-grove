@@ -1347,7 +1347,7 @@ theorem I_comp_restCrash_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
   · imod Perennial.EtcdGrove.Robust.dataIdleFresh_crash12 etcdCQ ⟨fl, lctx, nh, gs, th, cr⟩
         ⟨fl', lctx, nh', gs', th', cr'⟩ (D' ++ []) true V' (WalFs.bootRest V'.now jr) N.c (P.cl.at N.γkb) d.db hV2
         (by rw [hR]; exact hwf) hJs hDd $$ Hrest HshL2 HJs Hidle
-      with (⟨%D2, Hidle', Hrest⟩ | ⟨Hrest, HJs, %jd2, %js, %hs, %blank, ⟨%hrd2, %hss⟩, #Hsp, Hdbn, Hdbi, Hna⟩)
+      with (⟨%D2, Hidle', Hrest⟩ | ⟨Hrest, HJs, %jd2, %js, %hs, %blank, ⟨%hrd2, %hss, %hVl⟩, #Hsp, Hdbn, Hdbi, Hna⟩)
     · imodintro
       iexists D2
       iframe Hidle' Hrest
@@ -1367,7 +1367,7 @@ theorem I_comp_restCrash_fresh (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
       fun jm J h1 h2 => crashK.spine_bootRest hwf hr hrd hjne h1 h2
     imod Perennial.EtcdGrove.Robust.dataIdleFresh_crash3 etcdCQ ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩ (D' ++ []) true V'
         (WalFs.bootRest V'.now jr) N.c (P.cl.at N.γkb) d.db jd js hs blank hrd2 hss hfs hV2 (by rw [hR]; exact hwf) hJs3 hsd hfit
-        (hDd jd hrd2) $$ Hrest HshL2 HshN HJs Hown Hsp Hdbn Hdbi Hna
+        (hDd jd hrd2) hVl $$ Hrest HshL2 HshN HJs Hown Hsp Hdbn Hdbi Hna
       with ⟨%D3, Hidle', #Hsp', Hrest⟩
     imodintro
     iexists D3
