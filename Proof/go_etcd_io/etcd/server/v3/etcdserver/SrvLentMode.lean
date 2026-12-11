@@ -39,7 +39,7 @@ structure SrvLent (GF : BundledGFunctors) where
   Sv : w64 → IProp GF
   /-- (P15 (b) (C), E #92 7617223469) **The current backend `γB` at the inode `i` is the mode's current open** (not
   persistent): at the member the store's open `o` with the backend mode's saved output `dataOutw o S.cl.Out` and code's
-  half of the open's retirement one-shot (`dataLiveH o`), what the store's floor raise at the snapshot's durable commit
+  half of the current open's name (`dataCurOwn S.g o`, γco correction #92 7617365909/7617378841), what the store's floor raise at the snapshot's durable commit
   takes with `bSynced` (`dataFloorDur.law`). -/
   Bk : backend.BNames → Fs.Ino → IProp GF
 
