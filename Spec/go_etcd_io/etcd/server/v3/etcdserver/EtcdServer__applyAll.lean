@@ -15,7 +15,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRaftNode
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthCompRows
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyRDefs
 
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapLiveDefs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvLentMode
 @[expose] public section
 
 noncomputable section
@@ -24,7 +24,6 @@ namespace Perennial
 namespace EtcdGrove
 
 open Iris Iris.BI go_etcd_io.etcd.server.v3.etcdserver
-open Perennial.EtcdGrove.Robust
 
 section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -201,9 +200,10 @@ every index is its. At `g = ai`, `r0` the model of `A` (the members' premise by 
 the statement before the swap (a first start's). 
 (P10's start mode, M6b-6, d4-hSC 2026-12-11, #92 7608759900: the mode `lent` the first binder) At `none`, the plain
 member's statement above (`rfl`: every caller before P10 passes `none`). At `some L`, a crash-mode (lent) member's
-(`SrvLentMode.lean`), at any instances of the backend's assumptions and the file extension: the snapshot path's
-resources at the mode (`srvSnapOwnL (some L)`, piece 1's rows, the ticket `L.Tk`) in pre and post, the mode the member's
-data store `S` (`SrvLentAt`), and the snapshot above raft's restart commit (`γn.commit0 < i`: `rnRestartOk_winAbove`'s
+(`SrvLentMode.lean`): the snapshot path's
+resources at the mode (`srvSnapOwnL (some L)`, piece 1's rows, the ticket `L.Tk`) in pre and post, the member's guarantee on
+the mode (`L.Mem`: at the member its data store, `SrvLentAt`; the store's vocabulary is above this spec in the
+import graph, `robust/` importing `SDRun`'s cone), and the snapshot above raft's restart commit (`γn.commit0 < i`: `rnRestartOk_winAbove`'s
 first part, recorded at the `Ready`'s receive in `rnBusyS`, carried by `rnApSnap`). The proof takes the image out of the
 store's snapshot directory by `dataLiveTake` (at the ticket's ceiling `x0 ≤ max commit0 g < i`), derives the image's
 facts from its certificate as the plain path does from `snapDir_take`'s, builds the client's payload at the image (the
@@ -325,8 +325,6 @@ abbrev EtcdServer.applyAll.specSnapM (lent : Option (SrvLent GF)) : Prop :=
               A <+: A' ∧ (γr.raft.pre ++ A').length = uint.nat sv.Metadata'.Index' ∧
               lastTermIs A' sv.Metadata'.Term'⌝ }}
   | some L =>
-    ∀ [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions] [ExtSemantics Fs.fsExt] [Fs.FsSemOk]
-        [HasExt Fs.fsExt],
       ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
         (ρ : ReqNames) (γr : ReadNames) (b : GoInterface) (ep ap : Loc) (es : GoSlice) (sn : Loc)
         (sv : SnapshotM) (rac nc : GoChan) (st : ApplyState) (ai at0 a t : w64) (cs : Loc)
@@ -335,12 +333,11 @@ abbrev EtcdServer.applyAll.specSnapM (lent : Option (SrvLent GF)) : Prop :=
         (sa : auth.AuthState)
         -- (R2d'a task 4; the swap, 2026-11-06) the ghost applied index `g` (Go's `ai` at most it) and the rest
         -- buckets' image `r0`
-        (g : w64) (r0 : apply.RestM) (rtm : w64)
-        -- (M6b-6) the data store `S`
-        (S : SrvData GF),
-      -- (M6b-6) the mode is the member's data store (`SrvLentAt`: the ticket `srvLiveTkS`, the store's snapshot
-      -- directory the member's in raft's snapshot map, the client's image certificate the server's, its index reader)
-      SrvLentAt L s γr nid γn.commit0 S →
+        (g : w64) (r0 : apply.RestM) (rtm : w64),
+      -- (M6b-6) what the member guarantees of its mode (`L.Mem`: at the member, its data store `S`, `SrvLentAt`,
+      -- `SnapLiveDefs.lean`: the ticket `srvLiveTkS`, the store's snapshot directory the member's in raft's snapshot
+      -- map, the client's image certificate the server's, its index reader)
+      L.Mem s γr nid γn.commit0 →
       -- (M6b-6) the snapshot above raft's restart commit (`rnRestartOk_winAbove`'s first conjunct, recorded at the
       -- `Ready`'s receive: `rnBusyS`, carried by `rnApSnap`): with `g < i` the live take's `x0 < i`
       γn.commit0 < uint.nat sv.Metadata'.Index' →

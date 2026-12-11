@@ -2,8 +2,9 @@
 
 **The start mode of P10** (d4-hSC, 2026-12-11; #92 7608759900): `Option (SrvLent GF)`, `none` at a plain start and
 `some L` at a lent (crash-mode) first start, `L` holding what code keeps of a lent start that the plain rows do not
-name: the stop image's directory row `L.RD` and the snapshot install's ticket `L.Tk i J ai`, at the current backend's
-inode `i`, the directory `J` of code's share of its path and the applied index `ai`. Shared by piece 1 (`SnapOwnL.lean`:
+name: the stop image's directory row `L.RD`, the snapshot install's ticket `L.Tk i J ai` (at the current backend's
+inode `i`, the directory `J` of code's share of its path and the applied index `ai`), and what the member guarantees of
+them, `L.Mem` (a `Prop`: the data store's vocabulary sits above `applyAll`'s spec in the import graph). Shared by piece 1 (`SnapOwnL.lean`:
 the rows at the mode, `srvSnapResL`/`srvSnapOwnL` here) and piece 2 (`applySnapshot.specSnapM`/`applyAll.specSnapM` at the mode; the member's ticket
 `srvLiveTkS`, `SnapLiveDefs.lean`). Defs tier.
 -/
@@ -24,6 +25,9 @@ open Iris Iris.BI
 structure SrvLent (GF : BundledGFunctors) where
   RD : IProp GF
   Tk : Fs.Ino → Fs.Ino → w64 → IProp GF
+  /-- What the member guarantees of the mode at the server `s`, its read names, member id and raft's restart commit
+  (`applyAll.specSnapM (some L)`'s premise; at the member, its data store: `SrvLentAt`, `SnapLiveDefs.lean`). -/
+  Mem : Loc → ReadNames → w64 → Nat → Prop
 
 /-- The ticket is monotone in the applied index (what `srvSnapOwnL_mono` needs at a lent start). -/
 def SrvLent.TkMono {GF : BundledGFunctors} [GooseExts] [GooseSemantics] [GooseInterp] (L : SrvLent GF) : Prop :=

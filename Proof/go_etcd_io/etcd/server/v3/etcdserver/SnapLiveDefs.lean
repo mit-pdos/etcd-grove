@@ -128,11 +128,13 @@ def srvLiveTkS (s : Loc) (S : SrvData GF) (c0 : Nat) (i J : Fs.Ino) (ai : w64) :
   iprop(srvCfgFieldAddr s go!"DataDir" ↦□ S.c.dd ∗ srvLiveTk S.c.dd S c0 i J ai ∗
     □ (∀ (j : w64) (Dj : backend.Data), S.cl.imgC j Dj ==∗ S.cl.KBc Dj Dj))
 
-/-- **A lent start's mode is the member's data store `S`** (the crash arm of `applyAll.specSnapM`): the ticket is
+/-- **A lent start's ticket is the member's data store `S`'s** (what the member's mode guarantees, `L.Mem s γr nid c0`
+implies it for some `S`, at `L.Tk`; the proof of `applyAll.specSnapM (some L)` takes that implication): the ticket is
 `srvLiveTkS s S c0`, the raft node's snapshot location for the member `nid` is the store's snapshot directory, the
 store's image certificate is the server's (`srvImageM`), and the client's index reader is the meta index. -/
-def SrvLentAt (L : SrvLent GF) (s : Loc) (γr : ReadNames) (nid : w64) (c0 : Nat) (S : SrvData GF) : Prop :=
-  (∀ (i J : Fs.Ino) (a : w64), L.Tk i J a = srvLiveTkS s S c0 i J a) ∧
+def SrvLentAt (Tk : Fs.Ino → Fs.Ino → w64 → IProp GF) (s : Loc) (γr : ReadNames) (nid : w64) (c0 : Nat)
+    (S : SrvData GF) : Prop :=
+  (∀ (i J : Fs.Ino) (a : w64), Tk i J a = srvLiveTkS s S c0 i J a) ∧
   γr.raft.raft.snapLoc nid = some S.c.γd ∧
   (∀ (j : w64) (Dj : backend.Data), S.cl.imgC j Dj = srvImageM γr.raft.raft j Dj) ∧
   (∀ (D' : backend.Data) (m : MetaCI), metaIs D' m → S.cl.idx D' = uint.nat m.1)
