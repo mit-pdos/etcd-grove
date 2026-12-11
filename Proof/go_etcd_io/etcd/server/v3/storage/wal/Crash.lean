@@ -1530,7 +1530,7 @@ theorem walPreH_crash (dir : GoString) (i : Nat) (d : WalDur) :
       walCrashWal W W' ∗ walDiskAtI (W := W) dir i d ∗
       ∃ H0, walPreH (W := W') dir H0 ∗ (⌜H0 = d.H ∨ H0 = []⌝ ∨ walPreH (W := W) dir H0) := by
   iintro Hcs Hd Hn
-  icases walPreH_crashS dir i d $$ Hcs Hd Hn with ⟨Hcs, Hd, %H0, #Hh, (%h | ⟨#Hold, -⟩)⟩
+  icases walPreH_crashS W W' dir i d $$ Hcs Hd Hn with ⟨Hcs, Hd, %H0, #Hh, (%h | ⟨#Hold, -⟩)⟩
   · iframe Hcs Hd; iexists H0; iframe Hh; ileft; ipureintro; exact h
   · iframe Hcs Hd; iexists H0; iframe Hh; iright; iexact Hold
 
