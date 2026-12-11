@@ -24,6 +24,9 @@ Defs tier: definitions and lemmas; no proof of a Go function. -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataURest
+public import Spec.os.Remove
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootFinalizeR
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootBackend
 
 @[expose] public section
 
@@ -46,7 +49,7 @@ open Perennial.EtcdGrove.Robust (DataPh DataView DataO dataDirs dataDbFirst data
 
 /-- **`g` as the old generation record** (`Robust.DataG`): the kept names at `g`'s, every overlay name `0` (no predicate
 of this file reads them). -/
-def DataGU.toG (g : DataGU) : Robust.DataG where
+abbrev DataGU.toG (g : DataGU) : Robust.DataG where
   γps := g.γps
   γpr := g.γpr
   γpk := g.γpk
@@ -67,7 +70,7 @@ def DataGU.toG (g : DataGU) : Robust.DataG where
   γlt := 0
 
 /-- The abstract state's backend part (the old `DataAbs`, which the old ties read). -/
-def DA.toAbs [GooseExts] (d : DA) : Robust.DataAbs := ⟨d.db, d.pend⟩
+abbrev DA.toAbs [GooseExts] (d : DA) : Robust.DataAbs := ⟨d.db, d.pend⟩
 
 /-! ## The handles -/
 
@@ -77,13 +80,15 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 
-/-- **The snapshot directory's invariant at the token `γk`**, at images and removals `False` (I-S; milestone 1 has no
-`.snap.db` on disk and receives none: `clImgU`'s docstring; no `ReleaseSnapDBs` runs before the birth). -/
-def snapHandleU (c : DataNU) (γk : GName) : IProp GF :=
-  iprop(∃ γl γh : GName, inv snapDirN (snapDirInvK (config.snapDirOf c.dd) c.γsd γk γl γh
-    (fun _ _ => iprop(False)) (fun _ => iprop(False))))
+/-- **The snapshot directory's invariant at the token `γk`** (I-S), at the network's image certificate `img` (the
+realization's, the member's `γn.N.img`) and the removal facts `snapRmM g.γrm` (the lead's decision 2026-12-11: no
+`.snap.db` is removed before Start, `ReleaseSnapDBs` runs only on the server's run, `server.go:1123, :2164`; the body
+keeps half of the counter's authority at 0, `dataRestU`, so a crash refutes every removal fact). -/
+def snapHandleU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (γk : GName) : IProp GF :=
+  iprop(∃ γl γh : GName, inv snapDirN (snapDirInvK (config.snapDirOf c.dd) c.γsd γk γl γh img (snapRmM g.γrm)))
 
-instance snapHandleU_persistent (c : DataNU) (γk : GName) : Persistent (snapHandleU (GF := GF) c γk) := by
+instance snapHandleU_persistent (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (γk : GName) :
+    Persistent (snapHandleU (GF := GF) c img g γk) := by
   unfold snapHandleU; infer_instance
 
 /-- **The crash-mode open's record at `(i0, D)`, its token `γo`** (`bkRecAt`), at the boot-stage payload `KBu` (I-B). -/
@@ -106,18 +111,19 @@ instance bkHandleU_persistent (x : GName × Ino × DataO) : Persistent (bkHandle
 
 /-- **The handles' registry** (P4; `Robust.dataHB` at `g`, the payload `KBu`): the snapshot directory's pinned handle,
 and the registries of the open records and of the commit invariants. -/
-def dataHBU (c : DataNU) (g : DataGU) : IProp GF :=
-  iprop(pinSlot g.γps (snapHandleU c) ∗ dataReg g.γpr recHandleU ∗ dataReg g.γpk bkHandleU)
+def dataHBU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) : IProp GF :=
+  iprop(pinSlot g.γps (snapHandleU c img g) ∗ dataReg g.γpr recHandleU ∗ dataReg g.γpk bkHandleU)
 
-/-- **The store's persistent handle** (`Robust.dataH`): the file system's shared invariant, the registry, and the open's
+/-- **The store's persistent handle** (`Robust.dataH`): the file system's generation invariants (F-D4-4: `osInv`,
+the dispenser above the roots `osAboveInv`, `TouchDirAll.spec`'s and `bootstrapSnapshot.specAt`'s pre), its shared invariant, the registry, and the open's
 mode's saved certificate and output (`mfU g`'s `γgic`/`γgout` at `ICu`/`Outu`, what the open's commit invariant reads,
 `cmtInvKc`). -/
-def dataHU (c : DataNU) (g : DataGU) : IProp GF :=
-  iprop(osSharedInv g.R ∗ inv dataHN (dataHBU c g) ∗
+def dataHU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) : IProp GF :=
+  iprop(osInv ∗ osAboveInv ∗ osSharedInv g.R ∗ inv dataHN (dataHBU c img g) ∗
     savedPredOwn g.γgic DFrac.discard (fun p : backend.Data × backend.Data => ICu (GF := GF) p.1 p.2) ∗
     savedPredOwn g.γgout DFrac.discard (Outu (GF := GF)))
 
-instance dataHU_persistent (c : DataNU) (g : DataGU) : Persistent (dataHU (GF := GF) c g) := by
+instance dataHU_persistent (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) : Persistent (dataHU (GF := GF) c img g) := by
   unfold dataHU; infer_instance
 
 end handles
@@ -130,40 +136,240 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 
+/-- **A claim's names settled below the commit bound `n`**: a crash keeping every entry below `n` leaves each name as
+it is now (`namesSettled` at a bound: `namesSettled_below`). -/
+def settledBelowU (js : Ino) (hs : NamesH) (n : Nat) : Prop :=
+  ∀ K : Nat → Prop, (∀ y e E, (y, e, E) ∈ hs.ents → y < n → K y) → ∀ b, hs.valAfter js K b = hs.cur !! b
+
+/-- **Every crash of the claim `h` on `j` leaves its probe `.touch` absent or a file** (`touchP` at every `valAfter`):
+stable under a `.touch`-only step that writes a file or removes it (`IsDirWriteable`,
+`client/pkg/fileutil/fileutil.go:36-45`). -/
+def touchAllU (j : Ino) (h : NamesH) : Prop := ∀ K : Nat → Prop, touchP (h.valAfter j K)
+
+/-- **The spine arm's row state** (D2 finding 12): the row state `γdr` names the claim on `member/snap/db` at its
+history `hs`, halves in the body (`dataFirstLeftU`) and code (`dataCodeFSU`), so that `removeBackendDurably`'s unlink
+agrees the two halves of that claim without the shared mode's invariant. -/
+def spineRowU [GooseExts] (js : Ino) (hs : NamesH) : Ino × DirCl × DataSub × backend.Data := (js, .whole hs, none, ∅)
+
+theorem settledBelowU_of (js : Ino) (hs : NamesH) (n : Nat) (h : namesSettled js hs) : settledBelowU js hs n :=
+  fun K _ b => h K b
+
 /-- **`first` at a data directory a crashed first start left with `member/snap` made** (`Robust.dataFirstLeft` without
-the overlay; `dataIdleFresh`'s third arm, booted by `dataBootF_snapLeft`'s port): the durable spine, the whole claim on
-`db` and its file at rest, the row state `γdr` whole (code's half refutes it: every step from `first` runs at code's
-whole permission), `γk`'s and the view's halves, and the snapshot directory's pin set. -/
-def dataFirstLeftU (c : DataNU) (g : DataGU) (d : DA) : IProp GF :=
-  iprop(∃ (blank : Bool) (jd js : Ino) (hs : NamesH),
-    ⌜d.pend = none ∧ (c.dd, jd) ∈ g.R ∧ c.dd ≠ c.rw ∧ cleanAbsPath c.dd ∧ c.dd.length < 4096 ∧
-      namesSettled js hs⌝ ∗
-    osSpineDur jd [go!"member", go!"snap"] js ∗ osNames js (.only [go!"db"]) (DFrac.own 1) hs ∗
-    dataSnapDbIdleH hs blank d.db ∗
-    (∃ x : Ino × DirCl × DataSub × backend.Data, ghostVar g.γdr 1 x) ∗
-    dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗ (∃ J i0 : Ino, dataView g.toG (.first, J, i0)) ∗
-    dataSnapsB (c.toN g.R) g.toG true)
+the overlay; `dataIdleFresh`'s third arm, booted by `dataBootF_snapLeft`'s port): the durable spine, half of the claim
+on `db` (code holds the other half, `dataCodeFSU`: `bootstrapSnapshot` at the restart mode splits it so, D4b) and its
+file at rest, half of the row state `γdr` at the spine row (`spineRowU js hs`, code holds the other half: D2
+finding 12), `γk`'s and the view's halves, and the snapshot directory's pin set. (D2) The rows are at a body-internal
+state `a` (as `first`'s other disjunct) and the claim's history `hs` settled below the commit bound `n`, in two
+states: at rest (`hs = hs0`), or in `removeBackendDurably`'s window (the unlink logged on `hs0`, `rmOutHo`'s shape;
+the removal pending in `a`, a crash may restore the file `hs0` names), the file's rows at `hs0`. (F-D4-3, 2026-12-11,
+the data helper's choice (a)) Half of the data and member directories' claims off the spine (code holds the other
+halves and the probes, `dataCodeFSU`; `TouchDirAll` runs at code's half with this one lent), at histories whose every
+crash leaves `.touch` absent or a file (`touchAllU`), the member directory tied to the spine (`osSpineDur jm [snap]
+js`): what the crash reads the probes' kinds from. The view is at `.run false`, which marks a first start over a crashed
+first start's spine in milestone 1 (no other arm of milestone 1 uses that phase; `dataView_agree` refutes the dataDirs
+arm against it). -/
+def dataFirstLeftU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (d : DA) : IProp GF :=
+  iprop(∃ (blank : Bool) (jd js : Ino) (hs : NamesH) (a : Robust.DataAbs) (n : Nat) (hs0 : NamesH),
+    ⌜(a = d.toAbs ∨ (d.pend = none ∧ a = ⟨d.db, some ∅⟩)) ∧ (c.dd, jd) ∈ g.R ∧ c.dd ≠ c.rw ∧ cleanAbsPath c.dd ∧
+      c.dd.length < 4096 ∧ settledBelowU js hs0 n⌝ ∗ osCommitLb n ∗
+    (⌜hs = hs0 ∧ a.pend = none⌝ ∨
+     ⌜(∃ (i : Ino) (x s : Nat), hs = hs0.log x (rmFileEnt js go!"db" i s)
+        (restrictN (.only [go!"db"]) (GMap.delete go!"db" hs0.cur))) ∧ settledBelowU js hs0 n ∧ a.pend = some ∅⌝) ∗
+    osSpineDur jd [go!"member", go!"snap"] js ∗ osNames js (.only [go!"db"]) (DFrac.own (1 : Qp).half) hs ∗
+    dataSnapDbIdleH hs0 blank a.db ∗
+    ghostVar g.γdr (1 : Qp).half (spineRowU js hs) ∗
+    dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗ (∃ J i0 : Ino, dataView g.toG (.run false, J, i0)) ∗
+    dataSnapsB (c.toN g.R) g.toG true ∗
+    (∃ (jm : Ino) (hd hm : NamesH), ⌜touchAllU jd hd ∧ touchAllU jm hm⌝ ∗ osSpineDur jm [go!"snap"] js ∗
+      osNames jd (.except [go!"member"]) (DFrac.own (1 : Qp).half) hd ∗
+      osNames jm (.except [go!"snap"]) (DFrac.own (1 : Qp).half) hm))
 
 /-- **The snapshot directory's saved-indices map before the directory is made** (I-S; `Robust.dataUnbornIn`'s second
 part, which the member invariant held in the old design): its authority, empty, until `TouchDirAll(SnapDir)` allocates
 the directory's invariant from it (route (A)); nothing after. Given back at a crash (`dataIdleFresh`'s arms 1-2). -/
-def dataSnapAuthU (c : DataNU) (ms : DataSub) : IProp GF :=
+def dataSnapAuthU (c : DataNU) (img : w64 → backend.Data → IProp GF) (ms : DataSub) : IProp GF :=
   if Robust.DataSub.snapMade ms then iprop(True) else ghostMapAuth c.γsd 1 (∅ : GMap w64 Unit)
 
-instance dataSnapAuthU_timeless (c : DataNU) (ms : DataSub) : Timeless (dataSnapAuthU (GF := GF) c ms) := by
+instance dataSnapAuthU_timeless (c : DataNU) (img : w64 → backend.Data → IProp GF) (ms : DataSub) : Timeless (dataSnapAuthU (GF := GF) c img ms) := by
   unfold dataSnapAuthU; split <;> infer_instance
 
+end body
+
+/-! ## `bootstrapSnapshot`'s window (F-D4-5) -/
+
+/-- (F-D4-5, the old design's window, `robust/DataRep.lean` on `d4-hsc-integ`) **`dbTie` over the crashes keeping the
+window's `mkdir`** (the log index `x` of `member/snap`'s `mkdir`, `bootstrap.go:69` → `snap.New`'s `TouchDirAll`,
+`client/pkg/fileutil/fileutil.go:57-62`): until `bootstrapSnapshot` returns, the commit bound `n` may not cover `x`, and
+a crash dropping `x` reads `db` in no directory of the row, so the tie is needed only at `K x`. -/
+def dbTieXU (x : Nat) (js : Ino) (hs : NamesH) (n : Nat) (s : CState) : Prop :=
+  ∀ K : Nat → Prop, K x → (∀ y e E, (y, e, E) ∈ hs.ents → y < n → K y) →
+    ∀ i, hs.valAfter js K go!"db" = some (.file i) → sIno s = some i
+
+section dbkeepX
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF] [L : GooseLocalGS GF]
+
+/-- (F-D4-5) **`dbKeepFS` at the window's tie `dbTieXU x`** (the window's `db` row, `dataDbFirstFU`). -/
+def dbKeepFSXU (x : Nat) (js : Ino) (hs : NamesH) (n : Nat) (blank : Bool) (D : bbolt.Data) : IProp GF :=
+  iprop(∃ (γk : GName) (s : CState), ghostVar γk (1 : Qp).half s ∗ invResS (L := L) s ∗ dbStOk (L := L) blank s ∗
+    ⌜dbTieXU x js hs n s⌝ ∗
+    ghostVar γk (1 : Qp).half s ∗ thrResS (L := L) s ∗ ⌜CsWf s⌝ ∗ Robust.dbIdleS (L := L) blank D s)
+
+/-- (F-D4-5) The window's row read at a crash keeping `x` and the claim's entries below `n`, naming the file `i`: the
+settled row's form (`Robust.dbKeepF`) at a tie that holds at that crash, so `Robust.dbKeepF_crashD` reads it. -/
+theorem dbKeepFSXU_at (x : Nat) (js : Ino) (hs : NamesH) (n : Nat) (blank : Bool) (D : bbolt.Data) (K : Nat → Prop)
+    (hKx : K x) :
+    dbKeepFSXU (L := L) x js hs n blank D ⊢
+      ∃ (γk : GName) (s : CState), ghostVar γk (1 : Qp).half s ∗ invResS (L := L) s ∗ dbStOk (L := L) blank s ∗
+        ⌜(∀ y e E, (y, e, E) ∈ hs.ents → y < n → K y) → ∀ i, hs.valAfter js K go!"db" = some (.file i) →
+          sIno s = some i⌝ ∗
+        ghostVar γk (1 : Qp).half s ∗ thrResS (L := L) s ∗ ⌜CsWf s⌝ ∗ Robust.dbIdleS (L := L) blank D s := by
+  unfold dbKeepFSXU
+  iintro ⟨%γk, %s, Hv1, Hi, Hok, %ht, Hrest⟩
+  iexists γk, s
+  iframe Hv1 Hi Hok Hrest
+  ipureintro; exact ht K hKx
+
+end dbkeepX
+
+/-- (F-D4-5) **A crash finding `member/snap` at the row's `js` kept its `mkdir`** (logged at `x`): at every crash
+keeping the claims' entries below `n`, `jm`'s `snap` naming `js` forces `K x`. -/
+def dataWinKU [GooseExts] (jd : Ino) (cd : DirCl) (ms : DataSub) (n x : Nat) : Prop :=
+  ∀ K : Nat → Prop, (∀ c ∈ dataHs cd ms, ∀ y e E, (y, e, E) ∈ c.ents → y < n → K y) →
+    ∀ jm cm js hs, ms = some (jm, cm, some (js, hs)) → cd.val jd K go!"member" = some (.dir jm) →
+      cm.val jm K go!"snap" = some (.dir js) → K x
+
+/-- (F-D4-5) **The snapshot directory's names as every crash keeping the committed entries finds them**: once a crash
+keeps `member/snap` at `js`, it names only `.touch` (nothing or a file) and `db` (what the window's crash rebuilds the
+directory raw from). -/
+def dataWinHU [GooseExts] (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) : Prop :=
+  ∀ K : Nat → Prop, (∀ c ∈ dataHs cd ms, ∀ y e E, (y, e, E) ∈ c.ents → y < n → K y) →
+    ∀ jm cm js hs, ms = some (jm, cm, some (js, hs)) → cd.val jd K go!"member" = some (.dir jm) →
+      cm.val jm K go!"snap" = some (.dir js) →
+      (∀ b, (hs.valAfter js K b).isSome → b ∈ [go!".touch", go!"db"]) ∧ touchP (hs.valAfter js K)
+
+section window
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
+
+/-- (F-D4-5) **The body's half of the claims below `jd` at the window flag `w`**: outside the window route (A)'s
+(`dataSubRowA`: on `js` only `db`); in it (`member/snap` made, its invariant not yet allocated), half of `js`'s whole
+claim (`dataSubClaims`). -/
+def dataSubRowFU (w : Bool) (ms : DataSub) : IProp GF :=
+  if w then iprop(⌜Robust.DataSub.snapMade ms = true⌝ ∗ dataSubClaims (1 : Qp).half ms)
+  else Robust.dataSubRowA false (1 : Qp).half (1 : Qp).half ms
+
+/-- (F-D4-5) **`dataDirs` at `first` with the window**: `dataDirs … false` out of it (`dataDirsFU_false`); in it, the
+body's half of `js`'s whole claim and its crash shape (`dataWinHU`). -/
+def dataDirsFU (c : Robust.DataN) (g : Robust.DataG) (w blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat)
+    (Dd : backend.Data) : IProp GF :=
+  iprop(⌜(c.dd, jd) ∈ c.R ∧ c.dd ≠ c.rw ∧ cleanAbsPath c.dd ∧ c.dd.length < 4096 ∧
+      Robust.dataLeftHA jd cd ms n blank ∧ (w = true → dataWinHU jd cd ms n)⌝ ∗
+    cd.own jd (1 : Qp).half ∗ dataSubRowFU w ms ∗ osCommitLb n ∗ ghostVar g.γdr (1 : Qp).half (jd, cd, ms, Dd) ∗
+    ⌜Robust.dataMsTie jd cd ms⌝)
+
+theorem dataDirsFU_false (c : Robust.DataN) (g : Robust.DataG) (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub)
+    (n : Nat) (Dd : backend.Data) :
+    dataDirsFU (GF := GF) c g false blank jd cd ms n Dd ⊣⊢ dataDirs c g false blank jd cd ms n Dd := by
+  unfold dataDirsFU dataDirs dataSubRowFU
+  simp only [Bool.false_eq_true, ↓reduceIte, false_implies, and_true]
+  exact .rfl
+
+/-- (F-D4-5) **The `db` row at the window flag `w`**: `dataDbFirst` out of the window; in it, at the `mkdir`'s index
+`x` (`dataWinKU`), the row's tie only at crashes keeping `x` (`dbKeepFSXU`). -/
+def dataDbFirstFU (w : Bool) (c : Robust.DataN) (g : Robust.DataG) (blank : Bool) (jd : Ino) (cd : DirCl)
+    (ms : DataSub) (n : Nat) (Dd : backend.Data) : IProp GF :=
+  match w, ms with
+  | false, _ => dataDbFirst c g blank ms n Dd
+  | true, some (_, _, some (js, hs)) =>
+      iprop(∃ x : Nat, ⌜dataWinKU jd cd ms n x⌝ ∗
+        dbKeepFSXU (G := hG.goose_globalGS) (L := hG.goose_localGS) x js hs n blank Dd ∗
+        dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗ ∃ J i0 : Ino, dataView g (.first, J, i0))
+  | true, _ => dataDbFirst c g blank ms n Dd
+
+theorem dataDbFirstFU_false (c : Robust.DataN) (g : Robust.DataG) (blank : Bool) (jd : Ino) (cd : DirCl)
+    (ms : DataSub) (n : Nat) (Dd : backend.Data) :
+    dataDbFirstFU (GF := GF) false c g blank jd cd ms n Dd = dataDbFirst c g blank ms n Dd := rfl
+
+/-- (F-D4-5) **A quarter of the unset pin** (`γps`, no new name): in the window the body holds one, code's probe token
+on `js` the other (the D4 sub-helper's lends). -/
+def dataPinQU (γp : GName) : IProp GF := dghostVar γp (DFrac.own ((1 : Qp).half).half) (none : Option GName)
+
+theorem dataPinQU_pinned (γp γk : GName) : dataPin (GF := GF) γp γk ∗ dataPinQU γp ⊢ False := by
+  unfold dataPin dataPinQU
+  iintro ⟨Hp, Hn⟩
+  icases dghostVar_agree γp _ _ _ _ $$ Hp Hn with %he
+  cases he
+
+theorem dataPinQU_join (γp : GName) : dataPinQU (GF := GF) γp ∗ dataPinQU γp ⊢ dataPinNone GName γp := by
+  unfold dataPinQU dataPinNone
+  iintro ⟨H1, H2⟩
+  icombine H1 H2 as H
+  rw [← Qp.half_add_half ((1 : Qp).half)]
+  iexact H
+
+/-- (F-D4-5) **The snapshot directory's pin at the window flag**: `dataSnapsB` out of the window; in it, a quarter of
+the unset pin. -/
+def dataSnapsWU (c : Robust.DataN) (g : Robust.DataG) (w made : Bool) : IProp GF :=
+  if w then dataPinQU g.γps else dataSnapsB c g made
+
+/-- (F-D4-5) **The snapshot map's authority at the window flag**: in the window the invariant is not yet allocated, so
+the body holds the authority (`bootstrapSnapshot`'s return allocates the invariant from it); out of it,
+`dataSnapAuthU`. -/
+def dataSnapAuthWU (c : DataNU) (img : w64 → backend.Data → IProp GF) (w : Bool) (ms : DataSub) : IProp GF :=
+  if w then ghostMapAuth c.γsd 1 (∅ : GMap w64 Unit) else dataSnapAuthU c img ms
+
+instance dataSnapAuthWU_timeless (c : DataNU) (img : w64 → backend.Data → IProp GF) (w : Bool) (ms : DataSub) :
+    Timeless (dataSnapAuthWU (GF := GF) c img w ms) := by
+  unfold dataSnapAuthWU; split <;> infer_instance
+
+instance dbKeepFSXU_timelessR (x : Nat) (js : Ino) (hs : NamesH) (n : Nat) (blank : Bool) (D : bbolt.Data) :
+    Timeless (dbKeepFSXU (G := hG.goose_globalGS) (L := hG.goose_localGS) x js hs n blank D) := by
+  unfold dbKeepFSXU; infer_instance
+
+instance dataSubRowFU_timeless (w : Bool) (ms : DataSub) : Timeless (dataSubRowFU (GF := GF) w ms) := by
+  unfold dataSubRowFU
+  cases w <;> simp only [Bool.false_eq_true, ite_false, ite_true]
+  · infer_instance
+  · rcases ms with _ | ⟨jm, cm, _ | ⟨js, hs⟩⟩ <;> simp only [dataSubClaims, DirCl.own] <;> infer_instance
+
+instance dataDirsFU_timeless (c : Robust.DataN) (g : Robust.DataG) (w blank : Bool) (jd : Ino) (cd : DirCl)
+    (ms : DataSub) (n : Nat) (Dd : backend.Data) : Timeless (dataDirsFU (GF := GF) c g w blank jd cd ms n Dd) := by
+  unfold dataDirsFU DirCl.own; infer_instance
+
+instance dataDbFirstFU_timeless (w : Bool) (c : Robust.DataN) (g : Robust.DataG) (blank : Bool) (jd : Ino) (cd : DirCl)
+    (ms : DataSub) (n : Nat) (Dd : backend.Data) : Timeless (dataDbFirstFU (GF := GF) w c g blank jd cd ms n Dd) := by
+  rcases w with _ | _ <;> rcases ms with _ | ⟨jm, cm, _ | ⟨js, hs⟩⟩ <;> simp only [dataDbFirstFU] <;> infer_instance
+
+instance dataSnapsWU_timeless (c : Robust.DataN) (g : Robust.DataG) (w made : Bool) :
+    Timeless (dataSnapsWU (GF := GF) c g w made) := by
+  unfold dataSnapsWU dataPinQU; cases w <;> simp only [Bool.false_eq_true, ite_false, ite_true] <;> infer_instance
+
+end window
+
+section body2
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
+
 /-- **The body at the abstract state `d`, in the sub-state `ph`** (`Robust.dataBodyAt`'s pre-birth arms without the
-overlay; see the file header). In `opened` and `moved`, `d` is the state at the open (S2): the backend's commits move
+overlay; see the file header). In `first` the old ties are at a body-internal state `a`: the abstract state, or
+(D2) `removeBackendDurably`'s window from its unlink to the client's commit, where the abstract `d` is unchanged and the
+removal (`∅`) is pending in `a`. In `opened` and `moved`, `d` is the state at the open (S2): the backend's commits move
 only the payload `KBu`, in the record or the commit invariant (the handles). The born sub-states do not occur in
 milestone 1 (`False`). -/
-def dataBodyU (c : DataNU) (g : DataGU) (d : DA) : DataPh → IProp GF
-  | .first => iprop((∃ (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) (Dd : backend.Data),
-      ⌜dataFirstTie d.toAbs Dd ∧ dataGoneTie jd cd ms n d.toAbs ∧
-        (Robust.DataSub.snapMade ms = true → dataMkDur jd cd ms n)⌝ ∗
-      dataDirs (c.toN g.R) g.toG false blank jd cd ms n Dd ∗ dataDbFirst (c.toN g.R) g.toG blank ms n Dd ∗
-      dataSnapsB (c.toN g.R) g.toG (Robust.DataSub.snapMade ms) ∗ dataSnapAuthU c ms) ∨
-      dataFirstLeftU c g d)
+def dataBodyU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (d : DA) : DataPh → IProp GF
+  | .first => iprop((∃ (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) (Dd : backend.Data)
+        (a : Robust.DataAbs) (w : Bool),
+      ⌜(a = d.toAbs ∨ (d.pend = none ∧ a = ⟨d.db, some ∅⟩)) ∧ dataFirstTie a Dd ∧ dataGoneTie jd cd ms n a ∧
+        (w = false → Robust.DataSub.snapMade ms = true → dataMkDur jd cd ms n)⌝ ∗
+      dataDirsFU (c.toN g.R) g.toG w blank jd cd ms n Dd ∗ dataDbFirstFU w (c.toN g.R) g.toG blank jd cd ms n Dd ∗
+      dataSnapsWU (c.toN g.R) g.toG w (Robust.DataSub.snapMade ms) ∗ dataSnapAuthWU c img w ms) ∨
+      dataFirstLeftU c img g d)
   | .opened => iprop(∃ (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) (Dd : backend.Data)
         (i0 : Ino) (Dl Dc : backend.Data),
       ⌜dataDbTie d.toAbs Dl Dc ∧ dataGoneTie jd cd ms n d.toAbs ∧ dataMkDur jd cd ms n⌝ ∗
@@ -181,21 +387,23 @@ image, no rename. -/
 def dataAbsOkU [GooseExts] (d : DA) : Prop :=
   (∀ D, d.dbOut D → bootStageB D) ∧ d.snaps = ∅ ∧ d.ren = .none
 
-/-- **The representation without the abstract state's half** (what an `os` step's resources rebuild, `dataStoreU_nest`). -/
-def dataRestU (c : DataNU) (g : DataGU) (d : DA) : IProp GF :=
-  iprop(⌜dataAbsOkU d⌝ ∗ ∃ ph : DataPh, dataBodyU c g d ph)
+/-- **The representation without the abstract state's half** (what an `os` step's resources rebuild, `dataStoreU_nest`),
+with half of the snapshot removal counter's authority at 0 (I-S: no `.snap.db` is removed before Start; code holds the
+other half until the handover, `dataCodePreU`, `dataCodePostU`). -/
+def dataRestU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (d : DA) : IProp GF :=
+  iprop(⌜dataAbsOkU d⌝ ∗ monoNatAuthOwn g.γrm (1 : Qp).half 0 ∗ ∃ ph : DataPh, dataBodyU c img g d ph)
 
 /-- **The store's representation** (private): the abstract state's half at `γd` (the client holds the other, split
 between the member invariant's and the boot thread's quarters) and the rest at that state. -/
-def dataRepU (c : DataNU) (g : DataGU) (γd : GName) : IProp GF :=
-  iprop(∃ d : DA, dataAbsU γd (1 : Qp).half d ∗ dataRestU c g d)
+def dataRepU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (γd : GName) : IProp GF :=
+  iprop(∃ d : DA, dataAbsU γd (1 : Qp).half d ∗ dataRestU c img g d)
 
 /-! ### Timelessness -/
 
 set_option synthInstance.maxSize 4096 in
 set_option synthInstance.maxHeartbeats 1000000 in
-instance dataFirstLeftU_timeless (c : DataNU) (g : DataGU) (d : DA) :
-    Timeless (dataFirstLeftU (GF := GF) c g d) := by
+instance dataFirstLeftU_timeless (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (d : DA) :
+    Timeless (dataFirstLeftU (GF := GF) c img g d) := by
   haveI := fun made => Robust.dataSnapsB_timeless (GF := GF) (c.toN g.R) g.toG made
   haveI := fun j cs j' => Robust.osSpineDur_timeless (GF := GF) j cs j'
   haveI := fun hs blank o => Robust.dataSnapDbIdleH_timeless (GF := GF) hs blank o
@@ -203,8 +411,8 @@ instance dataFirstLeftU_timeless (c : DataNU) (g : DataGU) (d : DA) :
 
 set_option synthInstance.maxSize 4096 in
 set_option synthInstance.maxHeartbeats 1000000 in
-instance dataBodyU_timeless (c : DataNU) (g : DataGU) (d : DA) (ph : DataPh) :
-    Timeless (dataBodyU (GF := GF) c g d ph) := by
+instance dataBodyU_timeless (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (d : DA) (ph : DataPh) :
+    Timeless (dataBodyU (GF := GF) c img g d ph) := by
   haveI := fun ms n i0 D => Robust.dataDbOpened_timeless (GF := GF) (c.toN g.R) g.toG ms n i0 D
   haveI := fun o i0 => Robust.dataBkOpen_timeless (GF := GF) g.toG o i0
   haveI := fun ph J i0 => Robust.dataDbNameV_timeless (GF := GF) g.toG ph J i0
@@ -212,17 +420,21 @@ instance dataBodyU_timeless (c : DataNU) (g : DataGU) (d : DA) (ph : DataPh) :
   haveI := fun e blank jd cd ms n Dd => Robust.dataDirs_timeless (GF := GF) (c.toN g.R) g.toG e blank jd cd ms n Dd
   haveI := fun j cs j' => Robust.osSpineDur_timeless (GF := GF) j cs j'
   haveI := fun blank ms n Dd => Robust.dataDbFirst_timeless (GF := GF) (c.toN g.R) g.toG blank ms n Dd
-  haveI := dataFirstLeftU_timeless (GF := GF) c g d
-  haveI := fun ms => dataSnapAuthU_timeless (GF := GF) c ms
+  haveI := dataFirstLeftU_timeless (GF := GF) c img g d
+  haveI := fun ms => dataSnapAuthU_timeless (GF := GF) c img ms
+  haveI := fun w blank jd cd ms n Dd => dataDirsFU_timeless (GF := GF) (c.toN g.R) g.toG w blank jd cd ms n Dd
+  haveI := fun w blank jd cd ms n Dd => dataDbFirstFU_timeless (GF := GF) w (c.toN g.R) g.toG blank jd cd ms n Dd
+  haveI := fun w made => dataSnapsWU_timeless (GF := GF) (c.toN g.R) g.toG w made
+  haveI := fun w ms => dataSnapAuthWU_timeless (GF := GF) c img w ms
   rcases ph with _ | _ | _ | _ | _ | _ | _ <;> simp only [dataBodyU] <;> infer_instance
 
-instance dataRestU_timeless (c : DataNU) (g : DataGU) (d : DA) : Timeless (dataRestU (GF := GF) c g d) := by
+instance dataRestU_timeless (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (d : DA) : Timeless (dataRestU (GF := GF) c img g d) := by
   unfold dataRestU; infer_instance
 
-instance dataRepU_timeless (c : DataNU) (g : DataGU) (γd : GName) : Timeless (dataRepU (GF := GF) c g γd) := by
+instance dataRepU_timeless (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (γd : GName) : Timeless (dataRepU (GF := GF) c img g γd) := by
   unfold dataRepU; infer_instance
 
-end body
+end body2
 
 /-! ## Code's side and the store -/
 
@@ -232,67 +444,173 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 
+/-- (D2, 2026-12-11) **The snapshot directory's claim has written only `.touch`, or unlinked `db`'s file below the
+commit bound `nc`**: as `dataJsTouchOnly` (`SrvKeep.lean:237`), with `removeBackendDurably`'s unlink of the backend
+file (`bootstrap.go:304`, `rmFileEnt`) admitted once durable (its entry below `nc`, which code's `osCommitLb nc`
+witnesses: the call returns after the directory's fsync, `bootstrap.go:314`), so that a body in the removal's window
+is never left behind by a returned call (D2 finding 11). -/
+def dataJsTouchOrRmBelow (x : Ino × DirCl × DataSub × backend.Data) (nc : Nat) : Prop :=
+  ∀ (jm : Ino) (cm : DirCl) (js : Ino) (hs : NamesH), x.2.2.1 = some (jm, cm, some (js, hs)) →
+    ∀ xe ∈ hs.ents, ∀ b, b ≠ go!".touch" → xe.2.1.op.Writes js b →
+      b = go!"db" ∧ (∃ i, xe.2.1.op = .remove js go!"db" (.file i)) ∧ xe.1 < nc
+
+theorem dataJsTouchOrRmBelow_of (x : Ino × DirCl × DataSub × backend.Data) (nc : Nat) (h : dataJsTouchOnly x) :
+    dataJsTouchOrRmBelow x nc :=
+  fun jm cm js hs hx xe hxe b hb hw => (h jm cm js hs hx xe hxe b hb hw).elim
+
+/-- (D2 finding 10) **Code's half of the claim on `member/snap/db`**, once the row names the snapshot directory (the
+body's `dataSubRowA` holds the other half): what `removeBackendDurably` unlinks with (`q`) and lends the body's
+half of (`r`). -/
+def dataDbClaimCU (ms : DataSub) : IProp GF :=
+  match ms with
+  | some (_, _, some (js, hs)) => osNames js (.only [go!"db"]) (DFrac.own (1 : Qp).half) hs
+  | _ => iprop(emp)
+
+theorem dataDbClaimCU_noSnap (ms : DataSub) (h : Robust.DataSub.snapMade ms = false) :
+    ⊢ dataDbClaimCU (GF := GF) ms := by
+  rcases ms with _ | ⟨jm, cm, _ | ⟨js, hs⟩⟩
+  · exact .rfl
+  · exact .rfl
+  · simp [Robust.DataSub.snapMade] at h
+
+/-- The member directory's leftover probe file (`dataCodeFxU`'s, F-D4-2), once the row names the directory. -/
+def dataMTouchU (ms : DataSub) : IProp GF :=
+  match ms with
+  | some (jm, cm, _) => WalFs.tmpEnt (cm.val jm (fun _ => True) go!".touch")
+  | none => iprop(emp)
+
+/-- (F-D4-5, the data helper's decision with D4, 2026-12-11; the pin: coordinator's OK 2026-12-11) **Code's copy of the snapshot directory's opened invariant and of the store's pin** once the row names `member/snap` (`snapDirInvH`, persistent; `snapDir_init` gives it at `TouchDirAll(SnapDir)`, `bootstrap.go:69`): `bootstrapSnapshot`'s `.restart` mode takes it (its pre is `snapDirPre ∨ snapDirInvH`) at a data directory a first start of this generation already pinned. The pin (`dataPin g.γps γk`, persistent, no new name) carries the developer fact that the snapshot directory made at this row is the one the store's pin names (set at `bootstrapSnapshot`'s return, after `TouchDirAll(SnapDir)` synced its parent, `client/pkg/fileutil/fileutil.go:57-62, :80-84`): it excludes `bootstrapSnapshot`'s window (`dataPinQU`) wherever code holds its side, and gives `snapU`'s pinned handle at a restart. `emp` before. -/
+def dataSnapInvCU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (ms : DataSub) : IProp GF :=
+  if Robust.DataSub.snapMade ms then
+    iprop(snapDirInvH (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm) ∗ ∃ γk : GName, dataPin g.γps γk)
+  else iprop(emp)
+
+theorem dataSnapInvCU_noSnap (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (ms : DataSub)
+    (h : Robust.DataSub.snapMade ms = false) : ⊢ dataSnapInvCU (GF := GF) c img g ms := by
+  unfold dataSnapInvCU; rw [h]; exact .rfl
+
 /-- **Code's side at the row state `x`, at the whole call permission** (`Robust.dataCodeFx` without the abstract
 state's half, which the client holds through `dataAbsU`): the view's half at `first`, the data directory's path and
 its whole call permission, half of `γk` unshot, half of the row state and code's halves of the directories' claims
-(`dataRowC`). -/
-def dataCodeFxU (c : DataNU) (g : DataGU) (x : Ino × DirCl × DataSub × backend.Data) : IProp GF :=
+(`dataRowC`), the row's directories as the claims name them (`dataMsTie`), code's half of the claim on
+`member/snap/db` once made (`dataDbClaimCU`), and the snapshot directory's claim logged only `.touch` or `db`'s unlink
+below a commit bound code holds (`dataJsTouchOrRmBelow`, D2). (F-D4-2) And the leftover probe file `.touch` of the data and member directories, whole:
+`IsDirWriteable` (`client/pkg/fileutil/fileutil.go:36-45`) writes `dir/.touch` and then removes it, so a crash between
+the two leaves the file, which the next `TouchDirAll`'s probe takes (`TouchDirAll.spec`'s `.dir` arm, `WalFs.tmpEnt`;
+the old `dataMTouch`, `robust/DataTouchM.lean:440`). -/
+def dataCodeFxU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (x : Ino × DirCl × DataSub × backend.Data) : IProp GF :=
   iprop(∃ (jd J i0 : Ino), dataView g.toG (.first, J, i0) ∗ osPathS g.R c.dd (DFrac.own 1) jd ∗
     osCallPerm (callKey g.R c.dd) 1 ∗ dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗
-    ⌜dataJsTouchOnly x ∧ x.1 = jd⌝ ∗ ghostVar g.γdr (1 : Qp).half x ∗ dataRowC x)
+    ⌜x.1 = jd ∧ Robust.dataMsTie x.1 x.2.1 x.2.2.1⌝ ∗ (∃ nc : Nat, osCommitLb nc ∗ ⌜dataJsTouchOrRmBelow x nc⌝) ∗
+    ghostVar g.γdr (1 : Qp).half x ∗ dataRowC x ∗ dataDbClaimCU x.2.2.1 ∗
+    WalFs.tmpEnt (x.2.1.val x.1 (fun _ => True) go!".touch") ∗ dataMTouchU x.2.2.1 ∗
+    dataSnapInvCU c img g x.2.2.1)
 
 /-- **Code's side at a boot from a `member/snap` a crashed first start left** (`Robust.dataCodeFS` without the abstract
-state's half). -/
-def dataCodeFSU (c : DataNU) (g : DataGU) : IProp GF :=
-  iprop(∃ (jd J i0 : Ino), dataView g.toG (.first, J, i0) ∗ osPathS g.R c.dd (DFrac.own 1) jd ∗
-    (∃ js : Ino, osSpineDur jd [go!"member", go!"snap"] js) ∗ (∃ q : Qp, osCallPerm (callKey g.R c.dd) q) ∗
-    dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino))
+state's half). (F-D4-3, (E)) `TouchDirAll(dd)`, `TouchDirAll(member)` and `bootstrapSnapshot` run over the existing
+directories (`bootstrap.go:63-69`): the data and member directories' claims off the spine (idle arm 3's,
+`robust/DataRep.lean:2727-2729`), code's half of the claim on `member/snap/db` (`dataFirstLeftU` holds the other), and
+the snapshot directory's prefix handle (`snapDirPre`, `snapDirRaw_alloc`'s): `bootstrapSnapshot` runs at the restart
+mode, over the snapshot directory's invariant and its prefix. (F-D4-3, choice (a)) Code holds half of the two
+directories' claims (`dataFirstLeftU` the other half) and their probe leftovers whole (`touchLeft`, `IsDirWriteable`'s
+`.touch`, `client/pkg/fileutil/fileutil.go:36-45`), the view at `.run false` (the spine marker, `dataFirstLeftU`), and
+(D2 finding 11) a commit bound past every unlink it logged on `db` (`settledBelowU js hs nc`), so that a body in
+`removeBackendDurably`'s window at a call's entry stays closable. -/
+def dataCodeFSU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) : IProp GF :=
+  iprop(∃ (jd J i0 : Ino), dataView g.toG (.run false, J, i0) ∗ osPathS g.R c.dd (DFrac.own 1) jd ∗
+    (∃ (jm js : Ino) (hd hm hs : NamesH), osSpineDur jd [go!"member", go!"snap"] js ∗
+      osNames jd (.except [go!"member"]) (DFrac.own (1 : Qp).half) hd ∗ touchLeft hd ∗
+      osNames jm (.except [go!"snap"]) (DFrac.own (1 : Qp).half) hm ∗ touchLeft hm ∗
+      osNames js (.only [go!"db"]) (DFrac.own (1 : Qp).half) hs ∗ ghostVar g.γdr (1 : Qp).half (spineRowU js hs) ∗
+      ∃ nc : Nat, osCommitLb nc ∗ ⌜settledBelowU js hs nc⌝) ∗
+    (∃ q : Qp, osCallPerm (callKey g.R c.dd) q) ∗
+    dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗
+    snapDirPre (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm))
 
-/-- **Code's side** (`Robust.dataCodeF` without the abstract state's half): before the backend's open, the row state's
-and the claims' halves (served to both `TouchDirAll`s and `bootstrapSnapshot` in turn, `DataTouchM`'s lends), or the
-spine arm, with `Finalize`'s stage whole (unset) and the commit invariant's crashed-side token `g.γct` (the open's
-mode `mfU g` names it; the open puts it in the `moved` body's `dataBkOpen`); after it (F4: `bootstrapBackend` gives the store back beside
-`backendU`, which holds the open's pieces and the stage's other half), the backend file's one-shot shot at the open's
-inode and code's half of the stage `b` (`false` until `Finalize` takes the backend's rows into `finU`). -/
-def dataCodeU (c : DataNU) (g : DataGU) : IProp GF :=
-  iprop(((∃ x : Ino × DirCl × DataSub × backend.Data, dataCodeFxU c g x) ∨ dataCodeFSU c g) ∗ ghostVar g.γfin 1 false ∗ token g.γct ∨
-    (∃ (i0 : Ino) (b : Bool), dghostVar g.γk DFrac.discard (some i0) ∗ ghostVar g.γfin (1 : Qp).half b))
+/-- **Code's side before the backend's open** (`Robust.dataCodeF` without the abstract state's half): the row state's and
+the claims' halves (served to both `TouchDirAll`s and `bootstrapSnapshot` in turn, `DataTouchM`'s lends), or the spine
+arm, with `Finalize`'s stage whole (unset) and the commit invariant's crashed-side token `g.γct` (the open's mode
+`mfU g` names it; the open puts it in the `moved` body's `dataBkOpen`). -/
+def dataCodePreU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) : IProp GF :=
+  iprop(((∃ x : Ino × DirCl × DataSub × backend.Data, dataCodeFxU c img g x) ∨ dataCodeFSU c img g) ∗
+    ghostVar g.γfin 1 false ∗ token g.γct ∗ monoNatAuthOwn g.γrm (1 : Qp).half 0)
+
+/-- **Code's side after the backend's open** (C: `bootstrapBackend` returns `isDataStoreO` beside `backendU`, which
+holds the open's pieces and the stage's other half): the backend file's one-shot shot at the open's inode and code's
+half of `Finalize`'s stage `b` (`false` until `Finalize` takes the backend's rows into `finU`). -/
+def dataCodePostU (g : DataGU) : IProp GF :=
+  iprop(∃ (i0 : Ino) (b : Bool), dghostVar g.γk DFrac.discard (some i0) ∗ ghostVar g.γfin (1 : Qp).half b ∗
+    monoNatAuthOwn g.γrm (1 : Qp).half 0)
 
 /-- **The store's invariant and handles at `g`** (persistent; `Robust.isDataStore` at the crashed-side token
 `g.γpre`, `PreDU`'s: the handover cell holds it until the crash, which spends it closing the invariant), and the request-id prefix's
 invariant (decision R1: `RestDU`'s, which the store carries to the server, `dataU.serverRows.law`, and to the crash,
-`idPfxInv_crash`). -/
-def dataStoreInvU (c : DataNU) (g : DataGU) (γd : GName) : IProp GF :=
-  iprop(inv dataN iprop(dataRepU c g γd ∨ (crashed (hC := hG.goose_localGS.goose_crashGS) ∗ token g.γpre)) ∗
-    dataHU c g ∗ idPfxInv c.gen c.pfx)
+`idPfxInv_crash`), and F3's deployment premise (the file system does not fail on the member's directories,
+`BootOps.lean`'s header: "carried by the components' handles") with the data directory's length bound. -/
+def dataStoreInvU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (γd : GName) : IProp GF :=
+  iprop(inv dataN iprop(dataRepU c img g γd ∨ (crashed (hC := hG.goose_localGS.goose_crashGS) ∗ token g.γpre)) ∗
+    dataHU c img g ∗ idPfxInv c.gen c.pfx ∗ ⌜Fs.FsNoErr ∧ Fs.DirFits c.dd⌝)
 
-instance dataStoreInvU_persistent (c : DataNU) (g : DataGU) (γd : GName) :
-    Persistent (dataStoreInvU (GF := GF) c g γd) := by
+instance dataStoreInvU_persistent (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (γd : GName) :
+    Persistent (dataStoreInvU (GF := GF) c img g γd) := by
   unfold dataStoreInvU; infer_instance
 
 /-- **`isDataStoreU`** (`DataUI`): the store at `γd` before the backend's open, exclusive by code's side. -/
-def isDataStoreU (c : DataNU) (γd : GName) : IProp GF :=
-  iprop(∃ g : DataGU, ⌜gnAt g γd⌝ ∗ dataStoreInvU c g γd ∗ dataCodeU c g)
+def isDataStoreU (c : DataNU) (img : w64 → backend.Data → IProp GF) (γd : GName) : IProp GF :=
+  iprop(∃ g : DataGU, ⌜gnAt g γd⌝ ∗ dataStoreInvU c img g γd ∗ dataCodePreU c img g)
+
+/-- (F-D4-6) **Code's side before the open, `member` made**: `dataCodePreU` with the dataDirs arm's row naming the member
+directory (`TouchDirAll(cfg.MemberDir())` returned, `bootstrap.go:67`), or the spine arm (which has it). -/
+def dataCodePreUM (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) : IProp GF :=
+  iprop(((∃ x : Ino × DirCl × DataSub × backend.Data,
+      ⌜∃ jm cm ss, x.2.2.1 = some (jm, cm, ss)⌝ ∗ dataCodeFxU c img g x) ∨ dataCodeFSU c img g) ∗
+    ghostVar g.γfin 1 false ∗ token g.γct ∗ monoNatAuthOwn g.γrm (1 : Qp).half 0)
+
+/-- **`isDataStoreUM`** (`DataUI`, F-D4-6): the store at `γd` before the backend's open, with `member` made
+(`touchMember`'s success; `bootstrapSnapshot`'s pre). -/
+def isDataStoreUM (c : DataNU) (img : w64 → backend.Data → IProp GF) (γd : GName) : IProp GF :=
+  iprop(∃ g : DataGU, ⌜gnAt g γd⌝ ∗ dataStoreInvU c img g γd ∗ dataCodePreUM c img g)
+
+theorem isDataStoreUM_U (c : DataNU) (img : w64 → backend.Data → IProp GF) (γd : GName) :
+    isDataStoreUM (GF := GF) c img γd ⊢ isDataStoreU c img γd := by
+  unfold isDataStoreUM isDataStoreU dataCodePreUM dataCodePreU
+  iintro ⟨%g, %hg, #Hs, (⟨%x, -, Hx⟩ | Hx), Hfin, Hct, Hrm⟩
+  · iexists g; iframe Hs Hfin Hct Hrm
+    isplitr; · ipureintro; exact hg
+    ileft; iexists x; iexact Hx
+  · iexists g; iframe Hs Hfin Hct Hrm
+    isplitr; · ipureintro; exact hg
+    iright; iexact Hx
+
+/-- **`isDataStoreO`** (`DataUI`, C): the store at `γd` after the backend's open. -/
+def isDataStoreO (c : DataNU) (img : w64 → backend.Data → IProp GF) (γd : GName) : IProp GF :=
+  iprop(∃ g : DataGU, ⌜gnAt g γd⌝ ∗ dataStoreInvU c img g γd ∗ dataCodePostU g)
+
 
 /-- **`dataInvU`** (`DataUI`): the store's persistent part, what the run keeps for a crash. -/
-def dataInvU (c : DataNU) (γd : GName) : IProp GF :=
-  iprop(∃ g : DataGU, ⌜gnAt g γd⌝ ∗ dataStoreInvU c g γd)
+def dataInvU (c : DataNU) (img : w64 → backend.Data → IProp GF) (γd : GName) : IProp GF :=
+  iprop(∃ g : DataGU, ⌜gnAt g γd⌝ ∗ dataStoreInvU c img g γd)
 
-instance dataInvU_persistent (c : DataNU) (γd : GName) : Persistent (dataInvU (GF := GF) c γd) := by
+instance dataInvU_persistent (c : DataNU) (img : w64 → backend.Data → IProp GF) (γd : GName) : Persistent (dataInvU (GF := GF) c img γd) := by
   unfold dataInvU; infer_instance
 
-theorem isDataStoreU_inv (c : DataNU) (γd : GName) : isDataStoreU (GF := GF) c γd ⊢ dataInvU c γd := by
+theorem isDataStoreU_inv (c : DataNU) (img : w64 → backend.Data → IProp GF) (γd : GName) : isDataStoreU (GF := GF) c img γd ⊢ dataInvU c img γd := by
   unfold isDataStoreU dataInvU
+  iintro ⟨%g, %hg, #Hs, -⟩
+  iexists g; iframe Hs; ipureintro; exact hg
+
+theorem isDataStoreO_inv (c : DataNU) (img : w64 → backend.Data → IProp GF) (γd : GName) : isDataStoreO (GF := GF) c img γd ⊢ dataInvU c img γd := by
+  unfold isDataStoreO dataInvU
   iintro ⟨%g, %hg, #Hs, -⟩
   iexists g; iframe Hs; ipureintro; exact hg
 
 /-- **`snapU`** (`DataUI`): the snapshotter over the member's `snap` directory (`bootstrap.go:69`, `snap.New`), with the
 snapshot directory's invariant pinned in the store's registry (route (A): allocated at `TouchDirAll(SnapDir)`). -/
-def snapU (c : DataNU) (γd : GName) (ss : Loc) : IProp GF :=
-  iprop(∃ g : DataGU, ⌜gnAt g γd⌝ ∗ dataStoreInvU c g γd ∗ snap.isSnapshotter ss (config.snapDirOf c.dd) ∗
-    ∃ γk : GName, dataPin g.γps γk ∗ snapHandleU c γk)
+def snapU (c : DataNU) (img : w64 → backend.Data → IProp GF) (γd : GName) (ss : Loc) : IProp GF :=
+  iprop(∃ g : DataGU, ⌜gnAt g γd⌝ ∗ dataStoreInvU c img g γd ∗ snap.isSnapshotter ss (config.snapDirOf c.dd) ∗
+    ∃ γk : GName, dataPin g.γps γk ∗ snapHandleU c img g γk)
 
-instance snapU_persistent (c : DataNU) (γd : GName) (ss : Loc) : Persistent (snapU (GF := GF) c γd ss) := by
+instance snapU_persistent (c : DataNU) (img : w64 → backend.Data → IProp GF) (γd : GName) (ss : Loc) : Persistent (snapU (GF := GF) c img γd ss) := by
   unfold snapU; infer_instance
 
 /-- **`openCertU`** (`DataUI`; row D5, finding D5: a premise, `bootCert.law`): the open's certificate law at the
@@ -323,19 +641,19 @@ open Iris.ProgramLogic Iris.Std in
 step's opening lends, the client's update over the abstract state's half opened inside with the same token, both
 closed at the step's abort or commit; the rest of the representation at the client's states `wa x` (abort) and
 `wb x o` (commit) is what the `os` step's resources rebuild (`hRep`). What D2-D4 serve the client's `osAUncX` with. -/
-theorem dataStoreU_nest {X Y A : Type} (c : DataNU) (g : DataGU) (γd : GName)
+theorem dataStoreU_nest {X Y A : Type} (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (γd : GName)
     (wa : X → DA) (wb : X → A → DA) (Qc : X → A → IProp GF) (Mc M : CoPset)
     (αos : Y → IProp GF) (βos : Y → A → IProp GF)
     (hNc : (↑dataN : CoPset) ⊆ M) (hMc : Mc ⊆ M \ ↑dataN)
-    (hRep : ∀ x, dataRestU (GF := GF) c g (wa x) ⊢
-      ∃ y, αos y ∗ ((αos y -∗ dataRestU c g (wa x)) ∧ (∀ o, βos y o -∗ dataRestU c g (wb x o)))) :
-    ⊢ dataStoreInvU c g γd -∗
+    (hRep : ∀ x, dataRestU (GF := GF) c img g (wa x) ⊢
+      ∃ y, αos y ∗ ((αos y -∗ dataRestU c img g (wa x)) ∧ (∀ o, βos y o -∗ dataRestU c img g (wb x o)))) :
+    ⊢ dataStoreInvU c img g γd -∗
       osAUncX (L := hG.goose_localGS) (fun x => dataAbsU γd (1 : Qp).half (wa x))
         (fun x o => dataAbsU γd (1 : Qp).half (wb x o)) Qc Mc -∗
       osAUncX (L := hG.goose_localGS) αos βos (fun _ o => iprop(∃ x, Qc x o)) M := by
   iintro #Hs Hc
   iunfold dataStoreInvU at Hs
-  icases Hs with ⟨#Hinv, -, -⟩
+  icases Hs with ⟨#Hinv, -, -, -⟩
   iapply osAUncX_coiter αos βos (fun _ o => iprop(∃ x, Qc x o))
     (osAUncX (L := hG.goose_localGS) (fun x => dataAbsU (GF := GF) γd (1 : Qp).half (wa x))
       (fun x o => dataAbsU (GF := GF) γd (1 : Qp).half (wb x o)) Qc Mc) M $$ [] Hc
@@ -398,45 +716,91 @@ variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 
 /-- **`backendU`'s realization parameters** (the server's, fixed for the member's life): the configuration `cfg`
 (`c.dd = cfg.DataDir'`), the server's cluster `cl` (the batch lock's `metaTMR cl`, `bootIcLaw`'s), the write-back
-budget `N`. (The consistent-index link `Lk` and row `Ir` are the caller's at `dataU.bootstrapBackend.spec`, B1: held
-existentially by `backendU`/`finU`.) -/
+budget `N`. (The consistent-index link `Lk` and row `Ir` are the caller's at `dataU.bootstrapBackend.spec`, B1, skeleton batch 3:
+the indices of `backendU`/`finU`.) -/
 structure BackendPU (GF : BundledGFunctors) where
   cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
   cl : Cluster
   N : Nat
 
-/-- **The open backend's rows** (`bootstrapBackend.spec`'s first-start success post, `bootstrapBackend.lean:151`, at
-the generation's crash mode `mfU g`): the record `bk`, the backend's rows `bootBackendRows` with the open's output
-`openOutM` in the path row (the commit invariant `cmtInvKc` at `KBu`), the constructor's post at the crash tag `some i0`
-(`bootBackendNewM`), the data's facts, `Finalize`'s write-back token. -/
+/-- **`bootLeft N` without the open token** (`BootBackend.lean`'s `bootLeft`: the write-back tokens `bootstrap` leaves
+the server): the open token `bOpen γ 1` is kept apart by `backendU` (`bkCloseU`), for the error arms' `Close`
+(`bootstrap.go:113, :120, :127`; `bootstrappedBackend.Close`, `:180-182`). -/
+def bootLeftW (N : Nat) (γ : backend.BNames) : IProp GF := iprop(ownToks γ.wb (N + 7))
+
+/-- **The open backend's rows at the backend names `γB`, the open token apart** (`bootstrapBackend.spec`'s first-start
+success post, `bootstrapBackend.lean:151`, at the generation's crash mode `mfU g`): the record `bk` (read-only), the
+backend's rows `bootBackendRows` with the open's output `openOutM` in the path row (the commit invariant `cmtInvKc` at
+`KBu`), the data's facts, and the constructor's post at the crash tag at `Finalize`'s stage `fin`:
+* `false`, before `Finalize`: the constructor's post over the open's data `D` (`newPostKM` at `bootLeftW`) and
+  `Finalize`'s write-back token;
+* `true`, after it (`bootstrappedCluster.Finalize.spec`'s post, `bootstrap.go:584-599`): the membership buckets
+  created (`bootGo.withMemBkts D`, `MustCreateBackendBuckets`, `schema/membership.go:171-178`), the tracked buckets
+  idle (`bootNewPostIn`), the members buckets' claim tokens, and the backend `be` the cluster is tied to
+  (`SetBackend`, `:588`). -/
 def backendRowsU (p : BackendPU GF) (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (g : DataGU) (bkl : Loc)
-    (i0 : Ino) : IProp GF :=
+    (i0 : Ino) (γB : BNames) (be : Loc) (fin : Bool) : IProp GF :=
   iprop(∃ (bk : bootstrappedBackend) (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (D : backend.Data)
       (Qo0 Qs0 : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF),
-    bkl ↦ bk ∗ ⌜bk.snapshot' = null ∧ bootBackendData γA d D⌝ ∗
+    bkl ↦□ bk ∗ ⌜d.γB = γB ∧ d.be = be ∧ bk.snapshot' = null ∧ bootBackendData γA d D⌝ ∗
     bootBackendRows p.cfg bk γA cil d p.cl (Lk := Lk)
       (Hp := storage.openOutM (config.backendPathOf p.cfg.DataDir') d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
         (fun γB => batchLockInv γA (metaTMR p.cl γA.ph γB d.P (Ir γB))) p.cfg.UnsafeNoFsync'
         (bootQoS bk.beExist' Qo0 Qs0) i0 (mfU g)) ∗
-    bootBackendNewM p.cl p.N γA d D ((mfU (GF := GF) g).at i0).tagOf (Ir := Ir) ∗ backend.wbTok d.γB)
+    (if fin then
+      iprop(bootNewPostIn d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
+        (fun γB => batchLockInv γA (metaTMR p.cl γA.ph γB d.P (Ir γB))) (bootLeftW p.N) d.be
+        (bootGo.withMemBkts D) ((mfU (GF := GF) g).at i0).tagOf ∗
+        backend.rbClaimToks d.γB d.P membership.memberBkts)
+     else
+      iprop(backend.newPostKM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
+        (fun γB => batchLockInv γA (metaTMR p.cl γA.ph γB d.P (Ir γB))) (bootLeftW p.N) d.be D
+        ((mfU (GF := GF) g).at i0).tagOf ∗ backend.wbTok d.γB)))
 
-/-- **`backendU`** (`DataUI`): the store's persistent part, code's half of the view at `moved` (the body's other half,
-at the backend file `i0` its name `db` names), the backend file's one-shot shot at `i0`, and the half of `Finalize`'s
-stage: unset with the open backend's rows (`bootstrapBackend`'s post), or set (`Finalize` moved the rows into `finU`,
-which `dataU.serverRows.law` consumes; `backendU` itself is what the server keeps). -/
-def backendU (c : DataNU) (p : BackendPU GF) (γd : GName) (bkl : Loc) : IProp GF :=
-  iprop(∃ (g : DataGU) (J i0 : Ino), ⌜gnAt g γd⌝ ∗ dataStoreInvU c g γd ∗ dataView g.toG (.moved, J, i0) ∗
-    dghostVar g.γk DFrac.discard (some i0) ∗
-    ((ghostVar g.γfin (1 : Qp).half false ∗ ∃ (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
-      backendRowsU p Lk Ir g bkl i0) ∨ ghostVar g.γfin (1 : Qp).half true))
+/-- **The open backend's `Close` pieces** (`bootstrappedBackend.Close.spec`'s pre, `bootstrap.go:180-182`): the record
+read-only, its backend `be`, the backend's persistent handles at the mode tag, and the whole open token. Kept by
+`backendU` at both of `Finalize`'s stages (`Close` runs on `bootstrap`'s error arms and `NewServer`'s). -/
+def bkCloseU (bkl : Loc) (γB : BNames) : IProp GF :=
+  iprop(∃ (bk : bootstrappedBackend) (P : BParams) (W Pk : IProp GF) (be : Loc) (t : Option Ino),
+    bkl ↦□ bk ∗
+    ⌜bk.be' = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #be⌝ ∗
+    backend.isBackend γB P W Pk be ∗ backend.isStopChansM γB P W Pk be t ∗ backend.bOpen γB 1)
 
-/-- **`finU`** (the FIX helper's new `DataUI` field, "Finalize's tie to the backend"; to be checked against
-`dataU.Finalize.spec`'s text): the open backend's rows at the backend `be` the record names, which `Finalize`
-moves out of `backendU` and `dataU.serverRows.law` consumes. `Finalize`'s own change (its membership buckets, `HDr`)
-is to be added here once its spec's post is fixed. -/
-def finU (p : BackendPU GF) (γd : GName) (bkl : Loc) (be : Loc) : IProp GF :=
-  iprop(∃ (g : DataGU) (i0 : Ino) (Lk : TLink GF) (Ir : backend.BNames → IProp GF), ⌜gnAt g γd⌝ ∗
-    backendRowsU p Lk Ir g bkl i0)
+/-- **`backendU`** (`DataUI`) at `Finalize`'s stage `fin` (skeleton D3-3, lead 2026-12-11): the store's persistent part,
+code's half of the view at `moved` (the body's other half, at the backend file `i0` its name `db` names), the backend
+file's one-shot shot at `i0`, the backend's `Close` pieces (`bkCloseU`), and half of `Finalize`'s stage at `fin`: unset
+with the open backend's rows (`bootstrapBackend`'s post, what `Finalize` takes), or set (`Finalize` moved its rows into
+`finU`, which `dataU.serverRows.law` consumes with this, returning `backendHoU`). -/
+def backendU (c : DataNU) (img : w64 → backend.Data → IProp GF) (p : BackendPU GF) (γd : GName) (bkl : Loc)
+    (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (fin : Bool) : IProp GF :=
+  iprop(∃ (g : DataGU) (J i0 : Ino) (γB : BNames) (be : Loc), ⌜gnAt g γd⌝ ∗ dataStoreInvU c img g γd ∗
+    dataView g.toG (.moved, J, i0) ∗ dghostVar g.γk DFrac.discard (some i0) ∗ bkCloseU bkl γB ∗
+    ghostVar g.γfin (1 : Qp).half fin ∗ (if fin then iprop(emp) else backendRowsU p Lk Ir g bkl i0 γB be false))
+
+/-- **The `Close` pieces without the open token** (`bkCloseU` but `bOpen`): what the handover keeps of the record and
+the backend's persistent handles once the server holds the open token (G2's `serverRows` lends it into `Hnew`). -/
+def bkHandleHoU (bkl : Loc) (γB : BNames) : IProp GF :=
+  iprop(∃ (bk : bootstrappedBackend) (P : BParams) (W Pk : IProp GF) (be : Loc) (t : Option Ino),
+    bkl ↦□ bk ∗
+    ⌜bk.be' = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #be⌝ ∗
+    backend.isBackend γB P W Pk be ∗ backend.isStopChansM γB P W Pk be t)
+
+/-- **`backendHoU`** (`DataUI`; the data helper's D3 finding, lead 2026-12-11): the open backend's handover part, what
+`dataU.serverRows.law` returns for `ImgR.dataHandover` at `Start`: the store's persistent part, code's half of the view
+at `moved`, the backend file's one-shot shot, `Finalize`'s stage set, and the record and the backend's handles
+(`bkHandleHoU`, the open token gone to the server). -/
+def backendHoU (c : DataNU) (img : w64 → backend.Data → IProp GF) (γd : GName) (bkl : Loc)
+    (Lk : TLink GF) (Ir : backend.BNames → IProp GF) : IProp GF :=
+  iprop(∃ (g : DataGU) (J i0 : Ino) (γB : BNames), ⌜gnAt g γd⌝ ∗ dataStoreInvU c img g γd ∗
+    dataView g.toG (.moved, J, i0) ∗ dghostVar g.γk DFrac.discard (some i0) ∗ ghostVar g.γfin (1 : Qp).half true ∗
+    bkHandleHoU bkl γB)
+
+/-- **`finU`** (`DataUI`): what `Finalize` (`bootstrap.go:584-599`) leaves of the open backend at the real backend `be`:
+its rows after `Finalize` (`backendRowsU … true`: the membership buckets created, the cluster tied to `be`), which
+`dataU.serverRows.law` consumes. -/
+def finU (p : BackendPU GF) (γd : GName) (bkl : Loc) (be : Loc) (Lk : TLink GF) (Ir : backend.BNames → IProp GF) :
+    IProp GF :=
+  iprop(∃ (g : DataGU) (i0 : Ino) (γB : BNames), ⌜gnAt g γd⌝ ∗ backendRowsU p Lk Ir g bkl i0 γB be true)
 
 end backend
 
@@ -452,17 +816,21 @@ variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 /-- **`ImgR.FD`** (row D1): the boot-stage data store of the member whose names are `c`, at the server's parameters `p`
 and the open's batch limit `lim` (`storage.openLimit p.cfg`), in generation `L`, at the program's local context
 (`Robust.atCtxD L`, as `RestDU`'s rows and the WAL helper's `FW`). -/
-def FDU (c : DataNU) (p : BackendPU GF) (lim : w64) (L : GooseLocalGS GF) : DataUI GF :=
+def FDU (c : DataNU) (img : w64 → backend.Data → IProp GF) (p : BackendPU GF) (lim : w64) (L : GooseLocalGS GF) : DataUI GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
-  { isDataStoreU := isDataStoreU c
-    dataInvU := dataInvU c
-    backendU := backendU c p
-    snapU := snapU c
+  { isDataStoreU := isDataStoreU c img
+    isDataStoreUM := isDataStoreUM c img
+    isDataStoreO := isDataStoreO c img
+    dataInvU := dataInvU c img
+    backendU := backendU c img p
+    backendHoU := backendHoU c img
+    snapU := snapU c img
     openCertU := openCertU p.cl lim
+    finU := finU p
     M := dataMU }
 
-theorem FDU_M (c : DataNU) (p : BackendPU GF) (lim : w64) (L : GooseLocalGS GF) :
-    (↑memberUN : CoPset) ⊆ (FDU c p lim L).M := memberUN_sub_dataMU
+theorem FDU_M (c : DataNU) (img : w64 → backend.Data → IProp GF) (p : BackendPU GF) (lim : w64) (L : GooseLocalGS GF) :
+    (↑memberUN : CoPset) ⊆ (FDU c img p lim L).M := memberUN_sub_dataMU
 
 end fam
 

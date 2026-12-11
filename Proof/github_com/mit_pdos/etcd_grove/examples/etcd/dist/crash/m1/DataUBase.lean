@@ -43,7 +43,10 @@ the pre-handover token `γpre` (`PreD`); the backend file's one-shot `γk`; the 
 state `γdr` (halves: body, code); the snapshot directory's pin `γps`; the registries of the crash-mode opens' records
 `γpr` and of the commit invariants `γpk`; the open's mode names (the certificate's and the output's saved predicates
 `γgic`, `γgout`, the commit invariant's crashed-side token `γct`); `Finalize`'s stage `γfin` (a boolean, halves: code's
-and `backendU`'s: whether `bootstrappedCluster.Finalize` took the backend's rows into `finU`). -/
+and `backendU`'s: whether `bootstrappedCluster.Finalize` took the backend's rows into `finU`; Finalize is the backend's last boot-stage writer before NewServer takes the rows
+(bootstrap.go:584-599); I-B, I-F); the snapshot directory's removal counter `γrm` (`snapRmM g.γrm`, a `monoNat` at 0,
+half its authority in the body until the handover: no `.snap.db` is removed before Start: ReleaseSnapDBs runs only on
+the server's run (server.go:1123, :2164); I-S). -/
 structure DataGU where
   γt : GName
   γpre : GName
@@ -57,11 +60,12 @@ structure DataGU where
   γgout : GName
   γct : GName
   γfin : GName
+  γrm : GName
   R : Fs.Roots
 
 /-- The names as a list (for their encoding). -/
 def DataGU.toList (g : DataGU) : List GName :=
-  [g.γt, g.γpre, g.γk, g.γv, g.γdr, g.γps, g.γpr, g.γpk, g.γgic, g.γgout, g.γct, g.γfin]
+  [g.γt, g.γpre, g.γk, g.γv, g.γdr, g.γps, g.γpr, g.γpk, g.γgic, g.γgout, g.γct, g.γfin, g.γrm]
 
 theorem DataGU.toList_inj {g g' : DataGU} (h : g.toList = g'.toList) (hR : g.R = g'.R) : g = g' := by
   cases g; cases g'; simp_all [DataGU.toList]
