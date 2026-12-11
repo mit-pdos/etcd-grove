@@ -716,7 +716,7 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
   -- (`srvKeepK none` is `srvStop.keep`, `srvBuiltSK none` is `srvBuiltS`); (#92 F12) at a lent first start, the lent
   -- built part `srvBuiltSL` with `K.run`'s parked loop view into `isServerBuiltCL (some ⟨RD, Tk, Rm⟩)`
   -- (`isServerBuiltC_of_gapL`), at `Tk`/`Mem`/`Sv := True` (the glue's choice: `memberBuiltLK`'s mode is the post's
-  -- `∃`; SCRATCH: `srvBuiltSK`'s lent first-start arm carries none of them, see the swap report)
+  -- `∃`; `srvBuiltSK`'s lent first-start arm carries none of them until defect 8, P-HSC, gives it `∃ Ls`)
   ihave Hsb : ∃ lent : Option (SrvLent etcdDistGF), isServerBuiltCL lent (.on γa) srv γA ci TM E ρ ρ.rd
       (srvErM ρ E₀ (W64 0) (W64 0) (MemberDir.startKV ρ.rd.kv []) (memberIdD d i)
         (srvTrKey (memberNet (hG := hG) c.net (dirD d) c.γ) γk') (srvTrStopK γk'))
