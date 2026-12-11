@@ -113,7 +113,7 @@ theorem dataIdle_crash_born (Q : OsState → OsState → Prop) (L L' : GooseLoca
   icases bigSepL_take hjd $$ HJs with ⟨Hjd, HJs⟩
   icases bigSepL_take ((List.mem_erase_of_ne hjm').2 (hJm jm h1)) $$ HJs with ⟨Hjm, -⟩
   imod dataSnapOpen L' c V' hV2 jd jm J hrd h1 h2 hsd hfit nec $$ Hsi' Hjd Hjm Hio HJn
-    with ⟨-, -, #Hsp', #Hspm, Hown, Hslots, HdbN, Hcall'⟩
+    with ⟨-, -, #Hsp', #Hspm, Hown, Hslots, HdbN, Hcall', -, -⟩
   have hDs : ∀ x ∈ i0 :: D, ∀ i, V'.now.entry J (snap.snapDBName i) ≠ some (.file x) := by
     intro x hx i
     rcases List.mem_cons.1 hx with rfl | h
@@ -220,7 +220,7 @@ theorem dataIdleFresh_crash12 (Q : OsState → OsState → Prop) (L L' : GooseLo
   icases Hs with (⟨Hjd0, Hjm0, %hs0, Ha⟩ | Hs3)
   rotate_left
   · -- arm 3: its crash-relevant rows given back
-    icases Hs3 with ⟨%js, %hs, ⟨-, %hss⟩, ⟨%hd', %hm', %hnm, Hcd, Htd, Hcm, Htm⟩, #Hsp, #Hspm, -, Hdbn, Hdbi, Hna⟩
+    icases Hs3 with ⟨%js, %hs, ⟨-, %hss, -⟩, ⟨%hd', %hm', %hnm, Hcd, Htd, Hcm, Htm⟩, -, #Hsp, #Hspm, -, Hdbn, Hdbi, Hna⟩
     obtain ⟨hsd, hsm, hid, him⟩ := hnm
     -- (T1/X4/X5) the claims beside the spine are settled, so the crash keeps their names; the one-step spine names `jm`
     ihave %htd : iprop(⌜touchP (fun b => hd'.cur !! b)⌝) $$ [Htd]

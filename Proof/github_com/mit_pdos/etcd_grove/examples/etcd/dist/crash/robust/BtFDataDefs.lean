@@ -502,11 +502,7 @@ theorem dataFirst_unlinkAbs (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAb
   have hd : ({ { d with db := none, pend := some D } with db := some D, pend := none } : DataAbs) = d := by
     cases d; simp_all
   simp only [dataBodyAt]
-  iintro ⟨(⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %w, %htie, Hfr, Hl, ⟨%x, Hx, %hx⟩, Hdirs, Hdbf, Hsn, Hdb⟩ | HL), Hr, Hk⟩
-  rotate_left
-  · iexfalso; iapply dataFirstLeft_rowC c cl g d xr
-    isplitl [HL]; · iexact HL
-    iexact Hr
+  iintro ⟨⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %w, %htie, Hfr, Hl, ⟨%x, Hx, %hx⟩, Hdirs, Hdbf, Hsn, Hdb⟩, Hr, Hk⟩
   iframe Hr
   obtain ⟨hft, hgone, hmk⟩ := htie
   have hDd : D = Dd := by
@@ -520,8 +516,7 @@ theorem dataFirst_unlinkAbs (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAb
       · iexact Hk
       · iexact Ht
     isplitr [Hk]
-    · ileft
-      iexists blank, jd, cd, ms, n, Dd, b, w
+    · iexists blank, jd, cd, ms, n, Dd, b, w
       isplitr
       · ipureintro
         exact ⟨.inr ⟨rfl, by rw [hDd]⟩, fun _ _ _ => .inl rfl, hmk⟩
@@ -783,11 +778,7 @@ theorem dataFirst_rmLend (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs)
           dataBodyAt c cl g (rmWin d) .first ∗ compPendK g.γpn g.γwt k ∗
           ghostVar g.γdr (1 : Qp).half (x.1, x.2.1, (some (jm, cm, some (J, rmOutHo J i h o)) : DataSub), x.2.2.2))) := by
   simp only [dataBodyAt]
-  iintro ⟨#Hpin, (⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %w, %htie, Hfr, Hl, Hfl, Hdirs, Hdbf, Hsn, Hdb⟩ | HL), Hx⟩
-  rotate_left
-  · iexfalso; iapply dataFirstLeft_rowC c cl g d x
-    isplitl [HL]; · iexact HL
-    iexact Hx
+  iintro ⟨#Hpin, ⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %w, %htie, Hfr, Hl, Hfl, Hdirs, Hdbf, Hsn, Hdb⟩, Hx⟩
   -- code's pin: past the window (`w = false`)
   icases dataSnapsW_pinned c g γk _ _ $$ [Hpin Hsn] with ⟨%hwm, Hsn⟩
   · iframe Hpin Hsn
@@ -808,7 +799,6 @@ theorem dataFirst_rmLend (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs)
   isplit
   · -- abort: the claim back, the body unchanged
     iintro Hsr
-    ileft
     iexists blank, jd, cd, (some (jm, cm, some (J, h)) : DataSub), n, Dd, b, false
     isplitr
     · ipureintro; exact htie
@@ -884,8 +874,7 @@ theorem dataFirst_rmLend (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs)
         · rw [hd] at h1; cases h1
     imodintro
     isplitl [Hfr Hl Hfl Hcd Hcm Hsr Hn Hdr Hkf Hγk Hv Hsn Hdb]
-    · ileft
-      iexists blank, jd, cd, (some (jm, cm, some (J, rmOutHo J i h o)) : DataSub), n, Dd, b, false
+    · iexists blank, jd, cd, (some (jm, cm, some (J, rmOutHo J i h o)) : DataSub), n, Dd, b, false
       isplitr
       · ipureintro
         exact ⟨hft', fun _ _ _ => .inl (by simp only [rmWin_db, Option.getD_none]),
@@ -908,7 +897,9 @@ theorem dataFirst_rmLend (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs)
           exact ⟨hdirs.1, hdirs.2.1, hdirs.2.2.1, hdirs.2.2.2.1,
             dataLeftHA_rmOut jd cd jm cm J i h n blank o hdirs.2.2.2.2⟩
         isplitl [Hcd]
-        · iexact Hcd
+        · ihave Hcd := (dataRowOwn_congr (some (jm, cm, some (J, h))) (some (jm, cm, some (J, rmOutHo J i h o)))
+            jd cd rfl).1 $$ Hcd
+          iexact Hcd
         isplitl [Hcm Hsr]
         · simp only [dataSubRowA, Bool.false_eq_true, ↓reduceIte]
           isplitl [Hcm]
@@ -1217,12 +1208,8 @@ theorem dataFirst_closeRm (c : DataN) (cl : DataCl GF) (g : DataG) (d1 : DataAbs
         ghostVar g.γdr (1 : Qp).half (x1.1, x1.2.1, x1.2.2.1, (∅ : backend.Data)) ∗ compPendK g.γpn g.γwt k ∗
         dataFresh c.γf (1 : Qp).half .absent ∗ cl.Rk0 := by
   simp only [dataBodyAt]
-  iintro ⟨#Hpin, (⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %w, %htie, Hfr, Hl, Hfl, Hdirs, Hdbf, Hsn, Hdb⟩ | HL), Hx, #HN,
+  iintro ⟨#Hpin, ⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %w, %htie, Hfr, Hl, Hfl, Hdirs, Hdbf, Hsn, Hdb⟩, Hx, #HN,
     Hm, Hk, HR⟩
-  rotate_left
-  · iexfalso; iapply dataFirstLeft_rowC c cl g d1 x1
-    isplitl [HL]; · iexact HL
-    iexact Hx
   -- code's pin: past the window (`w = false`)
   icases dataSnapsW_pinned c g γk _ _ $$ [Hpin Hsn] with ⟨%hwm, Hsn⟩
   · iframe Hpin Hsn
@@ -1256,8 +1243,7 @@ theorem dataFirst_closeRm (c : DataN) (cl : DataCl GF) (g : DataG) (d1 : DataAbs
   imodintro
   iframe HR
   isplitl [Hfr Hl Hfl Hcd Hsr Hdr Hkf Hγk Hv Hsn Hdb]
-  · ileft
-    iexists false, jd, cd, (some (jm, cm, some (J, h1)) : DataSub), max n N, (∅ : backend.Data), DbFresh.absent, false
+  · iexists false, jd, cd, (some (jm, cm, some (J, h1)) : DataSub), max n N, (∅ : backend.Data), DbFresh.absent, false
     isplitr
     · ipureintro
       exact ⟨.inl ⟨rfl, .inl rfl⟩, fun _ _ _ => .inl rfl, fun _ _ => dataMkDur_mono (Nat.le_max_left n N) (htie.2.2 rfl rfl)⟩

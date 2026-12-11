@@ -32857,6 +32857,29 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   or law weakens.
 - **Decision:** posted (#92 7614522950); E OK (#92 7614541191).
 
+### 2026-12-11 #92 R1′ (the found-directory leftover booted into the made-row `.first` arm)
+- **Spec:** `dataDirs`, `dataDirsF` (DataRep; inside `dataBodyAt .first/.opened/.moved`, `dataRep`, `isDataStore`);
+  `dataMemberIdle`'s snap arm (inside `dataIdleFresh`, the member invariant's not-born arm); `dataBodyAt .first` (its
+  `∨ dataFirstLeft` disjunct); `dataCodeFS` (inside `dataCodeF`, `BtFData.ok.hFd`'s premise).
+- **Defect:** a first start at a data directory a crashed one left with `member/snap` made boots into `dataFirstLeft`,
+  which has no rows: the crash put the spine's `.only [member]`/`.only [snap]` claims into the snapshot directory's raw
+  path (`dataSnapOpen`, DataCrash:1690-1755), so no `DirCl` row describes the directories. Every step after the snapshot
+  step (hNoWal's re-key, `Exist`, the removal, the open, and the open's `.opened`/`.moved` arms, which hold `dataDirs`,
+  DataRep:2484-2496) would need a parallel spine form, and the touches cannot tell the body's arms apart (code's spine
+  side holds no `γdr` half).
+- **Evidence:** Go (ffcd2bf6) server/etcdserver/bootstrap.go:63-102: `TouchDirAll(DataDir)`, `TouchDirAll(MemberDir)`,
+  `bootstrapSnapshot` (`TouchDirAll(SnapDir)`, :243, on the existing directory), then `wal.Exist` and `bootstrapBackend`
+  at the leftover `member/snap/db`. A proof gap (representation), not an etcd bug.
+- **Change:** (i) `dataDirs`/`dataDirsF`: `cd.own jd ½` and the member claims become `dataRowOwn ms jd cd` (at a made row
+  the `.only [x]` claims of `jd`/`jm` at some own fraction, `DirCl.ownX`; else as before): weaker body. (ii)
+  `dataMemberIdle`'s snap arm gains a quarter of `jd`'s `.only [member]` and `jm`'s `.only [snap]` claims (settled, the
+  spine's records), the snapshot directory's path taking the other quarter (`dirR` is `∃ q`): stronger idle, its
+  producers the pre-birth crashes (`dataSnapOpen`). (iii) `dataBodyAt .first` drops `∨ dataFirstLeft`;
+  `dataFirstLeft`/`dataLeftHalves` deleted; `dataBootF_snapLeft` boots the first arm at the made row. (iv) `dataCodeFS`
+  gains code's half of `γdr` at that made row and half of the claim on `db` with the snapshot directory's path and a
+  share of its call permission: stronger code side (`hFd`'s premise: the caller, `dataBootF`, supplies it). No `.law` or
+  axiom text changes.
+- **Decision:** posted by the hSC lead; coordinator-E OK (#92 7615873257).
 ### 2026-12-11 #92 P15 (KBsync, preCreate, F-d: the first open's inputs from real sources)
 - **Spec:** `DataClF` (CompRealize; new field `KBsync`); `BtFData.hOpen` (BootFirstComp: two new premises and a `£ 3`
   argument); `bootFirstS`'s pre (`£ 3`, and the pure premise `⊢ kbSyncI cl.KBc cl.Out`); `compK`'s `.fresh` dir
@@ -33099,3 +33122,42 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   other); split at `dataPostRun`/the birth/`ropen m → run true`, joined and moved to `m` at `dataLive_dur`; the body
   keeps `dataLive n` whole (the retirement is its own). The law and the server rows as amended.
 - **Decision:** posted (#92 7617365909, addendum 7617378841); E OK (#92 7617400540); applied by btfs3, 2026-12-11.
+### 2026-12-11 #92 R1′ P4 (the idle's settled `db` at a blank WAL, positive)
+- **Spec:** `dataDbLeftAt` (robust/DataRep.lean), the idle's settled-file arm under `dataSnapDbIdle` / `dataMemberIdle`.
+- **Defect:** arm 2 is `⌜blank = true⌝ ∗ fileHoldsMDurS i D`, which admits an empty settled file (`bs = []`, `fileOK`'s
+  `size = 0 ∧ D = ∅`) whose `initMeta` page facts are forgotten, so R1′'s boot (`dataBootF_snapLeft`) cannot give it
+  the made row's `dbKeepFS` (`dbIdleS`'s image arm needs `0 < bs.length`; its init arm needs `initImgC`), nor the
+  crash-mode Open its `fileHoldsMDurCI`. A proof gap, not an etcd bug.
+- **Evidence:** bbolt (pinned fork upamanyus/bbolt 19e0771) re-inits a size-0 file: db.go:272-279, `needsInit` :727-730
+  (`if size == 0 { return true, nil }`); `fileInitC` admits the empty file (ApiCrash.lean:396-407) and a crashed empty
+  file is `initImgC (initMeta f) []` (Ghost.lean:398-403, :1004-1025). The arm's producers hold `initMeta f`
+  (`dbKeepFAt_crashD`'s blank arm, DataRep) or a positive file (DataCrash's C → S weakenings; the idle's own crash).
+- **Change (P4):** arm 2 becomes `⌜blank = true⌝ ∗ fileHoldsMDurC i D` (the idle stronger). Producers: an empty crashed
+  file goes to the init arm (`⌜D = ∅⌝ ∗ fileInitC i`, `D = ∅` by `boltImage_pos`), else C; the idle's own crash uses
+  `fileHoldsMDurC_crash`; the C → S weakenings go. No Spec, law or axiom names `dataDbLeftAt` (grep).
+- **Decision:** the hSC lead approved P4 (2026-12-11); E acked, no objection (#92 7616536106).
+
+### 2026-12-11 #92 R1′ (the idle's snapshot-directory claim history empty)
+- **Spec:** `dataMemberIdle`'s snap arm (robust/DataRep.lean).
+- **Defect:** the arm states `namesSettled js hs` only, which allows logged entries; R1′'s boot (`dataBootF_snapLeft`) puts
+  the made row at the boot's commit bound `n = 0` (`osCommitLb_zero`), where the row's `dataDbFirst` needs `dbDurOk js hs
+  0` (every entry writing `db` below 0). A proof gap, not an etcd bug.
+- **Evidence:** every producer builds `hs` as `namesOf V' js (.only [db])` at `V'.2 = []` (a crash's fresh generation:
+  DataCrash `dataIdleFresh_made` and the arm-3 crash, DataRestCrash), whose `ents` is `[]`; the main tree's boot
+  (MemberSlotAlloc.lean:207, :214) reads `dbDurOk` off the same fact.
+- **Change:** the arm's pure part `⌜hm.cur !! snap = some (.dir js) ∧ namesSettled js hs⌝` gains `∧ hs.ents = []` (the
+  idle stronger; no axiom names `dataMemberIdle`, `dataIdleFresh` or `dataIdle`).
+- **Decision:** the hSC lead approved (2026-12-11); E acked (#92 7616905037).
+
+### 2026-12-11 #92 R1′ (dataCodeFS's made row: the `db` claim's history bounded by a committed index)
+- **Spec:** `dataCodeFS`'s R1′ conjunct (robust/DataRep.lean), the code side's made row at a first start from a leftover.
+- **Defect:** `dataSnapStepSS` (hSS's spine case) must give the hSS post's R0 bound `∃ n, osCommitLb n ∗ ⌜h.next ≤ n⌝`
+  for code's half of the claim on `db` (btfs3's `dataRemoveF` no-unlink branch reads it), and nothing on code's side
+  carries it: a settled claim gives no commit bound, and the body's row holds only `dbDurOk js hs n`. A proof gap, not an
+  etcd bug.
+- **Evidence:** the boot (`dataBootF_snapLeft`) has `hs.ents = []` (the idle's, #92 7616905037), so `hs.next = 0`,
+  and `osCommitLb 0` (`osCommitLb_zero`); the touches before hSS write no name of `js`.
+- **Change:** the conjunct gains `∃ n, osCommitLb n ∗ ⌜hs.next ≤ n⌝` beside `osNames js (.only [db]) ½ hs` (code
+  stronger; its only producer is `dataBootF_snapLeft`, at `n = 0`). `dataSnapStepSS`'s post drops the non-spine case's
+  `h.cur !! db = none ∧ (d.db.getD ∅ = ∅ ∨ d.pend = some ∅)` (false at a leftover; internal to the proof).
+- **Decision:** lead OK; E notice 7617157783, awaiting ack.

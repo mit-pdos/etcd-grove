@@ -145,22 +145,18 @@ theorem phaseTie_take (Xc : CompExports GF)
       ipureintro; exact hpo
   | pending md => exact absurd rfl (hnp md)
 
-/-- **The body's `.first` arm, its lifecycle half and its tie lent** (the rest of the arm kept), or the leftover body. -/
+/-- **The body's `.first` arm, its lifecycle half and its tie lent** (the rest of the arm kept). -/
 theorem dataBodyFirst_life (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) :
     dataBodyAt (GF := GF) c cl g d .first ⊢
-      (∃ b : DbFresh, dataFirstLife cl g d b ∗ (dataFirstLife cl g d b -∗ dataBodyAt c cl g d .first)) ∨
-        dataFirstLeft c cl g d := by
+      ∃ b : DbFresh, dataFirstLife cl g d b ∗ (dataFirstLife cl g d b -∗ dataBodyAt c cl g d .first) := by
   simp only [dataBodyAt]
-  iintro (⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %w, %ht, Hfr, Hl, Hrest⟩ | HL)
-  · ileft
-    iexists b
-    iframe Hl
-    iintro Hl
-    ileft
-    iexists blank, jd, cd, ms, n, Dd, b, w
-    iframe Hfr Hl Hrest
-    ipureintro; exact ht
-  · iright; iexact HL
+  iintro ⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %w, %ht, Hfr, Hl, Hrest⟩
+  iexists b
+  iframe Hl
+  iintro Hl
+  iexists blank, jd, cd, ms, n, Dd, b, w
+  iframe Hfr Hl Hrest
+  ipureintro; exact ht
 
 /-- **The re-key at the lifecycle's rest** (C6 (b2)): with `wal.Create`'s witness, a carried payload `KBc0 D D` at
 non-empty data is re-keyed (`DataCl.KBrekey0`, spending code's first payload's input `cl.Rk0`) and the generation's mark
@@ -281,11 +277,7 @@ theorem btfRekeyNoWal (X : WalAbs → IProp GF) (cl : DataCl GF) (dc : DataN) (g
   ihave Hb := Hbk $$ Hbv
   simp only at hph
   subst hph
-  icases dataBodyFirst_life dc cl g d $$ Hb with (⟨%b, Hl, Hbk⟩ | HL)
-  rotate_left
-  · iexfalso
-    iapply dataFirstLeft_rowC dc cl g d x
-    iframe HL Hdr
+  icases dataBodyFirst_life dc cl g d $$ Hb with ⟨%b, Hl, Hbk⟩
   icases (walRWF_some γw γk γhw γhw2 w' i true ic).1 $$ Hw with ⟨Hg, Hp, Hp2, %hfr, Hk⟩
   iinv Hmi with Hm Hcm
   icases Hm with (⟨%k', %b1, %s, Hwm, Hdm, Hrest⟩ | ⟨%md2, Hs, -⟩ | ⟨Hcr, -⟩)
