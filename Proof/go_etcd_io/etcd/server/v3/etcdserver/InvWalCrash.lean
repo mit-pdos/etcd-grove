@@ -788,6 +788,12 @@ abbrev rnRestartAllocK.law : Prop :=
         rnWalViewKF νk (⟨S, σ.hs, none, l₀⟩, none) false ∗
         token νk.ν.stop ∗ token νk.ν.app ∗ walCommitLb νk.ν l₀
 
+/-- (#92 D22) A crash callback that takes no `SnapLoneK` fact takes it (`rnDurK_crash.law`'s callback premise). -/
+theorem rnDurK_cb_lift (φ : WalHist → Nat → Prop) (A : WalHist → Nat → IProp GF) :
+    (∀ Hs n, A Hs n) ⊢ ∀ Hs n, ⌜φ Hs n⌝ -∗ A Hs n := by
+  iintro H %Hs %n %_
+  iapply H
+
 /-- **The crash** (the deliverable for T7, `notes/etcd-dist-d6.md` §10): after the crash of the
 generation (`crashed`), with the invariant's crash token and raft's crash token of the arm `νk.x`,
 the WAL's crash `Φ` runs with the history borrowed (`walHistH` at the history `Hs`, the synced lower
