@@ -32573,3 +32573,10 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   - 16 axiom rows move, all through `cmtBodyK`, `recTok`, `recTokD` and `recTokF` (`recClosed` → `recClosedAt`). They are a subset of the 27 E approved as SAME (#92 7599191778); the other 11 axioms have since left lean.
   - No axiom, `sorry` or opaque added. `RecTokL2` is the evidence; its `import-all` allow line is approved, and it is to be deleted when `recTokD` next changes.
 - **Decision:** E #92 7594156605 (form), 7599191778 (rows, allow line).
+
+### 2026-12-11 #92 D32 (d4-hSC texts): the first open's inputs tied to the client's certificate and output
+- **Spec:** `bootFirstS`'s pre (`robust/BootFirstComp.lean`), as D28 (2) left it (`7d8bf0a0bb`): `… ∗ dataFOIn g fo ∗ …` at every `fo : DataFO`.
+- **Defect:** `BtFData.ok.hOpen` (`∀ fo, ⊢ dataFOIn g fo -∗ … newFileM … (S.mf … fo)`) cannot be proved at the data side's instance (`btfDataC`, d4-hsc-btfs): the open at `dataMd g cl fo.IC fo.Out …` needs `kbStepI cl.KBc fo.IC ∗ kbSyncI cl.KBc fo.Out`, false for an `fo` unrelated to the client (`fo.IC := True`). `bootFirstS_holds` applies `hOpen` at `bootFirstS`'s own `fo`, so the tie must come from `bootFirstS`'s caller; the store cannot use its own `fo'`, since the pre's certificate row and the open's mode are at `fo`.
+- **Evidence:** btfs's port of `7d8bf0a0bb` (agent report, 2026-12-11); `dataFirstOpen0`'s hypotheses `kbStepI cl.KBc fo.IC ∗ kbSyncI cl.KBc fo.Out`.
+- **Change:** `bootFirstS`'s pre `⌜fo.IC = cl.IC ∧ fo.Out = cl.Out⌝ ∗ dataFOIn g fo ∗`; `BtFData.ok.hOpen` takes `fo.IC = cl.IC → fo.Out = cl.Out →` (internal). Discharged at `specCaseComp_lentFresh` from `dataFOIn_allocV`'s equations. Under D28 (1) the tie becomes `fo.IC = cl.ICk c ∧ fo.Out = cl.Outk c` at the open's key. No Spec or axiom change.
+- **Decision:** posted as D32 (#92 7612207565); E OK (#92 7612231743), with its discharge.
