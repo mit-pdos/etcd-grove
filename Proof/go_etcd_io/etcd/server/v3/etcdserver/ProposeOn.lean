@@ -1002,7 +1002,8 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
         icases Heo with ⟨Heo, Hgs⟩
         imod (eoGsInvK_snocK_grant (GF := GF) γk γ L e (apply.withHeader rq₀ hm) τ0 γg _ promoN_sub_main
           Hok.2.2.2.2.2.2.2.1 (fun P Pr h => kvClaim_eqv γ γk P Pr h Hok.2.2.2.1) Hok.2.2.2.2.2.2.1 hme Hnd
-          (grant_lease_in γk L e (apply.withHeader rq₀ hm) op Hok.2.2.2.2.2.1.2 hop hT hme Hnd hk0))
+          (grant_lease_in γk L e (apply.withHeader rq₀ hm) op Hok.2.2.2.2.2.1.2 hop hT hme Hnd hk0)
+          (fun P x hrev hx => kvLeases_grant_fresh γk P Hok.2.2.2.2.2.1.2 hrev x hx))
           $$ Hpr Hτ HL Heo Hgs with ⟨HL, Heo, Hgs, #Hout⟩
         imod Hclose $$ [HL Hσ Hh HG Heo Hgs] with -
         · inext

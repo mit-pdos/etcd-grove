@@ -37370,4 +37370,6 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   supply at `hgr`, but the mint would have to prove an update (it could, from `kvInv`), and the text grows a mask.
 - **Walk:** to be run on the decision (`tmp/fpwalk.py` on `grantOutK`, `grantOutKAt`, `promiseOkK`, by full name);
   pg98's walk of `grantOutK`/`grantOutKAt` found 0 rows (not in the pg24 graph), pg97's of `promiseOkK` 24 rows.
-- **Decision:** pending.
+- **Decision:** APPROVED (E #84 7621328583): T-pg99a, the length hypothesis `Pc.length < 2 ^ 64 →` in all four places.
+  Written in pg100. The walk stays OPEN: a fresh-graph re-walk (`grantOutK`, `grantOutKAt`, `promiseOkK`, by full
+  name) is to be done once, just before the mint is done.

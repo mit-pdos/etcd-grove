@@ -660,7 +660,7 @@ theorem kvInvOn_congr (γs : ServerRaftNames) (γk γk' : KVNames)
     kvInv (GF := GF) γs γk = kvInv γs γk' := by
   obtain ⟨h1, h2, h3, h4, h6, h7, h8, h9, h10, h11, h13, h14, h15, h16, hd, hl, hr, hc, ht⟩ := h
   unfold kvInv
-  unfold leaseTimeInvK promiseInvK promoInvK pevOkK closeOkK promiseOkK promiseWitK stampOkK ttlK
+  unfold leaseTimeInvK promiseInvK promoInvK pevOkK closeOkK promiseOkK promiseWitK stampOkK ttlK lastIsClaim
     leasetiming.clockTieX leasetiming.clockTieInv
   unfold kvGrantDepM kvDepHalfM kvDepHalf kvDepInv depositAU kvAu1G etcdKV expiryEvK validUntilK
     validUntilUnderK promiseWitK realTimeLbK depIds kvModelSt cmpLogOk cmpEntryOk kvWork kvGrantIds idUnclaimed entryClaim kvModel kvLeases

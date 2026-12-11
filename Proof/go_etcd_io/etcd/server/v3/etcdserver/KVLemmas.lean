@@ -1369,7 +1369,7 @@ def grantOutKAt (γk : KVNames) (rq : apply.IRRModel) (τ0 : Rat) (γg : GName) 
       (⌜sint.Z g.ttl ≤ maxLeaseTTL⌝ → promiseWitK γk id c ∗
         ttlK γk id (lease.grantTTL γk.lt.mt g.ttl)) ∗
       □ (∀ Pc : List EntryModel, monoListLbOwn γk.rlog Pc -∗
-          ⌜lastIsClaim γk Pc (uint.nat c) → id ∉ (kvLeases γk Pc).ids⌝) ∗
+          ⌜Pc.length < 2 ^ 64 → lastIsClaim γk Pc (uint.nat c) → id ∉ (kvLeases γk Pc).ids⌝) ∗
       kvRes γg (fun _ => iprop(∃ γt : GName, id ↪[γk.lt.go]□ γt ∗ token γt)) σ)
   | _, _ => iprop(True)
 

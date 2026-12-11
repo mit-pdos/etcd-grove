@@ -378,6 +378,47 @@ theorem kvClaim_snoc_grant (γk : KVNames) (L : List EntryModel) (m : EntryModel
   · rw [if_neg ht] at h; cases h
 
 omit package_sem in
+/-- (#90 pg99, T-pg99a) **A grant's id is not live at its claim's entry**: a prefix `Pc` comparable with the log
+`L ++ [m]` that ends with `L`'s claim's entry (`lastIsClaim`, `Pc` shorter than `2^64`) is a prefix of `L` (a longer one
+would hold `L` before its claim's entry, whose claim is one less: `kvClaim_mono_prefix`), where `id` was never granted
+(`hfresh`), so not live (`hfr`, `kvLeases_grant_fresh`). -/
+theorem grant_lastIsClaim_fresh (γk : KVNames) (L : List EntryModel) (m : EntryModel) (id : w64)
+    (Pc : List EntryModel) (hrev : γk.lm = .revocable)
+    (hfr : ∀ (P : List EntryModel) (x : w64), γk.lm = .revocable → x ∉ logRevGrantIds γk.lm P →
+      x ∉ (kvLeases γk P).ids)
+    (hfresh : id ∉ logRevGrantIds γk.lm L) (hc : Pc <+: L ++ [m] ∨ L ++ [m] <+: Pc)
+    (hlen : Pc.length < 2 ^ 64) (hl : lastIsClaim γk Pc (uint.nat (kvClaim γk L))) :
+    id ∉ (kvLeases γk Pc).ids := by
+  have hLm : L <+: L ++ [m] := List.prefix_append _ _
+  by_cases hle : Pc.length ≤ L.length
+  · have hpL : Pc <+: L := by
+      rcases hc with h | h
+      · exact List.prefix_of_prefix_length_le h hLm hle
+      · have := h.length_le
+        simp only [List.length_append, List.length_singleton] at this
+        omega
+    apply hfr Pc id hrev
+    intro hin
+    apply hfresh
+    obtain ⟨B, hB⟩ := hpL
+    rw [← hB]
+    unfold logRevGrantIds
+    rw [List.filterMap_append]
+    exact List.mem_append_left _ hin
+  · exfalso
+    have hLP : L <+: Pc := by
+      rcases hc with h | h
+      · exact List.prefix_of_prefix_length_le hLm h (by omega)
+      · exact hLm.trans h
+    obtain ⟨P', e, hPe, hq'⟩ := hl.2
+    have hP'Pc : P' <+: Pc := by rw [hPe]; exact List.prefix_append _ _
+    have hlenPc : Pc.length = P'.length + 1 := by rw [hPe]; simp
+    have hLP' : L <+: P' := List.prefix_of_prefix_length_le hLP hP'Pc (by omega)
+    have hm := kvClaim_mono_prefix γk L P' hLP' (by omega)
+    simp only [uint.Z, uint.nat] at hm hq'
+    omega
+
+omit package_sem in
 /-- (#90 S8c, pg67, pg69) **The commit of a grant's entry** at the KV invariant's two ghost-only conjuncts of the log
 (`eoGsInvK_snocK`'s, with the grant's output): at a revocable grant of `id`, its stamp at the proposer's `τ0`
 (`gsInvK_snoc`), `τ0` registered under the requested log's authority (`register_mint`, the registration's claims
@@ -390,7 +431,9 @@ theorem eoGsInvK_snocK_grant (γk : KVNames) (γ : ServerRaftNames) (L : List En
     (hrl : γk.rlog = γ.raft.log) (hm : entryRevGrantId γk.lm m = rqRevGrantId γk.lm rq)
     (hnd : (logRevGrantIds γk.lm (L ++ [m])).Nodup)
     (hls : ∀ (id : w64) (g : apply.LeaseGrantModel), rqRevGrantId γk.lm rq = some id → rq.leaseGrant = some g →
-      sint.Z g.ttl ≤ maxLeaseTTL → (id, g.ttl) ∈ kvLeases γk (L ++ [m])) :
+      sint.Z g.ttl ≤ maxLeaseTTL → (id, g.ttl) ∈ kvLeases γk (L ++ [m]))
+    (hfr : ∀ (P : List EntryModel) (x : w64), γk.lm = .revocable → x ∉ logRevGrantIds γk.lm P →
+      x ∉ (kvLeases γk P).ids) :
     ⊢ inv promoN (promoInvK (GF := GF) γk γ) -∗ (⌜rqRevGrantId γk.lm rq ≠ none⌝ → realTimeLbK γk τ0) -∗
       srvRLog γ (L ++ [m]) -∗ eoInvK γk L -∗ gsInvK γk L ={E}=∗
       srvRLog γ (L ++ [m]) ∗ eoInvK γk (L ++ [m]) ∗ gsInvK γk (L ++ [m]) ∗ grantOutK γk rq τ0 γg L := by
@@ -418,7 +461,7 @@ theorem eoGsInvK_snocK_grant (γk : KVNames) (γ : ServerRaftNames) (L : List En
           (⌜sint.Z g.ttl ≤ maxLeaseTTL⌝ → promiseWitK γk id (kvClaim γk L) ∗
             ttlK γk id (lease.grantTTL γk.lt.mt g.ttl)) ∗
           □ (∀ Pc : List EntryModel, monoListLbOwn γk.rlog Pc -∗
-            ⌜lastIsClaim γk Pc (uint.nat (kvClaim γk L)) → id ∉ (kvLeases γk Pc).ids⌝) ∗
+            ⌜Pc.length < 2 ^ 64 → lastIsClaim γk Pc (uint.nat (kvClaim γk L)) → id ∉ (kvLeases γk Pc).ids⌝) ∗
           kvRes γg (fun _ => iprop(∃ γt : GName, id ↪[γk.lt.go]□ γt ∗ token γt)) (kvModelSt γk L)) := by
         unfold grantOutK; rw [hr, hg]
       rw [e]
@@ -450,6 +493,7 @@ theorem eoGsInvK_snocK_grant (γk : KVNames) (γ : ServerRaftNames) (L : List En
         ipureintro
         intro c hcS
         rw [← hcl]; exact hS c hcS
+      isplitl []
       · iintro %httl
         have hin := hls id g hr hg httl
         isplitl []
@@ -465,6 +509,13 @@ theorem eoGsInvK_snocK_grant (γk : KVNames) (γ : ServerRaftNames) (L : List En
           iframe Hlb
           ipureintro
           exact ⟨hin, rfl⟩
+      · imodintro
+        rw [hrl]
+        iintro %Pc #HPc
+        ihave %hc := mono_list_lb_valid γ.raft.log Pc (L ++ [m]) $$ HPc Hlb
+        ipureintro
+        intro hlen hl
+        exact grant_lastIsClaim_fresh γk L m id Pc hrk.1 hfr hfresh hc hlen hl
     · cases hr'
 
 /-! ### The promises' invariant (§1.3) -/
@@ -765,6 +816,22 @@ theorem srvWp_srvWg_false (γk : KVNames) (γl γl' : GName) (id : w64) (ε : Na
     · exact (lastIsClaim_prefix_eq γk ε h HlP hpc hP.1).symm
   subst heq
   exact hnin hP.2.1
+
+/-- (#90 pg100, `closeOkK_of_seal`'s `hgr`, the promote arm) **`Wp` at `ε` contradicts a grant promise of `ε`**: the lease
+live at the prefix ending with `ε`'s claim entry (`srvWp`), and not live at any such prefix (the grant disjunct's
+conjunct, T-pg97a/T-pg99a), given the prefix's length below `2^64` (under an update at `E`, `kvInv_rlogLb_len`). -/
+theorem srvWp_grantNl_false (γk : KVNames) (γl : GName) (id : w64) (ε : Nat) (E : CoPset) :
+    srvWp (GF := GF) γk γl id ε ∗
+      □ (∀ Pc : List EntryModel, monoListLbOwn γk.rlog Pc -∗
+        ⌜Pc.length < 2 ^ 64 → lastIsClaim γk Pc ε → id ∉ (kvLeases γk Pc).ids⌝) ∗
+      □ (∀ P : List EntryModel, monoListLbOwn γk.rlog P -∗ |={E}=> ⌜P.length < 2 ^ 64⌝) ⊢ |={E}=> False := by
+  unfold srvWp
+  iintro ⟨⟨-, %P, #HP, %hP⟩, #Hnl, #Hlen⟩
+  imod Hlen $$ %P HP with %hl
+  ihave %hn := Hnl $$ %P HP
+  imodintro
+  ipureintro
+  exact hn hl hP.1 hP.2.1
 
 /-- The server's three predicates satisfy the lessor's law (`NewLessor`'s pin, `lessorTimePins`). -/
 theorem srv_wvLaw (γk : KVNames) :
@@ -1067,7 +1134,7 @@ its (S) the stamp arm). -/
 theorem promiseOkK_grant (γk : KVNames) (id c : w64) (τ0 : Rat) (t : w64) (hD : 0 ≤ γk.lt.D) :
     ⊢ promiseWitK γk id c -∗ id ↪[γk.lt.gs]□ τ0 -∗ stampOkK (GF := GF) γk c τ0 -∗ ttlK γk id t -∗
       □ (∀ Pc : List EntryModel, monoListLbOwn γk.rlog Pc -∗
-        ⌜lastIsClaim γk Pc (uint.nat c) → id ∉ (kvLeases γk Pc).ids⌝) -∗
+        ⌜Pc.length < 2 ^ 64 → lastIsClaim γk Pc (uint.nat c) → id ∉ (kvLeases γk Pc).ids⌝) -∗
       promiseOkK γk id c (promiseUntilK τ0 t) := by
   iintro #Hw #Hg #Hs #Ht #Hnl
   iunfold promiseOkK
@@ -1111,7 +1178,7 @@ theorem closeOkK_of_seal (γk : KVNames) (γs : ServerRaftNames) (γl : GName) (
       (□ ∀ (n' : Nat) (x : lease.XEntry), ⌜n' ≠ n⌝ -∗ lease.renewTok γl id ε n' x -∗
         |={(⊤ : CoPset) \ ↑promiseN}=> False) -∗
       (□ ∀ (τ0 : Rat) (t : w64), id ↪[γk.lt.gs]□ τ0 -∗ ttlK γk id t -∗
-        □ (∀ Pc : List EntryModel, monoListLbOwn γk.rlog Pc -∗ ⌜lastIsClaim γk Pc ε → id ∉ (kvLeases γk Pc).ids⌝) -∗
+        □ (∀ Pc : List EntryModel, monoListLbOwn γk.rlog Pc -∗ ⌜Pc.length < 2 ^ 64 → lastIsClaim γk Pc ε → id ∉ (kvLeases γk Pc).ids⌝) -∗
         |={(⊤ : CoPset) \ ↑promiseN}=> ⌜promiseUntilK τ0 t ≤ xs.E⌝) -∗
       ((∃ (cε : w64) (τp τs : Rat) (γl' : GName), ⌜uint.nat cε = ε ∧ lease.floorOk τs γk.lt.D xs ∧ τp ≤ τs⌝ ∗
           promoRecK γk cε τp γl' ∗ □ (∀ t : w64, ttlK γk id t -∗ ⌜xs.t = sint.Z t⌝)) ∨

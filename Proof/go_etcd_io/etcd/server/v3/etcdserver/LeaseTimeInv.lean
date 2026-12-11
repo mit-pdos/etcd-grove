@@ -116,7 +116,7 @@ def promiseOkK (γk : KVNames) (id c : w64) (X : Rat) : IProp GF :=
         lease.renewTok γl id (uint.nat c) n x ∗ ⌜X ≤ x.E⌝) ∨
       (∃ (τ0 : Rat) (t : w64), id ↪[γk.lt.gs]□ τ0 ∗ ttlK γk id t ∗ ⌜X = promiseUntilK τ0 t⌝ ∗
         □ (∀ Pc : List EntryModel, monoListLbOwn γk.rlog Pc -∗
-          ⌜lastIsClaim γk Pc (uint.nat c) → id ∉ (kvLeases γk Pc).ids⌝))))
+          ⌜Pc.length < 2 ^ 64 → lastIsClaim γk Pc (uint.nat c) → id ∉ (kvLeases γk Pc).ids⌝))))
 
 instance promiseOkK_persistent (γk : KVNames) (id c : w64) (X : Rat) :
     Persistent (promiseOkK (GF := GF) γk id c X) := by
