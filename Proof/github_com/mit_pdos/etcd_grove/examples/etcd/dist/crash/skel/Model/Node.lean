@@ -169,12 +169,16 @@ inductive Step : Node P → Node P → Prop
   /-- **Release** (`server.go:1119-1124` → `ReleaseSnapDBs`): the `.snap.db` files below the installed snapshot. -/
   | release (n : Node P) (r : Run P) (hr : n.run = some r) :
       Step n { n with d := { n.d with snaps := releaseSnaps n.d.snaps r.lastInst } }
-  /-- **Boot: `bootstrapBackend` creates the backend** (`bootstrap.go:323-340`), with no saved WAL: a boot stage. -/
+  /-- **Boot: `bootstrapBackend` creates the backend** (`bootstrap.go:323-340`), with no saved WAL: a boot stage, and
+  pre-`Create` with no WAL (I-F, D3-13: the open writes only the meta bucket, `bootstrap.go:341`). -/
   | bootOpen (n : Node P) (D : Data P) (hrun : n.run = none) (hH : hist n.w = []) (hdb : n.d.db = none)
-      (hD : bootStage P D) :
+      (hD : bootStage P D) (hpre : n.w = .none → preCreate P D) :
       Step n { n with d := { n.d with db := some D } }
-  /-- **Boot: a constructor's `ForceCommit` of index-0 boot data** (`mvcc.New`, the auth store; `bootstrap.go:588`). -/
-  | bootCommit (n : Node P) (D : Data P) (hrun : n.run = none) (hH : hist n.w = []) (hD : bootStage P D) :
+  /-- **Boot: a constructor's `ForceCommit` of index-0 boot data** (`mvcc.New`, the auth store; `bootstrap.go:588`).
+  With no WAL only pre-`Create` data is committed (I-F, D3-13: `Finalize` and the constructors run after `wal.Create`,
+  `bootstrap.go:118` before `:126`; `server/auth/store.go:998-1020`). -/
+  | bootCommit (n : Node P) (D : Data P) (hrun : n.run = none) (hH : hist n.w = []) (hD : bootStage P D)
+      (hpre : n.w = .none → preCreate P D) :
       Step n { n with d := { n.d with pend := some D } }
   /-- **Boot: `removeBackendDurably`** of an unsaved WAL's backend (`bootstrap.go:89-90, 302-320`). -/
   | removeBackend (n : Node P) (md : P.Md) (m : Nat) (hrun : n.run = none) (hw : n.w = .made md [] m) :
@@ -843,7 +847,7 @@ theorem step_inv {n n' : Node P} (h : NodeInv P n) (hs : Step P n n') : NodeInv 
             · by_cases hlt : j' < r.lastInst
               · left; have := (R.pOK k hk).2.2.2; omega
               · exact .inr (hkeep j' (by omega) h') } }
-  | bootOpen D hrun hH hdb hD =>
+  | bootOpen D hrun hH hdb hD hpre =>
     have hren := ren_none_of_hist_nil h hrun hH
     have hsub : ∀ D', durOut P { n.d with db := some D } D' → durOut P n.d D' ∨ D' = D := by
       intro D' hD'; rcases hD' with h' | h'
@@ -857,7 +861,7 @@ theorem step_inv {n n' : Node P} (h : NodeInv P n) (hs : Step P n n') : NodeInv 
       iF := by
         have := h.iF
         rcases hw : n.w with _ | ⟨md, _ | ⟨σ, H⟩, m⟩
-        · rw [hw] at this; intro D' hD'; rcases hsub D' hD' with h' | rfl <;> first | exact this D' h' | exact hD
+        · rw [hw] at this; intro D' hD'; rcases hsub D' hD' with h' | rfl <;> first | exact this D' h' | exact hpre hw
         · rw [hw] at this; intro D' hD'; rcases hsub D' hD' with h' | rfl
             <;> first | exact this D' h' | exact bootStage_img _ hD
         · rw [hw] at hH; cases hH
@@ -865,7 +869,7 @@ theorem step_inv {n n' : Node P} (h : NodeInv P n) (hs : Step P n n') : NodeInv 
       renI := fun k hk => by simp [hren] at hk
       renBoot := fun _ k hk => by simp [hren] at hk
       runI := fun r hr => by rw [hrun] at hr; cases hr }
-  | bootCommit D hrun hH hD =>
+  | bootCommit D hrun hH hD hpre =>
     have hren := ren_none_of_hist_nil h hrun hH
     exact {
       wf := h.wf, iW := h.iW
@@ -875,7 +879,7 @@ theorem step_inv {n n' : Node P} (h : NodeInv P n) (hs : Step P n n') : NodeInv 
       iF := by
         have := h.iF
         rcases hw : n.w with _ | ⟨md, _ | ⟨σ, H⟩, m⟩
-        · rw [hw] at this; intro D' hD'; rcases durOut_set hD' with h' | rfl <;> first | exact this D' h' | exact hD
+        · rw [hw] at this; intro D' hD'; rcases durOut_set hD' with h' | rfl <;> first | exact this D' h' | exact hpre hw
         · rw [hw] at this; intro D' hD'; rcases durOut_set hD' with h' | rfl
             <;> first | exact this D' h' | exact bootStage_img _ hD
         · rw [hw] at hH; cases hH

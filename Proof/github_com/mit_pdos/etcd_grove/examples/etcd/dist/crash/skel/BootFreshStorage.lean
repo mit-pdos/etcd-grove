@@ -48,23 +48,23 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **`bootstrapNewWAL(cfg, cl)` over the unborn WAL store** (I-W, I-F, I-S; `bootstrap.go:892-916`): the metadata
 (`marshalWALMetadata`: `walMetaEnc nodeID cid`), `wal.Create` in the configuration's WAL directory at the member
-(`walCreate_member`), no `SetUnsafeNoFsync` (`cfg.UnsafeNoFsync` false), the record. -/
+(`walCreate_member`, which also hands over arm `U`'s `FU`, I-F), no `SetUnsafeNoFsync` (`cfg.UnsafeNoFsync` false), the record. -/
 theorem bootstrapNewWAL.wp_freshU
     (hMeta : marshalWALMetadata.spec (GF := GF) (hG := hG))
     (hID : membership.RaftCluster.ID.specFrac (GF := GF) (hG := hG))
     (hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
-    (K : SkelK GF) (RH RU : IProp GF) (cl : Cluster) (id : w64) (γw γd γc γt γa : GName)
+    (K : SkelK GF) (RH RU FU : IProp GF) [Timeless FU] (cl : Cluster) (id : w64) (γw γd γc γt γa : GName)
     (W : WalUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hS : walU.Create.spec W cfg) (hmk : IF_createMOk.law K) (hM : (↑memberUN : CoPset) ⊆ W.M)
     (c : Loc) (bc : bootstrappedCluster) (dq dqc : DFrac)
     (cid : w64) (d0 : DA) (hdb : d0.db ≠ .none) (Hnf : cfg.UnsafeNoFsync' = false)
     (Hwne : cfg.DedicatedWALDir' ≠ []) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
         c ↦{dq} bc ∗ membership.rcCidAddr bc.cl' ↦{dqc} cid ∗ W.isWalStoreU γw ∗
-        memberInvU K RH (W.walHandedU γw) RU cl id γw γd γc γt γa ∗ bootPreU γd γc d0 }}
+        memberInvU K RH (W.walHandedU γw) RU FU cl id γw γd γc γt γa ∗ bootPreU γd γc d0 }}
       (App (App (Val (@! bootstrapNewWAL)) (Val #cfg)) (Val #c))
     {{ (w : Loc), RET #w;
         ∃ (bw : bootstrappedWAL) (h : Loc), w ↦ bw ∗ ⌜bootWalRecF cfg bw h⌝ ∗ W.walHandleU γw h ∗
-          walAbsU γw (1 : Qp).half (.made (walMetaEnc bc.nodeID' cid) [] 0) ∗ snapAvailR γa 0 ∗
+          walAbsU γw (1 : Qp).half (.made (walMetaEnc bc.nodeID' cid) [] 0) ∗ snapAvailR γa 0 ∗ FU ∗
           c ↦{dq} bc ∗ membership.rcCidAddr bc.cl' ↦{dqc} cid }} := by
   wp_start as ⟨#Hzlg, Hc, Hcid, Hs, #Hmi, Hb⟩
   ihave #Hmpkg : isPkgInit (PROP := IProp GF)
@@ -91,9 +91,9 @@ theorem bootstrapNewWAL.wp_freshU
   imod ownSlice_persist md _ _ $$ Hmd with #Hmd
   wp_apply (hWALDir cfg_ptr DFrac.discard cfg.DedicatedWALDir' Hwne) as -
   · iframe DedicatedWALDirF; try iframe #
-  wp_apply (walCreate_member (K := K) (RH := RH) (RU := RU) (cl := cl) (id := id) (γw := γw) (γd := γd) (γc := γc) (γt := γt)
+  wp_apply (walCreate_member (K := K) (RH := RH) (RU := RU) (FU := FU) (cl := cl) (id := id) (γw := γw) (γd := γd) (γc := γc) (γt := γt)
       (γa := γa) W cfg hS hmk hM cfg.Logger' md bc.nodeID' cid d0 hdb) $$ [Hs Hb]
-    as %w %err ⟨%Herr, Hh, Hw, H0⟩
+    as %w %err ⟨%Herr, Hh, Hw, H0, Hfu⟩
   · iframe Hs Hb; try iframe #
   subst Herr
   try wp_auto
@@ -101,7 +101,7 @@ theorem bootstrapNewWAL.wp_freshU
   try wp_auto
   iapply HΦ
   iexists (bootstrappedWAL.mk cfg.Logger' false w null slice.nil null null), w
-  iframe «$r0» Hh Hw H0 Hcid
+  iframe «$r0» Hh Hw H0 Hfu Hcid
   isplitr
   · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
   iapply typedPointsto_combine _ _ _ Hcnn
@@ -114,25 +114,25 @@ theorem bootstrapStorage.wp_freshU
     (hMeta : marshalWALMetadata.spec (GF := GF) (hG := hG))
     (hID : membership.RaftCluster.ID.specFrac (GF := GF) (hG := hG))
     (hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
-    (K : SkelK GF) (RH RU : IProp GF) (cl : Cluster) (id : w64) (γw γd γc γt γa : GName)
+    (K : SkelK GF) (RH RU FU : IProp GF) [Timeless FU] (cl : Cluster) (id : w64) (γw γd γc γt γa : GName)
     (W : WalUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hS : walU.Create.spec W cfg) (hmk : IF_createMOk.law K) (hM : (↑memberUN : CoPset) ⊆ W.M)
     (bkl c : Loc) (bc : bootstrappedCluster)
     (dq dqc : DFrac) (cid : w64) (d0 : DA) (hdb : d0.db ≠ .none) (Hnf : cfg.UnsafeNoFsync' = false)
     (Hwne : cfg.DedicatedWALDir' ≠ []) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
         c ↦{dq} bc ∗ membership.rcCidAddr bc.cl' ↦{dqc} cid ∗ W.isWalStoreU γw ∗
-        memberInvU K RH (W.walHandedU γw) RU cl id γw γd γc γt γa ∗ bootPreU γd γc d0 }}
+        memberInvU K RH (W.walHandedU γw) RU FU cl id γw γd γc γt γa ∗ bootPreU γd γc d0 }}
       (App (App (App (App (Val (@! bootstrapStorage)) (Val #cfg)) (Val #bkl)) (Val #null)) (Val #c))
     {{ (s : Loc), RET #s;
         ∃ (sto : bootstrappedStorage) (bw : bootstrappedWAL) (h : Loc), s ↦ sto ∗ sto.wal' ↦ bw ∗
           ⌜sto.backend' = bkl ∧ bootWalRecF cfg bw h⌝ ∗ W.walHandleU γw h ∗
-          walAbsU γw (1 : Qp).half (.made (walMetaEnc bc.nodeID' cid) [] 0) ∗ snapAvailR γa 0 ∗
+          walAbsU γw (1 : Qp).half (.made (walMetaEnc bc.nodeID' cid) [] 0) ∗ snapAvailR γa 0 ∗ FU ∗
           c ↦{dq} bc ∗ membership.rcCidAddr bc.cl' ↦{dqc} cid }} := by
   wp_start as ⟨#Hzlg, Hc, Hcid, Hs, #Hmi, Hb⟩
   wp_auto
-  wp_apply (bootstrapNewWAL.wp_freshU hMeta hID hWALDir K RH RU cl id γw γd γc γt γa W cfg hS hmk hM c bc dq dqc
+  wp_apply (bootstrapNewWAL.wp_freshU hMeta hID hWALDir K RH RU FU cl id γw γd γc γt γa W cfg hS hmk hM c bc dq dqc
       cid d0 hdb Hnf Hwne) $$ [Hc Hcid Hs Hb]
-    as %w ⟨%bw, %h, Hw, %Hbw, Hh, Hwa, H0, Hc, Hcid⟩
+    as %w ⟨%bw, %h, Hw, %Hbw, Hh, Hwa, H0, Hfu, Hc, Hcid⟩
   · iframe Hc Hcid Hs Hb; iframe #
   try wp_auto
   iapply HΦ

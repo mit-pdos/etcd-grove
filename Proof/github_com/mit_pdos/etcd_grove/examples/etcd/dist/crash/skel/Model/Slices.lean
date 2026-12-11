@@ -282,7 +282,7 @@ theorem armU_nodeInv {C : List P.Ent} {w : WalAbsG P.Md (RS P)} {d : DataAbs P}
   have hH : hist w = [] := by rcases hw with rfl | ⟨md, rfl⟩ <;> rfl
   have hB : ∀ D, durOut P d D → Img P C D := by
     rcases hw with rfl | ⟨md, rfl⟩
-    · intro D hD; exact bootStage_img C (hF D hD)
+    · intro D hD; exact bootStage_img C (preCreate_bootStage (hF D hD))
     · exact hF
   refine ⟨{
     wf := fun md H m h => by rcases hw with rfl | ⟨md', rfl⟩ <;> cases h; exact Nat.le_refl _
