@@ -200,6 +200,7 @@ theorem dataAllocU_core (c : DataNU) (L : GooseLocalGS GF) (d : DA) (E : CoPset)
     obtain ⟨hlh, hmt, hsm, hdb0⟩ := hrows
     imod osPathS_root (L := atCtxD L) R c.dd jd0 (DFrac.own 1) hjd' hE $$ Hsi with Hpath
     imod osCommitLb_zero (L := atCtxD L) with Hlb
+    imod osCommitLb_zero (L := atCtxD L) with #Hlb0
     imod ghostVar_alloc (GF := GF) ((jd0, cd, ms, ∅) : Ino × DirCl × DataSub × backend.Data) with ⟨%γdr, Hdr⟩
     icases ghostVar_split_half γdr (1 : Qp) ((jd0, cd, ms, ∅) : Ino × DirCl × DataSub × backend.Data) $$ Hdr
       with ⟨Hdr1, Hdr2⟩
@@ -277,14 +278,18 @@ theorem dataAllocU_core (c : DataNU) (L : GooseLocalGS GF) (d : DA) (E : CoPset)
         isplitl [Hv2]; · iunfold dataView; iexact Hv2
         iframe Hpath Hcp
         isplitl [Hk2]; · iexact Hk2
+        isplitr; · ipureintro; exact ⟨rfl, hmt⟩
         isplitr
-        · ipureintro
-          refine ⟨dataJsTouchOrRm_of _ (dataJsTouchOnly_of_nil _ (fun jm cm js hs he => ?_)), rfl⟩
+        · iexists 0
+          isplitr; · iexact Hlb0
+          ipureintro
+          refine dataJsTouchOrRmBelow_of _ 0 (dataJsTouchOnly_of_nil _ (fun jm cm js hs he => ?_))
           simp only at he
           subst he
           simp [Robust.DataSub.snapMade] at hsm
         isplitl [Hdr2]; · iexact Hdr2
         iframe Hrc Ht1 Ht2
+        iapply dataDbClaimCU_noSnap ms hsm
       iframe Hfin Hct
     isplitr
     · iunfold dataInvU
