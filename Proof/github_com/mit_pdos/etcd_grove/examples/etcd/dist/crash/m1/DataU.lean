@@ -150,8 +150,13 @@ def touchAllU (j : Ino) (h : NamesH) : Prop := ∀ K : Nat → Prop, touchP (h.v
 
 /-- **The spine arm's row state** (D2 finding 12): the row state `γdr` names the claim on `member/snap/db` at its
 history `hs`, halves in the body (`dataFirstLeftU`) and code (`dataCodeFSU`), so that `removeBackendDurably`'s unlink
-agrees the two halves of that claim without the shared mode's invariant. -/
-def spineRowU [GooseExts] (js : Ino) (hs : NamesH) : Ino × DirCl × DataSub × backend.Data := (js, .whole hs, none, ∅)
+agrees the two halves of that claim without the shared mode's invariant. (F-D4-10, the data lead's decision
+2026-12-11, option (1)) It also names the member and data directories' claims off the spine, `jm` at `hm` and `jd` at
+`hd` (code's and the body's halves, `TouchDirAll`'s `.dir` steps over the spine arm, `client/pkg/fileutil/fileutil.go:49-62`,
+agree the two halves' histories through it, as the first arm's lenders do through its row). The first two components
+are as before (D2 reads `.1`, `.2.1`). -/
+def spineRowU [GooseExts] (js : Ino) (hs : NamesH) (jm : Ino) (hm : NamesH) (jd : Ino) (hd : NamesH) :
+    Ino × DirCl × DataSub × backend.Data := (js, .whole hs, some (jm, .whole hm, some (jd, hd)), ∅)
 
 theorem settledBelowU_of (js : Ino) (hs : NamesH) (n : Nat) (h : namesSettled js hs) : settledBelowU js hs n :=
   fun K _ b => h K b
@@ -167,7 +172,9 @@ the removal pending in `a`, a crash may restore the file `hs0` names), the file'
 the data helper's choice (a)) Half of the data and member directories' claims off the spine (code holds the other
 halves and the probes, `dataCodeFSU`; `TouchDirAll` runs at code's half with this one lent), at histories whose every
 crash leaves `.touch` absent or a file (`touchAllU`), the member directory tied to the spine (`osSpineDur jm [snap]
-js`): what the crash reads the probes' kinds from. The view is at `.run false`, which marks a first start over a crashed
+js`, and (F-D4-9) `osSpineDur jd [member] jm`: the directory `TouchDirAll(cfg.MemberDir())`'s path names,
+`bootstrap.go:68`; nothing in `Fs` gives a directory a unique parent): what the crash reads the probes' kinds from. The
+row state (`spineRowU`, F-D4-10) names both claims' histories. The view is at `.run false`, which marks a first start over a crashed
 first start's spine in milestone 1 (no other arm of milestone 1 uses that phase; `dataView_agree` refutes the dataDirs
 arm against it). -/
 def dataFirstLeftU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (d : DA) : IProp GF :=
@@ -179,12 +186,13 @@ def dataFirstLeftU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : D
         (restrictN (.only [go!"db"]) (GMap.delete go!"db" hs0.cur))) ∧ settledBelowU js hs0 n ∧ a.pend = some ∅⌝) ∗
     osSpineDur jd [go!"member", go!"snap"] js ∗ osNames js (.only [go!"db"]) (DFrac.own (1 : Qp).half) hs ∗
     dataSnapDbIdleH hs0 blank a.db ∗
-    ghostVar g.γdr (1 : Qp).half (spineRowU js hs) ∗
     dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗ (∃ J i0 : Ino, dataView g.toG (.run false, J, i0)) ∗
     dataSnapsB (c.toN g.R) g.toG true ∗
-    (∃ (jm : Ino) (hd hm : NamesH), ⌜touchAllU jd hd ∧ touchAllU jm hm⌝ ∗ osSpineDur jm [go!"snap"] js ∗
+    (∃ (jm : Ino) (hd hm : NamesH), ⌜touchAllU jd hd ∧ touchAllU jm hm⌝ ∗ osSpineDur jd [go!"member"] jm ∗
+      osSpineDur jm [go!"snap"] js ∗
       osNames jd (.except [go!"member"]) (DFrac.own (1 : Qp).half) hd ∗
-      osNames jm (.except [go!"snap"]) (DFrac.own (1 : Qp).half) hm))
+      osNames jm (.except [go!"snap"]) (DFrac.own (1 : Qp).half) hm ∗
+      ghostVar g.γdr (1 : Qp).half (spineRowU js hs jm hm jd hd)))
 
 /-- **The snapshot directory's saved-indices map before the directory is made** (I-S; `Robust.dataUnbornIn`'s second
 part, which the member invariant held in the old design): its authority, empty, until `TouchDirAll(SnapDir)` allocates
@@ -546,10 +554,10 @@ directories' claims (`dataFirstLeftU` the other half) and their probe leftovers 
 handle (the spine arm's, registered at the alloc): `snapU` at `bootstrapSnapshot`'s `.restart`, where no credit reads the registry. -/
 def dataCodeFSU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) : IProp GF :=
   iprop(∃ (jd J i0 : Ino), dataView g.toG (.run false, J, i0) ∗ osPathS g.R c.dd (DFrac.own 1) jd ∗
-    (∃ (jm js : Ino) (hd hm hs : NamesH), osSpineDur jd [go!"member", go!"snap"] js ∗
+    (∃ (jm js : Ino) (hd hm hs : NamesH), osSpineDur jd [go!"member", go!"snap"] js ∗ osSpineDur jd [go!"member"] jm ∗
       osNames jd (.except [go!"member"]) (DFrac.own (1 : Qp).half) hd ∗ touchLeft hd ∗
       osNames jm (.except [go!"snap"]) (DFrac.own (1 : Qp).half) hm ∗ touchLeft hm ∗
-      osNames js (.only [go!"db"]) (DFrac.own (1 : Qp).half) hs ∗ ghostVar g.γdr (1 : Qp).half (spineRowU js hs) ∗
+      osNames js (.only [go!"db"]) (DFrac.own (1 : Qp).half) hs ∗ ghostVar g.γdr (1 : Qp).half (spineRowU js hs jm hm jd hd) ∗
       ∃ nc : Nat, osCommitLb nc ∗ ⌜settledBelowU js hs nc⌝) ∗
     (∃ q : Qp, osCallPerm (callKey g.R c.dd) q) ∗
     dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗

@@ -66,7 +66,7 @@ directories (`jd` at `h`, `jm` at `hm`), or present at `js`: the two directories
 (F-D4-3, 2026-12-11: `TouchDirAll.spec`'s `.dir` pre takes the claim and `WalFs.tmpEnt` of its `.touch` at one history;
 `IsDirWriteable`, `client/pkg/fileutil/fileutil.go:36-45`, writes `dir/.touch` and then removes it, so a crash between
 the two leaves the file), with the member directory's spine to `js` (`osSpineDur jm [snap] js`: ties `jm` to the
-path), the path durable, the claim on `db` and the snapshot directory held raw at the roots with the snapshot map's
+path; (F-D4-9) and `osSpineDur jd [member] jm`, the path's `member` is `jm`, `bootstrap.go:68`), the path durable, the claim on `db` and the snapshot directory held raw at the roots with the snapshot map's
 authority, at the network's image certificate `img` (the realization's, the member's `γn.N.img`; the lead's decision
 2026-12-11, replacing `clImgU`) and removal facts `False` (no `ReleaseSnapDBs` runs
 before the birth). (The first arm's `touchLeft h` and `touchLeft hm` are at the claims' histories in arms 1-2; in arm 3
@@ -79,7 +79,8 @@ def dataMemberIdleU (L : GooseLocalGS GF) (c : Robust.DataN) (img : w64 → back
       osNames (L := Robust.atCtxD L) jm (.except []) (DFrac.own 1) hm ∗
       ⌜hm.cur !! go!"snap" = none ∧ blank = false ∧ o.getD ∅ = ∅⌝ ∗ ghostMapAuth c.γd 1 (∅ : GMap w64 Unit)) ∨
      ∃ (js : Ino) (hs : NamesH), ⌜hm.cur !! go!"snap" = some (.dir js) ∧ namesSettled js hs⌝ ∗
-       (∃ hd' hm' : NamesH, ⌜namesSettled jd hd' ∧ namesSettled jm hm'⌝ ∗ osSpineDur jm [go!"snap"] js ∗
+       (∃ hd' hm' : NamesH, ⌜namesSettled jd hd' ∧ namesSettled jm hm'⌝ ∗ osSpineDur jd [go!"member"] jm ∗
+         osSpineDur jm [go!"snap"] js ∗
          osNames (L := Robust.atCtxD L) jd (.except [go!"member"]) (DFrac.own 1) hd' ∗ touchLeft hd' ∗
          osNames (L := Robust.atCtxD L) jm (.except [go!"snap"]) (DFrac.own 1) hm' ∗ touchLeft hm') ∗
        osSpineDur jd [go!"member", go!"snap"] js ∗ Robust.dataSnapCall L c ∗

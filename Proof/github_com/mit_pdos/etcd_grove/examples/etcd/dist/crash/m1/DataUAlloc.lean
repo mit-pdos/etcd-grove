@@ -326,7 +326,7 @@ theorem dataAllocU_core (c : DataNU) (img : w64 → backend.Data → IProp GF) (
   · -- the spine: arm 3 (arms 1-2 hold the data directory's whole claim, which the spine's claim on `member` refutes)
     ihave Hidle : iprop(|={E}=> ∃ (js : Ino) (hs : NamesH), ⌜namesSettled js hs⌝ ∗
         (∃ (jm : Ino) (hd hm : NamesH), ⌜namesSettled jd0 hd ∧ namesSettled jm hm⌝ ∗
-          osSpineDur jm [go!"snap"] js ∗
+          osSpineDur jd0 [go!"member"] jm ∗ osSpineDur jm [go!"snap"] js ∗
           osNames (L := atCtxD L) jd0 (.except [go!"member"]) (DFrac.own 1) hd ∗ touchLeft hd ∗
           osNames (L := atCtxD L) jm (.except [go!"snap"]) (DFrac.own 1) hm ∗ touchLeft hm) ∗
         osSpineDur jd0 [go!"member", go!"snap"] js ∗ Robust.dataSnapCall L (c.toN R) ∗
@@ -342,7 +342,7 @@ theorem dataAllocU_core (c : DataNU) (img : w64 → backend.Data → IProp GF) (
       iexists js, hs
       isplitr; · ipureintro; exact hjs.2
       iframe Hsp Hcall Hdbn Hdbi Hna Hcls
-    imod Hidle with ⟨%js, %hs, %hss, ⟨%jm, %hd, %hm, ⟨%hsdd, %hsmm⟩, #Hsm, Hcd, Htd, Hcm, Htm⟩, #Hsp, Hcall, Hdbn,
+    imod Hidle with ⟨%js, %hs, %hss, ⟨%jm, %hd, %hm, ⟨%hsdd, %hsmm⟩, #Hsdm, #Hsm, Hcd, Htd, Hcm, Htm⟩, #Hsp, Hcall, Hdbn,
       Hdbi, Hna⟩
     icases osNames_halves js _ hs $$ Hdbn with ⟨Hdbn, Hdbn2⟩
     icases osNames_halves jd0 _ hd $$ Hcd with ⟨Hcd, Hcd2⟩
@@ -365,8 +365,8 @@ theorem dataAllocU_core (c : DataNU) (img : w64 → backend.Data → IProp GF) (
       rw [hsdo]; exact callKey_joinPath hR hjd' _
     imod ghostVar_alloc (GF := GF) ((DataPh.run false, jd0, jd0) : DataView) with ⟨%γv, Hv⟩
     icases ghostVar_split_half γv (1 : Qp) ((DataPh.run false, jd0, jd0) : DataView) $$ Hv with ⟨Hv1, Hv2⟩
-    imod ghostVar_alloc (GF := GF) (spineRowU js hs) with ⟨%γdr, Hdr⟩
-    icases ghostVar_split_half γdr (1 : Qp) (spineRowU js hs) $$ Hdr with ⟨Hdr1, Hdr2⟩
+    imod ghostVar_alloc (GF := GF) (spineRowU js hs jm hm jd0 hd) with ⟨%γdr, Hdr⟩
+    icases ghostVar_split_half γdr (1 : Qp) (spineRowU js hs jm hm jd0 hd) $$ Hdr with ⟨Hdr1, Hdr2⟩
     let g : DataGU := ⟨0, γpre, γk, γv, γdr, γps, γpr, γpk, γgic, γgout, γct, γfin, γrm, R⟩
     -- the snapshot directory's invariant, from the idle's raw directory at the removal facts `snapRmM g.γrm`, and the
     -- pin set at its token
@@ -414,7 +414,6 @@ theorem dataAllocU_core (c : DataNU) (img : w64 → backend.Data → IProp GF) (
       isplitr; · ileft; ipureintro; exact ⟨rfl, hpend⟩
       isplitr; · iexact Hsp
       iframe Hdbn Hdbi
-      isplitl [Hdr1]; · iexact Hdr1
       isplitl [Hk1]; · iexact Hk1
       isplitl [Hv1]; · iexists jd0, jd0; iunfold dataView; iexact Hv1
       isplitl [Htk0]
@@ -424,7 +423,7 @@ theorem dataAllocU_core (c : DataNU) (img : w64 → backend.Data → IProp GF) (
         iunfold dataPin; iexact Hpin
       iexists jm, hd, hm
       isplitr; · ipureintro; exact ⟨htad, htam⟩
-      iframe Hsm Hcd Hcm
+      iframe Hsdm Hsm Hcd Hcm Hdr1
     ihave #HInv : dataStoreInvU c img g γd $$ []
     · iunfold dataStoreInvU
       isplitr; · iexact Hst
@@ -451,7 +450,7 @@ theorem dataAllocU_core (c : DataNU) (img : w64 → backend.Data → IProp GF) (
       iframe Hp0
       isplitl [Hcd2 Hcm2 Htd Htm Hdbn2 Hdr2]
       · iexists jm, js, hd, hm, hs
-        iframe Hsp Hcd2 Htd Hcm2 Htm Hdbn2 Hdr2
+        iframe Hsp Hsdm Hcd2 Htd Hcm2 Htm Hdbn2 Hdr2
         iexists 0
         iframe Hlb
         ipureintro; exact settledBelowU_of js hs 0 hss

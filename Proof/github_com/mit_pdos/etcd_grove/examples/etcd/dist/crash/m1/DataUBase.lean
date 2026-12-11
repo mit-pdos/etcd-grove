@@ -248,6 +248,41 @@ abbrev dataCrashP_of.law {GF : BundledGFunctors} (K : SkelK GF) : Prop :=
 
 end crashrel
 
+/-! ## One step of a durable spine (F-D4-9) -/
+
+section spine1
+open Fs
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+
+/-- **A durable spine's first step**: `c :: cs` from `j` is `[c]` to some `J1`, then `cs` from `J1`. -/
+theorem osSpineDur_head1U (j : Ino) (c : GoString) (cs : List GoString) (J : Ino) :
+    osSpineDur (GF := GF) j (c :: cs) J ⊢ ∃ J1 : Ino, osSpineDur j [c] J1 ∗ osSpineDur J1 cs J := by
+  rw [osSpineDur_cons]
+  iintro ⟨%h, %J1, Hn, %hJ, Hc, Hs⟩
+  iexists J1
+  iframe Hs
+  rw [osSpineDur_cons]
+  iexists h, J1
+  iframe Hn Hc
+  rw [osSpineDur_nil]
+  isplit <;> ipureintro
+  · exact hJ
+  · rfl
+
+/-- **Two durable spines joined at a one-step head.** -/
+theorem osSpineDur_join1U (j : Ino) (c : GoString) (cs : List GoString) (J1 J : Ino) :
+    ⊢ osSpineDur (GF := GF) j [c] J1 -∗ osSpineDur J1 cs J -∗ osSpineDur j (c :: cs) J := by
+  simp only [osSpineDur_cons, osSpineDur_nil]
+  iintro ⟨%h, %J2, Hn, %hJ, Hc, %he⟩ Hs
+  subst he
+  iexists h, J2
+  iframe Hn Hc Hs
+  ipureintro; exact hJ
+
+end spine1
+
 end Skel
 end etcd_dist
 end EtcdGrove
