@@ -268,8 +268,8 @@ def compRestF (C : MemberCl) (id : w64) : IProp GF :=
 /-- **An image's non-area rows** (`slotImgRest` less the files row `srvFilesCH` with `walDanglingValid`, and the
 snapshot directory's rows `snapRowB2`/`snapDirKeep`/`snapDirPre` with the removal counter, which the two components'
 rest replaces): the restart's facts, raft's log lower bound, the image's KV facts, the consistent index's pair, the
-configuration's rows, the WAL's crash image against raft's durable state. Provisional (`SCAFFOLD.md`, "I_comp"):
-`walDanglingValid` read the files row's history, so it moves to the WAL component's rest. -/
+configuration's rows, the WAL's crash image against raft's durable state. (#92 n4b) `walDanglingValid` reads the files
+row's history: `compDiskI`'s WAL at rest carries it at that history (`walRepCD`). -/
 def compRestI (C : MemberCl) (id : w64) (γm : GName) (σ : StorContents) (D : backend.Data) (S : RaftState) :
     IProp GF :=
   iprop(∃ ρo : ReqNames, ⌜memberNmOk C.γk ρo⌝ ∗ etcdstart.memberRestartFacts { C.γ with reg := γm } ρo id ∗
@@ -830,7 +830,10 @@ def compDiskI (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
   iprop(∃ (N : CompN) (a : WalA GF) (w : WalAbs) (d : DataAbs) (md : List w8),
     ⌜N.c.dd = cfg.DataDir' ∧ P.walA L a ∧ N.c.R = a.R ∧ compGeo N.c a ∧ absOf ws.S w d = .image ws ∧
       C.γ.snapLoc id = some N.c.γd⌝ ∗
-    walRepC a w ∗ (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashTok (W := a.W)) ∗
+    -- (#92 n4b, route (c)) the WAL at rest with the dangling snapshot records' row at its files' history (the history
+    -- the restart pins, `walBootR.law`'s `o.Hs`, for `bootRestartS`'s pre), minted by the crash (`compCrash_born`)
+    Perennial.EtcdGrove.Robust.walRepCD a (walDanglingValid C.γ.cl (C.γ.snapLoc id)) w ∗
+      (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashTok (W := a.W)) ∗
       Perennial.EtcdGrove.Robust.walAreaInv a ∗
     dataIdle L N.c (P.cl.at N.γkb) true d ∗ dataCarry L N.c (P.cl.at N.γkb) true d ∗
     walSaved N.γwf md ∗ dataBorn N.c.γf ∗

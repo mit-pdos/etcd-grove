@@ -32884,4 +32884,5 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   carrying it, proposed in `/shared/tmp/ps2/n4b/DESIGN.md`); T2 stronger post at a weaker pre's shape (its discharge
   pins the same `Hs`); T3, T6 weaker; T4 stronger for `memBootR.law`'s discharger (from T3); T5 stronger for arm (i)'s
   writer (CompLendFresh: compK's `Ln` tie and `compIdsK`). No axiom.
-- **Decision:** posted to E on #84 (awaiting).
+- **Decision:** posted to E on #84 (7618588005); E OK (#84 7618625159): T1–T6 yes; the B-ii carrier (`compArmII`'s
+  arms) a follow-up, an open row in `notes/hsc-laws.md` (owner d4), its one-row text back to E when written.

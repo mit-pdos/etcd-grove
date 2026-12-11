@@ -712,8 +712,10 @@ running) and `memberInvR` (at `compX`). Theorem A' and the facade are unchanged:
 - **Provisional (to settle when the laws are proved):**
   - `compX.bornCerts` is `∃ j, dataBornCertsAt c.γd c.γix j`. The WAL side is to supply the `j` the first `Save`'s
     records name (n4b, with n2os).
-  - `walDanglingValid` (it reads the files row's history) left `compRestI`. It moves to the WAL component's rest,
-    or `walRepC`'s saved arm carries it (n4b).
+  - ~~`walDanglingValid` left `compRestI`~~ (n4b, route (c), E OK #84 7618625159): `compDiskI`'s WAL at rest is
+    `walRepCD a (walDanglingValid C.γ.cl (C.γ.snapLoc id)) w`, the row at the saved arm's history; minted at B-i by
+    `compCrash_born` (rnDurK's row), kept by the rest crash, passed by `walBootR.law` (`Pd o.Hs`) and `memBootR.law`
+    to `compK`'s `.crashed` dir. The B-ii carrier (`compArmII`) is open (`notes/hsc-laws.md`).
   - `keep` and `code` each name their stores by `∃`. M3 ties them with a pin at `γm` if (4) needs `keep`'s stores.
   - The components' cross-generation names (`CompN`: `DataN`, the WAL's lifecycle name) are `∃` in `disk`, `keep`
     and `code`. The crash law (3) returns them through `disk`.

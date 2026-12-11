@@ -463,7 +463,8 @@ half), with `srvDurKeep` from the allocation's invariant and tokens and the arm'
 theorem compLendGive (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
     (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF) (Cc : Perennial.EtcdGrove.Robust.CoupleCtx)
     (KBn KBs : IProp etcdDistGF) (γtm γtw : GName) (γr : SrvRaft) (x : CrashNames) (h : WalH etcdDistGF)
-    (sd : w64 → IProp etcdDistGF) (hγ : γr.cl = C.γ.cl) (hwa : walA L n.a) (hh : h.toWalA = n.a) :
+    (sd : w64 → IProp etcdDistGF) (hγ : γr.cl = C.γ.cl) (hwa : walA L n.a) (hh : h.toWalA = n.a)
+    (hγs : γr.snapLoc id = C.γ.snapLoc id) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
     ⊢ s0SrvK C id walA L N n -∗
       memberInvR (compX C id N.c n.g n.γrl) Cc KBn KBs N.γwf N.c.γf γtm n.γnm n.γhw n.γds -∗
@@ -543,7 +544,7 @@ theorem compLendGive (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF �
         iexists γr, νk, h
         isplitr
         · ipureintro
-          refine ⟨hγ, ?_⟩
+          refine ⟨hγ, hγs, ?_⟩
           rw [ha]; exact hwa
         isplitr
         · ipureintro; exact ha
@@ -594,7 +595,8 @@ half at `.raft` (`s0SW' … n.γs`, what the custody's `run` holds). -/
 theorem compLend (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
     (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF) (Cc : Perennial.EtcdGrove.Robust.CoupleCtx)
     (KBn KBs : IProp etcdDistGF) (γtm γtw : GName) (γr : SrvRaft) (x : CrashNames) (h : WalH etcdDistGF)
-    (sd : w64 → IProp etcdDistGF) (hγ : γr.cl = C.γ.cl) (hwa : walA L n.a) (hh : h.toWalA = n.a) :
+    (sd : w64 → IProp etcdDistGF) (hγ : γr.cl = C.γ.cl) (hwa : walA L n.a) (hh : h.toWalA = n.a)
+    (hγs : γr.snapLoc id = C.γ.snapLoc id) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
     ⊢ s0SrvK C id walA L N n -∗
       memberInvR (compX C id N.c n.g n.γrl) Cc KBn KBs N.γwf N.c.γf γtm n.γnm n.γhw n.γds -∗
@@ -606,21 +608,22 @@ theorem compLend (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF → W
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   iintro #Hsl #Hmi #Hws Hph
   ihave #Hrd := compLendRead C id walA L N n Cc KBn KBs γtm γtw γr x h hγ hh $$ Hsl Hmi Hws
-  ihave Hgv := compLendGive C id walA L N n Cc KBn KBs γtm γtw γr x h sd hγ hwa hh $$ Hsl Hmi Hws
+  ihave Hgv := compLendGive C id walA L N n Cc KBn KBs γtm γtw γr x h sd hγ hwa hh hγs $$ Hsl Hmi Hws
   iapply rnFreshLendK_of γr id h x sd (s0PhL L n x h) _ $$ Hrd Hgv Hph
 
 /-- **`compLend` as `newRaftNode`'s WAL row** (`rnBootWal … (some (compRNLend …)) .fresh`). -/
 theorem compLend_bootWal (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
     (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF) (Cc : Perennial.EtcdGrove.Robust.CoupleCtx)
     (KBn KBs : IProp etcdDistGF) (γtm γtw : GName) (γr : SrvRaft) (x : CrashNames) (h : WalH etcdDistGF)
-    (sd : w64 → IProp etcdDistGF) (hγ : γr.cl = C.γ.cl) (hwa : walA L n.a) (hh : h.toWalA = n.a) :
+    (sd : w64 → IProp etcdDistGF) (hγ : γr.cl = C.γ.cl) (hwa : walA L n.a) (hh : h.toWalA = n.a)
+    (hγs : γr.snapLoc id = C.γ.snapLoc id) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
     ⊢ s0SrvK C id walA L N n -∗
       memberInvR (compX C id N.c n.g n.γrl) Cc KBn KBs N.γwf N.c.γf γtm n.γnm n.γhw n.γds -∗
       walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(walRepR n.a n.γk n.γhw n.γhw2 n.γnm n.γds w ∗
           compWalLife N.γwf n.γbn n.γpn n.g.γwt w)) (token (GF := etcdDistGF) γtw) -∗
       s0PhL L n x h -∗ rnBootWal γr id h sd (some (compRNLend C id walA L n x h)) .fresh :=
-  compLend C id walA L N n Cc KBn KBs γtm γtw γr x h sd hγ hwa hh
+  compLend C id walA L N n Cc KBn KBs γtm γtw γr x h sd hγ hwa hh hγs
 
 /-! ## P7's providers at a first start (#92 7607355847) -/
 
