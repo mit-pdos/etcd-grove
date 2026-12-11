@@ -529,13 +529,27 @@ def dataCodeFSU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : Data
     dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗
     (snapDirPre (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm) ∨ snapDirInvH (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm)))
 
+/-- (E1, the data helper's decision 2026-12-11) **The open backend's names `Finalize`'s stage records**: the open
+token's names (`bOpen γ q` reads only `γ.opn`, `γ.cls`), so that `backendU`'s `Close` pieces and `finU`'s rows, split by
+`Finalize`, name the same open token (`dataU.serverRows.law` joins them in `newPostKM … bootLeft`). -/
+def bOpenNames (γ : backend.BNames) : GName × GName := (γ.opn, γ.cls)
+
+theorem bOpen_of_names (γ γ' : backend.BNames) (q : Qp)
+    (h : bOpenNames γ = bOpenNames γ') : backend.bOpen (GF := GF) γ q ⊣⊢ backend.bOpen γ' q := by
+  unfold bOpenNames at h
+  simp only [Prod.mk.injEq] at h
+  unfold backend.bOpen
+  rw [h.1, h.2]
+  exact .rfl
+
 /-- **Code's side before the backend's open** (`Robust.dataCodeF` without the abstract state's half): the row state's and
 the claims' halves (served to both `TouchDirAll`s and `bootstrapSnapshot` in turn, `DataTouchM`'s lends), or the spine
 arm, with `Finalize`'s stage whole (unset) and the commit invariant's crashed-side token `g.γct` (the open's mode
 `mfU g` names it; the open puts it in the `moved` body's `dataBkOpen`). -/
 def dataCodePreU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) : IProp GF :=
   iprop(((∃ x : Ino × DirCl × DataSub × backend.Data, dataCodeFxU c img g x) ∨ dataCodeFSU c img g) ∗
-    ghostVar g.γfin 1 false ∗ token g.γct ∗ monoNatAuthOwn g.γrm (1 : Qp).half 0)
+    ghostVar g.γfin 1 ((false, none) : Bool × Option (GName × GName)) ∗ token g.γct ∗
+    monoNatAuthOwn g.γrm (1 : Qp).half 0)
 
 /-- **Code's side after the backend's open** (C: `bootstrapBackend` returns `isDataStoreO` beside `backendU`, which
 holds the open's pieces and the stage's other half): the backend file's one-shot shot at the open's inode and code's
@@ -544,7 +558,8 @@ decision 2026-12-11) the snapshot directory's open handle, code's copy of `dataS
 which the registry's `snapHandleU` lacks), for `dataU.serverRows.law`. Code's half of the removal counter moved into
 the open backend's rows (`backendRowsU`, A) at the open. -/
 def dataCodePostU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) : IProp GF :=
-  iprop(∃ (i0 : Ino) (b : Bool), dghostVar g.γk DFrac.discard (some i0) ∗ ghostVar g.γfin (1 : Qp).half b ∗
+  iprop(∃ (i0 : Ino) (b : Bool) (o : Option (GName × GName)), dghostVar g.γk DFrac.discard (some i0) ∗
+    ghostVar g.γfin (1 : Qp).half (b, o) ∗
     snapDirInvH (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm))
 
 /-- **The store's invariant and handles at `g`** (persistent; `Robust.isDataStore` at the crashed-side token
@@ -569,7 +584,8 @@ directory (`TouchDirAll(cfg.MemberDir())` returned, `bootstrap.go:67`), or the s
 def dataCodePreUM (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) : IProp GF :=
   iprop(((∃ x : Ino × DirCl × DataSub × backend.Data,
       ⌜∃ jm cm ss, x.2.2.1 = some (jm, cm, ss)⌝ ∗ dataCodeFxU c img g x) ∨ dataCodeFSU c img g) ∗
-    ghostVar g.γfin 1 false ∗ token g.γct ∗ monoNatAuthOwn g.γrm (1 : Qp).half 0)
+    ghostVar g.γfin 1 ((false, none) : Bool × Option (GName × GName)) ∗ token g.γct ∗
+    monoNatAuthOwn g.γrm (1 : Qp).half 0)
 
 /-- **`isDataStoreUM`** (`DataUI`, F-D4-6): the store at `γd` before the backend's open, with `member` made
 (`touchMember`'s success; `bootstrapSnapshot`'s pre). -/
@@ -758,6 +774,7 @@ def backendRowsU (p : BackendPU GF) (Lk : TLink GF) (Ir : backend.BNames → IPr
         (bootQoS bk.beExist' Qo0 Qs0) i0 (mfU g) ∗
         ∃ J : Ino, backend.bPathQ d.γB.db (config.backendPathOf p.cfg.DataDir') srvRowShare J)) ∗
     monoNatAuthOwn g.γrm (1 : Qp).half 0 ∗ dataHalfKA p.cfg.DataDir' ∗
+    ghostVar g.γfin ((1 : Qp).half.half) (fin, some (bOpenNames γB)) ∗
     (if fin then
       iprop(bootNewPostIn d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
         (fun γB => batchLockInv γA (metaTMR p.cl γA.ph γB d.P (Ir γB))) (bootLeftW p.N) d.be
@@ -786,7 +803,8 @@ def backendU (c : DataNU) (img : w64 → backend.Data → IProp GF) (p : Backend
     (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (fin : Bool) : IProp GF :=
   iprop(∃ (g : DataGU) (J i0 : Ino) (γB : BNames) (be : Loc), ⌜gnAt g γd⌝ ∗ dataStoreInvU c img g γd ∗
     dataView g.toG (.moved, J, i0) ∗ dghostVar g.γk DFrac.discard (some i0) ∗ bkCloseU bkl γB ∗
-    ghostVar g.γfin (1 : Qp).half fin ∗ (if fin then iprop(emp) else backendRowsU p Lk Ir g bkl i0 γB be false))
+    ghostVar g.γfin ((1 : Qp).half.half) (fin, some (bOpenNames γB)) ∗
+    (if fin then iprop(emp) else backendRowsU p Lk Ir g bkl i0 γB be false))
 
 /-- **The `Close` pieces without the open token** (`bkCloseU` but `bOpen`): what the handover keeps of the record and
 the backend's persistent handles once the server holds the open token (G2's `serverRows` lends it into `Hnew`). -/
@@ -803,7 +821,8 @@ at `moved`, the backend file's one-shot shot, `Finalize`'s stage set, and the re
 def backendHoU (c : DataNU) (img : w64 → backend.Data → IProp GF) (γd : GName) (bkl : Loc)
     (Lk : TLink GF) (Ir : backend.BNames → IProp GF) : IProp GF :=
   iprop(∃ (g : DataGU) (J i0 : Ino) (γB : BNames), ⌜gnAt g γd⌝ ∗ dataStoreInvU c img g γd ∗
-    dataView g.toG (.moved, J, i0) ∗ dghostVar g.γk DFrac.discard (some i0) ∗ ghostVar g.γfin (1 : Qp).half true ∗
+    dataView g.toG (.moved, J, i0) ∗ dghostVar g.γk DFrac.discard (some i0) ∗
+    ghostVar g.γfin (1 : Qp).half (true, some (bOpenNames γB)) ∗
     bkHandleHoU bkl γB)
 
 /-- **`finU`** (`DataUI`): what `Finalize` (`bootstrap.go:584-599`) leaves of the open backend at the real backend `be`:
