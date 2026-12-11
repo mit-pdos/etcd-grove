@@ -199,17 +199,6 @@ theorem dataWinH_mkdirS (jd jm J : Ino) (cd : DirCl) (h h2 hJ : NamesH) (n x s :
 
 /-! ### A lent probe step on the snapshot directory's claim (the window's `js`, `touchOk`) -/
 
-/-- ((b′)) `dataMkDur` does not read the snapshot directory's claim history but through the keep condition: a history
-with more entries keeps it. -/
-theorem dataMkDur_js {jd jm js : Ino} {cd cm : DirCl} {hs hs' : NamesH} {n : Nat}
-    (hsub : ∀ y ∈ hs.ents, y ∈ hs'.ents)
-    (H : dataMkDur jd cd (some (jm, cm, some (js, hs))) n) :
-    dataMkDur jd cd (some (jm, cm, some (js, hs'))) n := by
-  intro K hK jm0 cm0 js0 hs0 he
-  simp only [Option.some.injEq, Prod.mk.injEq] at he
-  obtain ⟨rfl, rfl, rfl, rfl⟩ := he
-  exact H K (hK_js hsub hK) jm cm js hs rfl
-
 /-- A probe step on `js`'s claim changes no name but `.touch`, leaves no directory there, and keeps the entries. -/
 theorem jsStep_val {js : Ino} {hs hs' : NamesH} (hok : touchOk js hs hs') :
     (∀ K b, b ≠ go!".touch" → hs'.valAfter js K b = hs.valAfter js K b) ∧
@@ -241,6 +230,17 @@ theorem hK_js {jm js : Ino} {cd cm : DirCl} {hs hs' : NamesH} {n : Nat} {K : Nat
   · exact hK c (by simp only [dataHs, List.mem_append]; exact .inl (.inl hc)) y e E hy hyn
   · exact hK c (by simp only [dataHs, List.mem_append]; exact .inl (.inr hc)) y e E hy hyn
   · subst hc; exact hK hs' (by simp [dataHs]) y e E (hsub _ hy) hyn
+
+/-- ((b′)) `dataMkDur` does not read the snapshot directory's claim history but through the keep condition: a history
+with more entries keeps it. -/
+theorem dataMkDur_js {jd jm js : Ino} {cd cm : DirCl} {hs hs' : NamesH} {n : Nat}
+    (hsub : ∀ y ∈ hs.ents, y ∈ hs'.ents)
+    (H : dataMkDur jd cd (some (jm, cm, some (js, hs))) n) :
+    dataMkDur jd cd (some (jm, cm, some (js, hs'))) n := by
+  intro K hK jm0 cm0 js0 hs0 he
+  simp only [Option.some.injEq, Prod.mk.injEq] at he
+  obtain ⟨rfl, rfl, rfl, rfl⟩ := he
+  exact H K (hK_js hsub hK) jm cm js hs rfl
 
 theorem dataLeftHA_js {jd jm js : Ino} {cd cm : DirCl} {hs hs' : NamesH} {n : Nat} {blank : Bool}
     (hV1 : ∀ K b, b ≠ go!".touch" → hs'.valAfter js K b = hs.valAfter js K b)
