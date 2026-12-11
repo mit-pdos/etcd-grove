@@ -386,7 +386,7 @@ abbrev recoverSnapshot.specAtM (nt : Bool)
           (R1 K1 : IProp GF) (c1R : Qp) (s1R : Option Qp) (FR : Fs.Ino → IProp GF), ⌜π1.m0.1 = p.1 ∧ fracRest c1R s1R⌝ ∗
           ((if beExist then metaSlot γo Po bo else iprop(True)) -∗
             recSnapPreM cfg bo hk md γo P0 W0 Pk0 X Y t cl γA π1 Pn D1 W1 γd1 R1 CP rt K1 c1R s1R FR c2 s2 (bmR p D1) (QcR p)
-              (QoR p) (QrR p D1) (fun _ => iprop(True)) (Tie md.Index'))) ∗
+              (QoR p) (QrR p D1) (fun _ => iprop(True)) (fun _ _ => iprop(True)) (Tie md.Index'))) ∗
       -- (T+B1) the caller's tie law: at the old backend's stopped view of any data `D0`, the apply thread's state
       -- lent, when the snapshot index `j` is above the opened index (the recovery branch's comparison)
       □ (∀ (j : w64) (D0 : Data), ⌜uint.Z γA.m0.1 < uint.Z j⌝ -∗
