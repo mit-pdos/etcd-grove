@@ -844,10 +844,7 @@ theorem dataMkLendS (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (jd :
       ihave Hsr := (DirCl.own_splitT jm _ go!"snap" h h2).2 $$ [Hm He]
       · iframe Hm He
       ihave Hsr := (dataSubRowF_none jm (DirCl.split go!"snap" h h2)).2 $$ Hsr
-      have hsm : DataSub.snapMade
-      (some (jm, DirCl.split go!"snap" hm' h2, some (js, hs.restrict js (.only [go!"db"])))) = true := rfl
-  rw [hsm]
-  ihave Hbody := Hback $$ %false %cd %(some (jm, DirCl.split go!"snap" h h2, none)) %n %hp0 Hcdb Hsr Hcn Hdr2
+      ihave Hbody := Hback $$ %false %cd %(some (jm, DirCl.split go!"snap" h h2, none)) %n %hp0 Hcdb Hsr Hcn Hdr2
         Hdbf Hsnaps
       imod Hcl $$ Hbody with -
       imodintro
@@ -861,10 +858,7 @@ theorem dataMkLendS (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (jd :
         ihave Hsr := (DirCl.own_splitT jm _ go!"snap" h h2).2 $$ [Ho He]
         · iframe Ho He
         ihave Hsr := (dataSubRowF_none jm (DirCl.split go!"snap" h h2)).2 $$ Hsr
-        have hsm : DataSub.snapMade
-      (some (jm, DirCl.split go!"snap" hm' h2, some (js, hs.restrict js (.only [go!"db"])))) = true := rfl
-  rw [hsm]
-  ihave Hbody := Hback $$ %false %cd %(some (jm, DirCl.split go!"snap" h h2, none)) %n %hp0 Hcdb Hsr Hcn
+        ihave Hbody := Hback $$ %false %cd %(some (jm, DirCl.split go!"snap" h h2, none)) %n %hp0 Hcdb Hsr Hcn
           Hdr2 Hdbf Hsnaps
         imod Hcl $$ Hbody with -
         imodintro
@@ -1245,9 +1239,9 @@ theorem dataReturnS [FsNoErrAll] (c : DataN) (cl : DataCl GF) (g : DataG) (γt :
       (false = true → dataWinH jd cd
         (some (jm, DirCl.split go!"snap" hm' h2, some (js, hs.restrict js (.only [go!"db"])))) n) :=
     ⟨dataGoneTie_ret hcd hcm hwdb hgone, dataLeftHA_ret hcd hcm hwdb hL, dataMsTie_hs hmt, fun h => by cases h⟩
-  have hsm : DataSub.snapMade
-      (some (jm, DirCl.split go!"snap" hm' h2, some (js, hs.restrict js (.only [go!"db"])))) = true := rfl
-  rw [hsm]
+  have hsm : true = DataSub.snapMade
+      (some (jm, DirCl.split go!"snap" hm' h2, some (js, hs.restrict js (.only [go!"db"])))) := rfl
+  ihave Hsnaps := dataSnapsW_eq c g false hsm $$ Hsnaps
   ihave Hbody := Hback $$ %false %cd
     %(some (jm, DirCl.split go!"snap" hm' h2, some (js, hs.restrict js (.only [go!"db"]))))
     %n %hp' Hcdb Hsr Hlb Hdr2 Hdbf Hsnaps
