@@ -31667,3 +31667,46 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   - 16 axiom rows move, all through `cmtBodyK`, `recTok`, `recTokD` and `recTokF` (`recClosed` → `recClosedAt`). They are a subset of the 27 E approved as SAME (#92 7599191778); the other 11 axioms have since left lean.
   - No axiom, `sorry` or opaque added. `RecTokL2` is the evidence; its `import-all` allow line is approved, and it is to be deleted when `recTokD` next changes.
 - **Decision:** E #92 7594156605 (form), 7599191778 (rows, allow line).
+
+## 2026-12-10 — `KV.Rev`/`KV.FirstRev` over `revRd γ rt` (the `Rev` right), for a graceful stop with the auto-compactor running (branch `robust-m6/2026-12-09`; coordinator-E #84 7554226631 route (a); approved, coordinator-E, #84 7580308647's reply 7580368226)
+
+- **Spec:** `KV.Rev.contract`, `KV.FirstRev.contract`, `New.spec`, `NewStore.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/mvcc/Api.lean`),
+  new `mvccRevN`, `mvccRevTok`, `mvccRevLent`, `revRd`, laws `mvccRevTok_of`, `mvccRevTok_persistent`, `mvccRevLent_excl`
+  (SpecPlan `Api.lean:120-240, 340-360, 660-750`); `EtcdServer.Compact.spec`; the server's `srvCompactR`,
+  `srvStop.censusPart`/`census_readers`, `srvStop.scope`, `srvStopReq_intro`.
+- **Defect:** `KV.Rev.contract` takes a reader token (`mvccReaders γ 1`), which stands for a storage reader and is
+  what the stop's census needs back for `mvccClosed_rest.law`. The compactor holds one for life (`srvCompactR`),
+  so a graceful stop is proved only at `AutoCompactionRetention = 0` (`srvStop.scope`). Go's compactor outlives
+  `Cleanup` (`backend.Close` before `compactor.Stop`, which does not wait) and calls only `Rev()` and a non-physical
+  `Compact` (tail `Rev()`), which take `s.mu`, `s.revMu` and `readTx.mu` and read no storage.
+- **Evidence:** `nonissues/etcd-compactor-stopped-after-backend-close.md` (298/300 rounds in flight across Cleanup, no
+  panic); `kv_view.go:32-36`, `kvstore_txn.go:46-64`, `read_tx.go:130-131`; the census `StopApi.lean:169`.
+- **Change (before → after):** the contracts take `revRd γ rt` for every `rt` (`rt = false`: the old text); a store
+  gives `mvccRevLent γ false`, lent once as the persistent `mvccRevTok γ` under `ThreadBoundLe GF mvccRevN`. Realized
+  by a level-1 thread pool of the store's spare `s.mu`/`s.revMu` slots and a level-0 loan from the current backend's
+  `rdPool` (made a level-0 pool), with lock-only `readTx.RLock`/`RUnlock` specs; no constant moves.
+  **Deviations from SpecPlan:** `mvccClosed_rest.law` unchanged (main's `storageRest` is open shares only; the pool
+  holds none); no carved `kbBareSlot`s and no Restore swap: carving `mvccRevN` from mvcc's stock leaves the server
+  138 tokens short (`srvRevokePoolN + 2` = 268,435,457 > 268,435,319).
+  The server: `srvCompactR` holds `mvccRevTok`; the census keeps the compactor's token at any retention;
+  `srvStop.scope := ⌜ρ.rd.kv.au = false⌝`; `EtcdServer.Compact.spec` over `revRd E.γ rt`.
+- **Decision:** approved, coordinator-E, 7580308647's reply (#84 7580368226): (1) route (a) with pool option (ii) and `rdPool` at level 0; (2) the two SpecPlan departures (`mvccClosed_rest.law` unchanged; no carved slots, no Restore swap); (3) the moved tcb rows classified per row after the build, the claim-more rows to Frans through 03 before queueing.
+
+## 2026-12-10 — M6b-1 step 4: NewServerR/NewServerRAt take `v3compactor.bootCfg` (branch `robust-m6s4/2026-12-10`; approved, coordinator-E #84 7589908319)
+
+- **Spec:** `NewServer.specR` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/NewServerR.lean`) and its realization's statement
+  `NewServer.specRAt` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/NewServerRAt.lean`).
+- **Defect:** the graceful restart took `cfg.AutoCompactionRetention' = W64 0` (the `cmp` removal's Stage A: the restart
+  covered only a server with the auto-compactor off), while the first start (`NewServer.specG`) takes the compactor's slot
+  `v3compactor.bootCfg`. Since M6b-1 step 3 the stop takes its census at any retention, so the restriction was the restart's
+  alone.
+- **Evidence:** `NewServerR.lean`'s `num != 0` arm, dead until now, is proved as the first start's (`v3compactor.bootCfg_build`,
+  `v3compactor.New` in revision or periodic mode, the compactor's calls holding `srvCompactR` with the persistent `mvccRevTok`
+  lent after `mvcc.New`); the post is unchanged.
+- **Change (before → after):** `cfg.AutoCompactionRetention' = W64 0 →` → `v3compactor.bootCfg cfg.AutoCompactionMode'
+  cfg.AutoCompactionRetention' ρ.rd.kv.cret →` (strictly weaker premise: `v3compactor.bootCfg_off`); the docstring's scope "at
+  any compaction retention". The proofs take `mvccRevTok_of`/`mvccRevTok_persistent` and `EtcdServer.Compact.spec` as callees.
+  Callers discharge it from their retention-0 fact with `v3compactor.bootCfg_off` (`etcdstart/newServerMode`,
+  `NewServer.wp_proof_stopped`, which keeps `MemberDir.bootContract`'s `retention = 0` tie). Not changed: `NewServerCrash.spec`,
+  `MemberDir.bootContract`, `srvModeOk`, `srvMemberDir`.
+- **Decision:** approved, coordinator-E #84 7589908319.

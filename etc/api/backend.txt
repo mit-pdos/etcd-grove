@@ -51,6 +51,8 @@ importable Proof.go_etcd_io.etcd.server.v3.storage.backend.RenStep
 importable Proof.go_etcd_io.etcd.server.v3.storage.backend.IdleRead
 importable Proof.go_etcd_io.etcd.server.v3.storage.backend.RdPool
 importable Proof.go_etcd_io.etcd.server.v3.storage.backend.RdPoolM
+# (M6b-1, 2026-12-10) the lock-only read-lock's held state (`rtBare`), which `readTx.RLock.specBare` names
+importable Proof.go_etcd_io.etcd.server.v3.storage.backend.RtBare
 importable Proof.go_etcd_io.etcd.server.v3.storage.backend.ReadLemmas
 importable Proof.go_etcd_io.etcd.server.v3.storage.backend.UnlockBare
 importable Proof.go_etcd_io.etcd.server.v3.storage.backend.VerifyBackendConsistency
