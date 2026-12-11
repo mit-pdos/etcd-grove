@@ -152,6 +152,8 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 
 /-- **`NewServer(cfg)` at a lent restart** (`NewServer.wp_proofRLent`'s statement; see the file header). -/
 abbrev NewServer.specRLent : Prop :=
@@ -190,8 +192,12 @@ abbrev NewServer.specRLent : Prop :=
   lease.bootCfg (GF := GF) ρ.rd.kv.lm m false →
   bootCfgOk cfg → cfg.ForceNewCluster' = false → cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' →
   N + 7 + bootWB ≤ backend.wbInit →
-  -- (P-NSR) the snapshot install's ticket monotone in the applied index (`srvSnapOwnL_mono`, the lent `Start`'s)
-  SrvLent.TkMono K.lent →
+  -- (#92 P-HSC 8) the kit's store is the member's (`SrvLentAt`'s rows but the ticket, and the client's certificate law at
+  -- the apply protocol's lock): what makes the post's mode `K.lentAt srv γrn.commit0` the member's (`SrvLent.Mem`)
+  γ.snapLoc id = some K.S.c.γd →
+  (∀ (j : w64) (Dj : backend.Data), K.S.cl.imgC j Dj = srvImageM γ j Dj) →
+  (∀ (D' : backend.Data) (m' : MetaCI), metaIs D' m' → K.S.cl.idx D' = uint.nat m'.1) →
+  srvLentIC.law K.S γ.cl →
   letI : MemStorReg GF := ⟨γ.reg⟩
   {{ "Hlslot" ∷ (ghostMapAuth γl (1 : Qp).half (∅ : GMap Bool lease.LessorGV) ∗ lease.lessorSlot γl) ∗
       "Hγa" ∷ srvAuthNamesFresh γa ∗
@@ -240,7 +246,8 @@ abbrev NewServer.specRLent : Prop :=
           srvServeStock srv E ∗
           srvWatchBuilt srv E ∗
           -- the built part at the lent start mode, the loop's WAL share in keep mode (the stop's token is the lender's)
-          srvBuiltRCL (some K.lent) (.on γa) srv γA ci TM E ρ ρ.rd
+          -- (#92 P-HSC 8) at the kit's store's canonical mode at the server and raft's restart commit
+          srvBuiltRCL (some (K.lentAt srv γrn.commit0)) (.on γa) srv γA ci TM E ρ ρ.rd
             (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') id (srvTrKey γn γk)
               (srvTrStopK γk))
             γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') N (rnWalTokLK γrn (srvRAddr srv)) ∗
