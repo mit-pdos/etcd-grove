@@ -91,6 +91,11 @@ structure WalUI [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] (GF
 * `backendU γd bk Lk Ir`: the open backend's record `bk` (`isBackend` in crash mode at the payload `bootStage`), after
   `bootstrapBackend`, at the link `Lk` and row `Ir` its open allocated the consistent index's and the commit
   invariants at (batch 3 item 8, G2's F-Lk: G2's `serverRows` must say at which link/row the backend's rows are);
+* `backendHoU γd bk Lk Ir`: the open backend's handover part (data helper's D3 finding, lead 2026-12-11; the WAL's
+  `walHandleHoU` precedent): G2's `dataU.serverRows.law` consumes `backendU` and returns this, handing the backend's
+  open token `bOpen γB 1` to `NewServer`'s core (its reader pool, its error paths' `Close`, the built rows); it keeps
+  the store's view and crash pieces, not `bOpen`, and `ImgR.dataHandover.spec` takes it at `Start`. `backendClose` and
+  `Finalize` stay on `backendU` (which holds `bOpen`): they run before `NewServer`'s core, as in Go;
 * `snapU γd ss`: the snapshotter `ss` over the member's `snap` directory, after `bootstrapSnapshot`;
 * `finU γd bk be Lk Ir`: what `Finalize` (`bootstrap.go:584-599`) leaves of the open backend `bk` at its real backend `be`:
   the membership buckets it created (`members`, `members_removed`, `cluster`; `MustCreateBackendBuckets`,
@@ -105,6 +110,7 @@ structure DataUI [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] (G
   isDataStoreO : GName → IProp GF
   dataInvU : GName → IProp GF
   backendU : GName → Loc → TLink GF → (backend.BNames → IProp GF) → IProp GF
+  backendHoU : GName → Loc → TLink GF → (backend.BNames → IProp GF) → IProp GF
   snapU : GName → Loc → IProp GF
   finU : GName → Loc → Loc → TLink GF → (backend.BNames → IProp GF) → IProp GF
   openCertU : GName → IProp GF
@@ -218,7 +224,11 @@ in crash mode at the payload `bootStage`. Its premise `openCertU γd` is the ope
 given by `bootCert.law`, not by the store.
 The link `Lk` and row `Ir` the consistent index's invariant and the commit invariant are allocated at
 (`consInv … Lk`, `batchLockInv`'s `metaTMR … (Ir γB)`) are the caller's, chosen before the open (lead, 2026-12-11).
-The defrag threshold is 0 (deployment premise), so `maybeDefragBackend` does not run. No error (F3). The store's
+The defrag threshold is 0 (deployment premise), so `maybeDefragBackend` does not run. Error arm (lead, 2026-12-11,
+data D3 finding, option (b)): at an existing backend the layer-1 spec has `err ≠ nil` from `schema.Validate`, whose spec
+says nothing of its error (Go returns nil at a boot-stage meta, `schema.go:35-43`, `:95-109`: an over-approximation,
+not strengthened since `storageVersion`'s writer is behind `monitorStorageVersion`'s axiom); `bootstrap` returns it
+(`bootstrap.go:78-80`), so the walk exits; nothing comes back. Otherwise no error (F3). The store's
 handle comes back as the opened store's `isDataStoreO` (F4, 2026-12-11; batch 3 item 5: the handover at `Start`,
 `ImgR.dataHandover.spec`, takes it with `backendU`). -/
 abbrev dataU.bootstrapBackend.spec (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
@@ -229,7 +239,8 @@ abbrev dataU.bootstrapBackend.spec (D : DataUI GF) (cfg : go_etcd_io.etcd.server
         (fun d _ => dataAbsU (GF := GF) γd (1 : Qp).half (openStep d)) Q D.M }}
     (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #false))
   {{ (bk : Loc) (err : GoInterface), RET (PairV #bk #err);
-      ⌜err = GoInterface.nil⌝ ∗ D.isDataStoreO γd ∗ D.backendU γd bk Lk Ir ∗ ∃ d, Q d () }}
+      (⌜err = GoInterface.nil⌝ ∗ D.isDataStoreO γd ∗ D.backendU γd bk Lk Ir ∗ ∃ d, Q d ()) ∨
+      ⌜err ≠ GoInterface.nil⌝ }}
 
 /-- **`bootstrapSnapshot(cfg)`** (I-S; `bootstrap.go:69`, after the two `TouchDirAll`s, `:62-68`, which change no
 abstract state): the snapshotter over the member's `snap` directory; no abstract change (M1: no `.snap.db` is
