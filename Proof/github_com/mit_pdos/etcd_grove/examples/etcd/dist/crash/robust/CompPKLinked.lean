@@ -153,7 +153,8 @@ theorem I_comp_lawsPK1 (Wc : WalA etcdDistGF → GName → GName → GName → G
     -- (#92 P10 swap T5) `Start` at every start mode (`I_comp_laws`' `hStart`): `I_comp_lawsPK2` passes
     -- `EtcdServer.wp_Start` at `none` and, until `wp_StartL` (`StartLentLinked.lean`), the TEMPORARY `hStartL_tmp`
     (hStart : ∀ (L : GooseLocalGS etcdDistGF) (lent : Option (SrvLent etcdDistGF)),
-      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; EtcdServer.Start.spec (GF := etcdDistGF) lent srvStopLeft) :
+      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; SrvLent.startOk lent →
+        EtcdServer.Start.spec (GF := etcdDistGF) lent srvStopLeft) :
     MemberDiskI.Laws
       (I_compD c d boot i
         (compPK (memberClD c d boot) cl (compWalAOf (memberCfgD d i).DataDir') (memberIdD d i) (memberCfgD d i).DataDir' rows Bt BtF srvK

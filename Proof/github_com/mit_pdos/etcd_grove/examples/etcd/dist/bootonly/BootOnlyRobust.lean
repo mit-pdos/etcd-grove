@@ -237,7 +237,7 @@ theorem member_bootonly_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
       -- the `NewServer` step: at the step, with `notCrashed`, open the generation slot; the booted arm is excluded by
       -- the run's token `γb`, the crashed arm by `notCrashed`; the unbooted arm's later stripped by a credit, then (2)
       -- `boot` at `⊤ \ memberRobustN`, the slot closed at its booted arm with the keep, then (4) `newServer`
-      ihave HNS : server.MainLogger.nsStepC (GF := etcdDistGF) (hG := hG) true (fun _ => True) Pm cv lg
+      ihave HNS : server.MainLogger.nsStepC (GF := etcdDistGF) (hG := hG) true (fun _ => True) (Pm ⟨fl, lctx, nh, gs, th, cr⟩) cv lg
           (d.members.map peerOf) (memberNet (hG := hG) c.net (dirD d) c.γ) (memberIdD d i) .none (c.view false) $$ [Hslot' Htkb Hlc4]
       · iunfold server.MainLogger.nsStepC
         iintro %cfg %cluster %M %pu %cu %fgp %Φ' Hpre HΦ'
