@@ -89,7 +89,7 @@ theorem walStoreR_openStep (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG 
   unfold walOpenPost
   iexists h, σ'
   iframe HS Hst' Hg Hp2 Hk HH Hkeep Hok
-  ipureintro; exact hh
+  ipureintro; exact ⟨hh.1, hh.2.1, hh.2.2.1, hh.2.2.2.1, hh.2.2.2.2.1⟩
 
 /-- The run's WAL keep depends only on the handle's area. -/
 theorem srvWalKeep_eq (h h' : WalH GF) (e : h.toWalA = h'.toWalA) : srvWalKeep h = srvWalKeep h' := by

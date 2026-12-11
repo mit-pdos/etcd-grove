@@ -494,10 +494,22 @@ def catchUpBkAt (D : backend.Data) (kb : mvcc.KBReal) (Wb Pk : IProp GF) (bk : G
 /-- (4(b) A3, run 12; P8 R8-1) **The first open's result at the share's names `γs`** (`lensA.PostWg` in the store's
 instance): `bootWalPostG`'s handle with its names. -/
 def catchUpPostWg (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF) (X : WalAbs → IProp GF)
-    (γw γk γhw γhw2 γnm γds : GName) (tok : IProp GF) (o : WalRPh) (σ : StorContents) (md : WalMeta) (w : Loc)
-    (γs : WalFs.WalShN) : IProp GF :=
+    (γw γk γhw γhw2 γnm γds : GName) (tok : IProp GF) (Qa : WalH GF → WalHist → IProp GF) (o : WalRPh)
+    (σ : StorContents) (md : WalMeta) (w : Loc) (γs : WalFs.WalShN) : IProp GF :=
   iprop(∃ h : WalH GF, ⌜h.toWalA = a ∧ h.γ = γs⌝ ∗ wal.restartOkL cfg o.ic.1 o.ic.2 w h σ o.Hs ∗
-    walRestartPostR a X γw γk γhw γhw2 γnm γds tok o md h)
+    walRestartPostR a X γw γk γhw γhw2 γnm γds tok Qa o md h)
+
+/-- (4(b), H1; #92 (C) route (ii)) **What catch-up's reopen leaves of the store** (`walOpenPost2H` with code's view
+`Qa` of the reopened history, held by `walHistLaws`' (reopen), and its synced mark in place of the history and the
+keep). -/
+def walOpenPost2 (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF) (X : WalAbs → IProp GF)
+    (γw γhw γhw2 : GName) (tok : IProp GF) (Qa : WalH GF → WalHist → IProp GF) (o : WalRPh) (md : WalMeta) (w : Loc) :
+    IProp GF :=
+  iprop(∃ (h : WalH GF) (σ : StorContents), (∃ h0 : WalH GF, walHdlS γhw h0 ∗ walHdlS γhw2 h) ∗
+    ⌜h.toWalA = a ∧ h.γ.inc = o.iw ∧ h.md = md ∧ md = walMetaEnc o.ic.1 o.ic.2 ∧ walRead o.Hs = some σ⌝ ∗
+    walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRep h w ∗ X w)) tok ∗
+    ghostVar γw (1 : Qp).half o.w ∗
+    Qa h (walRestartHist o.Hs) ∗ walHSyncedLb h (walRestartHist o.Hs).length ∗ wal.restartOkL cfg o.ic.1 o.ic.2 w h σ o.Hs)
 
 /-- (4(b) A3, run 12) **The WAL's result at catch-up's continuation point** (`lensA.PostWA` in the store's instance):
 not ahead or on the read's own path (`hsame`), the first open's result at `(σ, o.Hs)` with the caller's state and the
@@ -507,66 +519,76 @@ at the new history, the slot's quarter to settle it) or case (B)'s reopen (`walO
 new history). What A4's `hPostWA` reads. -/
 def catchUpPostWA (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF) (X : WalAbs → IProp GF)
     (γw γk γhw γhw2 γnm γds : GName) (tok : IProp GF) (o : WalRPh) (σ : StorContents) (md : WalMeta)
-    (cl : Cluster) (i t : w64) (D : backend.Data) (Qa : WalHist → IProp GF) (w : Loc) (σ' : StorContents)
+    (cl : Cluster) (i t : w64) (D : backend.Data) (Qa : WalH GF → WalHist → IProp GF) (w : Loc) (σ' : StorContents)
     (Hs' : WalHist) : IProp GF :=
   iprop((⌜σ' = σ ∧ Hs' = o.Hs⌝ ∗
-      bootWalPostG cfg a o.ic.1 o.ic.2 σ o.Hs (walRestartPostR a X γw γk γhw γhw2 γnm γds tok o md) w ∗
-      Qa (walRestartHist o.Hs) ∗ walHdlQ γhw2) ∨
+      bootWalPostG cfg a o.ic.1 o.ic.2 σ o.Hs (walRestartPostR a X γw γk γhw γhw2 γnm γds tok Qa o md) w) ∨
     (∃ (rt : w64) (cs : ConfStateM) (al : Bool),
       ⌜rt ≠ W64 0 ∧ v3ConfStateIs D cs ∧ (σ', Hs') = catchUpRes σ o.Hs i t rt cs al⌝ ∗ □ srvRtCert cl i rt ∗
-      Qa Hs' ∗
-      ((bootWalPostG cfg a o.ic.1 o.ic.2 σ' Hs' (walRestartPostRA a X γw γk γhw γhw2 γnm γds tok o Hs' md) w ∗
-          walHdlQ γhw2) ∨
+      (bootWalPostG cfg a o.ic.1 o.ic.2 σ' Hs' (walRestartPostRA a X γw γk γhw γhw2 γnm γds tok Qa o Hs' md) w ∨
         (∃ (c2 : StorContents) (H2 : List StorContents), ⌜c2 :: H2 = walReadsOf Hs'⌝ ∗
-          walOpenPost2 cfg a X γw γhw γhw2 tok (o.closedAt md Hs' c2 H2) md w))))
+          walOpenPost2 cfg a X γw γhw γhw2 tok Qa (o.closedAt md Hs' c2 H2) md w))))
 
 /-- (4(b) A3, run 12) `lensA.hγ` in the store's instance. -/
 theorem catchUpStore_hγ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF) (X : WalAbs → IProp GF)
-    (γw γk γhw γhw2 γnm γds : GName) (tok : IProp GF) (o : WalRPh) (σ : StorContents) (md : WalMeta) (w : Loc) :
-    bootWalPostG cfg a o.ic.1 o.ic.2 σ o.Hs (walRestartPostR a X γw γk γhw γhw2 γnm γds tok o md) w ⊢
-      ∃ γs, catchUpPostWg cfg a X γw γk γhw γhw2 γnm γds tok o σ md w γs := by
+    (γw γk γhw γhw2 γnm γds : GName) (tok : IProp GF) (Qa : WalH GF → WalHist → IProp GF) (o : WalRPh)
+    (σ : StorContents) (md : WalMeta) (w : Loc) :
+    bootWalPostG cfg a o.ic.1 o.ic.2 σ o.Hs (walRestartPostR a X γw γk γhw γhw2 γnm γds tok Qa o md) w ⊢
+      ∃ γs, catchUpPostWg cfg a X γw γk γhw γhw2 γnm γds tok Qa o σ md w γs := by
   unfold bootWalPostG catchUpPostWg
   iintro ⟨%h, %ha, Hok, HP⟩
   iexists h.γ, h
   iframe Hok HP
   ipureintro; exact ⟨ha, rfl⟩
 
-/-- (4(b) A3, run 12; R9-2) `lensA.hsame` in the store's instance, at `Kr := Qa (walRestartHist o.Hs) ∗ hook ∗
-walHdlQ γhw2 ∗ isPkgInit ∗ walAreaInv a` (run 14: the last two, persistent, for case (B)'s `reopenK`, whose WP of
-`openWALFromSnapshot` takes them; dropped here): the first disjunct of `catchUpPostWA`. -/
+/-- (4(b) A3, run 12; R9-2; #92 (C) route (ii)) `lensA.hsame` in the store's instance, at `Kr := walHistLaws … ∗
+isPkgInit ∗ walAreaInv a` (persistent; the last two for case (B)'s `reopenK`, whose WP of `openWALFromSnapshot` takes
+them; dropped here): the first disjunct of `catchUpPostWA`. -/
 theorem catchUpStore_hsame (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF)
     (X : WalAbs → IProp GF) (γw γk γhw γhw2 γnm γds : GName) (tok : IProp GF) (o : WalRPh) (σ : StorContents)
-    (md : WalMeta) (cl : Cluster) (i t : w64) (D : backend.Data) (Qa : WalHist → IProp GF) (w : Loc)
-    (γs : WalFs.WalShN) :
-    catchUpPostWg cfg a X γw γk γhw γhw2 γnm γds tok o σ md w γs ∗
-      iprop(Qa (walRestartHist o.Hs) ∗ catchUpHook cl σ i t D Qa ∗ walHdlQ γhw2 ∗
-        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ walAreaInv a) ⊢
+    (md : WalMeta) (cl : Cluster) (i t : w64) (D : backend.Data) (Kr : IProp GF)
+    (Qa : WalH GF → WalHist → IProp GF) (w : Loc) (γs : WalFs.WalShN) :
+    catchUpPostWg cfg a X γw γk γhw γhw2 γnm γds tok Qa o σ md w γs ∗ Kr ⊢
       catchUpPostWA cfg a X γw γk γhw γhw2 γnm γds tok o σ md cl i t D Qa w σ o.Hs := by
   unfold catchUpPostWg catchUpPostWA bootWalPostG
-  iintro ⟨⟨%h, %hh, Hok, HP⟩, HQ, -, Hq2, -, -⟩
+  iintro ⟨⟨%h, %hh, Hok, HP⟩, -⟩
   ileft
-  iframe HQ Hq2
   isplitr
   · ipureintro; exact ⟨rfl, rfl⟩
   iexists h
   iframe Hok HP
   ipureintro; exact hh.1
 
+/-- (#92 (C) route (ii)) **Code's witness at the restart's first open**: `walRW` with `Pl` (the pre-open stage and the
+history holder's laws, `walHistLaws`), which the handle step spends through (open). -/
+def walRWB (γw γk γhw γhw2 : GName) (Pl : IProp GF) (o : WalRPh) : IProp GF :=
+  iprop(walRW γw γk γhw γhw2 o ∗ Pl)
+
 /-- **The restart store's instance of `bootRestartG.lens`** at the undropped closed phase `o` (`o.w` a saved WAL,
 `o.dr = false`), its history's read `σ` with a positive commit (`0 < σ.commit`, the restart contract's
-`0 < bootLen ≤ σ.commit`) and `walReadFacts σ`. -/
+`0 < bootLen ≤ σ.commit`) and `walReadFacts σ`. (#92 (C) route (ii)) Code's witness `walRWB` carries the pre-open stage
+`Pc` and the history holder's laws; the handle step opens the slot (`Ns`, disjoint from the store's) around
+`walStoreR_handle` with (open), handing it the history, its keep and its synced mark. -/
 theorem bootRestartG.lens_storeR (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG := hG))
     [inj : go.BasicIntoValInj] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF)
     (X : WalAbs → IProp GF) [∀ w, Timeless (X w)] (hX : walDropStable X) (γw γk γhw γhw2 γnm γds : GName) (tok : IProp GF)
     [Timeless tok]
     (o : WalRPh) (σ : StorContents) (md : WalMeta) (c : StorContents) (H : List StorContents) (m : Nat)
     (ho : o.w = .made md (c :: H) m) (hdr : o.dr = false) (hσ : walRead o.Hs = some σ) (hc : 0 < σ.commit)
-    (hrf : walReadFacts σ) (hdir : a.dir = cfg.DedicatedWALDir') :
-    bootRestartG.lens (GF := GF) (hG := hG) walStoreN (walRWQ γw γk γhw γhw2) (walClosedRowsX a X) (fun _ => iprop(True))
+    (hrf : walReadFacts σ) (hdir : a.dir = cfg.DedicatedWALDir')
+    (Ns : Namespace) (cl : Cluster) (i t : w64) (D : backend.Data) (Pc : IProp GF) (Pshut : WalHist → IProp GF)
+    (Qa : WalH GF → WalHist → IProp GF) (hNs : (↑walStoreN : CoPset) ⊆ ⊤ \ ↑Ns) :
+    bootRestartG.lens (GF := GF) (hG := hG) walStoreN
+      (walRWB γw γk γhw γhw2 iprop(Pc ∗ walHistLaws Ns a γhw γhw2 o.Hs cl σ i t D Pc Pshut Qa))
+      (walClosedRowsX a X) (fun _ => iprop(True))
       iprop(walStore (L := hG.goose_localGS) walStoreN γw (fun w => iprop(walRepR a γk γhw γhw2 γnm γds w ∗ X w)) tok ∗
         walAreaInv a) a o.ic.1 o.ic.2 o.iw σ o.Hs o o.drop
-      (bootWalPostG cfg a o.ic.1 o.ic.2 σ o.Hs (walRestartPostR a X γw γk γhw γhw2 γnm γds tok o md)) where
-  hlent := by iintro ⟨#Hst, -⟩; iapply walStoreR_lentQ a X γw γk γhw γhw2 γnm γds tok $$ Hst
+      (bootWalPostG cfg a o.ic.1 o.ic.2 σ o.Hs (walRestartPostR a X γw γk γhw γhw2 γnm γds tok Qa o md)) where
+  hlent := by
+    iintro ⟨#Hst, -⟩
+    iapply ((walStoreR_lent a X γw γk γhw γhw2 γnm γds tok).trans
+      (srvFilesLent_frameW walStoreN (walRW γw γk γhw γhw2) (walClosedRowsX a X) (fun _ => iprop(True))
+        iprop(Pc ∗ walHistLaws Ns a γhw γhw2 o.Hs cl σ i t D Pc Pshut Qa))) $$ Hst
   hNk := walStoreN_sub_walAuMask
   hrowAt := walClosedRowsX_at a X o σ hσ hc
   hrow := walClosedRowsX_unlF a X o σ hdr hσ
@@ -577,19 +599,35 @@ theorem bootRestartG.lens_storeR (hStep : bootstrap.walHandleStepK.law (GF := GF
   hstep := by
     intro w qp
     letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-    iintro Hpre
-    imod walStoreR_openStep hStep cfg a X γw γk γhw γhw2 γnm γds tok o σ md c H m ho hσ hrf hdir w qp $$ Hpre
-      with ⟨Hnc, Hp, Hrest⟩
-    iunfold walOpenPost at Hp
-    icases Hp with ⟨%h, %σ', #HS, %hh, Hst, Hg, Hp2, Hpk, HH, Hkeep, Hok⟩
-    obtain ⟨ha, hinc, hmd, hmd', hσ'⟩ := hh
+    have ho' : o.drop.w = .made md (c :: (if walNeedsDrop o.Hs then H ++ (c :: H).getLast?.toList else H)) m := by
+      simp only [WalRPh.drop, ho, walAbsDrop]
+      split <;> simp
+    have hrf' : ∀ σ', walRead o.drop.Hs = some σ' → walReadFacts σ' := by
+      intro σ' h'
+      have : σ' = σ := Option.some.inj (h'.symm.trans hσ)
+      subst this; exact hrf
+    iintro ⟨⟨#Hst, #Hai⟩, Hw, Hnc, Hwf, Hpur, #Hsy, Hlen, #Hao, Hcp, Hpath, Hres⟩
+    iunfold walRWB at Hw
+    icases Hw with ⟨Hw, HPc, #HL⟩
+    ihave #HL2 := HL
+    iunfold walHistLaws at HL2
+    icases HL2 with ⟨#Hop, -⟩
+    imod Hop $$ HPc Hnc with ⟨Hnc, Hq, Hk⟩
+    imod walStoreR_handle hStep cfg a X γw γk γhw γhw2 γnm γds tok o.drop md c _ m w qp (⊤ \ ↑Ns) ho' rfl hNs hdir
+      hrf' $$ [Hw Hq Hnc Hwf Hpur Hlen Hcp Hpath Hres]
+      with ⟨Hnc, %h, %σ', #HS, %hh, Hst', Hg, Hp2, Hkk, HH, Hkeep, Hok, Hcp, Hpath, Hres⟩
+    · iframe Hst Hai Hw Hq Hnc Hwf Hpur Hsy Hlen Hao Hcp Hpath Hres
+    obtain ⟨ha, hinc, hmd, hmd', hσ', hok⟩ := hh
     have he : σ' = σ := Option.some.inj (hσ'.symm.trans hσ)
     subst he
+    ihave #Hsy2 : walHSyncedLb h (walRestartHist o.Hs).length $$ []
+    · subst ha; unfold walHSyncedLb; rw [hinc]; iexact Hsy
+    imod Hk $$ %h %(walRestartHist o.Hs) %⟨ha, walRead_restartHist, hok⟩ HS Hkeep HH Hsy2 with HQ
     imodintro
-    iframe Hnc Hrest
+    iframe Hnc Hcp Hpath Hres
     unfold bootWalPostG walRestartPostR
     iexists h
-    iframe Hok HS Hst Hg Hp2 Hpk HH Hkeep
+    iframe Hok HS Hst' Hg Hp2 Hkk HQ Hsy2
     ipureintro
     exact ⟨ha, hinc, hmd, hmd'⟩
 
