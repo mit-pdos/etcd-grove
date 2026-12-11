@@ -178,7 +178,11 @@ theorem s0Dec₁_infinite (c : Nat) : PredInfinite (fun γ : GName => s0Dec₁ �
 
 /-- (P7) **The phase's name, derived from the slot's token name `γs`**. Why derived: `compSWAlloc.law`'s writer
 `SW L γs` and the custody's slot `srvK N n` meet only at `γs` (`n.γs`), and `CompRN` has no field for it. -/
-def s0PhN (γs : GName) : GName := s0Dec₁ (s0Dec₁ (s0Dec₁ γs))
+def s0PhN (γs : GName) : GName := s0Dec₁ (s0Dec₁ (s0Dec₁ (s0Dec₁ γs)))
+
+/-- (#92 (C), E OK 7615988469 Q2) **Arm (ii)'s WAL stage's name** (`BrSt`), derived from `γs` beside the phase's (its
+own name, not riding in the phase). -/
+def s0BrN (γs : GName) : GName := s0Dec₂ (s0Dec₁ (s0Dec₁ (s0Dec₁ γs)))
 
 /-- (#92 D12/P12) **The arm mark's name**, derived from `γs` (beside the phase's). -/
 def s0ArmN (γs : GName) : GName := s0Dec₂ (s0Dec₁ (s0Dec₁ γs))
@@ -219,8 +223,9 @@ def s0Arm1 (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF → WalA et
 def s0Arm2At (C : MemberCl) (id : w64) (L : GooseLocalGS etcdDistGF) (n : CompRN etcdDistGF) (S : RaftState) :
     IProp etcdDistGF :=
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  iprop(∃ x : CrashNames, raftState C.γ.cl id S ∗ nodeCrashTok C.γ.cl id x ∗
-        compArmII C id n S ∗ ghostVar n.γrl (1 : Qp) false)
+  -- (#92 7616101108) the arm `x` marked; (#92 (C), E OK 7615988469) the WAL side at the slot's half of the stage `st`
+  iprop(∃ (x : CrashNames) (st : BrSt), s0ArmMark n.γs x ∗ raftState C.γ.cl id S ∗ nodeCrashTok C.γ.cl id x ∗
+        ghostVar (s0BrN n.γs) (1 : Qp).half st ∗ compArmIIAt C id n S st ∗ ghostVar n.γrl (1 : Qp) false)
 
 /-- **Arm (ii)** (`s0Arms`'s second disjunct). -/
 def s0Arm2 (C : MemberCl) (id : w64) (L : GooseLocalGS etcdDistGF) (n : CompRN etcdDistGF) : IProp etcdDistGF :=
@@ -280,7 +285,9 @@ It was the slot itself at some stores' names (`∃ N n, ⌜n.γs = γs⌝ ∗ s0
 def s0SW (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
     (L : GooseLocalGS etcdDistGF) (γs : GName) : IProp etcdDistGF :=
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  iprop((∃ S : RaftState, ghostVar (s0PhN γs) (1 : Qp).half (S0Ph.image S)) ∨
+  -- (#92 (C)) at a restart, code's half of arm (ii)'s WAL stage, closed (the restart contract opens it)
+  iprop((∃ S : RaftState, ghostVar (s0PhN γs) (1 : Qp).half (S0Ph.image S) ∗
+      ghostVar (s0BrN γs) (1 : Qp).half BrSt.closed) ∨
     ∃ x : CrashNames, ghostVar (s0PhN γs) (1 : Qp).half (S0Ph.fresh x) ∗ token (GF := etcdDistGF) (s0CrN γs) ∗
       -- (#92 D12/P12) the slot's arm mark at the phase's arm
       s0ArmMark γs x)
@@ -324,8 +331,9 @@ theorem s0Body_arms (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF �
       ileft; iexact Ha
     | image S =>
       unfold s0ArmAt s0Arm2At
-      icases Ha with ⟨⟨%x, Ha⟩, -⟩
-      iright; ileft; iexists S, x; iexact Ha
+      icases Ha with ⟨⟨%x, %st, -, HrS, Htk, -, Hw, Hrl⟩, -⟩
+      iright; ileft; iexists S, x; iframe HrS Htk Hrl
+      iapply compArmIIAt_arm $$ Hw
     | fresh x =>
       unfold s0ArmAt s0Arm3
       icases Ha with ⟨%h, Ha⟩
@@ -338,22 +346,24 @@ token at `s0CrN γs`. -/
 theorem s0_names_alloc (L : GooseLocalGS etcdDistGF) (ph : S0Ph) (x : CrashNames) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
     ⊢ |==> ∃ γs : GName, ghostVar (s0PhN γs) (1 : Qp) ph ∗ token (GF := etcdDistGF) (s0CrN γs) ∗
-      token (GF := etcdDistGF) γs ∗ s0ArmMark γs x := by
+      token (GF := etcdDistGF) γs ∗ s0ArmMark γs x ∗ ghostVar (s0BrN γs) (1 : Qp) BrSt.closed := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   imod ghostVar_alloc (GF := etcdDistGF) ph with ⟨%γph, Hph⟩
+  imod ghostVar_alloc (GF := etcdDistGF) BrSt.closed with ⟨%γbr, Hbr⟩
   imod token_alloc (GF := etcdDistGF) with ⟨%γc, Hc⟩
   imod dghostVar_alloc (GF := etcdDistGF) x.toList with ⟨%γa, Ha⟩
   imod dghostVar_persist γa (1 : Qp) x.toList $$ Ha with #Ha
-  imod token_alloc_strong (GF := etcdDistGF) (fun γ => s0Dec₁ γ = s0Enc (s0Enc γph γa) γc) (s0Dec₁_infinite _)
+  imod token_alloc_strong (GF := etcdDistGF) (fun γ => s0Dec₁ γ = s0Enc (s0Enc (s0Enc γph γbr) γa) γc) (s0Dec₁_infinite _)
     with ⟨%γs, %hγs, Hs⟩
   imodintro
   iexists γs
-  have h1 : s0PhN γs = γph := by unfold s0PhN; rw [hγs, s0Dec₁_enc, s0Dec₁_enc]
+  have h1 : s0PhN γs = γph := by unfold s0PhN; rw [hγs, s0Dec₁_enc, s0Dec₁_enc, s0Dec₁_enc]
+  have h4 : s0BrN γs = γbr := by unfold s0BrN; rw [hγs, s0Dec₁_enc, s0Dec₁_enc, s0Dec₂_enc]
   have h2 : s0CrN γs = γc := by unfold s0CrN; rw [hγs, s0Dec₂_enc]
   have h3 : s0ArmN γs = γa := by unfold s0ArmN; rw [hγs, s0Dec₁_enc, s0Dec₂_enc]
   unfold s0ArmMark
-  rw [h1, h2, h3]
-  iframe Hph Hc Hs Ha
+  rw [h1, h2, h3, h4]
+  iframe Hph Hc Hs Ha Hbr
 
 /-- **The slot's invariant allocated** from a credit and its content. -/
 theorem s0_inv_alloc (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
@@ -423,7 +433,7 @@ theorem s0_compSWAlloc (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF
   intro L N n x
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   iintro Htk Hub Hhq Hhq2 Hrl Hlc
-  imod s0_names_alloc L (S0Ph.fresh x) x with ⟨%γs, Hph, Hc, Hs, #Hm⟩
+  imod s0_names_alloc L (S0Ph.fresh x) x with ⟨%γs, Hph, Hc, Hs, #Hm, -⟩
   icases (ghostVar_split_half (GF := etcdDistGF) (s0PhN γs) (1 : Qp) (S0Ph.fresh x)).1 $$ Hph with ⟨Hp1, Hp2⟩
   imod s0_inv_alloc C id walA L N { n with γs := γs } (⊤ \ ↑memberRobustN) $$ Hlc [Htk Hub Hhq Hhq2 Hrl Hp1]
     with #Hinv
@@ -502,24 +512,25 @@ theorem s0_allocII (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF →
     (L : GooseLocalGS etcdDistGF) (N : CompN) (n : CompRN etcdDistGF) (S : RaftState) (x : CrashNames)
     (md : Perennial.EtcdGrove.Robust.WalMeta) (E : CoPset) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-    ⊢ £ 1 -∗ raftState C.γ.cl id S -∗ nodeCrashTok C.γ.cl id x -∗ compArmII C id n S -∗
+    ⊢ £ 1 -∗ raftState C.γ.cl id S -∗ nodeCrashTok C.γ.cl id x -∗ compArmIIAt C id n S BrSt.closed -∗
       ghostVar n.γrl (1 : Qp) false -∗ Perennial.EtcdGrove.Robust.walSaved N.γwf md ={E}=∗
       ∃ γs : GName, s0SrvK C id walA L N { n with γs := γs } ∗ token (GF := etcdDistGF) γs ∗
         s0SW C id walA L γs := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   iintro Hlc HrS Htk Hw Hrl Hsv
-  imod s0_names_alloc L (S0Ph.image S) x with ⟨%γs, Hph, Hc, Hs, -⟩
+  imod s0_names_alloc L (S0Ph.image S) x with ⟨%γs, Hph, Hc, Hs, #Hm, Hbr⟩
   icases (ghostVar_split_half (GF := etcdDistGF) (s0PhN γs) (1 : Qp) (S0Ph.image S)).1 $$ Hph with ⟨Hp1, Hp2⟩
-  imod s0_inv_alloc C id walA L N { n with γs := γs } E $$ Hlc [HrS Htk Hw Hrl Hsv Hp1 Hc] with #Hinv
+  icases (ghostVar_split_half (GF := etcdDistGF) (s0BrN γs) (1 : Qp) BrSt.closed).1 $$ Hbr with ⟨Hb1, Hb2⟩
+  imod s0_inv_alloc C id walA L N { n with γs := γs } E $$ Hlc [HrS Htk Hw Hrl Hsv Hp1 Hc Hb1] with #Hinv
   · unfold s0Body
     iright
     iframe Hc
     iexists S0Ph.image S
     iframe Hp1
     unfold s0ArmAt s0Arm2At
-    isplitl [HrS Htk Hw Hrl]
-    · iexists x
-      iframe HrS Htk Hrl
+    isplitl [HrS Htk Hw Hrl Hb1]
+    · iexists x, BrSt.closed
+      iframe Hm HrS Htk Hrl Hb1
       iExactEq Hw
       rfl
     · iexists md
@@ -530,7 +541,7 @@ theorem s0_allocII (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF →
   unfold s0SW
   ileft
   iexists S
-  iexact Hp2
+  iframe Hp2 Hb2
 
 /-- **The shape check** (E's S0a item): arm (ii) as the slot laws return it is exactly `compCrashPreRaft.law`'s
 input: raft's state, the arm's crash token at the crashed generation, and `compArmII`; (finding 9 (a)) beside the

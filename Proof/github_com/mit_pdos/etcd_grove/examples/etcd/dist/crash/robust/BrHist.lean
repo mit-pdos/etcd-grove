@@ -39,6 +39,24 @@ theorem brHN_disj_srvCluster : (↑brHN : CoPset) ## ↑srvClusterN := by
   intro p ⟨h1, h2⟩
   exact ndot_ne_disjoint nroot (by decide : "etcdBrHist" ≠ "raft_commit") p ⟨h1, srvClusterN_sub p h2⟩
 
+/-- (#92 (C), E OK 7615988469 Q2) **Arm (ii)'s WAL stage**, a ghost of its own (half in the slot's arm (ii), half with
+code): `.closed`, the WAL not opened yet (the boot's read history tied); `.opened γH`, open, its history in `brHInv`
+with code's view at `γH`; `.shut Hs`, catch-up's case (B) Close-to-reopen window (`bootstrap.go:812-817`) at the
+closed history `Hs`. The handle is not recorded (`WalH` is not countable; the store's `walHdlS` pins it). -/
+inductive BrSt | closed | opened (γH : GName) | shut (Hs : WalHist)
+
+instance BrSt.countable : Pos.Countable BrSt :=
+  .ofInjective (fun
+      | .closed => Pos.Countable.encode (none : Option (GName ⊕ WalHist))
+      | .opened γH => Pos.Countable.encode (some (Sum.inl γH : GName ⊕ WalHist))
+      | .shut Hs => Pos.Countable.encode (some (Sum.inr Hs : GName ⊕ WalHist)))
+    (by
+      rintro (_ | a | a) (_ | b | b) h <;> have h := Pos.encode_inj h <;> simp only [Option.some.injEq,
+        reduceCtorEq, Sum.inl.injEq, Sum.inr.injEq] at h
+      · rfl
+      · rw [h]
+      · rw [h])
+
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
