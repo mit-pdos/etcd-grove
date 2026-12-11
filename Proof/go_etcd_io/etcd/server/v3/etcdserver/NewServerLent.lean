@@ -2077,7 +2077,7 @@ theorem NewServer.wp_proofLent
       · ipureintro
         refine ⟨trivial, Hdisk.1, Hmmap, Hbuq, ?_, Hdirps.1, Hdisk.2, HbP,
           Hci0, HhP, HPwf, HPlim, HlP, ⟨HalB, HauB, HauUB, HauRB⟩, ⟨HmB, HmrB, HcB⟩, trivial, by omega,
-          by have := Hbcf.2.2.2.1; omega⟩
+          by have := Hbcf.2.2.2.1; omega, Hbco.2.2.2.2.2.2⟩
         rw [HρRaft, Hid]; exact Hsloc
       isplitr
       · iExactEq Hsdir

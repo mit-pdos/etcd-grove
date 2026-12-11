@@ -31810,3 +31810,17 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   `walPreH_crash`). Decision: coordinator-E #92 7609771475 (items 1-5), 7609929119 (`walOpAt`); `SnapLoneK`'s clause 2
   saying the pending record is a `Save`, and the payload's form (`rnWalHanded`'s row from the enter's post), recorded
   with E by the d4-hSC lead as proof-internal refinements.
+
+### 2026-12-11 #92 (H): `srvSnapRO`/`srvSnapROL` carry the configuration's fsync on (branch `d4-hsc-aasnap/2026-12-11`)
+
+- Specs: `srvSnapRO` (`SnapRO.lean`) and `srvSnapROL` (`SnapROL.lean`, the same text at any removal facts). Defect:
+  `applySnapshot.specSnapM (some _)`'s crash arm takes `hnf : cfg.UnsafeNoFsync' = false` (the crash-mode open of
+  `OpenSnapshotBackend`, which copies `s.Cfg`, server.go:1080 at the fork's `94728676f`, and opens the backend with the
+  config's `UnsafeNoFsync`, backend.go:78), at the configuration the bundle's rebuild row gives
+  (`srvCfgAddr s ↦□ {cfg with …}`). Nothing in `applyAll.specSnapM (some L)`'s pre fixes that field: the bundle's `cfg`
+  is existential under `□`, so no pure premise of the proof can name it (a pure `∀ cfg, …` is false). Evidence: the
+  rows of `isServerM`/`srvFieldsAtM`, `isServerApplyAll`, `srvSnapROL`, `srvLiveTkS`, `SrvLentAt`, none naming
+  `UnsafeNoFsync`. Change (A): the bundle's pure part gains `cfg.UnsafeNoFsync' = false` (last conjunct), discharged
+  by its three producers (`NewServer`, `NewServerR`, `NewServerLent`) from their `bootCfgOk` (InvBoot.lean:345, last
+  conjunct). Internal predicate; no trusted spec or axiom changed. Classification: spec gap, not an etcd bug.
+- **Decision:** coordinator-E #92 7615873257 (option (A)), relayed by the d4-hSC lead.
