@@ -95,22 +95,6 @@ private theorem rep_cons1 (P : IProp GF) (a : Nat) :
   iapply BigSepL.bigSepL_cons.2
   iframe H Ha
 
-/-- (R8) `n` of the store's reader tokens are `n` single ones (`mvccReaders_split.law`). -/
-private theorem mvccReaders_rep (hRS : mvcc.api.mvccReaders_split.law (GF := GF))
-    (γ : mvcc.api.MvccName) :
-    ∀ n, mvcc.api.mvccReaders (GF := GF) γ n ⊢
-      [∗list] _x ∈ List.replicate n (), mvcc.api.mvccReaders γ 1
-  | 0 => by
-    rw [List.replicate_zero]
-    iintro -
-    iapply BigSepL.bigSepL_nil.2
-    itrivial
-  | n + 1 => by
-    iintro H
-    icases (hRS γ n 1).1 $$ H with ⟨H, H1⟩
-    ihave Hs := mvccReaders_rep hRS γ n $$ H
-    iapply rep_cons1 _ _ $$ Hs H1
-
 /-- `a` copies of `P` are `b`, at `a = b` (the premise after the copies, so that `a` is known when
 it is proved). -/
 private theorem rep_cast (P : IProp GF) (a b : Nat) :
@@ -160,8 +144,9 @@ private theorem srvRestartDirs_len (dd : GoString) :
 /-- Four credits are `£ 4` (the lend law's). -/
 private theorem lc4_of : ⊢ (£ 1 : IProp GF) -∗ £ 1 -∗ £ 1 -∗ £ 1 -∗ £ 4 := by
   iintro H1 H2 H3 H4
-  have h : (£ 4 : IProp GF) ⊣⊢ £ 1 ∗ £ (1 + (1 + 1)) := lc_split
-  iapply h.2
+  have e : (4 : Nat) = 1 + (1 + (1 + 1)) := rfl
+  rw [e]
+  iapply lc_split.2
   iframe H1
   iapply lc_split.2
   iframe H2
@@ -317,7 +302,6 @@ theorem NewServer.wp_proofRLent
   intro cfg U γ id ρ ρo E₀ N Φs γn dir m A₀ D₀ γl γa R KL HρRaft HrN Hrule Hnsm Hc0 Hch0 Hau Hlmr Hlog0 Hcbl
     Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hdirs Hauthcfg Hlbc Hbco Hfnc
     Hdwd Hbwb HTk
-    Hdwd Hbwb
   have Hslg : ∃ m' : lease.Mode, lease.runCfg (GF := GF) ρ.rd.kv.lm m' := ⟨m, lease.bootCfg_run Hlbc⟩
   -- (m5a) the lease premise at the deployment's auth setting (`Hau`), the lessor's grant guard's key
   have HlbcOn : lease.bootCfg (GF := GF) ρ.rd.kv.lm m ρ.rd.kv.au := by rw [Hau]; exact Hlbc
@@ -419,6 +403,7 @@ theorem NewServer.wp_proofRLent
     icases HA0' with ⟨#H, -⟩
     iapply isCommittedLogLb_mono _ _ _ ?_ $$ H
     simp only [srvLE, List.nil_append, List.map_take]
+    exact List.take_prefix _ _
   iStructNamed Hbc
   wp_auto
   ihave #Hmpkg : isPkgInit (PROP := IProp GF)
@@ -489,6 +474,8 @@ theorem NewServer.wp_proofRLent
     iunfold srvClusterOk at Hco
     icases Hco with ⟨-, -, -, #H, -⟩
     iexact H
+  ihave #HkvI : kvInv ρ.rd.raft ρ.rd.kv $$ []
+  · iexact Hkvinv
   -- (P-NSR) the data directory's length, off the directories' claims (`srvSnapRO`'s)
   icases srvRestartDirs_len _ $$ HrDirs with ⟨HrDirs, %Hddl⟩
   -- (P-NSR) what code makes of `bootstrap`'s extra post (`nsrLendLaw`): raft's state facts, the vacancy and the
@@ -498,6 +485,7 @@ theorem NewServer.wp_proofRLent
   · iexact Hpath
   icases Hpath with ⟨%J, Hpath⟩
   ihave Hlc := lc4_of $$ Hlc1 Hlc2 Hlc3 Hlc4
+  iunfold nsrLendLaw at Hlend
   imod Hlend $$ %i0 %hw %σ %Hs %i %A %D %d.γB.db %J HQb HrDirs Hpath Hlc with
     ⟨%S, %Qr, Hwsi, %Hlf, #HcatS, Hvac, #Hcmb, Hlnd, Hpath, HTki, ⟨%γd, %γt, %ct, %Hsl, #Hsdir, Hγt⟩, HRD, HQs⟩
   obtain ⟨Hwvok, Hpw, Hplw, Hdag⟩ := Hlf
@@ -510,7 +498,7 @@ theorem NewServer.wp_proofRLent
   ihave Hwrec : rnRestartLendK γ cv.ID' hw σ S ⟨S, σ.hs, none, srvLE ⟨γ, [], W64 0⟩ (A.take σ.b)⟩ KL.x
       (fun _ => iprop(True)) Qr (fun νk => iprop(rnWalViewKF νk (nsrView γ S σ A, none) false ∗ KL.Qa hw νk))
       $$ [Hlnd]
-  · rw [Hrid]; iexact Hlnd
+  · rw [Hrid]; iExactEq Hlnd; rfl
   ihave #Hctx : peersCtx pv ([] : List (List w8)) $$ []
   · rw [Hrcfg.peersNil]; iunfold peersCtx; iapply BigSepL2.bigSepL2_nil.2; itrivial
   -- (d6 (3b) step 2) the received snapshot's hook at the trivial `sdK` (`NodeStartSpec`'s premise)
@@ -536,14 +524,20 @@ theorem NewServer.wp_proofRLent
     iframe Hbv Hc Hrest Hpeers Hvac Hwrec Hcmb
     iframe #
     ipureintro
-    exact ⟨⟨⟨Hrcfg, by rw [Hrhb]; exact raftNode.bootCfg_heartbeat cfg Hrnc, by rw [Hhw], by omega, Hcfg0,
+    refine ⟨⟨Hrcfg, by rw [Hrhb]; exact raftNode.bootCfg_heartbeat cfg Hrnc, by rw [Hhw], by omega, Hcfg0,
       Hcfgsz, Hba, Hac, Hblc, Hsw.1, walReadFacts_F3 σ Hwrf, Hcsv,
-      restart_cs_bound cs γ.cfg Hcsv Hcfgsz, Hnsm⟩, Hγsz, Hwvok⟩, Hpw, Hplw, Hdag⟩
+      restart_cs_bound cs γ.cfg Hcsv Hcfgsz, Hnsm⟩, ?_⟩
+    first
+      | exact ⟨Hγsz, ⟨Hpw, Hplw, Hdag⟩, Hwvok⟩
+      | exact ⟨Hγsz, Hpw, Hplw, Hdag, Hwvok⟩
+      | exact ⟨Hγsz, Hwvok, Hpw, Hplw, Hdag⟩
+      | exact ⟨⟨Hpw, Hplw, Hdag⟩, Hγsz, Hwvok⟩
   -- (P-NSR) the lent restart's own: the loop's token but for its view, which the lender's take-back returns
   iunfold rnRestartOwn at Hown
   icases Hown with ⟨Hloop, %HwkX, Hview, HQa⟩
+  iunfold rnLoopTokPreKR at Hloop
   ihave Hloop := Hloop $$ [Hview]
-  · iapply rnWalViewK_of_KF; iexact Hview
+  · iapply (rnWalViewK_of_KF _ _ false); iExactEq Hview; rfl
   clear Hrcfg
   (try wp_auto)
   -- the configuration, field by field from here on
@@ -2045,7 +2039,7 @@ theorem NewServer.wp_proofRLent
       · iExactEq HB; rfl
       iExactEq HSC; rfl
     ihave HTki : KL.lent.Tk i0 J (W64 0 + W64 A.length) $$ [HTki]
-    · rw [show (W64 0 + W64 A.length : w64) = i by have := HiA; word]; iexact HTki
+    · rw [show (W64 0 + W64 A.length : w64) = i by have := HiA; word]; iExactEq HTki; rfl
     iframe Hopen alarmStore DataDirS Hpath HTki
     isplitr
     · ipureintro; rfl
