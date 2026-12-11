@@ -4746,3 +4746,31 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   primary arm). The first consumer stays S9's.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` (the temporary one
   at `lessor__Promote.lean` off).
+
+## pg80 (2026-12-11, promise ghost session 80: pg78 (A) green; the renewal mint stopped at `Renew`'s `ids`; ledger pg80)
+
+- **Read:** pg78, pg79; ledger pg78 ((A) approved, coordinator-E #84 7613216017: recorded in its decision line), pg46
+  (A) (the S8b texts); design `notes/lease-promise-ghost-s78.md` §2.3. pg79 pending E's confirmation, left as is.
+- **Walk (fpwalk, `tmp/pg24/tcb.json`):** `claimMineTie`, `srvLeaseClaimInv`: 4 rows each
+  (`leaseTimeToLive.wp_proof`, `rangeStream.wp_proof`, `NewPeerHandler_dist.wp_proof`, `Serve_dist.wp_proof`),
+  premise side (pg78); the specs `LeaseClaimCurrent`, `leasePromote`, `leaseDemote`, `loadLeaseClaim`,
+  `revokeExpiredLease`, `leaseRenewAsPrimary`, `LeaseRenew`, `LeaseHandler`: 0 rows. No post-side row.
+- **Done (pg78 (A), exact):** `claimMineTie γk s m`'s right arm `∗ srvWPins γk γl` (`leasePromote` frames
+  `lessorEpoch`'s pins; `revokeExpiredLease` drops it); `srvLeaseClaimInv s γcl γk` (the conjunct `= γk.lt.D`; every
+  use `X.lt.D` → `X`; `LeasePrimaryOps`'s section variable `{γkc : KVNames}`); `srvWPins`, `srvWPins_revocable` moved
+  down to `LeaseTimeGhost.lean` (no cycle: `LeaseTimeGhost`'s imports do not reach `InvLeasePrimary`, which now
+  imports it); `LeaseClaimCurrent.spec`'s binder `γk : KVNames` (callers pass `_`); `lease.lessorWv_pin`
+  (`InvLessor.lean`, after `ttlRec_pin`). For the mint, proved: `srvWv_claimPrefix` (the three server predicates of
+  `[id]` at `ε`: owner record, prefix of claim `ε` with `id` live) and `renewWit_of_pins` (pins + `lessorWv γl k [id]
+  ε` + `ttlRec` ⊢ ▷ (claim `e`, `eo`, prefix, `ttlK`)), both `LeaseTimeGhost.lean`.
+- **Stopped (ledger pg80, decision pending):** `Renew.spec`'s nil arm gives `lessorWv γl k ids ε ∗ ⌜id ∈ ids⌝`, `k`,
+  `ids` existential; at `k = 1`/`2` the pinned predicate is of `ids.headD 0` only, so `promiseWitK γr.kv id ε` is not
+  derivable. Proposed (A): the arm at `[id]` (`Renew`'s proof already uses `[id]`). So `leaseRenewAsPrimary.spec`'s
+  approved text, `oτ0` to `waitLeaseAckWindow`, `LeaseRenew`, `LeaseHandler` not started (the post needs the mint).
+- **Builds:** VM narrow green (`tmp/pg44/pg80-n1.log`, 22 targets; `pg80-n2.log`, `LeaseTimeGhost` after the mint lemmas' fix: `unfold` before `iintro`); cone against `937d73d93b` green (230 leaves, `tmp/pg44/pg80-c2.log`; `pg80-c1.log` red only at those lemmas), the temporary `sorry` toggled on for the build and off after;
+  `etc/tier-check.py --check` ok (191 known). pg79 confirmed by E (#84 7613701154), recorded in ledger pg79.
+- **¬leasesNoExpiry consumers:** unchanged from pg58 (none discharges the guard; pass-throughs `promote_finishQ`,
+  `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`, `ApplyLeasePrimary`, `srvLessorEpoch`'s
+  primary arm). The first consumer stays S9's.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` (the temporary one
+  at `lessor__Promote.lean` off).

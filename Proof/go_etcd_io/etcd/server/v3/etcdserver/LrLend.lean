@@ -34,7 +34,7 @@ variable {lw : GName}
 lease fields (`srvFieldsAt`'s, `srvFieldsAtM`'s) and `srvLpFix`. -/
 theorem srvLrOwn_lend_core (s : Loc) (E : apply.AEnv GF) (d : mvcc.KBReal) (l : GoInterface) (id : w64)
     {γk : KVNames} {on : Bool} (hd : E.BkTie = srvBkTie d) (hfix : srvLpFix s γk E) :
-    srvLeaseClaimInv s E.γcl γk.lt.D ∗ srvLessorAddr s ↦□ l ∗ lessorOk γk E.lg on l ∗
+    srvLeaseClaimInv s E.γcl γk ∗ srvLessorAddr s ↦□ l ∗ lessorOk γk E.lg on l ∗
       srvMemberIDAddr s ↦□ id ∗ srvLeadInv s ⊢ srvGoResLp s γk E -∗
       dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) -∗
       apply.lrOwn E ∗ (apply.lrOwn E -∗ srvGoResLp s γk E ∗

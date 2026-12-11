@@ -855,6 +855,82 @@ theorem srv_wvLawT (γk : KVNames) :
   · exact srvW_mono γk γ ε h
   · exact .rfl
 
+/-- (Lease stage B, #90 ruling 1 (b), ledger 2026-12-08) **The server's lessor's saved predicates** (persistent; #90 pg80, ledger pg78 (A): moved down from `InvApplier.lean`, for `claimMineTie`), as
+`NewServer`/`NewServerR` pass them to `NewLessor`. (S5 step 5d of the promise ghost, ruling (a), coordinator-E #84
+7595910631, ledger 2026-12-10 pg23) `W` and `Wp` the server's (`srvWl`, `srvWlp`): in a revocable deployment
+`lessorTimePins γl (srvW γk) (srvWp γk) (srvWg γk)` (`srvWPins_revocable`), trivial otherwise. (#90 S8c, 5e text 4,
+pg70's step 3) The grant slot `Wg` the server's (`srvWlg`; until then `True`). (#90 pg66, S8c's (B), ledger pg65 (R1)) And the lessor's
+TTL pin at the server's (`srvWlt`, `NewLessor`'s), from which `applySnapshot` gives `Recover` its records' TTL records. -/
+abbrev srvWPins (γk : KVNames) (γl : GName) : IProp GF :=
+  iprop(lease.lessorTimePins γl (srvWl γk) (srvWlp γk) (srvWlg γk) ∗ lease.lessorTtlPin γl (srvWlt γk))
+
+/-- In a revocable deployment the server's pins are `srvW`, `srvWp` and `srvWg`. -/
+theorem srvWPins_revocable (γk : KVNames) (γl : GName) (h : γk.lm = .revocable) :
+    srvWPins (GF := GF) γk γl = iprop(lease.lessorTimePins γl (srvW γk) (srvWp γk) (srvWg γk) ∗
+      lease.lessorTtlPin γl (srvWlt γk)) := by
+  have h1 : srvWl (GF := GF) γk = srvW γk := by
+    funext a b c; simp only [srvWl, if_pos h]
+  have h2 : srvWlp (GF := GF) γk = srvWp γk := by
+    funext a b c; simp only [srvWlp, if_pos h]
+  have h3 : srvWlg (GF := GF) γk = srvWg γk := by
+    funext a b c; simp only [srvWlg, if_pos h]
+  unfold srvWPins; rw [h1, h2, h3]
+
+/-- (#90 pg80) **What each of the server's three predicates says of `[id]` at `ε`**: `ε`'s owner, and a committed
+prefix whose latest claim is `ε` with `id` live. -/
+theorem srvWv_claimPrefix (γk : KVNames) (γl : GName) (id : w64) (k ε : Nat) :
+    lease.wvPred (GF := GF) (srvW γk) (srvWp γk) (srvWg γk) (k, γl, [id], ε) ⊢
+      ε ↪[γk.lt.eo]□ (some γl : Option GName) ∗ ∃ P : List EntryModel, monoListLbOwn γk.rlog P ∗
+        ⌜uint.nat (kvClaim γk P) = ε ∧ id ∈ (kvLeases γk P).ids⌝ := by
+  rcases k with _ | _ | k
+  · show srvW γk γl [id] ε ⊢ _
+    unfold srvW
+    iintro ⟨#He, %P, #HP, %hP⟩
+    iframe He
+    iexists P
+    iframe HP
+    ipureintro
+    exact ⟨hP.1, hP.2 id (List.mem_singleton_self id)⟩
+  · show srvWp γk γl id ε ⊢ _
+    unfold srvWp
+    iintro ⟨#He, %P, #HP, %hP⟩
+    iframe He
+    iexists P
+    iframe HP
+    ipureintro
+    exact ⟨hP.1.1, hP.2.1⟩
+  · show srvWg γk γl id ε ⊢ _
+    unfold srvWg
+    iintro ⟨#He, ⟨%P, %Pc, #HP, %hP⟩, -⟩
+    iframe He
+    iexists P
+    iframe HP
+    ipureintro
+    exact ⟨hP.1, hP.2.2.2.2.1⟩
+
+/-- (#90 pg80, ledger pg78 (A)) **`Renew`'s witness through the server's pins** (in a revocable deployment), after a
+step: the lessor's `lessorWv γl k [id] ε` and TTL record at the server's pins give `ε` as a claim `e`, its owner
+record, a committed prefix at `e` with `id` live, and `ttlK` (what `promiseOkK_renew` takes, but the prefix's
+`Nodup`, which the minter takes from the KV invariant). -/
+theorem renewWit_of_pins (γk : KVNames) (γl : GName) (id ttl : w64) (k ε : Nat) (hrv : γk.lm = .revocable) :
+    ⊢ srvWPins (GF := GF) γk γl -∗ lease.lessorWv γl k [id] ε -∗ lease.ttlRec γl id (sint.Z ttl) -∗
+      ▷ ∃ (e : w64) (P : List EntryModel), ⌜uint.nat e = ε⌝ ∗ uint.nat e ↪[γk.lt.eo]□ (some γl : Option GName) ∗
+        monoListLbOwn γk.rlog P ∗ ⌜kvClaim γk P = e ∧ id ∈ (kvLeases γk P).ids⌝ ∗ ttlK γk id ttl := by
+  rw [srvWPins_revocable γk γl hrv]
+  iintro ⟨#Hp, #Htp⟩ #Hwv #Hrec
+  ihave #HW := lease.lessorWv_pin γl (srvW γk) (srvWp γk) (srvWg γk) k [id] ε $$ [$Hp $Hwv]
+  ihave #HT := ttlK_of_ttlRec γk γl id ttl $$ [$Htp $Hrec]
+  inext
+  ihave #Ht := HT $$ %hrv
+  ihave ⟨#He, %P, #HP, %hP⟩ := srvWv_claimPrefix γk γl id k ε $$ HW
+  iexists (kvClaim γk P), P
+  rw [hP.1]
+  isplitr
+  · ipureintro; rfl
+  iframe He HP Ht
+  ipureintro
+  exact ⟨rfl, hP.2⟩
+
 /-! ### The server's mints (§3) -/
 
 /-- **`renewMint`, the server's side** (§3): `Renew`'s refresh token of the epoch `ε` (owned by `γl`, `eo`), at least

@@ -1314,7 +1314,7 @@ theorem NewServer.wp_proofGAtA_keeps
   imod (inv_alloc srvLeasePrimaryN ⊤ iprop(∃ (pl : Loc) (m c : w64),
       sync.atomic.ownPointer (T' := leaseClaim) (srvClaimLatestAddr s) (DFrac.own 1) pl ∗ claimPtrAt pl c ∗
       dghostVar γcl (DFrac.own (1 : Qp).half) c ∗
-      sync.atomic.ownUint64 (srvClaimMineAddr s) (DFrac.own 1) m ∗ claimMineTie s m)) $$ [leaseClaimLatest leaseClaimMine HclI]
+      sync.atomic.ownUint64 (srvClaimMineAddr s) (DFrac.own 1) m ∗ claimMineTie ρ.rd.kv s m)) $$ [leaseClaimLatest leaseClaimMine HclI]
     with #Hlcinv
   · inext; iexists null, W64 0, W64 0
     isplitl [leaseClaimLatest]
@@ -1331,7 +1331,7 @@ theorem NewServer.wp_proofGAtA_keeps
   imod sync.init_Mutex iprop(True) ⊤ _ $$ leasePrimaryMu [] with #Hlpm
   · inext; itrivial
   ipersist LeasePromoteExtensionS
-  ihave #Hlci : srvLeaseClaimInv (GF := GF) s γcl ρ.rd.kv.lt.D $$ []
+  ihave #Hlci : srvLeaseClaimInv (GF := GF) s γcl ρ.rd.kv $$ []
   · iunfold srvLeaseClaimInv
     iframe Hlcinv Hlpm
     iexists _

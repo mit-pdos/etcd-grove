@@ -35,6 +35,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvServer
 public import Proof.go_etcd_io.etcd.server.v3.lease.InvLessor
 public import Proof.go_etcd_io.etcd.server.v3.config.LeaseWindow
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseTimeInv
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseTimeGhost
 
 @[expose] public section
 
@@ -104,13 +105,16 @@ variable [lease_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
 (persistent): `m = 0` (demoted), or the server's lessor field holds a lessor `lp` of some name `γl`, with its reader
 pool, whose epoch has reached the claim (`epochLb γl (uint.nat m)`): `leasePromote` stores its claim after `Promote`
 raised the epoch to at least it. The name is the tie's own (`lessorOk`'s is existential, and nothing maps a lessor's
-location to one name), so a reader of the claim (`revokeExpiredLease`) takes the lessor's invariant and pool from here. -/
-def claimMineTie (s : Loc) (m : w64) : IProp GF :=
+location to one name), so a reader of the claim (`revokeExpiredLease`) takes the lessor's invariant and pool from here.
+(#90 pg80, ledger pg78 (A), coordinator-E #84 7613216017) With the server's pins at the KV names `γk` (`srvWPins`,
+`leasePromote`'s from the apply thread's `lessorEpoch`), through which `leaseRenewAsPrimary` reads `Renew`'s witness. -/
+def claimMineTie (γk : KVNames) (s : Loc) (m : w64) : IProp GF :=
   iprop(⌜m = W64 0⌝ ∨ ∃ (lp : Loc) (γl : GName),
     structFieldRef EtcdServer go!"lessor" s ↦□ lease.lessorIface lp ∗ lease.lessorInv lp γl ∗
-      lease.lessorRdPool γl ∗ lease.epochLb γl (uint.nat m))
+      lease.lessorRdPool γl ∗ lease.epochLb γl (uint.nat m) ∗ srvWPins γk γl)
 
-instance claimMineTie_persistent (s : Loc) (m : w64) : Persistent (claimMineTie (GF := GF) s m) := by
+instance claimMineTie_persistent (γk : KVNames) (s : Loc) (m : w64) :
+    Persistent (claimMineTie (GF := GF) γk s m) := by
   unfold claimMineTie; infer_instance
 
 /-- **The server's claim fields** (persistent, from `NewServer`): `leaseClaimLatest` and
@@ -121,17 +125,18 @@ whose extension is the cluster's `D` (`sint.Z (config.leaseD x) = D`, from `NewS
 ledger 2026-12-11 pg51 (2): `waitLeaseAckWindow`'s bound). (Lease timing S5 stage B, the claim tie's ghost, ledger 2026-12-07) `leaseClaimLatest` at the claim `c`
 (`claimPtrAt`: nil iff `c = 0`, else numbered `c`) that the invariant's half of the ghost variable `γcl` holds
 (the apply thread's half, `apply.claimHalf`, the other): `ApplyLeasePrimary` and `loadLeaseClaim`, the apply
-thread's, move both; `LeaseClaimCurrent` with the apply thread's half reads it. `leaseClaimMine` any value. -/
-def srvLeaseClaimInv (s : Loc) (γcl : GName) (D : Int) : IProp GF :=
+thread's, move both; `LeaseClaimCurrent` with the apply thread's half reads it. `leaseClaimMine` any value.
+(#90 pg80, ledger pg78 (A)) At the KV names `γk` (the own claim's tie, `claimMineTie γk`), `D` their `γk.lt.D`. -/
+def srvLeaseClaimInv (s : Loc) (γcl : GName) (γk : KVNames) : IProp GF :=
   iprop(inv srvLeasePrimaryN iprop(∃ (pl : Loc) (m c : w64),
       sync.atomic.ownPointer (T' := leaseClaim) (srvClaimLatestAddr s) (DFrac.own 1) pl ∗ claimPtrAt pl c ∗
       dghostVar γcl (DFrac.own (1 : Qp).half) c ∗
-      sync.atomic.ownUint64 (srvClaimMineAddr s) (DFrac.own 1) m ∗ claimMineTie s m) ∗
+      sync.atomic.ownUint64 (srvClaimMineAddr s) (DFrac.own 1) m ∗ claimMineTie γk s m) ∗
     sync.isMutex (srvLeasePrimaryMuAddr s) iprop(True) ∗
-    ∃ x : w64, srvLeaseExtAddr s ↦□ x ∗ ⌜config.leaseExtOk x ∧ sint.Z (config.leaseD x) = D⌝)
+    ∃ x : w64, srvLeaseExtAddr s ↦□ x ∗ ⌜config.leaseExtOk x ∧ sint.Z (config.leaseD x) = γk.lt.D⌝)
 
-instance srvLeaseClaimInv_persistent (s : Loc) (γcl : GName) (D : Int) :
-    Persistent (srvLeaseClaimInv (GF := GF) s γcl D) := by
+instance srvLeaseClaimInv_persistent (s : Loc) (γcl : GName) (γk : KVNames) :
+    Persistent (srvLeaseClaimInv (GF := GF) s γcl γk) := by
   unfold srvLeaseClaimInv; infer_instance
 
 end defsClaim

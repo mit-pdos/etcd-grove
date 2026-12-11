@@ -75,7 +75,7 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [ExtSemantics clockExt] [ClockSem
   -- (#90 r46, ledger 2026-12-09 r46) the own claim's tie: the server's lessor (`lessorOk`'s, by the field), at the
   -- tie's name `γl`, with its reader pool, its epoch at least the claim
   iunfold claimMineTie at Htie
-  icases Htie with (%Hz | ⟨%lpT, %γl, #HlT, #Hinv, #Hpool, #HcLb⟩)
+  icases Htie with (%Hz | ⟨%lpT, %γl, #HlT, #Hinv, #Hpool, #HcLb, -⟩)
   · exact absurd Hz Hclaim0
   ihave %HlEq := typedPointsto_agree_wand _ _ _ _ _ $$ Hla HlT
   have hlpT : lp = lpT := by

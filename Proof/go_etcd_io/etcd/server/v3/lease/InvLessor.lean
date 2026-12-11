@@ -2803,6 +2803,25 @@ theorem ttlRec_pin (γl : GName) (Wt : GName → w64 → Int → IProp GF) (id :
   icases Hiff with ⟨Hto, -⟩
   iapply Hto $$ HΦ
 
+/-- (#90 pg80, ledger pg78 (A)) **A saved-predicate witness meets the pins**, after a step: what `lessorWv γl k ids ε`
+says is the pinned predicates' (`wvPred W Wp Wg`) at `(k, γl, ids, ε)`. -/
+theorem lessorWv_pin (γl : GName) (W : GName → List w64 → Nat → IProp GF) (Wp Wg : GName → w64 → Nat → IProp GF)
+    (k : Nat) (ids : List w64) (ε : Nat) :
+    lessorTimePins (GF := GF) γl W Wp Wg ∗ lessorWv γl k ids ε ⊢ ▷ □ wvPred W Wp Wg (k, γl, ids, ε) := by
+  iintro ⟨#Hp, #Hr⟩
+  iunfold lessorTimePins at Hp
+  iunfold lessorWv at Hr
+  icases Hp with ⟨%γt, #HpT, #Hs⟩
+  icases Hr with ⟨%γt', %Φ, #HpT', #Hs', -, #HΦ⟩
+  ihave %E := lessorPinT_agree γl γt γt' $$ [$HpT $HpT']
+  subst E
+  ihave #Hag := saved_pred_agree γt.wv DFrac.discard DFrac.discard Φ (wvPred W Wp Wg) (k, γl, ids, ε) $$ Hs' Hs
+  inext
+  ihave #Hiff := internalEq_iff _ _ $$ Hag
+  iintro !>
+  icases Hiff with ⟨Hto, -⟩
+  iapply Hto $$ HΦ
+
 /-- **Leases' records made** (milestone 2d): every lease of `M'` (its own state, `leaseMeta0`) gets its expiry
 recorded in the map `X` (none of them there yet), which becomes `leaseMeta`. -/
 theorem xe_record_all (γl : GName) (γt : LessorTimeNames) (M' : GMap w64 Loc) :

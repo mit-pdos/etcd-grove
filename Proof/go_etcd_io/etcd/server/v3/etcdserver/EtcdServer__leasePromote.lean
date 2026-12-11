@@ -133,12 +133,13 @@ theorem EtcdServer.leasePromote.wp_proof
   iunfold lessorEpoch at Hep
   icases Hep with ⟨%lp, %Hlp, #Hinv, Heh, #Hpins⟩
   ihave ⟨Heh, #Hlb⟩ := lease.epochHalf_lb γl (uint.nat index) (uint.nat index) Hn.2 $$ Heh
-  ihave #Htie : claimMineTie (GF := GF) s index $$ []
+  ihave #Htie : claimMineTie (GF := GF) γk s index $$ []
   · iunfold claimMineTie
     iright
     iexists lp, γl
     rw [← Hlp]
-    iframe Hlf Hinv Hpool Hlb
+    -- (#90 pg80, ledger pg78 (A)) with the server's pins, `lessorEpoch`'s
+    iframe Hlf Hinv Hpool Hlb Hpins
   wp_apply (srvClaimMine_wp_store s γcl index) $$ []
   · iframe #
   (try wp_auto)

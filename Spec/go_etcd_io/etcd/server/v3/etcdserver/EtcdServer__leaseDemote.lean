@@ -34,7 +34,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 caller holds it (`lessorEpochO l oγ`), given back, and that epoch ended (`lessorOk`'s `Demote`). -/
 abbrev EtcdServer.leaseDemote.spec : Prop :=
   ∀ (s : Loc) (γk : KVNames) (γcl : GName) (lg on : Bool) (l : GoInterface) (oγ : Option (GName × Nat)),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseClaimInv s γcl γk.lt.D ∗ srvLessorAddr s ↦□ l ∗ lessorOk γk lg on l ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseClaimInv s γcl γk ∗ srvLessorAddr s ↦□ l ∗ lessorOk γk lg on l ∗
       lessorEpochO γk l oγ }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"leaseDemote")) (Val #()))
   {{ RET #(); lessorEpochO γk l oγ ∗ ∀ (γl : GName) (ε : Nat), ⌜oγ = some (γl, ε)⌝ -∗ lease.epochEnded γl ε }}

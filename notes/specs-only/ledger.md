@@ -36745,7 +36745,7 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
 - **Status:** stopped (pg78) before any Lean edit of `leaseRenewAsPrimary`'s mint (the approved spec text not
   applied either: its post is unprovable without the pins). pg77's (a)-(d) approved meanwhile (#84 7613089422,
   recorded in ledger pg77); not implemented (the renewal mint needs neither (c) nor (d)).
-- **Decision:** pending.
+- **Decision:** (A) approved (coordinator-E #84 7613216017, recorded pg80): `claimMineTie γk s m`'s right arm `∗ srvWPins γk γl` (from `leasePromote`), `srvLeaseClaimInv s γcl γk` in place of `D` (the conjunct at `γk.lt.D`), `srvWPins` moved down to `LeaseTimeGhost.lean`, `LeaseClaimCurrent.spec`'s binder `D` to `γk`, the lemma `lessorWv_pin`. Applied pg80.
 
 ## 2026-12-11 pg79 (S8c): pg77 (a)-(d) applied; (d)'s producer is the allocation's constants, not `minTTLCfg` (implementation note)
 
@@ -36768,4 +36768,34 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   `kvInv` and give it to `LeaseGrant` from the member's `minTTLCfg` through `NewServer`'s request view: a new conjunct
   of `isServerReqM`, beyond pg77's text.)
 - **Status:** applied (pg79); E to confirm (d)'s route.
+- **Decision:** confirmed (coordinator-E #84 7613701154, recorded pg80): the allocations' `hD := by decide` route stands; `lease.minTTLCfg_D_pos` to be removed in cleanup if it stays unused.
+
+## 2026-12-11 pg80 (S8b): `Renew`'s nil arm names `lessorWv γl k ids ε` with `id ∈ ids`, which says nothing of `id` when `k ≠ 0` (stopped before the mint)
+
+- **Spec:** `lease.lessor.Renew.spec`'s nil arm (pg46 (A), approved #84 7604536531, applied pg49/pg76), used by the
+  renewal mint (`EtcdServer.leaseRenewAsPrimary.spec`, pg46 (A); route pg78 (A), approved #84 7613216017). Fpwalk
+  (`tmp/pg24/tcb.json`): `Renew.spec` 0 rows. Not a `TopLevelRobustness` statement, `Link` hypothesis or axiom text.
+  SpecPlan: no counterpart.
+- **Defect (found writing the mint, before `leaseRenewAsPrimary.spec`'s edit):** the arm gives `lessorWv γl k ids ε ∗
+  ⌜id ∈ ids ∧ …⌝` with `k` and `ids` existential. Through the pins (`lessorWv_pin`, pg80) it is `wvPred (srvW γk)
+  (srvWp γk) (srvWg γk) (k, γl, ids, ε)`: at `k = 0` `srvW γk γl ids ε` (every id of `ids` live at a prefix of claim
+  `ε`: `id` live, good), but at `k = 1`/`2` `srvWp`/`srvWg` of `ids.headD 0` only, which is not `id` unless `ids =
+  [id]`. So `promiseWitK γk id ε` (a prefix of claim `ε` at which `id` is live) is not derivable when `k ≠ 0`, and
+  `promiseOkK_renew` cannot be applied. pg78's "the three arms each give `eo` and a prefix with the claim `ε` and
+  `id` live" holds only of `[id]`.
+- **Evidence:** `Renew`'s proof already instantiates `ids := [id]` (`lessor__Renew.lean`, `renew_mintPost`: `iexists
+  ε, n, k, x, [id]`, from `LessorTimeTie`'s `∃ k, lessorWv γl k [id] ε`); `LeaseTimeGhost.lean`'s `srvWv_claimPrefix`
+  (pg80) is the `[id]` reading of the three arms, `renewWit_of_pins` (pg80) the pins' step, both proved.
+- **Proposed change (for E): (A, recommended)** the nil arm at the singleton:
+  ```lean
+      ((⌜err = GoInterface.nil⌝ ∗ (⌜xS3⌝ -∗ ∃ (ε n k : Nat) (x : XEntry),
+          renewTok γl id ε n x ∗ lessorWv γl k [id] ε ∗ ⌜c ≤ ε ∧ x.t = sint.Z ttl⌝ ∗
+          lease.ttlRec γl id (sint.Z ttl) ∗
+          (∀ τ0 : Nat, ⌜oτ0 = some τ0⌝ -∗ ⌜promiseUntilK (τ0 : Rat) ttl ≤ x.E⌝))) ∨ …
+  ```
+  (`ids` and `id ∈ ids` dropped; `renew_mintPost`'s conclusion likewise). Polarity: a post of a proved spec, claiming
+  more; its callers (`leaseRenewAsPrimary`, the only user of the arm) learn more. **(B)** keep `ids`, add `⌜k = 0 ∨
+  ids = [id]⌝` (the same content, longer).
+- **Status:** stopped (pg80) before `leaseRenewAsPrimary.spec`'s edit (the approved text needs the mint, the mint
+  needs this). pg78 (A) applied (green); `srvWv_claimPrefix`, `renewWit_of_pins` proved for the mint.
 - **Decision:** pending.

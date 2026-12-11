@@ -695,27 +695,6 @@ theorem srvGrantGuard_expired_off (lg on : Bool) (ls : GoSlice) :
   · rfl
   · exact absurd (Hg.2 h) Hnx
 
-/-- (Lease stage B, #90 ruling 1 (b), ledger 2026-12-08) **The server's lessor's saved predicates** (persistent), as
-`NewServer`/`NewServerR` pass them to `NewLessor`. (S5 step 5d of the promise ghost, ruling (a), coordinator-E #84
-7595910631, ledger 2026-12-10 pg23) `W` and `Wp` the server's (`srvWl`, `srvWlp`): in a revocable deployment
-`lessorTimePins γl (srvW γk) (srvWp γk) (srvWg γk)` (`srvWPins_revocable`), trivial otherwise. (#90 S8c, 5e text 4,
-pg70's step 3) The grant slot `Wg` the server's (`srvWlg`; until then `True`). (#90 pg66, S8c's (B), ledger pg65 (R1)) And the lessor's
-TTL pin at the server's (`srvWlt`, `NewLessor`'s), from which `applySnapshot` gives `Recover` its records' TTL records. -/
-abbrev srvWPins (γk : KVNames) (γl : GName) : IProp GF :=
-  iprop(lease.lessorTimePins γl (srvWl γk) (srvWlp γk) (srvWlg γk) ∗ lease.lessorTtlPin γl (srvWlt γk))
-
-/-- In a revocable deployment the server's pins are `srvW`, `srvWp` and `srvWg`. -/
-theorem srvWPins_revocable (γk : KVNames) (γl : GName) (h : γk.lm = .revocable) :
-    srvWPins (GF := GF) γk γl = iprop(lease.lessorTimePins γl (srvW γk) (srvWp γk) (srvWg γk) ∗
-      lease.lessorTtlPin γl (srvWlt γk)) := by
-  have h1 : srvWl (GF := GF) γk = srvW γk := by
-    funext a b c; simp only [srvWl, if_pos h]
-  have h2 : srvWlp (GF := GF) γk = srvWp γk := by
-    funext a b c; simp only [srvWlp, if_pos h]
-  have h3 : srvWlg (GF := GF) γk = srvWg γk := by
-    funext a b c; simp only [srvWlg, if_pos h]
-  unfold srvWPins; rw [h1, h2, h3]
-
 /-- (#90 S8c, pg70's step 3) At the server's pins, `Wg` of `id` from the server's (`srvWlg`). -/
 theorem srvWPins_wg (γk : KVNames) (γl : GName) (id : w64) (ε : Nat) :
     srvWPins (GF := GF) γk γl ∗ srvWlg γk γl id ε ⊢ lease.lessorWg γl id ε := by
@@ -923,7 +902,7 @@ def srvBemuReaderAt (s : Loc) (γbe γlv : GName) : IProp GF :=
 N3 m5a the server's fields hold it at the deployment's `ρ.kv.au`, which the environment does not name), the member
 id and the leader-check fields: what `ApplyLeasePrimary` reads beside the backend. -/
 def srvLeaseFacts (s : Loc) (γk : KVNames) (γcl : GName) (lg : Bool) : IProp GF :=
-  iprop(∃ (l : GoInterface) (id : w64) (on : Bool), srvLeaseClaimInv s γcl γk.lt.D ∗ srvLeaseConfInv γk s ∗
+  iprop(∃ (l : GoInterface) (id : w64) (on : Bool), srvLeaseClaimInv s γcl γk ∗ srvLeaseConfInv γk s ∗
     srvLessorAddr s ↦□ l ∗ lessorOk γk lg on l ∗ srvMemberIDAddr s ↦□ id ∗ srvLeadInv s)
 
 instance srvLeaseFacts_persistent (s : Loc) (γk : KVNames) (γcl : GName) (lg : Bool) :
@@ -1285,7 +1264,7 @@ def srvFieldsAt (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : Meta
       cfgTickMsAddr (srvCfgAddr s) ↦□ v.tickMs ∗
       isNotifier v.firstCommit ∗ isAlarmStore v.alarmStore ∗ srvBeHooked s γ ci cl E Pf ∗
       -- (lease timing S5 stage B, 2026-12-06) the claim fields (`InvLeasePrimary.lean`)
-      srvLeaseClaimInv s E.γcl ρ.kv.lt.D)
+      srvLeaseClaimInv s E.γcl ρ.kv)
 
 instance srvFieldsAt_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (v : SrvFields) (Pf : backend.Data → IProp GF) :
