@@ -8,11 +8,8 @@ write-back budget `2 ^ 48 - 1`, `bootstrap.go:302-345`; the image-side families 
 replaces). `imgOpen_of_m1` builds `Skel.ImgOpenLaws` from `M1Open`, the hypotheses still owed:
 * `ns`: law (4) `newServer` (G2's `newServer_law_bootOnly_linked`, pending);
 * `rt`: `BootRest.restTransfer` (rows C8/D8: the closed WAL and data files across a crash at rest);
-* `files`/`rest`: the machine's first files split (`facade_files.law`) and the data's first representation
-  (`facade_restFirst.law`);
 * `alloc`: `FreshSpecs.alloc` (the stores' allocation, C1/D1: `walU_alloc`, `dataAllocU`);
-* `preT`: `FreshSpecs.preT` (the stores' crash tokens timeless).
-Discharged here: `crashU`/`crashR`/`crashRS` (`facadeI_*`), the maps' laws (`skelK_ifFirst`, `skelK_IF_crashU/R`),
+Discharged here: `preT` (`m1_preT`), the first files and data representation (`m1_files`), `crashU`/`crashR`/`crashRS` (`facadeI_*`), the maps' laws (`skelK_ifFirst`, `skelK_IF_crashU/R`),
 `preRT` (`PreR := True`). `etcd_bootonly_robust_m1 : M1Open → etcd_bootonly_robust.spec`.
 
 Linking tier (applies `etcd_bootonly_robust_img`). -/
@@ -81,25 +78,57 @@ structure M1Hyps [π : NetProtoGS] (c : ClusterNames) (d : Deployment) (bl : Lis
         Fs.crashRest Qc (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' -∗
         idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) -∗ Fs.osInv (L := L') ={⊤}=∗
         (ImgR.ofParts (m1Parts c d bl i img) c d bl i).RestW L' w ∗ (ImgR.ofParts (m1Parts c d bl i img) c d bl i).RestD L' dd
-  files : ∃ RD0 : GooseLocalGS etcdDistGF → IProp etcdDistGF,
-      facade_files.law (Q := m1Parts c d bl i img) (d := d) (i := i) RD0 ∧ facade_restFirst.law (ImgR.bootOnly (ImgR.ofParts (m1Parts c d bl i img) c d bl i)) c d bl i RD0
   alloc : ∀ (L : GooseLocalGS etcdDistGF) (w : Robust.WalAbs) (dd : DA) (E : CoPset), (↑Fs.osShN : CoPset) ⊆ E →
       letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩;
       (⊢ (ImgR.bootOnly (ImgR.ofParts (m1Parts c d bl i img) c d bl i)).RestW L w -∗ (ImgR.bootOnly (ImgR.ofParts (m1Parts c d bl i img) c d bl i)).RestD L dd ={E}=∗
         ∃ γw γd : GName, walAbsU γw (1 : Qp).half w ∗ ((ImgR.bootOnly (ImgR.ofParts (m1Parts c d bl i img) c d bl i)).FW L).walProbeU γw ∗ ((ImgR.bootOnly (ImgR.ofParts (m1Parts c d bl i img) c d bl i)).FW L).walInvU γw ∗
           dataAbsU γd (1 : Qp).half dd ∗ ((ImgR.bootOnly (ImgR.ofParts (m1Parts c d bl i img) c d bl i)).FD L).isDataStoreU γd ∗ ((ImgR.bootOnly (ImgR.ofParts (m1Parts c d bl i img) c d bl i)).FD L).dataInvU γd ∗
           (ImgR.bootOnly (ImgR.ofParts (m1Parts c d bl i img) c d bl i)).PreW L γw ∗ (ImgR.bootOnly (ImgR.ofParts (m1Parts c d bl i img) c d bl i)).PreD L γd ∗ (ImgR.bootOnly (ImgR.ofParts (m1Parts c d bl i img) c d bl i)).U L γw)
-  preT : ∀ L γw γd, Timeless ((ImgR.bootOnly (ImgR.ofParts (m1Parts c d bl i img) c d bl i)).PreW L γw) ∧ Timeless ((ImgR.bootOnly (ImgR.ofParts (m1Parts c d bl i img) c d bl i)).PreD L γd)
+
+/-- **`FreshSpecs.preT`** (C13; I-W, I-B): the stores' crash tokens are tokens, timeless (`WalU.preW_timeless`,
+`PreDU_timeless`). -/
+theorem m1_preT (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
+    (img : w64 → backend.Data → IProp etcdDistGF) :
+    ∀ L γw γd, Timeless ((ImgR.bootOnly (ImgR.ofParts (m1Parts c d bl i img) c d bl i)).PreW L γw) ∧ Timeless ((ImgR.bootOnly (ImgR.ofParts (m1Parts c d bl i img) c d bl i)).PreD L γd) := by
+  intro L γw γd
+  dsimp only [ImgR.bootOnly, ImgR.ofParts, m1Parts, memberParts, WalU.PreW]
+  exact ⟨inferInstance, inferInstance⟩
+
+/-- **The machine's first files and the data's first representation** (F3's hand-off; I-W, I-B, I-F;
+`bootstrap.go:63-70`): `facade_files_split` (the WAL at rest at `none`, the empty data directory's part `RD0U`) and
+`restFirstU` (the data directory's first at-rest representation, at the member's snapshot location's map). -/
+theorem m1_files (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
+    (img : w64 → backend.Data → IProp etcdDistGF) (Hd : d.WellFormed) (Hrb : receiptBound etcdDistGF ≤ etcdSteps) :
+    facade_files.law (Q := m1Parts c d bl i img) (d := d) (i := i) (RD0U (memberDataNU c d bl i)) ∧
+      facade_restFirst.law (ImgR.bootOnly (ImgR.ofParts (m1Parts c d bl i img) c d bl i)) c d bl i (RD0U (memberDataNU c d bl i)) := by
+  refine ⟨?_, ?_⟩
+  · intro L m σ hL hm Hσ
+    exact facade_files_split d i Hd Hrb (memberDataNU c d bl i) rfl (memberWalLoc (memberNameD d i)) ⟨rfl, rfl⟩
+      L m σ hL hm Hσ
+  · intro L
+    iintro H0 Ht ⟨%γsd, %hγ, Ha⟩
+    have e : (memberDataNU c d bl i).γsd = γsd := by
+      simp only [memberDataNU, hγ, Option.getD_some]
+    irevert Ha
+    rw [← e]
+    iintro Ha
+    dsimp only [ImgR.bootOnly, ImgR.ofParts, m1Parts, memberParts]
+    have hR : RestDU (G := G) (memberDataNU c d bl i) img (atCtx L) DA.fresh =
+        RestDU (G := G) (memberDataNU c d bl i) img L DA.fresh := rfl
+    rw [hR]
+    iapply restFirstU (memberDataNU c d bl i) img L $$ H0 [Ht] Ha
+    dsimp only [memberDataNU]
+    iexact Ht
 
 /-- **`ImgR.BootHyps` from what milestone 1 still owes** (`facade_bootHyps` over `facade_freshSpecs`, with the crash
 laws `facadeI_crashU/R/RS`, the maps' laws and `PreR`'s timelessness discharged). -/
 theorem m1_bootHyps [π : NetProtoGS] (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
     (img : w64 → backend.Data → IProp etcdDistGF) (Hd : d.WellFormed) (Hauth : d.cfg.auth = false)
-    (h : M1Hyps c d bl i img) : ImgR.BootHyps (ImgR.ofParts (m1Parts c d bl i img) c d bl i) c d bl i := by
-  obtain ⟨RD0, hf, hr⟩ := h.files
+    (Hrb : receiptBound etcdDistGF ≤ etcdSteps) (h : M1Hyps c d bl i img) : ImgR.BootHyps (ImgR.ofParts (m1Parts c d bl i img) c d bl i) c d bl i := by
+  obtain ⟨hf, hr⟩ := m1_files c d bl i img Hd Hrb
   refine facade_bootHyps (m1Parts c d bl i img) c d bl i h.rt ?_ h.ns
-  exact facade_freshSpecs (m1Parts c d bl i img) c d bl i Hd Hauth RD0 hf hr
-    (skelK_ifFirst _) h.alloc h.preT
+  exact facade_freshSpecs (m1Parts c d bl i img) c d bl i Hd Hauth (RD0U (memberDataNU c d bl i)) hf hr
+    (skelK_ifFirst _) h.alloc (m1_preT c d bl i img)
     (facadeI_crashU c d bl i img _ 0 m1Extra) (facadeI_crashR c d bl i img _ 0 m1Extra)
     (skelK_IF_crashU _) (skelK_IF_crashR _)
     (fun L γs => by dsimp only [ImgR.bootOnly, ImgR.ofParts, m1Parts, memberParts]; infer_instance)
@@ -131,7 +160,7 @@ def M1Open : Prop :=
 theorem imgOpen_of_m1 (h : M1Open) : ImgOpenLaws := by
   intro _ _ _ _ _ _ _ _ _ d boot G π c i Hd Hcls Hrb Henv Hfips
   obtain ⟨img, himg⟩ := h d boot c i Hd Hcls Hrb Henv Hfips
-  exact ⟨ImgR.ofParts (m1Parts c d boot i img) c d boot i, fun hSO => m1_bootHyps c d boot i img Hd Hcls.1 (himg hSO)⟩
+  exact ⟨ImgR.ofParts (m1Parts c d boot i img) c d boot i, fun hSO => m1_bootHyps c d boot i img Hd Hcls.1 Hrb (himg hSO)⟩
 
 end m1open
 
