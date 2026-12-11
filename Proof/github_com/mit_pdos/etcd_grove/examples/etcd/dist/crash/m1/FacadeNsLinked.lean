@@ -149,9 +149,10 @@ structure M1Left (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : N
   /-- pending in the etcdserver Link (`config.go`'s `advertiseMatchesCluster`; `bootstrapCluster`'s one pending callee) -/
   adv : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
     config.ServerConfig.advertiseMatchesCluster.spec (GF := etcdDistGF)
-  /-- pending in the etcdserver Link (`bootstrapSnapshot`; the data row D4's callee) -/
-  bsnap : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-    EtcdGrove.bootstrapSnapshot.spec (GF := etcdDistGF)
+  /-- `bootstrapSnapshot` at a first start (its `.lent` and `.restart`-at-`snapDirPre` cases, `BootSnapPre.lean`; the
+  data row D4's callee; pending in the etcdserver Link) -/
+  bsnapPre : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+    EtcdGrove.bootstrapSnapshot.specPre (GF := etcdDistGF)
   /-- row D3 (`bootstrapBackend`, data D3b) -/
   bb : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx → ∀ cfg, (m1R c d bl i).cfgOk cfg →
     dataU.bootstrapBackend.spec (hG := ⟨G, atCtx L⟩) ((m1R c d bl i).FD L) cfg
@@ -193,7 +194,7 @@ theorem m1_walkHyps (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i 
   rm := fun cfg hcfg => dataU.removeBackendDurably.wp_proof (memberDataNU c d bl i) (m1Img c d) _ 0 L cfg hcfg.1.symm
     (wp_removeBackendDurably (hG := ⟨G, atCtx L⟩))
   bb := h.bb L hL
-  sn := fun cfg hcfg => dataU.bootstrapSnapshot_holds (memberDataNU c d bl i) (m1Img c d) _ 0 L cfg hcfg.1.symm (h.bsnap L)
+  sn := fun cfg hcfg => dataU.bootstrapSnapshot_holdsPre (memberDataNU c d bl i) (m1Img c d) _ 0 L cfg hcfg.1.symm (h.bsnapPre L)
   td := fun cfg hcfg => dataU.touchData_holds (memberDataNU c d bl i) (m1Img c d) _ 0 L cfg hcfg.1.symm
     (_root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAll (hG := ⟨G, atCtx L⟩))
   tm := fun cfg hcfg => dataU.touchMember_holds (memberDataNU c d bl i) (m1Img c d) _ 0 L cfg hcfg.1.symm
