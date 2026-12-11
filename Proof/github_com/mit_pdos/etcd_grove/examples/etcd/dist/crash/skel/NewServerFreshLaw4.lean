@@ -86,7 +86,9 @@ theorem newServer_law_bootOnly (R : ImgR etcdDistGF) (c : ClusterNames) (d : Dep
   obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
   simp only at hL
   subst lc
-  letI hG : HeapGS .hasLC etcdDistGF := ⟨G, ⟨fl, lctx, nh, gs, th, cr⟩⟩
+  -- (kernel) the heap at `atCtx L`, the statement's own form: at `⟨G, L⟩` the kernel's check of the package facts
+  -- against the core's (at `atCtx L`) unfolded `isPkgInit` (> 300 GB, 2026-12-11)
+  letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx ⟨fl, lctx, nh, gs, th, cr⟩⟩
   intro HEnvOff
   obtain ⟨Hcok, Hγb, Hbf⟩ := hSO
   iintro #Hpkg #Hzlg #Hcfg #Hdf #Hcf
@@ -324,13 +326,16 @@ theorem newServer_law_bootOnly (R : ImgR etcdDistGF) (c : ClusterNames) (d : Dep
       HwbN hClId.1 hClId.2 hCfgOk (hDn _) HbFok hidG.symm (by rw [htok]; exact hctxs.symm)
       (by rw [htok]; exact hdir.symm) Hmem0)
     $$ [Hγa' Hlh Hls Htok Hws Hds Hbpre Hth Hts Hreg Hnboot Hsh Hwt Hkvs Hcok2 Hrev Hrdn Hlw]
-  · iframe Hbnet Hγa' Pesrv Htok Hro Hws Hds Hmi Hbpre Hcell Hth Hts Hnboot Hsrl Hidc Hpfxi HNZ0 Hpmint
+  · iframe Hbnet Hγa' Htok Hro Hws Hds Hmi Hbpre Hcell Hth Hts Hnboot Hsrl Hidc Hpfxi HNZ0 Hpmint
       Hrdctx Hsh Hwt Hcok2 Hrdn Hlw Hnet Hcci
     isplitl [Hlh Hls]
     · ihave Hlsl : iprop(ghostMapAuth γl (1 : Qp).half (∅ : GMap Bool lease.LessorGV) ∗
           lease.lessorSlot (Gg := hG.goose_globalGS) γl) $$ [Hlh Hls]
       · iframe Hlh Hls
       iExactEq Hlsl; rfl
+    -- (kernel) the package's facts at the triple's own instance (framing `Pesrv` made the kernel unfold `isPkgInit`)
+    isplitr
+    · iPkgInit
     isplitr
     · iExactEq Hfg; rfl
     isplitr
@@ -375,7 +380,7 @@ theorem newServer_law_bootOnly (R : ImgR etcdDistGF) (c : ClusterNames) (d : Dep
   iexists ρ, env₀ γmv ⟨gst, gcr, slog, gnl⟩ rev (srvApi.kvNx ρ.rd), γl
   isplitr
   · ipureintro; exact ⟨hcg, trivial⟩
-  simp only [Robust.MemberDiskI.built, ImgR.IB, builtI]
+  simp only [Robust.MemberDiskI.built, builtI]
   isplitl [Hstk Hwb Hbg Hgap Hserve Hsv Hmon Hrc Hnm Htokp Hslots Hli Httl Hcca Hkeep]
   · iapply (hBuilt ⟨fl, lctx, nh, gs, th, cr⟩)
     iunfold builtCF
