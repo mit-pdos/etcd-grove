@@ -25,6 +25,8 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataURest
 public import Spec.os.Remove
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootFinalizeR
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootBackend
 
 @[expose] public section
 
@@ -144,14 +146,19 @@ stable under a `.touch`-only step that writes a file or removes it (`IsDirWritea
 `client/pkg/fileutil/fileutil.go:36-45`). -/
 def touchAllU (j : Ino) (h : NamesH) : Prop := ∀ K : Nat → Prop, touchP (h.valAfter j K)
 
+/-- **The spine arm's row state** (D2 finding 12): the row state `γdr` names the claim on `member/snap/db` at its
+history `hs`, halves in the body (`dataFirstLeftU`) and code (`dataCodeFSU`), so that `removeBackendDurably`'s unlink
+agrees the two halves of that claim without the shared mode's invariant. -/
+def spineRowU [GooseExts] (js : Ino) (hs : NamesH) : Ino × DirCl × DataSub × backend.Data := (js, .whole hs, none, ∅)
+
 theorem settledBelowU_of (js : Ino) (hs : NamesH) (n : Nat) (h : namesSettled js hs) : settledBelowU js hs n :=
   fun K _ b => h K b
 
 /-- **`first` at a data directory a crashed first start left with `member/snap` made** (`Robust.dataFirstLeft` without
 the overlay; `dataIdleFresh`'s third arm, booted by `dataBootF_snapLeft`'s port): the durable spine, half of the claim
 on `db` (code holds the other half, `dataCodeFSU`: `bootstrapSnapshot` at the restart mode splits it so, D4b) and its
-file at rest, the row state `γdr` whole (code's half refutes it: every step from `first` runs at code's whole
-permission), `γk`'s and the view's halves, and the snapshot directory's pin set. (D2) The rows are at a body-internal
+file at rest, half of the row state `γdr` at the spine row (`spineRowU js hs`, code holds the other half: D2
+finding 12), `γk`'s and the view's halves, and the snapshot directory's pin set. (D2) The rows are at a body-internal
 state `a` (as `first`'s other disjunct) and the claim's history `hs` settled below the commit bound `n`, in two
 states: at rest (`hs = hs0`), or in `removeBackendDurably`'s window (the unlink logged on `hs0`, `rmOutHo`'s shape;
 the removal pending in `a`, a crash may restore the file `hs0` names), the file's rows at `hs0`. (F-D4-3, 2026-12-11,
@@ -170,7 +177,7 @@ def dataFirstLeftU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : D
         (restrictN (.only [go!"db"]) (GMap.delete go!"db" hs0.cur))) ∧ settledBelowU js hs0 n ∧ a.pend = some ∅⌝) ∗
     osSpineDur jd [go!"member", go!"snap"] js ∗ osNames js (.only [go!"db"]) (DFrac.own (1 : Qp).half) hs ∗
     dataSnapDbIdleH hs0 blank a.db ∗
-    (∃ x : Ino × DirCl × DataSub × backend.Data, ghostVar g.γdr 1 x) ∗
+    ghostVar g.γdr (1 : Qp).half (spineRowU js hs) ∗
     dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗ (∃ J i0 : Ino, dataView g.toG (.run false, J, i0)) ∗
     dataSnapsB (c.toN g.R) g.toG true ∗
     (∃ (jm : Ino) (hd hm : NamesH), ⌜touchAllU jd hd ∧ touchAllU jm hm⌝ ∗ osSpineDur jm [go!"snap"] js ∗
@@ -336,7 +343,7 @@ def dataCodeFSU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : Data
     (∃ (jm js : Ino) (hd hm hs : NamesH), osSpineDur jd [go!"member", go!"snap"] js ∗
       osNames jd (.except [go!"member"]) (DFrac.own (1 : Qp).half) hd ∗ touchLeft hd ∗
       osNames jm (.except [go!"snap"]) (DFrac.own (1 : Qp).half) hm ∗ touchLeft hm ∗
-      osNames js (.only [go!"db"]) (DFrac.own (1 : Qp).half) hs ∗
+      osNames js (.only [go!"db"]) (DFrac.own (1 : Qp).half) hs ∗ ghostVar g.γdr (1 : Qp).half (spineRowU js hs) ∗
       ∃ nc : Nat, osCommitLb nc ∗ ⌜settledBelowU js hs nc⌝) ∗
     (∃ q : Qp, osCallPerm (callKey g.R c.dd) q) ∗
     dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗
@@ -515,38 +522,84 @@ structure BackendPU (GF : BundledGFunctors) where
   cl : Cluster
   N : Nat
 
-/-- **The open backend's rows** (`bootstrapBackend.spec`'s first-start success post, `bootstrapBackend.lean:151`, at
-the generation's crash mode `mfU g`): the record `bk`, the backend's rows `bootBackendRows` with the open's output
-`openOutM` in the path row (the commit invariant `cmtInvKc` at `KBu`), the constructor's post at the crash tag `some i0`
-(`bootBackendNewM`), the data's facts, `Finalize`'s write-back token. -/
+/-- **`bootLeft N` without the open token** (`BootBackend.lean`'s `bootLeft`: the write-back tokens `bootstrap` leaves
+the server): the open token `bOpen γ 1` is kept apart by `backendU` (`bkCloseU`), for the error arms' `Close`
+(`bootstrap.go:113, :120, :127`; `bootstrappedBackend.Close`, `:180-182`). -/
+def bootLeftW (N : Nat) (γ : backend.BNames) : IProp GF := iprop(ownToks γ.wb (N + 7))
+
+/-- **The open backend's rows at the backend names `γB`, the open token apart** (`bootstrapBackend.spec`'s first-start
+success post, `bootstrapBackend.lean:151`, at the generation's crash mode `mfU g`): the record `bk` (read-only), the
+backend's rows `bootBackendRows` with the open's output `openOutM` in the path row (the commit invariant `cmtInvKc` at
+`KBu`), the data's facts, and the constructor's post at the crash tag at `Finalize`'s stage `fin`:
+* `false`, before `Finalize`: the constructor's post over the open's data `D` (`newPostKM` at `bootLeftW`) and
+  `Finalize`'s write-back token;
+* `true`, after it (`bootstrappedCluster.Finalize.spec`'s post, `bootstrap.go:584-599`): the membership buckets
+  created (`bootGo.withMemBkts D`, `MustCreateBackendBuckets`, `schema/membership.go:171-178`), the tracked buckets
+  idle (`bootNewPostIn`), the members buckets' claim tokens, and the backend `be` the cluster is tied to
+  (`SetBackend`, `:588`). -/
 def backendRowsU (p : BackendPU GF) (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (g : DataGU) (bkl : Loc)
-    (i0 : Ino) : IProp GF :=
+    (i0 : Ino) (γB : BNames) (be : Loc) (fin : Bool) : IProp GF :=
   iprop(∃ (bk : bootstrappedBackend) (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (D : backend.Data)
       (Qo0 Qs0 : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF),
-    bkl ↦ bk ∗ ⌜bk.snapshot' = null ∧ bootBackendData γA d D⌝ ∗
+    bkl ↦□ bk ∗ ⌜d.γB = γB ∧ d.be = be ∧ bk.snapshot' = null ∧ bootBackendData γA d D⌝ ∗
     bootBackendRows p.cfg bk γA cil d p.cl (Lk := Lk)
       (Hp := storage.openOutM (config.backendPathOf p.cfg.DataDir') d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
         (fun γB => batchLockInv γA (metaTMR p.cl γA.ph γB d.P (Ir γB))) p.cfg.UnsafeNoFsync'
         (bootQoS bk.beExist' Qo0 Qs0) i0 (mfU g)) ∗
-    bootBackendNewM p.cl p.N γA d D ((mfU (GF := GF) g).at i0).tagOf (Ir := Ir) ∗ backend.wbTok d.γB)
+    (if fin then
+      iprop(bootNewPostIn d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
+        (fun γB => batchLockInv γA (metaTMR p.cl γA.ph γB d.P (Ir γB))) (bootLeftW p.N) d.be
+        (bootGo.withMemBkts D) ((mfU (GF := GF) g).at i0).tagOf ∗
+        backend.rbClaimToks d.γB d.P membership.memberBkts)
+     else
+      iprop(backend.newPostKM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
+        (fun γB => batchLockInv γA (metaTMR p.cl γA.ph γB d.P (Ir γB))) (bootLeftW p.N) d.be D
+        ((mfU (GF := GF) g).at i0).tagOf ∗ backend.wbTok d.γB)))
 
-/-- **`backendU`** (`DataUI`): the store's persistent part, code's half of the view at `moved` (the body's other half,
-at the backend file `i0` its name `db` names), the backend file's one-shot shot at `i0`, and the half of `Finalize`'s
-stage: unset with the open backend's rows (`bootstrapBackend`'s post), or set (`Finalize` moved the rows into `finU`,
-which `dataU.serverRows.law` consumes; `backendU` itself is what the server keeps). -/
+/-- **The open backend's `Close` pieces** (`bootstrappedBackend.Close.spec`'s pre, `bootstrap.go:180-182`): the record
+read-only, its backend `be`, the backend's persistent handles at the mode tag, and the whole open token. Kept by
+`backendU` at both of `Finalize`'s stages (`Close` runs on `bootstrap`'s error arms and `NewServer`'s). -/
+def bkCloseU (bkl : Loc) (γB : BNames) : IProp GF :=
+  iprop(∃ (bk : bootstrappedBackend) (P : BParams) (W Pk : IProp GF) (be : Loc) (t : Option Ino),
+    bkl ↦□ bk ∗
+    ⌜bk.be' = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #be⌝ ∗
+    backend.isBackend γB P W Pk be ∗ backend.isStopChansM γB P W Pk be t ∗ backend.bOpen γB 1)
+
+/-- **`backendU`** (`DataUI`) at `Finalize`'s stage `fin` (skeleton D3-3, lead 2026-12-11): the store's persistent part,
+code's half of the view at `moved` (the body's other half, at the backend file `i0` its name `db` names), the backend
+file's one-shot shot at `i0`, the backend's `Close` pieces (`bkCloseU`), and half of `Finalize`'s stage at `fin`: unset
+with the open backend's rows (`bootstrapBackend`'s post, what `Finalize` takes), or set (`Finalize` moved its rows into
+`finU`, which `dataU.serverRows.law` consumes with this, returning `backendHoU`). -/
 def backendU (c : DataNU) (img : w64 → backend.Data → IProp GF) (p : BackendPU GF) (γd : GName) (bkl : Loc)
-    (Lk : TLink GF) (Ir : backend.BNames → IProp GF) : IProp GF :=
-  iprop(∃ (g : DataGU) (J i0 : Ino), ⌜gnAt g γd⌝ ∗ dataStoreInvU c img g γd ∗ dataView g.toG (.moved, J, i0) ∗
-    dghostVar g.γk DFrac.discard (some i0) ∗
-    ((ghostVar g.γfin (1 : Qp).half false ∗ backendRowsU p Lk Ir g bkl i0) ∨ ghostVar g.γfin (1 : Qp).half true))
+    (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (fin : Bool) : IProp GF :=
+  iprop(∃ (g : DataGU) (J i0 : Ino) (γB : BNames) (be : Loc), ⌜gnAt g γd⌝ ∗ dataStoreInvU c img g γd ∗
+    dataView g.toG (.moved, J, i0) ∗ dghostVar g.γk DFrac.discard (some i0) ∗ bkCloseU bkl γB ∗
+    ghostVar g.γfin (1 : Qp).half fin ∗ (if fin then iprop(emp) else backendRowsU p Lk Ir g bkl i0 γB be false))
 
-/-- **`finU`** (the FIX helper's new `DataUI` field, "Finalize's tie to the backend"; to be checked against
-`dataU.Finalize.spec`'s text): the open backend's rows at the backend `be` the record names, which `Finalize`
-moves out of `backendU` and `dataU.serverRows.law` consumes. `Finalize`'s own change (its membership buckets, `HDr`)
-is to be added here once its spec's post is fixed. -/
+/-- **The `Close` pieces without the open token** (`bkCloseU` but `bOpen`): what the handover keeps of the record and
+the backend's persistent handles once the server holds the open token (G2's `serverRows` lends it into `Hnew`). -/
+def bkHandleHoU (bkl : Loc) (γB : BNames) : IProp GF :=
+  iprop(∃ (bk : bootstrappedBackend) (P : BParams) (W Pk : IProp GF) (be : Loc) (t : Option Ino),
+    bkl ↦□ bk ∗
+    ⌜bk.be' = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #be⌝ ∗
+    backend.isBackend γB P W Pk be ∗ backend.isStopChansM γB P W Pk be t)
+
+/-- **`backendHoU`** (`DataUI`; the data helper's D3 finding, lead 2026-12-11): the open backend's handover part, what
+`dataU.serverRows.law` returns for `ImgR.dataHandover` at `Start`: the store's persistent part, code's half of the view
+at `moved`, the backend file's one-shot shot, `Finalize`'s stage set, and the record and the backend's handles
+(`bkHandleHoU`, the open token gone to the server). -/
+def backendHoU (c : DataNU) (img : w64 → backend.Data → IProp GF) (γd : GName) (bkl : Loc)
+    (Lk : TLink GF) (Ir : backend.BNames → IProp GF) : IProp GF :=
+  iprop(∃ (g : DataGU) (J i0 : Ino) (γB : BNames), ⌜gnAt g γd⌝ ∗ dataStoreInvU c img g γd ∗
+    dataView g.toG (.moved, J, i0) ∗ dghostVar g.γk DFrac.discard (some i0) ∗ ghostVar g.γfin (1 : Qp).half true ∗
+    bkHandleHoU bkl γB)
+
+/-- **`finU`** (`DataUI`): what `Finalize` (`bootstrap.go:584-599`) leaves of the open backend at the real backend `be`:
+its rows after `Finalize` (`backendRowsU … true`: the membership buckets created, the cluster tied to `be`), which
+`dataU.serverRows.law` consumes. -/
 def finU (p : BackendPU GF) (γd : GName) (bkl : Loc) (be : Loc) (Lk : TLink GF) (Ir : backend.BNames → IProp GF) :
     IProp GF :=
-  iprop(∃ (g : DataGU) (i0 : Ino), ⌜gnAt g γd⌝ ∗ backendRowsU p Lk Ir g bkl i0)
+  iprop(∃ (g : DataGU) (i0 : Ino) (γB : BNames), ⌜gnAt g γd⌝ ∗ backendRowsU p Lk Ir g bkl i0 γB be true)
 
 end backend
 
@@ -568,6 +621,7 @@ def FDU (c : DataNU) (img : w64 → backend.Data → IProp GF) (p : BackendPU GF
     isDataStoreO := isDataStoreO c img
     dataInvU := dataInvU c img
     backendU := backendU c img p
+    backendHoU := backendHoU c img
     snapU := snapU c img
     openCertU := openCertU p.cl lim
     finU := finU p
