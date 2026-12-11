@@ -10,9 +10,6 @@ Go (fork `ffcd2bf6e`): `bootstrap.go:63` calls `fileutil.TouchDirAll(cfg.Logger,
 `.touch` and keeps the `first` body's crash facts (`dataTouchD_stepU`). On an error (`fileutil.go:61, :84`) the claim is
 back at its new history (`.touch` nothing or the probe file), so the store is given back on both arms.
 
-Premises on the body that `DataU.lean` is to provide (findings F-D4-4, accepted 2026-12-11; stated as hypotheses
-until the body's sha lands): the store's persistent part gives `osInv ∗ osAboveInv` (`hOs`).
-
 Defs tier: lemmas; the Go call's theorem is `DataUTouchD.lean`'s. -/
 module
 
@@ -152,8 +149,8 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 
 /-- The spine arm holds the row state whole: code's half refutes it. -/
-theorem dataFirstLeftU_rowC (c : DataNU) (g : DataGU) (d : DA) (x : Ino × DirCl × DataSub × backend.Data) :
-    dataFirstLeftU (GF := GF) c g d ∗ ghostVar g.γdr (1 : Qp).half x ⊢ False := by
+theorem dataFirstLeftU_rowC (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (d : DA) (x : Ino × DirCl × DataSub × backend.Data) :
+    dataFirstLeftU (GF := GF) c img g d ∗ ghostVar g.γdr (1 : Qp).half x ⊢ False := by
   unfold dataFirstLeftU
   iintro ⟨⟨%blank, %jd, %js, %hs, %a, %n, %hs0, -, -, -, -, -, -, ⟨%y, H1⟩, -⟩, H2⟩
   ihave %h := ghostVar_valid_2 g.γdr y 1 x (1 : Qp).half $$ H1 H2
@@ -167,9 +164,9 @@ theorem dataFirstLeftU_rowC (c : DataNU) (g : DataGU) (d : DA) (x : Ino × DirCl
 at `first` refutes `opened`/`moved`, its half of the row state the spine arm): the body's row is code's `x`, with its
 crash facts, the body's half of the data directory's claims and of the row state; closed at new claims of the data
 directory `cd'` keeping the facts, the rest of the body as it was. -/
-theorem dataFirstAccDU (c : DataNU) (g : DataGU) (γd : GName) (E : CoPset) (hE : ↑dataN ⊆ E) (Jv iv : Ino)
+theorem dataFirstAccDU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (γd : GName) (E : CoPset) (hE : ↑dataN ⊆ E) (Jv iv : Ino)
     (x : Ino × DirCl × DataSub × backend.Data) :
-    ⊢ dataStoreInvU c g γd -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+    ⊢ dataStoreInvU c img g γd -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
       dataView g.toG (.first, Jv, iv) -∗ ghostVar g.γdr (1 : Qp).half x ={E, E \ ↑dataN}=∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ dataView g.toG (.first, Jv, iv) ∗
       ghostVar g.γdr (1 : Qp).half x ∗
@@ -220,7 +217,7 @@ theorem dataFirstAccDU (c : DataNU) (g : DataGU) (γd : GName) (E : CoPset) (hE 
   simp only [dataBodyU]
   icases Hb with (⟨%blank, %jd, %cd, %ms, %n, %Dd, %a, %htie, Hdirs, Hdbf, Hsnaps, Hauth⟩ | HL)
   rotate_left
-  · iexfalso; iapply dataFirstLeftU_rowC c g d x
+  · iexfalso; iapply dataFirstLeftU_rowC c img g d x
     iframe HL Hx
   obtain ⟨ha, hft, hgone, hmk⟩ := htie
   iunfold dataDirs at Hdirs
@@ -275,9 +272,9 @@ theorem dataN_sub_osAuMaskU : (↑dataN : CoPset) ⊆ Fs.osAuMask := by
 /-- **The store lends its half of the data directory's claim on `.touch` to a probe** (`touchOk`): per step, the store
 opened (`dataFirstAccDU`), the body's half of that claim given; at the commit the row state moves to the step's
 history on both halves, the crash facts carried (`dataTouchD_stepU`). -/
-theorem dataProbeLendDU (c : DataNU) (g : DataGU) (γd : GName) (jd : Ino) (cd0 : DirCl)
+theorem dataProbeLendDU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (γd : GName) (jd : Ino) (cd0 : DirCl)
     (ms : DataSub) (Dd : backend.Data) (Jv iv : Ino) :
-    dataStoreInvU (GF := GF) c g γd ⊢
+    dataStoreInvU (GF := GF) c img g γd ⊢
       osNamesLend jd cd0.touchN (1 : Qp).half (touchOk jd) (dataLdDU g jd cd0 ms Dd Jv iv) := by
   iintro #Hs
   unfold osNamesLend
@@ -292,7 +289,7 @@ theorem dataProbeLendDU (c : DataNU) (g : DataGU) (γd : GName) (jd : Ino) (cd0 
   iintro !> ⟨Hdr, Hvw⟩
   unfold Fs.osAUncPre
   iintro Hnc
-  imod dataFirstAccDU (GF := GF) c g γd Fs.osAuMask dataN_sub_osAuMaskU Jv iv
+  imod dataFirstAccDU (GF := GF) c img g γd Fs.osAuMask dataN_sub_osAuMaskU Jv iv
     ((jd, cd0.setTouch h, ms, Dd) : Ino × DirCl × DataSub × backend.Data) $$ Hs Hnc Hvw Hdr with
     ⟨Hnc, Hvw, Hdr, %blank, %n, %a, %hp, Hcd, Hdr2, Hback⟩
   dsimp only at hp
@@ -345,26 +342,23 @@ dataDirs arm): `TouchDirAll.spec` at `.dir jd` (the data directory exists: code'
 the claim of `jd` holding `.touch` under the store's lend (`dataProbeLendDU`), the leftover probe file read at the
 claim's current entries (its coherence). On both arms (`fileutil.go:61, :84` errors; batch 3's error arm) code's
 side comes back at the row whose claim is at the call's last history, `.touch` nothing or the probe file; the row's
-naming tie read from the body after the call. `hOs`: the store's persistent part gives `osInv ∗ osAboveInv`
-(F-D4-4, accepted; a premise until the body lands). -/
+naming tie read from the body after the call. The store's handle gives `osInv ∗ osAboveInv` (F-D4-4). -/
 theorem dataU.touchData_first (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
-    (c : DataNU) (hOs : ∀ g γd, dataStoreInvU (GF := GF) c g γd ⊢ osInv ∗ osAboveInv)
+    (c : DataNU) (img : w64 → backend.Data → IProp GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdd : c.dd = cfg.DataDir')
     (g : DataGU) (γd : GName) (x : Ino × DirCl × DataSub × backend.Data) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ zapLoggerOk cfg.Logger' ∗
-        dataStoreInvU c g γd ∗ dataCodeFxU c g x }}
+        dataStoreInvU c img g γd ∗ dataCodeFxU c img g x }}
       (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll)) (Val #cfg.Logger'))
         (Val #cfg.DataDir'))
     {{ (err : GoInterface), RET #err; (⌜err = GoInterface.nil⌝ ∨ ⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err) ∗
-        ∃ x' : Ino × DirCl × DataSub × backend.Data, dataCodeFxU c g x' }} := by
+        ∃ x' : Ino × DirCl × DataSub × backend.Data, dataCodeFxU c img g x' }} := by
   iintro %Φ ⟨#Hpkg, #Hlg, #Hs, Hc⟩ HΦ
-  ihave HO := hOs g γd $$ Hs
-  icases HO with ⟨#Hos, #Hab⟩
   ihave #Hs' := Hs
   iunfold dataStoreInvU at Hs'
   icases Hs' with ⟨-, #HH, -, %hfs⟩
   iunfold dataHU at HH
-  icases HH with ⟨#Hsi, -⟩
+  icases HH with ⟨#Hos, #Hab, #Hsi, -⟩
   obtain ⟨jx, cd, ms, Dd⟩ := x
   iunfold dataCodeFxU at Hc
   icases Hc with ⟨%jd, %Jv, %iv, Hvw, Hp, Hcp, Hk, %hx, Hnc0, Hdr, Hrc, Hdbc, HtD, HtM⟩
@@ -382,7 +376,7 @@ theorem dataU.touchData_first (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := 
     exact hcoh.2 (fun _ => True) (fun _ _ => trivial) go!".touch" (DirCl.touchN_mem cd)
   dsimp only
   rw [hv]
-  ihave #HL := dataProbeLendDU (GF := GF) c g γd jd cd ms Dd Jv iv $$ Hs
+  ihave #HL := dataProbeLendDU (GF := GF) c img g γd jd cd ms Dd Jv iv $$ Hs
   imod (Fs.osLogLb_0 (L := hG.goose_localGS)) with #Hlb0
   have hT1 := hT cfg.Logger' g.R c.dd (.dir jd 0) (DFrac.own 1) 1 cd.touchN (1 : Qp).half (1 : Qp).half cd.touchH
     (dataLdDU g jd cd ms Dd Jv iv) (fun _ _ => iprop(True)) hlen' (Qp.half_add_half 1) (DirCl.touchN_mem cd)
@@ -402,7 +396,7 @@ theorem dataU.touchData_first (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := 
   iunfold dataLdDU at HLd
   icases HLd with ⟨Hdr, Hvw⟩
   -- the row's naming tie, read from the body (the lend kept it at each step)
-  imod dataFirstAccDU (GF := GF) c g γd ⊤ CoPset.subseteq_top Jv iv
+  imod dataFirstAccDU (GF := GF) c img g γd ⊤ CoPset.subseteq_top Jv iv
     ((jd, cd.setTouch h', ms, Dd) : Ino × DirCl × DataSub × backend.Data) $$ Hs Hnc Hvw Hdr with
     ⟨Hnc, Hvw, Hdr, %blank, %n, %a, %hp, Hcd2, Hdr2, Hback⟩
   imod Hback $$ %(cd.setTouch h') %hp Hcd2 Hdr2 with -

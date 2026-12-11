@@ -35,10 +35,10 @@ variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 
 /-- **`dataU.snapIs.law` at the realization `FDU`** (row D4): `snapU` holds the snapshotter at `snapDirOf c.dd`, the
 configuration's (`c.dd = cfg.DataDir'`), and is persistent. -/
-theorem dataU.snapIs_holds (c : DataNU) (p : BackendPU GF) (lim : w64) (L : GooseLocalGS GF)
+theorem dataU.snapIs_holds (c : DataNU) (img : w64 → backend.Data → IProp GF) (p : BackendPU GF) (lim : w64) (L : GooseLocalGS GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdd : c.dd = cfg.DataDir') :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
-    dataU.snapIs.law (FDU c p lim L) cfg := by
+    dataU.snapIs.law (FDU c img p lim L) cfg := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   intro γd ss
   simp only [FDU]
