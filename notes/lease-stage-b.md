@@ -4001,3 +4001,38 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   stays S9's.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` in the tree (the
   temporary one at `lessor__Promote.lean` toggled by text for the builds, off).
+
+## pg58 (2026-12-11, promise ghost session 58: pg57 approved; its server source stopped, ledger pg58; (B)'s pins)
+
+- **Read:** pg57, ledger pg53-pg57. coordinator-E #84 7607631604: pg57 approved (items 1-3) on two conditions, recorded
+  in ledger pg57's decision line: (a) `etc/importers.py --uses lessor_apply_contract Results.lean`: `Results` only, no
+  use to discharge (recorded in pg57); (b) the landing-table line, added to ledger pg57: "`lessor_apply_contract`
+  (`Results.lean`): exported statement, new premise (the lessor's `minLeaseTTL` cell)".
+- **Stopped (ledger "2026-12-11 pg58 (S8c)", decision pending)** before any edit of pg57's items 1-3: their source,
+  `cfg.MinLeaseTTL' = lease.minTTLSecsOf scfg` at `NewServer`/`NewServerR`, is not provable. The lessor's minimum is
+  `int64(math.Ceil(minTTL.Seconds()))`; the local `Seconds_ptr.spec` keeps three of Perennial's four conjuncts, and
+  Perennial's fourth (needed by `float64Trunc_ceil_seconds_exact`) holds only below `2^53` ns, which neither
+  `lease.minTTLCfg` (`≤ 946080000·10^9`) nor `bootCfg` gives. Proposed: `Seconds_ptr.spec` back to Perennial's exact
+  post; `minTTLCfg` `+ sint.Z (minTTLOf cfg) < 2^53`; a law `lease.minTTLsecs_eq`. Fingerprint walk: `minTTLCfg`,
+  `Seconds_ptr.spec`, `srvLpFix`, `applySnapshot.spec`, `lessor_apply_contract`: reached by no axiom. So items 2
+  (the three posts' `grantTTLMt E.mt`) and 3 (the five places, `AEnv.mt` in `srvRestAt`, the restart consumers) wait
+  too: the chain's producer needs `isApplyLessor` at `E.mt`, whose server producers need the cell at `E.mt`.
+- **Done ((B), ledger pg53's approved texts, exact):** `LessorTimeNames.wt` (last field; allocated in
+  `NewLessorAlloc` at the placeholder `fun _ => True` until `NewLessor.spec` takes `Wt`); `lease.ttlRec`,
+  `lease.lessorTtlPin` (`InvLessor.lean`, after `lessorTimePins`) with `ttlRec_of_pin`, `ttlRec_pin` (after
+  `lessorPinT_agree`); `srvWlt` and `ttlK_of_ttlRec` (`LeaseTimeGhost.lean`, after `srvWlp`). Nothing uses them yet. Also `srvWlt_elim` (its revocable arm, a helper of `ttlK_of_ttlRec`);
+  `LessorTimeNames`' `countable`/`decEq` gain `wt`.
+- **Builds:** VM narrow green (`tmp/pg44/pg58-n3.log`); the cone against `714694adbf` (`tmp/pg44/pg58-c1.log`, with
+  the temporary `sorry`): green (230 leaves); `etc/tier-check.py --check`: ok (191 known).
+- **Next:** E's ruling on pg58; then pg57's items 1-3 (`Seconds_ptr.spec`'s fourth conjunct, `minTTLCfg`'s `2^53`,
+  `minTTLsecs_eq`, then `isApplyLessor`'s `mt`, the premises, `srvLpFix`, `applySnapshot.spec`'s cell), the three
+  posts (`grantTTLMt`), the five places and the restart consumers (`grantTTL_idem`); then the rest of (B):
+  `NewLessor.spec`'s `Wt` (the allocation's placeholder replaced; its pre needs the restart tie), `Grant`'s TTL wand,
+  `Renew`'s nil arm, `Recover`'s pre, `ttlTie`'s record, `GrantTtlEv`; the grant commit step and `LeaseGrant.spec`;
+  texts 3, 4, `srvWlg`; `leaseRenewAsPrimary`'s mint.
+- **¬leasesNoExpiry consumers** (for E's statement packet): still none that discharges the guard. The pass-throughs of
+  the guarded record stay pg56's: `promote_finishQ`, `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`,
+  `leasePromote.spec`, `ApplyLeasePrimary` (keeps it), `srvLessorEpoch`'s primary arm (text 2′). The first consumer
+  stays S9's.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` in the tree (the
+  temporary one at `lessor__Promote.lean` toggled by text for the builds, off).
