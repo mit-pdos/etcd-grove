@@ -127,7 +127,7 @@ theorem bootstrapBackend_member (D : DataUI GF) (W : WalUI GF) (cfg : go_etcd_io
     isplitr [Hb Hws]
     · iapply (hcert γd)
     iapply memberU_dataUpdPre K RH WH RU FU (W.isWalStoreU γw) cl id γw γd γc γt γa d0 openStep hop
-      (fun d => ∀ D0, d.db = some D0 → bkPreImageU D0) hpi D.M hM (fun w => hwn γw w) $$ Hmi Hb Hws
+      (fun d => ∀ D0, (d.db = some D0 ∨ d.pend = some D0) → bkPreImageU D0) hpi D.M hM (fun w => hwn γw w) $$ Hmi Hb Hws
   · inext
     iintro %bk %err Hr
     iapply HΦ
