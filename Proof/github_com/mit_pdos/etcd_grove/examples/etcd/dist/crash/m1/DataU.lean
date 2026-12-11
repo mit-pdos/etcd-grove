@@ -690,8 +690,11 @@ does not fix). -/
 def openCertU (cl : Cluster) (γd : GName) : IProp GF :=
   iprop(∃ g : DataGU, ⌜gnAt g γd⌝ ∗ □ ∀ lim : w64, openCertDefU cl lim g)
 
-/-- **The client mask** (`DataUI.M`): the file extension's update mask without the store's invariant. -/
-def dataMU : CoPset := Fs.osAuMask \ ↑dataN
+/-- **The client mask** (`DataUI.M`): the file extension's update mask without the store's invariant, and (D3-11,
+the data lead's decision 2026-12-11) without the backend files' invariants (`backend.dbNs p`, all below
+`nroot.@"etcdBackendDb"`, `InvBbolt.lean:224`), so that the client's update can be committed inside `bootstrapBackend`'s
+open of the backend file (`backend.newFileM`'s update runs without `dbNs path`, `InvNew.lean:497`). -/
+def dataMU : CoPset := (Fs.osAuMask \ ↑dataN) \ ↑(ndot nroot "etcdBackendDb")
 
 theorem memberUN_dataN : (↑memberUN : CoPset) ## ↑dataN := by
   unfold memberUN dataN; exact ndot_ne_disjoint nroot (by decide)
@@ -700,13 +703,16 @@ theorem memberUN_sub_dataMU : (↑memberUN : CoPset) ⊆ dataMU := by
   have h1 : (↑memberUN : CoPset) ## ↑Fs.osN := by unfold memberUN Fs.osN; exact ndot_ne_disjoint nroot (by decide)
   have h2 : (↑memberUN : CoPset) ## ↑Fs.osShN := by unfold memberUN Fs.osShN; exact ndot_ne_disjoint nroot (by decide)
   have h3 := memberUN_dataN
+  have h4 : (↑memberUN : CoPset) ## ↑(ndot nroot "etcdBackendDb") := by
+    unfold memberUN; exact ndot_ne_disjoint nroot (by decide)
   intro q hq
-  exact Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2
-    ⟨CoPset.mem_full, fun hn => h1 q ⟨hq, hn⟩⟩, fun hn => h2 q ⟨hq, hn⟩⟩, fun hn => h3 q ⟨hq, hn⟩⟩
+  exact Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2
+    ⟨CoPset.mem_full, fun hn => h1 q ⟨hq, hn⟩⟩, fun hn => h2 q ⟨hq, hn⟩⟩, fun hn => h3 q ⟨hq, hn⟩⟩,
+    fun hn => h4 q ⟨hq, hn⟩⟩
 
 theorem dataN_disj_dataMU : (↑dataN : CoPset) ## dataMU := by
   intro q ⟨_, hq⟩
-  exact (Iris.Std.LawfulSet.mem_diff.1 hq).2 (by assumption)
+  exact (Iris.Std.LawfulSet.mem_diff.1 (Iris.Std.LawfulSet.mem_diff.1 hq).1).2 (by assumption)
 
 open Iris.ProgramLogic Iris.Std in
 /-- **Nesting at an `os` step** (`Robust.dataStore_nest` over `dataAbsU γd ½`): the store opened with the token the `os`
