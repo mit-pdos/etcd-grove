@@ -190,7 +190,8 @@ theorem dataMTouchU_ss (jm : Ino) (cm : DirCl) (ss ss' : Option (Ino × NamesH))
 
 theorem dataRowCU_made (jd : Ino) (cd : DirCl) (jm : Ino) (cm : DirCl) (js : Ino) (hs : NamesH) (Dd : backend.Data) :
     dataRowCU (GF := GF) ((jd, cd, some (jm, cm, some (js, hs)), Dd) : Ino × DirCl × DataSub × backend.Data) ⊣⊢
-      ∃ (h1 hd h2 hm : NamesH), ⌜cd = DirCl.split go!"member" h1 hd ∧ cm = DirCl.split go!"snap" h2 hm⌝ ∗
+      ∃ (h1 hd h2 hm : NamesH), ⌜cd = DirCl.split go!"member" h1 hd ∧ cm = DirCl.split go!"snap" h2 hm ∧
+          hd.cur !! go!".touch" = none ∧ hm.cur !! go!".touch" = none⌝ ∗
         osNames jd (.except [go!"member"]) (DFrac.own (1 : Qp).half) hd ∗
         osNames jm (.except [go!"snap"]) (DFrac.own (1 : Qp).half) hm ∗ osSpineDur jd [go!"member", go!"snap"] js := .rfl
 

@@ -270,11 +270,11 @@ variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 
 /-- **`dataU.Finalize.spec` at the realization `FDU`**, over `bootstrappedCluster.Finalize.spec`'s first-start arm
 (`dataU.finalize_wp` at `FDU`'s instance). -/
-theorem dataU.Finalize_holds (c : DataNU) (img : w64 → backend.Data → IProp GF) (p : BackendPU GF) (lim : w64)
+theorem dataU.Finalize_holds (c : DataNU) (imgF : GooseLocalGS GF → w64 → backend.Data → IProp GF) (p : BackendPU GF) (lim : w64)
     (L : GooseLocalGS GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
-    bootstrappedCluster.Finalize.spec (GF := GF) → dataU.Finalize.spec (FDU c img p lim L) cfg :=
-  fun hFin => dataU.finalize_wp (hG := ⟨G, Robust.atCtxD L⟩) c img p cfg hFin
+    bootstrappedCluster.Finalize.spec (GF := GF) → dataU.Finalize.spec (FDU c imgF p lim L) cfg :=
+  fun hFin => dataU.finalize_wp (hG := ⟨G, Robust.atCtxD L⟩) c (imgF L) p cfg hFin
 
 end fin
 

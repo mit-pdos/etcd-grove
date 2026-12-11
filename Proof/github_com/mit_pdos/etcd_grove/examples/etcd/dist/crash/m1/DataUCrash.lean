@@ -1390,13 +1390,14 @@ are `R`, `osSharedInv` agreeing at `L`) and the request-id issue record's crash 
 abstract state. The file system's configuration (`hfs`) and the data directory's length bound (`hdf`, `DirFits`: the
 snapshot files' paths fit) are the deployment's, as `dataAllocU`'s. No later credit. -/
 theorem restDU_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (V' : Hist) (c : DataNU)
-    (img : w64 → backend.Data → IProp GF) (d : DA) (R : Roots)
+    (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (d : DA) (R : Roots)
     (hfs : ∃ cx, theFs GF = some cx) (hdf : DirFits c.dd) :
-    ⊢ RestDU c img L d -∗ dataInU L L' Q R c.dd V' -∗
+    ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗ RestDU c img L d -∗ dataInU L L' Q R c.dd V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')) ={⊤}=∗
       RestDU c img L' d := by
-  iintro HR Hin Hic
+  iintro #Himg HR Hin Hic
   iunfold RestDU at HR
+  iunfold RestDUi at HR
   icases HR with ⟨%hd, ⟨%R0, Hidle, Hroot⟩, #Hid⟩
   iunfold dataRootU at Hroot
   icases Hroot with ⟨-, -, #Hsi0, -⟩
@@ -1412,13 +1413,15 @@ theorem restDU_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF)
   obtain ⟨jd0, hrd0⟩ := hroot
   have hsd : config.snapDirOf c.dd = joinPath c.dd [go!"member", go!"snap"] :=
     Robust.snapDirOf_joinPath_root hRok hrd0
-  have hcr := dataIdleU_crash (GF := GF) Q L L' D true V' Js (c.toN R0) img d.db hfs hV2 hw hJs hsd
+  have hcr := dataIdleU_crash (GF := GF) Q L L' D true V' Js (c.toN R0) (img L) d.db hfs hV2 hw hJs hsd
     (snap.pathFits_snapDBPath hdf) hD
   simp only [DataNU.toN_R, DataNU.toN_dd] at hcr
   imod hcr $$ Hr Hsi Hsi' HJs Hos Hcp Hidle with ⟨%D', Hidle', Hcs, -⟩
   imod idPfxInv_crash (atCtxD L) (atCtxD L') (semL := sem) (semL' := sem) c.gen c.pfx $$ Hid Hic with #Hid'
+  ihave Hidle' := dataIdleU_img L' (c.toN R0) (img L) (img L') d.db $$ Himg Hidle'
   imodintro
   iunfold RestDU
+  iunfold RestDUi
   isplitr; · ipureintro; exact hd
   iframe Hid'
   iexists R0
@@ -1475,15 +1478,15 @@ at `dd`, the generation's crash, the crash glue's data input at the machine's ro
 (`dataCrashC`: images kept, no rename, every backend left a boot stage or `dd`'s). Two later credits: the handles'
 registry (the snapshot directory's handle) and the snapshot directory's invariant. -/
 theorem dataU_crashCore (Q : OsState → OsState → Prop) (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st')
-    (L L' : GooseLocalGS GF) (V' : Hist) (c : DataNU) (img : w64 → backend.Data → IProp GF) (γd : GName) (q : Qp)
+    (L L' : GooseLocalGS GF) (V' : Hist) (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (γd : GName) (q : Qp)
     (dd : DA) (R : Roots) (hfs : ∃ cx, theFs GF = some cx) (hdf : DirFits c.dd) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-    ⊢ dataInvU c img γd -∗ PreDU L γd -∗ dataAbsU γd q dd -∗ £ 2 -∗ crashed (hC := (atCtxD L).goose_crashGS) -∗
+    ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗ dataInvU c (img L) γd -∗ PreDU L γd -∗ dataAbsU γd q dd -∗ £ 2 -∗ crashed (hC := (atCtxD L).goose_crashGS) -∗
       dataInU L L' Q R c.dd V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')) ={⊤}=∗
       ∃ d' : DA, ⌜dataCrashC dd d'⌝ ∗ RestDU c img L' d' := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-  iintro #Hinv Hpre Hda Hlc #Hcr Hin Hic
+  iintro #Himg #Hinv Hpre Hda Hlc #Hcr Hin Hic
   iunfold dataInvU at Hinv
   icases Hinv with ⟨%g, %hg, #Hs⟩
   iunfold dataStoreInvU at Hs
@@ -1511,14 +1514,16 @@ theorem dataU_crashCore (Q : OsState → OsState → Prop) (hQ : ∀ st st', Q s
   ihave %eR := osRoots_agree (L := atCtxD L) g.R R $$ Hr0 Hr1
   subst eR
   imod osSharedInv_rootsOk (L := atCtxD L') (E := ⊤) g.R (by simp) $$ Hsi' with %hRok
-  imod dataRestU_crash Q hQ L L' D Js V' c img g dd hfs hdf hV2 hw hJs hD $$ Hr Hcr Hsi' HJs Hos Hcp Hlc HH Hrest
+  imod dataRestU_crash Q hQ L L' D Js V' c (img L) g dd hfs hdf hV2 hw hJs hD $$ Hr Hcr Hsi' HJs Hos Hcp Hlc HH Hrest
     with ⟨%d', ⟨%hcr, %hpend, %hok⟩, Hidle', Hcs⟩
   imod idPfxInv_crash (atCtxD L) (atCtxD L') (semL := sem) (semL' := sem) c.gen c.pfx $$ Hid Hic with #Hid'
   -- `RestDU`'s pure part: the store's facts on `dd` and the crash relation
   imodintro
   iexists d'
   isplitr; · ipureintro; exact hcr
+  ihave Hidle' := dataIdleU_img L' (c.toN g.R) (img L) (img L') d'.db $$ Himg Hidle'
   iunfold RestDU
+  iunfold RestDUi
   isplitr
   · ipureintro
     obtain ⟨hs, hr, hb⟩ := hcr
