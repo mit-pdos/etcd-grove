@@ -49,6 +49,10 @@ abbrev dataCrashCoreU.law : Prop :=
       idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')) ={⊤}=∗
       ∃ d' : DA, ⌜dataCrashC dd d'⌝ ∗ RestDU c img L' d'
 
+/-- The data core holds (`dataU_crashCore`, d4-m1-data `0e3dd4dd13`, sorry-free). -/
+theorem dataCrashCoreU_holds : dataCrashCoreU.law (GF := GF) :=
+  fun Q hQ L L' V' c img γd q dd R hfs hdf => dataU_crashCore Q hQ L L' V' c img γd q dd R hfs hdf
+
 end crash
 
 section comp
