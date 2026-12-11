@@ -778,12 +778,14 @@ theorem rnDurK_allocFE (E : CoPset) (γn : SrvRaft) (id : w64) (x : CrashNames) 
   imod (token_alloc (GF := GF)) with ⟨%γa, Ha⟩
   imod (token_alloc (GF := GF)) with ⟨%γk, Hk⟩
   imod (dghostVar_alloc (GF := GF) ()) with ⟨%γt, Ht⟩
+  -- (C11) the WAL slot, unhanded
+  imod (dghostVar_alloc (GF := GF) (none : Option (GName × Robust.WalMeta))) with ⟨%γu, Hu⟩
   icases (ghostVar_split_half γv 1 ((((v, none) : WalViewK), f) : WalViewK × Bool)).1 $$ Hvw with ⟨Hv1, Hv2⟩
-  let νk : WalNamesK GF := ⟨⟨h, γv, γc, γo, γs, γa⟩, γk, x, γt, sd⟩
+  let νk : WalNamesK GF := ⟨⟨h, γv, γc, γo, γs, γa⟩, γk, x, γt, sd, γu⟩
   have hr : recsOf v σ = σ := by unfold recsOf; rw [Hpn]
   imod (inv_alloc rnDurKN E iprop(rnDurBodyK γn id νk h ∨
       (token νk.ν.stop ∗ token νk.ν.app ∗ token νk.ν.ok ∗ dghostVar νk.tkn DFrac.discard ())))
-    $$ [Hv1 Hca Ht Hr HrS] with #Hinv
+    $$ [Hv1 Hca Ht Hr HrS Hu] with #Hinv
   · inext
     ileft
     iunfold rnDurBodyK
@@ -798,11 +800,13 @@ theorem rnDurK_allocFE (E : CoPset) (γn : SrvRaft) (id : w64) (x : CrashNames) 
     · iapply rnBaseRowK_none (γn.snapLoc id) v σ Hbl Hpn
     isplitr
     · ipureintro; exact ⟨Hv, fun _ _ _ hp => by simp at hp, Hho, histReadsK_of_none Hpn Hrd⟩
-    ileft
-    simp only [durOf]
     isplitl [HrS]
-    · iexact HrS
-    · iunfold rnPendK; itrivial
+    · ileft
+      simp only [durOf]
+      isplitl [HrS]
+      · iexact HrS
+      · iunfold rnPendK; itrivial
+    · iunfold walSlotK; ileft; iexact Hu
   imodintro
   iexists νk
   isplitr

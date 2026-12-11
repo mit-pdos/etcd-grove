@@ -61,6 +61,8 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.WalRecsH
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvRaftLog
 public import Perennial.Ghost.SavedProp
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalReads
+-- (C11) the one `Pos.Countable WalAbs` instance, so that the slot's `ghostVar γw` is the dist skeleton's `walAbsU γw`
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Model.WalAbsCountable
 
 @[expose] public section
 
