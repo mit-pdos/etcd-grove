@@ -2209,6 +2209,20 @@ def dataSnapDbIdleH (hs : NamesH) (blank : Bool) (o : Option backend.Data) : IPr
           ⌜o.getD ∅ = ∅ ∨ o.getD ∅ = (∅ : bbolt.Data).insert go_etcd_io.etcd.server.v3.storage.schema.metaName ∅⌝) ∨
         (⌜blank = true⌝ ∗ bbolt.fileHoldsMDurS i (o.getD ∅))))
 
+/-- (T2, ½ split, the lead 2026-12-11) **The leftover body's half of the claims beside the spine**: the data directory's
+`.except [member]` and `member`'s `.except [snap]`, at records whose probe name `.touch` holds nothing or a file and
+whose names are the probe and the spine's, after a crash keeping any entries `K` (`valAfter`, as the first arm's
+`dataLeftHA`, but unconditional: the records start settled, X4, and the `TouchDirAll`s that lend them write only a file at
+`.touch` and remove it): what the body's crash needs to give the next generation `touchLeft` and `namesIn`
+(`dataBody_crash_firstLeft`). Code holds the other halves (`dataCodeFS`). -/
+def dataLeftHalves (jd : Ino) : IProp GF :=
+  iprop(∃ (jm : Ino) (hd hm : NamesH),
+    ⌜∀ K : Nat → Prop,
+      (touchP (hd.valAfter jd K) ∧ ∀ b, (hd.valAfter jd K b).isSome → b ∈ [go!".touch", go!"member"]) ∧
+      (touchP (hm.valAfter jm K) ∧ ∀ b, (hm.valAfter jm K b).isSome → b ∈ [go!".touch", go!"snap"])⌝ ∗
+    osSpineDur jd [go!"member"] jm ∗ osNames jd (.except [go!"member"]) (DFrac.own (1 : Qp).half) hd ∗
+    osNames jm (.except [go!"snap"]) (DFrac.own (1 : Qp).half) hm)
+
 /-- (#92 item 4 gap 4, `dataFirstLeft`: proving-2's approval #92 7577585910 of the design in #92 7577528196) **`first`
 at a data directory a crashed first start left with `member/snap` made** (`dataIdleFresh`'s third arm, booted by
 `dataBootF_snapLeft`). The crash turned the path's claims (`.only [member]` of the data directory, `.only [snap]` of
@@ -2221,9 +2235,9 @@ body holds the arm's other rows as the idle has them (the spine, the claim on `d
 whose share of the call permission is code's, `dataCodeF`'s spine arm), and the rest of `.first`: the lifecycle's half
 and tie, the floor and take tokens, `γk`'s and the view's halves, `γdb`/`γdt` whole, and the row state `γdr` whole (so
 that code's `dataCodeFx`, which holds half of it, refutes this disjunct: every step from `.first` runs at code's whole
-permission, `dataFirstLeft_rowC`). Its crash is the idle's rest crash (`dataIdleFresh_crash3`). The data directory's
-and `member`'s other claims (`.except [member]`, `.except [snap]`) are not kept: the crash takes the new generation's
-claims. Nothing steps out of it yet (the snapshot step at a found directory: `bootFirstG.snap.law`'s spine case,
+permission, `dataFirstLeft_rowC`). Its crash is the idle's rest crash (`dataIdleFresh_crash3`). (T2, the lead 2026-12-11) The data directory's
+and `member`'s other claims (`.except [member]`, `.except [snap]`): half here (`dataLeftHalves`, with their probe names'
+shapes, for the crash), half code's (`dataCodeFS`). Nothing steps out of it yet (the snapshot step at a found directory: `bootFirstG.snap.law`'s spine case,
 SCAFFOLD). -/
 def dataFirstLeft (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) : IProp GF :=
   iprop(∃ (blank : Bool) (jd js : Ino) (hs : NamesH) (b : DbFresh),
@@ -2232,7 +2246,7 @@ def dataFirstLeft (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) : IProp
     dataFresh c.γf (1 : Qp).half b ∗ dataFirstLife cl g d b ∗
     (∃ x : Nat, (dataFloorA c x ∗ dataTakeFree g 0 ∗ dataTakeFree g 0 ∗ dataLiveReg g 0 none) ∗
       ⌜x = 0 ∧ ∀ D, (d.db.getD ∅ = D ∨ d.pend = some D) → x ≤ cl.idx D⌝) ∗
-    osSpineDur jd [go!"member", go!"snap"] js ∗ osNames js (.only [go!"db"]) (DFrac.own 1) hs ∗
+    osSpineDur jd [go!"member", go!"snap"] js ∗ dataLeftHalves jd ∗ osNames js (.only [go!"db"]) (DFrac.own 1) hs ∗
     dataSnapDbIdleH hs blank d.db ∗
     (∃ x : Ino × DirCl × DataSub × backend.Data, ghostVar g.γdr 1 x) ∗
     dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗ (∃ J i0 : Ino, dataView g (.first, J, i0)) ∗
@@ -2244,7 +2258,7 @@ theorem dataFirstLeft_rowC (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs
     (x : Ino × DirCl × DataSub × backend.Data) :
     dataFirstLeft c cl g d ∗ ghostVar g.γdr (1 : Qp).half x ⊢ False := by
   unfold dataFirstLeft
-  iintro ⟨⟨%blank, %jd, %js, %hs, %b, -, -, -, -, -, -, -, ⟨%y, H1⟩, -⟩, H2⟩
+  iintro ⟨⟨%blank, %jd, %js, %hs, %b, -, -, -, -, -, -, -, -, ⟨%y, H1⟩, -⟩, H2⟩
   ihave %h := ghostVar_valid_2 g.γdr y 1 x (1 : Qp).half $$ H1 H2
   exfalso
   have h1 := h.1
@@ -2258,14 +2272,14 @@ theorem dataFirstLeft_view (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs
     dataFirstLeft c cl g d ⊢
       ∃ v : DataView, ⌜v.1 = .first⌝ ∗ dataView g v ∗ (dataView g v -∗ dataFirstLeft c cl g d) := by
   unfold dataFirstLeft
-  iintro ⟨%blank, %jd, %js, %hs, %b, %hp, H1, H2, H3, H4, H5, H6, H7, H8, ⟨%J, %i0, Hv⟩, H11, H12⟩
+  iintro ⟨%blank, %jd, %js, %hs, %b, %hp, H1, H2, H3, H4, H4', H5, H6, H7, H8, ⟨%J, %i0, Hv⟩, H11, H12⟩
   iexists (DataPh.first, J, i0)
   iframe Hv
   isplitr; · ipureintro; rfl
   iintro Hv
   iexists blank, jd, js, hs, b
   isplitr; · ipureintro; exact hp
-  iframe H1 H2 H3 H4 H5 H6 H7 H8 H11 H12
+  iframe H1 H2 H3 H4 H4' H5 H6 H7 H8 H11 H12
   iexists J, i0; iexact Hv
 
 /-- (#92 gap 4) **The leftover body holds the lifecycle's fresh half** (so a born certificate refutes it). -/
@@ -2395,7 +2409,7 @@ theorem dataBody_noPayload (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs
   iintro ⟨(⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %w, -, -, -, -, -, -, -, %p1, H1, -⟩ | HL), H2⟩
   · iapply hq p1 p $$ [$H1 $H2]
   · unfold dataFirstLeft
-    icases HL with ⟨%blank, %jd, %js, %hs, %b, -, -, -, -, -, -, -, -, -, -, -, %p1, H1, -⟩
+    icases HL with ⟨%blank, %jd, %js, %hs, %b, -, -, -, -, -, -, -, -, -, -, -, -, %p1, H1, -⟩
     iapply hq p1 p $$ [$H1 $H2]
 
 /-- ((P), H7-d11 2026-12-09) **Code's side at code's row state `x`, at the whole call permission** (`dataCodeF`'s first
@@ -2414,13 +2428,22 @@ directory's). No `Mkdir` runs there (both directories exist); no step from it is
 and `bootFirstG.snap.law`'s spine cases, SCAFFOLD). (D6 arm 3, d26b × bss 2026-12-11, hSS's placement) With the
 snapshot directory's prefix handle `snapDirPre` at the data store's images and removal facts, which `dataBootF_snapLeft`
 allocates (`snapDirRaw_alloc`): the spine case's `bootstrapSnapshot` takes it (`.restart`'s `snapDirPre ∨ snapDirInvH`).
-On code's side, not in the body: it holds an invariant, and the body is timeless. -/
+On code's side, not in the body: it holds an invariant, and the body is timeless. (T2, E #92 7610309490; ½ split by the
+lead 2026-12-11, mirroring the first arm's `dataRowC`) Code's half of the data directory's and `member`'s claims beside
+the spine (`.except [member]`, `.except [snap]`, as the idle's arm 2 holds them: the two `TouchDirAll`s take them),
+with what a crashed start left at their probe names `.touch` (`tmpEnt`) and their name shapes (`namesIn`, what
+`dataHalfKA` keeps), the file system's invariants and the first open's token, as `dataCodeFxE` for the first arm; the
+leftover body holds the other halves (`dataLeftHalves`). -/
 def dataCodeFS (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) : IProp GF :=
   iprop(ghostVar g.γa (1 : Qp).half d ∗
     ∃ (jd J i0 : Ino), dataView g (.first, J, i0) ∗ osPathS c.R c.dd (DFrac.own 1) jd ∗
       (∃ js : Ino, osSpineDur jd [go!"member", go!"snap"] js) ∗ (∃ q : Qp, osCallPerm (callKey c.R c.dd) q) ∗
       dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗
-      snapDirPre (config.snapDirOf c.dd) c.γd (dataImgG c cl g) (dataRmG c g))
+      snapDirPre (config.snapDirOf c.dd) c.γd (dataImgG c cl g) (dataRmG c g) ∗
+      osInv ∗ osAboveInv ∗ token g.γfo ∗
+      ∃ (jm : Ino) (hd hm : NamesH), ⌜namesIn hd [go!".touch", go!"member"] ∧ namesIn hm [go!".touch", go!"snap"]⌝ ∗
+        osSpineDur jd [go!"member"] jm ∗ osNames jd (.except [go!"member"]) (DFrac.own (1 : Qp).half) hd ∗ WalFs.tmpEnt (hd.cur !! go!".touch") ∗
+        osNames jm (.except [go!"snap"]) (DFrac.own (1 : Qp).half) hm ∗ WalFs.tmpEnt (hm.cur !! go!".touch"))
 
 /-- `member`'s probe name `.touch`, as a row's claims on it have it (a crash keeping every entry); nothing without
 `member`. -/
@@ -2595,6 +2618,9 @@ theorem osSpineDur_timeless (j : Ino) (cs : List GoString) (j' : Ino) : Timeless
 
 instance (j : Ino) (cs : List GoString) (j' : Ino) : Timeless (osSpineDur (GF := GF) j cs j') :=
   osSpineDur_timeless j cs j'
+
+instance dataLeftHalves_timeless (jd : Ino) : Timeless (dataLeftHalves (GF := GF) jd) := by
+  unfold dataLeftHalves; infer_instance
 
 /-- (D8) A durable spine is a spine at `discard` (the path's rows, without the crash promises). -/
 theorem osSpineDur_spine (j : Ino) (cs : List GoString) (j' : Ino) :
@@ -3202,7 +3228,10 @@ held raw at the roots with the snapshot map's authority (`snapCrash.snapDirRaw` 
 d26b 2026-12-11: the files a peer's snapshot left before the birth, certified; no saved index without its file, the
 removal facts `False`, since no `ReleaseSnapDBs` runs before the birth; (a′) H7-d11's `snapDirRawNA` before, its
 authority in `compX.unborn`; its invariant `snapDirKeep`, which a crash at rest cannot open without a second later
-credit). Without `member/snap` the authority alone (D6: the member invariant's not-born map, through the crash). -/
+credit). Without `member/snap` the authority alone (D6: the member invariant's not-born map, through the crash).
+(T1, E #92 7610309490; X1, E 7613606960; X4, the records settled, pending E) At `member/snap` the two claims beside the spine carry what is left at their probe
+names `.touch` (`touchLeft`, which the next start's `TouchDirAll`s take through `dataCodeFS`) and their name shapes
+(`namesIn`); the producers put the arm's top-level records `h`/`hm` at the spine's names only. -/
 def dataMemberIdle (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (jd : Ino) (h : NamesH) (jm : Ino)
     (hm : NamesH) (blank : Bool) (o : Option backend.Data) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
@@ -3210,9 +3239,11 @@ def dataMemberIdle (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (jd : Ino)
     ((osNames (L := atCtxD L) jd (.except []) (DFrac.own 1) h ∗ osNames (L := atCtxD L) jm (.except []) (DFrac.own 1) hm ∗
       ⌜hm.cur !! go!"snap" = none ∧ blank = false ∧ o.getD ∅ = ∅⌝ ∗ ghostMapAuth c.γd 1 (∅ : GMap w64 Unit)) ∨
      ∃ (js : Ino) (hs : NamesH), ⌜hm.cur !! go!"snap" = some (.dir js) ∧ namesSettled js hs⌝ ∗
-       (∃ hd' hm' : NamesH, osNames (L := atCtxD L) jd (.except [go!"member"]) (DFrac.own 1) hd' ∗
-         osNames (L := atCtxD L) jm (.except [go!"snap"]) (DFrac.own 1) hm') ∗
-       osSpineDur jd [go!"member", go!"snap"] js ∗ dataSnapCall L c ∗
+       (∃ hd' hm' : NamesH, ⌜namesSettled jd hd' ∧ namesSettled jm hm' ∧
+           namesIn hd' [go!".touch", go!"member"] ∧ namesIn hm' [go!".touch", go!"snap"]⌝ ∗
+         osNames (L := atCtxD L) jd (.except [go!"member"]) (DFrac.own 1) hd' ∗ touchLeft hd' ∗
+         osNames (L := atCtxD L) jm (.except [go!"snap"]) (DFrac.own 1) hm' ∗ touchLeft hm') ∗
+       osSpineDur jd [go!"member", go!"snap"] js ∗ osSpineDur jd [go!"member"] jm ∗ dataSnapCall L c ∗
        osNames (L := atCtxD L) js (.only [go!"db"]) (DFrac.own 1) hs ∗ dataSnapDbIdle L hs blank o ∗
        snapCrash.snapDirRaw c.R (config.snapDirOf c.dd) c.γd cl.imgC (fun _ : w64 => iprop(False))))
 
