@@ -92,7 +92,7 @@ variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.b
 variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 
 /-- `dataSnapDbIdleHU`'s current `db` entry: nothing (the data `∅`) or a file. -/
-theorem dataSnapDbIdleHU_cur (hs : NamesH) (blank : Bool) (o : Option backend.Data) :
+theorem dataSnapDbIdleHU_curD (hs : NamesH) (blank : Bool) (o : Option backend.Data) :
     dataSnapDbIdleHU (GF := GF) hs blank o ⊢ dataSnapDbIdleHU hs blank o ∗
       ⌜(hs.cur !! go!"db" = none ∧ o.getD ∅ = ∅) ∨ ∃ i, hs.cur !! go!"db" = some (.file i)⌝ := by
   iintro H
@@ -197,7 +197,7 @@ theorem dataFirstLeftU_facts (c : DataNU) (img : w64 → backend.Data → IProp 
   icases ghostVar_agree g.γdr _ _ _ _ $$ Hdr Hdr2 with %he
   obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := spineRowU_injD he
   obtain ⟨rfl, hpa, hDd⟩ := hr
-  icases dataSnapDbIdleHU_cur _ blank a.db $$ Hdbi with ⟨Hdbi, %hcur⟩
+  icases dataSnapDbIdleHU_curD _ blank a.db $$ Hdbi with ⟨Hdbi, %hcur⟩
   obtain ⟨ha, hR, hrw, hcl, hlen, hset⟩ := hp
   have had : a = d.toAbs := by
     rcases ha with ha | ⟨-, ha⟩
