@@ -92,11 +92,43 @@ theorem walRepC_ofK (a : WalA GF) (md : WalMeta) (id cid : w64) (i : Nat) (σ : 
       exact ⟨hmd, rfl, hr⟩
     ileft; ipureintro; exact List.cons_ne_nil x xs
 
+/-- **Closed files at rest with a row are `walRepCD`** (`walRepC_ofK` with the row at the files' history; at `Hc = []`
+the row is dropped). -/
+theorem walRepCD_ofK (a : WalA GF) (Pd : WalHist → IProp GF) (md : WalMeta) (id cid : w64) (i : Nat)
+    (σ : StorContents) (Hc : WalHist) (n : Nat) (hn : n = Hc.length) (hmd : md = walMetaEnc id cid) :
+    walFilesK a id cid i σ Hc false ∗ walFilesH a ∗ Pd Hc ⊢ walRepCD a Pd (walAbsOfHist md Hc n) ∗ walHRest a Hc := by
+  subst hn
+  rcases Hc with _ | ⟨x, xs⟩
+  · have e : walAbsOfHist md ([] : WalHist) ([] : WalHist).length = .made md [] 0 := by
+      simp [walAbsOfHist, walReadsOf]
+    have hk := walRepC_ofK a md id cid i σ ([] : WalHist) ([] : WalHist).length rfl hmd
+    rw [e] at hk
+    rw [e]
+    simp only [walRepCD]
+    iintro ⟨HK, Hh, -⟩
+    iapply hk
+    iframe HK Hh
+  · obtain ⟨c, H, he⟩ := walAbsOfHist_cons md (x :: xs).length (List.cons_ne_nil x xs)
+    have hr : c :: H = walReadsOf (x :: xs) := by
+      simp only [walAbsOfHist] at he
+      injection he with _ h2 _
+      exact h2.symm
+    rw [he]
+    unfold walRepCD walHRest
+    iintro ⟨HK, Hh, HP⟩
+    isplitl [HK Hh HP]
+    · iexists i, σ, id, cid, (x :: xs)
+      iframe HK Hh HP
+      ipureintro
+      exact ⟨hmd, rfl, hr⟩
+    ileft; ipureintro; exact List.cons_ne_nil x xs
+
 /-- **What a born WAL's crash leaves**, at the kept prefix `Hc` of the history raft held: the next generation's closed
 representation at the state recomputed from `Hc` (finding A: not from the store's `w`), and `Hc` at least the mark `m`
 the store lent the history at, and `walHRest` (the files' `walFilesH` at `Hc = []`, area D). -/
 def walBornC (h : WalH GF) (W' : WalFs.WalGS GF) (md : WalMeta) (m : Nat) (Hc : WalHist) : IProp GF :=
-  iprop(walRepC { h.toWalA with W := W' } (walAbsOfHist md Hc Hc.length) ∗ ⌜m ≤ Hc.length⌝ ∗
+  iprop(walRepCD { h.toWalA with W := W' } (fun Hs => iprop(⌜Hs = Hc⌝)) (walAbsOfHist md Hc Hc.length) ∗
+    ⌜m ≤ Hc.length⌝ ∗
     walHRest { h.toWalA with W := W' } Hc)
 
 /-- **The crash of a born WAL whose history is lent** (decision (c)): from `walRep_crash`'s lent residue, the callback
@@ -138,9 +170,11 @@ theorem walRepR_born_crash (h : WalH GF) (W' : WalFs.WalGS GF) (md : WalMeta) (m
     isplitl [Hu]
     · iexact Hu
     · iexact Hc
-  icases walRepC_ofK { h.toWalA with W := W' } md id cid 0 σ (Hs.take j) (Hs.take j).length rfl hid $$ [Hf Hh]
+  icases walRepCD_ofK { h.toWalA with W := W' } (fun Hs' => iprop(⌜Hs' = Hs.take j⌝)) md id cid 0 σ (Hs.take j)
+      (Hs.take j).length rfl hid $$ [Hf Hh]
     with ⟨Hr, Hx⟩
   · iframe Hf Hh
+    ipureintro; rfl
   iframe Hr Hx
   ipureintro
   simp only [List.length_take]
@@ -174,11 +208,22 @@ theorem walRepR_born_rnDurK (hR : rnDurK_crash.law (GF := GF)) (γn : SrvRaft) (
     iright
     iexact Ht
 
-/-- **The closed arm's crash, given the crash view** (the core of `walRepR_closed_crash`): the closed rows' pieces (its
+/-- (#92 n4b) **A history a closed WAL's crash keeps**: a prefix of the closed history (the drop record's, once
+written) at least the synced mark `|Hs|`. At `dr = false` it is `Hs` (`walClosedKept_false`). -/
+def walClosedKept (Hs : WalHist) (dr : Bool) (Hc : WalHist) : Prop :=
+  ∃ j, Hs.length ≤ j ∧ Hc = (if dr then walRestartHist Hs else Hs).take j
+
+theorem walClosedKept_false {Hs Hc : WalHist} (h : walClosedKept Hs false Hc) : Hc = Hs := by
+  obtain ⟨j, hj, rfl⟩ := h
+  simp only [Bool.false_eq_true, ↓reduceIte]
+  exact List.take_of_length_le hj
+
+/-- (#92 n4b) **`walClosed_crash_core` with the kept history named**: the crash's `walRepCD` tagged with the kept prefix
+(`walClosedKept`). The core of `walRepR_closed_crash`: the closed rows' pieces (its
 durable state at the pinned incarnation, named, synced to `|Hs|`, with its facts) and the crash view at the new names
 `W'` with the lock token and the WAL directory's call permission's half give `walRepC` at a `walAbsCrash` successor
 (`walFilesK_crash` at the mark `|Hs|`, the kept prefix's facts from `walOkFrom`). -/
-theorem walClosed_crash_core (a : WalA GF) (W' : WalFs.WalGS GF) (iw : Nat) (Hs : WalHist) (dr : Bool)
+theorem walClosed_crash_coreD (a : WalA GF) (W' : WalFs.WalGS GF) (iw : Nat) (Hs : WalHist) (dr : Bool)
     (ic : w64 × w64) (md : WalMeta) (c : StorContents) (H : List StorContents) (m : Nat) (d : WalDur)
     (σ : StorContents)
     (hf : walFilesFactsC ic.1 ic.2 σ (if dr then walRestartHist Hs else Hs) d ∧ d.cut = 0 ∧ d.pur = 0 ∧
@@ -188,7 +233,8 @@ theorem walClosed_crash_core (a : WalA GF) (W' : WalFs.WalGS GF) (iw : Nat) (Hs 
     WalFs.walCrashWal a.W W' ∗ WalFs.walDiskAtI (W := a.W) a.dir iw d ∗ WalFs.walNamed (W := a.W) a.dir iw ∗
       WalFs.walSyncedLb (W := a.W) a.dir iw Hs.length ∗ WalFs.walUnlockedTok (W := W') ∗
       Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ⊢
-      ∃ w', ⌜walAbsCrash (.made md (c :: H) m) w'⌝ ∗ walRepC { a with W := W' } w' := by
+      ∃ w', ⌜walAbsCrash (.made md (c :: H) m) w'⌝ ∗
+        walRepCD { a with W := W' } (fun Hc => iprop(⌜walClosedKept Hs dr Hc⌝)) w' := by
   letI := a.ext; letI := a.semOk; letI := a.has
   iintro ⟨Hcs, Hd, #Hn, #Hsy, Hu, Hc⟩
   obtain ⟨hfc, -, hpur, hmd, hm, hab⟩ := hf
@@ -204,7 +250,7 @@ theorem walClosed_crash_core (a : WalA GF) (W' : WalFs.WalGS GF) (iw : Nat) (Hs 
     · have hfc' : walFilesFactsC ic.1 ic.2 σ (walRestartHist Hs) d := hfc
       show walOkFrom Hs.length (walRestartHist Hs)
       exact walOkFrom_restartHist (by rw [hfc'.2.1]; rfl) hfc'.2.2.1 hfc'.2.2.2.1 hfc'.2.2.2.2.1
-  generalize (if dr then walRestartHist Hs else Hs) = Hd at hfc hok hab
+  generalize hgd : (if dr then walRestartHist Hs else Hs) = Hd at hfc hok hab
   have hdl : (walSrvHist d.H).length = d.H.length := by simp [walSrvHist]
   icases walFilesK_crash a W' iw d Hs.length ic.1 ic.2 hfc.2.2.2.2.2.1 hfc.2.2.2.2.2.2.1
     hfc.2.2.2.2.2.2.2 hpur $$ [Hcs Hd Hsy Hn] with ⟨-, %j, %hj, Hf⟩
@@ -226,10 +272,33 @@ theorem walClosed_crash_core (a : WalA GF) (W' : WalFs.WalGS GF) (iw : Nat) (Hs 
     isplitl [Hu]
     · iexact Hu
     · iexact Hc
-  icases walRepC_ofK { a with W := W' } md ic.1 ic.2 0 σ' ((walSrvHist d.H).take j) j hlenj hmd $$ [Hf Hh]
+  icases walRepCD_ofK { a with W := W' } (fun Hc => iprop(⌜walClosedKept Hs dr Hc⌝)) md ic.1 ic.2 0 σ'
+      ((walSrvHist d.H).take j) j hlenj hmd $$ [Hf Hh]
     with ⟨Hr, -⟩
   · iframe Hf Hh
+    ipureintro
+    exact ⟨j, hj.1, by rw [hgd, hfc.1]⟩
   iexact Hr
+
+/-- **The closed arm's crash, given the crash view** (the core of `walRepR_closed_crash`; `walClosed_crash_coreD` less
+the tag). -/
+theorem walClosed_crash_core (a : WalA GF) (W' : WalFs.WalGS GF) (iw : Nat) (Hs : WalHist) (dr : Bool)
+    (ic : w64 × w64) (md : WalMeta) (c : StorContents) (H : List StorContents) (m : Nat) (d : WalDur)
+    (σ : StorContents)
+    (hf : walFilesFactsC ic.1 ic.2 σ (if dr then walRestartHist Hs else Hs) d ∧ d.cut = 0 ∧ d.pur = 0 ∧
+          md = walMetaEnc ic.1 ic.2 ∧ m = Hs.length ∧
+          c :: H = walReadsOf (if dr then walRestartHist Hs else Hs)) :
+    letI := a.ext; letI := a.semOk; letI := a.has
+    WalFs.walCrashWal a.W W' ∗ WalFs.walDiskAtI (W := a.W) a.dir iw d ∗ WalFs.walNamed (W := a.W) a.dir iw ∗
+      WalFs.walSyncedLb (W := a.W) a.dir iw Hs.length ∗ WalFs.walUnlockedTok (W := W') ∗
+      Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ⊢
+      ∃ w', ⌜walAbsCrash (.made md (c :: H) m) w'⌝ ∗ walRepC { a with W := W' } w' := by
+  letI := a.ext; letI := a.semOk; letI := a.has
+  iintro H0
+  icases walClosed_crash_coreD a W' iw Hs dr ic md c H m d σ hf $$ H0 with ⟨%w', %hw, Hr⟩
+  iexists w'
+  isplitr; · ipureintro; exact hw
+  iapply walRepCD_C $$ Hr
 
 /-- **The closed arm's crash, given the crash view** (the closed arm's area crash token is dropped: the caller made
 the view with another; `walRepR_closed_crashA` makes it with this one). -/

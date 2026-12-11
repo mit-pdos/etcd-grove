@@ -252,7 +252,9 @@ theorem compCrash_bornDurG (L L' : GooseLocalGS GF) (hR : rnDurK_crash.law (GF :
         Perennial.EtcdGrove.Robust.walBornC (hG := ⟨G, atCtx L'⟩) h W' md m Hc ∗
         ⌜walRead Hc = some σ ∧ StorageHoldsHF S σ ∧ σ.b ≤ l.length ∧ DurAgrees S l ∧ walReadFacts σ⌝ ∗
         raftState (GF := GF) γn.cl id S ∗ nodeVacant (GF := GF) γn.cl id ∗
-        walSnapCert (hG := ⟨G, atCtx L⟩) γn.cl σ ∗ isCommittedLogLb (GF := GF) γn.cl l) := by
+        walSnapCert (hG := ⟨G, atCtx L⟩) γn.cl σ ∗ isCommittedLogLb (GF := GF) γn.cl l ∗
+        -- (#92 n4b, route (c)) the kept prefix's dangling snapshot records valid (raft's crash law's row)
+        walDanglingValid (hG := ⟨G, atCtx L⟩) γn.cl (γn.snapLoc id) Hc) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   iintro Hk #Hcl Hlc #Hcr Hw
   iunfold srvDurKeep at Hk
@@ -260,7 +262,7 @@ theorem compCrash_bornDurG (L L' : GooseLocalGS GF) (hR : rnDurK_crash.law (GF :
   ihave Hcb := Perennial.EtcdGrove.Robust.walRepR_born_crash (hG := ⟨G, atCtx L'⟩) h W' md m (E \ ↑rnDurKN) $$ Hw
   imod hR γn id νk h E (fun Hc _ => Perennial.EtcdGrove.Robust.walBornC (hG := ⟨G, atCtx L'⟩) h W' md m Hc)
       hE1 hE2 $$ Hinv Hcl Hlc Hcr Htk Hx [Hcb] with
-    (⟨%S, %σ, %l, %Hc, HΦ, HrS, Hvac, %hp, #Hsc, -, -, #Hl⟩ | Ht)
+    (⟨%S, %σ, %l, %Hc, HΦ, HrS, Hvac, %hp, #Hsc, -, #Hdg, #Hl⟩ | Ht)
   · iintro %Hs %n %_ Hr #Hsy
     ihave Hr := (walHistH_gen (G := G) L L' h Hs true).1 $$ Hr
     imod Hcb $$ %Hs %n Hr Hsy with ⟨Hr, %j, %hj, Hf⟩
@@ -274,7 +276,7 @@ theorem compCrash_bornDurG (L L' : GooseLocalGS GF) (hR : rnDurK_crash.law (GF :
     iapply Hf $$ %σ' %hr
   · imodintro
     iexists S, σ, l, Hc
-    iframe HΦ HrS Hvac Hsc Hl
+    iframe HΦ HrS Hvac Hsc Hl Hdg
     ipureintro; exact ⟨hp.2.2.2.2, hp.1, hp.2.1, hp.2.2.1, hp.2.2.2.1⟩
   · imod memberCrash.rnTakenK_stop (hG := ⟨G, atCtx L⟩) γn id νk h E hE1 $$ Hinv Ht Hst with %hF
     exact hF.elim
@@ -333,7 +335,8 @@ theorem compCrash_born (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Se
     (N : CompN) (n : CompRN GF) (γn : SrvRaft) (νk : WalNamesK GF) (h : WalH GF) (w : WalAbs) (md : List w8)
     (d : DataAbs) (ph : DataPh)
     (hN : N.c.dd = cfg.DataDir' ∧ P.walA L n.a ∧ N.c.R = n.a.R ∧ compGeo N.c n.a)
-    (hsl : C.γ.snapLoc id = some N.c.γd) (hγ : γn.cl = C.γ.cl) (ha : h.toWalA = n.a) (hb : w.born) :
+    (hsl : C.γ.snapLoc id = some N.c.γd) (hγ : γn.cl = C.γ.cl) (hγs : γn.snapLoc id = C.γ.snapLoc id)
+    (ha : h.toWalA = n.a) (hb : w.born) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
     ⊢ memberCrash.memberClusterFacts (hG := ⟨G, atCtx L⟩) C -∗ crashed (hC := (atCtx L).goose_crashGS) -∗
       Fs.osInv (L := atCtx L') -∗
@@ -417,13 +420,23 @@ theorem compCrash_born (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Se
   -- raft's durability crashed with the lent history
   icases (Fs.osCallPerm_halves (L := atCtx L') (Fs.callKey h.R h.dir) 1).1 $$ Hcp with ⟨Hcp1, -⟩
   imod compCrash_bornDurG L L' hR γn id νk h W' wm (m0 + 1) ⊤ (by simp) hE2 $$ Hdk [] Hl1 Hcr [Hcw Hl Hu Hcp1]
-    with ⟨%S, %σ, %l, %Hc, Hbc, %hpure, Hrs, Hnv, #Hsc, #Hlb⟩
+    with ⟨%S, %σ, %l, %Hc, Hbc, %hpure, Hrs, Hnv, #Hsc, #Hlb, #Hdg⟩
   · rw [hγ]; iexact Hcl
   · iframe Hcw Hl Hu Hcp1
   obtain ⟨hrd, hS⟩ := hpure
   iunfold Perennial.EtcdGrove.Robust.walBornC at Hbc
   icases Hbc with ⟨Hrc, %hm, -⟩
   have hne' : Hc ≠ [] := by intro e; subst e; simp at hm
+  -- (#92 n4b, route (c)) raft's row at the kept prefix, at the member's names (T5: arm (i)'s snapshot location), into
+  -- the WAL at rest at its history
+  ihave #Hdg' : walDanglingValid (hG := ⟨G, atCtx L'⟩) C.γ.cl (C.γ.snapLoc id) Hc $$ []
+  · have hdg : walDanglingValid (hG := ⟨G, atCtx L⟩) γn.cl (γn.snapLoc id) Hc ⊢
+        walDanglingValid (hG := ⟨G, atCtx L'⟩) C.γ.cl (C.γ.snapLoc id) Hc := by
+      rw [hγ, hγs]; exact .rfl
+    iapply hdg $$ Hdg
+  ihave Hrc := Perennial.EtcdGrove.Robust.walRepCD_tag (hG := ⟨G, atCtx L'⟩) { h.toWalA with W := W' }
+    (walDanglingValid (hG := ⟨G, atCtx L'⟩) C.γ.cl (C.γ.snapLoc id)) Hc _ $$ [Hrc Hdg']
+  · iframe Hrc Hdg'
   -- the data rows of the carried payload
   icases dataCarry_bornRows C id L L' N.c (P.cl.at N.γkb) d' (hKB N.γkb) $$ Hcar with ⟨Hcar, %D, %hD, #HrD⟩
   icases HrD with ⟨%γm, HrD⟩

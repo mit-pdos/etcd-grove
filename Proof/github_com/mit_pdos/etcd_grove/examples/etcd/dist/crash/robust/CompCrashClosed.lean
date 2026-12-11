@@ -9,9 +9,9 @@ area's crash token) and the area's persistent invariants (`walAreaInv`, beside t
 * `compCrash_treeClosed`: `compCrash_tree` for the closed store. In place of `srvWalKeep h`, its pieces: `walAreaInv a`
   (the WAL invariant, the roots' shared invariant) and the closed arm's crash token. The WAL area is crashed as in
   `memberWal_crashBoot` (`walInv_crash`, `crashRest_treeS'`, `walBootCrash`), and the closed arm's files crash to
-  `walRepC` at the NEW generation `L'` (`walClosed_crash_core` at `⟨G, atCtx L'⟩`, given the WAL directory's call
+  `walRepC` at the NEW generation `L'` (`walClosed_crash_coreD` at `⟨G, atCtx L'⟩`, given the WAL directory's call
   permission's half there). Out: the new disk's WAL conjuncts (`walRepC {a with W := W'} w'` at a `walAbsCrash`
-  successor, `walCrashTok W'`, `walAreaInv {a with W := W'}`, `W'.roots = a.R`), the other half of the WAL directory's
+  successor, tagged with the kept history (`walRepCD … walClosedKept`, #92 n4b), `walCrashTok W'`, `walAreaInv {a with W := W'}`, `W'.roots = a.R`), the other half of the WAL directory's
   call permission, and the data side exactly as `compCrash_tree` gives it.
 * `compCrash_dataClosed`: `compCrash_treeClosed` composed with `dataBody_crash` at three credits (as `compCrash_data`).
 
@@ -38,7 +38,7 @@ namespace etcd_dist
 namespace Robust
 
 open Iris Iris.BI Net go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
-open Perennial.EtcdGrove.Robust (walRepC walAbsCrash WalAbs DataAbs DataPh dataBodyAt dataH)
+open Perennial.EtcdGrove.Robust (walRepC walRepCD walClosedKept walAbsCrash WalAbs DataAbs DataPh dataBodyAt dataH)
 
 section closed
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -86,7 +86,7 @@ theorem compCrash_treeClosed (L L' : GooseLocalGS GF) (a : WalA GF) (hext : a.ex
       osSpineDur (hG := ⟨G, atCtx L⟩) jd [go!"member", go!"snap"] J ={⊤}=∗
       ∃ (W' : WalFs.WalGS GF) (w' : WalAbs) (D' Js : List Fs.Ino),
         ⌜W'.roots = a.R ∧ walAbsCrash w w'⌝ ∗
-        walRepC (hG := ⟨G, atCtx L'⟩) { a with W := W' } w' ∗
+        walRepCD (hG := ⟨G, atCtx L'⟩) { a with W := W' } (fun Hc => iprop(⌜walClosedKept Hs dr Hc⌝)) w' ∗
         (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashTok (W := W')) ∗
         Perennial.EtcdGrove.Robust.walAreaInv (hG := ⟨G, atCtx L'⟩) { a with W := W' } ∗
         (letI := a.ext; letI := a.semOk; letI := a.has;
@@ -172,7 +172,7 @@ theorem compCrash_treeClosed (L L' : GooseLocalGS GF) (a : WalA GF) (hext : a.ex
   icases (Fs.osCallPerm_halves (L := atCtx L') (Fs.callKey R r) 1).1 $$ Hcw' with ⟨Hc1, Hc2⟩
   rw [← hk]
   -- the closed arm's files at the new generation
-  icases Perennial.EtcdGrove.Robust.walClosed_crash_core (hG := ⟨G, atCtx L'⟩)
+  icases Perennial.EtcdGrove.Robust.walClosed_crash_coreD (hG := ⟨G, atCtx L'⟩)
       ⟨_, semOk, has, W, Sio, sat, satL, cov, satM, R, jr, r, dir, fits, covP⟩ W' iw Hs dr ic md c0 H m d σ hf
       $$ [Hcw Hd Hu Hc1] with ⟨%w', %hwc, Hrep⟩
   · isplitl [Hcw]; · iexact Hcw
@@ -262,7 +262,7 @@ theorem compCrash_dataClosed (L L' : GooseLocalGS GF) (a : WalA GF) (hext : a.ex
       Perennial.EtcdGrove.Robust.dataUnbornIn (hG := ⟨G, atCtx L⟩) c g ph ={⊤}=∗
       ∃ (W' : WalFs.WalGS GF) (w' : WalAbs) (d' : DataAbs) (born : Bool) (D2 : List Fs.Ino),
         ⌜W'.roots = a.R ∧ walAbsCrash w w'⌝ ∗
-        walRepC (hG := ⟨G, atCtx L'⟩) { a with W := W' } w' ∗
+        walRepCD (hG := ⟨G, atCtx L'⟩) { a with W := W' } (fun Hc => iprop(⌜walClosedKept Hs dr Hc⌝)) w' ∗
         (letI := a.ext; letI := a.semOk; letI := a.has; WalFs.walCrashTok (W := W')) ∗
         Perennial.EtcdGrove.Robust.walAreaInv (hG := ⟨G, atCtx L'⟩) { a with W := W' } ∗
         (letI := a.ext; letI := a.semOk; letI := a.has;

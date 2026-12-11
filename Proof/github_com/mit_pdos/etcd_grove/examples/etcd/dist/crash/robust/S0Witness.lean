@@ -80,7 +80,7 @@ invariant keeps them by phase (`s0Body`). -/
 def s0Arms (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
     (L : GooseLocalGS etcdDistGF) (n : CompRN etcdDistGF) : IProp etcdDistGF :=
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  iprop((∃ (γn : SrvRaft) (νk : WalNamesK etcdDistGF) (h : WalH etcdDistGF), ⌜γn.cl = C.γ.cl ∧ walA L h.toWalA⌝ ∗
+  iprop((∃ (γn : SrvRaft) (νk : WalNamesK etcdDistGF) (h : WalH etcdDistGF), ⌜γn.cl = C.γ.cl ∧ γn.snapLoc id = C.γ.snapLoc id ∧ walA L h.toWalA⌝ ∗
         ⌜h.toWalA = n.a⌝ ∗ Perennial.EtcdGrove.Robust.walHdlCur n.γhw n.γhw2 h ∗
         srvDurKeep γn id νk h ∗ srvWalKeep h ∗
         (Perennial.EtcdGrove.Robust.walBornG n.γbn ∨
@@ -213,7 +213,7 @@ theorem s0ArmMark_agree (γs : GName) (x x' : CrashNames) :
 def s0Arm1 (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF → WalA etcdDistGF → Prop)
     (L : GooseLocalGS etcdDistGF) (n : CompRN etcdDistGF) : IProp etcdDistGF :=
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  iprop(∃ (γn : SrvRaft) (νk : WalNamesK etcdDistGF) (h : WalH etcdDistGF), ⌜γn.cl = C.γ.cl ∧ walA L h.toWalA⌝ ∗
+  iprop(∃ (γn : SrvRaft) (νk : WalNamesK etcdDistGF) (h : WalH etcdDistGF), ⌜γn.cl = C.γ.cl ∧ γn.snapLoc id = C.γ.snapLoc id ∧ walA L h.toWalA⌝ ∗
         ⌜h.toWalA = n.a⌝ ∗ Perennial.EtcdGrove.Robust.walHdlCur n.γhw n.γhw2 h ∗
         srvDurKeep γn id νk h ∗ srvWalKeep h ∗
         (Perennial.EtcdGrove.Robust.walBornG n.γbn ∨
