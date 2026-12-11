@@ -441,14 +441,14 @@ theorem btfOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : D
       intro K hK jm0 cm0 js0 hs0 he
       simp only [Option.some.injEq, Prod.mk.injEq] at he
       obtain ⟨rfl, rfl, rfl, rfl⟩ := he
-      refine hmk rfl rfl K (fun c hc y e E hm hy => ?_) jm0 cm0 js0 h0 rfl
+      refine hmk rfl rfl K (fun c hc y e E hm hy => ?_) jm cm J h0 rfl
       simp only [dataHs, List.mem_append, List.mem_singleton] at hc
       have hy' := Nat.lt_of_lt_of_le hy (Nat.le_max_left n n')
       rcases hc with (hc | hc) | hc
       · exact hK c (by simp [dataHs, hc]) y e E hm hy'
       · exact hK c (by simp [dataHs, hc]) y e E hm hy'
       · rw [hc] at hm
-        exact hK _ (by simp [dataHs]) y e E (crOutHA_ents js0 h0 oc _ hm) hy'
+        exact hK _ (by simp [dataHs]) y e E (crOutHA_ents J h0 oc _ hm) hy'
     ihave Hcn' : iprop(osCommitLb (max n n')) $$ [Hcn]
     · rcases Nat.le_total n n' with hle | hle
       · rw [Nat.max_eq_right hle]; iexact Hcl
