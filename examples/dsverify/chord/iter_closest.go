@@ -1,7 +1,7 @@
 package chord
 
 import (
-	"math/big"
+	"bytes"
 )
 
 // The iterator reads copies of the vnode's successors and fingers (FindSuccessors's), never the
@@ -94,31 +94,58 @@ func (cp *closestPreceedingVnodeIterator) Next() *Vnode {
 
 // Returns the closest preceeding Vnode to the key
 func closest_preceeding_vnode(a, b *Vnode, key []byte, bits int) *Vnode {
-	a_dist := distance(a.Id, key, bits)
-	b_dist := distance(b.Id, key, bits)
-	if a_dist.Cmp(b_dist) <= 0 {
+	w := distanceWidth(a.Id, key, bits)
+	if w2 := distanceWidth(b.Id, key, bits); w2 > w {
+		w = w2
+	}
+	a_dist := distance(a.Id, key, bits, w)
+	b_dist := distance(b.Id, key, bits, w)
+	if bytes.Compare(a_dist, b_dist) <= 0 {
 		return a
 	} else {
 		return b
 	}
 }
 
-// Computes the forward distance from a to b modulus a ring size
-func distance(a, b []byte, bits int) *big.Int {
-	// Get the ring size
-	var ring big.Int
-	ring.Exp(big.NewInt(2), big.NewInt(int64(bits)), nil)
+// distanceWidth is a width in bytes that holds a, b and 2^bits.
+func distanceWidth(a, b []byte, bits int) int {
+	w := bits/8 + 1
+	if len(a) > w {
+		w = len(a)
+	}
+	if len(b) > w {
+		w = len(b)
+	}
+	return w
+}
 
-	// Convert to int
-	var a_int, b_int big.Int
-	(&a_int).SetBytes(a)
-	(&b_int).SetBytes(b)
-
-	// Compute the distances
-	var dist big.Int
-	(&dist).Sub(&b_int, &a_int)
-
-	// Distance modulus ring size
-	(&dist).Mod(&dist, &ring)
-	return &dist
+// Computes the forward distance from a to b modulus a ring size, (b - a) % 2^bits, as a big-endian
+// number of w bytes (w at least distanceWidth(a, b, bits)), so that two distances of the same w
+// compare with bytes.Compare.
+//
+// The fork computes it on byte arrays instead of math/big (notes/chord-plain-plan.md, Q2), with
+// the same value for every a, b and bits >= 0 (TestDistanceMatchesBig).
+func distance(a, b []byte, bits int, w int) []byte {
+	dist := make([]byte, w)
+	borrow := 0
+	for k := 0; k < w; k++ {
+		// the byte k from the right of b and of a (zero beyond their length)
+		bk, ak := 0, 0
+		if k < len(b) {
+			bk = int(b[len(b)-1-k])
+		}
+		if k < len(a) {
+			ak = int(a[len(a)-1-k])
+		}
+		v := bk - ak - borrow
+		borrow = 0
+		if v < 0 {
+			v += 256
+			borrow = 1
+		}
+		dist[w-1-k] = byte(v)
+	}
+	// dist is now (b - a) mod 2^(8w); since bits < 8w, the mod 2^bits is its low bits.
+	maskBits(dist, bits)
+	return dist
 }

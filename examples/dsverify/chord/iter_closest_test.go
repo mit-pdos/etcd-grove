@@ -162,22 +162,22 @@ func TestClosest(t *testing.T) {
 func TestDistance(t *testing.T) {
 	a := []byte{63}
 	b := []byte{3}
-	d := distance(a, b, 6) // Ring size of 64
-	if d.Cmp(big.NewInt(4)) != 0 {
+	d := distance(a, b, 6, distanceWidth(a, b, 6)) // Ring size of 64
+	if new(big.Int).SetBytes(d).Cmp(big.NewInt(4)) != 0 {
 		t.Fatalf("expect distance 4! %v", d)
 	}
 
 	a = []byte{0}
 	b = []byte{65}
-	d = distance(a, b, 7) // Ring size of 128
-	if d.Cmp(big.NewInt(65)) != 0 {
+	d = distance(a, b, 7, distanceWidth(a, b, 7)) // Ring size of 128
+	if new(big.Int).SetBytes(d).Cmp(big.NewInt(65)) != 0 {
 		t.Fatalf("expect distance 65! %v", d)
 	}
 
 	a = []byte{1}
 	b = []byte{255}
-	d = distance(a, b, 8) // Ring size of 256
-	if d.Cmp(big.NewInt(254)) != 0 {
+	d = distance(a, b, 8, distanceWidth(a, b, 8)) // Ring size of 256
+	if new(big.Int).SetBytes(d).Cmp(big.NewInt(254)) != 0 {
 		t.Fatalf("expect distance 254! %v", d)
 	}
 }

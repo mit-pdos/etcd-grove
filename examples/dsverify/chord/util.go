@@ -3,7 +3,6 @@ package chord
 import (
 	"bytes"
 	"fmt"
-	"math/big"
 	"math/rand"
 	"time"
 )
@@ -41,34 +40,56 @@ func betweenRightIncl(id1, id2, key []byte) bool {
 		bytes.Compare(id2, key) >= 0
 }
 
-// Computes the offset by (n + 2^exp) % (2^mod)
+// Computes the offset by (n + 2^exp) % (2^mod), as the minimal big-endian bytes of the result
+// (no leading zero byte; empty for zero), as math/big's Int.Bytes gave it upstream.
+//
+// The fork computes it on byte arrays instead of math/big (notes/chord-plain-plan.md, Q2), with
+// the same result for every id, exp >= 0 and mod >= 0 (TestPowerOffsetMatchesBig).
 func powerOffset(id []byte, exp int, mod int) []byte {
-	// Copy the existing slice
-	off := make([]byte, len(id))
-	copy(off, id)
+	// The width: room for id, 2^exp and 2^mod, so nothing is lost before the mod.
+	w := len(id)
+	if exp/8+1 > w {
+		w = exp/8 + 1
+	}
+	if mod/8+1 > w {
+		w = mod/8 + 1
+	}
+	sum := make([]byte, w)
+	copy(sum[w-len(id):], id)
 
-	// Convert the ID to a bigint
-	idInt := big.Int{}
-	idInt.SetBytes(id)
+	// Add 2^exp: the bit exp%8 of the byte exp/8 from the right, with carry.
+	carry := uint(1) << uint(exp%8)
+	for k := w - 1 - exp/8; k >= 0 && carry != 0; k-- {
+		v := uint(sum[k]) + carry
+		sum[k] = byte(v)
+		carry = v >> 8
+	}
 
-	// Get the offset
-	two := big.NewInt(2)
-	offset := big.Int{}
-	offset.Exp(two, big.NewInt(int64(exp)), nil)
+	// Mod 2^mod: clear every bit at or above mod.
+	maskBits(sum, mod)
+	return trimLeadingZeros(sum)
+}
 
-	// Sum
-	sum := big.Int{}
-	sum.Add(&idInt, &offset)
+// maskBits clears every bit of the big-endian number b at position bits or above.
+func maskBits(b []byte, bits int) {
+	w := len(b)
+	for k := 0; k < w; k++ {
+		pos := (w - 1 - k) * 8 // the position of the byte's lowest bit
+		if pos >= bits {
+			b[k] = 0
+		} else if pos+8 > bits {
+			b[k] = b[k] & byte((uint(1)<<uint(bits-pos))-1)
+		}
+	}
+}
 
-	// Get the ceiling
-	ceil := big.Int{}
-	ceil.Exp(two, big.NewInt(int64(mod)), nil)
-
-	// Apply the mod
-	idInt.Mod(&sum, &ceil)
-
-	// Add together
-	return idInt.Bytes()
+// trimLeadingZeros returns b without its leading zero bytes.
+func trimLeadingZeros(b []byte) []byte {
+	k := 0
+	for k < len(b) && b[k] == 0 {
+		k++
+	}
+	return b[k:]
 }
 
 // max returns the max of two ints
