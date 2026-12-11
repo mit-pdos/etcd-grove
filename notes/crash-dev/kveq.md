@@ -147,3 +147,16 @@ Either way, **docstring/design changes** (not Param statement changes): `Params.
 keys" → "ignoring the meta keys but the compaction revisions"; risk 5 of obligations.md resolved by (A); a new K2
 premise row "no committed `Compaction` at revision 0" (or `fix.patch` on the fork); a deployment premise for
 `minLeaseTTL` (or a TTL-blind lease KV). None is made yet: reported to the coordinator first.
+
+## B1 (2026-12-11): `skel/KVImg.lean`
+
+Option (A) approved by the coordinator. `KV` = `KVImg`: auth, the mvcc log's **current** state (`stateAfter`) and
+revision (its length), the **live lease ids** (a set), the compaction revision, the lease-primary claim. Not the mvcc
+history `kvModel`: with it, `αd` (`dataOf`, a function of the backend's bytes) could not exist, since compaction
+drops history the bytes do not keep. The server fold's step factors through this projection (`kvEntryOn_proj`:
+`backendLog` reads `stateAfter`, the length and the table's id membership only); `applyKV` is the fold's step at a
+representative, `img_kvImg` says K1's `img` is the projection of the fold over raft entries (`foldLE`, masked at the
+claim), `kvImg_sessions_zero` is B4, `skelPR ch s0 Conf Md confAt` the `Params` (≈ = Eq by `Params.ofEq`). Axioms:
+`propext`, `Classical.choice`, `Quot.sound` only. `PendingE` names E's pending items (Compact(0), `minLeaseTTL`),
+assumed nowhere. Left: `foldLE` ↔ `kvFold γk A` (EntryModel, `claimMask`; `kvRaftOfOn_ops`), `Conf`/`confAt`, and
+rewiring the skeleton from `skelP` to `skelPR` (`dataOf` reading the buckets: B8/K2).

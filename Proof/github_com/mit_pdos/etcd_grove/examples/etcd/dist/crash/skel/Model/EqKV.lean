@@ -6,8 +6,10 @@ that an ≈ on backend images that ignores the meta bucket is not a congruence f
 (`scheduledCompactRev`/`finishedCompactRev`, meta keys) decides whether a `Range` at an old revision inside a write
 `Txn` fails with `ErrCompacted` (`etcdserver/txn/range.go` `checkRange`, `mvcc/kvstore_txn.go:61`), so two images with
 the same Key bucket and different compaction revisions apply the same entry to different Key buckets. The correction
-taken here (PHASE1's option (A)): `KV` is the log-derived state the image certificate is written over (the mvcc history
-`kvModel`, the compaction revision `crevOf`, leases, auth: `ImageOn.lean`'s `dbImageOn`), and **compaction freedom
+taken here (PHASE1's option (A)): `KV` is the log-derived state the image certificate is written over, without the history a
+compaction may drop (B1, `skel/KVImg.lean`: the fold's current key-value state and revision, the compaction revision
+`crevOf`, the live lease ids, auth, the claim; not the mvcc history `kvModel`, which a backend's bytes do not
+determine, so that `αd` stays a function of them), and **compaction freedom
 (design §2 "Img" (a)) is in the realization of `KV` by a backend** (`mvccImage D L c u`: the Key bucket is `L`
 compacted anywhere between the finished and the scheduled revision, `Spec/.../mvcc/EtcdBackend.lean`), not in ≈. Then
 ≈ is `Eq`, and:
