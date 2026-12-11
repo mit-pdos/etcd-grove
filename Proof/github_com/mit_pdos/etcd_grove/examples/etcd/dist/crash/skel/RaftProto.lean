@@ -278,6 +278,100 @@ theorem protoRel_skelK (cl : Cluster) : ProtoRel (skelK (GF := GF) cl) recRelSke
 
 end skelRel
 
+/-! ## The facade's image is pinned to the WAL's read-back (ruling 2)
+
+K1's `RS` keeps everything a restart reads back from the WAL (the hard state, the snapshot's index, term and
+configuration, the entries), so `rsOf` is injective on the WAL's read-backs (`walReadFacts`: every `ReadAll` result,
+and `wal.crashImageR`'s records), and `recRelSkel` relates an image `x` only to K1's image of `x.σ` itself: the
+records `raftDurAt x.S x.σ` speaks of (`CodeR`, E5) are the ones `ReadAll` returns. -/
+
+section pin
+variable [GooseExts]
+
+theorem confOf_inj {a b : ConfStateM} (h : confOf a = confOf b) : a = b := by
+  have hinj : Function.Injective (fun x : w64 => uint.nat x) := fun x y hxy => uint_nat_inj x y hxy
+  obtain ⟨v, l, vo, ln, al⟩ := a
+  obtain ⟨v', l', vo', ln', al'⟩ := b
+  simp only [confOf, Skel.Model.RSConf.mk.injEq] at h
+  obtain ⟨h1, h2, h3, h4, h5⟩ := h
+  rw [List.map_inj_right hinj] at h1 h2 h3 h4
+  subst h1 h2 h3 h4 h5
+  rfl
+
+/-- **`rsOf` is injective on the WAL's read-backs** (I-R; the WAL's read facts I1, I4: the entries' indices follow
+the base, the snapshot is the base's). -/
+theorem rsOf_inj {σ σ' : StorContents} (h : walReadFacts σ) (h' : walReadFacts σ') (he : rsOf σ = rsOf σ') :
+    σ = σ' := by
+  have hinj : ∀ x y : w64, uint.nat x = uint.nat y → x = y := fun x y => uint_nat_inj x y
+  obtain ⟨hs, snap, base, ents⟩ := σ
+  obtain ⟨hs', snap', base', ents'⟩ := σ'
+  simp only [rsOf, Skel.Model.RS.mk.injEq] at he
+  obtain ⟨hb, hbt, hsc, -, ht, hv, hc, hent⟩ := he
+  simp only [StorContents.b, StorContents.commit] at hb hc
+  have hbase : base = base' := by
+    obtain ⟨t, i⟩ := base
+    obtain ⟨t', i'⟩ := base'
+    simp only at hb hbt
+    rw [hinj _ _ hb, hinj _ _ hbt]
+  have hhs : hs = hs' := by
+    obtain ⟨a, b, c⟩ := hs
+    obtain ⟨a', b', c'⟩ := hs'
+    simp only at ht hv hc
+    rw [hinj _ _ ht, hinj _ _ hv, hinj _ _ hc]
+  subst hbase hhs
+  have hsnap : snap = snap' := by
+    obtain ⟨-, -, -, -, hs1⟩ := h
+    obtain ⟨-, -, -, -, hs2⟩ := h'
+    simp only at hs1 hs2
+    rcases hs1 with ⟨hn, -⟩ | ⟨m, hm, hbm⟩ <;> rcases hs2 with ⟨hn', -⟩ | ⟨m', hm', hbm'⟩
+    · rw [hn, hn']
+    · rw [hn, hm'] at hsc; simp at hsc
+    · rw [hm, hn'] at hsc; simp at hsc
+    · rw [hm, hm'] at hsc ⊢
+      simp only [Option.map_some, Option.some.injEq] at hsc
+      have hcs := confOf_inj hsc
+      rw [hbm] at hbm'
+      obtain ⟨c, i, t⟩ := m
+      obtain ⟨c', i', t'⟩ := m'
+      simp only [entryID.mk.injEq] at hbm' hcs
+      obtain ⟨rfl, rfl⟩ := hbm'
+      subst hcs
+      rfl
+  subst hsnap
+  have hents : ents = ents' := by
+    apply List.ext_getElem?
+    intro j
+    have hk := congrFun hent (StorContents.b ⟨hs, snap, base, ents⟩ + 1 + j)
+    simp only [StorContents.b] at hk
+    have e1 : uint.nat base.index' + 1 + j - uint.nat base.index' - 1 = j := by omega
+    simp only [show uint.nat base.index' < uint.nat base.index' + 1 + j from by omega, ↓reduceIte, e1] at hk
+    rcases he1 : ents[j]? with _ | e <;> rcases he2 : ents'[j]? with _ | e' <;> rw [he1, he2] at hk
+    · exact nomatch (show (none : Option LogEntry) = some (LogEntry.ofEntryM e') from hk)
+    · exact nomatch (show some (LogEntry.ofEntryM e) = (none : Option LogEntry) from hk)
+    · have hk : LogEntry.ofEntryM e = LogEntry.ofEntryM e' := Option.some.inj hk
+      congr 1
+      have hi1 := h.1 j e he1
+      have hi2 := h'.1 j e' he2
+      simp only [StorContents.b] at hi1 hi2
+      obtain ⟨tm, ix, ty, dt⟩ := e
+      obtain ⟨tm', ix', ty', dt'⟩ := e'
+      simp only [LogEntry.ofEntryM, LogEntry.mk.injEq] at hk
+      obtain ⟨rfl, rfl, rfl⟩ := hk
+      simp only at hi1 hi2
+      rw [hinj ix ix' (by omega)]
+  rw [hents]
+
+/-- **The facade's image is the WAL's read-back** (B11 at `recRelSkel`; ruling 2): an image `x` related to K1's image
+of the records `σ'` a restart reads (`ReadAll`, with its read facts) has `x.σ = σ'`, when `x.σ` has the read facts too
+(`raftDurAt`'s `wal.crashImageR`). -/
+theorem recRelSkel_pins {x : DiskImage} {σ' : StorContents} {D' : Skel.Model.Data skelP}
+    (hr : recRelSkel (.image x) (.image (rsOf σ') D')) (h : walReadFacts x.σ) (h' : walReadFacts σ') :
+    x.σ = σ' := by
+  simp only [recRelSkel, Skel.Model.MemberDur.image.injEq] at hr
+  exact rsOf_inj h h' hr.1.symm
+
+end pin
+
 /-! ## E2: the protocol state at a first start (`FreshSpecs.protoOut`, `protoIn`) -/
 
 section fresh

@@ -25,6 +25,25 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-12-11: K1's `Data` drops what the restart reads back from the backend (skeleton B8, `dataOf`)
+
+- **Spec.** `skel/Model/Base.lean`'s `Data` (`ci`, `kv : P.KV`, `conf : P.Conf`) and `skel/Maps.lean`'s `dataOf D :=
+  ⟨uint.nat (metaIdx D), bkPreImageU D, ()⟩` with `skelP.KV := Prop`, `Conf := Unit`.
+- **Defect.** The same as `RS`'s (ruling 2), on the data side: the restart reads back from the backend (`bootstrap.go:
+  302-370`, `server.go:329-369`) (1) the consistent index's **term** (`schema/cindex.go:39-51`; written back by the next
+  save, `:64-94`), which `ci : Nat` drops; (2) the **membership** (`cl.Recover`, `bootstrap.go:514`: members, removed,
+  cluster version), which `Conf := Unit` drops; (3) the key-value store with its compaction revisions, the leases, auth
+  and alarms, which `KV := Prop` (the pre-`Create` bit) drops. (1) changes no apply decision (only the index is
+  compared), but it is read back and rewritten. The meta bucket's `ConfState` is not read back by the server's restart
+  (only `etcdutl`), so `Conf` need not hold it.
+- **Evidence.** Code reading at the fork `ffcd2bf6e` (lines above).
+- **Proposed change.** (3) is kveq's B1 (`KV` the log-derived state, `kvEq := Eq`; `notes/crash-dev/kveq.md`). (2): `Conf`
+  instantiated by the membership the restart recovers (the membership row). (1): `Data` gains `ciTerm : Nat` (and
+  `dataOf` fills it from the meta bucket's term key), or a note that K1 deliberately ignores it because no restart
+  decision reads it. Not applied: `Data` and the `Params` fields are outside raftcrash's edit (coordinator, 2026-12-11:
+  "`RS` structure and `walOk` only"), and `KV` is kveq's.
+- **Decision.** Pending (coordinator).
+
 ## 2026-12-11: the skeleton's `diskI`/`RecRel` (K2, B11) -- an image's raft records are not pinned to the WAL's read-back
 
 - **Spec.** `diskI` and `ImgR.RecRel` (`skel/FacadeImage.lean`), K1's `RS` (`skel/Model/Base.lean`) and `rsOf`
@@ -40,7 +59,12 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
 - **Proposed change.** (a) K1's `RS` gains the raw read-back (a `Params.Raw` and a field `raw`; `rsOf σ` sets it to
   `σ`, so `RecRel (.image x) m := m = .image (rsOf x.σ) (dataOf x.D)` pins `x.σ`), or (b) `diskI` gains a
   realization relation between `ds` and the WAL and data states (`R.DiskRel ds w d`). Either before G3.
-- **Decision.** Pending (coordinator; reported by the raftcrash helper).
+- **Decision.** Accepted, a variant of (a) (coordinator, 2026-12-11, ruling 2): K1's `RS` keeps the hard state (term,
+  vote, the stored commit) beside the log and the snapshot, not a raw copy: "dropping term and vote loses the very fact
+  I-R exists for: a vote must survive a crash". Applied on `raftcrash/2026-12-11`: `RS` gains `term`, `vote`,
+  `snapTerm`, `snapConf` (the snapshot's `ConfState`, `RSConf`); `commit` is the stored commit; `rsOf` fills them;
+  `rsOf_inj` (records meeting `walReadFacts`, which every WAL read-back and `wal.crashImageR` have, are determined by
+  `rsOf`) and `recRelSkel_pins` (the facade image's `x.σ` is the WAL's read-back). Data side: the entry above.
 
 ## 2026-12-11: `ImgR.raftStart.spec` (skeleton E9) -- raft's handover mark cannot carry the member's rows from a first start
 
@@ -60,7 +84,7 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
   and `fresh_startNode` takes it too (no callers yet; its caller in G2 holds `codeFresh`'s `R.rows L`, persistent by
   `FreshSpecs.rowsP`). Nothing else moves. Alternative (larger): `protoCrash` takes the rows, then `keepImg` and
   `ImgR.runCrash.law` must hold them.
-- **Decision.** Pending (coordinator; reported by the raftcrash helper, not applied).
+- **Decision.** Accepted (coordinator, 2026-12-11, ruling 1); applied on `raftcrash/2026-12-11`.
 
 ## 2026-12-08: the lease package's `leaseMeta` and `lessorTimeMu` (and `lessor.findExpiredLeases.spec`): the per-lease expiry record (lease timing stage B, step 4's lease half, milestone 2d; branch `lease-s4lease/2026-12-08`)
 

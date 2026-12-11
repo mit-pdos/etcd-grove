@@ -27,6 +27,17 @@ This revision supersedes REPORT.md. It takes in the independent check (`crashdes
 
 `S : RaftState`, `w : WalAbs`, `d : DataAbs` (`db`, `pend`, `snaps`), and `MemberDur`, which `recover w d S` computes. The developer invariants are I-R, I-W, I-F, I-B, I-L, I-A, I-S, I-CU, I-M and I-N. I-F, I-B and I-L are revised below, and I-A (the apply phase) is new.
 
+**What a restart reads back (K1's `RS`, `Data`).** K1 (`skel/Model/Base.lean`) models each durable state by what
+the restart reads back from it, and keeps all of it:
+- **The WAL** (`RS`, through `rsOf`, `skel/Maps.lean`, B7): the stored hard state (term, vote, commit: `ReadAll`,
+  handed to raft by `MemoryStorage.SetHardState`, `bootstrap.go:918-927`, and checked by raft's `loadState`,
+  `raft.go:2069-2076`), the snapshot record it is opened at (index, term) and the snapshot's `ConfState`, and the entries
+  after it. A vote must survive a crash (I-R), so a model that drops term and vote cannot state it. `rsOf` is injective
+  on the WAL's read-backs (`rsOf_inj`, `skel/RaftProto.lean`), so `RecRel`'s image `x` with `CodeR (.image x)` is the
+  record `ReadAll` returns (`recRelSkel_pins`).
+- **The data directory** (`Data`, through `dataOf`, B8): see §2 Img; milestone 1 keeps only `ci` and the pre-`Create`
+  bit, the rest is on the change ledger (2026-12-11, "K1's `Data` drops what the restart reads back from the backend").
+
 **Data shape (S2).** `dataAbs` is frozen at the backend's open; the current data lives in the open's payload, not in `dataAbs`. Tracking (moving `dataAbs` at every commit) is rejected: the batch timer's commits (`backend.go`'s run loop) would move it asynchronously, so no client could hold a share. Three amendments:
 - `snaps` is always tracked: `SaveDBFrom` adds and `Release` removes under an open backend, and the restart's `RecoverSnapshotBackend` reads it after the open (`bootstrap.go:322-370`).
 - `dataAbs` is refrozen at the own snapshot's `ForceCommit` and at `Close` (`server.go:2134-2142`: "Backend's consistent_index is >= index of last snapshot").
@@ -44,6 +55,14 @@ This revision supersedes REPORT.md. It takes in the independent check (`crashdes
 Two premises make the lease bucket a function of the log:
 - **The checkpoint bug's premise, kept as recorded:** at most one checkpoint per `LeaseCheckpoint` entry, as today's spec `applierV3backend__LeaseCheckpoint.lean` assumes. The alternative is to weaken the lease rows to "remaining TTL ≥ the checkpointed one"; this is the bug's semantic content, since a lost checkpoint only lengthens a lease. Choosing between the two is a statement decision for Frans/E.
 - **`shouldPersistCheckpoints` is a cluster constant** (`lessor.go:385-388`: a member flag, or cluster version ≥ 3.6): a deployment premise, uniform across members and generations. Without it the lease bucket depends on member configuration, not on the log.
+
+**What the restart reads back from an image** (the data side of K1's `Data`; `bootstrap.go:302-370`,
+`server.go:329-369`): the consistent index **and its term** (`schema/cindex.go:39-51`, `UnsafeReadConsistentIndex`,
+which the next save writes back, `:64-94`), the membership (`cl.Recover`, `bootstrap.go:514`: members, removed members,
+cluster version), the key-value store with its compaction revisions (`mvcc.New`, kveq's B1), the leases (`lessor`), auth
+and alarms. `Data`'s `kv`/`conf` are those, once B1 and the membership row instantiate `KV`/`Conf`; the term needs a
+field (`ci` alone loses it). Not read back by the server's restart: the meta bucket's `ConfState`
+(`UnsafeConfStateFromBackend`, read only by `etcdutl`), which (b) above lets differ by one.
 
 ### I-L, restated per session
 
@@ -108,6 +127,11 @@ Formalized as a phase ghost in `batchLockInv`: `applyPend` before `Start`, `appl
 - At that point both the WAL's history and raft's durable state (`readyEnter`) must move.
 - So they must share one invariant that can be opened at the `os` step without refuting a crashed side. That invariant is `rnDurInvK`: the history is crash-side-free, and only `raftState` has a crashed side (`InvWalCrash.lean:528-544`).
 - This is I-R/I-W literally ("the WAL is raft's durable state"). No separate store can own the history during the run.
+
+**What the history's entries are.** Each `H[j-1]` is the `StorContents` a restart reads at prefix `j` (hard state,
+snapshot record and its `ConfState`, entries), and K1 sees it whole (`rsOf`, §1): the live representation's
+`walAbs` authority and `raftState S`'s durable part speak of the same records, so the crash law's `raftProtoX w'`
+(`skel/RaftProto.lean`) is about the state raft restarts from, vote included.
 
 **What goes is the lend.** Today the store keeps a `walLentAt` arm and a stale `w` (`WalStore.lean:454-499`, finding A), and `walPendLent` lends a half to the data store's removal window (`:272`). The replacement is one abstract state with two representations, inside one component:
 
@@ -289,3 +313,8 @@ This can start at once, in parallel with Tasks 1 and 2.
 - 2026-12-11: §1 data shape S2: `dataAbs` frozen at the open, current data in the payload; `snaps` always tracked; code's ¼ deposited at `Create`'s commit; refreeze at the own snapshot's `ForceCommit` and at `Close`; split ½/¼/¼. Go facts: the batch timer commits asynchronously (`backend.go` run loop); `RecoverSnapshotBackend` reads `snaps` after the open (`bootstrap.go:322-370`); "consistent_index >= index of last snapshot" (`server.go:2134-2142`); `Discard` runs only after `removeBackendDurably` succeeded (`bootstrap.go:91-96`). Approved by E, #92 7627173374.
 - 2026-12-11: §3 handover from the unborn to the live representation moved from `Create`'s return to `EtcdServer.Start`; after `StartNode`'s lend the WAL store owns raft's crashed state (`rnDurK_crash`). Go fact: `Save` and apply run only on the loop `Start` launches (`server.go:531`, `go s.run()` at `:601` → `raft.go:182`), so every crash before `Start` recovers as fresh. Approved by E, #92 7627173374.
 - 2026-12-11: §1/§2 new invariant I-A (apply phase), formalized by the `applyPend`/`applyOn` phase ghost in `batchLockInv`. Go fact: the consistent index and ConfState are written only from apply (`cindex.go:142-157`, `schema/cindex.go:83-86`/`101-104`, `server.go:1990`/`2056`/`2068`/`2495`), and apply starts only after `Start`. Approved by E, #92 7628667221.
+- 2026-12-11: §1/§2/§3 K1's `RS` keeps the hard state (term, vote, commit) and the snapshot's term and `ConfState`
+  beside the log; `rsOf` is injective on the WAL's read-backs (`rsOf_inj`), so the facade's image is the WAL's read-back
+  (`recRelSkel_pins`). Go fact: `ReadAll` returns them and the restart hands them to raft (`bootstrap.go:918-927`,
+  `raft.go:2069-2076`); a vote must survive a crash. Data side: what the restart reads back from the backend listed
+  (§2), the gaps on the ledger. Coordinator's ruling 2, ledger "the skeleton's `diskI`/`RecRel` (K2, B11)".

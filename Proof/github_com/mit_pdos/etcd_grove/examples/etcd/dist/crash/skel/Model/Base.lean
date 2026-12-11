@@ -107,13 +107,31 @@ def preCreate (D : Data P) : Prop := D.ci = 0 ∧ P.preKV D.kv
 
 /-! ## The WAL: `RS` and `WalAbsG` -/
 
+/-- **A snapshot's configuration as raft restores it** (raftpb's `ConfState`: voters, learners, outgoing voters,
+learners to add, auto-leave; raft `raft.go:472-479`, `confchange.Restore` of `Storage.InitialState()`'s `cs`). -/
+structure RSConf where
+  voters : List Nat
+  learners : List Nat
+  votersOut : List Nat
+  learnersNext : List Nat
+  autoLeave : Bool
+
 /-- **What a restart reads back from the WAL** (I-R/I-W; `StorContents` in the real proof): the snapshot record
 the WAL is opened at (`snapIdx`: the newest valid record, `bootstrap.go:513-554`, `newestSnapshotEntry`; 0 when there
-is none), every snapshot record it holds (`recs`, valid or not: `wal.go:1031-1140`), the hard state's commit index and
-the entries after the snapshot (`ent k`: the entry at index `k`, `ReadAll`). -/
+is none), its term (`snapTerm`) and the snapshot's configuration (`snapConf`; `none`: no snapshot), every snapshot
+record it holds (`recs`, valid or not: `wal.go:1031-1140`), **the hard state** (`term`, `vote`, `commit`: the stored
+`HardState`, `wal.go` `ReadAll`, which the restart hands to raft, `bootstrap.go:918-927` `SetHardState`; raft's
+`loadState`, `raft.go:2069-2076`) and the entries after the snapshot (`ent k`: the entry at index `k`, `ReadAll`).
+(2026-12-11, coordinator's ruling 2, ledger "the skeleton's `diskI`/`RecRel` (K2, B11)": the hard state and the
+snapshot's term and configuration were dropped until then. I-R exists so that a vote survives a crash; a model that
+drops the vote cannot say that the state a restart reads back is the one raft saved.) -/
 structure RS where
   snapIdx : Nat
+  snapTerm : Nat
+  snapConf : Option RSConf
   recs : List Nat
+  term : Nat
+  vote : Nat
   commit : Nat
   ent : Nat → Option P.Ent
 
