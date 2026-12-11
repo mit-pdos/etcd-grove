@@ -335,11 +335,17 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
     wp_auto
     iapply HΦ; iframe Htt; ileft; ipureintro; exact He
   subst Hv
+  wp_pure_lc Hl1
+  wp_pure_lc Hl2
+  wp_pure_lc Hl3
   wp_auto
+  ihave Hlc3 : £ 3 $$ [Hl1 Hl2 Hl3]
+  · iapply (lc_split (n := 2) (m := 1)).2; iframe Hl3
+    iapply (lc_split (n := 1) (m := 1)).2; iframe
   -- `bootstrapBackend(cfg, false)`
   wp_apply (bootstrapBackend_member K RH (W.walHandedU γw) RU cl id γw γd γc γt γa D cfg hBB hop hcert hMD d1 Lk Ir γ.cl)
-    $$ [Hds Hb HLB HIr] as %bkl %berr Hbb
-  · iframe Hds Hb HLB HIr Hfg Htp; try iframe #
+    $$ [Hds Hb HLB HIr Hlc3] as %bkl %berr Hbb
+  · iframe Hds Hb HLB HIr Hfg Htp Hlc3; try iframe #
     ipureintro; exact ⟨Hcok, Hev⟩
   icases Hbb with (⟨%Hbe, Hds, Hbk, Hb⟩ | %Hne)
   rotate_left
