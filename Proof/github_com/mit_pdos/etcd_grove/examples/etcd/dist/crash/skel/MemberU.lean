@@ -94,6 +94,16 @@ structure SkelK [GooseExts] (GF : BundledGFunctors) where
   αw : WalAbs → Skel.Model.WalAbsG P.Md (Skel.Model.RS P)
   αd : DA → Skel.Model.DataAbs P
   Clb : List P.Ent → IProp GF
+  /-- A lower bound of the committed log is a persistent fact (`isCommittedLogLb`). -/
+  Clb_persistent : ∀ C, Persistent (Clb C)
+  /-- ... and timeless (an owned fragment of raft's committed-log authority). -/
+  Clb_timeless : ∀ C, Timeless (Clb C)
+
+instance SkelK.Clb_persistent_inst [GooseExts] {GF : BundledGFunctors} (K : SkelK GF) (C : List K.P.Ent) :
+    Persistent (K.Clb C) := K.Clb_persistent C
+
+instance SkelK.Clb_timeless_inst [GooseExts] {GF : BundledGFunctors} (K : SkelK GF) (C : List K.P.Ent) :
+    Timeless (K.Clb C) := K.Clb_timeless C
 
 /-- **I-B of the received images** (I-S: every `<j>.snap.db` is an image of the committed log, `snap/db.go:39-80`). -/
 def SkelK.snapsIB [GooseExts] {GF : BundledGFunctors} (K : SkelK GF) (C : List K.P.Ent) (d : DA) : Prop :=
@@ -161,6 +171,9 @@ prefix names, has its `.snap.db` or the backend at or past it; `wal.Create` writ
 def snapAvailR (γa : GName) (j : Nat) : IProp GF := ghostMapElem γa j DFrac.discard ()
 
 instance snapAvailR_persistent (γa : GName) (j : Nat) : Persistent (snapAvailR (GF := GF) γa j) := by
+  unfold snapAvailR; infer_instance
+
+instance snapAvailR_timeless (γa : GName) (j : Nat) : Timeless (snapAvailR (GF := GF) γa j) := by
   unfold snapAvailR; infer_instance
 
 /-- A receipt refutes the empty receipt authority (arm `U`'s, before `Create`'s commit mints the index-0 receipt). -/
