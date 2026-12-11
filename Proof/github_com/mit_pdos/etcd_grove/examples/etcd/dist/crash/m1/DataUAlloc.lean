@@ -280,6 +280,7 @@ theorem dataAllocU_core (c : DataNU) (img : w64 → backend.Data → IProp GF) (
       isplitr
       · iunfold dataHU
         iframe Hos Hab Hsi Hreg Hgic Hgout
+        ipureintro; exact hfs
       iframe Hpfx
       ipureintro; exact ⟨hne, hdf⟩
     imodintro
@@ -428,6 +429,7 @@ theorem dataAllocU_core (c : DataNU) (img : w64 → backend.Data → IProp GF) (
       isplitr
       · iunfold dataHU
         iframe Hos Hab Hsi Hreg Hgic Hgout
+        ipureintro; exact hfs
       iframe Hpfx
       ipureintro; exact ⟨hne, hdf⟩
     imodintro
