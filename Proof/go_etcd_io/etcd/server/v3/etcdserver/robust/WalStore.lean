@@ -464,38 +464,6 @@ instance walLentAt_timeless (h : WalH GF) (md : WalMeta) (m : Nat) : Timeless (w
   letI := h.ext; letI := h.semOk; letI := h.has
   unfold walLentAt; infer_instance
 
-/-- (#92 D22 part 3, item 6) **The generation's pre-crash history of the WAL directory holds at most a lone snapshot
-record** (persistent): what area D's files carry (`walRepC`'s `[]` arm 2), for `tornLawF.law`'s `walPreH a.dir H0` and
-`snapLone H0` premises. A repeated crash of area D carries it (`walFilesK_nil_crash_pre`); a pending birth's crash at the
-kept prefix `[]` makes it (`walHistH_preH_crash`). -/
-def walPreLone (a : WalA GF) : IProp GF :=
-  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-  iprop(∃ H0, WalFs.walPreH a.dir H0 ∗ ⌜snapLone H0⌝)
-
-instance walPreLone_persistent (a : WalA GF) : Persistent (walPreLone a) := by
-  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-  unfold walPreLone; infer_instance
-
-instance walPreLone_timeless (a : WalA GF) : Timeless (walPreLone a) := by
-  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-  unfold walPreLone; infer_instance
-
-/-- (#92 D22 part 3, item 6, A1) **The fresh store's fact of the generation's pre-crash history**: the element for the
-WAL directory is a lone snapshot at most (`walPreLone`), or no WAL was there at the generation's start
-(`walPreNew`, so every element is `[]`). Either way an old generation's start entry for the directory is a lone
-snapshot at most (`walPreOk_old`), what a crash of a WAL born this generation needs (`walRepR_born_crash`). -/
-def walPreOk (a : WalA GF) : IProp GF :=
-  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-  iprop(walPreLone a ∨ WalFs.walPreNew a.dir)
-
-instance walPreOk_persistent (a : WalA GF) : Persistent (walPreOk a) := by
-  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-  unfold walPreOk; infer_instance
-
-instance walPreOk_timeless (a : WalA GF) : Timeless (walPreOk a) := by
-  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-  unfold walPreOk; infer_instance
-
 /-- **The WAL's representation over the handle `h`'s pieces.**
 - `none`: the directory's fragment at some incarnation and state, holding no WAL or one with nothing saved, named or
   not (`walNoSaveF0I h false`: before `Create`'s success, after `Discard`'s rename);

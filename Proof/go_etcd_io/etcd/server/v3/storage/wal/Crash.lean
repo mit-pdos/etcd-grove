@@ -1623,7 +1623,7 @@ theorem walDirIs_crash_preS (dir : GoString) (i : Nat) (o : Option WalDur) :
       exact (walOptLe_none_iff _).1 h
     ileft
     unfold walPreNew
-    iexists Pst'; iframe Hst'; ipureintro; exact hnew (hc.2.2.2 dir hs)
+    iexists Pst'; iframe Hst'; ipureintro; exact hnew (hc.1.2.2.2 dir hs)
   | some d =>
     obtain ⟨dr, hdr, hle⟩ := walDiskAt_crash_real HMd HMs
     cases hs' : s'.wal !! dir with
