@@ -441,7 +441,6 @@ theorem btfOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : D
       · rw [Nat.max_eq_right hle]; iexact Hcl
       · rw [Nat.max_eq_left hle]; iexact Hcn
     isimp only [DataSub.snapMade, Bool.not_false, Bool.and_true] at Hsnaps
-    have hsnapsE : dataSnapsB (GF := GF) c g true (dStep d) = dataSnapsB c g true := rfl
     -- the member's arm at the restaged lifecycle
     imod Hmcl $$ [Hwm Hdm Hrest] with -
     · inext; ileft; iexists k, freshStep b, s
@@ -457,7 +456,7 @@ theorem btfOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : D
       isplitr
       · ipureintro
         refine ⟨⟨by simp only [dStep, hD0], .inl ⟨hpend, rfl⟩⟩, hgone', freshTie_step cl.C d b hpend hfr, ?_, ?_,
-          hxf.1, hsn⟩
+          hxf.1⟩
         · rw [hxf.1]; exact Nat.zero_le _
         · rw [hxf.1]; exact Nat.zero_le _
       iframe Hfr Hfl
@@ -481,7 +480,6 @@ theorem btfOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : D
         iframe Hpin Ht Hl2 Hl3 Hγk
         iexists J; iexact Hvb
       iframe Hdt1 Hlive
-      rw [hsnapsE]
       iexact Hsnaps
     imodintro
     iapply hQu (oc, i') ((jd, cd, (some (jm, cm, some (J, crOutHA J h0 oc)) : DataSub), Dd) :

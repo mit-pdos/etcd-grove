@@ -7,6 +7,7 @@ opened with a closing that may move the window flag (`dataFirst_openW`); the pre
 -/
 module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.DataTouchM
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootSnapCarve
 
 @[expose] public section
 set_option linter.unusedSectionVars false
@@ -768,6 +769,70 @@ theorem dataMkLendS (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (jd :
     iexact H
 
 /-! ### The return (`bootstrapSnapshot`'s, hSS): the pin set and registered -/
+
+/-- (the return) **The new snapshot directory carved with its `db` claim kept**: as `bootSnap.snapDir_carve`, but the
+claim on `db` is split off first and returned whole at its restricted history (the body's and code's halves of the
+row's `db` claim, `dataSubRowA`/`R0`), the snapshot names free in every crash (`snapFreeAll`) and the rest of the
+directory's names the program's right `snap.snapDirOwn`: `snapDir_initK`'s inputs. -/
+theorem snapDir_carveDb [FsNoErrAll] (R : Roots) (dd : GoString) (J : Ino) (q qc : Qp) (h : NamesH) (n : Nat)
+    (hd : DirFits dd) (hcur : ∀ b, h.cur !! b = none)
+    (hn : ∀ xe ∈ h.ents, ∀ b, b ≠ go!".touch" → xe.2.1.op.Writes J b → xe.1 < n) :
+    ⊢ osInv (GF := GF) -∗ osSharedInv R -∗ osCommitLb n -∗
+      osPathS R (config.snapDirOf dd) (DFrac.own q) J -∗
+      osCallPerm (callKey R (config.snapDirOf dd)) qc -∗ osNames J (.except []) (DFrac.own 1) h ={⊤}=∗
+      osNames J (.only [go!"db"]) (DFrac.own 1) (h.restrict J (.only [go!"db"])) ∗
+      snapFreeAll (snap.snapDBPath (config.snapDirOf dd)) ∗
+      snap.snapDirOwn (snap.snapDBPath (config.snapDirOf dd)) := by
+  have hfs := backend.theFs_eq GF
+  iintro #Hinv #Hsh #Hlb Hp Hc Hn
+  imod Fs.osNames_splitAt R J go!"db" h CoPset.subseteq_top $$ Hsh Hn with ⟨Hdb, Hr⟩
+  have hnodup : (snap.allW64.map snap.snapDBName).Nodup := (List.nodup_cons.1 bootSnap.snapNames_nodup).2
+  have hnotdb : ∀ b ∈ snap.allW64.map snap.snapDBName, b ∉ [go!"db"] := by
+    intro b hb hm
+    rw [List.mem_singleton] at hm
+    subst hm
+    exact (List.nodup_cons.1 bootSnap.snapNames_nodup).1 hb
+  imod bootSnap.carveFree R (config.snapDirOf dd) J ⊤ CoPset.subseteq_top n (snap.allW64.map snap.snapDBName)
+    [go!"db"] q qc (h.restrict J (.except [go!"db"])) hnodup hnotdb
+    (fun b hb => bootSnap.snapNames_ok hd b (List.mem_cons_of_mem _ hb))
+    (fun b => bootSnap.restrictN_none _ _ hcur b)
+    (fun xe hxe b hb hw => by
+      obtain ⟨xe', hxe', h1, h2, -⟩ := bootSnap.ents_of_restrict hxe
+      rw [← h1]
+      exact hn xe' hxe' b (bootSnap.touch_not_snapName b (List.mem_cons_of_mem _ hb)) (h2 ▸ hw))
+    $$ Hinv Hsh Hlb Hp Hc Hr with ⟨Hl, %q', %qc', %h', Hp', Hc', Hn', %hc', %he'⟩
+  have hX : [go!"db"] ++ snap.allW64.map snap.snapDBName = snap.snapDirNames := rfl
+  rw [hX]
+  imod Fs.osNames_histCoh R J (.except snap.snapDirNames) (DFrac.own 1) h' CoPset.subseteq_top $$ Hsh Hn'
+    with ⟨Hn', %hcoh⟩
+  have hnd : ∀ (b : GoString), (NameSet.except snap.snapDirNames).Mem b → b ≠ go!".touch" →
+      ∀ K : Nat → Prop, (∀ xe ∈ h'.ents, xe.1 < n → K xe.1) → h'.valAfter J K b = none := by
+    intro b hb ht K hK
+    rw [bootSnap.valAfter_committed hcoh hb (fun xe hxe hw => by
+      obtain ⟨xe', hxe', h1, h2⟩ := he' xe hxe
+      obtain ⟨xe2, hxe2, h3, h4, -⟩ := bootSnap.ents_of_restrict hxe'
+      rw [← h1, ← h3]; exact hn xe2 hxe2 b ht (h4 ▸ h2 ▸ hw)) K hK]
+    exact hc' b
+  rw [BigSepL.bigSepL_map]
+  icases bootSnap.sepL_toMap (fun i => backend.fileFreeDurF (GF := GF) (child (config.snapDirOf dd) (snap.snapDBName i)))
+    snap.allW64 bootSnap.allW64_nodup $$ Hl with ⟨%F, %hF, HF⟩
+  simp only [snapFreeAll, backend.fileFreeDur, snap.snapDirOwn, snap.snapDirOwnAt, backend.onFs_some hfs]
+  try simp only [bootSnap.snapDBPath_child]
+  imodintro
+  iframe Hdb
+  isplitl [HF]
+  · iexists F
+    iframe HF
+    ipureintro
+    intro i
+    exact (hF i).2 (bootSnap.mem_allW64 i)
+  iexists J, h', config.snapDirOf dd, R, q', qc', n
+  iframe Hinv Hsh Hp' Hc' Hn' Hlb
+  ipureintro
+  refine ⟨rfl, (fun b hb ht K hK J' h => by rw [hnd b hb ht K hK] at h; cases h), fun b hb K hK hne => ?_⟩
+  by_cases ht : b = go!".touch"
+  · subst ht; decide
+  · exact absurd (hnd b hb ht K hK) hne
 
 /-- (window, the return) **The snapshot directory's pin set at `γk` and registered** (the handles' registry `dataHB`'s
 `pinSlot`): the registry's unset half (its set arm refuted by the body's unset half) and the body's go to the take
