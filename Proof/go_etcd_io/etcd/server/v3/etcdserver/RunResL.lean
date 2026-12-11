@@ -1,18 +1,12 @@
 /- Lean-first (no Rocq counterpart).
 
-**`run`'s loop resources and its callees' specs at the start mode** (d4-hsc P10 piece 1, 2026-12-11; the P10 plan,
-#92 7608364206, rows 3-5 and 9): the rows `run` threads the snapshot path's resources and the stop's slot through, with
-`srvSnapOwnL lent` (`SnapOwnL.lean`) in place of `srvSnapOwn`, and the callee specs `run.wp_proofL` takes:
-* `applyResRL` (`EtcdServer__run.lean`'s `applyResR`, moved down to a defs module so that the proof at the mode can
-  import it), `applyResStopRL` (`StopShutdown.lean`'s `applyResStopR`);
-* `stopCleanupImage.specL IL lent`: `stopCleanupImage.spec` at the mode: the cleanup's rows of the keep
-  `srvStop.restL lent` and the done image `srvStopImgL IL lent` (at a lent start the crash stop's leftovers `IL`,
-  option (b): piece 3 proves the crash arm; `stopCleanupImage.specL_none` is the plain one);
-* `applyAll.specBatchL lent`: `applyAll.specBatch` with `srvSnapOwnL lent` (a batch only passes it through;
-  `specBatchL_none`);
-* `applyAll.specSnapL lent`: `applyAll.specSnapM` with `srvSnapOwnL lent` in its pre and post (`specSnapL_none`), and
-  `applyAll.specSnapCrash L`, its lent instance: the crash-mode snapshot install (proving-2's M6b-6), a callee
-  hypothesis here, its statement agreed on #92 and swapped in this module.
+**`run`'s loop resources at the start mode** (d4-hsc P10 piece 1, 2026-12-11; the P10 plan, #92 7608364206, rows 3-5):
+* `applyResRL lent`: the apply thread's resources in restart form (`run`'s loop invariant), with the snapshot path's
+  resources `srvSnapOwnL lent` (`SrvLentMode.lean`); at `none` today's `applyResR`'s rows;
+* `applyAll.specSnapU lent`: **not a spec** (`applyAll.specSnapM lent` is the one), its two arms read as one
+  statement over `srvSnapOwnL lent`, with the crash arm's two premises (the member's guarantee `SrvLent.memAt`, the
+  snapshot above raft's restart commit) taken at both modes, so that `run`'s snapshot job has one proof
+  (`applyAll.specSnapU_of_M`).
 -/
 module
 
@@ -67,8 +61,8 @@ def applyResRL (lent : Option (SrvLent GF)) (K : AuthC) (C : ApplyCtx GF) (rp : 
       uint.Z C.ai₀ + rp.A₀.length ≤ uint.Z (ciEff B.γ st.k) ∧
       uint.Z C.ai₀ + rp.A₀.length + 1 < 2 ^ 64⌝)
 
-/-- **`applyAll.specSnapM` at the start mode** (see the file header). -/
-abbrev EtcdServer.applyAll.specSnapL (lent : Option (SrvLent GF)) : Prop :=
+/-- **`applyAll.specSnapM lent`'s arms as one statement** (see the file header; `specSnapU_of_M`). -/
+abbrev EtcdServer.applyAll.specSnapU (lent : Option (SrvLent GF)) : Prop :=
   ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (b : GoInterface) (ep ap : Loc) (es : GoSlice) (sn : Loc)
     (sv : SnapshotM) (rac nc : GoChan) (st : ApplyState) (ai at0 a t : w64) (cs : Loc)
@@ -76,6 +70,8 @@ abbrev EtcdServer.applyAll.specSnapL (lent : Option (SrvLent GF)) : Prop :=
     (γnc : NotifyNames) (w : Nat) (nid : w64) (nk : GName) (q : Qp) (γn : RNNames GF) (rt : w64) (n : Nat)
     (sa : auth.AuthState)
     (g : w64) (r0 : apply.RestM) (rtm : w64),
+    SrvLent.memAt lent s γr nid γn.commit0 →
+    γn.commit0 < uint.nat sv.Metadata'.Index' →
   rtMax rtm rt ≠ W64 0 →
   E.authMode ≠ .any →
   uint.Z ai ≤ uint.Z g → uint.Z g < uint.Z sv.Metadata'.Index' →
@@ -148,13 +144,20 @@ abbrev EtcdServer.applyAll.specSnapL (lent : Option (SrvLent GF)) : Prop :=
           A <+: A' ∧ (γr.raft.pre ++ A').length = uint.nat sv.Metadata'.Index' ∧
           lastTermIs A' sv.Metadata'.Term'⌝ }}
 
-theorem EtcdServer.applyAll.specSnapL_none (h : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG)) :
-    EtcdServer.applyAll.specSnapL (hG := hG) none := h
-
-/-- **`applyAll`'s snapshot spec at a lent first start** (the crash-mode install's statement, the callee hypothesis
-named on #92; see the file header): `specSnapL` at `some L`. -/
-abbrev EtcdServer.applyAll.specSnapCrash (L : SrvLent GF) : Prop :=
-  EtcdServer.applyAll.specSnapL (GF := GF) (hG := hG) (some L)
+/-- `applyAll.specSnapM lent` gives its uniform reading. -/
+theorem EtcdServer.applyAll.specSnapU_of_M (lent : Option (SrvLent GF))
+    (h : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) lent) :
+    EtcdServer.applyAll.specSnapU (hG := hG) lent := by
+  cases lent with
+  | none =>
+    intro s γ ci TM E ρ γr b ep ap es sn sv rac nc st ai at0 a t cs x A mst γs γp γnc w nid nk q γn rt n sa g r0 rtm
+      _ _
+    exact h s γ ci TM E ρ γr b ep ap es sn sv rac nc st ai at0 a t cs x A mst γs γp γnc w nid nk q γn rt n sa g r0 rtm
+  | some L =>
+    intro s γ ci TM E ρ γr b ep ap es sn sv rac nc st ai at0 a t cs x A mst γs γp γnc w nid nk q γn rt n sa g r0 rtm
+      hm hc
+    exact h s γ ci TM E ρ γr b ep ap es sn sv rac nc st ai at0 a t cs x A mst γs γp γnc w nid nk q γn rt n sa g r0 rtm
+      hm hc
 
 end defs
 

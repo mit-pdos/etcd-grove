@@ -358,10 +358,11 @@ reader tokens, until then 128 of mvcc's `storeReader`s) with the records' stored
 window `|A₀|`, from `raftNode.stop`'s post since S1, until then the restart data's `rnRestartOk_commit`), the member's image at the stopped
 incarnation's names, of the ghost log (inside the window the backend's `A₀`: both committed and of
 one length, so equal; past it Go's `A`). Scope (the stop request's, `srvStop.scope`): `ai₀ = 0`,
-`pre = []`, auth off, no compactor (R2c-2: `srvStop.census_readers`, from the configuration's
-retention 0, the request's `srvStop.scope`; until then a premise; the `cmp` removal's Stage A,
-2026-12-06: until then from no compaction mode, and (2026-11-05) a store that does not compact,
-`E.cmp = false`). (R2c-1) The voters the bootstrap log's members,
+`pre = []`, auth off, at any compaction retention (M6b-1, 2026-12-10: `srvStop.census_readers` gives
+the compactor's reader token at any retention, the compactor holding the store's `Rev` right instead;
+until then no compactor, R2c-2: from the configuration's retention 0, the request's `srvStop.scope`,
+until then a premise; the `cmp` removal's Stage A, 2026-12-06: until then from no compaction mode, and
+(2026-11-05) a store that does not compact, `E.cmp = false`). (R2c-1) The voters the bootstrap log's members,
 distinct, are `srvRaftLogInv`'s. Besides: the write budget's invariant (the storage-version monitor's
 read token, `stop_monitorRT`), `isServerApplyAll` (the KV names' start log), two later credits, and
 (H2, 2026-11-05) the budget's register at `GoAttach`'s receipts' name and `Wait`'s `goWaited` (which
@@ -386,7 +387,7 @@ abbrev stopCleanupImage.spec (lent : Option (SrvLent GF) := none) (IL : SrvLent 
         -- (P10, 2026-12-11) the stop's slot past `raftNode.stop`'s claim, at the mode (`srvStop.restL_none`: at the
         -- plain mode the cleanup, census and image parts)
         srvStop.restL lent C.s cfg C.E C.rn ∗
-        srvDataDir C.s dd ∗ srvCfgFieldAddr C.s go!"AutoCompactionRetention" ↦□ W64 0 ∗ srvStopReaders C.E ∗
+        srvDataDir C.s dd ∗ srvStopReaders C.E ∗
         srvBootApplied C.ρ ∗
         (∃ x, nodeVacantA C.rn.node.cl C.rn.id x) ∗
         (∃ (S : RaftState) (σ : StorContents), raftState C.rn.node.cl C.rn.id S ∗
@@ -473,7 +474,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
     stopCleanupImage.spec (GF := GF) (hG := hG) := by
   intro K C rp A Er γg γcx v SP TM cfg dd hM hoff hEr hdisk
   rw [srvStop.restL_none, applyResStopRL_none, srvStopImgL_none]
-  iintro %Φ ⟨#Hpkg, #Hsrv0, #Hrn, #Hmidr, #Hrf, Hres, ⟨Hclp, Hcsp, Himp⟩, #Hdd, #Hret0, Hrds, #Hba, Hvac,
+  iintro %Φ ⟨#Hpkg, #Hsrv0, #Hrn, #Hmidr, #Hrf, Hres, ⟨Hclp, Hcsp, Himp⟩, #Hdd, Hrds, #Hba, Hvac,
     ⟨%S, %σ, Hrst, Hwc, %hσ, #Hbi, #Hσc, #Hdag⟩, #Hpool, #Hsa, Hlc, #Hreg, Hwd⟩ HΦ
   -- (no-mode N3 m5a) every server's auth applier is on (`isServerC`'s), so the component is `on`
   ihave %hon : ⌜C.E.authMode.isOn = true⌝ $$ [Hsrv0]
@@ -649,8 +650,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   -- thread's, every one of the store's
   iunfold srvRunFieldsAt at Hrf
   icases Hrf with ⟨-, -, -, -, -, -, -, #Hcpa, #Hcpok, -⟩
-  icases srvStop.census_readers hRS C.s C.E cfg v.compactor $$ [Hcsp Hcpa Hret0] with ⟨%hcp, Hcr0⟩
-  · iframe Hcsp Hcpa Hret0
+  ihave Hcr0 := srvStop.census_readers C.s C.E cfg $$ Hcsp
   iunfold srvStopReaders at Hrds
   rw [hBγ] at *
   ihave Hrs := (hRS C.E.γ (srvKeepRdN + 1) srvRevokePoolN).2 $$ [Hcr0 Hrds]
@@ -702,8 +702,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
       (batchLockInv B.γ (metaTMR C.γr.raft.raft.cl B.γ.ph d.γB d.P)) v.compactor (applyThread B.γ st) (freezeY B.γ st)
     $$ [Hlst Hop Hrs HmB Hbr Hbe Hg Hlv Hwand Hst Htpa]
     as ⟨-, HmB, -, -, -, HY, %D, Hsv, Hfile⟩
-  · rw [hcp]
-    iframe Hlpa Hlst Hkva HisKV Hop Hrs HmB Hstla Hacl Htpa Hbr Hbe Hg Hlv HB HSC Hwand Hst Hreq Hcpa Hcpok
+  · iframe Hlpa Hlst Hkva HisKV Hop Hrs HmB Hstla Hacl Htpa Hbr Hbe Hg Hlv HB HSC Hwand Hst Hreq Hcpa Hcpok
   -- the image's auth buckets: the observation on the stopped lock's buckets
   ihave ⟨Hsv, %habD⟩ := stop_authObs d (mvcc.api.mvccW d.gx)
     (batchLockInv B.γ (metaTMR C.γr.raft.raft.cl B.γ.ph d.γB d.P)) RL D sa $$ [Hsv HRL]

@@ -105,6 +105,53 @@ theorem mvcc.metricsTxnWrite.End.wp_proof
       iapply HΦ
       iframe Hrd HZ Hcert Htrc HqP HG HZu
 
+theorem mvcc.metricsTxnWrite.End.wp_proofBare
+    (hEnd : mvcc.storeTxnRead.End.specBare (GF := GF) (hG := hG)) :
+    mvcc.metricsTxnWrite.End.specBare (GF := GF) (hG := hG) := by
+  intro trace mw s γ log rev crev
+  wp_start as Htx
+  ihave Hmi : (mvccInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hpkg
+  icases Hmi with ⟨-, -, -, -, ⟨%ct, #Hct, #HctS⟩, ⟨%cr, #Hcr, #HcrS⟩, ⟨%cp, #Hcp, #HcpS⟩,
+    ⟨%cdl, #Hcd, #HcdS⟩, ⟨%g, #Hg, #HgS⟩, -⟩
+  iunfold counterSpec at HctS HcrS HcpS HcdS
+  iunfold gaugeSpec at HgS
+  icases HctS with ⟨#HctI, -⟩
+  icases HcrS with ⟨-, #HcrA, -⟩
+  icases HcpS with ⟨-, #HcpA, -⟩
+  icases HcdS with ⟨-, #HcdA, -⟩
+  icases HgS with ⟨-, -, #HgA⟩
+  iunfold mvcc.isTxnBare at Htx
+  iNamed Htx
+  wp_apply wp_with_defer as %defer defer
+  (try wp_auto)
+  -- `if sum > 1 { txnCounter.Inc() }`
+  wp_if_destruct
+  all_goals
+    (try wp_apply HctI)
+    (try wp_auto)
+    -- the counters and the gauge
+    wp_apply HcrA
+    (try wp_auto)
+    wp_apply HcpA
+    (try wp_auto)
+    wp_apply HgA
+    (try wp_auto)
+    wp_apply HcdA
+    (try wp_auto)
+    -- the deferred `tw.TxnWrite.End()`: `txnReadWrite`'s promoted `End`, `storeTxnRead.End`
+    rw [method_unfold (t := go.GoType.PointerType txnReadWrite.ty) (m := go!"End")]; wp_call
+    (try wp_auto)
+    wp_apply (hEnd tr s trace ti rt (γ.withPhys p) log rev crev H) $$ [$Htr $HH $HRU $Hmu $Hwr]
+      as ⟨Hmu, Hl0⟩
+    (try wp_auto)
+    iapply HΦ
+    iframe Hl0
+    ihave Hmu : sync.ownRWMutex (mvcc.muAddr s) (mvcc.muInv s γ) $$ [Hmu]
+    · rw [← mvcc.muInv_withPhys s γ p]; iexact Hmu
+    iunfold mvcc.revSlot
+    iframe Hmu HrevMu
+
 end proof
 
 end EtcdGrove
