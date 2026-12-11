@@ -112,7 +112,7 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
           ∃ (bs : bootstrappedServer) (sto : bootstrappedStorage) (bw : bootstrappedWAL) (bc : bootstrappedCluster)
             (bv : bootstrappedRaft) (bkl h ss be : Loc),
           b ↦ bs ∗ bs.storage' ↦ sto ∗ sto.wal' ↦ bw ∗ bs.cluster' ↦ bc ∗ bs.raft' ↦ bv ∗
-          ⌜sto.backend' = bkl ∧ bootWalRecF cfg bw h ∧ bs.ss' = ss⌝ ∗ transport.peerRtOk bs.prt' ∗
+          ⌜sto.backend' = bkl ∧ bootWalRecF cfg bw h ∧ bs.ss' = ss ∧ bootGo.membersOk cfg U⌝ ∗ transport.peerRtOk bs.prt' ∗
           bootRaftRows cfg U γ bv ∗ bootClusterRows cfg U bc ∗ clusterBeOn bc.cl' be ∗ D.finU γd bkl be Lk Ir ∗
           D.isDataStoreO γd ∗ D.backendU γd bkl Lk Ir true ∗ D.snapU γd ss ∗
           snap.isSnapshotter ss (config.snapDirOf cfg.DataDir') ∗
@@ -423,7 +423,7 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
   iunfold bootClusterRows
   iframe
   isplitr
-  · ipureintro; exact ⟨hstob, hbw, rfl⟩
+  · ipureintro; exact ⟨hstob, hbw, rfl, Hbc.2.2⟩
   isplitr
   · iexact HprtOk
   isplitr
@@ -449,18 +449,18 @@ move no store, at every configuration and registry name. -/
 structure walkF.hyps (R : ImgR GF) (L : GooseLocalGS GF) : Prop where
   callees : ∀ reg : GName,
     letI : MemStorReg GF := ⟨reg⟩; walkF.callees (GF := GF) (hG := ⟨G, atCtx L⟩)
-  ex : ∀ cfg, walU.Exist.spec (hG := ⟨G, atCtx L⟩) (R.FW L) cfg
-  un : ∀ cfg, walU.Unsaved.spec (hG := ⟨G, atCtx L⟩) (R.FW L) cfg
-  dis : ∀ cfg, walU.Discard.spec (hG := ⟨G, atCtx L⟩) (R.FW L) cfg
-  cr : ∀ cfg, walU.Create.spec (hG := ⟨G, atCtx L⟩) (R.FW L) cfg
-  rm : ∀ cfg, dataU.removeBackendDurably.spec (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
-  bb : ∀ cfg, dataU.bootstrapBackend.spec (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
-  sn : ∀ cfg, dataU.bootstrapSnapshot.spec (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
-  td : ∀ cfg, dataU.touchData.spec (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
-  tm : ∀ cfg, dataU.touchMember.spec (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
-  fin : ∀ cfg, dataU.Finalize.spec (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
+  ex : ∀ cfg, R.cfgOk cfg → walU.Exist.spec (hG := ⟨G, atCtx L⟩) (R.FW L) cfg
+  un : ∀ cfg, R.cfgOk cfg → walU.Unsaved.spec (hG := ⟨G, atCtx L⟩) (R.FW L) cfg
+  dis : ∀ cfg, R.cfgOk cfg → walU.Discard.spec (hG := ⟨G, atCtx L⟩) (R.FW L) cfg
+  cr : ∀ cfg, R.cfgOk cfg → walU.Create.spec (hG := ⟨G, atCtx L⟩) (R.FW L) cfg
+  rm : ∀ cfg, R.cfgOk cfg → dataU.removeBackendDurably.spec (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
+  bb : ∀ cfg, R.cfgOk cfg → dataU.bootstrapBackend.spec (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
+  sn : ∀ cfg, R.cfgOk cfg → dataU.bootstrapSnapshot.spec (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
+  td : ∀ cfg, R.cfgOk cfg → dataU.touchData.spec (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
+  tm : ∀ cfg, R.cfgOk cfg → dataU.touchMember.spec (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
+  fin : ∀ cfg, R.cfgOk cfg → dataU.Finalize.spec (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
   close : dataU.backendClose.spec (hG := ⟨G, atCtx L⟩) (R.FD L)
-  snapIs : ∀ cfg, dataU.snapIs.law (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
+  snapIs : ∀ cfg, R.cfgOk cfg → dataU.snapIs.law (hG := ⟨G, atCtx L⟩) (R.FD L) cfg
   em : IF_removed.law R.K
   di : IF_discard.law R.K
   op : IF_open.law R.K
@@ -474,14 +474,14 @@ structure walkF.hyps (R : ImgR GF) (L : GooseLocalGS GF) : Prop where
 families, raft's mark `RHf`, the store's mark `R.WH` (`whEq`). -/
 theorem bootstrap.specFresh_holds (R : ImgR GF) (L : GooseLocalGS GF)
     (h : walkF.hyps R L) : bootstrap.specFresh R L := by
-  intro cfg U γ N Lk Ir γw γd γc γt γa γp γs d0 hok
+  intro cfg U γ N Lk Ir γw γd γc γt γa γp γs d0 hcfg hok
   obtain ⟨Hidr, Hune, HU, Hfips, HiOk, Hvs, Hlog, Hwd⟩ := hok
   have hw := h.wh γw
   rw [← hw]
   letI : MemStorReg GF := ⟨γ.reg⟩
   exact bootstrap.wp_freshWalk (hG := ⟨G, atCtx L⟩) (h.callees γ.reg) cfg U γ N Lk Ir R.K (RHf R L γp γs) R.cl R.id
-    γw γd γc γt γa d0 (R.FW L) (R.FD L) (h.ex cfg) (h.un cfg) (h.dis cfg) (h.cr cfg) (h.rm cfg) (h.bb cfg) (h.sn cfg)
-    (h.td cfg) (h.tm cfg) (h.fin cfg) h.close (h.snapIs cfg) h.em h.di h.op h.cert h.cmk h.mW h.mD
+    γw γd γc γt γa d0 (R.FW L) (R.FD L) (h.ex cfg hcfg) (h.un cfg hcfg) (h.dis cfg hcfg) (h.cr cfg hcfg) (h.rm cfg hcfg)
+    (h.bb cfg hcfg) (h.sn cfg hcfg) (h.td cfg hcfg) (h.tm cfg hcfg) (h.fin cfg hcfg) h.close (h.snapIs cfg hcfg) h.em h.di h.op h.cert h.cmk h.mW h.mD
     Hidr Hune HU Hfips HiOk Hvs Hlog Hwd
 
 end real

@@ -149,6 +149,10 @@ structure ImgR (GF : BundledGFunctors) where
   PreR : GooseLocalGS GF → GName → IProp GF
   Run : GooseLocalGS GF → IProp GF
   rows : GooseLocalGS GF → IProp GF
+  /-- The member's configuration (WAL r3's finding, lead 2026-12-11): the stores serve one member's directories, so
+  their specs hold only at its `cfg` (Go calls the WAL package and the data store only at `cfg.WALDir()`/`cfg.DataDir`,
+  `bootstrap.go:62-96`). The realization says which configurations are the member's; `bootstrap.specFresh` takes it. -/
+  cfgOk : go_etcd_io.etcd.server.v3.config.ServerConfig → Prop
 
 variable (R : ImgR GF)
 
