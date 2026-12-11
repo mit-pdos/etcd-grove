@@ -67,7 +67,8 @@ theorem newServer_law_bootOnly (R : ImgR etcdDistGF) (c : ClusterNames) (d : Dep
     (hW : ∀ L : GooseLocalGS etcdDistGF, bootstrap.specFresh (ImgR.bootOnly R) L)
     (hDs : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; dataU.serverRows.law (ImgR.bootOnly R) L)
     (hWs : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; walU.serverRows.law (ImgR.bootOnly R) L)
-    (hLend : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; codeR_lend.law (ImgR.bootOnly R) L)
+    (hLend : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
+      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; codeR_lend.law (ImgR.bootOnly R) L)
     (hMarsh : ∀ L : GooseLocalGS etcdDistGF,
       proto.MarshalBootConfChange.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     (hnn : mvcc.api.names_nonempty.law)
@@ -265,7 +266,7 @@ theorem newServer_law_bootOnly (R : ImgR etcdDistGF) (c : ClusterNames) (d : Dep
     iexact Hnp
   -- the core's triple, at the seam's law and raft's lend
   have hB := bootFreshK_of_walk (ImgR.bootOnly R) ⟨fl, lctx, nh, gs, th, cr⟩ (hW _) (hDs _) (hWs _)
-  have hNS := hCore ⟨fl, lctx, nh, gs, th, cr⟩ hB (hLend _)
+  have hNS := hCore ⟨fl, lctx, nh, gs, th, cr⟩ hB (hLend _ rfl)
   have HbFok : bootFreshOk (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
       ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩ { c.γ with reg := γr } := by

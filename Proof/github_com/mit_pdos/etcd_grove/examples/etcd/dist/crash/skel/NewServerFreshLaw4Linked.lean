@@ -50,7 +50,8 @@ theorem newServer_law_bootOnly_linked (R : ImgR etcdDistGF) (c : ClusterNames) (
     (hW : ∀ L : GooseLocalGS etcdDistGF, bootstrap.specFresh (ImgR.bootOnly R) L)
     (hDs : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; dataU.serverRows.law (ImgR.bootOnly R) L)
     (hWs : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; walU.serverRows.law (ImgR.bootOnly R) L)
-    (hLend : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; codeR_lend.law (ImgR.bootOnly R) L)
+    (hLend : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
+      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; codeR_lend.law (ImgR.bootOnly R) L)
     (hRun : facadeRun.law (ImgR.bootOnly R) c.cnt c.wn c.fs (idPfxOf (W16 (uint.Z (memberIdD d i)))))
     (hRows : facadeRows.law (ImgR.bootOnly R) (memberClD c d bl).γ (memberIdD d i) γsd)
     (hPfx : dataPfx.law (ImgR.bootOnly R) c.gen (idPfxOf (W16 (uint.Z (memberIdD d i)))))
