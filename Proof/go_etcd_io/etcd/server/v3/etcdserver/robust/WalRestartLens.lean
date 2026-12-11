@@ -336,9 +336,9 @@ theorem catchUp_saveKitAU (h : WalH GF) (a : WalA GF) (ha : h.toWalA = a) (cl : 
   iunfold walHistLaws at HL
   icases HL with ⟨-, -, #Hrec, -⟩
   have hp : σ.commit < uint.nat i ∧ rt ≠ W64 0 ∧ v3ConfStateIs D cs ∧
-      (WalOpG.save (catchUpHS σ.hs i t rt) [] = WalOpG.snap (catchUpMeta cs i t) false ∨
-        WalOpG.save (catchUpHS σ.hs i t rt) [] = WalOpG.save (catchUpHS σ.hs i t rt) []) ∧
-      walRead (Hc ++ [WalOpG.save (catchUpHS σ.hs i t rt) []]) = some σ0 :=
+      ((WalOpG.save (catchUpHS σ.hs i t rt) [] : WalOp) = (WalOpG.snap (catchUpMeta cs i t) false : WalOp) ∨
+        (WalOpG.save (catchUpHS σ.hs i t rt) [] : WalOp) = (WalOpG.save (catchUpHS σ.hs i t rt) [] : WalOp)) ∧
+      walRead (Hc ++ [(WalOpG.save (catchUpHS σ.hs i t rt) [] : WalOp)]) = some σ0 :=
     ⟨hpre.1, hpre.2.1, hpre.2.2.1, .inr rfl, hpre.2.2.2⟩
   ihave HAU := Hrec $$ %h %Hc %(WalOpG.save (catchUpHS σ.hs i t rt) []) %σ0 %rt %cs %false %R %hp Hrc HQ HR
   have e := walHistH_saveAU h true (catchUpHS σ.hs i t rt) ([] : List EntryC)
@@ -368,9 +368,9 @@ theorem catchUp_snapKitAU (h : WalH GF) (a : WalA GF) (ha : h.toWalA = a) (cl : 
   iunfold walHistLaws at HL
   icases HL with ⟨-, -, #Hrec, -⟩
   have hp : σ.commit < uint.nat i ∧ rt ≠ W64 0 ∧ v3ConfStateIs D cs ∧
-      (WalOpG.snap (catchUpMeta cs i t) al = WalOpG.snap (catchUpMeta cs i t) al ∨
-        WalOpG.snap (catchUpMeta cs i t) al = WalOpG.save (catchUpHS σ.hs i t rt) []) ∧
-      walRead (Hc ++ [WalOpG.snap (catchUpMeta cs i t) al]) = some σ0 :=
+      ((WalOpG.snap (catchUpMeta cs i t) al : WalOp) = (WalOpG.snap (catchUpMeta cs i t) al : WalOp) ∨
+        (WalOpG.snap (catchUpMeta cs i t) al : WalOp) = (WalOpG.save (catchUpHS σ.hs i t rt) [] : WalOp)) ∧
+      walRead (Hc ++ [(WalOpG.snap (catchUpMeta cs i t) al : WalOp)]) = some σ0 :=
     ⟨hpre.1, hpre.2.1, hpre.2.2.1, .inl rfl, hpre.2.2.2⟩
   ihave HAU := Hrec $$ %h %Hc %(WalOpG.snap (catchUpMeta cs i t) al) %σ0 %rt %cs %al %R %hp Hrc HQ HR
   iapply (walHistH_saveSnapAU h true (catchUpMeta cs i t) al

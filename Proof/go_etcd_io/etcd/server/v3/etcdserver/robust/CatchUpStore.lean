@@ -524,75 +524,73 @@ theorem catchUpStore_reopen (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG
 /-- **Catch-up's `Save(st, nil)` update with its commit packaged** (`catchUp_saveKitAU` and `aupdD_comm_wand`): the
 commit's resources given to the caller's wand `Q'`. -/
 theorem catchUp_saveKitAUQ (h : WalH GF) (a : WalA GF) (ha : h.toWalA = a) (cl : Cluster) (σ : StorContents)
-    (i t : w64) (D : backend.Data) (Qa : WalH GF → WalHist → IProp GF) (Hc : WalHist) (σ0 : StorContents) (rt : w64)
+    (i t : w64) (D : backend.Data) (Ns : Namespace) (γhw γhw2 : GName) (Ho : WalHist) (Pc : IProp GF) (Pshut : WalHist → IProp GF)
+    (Qa : WalH GF → WalHist → IProp GF) (Hc : WalHist) (σ0 : StorContents) (rt : w64)
     (cs : ConfStateM) (R : IProp GF) (Q' : WalDur → IProp GF)
     (hpre : σ.commit < uint.nat i ∧ rt ≠ W64 0 ∧ v3ConfStateIs D cs ∧
       walRead (Hc ++ [WalOpG.save (catchUpHS σ.hs i t rt) []]) = some σ0) :
-    walHistH h Hc true ∗ Qa Hc ∗ catchUpHook cl σ i t D Qa ∗ □ srvRtCert cl i rt ∗ £ 1 ∗ R ∗
-      (∀ d : WalDur, ⌜walSrvHist d.H = Hc⌝ -∗
-        walHistH h (walSrvHist d.H ++ [WalOpG.save (catchUpHS σ.hs i t rt) []]) true -∗
-        Qa (walSrvHist d.H ++ [WalOpG.save (catchUpHS σ.hs i t rt) []]) -∗ R -∗ Q' d) ⊢
+    walHistLaws Ns a γhw γhw2 Ho cl σ i t D Pc Pshut Qa ∗ Qa h Hc ∗ □ srvRtCert cl i rt ∗ R ∗
+      (∀ d : WalDur, ⌜walSrvHist d.H = Hc ∧ walHistFacts h (walSrvHist d.H ++ [WalOpG.save (catchUpHS σ.hs i t rt) []])⌝ -∗
+        Qa h (walSrvHist d.H ++ [WalOpG.save (catchUpHS σ.hs i t rt) []]) -∗ R -∗ Q' d) ⊢
       (letI := a.W
       iprop(AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI a.dir h.γ.inc d ∗ ⌜d.sized = true⌝ }> @ WalFs.walAuMask, ∅
         <{ WalFs.walDiskAtI a.dir h.γ.inc
             { d with H := d.H ++ [(WalOpG.save (catchUpHS σ.hs i t rt) ([] : List EntryM)).toRaw] },
           COMM Q' d }>)) := by
-  iintro ⟨HH, HQ, #Hk, #Hrc, Hlc, HR, Hw⟩
+  iintro ⟨#HL, HQ, #Hrc, HR, Hw⟩
   iapply (aupdD_comm_wand WalFs.walAuMask _ _
-    (fun d => iprop(⌜walSrvHist d.H = Hc⌝ ∗
-      walHistH h (walSrvHist d.H ++ [WalOpG.save (catchUpHS σ.hs i t rt) []]) true ∗
-      Qa (walSrvHist d.H ++ [WalOpG.save (catchUpHS σ.hs i t rt) []]) ∗ R)) Q')
-  isplitl [HH HQ Hlc HR]
-  · iapply (catchUp_saveKitAU h a ha cl σ i t D Qa Hc σ0 rt cs R hpre)
-    iframe HH HQ Hk Hrc Hlc HR
-  · iintro %d ⟨%hH, HH, HQ, HR⟩
-    iapply Hw $$ %d %hH HH HQ HR
+    (fun d => iprop(⌜walSrvHist d.H = Hc ∧ walHistFacts h (walSrvHist d.H ++ [WalOpG.save (catchUpHS σ.hs i t rt) []])⌝ ∗
+      Qa h (walSrvHist d.H ++ [WalOpG.save (catchUpHS σ.hs i t rt) []]) ∗ R)) Q')
+  isplitl [HQ HR]
+  · iapply (catchUp_saveKitAU h a ha cl σ i t D Ns γhw γhw2 Ho Pc Pshut Qa Hc σ0 rt cs R hpre)
+    iframe HL HQ Hrc HR
+  · iintro %d ⟨%hH, HQ, HR⟩
+    iapply Hw $$ %d %hH HQ HR
 
 /-- **Catch-up's `SaveSnapshot` update with its commit packaged** (`catchUp_snapKitAU`, the history's lower bound
 dropped). -/
 theorem catchUp_snapKitAUQ (h : WalH GF) (a : WalA GF) (ha : h.toWalA = a) (cl : Cluster) (σ : StorContents)
-    (i t : w64) (D : backend.Data) (Qa : WalH GF → WalHist → IProp GF) (Hc : WalHist) (σ0 : StorContents) (rt : w64)
+    (i t : w64) (D : backend.Data) (Ns : Namespace) (γhw γhw2 : GName) (Ho : WalHist) (Pc : IProp GF) (Pshut : WalHist → IProp GF)
+    (Qa : WalH GF → WalHist → IProp GF) (Hc : WalHist) (σ0 : StorContents) (rt : w64)
     (cs : ConfStateM) (al : Bool) (R : IProp GF) (Q' : WalDur → IProp GF)
     (hpre : σ.commit < uint.nat i ∧ rt ≠ W64 0 ∧ v3ConfStateIs D cs ∧
       walRead (Hc ++ [WalOpG.snap (SnapshotMetadataM.mk cs i t) al]) = some σ0) :
-    walHistH h Hc true ∗ Qa Hc ∗ catchUpHook cl σ i t D Qa ∗ □ srvRtCert cl i rt ∗ £ 1 ∗ R ∗
-      (∀ d : WalDur, ⌜walSrvHist d.H = Hc⌝ -∗
-        walHistH h (walSrvHist d.H ++ [WalOpG.snap (SnapshotMetadataM.mk cs i t) al]) true -∗
-        Qa (walSrvHist d.H ++ [WalOpG.snap (SnapshotMetadataM.mk cs i t) al]) -∗ R -∗ Q' d) ⊢
+    walHistLaws Ns a γhw γhw2 Ho cl σ i t D Pc Pshut Qa ∗ Qa h Hc ∗ □ srvRtCert cl i rt ∗ R ∗
+      (∀ d : WalDur, ⌜walSrvHist d.H = Hc⌝ -∗ Qa h (walSrvHist d.H ++ [WalOpG.snap (SnapshotMetadataM.mk cs i t) al]) -∗ R -∗ Q' d) ⊢
       (letI := a.W
       iprop(AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI a.dir h.γ.inc d ∗ ⌜d.sized = true⌝ }> @ WalFs.walAuMask, ∅
         <{ WalFs.walDiskAtI a.dir h.γ.inc { d with H := d.H ++ [WalOpG.snap (SnapshotMetadataM.mk cs i t) al] },
           COMM Q' d }>)) := by
-  iintro ⟨HH, HQ, #Hk, #Hrc, Hlc, HR, Hw⟩
+  iintro ⟨#HL, HQ, #Hrc, HR, Hw⟩
   iapply (aupdD_comm_wand WalFs.walAuMask _ _
-    (fun d => iprop((⌜walSrvHist d.H = Hc⌝ ∗
-      walHistH h (walSrvHist d.H ++ [WalOpG.snap (SnapshotMetadataM.mk cs i t) al]) true ∗
-      Qa (walSrvHist d.H ++ [WalOpG.snap (SnapshotMetadataM.mk cs i t) al]) ∗ R) ∗
+    (fun d => iprop((⌜walSrvHist d.H = Hc ∧ walHistFacts h (walSrvHist d.H ++ [WalOpG.snap (SnapshotMetadataM.mk cs i t) al])⌝ ∗
+      Qa h (walSrvHist d.H ++ [WalOpG.snap (SnapshotMetadataM.mk cs i t) al]) ∗ R) ∗
       monoListLbOwn h.γh (d.H ++ [WalOpG.snap (SnapshotMetadataM.mk cs i t) al]))) Q')
-  isplitl [HH HQ Hlc HR]
-  · have e := catchUp_snapKitAU h a ha cl σ i t D Qa Hc σ0 rt cs al R hpre
+  isplitl [HQ HR]
+  · have e := catchUp_snapKitAU h a ha cl σ i t D Ns γhw γhw2 Ho Pc Pshut Qa Hc σ0 rt cs al R hpre
     unfold catchUpMeta at e
     iapply e
-    iframe HH HQ Hk Hrc Hlc HR
-  · iintro %d ⟨⟨%hH, HH, HQ, HR⟩, -⟩
-    iapply Hw $$ %d %hH HH HQ HR
+    iframe HL HQ Hrc HR
+  · iintro %d ⟨⟨%hH, HQ, HR⟩, -⟩
+    iapply Hw $$ %d %hH.1 HQ HR
 
 /-- **Catch-up's `Close` update with its commit packaged** (`catchUp_closeKitAU`). -/
-theorem catchUp_closeKitAUQ (h : WalH GF) (a : WalA GF) (ha : h.toWalA = a) (Hc : WalHist) (R : IProp GF)
-    (Q' : WalDur → IProp GF) :
-    walHistH h Hc true ∗ R ∗
-      (∀ d : WalDur, ⌜walSrvHist d.H = Hc⌝ -∗ walHistH h (walSrvHist d.H) true -∗ R -∗ Q' d) ⊢
+theorem catchUp_closeKitAUQ (h : WalH GF) (a : WalA GF) (ha : h.toWalA = a) (cl : Cluster) (σ : StorContents)
+    (i t : w64) (D : backend.Data) (Ns : Namespace) (γhw γhw2 : GName) (Ho : WalHist) (Pc : IProp GF) (Pshut : WalHist → IProp GF)
+    (Qa : WalH GF → WalHist → IProp GF) (Hc : WalHist) (R : IProp GF) (Q' : WalDur → IProp GF) :
+    walHistLaws Ns a γhw γhw2 Ho cl σ i t D Pc Pshut Qa ∗ Qa h Hc ∗ R ∗
+      (∀ d : WalDur, ⌜walSrvHist d.H = Hc⌝ -∗ Qa h (walSrvHist d.H) -∗ R -∗ Q' d) ⊢
       (letI := a.W
       iprop(AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI a.dir h.γ.inc d }> @ WalFs.walAuMask, ∅
         <{ WalFs.walDiskAtI a.dir h.γ.inc d, COMM Q' d }>)) := by
-  iintro ⟨HH, HR, Hw⟩
+  iintro ⟨#HL, HQ, HR, Hw⟩
   iapply (aupdD_comm_wand WalFs.walAuMask _ _
-    (fun d => iprop(⌜walSrvHist d.H = Hc⌝ ∗ walHistH h (walSrvHist d.H) true ∗ R)) Q')
-  isplitl [HH HR]
-  · iapply (catchUp_closeKitAU h a ha Hc R)
-    iframe HH HR
-  · iintro %d ⟨%hH, HH, HR⟩
-    iapply Hw $$ %d %hH HH HR
+    (fun d => iprop(⌜walSrvHist d.H = Hc⌝ ∗ Qa h (walSrvHist d.H) ∗ R)) Q')
+  isplitl [HQ HR]
+  · iapply (catchUp_closeKitAU h a ha cl σ i t D Ns γhw γhw2 Ho Pc Pshut Qa Hc R)
+    iframe HL HQ HR
+  · iintro %d ⟨%hH, HQ, HR⟩
+    iapply Hw $$ %d %hH HQ HR
 
 /-- (`lensA.hkit` in the store's instance) **The write kit**: from the first open's result at the share's names, the
 caller's state, hook and slot quarter (`Kr`), the backend (`catchUpBkAt D kb Wb Pk bk be`), the read's fact `CIf` (pinning the read
