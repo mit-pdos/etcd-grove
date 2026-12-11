@@ -37296,4 +37296,41 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   makes `ai0 + |L|` a word), and `srvWp_srvWg_false` takes the premise under an update at a mask `E` (`□ ∀ P,
   monoListLbOwn γk.rlog P -∗ |={E}=> ⌜P.length < 2^64⌝ ⊢ |={E}=> False`). `kvInv ρ.raft ρ.kv` is in
   `revokeExpiredLease`'s pre (`isServerReqM` → `srvReqFieldsAtM`); `kvN` is disjoint from `promiseN`.
+- **Decision:** APPROVED (T-pg97a-c as proposed), E #84 7620909924.
+
+## 2026-12-11 pg98 (S9): T-pg97c's supply needs the premise in `grantOutK` (T-pg97a/b written; stopped at `grantOut_mint`)
+
+- **Spec:** `grantOutK` (`InvRequest.lean:2328`), the commit output `grantOut_mint` (`EtcdServer__LeaseGrant.lean:47`)
+  turns into the grant promise; T-pg97c (approved) has `promiseOkK_grant` take `□ ∀ Pc, monoListLbOwn γk.rlog Pc -∗
+  ⌜lastIsClaim γk Pc (uint.nat c) → id ∉ (kvLeases γk Pc).ids⌝` at `c = kvClaim γk L`, which `LeaseGrant` was to supply
+  "from the KV invariant at the commit".
+- **Defect.** In `grantOut_mint` nothing places the grant's entry in the requested log: its `L` is `raftRequest`'s
+  `srvRLogLb ρ.raft L` (raft's committed log *before* the entry; the post states no lower bound through the entry),
+  `grantOutK`'s witness `promiseWitK` gives a prefix `P` at claim `c` with `id` live (which does not say `id` was granted
+  after `c`'s claim entry: a lease granted in an older epoch and still live satisfies it), `gsInvK` relates the stamps'
+  domain to the log's grant ids only, and `kvRes` is keyed by the model state. So at `grantOut_mint` the premise is not
+  derivable: for a lower bound `Pc` ending with `c`'s claim entry, `Pc <+: L` follows (claims monotone, lengths below
+  `2^64`), but `id ∉ kvLeases γk Pc` needs `id`'s (unique) grant to be after `Pc`, i.e. the entry's position.
+- **Where it is derivable:** at the commit, `eoGsInvK_snocK_grant` (`LeaseTimeGhost.lean:387`) holds the authority
+  `srvRLog γ (L ++ [m])` (`γk.rlog = γ.raft.log`, `hrl`), `hnd : (logRevGrantIds γk.lm (L ++ [m])).Nodup` with `m`'s grant
+  id `id` (`hm`), and `kvLogSmall γk L`: a lower bound `Pc` with `lastIsClaim γk Pc (uint.nat (kvClaim γk L))` is a prefix
+  of `L ++ [m]`; not `L ++ [m]` itself nor longer than `L` (its last entry moves the claim, `m` a grant does not:
+  `kvClaim_snoc_grant`; and `kvClaim_mono_prefix` under the length bound), so `Pc <+: L`; `id ∉ logRevGrantIds γk.lm L`
+  by `hnd`, so `id` is not in `kvLeases γk Pc` (the table only holds granted ids: as `kvLeases_grant_fresh` /
+  `kvRaftOfOn_ids_out` from the empty table).
+- **Proposed texts (decision pending; none written):**
+  - T-pg98a (`grantOutK`'s revocable arm, the grant's epoch): `id ↪[γk.lt.gs]□ τ0 ∗ stampOkK γk (kvClaim γk L) τ0 ∗
+    (⌜sint.Z g.ttl ≤ maxLeaseTTL⌝ → promiseWitK γk id (kvClaim γk L) ∗ ttlK γk id (lease.grantTTL γk.lt.mt g.ttl)) ∗
+    □ (∀ Pc : List EntryModel, monoListLbOwn γk.rlog Pc -∗ ⌜lastIsClaim γk Pc (uint.nat (kvClaim γk L)) → id ∉
+    (kvLeases γk Pc).ids⌝) ∗ kvRes γg (…) (kvModelSt γk L)` (the new conjunct before `kvRes`; `grantOutKAt`
+    (`KVLemmas.lean:1365`) the same at `c`).
+  - T-pg98b: `lastIsClaim` moves from `LeaseTimeInv.lean` (where pg98 put it, per T-pg97a) down to `InvRequest.lean`
+    (before `grantOutK`), name and body unchanged (T-pg97a allowed either).
+  - Proofs only: `eoGsInvK_snocK_grant` proves the conjunct (above; a lemma beside `kvInv_grantIds_nodup`'s argument,
+    over the authority), `grantOut_mint` passes it to `promiseOkK_grant`; the `grantOutK_withHeader`/`grantOutK_at`
+    `rfl`s and the openers (`grantOut_mint`'s `⟨#Hgs, #Hst, #Hpw, #Hres⟩`) take one more component.
+  - No `Spec/**` text, `TopLevelRobustness` statement, `Link` hypothesis or axiom changes (`grantOutK` is a defs-tier
+    predicate, the result predicate `raftRequest`'s callers pass for a grant).
+- **Alternative not taken:** `raftRequest`'s post giving a lower bound through the entry (`srvRLogLb ρ.raft (L ++ [e])`):
+  a `Spec/` change, and the entry's position in the requested log would still need the equivalence argument.
 - **Decision:** pending.

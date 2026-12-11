@@ -5356,3 +5356,35 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   consumer yet.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no new `sorry` (the committed one
   at `revokeExpiredLease.lean:213` stays); the temporary one at `lessor__Promote.lean` off.
+
+## pg98 (2026-12-11, promise ghost session 98: T-pg97a/b written (WIP, red only at `LeaseGrant`); T-pg97c's supply needs a `grantOutK` text, ledger pg98 (pending))
+
+- **Read:** pg96, pg97; ledger pg97 (APPROVED, E #84 7620909924: recorded in its decision line).
+- **Written (WIP branch `lease-promise-ghost-s9-wip/2026-12-11`):**
+  - `lastIsClaim` moved, unchanged, from `LeaseTimeGhost.lean` to `LeaseTimeInv.lean` (before `section srv`).
+  - T-pg97a: `promiseOkK`'s grant disjunct carries `□ (∀ Pc, monoListLbOwn γk.rlog Pc -∗ ⌜lastIsClaim γk Pc (uint.nat c)
+    → id ∉ (kvLeases γk Pc).ids⌝)`.
+  - T-pg97b: `closeOkK_of_seal`'s `hgr` takes the same at `ε`; its grant case opens the disjunct with `#Hnl`
+    (`subst hεc` first, so the premise is at `uint.nat c'`).
+  - T-pg97c: `promiseOkK_grant` takes it (`#Hnl`, framed into the disjunct).
+  - The other opener (`promiseK_mint`) drops the disjunct whole: unchanged.
+- **Builds:** VM narrow `LeaseTimeGhost` + `EtcdServer__LeaseGrant` (`tmp/pg44/pg98-n1.log`): `LeaseTimeInv`,
+  `LeaseTimeGhost` and their importers up to `LeaseGrant` green; the one error is `EtcdServer__LeaseGrant.lean:73`
+  (`promiseOkK_grant`'s new premise, not supplied). No cone, no tier check (red).
+- **Stopped (ledger pg98, pending):** `grantOut_mint` cannot supply the premise. Its `L` is `raftRequest`'s raft-level
+  lower bound *before* the grant's entry, and `grantOutK`'s witness `promiseWitK` (a prefix at claim `c`, `id` live) does
+  not place the grant after `c`'s claim entry (a lease granted in an older epoch and still live satisfies it). At the
+  commit, `eoGsInvK_snocK_grant` holds `srvRLog γ (L ++ [m])` and `(logRevGrantIds γk.lm (L ++ [m])).Nodup`, where the
+  premise follows (a lower bound ending at `c`'s claim entry is a prefix of `L`, and `id` is not granted in `L`).
+  Proposed: T-pg98a, the conjunct in `grantOutK`'s revocable arm (and `grantOutKAt`); T-pg98b, `lastIsClaim` down to
+  `InvRequest.lean`.
+- **Next (once pg98 is decided):** T-pg98a/b; the lemma at `eoGsInvK_snocK_grant` (prefix argument: `lastIsClaim_prefix_eq`'s
+  ingredients, `kvClaim_snoc_grant`, `kvClaim_mono_prefix`, `kvLogSmall`); `grantOut_mint`; narrow, cone against
+  `f6aeb10039`, tier check; fast-forward. Then pg97's (b) promote arm (`srvWp`'s prefix against `Hnl`), the grant arm
+  (pg90's plan), and (c) the revoke path, as in pg96/pg97's lists.
+- **¬leasesNoExpiry consumers:** unchanged from pg83 (S9's close is the first that discharges the guard, not reached;
+  pass-throughs from pg58: `promote_finishQ`, `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`,
+  `ApplyLeasePrimary`, `srvLessorEpoch`'s primary arm); `promoStartK`'s guard is pg82's T2 text (U3 keeps it), no
+  consumer yet.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no new `sorry` (the committed one
+  at `revokeExpiredLease.lean:213` stays); the temporary one at `lessor__Promote.lean` off.
