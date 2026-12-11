@@ -42,7 +42,7 @@ attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNe
 /-- **The member's component arguments still free at `compPK`** (M5): the restart's client sides `Wc`/`Dc`
 (`compRP`), the data client `cl`, the image rows `rows`, the `bootstrap` contracts `Bt`/`BtF` and the run's keep slot
 `srvK` with its writers `SW`/`SW'`. The WAL area is fixed (`compWalAOf`, `CompPKLinked.lean`). -/
-structure CompPKArgs [AllG etcdDistGF] where
+structure CompPKArgs [AllG etcdDistGF] [GoGlobalContext] where
   Wc : WalA etcdDistGF → GName → GName → GName → GName → Perennial.EtcdGrove.Robust.WalRPh → WalAbs → IProp etcdDistGF
   Dc : DataN → DataG → GName → DataAbs → IProp etcdDistGF
   cl : DataClF etcdDistGF
