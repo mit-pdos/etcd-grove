@@ -18,7 +18,9 @@ The walk ends at `bootstrap`'s return in the fresh cell's pre-handover arm (the 
 The post is G2's `bootstrap.specFresh` (`skel/Specs/NewServerFresh.lean`, `d4-m1-newserver`): the records, the rows
 `bootRaftRows`/`bootClusterRows` (`skel/Specs/BootFreshRows.lean`) at the names `bootstrap` computes, `Finalize`'s
 tie of the cluster to the backend with the data store's part `finU` (`dataU.Finalize.spec`), the stores' handles, the
-WAL's half and receipt 0, the thread token; on an error, the thread token. The link `Lk.B ∗ ∀ γB, Ir γB` goes to the
+WAL's half and receipt 0, the thread token; on an error, the thread token. The error exits (batch 3): the two
+`TouchDirAll`s, `Discard` (both arms), `NewRoundTripper`, `bootstrapCluster`, `Finalize`; `wal.Create` has none
+(`bootstrapNewWAL` panics on its error, `bootstrap.go:717-720`, so the skeleton keeps `walU.Create` success-only). The link `Lk.B ∗ ∀ γB, Ir γB` goes to the
 open (`dataU.bootstrapBackend.spec` takes it, d4-skel `0161d45ffb`).
 
 Defs tier: lemmas over the callees' specs, taken as hypotheses. -/
@@ -237,16 +239,17 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
   · iframe Hws; try iframe #
   try wp_auto
   -- `if haveWAL { … }`: on a named blank WAL, `Unsaved` → `(true, nil)`, `removeBackendDurably`, `Discard`,
-  -- `haveWAL = false`; both paths join at `haveWAL` false, the data at some state
+  -- `haveWAL = false`; both paths join at `haveWAL` false, the data at some state, or at `Discard`'s error (`bootstrap`
+  -- returns it wrapped)
   wp_join (Q := fun v => iprop(
       (⌜v = executeVal⌝ ∗ ∃ d1 : DA, haveWAL_ptr ↦ false ∗ W.isWalStoreU γw ∗ D.isDataStoreU γd ∗
-        D.snapU γd ss ∗ bootPreU γd γc d1) ∨
+        D.snapU γd ss ∗ bootPreU γd γc d1 ∗ (∃ b0 : Loc, b_ptr ↦ b0) ∗ ∃ e0 : GoInterface, err_ptr ↦ e0) ∨
       (⌜v = returnVal #()⌝ ∗ ∃ e : GoInterface, ⌜e ≠ GoInterface.nil⌝ ∗ b_ptr ↦ (null : Loc) ∗ err_ptr ↦ e)))
     with [haveWAL Hds Hb Hex Hsnap b err]
   · icases Hex with (⟨%Hb0, Hws⟩ | ⟨%Hb1, Hseen⟩)
     · ileft
       isplitr
-      · ipureintro; first | rfl | trivial
+      · ipureintro; trivial
       iexists d0
       iframe
     · exact absurd Hb1 (by simp_all)
@@ -282,17 +285,17 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
       wp_auto
       wp_apply wp_slice_literal
       isplitr
-      · ipureintro; first | rfl | trivial
+      · ipureintro; rfl
       iintro %asl ⟨Hasl, -⟩
       wp_auto
       rw [show (go!"cannot discard the unsaved WAL: %w" : GoString) =
         go!"cannot discard the unsaved WAL: " ++ go!"%w" from rfl]
       wp_apply (hC.hWrap go!"cannot discard the unsaved WAL: " _ di (DFrac.own 1) (by decide))
         $$ [$Hasl $Hde] as %e0 -
-      wp_auto
+      try wp_auto
       iright
       isplitr
-      · ipureintro; first | rfl | trivial
+      · ipureintro; rfl
       iexists _
       iframe
       ipureintro; exact fun h => nomatch h
@@ -304,17 +307,17 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
       wp_auto
       wp_apply wp_slice_literal
       isplitr
-      · ipureintro; first | rfl | trivial
+      · ipureintro; rfl
       iintro %asl ⟨Hasl, -⟩
       wp_auto
       rw [show (go!"cannot discard the unsaved WAL: %w" : GoString) =
         go!"cannot discard the unsaved WAL: " ++ go!"%w" from rfl]
       wp_apply (hC.hWrap go!"cannot discard the unsaved WAL: " _ di (DFrac.own 1) (by decide))
         $$ [$Hasl $Hde] as %e0 -
-      wp_auto
+      try wp_auto
       iright
       isplitr
-      · ipureintro; first | rfl | trivial
+      · ipureintro; rfl
       iexists _
       iframe
       ipureintro; exact fun h => nomatch h
@@ -322,11 +325,11 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
     wp_auto
     ileft
     isplitr
-    · ipureintro; first | rfl | trivial
+    · ipureintro; rfl
     iexists d0.removed
     iframe
-  iintro %v HQ
-  icases HQ with (⟨%Hv, %d1, haveWAL, Hws, Hds, Hsnap, Hb⟩ | ⟨%Hv, %e, %He, b, err⟩)
+  iintro HQ
+  icases HQ with (⟨%Hv, %d1, haveWAL, Hws, Hds, Hsnap, Hb, ⟨%b0, b⟩, %e0, err⟩ | ⟨%Hv, %e, %He, b, err⟩)
   rotate_left
   · subst Hv
     wp_auto
