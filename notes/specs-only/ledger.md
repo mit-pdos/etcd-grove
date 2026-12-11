@@ -52,7 +52,7 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
   the premise as full `FsNoErr`, a new variant spec).
 - **Status (2026-12-11).** `wal.Create.wp_proofNE` (`Proof/.../wal/CreateNE.lean`) proves it over no-error callee specs,
   all proved but two, which stay hypotheses of the linked `walfs.wal.wp_CreateNE` (lead's interim decision) because the
-  trusted `os` model is more permissive than Linux: `fileutil.CreateDirAll.specNE` (the model's empty `Write` may fail
+  trusted `os` model is more permissive than Linux: `fileutil.CreateDirAll.specNE` (proved, `fileutil.CreateDirAll.wp_proofNE`, but for its one hypothesis `os.File.Write.specEmptyNE`: the model's empty `Write` may fail
   with any errno, `models/os/model.go:340-346`, though measured `(0, nil)`, `examples/osfs/semantics/model_os_writefile.go`;
   #92 7629824180) and `os.RemoveAll.specSubSNE` (`model.removeAllFrom`'s `Choose()` may end a non-empty directory's
   passes early, `models/os/model.go:782-855`; names over 255 bytes are not excluded by `TreeWf`; #92 7630202916). Both
