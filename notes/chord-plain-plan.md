@@ -6,7 +6,7 @@ property on 2026-12-11: **lookup safety**. It follows the plain-part form of vr,
 `notes/vr-plain-plan.md`; `Paxos/`, `notes/paxos-plain-plan.md`): a part `Chord/`, goose project
 `chord`, the statement `chord_robust`, trust base `etc/tcb-collections/chord.txt`.
 
-## State: phase 0 done (Go: the fork's fixes, the workload, the findings); Q1-Q4 decided (§5); phase 1 in progress
+## State: phase 1 done but the freeze: the statement `chord_robust.spec` is drafted, waiting for the user's review
 
 No Lean yet. Done on the branch:
 
@@ -59,12 +59,28 @@ lookups, all answered and passing; with churn 1023 lookups, 926 answered, all pa
 26 out of order, no race. go-chord's own tests pass without `-race`; with it, `TestLeave` and
 `TestTCPLeave` fail as they did before (a race in the test file's `MultiLocalTrans`, and timing).
 
-## 2. The statement (to write in phase 1; vr's form)
+## 2. The statement (drafted in phase 1, for review)
 
-`chord_robust.spec`: for every deployment `d`, local states `σ` and `threads`,
-`Robustness.Robust crashing stable (…) g threads remoteStepBound`. The machines are the nodes, `σ i`
-running `chordnet.initialize'` and then `Node(deploymentLit d, i)`. There are no premises. Every
-node machine may crash and restart (Q3, §5): `crashing` is all of them, `stable` none.
+`Chord/Spec/github_com/armon/go_chord/examples/chordnet/TopLevelRobustness.lean` (the file to audit; its
+definitions in `Chord/Proof/.../chordnet/TopLevelDefs.lean`):
+
+```lean
+def chord_robust.spec : Prop :=
+  ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+    [chordnet_sem : github_com.armon.go_chord.examples.chordnet.Assumptions]
+    (d : chord_dist.Deployment) (σ : Nat → state) (g : GlobalState) (threads bound : Nat),
+    crypto.fips140.GodebugFips140Off →
+    Robustness.Robust (chord_dist.machines d σ) [] g threads bound
+```
+
+- Every node machine is in `crashing`, none in `stable` (Q3). A restarted machine reruns `Node(d, i)` as
+  a fresh process: the same vnode ids, while the others may still hold its old vnodes; a restarted
+  node 0 creates a new ring (a fresh process cannot know it restarted). Safety does not depend on it.
+- No step or thread bound (every `bound`, every `threads`), unlike vr's and paxos's `remoteStepBound`,
+  which is remote's clock; chordnet does not use remote. If a proof needs a step bound (a counter that
+  could wrap), the statement would take one, with the user's agreement.
+- One premise, Perennial's `GodebugFips140Off` (QuePaxa takes it too): go-chord's ids are SHA-1, and
+  under `GODEBUG=fips140=only` `crypto/sha1` panics, really and in the model.
 
 ## 3. Findings and the fork's fixes
 
@@ -81,23 +97,20 @@ The fork's own tests pass (`go test -vet=off .`). One of them, `TestVnodeCheckNe
 expected the removed panic and now expects an error. `TestTCPLeave`'s 20 ms timeouts flake under
 `-race`, as they do without the fixes.
 
-## 4. What the translation needs (phase 1)
+## 4. What the translation needs
 
-go-chord imports `bytes`, `crypto/sha1`, `encoding/binary`, `encoding/gob`, `errors`, `fmt`, `hash`,
-`log`, `math/big`, `math/rand`, `net`, `sort`, `sync`, `sync/atomic` and `time`. Against Perennial's pin:
+go-chord imports `bytes`, `crypto/sha1`, `encoding/binary`, `errors`, `fmt`, `hash`, `log`,
+`math/rand`, `net`, `sort`, `sync`, `sync/atomic`, `time` and (the fork's codec) Perennial's `marshal`.
+Upstream's `encoding/gob` (names only in Perennial) and `math/big` (names only) are gone from the fork
+(Q1, Q2). Goose translates the package and the workload with nothing left out (phase 1). For the
+proofs, to check against Perennial's models:
 
-- **`encoding/gob`**: translated names only. `SwiftPaxos/` rests on per-function trust-boundary axioms
-  for a fresh encoder and decoder per message. go-chord keeps one encoder and decoder per connection
-  for its lifetime and sends structs with fields of interface type (`error`). Axioms for that would be
-  the largest trust question of the study (Q1).
-- **`math/big`**: translated names only (`NewInt` and a few helpers). go-chord uses `Exp`, `Add`,
-  `Mod`, `SetBytes`, `Bytes` and `Cmp` in `powerOffset` (finger offsets) and `distance` (which of two
-  candidates is closer) (Q2).
-- **`crypto/sha1`** and **`encoding/binary`**: translated with bodies.
+- **`crypto/sha1`** and **`encoding/binary`**: translated with bodies; `sha1` panics under
+  `GODEBUG=fips140=only` (the statement's premise).
 - **`time.AfterFunc`** (stabilization) and **`time.After`** (the transport's call timeouts, with a
-  goroutine per call that outlives a timed-out call): check Perennial's models.
-- **`rand.Float64`** (the stabilization interval): check Perennial's `math/rand`.
-- **`fmt.Sprintf("%x", id)`** (the vnode map keys) and `fmt.Errorf`: check `fmt`'s specs; `log.Printf`.
+  goroutine per call that outlives a timed-out call).
+- **`rand.Float64`** (the stabilization interval).
+- **`fmt.Sprintf("%x", id)`** (the vnode map keys) and `fmt.Errorf`; `log.Printf` (a trusted model).
 - **`sort.Sort`** over the ring's vnodes (`Ring` implements `sort.Interface`).
 
 ## 5. Decisions (the user, 2026-12-11: "go with your recommendations on all four")
@@ -116,12 +129,13 @@ go-chord imports `bytes`, `crypto/sha1`, `encoding/binary`, `encoding/gob`, `err
 ## 6. Phases
 
 0. **Go** (done): fork fixes, workload, findings.
-1. **Fork rewrites for Q1/Q2, then the translation**: an `etc/goose.py` project `chord` (root `Chord`,
-   packages `.` and `./examples/chordnet`, over `Net/`'s `net`); `etc/gen-init.py`'s `PLAIN_PARTS`
-   entry; `etc/gen-driver-boottable.py`'s `DRIVERS` entry; the statement files
-   (`Chord/Spec/.../chordnet/TopLevelRobustness.lean`, `Chord/Proof/.../TopLevelDefs.lean`) for review
-   and freeze, before any proof.
-2. **Specs**: the vnode's lock invariant (its successors, fingers and predecessor are all vnodes of the
+1. **Fork rewrites for Q1/Q2, then the translation** (done but the freeze): `codec.go` and the byte
+   arithmetic; `etc/goose.py` project `chord` (root `Chord`, packages `.` and `./examples/chordnet`,
+   over `Net/`'s `net` and scw; it translates with nothing left out and builds); the `Chord` lean_lib;
+   the statement files for review and freeze, before any proof; `etc/tcb-collections/chord.txt`.
+2. **Specs**: first `etc/gen-init.py`'s `PLAIN_PARTS` entry and `etc/gen-driver-boottable.py`'s
+   `DRIVERS` entry, which need the packages' `IsPkgInit` instances (`Base.lean`, with go-chord's fact:
+   its `errDecode`, an `errors.New` package variable); then the vnode's lock invariant (its successors, fingers and predecessor are all vnodes of the
    deployment), the transport's message specs, and `Lookup`'s spec: every vnode it returns is a
    deployment vnode. That is a ghost fact carried by every message.
 3. **Proofs**, riskiest first: the transport's codec and connection pool, then stabilization.

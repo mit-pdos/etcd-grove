@@ -1532,6 +1532,24 @@ PROJECTS = [
         owned=[os.path.join("github_com", "xiang90")],
     ),
     Project(
+        name="chord",
+        # chord (notes/chord-plain-plan.md): armon/go-chord at 725de0d (MIT) with the fork's fixes
+        # (issues/go-chord-*) and rewrites (an explicit wire format over marshal in place of gob, byte
+        # arithmetic in place of math/big) and our self-checking workload `examples/chordnet`,
+        # `examples/dsverify/chord` (a Go module of its own, module path go-chord's). Into the part
+        # `Chord/`, with scw and `net` the part `Net/`'s, marshal Perennial's.
+        repo=None,
+        rev=None,
+        local=os.path.join("examples", "dsverify", "chord"),
+        root="Chord",
+        lean_roots=["github.com/armon/go-chord=Chord",
+                    "github.com/mit-pdos/etcd-grove/examples/lib/scw=Net",
+                    "github.com/mit-pdos/etcd-grove=",
+                    "net=Net", "os=", "syscall=", "io/fs=", "internal/poll=", "internal/syscall="],
+        packages=[".", "./examples/chordnet"],
+        owned=[os.path.join("github_com", "armon")],
+    ),
+    Project(
         name="craq",
         # craq (notes/craq-plain-plan.md; etcd-grove#76): a key-value store replicated by go-craq's
         # chain replication over net/rpc over HTTP, dsverify-lab's craq-bump-1 fork of

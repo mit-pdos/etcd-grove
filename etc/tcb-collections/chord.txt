@@ -1,0 +1,13 @@
+# chord (notes/chord-plain-plan.md): lookup safety of armon/go-chord (with the case study's fixes and
+# rewrites) and its self-checking workload over the net extension, every node machine crashing and
+# restarting, in the part Chord/ (etc/goose.py's project chord): from phase 3 the linked results and the
+# closed theorem `chord_robust` (Chord/Spec/github_com/armon/go_chord/examples/chordnet/
+# TopLevelRobustness.lean). No proof yet, so no baseline lines.
+#
+#   etc/tcb-report.py --collection etc/tcb-collections/chord.txt            what it rests on
+#   etc/tcb-report.py --collection etc/tcb-collections/chord.txt --check    against the lines below
+#   etc/tcb-report.py --collection etc/tcb-collections/chord.txt --check --update
+#
+# `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
+# `axiom X`/`sorry X`: the baseline: this repository's axioms and `sorry`s the roots rest on.
+roots ^Chord/Proof/github_com/armon/go_chord/

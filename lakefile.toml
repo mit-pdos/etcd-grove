@@ -191,6 +191,13 @@ globs = ["QuePaxa.+"]
 name = "Paxos"
 globs = ["Paxos.+"]
 
+# chord (notes/chord-plain-plan.md): armon/go-chord with the fork's fixes and rewrites and our
+# self-checking workload (etc/goose.py's project chord, examples/dsverify/chord), and its proof, over the
+# part Net's `net` and scw, Perennial's marshal. Nothing outside Chord imports it.
+[[lean_lib]]
+name = "Chord"
+globs = ["Chord.+"]
+
 # swiftpaxos (notes/swiftpaxos-plain-plan.md): dsverify-lab's SwiftPaxos fork and our driver (etc/goose.py's
 # project swiftpaxos, examples/dsverify/swiftpaxos), with google/uuid and concurrent-map, and its proof,
 # over the part Net's `net`, net/rpc, net/http and remote, the main tree's gods, encoding/gob, os/signal,
