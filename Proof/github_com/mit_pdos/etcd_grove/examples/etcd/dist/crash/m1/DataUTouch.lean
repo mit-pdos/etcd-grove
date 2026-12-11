@@ -307,11 +307,17 @@ theorem dataFirstAccDU2 (c : DataNU) (img : w64 → backend.Data → IProp GF) (
   rotate_left
   · -- opened
     simp only [dataBodyU]
-    icases Hb with ⟨%blank, %jd, %cd, %ms, %n, %Dd, %i0, %Dl, %Dc, -, -, Hop, -⟩
-    rcases ms with _ | ⟨jm, cm, _ | ⟨js, hs⟩⟩
-    · iunfold dataDbOpened at Hop; iexfalso; iexact Hop
-    · iunfold dataDbOpened at Hop; iexfalso; iexact Hop
-    · iunfold dataDbOpened at Hop
+    icases Hb with (⟨%blank, %jd, %cd, %ms, %n, %Dd, %i0, %Dl, %Dc, -, -, Hop, -⟩ |
+      ⟨%jd, %jm, %js, %hd, %hm, %hs, %n, %i0, %D, %Dl, %Dc, -, -, -, -, -, -, -, -, -, Hop, -⟩)
+    · rcases ms with _ | ⟨jm, cm, _ | ⟨js, hs⟩⟩
+      · iunfold dataDbOpened at Hop; iexfalso; iexact Hop
+      · iunfold dataDbOpened at Hop; iexfalso; iexact Hop
+      · iunfold dataDbOpened at Hop
+        icases Hop with ⟨-, %γo, -, -, -, -, -, %J, Hv⟩
+        icases dataView_agree g.toG _ _ $$ Hvw Hv with %hv
+        simp at hv
+    · -- (D3-17) the open over the spine: the same view
+      iunfold dataDbOpened at Hop
       icases Hop with ⟨-, %γo, -, -, -, -, -, %J, Hv⟩
       icases dataView_agree g.toG _ _ $$ Hvw Hv with %hv
       simp at hv
