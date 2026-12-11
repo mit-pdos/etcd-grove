@@ -251,17 +251,34 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 
-/-- (D2, 2026-12-11) **The snapshot directory's claim has written only `.touch`, or unlinked `db`'s file**: as
-`dataJsTouchOnly` (`SrvKeep.lean:237`), with `removeBackendDurably`'s unlink of the backend file (`bootstrap.go:304`,
-`rmFileEnt`) admitted, which code's row logs from the removal on. -/
-def dataJsTouchOrRm (x : Ino × DirCl × DataSub × backend.Data) : Prop :=
+/-- (D2, 2026-12-11) **The snapshot directory's claim has written only `.touch`, or unlinked `db`'s file below the
+commit bound `nc`**: as `dataJsTouchOnly` (`SrvKeep.lean:237`), with `removeBackendDurably`'s unlink of the backend
+file (`bootstrap.go:304`, `rmFileEnt`) admitted once durable (its entry below `nc`, which code's `osCommitLb nc`
+witnesses: the call returns after the directory's fsync, `bootstrap.go:314`), so that a body in the removal's window
+is never left behind by a returned call (D2 finding 11). -/
+def dataJsTouchOrRmBelow (x : Ino × DirCl × DataSub × backend.Data) (nc : Nat) : Prop :=
   ∀ (jm : Ino) (cm : DirCl) (js : Ino) (hs : NamesH), x.2.2.1 = some (jm, cm, some (js, hs)) →
     ∀ xe ∈ hs.ents, ∀ b, b ≠ go!".touch" → xe.2.1.op.Writes js b →
-      b = go!"db" ∧ ∃ i, xe.2.1.op = .remove js go!"db" (.file i)
+      b = go!"db" ∧ (∃ i, xe.2.1.op = .remove js go!"db" (.file i)) ∧ xe.1 < nc
 
-theorem dataJsTouchOrRm_of (x : Ino × DirCl × DataSub × backend.Data) (h : dataJsTouchOnly x) :
-    dataJsTouchOrRm x :=
+theorem dataJsTouchOrRmBelow_of (x : Ino × DirCl × DataSub × backend.Data) (nc : Nat) (h : dataJsTouchOnly x) :
+    dataJsTouchOrRmBelow x nc :=
   fun jm cm js hs hx xe hxe b hb hw => (h jm cm js hs hx xe hxe b hb hw).elim
+
+/-- (D2 finding 10) **Code's half of the claim on `member/snap/db`**, once the row names the snapshot directory (the
+body's `dataSubRowA` holds the other half): what `removeBackendDurably` unlinks with (`q`) and lends the body's
+half of (`r`). -/
+def dataDbClaimCU (ms : DataSub) : IProp GF :=
+  match ms with
+  | some (_, _, some (js, hs)) => osNames js (.only [go!"db"]) (DFrac.own (1 : Qp).half) hs
+  | _ => iprop(emp)
+
+theorem dataDbClaimCU_noSnap (ms : DataSub) (h : Robust.DataSub.snapMade ms = false) :
+    ⊢ dataDbClaimCU (GF := GF) ms := by
+  rcases ms with _ | ⟨jm, cm, _ | ⟨js, hs⟩⟩
+  · exact .rfl
+  · exact .rfl
+  · simp [Robust.DataSub.snapMade] at h
 
 /-- The member directory's leftover probe file (`dataCodeFxU`'s, F-D4-2), once the row names the directory. -/
 def dataMTouchU (ms : DataSub) : IProp GF :=
@@ -272,14 +289,17 @@ def dataMTouchU (ms : DataSub) : IProp GF :=
 /-- **Code's side at the row state `x`, at the whole call permission** (`Robust.dataCodeFx` without the abstract
 state's half, which the client holds through `dataAbsU`): the view's half at `first`, the data directory's path and
 its whole call permission, half of `γk` unshot, half of the row state and code's halves of the directories' claims
-(`dataRowC`); the snapshot directory's claim has logged only `.touch` or `db`'s unlink (`dataJsTouchOrRm`, D2). (F-D4-2) And the leftover probe file `.touch` of the data and member directories, whole:
+(`dataRowC`), the row's directories as the claims name them (`dataMsTie`), code's half of the claim on
+`member/snap/db` once made (`dataDbClaimCU`), and the snapshot directory's claim logged only `.touch` or `db`'s unlink
+below a commit bound code holds (`dataJsTouchOrRmBelow`, D2). (F-D4-2) And the leftover probe file `.touch` of the data and member directories, whole:
 `IsDirWriteable` (`client/pkg/fileutil/fileutil.go:36-45`) writes `dir/.touch` and then removes it, so a crash between
 the two leaves the file, which the next `TouchDirAll`'s probe takes (`TouchDirAll.spec`'s `.dir` arm, `WalFs.tmpEnt`;
 the old `dataMTouch`, `robust/DataTouchM.lean:440`). -/
 def dataCodeFxU (c : DataNU) (g : DataGU) (x : Ino × DirCl × DataSub × backend.Data) : IProp GF :=
   iprop(∃ (jd J i0 : Ino), dataView g.toG (.first, J, i0) ∗ osPathS g.R c.dd (DFrac.own 1) jd ∗
     osCallPerm (callKey g.R c.dd) 1 ∗ dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗
-    ⌜dataJsTouchOrRm x ∧ x.1 = jd⌝ ∗ ghostVar g.γdr (1 : Qp).half x ∗ dataRowC x ∗
+    ⌜x.1 = jd ∧ Robust.dataMsTie x.1 x.2.1 x.2.2.1⌝ ∗ (∃ nc : Nat, osCommitLb nc ∗ ⌜dataJsTouchOrRmBelow x nc⌝) ∗
+    ghostVar g.γdr (1 : Qp).half x ∗ dataRowC x ∗ dataDbClaimCU x.2.2.1 ∗
     WalFs.tmpEnt (x.2.1.val x.1 (fun _ => True) go!".touch") ∗ dataMTouchU x.2.2.1)
 
 /-- **Code's side at a boot from a `member/snap` a crashed first start left** (`Robust.dataCodeFS` without the abstract
