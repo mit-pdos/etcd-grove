@@ -37249,4 +37249,7 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   `srvLessorEpoch`'s primary arm); `promoStartK`'s guard is pg82's T2 text (U3 keeps it), no consumer yet.
 - **Status:** stopped (pg93) before any Lean edit; `lease-promise-ghost/2026-12-10` at `c70f69aefb` plus this notes commit.
   No `TopLevelRobustness` statement, `Link` hypothesis or axiom text touched.
-- **Decision:** pending (E).
+- **Decision:** RULED by E (#84 7619233366): **(c′)**, the same clause and law as (c) with no mode premise (the law
+  `lessorRdInv γl ∗ renewTok γl id ε n x ∗ renewTok γl id ε' n' x' ∗ ⌜x.kind = .grant ∧ x'.kind = .grant⌝ ⊢ |={E}=> ⌜ε =
+  ε' ∧ n = n' ∧ x = x'⌝` in the lease package; a clause only if needed, proved at both modes; no pre or post changed).
+  (c″) rejected.

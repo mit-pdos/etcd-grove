@@ -5193,3 +5193,50 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   `srvLessorEpoch`'s primary arm); `promoStartK`'s guard is pg82's T2 text (U3 keeps it), no consumer yet.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no new `sorry`; the temporary one
   at `lessor__Promote.lean` off.
+
+## pg94 (2026-12-11, promise ghost session 94: (c′) recorded; the law's pure core built; the clause needs a stored count and a pre-append refutation, planned)
+
+- **Read:** pg90-pg93; ledger pg90, pg93. Recorded E's ruling on pg93 (#84 7619233366: **(c′)**, the same clause and law
+  as (c) with no mode premise; (c″) rejected) in ledger pg93's decision line.
+- **Built:** `Proof/go_etcd_io/etcd/server/v3/lease/LessorGrantOnce.lean` (new, defs tier, imported by nothing yet): the
+  law's pure core. `segOfAux_grant_mem` (a grant entry of segment `n` after `k` grants: `k < n ≤ k + grants`),
+  `segOfAux_mem`/`segAt_mem`, `countP_entriesIn_le`, `segAt_grant_idx` (at most one grant: a grant entry is in segment
+  `1`), `grant_unique`, and `grant_tokens_eq` (two `renewTok`s' grant entries, read at two prefixes of one history with at
+  most one grant: `ε = ε' ∧ n = n' ∧ x = x'`). VM narrow green (`tmp/pg94/n1.log`, the second run; the first stopped at `List.mem_of_mem_filter`, not in this core); nothing imports it, so the cone is
+  itself.
+- **Finding (why the clause alone is not enough; no new text):** a *persistent* per-entry witness (pg93's `lessorAt γl i σ`
+  with `id` live, or "the id is in `U`") cannot be checked at the grant append. `Grant` appends the reader snapshot
+  (`closers_grant`, `lessor__Grant.lean:252`, which also moves `U` to `U ++ [id]`) before the time append
+  (`lessorTimeMuT_grant`, `:335`, which needs the new entry's witness, `closers_grant`'s `Hlive`); after the reader append
+  an older grant entry witnessed at the new index `n` (or by `id ∈ U ++ [id]`) is consistent with every invariant: a
+  persistent witness does not say it was made before. So (as (c)'s text had it) the count is stored, `h.countP (·.kind =
+  .grant) ≤ 1` in `xhistOk`'s pure part (no mode), and the append's "no grant yet" is derived before the reader append
+  and carried, under `le.mu`, to the time append:
+  - before `closers_grant`, every reader snapshot lacks `id` (revocable: `Grant.spec`'s `id ∉ U` with `histIn`; monotone:
+    the last snapshot `(M, I, T)`, `M !! id = none`, with `histMono`); a grant entry's witness `lessorAt γl i σ` (live)
+    has `i < |hs|` against `le.mu`'s quarter of the reader history (`Hhist`), so `id`'s time history has no grant;
+  - carried by a variant of `le.mu`'s time share, `lessorTimeMuNG γl M dc id` (`lessorTimeMuT` with `id`'s history at
+    count `0`), as `Renew` carries its re-check in `lessorTimeMuF`; `lessorTimeMuT_grant` takes it.
+- **Plan for the next session (all internal to the lease package's defs; no pre or post changed):**
+  1. `InvLessor.lean`: `lessorAt` (and its instance) moved up into the `defsHF` section before `section defs` (`:1010`);
+     `xPayload`'s grant arm adds `∗ ∃ (i : Nat) (σ : LSnap), lessorAt γl i σ ∗ ⌜(σ.1.lookup id).isSome⌝`; `xhistOk`'s
+     pure part adds `∧ h.countP (fun x => x.kind = .grant) ≤ 1`.
+  2. `xhist_append_coreR`/`xhist_append_core` (`LessorTimeAppend.lean:361`, `:493`): hypothesis `x.kind = .grant →
+     h1.countP (fun x => x.kind = .grant) = 0`; the renew/promote callers (`LessorTimeTie.lean:1740`, `:1984`, `:2681`,
+     `:3277`) pass `fun hk => absurd …`.
+  3. `lessor_fresh_absent` (the mode split above), `lessorTimeMuNG`, `lessorTimeMuT_noGrant` (`lessorRdInv ∗
+     lessorTimeMuT γl M dc 1 ∗ Hhist ∗ ⌜∀ σ ∈ hs, σ.1.lookup id = none⌝ ⊢ |={E}=> lessorTimeMuNG …`, opening
+     `lessorTimeN`; `lessorTimeMuT_hist` first, so `id` has a history), `lessorTimeMuNG_weak` (to `lessorTimeMuT`, for
+     `Grant`'s non-primary arm); `lessorTimeMuT_grant` (`:1153`) and `lessorTimeMuT_grantMint` (`:1867`) take
+     `lessorTimeMuNG` and the new entry's witness.
+  4. `lessor__Grant.lean`: the two calls before `closers_grant`; the witness from `Hlive`.
+  5. The law, in the lease package beside `renewTok_le_seal` (`LessorTimeTie.lean:2377`), over `grant_tokens_eq`
+     (`LessorGrantOnce` then imported there), and listed in `etc/api/lease.txt` if its module is not.
+  6. Then pg90's small pieces, `hgr`, `hinc`, `D`, the revoke path, `promisesPastUpTo_mint` (unchanged plan).
+- **No pg94 ledger entry:** the count and the witness are (c)/(c′)'s approved texts; `lessorTimeMuNG` is proof plumbing
+  (as `lessorTimeMuF`).
+- **¬leasesNoExpiry consumers:** unchanged from pg83 (S9's close is the first that discharges the guard; pass-throughs from
+  pg58: `promote_finishQ`, `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`, `ApplyLeasePrimary`,
+  `srvLessorEpoch`'s primary arm); `promoStartK`'s guard is pg82's T2 text (U3 keeps it), no consumer yet.
+- The `sorry` at `revokeExpiredLease.lean:213` stays. No `TopLevelRobustness` statement, `Link` hypothesis or axiom text
+  changed; no axiom; no new `sorry`; the temporary one at `lessor__Promote.lean` off.
