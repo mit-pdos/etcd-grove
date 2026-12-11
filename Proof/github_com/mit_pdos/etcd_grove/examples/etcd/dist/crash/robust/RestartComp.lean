@@ -433,7 +433,8 @@ variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 /-- **The member-level image rows `NewServer`'s restart reads** beside the stores (today's `srvCrashImageRest` less its
 file rows: the image's KV, configuration and log facts at the writer's names; a parameter until the member-level split
 of `srvCrashImageRest` is written, `memBootR.law`'s output). -/
-abbrev ImgRowsK (GF : BundledGFunctors) := SrvRaft → ReqNames → w64 → GoString → DirImage → IProp GF
+abbrev ImgRowsK (GF : BundledGFunctors) :=
+  CompN → CompRN GF → SrvRaft → ReqNames → w64 → GoString → DirImage → IProp GF
 
 /-- (#92 7607355847, P1) **The custody's persistent context at the stores' names `n`**, in each live `dir` arm of
 `compK`: the data store (`isDataStore`, at the client `cl`), the WAL store at its payload (`walRepR` with the lifecycle
@@ -544,7 +545,7 @@ def compK (C : MemberCl) (N : CompN) (cl : DataClF GF) (n : CompRN GF) (srvK : C
           -- (`L.Vx`), as `.fresh`'s
           | some L => iprop(∃ x, nodeVacantA γ.cl id x ∗ L.Vx n x)) ∗
         Perennial.EtcdGrove.Robust.walRW n.γw n.γk n.γhw n.γhw2 n.o ∗ walFilesH n.a ∗
-        rows γ ρ id dd w ∗ SW n.γs ∗ compKCtx C id N cl n srvK ∗
+        rows N n γ ρ id dd w ∗ SW n.γs ∗ compKCtx C id N cl n srvK ∗
         -- (#92 S3 (4), E OK 7615536705) the run's floors for the first open's re-key (`DataClF.KBrekeyF` at `(C.γ,
         -- n.ρo, n.γq, n.γpf, n.γph)`): the stored index's lower bound at the image's, the persisted index's authority at
         -- `0`; (#92 P15 option 2 + 3, E #92 7615977442) and the key's phase authority at `0`

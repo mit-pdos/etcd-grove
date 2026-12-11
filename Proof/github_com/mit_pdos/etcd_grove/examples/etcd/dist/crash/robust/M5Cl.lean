@@ -80,27 +80,27 @@ theorem m5Cl_idx (L0 : GooseLocalGS etcdDistGF) (C : MemberCl) :
 /-- (M5, 3d/3a′) **The member's image rows at a restart** (`CompPKArgs.rows`): the empty storage registry at the
 call's `γ.reg` (P-HSC 3a′, `hReg`) beside the rest `m5RowsR`. -/
 def m5Rows (L : GooseLocalGS etcdDistGF) (RowsR : ImgRowsK etcdDistGF) : ImgRowsK etcdDistGF :=
-  fun γ ρ id dd w => letI : MemStorReg etcdDistGF := ⟨γ.reg⟩; letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-    iprop(memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗ RowsR γ ρ id dd w)
+  fun N n γ ρ id dd w => letI : MemStorReg etcdDistGF := ⟨γ.reg⟩; letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+    iprop(memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗ RowsR N n γ ρ id dd w)
 
 /-- (M5, 3d/3a) **The rest of the rows**: the call's raft names are the member's up to the registry (the tie `γ` vs
 `C.γ` of P-HSC 3a, `memBootR.law`'s `ρ.rd.raft = ⟨{ C.γ with reg := r }, …⟩`) and the restart's inputs `Rin` (3a). -/
 def m5RowsR (C : MemberCl) (Rin : ImgRowsK etcdDistGF) : ImgRowsK etcdDistGF :=
-  fun γ ρ id dd w => iprop(⌜γ = { C.γ with reg := γ.reg }⌝ ∗ Rin γ ρ id dd w)
+  fun N n γ ρ id dd w => iprop(⌜γ = { C.γ with reg := γ.reg }⌝ ∗ Rin N n γ ρ id dd w)
 
 /-- (M5, P-HSC 3a′) **`hReg` at the member's rows**. -/
 theorem m5Rows_hReg (L : GooseLocalGS etcdDistGF) (RowsR : ImgRowsK etcdDistGF) :
-    ∀ γ ρ id dd w, m5Rows L RowsR γ ρ id dd w ⊢ (letI : MemStorReg etcdDistGF := ⟨γ.reg⟩;
+    ∀ N n γ ρ id dd w, m5Rows L RowsR N n γ ρ id dd w ⊢ (letI : MemStorReg etcdDistGF := ⟨γ.reg⟩;
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; memStorRegAuth (∅ : GMap Loc MemStorNamesRec)) ∗
-      RowsR γ ρ id dd w :=
-  fun _ _ _ _ _ => .rfl
+      RowsR N n γ ρ id dd w :=
+  fun _ _ _ _ _ _ _ => .rfl
 
 /-- (M5, P-HSC 3d) **The image tie at `.crashed`, at the member's rows and client**. -/
 theorem m5RowsR_hImg (L0 L : GooseLocalGS etcdDistGF) (C : MemberCl) (Rin : ImgRowsK etcdDistGF) :
-    ∀ γ ρ id dd w, m5RowsR C Rin γ ρ id dd w ⊢
+    ∀ N n γ ρ id dd w, m5RowsR C Rin N n γ ρ id dd w ⊢
       ⌜(∀ j D, (m5Cl L0 C).imgC j D = srvImageM (hG := ⟨G, atCtx L⟩) γ j D) ∧
-        ∀ D, (m5Cl L0 C).idx D = uint.nat (bkImage.metaIdxOf D)⌝ ∗ m5RowsR C Rin γ ρ id dd w := by
-  intro γ ρ id dd w
+        ∀ D, (m5Cl L0 C).idx D = uint.nat (bkImage.metaIdxOf D)⌝ ∗ m5RowsR C Rin N n γ ρ id dd w := by
+  intro N n γ ρ id dd w
   unfold m5RowsR
   iintro ⟨%hγ, H⟩
   isplitr
@@ -109,7 +109,7 @@ theorem m5RowsR_hImg (L0 L : GooseLocalGS etcdDistGF) (C : MemberCl) (Rin : ImgR
     rw [hγ]; exact m5Cl_img L0 L C γ.reg j D
   · iframe H; ipureintro; exact hγ
 
-/-! ## 3a: the restart's inputs `Rin` (scratch; needs `ImgRowsK` to take the stores' names, see `m5Rin`) -/
+/-! ## 3a: the restart's inputs `Rin` (scratch; `ImgRowsK` at the stores' names, P-M5a) -/
 
 /-- The run's key at the stores' names (`compKCtx`'s). -/
 abbrev m5Key (cl : DataClF etcdDistGF) (C : MemberCl) (N : CompN) (n : CompRN etcdDistGF) : DataCl etcdDistGF :=
@@ -130,9 +130,8 @@ Not here, because they are derived in `compRCtr`'s proof: `dataRekeyAt` (`KBreke
 `dataKBRev` (a law of the keyed payload), `isCluster` (`bootRestartS.kept_isCluster`). The credits, the two client
 `bootIcLaw`s (F11), and the WAL catch-up rows (`brSlotAcc`, `brRecTie`, `walDanglingValid`) are not here either: they
 are other rows. -/
-def m5Rin (C : MemberCl) (cl : DataClF etcdDistGF) (L : GooseLocalGS etcdDistGF) (N : CompN)
-    (n : CompRN etcdDistGF) : ImgRowsK etcdDistGF :=
-  fun γ ρ id dd w => letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+def m5Rin (C : MemberCl) (cl : DataClF etcdDistGF) (L : GooseLocalGS etcdDistGF) : ImgRowsK etcdDistGF :=
+  fun N n γ ρ id dd w => letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
     iprop((∃ γm : GName, compRestIAt C id γm w.ρo w.σ w.D w.S) ∗
       (∃ (γt : GName) (d : DataAbs) (J i0 : Fs.Ino), ⌜d.db = some w.D ∧ N.c.dd = dd⌝ ∗
         isDataStore N.c (m5Key cl C N n) n.g γt ∗ ghostVar n.g.γa (1 : Qp).half d ∗ dataBorn N.c.γf ∗
