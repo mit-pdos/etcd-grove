@@ -325,6 +325,9 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
   icases Hlrun with ⟨⟨%recs, %ls, %mt, -, Hli⟩, -⟩
   ihave Hlr : srvLeaseRd srv E .none $$ [Hli]
   · iapply (srvLeaseRd_of_srvInvAt srv E true _) $$ Hli
+  -- (#92 7607355847, P5) `compK`'s first start is plain (`lent = none`): `srvKeepK none` is `srvStop.keep`
+  ihave Hkeep := (show ∀ P Q : IProp etcdDistGF, P = Q → P ⊢ Q from fun _ _ h => h ▸ .rfl) _ _
+    (MemberDir.srvKeepK_none _ _ _ _ _) $$ Hkeep
   ihave Hsb : isServerBuiltC (.on γa) srv γA ci TM E ρ ρ.rd
       (srvErM ρ E₀ (W64 0) (W64 0) (MemberDir.startKV ρ.rd.kv A') (memberIdD d i)
         (srvTrKey (memberNet (hG := hG) c.net (dirD d) c.γ) γk') (srvTrStopK γk'))
@@ -332,7 +335,7 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
       (rnWalTokLM true γrn (srvRAddr srv)) $$ [Hbuilt Hkeep]
   · iunfold isServerBuiltC
     isplitl [Hbuilt]
-    · iunfold MemberDir.srvBuiltSK MemberDir.srvBuiltS at Hbuilt
+    · -- (#92 7607355847, P5/P6) `compK`'s first start is plain (`lent = none`): `srvBuiltSK none` is `srvBuiltS`
       iExactEq Hbuilt; rfl
     iapply (srvStop.slot_intro srv _ E γrn γk' _ rfl) $$ Hkeep
   iunfold srvMonitorCfg at Hmon
@@ -651,6 +654,9 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
   icases Hlrun with ⟨⟨%recs, %ls, %mt, -, Hli⟩, -⟩
   ihave Hlr : srvLeaseRd srv E .none $$ [Hli]
   · iapply (srvLeaseRd_of_srvInvAt srv E true _) $$ Hli
+  -- (#92 7607355847, P5) `compK`'s first start is plain (`lent = none`): `srvKeepK none` is `srvStop.keep`
+  ihave Hkeep := (show ∀ P Q : IProp etcdDistGF, P = Q → P ⊢ Q from fun _ _ h => h ▸ .rfl) _ _
+    (MemberDir.srvKeepK_none _ _ _ _ _) $$ Hkeep
   ihave Hsb : isServerBuiltC (.on γa) srv γA ci TM E ρ ρ.rd
       (srvErM ρ E₀ (W64 0) (W64 0) (MemberDir.startKV ρ.rd.kv A') (memberIdD d i)
         (srvTrKey (memberNet (hG := hG) c.net (dirD d) c.γ) γk') (srvTrStopK γk'))
@@ -658,7 +664,7 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
       (rnWalTokLM true γrn (srvRAddr srv)) $$ [Hbuilt Hkeep]
   · iunfold isServerBuiltC
     isplitl [Hbuilt]
-    · iunfold MemberDir.srvBuiltSK MemberDir.srvBuiltS at Hbuilt
+    · -- (#92 7607355847, P5/P6) `compK`'s first start is plain (`lent = none`): `srvBuiltSK none` is `srvBuiltS`
       iExactEq Hbuilt; rfl
     iapply (srvStop.slot_intro srv _ E γrn γk' _ rfl) $$ Hkeep
   iunfold srvMonitorCfg at Hmon
