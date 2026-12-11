@@ -46,10 +46,11 @@ axiom strings.ToLower.wp_proof 16457426576493060671
 axiom traceutil.Tracer.Start.wp_proof 18211994942021592826
 axiom v3rpc.ctxCauseOk_cancellable 12921401815232656093
 axiom v3rpc.pbWatchRequestT_reg 8645142109413682300
-axiom v3rpc.pbWatchResponseT_reg 8155105727938587301
+axiom v3rpc.pbWatchResponseT_reg 16868547714882690416
 axiom zap.Stack.wp_proof 17341584060487746617
 opaque grpcCliPI
 opaque grpcSrvPI
+opaque lease.leasesNoExpiry
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
 opaque prometheus.vecLabels

@@ -127,6 +127,10 @@ inductive RejectKind where
   | auth
   /-- the backend's own error before a write (the txn package's checks, the lessor's, ...). -/
   | backend
+  /-- (Lease timing S5 stage B, ledger 2026-12-07) `lease.ErrNotPrimary`: `dispatch`'s claim check, ahead of
+  the chain (`uber_applier.go`: a `LeaseRevoke` whose `LeaseRevokeClaim` is neither `0` nor the latest claim;
+  `dispatchStepCl`). No layer of the chain gives it. -/
+  | notPrimary
   deriving DecidableEq
 
 /-- **What a request dispatched through a chain comes to** at the log `log`. -/
@@ -354,9 +358,19 @@ def grantKindOk (rq : IRRModel) : Prop :=
 
 /-- **A lease revocation the apply thread admits** (the lease-expiry plan's X7, 2026-11-04): a
 request dispatched to `LeaseRevoke`, with no admin and no side-effect-free field set (the server
-proposes `{LeaseRevoke: r}` alone, `v3_server.go`'s `LeaseRevoke`). -/
+proposes `{LeaseRevoke: r}` alone, `v3_server.go`'s `LeaseRevoke`). Any `LeaseRevokeClaim` (lease timing S5
+stage B, ledger 2026-12-07; from 2026-12-06 to then, `0` only): a client's carries none, a primary's expiry
+revocation (`revokeExpiredLease`) its claim, which `dispatch` skips unless it is the latest (the KV fold's
+`claimMask`). -/
 def revokeKindOk (rq : IRRModel) : Prop :=
   dispatchKind rq = .leaseRevoke ∧ needAdminPermission rq = false ∧ noSideEffect rq = false
+
+/-- **A lease-primary claim the apply thread admits** (lease timing S5 stage B, ledger 2026-12-07): a request
+dispatched to `LeasePrimary`, with no admin and no side-effect-free field set (`claimLeasePrimary` proposes
+`{LeasePrimary: …}` alone). It changes no KV state (`kvEntryOn`); it makes its index the latest claim
+(`claimStep`). -/
+def leasePrimaryKindOk (rq : IRRModel) : Prop :=
+  dispatchKind rq = .leasePrimary ∧ needAdminPermission rq = false ∧ noSideEffect rq = false
 
 /-- **The per-request premise** of `rq` at the sole writer's log `log`, by what `dispatch` does
 with it: the txn package's for a KV request (`TxnPre` for a transaction); a lease checkpoint
@@ -398,6 +412,7 @@ def rqOk [GooseExts] (lm : lease.Mode) (log : mvcc.Log) (rq : IRRModel) : Prop :
   | .leaseRevoke => match lm with
     | .revocable => revokeKindOk rq ∧ putOk log ∧ (mvcc.stateAfter log).length ≤ 2 ^ 62
     | _ => False
+  | .leasePrimary => leasePrimaryKindOk rq
   | .leaseCheckpoint => False
   | .clusterVersionSet => ∀ v, rq.clusterVersionSet = some v → semverValid v ∧ semverAtMostServer v
   | .downgradeInfoSet => False
@@ -576,9 +591,13 @@ def grantRest (t : w64) (rq : IRRModel) (v3 : Bool) (o : Outcome) (r : RestM) : 
 
 /-- **The record's TTL `t` at least the grant's request** (the lease-expiry plan's S2–S4, Q-S6
 (A-ii), 2026-11-05): what `dispatch`'s and `Apply`'s posts say of the TTL `grantRest` puts
-(`lease.grantTTL_ge`); vacuous for a request with no grant field. -/
+(`lease.grantTTL_ge`); vacuous for a request with no grant field. (2026-12-09, coordinator-E #84
+7553499780) And at most the larger of the request and `maxLeaseTTL`: an applied grant's `t` is
+`grantTTL mt ttl` with `mt ≤ MaxLeaseTTL` (`lease.lessorCfg`) and `ttl ≤ MaxLeaseTTL`, so `t ≤
+maxLeaseTTL`; a rejected one's `t` is the request's own (`grantTTLW`), which this relative form allows. -/
 def grantTTLOk (rq : IRRModel) (t : w64) : Prop :=
-  ∀ g : LeaseGrantModel, rq.leaseGrant = some g → sint.Z g.ttl ≤ sint.Z t
+  ∀ g : LeaseGrantModel, rq.leaseGrant = some g →
+    sint.Z g.ttl ≤ sint.Z t ∧ sint.Z t ≤ max (sint.Z g.ttl) maxLeaseTTL
 
 /-- A TTL `grantTTLOk` holds of: the request's own (`0` with no grant field). -/
 def grantTTLW (rq : IRRModel) : w64 :=
@@ -587,11 +606,12 @@ def grantTTLW (rq : IRRModel) : w64 :=
   | none => W64 0
 
 theorem grantTTLOk_w (rq : IRRModel) : grantTTLOk rq (grantTTLW rq) := by
-  intro g hg; unfold grantTTLW; rw [hg]; exact Int.le_refl _
+  intro g hg; unfold grantTTLW; rw [hg]; exact ⟨Int.le_refl _, Int.le_max_left _ _⟩
 
 theorem grantTTLOk_of (rq : IRRModel) (g : LeaseGrantModel) (t : w64) (hg : rq.leaseGrant = some g)
-    (h : sint.Z g.ttl ≤ sint.Z t) : grantTTLOk rq t := by
-  intro g' hg'; rw [hg] at hg'; cases hg'; exact h
+    (h : sint.Z g.ttl ≤ sint.Z t) (h' : sint.Z t ≤ max (sint.Z g.ttl) maxLeaseTTL) :
+    grantTTLOk rq t := by
+  intro g' hg'; rw [hg] at hg'; cases hg'; exact ⟨h, h'⟩
 
 theorem grantIds_rejected (rq : IRRModel) (v3 : Bool) (e : RejectKind) (L : List w64) :
     grantIds rq v3 (.rejected e) L = L := by
@@ -857,6 +877,24 @@ structure AEnv (GF : BundledGFunctors) where
   with `E.Nx`. By default `E.Nx` (it adds nothing). The server's: a committed prefix with that model whose
   last entry is the next to apply (`srvNxT`), from which its end builder moves the link to the commit's target -/
   NxT : mvcc.Log → IProp GF := Nx
+  /-- (lease timing S5 stage B, the claim tie's ghost, 2026-12-07) the ghost variable of the latest applied lease-primary
+  claim (the server's `leaseClaimLatest`): half in the server's claim invariant (`srvLeaseClaimInv`), half the apply
+  thread's (`claimHalf`), which `dispatch` lends the `LeasePrimaryApplier`'s methods (`lpOk`); unused otherwise -/
+  γcl : GName := 0
+  /-- (claim tie step 4, ledger 2026-12-08) the ghost of the current backend's claim key (`ApplyPhys.ck`): half in
+  the backend's batch lock (`metaTMR`), half the apply thread's beside its half of `γcl` (`claimHalf`) -/
+  γck : GName := 0
+  /-- (claim tie step 4, G1(a) part 2, ledger 2026-12-08) the current backend's open-value keys' flag (`γB.okf`): the
+  client's half the apply thread's, beside its half of `γck` (`claimHalf`), what the claim key's put takes -/
+  γok : GName := 0
+  /-- (the claim tie's ghost) what the `LeasePrimaryApplier`'s methods borrow beside the claim, at the backend the tie
+  names (`lrOwn`): the server's reader slot of `s.bemu`, a thread token and its share of the current backend's ghost
+  variable (`srvLR`), with its lease-primary facts; `True` by default -/
+  LR : mvcc.KBReal → IProp GF := fun _ => iprop(True)
+  /-- (lease stage B, #90 ruling 1, ledger 2026-12-08) the apply thread's half of the lessor's epoch, kept beside its
+  half of the claim (`claimHalf`), which the `LeasePrimaryApplier`'s promotion moves (the server's `srvLessorEpoch`);
+  (#90 r47, ledger 2026-12-09 r47) at the latest claim, which bounds the epoch; `True` by default -/
+  LE : w64 → IProp GF := fun _ => iprop(True)
 
 /-- **The apply thread's ghost channel through a write's commit** (d6 a5 P1, round (B) B1, 2026-12-08; ledger "d6 a5
 P1 (envAus argument)"): what the end builder of `envAus` takes from the commit's caller (`I x`) and gives back after
@@ -1720,6 +1758,7 @@ def rejErrIs (bk : GoInterface → IProp GF) : RejectKind → GoInterface → IP
   | .noSpace, err => txn.errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrNoSpace err
   | .auth, err => iprop(⌜err ≠ GoInterface.nil⌝ ∗ authApplyErrIs err)
   | .backend, err => bk err
+  | .notPrimary, err => txn.errVarIs go_etcd_io.etcd.server.v3.lease.ErrNotPrimary err
 
 /-- The error of an applied request: `nil`, or the quota's `ErrNoSpace` (`ns`). -/
 def noSpaceErrIs (ns : Bool) (err : GoInterface) : IProp GF :=
@@ -1767,11 +1806,12 @@ def rangeOutcomeIs (log : mvcc.Log) (o : OpFull) (resp : Loc) (err : GoInterface
         sint.Z (mvcc.rangeRev (W64 ((log.length : Int) - 1)) o.base.rev) < crev⌝) ∗
       txn.rangeRespFz resp err)
 
-/-- **A transaction's answer** (`txn.Txn` at the sole writer): `checkTxn`'s error, or the
+/-- **A transaction's answer** (`txn.Txn` at the sole writer): `checkTxn`'s error (with, #90 2026-12-08,
+its key-not-found fact at `log`: `txn.checkErrIsAt`), or the
 response of the server's run `srvRunTxn` at the revision `writeRev` (`skip`: ranges header-only). -/
 def txnOutcomeIs (log : mvcc.Log) (t : TxnModel) (skip : Bool) (resp : Loc) (err : GoInterface) :
     Outcome → IProp GF
-  | .rejected k => iprop(⌜resp = null⌝ ∗ rejErrIs txn.checkErrIs k err)
+  | .rejected k => iprop(⌜resp = null⌝ ∗ rejErrIs (txn.checkErrIsAt (mvcc.stateAfter log) t) k err)
   | .applied _ ns => iprop(txn.txnResponseIs skip (W64 (log.length : Int)) (mvcc.stateAfter log) resp
       (W64 (mvcc.writeRev log (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).2.1
         : Int)) t
@@ -2156,6 +2196,19 @@ theorem bkWTFor_intro (E : AEnv GF) (d : mvcc.KBReal) (hd : E.BkTie = fun B => i
   intro B
   rw [hd]
 
+omit package_sem in
+open Iris.ProofMode in
+/-- The token of the tie's backend is a token of the backend `B` the tie names (the tie kept). -/
+theorem bkWTFor_at (E : AEnv GF) (B : mvcc.KBReal) :
+    E.BkTie B ∗ bkWTFor E ⊢ E.BkTie B ∗ bkWT B := by
+  iintro ⟨Ht, H⟩
+  iunfold bkWTFor at H
+  icases H with ⟨%d, %h, Hw⟩
+  by_cases hB : B = d
+  · subst hB; iframe Ht Hw
+  · ihave %hBd := (h B) $$ Ht
+    exact absurd hBd hB
+
 /-- **The write-back tokens an admin request is given** (auth-schema-fix F1, 2026-11-12): three
 `bkWTFor`, the most an on-mode admin request spends (`AuthEnable`'s: two for its batch's
 `Unlock`, one for its `ForceCommit`); each request uses what it needs and drops the rest. -/
@@ -2357,6 +2410,39 @@ theorem revokeOwn_nonRevoke (E : AEnv GF) (rq : IRRModel) (h : dispatchKind rq �
     revokeOwn (GF := GF) E rq = iprop(True) := by
   unfold revokeOwn; rw [if_neg h]
 
+/-- **The second write-back token of a lease-primary request** (lease-timing, fix8, ledger 2026-12-08 "fix8's
+promote branch"): `ApplyLeasePrimary` runs `ForceCommit` after its transaction's `Unlock`, each a write-back of
+the backend; a token of the tie's backend for a request dispatched as a lease-primary claim, nothing otherwise
+(as `revokeOwn`). The server gives one of the entry's admin tokens (`adminWTs`), which a lease-primary request,
+not an admin one, leaves unused. Consumed. (#90 r47, ledger 2026-12-09 r47) With the claim `cl` it is applied at
+not wrapping when it moves (`cl + 1`), if dispatched with `v3` (the server's, from the applied index: the claim counts
+the applied `LeasePrimary` entries); `lpOk`'s `ApplyLeasePrimary` takes it. -/
+def lpWT (E : AEnv GF) (rq : IRRModel) (cl : w64) (v3 : Bool) : IProp GF :=
+  if dispatchKind rq = .leasePrimary then iprop(bkWTFor E ∗ ⌜v3 = true → uint.Z cl + 1 < 2 ^ 64⌝)
+  else iprop(True)
+
+theorem lpWT_nonPrimary (E : AEnv GF) (rq : IRRModel) (cl : w64) (v3 : Bool) (h : dispatchKind rq ≠ .leasePrimary) :
+    lpWT (GF := GF) E rq cl v3 = iprop(True) := by
+  unfold lpWT; rw [if_neg h]
+
+theorem lpWT_primary (E : AEnv GF) (rq : IRRModel) (cl : w64) (v3 : Bool) (h : dispatchKind rq = .leasePrimary) :
+    lpWT (GF := GF) E rq cl v3 = iprop(bkWTFor E ∗ ⌜v3 = true → uint.Z cl + 1 < 2 ^ 64⌝) := by
+  unfold lpWT; rw [if_pos h]
+
+omit package_sem in
+open Iris.ProofMode in
+/-- An entry's admin tokens give a lease-primary request's second token (one of them; nothing otherwise), at a claim
+`cl` that does not wrap when the request moves it. -/
+theorem lpWT_of_adminWTs (E : AEnv GF) (rq : IRRModel) (cl : w64) (v3 : Bool)
+    (h : v3 = true → uint.Z cl + 1 < 2 ^ 64) : adminWTs E ⊢ lpWT E rq cl v3 := by
+  iintro H
+  iunfold adminWTs at H
+  icases H with ⟨H1, -, -⟩
+  unfold lpWT
+  split
+  · iframe H1; ipureintro; exact h
+  · itrivial
+
 /-- **What it gives back, by the outcome `o`** (R6; X7's "names the outcome"): the range deleter,
 the revocable lessor, the half at `revokeIds` (the live set without the lease when applied) and the
 rest at `revokeRest` (the lease's record deleted when it was live, `id ∈ T`); (X6, 2026-11-04) the
@@ -2444,7 +2530,8 @@ The auth store's requests are admitted in the environment's mode only (`adminAdm
 plan's E2i; in no mode since #89 step 1d.0, 2026-12-05). -/
 def reqFacts (E : AEnv GF) (m : GoString) (r : Loc) : IProp GF :=
   if m = go!"LeaseCheckpoint" then
-    iprop((∃ cms : List CheckpointModel, leaseCheckpointIs r cms ∗ ⌜cms.length ≤ 1⌝) ∗ E.RW)
+    iprop((∃ cms : List CheckpointModel, leaseCheckpointIs r cms ∗
+      ⌜cms.length ≤ 1 ∧ ∀ cm ∈ cms, cm.remainingTTL = W64 0⌝) ∗ E.RW)
   else if m = go!"Alarm" then iprop((∃ am : AlarmModel, alarmRequestIs r am) ∗ E.RW)
   else if m = go!"Authenticate" then
     iprop(((∃ am : AuthenticateModel, authenticateIs r am) ∗ E.RW) ∗ ⌜adminAdmitted E.authMode⌝)
@@ -2673,14 +2760,16 @@ apply thread's half of the live set `T`, the rest resource at `rs`, the common p
 the backend's tokens (`mPreW`; strict M1: in place of the store's write token and `mPre`) and the
 consistent index's split; (the lease-expiry plan's E3 (c), 2026-11-05)
 the apply thread's half of the ids the lessor ever had, `U` (`lease.leaseEver`), and the grant's id
-new to them unless the lessor is monotone (`lease.lessor.Grant.spec`'s premise). -/
+new to them unless the lessor is monotone (`lease.lessor.Grant.spec`'s premise). (Lease stage B, #90 ruling 1 (b), ledger
+2026-12-08) And the apply thread's lessor-epoch resource `E.LE`, which `dispatch` lends out of `claimHalf` (`leLend`
+turns it into the lessor's epoch half the grant takes); (#90 r47, ledger 2026-12-09 r47) at the latest claim `cl`. -/
 def grantPre (E : AEnv GF) (c : Chain) (a : GoInterface) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
     (r : Loc) (rq : IRRModel) (g : LeaseGrantModel) (log : mvcc.Log) (T : List w64) (rs : RestM)
-    (U : List w64) (Pre Q Post : IProp GF) : IProp GF :=
+    (U : List w64) (cl : w64) (Pre Q Post : IProp GF) : IProp GF :=
   iprop(⌜E.lg = true ∧ rq.leaseGrant = some g ∧ dispatchKind rq = .leaseGrant⌝ ∗ leaseGrantIs r g ∗
     lease.leaseGranted (mvccLeases E.γ) g.id ∗ ltHalf E T ∗
     E.RO rs ∗ mPreW E c a info log Pre Q Post ∗ ciSplit E Pre ∗
-    lease.leaseEver (mvccLeases E.γ) U ∗ (lease.lessorModeIs (mvccLeases E.γ) true ∨ ⌜g.id ∉ U⌝))
+    lease.leaseEver (mvccLeases E.γ) U ∗ (lease.lessorModeIs (mvccLeases E.γ) true ∨ ⌜g.id ∉ U⌝) ∗ E.LE cl)
 
 /-- **The grant triple's postcondition** (2.11) at the outcome `o`: the chain's step
 (`chainStep backendStep`), applied exactly without error, which is exactly when the chain lets the
@@ -2689,9 +2778,9 @@ resource after it (`grantIds`, `grantRest`, the record's TTL `t` the lessor's, a
 `grantTTLOk`: the lease-expiry plan's S2–S4, Q-S6 (A-ii); review r1 F14), the ids the lessor
 ever had after it (`grantIds` of `U`: the grant's id added exactly when applied), the answer; (strict
 M1) the backend's reader token back (`mPostW`), its `Pre` disjunct (no batch lock: T10 step 2) only
-at a rejection. -/
+at a rejection. (Lease stage B, ruling 1 (b)) And `E.LE` back (r47: at the claim `cl`). -/
 def grantPost (E : AEnv GF) (c : Chain) (a : GoInterface) (rq : IRRModel) (g : LeaseGrantModel)
-    (log : mvcc.Log) (T : List w64) (rs : RestM) (U : List w64) (Pre Post : IProp GF) (resp : Loc)
+    (log : mvcc.Log) (T : List w64) (rs : RestM) (U : List w64) (cl : w64) (Pre Post : IProp GF) (resp : Loc)
     (err : GoInterface) (o : Outcome) : IProp GF :=
   iprop(mPostW E c a log iprop(Pre ∗ ⌜∃ e, o = .rejected e⌝) Post ∗ applyErrIs err ∗
     -- (amendment (E), 2026-11-03) the backend's rejection is the lessor's error
@@ -2701,7 +2790,7 @@ def grantPost (E : AEnv GF) (c : Chain) (a : GoInterface) (rq : IRRModel) (g : L
     ltHalf E (grantIds rq true o T) ∗
     (∃ t : w64, ⌜grantTTLOk rq t⌝ ∗ E.RO (grantRest t rq true o rs)) ∗
     lease.leaseEver (mvccLeases E.γ) (grantIds rq true o U) ∗
-    grantAnswer E rq (interface.mkOk (go.GoType.PointerType etcdserverpb.LeaseGrantResponse.ty) #resp) err)
+    grantAnswer E rq (interface.mkOk (go.GoType.PointerType etcdserverpb.LeaseGrantResponse.ty) #resp) err ∗ E.LE cl)
 
 /-- **The method triples of the `applierV3` value `ai` of the chain `c`** in the environment
 `E` (each persistent: `dispatch` calls one per request). Each takes the principal `info` the
@@ -2746,12 +2835,12 @@ def applierTriples (E : AEnv GF) (Ch : KChan GF) (c : Chain) (ai : GoInterfaceOk
             applyTok E }}) ∗
     -- (the lease-grant stage, 2.11) `LeaseGrant`
     □ (∀ (r : Loc) (rq : IRRModel) (g : LeaseGrantModel) (log : mvcc.Log) (T : List w64)
-        (rs : RestM) (U : List w64) (Pre Q Post : IProp GF)
+        (rs : RestM) (U : List w64) (cl : w64) (Pre Q Post : IProp GF)
         (info : go_etcd_io.etcd.server.v3.auth.AuthInfo),
-      {{ applyTok E ∗ grantPre E c (.ok ai) info r rq g log T rs U Pre Q Post }}
+      {{ applyTok E ∗ grantPre E c (.ok ai) info r rq g log T rs U cl Pre Q Post }}
         (App (Val #(methods ai.ty go!"LeaseGrant" ai.v)) (Val #r))
       {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
-          applyTok E ∗ ∃ o : Outcome, grantPost E c (.ok ai) rq g log T rs U Pre Post resp err o }}) ∗
+          applyTok E ∗ ∃ o : Outcome, grantPost E c (.ok ai) rq g log T rs U cl Pre Post resp err o }}) ∗
     -- the methods that leave the log as it is
     □ (∀ (m : GoString) (r : Loc) (log : mvcc.Log) (Pre Q Post : IProp GF)
         (info : go_etcd_io.etcd.server.v3.auth.AuthInfo), ⌜m ∈ respMethods⌝ -∗
@@ -2810,10 +2899,23 @@ instance applierSpec_persistent (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : G
 
 /-! ## The layers' structs -/
 
+/-- (Lease stage B, #90 ruling 1 (b), ledger 2026-12-08) **The environment's lessor-epoch resource lends the lessor's epoch
+half** (persistent): `E.LE` gives the half of the store's lessor's epoch at some `ε`, the grant payload `Wg` of every id
+at `ε`, and is given back from the half at `ε` (#90 r47, ledger 2026-12-09 r47: at each claim `c`, the same epoch, which
+keeps the server's tie `ε ≤ c`; was any epoch). The server's (`srvLeLend`): `E.LE` is its `srvLessorEpoch`, whose
+`Wg` is trivial. -/
+def leLend (E : AEnv GF) : IProp GF :=
+  iprop(□ (∀ c : w64, E.LE c -∗ ∃ ε : Nat, lease.epochHalf (mvccLeases E.γ) ε ∗
+    (∀ id : w64, lease.lessorWg (mvccLeases E.γ) id ε) ∗
+    (lease.epochHalf (mvccLeases E.γ) ε -∗ E.LE c)))
+
+instance leLend_persistent (E : AEnv GF) : Persistent (leLend E) := by
+  unfold leLend; infer_instance
+
 /-- **The backend's options** `opts` in the environment `E` (strict M1, 2026-11-05): a zap logger, the
 KV (a store handle of mvcc's API, `E.kv`, with the server's builders `envAus E`), and the
 components with their contracts at the batch lock `E.Pk B` of the current backend (tied by
-`E.BkTie`) and the hook `E.f`. -/
+`E.BkTie`) and the hook `E.f`; (lease stage B, ruling 1 (b), 2026-12-08) and `E.LE`'s lending (`leLend`). -/
 def backendOptsOk (E : AEnv GF) (Ch : KChan GF) (opts : ApplierOptions) : IProp GF :=
   iprop(zapLoggerOk opts.Logger' ∗ isApplyKV opts.KV' E.γ ∗ ⌜opts.KV' = E.kv⌝ ∗ envAus E Ch ∗
     isApplyLessor opts.Lessor' E.γ E.Pk E.f E.BkTie E.RO E.RW ∗
@@ -2821,7 +2923,7 @@ def backendOptsOk (E : AEnv GF) (Ch : KChan GF) (opts : ApplierOptions) : IProp 
     isAlarmStore opts.AlarmStore' E.Pk E.f E.BkTie E.RW ∗
     isCluster opts.Cluster' E.Pk E.f E.BkTie E.RO E.RW ∗
     isRaftStatus opts.RaftStatus' ∗ isSnapshotServer opts.SnapshotServer' E.FS ∗
-    isConsistentIndexer opts.ConsistentIndex' E.ciC)
+    isConsistentIndexer opts.ConsistentIndex' E.ciC ∗ leLend E)
 
 instance backendOptsOk_persistent (E : AEnv GF) (Ch : KChan GF) (opts : ApplierOptions) :
     Persistent (backendOptsOk E Ch opts) := by

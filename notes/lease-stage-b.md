@@ -1,0 +1,2346 @@
+# Lease timing, stage B: the lessor ghost, the promises' authority, and the floor (design, for review)
+
+**Size: about 6,150 lines (±800) on this side, above the 5k mark** (§8; r3 dropped the lease budget, r4 the
+token's moves; etcd-grove-03's `pf` side, about 150-250, and their claim row, 100-200, are theirs).
+
+**Held (re-review 2, #90 7512245450):** step 4 onward waits for the fork's combined pin with the saturating sum
+(N2, decided: B1 = (c) with saturation, Upamanyu #90 7512315263), `promoteDelay`'s own saturation (§0), etcd-grove-03's `pf` floor and claim row (N1, r4), and fix12's TTL cap (N4),
+pinned only after Upamanyu rules on the driver edits (#90 7513643486).
+This is r3 (below). The server side above the lease package is most of the size: the promote token and its
+crash homes (H2, N1), `remainingTTL = 0` (H4), the epoch owner in `W` (M2), the lessor's clauses (M3), `τ0` on
+the renew path.
+
+#90, item 1, choice (A) (coordinator-E 7510851262). This note is the design, written before any code. It
+closes the `KV-DEP: §10` `sorry` of `EtcdServer.revokeExpiredLease.wp_proof` without a vacuous closure and
+without an interim axiom. `renewMint.law` becomes a lemma that `leaseRenewAsPrimary.wp_proof` proves.
+
+**Revisions.**
+- r14 (2026-12-09, session "nowwall", branch `lease-nowwall/2026-12-09` off r13): **r13 (e) item 2 done: an
+  in-class refresh keeps its monotonic reading, in `Lease.refresh.spec`.** Ledger entry 2026-12-09. The clock read's
+  specs (`time.now`/`runtimeNow`/`Now.atomicSpec`) pass on, under `ClockStepSat ReadingCond`, the reading's wall
+  seconds in Go's window and before 2125 and `0 < mono < 2^62` (from `readAU`'s `R prev …`, which `now`'s proof already
+  had; `readAU` and its `Q τ mono` unchanged); `Now.atomicSpec` adds `∃ sec`, Perennial's "in window ⇒ `hasMono`" and
+  the packing `uint.Z t.wallSec = sint.Z sec + 2682288000` (`now_wall_bits`, `now_wall_sec`); `Add.monoSpec` gains
+  the keep direction for `0 ≤ d` (the seconds field plus `d`'s seconds and the carry below `2^33`, `ext + d < 2^63`;
+  not Perennial's `addMonoOk`, whose borrow margin fails at a 1885 reading); `refresh.spec`'s post gains `ClockStepSat
+  ReadingCond → 0 ≤ extend ≤ promoteDMax → 0 ≤ ttl ≤ 946080000 → e'.hasMono` (`ttl` the TTL the refresh adds), proved
+  from `inclass_keeps_mono`. `ReadingCond` relates `sec` and `mono` in nothing more than their separate bounds, and
+  needs nothing more here. No axiom, no `sorry`, no Perennial change needed (`notes/perennial-changes.md`, the packing
+  and the margin as proposals). Left of r13 (e): items 1, 3, 4.
+- r16 (2026-12-09, step 4 session "s4lease, the split"; coordinator-E's direction for this session: H4 deferred):
+  **(a) H4 is not needed for the floor.** `xClass mt rr D T Rm` now bounds, per lease, the TTL the refresh *adds*
+  (`addedTTL r t := if 0 < r then r else t`, `addedTTL_sint`: `Lease.refresh.spec`'s `if 0 < r then r else t` over
+  words), with `Rm` the leases' `remainingTTL`s beside `T`'s stored TTLs; `xClass_of_cfg` takes `Rm id = some r → r ≤
+  MaxLeaseTTL` (which H4's `r = 0`, or a `Checkpoint` bound, gives). `Lease.refresh.spec`'s posts are already over
+  the added TTL, so the floor's per-lease `t` (`XEntry.t`) is the added TTL; H4 stays §1.2's plan for other reasons
+  (recovered leases), not a dependency of the floor. **(b) `Promote`'s sort, decided classically**
+  (`SortByExpiry.lean`): `promoteSortC ls s E T0` (`¬ leasesNoExpiry`, `xS3`, every lent expiry monotonic with a key
+  in `(0, T0 + pileB]`), `promoteSortG` (`some (expiryGap s E T0)` under it, `none` otherwise), one sorter state
+  `sorterRE` for both (`sorter_promote`; the `none` arm `sorter_byExpiryRE`, `Less` lending nothing),
+  `sortStart_promote`. `Promote` lends the halves (`leaseMeta_lendE`: the halves as a list at `E id`, the rest of
+  each lease as a map of `leaseMetaE γl id l (E id)`; `leaseMeta_joinE` the way back, at any `E` the two agree on),
+  sorts, joins. `T0` is `startNano`'s reading for now (item 4 moves it to the last first-loop reading); `s` is
+  `startNano` (`time.isPkgInit_startNano`). `xClass` is not yet in `promoteSortC`: "in class → `promoteSortC`" is
+  the bridge item 4 needs from the first loop (each in-class refresh keeps `hasMono`, its key `a + D + t·10^9` with
+  `a ≤ T0`). **(c) r13 (e) (3) done: the start is a boot reading.** `epochStart γl ε τs ms D` holds `∃ a, xAnchor a
+  ∗ ⌜a.2 = τs ∧ sint.Z a.1 = ms⌝` (moved below `xAnchor` in `InvLessor.lean`); `lessorTimeMu_start`/`_startO` take
+  the anchor (`Promote`: the first refresh's `leaseAnchor_xAnchor`, moved to `InvLessor.lean` from
+  `LessorTimeTie.lean`). With an entry's `xAnchor x.a`, `Clock.readingDrift` and the real-time order
+  (`driftOk_of_pair`) give `promote_entry_floor`'s `driftOk s x.a`. No spec changed (`epochStart` is read by no
+  spec). **(d) Item 4, not done; what it needs, found by this session** (in order): (1) the second loop keeps the
+  halves lent (`leaseMeta_joinE` after it, not after the sort): each `Remaining()` lends lease `n`'s half
+  (`expiryFrag … (some (½, E' a.2))`, `E'` the lent values updated at the piled leases, equal to `E` past `n`), a
+  piled lease's refresh rejoins its half with its `leaseMetaE`; (2) `Remaining()`'s reading `< 2^62` under S3
+  (`inclass_gap`'s ranges, `pileInv_pile`'s `hτl2`): `remainingAt` gives only `machineClockLb mono`, so either
+  `remainingAt` passes on the reading's bound (a spec change, as `refresh`'s `leaseAnchor_mono_lt`) or a clock lemma
+  `machineClockLb m ⊢ ⌜S3 → m < 2^62⌝` (Perennial: the bound is the boot's last reading's); (3) the piled refresh's
+  reading at or after the window's (`promote_floor_piled`'s `τ ≤ x.a.1`, `s ≤ x.a.1`): `Lease.refresh.spec` reads
+  at `readAU clockMinReading`, so a spec change: a bound `r0` with `machineClockLb r0` in the pre and `r0 ≤ a.mono`
+  in the post (the proof reads at the larger of `r0` and `startNano`'s reading); the real-time order for the drift
+  from `readAU`'s `ownRealTime` and the start's `realTimeLb` (`realTimeLb_valid`, a `readAU` wrapper); (4) the IH:
+  `∃ mτ, machineClockLb mτ ∗ ⌜promoteSortC … ∧ class → pileInv K ls' s T1 tgt n (sint.Z mτ) bw nw ex⌝`, `T1` from
+  `sortGapOut`'s `clkAt`, `tgt = 3·rr/4` (`class_target`), and per piled lease `promoteSortC → e'.hasMono →
+  floorOk`, per first-loop lease `xS3 → in class → floorOk` (`promote_floor_first`).
+- r17 (2026-12-09, step 4 session "s4lease, the second loop"): **r16 (d) items 1-3 done; item 4 prepared.** (1) The
+  second loop keeps the halves of the leases still to come lent: `pendMeta γl ls' E n id l` (`SortByExpiry.lean`) is
+  `leaseMetaE` at the sort's `E id` for an id in `ls'.drop n` and `leaseMeta` otherwise; the loop holds it as a map
+  beside the list `[∗list] p ∈ ls'.drop n, expiry p.1 ↦{½} E p.2`; `pend_take` hands lease `n` its half and part
+  and takes it back as `leaseMeta` (at any expiry: the piled refresh's); `pend_init`/`pend_done` are the ends. This
+  replaces r16's plan of a lent map `E'` updated at piled ids and the join after the loop: a visited lease's value
+  is never needed again. Each `Remaining()` is lent its half (`expiryFrag_some`), so its `remainingAt` is about `E a.2`.
+  (2) Ledger 2026-12-09: `remainingAt`'s right disjunct gains `⌜xS3 → e.hasMono → 0 < mono ∧ mono < 2^62⌝`
+  (conditional on `hasMono`: an unset expiry reads no clock). (3) Same entry: `Lease.refresh.spec` takes `r0`, pre
+  `machineClockLb r0`, post `r0 ≤ a.mono` (the proof reads at the larger of `r0` and `startNano`'s reading; no
+  `readAU` wrapper was needed yet: the real-time order for the drift is left to the floor step). Callers: `Grant`
+  (`machineClockLb_min`), `Promote`. (4, prepared) `Promote` threads a clock bound through both loops: the first
+  loop's refreshes (`T0` = the last, the sort's start), `sortOut_promote` (the sort's end `T1` and a bound `mS ≥ T1`,
+  under `promoteSortC` `T0 ≤ T1` and the output near-sorted within `T1 − T0`), the first `Remaining()` at `mS`, each
+  loop `Remaining()` at the loop's bound (`remainingAt_clk`: the new bound, and under `¬ leasesNoExpiry`, S3 and
+  `hasMono` its range and exact value), the piled refresh at the window's reading. `promote_rem_exact` turns that
+  into `promoteSortC`'s `rem = key − m`; `pileInv_later` lifts the invariant to the refresh's reading.
+  **Left for item 4:** the IH's pure conjunct, proposed as `⌜∀ sE, 1 ≤ sE → sE ≤ T0 → Cx → pileInv (expiryKey s0
+  E) ls' sE T1 tgt n mτ bw nw ex⌝` (quantified over the epoch's start, so the first loop's start tracking can come
+  separately; `Cx := promoteSortC … ∧ 2 ≤ rr ≤ 1333333333`), which needs: the target's word (`targetExpiresPerSecond`,
+  `3·rr/4` in Go's `int`; `class_target` for the `tdiv`, a `sdiv` lemma as `SatArith.lean`'s), the branch conditions
+  from `wp_if_destruct` (in this loop its `Hif` comes out as `#(decide P) = #true`, the exit's goal as `if decide
+  (#(decide P) = #false) = true then … else False`: converted by hand, `GoGlobalContext.intoVal_inj_bool`), `hPD`'s
+  post (dropped today), the refresh's `r0 ≤ a.mono` (dropped today); then the first loop's start (`1 ≤ ms ≤ T0`,
+  from `lessorTimeMu_startO`'s reading) and the per-lease floor (`promote_floor_piled`/`_first`, with the drift's
+  real-time order).
+- r18 (2026-12-09, step 4 session "s4lease, item 4"): **r17's item 4 done; no spec changed.** (1) **The second
+  loop's pure invariant** `promoteLoopInv ls ls' s E T0 T1 rr n τ bw nw ex` (`SortByExpiry.lean`): for every epoch
+  start `1 ≤ sE ≤ T0`, under `promoteSortC ls s E T0` and an in-class rate `2 ≤ rr ≤ 1333333333`, `pileInv` over the
+  keys at the target's word `sdiv (3·rr) 4` (`target_word`: in `[1, 10^9]`). Its steps `promoteLoop_init`/`_newwin`/
+  `_count`/`_pile` take what `Promote` has: `remainingAt_clk`'s fact (`remFact`), the branch conditions (`wp_if_destruct`
+  leaves them plain in these two `if`s: `¬ nw < rem`, `¬ ex + 1 ≤ tgt`), `promoteDelay`'s post, the refresh's
+  `r0 ≤ a.mono` (the piled refresh's reading after the window's). (2) **The epoch's start**: the first loop's
+  invariant holds `(⌜p = 0⌝ ∗ lessorTimeMuFresh) ∨ (lessorTimeMu ∗ promoteStarted γl (ε+1) D mτ)` (`LessorTimeTie.lean`:
+  `promoteStarted` is the start `s`'s `epochStart`, `xAnchor`, `realTimeLb`, `s.mono ≤ mτ` and `xS3 → 1 ≤ s.mono`;
+  `lessorTimeMu_startP` records or keeps it at each refresh); after the loop, with a lease in the map, the start `sa`
+  with `sa.mono ≤ mT` (the sort's start `T0`). (3) **The floor per refresh**: `promoteEntry ε a m t` (the `.promote`
+  entry: anchored at the refresh's reading, `E = reachBound a m`); `driftOk_of_pair_mono` (`PromoteFloor.lean`) gets
+  the drift bound from the start to a reading whose monotonic value is at least the start's from the pair bound alone
+  (`ρ < 1`: a reading earlier in real time but not in monotonic value would break the pair bound), so **no `readAU`
+  wrapper with `realTimeLb_valid` is needed**; `xAnchor_pairOk` (`Clock.readingDrift` of two `xAnchor`s, under S3).
+  `Promote` derives per first-loop refresh `xS3 → e'.hasMono → 0 ≤ extend → floorOk τs D (promoteEntry …)`
+  (`promote_floor_first_at`) and per piled refresh `xS3 → e'.hasMono → promoteSortC → rate in class → floorOk …`
+  (`promoteLoop_floor_piled`, `pileInv_pile`'s delay fact at the refresh's reading). These are `have`s for now: the
+  swap (r13 (b)) appends the entries and consumes them. Left: the swap (the `.promote` appends, the start recorded
+  only in class), "in class → `promoteSortC`" from the first loop (r16 (d) (4)'s bridge: each in-class refresh keeps
+  `hasMono` with key `a + D + t·10^9`, `a ≤ T0`), and a refresh whose expiry loses its monotonic reading (no floor
+  fact; out of class).
+- r19 (2026-12-09, step 4 session "s4lease, the bridge and the tie under S3"; (B) not landed on `lean`, so
+  `NewServer*`, `SnapApplyIsServer` and the `applySnapshot` walk untouched): **the bridge done; the tie under S3;
+  the swap stopped at the lessor side.** No spec changed, no ledger entry, no fingerprint moved (`lessorTimeMuT` is
+  still outside `lessorMu`). (1) **The bridge** (r16 (d) (4); `SortByExpiry.lean`): `Promote`'s first loop holds
+  each lease as `leaseMetaF γl id l (Rm id) (T id) P` (its `leaseMeta` at its remaining TTL and TTL words, chosen
+  once before the loop, `leaseMetaF_init` over `bigSepM_choose`; its expiry with the fact `P`), `P` for a visited
+  key (`keys.take p`) its `firstFact s D r t m e`: under `xS3`, `0 ≤ D ≤ promoteDMax` and the added TTL in
+  `[0, MaxLeaseTTL]`, a monotonic expiry with its key `ext' + s` in `(0, m + pileB]` (`firstFact_refresh` from the
+  refresh's posts: the class's `hasMono`, the monotonic sum, `leaseAnchor_mono_lt`; `startNano`'s value read before
+  the loop). After the loop `leaseMeta_lendP` lends the halves with the facts, and `promote_bridge_class`:
+  `xClass mt rr D (T as a map) (Rm as a map)`, S3 and `¬ leasesNoExpiry` give `promoteSortC ls s E T0` (in
+  `Promote`, `_Hbridge`, for the start record the swap makes only in class). (2) **Ruling Q1**: `xTie`/`xTieLoose`
+  are `xS3 → …` (the definition `Remaining.spec` takes); `lessorTimeMuT_peek`/`_renew` take `hS : xS3`;
+  `lessorTimeMuT_update_noS3` keeps the ties through any record write when S3 fails (the writers' classical split).
+  (3) **The swap does not land this session**, as instructed: `Recover` must keep the "forever → not primary" tie
+  (`hv` (i)), which needs Q3's `epochEnded`, threaded from `applySnapshot` (a (B) file). **What the server must
+  pass** (for (B)'s owner or the next session once (B) lands): `lessor.Demote.spec` pre `+ epochHalf γl ε`, post `+
+  epochHalf γl ε ∗ epochEnded γl ε` (and every record `forever`, `lessorTimeMuT_demote`); `EtcdServer.leaseDemote.spec`
+  the same, from the apply thread's `epochHalf`; `lessor.Recover.spec` pre `+ epochHalf γl ε ∗ epochEnded γl ε`, post
+  `+ epochHalf γl ε` (`lessorTimeMuT_ended` then gives `dc = nil`); `applySnapshot`'s walk passes `leaseDemote`'s
+  `epochEnded` to `Recover`; the other `Recover` callers (mvccfull's `runner.restore`, dist's `client/foreign`) pass
+  theirs (a lessor never promoted has its epoch-0 `epochEnded` from `NewLessorAlloc`'s `0 ↪[ee]□`, r7's list). Ledger entries first for each. (4) **Found for
+  (i)'s conjunct** (`dc ≠ nil → no live record is forever`, in `lessorTimeMuT`): `Grant`'s primary arm must show its
+  refresh's record is not `forever` (the zero `Time`), which `Lease.refresh.spec` does not state (under S3 its
+  `hasMono` arm does, but an out-of-class refresh may have no monotonic reading): a post `e' ≠ zero_val` (or `ext'`
+  positive under S3) is needed, a spec change; and `Demote`'s and `Promote`'s first loops break the conjunct mid-loop
+  (records `forever` while `dc ≠ nil`, and the reverse), so they need a loose share (a per-id primacy in the ties, or
+  an `X`-exposed `lessorTimeMuX` with the conjunct over the keys done). Not started; the design choice is open.
+  Left for the swap, in order: that conjunct and its loose share; `lessorTimeMuT_promote` (the `.promote` appends
+  consuming r18's floor `have`s, the start recorded only under `xClass`, the out-of-class mode of
+  `xhist_append_core` through `epochEsMu … (ε+1)`); `hv` (ii) (a no-mono record under S3: its wall past Go's window,
+  which the tie's no-mono arm must record, against the new reading's wall from `refreshKeepLater`); the methods
+  (Grant, Renew with the split, Demote, Revoke, Recover, Checkpoint, `NewLessor`); then `lessorMu`.
+- r20 (2026-12-09, step 4 session "s4lease, the swap's lessor side"; (B) not landed: `NewServer*`, `SnapApplyIsServer`,
+  the `applySnapshot` walk untouched; Q3 not done): **r19 (4)'s conjunct done, with its loose share and a spec change;
+  `lessorTimeMuT_promote` and `hv` (ii) not done.** (1) **The conjunct** (`LessorTimeTie.lean`): `lessorTimeMuX γl M dc
+  q Z` is `lessorTimeMuT`'s body plus `⌜xS3 → dc ≠ nil → ∀ id v, X id = some v → ¬ Z id → v ≠ xvForever⌝`; `lessorTimeMuT`
+  is `Z` empty, `lessorTimeMuF` has it with no `Z`. Chosen over a per-lease primacy flag (no change to `xTie`, and one
+  predicate serves both loops): `Demote`'s loop runs on `X` with `Z` the leases written `forever` so far
+  (`lessorTimeMuX_forever` adds the lease; `_demote` from any `Z`); `Promote`'s will enter the primary state with `Z`
+  every live lease and remove each at its refresh (the `.promote` append, item 2); `_tight` returns `lessorTimeMuT` when
+  no live lease is exempt or `dc = nil`, `_loose` the other way. `_delete`, `_hist`, `_update_noS3` (any `Z` to any
+  `Z'`) are on `X`; `_insert_forever` (non-primary `Grant`) takes `dc = nil`; `_grant` takes `xS3 → w ≠ xvForever`,
+  `_renew` `w ≠ xvForever` (from `after_forever_false`: `refreshKeepLater` writes `n` only if `n.After(e)`, and `forever`
+  is after no time with a monotonic reading); `_notForever` gives `Renew`'s case (i) refuted (`xS3 → dc ≠ nil → v ≠
+  xvForever`). (2) **The spec change** (ledger 2026-12-09, r20): `Lease.refresh.spec`'s post `+ ⌜ClockStepSat ReadingCond
+  → 0 ≤ extend → 0 ≤ ttl → xv e' ≠ xv (zero_val Time)⌝`, from `time.Time.Add.monoSpec`'s new `t.hasMono → 0 ≤ d →
+  ¬ t'.hasMono → 0 < ext'` (`AddMonoInterim.lean`: `addSec_strong`, Perennial's `addSec` proof with that post;
+  `secOf_mono_pos`). The premises are needed: with a negative `extend` or TTL Go's `Add` can land on `ext = 0`, the zero
+  `Time`'s words. So `Promote` with a negative `extend` cannot clear `Z`: out of class (`xClass` has `0 ≤ D`), for the
+  promote lemma to handle (an out-of-class epoch could keep `Z`, but the tight share is what `lessorMu` holds: a
+  decision for item 2). (3) **Item 3, `hv` (ii), found not to hold as planned.** "A no-mono record's wall is past Go's
+  window" is what the `addSec` strip gives (`wsec + dsec > 2^33 − 1`: Unix seconds `≥ 5907646592`, and `Renew`'s `n`
+  under S3 has seconds `< 4891363200 + 946080000 + 1`), but not the monotonic-overflow strip (`Add`'s `te` wraps, `d >
+  2^62` ns, with the wall seconds still in the window: a reading before 2011 and `d` between 146 and about 272 years,
+  out of class, from a large `extend`, a pile-up delay or a recovered TTL). Such a record is no-mono with its wall in
+  the window, a later `Renew`'s `n` can be `After` it, and its `.renew` entry (`m < 2^62`) would be below the tie's
+  last entry (`m ≥ 2^62`): `renew_ok`'s growth fails. So the tie's no-mono arm can record the wall bound only for
+  records whose writer's duration has `ext + d < 2^63`; for the others either `Renew`'s append needs another entry form
+  (a fresh segment) or the class must exclude them (fix12's cap covers `Grant`'s and `Renew`'s own TTLs, not
+  `Promote`'s `extend`/delay or recovered TTLs). Also needed for any form: `Add.monoSpec`/`refresh.spec` stating the
+  stripped expiry's seconds (the same `addSec_strong` route, one more post). A decision for coordinator-E; not started.
+  Left, in order: that decision; `lessorTimeMuT_promote` (the `.promote` appends, `Z` cleared per refresh, the start
+  only in class); `hv` (ii); the methods; `lessorMu`.
+- r21 (2026-12-09, step 4 session "s4lease, r21"; coordinator-E's brief: item 2's open point `0 ≤ extend`; item 3's
+  `hv` (ii) excluded by class, growth required only in epochs with a recorded start; (B) not landed, so `NewServer*`,
+  `SnapApplyIsServer`, the `applySnapshot` walk untouched): **(1) done; the client-guarantee check holds with two
+  conditions; the exclusion by class does not hold as stated: stopped before (2)-(4).** (1) **`Promote.spec` takes
+  `0 ≤ extend`** (ledger 2026-12-09, r21): its pre `+ ⌜0 ≤ sint.Z d⌝`, and the server's contract `lessorOk`'s `Promote`
+  triple the same (`lessorOk_of_lessorInv` passes it, `EtcdServer.leasePromote` gives it from `config.leaseD_pos`;
+  `leasePromote` is not a (B) file). So `Promote` can always clear `Z` (r20 (2)).
+  (2) **The check (r5 §4, r13): the client guarantee needs (mono) only in epochs it also needs the start of, provided
+  two things.** (mono) is used only in §4's `c' = ε` arms (the stamp arm and a renewal: `x.E ≤ xs.E`, from the grant's
+  or the renewal's entry to the seal, inside the current segment of the revoking member's epoch `ε`); the `c' < ε` arm
+  uses L1 alone (`epochFloor_last`), which already needs `ε`'s start. `ε` there is an epoch this lessor promoted (a
+  `renewTok` or a primary `Grant`'s entry needs `dc ≠ nil`, which only `Promote` sets; epoch 0 has none), so the
+  server, which must discharge `xClass` at every `Promote` for (iii) anyway (r13: the open pieces `mt`, `rr`, `D`,
+  `Recover`'s TTLs), would hold the start of every epoch it revokes in, and (mono) conditional on a recorded start costs
+  the guarantee nothing. The two conditions: (a) **an empty-map `Promote` must record its start too.** It reads no clock
+  (its loops run over no lease), so today it records nothing (`lessorTimeMuFresh_weak`), yet its epoch gets `.grant` and
+  `.renew` entries whose promises need (mono). Its floor is vacuous (no lease's segment of `ε` starts with `.promote`),
+  so a start with no anchor (any `(τs, ms, D)`, no `epochStart`) or a separate class mark would do; `epochStart`
+  as defined needs an `xAnchor`. (b) `Promote`'s post must give the server the start (or the mark) for the `c' = ε`
+  arms, not only for (iii).
+  (3) **Found: "in an in-class epoch every lease keeps its monotonic reading" is false for a piled refresh.**
+  `inclass_keeps_mono` and the bridge cover the first loop's `refresh(extend)` only. The second loop's piled lease is
+  refreshed by `addDurationSat(delay, extend)`, and the class bounds neither part of `delay` (`promoteDelayZ`,
+  `pile_floor`/`pile_gap`): `10^9·expires/target`, unbounded with the lease count (`expires ≤ n`; saturated to
+  `MaxInt64` past `9.2·10^9·target` leases), and `−(remaining − baseWindow) ≤ (T1 − T0) + (τ_l − τ_b)`, the time the
+  sort and the loop took, which under S3 is bounded only by `mono < 2^62`. `Lease.refresh.spec`'s `hasMono` post needs
+  its argument `≤ promoteDMax`, so the piled refresh's `hasMono` is a premise in `promoteLoop_floor_piled` (r18), not a
+  fact. With `d > 2^62` (`ext + d` wraps) and the reading's wall before 2011 (`wall + d` still in Go's window; S3
+  allows it, its wall and monotonic bounds are separate), the piled expiry loses its reading with its wall in the
+  window: exactly r20 (3)'s case, inside the class. A later `Renew` whose `n` has wall more than about 116 years later
+  (S3 allows a stepped wall clock) is `After` it, and its `.renew` entry is below the no-mono entry (`m ≥ 2^62`):
+  growth fails in a started epoch, so `hv` (ii) is neither refuted nor vacuous there. Pathological (146 years of uptime,
+  or billions of leases, and a wall clock stepped by a century), but not excluded by `xClass` or S3.
+  **Options** (a decision for coordinator-E; none started): (A) decide the class after the second loop: record `ε`'s
+  start at the end of `Promote`, only when `xClass` holds and every refresh kept its monotonic reading (an observed
+  fact per refresh, `e'.hasMono`); `xhists_start` then meets histories with one `.promote` entry of `ε` each (growth
+  trivial; the floor from r18's per-refresh facts, carried to the end in the loops' invariants); with the tie's new
+  conjunct "started epoch and primary → no live record without a monotonic reading", `Grant` (fix12's cap, `mt` in
+  class) and `Renew` keep it if the class also bounds the stored TTLs (`xClass` bounds the added TTL, `remainingTTL`
+  when positive, not `l.ttl` that `Renew` adds; `xClass_of_cfg`'s `hT` has the bound). (B) bound the piled duration in
+  the class: needs a lease-count bound and a bound on the loop's elapsed time; the latter is not a configuration fact.
+  (C) growth only after `.grant`/`.renew` entries (what (mono)'s users read), and `Renew`'s floor after a no-mono entry
+  proved directly from the drift to the epoch's start (needs the start's anchor at `Renew`, and still fails when the
+  stripped entry's reading is near the start). (A) looks smallest: it moves r13 (b)'s decision point from the first
+  refresh to `Promote`'s end, keeps the conditional floor and (mono) as briefed, and covers (2)'s (a) (an empty map
+  records at the end with no reading). Not done: (2)-(4) of the brief (class-conditional growth, `lessorTimeMuT_promote`,
+  `hv` (ii)), all of which depend on where the class is decided.
+- r22 (2026-12-09, step 4 session "s4lease, r22"; ruling (A) of 7541024087: the class decided at `Promote`'s end; (B)
+  not landed, so `NewServer*`, `SnapApplyIsServer`, the `applySnapshot` walk untouched): **items 1-3 of the brief done as
+  lemmas on `le.mu`'s time share; item 4 (`Renew`'s `hv` (ii)) and `Promote`'s own proof not yet moved.**
+  (1) **Class-conditional growth** (ledger 2026-12-09 r22; the one definition a spec reaches that changed):
+  `xhistOk`'s `epochMono h` is `epochMonoS Es h` (`InvLessor.lean`: growth within a segment of a started epoch only).
+  `xhist_append_core` takes `le.mu`'s half of the starts' authority `Es0` instead of `epochStartO` and asks growth and
+  the floor only at `Es0`'s start of the entry's epoch (`epochMonoS_snoc`, `epochMonoS_insert`, `segIn_below`,
+  `LessorTimeAppend.lean`); `Grant`'s and `Renew`'s appends pass it (`renew_ok`/`grant_ok` unchanged: their growth is
+  unconditional, stronger). (2) **(A), the decision** (`LessorTimeTie.lean`, section `promoteEnd`): `lessorTimeMuP γl M dc
+  ε C τs D` is `le.mu`'s whole share at `Promote`'s end before the decision (every live lease's `.promote` entry
+  appended: the ties at `ε`, the primacy conjunct, no start of `ε` yet, and per history `promoteFacts ε C τs D`: under
+  `C` its segment of `ε` grows and is floored at `(τs, D)`); `lessorTimeMuP_finish` decides `C` classically and returns
+  `lessorTimeMuT … 1 ∗ ((⌜C⌝ ∗ epochRec γl ε τs ms D) ∨ ⌜¬ C⌝)`. `epochRec` is the recorded start without the reading
+  (`epochStart_rec`, `epochRec_start` with an `xAnchor`): an empty map records it with no reading (r21 (2a)), its
+  floor vacuous. `xhists_startP` (`LessorTimeAppend.lean`) is `xhists_start` for histories that already have entries of
+  `ε`. `C` is the caller's; by coordinator-E's correction (2026-12-09, after the Go analysis
+  `nonissues/etcd-lease-promote-pile-nomono-renew.md` on `lease-nomono-pile/2026-12-09`) it is `xClass … ∧` **no refresh
+  overflowed its monotonic sum** (`ext + d < 2^63`): every record lands in the tie's mono arm, or in its no-mono arm with
+  its wall past Go's window (the `addSec` strip, a reading in 2100 plus a 93-year delay: harmless, under S3 no `Renew`
+  is `After` it), not "every refresh kept its reading", which that analysis shows cannot be discharged. The lemmas take
+  `C` abstractly and the append takes either arm (`hxm`), so nothing built changes; the floor of a wall-stripped entry
+  (`m ≥ 2^62`) is the caller's `C → floorOk`. (3) **The appends** (`lessorTimeMuQ γl M dc ε C τs D Dn`: the same share with the leases `Dn`
+  done, the others with no entry of `ε`, every live lease with a history): `lessorTimeMuQ_promote` appends one lease's
+  `.promote` entry (anchor `xAnchor a`, payload `Wp γl id ε`, at the record's `ext' + s` or `≥ 2^62`, its TTL; r18's
+  floor fact as `C → floorOk τs D x`; the r20 post `xS3 → v ≠ forever` clears it from the primacy conjunct: `Z` is the
+  not-done set); `lessorTimeMuQ_done` gives `lessorTimeMuP` once every live lease is done. **Left, in order:** the
+  T-bump into `lessorTimeMuQ … (fun _ => False)` (from `lessorTimeMuT` at `ε − 1`: create every live lease's history
+  first, `lessorTimeMuT_hist`; mint the new epoch's primacy element, which needs the time invariant to bound `Ee` by
+  the epoch, not stated today; the loops' record writes on not-done leases, `lessorTimeMuQ_update`); `Promote`'s proof
+  on `Q`/`P` (its start no longer recorded at the first refresh; `C := xClass … ∧` the refreshes' `hasMono`; the post
+  exposing `(⌜C⌝ ∗ epochRec …) ∨ ⌜¬ C⌝`, a spec change, ledger first; the server's floor lemma takes the one named
+  hypothesis "no piled refresh overflowed its monotonic sum"); `Lease.refresh.spec` stating a stripped expiry's
+  seconds (the r20 `addSec_strong` route; a spec change, ledger first), so that `Promote` can tell the two strips apart;
+  item 4, `Renew`'s `hv` (ii): in a started epoch a live non-`forever` record is monotonic or has its wall past Go's
+  window (a new conjunct, kept by `Grant` and `Renew` with the class's TTL bounds): the first is no case, the second is
+  vacuous under S3 (`now < wallLimitSec`); in an unstarted epoch `Renew` appends with no growth or floor asked (the
+  core's `Es0` mode does it); then the methods and `lessorMu`.
+- r23 (2026-12-09, step 4 session "s4lease, r23"; coordinator-E's brief: r22's "left", in order; (B) not landed, so
+  `NewServer*`, `SnapApplyIsServer`, the `applySnapshot` walk untouched; `ReadingCond` not edited (7541424901)):
+  **items 1 and 2 done; item 3 (`Promote`'s proof on `Q`/`P`) blocked on the swap; the margin check holds at the
+  server's rate only; item 4 designed, not built.**
+  (1) **The bump** (ledger 2026-12-09 r23 item 1). The time invariant holds half of the primacy elements' authority
+  `ee` (it held all of it); `le.mu` the other half inside `epochEsMu`, as `epochEeMu γt q b` (every element of an epoch
+  below `b`: `ε + 1` at the current epoch `ε`). `NewLessorAlloc` halves `{0}`. During `Promote`'s appends the share holds
+  `epochEsMuP γt ε` (no start of `ε`, elements below `ε + 1`). `lessorTimeMuT_bump` (`LessorTimeTie.lean`): from
+  `lessorTimeMuT … dc 1` and the apply thread's `epochHalf γl ε`, under the time invariant, to `lessorTimeMuQ … dc' (ε + 1)
+  C τs D (fun _ => False)` (`dc' ≠ nil`), `epochHalf γl (ε + 1)`, `epochLb γl (ε + 1)` and `epochEnded γl ε` (the old
+  primacy element persisted, `primTie_end`; the new one minted). `lessorTimeMuQ`'s history conjunct is now "every live
+  lease **done** has a history" (the bump cannot create one per live lease without an induction over the map):
+  `lessorTimeMuQ_hist` makes a not-done lease's (empty if none), and `lessorTimeMuQ_promote` takes its `xhistLb`.
+  `lessorTimeMuQ_update`: a record write on a not-done lease (its history has no entry of `ε` and asks nothing of the
+  record). **Still needed for `Promote`'s second loop:** a piled refresh rewrites the record of a lease already done
+  (its first-loop `.promote` entry appended), so it needs a second `.promote` append on a done lease
+  (`lessorTimeMuQ_repromote`: the tie moves to the new entry; `promoteFacts`' growth needs the piled entry's `E` at
+  least the first's, which r18's floor gives only as `floorOk`, not as growth over the first entry: to check).
+  (2) **A stripped expiry's seconds** (ledger 2026-12-09 r23 item 2). `addSec_strong` (`Proof/time/AddMonoInterim.lean`)
+  gains `tv.hasMono → 0 ≤ d → tv'.hasMono = false → 59453308800 + 2^33 ≤ sint.Z tv'.ext'` (Go's `addSec` strips only
+  when the seconds field leaves `[0, 2^33 − 1]`, and puts `sec + d`, saturated, in `ext`); `Time.Add.monoSpec` gains
+  `t.hasMono → 0 ≤ d → t'.hasMono = false → sint.Z t.ext' + sint.Z d < 2^63 → 59453308800 + 2^33 ≤ sint.Z t'.ext'` (with no
+  wrap of `te`, the strip was `addSec`'s); `Lease.refresh.spec` gains `ClockStepSat ReadingCond → 0 ≤ extend → 0 ≤ ttl →
+  e'.hasMono = false → sint.Z a.mono − sint.Z a.s + sum < 2^63 → 59453308800 + 2^33 ≤ sint.Z e'.ext'`. So "no refresh
+  overflowed its monotonic sum" (the per-refresh `a.mono − a.s + sum < 2^63`) puts every stripped record's wall past
+  Go's window (Unix seconds `≥ 5907646592`, after 2157), which no `Renew` under S3 is `After`.
+  (3) **`Promote`'s proof on `Q`/`P`: blocked on the swap.** `Promote`'s share comes from `lessorMu`, which holds
+  `lessorTimeMu` (no ties) until the swap (r19 (3): `Recover` needs `epochEnded` from `applySnapshot`, a (B) file). There
+  is no way from `lessorTimeMu` to `lessorTimeMuT` (the ties are not implied), so `Promote` cannot run
+  `lessorTimeMuT_bump`, the appends or `lessorTimeMuP_finish` before the swap, and its post cannot expose the decision
+  (`(⌜C⌝ ∗ epochRec …) ∨ ⌜¬C⌝`) without the share it comes from. Not started; no ledger entry for `Promote.spec`. Ready
+  for it once the swap lands: `lessorTimeMuT_bump` → per lease `lessorTimeMuQ_hist`, `lessorTimeMuQ_update`,
+  `lessorTimeMuQ_promote` (the floor `have`s of r18 as its `hfl`, `C → floorOk`; `hxm` from `refresh.spec`'s sum post
+  or, stripped, `2^62 ≤ m`) → `lessorTimeMuQ_done` → `lessorTimeMuP_finish` with `C := xClass … ∧` every refresh's
+  `a.mono − a.s + sum < 2^63`.
+  **The margin check** (coordinator-E 7541424901: `promoteDelay`'s exact post against the proposed pair, `2^42` leases
+  and `mono < 2^60`). `promoteDelay.spec`'s post: `promoteDelayZ e t g`, i.e. `MaxInt64` if `e/t > 9223372036`, else
+  `min MaxInt64 (tdiv (10^9·e − g·t) t)`. At the code's rate `rr = 1000` (target `t = 750`), `e ≤ 2^42 − 1`: `e/t ≤
+  5864062014`, not saturated, and the delay is at most `⌊10^9·e/750⌋ − g = 5864062014804000000 − g` (the truncation only
+  lowers it; a negative numerator gives a delay `≤ 0`). With the reading and `−g` (the sort's and loop's elapsed time)
+  each `< 2^60`, `promoteDMax = 7·10^16` and the TTL cap `946080000·10^9`: worst `ext + sum ≤ 2^61 − 1 +
+  5864062014804000000 + 7·10^16 + 9.4608·10^17 = 9185985024017693951 < 2^63 = 9223372036854775808`, margin
+  `37387012837081857` ns, **1.18 years: positive.** But it holds only for a target of at least 746 (`rr ≥ 995`):
+  `xClass` allows `rr ∈ [2, 1333333333]`, and at `rr = 2` (target 1) `2^42` leases saturate the delay to `MaxInt64`, so
+  the proved bound "no piled refresh overflowed" must use the server's `lessorCfg` rate (`rr = 1000`, M5), not
+  `xClass`'s range (or `xClass` narrows to `rr ≥ 995`).
+  (4) **`Renew`'s `hv` (ii): designed, not built.** What it needs, found while designing: (a) `Renew` holds the freeze, and
+  `xhist_append_core`'s freeze mode asks a non-grant entry's history to end with an entry of the same epoch; `xTie`'s
+  no-mono arm does not say the last entry is of `ε` (its mono arm does), so the arm needs `pr → x.ep = ε` (true: while
+  primary every live non-`forever` record was last written by a primary `Grant`, `Promote` or `Renew` of `ε`), kept by
+  `xTie_snoc_nomono`, `_unprimary`/`_primary`/`_bump`. (b) For a started epoch, a conjunct of `lessorTimeMuX` (or of
+  the tie's no-mono arm) "`ε` started → the record's wall is past Go's window", which must name `Es` (inside
+  `epochEsMu`) and is established by `lessorTimeMuP_finish` from `C` and `refresh.spec`'s new post, and kept by
+  `Grant` (in class: its record is monotonic) and `Renew` (its record is monotonic, `hm`). Then `lessorTimeMuT_renew`
+  with `¬ xvMono v`: started, the wall past the window refutes `n.After(v)` for the reading `n` under S3
+  (`wallLimitSec`); unstarted, the core asks neither growth nor floor (`Es0.lookup ε = none`).
+- r24 (2026-12-09, step 4 session "s4lease, r24"; coordinator-E 7541424901 (receipt plumbing allowed, `ReadingCond`
+  untouched) and 7541382655 (64 per lease); (B) not landed, so `NewServer*`, `SnapApplyIsServer`, the `applySnapshot`
+  walk untouched): **item 1 done, 71 receipts per lease; item 2 (a) done; item 2 (b) and the discharge of `hv` (ii)
+  not built; item 3 not started.**
+  (1) **The receipt plumbing** (ledger 2026-12-09 r24). `Proof/ReceiptTactics.lean`: `wp_tick H` (any pure Go
+  instruction: resolutions, `StructFieldRef`, `GoZeroVal`, `CompositeLiteral` and its expansion's `StructFieldSet`
+  and `Convert`), `wp_tick_load`/`_loadp`/`_store`/`_alloc H Hl` (typed loads, stores and allocations of `Loc`, `Bool`,
+  `GoFunc`, `w64`: the first, internal step taken with `wp_go_step_preceipt'` and `isGoStep_det_internal`, the rest as
+  Perennial's `IntoValTyped` instances do: `wp_{load,store,alloc}_heap_tick`, `wp_load_w64_tick`,
+  `wp_alloc_w64_tick`), `wp_to_instr`. Not claimed: `time.Time` loads and stores, struct allocations, map loads, the
+  map and heap operations' insides. Use with `wp_apply +noauto` (plain `wp_apply` runs `wp_auto` after the call and
+  eats the next instructions). `refresh.spec`: `⧖ m` in, `⧖ (m + 20)` out; `RegisterOrUpdate.spec`: `⧖ (m + 25)` (its
+  paths claim 25, 25, 26). `Promote`'s first loop: `⧖ (64·p)` in its invariant from `preceipt_zero`, 26 of its own
+  per iteration, so **71 per lease, above the target 64**; after the loop `Hk64 : 64·|M| < receiptBound`
+  (`preceipt_lt`), from which the sort's `hlen62` is now derived. `Promote.spec`'s premise stays `≤ 2^62`; with (B),
+  `Spec/go_etcd_io/etcd/server/v3/lease/lessor__Promote.lean:68` (`receiptBound GF ≤ 2 ^ 62` → `2 ^ 48`),
+  `LessorOk.lean:100` (`hr`, the same) and the two `NewServer` call sites (`NewServer.lean:1272-1274`,
+  `NewServerR.lean:1409-1411`: pass `Hrb` instead of the weakened `Hr62`) give `|M| < 2^42` at the sort.
+  `lessor__Promote.lean` needs `maxHeartbeats 1000000` (the ticks pushed it past the default).
+  (2) **`hv` (ii), part (a)**: `xTie`'s no-mono arm gains `pr → x.ep = ε` (`xTie_snoc_nomono` takes it,
+  `xTie_unprimary` takes `¬ pr'`, `xTie_primary` the last entry's epoch); nothing else changed. **Not built: (b)**, the
+  started-epoch conjunct. What it needs, found while sizing it: `Es0` lives inside `epochEsMu`'s existential, so the
+  conjunct "`xS3` → `Es0` has `ε` → every live non-`forever` record without a monotonic reading has its wall past
+  Go's window" needs `Es0` lifted into `lessorTimeMuX` (every lemma that opens the share changes its pattern), and
+  `Grant` and `Renew` keep it only with bounds on the TTLs they add (`Grant`: fix12's cap; `Renew`: the stored
+  `l.ttl`, which `xClass` bounds only at `Promote`): their lemmas gain a premise "a record without a monotonic
+  reading has its wall past the window", discharged from `refresh.spec`'s r23 post with "no overflow of the
+  monotonic sum" at those TTLs. Then `lessorTimeMuT_renew` with `¬ xvMono v`: started, refuted by `n.After(v)` under
+  S3; unstarted, the core's `Es0` mode asks neither growth nor floor, and (a) gives the freeze mode's last entry of
+  `ε`.
+  (3) **Item 3** (the piled refresh's second `.promote` append, `lessorTimeMuQ_repromote`): not started.
+- r25 (2026-12-09, step 4 session "s4lease, r25"; coordinator-E's brief: r24's blockers in order; (B) not landed, so
+  `NewServer*`, `SnapApplyIsServer`, the `applySnapshot` walk untouched; `ReadingCond` untouched; `Promote.spec` at
+  `2^62`): **item 2 (b) and `hv` (ii) done; item 3 prepared, the lemma not built.** No spec changed, no ledger entry
+  (every change is in `LessorTimeTie.lean`, which no spec reaches).
+  (1) **The started-epoch conjunct** (`LessorTimeTie.lean`). `xWall v` (`59453308800 + 2^33 ≤ sint.Z v.2`: the wall past
+  Go's window), `xWallOn Z X` (under S3, every record of the leases `Z` without a monotonic reading, `forever` aside,
+  has it), `xWallOk X` (every lease). `Es0` is lifted by a new form of `le.mu`'s starts, `epochEsMuW γt q ε P` (=
+  `epochEsMu γt q (ε + 1)` with `⌜∀ S, Es.lookup ε = some S → P⌝`, fractional, `epochEsMuW_mono`): `lessorTimeMuX`
+  and `lessorTimeMuF` hold `epochEsMuW γt q ε (xWallOk X)` instead of `epochEsMu`. The opening patterns did not
+  change (one hypothesis as before); every record writer keeps it: `_forever`/`_insert_forever` (`xWallOn_forever`),
+  `_delete`, `_update_noS3` (vacuous), `_grant`/`_renew` (below); `_bump` drops it. `Promote`'s shares:
+  `epochEsMuP γt ε P` gains `⌜P⌝` (`epochEsMuP_mono`), `lessorTimeMuQ` holds `epochEsMuP γt ε (C → xWallOn Dn X)`,
+  `lessorTimeMuP` `epochEsMuP γt ε (C → xWallOk X)`; `lessorTimeMuQ_promote` takes `hwall : C → xS3 → v ≠ forever →
+  ¬ xvMono v → xWall v` (the r23 post with `C`'s "no overflow"), `_update` (a lease not done) and `_done` carry it;
+  `lessorTimeMuP_finish` gives `xWallOk X` at the recorded start from `C`, and vacuously with no start (`¬ C`).
+  **The TTL premises.** `lessorTimeMuT_grant` and `_renew` take the refresh's TTL `tt` in `[0, 946080000]` (fix12's
+  cap; `Renew`'s stored TTL), `0 ≤ startNano` and `hstrip` (`Lease.refresh.spec`'s r23 post at `extend = 0`: `xS3 →
+  ¬ xvMono w → mono − s + addDurationSatZ 0 (ttlDurationZ tt) < 2^63 → xWall w`); `refresh_wall` discharges the sum
+  (`mono < 2^62`, from `xAnchor_mono_lt`, the anchor's S3 bound with no clock instance in scope; the sum is then
+  `< 2^62 + 9.47·10^17 < 2^63`; `refresh`'s `extend` is 0 outside `Promote`). Their callers (the methods, after the
+  swap) get `tt`'s bound from fix12's cap (`Grant`) and the stored `l.ttl`'s (`Renew`: what `xClass` bounds at
+  `Promote`; a recovered lease's TTL needs the same bound, H4's premise), and `0 ≤ startNano` from `time`'s init
+  (`nanoOf_pred_nonneg`).
+  (2) **`Renew`'s `hv` (ii) discharged.** `lessorTimeMuT_renew`'s `hv : xvMono v` is now `¬ xvMono v → ¬ xWall v`
+  (`refreshKeepLater` replaced `v`, and `after_wall_false`: a time with a monotonic reading is not `After` a record
+  whose wall is past the window); `hlater` is asked only for a monotonic `v`; `v ≠ forever` comes from the primacy
+  conjunct (`hv` (i)). With `¬ xvMono v`: a started epoch (`Es0.lookup ε = some _`) gives `xWall v` from the conjunct,
+  refuted; an unstarted one appends the `.renew` entry with no growth or floor asked (`Es0.lookup ε = none`), the
+  freeze mode's last entry of `ε` from r24 (a). `lessorTimeMuT_peek` still takes `xvMono v`: for `Renew` of a no-mono
+  record its caller needs a peek that freezes without the sealed arm's monotonic bound (to do with the methods).
+  (3) **Item 3, `lessorTimeMuQ_repromote`: prepared, not built.** Found: its growth (`promoteFacts`: the piled entry
+  `x` at least the segment's entries) needs the last entry `z`'s anchor before the new reading `a` (`driftOk z.a a`, then
+  `reachBound_later_ge` with `z.m ≤ x.m`), which needs (i) an order of the readings and (ii) `xAnchor z.a` to get
+  `clockPairOk` under S3. Built for (i): `promoteQ`'s done arm records, under `C`, the last entry's anchor reading `≤ mb`
+  (a new parameter of `lessorTimeMuQ`; `lessorTimeMuQ_promote` raises it to any `mb' ≥ mb, a.mono`), so the piled
+  refresh's reading `≥ mb` (the loops' clock bound) orders it after every first-loop anchor. Left for (ii): the anchor
+  is in the time invariant's list, under `▷`, and `xhist_append_core` applies the caller's wand under `▷` when it
+  closes, so no pure fact of `z` comes out. Proposed: a variant of the core whose wand also returns `⌜R⌝` (stripped
+  with `>` in the update, the pure later timeless), the repromote's wand giving `R := C → z.E ≤ x.E`. Its other premises:
+  `C → xS3` (pairOk needs S3: `C` should include it, or the start is recorded only under S3), `C → xvMono v` (the
+  first loop's in-class refresh kept the reading), `C → v.2 + s ≤ x.m` (the piled delay is positive), the floor
+  `C → floorOk` (r18), `hwall` as `_promote`'s. A per-epoch form of `epochMono_snoc` (pairwise growth of
+  `segIn h ε ++ [x]` from the last entry, as `epochMono_snoc`'s body) is needed too.
+- r26 (2026-12-09, step 4 session "s4lease, r26"; coordinator-E's brief: r25 (3)'s items, `C` decided to include S3;
+  (B) not landed, so `NewServer*`, `SnapApplyIsServer`, the `applySnapshot` walk untouched; `ReadingCond` untouched;
+  `Promote.spec` at `2^62`): **items 1-3 done; one spec-reached definition changed (ledger 2026-12-09 r26).**
+  (0) **`C`'s definition (decided).** `C := xS3 ∧ xClass … ∧ no refresh overflowed its monotonic sum`: `Promote` records
+  its epoch's start only under S3 (the floor and the client guarantee are stated under S3 anyway, so the server loses
+  nothing). `C` is the caller's (`Promote`'s, after the swap), a parameter of the lemmas (`lessorTimeMuQ`,
+  `lessorTimeMuP_finish`), written in no spec-reached definition: nothing in the ledger.
+  (1) **The append core's variant** (`LessorTimeAppend.lean`). `xhist_append_coreR … R`: the caller's wand, which reads
+  `h1`'s entries under the invariant's `▷`, also gives `⌜R⌝`, which comes out (the core applies the wand before closing
+  the invariant, `▷ ⌜R⌝` stripped as timeless); `xhist_append_core` is it at `R := True`, its statement unchanged.
+  `segIn_pairwise_snoc` (`LessorTimeTie.lean`): `epochMono_snoc` at one epoch's segment.
+  (2) **`lessorTimeMuQ_repromote`** (`LessorTimeTie.lean`): the piled refresh's second `.promote` append on a done lease:
+  writes the record (`v0` to `v`) and appends `x` of `ε` anchored at the reading `a`. Premises beyond
+  `lessorTimeMuQ_promote`'s: `hdn : Dn id`, `hmba : mb ≤ a.mono` (the loops' clock bound), `hC3 : C → xS3`, `hv0 : C →
+  xvMono v0 ∧ v0.2 + s ≤ x.m` (the old record monotonic and the new expiry not earlier); no `xhistLb` (a done live lease
+  has a history). Growth: `promoteQ`'s done arm now says the last entry `z` is a `.promote` entry of `ε` with its reading
+  `≤ mb` under `C`; the core's wand reads `z`'s anchor and `entryOk`, `xAnchor_pairOkX` (as `xAnchor_pairOk`, with no
+  clock instance in scope) and `driftOk_of_pair_mono` give `driftOk z.a a`, the tie gives `z.m = v0.2 + s`, and
+  `reachBound_later_ge` gives `z.E ≤ x.E` under `C`; the floor is `hfl` as in `_promote`. **Found: the seal.** The
+  append is not a grant and not under the freeze, so the core asks it to refute a seal of its segment, which would be
+  `z`'s; nothing excluded one (a seal needs only the clock past `z.m` and `¬ leasesNoExpiry`; `Promote` holding the write
+  lock left no trace in the invariant, and the freeze holds one lease). **Fix (ledger 2026-12-09 r26):**
+  `lessorTimeInv`'s seal conjunct gains `x.kind = .promote → (Es k.2.1).isSome` (a seal of a `.promote` entry is of a
+  started epoch; `Promote` records its start only at its end). Kept: `xhist_new_core`, `sealStart_insert` (starts only
+  added: `lessorTimeMu_start`, `lessorTimeMuP_finish`), `NewLessorAlloc` (no seal); no minter is built yet, and
+  `Expired`'s seal post (§2.2) already has `epochStart` for a promoted segment, so the minter has what it asks. The
+  core passes the fact to its caller's seal refutation (`xhist_append_coreR`'s wand gains `sx.kind = .promote →
+  (Es0 x.ep).isSome`; `xhist_append_core` drops it). The fingerprints reaching `lessorRdInv` move.
+  **Open for the caller (`hv0`'s second half):** the piled refresh's expiry is at least the first loop's only if
+  `delay ≥ −(the time between the two readings)`. `promoteDelay`'s post allows a negative delay (r23: a negative
+  numerator), and the code's `rateDelay` is positive only when `remaining − baseWindow < 1s·expires/target`, which the
+  near-sorted order and the time passing between `Remaining()` calls do not obviously give. To check with `Promote`'s
+  proof (`pileInv`, r18): if it fails, `C` must also say "every piled expiry is at least its first", or (mono) must not
+  be asked of a piled segment.
+  (3) **`lessorTimeMuT_freeze`** (`LessorTimeTie.lean`): `Renew`'s freeze of a record without a monotonic reading (under
+  S3, primary): the record is not `forever` (the primacy conjunct), so the tie's second arm puts the last entry at `m ≥
+  2^62`, which no seal holds (a seal's entry is below `2^62`); the lease is frozen (`lessorTimeMuF`), with no sealed arm.
+  `lessorTimeMuT_peek` is unchanged (it keeps `xvMono v`).
+  (4) **Swap readiness** (plan only; no method edited). After the swap `lessorMu` holds `lessorTimeMuT γl M dc q`;
+  each method's lemma sequence, and what its caller must supply:
+  - **`Grant`** (`ls:286-316`), write lock. Primary (`le.demotec ≠ nil`): `lessorTimeMuT_grant` (`M.lookup id =
+    none`; it makes the history if the id had none) with the refresh's anchor (`leaseAnchor (some a)`), `lessorWg γl id ε` and `epochHalf γl ε` (the apply thread's, via `Grant.spec`'s
+    pre, §2.1), the TTL in `[0, 946080000]` (fix12's cap, `ls:286`), `0 ≤ startNano` (`nanoOf_pred_nonneg`), `hstrip`
+    and `hw` (`Lease.refresh.spec`'s r20/r23 posts at `extend = 0`). Not primary: `lessorTimeMuT_ended` (refutes
+    primacy from `epochEnded`) and `lessorTimeMuT_insert_forever`. Without S3: `lessorTimeMuT_update_noS3`.
+  - **`Renew`** (`ls:441-503`), first section under `RLock` (reads only: the read share), second under the write lock:
+    `lessorTimeMuT_notForever` (case (i)), then `lessorTimeMuT_peek` (monotonic record) or `lessorTimeMuT_freeze`
+    (no-mono record) before the re-check `ls:470`; the peek's sealed arm refuted by the re-check
+    (`xClockPast_lb`, `seal_notExpired_false`); then `lessorTimeMuT_renew` with `hv` from `refreshKeepLater`'s
+    `n.After(v)` (`after_wall_false`), `hlater`, `hm`, the stored TTL's bound (what `xClass` bounds at `Promote`; a
+    recovered lease's TTL needs the same bound, H4's premise) and `hstrip`. Without S3: `_update_noS3`.
+  - **`Revoke`** (`ls:331-370`): `lessorTimeMuT_delete` (the history stays).
+  - **`Demote`** (`ls:577-592`): `lessorTimeMuT_loose`, per lease `lessorTimeMuX_forever`, then `lessorTimeMuX_demote`
+    (to `dc = nil`); `epochEnded γl ε` persisted when it closes `demotec` (`ls:587-590`; §2.1's post, a ledger entry
+    with the methods).
+  - **`Recover`** (`ls:641-650`, `:861-870`): `lessorTimeMuT_ended` from `epochEnded γl ε` (§2.1's pre: the server's
+    `applySnapshot` passes `Demote`'s, a (B) file), then `lessorTimeMuX_forever` per recovered lease (or
+    `_insert_forever`) and `lessorTimeMuX_tight` (not primary).
+  - **`Promote`** (`ls:535-575`), write lock: `lessorTimeMuT_bump` (the apply thread's `epochHalf γl ε`; the new
+    `demotec` `c ≠ nil`), then the first loop per lease: `lessorTimeMuQ_hist`, the refresh's record write
+    (`lessorTimeMuQ_update`), `lessorTimeMuQ_promote` (its reading `a`, `x := promoteEntry (ε+1) a m t`, the floor
+    `hfl` from r18's `promote_floor_first_at`, `hw`/`hwall` from refresh's r20/r23 posts, `lessorWp γl id (ε+1)` from
+    `Promote.spec`'s pre, `mb' := a.mono`); the second loop per piled lease: `lessorTimeMuQ_repromote` (`hmba` from
+    the window's clock bound, `hfl` from `promote_floor_piled_at`, `hv0` from refresh's posts under `C`: see (2)'s open
+    point); then `lessorTimeMuQ_done` and `lessorTimeMuP_finish` with `C` (0) and the first reading's `(τs, ms)`
+    (`epochRec_start` with its `xAnchor`; an empty map records with no reading, r21 (2a)). `lessorTimeMu_startP`
+    (today's path, recording at the first reading) goes. The post exposes `(⌜C⌝ ∗ epochRec …) ∨ ⌜¬ C⌝` (a
+    `Promote.spec` ledger entry with the proof). Needs: the swap itself (`Recover`'s `epochEnded`, (B)).
+  - **`Checkpoint`**, **`Lookup`/`Leases`/`Remaining`**: no record write; the read share only.
+  - **`Expired`'s seal** (item 3 of the design, not built): mints under `RLock` with its reader share (the freeze at
+    `none` refutes a frozen lease), at a `.promote` entry only with the epoch's start (`epochStart` from its share's
+    `epochEsMuW`), as the r26 conjunct asks.
+- r27 (2026-12-09, step 4 session "s4lease, r27"; coordinator-E's brief: r26's open point first, then the mints; (B)
+  not landed, so `NewServer*`, `SnapApplyIsServer`, the `applySnapshot` walk untouched; `ReadingCond`, the Clock files,
+  `EnvFacts`, the `Now` specs, `leaseAnchor_mono_lt`, `Remaining` untouched; `lease-s3tight` (`edf07fad09`) merged in):
+  **the check holds (proved); `renewMint`/`grantMint` done; `Expired`'s seal mint not built: two gaps found, below.**
+  No spec changed, no ledger entry (the new lemmas are in `SortByExpiry.lean` and `LessorTimeTie.lean`, which no spec
+  reaches; `lessorTimeMuT_renew`'s statement gained a premise and a conjunct, used nowhere else yet).
+  (0) **The check: `hv0`'s second half holds.** Fork `e1c6e84`, `ls:567-591`. In the second loop, a piled lease `l`'s
+  delay is `promoteDelay(k, target, rem_l − base)`, `rem_l` read after the sort; its first-loop expiry was `a1 + D +
+  ttl` at a reading `a1 ≤ T0` (the first loop ends before the sort begins at `T0`), the piled one is `t + delay + D +
+  ttl` at the refresh reading `t`. So the piled expiry is at least the first iff `t + delay ≥ a1` (or `delay`
+  saturates). The window's case analysis r18 did for the floor gives exactly this at `T0` in place of the epoch start:
+  case 1 (`nextWindow = base + 1s`, `k > target`) `delay ≥ 1s·k/target − 1s > 0`; case 2 (`nextWindow = base +
+  delay_p`) `delay_l ≥ A_l − delay_p ≥ A_l − A_p + gap_p − 1 ≥ gap_p ≥ T0 − u_p` (near-order `e_b − e_p ≤ T1 − T0`, `T1
+  ≤ τ_b`), and `t ≥ u_p`, so `t + delay_l ≥ T0 ≥ a1`. `pileWin`/`pileInv` are already generic in the start `s` with `1
+  ≤ s ≤ T0`, and `promoteLoopInv` holds at every such `s`, so nothing new about the loop was needed: at `s := T0`,
+  `pileInv_pile`'s delay fact is `delay = MaxInt64 ∨ T0 ≤ t + delay`. Proved (`SortByExpiry.lean`): `pile_delay_first`
+  (to `a1 ≤ T0`), `piled_ge_first` (pure: the two saturated sums, `promote_sat_ge` with `s := a1`, the first sum
+  unsaturated), `ttlDurationZ_ge`, and `lease.promoteLoop_piled_ge_first` (`promoteLoop_floor_piled`'s hypotheses with
+  the first refresh's `a1 ≤ T0`, `m1 = a1 + addDurationSat(D, ttl)` unsaturated, `0 ≤ D`: `m1 ≤ mx`). That is
+  `lessorTimeMuQ_repromote`'s `hv0` second half `v0.2 + s ≤ x.m` once `Promote`'s proof ties `v0.2 + s = m1` (the first
+  refresh's `Lease.refresh.spec` S3 post) and `x.m = mx`. The first conjunct (`xvMono v0`) is `C`'s (no refresh
+  overflowed). No Go bug: `Promote` never moves a piled expiry earlier than its first-loop refresh.
+  (1) **The mints** (`LessorTimeTie.lean`, posts in the `xS3 →` form). `renewMint`: `Renew`'s appended entry (the
+  post of `lessorTimeMuT_renew`) gives `renewTok γl id ε x` and `x.t = ttl ∧ (xS3 → ∀ τ0 ≤ a.τ, τ0 + ttl·10^9/(1+ρ) ≤
+  x.E)` (`promiseUntil`'s body, `promise_le_reach`), from `hnw : xS3 → a.mono + ttl·10^9 ≤ m` (`renewNoWrap` under S3;
+  the keep case keeps a later one). `grantMint`: the same for `grantEntry`, `x.kind = .grant`. `lessorTimeMuT_grantMint`,
+  `lessorTimeMuT_renewMint`: the appends with their mints, the posts of §2.1 (`Renew`'s with `c ≤ ε`).
+  `lessorTimeMuT_renew` now takes the caller's `epochLb γl c` and gives `c ≤ ε` (the share's epoch authority,
+  `monoNatLbOwn_valid`). `τ0 ≤ a.τ` is the caller's (the client's `realTimeLbO τ0` before the refresh's clock read).
+  (2) **`Expired`'s seal mint: not built; two gaps found while writing it.** The minter holds a reader's share
+  (`lessorTimeMuT γl M dc q`, the freeze half at `none`), the lease's record share `xexpFrag γl id qv v` (monotonic, so
+  the tie's third arm: primary, the last entry `y` of the current epoch `ε` at `v.2 + s`), `xClockPast (v.2 + s)` and
+  `¬ leasesNoExpiry` from `Lease.expired`'s true arm, `v.2 + s < 2^62` under S3. Then it opens `lessorTimeInv` and
+  looks up `Sl (id, ε, segIdx h ε)`:
+  (a) **already sealed** (a second `Expired` reader of the same segment, or the same reader twice): the seal is `y`
+  (`sealOk`), but the invariant holds only `Sl`'s authority, not its elements (`[∗map] k ↦ x ∈ Sl, xClockPast x.m ∗
+  ⌜…⌝`), so the reader cannot return `sealed γl id ε n y`, which §2.1's post asks. **Proposed:** the seal map's
+  conjunct keeps the persistent element too (`k ↪[γt.sl]□ x ∗ xClockPast x.m ∗ ⌜…⌝`; the mint persists it and keeps a
+  copy). A spec-reached definition (`lessorTimeInv`): ledger entry first; no existing proof inserts into `Sl`
+  (`NewLessorAlloc`'s map is empty), so the change is the definition and its fingerprints.
+  (b) **a `.promote` last entry of an unstarted epoch** (`Promote` of `ε` ended with `¬ C`, no start recorded): r26's
+  conjunct (`x.kind = .promote → (Es k.2.1).isSome`) forbids the seal, so `Expired` has no seal to give for that
+  segment, and no persistent fact to show why (`Es` lacks `ε`, which only the share's half says, and only while the lock
+  is held). §2.1's post (and r26's "the minter has what it asks") assumed every promoted epoch has its start; that holds
+  only under `C`. The server's argument (§1.1, (S)) needs the seal, so it must refute this case: it has `C` under S3
+  (the named hypothesis "no piled refresh overflowed", r22) and so `epochRec γl ε` for every epoch it promoted, but
+  refuting needs a ghost fact the arm can carry. **Options:** (i) `lessorTimeMuP_finish`'s `¬ C` arm mints a
+  persistent "unstarted" mark for `ε` (a new ghost map, or `Es` at `Option` values), which `epochRec γl ε` contradicts;
+  `Expired`'s post gains the arm `⌜y.kind = .promote⌝ ∗ epochUnrec γl ε`; (ii) `Promote.spec` takes `xS3 → C` from the
+  server (its config and the named hypothesis) so that under S3 every promotion records its start, and `lessorTimeMuX`
+  gains `xS3 → dc ≠ nil → Es0 has ε` (then the seal mint always has the start, and `Promote`'s post loses the `¬ C`
+  arm under S3); (ii) looks smaller (no new ghost; `C`'s discharge moves from the server's floor lemma to `Promote`'s
+  call site). For the coordinator.
+- r28 (2026-12-09, step 4 session "s4lease, r28"; coordinator's decisions on r27 (2): gap (a) the seal elements kept,
+  gap (b) option (ii) refined: under S3 `Promote` always records its epoch's start, proving `C` itself; (B) not landed,
+  so `NewServer*`, `SnapApplyIsServer`, the `applySnapshot` walk untouched; `Promote.spec` unchanged): **items 1-4
+  done; one spec-reached definition changed (ledger 2026-12-09 r28 gap (a)).**
+  (0) **The decision, recorded.** (a) `lessorTimeInv`'s seal map keeps each seal's persistent element. (b) `Promote.spec`
+  will take (with the swap, not now) the server-provable premises: `xClass`'s parts, the rate `rr ≥ 995` (the server's
+  `rr = 1000`) and `receiptBound ≤ 2^48`; `C`'s overflow part ("no refresh overflowed its monotonic sum") is then
+  derived inside `Promote` from S3 (`mono < 2^60`, `readingCond_eq`), `64·|M| < receiptBound ≤ 2^48` (`Hk64`, r24: `|M| <
+  2^42`), `rr ≥ 995`, `D ≤ promoteDMax`, the TTLs `≤ maxLeaseTTLZ` and `promoteDelay`'s exact post; so under S3 `C`
+  holds and the start is always recorded, and `lessorTimeMuX` says so.
+  (1) **Gap (a)** (ledger 2026-12-09 r28 gap (a)): `lessorTimeInv`'s `[∗map] k ↦ x ∈ Sl, k ↪[γt.sl]□ x ∗ xClockPast x.m
+  ∗ ⌜…⌝`. Every opener passes the map through; the two readers of an element (`xhist_append_coreR`'s seal refutation,
+  `lessorTimeMuT_peek`/`_freeze`) skip the new first component. `NewLessorAlloc`'s map is empty (unchanged proof).
+  (2) **The arithmetic** (`PromoteFloor.lean`, pure): `target_ge_746` (`rr ≥ 995 → 746 ≤ 3·rr/4`),
+  `promote_no_overflow_first` (`mono − s + addDurationSat(D, ttl) < 2^63`) and `promote_no_overflow_piled` (`mono − s +
+  addDurationSat(addDurationSat(promoteDelay(e, tgt, g), D), ttl) < 2^63` for `mono < 2^60`, `0 ≤ s`, `0 ≤ e < 2^42`,
+  `tgt ≥ 746`, `−g < 2^60` (the piled gap: `pile_gap`'s `s − τ_l ≤ g` with `τ_l < 2^60`), `D`, `ttl` in class). **The
+  numbers:** worst case at target 746 `2·(2^60 − 1) + ⌊10^9·(2^42 − 1)/746⌋ + 7·10^16 + 946080000·10^9 =
+  9217427715786080008 < 2^63 = 9223372036854775808`, margin `5944321068695800` ns (about 69 days); at 750 (the
+  server's) `9185985024017693950`, margin `37387012837081858` ns (1.18 years). `promoteDelay` never saturates (`e/tgt
+  ≤ 5895504706 < 9223372036`); its `+1` from truncation is absorbed. So `rr ≥ 995` suffices.
+  (3) **The started conjunct** (`LessorTimeTie.lean`, no spec reaches it): `epochStartedIf γt ε R := ⌜¬ R⌝ ∨ ∃ S, ε
+  ↪[γt.es]□ S` (persistent), the fifth component of `epochEsMuW γt q ε P R` (new parameter `R`); `lessorTimeMuX`/`F`
+  hold it at `R := xS3 ∧ dc ≠ nil`. Kept: every writer at a fixed `dc` passes `epochEsMuW` through (`_mono` keeps `R`);
+  `_demote` weakens to `dc = nil` (`epochEsMuW_weakR`); `_bump` drops it (into `epochEsMuP`); `lessorTimeMuP_finish`
+  gains `hSC : xS3 → C` and establishes it: under `C` from the start's new element, under `¬ C` because `¬ xS3`.
+  `epochEsMuW_started` reads it off.
+  (4) **`Expired`'s seal mint, `lessorTimeMuT_seal`** (`LessorTimeTie.lean`): from `lessorRdInv`, a reader's share
+  `lessorTimeMuT γl M dc q`, the record share `xexpFrag γl id qv v` (`xvMono v`, `xS3`), `epochLb γl c`, `startNano ↦□
+  s0`, `xClockPast (v.2 + s0)`, `¬ leasesNoExpiry` and `v.2 + s0 < 2^62` (`Lease.expired`'s true arm): gives back both
+  shares and `∃ ε x h, ⌜c ≤ ε⌝ ∗ sealed γl id ε (segIdx h ε) x ∗ xhistLb γl id h ∗ ⌜lastInEpoch h ε = some x ∧ x.m =
+  v.2 + s0⌝ ∗ ∃ τs ms D, epochRec γl ε τs ms D`. The tie's third arm makes the lessor primary and the last entry `y` of
+  `ε`; `epochStartedIf` gives the start (so the r26 conjunct holds for a `.promote` `y`); already sealed, the seal is
+  `y` and its element comes from the invariant (gap (a)); else the seal is minted (`ghost_map_insert_persist`,
+  `sealOk_insert_self`, `seal_insert_other`; the freeze at `none` from the reader's share). **Left for §2.1's post:**
+  the post gives `epochRec` (the start recorded), not `epochStart` (with the start reading's `xAnchor`): the start of an
+  epoch promoted over an empty map has no reading (r21 (2a)), so the conjunct can only carry the element; the
+  promoted-segment arm of §2.1 (`firstInEpoch` a `.promote` entry) needs the anchor, which either the conjunct carries
+  for a non-empty `Promote` (the caller of `lessorTimeMuP_finish` has the reading) or the post weakens to `epochRec`;
+  also `firstInEpoch`/payload facts are not yet in the post (the history's `xhistOk` has them; a later lemma).
+- r29 (2026-12-09, step 4 session "s4lease, r29"; coordinator's brief: merge `lease-srvghost`, §2.1's seal post with
+  `epochStart` for a non-empty `Promote`, the server ghost's lessor hypotheses; (B) not landed, so `NewServer*`,
+  `SnapApplyIsServer`, the `applySnapshot` walk untouched; `Promote.spec` unchanged): **items 1-3 done; three
+  spec-reached definitions changed (ledger 2026-12-09 r29).**
+  (0) **The merge.** `origin/lease-srvghost/2026-12-09` (`LeaseTimeGhost.lean`, note r28-srv) merged clean; STATUS's
+  line back to ten entries (r20's moved to `status-history.md`).
+  (1) **The start's reading per `.promote` entry** (`xStartA`, in `xhistOk`): a `.promote` entry of an epoch whose start
+  `Es` records has that start at a reading of this boot (`xAnchor a`, `a`'s values the start's), or the start is not
+  recorded yet. `Promote` appends its `.promote` entries before it records the start, with the start's reading in
+  hand: `lessorTimeMuP_finish` now takes the first reading's `xAnchor a` (`ha`: its values the start's) and gives
+  `epochStart` (was `epochRec`); `xhists_startP` takes `startAnch S` and anchors every `.promote` entry of the epoch.
+  Over an empty map `Promote` appends nothing: `lessorTimeMuQ_finish0` (from `lessorTimeMuQ` with no lease done, `M`
+  empty) records the start with no reading, every history having no entry of the epoch (`xhists_start`); after any
+  record, a `.promote` append of the epoch is refused (`xhist_append_core(R)`'s new premise `x.kind = .promote →
+  Es0.lookup x.ep = none`, which `Promote`'s appends meet: no start yet). So **an epoch promoted over an empty map has
+  no `.promote` entry**, and a `.promote` entry's epoch, once recorded, is anchored.
+  (2) **No epoch starts with a `.renew`** (`epochFirstOk`, in `xhistOk`'s pure part): `xhist_append_core(R)`'s premise
+  `x.kind = .renew → ∃ y ∈ h1, y.ep = x.ep` (`Renew`'s, from its freeze, `hfz`). Hence a segment's first entry is a
+  `.grant` or the epoch's first, a `.promote` (`segFirst_kind`, from `lastSeg_head`).
+  (3) **`lessorTimeMuT_seal`'s post** gains `∃ τs ms D x0, epochRec γl ε τs ms D ∗ ⌜segFirst h ε = some x0 ∧ (x0.kind
+  = .grant ∨ (x0.kind = .promote ∧ firstInEpoch h ε = some x0)) ∧ (promotedIn h ε → floorOk τs D x)⌝` (pure, from
+  `xhistOk`; `seal_facts`). **`lessorTimeMuT_sealP`** (one later credit `£ 1`, section `sealPost` at `HasLC.hasLC`):
+  §2.1's post with the payloads: the segment's first entry `x0` is a `.promote` (the epoch's first) with `□ lessorWp γl
+  id ε`, `epochStart γl ε τs ms D` and `floorOk τs D x`, or a `.grant` with `□ lessorWg γl id ε`. The payload and the
+  anchor are under the invariant's `▷`, hence the credit (`xhist_entry_read`: an entry of a lower bound, its payload,
+  and for a `.promote` entry of a recorded epoch its `epochStart`). The arm is the **sealed segment's** first entry,
+  not `firstInEpoch` as §2.1 wrote: they differ only for a re-grant of the id in the epoch, where the segment is what
+  the seal and the floor are about.
+  (4) **`renewTok` names its segment** (`renewTok γl id ε n x`: `x ∈ segAt h ε n`; `segAt`, new: the entries of `ε`
+  with `n` grants up to them; `segAt_cur`: the current one is `segIn`; `segAt_mem_prefix`: an entry stays in its
+  segment). `grantMint`/`renewMint` give the segment of the append (`segIdx (h ++ [x]) ε`). **`sealOk` keeps the
+  seal's bound over its segment** (`∀ z ∈ segAt h ε n, z.E ≤ x.E`), old segments too: minted from `epochMonoS` at the
+  started epoch (`seal_facts`), kept by every append (an append to a sealed segment is refuted already; a grant starts
+  segment `segIdx + 1`, above every seal). **`renewTok_le_seal`**: `lessorRdInv ∗ sealed γl id ε n xs ∗ renewTok γl id
+  ε n x ⊢ |={E}=> ⌜x.E ≤ xs.E⌝` (`lessorTimeN ⊆ E`). That is `closeOkK_of_seal`'s `hseg` at the sealed segment.
+  (5) **The server ghost's other hypotheses** (`LeaseTimeGhost.lean`, no users): `promiseOkK`'s token arm takes the
+  segment (`∃ γl n x`), `promiseOkK_renew` takes `n`; `closeOkK_of_seal` takes the seal's segment `n`, `hseg` over
+  segment `n` only, and **`hinc`** (no refresh token of the epoch in another segment, `n' ≠ n` → `False`). `hinc` is
+  not the lessor's: two segments of one epoch mean the id was granted in the epoch after being live at its start or
+  granted in it before, which only the server's grant-once fact refutes (r28-srv (6); the grant stamps `gs` already
+  assume it). `hgr` (the grant promise at most the seal): the lessor's part is `renewTok_le_seal` at the segment's
+  `.grant` token (`grantMint`: `promiseUntil τ0 t ≤ g.E` for every send time before the reading), the server's is
+  tying its stamp `τ0` and `ttlK` to that token (grant-once again for the segment). **The older-epoch disjunction:**
+  the lessor gives (`lessorTimeMuT_sealP`) either a promoted segment (`□ Wp`, `epochStart γl ε τs ms D`, `floorOk τs D
+  xs`) or a granted one (`□ Wg`): the first arm's `promoRecK Γ cε τs γl'` is the server's record made at `Promote`'s
+  first reading (the start's: `epochStart`'s anchor), with `D = Γ.D`; the second is `hno`'s `Wg` against the older
+  promise's witness. Both are the server's to wire (step 4, with `promoTok`).
+- r30 (2026-12-09, step 4 session "s4lease, the swap", after (B) landed on `lean` as `ace9b41a06`): **step 1, the
+  merge of (B), not finished; the swap not started.** On `lease-s4lease-swap-wip/2026-12-09` (`d41ca5b39b`, unbuilt;
+  `lease-s4lease/2026-12-08` untouched). (B) threads the KV channel `Ch` (`srvApi.srvChan γA ρ.lw`) through the
+  applier's contracts, gives `srvEnvOk` the raft names and late slot (`stq` ⅛, `NxT := srvNxT`), `srvBeOwn` the link
+  halves (`lendHalf lw`, `unbumpWit lw`), and moves `hook_pre` into each arm with the verdict `X` and the identity fact
+  `hid` (`hookClose_srv`). Our stage-B server text (the lease fields of `AEnv`, `srvLpCtx`, `srvGoResLp`, the claim
+  lend, the claim and skipped-revocation arms) is combined with it: all 149 hunks resolved (`ac2c6d55b0`), the server
+  `Link` builds; our new arms take (B)'s `Ch` as its neighbouring arms do, the `LeasePrimary` arm closes its KV contract at
+  the log kept (`csContractK_to_A`, `closeOk_keep`), and the skipped revocation's hook is at `kvOutLT` with the model kept
+  (`hidK`, `hook_pre_nonx`: no target witness, no commit). `etcdstart`, the full build and the gates not yet run. Nothing of the lessor's specs changed; the swap's plan is still r26 (4) with
+  r28 (0)'s `Promote` premises (`xClass`, `rr ≥ 995`, `receiptBound ≤ 2^48`), r29's `Promote` items and `Expired`'s
+  `£ 1`; Q3 (`Demote`'s `epochEnded`, `Recover`'s pre from `applySnapshot`) is now unblocked by (B) on `lean`. Exact
+  state and next steps: handoff "r30 (the swap)".
+  **Step 1 finished (third r30 session):** the (B) merge `d41ca5b39b` had one parent (lean's `3cacfd5ce8` not
+  recorded as merged), so an `-s ours` merge of `3cacfd5ce8` records it (its content was already resolved), then lean
+  `7d248a11dd` (rq-ttl2's `KVTableTTL`) merged cleanly. One fix: `NewServer`/`NewServerR`'s use of `NewUberApplier`'s late
+  wand gains the channel argument `%(srvApi.srvChan γA ρ.lw)`. Full VM build green (75475 jobs), gates ok, tcb's 71
+  CHANGED axioms unchanged as a set, no top-level move; `lease-s4lease/2026-12-08` fast-forwarded to `5bef2c1b73`.
+  The swap itself is not started.
+- r31 (2026-12-09, step 4 session "s4lease, the swap", on `lease-s4lease-swap2-wip/2026-12-09` off `lease-s4lease`
+  `c396f44065`): **the swap started: `lessorExtra` holds `lessorTimeMuT`; `NewLessor` and `Revoke` on it; `Grant`,
+  `Renew`, `Demote`, `Recover`, `Promote` not yet, so the WIP branch does not build in full** (`lease-s4lease` not
+  fast-forwarded). No spec changed, no ledger entry (no spec-reached definition changed except `lessorExtra`'s share,
+  whose ledger entries come with the methods' spec changes), no axiom, no `sorry`.
+  (1) **The defs move** (`ab95f43f45`): `xS3` (from `LeaseRealTime`), `xvMono`, `xvForever`, `xTie`, `xTieAt`, `xWall`,
+  `xWallOn`, `xWallOk`, `primTie`, `xTtlAt`, `xTtlTie`, `epochStartedIf`, `epochEsMuW`, `lessorTimeMuX`, `lessorTimeMuT`
+  (from `LessorTimeTie`) into `InvLessor.lean` (sections `tieDefs`/`tieIris`, after `lessorRdInv`; `InvLessor` imports
+  `GooseLang.Ext.Clock.EnvAssumption`); `xhistMu_mono`, `xhists_mono` (from `LessorTimeAppend`), `epochEsMuW_fractional`,
+  `xTtlTie_agree`, `primTie_fractional`, `lessorTimeMuX_fractional`, `lessorTimeMuT_fractional` (from `LessorTimeTie`)
+  into `LessorMuFrac.lean`, before `lessorExtra_fractional`, which now uses `lessorTimeMuT_fractional`. Names and
+  statements unchanged. Builds through `LessorTimeTie`.
+  (2) **`NewLessor`** (`e01275a130`): `leaseMeta0`'s expiry is the zero `Time` (what `initAndRecover` writes; its two
+  constructors already wrote it; no spec reaches `leaseMeta0`); `xe_record_allT` (records at `forever` and the TTL map
+  `xTtlTie`), `lessorTimeMuT_alloc` (epoch 0, not primary: `primTie` from `0 ↪[ee]□`, no history, the freeze's half,
+  no start) at the end of `LessorTimeTie.lean`; `newLessor_alloc_at`/`newLessor_alloc` take `startNano ↦□ s`, which
+  `newLessor`'s proof reads from `time`'s `isInit` (no clock instance needed). **`Revoke`**: `lessorTimeMuT_delete`.
+  `newLessor`, `lessor__Revoke` build.
+  (3) **Left, in order** (r26 (4)'s per-method list, r28 (0), r29): `Grant` (keep the `wp_start` disjunct `epochEnded ∨
+  □ Wg`; the `wp_join` of `forever`/`refresh(0)` must carry the arm's facts: not primary, `xv e = xvForever`
+  (`lessorTimeMuT_insert_forever`), or primary with `oa = some a` and refresh's posts at `d = 0`, `r = 0`, TTL
+  `grantTTL mt ttl` (then `lessorTimeMuT_grant` with `m := if xvMono w then w.2 + a.s else 2^62`, `hw`/`hstrip` from
+  refresh's 5th/6th posts via `xS3_iff`, the TTL in `[0, 946080000]` from `grantTTL_ge` and the length check;
+  `epochEnded` refuted by `lessorTimeMuT_ended`); without S3 `lessorTimeMuT_update_noS3`); `Renew` (spec unchanged:
+  `lessorTimeMuT_notForever`, `_peek`/`_freeze`, `_renew` at `c := 0`); `Demote` (`lessorTimeMuT_loose`, per lease
+  `lessorTimeMuX_forever`, `lessorTimeMuX_demote`; spec gains `epochHalfO`/`epochEnded`, §2.1, ledger first); `Recover`
+  (needs a `lessorTimeMuT_recover`: `xe_unrecord_all`, `xe_record_allT`, the histories' `xTieAt` re-established at the
+  new records, `dc = nil` from `lessorTimeMuT_ended`; spec gains `epochHalf γl ε ∗ epochEnded γl ε`, ledger first;
+  callers `applySnapshot`, `runner.restore`, `client/foreign`); `Promote` (premises `xClass`, `rr ≥ 995`, `receiptBound
+  ≤ 2^48`, ledger first; `C` from the r28 lemmas; `lessorTimeMuP_finish` with the first reading's `xAnchor`;
+  `lessorTimeMuQ_finish0` for an empty map); then the old `lessorTimeMu*` lemmas and `lessorTimeMu_startP` go;
+  `Expired`'s seal post with `£ 1` (`lessorTimeMuT_sealP`, a spec change). Then the server callers, the full build, the
+  gates, tcb.
+- r32 (2026-12-09, step 4 session "s4lease, the swap", cont., on `lease-s4lease-swap2-wip/2026-12-09`): **`Grant`, `Demote`
+  on `lessorTimeMuT`; `lessorTimeMuT_recover` proved; `Renew` blocked; the WIP branch still does not build in full**
+  (`Renew`, `Recover`, `Promote`, and whatever else unfolds `lessorExtra` with the old share, fail at the old lemmas).
+  (1) **`lessorMtTie`** (`InvLessor`, in `lessorExtra` grouped with `lessorStopRecv lp`): `demotec` is nil, or
+  `minLeaseTTL ↦□ mt` with `0 ≤ mt ≤ 946080000`. A primary `Grant` needs it: its refresh adds `grantTTL mt ttl`, and
+  `lessorTimeMuT_grant` needs that TTL in the cap. The request is checked against the cap; `mt` was bounded nowhere.
+  `Promote` must establish it when it sets `demotec` (its `xClass` premise has `mt` in the cap). `NewLessor` and
+  `Demote` use `lessorMtTie_nil`. Ledger 2026-12-09 r32.
+  (2) **`Grant`** (spec unchanged): the `isPrimary` join carries each arm's facts. Not primary: `oa = none`, `e` zero,
+  then `lessorTimeMuT_insert_forever`. Primary: refresh posts 5/6 at `d = 0`, then `lessorTimeMuT_grant`; its
+  `epochEnded` arm is refuted by `lessorTimeMuT_ended`; `startNano ≥ 0` comes from `time.isPkgInit_startNano`.
+  (3) **`Demote`** (spec changed, ledger first): the loop uses `leaseMetaF` with the done-keys fact and
+  `lessorTimeMuX … (fun _ => True)` (`lessorTimeMuX_forever`, `_widen`). At the end, `leaseMetaF_forever`, `bigSepM_sep`,
+  then `lessorTimeMuX_demote`. The post's `epochEnded` comes from `lessorTimeMuT_nil_ended`. Its caller
+  `lessorOk_of_lessorInv` passes `none`.
+  (4) **`Renew` blocked**, a design point. `lessorTimeMuT_renew` asks for:
+  - the added TTL `if 0 < r then r else t` in `[0, 946080000]`. Under S3 and while primary the epoch is started, so
+    the wall bound must be kept;
+  - `refreshKeepLater`'s S3 posts (`hw`, `hstrip`, and `hlater` when `n` has no reading). Its spec has only the
+    `ext'` equation.
+
+  The second needs a spec change to `refreshKeepLater` (its proof as `refresh`'s). The first needs an invariant
+  "while primary, every live lease's added TTL is in the cap". Where to keep it is open:
+  - in `lessorTimeMuX` over `T`, with H4's `remainingTTL = 0` (§2.1's `Checkpoint` premise);
+  - or `leaseMeta` keeping `remainingTTL`'s bound.
+
+  `Promote` would establish it from `xClass`'s per-lease part. `Grant` keeps it with `lessorMtTie`. `Recover` is
+  not primary.
+- r33 (2026-12-09, step 4 session "s4lease, the swap", cont., on `lease-s4lease-swap2-wip/2026-12-09`): **r32 (4) decided
+  (coordinator): the TTL bound "while primary, every live lease's TTL in `[0, 946080000]`" goes in the time tie, over
+  `lessorTimeMuX`'s `T` (not in `leaseMeta`); `Promote` establishes it from `xClass`'s per-lease part, `Grant` keeps it
+  (`lessorMtTie`), `Renew` reads it, `Recover`/`Demote` are not primary; `remainingTTL = 0` is H4's (the `Checkpoint`
+  premise, §2.1).** Done: (1) **`Lease.refreshKeepLater.spec`** gains `refresh`'s S3 posts at `extend = 0` over the new
+  reading's time `n` (the sum exact; in the cap, monotonic; not `forever`; the wall strip), ledger 2026-12-09 r33;
+  proved as `refresh`'s (the read now at `startNano`'s reading's bound); `startNano_lt_reading`, `addDurationSatZ_range`,
+  `sint_W64_range`, `refresh_nowrap` moved to the defs module `RefreshArith.lean` (names, statements unchanged).
+  (2) `lessorTimeMuF_unfreeze` (the freeze lifted with no append: `Renew`'s re-check finding the lease expired under
+  the lock) and `after_mono_lt` (`Renew`'s `hlater`), `LessorTimeTie.lean`. Built: `Lease__refresh`,
+  `Lease__refreshKeepLater`, `LessorTimeTie`.
+  (3) **Not done, `Renew`'s two prerequisites, found too large for this session:**
+  - (a) the tie's conjunct `⌜dc ≠ chan.nil → ∀ id t, T.lookup id = some t → 0 ≤ t ∧ t ≤ 946080000⌝` in `lessorTimeMuX`
+    and `lessorTimeMuF` (a spec-reached definition: ledger first). Cheapest form: a second component of the existing
+    pure conjunct `HPF` (patterns `%HPF` still bind; the uses `HPF hS hdc …`, 18 in `LessorTimeTie`, 2 in
+    `LessorMuFrac`, become `HPF.1 …`). Lemmas that change `T` or `dc` need it: `lessorTimeMuT_insert_forever` (`dc` nil
+    in `Grant`'s non-primary arm, else a premise), `lessorTimeMuT_grant` (a premise `sint.Z tw` in the cap: `tt =
+    grantTTL mt ttl` and `lessorMtTie`), `lessorTimeMuT_bump` (`Promote`, from `xClass` with H4's `Rm = 0`),
+    `_demote`/`_recover`/`_alloc` (to or at `dc = nil`: vacuous), `_delete` (a submap). A reader
+    `lessorTimeMuT_ttl : dc ≠ nil → M.lookup id = some l → lessorTimeMuT ∗ ttl ↦□ tw ⊢ … ∗ ⌜0 ≤ tw ≤ 946080000⌝`
+    (through `xTtlTie_lookup`).
+  - (b) H4: `leaseMeta`'s three variants (`InvLessor.lean:2023`, `:2034`, `:2045`) hold `remainingTTL ↦{q} W64 0` in
+    place of `∃ r`; `lessor.Checkpoint.spec` pre `+= ⌜rem = 0⌝`; `NewLessor`/`Recover`/`initAndRecover` take `∀ x ∈
+    recs, x.2.2 = W64 0` (the bucket's records, §1.3's lease-bucket invariant), their server callers the same premise
+    until the bucket's image carries it (ledger first, listed; about 56 `⟨%r, Hrem⟩`-style sites in the lease package).
+  - (c) `Renew`'s proof then, at the write lock with `some l'`: open `leaseMeta` before the re-check (`e`, `Hxe`,
+    `Hexp`); `by_cases xS3`. Without: as now, `lessorTimeMuT_update_noS3` for the old `lessorTimeMu_update`. With, no
+    monotonic reading: no freeze; `refreshKeepLater`'s P2 (H4 gives `tt = t`, (a) its bound) makes `n` monotonic, the
+    record's wall is past the window (a reader to add: under S3 while primary a no-mono record has `xWall`, from
+    `epochStartedIf`, `HW0`, `HPF`; as in `lessorTimeMuT_renew`'s proof), so `after_wall_false`: the record is
+    unchanged. With a monotonic reading: `lessorTimeMuT_peek`; the re-check `hRem γl l' (some (DFrac.own ½, e)) none r1`
+    with `r1` from `xClockPast_lb` (sealed arm, its `▷` stripped with a credit) or `Hmin0` (frozen arm); not expired:
+    `remainingLb_pos`, `seal_notExpired_false` refute the sealed arm; expired: `lessorTimeMuF_unfreeze`. After the
+    refresh, `lessorTimeMuT_renew` with `m := if xvMono w then w.2 + a.s else 2^62`, `hw` from P2/P3 or
+    `lessorTimeMuT_notForever`, `hlater` from `after_mono_lt`, `hstrip` vacuous (`w` monotonic), `c := 0`
+    (`epochLb γl 0`: a lemma from `monoNatLbOwn` at 0 to add).
+- r34 (2026-12-09, step 4 session "s4lease, the swap", cont., on `lease-s4lease-swap2-wip/2026-12-09`): **r33 (3)(a) done:
+  the tie's TTL cap** (ledger 2026-12-09 r34, first entry). (1) `xTtlCap dc M T` (`InvLessor`): `xS3 → dc ≠ nil → ∀ id t,
+  (M id).isSome → T id = some t → 0 ≤ t ≤ 946080000`, the second component of the pure conjunct `HPF` of
+  `lessorTimeMuX`, `lessorTimeMuF`, `lessorTimeMuP`, `lessorTimeMuQ` (`HPF.1` at the old uses). Under S3 (as the
+  primacy conjunct; what `Renew` reads) and over live leases only (`T` may keep a revoked lease's TTL). Two choices
+  beyond r33's suggestion, both looser: the `xS3 →` guard and the `(M id).isSome` guard.
+  (2) `LessorTimeTie.lean`: `xTtlCap_nil`/`_delete`/`_insert`/`_at`; `xTtlsCapped M` (persistent: each live lease's
+  `l.ttl ↦□ tw` with `xS3 → tw` in the cap) and `xTtlTie_cap`; readers `lessorTimeMuT_ttl`, `lessorTimeMuF_ttl`.
+  `lessorTimeMuT_grant`/`_grantMint` take `htw : xS3 → 0 ≤ tw ≤ 946080000` (`Grant` passes its `ht0`, `ht1`);
+  `lessorTimeMuT_bump` takes `xTtlsCapped M` (what `Promote` must build from `xClass`'s per-lease part; unused
+  yet); `_insert_forever` (dc nil), `_demote`, `_recover`, `_alloc` (nil: `xTtlCap_nil`), `_delete` (a submap).
+  (3) **H4 investigated, its chain written (ledger 2026-12-09 r34, second entry), NOT applied.** Dischargeable
+  everywhere, no `Link` hypothesis, no top-level premise: `Checkpoint`'s `rem = 0` goes up `isApplyLessor`'s
+  `Checkpoint` clause (`apply/Contracts.lean`, `LessorDerive`), `applierV3backend.LeaseCheckpoint`'s premise and
+  `apply.reqFacts`'s `LeaseCheckpoint` case (`apply/Chain.lean`), which nothing produces: every dispatcher refutes
+  the arm (`rqOk … .leaseCheckpoint = False`). The recovered records' `rem = 0` is already in
+  `imageLeasesAt_recs`/`imageLeasesOn_recs` (server); mvccfull's `leaseRecsOk` gains it. No `client/foreign`
+  caller exists. Size: `leaseMeta*` are destructured in about 20 lease files (`⟨%r, Hrem⟩`, `iexists _; iexact
+  Hrem`: `Checkpoint`, `Promote`, `Renew`, `Grant`, `NewLessorGhost`, `LessorRecoverLemmas`, `LessorMuFrac`,
+  `SortByExpiry`, `initAndRecover`); with `↦ W64 0` (no `∃`) these become `Hrem` / `iexact Hrem`.
+- r35 (2026-12-09, step 4 session "s4lease, the swap", cont., on `lease-s4lease-swap2-wip/2026-12-09`): **H4 applied** (ledger 2026-12-09 r34 H4 and its r35 note, `23619c13fb`). (1) `leaseMeta0`/`leaseMeta`/`leaseMetaAt` hold `remainingTTL ↦{q} W64 0`. (2) `Checkpoint.spec`'s pre ends in `⌜rem = W64 0⌝`; `isApplyLessor`'s clause the same, `LessorDerive` passes it; `applierV3backend.LeaseCheckpoint.spec` and `apply.reqFacts`'s case put `∀ cm ∈ cms, cm.remainingTTL = W64 0` in the conjunct with `cms.length ≤ 1` (no pattern moved). (3) The recovered records' `x.2.2 = W64 0` is the last premise of `Recover.spec`, `NewLessor.spec`/`specAt`, `newLessor.spec`/`specAt` (not `initAndRecover.spec`: its post's `recLease` keeps the record's value; `recover_one`, `recover_all`, `closers_recover`, `recover_locks`, `recover_locks_all`, `newLessor_alloc(_at)` take it). Callers: `applySnapshot_walk` gains `hrem` (`applySnapshot` passes `imageLeasesAtT_recs`'s, `(by simp)` at `[]`), `NewServer` (`[]`), `NewServerR` (`imageLeasesAtT_recs`), mvccfull `runner.open`/`runner.restore` (`leaseRecsOk`'s third conjunct now `3600 ≤ … ∧ x.2.2 = W64 0`; `leaseRecsOk_grant` gives it). (4) Lease-internal: `leaseMetaE` at `W64 0`; `leaseMetaF` keeps its `r` parameter, `leaseMetaF_init` gives `⌜∀ id, Rm id = W64 0⌝` (patterns `⟨%Rm, %Tw, %HRm, Hmeta⟩` in `Promote`, `Demote`), `leaseMetaF_drop`/`_E`/`leaseMetaF_forever` take `r = W64 0`. `Promote`'s piled refresh and `Renew`'s refresh pass `W64 0`. (5) `Renew`'s two other swap breaks fixed (`Hstr` is the pair `lessorStopRecv ∗ lessorMtTie`; `_root_.decide_true`): it now stops only at line 411, the refresh's `lessorTimeMu_update`, i.e. r33 (3)(c) proper, not started. Built (VM, `tmp/s37-b*.log`): `InvLessor`, `LessorMuFrac`, `SortByExpiry`, `Demote`, `Grant`, `Checkpoint`, `Expired`, `Leases`, `findExpiredLeases`, `LessorRecoverLemmas`, `NewLessorGhost`, `NewLessorAlloc`, `newLessor`, `NewLessor`, `initAndRecover`, apply's `Chain`, `LessorDerive`, `LeaseCheckpoint`, `SnapApplyWalk`, `applySnapshot`, `NewServer`, `NewServerR`, mvccfull `LeaseRecLemmas`, `runner__open`/`restore`/`apply`. Still failing, as before H4: `Promote` (line 114, old `lessorTimeMu`), `Recover` (line 142, `lessorTimeMu_recover`), `revokeExpiredLeases` (line 58, `Hstr` pair), `Renew` (line 411).
+- r36/r37 (2026-12-09, two parallel sessions on the swap): `Renew` on the time share (`lessorTimeMuT_peek`/`_wall`/
+  `_renew`, `lessorTimeMuF_unfreeze`; no spec change; branch `lease-s4lease-swap2-wip/2026-12-09` `cc63e6dc6d`) and,
+  on `lease-s4lease-swapB-wip/2026-12-09` (`48ae9cde18`), `revokeExpiredLeases` on the pair, `Recover` taking the ended
+  epoch (`epochHalf ∗ epochEnded`, `lessorTimeMuT_ended`, `lessorTimeMuT_recover`), `lessorOk`'s `Demote` and
+  `EtcdServer.leaseDemote` lending the epoch half (`lessorEpochO`; ledger 2026-12-09 r36). r37 found the TTL
+  invariant's form (`mt ≤ tw ∧ (tw ≤ MaxLeaseTTL ∨ tw = mt)`, the one a non-primary `Grant` keeps) and that the
+  records' cap premise reaches the server's `Link` (handoff "r37-RecPro").
+- r38 (2026-12-09, the swap, cont., on `lease-s4lease-swap2-wip/2026-12-09`): **swapB merged in; the TTL invariant**
+  (ledger 2026-12-09 r38). `lessorExtra`'s read-only part is the triple `lessorStopRecv ∗ lessorMtTie ∗ lessorTtls lp M`,
+  `lessorTtls` every live lease's `ttl ↦□ tw` in `ttlInv mt tw` against `minLeaseTTL ↦□ mt`; kept by `Grant`
+  (`ttlInv_raise`, `lessorTtls_insert`), `Revoke` (`_delete`), `Recover`/`newLessor` (`lessorTtls_rec`, from
+  `closers_recover`'s new `ttl` list and the new premise `∀ x ∈ recs, sint.Z x.2.1 ≤ 946080000`); `lessorTtls_capped`
+  gives `Promote` its `xTtlsCapped` from `0 ≤ mt ≤ MaxLeaseTTL`. mvccfull discharges the premise (`leaseRecsOk` gains
+  the cap; `lessorW` holds `minLeaseTTL ↦□ 1`). **The server's two record sites (`applySnapshot`'s walk, `NewServerR`)
+  are not discharged:** the image's TTLs are bounded only by 03's 6(c); an interim `Link` hypothesis would reach the
+  top-level results (every `Results`/dist theorem uses `wp_applySnapshot`/`wp_NewServerR`), the brief's STOP. `Promote`
+  not started. Handoff "r38".
+- r48 (2026-12-09, the swap, cont., on `lease-s4lease-swap2-wip/2026-12-09`): **r47's snapshot gap (6(c)'s claim order) closed.** InvRequest: `claimAfter_ge` (`uint.Z c ≤ uint.Z (claimAfter c₀ c L)` when `uint.Z c + |L| < 2^64`: a step adds 0 or 1, `claimStep_cases`) and `kvClaim_mono_prefix` (`A <+: A'`, `|A'| < 2^64` → `uint.Z (kvClaim A) ≤ uint.Z (kvClaim A')`: `kvClaim (A ++ B) = claimAfter c0 (kvClaim A) B`, no wrap by `kvClaim_le_length`). The relation between the applied `A` and the image's `A'` was already in the walk (`hAA' : A <+: A'`, `hiA`: the index is `ai0 + |A'|`, so `|A'| < 2^64`); what it lacked was `cw`'s value: `applySnapshot`'s proof lends the walk `srvRestRpM`'s `claimHalf E (srvClaimM γr A)`, so the walk now takes `hcwA : cw = srvClaimM γr A` (its callers pass `rfl`; a proof-internal theorem, no spec, `Link` or top-level change). `hcw` at `SnapApplyWalk:806` is proved. Left: `:801` (6(c)'s records' TTL cap, was `:799`) with its cascade `:827`, `NewServerR:1009` (+ `:1031`, `:1034`), `Promote:887`. The two `rfl`s in `EtcdServer__applySnapshot` are not compiled yet (the walk does not build past `:801`). No new `sorry`, no axiom. Handoff "r48".
+- r47 (2026-12-09, the swap, cont., on `lease-s4lease-swap2-wip/2026-12-09`): **the lessor's epoch after a promotion is the claim, exactly.** Ledger 2026-12-09 r47. (1) **The tie, as a claim parameter of `E.LE`** (the smaller of r46's two options: naming `γcl` in `srvLessorEpoch` would need a share of the claim ghost, whose apply-thread half every claim user holds whole): `AEnv.LE : w64 → IProp`, `claimHalf E c` holds `E.LE c`, `srvLessorEpoch s γl c` adds `⌜ε ≤ uint.nat c⌝` (`srvLessorEpoch_intro` takes it; `NewServer`/`NewServerR` at epoch 0). `leLend` is per claim and gives back at the same epoch (its one user, the grant, did), so `grantPre`/`grantPost` and the four `LeaseGrant` specs take the claim `cl` (dispatch passes its own). (2) **`ApplyLeasePrimary`** at claim `c` with `ε ≤ uint.nat c` promotes at `n = uint.nat (c+1) = uint.nat c + 1 > ε` (`leasePromote.spec`: `⌜ε < uint.nat index⌝`, post `lessorEpoch l γl (uint.nat index)`), giving `srvLessorEpoch … (c+1)` at `n`; the demote branch keeps `ε ≤ uint.nat c < uint.nat (c+1)`. (3) **No wrap**: `ApplyLeasePrimary.spec` takes `uint.Z c + 1 < 2^64`, `lpOk`'s triple too; `dispatch` gets it from `lpWT E rq cl v3` (a lease-primary request's token `∗ ⌜v3 = true → uint.Z cl + 1 < 2^64⌝`; `lpWT_of_adminWTs` takes it), and `applyEntryNormal` proves it at its four `v3` sites from `kvClaim_le_length` (InvRequest: `claimAfter_le`, a step moves the claim by at most one) and `uint.Z m.index = ai0 + |A| + 1` (`hnwA`); the replay site (`v3 = false`) owes nothing. (4) **`promiseOkK`**: its (S) arm's `renewTok γl id (uint.nat c)` at `uint.nat c ↪[eo]□ some γl` is now the lessor's own epoch for claim `c`: a promotion at claim `c` makes the epoch `uint.nat c` (was `max (ε+1) c`), and `claimMineTie`'s `epochLb γl (uint.nat m)` is the epoch itself. (5) **The snapshot path** (`SnapApplyWalk`): the walk takes `E.LE cw` (the apply thread's claim `cw`, arbitrary) and gives `E.LE (srvClaimM γr A')`; the epoch is unchanged by the restore (`Demote` keeps it), so it needs `uint.nat cw ≤ uint.nat (srvClaimM γr A')`: `cw = srvClaimM γr A` for the applied log `A`, `A` a prefix of the image's log `A'` (the snapshot's index at least the applied one), and the claim monotone along a prefix without wrap (`claimAfter_le`'s kind). That is 03's 6(c) (the walk's caller relation); left as `fail "r47 gap (6(c))"` at `SnapApplyWalk:806`, beside the known `:799`, no hypothesis added. `NewServerR:1009` is unchanged (a restart starts at epoch 0: `srvLessorEpoch_intro … 0`). Unchanged: `Promote:887`. No new `sorry`, no axiom. Handoff "r47".
+- r46 (2026-12-09, the swap, cont., on `lease-s4lease-swap2-wip/2026-12-09`): **r45's gap (c) closed on the lessor's side: the lessor's epochs are the claims, and `revokeExpiredLease` passes its claim to `Expired`.** Ledger 2026-12-09 r46. (1) **`Promote(n)`** (the coordinator's option (i), §1.2's plan): `lessor.Promote.spec` takes a ghost `n` with `ε < n` and gives `epochHalf γl n` (the `Wp` premise at `n`); `lessorTimeMuT_bump` raises the epoch to `n` (the fresh primacy element `n` is not a key, every key being `≤ ε`; the histories' `epochBelow (ε+1)` gives `epochBelow n`); `lessor__Promote.lean` replaces `ε + 1` by `n` and nothing else (its one error is still the r42 `fail` at `:887`). `lessorOk`'s `Promote` triple takes `n` too. (2) **The tie** `claimMineTie s m` (InvLeasePrimary, in `srvLeaseClaimInv`'s invariant beside `leaseClaimMine`): `m = 0`, or `∃ lp γl, s.lessor ↦□ lessorIface lp ∗ lessorInv lp γl ∗ lessorRdPool γl ∗ epochLb γl (uint.nat m)`. The name `γl` is the tie's own, not `lessorOk`'s: `lessorOk`'s `γl` is existential and nothing maps a lessor's location to one name (`lessorPin_agree` goes from a name to its location, not back), so the brief's "through the lessor pin" cannot identify them; the tie carries what the reader needs at its name (the invariant and the reader pool), and the reader takes its lessor from the tie, its location agreeing with `lessorOk`'s by the field's `↦□`. `srvLessorEpoch` carries the pool (`srvLessorEpoch_intro` takes it), so `leasePromote` has it at the apply thread's name. (3) **Its users**: `leasePromote.spec` takes `ε < n ∧ uint.nat index ≤ n` and the pool, gives `lessorEpoch l γl n`, and stores `index` with `epochLb γl (uint.nat index)` from the half (`lease.epochHalf_lb`); `leaseDemote` stores `0`; `srvClaimMine_wp_load` returns the tie; `revokeExpiredLease` refutes `claim = 0` and calls `Expired` at the tie's lessor with `c = uint.nat claim` (r44's `epochLb_zero` gone). (4) **Not `n = index`**: `ApplyLeasePrimary` would have to show `ε < c + 1` for its epoch half `ε` and its claim half `c`, and nothing ties them (`srvLessorEpoch`, the environment's `E.LE`, names no claim; `claimHalf` holds both halves side by side). It passes `n = max (ε+1) (uint.nat (c+1))`. (5) **`promiseOkK`** numbers epochs by claim: its (S) arm is `uint.nat c ↪[eo]□ some γl ∗ renewTok γl id (uint.nat c) …`, the entry's `ep` the claim. A promotion at claim `c` now makes the lessor's epoch `max (ε+1) c`, and that epoch's entries carry it: so the two numberings agree exactly when `ε < c` at the promotion, which needs the apply thread's tie `ε ≤ uint.nat (latest claim)` (claims are applied in log order, +1 each; `loadLeaseClaim` after a snapshot is 6(c)'s) and no wrap of `c + 1`. Next: that tie (in `srvLessorEpoch`, which would then name the claim ghost `γcl`, or a claim parameter of `E.LE`), then `leasePromote` at `n = uint.nat index`. Unchanged: `Promote:887`, `SnapApplyWalk:799`, `NewServerR:1009`. No new `sorry`, no axiom. Handoff "r46".
+- r51 (2026-12-10, s4lease session 20, on `lease-s4lease-swap2-wip/2026-12-09`): **Perennial pinned at `lean` `76283fd2f` (with `Time.Sub`'s wall branch, `bca675385`); gap 2 of the §10 `sorry` written but NOT built.** (1) **The pin.** `76283fd2f` contains the WIP's `b6b17e76e` and `bca675385`; also new: goose's type-parameter naming (#722-#726; `etc/goose.py --check` differed for etcd, vr, epaxos, epaxos-star, swiftpaxos, models-net, putget-dist, k8s-apiserver: regenerated, 50 files, binder names only), `unicode`'s memory fix (#729), `Time.Add`/`addSec`'s wall-clock posts. Full VM build: only the known `lessor__Promote:887` fails (`tmp/s20-full1.log`). (2) **Gap 2, written (`tmp/s20-gap2.patch`, ledger entry included), not built or committed** (the session ran out of budget): `time.Now.atomicSpec` `+ ⌜sint.Z t.nsecOf < 1e9⌝` (proof: `now_nsec_small_mask`, `now_nsec_mono_mask`, `now_nsecOf_of_mask`); `time.Until.atomicSpec` `+ ⌜t.hasMono = false → ClockStepSat ReadingCond → sint.Z t.nsecOf < 1e9 → wallLimitSec + 62135596800 ≤ sint.Z t.secOf → 0 < sint.Z d⌝` (proof: a local `wp_ptr_Sub_post` keeping `Sub`'s post, `now_secOf_lt`, `subWallOf_pos`, `wallDiff_pos_of_secOf`); `lease.xWallT e` (`LeaseRealTime.lean`); `remainingAt`'s clock arm `+ ⌜xS3 → e.hasMono = false → xWallT e → 0 < sint.Z d⌝`; `Lease.expired.spec`'s true arm `+ ⌜xS3 → e.hasMono = false → ¬ xWallT e⌝`; `lessor.Expired.spec`'s escape `⌜¬ xS3 ∨ (e.hasMono = false ∧ ¬ xWallT e)⌝`; the five `Now` callers' patterns `+ %-`. Next: `git apply tmp/s20-gap2.patch`, build `Proof.time.UntilAtomic`, `Proof.time.NowAtomic`, the lease package (`Lease__Remaining`, `Lease__expired`, `lessor__Expired`, `leasesByExpiry__Less`, `SortByExpiry`), the leasetiming cache proofs, the server `Link`; the likeliest fixes are the `word` steps (`now_nsecOf_of_mask`, `now_secOf_lt`, `hm0`) and the Until mono branch's `exfalso` (which `if` hypothesis). (3) **What is left of gap 2 after the patch:** every no-mono record of a live lease has `xWallT` under S3: the seconds from the invariant's `xWall` (`59453308800 + 2^33 = 67043243392 > wallLimitSec + 62135596800 = 67026960000`), but (a) `xWall` does not carry the nanoseconds (a no-mono record's nanoseconds below `1e9`: to thread from `Now` through `Time.Add`/`addSec`'s new wall posts into `Lease.refresh.spec`'s wall post and `xWall`), (b) `xWall` is kept only for a started epoch's records under `C` (`xWallOn`), not for a non-primary lessor's records, (c) the piled refresh's `hwall` (`Promote:887`) needs S3's wall floor (1970: a reading's wall at least `unixToInternal`; awaits Upamanyu). Then `Expired`'s escape is `¬ xS3` only. The §10 `sorry` (`revokeExpiredLease`) is unchanged: besides gap 2 it needs the seal → `expiryEvK` argument (§1.1 (S)). (4) **axiom-tok** (coordinator-E #84 7582768736, approved, NOT applied): the `MaxBytesReader_ok` entry of `tmp/s19-atok-proposal.txt` with all 6 keys (`etc/axiom-tok-check.py --check -v` on the VM's `.lake/tcb.json`), and the 5 rule-7 lines: `pair` needs a partner axiom consuming the type (the file's format, `pair NAME PARTNER`), so the reasons given fit `entry NAME 7:<binder>:<type>` lines (as `monitorStorageVersion`'s `7:Φ:Unit-n>IPropGF`): `7:Φ:lease.WArg→IPropGF` for `EtcdServer.leaseTimeToLive.wp_proof`, `EtcdServer.rangeStream.wp_proof`, `etcd_dist.Serve_dist.wp_proof`, `etcd_dist.NewPeerHandler_dist.wp_proof` ("the swap's lease witness …, stage B's shape (#84 7582768736)") and `7:cd:…` for `http.ReqContext_isContext_interim` (exact keys from `-v`); confirm which form the coordinator wants. Not run: tcb `--check` (no `tmp/s20-tcb.txt`). No axiom, no new `sorry`.
+- r52 (2026-12-10, s4lease session 21, on `lease-s4lease-swap2-wip/2026-12-09`): **axiom-tok applied and passing; gap 2's first half and (a) built and committed; (b), (c) open.** Branch `lease-s4lease-swap2-wip/2026-12-09`. (1) **`etc/goose.py --check`** after r51's regeneration: every project up to date (rc 0; `tmp/s21-goose-check.log`). (2) **axiom-tok applied** (approved, coordinator-E #84 7582768736), commit `a07a36f141`: on the VM, a full build with `lessor__Promote:887` a temporary, uncommitted `sorry` (green, 75695 jobs, `tmp/s21-full.log`), `etc/tcb-report.py --check` (saved, `tmp/s21-tcb.txt`: exit 1 as in r50, 71 CHANGED fingerprints, NEW axioms `http.MaxBytesReader_ok`/`ReqBodyClose_ok`/ `ReqContext_isContext_interim`, opaques `http.srvHandedRaw`/`srvReqCtxRaw`, sorries `EtcdServer.revokeExpiredLease`, `lessor.Promote` (the temporary one), `leasetiming.Node`, no fingerprint for `lease.leasesNoExpiryUntil.wp_proof`, nothing REMOVED; not updated), then the gate with every key printed (`tmp/s21-atk-keys.log`; `-v` still truncates at four): `MaxBytesReader_ok` has SIX keys, the proposal's four plus `3:S:produced2/consumed1` and `7:S':Listw8→IPropGF` (the same reader contract's state predicates: `S` the wrapped reader's, handed back with `F`; `S'` the limited reader's own, bound with its `readerOkUntil`), entered with the proposal's reason and a sentence for those two; `entry … 7:Φ:lease.WArg→IPropGF` for `leaseTimeToLive`, `rangeStream`, `Serve_dist`, `NewPeerHandler_dist`, `entry … 7:cd:context.ContextDesc(IPropGF)` for `ReqContext_isContext_interim`, with the reasons given. **axiom-tok: ok** (306 walked, 256 pass, 50 by an entry or pair). (3) **Gap 2's first half built**, commit `d13fd8deec`: r51's patch (ledger r51) with two fixes (`Spec/time/UntilAtomic` imports `Clock.EnvAssumption`; `now_nsecOf_of_mask` takes `[GooseExts]`); the time, lease and leasetiming modules and the server `Link` green (with the temporary `sorry`). `lessor.Expired`'s escape is now `¬ xS3 ∨ (e.hasMono = false ∧ ¬ xWallT e)`. (4) **(a), the nanoseconds** (ledger 2026-12-10 r52): `Add.monoSpec` `+ (t.nsecOf < 1e9 → t'.nsecOf < 1e9)`; the local `addSec_strong` `+ ⌜tv'.nsecOf = tv.nsecOf⌝`; `Lease.refresh.spec`'s and `refreshKeepLater.spec`'s wall posts `+ ∧ e'.nsecOf < 1e9` (from `Now`'s, r51); `xWall v` `+ ∧ sint.Z (W32 (uint.Z (v.1 &&& W64 1073741823))) < 1e9` (`Time.nsecOf` of the record's wall word); `after_wall_false` takes `hw.1`. Built, commit `820fc2ad36` (fixes on build: `addSec_strong`'s nanosecond steps by `rw` only, `nsecOf_setExt`/`nsecOf_stripMonoOf`/`wall_addSec_nsec`, since `exact`/`rfl` on the bit-vector words time out or recurse in the kernel); the time, lease and leasetiming modules, the server `Link` and mvccfull's `Link` green (with the temporary `sorry`). (b) NOT started (budget). (5) **Left of gap 2:** (b) `xWall` for a non-primary lessor's records: today `xWallOk X` lives only in `epochEsMuW … (xWallOk X) (xS3 ∧ ¬ leasesNoExpiry ∧ dc ≠ chan.nil)` (a started epoch, primary); scoping: Go's `Demote` sets every expiry to `forever` and a non-primary `Grant` writes `forever`, so a non-primary lessor's no-mono non-forever records come only from before a demotion that has not run yet, or from `Recover`; whether `xWallOk` can be an unconditional conjunct of `lessorTimeMuT` (rather than inside `epochEsMuW`) is the question to settle first (its writers: `Grant`, `Renew`, `Promote`'s two loops, `Demote`, `Revoke`, `Recover`; `LessorTimeTie.lean` lines ~549-3340). (c) `Promote:887` (S3's 1970 wall floor, awaiting Upamanyu). Then `xWall (xv e) → xWallT e` for a no-mono `e` (`secOf = ext'`, `59453308800 + 2^33 = 67043243392 ≥ wallLimitSec + 62135596800`), and `Expired`'s escape is `¬ xS3` only. The §10 `sorry` (`revokeExpiredLease`) also needs §1.1 (S), the seal → `expiryEvK` argument: untouched. No axiom, no committed `sorry`.
+- r54 (2026-12-10, s4lease session 23, on `lease-s4lease-swap2-wip/2026-12-09`): **the server half of the claim-numbered promise ghost planned; S1 and S2 built.** (1) **The plan** (`tmp/s23-plan.md`): nothing of the server ghost is wired today (the pins `srvWPins` are `True`, no one owns `γk.lp`'s authority, no `eo` authority, no promote token, no record or registration, no server spec mints a promise; the client laws are hypotheses). Nine steps: S1 the witness, S2 the mirror, S3 `KVNames.lt` (with `D`, `mt`), S4 `leaseTimeInvK γk` (the two invariants, the mirror, the `eo` authority) in `kvInvOff`, allocated at the starts, S5 the real pins `srvW`/`srvWp`/`srvWg` at `NewLessor` (Promote's `Wp` live-list, `srvLeLend`'s `Wg` from the grant), S6 the promote token (`eo` minted at the claim's commit, spent in `leasePromote` over `pf`), S7 the record at `Promote`'s first reading and the registration at `leaseFreshRead`'s, S8 the mints and the swap `validUntilK := validUntilKP`, S9 `revokeEvOwn` → `promisesPastUpTo`, the commit arm (`expiryEvKP_of_commit`, `hmono` by `kvClaim_mono_prefix`), the `sorry`. About 2200-4000 lines. Rulings: **R1** `KVNames.lt` carrying `D`/`mt`, tied by `bootCfgOk` (r28-srv (0) left it open); **R2** the mirror's allocation for the server (today the leasetiming workload's start allocates it); **R3** 03's `Pf` instantiation (`srvBeHooked`'s `Pf` is `True` everywhere); **R4** `xS3` at the server (S3's ruling) and `:887`. Risk (S8): `grantedOnce`'s token is at the name of the promise list, which `pev_append` allocates fresh in the list's camera only. (2) **S1** (`73d1ac42e6`, defs, no users, no fingerprint): (W) is carried by every promise, `promiseWitK γk id c` (a committed prefix of claim `c`, the lease live, its grant ids `Nodup`), in `promiseOkK` and `validUntilUnderK`; `promiseClaim_law_holds` (by definition, `Ok` the `Nodup`); `srvWp`/`srvWg` carry `ε ↪[eo]□ some γl` (so `Expired`'s payload names the sealed epoch's owner) and the `Nodup` (for `hinc`); the mints take the witness; `closeOkK_of_seal`'s no-older-promise arm is stated over the witness. (3) **S2** (`7231856442`): `ClockMirror.lean` moved down to the server's defs (names, namespace, statements unchanged) and `clockTieInv_raise` (`realTimeLb τ` → `realTimeLbK γk τ`, no clock read). Built (VM): `LeaseTimeGhost`, `ClockMirror` and the leasetiming modules above it (`tmp/s23-b1.log`, `s23-b3.log`). Not run: full build, tcb, collections (nothing spec-reached moved). Next: R1/R2, then S3-S4. No axiom, no new `sorry`.
+- r53 (2026-12-10, s4lease session 22, on `lease-s4lease-swap2-wip/2026-12-09`): **gap 2 of the §10 `sorry` closed except `Promote:887`; `Expired`'s escape is `¬ xS3` alone; §1.1 (S) not started.** (1) **(b), settled** (ledger 2026-12-10 r53, first entry): `xWallOk X` cannot be unconditional: with `leasesNoExpiry` a piled refresh's delay may saturate, its monotonic sum overflow, and Go's `Add` strip the reading with the wall inside Go's window. It can be unconditional while `¬ leasesNoExpiry`, which is all `Expired` needs (`ex = true → ¬ leasesNoExpiry`). `epochEsMuW`'s pure fact is now `(∀ S, Es.lookup ε = some S → P) ∧ (¬ leasesNoExpiry → P)` (`InvLessor.lean`). Its writers: `Grant` and `Renew` insert with the same `hwall` as before (`xWallOn_insert`); `Demote`, `Recover`, `NewLessor` (`lessorTimeMuT_alloc`) leave only `forever`; `Revoke` deletes; `Promote`'s end (`lessorTimeMuP_finish`) gives it from `C → xWallOk X` and `hSC : xS3 → ¬ leasesNoExpiry → C`, the `¬ C` arm vacuously; `lessorTimeMuQ_finish0` has an empty map. `Promote`'s loops are unchanged (`C → xWallOk X` in `epochEsMuP`), so `:887`'s `hwall` (a negative extension `addDurationSat(delay, extend) < 0`, r42) is still the one gap in keeping it. (2) **The close** (ledger r53, second entry): `xWallT_of_xWall` (a no-mono `e` with `xWall (xv e)` has `xWallT e`: `secOf = ext' ≥ 59453308800 + 2^33 = 68043243392 ≥ wallLimitSec + 62135596800 = 67026960000`, the nanoseconds from `xWall`), `lessorTimeMuT_wallAny` (at any shares: `¬ leasesNoExpiry → xS3 → v ≠ xvForever → ¬ xvMono v → xWall v`; `lessorTimeMuT_wall`, r36's primary-only form for `Renew`, kept). `forever` needed a fact: `remainingAt`'s wall clause `xS3 → e.hasMono = false → xWallT e ∨ (e.wall' = 0 ∧ e.ext' = 0) → 0 < d` (`Remaining`'s `IsZero` branch returns `MaxInt64`; the clock branch has `IsZero` false), `Lease.expired.spec`'s `… → ¬ xWallT e ∧ ¬ (e.wall' = 0 ∧ e.ext' = 0)`. `lessor.Expired.seal`'s no-mono branch is refuted, and `lessor.Expired.spec`'s escape is `⌜¬ xS3⌝`. (3) **axiom-tok**: `http.MaxBytesReader_ok`'s entry gains coordinator-E's sentence for `7:S'` (#84 7584375534), text only. (4) **Build (VM):** the time, lease and leasetiming modules, `lessor__Promote`, `LessorMuFrac`, the server `Link` and mvccfull's `Link` green with `:887` a temporary, uncommitted `sorry` (`tmp/s22-b2.log`). Not run: the full build, tcb `--check`, the collections, axiom-tok (fingerprints of `Lease.expired`/`Expired`/`Remaining` move with the strengthened posts). (5) **What is left for §10 (`revokeExpiredLease`'s `sorry`, `HGe : expiryEvK ρ.kv lid`), exactly:** it cannot be narrowed to the S3 floor; the server-side argument is not wired. (a) The promise ghost: `promiseInvK`/`promoInvK` (`LeaseTimeGhost.lean`) are in no server invariant (no use outside that file); the server's `KVNames.lp` still holds `validUntilK`'s `List Rat` lists, not `PEv` lists, so step 4's swap `validUntilK → validUntilKP`, `expiryEvK → expiryEvKP` is undone. (b) `revokeEvOwn` carries `expiryEvK` (every promise past); `revokeExpiredLease` can mint only `promisesPastUpTo Γ.kv lid claim` (claims `≤ c`: `promisesPastUpTo_mint` from `closeOkK_of_seal`), so the proposal must carry that and the commit convert it, which needs (W) (a promise's claim is at most the committed prefix's latest claim). (c) `closeOkK_of_seal`'s inputs at the call: `ε ↪[eo]□ some γl` for the `Expired` epoch (the promote token, §1.3 [H2]), `hseg` (`lease.renewTok_le_seal` with the `sealed` of `Expired`'s post: available), `hinc` (no token of `ε` in another segment: the server's grant-once fact), `hgr` (the grant promise below the seal), and the `.promote`/`.grant` disjunction from `Expired`'s post (`epochStart` → `promoRecK`, `lessorWg` → no older promise). (d) `Expired`'s escape `¬ xS3`: the server must have `xS3` (S3's ruling), and `:887`. No axiom, no new `sorry`.
+- r45 (2026-12-09, the swap, cont., on `lease-s4lease-swap2-wip/2026-12-09`): **r44's gap (a) closed: the seal's `x.E ≤ τn`; gaps (b) and (c) scoped.** Ledger 2026-12-09 r45. (1) **H1, without ordering the readings.** §1.2 planned to keep `machineClockLb x.a.1` beside each anchor so that `expired()`'s reading is later than the entry's anchor; no such order is needed: `reachBound_le_max` (`LessorTime.lean`) bounds `reachBound a m` by `max τ_a τ_y` for any reading `y` within the drift bound of `a` (either order, `clockPairOk`) with `m ≤ v_y` (if `y` came first, the lower drift bound gives `v_y ≤ v_a`, so `m ≤ v_a` and the bound is at most `τ_a`); `entry_reach_le` for an entry (`entryOk`). What is needed is `realTimeLb τ_a`: `xAnchor` carries it (its one maker, `leaseAnchor_xAnchor`, has it from `anchorAt`; `xAnchor_realTime`). (2) **The reading as a boot reading:** `remainingAt` gains `⌜e.hasMono = false⌝ ∨ ∃ τ, realTimeLb τ ∗ Clock.bootReading (mono, τ)` (now at `[ClockSemOk]`), and `Lease.expired.spec`'s true arm passes it on. (3) `xhist_entry_read` reads a second entry's `entryOk`/`xAnchor` in the same credit's opening; `lessorTimeMuT_sealP` hands out the sealed entry's; `lessor.Expired.seal` raises the arm's `τn` to the max of `Lease.expired`'s `τn`, the anchor's and the reading's real times (all reached) and proves `x.E ≤ τn` under S3 (`Clock.readingDrift`). (4) **Gap (c), the claim's epoch, scoped (not done).** The lessor's epoch is a counter: `lessor.Promote.spec` and `EtcdServer.leasePromote.spec` move `epochHalf γl ε` to `ε + 1` (ruling 1, ledger 2026-12-08), while the server's ghost numbers epochs by the claim: `promiseOkK`'s (S) arm is `uint.nat c ↪[eo]□ some γl ∗ renewTok γl id (uint.nat c) n x`, `promiseOkK_renew` likewise, and §1.2/§1.3 plan `Promote(n)` raising the epoch to `n = index` with `srvLeaseClaimInv`'s `m ≠ 0 → epochLb γl m ∗ m ↪[eo]□ some γl`. So `c` = the claim's epoch needs, first, a decision: (i) `Promote` raises to `n = index` (§1.2's plan; `Promote.spec` and `leasePromote.spec` change, `lessorTimeMu_bump` to `n`, `lessor__Promote.lean` edited away from `:887`), then `srvLeaseClaimInv` gains the tie, kept by `srvClaimMine_wp_store` (`leasePromote` stores `index` after `Promote(index)`: `epochLb γl index` from the half; `leaseDemote` stores `0`), read by `srvClaimMine_wp_load`; or (ii) a claim→epoch ghost map beside the counter, and `promiseOkK` rewritten over it. Either way `srvLeaseClaimInv` must name the lessor's `γl`, which `lessorOk` hides (`∃ γl`): through the pin, as `lessorPin_agree` does (22 files mention `srvLeaseClaimInv`). (5) **Gap (b) scoped.** `time.Until.atomicSpec` is this repository's (`Spec/time/UntilAtomic.lean`, proved over Perennial's `time.Time.Sub.spec`); for a `t` without a monotonic reading `Until` is `t.Sub(Now())`, and Perennial's `Time.Sub.spec` (`Perennial/Spec/time/Time__Sub.lean`) says nothing unless both carry one. What is needed of Perennial (a change through the #91 queue, not made): `Time.Sub.spec`'s wall branch, at least its sign: `(t.hasMono && u.hasMono) = false → secOf u < secOf t → 0 < sint.Z d` (Go `time.go` `Sub`: `d := (t.sec()-u.sec())·Second + (t.nsec()-u.nsec())`, kept if `u.Add(d).Equal(t)`, else `minDuration` if `t.Before(u)`, else `maxDuration`: positive when `t`'s seconds are larger). Then, here: `Until.atomicSpec`'s post `+ ⌜t.hasMono = false → ClockStepSat ReadingCond → wallLimitSec + 62135596800 ≤ secOf t → 0 < sint.Z d⌝` (the `Now()` reading's seconds below `wallLimitSec`, from `Now.atomicSpec`), `remainingAt`/`Lease.expired`'s false-for-no-mono, and `xWall` for every no-mono record (non-primary included, and the piled `hwall` of r42/r43). S3's wall bound is not edited (it may become 1970, pending). Unchanged: `Promote:887`, `SnapApplyWalk:799`, `NewServerR:1009`. No new `sorry`, no axiom. Handoff "r45".
+- r44 (2026-12-09, the swap, cont., on `lease-s4lease-swap2-wip/2026-12-09`): **`Expired`'s seal post (r32 item 6), with `£ 1`; conditional on S3 and a monotonic record.** Ledger 2026-12-09 r44. (1) `Lease.expired.spec`'s true arm gains the reading (`∃ s mono, startNano ↦□ s ∗ machineClockLb mono ∗ ⌜xS3 → e.hasMono → e.ext' + s ≤ mono < 2^62⌝`, from `remainingAt` at a result `≤ 0`; a positive result inside `remainingOf`'s second arm now goes to the false arm). (2) `lessor.Expired.spec` (now at `HasLC.hasLC`) takes `epochLb γl c ∗ £ 1` and its true arm gains `⌜¬ xS3 ∨ e.hasMono = false⌝ ∨` the seal: `sealed γl id ε (segIdx h ε) x` for `ε ≥ c`, `xhistLb γl id h`, `lastInEpoch h ε = some x`, `x.m = e.ext' + startNano`, and the sealed segment's first entry `x0`: a `.promote` (the epoch's first, `floorOk τs D x`, `□ lessorWp`, `epochStart`) or a `.grant` (`□ lessorWg`). Proved: `lessor.Expired.seal` (proof file) mints with `lessorTimeMuT_sealP` under the read lock, before the unlock. (3) **Found: `xClockPast` was unmakeable at a generic clock semantics.** Its `∃ hX : HasExt clockExt` was at the instance in scope in `InvLessor`, `clock_semantics`, so no proof over the program's semantics `S` (all of the lessor's) could produce one (`HasExt` at `clock_semantics` needs `S = clock_semantics`); nothing had made one before the seal mint. Now `∃ S (_ : ClockSemOk) (hX : HasExt at S)`, as `xS3` quantifies; `xClockPast_lb`/`_lbAt` subst the semantics as before. (4) The caller `revokeExpiredLease` takes a third credit (`wp_auto_lc 3`) and passes `c = 0` (`epochLb_zero`), and still drops the post. **Differences from §2.1, open:** (a) no `realTimeLb τn ∗ ⌜x.E ≤ τn⌝`: it needs H1's `reachBound_le` (the entry's anchor against the reading; not built) and `Lease.expired`'s reading as a boot reading (`Clock.bootReading`); (b) the seal is not given for a record without a monotonic reading under S3 (`forever` included): refuting `Expired` for one needs `time.Until.atomicSpec`'s wall branch (`t.Sub(Now())`, today unspecified) and every such record's wall past the readings' window (`xWall`: only for a started epoch's records under `C`, and the piled ones wait on the r42/r43 `hwall` decision; a non-primary lessor's no-mono records are not tied at all); (c) `c` at the caller is `0`: the claim's epoch is not tied to the lessor's epoch yet (`srvLeaseClaimInv`'s `epochLb`, §1.1, M-c). The §10 `sorry` at `revokeExpiredLease` needs (a)-(c).
+- r43 (2026-12-09, the swap, cont., on `lease-s4lease-swap2-wip/2026-12-09`): **`hw` closed; `hwall` open, its planned fix does not hold.** (a) done (`6fb31961bc`, ledger r43): `time.Time.Add.monoSpec`'s third conjunct and `Lease.refresh.spec`'s r20 post drop `0 ≤ sint.Z d` (a stripped result's `ext` is `t.sec() ≥ wallToInternal` plus `d`'s seconds `≥ -9223372037`; `addSec_strong`'s post now takes `d > -wallToInternal`); `Grant`, `refreshKeepLater` follow; `Promote`'s piled `hw` is `Hnf (hS _) (hcapt hS).1`. **The wall conjunct has a reader**: `lessorTimeMuT_renew`'s `hY` (`HW0 … hnm` against `hv hnm`): `Renew` replaces a frozen no-mono record when `n.After(e)` (`lessor__Renew.lean`, the `haf` case), and the wall conjunct of a started epoch is what shows the epoch has no recorded start, so that the `.renew` append asks no floor (`lessorTimeMuT_wall` reads it too, but has no user). **Exempting the piled records does not keep it**: `lessorTimeMuQ_done` turns `C → xWallOn Dn X` into `C → xWallOk X` for the start `Promote` records (`epochEsMuW … (xWallOk X)`), so the exemption would have to live on in `lessorTimeMuX`, and `Renew` on an exempt record of a started epoch needs the floor `y.m ≤ m`, false: the piled `.promote` entry of a no-mono record has `m ≥ 2^62` (the tie's no-mono arm), the renewal's is a reading plus a TTL. In S3's corner (a wall clock within `|d|` of 1885) the stripped record's wall is before every later reading's, so `After` holds and `Renew` does replace it (S3 does not tie the wall clock's progress to the monotonic one, so `Remaining()`'s wall check before the refresh does not exclude it either). What is left (coordinator): (b) S3's wall bound (excluded so far), the tie's no-mono arm or `Renew`'s case (ii) reworked, or the piled refresh's record given another tie. Also (`09555112d8`): the old share's `lessorTimeMu_dc`, `_insert`, `_delete`, `_update`, `_recover`, `_alloc`, `_startO`, `_startP` deleted (no user; the lease package's importers build, VM `tmp/r43-b3.log`).
+- r42 (2026-12-09, the swap, cont., on `lease-s4lease-swap2-wip/2026-12-09`): **`Promote`'s body rewritten onto `lessorTimeMuT`; two obligations open, a gap in the plan.** r41's six steps are in `lessor__Promote.lean` (`034e010a18`, WIP); `lease.firstFact` now carries the first reading `a1 ≤ m` and the unsaturated sum (`9dcc699e27`, built). New helpers in the proof file: `not_mem_take_self`, `take_succ_pred` (the first loop's done set), `isChan_ne_nil'`, `addedTTL_zero`, `target_word_ge`, `leaseMetaF_ttls` (the leases' TTLs `Tw` kept persistent for the second loop), `promote_finishQ`, `promote_finish0`; the sort's end bound is raised to the first loop's `mT` (so Q's bound threads through the second loop). **The gap**: `lessorTimeMuQ_repromote` asks, for the piled refresh's record `v`, `xS3 → v ≠ forever` and `C → xS3 → ¬ xvMono v → xWall v`; `Lease.refresh.spec`'s posts for these take `0 ≤ d`, and the piled refresh's `d = addDurationSat(delay, extend)` can be negative: `promoteDelay`'s only lower bound is `start − reading` (`pile_floor`), minus the loop's elapsed time. `≠ forever` is true for every `d` (a stripped time's `ext` is its seconds since year 1, at least 1593's) but the spec does not say so; `xWall` is false when the wall clock is less than the elapsed time after 1885 (`addSec` strips below the window and `ext` is then a pre-1885 time), which S3 (`wallMonoWindow`) allows. Options: (a) `Lease.refresh.spec`'s `≠ forever` post without `0 ≤ d` (ledger entry, reprove from `time.Add`'s model); (b) for the wall: S3's wall bound raised (e.g. after 1921, `2^60` ns past 1885) and the wall post taken at `sum ≥ −2^60`, or `xWallOn` exempting piled records, or the invariant's wall conjunct weakened; to decide (coordinator). The non-piled leases and the first loop need neither (their `d` is `extend ≥ 0`).
+- r41 (2026-12-09, the swap, cont., on `lease-s4lease-swap2-wip/2026-12-09`): **`Promote.spec`'s premises added, discharged at their callers; `Promote`'s body not rewritten.** Ledger 2026-12-09 r41: `Promote.spec` takes `receiptBound ≤ 2^48` and `d ≤ promoteDMax`; `lessorCfg` keeps `995 ≤ rr ≤ 1333333333` (`NewLessor.spec`'s rate premise `rr = 0 ∨ rr ∈ [995, 1333333333]`, the default `1000`); `lessorOk`'s `Promote` triple takes `d ≤ config.leaseDMax` (`leasePromote`: `config.leaseD_range` from `srvLeaseClaimInv`), `lessorOk_of_lessorInv` the server's `2^48`. Pure/ghost helpers for the proof: `promote_sum_piled_lt` (a piled sum `< maxI64`), `floorOk_promoteEntry_mono` (a no-mono piled entry's floor at a raised `m`), `lease.promoteLoop_gap` (`sE − m ≤ g`, so `−g < 2^60` from the start `sE ≥ 1` and `m ≤ ra.mono < 2^60`), `leaseAnchor_mono_lt60`, `lessorTimeMuQ_mb` (Q's clock bound raised). Handoff "r41" has the proof's exact plan.
+- r40 (2026-12-09, the swap, cont., on `lease-s4lease-swap2-wip/2026-12-09`): **`Promote`'s configuration premises traced; `Promote` not started.** r39 decided (coordinator-E #84 7559695191). Ledger 2026-12-09 r40: `leaseExtOk` bounds a set extension by `config.leaseDMax` (= `promoteDMax`); `bootCfgOk` gains `0 < TickMs ≤ 2^20 ∧ ElectionTicks ≤ 2^19` (E approved `2^20`, which leaves the minimum TTL up to about 52 years, past MaxLeaseTTL: `2^19` to confirm); `NewServer`/`NewServerR` prove `0 ≤ minLeaseTTL ≤ 946080000` from Perennial's exact `Duration.Seconds`, `math.Ceil` and `float64Trunc_ceil_seconds` (`Seconds_ptr.specV`, `minTTL_secs_bound`), `NewLessor.spec` takes it, `lessorCfg` keeps it. Every driver's configuration is a Go literal (`TickMs: 100`, `ElectionTicks: 10`, no extension). Next: tcb `--check` (E's condition 2: list the moved fingerprints), `Promote.spec`'s `D`/`receiptBound`/`rr` premises, then r39's plan. Handoff "r40".
+- r39 (2026-12-09, the swap, cont., on `lease-s4lease-swap2-wip/2026-12-09`): **`Promote` not proved; two findings, one
+  fixed.** (1) **`hSC : xS3 → C` is not dischargeable**: a piled `.promote` entry's floor needs the keyed sort
+  (`promoteSortC`), which needs `¬ leasesNoExpiry`, a deployment premise `Promote` cannot exclude. Fixed (ledger 2026-12-09
+  r39, proposed): the started conjunct's `R` is `xS3 ∧ ¬ leasesNoExpiry ∧ dc ≠ nil`, `hSC : xS3 → ¬ leasesNoExpiry → C`, so
+  `C := xS3 ∧ ¬ leasesNoExpiry` works (each entry's floor proved under it); its one other reader, `Renew`'s
+  `lessorTimeMuT_wall`, is replaced by freezing every no-mono record under S3 (`lessorTimeMuT_freeze`; after the
+  refresh `lessorTimeMuT_renew` when `After`, whose `hv` is `after_wall_false`'s contrapositive, else unfreeze).
+  (2) **The `Promote.spec` premises do not trace to program constants (STOP)**: `minLeaseTTL` is the server's
+  `int64(math.Ceil(minTTL.Seconds()))`, a float conversion Perennial leaves unconstrained (`wp_float64_to_int64`), so
+  `0 ≤ mt ≤ MaxLeaseTTL` is not provable at `NewServer` (it would be a `NewServer.spec` premise, i.e. the dist `Link`s');
+  `D ≤ promoteDMax` is `leaseD x` of the configured `LeasePromoteExtension`, bounded only by `bootCfgOk`'s
+  `leaseExtOk` (`≤ 0 ∨ ≥ 3`), a deployment premise; `rr` is the default `1000` (the server sets no rate: provable);
+  `receiptBound ≤ 2^48` is `NewServer.spec`'s (`Hrb`, passed to `lessorOk_of_lessorInv` today as `≤ 2^62`). So
+  `Promote.spec` was not changed. Plan for the proof (handoff "r39"): the bump at the first loop's first iteration
+  (where the reading `a` fixes `τs := a.2`), `lessorTimeMuQ_update`/`_hist`/`_promote` per lease, `mb` the loops'
+  clock bound, `_repromote` per piled lease with `hv0` from `promoteLoop_piled_ge_first` (needs `firstFact` to carry
+  the first reading `a1 ≤ m` and the exact sum), `_done`, `lessorTimeMuP_finish`/`lessorTimeMuQ_finish0`.
+- r15 (2026-12-09, step 4 session "s4lease, Less over keys"): **r13 (e) (1) done in part**: `leasesByExpiry.Less.spec` answers over lent expiries (ledger 2026-12-09); `sorter_byExpiryGap` (the `some g` arm, `SortByExpiry.lean`); `Promote` takes `gapLessSpec` (at `none` until the split); `leaseMeta_lend` lends the lessor's expiry halves by id. H4 is blocked on `NewLessor`/`Recover` premises whose callers are (B)'s files. Next: the split in `Promote`, then (3), (4).
+- r13 (2026-12-09, step 4 session "s4lease, the floor's class"; coordinator-E #84 7534433047 (r11 (a): the floor
+  under "every lease in class", (b) and (c) rejected) and 7534776374 (the floor under the `lessorCfg` fact
+  `minLeaseTTL ≤ MaxLeaseTTL` meanwhile; prove everything above it; the server's discharge the one open piece, never
+  an axiom, a lasting `Link` hypothesis or a top-level premise)): **the floor is stated under the class `xClass`, as
+  the tie is under `xS3`; its arithmetic and `Promote`'s second-loop invariant are proved, pure.** No spec changed, no
+  ledger entry, no fingerprint moved (`PromoteFloor.lean` is a new leaf of the defs tier, imported by nothing yet).
+  (a) **`xClass`'s exact form** (`PromoteFloor.lean`): `xClass mt rr D T := (0 ≤ mt ∧ mt ≤ maxLeaseTTLZ) ∧ (2 ≤ rr ∧
+  rr ≤ 1333333333) ∧ (0 ≤ D ∧ D ≤ promoteDMax) ∧ ∀ id t, T id = some t → 0 ≤ t ∧ t ≤ maxLeaseTTLZ`, with
+  `maxLeaseTTLZ = 946080000` (fix12's `MaxLeaseTTL`), `mt` the lessor's `minLeaseTTL`, `rr` its revoke rate, `D`
+  `Promote`'s extension, `T` the live leases' TTLs (`xTtlTie`'s map, `T.lookup`). Two parts beyond the ruling's, found
+  necessary by the arithmetic: the rate (`Promote`'s target `3·rr/4` must be in `[1, 10^9]` and `3·rr` must not wrap,
+  `class_target`; `lessorCfg` has only `0 < rr`: M5's `rr = 1000`, which `NewLessor` proves from the code, not a
+  premise) and `D` (in-class leases keep their monotonic reading only for `D ≤ promoteDMax`, `inclass_keeps_mono`;
+  the server's `leaseD` with etcd-dist's extension, r8). Their discharges join `mt`'s as open pieces of the server's
+  side; none is an axiom or a premise of a statement.
+  (b) **Where the condition sits: the start is recorded only in class.** The time invariant's floor reads the
+  epoch's start in `Es` (`xhistOk`: `Es.lookup ε = some (τs, ms, D) → epochFloor h ε τs D`), so "`xClass → floorOk`"
+  is "`Promote` records `ε + 1`'s start only when `xClass mt rr D T` holds", evaluated over `lessorTimeMuT`'s `T`
+  (classically, a pure `Prop`). No type or definition changes: an out-of-class epoch has no start, so its floor is
+  vacuous, and its `.promote` appends meet the floor obligation through `le.mu`'s `epochEsMu … (ε + 1)` (no start of
+  `ε + 1`), a mode `xhist_append_core` gains with the swap. A consumer of the floor (the server's (iii)) gets the
+  start from `Promote`'s post once `xClass` reduces to facts it holds. Rejected: a class bit in `Es`'s value (a type
+  change through `epochStart`, `epochStartO`, `epochEsMu`, the invariant, for the same reach). Today's `Promote`
+  records the start unconditionally (r12): harmless while no `.promote` entry is appended (the floor of a history
+  with no entry of `ε + 1` is vacuous); the swap makes it conditional.
+  (c) **The TTL bookkeeping.** The per-lease TTL is `xTtlTie`'s `T` already (each live lease's `l.ttl ↦□`); `Grant`
+  keeps a stored TTL in `[mt, max MaxLeaseTTL mt]` (`grant_ttl_bound`: its cap check, fix12, and its clamp);
+  `Recover`/`initAndRecover` record the recovered TTLs as they are (`xTtlTie_insert` at the record's `tw`). No new
+  ghost field: nothing about a recovered TTL is invariant until `Recover`'s premise lands, and then the invariant
+  "every TTL in `[mt, max MaxLeaseTTL mt]`" makes `xClass` follow from the configuration's facts (`xClass_of_cfg`).
+  One dependency: the refresh adds `remainingTTL` when positive (`Lease.refresh.spec`'s `if 0 < r then r else t`),
+  and `Checkpoint` sets it to anything; §1.2's [H4] (`leaseMeta` holds `remainingTTL ↦ 0`, planned since r2) makes
+  the added TTL `T`'s. Until H4 lands the per-lease lemmas take the added TTL as their `t`.
+  (d) **Proved (pure, `PromoteFloor.lean`):** the in-class sum is exact (`inclass_sum`); a lease's key, its first-loop
+  expiry's monotonic value, is `a + D + t·10^9 ∈ (0, T0 + pileB]` (`inclass_key`); `Remaining()`'s exact value is the
+  key less the reading, unsaturated (`inclass_rem`), in `(−2^62, pileB]` (`inclass_rem_bounds`); `Less`'s answers
+  over the keys, as `sorterGapSpec … (some g)` takes them (`less_keys`); 64-bit wraparound (`sint_add_cases`,
+  `sint_add_exact`, `sint_sub_exact`); **the second loop's invariant** `pileInv K l s T1 tgt n τ bw nw ex` (the base a
+  lease `b ≤ n` read in `[T1, τ]`, `pileWin`, `0 ≤ expires ≤ n`) with `pileRange` (the class's key ranges) and its
+  steps over words: `pileInv_init` (`leases[0].Remaining()`), `pileInv_newwin` (`nextWindow = remaining + 1s`,
+  exact), `pileInv_count`, `pileInv_pile` (the gap's word `remaining − baseWindow` exact, from the near-order
+  `nearSorted K (T1 − T0)`; the delay saturated or `≥ s − t` for every later refresh reading `t`; `nextWindow =
+  baseWindow + delay`'s wrap, above `MaxInt64` only, lowers it below `baseWindow + 1s`: the window's first arm,
+  `pile_next_word`); per lease, the floor of a piled entry (`promote_floor_piled`) and of an unpiled one
+  (`promote_floor_first`): `floorOk τs D x`, what the `.promote` append's obligation needs.
+  (e) **Not done, for the Iris loop in `lessor__Promote.lean`, in order** (each a spec change with its ledger entry
+  first): (1) `leasesByExpiry.Less.spec` returning its answer over the keys (it returns nothing about `r` today):
+  `R` holding each lease's expiry half at a known `e` (lent to `Remaining`, `expiryFrag l (some (q, e))`), under `xS3`
+  and the class, `less_keys` at the two readings; `sorter_byExpiry` for `some g` (`g.clk = machineClockLb`, `g.key`
+  the keys); `Promote` splits on `xS3 ∧ xClass` (classically) and sorts with `some g` or `none` (`wp_gapLess` for
+  both: its `Link` changes from `wp_anyLess`). (2) The first loop's leases keep their monotonic reading:
+  `time.now.atomicSpec`/`runtimeNow`/`Now` pass on the reading's wall seconds and, under `ClockStepSat ReadingCond`,
+  `wallMonoWindow sec ∧ sec < wallLimitSec` (`now`'s proof has them from `readAU`'s `R prev …`); `Add`'s keep
+  direction (`monoSpec`: in-window and no wrap ⇒ kept; `inclass_keeps_mono` is its arithmetic); then
+  `Lease.refresh.spec`'s `xS3 → in class → e'.hasMono`. (3) A boot-reading fact with the start (the drift bound
+  `driftOk (ms, τs) x.a` of `promote_entry_floor`; r12). (4) The loop's `IH` over `pileInv` with the readings chained
+  (`T0` before the sort, `T1` after, each `Remaining()`'s `mono`, each refresh's `a.mono`), `promoteDelay.spec`'s
+  value (`e = expires + 1 ≥ 0`, `1 ≤ tgt ≤ 9223372036` by `class_target`), `addDurationSat.spec`'s. The open pieces
+  outside the lease package: `mt`'s bound ((β), Perennial's float laws), `Recover`'s TTL premise with the server's
+  two-sided `leaseTTLsGeReq` (after (B), sized with etcd-grove-03), `rr = 1000` (M5), `D`'s bound (the server's
+  `leaseD`).
+- r12 (2026-12-08, step 4 session "s4lease, the epoch's start and the epoch bound"; the floor and the loop invariant
+  wait on coordinator-E's ruling on r11): **`Promote` records its new epoch's start; the histories carry the epoch
+  bound.** `lessorTimeInv`'s starts' authority `Es` is halved with `le.mu` (`epochEsMu γt q b`: its half, every start
+  of an epoch `< b`); `le.mu`'s share (`lessorTimeMu`, and `lessorTimeMuT`/`lessorTimeMuF` for the swap) keeps every
+  history's entries of an epoch `≤ ε` (`epochBelow (ε + 1)`, in `xhistMu`'s property; in `lessorTimeMuT`, a second
+  conjunct of `xTieAt`) and its starts' half at `epochEsMu … (ε + 1)`. Kept by every transition (`_insert`,
+  `_delete`, `_update`, `_recover`, `_hist`, `_forever`, `_insert_forever`, `_demote`, the appends `_grant`/`_renew`
+  by `epochBelow_snoc`, an entry of the current epoch). The bump now returns `lessorTimeMuFresh γl M (ε + 1)`: the
+  same resources at the new epoch with every entry and start of an epoch `< ε + 1`; `lessorTimeMu_start` records
+  `ε + 1`'s start `(τs, ms, D)` from it (the key is fresh, `epochEsMu`; each history's new floor is vacuous,
+  `epochFloor_below`, transferred into the invariant by `xhists_start`), and gives `epochStart` and `le.mu`'s share
+  back. `Promote`'s first loop carries `lessorTimeMuFresh ∨ lessorTimeMu` and records the start at its first
+  refresh's reading (`lessorTimeMu_startO`, with the reading `ra`: `(ra.τ, sint.Z ra.mono, sint.Z d)`); with no
+  lease, the share is weakened unrecorded (`lessorTimeMuFresh_weak`). No spec changed. Not yet recorded with the
+  start: a boot-reading fact of it (the floor's drift step will need `xAnchor (ms, τs)`-like evidence beside `Es`'s
+  entry; `Promote` has `leaseAnchor (some ra)` at the record). Option (a) of r11 sized in "r11 (a): sizing" at the
+  end of this note: about 200-250 lines in 15-18 files, plus a fork change: the lessor's `minLeaseTTL` is a float
+  conversion, an arbitrary `int64` in the model, so `ttl ≤ 946080000` holds of granted and recovered leases only with
+  a clamp in `newLessor` (a1).
+- r11 (2026-12-08, step 4 session "s4lease, r9 (ii)'s check"; **a finding, for review: (ii)'s locality lemma is
+  false**). The check holds: under S3 an in-class lease (`ttl ≤ 946080000`, `0 ≤ D ≤ promoteDMax = 7·10^16` ns) keeps
+  its monotonic reading through the first loop's refresh (`LessorTime.lean`'s `inclass_keeps_mono`, the arithmetic;
+  wiring it into `Lease.refresh.spec` needs `time.Now.atomicSpec` to pass on the reading's wall seconds and S3's facts
+  of them, and `Add`'s keep direction: ledger). But "out-of-class leases are covered by the locality lemma wherever
+  the sort puts them" fails: a lease without a monotonic reading, after the base in the sorted order but reading below
+  it in the loop (its `Remaining()` is the wall clock's), piled, widens the window by `bw − rem_p`, and the next
+  in-class lease of the window gets a delay that much below its floor (`pile_locality_counterexample`: `delay_l =
+  −4.997 s`). Kind (1) no-mono leases (wall past 2157) have `rem_p > 1.016·10^18 ns`, above every in-class lease, so
+  "monotonic first" with their wall-clock facts would do; kind (2) (`ext + d` wrapping, `ttl > 4.6·10^9 s`, a
+  first-loop wall clock before 2011) can read anything, and no order or key covers them. So the per-lease floor needs
+  a lessor-wide condition, or a lower bound on the wall clock in S3. Options (a)-(c) in the ledger's entry; Go side:
+  `nonissues/etcd-lease-promote-nomono-window.md`. Stopped there (the session's instruction: a genuine gap, stop and
+  report; it is not Perennial's: the facts Perennial lacks, kind (1)'s wall clock, would not suffice). Nothing of
+  item 2 (the loop invariant) is built; `pileWin` and its lemmas stand for whichever option.
+- r10 (2026-12-08, step 4 session "s4lease, the merge and `Remaining`"; r9 ruled by coordinator-E #84 7533559945:
+  **(ii)**, the floor for the class `ttl ≤ 946080000` with `D` bounded, plus a locality lemma in its ledger entry (a
+  misordered out-of-class lease does not break another lease's floor); to check first whether "monotonic first" can
+  be dropped: every in-class lease keeps its monotonic reading under S3 (`now + ttl < 2157`), so only in-class leases
+  need ordering by `e_l`). Done: `origin/lean` (d6 (S), d6 (C)) merged; **Q1**: `xS3` (r7's text) in
+  `LeaseRealTime.lean` with `xS3_iff`, `remainingOf` restated over it; **§2.1's `Remaining`**: post `+ remainingAt e r
+  d` (`xS3 → hasMono → sint.Z d = max (ext + s − mono) MinInt64`, the reading `mono ≥ r`; ledger). **Not done, and
+  why:** (a) `Pf := srvOutK k` in `NewServer`'s/`applySnapshot`'s posts: the proved arms (`solo`) run the backend in
+  plain mode, where `bSynced` is `bModeTag γ none` and gives no `monoNatLbOwn γpf (idx D)`; the `gen` arms' keep
+  `KbL` is abstract (dist instantiates `KeepB`), so its output is not `srvOutK k` in the spec; and `applySnapshot`'s
+  new backend opens at the caller's mode, plain today. A real instance needs (i) `Pf` by custody (`solo`: a plain-mode
+  invariant raising `γpf`, or `True` with the lease's spent record custody-dependent), (ii) `gen`'s `KbL` fixed to
+  `KeepB` (or its output exposed), (iii) `applySnapshot` reopening in crash mode with the payload carried (03's
+  "carrying `pf` through the swap", §1.3), and (iv) `Pf` threaded through every spec from the built part to
+  `ApplyLeasePrimary` (`isServer`'s users default it today). A design decision (coordinator / etcd-grove-03).
+  (b) **Q3** (`Demote`'s post `epochEnded`, `Recover`'s pre): the epoch's end element (`ε ↪[γt.ee]`) is held only by
+  `lessorTimeMuT`'s `primTie`, which is not in `lessorMu` until the swap; with today's `lessorTimeMu`, `Demote` has no
+  element to persist, so its post cannot give `epochEnded` and `applySnapshot` cannot pass it to `Recover`. Q3 lands
+  with the swap (or with `primTie` moved into `lessorTimeMu` first, which makes `Promote` take `epochEnded γl ε` and
+  allocate `ε + 1`'s element: part of the swap's (2)).
+- r9 (2026-12-08, step 4 session "s4lease, option (b)"): **the refresh's floor premise is gone; the pile-up loop
+  invariant is blocked on the sort's mixed comparisons.** Done (ledger entry): `time.Time.Add.monoSpec` states the kept
+  reading without wrap (`sint.Z t'.ext' = sint.Z t.ext' + sint.Z d`, proved over Perennial's translation);
+  `Lease.refresh.spec`'s post gains, under `ClockStepSat ReadingCond`, `e'.hasMono → sint.Z e'.ext' + sint.Z a.s =
+  sint.Z a.mono + S ∧ S < MaxInt64` (`S` the refresh's saturating sum; from `Now()`'s `ext = mono − startNano ≥ 1`,
+  `startNano + 1 = nanoOf mono0` of an earlier reading, `0 < mono < 2^62`); `promote_entry_floor` takes `S < MaxInt64`
+  in place of `0 ≤ D`, `0 ≤ ttl`, `D + ttl·10⁹ ≤ MaxInt64` and the readings' order (`promote_DT_cap` removed). `D ≥ 0`
+  is not needed (and the server's `leaseD` is positive anyway, `leaseD_pos`). **Not done, and why:** §2.2's sort on
+  `wp_gapLess` needs, besides `Remaining`'s exact monotonic value (its post today gives only `remainingLb`'s
+  `0 < d → hasMono → r < ext + s`; §2.1's `+ ∃ mono, … d = ext' + s − mono` is unmade; the proof has
+  `d = subMonoOf ext (nanoOf mono − s)` in hand), keys for the leases without a monotonic reading. Point 5 (§6)
+  showed their comparisons with a monotonic lease are consistent ("mono first") only when every monotonic lease's
+  remaining time is below `W ≈ 1.0·10^18` ns, which needs `D` small and a TTL cap that holds of `Recover`ed leases
+  too; option (b) removes the sum's premise but not this one. With (b) and no such bound, `Promote.spec`'s arbitrary
+  `d` (or a `Recover`ed TTL over 32 years) makes large monotonic leases whose order against no-mono leases depends on
+  the wall clock, so the floor's case 2 is unprovable for them (point 5's second option). To decide (coordinator):
+  (i) a bound `0 ≤ D ≤ W − 946080000·10^9`-ish (from `leaseD` and etcd-dist's extension) in `Promote.spec` or the
+  server's tie, plus the TTL cap in `lessorMu` (Grant's 946080000; `Recover`'s bucket TTLs), then `wp_gapLess`
+  generalized to the two-class order; or (ii) the floor only for the consistent class, the others excluded from the
+  promises. Either way the wall-clock facts of a no-mono `Remaining` (`Until`/`Sub` on the wall, Perennial's specs
+  give none) are needed for "mono first".
+- r8 (2026-12-08, step 4 session "s4lease, (P1)"; coordinator-E #84 7532176176: **(P1) confirmed, (P2) rejected**;
+  Q1 yes: the tie is `xS3 → xTie …` with `xS3` the very definition `Remaining.spec`'s hypothesis uses, moved to a
+  defs module and `Remaining.spec` restated over it, ledger lines before the mints' posts change; Q3 yes: `Recover.spec`
+  takes `epochEnded` (threaded from `applySnapshot` after `leaseDemote`) and `Demote`'s post gives every record
+  `forever` and the epoch ended, both in place, ledger first). Done under (P1): `Promote.spec` takes the `.promote`
+  entries' payload `□ (∀ id, Wp γl id (ε + 1))` (§2.1, stated of every id while the server's `Wp` is trivial; ledger);
+  `xhist_append_core`'s floor obligation reads the epoch's start (`epochStartO γl x.ep oS`, agreed with the time
+  invariant's `Es`: a `.promote` entry meets only its own epoch's start's floor; `Grant`/`Renew` pass `none`); the
+  floor's arithmetic for `Promote`'s entries (`LessorTime.lean`: `promote_sat_ge`, `promote_entry_floor`,
+  `promoteDelayZ_bounds`, the window invariant `pileWin` with `pile_floor`, `pile_next`, `pileWin_count`, `pile_gap`).
+  **`Recover` is not a segment start** (recorded at the coordinator's request; r6 (b)): the fork calls `Recover` only
+  at `server.go:1126` (`applySnapshot`), right after `s.leaseDemote()` (`:1124`, lease-fix7's comment `:1116-1123`), on
+  the apply goroutine (`applyAll` → `applySnapshot`), which is the only promoter (`ApplyLeasePrimary` →
+  `leasePromote`, `lease_primary.go:99`); `newLessor`'s `initAndRecover` runs before any promotion. So a `Recover`
+  never meets a primary lessor, `Recover.spec`'s `epochEnded` gives `dc = nil`, and no `.recover` entry or segment
+  start is needed (one would break L1 for promoted leases: its first entry is only `≥ τ_now + t/(1+ρ)`).
+- r7 (2026-12-08, step 4 session "s4lease, the swap", **a proposal, for review**): **the swap of `lessorTimeMuT`
+  into `lessorMu` cannot carry a named hypothesis.** `lessorMu` is the write lock's invariant: every method's
+  `wp_proof` restores it, so a hypothesis of `Promote`'s or `Renew`'s tie step (`hPromoteTie`, `hv`'s case (ii))
+  becomes a premise of that `wp_proof`, which the server's `Link` can pass only as a proved law. So the swap lands
+  only once every writer keeps the tie outright. Two writers cannot yet:
+  (1) **`Renew` of a record without a monotonic reading, while primary** (`hv` (ii)). Such a record comes from
+  `Promote`'s saturated or overflowed `Add` (wall past Go's window end, 5907646592 s, or `MaxInt64`'s ≈ 2262); a
+  `Renew` replaces it only if `now + ttl` is after it by wall, and `now`'s wall is below `wallLimitSec` (4891363200)
+  only under `ClockStepSat ReadingCond` (S3: `ReadingCond` holds of the readings only under it, as `mono < 2^62`,
+  `leaseAnchor_mono_lt`). Without S3 the replace case is reachable in the model and its entry (`m < 2^62 ≤` the last
+  entry's) breaks (mono). The exact form of the gap: in `lessorTimeMuT_renew`'s situation with `¬ xvMono v`,
+  `refreshKeepLater`'s result `w` is `v` (or its entry is not appended). **Proposed:** the tie holds under S3, `xS3 →
+  xTie …`, with `xS3 := ∀ (S : ExtSemantics clockExt) [ClockSemOk] [HasExt clockExt], ClockStepSat ReadingCond`
+  (`HasExt.sem_eq` pins `S` to the program's clock, so in a proof's context `xS3 ↔ ClockStepSat ReadingCond`); each
+  writer splits on `xS3` (classically): without it the tie is vacuous and nothing is appended; with it, the
+  no-monotonic arm records the wall bound and `Renew`'s replace case is refuted. Every use of the tie downstream is
+  S3-conditional already (`Remaining`/`expired`'s posts, `grantMint`/`renewMint`'s `m`), so the mints' posts take the
+  same `ClockStepSat ReadingCond → …` form. S3 enters only through `ReadingCond` (ruling 7522595641).
+  (2) **`Promote`'s `.promote` entries** (`hPromoteTie`). The append needs the payload `□ lessorWp γl id (ε+1)` per
+  lease (not in today's `Promote.spec`; §2.1's pre has it) and a floor at the epoch's start (`xhist_append_core`'s
+  floor obligation is `∀ τs D`, impossible for a segment's first `.promote` entry; it must read the epoch's `Es`
+  entry, item 4); and the histories need an epoch bound (`∀ x ∈ h, x.ep ≤ ε`, kept by the bump and every append), so
+  the bumped epoch has no entry. The exact form of the gap: after the loops, `lessorTimeMu`'s state at `ε+1` with
+  every live lease's final record and anchor (`leaseMeta`) ⊢ `lessorTimeMuT γl M c 1` (`c` the new `demotec`).
+  **Options:** (P1) thread §2.1's `Promote` pre and item 4's floor before the swap; (P2) an interim fourth arm,
+  `xvMono v ∧ pr ∧ entriesIn h ε = []` ("`Promote`'s entry not yet appended"), which `Promote` establishes (with the
+  epoch bound) and `Renew` leaves by appending the epoch's first `.renew` entry (growth, floor and seal are vacuous
+  for it), removed by item 4. Under (P2) `Expired`'s seal (item 3) cannot be minted for such a lease.
+  (3) `hv` (i), a `forever` record while primary: the tie's `forever` arm gets `¬ pr` at lock release; `Demote`'s
+  loop (which writes `forever` while primary) needs a loose form over the keys done (`wp_map_for_range`'s
+  `keys.take i`), and `Recover` §2.1's `epochEnded` (its spec and `Demote`'s post, §2.1, ledger entries; the server's
+  `applySnapshot` passes `Demote`'s `epochEnded` to `Recover`). Done this session: `lessorTimeMuT_fractional` (with
+  `xTtlTie_agree`, `primTie_fractional`), the swap's one prerequisite independent of the arms.
+- r6 (2026-12-08, step 4 session "s4lease, the seal freeze"): **the seal freeze; `Recover` never meets a primary
+  lessor.** (a) §1.2's seals: a mint must hold a reader's share of `le.mu`, so that none appears while `Renew` holds
+  the write lock between its re-check (`ls:484`) and its append. `LessorTimeNames.fz` is a ghost variable
+  `Option w64` (the frozen lease), half in `lessorTimeInv`, half in `le.mu`'s share (`lessorTimeMuT`, at `none` in
+  every share `q`); the invariant keeps, per history, `fzOk f id h`: if `id` is frozen, the segment of its last entry
+  has no seal. `Renew`, before the re-check, peeks (`lessorTimeMuT_peek`): either that segment is sealed, at the last
+  entry, `v.2 + s` (`▷` the seal's `xClockPast`, `¬ leasesNoExpiry`), which the re-check refutes when given the
+  seal's bound as `r` (`xClockPast_lb`, `seal_notExpired_false`), or it freezes `id` (`lessorTimeMuF`); the append
+  core lifts the freeze (`xhist_append_core` at `f0 = some id` needs no seal refutation). A minter (`Expired`'s
+  seal, item 3), at its reader share `fz (q/2) none`, refutes `f = some id` by agreement, so it never meets a frozen
+  segment. `Expired.spec` is unchanged (its seal post is item 3's). (b) `Recover` on a primary lessor is not
+  reachable in the fork: `applySnapshot` demotes right before it (`leaseDemote()`, `srv:1124-1126`, lease-fix7), on
+  the apply goroutine, which is the only promoter (`ApplyLeasePrimary`, `lp:99`); `newLessor`'s `initAndRecover`
+  runs before any promotion. So §2.1's `Recover.spec` pre `epochEnded γl ε` (with `primTie`, `lessorTimeMuT_ended`)
+  makes `dc = nil` at `Recover`. The proposed alternative, a `.recover`-like segment start for a `Renew` of a
+  `forever` record while primary, does not work: the segment's first entry, `reachBound (now, now + TTL)`, is only
+  `≥ τ_now + t/(1+ρ)`, not L1's `τs + (D + t)/(1+ρ)`, so a promise of an earlier claim `k < ε` handed over by
+  `Promote` (§4 (iii), `X ≤ τ + (D + t)/(1+ρ)`, `τ ≤ τs`) is not covered, and `Expired`'s post (the epoch's first
+  entry a grant or a promote) fails. In Go the same: a `Recover` on a primary would reset a promoted expiry to
+  `forever` and a `Renew` would then shorten it below `Promote`'s extension; lease-fix7's demote prevents it.
+- r5 (2026-12-08, ruling 2 of #90 7522595641, option (i)): **per segment.** A client may grant with an explicit ID,
+  one it just revoked, within the same epoch (`EtcdServer.LeaseGrant`, `v3_server.go:435-439`, picks an ID only for
+  `r.ID == NoLease`), so "`id` is never re-granted" is false of etcd. An epoch's entries of a lease are cut into
+  **segments** at each `.grant` (`segIn`: from the lease's last grant within the epoch; `segIdx`: the grants so far).
+  L1 (`epochFloor`), (mono) (`epochMono`) and the seals (`sealOk`, keyed `(id, ε, segIdx)`) are per segment
+  (`LessorTime.lean`, `InvLessor.lean`): a re-grant may start below the old segment (a shorter TTL) and is not
+  stopped by the old segment's seal. §4's "Per segment" says what this asks of the server side.
+- r1 (`d1c64b5e46`), r1.1 (`ddf38d23e8`: no `pile` kind; the `KVNames.clk`/`lp` tie).
+- r4: N1 on etcd-grove-03's formulation (#84 7515748836): the tokens stay in the cluster invariant, a spent claim
+  records `monoNatLbOwn pf_m j` over a per-member persisted-index floor in `srvKB`; r3's homes and moves dropped.
+  N4 is fix12's TTL cap (#90 7512523125, 7512815445).
+- r3: re-review 2 (`/shared/tmp/stage-b-review2-2026-12-08.md`, #90 7512245450), its findings tagged `[N1]`…`[N5]`,
+  `[M-b]`, `[M-c]`, `[L-a]`…`[L-c]`: the token's durable and volatile homes (N1; superseded by r4); the refresh's overflow and its
+  decision, B1 = (c) with a saturating sum (N2, N3, Upamanyu #90 7512315263; the lease budget dropped); leases
+  without a monotonic reading (N4); the combined fork pin (N5).
+- r2: the spec review of r1 (`/shared/tmp/stage-b-review-2026-12-08.md`, #90 7511526405), each
+  finding answered where the design changes, tagged `[H1]`…`[L3]`; the coordinator's adoptions of the review's
+  §6 recommendations; B1 = (c), the integer form of the fork's `lease-fix10` (`25bfbf4`, `promoteDelay`),
+  pending Upamanyu's confirmation.
+
+The approved statements (ledger 2026-12-08, "the expiry evidence is made in two halves", revisions 1-3) stay
+as they are:
+- `validUntilUnderK` (the witness folded in);
+- `validUntilK := ∃ c, validUntilUnderK`;
+- `promisesPastUpTo`;
+- `promiseClaim` as a lemma;
+- `expiryEvK_of_commit`;
+- `revokeEvOwn`'s `some` arm carries `£ 1 ∗ promisesPastUpTo γk L c`.
+
+**The fork pin** [N5]: `lease-fix10` (`25bfbf4`, `promoteDelay`) and `lease-fix11` (`73400ee`, `Promote` closes
+the old `demotec`, L4) are **siblings** off `84bbc6b`; neither contains the other. The pin will be a commit
+combining whichever are chosen (both, if B1 = (c) and fix11 are confirmed), and §5's `Promote` row is re-run on
+it: with fix11, `Promote`'s body begins by closing the old channel, which persists the old epoch's `ee` entry.
+
+This note adds the ghost state that proves them. Go line numbers are at the fork's `84bbc6b` (read from the
+`etcd-fix9` checkout, not `.lake/go-src/etcd`, which is at `8c28a42`), except `Promote`'s pile-up, at
+`25bfbf4`:
+- `ls` = `server/lease/lessor.go`;
+- `lp` = `server/etcdserver/lease_primary.go`;
+- `lg` = `server/lease/lease.go`;
+- `srv` = `server/etcdserver/server.go`.
+
+## 0. Summary for the reviewer
+
+**(B1) The pile-up's float step: (c), decided** (Upamanyu, #90 7512315263): upstream's float `delay` replaced by
+its exact integer truncation, plus saturation; within ±1 ns on etcd's range (review H3, M4, M5; N2 below).
+- At `84bbc6b`, `Promote`'s pile-up computes `delay` in float64 (`ls:562-566`), which Perennial leaves
+  uninterpreted (`ArbitraryInt` at the conversion): the floor is unprovable as modelled.
+- The fork's `lease-fix10` (`f2c6bf9`, `25bfbf4`) computes it in integers: `promoteDelay(expires, target, gap)`
+  (`ls:586-602` at `25bfbf4`) is **exactly** `trunc(1e9·e/t − gap)`, toward zero, with
+  `q = Second·(e/t) + Second·(e%t)/t = ⌊1e9·e/t⌋` (the split form: no overflow for `e/t ≤ 9.22·10^9`) and `d =
+  q − gap`, plus 1 when `d < 0` and the remainder is nonzero. A target below 1 is taken as 1.
+- So the proof works on exact integers, with no float error term: `q − gap ≤ delay ≤ q − gap + 1`. The floor's
+  lemmas (`LessorTime.lean`) take the two sides as hypotheses (`lo`, `hi`; under (c) `lo = 0`, `hi = 1`),
+  which keeps them agnostic of B1's form, and need `1e9·e/t`'s step of the rate term: `S ≤ A` past the target
+  (`rate_ge`) and `lo + hi ≤ A_l − A_p` (`rate_step`, which needs `t ≤ 10^9`; here `t = 750`).
+- Nothing about rounding is in `Promote.spec`'s pre [M4]: under (c) there is no such fact; it is arithmetic
+  inside `Promote.wp_proof`.
+- The rate is pinned in `lessorCfg` [M5; coordinator-E 7511900390]: `leaseRevokeRate = 1000`, so `target =
+  750`. This is fixed by the code, not assumed: etcd's only `NewLessor` call (`srv:358`) passes a `LessorConfig`
+  without the field, and `newLessor` takes `defaultLeaseRevokeRate = 1000` for 0 (`ls:227-229`).
+- `promoteDelay`'s range at `target = 750` is `expires/750 ≤ 9.22·10^9`, fewer than about `6.9·10^12` leases;
+  past it, it must saturate too (N2 below). No lease-count premise (r2's derived `2^42` budget is dropped, §6
+  point 7).
+- The fork change goes in `etc/goose.py`'s fork list, with the pile-up row re-run (§5).
+
+**(N2, N3) The refresh's sum, decided: B1 = (c) with saturation** (Upamanyu, #90 7512315263). The fork
+replaces upstream's float `delay` by its exact integer truncation, plus saturation; within ±1 ns of upstream on
+etcd's range. The refresh's sum `delay + extend + ttl·Second` saturates within `int64`, always to a **later**
+expiry than the exact value (fork agent: `lease-fix10`, then the combined `lease-fix10-11`).
+- **The sum.** The pile-up refreshes with `l.refresh(delay + extend)` (`ls:566` at `25bfbf4`), and `refresh`
+  computes `extend' + time.Duration(l.getRemainingTTL())*time.Second` in `int64` (`lg:85`), with `extend' =
+  delay + D` and `getRemainingTTL() = ttl` (H4): `delay + D + ttl·10^9`, which must stay below `2^63 ≈ 9.223·10^18`.
+- **Which inputs wrapped** (before saturation). `ttl ≤ MaxLeaseTTL = 9·10^9` s (`ls:40`), so `ttl·10^9 ≤ 9·10^18`
+  and about `2.2·10^17` ns is left; `D = 10^9` (§6 point 3); `delay ∈ [q − gap, q − gap + 1]`
+  (`SatArith.lean`: the value `promoteDelayZ`, its pieces' bounds `pd_bounds`), `q = ⌊10^9·k/750⌋`, `−gap` up to the second loop's elapsed time (below `2^62`, the
+  clock's range, `EnvFacts.lean`). With leases at `ttl ≈ MaxLeaseTTL` in one window: (a) `k > 1.65·10^11 ≈
+  2^37.3` leases (`q > 2.2·10^17`), or (b) any `k > 750` with the loop stalled about 7 years. The wrapped duration
+  is about `−9·10^18`: the expiry is centuries in the past (by the monotonic reading, or by the wall clock when
+  `addSec` strips it, go1.27.3 `time.go:192-203`), the lease is `Expired` at once and revoked, below L1's floor.
+  (`nextWindow = baseWindow + delay`, `ls:565`, can wrap too; harmless: the wrapped value is smaller, and
+  `remL ≤ wrapped` implies case 2's bound over `ℤ`.)
+- **Why saturation closes it.** The floor is a lower bound on the new expiry. A saturated sum is `≥` the exact
+  one, which is `≥` the floor (§2.2, over `ℤ`): so the floor holds whether or not the sum saturates. A saturated
+  duration (`MaxInt64`, 292 years) makes `Time.Add` drop the monotonic reading (the wall seconds pass 2157 from any
+  reading after 1885): the lease is in N4's wall-stripped class, recorded with `m ≥ 2^62`, never sealed, never
+  `Expired` in the wall window. **`Promote.spec` gets no new `receiptBound` premise**: r2's `2^42` budget is
+  dropped (§6 point 7).
+- **What still needs a bound, and why.**
+  - **`promoteDelay`'s own range** (`ls:594-596`): `q = Second·(e/t) + …` overflows once `e/t > 9.22·10^9`
+    (`e > 6.9·10^12` leases at `t = 750`), and `d = q − gap` once `q − gap ≥ 2^63`. The lessor's map is only
+    known to be below `receiptBound = 2^48 + 1 ≈ 2.8·10^14` (`preceipt_lt`), which does not exclude it. A wrapped
+    `q` is not `≥` the exact value, so the refresh's saturation does not help. **Needed: `promoteDelay` saturates
+    too** (`q` and `d` at `MaxInt64`, a later delay, hence a later expiry), or a count bound of `6.9·10^12`
+    (§6 point 7's budget, sized down). Asked of the fork agent with this revision.
+  - **The sort's existing premise** `receiptBound GF ≤ 2^62` (r1's, `lessor__Promote.lean:48`: `sort.Sort` takes at
+    most `2^62` elements) stays as it is; it is not new and the callers discharge it (`2^48 + 1 ≤ 2^62`).
+- **Upstream wraps the same way.** At `f061acd09` (etcd main), `refresh` is the same (`lease.go:84-89`), `Promote`'s
+  pile-up is `l.refresh(delay + extend)` (`lessor.go:527`) with `delay = time.Duration(float64(time.Second)·
+  (float64(expires)/750) − float64(remaining − baseWindow))` (`:521-525`), `extend = s.Cfg.ElectionTimeout()`
+  (`server.go:1960`), and `Grant` accepts `ttl ≤ MaxLeaseTTL = 9·10^9` s (`lessor.go:40`). So (a) about
+  `1.65·10^11` maximal-TTL leases in one window, or (b) a seven-year stall of the second loop, wraps upstream's
+  sum and revokes the lease at once, before its TTL. A `nonissues/` candidate (far beyond real use; no Go
+  demonstration yet), not an `issues/` one.
+
+**The size** is above (top of the note). **Specs above the lease package that change** (they need
+coordinator-E's OK before anything is built on them; §2.3):
+- `leaseRenewAsPrimary.spec`, `waitLeaseAckWindow.spec`, `leaseFreshRead.spec`, `leasePromote.spec`,
+  `ApplyLeasePrimary.spec` (the epoch half, the promote token), `confirmLeaseClaim.spec` (unchanged text; its
+  invariant changes), `LeaseRenew.spec`, `leasehttp`'s renew handler (`τ0`), apply's `Checkpoint` caller;
+- the defs `lessorOk`, `lessorCfg`, `srvLeaseClaimInv`, `srvLeaseConfInv`, `KVNames` (one nested record),
+  `kvInv`'s grant and claim arms, the lease bucket's image (`rem = 0`), the restart's durable invariant (the
+  promote tokens).
+
+**One fingerprint round** [M6]: the definitions that reach axioms change once, in one series, with the real
+`W`s (§9).
+
+## 1. The ghost
+
+### 1.1 What each part is for (the closure, in one paragraph)
+
+At `revokeExpiredLease`, claim `c` is read first (`lp:350`), then `Expired(L) = true` under `le.mu`'s read lock
+(`lp:354`, `ls:498-503`). Let `ε ≥ c` be the lessor's epoch at the reading (`Expired`'s post, from the caller's
+`epochLb γl c` [M1]). Every promise `(k, X)` of `L` with `k ≤ c` must be `≤` real time now (`realTimeLbK γk X`),
+including promises minted later. Three facts give this:
+- **(S) same epoch** (`k = ε`, so `ε = c`): every promise tagged `ε` is `≤` some entry of L's expiry history in
+  epoch `ε` on the lessor that owns `ε`. Within an epoch the entries only grow. A reader that finds L expired
+  *seals* `(L, ε)` at the current entry, and no entry follows a seal. So every promise tagged `ε` is `≤` the
+  sealed expiry `≤ τn`.
+- **(F) older tags** (`k < ε`): every promise tagged `k` is `≤ τ_reg + (D + t)/(1+ρ)` for a registered real time
+  `τ_reg` that every later promotion record exceeds (`stampOkK`). L's first entry in epoch `ε` decides the rest:
+  - **promoted** (L was in the map at `Promote(ε)`): every entry of `(L, ε)` is `≥ τ_rec(ε) + (D + t)/(1+ρ)`
+    (L1). With `τ_reg ≤ τ_rec(ε)`, this gives `X ≤ τn`;
+  - **granted in ε**: no promise of L has a tag `< ε`. L's only grant is after `ε`'s entry, so L is live at no
+    prefix whose claim is `< ε`, which contradicts the promise's folded witness.
+- **(W) the witness** (`validUntilUnderK`'s second conjunct, from O1): `L` is live at a committed prefix whose
+  latest claim is the tag.
+
+All three rest on **one lessor per claim** (`c ↦ γl`, minted once): the promote token of §1.3 [H2].
+
+### 1.2 Lessor-level ghost (package `lease`, generic: it names no KV state)
+
+A new component of `LessorRdNames`, `lrnTime γr : LessorTimeNames`, pinned like the others:
+
+```lean
+structure LessorTimeNames where
+  ep  : GName   -- the promotion epoch: monoNat (authority split: lessorMu's half, the apply thread's half)
+  xh  : GName   -- ghost map: id ↦ GName of the lease's expiry history (monoList XEntry)
+  sl  : GName   -- ghost map (id, ε) ↦ XEntry, persistent elements: the seals
+  ee  : GName   -- ghost map ε ↦ (): own 1 while ε is primary, persistent once it ended [M3.1]
+  es  : GName   -- ghost map ε ↦ (Rat × w64 × Duration), persistent: the epoch's start (first reading's τ, mono; D)
+  wv  : GName   -- saved predicates fixed at NewLessor: W (live ids at an epoch), Wp (promotion), Wg (grant)
+
+inductive XKind | promote | grant | renew
+
+/-- One finite expiry write of a lease, in epoch `ep`: the expiry's monotonic value `m`, its real-time lower
+bound `E`, the anchor reading `a` (a reading of this boot), the TTL `t` (seconds). [H1] -/
+structure XEntry where
+  ep : Nat
+  kind : XKind
+  m : Int
+  E : Rat
+  a : w64 × Nat
+  t : Int
+```
+
+(As coded in `LessorTime.lean`, `ep : Nat`, `m t : Int`.)
+
+**An entry's bound** [H1]. The invariant keeps, for every entry, `entryOk x := x.E = reachBound x.a x.m` and
+`Clock.bootReading x.a` (persistent, a reading of the lessor's boot). So `E` is a lower bound of the real time at
+which the clock reaches `m`, valid against every **later** reading `y` of the boot with `v_y ≥ m` [L-a] (`reachBound_le_pair`,
+`RealTime.lean:89-90`, which also needs `v_a ≤ v_y`; a pile-up entry's `m` can be below its anchor's `v`):
+`x.E ≤ τ_y`. The invariant keeps `machineClockLb x.a.1` beside the anchor, so the seal's reading, later than the
+anchor, has it. That is the seal's
+`x.E ≤ τn`. Each writer's choice of anchor:
+- a new expiry (`refresh`, `refreshKeepLater` taking the new value): the writer's own reading `a`, so `E =
+  reachBound a m`; `(mono)` against the previous entry `o` of the epoch is `reachBound_later_ge` (the upper drift
+  bound, `m_o ≤ m`);
+- `refreshKeepLater` keeping the old expiry (`lg:102`): `keepAnchor o a m`, the one of the old anchor and the new
+  reading with the larger bound (`E = max(E_o, reachBound a m)`); `(mono)` is `keepAnchor_ge_old`, the promise
+  `keepAnchor_ge_new` with `promise_le_reach` (`m ≥ v_a + ttl`). (r1 kept `E_o`, which a slow clock puts below
+  the promise: ρ = 0.1, 10 s real over 9 s of clock, `m_o = v_a + ttl`, `E_o` about 0.8 s short.)
+
+**The epoch** is `monoNatAuthOwn γt.ep q ε` (fractional, so a reader under `RLock` reads it).
+- `lessorMu q` holds `q/2`. The apply thread holds `1/2` (`epochHalf γl ε`), passed to `Promote`, `Grant`,
+  `Revoke` and `Recover`.
+- `epochLb γl ε := monoNatLbOwn γt.ep ε`.
+- `Promote(n)` raises it to `n` (a ghost argument, `ε < n`) under the write lock with both halves. `Demote`
+  leaves it.
+- A reader with `q/2` and a caller's `epochLb γl c` concludes `c ≤ ε` (`monoNat` auth-lb) [M1].
+
+**The epoch's primacy** [M3.1, M3.2]. `γt.ee`'s entry for `ε` is `ε ↪[γt.ee] (DfracOwn 1) ()` while `ε` is
+primary and `ε ↪[γt.ee]□ ()` (`epochEnded γl ε`) once it ended:
+- `NewLessor` allocates the map with `0 ↪□ ()`, and returns `epochEnded γl 0` with `epochHalf γl 0`: at boot
+  `demotec = nil`, and the apply thread's tie `ε = cl ∨ epochEnded γl ε` holds by the right arm whatever claim it
+  loads (`srv:405`, `lp:116-126`);
+- `Promote(n)` inserts `n ↪ (DfracOwn 1) ()` (`n` is fresh: every key is `≤ ε < n`) into `lessorMu`;
+- `Demote` persists it (`ls:587-590`), minting `epochEnded γl ε`;
+- so `lessorMu` with `demotec ≠ nil` owns `ε`'s entry, and `epochEnded γl ε` contradicts it
+  (`ghost_map_elem_valid_2`): Grant's primary arm refutes the caller's `epochEnded` alternative.
+
+**The history** of lease `id` is `monoListAuthOwn γh q h` (`id ↪[γt.xh]□ γh`).
+- `lessorMu q` holds `q/2`; the invariant `lessorTimeInv` holds `1/2`.
+- Writers (write lock) append with both. Readers take `xhistLb γl id h := ∃ γh, id ↪[γt.xh]□ γh ∗
+  monoListLbOwn γh h`.
+
+**The invariant** (persistent `inv`, not under `le.mu`):
+
+```lean
+def lessorTimeInv (γl : GName) : IProp GF := iprop(∃ (H : GMap w64 (List XEntry))
+    (Sl : GMap (w64 × Nat) XEntry) (Ee : GMap Nat Unit) (Es : GMap Nat (Rat × w64 × Duration)),
+  ([∗map] id ↦ h ∈ H, xhistHalf γl id h) ∗ ghost_map_auth γt.sl 1 Sl ∗ ghost_map_auth γt.ee 1 Ee ∗ -- the fraction is in the element
+  ghost_map_auth γt.es 1 Es ∗
+  -- (anchor) every entry's bound is its anchor's, the anchor a reading of this boot [H1]
+  ([∗map] id ↦ h ∈ H, [∗list] x ∈ h, ⌜entryOk x⌝ ∗ Clock.bootReading x.a) ∗
+  -- (mono) within an epoch, the entries of a lease never go down
+  ⌜∀ id h, H !! id = some h → epochMono h⌝ ∗
+  -- (seal) a seal is the last entry of its epoch, and the clock has passed it
+  ([∗map] (id, ε) ↦ x ∈ Sl, machineClockLb x.m ∗
+     ⌜∃ h, H !! id = some h ∧ lastInEpoch h ε = some x⌝) ∗
+  -- (L1) after a promote entry of epoch ε, every entry of ε is at least the epoch's floor
+  ⌜∀ id h ε τs ms D, H !! id = some h → Es !! ε = some (τs, ms, D) → epochFloor h ε τs (sint.Z D)⌝ ∗
+  -- the entries' payloads: a grant entry of epoch ε carries `Wg γl id ε`, a promote entry `Wp γl id ε`
+  ([∗map] id ↦ h ∈ H, [∗list] x ∈ h, xPayload γl id x))
+```
+
+where (all in `LessorTime.lean`, step 2):
+- `epochMono h`: the entries of each epoch, in order, have growing `E`;
+- `lastInEpoch`/`firstInEpoch`: the last/first entry with that epoch; `promotedIn h ε`: the first is `.promote`;
+- `epochFloor h ε τs D := promotedIn h ε → ∀ x ∈ segIn h ε, τs + (D + x.t·10^9)/(1+ρ) ≤ x.E` (r5: per segment,
+  `segIn h ε` the entries of `ε` from the lease's last grant within `ε`, `promotedIn` its first being `.promote`;
+  `epochMono` and the seals likewise per segment);
+- `(seal)` with `(mono)` gives that no `ε` entry follows a seal of `ε`. A writer that would append one has just
+  read the clock below `x.m` (`Renew`'s re-check, `ls:470`), while the seal holds `machineClockLb x.m`. That
+  contradicts the boot's monotonic clock (`machineClockLb_le_readAU`, S2's `machineHist` fact; to check).
+
+**Persistent facts it hands out:**
+
+```lean
+def sealed (γl : GName) (id : w64) (ε : Nat) (x : XEntry) : IProp GF := (id, ε) ↪[γt.sl]□ x
+def epochEnded (γl : GName) (ε : Nat) : IProp GF := ε ↪[γt.ee]□ ()
+def epochStart (γl : GName) (ε : Nat) (τs : Rat) (ms : w64) (D : Duration) : IProp GF := ε ↪[γt.es]□ (τs, ms, D)
+/-- [L2] the entry's kind: (S) needs the token's entry to be a renewal or a grant -/
+def renewTok (γl : GName) (id : w64) (ε : Nat) (x : XEntry) : IProp GF :=
+  iprop(∃ h, xhistLb γl id h ∗ ⌜x ∈ h ∧ x.ep = ε ∧ (x.kind = .renew ∨ x.kind = .grant)⌝)
+```
+
+**`lessorMu q` gains:**
+- `q/2` of the epoch;
+- `q/2` of every live lease's history;
+- the primacy tie: `demotec ≠ nil → ε ↪[γt.ee] (DfracOwn 1) () ∗ □ W γl L ε ∗ (every live id's last entry
+  is of epoch ε)`; `demotec = nil → epochEnded γl ε`;
+- **the expiry tie** [M3.3], per live lease: its expiry (the lessor's half of `leaseExp`) is `forever`, or it has a
+  monotonic reading and `ext' + s = x.m` for `x` the history's last entry, with `x.ep = ε` and `demotec ≠ nil`,
+  or it has no monotonic reading (L1 below). After `Demote` (`ls:580-582`) every expiry is `forever` and the
+  history keeps `ε`'s last entry; the seal and `Renew`'s re-check read the current expiry through this tie.
+
+**The saved predicates** pinned at `γt.wv` take the lessor's name [M2's care point]: `W : GName → List w64 →
+Nat → IProp GF` (the live ids at the epoch), `Wp, Wg : GName → w64 → Nat → IProp GF` (an id live when the epoch
+began; an id granted after it began). `NewLessor` takes them before `γl` exists and pins them; the lessor uses
+them at its own `γl`. `lessorW γl ids ε := W γl ids ε` read at the pin. A law `W γl ids ε ⊢ W γl ids' ε` for
+`ids' ⊆ ids` (a premise of `NewLessor`, which the server's instance meets) spares `Revoke` its `W (L.erase id)`
+obligation [L3].
+
+**`isLeaseObj`/`leaseMeta`** gain `remainingTTL ↦ 0` in place of `∃ r, remainingTTL ↦ r`
+(`InvLessor.lean:1362-1365`) [H4], so `getRemainingTTL() = ttl` (`lg:76-81`) and every entry's `t` is the lease's
+`ttl`. The history is per id, not per `*Lease` (Recover makes new objects). **`lessorRdInv`** gains
+`inv lessorTimeN (lessorTimeInv γl)` through `LessorRdNames`.
+
+**`lessorCfg`** [M5] gains `⌜sint.Z rr = 1000⌝` (in place of `0 < sint.Z rr`); its docstring says the rate is
+fixed by the code (`srv:358` passes none, `ls:227-229` defaults it to 1000), not by an assumption. (Changed in
+step 4's one fingerprint round, not before.)
+
+**Leases without a monotonic reading** [N4; r2's L1 misjudged them]. They are **client-reachable**. `Time.Add`
+strips the monotonic reading whenever the wall seconds leave Go's packed window, 1885 to 2157 (`addSec`, go1.27.3
+`time.go:192-203`), and the model's wall clock is anywhere in `[1885, 2125)` (`EnvAssumption.lean:26-37, 79`): a
+lease of `ttl ≳ 1.0·10^9` s (32 years, below `MaxLeaseTTL`) granted or renewed at a wall reading near 2125, or of
+`ttl > 2157 − now`, has none. Two other sources: the monotonic sum's overflow (`time.go:1182-1186`, `ttl > 146`
+years), and N2's wrap. Such a lease's `Remaining` falls back to the wall clock (`lg:139`).
+- **Entries:** a write that gives (or keeps) an expiry with no monotonic reading is recorded, with an unreachable
+  `m := max(2^62, v_a + ttl·10^9)` and `E = reachBound a m`. The clock stays below `2^62` (`EnvFacts.lean`), so
+  the entry is never sealed (a seal needs `machineClockLb m`); `promise_le_reach` gives `Renew`'s post
+  (`m ≥ v_a + ttl·10^9`); `(mono)` holds, since a no-mono expiry stays so (a later `now + ttl` with a reading has
+  wall seconds below 2157 and is not `After` it, `refreshKeepLater`, `lg:97-104`), and the next mono entry is a new
+  epoch's; L1 holds (`E` is huge).
+- **The expiry tie's third arm** is "no monotonic reading, and the last entry has `m ≥ 2^62`".
+- **"Never `Expired`"** holds only for the `addSec` strip: the wall expiry is past 2157 and the wall reading below
+  2125. It fails for the monotonic-overflow strip (`ttl > 146` years from a wall reading before 1979, which the
+  model allows: the wall expiry is then before 2125). N2's wrap is gone with the saturation (§0), and a saturated
+  expiry is in the `addSec` class. The monotonic-overflow strip (such a lease's `Expired` follows the wall clock,
+  which the model does not tie to real time) is **closed by fix12's TTL cap** (r4; `lease-fix12` @ `b4fcf0f`, OK'd
+  as a fork change, #90 7512815445): `Grant` refuses a TTL above about 30 years through `ErrLeaseTTLTooLarge`, the
+  cap derived from S3's `wallLimitSec` (wall below 2125) and Go's window (2157), so every grant's and renewal's
+  expiry keeps its monotonic reading (`nonissues/` records the defect at upstream `f061acd09`: the reading stripped
+  at TTL 130.3 y, `expiry.Sub(now)` losing the wall step). Pinned only after Upamanyu rules on the driver edits
+  (#90 7513643486). (A 1979 wall lower bound is false at boot on a machine whose clock starts at the epoch; not
+  used.) **What stays in this class:** a pile-up delay of more than about 2.2 years can still push a capped
+  lease's wall expiry past 2157 and strip its reading; such an expiry is in the `addSec` class (never `Expired` in
+  the wall window), recorded with `m ≥ 2^62`, and enters the sort as a no-mono lease (§6 point 5).
+- **The sort's key** is §6 point 5 (open, and not a corner: the class is reachable).
+
+### 1.3 Server-level ghost (package `etcdserver`, defs tier)
+
+**`KVNames` gains one field** (§6, adopted): `lt : LeaseTimeNames`, a nested record of names, no agreement ghost:
+
+```lean
+structure LeaseTimeNames where
+  pr : GName   -- the promotion records, a ghost map c ↦ (τ, γl)
+  rg : GName   -- the registrations, a mono-list of (τ, S) with S : List w64
+  eo : GName   -- the epoch owners, a ghost map c ↦ Option GName: own 1 `none` = the promote token, persistent `some γl`
+  gs : GName   -- the grant stamps, a ghost map id ↦ τ0, persistent
+```
+
+`D` and `minTTL` stay out of `KVNames`: pinned by `bootCfgOk`, equal on every member (§6, adopted).
+
+**One promotion per claim, across members and reboots** [H2]. Go: `ApplyLeasePrimary(self)` commits the claim
+with the consistent index (`ForceCommit`, `lp:98`) before `leasePromote` (`lp:99`); raft replays only the
+entries above the persisted consistent index, so a claim promotes its member at most once, across restarts.
+The ghost:
+- **the token** `promoTok γk c := c ↪[γk.lt.eo] (DfracOwn 1) none`, minted by `kvInv`'s commit step for a claim
+  entry (its number `c = kvClaim` of the prefix it ends, its member `m`, its log index `j`). [N1, r4: etcd-grove-03's
+  formulation, #84 7515748836, accepted by coordinator-E.] The tokens **stay in the cluster invariant** until
+  spent; there is no per-member durable or volatile home and no move at any commit (r3's two homes and five moves
+  are dropped);
+- **the spent record**: the invariant records, for a spent claim `c` (member `m`, index `j`),
+  `monoNatLbOwn pf_m j`, where **`pf_m`** is member `m`'s **persisted-index floor**, a monoNat under a name stable
+  across boots. Its authority lives in the backend's crash payload `srvKB`, beside `γf`, with `pf ≤ metaIdxOf Dl ∧
+  pf ≤ metaIdxOf Dn` (the pattern of `γf`, `BackendKeep.lean:84-90`);
+- **raising the floor**: at `kbSyncI` the sync's output is `monoNatLbOwn pf_m (metaIdxOf Dn)`. `ForceCommit`'s
+  `bSynced` (`lp:98`) hands the apply thread that bound, and `leasePromote` spends the token with it (`j ≤
+  metaIdxOf Dn`: the claim's write and the consistent-index hook are in the transaction `ForceCommit` commits).
+  The other commits (the background timer commit, `be:466-482`; `Unlock` at `batchLimit`, `batch_tx.go:328-345`;
+  `CommitAndStop`) need not raise it: a lagging floor is safe. `applySnapshot`'s swap starts the new payload at
+  `pf ≤` the snapshot's index;
+- **at restart**: `srvKB` at `(D, D)` gives `pf_m ≤ metaIdxOf D = i`, and raft's replay applies only entries
+  `j > i`; a spent claim at `j` would give `monoNatLbOwn pf_m j` with `j > i ≥ pf_m`, which `monoNatLbOwn_valid`
+  refutes. So a replayed claim's token is unspent, still in the invariant. A claim at `j ≤ i` is never applied
+  again, and its token, if unspent, is never spent. Another member cannot promote (the token is minted for the
+  named member; the others demote, `lp:100-101`), and a token is exclusive, so it is spent once;
+- **what etcd-grove-03 provides** (their side, about 150-250 lines, riding on their plan's step 4b, which waits on
+  b4r-wire; neither gates this branch's landing): the `pf` authority in `srvKB`/`srvKBWF`; the sync's output at
+  `kbSyncI` (`bSynced`); a monotone conjunct `metaIdxOf Dn ≤ metaIdxOf S` in `IC` (from the `γ.mt` mirror and
+  `mi ≤ k`; theirs to trace); carrying `pf` through `applySnapshot`'s swap and the restart;
+- **the claim row** (03's dependency, pending coordinator-E's ruling): `ForceCommit` fits 03's owned-`Hk` mint as
+  is, but their certificate's meta row holds only the consistent index and the term, so `claimNum (dget D Meta
+  claimKey) = kvClaim (pre ++ A)` is not certified today. 03 extends `srvLink` with an eighth of the claim ghost in
+  `consInv` (`ixLinkOk` relating it to `kvClaim` of the linked prefix; `idRow` with `kvClaim A = kvClaim
+  A.dropLast`, about 100-200 lines). This design's `srvClaimLoad_tie` and the numbering of a replayed claim
+  (`claimNum D + …` matching `kvClaim`) rest on it (the alternative, the open rest-bucket law, is E's call);
+  - **(B)'s hand-off, the parked eighth (done, 2026-12-08, #84 7519754546, ledger 2026-12-08):** the apply thread's
+    `½` of `γck` is now `⅜` (`apply.claimFrac38`) plus `apply.claimPark E c := dghostVar E.γck (DFrac.own ⅛) c`,
+    a separate conjunct of `apply.claimHalf` (`apply/InvUber.lean`); `EtcdServer.ApplyLeasePrimary.spec` names the
+    `⅜` and `claimPark` apart and its write updates `γck` with `⅜ + ⅛ +` the batch lock's `½`
+    (`apply.claimPark_join`). (B)'s `TLink` moves `claimPark` into `srvLink` (`consInv`), where
+    `ixLinkAt_claimBump` takes it; `ApplyLeasePrimary`'s proof then fetches it from there. The allocations
+    (`bootstrapBackend.lean`, `SnapApplyWalk.lean`) still split `½ + ½`; the apply thread's `½` is split where it
+    becomes `claimHalf` (`apply.claimHalf_split`), so moving the eighth out touches `claimHalf`, `claimHalf_split`
+    and `ApplyLeasePrimary` only;
+- **the spend**: `leasePromote(c)` updates the token to `c ↪[eo]□ some γl` *before* calling `Promote` [M2] and
+  passes it into `Promote`'s `□ W γl L c`. The persistent entry is unique (an owned and a persisted entry of one
+  key are exclusive), so `c ↦ γl` names one lessor of one boot of one member: the (S) case's "same `γl` by `eo`"
+  and `stampOkK_rec` rest on it;
+- the size is in §8 (on this side: the mint at commit, the spent record, the apply thread's spend with
+  `ForceCommit`'s bound, the restart's refutation; the `pf` authority is 03's).
+
+**The promotion records' invariant** `promoInvK γk`:
+
+```lean
+def promoInvK (γk : KVNames) : IProp GF := iprop(∃ (R : GMap w64 (Rat × GName)) (G : List (Rat × List w64)),
+  ghost_map_auth γk.lt.pr 1 R ∗ monoListAuthOwn γk.lt.rg 1 G ∗
+  ([∗map] c ↦ r ∈ R, realTimeLb r.1 ∗ c ↪[γk.lt.eo]□ some r.2 ∗
+     ∃ P, monoListLbOwn γk.rlog P ∗ ⌜kvClaim γk P = c⌝) ∗
+  ([∗list] g ∈ G, realTimeLb g.1) ∗
+  ⌜∀ g ∈ G, ∀ c r, R !! c = some r → c ∉ g.2 → g.1 ≤ r.1⌝)
+
+def promoRecK (γk : KVNames) (c : w64) (τ : Rat) (γl : GName) : IProp GF := c ↪[γk.lt.pr]□ (τ, γl)
+
+/-- A registered real time `τ`, validated for claim `k`: every record existing at registration is for a
+claim `≤ k`, so every record of a claim `> k` was made later, at a real time `≥ τ`. -/
+def stampOkK (γk : KVNames) (k : w64) (τ : Rat) : IProp GF :=
+  iprop(∃ i S, monoListIdxOwn γk.lt.rg i (τ, S) ∗ ⌜∀ c ∈ S, uint.Z c ≤ uint.Z k⌝)
+
+theorem stampOkK_rec : inv promoN (promoInvK γk) ∗ stampOkK γk k τ ∗ promoRecK γk c τp γl ∗ ⌜k < c⌝
+    ={↑promoN}=∗ ⌜τ ≤ τp⌝
+theorem stampOkK_mono : k ≤ k' → stampOkK γk k τ ⊢ stampOkK γk k' τ
+```
+
+A record is created **inside a clock read's atomic update** (`readAU`'s `ownRealTime τ'` at `⊤`), at `Promote`'s
+first reading. At that point every registered `g.1` has `realTimeLb g.1 ≤ τ'`, so the last clause holds for the
+new record. A registration is made inside a clock read too (`leaseFreshRead`, `lp:214`), with `S := dom R`.
+
+**The promises' invariant** `promiseInvK γk`. It owns `γk.lp`'s authority (O2's answer: neither the lessor's
+invariant nor `kvInv`; a cluster-level invariant beside `kvDepInv`):
+
+```lean
+def promiseInvK (γk : KVNames) : IProp GF := iprop(∃ (Lm : GMap w64 GName),
+  ghost_map_auth γk.lp 1 Lm ∗
+  [∗map] id ↦ γp ∈ Lm, ∃ ps : List (w64 × Rat), monoListAuthOwn γp 1 ps ∗
+    [∗list] p ∈ ps, promiseOkK γk id p.1 p.2)
+
+def promiseOkK (γk : KVNames) (id c : w64) (X : Rat) : IProp GF := iprop(
+  -- (F) older tags: below every later promotion's floor
+  (∃ τ t, stampOkK γk c τ ∗ ttlK γk id t ∗ ⌜X ≤ τ + (sint.Z γk.D + sint.Z t * 10^9 : Rat) / (1 + rho)⌝) ∗
+  -- (S) the same epoch: below an entry of epoch c on c's lessor, or a grant promise with its stamp
+  ((∃ γl x, c ↪[γk.lt.eo]□ some γl ∗ lease.renewTok γl id c x ∗ ⌜X ≤ x.E⌝) ∨
+   (∃ τ0 t, id ↪[γk.lt.gs]□ τ0 ∗ ttlK γk id t ∗ ⌜X = promiseUntil τ0 t⌝)))
+```
+
+Here `ttlK γk id t` says `t = grantTTL minTTL ttl` for the grant entry of `id` (`kvGrantTTL`; persistent, from
+`kvInv`'s log), with `minTTL` the cluster's (§6, adopted: equal on every member, so Grant's and Recover's clamp,
+`ls:306-308`, `:858-860`, give every member the same `t`). (`γk.D` reads `bootCfgOk`'s pinned `D`.)
+
+**The server's instances of the lessor's saved predicates** (at `NewServer`; defined in step 5, before the
+lessor's invariants change, so the fingerprints move once [M6]):
+- `W γl ids ε := ε ↪[γk.lt.eo]□ some γl ∗ ∃ P, monoListLbOwn γk.rlog P ∗ ⌜kvClaim γk P = ε ∧ ∀ id ∈ ids, id ∈
+  (kvLeases γk P).ids⌝` [M2: the epoch's owner is in `W`, which `Renew`'s post returns];
+- `Wp γl id ε := ∃ P, monoListLbOwn γk.rlog P ∗ ⌜lastIsClaim P ε ∧ id ∈ (kvLeases γk P).ids⌝` (P ends with ε's
+  entry);
+- `Wg γl id ε := ∃ P, monoListLbOwn γk.rlog P ∗ ⌜kvClaim γk P = ε ∧ id ∉ (kvLeases γk (claimPrefix P ε)).ids ∧
+  id ∈ (kvLeases γk P).ids⌝ ∗ ∃ τ0, id ↪[γk.lt.gs]□ τ0`.
+
+`W` is monotone in `ids` (the law of §1.2).
+
+**The apply thread's epoch tie** (beside `apply.claimHalf`): `epochHalf γl ε ∗ ⌜ε ≤ cl⌝ ∗ (⌜ε = cl⌝ ∨ epochEnded γl
+ε)`, with `cl` the latest applied claim [M-b: `leasePromote`'s `ε < index` needs `ε ≤ cl`; it holds at boot (0), at
+a promote (`= cl`) and across `loadLeaseClaim`, since claim numbers only grow along the log].
+- At boot: `NewLessor`'s `epochEnded γl 0` with `ε = 0` [M3.2].
+- `ApplyLeasePrimary(own)`: `ForceCommit` hands it the token (H2), `leasePromote(n)` spends it and gives
+  `ε := n = cl`.
+- `ApplyLeasePrimary(other)`: `leaseDemote` gives `epochEnded γl ε`.
+- `loadLeaseClaim`: it demotes unless the loaded claim is `mine = ε`.
+
+`srvLeaseClaimInv` gains `m ≠ 0 → lease.epochLb γl m ∗ m ↪[γk.lt.eo]□ some γl` for `leaseClaimMine = m`.
+
+**The confirmation pointer** `confPtrOk` gains, for a confirmation `(claim, at)`:
+- `stampOkK γk claim τc ∗ Clock.bootReading (at.mono, τc)`: validated at `confirmLeaseClaim`, as below.
+
+**The lease bucket** [H4]: the backend's lease records hold `rem = 0` (`leaseEnc id t 0`), an invariant of the
+lease bucket's image (`ImageLeases.lean`), which `NewLessor`'s and `Recover`'s `initAndRecover` read (`ls:869`).
+It is kept because `Grant` persists `remainingTTL = 0` (a new lease, `lg:42-49`) and `Checkpoint`, the one other
+writer, takes `rem = 0` (§2.1). Apply's `Checkpoint` caller is unreachable because no checkpointer is installed [L-c]:
+`NewServer.spec` turns the feature off and `lessorInv` records `cp = nil` (`InvBoot.lean:286-289`), so no member
+proposes a `LeaseCheckpoint` (`srv:408-419`), and the proposal and dispatch facts give `rq.leaseCheckpoint = none`
+(`uberApplier__dispatch.lean:1079`, `DispatchKVL.lean:1147`). (r2 said `E.RW` is the server's `False`; it is a
+real write right, `E.RW = srvRestRWH γB H`, `InvApplier.lean:864`, `InvRest.lean:758`.) The bucket's writers are
+only `Grant` (`ls:317`), `Checkpoint` (`ls:380`) and `Revoke`'s delete (`ls:362`); a snapshot's bucket is another
+member's, under the same invariant.
+
+## 2. The spec changes
+
+### 2.1 Lease package (before → after; each with its drafted ledger entry in §7)
+
+**`lessor.Renew.spec`** (O1). It gains `(τ0 : Option Nat)`, the caller's `realTimeLbO τ0` and its epoch lower
+bound `epochLb γl c` [M1]. Success gives the refresh's token:
+
+```
+before:  {{ … ∗ levelTok lessorLvl ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ }} … {{ (ttl err), levelTok lessorLvl ∗
+           (⌜err = nil⌝ ∨ ErrNotPrimary ∨ ErrLeaseNotFound) }}
+after:   ∀ … (τ0 : Option Nat) (c : Nat),
+         {{ … ∗ levelTok lessorLvl ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗ realTimeLbO τ0 ∗ epochLb γl c }} …
+         {{ (ttl err), levelTok lessorLvl ∗
+           ((⌜err = nil⌝ ∗ ∃ (ε : Nat) (x : XEntry), renewTok γl id ε x ∗ ⌜c ≤ ε ∧ x.t = sint.Z ttl⌝ ∗
+              (∃ ids, ⌜id ∈ ids⌝ ∗ □ lessorW γl ids ε) ∗
+              (∀ τ, ⌜τ0 = some τ⌝ -∗ ⌜promiseUntil τ (sint.Z ttl) ≤ x.E⌝)) ∨ ErrNotPrimary ∨ ErrLeaseNotFound) }}
+```
+
+- The entry is `refreshKeepLater`'s write, `.renew` kind, anchored as in §1.2 [H1]: in both cases
+  `promiseUntil τ ttl ≤ x.E` by `promise_le_reach` (`τ ≤ τ_a`, the read's `ownRealTime`; `m ≥ v_a + ttl·10^9`),
+  with `keepAnchor_ge_new` in the keep case.
+- `x.t = ttl`: `remainingTTL = 0` [H4], so `refreshKeepLater` extends by `ttl`, which Renew returns (`ls:489`).
+- A refresh that gives (or keeps) an expiry with no monotonic reading records an entry with `m ≥ 2^62` (§1.2,
+  N4), so the post holds for it too.
+- `c ≤ ε`: the caller's lower bound against the lock's `q/2` [M1].
+- The proof's new step: at the re-check (`ls:470`), inside `expired()`'s read update, `lessorTimeInv` holds no
+  seal of `(id, ε)`. A seal would hold `machineClockLb x.m` with `x` the current entry (the expiry tie, M3.3),
+  and the reading `< x.m` contradicts it. So the append keeps `(seal)`.
+
+**`lessor.Promote.spec`.** It gains the epoch, the ghost number, the payload and the first reading's update. No
+fact about rounding [M4]:
+
+```
+before:  ∀ lp γl d, {{ … ∗ levelTok lessorLvl ∗ ⌜threadBound⌝ ∗ ⌜receiptBound GF ≤ 2^62⌝ }} … {{ levelTok lessorLvl }}
+after:   ∀ lp γl d (ε n : Nat) (L : List w64) (PQ : Nat → w64 → IProp GF),
+         {{ … ∗ levelTok lessorLvl ∗ ⌜threadBound⌝ ∗ ⌜receiptBound GF ≤ 2^62⌝ ∗ ⌜ε < n⌝ ∗
+            epochHalf γl ε ∗ leaseLiveList γl L ∗ ([∗list] id ∈ L, □ lessorWp γl id n) ∗ □ lessorW γl L n ∗
+            Clock.readAU clockMinReading PQ }} …
+         {{ levelTok lessorLvl ∗ epochHalf γl n ∗ leaseLiveList γl L ∗
+            ((⌜L = []⌝ ∗ Clock.readAU clockMinReading PQ) ∨
+             (∃ τ m, PQ τ m ∗ epochStart γl n τ m d)) }}
+```
+
+- `leaseLiveList γl L` is the owner's agreement on the live ids (from `leaseOwnW`'s half, which the apply thread
+  holds).
+- `□ lessorW γl L n` carries `n ↪[eo]□ some γl`, spent from the token before the call [M2, H2].
+- `PQ` runs at the first lease's `refresh` clock read (`ls:529`). The server creates `promoRecK` there.
+- `Promote` appends one `.promote` entry per lease, its final expiry, before it releases the lock (the pile-up
+  loop's intermediate values are seen by nobody). L1 by §2.2's floor.
+- `receiptBound GF ≤ 2^62` is r1's, the sort's (`sort.Sort` takes at most `2^62` elements), unchanged and
+  discharged by the callers (`2^48 + 1`); no new bound: the floor holds by saturation (§0, N2).
+
+**`lessor.Demote.spec`:**
+
+```
+before:  {{ isPkgInit ∗ lessorInv lp γl }} … {{ True }}
+after:   ∀ lp γl (oε : Option Nat), {{ isPkgInit ∗ lessorInv lp γl ∗ epochHalfO γl oε }} …
+         {{ epochHalfO γl oε ∗ (∀ ε, ⌜oε = some ε⌝ -∗ epochEnded γl ε) }}
+```
+
+`oε = none` is `updateLeadership`'s caller (`srv:791`), which holds no half. `epochEnded` is the current epoch's
+entry persisted at `demotec := nil` (`ls:587-590`); with no `demotec` it is already persistent.
+
+**`lessor.Grant.spec`.** It gains the epoch half, the grant stamp and the primary branch's obligations:
+
+```
+pre   += epochHalf γl ε ∗ realTimeLbO oτ0 ∗ (epochEnded γl ε ∨ □ lessorW γl (L ++ [id]) ε ∗ □ lessorWg γl id ε)
+post  += epochHalf γl ε ∗ (success arm) ((primary: ∃ x, renewTok γl id ε x ∗ ⌜x.kind = .grant⌝ ∗
+           (∀ τ0, ⌜oτ0 = some τ0⌝ -∗ ⌜promiseUntil τ0 x.t ≤ x.E⌝)) ∨ (not primary: True))
+```
+
+The primary branch refutes `epochEnded γl ε` with `lessorMu`'s owned entry [M3.1].
+
+**`lessor.Revoke.spec`.** pre `+= epochHalf γl ε ∗ (epochEnded γl ε ∨ □ lessorW γl L ε)` (with `W`'s monotonicity
+for `L.erase id` [L3]); post `+= epochHalf γl ε`. The history auth of `id` goes back to the invariant whole, since
+`id` is never granted again.
+
+**`lessor.Recover.spec`.** pre `+= epochHalf γl ε ∗ epochEnded γl ε` (the restore demotes first, lease-fix7,
+`srv:1124-1126`); post `+= epochHalf γl ε`. Every recovered lease starts forever, with no new entry. It reads the
+lease bucket at `rem = 0` [H4].
+
+**`lessor.Checkpoint.spec`** [H4]: pre `+= ⌜rem = 0⌝` (`Checkpoint` sets `remainingTTL` whatever `cp` is,
+`ls:378`). Apply's caller discharges it by the unreachability of `LeaseCheckpoint` (§1.3).
+
+**`lessor.Expired.spec`** (the seal) [M1, L3]. Pre `+= epochLb γl c`. Post, true arm, `+=`:
+
+```
+∃ (ε : Nat) (x : XEntry) (h : List XEntry), ⌜c ≤ ε⌝ ∗ sealed γl id ε x ∗ realTimeLb τn ∗ ⌜x.E ≤ τn⌝ ∗
+  xhistLb γl id h ∗ ⌜lastInEpoch h ε = some x⌝ ∗
+  (∃ x0, ⌜firstInEpoch h ε = some x0⌝ ∗
+     ((⌜x0.kind = .promote⌝ ∗ □ lessorWp γl id ε ∗ ∃ τs ms D, epochStart γl ε τs ms D) ∨
+      (⌜x0.kind = .grant⌝ ∗ □ lessorWg γl id ε)))
+```
+
+The seal is minted after `expired()` returns true, still under `RLock`. The expiry tie [M3.3] says the current
+expiry is the last entry of epoch `ε` (a forever or no-mono lease is never expired); `Lease.expired.spec`'s post
+gives `machineClockLb mono` with `mono ≥ x.m`, and `realTimeLb τn` with `x.E ≤ τn` by the entry's anchor [H1].
+`epochStart` exists for a promoted entry because the record was made at `ε`'s first reading.
+
+**`Lease.expired.spec`.** The true arm `+= ∃ mono, machineClockLb mono ∗ ⌜e.hasMono → e.ext' ≤ mono − s⌝`.
+
+**`Lease.Remaining.spec`.** Post `+= ∃ mono, machineClockLb mono ∗ ⌜e.hasMono → sint.Z d = e.ext' + s − mono⌝`
+(§2.2).
+
+**`NewLessor.spec`.** It takes `W Wp Wg` (functions of `γl`, with `W`'s monotonicity), and returns
+`epochHalf γl 0`, `epochEnded γl 0` [M3.2] and `lessorTimePins γl W Wp Wg`. The epoch starts at 0 (claims start
+at 1). It reads the lease bucket at `rem = 0` [H4].
+
+**Unchanged:** `Lookup`, `Leases`, `Attach`, `Detach`, `GetLease`, `refresh`, `refreshKeepLater`, `forever`. Their
+pre/post texts stay, but the definitions they name (`lessorInv`, `lessorRd`, `leaseMeta`) change.
+
+### 2.2 `Promote` on `wp_gapLess`
+
+The sort at `ls:542` uses `sort.«Sort».wp_gapLess` at `some g`, with:
+- `g.clk t := machineClockLb (W64 t)` (this boot's monotonic clock, `Int` nanoseconds);
+- `g.key l := sint.Z (expiry of l).ext' + s` for a lease with a monotonic reading (the open point for the others:
+  §1.2's L1, §6 point 4);
+- `g.T0 := ` the `mono` of the last first-loop reading, which the caller holds as `machineClockLb`.
+
+**The `Less` premise.** `sorter_byExpiry` becomes `sorter_byExpiryGap`. `Less(i, j)` calls `Remaining()` on `a`,
+then on `b` (Go's left-to-right evaluation). `Remaining`'s new post gives `d = e.ext' + s − mono`, and
+`mono ≥ t` from the `readAU r` bound with `r := t`. So:
+- `u := mono_a`, `v := mono_b`, `u ≤ v`;
+- `r = (d_a < d_b)` gives `true → key a < key b` and `false → key b ≤ key a + (v − u)`.
+
+That is `notes/sort-gapless.md` §2, in Lean.
+
+**The floor** (`notes/sort-gapless.md` §1; the review's Q2). The post gives `nearSorted key (T1 − T0) l'` and
+`machineClockLb T1`. In the second loop, `τ_b` (the base's reading) `≥ T1`, `s := ms` (the epoch start's
+`mono`) `≤ T0`, and with B1 = (c) [H3]:
+- `delay = promoteDelay(k, target, rem − base)`, so `A − (rem − base) ≤ delay ≤ A − (rem − base) + 1` with
+  `A = ⌊1e9·k/target⌋` (`rate_split`; `SatArith.lean`'s `promoteDelayZ` and `pd_bounds`; tied to the translated `promoteDelay` with the translation);
+- **case 1** (`nextWindow = base + 1s`, `k > target`): `A ≥ 1e9` (`rate_ge`), so `delay ≥ 0` and
+  `t + delay ≥ s` (`pile_floor_case1`, `lo = 0`);
+- **case 2** (`nextWindow = base + delay_p`, `ls:567`): needs the **upper** bound on `delay_p` (`hi = 1`) and
+  `A_l − A_p ≥ 1` (`rate_step`: `target = 750 ≤ 10^9`, from `lessorCfg` [M5]); with `t ≥ u_p`, `T1 ≤ τ_b`, `s ≤ T0` and
+  near-sortedness `e_b − e_p ≤ T1 − T0` (`b` precedes `p` in `l'`): `t + delay_l ≥ s` (`pile_floor_case2`);
+- the refresh's sum `delay + D + ttl·10^9` would wrap at code limits; the fork
+  saturates to a later expiry (§0, N2), so the floor over `ℤ` bounds the saturated one too; `promoteDelay` must
+  saturate as well (or the lease count be below `6.9·10^12`); `rem − base` and `nextWindow` are harmless (§0).
+
+Both give `t + delay_l + D + TTL ≥ s + D + TTL`, in monotonic nanoseconds. The floor's premise `D + TTL·10^9 ≤
+MaxInt64` (the first loop's refresh not saturating) is discharged from fix12's cap (`TTL ≤` about 30 years,
+`≈ 9.5·10^17` ns) and etcd-dist's `LeasePromoteExtension = 0` (`D = 10^9`, §6 point 3), r4. The real-time form for L1 is
+`x.E = reachBound (t_mono, τ_t) (t_mono + delay + D + TTL) ≥ τs + (D + TTL)/(1+ρ)` (`reachBound_floor`): it holds
+because `delay ≥ −(t_mono − s)` and the drift law between the epoch start's reading and the anchor
+(`Clock.readingDrift`, pairwise in one boot, conditional on `ClockStepSat ReadingCond`, `ReadingDrift.lean:96-98`).
+
+The keys are first-loop values: `rem_j` is read (`ls:551`) before `j`'s own pile refresh (`ls:568`), and `b` is
+never pile-refreshed before it is read.
+
+### 2.3 Above the lease package (flagged: coordinator-E's OK needed before building on them)
+
+| Spec / def | Change |
+|---|---|
+| `lessorOk` (`InvApplier.lean:711`) | the `Promote`, `Demote`, `Grant`, `Revoke`, `Recover`, `Checkpoint` triples take §2.1's new pre/posts at the lessor's names; it adds `lessorTimePins γl W Wp Wg` at the server's `W Wp Wg` |
+| `lessorCfg` (`InvLessor.lean:1550`) | `rr = 1000`, fixed by the code (`srv:358`, `ls:227-229`) [M5] |
+| `EtcdServer.leaseRenewAsPrimary.spec` | `+ (oτ0 : Option Nat) ∗ realTimeLbO oτ0 ∗ inv promiseN (promiseInvK γk) ∗ inv promoN (promoInvK γk)`; success `+ ∀ τ0, ⌜oτ0 = some τ0⌝ -∗ ∃ e, validUntilUnderK γk id e (promiseUntil τ0 ttl)` |
+| `EtcdServer.waitLeaseAckWindow.spec` | `+ realTimeLbO oτ0`; nil arm `+ ∃ τc, stampOkK γk claim τc ∗ (∀ τ0, ⌜oτ0 = some τ0⌝ -∗ ⌜τ0 ≤ τc + D/(1+ρ)⌝)`, with δ from `bootCfgOk` |
+| `EtcdServer.leaseFreshRead.spec` | post `+ ∃ τc i S, monoListIdxOwn γk.lt.rg i (τc, S) ∗ Clock.bootReading (t.mono, τc) ∗ (⌜err = nil⌝ -∗ ∀ c ∈ S, ∃ P, record c's prefix P ∗ P ⊑ the served applied prefix)` (§6, adopted: over the committed log the records store) |
+| `confirmLeaseClaim` | text unchanged; `srvLeaseConfInv`'s `confPtrOk` gains `stampOkK` (validation: `LeaseClaimCurrent(claim)` true after the read, `kvClaim` monotone on prefixes, so `c ∈ S ⇒ c ≤ claim`) |
+| `srvLeaseClaimInv` | `+ m ≠ 0 → epochLb γl m ∗ m ↪[γk.lt.eo]□ some γl`; `+` the latest claim pointer as `kvClaim` of an applied-prefix lower bound |
+| `EtcdServer.leasePromote.spec` | `+ epochHalf γl ε ∗ ⌜ε < index⌝ ∗ promoTok γk index ∗` the applied prefix ending at `index`'s entry `∗ inv promoN …`; post `epochHalf γl index ∗ index ↪[γk.lt.eo]□ some γl` [H2, M2] |
+| `EtcdServer.ApplyLeasePrimary.spec` | the apply thread's epoch tie threaded; `ForceCommit`'s step takes the token from the durable invariant [H2] |
+| `ForceCommit`'s `bSynced` / `srvKB` (etcd-grove-03's side) | `monoNatLbOwn pf_m (metaIdxOf Dn)` out of `kbSyncI`; the `pf` authority in `srvKB` [N1, r4] |
+| `srvLink`'s claim eighth in `consInv` (etcd-grove-03's side; E's ruling) | `ixLinkOk` and `idRow` with `kvClaim`: the claim row certified, for `srvClaimLoad_tie` and a replayed claim's number [N1, r4] |
+| `NewServer`/the starts | allocate `lt`'s maps, `promoInvK`, `promiseInvK` (with `lp`), tie `clk` to the clock's `timeName`; `epochEnded γl 0` into the apply thread's tie |
+| `KVNames` | one field `lt : LeaseTimeNames` |
+| `kvInv`'s grant commit arm | mints the grant stamp `id ↪[γk.lt.gs]□ τ0`, registers `(τ0, dom R)` in `promoInvK`, mints the grant promise (`grantMint`, §3) |
+| `kvInv`'s claim commit arm | mints `promoTok γk c` into the cluster invariant; a spent claim's record `monoNatLbOwn pf_m j` [H2, N1] |
+| the lease bucket's image (`ImageLeases.lean`) | records hold `rem = 0` [H4] |
+| apply's `Checkpoint` caller | discharges `rem = 0` (unreachable: no `LeaseCheckpoint` admitted) [H4] |
+| apply's `Grant`/`Revoke`/`Recover` callers, `applySnapshot`, `updateLeadership` | pass the epoch half and `W`/`Wg` obligations; `applySnapshot` threads `epochHalf` through `leaseDemote` and `Recover` |
+| `LeaseRenew.spec`, `leasehttp.RenewHTTP`, `LeaseHandler` | thread the client's `τ0` (§6, adopted) |
+
+## 3. O1, O2, and the two mint lemmas
+
+**O1** is `Renew`'s post (§2.1): the refresh's token `renewTok γl id ε x`, `c ≤ ε`, `promiseUntil τ0 ttl ≤ x.E`,
+and `□ W γl ids ε` with `id ∈ ids`. Through the server's `W`, that is `ε ↪[eo]□ some γl` and
+`∃ P, monoListLbOwn γk.rlog P ∗ ⌜kvClaim γk P = ε ∧ id ∈ (kvLeases γk P).ids⌝`, the witness of
+`validUntilUnderK`.
+
+**O2** is `promiseInvK`'s authority (§1.3), opened at the acknowledgement.
+
+**`renewMint`** (a lemma, defs tier, `LeasePromise.lean`; no longer a law):
+
+```lean
+-- [L-b] the lessor's epochs are `Nat` (`XEntry.ep`, `epochLb`); the server's claims `w64`: `ε = uint.nat εw`
+theorem renewMint (γk : KVNames) (γl : GName) (id ε claim : w64) (x : lease.XEntry) (τ0 τc : Rat) (t : w64) :
+    uint.Z claim ≤ uint.Z ε → x.t = sint.Z t → promiseUntil τ0 t ≤ x.E →
+    τ0 ≤ τc + (sint.Z γk.D : Rat) / (1 + rho) →
+    inv promiseN (promiseInvK γk) ∗ ε ↪[γk.lt.eo]□ some γl ∗ lease.renewTok γl id ε x ∗
+      (∃ P, monoListLbOwn γk.rlog P ∗ ⌜kvClaim γk P = ε ∧ id ∈ (kvLeases γk P).ids⌝) ∗
+      stampOkK γk claim τc ∗ ttlK γk id t
+    ={↑promiseN}=∗ validUntilUnderK γk id ε (promiseUntil τ0 t)
+```
+
+Proof sketch:
+1. Open `promiseInvK`. If `id` has no list, allocate one (`ghost_map_insert_persist`).
+2. Append `(ε, X)` with `X := promiseUntil τ0 t` (`monoListAuthOwn_update_snoc`) and take the lower bound.
+3. `promiseOkK`'s (F) comes from `stampOkK_mono` (`claim ≤ ε`) and
+   `X = τ0 + t/(1+ρ) ≤ τc + (D + t)/(1+ρ)` (`ack_promise_le`). Its (S) left arm comes from `renewTok` and
+   `X ≤ x.E`.
+4. The witness is given.
+
+In `leaseRenewAsPrimary.wp_proof`, the facts come from:
+- `ε ↪[γk.lt.eo]□ some γl` and the witness: `Renew`'s `□ W γl ids ε` [M2];
+- `claim ≤ ε`: `Renew`'s post from the caller's `epochLb γl claim` (`srvLeaseClaimInv` at `claim`, `lp:256`,
+  nonzero) [M1];
+- `stampOkK` and the `τ0 ≤ τc + D/(1+ρ)` bound: `waitLeaseAckWindow`'s nil arm (`lp:235`). The ack's clock read
+  gives `τ_ack ≥ τ0` (`ownRealTime`) and `mono_ack − at.mono ≤ δ`. The drift law gives
+  `τ_ack ≤ τc + δ/(1−ρ) ≤ τc + D/(1+ρ)` (`bootCfgOk`'s `δ = ⌊D(1−ρ)/(1+ρ)⌋`, `config.go:363-369`).
+
+A `Renew` that refreshes at epoch `n` between `Promote(n)` and `Store(n)` (`lp:131-132`) is covered: `n`'s
+`eo` entry was minted before `Promote` (§1.3), and `Renew`'s `W` carries it [M2].
+
+**`grantMint`** (a lemma at `kvInv`'s grant commit arm, for `grantPromise.law`'s server side):
+
+```lean
+theorem grantMint (γk : KVNames) (id : w64) (τ0 : Rat) (t : w64) (P : List EntryModel) :
+    lastIsGrant P id → ttlOfGrant γk P id = t →
+    inv promiseN (promiseInvK γk) ∗ inv promoN (promoInvK γk) ∗ monoListLbOwn γk.rlog P ∗ realTimeLb τ0 ∗
+      id ↪[γk.lt.gs]□ τ0 ∗ stampOkK γk (kvClaim γk P) τ0
+    ={↑promiseN ∪ ↑promoN}=∗ validUntilUnderK γk id (kvClaim γk P) (promiseUntil τ0 t)
+```
+
+- (F) comes from `stampOkK` (registered at the commit, inside the commit's step). The registration needs no clock
+  read: it registers `τ0` itself, and every record made after it reads a real time `≥ τ0`. Records existing then
+  are of claims committed before this entry, so `≤ kvClaim P`.
+- (S) is the stamp arm.
+- The witness is `P` itself (the grant is its last entry).
+
+## 4. L1 and (iii) over the new ghost
+
+**L1 (the floor).** (r5: per segment, below.) For a lease `id` whose current segment of epoch `ε` starts with a
+`.promote` entry, every entry of that segment has
+`x.E ≥ τs + (D + x.t)/(1+ρ)`, where `epochStart γl ε τs ms D` holds (`epochFloor`). Each writer keeps it:
+- `Promote`: its one entry per lease, at a reading `τa ≥ τs`, the first loop's value or the pile-up's (§2.2);
+- `refreshKeepLater`: the new value is later than the last entry (`reachBound_later_ge`), the kept one has
+  `E ≥ E_o` (`keepAnchor_ge_old`) [H1];
+- `Grant`: a different first kind, so not constrained (`epochFloor_snoc`): it starts a new segment.
+
+**Per segment (r5, ruling 2 of #90 7522595641).** A grant of an id within epoch `ε` (a client's explicit ID, possibly
+one it revoked in `ε`) starts a new segment of `ε`; L1, (mono) and the seal are the current segment's
+(`epochFloor`, `epochMono`, `sealOk` keyed `(id, ε, segIdx h ε)`; `epochFloor_last`: the seal's entry, the epoch's
+last, is in the current segment). **The client guarantee still follows** (checked 2026-12-08): a grant at local time
+`τ0` is safe until `promiseUntil τ0 TTL`, measured from that grant's segment. At the expiry revoke of `id`, sealed at
+`xs` (the current segment `n` of `ε`), take a promise `(k, X)` of the **current incarnation** of `id` (the one whose
+grant is the last grant of `id` in the log):
+- `k = ε`, the stamp arm: the incarnation's grant is in `ε`, its `.grant` entry starts segment `n` with
+  `E ≥ promiseUntil τ0 t` (Grant's post), and (mono) in segment `n` gives `≤ xs.E ≤ τn`;
+- `k = ε`, a renewal: its `renewTok` entry is in segment `n` (no grant since, same incarnation), so `≤ xs.E`;
+- `k < ε`, the incarnation granted in `ε` (`n`'s first entry `.grant`): its payload `Wg id ε` and the witness's
+  `Pw` (claim `k < ε`, the incarnation live) contradict as below, the grant being this incarnation's;
+- `k < ε`, the incarnation older than `ε` (segment `n = 0`, promoted): L1 on it, as below.
+What this asks of the server side (not built yet): promises are **per incarnation** (`promiseInvK`'s list keyed by
+`(id, grant index)`, or emptied at the revoke; the witness of `validUntilUnderK` names the incarnation's grant), and
+`renewTok` records its segment. A promise of an older incarnation is void: that incarnation was revoked through the
+log (its keys deleted with it), so the expiry revoke of the new one owes it nothing. **Driver coverage:** the lease
+workload (`examples/etcd/dist/leasetiming`) grants through `clientv3.Lease.Grant`, which sends no ID, so it never
+re-grants an explicit ID; per the ruling the driver is not changed (a change needs Upamanyu).
+
+The cross-boot clause of revision 3 ("L1's clock") holds because histories do not survive a restart. `NewLessor`
+allocates a fresh `γl` per boot, and `eo` names the boot's lessor (once per claim, H2).
+
+**(iii) (the handover).** A promise `(k, X)` of `id` with `k < ε`:
+- **promoted** `id`: `promiseOkK`'s (F) gives `stampOkK γk k τ` and `X ≤ τ + (D + t)/(1+ρ)`. `ε`'s record exists
+  (`id` in the map at `Promote(ε)` means a nonempty map, so the first reading created `promoRecK γk ε τs γl`, and
+  `ε ↦ γl` is the only owner of `ε`), and `k < ε`, so `τ ≤ τs` (`stampOkK_rec`). L1 then gives `X ≤ x.E`
+  (`late_le_floor`). This needs `D` and `t` to be the same on the promising and the revoking member (§6,
+  adopted).
+- **granted** `id` (first entry of `ε` is `.grant`): its payload `Wg id ε` gives that `id` is not live at
+  `claimPrefix P ε` and is live at `P`. The promise's witness gives `Pw` with `kvClaim Pw = k < ε` and `id` live.
+  Prefixes of one log are ordered, and `kvClaim` is monotone, so `Pw ⊑ claimPrefix P ε`. `id` live at `Pw`
+  needs its grant in `Pw`; (r5) that grant is the incarnation's (the witness names it), so the incarnation is live at
+  `claimPrefix P ε`. That is a contradiction. (Until r5: "`id` is never re-granted (`kvGrantIds`)", false of etcd.)
+
+**Where each is held:**
+
+| Fact | Held by |
+|---|---|
+| L1, mono, seal, anchors | `lessorTimeInv` (lessor package) |
+| primacy (`ee`), the expiry tie | `lessorMu` |
+| (iii)'s `τ ≤ τs` | `promoInvK` (server) |
+| one lessor per claim | the promote token, `kvInv`'s claim arm and the durable invariant (H2) |
+| (F), (S) per promise | `promiseInvK` (server) |
+| the epoch ↔ claim tie | the apply thread's resources and `srvLeaseClaimInv` |
+
+**`promisesPastUpTo` at `revokeExpiredLease`** (the `sorry`'s replacement, after `Expired` true). `Expired`'s post
+gives `c ≤ ε` from the caller's `epochLb γl c` [M1]. Fix `c' ≤ c ≤ ε` and `validUntilUnderK γk L c' X`. Open
+`promiseInvK` (the list's authority agrees with the lower bound), then `promoInvK`:
+- `c' = ε` (so `ε = c`), (S) left arm: `renewTok γl L ε x` and `sealed γl L ε xs` (same `γl` by `eo`'s
+  uniqueness). The `(seal)` and `(mono)` clauses give `x.E ≤ xs.E ≤ τn`.
+- `c' = ε`, the stamp arm: the first entry of `ε` is `.grant`, whose `x.E ≥ promiseUntil τ0 t` (Grant's post,
+  where the apply thread passed the stamp's `realTimeLb τ0`). If the first entry were `.promote`, `Wp L ε` would
+  make `L` live at the prefix ending at `ε`, while the stamp's grant comes after it (`kvClaim` of the grant's
+  prefix `= ε`): `kvGrantIds` refutes it. Then `≤ xs.E ≤ τn`.
+- `c' < ε`: (iii) above.
+
+Each case ends with `realTimeLbK γk X` from `realTimeLb τn` (`γk.clk` the clock's `timeName`, §6 point 1).
+
+## 5. The per-writer table, re-run (fork `84bbc6b`; the pile-up at `25bfbf4`)
+
+| Writer | Location | Kept |
+|---|---|---|
+| `refresh(0)` in `Grant` (primary) | `ls:310-311` | Appends a `.grant` entry of epoch `ε`, the first for a new id (`ls:302`), anchored at its reading; `t = ttl` (a new lease's `remainingTTL = 0`, `lg:42-49`). Payload `Wg`: the apply thread's prefix has claim `ε` (primary refutes `epochEnded`, M3.1, so the tie gives `ε = cl`). `promiseUntil τ0 t ≤ E` (`τ0 ≤` the reading). No seal of `(id, ε)` exists (a new id has no history). |
+| `forever` in `Grant` (not primary) | `ls:313` | No entry. The caller's `epochEnded γl ε` agrees with `demotec = nil`. |
+| `refreshKeepLater` in `Renew` | `ls:483` | Under the write lock after `demotec` equality (`ls:454`), so the epoch is `Renew`'s first section's: no `Promote` and no `Demote` in between (`Promote` always makes a fresh channel, `ls:525`; lease-fix9). The re-check `ls:470` reads the clock `< x.m`, so no seal. Anchor: the new reading, or `keepAnchor` in the keep case [H1]; `t = ttl` [H4]. Mono and L1 as §4. |
+| `refresh(extend)`, `Promote`'s first loop | `ls:529` | New epoch `n > ε`, owned by `γl` through the spent token (H2, M2). The first reading creates `epochStart`/`promoRecK`. Payload `Wp`: the apply thread's prefix ends with `n`'s entry, and the map is `kvLeases` of it (owner's list). |
+| `refresh(delay+extend)`, pile-up | `ls:568` (`25bfbf4`) | No entry of its own: `Promote`'s one `.promote` entry per lease is its final expiry, appended before the lock is released. L1 by §2.2's floor, with `promoteDelay` exact (B1 = (c)), `lessorCfg`'s rate range (M5) and the monotonic keys (L1, §6 point 4). |
+| `forever` in `Demote` | `ls:581` | No entry; histories stay; the expiry tie's first arm. `epochEnded γl ε` persisted at `ls:587-590`. A later `Renew` with the old `demotec` is refused (`ls:454`). A forever lease is never `Expired` (`ls:502`, `Remaining = MaxInt64`). |
+| `forever` in `Recover` | `ls:641-650`, `:861-870` | Demoted lessor (`epochEnded`), new map; `remainingTTL` loaded from the bucket, `0` [H4]. An id recovered again keeps its history (a ghost map entry); its entries are of earlier epochs only. |
+| `Checkpoint` / `remainingTTL` | `ls:372-388` | Sets `remainingTTL` whatever `cp` is (`ls:378`) and may persist it: `rem = 0` by its new premise, which apply's caller meets because the server admits no `LeaseCheckpoint` [H4]. |
+| `Revoke` | `ls:331-370` | No expiry write. `delete` at `ls:360` under the lock; the history remains (r5: a re-grant of the id in the epoch starts a new segment of it). The lease stays renewable between `:342` and `:358`; harmless. |
+| `revokeExpiredLease`'s reading | `lp:350`, `:354` | Mints `sealed (L, ε)` under `RLock`; `c ≤ ε` from `Expired`'s post [M1]. |
+| `leasePromote` / `leaseDemote` | `lp:129-146` | The token spent to `n ↪[eo]□ some γl` before `Promote` [H2, M2]; `Promote` before `Store(n)`; `Store(0)` before `Demote`; both under `leasePrimaryMu`. `srvLeaseClaimInv`'s `m ≠ 0 → epochLb γl m ∗ m ↪ γl` is kept. |
+| `ApplyLeasePrimary`'s `ForceCommit` | `lp:98` | Persists the consistent index past the claim's entry: the token leaves the durable invariant [H2]. |
+| ack | `lp:228-236` | `leaseClaimMine = claim` re-read, `conf.claim = claim`, `δ` window: `stampOkK γk claim τc`. `τ0 ≤ τ_ack ≤ τc + δ/(1−ρ) ≤ τc + D/(1+ρ)`. |
+
+**No writer violates the invariant. No new Go safety race** (the review agrees).
+
+**L4, a liveness bug in the fork the review found** (not safety): `Promote` overwrites `demotec` without closing
+the old channel (`ls:525`), and the fork makes two `Promote`s without a `Demote` reachable (a
+`claimLeasePrimary` timeout after its proposal is logged, a re-proposal, both claims commit), so a `Renew`
+waiting on the old channel (`ls:429`) hangs until `Stop`. Not part of this design: handled by the fork protocol
+(lease-fix11, `73400ee`, closes the old channel; it is in the combined pin `lease-fix10-11-12`, `e1c6e849a`). With
+it, `Promote`'s proof closes the old channel as `Demote` does, which persists the old epoch's `ee` entry: the
+design accommodates it (`Promote`'s pre then needs nothing more). (The table's `Renew` and `Promote` rows re-run
+at `73400ee`, both kept, `notes/lease-fix11-demotec.md`; at the final pin, `notes/lease-fix10-int-delay.md`.)
+
+## 6. Design points
+
+Adopted (coordinator-E, #90 7511526405, on the review's §6):
+1. **`KVNames`: one nested record of names** (`lt : LeaseTimeNames`, §1.3), no agreement ghost. `D` and `minTTL`
+   out of `KVNames`, pinned by `bootCfgOk`. **`KVNames.clk` and `KVNames.lp` are tied** before any post names
+   `expiryEvK`/`validUntilK` (coordinator-E, review 7511145239). Today both default to name `0`:
+   - `clk`: `γk.clk := ` the clock extension's real-time name (`Clock.timeName`, the name `realTimeLb` is over).
+     Then `realTimeLbK γk X ⊣⊢ ∃ n, realTimeLb n ∗ ⌜X ≤ n⌝` by unfolding. Every `KVNames` producer (the starts,
+     `SrvLink`'s projection, the alloc's records at `NewServerAlloc.lean:609`, `:666`, `:676`,
+     `NewServerAllocOn.lean:339`, `:348`) carries `γk.clk = timeName` as a fact.
+   - `lp`: allocated with `promiseInvK` at the cluster's start, once for the cluster.
+   - `lt`'s maps are allocated in the same step, with `promoInvK`.
+2. **The read registration over the committed log** the records store: each record's prefix was committed
+   before the read's clock read (`lp:214`), so before its `ReadIndex`; `Q A := ∀ c ∈ S, P_c ⊑ A`. This needs
+   `LinearizableReadNotify` to serve at an applied prefix including the log committed at the call: to confirm
+   with the read proof's owner (fallback: register at the `ReadIndex` send).
+3. **Equal `D` and equal `minLeaseTTL` on every member**, not a premise; Grant and Recover clamp to each
+   member's own minimum (`ls:306-308`, `:858-860`), so equality is required. In etcd-dist it holds by the
+   member's configuration literal, with no `WellFormed` check needed: `memberCfg` (`examples/etcd/dist/server/
+   server.go:111-135`) sets neither `LeasePromoteExtension` (so `D` is the default, one second, on every member)
+   nor anything but `TickMs: 100` and `ElectionTicks: 10` for `minTTL` (`srv:354`). `bootCfgOk`'s
+   `config.leaseExtOk` (`LeaseWindow.lean:36`, `InvBoot.lean:329`) is discharged by that zero value:
+   `bootCfgOk_of`'s `hlpe : cfg.LeasePromoteExtension' = W64 0` (`examples/lib/etcdstart/Defs.lean:148-162`,
+   `Or.inl`), applied with `rfl` at `examples/etcd/dist/server/MainLogger.lean:321`, `:572` and
+   `examples/etcd/dist/crash/MemberCrashBoot.lean:555`, `:996`. `bootCfgOk` pins it as `D = leaseD 0`, which
+   `γk.D` reads.
+4. **`τ0` threaded now** on the gRPC and HTTP renew paths (`LeaseRenew`, `leasehttp.RenewHTTP`, `LeaseHandler`),
+   so the client-visible guarantee is proved in this round (§2.3, §8).
+
+Open:
+5. **The sort's key with leases that have no monotonic reading** [N4.3]. r2's "key from its wall `Remaining`" is
+   **unsafe**: a no-mono lease's `Remaining` is its wall expiry minus an arbitrary wall reading, above `(2157 −
+   2125)` years `≈ 1.0·10^18` ns; against a monotonic lease of remaining time below that, every comparison says
+   "mono first" (consistent), but against a monotonic lease of remaining time `≥ 1.0·10^18` (`ttl > 32` years from
+   an early wall reading) the answers depend on the two clocks' readings and can change between calls, so pdqsort
+   can place two large monotonic leases in either order, and case 2 fails for them (`b` before `p` with `e_b ≫ e_p`:
+   `delay_l ≈ 1 + rem_p − base`, negative by decades). The design must not rely on a key for those. Options:
+   - **the TTL cap** (fix12, r4; pinned after Upamanyu's ruling): no large monotonic leases (a 30-year TTL from a
+     wall reading below 2125 stays below 2157), so every monotonic lease's remaining time is below `W ≈ 1.0·10^18`
+     ns and its comparisons with a no-mono lease are consistent ("mono first"). The no-mono leases that remain are
+     the pile-up's (a delay over about 2.2 years, N4) and the saturated ones; the key is `ext' + s` for the
+     monotonic leases and the near-order is stated over them, the no-mono ones after them all. The remaining
+     work: `wp_gapLess`'s generalization to that two-class order (the floor's case 2 then needs `b`, `p` monotonic,
+     or `p` no-mono with `rem_p ≥ W ≥ rem_b`, which gives `e_b ≤ e_p` directly);
+   - **without a cap:** generalize `wp_gapLess` to "near-sorted among the elements whose comparisons are
+     consistent" (here the monotonic leases of remaining time below `W = 1.0·10^18` ns, each before every
+     no-mono lease), and state the floor's case 2 only for a window whose base and previous lease are in that
+     class; a window that involves a large monotonic or a no-mono lease then needs its own argument, which does
+     not exist for large monotonic leases (their order is arbitrary): the floor is unprovable for them without a
+     cap, and they would need to be excluded from the closure's promises (a weaker theorem). Not recommended.
+6. **B1 = (c)**: Upamanyu's confirmation (the coordinator's assumption here), with N2's option (§0); the pin is
+   the commit combining `lease-fix10` (`25bfbf4`) and `lease-fix11` (`73400ee`), siblings off `84bbc6b` [N5].
+7. **The lease budget: dropped** (r3). With the saturating sum (§0, N2) and `promoteDelay` saturating, the floor
+   needs no lease count, and `Promote.spec` keeps only the sort's existing premise. r2's design is kept below as
+   the findings (coordinator-E 7512045487 asked for them), in case `promoteDelay` does not saturate and a count of
+   `6.9·10^12` is needed instead. r2's text, `|leases| < 2^42` derived (coordinator-E 7511900390, 7512045487:
+   option (ii)):
+   - **Why:** `promoteDelay`'s range at `target = 750` is fewer than about `6.9·10^12` leases, and the step bound
+     is etcd-dist's `etcdSteps = 2^48` (`examples/etcd/dist/TopLevelDefs.lean:319`, from three lifetime
+     counters: `idutil`'s 48-bit suffix, mvcc's changes, auth's fuel); the server's proofs hold
+     `ReceiptBoundLe GF (2^48)` (`NewServer.lean:1012`, `NewServerR.lean:1132`, `etcdserver/Results.lean:655`,
+     `:727`). So `receiptBound ≤ 2^42` cannot be assumed: each granted id pays `2^6` receipts, and
+     `2^6·|ids| < receiptBound ≤ 2^48`.
+   - **What a receipt is:** one **counted step** of the bounded semantics, which is every Go instruction
+     (`redexKind`: `App (GoInstruction _) v` with `v` not a panic is `.counted`,
+     `Perennial/GooseLang/BoundedLang.lean:107-113`): every `GoAlloc`, `GoZeroVal`, `GoLoad`, `GoStore`,
+     `GoOp`, `StructFieldRef`, `FuncResolve`/`MethodResolve`, `Convert`, `CompositeLiteral`. One counter for all
+     machines of the deployment (`rafthttp/Stream.lean:581`). A proof takes `⧗ 1` at any such step
+     (`wp_go_step_receipt`, `PostLifting.lean:407`, for the pure deterministic ones; `wp_GoInstruction_receipt`
+     in general); tokens are exclusive, so `⧗ n ⊢ ⌜n < receiptBound⌝` (`preceipt_lt`, `Receipts.lean:272`).
+     There is no per-event charge: the count is of Go instructions.
+   - **The count, on the cheapest path:** `processInternalRaftRequestOnce` (`v3_server.go:1062-1117` at
+     `84bbc6b`), from its entry to the call of `s.r.Propose` (`:1117`), on every path that reaches the call
+     (no error return): the translation's straight-line statements before the call
+     (`Code/go_etcd_io/etcd/server/v3/etcdserver/chunk0.lean:16317`, the impl's first 70 lines) hold **65
+     counted instructions**, all executed unconditionally before `Propose`: 17 `GoAlloc` and 13 `GoZeroVal`
+     (the parameters `s ctx r` and the locals `ai ci reqType start err data id ch cancel cctx span`, the
+     header), 17 `GoLoad`, 6 `MethodResolve` (`getAppliedIndex`, `getCommittedIndex`, `idutil.Next`,
+     `Register`, `ReqTimeout`, `Propose`), 5 `FuncResolve` (`getRequestType`, `time.Now`, `proto.Marshal`,
+     `context.WithTimeout`, `trace.SpanFromContext`), 5 `StructFieldRef`, 1 `Convert`, 1 `CompositeLiteral`.
+     That is a **lower bound of 65 ≥ 2^6**, without the four `if` conditions (`:1066`, `:1080`, `:1102`,
+     `:1107`: `GoOp`/`GoUnOp`/`Convert` each), `EtcdServer.LeaseGrant`'s own body (`:435-452`) and
+     `raftRequest`'s (`:1016-1017`), or any callee's body (`idutil.Next`, `proto.Marshal`, `wait.Register`,
+     `context.WithTimeout`, `requireAuthInfo`), each of which adds more. Every grant is proposed by this
+     function (the only proposer of `InternalRaftRequest{LeaseGrant}` is `EtcdServer.LeaseGrant`,
+     `v3_server.go:452`).
+   - **Where the budget lives** (`notes/bounds-plan.md`, B4: a counter ticked by receipts, kept by its owner):
+     `kvGrantIds` (`InvRequest.lean:947`, in `kvInv`), the cluster's owner of the granted ids, gains
+     `⧗ 2^6` per id: `[∗list] u ∈ U, idUnclaimed γk.ids u ∗ ⧗ 64`. Its lemma `kvGrantIds_count`
+     (`[ReceiptBoundLe GF (2^48)]`: `|U| < 2^42`) is the only new `receiptBound` mention, in the owner's file
+     (listed in `etc/bounds-allow.txt`); `Promote.spec` loses its `receiptBound GF ≤ 2^62` mention, so
+     `etc/bounds-check.py` goes down by one.
+   - **How the receipts get there:** `processInternalRaftRequestOnce.wp_proof` takes `⧗ 64` at 64 of the 65
+     instructions above and gives them to its proposal resource: its spec's pre takes the proposal's
+     `reqPropOk` as `⧗ 64 -∗ reqPropOk …` (a caller whose request is not a grant passes `fun _ => P`, the
+     receipts dropped). `reqPropOkL`'s grant arm gains `grantRcpt γk rq := ⧗ 64` beside `grantIdOwn` and
+     `grantDepOwn`, carried through the proposal into `kvInv`'s commit step, which moves it into `kvGrantIds`
+     with the id (the first commit granting the id: a duplicate commit of the same proposal finds the id
+     granted, `ErrLeaseExists`, and drops its copy, whose receipts are then lost, which is harmless).
+     A failed or dropped proposal loses its receipts, which is sound (they bound nothing).
+   - **How `Promote` gets `|L| < 2^42`:** its live-id list `L` is the owner's `leaseOwnW` list, the live ids of
+     the apply thread's prefix `P` (`kvLeases γk P`), a subset of the masked grant ids of `P` ⊆ `U`; so
+     `leasePromote`'s caller (`ApplyLeasePrimary`) opens `kvInv`'s lower bound at `P` and applies
+     `kvGrantIds_count`. A lessor recovered from a snapshot holds the leases of the snapshot's prefix, also a
+     prefix of the committed log, so the same bound holds (no per-member counting). `Grant` needs nothing (the
+     bound is only `Promote`'s); if the lessor's invariant keeps `|M| < 2^42`, `Grant`'s and `Recover`'s pres
+     take the same derived fact.
+   - **To check:** that every lease of a lessor running `Promote` is a revocable-mode grant (`kvGrantIds` holds
+     `logRevGrantIds`, the revocable mode's), i.e. that `Promote` runs only in the lease-primary (revocable)
+     mode; and the Perennial lemma for a receipt at an impure step (`GoAlloc`) in `wp_auto`'s flow.
+
+## 7. Drafted ledger entries (one per lease-package spec; to be added to `notes/specs-only/ledger.md` with the code)
+
+All are dated at coding time and headed "(#90 stage B, `notes/lease-stage-b.md`)". Each has the same shape:
+Spec / Defect / Change / Who loses what / Decision.
+
+- **`lessor.Renew.spec`: the refresh's token (O1).**
+  - Defect: the post says nothing of the refresh. The acknowledgement cannot mint a promise or name its
+    witness.
+  - Change: §2.1 (with the caller's epoch bound and `c ≤ ε`, M1; the keep case's anchor, H1).
+  - Who loses: the caller supplies `epochLb γl c` (any `c`: `epochLb γl 0` is free). The post is stronger. The
+    pre's `realTimeLbO none` is `True`.
+- **`lessor.Promote.spec`: the epoch, the first reading's update, the payload.**
+  - Defect: no epoch, no floor, no record. The handover bound (iii) and L1 are unprovable.
+  - Change: §2.1, and the `wp_gapLess` sort (§2.2); no new bound (`receiptBound ≤ 2^62`, the sort's, unchanged).
+  - Who loses: the caller supplies the epoch half, `n > ε`, `W`/`Wp` of its prefix and `n`'s owner
+    (`leasePromote`, the apply thread).
+- **`lessor.Demote.spec`: `epochEnded`.**
+  - Defect: the apply thread cannot learn that its epoch's primacy ended.
+  - Change: §2.1. Stronger with a half, the same without.
+- **`lessor.Grant.spec`, `lessor.Revoke.spec`, `lessor.Recover.spec`: the epoch half and the primacy
+  obligations.**
+  - Defect: the lessor's primacy tie `□ W L ε` must survive map changes.
+  - Change: §2.1. The caller (the apply thread) gives `W` of the new map or `epochEnded`.
+- **`lessor.Checkpoint.spec`: `rem = 0`** [H4].
+  - Defect: `Checkpoint` sets `remainingTTL` to any value (`ls:378`), which breaks every entry's `t = ttl`.
+  - Change: pre `+ ⌜rem = 0⌝`.
+  - Who loses: apply's caller, which is unreachable (no `LeaseCheckpoint` is admitted).
+- **`lessor.Expired.spec`: the seal.**
+  - Defect: an `Expired` reading gives no fact about promises minted later.
+  - Change: §2.1 (with M1).
+- **`Lease.expired.spec`, `Lease.Remaining.spec`: the reading's `machineClockLb`.**
+  - Defect: the seal and the sort's `Less` premise need the monotonic reading.
+  - Change: §2.1, §2.2.
+- **`NewLessor.spec`: the time names, the saved predicates, `epochEnded γl 0`.** Change: §2.1.
+- **`lessorCfg`: `leaseRevokeRate = 1000`** [M5]. Who loses: nobody etcd builds (`srv:358` sets no rate,
+  `ls:227-229` defaults it to 1000).
+- **B1 = (c):** a fork entry: upstream's float `delay` replaced by its exact integer truncation, plus
+  saturation; within ±1 ns on etcd's range (`promoteDelay` and the saturating refresh sum, in the combined
+  `lease-fix10-11`), with the table's pile-up row re-run.
+
+The entries above the lease package (§2.3) are drafted when coordinator-E has ruled on them.
+
+## 8. Fingerprint impact and size
+
+**Definitions that would reach axioms** (for the lessor-pool reviewer's brief), from `s5b-fp-per-axiom.txt`'s
+reach column:
+- `lessorMu`, `lessorRdInv`, `LessorRdNames` (the new `lrnTime`), `lessorTimeInv`, `XEntry`, `leaseMeta`
+  (`rem = 0`), `lessorCfg` (the rate), `lessorOk` (its triples), `NewLessor`'s pins. They reach the **21 axioms
+  that reach `lease.lessorPoolBody`**:
+  - `EtcdServer.leaseTimeToLive`, `rangeStream`;
+  - `etcd_dist.NewPeerHandler_dist`, `Serve_dist`, `RequestProgress_dist`, `Watch_dist`;
+  - the 14 `etcd_dist.authd.*_dist`;
+  - `etcd_noRefusal` if it reaches `lessorOk`.
+- `validUntilK`/`validUntilUnderK`, `promiseInvK`, `promoInvK`, `stampOkK`, `promiseOkK`, `ttlK`, `revokeEvOwn`,
+  `reqPropOkL`, the server's `W`/`Wp`/`Wg`. These reach the **24 axioms that reach `kvDepInv`**.
+- `KVNames` (the one `lt` field), the claim arm's token, the lease bucket's image: the claim-tie group (32),
+  including `bootstrap.wp_proof{One,Restart,Unserved,_dist}`, `auth.NewAuthStore`, `proto.MarshalIRR`,
+  `txn.WarnOf{Expensive,Failed}Request`.
+- `srvLeaseClaimInv`, `srvLeaseConfInv`/`confPtrOk`: through `srvLeaseFacts` → the AEnv, the claim-tie group
+  again.
+
+**One fingerprint round** [M6]: the server's `W`/`Wp`/`Wg` and `lt` are defined (step 4) before the lessor's
+invariants change (step 5), so nothing is instantiated trivially and replaced later. The series builds step by
+step on the branch and lands once, after one axiom review of all the moved fingerprints.
+
+New axioms: none. The 44 `pbXT_reg`-like axioms (no reach) do not move.
+
+**Size estimate** (new or changed lines, by part; r1's rows, then what r2 adds):
+
+| Part | Lines |
+|---|---|
+| Lessor ghost defs and lemmas (`LessorTime.lean` and `lessorTimeInv`, pins) | 500 |
+| `NewLessor` alloc, `lessorMu`/`lessorRdInv` threading through existing lessor proofs (frames) | 300 |
+| `Renew` (token, anchors, seal check at the re-check) | 300 |
+| `Promote` (epoch, hook, entries, `wp_gapLess` with `sorter_byExpiryGap`, the floor, drift to real time) | 650 |
+| `Grant`, `Revoke`, `Recover`, `Demote`, `Expired` (seal), `Lease.expired`/`Remaining` posts | 450 |
+| Server ghost defs (`promoInvK`, `promiseInvK`, `stampOkK`, mints, `promisesPastUpTo`, `expiryEvK_of_commit`) | 600 |
+| `leaseFreshRead`, `confirmLeaseClaim`, `waitLeaseAckWindow` | 400 |
+| `leaseRenewAsPrimary` (mint), `revokeExpiredLease` (the `sorry`) | 300 |
+| `leasePromote`, `ApplyLeasePrimary`, `loadLeaseClaim`, `applySnapshot`, `updateLeadership` (the epoch tie) | 350 |
+| `kvInv` grant commit arm (stamp, registration, grant promise), `ttlK` | 300 |
+| `NewServer`/starts, `KVNames` churn, the Link | 300 |
+| B1 = (c): re-translation, `promoteDelay`'s proof | 100 |
+| **r2:** H2, the promote token, its durable invariant through the restart, `ForceCommit`, the claim arm | 350 |
+| **r2:** H4, `rem = 0` through `leaseMeta`, `Checkpoint`, the lease bucket's image, `NewLessor`/`Recover`'s reads | 200 |
+| **r2:** M2/M3, `eo` in `W`, the primacy entry, the expiry tie | 250 |
+| **r2:** `τ0` threaded (`LeaseRenew`, `leasehttp`) | 300 |
+| **r2:** M5, `lessorCfg`'s rate and its producers | 50 |
+| **r4:** N1 on 03's formulation: the spent record and the restart's refutation on this side (03's `pf` authority, sync output, `IC` conjunct and claim row are theirs, not counted) | 50 |
+| **r3:** N2/N3, the saturating sum's and `promoteDelay`'s saturation in the floor (`promoteDelay`'s spec, the refresh spec's saturated arm) | 150 |
+| **r3:** N4, no-mono entries (`m ≥ 2^62`), the expiry tie's third arm; without a cap, the generalized `wp_gapLess` | 100-300 |
+| **Total** | **about 6,150 (±800)** |
+
+The lease package itself is about 2,500; the server side about 3,200.
+
+## 9. Order of work (steps that build)
+
+1. **B1 = (c) and N2 decided (Upamanyu):** the etcd project's pin to the commit combining `lease-fix10` and
+   `lease-fix11` (and N2's fork change if option 2) and the re-translation, `promoteDelay`'s spec and proof.
+2. **`LessorTime.lean`:** the defs and pure lemmas, with no users. **Done** (`ddf38d23e8`; H1's anchor and H3's
+   two-sided hypotheses in r2's commit).
+3. **Server defs, no users:** `LeaseTimeNames`, `promoInvK`, `promiseInvK`, `stampOkK`, the server's `W`/`Wp`/`Wg`,
+   `renewMint`, `grantMint`, `promisesPastUpTo`'s construction, `expiryEvK_of_commit`. Defs tier; they move no
+   fingerprint until used.
+4. **Coordinator-E's OK on §2.3**, then, in one series [M6]:
+   - `KVNames.lt`, the `clk`/`lp` tie, the starts' allocation;
+   - the promote token (H2, N1): the claim arm, the spent record over 03's `pf_m` (after their step 4b and the
+     `srvLink` claim eighth), `leasePromote`'s spend with `ForceCommit`'s bound, and
+     `srvLeaseClaimInv`'s `epochLb`/`eo` [M-c: `Promote`'s `W` and `Renew`'s/`Expired`'s `epochLb` need them
+     before the lessor specs' callers are reproved];
+   - the lessor's invariants (`lessorMu`, `lessorRdInv`, `leaseMeta`'s `rem = 0`, `lessorCfg`), `NewLessor` with
+     the server's real `W`s;
+   - the lessor specs one at a time, each with its ledger entry (`Expired` + `Lease.expired`; `Renew`; `Demote`;
+     `Grant`/`Revoke`/`Recover`/`Checkpoint`; `Promote` with its floor, after N2's decision), each with its callers
+     (`ApplyLeasePrimary`, `leasePromote`, the apply thread's epoch tie);
+   - the epoch tie's other users (`loadLeaseClaim`, `applySnapshot`, `updateLeadership`);
+   - the read path (`leaseFreshRead`, `confirmLeaseClaim`, `waitLeaseAckWindow`);
+   - the mint (`leaseRenewAsPrimary`, the grant arm in `kvInv`), `τ0` on the renew paths;
+   - the revoke: `revokeEvOwn`'s `some` arm to `promisesPastUpTo`, the commit arm with `expiryEvK_of_commit`, and
+     `revokeExpiredLease`'s `sorry` closed.
+5. **Gates, one axiom review of the moved fingerprints, then `tcb-report --check --update`**, STATUS.
+
+Each sub-step builds `sorry`-free on the branch; the branch lands once, after step 5.
+
+## r11 (a): sizing (2026-12-08, s4lease r12; read-only survey, no code)
+
+Option (a) of r11 (ledger "r9 (ii)'s floor class and its locality lemma"): **every lease in the lessor has `ttl ≤
+946080000`** (fix12's `MaxLeaseTTL`), kept by `Grant` and required of `Recover`'s and `NewLessor`'s recovered TTLs,
+so that no kind (2) lease (`ttl > 4.6·10^9 s`) exists and the floor class is the whole lessor. What it would take.
+
+**The blocker first: the lessor's minimum TTL is unbounded in the model.** `Grant` checks the *requested* TTL against
+`MaxLeaseTTL` and then raises the lease's to `minLeaseTTL` (`grantTTL mt ttl`, `LeaseRecord.lean:89`); `Recover`
+raises a record's TTL the same way (`recTTLs mt recs`). So the cap holds of a granted or recovered lease only if `mt
+≤ 946080000`. The server sets `MinLeaseTTL = int64(math.Ceil(minTTL.Seconds()))` (`server.go`, `NewServer`), a float
+conversion, which Perennial models as an arbitrary `int64` (`NewServerR.lean:860`, `wp_ArbitraryInt`; the same at
+`NewServer.lean:742`). Nothing in the model bounds it, and a Lean premise on it is excluded ("Assumptions are named
+axioms"). In etcd it is unreachable in practice (`minTTL = 1.5·ElectionTicks·TickMs`, and `embed`'s config
+validation keeps the election timeout under 50 s), but that validation is not on this path. Choices:
+- (a1) a fork change clamping it: one line in `newLessor` (`if cfg.MinLeaseTTL > MaxLeaseTTL { cfg.MinLeaseTTL =
+  MaxLeaseTTL }`), or `Grant`/`Recover` checking the raised TTL, with a re-translation. It changes behaviour only
+  for configurations `embed` already rejects. A decision (Upamanyu: a change to the code under test, not to the
+  protocol);
+- (a2) a named axiom on the conversion's result: no (an axiom about `math.Ceil`'s float result);
+- (a3) `lessorCfg` gaining `⌜sint.Z mt ≤ 946080000⌝` with `NewLessor.spec` taking it of `cfg.MinLeaseTTL'`: the
+  server cannot discharge it without (a1) or (a2).
+So (a) needs (a1).
+
+**The lessor side** (package `lease`; no file (B) is editing):
+- the invariant: per live lease, `⌜sint.Z t ≤ 946080000⌝` of its `l.ttl ↦□ t`, in `xTtlTie`'s `xTtlAt` (the swap's
+  `lessorTimeMuT`, `LessorTimeTie.lean`, which already reads every live lease's TTL; the floor's loop invariant reads
+  the TTLs there) rather than in `leaseMeta` (read by every method). About 20 lines (`xTtlAt`, `xTtlTie_insert`,
+  `xTtlTie_lookup`'s post);
+- `lessorCfg` gains `⌜sint.Z mt ≤ 946080000⌝` (`InvLessor.lean`, `def lessorCfg`), which `NewLessor`'s proof gets
+  from (a1)'s clamp in the translated `newLessor`. About 10 lines, plus one pattern element at each of the 8 sites
+  that unfold `lessorCfg`;
+- `Grant` (`lessor__Grant.lean`, 306 lines): `grantTTL mt ttl ≤ cap` from the success arm's `sint.Z ttl ≤ 946080000`
+  (already in `Grant.spec`'s post) and `mt ≤ cap`, into `xTtlTie_insert`. About 10 lines;
+- `Recover.spec` and `NewLessor.spec` (via `initAndRecover.spec`): a premise `∀ x ∈ recs, sint.Z x.2.1 ≤ 946080000`
+  beside the existing `∀ x ∈ recs, sint.Z (reqOf x.1) ≤ sint.Z x.2.1`; their proofs (`lessor__Recover.lean` 179
+  lines, `lessor__initAndRecover.lean` 297) record it per lease, the raise `recTTLs mt recs` bounded by `mt ≤ cap`.
+  About 30 lines.
+
+So the lease package: about 80-100 lines in 6 files; spec changes to `Recover`, `initAndRecover`/`NewLessor`, and
+`lessorCfg`'s content (a definition the specs name), each with its ledger entry.
+
+**The server side** (package `etcdserver`). The persisted lease bucket is modelled by the records' TTL function `f` of
+`restLeasesWith f T.ids` (`apply/RestLease.lean:85`), existential wherever the bucket is stated, with only a lower
+bound, `leaseTTLsGeReq T f := ∀ p ∈ T, p.2 ≤ f p.1` (`KVModelDefs.lean:409`): the member's rest buckets
+(`srvRest`/`srvRestAt`/`srvRestB`, `InvRest.lean`), the image certificate (`bkRestAtL`, `RestLeased.lean`; `imageAt`,
+`InvImage.lean`), the image's lease bucket (`imageLeasesAt`/`imageLeasesAtT`, `ImageLeases.lean`), and their auth-on
+and mode variants (`ApplyRDefs`, `RestOn`, `ImageLeasesOn`). The cheapest change strengthens that one predicate,
+`∀ p ∈ T, p.2 ≤ f p.1 ∧ f p.1 ≤ 946080000` (renamed `leaseTTLsOk`, or kept), so that most of its 64 occurrences in
+16 files, which only pass it along, do not change. What does:
+- its lemmas (`_nil`, `_of_ids_nil`, `_sub`, `_congr`): about 20 lines;
+- the two grant steps that extend `f` (`InvRest.lean` near 1464, `RestOn.lean` near 497: `f` updated at the new id
+  to `grantTTL mt ttl`): the bound from `Grant.spec`'s post and `lessorCfg`'s `mt ≤ cap` (the server holds
+  `lessorCfg`). About 15 lines each;
+- the records' conclusions (`imageLeasesAtT_recs`/`imageLeasesAt_recs`, `ImageLeases.lean:434`;
+  `imageLeasesOn_recs`): a conjunct `∀ x ∈ recs, sint.Z x.2.1 ≤ 946080000`, from the bucket equation
+  (`restLeasesWith`'s records are `leaseEnc id (f id) 0`). About 20 lines;
+- the call sites passing it to the lessor: `NewLessor`'s on restart (`NewServerR.lean`; `NewServer.lean`'s fresh
+  start has `recs = []`) and `Recover`'s in `applySnapshot` (`EtcdServer__applySnapshot.lean`). A few lines each,
+  **in the files (B) is editing**: to be sequenced after (B) lands, or done by its owner.
+
+So the server side: about 100-150 lines in 8-10 files, no spec text changed, but a definition change
+(`leaseTTLsGeReq`, read by `srvRest` and `imageAt`) that moves the fingerprints of every server result naming
+them; the tcb baseline moves with it.
+
+**A snapshot from another member needs a cluster-wide fact, but no new axiom or premise.** The image's records were
+written by the *sender's* `Grant`s at the sender's `minLeaseTTL` (`imageLeasesAt`'s `f`: "each member's
+`minLeaseTTL` is its own", B1). The receiver's `Recover` needs them `≤ cap` (and raises them to its own `mt ≤ cap`).
+The bound reaches it through the image certificate (`imageAt`, the cluster invariant the images are stated in): the
+sender proves it of its own rest buckets (its own `lessorCfg`, its own `Grant`s), the certificate carries it, the
+receiver reads it. So every member needs `mt ≤ cap`, which (a1) gives each from its own code.
+
+**Total: about 200-250 lines in 15-18 files**, plus (a1)'s fork change and re-translation, three ledger entries for
+the lease specs, and the server's call sites in (B)'s files after (B). Compared with (b) (an S3 lower bound on the
+wall clock, kind (1)'s wall-clock facts, the two-class key) and (c) (the floor only when every lease is monotonic
+after the first loop), (a) is the only option that makes the floor hold for every lease the lessor holds. Its cost is
+mostly mechanical; its one real dependency is (a1).
+
+## r28-srv: step 3, the server-side ghost (2026-12-09, session "srvghost", branch `lease-srvghost/2026-12-09` off `lease-s4lease/2026-12-08`)
+
+New module `Proof/go_etcd_io/etcd/server/v3/etcdserver/LeaseTimeGhost.lean` (defs tier, no users; no spec reaches it, so
+no fingerprint moves). It follows §1.3, §3 and §4, with these choices:
+
+(0) **No `KVNames.lt` yet.** Adding the field changes `KVNames`, which every server spec reaches. Until step 4 the
+definitions take a bundle `LeaseTimeK` (`kv : KVNames`, `lt : LeaseTimeNames`, `D : Int`, `mt : w64`): `D`
+(`bootCfgOk`'s) and the cluster's minimum TTL `mt` (§6, point 3) are parameters, as §6 point 1 asks ("out of
+`KVNames`"). Step 4 either keeps the bundle (built from `γk`, `γk.lt` and the boot's `D`/`mt`) or replaces `Γ.lt` by
+`γk.lt`.
+
+(1) **Promise lists of events, with closes (a change of design).** §4 builds `promisesPastUpTo` (and, through it,
+`expiryEvK`) by opening `promiseInvK`, `promoInvK` and the lessor's time invariant for each promise. But both are
+persistent wands with **no update** (`expiryEvK` is spec-reached, its `□ ∀ X, validUntilK -∗ realTimeLbK` fixed), and
+they must also cover promises made *after* the reading: renewals acknowledged late under an older claim (ledger
+2026-12-08, (iii)), which only the invariants bound. So the bound cannot be re-derived at use time. Instead, the
+per-id list (`γk.lp`) holds events `PEv := Bool × w64 × Rat`: a promise `(false, c, X)` or a **close** `(true, c, τn)`,
+"every promise under a claim `≤ c` is at most `τn`", and every lower bound handed out carries `pevOk` (no promise
+above a close it is under; prefix-closed). Then `promisesPastUpTo_of_closed : closedK γk id c τn ⊢ promisesPastUpTo γk
+id c` needs no invariant: the close's and the promise's lower bounds are ordered, and the longer one carries `pevOk`.
+The work moves to the **appends** (`pev_append`): a close checks every promise already there (its justification
+`closeOkK`, a persistent wand at `⊤ ∖ promiseN`, is §4's case analysis), and a promise appended after a close is
+checked against it (the close's `closeOkK` applied to the promise's `promiseOkK`). The invariant keeps each event's
+justification (`pevOkK`), which is not timeless: **the appends take a later credit `£ 1`** (`lc_fupd_elim_later`).
+`validUntilUnderK` (the ledger's pair form) becomes `(false, c, X) ∈ ps ∧ pevOk ps` over these lists.
+
+(2) **`validUntilKP`/`expiryEvKP`.** The ledger's step-4 forms of `validUntilK`/`expiryEvK` (`∃ c, validUntilUnderK`),
+defined beside them under new names (the current ones, over `List Rat`, are spec-reached). Step 4 redefines
+`validUntilK := validUntilKP`'s body (a ledger entry; `etcd_dist.validUntil` follows), and `expiryEvKP_of_commit`
+then states `expiryEvK`.
+
+(3) **The lessor's facts as hypotheses** (`closeOkK_of_seal`; brief: no edits to the lessor files):
+- `hseg : □ ∀ x, renewTok γl id ε x -∗ |={⊤∖promiseN}=> ⌜x.E ≤ xs.E⌝`: every refresh token of the sealed epoch is
+  at most the seal. From `lessorTimeInv`'s `sealOk` and `epochMonoS` at the seal's segment, **if** the token is in
+  that segment: at `.revocable` the id is granted once, so its history has one segment per epoch, but the lessor
+  ghost does not know it (a re-grant starts a new segment after the seal, whose token is not bounded). Step 4 needs
+  either the server's grant-once fact passed to the lessor's lemma, or `renewTok` to name its segment (§4, r5's "what
+  this asks of the server side": per-incarnation promises).
+- `hgr`: the grant promise of the sealed epoch is at most the seal (the segment's `.grant` entry, `Grant`'s post, and
+  (mono)); the `.promote` first entry case is refuted by `Wp` against the stamp's grant (§4, second bullet).
+- the older-epoch case as a disjunction: the segment promoted (`ε`'s record `promoRecK Γ cε τs γl'`, `floorOk τs D
+  xs` from L1, and the TTL agreement `ttlK Γ id t -∗ ⌜xs.t = sint.Z t⌝`), or no older promise exists (`Wg` against the
+  promise's witness). r27 (2)'s two gaps are exactly where these come from: the seal's element (a) and the start of a
+  promoted epoch (b).
+- `ε ↪[eo]□ some γl`, the seal's lessor as the epoch's owner.
+
+(4) **`promiseClaim.law γk Ok`** (an `abbrev … .law : Prop`): a promise `(c, X)` is witnessed by a committed prefix `P`
+with `kvClaim P = c`, the lease live at `P`, and log facts `Ok P`. `expiryEvKP_of_commit` takes `hgone : ∀ P, L₀ ++
+[e] <+: P → Ok P → id ∉ (kvLeases γk P).ids` ("revoked by `e`, never granted again", the ledger's (b)): the
+contradiction must be pure, since `expiryEvK` has no update, so the witness carries `Ok` (step 4: the prefix's grant
+ids distinct, from `kvGrantIds`, which the minter holds). And `hmono : ∀ P <+: L₀, kvClaim P ≤ c`: `kvClaim` is a
+`w64` count, monotone only below `2^64` claims (a step-bound fact, step 4's).
+
+(5) **`eo` keyed by `Nat`** (the lessor's epochs), `pr` by the claim (`w64`); `srvW`'s epoch `ε = uint.nat (kvClaim
+P)` ([L-b]). `srvWp`'s "the prefix ends with `ε`'s entry" is `lastIsClaim` (latest claim `ε`, the one before `ε − 1`);
+`srvWg`'s `claimPrefix P ε` is an existential prefix `Pc <+: P` with `lastIsClaim Pc ε`.
+
+(6) **`ttlK Γ id t`**: at a committed prefix the lease is live with requested TTL `tr`, and `t = grantTTL mt tr`.
+Agreement of two `ttlK`s of one id needs the id granted once (step 4, with (3)'s first point).
+
+(7) **`promiseUntilK`** has `etcd_dist.promiseUntil`'s value in the lessor mints' form (`τ0 + ((t·10⁹ : Int) : Rat)/(1+ρ)`;
+`etcd_dist`'s module is an example's, which the server must not import). Step 4 states one in terms of the other.
+
+Built: `pev_pair`, `pev_against`, `pev_append`, `promiseK_mint`, `closedK_mint`, `promisesPastUpTo_mint`,
+`promisesPastUpTo_of_closed`, `expiryEvKP_of_commit`, `stampOkK_mono`, `stampOkK_rec`, `srvW_mono`, `srv_wvLaw`,
+`promiseOkK_renew` (§3's `renewMint`: the promise justified; minting is `promiseK_mint`), `promiseOkK_grant` (§3's
+`grantMint`, `0 ≤ D`), `closeOkK_of_seal`.
+
+Not built here (step 4's, beside the wiring): `promoTok` and its spend (the `eo` authority's home is not chosen: the
+cluster invariant of §1.3, with the claim arm); the record's creation inside `Promote`'s clock read and the
+registration inside `leaseFreshRead`'s (both need the clock's `ownRealTime` at the `readAU`); `ttlK`'s agreement;
+`promiseClaim.law`'s proof.
+
+## r49 (2026-12-10, s4lease session 18: ttl2's merge and lean (7(b) Phase A, txn-leaseok, hNS H7 N4) merged into the swap WIP; does NOT build)
+
+Branch `lease-s4lease-swap2-wip/2026-12-09`. Merges: `origin/lease-s4lease-ttl2/2026-12-10` (`351151e49c`, clean) and
+`origin/lean` (`65516ed864`; it has 7(b) Phase A `02514c5441` and txn-leaseok `a4ef4f3437`). Perennial pin: the WIP's
+`b6b17e76e` kept (it contains lean's `277a05ad`).
+
+**The lean merge's real conflict: hNS H7 N4 (lean: the first start in any open mode `BModeF`, `Fx mf D0 Qc0 Qo0 xb`, the kept
+inode `i0`/`ik`, `Qu0`/`QuJ`/`Qo`, `bootIcLaw … (md.at i)`) against d6 4a′ + claim tie step 4 (WIP: the index-indexed row `Q`/`Qm`,
+`bootQMono`, `bootIcLaw`'s `Q` parameter, `snapOpenK … D Ir Qm`, `bootBackendNewM`'s claim-ghost half `dghostVar γA.ph.ck`).**
+Resolved by keeping both: `bootBackendNewM`/`bootBackendNew_M`/`bootIcLaw` (moved by lean to `Spec/…/bootstrapBackend.lean`) now
+take `Q` and carry the claim half; `bootstrapBackend.spec`'s first-start arm is lean's plus `(∀ γB, Q γB 0)` (`bkPreImage`: no meta
+key) and `bootIcLaw … (mf.at i0) Q`; `specRestartAtM`'s laws are lean's `□ ∀ i` forms at WIP's `if … then True else Q` rows; the first
+start's claim ghost is allocated at `claimOfP P D0` (was `∅`). The first-start proof is lean's (with the `Validate` branch) with the
+WIP's `Q γB`, `HnOk`, `HnCk` patched into both branches. `txnAppliedAns`/`KVService`'s post: the WIP's `lm`-only `lt = []` guard plus
+lean's `PathsLeaseOk` conjunct. proving-2's three handler merge points came in by git's merge unchanged.
+
+**Build (full, VM): 6 modules fail, 27 errors.** Left:
+1. `lease/lessor__Promote.lean:887`: the S3 site (r42), unchanged.
+2. `etcdserver/bootstrapBackend.lean:291, 638, 740, 1689`: the merged proof (291: an argument of the restart arm's apply;
+   638/740: `iapply` of a `□ ∀ i` law, lean's form, where WIP's proof applied the law directly; 1689: the first start's call).
+3. `etcdserver/recoverSnapshot.lean:472, 497, 513` (type mismatches in the revival's `ihave Hrd`), `587, 638, 747, 832, 869`
+   (`subst` on the merged equality conjunction: the `obtain ⟨rfl, …⟩` patterns need one more component for `Qo1 = Qo`/`QoR p`).
+4. `etcdserver/robust/BootRestartG.lean:344, 401, 491, 563, 623, 931, 1552` (lean's M6 file against the WIP's claim ghost/`Q`).
+5. `etcdserver/E/BootFirstKOpen.lean:848`.
+6. `examples/etcd/dist/crash/robust/RestartGlue.lean:244, 250`.
+Nothing downstream of these was checked.
+
+**Gates:** featuregate fixed (the allow list's three etcd lines at the fork pin `e1c6e849aa41`, verdicts unchanged); models'
+pbetcd fixed (the generated `examples/models/pbetcd/pb_gen*.go` regenerated by `pbgen.py`: `InternalRaftRequest`'s two new fields;
+`go test ./models/pbetcd/...` and `pbmodel_forks.py` pass); dist-axiom-diff NOT fixed: the source's new auth-off precondition
+conjunct (`7220a1de85`) the dist copies lack, vacuous under their `Γ.auth = true`: proposed `dev` lines (or an axiom-text change) in
+`tmp/s18-dad-proposal.txt`, needing approval; axiom-tok (`MaxBytesReader_ok`) not investigated (needs `.lake/tcb.json`, i.e. a green
+build); `etc/gates.sh` and `etc/tcb-report.py --check` NOT run (the build is red); `tmp/s18-tcb.txt` not written.
+
+## r50 (2026-12-10, s4lease session 19: the lean merge's breakages fixed; builds but `lessor__Promote:887`)
+
+Branch `lease-s4lease-swap2-wip/2026-12-09`. Proof fixes only (no spec text, no ledger entry), keeping both sides of r49's merge:
+- `bootstrapBackend`: the restart arm's laws in lean's `□ ∀ i` form at the WIP's `if … then True else Q` rows (`HicQ0`; the
+  recovery's and revival's opens restate `HicLJ` per inode through `bootIcLaw_eqQ`); the first start's `snapOpenK … D0 Ir Q`.
+- `recoverSnapshot`: the recovery tuple's `Qo1 = Qo`/`QoR p` component in the pure proofs and the `obtain ⟨rfl, …⟩` patterns.
+- `E/BootFirstKOpen`: the first-start arm at `Q := True` (`bootQMono_true`, the `∀ γB, True` row).
+- lean's M6 `robust/BootRestartG` and `BootFirstG`: `bootBackendNewM_metaSlot`/`_tagIno` keep the claim half (and take `Q`,
+  default `True`); the claim half split off before `Finalize` (dropped on the error arms) and framed into `bootOkRK`/`bootOkK`
+  (`bootRestartG.okRK`, `bootOkK_of_partsF` take `dghostVar γA.ph.ck ½ (claimOfP d.P D)`; the first start's is `0` by
+  `claimOfP_none (bootBackendData_claim0 hD)`); `newPostKM`'s `okCl` row; `bootBackendRowsRAtX`'s metaSnap row at `Q'`; the
+  restart arm's calls at `Q := True` with the two laws restated in the spec's `if` form (`ite_self`); `bootCfgOk`'s `leaseExtOk`
+  projected off `Hcok`.
+- dist crash robust: `bootCfgOk_of`'s `LeasePromoteExtension` premise and `cfgOk_intro`'s `minTTLCfg` (`RestartGlue`,
+  `SlotNewServerC/F`), `Hcok`'s projection (`BootFirstComp`, `BootRestartComp`), `etcd_start_stable`'s clock-tie wand, vacuous at
+  `.none` (`ThmA`, as `EtcdBootCOff`), `slotImgRest` with `srvCrashImageAt`'s claim row (A3 G2(a)) (`SlotRealize`).
+
+**Build (full, VM):** with `:887` a temporary `sorry` (not committed), green (75695 jobs). Without it, only `:887` fails.
+
+**dist-axiom-diff:** option (A) approved (coordinator-E #84 7581831110): the two `dev` lines in `etc/dist-axiom-diff-allow.txt`
+and the reason in `Lease_GrantOn_dist`'s and `Lease_RevokeOn_dist`'s docstrings (axiom text unchanged); the gate passes. The
+docstrings do not enter the fingerprint (`meaningHash` of the type, `etc/tcb-report.lean`); both axioms' fingerprints move with
+every other dist axiom's, from the WIP's spec changes, not from this edit.
+
+**Gates.** `etc/gates.sh` cannot run whole on the VM (its sync dir is no git checkout, `/shared` is read-only there) nor locally
+(it runs `lake build`): its source checks run locally (`tmp/s19-src-gates.sh`: tier, bounds, links, gen-init, mode, issues,
+dist-axiom-diff and selftest, featuregate, ufwrite, log-new, cachedsize, iris-premise, merge-status selftest, exit, errdesc,
+lease-order, recursive groups: all ok; reader-slot ok on the VM), its Lean checks on the VM:
+- tcb `--check` (not updated; its CHANGED/NEW lines in `tmp/s18-tcb.txt`, the whole output `tmp/s19-tcb.txt`): 71 CHANGED fingerprints; NEW axioms
+  `http.MaxBytesReader_ok`, `http.ReqBodyClose_ok`, `http.ReqContext_isContext_interim`, opaques `http.srvHandedRaw`,
+  `http.srvReqCtxRaw`, sorries `EtcdServer.revokeExpiredLease`, `lessor.Promote` (the temporary one), `leasetiming.Node`; no
+  fingerprint for `lease.leasesNoExpiryUntil.wp_proof`; nothing REMOVED.
+- collections: 60 match, 27 differ (`tmp/s19-coll.txt`).
+- axiom-tok: 32 need an entry. Root: `http.MaxBytesReader_ok`, new in the trust base (the WIP links `leaseHandler.ServeHTTP`),
+  no entry; its rule-3 findings are the caller's predicates `E`/`F` handed back (`F` through the state's way back, `E` through
+  lean's 7(b) Phase A EOF clause); it taints `http.respHdrs`, whence 26 rule-5 cascades. Entry proposed, NOT applied
+  (`tmp/s19-atok-proposal.txt`). The other 5: rule-7 transfers needing `pair` lines (`leaseTimeToLive`, `rangeStream`,
+  `Serve_dist`, `NewPeerHandler_dist`: `∃ Φ : lease.WArg → …`; `ReqContext_isContext_interim`: `∃ cd`).
+
+Open: `:887` (S3), the axiom-tok entry and pairs (approval), tcb/collections `--update` (approval).
+
+
+## r55 (2026-12-10, s4lease session 25: the landing per coordinator-E #84 7585141191, (1) + (2b); does NOT build yet, one error)
+
+r55 (on `lease-s4lease-swap2-wip/2026-12-09`): **kind 11 off the landing, and lean's revoke contract.** Kind 11's wiring, the
+workload's Lean proofs and translation, and the revoke evidence (`expiryEvK` in `revokeEvOwn`/`depositAU`/`kvRevokeDep`)
+live on `lease-promise-ghost/2026-12-10`.
+
+(1) **Kind 11 reverted.**
+- The Go deployment and driver are lean's (`examples/etcd/dist/{client/client.go,client/nodes.go,deploy.go,
+  deployment/deployment.go,dist_test.go}`). `client/authlease.go` keeps lease-fix12's `lease.MaxLeaseTTL`.
+- The translations were regenerated (`goose.py --project putget-dist`): `deployment` is lean's, and `client` differs only
+  by authlease.
+- These are lean's versions: `DeploymentClass`, `DeploymentDefs`, `DeploymentLit`, `TopLevelDefs`, `client/{Base,
+  DispatchLinked,NodeMain,NodeDeployment}`, `Spec/.../client/{NodeMain,NodeDeployment}` (the Session 17 clock instances
+  gone) and `deployment/*`.
+- `client/RunLeaseTimingSvc` (Proof and Spec) is deleted.
+- `Shares` and `MainReady` are lean's plus the Grant ripple's grant half (`leaseGrantShare`).
+- `Start` keeps the grant half (`lease_arm`'s right, Ls's `kvHalfInv`, `hlease7`). It loses class T, `Htie`,
+  `clusterStartDC_tie` and the clock variables.
+- `StartAuth` and `EtcdBootCOff` lose the clock pieces.
+- `server/ClusterStartD`'s `clusterStartDCK` stays, unused.
+- The generated `client/{Init,InitLinked,PkgTable}`, k8s/dist `PkgTable` and SpecPlan `PkgInit` were rerun.
+- The leasetiming package's Lean (`Proof/` and `Spec/.../dist/leasetiming/`) and its translation (`./leasetiming` dropped
+  from `goose.py`) are removed, because (2b) breaks its `NodeRight`. Its Go code stays, and nothing links it. Its
+  bounds-allow lines are gone.
+
+(2b) **Lean's revoke contract** (ledger 2026-12-10 r55).
+- `revokeEvOwn`'s `some` arm is now `£ 1`.
+- `depositAU` and `kvRevokeDep` are now `kvAu1`, which is told nothing.
+- The commit arms in `KVLemmas` and `KVPropOff` fire the deposit without evidence.
+- `revokeExpiredLease` no longer has a `sorry`.
+- `kvInv_congr`'s `unfold` lists were adjusted in `InvRequest` and `NewServerAlloc`.
+
+**Check so far.**
+- `goose.py --check` passes (`tmp/s25-goose-check.log`).
+- The full VM build with the temporary `:887` sorry (`tmp/s25-full.sh`, log `tmp/s25-full1.log`) fails in one place only:
+  `LeaseReqOn.lean:125`, `kvLeaseRight_kvCongr`. Its `simp only` leaves a goal because the deposit no longer mentions
+  `lp`/`clk`. Every module that imports `LeaseReqOn` is unchecked behind it.
+- Next: read the goal at :125 and close it (probably fold back to `kvAu1`, or a `congr` on `hst`/`hlm`), then rebuild.
+
+**Left.**
+- The build.
+- `tcb-report --check` (output to `tmp/s25-tcb.txt`).
+- `--roots` for `etcd_safe_nocrash`, `etcd_kv_safe_nocrash`, `k8s_safe_nocrash` and the `*BootNC*_holds` (output to
+  `tmp/s25-roots.txt`; the template is `tmp/s24-roots.sh`).
+- The source gates.
+- The dist Go tests, one at a time.
+- lean is 27 commits ahead and not merged.
+
+No axiom, and no committed `sorry` (`:887` stays a `fail` in the committed tree).
+
+## r56 (2026-12-10, s4lease session 26: the landing branch builds; lean merged; roots, tcb and gates run)
+
+r56 (on `lease-s4lease-swap2-wip/2026-12-09`): **r55's landing builds, with `origin/lean` merged.**
+
+**The build's fixes** (`ae214845e5`). They are proof fixes only, and no spec text changed.
+- `LeaseReqOn.kvLeaseRight_kvCongr`: the `simp only` now unfolds `kvAu1`. The deposit is `kvAu1` and no longer mentions
+  `lp`/`clk`.
+- `PremiseWitness` (`pwDeployment`, `witnessDeployment`) and `kvremote/TopLevelWitness` (`kvDeployment`): back to lean's
+  three-field workloads. Kind 11's two extra fields were left over.
+- `crash/robust/ThmA.etcdBootCOff_R`: the `etcd_start_stable` call is lean's again, without kind 11's clock-mirror argument
+  `[]`. Its KV goal is now a plain `iexact Hetcd`, because `Start`'s KV premise is unconditional (the Grant ripple's grant
+  half, r55).
+
+**The merge** (`0df1330ed3`): `origin/lean` (27 commits) merged with no conflict.
+- STATUS: the merge driver kept one copy of every entry (checked against both sides), with ten on the line. lean's seven new
+  entries went to the end of `status-history.md`.
+- The ledger keeps both sides (every line of lean's is present).
+- `git diff origin/lean -- examples/etcd/dist` is `client/authlease.go` (lease-fix12's `lease.MaxLeaseTTL`) and the unlinked
+  `leasetiming/` Go package. There is no kind 11 in the deployment or the driver.
+
+**Build.** The full VM build is green (75507 jobs, `tmp/s26-full1.log`), with `lessor__Promote:887` a temporary, uncommitted
+`sorry`. The same holds before the merge (`tmp/s25-full3.log`).
+
+**Checks.** They ran on the VM with the same temporary `sorry`, which was reverted afterwards (`tmp/s26/vm.sh`, log
+`tmp/s26-vm.log`).
+- **Roots** (`tmp/s25-roots.txt`), from `--roots etcd_safe_nocrash etcd_kv_safe_nocrash k8s_safe_nocrash 'BootNC.*_holds'`.
+  - 11 roots match.
+  - The only `sorry` they reach is `lease.lessor.Promote.wp_proof` (the temporary one), reached by 8:
+    - `etcd_safe_nocrash`;
+    - `etcd_kv_safe_nocrash`;
+    - `k8s_safe_nocrash`;
+    - `etcdAuthBootNC_holds`;
+    - `etcdAuthLeaseBootNC_holds`;
+    - `etcdBootNCOffAuth_holds`;
+    - `etcdBootNCOff_holds`;
+    - `etcdKvBootNC_holds`.
+  - The three `_of_*` reductions reach none.
+- **tcb `--check`** (`tmp/s25-tcb.txt`, not updated) exits 1.
+  - 71 CHANGED fingerprints (the dist and server axioms, as in r50).
+  - NEW axioms: `http.MaxBytesReader_ok`, `http.ReqBodyClose_ok` and `http.ReqContext_isContext_interim`.
+  - NEW opaques: `http.srvHandedRaw` and `http.srvReqCtxRaw`.
+  - NEW `sorry`: `lease.lessor.Promote.wp_proof` only. r50's `EtcdServer.revokeExpiredLease` and `leasetiming.Node` are gone.
+  - `lease.leasesNoExpiryUntil.wp_proof` has no fingerprint.
+  - Nothing is REMOVED.
+- **Collections**: 60 match and 27 differ, as in r50 (`tmp/s26-coll.txt`).
+- **Source gates** (local, `tmp/s26-src-gates.log`): tier, bounds, links, gen-init, mode, issues, dist-axiom-diff and its
+  selftest, featuregate, ufwrite and its selftest, log-new, cachedsize, iris-premise, the merge-status selftest, exit,
+  errdesc, lease-order and recursive groups are all ok.
+- **VM gates**: axiom-tok ok (306 walked, 256 pass, 50 by an entry or pair) and reader-slot ok. In `etc/gates.sh` on the VM,
+  every generator and check that does not need git is ok (goose, gomodels, gen-raft-tla, copy-part, api, import-all, ...).
+  The ones that need git, and premisefix and the k8s Go tests (`go: creating work dir: mkdir /shared/...: permission
+  denied`), fail for the VM's environment, as in session 19.
+- **`etc/goose.py --check`** (local): every project is up to date, rc 0 (`tmp/s26-goose-check.log`).
+- **`examples/etcd/dist` Go tests**, run one at a time (`tmp/s26-go-*.log`), all pass:
+  - `go vet`;
+  - the unit tests;
+  - `leasetiming`;
+  - `client`;
+  - `TestDist` with `DIST_RUN=1`, `-short`, for `DIST_WANT=authLease`, `leaseCatchup` and `leaseExpiry`, and one random round.
+
+**Left.**
+- `:887` (S3's floor, Upamanyu's question (1)).
+- The tcb and collection `--update`s (approval).
+- The land request with the roots check.
+
+No axiom, and no committed `sorry`.

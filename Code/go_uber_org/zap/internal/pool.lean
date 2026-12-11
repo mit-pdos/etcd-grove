@@ -21,8 +21,8 @@ end pkg_id
 
 namespace go_uber_org.zap.internal.pool
 
-noncomputable def Pool.ty [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.Named go!"go.uber.org/zap/internal/pool.Pool" [T])
+noncomputable def Pool.ty [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.Named go!"go.uber.org/zap/internal/pool.Pool" [«T#tp»])
 
 attribute [irreducible] Pool.ty
 
@@ -33,15 +33,15 @@ noncomputable def New [GooseExts] [GoGlobalContext] : GoString :=
     the pool is empty.
 
     go: pool.go:40:6 -/
-noncomputable def New.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def New.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "fn"
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (Pool.ty T))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType (Pool.ty T))))) (Val #())))
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (Pool.ty «T#tp»))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType (Pool.ty «T#tp»))))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "fn" (App (Val (GoInstruction (GoAlloc (go.GoType.FunctionType (go.signature.Signature [] false [T]))))) (Var "fn"))
-  (Let "$r0" (App (Val (GoInstruction (GoAlloc (Pool.ty T)))) (Let "$v0" (Let "$v0" (Lam BAnon
+  (Let "fn" (App (Val (GoInstruction (GoAlloc (go.GoType.FunctionType (go.signature.Signature [] false [«T#tp»]))))) (Var "fn"))
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc (Pool.ty «T#tp»)))) (Let "$v0" (Let "$v0" (Lam BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.any))) (App (Val (GoInstruction (GoZeroVal go.any))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "$r0" (App (Val (GoInstruction (Convert T go.any))) (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [] false [T]))))) (Var "fn")) (Val #())))
+  (Let "$r0" (App (Val (GoInstruction (Convert «T#tp» go.any))) (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [] false [«T#tp»]))))) (Var "fn")) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -49,43 +49,43 @@ noncomputable def New.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :
   (App (Val (GoInstruction (GoStore go.any))) (Pair (Var "$res0") (Var "$r0")))))))
   (App (Val (GoInstruction (GoLoad go.any))) (Var "$res0")))))
   (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.sync.Pool.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"New")) (ElementExpression (go.GoType.FunctionType (go.signature.Signature [] false [go.any])) (Var "$v0")))])))
-  (App (Val (GoInstruction (CompositeLiteral (Pool.ty T)))) (LiteralValue [(KeyedElement (some (KeyField go!"pool")) (ElementExpression _root_.Perennial.sync.Pool.ty (Var "$v0")))]))))
+  (App (Val (GoInstruction (CompositeLiteral (Pool.ty «T#tp»)))) (LiteralValue [(KeyedElement (some (KeyField go!"pool")) (ElementExpression _root_.Perennial.sync.Pool.ty (Var "$v0")))]))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType (Pool.ty T))))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Pool.ty T))))) (Var "$res0")))))
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType (Pool.ty «T#tp»))))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Pool.ty «T#tp»))))) (Var "$res0")))))
 
 /-- Get gets a T from the pool, or creates a new one if the pool is empty.
 
     go: pool.go:51:19 -/
-noncomputable def Pool.Get.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def Pool.Get.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "p"
   (Lam BAnon
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc T))) (App (Val (GoInstruction (GoZeroVal T))) (Val #())))
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc «T#tp»))) (App (Val (GoInstruction (GoZeroVal «T#tp»))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "p" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (Pool.ty T))))) (Var "p"))
-  (Let "$r0" (App (Val (GoInstruction (TypeAssert T))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Pool.ty) go!"Get"))) (App (Val (GoInstruction (StructFieldRef (Pool.ty T) go!"pool"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Pool.ty T))))) (Var "p")))) (Val #())))
+  (Let "p" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (Pool.ty «T#tp»))))) (Var "p"))
+  (Let "$r0" (App (Val (GoInstruction (TypeAssert «T#tp»))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Pool.ty) go!"Get"))) (App (Val (GoInstruction (StructFieldRef (Pool.ty «T#tp») go!"pool"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Pool.ty «T#tp»))))) (Var "p")))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore T))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (App (Val (GoInstruction (GoLoad T))) (Var "$res0"))))))
+  (App (Val (GoInstruction (GoStore «T#tp»))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "$res0"))))))
 
 /-- Put returns x into the pool.
 
     go: pool.go:56:19 -/
-noncomputable def Pool.Put.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
+noncomputable def Pool.Put.impl [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : val :=
   (LamV "p"
   (Lam "x"
   (Seq (App (Val exceptionDo)
-  (Let "p" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (Pool.ty T))))) (Var "p"))
-  (Let "x" (App (Val (GoInstruction (GoAlloc T))) (Var "x"))
+  (Let "p" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType (Pool.ty «T#tp»))))) (Var "p"))
+  (Let "x" (App (Val (GoInstruction (GoAlloc «T#tp»))) (Var "x"))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert T go.any))) (App (Val (GoInstruction (GoLoad T))) (Var "x")))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Pool.ty) go!"Put"))) (App (Val (GoInstruction (StructFieldRef (Pool.ty T) go!"pool"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Pool.ty T))))) (Var "p")))) (Var "$a0")))))))
+  (Let "$a0" (App (Val (GoInstruction (Convert «T#tp» go.any))) (App (Val (GoInstruction (GoLoad «T#tp»))) (Var "x")))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Pool.ty) go!"Put"))) (App (Val (GoInstruction (StructFieldRef (Pool.ty «T#tp») go!"pool"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType (Pool.ty «T#tp»))))) (Var "p")))) (Var "$a0")))))))
   (Val #()))))
 
 noncomputable instance info' : PkgInfo pkg_id.go_uber_org.zap.internal.pool where
@@ -100,35 +100,35 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val _root_.Perennial.sync.initialize') (Val #())))))))
 
-structure Pool [GooseExts] (T : Type) where
+structure Pool [GooseExts] («T#tp» : Type) where
   mk ::
   pool' : _root_.Perennial.sync.Pool
 
-noncomputable instance Pool.zero_val [GooseExts] {T : Type} [ZeroVal T] : ZeroVal (Pool T) :=
+noncomputable instance Pool.zero_val [GooseExts] {«T#tp» : Type} [ZeroVal «T#tp»] : ZeroVal (Pool «T#tp») :=
   ⟨Pool.mk zeroValDef⟩
 
-@[reducible] noncomputable def Pool.fieldsUnsealed [GooseExts] [GoGlobalContext] (T : go.GoType) : List go.field_decl :=
+@[reducible] noncomputable def Pool.fieldsUnsealed [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : List go.field_decl :=
   [(go.field_decl.FieldDecl go!"pool" _root_.Perennial.sync.Pool.ty)]
 
-@[irreducible] noncomputable def Pool.fields [GooseExts] [GoGlobalContext] (T : go.GoType) : List go.field_decl :=
-  (Pool.fieldsUnsealed T)
+@[irreducible] noncomputable def Pool.fields [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : List go.field_decl :=
+  (Pool.fieldsUnsealed «T#tp»)
 
-noncomputable instance equals_unfold_Pool [GooseExts] [GoGlobalContext] (T : go.GoType) :
-    EqualsUnfold (Pool.fields T) (Pool.fieldsUnsealed T) :=
+noncomputable instance equals_unfold_Pool [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) :
+    EqualsUnfold (Pool.fields «T#tp») (Pool.fieldsUnsealed «T#tp») :=
   ⟨by unfold Pool.fields; rfl⟩
 
-@[reducible] noncomputable def Pool.underlying [GooseExts] [GoGlobalContext] (T : go.GoType) : go.GoType :=
-  (go.GoType.StructType (Pool.fields T))
+@[reducible] noncomputable def Pool.underlying [GooseExts] [GoGlobalContext] («T#tp» : go.GoType) : go.GoType :=
+  (go.GoType.StructType (Pool.fields «T#tp»))
 
 class Pool.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : ∀ (T : go.GoType) (T' : Type) [ZeroVal T'] [TypeRepr T T'], go.TypeReprUnderlying (Pool.underlying T) (Pool T')
-  underlying : ∀ (T : go.GoType), go.UnderlyingDirectedEq (Pool.ty T) (Pool.underlying T)
-  get_pool : ∀ (T : go.GoType) (T' : Type) (x : (Pool T')), go.IsGoStepPureDetTagged under (StructFieldGet (Pool.underlying T) go!"pool") #x (Val #(x.pool'))
-  set_pool : ∀ (T : go.GoType) (T' : Type) (x : (Pool T')) (y : _root_.Perennial.sync.Pool), go.IsGoStepPureDetTagged under (StructFieldSet (Pool.underlying T) go!"pool") (PairV #x #y) (Val #(({ x with pool' := y } : (Pool T'))))
-  method_set : ∀ (T : go.GoType), go.MethodSetIs (Pool.ty T) []
-  ptr_method_set : ∀ (T : go.GoType), go.MethodSetIs (go.GoType.PointerType (Pool.ty T)) [(go!"Get", (some (go.signature.Signature [] false [T]))), (go!"Put", (some (go.signature.Signature [T] false [])))]
-  ptr_Get_unfold : ∀ (T : go.GoType), MethodUnfold (go.GoType.PointerType (Pool.ty T)) go!"Get" (Pool.Get.impl T)
-  ptr_Put_unfold : ∀ (T : go.GoType), MethodUnfold (go.GoType.PointerType (Pool.ty T)) go!"Put" (Pool.Put.impl T)
+  type_repr : ∀ («T#tp» : go.GoType) («T#tp'» : Type) [ZeroVal «T#tp'»] [TypeRepr «T#tp» «T#tp'»], go.TypeReprUnderlying (Pool.underlying «T#tp») (Pool «T#tp'»)
+  underlying : ∀ («T#tp» : go.GoType), go.UnderlyingDirectedEq (Pool.ty «T#tp») (Pool.underlying «T#tp»)
+  get_pool : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (Pool «T#tp'»)), go.IsGoStepPureDetTagged under (StructFieldGet (Pool.underlying «T#tp») go!"pool") #x (Val #(x.pool'))
+  set_pool : ∀ («T#tp» : go.GoType) («T#tp'» : Type) (x : (Pool «T#tp'»)) (y : _root_.Perennial.sync.Pool), go.IsGoStepPureDetTagged under (StructFieldSet (Pool.underlying «T#tp») go!"pool") (PairV #x #y) (Val #(({ x with pool' := y } : (Pool «T#tp'»))))
+  method_set : ∀ («T#tp» : go.GoType), go.MethodSetIs (Pool.ty «T#tp») []
+  ptr_method_set : ∀ («T#tp» : go.GoType), go.MethodSetIs (go.GoType.PointerType (Pool.ty «T#tp»)) [(go!"Get", (some (go.signature.Signature [] false [«T#tp»]))), (go!"Put", (some (go.signature.Signature [«T#tp»] false [])))]
+  ptr_Get_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (go.GoType.PointerType (Pool.ty «T#tp»)) go!"Get" (Pool.Get.impl «T#tp»)
+  ptr_Put_unfold : ∀ («T#tp» : go.GoType), MethodUnfold (go.GoType.PointerType (Pool.ty «T#tp»)) go!"Put" (Pool.Put.impl «T#tp»)
 
 attribute [instance] Pool.TypeAssumptions.type_repr
   Pool.TypeAssumptions.underlying
@@ -141,7 +141,7 @@ attribute [instance] Pool.TypeAssumptions.type_repr
 
 class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   Pool_instance : Pool.TypeAssumptions
-  New_unfold : ∀ (T : go.GoType), FuncUnfold New [T] (New.impl T)
+  New_unfold : ∀ («T#tp» : go.GoType), FuncUnfold New [«T#tp»] (New.impl «T#tp»)
   import_sync_Assumption : _root_.Perennial.sync.Assumptions
 
 attribute [instance] Assumptions.Pool_instance

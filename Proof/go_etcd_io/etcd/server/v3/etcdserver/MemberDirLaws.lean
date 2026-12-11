@@ -66,6 +66,7 @@ theorem cfgOk_intro (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : B
     (hbco : bootCfgOk cfg) (hbcf : bootCfgFresh cfg U) (hbl : mvcc.batchLimitOk cfg.CompactionBatchLimit')
     (hmrb : v3rpc.etcdMaxRequestBytesOk (uint.nat cfg.MaxRequestBytes'))
     (hmto : v3rpc.maxTxnOpsOk (sint.Z cfg.MaxTxnOps')) (hrn : raftNode.bootCfg cfg)
+    (hmtc : lease.minTTLCfg cfg)
     (hmmap : storage.openMmapOk cfg) (hfnc : cfg.ForceNewCluster' = false)
     (hwd : cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir')
     (hsce : clusterNoSnap γ.cl → 2 ^ 48 ≤ uint.Z cfg.SnapshotCatchUpEntries')
@@ -88,7 +89,7 @@ theorem cfgOk_intro (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : B
   iintro ⟨#Hfg, #Hlcp, #Hzlg, #Hro⟩
   isplitr
   · ipureintro
-    exact ⟨hbco, hbcf, hbl, hmrb, hmto, hrn, hmmap, hfnc, hwd, hsce, hfg⟩
+    exact ⟨hbco, hbcf, hbl, hmrb, hmto, hrn, hmtc, hmmap, hfnc, hwd, hsce, hfg⟩
   isplitr
   · ipureintro
     exact ⟨hcmpc, hauth, hlease⟩

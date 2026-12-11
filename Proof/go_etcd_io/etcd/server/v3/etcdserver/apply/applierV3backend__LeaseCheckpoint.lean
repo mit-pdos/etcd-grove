@@ -91,6 +91,7 @@ theorem apply.applierV3backend.LeaseCheckpoint.wp_proof
     rw [Hli]
     wp_auto
     wp_apply HCk $$ [$Hcs $HRW $Hwt $Hrt $Htie] as %err ⟨HPP, Hrt, Htie, -, #HeI⟩
+    · ipureintro; exact Hlen1.2 cm (by simp)
     cases err with
     | nil =>
       wp_auto

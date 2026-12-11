@@ -60,6 +60,7 @@ public import Proof.go_etcd_io.etcd.server.v3.lease.Lease__persistTo
 public import Proof.go_etcd_io.etcd.server.v3.lease.Lease__refresh
 public import Proof.go_etcd_io.etcd.server.v3.lease.NewLease
 public import Proof.go_etcd_io.etcd.server.v3.lease.NewLessor
+public import Proof.go_etcd_io.etcd.server.v3.lease.addDurationSat
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasesByExpiry__Len
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasesByExpiry__Less
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasesByExpiry__Swap
@@ -85,6 +86,7 @@ public import Proof.go_etcd_io.etcd.server.v3.lease.lessor__scheduleCheckpointIf
 public import Proof.go_etcd_io.etcd.server.v3.lease.lessor__unsafeLeases
 public import Proof.go_etcd_io.etcd.server.v3.lease.newLeaseExpiredNotifier
 public import Proof.go_etcd_io.etcd.server.v3.lease.newLessor
+public import Proof.go_etcd_io.etcd.server.v3.lease.ttlDuration
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.Lease__PbModelAppend
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.Lease__PbModelDecode
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.Lease__PbModelDecodeField
@@ -185,6 +187,9 @@ public import Perennial.Proof.time.Link
 public import Proof.sort.SortAnyLessLinked
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiCompactChanResults
 public import Proof.errors.IsPathErrnoNotExist
+public import Proof.time.ClockAtomicLinked
+public import Proof.time.AddMonoInterim
+public import Proof.go_etcd_io.etcd.server.v3.lease.LeasesNoExpiryUntil
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.Link
 
 @[expose] public section
@@ -378,9 +383,17 @@ theorem lease.LeaseExpiredNotifier.wp_RegisterOrUpdate :
     EtcdGrove.lease.LeaseExpiredNotifier.RegisterOrUpdate.spec (GF := GF) (hG := hG) :=
   EtcdGrove.lease.LeaseExpiredNotifier.RegisterOrUpdate.wp_proof lease.LeaseQueue.wp_Len lease.LeaseQueue.wp_Less lease.LeaseQueue.wp_Swap lease.LeaseQueue.wp_Push heap.wp_Fix heap.wp_Push
 
-theorem lease.Lease.wp_expired :
+theorem time.Time.wp_IsZero :
+    EtcdGrove.time.Time.IsZero.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.time.Time.IsZero.wp_proof
+
+theorem lease.Lease.wp_Remaining [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    EtcdGrove.lease.Lease.Remaining.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.lease.Lease.Remaining.wp_proof time.Time.wp_IsZero _root_.Perennial.EtcdGrove.time.Until.wp_atomic _root_.Perennial.EtcdGrove.lease.leasesNoExpiryUntil.wp_proof
+
+theorem lease.Lease.wp_expired [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.lease.Lease.expired.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.lease.Lease.expired.wp_proof
+  EtcdGrove.lease.Lease.expired.wp_proof lease.Lease.wp_Remaining
 
 theorem lease.lessor.wp_findDueScheduledCheckpoints :
     EtcdGrove.lease.lessor.findDueScheduledCheckpoints.spec (GF := GF) (hG := hG) :=
@@ -413,14 +426,6 @@ theorem lease.lessor.wp_unsafeLeases :
 theorem lease.leasesByExpiry.wp_Len :
     EtcdGrove.lease.leasesByExpiry.Len.spec (GF := GF) (hG := hG) :=
   EtcdGrove.lease.leasesByExpiry.Len.wp_proof
-
-theorem time.Time.wp_IsZero :
-    EtcdGrove.time.Time.IsZero.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.time.Time.IsZero.wp_proof
-
-theorem lease.Lease.wp_Remaining [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
-    EtcdGrove.lease.Lease.Remaining.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.lease.Lease.Remaining.wp_proof time.Time.wp_IsZero
 
 theorem lease.leasesByExpiry.wp_Less [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.lease.leasesByExpiry.Less.spec (GF := GF) (hG := hG) :=
@@ -510,9 +515,17 @@ theorem lease.Lease.wp_getRemainingTTL :
     EtcdGrove.lease.Lease.getRemainingTTL.spec (GF := GF) (hG := hG) :=
   EtcdGrove.lease.Lease.getRemainingTTL.wp_proof
 
+theorem lease.wp_ttlDuration :
+    EtcdGrove.lease.ttlDuration.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.lease.ttlDuration.wp_proof
+
+theorem lease.wp_addDurationSat :
+    EtcdGrove.lease.addDurationSat.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.lease.addDurationSat.wp_proof
+
 theorem lease.Lease.wp_refresh [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.lease.Lease.refresh.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.lease.Lease.refresh.wp_proof lease.Lease.wp_getRemainingTTL
+  EtcdGrove.lease.Lease.refresh.wp_proof lease.Lease.wp_getRemainingTTL lease.wp_ttlDuration lease.wp_addDurationSat _root_.Perennial.EtcdGrove.time.Now.wp_atomic _root_.Perennial.EtcdGrove.time.Time.Add.interim_mono_wp_proof
 
 theorem lease.Lease.wp_forever :
     EtcdGrove.lease.Lease.forever.spec (GF := GF) (hG := hG) :=

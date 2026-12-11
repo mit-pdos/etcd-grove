@@ -1,0 +1,86 @@
+# The lease-timing proof's family (etcd-grove#90, notes/lease-timing-s5.md): what the lease-timing
+# work (S5, with its raft sub-stage S5a) still rests on. "S5 is done" is this baseline holding no
+# `sorry` and no axiom of the family under the lease and raft results, beyond the drift condition,
+# which is a trusted definition (GooseLang/Ext/Clock/EnvAssumption.lean, `Clock.EnvAssumption`), not an axiom.
+#
+#   etc/tcb-report.py --collection etc/tcb-collections/lease-timing.txt            what it rests on
+#   etc/tcb-report.py --collection etc/tcb-collections/lease-timing.txt --check    against the lines below
+#   etc/tcb-report.py --collection etc/tcb-collections/lease-timing.txt --check --update
+#
+# `roots`: the lease package's and the server's linked results, raft's (S5a widens what raft
+# exports: its existing results must keep their statements), the dist example's top-level results (the lease-timing
+# node `RunLeaseTiming` is linked in `dist/client/`, under the dist line).
+# (2026-12-08) The lease package's results are linked in the server's `Link` (no `Link` of its own under
+# `Proof/.../lease/`, which matched no root, so the collection never ran): they are selected by their spec files.
+roots ^Spec/go_etcd_io/etcd/server/v3/lease/
+roots ^Proof/go_etcd_io/etcd/server/v3/etcdserver/
+roots ^Proof/go_etcd_io/raft/v3/
+roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/
+# `axioms`: the family. The lease package (`Lease.expired`'s axiom, retired by S5), the server's
+# lease functions (`leaseTimeToLive`'s names-only axiom, retired by S5), the clock (S2/S3) and raft's
+# protocol ghost (S5a).
+axioms ^Proof/go_etcd_io/etcd/server/v3/lease/
+axioms leaseTimeToLive|LeaseRenew|revokeExpiredLease|confirmLeadership|proposeInTerm
+axioms ^GooseLang/Ext/Clock/
+# (S5 stage A, 2026-12-06) the interim clock axioms. Since the S2 swap (2026-12-06, notes/lease-timing-s5.md
+# §12) `time.Now`/`time.Until` as clock reads are proved from S2's `wp_clockNowAU` (Proof/time/*Atomic.lean,
+# linked in Proof/time/ClockAtomicLinked.lean); the drift law `Clock.interim_readingDrift_law` (a `sorry`
+# since 2026-12-07, §13) is gone too: `Remaining` proves the bound from S2's history of the boot's readings
+# (`Clock.readingDrift`, GooseLang/Ext/Clock/ReadingDrift.lean, §15). No interim assumption on the clock's readings is left.
+# (S5 stage B, 2026-12-06) `Lease.refresh`'s monotone expiry, `time.Time.Add.interim_mono_wp_proof`
+# (Proof/time/AddMonoInterim.lean), matched here too: an axiom until 2026-12-08, proved since; kept so that a
+# return to an axiom shows.
+axioms ^Proof/time/.*Interim
+# (S5 stage B, 2026-12-07) `ServerConfig.LeaseLocalAckWindow`'s `bits.Div64` (Perennial translates it with no spec:
+# notes/perennial-changes.md): the interim axiom `math.bits.Div64.interim_wp_proof` until 2026-12-07, proved since
+# (`Proof/math/bits/Div64.lean`); kept so that a return to an axiom shows.
+axioms ^Proof/math/bits/Div64
+# (S5 stage B, 2026-12-07) the claim record's read, `schema.ReadLeasePrimaryClaim`: an axiom 2026-12-06, proved
+# 2026-12-07 (ledger 2026-12-07); kept so that a return to an axiom shows.
+axioms ^Proof/go_etcd_io/etcd/server/v3/storage/schema/(Unsafe)?ReadLeasePrimaryClaim
+axioms ^Proof/go_etcd_io/raft/v3/Protocol/
+# (S5 stage B, 2026-12-07) `r.Context()` of a server request is a context, the step axiom
+# `http.ReqContext_isContext_interim` (Proof/net/http/ReqContextInterim.lean; ledger 2026-12-07, LeaseHandler).
+axioms ^Proof/net/http/ReqContextInterim
+# The lease-timing theorem must not rest on `leasesNoExpiry` (an opaque premise that no lease expires;
+# stage A narrowed its axiom to `lease.leasesNoExpiryUntil.wp_proof`): no axiom of the trust base may
+# mention it (#90 7465041541). Its `mention` lines below are what is left to remove, `--update` only shrinks them.
+nomention leasesNoExpiry
+# (2026-12-07, the `Serve_dist`-cone lease change set, #90 7469105213; ledger entry of that date) a lease's
+# real-time promise `validUntil` (dist/LeaseValidUntil.lean) may be claimed by no axiom but `Serve_dist`: once
+# Grant's promise is in the auth-off table's `LeaseGrant` entry, `Serve_dist`'s mention of it (through
+# `etcdSvc`) is the change set's one remaining trust point, until stage B's lessor promises prove the entry.
+# Not yet applied, so today nothing mentions it; unverified (no tcb report on a built tree).
+nomention validUntil
+allow-mention etcd_dist.Serve_dist.wp_proof validUntil
+# The revoke right `revokeTok` (decision 1, #90 7469419173), the same polarity: minted by Grant's entry and
+# consumed by Revoke's, so `Serve_dist` alone may mention it.
+nomention revokeTok
+allow-mention etcd_dist.Serve_dist.wp_proof revokeTok
+# The clock's stall semantics stays internal to the proof (Upamanyu's condition approving S3, #90 7510106289):
+# no axiom of the trust base may mention S2's restricted semantics or its step restriction.
+nomention clockSemStall
+nomention ClockStallStep
+# Not `ClockStepSat` (coordinator-E, #90 7510625687, option (a)): Perennial's generic "every step of the clock
+# semantics in use satisfies `R`", which names no modified semantics; the 21 axioms that mention it reach it through
+# `leaseAnchor`'s `∃ S, ClockSemOk S` (Perennial's `bootReading`), sound for every `ClockSemOk` semantics.
+# Baseline: written by the first `--check --update` on a built tree (no build on this branch yet).
+axiom EtcdServer.leaseTimeToLive.wp_proof 2365337662398872856
+axiom http.ReqContext_isContext_interim 3017225149024325709
+axiom lease.leasesNoExpiryUntil.wp_proof 619432349139588784
+axiom leasehttp.ClientDo.wp_proof 1819846760028366760
+axiom leasehttp.RenewHTTP.wp_proof 4196145418313650985
+axiom leasehttp.transportErr_notLeaseNotFound 14147404758620025619
+mention EtcdServer.leaseTimeToLive.wp_proof leasesNoExpiry
+mention EtcdServer.rangeStream.wp_proof leasesNoExpiry
+mention etcd_dist.NewPeerHandler_dist.wp_proof leasesNoExpiry
+mention etcd_dist.RequestProgress_dist.wp_proof leasesNoExpiry
+mention etcd_dist.Serve_dist.wp_proof leasesNoExpiry
+mention etcd_dist.Watch_dist.wp_proof leasesNoExpiry
+mention etcd_dist.authd.Lease_GrantOn_dist.wp_proof leasesNoExpiry
+mention etcd_dist.authd.Lease_LeasesOn_dist.wp_proof leasesNoExpiry
+mention etcd_dist.authd.Lease_RevokeOn_dist.wp_proof leasesNoExpiry
+mention etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof leasesNoExpiry
+mention etcd_dist.authd.WatchOn_dist.wp_proof leasesNoExpiry
+mention lease.leasesNoExpiryUntil.wp_proof leasesNoExpiry
+opaque lease.leasesNoExpiry

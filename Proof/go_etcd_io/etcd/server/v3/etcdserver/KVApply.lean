@@ -57,6 +57,64 @@ theorem kvEntry_of_chainLog (c₀ : w64) (ch : apply.Chain) (lt : LeaseTable) (l
         · rfl
   · rfl
 
+/-- **A lease-free state has no lease's keys** (`leaseDels` is `[]`). -/
+theorem leaseDels_leaseZero (s : List EtcdKv) (hs : mvcc.LeaseZero s) (id : w64) :
+    mvcc.leaseDels s id = [] := by
+  unfold mvcc.leaseDels mvcc.leaseDelKeys
+  split
+  · rfl
+  · rename_i h0
+    rw [List.filter_eq_nil_iff.2 (fun v hv => by
+      rw [hs v hv]; simp only [decide_eq_true_eq]; exact fun e => h0 e.symm)]
+    rfl
+
+/-- The model's revocation deletes nothing of a lease-free state, `0` aside. -/
+theorem revokeChanges_leaseZero (s : List EtcdKv) (hs : mvcc.LeaseZero s) (id : w64)
+    (h0 : id ≠ W64 0) : revokeChanges s id = [] := by
+  unfold revokeChanges
+  rw [List.filter_eq_nil_iff.2 (fun v hv => by
+    rw [hs v hv]; simp only [decide_eq_true_eq]; exact fun e => h0 e.symm)]
+  rfl
+
+/-- A revocation entry leaves a lease-free model's log, at a table without `0`. -/
+theorem kvEntry_revoke (c₀ : w64) (ch : apply.Chain) (lt : LeaseTable) (log : mvcc.Log)
+    (m : EntryModel) (rq : apply.IRRModel) (hdec : apply.irrDecode m.data = some rq)
+    (hr : apply.revokeKindOk rq) (hz : mvcc.LogNoLease log) (h0 : W64 0 ∉ lt.ids) :
+    kvEntry c₀ ch lt log m = log := by
+  have hs := mvcc.stateAfter_leaseZero _ hz
+  have hb : backendLog lt rq log = log := by
+    unfold backendLog
+    rw [hr.1]
+    dsimp only
+    split
+    · rename_i id _
+      split
+      · rename_i hm
+        have : id ≠ W64 0 := fun e => h0 (e ▸ hm)
+        rw [revokeChanges_leaseZero _ hs id this]; rfl
+      · rfl
+    · rfl
+  have hc : ∀ c : apply.Chain, chainLog c rq lt log = log := by
+    intro c
+    induction c with
+    | backend => exact hb
+    | corrupt c ih => simp only [chainLog]; split <;> first | rfl | exact ih
+    | capped c ih => simp only [chainLog]; split <;> first | rfl | exact ih
+    | auth _ c ih => exact ih
+    | quota c ih => exact ih
+  unfold kvEntry
+  split
+  · split
+    · rfl
+    · simp only [hdec]
+      unfold dispatchLog
+      split
+      · rfl
+      · split
+        · exact hc ch
+        · rfl
+  · rfl
+
 /-- **An entry's model log is within the revision budget** when its request's premises hold
 (`entryOk`: a put's or a delete's room for one more revision). -/
 theorem kvEntry_len [GooseExts] (c₀ : w64) (ch : apply.Chain) (lt : LeaseTable) (x : apply.ApplyKV)
@@ -127,9 +185,9 @@ theorem kvEntry_chainLog (c₀ : w64) (ch : apply.Chain) (lt : LeaseTable) (log 
     split <;> (try split) <;> simp [hn]
 
 /-- `batchStep` from an entry step, at `v3` as the model's. -/
-theorem batchStep_of_entryStep (c₀ : w64) (m : EntryModel) (v3 : Bool) (x x' : apply.ApplyKV)
+theorem batchStep_of_entryStep (c₀ : w64) {cl : w64} (m : EntryModel) (v3 : Bool) (x x' : apply.ApplyKV)
     (out : apply.ApplyOut) (ht : m.typ = W32 0) (hv : v3 = decide (uint.Z c₀ < uint.Z m.index))
-    (h : entryStep m v3 x x' out) : batchStep c₀ m x x' := by
+    (h : entryStep cl m v3 x x' out) : batchStep c₀ cl m x x' := by
   unfold batchStep; rw [if_pos ht]; subst hv; exact ⟨out, h⟩
 
 section lemmas
@@ -223,8 +281,8 @@ theorem kv_certPre (E : apply.AEnv GF) (γ : ServerRaftNames) (γk : KVNames)
 /-- **The apply thread's compaction revision follows the model's** (`kvCrevEntry`) on an entry
 plain in the cluster's mode: a compaction in M2's scope is neither skipped nor rejected
 (`compactPropOk`), so `Apply` dispatches it; any other request leaves the revision. -/
-theorem batchStep_crev (c₀ : w64) (lm : lease.Mode) (m : EntryModel) (x x' : apply.ApplyKV)
-    (hm : plainEntryM lm m) (h : batchStep c₀ m x x') :
+theorem batchStep_crev (c₀ : w64) {cl : w64} (lm : lease.Mode) (m : EntryModel) (x x' : apply.ApplyKV)
+    (hm : plainEntryM lm m) (h : batchStep c₀ cl m x x') :
     x'.crev = kvCrevEntry c₀ x.chain x.crev m := by
   unfold batchStep at h
   unfold kvCrevEntry
@@ -239,11 +297,17 @@ theorem batchStep_crev (c₀ : w64) (lm : lease.Mode) (m : EntryModel) (x x' : a
       rw [hdec]
       have hok : apply.dispatchKind rq = .compaction → compactPropOk rq := by
         intro hk
-        rcases hm ht hd rq hdec with hp | hc | hg | hr
-        · exact absurd hk (plainReq_nonCmp rq hp)
+        rcases hm ht hd rq hdec with hp | hc | hg | hr | hl
+        · exact absurd hk (plainReqL_nonCmp _ rq hp)
         · exact hc
         · rw [hg.2.1] at hk; cases hk
         · rw [hr.2.1] at hk; cases hk
+        · exact absurd hk (primaryPropOk_nonCmp rq hl)
+      -- (ledger 2026-12-07) a revocation the claim skips: no compaction, the state kept
+      by_cases hsk : apply.claimSkips cl rq (decide (uint.Z c₀ < uint.Z m.index))
+      · have hk : apply.dispatchKind rq ≠ .compaction := by rw [hsk.2.1]; decide
+        rw [(apply.applyStepCl_skip hsk hst).2]; exact (apply.dispatchCrev_nonCmp _ _ _ _ hk).symm
+      replace hst := apply.applyStep_of_Cl hsk hst
       cases out with
       | dispatched o skip => exact hst.2.2.2.2
       | skipped =>
@@ -259,20 +323,25 @@ theorem batchStep_crev (c₀ : w64) (lm : lease.Mode) (m : EntryModel) (x x' : a
 /-- The next state's compaction revision is the model's after the entry (`kvApplied_next`'s
 `hcr`). -/
 theorem crevOf_batchStep (γk : KVNames) (A : List EntryModel) (m : EntryModel)
-    (x x' : apply.ApplyKV) {lm : lease.Mode} (hm : plainEntryM lm m) (h : batchStep γk.c0 m x x')
+    (x x' : apply.ApplyKV) {lm : lease.Mode} {cl : w64} (hm : plainEntryM lm m) (h : batchStep γk.c0 cl m x x')
     (hch : x.chain = γk.ch0) (hcr : x.crev = crevOf γk A) : x'.crev = crevOf γk (A ++ [m]) := by
   rw [batchStep_crev γk.c0 lm m x x' hm h, crevOf_snoc, hch, hcr]
 
 /-- **The apply thread's step on the next committed entry `m`**: `m` plain in the cluster's mode
 (M2's apply side: a compaction in M2's scope, in compaction mode), the chain the start's (auth
-disabled), the log after `m` the model's, certified (`kv_cert_step`). -/
+disabled), the log after `m` the model's, certified (`kv_cert_step`). (#90 step 2, ledger 2026-12-08) The
+entry masked at the applied log's claim (`maskEntry`, as `kv_applied_step_on`'s): a claimed revocation a
+later claim superseded leaves the log (the fold skips it, and so does the apply), now that the auth-off log
+may attach keys to leases; and no longer the log's lease-freedom (`LogNoLease`), false at the revocable
+mode. -/
 theorem kv_applied_step (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel)
     (m : EntryModel) (x : apply.ApplyKV)
     (hlen : (kvEntry γr.kv.c0 x.chain (kvLeases γr.kv A) x.log m).length < 2 ^ 63) :
     ⊢ srvKVInvsOff (GF := GF) E γr -∗ kvApplied γr.raft γr.kv A x -∗ srvRLogLb γr.raft (A ++ [m]) ={⊤}=∗
       ⌜plainEntryM E.lm m ∧ x.chain = γr.kv.ch0 ∧ x.chain.kvExact = true ∧
-        x.crev = crevOf γr.kv A ∧ mvcc.LogNoLease x.log⌝ ∗
-      kvAppliedL γr.raft γr.kv (A ++ [m]) (kvEntry γr.kv.c0 x.chain (kvLeases γr.kv A) x.log m) := by
+        x.crev = crevOf γr.kv A⌝ ∗
+      kvAppliedL γr.raft γr.kv (A ++ [m])
+        (kvEntry γr.kv.c0 x.chain (kvLeases γr.kv A) x.log (maskEntry γr.kv.c0 (kvClaim γr.kv A) m)) := by
   iintro #Hinvs Ha #Hlb
   iunfold srvKVInvsOff at Hinvs
   icases Hinvs with ⟨#HkI, #HcI, #HrI, -, -, -, %Hlg, -⟩
@@ -281,22 +350,54 @@ theorem kv_applied_step (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMod
   obtain ⟨Hch, Hcr⟩ := Hch'
   imod kv_log_plain γr.raft γr.kv (A ++ [m]) $$ HkI HrI Hlb with %Hpc
   obtain ⟨Hpl, Hch0⟩ := Hpc
-  imod kv_log0_noLease γr.raft γr.kv $$ HkI with %Hl0
   ihave %Hl : iprop(⌜x.log = kvModel γr.kv A⌝) $$ [Ha]
   · iunfold kvAppliedL at Ha; icases Ha with ⟨-, -, -, %h⟩; ipureintro; exact h
   have hplA : plainLogM γr.kv.lm A := fun m' hm' => Hpl m' (List.mem_append_left _ hm')
-  have hl' : kvEntry γr.kv.c0 x.chain (kvLeases γr.kv A) x.log m = kvModel γr.kv (A ++ [m]) := by
-    rw [Hch, Hl, kvModel_offM γr.kv A hplA, kvLeases_offM γr.kv A hplA, kvModel_offM γr.kv _ Hpl,
-      kvRaftOf_snoc]
+  have hl' : kvEntry γr.kv.c0 x.chain (kvLeases γr.kv A) x.log (maskEntry γr.kv.c0 (kvClaim γr.kv A) m) =
+      kvModel γr.kv (A ++ [m]) := by
+    by_cases hs : revokeSkipped γr.kv.c0 (kvClaim γr.kv A) m
+    · -- (lease timing S5 stage B, claim tie step 1, ledger 2026-12-07) a claimed revocation a later claim
+      -- superseded: the model skips it, and the masked entry has no data
+      have hm : maskEntry γr.kv.c0 (kvClaim γr.kv A) m = { m with data := [] } := by
+        unfold maskEntry; rw [if_pos hs]
+      rw [hm, kvEntry_nonwrite _ _ _ _ { m with data := [] } (Or.inl rfl), Hl]
+      unfold kvModel
+      rw [kvFold_snoc_mask, if_pos hs]
+    rw [maskEntry_of_not hs, Hch, Hl, kvModel_offM γr.kv A hplA, kvLeases_offM γr.kv A hplA,
+      kvModel_offM γr.kv _ Hpl, claimMask_snoc_of γr.kv A m hs, kvRaftOf_snoc]
+  have hlenM : (kvEntry γr.kv.c0 x.chain (kvLeases γr.kv A) x.log
+      (maskEntry γr.kv.c0 (kvClaim γr.kv A) m)).length < 2 ^ 63 := by
+    unfold maskEntry
+    split
+    · rw [kvEntry_nonwrite _ _ _ _ { m with data := [] } (Or.inl rfl)]
+      rcases kvEntry_grow γr.kv.c0 x.chain (kvLeases γr.kv A) x.log m with h | ⟨cs, h⟩ <;> rw [h] at hlen <;>
+        (try simp only [List.length_append, List.length_singleton] at hlen) <;> omega
+    · exact hlen
   imod kv_cert_step γr.raft γr.kv ⊤ (fun _ _ => CoPset.mem_full) A m x.log _ hl'
-    (kvEntry_grow γr.kv.c0 x.chain _ x.log m) hlen $$ HcI Ha Hlb with Ha
+    (kvEntry_grow γr.kv.c0 x.chain _ x.log _) hlenM $$ HcI Ha Hlb with Ha
   imodintro
   iframe Ha
   ipureintro
-  refine ⟨Hlg ▸ Hpl m (by simp), Hch, ?_, Hcr, ?_⟩
-  · rw [Hch, Hch0]; rfl
-  · rw [Hl, kvModel_offM γr.kv A hplA]
-    exact (kvRaftOf_restorable γr.kv.c0 γr.kv.ch0 γr.kv.log0 A hplA Hl0).1
+  refine ⟨Hlg ▸ Hpl m (by simp), Hch, ?_, Hcr⟩
+  rw [Hch, Hch0]; rfl
+
+/-- `kv_applied_step` at an entry the fold does not mask (`kv_applied_step_on_ns`'s): the entry's own step. -/
+theorem kv_applied_step_ns (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel)
+    (m : EntryModel) (x : apply.ApplyKV)
+    (hlen : (kvEntry γr.kv.c0 x.chain (kvLeases γr.kv A) x.log m).length < 2 ^ 63)
+    (hns : ¬ revokeSkipped γr.kv.c0 (kvClaim γr.kv A) m) :
+    ⊢ srvKVInvsOff (GF := GF) E γr -∗ kvApplied γr.raft γr.kv A x -∗ srvRLogLb γr.raft (A ++ [m]) ={⊤}=∗
+      ⌜plainEntryM E.lm m ∧ x.chain = γr.kv.ch0 ∧ x.chain.kvExact = true ∧
+        x.crev = crevOf γr.kv A⌝ ∗
+      kvAppliedL γr.raft γr.kv (A ++ [m]) (kvEntry γr.kv.c0 x.chain (kvLeases γr.kv A) x.log m) := by
+  iintro #Hinvs Ha #Hlb
+  imod kv_applied_step E γr A m x hlen $$ Hinvs Ha Hlb with ⟨%Hp, Ha⟩
+  irevert Ha
+  rw [maskEntry_of_not hns]
+  iintro Ha
+  imodintro
+  iframe Ha
+  ipureintro; exact Hp
 
 /-- The apply thread's KV log is the model of its applied raft log (unit W-M3: for the result's
 tie, `entryWit`). -/

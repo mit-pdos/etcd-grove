@@ -1,13 +1,17 @@
 /-
-`s.LeaseHandler()` (`server.go:643-649`): the peer mux's `/leases` and `/leases/internal` handler,
-`leasehttp.NewHandler(s.lessor, s.ApplyWaitCommit)`. Lean-first (no Rocq counterpart); #85
-(2026-12-05, `notes/newpeerhandler-assembly.md` §5 item 3), for `etcdhttp.newPeerHandler`'s proof. Not
-linked: the handler's `ServeHTTP` is not linked yet (its two `sorry`s).
+`s.LeaseHandler()` (`server.go:657-662` at the fix's pin): the peer mux's `/leases` and `/leases/internal`
+handler, `nil` without a lessor, else `leasehttp.NewHandler(s.ApplyWaitCommit, s.leaseRenewAsPrimary,
+s.leaseTimeToLiveAsPrimary)`. Lean-first (no Rocq counterpart); #85 (2026-12-05,
+`notes/newpeerhandler-assembly.md` §5 item 3), for `etcdhttp.newPeerHandler`'s proof. (lease timing S5 stage
+B, 2026-12-07, ledger) Over the fix's handler functions: the route need gains the read loop's reader slot,
+the pre the proposer's view.
 -/
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseCheck
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReadOn
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReqOn
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRead
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasehttp.Defs
 
 @[expose] public section
@@ -30,22 +34,27 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **`s.LeaseHandler()`**, at a server whose lessor is the lessor of `γl` (`srvLessorRd`, with its
-reader pool: `NewHandler`'s premises; a deployment's lessor is never nil, so Go's `nil` branch is not
-taken) and whose read side is set up (`isServerReadM`: `ApplyWaitCommit`'s premise), with at most
-`2^29` live threads (`NewHandler`'s `2^30 - 1`, at the next power of two below it, as a leading instance
-binder: `notes/bounds-plan.md`, B1): a handler `Handle` accepts (`handlerRegOk`, a non-nil pointer) that, on any
+reader pool: the lease-primary functions' premises; a deployment's lessor is never nil, so Go's `nil`
+branch is not taken), whose read side and proposer's view are set up (`isServerReadM`, `isServerReqM` at
+`E.authOn`: `ApplyWaitCommit`'s and the lease-primary functions'), with at most `2^29` live threads (the
+lease-primary functions' `2^30 - 1`, at the next power of two below it, as a leading instance binder:
+`notes/bounds-plan.md`, B1): a handler `Handle` accepts (`handlerRegOk`, a non-nil pointer) that, on any
 network whose protocol at `a` admits its answers (`leaseProtoOk`), handles what the mux routes to
-`/leases` and to `/leases/internal`, borrowing a level-0 token per request. -/
+`/leases` and to `/leases/internal`, borrowing per request a level-0 token and a reader slot of the read
+loop's lock (`srvReadReader`), under a later (2026-12-07, ledger: was the level-0 token alone; the peer mux
+lends the reader slot from the gRPC run pool, whose items are not timeless, as the downgrade route's). -/
 abbrev EtcdServer.LeaseHandler.spec : Prop :=
-  ∀ [ThreadBoundLe GF (2 ^ 29)] (s : Loc) (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (γl : GName),
+  ∀ [ThreadBoundLe GF (2 ^ 29)] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
+    (γl : GName),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      srvLessorRd s γl ∗ lease.lessorRdPool γl ∗ isServerReadM on s E γr }}
+      srvLessorRd s γl ∗ lease.lessorRdPool γl ∗ isServerReadM ρ.kv.au s E γr ∗
+      isServerReqM ρ.kv.au s E ρ }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"LeaseHandler")) (Val #()))
   {{ (h : GoInterface), RET #h; ⌜http.handlerRegOk h⌝ ∗
       □ ∀ (H : http.HttpNet GF) (a : GoString) (pats : List GoString),
         ⌜leasehttp.leaseProtoOk (H.proto a)⌝ -∗
-        http.handlerFor H a (levelTok 0) pats go!"/leases" h ∗
-        http.handlerFor H a (levelTok 0) pats go!"/leases/internal" h }}
+        http.handlerFor H a iprop(▷ (levelTok 0 ∗ srvReadReader s γr)) pats go!"/leases" h ∗
+        http.handlerFor H a iprop(▷ (levelTok 0 ∗ srvReadReader s γr)) pats go!"/leases/internal" h }}
 
 end spec
 

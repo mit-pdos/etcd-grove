@@ -180,8 +180,8 @@ def notifierOwn (nc : Loc) (γn : NeedNames) (γr : ReadNames) : IProp GF :=
 /-- **The read invariant** (`γr.notifier`'s half; the lock's resource `readMuP` holds the other):
 the current notifier `nc` and its need `γn` (its waiter's view and the right to notify it), the
 need's authority `n`, and a lower bound of the committed index at least the need. The deposits at
-the state function `F` (the auth plan's E3r, 2026-10-27; by default the auth mode `off`'s). -/
-def readInv (γr : ReadNames) (F : List EntryModel → KVState := kvStOff γr.kv) : IProp GF :=
+the state function `F` (the auth plan's E3r, 2026-10-27; by default `kvModelSt`, #90). -/
+def readInv (γr : ReadNames) (F : List EntryModel → KVState := kvModelSt γr.kv) : IProp GF :=
   inv readInvN iprop(∃ (nc : Loc) (γn : NeedNames) (n : w64) (gs : List GName),
     ghostVar γr.notifier (1 : Qp).half (nc, γn) ∗ notifierIs nc γn γr ∗ notifierOwn nc γn γr ∗
     monoNatAuthOwn γn.need 1 (uint.nat n) ∗ committedAtLeast γr n ∗
@@ -378,7 +378,7 @@ instance isReadRaft_persistent (rf : GoInterface) (γr : ReadNames)
 
 /-- **One read update for a list of clients** (persistent; 2026-10-14, unit T1; the server's
 `kv_read_compose`, from its KV invariant): the round's update, of the clients' results. -/
-def readCompose (γr : ReadNames) (F : List EntryModel → KVState := kvStOff γr.kv) : IProp GF :=
+def readCompose (γr : ReadNames) (F : List EntryModel → KVState := kvModelSt γr.kv) : IProp GF :=
   iprop(□ ∀ gs : List GName, ([∗list] g ∈ gs, regOk γr.kv g F) -∗ srvReadAu γr.raft (readQs gs))
 
 instance readCompose_persistent (γr : ReadNames) (F : List EntryModel → KVState) :
@@ -409,7 +409,7 @@ theorem readCtxMinted_of_mint (γr : ReadNames) (γi : IdNames) :
 
 /-- **What `LinearizableReadNotify` needs of `r`** (persistent): the server's `Done()`, the
 wake-up channel (a bag of `struct{}`), the read invariant. -/
-def isReadPre (r : Loc) (γr : ReadNames) (F : List EntryModel → KVState := kvStOff γr.kv) :
+def isReadPre (r : Loc) (γr : ReadNames) (F : List EntryModel → KVState := kvModelSt γr.kv) :
     IProp GF :=
   iprop(∃ (srv : GoInterface) (wc : Loc) (γw : ChanNames),
     readServerAddr r ↦□ srv ∗ srvDoneOk srv ∗
@@ -424,7 +424,7 @@ side of `r.mux` (`sync.isRWMutexGuard`), `context`'s ghost fact (`closedchan` cl
 (`readCompose`) and (2026-10-16, stage R7b) the minted contexts (`readCtxMinted`). -/
 def isReadLoopPre (r : Loc) (γr : ReadNames)
     (RQ : w64 → w64 → (List EntryModel → IProp GF) → IProp GF) (LR NR : IProp GF)
-    (F : List EntryModel → KVState := kvStOff γr.kv) : IProp GF :=
+    (F : List EntryModel → KVState := kvModelSt γr.kv) : IProp GF :=
   iprop(∃ (srv rf : GoInterface) (wc : Loc) (γw : ChanNames),
     readServerAddr r ↦□ srv ∗ isReadServer srv γr LR NR ∗
     readRaftAddr r ↦□ rf ∗ isReadRaft rf γr RQ ∗

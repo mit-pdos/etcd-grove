@@ -39,7 +39,7 @@ auth-lease S3b, 2026-11-15: until then auth off), at a context, with the request
 (`LeaseGrant`'s: the server's request-side facts, the auth store's contract `srvAuthAt` for
 `requireAuthInfo`, the leader-timeout reader, the backend reader `E.RD`, the id generator's
 credits), the decoded request (`leaseRevokeReqRO`: not `null`, its `ID` read-only) and the
-revocation's permit (`leaseRevokePermitM`: off nothing; on, the client's update, told its grant under
+revocation's permit (`leaseRevokePermitM`: off, the client's update; on, the client's update, told its grant under
 the binding of the header to the context): on `nil`, the server's response (`leaseRevokedResp`: its
 header at a revision the store has reached, the revocation's commit applied), the caller
 authenticated (`authedOutB`) and, with auth on, the revocation granted at the committed prefix before

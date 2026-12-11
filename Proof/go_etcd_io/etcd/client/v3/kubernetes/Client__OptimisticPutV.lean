@@ -244,7 +244,7 @@ theorem Client.OptimisticPut.wp_proofV (wp_WithLease : WithLease.spec (GF := GF)
         rw [hs] at hrel hok
         obtain ⟨rv, more, count, hresps⟩ := failure_resps σ.kvs (W64 ((σ.rev + 1 : Nat) : Int))
           [.mod key rev] [.put key val] key m.resps hok.symm hrel
-        ihave ⟨%Hpl, #Hmall⟩ := opRespsMsg_getElem ps m.resps $$ Hms
+        ihave ⟨%Hpl, #Hmall⟩ := opRespsMsg_at ps m.resps $$ Hms
         rw [hresps] at Hpl
         obtain ⟨p0, rfl⟩ : ∃ p0, ps = [p0] := by
           match ps, Hpl with

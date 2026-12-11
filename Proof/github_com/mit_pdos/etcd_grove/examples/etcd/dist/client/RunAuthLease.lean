@@ -300,7 +300,7 @@ theorem RunAuthLease.wp_proof
   · iunfold authFloorD at Hfdu; icases Hfdu with ⟨#H, -⟩; iexact H
   ihave #Hpubv : auth.authPubLbM (.on (Γ.au midv)) mv $$ []
   · iunfold authFloorD at Hfdv; icases Hfdv with ⟨#H, -⟩; iexact H
-  ihave #Hgor := cell_grantWriteAuD Γ.kv γc (principalOf rcfg) (W64 9000000000) Lset (by decide) hlm $$ Hinv
+  ihave #Hgor := cell_grantWriteAuD Γ.kv γc (principalOf rcfg) (W64 946080000) Lset (by decide) hlm $$ Hinv
   ihave HFz := fixZD Γ.kv γc (principalOf rcfg) Lset $$ [Hinv Hp0]
   · iframe #
   wp_apply (wp_grantPut rcl a0 zK V Γ mid0 rcfg γR Lset m0 (gsHas γc) (fun _ => psAtLeast γc 1)
@@ -321,7 +321,7 @@ theorem RunAuthLease.wp_proof
   -- `lu, ok := grantPut(ucli, aKey)`: u's lease `Lu` on `a/lease` at `au` (`fixAD`)
   iunfold psAtLeast at HpsZ
   icases HpsZ with ⟨%ps1, #Hps1, %hps1⟩
-  ihave #Hgou := cell_grantWriteAuD Γ.kv γc (principalOf ucfg) (W64 9000000000) Lset (by decide) hlm $$ Hinv
+  ihave #Hgou := cell_grantWriteAuD Γ.kv γc (principalOf ucfg) (W64 946080000) Lset (by decide) hlm $$ Hinv
   ihave HFa := fixAD Γ.kv γc γz hs Lset rr hadm hst lz hlz0 ps1 hps1 $$ [Hinv Hps1 Hfz]
   · iframe #
   wp_apply (wp_grantPut ucl au aK V Γ midu ucfg γR Lset mu (gsHas γc) (fun _ => psAtLeast γc 2)
@@ -434,7 +434,7 @@ theorem RunAuthLease.wp_proof
   (try wp_auto)
   -- `ownLease(vcli)`: v's own lease at `av`, holding no key (its grant recorded in the cell's `gs` only); its
   -- lessor lower bound at v's member is what `foreign`'s calls there take
-  ihave #Hgov := cell_grantWriteAuD Γ.kv γc (principalOf vcfg) (W64 9000000000) Lset (by decide) hlm $$ Hinv
+  ihave #Hgov := cell_grantWriteAuD Γ.kv γc (principalOf vcfg) (W64 946080000) Lset (by decide) hlm $$ Hinv
   wp_apply (wp_ownLease vcl av V Γ midv vcfg γR Lset mv (gsHas γc) hau hls hauth hlm hγR hAs) $$ [$Hlt]
     as %okv ⟨Hlt, Hov⟩
   · iframe #
@@ -466,7 +466,7 @@ theorem RunAuthLease.wp_proof
   ihave ⟨%mu', -, #Hlbu, -⟩ := lease.leaseLiveFrom_lb (Γ.ls midu) iu lu lul $$ Hlvu
   ihave #HnoA := noAuth_refutesD Γ γR mid0 Lset m0 γz hs rr hadm hst $$ HkvI Hfz Hfd0
   ihave #HnoB := noAuth_refutesD Γ γR midu Lset mu γz hs rr hadm hst $$ HkvI Hfz Hfdu
-  ihave #HgoN := cell_grantWriteAuD Γ.kv γc none (W64 9000000000) Lset (by decide) hlm $$ Hinv
+  ihave #HgoN := cell_grantWriteAuD Γ.kv γc none (W64 946080000) Lset (by decide) hlm $$ Hinv
   ihave #HrvA := revokeLu_updateD Γ.kv γc γz hs Lset Lset rr none go!"anon" lz lu ps3 hps3 hlu0
     (List.prefix_refl _) hadm hst (userOk_none_akUser _) (Or.inl rfl) $$ [Hinv HlbU Hps3 Hfz]
   · iframe #

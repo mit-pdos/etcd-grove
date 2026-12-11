@@ -45744,6 +45744,44 @@ Inside a component, a function's canonical spec is its atomic update over the co
 - H6, H8 and B4-R's remaining keep-form steps are paused (§4, "Tracks").
 - The first check is R1 (§5): whether the components' updates nest with the caller's under two crash tokens.
 
+## The clock tie is a mirror invariant (2026-12-10 · coordinator-E, #84 7577991271, option (a) · branch `lease-s4lease-swap2-wip/2026-12-09`)
+
+*Supersedes* the structure-equation ruling (coordinator-E #84 7551496298: `clusterAllocN` chooses `γk.clk :=
+gooseClockGlobalGS.timeName` and `clusterFacts` carries `gooseClockGlobalGS = ⟨inferInstance, γk.clk⟩`; the cache's
+specs took it as the pure premise `clockTie`, ledger 2026-12-09).
+
+**Why the equation went.** It is not provable: Perennial's `goose_init` allocates the extensions' ghost state from
+`goosePreGExts`, apart from the program's `goosePreGAllG`, and the WP proofs learn nothing of the clock's `allG` (scw
+note, "Session 14"). Assuming it would be an axiom on Perennial's adequacy, which the rules forbid.
+
+**Decision.** A mirror (`Proof/.../leasetiming/ClockTie.lean`): `clockTieInv γk := inv clockTieN (∃ n, realTimeAuth
+⟨inferInstance, γk.clk⟩ n ∗ realTimeLb n)`, allocated fresh at the start (`clusterAllocN_tie`, through
+`clusterAllocNC`'s `clk`), so every KV-level bound `realTimeLbK γk X` is below the extension's real time
+(`clockTieInv_lb`); the server raises the mirror from a reading's `realTimeLb` when it makes a `realTimeLbK` (not yet
+needed). The cache's specs take the invariant (persistent) instead of the equation; `clusterFacts` stays clock-free (its
+section, shared by every etcd example, has no clock extension), the mirror sits beside it in the lease-timing start.
+The general fix, the extensions' ghost state from the one `AllG`, is `notes/perennial-changes.md`'s entry of
+2026-12-10; once it lands the mirror can be replaced by the name equation. (Status, 2026-12-10: the allocation's clock
+name applied, `clusterAllocNC`; the mirror and the cache's specs a draft, `tmp/s15-leasetiming.patch`, scw note
+"Session 15".)
+
+## The lessor's epochs are numbered by claim (2026-12-10 · approved by coordinator-E, #84 7577991271 · branch `lease-s4lease-swap2-wip/2026-12-09`)
+
+*Supersedes* ruling 1 (a) of 2026-12-08 (coordinator-E 7522595641; ledger 2026-12-08, "`lessor.Promote.spec` takes the
+apply thread's epoch half and moves it to `ε + 1`"), in which a promotion moved the lessor's epoch to `ε + 1`, a count
+of promotions of its own.
+
+**Why.** The lease promises are keyed by claim (`promiseOkK`, `LeaseTimeGhost.lean:318`: `uint.nat c ↪[Γ.lt.eo]□ some
+γl` and `lease.renewTok γl id (uint.nat c) …`), and a revocation is checked against the latest claim; an epoch counted
+apart from the claims needed a tie between the two numbers at every step (r46's option (i), r47). **Decision.** The
+lessor's epoch after a promotion is the claim number (`EtcdServer.leasePromote.spec`'s post `lessorEpoch l γl (uint.nat
+index)`, r47), the apply thread's epoch at most its claim (`srvLessorEpoch`, `InvApplier.lean:889`, `ε ≤ uint.nat c`).
+One claim definition throughout, the count of applied `LeasePrimary` entries plus one (the fork's lease-fix3), never
+raft's index: the KV model's `claimStep` (`KVAuthModelDefs.lean:520`, `c + W64 1` on a `LeasePrimary` entry, line 523;
+`claimAfter`, line 559); `ApplyLeasePrimary`'s claim `prev + 1` (its spec, `Spec/.../EtcdServer__ApplyLeasePrimary.lean:44-45`
+and post lines 68-71, `c + W64 1`; its proof writes `u64Be (prev + W64 1)`, line 248, and promotes at `prev + W64 1`,
+line 371); the promises' `promiseOkK` at that claim.
+
 ## net/http's boundary names `leaseTTLReqOk` (2026-12-09 · coordinator-E, #84 7554378994 · lease 7(b) Phase A, branch `lease-7b/2026-12-09`)
 
 **Context.** The lease handler's `nil`-request arm (`leaseHandler.ServeHTTP`, a `sorry`) needs raft's protocol to

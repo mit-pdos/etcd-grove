@@ -176,6 +176,8 @@ theorem dispatchAnswer_notNoSpace (rq : apply.IRRModel) (log : mvcc.Log) (skip :
       icases H with ⟨%hr, #H⟩
       isplitl
       · iexists t, r; iframe H; ipureintro; exact ⟨h, hr⟩
+      iunfold txn.checkErrIsAt at H
+      icases H with ⟨#H, -⟩
       iunfold txn.checkErrIs at H
       unfold txn.errVarIs
       icases H with (#H | #H | #H | #H)

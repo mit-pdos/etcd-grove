@@ -14,7 +14,8 @@ With no `storageVersion` key, `UnsafeDetectSchemaVersion` decodes the consistent
 `binary.BigEndian.Uint64` (which panics on a value shorter than 8 bytes) and discards them but for the test
 `term == 0`, so the reads need only return no value or an 8-byte one, any (`metaReadTxAny`, `InvCindexAny.lean`;
 #85, h25, 2026-12-04, ledger, coordinator-E #85 7426660907: until then, as `schema.Validate`, a view with an
-opener, `metaReadTx` and `metaViewOpen`, which `metaReadTx_any` shows is stronger).
+opener, `metaReadTx` and `metaViewOpen`; since 2026-12-07 `metaReadTxAny` also holds the lease-primary claim's
+read, `claimRangeSpec`, which this function does not use).
 -/
 module
 

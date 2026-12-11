@@ -36,8 +36,9 @@ whose index and term are the applying index; the state loaded, `stLoaded γ st =
 applied (through `apply.Apply`, or not at all if it has no data) and, after it, `ci` and the
 processed-through index are both `i`. **The KV**: the apply thread's applier state in the mode
 (`srvApplyKVM`, the model's auth state `sa`), with the entry's premise in the mode
-(`entryOkM`: with auth on, an admitted admin request too), goes to `x'` by `entryStep m true x x'
-out`. **The wait**: the server's wait is the registry, in the mode (`isServerM`: with auth
+(`entryOkM`: with auth on, an admitted admin request too), goes to `x'` by `entryStep cl m true x x'
+out` at the apply thread's lease-primary claim `cl = srvClaimM γr A` (ledger 2026-12-07: a claimed
+revocation that claim supersedes is skipped, `apply.applyStepCl`). **The wait**: the server's wait is the registry, in the mode (`isServerM`: with auth
 on the results carry the auth layer's verdict, `resultΨOn`), the entry normal (`m.typ = 0`) and its
 id claimed for its data (`entryWaitOk`). It spends one write-back token of the backend (`srvWT E`; strict
 M1: until then mvcc's `storeWT`). **The delivery**: to a caller that knows the entry's id registered (`entryRegd ρ.wait m (some
@@ -59,7 +60,8 @@ copy, the same meaning).
 the pin `673da07c8`, `server.go:1975-2005`): no deferred `SetConsistentIndex`; an empty entry
 notifies `firstCommitInTerm` and may promote the lessor; otherwise `apply.Apply(…, false)` dispatches
 v2-only (`apply/uber_applier.go:93-127`) and the function returns before `Trigger`. So the KV and the
-applied index are untouched (`entryStep m false`, which keeps the state, at the auth state `sa`),
+applied index are untouched (`entryStep 0 m false`, which keeps the state, at the auth state `sa`; without `v3` the claim does not
+matter, `entryStep_false_cl`),
 the state `st` is unchanged, and the rest buckets at the backend's log `A₀` (`srvRestRp`, at an image
 `r`) go to `restEntryV2 m r` (the attribute write in memory); the attribute's member is a voter
 (`entryWaitOk`'s `attrEntryOk`), which the image's members include (Go's `UpdateAttributes` panics
@@ -89,7 +91,7 @@ abbrev EtcdServer.applyEntryNormal.spec : Prop :=
       (if v3 then iprop(
         isServerM s γ ci TM E ρ γr ∗ entryWaitOk ρ E m ∗
         entryRegd ρ.wait ρ.ids m ot ∗ entryAt e m ∗ applyThread γ st ∗ applyBackend γ ci b ∗
-        srvLgReader s ∗ srvGoRes s ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvApplyKVM s E ρ.wait γ ρ.lw x sa ∗ srvWT E ∗
+        srvLgReader s ∗ srvGoResLp s E ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvApplyKVM s E ρ.wait γ ρ.lw x sa ∗ srvWT E ∗
         srvFS s ∗ srvAppliedOwn γr v ∗
         appliedLogAt γr v x.log ∗ committedAtLeast γr m.index ∗
         kvAppliedM γr.raft γr.kv A x sa ∗ srvRestM E γr A ∗
@@ -105,7 +107,7 @@ abbrev EtcdServer.applyEntryNormal.spec : Prop :=
         srvTokRights E (ciEff γ st.k))
       else iprop(
         isServerM s γ ci TM E ρ γr ∗ entryWaitOk ρ E m ∗ entryAt e m ∗ applyThread γ st ∗
-        applyBackend γ ci b ∗ srvLgReader s ∗ srvGoRes s ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvApplyKVM s E ρ.wait γ ρ.lw x sa ∗
+        applyBackend γ ci b ∗ srvLgReader s ∗ srvGoResLp s E ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvApplyKVM s E ρ.wait γ ρ.lw x sa ∗
         srvWT E ∗ srvFS s ∗
         committedAtLeast γr m.index ∗ srvRestRpM E γr A₀ r ∗ srvRLogLb γr.raft A₀ ∗ ⌜m ∈ A₀⌝ ∗
         ⌜st.pending = false ∧ entryOkM E.lm x m ∧ m.typ = W32 0 ∧
@@ -114,10 +116,10 @@ abbrev EtcdServer.applyEntryNormal.spec : Prop :=
           ∀ k, k ∈ γr.raft.raft.cfg → (r.mem !! k).isSome = true⌝)) }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"applyEntryNormal"))
       (Val #e)) (Val #v3))
-  {{ RET #(); applyBackend γ ci b ∗ ciRaftTerm γ.ci rt ∗ srvLgReader s ∗ srvGoRes s ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvFS s ∗
+  {{ RET #(); applyBackend γ ci b ∗ ciRaftTerm γ.ci rt ∗ srvLgReader s ∗ srvGoResLp s E ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvFS s ∗
       (if v3 then iprop(
         (∃ (x' : apply.ApplyKV) (out : apply.ApplyOut) (sa' : auth.AuthState),
-          srvApplyKVM s E ρ.wait γ ρ.lw x' sa' ∗ ⌜entryStep m true x x' out⌝ ∗
+          srvApplyKVM s E ρ.wait γ ρ.lw x' sa' ∗ ⌜entryStep (srvClaimM γr A) m true x x' out⌝ ∗
           entryDelivered ρ.wait m ot out ∗ srvAppliedPre γr v m.index x'.log ∗
           kvAppliedM γr.raft γr.kv (A ++ [m]) x' sa' ∗
           srvRestM E γr (A ++ [m])) ∗
@@ -126,7 +128,7 @@ abbrev EtcdServer.applyEntryNormal.spec : Prop :=
         srvTokRights E m.index)
       else iprop(
         (∃ (x' : apply.ApplyKV) (out : apply.ApplyOut), srvApplyKVM s E ρ.wait γ ρ.lw x' sa ∗
-          ⌜entryStep m false x x' out⌝) ∗
+          ⌜entryStep (W64 0) m false x x' out⌝) ∗
         srvRestRpM E γr A₀ (restEntryV2 m r) ∗ applyThread γ st)) }}
 
 end spec

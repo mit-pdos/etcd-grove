@@ -61,7 +61,7 @@ theorem lease.lessor.scheduleCheckpointIfNeeded.wp_proof [ExtSemantics clockExt]
   ihave #Htime : isPkgInit (PROP := IProp GF) pkg_id.time $$ []
   · iPkgInit
   iunfold lessorCfg at Hcfg
-  icases Hcfg with ⟨%mt, %cpp, %cl, %ci, %lg, %rr, -, -, -, -, #Hci, #Hlg, #Hlgok, -, -⟩
+  icases Hcfg with ⟨%mt, %cpp, %cl, %ci, %lg, %rr, -, -, -, -, -, #Hci, #Hlg, #Hlgok, -, -⟩
   wp_auto
   by_cases hcp : cp = func.nil
   · rw [decide_eq_true hcp]

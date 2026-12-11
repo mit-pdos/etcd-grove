@@ -98,7 +98,7 @@ def irrId (rq : IRRModel) : Option w64 :=
 /-- The requests `dispatch` handles, in its order. -/
 inductive ReqKind where
   | clusterVersionSet | clusterMemberAttrSet | downgradeInfoSet | downgradeVersionTest
-  | range | put | deleteRange | txn | compaction | leaseGrant | leaseRevoke | leaseCheckpoint
+  | range | put | deleteRange | txn | compaction | leaseGrant | leaseRevoke | leasePrimary | leaseCheckpoint
   | alarm | authenticate | authEnable | authDisable | authStatus | authUserAdd | authUserDelete
   | authUserChangePassword | authUserGrantRole | authUserGet | authUserRevokeRole | authRoleAdd
   | authRoleGrantPermission | authRoleGet | authRoleRevokePermission | authRoleDelete
@@ -122,6 +122,7 @@ def dispatchKind (rq : IRRModel) : ReqKind :=
   else if rq.compaction.isSome then .compaction
   else if rq.leaseGrant.isSome then .leaseGrant
   else if rq.leaseRevoke.isSome then .leaseRevoke
+  else if rq.leasePrimary.isSome then .leasePrimary
   else if rq.leaseCheckpoint.isSome then .leaseCheckpoint
   else if rq.alarm.isSome then .alarm
   else if rq.authenticate.isSome then .authenticate
@@ -150,7 +151,7 @@ theorem ite_eq_iff' {α : Sort _} {c : Prop} [Decidable c] {a b k : α} :
 theorem dispatchKind_authenticate (rq : IRRModel) (h : dispatchKind rq = .authenticate) :
     rq.authenticate.isSome = true := by
   simp only [dispatchKind, ite_eq_iff', reduceCtorEq, and_false, false_or, or_false] at h
-  exact h.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  exact h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 
 /-- `noSideEffect(r)` (`apply.go`): a range, a user or role get, or the auth status: `Apply`
 skips such a request when no one waits for its result. -/
@@ -311,6 +312,10 @@ def leaseGrantIs (l : Loc) (g : LeaseGrantModel) : IProp GF :=
 /-- The `*pb.LeaseRevokeRequest` `l` (not nil): its `ID`, read-only. -/
 def leaseRevokeIs (l : Loc) (id : w64) : IProp GF :=
   iprop(⌜l ≠ null⌝ ∗ structFieldRef etcdserverpb.LeaseRevokeRequest go!"ID" l ↦□ id)
+
+/-- The `*pb.LeasePrimaryRequest` `l` (not nil): its `MemberId`, read-only. -/
+def leasePrimaryIs (l : Loc) (member : w64) : IProp GF :=
+  iprop(⌜l ≠ null⌝ ∗ structFieldRef etcdserverpb.LeasePrimaryRequest go!"MemberId" l ↦□ member)
 
 /-- The `*pb.AlarmRequest` `a` (not nil): its `Action`, `Alarm` and `MemberID`, read-only. -/
 def alarmRequestIs (a : Loc) (am : AlarmModel) : IProp GF :=
@@ -524,6 +529,9 @@ instance leaseGrantIs_persistent (l : Loc) (g : LeaseGrantModel) : Persistent (l
 instance leaseRevokeIs_persistent (l : Loc) (id : w64) : Persistent (leaseRevokeIs (GF := GF) l id) := by
   unfold leaseRevokeIs; infer_instance
 
+instance leasePrimaryIs_persistent (l : Loc) (m : w64) : Persistent (leasePrimaryIs (GF := GF) l m) := by
+  unfold leasePrimaryIs; infer_instance
+
 instance alarmRequestIs_persistent (a : Loc) (am : AlarmModel) : Persistent (alarmRequestIs (GF := GF) a am) := by
   unfold alarmRequestIs; infer_instance
 
@@ -581,6 +589,8 @@ def internalRaftRequestIs (p : Loc) (rq : IRRModel) : IProp GF :=
     irrField p go!"LeaseRevoke" (fun l => optReqIs l rq.leaseRevoke leaseRevokeIs) ∗
     irrField p go!"Alarm" (fun l => optReqIs l rq.alarm alarmRequestIs) ∗
     irrField p go!"LeaseCheckpoint" (fun l => optReqIs l rq.leaseCheckpoint leaseCheckpointIs) ∗
+    structFieldRef etcdserverpb.InternalRaftRequest go!"LeaseRevokeClaim" p ↦□ rq.leaseRevokeClaim ∗
+    irrField p go!"LeasePrimary" (fun l => optReqIs l rq.leasePrimary leasePrimaryIs) ∗
     irrField p go!"AuthEnable" (fun l => presentIs l rq.authEnable) ∗
     irrField p go!"AuthDisable" (fun l => presentIs l rq.authDisable) ∗
     irrField p go!"AuthStatus" (fun l => presentIs l rq.authStatus) ∗
@@ -609,7 +619,7 @@ def internalRaftRequestIs (p : Loc) (rq : IRRModel) : IProp GF :=
 
 instance internalRaftRequestIs_persistent (p : Loc) (rq : IRRModel) :
     Persistent (internalRaftRequestIs (GF := GF) p rq) := by
-  unfold internalRaftRequestIs headerIs compactionIs leaseGrantIs leaseRevokeIs alarmRequestIs
+  unfold internalRaftRequestIs headerIs compactionIs leaseGrantIs leaseRevokeIs leasePrimaryIs alarmRequestIs
     leaseCheckpointIs checkpointIs authenticateIs authUserGetIs authRoleGetIs authUserAddIs
     authRoleAddIs authUserGrantRoleIs authRoleGrantPermissionIs clusterVersionSetIs
     memberAttrSetIs downgradeInfoSetIs
@@ -635,7 +645,8 @@ theorem optReqIs_sep {α : Type} (l : Loc) (o : Option α) (P Q : Loc → α →
 /-- **Every level's `unknownFields` of the request `p` holding `rq`, but its header's, read-only** (F1's fix, 2026-12-06,
 coordinator-E #84 7460644362, option A; `notes/specs-only/ledger.md`): the request's own (`ufRoIs`), and for each
 set sub-request its own and its nested messages' (the transaction's every level, `EtcdPb.txnReqUfRo`; a lease
-checkpoint's checkpoints, `EtcdPb.leaseCheckpointReqUfRo`; a member's attributes, `memberAttrUfIs`; a user addition's
+checkpoint's checkpoints, `EtcdPb.leaseCheckpointReqUfRo`; a lease-primary claim's own, since 2026-12-08, coordinator-E #90
+7511145239; a member's attributes, `memberAttrUfIs`; a user addition's
 options and a permission grant's permission are their requests' predicates', `auth.userOptsAt`, `auth.ownPermW`), and
 `DowngradeVersionTest`'s (`presentUfIs`); the five presence-only sub-messages' are `irrNoHdrIs`'s already. What `proto.Marshal`
 reads (and copies) of every reachable message beyond its exported fields; with it no spec writing a lone
@@ -653,6 +664,8 @@ def irrUfNoHdrIs (p : Loc) (rq : IRRModel) : IProp GF :=
     irrField p go!"Alarm" (fun l => optReqIs l rq.alarm (fun l _ => ufRoIs etcdserverpb.AlarmRequest l)) ∗
     irrField p go!"LeaseCheckpoint" (fun l => optReqIs l rq.leaseCheckpoint
       (fun l _ => ∃ x, EtcdPb.leaseCheckpointReqUfRo l x)) ∗
+    irrField p go!"LeasePrimary" (fun l => optReqIs l rq.leasePrimary
+      (fun l _ => ufRoIs etcdserverpb.LeasePrimaryRequest l)) ∗
     irrField p go!"Authenticate" (fun l => optReqIs l rq.authenticate
       (fun l _ => ufRoIs etcdserverpb.InternalAuthenticateRequest l)) ∗
     irrField p go!"AuthUserAdd" (fun l => optReqIs l rq.authUserAdd

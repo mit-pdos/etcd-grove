@@ -291,21 +291,28 @@ theorem wp_syncBackendDir_outL (hSBD : syncBackendDir.spec (GF := GF) (hG := hG)
     iframe Hinv Hsh Hp Hcp
     ipureintro; exact ⟨hpath, hb, hfit⟩
 
-instance bootIcLaw_persistent (cl : Cluster) (P : BParams) (md : BMode HasLC.hasLC GF) :
-    Persistent (bootIcLaw (GF := GF) cl P md) := by
+instance bootIcLaw_persistent (cl : Cluster) (P : BParams) (md : BMode HasLC.hasLC GF)
+    (Q : BNames → w64 → IProp GF) :
+    Persistent (bootIcLaw (GF := GF) cl P md Q) := by
   unfold bootIcLaw; infer_instance
 
+/-- (d6 4a′) `bootIcLaw` at equal rows. -/
+theorem bootIcLaw_eqQ {cl : Cluster} {P : BParams} {md : BMode HasLC.hasLC GF} {Q Q' : BNames → w64 → IProp GF}
+    (h : Q = Q') : bootIcLaw (GF := GF) cl P md Q ⊢ bootIcLaw cl P md Q' := by
+  subst h; exact .rfl
+
 /-- `openPre`'s fresh-names update in the mode `md`, from the plain one and the certificate law `bootIcLaw … md` at
-the arm's names. (hNS H7, N4 (k)) At every inode the open may report (`md.at i0`). -/
+the arm's names. (hNS H7, N4 (k)) At every inode the open may report (`md.at i0`). (d6 4a′) At the caller's row `Q`. -/
 theorem bootIcLaw_fresh (cl : Cluster) (P : BParams) (md : BModeF HasLC.hasLC GF) (D : Data) (γA : ApplyNames)
-    (π : ApplyPhys) (gx : GName) (Ir' : BNames → IProp GF) (K : BNames → IProp GF) :
-    ⊢ □ (∀ i : Fs.Ino, bootIcLaw cl P (md.at i)) -∗
+    (π : ApplyPhys) (gx : GName) (Ir' : BNames → IProp GF) (K : BNames → IProp GF)
+    (Q : BNames → w64 → IProp GF := fun _ _ => iprop(True)) :
+    ⊢ □ (∀ i : Fs.Ino, bootIcLaw cl P (md.at i) Q) -∗
       (∀ γ : BNames, hkOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗ mvcc.api.mvccW gx ∗
-        batchLockInv (γA.withPh (futPhys π γ)) (metaTMR cl (futPhys π γ) γ P (Ir' γ)) ∗ K γ) -∗
+        batchLockInv (γA.withPh (futPhys π γ)) (metaTMR cl (futPhys π γ) γ P (Ir' γ) (Q γ)) ∗ K γ) -∗
       (∀ (i0 : Fs.Ino) (γ : BNames), hkOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗ mvcc.api.mvccW gx ∗
-        batchLockInv (γA.withPh (futPhys π γ)) (metaTMR cl (futPhys π γ) γ P (Ir' γ)) ∗ K γ ∗
+        batchLockInv (γA.withPh (futPhys π γ)) (metaTMR cl (futPhys π γ) γ P (Ir' γ) (Q γ)) ∗ K γ ∗
         kbIcM P (fun _ => mvcc.api.mvccW gx)
-          (fun γB => batchLockInv (γA.withPh (futPhys π γB)) (metaTMR cl (futPhys π γB) γB P (Ir' γB))) (md.at i0) γ) := by
+          (fun γB => batchLockInv (γA.withPh (futPhys π γB)) (metaTMR cl (futPhys π γB) γB P (Ir' γB) (Q γB))) (md.at i0) γ) := by
   iintro #Hl Hmk %i0 %γ Hin
   imod Hmk $$ %γ Hin with ⟨HW, HPk, HK⟩
   imodintro
@@ -358,10 +365,10 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
     (hClose : backend.backend.Close.spec (GF := GF) (hG := hG))
     (hSBD : syncBackendDir.spec (GF := GF) (hG := hG)) :
     bootstrapBackend.specRestartAtM (GF := GF) (hG := hG) nt Fw FwT Ph Tk := by
-  intro _ _ cfg N cl a id cid σ Hs qp D m0 Ds ms R' Rk Lk Ir Fx md0 ik Qu0 Qc0 Qs Kp c1 s1 F c2 s2 bmJ QuJ QcJ QrJ hdd hcfg hN hdbo
-    hnt hfr1 hfr hExH
+  intro _ _ cfg N cl a id cid σ Hs qp D m0 Ds ms R' Rk Lk Ir Q Fx md0 ik Qu0 Qc0 Qs Kp c1 s1 F c2 s2 bmJ QuJ QcJ QrJ hdd
+    hcfg hN hdbo hnt hfr1 hfr hQm hExH
   wp_start as ⟨#Hzlg, #Hfg, #Hvoff, #Htp, %hprem, Hfile, HnewF, #HicL0, #HicLJ, #Hstop, HKp, #HrecL, #Hpr0, Hfiles,
-    #HFws, #HFwc, Harea, HRS, #HRSp, #Hph, HRk, Htw, HLB, HIr⟩
+    #HFws, #HFwc, Harea, HRS, #HRSp, #Hph, HRk, Htw, HLB, HIr, HQ⟩
   obtain ⟨hadir, hadne, hia, hca, hpf, hsok, hm0, hms, hDs⟩ := hprem
   -- (d6 §13.10) the caller's row for the backend `bootstrapBackend` ends with: the first open's when it is kept
   -- (`Ir0`), the recovery's when the backend is behind the snapshot (`IrN`)
@@ -380,6 +387,42 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
     · rw [hIr0 h, hIrNt h]
       iframe HIr
       iintro %_; itrivial
+  -- (d6 4a′) the caller's index-indexed row split the same way (`Q0` the kept backend's, at `m0.1`; `QN` the
+  -- recovered one's, at `ms.1`), each with its open's certificate law and mover
+  obtain ⟨Q0, hQ0d⟩ : ∃ Q0 : backend.BNames → w64 → IProp GF,
+      Q0 = if uint.Z m0.1 < uint.Z σ.base.index' then fun _ _ => iprop(True) else Q := ⟨_, rfl⟩
+  obtain ⟨QN, hQNd⟩ : ∃ QN : backend.BNames → w64 → IProp GF,
+      QN = if uint.Z m0.1 < uint.Z σ.base.index' then Q else fun _ _ => iprop(True) := ⟨_, rfl⟩
+  have hQ0 : ¬ uint.Z m0.1 < uint.Z σ.base.index' → Q0 = Q := fun h => by rw [hQ0d, ite_eq_right h]
+  have hQN : uint.Z m0.1 < uint.Z σ.base.index' → QN = Q := fun h => by rw [hQNd, ite_eq_left h]
+  have hQ0t : uint.Z m0.1 < uint.Z σ.base.index' → Q0 = fun _ _ => iprop(True) := fun h => by rw [hQ0d, ite_eq_left h]
+  have hQNt : ¬ uint.Z m0.1 < uint.Z σ.base.index' → QN = fun _ _ => iprop(True) := fun h => by rw [hQNd, ite_eq_right h]
+  have hQ0m : bootQMono Q0 := by
+    by_cases h : uint.Z m0.1 < uint.Z σ.base.index'
+    · rw [hQ0t h]; exact bootQMono_true
+    · rw [hQ0 h]; exact hQm
+  have hQNm : bootQMono QN := by
+    by_cases h : uint.Z m0.1 < uint.Z σ.base.index'
+    · rw [hQN h]; exact hQm
+    · rw [hQNt h]; exact bootQMono_true
+  ihave #HicQ0 : iprop(□ ∀ i : Fs.Ino, bootIcLaw cl (bootP (storage.openLimit cfg)) (md0.at i) Q0) $$ []
+  · rw [hQ0d]; iexact HicL0
+  ihave ⟨HQ0, HQN⟩ : iprop((∀ γB : backend.BNames, Q0 γB m0.1) ∗ (∀ γB : backend.BNames, QN γB ms.1)) $$ [HQ]
+  · by_cases h : uint.Z m0.1 < uint.Z σ.base.index'
+    · rw [hQ0t h, hQN h]
+      isplitr
+      · iintro %_; itrivial
+      have hidx : (if uint.Z m0.1 < uint.Z σ.base.index' then ms.1 else m0.1) = ms.1 := ite_eq_left h
+      rw [hidx]
+      iexact HQ
+    · rw [hQ0 h, hQNt h]
+      isplitl [HQ]
+      · have hidx : (if uint.Z m0.1 < uint.Z σ.base.index' then ms.1 else m0.1) = m0.1 := ite_eq_right h
+        rw [hidx]
+        iexact HQ
+      · iintro %_; itrivial
+  ihave HIrN : iprop((∀ γB : backend.BNames, IrN γB) ∗ (∀ γB : backend.BNames, QN γB ms.1)) $$ [HIrN HQN]
+  · iframe HIrN HQN
   wp_auto
   wp_apply wp_with_defer as %defer defer
   ipersist cfg
@@ -413,10 +456,12 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
   icases ghostVar_halves γmtB _ $$ HmtB with ⟨HmtBa, HmtBb⟩
   imod (dghostVar_alloc (GF := GF) false) with ⟨%γwr0, Hwr0⟩
   imod (token_alloc (GF := GF)) with ⟨%γpd0, Hpd0⟩
+  -- (claim tie step 4) the boot backend's claim ghost, at the image's claim
+  imod (dghostVar_alloc (GF := GF) (claimOfP (bootP (storage.openLimit cfg)) D)) with ⟨%γck0, HckB⟩
   imod consInv_alloc (GF := GF) γci greg gdn (W64 0, W64 0) γmt0 γmt0 γmt0 ⊤ (Lk := Lk) $$ Hidx Hreg0 Hdn0 HLB
     with ⟨%γ0, %Hγ0, #Hinv, Hst, HmtP, -, -, Hbtok⟩
   obtain ⟨hγci, hγm0, -, hγreg, hγdn⟩ := Hγ0
-  let π0 : ApplyPhys := ⟨γmtB, γwr0, γpd0, m0, γmtB, γmtB, γmtB, metaRaftTermOf D⟩
+  let π0 : ApplyPhys := ⟨γmtB, γwr0, γpd0, m0, γmtB, γmtB, γmtB, metaRaftTermOf D, γck0⟩
   imod hWA with ⟨%gx, HwReg, HlateW⟩
   have hlim0 := hcfg.2.1
   have hlim1 := hcfg.2.2.1
@@ -425,7 +470,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
   ihave #HmS := bootstrapBackend.metaSnap.rows hMS cl γ0 Lk $$ Hinv
   have hr0 : metaRaftTermOf D = π0.rk0 := rfl
   ihave Hcreate := snap_create (Rw := TRow.triv) cl γ0 π0 (bootP (storage.openLimit cfg)) D
-    (mvcc.api.mvccW gx) hm0 hr0 hciK (Lk := Lk) (Ir := Ir0) $$ HmS Hpr0 Hinv Hpd0 HmtBa HlateW HIr0
+    (mvcc.api.mvccW gx) hm0 hr0 hciK (Lk := Lk) (Ir := Ir0) (Q := Q0) $$ HmS Hpr0 Hinv Hpd0 HmtBa HckB HlateW HIr0 HQ0
   ihave #HisCI0 : isCI cil γ0.ci (srvCIP cl γ0.reg γ0.dn) $$ []
   · rw [hγci, hγreg, hγdn]; iexact HisCI
   ihave Hrt0 : ciRaftTerm (GF := GF) γ0.ci (W64 0) $$ [Hrt]
@@ -435,14 +480,15 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
   ihave #Hschpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema $$ []
   · iPkgInit
   ihave #Hhooks := hooksOk_server_fut (Rw := TRow.triv) hOn hSave hPut hUR hID hName hSafe cl γ0 π0 cil
-    (bootP (storage.openLimit cfg)) (fun _ => mvcc.api.mvccW gx) bh cfg.Logger' hciK hhP (Lk := Lk) (Ir := Ir0)
+    (bootP (storage.openLimit cfg)) (fun _ => mvcc.api.mvccW gx) bh cfg.Logger' hciK hhP (Lk := Lk) (Ir := Ir0) (Q := Q0)
+    (hQ := hQ0m)
     $$ [$Hspkg $Hbpkg $Hschpkg $Hcipkg $Hbh $HisCI0 $Htp $Hinv]
   -- `storage.OpenBackend(cfg, beHooks)`: the image's file (or the empty one)
   wp_apply (hOB cfg (storage.hooksIface bh) (bootP (storage.openLimit cfg)) D
       (fun _ => mvcc.api.mvccW gx)
       (fun γB => batchLockInv (γ0.withPh (futPhys π0 γB))
-        (metaTMR cl (futPhys π0 γB) γB (bootP (storage.openLimit cfg)) (Ir0 γB)))
-      (snapOpenK cl γ0 π0 (bootP (storage.openLimit cfg)) Ir0) md0 Qu0 (fun x => iprop(⌜x.2 = ik⌝ ∗ Qc0)))
+        (metaTMR cl (futPhys π0 γB) γB (bootP (storage.openLimit cfg)) (Ir0 γB) (Q0 γB)))
+      (snapOpenK cl γ0 π0 (bootP (storage.openLimit cfg)) D Ir0 Q0) md0 Qu0 (fun x => iprop(⌜x.2 = ik⌝ ∗ Qc0)))
       $$ [Hfile HnewF Hcreate]
     as %b %γB %io ⟨Hnew, #HhkAt, #Hbfile, Hpath⟩
   · isplitl [Hfile HnewF]
@@ -452,16 +498,16 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
     isplitr
     · ipureintro; exact ⟨hdbo, hcfg.1, hWf, rfl, hdd⟩
     iapply (bootIcLaw_fresh cl (bootP (storage.openLimit cfg)) md0 D γ0 π0 gx Ir0
-      (snapOpenK cl γ0 π0 (bootP (storage.openLimit cfg)) Ir0)) $$ HicL0 Hcreate
+      (snapOpenK cl γ0 π0 (bootP (storage.openLimit cfg)) D Ir0 Q0) Q0) $$ HicQ0 Hcreate
   (try wp_auto)
   -- (hNS H7, N4 (k)) the open's output pinned to the kept file's inode `ik`
   icases openOutM_pin $$ Hpath with ⟨%htag, Hpath⟩
   rw [htag]
   iunfold backend.newPostKM at Hnew
-  icases Hnew with ⟨#HnB, #HnSC, HnK, HnV, HnH, HnRB, HnRd, HnDl, HnFk, HnSr, HnTok⟩
+  icases Hnew with ⟨#HnB, #HnSC, HnK, HnV, HnH, HnRB, HnRd, HnDl, HnFk, HnSr, HnTok, HnOk⟩
   ihave #HnTag := isStopChansM_tagIno _ _ _ _ _ _ $$ HnSC
   iunfold snapOpenK at HnK
-  icases HnK with ⟨HnCls, HmetaN, %jf, %γcf, Htcf, #Hidxf⟩
+  icases HnK with ⟨HnCls, HnCk, HmetaN, %jf, %γcf, Htcf, #Hidxf⟩
   -- (fsdir, 2026-12-09, the fork's ffcd2bf) `if !beExist { syncBackendDir(cfg) }`: the backend's directory synced
   -- over the open's output (`wp_syncBackendDir_out`), which comes back; no error, so `err` stays `nil` (`!beE` named
   -- `nb`, so that `wp_join`'s `wp_if_destruct` splits on it)
@@ -567,11 +613,13 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
   icases ghostVar_halves γmtN _ $$ HmtN with ⟨HmtNa, HmtNb⟩
   imod (dghostVar_alloc (GF := GF) false) with ⟨%γwrN, HwrN⟩
   imod (token_alloc (GF := GF)) with ⟨%γpdN, HpdN⟩
+  imod (dghostVar_alloc (GF := GF) (claimOfP (bootP (storage.openLimit cfg)) Ds)) with ⟨%γckN, HckN⟩
   imod hWA with ⟨%gx2, HwReg2, HlateW2⟩
-  let πN : ApplyPhys := ⟨γmtN, γwrN, γpdN, ms, γmtN, γmtN, γmtN, metaRaftTermOf Ds⟩
+  let πN : ApplyPhys := ⟨γmtN, γwrN, γpdN, ms, γmtN, γmtN, γmtN, metaRaftTermOf Ds, γckN⟩
   ihave #HmSA := bootstrapBackend.metaSnap.rows hMS cl γA Lk $$ HinvA
   ihave #HhooksN := hooksOk_server_fut (Rw := TRow.triv) hOn hSave hPut hUR hID hName hSafe cl γA πN cil
-    (bootP (storage.openLimit cfg)) (fun _ => mvcc.api.mvccW gx2) bh cfg.Logger' hciK hhP (Lk := Lk) (Ir := IrN)
+    (bootP (storage.openLimit cfg)) (fun _ => mvcc.api.mvccW gx2) bh cfg.Logger' hciK hhP (Lk := Lk) (Ir := IrN) (Q := QN)
+    (hQ := hQNm)
     $$ [$Hspkg $Hbpkg $Hschpkg $Hcipkg $Hbh $HisCIA $Htp $HinvA]
   have hws : bootWinSt γA ⟨m0.1, m0.1, W64 0, false⟩ := ⟨rfl, Or.inr rfl⟩
   have hbe : beE = false → γA.m0.1 = W64 0 := by
@@ -632,7 +680,8 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
   iframe Hnc
   wp_apply (hRS cfg b bh cil beE a id cid σ Hs qp (srvCIP cl γ0.reg γ0.dn) γA ⟨m0.1, m0.1, W64 0, false⟩
       (W64 0) γB (bootP (storage.openLimit cfg)) (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx)
-      (batchLockInv γA (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir0 γB))) iprop(True) iprop(True) (md0.at ik).tagOf
+      (batchLockInv γA (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir0 γB) (Q0 γB))) iprop(True) iprop(True)
+      (md0.at ik).tagOf
       cl πN (bootP (storage.openLimit cfg)) Ds (fun _ => mvcc.api.mvccW gx2) γB.db R' Rk
       iprop((⌜uint.Z m0.1 < uint.Z σ.base.index'⌝ -∗
           ∃ js : Fs.Ino, snapHeldQ (snap.snapDBPath (config.snapDirOf cfg.DataDir') σ.base.index') c1 js F R') ∗
@@ -640,23 +689,26 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
         backend.rdOpenRest γB ∗
         iprop(openOutM (config.backendPathOf cfg.DataDir') γB (bootP (storage.openLimit cfg)) (fun _ => mvcc.api.mvccW gx)
           (fun γB => batchLockInv (γ0.withPh (futPhys π0 γB))
-            (metaTMR cl (futPhys π0 γB) γB (bootP (storage.openLimit cfg)) (Ir0 γB))) cfg.UnsafeNoFsync' (fun _ => Qx) ik md0 ∗ Kp) ∗
+            (metaTMR cl (futPhys π0 γB) γB (bootP (storage.openLimit cfg)) (Ir0 γB) (Q0 γB))) cfg.UnsafeNoFsync' (fun _ => Qx)
+            ik md0 ∗ Kp) ∗
         ghostVar γmtN (1 : Qp).half ms.1 ∗ ghostVar γmtN (1 : Qp).half ms.1 ∗
-        dghostVar γwrN (DFrac.own 1) false ∗ token γpdN ∗ mvcc.api.mvccW gx2 ∗
+        dghostVar γwrN (DFrac.own 1) false ∗ token γpdN ∗
+        dghostVar γckN (DFrac.own 1) (claimOfP (bootP (storage.openLimit cfg)) Ds) ∗ mvcc.api.mvccW gx2 ∗
         (if beE then iprop(True) else metaSlot (GF := GF) γB (bootP (storage.openLimit cfg)) b) ∗
-        (∀ γB' : backend.BNames, IrN γB') ∗ Rk) (Lk := Lk) (Ir := IrN)
+        ((∀ γB' : backend.BNames, IrN γB') ∗ (∀ γB' : backend.BNames, QN γB' ms.1)) ∗ Rk) (Lk := Lk) (Ir := IrN)
+      (Qm := QN)
       (openFrameM md0 Qx) c1 s1 F c2 s2 (bmJ σ.base.index' Ds) (QuJ σ.base.index') (QcJ σ.base.index') (QrJ σ.base.index' Ds)
       (fun p D1 => bmJ p.1 D1) (fun p => QuJ p.1) (fun p => QcJ p.1)
       (fun p D1 => QrJ p.1 D1)
       -- (T+B1) the tie: the closed data's stored index below the snapshot's
       (fun j D0 => ∃ m : MetaCI, metaIs D0 m ∧ uint.Z m.1 < uint.Z j)
       hdd hadir hadne hia hca hpf hws hbe hsok (fun h => ⟨hbeT h, hadir.trans (hnt h).2.1, (hnt h).2.2⟩) hms hfr1 hfr)
-    $$ [Harea Hfiles Hst Hown Hrt Hbtok HslE HRS Hoh Hop Hos Hpath HKp HmtNa HmtNb HwrN HpdN HlateW2 HslN HIrN HRk Htw]
+    $$ [Harea Hfiles Hst Hown Hrt Hbtok HslE HRS Hoh Hop Hos Hpath HKp HmtNa HmtNb HwrN HpdN HckN HlateW2 HslN HIrN HRk Htw]
     as %sn %be' %err' ⟨Harea, Hbtok, Hr⟩
   · iframe Harea Hfiles Hst Hown Hrt Hbtok HslE HisCI0 HinvA Hzlg
     ihave HoR : backend.rdOpenRest (GF := GF) γB $$ [Hop Hos]
     · iunfold backend.rdOpenRest; iframe Hop Hos
-    iframe HRS Hoh HoR Hpath HKp HmtNa HmtNb HwrN HpdN HlateW2 HslN HIrN HRk
+    iframe HRS Hoh HoR Hpath HKp HmtNa HmtNb HwrN HpdN HckN HlateW2 HslN HIrN HRk
     isplitr
     · iintro !> Hbl
       iunfold batchLockInv at Hbl
@@ -666,14 +718,14 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
     · iexact Hsup
     -- (R14) the files' frame lent out of the open's output
     isplitr
-    · iintro ⟨HRS, Hoh, HoR, ⟨Hpath, HKp⟩, HmtNa, HmtNb, HwrN, HpdN, HlateW2, Hsl'', HIrN, HRk⟩
+    · iintro ⟨HRS, Hoh, HoR, ⟨Hpath, HKp⟩, HmtNa, HmtNb, HwrN, HpdN, HckN, HlateW2, Hsl'', HIrN, HRk⟩
       icases openOutM_frame $$ Hpath with ⟨HQ, Hpb⟩
       iframe HQ
       iintro HQ
       ihave Hpath := Hpb $$ HQ
-      iframe HRS Hoh HoR Hpath HKp HmtNa HmtNb HwrN HpdN HlateW2 Hsl'' HIrN HRk
+      iframe HRS Hoh HoR Hpath HKp HmtNa HmtNb HwrN HpdN HckN HlateW2 Hsl'' HIrN HRk
     isplitr
-    · iintro %hlt Hsl' ⟨HRS, Hoh, HoR, Hpath, HmtNa, HmtNb, HwrN, HpdN, HlateW2, Hsl'', HIrN, HRk⟩ %md %hmd
+    · iintro %hlt Hsl' ⟨HRS, Hoh, HoR, Hpath, HmtNa, HmtNb, HwrN, HpdN, HckN, HlateW2, Hsl'', HIrN, HRk⟩ %md %hmd
       iunfold backend.rdOpenRest at HoR
       icases HoR with ⟨Hop, Hos⟩
       ihave Hslot : metaSlot (GF := GF) γB (bootP (storage.openLimit cfg)) b $$ [Hsl' Hsl'']
@@ -690,32 +742,40 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
       ispecialize HRS $$ %hlt'
       icases HRS with ⟨%js, Hheld⟩
       ihave #HprN := HRSp $$ %hlt'
+      icases HIrN with ⟨HIrN, HQN⟩
       ihave HcreateN := snap_create (Rw := TRow.triv) cl γA πN (bootP (storage.openLimit cfg)) Ds
-        (mvcc.api.mvccW gx2) (hDs hlt') rfl hciK (Lk := Lk) (Ir := IrN) $$ HmSA HprN HinvA HpdN HmtNa HlateW2 HIrN
+        (mvcc.api.mvccW gx2) (hDs hlt') rfl hciK (Lk := Lk) (Ir := IrN) (Q := QN) $$ HmSA HprN HinvA HpdN HmtNa HckN
+        HlateW2 HIrN HQN
       ihave #Hcr := backend.commitReq_true (GF := GF) γB (bootP (storage.openLimit cfg))
-        (batchLockInv γA (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir0 γB))) b
+        (batchLockInv γA (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir0 γB) (Q0 γB))) b
       ihave HoP : iprop(∀ is : Fs.Ino, storage.openPre (GF := GF) cfg (storage.hooksIface bh)
           (bootP (storage.openLimit cfg)) Ds
           (fun _ => mvcc.api.mvccW gx2)
           (fun γB' => batchLockInv (γA.withPh (futPhys πN γB'))
-            (metaTMR cl (futPhys πN γB') γB' (bootP (storage.openLimit cfg)) (IrN γB')))
-          (snapOpenK cl γA πN (bootP (storage.openLimit cfg)) IrN) (bmJ σ.base.index' Ds is)) $$ [HcreateN]
+            (metaTMR cl (futPhys πN γB') γB' (bootP (storage.openLimit cfg)) (IrN γB') (QN γB')))
+          (snapOpenK cl γA πN (bootP (storage.openLimit cfg)) Ds IrN QN) (bmJ σ.base.index' Ds is)) $$ [HcreateN]
       · iintro %is
         iunfold storage.openPre
         iframe Hfg HhooksN Hvoff Hzlg
         isplitr
         · ipureintro; exact ⟨hdbo, hcfg.1, hWf, rfl, hdd⟩
-        ihave #HicN := HicLJ $$ %σ.base.index' %Ds %is
+        ihave #HicN : iprop(□ ∀ i : Fs.Ino,
+            bootIcLaw cl (bootP (storage.openLimit cfg)) ((bmJ σ.base.index' Ds is).at i) QN) $$ []
+        · iintro !> %i
+          ihave #HicN0 := HicLJ $$ %σ.base.index' %Ds %is %i
+          iapply (bootIcLaw_eqQ (Q := if σ.base.index' = σ.base.index' then Q else fun _ _ => iprop(True))
+            (Q' := QN) (by rw [ite_eq_left rfl, hQN hlt']))
+          iexact HicN0
         iapply (bootIcLaw_fresh cl (bootP (storage.openLimit cfg)) (bmJ σ.base.index' Ds is) Ds γA πN gx2 IrN
-          (snapOpenK cl γA πN (bootP (storage.openLimit cfg)) IrN)) $$ HicN HcreateN
+          (snapOpenK cl γA πN (bootP (storage.openLimit cfg)) Ds IrN QN) QN) $$ HicN HcreateN
       -- the stopped open's output and `Kp` give the recovery's bundle (the caller's law)
       rw [hQx1 hlt']
       icases Hpath with ⟨Hpath, HKp⟩
       ihave Hbun := HrecL $$ %γB %(bootP (storage.openLimit cfg)) %(fun _ => mvcc.api.mvccW gx) %(fun γB => batchLockInv (γ0.withPh (futPhys π0 γB))
-          (metaTMR cl (futPhys π0 γB) γB (bootP (storage.openLimit cfg)) (Ir0 γB)))
+          (metaTMR cl (futPhys π0 γB) γB (bootP (storage.openLimit cfg)) (Ir0 γB) (Q0 γB)))
         %(bootP (storage.openLimit cfg)) %(fun _ => mvcc.api.mvccW gx2)
         %(fun γB' => batchLockInv (γA.withPh (futPhys πN γB'))
-            (metaTMR cl (futPhys πN γB') γB' (bootP (storage.openLimit cfg)) (IrN γB'))) %js %hlt' HKp HnTag Hpath
+            (metaTMR cl (futPhys πN γB') γB' (bootP (storage.openLimit cfg)) (IrN γB') (QN γB'))) %js %hlt' HKp HnTag Hpath
       iunfold bkRecPartsQ at Hbun
       icases Hbun with ⟨%J, HpQ, HrenS, Hcont⟩
       ihave #Hsp : iprop(□ (bootIdx (GF := GF) γA.reg γA.dn πN.m0.1 -∗
@@ -812,7 +872,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
       ipureintro; exact ht
     -- (S6) the revival: the `.snap.db` of index `p.1` taken (the caller's take, from the token `Tk p.1`), the new
     -- backend's names at its meta keys
-    iintro %p %md %hmd Hsv ⟨-, Hoh, HoR, Hpath, -, -, -, -, -, Hsl'', -, HRk⟩ Hlc Hnc
+    iintro %p %md %hmd Hsv ⟨-, Hoh, HoR, Hpath, -, -, -, -, -, -, Hsl'', -, HRk⟩ Hlc Hnc
     obtain ⟨hmdI, hltm, hltb⟩ := hmd
     have hltm' : uint.Z m0.1 < uint.Z p.1 := hltm
     have hjj : uint.Z m0.1 < uint.Z p.1 ∧ uint.Z σ.base.index' < uint.Z p.1 := ⟨hltm', hltb⟩
@@ -827,15 +887,16 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
     icases ghostVar_halves γmtJ _ $$ HmtJ with ⟨HmtJa, HmtJb⟩
     imod (dghostVar_alloc (GF := GF) false) with ⟨%γwrJ, HwrJ⟩
     imod (token_alloc (GF := GF)) with ⟨%γpdJ, HpdJ⟩
+    imod (dghostVar_alloc (GF := GF) (claimOfP (bootP (storage.openLimit cfg)) Dj)) with ⟨%γckJ, HckJ⟩
     imod hWA with ⟨%gx3, -, HlateW3⟩
-    let πJ : ApplyPhys := ⟨γmtJ, γwrJ, γpdJ, (p.1, metaTermOf Dj), γmtJ, γmtJ, γmtJ, metaRaftTermOf Dj⟩
+    let πJ : ApplyPhys := ⟨γmtJ, γwrJ, γpdJ, (p.1, metaTermOf Dj), γmtJ, γmtJ, γmtJ, metaRaftTermOf Dj, γckJ⟩
     ihave #HhooksJ := hooksOk_server_fut (Rw := TRow.triv) hOn hSave hPut hUR hID hName hSafe cl γA πJ cil
       (bootP (storage.openLimit cfg)) (fun _ => mvcc.api.mvccW gx3) bh cfg.Logger' hciK hhP (Lk := Lk)
       $$ [$Hspkg $Hbpkg $Hschpkg $Hcipkg $Hbh $HisCIA $Htp $HinvA]
     ihave #HprJ' : iprop(⌜πJ.m0.1 = W64 0⌝ ∨ □ srvCIPair cl πJ.m0.1 πJ.m0.2) $$ []
     · iexact HprJ
     ihave Hbun := Hbw $$ %γB %(bootP (storage.openLimit cfg)) %(fun _ => mvcc.api.mvccW gx) %(fun γB => batchLockInv (γ0.withPh (futPhys π0 γB))
-          (metaTMR cl (futPhys π0 γB) γB (bootP (storage.openLimit cfg)) (Ir0 γB)))
+          (metaTMR cl (futPhys π0 γB) γB (bootP (storage.openLimit cfg)) (Ir0 γB) (Q0 γB)))
       %(bootP (storage.openLimit cfg)) %(fun _ => mvcc.api.mvccW gx3)
       %(fun γB' => batchLockInv (γA.withPh (futPhys πJ γB'))
           (metaTMR cl (futPhys πJ γB') γB' (bootP (storage.openLimit cfg)))) HKp HnTag Hpath
@@ -860,24 +921,31 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
     ihave Hop1 := (backend.bOpen_one_pool γB).2 $$ [Hoh Hop Hos]
     · iframe Hoh Hop Hos
     ihave HcreateJ := snap_create (Rw := TRow.triv) cl γA πJ (bootP (storage.openLimit cfg)) Dj
-      (mvcc.api.mvccW gx3) hmJ rfl hciK (Lk := Lk) $$ HmSA HprJ' HinvA HpdJ HmtJa HlateW3 []
+      (mvcc.api.mvccW gx3) hmJ rfl hciK (Lk := Lk) $$ HmSA HprJ' HinvA HpdJ HmtJa HckJ HlateW3 [] []
+    · iintro %_; itrivial
     · iintro %_; itrivial
     ihave #Hcr := backend.commitReq_true (GF := GF) γB (bootP (storage.openLimit cfg))
-      (batchLockInv γA (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir0 γB))) b
+      (batchLockInv γA (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir0 γB) (Q0 γB))) b
     ihave HoP : iprop(∀ is : Fs.Ino, storage.openPre (GF := GF) cfg (storage.hooksIface bh)
         (bootP (storage.openLimit cfg)) Dj
         (fun _ => mvcc.api.mvccW gx3)
         (fun γB' => batchLockInv (γA.withPh (futPhys πJ γB'))
           (metaTMR cl (futPhys πJ γB') γB' (bootP (storage.openLimit cfg))))
-        (snapOpenK cl γA πJ (bootP (storage.openLimit cfg))) (bmJ p.1 Dj is)) $$ [HcreateJ]
+        (snapOpenK cl γA πJ (bootP (storage.openLimit cfg)) Dj) (bmJ p.1 Dj is)) $$ [HcreateJ]
     · iintro %is
       iunfold storage.openPre
       iframe Hfg HhooksJ Hvoff Hzlg
       isplitr
       · ipureintro; exact ⟨hdbo, hcfg.1, hWf, rfl, hdd⟩
-      ihave #HicJ := HicLJ $$ %p.1 %Dj %is
+      have hne : p.1 ≠ σ.base.index' := fun h => by rw [h] at hltb; exact Int.lt_irrefl _ hltb
+      ihave #HicJ : iprop(□ ∀ i : Fs.Ino, bootIcLaw cl (bootP (storage.openLimit cfg)) ((bmJ p.1 Dj is).at i)) $$ []
+      · iintro !> %i
+        ihave #HicJ0 := HicLJ $$ %p.1 %Dj %is %i
+        iapply (bootIcLaw_eqQ (Q := if p.1 = σ.base.index' then Q else fun _ _ => iprop(True))
+          (Q' := fun _ _ => iprop(True)) (ite_eq_right hne))
+        iexact HicJ0
       iapply (bootIcLaw_fresh cl (bootP (storage.openLimit cfg)) (bmJ p.1 Dj is) Dj γA πJ gx3 (fun _ => iprop(True))
-        (snapOpenK cl γA πJ (bootP (storage.openLimit cfg)))) $$ HicJ HcreateJ
+        (snapOpenK cl γA πJ (bootP (storage.openLimit cfg)) Dj)) $$ HicJ HcreateJ
     ihave #Hsp : iprop(□ (bootIdx (GF := GF) γA.reg γA.dn πJ.m0.1 -∗
         ⌜πJ.m0.1 = W64 0⌝ ∨ □ srvCIP cl γ0.reg γ0.dn πJ.m0.1 πJ.m0.2 (W64 0))) $$ []
     · iintro !> #Hb
@@ -907,7 +975,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
       | ok ei => exact ⟨ei, rfl⟩
     (try wp_auto)
     -- the deferred `be.Close()` (gap 4): the open token gathered back whole
-    icases HRh with ⟨-, Hoh, HoR, -, -, -, -, -, -, HslN, -, -⟩
+    icases HRh with ⟨-, Hoh, HoR, -, -, -, -, -, -, -, HslN, -, -⟩
     iunfold backend.rdOpenRest at HoR
     icases HoR with ⟨Hop, Hos⟩
     ihave Hslot : metaSlot (GF := GF) γB (bootP (storage.openLimit cfg)) b $$ [HslE HslN]
@@ -921,9 +989,10 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
     ihave Hop1 := (backend.bOpen_one_pool γB).2 $$ [Hoh Hop Hos]
     · iframe Hoh Hop Hos
     ihave #Hcr := backend.commitReq_true (GF := GF) γB (bootP (storage.openLimit cfg))
-      (batchLockInv γA (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir0 γB))) b
+      (batchLockInv γA (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir0 γB) (Q0 γB))) b
     wp_apply (hClose γB (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx)
-        (batchLockInv γA (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir0 γB))) b iprop(True) iprop(True) (md0.at ik).tagOf)
+        (batchLockInv γA (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir0 γB) (Q0 γB))) b iprop(True) iprop(True)
+        (md0.at ik).tagOf)
       $$ [Hop1] as %ec -
     · iframe HnB HnSC Hop1 Hcr
     (try wp_auto)
@@ -937,9 +1006,10 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
     icases Hr with (⟨⟨%hle, %Hbe'⟩, Hst, Hown, Hrt, HslE, HRh⟩ | Hr)
     · subst Hbe'
       obtain rfl := hIr0 (by have h2 : uint.Z σ.base.index' ≤ uint.Z m0.1 := hle; omega)
+      obtain rfl := hQ0 (by have h2 : uint.Z σ.base.index' ≤ uint.Z m0.1 := hle; omega)
       rw [hQx2 (by have h2 : uint.Z σ.base.index' ≤ uint.Z m0.1 := hle; omega)]
       imod boot_end (Rw := TRow.triv) γA (Lk := Lk) $$ HinvA Hbtok with #HbtEnd
-      icases HRh with ⟨HRS, Hoh, HoR, Hpath, -, -, -, -, -, HslN, -, HRk⟩
+      icases HRh with ⟨HRS, Hoh, HoR, Hpath, -, -, -, -, -, -, HslN, -, HRk⟩
       iunfold backend.rdOpenRest at HoR
       icases HoR with ⟨Hop, Hos⟩
       ihave Hslot : metaSlot (GF := GF) γB (bootP (storage.openLimit cfg)) b $$ [HslE HslN]
@@ -980,10 +1050,10 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
           exact ⟨hle, rfl, rfl⟩
         ihave Hpath := openOutM_congr rfl rfl rfl rfl (γ := γB) (P := bootP (storage.openLimit cfg)) (W := fun _ => mvcc.api.mvccW gx)
           (Pk := fun γB => batchLockInv (γ0.withPh (futPhys π0 γB))
-            (metaTMR cl (futPhys π0 γB) γB (bootP (storage.openLimit cfg)) (Ir0 γB)))
+            (metaTMR cl (futPhys π0 γB) γB (bootP (storage.openLimit cfg)) (Ir0 γB) (Q0 γB)))
           (γ' := (bootKB γB b gx (storage.openLimit cfg)).γB)
           (P' := (bootKB γB b gx (storage.openLimit cfg)).P) (W' := fun _ => mvcc.api.mvccW (bootKB γB b gx (storage.openLimit cfg)).gx)
-          (Pk' := fun γB' => batchLockInv γA (metaTMR cl γA.ph γB' (bootKB γB b gx (storage.openLimit cfg)).P (Ir0 γB'))) $$ Hpath
+          (Pk' := fun γB' => batchLockInv γA (metaTMR cl γA.ph γB' (bootKB γB b gx (storage.openLimit cfg)).P (Ir0 γB') (Q0 γB'))) $$ Hpath
         isplitl [Hst Happ Hown Hrt HwReg Hpath]
         · iunfold bootBackendRowsRX
           iframe Happ Hown Hrt HwReg Hpath HisCI0 HbtEnd HhkAt Hbfile HinvA
@@ -1020,16 +1090,21 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
           exact ⟨rfl, hbr', hciK', hhP', hWf', rfl, hlpP', halP', hauP', hauuP', haurP', hmbP', hmrP',
             hclP'⟩
         · iunfold bootBackendNewM
+          isplitr [HnCk]
+          rotate_left
+          · rw [bootKB_P_eq]
+            iExactEq HnCk
+            rfl
           iunfold backend.newPostKM
           rw [bootKB_P_eq]
-          iframe HnB HnSC HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok
+          iframe HnB HnSC HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok HnOk
           iunfold bootLeft
           iframe HwbL HoAB
       · -- `beExist`
         -- `be.Size()`, `be.SizeInUse()`, the log line (no effect)
-        ihave #HmSz := backend.metricsInv_of_isBackend γB (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx) (batchLockInv γA (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir0 γB))) b $$ HnB
+        ihave #HmSz := backend.metricsInv_of_isBackend γB (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx) (batchLockInv γA (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir0 γB) (Q0 γB))) b $$ HnB
         wp_apply (hSize b) $$ [$Hbpkg $HmSz] as %s1 -
-        wp_apply (hSIU γB (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx) (batchLockInv γA (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir0 γB))) b) $$ [$Hbpkg $HnB] as %s2 -
+        wp_apply (hSIU γB (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx) (batchLockInv γA (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir0 γB) (Q0 γB))) b) $$ [$Hbpkg $HnB] as %s2 -
         (try wp_auto)
         wp_apply hI64 as %f1 -
         wp_apply hHB as %str1 -
@@ -1083,8 +1158,8 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
           · iframe Hos HoM
           ihave Hop1 := (backend.bOpen_one_pool γB).2 $$ [Hoh Hop Hos]
           · iframe Hoh Hop Hos
-          ihave #Hcr2 := backend.commitReq_true (GF := GF) γB (bootP (storage.openLimit cfg)) (batchLockInv γA (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir0 γB))) b
-          wp_apply (hClose γB (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx) (batchLockInv γA (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir0 γB))) b iprop(True) iprop(True) (md0.at ik).tagOf) $$ [Hop1] as %ec2 -
+          ihave #Hcr2 := backend.commitReq_true (GF := GF) γB (bootP (storage.openLimit cfg)) (batchLockInv γA (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir0 γB) (Q0 γB))) b
+          wp_apply (hClose γB (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx) (batchLockInv γA (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir0 γB) (Q0 γB))) b iprop(True) iprop(True) (md0.at ik).tagOf) $$ [Hop1] as %ec2 -
           · iframe HnB HnSC Hop1 Hcr2
           (try wp_auto)
           iapply HΦ
@@ -1125,10 +1200,10 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
           exact ⟨hle, rfl, rfl⟩
         ihave Hpath := openOutM_congr rfl rfl rfl rfl (γ := γB) (P := bootP (storage.openLimit cfg)) (W := fun _ => mvcc.api.mvccW gx)
           (Pk := fun γB => batchLockInv (γ0.withPh (futPhys π0 γB))
-            (metaTMR cl (futPhys π0 γB) γB (bootP (storage.openLimit cfg)) (Ir0 γB)))
+            (metaTMR cl (futPhys π0 γB) γB (bootP (storage.openLimit cfg)) (Ir0 γB) (Q0 γB)))
           (γ' := (bootKB γB b gx (storage.openLimit cfg)).γB)
           (P' := (bootKB γB b gx (storage.openLimit cfg)).P) (W' := fun _ => mvcc.api.mvccW (bootKB γB b gx (storage.openLimit cfg)).gx)
-          (Pk' := fun γB' => batchLockInv γA (metaTMR cl γA.ph γB' (bootKB γB b gx (storage.openLimit cfg)).P (Ir0 γB'))) $$ Hpath
+          (Pk' := fun γB' => batchLockInv γA (metaTMR cl γA.ph γB' (bootKB γB b gx (storage.openLimit cfg)).P (Ir0 γB') (Q0 γB'))) $$ Hpath
         isplitl [Hst Happ Hown Hrt HwReg Hpath]
         · iunfold bootBackendRowsRX
           iframe Happ Hown Hrt HwReg Hpath HisCI0 HbtEnd HhkAt Hbfile HinvA
@@ -1165,15 +1240,21 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
           exact ⟨rfl, hbr', hciK', hhP', hWf', rfl, hlpP', halP', hauP', hauuP', haurP', hmbP', hmrP',
             hclP'⟩
         · iunfold bootBackendNewM
+          isplitr [HnCk]
+          rotate_left
+          · rw [bootKB_P_eq]
+            iExactEq HnCk
+            rfl
           iunfold backend.newPostKM
           rw [bootKB_P_eq]
-          iframe HnB HnSC HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok
+          iframe HnB HnSC HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok HnOk
           iunfold bootLeft
           iframe HwbL HoAB
     · icases Hr with ⟨%hlt, -, HRk, -, %is, %b2, %γB2, %i1, %Hbe', Hst, #Hregd, Hown, Hrt, HrN, #HhkN, HpathN, HR',
         #HbfN, Hren⟩
       subst Hbe'
       obtain rfl := hIrN (by exact hlt)
+      obtain rfl := hQN (by exact hlt)
       let γA2 := γA.withPh (futPhys πN γB2)
       ihave #HinvA2 : inv applyN (consInv (GF := GF) γA2 TRow.triv Lk) $$ []
       · rw [show consInv (GF := GF) γA2 TRow.triv Lk = consInv γ0 TRow.triv Lk from rfl]; iexact Hinv
@@ -1208,9 +1289,9 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
       · iunfold applyThread; iframe Hst Hcu
       -- the snapshot's backend: the constructor's post and its payment rights
       iunfold recSnapNewM at HrN
-      icases HrN with ⟨HrN, #HbmN⟩
+      icases HrN with ⟨HrN, #HbmN, HnCk2⟩
       iunfold backend.newPostKM at HrN
-      icases HrN with ⟨#HnB2, #HnSC2, ⟨Ho2, Hwb2a⟩, HnV2, HnH2, HnRB2, HnRd2, HnDl2, HnFk2, HnSr2, HnTok2⟩
+      icases HrN with ⟨#HnB2, #HnSC2, ⟨Ho2, Hwb2a⟩, HnV2, HnH2, HnRB2, HnRd2, HnDl2, HnFk2, HnSr2, HnTok2, HnOk2⟩
       icases toks_take γB2.wb backend.wbInit (N + 7) (by omega) $$ Hwb2a with ⟨Hwb2a, HwbL2⟩
       icases toks_take γB2.wb _ 1 (by omega) $$ Hwb2a with ⟨-, Hwb1N⟩
       icases (backend.bOpen_one_pool γB2).1 $$ Ho2 with ⟨Hoh2, Hop2, Hos2⟩
@@ -1252,10 +1333,10 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
         iexists is, i1
         ihave HpathN := openOutM_congr rfl rfl rfl rfl (γ := γB2) (P := bootP (storage.openLimit cfg)) (W := fun _ => mvcc.api.mvccW gx2)
           (Pk := fun γB => batchLockInv (γA.withPh (futPhys πN γB))
-            (metaTMR cl (futPhys πN γB) γB (bootP (storage.openLimit cfg)) (IrN γB)))
+            (metaTMR cl (futPhys πN γB) γB (bootP (storage.openLimit cfg)) (IrN γB) (QN γB)))
           (γ' := (bootKB γB2 b2 gx2 (storage.openLimit cfg)).γB)
           (P' := (bootKB γB2 b2 gx2 (storage.openLimit cfg)).P) (W' := fun _ => mvcc.api.mvccW (bootKB γB2 b2 gx2 (storage.openLimit cfg)).gx)
-          (Pk' := fun γB' => batchLockInv γA2 (metaTMR cl γA2.ph γB' (bootKB γB2 b2 gx2 (storage.openLimit cfg)).P (IrN γB'))) $$ HpathN
+          (Pk' := fun γB' => batchLockInv γA2 (metaTMR cl γA2.ph γB' (bootKB γB2 b2 gx2 (storage.openLimit cfg)).P (IrN γB') (QN γB'))) $$ HpathN
         isplitl [Hst Happ Hown Hrt HwReg2 HpathN]
         · iunfold bootBackendRowsRX
           iframe Happ Hown Hrt HpathN HbtEnd2 HinvA2
@@ -1291,16 +1372,21 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
               hclP'⟩
           iframe HhkN HwReg2 HbfN
         · iunfold bootBackendNewM
+          isplitr [HnCk2]
+          rotate_left
+          · rw [bootKB_P_eq]
+            iExactEq HnCk2
+            rfl
           iunfold backend.newPostKM
           rw [bootKB_P_eq]
-          iframe HnB2 HnSC2 HnV2 HnH2 HnRB2 HnRd2 HnDl2 HnFk2 HnSr2 HnTok2
+          iframe HnB2 HnSC2 HnV2 HnH2 HnRB2 HnRd2 HnDl2 HnFk2 HnSr2 HnTok2 HnOk2
           iunfold bootLeft
           iframe HwbL2 HoAB
       · -- `beExist`
         -- `be.Size()`, `be.SizeInUse()`, the log line (no effect)
-        ihave #HmSz := backend.metricsInv_of_isBackend γB2 (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx2) (batchLockInv γA2 (metaTMR cl (futPhys πN γB2) γB2 (bootP (storage.openLimit cfg)) (IrN γB2))) b2 $$ HnB2
+        ihave #HmSz := backend.metricsInv_of_isBackend γB2 (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx2) (batchLockInv γA2 (metaTMR cl (futPhys πN γB2) γB2 (bootP (storage.openLimit cfg)) (IrN γB2) (QN γB2))) b2 $$ HnB2
         wp_apply (hSize b2) $$ [$Hbpkg $HmSz] as %s1 -
-        wp_apply (hSIU γB2 (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx2) (batchLockInv γA2 (metaTMR cl (futPhys πN γB2) γB2 (bootP (storage.openLimit cfg)) (IrN γB2))) b2) $$ [$Hbpkg $HnB2] as %s2 -
+        wp_apply (hSIU γB2 (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx2) (batchLockInv γA2 (metaTMR cl (futPhys πN γB2) γB2 (bootP (storage.openLimit cfg)) (IrN γB2) (QN γB2))) b2) $$ [$Hbpkg $HnB2] as %s2 -
         (try wp_auto)
         wp_apply hI64 as %f1 -
         wp_apply hHB as %str1 -
@@ -1357,8 +1443,8 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
           · iframe Hos2 HoM
           ihave Hop1 := (backend.bOpen_one_pool γB2).2 $$ [Hoh2 Hop2 Hos2]
           · iframe Hoh2 Hop2 Hos2
-          ihave #Hcr2 := backend.commitReq_true (GF := GF) γB2 (bootP (storage.openLimit cfg)) (batchLockInv γA2 (metaTMR cl (futPhys πN γB2) γB2 (bootP (storage.openLimit cfg)) (IrN γB2))) b2
-          wp_apply (hClose γB2 (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx2) (batchLockInv γA2 (metaTMR cl (futPhys πN γB2) γB2 (bootP (storage.openLimit cfg)) (IrN γB2))) b2 iprop(True) iprop(True) ((bmJ σ.base.index' Ds is).at i1).tagOf) $$ [Hop1] as %ec2 -
+          ihave #Hcr2 := backend.commitReq_true (GF := GF) γB2 (bootP (storage.openLimit cfg)) (batchLockInv γA2 (metaTMR cl (futPhys πN γB2) γB2 (bootP (storage.openLimit cfg)) (IrN γB2) (QN γB2))) b2
+          wp_apply (hClose γB2 (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx2) (batchLockInv γA2 (metaTMR cl (futPhys πN γB2) γB2 (bootP (storage.openLimit cfg)) (IrN γB2) (QN γB2))) b2 iprop(True) iprop(True) ((bmJ σ.base.index' Ds is).at i1).tagOf) $$ [Hop1] as %ec2 -
           · iframe HnB2 HnSC2 Hop1 Hcr2
           (try wp_auto)
           iapply HΦ
@@ -1399,10 +1485,10 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
         iexists is, i1
         ihave HpathN := openOutM_congr rfl rfl rfl rfl (γ := γB2) (P := bootP (storage.openLimit cfg)) (W := fun _ => mvcc.api.mvccW gx2)
           (Pk := fun γB => batchLockInv (γA.withPh (futPhys πN γB))
-            (metaTMR cl (futPhys πN γB) γB (bootP (storage.openLimit cfg)) (IrN γB)))
+            (metaTMR cl (futPhys πN γB) γB (bootP (storage.openLimit cfg)) (IrN γB) (QN γB)))
           (γ' := (bootKB γB2 b2 gx2 (storage.openLimit cfg)).γB)
           (P' := (bootKB γB2 b2 gx2 (storage.openLimit cfg)).P) (W' := fun _ => mvcc.api.mvccW (bootKB γB2 b2 gx2 (storage.openLimit cfg)).gx)
-          (Pk' := fun γB' => batchLockInv γA2 (metaTMR cl γA2.ph γB' (bootKB γB2 b2 gx2 (storage.openLimit cfg)).P (IrN γB'))) $$ HpathN
+          (Pk' := fun γB' => batchLockInv γA2 (metaTMR cl γA2.ph γB' (bootKB γB2 b2 gx2 (storage.openLimit cfg)).P (IrN γB') (QN γB'))) $$ HpathN
         isplitl [Hst Happ Hown Hrt HwReg2 HpathN]
         · iunfold bootBackendRowsRX
           iframe Happ Hown Hrt HpathN HbtEnd2 HinvA2
@@ -1418,7 +1504,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
             icases Hsup2 with ⟨%hk, #Hls⟩
             isplitr
             · ipureintro; exact hk
-            iexact Hls
+            first | iexact Hls | (iExactEq Hls; simp)
           isplitr
           · iintro Hsl
             iapply (applyMeta_of_at γA2 γB2 (bootP (storage.openLimit cfg)) b2 _ rfl rfl)
@@ -1438,9 +1524,14 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
               hclP'⟩
           iframe HhkN HwReg2 HbfN
         · iunfold bootBackendNewM
+          isplitr [HnCk2]
+          rotate_left
+          · rw [bootKB_P_eq]
+            iExactEq HnCk2
+            rfl
           iunfold backend.newPostKM
           rw [bootKB_P_eq]
-          iframe HnB2 HnSC2 HnV2 HnH2 HnRB2 HnRd2 HnDl2 HnFk2 HnSr2 HnTok2
+          iframe HnB2 HnSC2 HnV2 HnH2 HnRB2 HnRd2 HnDl2 HnFk2 HnSr2 HnTok2 HnOk2
           iunfold bootLeft
           iframe HwbL2 HoAB
   · -- (S6) the files torn: the snapshot at a pair `p` above the files' base index (`nt` false: a backend file)
@@ -1453,7 +1544,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
       ⟨%hlt, %π1, %D1, %W1, %γd1, %R1, %K1, %hπ1, -, -, -, %is, %b2, %γB2, %i1, %Hbe', Hst, -, Hown, Hrt, HrN, -, -, -, -, -⟩)
     · -- the skip: the opened backend kept
       subst Hbe'
-      icases HRh with ⟨-, Hoh, HoR, -, -, -, -, -, -, HslN, -, -⟩
+      icases HRh with ⟨-, Hoh, HoR, -, -, -, -, -, -, -, HslN, -, -⟩
       iunfold backend.rdOpenRest at HoR
       icases HoR with ⟨Hop, Hos⟩
       ihave Hslot : metaSlot (GF := GF) γB (bootP (storage.openLimit cfg)) b $$ [HslE HslN]
@@ -1463,9 +1554,9 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
       wp_if_destruct
       · exfalso; simp at hbeT
       -- `be.Size()`, `be.SizeInUse()`, the log line (no effect)
-      ihave #HmSz := backend.metricsInv_of_isBackend γB (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx) (batchLockInv γA (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir0 γB))) b $$ HnB
+      ihave #HmSz := backend.metricsInv_of_isBackend γB (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx) (batchLockInv γA (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir0 γB) (Q0 γB))) b $$ HnB
       wp_apply (hSize b) $$ [$Hbpkg $HmSz] as %s1 -
-      wp_apply (hSIU γB (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx) (batchLockInv γA (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir0 γB))) b) $$ [$Hbpkg $HnB] as %s2 -
+      wp_apply (hSIU γB (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx) (batchLockInv γA (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir0 γB) (Q0 γB))) b) $$ [$Hbpkg $HnB] as %s2 -
       (try wp_auto)
       wp_apply hI64 as %f1 -
       wp_apply hHB as %str1 -
@@ -1518,8 +1609,8 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
         · iframe Hos HoV
         ihave Hop1 := (backend.bOpen_one_pool γB).2 $$ [Hoh Hop Hos]
         · iframe Hoh Hop Hos
-        ihave #Hcr2 := backend.commitReq_true (GF := GF) γB (bootP (storage.openLimit cfg)) (batchLockInv γA (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir0 γB))) b
-        wp_apply (hClose γB (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx) (batchLockInv γA (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir0 γB))) b iprop(True) iprop(True) (md0.at ik).tagOf) $$ [Hop1] as %ec2 -
+        ihave #Hcr2 := backend.commitReq_true (GF := GF) γB (bootP (storage.openLimit cfg)) (batchLockInv γA (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir0 γB) (Q0 γB))) b
+        wp_apply (hClose γB (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx) (batchLockInv γA (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir0 γB) (Q0 γB))) b iprop(True) iprop(True) (md0.at ik).tagOf) $$ [Hop1] as %ec2 -
         · iframe HnB HnSC Hop1 Hcr2
         (try wp_auto)
         iapply HΦ
@@ -1541,7 +1632,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
     · -- the recovery at `p`: the revival's backend
       subst Hbe'
       iunfold recSnapNewM at HrN
-      icases HrN with ⟨HrN, #HbmN⟩
+      icases HrN with ⟨HrN, #HbmN, -⟩
       iunfold backend.newPostKM at HrN
       icases HrN with ⟨#HnB2, #HnSC2, ⟨Ho2, -⟩, -, -, -, HnRd2, -, -, -, -⟩
       icases (backend.bOpen_one_pool γB2).1 $$ Ho2 with ⟨Hoh2, Hop2, Hos2⟩
@@ -1731,11 +1822,11 @@ theorem bootstrapBackend.wp_proof
     (hClose : backend.backend.Close.spec (GF := GF) (hG := hG))
     (hSBD : syncBackendDir.spec (GF := GF) (hG := hG)) :
     bootstrapBackend.spec (GF := GF) (hG := hG) := by
-  intro _ _ cfg haveWAL rp N cl Lk Ir Fx mf D0 Qc0 Qo0 Qs0 xb hdd hcfg hN hdbo hEx
+  intro _ _ cfg haveWAL rp N cl Lk Ir Q Fx mf D0 Qc0 Qo0 Qs0 xb hdd hcfg hN hdbo hQm hEx
   rcases haveWAL with _ | _ <;> rcases rp with _ | ⟨a, id, cid, σ, Hs, qp, D, m0, Ds, ms, R'⟩
   · -- the first start (`haveWAL = false`)
     dsimp only
-    wp_start as ⟨#Hzlg, Hfg, #Hvoff, #Htp, ⟨%hpre, Hfx, HnewF, #HicL0, Hlaw⟩, HLB, HIr⟩
+    wp_start as ⟨#Hzlg, Hfg, #Hvoff, #Htp, ⟨%hpre, Hfx, HnewF, #HicL0, HQ, Hlaw⟩, HLB, HIr⟩
     wp_auto
     wp_apply wp_with_defer as %defer defer
     ipersist cfg
@@ -1769,11 +1860,12 @@ theorem bootstrapBackend.wp_proof
     icases ghostVar_halves γmt0 _ $$ Hmt0 with ⟨Hmt0a, Hmt0b⟩
     imod (dghostVar_alloc (GF := GF) false) with ⟨%γwr0, Hwr0⟩
     imod (token_alloc (GF := GF)) with ⟨%γpd0, Hpd0⟩
+    imod (dghostVar_alloc (GF := GF) (claimOfP (bootP (storage.openLimit cfg)) D0)) with ⟨%γck0, Hck0⟩
     imod consInv_alloc (GF := GF) γci greg gdn (W64 0, W64 0) γmt0 γmt0 γmt0 ⊤ (Lk := Lk) $$ Hidx Hreg0 Hdn0 HLB
       with ⟨%γ0, %Hγ0, #Hinv, Hst, HmtP, -, -, Hbtok⟩
     obtain ⟨hγci, hγm0, -, hγreg, hγdn⟩ := Hγ0
     -- (keepfix (c)) a fresh backend: no raft-term key (`consInv_alloc`'s default `rk0 := none`)
-    let π0 : ApplyPhys := ⟨γmt0, γwr0, γpd0, (W64 0, W64 0), γmt0, γmt0, γmt0, none⟩
+    let π0 : ApplyPhys := ⟨γmt0, γwr0, γpd0, (W64 0, W64 0), γmt0, γmt0, γmt0, none, γck0⟩
     imod hWA with ⟨%gx, HwReg, HlateW⟩
     have hlim0 := hcfg.2.1
     have hlim1 := hcfg.2.2.1
@@ -1785,7 +1877,7 @@ theorem bootstrapBackend.wp_proof
     ihave #Hpr0 : iprop(⌜π0.m0.1 = W64 0⌝ ∨ □ srvCIPair (GF := GF) cl π0.m0.1 π0.m0.2) $$ []
     · ileft; ipureintro; rfl
     ihave Hcreate := snap_create (Rw := TRow.triv) cl γ0 π0 (bootP (storage.openLimit cfg)) D0
-      (mvcc.api.mvccW gx) hm0 hr0 hciK (Lk := Lk) (Ir := Ir) $$ HmS Hpr0 Hinv Hpd0 Hmt0a HlateW HIr
+      (mvcc.api.mvccW gx) hm0 hr0 hciK (Lk := Lk) (Ir := Ir) (Q := Q) $$ HmS Hpr0 Hinv Hpd0 Hmt0a Hck0 HlateW HIr HQ
     ihave #HisCI0 : isCI cil γ0.ci (srvCIP cl γ0.reg γ0.dn) $$ []
     · rw [hγci, hγreg, hγdn]; iexact HisCI
     ihave Hrt0 : ciRaftTerm (GF := GF) γ0.ci (W64 0) $$ [Hrt]
@@ -1795,14 +1887,15 @@ theorem bootstrapBackend.wp_proof
     ihave #Hschpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema $$ []
     · iPkgInit
     ihave #Hhooks := hooksOk_server_fut (Rw := TRow.triv) hOn hSave hPut hUR hID hName hSafe cl γ0 π0 cil
-      (bootP (storage.openLimit cfg)) (fun _ => mvcc.api.mvccW gx) bh cfg.Logger' hciK hhP (Lk := Lk) (Ir := Ir)
+      (bootP (storage.openLimit cfg)) (fun _ => mvcc.api.mvccW gx) bh cfg.Logger' hciK hhP (Lk := Lk) (Ir := Ir) (Q := Q)
+      (hQ := hQm)
       $$ [$Hspkg $Hbpkg $Hschpkg $Hcipkg $Hbh $HisCI0 $Htp $Hinv]
     -- `storage.OpenBackend(cfg, beHooks)`: (hNS H7, N4) the file input's data `D0`, in the mode `mf`
     wp_apply (hOB cfg (storage.hooksIface bh) (bootP (storage.openLimit cfg)) D0
         (fun _ => mvcc.api.mvccW gx)
         (fun γB => batchLockInv (γ0.withPh (futPhys π0 γB))
-          (metaTMR cl (futPhys π0 γB) γB (bootP (storage.openLimit cfg)) (Ir γB)))
-        (snapOpenK cl γ0 π0 (bootP (storage.openLimit cfg)) Ir) mf Qc0 Qo0) $$ [Hfx HnewF Hcreate Hfg]
+          (metaTMR cl (futPhys π0 γB) γB (bootP (storage.openLimit cfg)) (Ir γB) (Q γB)))
+        (snapOpenK cl γ0 π0 (bootP (storage.openLimit cfg)) D0 Ir Q) mf Qc0 Qo0) $$ [Hfx HnewF Hcreate Hfg]
       as %b %γB %io ⟨Hnew, #HhkAt, #Hbfile, Hpath⟩
     · isplitl [Hfx HnewF]
       · iapply HnewF $$ Hfx
@@ -1811,12 +1904,12 @@ theorem bootstrapBackend.wp_proof
       isplitr
       · ipureintro; exact ⟨hdbo, hcfg.1, hWf, rfl, hdd⟩
       iapply (bootIcLaw_fresh cl (bootP (storage.openLimit cfg)) mf D0 γ0 π0 gx Ir
-        (snapOpenK cl γ0 π0 (bootP (storage.openLimit cfg)) Ir)) $$ HicL0 Hcreate
+        (snapOpenK cl γ0 π0 (bootP (storage.openLimit cfg)) D0 Ir Q) Q) $$ HicL0 Hcreate
     (try wp_auto)
     iunfold backend.newPostKM at Hnew
-    icases Hnew with ⟨#HnB, #HnSC, HnK, HnV, HnH, HnRB, HnRd, HnDl, HnFk, HnSr, HnTok⟩
+    icases Hnew with ⟨#HnB, #HnSC, HnK, HnV, HnH, HnRB, HnRd, HnDl, HnFk, HnSr, HnTok, HnOk⟩
     iunfold snapOpenK at HnK
-    icases HnK with ⟨HnCls, HmetaN, %jf, %γcf, Htcf, #Hidxf⟩
+    icases HnK with ⟨HnCls, HnCk, HmetaN, %jf, %γcf, Htcf, #Hidxf⟩
     -- (fsdir, 2026-12-09, the fork's ffcd2bf) `if !beExist { syncBackendDir(cfg) }`: the backend's directory synced
     -- over the open's output; no error, so `err` stays `nil` (`!beE` named `nb`, so that `wp_join`'s
     -- `wp_if_destruct` splits on it). (#92 item 8, 2026-12-10) The caller's sync law (`bootSyncLaw`) exports the
@@ -1826,7 +1919,7 @@ theorem bootstrapBackend.wp_proof
     wp_join iprop("Hpath" ∷ storage.openOutM (config.backendPathOf cfg.DataDir') γB (bootP (storage.openLimit cfg))
         (fun _ => mvcc.api.mvccW gx)
         (fun γB => batchLockInv (γ0.withPh (futPhys π0 γB))
-          (metaTMR cl (futPhys π0 γB) γB (bootP (storage.openLimit cfg)) (Ir γB)))
+          (metaTMR cl (futPhys π0 γB) γB (bootP (storage.openLimit cfg)) (Ir γB) (Q γB)))
         cfg.UnsafeNoFsync' (bootQoS beE Qo0 Qs0) io mf ∗ "err" ∷ err_ptr ↦ GoInterface.nil)
       with [Hpath Hlaw err] as ⟨Hpath, err⟩
     · -- `beExist`: no sync, the open's frame
@@ -1948,12 +2041,12 @@ theorem bootstrapBackend.wp_proof
       ihave Hpath := openOutM_congr rfl rfl rfl rfl (γ := γB) (P := bootP (storage.openLimit cfg))
         (W := fun _ => mvcc.api.mvccW gx)
         (Pk := fun γB => batchLockInv (γ0.withPh (futPhys π0 γB))
-          (metaTMR cl (futPhys π0 γB) γB (bootP (storage.openLimit cfg)) (Ir γB)))
+          (metaTMR cl (futPhys π0 γB) γB (bootP (storage.openLimit cfg)) (Ir γB) (Q γB)))
         (γ' := (bootKB γB b gx (storage.openLimit cfg)).γB)
         (P' := (bootKB γB b gx (storage.openLimit cfg)).P)
         (W' := fun _ => mvcc.api.mvccW (bootKB γB b gx (storage.openLimit cfg)).gx)
         (Pk' := fun γB' => batchLockInv (γ0.withPh π')
-          (metaTMR cl (γ0.withPh π').ph γB' (bootKB γB b gx (storage.openLimit cfg)).P (Ir γB'))) $$ Hpath
+          (metaTMR cl (γ0.withPh π').ph γB' (bootKB γB b gx (storage.openLimit cfg)).P (Ir γB') (Q γB'))) $$ Hpath
       isplitl [Hst Happ Hown Hrt HwReg Hpath]
       · iunfold bootBackendRows
         iframe Hst Happ Hown Hrt HwReg Hpath HisCI0 HbtEnd HhkAt Hbfile
@@ -1981,14 +2074,19 @@ theorem bootstrapBackend.wp_proof
         ipureintro
         exact ⟨rfl, hbr', hciK', hhP', hWf', rfl, hlpP', halP', hauP', hauuP', haurP', hmbP', hmrP',
           hclP'⟩
-      isplitl [HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok HwbL HoAB]
+      isplitl [HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok HnOk HwbL HoAB HnCk]
       · iunfold bootBackendNewM
+        isplitr [HnCk]
+        rotate_left
+        · rw [bootKB_P_eq]
+          iExactEq HnCk
+          rfl
         iunfold backend.newPostKM
         -- `rw`, not `simp only`: `bootKB_P_eq` is `rfl`, so `simp` would rewrite without a proof and
         -- leave the kernel a definitional check under `[∗list] _ ∈ List.replicate rdSlotsN ()`, which it
         -- did by unfolding the `2 ^ 30`-element list (2026-11-24: a timeout, then 175 GB at no bound)
         rw [bootKB_P_eq]
-        iframe HnB HnSC HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok
+        iframe HnB HnSC HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok HnOk
         iunfold bootLeft
         iframe HwbL HoAB
       iunfold backend.wbTok
@@ -1996,9 +2094,9 @@ theorem bootstrapBackend.wp_proof
 
     · -- (hNS H7, N4) the file input held data: `Validate` as on a restart
       -- `beExist`: `be.Size()`, `be.SizeInUse()`, the log line (no effect)
-      ihave #HmSz := backend.metricsInv_of_isBackend γB (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx) (batchLockInv (γ0.withPh π') (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir γB))) b $$ HnB
+      ihave #HmSz := backend.metricsInv_of_isBackend γB (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx) (batchLockInv (γ0.withPh π') (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir γB) (Q γB))) b $$ HnB
       wp_apply (hSize b) $$ [$Hbpkg $HmSz] as %s1 -
-      wp_apply (hSIU γB (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx) (batchLockInv (γ0.withPh π') (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir γB))) b) $$ [$Hbpkg $HnB] as %s2 -
+      wp_apply (hSIU γB (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx) (batchLockInv (γ0.withPh π') (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir γB) (Q γB))) b) $$ [$Hbpkg $HnB] as %s2 -
       (try wp_auto)
       wp_apply hI64 as %f1 -
       wp_apply hHB as %str1 -
@@ -2055,8 +2153,8 @@ theorem bootstrapBackend.wp_proof
         · iframe Hos HoM
         ihave Hop1 := (backend.bOpen_one_pool γB).2 $$ [Hoh Hop Hos]
         · iframe Hoh Hop Hos
-        ihave #Hcr2 := backend.commitReq_true (GF := GF) γB (bootP (storage.openLimit cfg)) (batchLockInv (γ0.withPh π') (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir γB))) b
-        wp_apply (hClose γB (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx) (batchLockInv (γ0.withPh π') (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir γB))) b iprop(True) iprop(True) (mf.at io).tagOf) $$ [Hop1] as %ec2 -
+        ihave #Hcr2 := backend.commitReq_true (GF := GF) γB (bootP (storage.openLimit cfg)) (batchLockInv (γ0.withPh π') (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir γB) (Q γB))) b
+        wp_apply (hClose γB (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx) (batchLockInv (γ0.withPh π') (metaTMR cl π' γB (bootP (storage.openLimit cfg)) (Ir γB) (Q γB))) b iprop(True) iprop(True) (mf.at io).tagOf) $$ [Hop1] as %ec2 -
         · iframe HnB HnSC Hop1 Hcr2
         (try wp_auto)
         iapply HΦ
@@ -2092,12 +2190,12 @@ theorem bootstrapBackend.wp_proof
         ihave Hpath := openOutM_congr rfl rfl rfl rfl (γ := γB) (P := bootP (storage.openLimit cfg))
           (W := fun _ => mvcc.api.mvccW gx)
           (Pk := fun γB => batchLockInv (γ0.withPh (futPhys π0 γB))
-            (metaTMR cl (futPhys π0 γB) γB (bootP (storage.openLimit cfg)) (Ir γB)))
+            (metaTMR cl (futPhys π0 γB) γB (bootP (storage.openLimit cfg)) (Ir γB) (Q γB)))
           (γ' := (bootKB γB b gx (storage.openLimit cfg)).γB)
           (P' := (bootKB γB b gx (storage.openLimit cfg)).P)
           (W' := fun _ => mvcc.api.mvccW (bootKB γB b gx (storage.openLimit cfg)).gx)
           (Pk' := fun γB' => batchLockInv (γ0.withPh π')
-            (metaTMR cl (γ0.withPh π').ph γB' (bootKB γB b gx (storage.openLimit cfg)).P (Ir γB'))) $$ Hpath
+            (metaTMR cl (γ0.withPh π').ph γB' (bootKB γB b gx (storage.openLimit cfg)).P (Ir γB') (Q γB'))) $$ Hpath
         isplitl [Hst Happ Hown Hrt HwReg Hpath]
         · iunfold bootBackendRows
           iframe Hst Happ Hown Hrt HwReg Hpath HisCI0 HbtEnd HhkAt Hbfile
@@ -2125,14 +2223,19 @@ theorem bootstrapBackend.wp_proof
           ipureintro
           exact ⟨rfl, hbr', hciK', hhP', hWf', rfl, hlpP', halP', hauP', hauuP', haurP', hmbP', hmrP',
             hclP'⟩
-        isplitl [HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok HwbL HoAB]
+        isplitl [HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok HnOk HwbL HoAB HnCk]
         · iunfold bootBackendNewM
+          isplitr [HnCk]
+          rotate_left
+          · rw [bootKB_P_eq]
+            iExactEq HnCk
+            rfl
           iunfold backend.newPostKM
           -- `rw`, not `simp only`: `bootKB_P_eq` is `rfl`, so `simp` would rewrite without a proof and
           -- leave the kernel a definitional check under `[∗list] _ ∈ List.replicate rdSlotsN ()`, which it
           -- did by unfolding the `2 ^ 30`-element list (2026-11-24: a timeout, then 175 GB at no bound)
           rw [bootKB_P_eq]
-          iframe HnB HnSC HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok
+          iframe HnB HnSC HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok HnOk
           iunfold bootLeft
           iframe HwbL HoAB
         iunfold backend.wbTok
@@ -2147,13 +2250,13 @@ theorem bootstrapBackend.wp_proof
     iexfalso; iexact Hf
   · -- the restart (`haveWAL = true`): `bootstrapBackend.wp_proofRestartAt`'s instance at the files not torn (S6)
     dsimp only
-    iintro %Φ ⟨#Hpkg, #Hzlg, Hfg, #Hvoff, #Htp, ⟨%hprem, Hfile, #Hpr0, Hfiles, Harea, HRS, #HRSp⟩, HLB, HIr⟩ HΦ
+    iintro %Φ ⟨#Hpkg, #Hzlg, Hfg, #Hvoff, #Htp, ⟨%hprem, Hfile, #Hpr0, Hfiles, Harea, HRS, #HRSp, HQ⟩, HLB, HIr⟩ HΦ
     wp_apply (bootstrapBackend.wp_proofRestartAt true walFilesR (fun _ => iprop(True)) (fun _ => iprop(False))
         hBP hExF hNCI hNBH hOB hSB hBT hCMB hCIg hInfo hU64 hOn hSave hPut hUR hID hName hSafe hWA hMS hExH hRS
         hSize hSIU hHB hI64 hStr hVal hErr hZE hClose hSBD
-        cfg N cl a id cid σ Hs qp D m0 Ds ms R' iprop(True) Lk Ir hdd hcfg hN hdbo (fun h => nomatch h))
-      $$ [Hfg Hfile Hfiles Harea HRS HLB HIr] as %bkl %err Hr
-    · iframe Hfg Hfile Hfiles Harea HRS HLB HIr; try iframe #
+        cfg N cl a id cid σ Hs qp D m0 Ds ms R' iprop(True) Lk Ir Q hdd hcfg hN hdbo (fun h => nomatch h) hQm)
+      $$ [Hfg Hfile Hfiles Harea HRS HLB HIr HQ] as %bkl %err Hr
+    · iframe Hfg Hfile Hfiles Harea HRS HLB HIr HQ; try iframe #
       isplitr
       · ipureintro; exact hprem
       isplitr

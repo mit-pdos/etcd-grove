@@ -42,6 +42,8 @@ theorem EtcdServer.RoleList.wp_proof : EtcdServer.RoleList.spec (GF := GF) (hG :
   ipersist LeaseRevoke
   ipersist Alarm
   ipersist LeaseCheckpoint
+  ipersist LeaseRevokeClaim
+  ipersist LeasePrimary
   ipersist AuthEnable
   ipersist AuthDisable
   ipersist AuthStatus
@@ -74,14 +76,14 @@ theorem EtcdServer.RoleList.wp_proof : EtcdServer.RoleList.spec (GF := GF) (hG :
       isplitr
       · have h0 : (W64 0 : w64) = 0 := by decide
         rw [h0]; iexact ID
-      repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp [Hrn]))
+      repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; simp [Hrn])) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
       iexists _; iframe #; try (ipureintro; simp [Hrn])
     -- every `unknownFields` (F1's fix): the request's own, then each field's
     iunfold apply.irrUfNoHdrIs
     simp only [irrRoleList, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
     isplitr
     · iexact Hpu0
-    repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp [Hrn]))
+    repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; simp [Hrn])) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
     iexists _; iframe #; try (ipureintro; simp [Hrn])
   iunfold authRaftOk at Hraft
   ispecialize Hraft $$ %«$a1_ptr»

@@ -64,6 +64,9 @@ theorem foreign.wp_proof
   ihave #Hout : metadata.outMD ci (akOut who) $$ []
   · unfold akOut; iexact Hout0
   (try wp_auto)
+  -- (#90, ledger 2026-12-08) the off revocation's update, vacuous: auth is on
+  ihave #Hvac : iprop(□ (⌜E.authOn = false⌝ → kvAu1 (ρ).kv (kvOpStep (.leaseRevoke id)) Qr)) $$ []
+  · iintro !> %h; rw [hon] at h; cases h
   wp_apply (wp_Revoke lp conn [addr] (etcdLeaseRevokeSpecOn (srvTLSId s) E ρ) _
       ci (akOut who) cd id) $$ [$Hlt] as %r %err ⟨Hlt, Hr⟩
   · iframe #

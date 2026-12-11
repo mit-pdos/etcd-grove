@@ -52,12 +52,14 @@ theorem kvEntry_growsOkOnNR [GooseExts] (c₀ : w64) (ch : apply.Chain) (lt : Le
         · exact growsOk_refl _
         · split
           · rcases hm ht hd rq hdec with h | hc
-            · rcases h with ((hp | hg | hr) | ⟨ha, -⟩)
+            · rcases h with ((hp | hg | hr | hpr) | ⟨ha, -⟩)
               · rcases hp with hp | ⟨hr, -⟩
                 · exact chainLog_growsOk rq lt log hp.1 hl ch
                 · exact absurd hr hlm
               · exact chainLog_growsOk_lease rq lt log (Or.inl hg.2.1) ch
               · exact chainLog_growsOk_lease rq lt log (Or.inr hr.2.1) ch
+              · rw [chainLog_nonwrite rq lt log (primaryPropOk_nonwrite rq hpr) ch]
+                exact growsOk_refl _
               · rw [chainLog_nonwrite rq lt log (adminKindOk_kind rq ha).1 ch]
                 exact growsOk_refl _
             · rw [chainLog_nonwrite rq lt log (by rw [hc.1.1]; simp [writeKind]) ch]
@@ -134,6 +136,11 @@ theorem restartNames_crevOf {ρ ρ' : ReqNames} (h : restartNames ρ ρ') (A : L
     crevOf ρ'.rd.kv A = crevOf ρ.rd.kv A := by
   obtain ⟨-, h2, h3, -⟩ := h.2.1
   unfold crevOf; rw [h2, h3]
+
+/-- (claim tie step 4, A3) The restarted names' claim of a log is the stopped one's. -/
+theorem restartNames_kvClaim {ρ ρ' : ReqNames} (h : restartNames ρ ρ') (A : List EntryModel) :
+    kvClaim ρ'.rd.kv A = kvClaim ρ.rd.kv A := by
+  unfold kvClaim; rw [h.2.1.2.1]
 
 /-- The leased rest image reads only the KV names' start values (`c0`, `ch0`): the restarted names'
 is the stopped one's. -/
@@ -271,7 +278,8 @@ theorem dbImageOn_kv_congr {γ : ServerRaftNames} {γk γk' : KVNames} {i : w64}
   obtain ⟨hi, ⟨hci, ht, hrest, hau⟩, hre⟩ := h
   have hl : kvLeases γk (γ.pre ++ A) = kvLeases γk' (γ.pre ++ A) := by
     simp only [kvLeases, kvFold, h0, h1, h2]
-  exact ⟨hi, ⟨hci, ht, by rw [← hl, ← h0]; exact hrest, by rw [← ha]; exact hau⟩, hre⟩
+  exact ⟨hi, ⟨hci, ht, by rw [← hl, ← h0]; exact hrest, by rw [← ha]; exact hau⟩,
+    ⟨hre.1, by rw [hre.2]; simp only [kvClaim, h0]⟩⟩
 
 /-- (no-mode N3 m5a) **An image at the start's auth state** (`imageRestAt`'s body) from the one image's
 (`imageRestAtOn`), when the committed log's auth state is the start's (at `au = false`, `kvAuth_st0_of_lb`). -/
@@ -294,7 +302,7 @@ theorem appliedPubM_restart (E : apply.AEnv GF) (γr : ReadNames) (A : List Entr
   isplitr
   · ipureintro; rw [hai, hi]; word
   unfold kvAuth kvFold at hst
-  rw [hst]; iexact Hp
+  rw [← kvRaftOfOn_claimMaskFrom_fst _ _ (W64 0) A _ _ rfl, hst]; iexact Hp
 
 /-- (no-mode N3 m5a) **The committed log's compaction revision is the cluster's permit**, over the one `kvInv`
 (`crevOf_permit`'s proof, with `kv_entry_claim_on` and `kv_revLbZ_of_rlogLb_on`). -/
@@ -550,14 +558,14 @@ theorem srvRest_restart (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMod
           authBoot).insert go!"authUsers" ∅).insert go!"authRoles" ∅).insert go!"alarm" ∅)) ∗
       membership.clusterMem cl (restModel c0 boot A).mem ∗ H ∗
       apply.ltHalf E (appliedTable γr A).ids ∗ srvGrantIf E ∗ srvReqsIf E (appliedTable γr A) ∗
-      (∃ U : List w64, apply.everOwn E U ∗ ⌜srvEverOk E A U⌝) ⊢ srvRest E γr A := by
+      (∃ U : List w64, apply.everOwn E U ∗ ⌜srvEverOk E A U⌝) ⊢ srvRestB E γr A := by
   obtain ⟨f, hf, hb⟩ := HbkR
   have hT : srvIds E (appliedTable γr A).ids = (appliedTable γr A).ids := by
     unfold srvIds; cases h : E.lg
     · simp only [Bool.false_eq_true, ↓reduceIte]; exact (hng h).symm
     · rfl
   iintro ⟨Hrb, Hmem, HH, HL, #HG, #HQ, ⟨%U, HU, %HU⟩⟩
-  iapply srvRest_close
+  iapply srvRestB_close
   iexists f
   rw [hT]
   isplitr
@@ -588,7 +596,7 @@ theorem srvRest_restart (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMod
 
 open backend in
 open backend in
-/-- (m5a) **`srvRest_restart` at the merged model's table** (`srvRestM`, any auth mode): the image's rest
+/-- (m5a) **`srvRest_restart` at the merged model's table** (`srvRestMB`, any auth mode; the claim half apart): the image's rest
 buckets but the auth ones (`bkRestAtNAL`), at `appliedTableM`. (Restart S6 B2, the post's `srvRest`) **The apply thread's rest buckets at a restart**: at the
 image's committed log `A` (`srvRest`'s), from the tracked buckets after the constructors
 (`restartBk_eq`), the cluster's members at the image's, the objects' backend parts `H`, and, in a
@@ -606,14 +614,14 @@ theorem srvRestM_restart (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMo
           authBoot).insert go!"authUsers" ∅).insert go!"authRoles" ∅).insert go!"alarm" ∅)) ∗
       membership.clusterMem cl (restModel c0 boot A).mem ∗ H ∗
       apply.ltHalf E (appliedTableM γr A).ids ∗ srvGrantIf E ∗ srvReqsIf E (appliedTableM γr A) ∗
-      (∃ U : List w64, apply.everOwn E U ∗ ⌜srvEverOk E A U⌝) ⊢ srvRestM E γr A := by
+      (∃ U : List w64, apply.everOwn E U ∗ ⌜srvEverOk E A U⌝) ⊢ srvRestMB E γr A := by
   obtain ⟨f, hf, hb⟩ := HbkR
   have hT : srvIds E (appliedTableM γr A).ids = (appliedTableM γr A).ids := by
     unfold srvIds; cases h : E.lg
     · simp only [Bool.false_eq_true, ↓reduceIte]; exact (hng h).symm
     · rfl
   iintro ⟨Hrb, Hmem, HH, HL, #HG, #HQ, ⟨%U, HU, %HU⟩⟩
-  iapply srvRestM_close
+  iapply srvRestMB_close
   iexists f
   rw [hT]
   isplitr

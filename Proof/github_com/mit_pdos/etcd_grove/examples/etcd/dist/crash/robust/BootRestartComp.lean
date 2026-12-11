@@ -506,7 +506,7 @@ theorem bootRestartS.kept_holds
   subst hoid
   haveI := hXt
   haveI : ReceiptBoundLe GF (2 ^ 60) := ⟨Hrb⟩
-  have hnf : cfg.UnsafeNoFsync' = false := Hcok.2.2.2.2.2.2
+  have hnf : cfg.UnsafeNoFsync' = false := Hcok.2.2.2.2.2.2.1
   have hc : 0 < σ.commit := Nat.lt_of_lt_of_le Hbl Hbc
   have hdir' : a.dir = cfg.DedicatedWALDir' := by rw [Hadir, Hwd]
   have hL := bootRestartG.lens_storeR (GF := GF) (hG := hG) hStep cfg a X hX γw γk γhw γnm γds (token γtw) o σ md c0 H m ho hdr
@@ -626,7 +626,7 @@ theorem bootRestartS.recover_holds
   subst hoid
   haveI := hXt
   haveI : ReceiptBoundLe GF (2 ^ 60) := ⟨Hrb⟩
-  have hnf : cfg.UnsafeNoFsync' = false := Hcok.2.2.2.2.2.2
+  have hnf : cfg.UnsafeNoFsync' = false := Hcok.2.2.2.2.2.2.1
   have hc : 0 < σ.commit := Nat.lt_of_lt_of_le Hbl Hbc
   have hdir' : a.dir = cfg.DedicatedWALDir' := by rw [Hadir, Hwd]
   have hL := bootRestartG.lens_storeR (GF := GF) (hG := hG) hStep cfg a X hX γw γk γhw γnm γds (token γtw) o σ md c0 H m ho hdr

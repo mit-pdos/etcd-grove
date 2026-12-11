@@ -234,9 +234,12 @@ theorem bootFirstG.haveBackend_hard
   iintro %Φ ⟨#Hpkg, #Hzlg, Hh⟩ HΦ
   iunfold bootFirstG.hardFh at Hh
   icases Hh with ⟨Hfg, #Hvoff, #Htp, %hprem, Hfile, #Hpr0, Hfiles, Harea, HRS, #HRSp, HLB, HIr⟩
-  wp_apply (hBB cfg N cl a id cid σ Hs qp D m0 Ds ms R' iprop(True) Lk Ir h1 h2 h3 h4 (fun h => nomatch h))
-    $$ [Hfg Hfile Hfiles Harea HRS HLB HIr] as %bkl %err Hr
-  · iframe Hfg Hfile Hfiles Harea HRS HLB HIr; try iframe #
+  ihave HQt : iprop(∀ γB : backend.BNames, (iprop(True) : IProp GF)) $$ []
+  · iintro %_; itrivial
+  wp_apply (hBB cfg N cl a id cid σ Hs qp D m0 Ds ms R' iprop(True) Lk Ir (fun _ _ => iprop(True)) h1 h2 h3 h4
+      (fun h => nomatch h) bootQMono_true)
+    $$ [Hfg Hfile Hfiles Harea HRS HLB HIr HQt] as %bkl %err Hr
+  · iframe Hfg Hfile Hfiles Harea HRS HLB HIr HQt; try iframe #
     isplitr
     · ipureintro; exact hprem
     isplitr
@@ -411,10 +414,12 @@ theorem bootFirstG.haveBackend_torn
   iintro %Φ ⟨#Hpkg, #Hzlg, Hh⟩ HΦ
   iunfold bootFirstG.tornFh at Hh
   icases Hh with ⟨Hfg, #Hvoff, #Htp, %hprem, Hfile, #Hpr0, Hfiles, Harea, HRS, #HRSp, #Hph, HRk, Hrev, HLB, HIr⟩
-  wp_apply (hBBT γd img Rm cfg N cl a id cid σ Hs qp D m0 Ds ms R' Rk Lk Ir h1 h2 h3 h4
-      (fun _ => ⟨hDne, hWd, hso⟩))
-    $$ [Hfg Hfile Hfiles Harea HRS HLB HIr HRk Hrev] as %bkl %err Hr
-  · iframe Hfg Hfile Hfiles Harea HRS HLB HIr HRk Hrev; try iframe #
+  ihave HQt : iprop(∀ γB : backend.BNames, (iprop(True) : IProp GF)) $$ []
+  · iintro %_; itrivial
+  wp_apply (hBBT γd img Rm cfg N cl a id cid σ Hs qp D m0 Ds ms R' Rk Lk Ir (fun _ _ => iprop(True)) h1 h2 h3 h4
+      (fun _ => ⟨hDne, hWd, hso⟩) bootQMono_true)
+    $$ [Hfg Hfile Hfiles Harea HRS HLB HIr HRk Hrev HQt] as %bkl %err Hr
+  · iframe Hfg Hfile Hfiles Harea HRS HLB HIr HRk Hrev HQt; try iframe #
     ipureintro; exact hprem
   iapply HΦ
   icases Hr with (%he | ⟨%he, Harea, Hfiles, -, %bk, %γA, %cil, %d, %Dn, Hbk, -, ⟨%co, Hsn⟩, -⟩ |
@@ -564,10 +569,12 @@ theorem bootFirstG.haveBackend_torn0
   · iunfold walFilesTornF
     iframe Hfiles Hno
     ipureintro; exact ⟨rfl, rfl⟩
+  ihave HQt : iprop(∀ γB : backend.BNames, (iprop(True) : IProp GF)) $$ []
+  · iintro %_; itrivial
   wp_apply (hBB cfg N cl a id cid walFresh [] qp D m0 ∅ (walFresh.base.index', W64 0) iprop(True) iprop(True)
-      Lk Ir h1 h2 h3 h4 (fun h => nomatch h))
-    $$ [Hfg Hfile Hfiles Harea HLB HIr] as %bkl %err Hr
-  · iframe Hfg Hfile Hfiles Harea HLB HIr; try iframe #
+      Lk Ir (fun _ _ => iprop(True)) h1 h2 h3 h4 (fun h => nomatch h) bootQMono_true)
+    $$ [Hfg Hfile Hfiles Harea HLB HIr HQt] as %bkl %err Hr
+  · iframe Hfg Hfile Hfiles Harea HLB HIr HQt; try iframe #
     isplitr
     · ipureintro
       exact ⟨hd, hn, hA, hC, hP, fun h => (walFresh_base_not_lt _ h).elim, hm, rfl,
