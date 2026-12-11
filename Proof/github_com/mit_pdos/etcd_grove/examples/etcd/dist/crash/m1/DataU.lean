@@ -821,14 +821,16 @@ def bkCloseU (bkl : Loc) (γB : BNames) : IProp GF :=
     backend.isBackend γB P W Pk be ∗ backend.isStopChansM γB P W Pk be t ∗ backend.bOpen γB 1)
 
 /-- **`backendU`** (`DataUI`) at `Finalize`'s stage `fin` (skeleton D3-3, lead 2026-12-11): the store's persistent part,
-code's half of the view at `moved` (the body's other half, at the backend file `i0` its name `db` names), the backend
+code's half of the view at `opened` (the body's other half, at the backend file `i0` its name `db` names; D3-6, the data
+lead's decision 2026-12-11: no step of `bootstrapBackend`'s triple has `notCrashed` after `backend.New` pins the commit
+invariant `moved` needs, so the body stays `opened`, which D6's crash covers; `opened → moved`, if M2 needs it, at `Start`), the backend
 file's one-shot shot at `i0`, the backend's `Close` pieces (`bkCloseU`), and half of `Finalize`'s stage at `fin`: unset
 with the open backend's rows (`bootstrapBackend`'s post, what `Finalize` takes), or set (`Finalize` moved its rows into
 `finU`, which `dataU.serverRows.law` consumes with this, returning `backendHoU`). -/
 def backendU (c : DataNU) (img : w64 → backend.Data → IProp GF) (p : BackendPU GF) (γd : GName) (bkl : Loc)
     (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (fin : Bool) : IProp GF :=
   iprop(∃ (g : DataGU) (J i0 : Ino) (γB : BNames) (be : Loc), ⌜gnAt g γd⌝ ∗ dataStoreInvU c img g γd ∗
-    dataView g.toG (.moved, J, i0) ∗ dghostVar g.γk DFrac.discard (some i0) ∗ bkCloseU bkl γB ∗
+    dataView g.toG (.opened, J, i0) ∗ dghostVar g.γk DFrac.discard (some i0) ∗ bkCloseU bkl γB ∗
     ghostVar g.γfin ((1 : Qp).half.half) (fin, some (bOpenNames γB)) ∗
     (if fin then iprop(emp) else backendRowsU p cfg Lk Ir g bkl i0 γB be false))
 
@@ -842,12 +844,12 @@ def bkHandleHoU (bkl : Loc) (γB : BNames) : IProp GF :=
 
 /-- **`backendHoU`** (`DataUI`; the data helper's D3 finding, lead 2026-12-11): the open backend's handover part, what
 `dataU.serverRows.law` returns for `ImgR.dataHandover` at `Start`: the store's persistent part, code's half of the view
-at `moved`, the backend file's one-shot shot, `Finalize`'s stage set, and the record and the backend's handles
+at `opened` (D3-6), the backend file's one-shot shot, `Finalize`'s stage set, and the record and the backend's handles
 (`bkHandleHoU`, the open token gone to the server). -/
 def backendHoU (c : DataNU) (img : w64 → backend.Data → IProp GF) (γd : GName) (bkl : Loc)
     (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : IProp GF :=
   iprop(∃ (g : DataGU) (J i0 : Ino) (γB : BNames), ⌜gnAt g γd⌝ ∗ dataStoreInvU c img g γd ∗
-    dataView g.toG (.moved, J, i0) ∗ dghostVar g.γk DFrac.discard (some i0) ∗
+    dataView g.toG (.opened, J, i0) ∗ dghostVar g.γk DFrac.discard (some i0) ∗
     ghostVar g.γfin (1 : Qp).half (true, some (bOpenNames γB)) ∗
     bkHandleHoU bkl γB)
 
