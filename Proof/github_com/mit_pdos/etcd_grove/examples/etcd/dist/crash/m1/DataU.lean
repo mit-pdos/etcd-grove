@@ -25,6 +25,8 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataURest
 public import Spec.os.Remove
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootFinalizeR
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootBackend
 
 @[expose] public section
 
@@ -520,38 +522,67 @@ structure BackendPU (GF : BundledGFunctors) where
   cl : Cluster
   N : Nat
 
-/-- **The open backend's rows** (`bootstrapBackend.spec`'s first-start success post, `bootstrapBackend.lean:151`, at
-the generation's crash mode `mfU g`): the record `bk`, the backend's rows `bootBackendRows` with the open's output
-`openOutM` in the path row (the commit invariant `cmtInvKc` at `KBu`), the constructor's post at the crash tag `some i0`
-(`bootBackendNewM`), the data's facts, `Finalize`'s write-back token. -/
+/-- **`bootLeft N` without the open token** (`BootBackend.lean`'s `bootLeft`: the write-back tokens `bootstrap` leaves
+the server): the open token `bOpen γ 1` is kept apart by `backendU` (`bkCloseU`), for the error arms' `Close`
+(`bootstrap.go:113, :120, :127`; `bootstrappedBackend.Close`, `:180-182`). -/
+def bootLeftW (N : Nat) (γ : backend.BNames) : IProp GF := iprop(ownToks γ.wb (N + 7))
+
+/-- **The open backend's rows at the backend names `γB`, the open token apart** (`bootstrapBackend.spec`'s first-start
+success post, `bootstrapBackend.lean:151`, at the generation's crash mode `mfU g`): the record `bk` (read-only), the
+backend's rows `bootBackendRows` with the open's output `openOutM` in the path row (the commit invariant `cmtInvKc` at
+`KBu`), the data's facts, and the constructor's post at the crash tag at `Finalize`'s stage `fin`:
+* `false`, before `Finalize`: the constructor's post over the open's data `D` (`newPostKM` at `bootLeftW`) and
+  `Finalize`'s write-back token;
+* `true`, after it (`bootstrappedCluster.Finalize.spec`'s post, `bootstrap.go:584-599`): the membership buckets
+  created (`bootGo.withMemBkts D`, `MustCreateBackendBuckets`, `schema/membership.go:171-178`), the tracked buckets
+  idle (`bootNewPostIn`), the members buckets' claim tokens, and the backend `be` the cluster is tied to
+  (`SetBackend`, `:588`). -/
 def backendRowsU (p : BackendPU GF) (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (g : DataGU) (bkl : Loc)
-    (i0 : Ino) : IProp GF :=
+    (i0 : Ino) (γB : BNames) (be : Loc) (fin : Bool) : IProp GF :=
   iprop(∃ (bk : bootstrappedBackend) (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (D : backend.Data)
       (Qo0 Qs0 : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF),
-    bkl ↦ bk ∗ ⌜bk.snapshot' = null ∧ bootBackendData γA d D⌝ ∗
+    bkl ↦□ bk ∗ ⌜d.γB = γB ∧ d.be = be ∧ bk.snapshot' = null ∧ bootBackendData γA d D⌝ ∗
     bootBackendRows p.cfg bk γA cil d p.cl (Lk := Lk)
       (Hp := storage.openOutM (config.backendPathOf p.cfg.DataDir') d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
         (fun γB => batchLockInv γA (metaTMR p.cl γA.ph γB d.P (Ir γB))) p.cfg.UnsafeNoFsync'
         (bootQoS bk.beExist' Qo0 Qs0) i0 (mfU g)) ∗
-    bootBackendNewM p.cl p.N γA d D ((mfU (GF := GF) g).at i0).tagOf (Ir := Ir) ∗ backend.wbTok d.γB)
+    (if fin then
+      iprop(bootNewPostIn d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
+        (fun γB => batchLockInv γA (metaTMR p.cl γA.ph γB d.P (Ir γB))) (bootLeftW p.N) d.be
+        (bootGo.withMemBkts D) ((mfU (GF := GF) g).at i0).tagOf ∗
+        backend.rbClaimToks d.γB d.P membership.memberBkts)
+     else
+      iprop(backend.newPostKM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
+        (fun γB => batchLockInv γA (metaTMR p.cl γA.ph γB d.P (Ir γB))) (bootLeftW p.N) d.be D
+        ((mfU (GF := GF) g).at i0).tagOf ∗ backend.wbTok d.γB)))
+
+/-- **The open backend's `Close` pieces** (`bootstrappedBackend.Close.spec`'s pre, `bootstrap.go:180-182`): the record
+read-only, its backend `be`, the backend's persistent handles at the mode tag, and the whole open token. Kept by
+`backendU` at both of `Finalize`'s stages (`Close` runs on `bootstrap`'s error arms and `NewServer`'s). -/
+def bkCloseU (bkl : Loc) (γB : BNames) : IProp GF :=
+  iprop(∃ (bk : bootstrappedBackend) (P : BParams) (W Pk : IProp GF) (be : Loc) (t : Option Ino),
+    bkl ↦□ bk ∗
+    ⌜bk.be' = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #be⌝ ∗
+    backend.isBackend γB P W Pk be ∗ backend.isStopChansM γB P W Pk be t ∗ backend.bOpen γB 1)
 
 /-- **`backendU`** (`DataUI`): the store's persistent part, code's half of the view at `moved` (the body's other half,
-at the backend file `i0` its name `db` names), the backend file's one-shot shot at `i0`, and the half of `Finalize`'s
-stage: unset with the open backend's rows (`bootstrapBackend`'s post), or set (`Finalize` moved the rows into `finU`,
-which `dataU.serverRows.law` consumes; `backendU` itself is what the server keeps). -/
+at the backend file `i0` its name `db` names), the backend file's one-shot shot at `i0`, the backend's `Close` pieces
+(`bkCloseU`), and the half of `Finalize`'s stage: unset with the open backend's rows before `Finalize`
+(`bootstrapBackend`'s post), or set (`Finalize` moved its rows into `finU`, which `dataU.serverRows.law` consumes, or
+its error arm dropped them). -/
 def backendU (c : DataNU) (img : w64 → backend.Data → IProp GF) (p : BackendPU GF) (γd : GName) (bkl : Loc)
     (Lk : TLink GF) (Ir : backend.BNames → IProp GF) : IProp GF :=
-  iprop(∃ (g : DataGU) (J i0 : Ino), ⌜gnAt g γd⌝ ∗ dataStoreInvU c img g γd ∗ dataView g.toG (.moved, J, i0) ∗
-    dghostVar g.γk DFrac.discard (some i0) ∗
-    ((ghostVar g.γfin (1 : Qp).half false ∗ backendRowsU p Lk Ir g bkl i0) ∨ ghostVar g.γfin (1 : Qp).half true))
+  iprop(∃ (g : DataGU) (J i0 : Ino) (γB : BNames) (be : Loc), ⌜gnAt g γd⌝ ∗ dataStoreInvU c img g γd ∗
+    dataView g.toG (.moved, J, i0) ∗ dghostVar g.γk DFrac.discard (some i0) ∗ bkCloseU bkl γB ∗
+    ((ghostVar g.γfin (1 : Qp).half false ∗ backendRowsU p Lk Ir g bkl i0 γB be false) ∨
+      ghostVar g.γfin (1 : Qp).half true))
 
-/-- **`finU`** (the FIX helper's new `DataUI` field, "Finalize's tie to the backend"; to be checked against
-`dataU.Finalize.spec`'s text): the open backend's rows at the backend `be` the record names, which `Finalize`
-moves out of `backendU` and `dataU.serverRows.law` consumes. `Finalize`'s own change (its membership buckets, `HDr`)
-is to be added here once its spec's post is fixed. -/
+/-- **`finU`** (`DataUI`): what `Finalize` (`bootstrap.go:584-599`) leaves of the open backend at the real backend `be`:
+its rows after `Finalize` (`backendRowsU … true`: the membership buckets created, the cluster tied to `be`), which
+`dataU.serverRows.law` consumes. -/
 def finU (p : BackendPU GF) (γd : GName) (bkl : Loc) (be : Loc) (Lk : TLink GF) (Ir : backend.BNames → IProp GF) :
     IProp GF :=
-  iprop(∃ (g : DataGU) (i0 : Ino), ⌜gnAt g γd⌝ ∗ backendRowsU p Lk Ir g bkl i0)
+  iprop(∃ (g : DataGU) (i0 : Ino) (γB : BNames), ⌜gnAt g γd⌝ ∗ backendRowsU p Lk Ir g bkl i0 γB be true)
 
 end backend
 
