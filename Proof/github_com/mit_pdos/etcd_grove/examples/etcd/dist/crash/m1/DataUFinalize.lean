@@ -211,7 +211,9 @@ theorem dataU.finalize_pre (c : DataNU) (img : w64 → backend.Data → IProp GF
   iframe Hbk Hrows Hck Hrm Hhalf Hfin2 Hnew Htoks
 
 /-- **`Finalize`'s data-store part over the store's predicates** (`dataU.Finalize.spec` with `FDU`'s fields), at any
-`HeapGS`, over `bootstrappedCluster.Finalize.spec`'s first-start arm. -/
+`HeapGS`, over `bootstrappedCluster.Finalize.spec`'s first-start arm. (D3-16) It shoots `Finalize`'s one-shot
+(`preFinU` to `finShotU`) before the call, so every commit of `MustCreateBackendBuckets`'s buckets
+(`schema/membership.go:171-178`, the first write beyond the meta bucket, `bootstrap.go:126`) comes after the shot. -/
 theorem dataU.finalize_wp (c : DataNU) (img : w64 → backend.Data → IProp GF) (p : BackendPU GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hFin : bootstrappedCluster.Finalize.spec (GF := GF)) :
   ∀ (U : BootURLs) (c' s : Loc) (bc : bootstrappedCluster) (sto : bootstrappedStorage) (bw : bootstrappedWAL)
@@ -220,14 +222,20 @@ theorem dataU.finalize_wp (c : DataNU) (img : w64 → backend.Data → IProp GF)
   bootGo.initMapOk U cfg.InitialClusterToken' → bc.nodeID' = bootGo.id cfg U →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
       c' ↦ bc ∗ s ↦ sto ∗ sto.wal' ↦ bw ∗ clusterBuilt bc.cl' U cfg ∗ isDataStoreO c img γd ∗
-      backendU c img p γd bkl Lk Ir cfg false }}
+      backendU c img p γd bkl Lk Ir cfg false ∗ preFinU γd }}
     (App (App (Val (c' @!! go.GoType.PointerType bootstrappedCluster.ty @!! go!"Finalize")) (Val #cfg)) (Val #s))
-  {{ (err : GoInterface), RET #err; c' ↦ bc ∗ s ↦ sto ∗ sto.wal' ↦ bw ∗ isDataStoreO c img γd ∗
+  {{ (err : GoInterface), RET #err; c' ↦ bc ∗ s ↦ sto ∗ sto.wal' ↦ bw ∗ isDataStoreO c img γd ∗ finShotU γd ∗
       ((⌜err ≠ GoInterface.nil⌝ ∗ backendU c img p γd bkl Lk Ir cfg true) ∨
        ⌜err = GoInterface.nil⌝ ∗ backendU c img p γd bkl Lk Ir cfg true ∗
          ∃ be : Loc, bootClusterDone U cfg bc.cl' be ∗ finU p γd bkl be Lk Ir cfg) }} := by
   intro U c' s bc sto bw γd bkl Lk Ir hsb hhw hmok hinit hid
-  iintro %Φ ⟨#Hpkg, #Hzlg, Hc, Hs, Hw, Hcb, HO, HU⟩ HΦ
+  iintro %Φ ⟨#Hpkg, #Hzlg, Hc, Hs, Hw, Hcb, HO, HU, Hpf⟩ HΦ
+  -- (D3-16) shoot `Finalize`'s one-shot first
+  iunfold preFinU at Hpf
+  icases Hpf with ⟨%g0, %hg0, Hpf⟩
+  imod preFinG_shoot g0.γpf $$ Hpf with #Hshot
+  ihave #HS : finShotU γd $$ []
+  · iunfold finShotU; iexists g0; iframe Hshot; ipureintro; exact hg0
   ihave Hpre := dataU.finalize_pre c img p γd bkl Lk Ir cfg $$ [HO HU]
   · iframe HO HU
   imod Hpre with ⟨%g, %i0, %bk, %γA, %d, %D, %hf, #Hbk, Hnk, Hwb, HO, HbU, Hfu⟩
@@ -244,7 +252,7 @@ theorem dataU.finalize_wp (c : DataNU) (img : w64 → backend.Data → IProp GF)
   icases bootNewPostIn_bootLeft_split _ _ _ _ _ _ _ _ $$ Hnew with ⟨Hnew, Hopen⟩
   ihave HbU := HbU $$ Hopen
   iapply HΦ
-  iframe Hc Hs Hw HO
+  iframe Hc Hs Hw HO HS
   icases Herr with (%Herr | ⟨%Herr, Hdone⟩)
   · ileft
     iframe HbU

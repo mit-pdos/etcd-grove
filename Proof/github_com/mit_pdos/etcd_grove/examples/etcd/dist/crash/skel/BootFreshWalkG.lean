@@ -89,7 +89,8 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
     (hTD : dataU.touchData.spec D cfg) (hTM : dataU.touchMember.spec D cfg)
     (hFin : dataU.Finalize.spec D cfg)
     (hClose : dataU.backendClose.spec D) (hSnL : dataU.snapIs.law D cfg)
-    (hem : IF_removed.law K) (hdi : IF_discard.law K) (hop : IF_open.law K) (hcert : bootCert.law D)
+    (hem : IF_removed.law K) (hdi : IF_discard.law K) (hop : IF_open.law K) (hpi : IF_preImage.law K)
+    (hwn : walU.isNone.law W (D.M \ ↑memberUN)) (hcert : bootCert.law D)
     (hmk : IF_createMOk.law K) (hMW : (↑memberUN : CoPset) ⊆ W.M) (hMD : (↑memberUN : CoPset) ⊆ D.M) (hDcl : D.cl = γ.cl)
     -- `bootstrap.spec`'s premises
     (Hidr : bootGo.idRaftOk cfg U) (Hune : bootGo.urlsNe U)
@@ -104,7 +105,7 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗ bootCfgRO cfg U ∗ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
         srvTermPos γ.cl ∗ (∃ H : http.HttpNet GF, bootNetOk H cfg U) ∗ Lk.B ∗ (∀ γB : backend.BNames, Ir γB) ∗
-        W.walProbeU γw ∗ D.isDataStoreU γd ∗ memberInvU K RH (W.walHandedU γw) RU cl id γw γd γc γt γa ∗
+        W.walProbeU γw ∗ D.isDataStoreU γd ∗ memberInvU K RH (W.walHandedU γw) RU (D.preFinU γd) cl id γw γd γc γt γa ∗
         bootPreU γd γc d0 }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
@@ -122,6 +123,7 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
           snapAvailR γa 0) }} := by
   have hClus := bootstrapCluster.spec_fresh hC.hClus
   have hRaft := bootstrapRaft.spec_fresh hC.hRaft
+  haveI := D.preFinU_timeless γd
   wp_start as ⟨Htt, %Hpure, #Hzlg, #Hfg, %Hev, #Hro, Hrauth, #Htp, #Hnet, HLB, HIr, Hws, Hds, #Hmi, Hb⟩
   icases Hnet with ⟨%Hn, #Hnet⟩
   obtain ⟨Hcok, Hfresh, Hwb, Hdb⟩ := Hpure
@@ -262,7 +264,7 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
     · iframe Hseen; try iframe #
     obtain ⟨rfl, rfl⟩ := Hu
     wp_auto
-    wp_apply (removeBackendDurably_member (K := K) (RH := RH) (WH := W.walHandedU γw) (RU := RU) (cl := cl) (id := id)
+    wp_apply (removeBackendDurably_member (K := K) (RH := RH) (WH := W.walHandedU γw) (RU := RU) (FU := D.preFinU γd) (cl := cl) (id := id)
         (γw := γw) (γd := γd) (γc := γc) (γt := γt) (γa := γa) D cfg hRm hem hMD d0 ss) $$ [Hds Hsnap Hb]
       as %rerr ⟨%Hre, Hds, Hsnap, Hb⟩
     · iframe Hds Hsnap Hb; try iframe #
@@ -270,7 +272,7 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
     wp_auto
     wp_apply (hC.hWALDir cfg_ptr DFrac.discard cfg.DedicatedWALDir' Hwne) as #HWD3
     · iframe DedicatedWALDirF
-    wp_apply (walDiscard_member (K := K) (RH := RH) (WH := W.walHandedU γw) (RU := RU) (cl := cl) (id := id)
+    wp_apply (walDiscard_member (K := K) (RH := RH) (WH := W.walHandedU γw) (RU := RU) (FU := D.preFinU γd) (cl := cl) (id := id)
         (γw := γw) (γd := γd) (γc := γc) (γt := γt) (γa := γa) W cfg hDis hdi hMW d0.removed
         ⟨rfl, rfl⟩) $$ [Hseen Hb]
       as %derr Hd
@@ -343,12 +345,12 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
   · iapply (lc_split (n := 2) (m := 1)).2; iframe Hl3
     iapply (lc_split (n := 1) (m := 1)).2; iframe
   -- `bootstrapBackend(cfg, false)`
-  wp_apply (bootstrapBackend_member K RH (W.walHandedU γw) RU cl id γw γd γc γt γa D cfg hBB hop hcert hMD d1 Lk Ir ss)
-    $$ [Hds Hsnap Hb HLB HIr Hlc3] as %bkl %berr Hbb
+  wp_apply (bootstrapBackend_member K RH (W.walHandedU γw) RU (D.preFinU γd) cl id γw γd γc γt γa D W cfg hBB hop hpi hwn hcert hMD d1
+      Lk Ir ss) $$ [Hds Hsnap Hb Hws HLB HIr Hlc3] as %bkl %berr Hbb
   · rw [hDcl]
-    iframe Hds Hsnap Hb HLB HIr Hfg Htp Hlc3; try iframe #
+    iframe Hds Hsnap Hb Hws HLB HIr Hfg Htp Hlc3; try iframe #
     ipureintro; exact ⟨Hcok, Hev⟩
-  icases Hbb with (⟨%Hbe, Hds, Hsnap, Hbk, Hb⟩ | %Hne)
+  icases Hbb with (⟨%Hbe, Hds, Hsnap, Hbk, Hb, Hws⟩ | %Hne)
   rotate_left
   · -- the open's error (`Validate` at an existing backend, data D3): `bootstrap` returns it (`bootstrap.go:78-80`)
     obtain ⟨bi, rfl⟩ : ∃ bi, berr = GoInterface.ok bi := by
@@ -381,19 +383,19 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
   iunfold clusterBuilt at Hcb
   icases Hcb with ⟨%ms, %lgc, %rp, %dp, Hclg, #Hlgok, Hlid, Hcid, Hcbe, Hmu, Hver, Hmem0, Hrm,
     Hrmm, Hdg, Hdgv, Hml, Hvc⟩
-  wp_apply (bootstrapStorage.wp_freshU hC.hMeta hC.hID hC.hWALDir K RH RU cl id γw γd γc γt γa W cfg hCr hmk hMW
+  wp_apply (bootstrapStorage.wp_freshU hC.hMeta hC.hID hC.hWALDir K RH RU (D.preFinU γd) cl id γw γd γc γt γa W cfg hCr hmk hMW
       bkl c bc (DFrac.own 1) (DFrac.own 1) (bootGo.cid U cfg.InitialClusterToken') (openStep d1) (openStep_db d1)
       Hnf Hwne) $$ [Hc Hcid Hws Hb]
-    as %sl ⟨%sto, %bw, %h, Hs, Hbw, %Hsto, Hh, Hwa, H0, Hc, Hcid⟩
+    as %sl ⟨%sto, %bw, %h, Hs, Hbw, %Hsto, Hh, Hwa, H0, Hfu, Hc, Hcid⟩
   · iframe Hc Hcid Hws Hb; iframe #
   obtain ⟨hstob, hbw⟩ := Hsto
   have hbw' := hbw
   obtain ⟨hbwlg, hhw, hbww, hst, hents, hsnap, hmeta⟩ := hbw'
   -- `cluster.Finalize(cfg, s)`
   wp_apply (hFin U c sl bc sto bw γd bkl Lk Ir hstob hhw Hbc.2.2 HiOk Hbc.1)
-    $$ [Hc Hs Hbw Hds Hbk Hclg Hlid Hcid Hcbe Hmu Hver Hmem0 Hrm Hrmm Hdg Hdgv Hml Hvc]
-    as %ferr ⟨Hc, Hs, Hbw, Hds, Hfin⟩
-  · iframe Hc Hs Hbw Hds Hbk; iframe #
+    $$ [Hc Hs Hbw Hds Hbk Hfu Hclg Hlid Hcid Hcbe Hmu Hver Hmem0 Hrm Hrmm Hdg Hdgv Hml Hvc]
+    as %ferr ⟨Hc, Hs, Hbw, Hds, -, Hfin⟩
+  · iframe Hc Hs Hbw Hds Hbk Hfu; iframe #
     iunfold clusterBuilt
     iexists ms, lgc, rp, dp
     iframe Hclg Hlid Hcid Hcbe Hmu Hver Hmem0 Hrm Hrmm Hdg Hdgv Hml Hvc Hlgok
@@ -472,6 +474,11 @@ structure walkF.hyps (R : ImgR GF) (L : GooseLocalGS GF) : Prop where
   em : IF_removed.law R.K
   di : IF_discard.law R.K
   op : IF_open.law R.K
+  /-- I-F, D3-13: arm `U` at no WAL gives `bootstrapBackend`'s pre-`Create` fact (K1 through the maps). -/
+  pi : IF_preImage.law R.K
+  /-- I-F, D3-13: the WAL store's examined handle is at no WAL (the WAL store's realization), at the data update's
+  mask inside the member invariant. -/
+  wn : walU.isNone.law (hG := ⟨G, atCtx L⟩) (R.FW L) ((R.FD L).M \ ↑memberUN)
   cert : bootCert.law (R.FD L)
   cmk : IF_createMOk.law R.K
   mW : (↑memberUN : CoPset) ⊆ (R.FW L).M
@@ -489,7 +496,7 @@ theorem bootstrap.specFresh_holds (R : ImgR GF) (L : GooseLocalGS GF)
   letI : MemStorReg GF := ⟨γ.reg⟩
   exact bootstrap.wp_freshWalk (hG := ⟨G, atCtx L⟩) (h.callees γ.reg) cfg U γ N Lk Ir R.K (RHf R L γw γp γs) (R.U L γw) R.cl R.id
     γw γd γc γt γa d0 (R.FW L) (R.FD L) (h.ex cfg hcfg) (h.un cfg hcfg) (h.dis cfg hcfg) (h.cr cfg hcfg) (h.rm cfg hcfg)
-    (h.bb cfg hcfg) (h.sn cfg hcfg) (h.td cfg hcfg) (h.tm cfg hcfg) (h.fin cfg hcfg) h.close (h.snapIs cfg hcfg) h.em h.di h.op h.cert h.cmk h.mW h.mD hcl
+    (h.bb cfg hcfg) (h.sn cfg hcfg) (h.td cfg hcfg) (h.tm cfg hcfg) (h.fin cfg hcfg) h.close (h.snapIs cfg hcfg) h.em h.di h.op h.pi h.wn h.cert h.cmk h.mW h.mD hcl
     Hidr Hune HU Hfips HiOk Hvs Hlog Hwd
 
 end real

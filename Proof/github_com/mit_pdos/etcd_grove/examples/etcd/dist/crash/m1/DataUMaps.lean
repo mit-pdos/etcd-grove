@@ -2,7 +2,8 @@
 
 **Milestone 1, the data component through the maps (row D6's pure part; etcd-grove-d4 hSC, 2026-12-11).** At the
 realization's view `skelK cl` (`skel/Maps.lean`, rows B1/B8: `αd = dataAOf`, `bootStage` ↔ stored index 0), the
-concrete pre-handover crash relation `dataCrashC` is the skeleton's `dataCrashP` (`dataCrashP_of.law`), and `openStep`'s
+concrete pre-handover crash relation `dataCrashC` is the skeleton's `dataCrashP` (`dataCrashP_of.law`), the one before
+`Finalize`, `dataCrashCU`, its `dataCrashPU` (`dataCrashPU_of.law`, D3-16), and `openStep`'s
 empty backend is a boot stage.
 
 Defs tier: lemmas; no proof of a Go function. -/
@@ -10,6 +11,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataUBase
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Maps
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.MapsLaws
 
 @[expose] public section
 
@@ -50,6 +52,17 @@ theorem dataCrashP_of_holds (cl : Cluster) : dataCrashP_of.law (skelK (GF := GF)
     rcases hD D0 h0 with hb | ho
     · exact .inl (bootStage_dataOf_of_B hb)
     · exact .inr (durOut_dataAOf.2 ⟨D0, ho, rfl⟩)
+
+/-- (D3-16) **Row D6's pure part before `Finalize`**: `dataCrashCU` gives `dataCrashPU` at `skelK cl`
+(`skelK_dataCrashPU_of`; a concrete boot stage is at stored index 0). -/
+theorem dataCrashPU_of_holds (cl : Cluster) : dataCrashPU_of.law (skelK (GF := GF) cl) := by
+  intro d d' ⟨hs, hr, hD⟩
+  refine skelK_dataCrashPU_of cl hs hr (fun D0 h0 => ?_)
+  rcases hD D0 h0 with ⟨hb, hp⟩ | ho
+  · left; refine ⟨?_, hp⟩
+    have hb' : metaIdx D0 = W64 0 := hb
+    rw [hb']; rfl
+  · exact .inr ho
 
 end maps
 
