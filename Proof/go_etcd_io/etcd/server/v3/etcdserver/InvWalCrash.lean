@@ -153,9 +153,26 @@ conditions, (P5) the crash prefixes' saved commits at most the last (`HistCommit
 F1) the whole history's saved commits monotone (`walCommitMono`, what the restart contracts' `walFilesC` takes). (P5 (b),
 2026-11-26: no longer the eager fold's `committed ≤ lastIndex`, `walCommitLeFrom walFresh Hs`; the reads
 above the last commit, `HistReadsK`, give what the next `Save` needs.) -/
-def HistOkK (vk : WalViewK) (Hs : WalHist) (n : Nat) : Prop :=
+def HistOkK0 (vk : WalViewK) (Hs : WalHist) (n : Nat) : Prop :=
   n ≤ Hs.length ∧ PosOkK vk Hs ∧ CrashReadsHold Hs n (crashOk vk) ∧ HistReadOk Hs n ∧
     HistCommitMono Hs n ∧ walCommitMono Hs
+
+/-- (#92 D22, local form, E 7609771475) **At synced mark 0, the history's records are `Save`s of no entries,
+the pending batch's `Save` last, or the view's pending received snapshot last, above every saved commit**: what
+a history nothing of which is synced can hold (`SaveSnapshot` syncs before returning, wal.go:1588; a `Save` of
+entries syncs, wal.go:1513/1540; a pending received snapshot's next `Save`, and the apply thread's own snapshot,
+come after a sync, `rnDurK_save.law`/`rnDurK_ownSnap.law`), so that a crash at mark 0 leaves a lone snapshot
+record at most (`snapLone`, `snapLone_of_histOk`: what `ValidSnapshotEntries`' torn read needs). -/
+def SnapLoneK (vk : WalViewK) (Hs : WalHist) (n : Nat) : Prop :=
+  n = 0 → ∀ k o, Hs[k]? = some o →
+    (∃ h, o = WalOpG.save h []) ∨
+    (k + 1 = Hs.length ∧ (∃ v0 γb, vk.2 = some (v0, γb, k)) ∧ ∃ h es, o = WalOpG.save h es) ∨
+    (∃ m al, o = WalOpG.snap m al ∧ vk.1.pend = some m ∧ k + 1 = Hs.length ∧ 0 < uint.nat m.Index' ∧
+      ∀ o' ∈ Hs.take k, ∀ h es, o' = WalOpG.save h es → uint.nat h.Commit' < uint.nat m.Index')
+
+/-- **The history's crash facts** with (#92 D22) `SnapLoneK`. -/
+def HistOkK (vk : WalViewK) (Hs : WalHist) (n : Nat) : Prop :=
+  HistOkK0 vk Hs n ∧ SnapLoneK vk Hs n
 
 /-- (P5 (b)) **What a restart reads from the history `I` were the last saved commit `c`**: the snapshot
 records above `c` dropped, the rest of the live history (`walLive`, R3-38) folded (`walRead I` is `walReadAt I` at `I`'s last saved commit). -/

@@ -42,17 +42,6 @@ def walNoSnapH (H0 : List (WalOpG WalEnt)) : Prop :=
 
 theorem walNoSnapH_nil : walNoSnapH [] := by simp [walNoSnapH]
 
-/-- (#92 D22, local form; pending E) **A lone snapshot record**: a snapshot record of `H` is its last op, at an index above
-0, and every op before it is a `Save` of no entries committing below that index. What a history at synced mark 0 can
-hold (`SaveSnapshot` syncs before returning, wal.go:1588; a `Save` of entries syncs, wal.go:1513/1540), and what keeps
-`ValidSnapshotEntries`' torn result at the base pair (`walValidSnaps_lone`). -/
-def snapLone {E : Type} (H : List (WalOpG E)) : Prop :=
-  ∀ k m al, H[k]? = some (WalOpG.snap m al) → k + 1 = H.length ∧ 0 < uint.nat m.Index' ∧
-    ∀ o ∈ H.take k, ∃ h, o = WalOpG.save h [] ∧ uint.nat h.Commit' < uint.nat m.Index'
-
-theorem snapLone_nil {E : Type} : snapLone ([] : List (WalOpG E)) := by
-  intro k m al hk; simp at hk
-
 theorem snapLone_of_noSnap {H : List (WalOpG WalEnt)} (h : walNoSnapH H) : snapLone H := by
   intro k m al hk
   exact absurd rfl (h _ (List.mem_iff_getElem?.2 ⟨k, hk⟩) m al)
