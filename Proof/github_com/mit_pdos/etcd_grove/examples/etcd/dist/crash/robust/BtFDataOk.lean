@@ -19,8 +19,9 @@ data side's laws at `btfDataC P` (`BtFInst.lean`), assembled from the instance's
 
 At the concrete rows (`btfDataC_okC`) no field stays a hypothesis; what is left are named hypotheses of the theorem:
 - `hFd` is the identity on `dataCodeF`'s two arms (`Fd = (btfFdX ∨ btfFdS) ∗ E`), given `hE0` (the rest `E` from
-  nothing: until P15's redesign (E #92 7615595371) supplies the open's inputs through `bootFirstS`'s pre and `hOpen`, `E`
-  is a parameter, and `hE` reads `btfOpenE`, `d.pend = none` and the data directory's fit off it);
+  nothing. The open's credits, sync law and pre-image class now reach `hOpen` from `bootFirstS` (P15 KBsync/preCreate/F-d,
+  E #92 7615595371); `E` is still a parameter for the rest, and `hE` reads `btfOpenE` (the open token, the step law
+  `kbStepI` and `KBfresh`: P15 option 2 + 3), `d.pend = none` and the data directory's fit off it);
 - the spine arm (item 4, a crashed first start's `member/snap`, `dataCodeFS`): the two touches `hTDs`/`hTMs` (their lend
   from the leftover body `dataFirstLeft` needs code's spine side to tell `dataBodyAt .first`'s arms apart, hss7's design
   batch, a `DataRep` change for E) and the snapshot step `hSSs` (`dataSnapStepSS` to `Fx0`, whose spine arm is hss7's
