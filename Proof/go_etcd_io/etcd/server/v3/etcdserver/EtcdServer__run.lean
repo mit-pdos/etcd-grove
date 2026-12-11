@@ -564,7 +564,7 @@ set_option maxHeartbeats 1000000 in
 on, over `applyAll.specSnap`): over `applyResR` and `applyAll.specSnapM`, inside the window or past it; Go's handed log committed
 (`srvRLogLb … A`, the loop's) places it against the backend's log, and the snapshot is above the
 ghost log (`hwin`). After, Go is past the window (`applyResR … A'`). -/
-theorem run_job_snapC (hAA : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG))
+theorem run_job_snapC (hAA : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) none)
     (C : ApplyCtx GF) (rp : RestartPt) (A A' : List EntryModel) (apL : Loc) (es : GoSlice) (sn : Loc)
     (sv : SnapshotM) (rac nc : GoChan) (γs : schedule.SchedNames) (γnc : NotifyNames)
     (γn : RNNames GF) (rt : w64) (K : AuthC) (hM : C.E.authMode = K.mode)
@@ -973,7 +973,7 @@ theorem EtcdServer.run.wp_proofG [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
     (hRStop : raftNode.stop.spec (GF := GF) (hG := hG))
     (hCl : stopCleanupImage.spec (GF := GF) (hG := hG))
     (hAB : EtcdServer.applyAll.specBatch (GF := GF) (hG := hG))
-    (hAS : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG))
+    (hAS : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) none)
     (hLg : EtcdServer.Logger.spec (GF := GF) (hG := hG))
     (hGI : raftpb.SnapshotMetadata.GetIndex.spec (GF := GF) (hG := hG))
     (hGT : raftpb.SnapshotMetadata.GetTerm.spec (GF := GF) (hG := hG))

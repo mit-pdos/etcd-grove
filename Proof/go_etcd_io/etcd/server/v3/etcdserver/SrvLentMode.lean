@@ -4,7 +4,7 @@
 `some L` at a lent (crash-mode) first start, `L` holding what code keeps of a lent start that the plain rows do not
 name: the stop image's directory row `L.RD` and the snapshot install's ticket `L.Tk i J ai`, at the current backend's
 inode `i`, the directory `J` of code's share of its path and the applied index `ai`. Shared by piece 1 (`SnapOwnL.lean`:
-the rows at the mode) and piece 2 (`applySnapshot.specSnapM`/`applyAll.specSnapM` at the mode; the member's ticket
+the rows at the mode, `srvSnapResL`/`srvSnapOwnL` here) and piece 2 (`applySnapshot.specSnapM`/`applyAll.specSnapM` at the mode; the member's ticket
 `srvLiveTkS`, `SnapLiveDefs.lean`). Defs tier.
 -/
 module
@@ -34,6 +34,43 @@ def SrvLent.monoOpt {GF : BundledGFunctors} [GooseExts] [GooseSemantics] [GooseI
     Option (SrvLent GF) → Prop
   | none => True
   | some L => L.TkMono
+
+section snap
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+open go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.raft.v3
+
+/-- **`srvSnapRes` at the start mode and the applied index `ai`**: today's at `none` (`srvSnapResL_none`, `ai` unused);
+at a lent start `srvSnapResM (some i)`'s rows at the current backend's inode `i`, the directory `J` of code's share of
+the path exposed, and the ticket `L.Tk i J ai`. -/
+def srvSnapResL (lent : Option (SrvLent GF)) (s : Loc) (E : apply.AEnv GF) (γA : ApplyNames) (cl : Cluster)
+    (ai : w64) : IProp GF :=
+  match lent with
+  | none => srvSnapRes s E γA cl
+  | some L => iprop(∃ (i J : Fs.Ino) (d : mvcc.KBReal) (al : Loc) (dd : GoString),
+      ⌜E.BkTie = srvBkTie d⌝ ∗
+      srvStopChansM (some i) cl γA d ∗ backend.bOpen d.γB (srvOpenQ E.authMode) ∗
+      srvAlarmStoreAddr s ↦□ al ∗
+      srvCfgFieldAddr s go!"DataDir" ↦□ dd ∗ backend.bPathQ d.γB.db (config.backendPathOf dd) srvRowShare J ∗
+      backend.bFile d.γB (config.backendPathOf dd) ∗ L.Tk i J ai)
+
+theorem srvSnapResL_none (s : Loc) (E : apply.AEnv GF) (γA : ApplyNames) (cl : Cluster) (ai : w64) :
+    srvSnapResL (GF := GF) none s E γA cl ai = srvSnapRes s E γA cl := rfl
+
+/-- **`srvSnapOwn` at the start mode** (`srvSnapOwnL_none`): the same rows, the backend's own resources at the mode. -/
+def srvSnapOwnL (lent : Option (SrvLent GF)) (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γA : ApplyNames)
+    (ai : w64) : IProp GF :=
+  iprop(∃ (γm : GName) (c : Nat), srvSnapRO s ci E γr γm ∗ ⌜c ≤ uint.nat ai + 1⌝ ∗
+    monoNatAuthOwn γm 1 c ∗ srvSnapResL lent s E γA γr.raft.raft.cl ai)
+
+theorem srvSnapOwnL_none (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γA : ApplyNames) (ai : w64) :
+    srvSnapOwnL (GF := GF) none s ci E γr γA ai = srvSnapOwn s ci E γr γA ai := rfl
+
+end snap
 
 end EtcdGrove
 end Perennial

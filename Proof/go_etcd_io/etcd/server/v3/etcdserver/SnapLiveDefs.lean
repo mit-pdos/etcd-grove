@@ -2,7 +2,7 @@
 
 **The live install's vocabulary at a crash-mode member** (M6b-6, d4-hsc, 2026-12-11; DRAFT for coordinator-E and
 proving-2, #92): what the apply thread holds of the data store (`robust/DataRep.lean`) at a lent (crash-mode) member, and
-what `applySnapshot.specSnapCrash` (`Spec/.../EtcdServer__applySnapshotCrash.lean`) takes and gives back. The install
+what `applySnapshot.specSnapM (some L)` (`Spec/.../EtcdServer__applySnapshot.lean`, its crash arm) takes and gives back. The install
 itself is the data store's three updates of liveinst T1 (`robust/DataLive.lean`, landed): `dataLiveTake` (in `applyAll`,
 as the plain path's `snapDir_take`), `dataLive_ren` (`OpenSnapshotBackend`'s `renStep`), `dataLive_dur` (on
 `renamedDur`: the old open retires) and `dataLive_open` (the new open's mode). No custody law of our own: the rename
@@ -14,7 +14,7 @@ does not touch the old open, which keeps committing until `go oldbe.Close()` (se
   `x0 ≤ max c0 ai` (M6b-6's carry: `c0` raft's restart commit `commit0`), the store's snapshot directory, the client's
   step and sync laws (`dataLive_open`'s);
 * `srvLiveTaken`: the same after `dataLiveTake` at the image `j` (the ticket in flight, the source's half claim, the
-  image's registry entry), what `applySnapshot.specSnapCrash` takes;
+  image's registry entry), what `applySnapshot.specSnapM`'s crash arm takes;
 * `srvSnapAppliedCrash`: `srvSnapAppliedG` at the crash mode: the new backend's stop channels at its inode `is`
   (`srvStopChansM (some is)`), code's share of the path at `srvRowShare`, the ticket back at `j` (`srvLiveTk … is J j`),
   no server removal counter (the data store's `γrm`).
@@ -24,7 +24,7 @@ Defs tier.
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapApplyDefs
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerLentDefs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvLentMode
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.DataLive
 
 @[expose] public section
@@ -87,7 +87,7 @@ def srvLiveTaken (dd : GoString) (S : SrvData GF) (i0 J : Fs.Ino) (j : w64) (D :
     snapDirInvH (config.snapDirOf dd) S.c.γd (dataImgG S.c S.cl S.g) (dataRmG S.c S.g) ∗
     backend.kbStepI S.cl.KBc S.cl.IC ∗ backend.kbSyncI S.cl.KBc S.cl.Out)
 
-/-- **`applySnapshot.specSnapCrash`'s post** (`srvSnapAppliedG` at the crash mode; see the file header): the swapped
+/-- **`applySnapshot.specSnapM`'s crash post** (`srvSnapAppliedG` at the crash mode; see the file header): the swapped
 server's rows as `srvSnapAppliedG`'s, the new backend's at its inode `is` (`srvStopChansM (some is)`, the apply
 thread's share of its open token), code's share of the backend path's claim at `srvRowShare` in the directory `J'`
 naming it, the backend's file there, the ticket back free at the ceiling `j` at `(J', is)` (`dataLive_dur`'s
@@ -120,26 +120,22 @@ def srvSnapAppliedCrash (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Lo
     trLive γn t c L ∗
     (∃ kv : GoInterface, srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E'.γ ∗ ⌜kv = E'.kv⌝))
 
-/-- **`srvSnapRes` at a crash-mode member** (piece 1's `srvSnapResL (some L)` with the ticket at the backend's inode
-`i0`, the path's directory `J` and the applied index `ai`; see the file header): the backend's stop channels at the
-crash mode, the apply thread's share of its open token, the alarm store's field, the data directory's field, code's
-share of the backend path's claim at `J`, the backend's file there, and the live install's ticket `srvLiveTk`. -/
-def srvSnapResCrash (s : Loc) (E : apply.AEnv GF) (γA : ApplyNames) (cl : Cluster) (S : SrvData GF) (c0 : Nat)
-    (ai : w64) : IProp GF :=
-  iprop(∃ (d : mvcc.KBReal) (al : Loc) (dd : GoString) (i0 J : Fs.Ino),
-    ⌜E.BkTie = srvBkTie d⌝ ∗
-    srvStopChansM (some i0) cl γA d ∗ backend.bOpen d.γB (srvOpenQ E.authMode) ∗
-    srvAlarmStoreAddr s ↦□ al ∗
-    srvCfgFieldAddr s go!"DataDir" ↦□ dd ∗ backend.bPathQ d.γB.db (config.backendPathOf dd) srvRowShare J ∗
-    backend.bFile d.γB (config.backendPathOf dd) ∗
-    srvLiveTk dd S c0 i0 J ai)
+/-- **The member's ticket, as piece 1's `L.Tk`** (#92, the `hL` tie approved by the d4-hSC lead): the server's data
+directory field at the store's (`L.Tk` names no directory: this row ties `srvSnapResL`'s `DataDir` row to `S.c.dd`),
+`srvLiveTk` at it, and the client's payload at every registered image (`S.cl.imgC j Dj ==∗ S.cl.KBc Dj Dj`, what
+`applySnapshot`'s crash arm takes at the image: OPEN, item 1 of the M6b-6 draft, waiting on proving-2). -/
+def srvLiveTkS (s : Loc) (S : SrvData GF) (c0 : Nat) (i J : Fs.Ino) (ai : w64) : IProp GF :=
+  iprop(srvCfgFieldAddr s go!"DataDir" ↦□ S.c.dd ∗ srvLiveTk S.c.dd S c0 i J ai ∗
+    □ (∀ (j : w64) (Dj : backend.Data), S.cl.imgC j Dj ==∗ S.cl.KBc Dj Dj))
 
-/-- **`srvSnapOwn` at a crash-mode member** (piece 1's `srvSnapOwnL (some L)`): the persistent bundle at the removal
-counter `γm` (its authority kept as the plain one's), the crash-mode resources at the applied index. -/
-def srvSnapOwnCrash (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γA : ApplyNames) (S : SrvData GF) (c0 : Nat)
-    (ai : w64) : IProp GF :=
-  iprop(∃ (γm : GName) (c : Nat), srvSnapRO s ci E γr γm ∗ ⌜c ≤ uint.nat ai + 1⌝ ∗
-    monoNatAuthOwn γm 1 c ∗ srvSnapResCrash s E γA γr.raft.raft.cl S c0 ai)
+/-- **A lent start's mode is the member's data store `S`** (the crash arm of `applyAll.specSnapM`): the ticket is
+`srvLiveTkS s S c0`, the raft node's snapshot location for the member `nid` is the store's snapshot directory, the
+store's image certificate is the server's (`srvImageM`), and the client's index reader is the meta index. -/
+def SrvLentAt (L : SrvLent GF) (s : Loc) (γr : ReadNames) (nid : w64) (c0 : Nat) (S : SrvData GF) : Prop :=
+  (∀ (i J : Fs.Ino) (a : w64), L.Tk i J a = srvLiveTkS s S c0 i J a) ∧
+  γr.raft.raft.snapLoc nid = some S.c.γd ∧
+  (∀ (j : w64) (Dj : backend.Data), S.cl.imgC j Dj = srvImageM γr.raft.raft j Dj) ∧
+  (∀ (D' : backend.Data) (m : MetaCI), metaIs D' m → S.cl.idx D' = uint.nat m.1)
 
 end defs
 

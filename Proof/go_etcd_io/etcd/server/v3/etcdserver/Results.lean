@@ -1659,7 +1659,7 @@ over the install in the mode (the linked `applySnapshot`'s `specSnapM`). (The au
 form: Go's applied index at most the ghost one, the rest buckets at an image with the model's ids;
 at a first start (the ghost index Go's, the image the model) the statement before the swap. -/
 theorem server_apply_all_snap_m [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
-    EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) :=
+    EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) none :=
   EtcdServer.wp_applyAll.2
 
 end adminLatest
