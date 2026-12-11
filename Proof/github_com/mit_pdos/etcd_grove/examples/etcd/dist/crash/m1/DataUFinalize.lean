@@ -108,6 +108,7 @@ theorem dataU.finalize_rows (p : BackendPU GF) (γd : GName) (bkl : Loc) (Lk : T
         (fun γB => batchLockInv γA (metaTMR p.cl γA.ph γB d.P (Ir γB))) cfg.UnsafeNoFsync'
         (bootQoS bk.beExist' Qo0 Qs0) i0 (mfU g) ∗
         ∃ J : Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J)) ∗
+    dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) (W64 0) ∗
     monoNatAuthOwn g.γrm (1 : Qp).half 0 ∗ dataHalfKA cfg.DataDir' ∗
     ghostVar g.γfin ((1 : Qp).half.half) (true, some (bOpenNames d.γB)) ∗
     bootNewPostIn d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
@@ -115,14 +116,14 @@ theorem dataU.finalize_rows (p : BackendPU GF) (γd : GName) (bkl : Loc) (Lk : T
       (bootGo.withMemBkts D) ((mfU (GF := GF) g).at i0).tagOf ∗
     backend.rbClaimToks d.γB d.P membership.memberBkts ⊢
     finU p γd bkl d.be Lk Ir cfg := by
-  iintro ⟨#Hbk, Hrows, Hrm, Hhalf, Hfin2, Hnew, Htoks⟩
+  iintro ⟨#Hbk, Hrows, Hck, Hrm, Hhalf, Hfin2, Hnew, Htoks⟩
   iunfold finU
   iexists g, i0, d.γB
   isplitr
   · ipureintro; exact hg
   iunfold backendRowsU
   iexists bk, γA, cil, d, D, Qo0, Qs0
-  iframe Hbk Hrows Hrm Hhalf Hfin2
+  iframe Hbk Hrows Hck Hrm Hhalf Hfin2
   isplitr
   · ipureintro; exact ⟨rfl, rfl, hsnap, hdat⟩
   isimp only [ite_true, ↓reduceIte]
@@ -155,7 +156,7 @@ theorem dataU.finalize_pre (c : DataNU) (img : w64 → backend.Data → IProp GF
   icases HU with ⟨%g, %J, %i0, %γB, %be0, %hg, #Hst, Hv, #Hk, HC, Hfin, Hr⟩
   isimp only [Bool.false_eq_true, ite_false, ↓reduceIte] at Hr
   iunfold backendRowsU at Hr
-  icases Hr with ⟨%bk, %γA, %cil, %d, %D, %Qo0, %Qs0, #Hbk, %hp, Hrows, Hrm, Hhalf, Hfin2, Hnw⟩
+  icases Hr with ⟨%bk, %γA, %cil, %d, %D, %Qo0, %Qs0, #Hbk, %hp, Hrows, Hck, Hrm, Hhalf, Hfin2, Hnw⟩
   isimp only [Bool.false_eq_true, ite_false, ↓reduceIte] at Hnw
   icases Hnw with ⟨Hnk, Hwb⟩
   obtain ⟨hγB, hbe0, hsnap, hdat⟩ := hp
@@ -207,26 +208,25 @@ theorem dataU.finalize_pre (c : DataNU) (img : w64 → backend.Data → IProp GF
     iempintro
   iintro ⟨Hnew, Htoks⟩
   iapply dataU.finalize_rows p γd bkl Lk Ir cfg g i0 bk γA cil d D Qo0 Qs0 hg hsnap hdat
-  iframe Hbk Hrows Hrm Hhalf Hfin2 Hnew Htoks
+  iframe Hbk Hrows Hck Hrm Hhalf Hfin2 Hnew Htoks
 
-end lemmas
-
-section fin
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
-variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
-variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
-variable [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
-variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
-
-/-- **`dataU.Finalize.spec` at the realization `FDU`**, over `bootstrappedCluster.Finalize.spec`'s first-start arm
-(the store's side: `dataU.finalize_pre`). -/
-theorem dataU.Finalize_holds (c : DataNU) (img : w64 → backend.Data → IProp GF) (p : BackendPU GF) (lim : w64)
-    (L : GooseLocalGS GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) :
-    letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
-    bootstrappedCluster.Finalize.spec (GF := GF) → dataU.Finalize.spec (FDU c img p lim L) cfg := by
-  letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
-  intro hFin U c' s bc sto bw γd bkl Lk Ir hsb hhw hmok hinit hid
-  simp only [FDU]
+/-- **`Finalize`'s data-store part over the store's predicates** (`dataU.Finalize.spec` with `FDU`'s fields), at any
+`HeapGS`, over `bootstrappedCluster.Finalize.spec`'s first-start arm. -/
+theorem dataU.finalize_wp (c : DataNU) (img : w64 → backend.Data → IProp GF) (p : BackendPU GF)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hFin : bootstrappedCluster.Finalize.spec (GF := GF)) :
+  ∀ (U : BootURLs) (c' s : Loc) (bc : bootstrappedCluster) (sto : bootstrappedStorage) (bw : bootstrappedWAL)
+    (γd : GName) (bkl : Loc) (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
+  sto.backend' = bkl → bw.haveWAL' = false → bootGo.membersOk cfg U →
+  bootGo.initMapOk U cfg.InitialClusterToken' → bc.nodeID' = bootGo.id cfg U →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
+      c' ↦ bc ∗ s ↦ sto ∗ sto.wal' ↦ bw ∗ clusterBuilt bc.cl' U cfg ∗ isDataStoreO c img γd ∗
+      backendU c img p γd bkl Lk Ir cfg false }}
+    (App (App (Val (c' @!! go.GoType.PointerType bootstrappedCluster.ty @!! go!"Finalize")) (Val #cfg)) (Val #s))
+  {{ (err : GoInterface), RET #err; c' ↦ bc ∗ s ↦ sto ∗ sto.wal' ↦ bw ∗ isDataStoreO c img γd ∗
+      ((⌜err ≠ GoInterface.nil⌝ ∗ backendU c img p γd bkl Lk Ir cfg true) ∨
+       ⌜err = GoInterface.nil⌝ ∗ backendU c img p γd bkl Lk Ir cfg true ∗
+         ∃ be : Loc, bootClusterDone U cfg bc.cl' be ∗ finU p γd bkl be Lk Ir cfg) }} := by
+  intro U c' s bc sto bw γd bkl Lk Ir hsb hhw hmok hinit hid
   iintro %Φ ⟨#Hpkg, #Hzlg, Hc, Hs, Hw, Hcb, HO, HU⟩ HΦ
   ihave Hpre := dataU.finalize_pre c img p γd bkl Lk Ir cfg $$ [HO HU]
   · iframe HO HU
@@ -257,6 +257,24 @@ theorem dataU.Finalize_holds (c : DataNU) (img : w64 → backend.Data → IProp 
   iframe Hdone
   iapply Hfu
   iframe Hnew Htoks
+
+
+end lemmas
+
+section fin
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
+variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
+
+/-- **`dataU.Finalize.spec` at the realization `FDU`**, over `bootstrappedCluster.Finalize.spec`'s first-start arm
+(`dataU.finalize_wp` at `FDU`'s instance). -/
+theorem dataU.Finalize_holds (c : DataNU) (img : w64 → backend.Data → IProp GF) (p : BackendPU GF) (lim : w64)
+    (L : GooseLocalGS GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
+    bootstrappedCluster.Finalize.spec (GF := GF) → dataU.Finalize.spec (FDU c img p lim L) cfg :=
+  fun hFin => dataU.finalize_wp (hG := ⟨G, Robust.atCtxD L⟩) c img p cfg hFin
 
 end fin
 
