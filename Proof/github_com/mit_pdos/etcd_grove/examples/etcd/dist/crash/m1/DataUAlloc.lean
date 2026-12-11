@@ -449,19 +449,21 @@ theorem dataAllocU_core (c : DataNU) (img : w64 → backend.Data → IProp GF) (
       iunfold dataCodePreU
       iframe Hfin Hct Hrm2 Hwin2
       iright
-      iunfold dataCodeFSU
+      iunfold dataCodeFSU; iunfold dataCodeFSUT
       iexists jd0, jd0, jd0
       isplitl [Hv2]; · iunfold dataView; iexact Hv2
       iframe Hp0
-      isplitl [Hcd2 Hcm2 Htd Htm Hdbn2 Hdr2]
+      isplitl [Hcd2 Hcm2 Htd Htm Hdbn2 Hdr2 Hspre]
       · iexists jm, js, hd, hm, hs
-        iframe Hsp Hsdm Hcd2 Htd Hcm2 Htm Hdbn2 Hdr2
-        iexists 0
-        iframe Hlb
-        ipureintro; exact settledBelowU_of js hs 0 hss
+        iframe Hsp Hsdm Hcd2 Hcm2 Hdbn2 Hdr2
+        isplitr
+        · iexists 0
+          iframe Hlb
+          ipureintro; exact settledBelowU_of js hs 0 hss
+        iunfold dataFSTouchU
+        ileft; iframe Hspre Htd Htm
       isplitl [Hq]; · iexists qc; rw [← hk]; iexact Hq
       iframe Hk2
-      isplitl [Hspre]; · ileft; iexact Hspre
       iexists γk0
       isplitr; · iunfold dataPin; iexact Hpin
       iunfold snapHandleU; iexists γl, γh; iexact Hsinv

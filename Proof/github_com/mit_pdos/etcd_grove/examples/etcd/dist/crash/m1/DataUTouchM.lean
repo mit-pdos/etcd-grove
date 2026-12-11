@@ -478,7 +478,8 @@ theorem dataCodeAtJU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g :
       WalFs.tmpEnt (h2.valAfter jd (fun _ => True) go!".touch") ={⊤}=∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
       dataCodeFxU c img g ((jd, DirCl.split go!"member" h' h2, (some (J, DirCl.whole hJ, none) : DataSub), Dd) :
-        Ino × DirCl × DataSub × backend.Data) := by
+        Ino × DirCl × DataSub × backend.Data) ∗
+      ⌜hJ.valAfter J (fun _ => True) go!".touch" = hJ.cur !! go!".touch"⌝ := by
   iintro #Hs Hnc HLdJ HJ HtJ Hm He Hp Hcp Hk Hnc0 HtD
   ihave #Hp0 : dataPinCU (GF := GF) g (some (J, DirCl.whole hJ, none) : DataSub) $$ []
   · iapply dataPinCU_noSnap g _ rfl
@@ -498,6 +499,8 @@ theorem dataCodeAtJU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g :
     hcoh.2 (fun _ => True) (fun _ _ => trivial) go!".touch" (by simp [NameSet.Mem])
   imodintro
   iframe Hnc
+  isplitl; rotate_left
+  · ipureintro; exact hvJ
   iunfold dataCodeFxU
   iexists jd, Jv, iv
   ihave Hcp := (dataCallCU_noSnap g c (some (J, DirCl.whole hJ, none) : DataSub) rfl).2 $$ Hcp
@@ -546,14 +549,15 @@ code's side comes back at the row the call leaves. -/
 theorem dataU.touchMember_first (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
     (c : DataNU) (img : w64 → backend.Data → IProp GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdd : c.dd = cfg.DataDir')
-    (g : DataGU) (γd : GName) (x : Ino × DirCl × DataSub × backend.Data) :
+    (g : DataGU) (γd : GName) (x : Ino × DirCl × DataSub × backend.Data) (hD : dataTouchD x) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ zapLoggerOk cfg.Logger' ∗
         dataStoreInvU c img g γd ∗ dataCodeFxU c img g x }}
       (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll)) (Val #cfg.Logger'))
         (Val #(path.joinModel [cfg.DataDir', go!"member"])))
-    {{ (err : GoInterface), RET #err; (⌜err = GoInterface.nil⌝ ∨ ⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err) ∗
-        ∃ x' : Ino × DirCl × DataSub × backend.Data, dataCodeFxU c img g x' ∗
-          ⌜err = GoInterface.nil → ∃ jm cm ss, x'.2.2.1 = some (jm, cm, ss)⌝ }} := by
+    {{ (err : GoInterface), RET #err; (⌜err = GoInterface.nil⌝ ∗
+          ∃ x' : Ino × DirCl × DataSub × backend.Data,
+            ⌜(∃ jm cm ss, x'.2.2.1 = some (jm, cm, ss)) ∧ dataTouchD x' ∧ dataTouchM x'⌝ ∗ dataCodeFxU c img g x') ∨
+        (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err) }} := by
   iintro %Φ ⟨#Hpkg, #Hlg, #Hs, Hc⟩ HΦ
   ihave #Hs' := Hs
   iunfold dataStoreInvU at Hs'
@@ -566,6 +570,8 @@ theorem dataU.touchMember_first (hT : fileutil.TouchDirAll.spec (GF := GF) (hG :
   obtain ⟨hjd, hmt0⟩ := hx
   dsimp only at hjd hmt0
   subst jx
+  unfold dataTouchD at hD
+  dsimp only at hD
   ihave #Hpin := dataSnapInvCU_pinCU c img g ms $$ Hsic
   cases hsm : DataSub.snapMade ms
   · -- a row without `member/snap`: code's whole call permission and `dataRowC`
@@ -612,83 +618,33 @@ theorem dataU.touchMember_first (hT : fileutil.TouchDirAll.spec (GF := GF) (hG :
       icases Hnc0 with ⟨%nc, #Hlb, -⟩
       icases Hr with (⟨%Hne, Hfe, %-, Htq⟩ | ⟨%Heq, %hJ, %J, %n, %hJp, HJ, HLdJ, -⟩)
       · -- an error: `member` nothing, or a directory of files
-        rcases hmem : h'.cur !! go!"member" with _ | nd
-        · iunfold dataLdMU at HLd
-          icases HLd with (⟨Hdr, Hvw⟩ | %hdir)
-          rotate_left
-          · iexfalso; ipureintro
-            obtain ⟨J, hJ⟩ := hdir
-            rw [hmem] at hJ; cases hJ
-          imodintro
-          iframe Hnc
-          iapply HΦ
-          isplitl [Hfe]
-          · iright; iframe Hfe; ipureintro; exact Hne
-          iexists ((jd, DirCl.split go!"member" h' h2, (none : DataSub), Dd) : Ino × DirCl × DataSub × backend.Data)
-          isplitl
-          rotate_left
-          · ipureintro; intro h; exact absurd h Hne
-          iunfold dataCodeFxU
-          iexists jd, Jv, iv
-          ihave Hcp := (dataCallCU_noSnap g c (none : DataSub) rfl).2 $$ Hcp
-          iframe Hvw Hp Hcp Hk Hdr
-          isplitr
-          · ipureintro
-            refine ⟨rfl, fun jm cm ss he => ?_⟩
-            cases he
-          isplitr
-          · iexists nc
-            iframe Hlb
-            ipureintro; exact dataJsTouchOrRmBelow_none _ _ _ _
-          isplitl [Hm He]
-          · iapply (dataRowCU_noSnap ((jd, DirCl.split go!"member" h' h2, (none : DataSub), Dd) :
-              Ino × DirCl × DataSub × backend.Data) rfl).2
-            iunfold dataRowC
-            dsimp only
-            isplitl [Hm He]
-            · iapply (DirCl.own_splitT jd _ go!"member" h' h2).2
-              iframe Hm He
-            · ipureintro; trivial
-          isplitl []
-          · iunfold dataDbClaimCU; iempintro
-          dsimp only [dataMTouchU]
-          rw [splitM_val_touch]
-          iframe HtD
-          isplitl []
-          · iempintro
-          iapply dataSnapInvCU_noSnap c img g (none : DataSub) rfl
-        · rcases nd with i | J
-          · simp only [tmpSubQ]; iexfalso; iexact Htq
-          simp only [tmpSubQ]
-          icases Htq with ⟨%hJ, %-, HJ, HLdJ, HtJ⟩
-          imod dataCodeAtJU c img g γd Jv iv jd h2 Dd J hJ h' $$ Hs Hnc HLdJ HJ HtJ Hm He Hp Hcp Hk [] HtD
-            with ⟨Hnc, Hc⟩
-          · iexists nc; iexact Hlb
-          imodintro
-          iframe Hnc
-          iapply HΦ
-          isplitl [Hfe]
-          · iright; iframe Hfe; ipureintro; exact Hne
-          iexists _
-          isplitl [Hc]
-          · iexact Hc
-          ipureintro; intro h; exact absurd h Hne
+        imodintro
+        iframe Hnc
+        iapply HΦ
+        iright; iframe Hfe; ipureintro; exact Hne
       · -- success: `member` made at `J`
         have hJt : hJ.cur !! go!".touch" = none := by rw [hJp.2.2.2.2.1]; rfl
         ihave HtJ : WalFs.tmpEnt (hJ.cur !! go!".touch") $$ []
         · rw [hJt]; iempintro
         imod dataCodeAtJU c img g γd Jv iv jd h2 Dd J hJ h' $$ Hs Hnc HLdJ HJ HtJ Hm He Hp Hcp Hk [] HtD
-          with ⟨Hnc, Hc⟩
+          with ⟨Hnc, Hc, %hvJ⟩
         · iexists nc; iexact Hlb
         imodintro
         iframe Hnc
         iapply HΦ
-        isplitr
-        · ileft; ipureintro; exact Heq
+        ileft
+        isplitr; · ipureintro; exact Heq
         iexists _
-        isplitl [Hc]
-        · iexact Hc
-        ipureintro; intro _; exact ⟨J, _, _, rfl⟩
+        iframe Hc
+        ipureintro
+        refine ⟨⟨J, _, _, rfl⟩, ?_, ?_⟩
+        · show (DirCl.split go!"member" h' h2).val jd (fun _ => True) go!".touch" = none
+          rw [splitM_val_touch, ← htd]; exact hD
+        · intro jm0 cm0 ss0 he0
+          simp only [Option.some.injEq, Prod.mk.injEq] at he0
+          obtain ⟨rfl, rfl, rfl⟩ := he0
+          simp only [DirCl.val]
+          rw [hvJ, hJt]
     · -- a member directory a crash left: `TouchDirAll`'s `.dir` arm under the store's probe lend
       dsimp only
       have hmj := hdir jm cm ss rfl
@@ -753,20 +709,27 @@ theorem dataU.touchMember_first (hT : fileutil.TouchDirAll.spec (GF := GF) (hG :
       imodintro
       iframe Hnc
       iapply HΦ
-      isplitl []
-      · cases terr with
-        | ok e =>
-          iright
-          isplitr
-          · ipureintro; intro hc; cases hc
-          iapply fmtErrorOkOrNil_ne _ (by intro hc; cases hc) $$ Hfe
-        | nil =>
-          ileft; ipureintro; rfl
+      cases terr with
+      | ok e =>
+        iright
+        isplitr
+        · ipureintro; intro hc; cases hc
+        iapply fmtErrorOkOrNil_ne _ (by intro hc; cases hc) $$ Hfe
+      | nil =>
+      ileft
+      isplitr; · ipureintro; rfl
+      have ht' : h'.cur !! go!".touch" = none := hpo.1 rfl
       iexists ((jd, DirCl.split go!"member" hm h2, (some (jm, cm.setTouch h', ss) : DataSub), Dd) :
         Ino × DirCl × DataSub × backend.Data)
-      isplitl
-      rotate_left
-      · ipureintro; intro _; exact ⟨jm, _, _, rfl⟩
+      isplitr
+      · ipureintro
+        refine ⟨⟨jm, _, _, rfl⟩, ?_, ?_⟩
+        · show (DirCl.split go!"member" hm h2).val jd (fun _ => True) go!".touch" = none
+          rw [splitM_val_touch, ← htd]; exact hD
+        · intro jm0 cm0 ss0 he0
+          simp only [Option.some.injEq, Prod.mk.injEq] at he0
+          obtain ⟨rfl, rfl, rfl⟩ := he0
+          rw [hv']; exact ht'
       iunfold dataCodeFxU
       iexists jd, Jv, iv
       have hsm' := (DataSub.snapMade_cm jm cm (cm.setTouch h') ss).symm.trans hsm
@@ -802,7 +765,7 @@ theorem dataU.touchMember_first (hT : fileutil.TouchDirAll.spec (GF := GF) (hG :
     · simp [DataSub.snapMade] at hsm
     · simp [DataSub.snapMade] at hsm
     icases (dataRowCU_made jd cd jm cm js hs Dd).1 $$ Hrc with ⟨%h1, %hd, %h2, %hm, %he, Hd, Hm, #Hsp⟩
-    obtain ⟨rfl, hcm⟩ := he
+    obtain ⟨rfl, hcm, hdt, -⟩ := he
     icases dataCallCU_take g c _ $$ Hcp with ⟨%qc, Hcp, Hcpb⟩
     icases spineMemberU jd js $$ Hsp with ⟨%h1s, %J1, #Hn1, %hc1⟩
     dsimp only
@@ -879,20 +842,25 @@ theorem dataU.touchMember_first (hT : fileutil.TouchDirAll.spec (GF := GF) (hG :
     imodintro
     iframe Hnc
     iapply HΦ
-    isplitl []
-    · cases terr with
-      | ok e =>
-        iright
-        isplitr
-        · ipureintro; intro hc; cases hc
-        iapply fmtErrorOkOrNil_ne _ (by intro hc; cases hc) $$ Hfe
-      | nil =>
-        ileft; ipureintro; rfl
+    cases terr with
+    | ok e =>
+      iright
+      isplitr
+      · ipureintro; intro hc; cases hc
+      iapply fmtErrorOkOrNil_ne _ (by intro hc; cases hc) $$ Hfe
+    | nil =>
+    ileft
+    isplitr; · ipureintro; rfl
+    have ht' : h'.cur !! go!".touch" = none := hpo.1 rfl
     iexists ((jd, DirCl.split go!"member" h1 hd, (some (jm, cm.setTouch h', some (js, hs)) : DataSub), Dd) :
       Ino × DirCl × DataSub × backend.Data)
-    isplitl
-    rotate_left
-    · ipureintro; intro _; exact ⟨jm, _, _, rfl⟩
+    isplitr
+    · ipureintro
+      refine ⟨⟨jm, _, _, rfl⟩, hD, ?_⟩
+      intro jm0 cm0 ss0 he0
+      simp only [Option.some.injEq, Prod.mk.injEq] at he0
+      obtain ⟨rfl, rfl, rfl⟩ := he0
+      rw [hv']; exact ht'
     ihave Hcp := dataCallCU_eq g c (ms := some (jm, cm, some (js, hs))) (ms' := some (jm, cm.setTouch h', some (js, hs)))
       rfl $$ Hcp
     iunfold dataCodeFxU
@@ -909,7 +877,7 @@ theorem dataU.touchMember_first (hT : fileutil.TouchDirAll.spec (GF := GF) (hG :
     · iapply (dataRowCU_made jd (DirCl.split go!"member" h1 hd) jm (cm.setTouch h') js hs Dd).2
       iexists h1, hd, h2, h'
       iframe Hd Hm Hsp
-      ipureintro; exact ⟨rfl, hcm'⟩
+      ipureintro; exact ⟨rfl, hcm', hdt, ht'⟩
     isplitl [Hdbc]
     · iapply dataDbClaimCU_cm jm cm (cm.setTouch h') (some (js, hs))
       iexact Hdbc
