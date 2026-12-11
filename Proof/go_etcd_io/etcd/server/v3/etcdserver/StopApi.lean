@@ -119,6 +119,24 @@ theorem srvStop.keep_intro (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.Ser
   unfold srvStop.keep srvStop.raftPart srvStop.cleanupPart srvStop.censusPart srvStop.imagePart
   iframe
 
+/-- **The slot's three sealed parts but the image's, from their rows** (`keep_intro`'s rows less the image's; P10
+piece 3, 2026-12-10): for a keep whose image row differs, a lent first start's `srvStop.keepL` (`StopCrash.lean`,
+`srvStop.keepL_split`). -/
+theorem srvStop.parts_intro (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (E : apply.AEnv GF) (γrn : RNNames GF) (γk : GName) :
+    rnStopClaim γrn ∗ srvTrKeyOf s γk ∗
+      (∃ lp : Loc, srvLessorAddr s ↦□ lease.lessorIface lp ∗ lease.lessorStopTok lp) ∗
+      srvCleanupOn s E ∗
+      mvcc.api.mvccReaders E.γ srvKeepRdN ∗
+      srvCfgFieldAddr s go!"AutoCompactionRetention" ↦□ cfg.AutoCompactionRetention' ∗
+      (∃ cp : GoInterface, srvCompactorAddr s ↦□ cp ∗
+        ((⌜cp = GoInterface.nil⌝ ∗ mvcc.api.mvccReaders E.γ 1) ∨
+          ⌜cp ≠ GoInterface.nil ∧ cfg.AutoCompactionRetention' ≠ W64 0⌝)) ⊢
+    srvStop.raftPart (GF := GF) s γrn γk ∗ srvStop.cleanupPart s E ∗ srvStop.censusPart s E cfg := by
+  iintro ⟨Hc, Hk, Hl, Ha, Hr, Hret, Hcp⟩
+  unfold srvStop.raftPart srvStop.cleanupPart srvStop.censusPart
+  iframe
+
 /-- **The slot, split into its consumers' parts.** -/
 theorem srvStop.keep_split (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (E : apply.AEnv GF) (γrn : RNNames GF) (γk : GName) :
