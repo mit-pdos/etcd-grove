@@ -5115,3 +5115,36 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   `srvLessorEpoch`'s primary arm); `promoStartK`'s guard is pg82's T2 text (U3 keeps it), no consumer yet.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no new `sorry` (the committed one
   at `revokeExpiredLease.lean:213` stays); the temporary one at `lessor__Promote.lean` off.
+
+## pg91 (2026-12-11, promise ghost session 91: ledger pg90's U1-U3 green; U4 and the close not started)
+
+- **Read:** pg89, pg90; ledger pg90. Recorded E's approval (#84 7618348204: U1-U4, U4 = (a), the exclusive "grant once"
+  pin `Wo`) in ledger pg90's decision line.
+- **U1:** `xhistOk`'s per-entry list `⌜entryOk x⌝ ∗ xAnchor x.a ∗ xPayload γl id x ∗ ttlRec γl id x.t`; `xPayload`'s grant
+  arm `∃ τ0, ⌜τ0 ≤ x.a.2 ∧ (xS3 → sint.Z x.a.1 + x.t * 1000000000 ≤ x.m)⌝ ∗ lessorWg γl id x.ep τ0` (`xS3`'s definition
+  moved up in `InvLessor.lean`, before `xPayload`). The append cores (`xhist_append_core(R)`) take `▷ ttlRec γl id x.t`
+  (stripped by the close's `inext`); `lessorTimeMuT_grant`/`_grantMint`, `_renew`/`_renewMint`/`_renewKeepMint`,
+  `lessorTimeMuQ_promote`/`_repromote` take `▷ ttlRec γl id (sint.Z tw)`, `lessorTimeMuT_grant` also `hnw`. Suppliers:
+  `Grant` (`hnw` from the refresh's post, carried in its `wp_join`'s fact; `ttlRec` from its spec's TTL wand, moved
+  before the append), `Renew` (its `lessor_ttlRec` record), `Promote` (new `lessor_ttlRecs`, `LessorLemmas.lean`: every
+  lease of the current map, from the last snapshot's `ttlTie`, read once before the loops).
+- **U2:** `Expired.spec`'s sealed arm `⌜x.E ≤ τn⌝ ∗ ttlRec γl id x.t ∗ …`, its grant arm `∃ τ0, ⌜x0.kind = .grant ∧ τ0 ≤
+  x0.a.2 ∧ (xS3 → sint.Z x0.a.1 + x0.t * 1000000000 ≤ x0.m)⌝ ∗ □ lessorWg γl id ε τ0 ∗ ttlRec γl id x0.t` (and
+  `lessorTimeMuT_sealP`'s, `xhist_entry_read` returns both entries' `ttlRec`).
+- **U3:** `Promote.spec`'s, `lessorOk`'s, `promote_finishQ`'s and `promote_finish0`'s pin pre at `epochRec … (sint.Z d)`
+  (resp. the lemma's `D`); `promoStartK` at `γk.lt.D`; `srvWPins_promoStart` at `γk.lt.D`; `leasePromote` converts with
+  `srvLeaseClaimInv`'s `sint.Z (config.leaseD x) = γk.lt.D`.
+- **Builds:** VM narrow green (`tmp/pg44/pg91-n5.log`, `tmp/pg91/n2.sh`; n1-n4 the errors fixed: `iframe` of a `ttlRec`
+  instantiating the post's `∃ x0`, a paren, `Grant`'s TTL bounds in scope only at the append, `0 ≤ 0`); cone against
+  `01178052fe`: green (230 leaves, `tmp/pg44/pg91-c1.log`), the temporary `sorry` toggled on for the builds and off after. `etc/tier-check.py --check` ok (191 known).
+- **Not started:** U4 (a) (`Wo`: `LessorTimeNames.wo`, `lessorOncePin`/`lessorWo`, the list's `(if x.kind = .grant then
+  lessorWo γl id else True)`, `Grant.spec`'s pre, `NewLessor`/`newLessor`, `srvWPins`, `NewServer(R)`, `KVNames.lt`'s new
+  field map minted at the revocable grant's commit, the applier, mvccfull `True`); then pg90's small pieces, `hgr`,
+  `hinc`, `D`, the revoke path and `promisesPastUpTo_mint`. The `sorry` at `revokeExpiredLease.lean:213` stays.
+- **No pg91 ledger entry:** no text beyond the approved (the `▷` on the append lemmas' `ttlRec` premise and
+  `lessor_ttlRecs` are internal to the lease package's defs).
+- **¬leasesNoExpiry consumers:** unchanged from pg83 (S9's close is the first that discharges the guard; pass-throughs from
+  pg58: `promote_finishQ`, `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`, `ApplyLeasePrimary`,
+  `srvLessorEpoch`'s primary arm); `promoStartK`'s guard is pg82's T2 text (U3 keeps it), no consumer yet.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no new `sorry`; the temporary one
+  at `lessor__Promote.lean` off.
