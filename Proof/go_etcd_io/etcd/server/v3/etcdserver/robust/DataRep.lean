@@ -1104,7 +1104,23 @@ theorem dataSubRowF_take (w : Bool) (jm : Ino) (cm : DirCl) (ss : Option (Ino ×
     · simp only [dataSubRowF, dataSubClaims, ↓reduceIte, DataSub.snapMade]
       iintro ⟨%h, -⟩; exact absurd h (by simp)
     · simp only [dataSubRowF, dataSubClaims, ↓reduceIte, DataSub.snapMade]
-      iintro ⟨%h, H, Hr⟩; iframe H; iintro %cm' H'; iframe H' Hr; ipureintro; rfl
+      iintro ⟨%h, H, Hr⟩; iframe H; iintro %cm' H'; iframe H' Hr
+
+/-- (window) **A set pin refutes the window**: the images' row at an unset pin (`dataSnapsB … false`) holds the
+pin's unset half, which a set pin `dataPin` (persistent, code's from `bootstrapSnapshot`'s return on) refutes. -/
+theorem dataSnapsB_pinned (c : DataN) (g : DataG) (d : DataAbs) (γk : GName) (m : Bool) :
+    dataPin (GF := GF) g.γps γk ∗ dataSnapsB c g m d ⊢ ⌜m = true⌝ ∗ dataSnapsB c g m d := by
+  cases m
+  · simp only [dataSnapsB, Bool.false_eq_true, ↓reduceIte]
+    iintro ⟨Hp, %h, Hn, -⟩
+    unfold dataPin dataPinNone
+    icases dghostVar_agree g.γps _ _ _ _ $$ Hp Hn with %he
+    cases he
+  · iintro ⟨-, H⟩; iframe H; ipureintro; rfl
+
+/-- (window) Out of the window at a made row: `snapMade ms && !w = true`. -/
+theorem dataWin_false {ms : DataSub} {w : Bool} (h : (DataSub.snapMade ms && !w) = true) : w = false := by
+  cases w <;> simp_all
 
 /-- (window) No window before `member/snap` is made. -/
 theorem dataSubRowF_notMade (w : Bool) (ms : DataSub) (h : DataSub.snapMade ms = false) :
@@ -1664,6 +1680,30 @@ def dataBodyAt (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) : DataPh �
       cl.KBc Ka Kb ∗ dataSnapsB c g true d ∗
       (ghostVar g.γdb 1 (Ka, Kb) ∗ ∃ w : Nat × backend.Data, ghostVar g.γdt 1 w))
 
+/-- (window) **`first`'s row at the window flag `w`** (`dataBodyAt`'s first disjunct, its `w` fixed). -/
+def dataFirstRowAt (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (w : Bool) : IProp GF :=
+  iprop(∃ (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) (Dd : backend.Data) (b : DbFresh),
+      ⌜dataFirstTie d Dd ∧ dataGoneTie jd cd ms n d ∧ d.snaps = ∅⌝ ∗ dataFresh c.γf (1 : Qp).half b ∗
+      dataFirstLife cl g d b ∗
+      (∃ x : Nat, (dataFloorA c x ∗ dataTakeFree g 0 ∗ dataTakeFree g 0) ∗
+        ⌜x = 0 ∧ ∀ D, (d.db.getD ∅ = D ∨ d.pend = some D) → x ≤ cl.idx D⌝) ∗
+      dataDirsF c g w blank jd cd ms n Dd ∗ dataDbFirst c g blank ms n Dd ∗
+      dataSnapsB c g (DataSub.snapMade ms && !w) d ∗
+      ∃ p : backend.Data × backend.Data, ghostVar g.γdb 1 p ∗ ∃ w : Nat × backend.Data, ghostVar g.γdt 1 w)
+
+theorem dataBodyAt_first_rows (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) :
+    dataBodyAt c cl g d .first ⊣⊢ (∃ w, dataFirstRowAt c cl g d w) ∨ dataFirstLeft c cl g d := by
+  simp only [dataBodyAt]
+  constructor
+  · iintro (⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %w, H⟩ | H)
+    · ileft; iexists w; unfold dataFirstRowAt; iexists blank, jd, cd, ms, n, Dd, b; iexact H
+    · iright; iexact H
+  · iintro (⟨%w, H⟩ | H)
+    · ileft; unfold dataFirstRowAt
+      icases H with ⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, H⟩
+      iexists blank, jd, cd, ms, n, Dd, b, w; iexact H
+    · iright; iexact H
+
 /-- **The component's representation** (private): the abstract state's authoritative half (D6: the client holds the
 other, `walStore`'s shape) and the body at that state, at some sub-state. -/
 def dataRep (c : DataN) (cl : DataCl GF) (g : DataG) : IProp GF :=
@@ -1837,6 +1877,13 @@ instance dataDirs_timeless (c : DataN) (g : DataG) (e blank : Bool) (jd : Ino) (
     (Dd : backend.Data) : Timeless (dataDirs (GF := GF) c g e blank jd cd ms n Dd) := by
   unfold dataDirs DirCl.own; infer_instance
 
+instance dataDirsF_timeless (c : DataN) (g : DataG) (w blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat)
+    (Dd : backend.Data) : Timeless (dataDirsF (GF := GF) c g w blank jd cd ms n Dd) := by
+  unfold dataDirsF dataSubRowF
+  cases w <;> simp only [Bool.false_eq_true, ↓reduceIte]
+  · unfold DirCl.own; infer_instance
+  · rcases ms with _ | ⟨jm, cm, _ | ⟨js, hs⟩⟩ <;> unfold dataSubClaims DirCl.own <;> infer_instance
+
 theorem osSpineDur_timeless (j : Ino) (cs : List GoString) (j' : Ino) : Timeless (osSpineDur (GF := GF) j cs j') := by
   induction cs generalizing j with
   | nil => unfold osSpineDur; infer_instance
@@ -1980,6 +2027,7 @@ instance dataBodyAt_timeless (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataA
   haveI := fun j J i0 is => dataRenNameV_timeless (GF := GF) g j J i0 is
   haveI := fun made => dataSnapsB_timeless (GF := GF) c g made d
   haveI := fun e blank jd cd ms n Dd => dataDirs_timeless (GF := GF) c g e blank jd cd ms n Dd
+  haveI := fun w blank jd cd ms n Dd => dataDirsF_timeless (GF := GF) c g w blank jd cd ms n Dd
   haveI := fun j cs j' => osSpineDur_timeless (GF := GF) j cs j'
   haveI := fun blank ms n Dd => dataDbFirst_timeless (GF := GF) c g blank ms n Dd
   haveI := dataKBLeft_timeless (GF := GF) cl d
@@ -1997,7 +2045,7 @@ theorem dataBody_absent (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (
   cases ph with
   | first =>
     simp only [dataBodyAt]
-    iintro ⟨(⟨%blank, %jd, %cd, %ms, %n, %Dd, %b0, -, Hfr, Hl, -⟩ |
+    iintro ⟨(⟨%blank, %jd, %cd, %ms, %n, %Dd, %b0, %w, -, Hfr, Hl, -⟩ |
       HL), Hf⟩
     rotate_left
     · unfold dataFirstLeft

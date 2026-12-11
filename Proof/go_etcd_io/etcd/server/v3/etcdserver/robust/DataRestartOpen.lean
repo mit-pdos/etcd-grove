@@ -2017,7 +2017,7 @@ theorem dataBody_floor (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (p
   cases ph with
   | first =>
     simp only [dataBodyAt]
-    iintro ⟨Hbo, (⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %h, Hf, -⟩ | HL)⟩
+    iintro ⟨Hbo, (⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %w, %h, Hf, -⟩ | HL)⟩
     rotate_left
     · icases dataFirstLeft_fresh c cl g d $$ HL with ⟨%b, Hf, -⟩
       iunfold dataFresh at Hf
@@ -2082,7 +2082,7 @@ theorem dataBody_spine (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (p
   cases ph with
   | first =>
     simp only [dataBodyAt]
-    iintro ⟨Hbo, (⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %h, Hf, -⟩ | HL)⟩
+    iintro ⟨Hbo, (⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %w, %h, Hf, -⟩ | HL)⟩
     rotate_left
     · icases dataFirstLeft_fresh c cl g d $$ HL with ⟨%b, Hf, -⟩
       iunfold dataFresh at Hf

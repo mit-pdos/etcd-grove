@@ -59,7 +59,7 @@ theorem dataBodyAt_bornPh [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
   | first =>
     iexfalso
     simp only [Perennial.EtcdGrove.Robust.dataBodyAt]
-    icases Hbody with (⟨%bl, %jd, %cd, %ms, %n, %Dd, %b, -, Hf, -⟩ | HL)
+    icases Hbody with (⟨%bl, %jd, %cd, %ms, %n, %Dd, %b, %w, -, Hf, -⟩ | HL)
     · iapply dataBorn_fresh c.γf _ b $$ [Hf]
       iframe Hb Hf
     · icases Perennial.EtcdGrove.Robust.dataFirstLeft_fresh c cl g d $$ HL with ⟨%b, Hf, -⟩

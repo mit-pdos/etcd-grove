@@ -432,10 +432,10 @@ theorem dataWinH_touch {jm : Ino} {cd cm cm' : DirCl} {ss : Option (Ino × Names
     (H : dataWinH cd (some (jm, cm, ss)) n) : dataWinH cd (some (jm, cm', ss)) n := by
   intro K hK jm0 cm0 js hs he hsn
   simp only [Option.some.injEq, Prod.mk.injEq] at he
-  obtain ⟨rfl, rfl, rfl⟩ := he
-  have hcm := hH K (fun c hc => hK c (dataHs_cm_memT cd cm0 jm0 _ c hc))
-  refine H K (fun c hc => ?_) jm0 cm js hs rfl ?_
-  · rcases dataHs_mem_cmT cd cm cm0 jm0 _ c hc with h | h
+  obtain ⟨h1, h2, h3⟩ := he; subst h1 h2 h3
+  have hcm := hH K (fun c hc => hK c (dataHs_cm_memT cd cm' jm _ c hc))
+  refine H K (fun c hc => ?_) jm cm js hs rfl ?_
+  · rcases dataHs_mem_cmT cd cm cm' jm _ c hc with h | h
     · exact hcm c h
     · exact hK c h
   · rw [← hV1 K go!"snap" (by decide)]; exact hsn

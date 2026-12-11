@@ -383,7 +383,7 @@ theorem dataFirstOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
   simp only at hph
   subst hph
   isimp only [dataBodyAt] at Hbody
-  icases Hbody with (⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %htie, Hfr, Hlife, ⟨%xf, Hfl, %hxf⟩, Hdirs, Hdbf,
+  icases Hbody with (⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %w, %htie, Hfr, Hlife, ⟨%xf, Hfl, %hxf⟩, Hdirs, Hdbf,
     Hsnaps, %p, Hdb, %w, Hdt⟩ | HL)
   rotate_left
   · iexfalso; iapply dataFirstLeft_rowC c cl g d x
