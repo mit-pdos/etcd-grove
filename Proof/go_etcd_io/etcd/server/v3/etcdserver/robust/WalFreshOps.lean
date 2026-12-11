@@ -10,8 +10,9 @@ phase (ledger "the fresh arm's probed phase", 2026-12-09):
 - `walStoreF_probe`: from code's unpinned witness (`walRWF … none`, whose quarter at `walUnpinV` finds the store
   unpinned), the store moves to the probed phase at the incarnation its WAL at rest holds (`walRestAt`), so that code
   can name it to `Exist`, `Unsaved` and `Discard` (the generation running, `notCrashed`; area D's view raised to named).
-- `wal.ValidSnapshotEntries.tornLawF.law`: an OPEN law (a hypothesis, never an axiom), the fresh store's analogue of
-  `tornLawL.law`: at area D's files `ValidSnapshotEntries` returns only index-0 snapshot pairs.
+- `wal.ValidSnapshotEntries.tornLawF.law`: the fresh store's analogue of `tornLawL.law`: at area D's files, nothing
+  cut and a pre-crash history with no snapshot record (`walNoSnapH`, #92 D22), `ValidSnapshotEntries` returns only
+  index-0 snapshot pairs; proved (`tornLawF_holds`, `WalFreshTornF.lean`).
 
 Defs tier: definitions and lemmas only.
 -/
@@ -1298,32 +1299,40 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 
-/-- **`ValidSnapshotEntries` at area D's files, over lent rows** (OPEN law: a hypothesis, never an axiom; ledger
-"`wal.ValidSnapshotEntries.tornLawF.law`", 2026-12-09; SCAFFOLD's open-law table, beside `tornLawL`; for M5 with
-`h_tornLaw` and `tornLawL`). The fresh store's analogue of `tornLawL.law` (`WalRestartVse.lean`), its rows reading a
-WAL at the incarnation `iw` with the durable history empty (`walFilesFactsC id cid σ []`: area D, a pending birth's
-first `Save` written and not synced): `ValidSnapshotEntries` errs, or returns snapshot pairs all at index 0 (the base
-pair `walpb.Snapshot{}`); the files are given back.
+/-- **A pre-crash history with no snapshot record** (#92 D22, P22): what area D's files carry of the pre-crash
+history `walPreH` names. Go: `SaveSnapshot` is never called before the first `Save` is synced (fork `94728676f`:
+raft's `SaveSnap`, `server/etcdserver/raft.go:269`, needs a `MsgSnap`, which comes only after the member answered after
+`Save`, `:276`; the apply thread's snapshot waits on `notifyc`, `server.go:1004`, sent after `Save`, `raft.go:296`,
+`:319`), so an unborn WAL's history, synced or not, holds none. -/
+def walNoSnapH (H0 : List (WalOpG WalEnt)) : Prop :=
+  ∀ o ∈ H0, ∀ m al, o ≠ WalOpG.snap m al
 
-Why it is believed true (not proved; the W-SYNC argument): an unsynced snapshot record is the last non-zero op of the
-history, because `SaveSnapshot` holds `w.mu` from its write through its `sync` (`wal.go`, `SaveSnapshot`: `w.mu.Lock()`,
-`w.encoder.encode`, `w.sync()`; and `cut` under the same lock), and raft's `SaveSnap` precedes the next `Save`
-(`etcdserver/raft.go`, `Ready` handling); so with the durable history empty, a torn snapshot record has no state
-record after it to validate it, and VSE filters it (index above commit 0). The apply thread's `SaveSnapshot`
-(`CreateSnapshot`/`snapshot`) needs applied entries, which a blank durable WAL at a first start does not have.
-The general write-order form ("a state written after a snapshot record finds it durable") was retracted: it does not
-cover a state written before the snapshot record (`logs/h7/vse-wo/scope.md`: unsynced `Save(c1)`, `Save(c2 ≥ i)`, then
-`SaveSnapshot(i)`; a crash tears `c1`, and VSE returns `i`). The M5 choice between W-SYNC and the certified form
-(`snapSaved ∨ ≤ backend`) is recorded in the plan by the VSE helper. -/
+/-- **`ValidSnapshotEntries` at area D's files, over lent rows** (#92 D22, P22: was an OPEN law, a hypothesis;
+proved by `tornLawF_holds`, `WalFreshTornF.lean`, from `ValidSnapshotEntries`' spec; ledger
+"`wal.ValidSnapshotEntries.tornLawF.law`", 2026-12-09, and its D22 amendment). The fresh store's analogue of
+`tornLawL.law` (`WalRestartVse.lean`), its rows reading a WAL at the incarnation `iw` with the durable history empty
+(`walFilesFactsC id cid σ []`: area D, a pending birth's first `Save` written and not synced) and nothing cut
+(`d.cut = 0`), and the generation's pre-crash history `H0` of the WAL directory (`walPreH`) holding no snapshot record
+(`walNoSnapH`): `ValidSnapshotEntries` errs, or returns snapshot pairs all at index 0 (the base pair
+`walpb.Snapshot{}`); the files are given back.
+
+(D22) The two premises are new. The torn arm of `ValidSnapshotEntries`' spec returns snapshots of the history
+extended by torn operations `os` standing for operations of `H0` (membership only), so without a fact of `H0` a torn
+`snap i` and a torn state committing `i` (from `H0 = [Save(c ≥ i), SaveSnapshot(i)]`, which the WAL layer allows)
+give a pair at `i`; and `walValidSnaps [] k = []` for `k ≠ 0`. The general write-order form ("a state written after a
+snapshot record finds it durable") was retracted: it does not cover a state written before the snapshot record
+(`logs/h7/vse-wo/scope.md`: unsynced `Save(c1)`, `Save(c2 ≥ i)`, then `SaveSnapshot(i)`; a crash tears `c1`, and VSE
+returns `i`). -/
 abbrev wal.ValidSnapshotEntries.tornLawF.law : Prop :=
   ∀ [go.BasicIntoValInj] {Ph : Type} [LE Ph] [Std.IsPreorder Ph] (Nk : Namespace) (Wt RowsT RowsP : Ph → IProp GF)
-    (o : Ph) (lg : Loc) (a : WalA GF) (iw : Nat) (id cid : w64) (σ : StorContents) (qp : Qp) (dd : GoString),
+    (o : Ph) (lg : Loc) (a : WalA GF) (iw : Nat) (id cid : w64) (σ : StorContents) (qp : Qp) (dd : GoString)
+    (H0 : List (WalOpG WalEnt)),
   a.dir = srvWalDirOf dd → WalFs.InArea a.r a.dir go!"wal" → cleanAbsPath a.r → Fs.PathFits a.dir →
   (↑Nk : CoPset) ⊆ WalFs.walAuMask →
-  walRowUnl RowsT a iw (fun d => walFilesFactsC id cid σ [] d) o →
+  walRowUnl RowsT a iw (fun d => walFilesFactsC id cid σ [] d ∧ d.cut = 0) o → walNoSnapH H0 →
   (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
-      walFilesH a ∗ Wt o ∗ srvFilesLent Nk Wt RowsT RowsP ∗ walAreaHeld a qp }}
+      walFilesH a ∗ Wt o ∗ srvFilesLent Nk Wt RowsT RowsP ∗ walAreaHeld a qp ∗ WalFs.walPreH a.dir H0 }}
     (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.ValidSnapshotEntries)) (Val #lg)) (Val #(a.dir)))
   {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
       walAreaHeld a qp ∗ walFilesH a ∗ Wt o ∗

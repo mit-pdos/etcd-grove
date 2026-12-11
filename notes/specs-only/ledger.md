@@ -29519,6 +29519,21 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   Change: the law, a hypothesis (never an axiom): at area D's files, `ValidSnapshotEntries` errs or returns only pairs
   at index 0, the files given back. Discharged with `tornLaw` and `tornLawL` by a VSE spec strengthening (the torn arm
   with the write order), a separate helper's. Decision: approved by the coordinator via the H7 lead (2026-12-09).
+- **`wal.ValidSnapshotEntries.tornLawF.law` amended and proved (#92 D22/P22, 7608877123; WAL part (A'),
+  7608937704; 2026-12-10).** Spec: the law (robust, `WalFreshOps.lean`), and the WAL layer's `PreTie`/`PreMono`
+  (`storage/wal/Inv.lean`) and `walCrashPre` (`storage/wal/Crash.lean`). Defect: the law took no fact of the pre-crash
+  history `H0` that VSE's torn arm names (`walPreH`), so a torn `snap i` with a torn state committing `i` (from
+  `H0 = [Save(c ≥ i), SaveSnapshot(i)]`, which the WAL layer allows) gives a pair at `i`: unprovable as stated; and its
+  post's `snaps ≠ []` needs `d.cut = 0`, which its row premise lacked. The crash view stated the new generation's
+  `walPreH` as `lay.pre ∨ dd.H`, which no client can relate to anything it holds (`PreTie` tied `lay.pre` to the old
+  generation's element only while the old tail had a target, and a pending cut's alternative layout keeps a target
+  the cut layout lost). Change: (A') `PreTie` also ties every layout's `pre` to its directory's element or to `[]`
+  (`Create`'s); `PreMono` keeps a `pre` or starts it at `[]` (`PreKeep`); `walCrashPre`'s element is the old
+  history, `[]`, or the old generation's element; new `walPreH_crash` exports it for a named WAL. The law takes
+  `d.cut = 0` in its rows and `walPreH a.dir H0 ∗ ⌜walNoSnapH H0⌝`, and is proved (`tornLawF_holds`,
+  `WalFreshTornF.lean`, from VSE's spec). Its producer (area D's representation carrying `walNoSnapH` across crashes,
+  part 3) is open. `walPreH`'s meaning unchanged; no trusted spec or axiom changed. Decision: (A) approved by
+  coordinator-E (7608937704), (A') by the d4-hSC lead within it; the law's text (part 1) pending E.
 - **Gap 4: `Exist`'s `false` at an unnamed unsaved WAL (#92 H7, H7-discard, 2026-12-09; ruling (b)).** Specs:
   `walExistF.law`'s false arm (FCORE, `BootFirstComp.lean:158-159` at `c8fb550aef`), `walFreshPin`'s checked phase
   and `walStoreF_rename` (robust, `WalRestart.lean`, `WalCreateOps.lean`). Defect: `Exist` answers `false` on a fresh,
