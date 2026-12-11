@@ -134,6 +134,34 @@ theorem srvPeerUrlsOk_plain (γ : SrvRaft) (cl : Loc) :
   iapply (srvPeerUrlsPlain_of_dir cl γn.dir Hok.1.2.2)
   iexact Hc
 
+/-- **Each leader URL, a raft host** (lease 7(b) Phase B, R2's requirement, coordinator-E's relay 2026-12-11): one
+network `γn` with the server's payload, and every URL of the list `http://` followed by a host `h` that is a valid URL host
+(`http.urlHostOk`: `RenewHTTP`'s `urlOf h …` premise) and answers the raft protocol of `γn` (`http.httpProtoAt`). -/
+theorem srvLeaderUrls_hosts (γ : SrvRaft) (urls : List GoString) :
+    srvLeaderUrls (GF := GF) γ urls ⊢
+      ∃ γn : NetNames GF, ⌜γn.N = srvNet γ⌝ ∗
+        □ ∀ u : GoString, ⌜u ∈ urls⌝ -∗ ∃ h : GoString, ⌜u = go!"http://" ++ h ∧ http.urlHostOk h⌝ ∗
+          http.httpProtoAt h (raftProto (netRh γn)) := by
+  iunfold srvLeaderUrls
+  iintro ⟨%γn, %k, #Hp, %Hok⟩
+  obtain ⟨Hd, HN, rfl⟩ := Hok
+  iexists γn
+  isplitr
+  · ipureintro; exact HN
+  iintro !> %u %hu
+  have hpl : types.plainPeerURL u := Hd.2.2 k u hu
+  obtain ⟨hpre, hhp⟩ := hpl
+  have hs : u = go!"http://" ++ u.drop 7 := by
+    have h := List.isPrefixOf_iff_prefix.1 hpre
+    obtain ⟨t, ht⟩ := h
+    rw [← ht]; simp
+  iexists u.drop 7
+  isplitr
+  · ipureintro; exact ⟨hs, hhp⟩
+  iunfold peerAddrsOk at Hp
+  have hm : go!"http://" ++ u.drop 7 ∈ γn.dir k := by rw [← hs]; exact hu
+  iapply Hp $$ %k %(u.drop 7) %hm
+
 end net
 
 end EtcdGrove

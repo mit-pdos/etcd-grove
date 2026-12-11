@@ -101,6 +101,8 @@ theorem Run.wp_proof
   icases etcdstart.memberBoot_restartFacts γ ctxs ρ E₀ Φs id $$ Hmb with ⟨#Hrfs, Hmb⟩
   ihave Hfresh := etcdstart.memberStartRes_fresh _ _ γn rfl $$ Hstart
   icases etcdstart.memberFreshRes_verify _ _ γn $$ Hfresh with ⟨#Hvoff, Hfresh⟩
+  -- (lease 7(b) Phase B) the network's peer URLs' protocol, for `NewServer`'s `#Hpao`
+  icases etcdstart.memberFreshRes_net _ _ γn $$ Hfresh with ⟨#Hpao, Hfresh⟩
   (try wp_auto)
   -- `s, err := startMember(lg)`
   wp_apply (wp_startMember N lg (LogEntry.toEntries boot 0) ctxs id γ ρ E₀ Φs γn HwbN hvs hrule

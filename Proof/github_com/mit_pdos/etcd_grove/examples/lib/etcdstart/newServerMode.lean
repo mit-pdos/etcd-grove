@@ -85,6 +85,8 @@ theorem newServerMode.wp_proof
   -- mode-indexed rows at `false` are today's (by definition)
   -- (sweep repairs 1, B4) `ETCD_VERIFY` off, from the member's fresh bundle
   icases memberFreshRes_verify _ _ _ $$ Hfresh with ⟨#Hvoff, Hfresh⟩
+  -- (lease 7(b) Phase B) the network's peer URLs' protocol, for `NewServer`'s `#Hpao`
+  icases memberFreshRes_net _ _ _ $$ Hfresh with ⟨#Hpao, Hfresh⟩
   have wpNS : NewServer.specG (GF := GF) (hG := hG) := wp_NewServer
   wp_apply (wpNS _ ⟨[httpURL peerAddr], [httpURL client], M, iu⟩
       γ id ctxs ρ E₀ N Φs γn dir γd lm hraft (by rw [hboot]; exact hrule) (fun h => absurd h Hnsn) hc0 hch hlog
@@ -215,6 +217,8 @@ theorem newServerMode.wp_proofAt
   -- mode-indexed rows at `false` are today's (by definition)
   -- (sweep repairs 1, B4) `ETCD_VERIFY` off, from the member's fresh bundle
   icases memberFreshRes_verify _ _ _ $$ Hfresh with ⟨#Hvoff, Hfresh⟩
+  -- (lease 7(b) Phase B) the network's peer URLs' protocol, for `NewServer`'s `#Hpao`
+  icases memberFreshRes_net _ _ _ $$ Hfresh with ⟨#Hpao, Hfresh⟩
   have wpNS : NewServer.specGAt (GF := GF) (hG := hG) := wp_NewServer
   wp_apply (wpNS _ ⟨[httpURL peerAddr], [httpURL client], M, iu⟩
       γ id ctxs ρ E₀ N Φs γn dir γd lm γl hraft (by rw [hboot]; exact hrule) (fun h => absurd h Hnsn) hc0 hch hlog
@@ -353,6 +357,8 @@ theorem newServerMode.wp_proofF
   -- mode-indexed rows at `false` are today's (by definition)
   -- (sweep repairs 1, B4) `ETCD_VERIFY` off, from the member's fresh bundle
   icases memberFreshRes_verify _ _ _ $$ Hfresh with ⟨#Hvoff, Hfresh⟩
+  -- (lease 7(b) Phase B) the network's peer URLs' protocol, for `NewServer`'s `#Hpao`
+  icases memberFreshRes_net _ _ _ $$ Hfresh with ⟨#Hpao, Hfresh⟩
   have wpNS : NewServer.specGAtA (GF := GF) (hG := hG) := wp_NewServer
   -- the lessor's slot and the auth names (unused with auth off), allocated here
   have hAl : ⊢ |={⊤}=> ∃ γl : GName, ⌜γl ∉ ([] : List GName)⌝ ∗
@@ -481,6 +487,8 @@ theorem newServerMode.wp_proofRestart
     Hnk, Hlw, #Hkvinv⟩
   obtain ⟨hraft, hc0, hch, hlog, hpfx, hΦs, hNx, hslg, hau⟩ := Hρ
   -- the stopped member's image, at its witnesses
+  -- (lease 7(b) Phase B) the network's peer URLs' protocol, for `NewServer`'s `#Hpao`
+  icases memberRestartRes_net _ _ _ _ _ _ $$ Hrr with ⟨#Hpao, Hrr⟩
   ihave Himg := memberRestartRes_boot _ _ _ _ _ $$ Hrr
   iunfold srvDiskImage at Himg
   icases Himg with ⟨%S, %σ, %i, %A, %D, %mb, %Mr, Himg⟩
