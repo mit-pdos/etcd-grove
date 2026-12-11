@@ -442,10 +442,12 @@ for `nil`; empty `members` and `removed` maps; `downgradeInfo` `&DowngradeInfo{E
 `versionChanged` nil), then one member per entry under its id (`NewMember(name, urls, token, nil)`:
 `bootGo.memberOf`, so the map is `bootGo.memMap`, each member owned with its peer URLs' slice and a
 nil client URLs' slice), then `genID()` sets `cid` (`bootGo.cid`). `MemberByName` and
-`isMemberBootstrapped` only read it. -/
+`isMemberBootstrapped` only read it. (2026-12-11, ledger: recF) `c` not nil,
+from the constructor's `⌜c ≠ null⌝` post: what `Recover`'s owned case takes (the model's `&c.Mutex` does not
+fault on a nil `c`, `notes/perennial-changes.md`). -/
 def clusterBuilt (c : Loc) (U : BootURLs) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) :
     IProp GF :=
-  iprop(∃ (ms : GMap w64 Loc) (lgc rp dp : Loc),
+  iprop(∃ (ms : GMap w64 Loc) (lgc rp dp : Loc), ⌜c ≠ null⌝ ∗
     membership.rcLgAddr c ↦ lgc ∗ zapLoggerOk lgc ∗
     membership.rcLocalIDAddr c ↦ (W64 0 : w64) ∗
     membership.rcCidAddr c ↦ bootGo.cid U cfg.InitialClusterToken' ∗

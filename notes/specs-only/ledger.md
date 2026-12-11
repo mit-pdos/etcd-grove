@@ -58,6 +58,25 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-12-11: `membership.RaftCluster.Recover.specFolded` (owned case) and `bootClusterRows` (rows): `⌜c ≠ null⌝` in their posts unprovable (d4 M1 pending callees, recF; branch `d4-m1-callees-recf/2026-12-11`)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/membership/RaftCluster__RecoverFolded.lean`,
+  `Recover.specFolded` (owned case); the rows law `bootClusterRows` (its `⌜c ≠ null⌝`); the defs `clusterBuilt`
+  (`Proof/.../etcdserver/BootParts.lean`) and `clusterBuiltR` (`Proof/.../etcdserver/BootRestartParts.lean`).
+- **Defect.** Unprovable: the owned post's `⌜c ≠ null⌝` follows from nothing in the precondition, which holds only
+  points-tos at `structFieldRef RaftCluster f c`. Not etcd's: in Go, `cluster.go:263` `c.Lock()` (`&c.Mutex`)
+  panics on a nil `c`.
+- **Evidence.** The model's nil-field-address gap (`notes/perennial-changes.md`, "Soundness: a field address
+  through a nil pointer does not panic"): `structFieldRef_step` computes `&c.Mutex` at `c = null` without
+  panicking, and `structFieldRef` has no law at `null` (`structFieldRef_plain` needs `0 < l.addr`). Counter-model:
+  `c = null`, every `structFieldRef _ f null` a distinct valid location; `Recover` runs to its end.
+- **Proposed change.** `⌜c ≠ null⌝` added to the defs `clusterBuilt` and `clusterBuiltR`, from
+  `NewCluster`/`NewClusterFromURLsMap`'s `⌜c ≠ null⌝` posts; `bootstrappedCluster.Finalize`'s proof takes its
+  `Hclnn` from there (both arms); `Recover.specFolded`'s owned case takes `⌜c ≠ null⌝` as a precondition, its post
+  unchanged. The rows law's `⌜c ≠ null⌝` is dropped from its right-hand side by the rows sub-helper
+  (`d4-m1-callees-rows/2026-12-11`).
+- **Decision.** Accepted: the hSC lead (etcd-grove-d4), 2026-12-11.
+
 ## 2026-12-08: the lease package's `leaseMeta` and `lessorTimeMu` (and `lessor.findExpiredLeases.spec`): the per-lease expiry record (lease timing stage B, step 4's lease half, milestone 2d; branch `lease-s4lease/2026-12-08`)
 
 - **Spec.** No statement's text changes but `lease.lessor.findExpiredLeases.spec` (`Spec/.../lease/lessor__findExpiredLeases.lean`),
