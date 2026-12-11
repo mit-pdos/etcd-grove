@@ -281,7 +281,7 @@ theorem specCaseComp_lentFresh (L : GooseLocalGS etcdDistGF)
   · iintro %i0 %h ⟨Hdh, HQk⟩
     simp only [K, dataHalfKSel, ↓reduceIte]
     icases HQk with ⟨⟨%d', Hqk⟩, Hfr, #Hhs, %hh⟩
-    imod (hSD cfg N.c cl n.g γt d' i0 h hNdd) $$ [Hdh Hqk Hfr] with ⟨#Hsh, Hrd, Hqs⟩
+    imod (hSD cfg N.c (cl.at N.γkb) n.g γt d' i0 h hNdd) $$ [Hdh Hqk Hfr] with ⟨#Hsh, Hrd, Hqs⟩
     · iframe Hdh Hqk Hfr
     imodintro
     rw [← himgN]
