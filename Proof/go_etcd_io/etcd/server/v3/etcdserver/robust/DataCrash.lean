@@ -685,6 +685,8 @@ theorem dataCarry_first (L L' : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (g
   unfold dataFirstLife
   iintro ⟨Hl, Hf, Hx⟩
   icases Hl with (⟨%hfrt, HKL, -⟩ | ⟨%D, %hw, HKL, Hh⟩)
+  -- (C6) the crash carries the leftover (`KBc_0`), the generation's mark dropped
+  all_goals ihave HKL := dataKBLeftU_left (hG := ⟨G, atCtxD L⟩) cl g _ $$ HKL
   · ileft
     iapply dataCarry_fresh L L' c cl hc hfrt 0 (fun _ _ => Nat.zero_le _) (fun _ => Nat.zero_le _) rfl
     isplitl [HKL]; · iapply dataKBLeft_out cl (first_db_out (firstTie_of_fresh hft hfrt) hc) $$ HKL

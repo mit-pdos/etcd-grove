@@ -224,8 +224,8 @@ theorem dataBootF (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : DataAb
   imod token_alloc (GF := GF) with ⟨%γfo, Hfo⟩
   -- (liveinst T1, D-T1.4′) the live-take marks' registry, empty, its authority in the pre-birth floor
   imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := Unit) with ⟨%γlt, Hlt⟩
-  -- (#92 D28 (1) C5) the unkeyed mark: a first start's body has no unkeyed payload; a fresh name, unused
-  imod dghostVar_alloc (GF := GF) false with ⟨%γuk, -⟩
+  -- (#92 D28 (1) C5, C6 (b2)) the unkeyed mark, unshot with the first start's unkeyed payload (`dataKBLeftU`)
+  imod dghostVar_alloc (GF := GF) false with ⟨%γuk, Huk⟩
   let g : DataG := ⟨γps, γpr, γpk, γk, γdb, γa, γv, γdr, γbn, γpn, γwt, γtk, γfo, γdt, γrt, γlt, γuk⟩
   -- the handles' registry: the snapshot directory's pin unset, the registries empty
   imod inv_alloc dataHN E (dataHB c cl g) $$ [Hps2 Hpr Hpk] with #Hreg
@@ -242,7 +242,7 @@ theorem dataBootF (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : DataAb
       iapply BigSepM.bigSepM_empty.2; iempintro
   -- the store, at `first`
   imod inv_alloc dataN E iprop(dataRep c cl g ∨ (crashed (hC := (atCtxD L).goose_crashGS) ∗ token γt))
-    $$ [Ha1 Hf0 HKL Hwt Hx Htk1 Htk2 Hlt Hcd Hsub Hlb Hdr1 Hk1 Hv1 Hps1 Hdb Hdt Hrt] with #Hst
+    $$ [Ha1 Hf0 HKL Hwt Huk Hx Htk1 Htk2 Hlt Hcd Hsub Hlb Hdr1 Hk1 Hv1 Hps1 Hdb Hdt Hrt] with #Hst
   · inext
     ileft
     iunfold dataRep
@@ -256,10 +256,12 @@ theorem dataBootF (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : DataAb
     · ipureintro
       exact ⟨.inl ⟨hdb0, .inl hpend⟩, fun _ _ _ => .inl hdb0, fun h => by rw [hsm] at h; cases h⟩
     isplitl [Hf0]; · iunfold dataFresh; iexact Hf0
-    isplitl [HKL Hwt]
+    isplitl [HKL Hwt Huk]
     · iunfold dataFirstLife; ileft
-      iframe HKL
       isplitr; · ipureintro; exact htie
+      -- (#92 D28 (1) C6 (b2)) the payload unkeyed, the generation's mark unshot (the first start's re-key shoots it)
+      isplitl [HKL Huk]
+      · iapply dataKBLeftU_un _ g; iframe HKL Huk
       iexact Hwt
     isplitl [Hx Htk1 Htk2 Hlt]
     · iexists 0
@@ -456,8 +458,8 @@ theorem dataBootF_snapLeft (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d
   imod token_alloc (GF := GF) with ⟨%γfo, Hfo⟩
   -- (liveinst T1, D-T1.4′) the live-take marks' registry, empty, its authority in the pre-birth floor
   imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := Unit) with ⟨%γlt, Hlt⟩
-  -- (#92 D28 (1) C5) the unkeyed mark: a first start's body has no unkeyed payload; a fresh name, unused
-  imod dghostVar_alloc (GF := GF) false with ⟨%γuk, -⟩
+  -- (#92 D28 (1) C5, C6 (b2)) the unkeyed mark, unshot with the first start's unkeyed payload (`dataKBLeftU`)
+  imod dghostVar_alloc (GF := GF) false with ⟨%γuk, Huk⟩
   let g : DataG := ⟨γps, γpr, γpk, γk, γdb, γa, γv, γdr, γbn, γpn, γwt, γtk, γfo, γdt, γrt, γlt, γuk⟩
   -- (arm 3, D6 d26b 2026-12-11) the snapshot directory's invariant, allocated from the idle's raw directory (its
   -- certified leftovers and the map's authority inside), and the pin set at its token
@@ -487,7 +489,7 @@ theorem dataBootF_snapLeft (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d
       iapply BigSepM.bigSepM_empty.2; iempintro
   -- the store, at `first`, the leftover body
   imod inv_alloc dataN E iprop(dataRep c cl g ∨ (crashed (hC := (atCtxD L).goose_crashGS) ∗ token γt))
-    $$ [Ha1 Hf0 HKL Hwt Hx Htk1 Htk2 Hlt Hdbn Hdbi Htk0 Hdr Hk1 Hv1 Hdb Hdt Hrt] with #Hst
+    $$ [Ha1 Hf0 HKL Hwt Huk Hx Htk1 Htk2 Hlt Hdbn Hdbi Htk0 Hdr Hk1 Hv1 Hdb Hdt Hrt] with #Hst
   · inext
     ileft
     iunfold dataRep
@@ -501,10 +503,12 @@ theorem dataBootF_snapLeft (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d
     isplitr
     · ipureintro; exact ⟨hpend, hjd, hrw, hclean, hlen, hss⟩
     isplitl [Hf0]; · iunfold dataFresh; iexact Hf0
-    isplitl [HKL Hwt]
+    isplitl [HKL Hwt Huk]
     · iunfold dataFirstLife; ileft
-      iframe HKL
       isplitr; · ipureintro; exact htie
+      -- (#92 D28 (1) C6 (b2)) the payload unkeyed, the generation's mark unshot (the first start's re-key shoots it)
+      isplitl [HKL Huk]
+      · iapply dataKBLeftU_un _ g; iframe HKL Huk
       iexact Hwt
     isplitl [Hx Htk1 Htk2 Hlt]
     · iexists 0

@@ -186,7 +186,7 @@ ruled on its texts: the branch is how the M0 texts are produced (E's "texts befo
   member-level step that opens `memberInvR` at `.pending md`, fires `walFresh_birth` and `dataStore_birth`, is
   unwritten). **Done (#92 item 4, 2026-12-10): `dataBootF`** (the `.first` allocator, `I_comp_boot_fresh`'s) allocates the
   first generation's `γtk` at `(none, 0)`, both halves (`dataTakeFirst_alloc`), into the `.first` body; the unwritten
-  steps `first → opened → moved` carry it unchanged (dataB's `dataFirstOpenGlue` does). Non-vacuity of the new arm
+  steps `first → opened → moved` carry it unchanged (the first open's glue, `btfOpenGlue`, does; dataB's `dataFirstOpenGlue` was deleted by C6). Non-vacuity of the new arm
   conjunct: `dataTakeFirst_alloc`. Not in theorem A's, `clusterStartDCC`'s, `member_crash_boot_R`'s TCB nor in the
   etcd `TopLevelRobustness` statement cones.
 - **M5 item: the recover case's take marks the token** ((β′), H7-restcrash 2026-12-09, the H7 lead). `bootRestartS.recover`
@@ -1642,8 +1642,9 @@ Ledger "the first start's torn open lend", "`btfTornIc.law` as planned is false"
   - `dataMdG` (D10: `dataTornMd`, `dataKBT_step`/`_sync` deleted; the torn path opens at `dataMdG`);
   - the lend, `dbKeepFS_lendC`/`_ofFileC`;
   - `dataOpen0K` (`dataOpen0G` over any payload);
-  - the glue `dataFirstOpenGlue` (`.first` → `.opened`) and `dataFirstOpen0`, `newFileM` at `dataMdG` (D10: from the
-    client's `kbStepI cl.KBc cl.IC`/`kbSyncI cl.KBc cl.Out` through `dataKBStep_holds`).
+  - (deleted, #92 D28 (1) C6 (b2), E #92 7614541191: dead, the live open is `btfOpenGlue`) the glue
+    `dataFirstOpenGlue` (`.first` → `.opened`) and `dataFirstOpen0`, `newFileM` at `dataMdG` (D10: from the client's
+    `kbStepI cl.KBc cl.IC`/`kbSyncI cl.KBc cl.Out` through `dataKBStep_holds`).
 
   What code supplies beyond `btfFx0`:
   - `dataFPn J h`: the claim's `HistCoh` and its writes of `db` below a committed `n'`. On the torn path the
@@ -1662,8 +1663,7 @@ Ledger "the first start's torn open lend", "`btfTornIc.law` as planned is false"
     states.
   - Eventual fix (b), to be proposed with D10: the certificate law only at the opened backend's names.
 - **`btfTornOpen.law`** (branch `robust-data2-torn/2026-12-09`, BtFDataDefs): the item above no longer blocks it (D10);
-  its data-side open is `dataFirstOpen0` at `dataMdG`.
-  - Its data-side open is `dataFirstOpen0`.
+  its data-side open is `btfOpenGlue` at `dataMdG` (was `dataFirstOpen0`, deleted by C6).
   - It gains the premise `d.db = some D0 ∧ D0 ≠ ∅`. Discharge site: the torn `haveWAL` path's caller, from the
     member's phase. A named WAL means the member is past the first `Save`'s pending phase, whose `phaseOk` gives
     `dbLive` through `freshTie`'s stage.
