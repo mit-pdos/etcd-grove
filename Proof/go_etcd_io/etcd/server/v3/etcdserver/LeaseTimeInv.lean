@@ -36,6 +36,11 @@ def promiseN : Namespace := nroot .@ "lease_promise"
 /-- The promotion records' invariant's namespace. -/
 def promoN : Namespace := nroot .@ "lease_promo"
 
+/-- **The prefix `P` ends with the claim `ε`'s entry**: its latest claim is `ε`, the one before it `ε - 1`. -/
+def lastIsClaim (γk : KVNames) (P : List EntryModel) (ε : Nat) : Prop :=
+  uint.nat (kvClaim γk P) = ε ∧ ∃ (P' : List EntryModel) (e : EntryModel), P = P' ++ [e] ∧
+    uint.nat (kvClaim γk P') + 1 = ε
+
 section srv
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -107,13 +112,16 @@ theorem realTimeLbK_maxL (γk : KVNames) (G : List (Rat × List w64)) :
 
 /-- **What a promise `(c, X)` of lease `id` is below** (§1.3, persistent): (#90 s23) its witness (W), `promiseWitK`;
 (F) a registered time's floor, validated for `c`, at the lease's TTL; (S) a refresh's token of the epoch `c` on `c`'s
-lessor (by `eo`), or the grant promise with its stamp. -/
+lessor (by `eo`), or the grant promise with its stamp, and (#90 pg97, T-pg97a) the grant in `c`'s epoch: `id` not
+live at the prefix ending with `c`'s claim entry. -/
 def promiseOkK (γk : KVNames) (id c : w64) (X : Rat) : IProp GF :=
   iprop(promiseWitK γk id c ∗ (∃ (τ : Rat) (t : w64), stampOkK γk c τ ∗ ttlK γk id t ∗
       ⌜X ≤ τ + ((γk.lt.D + sint.Z t * 1000000000 : Int) : Rat) / (1 + Clock.rho)⌝) ∗
     ((∃ (γl : GName) (n : Nat) (x : lease.XEntry), uint.nat c ↪[γk.lt.eo]□ (some γl : Option GName) ∗
         lease.renewTok γl id (uint.nat c) n x ∗ ⌜X ≤ x.E⌝) ∨
-      (∃ (τ0 : Rat) (t : w64), id ↪[γk.lt.gs]□ τ0 ∗ ttlK γk id t ∗ ⌜X = promiseUntilK τ0 t⌝)))
+      (∃ (τ0 : Rat) (t : w64), id ↪[γk.lt.gs]□ τ0 ∗ ttlK γk id t ∗ ⌜X = promiseUntilK τ0 t⌝ ∗
+        □ (∀ Pc : List EntryModel, monoListLbOwn γk.rlog Pc -∗
+          ⌜lastIsClaim γk Pc (uint.nat c) → id ∉ (kvLeases γk Pc).ids⌝))))
 
 instance promiseOkK_persistent (γk : KVNames) (id c : w64) (X : Rat) :
     Persistent (promiseOkK (GF := GF) γk id c X) := by

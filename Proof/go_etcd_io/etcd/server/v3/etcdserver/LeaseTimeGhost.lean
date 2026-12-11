@@ -663,11 +663,6 @@ theorem srvW_mono (γk : KVNames) (γl : GName) {ids ids' : List w64} (ε : Nat)
   ipureintro
   exact ⟨hP.1, fun id hid => hP.2 id (h id hid)⟩
 
-/-- **The prefix `P` ends with the claim `ε`'s entry**: its latest claim is `ε`, the one before it `ε - 1`. -/
-def lastIsClaim (γk : KVNames) (P : List EntryModel) (ε : Nat) : Prop :=
-  uint.nat (kvClaim γk P) = ε ∧ ∃ (P' : List EntryModel) (e : EntryModel), P = P' ++ [e] ∧
-    uint.nat (kvClaim γk P') + 1 = ε
-
 /-- **`id` was live when the epoch `ε` began** (`Wp`, §1.3); (#90 s23, `tmp/s23-plan.md` §4) with `ε`'s owner, so that
 `Expired`'s payload names the sealed epoch's lessor (`closeOkK_of_seal`'s `eo`), and the prefix's grant ids distinct
 (`hinc`, the grant-once argument). -/
@@ -1069,8 +1064,10 @@ validated for `c` (`stampOkK`, made at the commit): the grant promise is justifi
 its (S) the stamp arm). -/
 theorem promiseOkK_grant (γk : KVNames) (id c : w64) (τ0 : Rat) (t : w64) (hD : 0 ≤ γk.lt.D) :
     ⊢ promiseWitK γk id c -∗ id ↪[γk.lt.gs]□ τ0 -∗ stampOkK (GF := GF) γk c τ0 -∗ ttlK γk id t -∗
+      □ (∀ Pc : List EntryModel, monoListLbOwn γk.rlog Pc -∗
+        ⌜lastIsClaim γk Pc (uint.nat c) → id ∉ (kvLeases γk Pc).ids⌝) -∗
       promiseOkK γk id c (promiseUntilK τ0 t) := by
-  iintro #Hw #Hg #Hs #Ht
+  iintro #Hw #Hg #Hs #Ht #Hnl
   iunfold promiseOkK
   iframe Hw
   isplitl
@@ -1086,7 +1083,7 @@ theorem promiseOkK_grant (γk : KVNames) (id c : w64) (τ0 : Rat) (t : w64) (hD 
     grind
   · iright
     iexists τ0, t
-    iframe Hg Ht
+    iframe Hg Ht Hnl
     ipureintro
     rfl
 
@@ -1112,6 +1109,7 @@ theorem closeOkK_of_seal (γk : KVNames) (γs : ServerRaftNames) (γl : GName) (
       (□ ∀ (n' : Nat) (x : lease.XEntry), ⌜n' ≠ n⌝ -∗ lease.renewTok γl id ε n' x -∗
         |={(⊤ : CoPset) \ ↑promiseN}=> False) -∗
       (□ ∀ (τ0 : Rat) (t : w64), id ↪[γk.lt.gs]□ τ0 -∗ ttlK γk id t -∗
+        □ (∀ Pc : List EntryModel, monoListLbOwn γk.rlog Pc -∗ ⌜lastIsClaim γk Pc ε → id ∉ (kvLeases γk Pc).ids⌝) -∗
         |={(⊤ : CoPset) \ ↑promiseN}=> ⌜promiseUntilK τ0 t ≤ xs.E⌝) -∗
       ((∃ (cε : w64) (τp τs : Rat) (γl' : GName), ⌜uint.nat cε = ε ∧ lease.floorOk τs γk.lt.D xs ∧ τp ≤ τs⌝ ∗
           promoRecK γk cε τp γl' ∗ □ (∀ t : w64, ttlK γk id t -∗ ⌜xs.t = sint.Z t⌝)) ∨
@@ -1126,7 +1124,7 @@ theorem closeOkK_of_seal (γk : KVNames) (γs : ServerRaftNames) (γl : GName) (
   have hc'c : uint.nat c' ≤ uint.nat c := by simp only [uint.Z, uint.nat] at hc' ⊢; omega
   by_cases hεc : uint.nat c' = ε
   · -- the same epoch: (S)
-    icases HS with (⟨%γl', %n', %x, #He', #Htok, %hx⟩ | ⟨%τ0, %t0, #Hg, #Ht0, %hX⟩)
+    icases HS with (⟨%γl', %n', %x, #He', #Htok, %hx⟩ | ⟨%τ0, %t0, #Hg, #Ht0, %hX, #Hnl⟩)
     · subst hεc
       ihave %Hγ := ghostMapElem_agree (uint.nat c') γk.lt.eo DFrac.discard DFrac.discard _ _ $$ He He'
       cases Hγ
@@ -1138,7 +1136,8 @@ theorem closeOkK_of_seal (γk : KVNames) (γs : ServerRaftNames) (γl : GName) (
         exact Rat.le_trans hx (Rat.le_trans hxs hE)
       imod Hinc $$ %n' %x %hn Htok with %hf
       exact hf.elim
-    · imod Hgr $$ %τ0 %t0 Hg Ht0 with %hg
+    · subst hεc
+      imod Hgr $$ %τ0 %t0 Hg Ht0 Hnl with %hg
       imodintro
       ipureintro
       rw [hX]
