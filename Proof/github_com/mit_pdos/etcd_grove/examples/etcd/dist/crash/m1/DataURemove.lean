@@ -448,7 +448,7 @@ theorem dataFirstU_rmLend (c : DataNU) (img : w64 → backend.Data → IProp GF)
         · unfold dataFirstTie at hft ⊢
           rcases hft with ⟨h1, -⟩ | ⟨-, h2⟩
           · exact .inl ⟨h1, .inr rfl⟩
-          · simp [DA.toAbs, hp] at h2
+          · simp [hp] at h2
         · exact hft
       · refine ⟨a, hrel, hft, ?_⟩
         rcases hrel with rfl | ⟨hp', -⟩
@@ -456,7 +456,7 @@ theorem dataFirstU_rmLend (c : DataNU) (img : w64 → backend.Data → IProp GF)
           rcases hft with ⟨-, (h2 | h2)⟩ | ⟨h1, -⟩
           · exact absurd h2 hp
           · exact .inl h2
-          · right; simp [DA.toAbs] at h1 ⊢; rw [h1]; rfl
+          · right; simp at h1 ⊢; rw [h1]; rfl
         · exact absurd hp' hp
     obtain ⟨a', hrel', hft', hpa'⟩ := ha'
     imodintro
