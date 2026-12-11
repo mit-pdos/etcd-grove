@@ -177,6 +177,73 @@ theorem dataFirst_openW (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs)
   iframe Hcd Hsr Hcn Hdr
   ipureintro; exact hmt'
 
+/-- **The prep of `bootstrapSnapshot`'s lend** (before the call): the store opened, code's row state agreed with the
+body's, `member`'s claims split at `snap` on both sides (`dirCl_toName`, the crash facts carried by `DirCl.Same`), the
+row state updated on both halves; `snap` absent in code's claim when the row has no snapshot directory, else the row's
+directory (`dataMsTie`). -/
+theorem dataPrepS (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (Jv iv jd : Ino) (cd : DirCl) (jm : Ino)
+    (cm : DirCl) (ss : Option (Ino × NamesH)) (Dd : backend.Data) :
+    ⊢ isDataStore c cl g γt -∗ notCrashed -∗ dataView g (DataPh.first, Jv, iv) -∗
+      ghostVar g.γdr (1 : Qp).half ((jd, cd, (some (jm, cm, ss) : DataSub), Dd) : Ino × DirCl × DataSub × backend.Data) -∗
+      cm.own jm (1 : Qp).half ={⊤}=∗
+      notCrashed ∗ dataView g (DataPh.first, Jv, iv) ∗ ∃ hm h2 : NamesH,
+        ghostVar g.γdr (1 : Qp).half ((jd, cd, (some (jm, DirCl.split go!"snap" hm h2, ss) : DataSub), Dd) :
+          Ino × DirCl × DataSub × backend.Data) ∗
+        osNames jm (.only [go!"snap"]) (DFrac.own (1 : Qp).half) hm ∗
+        osNames jm (.except [go!"snap"]) (DFrac.own (1 : Qp).half) h2 ∗
+        ⌜(ss = none → hm.cur !! go!"snap" = none) ∧
+          ∀ js hs, ss = some (js, hs) → hm.cur !! go!"snap" = some (.dir js)⌝ := by
+  iintro #Hs Hnc Hvw Hdr Hcm
+  ihave #Hsi := isDataStore_sharedInv c cl g γt $$ Hs
+  imod dataFirstAcc c cl g γt ⊤ CoPset.subseteq_top Jv iv $$ Hs Hnc Hvw with ⟨Hnc, Hvw, %d, Hb, Hcl⟩
+  icases dataFirst_open c cl g d _ $$ Hb Hdr with
+    ⟨Hdr, %blank, %jdb, %cdb, %msb, %n, %Ddb, %w, %hp, Hcdb, Hsr, Hdr2, Hdbf, Hsnaps, Hback⟩
+  icases ghostVar_agree g.γdr _ _ _ _ $$ Hdr Hdr2 with %hxe
+  simp only [Prod.mk.injEq] at hxe
+  obtain ⟨e1, e2, e3, e4⟩ := hxe
+  subst jdb cdb msb Ddb
+  obtain ⟨hgone, hL, hmt, -, -, -, hW⟩ := hp
+  icases dataSubRowF_take w jm cm ss $$ Hsr with ⟨Hcmb, Hss⟩
+  imod dirCl_toName c.R jm go!"snap" cm osShN_sub_noDataT $$ Hsi Hcmb Hcm with ⟨%hm, %h2, Hcmb, Hm, He, %hS⟩
+  imod Fs.osNames_histCoh c.R jm (.only [go!"snap"]) _ hm osShN_sub_noDataT $$ Hsi Hm with ⟨Hm, %hcoh⟩
+  imod ghostVar_update_halves ((jd, cd, (some (jm, DirCl.split go!"snap" hm h2, ss) : DataSub), Dd) :
+    Ino × DirCl × DataSub × backend.Data) g.γdr _ _ $$ Hdr Hdr2 with ⟨Hdr, Hdr2⟩
+  have hS' := hS n
+  have hL' := dataLeftHA_cmS (ss := ss) (jd := jd) (cd := cd) (blank := blank) hS' hL
+  have hmt' := dataMsTie_cmS (ss := ss) (jd := jd) (cd := cd) hS' hmt
+  have hp4 : dataGoneTie jd cd (some (jm, DirCl.split go!"snap" hm h2, ss)) n d ∧
+      dataLeftHA jd cd (some (jm, DirCl.split go!"snap" hm h2, ss)) n blank ∧
+      dataMsTie jd cd (some (jm, DirCl.split go!"snap" hm h2, ss)) ∧
+      (w = true → dataWinH cd (some (jm, DirCl.split go!"snap" hm h2, ss)) n) :=
+    ⟨dataGoneTie_cmS hS' hgone, hL', hmt', fun hw => dataWinH_cmS hS' (hW hw)⟩
+  have hval : (DirCl.split go!"snap" hm h2).val jm (fun _ => True) go!"snap" = hm.cur !! go!"snap" := by
+    simp only [DirCl.val, ↓reduceIte]
+    exact hcoh.2 (fun _ => True) (fun _ _ => trivial) go!"snap" (by simp [NameSet.Mem])
+  ihave Hsr := Hss $$ %(DirCl.split go!"snap" hm h2) Hcmb
+  ihave Hdbf := dataDbFirstF_carry w c g blank jd jd cd cd jm cm (DirCl.split go!"snap" hm h2) ss n Dd
+    (fun _ => dataWinK_cmS hS') $$ Hdbf
+  ihave Hsnaps := dataSnapsB_eq c g d
+    (congrArg (· && !w) (DataSub.snapMade_cm jm cm (DirCl.split go!"snap" hm h2) ss)) $$ Hsnaps
+  ihave Hbody := Hback $$ %cd %(some (jm, DirCl.split go!"snap" hm h2, ss)) %hp4 Hcdb Hsr Hdr2 Hdbf Hsnaps
+  imod Hcl $$ Hbody with -
+  imodintro
+  iframe Hnc Hvw
+  iexists hm, h2
+  iframe Hdr Hm He
+  ipureintro
+  obtain ⟨hmem, hsn⟩ := hmt' jm _ ss rfl
+  refine ⟨?_, fun js hs hss => by rw [← hval]; exact hsn js hs hss⟩
+  intro hss
+  subst hss
+  obtain ⟨-, -, h3⟩ := hL' (fun _ => True) (fun _ _ _ _ _ _ _ => trivial)
+  rcases h3 with ⟨h3, -⟩ | ⟨jm0, cm0, ss0, he, hm0, -, -, h6⟩
+  · rw [hmem] at h3; cases h3
+  simp only [Option.some.injEq, Prod.mk.injEq] at he
+  obtain ⟨rfl, rfl, rfl⟩ := he
+  rcases h6 with ⟨h6, -⟩ | ⟨js, hs, hss, -⟩
+  · rw [← hval]; exact h6
+  · cases hss
+
 end iris
 
 end Robust
