@@ -4,9 +4,10 @@
 `Pm := True`, theorem A's path takes the lent `Start`): `EtcdServer.wp_StartL L`, `Start.spec (some L) srvStopLeft`,
 from `Start.wp_proof` and `start.wp_proof` at the mode over `run.wp_proofG (some L) srvStopLeft`, its stop's cleanup
 `stop_cleanup_crash` (`StopCrash.lean`, `stopCleanupImage.specCrash`) and every other callee the generated `Link.lean`'s
-`wp_Start` uses. The apply loop's two specs at the mode are hypotheses, named: `applyAll.specBatch (some L)` (open: its
-snapshot trigger's removal counter at a lent start, #92 7615831282) and `applyAll.specSnapM (some L)` (branch
-`d4-hsc-aasnap/2026-12-11`).
+`wp_Start` uses. The apply loop's batch at the mode is `applyAll.wp_proofBatch (some L)` (`wp_applyAllBatchL`), over the
+mode's two facts: the ticket monotone (`SrvLent.TkMono`) and the store's floor raise at the snapshot's durable commit
+(`SrvLent.rmOpt (some L)`, `SnapOwnLSnap.lean`: the P15 2+3 batch's law, a hypothesis until it lands); its snapshot
+arm at the mode, `applyAll.specSnapM (some L)`, is a hypothesis (branch `d4-hsc-aasnap/2026-12-11`).
 
 Hand-written (gen-link links `wp_Start` only at `none`); a linking module by its name (`*Linked`, `etc/tier-check.py`).
 -/
@@ -14,6 +15,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.Link
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StopCrash
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapOwnLSnap
 
 @[expose] public section
 
@@ -32,6 +34,13 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+/-- **`applyAll`'s batch at a lent first start**, linked: `applyAll.wp_proofBatch (some L)` at `Link.lean`'s callees
+(`wp_applyAll`'s), over the mode's ticket monotonicity and floor raise. -/
+theorem EtcdServer.wp_applyAllBatchL [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+    (L : SrvLent GF) (hmono : L.TkMono) (hrm : SrvLent.rmOpt (GF := GF) (some L)) :
+    EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) (some L) :=
+  EtcdServer.applyAll.wp_proofBatch (some L) hmono hrm EtcdServer.wp_applySnapshot EtcdServer.wp_applyEntries EtcdServer.wp_Backend EtcdServer.wp_Logger backend.wp_VerifyBackendConsistency EtcdServer.wp_snapshotIfNeededAndCompactRaftLog raftpb.Message.wp_GetTerm EtcdServer.wp_createMergedSnapshotMessage EtcdServer.wp_sendMergedSnap raftpb.Message.wp_GetTo EtcdServer.wp_ReportSnapshot mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_mvccImage_snapshot_law_holds mvcc.api.mvccApi_mvccBackend_join_law_holds mvcc.api.mvccApi_mvccBackend_excl_law_holds backend.backend.wp_Snapshot storage.BackendHooks.wp_OnPreCommitUnsafe consistentIndex.wp_UnsafeSave backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket wp_IsEmptySnap consistentIndex.wp_SetRaftTerm
 
 /-- **`run` at a lent first start**, linked: `run.wp_proofG (some L) srvStopLeft` with the stop's cleanup at the crash
 mode (`stop_cleanup_crash`) and the apply loop's specs at the mode as hypotheses. -/
@@ -67,13 +76,12 @@ theorem EtcdServer.wp_startL [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
     EtcdServer.wp_AppliedIndex raftNode.wp_ReadState raftNode.wp_ReadIndex srvApi_wp_Status
 
 /-- **`Start` at a lent first start**, linked (`Link.lean`'s `wp_Start` with `wp_startL` for `wp_start`): for every lent
-mode `L`, over the apply loop's two specs at it. -/
+mode `L`, over its ticket's monotonicity, its floor raise and the snapshot arm at it. -/
 theorem EtcdServer.wp_StartL [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
-    ∀ L : SrvLent GF,
-      EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) (some L) →
+    ∀ L : SrvLent GF, L.TkMono → SrvLent.rmOpt (GF := GF) (some L) →
       EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L) →
-      EtcdServer.Start.spec (GF := GF) (hG := hG) (some L) srvStopLeft := fun L hAB hAS =>
-  EtcdServer.Start.wp_proof (EtcdServer.wp_startL L hAB hAS) EtcdServer.wp_GoAttach EtcdServer.wp_Logger
+      EtcdServer.Start.spec (GF := GF) (hG := hG) (some L) srvStopLeft := fun L hmono hrm hAS =>
+  EtcdServer.Start.wp_proof (EtcdServer.wp_startL L (EtcdServer.wp_applyAllBatchL L hmono hrm) hAS) EtcdServer.wp_GoAttach EtcdServer.wp_Logger
     EtcdServer.wp_adjustTicks EtcdServer.wp_publishV3 config.ServerConfig.wp_ReqTimeout EtcdServer.wp_purgeFile
     wp_monitorFileDescriptor EtcdServer.wp_monitorClusterVersions EtcdServer.wp_monitorStorageVersion
     read.Read.wp_LinearizableReadLoop EtcdServer.wp_monitorKVHash EtcdServer.wp_monitorCompactHash

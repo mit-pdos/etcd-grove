@@ -35,6 +35,9 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyKVCore
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvBuild
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RaftLoopFreeze
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.EtcdBackend
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapSendBranch
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CIPairLog
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ServerOnDefs
 
 @[expose] public section
 
@@ -107,13 +110,22 @@ theorem EtcdServer.snapshot.wp_proof
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (hU64 : zap.Uint64.spec (GF := GF) (hG := hG))
     (hStr : zap.String.spec (GF := GF) (hG := hG))
-    (hBool : zap.Bool.spec (GF := GF) (hG := hG)) :
+    (hBool : zap.Bool.spec (GF := GF) (hG := hG))
+    -- (d4-hSC lentstart) the commit's request, the stored-index window's (`commitReqD_freeze`): the hooks' callees
+    (hOn : storage.BackendHooks.OnPreCommitUnsafe.spec (GF := GF) (hG := hG))
+    (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (hG := hG))
+    (hPut : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG))
+    (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG := hG))
+    (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
+    (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
+    (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
+    (hTP : srvTermPos_of_cluster.law (GF := GF)) :
     EtcdServer.snapshot.spec (GF := GF) (hG := hG) := by
-  intro s γ ci TM E ρ γr γw b ep st ai at' cs a t x toDisk ms γs nk sl γp ua q γn γm rt Hloop Hci Hrel
+  intro s γ ci TM E ρ γr γw b ep st ai at' cs a t x toDisk ms γs nk sl γp ua q γn Rm Rt rt Hloop Hci Hrel
     Hpos Hsz Hγn Hpre
   cases toDisk
   all_goals (
-  wp_start as ⟨Hrtm, #Hsrv, #Hsa, Hss, #Hfz, #Hnal, Hstor, #Hdisk, #Hal, #Hsdir, #Hrmlb, #Hecs, #Hft, ⟨%kv, #Hkvf, #Hiskv, %Hkve⟩, #Hwp, Hai,
+  wp_start as ⟨Hrtm, #Hsrv, #Hsa, Hss, #Hfz, #Hnal, Hstor, #Hdisk, #Hal, #Hsdir, HRt, #Hrms, #Hecs, #Hft, ⟨%kv, #Hkvf, #Hiskv, %Hkve⟩, #Hwp, Hai,
     Hat, Hcs, Hst, Hbe, Happ, Hlr, HKV, Hwt, #Hwh, Htt, #Hsup⟩
   -- (R2b-1 stage 5) the applied log's committed lower bound, kept from `srvSnapStor`
   iunfold srvSnapStor at Hstor
@@ -122,11 +134,12 @@ theorem EtcdServer.snapshot.wp_proof
   · iunfold srvSnapStor; iframe Hmsi HappliedAt Hncl Hrli; iexists Aw; iframe HAw; ipureintro; exact HAwp
   iunfold isServerM at Hsrv
   icases Hsrv with ⟨%Hrd, #Hsci, -, ⟨%sv, #Hfl'⟩, #Hat0, -, #Hrn⟩
+  ihave #Hat0' := Hat0
   ihave #Hsci' := Hsci
   iunfold isServerCI at Hsci'
   icases Hsci' with ⟨#Hcif, #Hcii, #Hcinv, -⟩
   iunfold srvFieldsAtM at Hfl'
-  icases Hfl' with ⟨#Hlg, #Hlgnn, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hmid, -, -, -, -, -⟩
+  icases Hfl' with ⟨#Hlg, #Hlgnn, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hmid, -, -, -, -, -, #Hbh⟩
   ihave #Hsa' := Hsa
   iunfold isServerApplyAll at Hsa'
   icases Hsa' with ⟨%wt, %msc, %sc, -, -, -, -, #Hsc, -, -, -, -⟩
@@ -186,7 +199,7 @@ theorem EtcdServer.snapshot.wp_proof
       rw [Hb _ rfl Hptr rfl]
       (try wp_auto)
       iapply HΦ
-      iframe Hrtm
+      iframe Hrtm HRt
       iexists st
       iframe Hai Hat Hst Hbe Happ Hlr HKV Hfz Hwt Htt Hsup
       isplitl [Hd Hm Hf]
@@ -214,7 +227,7 @@ theorem EtcdServer.snapshot.wp_proof
       · iframe #
       (try wp_auto)
       iapply HΦ
-      iframe Hrtm
+      iframe Hrtm HRt
       iexists stLoaded γ st
       obtain ⟨hlp, hlpp, hlc⟩ := stLoaded_facts_snap γ st
       iframe Hai Hat Hst Hbe Happ Hlr HKV Hfz Hwt Htt
@@ -277,9 +290,36 @@ theorem EtcdServer.snapshot.wp_proof
     · iPkgInit
     ihave %Hsh := hsh.1 kv E.γ $$ Hiskv
     obtain ⟨kty, kvv, Hkveq, -, -, -, -, -, -, -, -, hCommitC, -⟩ := Hsh
-    ihave #Hsrq : mvcc.api.storageReqD (B : mvcc.api.MvccStorage) (E.Pk B) iprop(True)
-        (fun _ => iprop(True)) $$ []
-    · rw [mvcc.api.etcdStorage_reqD]; iapply backend.commitReqD_true
+    -- (d4-hSC lentstart) the commit's request: the stored-index window's (`commitReqD_freeze`), so that the commit's
+    -- data stores the consistent index (at least `ai`), closed at once (`unfreeze`)
+    iunfold srvBeHooked at Hbh
+    icases Hbh with ⟨%B0, %bh, %lgh, %gx, %HB0, #Hbhf, #Hbhk, #HhkAt, #HbeB0, -⟩
+    obtain ⟨HtieB0, hcK, hhP, HPkB0, -, -⟩ := HB0
+    ihave %HBB0 : ⌜B = B0⌝ $$ [Htie]
+    · rw [HtieB0]; iunfold srvBkTie at Htie; iexact Htie
+    subst B0
+    ihave #Hspkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage $$ []
+    · iPkgInit
+    ihave #Hbpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend $$ []
+    · iPkgInit
+    ihave #Hschpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema $$ []
+    · iPkgInit
+    ihave #Hnh := isBackendNH_of_hooksAt B.γB B.P (mvcc.api.mvccW gx)
+      (batchLockInv γ (metaTMR γr.raft.raft.cl γ.ph B.γB B.P)) B.be (storage.hooksIface bh) $$ [HbeB0 HhkAt]
+    · iframe #
+    iunfold srvAtomicsM at Hat0'
+    icases Hat0' with ⟨-, -, #Hki⟩
+    ihave #Hkis := srvKVInvsM_true s E γr $$ Hki
+    iunfold srvKVInvs at Hkis
+    icases Hkis with ⟨-, -, #Hrl, -⟩
+    ihave #Htp := srvRaftLogInv_termPos hTP _ $$ Hrl
+    ihave #Hreq := commitReqD_freeze (Rw := TRow.triv) hOn hSave hPut hUR hID hName hSafe γr.raft.raft.cl γ ci
+      B.γB B.P (mvcc.api.mvccW gx) B.be bh lgh hcK hhP st Hloop.1 (srvLink γr.raft.raft ρ.lw)
+      $$ [Hspkg Hbpkg Hschpkg Pcix Hbhk Hnh HbeB0 Hcii Htp Hcinv]
+    · iframe #
+    ihave #Hsrq : mvcc.api.storageReqD (B : mvcc.api.MvccStorage) (E.Pk B) (applyThread γ st)
+        (fun D => iprop(freezeY γ st ∗ ⌜∃ t : w64, metaIs D (ciEff γ st.k, t)⌝)) $$ []
+    · rw [mvcc.api.etcdStorage_reqD, HPkB0]; iexact Hreq
     ihave Hkv' : □ mvcc.api.isMvcc (interface.mkOk kty kvv) E.γ $$ []
     · rw [← Hkveq]; imodintro; iexact Hiskv
     icases Hkv' with #Hkv'
@@ -287,12 +327,25 @@ theorem EtcdServer.snapshot.wp_proof
     simp only [interface.mkOk]
     (try wp_auto)
     iunfold apply.applyTok at Htt
-    wp_apply (hCommitC E.γ (1 : Qp).half B (E.Pk B) iprop(True) (fun _ => iprop(True))) $$ [Htt Hmb]
-      as ⟨Htt, Hmb, -⟩
-    · iframe #; iframe Htt Hmb
+    wp_apply (hCommitC E.γ (1 : Qp).half B (E.Pk B) (applyThread γ st)
+        (fun D => iprop(freezeY γ st ∗ ⌜∃ t : w64, metaIs D (ciEff γ st.k, t)⌝))) $$ [Htt Hmb Hst]
+      as ⟨Htt, Hmb, %Dc, ⟨Hfzy, %Hmeta⟩, #Hsync⟩
+    · iframe #; iframe Htt Hmb Hst
     ihave Htt : apply.applyTok (GF := GF) E $$ [Htt]
     · iunfold apply.applyTok; iexact Htt
-    ihave HKV := HKVc $$ Hmb Htie
+    ihave HKV := HKVc $$ Hmb []
+    · rw [HtieB0]; iunfold srvBkTie; ipureintro; rfl
+    imod unfreeze (Rw := TRow.triv) γ st (srvLink γr.raft.raft ρ.lw) $$ Hcinv Hfzy with Hst
+    -- (d4-hSC lentstart) the removal facts below `ai`, from the supply at the commit's synced data
+    obtain ⟨tc, Hmeta⟩ := Hmeta
+    ihave #Hrms' := Hrms
+    iunfold srvRmSup at Hrms'
+    imod Hrms' $$ [] HRt with ⟨HRt, #Hrmf⟩
+    · iunfold srvKVSyncedAt
+      iexists B, Dc, ciEff γ st.k, tc
+      isplitr
+      · ipureintro; exact ⟨HtieB0, Hmeta, Hci⟩
+      rw [← mvcc.api.etcdStorage_synced]; iexact Hsync
     (try wp_auto)
     -- `CreateSnapshot(ep.appliedi, ep.confState, nil)`
     iunfold epConfState at Hcs
@@ -329,7 +382,7 @@ theorem EtcdServer.snapshot.wp_proof
       rw [Hb _ rfl Hptr rfl]
       (try wp_auto)
       iapply HΦ
-      iframe Hrtm
+      iframe Hrtm HRt
       iexists st
       iframe Hai Hat Hst Hbe Happ Hlr HKV Hfz Hwt Htt Hsup
       isplitl [Hd Hm Hf]
@@ -360,8 +413,8 @@ theorem EtcdServer.snapshot.wp_proof
       iunfold srvSnapDisk at Hdisk
       icases Hdisk with ⟨%stp, #Hstf⟩
       -- (restart S6a) `Release`'s directory, at the same storage
-      iunfold srvSnapDir at Hsdir
-      icases Hsdir with ⟨%stp', %ss, %sd, %γd, %img, %Rm, ⟨%hd, #Hsws⟩, #Hstf', #Hssd, #Hdinv, #Hrm⟩
+      iunfold srvSnapDirR at Hsdir
+      icases Hsdir with ⟨%stp', %ss, %sd, %γd, %img, ⟨%hd, #Hsws⟩, #Hstf', #Hssd, #Hdinv⟩
       icombine Hstf Hstf' gives %Hstpeq
       have Hstpeq' : stp = stp' := by
         simp only [interface.mkOk, GoInterface.ok.injEq] at Hstpeq
@@ -463,12 +516,8 @@ theorem EtcdServer.snapshot.wp_proof
       wp_apply HRel $$ [Hwo Hrdw HRAU] as %rerr ⟨Hwo, Hrdw, -, -, Hwap, %Hrerr⟩
       · iframe Hwo Hrdw HRAU Hm' Hssd Hdinv Hwrec; iframe #
         iintro !> %j %hj
-        iapply Hrm
-        iapply monoNatLbOwn_le (uint.nat j + 1) (by
-          have h : uint.Z j < uint.Z ai := hj
-          have := uint_nat_eq j
-          have := uint_nat_eq ai
-          omega) $$ Hrmlb
+        iapply Hrmf
+        ipureintro; exact hj
       have hrerr : rerr = GoInterface.nil := by
         rcases Hrerr with h | h
         · exact h
@@ -490,7 +539,7 @@ theorem EtcdServer.snapshot.wp_proof
       · iframe #
       (try wp_auto)
       iapply HΦ
-      iframe Hrtm
+      iframe Hrtm HRt
       iexists stLoaded γ st
       obtain ⟨hlp, hlpp, hlc⟩ := stLoaded_facts_snap γ st
       iframe Hai Hat Hst Hbe Happ Hlr HKV Hfz Hwt Htt

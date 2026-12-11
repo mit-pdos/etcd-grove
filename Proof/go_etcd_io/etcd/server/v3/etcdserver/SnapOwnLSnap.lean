@@ -1,0 +1,104 @@
+/- Lean-first (no Rocq counterpart).
+
+**The snapshot trigger's resources past a batch, at the start mode** (d4-hSC lentstart, 2026-12-11; ledger "d4-hSC
+lentstart: `snapshot`/`snapshotIfNeededAndCompactRaftLog.specBatch` take the removal facts at entry"): what
+`applyAll.specBatch lent`'s proof hands `snapshotIfNeededAndCompactRaftLog.specBatch` (`Release`'s directory at removal
+facts `Rm`, the supply `srvRmSup` of the facts below the applied index `ai'` and its resource `Rt`), and the rows at the
+new ghost index `g'` once `Rt` is back (`srvSnapOwnL_snap`):
+
+* at `none`, the server's removal counter raised to `ai'` (`snapRm_raise`), the facts from it at once (`srvSnapDir_sup`,
+  `Rt := True`);
+* at a lent start `some L`, the ticket moved to `g'` (`SrvLent.monoOpt`), `Rt` the backend's rows with the ticket
+  (`srvSnapResL (some L) … g'`), the supply the mode's floor raise at the durable commit (`SrvLent.rmOpt`: for the
+  member's store, the P15 2+3 batch's law, `dataFloorDur.law`; a hypothesis until it lands).
+
+Defs tier.
+-/
+module
+
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapOwnL
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapRmSup
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyAllSnapLemmas
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+
+open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.raft.v3
+
+section snap
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+/-- **A lent start's floor raise at the durable commit** (see the file header): from the snapshot's commit synced at a
+consistent index at least `ai`, the backend's rows with the ticket at an index `a ≥ ai` give the removal facts below
+`ai`, the rows kept. Trivial at `none` (the server's counter supplies them). -/
+def SrvLent.rmOpt : Option (SrvLent GF) → Prop
+  | none => True
+  | some L => ∀ (s : Loc) (E : apply.AEnv GF) (γA : ApplyNames) (cl : Cluster) (a ai : w64), uint.Z ai ≤ uint.Z a →
+      ⊢ srvRmSup E ai L.Rm (srvSnapResL (some L) s E γA cl a)
+
+/-- `Release`'s directory from the snapshot path's bundle at removal facts `Rm` (`srvSnapDir_of_RO` at `srvSnapROL`). -/
+theorem srvSnapDirR_of_ROL (Rm : w64 → IProp GF) (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
+    srvSnapROL (GF := GF) Rm s ci E γr ⊢ srvSnapDirR s Rm := by
+  iintro #Hro
+  iunfold srvSnapROL at Hro
+  icases Hro with ⟨%cfg, %ss, %hk, %lgh, %stp, %γd, %idm, %al, %ast, %lp, %cl, %ps, %dir, %d, %Hp,
+    #HL, #Hzl, #HD, #HF, #HFg, #Hvo, #HQ, #HW, #HSs, #HSi, #HH, #HHi, #HSt, #HM, #Hinv,
+    -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hsws⟩
+  iunfold srvSnapDirR
+  iexists stp, ss, config.snapDirOf cfg.DataDir', γd, srvImageM γr.raft.raft
+  iframe HSt HSi Hinv Hsws
+
+/-- **The snapshot trigger's resources past a batch** (see the file header): from the rows at the ghost index `g`, for
+the new ghost index `g' ≥ g` and the applied index `ai' ≤ g'`: `Release`'s directory at some removal facts `Rm`, a
+resource `Rt` and the supply of the facts below `ai'` over it, and the rows at `g'` once `Rt` is back. -/
+theorem srvSnapOwnL_snap (lent : Option (SrvLent GF)) (hmono : SrvLent.monoOpt lent) (hrm : SrvLent.rmOpt lent)
+    (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γA : ApplyNames) (g g' ai' : w64) (h : uint.Z g ≤ uint.Z g')
+    (hag : uint.Z ai' ≤ uint.Z g') :
+    srvSnapOwnL (GF := GF) lent s ci E γr γA g ⊢ |==> ∃ (Rm : w64 → IProp GF) (Rt : IProp GF),
+      srvSnapDirR s Rm ∗ Rt ∗ srvRmSup E ai' Rm Rt ∗ (Rt -∗ srvSnapOwnL lent s ci E γr γA g') := by
+  iintro H
+  ihave H := srvSnapOwnL_mono lent hmono s ci E γr γA g g' h $$ H
+  cases lent with
+  | none =>
+    dsimp only [srvSnapOwnL]
+    icases H with ⟨%γm, %c, #Hsro, %Hc, Hγm, Hsres⟩
+    imod snapRm_raise γm ai' g' c Hc (by word) $$ Hγm with ⟨%c', %Hc', Hγm, #Hrmlb⟩
+    ihave #Hsdir := srvSnapDir_of_RO s ci E γr γm $$ Hsro
+    ihave ⟨%Rm, #HsdR, #HrmS⟩ := srvSnapDir_sup s γm E ai' $$ [Hsdir Hrmlb]
+    · iframe Hsdir Hrmlb
+    imodintro
+    iexists Rm, iprop(True)
+    isplitr; · iexact HsdR
+    isplitr; · itrivial
+    isplitr; · iexact HrmS
+    iintro -
+    iexists γm, c'
+    iframe Hsro Hγm Hsres
+    ipureintro; exact Hc'
+  | some L =>
+    dsimp only [srvSnapOwnL]
+    icases H with ⟨#Hro, Hres⟩
+    ihave #HsdR := srvSnapDirR_of_ROL L.Rm s ci E γr $$ Hro
+    ihave #HrmS := hrm s E γA γr.raft.raft.cl g' ai' hag
+    imodintro
+    iexists L.Rm, srvSnapResL (some L) s E γA γr.raft.raft.cl g'
+    iframe HsdR HrmS Hres
+    iintro Hres
+    isplitr
+    · iexact Hro
+    iexact Hres
+
+end snap
+
+end EtcdGrove
+end Perennial
