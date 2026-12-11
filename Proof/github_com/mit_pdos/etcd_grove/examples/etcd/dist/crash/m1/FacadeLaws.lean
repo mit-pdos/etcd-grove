@@ -121,6 +121,15 @@ theorem facadeL_rowsSnap : ∀ L : GooseLocalGS etcdDistGF,
   obtain ⟨⟨γd, hγ⟩, -⟩ := h
   simp only [memberDataNU, hγ, Option.getD_some]
 
+/-- **The data store's apply cluster** (`dataCl.law`'s body, G2 r2 states it; skel 0f8a26171e `DataUI.cl`; I-B: the
+backend's apply rows are certified at the member's cluster, `bootstrap.go:302-345`): `FDU` sets it to the backend
+parameters' `p.cl`, which the deployment's parameters fix to the member's cluster (`hp`). -/
+theorem facadeL_dataCl (hp : p.cl = (memberClD c d bl).γ.cl) : ∀ L : GooseLocalGS etcdDistGF,
+    ((ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).FD L).cl = (memberClD c d bl).γ.cl := by
+  intro L
+  simp only [ImgR.bootOnly, ImgR.ofParts, memberParts, FDU]
+  exact hp
+
 end laws
 
 end Skel
