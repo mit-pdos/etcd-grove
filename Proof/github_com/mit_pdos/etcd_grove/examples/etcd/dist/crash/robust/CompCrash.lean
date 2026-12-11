@@ -673,7 +673,7 @@ theorem compCrash_data (L L' : GooseLocalGS GF) (h : WalH GF) (hext : h.ext = Sf
       Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) [] false V' -∗
       £ 1 -∗ £ 1 -∗ £ 1 -∗
       dataH (hG := ⟨G, atCtx L⟩) c cl g -∗ dataBodyAt (hG := ⟨G, atCtx L⟩) c cl g d ph -∗
-      Perennial.EtcdGrove.Robust.dataUnbornIn (hG := ⟨G, atCtx L⟩) g ph ={⊤}=∗
+      Perennial.EtcdGrove.Robust.dataUnbornIn (hG := ⟨G, atCtx L⟩) c g ph ={⊤}=∗
       ∃ (W' : WalFs.WalGS GF) (d' : DataAbs) (born : Bool) (D2 : List Fs.Ino),
         (letI := h.ext; letI := h.semOk; letI := h.has;
           iprop(⌜W'.roots = h.R⌝ ∗ WalFs.walCrashWal h.W W' ∗ WalFs.walUnlockedTok (W := W') ∗
@@ -750,7 +750,7 @@ theorem compCrash_dataF (L L' : GooseLocalGS GF) (h : WalH GF) (hext : h.ext = S
       Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) [] false V' -∗
       £ 1 -∗ £ 1 -∗ £ 1 -∗
       dataH (hG := ⟨G, atCtx L⟩) c cl g -∗ dataBodyAt (hG := ⟨G, atCtx L⟩) c cl g d ph -∗
-      Perennial.EtcdGrove.Robust.dataUnbornIn (hG := ⟨G, atCtx L⟩) g ph ={⊤}=∗
+      Perennial.EtcdGrove.Robust.dataUnbornIn (hG := ⟨G, atCtx L⟩) c g ph ={⊤}=∗
       ∃ (W' : WalFs.WalGS GF) (d' : DataAbs) (born : Bool) (D2 : List Fs.Ino),
         (letI := h.ext; letI := h.semOk; letI := h.has;
           iprop(⌜W'.roots = h.R⌝ ∗ WalFs.walCrashWal h.W W' ∗ WalFs.walUnlockedTok (W := W') ∗

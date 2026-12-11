@@ -780,7 +780,7 @@ theorem I_comp_crash (c : ClusterNames) (d : Deployment) (boot : List LogEntry) 
           iframe Hrl Hlh
     -- born: the body past the move, so the data crash borrows nothing
     icases dataBodyAt_bornPh (GF := etcdDistGF) N.c (P.cl.at N.γkb) n.g da ph $$ Hborn Hbody with ⟨%hph, Hbody⟩
-    ihave Hdu : Perennial.EtcdGrove.Robust.dataUnbornIn (hG := ⟨G, atCtx ⟨fl, lctx, nh, gs, th, cr⟩⟩) n.g ph $$ []
+    ihave Hdu : Perennial.EtcdGrove.Robust.dataUnbornIn (hG := ⟨G, atCtx ⟨fl, lctx, nh, gs, th, cr⟩⟩) N.c n.g ph $$ []
     · obtain ⟨h1, h2, h3⟩ := hph
       cases ph with
       | first => exact absurd rfl h1
