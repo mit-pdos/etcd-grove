@@ -31725,3 +31725,23 @@ a non-empty set; 5 `EtcdServer.Alarm`; 6 `applyEntryNormal`'s ErrNoSpace arm (`N
   name, about 15 carrying rows and a text change (`btfSnapDirF.law`'s post at the guarded handle). The fallback if (b′)
   proves infeasible.
 - **Decision:** (b′) chosen by the hSC lead within E's approval of D6/S1 (#92 7610259402); E approved D29's route (#92 7610843631): (D+T) withdrawn, D6/S1 stand. Go lines at the pinned fork (`git -C .lake/go-src/etcd show ffcd2bf6:<path>`).
+### 2026-12-11 #92 D22, local form: raft's durability invariant's `SnapLoneK` (branch `d4-hsc-tornL/2026-12-11`)
+
+- Specs: `rnDurK_crash.law`, `rnDurK_save.law`, `rnDurK_enter.law`, `rnDurK_ownSnap.law` and `HistOkK`
+  (`InvWalCrash.lean`); `rnWalHanded` (`InvRaftNode.lean`). Defect: `wal.ValidSnapshotEntries.tornLawF.law`'s torn
+  arm needs a fact of the pre-crash history at synced mark 0 that nothing provided; the earlier approved fix (1)
+  (a snapshot record in the history implies mark at least 1) is false of Go: a received snapshot's `SaveSnapshot`
+  writes its record before its sync (wal.go:1552-1590 at the fork's `94728676f`, sync at :1588), so a crash at mark 0
+  can leave `[..., SaveSnapshot(i)]`. Evidence: wal.go:1588 (`SaveSnapshot` syncs before returning), :1513/:1540 (a
+  `Save` of entries syncs; an entry-less one only on `MustSync`). Change: `HistOkK` gains `SnapLoneK` (at mark 0:
+  entry-less `Save`s, the pending batch's `Save` last, or the view's pending received snapshot last, above every
+  saved commit), whence `snapLone` (`storage/WalHist.lean`) of a crash at mark 0; the crash law's callback takes
+  `⌜n = 0 → snapLone Hs⌝`; `rnDurK_save.law` takes the pending received snapshot's record synced (`SaveSnap`'s post,
+  which the loop dropped) and its COMM gives the `Save`'s record (`walOpAt`, `WalRecsH.lean`); `rnDurK_enter.law`'s
+  unsynced case takes that record entry-less (`¬ walMustSync`, raftNode__start) and its post gives
+  `⌜v'.l = []⌝ ∨ walSyncedLb 1` (`histOk_idle_nil`), which `rnWalHanded` carries to the apply thread's own
+  `SaveSnap`; `rnDurK_ownSnap.law` takes `walSyncedLb 1`. Internal laws and predicates; no trusted spec or axiom
+  changed. `tornLawF.law` at `snapLone H0` and its proof follow on `d4-hsc-torn` (they need `d4-hsc-walpre`'s
+  `walPreH_crash`). Decision: coordinator-E #92 7609771475 (items 1-5), 7609929119 (`walOpAt`); `SnapLoneK`'s clause 2
+  saying the pending record is a `Save`, and the payload's form (`rnWalHanded`'s row from the enter's post), recorded
+  with E by the d4-hSC lead as proof-internal refinements.
