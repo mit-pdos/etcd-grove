@@ -4230,7 +4230,7 @@ theorem clockwork.realClock.wp_Now [ExtSemantics clockExt] [ClockSemOk] [HasExt 
     clockwork.realClock.Now.spec (GF := GF) (hG := hG) :=
   clockwork.realClock.Now.wp_proof _root_.Perennial.time.wp_Now
 
-theorem clockwork.realClock.wp_After :
+theorem clockwork.realClock.wp_After [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     clockwork.realClock.After.spec (GF := GF) (hG := hG) :=
   clockwork.realClock.After.wp_proof _root_.Perennial.time.wp_After
 
