@@ -32607,4 +32607,6 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   `P.cl.keyOf C.γ n.ρo n.γq n.γpf`; C3 `γq`/`γpf` allocated in `I_comp_boot_image_X`, `memBootR.law` takes
   `monoNatAuthOwn n.γq 1 (uint.nat (metaIdxOf ws.D)) ∗ monoNatAuthOwn n.γpf 1 0`, `dataBootR.law` gains `∀ κ` and the
   carried payload's re-key input, its store at `P.cl.atK γkb κ`. No axiom or Spec moves.
-- **Decision:** posted (#92 7612889079); E OK (#92 7612904163). C4 (`memBootFK.law`'s first-start authorities) pending.
+- **Decision:** posted (#92 7612889079); E OK (#92 7612904163). C4: `memBootFK.law` takes `monoNatAuthOwn n.γq 1 0 ∗
+  monoNatAuthOwn n.γpf 1 0`, allocated in `I_comp_boot_fresh` (the first start's payload's image arm, an M5 obligation,
+  reads `γpf`'s authority): posted (#92 7612929174); E OK (#92 7612950559).
