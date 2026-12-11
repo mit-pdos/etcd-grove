@@ -36823,3 +36823,83 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   its value to the keep-alive's client is nil until (A)'s axiom change).
 - **Status:** stopped (pg81) before `LeaseRenew.spec`'s edit; `LeaseRenew` and `LeaseHandler` pass `none` (green).
 - **Decision:** pending.
+
+## 2026-12-11 pg82 (S9): `revokeExpiredLease`'s expiry evidence needs R4 (`Expired`'s `¬ xS3` escape) and a carrier for the older epoch's promotion record (stopped before any Lean edit)
+
+- **Spec:** the committed `sorry` at `EtcdServer__revokeExpiredLease.lean:210` (`ihave #HGe : expiryEvK ρ.kv lid`,
+  "KV-DEP: §10 expiry evidence"), reached by exported results (pg62's note). Texts involved: `revokeEvOwn`,
+  `expiryEvK` (`InvRequest.lean:1576`, `:1622`), `closeOkK_of_seal`'s older arm (`LeaseTimeGhost.lean:1006`, a lemma),
+  a per-epoch promotion-start fact (new). Fpwalk (`tmp/pg24/tcb.json`, `tmp/s9-walk.sh`, outputs `tmp/s9-walk/`):
+  `revokeEvOwn` 1 (`monitorClusterVersions.wp_proof`), `reqPropOk`/`reqPropOkL` 1 (the same), `expiryEvK` 24, `depositAU`
+  24 (the 24 of `kvInv`, pg55's row), `lease.xS3` 21; `promisesPastUpTo`, `closeOkK_of_seal`,
+  `EtcdServer.revokeExpiredLease{,s}.spec` 0. No `TopLevelRobustness` statement or `Link` hypothesis is touched by (A)
+  below; (B) below reaches the dist starts.
+- **The plan found.** `expiryEvK` cannot be made at the proposal (ledger 2026-12-08, "the expiry evidence is made in two
+  halves": a later claim's renewal makes it false). The approved form (that entry, Form OK, coordinator-E 7503833582;
+  revision 2's `promiseClaim` folded into `validUntilUnderK`, now `promiseClaim_law_holds`) is:
+  1. `revokeEvOwn`'s `some` arm carries `£ 1 ∗ promisesPastUpTo γk id rq.leaseRevokeClaim` (`promisesPastUpTo` moved down
+     from `LeaseTimeGhost.lean:92` to `InvRequest.lean`, text unchanged);
+  2. at proposal: `Expired`'s sealed arm (`c ≤ ε`, `sealed`, `x.E ≤ τn`, `segFirst`) → `closeOkK_of_seal` (its
+     hypotheses: `inv promoN`, `ε ↪[eo]□ some γl` from `srvWp`/`srvWg` through `srvWPins`, `hseg` by
+     `lease.renewTok_le_seal`, `hinc`, `hgr`, the older arm) → `promisesPastUpTo_mint` (a third later credit,
+     `wp_auto_lc 4`; `realTimeLbK γk τn` by `clockTieInv_raise` from `realTimeLb τn`);
+  3. at the commit (`KVLemmas.lean:1405`, `KVPropOff.lean:619`, where `revokeEvOwn_some` is consumed):
+     `expiryEvK_of_commit` with `promiseClaim_law_holds`, `hmono` (`kvClaim` monotone along prefixes, the step not
+     skipped: `kvClaim γk L₀ = c`), `hgone` (`kvGrantIds`' `Nodup`: the revoked id is never granted again).
+- **Defect 1 (R4, `xS3` at the server).** `Expired`'s post gives the seal only under `xS3`: its arm `⌜¬ xS3⌝` carries no
+  seal, so step 2 has no `promisesPastUpTo` there, and the approved form leaves the `sorry` in that arm. The server never
+  has S3 (`notes/lease-timing-scw-proof.md`, session 14: its posts are conditional on `xS3`, S3 reaches `NodeMain` only
+  with S5's statement change). The deposit (`depositAU`) is told `expiryEvK` unconditionally.
+- **Defect 2 (the older epoch's record).** `closeOkK_of_seal`'s older arm (a promise under `c' < ε`, the segment
+  `.promote`d) needs `promoRecK γk cε τ γl'` at a time `τ` with `stampOkK_rec`'s `τ_reg ≤ τ` and `lease.late_le_floor`'s
+  `τ ≤ τs` (`Expired`'s `epochStart γl ε τs ms D`). The record is made at the spend at `τp` (S7c), and `τp ≤ τs` exists
+  only as `leasePromote.spec`'s post, kept in `srvLessorEpoch`'s primary arm, the apply thread's, for its current
+  epoch only. `revokeExpiredLease`'s goroutine holds the claim tie (`claimMineTie`: `epochLb γl claim`, the pins), not
+  `srvLessorEpoch`, and `Expired`'s `ε` may exceed the claim it read. No persistent fact reachable from the revoke path
+  names `ε`'s promotion record with `τp ≤ τs`. (`closeOkK_of_seal` itself also needs the τp form, design s78 §0 finding
+  1, "S9's text, flagged": its arm reads `promoRecK γk cε τs γl'` at the start's own `τs`.)
+- **Defect 3 (lessor lemmas; possibly a text).** `hinc` (no renewal token of `ε` in another segment) and `hgr` (the grant
+  promise `promiseUntilK τ0 t ≤ xs.E`) have no lemma: `hinc` needs every segment's first entry's payload
+  (`xhist_entry_read` generalised) with `Wg`'s `Nodup`; `hgr` needs the grant's lessor entry to be at a reading `≥ τ0`
+  (the stamp `id ↪[gs]□ τ0`, `srvWg`), which neither `Grant`'s post nor `srvWg` states today: if it is not derivable from
+  `lessorTimeMuT_grantMint`'s record, it is a `Grant.spec`/`srvWg` text (not written here). And the older arm's
+  `floorOk τs γk.lt.D xs` needs `Expired`'s `D` to be `γk.lt.D` (R1's tie, to check at the pins).
+- **Proposed change (for E; R4 for Upamanyu).**
+  - **T1 (approved form, exact):** `revokeEvOwn γk rq := match rqExpiryId rq with | none => iprop(True) | some id =>
+    iprop(£ 1 ∗ promisesPastUpTo γk id rq.leaseRevokeClaim)`; `revokeEvOwn_some`'s right side likewise. Row: 1
+    (`monitorClusterVersions.wp_proof`, premise, its requests cluster-version updates, `rqExpiryId = none`, arm `True`:
+    unchanged meaning on its path).
+  - **T4, R4. (A, recommended)** the evidence conditional on S3, as the lessor's mints are:
+    `expiryEvK γk id := iprop(□ (⌜lease.xS3⌝ -∗ ∀ X : Rat, validUntilK γk id X -∗ realTimeLbK γk X))`, and T1's arm
+    `£ 1 ∗ (⌜lease.xS3⌝ -∗ promisesPastUpTo γk id rq.leaseRevokeClaim)` (`¬ xS3`: vacuous); `expiryEvK_of_commit`'s
+    conclusion through the guard. Rows: `expiryEvK` 24 (the 24 of `kvInv`, premise side, `inv`: the deposit's update is
+    told less, only under S3; no axiom fires a deposit, only the server's commit does). Clients: the cache's consumers
+    (`cache__put.lean:321`, `ClockTie.lean:153`, `NodeInv.lean:180`, `OwnOps.lean:485`) discharge the guard from S3
+    (`ClockStepSat ReadingCond` under the clock's instances, `lease.xS3.intro`), which `CacheOp.spec`/`cache__put` take;
+    `NodeInv`/`OwnOps` to check. `InvRequest.lean` must see `lease.xS3` (an import of `lease.InvLessor`, or `xS3` moved
+    down: to check). **(B)** the server takes S3: `EtcdServer.revokeExpiredLease.spec` and `revokeExpiredLeases.spec`
+    pre `+ ⌜lease.xS3⌝`; its source is the member's start (`srvRevokeOpen_intro`, `dist/server/AdequacyMember.lean:107`,
+    authlease's and leaseexpiry's `MainLinked.lean`), which has none: a statement premise or an axiom, so (B) needs
+    Upamanyu's S3 ruling.
+  - **T2 (Defect 2; the carrier is the decision).** The fact, persistent: `promoStartK γk γl ε := ∃ (k : w64) (τp :
+    Rat), ⌜uint.nat k = ε⌝ ∗ promoRecK γk k τp γl ∗ □ (⌜lease.xS3 ∧ ¬ lease.leasesNoExpiry⌝ -∗ ∃ (τs : Rat) (ms D :
+    Int), lease.epochRec γl ε τs ms D ∗ ⌜τp ≤ τs⌝)` (`srvLessorEpoch`'s primary sub-arm, made persistent), and
+    `closeOkK_of_seal`'s older arm `(∃ (cε : w64) (τp τs : Rat) (γl' : GName), ⌜uint.nat cε = ε ∧ lease.floorOk τs
+    γk.lt.D xs ∧ τp ≤ τs⌝ ∗ promoRecK γk cε τp γl' ∗ □ (∀ t : w64, ttlK γk id t -∗ ⌜xs.t = sint.Z t⌝))` (a lemma: no
+    row). Where the revoke path finds `promoStartK γk γl ε` for `Expired`'s `ε`: (a) `Expired`'s `.promote` arm, through
+    the `Wp` pin (`srvWp` gains it): but `Wp` is minted by `Promote` from its pre's live list, before the post's record
+    exists; (b) a server ghost map at a new `KVNames.lt` name, `ε ↪[γk.lt.ps]□ ()` with `promoStartK` in `promoInvK`,
+    written by `Promote`'s reading check (pg41's update, run at the reading that becomes `epochStart`'s `τs`), which
+    needs `Promote.spec` to say the check ran at the recorded start. Neither is written as a text here: E to choose.
+  - **T3:** `hinc`/`hgr`/TTL lemmas as Defect 3; texts only if `hgr` is not derivable (then a `Grant.spec`/`srvWg`
+    text, a later entry).
+- **¬leasesNoExpiry consumers:** S9's close is the first that discharges the guard: `Expired`'s `⌜b = true → ¬
+  leasesNoExpiry⌝` with its sealed arm's `xS3` discharges `⌜xS3 ∧ ¬ leasesNoExpiry⌝` of the promotion-start record
+  (T2's `promoStartK`, from `leasePromote.spec`'s post / `srvLessorEpoch`'s primary arm). Pass-throughs unchanged from
+  pg58 (`promote_finishQ`, `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`,
+  `ApplyLeasePrimary`, `srvLessorEpoch`'s primary arm).
+- **Also:** the temporary `sorry` at `lessor__Promote.lean` (pg21-24's, toggled by text for the builds) and `Promote:887`
+  stay outside S9's first item; a sorry-free close needs them (s23 plan, S9's row).
+- **Status:** stopped (pg82) before any Lean edit: T1 alone would move the `sorry` into `Expired`'s `¬ xS3` arm
+  (Defect 1) and leave the older arm (Defect 2) unprovable.
+- **Decision:** pending.

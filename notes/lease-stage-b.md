@@ -4806,3 +4806,28 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   primary arm). The first consumer stays S9's.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` (the temporary one
   at `lessor__Promote.lean` off).
+
+## pg82 (2026-12-11, promise ghost session 82: S9's first item planned; stopped before editing, ledger pg82)
+
+- **Read:** `notes/lease-promise-ghost-s78.md` (§0 finding 1, §4's "What it needs from S7-S9"), `tmp/s23-plan.md` §4-§5
+  (S9's row), pg62's note on the `sorry`, the ledger's 2026-12-08 expiry-evidence entry (Form OK, revisions 1-2) and the
+  deposited-revocation entry (`revokeEvOwn`'s implemented text, `£ 1 ∗ expiryEvK`), pg81 (pending, `LeaseRenew`).
+- **The plan** (ledger pg82): T1 `revokeEvOwn`'s arm → `£ 1 ∗ promisesPastUpTo γk id rq.leaseRevokeClaim` (approved form);
+  at proposal `Expired`'s seal → `closeOkK_of_seal` → `promisesPastUpTo_mint` (a third later credit); at the commit
+  (`KVLemmas.lean:1405`, `KVPropOff.lean:619`) `expiryEvK_of_commit` with `promiseClaim_law_holds`, `hmono`, `hgone`.
+- **Stopped (ledger pg82, decision pending):** (1) R4: `Expired`'s `⌜¬ xS3⌝` arm has no seal and the server has no S3;
+  proposed (A) `expiryEvK` and T1's arm guarded by `⌜lease.xS3⌝` (24 rows, premise side; the cache discharges it from
+  S3), or (B) `revokeExpiredLease{,s}.spec` take `xS3` (needs Upamanyu's S3 ruling); (2) the older epoch's promotion
+  record with `τp ≤ τs` has no persistent carrier the revoke goroutine reaches for `Expired`'s `ε` (`srvLessorEpoch`
+  is the apply thread's, current epoch only): `promoStartK` and `closeOkK_of_seal`'s τp arm written, the carrier (the
+  `Wp` pin, or a new `KVNames.lt` map written by `Promote`'s reading check) for E; (3) `hinc`/`hgr`/TTL lemmas missing,
+  `hgr` possibly a `Grant.spec`/`srvWg` text (the grant entry's reading `≥ τ0`).
+- **Walk:** `tmp/s9-walk.sh` (outputs `tmp/s9-walk/`): `revokeEvOwn` 1, `reqPropOk{,L}` 1, `expiryEvK` 24, `depositAU`
+  24, `lease.xS3` 21, `promisesPastUpTo`/`closeOkK_of_seal`/`revokeExpiredLease{,s}.spec` 0.
+- **Builds:** none (no Lean edit). The tree is `71fb2bc906`'s Lean (green).
+- **¬leasesNoExpiry consumers:** S9's close is the first that discharges the guard (`Expired`'s `b = true → ¬
+  leasesNoExpiry` with its sealed arm's `xS3`, against the promotion-start record's `⌜xS3 ∧ ¬ leasesNoExpiry⌝`, T2).
+  Pass-throughs unchanged from pg58 (`promote_finishQ`, `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`,
+  `leasePromote.spec`, `ApplyLeasePrimary`, `srvLessorEpoch`'s primary arm).
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no new `sorry` (the committed one
+  at `revokeExpiredLease.lean:210` stays; the temporary one at `lessor__Promote.lean` off).
