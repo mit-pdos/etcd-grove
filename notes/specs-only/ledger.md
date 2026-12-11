@@ -41,19 +41,16 @@ ledger entries first for every statement change. These are the five changes, one
      `walLiveInv`, `walLiveBody`, `walStepAU`, `walOp.spec` and the four write specs, and `walLive_serves` go.
      `walLive_crash.spec` is restated over `rnDurInvK` and the slot. `walKeep_crash.spec` and `member_crash` are
      unchanged; they are generic in `WK`. The pure relations `saveRel`/`syncRel`/`WriteOk` stay.
-2. **`rnDurBodyK`/`WalNamesK`** (`InvWalCrash.lean`).
-   - **Proposed change, the names.** `WalNamesK` gains:
-     - `γw`, the WAL's abstract state (`ghostVar`, the skeleton's `walAbsU`);
-     - `γu`, the handover mark;
-     - `md`, the WAL's metadata;
-     - `Rw : WalHist → IProp GF`, the rows of the history a restart opened at, persistent; `True` for every old
-       user.
-   - **Proposed change, the body's new conjunct `walSlotK νk Hs n`.** Either unhanded (`dghostVar γu (own 1) ()`), or
-     handed. The handed arm holds:
-     - `dghostVar γu discard ()`;
-     - `ghostVar γw 1 (walAbsOfHist md Hs n)` (`robust/WalReads.lean`: the abstract state recomputed from the history,
-       no second copy);
-     - `∃ k ≤ |Hs|`, `Rw (Hs.take k)` and `walReadsCommitted cl k Hs`.
+2. **`rnDurBodyK`/`WalNamesK`** (`InvWalCrash.lean`). (Revised while writing it, 2026-12-11: no `Rw` parameter, and
+   the abstract state's name and metadata in the handover mark, so that no allocation statement changes and
+   `newRaftNode`'s spec stays as it is.)
+   - **Proposed change, the names.** `WalNamesK` gains `γu`, the handover mark, allocated inside the existing
+     allocations.
+   - **Proposed change, the body's new conjunct `walSlotK cl νk Hs n`.** Either unhanded
+     (`dghostVar γu (own 1) none`), or handed at some `γw`, `md`. The handed arm holds:
+     - `walHandedK νk γw md := dghostVar γu discard (some (γw, md))`, persistent;
+     - `ghostVar γw 1 (walAbsOfHist md Hs n)`: the dist's `walAbsU γw 1`, recomputed from the history, no second copy;
+     - `walReadsCommitted cl 0 Hs`.
    - **I-W, stated at raft's level.** `walReadsCommitted cl k Hs`: every successful read of a prefix `j ≥ k` is
      committed up to its commit index (a committed log `l` with `σ.b ≤ σ.commit ≤ |l|`, and the entries in between
      are `l`'s).
@@ -61,22 +58,19 @@ ledger entries first for every statement change. These are the five changes, one
      include the member's receipt `snapAvailR γa`.
    - **Evidence.** Design §3 ("the live representation is `rnDurInvK`, extended with the authority of `walAbs γw`, kept
      equal to `made md (walReadsOf Hs) n`").
-3. **The `rnDurK` laws.**
-   - **Unchanged statements:** save, saveSnap, enter, ownSnap, take, alloc and `rnRestartAllocK`. Their proofs keep
-     the slot; an old allocation's slot is unhanded forever, with `Rw := True` and arbitrary `γw`/`md`.
-   - **New laws:**
-     - `rnDurK_allocW.law`: a first start's allocation at given `γw md Rw`, unhanded.
-     - `rnRestartAllocKW.law`: the restart's allocation at given `γw md Rw`, handed. It takes
-       `ghostVar γw 1 (walAbsOfHist md Hs |Hs|)`, `Rw Hs` and `walReadsCommitted cl |Hs| Hs`; the last holds
-       trivially at `k = |Hs|` once the read is committed (`ViewOkB`).
-   - **Why add, not change:** old users stay word for word.
+3. **The `rnDurK` laws.** No existing statement changes (save, saveSnap, enter, ownSnap, take, alloc,
+   `rnRestartAllocK`, crash); their proofs carry the slot, and an allocation's slot is unhanded. New laws: item 4 and
+   item 5. The restart's handover (at `Open`'s return, after `rnRestartAllocK`) is C9's, not designed yet: it needs
+   the dist to identify the restarted history in the body (to give `walReadsCommitted` of its reads from the at-rest
+   `WOk`).
 4. **The `Start` handover** (`FacadeFresh`'s `fresh_handover`, design §3): a new law `rnDurK_handover.law`. From
-   `rnDurInvK` and the loop's half at the fresh flag `true` (which gives `Hs = []`, `n = 0`), it turns
-   `ghostVar γw 1 (made md [] 0)` (`= walAbsOfHist md [] 0`) and `Rw []` into the handed slot and returns the
-   persistent mark `dghostVar γu discard ()` (`walHandedK`). The handover moves the authority into `rnDurInvK`, not
-   into a new invariant.
+   `rnDurInvK` and the loop's half at the fresh flag `true` (which gives `Hs = []`), it moves
+   `ghostVar γw 1 (walAbsOfHist md [] 0)` into the slot and returns `walHandedK νk γw md`. If the slot was handed
+   already, it returns that mark and gives the state back. The handover moves the authority into `rnDurInvK`, not into
+   a new invariant.
 5. **Option (a) on `rnDurK_crash.law`'s callback.** A new law `rnDurK_crashW.law`, the same as `rnDurK_crash.law` but
-   with the callback also given the slot `walSlotK νk Hs n`. The old law is derived from it (its callback drops the
+   with the callback also given the slot's persistent facts `walSlotFacts cl νk Hs` (once handed, every read of `Hs`
+   is committed). The old law is derived from it (its callback drops the
    slot), so its many callers (`robust/Comp*`, `MemberCrash`) stay unchanged.
 
 - **Trust base.** Before C11 is built, `etc/tcb-report.py --check` on a build with only these definition and statement
