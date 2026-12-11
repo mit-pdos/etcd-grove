@@ -1031,8 +1031,8 @@ theorem I_comp_restCrash_image (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.c
   have hbn : Perennial.EtcdGrove.Robust.dataBorn (hG := ⟨G, atCtx (atCtx ⟨fl, lctx, nh, gs, th, cr⟩)⟩) N.c.γf ⊢
       Perennial.EtcdGrove.Robust.dataBorn (hG := ⟨G, atCtx ⟨fl', lctx, nh', gs', th', cr'⟩⟩) N.c.γf := .rfl
   ihave Hborn := hbn $$ Hborn
-  have hci : wal.crashImageR (hG := ⟨G, atCtx ⟨fl, lctx, nh, gs, th, cr⟩⟩) C.γ.cl ws.S ws.σ ⊢
-      wal.crashImageR (hG := ⟨G, atCtx ⟨fl', lctx, nh', gs', th', cr'⟩⟩) C.γ.cl ws.S ws.σ := .rfl
+  have hci : compRestW (hG := ⟨G, atCtx ⟨fl, lctx, nh, gs, th, cr⟩⟩) C id ws.S ws.σ ⊢
+      compRestW (hG := ⟨G, atCtx ⟨fl', lctx, nh', gs', th', cr'⟩⟩) C id ws.S ws.σ := .rfl
   ihave Hci := hci $$ Hci
   iunfold slotProtoI at Hpr
   icases Hpr with ⟨Hrs, Hv, -⟩

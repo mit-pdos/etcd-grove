@@ -444,7 +444,11 @@ theorem compCrash_born (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.Se
   -- the data rows of the carried payload
   icases dataCarry_bornRows C id L L' N.c (P.cl.at N.γkb) d' (hKB N.γkb) $$ Hcar with ⟨Hcar, %D, %hD, #HrD⟩
   icases HrD with ⟨%γm, HrD⟩
-  imod compRestI_crash C id L L' γm D S σ l hS $$ HrD Hic [Hsc] [Hlb] with ⟨%γm', Hri, Hreg⟩
+  -- (boot1p (1′), T8) the kept prefix holds a `Save`: SCRATCH placeholder for T8's save witness in `walLentAt`
+  have hsave : walHasSave Hc := by sorry
+  have hbt : id ∈ C.γ.cl.bootVoters → C.γ.cl.bootLen ≤ σ.commit := by
+    rw [← hγ]; exact fun hv => hbs hv hsave
+  imod compRestI_crash C id L L' γm D S σ l hS hbt $$ HrD Hic [Hsc] [Hlb] with ⟨%γm', Hri, Hreg⟩
   · rw [← hγ]; iexact Hsc
   · rw [← hγ]; iexact Hlb
   have hbn : dataBorn (GF := GF) (hG := ⟨G, atCtx L⟩) N.c.γf ⊢ dataBorn (GF := GF) (hG := ⟨G, atCtx L'⟩) N.c.γf := by

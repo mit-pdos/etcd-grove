@@ -265,6 +265,11 @@ def compRestF (C : MemberCl) (id : w64) : IProp GF :=
       ghostMapAuth rev 1 (∅ : GMap w64 Unit)) ∗
     (idPfxTok C.gen (idPfxOf (W16 (uint.Z id))) ∨ idPfxInv C.gen (idPfxOf (W16 (uint.Z id)))))
 
+/-- (boot1p (1′), T7) **The image's WAL row**: the WAL's crash image against raft's durable state, and at a boot voter
+the read past the bootstrap log (the restart's `bootLen ≤ σ.commit`). -/
+def compRestW (C : MemberCl) (id : w64) (S : RaftState) (σ : StorContents) : IProp GF :=
+  iprop(wal.crashImageR C.γ.cl S σ ∗ ⌜id ∈ C.γ.cl.bootVoters → C.γ.cl.bootLen ≤ σ.commit⌝)
+
 /-- **An image's non-area rows** (`slotImgRest` less the files row `srvFilesCH` with `walDanglingValid`, and the
 snapshot directory's rows `snapRowB2`/`snapDirKeep`/`snapDirPre` with the removal counter, which the two components'
 rest replaces): the restart's facts, raft's log lower bound, the image's KV facts, the consistent index's pair, the
@@ -283,7 +288,7 @@ def compRestI (C : MemberCl) (id : w64) (γm : GName) (σ : StorContents) (D : b
       (∃ u : Bool, mvcc.api.mvccImage D (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) u) ∗
       (⌜i = W64 0⌝ ∨ srvCIPair C.γ.cl i (metaTermOf D)) ∗
       confAt C.γ.cl (uint.nat i) m ∗ confRowW C.γ.cl i D m ∗
-      wal.crashImageR C.γ.cl S σ)
+      compRestW C id S σ)
 
 /-- **An image's data rows** (`compRestI` less the WAL's crash image, decision (d), coordinator-approved 2026-12-09):
 the rows about the backend's durable data `D` and the crashed generation's names `ρo`, at the registry `γm`. A crash
@@ -306,7 +311,7 @@ def compRestD (C : MemberCl) (id : w64) (γm : GName) (D : backend.Data) : IProp
 gets from `rnDurK_crash.law`'s post, decision (c)). -/
 theorem compRestI_split (C : MemberCl) (id : w64) (γm : GName) (σ : StorContents) (D : backend.Data)
     (S : RaftState) :
-    compRestI (GF := GF) C id γm σ D S ⊣⊢ compRestD (GF := GF) C id γm D ∗ wal.crashImageR (GF := GF) C.γ.cl S σ := by
+    compRestI (GF := GF) C id γm σ D S ⊣⊢ compRestD (GF := GF) C id γm D ∗ compRestW (GF := GF) C id S σ := by
   unfold compRestI compRestD
   constructor
   · iintro ⟨%ρo, %Hk, Hrf, %i, %A, %m, %Hr, Hlb, %Hi, Hmv, Hci, Hca, Hcw, Hw⟩

@@ -112,7 +112,8 @@ the data payload), the id issuer's crash start and `rnDurK_crash.law`'s post at 
 generation `L'`, at a fresh registry with its authority. -/
 theorem compRestI_crash (C : MemberCl) (id : w64) (L L' : GooseLocalGS GF) (γm : GName) (D : backend.Data)
     (S : RaftState) (σ : StorContents) (l : List LogEntry)
-    (h : StorageHoldsHF S σ ∧ σ.b ≤ l.length ∧ DurAgrees S l ∧ walReadFacts σ) :
+    (h : StorageHoldsHF S σ ∧ σ.b ≤ l.length ∧ DurAgrees S l ∧ walReadFacts σ)
+    (hb : id ∈ C.γ.cl.bootVoters → C.γ.cl.bootLen ≤ σ.commit) :
     ⊢ compRestD (hG := ⟨G, atCtx L⟩) C id γm D -∗
       idIssueCrashStart (gooseIdIssueGS (L := atCtx L)) (gooseIdIssueGS (L := atCtx L')) -∗
       walSnapCert (hG := ⟨G, atCtx L⟩) C.γ.cl σ -∗ isCommittedLogLb (GF := GF) C.γ.cl l ={⊤}=∗
@@ -131,7 +132,7 @@ theorem compRestI_crash (C : MemberCl) (id : w64) (L L' : GooseLocalGS GF) (γm 
   · iapply (compRestI_split (hG := ⟨G, atCtx L'⟩) C id γm' σ D S).2
     isplitl [Hd']
     · iexact Hd'
-    · iexact Hw
+    · iunfold compRestW; iframe Hw; ipureintro; exact hb
   iexact Hreg
 
 end image
