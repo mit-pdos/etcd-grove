@@ -45,7 +45,7 @@ theorem StartMemberAuth.wp_proof
     (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG)) :
     StartMemberAuth.spec (GF := GF) (hG := hG) := by
   intro N name peerAddr client token snapCount catchUp peer cluster lg M iu Uok ps bootLog ctxs dir id γ ρ E₀ Φs γn m Htb Hrb48
-    HrbN HwbN hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps HU Hpf Hcf HU8 HnL Hbuq Hdbo Hmux Hcu
+    HrbN HwbN hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps HU Hsrt Hpf Hcf HU8 HnL Hbuq Hdbo Hmux Hcu
   wp_start as ⟨#Hzlg, Htok, #Hpeer, #Hcl, #Hsls, #Hboot, #Hcci, Hmb, #Hnet, Hfresh⟩
   -- the peer address's listen right and raft protocol, out of the fresh bundle (to `net.Listen` and
   -- `http.Serve`); the rest to `NewServer`
@@ -110,7 +110,8 @@ theorem StartMemberAuth.wp_proof
       isplitr; · iExactEq Hpeer; rfl
       isplitr; · iExactEq Hcurls; rfl
       isplitr; · iExactEq Hcl; rfl
-      iexact Hsls
+      isplitr; · iexact Hsls
+      ipureintro; exact Hsrt
     isplitl [Hreg]
     · iunfold memStorRegAuth; iexact Hreg
     -- the WAL's slot (`wal.bootRes`), from the member's fresh bundle

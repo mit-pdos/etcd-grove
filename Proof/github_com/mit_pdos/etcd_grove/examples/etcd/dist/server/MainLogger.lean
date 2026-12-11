@@ -352,7 +352,9 @@ theorem MainLogger.wp_proof
           · iExactEq Hcu; rfl
           isplitr
           · iExactEq Hclm; rfl
-          iExactEq Hsls'; rfl
+          isplitr
+          · iExactEq Hsls'; rfl
+          ipureintro; exact fun k _ => iuOf_sorted _ k
         isplitl [Hreg]
         · iunfold memStorRegAuth; iExactEq Hreg; rfl
         isplitl [Hwa]
@@ -603,7 +605,9 @@ theorem MainLogger.wp_proof
         · iExactEq Hcu; rfl
         isplitr
         · iExactEq Hclm; rfl
-        iExactEq Hsls'; rfl
+        isplitr
+        · iExactEq Hsls'; rfl
+        ipureintro; exact fun k _ => iuOf_sorted _ k
       isplitl [Hreg]
       · iunfold memStorRegAuth; iExactEq Hreg; rfl
       isplitl [Hwa]

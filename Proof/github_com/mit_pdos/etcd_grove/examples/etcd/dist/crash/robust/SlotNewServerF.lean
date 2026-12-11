@@ -280,7 +280,9 @@ theorem slotNS_fresh
       · iExactEq Hcu; rfl
       isplitr
       · iExactEq Hclm; rfl
-      iExactEq Hsls'; rfl
+      isplitr
+      · iExactEq Hsls'; rfl
+      ipureintro; exact fun k _ => iuOf_sorted _ k
     isplitr
     · simp only [MemberDir.bootContract]
       iapply Hbp
