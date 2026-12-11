@@ -74,7 +74,9 @@ custody (`compK`'s `.fresh` arm, `bootFirstS`) gives:
   `StartNode`'s read and at the durability's allocation);
 - `Qk i0 h`: what `Qb i0 h` leaves once the lend is made (`NewServer.wp_proofLent`'s `Hlend`);
 - `RD`: the stop image's directory row (`srvStop.keepL`), what the snapshot directory's law leaves of code's halves
-  `dataHalfK` (the plain start's `srvRestartDirs`). -/
+  `dataHalfK` (the plain start's `srvRestartDirs`);
+- `Qs i0 h`: what the snapshot directory's law leaves of `Qk i0 h` (the law takes the snapshot map `ghostMapAuth γd`
+  from `Qk`: at the comp custody `bootstrap` hands it over at its pin step, `compX_takeSnapMap`), in the post. -/
 structure NSLentKit (GF : BundledGFunctors) where
   Pb : IProp GF
   Qb : Fs.Ino → WalH GF → IProp GF
@@ -84,6 +86,7 @@ structure NSLentKit (GF : BundledGFunctors) where
   Qa : WalH GF → WalNamesK GF → IProp GF
   Qk : Fs.Ino → WalH GF → IProp GF
   RD : IProp GF
+  Qs : Fs.Ino → WalH GF → IProp GF
 
 
 /-- **`bootstrap`'s contract at a lent first start** (persistent): `bootstrapContractF` with `wal.bootRes cfg` replaced
