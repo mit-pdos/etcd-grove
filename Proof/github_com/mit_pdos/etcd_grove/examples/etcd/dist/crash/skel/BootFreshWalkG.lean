@@ -343,12 +343,12 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
   · iapply (lc_split (n := 2) (m := 1)).2; iframe Hl3
     iapply (lc_split (n := 1) (m := 1)).2; iframe
   -- `bootstrapBackend(cfg, false)`
-  wp_apply (bootstrapBackend_member K RH (W.walHandedU γw) RU cl id γw γd γc γt γa D cfg hBB hop hcert hMD d1 Lk Ir)
-    $$ [Hds Hb HLB HIr Hlc3] as %bkl %berr Hbb
+  wp_apply (bootstrapBackend_member K RH (W.walHandedU γw) RU cl id γw γd γc γt γa D cfg hBB hop hcert hMD d1 Lk Ir ss)
+    $$ [Hds Hsnap Hb HLB HIr Hlc3] as %bkl %berr Hbb
   · rw [hDcl]
-    iframe Hds Hb HLB HIr Hfg Htp Hlc3; try iframe #
+    iframe Hds Hsnap Hb HLB HIr Hfg Htp Hlc3; try iframe #
     ipureintro; exact ⟨Hcok, Hev⟩
-  icases Hbb with (⟨%Hbe, Hds, Hbk, Hb⟩ | %Hne)
+  icases Hbb with (⟨%Hbe, Hds, Hsnap, Hbk, Hb⟩ | %Hne)
   rotate_left
   · -- the open's error (`Validate` at an existing backend, data D3): `bootstrap` returns it (`bootstrap.go:78-80`)
     obtain ⟨bi, rfl⟩ : ∃ bi, berr = GoInterface.ok bi := by
