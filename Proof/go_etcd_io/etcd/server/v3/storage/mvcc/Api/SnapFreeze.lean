@@ -53,7 +53,7 @@ and the compaction keys' values `v` the records `rc`, of `L`, past `0`, restorin
 def snapObsOk (L : Log) (c : Int) (vd : backend.VData) (v : backend.FkVals) : Prop :=
   ∃ (rc : CmpRecs) (ents : List KvEnt),
     (∀ k, vd.lookup (keyName, k) = (bucketOfEnts ents).lookup k) ∧
-    v = (recBytes rc.fin, recBytes rc.sched) ∧ recsOk L rc ∧ recsPos rc ∧ entsCutAt L c ents ∧
+    v = (recBytes rc.fin, recBytes rc.sched) ∧ recsOk L rc ∧ recsSign rc ∧ entsCutAt L c ents ∧
     rc.crev = c
 
 end pure

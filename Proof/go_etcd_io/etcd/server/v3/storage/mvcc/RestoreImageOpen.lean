@@ -27,7 +27,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.storage.mvcc
 S-j1's; review round 4): off, today's `keyImage` (the `Key` bucket the restored log's, no
 compaction record) and no record; on, the `Key` bucket the entries `ents` cut at the records'
 revision (a finished compaction or a leader's bucket mid-job), the `Meta` bucket's two compaction
-keys holding the records' bytes, the records of `L` and past revision `0` (`recsPos`). (Until
+keys holding the records' bytes, the records of `L` and past revision `0` (`recsSign`). (Until
 #7-cmp's Freeze, 2026-11-02, also `NoDelPutAt L r.crev`: false of a legitimate image, a revision
 deleting a key and putting it again compacted at itself, and used by no proof.) -/
 def mvcc.keyImageM (cm : Bool) (L : mvcc.Log) (r : mvcc.CmpRecs) (D : backend.Data) : Prop :=
@@ -37,7 +37,7 @@ def mvcc.keyImageM (cm : Bool) (L : mvcc.Log) (r : mvcc.CmpRecs) (D : backend.Da
         mvcc.recBytes r.fin ∧
       backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName mvcc.schedKeyBytes =
         mvcc.recBytes r.sched ∧
-      mvcc.recsOk L r ∧ mvcc.recsPos r ∧ mvcc.entsCutAt L r.crev ents
+      mvcc.recsOk L r ∧ mvcc.recsSign r ∧ mvcc.entsCutAt L r.crev ents
   else mvcc.keyImage L D ∧ r = mvcc.CmpRecs.empty
 
 theorem mvcc.keyImageM_off (L : mvcc.Log) (r : mvcc.CmpRecs) (D : backend.Data) :
@@ -56,27 +56,32 @@ theorem mvcc.CmpRecs.finRev_le_crev (r : mvcc.CmpRecs) : r.finRev ≤ r.crev := 
   · rename_i h; simp only [decide_eq_true_eq] at h; omega
   · exact Int.le_refl _
 
-/-- **No record at revision `-1`** (under `recsPos`, which `keyImageM` on gives). -/
-theorem mvcc.CmpRecs.empty_of_crev (r : mvcc.CmpRecs) (hp : mvcc.recsPos r) (hc : r.crev = -1) :
+/-- **No record at revision `-1`** (under `recsSign`, which `keyImageM` on gives: a scheduled record of
+`0` is resumed, `CmpRecs.resumes`). -/
+theorem mvcc.CmpRecs.empty_of_crev (r : mvcc.CmpRecs) (hp : mvcc.recsSign r) (hc : r.crev = -1) :
     r = mvcc.CmpRecs.empty := by
-  have hf : ∀ x, r.fin = some x → 1 ≤ sint.Z x := hp.1
-  have hs : ∀ x, r.sched = some x → 1 ≤ sint.Z x := hp.2
+  have hf : ∀ x, r.fin = some x → 0 ≤ sint.Z x := hp.1
+  have hs : ∀ x, r.sched = some x → 0 ≤ sint.Z x := hp.2
   unfold mvcc.CmpRecs.crev mvcc.CmpRecs.resumes mvcc.CmpRecs.schedRev mvcc.CmpRecs.finRev at hc
   rcases r with ⟨_ | x, _ | y⟩ <;>
     simp only [Option.map_none, Option.map_some, Option.getD_none, Option.getD_some] at hf hs hc
   · rfl
   · have := hs y rfl
-    have h0 : sint.Z y ≠ 0 := by omega
-    have h1 : (-1 : Int) < sint.Z y := by omega
-    simp [h0, h1] at hc; omega
-  · have := hf x rfl; simp at hc; omega
+    split at hc <;> rename_i hd <;>
+      simp only [decide_eq_true_eq, Option.isSome_some, Option.isSome_none, true_and,
+        Bool.false_eq_true, false_and, not_false_eq_true, Int.not_lt] at hd <;> omega
+  · have := hf x rfl
+    split at hc <;> rename_i hd <;>
+      simp only [decide_eq_true_eq, Option.isSome_some, Option.isSome_none, true_and,
+        Bool.false_eq_true, false_and, not_false_eq_true, Int.not_lt] at hd <;> omega
   · have := hf x rfl; have := hs y rfl
-    have h0 : sint.Z y ≠ 0 := by omega
-    by_cases h : sint.Z x < sint.Z y <;> simp [h0, h] at hc <;> omega
+    split at hc <;> rename_i hd <;>
+      simp only [decide_eq_true_eq, Option.isSome_some, Option.isSome_none, true_and,
+        Bool.false_eq_true, false_and, not_false_eq_true, Int.not_lt] at hd <;> omega
 
-/-- The mode on's records are past revision `0`. -/
-theorem mvcc.keyImageM_recsPos (L : mvcc.Log) (r : mvcc.CmpRecs) (D : backend.Data)
-    (h : mvcc.keyImageM true L r D) : mvcc.recsPos r := by
+/-- The mode on's records are revisions (`≥ 0`). -/
+theorem mvcc.keyImageM_recsSign (L : mvcc.Log) (r : mvcc.CmpRecs) (D : backend.Data)
+    (h : mvcc.keyImageM true L r D) : mvcc.recsSign r := by
   unfold mvcc.keyImageM at h; simp only [↓reduceIte] at h
   obtain ⟨-, -, -, -, -, h, -⟩ := h; exact h
 
@@ -94,11 +99,11 @@ theorem mvcc.keyImageM_on_of_off (L : mvcc.Log) (r : mvcc.CmpRecs) (D : backend.
   exact mvcc.entsCutAt_full _ _
 
 /-- **The mode on's image at no compaction is the mode off's**: records at `-1` are none
-(`recsPos`), and the cut at `-1` deletes nothing (`KeyDel_neg`), so the bucket is the log's. -/
+(`recsSign`, `empty_of_crev`), and the cut at `-1` deletes nothing (`KeyDel_neg`), so the bucket is the log's. -/
 theorem mvcc.keyImageM_off_of_on (L : mvcc.Log) (r : mvcc.CmpRecs) (D : backend.Data)
     (hb : mvcc.LogB L) (h : mvcc.keyImageM true L r D) (hc : r.crev = -1) :
     mvcc.keyImageM false L r D := by
-  have hpos := mvcc.keyImageM_recsPos L r D h
+  have hpos := mvcc.keyImageM_recsSign L r D h
   unfold mvcc.keyImageM at h
   simp only [↓reduceIte] at h
   obtain ⟨ents, hk, hfin, hsched, -, -, hcut⟩ := h
@@ -156,10 +161,10 @@ theorem mvcc.keyImageM_crev (cm : Bool) (L : mvcc.Log) (r : mvcc.CmpRecs) (D : b
     simp only [↓reduceIte] at h
     obtain ⟨-, -, -, -, -, hpos, -⟩ := h
     refine ⟨?_, fun h => absurd h (by decide)⟩
-    rcases mvcc.recsPos_crev r hpos with h | h <;> omega
+    rcases mvcc.recsSign_crev r hpos with h | h <;> omega
 
 /-- A record's bytes are a value the store writes at a compaction key. -/
-theorem mvcc.recBytes_metaRevVal {x : Option w64} {v : GoString} (hx : ∀ y, x = some y → 1 ≤ sint.Z y)
+theorem mvcc.recBytes_metaRevVal {x : Option w64} {v : GoString} (hx : ∀ y, x = some y → 0 ≤ sint.Z y)
     (h : mvcc.recBytes x = some v) : mvcc.metaRevVal v := by
   cases hxs : x with
   | none => simp [hxs, mvcc.recBytes] at h

@@ -44,7 +44,7 @@ are given back in every case. -/
 abbrev mvcc.store.Compact.core : Prop :=
   ∀ (s : Loc) (γ : mvcc.StoreNames) (trace : Loc) (rev : w64) (c : Int) (P : IProp GF)
     (hk : Option val) (dq : DFrac) (Pre Q Post S Fok Fce Ffr X Y : IProp GF) (te : Bool),
-  trace ≠ null → mvcc.storeCmp γ → -1 ≤ c → 1 ≤ sint.Z rev →
+  trace ≠ null → mvcc.storeCmp γ → -1 ≤ c → 0 ≤ sint.Z rev →
   (mvcc.slotF γ ∗ S ⊢ False) → (ghostVar γ.wr 1 () ∗ mvcc.slotFr γ ∗ S ⊢ False) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
       mvcc.isStore s γ ∗ mvcc.compactRightR s γ c ∗
@@ -102,12 +102,26 @@ theorem mvcc.writerN_sub : (⊤ \ ↑mvcc.api.mvccN : CoPset) ⊆ ⊤ \ ↑mvcc.
   rw [CoPset.in_diff] at hp ⊢
   exact ⟨hp.1, fun h => hp.2 (nclose_subseteq mvcc.api.mvccN "writer" p h)⟩
 
+/-- **A reachable state's log holds the start's two revisions** (so its `rev`, a `Nat`, is the log's
+last index). -/
+theorem mvcc.api.reach_len2 (σ : mvcc.api.MvccState) (h : mvcc.api.MvccReachable σ) : 2 ≤ σ.log.length := by
+  induction h with
+  | start => simp [mvcc.api.mvccStart]
+  | notify σ pend _ _ _ _ ih => simpa [mvcc.api.MvccState.notify] using ih
+  | commit σ _ ih =>
+    simp only [mvcc.api.MvccState.commitPending]
+    unfold mvcc.commitLog
+    split
+    · exact ih
+    · simp only [List.length_append, List.length_singleton]; omega
+  | compact σ r _ _ _ _ _ ih => simpa [mvcc.api.MvccState.compactTo] using ih
+
 /-- **The client's compaction update is the store's ghost step** (`cmpCb`, at `cp = c`): success, the
 view (the client's half, `s.revMu`'s and the writer's quarters) and the compaction authority (the
 client's half, `s.revMu`'s and the right's quarters) moved to `rev`, the state compacted
 (`MvccReachable.compact`: nothing pending, the writer's part at `none`); at the errors, the state
 read. -/
-theorem mvcc.compact_cmpCb (γ0 : mvcc.StoreNames) (p : mvcc.PhysNames) (c rev : Int) (h1 : 1 ≤ rev)
+theorem mvcc.compact_cmpCb (γ0 : mvcc.StoreNames) (p : mvcc.PhysNames) (c rev : Int) (h1 : 0 ≤ rev)
     (Q : mvcc.api.MvccState → IProp GF) :
     mvcc.api.crevAuth γ0.api (1 : Qp).half.half c ∗
       iprop(AU <{ ∃∃ (σ : mvcc.api.MvccState), mvcc.api.mvccStateI γ0.api σ }> @ ⊤ \ ↑mvcc.api.mvccN, ∅
@@ -251,8 +265,9 @@ theorem mvcc.compact_cmpCb (γ0 : mvcc.StoreNames) (p : mvcc.PhysNames) (c rev :
     ihave %Hag := mvcc.api.absPart_agree γ.api _ _ _ _ _ _ $$ [Ha HXa]
     · iframe Ha HXa
     obtain ⟨hlog, -⟩ := Hag
+    have h2 := mvcc.api.reach_len2 σ Hreach
     have hlt : (σ.rev : Int) < rev := by
-      unfold mvcc.api.MvccState.rev; rw [hlog]; omega
+      unfold mvcc.api.MvccState.rev; rw [hlog] at h2 ⊢; omega
     have hn : ¬ (σ.crev < rev ∧ rev ≤ (σ.rev : Int)) := by omega
     imod Hcommit $$ [Ha Hp Hcc Hnl] with HQ
     · simp only [hn, ↓reduceIte]

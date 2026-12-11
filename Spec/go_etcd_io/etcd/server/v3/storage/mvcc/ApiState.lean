@@ -68,7 +68,7 @@ inductive MvccReachable : MvccState → Prop
       MvccReachable (σ.notify pend)
   | commit (σ : MvccState) : MvccReachable σ → MvccReachable σ.commitPending
   | compact (σ : MvccState) (r : Int) :
-      MvccReachable σ → σ.pending = none → 1 ≤ r → σ.crev < r → r ≤ (σ.rev : Int) →
+      MvccReachable σ → σ.pending = none → 0 ≤ r → σ.crev < r → r ≤ (σ.rev : Int) →
       MvccReachable (σ.compactTo r)
 
 /-- **A transaction's view**: a read transaction at the state `σ`, or a write transaction begun at

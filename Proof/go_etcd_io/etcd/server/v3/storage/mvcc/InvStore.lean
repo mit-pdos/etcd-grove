@@ -3219,10 +3219,11 @@ theorem jobCur_off (γ : StoreNames) (h : ¬ kbCmpM γ.kb) (jc : Int × Rev) : �
 
 /-- **A lower bound of the records' compaction revision** (persistent; the job, 2026-11-06;
 `StoreNames.rcl`): for a compacting real backend, the records' compaction revision is at least `c`,
-a revision past `0` (`updateCompactRev` mints it at the revision it schedules, for the job). -/
+a revision (`≥ 0`; past `0` until S-C0 was lifted, ledger 2026-12-11) (`updateCompactRev` mints it at the
+revision it schedules, for the job). -/
 def cmpLb (γ : StoreNames) (c : Int) : IProp GF :=
   match γ.kb with
-  | some d => if d.cm = true then iprop(monoNatLbOwn γ.rcl (crevN c) ∗ ⌜1 ≤ c⌝) else iprop(True)
+  | some d => if d.cm = true then iprop(monoNatLbOwn γ.rcl (crevN c) ∗ ⌜0 ≤ c⌝) else iprop(True)
   | none => iprop(True)
 
 instance cmpLb_persistent (γ : StoreNames) (c : Int) : Persistent (cmpLb (GF := GF) γ c) := by

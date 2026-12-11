@@ -40,7 +40,7 @@ omit package_sem in
 records `r` and the job's cursor at the finished record, before every entry, the tracked
 compaction's pure fact holds. -/
 theorem mvcc.cmpOk_restored (L : mvcc.Log) (hb : mvcc.LogB L) (r : mvcc.CmpRecs)
-    (ents : List mvcc.KvEnt) (hrec : mvcc.recsOk L r) (hpos : mvcc.recsPos r)
+    (ents : List mvcc.KvEnt) (hrec : mvcc.recsOk L r) (hpos : mvcc.recsSign r)
     (hcut : mvcc.entsCutAt L r.crev ents) :
     mvcc.snap.cmpOk L (mvcc.bucketOfEnts ents) (∅ : backend.VData) r
       (r.finRev, (⟨W64 0, W64 0⟩ : mvcc.Rev)) := by
@@ -63,7 +63,7 @@ compaction revision's half, the job cursor's half at the finished record and the
 authority at the compaction revision). -/
 theorem mvcc.cmpTrack_restored (γ : mvcc.StoreNames) (d' : mvcc.KBReal) (hk : γ.kb = some d')
     (hon : d'.cm = true) (L : mvcc.Log) (hb : mvcc.LogB L) (r : mvcc.CmpRecs)
-    (ents : List mvcc.KvEnt) (hrec : mvcc.recsOk L r) (hpos : mvcc.recsPos r)
+    (ents : List mvcc.KvEnt) (hrec : mvcc.recsOk L r) (hpos : mvcc.recsSign r)
     (hcut : mvcc.entsCutAt L r.crev ents) :
     mvcc.kbVals (GF := GF) (some d') (mvcc.recBytes r.fin, mvcc.recBytes r.sched) ∅ ∗
       ghostVar γ.rcv (1 : Qp).half r.crev ∗

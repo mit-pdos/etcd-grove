@@ -1311,7 +1311,7 @@ theorem cmpOkOf_of_mvccOk (V : WEnv GF) (r : v3rpc.WRun GF) (hrW : r.W = V.W) (j
   icases srvKVFacts_cmp V c $$ [$Hkf $Hc] with (%hm1 | #Hk)
   · exfalso; omega
   iunfold cmpOkOf; iright
-  iapply kvCmpPermit_le V.kv (sint.Z x.compactRev) c Hcx.2.2.2.1 Hcx.2.2.2.2 $$ Hk
+  iapply kvCmpPermit_le V.kv (sint.Z x.compactRev) c (Int.le_of_lt Hcx.2.2.2.1) Hcx.2.2.2.2 $$ Hk
 
 /-- **Before dispatching a compaction response to its registered substream** (watches across a
 compaction, D6, 2026-11-01): as `reg_pre`, for mvcc's response to a watch behind the compaction

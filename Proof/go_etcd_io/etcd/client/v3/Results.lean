@@ -1687,7 +1687,7 @@ theorem etcd_compactHandlerOk [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
     · iexact Hsrd'
     iapply wp_fupd
     -- (M6b-1) `Compact` at a reader token (`revRd_false`)
-    iapply (EtcdServer.wp_Compact s E ρ ci cd r (sint.Z req.Revision') false Hr1) $$
+    iapply (EtcdServer.wp_Compact s E ρ ci cd r (sint.Z req.Revision') false (by omega)) $$
       [Hlt Hlg Hrd Hsr Hid Hreq Hru]
     · iframe #
       iframe Hlt Hlg Hrd Hid

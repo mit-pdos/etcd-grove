@@ -34,9 +34,9 @@ section pure
 variable [GooseExts]
 
 /-- **The image's compaction revision**: never compacted (`-1`), or a revision of `L` past `0` (the
-records' `recsOk`, `recsPos`). -/
+records' `recsOk`, `recsSign`). -/
 theorem imageOk_crev {D : backend.Data} {L : Log} {c : Int} {u : Bool} (h : snap.imageOk D L c u) :
-    c = -1 ∨ (1 ≤ c ∧ c < L.length) := by
+    c = -1 ∨ (0 ≤ c ∧ c < L.length) := by
   obtain ⟨rc, ents, -, -, -, ⟨hf, hs⟩, ⟨pf, ps⟩, -, hrc, -⟩ := h
   subst hrc
   unfold CmpRecs.crev

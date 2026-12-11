@@ -76,7 +76,7 @@ theorem restoreImageM_norm (d : KBReal) (γb : GName) (L : Log) (r : CmpRecs) :
     restoreImageM (GF := GF) d γb L r ⊢ ∃ ents : List KvEnt,
       kbViewC (some d) γb 1 (bucketOfEnts ents) ∗ kbRecs (some d) γb r ∗
       kbVals (some d) (recBytes r.fin, recBytes r.sched) ∅ ∗
-      ⌜recsOk L r ∧ recsPos r ∧ entsCutAt L r.crev ents ∧
+      ⌜recsOk L r ∧ recsSign r ∧ entsCutAt L r.crev ents ∧
         (d.cm = false → r = CmpRecs.empty ∧ ents = logEnts L 0 L.length)⌝ := by
   cases hcm : d.cm with
   | true =>
@@ -126,7 +126,7 @@ theorem bucketViewL_image (γ : StoreNames) (d : KBReal) (hk : γ.kb = some d) (
 /-- **The tracked compaction at the image** (`cmpTrack_restored` on; off, nothing, the values given
 back for the writer's loan). -/
 theorem cmpTrack_image (γ : StoreNames) (d : KBReal) (hk : γ.kb = some d) (L : Log) (hb : LogB L)
-    (r : CmpRecs) (ents : List KvEnt) (hrec : recsOk L r) (hpos : recsPos r)
+    (r : CmpRecs) (ents : List KvEnt) (hrec : recsOk L r) (hpos : recsSign r)
     (hcut : entsCutAt L r.crev ents) :
     kbVals (GF := GF) (some d) (recBytes r.fin, recBytes r.sched) ∅ ∗
       ghostVar γ.rcv (1 : Qp).half r.crev ∗

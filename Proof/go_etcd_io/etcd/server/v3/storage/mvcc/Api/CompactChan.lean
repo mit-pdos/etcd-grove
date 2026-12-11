@@ -65,7 +65,7 @@ private abbrev mvcc.store.Compact.plainC (s : Loc) : Prop :=
       □ (mvcc.isStore s (γ : mvcc.StoreNames) ∗ mvcc.api.locIs (γ : mvcc.StoreNames).api s ∗
         mvcc.crevPermIs (γ : mvcc.StoreNames) (fun _ => iprop(True))) ∗
       mvcc.api.mvccOpen γ ∗ ⌜trace ≠ null⌝ ∗
-      ⌜1 ≤ sint.Z rev⌝ ∗
+      ⌜0 ≤ sint.Z rev⌝ ∗
       traceutil.ownTrace trace te ∗ mvcc.api.mvccBackend γ q B P ∗ mvcc.api.hookIs B f ∗
       X ∗ mvcc.api.storageReq B P X Y ∗
       Pre ∗ mvcc.api.hookRun P f Pre Q' ∗ (Q' ={⊤}=∗ P ∗ Post) ∗

@@ -253,7 +253,7 @@ theorem crevOf_cpOk_on (γ : ServerRaftNames) (γk : KVNames) (A : List EntryMod
     rcases kvCrevEntry_cases γk.c0 γk.ch0 (crevOf γk B) m with heq | ⟨rq, r, ht, hd, hdec, hk, hrc, heq⟩
     · rw [heq]; imodintro; iexact Hih
     · obtain ⟨hc, hrl⟩ := Hcl ht hd rq hdec hk
-      have h1 : 1 ≤ sint.Z r := by
+      have h1 : 0 ≤ sint.Z r := by
         obtain ⟨⟨-, r', hr', h1⟩, -⟩ := hc
         rw [hrc] at hr'; cases hr'; exact h1
       have h2 := hrl r hrc

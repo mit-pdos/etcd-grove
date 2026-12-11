@@ -32,7 +32,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 reader's token, the supply), then, on success, `KV.Range(context.TODO(), "compaction", nil, {})`
 (its result not `nil`: the context is never done) for the response's header. The chain-`.backend`
 instance of the chain's `Compaction` triple. (Strict M1, 2026-11-05: the draft's
-`applierV3backend.Compaction.specA`, with `1 ≤ rev` in `cmpAdmitRev`, decided by the coordinator.) (T10 step 2) Without the lock (`ErrCompacted`, `rev` at most `crev`)
+`applierV3backend.Compaction.specA`, with `0 ≤ rev` in `cmpAdmitRev` (`1 ≤` until S-C0 was lifted, ledger 2026-12-11), decided by the coordinator.) (T10 step 2) Without the lock (`ErrCompacted`, `rev` at most `crev`)
 the compacted revision is unchanged. -/
 abbrev apply.applierV3backend.Compaction.spec : Prop :=
   ∀ (E : AEnv GF) (Ch : apply.KChan GF) (p cr : Loc) (rev : w64) (log : mvcc.Log) (crev : Int) (Pre Q Post : IProp GF)

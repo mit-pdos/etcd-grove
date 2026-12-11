@@ -60,7 +60,7 @@ given back in every case (Probe P1, 2026-10-30).
 The revision is permitted (`crevPermAt`, C3's store law, 2026-11-02): the store's compaction
 permit holds of it, which `s.mu`'s and `s.revMu`'s resources keep of the compaction revision.
 The revision is past `0` (`KV.Compact.contract`'s premise; the resumed compaction's, the records'
-`recsPos`).
+`recsSign`).
 
 **The lag** (M2's item 15, 2026-11-02): `compactMainRev` may hold `cp`, below `c` (`muInvLag`;
 `muInvAt s γ 1 c` is `cp = c`, `muInvLag_at`): `restore()`'s resumed compaction, after `restore()`
@@ -69,7 +69,7 @@ lag's token back (`lagTok`), the error cases' not. -/
 abbrev mvcc.store.updateCompactRev.spec : Prop :=
   ∀ (s : Loc) (γ : mvcc.StoreNames) (rev : w64) (c cp : Int) (P : IProp GF) (hk : Option val)
     (dq : DFrac) (Pre Q Post S Fok Fce Ffr X Y : IProp GF),
-  mvcc.storeCmp γ → (cp < c → c ≤ sint.Z rev) → 1 ≤ sint.Z rev →
+  mvcc.storeCmp γ → (cp < c → c ≤ sint.Z rev) → 0 ≤ sint.Z rev →
   (mvcc.slotF γ ∗ S ⊢ False) → (ghostVar γ.wr 1 () ∗ mvcc.slotFr γ ∗ S ⊢ False) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
       mvcc.isStore s γ ∗ mvcc.muInvLag s γ c cp ∗ mvcc.compactRightR s γ c ∗

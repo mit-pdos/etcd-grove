@@ -92,7 +92,7 @@ theorem cmpOk_append {L : Log} {pend : List Change} (hb : LogB (L ++ [pend])) (h
 /-- **`Compact`'s scheduled record keeps the tracked compaction**, its revision now `rev` (above
 the old one, a revision of the log, past `0`). -/
 theorem cmpOk_sched {L : Log} (hb : LogB L) {m : Bucket} {X : backend.VData}
-    {rc : CmpRecs} {jc : Int × Rev} (h : cmpOk L m X rc jc) (rev : Int) (h1 : 1 ≤ rev)
+    {rc : CmpRecs} {jc : Int × Rev} (h : cmpOk L m X rc jc) (rev : Int) (h1 : 0 ≤ rev)
     (hcr : rc.crev ≤ rev) (hrl : rev < L.length) :
     cmpOk L m X ⟨rc.fin, some (W64 rev)⟩ jc ∧ CmpRecs.crev ⟨rc.fin, some (W64 rev)⟩ = rev := by
   have hc0 : -1 ≤ rc.crev := by obtain ⟨-, -, -, hrec, -⟩ := h; exact CmpRecs.crev_ge L rc hrec
@@ -119,7 +119,7 @@ theorem cmpOk_sched {L : Log} (hb : LogB L) {m : Bucket} {X : backend.VData}
 /-- **The running job's finished record keeps the tracked compaction**, its revision unchanged
 (the job's revision `c₁` is between the finished record and it). -/
 theorem cmpOk_fin {L : Log} (hb : LogB L) (hL : 0 < L.length) {m : Bucket} {X : backend.VData}
-    {rc : CmpRecs} {c₁ : Int} {p : Rev} (h : cmpOk L m X rc (c₁, p)) (h1 : 1 ≤ c₁) :
+    {rc : CmpRecs} {c₁ : Int} {p : Rev} (h : cmpOk L m X rc (c₁, p)) (h1 : 0 ≤ c₁) :
     cmpOk L m X ⟨some (W64 c₁), rc.sched⟩ (c₁, p) ∧
       CmpRecs.crev ⟨some (W64 c₁), rc.sched⟩ = rc.crev := by
   obtain ⟨-, hc1⟩ := cmpOk_crev h hL

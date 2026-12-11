@@ -163,14 +163,13 @@ def plainEntry (m : EntryModel) : Prop :=
 def plainLog (A : List EntryModel) : Prop := ∀ m ∈ A, plainEntry m
 
 /-- **A compaction request in M2's scope**, as `EtcdServer.Compact` proposes it
-(`&pb.InternalRaftRequest{Compaction: r}`): of the kind `compaction`, at a revision `≥ 1` (M2, the
-storage side, 2026-10-30: **M2's scope restriction**, the user's Q7 (a), the approval's item 35: no
-compaction at revision `0`, `nonissues/etcd-restore-scheduled-compact-zero.md`; `EtcdServer.Compact.spec`'s
-premise `1 ≤ r`), with no side-effect-free field (`Apply` would skip it without a waiter) and no admin
+(`&pb.InternalRaftRequest{Compaction: r}`): of the kind `compaction`, at a revision `≥ 0`
+(`EtcdServer.Compact.spec`'s premise `0 ≤ r`; until 2026-12-11 `≥ 1`, M2's scope restriction Q7 (a), lifted
+with the fork's `1e4f4bfe8`: ledger 2026-12-11, "S-C0 lifted"), with no side-effect-free field (`Apply` would skip it without a waiter) and no admin
 field (the auth layer's admin check would reject it) beside it (M2's apply side, item 5, review round
 1's F-4: so `Apply` dispatches it on every member). `Compact`'s request has nothing else set. -/
 def compactPropOk (rq : apply.IRRModel) : Prop :=
-  (apply.dispatchKind rq = .compaction ∧ ∃ r : w64, rq.compaction = some r ∧ 1 ≤ sint.Z r) ∧
+  (apply.dispatchKind rq = .compaction ∧ ∃ r : w64, rq.compaction = some r ∧ 0 ≤ sint.Z r) ∧
     apply.noSideEffect rq = false ∧ apply.needAdminPermission rq = false
 
 /-- A plain request is no compaction. -/
@@ -1391,11 +1390,11 @@ theorem kvCrevEntry_plain (c₀ : w64) (ch : apply.Chain) (crev : Int) (m : Entr
       · rfl
   · rfl
 
-/-- An admitted entry leaves the compaction revision at `-1` or at least `1` (a compaction in M2's
-scope is at a revision `≥ 1`). -/
+/-- An admitted entry leaves the compaction revision at `-1` or at least `0` (a compaction is at a
+revision `≥ 0`; `≥ 1` until S-C0 was lifted, ledger 2026-12-11). -/
 theorem kvCrevEntry_pos (c₀ : w64) (ch : apply.Chain) (crev : Int) (m : EntryModel)
-    (hm : plainEntryM .none m) (hc : crev = -1 ∨ 1 ≤ crev) :
-    kvCrevEntry c₀ ch crev m = -1 ∨ 1 ≤ kvCrevEntry c₀ ch crev m := by
+    (hm : plainEntryM .none m) (hc : crev = -1 ∨ 0 ≤ crev) :
+    kvCrevEntry c₀ ch crev m = -1 ∨ 0 ≤ kvCrevEntry c₀ ch crev m := by
   unfold kvCrevEntry
   split
   · split

@@ -545,12 +545,11 @@ theorem cmpRevAfter_ge (crev : Int) (rev : w64) : crev ≤ cmpRevAfter crev rev 
   unfold cmpRevAfter; split <;> omega
 
 /-- **What a compaction at `rev` needs at the log `log`** (pure; strict M1, 2026-11-05): a
-revision of at least `1` (`KV.Compact.contract`'s premise and `EtcdServer.Compact.spec`'s, decided
-by the coordinator; on `lean` the same conjunct came with F2, stage 2, the user's Q7, approved
-2026-11-03: `nonissues/etcd-restore-scheduled-compact-zero.md`) and one of the log's (the committed
+revision (`≥ 0`, `KV.Compact.contract`'s premise and `EtcdServer.Compact.spec`'s; `≥ 1` until S-C0 was
+lifted, ledger 2026-12-11) and one of the log's (the committed
 log's claim, `cmpLogOk`). The compaction mode's conjunct is gone: the API has no compaction mode. -/
 def cmpAdmitRev (log : mvcc.Log) (rev : w64) : Prop :=
-  1 ≤ sint.Z rev ∧ sint.Z rev < log.length
+  0 ≤ sint.Z rev ∧ sint.Z rev < log.length
 
 theorem chainCompacts_auth (on : Bool) (c : Chain) : chainCompacts (.auth on c) = chainCompacts c := rfl
 theorem chainCompacts_quota (c : Chain) : chainCompacts (.quota c) = chainCompacts c := rfl

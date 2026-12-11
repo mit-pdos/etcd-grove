@@ -635,7 +635,7 @@ theorem mInv_step (ks : List GoString) (s : MSt) (o : OpM) (hI : MInv ks s)
       have h1r := hv.2.2.2.2.2.2 hk
       have hrv : (⟨logOfHist s.hs, s.crev, none⟩ : MvccState).rev = s.rev := by
         simp [MvccState.rev, MSt.rev, logOfHist_length]
-      exact MvccReachable.compact _ _ h3 rfl h1r hlt (by rw [hrv]; exact hle)
+      exact MvccReachable.compact _ _ h3 rfl (by omega) hlt (by rw [hrv]; exact hle)
     · exact h3
   · -- a new revision
     have hhs : (opStep ks s o).hs = s.hs ++ [((opPend ks s o).st, (opPend ks s o).chs)] := by

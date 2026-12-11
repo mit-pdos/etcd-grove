@@ -109,7 +109,7 @@ side: the jobs' share of the fields, leased".) -/
 
 /-! ## The compaction records (review round 3, F1) -/
 
-/- (`CmpRecs` and its revision `crev`, `recsOk`, `recsPos`, `recsOk_crev_lt`, `recsPos_crev` are
+/- (`CmpRecs` and its revision `crev`, `recsOk`, `recsSign`, `recsOk_crev_lt`, `recsSign_crev` are
 switched: `CmpRecs.lean`, the approval's items 29 and 35.) -/
 
 /- (`recBytes`, the merged compaction-key ghost `backend.fkVD`/`fkVM`/`fkOpenD`, `kbRecs` and its laws

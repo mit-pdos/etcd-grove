@@ -983,7 +983,7 @@ theorem mvcc.NewStore.wp_proofR
       obtain ⟨hlt, hcs⟩ := mvcc.CmpRecs.resumes_lt r hres
       have hsr : sint.Z (r.sched.getD (W64 0)) = r.crev := by
         rw [mvcc.CmpRecs.schedRev_getD, hcs]
-      have h1r : 1 ≤ sint.Z (r.sched.getD (W64 0)) := by
+      have h1r : 0 ≤ sint.Z (r.sched.getD (W64 0)) := by
         have hres' := hres
         unfold mvcc.CmpRecs.resumes at hres'
         simp only [decide_eq_true_eq] at hres'

@@ -650,8 +650,8 @@ theorem mvcc.store.Restore.wp_proof
         · iframe HrH
           iunfold mvcc.hookP; simp only [mvcc.StoreNames.withPhys_hook]; iexact Hh'
         icases HrH with ⟨Hctx, HXH, #HreqH⟩
-        -- the resumed revision is past `0` (the records' `recsPos`)
-        have h1r : 1 ≤ sint.Z (r.sched.getD (W64 0)) := by
+        -- the resumed revision is past `0` (the records' `recsSign`)
+        have h1r : 0 ≤ sint.Z (r.sched.getD (W64 0)) := by
           have hres' := hres
           unfold mvcc.CmpRecs.resumes at hres'
           simp only [decide_eq_true_eq] at hres'

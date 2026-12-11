@@ -382,7 +382,7 @@ revision then; and `L`'s last revision the largest of the bucket's last revision
 `restore()` reads it) and the two records. -/
 theorem image_of_obs (R : Log) (hR : ∀ cs ∈ R, cs ≠ []) (hb : LogB ([[], []] ++ R))
     (hwf : LogWf' ([[], []] ++ R)) (c : Int) (rc : CmpRecs)
-    (hrec : recsOk ([[], []] ++ R) rc) (hpos : recsPos rc) (hrc : rc.crev = c)
+    (hrec : recsOk ([[], []] ++ R) rc) (hpos : recsSign rc) (hrc : rc.crev = c)
     (jobs : List (Int × Option Rev)) (hjobs : ∀ j ∈ jobs, -1 ≤ j.1 ∧ j.1 ≤ c)
     (D : backend.Data)
     (hkey : ∀ k, backend.dget D keyName k =
@@ -395,7 +395,7 @@ theorem image_of_obs (R : Log) (hR : ∀ cs ∈ R, cs ≠ []) (hb : LogB ([[], [
       max (max (sint.Z (restoreLastRev (entsOfJobs ([[], []] ++ R) jobs))) rc.finRev)
         rc.schedRev = (([[], []] ++ R).length : Int) - 1 := by
   have hcL : c < (([[], []] ++ R).length : Int) := by
-    rcases recsPos_crev rc hpos with h | h
+    rcases recsSign_crev rc hpos with h | h
     · rw [← hrc, h]; simp; omega
     · have hl : 2 ≤ ([[], []] ++ R).length := by simp
       have := recsOk_crev_lt _ rc hrec hl
@@ -411,7 +411,7 @@ theorem image_of_obs (R : Log) (hR : ∀ cs ∈ R, cs ≠ []) (hb : LogB ([[], [
     simp only [↓reduceIte]
     exact ⟨_, hkey, hfin, hsch, hrec, hpos, hrc ▸ hcut⟩
   refine ⟨hon, hrc, fun h => keyImageM_off_of_on _ rc D hb hon (hrc.trans h), ?_, ?_, ?_⟩
-  · have hs : ∀ x, rc.sched = some x → 1 ≤ sint.Z x := hpos.2
+  · have hs : ∀ x, rc.sched = some x → 0 ≤ sint.Z x := hpos.2
     unfold CmpRecs.resumes CmpRecs.schedRev
     cases h : rc.sched with
     | none => simp
@@ -510,7 +510,7 @@ records, its jobs and that `X` is what they deleted), the snapshot's data is the
 reads: `image_of_obs`'s conclusion, its `Key` bucket premise derived (`key_of_obs_exact`). -/
 theorem image_of_obs_exact (R : Log) (hR : ∀ cs ∈ R, cs ≠ []) (hb : LogB ([[], []] ++ R))
     (hwf : LogWf' ([[], []] ++ R)) (c : Int) (rc : CmpRecs)
-    (hrec : recsOk ([[], []] ++ R) rc) (hpos : recsPos rc) (hrc : rc.crev = c)
+    (hrec : recsOk ([[], []] ++ R) rc) (hpos : recsSign rc) (hrc : rc.crev = c)
     (jobs : List (Int × Option Rev)) (hjobs : ∀ j ∈ jobs, -1 ≤ j.1 ∧ j.1 ≤ c)
     (P : backend.BParams) (hsb : P.SB keyName = true) (hhb : P.HB keyName = false)
     (vd Lv X : backend.VData) (D : backend.Data)
@@ -567,7 +567,7 @@ def imageOk (D : backend.Data) (L : Log) (c : Int) (u : Bool) : Prop :=
     backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName finKeyBytes = recBytes rc.fin ∧
     backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName schedKeyBytes =
       recBytes rc.sched ∧
-    recsOk L rc ∧ recsPos rc ∧ entsCutAt L c ents ∧ rc.crev = c ∧ rc.resumes = u ∧
+    recsOk L rc ∧ recsSign rc ∧ entsCutAt L c ents ∧ rc.crev = c ∧ rc.resumes = u ∧
     max (max (sint.Z (restoreLastRev ents)) rc.finRev) rc.schedRev = (L.length : Int) - 1 ∧
     LogB L ∧ LogWf' L ∧ ∃ R : Log, L = [[], []] ++ R ∧ ∀ cs ∈ R, cs ≠ []
 
@@ -592,7 +592,7 @@ theorem imageOk_fresh (D : backend.Data) (hk : ∀ k, backend.dget D keyName k =
   have hwf := (api.reach_logWf api.mvccStart api.MvccReachable.start).1
   have hrec : recsOk api.mvccStart.log CmpRecs.empty := by
     unfold recsOk; simp [CmpRecs.empty]
-  have hpos : recsPos CmpRecs.empty := by unfold recsPos; simp [CmpRecs.empty]
+  have hpos : recsSign CmpRecs.empty := by unfold recsSign; simp [CmpRecs.empty]
   have hb : LogB api.mvccStart.log := ⟨by decide, by decide⟩
   refine ⟨CmpRecs.empty, [], fun k => ?_, hf, hs, hrec, hpos, ?_, CmpRecs.crev_empty,
     CmpRecs.resumes_empty, ?_, hb, hwf, [], rfl, by simp⟩
@@ -653,7 +653,7 @@ and the deleted entries, the observation's view (`dlVd`, thin of the logical vie
 compaction keys' values the records'. -/
 theorem imageOk_of_cut (R : Log) (hR : ∀ cs ∈ R, cs ≠ []) (hb : LogB ([[], []] ++ R))
     (hwf : LogWf' ([[], []] ++ R)) (c : Int) (rc : CmpRecs)
-    (hrec : recsOk ([[], []] ++ R) rc) (hpos : recsPos rc) (hrc : rc.crev = c)
+    (hrec : recsOk ([[], []] ++ R) rc) (hpos : recsSign rc) (hrc : rc.crev = c)
     (P : backend.BParams) (hsb : P.SB keyName = true) (hhb : P.HB keyName = false)
     (vd Lv X : backend.VData) (D : backend.Data) (m : Bucket)
     (hvd : ∀ k, vd.lookup (keyName, k) = backend.dget D keyName k)

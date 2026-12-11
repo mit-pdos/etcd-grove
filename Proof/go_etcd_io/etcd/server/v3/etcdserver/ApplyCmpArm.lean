@@ -1248,7 +1248,7 @@ theorem cmpAdmit_of_entry (γk : KVNames) (A : List EntryModel) (m : EntryModel)
   intro hk r hr
   obtain ⟨hc, hrl⟩ := h ht hd rq hdec hk
   subst hl
-  have h0 : 0 < sint.Z r := by
+  have h0 : 0 ≤ sint.Z r := by
     obtain ⟨⟨-, r', hr', h1⟩, -⟩ := hc
     rw [hr] at hr'; cases hr'; omega
   have := hrl r hr
@@ -1291,7 +1291,7 @@ theorem cmpPermRq_of_entry (E : apply.AEnv GF) (γk : KVNames) (hCp : E.Cp = kvC
   iunfold apply.cmpPermRq
   iintro !> %hk %r %hr
   obtain ⟨hc, hrl⟩ := hcl ht hd rq hdec hk
-  have h0 : 0 < sint.Z r := by
+  have h0 : 0 ≤ sint.Z r := by
     obtain ⟨⟨-, r', hr', h1⟩, -⟩ := hc
     rw [hr] at hr'; cases hr'; omega
   have h1 := hrl r hr
@@ -1560,7 +1560,7 @@ theorem crevOf_permit (γ : ServerRaftNames) (γk : KVNames) (A : List EntryMode
     rcases kvCrevEntry_cases γk.c0 γk.ch0 (crevOf γk B) m with heq | ⟨rq, r, ht, hd, hdec, hk, hrc, heq⟩
     · rw [heq]; imodintro; iexact Hih
     · obtain ⟨hc, hrl⟩ := Hcl ht hd rq hdec hk
-      have h1 : 1 ≤ sint.Z r := by
+      have h1 : 0 ≤ sint.Z r := by
         obtain ⟨⟨-, r', hr', h1⟩, -⟩ := hc
         rw [hrc] at hr'; cases hr'; exact h1
       have h2 := hrl r hrc

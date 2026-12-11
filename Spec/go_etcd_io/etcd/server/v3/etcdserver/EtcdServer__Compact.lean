@@ -75,8 +75,9 @@ compactor's C1 permit stops here until then: a per-call permit parameter would b
 caller picks it (round 3 of the review); C3 needs a server-wide permit, fixed at `NewServer` and
 recorded by the compaction form of the proposal permit, designed with the model step.) 
 
-**M2's scope restriction** (2026-10-30, the user's Q7 (a), the approval's item 35): the revision is
-at least `1`, no compaction at revision `0` (`nonissues/etcd-restore-scheduled-compact-zero.md`: a
+**M2's scope restriction, lifted 2026-12-11** (ledger, "S-C0 lifted": the fork's `1e4f4bfe8` resumes a
+scheduled `Compact(0)`; the premise is now `0 ≤ r`). Until then (the user's Q7 (a), the approval's item 35)
+the revision was at least `1`, no compaction at revision `0` (`nonissues/etcd-restore-scheduled-compact-zero.md`: a
 member that applied `Compact(0)` and installs an image with that compaction scheduled but unfinished
 goes from compaction revision `0` back to `-1`). A client's `Compact(0)` RPC is out of M2's scope;
 M2's compactor never issues it (both of its permits carry `0 < r`: `compactableOk_server`). The
@@ -86,9 +87,8 @@ negative revisions, which Go handles harmlessly (`updateCompactRev` answers `Err
 abbrev EtcdServer.Compact.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (p : Loc) (r : Int) (rt : Bool),
-  -- (M2, the storage side, 2026-10-30: M2's scope restriction, the user's Q7 (a), the approval's
-  -- item 35) a revision past `0`
-  1 ≤ r →
+  -- a revision (`≥ 0`; until 2026-12-11 past `0`, M2's scope restriction, lifted: ledger 2026-12-11)
+  0 ≤ r →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ srvLeadTimeReader s ∗
       srvLgReader s ∗ E.RD ∗

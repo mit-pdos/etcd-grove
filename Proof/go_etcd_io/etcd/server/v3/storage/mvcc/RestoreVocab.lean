@@ -181,7 +181,7 @@ def mvcc.restoreImageM (d' : mvcc.KBReal) (γb' : GName) (L : mvcc.Log) (r : mvc
       (mvcc.kbRecs (some d') γb' r ∗
         mvcc.kbVals (some d') (mvcc.recBytes r.fin, mvcc.recBytes r.sched) ∅) ∗
       backend.fkVM d'.γB true ∗
-      ⌜mvcc.recsOk L r ∧ mvcc.recsPos r ∧ mvcc.entsCutAt L r.crev ents⌝)
+      ⌜mvcc.recsOk L r ∧ mvcc.recsSign r ∧ mvcc.entsCutAt L r.crev ents⌝)
   else iprop(mvcc.kbViewC (some d') γb' 1 (mvcc.bucketMap L) ∗ mvcc.kbNoCmp (some d') γb' ∗
     ⌜r = mvcc.CmpRecs.empty⌝)
 

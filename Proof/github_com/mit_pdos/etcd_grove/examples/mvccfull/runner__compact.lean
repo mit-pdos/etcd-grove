@@ -141,7 +141,7 @@ theorem runner.compact.wp_proof
       isplitr
       · ipureintro; exact Htrc
       isplitr
-      · ipureintro; exact hc1
+      · ipureintro; omega
       iintro ⟨-, Hq⟩; imodintro; iframe
     subst Hσr
     icases Hout with (⟨%Hc, -⟩ | ⟨%Hc, #Herr, Hpre, -, #Hch⟩ | ⟨%Hc, -⟩)
@@ -235,7 +235,7 @@ theorem runner.compact.wp_proof
         isplitr
         · ipureintro; exact Htrc
         isplitr
-        · ipureintro; exact hc1
+        · ipureintro; omega
         iintro ⟨-, Hq⟩; imodintro; iframe
       subst Hσr
       icases Hout with (⟨%Hc, -⟩ | ⟨%Hc, -⟩ | ⟨%Hc, #Herr, Hpre, -⟩)
@@ -329,7 +329,7 @@ theorem runner.compact.wp_proof
     isplitr
     · ipureintro; exact Htrc
     isplitr
-    · ipureintro; exact hc1
+    · ipureintro; omega
     iintro ⟨-, Hq⟩; imodintro; iframe
   subst Hσr
   icases Hout with (⟨%Hc, Hpost, -, #Hch⟩ | ⟨%Hc, -⟩ | ⟨%Hc, -⟩)
@@ -347,7 +347,7 @@ theorem runner.compact.wp_proof
   let σc := (σOf ks ops v.ops).compactTo (sint.Z o.rev)
   have hcok' : cmpAfter ks ops v.ops < sint.Z o.rev := hcok.1
   irevert Hσw
-  simp only [hcok, hcok', _root_.and_self, true_and, and_true, ↓reduceIte]
+  simp only [hcok, hcok', _root_.and_self, _root_.true_and, _root_.and_true, ↓reduceIte]
   iintro Hσw
   wp_apply_core sync.atomic.Int64.wp_Store (mF go!"cmpLo" mp) o.rev $$ [] [-]
   · iPkgInit

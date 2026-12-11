@@ -664,14 +664,14 @@ abbrev KV.DeleteRange.contract (ty : go.GoType) (v : val) : Prop :=
 /-- **`Compact(trace, rev)`**, by the caller's update at the state it compacts: above the compaction
 revision and at most the current one, the hook once under the batch lock (`Pre` to `Q'`, giving `P`
 back) and the backend's commit (`X` to `Y`); at or below it, `ErrCompacted`; past the current
-revision, `ErrFutureRev` and no channel. A revision of at least 1 (the user, 2026-11-04: a
-`Compact(0)` mid-job restores to compaction revision -1, `issues/etcd-restore-scheduled-compact-zero.md`;
-`EtcdServer.Compact.spec` requires it too). -/
+revision, `ErrFutureRev` and no channel. A revision `≥ 0` (until 2026-12-11 at least 1, the
+user's 2026-11-04 restriction: a `Compact(0)` mid-job restored to compaction revision -1,
+`issues/etcd-restore-scheduled-compact-zero.md`, fixed by the fork's `1e4f4bfe8`; ledger 2026-12-11). -/
 abbrev KV.Compact.contract (ty : go.GoType) (v : val) : Prop :=
   ∀ (γ : MvccName) (trace : Loc) (te : Bool) (rev : w64) (q : Qp) (B : MvccStorage)
     (P : IProp GF) (f : GoFunc) (Pre Q' Post X Y : IProp GF) (Q : MvccState → IProp GF),
   {{ pkgInit ∗ isMvcc (interface.mkOk ty v) γ ∗ mvccOpen γ ∗ ⌜trace ≠ null⌝ ∗
-      ⌜1 ≤ sint.Z rev⌝ ∗
+      ⌜0 ≤ sint.Z rev⌝ ∗
       traceutil.ownTrace trace te ∗ mvccBackend γ q B P ∗ hookIs B f ∗
       X ∗ storageReq B P X Y ∗
       Pre ∗ hookRun P f Pre Q' ∗ (Q' ={⊤}=∗ P ∗ Post) ∗

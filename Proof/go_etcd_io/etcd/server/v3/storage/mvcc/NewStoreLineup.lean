@@ -64,7 +64,7 @@ theorem mvcc.NewStore.restore_inputs (b : GoInterface) (γ : mvcc.StoreNames) (d
         mvcc.kbRecs γ.kb γ.bucket r ∗
         mvcc.kbVals (some d) (mvcc.recBytes r.fin, mvcc.recBytes r.sched) ∅ ∗
         backend.fkVM d.γB true ∗
-        ⌜mvcc.recsOk L r ∧ mvcc.recsPos r ∧ mvcc.entsCutAt L r.crev ents⌝ := by
+        ⌜mvcc.recsOk L r ∧ mvcc.recsSign r ∧ mvcc.entsCutAt L r.crev ents⌝ := by
   iintro ⟨Him, #Hc⟩
   iunfold mvcc.restoreImageM at Him
   simp only [hcm, ↓reduceIte]

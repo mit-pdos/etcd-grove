@@ -1833,13 +1833,13 @@ theorem crevOf_plain (γk : KVNames) (A : List EntryModel) (h : plainLog A) : cr
       exact ih (fun m' hm' => hB m' (List.mem_cons_of_mem _ hm')) c
   exact key A h c₀
 
-/-- **The compaction revision of an admitted log is `-1` or at least `1`** (Q7 (a)'s scope limit, at
-the model: with `mvcc.recsPos_crev` of the image, #8's `c ≤ c'` has no `Compact(0)` corner). -/
+/-- **The compaction revision of an admitted log is `-1` or at least `0`** (until S-C0 was lifted,
+ledger 2026-12-11, at least `1`). -/
 theorem crevOf_pos (γk : KVNames) (A : List EntryModel) (h : plainLogM .none A) :
-    crevOf γk A = -1 ∨ 1 ≤ crevOf γk A := by
+    crevOf γk A = -1 ∨ 0 ≤ crevOf γk A := by
   unfold crevOf kvCrevOf
-  have key : ∀ (B : List EntryModel), plainLogM .none B → ∀ c : Int, (c = -1 ∨ 1 ≤ c) →
-      B.foldl (kvCrevEntry γk.c0 γk.ch0) c = -1 ∨ 1 ≤ B.foldl (kvCrevEntry γk.c0 γk.ch0) c := by
+  have key : ∀ (B : List EntryModel), plainLogM .none B → ∀ c : Int, (c = -1 ∨ 0 ≤ c) →
+      B.foldl (kvCrevEntry γk.c0 γk.ch0) c = -1 ∨ 0 ≤ B.foldl (kvCrevEntry γk.c0 γk.ch0) c := by
     intro B
     induction B with
     | nil => intro _ c hc; exact hc
@@ -2037,11 +2037,11 @@ omit raftAsm in
 instance kvRevLb_persistent (γk : KVNames) (r : w64) : Persistent (kvRevLb (GF := GF) γk r) := by
   unfold kvRevLb; infer_instance
 
-/-- **The cluster's compaction permit** (C3's server stage, 2026-11-02; persistent): a positive
-revision at least the retention `cret` behind a revision the cluster's KV has reached. The
+/-- **The cluster's compaction permit** (C3's server stage, 2026-11-02; persistent): a revision
+(`≥ 0`; positive until S-C0 was lifted, ledger 2026-12-11) at least the retention `cret` behind a revision the cluster's KV has reached. The
 server's store keeps it of its compaction revision (`mvcc.crevPermIs`). -/
 def kvCmpPermit (γk : KVNames) (c : Int) : IProp GF :=
-  iprop(⌜0 < c⌝ ∗ kvRevLbZ γk (c + γk.cret))
+  iprop(⌜0 ≤ c⌝ ∗ kvRevLbZ γk (c + γk.cret))
 
 /-- **The compaction revision `c` is permitted** (persistent; strict M1, 2026-11-06: what the
 server's chain permit `E.Cp` is, `srvKVInvsOff`/`srvKVInvs`; `KVStoreApi`'s `crevOk γr` is it at
@@ -2060,9 +2060,9 @@ variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 
-/-- A permit at a positive revision below a permitted one (#7-cmp's Freeze: the restored finished
+/-- A permit at a revision (`≥ 0`) below a permitted one (#7-cmp's Freeze: the restored finished
 record's, below the scheduled one's). -/
-theorem kvCmpPermit_le (γk : KVNames) (c c' : Int) (h0 : 0 < c) (h : c ≤ c') :
+theorem kvCmpPermit_le (γk : KVNames) (c c' : Int) (h0 : 0 ≤ c) (h : c ≤ c') :
     kvCmpPermit (GF := GF) γk c' ⊢ kvCmpPermit γk c := by
   iintro H
   iunfold kvCmpPermit at H
@@ -2116,7 +2116,7 @@ theorem kvCmpPermit_same (γk γk' : KVNames) (h : kvSame γk γk') :
 omit raftAsm in
 /-- **A permit's revision reached** (C3's watch side): the revision plus the retention. -/
 theorem kvCmpPermit_revLb (γk : KVNames) (c : Int) :
-    kvCmpPermit (GF := GF) γk c ⊢ ⌜0 < c⌝ ∗ kvRevLbZ γk (c + γk.cret) := by
+    kvCmpPermit (GF := GF) γk c ⊢ ⌜0 ≤ c⌝ ∗ kvRevLbZ γk (c + γk.cret) := by
   unfold kvCmpPermit; exact .rfl
 
 omit raftAsm in

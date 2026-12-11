@@ -175,7 +175,12 @@ theorem cmpOkOf_permit (γk : KVNames) (c : w64) (hc : c ≠ W64 0) :
   iunfold cmpOkOf at H
   icases H with (%h | #Hp)
   · exact absurd h hc
-  iapply kvCmpPermit_revLb γk (sint.Z c) $$ Hp
+  ihave ⟨%h0, #Hl⟩ := kvCmpPermit_revLb γk (sint.Z c) $$ Hp
+  isplitr
+  · ipureintro
+    have hz : sint.Z c ≠ 0 := by intro h; apply hc; word
+    omega
+  iexact Hl
 
 /-- The same cluster's KV names agree on the permit. -/
 theorem cmpOkOf_same (γk γk' : KVNames) (h : kvSame γk γk') (c : w64) :

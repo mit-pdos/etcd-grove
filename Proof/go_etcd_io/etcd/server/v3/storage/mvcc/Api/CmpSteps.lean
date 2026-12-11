@@ -44,7 +44,7 @@ the records' at `c`, above which `rev` is), the lower bounds raised to it (one m
 `cmpLb`). (`KV.Compact.contract`, 2026-11-06: until then from the records' half only, by the
 placeholder `rcvSched_M1`.) -/
 theorem cmpRest_sched (γ : StoreNames) (L : Log) (hb : LogB L) (m : Bucket) (fin sched : Option w64)
-    (X : backend.VData) (c : Int) (rev : w64) (h1 : 1 ≤ sint.Z rev) (hc : c ≤ sint.Z rev)
+    (X : backend.VData) (c : Int) (rev : w64) (h1 : 0 ≤ sint.Z rev) (hc : c ≤ sint.Z rev)
     (hrl : sint.Z rev < L.length) :
     ⊢ rcvW (GF := GF) γ (1 : Qp).half c ∗ cmpRest γ L m ⟨fin, sched⟩ X ==∗
       rcvW γ (1 : Qp).half (sint.Z rev) ∗ cmpRest γ L m ⟨fin, some rev⟩ X ∗ cmpLb γ (sint.Z rev) := by
@@ -170,7 +170,7 @@ theorem compactLend_sched (s : Loc) (γ : StoreNames) (h : kbCmpM γ.kb) (rev : 
     (c cp : Int) (S Fok Fce Ffr : IProp GF) (dq : DFrac) (o : StoreObjs)
     (hS1 : slotF γ ∗ S ⊢ False) (hS2 : ghostVar γ.wr 1 () ∗ slotFr γ ∗ S ⊢ False)
     (hcp : cp < sint.Z rev) (hc : c ≤ sint.Z rev) (hr : sint.Z rev < L.length)
-    (h1 : 1 ≤ sint.Z rev) :
+    (h1 : 0 ≤ sint.Z rev) :
     physCmp (GF := GF) s γ ∗ writerInv s γ ∗ £ 1 ∗ S ∗ curAt γ dq o ∗ slotX γ 1 L c ∗
         api.wcrPart γ.api (1 : Qp).half c ∗ cmpCb γ c cp (sint.Z rev) Fok Fce Ffr ⊢
       mwLend (storeW s γ) (kbMWv γ.kb γ.bucket)

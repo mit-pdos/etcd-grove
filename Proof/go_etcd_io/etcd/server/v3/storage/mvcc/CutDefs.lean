@@ -104,11 +104,13 @@ def recsOk (L : Log) (r : CmpRecs) : Prop :=
   (∀ x, r.fin = some x → 0 ≤ sint.Z x ∧ sint.Z x < L.length) ∧
   (∀ x, r.sched = some x → 0 ≤ sint.Z x ∧ sint.Z x < L.length)
 
-/-- **The records are past revision `0`** (pure; M2's scope restriction, Q7 (a): every committed
-compaction is at a revision `≥ 1`, so the image's records, written by applying them, are;
-`nonissues/etcd-restore-scheduled-compact-zero.md`). -/
-def recsPos (r : CmpRecs) : Prop :=
-  (∀ x, r.fin = some x → 1 ≤ sint.Z x) ∧ (∀ x, r.sched = some x → 1 ≤ sint.Z x)
+/-- **The records' sign** (pure; M2's restore chain, item 30's D2): each record a revision (`≥ 0`), as
+`metaReadSpecR … (some r)` states of what it reads; `recsOk` gives it. Until 2026-12-11 the image's
+records were also past revision `0` (`recsSign`, M2's scope restriction Q7 (a), crash-dev S-C0); with the
+fork's `1e4f4bfe8` `restore()` resumes a scheduled record of `0` (`CmpRecs.resumes`), so `Compact(0)` is in
+scope (ledger 2026-12-11, "S-C0 lifted"). -/
+def recsSign (r : CmpRecs) : Prop :=
+  (∀ x, r.fin = some x → 0 ≤ sint.Z x) ∧ (∀ x, r.sched = some x → 0 ≤ sint.Z x)
 
 end pure
 
@@ -153,7 +155,7 @@ invariant (`jobPast`) with its revision between the finished record and the comp
 def cmpOk (L : Log) (m : Bucket) (X : backend.VData) (rc : CmpRecs) (jc : Int × Rev) : Prop :=
   ∃ ents : List KvEnt, entsCutAt L rc.crev ents ∧
     (∀ k, physLookup m X k = (bucketOfEnts ents).lookup k) ∧
-    recsOk L rc ∧ recsPos rc ∧
+    recsOk L rc ∧ recsSign rc ∧
     (∀ k, (X.lookup (keyName, k)).isSome → KeyDel L rc.crev k) ∧
     jobPast L jc.1 jc.2 ents ∧ -1 ≤ jc.1 ∧ jc.1 ≤ rc.crev ∧ rc.finRev ≤ jc.1
 
