@@ -250,17 +250,19 @@ theorem memberU_createUpd (IF : WalAbs → DataAbs → Prop) (IFc : DataAbs → 
 
 /-- **A data store update served from the member invariant** (I-F; S2: the data directory's abstract state moves only
 at the boot thread's calls). At `removeBackendDurably`'s commit (the directory fsync, `bootstrap.go:314`;
-`d1 = DataAbs.empty`, `IF_empty.law`), and any other data update before `Create`'s commit that keeps I-F (`hf`). The
+`f = fun _ => DataAbs.empty`, `IF_empty.law`; at `bootstrapBackend`'s, `f = openStep`, `IF_open.law`), and any other
+data update `d ↦ f d` before `Create`'s commit that keeps I-F at the pinned `d0` (`hf`). The
 client's update hands out `dataAbsU ½ d0`: the code's quarter, pinned at `d0`, with the invariant's (they agree).
-The commit splits `dataAbsU ½ d1` back, closes arm `U` at `d1` and returns the code's quarter at `d1`. -/
+The commit splits `dataAbsU ½ (f d0)` back, closes arm `U` at `f d0` and returns the code's quarter at `f d0`. -/
 theorem memberU_dataUpd (IF : WalAbs → DataAbs → Prop) (IFc : DataAbs → Prop)
     (SnapAvail : DataAbs → w64 → Prop) (RH : IProp GF)
-    (cl : Cluster) (id : w64) (γw γd γc γt γa : GName) (d0 d1 : DataAbs) (hf : ∀ w, IF w d0 → IF w d1) (M : CoPset)
+    (cl : Cluster) (id : w64) (γw γd γc γt γa : GName) (d0 : DataAbs) (f : DataAbs → DataAbs) (hf : ∀ w, IF w d0 → IF w (f d0))
+    (M : CoPset)
     (hN : (↑memberUN : CoPset) ⊆ M) :
     ⊢ memberInvU (GF := GF) IF IFc SnapAvail RH cl id γw γd γc γt γa -∗ bootPreU γd γc d0 -∗
       Fs.osAUncX (L := hG.goose_localGS) (fun d : DataAbs => dataAbsU (GF := GF) γd (1 : Qp).half d)
-        (fun _ (_ : Unit) => dataAbsU (GF := GF) γd (1 : Qp).half d1)
-        (fun _ _ => bootPreU (GF := GF) γd γc d1) M := by
+        (fun d (_ : Unit) => dataAbsU (GF := GF) γd (1 : Qp).half (f d))
+        (fun _ _ => bootPreU (GF := GF) γd γc (f d0)) M := by
   iintro #Hmi Hp
   iapply Fs.osAUncX_coiter (L := hG.goose_localGS) _ _ _ iprop(bootPreU (GF := GF) γd γc d0) M $$ [] Hp
   iintro !> Hp
@@ -298,10 +300,10 @@ theorem memberU_dataUpd (IF : WalAbs → DataAbs → Prop) (IFc : DataAbs → Pr
     · iunfold bootPreU; iframe Hq Htk
     iexact Hp
   · iintro %_ Hh
-    icases (dataAbsU_half_quarters (GF := GF) γd d1).1 $$ Hh with ⟨Hd, Hq⟩
+    icases (dataAbsU_half_quarters (GF := GF) γd (f d)).1 $$ Hh with ⟨Hd, Hq⟩
     imod Hmc with -
     imod Hclose $$ [Hw Hd Ha Hr] with -
-    · inext; ileft; iexists w, d1; iframe Hw Hd Ha Hr; ipureintro; exact hf w hw
+    · inext; ileft; iexists w, f d; iframe Hw Hd Ha Hr; ipureintro; exact hf w hw
     imodintro
     ihave Hp : bootPreU (GF := GF) γd γc _ $$ [Hq Htk]
     · iunfold bootPreU; iframe Hq Htk
@@ -317,7 +319,7 @@ theorem memberU_removeUpd (IF : WalAbs → DataAbs → Prop) (IFc : DataAbs → 
       Fs.osAUncX (L := hG.goose_localGS) (fun d : DataAbs => dataAbsU (GF := GF) γd (1 : Qp).half d)
         (fun _ (_ : Unit) => dataAbsU (GF := GF) γd (1 : Qp).half DataAbs.empty)
         (fun _ _ => bootPreU (GF := GF) γd γc DataAbs.empty) M :=
-  memberU_dataUpd IF IFc SnapAvail RH cl id γw γd γc γt γa d0 DataAbs.empty (fun w h => hem w d0 h) M hN
+  memberU_dataUpd IF IFc SnapAvail RH cl id γw γd γc γt γa d0 (fun _ => DataAbs.empty) (fun w h => hem w d0 h) M hN
 
 /-- **`Discard`'s update served from the member invariant** (I-F; `unsaved.go:114`, its first rename; Task 1's F1:
 `none → none` too). The code's quarter pins the data directory at `DataAbs.empty` (developer fact: "`Discard` runs only

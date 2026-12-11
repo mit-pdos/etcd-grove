@@ -1,0 +1,139 @@
+/- Lean-first (no Rocq counterpart).
+
+**The fresh path's state-moving calls at the member's level** (skeleton K2-boot, etcd-grove-d4 hSC, 2026-12-11): each
+store spec of `skel/Specs/BootOps.lean` composed with its client update from the member invariant
+(`skel/MemberU.lean`), giving the triple the boot thread uses in `bootstrap`'s fresh branches (`bootstrap.go:75-140`,
+fork `ffcd2bf6`) over the boot thread's share `bootPreU` (I-F):
+
+* `removeBackendDurably` (`:93`): `bootPreU d0 → bootPreU DataAbs.empty`;
+* `wal.Discard` (`:96`): `bootPreU DataAbs.empty` kept (the code's pin, developer fact "`Discard` runs only after
+  `removeBackendDurably` succeeded", `:91-96`), the WAL at `none`;
+* `bootstrapBackend(cfg, false)` (`:103`): `bootPreU d0 → bootPreU (openStep d0)`;
+* `wal.Create` (`bootstrapStorage` → `bootstrapNewWAL`): `bootPreU d0` deposited into the member invariant's arm `R`,
+  the code getting `walAbsU ½ (made md [] 0)` for the WAL's live representation (design §3).
+
+This is the test of risk R1 at depth two at the level of the Go calls: the store's invariant (inside its spec) and
+the member invariant (inside the client's update) both opened at the `os` step's opening with `notCrashed`, both
+closed at the commit without it. The walk through `bootstrap`'s Go body between these calls (`TouchDirAll`,
+`bootstrapSnapshot`, `Exist`, `Unsaved`, `bootstrapCluster`, `Finalize`, `bootstrapRaft`) moves no abstract state and is
+code-level work (K3: `bootstrap.wp_firstG`'s port).
+
+Defs tier: lemmas over the specs taken as hypotheses, no proof of a Go function. -/
+module
+
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Specs.BootOps
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+set_option linter.unusedVariables false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace etcd_dist
+namespace Skel
+
+open Iris Iris.BI Iris.ProofMode go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
+open Perennial.EtcdGrove.Robust
+
+section walk
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+variable (IF : WalAbs → DataAbs → Prop) (IFc : DataAbs → Prop) (SnapAvail : DataAbs → w64 → Prop) (RH : IProp GF)
+  (cl : Cluster) (id : w64) (γw γd γc γt γa : GName)
+
+/-- **`removeBackendDurably` at the member** (I-F; `bootstrap.go:93`, committed at `:314`). -/
+theorem removeBackendDurably_member (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (hS : dataU.removeBackendDurably.spec D cfg) (hem : IF_empty.law IF) (hM : (↑memberUN : CoPset) ⊆ D.M)
+    (d0 : DataAbs) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
+        D.isDataStoreU γd ∗ memberInvU IF IFc SnapAvail RH cl id γw γd γc γt γa ∗ bootPreU γd γc d0 }}
+      (App (Val (@! removeBackendDurably)) (Val #cfg))
+    {{ (err : GoInterface), RET #err;
+        ⌜err = GoInterface.nil⌝ ∗ D.isDataStoreU γd ∗ bootPreU γd γc DataAbs.empty }} := by
+  iintro %Φ ⟨#Hpkg, #Hz, Hs, #Hmi, Hb⟩ HΦ
+  iapply (hS γd (fun _ _ => bootPreU (GF := GF) γd γc DataAbs.empty)) $$ [Hs Hb]
+  · iframe Hpkg Hz Hs
+    iapply memberU_removeUpd IF IFc hem SnapAvail RH cl id γw γd γc γt γa d0 D.M hM $$ Hmi Hb
+  · inext
+    iintro %err ⟨%he, Hs, %d, Hb⟩
+    iapply HΦ
+    iframe Hs Hb
+    ipureintro; exact he
+
+/-- **`wal.Discard` at the member** (I-F; `bootstrap.go:96`, committed at `unsaved.go:114`): the code's pin at
+`DataAbs.empty` makes the commit close the member invariant at `none` (`IF_discard.law`). -/
+theorem walDiscard_member (W : WalUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (hS : walU.Discard.spec W cfg) (hdi : IF_discard.law IF) (hM : (↑memberUN : CoPset) ⊆ W.M) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk cfg.Logger' ∗
+        W.isWalStoreU γw ∗ W.walSeenU γw ∗ memberInvU IF IFc SnapAvail RH cl id γw γd γc γt γa ∗
+        bootPreU γd γc DataAbs.empty }}
+      (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Discard)) (Val #cfg.Logger'))
+        (Val #cfg.DedicatedWALDir'))
+    {{ (err : GoInterface), RET #err;
+        ⌜err = GoInterface.nil⌝ ∗ W.isWalStoreU γw ∗ bootPreU γd γc DataAbs.empty }} := by
+  iintro %Φ ⟨#Hpkg, #Hz, Hs, Hseen, #Hmi, Hb⟩ HΦ
+  iapply (hS γw (fun _ _ => bootPreU (GF := GF) γd γc DataAbs.empty)) $$ [Hs Hseen Hb]
+  · iframe Hpkg Hz Hs Hseen
+    iapply memberU_discardUpd IF IFc hdi SnapAvail RH cl id γw γd γc γt γa W.M hM $$ Hmi Hb
+  · inext
+    iintro %err ⟨%he, Hs, %w, Hb⟩
+    iapply HΦ
+    iframe Hs Hb
+    ipureintro; exact he
+
+/-- **`bootstrapBackend(cfg, false)` at the member** (I-F, I-B; `bootstrap.go:103`, `:322-345`; `IF_open.law`). -/
+theorem bootstrapBackend_member (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (hS : dataU.bootstrapBackend.spec D cfg) (hop : IF_open.law IF) (hM : (↑memberUN : CoPset) ⊆ D.M)
+    (d0 : DataAbs) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
+        D.isDataStoreU γd ∗ memberInvU IF IFc SnapAvail RH cl id γw γd γc γt γa ∗ bootPreU γd γc d0 }}
+      (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #false))
+    {{ (bk : Loc) (err : GoInterface), RET (PairV #bk #err);
+        ⌜err = GoInterface.nil⌝ ∗ D.backendU γd bk ∗ bootPreU γd γc (openStep d0) }} := by
+  iintro %Φ ⟨#Hpkg, #Hz, Hs, #Hmi, Hb⟩ HΦ
+  iapply (hS γd (fun _ _ => bootPreU (GF := GF) γd γc (openStep d0))) $$ [Hs Hb]
+  · iframe Hpkg Hz Hs
+    iapply memberU_dataUpd IF IFc SnapAvail RH cl id γw γd γc γt γa d0 openStep (fun w h => hop w d0 h)
+      D.M hM $$ Hmi Hb
+  · inext
+    iintro %bk %err ⟨%he, Hbk, %d, Hb⟩
+    iapply HΦ
+    iframe Hbk Hb
+    ipureintro; exact he
+
+/-- **`wal.Create` at the member** (I-W, I-F; `bootstrapNewWAL`, `wal.go:102-283`, committed at `pdir.Close`'s success
+after `:269`): the code's share deposited into arm `R` (`IF_create.law`), the code getting the WAL's handle and
+`walAbsU ½ (made md [] 0)`. -/
+theorem walCreate_member (W : WalUI GF) (hS : walU.Create.spec W) (hcr : IF_create.law IF IFc)
+    (hM : (↑memberUN : CoPset) ⊆ W.M) (lg : Loc) (dir : GoString) (mp : GoSlice) (mid cid : w64) (d0 : DataAbs) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
+        mp ↦*□ walMetaEnc mid cid ∗ W.isWalStoreU γw ∗ memberInvU IF IFc SnapAvail RH cl id γw γd γc γt γa ∗
+        bootPreU γd γc d0 }}
+      (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Create)) (Val #lg)) (Val #dir)) (Val #mp))
+    {{ (h : Loc) (err : GoInterface), RET (PairV #h #err);
+        ⌜err = GoInterface.nil⌝ ∗ W.walHandleU γw h ∗
+          walAbsU γw (1 : Qp).half (.made (walMetaEnc mid cid) [] 0) }} := by
+  iintro %Φ ⟨#Hpkg, #Hz, #Hmp, Hs, #Hmi, Hb⟩ HΦ
+  iapply (hS lg dir mp mid cid γw
+    (fun _ _ => walAbsU (GF := GF) γw (1 : Qp).half (.made (walMetaEnc mid cid) [] 0))) $$ [Hs Hb]
+  · iframe Hpkg Hz Hmp Hs
+    iapply memberU_createUpd IF IFc hcr SnapAvail RH cl id γw γd γc γt γa (walMetaEnc mid cid) d0 W.M hM $$ Hmi Hb
+  · inext
+    iintro %h %err ⟨%he, Hh, %w, Hw⟩
+    iapply HΦ
+    iframe Hh Hw
+    ipureintro; exact he
+
+end walk
+
+end Skel
+end etcd_dist
+end EtcdGrove
+end Perennial
