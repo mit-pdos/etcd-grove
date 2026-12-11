@@ -184,13 +184,13 @@ theorem facadeI_crashU (himg : ∀ L L' : GooseLocalGS etcdDistGF, ⊢ (□ (∀
         (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).PreW L γw -∗
         (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).PreD L γd -∗
         (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).U L γw -∗
-        walAbsU γw (1 : Qp).half w -∗ dataAbsU γd q dd -∗ £ 4 -∗
+        ((ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).FD L).preFinU γd -∗ walAbsU γw (1 : Qp).half w -∗ dataAbsU γd q dd -∗ £ 4 -∗
         crashed (hC := L.goose_crashGS) -∗
         Fs.crashRest etcdCQ (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' -∗
         idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) -∗
         Fs.osInv (L := L') ={⊤}=∗
         ∃ (w' : Robust.WalAbs) (d' : DA), ⌜Perennial.EtcdGrove.Robust.walAbsCrash w w' ∧
-          dataCrashP (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).K dd d'⌝ ∗
+          dataCrashPU (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).K dd d'⌝ ∗
           (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).RestW L' w' ∗
           (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).RestD L' d') := by
   intro L L' V' γw γd q w dd hL hL'
@@ -200,13 +200,13 @@ theorem facadeI_crashU (himg : ∀ L L' : GooseLocalGS etcdDistGF, ⊢ (□ (∀
   subst lc lc'
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, ⟨fl, lctx, nh, gs, th, cr⟩⟩
   simp only [ImgR.bootOnly, ImgR.ofParts, memberParts, WalU.FW, FDU, WalU.PreW, WalU.RestW]
-  iintro Hwi Hdi Hpw Hpd HU Hw Hda Hlc #Hcr Hrest Hic #Hos
+  iintro Hwi Hdi Hpw Hpd HU Hpf Hw Hda Hlc #Hcr Hrest Hic #Hos
   ihave Hlc : £ (2 + 2) $$ Hlc
   icases lc_split.1 $$ Hlc with ⟨Hlc, -⟩
   ihave #Himg := himg ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩
-  imod walData_crashU dataCrashCoreU_holds (memberClD c d bl).γ.cl (memberWalLoc (memberNameD d i))
+  imod walData_crashU (memberClD c d bl).γ.cl (memberWalLoc (memberNameD d i))
       (memberDataNU c d bl i) img rfl etcd_theFs ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩ V' γw γd q w dd
-      $$ Himg Hwi Hdi Hpw HU Hpd Hw Hda Hlc Hcr Hrest Hic Hos with ⟨%w', %d', %h, Hwr, Hdr⟩
+      $$ Himg Hwi Hdi Hpw HU Hpd Hpf Hw Hda Hlc Hcr Hrest Hic Hos with ⟨%w', %d', %h, Hwr, Hdr⟩
   icases walRestW_hist (hG := ⟨G, ⟨fl', lctx, nh', gs', th', cr'⟩⟩) (memberWalLoc (memberNameD d i))
       (memberClD c d bl).γ.cl w' $$ Hwr with ⟨%hh, Hwr⟩
   imodintro

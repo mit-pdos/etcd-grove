@@ -123,17 +123,17 @@ theorem facadeI_alloc (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (
           ((ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).FD L).dataInvU γd ∗
           (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).PreW L γw ∗
           (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).PreD L γd ∗
-          (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).U L γw) := by
+          (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).U L γw ∗ ((ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).FD L).preFinU γd) := by
   intro L w dd E hE
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, L⟩
   obtain ⟨hc, hdf⟩ := memberDataNU_paths c d bl i Hd
   simp only [ImgR.bootOnly, ImgR.ofParts, memberParts, WalU.FW, WalU.PreW, WalU.RestW]
   iintro ⟨-, Hw⟩ Hd
   imod WalU.walU_alloc (memberWalLoc (memberNameD d i)) w E $$ Hw with ⟨%γw, Hwa, Hpr, Hwi, Hpw, HU⟩
-  imod dataAllocU (memberDataNU c d bl i) img p lim L dd E hE etcd_theFs hc hdf $$ Hd with ⟨%γd, Hda, Hs, Hdi, Hpd⟩
+  imod dataAllocU (memberDataNU c d bl i) img p lim L dd E hE etcd_theFs hc hdf $$ Hd with ⟨%γd, Hda, Hs, Hdi, Hpd, Hpf⟩
   imodintro
   iexists γw, γd
-  iframe Hwa Hpr Hwi Hda Hs Hdi Hpw Hpd
+  iframe Hwa Hpr Hwi Hda Hs Hdi Hpw Hpd Hpf
   iunfold WalU.walUnlentU at HU
   iunfold WalU.walUnlentU
   iexact HU

@@ -109,30 +109,51 @@ theorem walData_crashK (hcore : dataCrashCoreU.law (GF := GF)) (cl : Cluster) (�
   ipureintro
   exact ⟨hw.1, hw.2.1, hw.2.2, dataCrashP_of_holds cl dd d' hdc⟩
 
-/-- **`FreshSpecs.crashU`'s store part** (before `Create`'s commit): the WAL's state crosses by `walAbsCrash`. -/
-theorem walData_crashU (hcore : dataCrashCoreU.law (GF := GF)) (cl : Cluster) (ℓ : WalU.WalLoc) (c : DataNU)
+/-- **`FreshSpecs.crashU`'s store part** (before `Create`'s commit; I-W, I-B, I-F, D3-13/D3-16): the WAL's state crosses
+by `walAbsCrash`; the data store, given `preFinU` (`Finalize`, `bootstrap.go:126`, has not run), crashes by
+`dataU_crashCoreU` to a pre-`Create` backend (`dataCrashCU`, the skeleton's `dataCrashPU` through `dataCrashPU_of_holds`). -/
+theorem walData_crashU (cl : Cluster) (ℓ : WalU.WalLoc) (c : DataNU)
     (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (hdd : c.dd = ℓ.dd) (hfs : ∃ cx, theFs GF = some cx)
     (L L' : GooseLocalGS GF) (V' : Hist) (γw γd : GName) (q : Qp) (w : WalAbs) (dd : DA) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
     ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗ WalU.walInvU ℓ γw -∗ dataInvU c (img L) γd -∗ WalU.preW γw -∗ WalU.walUnlentU γw -∗ PreDU L γd -∗
-      walAbsU (GF := GF) γw (1 : Qp).half w -∗
+      preFinU γd -∗ walAbsU (GF := GF) γw (1 : Qp).half w -∗
       dataAbsU γd q dd -∗ £ 2 -∗ crashed (hC := (atCtx L).goose_crashGS) -∗
       Fs.crashRest etcdCQ (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) [] false V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := atCtx L)) (gooseIdIssueGS (L := atCtx L')) -∗
       Fs.osInv (L := atCtx L') ={⊤}=∗
-      ∃ (w' : WalAbs) (d' : DA), ⌜walAbsCrash w w' ∧ dataCrashP (skelK (GF := GF) cl) dd d'⌝ ∗
+      ∃ (w' : WalAbs) (d' : DA), ⌜walAbsCrash w w' ∧ dataCrashPU (skelK (GF := GF) cl) dd d'⌝ ∗
         WalU.walRestW (hG := ⟨G, atCtx L'⟩) ℓ w' ∗ RestDU c img L' d' := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
-  iintro #Himg #Hwi #Hdi Hpw Hun Hpd Hw Hda Hlc #Hcr Hrest Hic #Hos
-  imod walData_crashK hcore cl ℓ c img hdd hfs L L' V' γw γd q false w dd
-      $$ Himg Hwi Hdi Hpw Hun Hpd [Hw] Hda Hlc Hcr Hrest Hic Hos with ⟨%w0, %w', %d', %h, Hwr, Hdr⟩
+  iintro #Himg #Hwi #Hdi Hpw Hun Hpd Hpf Hw Hda Hlc #Hcr Hrest Hic #Hos
+  ihave ⟨#Hdi, %R, #Hsh, %hdf⟩ : iprop(dataInvU c (img L) γd ∗ ∃ R : Roots, Fs.osSharedInv (L := atCtx L) R ∗
+      ⌜DirFits c.dd⌝) $$ [Hdi]
+  · iframe Hdi
+    iunfold dataInvU at Hdi
+    icases Hdi with ⟨%g, -, #Hs⟩
+    iunfold dataStoreInvU at Hs
+    icases Hs with ⟨-, #HH, -, %hne⟩
+    iunfold dataHU at HH
+    icases HH with ⟨-, -, #Hsi, -⟩
+    iexists g.R
+    iframe Hsi
+    ipureintro; exact hne.2
+  imod WalU.walU_crashGlue L L' ℓ etcdCQ (fun st st' h => h.2) V' R γw false w
+      $$ Hwi Hpw Hun [Hw] Hcr Hos Hsh Hrest with ⟨%w0, %w', %hw, Hwr, Hin⟩
   · iunfold WalU.walKeyU; simp only [Bool.false_eq_true, ↓reduceIte]; iexact Hw
-  obtain ⟨hc, h0, -, hd⟩ := h
+  imod dataU_crashCoreU etcdCQ (fun st st' h => h.1) L L' V' c img γd q dd R hfs hdf
+      $$ Himg Hdi Hpd Hpf Hda Hlc Hcr [Hin] Hic with ⟨%d', %hdc, Hdr⟩
+  · iunfold WalU.dataIn at Hin
+    iunfold dataInU
+    rw [hdd]
+    iexact Hin
+  obtain ⟨hc, h0, -⟩ := hw
   obtain rfl := h0 rfl
   imodintro
   iexists w', d'
   iframe Hwr Hdr
-  ipureintro; exact ⟨hc, hd⟩
+  ipureintro
+  exact ⟨hc, dataCrashPU_of_holds cl dd d' hdc⟩
 
 /-- **`FreshSpecs.crashR`'s store part** (after `Create`'s commit, the store's mark `walHandedU`): the WAL survives as
 `made md [] 0` (a created WAL with no `Save` crashes to itself, `walAbsCrash_unsaved`). -/
