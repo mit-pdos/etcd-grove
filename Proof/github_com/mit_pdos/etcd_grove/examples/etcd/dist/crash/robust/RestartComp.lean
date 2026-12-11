@@ -25,6 +25,7 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.CompRealize
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.RestartLaws
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.NewServer
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.MemberDirLent
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalRestartOps
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.DataRestart
 
@@ -319,7 +320,12 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- **A component custody** (F-C1 (ii)): the five rows `NewServer.specCase` reads of `SrvCustody`. -/
+/-- **A component custody** (F-C1 (ii)): the five rows `NewServer.specCase` reads of `SrvCustody`, and (#92 7607355847,
+P5/P6) the first start's mode `lent`, which selects the post's built part and stop keep (`MemberDirLent.lean`):
+`none` (the default, `ofSrv`'s) a plain start, today's rows; `some RD` a lent (crash-mode) first start, `bootstrap`
+opening the backend in crash mode and lending the created WAL (`NewServer.wp_proofLent`), whose built part is at the
+backend's crash-mode tag with the loop's token less its WAL view (the lender's), and whose stop keeps the image's
+directory row `RD` (code holds only its halves of `srvRestartDirs`). -/
 structure CompCustody (GF : BundledGFunctors) where
   dir : SrvRaft → ReqNames → w64 → GoString → DirState → IProp GF
   boot : IProp GF → go_etcd_io.etcd.server.v3.config.ServerConfig → BootURLs → SrvRaft → w64 → Nat →
@@ -327,8 +333,11 @@ structure CompCustody (GF : BundledGFunctors) where
   run : DirState → SrvRaft → w64 → GoString → RNNames GF → IProp GF
   err : IProp GF
   keeps : Bool
+  lent : Option (IProp GF) := none
 
-/-- **`NewServer(cfg)` at a component custody** (DRAFT for E; F-C1 (ii)): `NewServer.specCase` with `K`'s rows. -/
+/-- **`NewServer(cfg)` at a component custody** (DRAFT for E; F-C1 (ii)): `NewServer.specCase` with `K`'s rows; (#92
+7607355847, P5/P6) the built part and the stop's keep at `K.lent` (`MemberDir.srvBuiltSK`, `MemberDir.srvKeepK`: today's
+`srvBuiltS`, `srvStop.keep` at `none`, by `rfl`). -/
 abbrev NewServer.specCaseComp (K : CompCustody GF) (ds : DirState) : Prop :=
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (id : w64) (ρ : ReqNames)
     (E₀ : apply.AEnv GF) (N : Nat) (γn : NetNames GF) (dir : w64 → List GoString) (m : lease.Mode) (γl : GName)
@@ -352,12 +361,12 @@ abbrev NewServer.specCaseComp (K : CompCustody GF) (ds : DirState) : Prop :=
         ∃ (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (γrn : RNNames GF)
           (b : GoInterface) (γk : GName) (τ : SrvTr GF) (at₀ : w64) (A' : List EntryModel) (D' : backend.Data),
           ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ mvcc.api.mvccLeases E.γ = γl ∧ dsStart ds A' D'⌝ ∗
-          MemberDir.srvBuiltS γa srv γA ci TM E ρ E₀ id γn γk γrn b at₀ A' N
+          MemberDir.srvBuiltSK K.lent γa srv γA ci TM E ρ E₀ id γn γk γrn b at₀ A' N
             (rnWalTokLM K.keeps γrn (srvRAddr srv)) ∗
           MemberDir.srvServed srv E cfg ∗
           MemberDir.netUp γn srv id τ ∗
           MemberDir.srvLeaseRun srv E m γ.vs ds D' ∗
-          srvStop.keep srv cfg E γrn γk ∗
+          MemberDir.srvKeepK K.lent srv cfg E γrn γk ∗
           K.run ds γ id cfg.DataDir' γrn) }}
 
 /-- **A slot custody as a component custody**: `SrvCustody`'s five rows. -/
@@ -367,6 +376,7 @@ def CompCustody.ofSrv (κ : SrvCustody GF) : CompCustody GF where
   run := srvDirRun κ
   err := srvDirErr κ
   keeps := κ.keeps
+  lent := none
 
 /-- **`specCase` is `specCaseComp` at the slot custody's rows**: nothing of `specCase` is outside `specCaseComp`.
 `specCase`'s defining lemma until M5 (E, #84 7559884512: `specCaseComp` is `specCase`'s in-place generalization, not a

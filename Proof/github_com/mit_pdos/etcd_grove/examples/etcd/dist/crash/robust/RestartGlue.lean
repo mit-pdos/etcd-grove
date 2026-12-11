@@ -332,7 +332,7 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
       (rnWalTokLM true γrn (srvRAddr srv)) $$ [Hbuilt Hkeep]
   · iunfold isServerBuiltC
     isplitl [Hbuilt]
-    · iunfold MemberDir.srvBuiltS at Hbuilt
+    · iunfold MemberDir.srvBuiltSK MemberDir.srvBuiltS at Hbuilt
       iExactEq Hbuilt; rfl
     iapply (srvStop.slot_intro srv _ E γrn γk' _ rfl) $$ Hkeep
   iunfold srvMonitorCfg at Hmon
@@ -658,7 +658,7 @@ theorem newServerF_of_specCaseComp (c : ClusterNames) (d : Deployment) (boot : L
       (rnWalTokLM true γrn (srvRAddr srv)) $$ [Hbuilt Hkeep]
   · iunfold isServerBuiltC
     isplitl [Hbuilt]
-    · iunfold MemberDir.srvBuiltS at Hbuilt
+    · iunfold MemberDir.srvBuiltSK MemberDir.srvBuiltS at Hbuilt
       iExactEq Hbuilt; rfl
     iapply (srvStop.slot_intro srv _ E γrn γk' _ rfl) $$ Hkeep
   iunfold srvMonitorCfg at Hmon
