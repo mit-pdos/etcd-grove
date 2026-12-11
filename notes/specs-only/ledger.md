@@ -37156,3 +37156,50 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
 - **Decision:** APPROVED by E (#84 7618348204): U1-U3 as proposed; U4 = (a), the exclusive "grant once" pin `Wo` (one per
   `.grant` history entry, held by the lessor's history, taken by `Grant.spec`; the server's `Wo` is an exclusive element of a
   new `KVNames.lt` field map, minted once per id at the revocable grant's commit).
+
+## 2026-12-11 pg92 (S9): U4 (a) as approved cannot be supplied by the server (one token per id for the cluster, one `Grant` per id per lessor); stopped before any Lean edit
+
+- **Spec:** ledger pg90's U4 (a), approved (#84 7618348204): `Grant.spec`'s pre takes `lessorWo γl id`; the server's `Wo γ id
+  := id ↪[γk.lt.·] ()`, an exclusive element of a new `KVNames.lt` field map, minted once per id at the revocable grant's
+  commit (`eoGsInvK_snocK_grant`), handed through `leLend`'s primary arm with `Wg`; mvccfull `Wo := True`.
+- **Defect 1 (the supply: one token per id, one `Grant` per id per lessor).** The commit that mints is the cluster's: one
+  KV invariant (`kvMainN`, `gsInvK` at the committed log `L`), the mint at the proposal's commit (`KVPropOff.lean:528`,
+  `ProposeOn.lean:1003`), and `KVNames.lt` is "one for the cluster" (`InvRequest.lean:177`). But `lease.lessor.Grant` is
+  called once per grant entry by every member's apply thread (`applierV3backend.LeaseGrant`, both `leLend` arms: the
+  ended arm too), each member with its own lessor `γl`, and again by a restarted member's new lessor for the entries
+  above its consistent index. `Grant.spec`'s pre takes `Wo` on every call, so the server needs one `Wo γl id` per
+  (lessor, id), where the approved text mints one per id: the second member's (or the second boot's) `Grant` of `id`
+  has no token. Moving `Wo` into the pre's primary arm (`epochEnded γl ε ∨ (□ (… -∗ lessorWg …) ∗ lessorWo γl id)`, the
+  only arm that appends a `.grant` entry, `lessorTimeMuT_grant`) does not help: two members (or two boots) can each be
+  primary when they apply the same entry (a demoted primary is demoted by leadership, not at a log index), and each
+  appends a `.grant` to its own lessor's history.
+- **Defect 2 (names, small).** `γk.lt.go` (the name pg90's text used) is taken: the client's grant-once tokens' names
+  (`grantedOnceK`, `LeaseGrant`'s post), minted at the same commit. And the law `∀ γ id, Wo γ id ∗ Wo γ id ⊢ False` as a
+  `NewLessor` premise contradicts mvccfull's `Wo := True`; the lessor's proofs do not use it (the server refutes with its
+  own `Wo`), so it would be dropped.
+- **What the lessor already has (the evidence for (c)).** `Grant.spec`'s pre `lessorModeIs γl true ∨ ⌜id ∉ U⌝` with
+  `leaseEver γl U` (exclusive half; the other in `lessorRdBody`, `InvLessor.lean:1533`): a revocable lessor (the server's
+  in a revocable deployment, mode `false`) is only ever asked to grant an id it never had, and the applier already proves
+  it (`apply/Chain.lean:1275`, `:2902`, `Contracts.lean:460`). That is the per-lessor grant-once `hinc` needs, with no
+  new pin.
+- **Proposed texts (decision pending; none written):**
+  - (c, recommended) No `Wo`. Internal: under `le.mu` (where `Grant` holds `lessorRdBody`'s `U` and `lessorTimeMu`'s
+    histories) a pure tie "every id whose history has a `.grant` entry is in `U`"; `Grant`'s `.grant` append, at `id ∉ U`,
+    then finds no earlier `.grant`, so in a revocable lessor (mode pinned, `lessorModeIs γl false`) every history has at
+    most one `.grant` entry, kept in `xhistOk`'s pure part as `lessorModeIs γl false → (h.filter (·.kind = .grant)).length
+    ≤ 1` (or the mode as a time-names field). Text: a lease API law for `hinc`, e.g. `lessorRevocable γl ∗ renewTok γl id
+    ε n x ∗ renewTok γl id ε n' x' ∗ ⌜n ≠ n'⌝ ⊢ |={E}=> ⌜one of the two segments starts with a .promote⌝` (with
+    `lessorRdInv γl`), leaving the server the promote/grant pair (comparable `lastIsClaim` prefixes, pg90). The server's
+    side pins the mode (`lessorModeIs … (decide (E.lm = .mono))`, `InvRest.lean:888-892`, `LeaseApi.lean:150`): revocable
+    at `.revocable`, where the close runs; its reach to the revoke path is to check.
+  - (a′) `Wo` per (lessor, id): the server's `Wo γ id := (γ, id) ↪[γk.lt.wo] ()`, minted by the apply thread when it
+    applies a revocable grant (not at the commit), from an apply-side authority of the ids its lessor `γ` was granted,
+    "minted ⊆ the grant ids of the entries applied by this lessor" (fresh by `logRevGrantIds`' `Nodup` and the applied
+    index's monotony); `Grant.spec`'s pre `lessorWo γl id` as approved, mvccfull `True`, no law premise. Larger: an
+    apply-thread invariant text and `NewServer(R)`'s allocation per boot.
+- **¬leasesNoExpiry consumers:** unchanged from pg83 (S9's close is the first that discharges the guard; pass-throughs from
+  pg58: `promote_finishQ`, `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`, `ApplyLeasePrimary`,
+  `srvLessorEpoch`'s primary arm).
+- **Status:** stopped (pg92) before any Lean edit; `lease-promise-ghost/2026-12-10` at `f472ce78ad` plus this notes commit.
+  No `TopLevelRobustness` statement, `Link` hypothesis or axiom text touched.
+- **Decision:** pending (E).

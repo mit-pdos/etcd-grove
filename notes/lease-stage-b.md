@@ -5148,3 +5148,26 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   `srvLessorEpoch`'s primary arm); `promoStartK`'s guard is pg82's T2 text (U3 keeps it), no consumer yet.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no new `sorry`; the temporary one
   at `lessor__Promote.lean` off.
+
+## pg92 (2026-12-11, promise ghost session 92: U4 (a) stopped before any Lean edit; the server cannot supply one `Wo` per lessor, ledger pg92 (pending))
+
+- **Read:** pg90, pg91; ledger pg90 (approved, U4 = (a)).
+- **Stopped:** U4 (a) as approved mints the server's `Wo` once per id at the cluster's commit (`eoGsInvK_snocK_grant`, at the
+  proposal: `KVPropOff.lean:528`, `ProposeOn.lean:1003`; `KVNames.lt` is the cluster's), but `Grant.spec`'s pre takes it on
+  every `Grant`, and every member's apply thread (each with its own lessor) grants every revocable grant entry, as does a
+  restarted member's new lessor above its consistent index: the second lessor's `Grant` has no token. Primary-only (`Wo`
+  in the pre's primary arm) does not fix it (two members or boots can each be primary at the same entry's apply). Also
+  `γk.lt.go` is taken (the client's `grantedOnceK`), and the law premise contradicts mvccfull's `Wo := True`.
+- **Ledger pg92 (pending):** (c, recommended) no pin: a revocable lessor is only asked to grant ids it never had
+  (`Grant.spec`'s `lessorModeIs γl true ∨ ⌜id ∉ U⌝`, `leaseEver`, which the applier already proves); an internal tie under
+  `le.mu` ("every id with a `.grant` history entry is in `U`") gives at most one `.grant` per history in a revocable lessor,
+  exported as a lease law for `hinc` (two segments of `ε` with tokens: one starts with a `.promote`); (a′) `Wo` per
+  (lessor, id), minted by the apply thread at the grant's apply from an apply-side authority.
+- **Not started (all wait on pg92):** U4, pg90's small pieces, `hgr`, `hinc`, `D`, the revoke path, `promisesPastUpTo_mint`.
+  The `sorry` at `revokeExpiredLease.lean:213` stays.
+- **Builds:** none (no Lean edit); the tree is `f472ce78ad`'s Lean (green: pg91's narrow and cone). No WIP branch created.
+- **¬leasesNoExpiry consumers:** unchanged from pg83 (S9's close is the first that discharges the guard; pass-throughs from
+  pg58: `promote_finishQ`, `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`, `ApplyLeasePrimary`,
+  `srvLessorEpoch`'s primary arm); `promoStartK`'s guard is pg82's T2 text (U3 keeps it), no consumer yet.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no new `sorry`; the temporary one
+  at `lessor__Promote.lean` off.
