@@ -125,9 +125,8 @@ theorem bootstrapBackend_member (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3
 /-- **`wal.Create` at the member** (I-W, I-F, I-S; `bootstrapNewWAL`, `wal.go:102-283`, committed at `pdir.Close`'s
 success after `:269`): the code's share and the store's mark deposited into arm `R` (`IF_createMOk.law`, the pin's
 backend existing: `openStep_db`), the code getting the WAL's handle, `walAbsU ½ (made md [] 0)` and the index-0
-snapshot's receipt (`wal.go:181`). At the member's WAL directory `cfg.DedicatedWALDir'` (batch 3 item 2). The
-error arms (batch 3 item 1) are the walk's exits: before the rename the store's handle comes back; after it nothing
-(the pending update is dropped). -/
+snapshot's receipt (`wal.go:181`). At the member's WAL directory `cfg.DedicatedWALDir'` (batch 3 item 2). No
+error arm (`bootstrapNewWAL` panics on it: `walU.Create.spec`'s note). -/
 theorem walCreate_member (W : WalUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (hS : walU.Create.spec W cfg) (hmk : IF_createMOk.law K)
     (hM : (↑memberUN : CoPset) ⊆ W.M) (lg : Loc) (mp : GoSlice) (mid cid : w64) (d0 : DA)
@@ -138,10 +137,8 @@ theorem walCreate_member (W : WalUI GF) (cfg : go_etcd_io.etcd.server.v3.config.
       (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Create)) (Val #lg))
         (Val #cfg.DedicatedWALDir')) (Val #mp))
     {{ (h : Loc) (err : GoInterface), RET (PairV #h #err);
-        (⌜err = GoInterface.nil⌝ ∗ W.walHandleU γw h ∗
-          walAbsU γw (1 : Qp).half (.made (walMetaEnc mid cid) [] 0) ∗ snapAvailR γa 0) ∨
-        (⌜err ≠ GoInterface.nil⌝ ∗ W.isWalStoreU γw) ∨
-        ⌜err ≠ GoInterface.nil⌝ }} := by
+        ⌜err = GoInterface.nil⌝ ∗ W.walHandleU γw h ∗
+          walAbsU γw (1 : Qp).half (.made (walMetaEnc mid cid) [] 0) ∗ snapAvailR γa 0 }} := by
   iintro %Φ ⟨#Hpkg, #Hz, #Hmp, Hs, #Hmi, Hb⟩ HΦ
   iapply (hS lg mp mid cid γw
     (fun _ _ => iprop(walAbsU (GF := GF) γw (1 : Qp).half (.made (walMetaEnc mid cid) [] 0) ∗ snapAvailR γa 0)))
@@ -152,15 +149,9 @@ theorem walCreate_member (W : WalUI GF) (cfg : go_etcd_io.etcd.server.v3.config.
   · inext
     iintro %h %err Hr
     iapply HΦ
-    icases Hr with (⟨%he, Hh, %w, Hw⟩ | ⟨%he, Hs, -⟩ | %he)
-    · ileft
-      iframe Hh Hw
-      ipureintro; exact he
-    · iright; ileft
-      iframe Hs
-      ipureintro; exact he
-    · iright; iright
-      ipureintro; exact he
+    icases Hr with ⟨%he, Hh, %w, Hw⟩
+    iframe Hh Hw
+    ipureintro; exact he
 
 end walk
 
