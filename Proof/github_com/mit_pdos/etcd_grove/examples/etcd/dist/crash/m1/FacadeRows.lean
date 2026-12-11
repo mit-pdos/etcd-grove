@@ -18,6 +18,7 @@ Defs tier: definitions and lemmas; no proof of a Go function. -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.FacadeBootOnly
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Maps
 
 @[expose] public section
 
@@ -85,16 +86,16 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 
-/-- **The families `ImgR` takes from the other groups** (the integration point): the maps' `K`; the WAL's `RestW`,
+/-- **The families `ImgR` takes from the other groups** (the integration point; the maps' `K` is fixed,
+`skelK` of the member's cluster, `skel/Maps.lean`): the WAL's `RestW`,
 `FW`, `PreW`; the data's `RestD`, `FD`, `PreD`; raft's handover `RH`, `ProtoX`; the code's `Code*`; `RecRel`; the
 protocol state at an image `ProtoI`. (`ImgR.bootOnly` replaces `RecRel`, `ProtoX` and the image cases.) -/
 structure ImgR.Parts (GF : BundledGFunctors) where
-  K : SkelK GF
   RestW : GooseLocalGS GF → WalAbs → IProp GF
   RestD : GooseLocalGS GF → DA → IProp GF
   ProtoI : GooseLocalGS GF → DiskImage → IProp GF
   ProtoX : GooseLocalGS GF → WalAbs → IProp GF
-  RecRel : MemberDur → Skel.Model.MemberDur K.P → Prop
+  RecRel : MemberDur → Skel.Model.MemberDur skelP → Prop
   RH : GooseLocalGS GF → IProp GF
   CodeW : GooseLocalGS GF → GName → IProp GF
   CodeD : GooseLocalGS GF → GName → IProp GF
@@ -108,7 +109,7 @@ structure ImgR.Parts (GF : BundledGFunctors) where
 `rows`; E1: `ProtoP` at `.fresh`; F4: `WH`). -/
 def ImgR.ofParts (Q : ImgR.Parts GF) (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat) :
     ImgR GF where
-  K := Q.K
+  K := skelK (memberClD c d bl).γ.cl
   cl := (memberClD c d bl).γ.cl
   id := memberIdD d i
   RestW := Q.RestW
@@ -248,14 +249,12 @@ member `i`'s share of the start gives:
 * the cluster's facts (auth off: `Hauth`);
 * the address facts, and raft's boot fact out of the slice;
 * the stores' first representation at rest (`hRest`, the stores' groups);
-* the empty committed log's bound (`hClb`, the maps' `Clb`);
+* the empty committed log's bound (`skelClb_nil`, the maps' `Clb`);
 * the protocol state at `.fresh`: raft's initial state, the vacancy and the rows.
-The WAL at rest is unsaved (`hαw`, B7: unborn ↦ unborn). The slice's per-run exclusive names are dropped, as the
+The WAL at rest is unsaved (B7: `walOf none = none`). The slice's per-run exclusive names are dropped, as the
 facade rows review decided ("DROP: allocate per run"): key 0's entry and wait token, the store's fresh names, the
 `cok`/`rev`/`reg` maps. -/
-theorem facade_first [π : NetProtoGS] (Hauth : d.cfg.auth = false)
-    (hαw : Perennial.EtcdGrove.Skel.Model.hist (Q.K.αw .none) = [])
-    (hClb : ⊢ |={⊤}=> Q.K.Clb []) (hRest : facade_restFirst.law Q c d bl i) :
+theorem facade_first [π : NetProtoGS] (Hauth : d.cfg.auth = false) (hRest : facade_restFirst.law Q c d bl i) :
     ∀ (L : GooseLocalGS etcdDistGF) (m : Member) (σ : state),
       L.goose_go_local_context = lctx → d.members[i]? = some m → ServerStart m σ →
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
@@ -273,9 +272,10 @@ theorem facade_first [π : NetProtoGS] (Hauth : d.cfg.auth = false)
       Net.fsStartResG L (extLocal Fs.fsExt σ.world) ={⊤}=∗
       etcdstart.clusterFacts (memberClD c d bl).γ (memberClD c d bl).γk (memberClD c d bl).issued
         (memberClD c d bl).cnt (memberClD c d bl).wn (memberClD c d bl).fs (memberClD c d bl).gen ∗
-      memberDistFacts c d bl i ∗ iprop(⌜Perennial.EtcdGrove.Skel.Model.hist (Q.K.αw .none) = []⌝ ∗
+      memberDistFacts c d bl i ∗ iprop(⌜Perennial.EtcdGrove.Skel.Model.hist
+          ((skelK (GF := etcdDistGF) (memberClD c d bl).γ.cl).αw .none) = []⌝ ∗
         Q.RestW (atCtx L) .none) ∗
-      Q.RestD (atCtx L) DA.fresh ∗ Q.K.Clb [] ∗
+      Q.RestD (atCtx L) DA.fresh ∗ (skelK (GF := etcdDistGF) (memberClD c d bl).γ.cl).Clb [] ∗
       protoFresh (memberClD c d bl).γ.cl (memberIdD d i) (memberRowsD c d bl i)
   unfold memberShareD memberDistFacts memberSliceOf
   rw [Hauth]
@@ -292,12 +292,12 @@ theorem facade_first [π : NetProtoGS] (Hauth : d.cfg.auth = false)
   ihave Ht : idPfxTok (GF := etcdDistGF) c.gen (idPfxOf (W16 (uint.Z (memberIdD d i)))) $$ [Hga]
   · iunfold idPfxTok; iexists γip; iframe Hgp Hga
   imod hRest L m σ hL hm Hσ $$ Hfs Hsd Ht with ⟨Hw, Hd⟩
-  imod hClb with #HC
+  ihave #HC := skelClb_nil (GF := etcdDistGF) (memberClD c d bl).γ.cl
   imodintro
   simp only [memberClD, memberClOf, memberIdD]
   iframe Hcf Hpeers Haddr Hnbg Hw Hd HC
   isplitr
-  · ipureintro; exact hαw
+  · ipureintro; rfl
   iunfold protoFresh
   iframe Hrs Hv
   iunfold memberRowsD
@@ -314,13 +314,12 @@ theorem facade_first [π : NetProtoGS] (Hauth : d.cfg.auth = false)
 /-- **The fresh path's hypotheses, assembled** (`FreshSpecs` at the boot-only realization over
 `ImgR.ofParts Q c d bl i`; the integration point). Discharged here: `rowsP`, `relFresh`, `clEq`, `idEq`, `whEq`,
 `protoOut` and `protoIn` (E2), and `first` (F3, `facade_first`). The rest are hypotheses, each owed by a group:
-* the maps (B7, B9, A1-A3): `hαw`, `hClb`, `hIfFirst`, `hIfCrashU`, `hIfCrashR`;
+* the maps' laws (A1-A3): `hIfFirst`, `hIfCrashU`, `hIfCrashR`;
 * the WAL and data groups (C1, C6, C7, C13, D1, D6, D7, F3's hand-off): `hRest`, `hAlloc`, `hPreT`, `hCrashU`,
   `hCrashR`;
 * the class (`ImgOpenLaws`' premise after the F3 fix): `Hauth`. -/
 theorem facade_freshSpecs [π : NetProtoGS] (Hauth : d.cfg.auth = false)
-    (hαw : Perennial.EtcdGrove.Skel.Model.hist (Q.K.αw .none) = [])
-    (hClb : ⊢ |={⊤}=> Q.K.Clb []) (hRest : facade_restFirst.law Q c d bl i)
+    (hRest : facade_restFirst.law Q c d bl i)
     (hIfFirst : (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).K.armU [] .none DA.fresh)
     (hAlloc : ∀ (L : GooseLocalGS etcdDistGF) (w : WalAbs) (dd : DA) (E : CoPset),
       letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩;
@@ -358,7 +357,7 @@ theorem facade_freshSpecs [π : NetProtoGS] (Hauth : d.cfg.auth = false)
   clEq := facade_clEq Q c d bl i
   idEq := facade_idEq Q c d bl i
   whEq := facade_whEq Q c d bl i
-  first := facade_first Q c d bl i Hauth hαw hClb hRest
+  first := facade_first Q c d bl i Hauth hRest
   ifFirst := hIfFirst
   protoOut := facade_protoOut Q c d bl i
   protoIn := facade_protoIn Q c d bl i
