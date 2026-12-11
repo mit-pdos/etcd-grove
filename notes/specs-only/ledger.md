@@ -37042,4 +37042,47 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   - mvccfull passes `Ws := fun _ _ => True`.
 - **¬leasesNoExpiry consumers:** unchanged (`promoStartK`'s guard is the T2 text's; no new consumer).
 - **Status:** walk clean; written (pg86), WIP red at `LessorTimeTie.lean:2089`, `:2321` (`notes/lease-stage-b.md` pg86).
-- **Decision:** approved, E #84 7616100597, subject to a clean walk (clean).
+- **Decision:** approved, E #84 7616100597, subject to a clean walk (clean); readings confirmed by E #84 7616793370 (pg88).
+
+## 2026-12-11 pg88 (S9): G1's server half needs the grant stamp's real-time bound at the apply thread (texts beyond pg85's approved G1)
+
+- **Spec:** G1 (ledger pg85, E #84 7616416261: `lease.lessor.Grant.spec` takes the bound, `reachedBy τ0 ∨ ⌜τ0 ≤ 0⌝` as
+  `Promote.spec`, and the `Wg` payload names it, `lessorWg γl id ε τ0`). The caller of `Grant` on the apply thread
+  (`applierV3backend.LeaseGrant`, through `apply.isApplyLessor`'s `Grant` triple, `apply/Contracts.lean:448-470`, and
+  `apply.leLend`, `apply/Chain.lean:3055-3064`, the server's `srvLeLend`, `InvApplier.lean:1030`) must supply
+  `reachedBy τ0` for the stamp `τ0` the `Wg` payload names (`srvWg`'s `id ↪[γk.lt.gs]□ τ0`).
+- **Defect.** Nothing at the apply thread bounds the stamp by real time. `gsInvK` (`LeaseTimeInv.lean:603`) keeps, per
+  revocable grant id of the log, only `∃ τ0 : Rat, id ↪[γk.lt.gs]□ τ0`; `gsInvK_snoc` (`:633`) stamps at any `τ0`;
+  `srvGrantEv` (`LeaseTimeGhost.lean:788`, `E.GrantEv`, 5e text 4′) and `srvWg` (`:712`) carry the stamp alone; the
+  applier's `kv_grantEvs_on` (`GrantFresh.lean:536`) reads it from `gsInvK` (`:402`). The bound exists only at the
+  commit (`eoGsInvK_snocK_grant`'s premise `⌜rqRevGrantId γk.lm rq ≠ none⌝ → realTimeLbK γk τ0`, `LeaseTimeGhost.lean:387`)
+  and is dropped there. And `realTimeLbK` → `lease.reachedBy` is an update (`reachedBy_of_lbK`, `|={E}=>`, needs
+  `clockTieX`), where `leLend`'s payload wand is pure.
+- **Walk** (`tmp/pg88/walk.sh` on `tmp/pg24/tcb.json`, by full name): `lease.WArg`, `lease.lessorWv`, `lease.xPayload`,
+  `lease.lessorWg` 21 rows each, the same 21 as `lease.lessorTimeInv`'s (pg86), all premise side (`xPayload` through
+  `xhistOk` ← `lessorTimeInv` ← `lessorRdInv`; `WArg`/`lessorWv`/`lessorWg` also through `apply.isApplyLessor` ←
+  `srvReadFieldsAtM` ← `isServerReadM`, a pre); `lease.wvPred`, `lease.lessor.Grant.spec`, `lease.lessor.Expired.spec`,
+  `srvWg`, `srvWlg` 0 (not in the graph). Clean.
+- **Proposed texts (decision pending; none written):**
+  - (T1) `gsInvK`'s per-id element `∃ τ0 : Rat, id ↪[γk.lt.gs]□ τ0 ∗ realTimeLbK γk τ0`; `gsInvK_snoc` takes
+    `(γk.lm = .revocable ∧ entryRevGrantId γk.lm m ≠ none → realTimeLbK γk τ0)` (its callers have it:
+    `eoGsInvK_snocK_grant`'s premise; `eoGsInvK_snocK`, at `0`, from pg71's unit bound, which needs its `|==>` to become
+    the update that makes it).
+  - (T2) `srvGrantEv`'s stamp `∃ τ0 : Rat, id ↪[γk.lt.gs]□ τ0 ∗ realTimeLbK γk τ0` (`kv_grantEvs_on` from T1).
+  - (T3, the approved "names it") `srvWg γk γl id ε τ0`: the stamp `id ↪[γk.lt.gs]□ τ0` (no `∃`); `srvWlg` the same;
+    `wvPred`'s `Wg` slot at four arguments.
+  - (T4) `apply.leLend`'s primary arm: `□ (∀ id : w64, E.GrantEv id (uint.nat c) ={⊤}=∗ ∃ τ0 : Rat,
+    (lease.reachedBy τ0 ∨ ⌜τ0 ≤ 0⌝) ∗ □ lease.lessorWg (mvccLeases E.γ) id ε τ0)` (an update: `reachedBy_of_lbK`;
+    `srvLeLend` takes `clockTieX γk`, `True`'s `τ0 := 0` outside a revocable deployment).
+  - (T5) `apply.isApplyLessor`'s `Grant` triple (`Contracts.lean:448`): a binder `τ0 : Rat`, the pre's
+    `(lease.reachedBy τ0 ∨ ⌜τ0 ≤ 0⌝)`, the payload `□ (⌜grantIdsOk L id ttl⌝ -∗ lease.lessorWg (mvccLeases γ) id ε τ0)`
+    (forwarded from `Grant.spec`'s; `applierV3backend__LeaseGrant` picks `τ0` after deciding `grantIdsOk`, `0` when it
+    fails).
+  - Lessor side (within the approved, listed for the record): `WArg` gains a `Rat`; `lessorWvAt γl k ids ε τ` the
+    saved-predicate witness at `τ`, `lessorWv γl k ids ε := ∃ τ, lessorWvAt …` (so `Renew.spec`'s `∃ k, lessorWv γl k
+    [id] ε` reads unchanged), `lessorW`/`lessorWp` at `τ := 0`, `lessorWg γl id ε τ0 := lessorWvAt γl 2 [id] ε τ0`;
+    `NewLessor.spec`/`newLessor.spec`'s `Wlg : GName → w64 → Nat → Rat → IProp GF`; `xPayload`'s grant arm
+    `∃ τ0, ⌜τ0 ≤ (x.a.2 : Rat)⌝ ∗ lessorWg γl id x.ep τ0`; `Expired.spec`'s grant arm names `τ0` (pg87 items 1-4).
+- **¬leasesNoExpiry consumers:** unchanged from pg83 (no new consumer).
+- **Status:** stopped (pg88) before any Lean edit; `lease-promise-ghost/2026-12-10` at its pg87 head.
+- **Decision:** pending.

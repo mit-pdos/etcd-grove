@@ -5023,3 +5023,29 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   `srvLessorEpoch`'s primary arm); `promoStartK`'s guard is pg82's T2 text, no consumer yet.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no new `sorry` (the committed one
   at `revokeExpiredLease.lean:213` stays); the temporary one at `lessor__Promote.lean` off.
+
+## pg88 (2026-12-11, promise ghost session 88: G1 stopped before any edit at its server half, ledger pg88 (pending))
+
+- **Read:** pg85, pg86, pg87; ledger pg85, pg86. Recorded E's confirmation of pg86's readings (#84 7616793370) in ledger
+  pg86's decision line.
+- **Walk** (`tmp/pg88/walk.sh`, `tmp/pg24/tcb.json`, by full name; paths `tmp/pg88/walk/path-*.txt`): `lease.WArg`,
+  `lease.lessorWv`, `lease.xPayload`, `lease.lessorWg` 21 each (= `lessorTimeInv`'s 21, premise side: `xhistOk` ←
+  `lessorTimeInv` ← `lessorRdInv`, or `apply.isApplyLessor` ← `srvReadFieldsAtM` ← `isServerReadM`); `lease.wvPred`,
+  `lease.lessor.Grant.spec`, `lease.lessor.Expired.spec`, `srvWg`, `srvWlg` 0. No post-side row.
+- **Stopped (ledger pg88, decision pending):** `Grant.spec`'s new pre `reachedBy τ0 ∨ ⌜τ0 ≤ 0⌝` has no supplier on the
+  apply thread: the stamp in `gsInvK`/`srvGrantEv`/`srvWg` has no real-time bound (the commit has `realTimeLbK γk τ0`,
+  `eoGsInvK_snocK_grant`, and drops it), and `realTimeLbK` → `reachedBy` is an update where `leLend`'s wand is pure.
+  Texts proposed: T1 `gsInvK`'s stamp with `realTimeLbK`, T2 `srvGrantEv`'s, T3 `srvWg … τ0` (the approved), T4
+  `leLend`'s arm an update giving `∃ τ0, (reachedBy τ0 ∨ ⌜τ0 ≤ 0⌝) ∗ □ lessorWg … τ0`, T5 `isApplyLessor`'s `Grant`
+  triple with `τ0` and its pre. Lessor half (pg87 items 1-4) designed: `lessorWvAt … τ` under `lessorWv := ∃ τ, …`
+  keeps `Renew.spec`'s text; `NewLessor`'s `Wlg` type gains a `Rat`.
+- **`hgr`** not reached (`x0.E ≤ xs.E` not checked).
+- **Branches:** no Lean edit; the WIP branch was created and deleted locally at the pg87 head (never pushed);
+  `lease-promise-ghost/2026-12-10` gains this notes commit only.
+- **Next:** on E's decision on pg88, G1 in one pass (pg87's list plus T1-T5), then `hgr`, `hinc`, `D = γk.lt.D`, the mint
+  at the proposal (`revokeExpiredLease.lean:213`), the revoke path's `Ws` use.
+- **¬leasesNoExpiry consumers:** unchanged from pg83 (S9's close is the first that discharges the guard; pass-throughs from
+  pg58: `promote_finishQ`, `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`, `ApplyLeasePrimary`,
+  `srvLessorEpoch`'s primary arm); `promoStartK`'s guard is pg82's T2 text, no consumer yet.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no new `sorry` (the committed one
+  at `revokeExpiredLease.lean:213` stays); the temporary one at `lessor__Promote.lean` off.
