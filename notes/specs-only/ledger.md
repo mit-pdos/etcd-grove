@@ -32932,3 +32932,16 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
 - **Change:** the arm's pure part `⌜hm.cur !! snap = some (.dir js) ∧ namesSettled js hs⌝` gains `∧ hs.ents = []` (the
   idle stronger; no axiom names `dataMemberIdle`, `dataIdleFresh` or `dataIdle`).
 - **Decision:** the hSC lead approved (2026-12-11); E acked (#92 7616905037).
+
+### 2026-12-11 #92 R1′ (dataCodeFS's made row: the `db` claim's history bounded by a committed index)
+- **Spec:** `dataCodeFS`'s R1′ conjunct (robust/DataRep.lean), the code side's made row at a first start from a leftover.
+- **Defect:** `dataSnapStepSS` (hSS's spine case) must give the hSS post's R0 bound `∃ n, osCommitLb n ∗ ⌜h.next ≤ n⌝`
+  for code's half of the claim on `db` (btfs3's `dataRemoveF` no-unlink branch reads it), and nothing on code's side
+  carries it: a settled claim gives no commit bound, and the body's row holds only `dbDurOk js hs n`. A proof gap, not an
+  etcd bug.
+- **Evidence:** the boot (`dataBootF_snapLeft`) has `hs.ents = []` (the idle's, #92 7616905037), so `hs.next = 0`,
+  and `osCommitLb 0` (`osCommitLb_zero`); the touches before hSS write no name of `js`.
+- **Change:** the conjunct gains `∃ n, osCommitLb n ∗ ⌜hs.next ≤ n⌝` beside `osNames js (.only [db]) ½ hs` (code
+  stronger; its only producer is `dataBootF_snapLeft`, at `n = 0`). `dataSnapStepSS`'s post drops the non-spine case's
+  `h.cur !! db = none ∧ (d.db.getD ∅ = ∅ ∨ d.pend = some ∅)` (false at a leftover; internal to the proof).
+- **Decision:** lead OK; E notice 7617157783, awaiting ack.
