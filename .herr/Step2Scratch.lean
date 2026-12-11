@@ -254,7 +254,7 @@ theorem readAll_pre_of_bad {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : Wal
   have hb := hbh g hg
   rw [htb.1, ← hwr] at hb
   rw [heof] at hs
-  exact hb.1 (by rw [← hs]; rfl)
+  exact hb.1 hs.symm
 
 end step2
 
