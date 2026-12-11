@@ -332,6 +332,10 @@ structure DataG where
   (`dataUkShot`, persistent) beside the keyed one. The restart's first open spends its one-shot re-key
   (`dataRekeyAt`) on the unkeyed payload and shoots it (`dataBkClosed_key`); the shot refutes the unkeyed payload after. -/
   γuk : GName
+  /-- (#92 P15 (b) (C), E 7617400540, 2026-12-11) **the generation's current open** (`ghostVar γco _ o`, `dataCurOwn`):
+  whole in the body before `run true` and at `.run false`, `ropen` and `live j true m`; halves at `.run true` and
+  `.live j false m` (code's the other: its tie to the open `dataFloorDur.law` reads the sync output of) -/
+  γco : GName
 
 /-- (liveinst T2) **The generation's first open's names** (a first start's open, a restart's opens: the recovery's
 rename takes the stopped open's payload back, so its second open reuses them). A live install's new open has names of
@@ -653,6 +657,23 @@ theorem dataLive_retire (o : DataO) : dataLive (GF := GF) o ⊢ |==> dataRetired
   iintro H
   imod dghostVar_update true o.γrt false $$ H with H
   iapply dghostVar_persist o.γrt 1 true $$ H
+
+/-- (#92 P15 (b) (C), E 7617223469 and 7617400540, 2026-12-11) **Code's half of the generation's current open**
+(`γco`): at `run true` code holds one half and the body the other at its open `n` (agreement: code's `o` is `n`, so the
+body's `dataLive n` refutes `dataRetired o`, `dataFloorDur.law`); the body holds it whole elsewhere, and moves it to the
+new open at the live install's durable rename (`dataLive_dur`, code's half its pre). -/
+def dataCurOwn (g : DataG) (o : DataO) : IProp GF := ghostVar g.γco (1 : Qp).half o
+
+instance dataCurOwn_timeless (g : DataG) (o : DataO) : Timeless (dataCurOwn (GF := GF) g o) := by
+  unfold dataCurOwn; infer_instance
+
+/-- (P15 (b) (C)) **Code's tie to the store's current open** at the phase `ph`: at `run true` code's half of `γco`, at
+`live j true o` the phase names it. -/
+def dataCurO (g : DataG) (ph : DataPh) (o : DataO) : IProp GF :=
+  iprop((⌜ph = .run true⌝ ∗ dataCurOwn g o) ∨ ⌜∃ j, ph = .live j true o⌝)
+
+instance dataCurO_timeless (g : DataG) (ph : DataPh) (o : DataO) : Timeless (dataCurO (GF := GF) g ph o) := by
+  unfold dataCurO; infer_instance
 
 /-- (D10, H7-D10e 2026-12-09, ledger "D10") **The payload's tie**: the open's constants `w = (x, D0)` (the body's floor
 and the data at the open, the half of `γdt` the body's other half agrees with at a crash), and the pair above the floor
