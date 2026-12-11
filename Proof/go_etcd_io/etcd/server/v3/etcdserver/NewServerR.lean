@@ -779,16 +779,20 @@ theorem NewServer.wp_proofRG
   icases rnRestartWal_snapDurTriv γ.cl _ hw σ $$ Hwrec with ⟨Hwrec, #Hwdur0⟩
   wp_apply (hNS γ (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk)
       (srvTrStopK γk)) bs.raft' bs.ss' bw.w' bc.cl' (config.snapDirOf cfg.DataDir') (DFrac.own 1) bv cv lok γs hw pv [] ρ.ids.issued
-      σ cs S mb A (fun _ => iprop(True)) (fun _ => iprop(True)))
+      σ cs S mb A (fun _ => iprop(True)) (fun _ => iprop(True)) none)
     $$ [Hbv Hc Hrest Hpeers Hvac HrS Hwrec]
-    as %r ⟨%γrn, %rvr, %Hrnames, #Hsws, Hrd1, Hrd2, Hr, Hrtm, #HstepI, Hloop, Happly, Hrunh, Hinst, Hbv, -, #Hminv,
-      Hmsmeta, Hmsnone, Hrsc, #Hdur, Hwstop, Hwapp⟩
-  · iframe Hbv Hc Hrest Hpeers Hvac HrS Hwrec
+    as %r ⟨%γrn, %rvr, %Hrnames, #Hsws, Hrd1, Hrd2, Hr, Hrtm, #HstepI, Happly, Hrunh, Hinst, Hbv, -, #Hminv,
+      Hmsmeta, Hmsnone, Hrsc, #Hdur, Hwapp, Hown⟩
+  · simp only [rnRestartVac, named]
+    iframe Hbv Hc Hrest Hpeers Hvac HrS Hwrec
     iframe #
     ipureintro
     exact ⟨⟨Hrcfg, by rw [Hrhb]; exact raftNode.bootCfg_heartbeat cfg Hrnc, by rw [Hhw], by omega, Hcfg0,
       Hcfgsz, Hba, Hac, Hblc, Hsw.1, walReadFacts_F3 σ Hwrf, Hcsv,
       restart_cs_bound cs γ.cfg Hcsv Hcfgsz, Hnsm⟩, Hγsz, Hwvok⟩
+  -- (#92 S1 amendment (A)) the caller's own restart: the loop's token and the stop's token (`rnRestartOwn`)
+  iunfold rnRestartOwn at Hown
+  icases Hown with ⟨Hloop, Hwstop⟩
   clear Hrcfg
   (try wp_auto)
   -- the configuration, field by field from here on

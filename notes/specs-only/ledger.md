@@ -32921,3 +32921,14 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   (`rnRestartLendK`'s closer), and its proof (NodeStartLinked.lean, `raftState_cmtBefore`/`replaySeed_facts`) reads
   `raftState` before the call, which a lent caller does not own. An amendment (a post mode `rnRestartOwn`, pre premises
   `□ cmtBefore … S.term (A₀.map toLE)` and the seed facts at `some l`) goes to E separately.
+- **Amendment (A) (2026-12-11; posted by the lead #92 7615708048, E OK #92 7615765770):** `NodeStartSpecR` gains
+  `ln : Option (RNLend GF)`. Pre: `"Hvac" ∷ rnRestartVac γr cv.ID' σ S A₀ ln` (new def: `none` = today's `(∃ x,
+  nodeVacantA …) ∗ raftState … S`; `some l` = `nodeVacantA … l.x ∗ □ cmtBefore γr.cl id S.term (A₀.map toLE) ∗
+  ⌜seed facts⌝`, the seed facts `replaySeed_facts`' conclusion); `Hwrec` at the mode (`none`: `rnRestartWal …`; `some l`:
+  `rnRestartLendK γr cv.ID' hw σ S v l.x sdK l.Qr l.Qa`, `v` the restart view); `Hwvok`/`HP`/`Hwdur` unconditional. Post:
+  `rnLoopTok γw P ∗ token γw.wal.stop` becomes `rnRestartOwn γw P v ln` (new def: `none` = those two; `some l` =
+  `rnLoopTokPreKR γw P v ∗ ⌜γw.walK.x = l.x⌝ ∗ l.Qa γw.walK`, `rnLoopTokPreKR γ P v := rnWalViewK γ.walK (v, none) -∗
+  rnLoopTok γ P`). At `none` every conjunct unfolds to today's text; `some` is a new mode. Reach: definitions only
+  (`cmtBefore`, `rnLoopTok`, `rnWalViewK`, `rnRestartLendK`, `rnRestartWal`); no axiom, law or wp_proof hypothesis. The
+  lender's discharge (`compLendR_facts`, `raftState_cmtBefore`/`replaySeed_facts` at ⊤ inside the slot) is the instance
+  helper's (`d4-hsc-slotr`), under (B)'s pin `S0Ph.image S`.
