@@ -103,19 +103,20 @@ theorem walDiscard_member (W : WalUI GF) (cfg : go_etcd_io.etcd.server.v3.config
 open's certificate from `bootCert.law`). Error arm: the walk's exit (`dataU.bootstrapBackend.spec`'s note). -/
 theorem bootstrapBackend_member (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (hS : dataU.bootstrapBackend.spec D cfg) (hop : IF_open.law K) (hcert : bootCert.law D)
-    (hM : (↑memberUN : CoPset) ⊆ D.M) (d0 : DA) (Lk : TLink GF) (Ir : backend.BNames → IProp GF) :
+    (hM : (↑memberUN : CoPset) ⊆ D.M) (d0 : DA) (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (ss : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
         ⌜bootCfgOk cfg⌝ ∗ (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos D.cl ∗ £ 3 ∗
-        D.isDataStoreU γd ∗ memberInvU K RH WH RU cl id γw γd γc γt γa ∗ bootPreU γd γc d0 ∗
+        D.isDataStoreU γd ∗ D.snapU γd ss ∗ memberInvU K RH WH RU cl id γw γd γc γt γa ∗ bootPreU γd γc d0 ∗
         Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
       (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #false))
     {{ (bk : Loc) (err : GoInterface), RET (PairV #bk #err);
-        (⌜err = GoInterface.nil⌝ ∗ D.isDataStoreO γd ∗ D.backendU γd bk Lk Ir cfg false ∗ bootPreU γd γc (openStep d0)) ∨
+        (⌜err = GoInterface.nil⌝ ∗ D.isDataStoreO γd ∗ D.snapU γd ss ∗ D.backendU γd bk Lk Ir cfg false ∗
+          bootPreU γd γc (openStep d0)) ∨
         ⌜err ≠ GoInterface.nil⌝ }} := by
-  iintro %Φ ⟨#Hpkg, #Hz, %Hcfg, #Hfg, %Hev, #Htp, Hlc, Hs, #Hmi, Hb, HLk, HIr⟩ HΦ
-  iapply (hS γd (fun _ _ => bootPreU (GF := GF) γd γc (openStep d0)) Lk Ir) $$ [Hs Hb HLk HIr Hlc]
-  · iframe Hpkg Hz Hfg Htp Hs HLk HIr Hlc
+  iintro %Φ ⟨#Hpkg, #Hz, %Hcfg, #Hfg, %Hev, #Htp, Hlc, Hs, Hsn, #Hmi, Hb, HLk, HIr⟩ HΦ
+  iapply (hS γd ss (fun _ _ => bootPreU (GF := GF) γd γc (openStep d0)) Lk Ir) $$ [Hs Hsn Hb HLk HIr Hlc]
+  · iframe Hpkg Hz Hfg Htp Hs Hsn HLk HIr Hlc
     isplitr; · ipureintro; exact Hcfg
     isplitr; · ipureintro; exact Hev
     isplitr [Hb]
@@ -124,9 +125,9 @@ theorem bootstrapBackend_member (D : DataUI GF) (cfg : go_etcd_io.etcd.server.v3
   · inext
     iintro %bk %err Hr
     iapply HΦ
-    icases Hr with (⟨%he, Hs, Hbk, %d, Hb⟩ | %he)
+    icases Hr with (⟨%he, Hs, Hsn, Hbk, %d, Hb⟩ | %he)
     · ileft
-      iframe Hs Hbk Hb
+      iframe Hs Hsn Hbk Hb
       ipureintro; exact he
     · iright
       ipureintro; exact he
