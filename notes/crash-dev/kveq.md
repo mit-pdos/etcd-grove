@@ -201,3 +201,8 @@ Left (assumed nowhere): `kvImgIn` functional (needed for `Img C (dataOfR D)` fro
 `snap.imageOk` may admit several logs `L` for one bucket; their `stateAfter`/length must agree, and `authBucketsAre`
 must determine the auth state), and `kvImgIn D (kvImgOf (kvFold γk A) …)` from `bkImg`'s rows (`mvccImage`,
 `imageRestAt`, the claim row). MapsLaws' A1-A8 over `skelPR` (a `skelK` with `P := skelPB`) not yet ported.
+
+B8's ConfState (2026-12-11): `skelPB Conf confAt` and `dataOfR confOf` take the ConfState as parameters, so raftcrash's
+`skel/MemConf.lean` (`raftcrash/2026-12-11` @ d581619c4a) plugs in unchanged once both land: `skelPB MemConf
+(memConfAt boot)` and `dataOfR memConfOf` (`confAt` = the membership `cl.Recover` reads back after the prefix).
+Not merged here, to keep the two branches landing independently.
