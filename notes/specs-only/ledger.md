@@ -32931,4 +32931,4 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   (MemberSlotAlloc.lean:207, :214) reads `dbDurOk` off the same fact.
 - **Change:** the arm's pure part `⌜hm.cur !! snap = some (.dir js) ∧ namesSettled js hs⌝` gains `∧ hs.ents = []` (the
   idle stronger; no axiom names `dataMemberIdle`, `dataIdleFresh` or `dataIdle`).
-- **Decision:** the hSC lead approved (2026-12-11); posted to E as a notice on #92, landing waits for E's ack.
+- **Decision:** the hSC lead approved (2026-12-11); E acked (#92 7616905037).

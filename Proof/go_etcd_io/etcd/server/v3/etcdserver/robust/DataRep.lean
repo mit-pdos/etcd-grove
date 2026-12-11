@@ -1105,6 +1105,32 @@ theorem dbKeepFSX_fresh (x : Nat) (js : Ino) (hs : NamesH) (n : Nat) (blank : Bo
   · ipureintro; trivial
   ipureintro; trivial
 
+/-- (#92 R1′) **The row with no file**, allocated (the made row's boot at a snapshot directory naming no `db`). -/
+theorem dbKeepFS_fresh (js : Ino) (hs : NamesH) (n : Nat) (blank : Bool)
+    (hnone : ∀ K : Nat → Prop, hs.valAfter js K go!"db" = none) :
+    ⊢ |==> dbKeepFS (L := L) js hs n blank ∅ := by
+  imod ghostVar_alloc (GF := GF) (none : CState) with ⟨%γk, Hv⟩
+  icases (ghostVar_split_half γk (1 : Qp) (none : CState)).1 $$ Hv with ⟨Hv1, Hv2⟩
+  imodintro
+  unfold dbKeepFS
+  iexists γk, none
+  iframe Hv1
+  simp only [invResS, dbStOk, thrResS, dbIdleS, CsWf]
+  isplitr
+  · iempintro
+  isplitr
+  · ipureintro; trivial
+  isplitr
+  · ipureintro
+    intro K _ i hv
+    rw [hnone K] at hv; cases hv
+  iframe Hv2
+  isplitr
+  · iempintro
+  isplitr
+  · ipureintro; trivial
+  ipureintro; trivial
+
 /-- (window) **The window's row across a step of `js`'s claim keeping `db`'s value at every crash keeping `x`**. -/
 theorem dbKeepFSX_retie (x : Nat) (js : Ino) (hs hs' : NamesH) (n : Nat) (blank : Bool) (D : bbolt.Data)
     (h : ∀ s, dbTieX x js hs n s → dbTieX x js hs' n s) :
@@ -3274,6 +3300,13 @@ def dataSnapCall (L : GooseLocalGS GF) (c : DataN) : IProp GF :=
       config.snapDirOf c.dd = joinPath c.dd [go!"member", go!"snap"]⌝ ∗
     osInv (L := atCtxD L) ∗ ∃ qc : Qp, osCallPerm (L := atCtxD L) (callKey c.R (config.snapDirOf c.dd)) qc)
 
+/-- (#92 R1′) A generation's claim with an empty log has logged nothing (the idle's snapshot-directory claim). -/
+theorem namesOf_nil_ents (V : Hist) (hV : V.2 = []) (j : Ino) (N : NameSet) : (namesOf V j N).ents = [] := by
+  obtain ⟨m, l⟩ := V
+  simp only at hV
+  subst hV
+  unfold namesOf; simp
+
 /-- **The member directory at rest for a fresh member** (`dataIdleFresh`'s `member` arm): the probe, and `member/snap`
 absent, with the whole claims on the data and member directories (`jd` at `h`, `jm` at `hm`), or present at `js`: the
 two directories' claims but on the path (`.except [member]`, `.except [snap]`: the path's claims are the snapshot
@@ -3292,7 +3325,7 @@ def dataMemberIdle (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (jd : Ino)
   iprop(⌜namesIn hm [go!".touch", go!"snap"]⌝ ∗ touchLeft hm ∗
     ((osNames (L := atCtxD L) jd (.except []) (DFrac.own 1) h ∗ osNames (L := atCtxD L) jm (.except []) (DFrac.own 1) hm ∗
       ⌜hm.cur !! go!"snap" = none ∧ blank = false ∧ o.getD ∅ = ∅⌝ ∗ ghostMapAuth c.γd 1 (∅ : GMap w64 Unit)) ∨
-     ∃ (js : Ino) (hs : NamesH), ⌜hm.cur !! go!"snap" = some (.dir js) ∧ namesSettled js hs⌝ ∗
+     ∃ (js : Ino) (hs : NamesH), ⌜hm.cur !! go!"snap" = some (.dir js) ∧ namesSettled js hs ∧ hs.ents = []⌝ ∗
        (∃ hd' hm' : NamesH, ⌜namesSettled jd hd' ∧ namesSettled jm hm' ∧
            namesIn hd' [go!".touch", go!"member"] ∧ namesIn hm' [go!".touch", go!"snap"]⌝ ∗
          osNames (L := atCtxD L) jd (.except [go!"member"]) (DFrac.own 1) hd' ∗ touchLeft hd' ∗

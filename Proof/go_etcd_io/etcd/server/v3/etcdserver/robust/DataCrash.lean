@@ -1752,7 +1752,7 @@ theorem dataIdleFresh_made (L' : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (
   iright
   iexists js, namesOf V' js (.only [go!"db"])
   isplitr
-  · ipureintro; exact ⟨by simp, namesOf_nil_settled V' hV2 js _⟩
+  · ipureintro; exact ⟨by simp, namesOf_nil_settled V' hV2 js _, namesOf_nil_ents V' hV2 js _⟩
   isplitl [Hjd Hjm Ht1 Ht2]
   · iexists namesOf V' jd (.except [go!"member"]), namesOf V' jm (.except [go!"snap"])
     isplitr
@@ -3592,7 +3592,7 @@ theorem dataBirthCrash (L' : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d' :
     ipureintro
     intro K _
     unfold durNamed
-    rw [hjs.2 K go!"db"]; exact hi
+    rw [hjs.2.1 K go!"db"]; exact hi
   isplitl [HK Hx]
   · iunfold dataCarry
     simp only [↓reduceIte]
