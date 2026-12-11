@@ -76,7 +76,7 @@ theorem dataAllocU_core (c : DataNU) (img : w64 → backend.Data → IProp GF) (
     (hc : c.dd ≠ c.rw ∧ cleanAbsPath c.dd ∧ c.dd.length < 4096) (hdf : Fs.DirFits c.dd) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
     ⊢ RestDUi c img L d ={E}=∗ ∃ γd : GName, dataAbsU γd (1 : Qp).half d ∗ isDataStoreU c img γd ∗
-        dataInvU c img γd ∗ ∃ g : DataGU, ⌜gnAt g γd⌝ ∗ token g.γpre := by
+        dataInvU c img γd ∗ ∃ g : DataGU, ⌜gnAt g γd⌝ ∗ token g.γpre ∗ preFinG g.γpf := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   obtain ⟨⟨Sc, okc, hasc, nec⟩, hcx⟩ := id hfs
   have hSc : Sf = Sc := Hf.sem_eq.symm.trans hasc.sem_eq
@@ -113,14 +113,16 @@ theorem dataAllocU_core (c : DataNU) (img : w64 → backend.Data → IProp GF) (
     with ⟨Hk1, Hk2⟩
   · rw [DFrac.op_own, Qp.half_add_half]; iexact Hk
   imod dghostVar_alloc (GF := GF) (none : Option GName) with ⟨%γps, Hps⟩
-  imod Robust.dataReg_alloc (GF := GF) (recHandleU (GF := GF)) with ⟨%γpr, Hpr⟩
-  imod Robust.dataReg_alloc (GF := GF) (bkHandleU (GF := GF)) with ⟨%γpk, Hpk⟩
+  -- `Finalize`'s one-shot, pending (D3-16; I-F: `Finalize` has not run)
+  imod dghostVar_alloc (GF := GF) false with ⟨%γpf, Hpf⟩
+  imod Robust.dataReg_alloc (GF := GF) (recHandleU (GF := GF) γpf) with ⟨%γpr, Hpr⟩
+  imod Robust.dataReg_alloc (GF := GF) (bkHandleU (GF := GF) γpf) with ⟨%γpk, Hpk⟩
   imod token_alloc (GF := GF) with ⟨%γpre, Hpre⟩
   imod token_alloc (GF := GF) with ⟨%γct, Hct⟩
   imod ghostVar_alloc (GF := GF) ((false, none) : Bool × Option (GName × GName)) with ⟨%γfin, Hfin⟩
-  imod saved_pred_alloc (GF := GF) (fun p : backend.Data × backend.Data => ICu (GF := GF) p.1 p.2) DFrac.discard
+  imod saved_pred_alloc (GF := GF) (fun p : backend.Data × backend.Data => ICp (GF := GF) γpf p.1 p.2) DFrac.discard
     DFrac.valid_discard with ⟨%γgic, #Hgic⟩
-  imod saved_pred_alloc (GF := GF) (Outu (GF := GF)) DFrac.discard DFrac.valid_discard with ⟨%γgout, #Hgout⟩
+  imod saved_pred_alloc (GF := GF) (Outp (GF := GF) γpf) DFrac.discard DFrac.valid_discard with ⟨%γgout, #Hgout⟩
   -- the snapshot removal counter at 0, half in the body and half in code (I-S)
   imod mono_nat_own_alloc (GF := GF) 0 with ⟨%γrm, Hrm, -⟩
   icases ((monoNatAuthOwn_fractional (GF := GF) γrm 0).fractional (1 : Qp).half (1 : Qp).half).1 $$ [Hrm]
@@ -227,7 +229,7 @@ theorem dataAllocU_core (c : DataNU) (img : w64 → backend.Data → IProp GF) (
     icases dghostVar_split γps (none : Option GName) (DFrac.own (1 : Qp).half) (DFrac.own (1 : Qp).half) $$ [Hps]
       with ⟨Hps1, Hps2⟩
     · rw [DFrac.op_own, Qp.half_add_half]; iexact Hps
-    let g : DataGU := ⟨0, γpre, γk, γv, γdr, γps, γpr, γpk, γgic, γgout, γct, γfin, γrm, γwin, R⟩
+    let g : DataGU := ⟨0, γpre, γk, γv, γdr, γps, γpr, γpk, γgic, γgout, γct, γfin, γrm, γwin, γpf, R⟩
     imod inv_alloc dataHN E (dataHBU c img g) $$ [Hps2 Hpr Hpk] with #Hreg
     · inext
       iunfold dataHBU
@@ -327,7 +329,8 @@ theorem dataAllocU_core (c : DataNU) (img : w64 → backend.Data → IProp GF) (
       iexact HInv
     iexists g
     isplitr; · ipureintro; exact hg
-    iexact Hpre
+    iframe Hpre
+    iunfold preFinG; iexact Hpf
   · -- the spine: arm 3 (arms 1-2 hold the data directory's whole claim, which the spine's claim on `member` refutes)
     ihave Hidle : iprop(|={E}=> ∃ (js : Ino) (hs : NamesH), ⌜namesSettled js hs⌝ ∗
         (∃ (jm : Ino) (hd hm : NamesH), ⌜namesSettled jd0 hd ∧ namesSettled jm hm⌝ ∗
@@ -372,7 +375,7 @@ theorem dataAllocU_core (c : DataNU) (img : w64 → backend.Data → IProp GF) (
     icases ghostVar_split_half γv (1 : Qp) ((DataPh.run false, jd0, jd0) : DataView) $$ Hv with ⟨Hv1, Hv2⟩
     imod ghostVar_alloc (GF := GF) (spineRowU js hs jm hm jd0 hd) with ⟨%γdr, Hdr⟩
     icases ghostVar_split_half γdr (1 : Qp) (spineRowU js hs jm hm jd0 hd) $$ Hdr with ⟨Hdr1, Hdr2⟩
-    let g : DataGU := ⟨0, γpre, γk, γv, γdr, γps, γpr, γpk, γgic, γgout, γct, γfin, γrm, γwin, R⟩
+    let g : DataGU := ⟨0, γpre, γk, γv, γdr, γps, γpr, γpk, γgic, γgout, γct, γfin, γrm, γwin, γpf, R⟩
     -- the snapshot directory's invariant, from the idle's raw directory at the removal facts `snapRmM g.γrm`, and the
     -- pin set at its token
     ihave Hna := snapCrash.snapDirRaw_mono R (config.snapDirOf c.dd) c.γsd img img (fun _ => iprop(False))
@@ -474,30 +477,37 @@ theorem dataAllocU_core (c : DataNU) (img : w64 → backend.Data → IProp GF) (
       iexact HInv
     iexists g
     isplitr; · ipureintro; exact hg
-    iexact Hpre
+    iframe Hpre
+    iunfold preFinG; iexact Hpf
 
 /-- **Row D7: the data part of `FreshSpecs.alloc`** (`skel/FacadeFresh.lean`'s `alloc` field, its data conjuncts): the
 data directory at rest gives, at a name `γd`, the abstract state's client half, the store (`FDU`'s `isDataStoreU`), its
-persistent part (`dataInvU`) and the pre-handover token (`PreDU`). Premises: see the file header. -/
+persistent part (`dataInvU`), the pre-handover token (`PreDU`) and (D3-16, I-F) `Finalize`'s pending one-shot
+(`preFinU`: `Finalize`, `bootstrap.go:126`, has not run). Premises: see the file header. -/
 theorem dataAllocU (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (p : BackendPU GF) (lim : w64)
     (L : GooseLocalGS GF) (d : DA) (E : CoPset)
     (hE : ↑osShN ⊆ E) (hfs : ∃ cx, theFs GF = some cx)
     (hc : c.dd ≠ c.rw ∧ cleanAbsPath c.dd ∧ c.dd.length < 4096) (hdf : Fs.DirFits c.dd) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
     ⊢ RestDU c img L d ={E}=∗ ∃ γd : GName, dataAbsU γd (1 : Qp).half d ∗ (FDU c img p lim L).isDataStoreU γd ∗
-        (FDU c img p lim L).dataInvU γd ∗ PreDU L γd := by
+        (FDU c img p lim L).dataInvU γd ∗ PreDU L γd ∗ (FDU c img p lim L).preFinU γd := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
   iintro HR
   iunfold RestDU at HR
-  imod dataAllocU_core c (img L) L d E hE hfs hc hdf $$ HR with ⟨%γd, Hda, Hs, Hi, %g, %hg, Hpre⟩
+  imod dataAllocU_core c (img L) L d E hE hfs hc hdf $$ HR with ⟨%γd, Hda, Hs, Hi, %g, %hg, Hpre, Hpf⟩
   imodintro
   iexists γd
   simp only [FDU]
   iframe Hs Hi
   isplitl [Hda]; · iunfold dataAbsU; iunfold dataAbsU at Hda; iexact Hda
-  iunfold PreDU
+  isplitl [Hpre]
+  · iunfold PreDU
+    iexists g
+    iframe Hpre
+    ipureintro; exact hg
+  iunfold preFinU
   iexists g
-  iframe Hpre
+  iframe Hpf
   ipureintro; exact hg
 
 end alloc

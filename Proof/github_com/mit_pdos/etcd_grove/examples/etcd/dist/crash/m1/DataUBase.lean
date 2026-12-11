@@ -6,14 +6,16 @@ store (`skel/Specs/BootOps.lean`'s `DataUI`, realized in `DataU.lean`) is built 
 * the generation's ghost names `DataGU`, tied to the abstract state's name `γd` by `gnAt` (the name is allocated after
   the others, among infinitely many that encode them: `dataAbsU_alloc_at`), so that the interface's families, indexed by
   `γd` alone, agree on them (`gnAt_agree`);
-* the boot-stage payload of the backend's crash mode (I-B, I-F; shape S2, `DECISIONS.md` item 1): `KBu`, `ICu`, `Outu`
-  at `bootStageB` (stored consistent index 0: `bootstrap.go:322-345`, `schema/cindex.go:101-104`), with the
+* `Finalize`'s one-shot (D3-16: `preFinG` pending, `finShotG` shot; I-F, `bootstrap.go:126`) and the staged payload of
+  the backend's crash mode (I-B, I-F; shape S2, `DECISIONS.md` item 1): `KBp`, `ICp`, `Outp`, at `bootStageB` (stored
+  consistent index 0: `bootstrap.go:322-345`, `schema/cindex.go:101-104`) and, until the shot, `bkPreImageU`, with the
   laws the commit invariant keeps (`kbStepI`, `kbSyncI`) and the open's mode `mfU`;
 * the open's certificate premise `openCertDefU` (row D5; finding D5, `m1-data-handoff.md`: the certificate law at the
   server's batch-lock resource is not derivable from `metaTMR` as stated, so it is the open's premise, as
   `bootstrapBackend.spec` takes it);
-* the concrete crash relation `dataCrashC` (row D6) and the pure law `dataCrashP_of.law` that turns it into the
-  skeleton's `dataCrashP` through the maps (`αd`, row B8: the maps helper's).
+* the concrete crash relations `dataCrashC` (row D6) and, before `Finalize`, `dataCrashCU` (D3-16), and the pure laws
+  `dataCrashP_of.law`, `dataCrashPU_of.law` that turn them into the skeleton's `dataCrashP`, `dataCrashPU` through the
+  maps (`αd`, row B8: the maps helper's).
 
 Fork `upamanyus/etcd` @ `ffcd2bf6e`. Defs tier: definitions and lemmas; no proof of a Go function. -/
 module
@@ -63,11 +65,13 @@ structure DataGU where
   γrm : GName
   /-- (D3-9) `removeBackendDurably`'s window flag (`dataWinU`). -/
   γwin : GName
+  /-- (D3-16) `Finalize`'s one-shot (`preFinG`/`finShotG`; I-F, `bootstrap.go:126`). -/
+  γpf : GName
   R : Fs.Roots
 
 /-- The names as a list (for their encoding). -/
 def DataGU.toList (g : DataGU) : List GName :=
-  [g.γt, g.γpre, g.γk, g.γv, g.γdr, g.γps, g.γpr, g.γpk, g.γgic, g.γgout, g.γct, g.γfin, g.γrm, g.γwin]
+  [g.γt, g.γpre, g.γk, g.γv, g.γdr, g.γps, g.γpr, g.γpk, g.γgic, g.γgout, g.γct, g.γfin, g.γrm, g.γwin, g.γpf]
 
 theorem DataGU.toList_inj {g g' : DataGU} (h : g.toList = g'.toList) (hR : g.R = g'.R) : g = g' := by
   cases g; cases g'; simp_all [DataGU.toList]
@@ -164,40 +168,93 @@ abbrev bootStageB (D : Data) : Prop := metaIdx D = W64 0
 
 theorem bootStageB_empty : bootStageB (∅ : Data) := metaIdx_empty
 
-variable {GF : BundledGFunctors}
+variable {GF : BundledGFunctors} [AllG GF]
 
-/-- **The boot-stage payload** (S2; `cmtInvKc`'s `KB`): both data of the backend's pair are boot stages. -/
-def KBu (Dl Dc : Data) : IProp GF := iprop(⌜bootStageB Dl ∧ bootStageB Dc⌝)
+/-- (D3-16, lead 2026-12-11) **`Finalize` has not run in this generation** (I-F: "while no WAL exists, the backend is a
+pre-`Create` image"; `bootstrap.go:126`, `cluster.Finalize`, the first writer beyond the meta bucket, runs after
+`wal.Create`, `:118`): the one-shot `γpf` pending. `alloc` mints it (`DataUI.preFinU`), `Finalize` shoots it. -/
+def preFinG (γpf : GName) : IProp GF := iprop(dghostVar γpf (DFrac.own 1) false)
 
-/-- **The boot-stage certificate** (`cmtInvKc`'s `IC`): the new committed data is a boot stage. -/
-def ICu (_Dn S : Data) : IProp GF := iprop(⌜bootStageB S⌝)
+/-- (D3-16) **`Finalize` has started in this generation** (persistent; I-F, `bootstrap.go:126`): the one-shot shot. -/
+def finShotG (γpf : GName) : IProp GF := iprop(dghostVar γpf DFrac.discard true)
 
-/-- **The boot-stage sync output** (`cmtInvKc`'s `Out`). -/
-def Outu (D : Data) : IProp GF := iprop(⌜bootStageB D⌝)
+instance preFinG_timeless (γpf : GName) : Timeless (preFinG (GF := GF) γpf) := by unfold preFinG; infer_instance
+instance finShotG_persistent (γpf : GName) : Persistent (finShotG (GF := GF) γpf) := by
+  unfold finShotG; infer_instance
+instance finShotG_timeless (γpf : GName) : Timeless (finShotG (GF := GF) γpf) := by unfold finShotG; infer_instance
 
-instance KBu_timeless (Dl Dc : Data) : Timeless (KBu (GF := GF) Dl Dc) := by unfold KBu; infer_instance
-instance ICu_persistent (Dn S : Data) : Persistent (ICu (GF := GF) Dn S) := by unfold ICu; infer_instance
-instance Outu_persistent (D : Data) : Persistent (Outu (GF := GF) D) := by unfold Outu; infer_instance
+/-- The pending one-shot refutes the shot. -/
+theorem preFinG_finShotG (γpf : GName) : preFinG (GF := GF) γpf ∗ finShotG γpf ⊢ False := by
+  unfold preFinG finShotG
+  iintro ⟨H1, H2⟩
+  ihave %h := dghostVar_agree γpf false (DFrac.own 1) true DFrac.discard $$ H1 H2
+  cases h
+
+/-- `Finalize` shoots the one-shot. -/
+theorem preFinG_shoot (γpf : GName) : preFinG (GF := GF) γpf ==∗ finShotG γpf := by
+  unfold preFinG finShotG
+  iintro H
+  imod dghostVar_update true γpf false $$ H with H
+  iapply dghostVar_persist γpf 1 true $$ H
+
+/-- **The open backend's payload, staged by `Finalize`** (S2; I-B, I-F, D3-16; `cmtInvKc`'s `KB`): both data of the
+record's pair are boot stages (stored consistent index 0, `schema/cindex.go:101-104`) and, until `Finalize` starts,
+pre-`Create` images (`bkPreImageU`: `∅` or the meta bucket alone; `OpenBackend` and `CreateMetaBucket`,
+`bootstrap.go:322-345`, are the only writers before `:126`). -/
+def KBp (γpf : GName) (Dl Dc : Data) : IProp GF :=
+  iprop(⌜bootStageB Dl ∧ bootStageB Dc⌝ ∗ (finShotG γpf ∨ ⌜bkPreImageU Dl ∧ bkPreImageU Dc⌝))
+
+/-- **The staged certificate** (`cmtInvKc`'s `IC`; D3-16): the new committed data is a boot stage, and a pre-`Create`
+image unless `Finalize` has started. -/
+def ICp (γpf : GName) (_Dn S : Data) : IProp GF :=
+  iprop(⌜bootStageB S⌝ ∗ (finShotG γpf ∨ ⌜bkPreImageU S⌝))
+
+/-- **The staged sync output** (`cmtInvKc`'s `Out`; D3-16). -/
+def Outp (γpf : GName) (D : Data) : IProp GF :=
+  iprop(⌜bootStageB D⌝ ∗ (finShotG γpf ∨ ⌜bkPreImageU D⌝))
+
+instance KBp_timeless (γpf : GName) (Dl Dc : Data) : Timeless (KBp (GF := GF) γpf Dl Dc) := by
+  unfold KBp; infer_instance
+instance ICp_persistent (γpf : GName) (Dn S : Data) : Persistent (ICp (GF := GF) γpf Dn S) := by
+  unfold ICp; infer_instance
+instance Outp_persistent (γpf : GName) (D : Data) : Persistent (Outp (GF := GF) γpf D) := by
+  unfold Outp; infer_instance
 
 open Classical in
-/-- The payload's step law at the boot-stage certificate. -/
-theorem KBu_step : ⊢ kbStepI (GF := GF) KBu ICu := by
-  unfold kbStepI KBu ICu
-  iintro !> %Dl %Dn %S %HK %hS
-  obtain ⟨hl, hn⟩ := HK
+/-- The staged payload's step law at the staged certificate. -/
+theorem KBp_step (γpf : GName) : ⊢ kbStepI (GF := GF) (KBp γpf) (ICp γpf) := by
+  unfold kbStepI KBp ICp
+  iintro !> %Dl %Dn %S ⟨%hK, Hf⟩ ⟨%hS, Hc⟩
+  obtain ⟨hl, hn⟩ := hK
   imodintro
-  ipureintro
-  by_cases h : S = Dn <;> simp only [h, ↓reduceIte] <;> exact ⟨by assumption, by assumption⟩
+  by_cases h : S = Dn <;> simp only [h, ↓reduceIte]
+  · isplitr; · ipureintro; exact ⟨hl, hn⟩
+    iexact Hf
+  · isplitr; · ipureintro; exact ⟨hn, hS⟩
+    icases Hf with (#Hs | %hp)
+    · ileft; iexact Hs
+    · icases Hc with (#Hs | %hq)
+      · ileft; iexact Hs
+      · iright; ipureintro; exact ⟨hp.2, hq⟩
 
-/-- The payload's resync at the boot-stage output. -/
-theorem KBu_sync : ⊢ kbSyncI (GF := GF) KBu Outu := by
-  unfold kbSyncI KBu Outu
-  iintro !> %Dl %Dn %HK
-  obtain ⟨-, hn⟩ := HK
-  imodintro
-  isplitr
-  · ipureintro; exact ⟨hn, hn⟩
-  · iintro !>; ipureintro; exact hn
+/-- The staged payload's resync at the staged output. -/
+theorem KBp_sync (γpf : GName) : ⊢ kbSyncI (GF := GF) (KBp γpf) (Outp γpf) := by
+  unfold kbSyncI KBp Outp
+  iintro !> %Dl %Dn ⟨%hK, Hf⟩
+  obtain ⟨-, hn⟩ := hK
+  icases Hf with (#Hs | %hp)
+  · imodintro
+    isplitr
+    · isplitr; · ipureintro; exact ⟨hn, hn⟩
+      ileft; iexact Hs
+    · iintro !>; isplitr; · ipureintro; exact hn
+      ileft; iexact Hs
+  · imodintro
+    isplitr
+    · isplitr; · ipureintro; exact ⟨hn, hn⟩
+      iright; ipureintro; exact ⟨hp.2, hp.2⟩
+    · iintro !>; isplitr; · ipureintro; exact hn
+      iright; ipureintro; exact hp.2
 
 end payload
 
@@ -212,7 +269,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 /-- **The crash-mode open of a first start's backend** (`bootstrap.go:325` `OpenBackend`, I-B): the boot-stage payload,
 its certificate and output, at the generation's names. -/
 def mfU (g : DataGU) : BModeF HasLC.hasLC GF :=
-  .crash KBu ICu Outu g.γgic g.γgout g.γct rfl (fun Dl Dc => KBu_timeless Dl Dc)
+  .crash (KBp g.γpf) (ICp g.γpf) (Outp g.γpf) g.γgic g.γgout g.γct rfl (fun Dl Dc => KBp_timeless g.γpf Dl Dc)
 
 /-- **The open's certificate premise** (row D5; `bootstrapBackend.spec`'s `□ ∀ i0, bootIcLaw …`, at the boot-stage
 mode): every commit of the backend the first start opens is a boot stage, certified at the server's batch-lock resource.
@@ -247,6 +304,19 @@ def dataCrashC (d d' : DA) : Prop :=
 K1's (`bootStage`: index 0 and `kv ≈ kv0`), durable outcomes to durable outcomes, and keep `snaps` and `ren`. -/
 abbrev dataCrashP_of.law {GF : BundledGFunctors} (K : SkelK GF) : Prop :=
   ∀ d d', dataCrashC d d' → dataCrashP K d d'
+
+/-- (D3-16) **The concrete crash relation before `Finalize`** (I-F; `bootstrap.go:126` after `:118`, `:322-345`): as
+`dataCrashC`, but every backend left that the frozen state does not hold is a boot stage and a pre-`Create` image
+(`bkPreImageU`: `∅` or the meta bucket alone). `dataCrashPU` through the maps (`dataCrashPU_of.law`). -/
+def dataCrashCU (d d' : DA) : Prop :=
+  d'.snaps = d.snaps ∧ d'.ren = .none ∧ ∀ D, d'.dbOut D → (bootStageB D ∧ bkPreImageU D) ∨ d.dbOut D
+
+theorem dataCrashCU_C {d d' : DA} (h : dataCrashCU d d') : dataCrashC d d' :=
+  ⟨h.1, h.2.1, fun D hD => (h.2.2 D hD).imp_left And.left⟩
+
+/-- (B8, through `αd`; D3-16) **The concrete crash relation before `Finalize` is the skeleton's `dataCrashPU`**. -/
+abbrev dataCrashPU_of.law {GF : BundledGFunctors} (K : SkelK GF) : Prop :=
+  ∀ d d', dataCrashCU d d' → dataCrashPU K d d'
 
 end crashrel
 
