@@ -340,7 +340,7 @@ theorem bootstrap.wp_freshWalk (hC : walkF.callees (GF := GF) (hG := hG))
   wp_apply (bootstrapBackend_member K RH (W.walHandedU γw) RU cl id γw γd γc γt γa D cfg hBB hop hcert hMD d1 Lk Ir γ.cl)
     $$ [Hds Hb HLB HIr] as %bkl %berr Hbb
   · iframe Hds Hb HLB HIr Hfg Htp; try iframe #
-    ipureintro; exact ⟨Hpure.1, Hev⟩
+    ipureintro; exact ⟨Hcok, Hev⟩
   icases Hbb with (⟨%Hbe, Hds, Hbk, Hb⟩ | %Hne)
   rotate_left
   · -- the open's error (`Validate` at an existing backend, data D3): `bootstrap` returns it (`bootstrap.go:78-80`)
