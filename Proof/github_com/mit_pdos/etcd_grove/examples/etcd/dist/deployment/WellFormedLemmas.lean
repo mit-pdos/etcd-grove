@@ -63,7 +63,8 @@ def typedW (w : Workload) : typed.Workload :=
   else if w.kind = W64 7 then .leaseRead
   else if w.kind = W64 8 then .leaseCatchup
   else if w.kind = W64 9 then .leaseExpiry
-  else .durable c
+  else if w.kind = W64 10 then .durable c
+  else .leaseTiming c (sint.Z w.writers).toNat o (sint.Z w.maxTTL)
 
 /-- The typed server configuration. -/
 def typedCfg (c : ServerCfg) : typed.ServerCfg where
@@ -83,15 +84,15 @@ def typedOf (d : Deployment) : typed.Deployment where
   workloads := d.workloads.map typedW
   nodes := d.nodes
 
-/-- A known kind is one of `0, ..., 10`. -/
+/-- A known kind is one of `0, ..., 11`. -/
 theorem kindKnown_cases (k : w64) (h : kindKnown k) :
     k = W64 0 ∨ k = W64 1 ∨ k = W64 2 ∨ k = W64 3 ∨ k = W64 4 ∨ k = W64 5 ∨ k = W64 6 ∨
-    k = W64 7 ∨ k = W64 8 ∨ k = W64 9 ∨ k = W64 10 := by
+    k = W64 7 ∨ k = W64 8 ∨ k = W64 9 ∨ k = W64 10 ∨ k = W64 11 := by
   unfold kindKnown at h
-  have h' : uint.nat k < 11 := by word
+  have h' : uint.nat k < 12 := by word
   rcases (by omega : uint.nat k = 0 ∨ uint.nat k = 1 ∨ uint.nat k = 2 ∨ uint.nat k = 3 ∨
     uint.nat k = 4 ∨ uint.nat k = 5 ∨ uint.nat k = 6 ∨ uint.nat k = 7 ∨ uint.nat k = 8 ∨
-    uint.nat k = 9 ∨ uint.nat k = 10) with e | e | e | e | e | e | e | e | e | e | e
+    uint.nat k = 9 ∨ uint.nat k = 10 ∨ uint.nat k = 11) with e | e | e | e | e | e | e | e | e | e | e | e
   · left; word
   · right; left; word
   · right; right; left; word
@@ -102,11 +103,12 @@ theorem kindKnown_cases (k : w64) (h : kindKnown k) :
   · right; right; right; right; right; right; right; left; word
   · right; right; right; right; right; right; right; right; left; word
   · right; right; right; right; right; right; right; right; right; left; word
-  · right; right; right; right; right; right; right; right; right; right; word
+  · right; right; right; right; right; right; right; right; right; right; left; word
+  · right; right; right; right; right; right; right; right; right; right; right; word
 
 /-- The typed workload's kind is the Go kind's number. -/
 theorem typedW_kind (w : Workload) (h : kindKnown w.kind) : (typedW w).kind = uint.nat w.kind := by
-  rcases kindKnown_cases _ h with e | e | e | e | e | e | e | e | e | e | e <;>
+  rcases kindKnown_cases _ h with e | e | e | e | e | e | e | e | e | e | e | e <;>
     simp [typedW, e, typed.Workload.kind]
 
 /-- The typed workload's predicates are the Go kind's. -/
@@ -117,7 +119,7 @@ theorem typedW_preds (w : Workload) (h : kindKnown w.kind) :
     (typedW w).grantsLeases = kindGrantsLeases w.kind ∧
     (typedW w).needsNoExpiry = kindNeedsNoExpiry w.kind ∧
     ((typedW w = .compact) ↔ w.kind = W64 3) ∧ ((typedW w = .leaseExpiry) ↔ w.kind = W64 9) := by
-  rcases kindKnown_cases _ h with e | e | e | e | e | e | e | e | e | e | e <;>
+  rcases kindKnown_cases _ h with e | e | e | e | e | e | e | e | e | e | e | e <;>
     simp [typedW, e, typed.Workload.writesKeys, typed.Workload.needsSoleWriter,
       typed.Workload.alone, typed.Workload.needsAuth, typed.Workload.grantsLeases,
       typed.Workload.needsNoExpiry, kindWritesKeys, kindNeedsSoleWriter, kindAlone,
@@ -149,7 +151,7 @@ bounds. -/
 theorem typedW_encodes (w : Workload) (h : kindKnown w.kind) (hb : w.goBoundsOk) :
     (typedW w).Encodes w ∧ (typedW w).BoundsOk := by
   unfold Workload.goBoundsOk at hb
-  rcases kindKnown_cases _ h with e | e | e | e | e | e | e | e | e | e | e <;>
+  rcases kindKnown_cases _ h with e | e | e | e | e | e | e | e | e | e | e | e <;>
     simp (config := { decide := true }) only [e, typedW, ↓reduceIte, true_or, or_true] at hb ⊢ <;>
     simp only [typed.Workload.Encodes, typed.Workload.BoundsOk, e, true_and, and_true]
   · obtain ⟨h1, h2, h3, h4⟩ := hb
@@ -160,6 +162,10 @@ theorem typedW_encodes (w : Workload) (h : kindKnown w.kind) (hb : w.goBoundsOk)
     exact ⟨⟨by omega, by omega⟩, by omega, toNat_mul_lt _ _ (2 ^ 62) (by decide) h1 h3 h4⟩
   · obtain ⟨h1, h2⟩ := hb
     exact ⟨by omega, by omega⟩
+  · obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := hb
+    have hm := toNat_mul_lt _ _ (2 ^ 60) (by decide) (by omega) h5 h6
+    rw [Int.toNat_add h1 h3] at hm
+    exact ⟨⟨by omega, by omega, by omega⟩, by omega, by omega, hm, by omega⟩
 
 /-- The server configuration Go accepts encodes its typed configuration, which is supported. -/
 theorem typedCfg_encodes (c : ServerCfg) (hs : 1 ≤ uint.Z c.snapCount) (hc : 1 ≤ uint.Z c.catchUp)
@@ -196,7 +202,7 @@ theorem typedW_nodeCount (w : Workload) (h : kindKnown w.kind) (hb : w.goBoundsO
     (hn : W64 n = w.goNodeCount) (hlt : n < 2 ^ 63) : (typedW w).nodeCount = n := by
   unfold Workload.goNodeCount at hn
   unfold Workload.goBoundsOk at hb
-  rcases kindKnown_cases _ h with e | e | e | e | e | e | e | e | e | e | e <;>
+  rcases kindKnown_cases _ h with e | e | e | e | e | e | e | e | e | e | e | e <;>
     simp (config := { decide := true }) only [e, typedW, typed.Workload.nodeCount, ↓reduceIte,
       true_or, or_true] at hn hb ⊢
   · obtain ⟨h1, -⟩ := hb

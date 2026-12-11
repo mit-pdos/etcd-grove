@@ -18,6 +18,8 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunW
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunCache
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunPutGet
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunDurable
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunLeaseTimingSvc
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Shares
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunLeaseRead
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunLeaseCatchup
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunLeaseExpiry
@@ -95,6 +97,9 @@ theorem MainReady.wp_proof
     (hCo : RunCompact.spec (GF := GF) (hG := hG))
     (hPG : RunPutGet.spec (GF := GF) (hG := hG))
     (hDu : RunDurable.spec (GF := GF) (hG := hG))
+    (hLT : RunLeaseTiming.specSvc (GF := GF) (hG := hG))
+    (hDo : ∀ [π : NetProtoGS] [ρ : RemoteGS],
+      Do.spec_svc (GF := GF) (hG := hG) (I := github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.Input) (O := github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.Output))
     (hLR : RunLeaseRead.spec (GF := GF) (hG := hG))
     (hLC : RunLeaseCatchup.spec (GF := GF) (hG := hG))
     (hLE : RunLeaseExpiry.spec (GF := GF) (hG := hG))
@@ -138,6 +143,8 @@ theorem MainReady.wp_proof
       decide_eq_false (fun he => hkn (by rw [he]; decide))
     have hd10 : decide (w.kind = W64 10) = false :=
       decide_eq_false (fun he => hkn (by rw [he]; decide))
+    have hd11 : decide (w.kind = W64 11) = false :=
+      decide_eq_false (fun he => hkn (by rw [he]; decide))
     wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hready, Hsh⟩
     wp_auto
     wp_if_destruct
@@ -146,15 +153,15 @@ theorem MainReady.wp_proof
     wp_apply hNC
     wp_if_destruct
     · wp_func_call; wp_call; wp_auto
-      iterate 6 ((try simp only [hd0, hd1, hd2, hd3, hd4, hd5, hd6, hd7, hd8, hd9, hd10]); (try wp_auto))
+      iterate 6 ((try simp only [hd0, hd1, hd2, hd3, hd4, hd5, hd6, hd7, hd8, hd9, hd10, hd11]); (try wp_auto))
       iunfold readySpec at Hready
       wp_apply Hready
-      iterate 12 ((try simp only [hd0, hd1, hd2, hd3, hd4, hd5, hd6, hd7, hd8, hd9, hd10]); (try wp_auto))
+      iterate 12 ((try simp only [hd0, hd1, hd2, hd3, hd4, hd5, hd6, hd7, hd8, hd9, hd10, hd11]); (try wp_auto))
       wp_func_call; wp_call; wp_auto
       iapply HΦ; ipureintro; trivial
     · wp_func_call; wp_call; wp_auto
       iapply HΦ; ipureintro; trivial
-  rcases kindKnown_cases w.kind hkn with hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk
+  rcases kindKnown_cases w.kind hkn with hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk | hk
   · exact absurd hk hk0
   · -- watch
     rw [wlShare_watch hk]
@@ -389,8 +396,47 @@ theorem MainReady.wp_proof
       iunfold readySpec at Hready
       wp_apply Hready
       icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨Hlt, -⟩
-      have hcl : 0 ≤ sint.Z w.clients := hpure.2.2.2 hk
+      have hcl : 0 ≤ sint.Z w.clients := hpure.2.2.2.1 hk
       wp_apply (hDu eps epsL w.clients hcl hV htb hpl hAs) $$ [Hlt Hsh] as %r -
+      · iframe #; iframe
+      iapply HΦ; ipureintro; trivial
+    · wp_func_call; wp_call; wp_auto
+      iapply HΦ; ipureintro; trivial
+  · -- leaseTiming: `RunLeaseTiming.specSvc` at the start's share (#90 P3): the nodes' service at `ltUpd γ ltEop`,
+    -- `ltDo.law` from `Do.spec_svc` (`ltDo_law`), each call with the invariant and its node's `readTries` units
+    rw [wlShare_leaseTiming hk]
+    wp_start as ⟨%Hp, Htok, #Heps, #Hnodes, #Hready, Hsh⟩
+    obtain ⟨hpure, hpl, hV, htb, hrb, hAs⟩ := Hp
+    ihave %Hel := ownSlice_len _ _ _ $$ Heps
+    ihave %Hnl := ownSlice_len _ _ _ $$ Hnodes
+    wp_auto
+    wp_if_destruct
+    · wp_func_call; wp_call; wp_auto
+      iapply HΦ; ipureintro; trivial
+    wp_apply hNC
+    wp_if_destruct
+    · have hlen : (ns.length : Int) = sint.Z w.goNodeCount := by word
+      wp_func_call; wp_call; wp_auto
+      simp only [Workload.val, hk]
+      wp_auto
+      iunfold readySpec at Hready
+      wp_apply Hready
+      obtain ⟨hops, hmul⟩ := hpure.2.2.2.2 hk
+      have hlen31 : (ns.length : Int) < 2 ^ 31 := by rw [hlen]; exact hpure.2.1
+      have hmul' : (ns.length : Int) * sint.Z w.ops < 2 ^ 60 := by rw [hlen]; exact hmul
+      have hrb' : receiptBound GF ≤ 2 ^ 63 := Nat.le_trans hrb (by decide)
+      icases Hsh with ⟨%γ, Hsh⟩
+      iunfold EtcdGrove.leasetiming.ltOrchShare at Hsh
+      icases Hsh with ⟨%Γ, -, -, #Hmc, Hns, #Hctx, Hlib⟩
+      icases BigSepL.bigSepL_sep_eqv.1 $$ Hns with ⟨Hsa, Hbud⟩
+      ihave Hcalls := EtcdGrove.leasetiming.lt_calls_list γ ns (sint.nat w.ops) $$ [Hbud]
+      · iframe Hctx Hbud
+      wp_apply (hLT (EtcdGrove.leasetiming.ltUpd (Gg := hG.goose_globalGS) γ EtcdGrove.leasetiming.ltEop) (EtcdGrove.leasetiming.ltLib (Gg := hG.goose_globalGS) γ)
+        (EtcdGrove.leasetiming.ltEop ∪ ↑EtcdGrove.leasetiming.ltN)
+        (fun a => iprop(EtcdGrove.leasetiming.ltCtx (Gg := hG.goose_globalGS) γ ∗ budUnits (Gg := hG.goose_globalGS) a readTries))
+        nodes ns w.clients w.ops w.maxTTL
+        (EtcdGrove.leasetiming.ltDo_law hDo EtcdGrove.leasetiming.ltN_ltEop γ _ _ (fun c x => EtcdGrove.leasetiming.genOk_key _ _ _ _ _ c x) (fun _ h => h) w.maxTTL)
+        lintestN_ltEop hrb' hlen31 hops hmul') $$ [Hsa Hlib Hcalls] as %r -
       · iframe #; iframe
       iapply HΦ; ipureintro; trivial
     · wp_func_call; wp_call; wp_auto

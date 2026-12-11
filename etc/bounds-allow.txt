@@ -243,6 +243,16 @@ spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/RunAu
 # than `receiptBound`, one receipt per iteration) and `RunWatch`'s and `RunCache`'s `receiptBound GF ≤ 2 ^ 56`. Discharged at the
 # machine's boot from the start's `receiptBound ≤ etcdSteps`, not a top-level premise (as kvremote's `Orch`).
 spec-receipt ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/(GenAllR|RunWatch|RunCache)\.lean$
+# (#90 S5 stage C, 2026-12-08) the lease-timing workload's orchestrator, as `RunWatch`/`RunCache` and `cacheHistory`
+# (above): `RunSized`'s `receiptBound GF ≤ 2 ^ 63` is lintest's counter clock's (`CounterClock`), as `cacheHistory`'s, passed on by
+# `RunPrefix`, `Run` and dist/client's `RunLeaseTiming.specSvc`; a pure premise of the orchestrator machine's program, from
+# the start's `receiptBound ≤ etcdSteps` at the machine's boot, not a top-level premise.
+spec-receipt ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/leasetiming/(RunSized|RunPrefix|Run)\.lean$
+spec-receipt ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/RunLeaseTimingSvc\.lean$
+# (#90 S5 stage C, 2026-12-08) the lease-timing workload's node, as kvremote's `Node` (above): `Node.specSvc`'s
+# `threadBound GF ≤ 2 ^ 30` is `NewClients`' premise, a pure premise of the node machine's program, discharged from
+# `etcdThreads` by the machine's boot, not a top-level premise.
+spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/leasetiming/NodeSvc\.lean$
 # (#84 cachelin, 2026-12-05) `cacheHistory`'s `receiptBound GF ≤ 2 ^ 63`: lintest's counter clock's (`CounterClock`), as
 # kvremote's `Orch` (`kvOrchPre`); from the cache workload's share (`cacheShare`), itself from the start, not a top-level premise.
 spec-receipt ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/cacheHistory\.lean$

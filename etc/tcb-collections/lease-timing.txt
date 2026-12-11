@@ -6,8 +6,8 @@
 # family mentions `leasesNoExpiry` (the `mention … leasesNoExpiry` lines below are gone) and `leasetiming.Node`
 # (kind 11's node, `RunLeaseTiming`) is proved. `EtcdServer.leaseTimeToLive.wp_proof`, `leasehttp.ClientDo.wp_proof`,
 # `leasehttp.transportErr_notLeaseNotFound` and `http.ReqContext_isContext_interim` are not part of it: they move to
-# the member-net track. (The `roots`/`axioms` patterns for the `leasetiming` directories come with kind 11, `Node`
-# and the widened statement, which land together.)
+# the member-net track. (The `axioms` patterns for the `leasetiming` directories came with kind 11 on the
+# stage's base branch, 2026-12-11; kind 11, `Node` and the widened statement land together.)
 #
 #   etc/tcb-report.py --collection etc/tcb-collections/lease-timing.txt            what it rests on
 #   etc/tcb-report.py --collection etc/tcb-collections/lease-timing.txt --check    against the lines below
@@ -45,6 +45,11 @@ axioms ^Proof/math/bits/Div64
 # 2026-12-07 (ledger 2026-12-07); kept so that a return to an axiom shows.
 axioms ^Proof/go_etcd_io/etcd/server/v3/storage/schema/(Unsafe)?ReadLeasePrimaryClaim
 axioms ^Proof/go_etcd_io/raft/v3/Protocol/
+# (2026-12-11, lease-timing's base, coordinator-E #84 7637478512) kind 11's deployment: the dist `leasetiming`
+# package (its node `leasetiming.Node.wp_proof`, a `sorry` until `Node` is proved) and the client's
+# `RunLeaseTiming` service, which links it under the dist roots.
+axioms ^(Spec|Proof)/github_com/mit_pdos/etcd_grove/examples/etcd/dist/leasetiming/
+axioms RunLeaseTiming
 # (S5 stage B, 2026-12-07) `r.Context()` of a server request is a context, the step axiom
 # `http.ReqContext_isContext_interim` (Proof/net/http/ReqContextInterim.lean; ledger 2026-12-07, LeaseHandler).
 axioms ^Proof/net/http/ReqContextInterim

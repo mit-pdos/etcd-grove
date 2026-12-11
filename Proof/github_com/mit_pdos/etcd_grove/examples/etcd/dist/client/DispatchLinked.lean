@@ -11,13 +11,17 @@ kind, their callees' proofs linked:
   `KVWorkLinked`), the lease workloads `wp_RunLeaseRead`/`wp_RunLeaseCatchup`/`wp_RunLeaseExpiry` (F2/F7,
   `Results`), auth `wp_MainReadyAuth` (F7 S14, `RunAuthLinked`: `RunAuth` over the authd interim contracts and the
   `Auth_*` admin axioms), authLease `wp_RunAuthLease` (F7 fork, `RunAuthLeaseLinked`: `RunAuthLease` over the
-  authd interim contracts, the `Lease_*On_dist` ones among them).
+  authd interim contracts, the `Lease_*On_dist` ones among them), leaseTiming `RunLeaseTiming.wp_proofSvc` (#90 P3)
+  over leasetiming's linked `Run`, `Tally`, `Counts.String` (`leasetiming/Link.lean`), and remote's `Do.spec_svc`
+  (`wp_Do_svc`), from which `MainReady` proves `ltDo.law`.
 - `wp_NodeDeploymentFull : NodeDeployment.spec`: `NodeDeployment`, `NodeMain` (F8's proofs) with the kv arm M1's
   (`NodeMain.wp_proofKv`, `kvremote.wp_NodeT`, at `kvAll` with no extension for kv and at `cacheG` with the change
   list `cacheT γc` for cache), the writer arm `wp_NodeMainWatch` (N10a, `WatchLinked`) and the auth
-  arm `wp_NodeMainAuth` (F7 S13, `PrincipalsLinked`: the principal machines, over the authd interim contracts).
+  arm `wp_NodeMainAuth` (F7 S13, `PrincipalsLinked`: the principal machines, over the authd interim contracts) and
+  the leaseTiming arm `leasetiming.Node.wp_proof` (`sorry`: its proof is in progress,
+  `notes/lease-timing-scw-proof.md`).
 
-No hypothesis, no `sorry`; the axioms are the workloads' interim contracts (`#print axioms` below).
+No hypothesis; `sorry` only in the leaseTiming client machines' arm; the axioms are the workloads' interim contracts (`#print axioms` below).
 -/
 module
 
@@ -38,6 +42,9 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Pri
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunAuthLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunAuthLeaseLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Link
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunLeaseTimingSvc
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.Link
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.leasetiming.Node
 
 @[expose] public section
 
@@ -83,6 +90,9 @@ theorem wp_OrchestratorFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
             (RunKV.wp_proof _ (fun nodes ns ops =>
               EtcdGrove.kvremote.wp_Orch (ρ := ρ) nodes ns ops (W64 0))))
         wp_RunWatch (wp_RunCache EtcdGrove.kvremote.wp_Codec) wp_RunCompact wp_RunPutGet wp_RunDurable
+        (RunLeaseTiming.wp_proofSvc EtcdGrove.leasetiming.wp_Run EtcdGrove.leasetiming.wp_Tally
+          EtcdGrove.leasetiming.Counts.wp_String)
+        EtcdGrove.leasetiming.wp_Do_svc
         wp_RunLeaseRead wp_RunLeaseCatchup wp_RunLeaseExpiry wp_MainReadyAuth wp_RunAuthLease))
 
 /-- **The `n`-th client machine, of any workload** (`NodeDeployment.spec`; see the file header). -/
@@ -92,7 +102,7 @@ theorem wp_NodeDeploymentFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
       (by
         intro π ρ G T hT
         exact NodeMain.wp_proofKv _ wp_NodeCount Rotate.wp_proof (EtcdGrove.kvremote.wp_NodeT (ρ := ρ) G T hT))
-      wp_NodeMainWatch wp_NodeMainAuth)
+      wp_NodeMainWatch wp_NodeMainAuth EtcdGrove.leasetiming.Node.wp_proof)
 
 end links
 

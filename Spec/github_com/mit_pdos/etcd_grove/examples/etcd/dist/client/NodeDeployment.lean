@@ -58,6 +58,7 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 variable [raft_sem : go_etcd_io.raft.v3.Assumptions]
 
 
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] in
 /-- Of a Go value `v` holding `d`, from the `n`-th client machine's share if `d` is well formed, the machine's
 level token and its pure facts, `NodeDeployment` does not panic. -/
 abbrev NodeDeployment.spec : Prop :=

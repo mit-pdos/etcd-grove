@@ -43,6 +43,7 @@ import (
 	clientv3 "go.etcd.io/etcd/client/v3"
 
 	"github.com/mit-pdos/etcd-grove/examples/etcd/dist/deployment"
+	"github.com/mit-pdos/etcd-grove/examples/etcd/dist/leasetiming"
 	"github.com/mit-pdos/etcd-grove/examples/lib/etcdstart"
 )
 
@@ -172,8 +173,20 @@ func MainReady(w deployment.Workload, eps []string, nodes []string, ready func()
 		return RunLeaseExpiry(eps)
 	case deployment.Durable:
 		return RunDurable(eps, w.Clients)
+	case deployment.LeaseTiming:
+		return RunLeaseTiming(nodes, w.Clients, w.Ops, w.MaxTTL)
 	}
 	return ended("unknown workload")
+}
+
+// RunLeaseTiming is the leaseTiming workload (Lean: Workload.leaseTiming; examples/etcd/dist/leasetiming):
+// the orchestrator of the lease-based cache, its first caches client machines the caches, the others
+// the writers, ops operations each with TTLs drawn from [1, maxTTL]; it panics if porcupine finds the
+// history not linearizable, and a cache machine panics on its own observation (Note: the counts of
+// what the history exercised).
+func RunLeaseTiming(nodes []string, caches int, ops int, maxTTL int64) Result {
+	h := leasetiming.Run(nodes, caches, ops, maxTTL)
+	return Result{Checked: true, Note: leasetiming.Tally(h, caches).String()}
 }
 
 // MainDeployment is workload j's orchestrator machine of the deployment d (Lean: clientProg d j):

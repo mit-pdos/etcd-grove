@@ -8,6 +8,7 @@ import (
 	"github.com/mit-pdos/etcd-grove/examples/etcd/dist/deployment"
 	"github.com/mit-pdos/etcd-grove/examples/etcd/dist/enc"
 	"github.com/mit-pdos/etcd-grove/examples/etcd/dist/kvremote"
+	"github.com/mit-pdos/etcd-grove/examples/etcd/dist/leasetiming"
 	"github.com/mit-pdos/etcd-grove/examples/lib/authwork"
 	"github.com/mit-pdos/etcd-grove/examples/lib/etcdstart"
 	"github.com/mit-pdos/etcd-grove/examples/lib/remote"
@@ -235,6 +236,8 @@ func NodeMain(w deployment.Workload, c int, addr string, eps []string) {
 	case deployment.Auth:
 		newClient := func(int) any { return eps }
 		remote.ServeClient(c, addr, newClient, principalOp, principalCodec(), principalAttempt)
+	case deployment.LeaseTiming:
+		leasetiming.Node(c, w.Clients, addr, eps, w.MaxTTL)
 	}
 }
 

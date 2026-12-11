@@ -30,13 +30,14 @@ const (
 	LeaseCatchup             // leasecatchup's grant, fillers and listing (no cut: the network's)
 	LeaseExpiry              // leaseexpiryN's shortest leases, polled until gone, listed once more
 	Durable                  // restartN's check over gRPC: acknowledged Puts present, at version 1
+	LeaseTiming              // leasetiming's lease-based cache: cache and writer machines, porcupine
 )
 
 // kindNames are the kinds' names, in the kinds' order (a function, not a package variable: the
 // package has no state to initialize).
 func kindNames() []string {
 	return []string{"kv", "watch", "cache", "compact", "putget", "auth", "authLease",
-		"leaseRead", "leaseCatchup", "leaseExpiry", "durable"}
+		"leaseRead", "leaseCatchup", "leaseExpiry", "durable", "leaseTiming"}
 }
 
 // String is the kind's name (the Lean constructor's).
@@ -51,12 +52,22 @@ func (k Kind) String() string {
 // ignores Clients and Ops).
 type Workload struct {
 	Kind    Kind
-	Clients int // KV: concurrent clients; Watch, Cache: writers; Durable: Puts (at most MaxDurable)
-	Ops     int // KV: operations per client; Watch, Cache: Puts per writer
+	Clients int   // KV: concurrent clients; Watch, Cache: writers; Durable: Puts (at most MaxDurable); LeaseTiming: cache machines
+	Ops     int   // KV: operations per client; Watch, Cache: Puts per writer; LeaseTiming: operations per machine
+	MaxTTL  int64 // LeaseTiming: the largest TTL a grant draws, and the longest idle wait in seconds (the workload clamps it to [1, etcd's MaxLeaseTTL])
+	Writers int   // LeaseTiming: writer machines (after the Clients cache machines)
 }
 
 // MaxDurable bounds the durable workload's Puts (restartN's keys: one byte after the prefix).
 const MaxDurable = 256
+
+// MaxTTLBound bounds the leaseTiming workload's MaxTTL (seconds): its lease promises are minted only
+// for expiries that carry a monotonic reading, and an expiry more than about 131 years ahead has
+// none (Go's time.Time drops its monotonic reading when Add overflows the wall encoding's 33 bits
+// of seconds, about 2^33 s from 1885). 10^9 s (about 32 years) stays inside that window. It may
+// exceed etcd's lease.MaxLeaseTTL (946080000 s, 30 years, since lease-fix12, etcd-grove#90): the
+// workload clamps a larger MaxTTL to the server's constant (leasetiming's clampTTL).
+const MaxTTLBound = 1_000_000_000
 
 // AuthPrincipals is the auth workload's client machines: one per principal, len(authwork.Principals())
 // (examples/etcd/auth; checked by examples/etcd/dist's TestNodeCount).
@@ -68,6 +79,8 @@ func NodeCount(w Workload) int {
 	switch w.Kind {
 	case KV, Watch, Cache:
 		return w.Clients
+	case LeaseTiming:
+		return w.Clients + w.Writers
 	case Auth:
 		return AuthPrincipals
 	}
@@ -181,7 +194,7 @@ func alone(k Kind) bool { return k == Auth || k == AuthLease }
 // Workload.needsAuth).
 func NeedsAuth(k Kind) bool { return alone(k) }
 func grantsLeases(k Kind) bool {
-	return k == AuthLease || k == LeaseCatchup || k == LeaseExpiry
+	return k == AuthLease || k == LeaseCatchup || k == LeaseExpiry || k == LeaseTiming
 }
 func needsNoExpiry(k Kind) bool { return k == AuthLease || k == LeaseCatchup }
 
@@ -227,6 +240,10 @@ func boundsOk(w Workload) bool {
 	switch w.Kind {
 	case KV:
 		return 0 <= c && c < 1<<31 && 0 <= o && (c == 0 || o <= (1<<60-1)/c)
+	case LeaseTiming:
+		n := c + w.Writers
+		return 0 <= c && c < 1<<30 && 0 <= w.Writers && w.Writers < 1<<30 && 0 <= o &&
+			(n == 0 || o <= (1<<60-1)/n) && w.MaxTTL <= MaxTTLBound
 	case Watch, Cache:
 		return 0 <= c && c < 1<<31 && 0 <= o && (c == 0 || o <= (1<<62-1)/c)
 	case Durable:

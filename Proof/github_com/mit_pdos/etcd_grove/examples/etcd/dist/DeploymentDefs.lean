@@ -97,12 +97,17 @@ inductive Workload where
   /-- restartN's durability check over `puts ≤ 256` Puts: acknowledged keys present at version
   1, other keys only from attempted Puts (no revision check) -/
   | durable (puts : Nat)
+  /-- leasetiming's lease-based cache (etcd-grove#90): `caches` cache machines and `writers` writer
+  machines of `ops` operations each, TTLs and idle waits from `[1, maxTTL]` (Go clamps `maxTTL` to
+  `[1, MaxLeaseTTL]`) -/
+  | leaseTiming (caches writers ops : Nat) (maxTTL : Int)
   deriving DecidableEq
 
 /-- The workload's kind (its constructor), for "at most one of each kind". -/
 def Workload.kind : Workload → Nat
   | .kv .. => 0 | .watch .. => 1 | .cache .. => 2 | .compact => 3 | .putget => 4 | .auth => 5
   | .authLease => 6 | .leaseRead => 7 | .leaseCatchup => 8 | .leaseExpiry => 9 | .durable _ => 10
+  | .leaseTiming .. => 11
 
 /-- **A workload that writes keys** (each under its own prefix, `client.go`: no two workloads
 write one key). The lease workloads only grant and revoke leases with no keys attached, which
@@ -130,7 +135,7 @@ def Workload.needsAuth : Workload → Bool
 
 /-- A workload that grants leases (whose ids must be apart in 15 bits across the members). -/
 def Workload.grantsLeases : Workload → Bool
-  | .authLease | .leaseCatchup | .leaseExpiry => true
+  | .authLease | .leaseCatchup | .leaseExpiry | .leaseTiming .. => true
   | _ => false
 
 /-- A workload whose proof needs that no lease expires (`lease.leasesNoExpiry`). -/
@@ -138,19 +143,25 @@ def Workload.needsNoExpiry : Workload → Bool
   | .authLease | .leaseCatchup => true
   | _ => false
 
-/-- The workload's own bounds (today's drivers' premises). -/
+/-- The workload's own bounds (today's drivers' premises). leaseTiming's `maxTTL` is at most 10⁹
+seconds (Go's `deployment.MaxTTLBound`): the workload's lease promises are minted only for expiries
+that carry a monotonic reading, and an expiry more than about 131 years ahead has none (Go's
+`time.Time` drops its monotonic reading when `Add` overflows the wall encoding's 33 bits of seconds,
+about 2^33 s from 1885). -/
 def Workload.BoundsOk : Workload → Prop
   | .kv c o => c < 2 ^ 31 ∧ c * o < 2 ^ 60
   | .watch w o => w < 2 ^ 31 ∧ w * o < 2 ^ 62
   | .cache w o => w < 2 ^ 31 ∧ w * o < 2 ^ 62
   | .durable n => n ≤ 256
+  | .leaseTiming c w o m => c < 2 ^ 30 ∧ w < 2 ^ 30 ∧ (c + w) * o < 2 ^ 60 ∧ m ≤ 10 ^ 9
   | _ => True
 
 /-- **The workload's client machines** (D8; Go's `client.NodeCount`): kv's clients, watch's and cache's
-writers, auth's four principals (`auth.Principals()`), each on a machine of its own, called by the
+writers, auth's four principals (`auth.Principals()`), leaseTiming's caches then writers, each on a machine of its own, called by the
 workload's orchestrator machine; the other workloads run on their orchestrator alone. -/
 def Workload.nodeCount : Workload → Nat
-  | .kv c _ => c | .watch w _ => w | .cache w _ => w | .auth => 4 | _ => 0
+  | .kv c _ => c | .watch w _ => w | .cache w _ => w | .auth => 4 | .leaseTiming c w _ _ => c + w
+  | _ => 0
 
 instance (w : Workload) : Decidable w.BoundsOk := by
   cases w <;> unfold Workload.BoundsOk <;> infer_instance
@@ -293,6 +304,8 @@ def Workload.Encodes : Workload → etcd_dist.Workload → Prop
   | .leaseCatchup, w => w.kind = W64 8
   | .leaseExpiry, w => w.kind = W64 9
   | .durable n, w => w.kind = W64 10 ∧ sint.Z w.clients = n
+  | .leaseTiming c n o t, w => w.kind = W64 11 ∧ sint.Z w.clients = c ∧ sint.Z w.writers = n ∧
+      sint.Z w.ops = o ∧ sint.Z w.maxTTL = t
 
 /-- **A typed deployment's Go value**: the same members, token and client machines' addresses, the
 server configuration and every workload encoded. -/

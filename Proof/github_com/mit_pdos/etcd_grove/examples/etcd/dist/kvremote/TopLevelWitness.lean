@@ -43,7 +43,7 @@ def kvDeployment : Deployment :=
   { members := [witnessMember]
     token := witnessToken
     cfg := ⟨go!"", W64 0, W64 10000, W64 5000, false⟩
-    workloads := [⟨W64 0, W64 1, W64 1⟩]
+    workloads := [⟨W64 0, W64 1, W64 1, W64 0, W64 0⟩]
     nodes := [[kvNodeA]] }
 
 /-- **M1's scope holds** at the witness deployment. -/
