@@ -811,6 +811,44 @@ theorem dataBkUS_wp [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
 
 end call
 
+/-! ## The facade (row D3) -/
+
+section fam
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
+variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
+
+/-- **`dataU.bootstrapBackend.spec` at the realization `FDU`** (row D3; `bootstrap.go:101`, `bootstrapBackend(cfg,
+false)`, `:322-345`): `dataBkUS_wp` at the generation's context, the client's fact the skeleton's
+(`bkPreImageU` of every backend of the state, D3-13/D3-15). Premises: the data directory is the configuration's, the
+write-back budget and `dbOpensOk` (`bootstrapBackend.spec`'s), the low-level `bootstrapBackend.spec` and
+`existHalf` law, the thread and receipt bounds (`OpenBackend`'s), and, until the spine arm's open is proved (D3-17),
+`dataBkFS.law`. -/
+theorem dataU.bootstrapBackend_holds [go.BasicIntoValInj]
+    (c : DataNU) (imgF : GooseLocalGS GF → w64 → backend.Data → IProp GF) (p : BackendPU GF) (lim : w64)
+    (L : GooseLocalGS GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdd : c.dd = cfg.DataDir')
+    (hwb : p.N + 7 + bootWB ≤ backend.wbInit) (hdbo : storage.dbOpensOk)
+    (hT : letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩; ThreadBoundLe GF (2 ^ 29))
+    (hR : letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩; ReceiptBoundLe GF (2 ^ 60))
+    (hspec : letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
+      EtcdGrove.bootstrapBackend.spec (GF := GF))
+    (hEx : letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
+      EtcdGrove.bootstrapBackend.existHalf.law (GF := GF))
+    (hFS : letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩; haveI := hT; haveI := hR;
+      dataBkFS.law c (imgF L) p cfg (fun d => ∀ D0, (d.db = some D0 ∨ d.pend = some D0) → bkPreImageU D0)) :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
+    dataU.bootstrapBackend.spec (FDU c imgF p lim L) cfg := by
+  letI hG : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
+  haveI := hT
+  haveI := hR
+  intro γd ss Q Lk Ir
+  simp only [FDU]
+  exact dataBkUS_wp hspec hEx c (imgF L) p cfg hdd hwb hdbo _ (fun d h D0 hD => h D0 hD) hFS γd ss Q Lk Ir
+
+end fam
+
 end Skel
 end etcd_dist
 end EtcdGrove
