@@ -368,7 +368,135 @@ theorem bootstrapWALFromSnapshot.wp_filesLentA (hC : bootRestartG.callees (GF :=
   iframe Hbw Hbp Hsnap Hsn HRT Hrt HR Hfr Hmp Hst' Hesl' Hents' HPA HKrB HCIr
   ipureintro; exact hpure
 
+open Robust in
+/-- (4(b) A6, sweep19 Table 5) **The restart's open-WAL post at catch-up's continuation point** (`PostH` of
+`bootstrap.wp_restartKeptCore` in the store's ahead instance): the caller's state at the new history `Hs'`, and either
+case (A)'s handle (`walRestartPostRA` at `Hs'`, with the slot's quarter of `γhw2` to settle it), or case (B)'s reopened
+handle, already settled (`walRestartPostH2` at the closed phase of `Hs'`). -/
+def catchUpPostH (a : WalA GF) (X : WalAbs → IProp GF) (γw γk γhw γhw2 γnm γds : GName) (tok : IProp GF) (o : WalRPh)
+    (md : WalMeta) (Qa : WalHist → IProp GF) (σ' : StorContents) (Hs' : WalHist) (h : WalH GF) : IProp GF :=
+  iprop(Qa Hs' ∗
+    ((Robust.walRestartPostRA a X γw γk γhw γhw2 γnm γds tok o Hs' md h ∗ walHdlQ γhw2) ∨
+     (∃ (c2 : StorContents) (H2 : List StorContents), ⌜c2 :: H2 = walReadsOf Hs' ∧ walRead Hs' = some σ'⌝ ∗
+       walRestartPostH2 X γw γhw γhw2 tok (o.closedAt md Hs' c2 H2) md h)))
+
+open Robust in
+/-- (4(b) A4, G7) **What catch-up's `PostWA` says when the continuation point moved** (read without consuming it):
+the ahead arm's raft term `rt`, nonzero and certified at `i`, its conf state of `D` and `catchUpRes`. -/
+theorem catchUpPostWA_facts (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF)
+    (X : WalAbs → IProp GF) (γw γk γhw γhw2 γnm γds : GName) (tok : IProp GF) (o : WalRPh) (σ : StorContents)
+    (md : WalMeta) (cl : Cluster) (i t : w64) (D : backend.Data) (Qa : WalHist → IProp GF) (w : Loc)
+    (σ' : StorContents) (Hs' : WalHist) (hne : σ' ≠ σ) :
+    Robust.catchUpPostWA cfg a X γw γk γhw γhw2 γnm γds tok o σ md cl i t D Qa w σ' Hs' ⊢
+      (∃ (rt : w64) (cs : ConfStateM) (al : Bool),
+        ⌜rt ≠ W64 0 ∧ v3ConfStateIs D cs ∧ (σ', Hs') = catchUpRes σ o.Hs i t rt cs al⌝ ∗ □ srvRtCert cl i rt) ∗
+      Robust.catchUpPostWA cfg a X γw γk γhw γhw2 γnm γds tok o σ md cl i t D Qa w σ' Hs' := by
+  iintro HP
+  iunfold Robust.catchUpPostWA at HP
+  icases HP with (⟨%he, -⟩ | ⟨%rt, %cs, %al, %hp, #Hc, HQ, Har⟩)
+  · exact absurd he.1 hne
+  isplitr
+  · iexists rt, cs, al; iframe Hc; ipureintro; exact hp
+  iunfold Robust.catchUpPostWA
+  iright
+  iexists rt, cs, al
+  iframe Hc HQ Har
+  ipureintro; exact hp
+
+open Robust in
+/-- (4(b) A4, G7) **Catch-up's `PostWA` as the restart's open-WAL post** (`hPostWA`, at `catchUpPostH`), when the
+continuation point moved: case (A)'s handle as it is, case (B)'s reopen settled (`walOpenPost2`'s read is `σ'`'s,
+and the reopen's history needs no drop, `catchUpRes_restartHist`). -/
+theorem catchUpPostWA_post (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (a : WalA GF)
+    (X : WalAbs → IProp GF) (γw γk γhw γhw2 γnm γds : GName) (tok : IProp GF) (o : WalRPh) (σ : StorContents)
+    (md : WalMeta) (cl : Cluster) (i t : w64) (D : backend.Data) (Qa : WalHist → IProp GF) (w : Loc)
+    (σ' : StorContents) (Hs' : WalHist) (hne : σ' ≠ σ) (hσ : walRead o.Hs = some σ) (hc : σ.commit < uint.nat i)
+    (hrd : walRead Hs' = some σ') :
+    Robust.catchUpPostWA cfg a X γw γk γhw γhw2 γnm γds tok o σ md cl i t D Qa w σ' Hs' ⊢
+      bootWalPostG cfg a o.ic.1 o.ic.2 σ' Hs' (catchUpPostH a X γw γk γhw γhw2 γnm γds tok o md Qa σ' Hs') w := by
+  iintro HP
+  iunfold Robust.catchUpPostWA at HP
+  icases HP with (⟨%he, -⟩ | ⟨%rt, %cs, %al, %hp, -, HQ, Har⟩)
+  · exact absurd he.1 hne
+  obtain ⟨-, -, hres⟩ := hp
+  have hnd : walRestartHist Hs' = Hs' := by
+    have h := catchUpRes_restartHist (t := t) (rt := rt) (cs := cs) (al := al) hσ hc
+    rw [← hres] at h; exact h
+  unfold bootWalPostG catchUpPostH
+  iunfold walOpenPost2 at Har
+  icases Har with (⟨⟨%h, %ha, Hok, HRA⟩, Hq2⟩ | ⟨%c2, %H2, %hc2, %h, %σ0, Hsh, %hh, Hst, Hg, HH, Hk, Hok⟩)
+  · iexists h
+    iframe Hok
+    isplitr
+    · ipureintro; exact ha
+    iframe HQ
+    ileft; iframe HRA Hq2
+  · obtain ⟨ha, hinc, hmd, hmd', hσ0⟩ := hh
+    have he : σ0 = σ' := Option.some.inj (hσ0.symm.trans hrd)
+    subst he
+    iexists h
+    iframe Hok
+    isplitr
+    · ipureintro; exact ha
+    iframe HQ
+    iright
+    iexists c2, H2
+    isplitr
+    · ipureintro; exact ⟨hc2, hrd⟩
+    unfold walRestartPostH2
+    have hdw : (o.closedAt md Hs' c2 H2).drop.w = (o.closedAt md Hs' c2 H2).w :=
+      walAbsDrop_of_restartHist hnd (o.closedAt md Hs' c2 H2).w
+    rw [hdw]
+    iframe Hst Hg HH Hk
+    isplitl [Hsh]
+    · iright; iexact Hsh
+    ipureintro; exact ⟨hinc, hmd, hmd'⟩
+
 end spec
+
+section ahead
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+
+/-- (4(b) A4, G7) **Catch-up's final hard state's term certifies the backend's index**: `catchUpHS`'s term is the
+ahead raft term `rt` (certified, `□ srvRtCert cl i rt`), the backend's entry term `t` (then `t = rt`: a committed
+entry's term is at most a certified raft term, `srvCIPair_rtCert_termLe`), or the files' term `σ.hs.Term' ≥ rt` (the
+certificate moves up with the files' own, `srvRtCert_mono_term`; `0 < σ.commit` rules out its zero case). -/
+theorem catchUp_termCert (cl : Cluster) (σ : StorContents) (i t rt : w64) (hc : 0 < σ.commit)
+    (hrt : rt ≠ W64 0) :
+    isCluster (GF := GF) cl srvClusterN ∗ srvCIPair cl i t ∗ □ srvRtCert cl i rt ∗
+      (⌜σ.hs.Commit' = W64 0⌝ ∨ □ srvRtCert cl σ.hs.Commit' σ.hs.Term') ⊢
+      |={⊤}=> □ srvRtCert cl i (catchUpHS σ.hs i t rt).Term' := by
+  iintro ⟨#Hcl, #Hp, #Hc, #HrtC⟩
+  ihave #Hσ : (□ (⌜uint.nat rt ≤ uint.nat σ.hs.Term'⌝ -∗ srvRtCert (GF := GF) cl i σ.hs.Term')) $$ []
+  · iintro !> %hle
+    icases HrtC with (%h0 | #HrtC)
+    · exfalso
+      have h0' : σ.commit = 0 := by unfold StorContents.commit; rw [h0]; rfl
+      omega
+    iunfold srvRtCert at HrtC
+    icases HrtC with ⟨%c', #Hct, -⟩
+    iapply srvRtCert_mono_term cl i rt σ.hs.Term' c' (by word) $$ Hc Hct
+  by_cases h1 : uint.nat t < uint.nat rt
+  · by_cases h2 : uint.nat σ.hs.Term' < uint.nat rt
+    · rw [show (catchUpHS σ.hs i t rt).Term' = rt by unfold catchUpHS; simp [h1, h2]]
+      imodintro; iexact Hc
+    · rw [show (catchUpHS σ.hs i t rt).Term' = σ.hs.Term' by unfold catchUpHS; simp [h1, h2]]
+      imodintro; iintro !>; iapply Hσ; ipureintro; omega
+  · by_cases h2 : uint.nat σ.hs.Term' < uint.nat t
+    · rw [show (catchUpHS σ.hs i t rt).Term' = t by unfold catchUpHS; simp [h1, h2]]
+      imod srvCIPair_rtCert_termLe cl i t rt ⊤ CoPset.subseteq_top hrt $$ [] with %hle
+      · iframe Hcl Hp Hc
+      have ht : t = rt := by word
+      subst ht
+      imodintro; iexact Hc
+    · rw [show (catchUpHS σ.hs i t rt).Term' = σ.hs.Term' by unfold catchUpHS; simp [h1, h2]]
+      imodintro; iintro !>; iapply Hσ; ipureintro; omega
+
+end ahead
 
 end EtcdGrove
 end Perennial
