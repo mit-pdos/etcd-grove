@@ -161,7 +161,7 @@ theorem dataSnapInvCU_pinCU (c : DataNU) (img : w64 → backend.Data → IProp G
   unfold dataSnapInvCU dataPinCU
   rcases DataSub.snapMade ms with _ | _ <;> simp only [Bool.false_eq_true, ↓reduceIte]
   · iintro -; ipureintro; trivial
-  · iintro ⟨-, H⟩; iexact H
+  · iintro ⟨-, %γk, #Hp, -⟩; iexists γk; iexact Hp
 
 theorem dataPinCU_noSnap (g : DataGU) (ms : DataSub) (h : DataSub.snapMade ms = false) : ⊢ dataPinCU (GF := GF) g ms := by
   unfold dataPinCU; rw [h]; simp only [Bool.false_eq_true, ↓reduceIte]; ipureintro; trivial

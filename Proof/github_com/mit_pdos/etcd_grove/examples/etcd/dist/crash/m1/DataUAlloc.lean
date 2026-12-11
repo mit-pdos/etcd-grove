@@ -456,7 +456,11 @@ theorem dataAllocU_core (c : DataNU) (img : w64 → backend.Data → IProp GF) (
         iframe Hlb
         ipureintro; exact settledBelowU_of js hs 0 hss
       isplitl [Hq]; · iexists qc; rw [← hk]; iexact Hq
-      iframe Hk2; ileft; iexact Hspre
+      iframe Hk2
+      isplitl [Hspre]; · ileft; iexact Hspre
+      iexists γk0
+      isplitr; · iunfold dataPin; iexact Hpin
+      iunfold snapHandleU; iexists γl, γh; iexact Hsinv
     isplitr
     · iunfold dataInvU
       iexists g

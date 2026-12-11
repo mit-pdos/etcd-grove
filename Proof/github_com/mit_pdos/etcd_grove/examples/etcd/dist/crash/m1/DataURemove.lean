@@ -223,18 +223,14 @@ theorem dataJsTouchOrRmBelow_rm (x : Ino × DirCl × DataSub × backend.Data) (j
   simp only [Option.some.injEq, Prod.mk.injEq] at hx'
   obtain ⟨rfl, rfl, rfl, rfl⟩ := hx'
   rcases rmOutHoU_ents_new J i h o xe hxe with hold | ⟨y, s, hoy, hy, he⟩
-  · obtain ⟨h1, h2, h3⟩ := hb jm cm J h hx xe hold b hbt hw
-    exact ⟨h1, h2, Nat.lt_of_lt_of_le h3 hn⟩
-  · rw [he] at hw
-    have hbd := rmFileEnt_writes J i s b hw
-    subst hbd
-    exact ⟨rfl, ⟨i, by rw [he]; rfl⟩, by rw [hy]; exact ho y s hoy⟩
+  · exact Nat.lt_of_lt_of_le (hb jm cm J h hx xe hold b hbt hw) hn
+  · rw [hy]; exact ho y s hoy
 
 /-- The writes of `db` in a row's claim are below the bound (`dataJsTouchOrRmBelow`'s, for `dbGone_of_coh`). -/
 theorem dataJsTouchOrRmBelow_db (x : Ino × DirCl × DataSub × backend.Data) (jm : Ino) (cm : DirCl) (J : Ino)
     (h : NamesH) (N : Nat) (hx : x.2.2.1 = some (jm, cm, some (J, h))) (hb : dataJsTouchOrRmBelow x N) :
     ∀ xe ∈ h.ents, xe.2.1.op.Writes J go!"db" → xe.1 < N :=
-  fun xe hxe hw => (hb jm cm J h hx xe hxe go!"db" (by decide) hw).2.2
+  fun xe hxe hw => hb jm cm J h hx xe hxe go!"db" (by decide) hw
 
 
 /-- **The spine arm's claim after the unlink, settled once the unlink is committed**: the pre-unlink history settled
@@ -1394,7 +1390,7 @@ theorem dataRemoveFS_wp [go.BasicIntoValInj] (hspec : EtcdGrove.removeBackendDur
   obtain ⟨hne, hfit⟩ := hfs
   iunfold dataCodeFSU at Hfs
   icases Hfs with ⟨%jd, %J0, %i0, Hv, Hpd, ⟨%jm, %js, %hd, %hm, %hs, #Hsp, Hcd, Htd, Hcm, Htm, Hcl, Hx, %nc, #Hnc0,
-    %hset⟩, ⟨%q, Hq⟩, Hk, Hpre⟩
+    %hset⟩, ⟨%q, Hq⟩, Hk, Hpre, #Hph⟩
   iunfold osPathS at Hpd
   icases Hpd with ⟨%r, %j0, %cs, %hp, Hspn⟩
   have hRok := hp.1
@@ -1477,7 +1473,8 @@ theorem dataRemoveFS_wp [go.BasicIntoValInj] (hspec : EtcdGrove.removeBackendDur
         ipureintro; exact hset
       isplitl [Hq]; · iexists q; iapply osCallPerm_congr q hck $$ Hq
       isplitl [Hk]; · iexact Hk
-      iexact Hpre
+      isplitl [Hpre]; · iexact Hpre
+      iexact Hph
     · iexact HQ
   · -- `db` names the file `i`: the unlink lent from the store, then the commit at the sync's bound
     ihave Hau1 := dataRmAUFS c img g γd γk0 js hs i J0 i0 hi $$ Hs Hpin Hx Hk Hv
@@ -1529,7 +1526,8 @@ theorem dataRemoveFS_wp [go.BasicIntoValInj] (hspec : EtcdGrove.removeBackendDur
         ipureintro; exact hset'
       isplitl [Hq]; · iexists q; iapply osCallPerm_congr q hck $$ Hq
       isplitl [Hk]; · iexact Hk
-      iexact Hpre
+      isplitl [Hpre]; · iexact Hpre
+      iexact Hph
     · iexact HQ
 
 

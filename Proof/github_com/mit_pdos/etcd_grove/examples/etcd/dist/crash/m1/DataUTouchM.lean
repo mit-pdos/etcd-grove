@@ -596,7 +596,8 @@ theorem dataU.touchMember_first (hT : fileutil.TouchDirAll.spec (GF := GF) (hG :
       dsimp only
       have hnone' := hnone rfl
       ihave #HL := dataMkLendMU c img g γd jd h2 Dd Jv iv $$ Hs
-      have hT1 := hT cfg.Logger' g.R (child c.dd go!"member") (.absent jd c.dd go!"member") (DFrac.own 1) 1
+      imod (Fs.osLogLb_0 (L := hG.goose_localGS)) with #Hlb0
+      have hT1 := hT cfg.Logger' g.R (child c.dd go!"member") (.absent jd c.dd go!"member" 0) (DFrac.own 1) 1
         (.only [go!"member"]) (1 : Qp).half (1 : Qp).half hm (dataLdMU g jd h2 Dd Jv iv) (dataLdJMU g jd h2 Dd Jv iv)
         hlen' (Qp.half_add_half 1) ⟨rfl, nameOk_memberT, rfl, hnone', 1, rfl⟩
       simp only [TouchAt.ino, TouchAt.base] at hT1
@@ -673,7 +674,7 @@ theorem dataU.touchMember_first (hT : fileutil.TouchDirAll.spec (GF := GF) (hG :
           · iexact Hc
           ipureintro; intro h; exact absurd h Hne
       · -- success: `member` made at `J`
-        have hJt : hJ.cur !! go!".touch" = none := by rw [hJp.2.2.2.1]; rfl
+        have hJt : hJ.cur !! go!".touch" = none := by rw [hJp.2.2.2.2.1]; rfl
         ihave HtJ : WalFs.tmpEnt (hJ.cur !! go!".touch") $$ []
         · rw [hJt]; iempintro
         imod dataCodeAtJU c img g γd Jv iv jd h2 Dd J hJ h' $$ Hs Hnc HLdJ HJ HtJ Hm He Hp Hcp Hk [] HtD
