@@ -32946,4 +32946,4 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
 - **Change:** (a) the law gains `£ 1 -∗` first; (b) `srvRmSup := □ (srvKVSyncedAt E ai -∗ £ 1 -∗ Rt -∗ |NC={⊤}=> …)`;
   (c) `rmOpt_of_floor` passes it on; (d) `snapshot.wp_proof` runs the supply before `CreateSnapshot` with `wp_auto_lc 1`
   (spec unchanged).
-- **Decision:** posted (#92 7618352225); awaiting E's ack.
+- **Decision:** posted (#92 7618352225); E OK (#92 7618405276); store side applied by btfs3 (e19a1ae825), 2026-12-11.

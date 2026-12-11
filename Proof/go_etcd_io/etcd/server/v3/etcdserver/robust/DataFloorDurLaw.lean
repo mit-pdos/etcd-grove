@@ -29,7 +29,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 
-/-- (#92 P15 (b), E 7616738695; (C) revised, E 7617223469, γco 7617400540; the credit: PENDING E) **The store's floor
+/-- (#92 P15 (b), E 7616738695; (C) revised, E 7617223469, γco 7617400540; the credit, E 7618405276) **The store's floor
 raised at a durable commit**: a commit of `D` at index ≥ `ai`, synced by the backend `γB` (`bSynced`) at the store's
 current open `o` (`dataCurO`: at `run true` code's half of the generation's current open `γco`, at `live j true o` the
 view's open; the mode's saved output `dataOutw o cl.Out` at `γB`'s `gout`, the tag at the view's inode), raises the
