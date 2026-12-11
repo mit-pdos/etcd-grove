@@ -262,8 +262,10 @@ abbrev dataU.serverRows.law (L : GooseLocalGS GF) : Prop :=
         bootBackendRows cfg bk γA cil d cl (Lk := Lk)
           (Hp := iprop(∃ J : Fs.Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J)) ∗
         backend.newPostKM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
-          (fun γB => batchLockInv γA (metaTMR cl γA.ph γB d.P (Ir γB))) (bootLeft N) d.be (bootGo.withMemBkts D)
-          (some i0) ∗
+          (fun γB => batchLockInv γA (metaTMR cl γA.ph γB d.P (Ir γB) (fun _ => iprop(True)))) (bootLeft N) d.be
+          (bootGo.withMemBkts D) (some i0) ∗
+        -- (claim tie step 4, lean's `bootOkK` `Hck`) the apply thread's half of the backend's claim ghost, at no claim
+        dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) (W64 0) ∗
         dataHalfKA cfg.DataDir' ∗
         (∃ γrm : GName, □ snapDirInvH (config.snapDirOf cfg.DataDir') γsd img (snapRmM γrm) ∗
           monoNatAuthOwn γrm (1 : Qp).half 0) ∗
