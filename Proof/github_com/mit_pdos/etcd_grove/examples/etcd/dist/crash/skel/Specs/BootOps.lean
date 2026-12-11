@@ -173,10 +173,11 @@ mark `walHandedU γw` with the new state. The store's exclusive part goes
 into the handle (`walHandleU γw h`, with `walHanded`); the store keeps `walAbsU ½ (made md [] 0)` and the durable
 blank WAL's representation for the crash (M1: no live representation). At the member's WAL directory
 `cfg.DedicatedWALDir'` (batch 3 item 2: `bootstrapNewWAL` calls `wal.Create(cfg.Logger, cfg.WALDir(), …)`; a store is
-one directory). Error arms (batch 3): before the rename (`wal.go:102-226`) the store's handle comes back with the update
-not run; after the rename, before `pdir.Close` (`:227-283`), the handle is gone and the update is still pending (a
-crash may or may not keep the WAL, which `none` and `made` both admit, F1/F5). `wal.Create.spec` gives no
-`fmtErrorOk`, so the arms carry none. -/
+one directory). No error arm (lead, 2026-12-11, superseding batch 3 item 1 for `Create` only):
+`bootstrapNewWAL` panics on `Create`'s error (`bootstrap.go:722-724`, `cfg.Logger.Panic`), so a robust boot needs
+`Create` not to fail; it does not under the store's own no-error premise (`FsNoErr`, as the data store's) and the
+walk's `Exist(dir) = false`. The WAL package's `wal.Create.spec` must give its error arms a witness for that
+(re-proof, DECISIONS.md "Create: error-free (a)"). -/
 abbrev walU.Create.spec (W : WalUI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
   ∀ (lg : Loc) (mp : GoSlice) (id cid : w64) (γw : GName) (Q : WalAbs → Unit → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
@@ -187,15 +188,7 @@ abbrev walU.Create.spec (W : WalUI GF) (cfg : go_etcd_io.etcd.server.v3.config.S
     (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Create)) (Val #lg))
       (Val #cfg.DedicatedWALDir')) (Val #mp))
   {{ (h : Loc) (err : GoInterface), RET (PairV #h #err);
-      (⌜err = GoInterface.nil⌝ ∗ W.walHandleU γw h ∗ ∃ w, Q w ()) ∨
-      (⌜err ≠ GoInterface.nil⌝ ∗ W.isWalStoreU γw ∗
-        Fs.osAUncX (L := hG.goose_localGS) (fun w => walAbsU (GF := GF) γw (1 : Qp).half w)
-          (fun _ _ => iprop(walAbsU (GF := GF) γw (1 : Qp).half (.made (walMetaEnc id cid) [] 0) ∗ W.walHandedU γw))
-          Q W.M) ∨
-      (⌜err ≠ GoInterface.nil⌝ ∗
-        Fs.osAUncX (L := hG.goose_localGS) (fun w => walAbsU (GF := GF) γw (1 : Qp).half w)
-          (fun _ _ => iprop(walAbsU (GF := GF) γw (1 : Qp).half (.made (walMetaEnc id cid) [] 0) ∗ W.walHandedU γw))
-          Q W.M) }}
+      ⌜err = GoInterface.nil⌝ ∗ W.walHandleU γw h ∗ ∃ w, Q w () }}
 
 /-- **`removeBackendDurably(cfg)`** (I-F, I-B; `bootstrap.go:302-320`): the client's update `d ↦ d.removed`,
 committed at the directory's fsync (`:314`); before it the abstract state is unchanged (the unlink alone may not
