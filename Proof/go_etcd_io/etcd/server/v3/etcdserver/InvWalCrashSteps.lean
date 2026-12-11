@@ -1059,6 +1059,70 @@ theorem walSaveH_law_holds : walSaveH.law (GF := GF) :=
 theorem walSaveSnapH_law_holds : walSaveSnapH.law (GF := GF) :=
   fun st h ss si hst sized q sn mp dq m al Q => walSaveSnapHist_spec st h ss si hst q sn mp dq m al Q sized
 
+/-- (C11) **The handover at `Start`** (`rnDurK_handover.law`): at the fresh flag the history is empty; an unhanded
+slot takes the WAL's abstract state (moved to the body's synced bound) and its mark is discarded at `γw`, `md`; a
+handed one gives the state back. -/
+theorem rnDurK_handover_law_holds : rnDurK_handover.law (GF := GF) := by
+  intro γn id νk h vk γw md E hE
+  iintro #Hinv Hvw Hg
+  iunfold rnWalViewKF at Hvw
+  icases Hvw with ⟨Hv, Hok⟩
+  iunfold rnDurInvK at Hinv
+  icases Hinv with ⟨-, #Hinv⟩
+  imod inv_acc (E := E) hE $$ Hinv with ⟨Hi, Hclose⟩
+  icases Hi with (Hb | ⟨>Hs', >Ha', >Hok', >Htn'⟩)
+  rotate_left
+  · iexfalso; iapply token_exclusive $$ Hok Hok'
+  iunfold rnDurBodyK at Hb
+  imod (later_exists_except0 (PROP := IProp GF)) $$ Hb with ⟨%vk0, Hb⟩
+  imod (later_exists_except0 (PROP := IProp GF)) $$ Hb with ⟨%σ, Hb⟩
+  imod (later_exists_except0 (PROP := IProp GF)) $$ Hb with ⟨%Hs, Hb⟩
+  imod (later_exists_except0 (PROP := IProp GF)) $$ Hb with ⟨%n, Hb⟩
+  imod (later_exists_except0 (PROP := IProp GF)) $$ Hb with ⟨%fv, Hb⟩
+  icases Hb with ⟨>Hv0, >Hcm, >Htn, >Hr, >%Hhh, #Hsc, #Hsy, #Hhc, #Hlb, #Hbr, >%Hp, Hraft, >Hslot⟩
+  icombine Hv Hv0 gives %Hag
+  have Hff : true = fv := (Prod.mk.inj Hag.2).2
+  subst Hff
+  obtain ⟨hnil, -⟩ := Hhh rfl
+  subst hnil
+  iunfold walSlotK at Hslot
+  icases Hslot with (Hu | ⟨%hne, -⟩ | ⟨%γw', %md', #Hh, Hg', #Hrc⟩)
+  · -- unhanded: the state goes into the slot, the mark discarded at `γw`, `md`
+    imod (dghostVar_update (some (γw, md)) νk.γu _) $$ Hu with Hu
+    imod (dghostVar_persist νk.γu 1 _) $$ Hu with #Hu
+    imod (ghostVar_update (Robust.walAbsOfHist md [] n) γw _) $$ Hg with Hg
+    imod Hclose $$ [Hv0 Hcm Htn Hr Hraft Hg] with -
+    · inext; ileft; iunfold rnDurBodyK
+      iexists vk0, σ, [], n, true
+      iframe Hv0 Hcm Htn Hr Hsc Hsy Hhc Hlb Hbr Hraft
+      isplitr
+      · ipureintro; exact fun _ => ⟨rfl, (Hhh rfl).2⟩
+      isplitr
+      · ipureintro; exact Hp
+      iunfold walSlotK; iright; iright; iexists γw, md
+      iunfold walHandedK; iframe Hu Hg
+      iapply walReadsCommitted_nil
+    imodintro
+    iunfold rnWalViewKF
+    iframe Hv Hok
+    ileft; iunfold walHandedK; iexact Hu
+  · exact absurd rfl hne
+  · -- handed already: the state given back
+    imod Hclose $$ [Hv0 Hcm Htn Hr Hraft Hg'] with -
+    · inext; ileft; iunfold rnDurBodyK
+      iexists vk0, σ, [], n, true
+      iframe Hv0 Hcm Htn Hr Hsc Hsy Hhc Hlb Hbr Hraft
+      isplitr
+      · ipureintro; exact fun _ => ⟨rfl, (Hhh rfl).2⟩
+      isplitr
+      · ipureintro; exact Hp
+      iunfold walSlotK; iright; iright; iexists γw', md'
+      iframe Hh Hg' Hrc
+    imodintro
+    iunfold rnWalViewKF
+    iframe Hv Hok
+    iright; iexists γw', md'; iframe Hh Hg
+
 end defs
 
 end EtcdGrove
