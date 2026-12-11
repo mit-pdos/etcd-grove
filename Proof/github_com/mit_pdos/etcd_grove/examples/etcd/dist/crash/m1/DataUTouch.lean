@@ -326,7 +326,7 @@ theorem dataFirstAccDU2 (c : DataNU) (img : w64 → backend.Data → IProp GF) (
   · simp only [dataBodyU]; iexfalso; iexact Hb
   -- first
   simp only [dataBodyU]
-  icases Hb with (⟨%blank, %jd, %cd, %ms, %n, %Dd, %a, %w, %htie, Hdirs, Hdbf, Hsnaps, Hauth⟩ | HL)
+  icases Hb with (⟨%blank, %jd, %cd, %ms, %n, %Dd, %a, %w, %htie, Hdirs, Hdbf, Hsnaps, Hauth, Hwin⟩ | HL)
   rotate_left
   · iexfalso; iapply dataFirstLeftU_view c img g d Jv iv
     iframe HL Hvw
@@ -388,7 +388,9 @@ theorem dataFirstAccDU2 (c : DataNU) (img : w64 → backend.Data → IProp GF) (
   · iapply (dataDbFirstFU_falseE (c.toN g.R) g.toG blank jd cd' ms' n' Dd).2; iexact Hdbf
   isplitl [Hsnaps]
   · iapply (dataSnapsWU_false (c.toN g.R) g.toG _).2; iexact Hsnaps
+  isplitl [Hauth]
   · iapply (dataSnapAuthWU_false c img ms').2; iexact Hauth
+  iexact Hwin
 
 /-- **The store at `first`, opened at a step, with code's row** (`dataFirstAccDU2` closed at new claims of the data
 directory `cd'` only): the body's row is code's `x`, with its crash facts, the body's half of the data directory's
