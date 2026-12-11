@@ -268,12 +268,10 @@ theorem btfFdX_intro (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d :
       btfFdX c cl g γt d := by
   unfold btfFdX; exact .rfl
 
-/-- **The first open's token and saved predicates** (`dataCodeFxE`'s first three), which the touches pass on to the
+/-- **The first open's token** (`dataCodeFxE`'s; #92 D28 (2): the saved predicates are the open's inputs), which the touches pass on to the
 open (`hOpen`). -/
 def dataOpenTok (cl : DataCl GF) (g : DataG) : IProp GF :=
-  iprop(token g.γfo ∗
-    savedPredOwn g.γfic DFrac.discard (fun p : backend.Data × backend.Data => dataICw g.o cl.IC p.1 p.2) ∗
-    savedPredOwn g.γfout DFrac.discard (dataOutw g.o cl.Out))
+  iprop(token g.γfo)
 
 theorem dataMTouch_sub (x : Fs.Ino × DirCl × DataSub × backend.Data) : dataMTouch x = dataSubTouch x.2.2.1 := by
   obtain ⟨_, _, ms, _⟩ := x
@@ -299,7 +297,7 @@ theorem btfTouchD_holds (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
   dsimp only at hjd
   subst jx
   iunfold dataCodeFxE at HE
-  icases HE with ⟨#Hos, #Hab, Hfo, #Hfic, #Hfout, HtD, HtM⟩
+  icases HE with ⟨#Hos, #Hab, Hfo, HtD, HtM⟩
   iunfold dataRowC at Hrc
   icases Hrc with ⟨Hcd, Hms⟩
   iapply wp_ncfupd _ _ rfl
@@ -375,7 +373,7 @@ theorem btfTouchD_holds (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
     iunfold dataCodeFxE
     dsimp only
     rw [hv']
-    iframe Hos Hab Hfo Hfic Hfout Htd' HtM
+    iframe Hos Hab Hfo Htd' HtM
 
 /-- **hTM** (`bootFirstG.touchM.law`) on `btfFdX`: `dataTouchM_holds`, the data directory's leftover dropped, the first
 open's token and saved predicates passed on beside the snapshot's input. -/
@@ -389,7 +387,7 @@ theorem btfTouchM_holds (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
   iunfold btfFdX at HF
   icases HF with ⟨#Hs, %x, Hc, HE⟩
   iunfold dataCodeFxE at HE
-  icases HE with ⟨#Hos, #Hab, Hfo, #Hfic, #Hfout, -, HtM⟩
+  icases HE with ⟨#Hos, #Hab, Hfo, -, HtM⟩
   have hFa : iprop(Fa ∗ Fs.osInv ∗ Fs.osAboveInv) ⊢ iprop(Fa ∗ Fs.osInv ∗ Fs.osAboveInv) ∗ Fs.osInv ∗ Fs.osAboveInv := by
     iintro ⟨HFa, #Ho, #Hb⟩
     iframe HFa Ho Hb
@@ -407,7 +405,7 @@ theorem btfTouchM_holds (hT : fileutil.TouchDirAll.spec (GF := GF) (hG := hG))
     isplitr
     · ipureintro; exact Heq
     iunfold dataOpenTok
-    iframe Hfo Hfic Hfout
+    iframe Hfo
 
 /-- `touchD.law` along an equivalence of its resource. -/
 theorem bootFirstG.touchD.iff (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (F0 F1 : IProp GF)

@@ -257,8 +257,8 @@ theorem btfDataC_hPre (P : BtFDataP GF) :
 
 /-- **`hmd`** at `btfDataC`. -/
 theorem btfDataC_hmd (P : BtFDataP GF) :
-    ∀ cfg dc cl g γt (i : Fs.Ino), (((btfDataC P).mf cfg dc cl g γt).at i).tagOf = some i :=
-  fun cfg dc cl g γt i => btfMf_tagOf cfg dc cl g γt i
+    ∀ cfg dc cl g γt fo (i : Fs.Ino), (((btfDataC P).mf cfg dc cl g γt fo).at i).tagOf = some i :=
+  fun cfg dc cl g γt fo i => btfMf_tagOf cfg dc cl g γt fo i
 
 /-- **`hNoWal`** at `btfDataC`, over code's rows with no removal (`btfKeepR.law P.R0 P.R`). -/
 theorem btfDataC_noWal [go_etcd_io.etcd.server.v3.storage.wal.Assumptions] (P : BtFDataP GF)
@@ -288,27 +288,29 @@ theorem btfDataC_noWal [go_etcd_io.etcd.server.v3.storage.wal.Assumptions] (P : 
 
 /-- **`hOpen`** at `btfDataC`: bopen's `btfOpenR` at the open's rows (`hR`), with `btfOpenE`'s facts. -/
 theorem btfDataC_hOpen [go.BasicIntoValInj] (P : BtFDataP GF) (hR : ∀ dc x d, P.R dc x d ⊢ btfRowsR dc x d) :
-    ∀ cfg dc cl g γt, dc.dd = cfg.DataDir' →
-    ⊢ ∀ (d : DataAbs), (btfDataC P).Fx cfg dc cl g γt d -∗ ∀ (P' : backend.BParams) (W Pk : backend.BNames → IProp GF),
+    ∀ cfg dc cl g γt (fo : DataFO GF), dc.dd = cfg.DataDir' → fo.IC = cl.IC → fo.Out = cl.Out →
+    ⊢ dataFOIn g fo -∗ ∀ (d : DataAbs), (btfDataC P).Fx cfg dc cl g γt d -∗
+      ∀ (P' : backend.BParams) (W Pk : backend.BNames → IProp GF),
       backend.newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' ((btfDataC P).D0 cfg dc cl g γt d)
-        ((btfDataC P).Qc0 cfg dc cl g γt d) ((btfDataC P).Qo0 cfg dc cl g γt d) P' W Pk ((btfDataC P).mf cfg dc cl g γt) := by
-  intro cfg dc cl g γt hdd
+        ((btfDataC P).Qc0 cfg dc cl g γt d) ((btfDataC P).Qo0 cfg dc cl g γt d) P' W Pk
+        ((btfDataC P).mf cfg dc cl g γt fo) := by
+  intro cfg dc cl g γt fo hdd hI hO
   simp only [btfDataC]
-  iintro %d ⟨Hx, HE⟩
+  iintro #Hfo %d ⟨Hx, HE⟩
   iunfold btfOpenE at HE
   icases HE with ⟨Hres, %hnf, %hpc⟩
-  iapply (btfOpenR P.R hR cfg dc cl g γt hdd hnf hpc d)
-  iframe Hx Hres
+  iapply (btfOpenR P.R hR cfg dc cl g γt hdd hnf hpc fo ⟨hI, hO⟩ d)
+  iframe Hx Hres Hfo
 
 /-- **`hPath`** at `btfDataC`: bopen's `btfPathR`. -/
 theorem btfDataC_hPath [go.BasicIntoValInj] (P : BtFDataP GF) :
-    ∀ cfg dc cl g γt, dc.dd = cfg.DataDir' →
+    ∀ cfg dc cl g γt fo, dc.dd = cfg.DataDir' →
       ⊢ ∀ (d : DataAbs) (i0 : Fs.Ino), bootPathLaw cfg ((btfDataC P).Qo0 cfg dc cl g γt d) i0
-        ((btfDataC P).mf cfg dc cl g γt) ((btfDataC P).Qk cfg dc cl g γt d i0) := by
-  intro cfg dc cl g γt hdd
+        ((btfDataC P).mf cfg dc cl g γt fo) ((btfDataC P).Qk cfg dc cl g γt d i0) := by
+  intro cfg dc cl g γt fo hdd
   simp only [btfDataC]
   iintro %d %i0
-  iapply (btfPathR cfg dc cl g γt d i0)
+  iapply (btfPathR cfg dc cl g γt fo d i0)
 
 end dataC
 
