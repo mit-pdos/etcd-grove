@@ -36952,4 +36952,5 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   `promoStartK`); pass-throughs unchanged from pg58.
 - **Status:** stopped (pg83) at the write site; (1) and (2)'s `τp` arm applied (green). T1, the commits'
   `expiryEvK_of_commit`, `hinc`/`hgr` not started.
-- **Decision:** pending.
+- **Decision:** coordinator-E, #84 7615818946: **(P1)**. `Promote.spec` takes the server's update at its reading
+  check; the exact text is to be drafted for E before any edit (not drafted yet: pg84 did step 3 only).

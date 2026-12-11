@@ -4871,3 +4871,42 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   `ApplyLeasePrimary`, `srvLessorEpoch`'s primary arm).
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no new `sorry` (the committed one
   at `revokeExpiredLease.lean:210` stays; the temporary one at `lessor__Promote.lean` off).
+
+## pg84 (2026-12-11, promise ghost session 84: S9 step 3, T1 and the commit's `expiryEvK_of_commit`, written; WIP, red; branch `lease-promise-ghost-s9-wip/2026-12-11`)
+
+- **Read:** pg82, pg83, the ledger's 2026-12-08 expiry-evidence entry (approved form) and pg82's decision ((1) (A)).
+- **Ruling on pg83** (coordinator-E, #84 7615818946, recorded in ledger pg83's decision line): **(P1)**, `Promote.spec` takes the
+  server's update at its reading check; its exact text is to be drafted for E before any edit (not drafted here).
+- **T1 applied (pg82 (A), approved text):** `revokeEvOwn γk rq`'s `some id` arm is `£ 1 ∗ (⌜lease.xS3⌝ -∗ promisesPastUpTo γk id
+  rq.leaseRevokeClaim)`, `revokeEvOwn_some` likewise (`InvRequest.lean`); `promisesPastUpTo` (and its `Persistent` instance)
+  moved down from `LeaseTimeGhost.lean` to `InvRequest.lean`, beside `revokeEvOwn`, text unchanged. `reqPropOk`/`reqPropOkL`
+  name `revokeEvOwn` only: their texts unchanged; their producers/consumers unchanged but for the two below.
+- **The commit (step 2 of pg82's plan):** `kv_prop_au_expiry_off` (`KVPropOff.lean`) finishes the evidence with
+  `expiryEvK_of_commit γk _ lid rq.leaseRevokeClaim L e (promiseClaim_law_holds γk) hc hmono hgone`: `hc` (`kvClaim γk L =
+  rq.leaseRevokeClaim`) because the revocation is not skipped (a skipped one keeps the table, but the live lease left it);
+  `hmono` by `kvClaim_mono_prefix` (`kvLogSmall`); `hgone` by the new `GrantFresh.kvLeases_revoked_gone` (with
+  `kvRaftOfOn_ids_out`, `kvOpStep_revoke_out`: the revoked lease's grant is in the log before `e`,
+  `kvLeases_grant_fresh`, so distinct grant ids keep it out of every later table); the log lower bound from `srvRLog` by
+  `monoListLbOwn_get` and `γk.rlog = γ.raft.log`.
+- **Deleted:** `KVLemmas.kv_prop_au_expiry` (the `kvInvOff` form): no user in the repository, and `KVLemmas` cannot see
+  `GrantFresh`/`LeaseTimeGhost` (`GrantFresh` imports `KVLemmas`), so it could not be finished there.
+- **The producer (step 3):** the committed `sorry` stays at `EtcdServer__revokeExpiredLease.lean:210` (`KV-DEP: §10 expiry
+  evidence`), now for the proposal's half only: after `iintro %hS3`, the goal `promisesPastUpTo ρ.kv lid
+  rq.leaseRevokeClaim` (was `expiryEvK ρ.kv lid`, unprovable at the proposal). What it needs: `Expired`'s sealed arm →
+  `closeOkK_of_seal` (`hinc`, `hgr`, `D = γk.lt.D`, the older arm's `promoStartK` = pg83's map) → `promisesPastUpTo_mint`.
+  The current-epoch case of the mint was not attempted (budget): it needs `hinc`/`hgr` too, which are not written.
+- **Not started:** `promisesPastUpTo_mint` at proposal, `hinc`/`hgr`, `Expired`'s `D = γk.lt.D`, the map (pg83, pending).
+- **Build:** VM narrow (`tmp/pg44/s9b-n1.log`, targets `GrantFresh`, `KVLemmas`, `LeaseTimeGhost`, `KVPropOff`,
+  `EtcdServer__revokeExpiredLease`): **red**, the first errors are all in the new `kvLeases_revoked_gone`:
+  `GrantFresh.lean:358:5` unknown tactic (`by_contra`: no Mathlib), `GrantFresh.lean:356:8` failed to synthesize
+  `GooseSemantics` (`kvModelSt` needs it; the lemma is in GrantFresh's `section pure`, which has only `[GooseExts]`),
+  `GrantFresh.lean:353:88` unsolved goals. `KVPropOff`/`revokeExpiredLease` are not checked yet (they wait on GrantFresh);
+  `KVPropOff`'s `hc` also uses `by_contra`. `InvRequest`, `KVLemmas`, `LeaseTimeGhost` compiled. Tier check not run (red).
+- **Next:** move `kvLeases_revoked_gone` into GrantFresh's `section defs` (or give it the semantics variables), replace
+  both `by_contra`s with `Classical.byContradiction fun hn => …`, rebuild narrow, then the cone (`tmp/pg45/cone.sh`, base
+  `6c46ad092b`), `etc/tier-check.py --check`, fast-forward `lease-promise-ghost/2026-12-10`, delete the WIP. Then draft
+  (P1)'s `Promote.spec` text for E (pg83), then `hinc`/`hgr`, `Expired`'s `D = γk.lt.D`, and the mint at the producer.
+- **¬leasesNoExpiry consumers:** unchanged from pg83 (S9's close is the first that discharges the guard; pass-throughs from
+  pg58).
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no new `sorry` (the committed one
+  moved within `revokeExpiredLease.lean`, now under `iintro %hS3`); the temporary one at `lessor__Promote.lean` off.

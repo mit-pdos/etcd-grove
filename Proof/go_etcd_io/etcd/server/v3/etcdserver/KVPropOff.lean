@@ -548,8 +548,9 @@ theorem kv_prop_au_leaseC_off (γ : ServerRaftNames) (γk : KVNames) (d : List w
     rw [show kvModelSt γk L = σ from Hag]
     iexact HQ
 
-/-- **The server's expiry revocation's update at `au = false`** (`kv_prop_au_expiry`'s, ported from
-`lease-kvswitch` over the one invariant; #90, the deposited-update design's server core, ledger 2026-12-08): a
+/-- **The server's expiry revocation's update at `au = false`** (ported from `lease-kvswitch` over the one
+invariant; the `kvInvOff` form `kv_prop_au_expiry` deleted in S9, unused; #90, the deposited-update design's
+server core, ledger 2026-12-08): a
 revocation the claim skips, or of no live lease, keeps the KV state and the deposits; one of a live lease (in the
 revocable mode, so among the deposits' ids) takes the lease's deposited revocation out of the deposits' invariant
 (`kvDep_take`, its `▷` stripped by the proposal's credit) and fires it at the commit, told the expiry evidence the
@@ -604,8 +605,11 @@ theorem kv_prop_au_expiry_off (γ : ServerRaftNames) (γk : KVNames) (d : List w
     icases HG with ⟨HG, HD⟩
     iunfold kvDepHalf at HD
     rw [show kvStateOf (kvModel γk L) (kvLeases γk L) = kvModelSt γk L from rfl]
+    -- (#90 S9) the requested log with the entry, for the commit's half of the expiry evidence
+    ihave #Hlb := monoListLbOwn_get γ.raft.log _ (L ++ [e]) $$ HL
     -- the KV state and the deposits stepped: a skipped revocation, or one of no live lease, keeps them; one of a
-    -- live lease fires the lease's deposit, with the credit and the evidence its proposal handed
+    -- live lease fires the lease's deposit, with the credit and the evidence its proposal handed, finished at the
+    -- commit (#90 S9, `expiryEvK_of_commit`: the revocation's claim is the log's, the lease gone for good)
     ihave Hstep : iprop(|={(⊤ \ ↑srvRaftN) \ ↑kvMainN}=>
         ghostVar γk.st (1 : Qp).half (kvModelSt γk (L ++ [e])) ∗
         ghostVar γk.dep (1 : Qp).half (depIds γk (kvModelSt γk (L ++ [e])))) $$ [Hσ HD Hev]
@@ -616,7 +620,32 @@ theorem kv_prop_au_expiry_off (γ : ServerRaftNames) (γk : KVNames) (d : List w
         iframe Hσ HD
       · have hx : rqExpiryId rq = some lid := by
           unfold rqExpiryId; rw [if_pos ⟨hkk, hform.2.1⟩, hlid]
-        ihave ⟨Hlc, #HGe⟩ := (revokeEvOwn_some γk rq lid hx).1 $$ Hev
+        ihave ⟨Hlc, Hp⟩ := (revokeEvOwn_some γk rq lid hx).1 $$ Hev
+        have hns : ¬ revokeSkipped γk.c0 (kvClaim γk L) e := by
+          intro hs
+          have h1 := kvModelSt_snoc_skipped γk L e hs
+          rw [h1] at hst
+          have h2 := kvOpStep_revoke_out _ lid hlive
+          rw [← hst] at h2
+          exact h2 hlive
+        have hc : kvClaim γk L = rq.leaseRevokeClaim := by
+          by_contra hne
+          exact hns ⟨het, hdata, hidxe, rq, by rw [hed]; exact hdec, hkk, hform.2.1, fun h => hne h.symm⟩
+        have hlen : L.length < 2 ^ 64 := by
+          have := Hok.2.2.2.2.2.2.2.1.2
+          omega
+        have hmono : ∀ P, P <+: L → uint.Z (kvClaim γk P) ≤ uint.Z rq.leaseRevokeClaim := by
+          intro P hP
+          rw [← hc]
+          exact kvClaim_mono_prefix γk P L hP hlen
+        have Hcm := expiryEvK_of_commit (GF := GF) γk _ lid rq.leaseRevokeClaim L e (promiseClaim_law_holds γk) hc
+          hmono (kvLeases_revoked_gone γk L e lid Hok.2.2.2.2.2.1.2 hrev hlive hst)
+        rw [Hok.2.2.2.2.2.2.1] at Hcm
+        ihave #HGe : expiryEvK γk lid $$ [Hp]
+        · iapply Hcm
+          isplitl []
+          · iexact Hlb
+          · iexact Hp
         have hin : lid ∈ depIds γk (kvModelSt γk L) := by
           unfold depIds; rw [if_pos hrev]; exact hlive
         imod kvDep_take γk _ lid hin _ hdepE $$ Hdi HD Hlc with ⟨HD, Hdep⟩

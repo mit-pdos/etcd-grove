@@ -1619,15 +1619,28 @@ theorem grantDepOwn_some (γk : KVNames) (rq : apply.IRRModel) (g : w64) (h : rq
 def rqExpiryId (rq : apply.IRRModel) : Option w64 :=
   if apply.dispatchKind rq = .leaseRevoke ∧ rq.leaseRevokeClaim ≠ W64 0 then rq.leaseRevoke else none
 
+/-- **Every promise of lease `id` under a claim `≤ c` is past** (persistent; the ledger of 2026-12-08): what an
+expiry revocation's proposal carries to its commit. (#90 S9, pg82's T1: moved down from `LeaseTimeGhost.lean`, text
+unchanged, for `revokeEvOwn`.) -/
+def promisesPastUpTo (γk : KVNames) (id c : w64) : IProp GF :=
+  iprop(□ ∀ (c' : w64) (X : Rat), ⌜uint.Z c' ≤ uint.Z c⌝ -∗ validUntilUnderK γk id c' X -∗ realTimeLbK γk X)
+
+instance promisesPastUpTo_persistent (γk : KVNames) (id c : w64) :
+    Persistent (promisesPastUpTo (GF := GF) γk id c) := by
+  unfold promisesPastUpTo; infer_instance
+
 /-- **What an expiry revocation hands its commit**: a later credit, to strip the `▷` of the lease's deposit the
-deposits' invariant holds, and the expiry evidence the deposit is told when it fires. -/
+deposits' invariant holds, and the proposal's half of the expiry evidence: every promise of the lease under the
+revocation's claim is past (the ledger of 2026-12-08, "the expiry evidence is made in two halves"; #90 S9, pg82's T1
+with ruling (A), #84 7614652907: under S3, as `expiryEvK`). The commit finishes it (`expiryEvK_of_commit`). -/
 def revokeEvOwn (γk : KVNames) (rq : apply.IRRModel) : IProp GF :=
   match rqExpiryId rq with
   | none => iprop(True)
-  | some id => iprop(£ 1 ∗ expiryEvK γk id)
+  | some id => iprop(£ 1 ∗ (⌜lease.xS3⌝ -∗ promisesPastUpTo γk id rq.leaseRevokeClaim))
 
 theorem revokeEvOwn_some (γk : KVNames) (rq : apply.IRRModel) (id : w64) (h : rqExpiryId rq = some id) :
-    revokeEvOwn (GF := GF) γk rq ⊣⊢ iprop(£ 1 ∗ expiryEvK γk id) := by
+    revokeEvOwn (GF := GF) γk rq ⊣⊢
+      iprop(£ 1 ∗ (⌜lease.xS3⌝ -∗ promisesPastUpTo γk id rq.leaseRevokeClaim)) := by
   unfold revokeEvOwn; rw [h]; exact .rfl
 
 /-- **A registered real time `τ`, validated for the claim `k`** (persistent; #90 pg67, S8c: moved down from

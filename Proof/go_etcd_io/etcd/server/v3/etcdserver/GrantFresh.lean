@@ -318,6 +318,62 @@ theorem lastIsClaim_pfx (γk : KVNames) (ε : Nat) (hε : ε ≠ 0) (P : List En
       have hne : uint.nat (kvClaim γk P' + W64 1) ≠ 0 := hε
       word
 
+/-- (#90 S9) **A lease out of the table stays out** along entries that do not grant it. -/
+theorem kvRaftOfOn_ids_out (c₀ : w64) (ch : apply.Chain) (i : w64) :
+    ∀ (B : List EntryModel) (s : OnState), i ∉ s.2.2.ids → i ∉ logRevGrantIds .revocable B →
+      i ∉ (kvRaftOfOn c₀ ch s B).2.2.ids
+  | [], _, h, _ => h
+  | m :: B, s, h, hB => by
+    have he : logRevGrantIds .revocable (m :: B) =
+        (entryRevGrantId .revocable m).toList ++ logRevGrantIds .revocable B := by
+      unfold logRevGrantIds
+      cases hm : entryRevGrantId .revocable m <;> simp [hm]
+    rw [he] at hB
+    have h1 : i ∉ (kvEntryOn c₀ ch s m).2.2.ids := by
+      intro hi
+      rcases kvEntryOn_ids_sub c₀ ch s m i hi with h' | h'
+      · exact h h'
+      · exact hB (List.mem_append_left _ (by rw [h']; simp))
+    exact kvRaftOfOn_ids_out c₀ ch i B _ h1 (fun h' => hB (List.mem_append_right _ h'))
+
+/-- (#90 S9) A revocation of a lease in the table takes it out. -/
+theorem kvOpStep_revoke_out (σ : KVState) (i : w64) (h : i ∈ σ.leases.ids) :
+    i ∉ (kvOpStep (.leaseRevoke i) σ).leases.ids := by
+  simp only [kvOpStep, if_pos h]
+  intro hi
+  simp [LeaseTable.ids] at hi
+
+/-- (#90 S9, `expiryEvK_of_commit`'s `hgone`) **A revoked lease is gone for good**: at the revocable mode, a lease of
+the table that the entry `e` revokes is in no later prefix's table whose grant ids are distinct (its grant is in the
+log before `e`, `kvLeases_grant_fresh`, so no later entry grants it again). -/
+theorem kvLeases_revoked_gone (γk : KVNames) (L : List EntryModel) (e : EntryModel) (lid : w64)
+    (h0 : mvcc.LogNoLease γk.log0) (hrev : γk.lm = .revocable)
+    (hlive : lid ∈ (kvModelSt γk L).leases.ids)
+    (hst : kvModelSt γk (L ++ [e]) = kvOpStep (.leaseRevoke lid) (kvModelSt γk L)) :
+    ∀ P, L ++ [e] <+: P → (logRevGrantIds γk.lm P).Nodup → lid ∉ (kvLeases γk P).ids := by
+  intro P hP hnd
+  have hg : lid ∈ logRevGrantIds γk.lm (L ++ [e]) := by
+    rw [logRevGrantIds_snoc]
+    refine List.mem_append_left _ ?_
+    by_contra hn
+    exact kvLeases_grant_fresh γk L h0 hrev lid hn hlive
+  have hout : lid ∉ (kvLeases γk (L ++ [e])).ids := by
+    have h1 : kvLeases γk (L ++ [e]) = (kvModelSt γk (L ++ [e])).leases := rfl
+    rw [h1, hst]
+    exact kvOpStep_revoke_out _ lid hlive
+  obtain ⟨B, rfl⟩ := hP
+  have hsplit : logRevGrantIds γk.lm (L ++ [e] ++ B) =
+      logRevGrantIds γk.lm (L ++ [e]) ++ logRevGrantIds γk.lm B := by
+    unfold logRevGrantIds; exact List.filterMap_append
+  rw [hsplit] at hnd
+  have hB : lid ∉ logRevGrantIds γk.lm B := fun h => (List.nodup_append.1 hnd).2.2 lid hg lid h rfl
+  rw [hrev] at hB
+  unfold kvLeases kvFold claimMask
+  rw [claimMaskFrom_append, kvRaftOfOn_append]
+  refine kvRaftOfOn_ids_out _ _ lid _ _ ?_ ?_
+  · unfold kvLeases kvFold claimMask at hout; exact hout
+  · intro h; exact hB (mem_logRevGrantIds_claimMask h)
+
 end pure
 
 section defs

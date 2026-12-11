@@ -85,16 +85,9 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 /-! ### The client-facing promise vocabulary
 
 (#90 pg47, S8a) `validUntilUnderK` and `validUntilK` (`∃ c, validUntilUnderK γk id c X`, the swap) are in
-`InvRequest.lean`, beside `expiryEvK`. -/
+`InvRequest.lean`, beside `expiryEvK`.
 
-/-- **Every promise of lease `id` under a claim `≤ c` is past** (persistent; the ledger of 2026-12-08): what an
-expiry revocation's proposal carries to its commit. -/
-def promisesPastUpTo (γk : KVNames) (id c : w64) : IProp GF :=
-  iprop(□ ∀ (c' : w64) (X : Rat), ⌜uint.Z c' ≤ uint.Z c⌝ -∗ validUntilUnderK γk id c' X -∗ realTimeLbK γk X)
-
-instance promisesPastUpTo_persistent (γk : KVNames) (id c : w64) :
-    Persistent (promisesPastUpTo (GF := GF) γk id c) := by
-  unfold promisesPastUpTo; infer_instance
+(#90 S9, pg82's T1) `promisesPastUpTo` is in `InvRequest.lean`, beside `revokeEvOwn`, which carries it. -/
 
 /-- **Lease `id`'s promises under a claim `≤ c` are closed at `τn`** (persistent), which real time has reached. -/
 def closedK (γk : KVNames) (id c : w64) (τn : Rat) : IProp GF :=

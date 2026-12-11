@@ -206,8 +206,11 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [ExtSemantics clockExt] [ClockSem
     unfold rqExpiryId
     rw [if_pos (show apply.dispatchKind rq = .leaseRevoke ∧ rq.leaseRevokeClaim ≠ W64 0 from ⟨Hk, Hclaim0⟩)]
     rfl
-  ihave #HGe : expiryEvK ρ.kv lid $$ []
-  · sorry -- KV-DEP: §10 expiry evidence
+  -- (#90 S9, pg82's T1) the proposal's half: every promise of the lease under the revocation's claim is past, under
+  -- S3 (ruling (A)); the commit finishes it (`expiryEvK_of_commit`, `kv_prop_au_expiry_off`)
+  ihave HGe : iprop(⌜lease.xS3⌝ -∗ promisesPastUpTo ρ.kv lid rq.leaseRevokeClaim) $$ []
+  · iintro %hS3
+    sorry -- KV-DEP: §10 expiry evidence (S9: `Expired`'s seal → `closeOkK_of_seal` → `promisesPastUpTo_mint`)
   ihave Hev : revokeEvOwn ρ.kv rq $$ [Hlc2]
   · iapply (revokeEvOwn_some ρ.kv rq lid hx).2
     iframe Hlc2 HGe
