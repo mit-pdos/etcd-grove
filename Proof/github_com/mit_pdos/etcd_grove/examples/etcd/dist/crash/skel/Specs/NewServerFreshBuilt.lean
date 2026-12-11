@@ -9,6 +9,18 @@ the handover at `EtcdServer.Start` (its pre-handover crash law needs the counter
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerLentDefs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvServe
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvWatchBuilt
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvBuild
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvStorageVersion
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvMonitors
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRaftHandler
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerStocks
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseApi
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseRead
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthSrv
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ServerOn
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvBoot
 
 @[expose] public section
 
@@ -119,6 +131,38 @@ def srvBuiltGF (t : Option Fs.Ino) (q : Qp) (s : Loc) (γ : ApplyNames) (ci : Lo
     "Hwtok" ∷ idWaitTok ρ.ids ∗
     -- (2026-10-26, D22 J1a) what the snapshot path takes of the construction (`SnapRO.lean`)
     "Hsnapb" ∷ srvSnapBootF t q s ci E γr γ)
+
+/-- **The crash-aware built member of a first start** (L8: `ImgR.BuiltC`'s realization, G2; DECISIONS.md "Law (4)'s
+post", option (1)): what `NewServer`'s constructors build at a first start over the skeleton (`etcdserver/server.go`
+`NewServer`, before `Start`; `NewServer.wp_proofFreshCore`'s success rows but the Start kit): the server's built part
+at the backend's crash tag `some i0` with the removal counter at `½` (`srvBuiltGF`), the build gap, the serve, monitor,
+network and lease rows, and the stop's keep with code's halves of the data directory (`srvStop.keepL … dataHalfK`), at
+some configuration `cfg` with the run's logger `lg`. In place of `memberBuiltLK true …`, whose `isServerBuiltC` is
+plain-mode. -/
+def builtCF (srv : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF) (idm : w64)
+    (lm : lease.Mode) (γl : GName) : IProp GF :=
+  iprop(∃ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γa : auth.AuthNames) (x : CrashNames)
+      (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
+      (γrn : RNNames GF) (b : GoInterface) (γk : GName) (τ : SrvTr GF) (i0 : Fs.Ino) (h : WalH GF),
+    ⌜cfg.Logger' = lg ∧ envAgree E E₀ ∧ E.authMode = .on γa ∧ mvcc.api.mvccLeases E.γ = γl ∧
+      γrn.wal.h = h ∧ γrn.walK.x = x⌝ ∗
+    srvServeStock srv E ∗
+    srvWatchBuilt srv E ∗
+    srvBuiltGF (some i0) (1 : Qp).half srv γA ci TM E ρ ρ.rd
+      (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn idm (srvTrKey γn γk) (srvTrStopK γk)) γrn b (W64 0) (W64 0) bootKVOn
+      (2 ^ 48 - 1) ∗
+    srvBuildGap srv γrn ρ.rd.cursor (W64 0) (W64 0) ∗
+    srvServeBuilt srv E cfg ∗
+    srvSVRes srv E ∗
+    srvMonitorCfg srv cfg ∗
+    srvReadyCloser srv E ∗
+    srvNetMember γn srv idm τ ∗ srvTrTok γn τ ∗
+    srvServeSlots γn τ ∗
+    lease.srvInv srv E lm ∗
+    leaseTTLRowR srv ρ.rd.raft.raft.vs ∗
+    srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
+    □ srvAuthStoreOn srv E.authMode E.RD ∗
+    srvStop.keepL srv cfg E γrn γk (dataHalfK cfg.DataDir'))
 
 end rows
 
