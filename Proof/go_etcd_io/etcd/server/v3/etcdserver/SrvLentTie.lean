@@ -50,6 +50,8 @@ def srvLentOf (RD : IProp GF) (S : SrvData GF) (c0 : Nat) (s : Loc) : SrvLent GF
     srvLentIC.law S γr.raft.raft.cl
   Rm := dataRmG S.c S.g
   Sv := dbIdxLb S.c.γix
+  Bk := fun γB i => iprop(∃ (o : DataO) (gout : GName), backend.bModeGout γB gout ∗
+    savedPredOwn gout DFrac.discard (dataOutw o S.cl.Out) ∗ dataLiveH o)
 
 theorem srvLentOf_tie (RD : IProp GF) (S : SrvData GF) (c0 : Nat) (s : Loc) :
     SrvLent.Tie (srvLentOf RD S c0 s) := by

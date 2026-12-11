@@ -175,7 +175,7 @@ theorem stop_cleanup_crash (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   -- the snapshot path's resources at the crash tag `some i0`
   rw [srvSnapOwnL.eq_2, srvSnapResL.eq_2]
   icases Hso with ⟨-, Hsr⟩
-  icases Hsr with ⟨%i0, %J, %d2, %al2, %dd2, %hd2, #Hsch, Hhalf, -, #Hdd2, Hpath, -, HTk⟩
+  icases Hsr with ⟨%i0, %J, %d2, %al2, %dd2, %hd2, #Hsch, Hhalf, -, #Hdd2, Hpath, -, HTk, -⟩
   have hd2' : d2 = d := srvBkTie_inj d2 d (hd2.symm.trans hBT)
   subst d2
   ihave HKV := (srvApplyKVM_C (AuthC.on γa) C.s B.E C.γw x sa).2 $$ HKV

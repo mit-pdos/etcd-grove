@@ -102,21 +102,25 @@ theorem srvSnapBootL_none (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γ
 /-- **A lent start's boot rows at the mode**: `NewServer.wp_proofLent`'s `srvSnapBootM (some i0)` (its backend rows;
 its bundle at the server's own counter is dropped) with the bundle at the store's removal fact `L.Rm` and the ticket
 at the applied index `0`, which the ticket's provider `Htk` gives from code's share of the backend's path (at its
-directory `J`, which `srvSnapBootM` keeps existential; the provider reads it off the share, which it gives back). -/
+directory `J`, which `srvSnapBootM` keeps existential; the provider reads it off the share, which it gives back), and
+(P15 (b) (C)) the current backend as the mode's current open, `L.Bk` (its provider at the backend the environment
+names). -/
 theorem srvSnapBootL_of_M (L : SrvLent GF) (i0 : Fs.Ino) (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames)
     (γA : ApplyNames) :
     srvSnapBootM (GF := GF) (some i0) s ci E γr γA ∗ srvSnapROL L.Rm s ci E γr ∗
         (∀ (db : backend.DBNames) (p : GoString) (J : Fs.Ino), backend.bPathQ db p srvRowShare J -∗
-          backend.bPathQ db p srvRowShare J ∗ L.Tk i0 J (W64 0)) ⊢
+          backend.bPathQ db p srvRowShare J ∗ L.Tk i0 J (W64 0)) ∗
+        (∀ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ -∗ L.Bk d.γB i0) ⊢
       srvSnapBootL (some L) s ci E γr γA := by
   rw [srvSnapBootL.eq_2, srvSnapResL.eq_2]
   unfold srvSnapBootM srvSnapResM srvBkPathM
-  iintro ⟨⟨%γm, -, -, ⟨%d, %al, %dd, %Htie, #Hsc, Hbo, #Hal, #Hdd, ⟨%J, Hp⟩, Hbf⟩⟩, #Hro, Htk⟩
+  iintro ⟨⟨%γm, -, -, ⟨%d, %al, %dd, %Htie, #Hsc, Hbo, #Hal, #Hdd, ⟨%J, Hp⟩, Hbf⟩⟩, #Hro, Htk, HBk⟩
   ihave ⟨Hp, Htk⟩ := Htk $$ %d.γB.db %(config.backendPathOf dd) %J Hp
+  ihave HBk := HBk $$ %d %Htie
   isplitr
   · iexact Hro
   iexists i0, J, d, al, dd
-  iframe Hsc Hbo Hal Hdd Hp Hbf Htk
+  iframe Hsc Hbo Hal Hdd Hp Hbf Htk HBk
   ipureintro; exact Htie
 
 /-- The ticket's rows at a larger applied index (`SrvLent.monoOpt`). -/
@@ -127,9 +131,9 @@ theorem srvSnapResL_mono (lent : Option (SrvLent GF)) (hmono : SrvLent.monoOpt l
   | none => exact .rfl
   | some L =>
     unfold srvSnapResL
-    iintro ⟨%i, %J, %d, %al, %dd, %Htie, Hsc, Hbo, Hal, Hdd, Hp, Hbf, Htk⟩
+    iintro ⟨%i, %J, %d, %al, %dd, %Htie, Hsc, Hbo, Hal, Hdd, Hp, Hbf, Htk, HBk⟩
     iexists i, J, d, al, dd
-    iframe Hsc Hbo Hal Hdd Hp Hbf
+    iframe Hsc Hbo Hal Hdd Hp Hbf HBk
     isplitr
     · ipureintro; exact Htie
     iapply (hmono i J ai ai' h) $$ Htk
