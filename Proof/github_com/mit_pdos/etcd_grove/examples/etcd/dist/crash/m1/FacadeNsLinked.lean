@@ -175,17 +175,17 @@ theorem m1_walkHyps (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i 
     (fun L0 => by intros; exact _root_.Perennial.EtcdGrove.walfs.wal.wp_Discard walSrvMr)
     (memberWalLoc (memberNameD d i)) L hL cfg hcfg.2
   cr := fun cfg hcfg => WalU.walU_create_specL h.wWrite h.wRemove (memberWalLoc (memberNameD d i)) L hL cfg hcfg.2
-  rm := fun cfg hcfg => dataU.removeBackendDurably.wp_proof (memberDataNU c d bl i) (m1Img c d L) _ 0 L cfg hcfg.1.symm
+  rm := fun cfg hcfg => dataU.removeBackendDurably.wp_proof (memberDataNU c d bl i) (m1Img c d) _ 0 L cfg hcfg.1.symm
     (wp_removeBackendDurably (hG := ⟨G, atCtx L⟩))
   bb := h.bb L hL
-  sn := fun cfg hcfg => dataU.bootstrapSnapshot_holds (memberDataNU c d bl i) (m1Img c d L) _ 0 L cfg hcfg.1.symm (h.bsnap L)
-  td := fun cfg hcfg => dataU.touchData_holds (memberDataNU c d bl i) (m1Img c d L) _ 0 L cfg hcfg.1.symm
+  sn := fun cfg hcfg => dataU.bootstrapSnapshot_holds (memberDataNU c d bl i) (m1Img c d) _ 0 L cfg hcfg.1.symm (h.bsnap L)
+  td := fun cfg hcfg => dataU.touchData_holds (memberDataNU c d bl i) (m1Img c d) _ 0 L cfg hcfg.1.symm
     (_root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAll (hG := ⟨G, atCtx L⟩))
-  tm := fun cfg hcfg => dataU.touchMember_holds (memberDataNU c d bl i) (m1Img c d L) _ 0 L cfg hcfg.1.symm
+  tm := fun cfg hcfg => dataU.touchMember_holds (memberDataNU c d bl i) (m1Img c d) _ 0 L cfg hcfg.1.symm
     (_root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAll (hG := ⟨G, atCtx L⟩))
   fin := h.fin L hL
   close := h.close L hL
-  snapIs := fun cfg hcfg => dataU.snapIs_holds (memberDataNU c d bl i) (m1Img c d L) _ 0 L cfg hcfg.1.symm
+  snapIs := fun cfg hcfg => dataU.snapIs_holds (memberDataNU c d bl i) (m1Img c d) _ 0 L cfg hcfg.1.symm
   em := skelK_IF_removed _
   pi := skelK_IF_preImage _
   wn := WalU.walU_isNone (memberWalLoc (memberNameD d i)) L hL _ walStoreUN_sub_dataMU
@@ -222,7 +222,7 @@ theorem m1_ns (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
   newServer_law_bootOnly_linked (ImgR.ofParts (m1Parts c d bl i (m1Img c d)) c d bl i) c d bl i
     (memberDataNU c d bl i).γsd Hd Hcls hb Henv Hfips hSO
     (fun L hL => bootstrap.specFresh_holds _ L (m1_walkHyps c d bl i h L hL))
-    (fun L hL => dataU.serverRows_holds _ (memberDataNU c d bl i) (m1Img c d L) _ 0 L rfl
+    (fun L hL => dataU.serverRows_holds _ (memberDataNU c d bl i) (m1Img c d) _ 0 L rfl
       (fun _ hcfg => hcfg.1) (fun _ _ _ _ hn => hn))
     (fun L hL => m1_walRows c d bl i L hL)
     (fun L hL => facadeI_codeRLend c d bl i (m1Img c d) _ 0 m1Extra L hL)

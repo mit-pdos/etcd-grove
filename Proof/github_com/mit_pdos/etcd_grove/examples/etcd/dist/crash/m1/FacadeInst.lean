@@ -99,7 +99,7 @@ the configuration's and the data store's constants, and the rest (`X`). `img` is
 def memberParts (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
     (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (p : BackendPU GF) (lim : w64) (X : MemberExtra GF) : ImgR.Parts GF where
   RestW := WalU.RestW (memberWalLoc (memberNameD d i))
-  RestD := fun L dd => RestDU (memberDataNU c d bl i) (img L) L dd
+  RestD := fun L dd => RestDU (memberDataNU c d bl i) img L dd
   ProtoI := X.ProtoI
   ProtoX := X.ProtoX
   RecRel := X.RecRel
@@ -112,7 +112,7 @@ def memberParts (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Na
   CodeWF := X.CodeWF
   CodeDF := X.CodeDF
   FW := WalU.FW (memberWalLoc (memberNameD d i))
-  FD := fun L => FDU (memberDataNU c d bl i) (img L) p lim L
+  FD := FDU (memberDataNU c d bl i) img p lim
   PreW := WalU.PreW
   PreD := PreDU
   PreR := fun _ _ => iprop(True)
@@ -175,7 +175,7 @@ theorem etcd_theFs : ∃ cx, backend.theFs etcdDistGF = some cx := ⟨_, backend
 
 /-- **`FreshSpecs.crashU`** (C6/D6; I-W, I-B, I-F; `wal.go:1521-1533`, `tx.go:615-624`) at the boot-only realization of
 the member's parts: `walData_crashU` (the WAL's crash glue and the data core), the WAL at rest without history. -/
-theorem facadeI_crashU :
+theorem facadeI_crashU (himg : ∀ L L' : GooseLocalGS etcdDistGF, ⊢ (□ (∀ i D, img L i D -∗ img L' i D) : IProp etcdDistGF)) :
     ∀ (L L' : GooseLocalGS etcdDistGF) (V' : Fs.Hist) (γw γd : GName) (q : Qp) (w : Robust.WalAbs) (dd : DA),
       L.goose_go_local_context = lctx → L'.goose_go_local_context = lctx →
       letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩;
@@ -193,8 +193,6 @@ theorem facadeI_crashU :
           dataCrashP (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).K dd d'⌝ ∗
           (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).RestW L' w' ∗
           (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).RestD L' d') := by
-  sorry -- WIP facade r5: awaiting the data store's image family (imgGen); body kept below
-/-
   intro L L' V' γw γd q w dd hL hL'
   obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
   obtain ⟨fl', lc', nh', gs', th', cr'⟩ := L'
@@ -205,9 +203,10 @@ theorem facadeI_crashU :
   iintro Hwi Hdi Hpw Hpd HU Hw Hda Hlc #Hcr Hrest Hic #Hos
   ihave Hlc : £ (2 + 2) $$ Hlc
   icases lc_split.1 $$ Hlc with ⟨Hlc, -⟩
+  ihave #Himg := himg ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩
   imod walData_crashU dataCrashCoreU_holds (memberClD c d bl).γ.cl (memberWalLoc (memberNameD d i))
       (memberDataNU c d bl i) img rfl etcd_theFs ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩ V' γw γd q w dd
-      $$ Hwi Hdi Hpw HU Hpd Hw Hda Hlc Hcr Hrest Hic Hos with ⟨%w', %d', %h, Hwr, Hdr⟩
+      $$ Himg Hwi Hdi Hpw HU Hpd Hw Hda Hlc Hcr Hrest Hic Hos with ⟨%w', %d', %h, Hwr, Hdr⟩
   icases walRestW_hist (hG := ⟨G, ⟨fl', lctx, nh', gs', th', cr'⟩⟩) (memberWalLoc (memberNameD d i))
       (memberClD c d bl).γ.cl w' $$ Hwr with ⟨%hh, Hwr⟩
   imodintro
@@ -219,11 +218,10 @@ theorem facadeI_crashU :
     · ipureintro; exact hh
     · iexact Hwr
   · iexact Hdr
--/
 
 /-- **`FreshSpecs.crashR`** (C6/D6 after `Create`'s commit; `wal.go:181`, `wal.go:269-283`) at the boot-only realization
 of the member's parts: `walData_crashR`. -/
-theorem facadeI_crashR :
+theorem facadeI_crashR (himg : ∀ L L' : GooseLocalGS etcdDistGF, ⊢ (□ (∀ i D, img L i D -∗ img L' i D) : IProp etcdDistGF)) :
     ∀ (L L' : GooseLocalGS etcdDistGF) (V' : Fs.Hist) (γw γd : GName) (q : Qp) (dd : DA),
       L.goose_go_local_context = lctx → L'.goose_go_local_context = lctx →
       letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩;
@@ -242,8 +240,6 @@ theorem facadeI_crashR :
           ⌜dataCrashP (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).K dd d'⌝ ∗
           (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).RestW L' (.made md [] 0) ∗
           (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).RestD L' d') := by
-  sorry -- WIP facade r5: awaiting the data store's image family (imgGen); body kept below
-/-
   intro L L' V' γw γd q dd hL hL'
   obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
   obtain ⟨fl', lc', nh', gs', th', cr'⟩ := L'
@@ -254,9 +250,10 @@ theorem facadeI_crashR :
   iintro Hwi Hdi Hpw Hpd Hwh HU Hda Hlc #Hcr Hrest Hic #Hos
   ihave Hlc : £ (2 + 2) $$ Hlc
   icases lc_split.1 $$ Hlc with ⟨Hlc, -⟩
+  ihave #Himg := himg ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩
   imod walData_crashR dataCrashCoreU_holds (memberClD c d bl).γ.cl (memberWalLoc (memberNameD d i))
       (memberDataNU c d bl i) img rfl etcd_theFs ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩ V' γw γd q dd
-      $$ Hwi Hdi Hpw HU Hpd Hwh Hda Hlc Hcr Hrest Hic Hos with ⟨%md, %d', %h, Hwr, Hdr⟩
+      $$ Himg Hwi Hdi Hpw HU Hpd Hwh Hda Hlc Hcr Hrest Hic Hos with ⟨%md, %d', %h, Hwr, Hdr⟩
   imodintro
   iexists md, d'
   isplitr
@@ -266,7 +263,6 @@ theorem facadeI_crashR :
     · ipureintro; rfl
     · iexact Hwr
   · iexact Hdr
--/
 
 /-- **`FreshSpecs.crashRS`** (E9 with C6/D6; I-R, I-W, I-B, I-F; a crash after `StartNode`, `bootstrap.go:677-681`,
 before `EtcdServer.Start`, `server.go:531`) at the boot-only realization of the member's parts. Raft's mark gives the
@@ -274,7 +270,7 @@ lender (`raftCrashPreR`, one credit: the vacancy, and arm `A` or `B`). Arm `A` (
 state and the WAL's unlent evidence; the stores crash by `walData_crashR` (two credits). Arm `B` (given): the
 durability's crash kit and the WAL's lent token; `walData_crashL` (three credits) gives raft's initial state from its
 one open of the durability (the hSC lead's credit decision (ii), 2026-12-11). Four credits in all. -/
-theorem facadeI_crashRS :
+theorem facadeI_crashRS (himg : ∀ L L' : GooseLocalGS etcdDistGF, ⊢ (□ (∀ i D, img L i D -∗ img L' i D) : IProp etcdDistGF)) :
     ∀ (L L' : GooseLocalGS etcdDistGF) (V' : Fs.Hist) (γw γd γs : GName) (q : Qp) (dd : DA),
       L.goose_go_local_context = lctx → L'.goose_go_local_context = lctx →
       letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩;
@@ -288,8 +284,6 @@ theorem facadeI_crashRS :
         ∃ (md : Perennial.EtcdGrove.Robust.WalMeta) (d' : DA), ⌜dataCrashP (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).K dd d'⌝ ∗
           (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).RestW L' (.made md [] 0) ∗ (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).RestD L' d' ∗
           raftState (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).cl (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).id RaftState.init ∗ nodeVacant (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).cl (ImgR.bootOnly (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i)).id) := by
-  sorry -- WIP facade r5: awaiting the data store's image family (imgGen); body kept below
-/-
   intro L L' V' γw γd γs q dd hL hL'
   obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
   obtain ⟨fl', lc', nh', gs', th', cr'⟩ := L'
@@ -299,6 +293,7 @@ theorem facadeI_crashRS :
   simp only [ImgR.bootOnly, ImgR.ofParts, memberParts, WalU.FW, FDU, WalU.PreW, WalU.RestW, memberRH]
   iintro Hwi Hdi Hpw Hpd Hwh Hda HRH - #Hcl Hlc #Hcr Hrest Hic #Hos
   icases HRH with ⟨%γ, %γB, %γK, %x, %hcl, #Hinv, Htok, HK⟩
+  ihave #Himg := himg ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩
   irevert Hcl
   rw [← hcl]
   iintro #Hcl
@@ -311,7 +306,7 @@ theorem facadeI_crashRS :
     icases lc_split.1 $$ Hl3 with ⟨Hl2, -⟩
     imod walData_crashR dataCrashCoreU_holds γ.cl (memberWalLoc (memberNameD d i))
         (memberDataNU c d bl i) img rfl etcd_theFs ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩ V' γw γd q dd
-        $$ Hwi Hdi Hpw HU Hpd Hwh Hda Hl2 Hcr Hrest Hic Hos with ⟨%md, %d', %hd, Hwr, Hdr⟩
+        $$ Himg Hwi Hdi Hpw HU Hpd Hwh Hda Hl2 Hcr Hrest Hic Hos with ⟨%md, %d', %hd, Hwr, Hdr⟩
     imodintro
     iexists md, d'
     iframe Hdr Hrs Hvac
@@ -323,7 +318,7 @@ theorem facadeI_crashRS :
   · imod walData_crashL dataCrashCoreU_holds γ.cl (memberWalLoc (memberNameD d i))
         (memberDataNU c d bl i) img rfl etcd_theFs ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩ V' γw γd q dd
         γ (memberIdD d i) νk h
-        $$ Hdi Hpw Hpd Hlr Hd Htk Hst Hv Hda Hl3 Hcr Hrest Hic Hos with ⟨%md, %d', %hd, Hwr, Hdr, Hrs⟩
+        $$ Himg Hdi Hpw Hpd Hlr Hd Htk Hst Hv Hda Hl3 Hcr Hrest Hic Hos with ⟨%md, %d', %hd, Hwr, Hdr, Hrs⟩
     imodintro
     iexists md, d'
     iframe Hdr Hrs Hvac
@@ -332,7 +327,6 @@ theorem facadeI_crashRS :
     isplitr
     · ipureintro; rfl
     · iexact Hwr
--/
 
 end crash
 

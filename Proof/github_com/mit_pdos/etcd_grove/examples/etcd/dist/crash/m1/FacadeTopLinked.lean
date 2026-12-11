@@ -70,6 +70,8 @@ def m1Parts (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
 `m1Parts c d bl i img`. -/
 structure M1Hyps [π : NetProtoGS] (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
     (img : GooseLocalGS etcdDistGF → w64 → backend.Data → IProp etcdDistGF) : Prop where
+  /-- the image predicate crosses a crash (I-S; the data store's crash rows' premise) -/
+  gen : ∀ L L' : GooseLocalGS etcdDistGF, ⊢ (□ (∀ i D, img L i D -∗ img L' i D) : IProp etcdDistGF)
   ns : Robust.MemberDiskI.newServer.law (ImgR.IB (ImgR.bootOnly (ImgR.ofParts (m1Parts c d bl i img) c d bl i))) c d bl i
 
 /-- **`FreshSpecs.preT`** (C13; I-W, I-B): the stores' crash tokens are tokens, timeless (`WalU.preW_timeless`,
@@ -100,10 +102,7 @@ theorem m1_files (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : N
     rw [← e]
     iintro Ha
     dsimp only [ImgR.bootOnly, ImgR.ofParts, m1Parts, memberParts]
-    have hR : RestDU (G := G) (memberDataNU c d bl i) (img (atCtx L)) (atCtx L) DA.fresh =
-        RestDU (G := G) (memberDataNU c d bl i) (img (atCtx L)) L DA.fresh := rfl
-    rw [hR]
-    iapply restFirstU (memberDataNU c d bl i) (img (atCtx L)) L $$ H0 [Ht] Ha
+    iapply restFirstU (memberDataNU c d bl i) img (atCtx L) $$ H0 [Ht] Ha
     dsimp only [memberDataNU]
     iexact Ht
 
@@ -114,13 +113,13 @@ theorem m1_bootHyps [π : NetProtoGS] (c : ClusterNames) (d : Deployment) (bl : 
     (Hrb : receiptBound etcdDistGF ≤ etcdSteps) (h : M1Hyps c d bl i img) : ImgR.BootHyps (ImgR.ofParts (m1Parts c d bl i img) c d bl i) c d bl i := by
   obtain ⟨hf, hr⟩ := m1_files c d bl i img Hd Hrb
   refine facade_bootHyps (m1Parts c d bl i img) c d bl i
-    (facadeI_restTransfer c d bl i img _ 0 m1Extra (memberNameD_len d i Hd)) ?_ h.ns
+    (facadeI_restTransfer c d bl i img _ 0 m1Extra (memberNameD_len d i Hd) h.gen) ?_ h.ns
   exact facade_freshSpecs (m1Parts c d bl i img) c d bl i Hd Hauth (RD0U (memberDataNU c d bl i)) hf hr
     (skelK_ifFirst _) (facadeI_alloc c d bl i img _ 0 m1Extra Hd) (m1_preT c d bl i img)
-    (facadeI_crashU c d bl i img _ 0 m1Extra) (facadeI_crashR c d bl i img _ 0 m1Extra)
+    (facadeI_crashU c d bl i img _ 0 m1Extra h.gen) (facadeI_crashR c d bl i img _ 0 m1Extra h.gen)
     (skelK_IF_crashU _) (skelK_IF_crashR _)
     (fun L γs => by dsimp only [ImgR.bootOnly, ImgR.ofParts, m1Parts, memberParts]; infer_instance)
-    (facadeI_crashRS c d bl i img _ 0 m1Extra)
+    (facadeI_crashRS c d bl i img _ 0 m1Extra h.gen)
 
 end top
 

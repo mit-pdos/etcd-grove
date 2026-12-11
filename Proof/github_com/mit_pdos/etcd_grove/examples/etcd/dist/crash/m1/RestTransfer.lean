@@ -64,7 +64,8 @@ include sem wal_sem in
 /-- **`BootRest.restTransfer` at the member's parts** (C8/D8; I-W, I-B, I-F; see the module's docstring), with the
 WAL r5 premises: `L0` is `atCtx L`, `L'` is in the deployment's Go context, the crash satisfies W1, `L` crashed. The member's name fits
 (`hname`, `dirFits_memberDataDir`: the data directory's snapshot paths fit, `restDU_crash`'s `hdf`). -/
-theorem facadeI_restTransfer (hname : (memberNameD d i).length ≤ 200) :
+theorem facadeI_restTransfer (hname : (memberNameD d i).length ≤ 200)
+    (himg : ∀ L L' : GooseLocalGS etcdDistGF, ⊢ (□ (∀ i D, img L i D -∗ img L' i D) : IProp etcdDistGF)) :
     ∀ (L0 L L' : GooseLocalGS etcdDistGF) (Qc : Fs.OsState → Fs.OsState → Prop) (V' : Fs.Hist) w dd,
       L0 = atCtx L → L'.goose_go_local_context = lctx →
       (∀ st st', Qc st st' → WalFs.W1 walCodec st st') →
@@ -77,8 +78,6 @@ theorem facadeI_restTransfer (hname : (memberNameD d i).length ≤ 200) :
         idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) -∗ Fs.osInv (L := L') ={⊤}=∗
         (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i).RestW L' w ∗
         (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i).RestD L' dd := by
-  sorry -- WIP facade r5: awaiting the data store's image family (imgGen); body kept below
-/-
   intro L0 L L' Qc V' w dd hL0 hL' hQ hh
   subst hL0
   obtain ⟨fl', lc', nh', gs', th', cr'⟩ := L'
@@ -106,6 +105,7 @@ theorem facadeI_restTransfer (hname : (memberNameD d i).length ≤ 200) :
   ihave %hu := WalU.walRestRep_unsaved (sem := sem) (wal_sem := wal_sem) a w $$ Hrep
   -- the machine's roots, from the data directory at rest
   iunfold RestDU at Hd
+  iunfold RestDUi at Hd
   icases Hd with ⟨%hd, ⟨%R0, Hidle, Hroot⟩, #Hid⟩
   iunfold dataRootU at Hroot
   icases Hroot with ⟨#Hos0, #Hab0, #Hsi0, Hpath⟩
@@ -125,8 +125,10 @@ theorem facadeI_restTransfer (hname : (memberNameD d i).length ≤ 200) :
   subst e
   -- the data directory's crash
   imod restDU_crash Qc (atCtx L) ⟨fl', lctx, nh', gs', th', cr'⟩ V' (memberDataNU c d bl i) img dd R0 etcd_theFs hdf
-      $$ [Hidle Hpath] [Hin] Hic with Hd'
+      $$ [] [Hidle Hpath] [Hin] Hic with Hd'
+  · iexact himg _ _
   · iunfold RestDU
+    iunfold RestDUi
     isplitr
     · ipureintro; exact hd
     iframe Hid
@@ -139,7 +141,6 @@ theorem facadeI_restTransfer (hname : (memberNameD d i).length ≤ 200) :
     iexact Hin
   imodintro
   iframe Hd' Hwr
--/
 
 end rest
 

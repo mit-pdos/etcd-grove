@@ -130,7 +130,7 @@ theorem facadeI_alloc (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (
   simp only [ImgR.bootOnly, ImgR.ofParts, memberParts, WalU.FW, WalU.PreW, WalU.RestW]
   iintro ⟨-, Hw⟩ Hd
   imod WalU.walU_alloc (memberWalLoc (memberNameD d i)) w E $$ Hw with ⟨%γw, Hwa, Hpr, Hwi, Hpw, HU⟩
-  imod dataAllocU (memberDataNU c d bl i) (img L) p lim L dd E hE etcd_theFs hc hdf $$ Hd with ⟨%γd, Hda, Hs, Hdi, Hpd⟩
+  imod dataAllocU (memberDataNU c d bl i) img p lim L dd E hE etcd_theFs hc hdf $$ Hd with ⟨%γd, Hda, Hs, Hdi, Hpd⟩
   imodintro
   iexists γw, γd
   iframe Hwa Hpr Hwi Hda Hs Hdi Hpw Hpd
