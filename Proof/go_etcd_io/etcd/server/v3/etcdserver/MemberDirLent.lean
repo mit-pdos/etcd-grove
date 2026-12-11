@@ -72,6 +72,9 @@ def srvBuiltSK (lent : Option (IProp GF)) (fr : Bool) (γa : auth.AuthNames) (sr
   | some RD, false => iprop(∃ (Tk : Fs.Ino → Fs.Ino → w64 → IProp GF) (Mem : Loc → ReadNames → w64 → Nat → Prop)
       (Rm : w64 → IProp GF) (Sv : w64 → IProp GF),
       ⌜SrvLent.TkMono ⟨RD, Tk, Mem, Rm, Sv⟩⌝ ∗
+      -- (integ) the mode's member guarantee at the start's read names (rmopt's `srvStop.keepML`, which the slot carries)
+      ⌜Mem srv (srvErM ρ E₀ (W64 0) (W64 0) (startKV ρ.rd.kv A') id (srvTrKey γn γk) (srvTrStopK γk)).γr γrn.id
+        γrn.commit0⌝ ∗
       srvBuiltRCL (some ⟨RD, Tk, Mem, Rm, Sv⟩) (.on γa) srv γA ci TM E ρ ρ.rd
         (srvErM ρ E₀ (W64 0) (W64 0) (startKV ρ.rd.kv A') id (srvTrKey γn γk) (srvTrStopK γk))
         γrn b (W64 0) at₀ (W64 0) (startKV ρ.rd.kv A') N LW)

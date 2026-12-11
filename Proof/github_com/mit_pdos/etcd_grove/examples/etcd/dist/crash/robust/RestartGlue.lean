@@ -331,7 +331,7 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
   -- `srvBuiltSK (some RDr) false` is `srvBuiltRCL (some ⟨RDr, Tk⟩)` at some ticket `Tk`
   isimp only [MemberDir.srvKeepK, compK] at Hkeep
   isimp only [MemberDir.srvBuiltSK, compK] at Hbuilt
-  icases Hbuilt with ⟨%Tk, %Mem, %Rm, %Sv, %_hTk, Hbuilt⟩
+  icases Hbuilt with ⟨%Tk, %Mem, %Rm, %Sv, %_hTk, %hMem, Hbuilt⟩
   ihave Hsb : isServerBuiltCL (some ⟨RDr ⟨fl, lctx, nh, gs, th, cr⟩, Tk, Mem, Rm, Sv⟩) (.on γa) srv γA ci TM E ρ ρ.rd
       (srvErM ρ E₀ (W64 0) (W64 0) (MemberDir.startKV ρ.rd.kv A') (memberIdD d i)
         (srvTrKey (memberNet (hG := hG) c.net (dirD d) c.γ) γk') (srvTrStopK γk'))
@@ -340,7 +340,7 @@ theorem newServerR_of_specCaseComp (RP : RestartP) (c : ClusterNames) (d : Deplo
   · iunfold isServerBuiltCL
     isplitl [Hbuilt]
     · iExactEq Hbuilt; rfl
-    iapply (srvStop.slot_introL ⟨RDr ⟨fl, lctx, nh, gs, th, cr⟩, Tk, Mem, Rm, Sv⟩ srv _ E γrn γk' _ rfl) $$ Hkeep
+    iapply (srvStop.slot_introL ⟨RDr ⟨fl, lctx, nh, gs, th, cr⟩, Tk, Mem, Rm, Sv⟩ srv _ E γrn γk' _ rfl hMem) $$ Hkeep
   iunfold srvMonitorCfg at Hmon
   icases Hmon with ⟨#Hmc, #Hmd, #Hmf, Hlgm, #Hmw⟩
   ihave #Hoff : srvMonitorsOff srv $$ []
