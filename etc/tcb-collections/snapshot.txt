@@ -21,7 +21,7 @@ roots ^EtcdServer\.wp_createMergedSnapshotMessage$
 roots ^wp_newSnapshotReaderCloser$
 roots ^EtcdServer\.wp_sendMergedSnap$
 axiom DescribeConfChange.wp_proof 2594649078510371886
-axiom backend.newBoltLoggerZap.wp_proof 5374120538201924906
+axiom backend.newBoltLoggerZap.wp_proof 17742493779924935314
 axiom binary.WriteUint8.wp_proof 13110954387036021724
 axiom context.WithValue.wp_proof 13744561784143388721
 axiom go_humanize.Bytes.wp_proof 14568878074299951299
@@ -53,16 +53,16 @@ axiom proto.SizeEntry.wp_proof 11105404679643501737
 axiom proto.Unmarshal.wp_proof 2059461344003298597
 axiom proto.UnmarshalConfChange.wp_proof 3930987529029647008
 axiom proto.UnmarshalConfChangeV2.wp_proof 2193540644951167054
-axiom rafthttp.addPeerToProber.wp_proof 8174854361947035223
+axiom rafthttp.addPeerToProber.wp_proof 959709930424254042
 axiom reflect.DeepEqual.wp_proof_pgidSet 3133743626654489589
 axiom semver.NewVersion.wp_proof 5021943431836690282
 axiom snap.NewMessage.wp_proof 15935143826326100231
-axiom snap.Snapshotter.DBFilePath.wp_proof 2998384523719003123
+axiom snap.Snapshotter.DBFilePath.wp_proof 16029875861574375004
 axiom sort.SliceIsSorted.wp_proof 13181045195787828696
-axiom storage.NewBackendQuota.wp_proof 9592610538368022967
+axiom storage.NewBackendQuota.wp_proof 16538304393597004588
 axiom strings.ToLower.wp_proof 16457426576493060671
 axiom types.NewURLs.wp_proof 12086854144772096467
-axiom zap.Stack.wp_proof 12502106071609812221
+axiom zap.Stack.wp_proof 17341584060487746617
 opaque apply.backendUnderQuota
 opaque auth.roleEncode
 opaque auth.userEncode

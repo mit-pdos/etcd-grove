@@ -114,7 +114,12 @@ theorem wal.ValidSnapshotEntries.specFilesAt_T (hT : wal.ValidSnapshotEntries.to
   obtain ⟨rfl, hdir⟩ := hnt rfl
   simp only [↓reduceIte]
   iintro %Φ ⟨#Hpkg, Hzap, Hfiles, HQ, Harea, #Hph, #Hbm⟩ HΦ
-  wp_apply (hT lg a id cid σ Hs qp dd γA γB P bl be γd img Rm hdir hia hca hpf)
+  -- (F12 (D1e)) the law is per incarnation: the files' `i`
+  iunfold walFilesRT at Hfiles
+  icases Hfiles with ⟨%i, Hfiles⟩
+  ihave Hfiles : walFilesRTI a i id cid σ Hs $$ [Hfiles]
+  · iunfold walFilesRTI; iexact Hfiles
+  wp_apply (hT lg a id cid σ Hs qp dd γA γB P bl be γd img Rm i hdir hia hca hpf)
     $$ [$Hpkg $Hzap $Hfiles $Harea $Hbm $Hph] as %sl %err ⟨Harea, Hr⟩
   iapply HΦ
   iframe Harea HQ
@@ -122,7 +127,7 @@ theorem wal.ValidSnapshotEntries.specFilesAt_T (hT : wal.ValidSnapshotEntries.to
   · ileft
     isplitr
     · ipureintro; exact hne
-    iexact Hf
+    iunfold walFilesRT; iexists i; iunfold walFilesRTI at Hf; iexact Hf
   iright
   iexists ps, snaps
   iframe Hsl Hsn
@@ -132,7 +137,52 @@ theorem wal.ValidSnapshotEntries.specFilesAt_T (hT : wal.ValidSnapshotEntries.to
   · ileft
     isplitr
     · ipureintro; exact hb
-    iexact Hf
+    iunfold walFilesRT; iexists i; iunfold walFilesRTI at Hf; iexact Hf
+  · iright
+    iexists s
+    isplitr
+    · ipureintro; exact ⟨by trivial, hs.1, hs.2⟩
+    iframe Hf Ht
+
+/-- (F12 (D1e)) **The torn law's instance at the torn files** (`specFilesAt_T` at the form `walFilesTorn`): the law is
+per incarnation (`walFilesRTI`), so the torn witness `walTornI a.dir i` the caller holds stays with the files the base
+arm gives back. -/
+theorem wal.ValidSnapshotEntries.specFilesAt_TT (hT : wal.ValidSnapshotEntries.tornLaw (GF := GF) (hG := hG))
+    (γd : GName) (img : w64 → Data → IProp GF) (Rm : w64 → IProp GF) :
+    wal.ValidSnapshotEntries.specFilesAt (GF := GF) (hG := hG) false (fun _ => walFilesTorn) walFilesTorn
+      (fun dd => snapDirInvB (config.snapDirOf dd) γd img Rm) (snapSaved γd) := by
+  intro _inj lg a id cid σ Hs qp dd beExist γA γB P bl be Q hnt hia hca hpf
+  obtain ⟨rfl, hdir⟩ := hnt rfl
+  simp only [↓reduceIte]
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iintro %Φ ⟨#Hpkg, Hzap, Hfiles, HQ, Harea, #Hph, #Hbm⟩ HΦ
+  iunfold walFilesTorn at Hfiles
+  icases Hfiles with ⟨%i, %d, Hd, Hn, Hu, Hc, %hf, #Hti⟩
+  ihave Hfiles : walFilesRTI a i id cid σ Hs $$ [Hd Hn Hu Hc]
+  · iunfold walFilesRTI; iexists d; iframe Hd Hn Hu Hc; ipureintro; exact hf
+  wp_apply (hT lg a id cid σ Hs qp dd γA γB P bl be γd img Rm i hdir hia hca hpf)
+    $$ [$Hpkg $Hzap $Hfiles $Harea $Hbm $Hph] as %sl %err ⟨Harea, Hr⟩
+  iapply HΦ
+  iframe Harea HQ
+  icases Hr with (⟨%hne, Hf⟩ | ⟨%ps, %snaps, #Hsl, #Hsn, %hsne, Hr⟩)
+  · ileft
+    isplitr
+    · ipureintro; exact hne
+    iunfold walFilesRTI at Hf
+    icases Hf with ⟨%d', Hd, Hn, Hu, Hc, %hf'⟩
+    iunfold walFilesTorn; iexists i, d'; iframe Hd Hn Hu Hc Hti; ipureintro; exact hf'
+  iright
+  iexists ps, snaps
+  iframe Hsl Hsn
+  isplitr
+  · ipureintro; exact hsne
+  icases Hr with (⟨%hb, Hf⟩ | ⟨%s, %hs, Hf, Ht⟩)
+  · ileft
+    isplitr
+    · ipureintro; exact hb
+    iunfold walFilesRTI at Hf
+    icases Hf with ⟨%d', Hd, Hn, Hu, Hc, %hf'⟩
+    iunfold walFilesTorn; iexists i, d'; iframe Hd Hn Hu Hc Hti; ipureintro; exact hf'
   · iright
     iexists s
     isplitr

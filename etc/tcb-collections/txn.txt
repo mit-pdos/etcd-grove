@@ -16,8 +16,7 @@ axiom proto.Unmarshal.wp_proof 2059461344003298597
 axiom reflect.DeepEqual.wp_proof_pgidSet 3133743626654489589
 axiom sort.SliceIsSorted.wp_proof 13181045195787828696
 axiom strings.ToLower.wp_proof 16457426576493060671
-axiom zap.Stack.wp_proof 12502106071609812221
-opaque lease.leasesNoExpiry
+axiom zap.Stack.wp_proof 17341584060487746617
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
 opaque prometheus.vecLabels

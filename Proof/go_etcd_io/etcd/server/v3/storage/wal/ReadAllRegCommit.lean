@@ -68,20 +68,21 @@ theorem walInvBody_readReg (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : In
     (X : List GoString) (hj0 : NamesH) (gs : List SegG) (gl : SegG)
     (hnm : ∀ g ∈ gs, hj0.cur !! g.name = some (.file g.ino))
     (hdrop : ∃ kk, (walNames hj0.cur).drop kk = gs.map (·.name))
-    (hsz : ∀ g ∈ gs, g.om.size = g.bs.length) (hgl : gs.getLast? = some gl) (P : Prop) :
+    (hsz : ∀ g ∈ gs, g.om.size = g.bs.length) (hgl : gs.getLast? = some gl) (P : Prop) (hard : Bool) :
     ⊢ walInvBody (L := L) (W := W) C Mr R jr r s -∗ walDirKey (W := W) dir i j X -∗ walIncQ (W := W) I -∗
       osNames (L := L) j (.except X) (DFrac.own (1 : Qp).half) hj0 -∗
       walTailsFrag (W := W) ∅ -∗
       ([∗list] g ∈ gs, osMeta (L := L) g.ino (DFrac.own (1 : Qp).half) g.om ∗
         osBytes (L := L) g.ino 0 (DFrac.own (1 : Qp).half) g.bs) -∗
-      (⌜P⌝ ∨ walTornI (W := W) dir i) ==∗
+      (⌜P⌝ ∨ walTornI (W := W) dir i) -∗
+      (if hard then walDecStopI (W := W) dir i else (True : IProp GF)) ==∗
       ∃ (d : WalDur) (lay : WalLay) (kk : Nat) (γ : GName),
         ⌜s.wal !! dir = some d ∧ lay.j = j ∧ WalAbsD C Mr d lay hj0.cur ∧ TailExact lay ∧
           lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length ∧ lay.segs.drop kk = gs ∧
           TailMetaR gl.om gl.bs ∧ TailZ0 lay ∧ lay.old.length = gl.om.size ∧
           (∀ z, gl.om.zf = some z → gl.om.size ≤ z) ∧ (∀ y ∈ gl.bs, y = Fs.durB y.1) ∧
           CloseLeftOk X hj0 lay.segs gl⌝ ∗
-        ⌜P ∨ (TailTorn C Mr d lay ∧ TornHandle C Mr d lay)⌝ ∗
+        ⌜P ∨ (TailTorn C Mr d lay ∧ TornHandle C Mr d lay)⌝ ∗ ⌜hard = true → TailHard C Mr d lay ∧ HardHandle C Mr d lay⌝ ∗
         walInvBody (L := L) (W := W) C Mr R jr r s ∗ walDirKey (W := W) dir i j X ∗ walIncQ (W := W) I ∗
         osNames (L := L) j (.except X) (DFrac.own (1 : Qp).half) hj0 ∗
         walTailsFrag (W := W) (<[dir := γ]> (∅ : GMap GoString GName)) ∗
@@ -89,7 +90,7 @@ theorem walInvBody_readReg (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : In
         (letI := walAllG (W := W); ghostVar γ (1 : Qp).half (tailG d lay gl.ino none)) ∗
         ([∗list] g ∈ gs, osMeta (L := L) g.ino (DFrac.own (1 : Qp).half) g.om ∗
           osBytes (L := L) g.ino 0 (DFrac.own (1 : Qp).half) g.bs) := by
-  iintro Hb Hk HI Hn Hf Hgs Hz
+  iintro Hb Hk HI Hn Hf Hgs Hz Hhd
   subst hi
   unfold walInvBody
   icases Hb with ⟨%Ls, %cl, %n, %F, Hg, %Har, Hcl, Hcm, Hlays, %HW, %HWC, HCR, Htl, %Hab, %HNm, Hpk,
@@ -125,6 +126,12 @@ theorem walInvBody_readReg (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : In
     rcases hPt with h | ⟨d', lay', hd', hl', ht, hth⟩
     · exact Or.inl h
     · rw [hd] at hd'; cases hd'; rw [hl] at hl'; cases hl'; exact Or.inr ⟨ht, hth⟩
+  -- F12 (D1): with `hard`, `dir` a hard stop in the invariant (`walTailsRes_hardIf`): its handle reads a hard stop
+  icases walTailsRes_hardIf C Mr s Ls ∅ dir I hard $$ Htl Hhd HI with ⟨%hHd, Htl, HI⟩
+  have hHd' : hard = true → TailHard C Mr d lay ∧ HardHandle C Mr d lay := by
+    intro hh
+    obtain ⟨d', lay', hd', hl', hT, -, hH⟩ := hHd hh
+    rw [hd] at hd'; cases hd'; rw [hl] at hl'; cases hl'; exact ⟨hT, hH⟩
   have hsn : SegsNamed lay.segs hj0.cur := (HNm dir lay hl).1 hj0 hWDC
   have hnd : (lay.segs.map (·.ino)).Nodup := segsAll_nodup_segs HW.2.2.1 hl
   obtain ⟨kk, hkk⟩ := hdrop
@@ -157,6 +164,8 @@ theorem walInvBody_readReg (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : In
     exact ⟨sq, ix, hnm⟩
   isplitr
   · ipureintro; exact hPt'
+  isplitr
+  · ipureintro; exact hHd'
   iframe Hk HI Hn Hf Hgs Hpt Hv
   iexists Ls, cl, n, ∅
   iframe Hg Hcm HCR Htl Hpk Hnms Hcl
@@ -196,9 +205,10 @@ theorem walInvRegisterPendLaw_holds (C : WalCodec) (Mr : WalMarshal) (R : Roots)
   iintro #Hinv Hnc Hk HI Hn Htf Hh
   imod walInv_open (L := hG.goose_localGS) C Mr R jr r ⊤ CoPset.subseteq_top $$ Hinv Hnc
     with ⟨⟨%s, Hb⟩, Hnc, Hcl⟩
-  imod walInvBody_readReg (L := hG.goose_localGS) C Mr R jr r s dir i I hi j X hj0 gs gl hnm hdrop hsz hgl True
-    $$ Hb Hk HI Hn Htf Hh [] with ⟨%d, %lay, %kk, %γ, %hrs, -, Hb, -, HI, Hn, Htf, Hpt, Hv, Hh⟩
+  imod walInvBody_readReg (L := hG.goose_localGS) C Mr R jr r s dir i I hi j X hj0 gs gl hnm hdrop hsz hgl True false
+    $$ Hb Hk HI Hn Htf Hh [] [] with ⟨%d, %lay, %kk, %γ, %hrs, -, -, Hb, -, HI, Hn, Htf, Hpt, Hv, Hh⟩
   · ileft; ipureintro; trivial
+  · isimp only [Bool.false_eq_true, ↓reduceIte]; ipureintro; trivial
   imod Hcl $$ [Hb] with -
   · iexists s; iexact Hb
   imodintro
@@ -222,7 +232,7 @@ theorem walInv_readCommitReg {Lo : List (GoString × Qp)} (C : WalCodec) (Mr : W
     (hnm : ∀ g ∈ gs, hj0.cur !! g.name = some (.file g.ino))
     (hdrop : ∃ kk, (walNames hj0.cur).drop kk = gs.map (·.name))
     (hsz : ∀ g ∈ gs, g.om.size = g.bs.length) (hgl : gs.getLast? = some gl)
-    (Pre Pre2 : WalDur → Prop) (pf : WalDur → Nat) (Q : WalDur → IProp GF) (ic : Nat) (Pt : Prop)
+    (Pre Pre2 : WalDur → Prop) (pf : WalDur → Nat) (Q : WalDur → IProp GF) (ic : Nat) (Pt : Prop) (hard : Bool)
     (hPre : ∀ dc d lay kk, Pre dc → walDurLe { dc with unl := max dc.unl (pf dc) } d →
       WalAbsD C Mr d lay hj0.cur → lay.segs.drop kk = gs → segStart lay.cuts (lay.first + kk) ≤ pf dc) :
     ⊢ walInv (L := hG.goose_localGS) (W := W) C Mr R jr r -∗ osSharedInv (L := hG.goose_localGS) R -∗
@@ -235,7 +245,8 @@ theorem walInv_readCommitReg {Lo : List (GoString × Qp)} (C : WalCodec) (Mr : W
       (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ AU <{ ∃∃ d : WalDur, walDiskAtI (W := W) dir ic d ∗ ⌜Pre d⌝ ∗ (⌜Pre2 d⌝ ∨ walTornI (W := W) dir ic) }>
         @ walAuMask, ∅
         <{ walDiskAtI (W := W) dir ic { d with unl := max d.unl (pf d) },
-          COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q d }>) ={⊤}=∗
+          COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q d }>) -∗
+      (if hard then walDecStopI (W := W) dir ic else (True : IProp GF)) ={⊤}=∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
       osNames (L := hG.goose_localGS) j (.except X) (DFrac.own (1 : Qp).half) hj0 ∗
       ([∗list] g ∈ gs, osMeta (L := hG.goose_localGS) g.ino (DFrac.own (1 : Qp).half) g.om ∗
@@ -258,8 +269,9 @@ theorem walInv_readCommitReg {Lo : List (GoString × Qp)} (C : WalCodec) (Mr : W
           InArea r dir nm ∧ NameOk nm ∧ hn.cur !! nm = some (.dir j) ∧
           ClaimCoh hn jr (.only [nm]) ∧
           (∀ z, gl.om.zf = some z → gl.om.size ≤ z) ∧ (∀ y ∈ gl.bs, y = Fs.durB y.1) ∧
-          CloseLeftOk X hj0 lay.segs gl ∧ ((Pre2 dc ∧ Pt) ∨ (TailTorn C Mr d lay ∧ TornHandle C Mr d lay))⌝ := by
-  iintro #Hinv #Hsi Hnc #Hk Hn Htf Hnf Hh Ho #Htor Hau
+          CloseLeftOk X hj0 lay.segs gl ∧ ((Pre2 dc ∧ Pt) ∨ (TailTorn C Mr d lay ∧ TornHandle C Mr d lay)) ∧
+          (hard = true → TailHard C Mr d lay ∧ HardHandle C Mr d lay)⌝ := by
+  iintro #Hinv #Hsi Hnc #Hk Hn Htf Hnf Hh Ho #Htor Hau Hhd
   imod walInv_open (L := hG.goose_localGS) C Mr R jr r ⊤ CoPset.subseteq_top $$ Hinv Hnc
     with ⟨⟨%s, Hb⟩, Hnc, Hcl⟩
   -- the client's update (committed unchanged below); W1 Type bytes: its `Pre2`, or the incarnation torn
@@ -299,7 +311,7 @@ theorem walInv_readCommitReg {Lo : List (GoString × Qp)} (C : WalCodec) (Mr : W
       · iright; iexact Ht
     · iright; iexact Ht2
   imod walInvBody_readReg (L := hG.goose_localGS) C Mr R jr r s dir ic IQ hIQ j X hj0 gs gl hnm hdrop hsz hgl
-    (Pre2 dc ∧ Pt) $$ Hb Hk HIQ Hn Htf Hh Hz2 with ⟨%d, %lay, %kk, %γ, %hrs, %hz2, Hb, -, HIQ, Hn, Htf, Hpt, Hv, Hh⟩
+    (Pre2 dc ∧ Pt) hard $$ Hb Hk HIQ Hn Htf Hh Hz2 Hhd with ⟨%d, %lay, %kk, %γ, %hrs, %hz2, %hHd, Hb, -, HIQ, Hn, Htf, Hpt, Hv, Hh⟩
   imod walInvBody_past C Mr R jr r s $$ Hb with ⟨Hb, #Hp⟩
   imod walInvBody_nameClaim C Mr R jr r s dir ic IQ hIQ j X Lo $$ Hb Hnf Hk HIQ
     with ⟨Hb, HIQ, %nm, %q, %hn, Hnf, Hnn, %hnc⟩
@@ -345,7 +357,7 @@ theorem walInv_readCommitReg {Lo : List (GoString × Qp)} (C : WalCodec) (Mr : W
   · iexists I0; iframe HpI; ipureintro; exact hI0
   ipureintro
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12⟩ := hrs
-  exact ⟨hpre, hle, h1, h2, h3, h4, h5, h6, h7, h8, h9, hnc.1, hnc.2.1, hnc.2.2, hcoh, h10, h11, h12, hz2⟩
+  exact ⟨hpre, hle, h1, h2, h3, h4, h5, h6, h7, h8, h9, hnc.1, hnc.2.1, hnc.2.2, hcoh, h10, h11, h12, hz2, hHd⟩
 
 end iris
 
