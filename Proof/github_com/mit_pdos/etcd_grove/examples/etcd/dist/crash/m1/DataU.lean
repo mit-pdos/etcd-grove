@@ -525,7 +525,7 @@ def dataCodeFSU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : Data
       ∃ nc : Nat, osCommitLb nc ∗ ⌜settledBelowU js hs nc⌝) ∗
     (∃ q : Qp, osCallPerm (callKey g.R c.dd) q) ∗
     dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗
-    snapDirPre (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm))
+    (snapDirPre (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm) ∨ snapDirInvH (config.snapDirOf c.dd) c.γsd img (snapRmM g.γrm)))
 
 /-- **Code's side before the backend's open** (`Robust.dataCodeF` without the abstract state's half): the row state's and
 the claims' halves (served to both `TouchDirAll`s and `bootstrapSnapshot` in turn, `DataTouchM`'s lends), or the spine
