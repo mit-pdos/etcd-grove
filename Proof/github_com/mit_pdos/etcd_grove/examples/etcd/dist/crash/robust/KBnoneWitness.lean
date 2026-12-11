@@ -176,6 +176,134 @@ theorem kbRun_allocO : ⊢ |==> ∃ γrun : GName, kbRunNone (GF := GF) γrun �
   iexists γc
   iexact Ho
 
+/-- (#92 D28 (1)) **A run's certificate names**: the image map's raft and request names, the stored index's lower bounds
+`γq` and the persisted-index floor `γpf` (what `srvICK`, `srvOutK` and `srvKB`'s bounds are written in). -/
+abbrev SrvCKey : Type 1 := SrvRaft × ReqNames × GName × GName
+
+/-- (#92 D28 (1)) the run's names of `k` -/
+abbrev srvCKeyOf (k : SrvKN GF) : SrvCKey := (k.γ, k.ρo, k.γq, k.γpf)
+
+/-- (#92 D28 (1)) `k` with its certificate names at `c` (the other names kept) -/
+abbrev srvKNAt (k : SrvKN GF) (c : SrvCKey) : SrvKN GF :=
+  { k with γ := c.1, ρo := c.2.1, γq := c.2.2.1, γpf := c.2.2.2 }
+
+theorem srvCKeyOf_at (k : SrvKN GF) (c : SrvCKey) : srvCKeyOf (srvKNAt k c) = c := rfl
+
+/-- (#92 D28 (1)) **The member's payload at the run's names `c`**. -/
+def kbRunK (γrun : GName) (c : SrvCKey) (Dl Dc : Data) : IProp GF :=
+  iprop(∃ k : SrvKN GF, ⌜srvCKeyOf k = c⌝ ∗ ghostVar γrun (1 : Qp).half k.γc ∗ srvKBF k Dl Dc)
+
+instance kbRunK_timeless (γrun : GName) (c : SrvCKey) (Dl Dc : Data) : Timeless (kbRunK (GF := GF) γrun c Dl Dc) := by
+  unfold kbRunK srvKBF srvKB bkPayload; infer_instance
+
+theorem kbRunK_c (γrun : GName) (c : SrvCKey) (Dl Dc : Data) : kbRunK (GF := GF) γrun c Dl Dc ⊢ kbRunC γrun Dl Dc := by
+  unfold kbRunK kbRunC
+  iintro ⟨%k, -, Hp, HK⟩
+  iexists k
+  iframe Hp HK
+
+theorem kbRunC_k (γrun : GName) (Dl Dc : Data) : kbRunC (GF := GF) γrun Dl Dc ⊢ ∃ c, kbRunK γrun c Dl Dc := by
+  unfold kbRunK kbRunC
+  iintro ⟨%k, Hp, HK⟩
+  iexists srvCKeyOf k, k
+  iframe Hp HK
+  ipureintro; rfl
+
+/-- (#92 D28 (1)) **The commit certificate at names `c`** (`srvICKF` at `c`'s fields). -/
+def srvICKc (c : SrvCKey) (Dn S : Data) : IProp GF :=
+  iprop((□ bkImgAny c.1 c.2.1 S ∗ ⌜uint.nat (metaIdxOf Dn) ≤ uint.nat (metaIdxOf S)⌝ ∗
+    monoNatLbOwn c.2.2.1 (uint.nat (metaIdxOf S))) ∗ ⌜Robust.dbLive Dn → Robust.dbLive S⌝)
+
+theorem srvICKc_eq (k : SrvKN GF) : srvICKc (srvCKeyOf k) = srvICKF k := by
+  funext Dn S; unfold srvICKc srvICKF srvICK srvCKeyOf; rfl
+
+/-- (#92 D28 (1)) **The sync output at names `c`** (`srvOutK` at `c`'s floor). -/
+def srvOutKc (c : SrvCKey) (D : Data) : IProp GF := monoNatLbOwn c.2.2.2 (uint.nat (metaIdxOf D))
+
+theorem srvOutKc_eq (k : SrvKN GF) : srvOutKc (srvCKeyOf k) = srvOutK k := by
+  funext D; unfold srvOutKc srvOutK srvCKeyOf; rfl
+
+/-- (#92 D28 (1), KBrekey) **An image's payload at names `c`**: a run at `c` with `srvKB` at `(D, D)`. -/
+def srvRK (c : SrvCKey) (D : Data) : IProp GF := iprop(∃ k : SrvKN GF, ⌜srvCKeyOf k = c⌝ ∗ srvKB k D D)
+
+/-- `srvKB` reads no name but the certificate names, the counters' and the snapshot's: `γc`'s override keeps it. -/
+theorem srvKB_withC (k : SrvKN GF) (γc : GName) (Dl Dn : Data) : srvKB { k with γc := γc } Dl Dn = srvKB k Dl Dn := rfl
+
+theorem srvKB_withC_ent (k : SrvKN GF) (γc : GName) (Dl Dn : Data) : srvKB k Dl Dn ⊢ srvKB { k with γc := γc } Dl Dn := by
+  show srvKB k Dl Dn ⊢ srvKB k Dl Dn
+  exact .rfl
+
+/-- The boot window's arms read only `γi`, `γc`: the certificate names' override keeps them. -/
+theorem srvKBF_boot_at (k : SrvKN GF) (c : SrvCKey) (Dl Dn : Data) :
+    dghostVar k.γi (DFrac.own (1 : Qp).half) false ∗
+      (⌜bkPreImage Dl ∧ bkPreImage Dn ∧ (Robust.dbLive Dl → Robust.dbLive Dn)⌝ ∨
+        (∃ key : SrvOpenKeyT, dghostVar k.γc DFrac.discard (some key)) ∗
+          ⌜bkBootData Dl ∧ bkBootData Dn ∧ (Robust.dbLive Dl → Robust.dbLive Dn)⌝) ⊢
+    srvKBF (srvKNAt k c) Dl Dn := by
+  unfold srvKBF srvKNAt
+  iintro H
+  iright
+  iexact H
+
+/-- (#92 D28 (1), KBrekey, pre-birth arm; E #92 7610760576) **Re-keying before `wal.Create`'s shot**: the two halves of
+the pin agree on the run's `γc`, unshot, which refutes the image arm and the boot data arm (both hold `γc` shot); the
+pre-image arm is re-keyed at `c` (`srvKNAt`: the arm reads `γi` only). No update, no resource. -/
+theorem kbRun_rekeyN (γrun : GName) (c : SrvCKey) (D : Data) :
+    kbRunC (GF := GF) γrun D D ∗ kbRunNone γrun ⊢ |==> (kbRunK γrun c D D ∗ kbRunNone γrun) := by
+  unfold kbRunC kbRunNone kbRunK
+  iintro ⟨⟨%k, Hp1, HK⟩, ⟨%γc, Hp2, Hc⟩⟩
+  ihave %he := ghostVar_agree γrun _ _ _ _ $$ Hp1 Hp2
+  subst he
+  iunfold srvKBF at HK
+  icases HK with (⟨⟨%key, #Hk⟩, -⟩ | ⟨Hi, (%hp | ⟨⟨%key, #Hk⟩, -⟩)⟩)
+  · ihave %he := dghostVar_agree k.γc _ _ _ _ $$ Hc Hk
+    cases he
+  · imodintro
+    isplitl [Hp1 Hi]
+    · iexists srvKNAt k c
+      isplitr
+      · ipureintro; exact srvCKeyOf_at k c
+      isplitl [Hp1]
+      · iexact Hp1
+      iapply srvKBF_boot_at k c D D
+      iframe Hi
+      ileft; ipureintro; exact hp
+    · iexists k.γc
+      iframe Hp2 Hc
+  · ihave %he := dghostVar_agree k.γc _ _ _ _ $$ Hc Hk
+    cases he
+
+/-- (#92 D28 (1), KBrekey, born arm; E #92 7610760576) **Re-keying from an image's payload at `c`**: the image arm keeps
+its run's shot `γc` (and the pin's half at it) and takes the image payload `srvKB` at `c` (`srvRK`; `srvKB` reads no
+`γc`, `srvKB_withC`); the boot window's arms are re-keyed as before birth (`srvKNAt`), the image payload dropped. -/
+theorem kbRun_rekeyI (γrun : GName) (c : SrvCKey) (D : Data) :
+    kbRunC (GF := GF) γrun D D ∗ srvRK c D ⊢ |==> kbRunK γrun c D D := by
+  unfold kbRunC kbRunK srvRK
+  iintro ⟨⟨%k, Hp, HK⟩, ⟨%kr, %hkr, HR⟩⟩
+  iunfold srvKBF at HK
+  icases HK with (⟨#Hk, -, -⟩ | ⟨Hi, Hb⟩)
+  · imodintro
+    iexists { kr with γc := k.γc }
+    isplitr
+    · ipureintro; exact hkr
+    isplitl [Hp]
+    · iexact Hp
+    unfold srvKBF
+    ileft
+    isplitr
+    · iexact Hk
+    isplitl [HR]
+    · iapply (srvKB_withC_ent kr k.γc D D); iexact HR
+    ipureintro; exact kbOrd_refl D
+  · imodintro
+    iexists srvKNAt k c
+    isplitr
+    · ipureintro; exact srvCKeyOf_at k c
+    isplitl [Hp]
+    · iexact Hp
+    iapply srvKBF_boot_at k c D D
+    iframe Hi Hb
+
 /-- **The member's data client family** (`DataClF`, hKBnone (C′)): the payload `kbRunC` and the witnesses `kbRunNone`,
 `kbRunShot`, `kbRunOwn` at a lineage `γrun`, the index `metaIdxOf`, the pre-`wal.Create` class `bkPreImage`; the image
 certificate and the open's certificate and output are the caller's. Every field proved: S0's satisfiability witness of
@@ -204,6 +332,18 @@ def kbRunClF (imgC : w64 → Data → IProp GF) (hImgT : ∀ i D, Timeless (imgC
   -- (#92 KBshoot) `wal.Create`'s shot at any key (the payload's image arm reads only that `γc` is shot)
   KBshoot := fun γ => Iris.BI.wand_entails (kbRun_shoot γ default)
   KBalloc := kbRun_allocO
+  -- (#92 D28 (1)) keyed by the run's certificate names
+  Key := SrvCKey
+  KBk := kbRunK
+  hKBkt := fun γ c Dl Dc => kbRunK_timeless γ c Dl Dc
+  KBk_c := fun γ c Dl Dc => kbRunK_c γ c Dl Dc
+  KBc_k := fun γ Dl Dc => kbRunC_k γ Dl Dc
+  ICk := srvICKc
+  Outk := srvOutKc
+  RK := srvRK
+  -- (#92 KBrekey, E #92 7610760576) both arms: before birth (`kbRun_rekeyN`) and from an image (`kbRun_rekeyI`)
+  KBrekeyN := fun γ c D => kbRun_rekeyN γ c D
+  KBrekeyI := fun γ c D => kbRun_rekeyI γ c D
 
 end kbrun
 
