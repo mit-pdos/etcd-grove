@@ -208,7 +208,7 @@ theorem fileWriterOkLe
     · subst hx
       wp_apply os.File.Write.wp_emptyK f fd name dqf p dqp _ hfd $$ [Hf Ho Hp]
         as %n %err ⟨%hn, Hf, Ho, Hp, #Hek, #Hk⟩
-      · iframe
+      · iframe; try iframe #
       iexists n, err
       isplitr
       · ipureintro; rfl

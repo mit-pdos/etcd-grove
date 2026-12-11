@@ -18,6 +18,7 @@ public import Perennial.Golang.Theory.IfJoin
 public import Proof.os.ErrorOk
 public import Proof.errors.ErrKnown
 public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
+public import GooseLang.Ext.Fs.WriteEmpty
 
 @[expose] public section
 
@@ -45,17 +46,23 @@ variable [sem : go.Semantics]
 variable [os.Assumptions]
 
 /-- `f.Write(b)` of an empty `b` on an open fd: `(0, nil)` or `(0, err)`, the offset unchanged,
-nothing else touched (the model's empty-`Write` branch); its error is `nil` or a `*PathError` of a
-nonzero errno (`osErrKnown`, #88 W3e: what `errStrOk_of_osErrKnown` takes). `wp_empty`: without it. -/
-theorem os.File.Write.wp_emptyK (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (sl : GoSlice)
-    (dqs : DFrac) (o : w64) (hfd : 0 ≤ fd.toInt) :
-    {{ os.ownFile (GF := GF) f fd name dqf ∗ os.ownOff (GF := GF) f o ∗ sl ↦*{dqs} ([] : List w8) }}
+nothing else touched (the model's empty-`Write` branch: the extension's `WriteEmpty`, a zero-byte
+`write(2)`); its error is `nil` or a `*PathError` of a nonzero errno (`osErrKnown`, #88 W3e: what
+`errStrOk_of_osErrKnown` takes), and `nil` when `NE` holds (`NE` the caller's: the extension's step
+from the fd `fd` has errno 0 under it, `wp_emptyNE`). `wp_empty`: with `NE` false and without
+`osErrKnown`. -/
+theorem os.File.Write.wp_emptyG (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (sl : GoSlice)
+    (dqs : DFrac) (o : w64) (hfd : 0 ≤ fd.toInt) (P : IProp GF) (NE : Prop)
+    (hP : ∀ Φ : val → IProp GF, ⊢ osInv (GF := GF) -∗ P -∗ (∀ e : w64, ⌜NE → e = 0⌝ -∗ P -∗ Φ (#e)) -∗
+      WP (ExternalOp Fs.fsExt.name "WriteEmpty" (Val (#fd))) {{ Φ }}) :
+    {{ osInv (GF := GF) ∗ P ∗ os.ownFile (GF := GF) f fd name dqf ∗ os.ownOff (GF := GF) f o ∗
+        sl ↦*{dqs} ([] : List w8) }}
       (App (Val (f @!! go.GoType.PointerType os.File.ty @!! go!"Write")) (Val #sl))
     {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
-        ⌜n = W64 0⌝ ∗ os.ownFile f fd name dqf ∗ os.ownOff f o ∗ sl ↦*{dqs} ([] : List w8) ∗
-        fmtErrorOkOrNil err ∗ osErrKnown err }} := by
+        ⌜n = W64 0 ∧ (NE → err = interface.nil)⌝ ∗ P ∗ os.ownFile f fd name dqf ∗ os.ownOff f o ∗
+        sl ↦*{dqs} ([] : List w8) ∗ fmtErrorOkOrNil err ∗ osErrKnown err }} := by
   unfold os.ownOff
-  wp_start as ⟨Hf, ⟨%inner, #Hfi, Ho⟩, Hsl⟩
+  wp_start as ⟨#Hinv, HP, Hf, ⟨%inner, #Hfi, Ho⟩, Hsl⟩
   ihave #Hf2 := Hfi
   iStructNamed Hf2
   icases ownSlice_len sl _ ([] : List w8) $$ Hsl with %Hlen
@@ -71,7 +78,8 @@ theorem os.File.Write.wp_emptyK (f : Loc) (fd : w64) (name : GoString) (dqf : DF
   try wp_auto
   rw [hsl, decide_eq_true (rfl : W64 0 = W64 0)]
   try wp_auto
-  wp_apply internal.gomodel.wp_ChooseUint64 as %e -
+  wp_stub os.fsWriteEmpty.impl
+  wp_apply hP $$ Hinv HP as %e %hne HP
   ihave Hf : os.ownFile f fd name dqf $$ [Hfd0]
   · unfold os.ownFile; iexists inner; iframe; (repeat' isplitl []) <;> iassumption
   by_cases he : e = W64 0
@@ -79,9 +87,9 @@ theorem os.File.Write.wp_emptyK (f : Loc) (fd : w64) (name : GoString) (dqf : DF
     rw [decide_eq_true (rfl : W64 0 = W64 0)]
     try wp_auto
     iapply HΦ
-    iframe Hf Hsl
+    iframe HP Hf Hsl
     isplitr
-    · ipureintro; rfl
+    · ipureintro; exact ⟨rfl, fun _ => rfl⟩
     isplitl
     · iexists inner; iframe; iassumption
     isplitr
@@ -91,9 +99,9 @@ theorem os.File.Write.wp_emptyK (f : Loc) (fd : w64) (name : GoString) (dqf : DF
     try wp_auto
     wp_apply os.wp_wrapErrno_errno _ inner name e $$ Hn0 as %pe #Hpe
     iapply HΦ
-    iframe Hf Hsl
+    iframe HP Hf Hsl
     isplitr
-    · ipureintro; rfl
+    · ipureintro; exact ⟨rfl, fun h => absurd (hne h) he⟩
     isplitl
     · iexists inner; iframe; iassumption
     isplitr
@@ -106,10 +114,41 @@ theorem os.File.Write.wp_emptyK (f : Loc) (fd : w64) (name : GoString) (dqf : DF
     iright
     iexact Hpe
 
+/-- `f.Write(b)` of an empty `b` on an open fd: `(0, nil)` or `(0, err)`, the offset unchanged,
+nothing else touched; its error is `nil` or a `*PathError` of a nonzero errno (`osErrKnown`). -/
+theorem os.File.Write.wp_emptyK (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (sl : GoSlice)
+    (dqs : DFrac) (o : w64) (hfd : 0 ≤ fd.toInt) :
+    {{ osInv (GF := GF) ∗ os.ownFile (GF := GF) f fd name dqf ∗ os.ownOff (GF := GF) f o ∗
+        sl ↦*{dqs} ([] : List w8) }}
+      (App (Val (f @!! go.GoType.PointerType os.File.ty @!! go!"Write")) (Val #sl))
+    {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
+        ⌜n = W64 0⌝ ∗ os.ownFile f fd name dqf ∗ os.ownOff f o ∗ sl ↦*{dqs} ([] : List w8) ∗
+        fmtErrorOkOrNil err ∗ osErrKnown err }} := by
+  iintro %Φ ⟨#Hinv, Hf, Ho, Hsl⟩ HΦ
+  iapply os.File.Write.wp_emptyG f fd name dqf sl dqs o hfd emp False
+    (fun Φ' => by
+      iintro #Hinv' - HΦ'
+      iapply wp_osWriteEmpty fd CoPset.subseteq_top _ $$ Hinv'
+      iintro %e
+      iapply HΦ' $$ %e [] []
+      · ipureintro; exact False.elim
+      · iempintro) $$ [Hf Ho Hsl]
+  · isplitr
+    · iexact Hinv
+    isplitr
+    · iempintro
+    iframe
+  inext
+  iintro %n %err ⟨%hn, -, Hf, Ho, Hsl, #Hek, #Hk⟩
+  iapply HΦ
+  iframe Hf Ho Hsl Hek Hk
+  ipureintro; exact hn.1
+
 /-- `f.Write(b)` of an empty `b` on an open fd (`wp_emptyK` without its `osErrKnown`). -/
 theorem os.File.Write.wp_empty (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (sl : GoSlice)
     (dqs : DFrac) (o : w64) (hfd : 0 ≤ fd.toInt) :
-    {{ os.ownFile (GF := GF) f fd name dqf ∗ os.ownOff (GF := GF) f o ∗ sl ↦*{dqs} ([] : List w8) }}
+    {{ osInv (GF := GF) ∗ os.ownFile (GF := GF) f fd name dqf ∗ os.ownOff (GF := GF) f o ∗
+        sl ↦*{dqs} ([] : List w8) }}
       (App (Val (f @!! go.GoType.PointerType os.File.ty @!! go!"Write")) (Val #sl))
     {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
         ⌜n = W64 0⌝ ∗ os.ownFile f fd name dqf ∗ os.ownOff f o ∗ sl ↦*{dqs} ([] : List w8) ∗
@@ -121,6 +160,21 @@ theorem os.File.Write.wp_empty (f : Loc) (fd : w64) (name : GoString) (dqf : DFr
   iapply HΦ
   iframe Hf Ho Hsl Hek
   ipureintro; exact hn
+
+/-- **`f.Write(b)` of an empty `b` on a writable fd of a file** (`osFd`, any fraction): `wp_emptyK`,
+and no error when the file system does not fail on any file (`FsNoErrIno`: `NoIoErr`'s `WriteEmpty`
+clause; 2026-12-11, etcd-grove#92: what `fileutil.IsDirWriteable`'s `WriteFile`, and so `wal.Create`,
+need to be error-free). -/
+theorem os.File.Write.wp_emptyNE (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (sl : GoSlice)
+    (dqs : DFrac) (o : w64) (dq : DFrac) (d : OsFd) (hfd : 0 ≤ fd.toInt) (hw : d.writable = true) :
+    {{ osInv (GF := GF) ∗ osFd (GF := GF) fd dq d ∗ os.ownFile (GF := GF) f fd name dqf ∗
+        os.ownOff (GF := GF) f o ∗ sl ↦*{dqs} ([] : List w8) }}
+      (App (Val (f @!! go.GoType.PointerType os.File.ty @!! go!"Write")) (Val #sl))
+    {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
+        ⌜n = W64 0 ∧ (FsNoErrIno → err = interface.nil)⌝ ∗ osFd fd dq d ∗ os.ownFile f fd name dqf ∗
+        os.ownOff f o ∗ sl ↦*{dqs} ([] : List w8) ∗ fmtErrorOkOrNil err ∗ osErrKnown err }} :=
+  os.File.Write.wp_emptyG f fd name dqf sl dqs o hfd (osFd (GF := GF) fd dq d) FsNoErrIno
+    (fun Φ => wp_osWriteEmptyW fd dq d hw CoPset.subseteq_top Φ)
 
 set_option maxHeartbeats 2000000 in
 /-- `f.Write(b)` of a non-empty `b` of any length on an open fd at the offset `o` (`0 ≤ o ≤ size`,

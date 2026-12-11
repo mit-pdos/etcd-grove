@@ -251,6 +251,55 @@ func TestMkdirAllRemoveAll(t *testing.T) {
 // model_os_mkdirall_above.go: at an existing directory (a root) and at its parent (an
 // ancestor), Stat succeeds with a directory, Mkdir fails with EEXIST and changes nothing, and
 // MkdirAll returns nil.
+// model_os_removeall.go: RemoveAll of a directory read in Go's chunks of 1024 names, with no
+// failure and nothing else touching it, removes everything, whatever its size around the chunk
+// size: the model's passes end only at a chunk that reached the directory's end (2026-12-11).
+func TestRemoveAllChunkSizes(t *testing.T) {
+	d := extDir(t)
+	for _, n := range []int{0, 1, 1023, 1024, 1025, 2048, 2049, 3000} {
+		top := fmt.Sprintf("%s/n%d", d, n)
+		if err := os.Mkdir(top, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		for i := 0; i < n; i++ {
+			f, err := os.OpenFile(fmt.Sprintf("%s/f%d", top, i), os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o600)
+			if err != nil {
+				t.Fatal(err)
+			}
+			f.Close()
+		}
+		if err := os.RemoveAll(top); err != nil {
+			t.Fatalf("%d files: %v", n, err)
+		}
+		if _, err := os.Lstat(top); !errors.Is(err, syscall.ENOENT) {
+			t.Fatalf("%d files: after RemoveAll: %v", n, err)
+		}
+	}
+	top := d + "/nested"
+	if err := os.Mkdir(top, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 1500; i++ {
+		sub := fmt.Sprintf("%s/d%d", top, i)
+		if err := os.Mkdir(sub, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		for j := 0; j < 2; j++ {
+			f, err := os.Create(fmt.Sprintf("%s/f%d", sub, j))
+			if err != nil {
+				t.Fatal(err)
+			}
+			f.Close()
+		}
+	}
+	if err := os.RemoveAll(top); err != nil {
+		t.Fatalf("nested: %v", err)
+	}
+	if _, err := os.Lstat(top); !errors.Is(err, syscall.ENOENT) {
+		t.Fatalf("nested: after RemoveAll: %v", err)
+	}
+}
+
 func TestMkdirAllAboveRoot(t *testing.T) {
 	d, err := filepath.Abs(extDir(t))
 	if err != nil {

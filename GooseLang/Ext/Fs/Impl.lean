@@ -139,9 +139,9 @@ with no claim on what that makes durable, and closes).
   stuck while another is in flight on the same file (a restriction on programs, sound by
   construction: every client writes each file from one thread; Linux serializes a buffered write
   and a truncate on `i_rwsem` anyway); an `open` with `O_TRUNC` is such a first step. An empty
-  `pwrite` is stuck too (Go's `WriteAt` never issues one; Go's `Write` does, and the `os` model's
-  empty `Write` makes no extension step, as a zero-byte `write(2)` of an ext4 file changes nothing:
-  `File.Write.impl`). A mapped load that could see a change in flight is stuck (a
+  `pwrite` is stuck too (Go's `WriteAt` never issues one; Go's `Write` does, a zero-byte `write(2)`,
+  which is `WriteEmpty`, a step of its own that changes nothing: `models/os/model.go`, `Write`). A
+  mapped load that could see a change in flight is stuck (a
   hole), and a racing `pread` or `fstat` returns any mix. Path calls
   (`CallBegin` … step) overlap, except that a rename of a directory is stuck while another path
   call in its root's tree is in flight, and a rename across roots is stuck: Linux walks a path a
@@ -1122,6 +1122,17 @@ def IsFsStep (op : String) (v : val) (st : OsState) (e' : Expr) (st' : OsState) 
        st.proc.fds !! fd = none ∧ (∃ df, st.proc.dfds !! fd = some df) ∧ e' = Val (#(1 : w64)) ∨
        st.proc.fds !! fd = none ∧ st.proc.dfds !! fd = none ∧ st.proc.ofds !! fd = some () ∧
          e' = Val (#(2 : w64)))
+  /- **A zero-byte `write(2)`** (Go's `Write` of an empty slice issues one: `poll.FD.Write`): `#fd ↦
+  #errno`, any errno (`0` included), on any fd, nothing changing (2026-12-11, etcd-grove#92, pending
+  review). It is a step only so that `NoIoErr` can speak of it (`IoCovers`'s `WriteEmpty`: on a
+  writable fd of a covered file it has errno 0); the semantics itself allows every outcome, as the
+  `os` model's empty `Write` did before (a `gomodel.ChooseUint64` errno, which no assumption on steps
+  reaches). POSIX `write()`: "If nbyte is zero and the file is a regular file, the write() function may
+  detect and return errors as described below. In the absence of errors, or if error detection is not
+  performed, the write() function shall return zero and have no other results." Go example:
+  `examples/osfs/semantics/model_os_writefile.go` (measured, `TestEmptyWrite`: `(0, nil)` on a writable
+  fd, `EBADF` on a read-only one, the size unchanged). -/
+  | "WriteEmpty" => ∃ (fd e : w64), v = #fd ∧ st' = st ∧ e' = Val (#e)
   /- `fsync(fd)` of a directory outside the roots' trees (`ofds`, `Open`'s outside case):
   `#fd ↦ #errno`, any errno (`0` included), nothing changing: the model makes no claim about what
   it makes durable (on C it commits the journal of the directory's filesystem, which is no less
