@@ -842,7 +842,7 @@ theorem bootRestartS.kept_holds
       rw [← hHs'] at h1 h2 h3
       refine ⟨?_, walOkFrom_len (by rw [hrd']; rfl) h1 h2 h3⟩
       rw [hHs']; exact walNoDangling_catchUpRes hσ hm0 _Hahead
-    ihave #Hdv' := walDanglingValid_catchUp γ.cl (γ.snapLoc id) hσ Hrel $$ Hdv
+    ihave #Hdv' := walDanglingValid_catchUp γ.cl (γ.snapLoc o.ic.1) hσ Hrel $$ Hdv
     iunfold catchUpPostH at HPH
     icases HPH with (HRA | ⟨%c2, %H2, %hc2, HP2, HQa', #Hsy⟩)
     · -- case (A): the second one-shot shot at the first open's handle
@@ -1010,7 +1010,7 @@ theorem bootRestartS.kept_holds
       walOkFrom (walRestartHist o.Hs).length (walRestartHist o.Hs) :=
     ⟨walNoDangling_restartHist hm0, walOkFrom_len (by rw [walRead_restartHist, hσ]; rfl)
       ((walCommitLe_restartHist o.Hs).2 hcl0) (walCommitMono_restartHist hm0) (walIdxLe_restartHist.2 hidx0)⟩
-  ihave #Hdv' := walDanglingValid_restartHist γ.cl (γ.snapLoc id) o.Hs $$ Hdv
+  ihave #Hdv' := walDanglingValid_restartHist γ.cl (γ.snapLoc o.ic.1) o.Hs $$ Hdv
   imodintro; iframe Hnc
   iapply HΦ
   iframe Htt
@@ -1212,7 +1212,7 @@ theorem bootRestartS.recover_holds
       walOkFrom (walRestartHist o.Hs).length (walRestartHist o.Hs) :=
     ⟨walNoDangling_restartHist hm0, walOkFrom_len (by rw [walRead_restartHist, hσ]; rfl)
       ((walCommitLe_restartHist o.Hs).2 hcl0) (walCommitMono_restartHist hm0) (walIdxLe_restartHist.2 hidx0)⟩
-  ihave #Hdv' := walDanglingValid_restartHist γ.cl (γ.snapLoc id) o.Hs $$ Hdv
+  ihave #Hdv' := walDanglingValid_restartHist γ.cl (γ.snapLoc o.ic.1) o.Hs $$ Hdv
   imodintro; iframe Hnc
   iapply HΦ
   iframe Htt
