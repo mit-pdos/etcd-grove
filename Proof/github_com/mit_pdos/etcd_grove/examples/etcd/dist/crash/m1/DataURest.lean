@@ -1,0 +1,118 @@
+/- Lean-first (no Rocq counterpart).
+
+**Milestone 1, the data directory at rest and the pre-handover token (row D1's `RestD`, `PreD`; etcd-grove-d4 hSC,
+2026-12-11).**
+
+* `RestDU L c d` (I-B, I-F; the closed files of generation `L`): the abstract state at rest and reachable without a
+  received image (`pend`, `snaps`, `ren` empty; M1 receives no `.snap.db`, `snap/db.go:39-80` never runs), every backend
+  it holds a boot stage (I-F at `w = none`/unsaved: `DECISIONS.md` item 3), the data directory's rows at rest
+  (`Robust.dataIdleFresh`, file-level: the claims on `dd`, `member`, `member/snap`, the name `db` and its file at
+  `d.db`), and the request-id prefix's invariant at `L` (`idPfxInv`, decision R1: the generator's generation-local
+  invariant travels with the data store, `idutil/Defs.lean:644`).
+  `dataIdleFresh` is stated over a client record `DataCl` but reads only its image certificate `imgC` (the raw snapshot
+  directory's certified leftovers); `clImgU` sets it to `False` (no image is received in M1), so the at-rest crash lemmas
+  (`dataIdleFresh_crash12`, `dataIdleFresh_crash3`, generic in the record) apply as they are. Its other fields are
+  never read by `dataIdleFresh` and are set vacuously (`KBc := False`).
+* `PreDU γd` (design §3, the one-way handover; `FreshSpecs.preT`): the generation's exclusive pre-handover token, at the
+  names `γd` carries (`gnAt`).
+
+Defs tier: definitions and lemmas; no proof of a Go function. -/
+module
+
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataUBase
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.DataRestCrash
+public import Proof.go_etcd_io.etcd.pkg.v3.idutil.PfxCrash
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+set_option linter.unusedVariables false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace etcd_dist
+namespace Skel
+
+open Iris Iris.BI Iris.ProofMode Fs backend
+
+/-- **The member's data names, fixed for its life** (realization parameters; `server/config/config.go:300-352`): the
+file system's roots `R` (the WAL root `rw` among them, outside the region), the data directory `dd`, the snapshot
+directory's saved-indices map `γsd` (raft's snapshot map's authority, `snapDir_init`'s), and the request-id prefix's
+names (`gen`, `pfx`: `idPfxInv`, decision R1). -/
+structure DataNU where
+  R : Roots
+  rw : GoString
+  dd : GoString
+  γsd : GName
+  gen : GName
+  pfx : w64
+
+/-- `dataIdleFresh`'s names: the life-long overlay names it does not read (`γf`, `γix`, `γrm`) at 0. -/
+def DataNU.toN (c : DataNU) : Robust.DataN := ⟨c.R, c.rw, c.dd, c.γsd, 0, 0, 0⟩
+
+section clImg
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors}
+
+/-- **The image-certificate carrier** for `dataIdleFresh` (see the header): `imgC := False`; the rest vacuous. -/
+def clImgU : Robust.DataCl GF where
+  KBc := fun _ _ => iprop(False)
+  imgC := fun _ _ => iprop(False)
+  idx := fun _ => 0
+  hKBt := fun _ _ => by infer_instance
+  hImgT := fun _ _ => by infer_instance
+  KBat := fun _ _ _ _ => by iintro H; iexact H
+  C := ⟨fun _ => True⟩
+  IC := fun _ _ => iprop(False)
+  Out := fun _ => iprop(False)
+  KBord := fun _ _ => by iintro H; iexfalso; iexact H
+  KBnone := iprop(False)
+  KBpre := fun _ => by iintro ⟨H, -⟩; iexfalso; iexact H
+  KBown := iprop(True)
+  hKOt := by infer_instance
+  KBdrop := fun _ _ => by iintro -; itrivial
+  hKNt := by infer_instance
+
+end clImg
+
+section rest
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
+variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go.BasicIntoValInj]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
+
+/-- **The data directory at rest in generation `L`** (row D1's `RestD`; see the header). -/
+def RestDU (c : DataNU) (L : GooseLocalGS GF) (d : DA) : IProp GF :=
+  iprop(⌜d.pend = .none ∧ d.snaps = ∅ ∧ d.ren = .none ∧ ∀ D, d.db = some D → bootStageB D⌝ ∗
+    Robust.dataIdleFresh L c.toN (clImgU (GF := GF)) d.db ∗
+    idPfxInv (hG := ⟨G, Robust.atCtxD L⟩) c.gen c.pfx)
+
+/-- **The pre-handover token** (row D1's `PreD`, C13; `FreshSpecs.preT`). -/
+def PreDU (L : GooseLocalGS GF) (γd : GName) : IProp GF :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
+  iprop(∃ g : DataGU, ⌜gnAt g γd⌝ ∗ token g.γpre)
+
+instance PreDU_timeless (L : GooseLocalGS GF) (γd : GName) : Timeless (PreDU (G := G) L γd) := by
+  unfold PreDU; infer_instance
+
+/-- Two pre-handover tokens of one store are refuted (exclusive). -/
+theorem PreDU_excl (L : GooseLocalGS GF) (γd : GName) :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
+    ⊢ PreDU (G := G) L γd -∗ PreDU (G := G) L γd -∗ False := by
+  letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
+  iintro H1 H2
+  unfold PreDU
+  icases H1 with ⟨%g, %hg, H1⟩
+  icases H2 with ⟨%g', %hg', H2⟩
+  have := gnAt_agree hg hg'
+  subst this
+  iapply token_exclusive $$ H1 H2
+
+end rest
+
+end Skel
+end etcd_dist
+end EtcdGrove
+end Perennial
