@@ -31819,3 +31819,40 @@ of them is an etcd bug. SpecPlan: none (these specs are not in the plan). Eviden
   `--unsafe-no-fsync` the backend's commits are not durable, so the crash-mode open's law cannot hold there.
   *Change:* `hOpen` takes `cfg.UnsafeNoFsync' = false →`. `bootFirstS_holds` passes `bootCfgOk`'s conjunct. The flag
   is outside theorem A. *Evidence:* #92 7608633444. *Decision:* E, #92 7608654309.
+- **P15 (D15, D16).** *Defect:* `hOpen`'s create open needs the following, none of which `bootFirstS`, compK's
+  `.fresh` dir or `dataCodeF` provides:
+  - `cl.KBc ∅ ∅`;
+  - the client laws `kbStepI cl.KBc cl.IC` and `kbSyncI cl.KBc cl.Out`;
+  - `dataBootF`'s tokens and saved predicates.
+
+  *Countermodels:* `notes/hsc-countermodels.md`. *Change (approved):*
+  - (i) `bootFirstS` takes `kbStepI`/`kbSyncI` at `cl`;
+  - (ii) `dataCodeF` carries `token g.γfo ∗ savedPredOwn g.γfic … ∗ savedPredOwn g.γfout …` (btfs's);
+  - (iii) `bootFirstS`'s pre takes `cl.KBc ∅ ∅`, from S0's fresh allocation's `γi`;
+  - (iv) `hOpen` takes (i)-(iii) and P20 as arguments.
+
+  *Evidence:* #92 7608633444. *Decision:* E, #92 7608654309: each discharge to be shown at the caller first.
+  **Not applied (2026-12-10).** S0 allocates no `γi`, and `kbStepI` at `srvKBF` is proved only with `γi` shot
+  (`srvKBF_step_img`). The lead's design helper is on M5's first-start `cl`.
+- **P17 (D17), route (A).** *Defect:* `hSS`'s post (7607355847) handed code the snapshot map `ghostMapAuth dc.γd 1 ∅`.
+  The data store's snapshot-directory invariant, pinned at the mkdir (`dataSnapsB … true`, `dataHB_snap`), already
+  holds it (`snapDirBody`), so it was held twice under `notCrashed`. *Change (text):*
+  - `hSS`'s post drops the map, and `bootFirstS`'s post drops `∃ γd, ⌜γ.snapLoc id = some γd⌝ ∗ ghostMapAuth γd 1 ∅`
+    (reverting that part of 7607355847). `bootFirstS`'s premise `γ.snapLoc id = some dc.γd` stays.
+  - Until P21 moves the crash-mode `NewServer` onto the store's `snapHandle`, `btfSnapDirF.law`'s post carries the
+    map `specLent`'s `snapDir_init` takes.
+
+  **Withdrawn route (b)** (a "made, unpinned" mkdir state, with the pin and handle set at `snapDir_init`; E had
+  preferred it in 7608654309): it is not crash-safe.
+  - `compX_takeSnapMapG` sets the pin when it takes the map.
+  - At a crash the pin's receipt must turn back into the map through `dataUnbornOut`, but a made, unpinned body has
+    no invariant to take it from.
+  - `bootstrap`, `bootFirstS` and `specCaseComp` are plain triples, so code's copy is lost.
+  - Not setting the pin fails too: the next first start could not take the map again.
+
+  Route (c), a crash condition on `bootstrap`/`NewServer`, is a larger text change and was not proposed.
+  *Evidence:* #92 7608633444, 7608662214. *Decision:* E, #92 7608668884.
+- **P19.** *Defect:* `dataCodeF`'s first arm drops the `touchLeft` of `jd` (and `jm`), a leftover `.touch` that is
+  real in Go (a crash between `IsDirWriteable`'s write and remove). *Change:* that arm carries the `touchLeft`s,
+  `dataBootF` keeps them, and `hFd` becomes the identity. It lands with P15 (ii), on btfs (`DataRep`/`DataBootF`).
+  *Evidence:* #92 7608707362. *Decision:* E, #92 7608713869. Not applied on this branch.
