@@ -675,6 +675,75 @@ def dataCurO (g : DataG) (ph : DataPh) (o : DataO) : IProp GF :=
 instance dataCurO_timeless (g : DataG) (ph : DataPh) (o : DataO) : Timeless (dataCurO (GF := GF) g ph o) := by
   unfold dataCurO; infer_instance
 
+/-- (P15 (b) (C), E 7617400540) **The body's whole `γco`**, at any open: the arms where code holds no half and no open
+is current (before the birth, `ren`); `ropen γo n` and `live j true m` hold it whole at their open. -/
+def dataCoW (g : DataG) : IProp GF := iprop(∃ o : DataO, ghostVar g.γco 1 o)
+
+/-- (P15 (b) (C)) **The body's `γco` at `run o`**: half at the open `n`, and the other half too at `run false` (code's
+at `run true`, `dataCurOwn`). -/
+def dataCoRun (g : DataG) (o : Bool) (n : DataO) : IProp GF :=
+  iprop(ghostVar g.γco (1 : Qp).half n ∗ (⌜o = true⌝ ∨ ghostVar g.γco (1 : Qp).half n))
+
+instance dataCoW_timeless (g : DataG) : Timeless (dataCoW (GF := GF) g) := by unfold dataCoW; infer_instance
+instance dataCoRun_timeless (g : DataG) (o : Bool) (n : DataO) : Timeless (dataCoRun (GF := GF) g o n) := by
+  unfold dataCoRun; infer_instance
+
+/-- (P15 (b) (C)) **`dataCurOwn` agrees with the body's half**. -/
+theorem dataCurOwn_agree (g : DataG) (o n : DataO) :
+    dataCurOwn (GF := GF) g o ∗ ghostVar g.γco (1 : Qp).half n ⊢ ⌜o = n⌝ := by
+  unfold dataCurOwn
+  iintro ⟨H1, H2⟩
+  iapply ghostVar_agree g.γco o _ n _ $$ H1 H2
+
+/-- (P15 (b) (C)) **The give-back**: the body's whole `γco`, moved to `m` and split, code's half `dataCurOwn g m`. -/
+theorem dataCoW_give (g : DataG) (m : DataO) :
+    dataCoW (GF := GF) g ⊢ |==> (ghostVar g.γco (1 : Qp).half m ∗ dataCurOwn g m) := by
+  unfold dataCoW dataCurOwn
+  iintro ⟨%o, H⟩
+  imod ghostVar_update m g.γco o $$ H with H
+  imodintro
+  iapply (ghostVar_split_half g.γco (1 : Qp) m).1 $$ H
+
+/-- (P15 (b) (C)) **The take**: code's half at `o` and the body's at `n` give `o = n`, joined whole (moved to `m`). -/
+theorem dataCurOwn_take (g : DataG) (o n m : DataO) :
+    dataCurOwn (GF := GF) g o ∗ ghostVar g.γco (1 : Qp).half n ⊢ |==> (⌜o = n⌝ ∗ ghostVar g.γco 1 m) := by
+  unfold dataCurOwn
+  iintro ⟨H1, H2⟩
+  icases ghostVar_agree g.γco o _ n _ $$ H1 H2 with %he
+  imod ghostVar_update_halves m g.γco o n $$ H1 H2 with ⟨H1, H2⟩
+  imodintro
+  isplitr; · ipureintro; exact he
+  iapply (ghostVar_split_half g.γco (1 : Qp) m).2
+  iframe H1 H2
+
+/-- (P15 (b) (C)) **Whole from the two halves at `n`** (`run false`'s, `ropen`'s re-entry). -/
+theorem dataCoW_of_halves (g : DataG) (n : DataO) :
+    ghostVar (GF := GF) g.γco (1 : Qp).half n ∗ ghostVar g.γco (1 : Qp).half n ⊢ dataCoW g := by
+  unfold dataCoW
+  iintro ⟨H1, H2⟩
+  iexists n
+  iapply (ghostVar_split_half g.γco (1 : Qp) n).2
+  iframe H1 H2
+
+/-- (P15 (b) (C)) **`run false`'s `γco`, from the whole** (at the open `n`). -/
+theorem dataCoRun_false (g : DataG) (n : DataO) :
+    dataCoW (GF := GF) g ⊢ |==> dataCoRun g false n := by
+  unfold dataCoW dataCoRun
+  iintro ⟨%o, H⟩
+  imod ghostVar_update n g.γco o $$ H with H
+  icases (ghostVar_split_half g.γco (1 : Qp) n).1 $$ H with ⟨H1, H2⟩
+  imodintro
+  iframe H1
+  iright; iexact H2
+
+/-- (P15 (b) (C)) **`run false`'s `γco` whole**. -/
+theorem dataCoRun_false_W (g : DataG) (n : DataO) :
+    dataCoRun (GF := GF) g false n ⊢ dataCoW g := by
+  unfold dataCoRun
+  iintro ⟨H1, (%h | H2)⟩
+  · cases h
+  · iapply dataCoW_of_halves g n; iframe H1 H2
+
 /-- (D10, H7-D10e 2026-12-09, ledger "D10") **The payload's tie**: the open's constants `w = (x, D0)` (the body's floor
 and the data at the open, the half of `γdt` the body's other half agrees with at a crash), and the pair above the floor
 and live if `D0` is. A commit keeps it (`DataCl.KBord`): it is what the body's frozen facts (`dataDbTie` at the open)
@@ -2501,7 +2570,7 @@ def dataFirstLeft (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) : IProp
     (∃ x : Ino × DirCl × DataSub × backend.Data, ghostVar g.γdr 1 x) ∗
     dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗ (∃ J i0 : Ino, dataView g (.first, J, i0)) ∗
     dataSnapsB c g true ∗
-    ∃ p : backend.Data × backend.Data, ghostVar g.γdb 1 p ∗ ∃ w : Nat × backend.Data, ghostVar g.γdt 1 w ∗ dataLive g.o)
+    ∃ p : backend.Data × backend.Data, ghostVar g.γdb 1 p ∗ ∃ w : Nat × backend.Data, ghostVar g.γdt 1 w ∗ dataLive g.o ∗ dataCoW g)
 
 /-- (#92 gap 4) **Code's row state refutes the leftover body**: `dataFirstLeft` holds `γdr` whole. -/
 theorem dataFirstLeft_rowC (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs)
@@ -2565,7 +2634,7 @@ def dataBodyAt (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) : DataPh �
         ⌜x = 0 ∧ ∀ D, (d.db.getD ∅ = D ∨ d.pend = some D) → x ≤ cl.idx D⌝) ∗
       dataDirsF c g w blank jd cd ms n Dd ∗ dataDbFirstF w c g blank jd cd ms n Dd ∗
       dataSnapsW c g w (DataSub.snapMade ms) ∗
-      ∃ p : backend.Data × backend.Data, ghostVar g.γdb 1 p ∗ ∃ w : Nat × backend.Data, ghostVar g.γdt 1 w ∗ dataLive g.o) ∨
+      ∃ p : backend.Data × backend.Data, ghostVar g.γdb 1 p ∗ ∃ w : Nat × backend.Data, ghostVar g.γdt 1 w ∗ dataLive g.o ∗ dataCoW g) ∨
       dataFirstLeft c cl g d)
   | .opened => iprop(∃ (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) (Dd : backend.Data)
         (i0 : Ino) (Dl Dc : backend.Data) (b : DbFresh) (x : Nat),
@@ -2573,30 +2642,30 @@ def dataBodyAt (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) : DataPh �
         x ≤ cl.idx Dc ∧ x = 0⌝ ∗
       dataFresh c.γf (1 : Qp).half b ∗ (dataFloorA c x ∗ dataTakeFree g 0 ∗ dataTakeFree g 0 ∗ dataLiveReg g 0 none) ∗
       dataDirs c g false blank jd cd ms n Dd ∗
-      dataDbOpened c g ms n i0 Dd ∗ ghostVar g.γdt (1 : Qp).half (x, Dl) ∗ dataSnapsB c g true ∗ dataLive g.o)
+      dataDbOpened c g ms n i0 Dd ∗ ghostVar g.γdt (1 : Qp).half (x, Dl) ∗ dataSnapsB c g true ∗ dataLive g.o ∗ dataCoW g)
   | .moved => iprop(∃ (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) (Dd : backend.Data)
         (J i0 : Ino) (Dl Dc : backend.Data) (b : DbFresh) (x : Nat),
       ⌜dataDbTie d Dl Dc ∧ freshTie cl.C d b ∧ x ≤ cl.idx Dl ∧ x ≤ cl.idx Dc ∧ x = 0⌝ ∗ dataFresh c.γf (1 : Qp).half b ∗
       (dataFloorA c x ∗ dataTakeFree g 0 ∗ dataTakeFree g 0 ∗ dataLiveReg g 0 none) ∗ dataDirs c g true blank jd cd ms n Dd ∗
       osSpineDur jd [go!"member", go!"snap"] J ∗ dataDbNameV g .moved J i0 ∗ dataBkOpen g g.o i0 ∗
-      dghostVar g.γk DFrac.discard (some i0) ∗ ghostVar g.γdt (1 : Qp).half (x, Dl) ∗ dataSnapsB c g true ∗ dataLive g.o)
+      dghostVar g.γk DFrac.discard (some i0) ∗ ghostVar g.γdt (1 : Qp).half (x, Dl) ∗ dataSnapsB c g true ∗ dataLive g.o ∗ dataCoW g)
   | .run o => iprop(∃ (jd J i0 : Ino) (Dl Dc : backend.Data) (x : Nat) (n : DataO),
       ⌜dataDbTie d Dl Dc ∧ (c.dd, jd) ∈ c.R ∧ (o = false → x ≤ cl.idx Dl) ∧ (o = false → x ≤ cl.idx Dc) ∧
         dbLive Dl ∧ dbLive Dc⌝ ∗ dataBorn c.γf ∗
       dataFloorT c cl g x noRec ∗
       osSpineDur jd [go!"member", go!"snap"] J ∗ dataDbNameV g (.run o) J i0 ∗
-      dataBkRun c cl g o n i0 Dl Dc ∗ ghostVar n.γdt (1 : Qp).half (x, Dl) ∗ dataSnapsB c g true ∗ dataLive n)
+      dataBkRun c cl g o n i0 Dl Dc ∗ ghostVar n.γdt (1 : Qp).half (x, Dl) ∗ dataSnapsB c g true ∗ dataLive n ∗ dataCoRun g o n)
   | .ropen γo n => iprop(∃ (jd J i0 : Ino) (Dl Dc : backend.Data) (x : Nat),
       ⌜dataDbTie d Dl Dc ∧ (c.dd, jd) ∈ c.R ∧ x ≤ cl.idx Dl ∧ x ≤ cl.idx Dc ∧ dbLive Dl ∧ dbLive Dc⌝ ∗ dataBorn c.γf ∗
       dataFloorT c cl g x noRec ∗
-      osSpineDur jd [go!"member", go!"snap"] J ∗ dataDbNameV g (.ropen γo n) J i0 ∗ dataBkROpen g n i0 γo ∗ ghostVar n.γdt (1 : Qp).half (x, Dl) ∗ dataSnapsB c g true ∗ dataLive n)
+      osSpineDur jd [go!"member", go!"snap"] J ∗ dataDbNameV g (.ropen γo n) J i0 ∗ dataBkROpen g n i0 γo ∗ ghostVar n.γdt (1 : Qp).half (x, Dl) ∗ dataSnapsB c g true ∗ dataLive n ∗ ghostVar g.γco 1 n)
   | .ren j => iprop(∃ (jd J i0 is : Ino) (Ka Kb Dn Ds : backend.Data) (x xr : Nat) (er : Fs.LogEntry),
       ⌜d.db = some Dn ∧ d.pend = some Ds ∧ (c.dd, jd) ∈ c.R ∧ x ≤ cl.idx Dn ∧ x ≤ cl.idx Ds ∧
         (Dn = Ka ∨ Dn = Kb) ∧ (Ds = Ka ∨ Ds = Kb) ∧ dbLive Dn ∧ dbLive Ds⌝ ∗ dataBorn c.γf ∗
       dataFloorT c cl g x (dataRenRec c cl g j is Ds xr er) ∗
       osSpineDur jd [go!"member", go!"snap"] J ∗ dataRenNameV g j J i0 is xr er ∗ bbolt.fileHoldsMDurC i0 Dn ∗ bbolt.fileHoldsMDurC is Ds ∗
       cl.KBc Ka Kb ∗ dataSnapsB c g true ∗
-      (ghostVar g.γdb 1 (Ka, Kb) ∗ ∃ w : Nat × backend.Data, ghostVar g.γdt 1 w ∗ dataLive g.o))
+      (ghostVar g.γdb 1 (Ka, Kb) ∗ ∃ w : Nat × backend.Data, ghostVar g.γdt 1 w ∗ dataLive g.o) ∗ dataCoW g)
   | .live j false m => iprop(∃ (jd J i0 is : Ino) (Dl Dc Ds : backend.Data) (x xs xr : Nat) (er : Fs.LogEntry) (n : DataO),
       ⌜d.db = some Dl ∧ d.pend = some Ds ∧ (c.dd, jd) ∈ c.R ∧ xs ≤ cl.idx Ds ∧
         dbLive Dl ∧ dbLive Dc ∧ dbLive Ds⌝ ∗ dataBorn c.γf ∗
@@ -2604,12 +2673,12 @@ def dataBodyAt (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) : DataPh �
       dataLiveNameV g j m J i0 is xr er ∗
       dataBkOpen g n i0 ∗ ghostVar n.γdt (1 : Qp).half (x, Dl) ∗ dataLive n ∗
       bbolt.fileHoldsMDurC is Ds ∗ dataKB m cl Ds Ds ∗ ghostVar m.γdt (1 : Qp).half (xs, Ds) ∗ dataLive m ∗
-      dataSnapsB c g true)
+      dataSnapsB c g true ∗ ghostVar g.γco (1 : Qp).half n)
   | .live j true m => iprop(∃ (jd J is : Ino) (Ds : backend.Data) (x : Nat),
       ⌜d.db = some Ds ∧ d.pend = none ∧ (c.dd, jd) ∈ c.R ∧ x ≤ cl.idx Ds ∧ dbLive Ds⌝ ∗ dataBorn c.γf ∗
       dataFloorT c cl g x noRec ∗ osSpineDur jd [go!"member", go!"snap"] J ∗ dataDbNameV g (.live j true m) J is ∗
       fileHoldsMDurS is Ds ∗ dataKB m cl Ds Ds ∗ ghostVar m.γdt (1 : Qp).half (x, Ds) ∗ dataLive m ∗
-      dataSnapsB c g true)
+      dataSnapsB c g true ∗ ghostVar g.γco 1 m)
 
 /-- (window) **`first`'s row at the window flag `w`** (`dataBodyAt`'s first disjunct, its `w` fixed). -/
 def dataFirstRowAt (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (w : Bool) : IProp GF :=
@@ -2622,7 +2691,7 @@ def dataFirstRowAt (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (w : B
       dataDirsF c g w blank jd cd ms n Dd ∗ dataDbFirstF w c g blank jd cd ms n Dd ∗
       dataSnapsW c g w (DataSub.snapMade ms) ∗
       ∃ p : backend.Data × backend.Data, ghostVar g.γdb 1 p ∗ ∃ w : Nat × backend.Data, ghostVar g.γdt 1 w ∗
-        dataLive g.o)
+        dataLive g.o ∗ dataCoW g)
 
 theorem dataBodyAt_first_rows (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) :
     dataBodyAt c cl g d .first ⊣⊢ (∃ w, dataFirstRowAt c cl g d w) ∨ dataFirstLeft c cl g d := by

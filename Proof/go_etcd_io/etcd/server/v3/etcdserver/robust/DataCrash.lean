@@ -2530,7 +2530,7 @@ theorem dataBody_crash_opened : dataBodyCrashAt (GF := GF) (G := G) .opened := b
   simp only [dataBodyAt, dataUnbornIn, dataUnbornOut, dataCarryAt]
   iintro Hr #Hcr #Hsi' Hc1 Hc2 Hc3 HJs Hkept Hsn #HH Hb Hun
   imod osSharedInv_rootsOk (L := atCtxD L') c.R (E := ⊤) (by simp) $$ Hsi' with %hRok
-  icases Hb with ⟨%blank, %jd, %cd, %ms, %n, %Dd, %i0, %Dl, %Dc, %b, %x, %htie, Hfr, ⟨Hix, -⟩, Hdirs, Hop, Hγ, Hsnaps, Hlive⟩
+  icases Hb with ⟨%blank, %jd, %cd, %ms, %n, %Dd, %i0, %Dl, %Dc, %b, %x, %htie, Hfr, ⟨Hix, -⟩, Hdirs, Hop, Hγ, Hsnaps, Hlive, -⟩
   obtain ⟨hdbt, hgone, hmk, hfrt, hx1, hx2, hxz⟩ := htie
   have hx : x ≤ cl.idx Dl ∧ x ≤ cl.idx Dc := ⟨hx1, hx2⟩
   -- (D10) the carry's lifecycle clause at a crash outcome of the state at the open
@@ -2738,7 +2738,7 @@ theorem dataBody_crash_moved : dataBodyCrashAt (GF := GF) (G := G) .moved := by
   simp only [dataBodyAt, dataUnbornIn, dataUnbornOut, dataCarryAt]
   iintro Hr #Hcr #Hsi' Hc1 Hc2 Hc3 HJs Hkept Hsn #HH Hb Hun
   icases Hb with ⟨%blank, %jd, %cd, %ms, %n, %Dd, %J, %i0, %Dl, %Dc, %b, %x, %htie, Hfr, ⟨Hix, -⟩, Hdirs, Hsp, Hdn,
-    Hbo, -, Hγ, Hsnaps, Hlive⟩
+    Hbo, -, Hγ, Hsnaps, Hlive, -⟩
   obtain ⟨hdbt, hfrt, hx1, hx2, hxz⟩ := htie
   have hx : x ≤ cl.idx Dl ∧ x ≤ cl.idx Dc := ⟨hx1, hx2⟩
   iunfold dataDirs at Hdirs
@@ -2907,7 +2907,7 @@ theorem dataBody_crash_run (o : Bool) : dataBodyCrashAt (GF := GF) (G := G) (.ru
   subst hSc
   simp only [dataBodyAt, dataUnbornIn, dataUnbornOut, dataCarryAt]
   iintro Hr #Hcr #Hsi' Hc1 Hc2 Hc3 HJs Hkept Hsn #HH Hb -
-  icases Hb with ⟨%jd, %J, %i0, %Dl, %Dc, %x, %no, %htie, Hborn, Hix, Hsp, Hdn, Hbk, Hγ, Hsnaps, Hlive⟩
+  icases Hb with ⟨%jd, %J, %i0, %Dl, %Dc, %x, %no, %htie, Hborn, Hix, Hsp, Hdn, Hbk, Hγ, Hsnaps, Hlive, -⟩
   obtain ⟨hdbt, hrd, hx1, hx2, hlvl, hlvc⟩ := htie
   icases dataH_sh (hG := ⟨G, atCtxD L⟩) c cl g $$ HH with #Hsi
   -- the spine `member/snap`, durable
@@ -3024,7 +3024,7 @@ theorem dataBody_crash_ropen (γo : GName) (n : DataO) : dataBodyCrashAt (GF := 
   subst hSc
   simp only [dataBodyAt, dataUnbornIn, dataUnbornOut, dataCarryAt]
   iintro Hr #Hcr #Hsi' Hc1 Hc2 Hc3 HJs Hkept Hsn #HH Hb -
-  icases Hb with ⟨%jd, %J, %i0, %Dl, %Dc, %x, %htie, Hborn, Hix, Hsp, Hdn, Hbk, Hγ, Hsnaps, Hlive⟩
+  icases Hb with ⟨%jd, %J, %i0, %Dl, %Dc, %x, %htie, Hborn, Hix, Hsp, Hdn, Hbk, Hγ, Hsnaps, Hlive, -⟩
   obtain ⟨hdbt, hrd, hx1, hx2, hlvl, hlvc⟩ := htie
   have hx : x ≤ cl.idx Dl ∧ x ≤ cl.idx Dc := ⟨hx1, hx2⟩
   icases dataH_sh (hG := ⟨G, atCtxD L⟩) c cl g $$ HH with #Hsi
@@ -3281,7 +3281,7 @@ theorem dataBody_crash_live_dur (j : w64) (m : DataO) : dataBodyCrashAt (GF := G
   subst hSc
   simp only [dataBodyAt, dataUnbornIn, dataUnbornOut, dataCarryAt]
   iintro Hr #Hcr #Hsi' Hc1 Hc2 Hc3 HJs Hkept Hsn #HH Hb -
-  icases Hb with ⟨%jd, %J, %i0, %Dl, %x, %htie, Hborn, Hix, Hsp, Hdn, Hf, HK, Hγ, Hlive, Hsnaps⟩
+  icases Hb with ⟨%jd, %J, %i0, %Dl, %x, %htie, Hborn, Hix, Hsp, Hdn, Hf, HK, Hγ, Hlive, Hsnaps, -⟩
   obtain ⟨hdb0, -, hrd, hx1, hlvl⟩ := htie
   icases dataH_sh (hG := ⟨G, atCtxD L⟩) c cl g $$ HH with #Hsi
   -- the spine `member/snap`, durable
@@ -3383,7 +3383,7 @@ theorem dataBody_crash_live_ren (j : w64) (m : DataO) : dataBodyCrashAt (GF := G
   simp only [dataBodyAt, dataUnbornIn, dataUnbornOut, dataCarryAt]
   iintro Hr #Hcr #Hsi' Hc1 Hc2 Hc3 HJs Hkept Hsn #HH Hb -
   icases Hb with ⟨%jd, %J, %i0, %is, %Dl, %Dc, %Ds, %x, %xs, %xr, %er, %no, %htie, Hborn, Hix, Hsp, Hdn, Hbk, Hγ,
-    Hlive, Hfs, HKm, -, Hlm, Hsnaps⟩
+    Hlive, Hfs, HKm, -, Hlm, Hsnaps, -⟩
   obtain ⟨hdn, hds, hrd, -, hlvl, -, hlvs⟩ := htie
   icases dataH_sh (hG := ⟨G, atCtxD L⟩) c cl g $$ HH with #Hsi
   -- the spine `member/snap`, durable

@@ -195,12 +195,13 @@ theorem dataLiveOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (
       · inext; iunfold dataHB; iframe Hps Hpr Hpk
       imod dataView_update g _ _ (DataPh.ropen γo m, J, is) $$ Hvw Hv with ⟨Hvw, Hv⟩
       icases (h34 h').1 $$ Hn with ⟨Hn2, Hq⟩
-      imod Hclose $$ [Hw Hx Hsp Hn2 Hv Ht Hl2 Hl3 Hγ Hsn Hlv] with -
+      icases Hsn with ⟨Hsn, Hco⟩
+      imod Hclose $$ [Hw Hx Hsp Hn2 Hv Ht Hl2 Hl3 Hγ Hsn Hlv Hco] with -
       · inext; ileft; iunfold dataRep; iexists d; iframe Hw; iexists (DataPh.ropen γo m)
         isimp only [dataBodyAt]
         iexists jd, J, is, Ds, Ds, x
         isplitr; · ipureintro; exact ⟨⟨hdbs, .inl ⟨hpn, rfl⟩⟩, hrd, hx, hx, hlive, hlive⟩
-        iframe Hborn Hx Hsp Hγ Hsn Hlv
+        iframe Hborn Hx Hsp Hγ Hsn Hlv Hco
         isplitl [Hn2 Hv]
         · iunfold dataDbNameV; iunfold dataDbName
           iframe Hv
@@ -647,7 +648,11 @@ theorem dataLive_ren (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : 
         iexists bs, h
         isplitr; · ipureintro; exact ⟨hpb.1, hpb.2.1, hpb.2.2, hws⟩
         iframe Hpth Hsn1 Hcb Himg
-      imod Hclose $$ [Hw Hx Hsp Hn0 Hv2 Hbk Hγ Hlv Hfs HKm Hdm Hlm Hsn] with -
+      -- (P15 (b) (C)) the body's half of `γco` at the old open stays (code keeps its own until `dataLive_dur`)
+      icases Hlv with ⟨Hlv, Hco⟩
+      iunfold dataCoRun at Hco
+      icases Hco with ⟨Hco, -⟩
+      imod Hclose $$ [Hw Hx Hsp Hn0 Hv2 Hbk Hγ Hlv Hfs HKm Hdm Hlm Hsn Hco] with -
       · inext; ileft; iunfold dataRep; iexists (dataRenPend d Ds); iframe Hw
         iexists (DataPh.live j false m)
         isimp only [dataBodyAt]
@@ -666,8 +671,8 @@ theorem dataLive_ren (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : 
           ipureintro; exact ⟨rfl, hcd, hwd⟩
         isplitl [Hbk]
         · isimp only [dataBkRun, ↓reduceIte] at Hbk; iexact Hbk
-        iframe Hγ Hlv Hfs HKm Hdm Hlm
-        iexact Hsn
+        iframe Hγ Hlv Hfs HKm Hdm Hlm Hsn
+        iexact Hco
       imodintro
       iframe Hlog H1 H2
       iintro -
@@ -685,15 +690,15 @@ its half of `γdt` is dropped), the floor rises to `j` with the counter at `j + 
 the ceiling `j` (`dataFloorLR_dur`), the new payload's tie moves to the floor `j` (`dataKB_live m`, then
 `dataKB_intro`), and the renamed file settles. -/
 theorem dataLive_dur (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d : DataAbs) (J is : Fs.Ino) (j : w64)
-    (m : DataO) (Ds : backend.Data) (x0 : Nat) (q : Qp) (h : Fs.NamesH) (E : CoPset) (hE : (↑dataN : CoPset) ⊆ E) :
+    (m o : DataO) (Ds : backend.Data) (x0 : Nat) (q : Qp) (h : Fs.NamesH) (E : CoPset) (hE : (↑dataN : CoPset) ⊆ E) :
     ⊢ isDataStore c cl g γt -∗ ghostVar g.γa (1 : Qp).half (dataRenPend d Ds) -∗
       dataView g (.live j false m, J, is) -∗ dataTakeLive g x0 j Ds -∗
-      Fs.osNames J (.only [go!"db"]) (DFrac.own q) h -∗ nameCrash h J go!"db" (durNamed is) -∗
+      Fs.osNames J (.only [go!"db"]) (DFrac.own q) h -∗ nameCrash h J go!"db" (durNamed is) -∗ dataCurOwn g o -∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ={E}=∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ ghostVar g.γa (1 : Qp).half (dataRecD d Ds) ∗
         dataView g (.live j true m, J, is) ∗ Fs.osNames J (.only [go!"db"]) (DFrac.own q) h ∗
         dataTakeFree g (uint.nat j) ∗ ∃ (i0 : Fs.Ino) (n : DataO), dataBkOpen g n i0 ∗ dataRetired n := by
-  iintro #Hs Ha Hv Htk Hq #Hcr Hnc
+  iintro #Hs Ha Hv Htk Hq #Hcr Hco Hnc
   iunfold isDataStore at Hs
   icases Hs with ⟨#Hinv, #HH⟩
   imod inv_acc hE $$ Hinv with ⟨Hi, Hclose⟩
@@ -712,7 +717,10 @@ theorem dataLive_dur (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d :
   subst hph
   isimp only [dataBodyAt] at Hbody
   icases Hbody with ⟨%jd, %J', %i0, %is', %Dl, %Dc, %Ds', %x, %xs, %xr, %er, %n, %hl, #Hborn, Hx, Hsp, Hrn,
-    Hbo, -, Hlvn, Hfs, HK, Hγm, Hlvm, Hsn⟩
+    Hbo, -, Hlvn, Hfs, HK, Hγm, Hlvm, Hsn, Hcb⟩
+  -- (P15 (b) (C), (c1)) code's half of `γco` agrees with the body's at the old open; both move to `m`, whole
+  imod dataCurOwn_take g o n m $$ [Hco Hcb] with ⟨-, Hcm⟩
+  · iframe Hco Hcb
   iunfold dataLiveNameV at Hrn
   icases Hrn with ⟨Hrn, Hv2⟩
   icases dataView_agree g _ _ $$ Hv Hv2 with %hv2
@@ -747,7 +755,7 @@ theorem dataLive_dur (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d :
   -- the old open retires
   imod dataLive_retire n $$ Hlvn with #Hret
   ihave Hfs := bbolt.fileHoldsMDurC_S $$ Hfs
-  imod Hclose $$ [Hw Hx Hsp Hn0 Hv2 Hfs HK Hd1 Hlvm Hsn] with -
+  imod Hclose $$ [Hw Hx Hsp Hn0 Hv2 Hfs HK Hd1 Hlvm Hsn Hcm] with -
   · inext; ileft; iunfold dataRep; iexists (dataRecD d Ds'); iframe Hw; iexists (DataPh.live j true m)
     isimp only [dataBodyAt]
     iexists jd, J, is, Ds', uint.nat j
@@ -759,8 +767,8 @@ theorem dataLive_dur (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (d :
       iframe Hv2
       isplitr; · ipureintro; exact hfs'
       iexists h0; iframe Hn0 Hcr
-    iframe Hfs HK Hd1 Hlvm
-    iexact Hsn
+    iframe Hfs HK Hd1 Hlvm Hsn
+    iexact Hcm
   imodintro
   iframe Hnc Ha Hv Hq Htf
   iexists i0, n

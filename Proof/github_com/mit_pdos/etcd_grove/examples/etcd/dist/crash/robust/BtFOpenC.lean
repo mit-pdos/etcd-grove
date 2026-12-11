@@ -300,7 +300,7 @@ theorem btfOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : D
   subst hph
   isimp only [dataBodyAt] at Hbody
   icases Hbody with (⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %w, %htie, Hfr, Hlife, ⟨%xf, Hfl, %hxf⟩, Hdirs, Hdbf,
-    Hsnaps, %p, Hdb, %w, Hdt, Hlive⟩ | HL)
+    Hsnaps, %p, Hdb, %w, Hdt, Hlive, Hco⟩ | HL)
   rotate_left
   · iexfalso; iapply dataFirstLeft_rowC c cl g d x
     isplitl [HL]; · iexact HL
@@ -386,7 +386,7 @@ theorem btfOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : D
       isplitl [Hwm]; · iexact Hwm
       isplitl [Hdm]; · iexact Hdm
       iexact Hrest
-    imod Hclose $$ [Hw Hfr HKL Hwt Hfl Hcd Hcm Hn2 Hcn Hdr2 Hkf Hγk Hvb Hsnaps Hdb Hdt Hlive] with -
+    imod Hclose $$ [Hw Hfr HKL Hwt Hfl Hcd Hcm Hn2 Hcn Hdr2 Hkf Hγk Hvb Hsnaps Hdb Hdt Hlive Hco] with -
     · inext; ileft; iunfold dataRep; iexists d; iframe Hw; iexists DataPh.first
       isimp only [dataBodyAt]
       ileft
@@ -417,7 +417,7 @@ theorem btfOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : D
       isplitl [Hsnaps]
       · iapply dataSnapsW_of_B; iexact Hsnaps
       iexists ((Dd, Dd) : backend.Data × backend.Data); iframe Hdb
-      iexists ((xf, Dd) : Nat × backend.Data); iframe Hdt Hlive
+      iexists ((xf, Dd) : Nat × backend.Data); iframe Hdt Hlive Hco
     imodintro
     try dsimp only
     iframe Ha Hvw Hk Hdr Ht Hlc
@@ -495,7 +495,7 @@ theorem btfOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : D
       isplitl [Hdm]; · iexact Hdm
       iapply memRest_step _ cl.C γnm γhw s cl.KBnone KBs k b hpc
       iexact Hrest
-    imod Hclose $$ [Hw Hfr Hfl Hcd Hcm Hn Hcn' Hdr2 Hvb Ht Hl2 Hl3 Hdt1 Hsnaps Hlive] with -
+    imod Hclose $$ [Hw Hfr Hfl Hcd Hcm Hn Hcn' Hdr2 Hvb Ht Hl2 Hl3 Hdt1 Hsnaps Hlive Hco] with -
     · inext; ileft; iunfold dataRep; iexists dStep d; iframe Hw; iexists DataPh.opened
       isimp only [dataBodyAt]
       iexists blank, jd, cd, (some (jm, cm, some (J, crOutHA J h0 oc)) : DataSub), max n n', Dd, i', Dd, Dd,
@@ -526,7 +526,7 @@ theorem btfOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : D
         iexists g.γfo
         iframe Hpin Ht Hl2 Hl3 Hγk
         iexists J; iexact Hvb
-      iframe Hdt1 Hlive
+      iframe Hdt1 Hlive Hco
       iexact Hsnaps
     imodintro
     iapply hQu (oc, i') ((jd, cd, (some (jm, cm, some (J, crOutHA J h0 oc)) : DataSub), Dd) :
