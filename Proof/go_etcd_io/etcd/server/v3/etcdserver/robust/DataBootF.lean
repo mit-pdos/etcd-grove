@@ -286,7 +286,7 @@ theorem dataBootF (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (d : DataAb
     iexists false, jd, cd, ms, 0, ∅, b, false
     isplitr
     · ipureintro
-      exact ⟨.inl ⟨hdb0, .inl hpend⟩, fun _ _ _ => .inl hdb0, fun h => by rw [hsm] at h; cases h⟩
+      exact ⟨.inl ⟨hdb0, .inl hpend⟩, fun _ _ _ => .inl hdb0, fun _ h => by rw [hsm] at h; cases h⟩
     isplitl [Hf0]; · iunfold dataFresh; iexact Hf0
     isplitl [HKL Hwt]
     · iunfold dataFirstLife; ileft

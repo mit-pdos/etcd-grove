@@ -80,6 +80,28 @@ theorem dataWinH_cmS {jd jm : Ino} {n : Nat} {cd cm cm' : DirCl} {ss : Option (I
   obtain ⟨rfl, rfl, rfl⟩ := he
   exact H K (hK_cmS hS hK) jm cm js hs rfl hm (by rw [← hS.1 K go!"snap"]; exact hsn)
 
+/-- ((b′), d26b × bss 2026-12-11) `dataMkDur` across `member`'s claims changed to the same (the lend's split at
+`snap`). -/
+theorem dataMkDur_cmS {jd jm : Ino} {n : Nat} {cd cm cm' : DirCl} {ss : Option (Ino × NamesH)}
+    (hS : DirCl.Same jm n cm cm') (H : dataMkDur jd cd (some (jm, cm, ss)) n) :
+    dataMkDur jd cd (some (jm, cm', ss)) n := by
+  intro K hK jm0 cm0 js hs he
+  simp only [Option.some.injEq, Prod.mk.injEq] at he
+  obtain ⟨rfl, rfl, rfl⟩ := he
+  obtain ⟨h1, h2⟩ := H K (hK_cmS hS hK) jm cm js hs rfl
+  exact ⟨h1, by rw [← hS.1 K go!"snap"]; exact h2⟩
+
+/-- ((b′)) `dataMkDur` does not read the snapshot directory's claim history but through the keep condition: a history
+with more entries keeps it. -/
+theorem dataMkDur_js {jd jm js : Ino} {cd cm : DirCl} {hs hs' : NamesH} {n : Nat}
+    (hsub : ∀ y ∈ hs.ents, y ∈ hs'.ents)
+    (H : dataMkDur jd cd (some (jm, cm, some (js, hs))) n) :
+    dataMkDur jd cd (some (jm, cm, some (js, hs'))) n := by
+  intro K hK jm0 cm0 js0 hs0 he
+  simp only [Option.some.injEq, Prod.mk.injEq] at he
+  obtain ⟨rfl, rfl, rfl, rfl⟩ := he
+  exact H K (hK_js hsub hK) jm cm js hs rfl
+
 /-- `dataWinK` for `member`'s claims changed to the same. -/
 theorem dataWinK_cmS {jd jm : Ino} {n x : Nat} {cd cm cm' : DirCl} {ss : Option (Ino × NamesH)}
     (hS : DirCl.Same jm n cm cm') (H : dataWinK jd cd (some (jm, cm, ss)) n x) :
@@ -443,6 +465,22 @@ theorem dataGoneTie_ret {jd jm js : Ino} {cd cm : DirCl} {hs : NamesH} {n0 n : N
     (dataDbGoneK_ret (fun b => dirCl_val_allBelow cd jd K b n hcd k1)
       (fun b => dirCl_val_allBelow cm jm K b n hcm k2) (valAfter_db_ret hs js K n hw k3) hg)
 
+/-- ((b′), the return; d26b × bss 2026-12-11) **The made directories' names durable at the return** (`dataMkDur`): every
+entry of `jd`'s and `jm`'s claims is below the commit bound (D31), so a crash keeping the bound keeps the claims'
+current names, which `dataMsTie` reads. -/
+theorem dataMkDur_ret {jd jm js : Ino} {cd cm : DirCl} {hs' : NamesH} {n : Nat}
+    (hcd : ∀ c ∈ cd.hs, ∀ y e E, (y, e, E) ∈ c.ents → y < n)
+    (hcm : ∀ c ∈ cm.hs, ∀ y e E, (y, e, E) ∈ c.ents → y < n)
+    (hmt : dataMsTie jd cd (some (jm, cm, some (js, hs')))) :
+    dataMkDur jd cd (some (jm, cm, some (js, hs'))) n := by
+  intro K hK jm0 cm0 js0 hs0 he
+  obtain ⟨k1, k2, -⟩ := hK_ret hK
+  obtain ⟨h1, h2⟩ := hmt jm cm (some (js, hs')) rfl
+  simp only [Option.some.injEq, Prod.mk.injEq] at he
+  obtain ⟨rfl, rfl, rfl, rfl⟩ := he
+  rw [dirCl_val_allBelow cd jd K _ n hcd k1, dirCl_val_allBelow _ _ K _ n hcm k2]
+  exact ⟨h1, h2 _ _ rfl⟩
+
 end pure
 
 section iris
@@ -494,13 +532,15 @@ theorem dataFirst_openW (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs)
       ghostVar g.γdr (1 : Qp).half x ∗ ∃ (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) (Dd : backend.Data)
         (w : Bool),
       ⌜dataGoneTie jd cd ms n d ∧ dataLeftHA jd cd ms n blank ∧ dataMsTie jd cd ms ∧ (c.dd, jd) ∈ c.R ∧
-        cleanAbsPath c.dd ∧ c.dd.length < 4096 ∧ (w = true → dataWinH jd cd ms n)⌝ ∗
+        cleanAbsPath c.dd ∧ c.dd.length < 4096 ∧ (w = true → dataWinH jd cd ms n) ∧
+        (w = false → DataSub.snapMade ms = true → dataMkDur jd cd ms n)⌝ ∗
       cd.own jd (1 : Qp).half ∗ dataSubRowF w ms ∗ osCommitLb n ∗
       ghostVar g.γdr (1 : Qp).half ((jd, cd, ms, Dd) : Ino × DirCl × DataSub × backend.Data) ∗
       dataDbFirstF w c g blank jd cd ms n Dd ∗ dataSnapsW c g w (DataSub.snapMade ms) ∗
       (∀ (w' : Bool) (cd' : DirCl) (ms' : DataSub) (n' : Nat),
         ⌜dataGoneTie jd cd' ms' n' d ∧ dataLeftHA jd cd' ms' n' blank ∧ dataMsTie jd cd' ms' ∧
           (w' = true → dataWinH jd cd' ms' n')⌝ -∗
+        ⌜w' = false → DataSub.snapMade ms' = true → dataMkDur jd cd' ms' n'⌝ -∗
         cd'.own jd (1 : Qp).half -∗ dataSubRowF w' ms' -∗ osCommitLb n' -∗
         ghostVar g.γdr (1 : Qp).half ((jd, cd', ms', Dd) : Ino × DirCl × DataSub × backend.Data) -∗
         dataDbFirstF w' c g blank jd cd' ms' n' Dd -∗ dataSnapsW c g w' (DataSub.snapMade ms') -∗
@@ -512,20 +552,20 @@ theorem dataFirst_openW (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs)
     isplitl [HL]; · iexact HL
     iexact Hx
   iframe Hx
-  obtain ⟨hft, hgone⟩ := htie
+  obtain ⟨hft, hgone, hmk⟩ := htie
   iunfold dataDirsF at Hdirs
   icases Hdirs with ⟨%hdirs, Hcd, Hsr, Hcn, Hdr, %hmt⟩
   obtain ⟨hR, hrw, hcl, hlen, hL, hW⟩ := hdirs
   iexists blank, jd, cd, ms, n, Dd, w
   isplitr
-  · ipureintro; exact ⟨hgone, hL, hmt, hR, hcl, hlen, hW⟩
+  · ipureintro; exact ⟨hgone, hL, hmt, hR, hcl, hlen, hW, hmk⟩
   iframe Hcd Hsr Hcn Hdr Hdbf Hsnaps
-  iintro %w' %cd' %ms' %n' %hp Hcd Hsr Hcn Hdr Hdbf Hsnaps
+  iintro %w' %cd' %ms' %n' %hp %hmk' Hcd Hsr Hcn Hdr Hdbf Hsnaps
   obtain ⟨hg', hL', hmt', hW'⟩ := hp
   ileft
   iexists blank, jd, cd', ms', n', Dd, b, w'
   isplitr
-  · ipureintro; exact ⟨hft, hg'⟩
+  · ipureintro; exact ⟨hft, hg', hmk'⟩
   iframe Hfr Hlife Hfl Hdbf Hsnaps Hpd
   iunfold dataDirsF
   isplitr
@@ -558,7 +598,7 @@ theorem dataPrepS (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (Jv iv 
   simp only [Prod.mk.injEq] at hxe
   obtain ⟨e1, e2, e3, e4⟩ := hxe
   subst jdb cdb msb Ddb
-  obtain ⟨hgone, hL, hmt, -, -, -, hW⟩ := hp
+  obtain ⟨hgone, hL, hmt, -, -, -, hW, hmk⟩ := hp
   icases dataSubRowF_take w jm cm ss $$ Hsr with ⟨Hcmb, Hss⟩
   imod dirCl_toName c.R jm go!"snap" cm osShN_sub_noDataT $$ Hsi Hcmb Hcm with ⟨%hm, %h2, Hcmb, Hm, He, %hS⟩
   imod Fs.osNames_histCoh c.R jm (.only [go!"snap"]) _ hm osShN_sub_noDataT $$ Hsi Hm with ⟨Hm, %hcoh⟩
@@ -580,7 +620,9 @@ theorem dataPrepS (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (Jv iv 
     (fun _ => dataWinK_cmS hS') $$ Hdbf
   ihave Hsnaps := dataSnapsW_eq c g w
     (DataSub.snapMade_cm jm cm (DirCl.split go!"snap" hm h2) ss) $$ Hsnaps
-  ihave Hbody := Hback $$ %cd %(some (jm, DirCl.split go!"snap" hm h2, ss)) %hp4 Hcdb Hsr Hdr2 Hdbf Hsnaps
+  ihave Hbody := Hback $$ %cd %(some (jm, DirCl.split go!"snap" hm h2, ss)) %hp4
+    %(fun hw h => dataMkDur_cmS hS' (hmk hw ((DataSub.snapMade_cm jm cm (DirCl.split go!"snap" hm h2) ss).trans h)))
+    Hcdb Hsr Hdr2 Hdbf Hsnaps
   imod Hcl $$ Hbody with -
   imodintro
   iframe Hnc Hvw
@@ -728,7 +770,7 @@ theorem dataProbeLendS (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (j
   simp only [Prod.mk.injEq] at hxe
   obtain ⟨e1, e2, e3, e4⟩ := hxe
   subst jdb cdb msb Ddb
-  obtain ⟨hgone, hL, hmt, -, -, -, hW⟩ := hp
+  obtain ⟨hgone, hL, hmt, -, -, -, hW, -⟩ := hp
   icases dataSnapsW_q c g w (m := DataSub.snapMade
       (some (jm, DirCl.split go!"snap" hm h2, some (J, h)))) rfl $$ Hq Hsnaps with ⟨%hw, Hq, Hsnaps⟩
   subst hw
@@ -748,7 +790,8 @@ theorem dataProbeLendS (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (j
         dataMsTie jd cd (some (jm, DirCl.split go!"snap" hm h2, some (J, h))) ∧
         (true = true → dataWinH jd cd (some (jm, DirCl.split go!"snap" hm h2, some (J, h))) n) :=
       ⟨hgone, hL, hmt, hW⟩
-    ihave Hbody := Hback $$ %cd %(some (jm, DirCl.split go!"snap" hm h2, some (J, h))) %hp' Hcdb Hsr Hdr2 Hdbf Hsnaps
+    ihave Hbody := Hback $$ %cd %(some (jm, DirCl.split go!"snap" hm h2, some (J, h))) %hp' %(fun h => by cases h)
+      Hcdb Hsr Hdr2 Hdbf Hsnaps
     imod Hcl $$ Hbody with -
     imodintro
     try dsimp only
@@ -774,7 +817,8 @@ theorem dataProbeLendS (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (j
     ihave Hsnaps := dataSnapsW_eq c g true
       (m1 := DataSub.snapMade (some (jm, DirCl.split go!"snap" hm h2, some (J, h))))
       (m2 := DataSub.snapMade (some (jm, DirCl.split go!"snap" hm h2, some (J, hn o)))) rfl $$ Hsnaps
-    ihave Hbody := Hback $$ %cd %(some (jm, DirCl.split go!"snap" hm h2, some (J, hn o))) %hp' Hcdb Hsr Hdr2
+    ihave Hbody := Hback $$ %cd %(some (jm, DirCl.split go!"snap" hm h2, some (J, hn o))) %hp' %(fun h => by cases h)
+      Hcdb Hsr Hdr2
       Hdbf Hsnaps
     imod Hcl $$ Hbody with -
     imodintro
@@ -822,7 +866,7 @@ theorem dataMkLendS (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (jd :
     simp only [Prod.mk.injEq] at hxe
     obtain ⟨e1, e2, e3, e4⟩ := hxe
     subst jdb cdb msb Ddb
-    obtain ⟨hgone, hL, hmt, -, -, -, -⟩ := hp
+    obtain ⟨hgone, hL, hmt, -, -, -, -, -⟩ := hp
     icases dataSubRowF_notMade w (some (jm, DirCl.split go!"snap" h h2, none)) rfl $$ Hsr with ⟨%hw0, Hsr⟩
     subst hw0
     ihave Hsr := (dataSubRowF_none jm (DirCl.split go!"snap" h h2)).1 $$ Hsr
@@ -844,7 +888,7 @@ theorem dataMkLendS (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (jd :
       ihave Hsr := (DirCl.own_splitT jm _ go!"snap" h h2).2 $$ [Hm He]
       · iframe Hm He
       ihave Hsr := (dataSubRowF_none jm (DirCl.split go!"snap" h h2)).2 $$ Hsr
-      ihave Hbody := Hback $$ %false %cd %(some (jm, DirCl.split go!"snap" h h2, none)) %n %hp0 Hcdb Hsr Hcn Hdr2
+      ihave Hbody := Hback $$ %false %cd %(some (jm, DirCl.split go!"snap" h h2, none)) %n %hp0 %(fun _ h => by cases h) Hcdb Hsr Hcn Hdr2
         Hdbf Hsnaps
       imod Hcl $$ Hbody with -
       imodintro
@@ -858,7 +902,7 @@ theorem dataMkLendS (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (jd :
         ihave Hsr := (DirCl.own_splitT jm _ go!"snap" h h2).2 $$ [Ho He]
         · iframe Ho He
         ihave Hsr := (dataSubRowF_none jm (DirCl.split go!"snap" h h2)).2 $$ Hsr
-        ihave Hbody := Hback $$ %false %cd %(some (jm, DirCl.split go!"snap" h h2, none)) %n %hp0 Hcdb Hsr Hcn
+        ihave Hbody := Hback $$ %false %cd %(some (jm, DirCl.split go!"snap" h h2, none)) %n %hp0 %(fun _ h => by cases h) Hcdb Hsr Hcn
           Hdr2 Hdbf Hsnaps
         imod Hcl $$ Hbody with -
         imodintro
@@ -906,7 +950,7 @@ theorem dataMkLendS (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (jd :
         ihave Hsnaps := dataSnapsW_eq c g true (m1 := true) (m2 := DataSub.snapMade
           (some (jm, DirCl.split go!"snap" (mkSnapH jm J s x h) h2, some (J, hJ)))) rfl $$ Hsnaps
         ihave Hbody := Hback $$ %true %cd
-          %(some (jm, DirCl.split go!"snap" (mkSnapH jm J s x h) h2, some (J, hJ))) %n %hp1 Hcdb Hsr Hcn Hdr2
+          %(some (jm, DirCl.split go!"snap" (mkSnapH jm J s x h) h2, some (J, hJ))) %n %hp1 %(fun h => by cases h) Hcdb Hsr Hcn Hdr2
           Hdbf Hsnaps
         imod Hcl $$ Hbody with -
         imodintro
@@ -1172,7 +1216,7 @@ theorem dataReturnS [FsNoErrAll] (c : DataN) (cl : DataCl GF) (g : DataG) (γt :
   simp only [Prod.mk.injEq] at hxe
   obtain ⟨e1, e2, e3, e4⟩ := hxe
   subst jdb cdb msb Ddb
-  obtain ⟨hgone, hL, hmt, -, -, -, -⟩ := hp
+  obtain ⟨hgone, hL, hmt, -, -, -, -, -⟩ := hp
   icases dataSnapsW_q c g w (m := DataSub.snapMade (some (jm, DirCl.split go!"snap" hm h2, some (js, hs)))) rfl
     $$ Hq Hsnaps with ⟨%hw1, Hq, Hsnaps⟩
   subst hw1
@@ -1244,7 +1288,7 @@ theorem dataReturnS [FsNoErrAll] (c : DataN) (cl : DataCl GF) (g : DataG) (γt :
   ihave Hsnaps := dataSnapsW_eq c g false hsm $$ Hsnaps
   ihave Hbody := Hback $$ %false %cd
     %(some (jm, DirCl.split go!"snap" hm' h2, some (js, hs.restrict js (.only [go!"db"]))))
-    %n %hp' Hcdb Hsr Hlb Hdr2 Hdbf Hsnaps
+    %n %hp' %(fun _ _ => dataMkDur_ret hcd hcm (dataMsTie_hs hmt)) Hcdb Hsr Hlb Hdr2 Hdbf Hsnaps
   imod Hcl $$ Hbody with -
   imodintro
   iframe Hnc Hvw Hm HQt

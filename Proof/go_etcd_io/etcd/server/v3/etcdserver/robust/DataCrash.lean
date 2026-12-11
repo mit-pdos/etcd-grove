@@ -2183,7 +2183,7 @@ theorem dataBody_crash_first : dataBodyCrashAt (GF := GF) (G := G) .first := by
     -- raw directory at the bare image
     icases Hun with ⟨Hout, Hua⟩
     ihave Ha := dataSnapsW_unbornAuth L c g true _ (fun h => by cases h) $$ Hsnaps Hua
-    ihave Hna := snapCrash.snapDirRaw_joinNA c.R (config.snapDirOf c.dd) c.γd cl.imgC (fun _ => False) $$ Hna Ha
+    ihave Hna := snapCrash.snapDirRaw_joinNA (hG := ⟨G, atCtxD L'⟩) c.R (config.snapDirOf c.dd) c.γd cl.imgC (fun _ => iprop(False)) $$ Hna Ha
     imodintro
     iexists d', false, D4 ++ (D3 ++ (D2 ++ D1))
     isplitr; · ipureintro; exact .inl hc
