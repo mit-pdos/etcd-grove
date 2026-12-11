@@ -689,7 +689,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
             omega
           ihave #HSaveSnap := walSaveSnapCH_spec _ γ.wal.h γ.ss si rfl (1 : Qp).half _ _ _ _ true uf1 _ true HF2z
             HF2i (HF2e true) $$ Hsti
-          wp_apply HSaveSnap $$ [$Hwo $Hrd $HM1 $Hm1 $HAU] as %err ⟨%Herr, Hwo, Hrd, -, %Hs0, Hwv, -, #Hwrec⟩
+          wp_apply HSaveSnap $$ [$Hwo $Hrd $HM1 $Hm1 $HAU] as %err ⟨%Herr, Hwo, Hrd, -, %Hs0, Hwv, #HsyS, #Hwrec⟩
           subst Herr
           ihave Hwt : rnWalTok γ r (1 : Qp).half $$ [Hwo]
           · iunfold rnWalTok; iexists _; iframe Hst Hwo
@@ -719,7 +719,12 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
           · rw [HbA]; iexact HcL
           ihave HAU := rnDurK_save_law_holds γ.node γ.id γ.walK γ.wal.h _ _ _ _ γb γ.nl _ _ qms (1 : Qp).half
               HwSave HσvOk.2.2.2.2.1 (walSaveOk_idx HsOk Hfit) HScl (by rw [← Hp']; exact Hcm)
-              $$ Hdur Hwv HcLS Hdc Hsp Hrec
+              $$ Hdur Hwv HcLS Hdc Hsp Hrec []
+          · -- (#92 D22) the received snapshot's record synced by its `SaveSnap` (wal.go:1588)
+            iintro %m0 %_
+            ihave H1 := WalFs.walSyncedLb_mono (W := γ.wal.h.W) γ.wal.h.dir γ.wal.h.γ.inc (Hs0.length + 1) 1
+              (by omega) $$ HsyS
+            iexact H1
           -- (R2b-1 stage 4) the `Save` as the WAL contract's atomic update (`walSaveRn_spec`)
           ihave #HSave := walSaveRn_spec _ γ.wal.h γ.ss si rfl (1 : Qp).half _ _ _ _ _ _ $$ Hsti
           wp_apply HSave $$ [$Hwo $Hrd $HhsC $Hes $Hesw $HAU] as %err Hres
@@ -1555,17 +1560,21 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
         · iapply deliveredLogLb_committed $$ Hdlb
         ihave HAU := rnDurK_save_law_holds γ.node γ.id γ.walK γ.wal.h _ _ _ _ γb γ.nl _ _ qms (1 : Qp).half
             HwStep HσvOk.2.2.2.2.1 (rnFits_idx HappF.1 HappF.2) HScl (by rw [← Hp']; exact Hcm)
-            $$ Hdur Hwv HcLv' Hdc Hsp Hrec
+            $$ Hdur Hwv HcLv' Hdc Hsp Hrec []
+        · -- (#92 D22) no received snapshot pending
+          iintro %m0 %hm0
+          simp at hm0
         -- (R2b-1 stage 4) the `Save` as the WAL contract's atomic update; (P5) over the records with their
         -- history, the sync's lower bound when the batch must sync (`walSaveRn_spec`)
         ihave #HSave := walSaveRn_spec _ γ.wal.h γ.ss si rfl (1 : Qp).half _ _ _ _ _
             (fun Hs => iprop(rnWalViewK γ.walK ((⟨S', p', none, srvLE γ.srv (L' ++ ce)⟩ : WalView),
                 some ((⟨S, p, none, srvLE γ.srv L'⟩ : WalView), γb, Hs.length)) ∗
               walCommitLb γ.walK.ν (srvLE γ.srv (L' ++ ce)) ∗
+              walOpAt γ.wal.h Hs.length (WalOpG.save hs.toM (es.map EntryModel.toM)) ∗
               ⌜(∃ σ', walRead (Hs ++ [WalOpG.save hs.toM (es.map EntryModel.toM)]) = some σ') ∧
                 walLastHS Hs = p⌝)) $$ Hsti
         wp_apply HSave $$ [$Hwo $Hrd $HhsC $Hes $Hesw $HAU] as %err Hres
-        icases Hres with (⟨%Herr, Hwo, Hrd, %Hs, ⟨Hwv, #Hwlb, %Hsv⟩, -, Hsync⟩ | ⟨%Herr, -, -⟩)
+        icases Hres with (⟨%Herr, Hwo, Hrd, %Hs, ⟨Hwv, #Hwlb, #Hop, %Hsv⟩, -, Hsync⟩ | ⟨%Herr, -, -⟩)
         rotate_left
         · -- (fork fix 0009) a refused oversized batch: `lg.Fatal`
           rcases err with ei | _
@@ -1593,13 +1602,18 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
         unfold ncfupd
         iintro Hnc
         ihave Hcase : (letI := γ.wal.h.W; WalFs.walSyncedLb γ.wal.h.dir γ.wal.h.γ.inc (Hs.length + 1)) ∨
+            ((∃ hs0, walOpAt γ.wal.h Hs.length (WalOpG.save hs0 [])) ∗
             ⌜∀ σ, ImgOk S (srvLE γ.srv L') σ → σ.commit ≤ uint.nat p'.Commit' →
-              ImgOk S' (srvLE γ.srv (L' ++ ce)) σ⌝ $$ [Hsync]
+              ImgOk S' (srvLE γ.srv (L' ++ ce)) σ⌝) $$ [Hsync]
         · by_cases hms : walMustSync Hs hs.toM (es.map EntryModel.toM)
           · ileft; iapply Hsync; ipureintro; exact hms
-          · iright; ipureintro
+          · iright
             have hes : es.map EntryModel.toM = [] :=
               Classical.byContradiction fun hne => hms (Or.inl hne)
+            isplitr
+            · -- (#92 D22) the batch's record a `Save` of no entries
+              iexists hs.toM; rw [← hes]; iexact Hop
+            ipureintro
             rw [hes] at hms
             have hσp : σv.hs = p := HσvOk.2.1
             have ht : S.term = p.Term' := by rw [← hσp]; exact HσvOk.1.2.2.2.1.symm
