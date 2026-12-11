@@ -273,7 +273,7 @@ theorem btfOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : D
     iexact Hdr
   obtain ⟨hft, hgone, hsn⟩ := htie
   -- code's pin: past the window (`w = false`)
-  icases dataSnapsB_pinned c g d γp _ $$ [Hsnaps] with ⟨%hwm, Hsnaps⟩
+  icases dataSnapsW_pinned c g d γp _ _ $$ [Hsnaps] with ⟨%hwm, Hsnaps⟩
   · iframe Hsp Hsnaps
   obtain rfl := dataWin_false hwm
   ihave Hdirs := (dataDirsF_false c g blank jd cd ms n Dd).1 $$ Hdirs
@@ -380,7 +380,8 @@ theorem btfOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : D
         iframe Hkf Hγk
         isplitr; · ipureintro; exact hok
         iexists Jv, iv; iexact Hvb
-      iframe Hsnaps
+      isplitl [Hsnaps]
+      · iapply dataSnapsW_of_B; iexact Hsnaps
       iexists ((Dd, Dd) : backend.Data × backend.Data); iframe Hdb
       iexists ((xf, Dd) : Nat × backend.Data); iframe Hdt Hlive
     imodintro

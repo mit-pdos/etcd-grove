@@ -1469,6 +1469,36 @@ theorem dataSubRowF_take (w : Bool) (jm : Ino) (cm : DirCl) (ss : Option (Ino ×
     · simp only [dataSubRowF, dataSubClaims, ↓reduceIte, DataSub.snapMade]
       iintro ⟨%h, H, Hr⟩; iframe H; iintro %cm' H'; iframe H' Hr
 
+/-- (window, hss3 2026-12-11, the lead's OK) **A quarter of the unset pin**: in the window the body holds one (its
+unset half split at the `mkdir` of `member/snap`), code's probe token on `js` the other, which refutes a made row out
+of the window (its pin set, `dataSnapsB true`): the probe lender's case `w = false` (`dataPinQ_pinned`). -/
+def dataPinQ (γp : GName) : IProp GF := dghostVar γp (DFrac.own ((1 : Qp).half).half) (none : Option GName)
+
+/-- (window) **The images' row at the window flag**: `dataSnapsB` outside the window; in it, at the unset pin's
+quarter (`dataPinQ`), the other quarter in code's probe token. -/
+def dataSnapsW (c : DataN) (g : DataG) (w made : Bool) (d : DataAbs) : IProp GF :=
+  if w then iprop(⌜d.snaps = ∅⌝ ∗ dataPinQ g.γps ∗ ∃ S : GMap w64 backend.Data, ghostMapAuth c.γs 1 S)
+  else dataSnapsB c g made d
+
+theorem dataPinQ_pinned (g : DataG) (γk : GName) :
+    dataPin (GF := GF) g.γps γk ∗ dataPinQ g.γps ⊢ False := by
+  unfold dataPin dataPinQ
+  iintro ⟨Hp, Hn⟩
+  icases dghostVar_agree g.γps _ _ _ _ $$ Hp Hn with %he
+  cases he
+
+/-- Two quarters of the unset pin are the unset half. -/
+theorem dataPinQ_join (γp : GName) : dataPinQ (GF := GF) γp ∗ dataPinQ γp ⊢ dataPinNone GName γp := by
+  unfold dataPinQ dataPinNone
+  iintro ⟨H1, H2⟩
+  icombine H1 H2 as H
+  rw [← Qp.half_add_half ((1 : Qp).half)]
+  iexact H
+
+theorem dataSnapsW_false (c : DataN) (g : DataG) (m : Bool) (d : DataAbs) :
+    dataSnapsW (GF := GF) c g false m d ⊣⊢ dataSnapsB c g m d := by
+  unfold dataSnapsW; simp only [Bool.false_eq_true, ↓reduceIte]; exact .rfl
+
 /-- (window) **A set pin refutes the window**: the images' row at an unset pin (`dataSnapsB … false`) holds the
 pin's unset half, which a set pin `dataPin` (persistent, code's from `bootstrapSnapshot`'s return on) refutes. -/
 theorem dataSnapsB_pinned (c : DataN) (g : DataG) (d : DataAbs) (γk : GName) (m : Bool) :
@@ -1480,6 +1510,21 @@ theorem dataSnapsB_pinned (c : DataN) (g : DataG) (d : DataAbs) (γk : GName) (m
     icases dghostVar_agree g.γps _ _ _ _ $$ Hp Hn with %he
     cases he
   · iintro ⟨-, H⟩; iframe H; ipureintro; rfl
+
+/-- (window) **A set pin refutes the window** (`dataSnapsW`'s form, in the shape the closings read). -/
+theorem dataSnapsW_pinned (c : DataN) (g : DataG) (d : DataAbs) (γk : GName) (w m : Bool) :
+    dataPin (GF := GF) g.γps γk ∗ dataSnapsW c g w m d ⊢ ⌜(m && !w) = true⌝ ∗ dataSnapsB c g (m && !w) d := by
+  cases w
+  · simp only [dataSnapsW, Bool.false_eq_true, ↓reduceIte, Bool.not_false, Bool.and_true]
+    exact dataSnapsB_pinned c g d γk m
+  · simp only [dataSnapsW, ↓reduceIte]
+    iintro ⟨Hp, %h, Hq, -⟩
+    iexfalso; iapply dataPinQ_pinned g γk; iframe Hp Hq
+
+/-- (window) Back to the arm's form out of the window (the closings after `dataSnapsW_pinned`). -/
+theorem dataSnapsW_of_B (c : DataN) (g : DataG) (m : Bool) (d : DataAbs) :
+    dataSnapsB (GF := GF) c g (m && !false) d ⊢ dataSnapsW c g false m d := by
+  cases m <;> exact (dataSnapsW_false c g _ d).2
 
 /-- (window) Out of the window at a made row: `snapMade ms && !w = true`. -/
 theorem dataWin_false {ms : DataSub} {w : Bool} (h : (DataSub.snapMade ms && !w) = true) : w = false := by
@@ -2207,7 +2252,7 @@ def dataBodyAt (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) : DataPh �
       (∃ x : Nat, (dataFloorA c x ∗ dataTakeFree g 0 ∗ dataTakeFree g 0 ∗ dataLiveReg g 0 none) ∗
         ⌜x = 0 ∧ ∀ D, (d.db.getD ∅ = D ∨ d.pend = some D) → x ≤ cl.idx D⌝) ∗
       dataDirsF c g w blank jd cd ms n Dd ∗ dataDbFirstF w c g blank jd cd ms n Dd ∗
-      dataSnapsB c g (DataSub.snapMade ms && !w) d ∗
+      dataSnapsW c g w (DataSub.snapMade ms) d ∗
       ∃ p : backend.Data × backend.Data, ghostVar g.γdb 1 p ∗ ∃ w : Nat × backend.Data, ghostVar g.γdt 1 w ∗ dataLive g.o) ∨
       dataFirstLeft c cl g d)
   | .opened => iprop(∃ (blank : Bool) (jd : Ino) (cd : DirCl) (ms : DataSub) (n : Nat) (Dd : backend.Data)
@@ -2261,7 +2306,7 @@ def dataFirstRowAt (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) (w : B
       (∃ x : Nat, (dataFloorA c x ∗ dataTakeFree g 0 ∗ dataTakeFree g 0 ∗ dataLiveReg g 0 none) ∗
         ⌜x = 0 ∧ ∀ D, (d.db.getD ∅ = D ∨ d.pend = some D) → x ≤ cl.idx D⌝) ∗
       dataDirsF c g w blank jd cd ms n Dd ∗ dataDbFirstF w c g blank jd cd ms n Dd ∗
-      dataSnapsB c g (DataSub.snapMade ms && !w) d ∗
+      dataSnapsW c g w (DataSub.snapMade ms) d ∗
       ∃ p : backend.Data × backend.Data, ghostVar g.γdb 1 p ∗ ∃ w : Nat × backend.Data, ghostVar g.γdt 1 w ∗
         dataLive g.o)
 
@@ -2467,6 +2512,12 @@ instance dataSnapsB_timeless (c : DataN) (g : DataG) (made : Bool) (d : DataAbs)
     Timeless (dataSnapsB (GF := GF) c g made d) := by
   unfold dataSnapsB snapSaved; cases made <;> simp only [Bool.false_eq_true, ite_false, ite_true] <;> infer_instance
 
+instance dataSnapsW_timeless (c : DataN) (g : DataG) (w made : Bool) (d : DataAbs) :
+    Timeless (dataSnapsW (GF := GF) c g w made d) := by
+  unfold dataSnapsW dataPinQ; cases w
+  · simp only [Bool.false_eq_true, ite_false]; infer_instance
+  · simp only [ite_true]; infer_instance
+
 instance dataSubRowA_timeless (e : Bool) (q qs : Qp) (ms : DataSub) : Timeless (dataSubRowA (GF := GF) e q qs ms) := by
   unfold dataSubRowA DirCl.own
   rcases ms with _ | ⟨jm, cm, _ | ⟨js, hs⟩⟩ <;> try cases e
@@ -2627,6 +2678,7 @@ set_option synthInstance.maxHeartbeats 1000000 in
 instance dataFirstLeft_timeless (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs) :
     Timeless (dataFirstLeft (GF := GF) c cl g d) := by
   haveI := fun made => dataSnapsB_timeless (GF := GF) c g made d
+  haveI := fun w made => dataSnapsW_timeless (GF := GF) c g w made d
   haveI := fun j cs j' => osSpineDur_timeless (GF := GF) j cs j'
   haveI := fun b => dataFirstLife_timeless (GF := GF) cl g d b
   unfold dataFirstLeft; infer_instance
@@ -2647,6 +2699,7 @@ instance dataBodyAt_timeless (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataA
   haveI := fun j m J i0 is => dataLiveNameV_timeless (GF := GF) g j m J i0 is
   haveI := fun o Dl Dc => dataKB_timeless (GF := GF) o cl Dl Dc
   haveI := fun made => dataSnapsB_timeless (GF := GF) c g made d
+  haveI := fun w made => dataSnapsW_timeless (GF := GF) c g w made d
   haveI := fun e blank jd cd ms n Dd => dataDirs_timeless (GF := GF) c g e blank jd cd ms n Dd
   haveI := fun w blank jd cd ms n Dd => dataDirsF_timeless (GF := GF) c g w blank jd cd ms n Dd
   haveI := fun j cs j' => osSpineDur_timeless (GF := GF) j cs j'

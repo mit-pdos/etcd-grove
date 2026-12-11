@@ -1304,6 +1304,39 @@ theorem dataSnaps_unbornLost (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) 
     iintro %γk' _
     iexact Ha
 
+/-- (window) `dataSnaps_unbornLost` at the window flag (`dataSnapsW`): in the window the unset pin's quarter refutes a
+set pin as its half does. -/
+theorem dataSnapsW_unbornLost (L : GooseLocalGS GF) (c : DataN) (cl : DataCl GF) (g : DataG) (w made : Bool)
+    (d : DataAbs) (nec : FsNoErrAll) :
+    ⊢ £ 1 -∗ £ 1 -∗ crashed (hC := (atCtxD L).goose_crashGS) -∗ dataH (hG := ⟨G, atCtxD L⟩) c cl g -∗
+      walUnbornG (GF := GF) g.γbn -∗ dataSnapsW (hG := ⟨G, atCtxD L⟩) c g w made d ={⊤}=∗
+      dataSnapsC (hG := ⟨G, atCtxD L⟩) c d ∗
+        iprop(walUnbornG (GF := GF) g.γbn ∗
+          ∀ γk : GName, dataPin (hG := ⟨G, atCtxD L⟩) g.γps γk -∗ ghostMapAuth (GF := GF) c.γd 1 (∅ : GMap w64 Unit)) := by
+  letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  cases w
+  · iintro Hc1 Hc2 #Hcr #HH HU Hsnaps
+    ihave Hsnaps := (dataSnapsW_false c g made d).1 $$ Hsnaps
+    iapply dataSnaps_unbornLost L c cl g made d nec $$ Hc1 Hc2 Hcr HH HU Hsnaps
+  · iintro Hc1 Hc2 #Hcr #HH HU Hsnaps
+    isimp only [dataSnapsW, ↓reduceIte] at Hsnaps
+    icases Hsnaps with ⟨%h, Hpn, %S, Hs⟩
+    imodintro
+    iframe HU
+    isplitl [Hs]
+    · iunfold dataSnapsC
+      ileft
+      iexists S
+      iframe Hs
+      rw [h]
+      isplitr
+      · ipureintro; intro i D h; simp at h
+      · iapply BigSepM.bigSepM_empty.2; iempintro
+    iintro %γk Hp
+    iexfalso
+    iapply dataPinQ_pinned g γk
+    iframe Hp Hpn
+
 /-- **The open backend's crash from the pinned handle** (`memberBackend_law_KeepB`'s first phase over the component's
 payload): the commit invariant opened with the body's credit and closed on its crashed side with the token; bbolt's
 crash (`backend.dbCrash`) or the closed file's (`fileHoldsMDurC_crash`) leaves the file at the durable data or the
@@ -1987,7 +2020,7 @@ theorem dataBody_crash_first : dataBodyCrashAt (GF := GF) (G := G) .first := by
     obtain ⟨d', hc, hp', hz', hsn⟩ := first_out_gone hft hz
     ihave HH : iprop(dataH (hG := ⟨G, atCtxD L⟩) c cl g) $$ []
     · iunfold dataH; iframe Hsi Hreg
-    imod dataSnaps_unbornLost L c cl g (DataSub.snapMade ms && !w) d nec $$ Hc1 Hc2 Hcr HH Hun Hsnaps with ⟨HsC, Hout⟩
+    imod dataSnapsW_unbornLost L c cl g w (DataSub.snapMade ms) d nec $$ Hc1 Hc2 Hcr HH Hun Hsnaps with ⟨HsC, Hout⟩
     imodintro
     iexists d', false, D1
     isplitr; · ipureintro; exact .inl hc
@@ -2031,7 +2064,7 @@ theorem dataBody_crash_first : dataBodyCrashAt (GF := GF) (G := G) .first := by
     obtain ⟨d', hc, hp', hz', hsn⟩ := first_out_gone hft hz
     ihave HH : iprop(dataH (hG := ⟨G, atCtxD L⟩) c cl g) $$ []
     · iunfold dataH; iframe Hsi Hreg
-    imod dataSnaps_unbornLost L c cl g (DataSub.snapMade (some (jm, cm, ss)) && !w) d nec $$ Hc1 Hc2 Hcr HH Hun Hsnaps
+    imod dataSnapsW_unbornLost L c cl g w (DataSub.snapMade (some (jm, cm, ss))) d nec $$ Hc1 Hc2 Hcr HH Hun Hsnaps
       with ⟨HsC, Hout⟩
     imodintro
     iexists d', false, D2 ++ D1
@@ -2136,7 +2169,6 @@ theorem dataBody_crash_first : dataBodyCrashAt (GF := GF) (G := G) .first := by
   · -- (window) `member/snap` made, its invariant never allocated: the directory raw from the new generation's claims
     -- alone (the crashed tree names in it only `.touch` and `db`, `dataWinH`), the images' map never left
     -- `compX.unborn` (the body's unset pin refutes every receipt, `dataSnaps_unbornLost` at `false`)
-    isimp only [DataSub.snapMade, Bool.not_true, Bool.and_false] at Hsnaps
     have eW : ∀ b, V'.now.entry js b = hs.valAfter js K b := fun b =>
       hK3 _ hjsc b (by simp [NameSet.Mem])
     obtain ⟨hWn, -⟩ := hWin rfl K hKc jm cm js hs rfl hmem hsnap
@@ -2156,7 +2188,7 @@ theorem dataBody_crash_first : dataBodyCrashAt (GF := GF) (G := G) .first := by
       with Hna
     ihave HH : iprop(dataH (hG := ⟨G, atCtxD L⟩) c cl g) $$ []
     · iunfold dataH; iframe Hsi Hreg
-    imod dataSnaps_unbornLost L c cl g false d nec $$ Hc1 Hc2 Hcr HH Hun Hsnaps with ⟨HsC, Hout⟩
+    imod dataSnapsW_unbornLost L c cl g true _ d nec $$ Hc1 Hc2 Hcr HH Hun Hsnaps with ⟨HsC, Hout⟩
     imodintro
     iexists d', false, D4 ++ (D3 ++ (D2 ++ D1))
     isplitr; · ipureintro; exact .inl hc
@@ -2188,7 +2220,7 @@ theorem dataBody_crash_first : dataBodyCrashAt (GF := GF) (G := G) .first := by
       iexact Hsp'
     simp only [List.append_assoc]; iexact Hr
   -- the snapshot directory's handle, out of the registry
-  isimp only [dataSnapsB, DataSub.snapMade, Bool.not_false, Bool.and_true, ↓reduceIte] at Hsnaps
+  isimp only [dataSnapsW, dataSnapsB, DataSub.snapMade, Bool.not_false, Bool.and_true, Bool.false_eq_true, ↓reduceIte] at Hsnaps
   icases Hsnaps with ⟨%γk, #Hpin, Htok, HsC⟩
   ihave Hsh : iprop(|={⊤}=> snapHandle (hG := ⟨G, atCtxD L⟩) c cl g γk) $$ [Hc1]
   · iinv Hreg with Hrb Hclose

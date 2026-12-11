@@ -238,13 +238,13 @@ theorem dataFirst_openW (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs)
         cleanAbsPath c.dd ∧ c.dd.length < 4096 ∧ (w = true → dataWinH jd cd ms n)⌝ ∗
       cd.own jd (1 : Qp).half ∗ dataSubRowF w ms ∗ osCommitLb n ∗
       ghostVar g.γdr (1 : Qp).half ((jd, cd, ms, Dd) : Ino × DirCl × DataSub × backend.Data) ∗
-      dataDbFirstF w c g blank jd cd ms n Dd ∗ dataSnapsB c g (DataSub.snapMade ms && !w) d ∗
+      dataDbFirstF w c g blank jd cd ms n Dd ∗ dataSnapsW c g w (DataSub.snapMade ms) d ∗
       (∀ (w' : Bool) (cd' : DirCl) (ms' : DataSub) (n' : Nat),
         ⌜dataGoneTie jd cd' ms' n' d ∧ dataLeftHA jd cd' ms' n' blank ∧ dataMsTie jd cd' ms' ∧
           (w' = true → dataWinH jd cd' ms' n')⌝ -∗
         cd'.own jd (1 : Qp).half -∗ dataSubRowF w' ms' -∗ osCommitLb n' -∗
         ghostVar g.γdr (1 : Qp).half ((jd, cd', ms', Dd) : Ino × DirCl × DataSub × backend.Data) -∗
-        dataDbFirstF w' c g blank jd cd' ms' n' Dd -∗ dataSnapsB c g (DataSub.snapMade ms' && !w') d -∗
+        dataDbFirstF w' c g blank jd cd' ms' n' Dd -∗ dataSnapsW c g w' (DataSub.snapMade ms') d -∗
         dataBodyAt c cl g d .first) := by
   simp only [dataBodyAt]
   iintro (⟨%blank, %jd, %cd, %ms, %n, %Dd, %b, %w, %htie, Hfr, Hlife, Hfl, Hdirs, Hdbf, Hsnaps, Hpd⟩ | HL) Hx
@@ -319,8 +319,8 @@ theorem dataPrepS (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (Jv iv 
   ihave Hsr := Hss $$ %(DirCl.split go!"snap" hm h2) Hcmb
   ihave Hdbf := dataDbFirstF_carry w c g blank jd jd cd cd jm cm (DirCl.split go!"snap" hm h2) ss n Dd
     (fun _ => dataWinK_cmS hS') $$ Hdbf
-  ihave Hsnaps := dataSnapsB_eq c g d
-    (congrArg (· && !w) (DataSub.snapMade_cm jm cm (DirCl.split go!"snap" hm h2) ss)) $$ Hsnaps
+  ihave Hsnaps := dataSnapsW_eq c g w d
+    (DataSub.snapMade_cm jm cm (DirCl.split go!"snap" hm h2) ss) $$ Hsnaps
   ihave Hbody := Hback $$ %cd %(some (jm, DirCl.split go!"snap" hm h2, ss)) %hp4 Hcdb Hsr Hdr2 Hdbf Hsnaps
   imod Hcl $$ Hbody with -
   imodintro

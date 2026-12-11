@@ -393,7 +393,7 @@ theorem dataFirstOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
     iexact Hdr
   obtain ⟨hft, hgone, hsn⟩ := htie
   -- code's pin: past the window (`w = false`)
-  icases dataSnapsB_pinned c g d γp _ $$ [Hsnaps] with ⟨%hwm, Hsnaps⟩
+  icases dataSnapsW_pinned c g d γp _ _ $$ [Hsnaps] with ⟨%hwm, Hsnaps⟩
   · iframe Hsp Hsnaps
   obtain rfl := dataWin_false hwm
   ihave Hdirs := (dataDirsF_false c g blank jd cd ms n Dd).1 $$ Hdirs
@@ -503,7 +503,8 @@ theorem dataFirstOpenGlue (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
         iframe Hkf Hγk
         isplitr; · ipureintro; exact hok
         iexists Jv, iv; iexact Hvb
-      iframe Hsnaps
+      isplitl [Hsnaps]
+      · iapply dataSnapsW_of_B; iexact Hsnaps
       iexists ((D0, D0) : backend.Data × backend.Data); iframe Hdb
       iexists ((xf, D0) : Nat × backend.Data); iframe Hdt Hlv
     imodintro
