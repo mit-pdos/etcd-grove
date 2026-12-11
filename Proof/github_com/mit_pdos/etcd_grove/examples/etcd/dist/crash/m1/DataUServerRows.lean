@@ -83,8 +83,7 @@ theorem dataU.serverRows_holds (R : ImgR GF) (c : DataNU) (img : w64 → backend
   have hdd := hcfg cfg hok
   rw [hFD]
   simp only [FDU]
-  iintro HO ⟨%hc, HU⟩ ⟨%hc', HF⟩ -
-  subst hc
+  iintro HO HU HF -
   -- `backendU … true`: the `Close` pieces and `γfin`'s quarter
   iunfold backendU at HU
   icases HU with ⟨%g, %J, %i0, %γB, %be0, %hg, #Hst, Hv, #Hk, HC, Hfin, -⟩
@@ -146,8 +145,6 @@ theorem dataU.serverRows_holds (R : ImgR GF) (c : DataNU) (img : w64 → backend
     iunfold dataCodePostU
     iexists i0', b, o
     iframe Hk' Hfc Hsi
-  isplitr
-  · ipureintro; rfl
   iunfold backendHoU
   iexists g, J, i0, γB
   iframe Hst Hv Hk
