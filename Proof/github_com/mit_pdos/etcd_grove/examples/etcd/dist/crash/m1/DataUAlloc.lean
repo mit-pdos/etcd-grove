@@ -339,7 +339,7 @@ theorem dataAllocU_core (c : DataNU) (img : w64 → backend.Data → IProp GF) (
           osNames (L := atCtxD L) jd0 (.except [go!"member"]) (DFrac.own 1) hd ∗ touchLeft hd ∗
           osNames (L := atCtxD L) jm (.except [go!"snap"]) (DFrac.own 1) hm ∗ touchLeft hm) ∗
         osSpineDur jd0 [go!"member", go!"snap"] js ∗ Robust.dataSnapCall L (c.toN R) ∗
-        osNames (L := atCtxD L) js (.only [go!"db"]) (DFrac.own 1) hs ∗ Robust.dataSnapDbIdle L hs blank d.db ∗
+        osNames (L := atCtxD L) js (.only [go!"db"]) (DFrac.own 1) hs ∗ dataSnapDbIdleHU hs blank d.db ∗
         snapCrash.snapDirRaw R (config.snapDirOf c.dd) c.γsd img (fun _ : w64 => iprop(False))) $$ [Hidle]
     · icases Hidle with (⟨Hd, -, -⟩ | ⟨%jm, %hm, -, Hmi⟩)
       · imod Robust.dataSpine_excl L R jd0 js0 h E hE $$ Hsi Hsp0 Hd with %hf; exact hf.elim
@@ -365,7 +365,6 @@ theorem dataAllocU_core (c : DataNU) (img : w64 → backend.Data → IProp GF) (
       have e : hm.valAfter jm K = fun b => hm.cur !! b := funext (hsmm K)
       rw [e]; exact htm
     imod osCommitLb_zero (L := atCtxD L) with #Hlb
-    ihave Hdbi := Robust.dataSnapDbIdle_H L hs blank d.db $$ Hdbi
     iunfold Robust.dataSnapCall at Hcall
     simp only [DataNU.toN_R, DataNU.toN_dd, DataNU.toN_γd]
     icases Hcall with ⟨%hcall, #Hoi, %qc, Hq⟩
@@ -374,8 +373,8 @@ theorem dataAllocU_core (c : DataNU) (img : w64 → backend.Data → IProp GF) (
       rw [hsdo]; exact callKey_joinPath hR hjd' _
     imod ghostVar_alloc (GF := GF) ((DataPh.run false, jd0, jd0) : DataView) with ⟨%γv, Hv⟩
     icases ghostVar_split_half γv (1 : Qp) ((DataPh.run false, jd0, jd0) : DataView) $$ Hv with ⟨Hv1, Hv2⟩
-    imod ghostVar_alloc (GF := GF) (spineRowU js hs jm hm jd0 hd) with ⟨%γdr, Hdr⟩
-    icases ghostVar_split_half γdr (1 : Qp) (spineRowU js hs jm hm jd0 hd) $$ Hdr with ⟨Hdr1, Hdr2⟩
+    imod ghostVar_alloc (GF := GF) (spineRowU js hs jm hm jd0 hd (d.db.getD ∅)) with ⟨%γdr, Hdr⟩
+    icases ghostVar_split_half γdr (1 : Qp) (spineRowU js hs jm hm jd0 hd (d.db.getD ∅)) $$ Hdr with ⟨Hdr1, Hdr2⟩
     let g : DataGU := ⟨0, γpre, γk, γv, γdr, γps, γpr, γpk, γgic, γgout, γct, γfin, γrm, γwin, γpf, R⟩
     -- the snapshot directory's invariant, from the idle's raw directory at the removal facts `snapRmM g.γrm`, and the
     -- pin set at its token
@@ -416,11 +415,11 @@ theorem dataAllocU_core (c : DataNU) (img : w64 → backend.Data → IProp GF) (
       simp only [dataBodyU]
       iright
       iunfold dataFirstLeftU
-      iexists blank, jd0, js, hs, d.toAbs, 0, hs
+      iexists blank, jd0, js, hs, d.toAbs, 0, hs, d.db.getD ∅
       isplitr
       · ipureintro; exact ⟨.inl rfl, hjd', hrw, hclean, hlen, settledBelowU_of js hs 0 hss⟩
       isplitr; · iexact Hlb
-      isplitl [Hwin1]; · ileft; iframe Hwin1; ipureintro; exact ⟨rfl, hpend⟩
+      isplitl [Hwin1]; · ileft; iframe Hwin1; ipureintro; exact ⟨rfl, hpend, rfl⟩
       isplitr; · iexact Hsp
       iframe Hdbn Hdbi
       isplitl [Hk1]; · iexact Hk1
@@ -458,7 +457,7 @@ theorem dataAllocU_core (c : DataNU) (img : w64 → backend.Data → IProp GF) (
       isplitl [Hv2]; · iunfold dataView; iexact Hv2
       iframe Hp0
       isplitl [Hcd2 Hcm2 Htd Htm Hdbn2 Hdr2 Hspre]
-      · iexists jm, js, hd, hm, hs
+      · iexists jm, js, hd, hm, hs, d.db.getD ∅
         iframe Hsp Hsdm Hcd2 Hcm2 Hdbn2 Hdr2
         isplitr
         · iexists 0

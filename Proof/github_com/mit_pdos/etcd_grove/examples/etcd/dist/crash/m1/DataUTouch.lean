@@ -262,7 +262,7 @@ theorem dataRowCU_touchD (jd : Ino) (cd : DirCl) (ms : DataSub) (Dd : backend.Da
 theorem dataFirstLeftU_view (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (d : DA) (Jv iv : Ino) :
     dataFirstLeftU (GF := GF) c img g d ∗ dataView g.toG (.first, Jv, iv) ⊢ False := by
   unfold dataFirstLeftU
-  iintro ⟨⟨%blank, %jd, %js, %hs, %a, %n, %hs0, -, -, -, -, -, -, -, ⟨%J, %i0, Hv⟩, -⟩, H2⟩
+  iintro ⟨⟨%blank, %jd, %js, %hs, %a, %n, %hs0, %Dd0, -, -, -, -, -, -, -, ⟨%J, %i0, Hv⟩, -⟩, H2⟩
   icases dataView_agree g.toG _ _ $$ Hv H2 with %hv
   simp at hv
 

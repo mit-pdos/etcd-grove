@@ -384,7 +384,7 @@ theorem dataFirstLeftU_rowCx (c : DataNU) (img : w64 → backend.Data → IProp 
     (x : Ino × DirCl × DataSub × backend.Data) (hx : ∀ h, x.2.1 ≠ DirCl.whole h) :
     dataFirstLeftU (GF := GF) c img g d ∗ ghostVar g.γdr (1 : Qp).half x ⊢ False := by
   unfold dataFirstLeftU
-  iintro ⟨⟨%blank, %jd, %js, %hs, %a, %n, %hs0, -, -, -, -, -, -, -, -, -, ⟨%jm, %hd, %hm, -, -, -, -, -, H1⟩⟩, H2⟩
+  iintro ⟨⟨%blank, %jd, %js, %hs, %a, %n, %hs0, %Dd0, -, -, -, -, -, -, -, -, -, ⟨%jm, %hd, %hm, -, -, -, -, -, H1⟩⟩, H2⟩
   icases ghostVar_agree g.γdr _ _ _ _ $$ H1 H2 with %he
   exfalso; apply hx hs; rw [← he]; rfl
 
@@ -773,7 +773,7 @@ theorem dataFirstU_made (c : DataNU) (img : w64 → backend.Data → IProp GF) (
       cases he
   · iexfalso
     iunfold dataFirstLeftU at HL
-    icases HL with ⟨%blank, %jd, %js, %hs, %a, %n, %hs0, -, -, -, -, -, -, -, ⟨%J', %i0', Hv'⟩, -, -⟩
+    icases HL with ⟨%blank, %jd, %js, %hs, %a, %n, %hs0, %Dd0, -, -, -, -, -, -, -, ⟨%J', %i0', Hv'⟩, -, -⟩
     icases Robust.dataView_agree _ _ _ $$ Hv Hv' with %he
     simp at he
 
@@ -807,12 +807,13 @@ theorem spineWin_any {P Q : Prop} (γ : GName) :
   · iexists false; iexact H
   · iexists true; iexact H
 
-/-- The spine arm's row state names its six components. -/
-theorem spineRowU_inj {js hs jm hm jd hd js' hs' jm' hm' jd' hd'}
-    (h : spineRowU js hs jm hm jd hd = spineRowU js' hs' jm' hm' jd' hd') :
-    js = js' ∧ hs = hs' ∧ jm = jm' ∧ hm = hm' ∧ jd = jd' ∧ hd = hd' := by
-  simp only [spineRowU, Prod.mk.injEq, Option.some.injEq, DirCl.whole.injEq, and_true] at h
-  exact h
+/-- The spine arm's row state names its seven components. -/
+theorem spineRowU_inj {js hs jm hm jd hd Dd js' hs' jm' hm' jd' hd' Dd'}
+    (h : spineRowU js hs jm hm jd hd Dd = spineRowU js' hs' jm' hm' jd' hd' Dd') :
+    js = js' ∧ hs = hs' ∧ jm = jm' ∧ hm = hm' ∧ jd = jd' ∧ hd = hd' ∧ Dd = Dd' := by
+  simp only [spineRowU, Prod.mk.injEq, Option.some.injEq, DirCl.whole.injEq] at h
+  obtain ⟨h1, h2, ⟨h3, h4, h5, h6⟩, h7⟩ := h
+  exact ⟨h1, h2, h3, h4, h5, h6, h7⟩
 
 /-- **Spine code pins the body at `dataFirstLeftU`**: the `dataDirs` disjunct holds the view at `first`, which code's
 view at the spine marker `.run false` refutes (D2 finding 9). -/
@@ -850,23 +851,34 @@ theorem dataSnapDbIdleH_cur (hs : NamesH) (blank : Bool) (o : Option backend.Dat
   · isplitr; · ipureintro; exact .inr ⟨i, hi⟩
     iright; iexists i; iframe H; ipureintro; exact hi
 
+/-- (D3-19) `dataSnapDbIdleHU`'s current `db` entry: nothing or a file. -/
+theorem dataSnapDbIdleHU_cur (hs : NamesH) (blank : Bool) (o : Option backend.Data) :
+    dataSnapDbIdleHU (GF := GF) hs blank o ⊢
+      ⌜hs.cur !! go!"db" = none ∨ ∃ i, hs.cur !! go!"db" = some (.file i)⌝ ∗ dataSnapDbIdleHU hs blank o := by
+  unfold dataSnapDbIdleHU
+  iintro (%h | ⟨%i, %hi, H⟩)
+  · isplitr; · ipureintro; exact .inl h.1
+    ileft; ipureintro; exact h
+  · isplitr; · ipureintro; exact .inr ⟨i, hi⟩
+    iright; iexists i; iframe H; ipureintro; exact hi
+
 /-- **What the spine arm's body says at a call's entry**: the data directory is a root of the generation's roots and a
 clean path, and the claim's current `db` entry (code's history `hs`, by the row value `spineRowU`) is nothing or a
 file (at rest, `dataSnapDbIdleH`; in the window, the unlink removed it). -/
 theorem dataLeftU_entry (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (d : DA) (js : Ino)
-    (hs : NamesH) (jmR : Ino) (hmR : NamesH) (jdR : Ino) (hdR : NamesH) :
-    dataFirstLeftU (GF := GF) c img g d ∗ ghostVar g.γdr (1 : Qp).half (spineRowU js hs jmR hmR jdR hdR) ⊢
+    (hs : NamesH) (jmR : Ino) (hmR : NamesH) (jdR : Ino) (hdR : NamesH) (DdR : backend.Data) :
+    dataFirstLeftU (GF := GF) c img g d ∗ ghostVar g.γdr (1 : Qp).half (spineRowU js hs jmR hmR jdR hdR DdR) ⊢
       ⌜cleanAbsPath c.dd ∧ (hs.cur !! go!"db" = none ∨ ∃ i, hs.cur !! go!"db" = some (.file i))⌝ ∗
       (∃ jd, ⌜(c.dd, jd) ∈ g.R⌝ ∗ osSpineDur jd [go!"member", go!"snap"] js) ∗
-      dataFirstLeftU c img g d ∗ ghostVar g.γdr (1 : Qp).half (spineRowU js hs jmR hmR jdR hdR) := by
+      dataFirstLeftU c img g d ∗ ghostVar g.γdr (1 : Qp).half (spineRowU js hs jmR hmR jdR hdR DdR) := by
   unfold dataFirstLeftU
-  iintro ⟨⟨%blank, %jd, %js', %hs', %a, %n, %hs0, %hp, #Hn, Hw, #Hsp, Hcl, Hidle, Hk, Hv, Hsn,
+  iintro ⟨⟨%blank, %jd, %js', %hs', %a, %n, %hs0, %Dd0, %hp, #Hn, Hw, #Hsp, Hcl, Hidle, Hk, Hv, Hsn,
     ⟨%jm, %hd, %hm, %ht, #Hsdm, #Hsm, Hcd, Hcm, Hdr⟩⟩, Hx⟩
   icases spineWin_pure g.γwin $$ Hw with ⟨%hw, Hw⟩
   icases ghostVar_agree g.γdr _ _ _ _ $$ Hdr Hx with %he
-  obtain ⟨hj, hh, hjm, hhm, hjd, hhd⟩ := spineRowU_inj he
-  subst js'; subst hs'; subst jmR; subst hmR; subst jdR; subst hdR
-  icases dataSnapDbIdleH_cur hs0 blank a.db $$ Hidle with ⟨%hc0, Hidle⟩
+  obtain ⟨hj, hh, hjm, hhm, hjd, hhd, hDd⟩ := spineRowU_inj he
+  subst js'; subst hs'; subst jmR; subst hmR; subst jdR; subst hdR; subst DdR
+  icases dataSnapDbIdleHU_cur hs0 blank a.db $$ Hidle with ⟨%hc0, Hidle⟩
   have hcur : hs.cur !! go!"db" = none ∨ ∃ i, hs.cur !! go!"db" = some (.file i) := by
     rcases hw with ⟨hw1, -⟩ | ⟨⟨i, x, s, hw1⟩, -, -⟩
     · rw [hw1]; exact hc0
@@ -878,7 +890,7 @@ theorem dataLeftU_entry (c : DataNU) (img : w64 → backend.Data → IProp GF) (
   isplitr; · ipureintro; exact ⟨hp.2.2.2.1, hcur⟩
   isplitr; · iexists jd; iframe Hsp; ipureintro; exact hp.2.1
   isplitr [Hx]
-  · iexists blank, jd, js, hs, a, n, hs0
+  · iexists blank, jd, js, hs, a, n, hs0, Dd0
     iframe Hn Hsp Hcl Hidle Hk Hv Hsn
     isplitr; · ipureintro; exact hp
     isplitl [Hw]; · iexact Hw
@@ -891,30 +903,30 @@ half of `(J, .only [db])` is at `h`; it is given out, with the abort (the body u
 the unlink's outcome, both halves of `γdr` at it, and, at a logged unlink, the removal's window (the body-internal
 state pending `∅`, the file's rows at the pre-unlink history). -/
 theorem dataLeftU_rmLend (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (d : DA) (J : Ino)
-    (h : NamesH) (i : Ino) (hi : h.cur !! go!"db" = some (.file i)) (jmR : Ino) (hmR : NamesH) (jdR : Ino) (hdR : NamesH) :
-    dataFirstLeftU (GF := GF) c img g d ∗ ghostVar g.γdr (1 : Qp).half (spineRowU J h jmR hmR jdR hdR) ⊢
-      osNames J (.only [go!"db"]) (DFrac.own (1 : Qp).half) h ∗ ghostVar g.γdr (1 : Qp).half (spineRowU J h jmR hmR jdR hdR) ∗
+    (h : NamesH) (i : Ino) (hi : h.cur !! go!"db" = some (.file i)) (jmR : Ino) (hmR : NamesH) (jdR : Ino) (hdR : NamesH) (DdR : backend.Data) :
+    dataFirstLeftU (GF := GF) c img g d ∗ ghostVar g.γdr (1 : Qp).half (spineRowU J h jmR hmR jdR hdR DdR) ⊢
+      osNames J (.only [go!"db"]) (DFrac.own (1 : Qp).half) h ∗ ghostVar g.γdr (1 : Qp).half (spineRowU J h jmR hmR jdR hdR DdR) ∗
       ((osNames J (.only [go!"db"]) (DFrac.own (1 : Qp).half) h -∗ dataFirstLeftU c img g d) ∧
        (∀ o : Option (Nat × Nat), osNames J (.only [go!"db"]) (DFrac.own (1 : Qp).half) (rmOutHoU J i h o) -∗
-          ghostVar g.γdr (1 : Qp).half (spineRowU J h jmR hmR jdR hdR) -∗ ghostVar g.γwin ((1 : Qp).half) false ==∗
-          dataFirstLeftU c img g d ∗ ghostVar g.γdr (1 : Qp).half (spineRowU J (rmOutHoU J i h o) jmR hmR jdR hdR) ∗
+          ghostVar g.γdr (1 : Qp).half (spineRowU J h jmR hmR jdR hdR DdR) -∗ ghostVar g.γwin ((1 : Qp).half) false ==∗
+          dataFirstLeftU c img g d ∗ ghostVar g.γdr (1 : Qp).half (spineRowU J (rmOutHoU J i h o) jmR hmR jdR hdR DdR) ∗
           ghostVar g.γwin ((1 : Qp).half) o.isSome)) := by
   unfold dataFirstLeftU
-  iintro ⟨⟨%blank, %jd, %js, %hs, %a, %n, %hs0, %hp, #Hn, Hw, #Hsp, Hcl, Hidle, Hk, Hv, Hsn,
+  iintro ⟨⟨%blank, %jd, %js, %hs, %a, %n, %hs0, %Dd0, %hp, #Hn, Hw, #Hsp, Hcl, Hidle, Hk, Hv, Hsn,
     ⟨%jm, %hd, %hm, %ht, #Hsdm, #Hsm, Hcd, Hcm, Hdr⟩⟩, Hx⟩
   icases spineWin_pure g.γwin $$ Hw with ⟨%hw, Hw⟩
   icases ghostVar_agree g.γdr _ _ _ _ $$ Hdr Hx with %he
-  obtain ⟨hj, hh, hjm, hhm, hjd, hhd⟩ := spineRowU_inj he
-  subst js; subst hs; subst jmR; subst hmR; subst jdR; subst hdR
+  obtain ⟨hj, hh, hjm, hhm, hjd, hhd, hDd⟩ := spineRowU_inj he
+  subst js; subst hs; subst jmR; subst hmR; subst jdR; subst hdR; subst DdR
   obtain ⟨hrel, hR, hrw, hcl, hlen, hset⟩ := hp
-  have hrest : h = hs0 ∧ a.pend = none := by
+  have hrest : h = hs0 ∧ a.pend = none ∧ a.db.getD ∅ = Dd0 := by
     rcases hw with hw | ⟨⟨i', x, s, rfl⟩, -, -⟩
     · exact hw
     · exfalso
       simp only [NamesH.log] at hi
       rw [restrictN_lookup _ _ _ (by simp [NameSet.Mem]), GMap.lookup_delete_eq] at hi
       cases hi
-  obtain ⟨rfl, hpa⟩ := hrest
+  obtain ⟨rfl, hpa, hDd0⟩ := hrest
   icases Hw with (⟨-, Hwb⟩ | ⟨%hB, -⟩)
   rotate_left
   · exfalso; have hB2 := hB.2.2; rw [hpa] at hB2; cases hB2
@@ -927,10 +939,10 @@ theorem dataLeftU_rmLend (c : DataNU) (img : w64 → backend.Data → IProp GF) 
   isplitl [Hx]; · iexact Hx
   isplit
   · iintro Hcl
-    iexists blank, jd, J, h, d.toAbs, n, h
+    iexists blank, jd, J, h, d.toAbs, n, h, Dd0
     isplitr; · ipureintro; exact ⟨hrel, hR, hrw, hcl, hlen, hset⟩
     isplitr; · iexact Hn
-    isplitl [Hwb]; · ileft; iframe Hwb; ipureintro; exact ⟨rfl, hpa⟩
+    isplitl [Hwb]; · ileft; iframe Hwb; ipureintro; exact ⟨rfl, hpa, hDd0⟩
     isplitr; · iexact Hsp
     isplitl [Hcl]; · iexact Hcl
     isplitl [Hidle]; · iexact Hidle
@@ -939,15 +951,15 @@ theorem dataLeftU_rmLend (c : DataNU) (img : w64 → backend.Data → IProp GF) 
     isplitl [Hsn]; · iexact Hsn
     iexists jm, hd, hm; iframe Hsdm Hsm Hcd Hcm Hdr; ipureintro; exact ht
   · iintro %o Hcl Hx Hwc
-    imod ghostVar_update_halves (spineRowU J (rmOutHoU J i h o) jm hm jd hd) g.γdr _ _ $$ Hdr Hx with ⟨Hdr, Hx⟩
+    imod ghostVar_update_halves (spineRowU J (rmOutHoU J i h o) jm hm jd hd Dd0) g.γdr _ _ $$ Hdr Hx with ⟨Hdr, Hx⟩
     imod ghostVar_update_halves o.isSome g.γwin _ _ $$ Hwb Hwc with ⟨Hwb, Hwc⟩
     imodintro
     isplitr [Hx Hwc]
     · rcases o with _ | ⟨x, s⟩
-      · iexists blank, jd, J, (rmOutHoU J i h none), d.toAbs, n, h
+      · iexists blank, jd, J, (rmOutHoU J i h none), d.toAbs, n, h, Dd0
         isplitr; · ipureintro; exact ⟨hrel, hR, hrw, hcl, hlen, hset⟩
         isplitr; · iexact Hn
-        isplitl [Hwb]; · ileft; isimp only [Option.isSome_none] at Hwb; iframe Hwb; ipureintro; exact ⟨rfl, hpa⟩
+        isplitl [Hwb]; · ileft; isimp only [Option.isSome_none] at Hwb; iframe Hwb; ipureintro; exact ⟨rfl, hpa, hDd0⟩
         isplitr; · iexact Hsp
         isplitl [Hcl]; · iexact Hcl
         isplitl [Hidle]; · iexact Hidle
@@ -955,7 +967,7 @@ theorem dataLeftU_rmLend (c : DataNU) (img : w64 → backend.Data → IProp GF) 
         isplitl [Hv]; · iexact Hv
         isplitl [Hsn]; · iexact Hsn
         iexists jm, hd, hm; iframe Hsdm Hsm Hcd Hcm Hdr; ipureintro; exact ht
-      · iexists blank, jd, J, (rmOutHoU J i h (some (x, s))), ({ db := d.db, pend := some ∅ } : Robust.DataAbs), n, h
+      · iexists blank, jd, J, (rmOutHoU J i h (some (x, s))), ({ db := d.db, pend := some ∅ } : Robust.DataAbs), n, h, Dd0
         isplitr; · ipureintro; exact ⟨.inr ⟨hdp, rfl⟩, hR, hrw, hcl, hlen, hset⟩
         isplitr; · iexact Hn
         isplitl [Hwb]; · iright; isimp only [Option.isSome_some] at Hwb; iframe Hwb; ipureintro; exact ⟨⟨i, x, s, rfl⟩, hset, rfl⟩
@@ -972,29 +984,30 @@ theorem dataLeftU_rmLend (c : DataNU) (img : w64 → backend.Data → IProp GF) 
 at the row value naming `J` with code's history `h` (no current `db`, settled below the committed `N`) move to the
 abstract state `d.removed`, at rest at `h`. -/
 theorem dataLeftU_closeRm (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (d : DA) (J : Ino)
-    (h : NamesH) (N : Nat) (hcur : h.cur !! go!"db" = none) (hset : settledBelowU J h N) (jmR : Ino) (hmR : NamesH) (jdR : Ino) (hdR : NamesH) (w : Bool) :
-    dataFirstLeftU (GF := GF) c img g d ∗ ghostVar g.γdr (1 : Qp).half (spineRowU J h jmR hmR jdR hdR) ∗ osCommitLb N ∗
+    (h : NamesH) (N : Nat) (hcur : h.cur !! go!"db" = none) (hset : settledBelowU J h N) (jmR : Ino) (hmR : NamesH) (jdR : Ino) (hdR : NamesH) (DdR : backend.Data) (w : Bool) :
+    dataFirstLeftU (GF := GF) c img g d ∗ ghostVar g.γdr (1 : Qp).half (spineRowU J h jmR hmR jdR hdR DdR) ∗ osCommitLb N ∗
         ghostVar g.γwin ((1 : Qp).half) w ==∗
-      dataFirstLeftU c img g d.removed ∗ ghostVar g.γdr (1 : Qp).half (spineRowU J h jmR hmR jdR hdR) ∗ ghostVar g.γwin ((1 : Qp).half) false := by
+      dataFirstLeftU c img g d.removed ∗ ghostVar g.γdr (1 : Qp).half (spineRowU J h jmR hmR jdR hdR ∅) ∗ ghostVar g.γwin ((1 : Qp).half) false := by
   unfold dataFirstLeftU
-  iintro ⟨⟨%blank, %jd, %js, %hs, %a, %n, %hs0, %hp, -, Hw, #Hsp, Hcl, -, Hk, Hv, Hsn,
+  iintro ⟨⟨%blank, %jd, %js, %hs, %a, %n, %hs0, %Dd0, %hp, -, Hw, #Hsp, Hcl, -, Hk, Hv, Hsn,
     ⟨%jm, %hd, %hm, %ht, #Hsdm, #Hsm, Hcd, Hcm, Hdr⟩⟩, Hx, #HN, Hwc⟩
   icases spineWin_any g.γwin $$ Hw with ⟨%w', Hwb⟩
   imod ghostVar_update_halves false g.γwin _ _ $$ Hwb Hwc with ⟨Hwb, Hwc⟩
   icases ghostVar_agree g.γdr _ _ _ _ $$ Hdr Hx with %he
-  obtain ⟨hj, hh, hjm, hhm, hjd, hhd⟩ := spineRowU_inj he
-  subst js; subst hs; subst jmR; subst hmR; subst jdR; subst hdR
+  obtain ⟨hj, hh, hjm, hhm, hjd, hhd, hDd⟩ := spineRowU_inj he
+  subst js; subst hs; subst jmR; subst hmR; subst jdR; subst hdR; subst DdR
   obtain ⟨-, hR, hrw, hcl, hlen, -⟩ := hp
+  imod ghostVar_update_halves (spineRowU J h jm hm jd hd ∅) g.γdr _ _ $$ Hdr Hx with ⟨Hdr, Hx⟩
   imodintro
   isplitr [Hx Hwc]
-  · iexists blank, jd, J, h, d.removed.toAbs, N, h
+  · iexists blank, jd, J, h, d.removed.toAbs, N, h, ∅
     isplitr; · ipureintro; exact ⟨.inl rfl, hR, hrw, hcl, hlen, hset⟩
     isplitr; · iexact HN
-    isplitl [Hwb]; · ileft; iframe Hwb; ipureintro; exact ⟨rfl, rfl⟩
+    isplitl [Hwb]; · ileft; iframe Hwb; ipureintro; exact ⟨rfl, rfl, rfl⟩
     isplitr; · iexact Hsp
     isplitl [Hcl]; · iexact Hcl
     isplitr
-    · iunfold Robust.dataSnapDbIdleH
+    · iunfold dataSnapDbIdleHU
       ileft; ipureintro; exact ⟨hcur, rfl⟩
     isplitl [Hk]; · iexact Hk
     isplitl [Hv]; · iexact Hv
@@ -1267,20 +1280,20 @@ theorem callKey_snapDirOfU (R : Roots) (dd : GoString) (jd : Ino) (hR : RootsOk 
 `h` (where `db` names the file `i`), its unshot half of `γk` and its view at the spine marker, with the store's
 invariant, give the update: the store opened inside (`osAuMask`), the body's half lent (`dataLeftU_rmLend`). -/
 theorem dataRmAUFS [go.BasicIntoValInj] (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (γd γk0 : GName)
-    (J : Ino) (h : NamesH) (i J0 i0 : Ino) (hi : h.cur !! go!"db" = some (.file i)) (jmR : Ino) (hmR : NamesH) (jdR : Ino) (hdR : NamesH) :
-    ⊢ dataStoreInvU (GF := GF) c img g γd -∗ Robust.dataPin g.γps γk0 -∗ ghostVar g.γdr (1 : Qp).half (spineRowU J h jmR hmR jdR hdR) -∗
+    (J : Ino) (h : NamesH) (i J0 i0 : Ino) (hi : h.cur !! go!"db" = some (.file i)) (jmR : Ino) (hmR : NamesH) (jdR : Ino) (hdR : NamesH) (DdR : backend.Data) :
+    ⊢ dataStoreInvU (GF := GF) c img g γd -∗ Robust.dataPin g.γps γk0 -∗ ghostVar g.γdr (1 : Qp).half (spineRowU J h jmR hmR jdR hdR DdR) -∗
       dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) -∗ dataView g.toG (.run false, J0, i0) -∗
       ghostVar g.γwin ((1 : Qp).half) false -∗
       osAUnc (L := hG.goose_localGS) (osNames J (.only [go!"db"]) (DFrac.own (1 : Qp).half) h)
         (rmFileOutN J (.only [go!"db"]) go!"db" i h (DFrac.own (1 : Qp).half))
-        (fun o => iprop(ghostVar g.γdr (1 : Qp).half (spineRowU J (rmOutHoU J i h o) jmR hmR jdR hdR) ∗
+        (fun o => iprop(ghostVar g.γdr (1 : Qp).half (spineRowU J (rmOutHoU J i h o) jmR hmR jdR hdR DdR) ∗
           dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗ dataView g.toG (.run false, J0, i0) ∗
           ghostVar g.γwin ((1 : Qp).half) o.isSome)) := by
   iintro #Hs #Hpin Hx Hk Hv Hwc
   iunfold dataStoreInvU at Hs
   icases Hs with ⟨#Hinv, -⟩
   iapply osAUnc_coiter _ _ _
-    (iprop(ghostVar g.γdr (1 : Qp).half (spineRowU J h jmR hmR jdR hdR) ∗
+    (iprop(ghostVar g.γdr (1 : Qp).half (spineRowU J h jmR hmR jdR hdR DdR) ∗
       dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗ dataView g.toG (.run false, J0, i0) ∗
       ghostVar g.γwin ((1 : Qp).half) false))
     osAuMask $$ [] [Hx Hk Hv Hwc]
@@ -1304,7 +1317,7 @@ theorem dataRmAUFS [go.BasicIntoValInj] (c : DataNU) (img : w64 → backend.Data
   · iframe Hb Hpin
   icases dataBodyU_first_spine c img g d J0 i0 $$ [Hb Hv] with ⟨Hb, Hv⟩
   · iframe Hb Hv
-  icases dataLeftU_rmLend c img g d J h i hi jmR hmR jdR hdR $$ [Hb Hx] with ⟨Hsr, Hx, Hback⟩
+  icases dataLeftU_rmLend c img g d J h i hi jmR hmR jdR hdR DdR $$ [Hb Hx] with ⟨Hsr, Hx, Hback⟩
   · iframe Hb Hx
   iapply fupd_mask_intro Iris.Std.LawfulSet.empty_subset
   iintro Hclose
@@ -1363,15 +1376,15 @@ entry, settled below the committed `N`), the body closes at `d.removed` (`dataLe
 commits. -/
 theorem dataFS_finalU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU) (γd γk0 : GName) (J : Ino)
     (h : NamesH) (J0 i0 : Ino) (N : Nat) (Q : DA → Unit → IProp GF)
-    (hcur : h.cur !! go!"db" = none) (hset : settledBelowU J h N) (jmR : Ino) (hmR : NamesH) (jdR : Ino) (hdR : NamesH)
+    (hcur : h.cur !! go!"db" = none) (hset : settledBelowU J h N) (jmR : Ino) (hmR : NamesH) (jdR : Ino) (hdR : NamesH) (DdR : backend.Data)
     (w : Bool) :
     ⊢ notCrashed (GF := GF) -∗ dataStoreInvU c img g γd -∗ Robust.dataPin g.γps γk0 -∗ osCommitLb N -∗
-      ghostVar g.γdr (1 : Qp).half (spineRowU J h jmR hmR jdR hdR) -∗
+      ghostVar g.γdr (1 : Qp).half (spineRowU J h jmR hmR jdR hdR DdR) -∗
       dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) -∗ dataView g.toG (.run false, J0, i0) -∗
       ghostVar g.γwin ((1 : Qp).half) w -∗
       osAUncX (L := hG.goose_localGS) (fun d => dataAbsU (GF := GF) γd (1 : Qp).half d)
         (fun d (_ : Unit) => dataAbsU (GF := GF) γd (1 : Qp).half d.removed) Q dataMU -∗
-      |={⊤}=> notCrashed ∗ ghostVar g.γdr (1 : Qp).half (spineRowU J h jmR hmR jdR hdR) ∗
+      |={⊤}=> notCrashed ∗ ghostVar g.γdr (1 : Qp).half (spineRowU J h jmR hmR jdR hdR ∅) ∗
         dghostVar g.γk (DFrac.own (1 : Qp).half) (none : Option Ino) ∗ dataView g.toG (.run false, J0, i0) ∗
         ghostVar g.γwin ((1 : Qp).half) false ∗ ∃ d, Q d () := by
   iintro Hnc #Hs #Hpin #HN Hx Hk Hv Hwc Hau
@@ -1391,7 +1404,7 @@ theorem dataFS_finalU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g 
   · iframe Hb Hpin
   icases dataBodyU_first_spine c img g d J0 i0 $$ [Hb Hv] with ⟨Hb, Hv⟩
   · iframe Hb Hv
-  imod dataLeftU_closeRm c img g d J h N hcur hset jmR hmR jdR hdR w $$ [Hb Hx Hwc] with ⟨Hb, Hx, Hwc⟩
+  imod dataLeftU_closeRm c img g d J h N hcur hset jmR hmR jdR hdR DdR w $$ [Hb Hx Hwc] with ⟨Hb, Hx, Hwc⟩
   · iframe Hb Hx HN Hwc
   ihave Hacc := osAUncX_unfold _ _ _ dataMU $$ Hau
   unfold osAUncXPre
@@ -1448,7 +1461,7 @@ theorem dataRemoveFS_wp [go.BasicIntoValInj] (hspec : EtcdGrove.removeBackendDur
   icases dataStoreInvU_parts c img g γd $$ Hs with ⟨#Hinv, #Hos, #Hsi, %hfs⟩
   obtain ⟨hne, hfit⟩ := hfs
   iunfold dataCodeFSUT at Hfs
-  icases Hfs with ⟨%jd, %J0, %i0, Hv, Hpd, ⟨%jm, %js, %hd, %hm, %hs, #Hsp, #Hsdm, Hcd, Hcm, Hcl, Hx, ⟨%nc, #Hnc0,
+  icases Hfs with ⟨%jd, %J0, %i0, Hv, Hpd, ⟨%jm, %js, %hd, %hm, %hs, %Dd, #Hsp, #Hsdm, Hcd, Hcm, Hcl, Hx, ⟨%nc, #Hnc0,
     %hset⟩, Htd⟩, ⟨%q, Hq⟩, Hk, #Hph⟩
   iunfold osPathS at Hpd
   icases Hpd with ⟨%r, %j0, %cs, %hp, Hspn⟩
@@ -1473,7 +1486,7 @@ theorem dataRemoveFS_wp [go.BasicIntoValInj] (hspec : EtcdGrove.removeBackendDur
   · iframe Hb Hpin
   icases dataBodyU_first_spine c img g d0 J0 i0 $$ [Hb Hv] with ⟨Hb, Hv⟩
   · iframe Hb Hv
-  icases dataLeftU_entry c img g d0 js hs jm hm jd hd $$ [Hb Hx] with ⟨%hen, ⟨%jd', %hjd', #Hsp'⟩, Hb, Hx⟩
+  icases dataLeftU_entry c img g d0 js hs jm hm jd hd Dd $$ [Hb Hx] with ⟨%hen, ⟨%jd', %hjd', #Hsp'⟩, Hb, Hx⟩
   · iframe Hb Hx
   obtain ⟨hcl, hcur⟩ := hen
   imod Hclose $$ [Hd Hrm Hb] with -
@@ -1508,7 +1521,7 @@ theorem dataRemoveFS_wp [go.BasicIntoValInj] (hspec : EtcdGrove.removeBackendDur
     rotate_left
     · rw [hdb] at hi'; cases hi'
     iintro Hnc
-    imod dataFS_finalU c img g γd γk0 js hs J0 i0 nc Q hdb hset jm hm jd hd false $$ Hnc Hs Hpin Hnc0 Hx Hk Hv Hwc Hau
+    imod dataFS_finalU c img g γd γk0 js hs J0 i0 nc Q hdb hset jm hm jd hd Dd false $$ Hnc Hs Hpin Hnc0 Hx Hk Hv Hwc Hau
       with ⟨Hnc, Hx, Hk, Hv, Hwc, HQ⟩
     imodintro
     iframe Hnc
@@ -1520,7 +1533,7 @@ theorem dataRemoveFS_wp [go.BasicIntoValInj] (hspec : EtcdGrove.removeBackendDur
       isplitl [Hv]; · iexact Hv
       isplitl [Hpd]; · iexact Hpd
       isplitl [Hcd Htd Hcm Hcl Hx]
-      · iexists jm, js, hd, hm, hs
+      · iexists jm, js, hd, hm, hs, ∅
         isplitr; · iexact Hsp
         isplitr; · iexact Hsdm
         isplitl [Hcd]; · iexact Hcd
@@ -1536,7 +1549,7 @@ theorem dataRemoveFS_wp [go.BasicIntoValInj] (hspec : EtcdGrove.removeBackendDur
       iexact Hph
     · iframe HQ Hwc
   · -- `db` names the file `i`: the unlink lent from the store, then the commit at the sync's bound
-    ihave Hau1 := dataRmAUFS c img g γd γk0 js hs i J0 i0 hi jm hm jd hd $$ Hs Hpin Hx Hk Hv Hwc
+    ihave Hau1 := dataRmAUFS c img g γd γk0 js hs i J0 i0 hi jm hm jd hd Dd $$ Hs Hpin Hx Hk Hv Hwc
     wp_apply (hS _ hmem (Qp.half_add_half 1) hfit) $$ [Hq Hcl Hau1]
       as %err ⟨-, -, Hq, %herr, Hpost⟩
     · iframe Hz Hos Hsi HpJ Hq Hcl
@@ -1561,7 +1574,7 @@ theorem dataRemoveFS_wp [go.BasicIntoValInj] (hspec : EtcdGrove.removeBackendDur
       · rw [Nat.max_eq_right hle]; iexact Hn'
       · rw [Nat.max_eq_left hle]; iexact Hnc0
     iintro Hnc
-    imod dataFS_finalU c img g γd γk0 js (rmOutHoU js i hs (some (y, s))) J0 i0 (max nc n) Q hcur' hset' jm hm jd hd _
+    imod dataFS_finalU c img g γd γk0 js (rmOutHoU js i hs (some (y, s))) J0 i0 (max nc n) Q hcur' hset' jm hm jd hd Dd _
       $$ Hnc Hs Hpin HN Hx Hk Hv Hwc Hau with ⟨Hnc, Hx, Hk, Hv, Hwc, HQ⟩
     imodintro
     iframe Hnc
@@ -1573,7 +1586,7 @@ theorem dataRemoveFS_wp [go.BasicIntoValInj] (hspec : EtcdGrove.removeBackendDur
       isplitl [Hv]; · iexact Hv
       isplitl [Hpd]; · iexact Hpd
       isplitl [Hcd Htd Hcm Hcl Hx]
-      · iexists jm, js, hd, hm, (rmOutHoU js i hs (some (y, s)))
+      · iexists jm, js, hd, hm, (rmOutHoU js i hs (some (y, s))), ∅
         isplitr; · iexact Hsp
         isplitr; · iexact Hsdm
         isplitl [Hcd]; · iexact Hcd
