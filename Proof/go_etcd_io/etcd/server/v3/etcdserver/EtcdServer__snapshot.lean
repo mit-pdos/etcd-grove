@@ -338,22 +338,7 @@ theorem EtcdServer.snapshot.wp_proof
     iunfold freezeYC at Hfzy
     icases Hfzy with ⟨%rY, Hfzy, -⟩
     imod unfreeze (Rw := TRow.triv) (Lk := srvLink γr.raft.raft ρ.lw) γ st rY rt $$ Hcinv Hfzy with ⟨Hst, Hrtm⟩
-    -- (d4-hSC lentstart) the removal facts below `ai`, from the supply at the commit's synced data
     obtain ⟨tc, Hmeta⟩ := Hmeta
-    ihave #Hrms' := Hrms
-    iunfold srvRmSup at Hrms'
-    -- (P15 (b) (A)) the supply is a crash-token update: run it before the next step
-    iapply wp_ncfupd _ _ rfl
-    iintro Hnc
-    imod Hrms' $$ [] HRt Hnc with ⟨Hnc, HRt, -, #Hrmf⟩
-    · iunfold srvKVSyncedAt
-      iexists B, Dc, ciEff γ st.k, tc
-      isplitr
-      · ipureintro; exact ⟨HtieB0, Hmeta, Hci⟩
-      rw [← mvcc.api.etcdStorage_synced]; iexact Hsync
-    imodintro
-    isplitl [Hnc]; · iexact Hnc
-    (try wp_auto)
     -- `CreateSnapshot(ep.appliedi, ep.confState, nil)`
     iunfold epConfState at Hcs
     icases Hcs with ⟨Hcs, #Hcsok⟩
@@ -366,7 +351,22 @@ theorem EtcdServer.snapshot.wp_proof
     icases ErrSnapOODNew with ⟨%xs, #Hxs, -⟩
     icombine Heood Hxs gives %Heq
     subst Heq
-    (try wp_auto)
+    -- (P15 (b) (C), E #92 7618405276) a later credit from the steps before `CreateSnapshot`, for the supply
+    wp_auto_lc 1
+    -- (d4-hSC lentstart) the removal facts below `ai`, from the supply at the commit's synced data
+    ihave #Hrms' := Hrms
+    iunfold srvRmSup at Hrms'
+    -- (P15 (b) (A)) the supply is a crash-token update: run it before the next step
+    iapply wp_ncfupd _ _ rfl
+    iintro Hnc
+    imod Hrms' $$ [] Hlc1 HRt Hnc with ⟨Hnc, HRt, -, #Hrmf⟩
+    · iunfold srvKVSyncedAt
+      iexists B, Dc, ciEff γ st.k, tc
+      isplitr
+      · ipureintro; exact ⟨HtieB0, Hmeta, Hci⟩
+      rw [← mvcc.api.etcdStorage_synced]; iexact Hsync
+    imodintro
+    isplitl [Hnc]; · iexact Hnc
     wp_apply (wp_srv_createSnapshot hCS ms γs γr nk ai at' cs _ Hpos Hsz) $$ [Hstor]
       as %snap' %err ⟨#Hlbi, Hres⟩
     · iframe #; iframe Hstor

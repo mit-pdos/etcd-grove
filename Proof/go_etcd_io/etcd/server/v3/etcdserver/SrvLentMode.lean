@@ -37,6 +37,11 @@ structure SrvLent (GF : BundledGFunctors) where
   /-- (P15 (b) (D), E #92 7616738695) What the floor raise at the durable commit gives beyond the removal facts, at the applied index (at
   the member the store's `dbIdxLb S.c.γix`, the lent `SaveSnap`'s). -/
   Sv : w64 → IProp GF
+  /-- (P15 (b) (C), E #92 7617223469) **The current backend `γB` at the inode `i` is the mode's current open** (not
+  persistent): at the member the store's open `o` with the backend mode's saved output `dataOutw o S.cl.Out` and code's
+  half of the current open's name (`dataCurOwn S.g o`, γco correction #92 7617365909/7617378841), what the store's floor raise at the snapshot's durable commit
+  takes with `bSynced` (`dataFloorDur.law`). -/
+  Bk : backend.BNames → Fs.Ino → IProp GF
 
 /-- The ticket is monotone in the applied index (what `srvSnapOwnL_mono` needs at a lent start). -/
 def SrvLent.TkMono {GF : BundledGFunctors} (L : SrvLent GF) : Prop :=
@@ -61,7 +66,7 @@ open go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.raft.v3
 
 /-- **`srvSnapRes` at the start mode and the applied index `ai`**: today's at `none` (`srvSnapResL_none`, `ai` unused);
 at a lent start `srvSnapResM (some i)`'s rows at the current backend's inode `i`, the directory `J` of code's share of
-the path exposed, and the ticket `L.Tk i J ai`. -/
+the path exposed, the ticket `L.Tk i J ai`, and (P15 (b) (C)) the backend as the mode's current open, `L.Bk d.γB i`. -/
 def srvSnapResL (lent : Option (SrvLent GF)) (s : Loc) (E : apply.AEnv GF) (γA : ApplyNames) (cl : Cluster)
     (ai : w64) : IProp GF :=
   match lent with
@@ -71,7 +76,8 @@ def srvSnapResL (lent : Option (SrvLent GF)) (s : Loc) (E : apply.AEnv GF) (γA 
       srvStopChansM (some i) cl γA d ∗ backend.bOpen d.γB (srvOpenQ E.authMode) ∗
       srvAlarmStoreAddr s ↦□ al ∗
       srvCfgFieldAddr s go!"DataDir" ↦□ dd ∗ backend.bPathQ d.γB.db (config.backendPathOf dd) srvRowShare J ∗
-      backend.bFile d.γB (config.backendPathOf dd) ∗ L.Tk i J ai)
+      backend.bFile d.γB (config.backendPathOf dd) ∗ L.Tk i J ai ∗
+      L.Bk d.γB i)
 
 theorem srvSnapResL_none (s : Loc) (E : apply.AEnv GF) (γA : ApplyNames) (cl : Cluster) (ai : w64) :
     srvSnapResL (GF := GF) none s E γA cl ai = srvSnapRes s E γA cl := rfl

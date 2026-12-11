@@ -269,7 +269,8 @@ theorem srvBuiltRestartRL_first (lent : Option (SrvLent GF)) (C : AuthC) (s : Lo
 `NewServer.wp_proofLent`'s built part `srvBuiltGL (some i0)` and its build gap, the loop's WAL view that raft's lend
 parks (`rnWalViewKF … rnViewK0 f`: with `rnLoopTokPreK` it gives the loop's token, `rnLoopTok_of_preKF`), the snapshot
 install's ticket at the start (`L.Tk i0 J 0`: its provider, given code's share of the backend's path at the directory
-`J`, gives it back with the ticket) and the stop's slot at the mode. The loop's share is keep mode's (`rnWalTokLK`, which
+`J`, gives it back with the ticket), (P15 (b) (C)) the backend as the mode's current open (`L.Bk`, at the backend the
+environment names) and the stop's slot at the mode. The loop's share is keep mode's (`rnWalTokLK`, which
 `rnWalTokLM true` is). -/
 theorem isServerBuiltC_of_gapL (L : SrvLent GF) (i0 : Fs.Ino) (f : Bool) (γa : auth.AuthNames) (s : Loc)
     (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
@@ -279,6 +280,7 @@ theorem isServerBuiltC_of_gapL (L : SrvLent GF) (i0 : Fs.Ino) (f : Bool) (γa : 
         rnWalViewKF γn.walK rnViewK0 f ∗
         (∀ (db : backend.DBNames) (p : GoString) (J : Fs.Ino), backend.bPathQ db p srvRowShare J -∗
           backend.bPathQ db p srvRowShare J ∗ L.Tk i0 J (W64 0)) ∗
+        (∀ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ -∗ L.Bk d.γB i0) ∗
         srvStop.slotL (some L) s E γn Er ⊢
       isServerBuiltCL (some L) (.on γa) s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N (rnWalTokLK γn (srvRAddr s)) := by
   have hK := srvKVInvsM_C (GF := GF) (.on γa) s E γr
@@ -290,14 +292,14 @@ theorem isServerBuiltC_of_gapL (L : SrvLent GF) (i0 : Fs.Ino) (f : Bool) (γa : 
       #Hcci, #Hwci, Hw, Haw, Htpp, Hdone, Hstop, Hstopping,
       Hctx, Hcancel, Hread, Hlc, Hsc, Hscu, Hwg, HwgMu, Hcomm, Hnot, Happ, Hlr, Hlrl, Hfcr,
       ⟨%kv, #Hkv, #HisKV, %HkvE⟩, HWB, #HNR, #Hcv, %Hbound, #Hrvkb,
-      ⟨%ua, Hua, #HuB, #Hfor, Hakv⟩, Hwtok, Hsnapb⟩, Hsnap, Hview, Htk, Hsk⟩
+      ⟨%ua, Hua, #HuB, #Hfor, Hakv⟩, Hwtok, Hsnapb⟩, Hsnap, Hview, Htk, HBk, Hsk⟩
   obtain ⟨h1, h2, h3, h4a, h4b⟩ := HEr
   -- the loop's token from the parked view (D6)
   ihave Hloop := rnLoopTok_of_preKF γn f $$ [Hloop Hview]
   · iframe Hloop Hview
   -- the snapshot path's rows at the mode, with the ticket
-  ihave Hsnapb := srvSnapBootL_of_M L i0 s ci E γr γ $$ [Hsnapb Htk]
-  · iframe Hsnapb Htk
+  ihave Hsnapb := srvSnapBootL_of_M L i0 s ci E γr γ $$ [Hsnapb Htk HBk]
+  · iframe Hsnapb Htk HBk
   -- the apply thread's resources (`isServerBuilt_of_gapOn`'s, then `isServerBuiltM_C`'s)
   ihave %Hrw := srvKVInvsM_rows true s E γr $$ Hkvi
   ihave Happ : applyBuiltOn s γ ci b E γr ai₀ c₀ x₀ ρ.lw $$ [Happ Hua Hakv]

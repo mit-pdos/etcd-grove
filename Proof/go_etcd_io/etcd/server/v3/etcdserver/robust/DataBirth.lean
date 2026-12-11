@@ -65,7 +65,8 @@ theorem dataBody_moved_run (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs
     dataBodyAt c cl g d .moved ∗ dataFresh c.γf (1 : Qp).half bm ⊢
       ∃ v0 : DataView, dataView g v0 ∗ (⌜v0 = (DataPh.moved, J, i0)⌝ -∗ dataView g (DataPh.run true, J, i0) ==∗
         dataBodyAt c cl g d (DataPh.run true, J, i0).1 ∗
-          iprop(dataBorn c.γf ∗ dataTakeFree g 0 ∗ ∃ γo : GName, dataPinK g.γpk (γo, i0, g.o))) := by
+          iprop(dataBorn c.γf ∗ dataTakeFree g 0 ∗ (∃ γo : GName, dataPinK g.γpk (γo, i0, g.o)) ∗
+            dataCurOwn g g.o)) := by
   simp only [dataBodyAt]
   iintro ⟨⟨%blank, %jd, %cd, %ms, %n, %Dd, %J', %i1, %Dl, %Dc, %b, %x, %htie, Hfr, ⟨Hfl, Ht1, Ht2, Hreg⟩, Hdirs, Hsp,
     Hdn, Hbo, -, Hγ, Hsn, Hlv⟩, Hfm⟩
@@ -99,12 +100,17 @@ theorem dataBody_moved_run (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs
   -- the backend's keep, open: its pin for the client
   iunfold dataBkOpen at Hbo
   icases Hbo with ⟨%γo, #Hpin, Ht, Hlc⟩
+  -- (P15 (b) (C)) the body's whole `γco` at the first open, split: code's half `dataCurOwn g g.o`
+  icases Hlv with ⟨Hlv, Hco⟩
+  imod dataCoW_give g g.o $$ Hco with ⟨Hc1, Hc2⟩
+  ihave Hc1 : iprop(dataCoRun g true g.o) $$ [Hc1]
+  · iunfold dataCoRun; iframe Hc1; ileft; ipureintro; rfl
   imodintro
-  isplitl [Hfl Hsp Hdn Hv Ht Hlc Hγ Hsn Hlv]
+  isplitl [Hfl Hsp Hdn Hv Ht Hlc Hγ Hsn Hlv Hc1]
   · iexists jd, J', i1, Dl, Dc, 0, g.o
-    isplitr; · ipureintro; exact ⟨hdbt, hdirs.1, hx1, hx2, hlDl, hlDc⟩
+    isplitr; · ipureintro; exact ⟨hdbt, hdirs.1, fun _ => hx1, fun _ => hx2, hlDl, hlDc⟩
     isplitr; · iunfold dataBorn; iexact Hborn
-    iframe Hfl Hsp Hγ Hsn Hlv
+    iframe Hfl Hsp Hγ Hsn Hlv Hc1
     isplitl [Hdn Hv]
     · iunfold dataDbNameV; iframe Hdn Hv
     simp only [dataBkRun, ↓reduceIte]
@@ -112,7 +118,7 @@ theorem dataBody_moved_run (c : DataN) (cl : DataCl GF) (g : DataG) (d : DataAbs
     iexists γo
     iframe Hpin Ht Hlc
   isplitr; · iunfold dataBorn; iexact Hborn
-  iframe Ht2
+  iframe Ht2 Hc2
   iexists γo
   iexact Hpin
 
@@ -165,14 +171,14 @@ theorem dataStore_birth (c : DataN) (cl : DataCl GF) (g : DataG) (γt : GName) (
   iintro #Hs Hv Ha Hf Hnc
   imod dataStore_viewStepU c cl g γt d (DataPh.moved, J, i0) (DataPh.run true, J, i0)
     (dataFresh c.γf (1 : Qp).half bm)
-    iprop(dataBorn c.γf ∗ dataTakeFree g 0 ∗ ∃ γo : GName, dataPinK g.γpk (γo, i0, g.o)) E hE
+    iprop(dataBorn c.γf ∗ dataTakeFree g 0 ∗ (∃ γo : GName, dataPinK g.γpk (γo, i0, g.o)) ∗ dataCurOwn g g.o) E hE
     (dataBody_moved_run c cl g d J i0 bm hbm) $$ Hs Hv Ha Hf Hnc
-    with ⟨Hnc, Hv, Ha, #Hborn, Ht, %γo, #Hpin⟩
+    with ⟨Hnc, Hv, Ha, #Hborn, Ht, ⟨%γo, #Hpin⟩, Hco⟩
   imodintro
   iframe Hnc Hborn Ht
   iexists γo
   iunfold dataRunC
-  iframe Hs Hborn Ha Hv Hpin
+  iframe Hs Hborn Ha Hv Hpin Hco
 
 end birth
 
