@@ -348,11 +348,12 @@ instance leaseIs_persistent (l : Loc) (id : w64) : Persistent (leaseIs (GF := GF
 /-- The `*lease.Lease` `l` (not nil) a grant returns: its `ID`, and its `TTL()` returns (2026-10-13,
 unit 9: `Grant` is proved, `lease.lessor.Grant.spec`; its lease's `Keys()` read-locks the lease's
 `mu`, a reader slot the grant does not give, and the apply package does not call it on a
-granted lease). -/
+granted lease). (#90 pg77 (a), approved #84 7613089422) `TTL()` returns the lease's `ttl` field
+(`lease.Lease.TTL.spec`). -/
 def leaseTTLIs (l : Loc) (id : w64) : IProp GF :=
   iprop(⌜l ≠ null⌝ ∗ structFieldRef lease.Lease go!"ID" l ↦□ id ∗
     □ ({{ True }} (App (Val (l @!! go.GoType.PointerType lease.Lease.ty @!! go!"TTL")) (Val #()))
-      {{ (t : w64), RET #t; True }}))
+      {{ (t : w64), RET #t; lease.lsF go!"ttl" l ↦□ t }}))
 
 instance leaseTTLIs_persistent (l : Loc) (id : w64) : Persistent (leaseTTLIs (GF := GF) l id) := by
   unfold leaseTTLIs; infer_instance

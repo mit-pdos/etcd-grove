@@ -87,6 +87,12 @@ theorem lease.minTTLCfg_bound {D : Int} {mt : w64} (cfg : go_etcd_io.etcd.server
 theorem lease.minTTLCfg_D {D : Int} {mt : w64} (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (h : lease.minTTLCfg D mt cfg) : sint.Z (config.leaseD cfg.LeasePromoteExtension') = D := h.2.2.1
 
+/-- (#90 pg77 (d), approved #84 7613089422) **The cluster's `D` is positive**: it is the configuration's promotion
+extension `config.leaseD`, positive by its `if` (`config.leaseD_pos`). -/
+theorem lease.minTTLCfg_D_pos {D : Int} {mt : w64} (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (h : lease.minTTLCfg D mt cfg) : 0 < D := by
+  rw [← h.2.2.1]; exact config.leaseD_pos _
+
 /-- **The configuration's minimum TTL's exact ceiling in seconds is the cluster's `mt`** (`lease.minTTLCfg`'s
 tie; not yet the lessor's minimum, which Go computes in floating point: ruling (b)). -/
 theorem lease.minTTLCfg_mt {D : Int} {mt : w64} (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)

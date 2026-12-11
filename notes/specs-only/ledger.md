@@ -36746,3 +36746,26 @@ Continues "2026-12-09 — P1 leasehttp" (its blocker) and "2026-12-05 — no nam
   applied either: its post is unprovable without the pins). pg77's (a)-(d) approved meanwhile (#84 7613089422,
   recorded in ledger pg77); not implemented (the renewal mint needs neither (c) nor (d)).
 - **Decision:** pending.
+
+## 2026-12-11 pg79 (S8c): pg77 (a)-(d) applied; (d)'s producer is the allocation's constants, not `minTTLCfg` (implementation note)
+
+- **Spec:** ledger pg77 (a)-(d), approved (#84 7613089422), applied exactly: (a) `apply.leaseTTLIs`'s getter returns
+  `lease.lsF go!"ttl" l ↦□ t`; (b) `apply.grantRespIs`'s TTL `∃ t, TTL ↦□ t ∗ ⌜sint.Z g.ttl ≤ sint.Z t ∧ sint.Z t ≤
+  maxLeaseTTL ∧ t = lease.grantTTL E.mt g.ttl⌝`; (c) `isServerReqM`'s pure conjunct `⌜ρ.kv.au = au ∧ E.mt =
+  ρ.kv.lt.mt⌝`; (d) `kvInv`'s last conjunct `⌜γk.lt.mt = γ.raft.mt ∧ 0 ≤ γk.lt.D⌝`, and `lease.minTTLCfg_D_pos :
+  lease.minTTLCfg D mt cfg → 0 < D` **proved** (`LeaseCfgApi.lean`, from `config.leaseD_pos`). With them, ledger pg53's
+  `LeaseGrant.spec` success arm and `realTimeLbKO` pre (binder `oτ0`), exact.
+- **Deviation in (d)'s route (no spec text changed beyond the approved; decision pending):** pg77 said (d) is
+  "produced by `kvInvOn_alloc_boot`'s callers from `lease.minTTLCfg`". The callers (`srvClusterBoot_allocGW`,
+  `srvClusterBoot_alloc`, `srvClusterBootOn_alloc`, `srvClusterBootOn_allocG`) allocate the cluster's KV names at the
+  caller's constants `lt` before any member's configuration exists: no `cfg`, so no `minTTLCfg` to apply the law to
+  (`minTTLCfg` is `NewServer`'s premise, at `ρ.rd.kv.lt.D`, after the allocation). Applied instead: the four, and
+  `etcdstart.clusterAllocNC`, take `(hD : 0 ≤ lt.D := by decide)` as their last binder (the deployments' `lt` is `{}`,
+  `D = 10^9`, decided; `clusterStartDCK` passes it from its `Hltd : lt.D = ({} : LeaseTimeNames).D ∧ …`), and
+  `kvInvOn_alloc_boot`/`kvInvOn_alloc` take `(hD : 0 ≤ γk.lt.D)`. A premise of allocation lemmas (proof side; no
+  `Link` hypothesis, axiom or `TopLevelRobustness` statement), discharged by computation at every use, never assumed.
+  `lease.minTTLCfg_D_pos` is proved and available but has no user yet. (Alternative, not taken: keep `0 ≤ D` out of
+  `kvInv` and give it to `LeaseGrant` from the member's `minTTLCfg` through `NewServer`'s request view: a new conjunct
+  of `isServerReqM`, beyond pg77's text.)
+- **Status:** applied (pg79); E to confirm (d)'s route.
+- **Decision:** pending.

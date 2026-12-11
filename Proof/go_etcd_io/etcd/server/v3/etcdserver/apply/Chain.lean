@@ -1989,10 +1989,13 @@ def grantHdr (E : AEnv GF) (log : mvcc.Log) (hf : Loc) : IProp GF :=
 
 /-- **A granted lease's `*pb.LeaseGrantResponse` `r`** (2.6): its `ID` the grant's, its `TTL` and
 `Error` read-only (any values), its header `grantHdr` at some certified log; not `null` (amendment
-(H), 2026-11-03: the backend answers `&pb.LeaseGrantResponse{}`). -/
+(H), 2026-11-03: the backend answers `&pb.LeaseGrantResponse{}`). (#90 pg77 (b), approved #84 7613089422)
+The answered TTL is the granted lease's (`resp.TTL = l.TTL()`, `backend.go`'s `LeaseGrant`), with the lessor's
+facts on it (`isApplyLessor`'s `Grant`): at least the request's, at most `MaxLeaseTTL`, `lease.grantTTL E.mt`. -/
 def grantRespIs (E : AEnv GF) (r : Loc) (g : LeaseGrantModel) : IProp GF :=
   iprop(⌜r ≠ null⌝ ∗ structFieldRef etcdserverpb.LeaseGrantResponse go!"ID" r ↦□ g.id ∗
-    (∃ t : w64, structFieldRef etcdserverpb.LeaseGrantResponse go!"TTL" r ↦□ t) ∗
+    (∃ t : w64, structFieldRef etcdserverpb.LeaseGrantResponse go!"TTL" r ↦□ t ∗
+      ⌜sint.Z g.ttl ≤ sint.Z t ∧ sint.Z t ≤ maxLeaseTTL ∧ t = lease.grantTTL E.mt g.ttl⌝) ∗
     (∃ e : GoString, structFieldRef etcdserverpb.LeaseGrantResponse go!"Error" r ↦□ e) ∗
     (∃ log : mvcc.Log, grantHdr E log (structFieldRef etcdserverpb.LeaseGrantResponse go!"Header" r)) ∗
     pbMsg etcdserverpb.LeaseGrantResponse r [])

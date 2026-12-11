@@ -746,6 +746,24 @@ def realTimeLbKO (γk : KVNames) (oτ0 : Option Nat) : IProp GF :=
   | none => iprop(True)
   | some τ0 => realTimeLbK γk ((τ0 : Nat) : Rat)
 
+theorem realTimeLbKO_none (γk : KVNames) : realTimeLbKO (GF := GF) γk none = iprop(True) := rfl
+
+theorem realTimeLbKO_some (γk : KVNames) (τ0 : Nat) :
+    realTimeLbKO (GF := GF) γk (some τ0) = realTimeLbK γk ((τ0 : Nat) : Rat) := rfl
+
+/-- (#90 S8c) **Real time has reached the given time, or `0`** (`realTimeLbK_zero` at `none`). -/
+theorem realTimeLbKO_getD (γk : KVNames) (oτ0 : Option Nat) :
+    ⊢ realTimeLbKO (GF := GF) γk oτ0 -∗ |==> realTimeLbK γk ((oτ0.getD 0 : Nat) : Rat) := by
+  cases oτ0 with
+  | none =>
+    rw [show (((none : Option Nat).getD 0 : Nat) : Rat) = 0 by simp]
+    iintro -
+    iapply realTimeLbK_zero
+  | some τ0 =>
+    rw [realTimeLbKO_some, show ((some τ0).getD 0 : Nat) = τ0 from rfl]
+    iintro #H
+    imodintro; iexact H
+
 instance realTimeLbKO_persistent (γk : KVNames) (oτ0 : Option Nat) :
     Persistent (realTimeLbKO (GF := GF) γk oτ0) := by
   unfold realTimeLbKO; split <;> infer_instance

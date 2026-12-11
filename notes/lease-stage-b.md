@@ -4713,3 +4713,36 @@ readings' instances). Ledger 2026-12-10/11 pg25 (S7a), with the list of starts t
   primary arm). The first consumer stays S9's.
 - No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` (the temporary one
   at `lessor__Promote.lean` off).
+
+## pg79 (2026-12-11, promise ghost session 79: pg77 (a)-(d) and `LeaseGrant.spec`'s success arm green; ledger pg79)
+
+- **Read:** pg77, pg78; ledger pg53 (`LeaseGrant.spec`'s success arm, `realTimeLbKO`), pg77 ((a)-(d), approved #84
+  7613089422), pg78 (pending, not implemented).
+- **Done (pg77, exact):**
+  - (a) `apply.leaseTTLIs`'s `TTL()` returns `lease.lsF go!"ttl" l ↦□ t` (`LessorDerive` from `Lease.TTL.spec`).
+  - (b) `apply.grantRespIs`'s TTL carries `sint.Z g.ttl ≤ sint.Z t ∧ sint.Z t ≤ maxLeaseTTL ∧ t = lease.grantTTL E.mt
+    g.ttl` (the backend applier joins the getter's field with `Grant`'s by agreement; `grantRespIs_lent` keeps it).
+  - (c) `isServerReqM`'s pure conjunct `ρ.kv.au = au ∧ E.mt = ρ.kv.lt.mt` (`isServerReqM_mt`; `start` from
+    `srvEnvOk_mt`, new beside `srvEnvOk_nxT`; `processInternalRaftRequestOnce` passes it through).
+  - (d) `kvInv`'s last conjunct `γk.lt.mt = γ.raft.mt ∧ 0 ≤ γk.lt.D` (`kvInv_D`); `lease.minTTLCfg_D_pos` proved
+    (`LeaseCfgApi.lean`). Its producers: `kvInvOn_alloc_boot`/`kvInvOn_alloc` take `hD`, and the cluster allocations
+    (`srvClusterBoot_allocGW`/`_alloc`, `srvClusterBootOn_alloc`/`_allocG`, `etcdstart.clusterAllocNC`) take
+    `(hD : 0 ≤ lt.D := by decide)` last (`clusterStartDCK` from its `Hltd`): the allocation has no configuration, so
+    `minTTLCfg` cannot give it there (ledger pg79, decision pending on this route).
+- **Done (pg53, exact):** `EtcdServer.LeaseGrant.spec`: binder `oτ0`, pre `+ realTimeLbKO ρ.kv oτ0`, success arm `+
+  (⌜ρ.kv.lm = .revocable⌝ -∗ ∃ gid t c, ID ↦□ gid ∗ TTL ↦□ t ∗ grantedOnceK ρ.kv gid ∗ ∀ τ0, ⌜oτ0 = some τ0⌝ -∗
+  validUntilUnderK ρ.kv gid c (promiseUntilK τ0 t))`; `grantedOnceK` (design §2.4) beside `grantOutK`. Proof: a fresh
+  `γg`, `τ0 := oτ0.getD 0` (`realTimeLbKO_getD`), `grantOutK` from `raftRequest`'s result in both modes, then
+  `grantOut_mint` (in the proof file: `kvRes_take`, `promiseOkK_grant` with `kvInv_D`, `promiseK_mint`; three later
+  credits). Caller `ServerLeaseGrant` passes `none` and drops the arm.
+- **Builds:** VM narrow green (`tmp/pg44/pg79-n3.log`; red on the way: the TTL agreement's `subst` direction,
+  `processInternalRaftRequestOnce`'s `HauOn`, `getD` under `iexact`); cone against `ff408237eb` green (106 leaves,
+  `tmp/pg44/pg79-c1.log`, the temporary `sorry` toggled on for the build and off after); `etc/tier-check.py --check` ok
+  (191 known).
+- **Not done:** pg78 (pending): `leaseRenewAsPrimary`'s mint; `LeaseGrant`'s dist-layer callers pass `none` (until
+  `grantPromise.law`'s proof).
+- **¬leasesNoExpiry consumers:** unchanged from pg58 (none discharges the guard; pass-throughs `promote_finishQ`,
+  `Promote.spec`, `lessorOk`, `lessorOk_of_lessorInv`, `leasePromote.spec`, `ApplyLeasePrimary`, `srvLessorEpoch`'s
+  primary arm). The first consumer stays S9's.
+- No `TopLevelRobustness` statement, `Link` hypothesis or axiom text changed; no axiom; no `sorry` (the temporary one
+  at `lessor__Promote.lean` off).

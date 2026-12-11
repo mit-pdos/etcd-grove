@@ -73,7 +73,10 @@ theorem srvClusterBootOn_alloc (ps : List w64) (ctxs : List (List w8)) (boot : L
     -- (#90 pg3) the KV names' lease timing names and constants, the caller's
     (lt : LeaseTimeNames := {})
     -- (#90 pg25, S7a) the KV names' clock name, the caller's (its guarded mirror the premise)
-    (clk : GName := 0) :
+    (clk : GName := 0)
+    -- (#90 pg77 (d), pg79) the promotion extension of the KV names' constants not negative (`kvInv`'s last
+    -- conjunct; the deployments' `D = 10^9`, `lease.minTTLCfg_of`)
+    (hD : 0 ≤ lt.D := by decide) :
     ⊢ (⌜lm = .revocable⌝ -∗ leasetiming.clockTieXc clk) -∗ bootMarshal (GF := GF) ps ctxs (LogEntry.toEntries boot 0) ={⊤}=∗
       ∃ (γ : SrvRaft) (issued cnt wn fs gen : GName) (γk : KVNames),
         ⌜γ.vs = ps ∧ γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧ γ.boot = LogEntry.toEntries boot 0 ∧ γ.reg = reg ∧
@@ -261,7 +264,7 @@ theorem srvClusterBootOn_alloc (ps : List w64) (ctxs : List (List w8)) (boot : L
       (hwl := fun w _ cs hcs => by
         simp only [γk, γk0, γk00, List.mem_cons, List.not_mem_nil, _root_.or_false] at hcs
         rcases hcs with rfl | rfl <;> (intro k v l h; simp at h))
-      (hwlau := hwlau) (hmt := hmtγ.symm))
+      (hwlau := hwlau) (hmt := hmtγ.symm) (hD := hD))
     $$ [HL] [Hstv] Hh Hpin Hdepv Hlti Heo Hsp Hgs Hgo with ⟨#Hkv, Hetcd, Hhv⟩
   · simp only [hbt]; iexact HL
   · rw [hm]; iexact Hstv
@@ -417,7 +420,10 @@ theorem srvClusterBootOn_allocG (ps : List w64) (ctxs : List (List w8)) (boot : 
     -- (#90, the clock tie's mirror) the KV names' clock name, the caller's (`srvClusterBoot_allocGW`'s)
     (clk : GName := 0)
     -- (#90, the promise ghost's S3b) the KV names' lease timing names and constants (`KVNames.lt`), the caller's
-    (lt : LeaseTimeNames := {}) :
+    (lt : LeaseTimeNames := {})
+    -- (#90 pg77 (d), pg79) the promotion extension of the KV names' constants not negative (`kvInv`'s last
+    -- conjunct; the deployments' `D = 10^9`, `lease.minTTLCfg_of`)
+    (hD : 0 ≤ lt.D := by decide) :
     ⊢ (⌜lm = .revocable⌝ -∗ leasetiming.clockTieXc clk) -∗ |={⊤}=> ∃ (γ : SrvRaft) (issued cnt wn fs gen : GName) (γk : KVNames),
         ⌜γ.vs = ps ∧ γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧ γ.boot = LogEntry.toEntries boot 0 ∧ γ.reg = reg ∧
           γk.c0 = W64 0 ∧ γk.ch0 = apply.alarmChain true false false ∧ γk.log0 = [[], []] ∧
@@ -601,7 +607,7 @@ theorem srvClusterBootOn_allocG (ps : List w64) (ctxs : List (List w8)) (boot : 
       (hwl := fun w _ cs hcs => by
         simp only [γk, γk0, γk00, List.mem_cons, List.not_mem_nil, _root_.or_false] at hcs
         rcases hcs with rfl | rfl <;> (intro k v l h; simp at h))
-      (hwlau := hwlau) (hmt := hmtγ.symm))
+      (hwlau := hwlau) (hmt := hmtγ.symm) (hD := hD))
     $$ [HL] [Hstv] Hh Hpin Hdepv Hlti Heo Hsp Hgs Hgo with ⟨#Hkv, Hetcd, Hhv⟩
   · simp only [hbt]; iexact HL
   · rw [hm]; iexact Hstv

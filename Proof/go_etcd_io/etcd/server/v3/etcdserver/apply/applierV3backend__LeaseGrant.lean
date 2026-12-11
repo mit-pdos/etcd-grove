@@ -189,7 +189,9 @@ theorem apply.applierV3backend.LeaseGrant.wp_proof
     icases (typedPointsto_not_null_dup _ _ _) $$ «$r0» with ⟨Hr0, %Hnn⟩
     iStructNamed Hr0
     wp_auto
-    wp_apply HTTL as %tt -
+    wp_apply HTTL as %tt #HTt
+    ihave %Heqt := typedPointsto_agree_wand _ _ _ _ _ $$ Hlt HTt
+    subst Heqt
     iapply wp_fupd
     wp_apply (hHdr E Ch p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, %Hh, Hhf, Hrev, Hnx, Hlbh, %Hlen, #Hhpb⟩
     ipersist ID
@@ -246,7 +248,10 @@ theorem apply.applierV3backend.LeaseGrant.wp_proof
       · ipureintro; exact Hnn
       iframe ID
       isplitr
-      · iexists _; iexact TTL
+      · iexists _
+        isplitr
+        · iexact TTL
+        · ipureintro; exact Htge
       isplitr
       · iexists _; iexact Error
       isplitl [Hhf Hnx Hlbh]

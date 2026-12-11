@@ -347,8 +347,8 @@ theorem isApplyLessor_of_lessorInv
         · ipureintro; exact Hln
         iintro !> %Φ' !> - HΦ'
         iapply (hTTL l _ DFrac.discard) $$ [$Hpkg $Ht]
-        iintro !> -
-        iapply HΦ'; itrivial
+        iintro !> Ht'
+        iapply HΦ'; iexact Ht'
       iexists (lease.grantTTL mt ttl)
       iframe Ht
       isplitr

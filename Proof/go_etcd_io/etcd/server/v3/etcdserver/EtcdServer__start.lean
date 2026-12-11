@@ -600,7 +600,7 @@ theorem EtcdServer.start.wp_proof
       · isplitl
         · iapply acRead_bound (GF := GF) C γa rfl s E $$ [$HaR $Hrdy]
         · ipureintro; rw [hm]; rfl
-      · ipureintro; subst Hρrd; rfl
+      · ipureintro; subst Hρrd; exact ⟨rfl, srvEnvOk_mt HenvF⟩
     iexists { vq with w := w, done := dch }
     iunfold srvReqFieldsAtM
     iframe Q18 Q16 Q15 Q14 Q13 Q12 Q11' Q10 Q9 Q8 Q7 Q6 Q5 Q4 Q3 Q2 Q1 Hdone Hw

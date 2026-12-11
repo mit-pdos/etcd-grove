@@ -864,8 +864,9 @@ def kvInv (γ : ServerRaftNames) (γk : KVNames) : IProp GF :=
       (γk.au = false → noAdminAbove γk.c0 L)⌝ ∗
     kvWork γ.raft γk L ∗ kvGrantDepM γk L ∗ eoInvK γk L ∗ gsInvK γk L) ∗
   kvDepInv γk ∗ leaseTimeInvK γk γ ∗
-  -- (#90 pg64, coordinator-E #84 7608895673) the member's minimum lease TTL the cluster's (`SrvRaft.mt`)
-  ⌜γk.lt.mt = γ.raft.mt⌝)
+  -- (#90 pg64, coordinator-E #84 7608895673) the member's minimum lease TTL the cluster's (`SrvRaft.mt`);
+  -- (#90 pg77 (d), approved #84 7613089422) the promotion's extension `D` not negative (`lease.minTTLCfg_D_pos`)
+  ⌜γk.lt.mt = γ.raft.mt ∧ 0 ≤ γk.lt.D⌝)
 
 instance kvInvOn_persistent (γ : ServerRaftNames) (γk : KVNames) :
     Persistent (kvInv (GF := GF) γ γk) := by
@@ -877,7 +878,15 @@ theorem kvInv_mt (γ : ServerRaftNames) (γk : KVNames) :
   iintro H
   iunfold kvInv at H
   icases H with ⟨-, -, -, %h⟩
-  ipureintro; exact h
+  ipureintro; exact h.1
+
+/-- (#90 pg77 (d)) The KV names' promotion extension `D` is not negative (`kvInv`'s last conjunct). -/
+theorem kvInv_D (γ : ServerRaftNames) (γk : KVNames) :
+    kvInv (GF := GF) γ γk ⊢ ⌜0 ≤ γk.lt.D⌝ := by
+  iintro H
+  iunfold kvInv at H
+  icases H with ⟨-, -, -, %h⟩
+  ipureintro; exact h.2
 
 end defsHF
 
@@ -952,7 +961,7 @@ theorem kvInvOn_alloc (γ : ServerRaftNames) (γk : KVNames) (E : CoPset)
     (hc : uint.Z γk.c0 ≤ uint.Z γ.ai0)
     (hl0 : γk.log0.length ≤ 2 ^ 61) (hpo : kvPfxOk γk) (hrl : γk.rlog = γ.raft.log)
     (wl : Option KVWl) (hwl : kvWlOk wl γk.log0 [] ∧ (γk.au = true → wl = none))
-    (hmt : γk.lt.mt = γ.raft.mt) :
+    (hmt : γk.lt.mt = γ.raft.mt) (hD : 0 ≤ γk.lt.D) :
     ⊢ srvRLog (GF := GF) γ [] -∗ ghostVar γk.st (1 : Qp).half (kvStateOf γk.log0 []) -∗
       monoListAuthOwn γk.hist (1 : Qp).half [srvAuthSt0] -∗ kvWlIs γk wl -∗
       kvDepInv γk -∗ leaseTimeInvK γk γ -∗ ghostVar γk.dep (1 : Qp).half ([] : List w64) -∗ eoInvK γk [] -∗
@@ -962,7 +971,7 @@ theorem kvInvOn_alloc (γ : ServerRaftNames) (γk : KVNames) (E : CoPset)
   iunfold kvInv
   isplitl [HL Hσ Hh Hd Heo Hgs]
   rotate_left
-  · imodintro; iframe Hsh Hlti; ipureintro; exact hmt
+  · imodintro; iframe Hsh Hlti; ipureintro; exact ⟨hmt, hD⟩
   iapply inv_alloc
   inext
   iexists []

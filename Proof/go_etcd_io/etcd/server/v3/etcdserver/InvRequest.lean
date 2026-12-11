@@ -2318,6 +2318,11 @@ instance grantOutK_persistent (γk : KVNames) (rq : apply.IRRModel) (τ0 : Rat) 
     (L : List EntryModel) : Persistent (grantOutK (GF := GF) γk rq τ0 γg L) := by
   unfold grantOutK; split <;> infer_instance
 
+/-- (#90 S8c, ledger pg53/pg77; design `notes/lease-promise-ghost-s78.md` §2.4) **Lease `id` was granted once, to the
+holder**: its grant-once token's name, recorded at the grant's commit (`grantOutK`, `γk.lt.go`), and the token. -/
+def grantedOnceK (γk : KVNames) (id : w64) : IProp GF :=
+  iprop(∃ γt : GName, id ↪[γk.lt.go]□ γt ∗ token γt)
+
 /-- **What a lease proposal of `rq` needs** (`reqPropOk`'s lease forms; #90, the deposited-update design's Grant
 ripple, ledger 2026-12-07): a client's grant (`grantPropOk`) or revocation (`revokePropOk`, its claim `0`: an
 unconditional `LeaseRevoke`), with its client's update fired at most once, its result left at the token `γc`
